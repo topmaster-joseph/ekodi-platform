@@ -38,6 +38,9 @@ export function isFooterTrafficPublicPath(pathname) {
 
 function sourceIsFooter(src) { return /\/shell\/user-ui-footer\.js(?:[?#]|$)/.test(String(src || '')); }
 function sourceIsBeacon(src) { return /\/shell\/native-visit-beacon\.js(?:[?#]|$)/.test(String(src || '')); }
+// The Shell bundle (/shell/shell.js) already contains the shared footer and
+// records visits itself.
+function sourceIsShellBundle(src) { return /(?:^|\/\/ekodi\.kr)\/shell\/shell\.js(?:[?#]|$)/.test(String(src || '')); }
 
 export function htmlHasFooterTraffic(html) {
   const source = String(html || '');
@@ -119,8 +122,9 @@ export function shouldGuaranteeFooterTraffic(response, request) {
   const type = String(response.headers.get('content-type') || '').toLowerCase();
   if (!type.includes('text/html')) return false;
   if (response.headers.has(FOOTER_TRAFFIC_HEADER)) return false;
-  // The full Shell user UI already boots the shared footer and records visits.
-  if (response.headers.has('x-ekodi-user-ui')) return false;
+  // Do not trust the x-ekodi-user-ui header alone (2026-11-29 /cgma/ audit: the
+  // header was present but no Shell script reached the page). The rewriter
+  // below checks the actual <script> tags instead.
   const route = String(response.headers.get('x-ekodi-route') || '').toLowerCase();
   const canonical = String(response.headers.get('x-ekodi-canonical-surface') || '').toLowerCase();
   if (route === 'control-surface' || canonical === 'control' || canonical === 'admin') return false;
@@ -129,34 +133,7 @@ export function shouldGuaranteeFooterTraffic(response, request) {
   return isFooterTrafficPublicPath(url.pathname);
 }
 
-// Shell-rendered pages boot the shared footer themselves, but the footer and
-// beacon stay silent unless <html> carries a public/workspace surface marker.
-// Upstream sources (e.g. Church Pages) may omit it, so guarantee the marker.
-export function shouldMarkShellSurface(response, request) {
-  if (!response || !request || !response.headers.has('x-ekodi-user-ui')) return false;
-  if (response.headers.has(FOOTER_TRAFFIC_HEADER)) return false;
-  if (String(request.method || 'GET').toUpperCase() !== 'GET' || response.status !== 200) return false;
-  if (!String(response.headers.get('content-type') || '').toLowerCase().includes('text/html')) return false;
-  const declared = String(response.headers.get('x-ekodi-user-ui-surface') || '').toLowerCase();
-  if (declared !== 'public') return false;
-  try { return isFooterTrafficPublicPath(new URL(request.url).pathname); } catch { return false; }
-}
-
-function markShellSurface(response) {
-  const headers = new Headers(response.headers);
-  headers.set(FOOTER_TRAFFIC_HEADER, `${FOOTER_TRAFFIC_VERSION}-shell`);
-  response = new Response(response.body, {status: response.status, statusText: response.statusText, headers});
-  if (typeof HTMLRewriter === 'undefined') return response;
-  return new HTMLRewriter()
-    .on('html', {element(element) {
-      if (element.getAttribute('data-ekodi-shell-surface') || element.getAttribute('data-ekodi-user-surface')) return;
-      element.setAttribute('data-ekodi-shell-surface', 'public');
-    }})
-    .transform(response);
-}
-
 export function ensureFooterTraffic(response, request) {
-  if (shouldMarkShellSurface(response, request)) return markShellSurface(response);
   if (!shouldGuaranteeFooterTraffic(response, request)) return response;
   const headers = new Headers(response.headers);
   headers.set(FOOTER_TRAFFIC_HEADER, FOOTER_TRAFFIC_VERSION);
@@ -181,8 +158,8 @@ export function ensureFooterTraffic(response, request) {
     }})
     .on('script[src]', {element(element) {
       const src = element.getAttribute('src') || '';
-      if (sourceIsFooter(src)) state.footer = true;
-      if (sourceIsBeacon(src)) state.beacon = true;
+      if (sourceIsFooter(src) || sourceIsShellBundle(src)) state.footer = true;
+      if (sourceIsBeacon(src) || sourceIsShellBundle(src)) state.beacon = true;
     }})
     .on('body', {element(element) {
       element.onEndTag(end => {

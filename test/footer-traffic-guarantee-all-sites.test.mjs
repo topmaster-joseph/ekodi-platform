@@ -142,12 +142,13 @@ test('public/private path policy', () => {
     assert.equal(isFooterTrafficPublicPath(path), false, path);
 });
 
-test('runtime guarantee: only public 200 HTML GETs, never twice, never over the full Shell', () => {
+test('runtime guarantee: only public 200 HTML GETs, never twice; Shell pages decided by content', () => {
   const html = (headers = {}) => new Response('<html><body>x</body></html>', {headers: {'content-type': 'text/html; charset=utf-8', ...headers}});
   const get = path => new Request('https://ekodi.kr' + path);
   assert.equal(shouldGuaranteeFooterTraffic(html(), get('/sosik')), true);
   assert.equal(shouldGuaranteeFooterTraffic(html(), get('/ekodichurch/admin/history')), false);
-  assert.equal(shouldGuaranteeFooterTraffic(html({'x-ekodi-user-ui': 'v9'}), get('/ekodimall')), false);
+  // A Shell header alone is not proof the Shell reached the page (/cgma/ audit).
+  assert.equal(shouldGuaranteeFooterTraffic(html({'x-ekodi-user-ui': 'v9'}), get('/ekodimall')), true);
   assert.equal(shouldGuaranteeFooterTraffic(html({[FOOTER_TRAFFIC_HEADER]: 'guarantee-v1'}), get('/')), false);
   assert.equal(shouldGuaranteeFooterTraffic(new Response('{}', {headers: {'content-type': 'application/json'}}), get('/')), false);
   assert.equal(shouldGuaranteeFooterTraffic(new Response('', {status: 404, headers: {'content-type': 'text/html'}}), get('/')), false);
@@ -209,14 +210,11 @@ test('page-specific CSP rules are patched in place instead of duplicated', async
   } finally { await rm(root, {recursive: true, force: true}); }
 });
 
-test('Shell-rendered public pages still get the public surface marker', async () => {
-  const {shouldMarkShellSurface} = await import('../footer-traffic-guarantee.js');
-  const shell = (surface = 'public', extra = {}) => new Response('<html><body></body></html>', {headers: {'content-type': 'text/html', 'x-ekodi-user-ui': 'v9', 'x-ekodi-user-ui-surface': surface, ...extra}});
-  assert.equal(shouldMarkShellSurface(shell(), new Request('https://ekodi.kr/ekodichurch/')), true);
-  assert.equal(shouldMarkShellSurface(shell(), new Request('https://ekodi.kr/cgma/')), true);
-  assert.equal(shouldMarkShellSurface(shell('workspace'), new Request('https://ekodi.kr/space/')), false);
-  assert.equal(shouldMarkShellSurface(shell(), new Request('https://ekodi.kr/ekodichurch/admin/')), false);
-  assert.equal(shouldMarkShellSurface(new Response('<html></html>', {headers: {'content-type': 'text/html'}}), new Request('https://ekodi.kr/sosik')), false);
+test('Shell bundle or shared footer already on the page means no duplicate scripts', async () => {
+  const source = await readFile('footer-traffic-guarantee.js', 'utf8');
+  assert.match(source, /function sourceIsShellBundle\(src\)/);
+  assert.match(source, /if \(sourceIsFooter\(src\) \|\| sourceIsShellBundle\(src\)\) state\.footer = true;/);
+  assert.doesNotMatch(source, /if \(response\.headers\.has\('x-ekodi-user-ui'\)\) return false;/);
 });
 
 test('footer stats and beacon accept any declared non-private surface (/cgma/ audit)', async () => {
