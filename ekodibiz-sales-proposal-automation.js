@@ -61,6 +61,31 @@ function readProduct(product){
   const outcomes=product.outcomes.map((x,i)=>safeCatalogText(x,'product.outcomes.'+i,180));
   return Object.freeze({id,version,title,summary,outcomes:Object.freeze(outcomes)});
 }
+/**
+ * Adapts a current EKODIBIZ Worker CATALOG item, which has no explicit
+ * content version, into a deterministic *unverified* snapshot for drafting.
+ * FNV checksum is for preview invalidation, NEVER approval/provenance/security.
+ * Only the catalog owner can attest the live product/version before sending.
+ */
+export function createNativeOfferDraftSnapshot(nativeOffer){
+  if(!nativeOffer||typeof nativeOffer!=='object')
+    throw new TypeError('native CATALOG offer required');
+  const valid=readProduct({...nativeOffer,version:'snapshot-unverified'});
+  const serialized=JSON.stringify([valid.id,valid.title,valid.summary,valid.outcomes,'quote']);
+  let checksum=0x811c9dc5;
+  for(let i=0;i<serialized.length;i++){
+    checksum^=serialized.charCodeAt(i);
+    checksum=Math.imul(checksum,0x01000193)>>>0;
+  }
+  return Object.freeze({
+    ...valid,priceMode:'quote',
+    version:'snapshot-'+checksum.toString(16).padStart(8,'0'),
+    snapshotStatus:'not_source_attested',
+    securityDigest:false,approvedCatalogueVersion:false,
+    // The server must resolve the authoritative current CATALOG item.
+  });
+}
+
 function assertOpportunity(opportunity,productId){
   if(opportunity?.schema!=='ekodi.ekodibiz.sales-opportunity.v1'||
      opportunity.commercialSubject!=='ekodibiz')
