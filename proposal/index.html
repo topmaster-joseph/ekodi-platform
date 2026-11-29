@@ -29,11 +29,13 @@
  <section class="intro" aria-labelledby="pageTitle"><div class="intro-meta"><span>공통 제안서 시스템</span><span>아이디어 · 문서 · 데이터 · URL</span></div>
   <p class="eyebrow">EKODI 제안서 · 로컬 문서 작업실</p>
   <h1 id="pageTitle">어떤 아이디어든,<br>제안서의 시작이 되도록.</h1>
-  <p>분야가 달라도 작업 방식은 하나. 주제·자료를 입력하면 분야에 맞는 목차와 검토 흐름을 구성합니다. 브라우저에서 분야별 초안을 편집하고 기본 DOCX·XLSX·PPTX를 생성합니다. AI 자동조사와 서버 저장은 아직 제공하지 않습니다.</p>
+  <p>분야가 달라도 작업 방식은 하나. 주제·자료를 입력하면 분야에 맞는 목차와 검토 흐름을 구성합니다. 브라우저에서 분야별 초안을 편집하고 기본 DOCX·XLSX·PPTX를 생성합니다. 사이트별 프리셋과 AI 작성 지침 텍스트를 제공하지만 실제 AI 호출, 자동조사와 서버 저장은 아직 제공하지 않습니다.</p>
  </section>
  <section class="panel start" aria-labelledby="startTitle">
   <div class="sectionhead"><div><span class="overline">CREATE NEW</span><h2 id="startTitle">새 제안서 만들기</h2></div><span class="stepcount">STEP 01 / 05</span></div><div class="input-guide"><span>01 주제 입력</span><span>02 관련 자료</span><span>03 목차 생성</span></div>
   <div class="fields">
+   <label class="full">활용 사이트·작성 유형<select id="siteProfileInput" aria-describedby="siteProfileNote"></select></label>
+   <p id="siteProfileNote" class="muted full" role="status" aria-live="polite">사이트별 작성 틀을 선택할 수 있습니다. 사이트 선택만으로 로그인·관리 권한은 부여되지 않습니다.</p>
    <label>제안 주제 또는 사업명<input id="titleInput" type="text" maxlength="160" placeholder="예: 지역 상인 AI 활용 교육 지원사업"></label>
    <label>분야<select id="domainInput"></select></label>
    <label>제안 목적<select id="goalInput"></select></label>
@@ -82,9 +84,9 @@
     <button id="reviewBtn" class="secondary" type="button">검토 항목 확인</button><div id="reviewResult" class="review" role="status" aria-live="polite"></div>
   </section>
   <section class="panel" aria-labelledby="exportTitle"><div class="sectionhead"><h2 id="exportTitle">산출물 내려받기</h2><span class="stepcount">05 / 백업</span></div>
-   <div class="actions"><button id="exportMd" class="primary" type="button">초안 Markdown 저장</button><button id="exportHtml" class="secondary" type="button">인쇄·PDF용 HTML 저장</button><button id="exportBudget" class="secondary" type="button">예산 CSV 저장</button><button id="exportDocx" class="primary" type="button">Word DOCX 저장</button><button id="exportXlsx" class="secondary" type="button">Excel XLSX 저장</button><button id="exportPptx" class="secondary" type="button">PowerPoint PPTX 저장</button><button id="exportSlides" class="secondary" type="button">발표 구성 MD 저장</button><button id="exportJson" class="secondary" type="button">프로젝트 JSON 백업</button></div>
+   <div class="actions"><button id="exportMd" class="primary" type="button">초안 Markdown 저장</button><button id="exportHtml" class="secondary" type="button">인쇄·PDF용 HTML 저장</button><button id="exportBudget" class="secondary" type="button">예산 CSV 저장</button><button id="exportDocx" class="primary" type="button">Word DOCX 저장</button><button id="exportXlsx" class="secondary" type="button">Excel XLSX 저장</button><button id="exportPptx" class="secondary" type="button">PowerPoint PPTX 저장</button><button id="exportSlides" class="secondary" type="button">발표 구성 MD 저장</button><button id="exportAiBrief" class="secondary" type="button">AI 작성 지침 TXT 저장</button><button id="exportJson" class="secondary" type="button">프로젝트 JSON 백업</button></div>
    <p id="backupState" class="muted" role="status" aria-live="polite">프로젝트 JSON을 내려받아 수동으로 백업하세요. 서버에는 저장되지 않습니다.</p>
-   <p class="muted">인쇄·PDF용 HTML은 내려받아 브라우저에서 열고 인쇄해야 합니다. DOCX·XLSX·PPTX는 기본 OOXML 신규 문서로 저장되며, 업로드된 외부 서식을 복제하지 않습니다. HWPX 및 PDF 직접 파일 생성은 지원하지 않습니다. 내보내기는 사용자 기기에서만 처리하며 자동 제출·공유·이메일 전송하지 않습니다. 탭을 닫으면 입력이 사라질 수 있으므로 JSON을 백업하세요.</p>
+   <p class="muted">인쇄·PDF용 HTML은 내려받아 브라우저에서 열고 인쇄해야 합니다. DOCX·XLSX·PPTX는 기본 OOXML 신규 문서로 저장되며, 업로드된 외부 서식을 복제하지 않습니다. HWPX 및 PDF 직접 파일 생성은 지원하지 않습니다. 내보내기는 사용자 기기에서만 처리하며 자동 제출·공유·이메일 전송하지 않습니다. AI 작성 지침 TXT에는 고객정보·작성한 본문·참고자료가 포함되지 않으며 외부 AI로 자동 전송되지 않습니다. 탭을 닫으면 입력이 사라질 수 있으므로 JSON을 백업하세요.</p>
   </section>
  </div>
  <p id="status" class="notice" role="status" aria-live="polite">브라우저 내에서만 작업합니다. 자동 AI 조사·HWPX 제작 기능은 후속 단계입니다. DOCX·XLSX·PPTX 기본 새 문서를 브라우저에서 생성할 수 있습니다.</p>
