@@ -100,3 +100,10 @@ test('the admin page fits a phone width and folds the long link list away',()=>{
   assert.match(html,/@media \(max-width:640px\)/);
   assert.match(html,/<details id="linkPanel" class="panel">/);
 });
+
+test('the public board says the event is over once it has ended',()=>{
+  const html=read('prototypes/cgmurrc-booth-board.html'),js=read('prototypes/cgmurrc-booth-board.js');
+  assert.match(html,/<p id="ended" class="msg" hidden>행사가 끝났습니다/);
+  assert.match(js,/EVENT_ENDS_AT=Date\.parse\('2026-10-28T18:00:00\+09:00'\)/);
+  assert.match(js,/\$\('ended'\)\.hidden=!ended/);
+});

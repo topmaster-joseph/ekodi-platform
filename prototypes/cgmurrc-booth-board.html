@@ -20,6 +20,8 @@ h1{margin:.1rem 0 0;font-size:1.45rem;line-height:1.2;color:var(--teal);word-bre
 button{font:inherit;font-size:.85rem;font-weight:700;min-height:2.2rem;padding:.25rem .8rem;border-radius:.6rem;border:2px solid var(--teal);background:var(--card);color:var(--teal);cursor:pointer;white-space:nowrap}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .msg{margin:0;padding:.5rem .8rem;border-radius:.6rem;background:var(--gold-soft);font-size:.9rem}
+.msg[hidden]{display:none}
+#ended{background:var(--teal-soft);color:var(--teal);font-weight:700}
 .msg.err{background:var(--warn-soft);color:var(--warn);font-weight:600}
 #board{flex:1 0 auto;display:grid;grid-template-rows:repeat(8,minmax(min-content,1fr));border:1px solid var(--line);border-radius:.8rem;background:var(--card)}
 .slot:first-child{border-radius:.8rem .8rem 0 0}.slot:last-child{border-radius:0 0 .8rem .8rem}
@@ -53,6 +55,7 @@ details ul{margin:.3rem 0 0;padding-left:1.1rem}
   </div>
   <button id="refresh" type="button">새로 고침</button>
 </header>
+<p id="ended" class="msg" hidden>행사가 끝났습니다(2026. 10. 28.). 아래는 당일 최종 근무표 기록입니다. 함께해 주신 회원 여러분께 감사드립니다.</p>
 <p id="status" class="msg" role="status" aria-live="polite">근무표를 불러오는 중입니다.</p>
 <div id="board" aria-label="시간대별 담당"></div>
 <footer>

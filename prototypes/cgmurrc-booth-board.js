@@ -1,6 +1,7 @@
 // 누구나 라면 부스 전체 근무표 — public, read-only. Shows confirmed names with their 연번 only.
 const API='/api/cgmurrc/booth/board';
 const $=id=>document.getElementById(id);
+const EVENT_ENDS_AT=Date.parse('2026-10-28T18:00:00+09:00');
 function el(tag,props={},...children){const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e}
 function say(text,kind=''){const s=$('status');s.textContent=text;s.className='msg'+(kind?' '+kind:'');s.hidden=!text}
 
@@ -13,7 +14,8 @@ function render({slots,board}){
     if(!people.length)names.append(el('span',{className:'empty'},'담당 미정'));
     return el('div',{className:'slot'+(slot.tag?' edge':'')},time,names);
   }));
-  $('updated').textContent=`${new Date().toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})} 기준`;
+  const ended=Date.now()>=EVENT_ENDS_AT;$('ended').hidden=!ended;
+  $('updated').textContent=ended?'2026. 10. 28. 행사 최종 근무표':`${new Date().toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})} 기준`;
 }
 async function load(){
   $('refresh').disabled=true;

@@ -25,5 +25,8 @@ test('cgmurrc has canonical/OG metadata and a visible mobile menu',()=>{
   assert.match(page,/property="og:title"/);
   assert.match(page,/property="og:url" content="https:\/\/ekodi\.kr\/cgmurrc"/);
   assert.match(page,/<nav aria-label="주요 메뉴">/);
+  assert.match(page,/property="og:image" content="https:\/\/ekodi\.kr\/cgmurrc\/og\.png"/);
+  assert.match(build,/cgmurrc-og\.png`,`\$\{output\}cgmurrc\/og\.png/);
+  assert.ok(fs.statSync('prototypes/cgmurrc-og.png').size>10000);
   assert.doesNotMatch(page,/@media\(max-width:640px\)\{\.top nav\{display:none\}/);
 });
