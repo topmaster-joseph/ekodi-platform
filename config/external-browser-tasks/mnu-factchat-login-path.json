@@ -1,0 +1,19 @@
+{
+  "taskId": "mnu-factchat-login-path",
+  "purpose": "국립목포대 FactChat 로그인 경로 공개 화면 캡처 (로그인 전 화면만, 입력 없음)",
+  "url": "https://mokpo.factchat.bot/",
+  "deviceProfile": "desktop",
+  "timeoutMs": 110000,
+  "actions": [
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "01-factchat-start"},
+    {"type": "click", "selector": "text=/통합\\s*로그인|학교\\s*계정|SSO|로그인|Login|Sign in/i", "optional": true},
+    {"type": "waitFor", "selector": "input[type=password]", "optional": true, "timeoutMs": 15000},
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "02-login-step"},
+    {"type": "click", "selector": "text=/통합\\s*로그인|학교\\s*계정|SSO|목포대/i", "optional": true},
+    {"type": "waitFor", "selector": "input[type=password]", "optional": true, "timeoutMs": 15000},
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "03-university-sso"}
+  ]
+}
