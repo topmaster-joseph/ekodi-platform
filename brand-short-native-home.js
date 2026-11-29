@@ -11,6 +11,10 @@ const PAGE_ROOTS=Object.freeze({
     owner:'lab',origin:'https://ekodilab.pages.dev/',
     legacyRoot:'/ekodilab',marker:'에코디연구소',
   }),
+  '/mall':Object.freeze({
+    owner:'mall',origin:'https://ekodi-mall.pages.dev/',
+    legacyRoot:'/ekodimall',marker:'EKODI MALL',
+  }),
 });
 
 export function nativeBrandHomeSpec(pathname=''){
