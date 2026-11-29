@@ -72,7 +72,10 @@ jobs:
         env:
           EKODI_BROWSER_TASK_FILE: ${{ steps.task.outputs.file }}
           EKODI_BROWSER_ARTIFACT_DIR: artifacts/external-browser-worker
-        run: node scripts/ekodi-external-browser-worker.mjs | tee artifacts-result.json
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/ekodi-external-browser-worker.mjs | tee artifacts-result.json
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
