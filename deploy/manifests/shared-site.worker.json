@@ -3933,7 +3933,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "온라인 신청서",
+          "봉사 참여 신청서",
           "data-volunteer-form",
           "농협 351-1185-2874-13"
         ],
