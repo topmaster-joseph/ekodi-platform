@@ -27,3 +27,11 @@ The new record provenance for **future** leads is the canonical `ekodi.kr/ekodib
 - Authenticate who can access existing leads and whether purpose-bound retention/deletion is properly implemented.
 - Add secure verified product provenance and eventual tenant-scoped consent before authorized customer communications.
 - This is a source candidate only; protected PR/CI, EKODI AI Orchestrator review, guarded staging, production deployment and actual live evidence are required for release.
+
+## Internal lead/order integrity addendum
+
+The existing Durable Object order endpoint accepted `order.leadId` without checking that the corresponding lead existed or that its goal matched. Replayed `orderId` values could also replace stored orders and create new task records. These would corrupt later CRM attribution and duplicated proposal generation even without externally sending messages.
+
+This isolated source patch adds `validateSalesLeadOrderBinding()` to compare the original lead record and order goal *inside the trusted Durable Object*. It never returns the raw goal. A valid standalone order without a linked lead remains supported. A claimed mismatched lead returns a generic 409 `lead_order_mismatch`. The DO refuses existing lead IDs, returns `order_id_conflict` on inconsistent replay, treats equivalent repeated order IDs as `deduplicated:true`, and prevents duplicate finance-gate timestamp writes.
+
+These protections are **not public-session authentication**. Public client lead IDs are still opaque, and production-origin controls, rate limiting, account membership, purpose-bound retention, and human approvals must be verified separately. Legacy data is not mutated, and order drafts remain unsigned/unpaid.
