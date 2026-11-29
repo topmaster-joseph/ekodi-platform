@@ -39,6 +39,7 @@ test('language changes keep typed data, preserve API payload, and translate subm
   dataset,textContent:text,placeholder:'',attributes:{},listeners:{},
   addEventListener(type,cb){this.listeners[type]=cb},
   setAttribute(key,value){this.attributes[key]=String(value)},
+  removeAttribute(key){delete this.attributes[key]},
   getAttribute(key){return this.attributes[key]||null},
   focus(){}
  });
@@ -55,6 +56,7 @@ test('language changes keep typed data, preserve API payload, and translate subm
  const party=createNode();party.value='2';
  const bricks=createNode();bricks.value='10';
  const partyBox=createNode(),pledgeBox=createNode(),amount=createNode();
+ const panel=createNode(),donorInfo=createNode();panel.hidden=true;donorInfo.hidden=true;
  const button=createNode('신청 접수하기',{vI18n:'submit'});
  const message=createNode();message.dataset.state='';
  const fields={name:'Kim Volunteer',phone:'010-1234-5678',affiliation:'Mokpo School',
@@ -66,7 +68,8 @@ test('language changes keep typed data, preserve API payload, and translate subm
   querySelector(sel){
    const nodes={
     '[data-volunteer-party]':partyBox,'[data-volunteer-pledge]':pledgeBox,
-    '[data-pledge-total]':amount,'[type=submit]':button,'[data-status]':message
+    '[data-pledge-total]':amount,'[type=submit]':button,'[data-status]':message,
+    '[data-v-i18n="formTitle"]':title
    };
    return nodes[sel]||null;
   },
@@ -79,7 +82,8 @@ test('language changes keep typed data, preserve API payload, and translate subm
  const context={
   document:{
    documentElement:{lang:'ko'},title:'제12회 사랑의 연탄 배달 | 에코디 봉사',
-   querySelector(sel){return sel==='[data-volunteer-form]'?form:sel==='[data-registration-state]'?checking:null},
+   querySelector(sel){return sel==='[data-volunteer-form]'?form:sel==='[data-registration-state]'?checking:
+     sel==='[data-apply-panel]'?panel:sel==='[data-volunteer-donation-info]'?donorInfo:null},
    querySelectorAll(sel){
     if(sel==='[data-v-lang]')return [ko,en];
     if(sel==='[data-v-i18n]')return [title,privacy,adminLink,eventDate,checking,button];
@@ -106,6 +110,7 @@ test('language changes keep typed data, preserve API payload, and translate subm
  vm.runInNewContext(source,context,{filename:'volunteer.js'});
  for(let i=0;i<10;i++)await Promise.resolve();
  assert.match(checking.textContent,/접수 중/);
+ assert.equal(panel.hidden,true);
  assert.equal(party.value,'2');
  en.listeners.click();
  assert.equal(context.document.documentElement.lang,'en');
@@ -118,6 +123,21 @@ test('language changes keep typed data, preserve API payload, and translate subm
  assert.equal(input.placeholder,'Enter your name');
  assert.match(location.href,/\?lang=en$/);
  assert.equal(party.value,'2');
+ donationAction.listeners.click();
+ assert.equal(panel.hidden,false);
+ assert.equal(mode.value,'pledge');
+ assert.equal(partyBox.hidden,true);
+ assert.equal(party.disabled,true);
+ assert.equal(pledgeBox.hidden,false);
+ assert.equal(donorInfo.hidden,false);
+ assert.equal(title.textContent,'Briquette Donation Pledge');
+ volunteerAction.listeners.click();
+ assert.equal(mode.value,'volunteer');
+ assert.equal(partyBox.hidden,false);
+ assert.equal(pledgeBox.hidden,true);
+ assert.equal(donorInfo.hidden,true);
+ assert.equal(party.value,'2');
+ assert.equal(title.textContent,'Volunteer Application');
  await form.listeners.submit({preventDefault(){}});
  assert.equal(requests[1].url,'/volunteer/api/campaigns/2026-coal-delivery/apply');
  const saved=JSON.parse(requests[1].options.body);
@@ -130,7 +150,7 @@ test('language changes keep typed data, preserve API payload, and translate subm
  assert.equal(button.disabled,true);
  ko.listeners.click();
  assert.equal(context.document.documentElement.lang,'ko');
- assert.equal(title.textContent,'온라인 신청서');
+ assert.equal(title.textContent,'봉사 참여 신청서');
  assert.equal(adminLink.textContent,'관리자 페이지');
  assert.match(message.textContent,/봉사 참여 신청이 접수됐습니다/);
  assert.equal(input.placeholder,'이름을 입력하세요');
@@ -145,4 +165,7 @@ test('language changes keep typed data, preserve API payload, and translate subm
  assert.equal(mode.value,'volunteer');
  assert.equal(party.disabled,false);
  assert.equal(bricks.disabled,true);
+ assert.equal(party.value,'2');
+ assert.equal(pledgeBox.hidden,true);
+ assert.equal(donorInfo.hidden,true);
 });
