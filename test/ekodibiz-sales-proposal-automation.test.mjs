@@ -12,7 +12,7 @@ import {
 const workspaceId='ws-ekodibiz', businessLineId='marketing';
 const lead={leadId:'LEAD-ABC123',intent:'sales',
   recommendedOfferId:'lead-conversion',containsContactData:false,
-  goal:'SENSITIVE_CUSTOMER_NAME / confidential requirement',source:'biz.ekodi.kr'};
+  goal:'SENSITIVE_CUSTOMER_NAME / confidential requirement',source:'ekodi.kr/ekodibiz'};
 const product={id:'lead-conversion',version:'catalog-20261129',
   title:'문의·예약 전환팩',
   summary:'문의에서 상담·예약으로 이어지는 경로를 검토하고 개선 방향을 설계합니다.',
