@@ -175,15 +175,17 @@ export function prepareAutomatedEkodibizSalesDraft({
 export function planEkodibizProposalFollowUp({
   opportunity,sourceEventRef,referenceTime,consentScope='unknown',lastExternalContactAt=null
 }={}){
-  if(!opportunity||opportunity.schema!=='ekodi.ekodibiz.sales-opportunity.v1')
-    throw new TypeError('Sales OS opportunity required');
+  if(!opportunity||opportunity.schema!=='ekodi.ekodibiz.sales-opportunity.v1'||
+     opportunity.commercialSubject!=='ekodibiz')
+    throw new TypeError('EKODIBIZ Sales OS opportunity required');
   opaque(opportunity.workspaceId,'workspaceId');
   opaque(opportunity.opportunityId,'opportunityId');
   opaque(sourceEventRef,'sourceEventRef');
   const now=toUtc(referenceTime,'referenceTime');
+  let lastContact=null;
   if(lastExternalContactAt!==null){
-    const last=toUtc(lastExternalContactAt,'lastExternalContactAt');
-    if(last>now)throw new RangeError('last external contact cannot be in future');
+    lastContact=toUtc(lastExternalContactAt,'lastExternalContactAt');
+    if(lastContact>now)throw new RangeError('last external contact cannot be in future');
   }
   if(!['unknown','none','transactional','marketing'].includes(consentScope))
     throw new TypeError('invalid consentScope');
@@ -193,13 +195,20 @@ export function planEkodibizProposalFollowUp({
     throw new TypeError('unknown Sales OS stage');
   const task=done?'none':hasSent?'review_reply_and_consent':'review_proposal_and_customer_need';
   const sendConsent=consentScope==='marketing';
-  const dueAt=done?null:new Date(now.getTime()+(hasSent?3:1)*86400000).toISOString();
+  // Review frequency guard: never recommend a second outbound touch less
+  // than 72h after an already recorded contact, even when the proposal stage
+  // could otherwise suggest an earlier follow-up. Still no auto-send.
+  const baseDue=now.getTime()+(hasSent?3:1)*86400000;
+  const cooldownAt=lastContact?lastContact.getTime()+72*3600000:null;
+  const dueAt=done?null:new Date(Math.max(baseDue,cooldownAt??0)).toISOString();
   return Object.freeze({
     status:'planned_only',executed:false,
     workspaceId:opportunity.workspaceId,opportunityId:opportunity.opportunityId,
     sourceEventRef,
     idempotencyRef:['sales-followup',opportunity.workspaceId,opportunity.opportunityId,sourceEventRef].join(':'),
     action:task,dueAt,
+    minHoursSincePreviousExternalContact:72,
+    latestContactCooldownApplied:!done&&cooldownAt!==null&&cooldownAt>baseDue,
     requiresHumanReview:!done,
     contactConsentStatus:consentScope,
     marketingConsentVerifiedByServer:false,
