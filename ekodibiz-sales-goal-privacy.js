@@ -1,0 +1,33 @@
+/**
+ * EKODIBIZ anonymous-intent intake: bounded baseline screening.
+ *
+ * This does NOT identify every form of personal information (including names)
+ * and must never be presented as complete anonymization or legal consent.
+ * Reject obvious contact/credential strings BEFORE storing goal text.
+ */
+const MAX_GOAL_LENGTH=4000;
+const PERSONAL_CONTACT_PATTERNS=Object.freeze([
+  /(?:^|[^\w.+-])[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}(?=$|[^\w.-])/i,
+  /(?:^|[^\d])(?:\+82[- ]?10|01[016789])[- ]?\d{3,4}[- ]?\d{4}(?=$|[^\d])/,
+  /(?:^|[^\d])0(?:2|3[1-3]|4[1-4]|5[1-5]|6[1-4])[- ]?\d{3,4}[- ]?\d{4}(?=$|[^\d])/,
+  /\b\d{11,19}\b/,
+  /(?:sk-(?:proj-|live-|test-)[a-z0-9_-]+|ghp_[a-z0-9]{16,}|github_pat_[a-z0-9_]+|AIza[a-z0-9_-]{16,})/i,
+  /\b(?:password|passwd|api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token)\s*[:=]\s*\S+/i,
+  /(?:https?:\/\/[^\s?#]+[^\s]*[?&](?:token|access_token|api_key|session|auth|key)=)/i,
+]);
+export const EKODIBIZ_GOAL_PRIVACY_CONTRACT=Object.freeze({
+  maxLength:MAX_GOAL_LENGTH,
+  mode:'free-text-contact-screened',
+  anonymizationGuaranteed:false,
+  contactPatternsOnly:true,
+  requiresPurposeBoundRetentionAndHumanReview:true
+});
+export function cleanAnonymousSalesGoal(value){
+  if(typeof value!=='string')throw new TypeError('goal_required');
+  const text=value.trim().replace(/\s+/g,' ');
+  if(!text)throw new Error('goal_required');
+  if(text.length>MAX_GOAL_LENGTH)throw new Error('goal_too_long');
+  if(PERSONAL_CONTACT_PATTERNS.some(pattern=>pattern.test(text)))
+    throw new Error('goal_contains_contact_data');
+  return text;
+}
