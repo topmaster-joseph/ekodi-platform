@@ -30,7 +30,7 @@
     return;
   }
   $('cardHandoff').hidden = true;
-  $('editorTitle').textContent = product.name + ' 시안 작업';
+  $('editor-title').textContent = product.name + ' 시안 작업';
   $('previewTitle').textContent = product.name + ' 미리보기';
   document.title = product.name + ' 시안 · 에코디인쇄';
   $('format').innerHTML = product.formats.map((f,i) =>
