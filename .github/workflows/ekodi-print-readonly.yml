@@ -40,7 +40,10 @@ jobs:
           node --check scripts/verify-print-production.mjs
           node --test test/print-csp-policy.test.mjs test/verify-print-production.test.mjs
       - name: Check live public paths from EKODI cloud runner (GET only)
-        if: github.event_name != 'pull_request'
+        # Same-repo PRs perform public GET-only verification, never a production write.
+        if: >-
+          github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository
         run: node scripts/verify-print-production.mjs
       - name: Record source release revision
         if: always()
