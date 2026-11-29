@@ -60,3 +60,22 @@ test('SVG startup failure must produce a second safe, screenshot-bearing browser
   assert.equal(calls.length,2);
   assert.ok(lines.some(s=>s.includes('EKODI_PRINT_NATIVE_DIAGNOSTIC=')&&s.includes('Refused to load script')));
 });
+
+test('Strict CSP may block injected Cloudflare Insights while first-party Print editor remains healthy',()=>{
+  const report=sample();
+  report.consoleErrors=[
+    "Refused to load the script 'https://static.cloudflareinsights.com/beacon.min.js/example' because it violates the following Content Security Policy directive: \"script-src 'self'\".",
+    "Refused to execute inline script because it violates the following Content Security Policy directive: \"script-src 'self'\"."
+  ];
+  report.requestFailures=[{url:'https://static.cloudflareinsights.com/beacon.min.js/example',failure:'csp'}];
+  assert.equal(examinePrintNativeReceipt(report,'desktop').javascriptReady,true);
+  for(const message of [
+    "Refused to load the script 'https://ekodi.kr/print/studio.js' because it violates Content Security Policy",
+    "Refused to load the stylesheet 'https://ekodi.kr/print/studio.css' because it violates Content Security Policy",
+    "Refused to load the script 'https://unexpected.example/test.js' because it violates Content Security Policy",
+    "Refused to load the script 'https://ekodi.kr/print/studio.js' because script-src 'none'"
+  ]){
+    const unsafe=sample();unsafe.consoleErrors=[message];
+    assert.throws(()=>examinePrintNativeReceipt(unsafe,'desktop'));
+  }
+});

@@ -16,7 +16,22 @@ export function examinePrintNativeReceipt(report,profile){
   assert.equal(report.hostInputInjection,false);
   assert.ok(report.finalUrl.startsWith('https://ekodi.kr/print/cards/'),'Card product destination must stay canonical');
   assert.deepEqual(report.pageErrors,[],'Print JavaScript browser errors '+profile);
-  const printCspErrors=report.consoleErrors.filter(s=>/\/print\/studio\.(css|js)|Refused to load (?:the )?(?:stylesheet|script)|script-src 'none'|style-src 'unsafe-inline'/i.test(s));
+  // A strict first-party CSP intentionally blocks Cloudflare Insights' injected
+  // third-party beacon and its inline bootstrap. Neither is a Print application
+  // asset. Do not mistake those successful security denials for a broken editor.
+  // Any blocked first-party Print script/style or unexpected third-party script
+  // remains a hard FAIL, as do actual JS page errors and missing SVGs.
+  const printCspErrors=report.consoleErrors.filter(message=>{
+    const line=String(message||'');
+    if(/\/print\/studio\.(?:css|js)/i.test(line))return true;
+    if(/script-src 'none'|style-src 'unsafe-inline'/i.test(line))return true;
+    if(/static\.cloudflareinsights\.com\/beacon\.min\.js/i.test(line)
+      && /Refused to load (?:the )?script/i.test(line)
+      && /script-src 'self'/i.test(line))return false;
+    if(/^Refused to execute inline script because it violates/i.test(line)
+      && /script-src 'self'/i.test(line))return false;
+    return /Refused to load (?:the )?(?:stylesheet|script)/i.test(line);
+  });
   assert.deepEqual(printCspErrors,[],'Browser blocked Print JS/CSS '+profile);
   const printRequestFailures=report.requestFailures.filter(row=>/^https:\/\/ekodi\.kr\/print\/studio\.(?:css|js)/.test(row.url));
   assert.deepEqual(printRequestFailures,[],'Missing Print JS/CSS '+profile);
