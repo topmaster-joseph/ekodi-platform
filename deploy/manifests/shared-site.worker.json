@@ -3941,6 +3941,37 @@
           "x-ekodi-canonical-surface: volunteer"
         ],
         "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/cgmurrc",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "무안군 청계면 도시재생사업 주민협의체",
+          "cgmurrc@gmail.com",
+          "ramen-booth-2026-10-28"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: cgmurrc-static"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/cgmurrc/booth/admin/app.js",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "bulkConfirm",
+          "ekodi_token"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: cgmurrc-static"
+        ],
+        "rollbackVerify": false
       }
     ],
     "attestationPath": "/__ekodi/version"
