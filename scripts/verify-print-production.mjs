@@ -8,9 +8,16 @@ function inspect(path,type,body,headers){
   if(PRINT_PATHS.includes(path)){
     assert.match(type,/text\/html/i,path+' content-type');
     const csp=String(headers.get('content-security-policy')||'');
-    for(const directive of ["default-src 'none'","script-src 'self'","style-src 'self'","connect-src 'none'"]){
-      assert.ok(csp.split(';').some(part=>part.trim()===directive),path+' CSP missing '+directive);
+    const directives=csp.split(';').map(part=>part.trim()).filter(Boolean);
+    for(const directive of ["default-src 'none'","script-src 'self'","style-src 'self'"]){
+      assert.ok(directives.includes(directive),path+' CSP missing '+directive+'; observed: '+csp.slice(0,500));
     }
+    // Edge-injected same-origin visit analytics can replace the static connect-src 'none'
+    // with 'self'. An absent directive is also safe because default-src remains 'none'.
+    // Fail closed for arbitrary third-party network destinations.
+    const connections=directives.filter(item=>item==='connect-src'||item.startsWith('connect-src '));
+    assert.ok(connections.every(item=>item==="connect-src 'none'"||item==="connect-src 'self'"),
+      path+' unexpected outbound CSP: '+csp.slice(0,500));
     assert.ok(!csp.includes("script-src 'none'"),path+' blocks editor JavaScript');
     assert.match(String(headers.get('cache-control')||''),/no-store/,path+' draft cache policy');
     for(const marker of HTML_MARKERS) assert.ok(body.includes(marker),path+' missing '+marker);
