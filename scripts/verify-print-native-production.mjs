@@ -1,0 +1,70 @@
+// EKODI-owned browser proof for public /print only: no sign-in, POST, or vendor handoff.
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {runTask} from './ekodi-background-browser-worker.mjs';
+import {classifyMutationSecurityBlock} from './education-native-security-observations.mjs';
+
+const root=path.resolve('artifacts/print-native-production');
+const approvedProfiles=Object.freeze(['compact-mobile','mobile-portrait','tablet','desktop']);
+export function examinePrintNativeReceipt(report,profile){
+  assert.equal(report.ok,true,'Native task failed '+profile);
+  assert.equal(report.mode,'ekodi-owned-background-browser');
+  assert.equal(report.canonicalOrigin,'https://ekodi.kr');
+  assert.equal(report.allowMutation,false);
+  assert.equal(report.activeUserProfileReused,false);
+  assert.equal(report.hostInputInjection,false);
+  assert.ok(report.finalUrl.startsWith('https://ekodi.kr/print/cards/'),'Card product destination must stay canonical');
+  assert.deepEqual(report.pageErrors,[],'Print JavaScript browser errors '+profile);
+  const printCspErrors=report.consoleErrors.filter(s=>/\/print\/studio\.(css|js)|Refused to load (?:the )?(?:stylesheet|script)|script-src 'none'|style-src 'unsafe-inline'/i.test(s));
+  assert.deepEqual(printCspErrors,[],'Browser blocked Print JS/CSS '+profile);
+  const printRequestFailures=report.requestFailures.filter(row=>/^https:\/\/ekodi\.kr\/print\/studio\.(?:css|js)/.test(row.url));
+  assert.deepEqual(printRequestFailures,[],'Missing Print JS/CSS '+profile);
+  const otherMutations=report.blockedMutations.filter(row=>classifyMutationSecurityBlock(row.method,row.url)===null);
+  assert.deepEqual(otherMutations,[],'Unexpected blocked mutation '+profile);
+  const snaps=report.results.filter(r=>r.type==='snapshot');
+  assert.equal(snaps.length,3,'Require root, flyer, card snapshots');
+  for(const snap of snaps)assert.equal(snap.horizontalOverflow,false,'Horizontal overflow '+profile+' '+snap.url);
+  assert.match(snaps[0].bodyText,/온라인 시안 작업/);
+  assert.match(snaps[1].url,/\/print\/flyers\/$/);
+  assert.match(snaps[2].url,/\/print\/cards\/$/);
+  assert.ok(report.screenshots.length>=3,'Visual proof screens missing '+profile);
+  return {profile,finalUrl:report.finalUrl,screenshots:report.screenshots.map(s=>s.file),javascriptReady:true,blockingErrors:0,overflow:false};
+}
+export async function verifyPrintNative({run=runTask,artifactRoot=root,profiles=approvedProfiles}={}){
+  const receipts=[];
+  for(const profile of profiles){
+    const task={
+      taskId:'print-native-'+profile,
+      path:'/print/',
+      deviceProfile:profile,
+      allowMutation:false,
+      timeoutMs:120000,
+      actions:[
+        {type:'waitFor',selector:'#previewSvg svg',timeoutMs:15000},
+        {type:'fill',selector:'#headline',value:'EKODI 인쇄 시안 실증'},
+        {type:'snapshot'},
+        {type:'screenshot',name:'print-home-'+profile,fullPage:true},
+        {type:'click',selector:'a[data-product="flyers"]'},
+        {type:'waitFor',selector:'#previewSvg svg',timeoutMs:15000},
+        {type:'snapshot'},
+        {type:'screenshot',name:'print-flyers-'+profile,fullPage:true},
+        {type:'click',selector:'a[data-product="cards"]'},
+        {type:'waitFor',selector:'#cardHandoff:not([hidden])',timeoutMs:15000},
+        {type:'snapshot'},
+        {type:'screenshot',name:'print-cards-'+profile,fullPage:true}
+      ]
+    };
+    const result=await run(task,{artifactRoot});
+    const proof=examinePrintNativeReceipt(result,profile);
+    console.log('EKODI_PRINT_NATIVE_PROFILE='+JSON.stringify(proof));
+    receipts.push(proof);
+  }
+  await fs.mkdir(artifactRoot,{recursive:true});
+  const evidence={ok:true,provider:'ekodi-owned-background-browser',site:'https://ekodi.kr/print/',profiles:receipts};
+  await fs.writeFile(path.join(artifactRoot,'print-native-production.json'),JSON.stringify(evidence,null,2));
+  return evidence;
+}
+if(process.argv[1]&&new URL(import.meta.url).pathname===process.argv[1]){
+  verifyPrintNative().catch(e=>{console.error(e.message);process.exitCode=1;});
+}
