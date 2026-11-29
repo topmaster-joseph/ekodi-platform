@@ -157,6 +157,19 @@ test('early-stage follow-up is for manual review; closed deals have no scheduled
   }
 });
 
+test('prior customer contact defers follow-up by at least 72 hours',()=>{
+  const args={opportunity,sourceEventRef:'event-cooldown',referenceTime:'2026-11-29T00:00:00Z',
+    lastExternalContactAt:'2026-11-28T23:00:00Z',consentScope:'marketing'};
+  const result=planEkodibizProposalFollowUp(args);
+  assert.equal(result.dueAt,'2026-12-01T23:00:00.000Z');
+  assert.equal(result.latestContactCooldownApplied,true);
+  assert.equal(result.minHoursSincePreviousExternalContact,72);
+  assert.equal(result.mayAutoSend,false);
+  assert.throws(()=>planEkodibizProposalFollowUp({
+    ...args,opportunity:{...opportunity,commercialSubject:'another-merchant'}
+  }),/EKODIBIZ Sales OS opportunity required/);
+});
+
 test('follow-up rejects future timestamps, unsupported consent and bad source keys',()=>{
   const args={opportunity,sourceEventRef:'event-12',referenceTime:'2026-11-29T00:00:00Z'};
   assert.throws(()=>planEkodibizProposalFollowUp({...args,consentScope:'assumed'}),/invalid consentScope/);
