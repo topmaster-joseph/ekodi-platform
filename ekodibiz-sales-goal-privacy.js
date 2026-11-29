@@ -34,3 +34,22 @@ export function cleanAnonymousSalesGoal(value){
     throw new Error('goal_contains_contact_data');
   return text;
 }
+
+/**
+ * Enforce origin integrity for an existing, anonymous Durable Object lead.
+ * The check MUST happen in the same trusted DO that owns the original record.
+ * It compares goal strings locally; the raw goal is never returned to callers.
+ * A missing leadId is a standalone (unlinked) request, not a forged link.
+ */
+export function validateSalesLeadOrderBinding(order,storedLead){
+  if(!order||typeof order!=='object')throw new TypeError('order_required');
+  if(order.leadId===null||order.leadId===undefined||order.leadId===''){
+    return Object.freeze({linked:false,fromOriginalRecord:false});
+  }
+  if(typeof order.leadId!=='string'||!/^LEAD-[A-Za-z0-9-]{2,100}$/.test(order.leadId)||
+     !storedLead||storedLead.leadId!==order.leadId||
+     typeof order.goal!=='string'||storedLead.goal!==order.goal){
+    throw new Error('lead_order_mismatch');
+  }
+  return Object.freeze({linked:true,fromOriginalRecord:true,customerDataReturned:false});
+}
