@@ -1,11 +1,19 @@
 name: EKODI Mall SEO Probe
+# deployment-guardrail: read-only-live-audit
 
 # 운영자 진단용(읽기 전용): 사이트맵·robots·IndexNow 키·상품 페이지 메타를 실제 운영 주소에서 확인해 체크런 주석으로 남긴다.
 on:
   workflow_dispatch:
+  # SEARCH-EXPOSURE-FIX-20261128: 수동 전용이라 10/30 이후 멈춰 있던 점검을 주 1회(월 05:23 KST) 자동 실행.
+  schedule:
+    - cron: '23 20 * * 0'
 
 permissions:
   contents: read
+
+concurrency:
+  group: ekodi-mall-seo-probe
+  cancel-in-progress: true
 
 jobs:
   probe:
@@ -39,3 +47,15 @@ jobs:
           for url in ([mall[0]] if mall else []) + ['https://ekodi.kr/ekodimall/']:
               code, html = get(url)
               note('page', f'{url} http={code} title={meta(html, r"<title>([^<]*)")} | desc={meta(html, r"name=.description. content=.([^\"]*)")} | og={meta(html, r"property=.og:image. content=.([^\"]*)")} | jsonld={html.count("application/ld+json")} | robots={meta(html, r"name=.robots. content=.([^\"]*)")}')
+          # 예약 실행이 실패를 놓치지 않도록 핵심 노출 조건이 깨지면 실패로 끝낸다(읽기 전용, 자동 수정 없음).
+          problems = []
+          if not locs: problems.append('sitemap_empty_or_unreachable')
+          if not mall: problems.append('sitemap_has_no_mall_products')
+          if 'ekodi.kr/ekodimall/sitemap.xml' not in robots: problems.append('robots_missing_mall_sitemap')
+          if 'ekodi.kr/books/sitemap.xml' not in robots: problems.append('robots_missing_books_sitemap')
+          code, _ = get('https://ekodi.kr/e4c0d1a7b29f43d8a65c712fe9b3048c.txt')
+          if code != 200: problems.append(f'indexnow_key_http_{code}')
+          if problems:
+              print('::error title=mall-seo-probe::' + ', '.join(problems))
+              raise SystemExit(1)
+          note('result', 'all discovery checks passed')

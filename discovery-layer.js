@@ -56,6 +56,9 @@ function deniedRobotGroup(userAgent) { return `User-agent: ${userAgent}\nDisallo
 export const DISCOVERY_SERVICE_SITEMAPS = Object.freeze([
   '/ekodimall/sitemap.xml',
   '/funding/sitemap.xml',
+  // SEARCH-EXPOSURE-FIX-20261128: 에코디서점 도서 상세 사이트맵. /books/robots.txt 는 호스트 루트가 아니라
+  // 검색엔진이 읽지 않으므로 루트 robots.txt 에서 선언해야 발견된다.
+  '/books/sitemap.xml',
 ]);
 
 export function renderRobotsTxt(origin = DISCOVERY_ORIGIN) {
