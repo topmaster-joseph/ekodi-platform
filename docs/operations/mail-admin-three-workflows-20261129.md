@@ -17,3 +17,11 @@
 - 접근성: `role=tablist`, 좌·우 화살표/Home/End 탐색, `aria-controls`, `details`/`summary`, 클릭 시 등록 위치 스크롤. 모바일 3개 탭 한 화면 배치, 헤더·본문 공통 최대 1040px.
 - 로그인이 없는 경우 기존 통합인증으로 원래 페이지 복귀한다. `#add`, `#help` 외부 링크와 `#setup`의 기존 동작은 호환 유지한다.
 - 완료 조건: node --test mail-admin-tab-layout, mail-admin-header-width, mail-control; 기존 전체 CI; 오케스트레이터 recovery PR의 보호 릴리스; 익명 API 권한 검증; 로그인 권한별 GUI 실증. 실제 휴대전화 푸시 수신/문서 법적 발행은 별도 확인.
+
+## 2026-11-29 정식 복구 PR CI 재실행 절차
+
+- 기존 작성 작업: #10545, 최초 작업 PR #10546. 정확한 기능 변경 SHA: `7f044cc1c87ba187df1f4299e30dff2619d6a481`.
+- EKODI 공식 오케스트레이터 복구 PR: #10547; 릴리스 작업 `orch_recovery_7f044cc1c87ba187df1f4299e30dff26`, 브랜치 `ai/chatgpt/orch_recovery_7f044cc1c87ba187df1f4299e30dff26`.
+- GitHub Actions 봇이 만든 복구 PR의 최초 check run은 `action_required`이며 실행된 작업 0개였음. 이는 통과한 시험이 아니다.
+- 승인된 GitHub 연결을 이용해 **이 마크다운 문서만** 후속 갱신함으로써 인증된 PR CI를 요청한다. 애플리케이션 JS/테스트/배포 설정 및 권한을 추가 변경하지 않는다.
+- 보호된 CI 전체 성공, 정식 provenance 확인, main 충돌 해소, 배포 단계를 실제로 통과하기 전에는 `완료`로 기록하지 않는다. 실제 운영화면 및 사용자의 휴대전화 수신은 각각 별도 검증한다.
