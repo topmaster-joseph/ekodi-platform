@@ -16,7 +16,7 @@ test('first volunteer campaign represents the source flyer without inventing an 
  assert.equal(campaign.key,'261205-coal-delivery');
  assert.equal(campaign.capacity,50);
  assert.equal(campaign.unitPrice,1300);
- assert.match(campaign.deadline,/11월 27일/);
+ assert.match(campaign.deadline,/12월 3일/);
  assert.match(campaign.date,/12월 5일/);
  assert.equal(campaign.bank,'농협 351-1185-2874-13');
 });
@@ -35,7 +35,7 @@ test('the 12th coal campaign reproduces the uploaded flyer testimony and full or
   '유달동 주민센터의 추천',
   '삶으로 가르치는 것만이 남는다',
   '살아있는 교육과 더불어 살아가는 아름다운 추억',
-  '선착순 50명(11월27일 낮 12시까지 신청서, 전화, 문자, 구글폼으로 신청)',
+  '신청 마감 연장: 12월 3일(목) 오후 11시 59분까지. 선착순 50명(신청서, 전화, 문자, 구글폼 신청 가능)',
   '연탄(1장 1,300원), 보일러등유 오십만원',
   '연탄 기부도 하고 기쁜 마음과 몸으로 사랑의 봉사를 신청합니다.',
   '(사)Hearts&amp;Hands',
@@ -90,14 +90,20 @@ test('EKODI volunteer and coal activity use two separate primary images, with or
  assert.match(html,/width="1672" height="448"/);
  assert.match(html,/class="volunteer-original"/);
  assert.match(html,/0e814c8e-34ca-4768-b1c0-66c3f6a61a53\.jpg/);
- assert.match(html,/href="\/volunteer\/activities\/2026-coal-delivery">봉사·후원 신청하기<\/a>/);
+ assert.match(html,/\?apply=volunteer#volunteer-form">봉사 참여 신청<\/a>/);
+ assert.match(html,/\?apply=pledge#volunteer-form">연탄 후원 신청<\/a>/);
  assert.doesNotMatch(html,/함께하는 마음이|자원봉사 참여부터 물품 후원까지/);
  assert.equal((html.match(/class="cta volunteer-primary"/g)||[]).length,1);
  const detail=await visit('/volunteer/activities/2026-coal-delivery');
  const detailHtml=await detail.text();
  assert.match(detailHtml,/b92a8103-0ca0-427e-aa18-c2ba667c711c\.png/);
  assert.doesNotMatch(detailHtml,/1d0668d9-71d5-4fd7-8cbe-02a7e0a2e8a3\.png/);
- assert.match(detailHtml,/href="#volunteer-form">신청서 작성하기/);
+ assert.match(detailHtml,/data-v-i18n="startApplication" data-v-apply-mode="volunteer" href="#volunteer-form">봉사 신청서 작성하기/);
+ assert.match(detailHtml,/data-apply-panel hidden/);
+ assert.match(detailHtml,/input type="hidden" name="mode" value="volunteer"/);
+ assert.doesNotMatch(detailHtml,/<select name="mode"/);
+ assert.match(detailHtml,/data-volunteer-donation-info hidden/);
+ assert.match(detailHtml,/2026년 12월 3일\(목\) 오후 11시 59분/);
  const css=await readFile(new URL('../space/volunteer.css',import.meta.url),'utf8');
  assert.match(css,/\.volunteer-brand-banner img,\.volunteer-coal-banner img\s*\{[^}]*width:100%/);
  assert.match(css,/@media\(max-width:700px\)/);

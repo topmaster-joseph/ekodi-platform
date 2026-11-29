@@ -767,7 +767,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "온라인 신청서",
+          "봉사 참여 신청서",
           "data-volunteer-form",
           "name=\"privacyConsent\"",
           "농협 351-1185-2874-13",
@@ -778,6 +778,9 @@
           "행20:35",
           "data-v-apply-mode=\"volunteer\"",
           "data-v-apply-mode=\"pledge\"",
+          "data-apply-panel hidden",
+          "data-volunteer-donation-info hidden",
+          "신청 마감 연장: 2026년 12월 3일(목) 오후 11시 59분까지",
           "목포예찬교회",
           "data-v-lang=\"ko\"",
           "data-v-lang=\"en\"",
@@ -795,10 +798,12 @@
         "statuses": [200],
         "redirect": "manual",
         "expect": [
-          "Volunteer & Donation Application",
+          "Volunteer Application",
           "languageButtons",
           "contact_conflict",
-          "history.replaceState"
+          "history.replaceState",
+          "selectMode",
+          "submitPledge"
         ],
         "headerExpect": [
           "x-ekodi-route: volunteer-asset"
