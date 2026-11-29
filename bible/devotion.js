@@ -396,24 +396,57 @@ function boot(root) {
     const info = el('p','dv-meta',`승인된 공통본문 ${data.passage}은 수정하지 않습니다. 세부 적용 자료만 편집합니다. 상태: ${data.admin.status}`);
     const form = el('form','dv-editor-form');
     const source = data.activities;
+    // 2026-11-29: 세부 항목을 탭으로 묶어 한 번에 한 묶음만 보이게 합니다(저장은 모든 탭을 함께).
     const sections = [
-      ['theme','주제','text'],['keyLine','핵심 문장','textarea'],
-      ['poem.title','묵상 시 제목','text'],['poem.lines','시 · 줄마다 한 행','textarea'],
-      ['song.title','묵상 노래 제목','text'],['song.mood','노래 분위기','text'],
-      ['song.verse','노래 1절 · 줄마다 한 행','textarea'],['song.refrain','노래 후렴 · 줄마다 한 행','textarea'],
-      ['song.mrUrl','CCM MR · 사용권 확인된 /bible/media/ 파일','text'],
-      ['song.mrTitle','MR 제목','text'],
-      ['questions','적용 질문 · 각 행에 분류|질문','textarea'],
-      ['action','오늘의 실천','textarea'],['family','가정·어린이','textarea'],
-      ['prayer','묵상기도 · 기도문','textarea'],
+      ['theme','주제','text','basic'],['keyLine','핵심 문장','textarea','basic'],
+      ['poem.title','묵상 시 제목','text','poem'],['poem.lines','시 · 줄마다 한 행','textarea','poem'],
+      ['song.title','묵상 노래 제목','text','song'],['song.mood','노래 분위기','text','song'],
+      ['song.verse','노래 1절 · 줄마다 한 행','textarea','song'],['song.refrain','노래 후렴 · 줄마다 한 행','textarea','song'],
+      ['song.mrUrl','CCM MR · 사용권 확인된 /bible/media/ 파일','text','song'],
+      ['song.mrTitle','MR 제목','text','song'],
+      ['questions','적용 질문 · 각 행에 분류|질문','textarea','questions'],
+      ['action','오늘의 실천','textarea','questions'],['family','가정·어린이','textarea','family'],
+      ['prayer','묵상기도 · 기도문','textarea','prayer'],
     ];
+    const EDITOR_TABS = [['basic','주제·핵심'],['poem','묵상 시'],['song','묵상 노래'],['questions','질문·실천'],['family','가정·어린이'],['prayer','묵상기도']];
+    const editorTabbar = el('div','dv-editor-tabs');
+    editorTabbar.setAttribute('role','tablist');
+    editorTabbar.setAttribute('aria-label','묵상 적용 편집 항목');
+    const editorPanes = new Map();
+    const editorTabButtons = new Map();
+    const selectEditorTab = id => {
+      for (const [key, pane] of editorPanes) pane.hidden = key !== id;
+      for (const [key, button] of editorTabButtons) { const on = key === id; button.classList.toggle('active', on); button.setAttribute('aria-selected', on ? 'true' : 'false'); button.tabIndex = on ? 0 : -1; }
+    };
+    for (const [id, labelText] of EDITOR_TABS) {
+      const button = el('button','dv-editor-tab',labelText);
+      button.type = 'button';
+      button.id = `dv-editor-tab-${id}`;
+      button.dataset.editorTab = id;
+      button.setAttribute('role','tab');
+      button.setAttribute('aria-controls',`dv-editor-pane-${id}`);
+      button.addEventListener('click',()=>selectEditorTab(id));
+      editorTabbar.append(button);
+      editorTabButtons.set(id, button);
+      const pane = el('div','dv-editor-pane');
+      pane.id = `dv-editor-pane-${id}`;
+      pane.setAttribute('role','tabpanel');
+      pane.setAttribute('aria-labelledby',button.id);
+      editorPanes.set(id, pane);
+    }
+    editorTabbar.addEventListener('keydown',event=>{
+      if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
+      const ids=EDITOR_TABS.map(t=>t[0]);const at=ids.indexOf(editorTabbar.querySelector('[aria-selected="true"]')?.dataset.editorTab);
+      const next=ids[(at+(event.key==='ArrowRight'?1:ids.length-1))%ids.length];selectEditorTab(next);editorTabButtons.get(next).focus();event.preventDefault();
+    });
+    form.append(editorTabbar,...editorPanes.values());
     const bindings = new Map();
     const getValue = path => {
       if (path === 'questions') return (source.questions||[]).map(q=>`${q.kind}|${q.text}`).join('\n');
       const value = path.split('.').reduce((obj,key)=>obj?.[key],source);
       return Array.isArray(value)?value.join('\n'):String(value||'');
     };
-    for (const [path,labelText,kind] of sections) {
+    for (const [path,labelText,kind,tab] of sections) {
       const label = el('label','dv-editor-field');
       const textLabel = el('span','',labelText);
       const field = el(kind === 'textarea'?'textarea':'input','dv-editor-input');
@@ -421,8 +454,9 @@ function boot(root) {
       field.value = getValue(path);
       field.dataset.editor = path;
       field.setAttribute('aria-label',labelText);
-      label.append(textLabel,field);form.append(label);bindings.set(path,field);
+      label.append(textLabel,field);editorPanes.get(tab).append(label);bindings.set(path,field);
     }
+    selectEditorTab('basic');
     const controls = el('div','dv-share-row');
     const saveDraft = el('button','dv-btn','임시저장');
     const publish = el('button','dv-btn dv-btn-primary','공개 반영');
@@ -487,8 +521,9 @@ function boot(root) {
       items.push(['edit', '이 날짜 묵상 편집']);
       items.push(['month', '매일묵상 관리']);
     }
-    if (viewer?.superAdmin || viewer?.churchAdmin) items.push(['church', '교회 · 주일모임']);
+    // 2026-11-29: 토요모임(선교회)을 주일모임(교회)보다 먼저 — 한 주의 순서(토→주일)대로.
     if (viewer?.superAdmin || viewer?.missionAdmin) items.push(['mission', '선교회 · 토요모임']);
+    if (viewer?.superAdmin || viewer?.churchAdmin) items.push(['church', '교회 · 주일모임']);
     if (!items.length) { adminBar.hidden = true; return; }
     adminBar.append(el('strong', 'dv-adminbar-title', '관리자 메뉴'));
     for (const [key, label] of items) {
@@ -530,8 +565,8 @@ function boot(root) {
     adminBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       if (key === 'month') await renderMonthView();
-      else if (key === 'church') await renderMeetingView(0, '교회 · 주일모임', '주일', '/ekodichurch/admin/worship', '예배·말씀에서 주일모임 등록');
-      else if (key === 'mission') await renderMeetingView(6, '선교회 · 토요모임', '토요일', '/ekodimission/admin/saturday', '토요모임 관리에서 등록');
+      else if (key === 'church') await renderMeetingView(0, '교회 · 주일모임', '주일', '/ekodichurch/admin/worship', '주일모임 관리하기');
+      else if (key === 'mission') await renderMeetingView(6, '선교회 · 토요모임', '토요일', '/ekodimission/admin/saturday', '토요모임에서 관리하기');
     } catch {
       if (adminSelection === key) adminView.append(el('p', 'dv-meta', '공통본문을 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'));
     }
@@ -540,7 +575,7 @@ function boot(root) {
   async function commonMonth(month) {
     if (!commonCache.has(month)) {
       commonCache.set(month, fetch(`/api/public/scripture/common?month=${encodeURIComponent(month)}`, { cache: 'no-store' })
-        .then(response => response.ok ? response.json() : null).catch(() => null));
+        .then(response => response.ok || response.status === 404 ? response.json() : null).catch(() => null));
     }
     return commonCache.get(month);
   }
@@ -554,6 +589,11 @@ function boot(root) {
     const data = await commonMonth(month);
     if (adminSelection !== 'month') return;
     adminView.append(el('h3', '', `${month.replace('-', '년 ')}월 공통본문`));
+    if (data?.outline?.text) {
+      const outline = el('p', 'dv-outline');
+      outline.append(el('b', '', `${Number(month.slice(5))}월 묵상 본문 (큐티인 개요)`), el('span', '', data.outline.text));
+      adminView.append(outline);
+    }
     if (!data?.readings?.length) {
       adminView.append(el('p', 'dv-meta', '이 달의 공통본문이 아직 등록되지 않았습니다.'));
     } else {
@@ -573,7 +613,11 @@ function boot(root) {
     row.append(adminLink('매일묵상 관리 화면 열기', '/admin#devotional'));
     adminView.append(row);
   }
-  async function renderMeetingView(weekday, title, dayName, href, cta) {
+  // 2026-11-29: 주일모임·토요모임은 관리자 페이지로 옮겨 다시 로그인하지 않고, 이 화면에서
+  // 같은 통합 로그인 세션으로 church_worship_materials를 바로 읽고 저장합니다. 쓰기 권한은
+  // Supabase 행 단위 보안(RLS)이 계정 역할로 판정하며, 화면은 서버가 확인한 역할에만 열립니다.
+  // `fullAdminHref`는 관리자 페이지 경로(참고·호환용)로 남기며 버튼은 그곳으로 이동하지 않습니다.
+  async function renderMeetingView(weekday, title, dayName, fullAdminHref, cta) {
     const key = adminSelection;
     const base = String(current?.date || '');
     const [y, m, d] = base.split('-').map(Number);
@@ -592,10 +636,119 @@ function boot(root) {
     adminView.append(card);
     adminView.append(el('p', 'dv-meta', `${dayName} 날짜를 고르면 공통본문이 자동으로 채워지고 잠깁니다.`));
     const row = el('div', 'dv-share-row');
-    const go = adminLink(cta, href);
-    go.classList.add('dv-btn-primary');
-    row.append(go, adminLink(`${dayName} 묵상 보기`, pageUrl(target)));
+    const manage = el('button', 'dv-btn dv-btn-primary', cta);
+    manage.type = 'button';
+    manage.dataset.meetingManage = weekday === 0 ? 'sunday' : 'saturday';
+    manage.dataset.fullAdmin = fullAdminHref;
+    manage.setAttribute('aria-expanded', 'false');
+    row.append(manage, adminLink(`${dayName} 묵상 보기`, pageUrl(target)));
     adminView.append(row);
+    const host = el('div', 'dv-meeting-host');
+    host.hidden = true;
+    adminView.append(host);
+    manage.addEventListener('click', async () => {
+      const open = host.hidden;
+      host.hidden = !open;
+      manage.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && !host.childElementCount) await renderMeetingEditor(host, weekday, target, dayName);
+    });
+  }
+  const MEETING_TYPES = Object.freeze({
+    0: { type: 'sunday', name: '에코디 주일모임', prayer: '대표기도', notice: '공지', org: '에코디교회' },
+    6: { type: 'saturday', name: '에코디 토요모임', prayer: '마침기도', notice: '행사·교제 안내', org: '에코디선교회' },
+  });
+  async function renderMeetingEditor(host, weekday, initialDate, dayName) {
+    const kind = MEETING_TYPES[weekday];
+    host.replaceChildren(el('p', 'dv-meta', '모임 자료를 불러오는 중입니다.'));
+    const form = el('form', 'dv-editor-form dv-meeting-form');
+    const fields = [
+      ['service_date', `${dayName} 날짜`, 'date'], ['service_time', '모임 시각', 'text'],
+      ['scripture', '공통 매일묵상 본문 (자동)', 'text'], ['title', '말씀 제목', 'text'],
+      ['preacher', '말씀나눔', 'text'], ['songs', '찬양', 'text'],
+      ['prayer', kind.prayer, 'textarea'], ['notice', kind.notice, 'textarea'],
+    ];
+    const inputs = {};
+    for (const [name, labelText, type] of fields) {
+      const label = el('label', 'dv-editor-field');
+      const input = el(type === 'textarea' ? 'textarea' : 'input', 'dv-editor-input');
+      if (type === 'textarea') input.rows = 3; else input.type = type;
+      input.name = name;
+      label.append(el('span', '', labelText), input);
+      form.append(label);
+      inputs[name] = input;
+    }
+    inputs.scripture.readOnly = true;
+    const controls = el('div', 'dv-share-row');
+    const draft = el('button', 'dv-btn', '초안 저장');
+    const publish = el('button', 'dv-btn dv-btn-primary', '본문 확인 후 공개');
+    draft.type = publish.type = 'button';
+    controls.append(draft, publish);
+    const feedback = el('p', 'dv-status');
+    feedback.setAttribute('role', 'status');
+    form.append(controls, feedback);
+    const permissionMessage = error => /HTTP (401|403)/.test(String(error?.message))
+      ? `이 계정에는 ${kind.org} ${dayName === '주일' ? '주일모임' : '토요모임'} 수정 권한이 없습니다.`
+      : String(error?.message) === 'login_required' ? '에코디 통합 로그인 후 이용해 주세요.' : '';
+    async function approved(date) {
+      const response = await fetch(`/api/public/scripture/common?date=${encodeURIComponent(date)}`, { cache: 'no-store' });
+      if (response.status === 404) return null;
+      if (!response.ok) throw Error('공통본문 레지스트리를 확인할 수 없어 저장하지 않았습니다.');
+      const common = await response.json();
+      return common?.found && common.status === 'approved' ? common : null;
+    }
+    async function load(date) {
+      inputs.service_date.value = date;
+      feedback.textContent = '';
+      const [rows, common] = await Promise.all([
+        memberRest(`church_worship_materials?service_type=eq.${kind.type}&service_date=eq.${encodeURIComponent(date)}&select=*&limit=1`),
+        approved(date).catch(() => null),
+      ]);
+      const row = Array.isArray(rows) ? rows[0] : null;
+      inputs.service_time.value = row?.service_time || '11:00';
+      inputs.title.value = row?.title || common?.title || '';
+      inputs.preacher.value = row?.preacher || '정찬균 목사';
+      for (const name of ['songs', 'prayer', 'notice']) inputs[name].value = row?.[name] || '';
+      inputs.scripture.value = common?.passage || row?.scripture || '';
+      feedback.textContent = row ? `${row.is_published ? '공개' : '초안'} 상태로 저장된 자료입니다.` : '아직 저장된 자료가 없습니다. 작성 후 저장하세요.';
+    }
+    inputs.service_date.addEventListener('change', () => {
+      const date = inputs.service_date.value;
+      if (!date || new Date(`${date}T12:00:00+09:00`).getUTCDay() !== weekday) { feedback.textContent = `${dayName} 날짜를 선택해 주세요.`; return; }
+      load(date).catch(error => { feedback.textContent = permissionMessage(error) || '자료를 불러오지 못했습니다.'; });
+    });
+    const save = async publishing => {
+      const date = inputs.service_date.value;
+      if (!date || new Date(`${date}T12:00:00+09:00`).getUTCDay() !== weekday) { feedback.textContent = `${dayName} 날짜를 선택해 주세요.`; return; }
+      if (publishing && (!inputs.scripture.value.trim() || !inputs.title.value.trim())) { feedback.textContent = '공통본문과 말씀 제목 확인 후 공개할 수 있습니다.'; return; }
+      draft.disabled = publish.disabled = true;
+      feedback.textContent = '저장 중입니다.';
+      try {
+        const common = await approved(date);
+        if (common && common.passage !== inputs.scripture.value) throw Error('날짜별 승인 공통본문과 일치해야 저장할 수 있습니다.');
+        const payload = {
+          service_type: kind.type, service_date: date, service_name: kind.name,
+          service_time: inputs.service_time.value || '11:00', scripture: inputs.scripture.value || '',
+          title: inputs.title.value || '', preacher: inputs.preacher.value || '', songs: inputs.songs.value || '',
+          prayer: inputs.prayer.value || '', notice: inputs.notice.value || '',
+          is_published: publishing, updated_at: new Date().toISOString(),
+        };
+        await memberRest('church_worship_materials?on_conflict=service_type,service_date', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(payload),
+        });
+        feedback.textContent = publishing ? '공개 반영했습니다.' : '초안을 저장했습니다.';
+        toast(feedback.textContent);
+      } catch (error) {
+        feedback.textContent = permissionMessage(error) || `저장 실패: ${error.message}`;
+      } finally { draft.disabled = publish.disabled = false; }
+    };
+    draft.addEventListener('click', () => save(false));
+    publish.addEventListener('click', () => save(true));
+    try {
+      await load(initialDate);
+      host.replaceChildren(form);
+    } catch (error) {
+      host.replaceChildren(el('p', 'dv-meta', permissionMessage(error) || '모임 자료를 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'));
+    }
   }
   async function reloadAsAdmin() {
     try {

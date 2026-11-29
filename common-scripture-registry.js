@@ -1,9 +1,18 @@
 import COMMON_OCTOBER_2026 from './config/common-scripture/2026-10.json' with { type: 'json' };
 import COMMON_NOVEMBER_2026 from './config/common-scripture/2026-11.json' with { type: 'json' };
 import COMMON_DECEMBER_2026 from './config/common-scripture/2026-12.json' with { type: 'json' };
+import OUTLINE_2027 from './config/common-scripture/2027-outline.json' with { type: 'json' };
 
 // One file per month under config/common-scripture; register it here to publish it.
 const REGISTRIES=Object.freeze({'2026-10':COMMON_OCTOBER_2026,'2026-11':COMMON_NOVEMBER_2026,'2026-12':COMMON_DECEMBER_2026});
+
+// Yearly reference outlines (e.g. QTIN annual plan). Shown at the top of each month; never resolves a date.
+const OUTLINES=Object.freeze({'2027':OUTLINE_2027});
+export function commonScriptureOutline(month=''){
+  const m=String(month).match(/^(\d{4})-(\d{2})$/);const outline=m&&OUTLINES[m[1]];
+  const text=outline?.months?.[m?.[2]];
+  return text?{month:String(month),text,status:outline.status||'reference',source:outline.source||'',id:outline.id||''}:null;
+}
 
 export function registeredCommonScriptureMonths(){return Object.keys(REGISTRIES).sort();}
 export function commonScriptureRegistryId(month){return REGISTRIES[month]?.id||null;}
@@ -19,7 +28,8 @@ export function resolveCommonScripture(dateValue=''){
 export function commonScriptureSnapshot(month='2026-10'){
   const registry=REGISTRIES[month];
   if(!registry)return null;
-  return {...registry,readings:registry.readings.map((passage,index)=>({date:`${month}-${String(index+1).padStart(2,'0')}`,day:index+1,passage,...(registry.titles?.[index]?{title:registry.titles[index]}:{})}))};
+  const outline=commonScriptureOutline(month);
+  return {...registry,...(outline?{outline}:{}),readings:registry.readings.map((passage,index)=>({date:`${month}-${String(index+1).padStart(2,'0')}`,day:index+1,passage,...(registry.titles?.[index]?{title:registry.titles[index]}:{})}))};
 }
 export function handlePublicCommonScripture(request){
   const url=new URL(request.url);
@@ -27,5 +37,6 @@ export function handlePublicCommonScripture(request){
   const date=url.searchParams.get('date')||'';
   const month=url.searchParams.get('month')||'';
   const data=month?commonScriptureSnapshot(month):resolveCommonScripture(date);
-  return new Response(JSON.stringify(data||{found:false,month}),{status:data&&data.found!==false?200:404,headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=300, s-maxage=900','x-ekodi-source-of-truth':'common-scripture-registry'}});
+  const outline=month&&!data?commonScriptureOutline(month):null;
+  return new Response(JSON.stringify(data||{found:false,month,...(outline?{outline}:{})}),{status:data&&data.found!==false?200:404,headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=300, s-maxage=900','x-ekodi-source-of-truth':'common-scripture-registry'}});
 }

@@ -34,8 +34,12 @@ async function request(path='',options={}){
   return body;
 }
 
-let state={months:[],drafts:[],role:''};
+let state={months:[],planned:[],drafts:[],role:''};
 let selected='';
+const outlineHtml=view=>view?.outline?.text?`<div class="cs-outline"><b>${esc(view.month.slice(0,4))}년 ${Number(view.month.slice(5))}월 묵상 본문 (큐티인 개요)</b><span>${esc(view.outline.text)}</span></div>`:'';
+function plannedHtml(view){
+  return `${outlineHtml(view)}<p class="cs-note">이 달은 아직 날짜별 공통본문이 등록되지 않았습니다. 위 개요를 바탕으로 날짜별 본문을 정해 아래 '새 달 등록 요청'으로 올려 주세요.</p>`;
+}
 function monthHtml(view){
   const today=seoulToday();
   const rows=view.days.map(day=>{
@@ -43,7 +47,7 @@ function monthHtml(view){
     const activity=ACTIVITY_LABEL[day.activity]||day.activity;
     return `<tr class="${day.date===today?'is-today':''}${['토','일'].includes(weekday(day.date))?' is-weekend':''}"><td>${esc(day.date.slice(5).replace('-','/'))} (${weekday(day.date)})</td><td>${esc(day.passage)}</td><td>${esc(day.title)}</td><td><span class="cs-pill ${day.activity==='fallback'?'wait':'ready'}">${esc(activity)}</span></td><td class="cs-links">${links}</td></tr>`;
   }).join('');
-  return `<div class="cs-summary">
+  return `${outlineHtml(view)}<div class="cs-summary">
       <div class="cs-card"><b>${esc(view.month.replace('-','년 '))}월</b><span>${esc(view.range)}</span></div>
       <div class="cs-card"><b>${view.status==='approved'?'승인':'검토'}</b><span>${esc(view.approvedBy||view.authority)}${view.approvedAt?` · ${esc(view.approvedAt)}`:''}</span></div>
       <div class="cs-card"><b>${view.coverage.curated+view.coverage.overrides}/${view.coverage.total}</b><span>묵상자료 준비 (편집본 ${view.coverage.overrides})</span></div>
@@ -65,10 +69,12 @@ function draftHtml(){
 }
 function render(){
   if(!state.months.length){panel.innerHTML='<div class="cs-head"><div><h2>에코디 공통본문</h2><p>등록된 공통본문이 없습니다.</p></div></div>'+draftHtml();bind();return;}
-  if(!state.months.some(view=>view.month===selected)){const current=seoulToday().slice(0,7);selected=(state.months.find(view=>view.month===current)||state.months.at(-1)).month;}
-  const view=state.months.find(item=>item.month===selected);
-  const tabs=state.months.map(item=>`<button type="button" class="cs-tab${item.month===selected?' active':''}" data-cs-month="${esc(item.month)}">${esc(item.month.replace('-','.'))}</button>`).join('');
-  panel.innerHTML=`<div class="cs-head"><div><h2>에코디 공통본문</h2><p>매일묵상·주일모임·토요모임·카드뉴스가 함께 쓰는 날짜별 본문입니다.</p></div><div class="cs-actions"><button type="button" class="cs-btn" data-cs-refresh>새로고침</button><a class="cs-btn" href="/bible/devotion" target="_blank" rel="noopener">오늘의 매일묵상</a></div></div><div class="cs-tabs" role="tablist">${tabs}</div>${monthHtml(view)}${draftHtml()}`;
+  const planned=Array.isArray(state.planned)?state.planned:[];
+  const all=[...state.months.map(item=>({...item,kind:'registered'})),...planned.map(item=>({...item,kind:'planned'}))];
+  if(!all.some(view=>view.month===selected)){const current=seoulToday().slice(0,7);selected=(state.months.find(view=>view.month===current)||state.months.at(-1)).month;}
+  const view=all.find(item=>item.month===selected);
+  const tabs=all.map(item=>`<button type="button" class="cs-tab${item.month===selected?' active':''}${item.kind==='planned'?' planned':''}" data-cs-month="${esc(item.month)}"${item.kind==='planned'?' title="개요만 있음 · 날짜별 본문 등록 전"':''}>${esc(item.month.replace('-','.'))}</button>`).join('');
+  panel.innerHTML=`<div class="cs-head"><div><h2>에코디 공통본문</h2><p>매일묵상·주일모임·토요모임·카드뉴스가 함께 쓰는 날짜별 본문입니다.</p></div><div class="cs-actions"><button type="button" class="cs-btn" data-cs-refresh>새로고침</button><a class="cs-btn" href="/bible/devotion" target="_blank" rel="noopener">오늘의 매일묵상</a></div></div><div class="cs-tabs" role="tablist">${tabs}</div>${view.kind==='planned'?plannedHtml(view):monthHtml(view)}${draftHtml()}`;
   bind();
 }
 function bind(){
