@@ -41,11 +41,16 @@ jobs:
 
   native:
     needs: contract
+    # Public synthetic-only browser acceptance needs to execute on same-repo PRs too:
+    # HTTP 200 contract alone missed production CSP-blocked CSS/JS.
+    # No secrets, no cookies, no writes, no user profiles or payments.
     if: >-
-      github.event_name != 'pull_request' &&
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main'))
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name != 'pull_request' &&
+       (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_branch == 'main')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
