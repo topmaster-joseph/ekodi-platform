@@ -35,6 +35,9 @@ test('high-confidence identifiers and pasted secrets are rejected',()=>{
   for(const s of [
     '내 계좌 12345678901234 로 입금',
     '고객 카드번호 1111111111111111',
+    '고객 주민번호 900101-1234567',
+    '카드 1234-5678-9999-0000',
+    'Bearer abcd.efgh.ijklmnopqrstuvwxyz1234',
     'sk-proj-abcd1234567890 secret',
     'ghp_AAAAAAAAAAAAAAAAAAAA',
     'password: ABCD1234',
