@@ -56,6 +56,7 @@ await Promise.all([
   cp(`${root}prototypes/cgmurrc-booth-admin.js`,`${output}cgmurrc/booth/admin/app.js`),
   cp(`${root}prototypes/cgmurrc-booth-board.html`,`${output}cgmurrc/booth/board/index.html`),
   cp(`${root}prototypes/cgmurrc-booth-board.js`,`${output}cgmurrc/booth/board/app.js`),
+  cp(`${root}prototypes/cgmurrc-og.png`,`${output}cgmurrc/og.png`),
 ]);
 await Promise.all([
   cp(`${root}pizzamaru-mokpodae.html`, `${output}pizzamaru-mokpodae.html`),

@@ -15,6 +15,7 @@ import fs from 'node:fs';
 const BASE=process.env.EKODI_BASE_URL||'https://ekodi.kr';
 const API=BASE+'/api/cgmurrc/booth';
 const EVENT='ramen-2026-10-28';
+const LINKS_VALID_UNTIL=Date.parse(process.env.CGMURRC_LINKS_VALID_UNTIL||'2026-11-01T00:00:00+09:00');
 const WRANGLER=['--yes',`wrangler@${process.env.WRANGLER_VERSION||'4.127.1'}`];
 const run=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/\D/g,'').slice(-12);
 const A={id:`verify-ci-a-${run}`,name:'검증용A'}, B={id:`verify-ci-b-${run}`,name:'검증용B'};
@@ -86,9 +87,20 @@ async function main(){
     &&pub.data.board[6].some(x=>x.name===B.name&&Number.isInteger(x.no))&&!pubText.includes(B.id)&&!pubText.includes('requested'),`HTTP ${pub.status}`);
   // Authentication of personal links
   let r=await call('/me');
-  check('키 없는 요청 거부',r.status===401&&r.route==='cgmurrc-booth',`HTTP ${r.status}`);
+  check('키 없는 요청 거부',[401,410].includes(r.status)&&r.route==='cgmurrc-booth',`HTTP ${r.status}`);
   r=await call('/me',{key:b64u(crypto.getRandomValues(new Uint8Array(32)))});
-  check('위조 키 거부',r.status===401,`HTTP ${r.status}`);
+  check('위조 키 거부',[401,410].includes(r.status),`HTTP ${r.status}`);
+  // After the event every personal link is retired: verify that instead of member changes.
+  if(Date.now()>=LINKS_VALID_UNTIL){
+    r=await call('/me',{key:keyA});
+    check('행사 종료 후 개인 링크 만료(410)',r.status===410&&r.data?.code==='LINK_EXPIRED',`HTTP ${r.status} ${r.data?.code||''}`);
+    r=await call('/me',{method:'POST',key:keyA,body:{slot:3,action:'request'}});
+    check('행사 종료 후 회원 변경 거부',[409,410].includes(r.status),`HTTP ${r.status} ${r.data?.code||''}`);
+    const rows=d1(`SELECT member_id,slot,status FROM cgmurrc_booth_entries WHERE member_id IN ('${A.id}','${B.id}') ORDER BY member_id,slot`);
+    const got=rows.map(x=>`${x.member_id===A.id?'A':'B'}:${x.slot}:${x.status}`).join(',');
+    check('DB 확인: 종료 후 시도로 바뀐 것 없음',got==='B:6:assigned',got);
+    return;
+  }
   r=await call('/me',{key:keyA});
   check('A 링크는 A 본인 근무표만 보여 줌',r.status===200&&r.data?.member?.name===A.name&&!JSON.stringify(r.data).includes('token'),`HTTP ${r.status}`);
 
