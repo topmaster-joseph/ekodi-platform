@@ -37,7 +37,8 @@ EKODI separates four crawler purposes rather than treating every AI bot alike:
 - **Search index**: `Googlebot`, `bingbot` — allowed on explicitly public routes for SEO.
 - **Answer retrieval/search**: `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Applebot` — allowed on explicitly public routes for AEO/GEO and citation/search retrieval.
 - **Model training / AI crawling**: `GPTBot`, `ClaudeBot`, `Google-Extended`, `Google-CloudVertexBot`, `Bytespider`, `CCBot`, `meta-externalagent`, `FacebookBot`, `Amazonbot` — disallowed by default.
-- **Autonomous/user-agent fetchers**: `ChatGPT-User`, `Claude-User`, `Perplexity-User`, `meta-externalfetcher`, `DuckAssistBot`, `MistralAI-User` — disallowed by default unless EKODI later creates a separately governed agent-access contract.
+- **User-initiated AI retrieval** (operator approval in chat, 2026-11-29): `ChatGPT-User`, `Claude-User`, `Perplexity-User`, `DuckAssistBot`, `MistralAI-User` — allowed on public paths only; every private prefix stays disallowed in their groups.
+- **Autonomous agent fetchers**: `meta-externalfetcher` — disallowed by default unless EKODI later creates a separately governed agent-access contract.
 
 Search permission never implies training permission or autonomous-agent permission. Changing these classes is a security/governance decision, not a marketing toggle.
 
@@ -49,7 +50,7 @@ Robots rules alone cannot stop spoofed or non-compliant scrapers. EKODI therefor
 
 - Search: **Allow** (`ai_search=disabled`, meaning no Cloudflare search-blocking rule)
 - Training: **Block** (`ai_training=block`)
-- Agent/User: **Block by default** (`ai_user=block`)
+- Agent/User: **Allow public paths for user-initiated retrieval** (`ai_user=allow`; operator approval 2026-11-29, zone setting applied by the Cloudflare boundary lane)
 - legacy AI crawler protection: **Block** (`ai_bots_protection=block`)
 - Cloudflare-managed robots and Bot Preference Sync: **Off**, because EKODI generates the canonical robots policy itself
 - unknown/unverified high-volume automation: handled independently by bot/WAF/rate controls

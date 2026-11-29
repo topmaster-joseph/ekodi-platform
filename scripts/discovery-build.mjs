@@ -97,7 +97,7 @@ export async function emitDiscoveryAssets() {
   if (!robots.includes('Sitemap: https://ekodi.kr/sitemap.xml')) throw new Error('Discovery robots sitemap marker missing');
   if (!robots.includes('User-agent: OAI-SearchBot')) throw new Error('OAI search crawler policy missing');
   if (!robots.includes(`User-agent: GPTBot\nAllow: ${OPS_HEALTH_PATH}\nDisallow: /`)) throw new Error('GPTBot health-only restriction missing');
-  if (!robots.includes(`User-agent: ChatGPT-User\nAllow: ${OPS_HEALTH_PATH}\nDisallow: /`)) throw new Error('ChatGPT-User health-only restriction missing');
+  if (!robots.includes('User-agent: ChatGPT-User\nAllow: /\n')) throw new Error('ChatGPT-User public retrieval policy missing');
   if (sitemap.includes('/admin') || sitemap.includes('/api/') || sitemap.includes('/preview/dev')) throw new Error('Private surface leaked into sitemap');
   if (!llms.includes('Canonical site: https://ekodi.kr/')) throw new Error('LLM discovery canonical marker missing');
   if (indexNowKeyText.trim() !== INDEXNOW_KEY) throw new Error('IndexNow key file invalid');

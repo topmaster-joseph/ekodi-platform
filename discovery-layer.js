@@ -32,8 +32,13 @@ export const DISCOVERY_CRAWLER_POLICY = Object.freeze({
     'GPTBot', 'ClaudeBot', 'Google-Extended', 'Google-CloudVertexBot', 'Bytespider', 'CCBot',
     'meta-externalagent', 'FacebookBot', 'Amazonbot',
   ]),
+  // SEARCH-EXPOSURE-FIX-20261128: 운영자(정찬균) 2026-11-29 채팅 승인. 사용자가 AI에게 질문할 때 그 사용자 대신
+  // 공개 페이지를 읽는 조회기는 공개 경로만 허용한다(비공개 접두어는 계속 차단). 학습 수집·자율 에이전트는 그대로 차단.
+  userRetrieval: Object.freeze([
+    'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'DuckAssistBot', 'MistralAI-User',
+  ]),
   agent: Object.freeze([
-    'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'meta-externalfetcher', 'DuckAssistBot', 'MistralAI-User',
+    'meta-externalfetcher',
   ]),
 });
 
@@ -56,10 +61,13 @@ function deniedRobotGroup(userAgent) { return `User-agent: ${userAgent}\nDisallo
 export const DISCOVERY_SERVICE_SITEMAPS = Object.freeze([
   '/ekodimall/sitemap.xml',
   '/funding/sitemap.xml',
+  // SEARCH-EXPOSURE-FIX-20261128: 에코디서점 도서 상세 사이트맵. /books/robots.txt 는 호스트 루트가 아니라
+  // 검색엔진이 읽지 않으므로 루트 robots.txt 에서 선언해야 발견된다.
+  '/books/sitemap.xml',
 ]);
 
 export function renderRobotsTxt(origin = DISCOVERY_ORIGIN) {
-  const discoveryCrawlers = [...DISCOVERY_CRAWLER_POLICY.searchIndex, ...DISCOVERY_CRAWLER_POLICY.answerRetrieval];
+  const discoveryCrawlers = [...DISCOVERY_CRAWLER_POLICY.searchIndex, ...DISCOVERY_CRAWLER_POLICY.answerRetrieval, ...DISCOVERY_CRAWLER_POLICY.userRetrieval];
   const restrictedCrawlers = [...DISCOVERY_CRAWLER_POLICY.training, ...DISCOVERY_CRAWLER_POLICY.agent];
   const groups = [
     publicRobotGroup('*'),
