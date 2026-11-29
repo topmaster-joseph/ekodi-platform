@@ -11,8 +11,11 @@ const PERSONAL_CONTACT_PATTERNS=Object.freeze([
   /(?:^|[^\d])(?:\+82[- ]?10|01[016789])[- ]?\d{3,4}[- ]?\d{4}(?=$|[^\d])/,
   /(?:^|[^\d])0(?:2|3[1-3]|4[1-4]|5[1-5]|6[1-4])[- ]?\d{3,4}[- ]?\d{4}(?=$|[^\d])/,
   /\b\d{11,19}\b/,
+  /(?:^|[^\d])\d{6}[- ]?\d{7}(?=$|[^\d])/, // Resident registration number shape
+  /(?:^|[^\d])(?:\d{4}[- ]?){3}\d{4}(?=$|[^\d])/, // Card-number shape
   /(?:sk-(?:proj-|live-|test-)[a-z0-9_-]+|ghp_[a-z0-9]{16,}|github_pat_[a-z0-9_]+|AIza[a-z0-9_-]{16,})/i,
   /\b(?:password|passwd|api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token)\s*[:=]\s*\S+/i,
+  /\bBearer\s+[a-z0-9._~-]{12,}/i,
   /(?:https?:\/\/[^\s?#]+[^\s]*[?&](?:token|access_token|api_key|session|auth|key)=)/i,
 ]);
 export const EKODIBIZ_GOAL_PRIVACY_CONTRACT=Object.freeze({
