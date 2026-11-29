@@ -5,15 +5,47 @@
   "deviceProfile": "desktop",
   "timeoutMs": 110000,
   "actions": [
-    {"type": "snapshot"},
-    {"type": "screenshot", "name": "01-factchat-start"},
-    {"type": "click", "selector": "text=/통합\\s*로그인|학교\\s*계정|SSO|로그인|Login|Sign in/i", "optional": true},
-    {"type": "waitFor", "selector": "input[type=password]", "optional": true, "timeoutMs": 15000},
-    {"type": "snapshot"},
-    {"type": "screenshot", "name": "02-login-step"},
-    {"type": "click", "selector": "text=/통합\\s*로그인|학교\\s*계정|SSO|목포대/i", "optional": true},
-    {"type": "waitFor", "selector": "input[type=password]", "optional": true, "timeoutMs": 15000},
-    {"type": "snapshot"},
-    {"type": "screenshot", "name": "03-university-sso"}
+    {
+      "type": "snapshot"
+    },
+    {
+      "type": "screenshot",
+      "name": "01-factchat-start"
+    },
+    {
+      "type": "click",
+      "selector": "text=/^\\s*입장하기\\s*$/"
+    },
+    {
+      "type": "waitFor",
+      "selector": "input[type=password], text=/로그인|통합|SSO/i",
+      "optional": true,
+      "timeoutMs": 15000
+    },
+    {
+      "type": "snapshot"
+    },
+    {
+      "type": "screenshot",
+      "name": "02-after-enter"
+    },
+    {
+      "type": "click",
+      "selector": "text=/통합\\s*로그인|학교\\s*계정|SSO|국립목포대학교\\s*로그인|교직원/i",
+      "optional": true
+    },
+    {
+      "type": "waitFor",
+      "selector": "input[type=password]",
+      "optional": true,
+      "timeoutMs": 15000
+    },
+    {
+      "type": "snapshot"
+    },
+    {
+      "type": "screenshot",
+      "name": "03-university-sso"
+    }
   ]
 }

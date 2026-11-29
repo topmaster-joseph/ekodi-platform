@@ -76,6 +76,18 @@ jobs:
         run: |
           set -o pipefail
           node scripts/ekodi-external-browser-worker.mjs | tee artifacts-result.json
+      - name: Emit screenshot evidence to job log
+        # Artifact blob storage may be unreachable from EKODI operators; the job log
+        # carries the same redacted screenshots (password fields already masked).
+        if: always()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in artifacts/external-browser-worker/*/*.png; do
+            echo "EKODI-EVIDENCE-BEGIN $(basename "$f")"
+            base64 -w 0 "$f"; echo
+            echo "EKODI-EVIDENCE-END $(basename "$f")"
+          done
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
