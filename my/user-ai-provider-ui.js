@@ -69,7 +69,7 @@ function apiProviderCard(provider) {
 }
 
 function oauthProviderCard(provider) {
-  const state = provider.connected ? '연결됨 · 모든 사이트 자동 사용' : provider.signInAvailable ? '한 번 로그인으로 연결' : '준비 중 (OpenAI 승인 대기)';
+  const state = provider.connected ? '연결됨 · 모든 사이트 자동 사용' : provider.signInAvailable ? '한 번 로그인으로 연결' : 'OpenAI 승인 후 곧 열립니다';
   const action = provider.connected
     ? `<button class="ghost" type="button" data-provider-revoke="${esc(provider.id)}">연결 해제</button>`
     : `<button class="secondary" type="button" data-oauth-connect="${esc(provider.id)}"${provider.signInAvailable && provider.connectionReady ? '' : ' disabled'}>ChatGPT로 로그인</button>`;
@@ -140,8 +140,12 @@ function renderStatus(host, status) {
   const connected = [...oauthProviders, ...apiProviders].filter(provider => provider.connected);
   const connectedText = connected.length ? connected.map(providerLabel).join(' · ') : '개인 AI 미연결';
   const hasConnected = connected.length > 0;
+  // 기본은 계정 로그인 방식. API 키 입력은 접힌 '고급' 항목으로만 남긴다.
   const setupContent = `
-    <div class="personal-ai-grid">${oauthProviders.map(oauthProviderCard).join('')}${apiProviders.map(apiProviderCard).join('')}</div>
+    <div class="personal-ai-grid" data-login-first>${oauthProviders.map(oauthProviderCard).join('')}</div>
+    <details class="personal-ai-advanced"><summary>고급: API 키로 연결 (선택)</summary>
+      <div class="personal-ai-grid">${apiProviders.map(apiProviderCard).join('')}</div>
+    </details>
     <div class="personal-ai-grid">${webProviders.map(webProviderCard).join('')}</div>`;
 
   host.innerHTML = `
