@@ -1,4 +1,4 @@
-import {PROPOSAL_DOMAINS,PROPOSAL_GOALS,createProposalDraft,selectedStages,reviewProposalDraft,draftToMarkdown,validImportedDraft,normalizeReferenceUrl,restoreImportedProposalDraft,PROPOSAL_SITE_PROFILES,proposalSiteProfile,createSiteProposalDraft,buildSiteProposalAiGuide} from './core.js';
+import {PROPOSAL_DOMAINS,PROPOSAL_GOALS,createProposalDraft,selectedStages,reviewProposalDraft,draftToMarkdown,validImportedDraft,normalizeReferenceUrl,restoreImportedProposalDraft,PROPOSAL_SITE_PROFILES,proposalSiteProfile,createSiteProposalDraft,buildSiteProposalAiGuide,proposalSiteLaunchPath} from './core.js';
 import {analyzeProposalSources,makeGuidedProposalDraft,calculateProposalBudget,reviewProposalBudget,parseKrwAmount,proposalToPrintHtml,proposalToPresentationMd,proposalBudgetToCsv,proposalToMarkdownWithBudget} from './analysis.js';
 import {buildProposalDocx} from './docx.js';
 import {buildProposalBudgetXlsx} from './xlsx.js';
@@ -43,6 +43,9 @@ siteProfileInput.value=proposalSiteProfile(new URLSearchParams(location.search).
 function syncSiteProfile({updateFields=true}={}){
   const profile=proposalSiteProfile(siteProfileInput.value);
   byId('siteProfileNote').textContent=profile.help+' 사이트 구분은 작성 양식 선택용이며 로그인·권한·비공개 데이터 접근에 영향을 주지 않습니다.';
+  const siteLink=byId('siteLaunchLink');
+  siteLink.href=proposalSiteLaunchPath(profile.id);
+  siteLink.textContent='사이트별 제안서 시작 링크: '+siteLink.getAttribute('href');
   if(updateFields){
     byId('domainInput').value=profile.domain;
     byId('goalInput').value=profile.goal;
