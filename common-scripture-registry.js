@@ -1,8 +1,9 @@
 import COMMON_OCTOBER_2026 from './config/common-scripture/2026-10.json' with { type: 'json' };
 import COMMON_NOVEMBER_2026 from './config/common-scripture/2026-11.json' with { type: 'json' };
+import COMMON_DECEMBER_2026 from './config/common-scripture/2026-12.json' with { type: 'json' };
 
 // One file per month under config/common-scripture; register it here to publish it.
-const REGISTRIES=Object.freeze({'2026-10':COMMON_OCTOBER_2026,'2026-11':COMMON_NOVEMBER_2026});
+const REGISTRIES=Object.freeze({'2026-10':COMMON_OCTOBER_2026,'2026-11':COMMON_NOVEMBER_2026,'2026-12':COMMON_DECEMBER_2026});
 
 export function registeredCommonScriptureMonths(){return Object.keys(REGISTRIES).sort();}
 export function commonScriptureRegistryId(month){return REGISTRIES[month]?.id||null;}
