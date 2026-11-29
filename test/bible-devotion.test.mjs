@@ -201,7 +201,7 @@ test('admin menu and 나의 묵상기록 tab are wired', () => {
   for (const href of ['/admin#devotional', '/ekodichurch/admin/worship', '/ekodimission/admin/saturday']) assert.ok(js.includes(`'${href}'`), href);
   // Admin menu buttons open their content inline below the bar instead of navigating away.
   assert.match(js, /button\.addEventListener\('click', \(\) => openAdminView\(adminSelection === key \? '' : key\)\)/);
-  for (const label of ['이 날짜 묵상 편집', '매일묵상 관리', '교회 · 주일모임', '선교회 · 토요모임']) assert.ok(js.includes(`'${label}'`), label);
+  for (const label of ['이 날짜 묵상 편집', '매일묵상 관리', '교회 · 주일모임', '선교회 · 토요모임', '주일모임 관리하기', '토요모임에서 관리하기']) assert.ok(js.includes(`'${label}'`), label);
   assert.match(js, /\/api\/public\/scripture\/common\?month=/);
   assert.match(js, /adminPanel\.hidden = adminSelection !== 'edit'/);
   assert.match(js, /bible_journeys\?topic=eq\./);

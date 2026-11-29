@@ -2,7 +2,7 @@
 // registration requests. Approved months live in config/common-scripture/*.json (reviewed in git and
 // served identically to every site); requests submitted here are stored as drafts for promotion.
 import authWorker from './auth-worker.js';
-import { commonScriptureSnapshot, registeredCommonScriptureMonths } from './common-scripture-registry.js';
+import { commonScriptureSnapshot, registeredCommonScriptureMonths, commonScriptureOutline } from './common-scripture-registry.js';
 import { activityRegistrySnapshot } from './devotional-activities.js';
 import { parseScriptureReference } from './bible-core.js';
 
@@ -56,6 +56,7 @@ export async function commonScriptureMonthView(env, month) {
   return {
     month, id: registry.id, status: registry.status, nameKo: registry.nameKo,
     range: registry.range || `${registry.readings[0]?.passage || ''} ~ ${registry.readings.at(-1)?.passage || ''}`,
+    ...(registry.outline ? { outline: registry.outline } : {}),
     approvedBy: registry.approvedBy || '', approvedAt: registry.approvedAt || '', authority: registry.authority || '',
     activityRegistry: activities?.id || null, activityReview: activities?.reviewStatus || null,
     coverage: { curated: days.filter(day => day.activity === 'curated').length, overrides: days.filter(day => day.activity.startsWith('override')).length, total: days.length },
@@ -87,7 +88,15 @@ export async function handleCommonScriptureControl(request, env) {
       const rows = await env.DB.prepare('SELECT month,payload_json,status,submitted_by,note,updated_at FROM common_scripture_drafts ORDER BY month DESC LIMIT 24').all();
       drafts = (rows.results || []).map(row => ({ ...row, payload: JSON.parse(row.payload_json || '{}'), payload_json: undefined }));
     }
-    return json({ ok: true, months, drafts, role: auth.session.role }, 200, headers);
+    // Planned months: a yearly reference outline exists but the daily readings are not registered yet.
+    const registered = new Set(registeredCommonScriptureMonths());
+    const planned = [];
+    for (const year of ['2027']) for (let m = 1; m <= 12; m += 1) {
+      const month = `${year}-${String(m).padStart(2, '0')}`;
+      const outline = !registered.has(month) && commonScriptureOutline(month);
+      if (outline) planned.push({ month, outline });
+    }
+    return json({ ok: true, months, planned, drafts, role: auth.session.role }, 200, headers);
   }
   if (request.method === 'POST' && url.pathname === `${PREFIX}/drafts`) {
     if (String(auth.session.role || '') !== 'super_admin') return json({ ok: false, error: '최고관리자만 공통본문 등록을 요청할 수 있습니다.', code: 'SUPER_ADMIN_REQUIRED' }, 403, headers);
