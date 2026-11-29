@@ -1,8 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { agencyApi, agencyStore } from './ekodibiz-ai-agency.js';
+import { cleanAnonymousSalesGoal, EKODIBIZ_GOAL_PRIVACY_CONTRACT } from './ekodibiz-sales-goal-privacy.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
-const MAX_GOAL_LENGTH = 4000;
 const PAYMENT_URL = 'https://ekodi.kr/ekodipay';
 const STORE_NAME = 'ekodibiz-global';
 
@@ -100,10 +100,8 @@ async function readBody(request) {
 }
 
 function cleanGoal(value) {
-  const goal = String(value || '').trim().replace(/\s+/g, ' ');
-  if (!goal) throw new Error('goal_required');
-  if (goal.length > MAX_GOAL_LENGTH) throw new Error('goal_too_long');
-  return goal;
+  // This is a bounded contact-pattern screen, NOT guaranteed anonymization.
+  return cleanAnonymousSalesGoal(value);
 }
 
 function classify(goal) {
@@ -245,8 +243,9 @@ async function persistLead(env, goal, insight) {
     intent: insight.intent,
     recommendedOfferId: insight.suggestedOffers[0]?.id || null,
     status: 'qualified',
-    source: 'biz.ekodi.kr',
-    containsContactData: false,
+    source: 'ekodi.kr/ekodibiz',
+    containsContactData: null,
+    privacyScreening: 'basic-patterns-passed',
     createdAt: new Date().toISOString()
   };
   await storeFetch(env, '/lead', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(lead) });
@@ -276,7 +275,8 @@ async function handleApi(request, url, env, ctx) {
     return json({ ok: true, service: 'ekodibiz-revenue-os', stage: 'operational-mvp', execution: 'approval-gated', persistence: 'durable-object-sqlite', aiOperations: 'rules-first-active', payment: PAYMENT_URL });
   }
   if (url.pathname === '/api/runtime' && request.method === 'GET') {
-    return json({ service: '에코디비즈', lifecycle: ['discover', 'create', 'promote', 'consult', 'sell', 'pay', 'deliver', 'grow'], highImpactHumanGate: [...HIGH_IMPACT], paymentService: PAYMENT_URL, operationsRoles: OPS_ROLES, personalDataMode: 'anonymous-goal-only' });
+    return json({ service: '에코디비즈', lifecycle: ['discover', 'create', 'promote', 'consult', 'sell', 'pay', 'deliver', 'grow'], highImpactHumanGate: [...HIGH_IMPACT], paymentService: PAYMENT_URL, operationsRoles: OPS_ROLES, personalDataMode: EKODIBIZ_GOAL_PRIVACY_CONTRACT.mode,
+      fullAnonymizationGuaranteed: EKODIBIZ_GOAL_PRIVACY_CONTRACT.anonymizationGuaranteed });
   }
   if (url.pathname === '/api/catalog' && request.method === 'GET') return json({ items: CATALOG });
   if (url.pathname === '/api/ops/status' && request.method === 'GET') {
@@ -296,7 +296,8 @@ async function handleApi(request, url, env, ctx) {
         const goal = cleanGoal(body.goal);
         const insight = consult(goal);
         const lead = await persistLead(env, goal, insight);
-        return json({ goal, leadId: lead.leadId, operations: { status: 'received', aiStaff: 'active', personalDataStored: false }, ...insight });
+        return json({ goal, leadId: lead.leadId, operations: { status: 'received', aiStaff: 'active', personalDataStored: null,
+          contactPatternScreening: 'basic-patterns-passed', fullAnonymizationGuaranteed: false }, ...insight });
       }
       if (url.pathname === '/api/offers') {
         const goal = cleanGoal(body.goal);
