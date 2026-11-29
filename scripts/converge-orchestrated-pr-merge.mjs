@@ -466,6 +466,9 @@ const sharedSiteTouched=changedFiles.some(file=>
   // /notifications/ is included in Shared Site dist. A static-only change must
   // trigger its receipt-bound release even if the Control API was already deployed.
   file.startsWith('notifications/')||
+  // Print Studio is compiled into Site Core. A GITHUB_TOKEN merge skips push;
+  // explicitly dispatch the protected Shared Site release for source-only edits.
+  file.startsWith('print-studio/')||
   // AI Ops source and its shared readable-command stylesheet ship in Site Core.
   // A token-mediated protected merge does not trigger main push workflows.
   // Dispatch only the existing receipt-bound Site Core lane for these UI assets.
