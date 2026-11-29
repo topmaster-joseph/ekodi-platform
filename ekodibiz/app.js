@@ -85,7 +85,9 @@ async function consult(goal){
     renderConsult(data);
     localStorage.setItem('ekodibiz.lastGoal',goal);
   }catch(e){
-    showMessage('진단을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    showMessage(e.message==='goal_contains_contact_data'
+      ? '개인 연락처·이메일·계좌번호·비밀키는 제외하고 사업 목표만 입력해 주세요.'
+      : '진단을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.');
   }finally{setBusy(false);}
 }
 async function createOffer(offerId){
@@ -103,7 +105,9 @@ async function createOffer(offerId){
     localStorage.setItem('ekodibiz.orderDraft',JSON.stringify({orderId:data.orderId,offer:data.offer,leadId:data.leadId,createdAt:data.createdAt}));
     refreshOpsStatus();
   }catch(e){
-    showMessage('제안서를 만들지 못했습니다. 다른 제안을 선택하거나 잠시 후 다시 시도해 주세요.');
+    showMessage(e.message==='goal_contains_contact_data'
+      ? '개인 연락처·이메일·계좌번호·비밀키는 제외하고 사업 목표만 입력해 주세요.'
+      : '제안서를 만들지 못했습니다. 다른 제안을 선택하거나 잠시 후 다시 시도해 주세요.');
   }
 }
 async function previewExecution(){
