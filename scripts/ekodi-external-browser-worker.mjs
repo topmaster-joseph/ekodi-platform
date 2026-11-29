@@ -237,7 +237,7 @@ export async function runExternalTask(rawTask,options={}){
       if(a.type==='screenshot'){
         const file=`${String(i+1).padStart(2,'0')}-${a.name}.png`;
         await page.screenshot({path:path.join(taskDir,file),fullPage:a.fullPage,
-          mask:[page.locator('input[type=password]'),page.locator('input[autocomplete*="password"]')]});
+          mask:[page.locator('input[type=password]'),page.locator('input[autocomplete*="password"]')],maskColor:'#E5E7EB'});
         const {size}=await fs.stat(path.join(taskDir,file));
         screenshots.push({name:a.name,file,bytes:size,url:page.url()});
         results.push({type:'screenshot',file});
