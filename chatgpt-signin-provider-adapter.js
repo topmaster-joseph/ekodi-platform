@@ -50,7 +50,7 @@ export function safeReturnTo(value) {
     const url = new URL(String(value || ''), 'https://ekodi.kr/my/');
     const host = url.hostname.toLowerCase();
     if (url.protocol !== 'https:') return 'https://ekodi.kr/my/#personal-ai';
-    if (host === 'ekodi.kr' || host.endsWith('.ekodi.kr')) return url.toString();
+    if (host === 'ekodi.kr') return url.toString();
   } catch {}
   return 'https://ekodi.kr/my/#personal-ai';
 }

@@ -40,7 +40,7 @@ test('authorize request uses PKCE S256, state, nonce and the OpenAI resource', a
 
 test('return address is limited to EKODI domains (no open redirect)', () => {
   assert.equal(safeReturnTo('https://ekodi.kr/church/'), 'https://ekodi.kr/church/');
-  assert.equal(safeReturnTo('https://books.ekodi.kr/x'), 'https://books.ekodi.kr/x');
+  assert.equal(safeReturnTo('https://ekodi.kr.evil.example/x'), 'https://ekodi.kr/my/#personal-ai');
   assert.equal(safeReturnTo('https://evil.example/ekodi.kr'), 'https://ekodi.kr/my/#personal-ai');
   assert.equal(safeReturnTo('javascript:alert(1)'), 'https://ekodi.kr/my/#personal-ai');
 });
