@@ -25,7 +25,7 @@ test('mail admin has three primary business tabs, keeps account and help as disc
 
 test('advanced Gmail configuration stays under mail and alerts stay in their own panel', async () => {
   const html=await mailAdminPage().text();
-  assert.match(html,/googleDetails\\.id='googleAdvancedDetails'/);
+  assert.match(html,/googleDetails\.id='googleAdvancedDetails'/);
   assert.match(html,/googleDetails\.hidden=true/);
   assert.match(html,/\$\('panel-accounts'\)\.append\(googleDetails\)/);
   assert.match(html,/googleDetails\.hidden=false;\$\('gSetup'\)\.hidden=false/);
@@ -41,7 +41,7 @@ test('document cases show before rules and unsafe issuance keeps approval gates'
   const html=await mailAdminPage().text();
   const docs=html.slice(html.indexOf('id="panel-docs"'),html.indexOf('id="panel-setup"'));
   assert.ok(docs.indexOf('id="docCases"')<docs.indexOf('id="docRules"'));
-  assert.match(html,/ruleDetails\\.id='ruleCreateDetails'/);
+  assert.match(html,/ruleDetails\.id='ruleCreateDetails'/);
   assert.match(html,/ruleDetails\.append\(ruleSummary,\$\('documentRuleForm'\)\)/);
   assert.match(html,/ruleDetails\.open=false/);
   assert.match(html,/거래증빙과 담당자 승인 후 처리/);
