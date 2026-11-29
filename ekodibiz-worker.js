@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { agencyApi, agencyStore } from './ekodibiz-ai-agency.js';
-import { cleanAnonymousSalesGoal, EKODIBIZ_GOAL_PRIVACY_CONTRACT } from './ekodibiz-sales-goal-privacy.js';
+import { cleanAnonymousSalesGoal, EKODIBIZ_GOAL_PRIVACY_CONTRACT, validateSalesLeadOrderBinding } from './ekodibiz-sales-goal-privacy.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 const PAYMENT_URL = 'https://ekodi.kr/ekodipay';
@@ -338,12 +338,33 @@ export class RevenueStore extends DurableObject {
 
     if (url.pathname === '/lead' && request.method === 'POST') {
       const lead = await request.json();
+      if (!lead || typeof lead.leadId !== 'string' || !/^LEAD-[A-Za-z0-9-]{2,100}$/.test(lead.leadId)) {
+        return json({ error: 'invalid_lead_id' }, 400);
+      }
+      const existing = await storage.get(`lead:${lead.leadId}`);
+      if (existing) return json({ error: 'lead_id_conflict' }, 409);
       await storage.put(`lead:${lead.leadId}`, lead);
       return json({ ok: true, leadId: lead.leadId });
     }
 
     if (url.pathname === '/order' && request.method === 'POST') {
       const { order, tasks = [] } = await request.json();
+      if (!order || typeof order.orderId !== 'string' || !/^EB-[A-Z0-9-]{8,80}$/.test(order.orderId)) {
+        return json({ error: 'invalid_order' }, 400);
+      }
+      if (order.leadId) {
+        const originalLead = await storage.get(`lead:${order.leadId}`);
+        try { validateSalesLeadOrderBinding(order, originalLead); }
+        catch { return json({ error: 'lead_order_mismatch' }, 409); }
+      }
+      const previous = await storage.get(`order:${order.orderId}`);
+      if (previous) {
+        const same = previous.leadId === order.leadId && previous.goal === order.goal &&
+          previous.offer?.id === order.offer?.id;
+        return same
+          ? json({ ok:true, orderId:order.orderId, tasks:0, deduplicated:true })
+          : json({ error:'order_id_conflict' }, 409);
+      }
       await storage.put(`order:${order.orderId}`, order);
       for (const task of tasks) await storage.put(`task:${task.id}`, task);
       return json({ ok: true, orderId: order.orderId, tasks: tasks.length });
@@ -353,6 +374,7 @@ export class RevenueStore extends DurableObject {
       const { orderId, requestedAt } = await request.json();
       const order = await storage.get(`order:${orderId}`);
       if (!order) return json({ error: 'order_not_found' }, 404);
+      if (order.financeApprovalRequestedAt) return json({ ok:true, orderId, status:'approval_required', deduplicated:true });
       order.status = 'approval_required';
       order.financeApprovalRequestedAt = requestedAt;
       await storage.put(`order:${orderId}`, order);
