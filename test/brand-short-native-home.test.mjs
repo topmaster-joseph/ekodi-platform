@@ -79,5 +79,5 @@ test('only exact branded home paths are piloted; private and payment flows stay 
   assert.match(source,/routeNativeBrandHome\(request\)/);
   assert.match(source,/routeEkodiBizPublic\(request,env\)/);
   assert.match(source,/brand-short-native-biz-home-pilot/);
-  assert.doesNotMatch(source,/pathname\.replace\(\^\\\/church/);
+  assert.ok(!source.includes('redirectToChurchShortPath('),'short roots must not be implemented by an HTTP redirect');
 });
