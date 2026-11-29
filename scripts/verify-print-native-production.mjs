@@ -55,7 +55,39 @@ export async function verifyPrintNative({run=runTask,artifactRoot=root,profiles=
         {type:'screenshot',name:'print-cards-'+profile,fullPage:true}
       ]
     };
-    const result=await run(task,{artifactRoot});
+    let result;
+    try{
+      result=await run(task,{artifactRoot});
+    }catch(error){
+      // Always capture the browser's page/console/asset failure evidence before
+      // returning a FAIL: waiting for a missing SVG used to erase all diagnostics.
+      try{
+        const diag=await run({
+          taskId:'print-diagnostic-'+profile,
+          path:'/print/',deviceProfile:profile,allowMutation:false,timeoutMs:45000,
+          actions:[{type:'snapshot'},{type:'screenshot',name:'print-diagnostic-'+profile,fullPage:true}]
+        },{artifactRoot});
+        const summary={
+          profile,
+          error:String(error?.message||error).slice(0,250),
+          pageErrors:diag.pageErrors?.slice(0,10),
+          consoleErrors:diag.consoleErrors?.slice(0,20),
+          requestFailures:diag.requestFailures?.slice(0,12),
+          httpErrorResponses:diag.httpErrorResponses?.slice(0,12),
+          document:diag.results?.find(row=>row.type==='snapshot')&&{
+            url:diag.results.find(row=>row.type==='snapshot').url,
+            title:diag.results.find(row=>row.type==='snapshot').title,
+            bodyText:diag.results.find(row=>row.type==='snapshot').bodyText?.slice(0,250),
+            horizontalOverflow:diag.results.find(row=>row.type==='snapshot').horizontalOverflow
+          },
+          screenshots:diag.screenshots?.map(s=>s.file)
+        };
+        console.error('EKODI_PRINT_NATIVE_DIAGNOSTIC='+JSON.stringify(summary).slice(0,8000));
+      }catch(diagError){
+        console.error('EKODI_PRINT_NATIVE_DIAGNOSTIC_FAILED='+String(diagError?.message||diagError).slice(0,300));
+      }
+      throw error;
+    }
     const proof=examinePrintNativeReceipt(result,profile);
     console.log('EKODI_PRINT_NATIVE_PROFILE='+JSON.stringify(proof));
     receipts.push(proof);
