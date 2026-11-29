@@ -35,22 +35,26 @@ function daysIn(month) {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
-async function overrideStatuses(env, month) {
+async function overrideRows(env, month) {
   if (!env.DB) return {};
-  const rows = await env.DB.prepare('SELECT date,status FROM devotion_activity_overrides WHERE date LIKE ?').bind(`${month}-%`).all().catch(() => ({ results: [] }));
-  return Object.fromEntries((rows.results || []).map(row => [row.date, row.status]));
+  const rows = await env.DB.prepare(`SELECT date,status,json_extract(activities_json,'$.poem.title') AS poem_title,
+    json_extract(activities_json,'$.song.title') AS song_title FROM devotion_activity_overrides WHERE date LIKE ?`).bind(`${month}-%`).all().catch(() => ({ results: [] }));
+  return Object.fromEntries((rows.results || []).map(row => [row.date, row]));
 }
 export async function commonScriptureMonthView(env, month) {
   const registry = commonScriptureSnapshot(month);
   if (!registry) return null;
   const activities = activityRegistrySnapshot(month);
-  const overrides = await overrideStatuses(env, month);
+  const overrides = await overrideRows(env, month);
   const days = registry.readings.map(reading => {
     const curated = activities?.days?.find(item => item.day === reading.day && item.passage === reading.passage);
     return {
       date: reading.date, day: reading.day, passage: reading.passage,
       title: Array.isArray(registry.titles) ? registry.titles[reading.day - 1] || '' : '',
-      activity: overrides[reading.date] ? `override-${overrides[reading.date]}` : curated ? 'curated' : 'fallback',
+      activity: overrides[reading.date] ? `override-${overrides[reading.date].status}` : curated ? 'curated' : 'fallback',
+      // 2026-11-29: 공통본문 관리에서 묵상 시·노래를 함께 관리 — 편집본(초안 포함)이 있으면 그 제목, 없으면 큐레이션 제목.
+      poemTitle: String((overrides[reading.date] ? overrides[reading.date].poem_title : curated?.poem?.title) || ''),
+      songTitle: String((overrides[reading.date] ? overrides[reading.date].song_title : curated?.song?.title) || ''),
     };
   });
   return {
