@@ -623,6 +623,20 @@ export function churchSundayWorshipEvents(today=missionKstToday(),config=CHURCH_
       url:'/ekodichurch/#worship',kind:'recurring-worship'};
   });
 }
+// 에코디 심야기도회: 매주 일~목 23:30, 에코디교회 및 온라인(교회·선교회 홈페이지 라이브). 다가오는 7일분을 공개 주요일정에 표시.
+export const CHURCH_MIDNIGHT_PRAYER=Object.freeze({title:'에코디 심야기도회',time:'23:30',
+  venue:'에코디교회 · 온라인(교회·선교회 홈페이지 라이브)',days:Object.freeze([0,1,2,3,4]),horizonDays:7});
+export function churchMidnightPrayerEvents(today=missionKstToday(),config=CHURCH_MIDNIGHT_PRAYER){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(today)))return [];
+  const out=[];
+  for(let i=0;i<config.horizonDays;i++){
+    const day=new Date(today+'T00:00:00Z');day.setUTCDate(day.getUTCDate()+i);
+    if(!config.days.includes(day.getUTCDay()))continue;
+    out.push({id:0,source:'ekodichurch',sourceLabel:'에코디교회',date:day.toISOString().slice(0,10),time:config.time,
+      venue:config.venue,title:config.title,url:'/live/church/',kind:'recurring-prayer'});
+  }
+  return out;
+}
 // 관리자 '일정'(church.events)에 등록된 공개 가능 일정. 실패해도 주요일정 화면은 계속 보여준다.
 export function churchAdminEventItems(rows){
   if(!Array.isArray(rows))return [];
@@ -671,6 +685,9 @@ async function readSharedPublicSchedules(env,instance){
   for(const event of churchSundayWorshipEvents(today)){
     if(items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&item.kind==='official-post'&&/주일/.test(item.title)))continue;
     items.push(event);
+  }
+  for(const event of churchMidnightPrayerEvents(today)){
+    if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&/심야기도/.test(item.title)))items.push(event);
   }
   items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source));
   return boardJson(instance,{ok:true,mode:'published-read-only',items:items.slice(0,30)});
