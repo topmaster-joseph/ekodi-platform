@@ -101,15 +101,15 @@ export function firstConnectionGuide(connectedProviderIds = []) {
   const connected = new Set((Array.isArray(connectedProviderIds) ? connectedProviderIds : []).map(String));
   if ([...API_PROVIDERS, ...OAUTH_PROVIDERS].some(item => connected.has(item.id))) return null;
   return Object.freeze({
-    title:'처음 한 번만 내 AI를 연결하세요',
-    body:'가장 쉬운 방법은 Google AI Studio의 Gemini입니다. 연결하지 않아도 EKODI Core는 계속 사용할 수 있습니다.',
+    title:'처음 한 번만 내 AI 계정으로 로그인하세요',
+    body:'ChatGPT 계정으로 한 번 로그인하면 이후 에코디 모든 사이트에서 계정 선택만으로 사용됩니다. 연결하지 않아도 EKODI Core는 계속 사용할 수 있습니다.',
     steps:[
-      '사용할 AI를 하나 선택합니다.',
-      '해당 서비스에서 본인 API 키를 만듭니다.',
-      'EKODI에 붙여넣고 연결을 누릅니다. 키는 서버에서 암호화됩니다.',
-      '연결이 끝나면 이 안내는 자동으로 사라지고 이후에는 EKODI가 알아서 선택합니다.',
+      '「ChatGPT로 로그인」을 누릅니다.',
+      'OpenAI 화면에서 본인 계정으로 로그인하고 에코디 사용을 허용합니다.',
+      '에코디로 돌아오면 연결이 끝납니다. 연결 정보는 서버에서 암호화됩니다.',
+      '이후에는 사이트 상단 「AI · 내 계정」에서 고르기만 하면 됩니다.',
     ],
-    recommendedProvider:'gemini-api',
+    recommendedProvider:'chatgpt-plan',
   });
 }
 

@@ -115,12 +115,12 @@ async function choose(){
     const actions=el('div',{className:'ekodi-pai-actions'});
     const chatgpt=(st.providers||[]).find(p=>p.id==='chatgpt-plan');
     if(chatgpt&&!chatgpt.connected){
-      const b=el('button',{type:'button',className:chatgpt.signInAvailable?'primary':'',textContent:chatgpt.signInAvailable?'ChatGPT로 로그인해 연결':'ChatGPT 로그인 연결 (준비 중)'});
+      const b=el('button',{type:'button',className:chatgpt.signInAvailable?'primary':'',textContent:chatgpt.signInAvailable?'ChatGPT로 로그인해 연결':'ChatGPT 로그인 (OpenAI 승인 후 열림)'});
       b.disabled=!chatgpt.signInAvailable;
       b.addEventListener('click',async()=>{b.disabled=true;try{await startChatGPT();}catch(error){toast(error.message);b.disabled=false;}});
       actions.append(b);
     }
-    actions.append(el('a',{href:MY_AI,textContent:list.length?'연결 관리':'API 키로 연결하기'}),el('button',{type:'button',textContent:'닫기',onclick:()=>close(null)}));
+    actions.append(el('a',{href:MY_AI,textContent:'연결 관리'}),el('button',{type:'button',textContent:'닫기',onclick:()=>close(null)}));
     panel.append(actions,el('div',{className:'ekodi-pai-note',textContent:'연결 정보는 브라우저가 아닌 에코디 서버에 암호화해 보관합니다. 민감정보가 담긴 질문은 개인 AI로 보내지 않습니다.'}));
     const backdrop=el('div',{className:'ekodi-pai-backdrop'},panel);
     backdrop.addEventListener('click',e=>{if(e.target===backdrop)close(null);});

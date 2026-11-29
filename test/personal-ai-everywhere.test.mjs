@@ -105,3 +105,11 @@ test('shared shell bundles the personal AI switch on every site without reviving
   assert.doesNotMatch(sw, /localStorage\.setItem/);
   assert.match(read('shell/user-ai-entry.js'), /__EKODI_USER_AI_ENTRY_RETIRED__/);
 });
+
+test('connection UI is login-first; API keys only under an advanced, collapsed option', () => {
+  const ui = read('my/user-ai-provider-ui.js');
+  assert.match(ui, /data-login-first/);
+  assert.match(ui, /<details class="personal-ai-advanced"><summary>고급: API 키로 연결 \(선택\)<\/summary>/);
+  assert.equal(firstConnectionGuide([]).recommendedProvider, 'chatgpt-plan');
+  assert.match(firstConnectionGuide([]).steps[0], /ChatGPT로 로그인/);
+});
