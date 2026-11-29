@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {examinePrintNativeReceipt} from '../scripts/verify-print-native-production.mjs';
+import {examinePrintNativeReceipt,verifyPrintNative} from '../scripts/verify-print-native-production.mjs';
 const sample=()=>{
   const pages=['https://ekodi.kr/print/','https://ekodi.kr/print/flyers/','https://ekodi.kr/print/cards/'];
   return {
@@ -31,4 +31,32 @@ test('CSP and responsive regressions cannot pass first-party browser proof',()=>
     const report=sample();change(report);
     assert.throws(()=>examinePrintNativeReceipt(report,'desktop'));
   }
+});
+
+test('SVG startup failure must produce a second safe, screenshot-bearing browser diagnostic before FAIL',async()=>{
+  const calls=[];
+  const log=console.error;
+  const lines=[];
+  console.error=(msg)=>lines.push(String(msg));
+  try{
+    await assert.rejects(verifyPrintNative({
+      profiles:['compact-mobile'],
+      artifactRoot:'artifacts/print-native-production-test',
+      run:async(task)=>{
+        calls.push(task);
+        if(calls.length===1)throw Error('SVG preview timed out');
+        assert.equal(task.allowMutation,false);
+        assert.equal(task.path,'/print/');
+        assert.deepEqual(task.actions.map(item=>item.type),['snapshot','screenshot']);
+        return {
+          pageErrors:[],consoleErrors:['Refused to load script due to CSP'],
+          requestFailures:[],httpErrorResponses:[],
+          results:[{type:'snapshot',url:'https://ekodi.kr/print/',title:'EKODI',bodyText:'',horizontalOverflow:false}],
+          screenshots:[{file:'diagnostic.png'}]
+        };
+      }
+    }),/SVG preview timed out/);
+  }finally{console.error=log;}
+  assert.equal(calls.length,2);
+  assert.ok(lines.some(s=>s.includes('EKODI_PRINT_NATIVE_DIAGNOSTIC=')&&s.includes('Refused to load script')));
 });
