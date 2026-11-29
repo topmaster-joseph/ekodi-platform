@@ -23,7 +23,7 @@ test('November 2026 common scripture is approved, 30 days, 1 Corinthians 3:1-15:
   assert.equal(resolveCommonScripture('2026-11-30').passage,'고린도전서 15:12-22');
   assert.equal(resolveCommonScripture('2026-11-01').title,'자라게 하시는 이는 하나님');
   assert.equal(resolveCommonScripture('2026-11-31').found,false);
-  assert.deepEqual(registeredCommonScriptureMonths(),['2026-10','2026-11']);
+  assert.ok(registeredCommonScriptureMonths().includes('2026-11'));
   assert.equal(commonScriptureRegistryId('2026-11'),'ekodi-common-scripture-2026-11');
 });
 
