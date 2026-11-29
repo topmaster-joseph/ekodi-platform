@@ -1,0 +1,83 @@
+name: EKODI External Browser Worker
+
+# EKODI-BROWSER-WORKER-EXTERNAL-001: isolated read-only capture of any public HTTPS site.
+on:
+  workflow_dispatch:
+    inputs:
+      task_file:
+        description: Repository-relative task JSON under config/external-browser-tasks/
+        required: true
+        default: config/external-browser-tasks/mnu-factchat-login-path.json
+  pull_request:
+    paths:
+      - 'scripts/ekodi-external-browser-worker.mjs'
+      - 'config/external-browser-worker-policy.json'
+      - 'config/external-browser-tasks/**'
+      - 'test/external-browser-worker.test.mjs'
+      - '.github/workflows/ekodi-external-browser-worker.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-external-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Validate external worker contract
+        run: |
+          node --check scripts/ekodi-external-browser-worker.mjs
+          node --test test/external-browser-worker.test.mjs
+
+  capture:
+    needs: contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Restore cached Chromium binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ekodi-native-chromium-${{ runner.os }}-${{ runner.arch }}-playwright-1.55.1-v1
+      - name: Install isolated Chromium harness
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: Resolve bounded task file
+        id: task
+        shell: bash
+        env:
+          INPUT_TASK: ${{ inputs.task_file || 'config/external-browser-tasks/mnu-factchat-login-path.json' }}
+        run: |
+          case "$INPUT_TASK" in
+            config/external-browser-tasks/*.json) ;;
+            *) echo "task file must live in config/external-browser-tasks/" >&2; exit 1 ;;
+          esac
+          case "$INPUT_TASK" in *..*) echo "path traversal forbidden" >&2; exit 1 ;; esac
+          test -f "$INPUT_TASK"
+          echo "file=$INPUT_TASK" >> "$GITHUB_OUTPUT"
+      - name: Run external read-only browser task
+        env:
+          EKODI_BROWSER_TASK_FILE: ${{ steps.task.outputs.file }}
+          EKODI_BROWSER_ARTIFACT_DIR: artifacts/external-browser-worker
+        run: node scripts/ekodi-external-browser-worker.mjs | tee artifacts-result.json
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekodi-external-browser-evidence
+          path: artifacts/external-browser-worker
+          retention-days: 14
+          if-no-files-found: warn
