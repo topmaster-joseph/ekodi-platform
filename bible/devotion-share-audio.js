@@ -24,7 +24,7 @@ export function devotionShareExcerpt(data, kind = 'page', personalText = '') {
     default: return preview(a.keyLine || a.theme);
   }
 }
-export function formatDevotionShareMessage({date, title, excerpt, url, passage = ''}) {
+export function formatDevotionShareMessage({date, title, excerpt, url, passage = '', label = ''}) {
   const valid = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
   if (!valid) throw new Error('invalid_devotion_date');
   const [, y, m, d] = valid;
@@ -49,7 +49,7 @@ export function formatDevotionShareMessage({date, title, excerpt, url, passage =
   return [
     `${Number(y)}년 ${Number(m)}월 ${Number(d)}일 ${day}요일`,
     compact(passage),
-    '에코디 묵상나눔',
+    compact(label) ? `에코디 묵상나눔(${compact(label)})` : '에코디 묵상나눔',
     headline === compact(passage) ? '' : headline,
     body,
     cleanUrl.href,
@@ -81,8 +81,9 @@ export function formatDevotionSectionShareMessage({date,title,content,url,passag
   const originalTitle=compact(title).replace(/^.*?오늘의 매일묵상\s*·\s*/u,'');
   const poem=/^묵상\s*시(?:\s*·\s*(.*))?$/u.exec(originalTitle);
   const song=/^묵상\s*노래(?:\s*·\s*(.*))?$/u.exec(originalTitle);
-  const sectionLabel=poem ? '묵상시' : song ? '묵상노래'
-    : originalTitle === '묵상기도' ? '묵상기도'
+  // 2026-11-29: 전체 나눔은 '에코디 묵상나눔', 부분 나눔은 '에코디 묵상나눔(시)'처럼 괄호로 구분.
+  const sectionLabel=poem ? '시' : song ? '노래'
+    : originalTitle === '묵상기도' ? '기도'
       : originalTitle === '질문 / 실천' ? '질문·실천' : originalTitle;
   const workTitle=poem?.[1] || song?.[1] || '';
   // Preserve stanza spacing while putting the refrain on its own following lines.
@@ -91,7 +92,7 @@ export function formatDevotionSectionShareMessage({date,title,content,url,passag
   return [
     dateLine,
     compact(passage),
-    `에코디 <${sectionLabel}>`,
+    `에코디 묵상나눔(${sectionLabel})`,
     workTitle ? '〈'+workTitle+'〉' : '',
     fullContent||'등록된 내용이 없습니다.',
     validatedUrl,
