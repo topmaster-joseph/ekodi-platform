@@ -118,7 +118,7 @@ test('mail admin page calls the apex control API, never an EKODI API subdomain',
 test('mail admin page is a readable tabbed layout with an explicit Gmail read+send connect', async () => {
   const { mailAdminPage } = await import('../mail-admin-page.js');
   const html = await mailAdminPage().text();
-  for (const id of ['tab-accounts', 'tab-add', 'tab-help', 'panel-accounts', 'panel-add', 'panel-help', 'scopeSelect']) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ['tab-accounts', 'tab-docs', 'tab-setup', 'panel-accounts', 'panel-docs', 'panel-setup', 'panel-add', 'panel-help', 'scopeSelect']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(html, /role="tablist"/);
   assert.match(html, /color-scheme:light/);
   assert.match(html, /Gmail 읽기·발송 연결/);
