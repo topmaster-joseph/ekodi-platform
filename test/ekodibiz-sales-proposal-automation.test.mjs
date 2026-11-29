@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createSalesOpportunity} from '../ekodibiz-sales-os-core.js';
 import {
   planEkodibizLeadSalesHandoff,
+  createNativeOfferDraftSnapshot,
   prepareAutomatedEkodibizSalesDraft,
   planEkodibizProposalFollowUp
 } from '../ekodibiz-sales-proposal-automation.js';
@@ -47,6 +48,26 @@ test('lead handoff rejects missing privacy attestation, forged sources and misma
     lead:{...lead,recommendedOfferId:'growth-30'},productId:product.id}),/LEAD_PRODUCT_MISMATCH/);
   assert.throws(()=>planEkodibizLeadSalesHandoff({workspaceId:'../tenant',businessLineId,
     lead,productId:product.id}),/opaque/);
+});
+
+test('existing Worker CATALOG offer without a version gets repeatable unverified draft snapshot',()=>{
+  const existing={...product};delete existing.version;
+  const snapshot=createNativeOfferDraftSnapshot(existing);
+  assert.match(snapshot.version,/^snapshot-[0-9a-f]{8}$/);
+  assert.equal(snapshot.snapshotStatus,'not_source_attested');
+  assert.equal(snapshot.securityDigest,false);
+  assert.equal(snapshot.approvedCatalogueVersion,false);
+  assert.deepEqual(createNativeOfferDraftSnapshot(existing),snapshot);
+  const revised=createNativeOfferDraftSnapshot({
+    ...existing,outcomes:[...existing.outcomes,'추가 공개 서비스 결과물']
+  });
+  assert.notEqual(snapshot.version,revised.version);
+  const draft=prepareAutomatedEkodibizSalesDraft({...params,product:snapshot});
+  assert.equal(draft.proposalReference.productVersion,snapshot.version);
+  assert.equal(draft.plan.maySendExternally,false);
+  assert.equal(draft.plan.sourceStatus,'catalog-claim-not-verified');
+  assert.throws(()=>createNativeOfferDraftSnapshot({...existing,
+    summary:'010-1234-5678로 문의하세요'}),/CATALOG_PRIVATE_OR_UNSAFE_CONTENT/);
 });
 
 test('proposal automation fills real Proposal Studio sections with catalogue facts, not invented numbers',()=>{
