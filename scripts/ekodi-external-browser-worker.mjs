@@ -159,7 +159,6 @@ export async function runExternalTask(rawTask,options={}){
     }
     return hostVerdicts.get(host);
   };
-  context.on('page',opened=>{opened.close().catch(()=>{});});
   if(typeof context.routeWebSocket==='function')
     await context.routeWebSocket(/.*/,ws=>{blocked.push({code:'BROWSER_WEBSOCKET_FORBIDDEN'});ws.close().catch(()=>{});});
   await context.route('**/*',async route=>{
@@ -179,6 +178,8 @@ export async function runExternalTask(rawTask,options={}){
     return route.continue();
   });
   const page=await context.newPage();
+  // Popups are closed; the owned page itself must never be closed by this guard.
+  context.on('page',opened=>{if(opened!==page)opened.close().catch(()=>{});});
   const consoleErrors=[],httpErrors=[];
   page.on('console',m=>{if(m.type()==='error'&&consoleErrors.length<20)consoleErrors.push(clean(m.text(),300));});
   page.on('response',async res=>{

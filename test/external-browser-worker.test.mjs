@@ -63,3 +63,11 @@ test('registered FactChat login-path task is valid and read-only', ()=>{
   assert.equal(t.url,'https://mokpo.factchat.bot/');
   assert.ok(t.actions.every(a=>!['fill','type'].includes(a.type)));
 });
+
+test('popup guard never closes the owned page and capture step fails on worker failure', ()=>{
+  const src=fs.readFileSync('scripts/ekodi-external-browser-worker.mjs','utf8');
+  assert.ok(src.includes("if(opened!==page)opened.close()"));
+  assert.ok(src.indexOf('const page=await context.newPage()')<src.indexOf("context.on('page'"));
+  const wf=fs.readFileSync('.github/workflows/ekodi-external-browser-worker.yml','utf8');
+  assert.ok(wf.includes('set -o pipefail'));
+});
