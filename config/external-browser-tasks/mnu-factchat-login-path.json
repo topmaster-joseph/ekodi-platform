@@ -6,9 +6,6 @@
   "timeoutMs": 110000,
   "actions": [
     {
-      "type": "snapshot"
-    },
-    {
       "type": "screenshot",
       "name": "01-factchat-start"
     },
@@ -18,34 +15,29 @@
     },
     {
       "type": "waitFor",
-      "selector": "input[type=password], text=/로그인|통합|SSO/i",
-      "optional": true,
+      "selector": "text=포털시스템 로그인",
       "timeoutMs": 15000
     },
     {
-      "type": "snapshot"
-    },
-    {
       "type": "screenshot",
-      "name": "02-after-enter"
+      "name": "02-factchat-login"
     },
     {
       "type": "click",
-      "selector": "text=/통합\\s*로그인|학교\\s*계정|SSO|국립목포대학교\\s*로그인|교직원/i",
-      "optional": true
+      "selector": "text=포털시스템 로그인"
     },
     {
       "type": "waitFor",
       "selector": "input[type=password]",
       "optional": true,
-      "timeoutMs": 15000
+      "timeoutMs": 20000
     },
     {
       "type": "snapshot"
     },
     {
       "type": "screenshot",
-      "name": "03-university-sso"
+      "name": "03-mnu-portal-login"
     }
   ]
 }
