@@ -11,6 +11,17 @@ const build=readFileSync(new URL('scripts/build.mjs',root),'utf8');
 const routes=readFileSync(new URL('platform-route-registry.js',root),'utf8');
 const biz=readFileSync(new URL('ekodibiz/index.html',root),'utf8');
 
+test('all studio JavaScript DOM element IDs exist in the shipped HTML',()=>{
+  // A 200 HTTP response and syntactically valid JS did not catch editorTitle vs editor-title.
+  const ids=[...src.matchAll(/\$\('([^']+)'\)/g)].map(match=>match[1]);
+  assert.ok(ids.length>15,'expected to audit all editor bindings');
+  for(const id of new Set(ids)){
+    assert.ok(html.includes('id="'+id+'"'),'Missing element #'+id+' referenced by studio.js');
+  }
+  assert.ok(html.includes('id="editor-title"'));
+  assert.ok(src.includes("$('editor-title').textContent"));
+});
+
 test('EKODI Print ships a single studio and six real, non-redirect product paths',()=>{
   new vm.Script(src,{filename:'print-studio/studio.js'});
   for(const id of ['cards','banners','flyers','posters','stickers','booklets']){
