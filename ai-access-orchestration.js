@@ -32,6 +32,10 @@ export function resolveAiAccessRoute(options = {}) {
 
   // Human-present work consumes already-paid personal subscriptions before metered APIs.
   if (mode === 'ekodi-first' && sponsored) return { route:'ekodi-sponsored', reason:'explicit-ekodi-first', intent, surface };
+  // 사용자가 직접 고른(한 번 연결한) 개인 계정은 웹 이어하기보다 먼저, 그 자리에서 자동 연결한다.
+  if (personalApi && options.personalAccountSelected === true && mode !== 'ekodi-first') {
+    return { route:'personal-api', reason:'selected-personal-account', intent, surface };
+  }
   if (personalWeb) return { route:'personal-web', reason:mode === 'personal-first' ? 'explicit-personal-first' : 'personal-web-preferred', intent, surface };
   if (personalAgent) return { route:'personal-agent', reason:'official-subscription-agent-available', intent, surface };
   if (personalApi) return { route:'personal-api', reason:'personal-api-available', intent, surface };

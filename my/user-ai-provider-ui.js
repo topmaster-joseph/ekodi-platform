@@ -68,6 +68,21 @@ function apiProviderCard(provider) {
   </article>`;
 }
 
+function oauthProviderCard(provider) {
+  const state = provider.connected ? '연결됨 · 모든 사이트 자동 사용' : provider.signInAvailable ? '한 번 로그인으로 연결' : '준비 중 (OpenAI 승인 대기)';
+  const action = provider.connected
+    ? `<button class="ghost" type="button" data-provider-revoke="${esc(provider.id)}">연결 해제</button>`
+    : `<button class="secondary" type="button" data-oauth-connect="${esc(provider.id)}"${provider.signInAvailable && provider.connectionReady ? '' : ' disabled'}>ChatGPT로 로그인</button>`;
+  return `<article class="personal-ai-card" data-provider-card="${esc(provider.id)}">
+    <small>내 ChatGPT 계정 · API 키 불필요</small>
+    <h3>${esc(provider.label)}</h3>
+    <p>${esc(provider.help || '')}</p>
+    <span class="ai-state">${esc(state)}</span>
+    <div class="personal-ai-key-form">${action}</div>
+    <a class="text-link" href="${esc(provider.connectUrl || 'https://chatgpt.com/settings/usage')}" target="_blank" rel="noopener noreferrer">ChatGPT 사용량 관리 ↗</a>
+  </article>`;
+}
+
 function webProviderCard(provider) {
   return `<article class="personal-ai-card"><small>개인 AI 웹</small><h3>${esc(provider.label)}</h3><p>API 연결 없이 본인 계정의 웹 AI에서 계속할 수 있습니다. EKODI가 해당 웹 사용량을 가져오지는 않습니다.</p><a class="secondary" href="${esc(provider.url)}" target="_blank" rel="noopener noreferrer">${esc(provider.label)} 열기 →</a></article>`;
 }
@@ -111,7 +126,7 @@ function renderAssistResult(host, result, prompt) {
 }
 
 function providerOptions(status) {
-  return (status.providers || []).map(provider => `<option value="${esc(provider.id)}">${esc(providerLabel(provider))}${provider.kind === 'personal-web' ? ' 웹' : ' 내 API'}</option>`).join('');
+  return (status.providers || []).map(provider => `<option value="${esc(provider.id)}">${esc(providerLabel(provider))}${provider.kind === 'personal-web' ? ' 웹' : provider.kind === 'personal-oauth' ? ' 내 계정' : ' 내 API'}</option>`).join('');
 }
 
 function renderStatus(host, status) {
@@ -120,12 +135,13 @@ function renderStatus(host, status) {
   const isFreeLike = ['free','flex'].includes(String(plan.planId || 'free'));
   const providers = status.providers || [];
   const apiProviders = providers.filter(provider => provider.kind === 'personal-api');
+  const oauthProviders = providers.filter(provider => provider.kind === 'personal-oauth');
   const webProviders = providers.filter(provider => provider.kind === 'personal-web');
-  const connected = apiProviders.filter(provider => provider.connected);
+  const connected = [...oauthProviders, ...apiProviders].filter(provider => provider.connected);
   const connectedText = connected.length ? connected.map(providerLabel).join(' · ') : '개인 AI 미연결';
   const hasConnected = connected.length > 0;
   const setupContent = `
-    <div class="personal-ai-grid">${apiProviders.map(apiProviderCard).join('')}</div>
+    <div class="personal-ai-grid">${oauthProviders.map(oauthProviderCard).join('')}${apiProviders.map(apiProviderCard).join('')}</div>
     <div class="personal-ai-grid">${webProviders.map(webProviderCard).join('')}</div>`;
 
   host.innerHTML = `
@@ -167,6 +183,15 @@ function renderStatus(host, status) {
       button.textContent = 'AI에게 묻기';
     }
   });
+
+  host.querySelectorAll('[data-oauth-connect]').forEach(button => button.addEventListener('click', async () => {
+    button.disabled = true;
+    button.textContent = 'ChatGPT로 이동 중…';
+    try {
+      const result = await api(`/oauth/chatgpt/start?return_to=${encodeURIComponent(location.href.split('#')[0] + '#personal-ai')}`);
+      if (result.authorizeUrl) location.assign(result.authorizeUrl);
+    } catch (error) { button.textContent = error.message; }
+  }));
 
   const form = host.querySelector('#personalAiPreferenceForm');
   if (form) {
