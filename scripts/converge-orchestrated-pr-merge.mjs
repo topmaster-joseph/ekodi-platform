@@ -466,6 +466,9 @@ const sharedSiteTouched=changedFiles.some(file=>
   // /notifications/ is included in Shared Site dist. A static-only change must
   // trigger its receipt-bound release even if the Control API was already deployed.
   file.startsWith('notifications/')||
+  // EKODI Mail Admin is compiled into the shared Site Core router (/mail/admin).
+  // GITHUB_TOKEN protected merges never fire a normal push-triggered release.
+  file==='mail-admin-page.js'||
   // AI Ops source and its shared readable-command stylesheet ship in Site Core.
   // A token-mediated protected merge does not trigger main push workflows.
   // Dispatch only the existing receipt-bound Site Core lane for these UI assets.
