@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {cleanAnonymousSalesGoal,EKODIBIZ_GOAL_PRIVACY_CONTRACT}
+import {cleanAnonymousSalesGoal,EKODIBIZ_GOAL_PRIVACY_CONTRACT,validateSalesLeadOrderBinding}
   from '../ekodibiz-sales-goal-privacy.js';
 
 test('ordinary Korean goals and punctuation remain supported',()=>{
@@ -53,6 +53,24 @@ test('strict field sizes and empty/non-text input fail safely',()=>{
   assert.throws(()=>cleanAnonymousSalesGoal('A'.repeat(4001)),/goal_too_long/);
 });
 
+test('original Durable Object lead must match order claim before storage',()=>{
+  const lead={leadId:'LEAD-EXAMPLE123',goal:'지역 상인 대상 교육',recommendedOfferId:'launch-online'};
+  const order={orderId:'EB-ABC1234-123456',leadId:lead.leadId,goal:lead.goal,
+    offer:{id:'growth-30'}};
+  const result=validateSalesLeadOrderBinding(order,lead);
+  assert.equal(result.linked,true);
+  assert.equal(result.fromOriginalRecord,true);
+  assert.equal(result.customerDataReturned,false);
+  assert.equal('goal' in result,false);
+  assert.equal(validateSalesLeadOrderBinding({...order,leadId:null},null).linked,false);
+  for(const broken of [
+    {...order,leadId:'LEAD-OTHER123'},
+    {...order,leadId:'../another-workspace'},
+    {...order,goal:'다른 상담 요청'}
+  ])assert.throws(()=>validateSalesLeadOrderBinding(broken,lead),/lead_order_mismatch/);
+  assert.throws(()=>validateSalesLeadOrderBinding(order,null),/lead_order_mismatch/);
+});
+
 test('public Worker uses the validator and does not falsely guarantee anonymity',()=>{
   const worker=readFileSync(new URL('../ekodibiz-worker.js',import.meta.url),'utf8');
   const app=readFileSync(new URL('../ekodibiz/app.js',import.meta.url),'utf8');
@@ -63,6 +81,10 @@ test('public Worker uses the validator and does not falsely guarantee anonymity'
   assert.match(worker,/personalDataStored: null/);
   assert.match(worker,/fullAnonymizationGuaranteed: false/);
   assert.match(worker,/source: 'ekodi\.kr\/ekodibiz'/);
+  assert.match(worker,/validateSalesLeadOrderBinding\(order, originalLead\)/);
+  assert.match(worker,/lead_id_conflict/);
+  assert.match(worker,/order_id_conflict/);
+  assert.match(worker,/financeApprovalRequestedAt\) return json/);
   assert.match(app,/goal_contains_contact_data/);
   assert.doesNotMatch(worker,/personalDataMode: 'anonymous-goal-only'/);
 });
