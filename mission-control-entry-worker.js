@@ -155,6 +155,8 @@ async function proxyPersonalFinanceAdminControl(request, env) {
 
 // EKODI-OPERATOR-NOTIFY-001: 내부 Worker 전용 운영자 알림 RPC(named entrypoint, 공개 경로 없음).
 export { OperatorNotifier } from './operator-notify.js';
+import { sendOperatorNotice } from './operator-notify.js';
+import { runHomepageFollowupAlerts } from './homepage-followup-alert.js';
 import { runMailPushWatch } from './mail-push-watch.js';
 
 export default {
@@ -470,6 +472,15 @@ export default {
     });
     if(ctx?.waitUntil)ctx.waitUntil(notificationHealthAudit);
     else await notificationHealthAudit;
+
+    // SEARCH-EXPOSURE-FIX-20261128 item 4: 홈페이지 신청 후속 기한 경과 → 최고관리자 휴대폰 알림(시간당 1회 점검, 단계별 1회 알림).
+    const followupTick = new Date(Number(controller?.scheduledTime || Date.now()));
+    if (followupTick.getUTCMinutes() < 10) {
+      const followup = runHomepageFollowupAlerts(env, { now: followupTick.getTime(), notify: sendOperatorNotice })
+        .then(r => { if (r?.alerted || r?.ok === false) console.log('homepage followup alerts', JSON.stringify(r)); })
+        .catch(error => console.error('homepage followup alerts failed', error?.message));
+      if (ctx?.waitUntil) ctx.waitUntil(followup); else await followup;
+    }
 
     const customerSchedule = typeof customerEntryWorker.scheduled === 'function'
       ? await customerEntryWorker.scheduled(controller, env, ctx)

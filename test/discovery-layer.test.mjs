@@ -25,14 +25,19 @@ test('crawler policy separates search, answer retrieval, training and agents', (
     'GPTBot', 'ClaudeBot', 'Google-Extended', 'Google-CloudVertexBot', 'Bytespider', 'CCBot',
     'meta-externalagent', 'FacebookBot', 'Amazonbot',
   ]);
+  assert.deepEqual(DISCOVERY_CRAWLER_POLICY.userRetrieval, [
+    'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'DuckAssistBot', 'MistralAI-User',
+  ]);
   assert.deepEqual(DISCOVERY_CRAWLER_POLICY.agent, [
-    'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'meta-externalfetcher', 'DuckAssistBot', 'MistralAI-User',
+    'meta-externalfetcher',
   ]);
 });
 
 test('robots allows public search and answer discovery while blocking training and agents', () => {
   const robots = renderRobotsTxt();
-  for (const crawler of [...DISCOVERY_CRAWLER_POLICY.searchIndex, ...DISCOVERY_CRAWLER_POLICY.answerRetrieval]) {
+  const claudeUser = robots.split('\n\n').find(group => group.includes('User-agent: Claude-User\n'));
+  for (const prefix of DISCOVERY_PRIVATE_PREFIXES) assert.ok(claudeUser.includes(`Disallow: ${prefix}`), `user retrieval must not reach ${prefix}`);
+  for (const crawler of [...DISCOVERY_CRAWLER_POLICY.searchIndex, ...DISCOVERY_CRAWLER_POLICY.answerRetrieval, ...DISCOVERY_CRAWLER_POLICY.userRetrieval]) {
     assert.match(robots, new RegExp(`User-agent: ${crawler}\\nAllow: /`));
   }
   for (const crawler of [...DISCOVERY_CRAWLER_POLICY.training, ...DISCOVERY_CRAWLER_POLICY.agent]) {
