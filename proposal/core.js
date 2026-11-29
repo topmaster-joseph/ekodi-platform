@@ -225,7 +225,7 @@ export function buildSiteProposalAiGuide({siteId='general',draft}={}){
     '활용 유형: '+profile.name+' / '+(PROPOSAL_DOMAINS.find(x=>x.id===allowedDomain)?.name||'일반')+
       ' / '+(PROPOSAL_GOALS.find(x=>x.id===allowedGoal)?.name||'일반 제안서'),
     '',
-    '이 파일은 AI 서비스를 호출하지 않았습니다. 실제 제안서나 승인된 견적이 아닙니다.',
+    '이 파일은 AI 서비스를 자동 호출하지 않았습니다. 실제 제안서나 승인된 견적이 아닙니다.',
     '아래 목차에 따라 사용자 승인 자료와 사실 검증 출처에 근거해 초안을 구성하세요.',
     '정보 부족, 미검증 자료, 추정 수치와 실제 수치를 반드시 구별하세요.',
     '존재하지 않는 성과·고객 사례·요금·법률 근거·참고문헌·승인을 만들어내지 마세요.',
