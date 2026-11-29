@@ -45,6 +45,7 @@ import { isInsurancePublicPath, routeInsurancePublic } from './insurance-public-
 import { marketingProjectionForPath, proxyCanonicalMarketing } from './marketing-canonical-projection.js';
 import { routeCanonicalSurface } from './canonical-surface-router.js';
 import { isMissionCanonicalPath, missionPublicReferences } from './mission-public-path.js';
+import { routeNativeBrandHome } from './brand-short-native-home.js';
 import { handlePreviewRequest } from './preview-page.js';
 import { storeGatewayPage } from './store-gateway-page.js';
 import { isEkodiIndexNowKeyPath, ekodiIndexNowKeyResponse } from './platform-indexnow.js';
@@ -599,6 +600,30 @@ async function routePlatform(request,env,ctx){
     }
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isChurchMemberHomePath(url.pathname))return churchMemberHomePage(request);
     if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))return routeEkodiMissionSpace(request,env);
+    // BRAND-SHORT-PHASE1: pilot is a direct response, never a client redirect.
+    // Legacy URLs own every asset, admin form and data write until per-service E2E.
+    if(host===PUBLIC_HOST){
+      const brandHome=await routeNativeBrandHome(request);
+      if(brandHome)return brandHome;
+    }
+    if(host===PUBLIC_HOST&&/^\/biz\/?$/.test(url.pathname)){
+      if(!['GET','HEAD'].includes(request.method))
+        return new Response('Method Not Allowed',{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
+      const upstream=await routeEkodiBizPublic(request,env);
+      if(upstream.status>=300&&upstream.status<400)
+        return new Response('Brand site temporarily unavailable',{status:503,headers:{'cache-control':'no-store','x-robots-tag':'noindex, nofollow','x-ekodi-route':'brand-short-biz-upstream-redirect-rejected'}});
+      if(upstream.status!==200)return upstream;
+      const body=request.method==='GET'?await upstream.text():null;
+      if(body!==null&&!/(?:에코디비즈|EKODIBIZ)/i.test(body))
+        return new Response('Brand identity unavailable',{status:502,headers:{'cache-control':'no-store','x-robots-tag':'noindex, nofollow','x-ekodi-route':'brand-short-biz-identity-guard'}});
+      const headers=new Headers(upstream.headers);
+      headers.delete('content-length');headers.delete('content-encoding');headers.delete('etag');headers.delete('location');
+      headers.set('cache-control','no-store');headers.set('x-robots-tag','noindex, follow');
+      headers.set('x-ekodi-route','brand-short-native-biz-home-pilot');
+      headers.set('x-ekodi-owner-brand','ekodibiz');
+      return new Response(body,{status:200,headers});
+    }
+
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&(url.pathname==='/work/admin'||url.pathname.startsWith('/work/admin/'))){
       const internal=new URL(request.url);
       const suffix=url.pathname.slice('/work/admin'.length);
