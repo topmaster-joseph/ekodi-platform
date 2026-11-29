@@ -117,7 +117,12 @@ export function planEkodibizLeadSalesHandoff({workspaceId,businessLineId,lead,pr
   opaque(productId,'productId');
   if(!lead||typeof lead!=='object'||!LEAD_TOKEN.test(lead.leadId??''))
     throw new TypeError('native EKODIBIZ lead id required');
-  if(lead.containsContactData!==false)throw new Error('LEAD_PRIVACY_STATE_UNVERIFIED');
+  // Historic leads incorrectly asserted containsContactData:false despite
+  // persisting free text. The protected intake fix records null + a bounded
+  // screening marker. Neither represents full anonymization or authorization.
+  const basicScreened=lead.containsContactData===null&&lead.privacyScreening==='basic-patterns-passed';
+  const historicUnverified=lead.containsContactData===false&&lead.privacyScreening===undefined;
+  if(!basicScreened&&!historicUnverified)throw new Error('LEAD_PRIVACY_STATE_UNVERIFIED');
   const intent=controlled(lead.intent,INTENTS,'lead.intent');
   if(lead.recommendedOfferId!==productId)throw new Error('LEAD_PRODUCT_MISMATCH');
   const opportunity=createSalesOpportunity({
@@ -129,7 +134,8 @@ export function planEkodibizLeadSalesHandoff({workspaceId,businessLineId,lead,pr
     intakeSource:'ekodibiz-durable-object-lead',
     sourceLeadId:lead.leadId,sourceEventRef:'ekodibiz:lead:'+lead.leadId,
     deduplicationRef:workspaceId+':'+lead.leadId,
-    intent,opportunity,retainsRawGoal:false,customerPiiIncluded:false
+    intent,opportunity,retainsRawGoal:false,customerPiiIncluded:false,
+    originalGoalPrivacyAttestation:basicScreened?'basic-screen-not-anonymized':'unverified-legacy-free-text'
   });
 }
 /**
