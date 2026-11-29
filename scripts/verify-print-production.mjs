@@ -4,9 +4,15 @@ import {fileURLToPath} from 'node:url';
 export const PRINT_PATHS=Object.freeze(['/print/','/print/cards/','/print/banners/','/print/flyers/','/print/posters/','/print/stickers/','/print/booklets/']);
 const ORIGIN='https://ekodi.kr';
 const HTML_MARKERS=['id="products"','id="editor"','id="cardHandoff"','id="requestQuote"','/ekodibiz/cards/','/print/studio.js','/print/studio.css'];
-function inspect(path,type,body){
+function inspect(path,type,body,headers){
   if(PRINT_PATHS.includes(path)){
     assert.match(type,/text\/html/i,path+' content-type');
+    const csp=String(headers.get('content-security-policy')||'');
+    for(const directive of ["default-src 'none'","script-src 'self'","style-src 'self'","connect-src 'none'"]){
+      assert.ok(csp.split(';').some(part=>part.trim()===directive),path+' CSP missing '+directive);
+    }
+    assert.ok(!csp.includes("script-src 'none'"),path+' blocks editor JavaScript');
+    assert.match(String(headers.get('cache-control')||''),/no-store/,path+' draft cache policy');
     for(const marker of HTML_MARKERS) assert.ok(body.includes(marker),path+' missing '+marker);
     assert.match(body,/<meta name="robots" content="noindex,nofollow"/,path+' privacy');
   }else if(path==='/print/studio.js'){
@@ -29,7 +35,7 @@ export async function verifyPrintProduction({fetchImpl=fetch,log=()=>{}}={}){
         if(response.status>=500&&attempt<2)continue;
         assert.equal(response.status,200,path+' unexpected status '+response.status);
         const body=await response.text();
-        inspect(path,response.headers.get('content-type')||'',body);
+        inspect(path,response.headers.get('content-type')||'',body,response.headers);
         checked.push({path,status:response.status,characters:body.length});
         log('OK '+path);
         error=null;break;

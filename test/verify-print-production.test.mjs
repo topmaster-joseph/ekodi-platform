@@ -9,7 +9,7 @@ function fixture(path){
   if(path==='/__ekodi/version')return new Response(JSON.stringify({ok:true,service:'shared-site',versionId:'test-version'}),{status:200,headers:{'content-type':'application/json'}});
   const c=path.endsWith('.js')?js:path.endsWith('.css')?css:html;
   const type=path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html';
-  return new Response(c,{status:200,headers:{'content-type':type}});
+  return new Response(c,{status:200,headers:{'content-type':type,...(type==='text/html'?{'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data: blob:",'cache-control':'no-store'}:{})}});
 }
 test('canary is GET-only and covers all seven HTML paths, both assets and release receipt',async()=>{
   const seen=[];
@@ -24,6 +24,7 @@ test('canary rejects redirects, missing pages, wrong assets and absent release a
     path=>path==='/print/'?new Response(null,{status:308,headers:{location:'/print/banners/'}}):null,
     path=>path==='/print/cards/'?new Response('Not Found',{status:404}):null,
     path=>path==='/print/studio.js'?new Response('fake',{status:200,headers:{'content-type':'application/javascript'}}):null,
+    path=>path==='/print/'?new Response(html,{status:200,headers:{'content-type':'text/html','content-security-policy':"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'",'cache-control':'no-store'}}):null,
     path=>path==='/__ekodi/version'?new Response(JSON.stringify({ok:false,service:'shared-site',versionId:'unknown'}),{status:200,headers:{'content-type':'application/json'}}):null
   ]){
     await assert.rejects(verifyPrintProduction({fetchImpl:(url)=>{
