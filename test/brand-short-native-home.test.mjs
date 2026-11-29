@@ -4,10 +4,11 @@ import {readFile} from 'node:fs/promises';
 import {isPublicWorkspacePath} from '../workspace-route-policy.js';
 import {nativeBrandHomeSpec,routeNativeBrandHome} from '../brand-short-native-home.js';
 
-const html=owner=>'<html data-ekodi-character-context="church"><head><title>'+owner+'</title><link rel="stylesheet" href="styles.css"></head><body>에코디연구소</body></html>';
+const html=owner=>'<html data-ekodi-character-context="church"><head><title>'+owner+'</title><link rel="stylesheet" href="styles.css"></head><body>에코디연구소 · EKODI MALL</body></html>';
 const pages=[
   ['/church','church','/ekodichurch','data-ekodi-character-context="church"'],
   ['/lab','lab','/ekodilab','에코디연구소'],
+  ['/mall','mall','/ekodimall','EKODI MALL'],
 ];
 
 test('root ownership: brand short paths never become somebody else\'s customer storefront',()=>{
