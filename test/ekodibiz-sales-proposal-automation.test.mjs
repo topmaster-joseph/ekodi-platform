@@ -34,6 +34,18 @@ test('existing EKODIBIZ lead record yields idempotent planned Sales OS opportuni
   assert.equal(first.customerPiiIncluded,false);
   assert.equal(JSON.stringify(first).includes('SENSITIVE_CUSTOMER_NAME'),false);
   assert.equal(first.deduplicationRef,'ws-ekodibiz:LEAD-ABC123');
+  assert.equal(first.originalGoalPrivacyAttestation,'unverified-legacy-free-text');
+});
+
+test('screened new leads remain usable for proposal planning, without pretending full anonymity',()=>{
+  const recent={...lead,containsContactData:null,privacyScreening:'basic-patterns-passed'};
+  const plan=planEkodibizLeadSalesHandoff({workspaceId,businessLineId,lead:recent,
+    productId:product.id});
+  assert.equal(plan.originalGoalPrivacyAttestation,'basic-screen-not-anonymized');
+  assert.equal(plan.customerPiiIncluded,false);
+  assert.equal(plan.retainsRawGoal,false);
+  assert.throws(()=>planEkodibizLeadSalesHandoff({workspaceId,businessLineId,
+    lead:{...recent,privacyScreening:'unknown'},productId:product.id}),/LEAD_PRIVACY_STATE_UNVERIFIED/);
 });
 
 test('lead handoff rejects missing privacy attestation, forged sources and mismatched recommendation',()=>{
