@@ -8,8 +8,11 @@ if(form){
  const english=Object.freeze({
   skip:'Skip to main content',brand:'EKODI Volunteer',navActivities:'Activities',navAdmin:'Activity management',navEkodi:'EKODI',footer:'Turning goodwill into action for our neighbors.',privacyLink:'Privacy policy',
   back:'← All volunteer activities',adminLink:'Admin',eventTitle:'12th Love Briquette Delivery',
-  checking:'Checking registration status',startApplication:'Apply now',formTitle:'Volunteer & Donation Application',
+  checking:'Checking registration status',startApplication:'Open volunteer application',formTitle:'Volunteer Application',
   guestNote:'No login required. Only essential information is collected.',
+  volunteerFormTitle:'Volunteer Application',pledgeFormTitle:'Briquette Donation Pledge',
+  submitVolunteer:'Submit volunteer application',submitPledge:'Submit donation pledge',
+  deadlineChange:'Deadline extended to Dec 3, 2026, 11:59 PM (KST). The November 27 date on the original image is superseded.',
   name:'Name',namePlaceholder:'Enter your name',phone:'Phone number',affiliation:'Affiliation (optional)',
   affiliationPlaceholder:'Church, school, organization or individual',
   participationMode:'Participation type',volunteerOnly:'Volunteer',donationOnly:'Donate briquettes',both:'Volunteer and donate',
@@ -23,7 +26,7 @@ if(form){
   submit:'Submit application',completed:'Application received',
   activityInfo:'Event information',dateLabel:'Date & time',eventDate:'Saturday, December 5, 2026 at 10:00 AM',
   venueLabel:'Meeting point',venue:'Bus stop behind Seosan Elementary School, Mokpo',
-  deadlineLabel:'Application deadline',deadline:'Friday, November 27, 2026 at 12:00 PM (KST)',
+  deadlineLabel:'Application deadline',deadline:'Thursday, December 3, 2026 at 11:59 PM (KST)',
   capacityLabel:'Volunteer capacity',peopleUnit:' people',organizerLabel:'Organizer',organizer:'Rabbit and Tortoise (토끼와거북)',
   contactLabel:'Contact',donationInfo:'Briquette donation',priceEach:'1 briquette: 1,300 KRW',
   accountHolder:'Account holder: 토끼와거북 (Rabbit and Tortoise)',
@@ -36,7 +39,7 @@ if(form){
   storyEyebrow:'Love Briquette Delivery',
   storyHeading:'12th Love Briquette Delivery',
   sourceTiming:'Saturday, December 5, 2026 at 10:00 AM · Volunteer hours recognized',
-  sourceRegistration:'First 50 applicants (apply by November 27 at 12:00 noon via form, telephone, text message, or Google Form)',
+  sourceRegistration:'Deadline extended to December 3 (11:59 PM KST). First 50 applicants; apply online, by telephone, text message or Google Form',
   sourceSupport:'Briquettes (KRW 1,300 each), boiler heating oil, KRW 500,000 (as stated in the original notice)',
   applyVolunteer:'Join as a volunteer',
   applyDonation:'Donate briquettes',
@@ -97,6 +100,9 @@ if(form){
  const mode=form.elements.namedItem('mode'),party=form.elements.namedItem('partySize'),bricks=form.elements.namedItem('bricks');
  const partyBox=form.querySelector('[data-volunteer-party]'),pledgeBox=form.querySelector('[data-volunteer-pledge]'),amount=form.querySelector('[data-pledge-total]');
  const btn=form.querySelector('[type=submit]'),message=form.querySelector('[data-status]'),availability=document.querySelector('[data-registration-state]');
+ const applyPanel=document.querySelector('[data-apply-panel]'),donationInfo=document.querySelector('[data-volunteer-donation-info]');
+ const formTitle=form.querySelector('[data-v-i18n="formTitle"]');
+ const modeLinks=[...document.querySelectorAll('[data-v-apply-mode]')];
  const languageButtons=[...document.querySelectorAll('[data-v-lang]')];
  const translatable=[...document.querySelectorAll('[data-v-i18n]')];
  const placeholders=[...document.querySelectorAll('[data-v-placeholder]')];
@@ -108,20 +114,31 @@ if(form){
  const initialLanguage=new URL(location.href).searchParams.get('lang');
  let language=initialLanguage==='en'?'en':'ko';
  let open=false,saving=false,finished=false,knownStatus=null,hadStatusError=false,lastOutcome=null,lastError='';
+ let selectedMode=null;
  const translate=key=>messages[language][key]||messages[language].genericError;
  const formatted=(s,values)=>s.replace(/\{(\w+)\}/g,(_,key)=>String(values[key]??''));
  function sync(){
-  const value=mode.value,doesVolunteer=value!=='pledge',doesPledge=value!=='volunteer';
+  const value=mode.value,doesVolunteer=value==='volunteer',doesPledge=value==='pledge';
   party.disabled=!doesVolunteer;party.required=doesVolunteer;partyBox.hidden=!doesVolunteer;
   bricks.disabled=!doesPledge;bricks.required=doesPledge;pledgeBox.hidden=!doesPledge;
   if(doesVolunteer&&Number(party.value)<1)party.value='1';
-  if(!doesVolunteer)party.value='0';
   if(doesPledge&&Number(bricks.value)<1)bricks.value='10';
-  if(!doesPledge)bricks.value='0';
+  // Do not erase the other mode's quantity when switching: only the visible
+  // choice is submitted; inactive controls are disabled and the RPC receives 0.
+  if(donationInfo)donationInfo.hidden=!doesPledge;
+  if(formTitle)formTitle.textContent=language==='en'
+    ?(doesPledge?english.pledgeFormTitle:english.volunteerFormTitle)
+    :(doesPledge?'연탄 후원 신청서':'봉사 참여 신청서');
   amount.textContent=fmt(Number(bricks.value)*1300)+(language==='en'?' KRW':'원');
-  btn.disabled=!open||saving||finished;
+  for(const link of modeLinks){
+   const active=selectedMode===link.dataset.vApplyMode;
+   if(active)link.setAttribute('aria-current','true');
+   else link.removeAttribute?.('aria-current');
+  }
+  btn.disabled=!open||saving||finished||(!!applyPanel&&!selectedMode);
   btn.textContent=finished?(language==='en'?english.completed:'접수 완료'):
-    (language==='en'?english.submit:'신청 접수하기');
+    language==='en'?(doesPledge?english.submitPledge:english.submitVolunteer):
+    (doesPledge?'연탄 후원 신청 접수':'봉사 참여 신청 접수');
  }
  function renderStatus(){
   if(!availability)return;
@@ -162,16 +179,38 @@ if(form){
   sync();renderStatus();renderMessage();
  }
  languageButtons.forEach(button=>button.addEventListener('click',()=>setLanguage(button.dataset.vLang)));
- // The two visible paths use the existing privacy-checked form; no submission occurs on click.
- document.querySelectorAll('[data-v-apply-mode]').forEach(link=>link.addEventListener('click',()=>{
-  const target=link.dataset.vApplyMode;
-  if(target==='volunteer'||target==='pledge'){
-   mode.value=target;
-   sync();
+ // One privacy-protected form is shared; the two buttons reveal only their own fields.
+ // No form is submitted when a mode button is clicked.
+ function selectMode(target,{updateUrl=true,scroll=false}={}){
+  if(target!=='volunteer'&&target!=='pledge')return;
+  mode.value=target;
+  selectedMode=target;
+  if(applyPanel)applyPanel.hidden=false;
+  if(updateUrl){
+   try{
+    const url=new URL(location.href);
+    url.searchParams.set('apply',target);
+    history.replaceState(history.state,'',url.toString());
+   }catch{}
   }
- }));
- mode.addEventListener('change',sync);bricks.addEventListener('input',sync);
+  sync();
+  if(scroll)form.scrollIntoView?.({block:'start',behavior:'smooth'});
+ }
+ modeLinks.forEach(link=>link.addEventListener('click',()=>selectMode(link.dataset.vApplyMode)));
+ mode.addEventListener('change',()=>{
+  // A hidden mode field is server submitted, and can only be modified through these two links.
+  if(mode.value==='pledge'||mode.value==='volunteer')selectMode(mode.value,{updateUrl:false});
+ });
+ bricks.addEventListener('input',sync);
+ const requestUrl=new URL(location.href);
+ const initialMode=requestUrl.searchParams.get('apply');
+ const directFormLink=requestUrl.hash==='#volunteer-form';
  setLanguage(language,{updateUrl:false});
+ if(initialMode==='volunteer'||initialMode==='pledge'){
+  selectMode(initialMode,{updateUrl:false,scroll:directFormLink});
+ }else if(directFormLink){
+  selectMode('volunteer',{updateUrl:false,scroll:true});
+ }
  fetch(api+'campaigns/'+encodeURIComponent(slug)+'/status',{cache:'no-store',headers:{accept:'application/json'}})
   .then(getJson).then(data=>{knownStatus=data;open=data.ok===true&&data.registration_open===true;hadStatusError=false;renderStatus();sync();})
   .catch(()=>{open=false;hadStatusError=true;renderStatus();sync();});

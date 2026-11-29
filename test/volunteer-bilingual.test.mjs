@@ -111,7 +111,7 @@ test('language changes keep typed data, preserve API payload, and translate subm
  assert.equal(context.document.documentElement.lang,'en');
  assert.equal(en.attributes['aria-pressed'],'true');
  assert.equal(ko.attributes['aria-pressed'],'false');
- assert.equal(title.textContent,'Volunteer & Donation Application');
+ assert.equal(title.textContent,'Volunteer Application');
  assert.equal(privacy.textContent,'I agree to the collection and use of personal information. *');
  assert.equal(adminLink.textContent,'Admin');
  assert.equal(eventDate.textContent,'Saturday, December 5, 2026 at 10:00 AM');
@@ -138,6 +138,7 @@ test('language changes keep typed data, preserve API payload, and translate subm
  assert.doesNotMatch(location.href,/\?lang=en/);
  donationAction.listeners.click();
  assert.equal(mode.value,'pledge');
+ assert.match(location.href,/apply=pledge/);
  assert.equal(party.disabled,true);
  assert.equal(bricks.disabled,false);
  volunteerAction.listeners.click();

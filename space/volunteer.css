@@ -125,3 +125,19 @@
  .volunteer-story-copy h3{font-size:16px}
  .volunteer-story-copy p{font-size:14px;line-height:1.85}
 }
+
+/* Volunteer-only and briquette-pledge-only application flows */
+.volunteer-extended-deadline{margin:4px 0 2px;padding:12px 15px;border-left:4px solid #2f6a4a;border-radius:5px;background:#edf5ee;color:#18442f;font-size:14px;font-weight:700;line-height:1.6;word-break:keep-all}
+.volunteer-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.volunteer-home-actions a{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:750;min-height:52px;text-align:center;padding:12px 15px;border-radius:12px}
+.volunteer-home-actions .outline{border:1px solid #bacfc0;color:var(--green);background:white}
+.volunteer-application-panel{scroll-margin-top:16px}
+.volunteer-application-panel[hidden],.volunteer-application-panel [hidden]{display:none!important}
+.volunteer-event-actions a[aria-current=true]{outline:3px solid #4b835f;outline-offset:3px}
+.volunteer-event-actions a:focus-visible,.volunteer-home-actions a:focus-visible{outline:3px solid #b37517;outline-offset:3px}
+@media(max-width:700px){
+ .volunteer-extended-deadline{font-size:13px;padding:10px 12px}
+ .volunteer-home-actions{gap:8px}
+ .volunteer-home-actions a{font-size:13px;min-height:48px;padding:10px 9px}
+ .volunteer-application-panel{padding-top:22px;gap:15px}
+}
