@@ -1023,7 +1023,7 @@ function boot(root) {
     const d = current;
     const a = d.activities;
     const [, m, day] = d.date.split('-').map(Number);
-    const head = `[에코디언의 묵상나눔 ${m}/${day}] ${d.passage}`;
+    const head = `[에코디 묵상나눔 ${m}/${day}] ${d.passage}`;
     switch (kind) {
       case 'poem': return { title: a.poem.title, text: `${head}\n\n${a.poem.lines.join('\n')}`, hash: 'poem' };
       case 'song': return { title: a.song.title, text: `${head}\n\n${a.song.verse.join('\n')}\n(후렴) ${a.song.refrain.join(' / ')}`, hash: 'song' };
@@ -1067,6 +1067,7 @@ function boot(root) {
       ? formatDevotionSectionShareMessage({date:current.date,title,content:section.content,url,passage:current.passage})
       : formatDevotionShareMessage({
         date: current.date, title, passage: current.passage,
+        label: ({ family: '가정·어린이', action: '실천', mine: '나의 묵상기록', image: '그림' })[kind] || '',
         excerpt: devotionShareExcerpt(current, kind, privatePrayer),
         url,
       });

@@ -4,9 +4,10 @@
 // month has an approved passage but no curated activities yet.
 import ACTIVITIES_2026_10 from './config/devotional-activities/2026-10.json' with { type: 'json' };
 import ACTIVITIES_2026_11 from './config/devotional-activities/2026-11.json' with { type: 'json' };
+import ACTIVITIES_2026_12 from './config/devotional-activities/2026-12.json' with { type: 'json' };
 import { resolveCommonScripture } from './common-scripture-registry.js';
 
-const ACTIVITY_REGISTRIES = Object.freeze({ '2026-10': ACTIVITIES_2026_10, '2026-11': ACTIVITIES_2026_11 });
+const ACTIVITY_REGISTRIES = Object.freeze({ '2026-10': ACTIVITIES_2026_10, '2026-11': ACTIVITIES_2026_11, '2026-12': ACTIVITIES_2026_12 });
 export function registeredActivityMonths() { return Object.keys(ACTIVITY_REGISTRIES).sort(); }
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
