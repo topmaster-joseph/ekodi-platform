@@ -9,8 +9,8 @@ create table if not exists public.volunteer_finance_scope(
  planned_expense bigint not null default 0 check(planned_expense>=0)
 );
 alter table public.volunteer_finance_scope enable row level security;
-revoke all on public.volunteer_finance_scope from public,anon,authenticated;
-grant all on public.volunteer_finance_scope to service_role;
+revoke all on table public.volunteer_finance_scope from public,anon,authenticated;
+grant all on table public.volunteer_finance_scope to service_role;
 create table if not exists public.volunteer_finance_entry_control(
  entry_id uuid primary key references public.organization_finance_entries(id),
  activity_id uuid not null references public.volunteer_finance_scope(activity_id),
@@ -19,8 +19,8 @@ create table if not exists public.volunteer_finance_entry_control(
  cancelled boolean not null default false
 );
 alter table public.volunteer_finance_entry_control enable row level security;
-revoke all on public.volunteer_finance_entry_control from public,anon,authenticated;
-grant all on public.volunteer_finance_entry_control to service_role;
+revoke all on table public.volunteer_finance_entry_control from public,anon,authenticated;
+grant all on table public.volunteer_finance_entry_control to service_role;
 
 -- Provision only the known campaign, no legal entity, user or role is created.
 do $init$
