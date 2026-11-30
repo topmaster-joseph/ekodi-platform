@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  renderStoreQrOrderPage, verifiedStoreOrderMenu, storeQrOrderCss, storeQrOrderScript, storeQrOrderQrScript,
+  storeQrOrderBanner, tableLabel, STORE_QR_ORDER_REAL_PAYMENT_ENABLED, isStoreQrOrderSlug
+} from '../store-qr-order.js';
+import { pizzamaruStoreMenu } from '../restaurant-storefront.js';
+import { verifiedBbqcgMenu } from '../bbqcg-order-portal.js';
+
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const row = (n, extra = {}) => ({ id: id(n), name: `메뉴${n}`, category: '피자 사이드', base_price: 3500, source_basis: 'operator_verified', verified_at: '2026-11-30T08:00:00Z', ...extra });
+const env = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'k' };
+const fetchWith = (menu) => async () => new Response(JSON.stringify({ store: { phone: '061-453-8295' }, menu }), { headers: { 'content-type': 'application/json' } });
+
+test('payment stays disabled and only pizzamaru is enabled', () => {
+  assert.equal(STORE_QR_ORDER_REAL_PAYMENT_ENABLED, false);
+  assert.equal(isStoreQrOrderSlug('pizzamaru'), true);
+  assert.equal(isStoreQrOrderSlug('bbqcg'), false);
+  assert.equal(isStoreQrOrderSlug('__proto__'), false);
+});
+
+test('verifiedStoreOrderMenu rejects unverified, hidden, sold-out, bad ids and bad prices', () => {
+  const menu = verifiedStoreOrderMenu({ menu: [
+    row(1), row(1), row(2, { source_basis: 'pending' }), row(3, { verified_at: null }), row(4, { availability: 'sold_out' }),
+    row(5, { availability: 'hidden' }), row(6, { base_price: 0 }), row(7, { base_price: '3500' }), row(8, { id: 'x' }), row(9)
+  ] });
+  assert.deepEqual(menu.map((m) => m.name), ['메뉴1', '메뉴9']);
+});
+
+test('order page lists every verified item, has no payment form and escapes content', async () => {
+  const menu = [...Array.from({ length: 180 }, (_, i) => row(i + 1)), row(999, { name: '<img src=x onerror=alert(1)>' })];
+  const res = await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order?table=7'), env, 'pizzamaru', fetchWith(menu));
+  const html = await res.text();
+  assert.equal(res.headers.get('x-ekodi-order-mode'), 'menu-sheet-no-payment');
+  assert.match(res.headers.get('x-robots-tag'), /noindex/);
+  assert.equal((html.match(/class="qo-item"/g) || []).length, 181);
+  assert.match(html, /테이블 7/);
+  assert.match(html, /href="tel:0614538295"/);
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.doesNotMatch(html, /<form|method="post"|style="/i);
+  assert.doesNotMatch(html, /<script>(?!<\/script>)/);
+});
+
+test('order page rejects writes and unknown stores', async () => {
+  assert.equal((await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order', { method: 'POST' }), env, 'pizzamaru', fetchWith([]))).status, 405);
+  assert.equal((await renderStoreQrOrderPage(new Request('https://ekodi.kr/x/order'), env, 'x', fetchWith([]))).status, 404);
+});
+
+test('table label is sanitized', () => {
+  assert.equal(tableLabel('https://ekodi.kr/pizzamaru/order?table=<b>12</b>'), 'b12b');
+  assert.equal(tableLabel('https://ekodi.kr/pizzamaru/order'), '');
+});
+
+test('assets are served with safe headers and the client never posts orders', async () => {
+  for (const res of [storeQrOrderCss(), storeQrOrderScript(), storeQrOrderQrScript()]) assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  const js = await storeQrOrderScript().text();
+  assert.doesNotMatch(js, /fetch\(|XMLHttpRequest|sendBeacon/);
+});
+
+test('pizzamaru storefront store menu links to QR ordering', () => {
+  const html = pizzamaruStoreMenu([{ name: '마떡', category: '피자 사이드', base_price: 6500, availability: 'available' }]);
+  assert.match(html, /data-store-order-qr="\/pizzamaru\/order"/);
+  assert.match(html, /href="\/pizzamaru\/order"/);
+  assert.equal(storeQrOrderBanner('bbqcg'), '');
+});
+
+test('space worker routes /pizzamaru/order and order assets', () => {
+  const src = readFileSync(new URL('../space-worker.js', import.meta.url), 'utf8');
+  assert.match(src, /\/_ekodi\/space\/store-order\.css/);
+  assert.match(src, /\/_ekodi\/space\/store-order-qr\.js/);
+  assert.match(src, /renderStoreQrOrderPage\(request,env,qrSlug\)/);
+});
+
+test('BBQ QR order no longer truncates the verified catalog at 60 items', () => {
+  const menu = Array.from({ length: 70 }, (_, i) => ({ ...row(i + 1), availability: 'available' }));
+  assert.equal(verifiedBbqcgMenu({ menu }).length, 70);
+});
+
+test('order page renders category tabs and a deposit section without inventing an account', async () => {
+  const { storeDepositAccount } = await import('../store-qr-order.js');
+  const menu = [row(1, { category: '음료' }), row(2, { category: '피자 사이드' })];
+  const html = await (await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order'), env, 'pizzamaru', fetchWith(menu))).text();
+  assert.match(html, /role="tablist"/);
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 2);
+  assert.match(html, /class="qo-deposit"/);
+  assert.match(html, /입금계좌는 매장에서 안내합니다/);
+  assert.equal(storeDepositAccount('pizzamaru', {}), null);
+  assert.equal(storeDepositAccount('pizzamaru', { STORE_DEPOSIT_PIZZAMARU: '농협|abc|홍길동' }), null);
+  const ok = storeDepositAccount('pizzamaru', { STORE_DEPOSIT_PIZZAMARU: '농협|301-1234-5678-91|홍길동' });
+  assert.deepEqual({ ...ok }, { bank: '농협', number: '301-1234-5678-91', holder: '홍길동' });
+  const withAccount = await (await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order'), { ...env, STORE_DEPOSIT_PIZZAMARU: '농협|301-1234-5678-91|홍길동' }, 'pizzamaru', fetchWith(menu))).text();
+  assert.match(withAccount, /301-1234-5678-91/);
+  assert.match(withAccount, /id="qo-copy-account"/);
+});
