@@ -93,3 +93,13 @@ test('order page renders category tabs and a deposit section without inventing a
   assert.match(withAccount, /301-1234-5678-91/);
   assert.match(withAccount, /id="qo-copy-account"/);
 });
+
+test('release manifest storefront CSS marker matches the version the page emits (prevents gate rollback)', () => {
+  const manifest = readFileSync(new URL('../deploy/manifests/space.worker.json', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../restaurant-storefront.js', import.meta.url), 'utf8');
+  const version = source.match(/slug==='yogurt'\?'([^']+)':'([^']+)'/);
+  assert.ok(version, 'storefront css version expression not found');
+  assert.ok(manifest.includes(`/_ekodi/space/storefront.css?v=${version[2]}`), `manifest must expect pizzamaru css v=${version[2]}`);
+  assert.ok(manifest.includes(`/_ekodi/space/storefront.css?v=${version[1]}`), `manifest must expect yogurt css v=${version[1]}`);
+  assert.ok(manifest.includes('"url": "https://ekodi.kr/pizzamaru/order"'));
+});
