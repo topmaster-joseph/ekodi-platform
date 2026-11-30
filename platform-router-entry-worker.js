@@ -95,6 +95,7 @@ import { handleSeonamMediAdminApi } from './seonammedi-admin-control.js';
 import { handleSeonamMediMonitorApi } from './seonammedi-monitor.js';
 import { handleSiteBoardRequest } from './site-board-control.js';
 import { injectSitePublicationAdmin, resolvePublicationSiteForRequest, sitePublicationAdminAsset, sitePublicationGuard } from './site-publication-runtime.js';
+import { siteAiDeskAsset, injectSiteAiDesk } from './site-ai-desk-ui.js';
 
 const PUBLIC_HOST='ekodi.kr';
 const CGMA_HOSTS=new Set(['cgma.or.kr','www.cgma.or.kr']);
@@ -878,6 +879,8 @@ const ekodiSharedSiteEntry={
     if(canonicalQueryRedirect)return finalize(captureTrackedLanding(request,env,ctx,canonicalQueryRedirect));
     const publicationAsset=sitePublicationAdminAsset(request);
     if(publicationAsset)return finalize(publicationAsset);
+    const siteAiAsset=siteAiDeskAsset(request);
+    if(siteAiAsset)return finalize(siteAiAsset);
     // The 2026 motor festival intake is a time-boxed event page with its own route policy. It must not be
     // replaced by the CGMA Shared Site publication status page (cgma is 'maintenance' on the Shared Site
     // because the tenant home is served by the CGMA gateway/Pages), or the gateway rejects it as 502.
@@ -901,7 +904,10 @@ const ekodiSharedSiteEntry={
     try{response=await routePlatform(request,env,ctx)}catch(error){record(500);throw error}
     // Phase 8: 쿠키가 있는 제휴 클릭·에코디몰 주문 생성만 비동기로 귀속한다(응답은 바꾸지 않음).
     response=observeAttributedResponse(request,env,ctx,response);
-    if(adminPublicationSite)response=injectSitePublicationAdmin(response,adminPublicationSite);
+    if(adminPublicationSite){
+      response=injectSitePublicationAdmin(response,adminPublicationSite);
+      try{response=injectSiteAiDesk(response,adminPublicationSite,env)}catch(error){console.error('site ai desk inject skipped',error)}
+    }
     else if(request.method==='GET'){try{const reqUrl=new URL(request.url);const publicSite=await resolvePublicationSiteForRequest(request,env)||(reqUrl.hostname==='ekodi.kr'&&isPublicDiscoveryPath(reqUrl.pathname)?{id:'',name:''}:null);if(publicSite)response=await ensureSiteDiscoveryHead(request,response,publicSite)}catch(error){console.error('site discovery head skipped',error)}}
     return finalize(response);
   },
