@@ -255,6 +255,42 @@ if(admin){
  const pledgeCount=admin.querySelector('[data-pledge-count]');
  const applicantLabel=admin.querySelector('[data-volunteer-subcount]');
  const pledgeLabel=admin.querySelector('[data-pledge-subcount]');
+ const tabs=[...(admin.querySelectorAll?.('[data-admin-tab]')||[])],panes=[...(admin.querySelectorAll?.('[data-admin-pane]')||[])];
+ const budgetConfirmed=admin.querySelector('[data-budget-confirmed]'),budgetPending=admin.querySelector('[data-budget-pending]'),budgetStatus=admin.querySelector('[data-budget-status]');
+ function selectAdminTab(key,focus=false){
+  if(!tabs.some(tab=>tab.dataset.adminTab===key))return;
+  for(const tab of tabs){const selected=tab.dataset.adminTab===key;tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;if(selected&&focus)tab.focus?.();}
+  for(const pane of panes)pane.hidden=pane.dataset.adminPane!==key;
+ }
+ for(const [i,tab] of tabs.entries()){
+  tab.addEventListener('click',()=>selectAdminTab(tab.dataset.adminTab));
+  tab.addEventListener('keydown',event=>{
+   const index=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
+   if(index>=0){event.preventDefault();selectAdminTab(tabs[index].dataset.adminTab,true);}
+  });
+ }
+ function clearBudget(){
+  if(budgetConfirmed)budgetConfirmed.textContent='—';
+  if(budgetPending)budgetPending.textContent='—';
+  if(budgetStatus)budgetStatus.textContent='후원 원장 확인 전입니다.';
+ }
+ function renderBudget(pledges){
+  if(!budgetConfirmed||!budgetPending||!budgetStatus)return;
+  clearBudget();
+  const seen=new Set();let confirmed=0,pending=0;
+  for(const p of pledges){
+   if(!p||!['confirmed','pending','cancelled'].includes(p.status)||typeof p.id!=='string'||!p.id||seen.has(p.id)){budgetStatus.textContent='후원 원장의 중복 또는 상태 오류로 집계를 보류합니다.';return;}
+   seen.add(p.id);
+   if(p.status==='cancelled')continue;
+   const amount=Number(p.amount_krw);
+   if(!Number.isSafeInteger(amount)||amount<1||(p.status==='confirmed'&&!Number.isFinite(Date.parse(p.confirmed_at||'')))){budgetStatus.textContent='후원 원장의 금액 또는 입금 확인 정보가 유효하지 않아 집계를 보류합니다.';return;}
+   if(p.status==='confirmed')confirmed+=amount;else pending+=amount;
+   if(!Number.isSafeInteger(confirmed)||!Number.isSafeInteger(pending)){budgetStatus.textContent='후원 금액 범위 오류로 집계를 보류합니다.';return;}
+  }
+  budgetConfirmed.textContent=fmt(confirmed)+'원';
+  budgetPending.textContent=fmt(pending)+'원';
+  budgetStatus.textContent='현재 행사 후원 원장 기준 · 취소 약정 및 미입금 금액은 입금 확인 후원금에 포함하지 않습니다.';
+ }
  const accessToken=()=>{
   const fromMission=window.EKODIMissionAuth?.getToken?.()||window.EKODI_MY_AUTH?.getAccessToken?.()||'';
   if(fromMission)return fromMission;
@@ -308,7 +344,7 @@ if(admin){
  const refresh=async()=>{
   if(refreshing)return;
   refreshing=true;
-  wrap.hidden=true;login.hidden=true;
+  wrap.hidden=true;login.hidden=true;clearBudget();
   status.textContent='봉사 신청자와 후원 현황을 확인하고 있습니다.';
   try{
    // Fetch the canonical Activity/Person registration ledger and the independent pledge ledger.
@@ -319,6 +355,7 @@ if(admin){
    ]);
    const applicants=Array.isArray(registration.participants)?registration.participants:[];
    const pledges=Array.isArray(donation.pledges)?donation.pledges:[];
+   if(Array.isArray(donation.pledges))renderBudget(pledges);
    applicantRows.replaceChildren();pledgeRows.replaceChildren();
    for(const a of applicants){
     const tr=document.createElement('tr');
