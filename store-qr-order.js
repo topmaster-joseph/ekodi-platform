@@ -21,7 +21,8 @@ export const STORE_QR_ORDER_ASSET_VERSION = '20261130c';
 // Env override: STORE_DEPOSIT_<SLUG> = "은행|계좌번호|예금주".
 export const STORE_DEPOSIT_ACCOUNTS = Object.freeze({
   // Confirmed by the store owner on 2026-11-30.
-  pizzamaru: Object.freeze({ bank: '신한은행', number: '110-248-100718', holder: '박은희' })
+  pizzamaru: Object.freeze({ bank: '신한은행', number: '110-248-100718', holder: '박은희' }),
+  bbqcg: Object.freeze({ bank: '신한은행', number: '110-248-100718', holder: '박은희' })
 });
 export function storeDepositAccount(slug, env = {}) {
   const raw = String(env?.[`STORE_DEPOSIT_${String(slug).toUpperCase()}`] || '').trim();
