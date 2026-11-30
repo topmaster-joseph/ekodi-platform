@@ -208,7 +208,23 @@ export async function importHwpx(file,providedZip=null){
 
 function textTagRegex(){return /<((?:[A-Za-z0-9_-]+:)?t)\b([^>]*?)(\/>|>([\s\S]*?)<\/\1>)/g}
 function countTextTags(xml){let count=0;for(const _ of String(xml||'').matchAll(textTagRegex()))count+=1;return count}
-function patchTextTags(xml,edits){let index=0;return String(xml||'').replace(textTagRegex(),(full,tag,attrs,_tail)=>{const current=index++;if(!edits.has(current))return full;return `<${tag}${attrs}>${esc(edits.get(current))}</${tag}>`})}
+export function patchTextTags(xml,edits){
+  const source=String(xml||''),doc=xmlDocument(source);
+  if(!doc)throw new Error('HWPX XML validation unavailable');
+  const nodes=descendants(doc,'t'),matches=[...source.matchAll(textTagRegex())];
+  if(nodes.length!==matches.length||edits.size!==nodes.length)throw new Error('HWPX text mapping mismatch');
+  let index=0;
+  return source.replace(textTagRegex(),(full,tag,attrs,tail,inner)=>{
+    const current=index++,node=nodes[current];
+    if(!edits.has(current)||node.nodeName!==tag)throw new Error('HWPX text mapping mismatch');
+    const next=String(edits.get(current)),previous=String(node.textContent||'');
+    if(next===previous)return full;
+    if(node.childNodes.length&&[...node.childNodes].some(child=>child.nodeType!==3))throw new Error('HWPX complex text editing is not supported');
+    if(inner&&inner.includes('<'))throw new Error('HWPX complex text editing is not supported');
+    if(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/u.test(next)||/[\r\n\t]/u.test(next))throw new Error('HWPX structural text editing is not supported');
+    return `<${tag}${attrs}>${esc(next)}</${tag}>`;
+  });
+}
 function editorSectionEdits(editor,section){const edits=new Map();for(const node of editor.querySelectorAll(`[data-hwpx-section="${section}"][data-hwpx-text]`)){const index=Number(node.getAttribute('data-hwpx-text'));if(Number.isInteger(index)&&index>=0&&!edits.has(index))edits.set(index,String(node.textContent||'').replace(/\u200b/g,''))}return edits}
 
 export async function createRoundTripHwpxBlob({sourceBuffer,title,editor},providedZip=null){
