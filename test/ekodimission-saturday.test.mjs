@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {handleSiteBoardRequest,missionSaturdayFor,missionSaturdayLastPast,missionKstToday,MISSION_SATURDAY_STARTED} from '../site-board-control.js';
+import {MISSION_COAL_SATURDAY,handleSiteBoardRequest,missionSaturdayFor,missionSaturdayLastPast,missionKstToday,MISSION_SATURDAY_STARTED} from '../site-board-control.js';
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 const url='https://ekodi.kr/ekodimission/board/api/saturday';
@@ -32,6 +32,12 @@ function fakeDb(){
             if(item?.starts_at==='11:00'&&item.status==='scheduled'&&
               item.venue==='에코디교회'&&item.title==='토요 성경토론과 함께하는 식사')
               item.starts_at='17:00';
+          }
+          if(sql.includes("SET starts_at='09:20',venue=?,title=?")){
+            const item=events.get(a[2]+'|2026-12-05');
+            if(item?.starts_at==='11:00'&&item.status==='scheduled'&&
+              item.venue==='에코디교회'&&item.title==='토요 성경토론과 함께하는 식사')
+              Object.assign(item,{starts_at:'09:20',venue:a[0],title:a[1]});
           }
           if(sql.includes("SET starts_at='11:00'")){
             for(const [key,item] of events){
@@ -129,8 +135,9 @@ test('anonymous visitors can see a single upcoming weekly meeting but cannot sub
   assert.equal(one.status,200);
   const state=await one.json();
   assert.equal(state.ok,true);
-  assert.equal(state.meeting.venue,'에코디교회');
-  assert.equal(state.meeting.time,state.meeting.date==='2026-11-07'?'17:00':'11:00');
+  const coal=state.meeting.date===MISSION_COAL_SATURDAY.date;
+  assert.equal(state.meeting.venue,coal?MISSION_COAL_SATURDAY.venue:'에코디교회');
+  assert.equal(state.meeting.time,state.meeting.date==='2026-11-07'?'17:00':coal?'09:20':'11:00');
   assert.equal(state.me.authenticated,false);
   assert.equal(state.replies.length,0);
   assert.ok(db.events.size>=151,'All historical Saturdays and eight future dates must be registered');
@@ -404,4 +411,23 @@ test('mission public activities have per-activity sharing and a compact navigati
   assert.match(css,/mission-nav-more/);
   const archive=await read('space/ekodimission-saturday-history.js');
   assert.match(archive,/sharedDate/);
+});
+
+test('2026-12-05 Saturday becomes the coal-delivery joint meeting without overwriting operator edits',async()=>{
+  const db=fakeDb(),e=env(db),key='site:ekodimission:main|2026-12-05';
+  db.events.set(key,{meeting_date:'2026-12-05',starts_at:'11:00',venue:'에코디교회',title:'토요 성경토론과 함께하는 식사',status:'scheduled'});
+  await handleSiteBoardRequest(request(),e);
+  assert.deepEqual({...db.events.get(key)},{meeting_date:'2026-12-05',starts_at:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달',status:'scheduled'});
+  const edited=fakeDb(),editedKey=key;
+  edited.events.set(editedKey,{meeting_date:'2026-12-05',starts_at:'09:30',venue:'운영진 지정 장소',title:'운영진 수정',status:'scheduled'});
+  await handleSiteBoardRequest(request(),env(edited));
+  assert.equal(edited.events.get(editedKey).starts_at,'09:30');
+  assert.equal(edited.events.get(editedKey).venue,'운영진 지정 장소');
+  const client=await read('space/ekodimission-saturday.js');
+  assert.match(client,/'2026-12-05':Object\.freeze\(\{tag:'토요모임 · 연탄 나눔 봉사',href:'\/volunteer\/activities\/2026-coal-delivery'/);
+  assert.match(client,/고전 16:14/);
+  assert.match(client,/공동식사와 묵상모임/);
+  const list=await read('space/ekodimission-activities.page');
+  assert.match(list,/신청 12월 3일\(목\) 밤 11시 59분까지/);
+  assert.doesNotMatch(list,/11월 27일 낮 12시까지/);
 });

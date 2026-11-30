@@ -1,6 +1,8 @@
 (()=>{
   'use strict';
   const root=document.querySelector('[data-mission-saturday]');
+  const JOINT_SATURDAYS=Object.freeze({'2026-12-05':Object.freeze({tag:'토요모임 · 연탄 나눔 봉사',href:'/volunteer/activities/2026-coal-delivery',label:'연탄봉사 안내·신청',
+    intro:'이번 주 토요모임은 제12회 사랑의 연탄 배달과 함께합니다. {time} 에코디교회에 모여 목포로 함께 이동하고, 오전 10시 연탄 배달(목포 서산초등학교 후문 집결) 뒤 공동식사와 묵상모임을 이어 갑니다. "모든 일을 사랑으로 행하라"(고전 16:14). 작업복과 목장갑을 준비해 주세요.'})});
   if(!root)return;
   const endpoint='/ekodimission/board/api/saturday';
   const form=root.querySelector('[data-mission-saturday-form]');
@@ -101,6 +103,28 @@
     if(timeFact)timeFact.textContent='토요일 '+meetingTime;
     const intro=root.querySelector('.activity-copy > p:not(.tag)');
     if(intro)intro.textContent='이번 주 토요일 '+meetingTime+', 에코디교회에서 성경을 읽고 토론하며 함께 식사합니다. 처음 오시는 분도 환영합니다.';
+    // One-off joint Saturdays (e.g. 2026-12-05 coal delivery) carry their own title and venue.
+    const venue=String(data.meeting.venue||'에코디교회'),title=String(data.meeting.title||'');
+    const special=JOINT_SATURDAYS[meetingDate];
+    if(venue!=='에코디교회'||special){
+      const h3=root.querySelector('.activity-copy h3');
+      if(h3&&title)h3.textContent=title;
+      const tag=root.querySelector('.activity-copy .tag');
+      if(tag&&special)tag.textContent=special.tag;
+      const lead=root.querySelector('.activity-copy > p:not(.tag)');
+      if(lead)lead.textContent=special?special.intro.replace('{time}',meetingTime):('이번 주 토요일 '+meetingTime+', '+venue+'에서 모입니다.');
+      const placeFact=root.querySelectorAll('.facts dd')[1];
+      if(placeFact)placeFact.textContent=venue;
+      if(special&&!root.querySelector('[data-mission-saturday-joint-link]')){
+        const link=document.createElement('a');
+        link.className='button secondary mission-saturday-joint-link';
+        link.dataset.missionSaturdayJointLink='';
+        link.href=special.href;link.textContent=special.label+' →';
+        lead?.after(link);
+      }
+      const hero=document.querySelector('.mission-home-photo-fallback p');
+      if(hero&&special)hero.textContent='이번 주 토요일 '+meetingTime+' · '+(title||special.tag);
+    }
     root.dataset.meetingDate=meetingDate;
     const attendees=Number.isSafeInteger(data.summary?.plannedJoin)?data.summary.plannedJoin:
       data.replies.filter(item=>item.attendance==='join').length;
