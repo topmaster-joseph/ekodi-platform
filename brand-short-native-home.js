@@ -95,7 +95,11 @@ export async function routeNativeBrandHome(request,externalFetch=globalThis.fetc
         .replaceAll('href="/ekodichurch/schedule/"','href="/church/schedule/"');
     }
     if(spec.owner==='mall')html=rewritePilotMallOwnedLinks(html,spec.legacyRoot);
-    html=html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<base href="'+spec.legacyRoot+'/">');
+    // Public Church notices/schedule documents already use root-absolute
+    // /ekodichurch CSS/JS links. Injecting <base> there would turn #top
+    // into navigation back to the legacy page; preserve short-document anchors.
+    if(!(spec.owner==='church'&&spec.legacyRoot.startsWith('/ekodichurch/')))
+      html=html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<base href="'+spec.legacyRoot+'/">');
   }
   const headers=new Headers(upstream.headers);
   for(const name of ['set-cookie','content-length','content-encoding','etag','location'])headers.delete(name);
