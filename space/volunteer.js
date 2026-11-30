@@ -8,7 +8,7 @@ if(form){
  const english=Object.freeze({
   skip:'Skip to main content',brand:'EKODI Volunteer',navActivities:'Activities',navAdmin:'Activity management',navEkodi:'EKODI',footer:'Turning goodwill into action for our neighbors.',privacyLink:'Privacy policy',
   back:'← All volunteer activities',adminLink:'Admin',eventTitle:'12th Love Briquette Delivery',
-  checking:'Checking registration status',startApplication:'Open volunteer application',formTitle:'Volunteer Application',
+  checking:'Checking registration status',activityTab:'Activity information',startApplication:'Volunteer application',formTitle:'Volunteer Application',
   guestNote:'No login required. Only essential information is collected.',
   volunteerFormTitle:'Volunteer Application',pledgeFormTitle:'Briquette Donation Pledge',
   submitVolunteer:'Submit volunteer application',submitPledge:'Submit donation pledge',
@@ -42,7 +42,7 @@ if(form){
   sourceRegistration:'Deadline extended to December 3 (11:59 PM KST). First 50 applicants; apply online, by telephone, text message or Google Form',
   sourceSupport:'Briquettes (KRW 1,300 each), boiler heating oil, KRW 500,000 (as stated in the original notice)',
   applyVolunteer:'Join as a volunteer',
-  applyDonation:'Donate briquettes',
+  applyDonation:'Donation application',
   storyLead:'Together with local churches, Mokpo International Christian School, Christian civic groups, and mission organizations, we are holding the 12th Love Briquette Delivery.',
   storyCommitment:'I donate briquettes and gladly volunteer with a joyful heart and willing hands.',
   storyExpand:'Read our faith, mission and previous year’s story',
@@ -101,6 +101,7 @@ if(form){
  const partyBox=form.querySelector('[data-volunteer-party]'),pledgeBox=form.querySelector('[data-volunteer-pledge]'),amount=form.querySelector('[data-pledge-total]');
  const btn=form.querySelector('[type=submit]'),message=form.querySelector('[data-status]'),availability=document.querySelector('[data-registration-state]');
  const applyPanel=document.querySelector('[data-apply-panel]'),donationInfo=document.querySelector('[data-volunteer-donation-info]');
+ const activityPanel=document.querySelector('[data-activity-panel]');
  const formTitle=form.querySelector('[data-v-i18n="formTitle"]');
  const modeLinks=[...document.querySelectorAll('[data-v-apply-mode]')];
  const languageButtons=[...document.querySelectorAll('[data-v-lang]')];
@@ -125,13 +126,15 @@ if(form){
   if(doesPledge&&Number(bricks.value)<1)bricks.value='10';
   // Do not erase the other mode's quantity when switching: only the visible
   // choice is submitted; inactive controls are disabled and the RPC receives 0.
-  if(donationInfo)donationInfo.hidden=!doesPledge;
+  if(donationInfo)donationInfo.hidden=selectedMode!=='pledge';
+  if(activityPanel)activityPanel.hidden=selectedMode!==null;
+  if(applyPanel)applyPanel.hidden=selectedMode===null;
   if(formTitle)formTitle.textContent=language==='en'
     ?(doesPledge?english.pledgeFormTitle:english.volunteerFormTitle)
     :(doesPledge?'연탄 후원 신청서':'봉사 참여 신청서');
   amount.textContent=fmt(Number(bricks.value)*1300)+(language==='en'?' KRW':'원');
   for(const link of modeLinks){
-   const active=selectedMode===link.dataset.vApplyMode;
+   const active=(selectedMode||'info')===link.dataset.vApplyMode;
    if(active)link.setAttribute('aria-current','true');
    else link.removeAttribute?.('aria-current');
   }
@@ -182,21 +185,21 @@ if(form){
  // One privacy-protected form is shared; the two buttons reveal only their own fields.
  // No form is submitted when a mode button is clicked.
  function selectMode(target,{updateUrl=true,scroll=false}={}){
-  if(target!=='volunteer'&&target!=='pledge')return;
-  mode.value=target;
-  selectedMode=target;
-  if(applyPanel)applyPanel.hidden=false;
+  if(!['info','volunteer','pledge'].includes(target))return;
+  if(target!=='info')mode.value=target;
+  selectedMode=target==='info'?null:target;
   if(updateUrl){
    try{
     const url=new URL(location.href);
-    url.searchParams.set('apply',target);
+    if(target==='info')url.searchParams.delete('apply');else url.searchParams.set('apply',target);
+    if(url.hash==='#volunteer-form'||url.hash==='#activity-info')url.hash='';
     history.replaceState(history.state,'',url.toString());
    }catch{}
   }
   sync();
-  if(scroll)form.scrollIntoView?.({block:'start',behavior:'smooth'});
+  if(scroll&&target!=='info')form.scrollIntoView?.({block:'start',behavior:'smooth'});
  }
- modeLinks.forEach(link=>link.addEventListener('click',()=>selectMode(link.dataset.vApplyMode)));
+ modeLinks.forEach(link=>link.addEventListener('click',event=>{event?.preventDefault();selectMode(link.dataset.vApplyMode);}));
  mode.addEventListener('change',()=>{
   // A hidden mode field is server submitted, and can only be modified through these two links.
   if(mode.value==='pledge'||mode.value==='volunteer')selectMode(mode.value,{updateUrl:false});

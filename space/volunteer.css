@@ -141,3 +141,12 @@
  .volunteer-home-actions a{font-size:13px;min-height:48px;padding:10px 9px}
  .volunteer-application-panel{padding-top:22px;gap:15px}
 }
+
+/* Three mutually exclusive activity views, with information shown by default. */
+.volunteer-event-actions,.volunteer-home-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.volunteer-event-actions a[aria-current=true]{background:var(--green);color:#fff;border-color:var(--green);outline:none}
+.volunteer-event-actions a[aria-current=true]:focus-visible{outline:3px solid #b37517;outline-offset:2px}
+.volunteer-info-panel,.volunteer-application-panel{padding-top:16px;padding-bottom:16px}
+.volunteer-application-panel{display:grid;gap:20px}
+.volunteer-event-actions a,.volunteer-home-actions a{min-width:0;word-break:keep-all;white-space:normal;line-height:1.35}
+@media(max-width:700px){.volunteer-event-actions,.volunteer-home-actions{gap:6px}.volunteer-event-actions a,.volunteer-home-actions a{padding:9px 4px;font-size:13px;min-height:48px}.volunteer-info-panel,.volunteer-application-panel{padding-top:12px}}
