@@ -160,3 +160,5 @@
 .volunteer-budget-summary small{color:var(--muted);font-size:13px}.volunteer-budget-summary strong{font-size:19px;color:var(--green);overflow-wrap:anywhere}
 .volunteer-budget-notice{background:#f4f7f2;border-left:3px solid var(--green2);padding:14px;border-radius:8px;font-size:14px;word-break:keep-all}
 @media(max-width:700px){.volunteer-admin-tabs{gap:5px}.volunteer-admin-tabs button{font-size:13px}.volunteer-budget-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.volunteer-budget-summary>div{padding:10px}}
+
+[data-finance-controls] form{display:grid;gap:10px;padding:16px;border:1px solid var(--line);border-radius:12px;margin:16px 0}[data-finance-controls] label{display:grid;gap:5px;margin:8px 0}[data-finance-controls] input,[data-finance-controls] select{min-width:0;width:100%;box-sizing:border-box}[data-finance-controls] button{margin:4px 4px 4px 0}
