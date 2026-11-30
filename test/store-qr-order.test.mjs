@@ -122,7 +122,8 @@ test('every /_ekodi/space/ asset referenced by store order pages is allowlisted 
   const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
   const allow = router.match(/const WORKSPACE_ASSETS=new Set\(\[([^\]]*)\]\)/)[1];
   const sources = ['../store-qr-order.js', '../restaurant-storefront.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
-  const used = new Set([...sources.matchAll(/\/_ekodi\/space\/([a-z0-9.-]+\.(?:css|js))/g)].map((m) => m[1]));
+  // restaurant-storefront.css is only the search string that the page rewrites to storefront.css.
+  const used = new Set([...sources.matchAll(/\/_ekodi\/space\/([a-z0-9.-]+\.(?:css|js))/g)].map((m) => m[1]).filter((name) => name !== 'restaurant-storefront.css'));
   assert.ok(used.size >= 3);
   for (const asset of used) assert.ok(allow.includes(`'${asset}'`), `router must allow /_ekodi/space/${asset}`);
 });
