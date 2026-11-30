@@ -7,6 +7,16 @@ const PAGE_ROOTS=Object.freeze({
     owner:'church',origin:'https://ekodi-church.pages.dev/',
     legacyRoot:'/ekodichurch',marker:'data-ekodi-character-context="church"',
   }),
+  // Public document views only. The original Church Pages assets and board
+  // remain the sole owner of content, authentication, writes and member roles.
+  '/church/notices':Object.freeze({
+    owner:'church',origin:'https://ekodi-church.pages.dev/notices/',
+    legacyRoot:'/ekodichurch/notices',marker:'data-church-public-page="notices"',
+  }),
+  '/church/schedule':Object.freeze({
+    owner:'church',origin:'https://ekodi-church.pages.dev/schedule/',
+    legacyRoot:'/ekodichurch/schedule',marker:'data-church-public-page="schedule"',
+  }),
   '/lab':Object.freeze({
     owner:'lab',origin:'https://ekodilab.pages.dev/',
     legacyRoot:'/ekodilab',marker:'에코디연구소',
@@ -77,6 +87,13 @@ export async function routeNativeBrandHome(request,externalFetch=globalThis.fetc
       return failClosed(spec.owner,502);
     // Source HTML still uses relative assets. Keep them on the *existing* site
     // during this pilot; outgoing deep links also keep the old, proven owner.
+    // Expose only two pre-verified, public Church info links on the short
+    // landing; worship, devotion, membership, live and admin keep old routes.
+    // The original /ekodichurch homepage HTML is never modified.
+    if(spec.owner==='church'&&path.replace(/\\/+$/,'')==='/church'){
+      html=html.replaceAll('href="/ekodichurch/notices/"','href="/church/notices/"')
+        .replaceAll('href="/ekodichurch/schedule/"','href="/church/schedule/"');
+    }
     if(spec.owner==='mall')html=rewritePilotMallOwnedLinks(html,spec.legacyRoot);
     html=html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<base href="'+spec.legacyRoot+'/">');
   }
