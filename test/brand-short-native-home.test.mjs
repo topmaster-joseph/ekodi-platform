@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {isPublicWorkspacePath} from '../workspace-route-policy.js';
-import {nativeBrandHomeSpec,routeNativeBrandHome} from '../brand-short-native-home.js';
+import {nativeBrandHomeSpec,routeNativeBrandHome,rewritePilotMallOwnedLinks} from '../brand-short-native-home.js';
 
 const html=owner=>'<html data-ekodi-character-context="church"><head><title>'+owner+'</title><link rel="stylesheet" href="styles.css"></head><body>에코디연구소 · EKODI MALL</body></html>';
 const pages=[
@@ -81,4 +81,46 @@ test('only exact branded home paths are piloted; private and payment flows stay 
   assert.match(source,/routeEkodiBizPublic\(request,env\)/);
   assert.match(source,/brand-short-native-biz-home-pilot/);
   assert.ok(!source.includes('redirectToChurchShortPath('),'short roots must not be implemented by an HTTP redirect');
+});
+
+test('Mall pilot rewrites only owned root-relative HTML links to the existing live site without redirects',async()=>{
+  const source='<html><head><link href="/assets/styles.css"><script src="/assets/app.js"></script></head>'+
+    '<body><a href="/seller/">Seller</a><a href="/checkout/?from=home&amp;id=1">Checkout</a>'+
+    '<a href="/auth/?site=mall">Account</a><a href="/picks">Picks</a><a href="/">Home</a>'+
+    '<a href="/ekodimall/existing">Already owned</a><a href="https://ekodi.kr/shell/">Shared</a>'+
+    '<a href="//external.example/site">External</a><form action="/api/orders"></form>'+
+    '<a href="/ekodimall">Existing root</a><a href="/ekodimall-other">Other path</a>'+
+    'EKODI MALL</body></html>';
+  const response=await routeNativeBrandHome(new Request('https://ekodi.kr/mall/'),
+    async()=>new Response(source,{status:200,headers:{'content-type':'text/html'}}));
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('location'),null);
+  const html=await response.text();
+  for(const expected of [
+    'href="/ekodimall/assets/styles.css"','src="/ekodimall/assets/app.js"',
+    'href="/ekodimall/seller/"','href="/ekodimall/checkout/?from=home&amp;id=1"',
+    'href="/ekodimall/auth/?site=mall"','href="/ekodimall/picks"','href="/ekodimall/"',
+    'href="/ekodimall/existing"','href="/ekodimall"','href="/ekodimall/ekodimall-other"',
+    'href="https://ekodi.kr/shell/"','href="//external.example/site"',
+    'action="/ekodimall/api/orders"',
+  ])assert.ok(html.includes(expected),expected);
+  assert.doesNotMatch(html,/href="\/(?:seller|checkout|picks)\//);
+  assert.doesNotMatch(html,/src="\/assets\//);
+  assert.equal(rewritePilotMallOwnedLinks(html),html,'idempotent on already-owned links');
+});
+
+test('Mall link rewriting is restricted to markup attributes, not arbitrary scripts, other brands or tenant keys',async()=>{
+  const input='<div data-workspace="/seller/">'+
+    '<script>const api="/api/orders";const workspace="ekodimall";</script>'+
+    '<a href="/seller/">Seller</a></div>';
+  const result=rewritePilotMallOwnedLinks(input);
+  assert.match(result,/href="\/ekodimall\/seller\/"/);
+  assert.match(result,/data-workspace="\/seller\/"/);
+  assert.match(result,/const api="\/api\/orders"/);
+  assert.match(result,/const workspace="ekodimall"/);
+  assert.throws(()=>rewritePilotMallOwnedLinks(input,'/other-tenant'),/Mall owner prefix mismatch/);
+  const church=await routeNativeBrandHome(new Request('https://ekodi.kr/church'),async()=>new Response(
+    '<html data-ekodi-character-context="church"><head></head><body><a href="/church-sessions/">One</a></body></html>',
+    {status:200,headers:{'content-type':'text/html'}}));
+  assert.match(await church.text(),/href="\/church-sessions\/"/);
 });
