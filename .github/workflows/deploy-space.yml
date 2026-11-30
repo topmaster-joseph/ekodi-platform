@@ -668,6 +668,53 @@ jobs:
           promote "$SUPABASE_PROJECT_REF" prod
           echo 'Scoped Volunteer site admin DEV and PROD RLS/RPC proof passed. No user role has been auto-granted.'
 
+      - name: Guarded volunteer event accounting DEV-to-PROD promotion
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          VOLUNTEER_FINANCE_DEV: lxcxwbdwwojjkgybbqii
+          VOLUNTEER_FINANCE_MIGRATION: supabase/migrations/20261201002000_volunteer_event_finance.sql
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$SUPABASE_SCHEMA_PREFLIGHT_MODE" = management
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          query() {
+            local project="$1" file="$2" readonly="$3" out="$4" code
+            jq -Rs --argjson ro "$readonly" '{query:.,read_only:$ro}' "$file" > "$tmp/request.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$out" -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$project/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @"$tmp/request.json")
+            test "$code" = 201 || { echo "Volunteer finance gate HTTP $code"; exit 1; }
+          }
+          cat > "$tmp/pre.sql" <<'SQL'
+          select to_regprocedure('public.volunteer_finance_command(text,text,text,jsonb)') is not null as ready;
+          SQL
+          cat > "$tmp/proof.sql" <<'SQL'
+          select
+            (select count(*)=1 from public.volunteer_finance_scope s join public.activities a on a.id=s.activity_id join public.tenants t on t.id=s.tenant_id join public.organization_finance_reports r on r.id=s.report_id and r.tenant_id=s.tenant_id where a.activity_key='261205-coal-delivery' and a.workspace_tenant_id<>t.id and t.settings->>'accounting_only'='true' and r.publication_state='hidden') as isolated_scope,
+            (select relrowsecurity from pg_class where oid='public.volunteer_finance_scope'::regclass) as scope_rls,
+            (select relrowsecurity from pg_class where oid='public.volunteer_finance_entry_control'::regclass) as entries_rls,
+            not has_table_privilege('authenticated','public.volunteer_finance_scope','SELECT') as direct_scope_blocked,
+            not has_table_privilege('authenticated','public.volunteer_finance_entry_control','UPDATE') as direct_write_blocked,
+            not has_function_privilege('anon','public.volunteer_finance_command(text,text,text,jsonb)','EXECUTE') as anon_blocked,
+            has_function_privilege('authenticated','public.volunteer_finance_command(text,text,text,jsonb)','EXECUTE') as rpc_ready;
+          SQL
+          promote() {
+            local project="$1" label="$2"
+            query "$project" "$tmp/pre.sql" true "$tmp/$label-pre.json"
+            if ! jq -e 'length==1 and .[0].ready==true' "$tmp/$label-pre.json" >/dev/null; then
+              query "$project" "$VOLUNTEER_FINANCE_MIGRATION" false "$tmp/$label-apply.json"
+            fi
+            query "$project" "$tmp/proof.sql" true "$tmp/$label-proof.json"
+            jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/$label-proof.json" >/dev/null
+          }
+          promote "$VOLUNTEER_FINANCE_DEV" dev
+          query "$VOLUNTEER_FINANCE_DEV" supabase/tests/volunteer_event_finance_rollback.sql false "$tmp/dev-fixture.json"
+          promote "$SUPABASE_PROJECT_REF" prod
+          echo 'Volunteer event ledger DEV fixture and production scope/RLS proof passed.'
+
       - name: Stage and verify approved BBQ store workspace before production
         if: github.event_name != 'pull_request'
         shell: bash
