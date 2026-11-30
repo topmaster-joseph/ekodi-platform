@@ -106,3 +106,14 @@ test('release manifest storefront CSS marker matches the version the page emits 
   assert.ok(manifest.includes(`/_ekodi/space/storefront.css?v=${version[1]}`), `manifest must expect yogurt css v=${version[1]}`);
   assert.ok(manifest.includes('"url": "https://ekodi.kr/pizzamaru/order"'));
 });
+
+test('BBQ QR order page shows the owner-confirmed deposit account at the bottom', async () => {
+  const { renderBbqcgOrderPortal, bbqcgOrderClientScript } = await import('../bbqcg-order-portal.js');
+  const html = await (await renderBbqcgOrderPortal(new Request('https://ekodi.kr/bbqcg/order'), env, fetchWith([]))).text();
+  assert.match(html, /class="order-deposit"/);
+  assert.match(html, /신한은행/);
+  assert.match(html, /110-248-100718/);
+  assert.match(html, /박은희/);
+  assert.ok(html.indexOf('order-deposit') > html.indexOf('order-steps'));
+  assert.match(await bbqcgOrderClientScript().text(), /bbqcgCopyAccount/);
+});
