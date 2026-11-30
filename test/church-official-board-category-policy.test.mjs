@@ -19,3 +19,11 @@ test('official Church post create, retag, edit, and delete are blocked for non-m
   assert.match(source,/const owns=clean\(existing\.author_person_id/);
   assert.match(source,/if\(!owns&&!who\.manage\)return boardJson\(instance,\{error:'forbidden'\},403\)/);
 });
+test('Church congregational-meeting data (assembly) is a manager-only official category',()=>{
+  assert.equal(churchOfficialCategoryRequiresManager('ekodichurch','assembly'),true);
+  assert.equal(churchOfficialCategoryRequiresManager('ekodimission','assembly'),false);
+  assert.match(source,/category_id IN \('notice','schedule','assembly'\)/);
+  assert.match(source,/ALL_OFFICIAL_CATEGORY_IDS=new Set\(\[[^\]]*'assembly'\]\)/);
+  // The structured JSON body of the meeting record is never previewed on the generic board list.
+  assert.match(source,/official\|\|post\.categoryId==='assembly'\?'':/);
+});
