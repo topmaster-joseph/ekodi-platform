@@ -1,4 +1,6 @@
 import { restaurantStorefrontCss, renderRestaurantStorefrontPage as renderV2 } from './restaurant-storefront-v2.js';
+import { groupStoreMenu, renderStoreMenuGroups } from './store-menu-groups.js';
+import { storeQrOrderBanner } from './store-qr-order.js';
 import { loadPizzamaruOfficialCatalog, PIZZAMARU_CATEGORIES, PIZZAMARU_SOCIALS, PIZZAMARU_CATALOG_VERIFIED_AT } from './pizzamaru-catalog.js';
 
 export { restaurantStorefrontCss };
@@ -21,6 +23,22 @@ function pizzamaruFullMenu(catalog){
   const status=catalog?.complete?`본사 공식 메뉴 ${items.length}종 · ${PIZZAMARU_CATALOG_VERIFIED_AT} 확인`:`본사 공식 메뉴 ${items.length}종 확인 · 일부 카테고리 갱신 중`;
   return `<div id="all-menu" class="rs-pm-full"><div class="rs-section-head"><h2>피자마루 전체메뉴</h2><p>피자마루 본사 공식 제품 이미지와 본사 기준가격을 사용합니다. 본사 가격은 포장 주문·매장 내 취식 기준이며, 목포대점 판매 여부와 배달가격은 주문앱 또는 매장에서 최종 확인합니다.</p></div><div class="rs-price-empty"><strong>${esc(status)}</strong></div><div class="rs-actions">${nav}</div>${groups}</div>`;
 }
+const PIZZAMARU_STORE_MENU_ORDER=['레귤러 클래식','레귤러 몬스터','레귤러 옵션','투탑박스','점보(','점보 옵션','클래식(L)','클래식(L) 옵션','반반피자','몬스터(L)','골드(L)','바이트(L)','시카고','1인 피자','원형 1인','피자 사이드','소스','음료','주류'];
+async function loadStoreMenu(slug,env){
+  if(!env?.SUPABASE_URL||!env?.SUPABASE_PUBLISHABLE_KEY)return [];
+  try{
+    const response=await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/store_user_site_public_snapshot`,{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'content-type':'application/json'},body:JSON.stringify({p_slug:slug})});
+    if(!response.ok)return [];
+    const data=await response.json().catch(()=>null);
+    return Array.isArray(data?.menu)?data.menu:[];
+  }catch{return []}
+}
+export function pizzamaruStoreMenu(rows){
+  const groups=groupStoreMenu(rows,{order:PIZZAMARU_STORE_MENU_ORDER,aliases:{'클래식':'클래식(L)'}});
+  const count=groups.reduce((sum,group)=>sum+group.items.length,0);
+  if(!count)return '';
+  return `<div id="store-menu" class="rs-pm-full"><div class="rs-section-head"><h2>목포대점 판매 메뉴 <small>${count}개</small></h2><p>목포대점에서 실제 판매 중인 메뉴와 매장 가격입니다. 배달앱 가격·쿠폰·배달비는 각 주문 앱의 최종 화면이 기준입니다.</p></div>${storeQrOrderBanner('pizzamaru')}${renderStoreMenuGroups(groups,{idPrefix:'pm-store-menu'})}</div>`;
+}
 function pizzamaruSocials(){
   return `<section id="social" class="rs-main"><div class="rs-shell"><div class="rs-section-head"><h2>피자마루 공식 소셜채널</h2><p>피자마루 본사 홈페이지에서 연결하는 공식 채널입니다. 신메뉴·이벤트·브랜드 콘텐츠를 바로 확인하세요.</p></div><div class="rs-info-grid">${PIZZAMARU_SOCIALS.map((row,index)=>`<a class="rs-info-card" href="${esc(row.url)}" target="_blank" rel="noopener noreferrer"><h3>${esc(row.label)}</h3><p>${esc(row.handle)}</p><strong>공식채널 바로가기 ↗</strong></a>`).join('')}</div></div></section>`;
 }
@@ -29,7 +47,7 @@ export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
   const response=await renderV2(request,env,resolved,slug);
   if(!response.headers.get('content-type')?.includes('text/html'))return response;
   let html=await response.text();
-  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20260911-v2';
+  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261130-v3';
   html=html.replace('/_ekodi/space/restaurant-storefront.css?v=20260911-v1',`/_ekodi/space/storefront.css?v=${storefrontCssVersion}`);
   html=html.replace(`<html lang="ko" data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`,`<html lang="ko" data-store-page="${slug}" data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`);
   html=html.replace('<div class="rs-actions">',`<div class="rs-actions"><a class="rs-action primary" href="${slug==='pizzamaru'?'#all-menu':'#menu'}">메뉴·가격 보기</a>`);
@@ -37,10 +55,13 @@ export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
   html=html.replace('<h2>대표 메뉴</h2>','<h2>메뉴와 앱별 가격</h2>');
   if(slug==='pizzamaru'){
     const catalog=await loadPizzamaruOfficialCatalog().catch(()=>({items:[],complete:false,failed:PIZZAMARU_CATEGORIES.map((row)=>row.label)}));
-    html=html.replace('<a href="#menu">메뉴·가격</a>','<a href="#menu">대표메뉴</a><a href="#all-menu">전체메뉴</a>');
+    const storeMenuHtml=pizzamaruStoreMenu(await loadStoreMenu(slug,env));
+    html=html.replace('<a href="#menu">메뉴·가격</a>',`<a href="#menu">대표메뉴</a>${storeMenuHtml?'<a href="#store-menu">매장메뉴</a>':''}<a href="#all-menu">전체메뉴</a>`);
+    if(storeMenuHtml)html=html.replace('class="rs-action primary" href="#all-menu">메뉴·가격 보기','class="rs-action primary" href="#store-menu">메뉴·가격 보기');
     html=html.replace('<a href="#order">배달주문</a>','<a href="#order">배달주문</a><a href="#social">공식채널</a>');
-    html=html.replace('<div id="store" class="rs-info">',`${pizzamaruFullMenu(catalog)}<div id="store" class="rs-info">`);
+    html=html.replace('<div id="store" class="rs-info">',`${storeMenuHtml}${pizzamaruFullMenu(catalog)}<div id="store" class="rs-info">`);
     html=html.replace('<footer class="rs-footer">',`${pizzamaruSocials()}<footer class="rs-footer">`);
+    if(storeMenuHtml)html=html.replace('</body>','<script defer src="/my/vendor/qrcode.min.js"></script><script defer src="/_ekodi/space/store-order-qr.js?v=20261130a"></script></body>');
     html=html.replace('<nav class="rs-mobile"><a href="#menu">메뉴</a>','<nav class="rs-mobile"><a href="#all-menu">전체메뉴</a>');
   }
   if(slug==='yogurt'){

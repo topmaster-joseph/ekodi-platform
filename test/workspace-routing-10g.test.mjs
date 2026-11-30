@@ -32,7 +32,13 @@ test('workspace URLs are type-free locators with optional services',()=>{
   assert.equal(isPublicWorkspacePath('/alpha/member'),true);
   assert.equal(isPublicWorkspacePath('/alpha/community/posts'),true);
 
-  for(const kindLikeSlug of ['church','company','person','store']){
+  // EKODI-owned /church and /biz are reserved public brand roots, not customer tenants.
+  for(const brand of ['church','biz']){
+    assert.equal(isReservedPlatformRoot(brand),true,brand);
+    assert.equal(isWorkspaceSlug(brand),false,brand);
+    assert.equal(isPublicWorkspacePath(`/${brand}`),false,brand);
+  }
+  for(const kindLikeSlug of ['community-church','company','person','store']){
     assert.equal(isWorkspaceSlug(kindLikeSlug),true,kindLikeSlug);
     assert.equal(isPublicWorkspacePath(`/${kindLikeSlug}`),true,kindLikeSlug);
   }

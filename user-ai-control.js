@@ -15,9 +15,20 @@ import {
   getPersonalAiProvider,
   personalAiProviders,
   personalApiProviderIds,
+  personalCredentialProviderIds,
   personalWebProviderIds,
   validatePersonalApiKey,
 } from './personal-ai-provider-registry.js';
+import {
+  buildAuthorizeRequest,
+  chatgptSignInConfig,
+  exchangeAuthorizationCode,
+  needsRefresh,
+  randomToken,
+  refreshTokenBundle,
+  safeReturnTo,
+  CHATGPT_SIGNIN_CONTRACT,
+} from './chatgpt-signin-provider-adapter.js';
 
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -29,6 +40,7 @@ const PROVIDERS = Object.freeze(personalAiProviders());
 const PROVIDER_IDS = new Set(PROVIDERS.map(item => item.id));
 const API_PROVIDER_IDS = new Set(personalApiProviderIds());
 const WEB_PROVIDER_IDS = new Set(personalWebProviderIds());
+const CREDENTIAL_PROVIDER_IDS = new Set(personalCredentialProviderIds());
 const DEFAULT_SPONSORED_REQUESTS = Object.freeze({ free:0, flex:0, basic:25, plus:100, pro:500, auto:1500 });
 const SENSITIVE_RE = /(비밀번호|패스워드|password|secret|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|주민등록|주민번호|여권번호|카드번호|계좌번호|보안코드|cvv|개인정보|진료|질병|건강정보)/i;
 
@@ -104,6 +116,14 @@ async function ensureSchema(db) {
       created_at TEXT NOT NULL
     )`),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_user_ai_usage_month ON user_ai_usage(user_id,site,funding,created_at)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS user_ai_oauth_states (
+      state TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      verifier TEXT NOT NULL,
+      return_to TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`),
   ]);
 }
 
@@ -201,11 +221,11 @@ async function preferenceFor(env, identity) {
 async function credentialsFor(env, identity) {
   const byProvider = new Map();
   for (const subject of personalAiSubjectCandidates(identity)) {
-    const rows = await env.DB.prepare(`SELECT provider,secret_cipher,secret_iv,updated_at FROM user_ai_credentials
+    const rows = await env.DB.prepare(`SELECT user_id,provider,secret_cipher,secret_iv,updated_at FROM user_ai_credentials
       WHERE user_id=? AND revoked_at IS NULL ORDER BY updated_at DESC`).bind(subject).all();
     for (const row of rows.results || []) {
       const provider = String(row.provider || '');
-      if (API_PROVIDER_IDS.has(provider) && !byProvider.has(provider)) byProvider.set(provider, row);
+      if (CREDENTIAL_PROVIDER_IDS.has(provider) && !byProvider.has(provider)) byProvider.set(provider, row);
     }
   }
   return [...byProvider.values()];
@@ -215,7 +235,7 @@ function selectedCredential(pref, credentials) {
   if (!Array.isArray(credentials) || !credentials.length) return null;
   const preferred = credentials.find(row => row.provider === pref.preferredProvider);
   if (preferred) return preferred;
-  const order = personalApiProviderIds();
+  const order = personalCredentialProviderIds();
   return [...credentials].sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider))[0] || null;
 }
 
@@ -249,13 +269,20 @@ async function recordUsage(env, identity, { site, planId, funding, provider, mod
     VALUES(?,?,?,?,?,?,?)`).bind(canonicalAiSubject(identity), site, planId, funding, provider, model, new Date().toISOString()).run();
 }
 
-function publicProviders(credentials = [], vaultReady = false) {
+function publicProviders(credentials = [], vaultReady = false, env = {}) {
   const connected = new Set(credentials.map(row => row.provider));
-  return PROVIDERS.map(provider => ({
-    ...provider,
-    connected:provider.kind === 'personal-api' ? connected.has(provider.id) : null,
-    connectionReady:provider.kind === 'personal-api' ? vaultReady : true,
-  }));
+  const signIn = chatgptSignInConfig(env);
+  return PROVIDERS.map(provider => {
+    if (provider.kind === 'personal-oauth') {
+      return { ...provider, connected:connected.has(provider.id), connectionReady:vaultReady && signIn.enabled, signInAvailable:signIn.enabled,
+        connectPath:'/api/user-ai/oauth/chatgpt/start' };
+    }
+    return {
+      ...provider,
+      connected:provider.kind === 'personal-api' ? connected.has(provider.id) : null,
+      connectionReady:provider.kind === 'personal-api' ? vaultReady : true,
+    };
+  });
 }
 
 async function status(request, env, identity) {
@@ -270,7 +297,7 @@ async function status(request, env, identity) {
   const vaultReady = Boolean(String(env.USER_AI_CREDENTIAL_ENCRYPTION_KEY || '').trim());
   const connectedProviderIds = credentials.map(row => row.provider);
   return json({
-    schemaVersion:4,
+    schemaVersion:5,
     policy:'automatic-personal-first-provider-independent',
     accessPolicyVersion:AI_ACCESS_POLICY.version,
     providerRegistryVersion:PERSONAL_AI_PROVIDER_REGISTRY.version,
@@ -279,7 +306,8 @@ async function status(request, env, identity) {
     site,
     preference:pref,
     plan:{ ...plan, sponsoredRequests:policy.sponsoredRequests, sponsoredUsed:used, sponsoredRemaining:remaining },
-    providers:publicProviders(credentials, vaultReady),
+    providers:publicProviders(credentials, vaultReady, env),
+    chatgptSignIn:{ enabled:chatgptSignInConfig(env).enabled, contractVersion:CHATGPT_SIGNIN_CONTRACT.version },
     connectedProviderIds,
     connectionGuide:firstConnectionGuide(connectedProviderIds),
     routing:{
@@ -340,7 +368,7 @@ async function saveCredential(request, env, identity, providerId) {
 }
 
 async function revokeCredential(request, env, identity, providerId) {
-  if (!API_PROVIDER_IDS.has(providerId)) return json({ error:'지원하지 않는 개인 AI 공급자입니다.', code:'USER_AI_PROVIDER_UNSUPPORTED' }, 404, request, env);
+  if (!CREDENTIAL_PROVIDER_IDS.has(providerId)) return json({ error:'지원하지 않는 개인 AI 공급자입니다.', code:'USER_AI_PROVIDER_UNSUPPORTED' }, 404, request, env);
   const now = new Date().toISOString();
   for (const subject of personalAiSubjectCandidates(identity)) {
     await env.DB.prepare(`UPDATE user_ai_credentials SET revoked_at=?,updated_at=? WHERE user_id=? AND provider=?`)
@@ -351,7 +379,7 @@ async function revokeCredential(request, env, identity, providerId) {
 
 function webProviderFor(preferred) {
   if (WEB_PROVIDER_IDS.has(preferred)) return preferred;
-  if (preferred === 'openai-api') return 'chatgpt-web';
+  if (preferred === 'openai-api' || preferred === 'chatgpt-plan') return 'chatgpt-web';
   if (preferred === 'claude-api') return 'claude-web';
   return 'gemini-web';
 }
@@ -374,6 +402,71 @@ function personalProviderOptions(providerId, apiKey, env) {
   if (providerId === 'openai-api') return { apiKey, model:String(env.USER_AI_OPENAI_MODEL || '').trim() || undefined };
   if (providerId === 'claude-api') return { apiKey, model:String(env.USER_AI_CLAUDE_MODEL || '').trim() || undefined };
   return { apiKey };
+}
+
+async function chatgptAccessToken(env, credential, secret) {
+  let bundle = null;
+  try { bundle = JSON.parse(secret); } catch {}
+  if (!bundle?.access_token || bundle.planUsage === false) return '';
+  if (!needsRefresh(bundle)) return bundle.access_token;
+  const config = chatgptSignInConfig(env);
+  if (!config.enabled) return '';
+  const next = await refreshTokenBundle(config, bundle);
+  const encrypted = await encryptSecret(env, JSON.stringify(next));
+  await env.DB.prepare(`UPDATE user_ai_credentials SET secret_cipher=?,secret_iv=?,updated_at=? WHERE user_id=? AND provider='chatgpt-plan'`)
+    .bind(encrypted.cipher, encrypted.iv, new Date().toISOString(), credential.user_id).run();
+  return next.access_token;
+}
+
+async function startChatgptSignIn(request, env, identity) {
+  const config = chatgptSignInConfig(env);
+  if (!config.enabled) return json({ error:'ChatGPT 계정 로그인 연결은 OpenAI 승인(client ID 발급) 후 열립니다. 지금은 OpenAI API 키로 연결할 수 있습니다.', code:'USER_AI_CHATGPT_SIGNIN_NOT_CONFIGURED' }, 503, request, env);
+  if (!String(env.USER_AI_CREDENTIAL_ENCRYPTION_KEY || '').trim()) return json({ error:'개인 AI 보안 저장소가 아직 활성화되지 않았습니다.', code:'USER_AI_VAULT_NOT_CONFIGURED' }, 503, request, env);
+  const url = new URL(request.url);
+  const state = randomToken(24);
+  const verifier = randomToken(48);
+  const nonce = randomToken(16);
+  const now = new Date();
+  await env.DB.prepare(`DELETE FROM user_ai_oauth_states WHERE created_at<?`).bind(new Date(now.getTime() - CHATGPT_SIGNIN_CONTRACT.stateTtlMs).toISOString()).run();
+  await env.DB.prepare(`INSERT INTO user_ai_oauth_states(state,user_id,provider,verifier,return_to,created_at) VALUES(?,?,?,?,?,?)`)
+    .bind(state, canonicalAiSubject(identity), 'chatgpt-plan', verifier, safeReturnTo(url.searchParams.get('return_to')), now.toISOString()).run();
+  return json({ ok:true, provider:'chatgpt-plan', authorizeUrl:await buildAuthorizeRequest(config, { state, verifier, nonce }) }, 200, request, env);
+}
+
+function redirectWithResult(target, result) {
+  const url = new URL(safeReturnTo(target));
+  url.hash = `ekodi-ai=${encodeURIComponent(result)}`;
+  return new Response(null, { status:302, headers:{ location:url.toString(), 'cache-control':'no-store', 'referrer-policy':'no-referrer' } });
+}
+
+async function completeChatgptSignIn(request, env) {
+  const url = new URL(request.url);
+  const state = String(url.searchParams.get('state') || '').slice(0, 128);
+  const code = String(url.searchParams.get('code') || '');
+  if (!env.DB || !state) return redirectWithResult('', 'chatgpt-error');
+  await ensureSchema(env.DB);
+  const row = await env.DB.prepare(`SELECT user_id,verifier,return_to,created_at FROM user_ai_oauth_states WHERE state=? AND provider='chatgpt-plan'`).bind(state).first();
+  await env.DB.prepare(`DELETE FROM user_ai_oauth_states WHERE state=?`).bind(state).run();
+  if (!row) return redirectWithResult('', 'chatgpt-expired');
+  if (Date.now() - Date.parse(row.created_at) > CHATGPT_SIGNIN_CONTRACT.stateTtlMs) return redirectWithResult(row.return_to, 'chatgpt-expired');
+  if (!code || url.searchParams.get('error')) return redirectWithResult(row.return_to, 'chatgpt-cancelled');
+  const config = chatgptSignInConfig(env);
+  try {
+    const bundle = await exchangeAuthorizationCode(config, { code, verifier:row.verifier });
+    if (!bundle.planUsage) return redirectWithResult(row.return_to, 'chatgpt-plan-not-granted');
+    const encrypted = await encryptSecret(env, JSON.stringify(bundle));
+    const now = new Date().toISOString();
+    await env.DB.prepare(`INSERT INTO user_ai_credentials(user_id,provider,secret_cipher,secret_iv,created_at,updated_at,revoked_at)
+      VALUES(?,?,?,?,?,?,NULL) ON CONFLICT(user_id,provider) DO UPDATE SET secret_cipher=excluded.secret_cipher,secret_iv=excluded.secret_iv,updated_at=excluded.updated_at,revoked_at=NULL`)
+      .bind(row.user_id, 'chatgpt-plan', encrypted.cipher, encrypted.iv, now, now).run();
+    await env.DB.prepare(`INSERT INTO user_ai_preferences(user_id,mode,preferred_provider,created_at,updated_at)
+      VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET preferred_provider=excluded.preferred_provider,updated_at=excluded.updated_at`)
+      .bind(row.user_id, 'auto', 'chatgpt-plan', now, now).run();
+    return redirectWithResult(row.return_to, 'chatgpt-connected');
+  } catch (error) {
+    console.error('ChatGPT sign-in exchange failed', { error:String(error?.message || error) });
+    return redirectWithResult(row.return_to, 'chatgpt-error');
+  }
 }
 
 async function assist(request, env, identity) {
@@ -403,6 +496,7 @@ async function assist(request, env, identity) {
     hasPersonalApi:Boolean(credential),
     personalApiAllowed:personalAllowed,
     personalWebAvailable:personalAllowed,
+    personalAccountSelected:Boolean(credential && credential.provider === pref.preferredProvider),
     sponsoredAvailable,
     sponsoredRemaining:remaining,
   });
@@ -422,8 +516,10 @@ async function assist(request, env, identity) {
 
   const tryPersonal = async () => {
     if (!credential || !personalAllowed) return null;
-    const apiKey = await decryptSecret(env, credential.secret_cipher, credential.secret_iv);
-    const provider = createPersonalProvider(credential.provider, personalProviderOptions(credential.provider, apiKey, env));
+    const secret = await decryptSecret(env, credential.secret_cipher, credential.secret_iv);
+    const provider = credential.provider === 'chatgpt-plan'
+      ? createPersonalProvider('chatgpt-plan', { accessToken:await chatgptAccessToken(env, credential, secret), model:String(env.USER_AI_CHATGPT_MODEL || env.USER_AI_OPENAI_MODEL || '').trim() || undefined })
+      : createPersonalProvider(credential.provider, personalProviderOptions(credential.provider, secret, env));
     if (!provider?.available) return null;
     const result = await provider.invoke({ message });
     await recordUsage(env, identity, { site, planId:plan.planId, funding:'personal', provider:credential.provider, model:result.model });
@@ -494,6 +590,7 @@ export async function handleUserAiControl(request, env = {}) {
     'access-control-allow-headers':'content-type, authorization',
     ...(origin ? { 'access-control-allow-origin':origin, vary:'Origin' } : {}),
   }});
+  if (request.method === 'GET' && url.pathname === '/api/user-ai/oauth/chatgpt/callback') return completeChatgptSignIn(request, env);
   if (!env.DB) return json({ error:'데이터베이스 연결이 설정되지 않았습니다.', code:'USER_AI_DATABASE_UNAVAILABLE' }, 503, request, env);
   const identity = await userIdentity(request);
   if (!identity) return json({ error:'EKODI 로그인이 필요합니다.', code:'USER_AI_AUTH_REQUIRED' }, 401, request, env);
@@ -502,6 +599,8 @@ export async function handleUserAiControl(request, env = {}) {
   if (request.method === 'GET' && url.pathname === '/api/user-ai/status') return status(request, env, identity);
   if (request.method === 'PUT' && url.pathname === '/api/user-ai/preferences') return savePreference(request, env, identity);
 
+  if (request.method === 'GET' && url.pathname === '/api/user-ai/oauth/chatgpt/start') return startChatgptSignIn(request, env, identity);
+  if (request.method === 'DELETE' && url.pathname === '/api/user-ai/connections/chatgpt-plan') return revokeCredential(request, env, identity, 'chatgpt-plan');
   const connectionMatch = url.pathname.match(/^\/api\/user-ai\/connections\/(gemini-api|openai-api|claude-api)$/);
   if (connectionMatch && request.method === 'POST') return saveCredential(request, env, identity, connectionMatch[1]);
   if (connectionMatch && request.method === 'DELETE') return revokeCredential(request, env, identity, connectionMatch[1]);

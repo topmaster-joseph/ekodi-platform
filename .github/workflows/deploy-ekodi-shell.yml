@@ -94,6 +94,9 @@ jobs:
           node --check shell/illustration-system.js
           node --check shell/service-design-inheritance.js
           node --check shell/ecosystem-link-compat.js
+          node --check shell/personal-ai-switch.js
+          grep -Fq "personalAiUrl.pathname='/personal-ai-switch.js'" ekodi-shell-worker.js
+          grep -Fq 'window.EKODIPersonalAI' shell/personal-ai-switch.js
           node --check scripts/verify-ekodi-shell-live.mjs
           test -f config/user-ui-shell.json
           test -f config/illustration-system.json

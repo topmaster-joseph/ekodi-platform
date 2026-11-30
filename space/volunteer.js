@@ -8,7 +8,7 @@ if(form){
  const english=Object.freeze({
   skip:'Skip to main content',brand:'EKODI Volunteer',navActivities:'Activities',navAdmin:'Activity management',navEkodi:'EKODI',footer:'Turning goodwill into action for our neighbors.',privacyLink:'Privacy policy',
   back:'← All volunteer activities',adminLink:'Admin',eventTitle:'12th Love Briquette Delivery',
-  checking:'Checking registration status',startApplication:'Open volunteer application',formTitle:'Volunteer Application',
+  checking:'Checking registration status',activityTab:'Activity information',startApplication:'Volunteer application',formTitle:'Volunteer Application',
   guestNote:'No login required. Only essential information is collected.',
   volunteerFormTitle:'Volunteer Application',pledgeFormTitle:'Briquette Donation Pledge',
   submitVolunteer:'Submit volunteer application',submitPledge:'Submit donation pledge',
@@ -42,7 +42,7 @@ if(form){
   sourceRegistration:'Deadline extended to December 3 (11:59 PM KST). First 50 applicants; apply online, by telephone, text message or Google Form',
   sourceSupport:'Briquettes (KRW 1,300 each), boiler heating oil, KRW 500,000 (as stated in the original notice)',
   applyVolunteer:'Join as a volunteer',
-  applyDonation:'Donate briquettes',
+  applyDonation:'Donation application',
   storyLead:'Together with local churches, Mokpo International Christian School, Christian civic groups, and mission organizations, we are holding the 12th Love Briquette Delivery.',
   storyCommitment:'I donate briquettes and gladly volunteer with a joyful heart and willing hands.',
   storyExpand:'Read our faith, mission and previous year’s story',
@@ -101,6 +101,7 @@ if(form){
  const partyBox=form.querySelector('[data-volunteer-party]'),pledgeBox=form.querySelector('[data-volunteer-pledge]'),amount=form.querySelector('[data-pledge-total]');
  const btn=form.querySelector('[type=submit]'),message=form.querySelector('[data-status]'),availability=document.querySelector('[data-registration-state]');
  const applyPanel=document.querySelector('[data-apply-panel]'),donationInfo=document.querySelector('[data-volunteer-donation-info]');
+ const activityPanel=document.querySelector('[data-activity-panel]');
  const formTitle=form.querySelector('[data-v-i18n="formTitle"]');
  const modeLinks=[...document.querySelectorAll('[data-v-apply-mode]')];
  const languageButtons=[...document.querySelectorAll('[data-v-lang]')];
@@ -125,13 +126,15 @@ if(form){
   if(doesPledge&&Number(bricks.value)<1)bricks.value='10';
   // Do not erase the other mode's quantity when switching: only the visible
   // choice is submitted; inactive controls are disabled and the RPC receives 0.
-  if(donationInfo)donationInfo.hidden=!doesPledge;
+  if(donationInfo)donationInfo.hidden=selectedMode!=='pledge';
+  if(activityPanel)activityPanel.hidden=selectedMode!==null;
+  if(applyPanel)applyPanel.hidden=selectedMode===null;
   if(formTitle)formTitle.textContent=language==='en'
     ?(doesPledge?english.pledgeFormTitle:english.volunteerFormTitle)
     :(doesPledge?'연탄 후원 신청서':'봉사 참여 신청서');
   amount.textContent=fmt(Number(bricks.value)*1300)+(language==='en'?' KRW':'원');
   for(const link of modeLinks){
-   const active=selectedMode===link.dataset.vApplyMode;
+   const active=(selectedMode||'info')===link.dataset.vApplyMode;
    if(active)link.setAttribute('aria-current','true');
    else link.removeAttribute?.('aria-current');
   }
@@ -182,21 +185,21 @@ if(form){
  // One privacy-protected form is shared; the two buttons reveal only their own fields.
  // No form is submitted when a mode button is clicked.
  function selectMode(target,{updateUrl=true,scroll=false}={}){
-  if(target!=='volunteer'&&target!=='pledge')return;
-  mode.value=target;
-  selectedMode=target;
-  if(applyPanel)applyPanel.hidden=false;
+  if(!['info','volunteer','pledge'].includes(target))return;
+  if(target!=='info')mode.value=target;
+  selectedMode=target==='info'?null:target;
   if(updateUrl){
    try{
     const url=new URL(location.href);
-    url.searchParams.set('apply',target);
+    if(target==='info')url.searchParams.delete('apply');else url.searchParams.set('apply',target);
+    if(url.hash==='#volunteer-form'||url.hash==='#activity-info')url.hash='';
     history.replaceState(history.state,'',url.toString());
    }catch{}
   }
   sync();
-  if(scroll)form.scrollIntoView?.({block:'start',behavior:'smooth'});
+  if(scroll&&target!=='info')form.scrollIntoView?.({block:'start',behavior:'smooth'});
  }
- modeLinks.forEach(link=>link.addEventListener('click',()=>selectMode(link.dataset.vApplyMode)));
+ modeLinks.forEach(link=>link.addEventListener('click',event=>{event?.preventDefault();selectMode(link.dataset.vApplyMode);}));
  mode.addEventListener('change',()=>{
   // A hidden mode field is server submitted, and can only be modified through these two links.
   if(mode.value==='pledge'||mode.value==='volunteer')selectMode(mode.value,{updateUrl:false});
@@ -252,6 +255,42 @@ if(admin){
  const pledgeCount=admin.querySelector('[data-pledge-count]');
  const applicantLabel=admin.querySelector('[data-volunteer-subcount]');
  const pledgeLabel=admin.querySelector('[data-pledge-subcount]');
+ const tabs=[...(admin.querySelectorAll?.('[data-admin-tab]')||[])],panes=[...(admin.querySelectorAll?.('[data-admin-pane]')||[])];
+ const budgetConfirmed=admin.querySelector('[data-budget-confirmed]'),budgetPending=admin.querySelector('[data-budget-pending]'),budgetStatus=admin.querySelector('[data-budget-status]');
+ function selectAdminTab(key,focus=false){
+  if(!tabs.some(tab=>tab.dataset.adminTab===key))return;
+  for(const tab of tabs){const selected=tab.dataset.adminTab===key;tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;if(selected&&focus)tab.focus?.();}
+  for(const pane of panes)pane.hidden=pane.dataset.adminPane!==key;
+ }
+ for(const [i,tab] of tabs.entries()){
+  tab.addEventListener('click',()=>selectAdminTab(tab.dataset.adminTab));
+  tab.addEventListener('keydown',event=>{
+   const index=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
+   if(index>=0){event.preventDefault();selectAdminTab(tabs[index].dataset.adminTab,true);}
+  });
+ }
+ function clearBudget(){
+  if(budgetConfirmed)budgetConfirmed.textContent='—';
+  if(budgetPending)budgetPending.textContent='—';
+  if(budgetStatus)budgetStatus.textContent='후원 원장 확인 전입니다.';
+ }
+ function renderBudget(pledges){
+  if(!budgetConfirmed||!budgetPending||!budgetStatus)return;
+  clearBudget();
+  const seen=new Set();let confirmed=0,pending=0;
+  for(const p of pledges){
+   if(!p||!['confirmed','pending','cancelled'].includes(p.status)||typeof p.id!=='string'||!p.id||seen.has(p.id)){budgetStatus.textContent='후원 원장의 중복 또는 상태 오류로 집계를 보류합니다.';return;}
+   seen.add(p.id);
+   if(p.status==='cancelled')continue;
+   const amount=Number(p.amount_krw);
+   if(!Number.isSafeInteger(amount)||amount<1||(p.status==='confirmed'&&!Number.isFinite(Date.parse(p.confirmed_at||'')))){budgetStatus.textContent='후원 원장의 금액 또는 입금 확인 정보가 유효하지 않아 집계를 보류합니다.';return;}
+   if(p.status==='confirmed')confirmed+=amount;else pending+=amount;
+   if(!Number.isSafeInteger(confirmed)||!Number.isSafeInteger(pending)){budgetStatus.textContent='후원 금액 범위 오류로 집계를 보류합니다.';return;}
+  }
+  budgetConfirmed.textContent=fmt(confirmed)+'원';
+  budgetPending.textContent=fmt(pending)+'원';
+  budgetStatus.textContent='현재 행사 후원 원장 기준 · 취소 약정 및 미입금 금액은 입금 확인 후원금에 포함하지 않습니다.';
+ }
  const accessToken=()=>{
   const fromMission=window.EKODIMissionAuth?.getToken?.()||window.EKODI_MY_AUTH?.getAccessToken?.()||'';
   if(fromMission)return fromMission;
@@ -305,7 +344,7 @@ if(admin){
  const refresh=async()=>{
   if(refreshing)return;
   refreshing=true;
-  wrap.hidden=true;login.hidden=true;
+  wrap.hidden=true;login.hidden=true;clearBudget();
   status.textContent='봉사 신청자와 후원 현황을 확인하고 있습니다.';
   try{
    // Fetch the canonical Activity/Person registration ledger and the independent pledge ledger.
@@ -316,6 +355,7 @@ if(admin){
    ]);
    const applicants=Array.isArray(registration.participants)?registration.participants:[];
    const pledges=Array.isArray(donation.pledges)?donation.pledges:[];
+   if(Array.isArray(donation.pledges))renderBudget(pledges);
    applicantRows.replaceChildren();pledgeRows.replaceChildren();
    for(const a of applicants){
     const tr=document.createElement('tr');

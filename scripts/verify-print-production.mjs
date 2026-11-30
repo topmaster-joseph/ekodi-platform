@@ -4,9 +4,22 @@ import {fileURLToPath} from 'node:url';
 export const PRINT_PATHS=Object.freeze(['/print/','/print/cards/','/print/banners/','/print/flyers/','/print/posters/','/print/stickers/','/print/booklets/']);
 const ORIGIN='https://ekodi.kr';
 const HTML_MARKERS=['id="products"','id="editor"','id="cardHandoff"','id="requestQuote"','/ekodibiz/cards/','/print/studio.js','/print/studio.css'];
-function inspect(path,type,body){
+function inspect(path,type,body,headers){
   if(PRINT_PATHS.includes(path)){
     assert.match(type,/text\/html/i,path+' content-type');
+    const csp=String(headers.get('content-security-policy')||'');
+    const directives=csp.split(';').map(part=>part.trim()).filter(Boolean);
+    for(const directive of ["default-src 'none'","script-src 'self'","style-src 'self'"]){
+      assert.ok(directives.includes(directive),path+' CSP missing '+directive+'; observed: '+csp.slice(0,500));
+    }
+    // Edge-injected same-origin visit analytics can replace the static connect-src 'none'
+    // with 'self'. An absent directive is also safe because default-src remains 'none'.
+    // Fail closed for arbitrary third-party network destinations.
+    const connections=directives.filter(item=>item==='connect-src'||item.startsWith('connect-src '));
+    assert.ok(connections.every(item=>item==="connect-src 'none'"||item==="connect-src 'self'"),
+      path+' unexpected outbound CSP: '+csp.slice(0,500));
+    assert.ok(!csp.includes("script-src 'none'"),path+' blocks editor JavaScript');
+    assert.match(String(headers.get('cache-control')||''),/no-store/,path+' draft cache policy');
     for(const marker of HTML_MARKERS) assert.ok(body.includes(marker),path+' missing '+marker);
     assert.match(body,/<meta name="robots" content="noindex,nofollow"/,path+' privacy');
   }else if(path==='/print/studio.js'){
@@ -29,7 +42,7 @@ export async function verifyPrintProduction({fetchImpl=fetch,log=()=>{}}={}){
         if(response.status>=500&&attempt<2)continue;
         assert.equal(response.status,200,path+' unexpected status '+response.status);
         const body=await response.text();
-        inspect(path,response.headers.get('content-type')||'',body);
+        inspect(path,response.headers.get('content-type')||'',body,response.headers);
         checked.push({path,status:response.status,characters:body.length});
         log('OK '+path);
         error=null;break;

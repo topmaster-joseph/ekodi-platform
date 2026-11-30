@@ -56,6 +56,7 @@ test('language changes keep typed data, preserve API payload, and translate subm
  const party=createNode();party.value='2';
  const bricks=createNode();bricks.value='10';
  const partyBox=createNode(),pledgeBox=createNode(),amount=createNode();
+ const infoAction=createNode('활동안내',{vApplyMode:'info'}),activityPanel=createNode();
  const panel=createNode(),donorInfo=createNode();panel.hidden=true;donorInfo.hidden=true;
  const button=createNode('신청 접수하기',{vI18n:'submit'});
  const message=createNode();message.dataset.state='';
@@ -83,13 +84,13 @@ test('language changes keep typed data, preserve API payload, and translate subm
   document:{
    documentElement:{lang:'ko'},title:'제12회 사랑의 연탄 배달 | 에코디 봉사',
    querySelector(sel){return sel==='[data-volunteer-form]'?form:sel==='[data-registration-state]'?checking:
-     sel==='[data-apply-panel]'?panel:sel==='[data-volunteer-donation-info]'?donorInfo:null},
+     sel==='[data-activity-panel]'?activityPanel:sel==='[data-apply-panel]'?panel:sel==='[data-volunteer-donation-info]'?donorInfo:null},
    querySelectorAll(sel){
     if(sel==='[data-v-lang]')return [ko,en];
     if(sel==='[data-v-i18n]')return [title,privacy,adminLink,eventDate,checking,button];
     if(sel==='[data-v-placeholder]')return [input];
     if(sel==='[data-v-aria]')return [];
-    if(sel==='[data-v-apply-mode]')return [volunteerAction,donationAction];
+    if(sel==='[data-v-apply-mode]')return [infoAction,volunteerAction,donationAction];
     return [];
    }
   },
@@ -111,6 +112,8 @@ test('language changes keep typed data, preserve API payload, and translate subm
  for(let i=0;i<10;i++)await Promise.resolve();
  assert.match(checking.textContent,/접수 중/);
  assert.equal(panel.hidden,true);
+ assert.equal(activityPanel.hidden,false);
+ assert.equal(infoAction.attributes['aria-current'],'true');
  assert.equal(party.value,'2');
  en.listeners.click();
  assert.equal(context.document.documentElement.lang,'en');
@@ -125,12 +128,19 @@ test('language changes keep typed data, preserve API payload, and translate subm
  assert.equal(party.value,'2');
  donationAction.listeners.click();
  assert.equal(panel.hidden,false);
+ assert.equal(activityPanel.hidden,true);
  assert.equal(mode.value,'pledge');
  assert.equal(partyBox.hidden,true);
  assert.equal(party.disabled,true);
  assert.equal(pledgeBox.hidden,false);
  assert.equal(donorInfo.hidden,false);
  assert.equal(title.textContent,'Briquette Donation Pledge');
+ infoAction.listeners.click();
+ assert.equal(panel.hidden,true);
+ assert.equal(activityPanel.hidden,false);
+ assert.equal(donorInfo.hidden,true);
+ assert.doesNotMatch(location.href,/apply=/);
+ assert.equal(party.value,'2');
  volunteerAction.listeners.click();
  assert.equal(mode.value,'volunteer');
  assert.equal(partyBox.hidden,false);

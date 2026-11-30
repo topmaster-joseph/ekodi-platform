@@ -141,3 +141,22 @@
  .volunteer-home-actions a{font-size:13px;min-height:48px;padding:10px 9px}
  .volunteer-application-panel{padding-top:22px;gap:15px}
 }
+
+/* Three mutually exclusive activity views, with information shown by default. */
+.volunteer-event-actions,.volunteer-home-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.volunteer-event-actions a[aria-current=true]{background:var(--green);color:#fff;border-color:var(--green);outline:none}
+.volunteer-event-actions a[aria-current=true]:focus-visible{outline:3px solid #b37517;outline-offset:2px}
+.volunteer-info-panel,.volunteer-application-panel{padding-top:16px;padding-bottom:16px}
+.volunteer-application-panel{display:grid;gap:20px}
+.volunteer-event-actions a,.volunteer-home-actions a{min-width:0;word-break:keep-all;white-space:normal;line-height:1.35}
+@media(max-width:700px){.volunteer-event-actions,.volunteer-home-actions{gap:6px}.volunteer-event-actions a,.volunteer-home-actions a{padding:9px 4px;font-size:13px;min-height:48px}.volunteer-info-panel,.volunteer-application-panel{padding-top:12px}}
+
+/* Scoped admin tabs and read-only event accounting preflight. */
+.volunteer-admin-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0}
+.volunteer-admin-tabs button{background:#fff;border:1px solid var(--line);color:var(--green);border-radius:10px;padding:10px 4px;min-height:48px;font-weight:750;word-break:keep-all;line-height:1.4}
+.volunteer-admin-tabs button[aria-selected=true]{background:var(--green);color:white;border-color:var(--green)}
+.volunteer-budget-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.volunteer-budget-summary>div{border:1px solid var(--line);background:#fff;border-radius:12px;padding:14px;display:grid;gap:8px}
+.volunteer-budget-summary small{color:var(--muted);font-size:13px}.volunteer-budget-summary strong{font-size:19px;color:var(--green);overflow-wrap:anywhere}
+.volunteer-budget-notice{background:#f4f7f2;border-left:3px solid var(--green2);padding:14px;border-radius:8px;font-size:14px;word-break:keep-all}
+@media(max-width:700px){.volunteer-admin-tabs{gap:5px}.volunteer-admin-tabs button{font-size:13px}.volunteer-budget-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.volunteer-budget-summary>div{padding:10px}}

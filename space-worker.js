@@ -10,6 +10,7 @@ import { renderBbqcgOrderPortal, bbqcgOrderPortalCss, bbqcgOrderClientScript } f
 import { renderBbqcgServiceStandards, bbqcgServiceStandardsCss, bbqcgPublicResourceDownload, bbqcgHomeWithResources } from './bbqcg-service-standards.js';
 import { renderJadamStorefrontPage, jadamStorefrontCss } from './jadam-storefront.js';
 import { renderRestaurantStorefrontPage, restaurantStorefrontCss } from './restaurant-storefront.js';
+import { renderStoreQrOrderPage, storeQrOrderCss, storeQrOrderScript, storeQrOrderQrScript, isStoreQrOrderSlug } from './store-qr-order.js';
 import { isOrganizationWorkspaceSlug, renderOrganizationPublicPage, organizationPublicCss } from './organization-public-page.js';
 import { renderBnslovePublicPage, bnslovePublicCss } from './bnslove-public-page.js';
 import { isMnuBizWorkspaceSlug, renderMnuBizPublicPage, mnubizPublicCss } from './mnubiz-public-page.js';
@@ -586,6 +587,19 @@ export default{
       return withHeaders(env,renderBbqcgServiceStandards(request),'bbqcg-service-guide');
     }
 
+    if(url.pathname==='/_ekodi/space/store-order.css'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderCss(),'storefront-asset');
+    if(url.pathname==='/_ekodi/space/store-order.js'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderScript(),'storefront-asset');
+    if(url.pathname==='/_ekodi/space/store-order-qr.js'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderQrScript(),'storefront-asset');
+    {
+      const qrOrderMatch=url.pathname.match(/^\/([a-z0-9-]+)\/order\/?$/);
+      if(qrOrderMatch&&qrOrderMatch[1]!=='bbqcg'&&isStoreQrOrderSlug(qrOrderMatch[1])){
+        const qrSlug=qrOrderMatch[1];
+        if(!['GET','HEAD'].includes(request.method))return withHeaders(env,new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}}),'store-qr-order');
+        const resolved=await pageProfile('/'+qrSlug,env);
+        if(resolved.status==='paused')return withHeaders(env,new Response('Site unavailable',{status:404,headers:{'cache-control':'no-store'}}),'store-qr-order');
+        return withHeaders(env,await renderStoreQrOrderPage(request,env,qrSlug),'store-qr-order');
+      }
+    }
     if(url.pathname==='/bbqcg/assets/order-qr.js')return withHeaders(env,bbqCheonggyeQrScript(),'bbqcg-asset');
     if(url.pathname==='/storefront.css'||url.pathname==='/_ekodi/space/storefront.css')return withHeaders(env,restaurantStorefrontCss(),'storefront-asset');
     if(url.pathname==='/jadam-storefront.css'||url.pathname==='/_ekodi/space/jadam-storefront.css')return withHeaders(env,jadamStorefrontCss(),'storefront-asset');
