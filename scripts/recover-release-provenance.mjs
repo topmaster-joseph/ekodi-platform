@@ -321,6 +321,8 @@ const sharedSiteTouched=sourceFiles.some(file=>
   file.startsWith('office-prototype/')||
   // Immediate recovery merge must release the generated /notifications/ static assets.
   file.startsWith('notifications/')||
+  // Mail Admin is compiled into Shared Site Core; token merges require guarded release.
+  file==='mail-admin-page.js'||
   // AI Ops source and its shared readable-command stylesheet ship in Site Core.
   // A token-mediated protected merge does not trigger main push workflows.
   // Dispatch only the existing receipt-bound Site Core lane for these UI assets.
