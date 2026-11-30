@@ -580,6 +580,59 @@ async function assist(request, env, identity) {
   return coreResult('선제 실행에 사용할 수 있는 서버 API가 없어 Core 모드로 유지합니다.');
 }
 
+// ---- Site AI Desk bridge -------------------------------------------------
+// 사이트 AI(site-ai-desk.js)가 사이트 관리자 "본인" 개인 AI 계정으로만 호출하도록
+// 개인 AI 금고를 좁게 공개합니다. EKODI 유료(후원) API로는 절대 넘어가지 않습니다.
+const SITE_AI_PROVIDER_ORDER = Object.freeze(['chatgpt-plan', 'openai-api', 'claude-api', 'gemini-api']);
+
+export async function resolveUserAiIdentity(request) {
+  return userIdentity(request);
+}
+
+export async function personalAiConnectionSummary(env, identity) {
+  if (!env?.DB || !identity) return { connected:[], preferred:null, vaultReady:false };
+  await ensureSchema(env.DB);
+  const pref = await preferenceFor(env, identity);
+  const credentials = await credentialsFor(env, identity);
+  return {
+    connected:credentials.map(row => row.provider),
+    preferred:pref.preferredProvider,
+    vaultReady:Boolean(String(env.USER_AI_CREDENTIAL_ENCRYPTION_KEY || '').trim()),
+  };
+}
+
+export async function invokePersonalAiForIdentity(env, identity, { message = '', site = 'my' } = {}) {
+  if (!env?.DB || !identity) return { ok:false, code:'PERSONAL_AI_IDENTITY_REQUIRED' };
+  const input = String(message || '').trim().slice(0, 12000);
+  if (!input) return { ok:false, code:'PERSONAL_AI_EMPTY_INPUT' };
+  await ensureSchema(env.DB);
+  const pref = await preferenceFor(env, identity);
+  const credentials = await credentialsFor(env, identity);
+  if (!credentials.length) return { ok:false, code:'PERSONAL_AI_NOT_CONNECTED' };
+  const rank = id => (id === pref.preferredProvider ? -1 : SITE_AI_PROVIDER_ORDER.indexOf(id) === -1 ? 99 : SITE_AI_PROVIDER_ORDER.indexOf(id));
+  const ordered = [...credentials].sort((a, b) => rank(a.provider) - rank(b.provider));
+  const attempted = [];
+  for (const credential of ordered) {
+    attempted.push(credential.provider);
+    try {
+      const secret = await decryptSecret(env, credential.secret_cipher, credential.secret_iv);
+      const provider = credential.provider === 'chatgpt-plan'
+        ? createPersonalProvider('chatgpt-plan', { accessToken:await chatgptAccessToken(env, credential, secret), model:String(env.USER_AI_CHATGPT_MODEL || env.USER_AI_OPENAI_MODEL || '').trim() || undefined })
+        : createPersonalProvider(credential.provider, personalProviderOptions(credential.provider, secret, env));
+      if (!provider?.available) continue;
+      const result = await provider.invoke({ message:input });
+      await recordUsage(env, identity, { site:normalizeSite(site), planId:'site-ai', funding:'personal', provider:credential.provider, model:result.model })
+        .catch(() => {});
+      const definition = getPersonalAiProvider(credential.provider);
+      return { ok:true, text:String(result.text || ''), provider:credential.provider,
+        providerLabel:definition?.shortLabel || definition?.label || credential.provider, model:String(result.model || ''), attempted };
+    } catch (error) {
+      console.error('Site AI personal provider failed', { provider:credential.provider, error:String(error?.message || error).slice(0, 120) });
+    }
+  }
+  return { ok:false, code:'PERSONAL_AI_UNAVAILABLE', attempted };
+}
+
 export async function handleUserAiControl(request, env = {}) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/api/user-ai/')) return null;
