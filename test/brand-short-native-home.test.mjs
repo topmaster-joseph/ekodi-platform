@@ -186,3 +186,24 @@ test('Church short home exposes only approved public notices/schedule while admi
     assert.equal(nativeBrandHomeSpec(missing),null,missing+' must not proxy privileged or unverified pages');
   }
 });
+
+test('guarded Shared Site release cannot silently replace new Church pages or Mall links with another merchant',async()=>{
+  const manifest=JSON.parse(await readFile(new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),'utf8'));
+  const probes=manifest.worker.requests;
+  for(const [url,required] of [
+    ['https://ekodi.kr/church/notices/','data-church-public-page="notices"'],
+    ['https://ekodi.kr/church/schedule/','data-church-public-page="schedule"'],
+    ['https://ekodi.kr/mall/','href="/ekodimall/seller/"'],
+  ]){
+    const page=probes.find(x=>x.url===url);
+    assert.ok(page,url+' deployment must check the new public URL');
+    assert.deepEqual(page.statuses,[200],url+' must never be promoted using a redirect');
+    assert.equal(page.redirect,'manual',url);
+    assert.ok(page.expect.includes(required),url);
+    assert.ok(page.forbid.includes('YOGURT PURPLE'),url);
+    assert.equal(page.rollbackVerify,false,url);
+  }
+  for(const old of ['https://ekodi.kr/ekodichurch/']){
+    assert.ok(probes.some(x=>x.url===old&&x.statuses.includes(200)),'legacy Church production acceptance preserved');
+  }
+});
