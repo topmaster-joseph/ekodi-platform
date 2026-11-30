@@ -1,3 +1,5 @@
+import { storeMenuGroupsCss } from './store-menu-groups.js';
+import { storeQrOrderBannerCss } from './store-qr-order.js';
 import { YOGURT_PURPLE_CATALOG_SNAPSHOT } from './yogurtpurple-catalog-snapshot.js';
 import { buildStoreDiscoveryGraph, renderStoreFaqSection, STORE_DISCOVERY_CSS } from './store-discovery.js';
 
@@ -236,7 +238,7 @@ ${STORE_DISCOVERY_CSS}
 `;
 
 export function restaurantStorefrontCss() {
-  return new Response(CSS, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
+  return new Response(CSS + storeMenuGroupsCss + storeQrOrderBannerCss, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
 }
 
 export async function renderRestaurantStorefrontPage(request, env, resolved, slug) {
