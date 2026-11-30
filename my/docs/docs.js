@@ -98,6 +98,7 @@ function persistLocal(){
 function scheduleSave(){clearTimeout(saveTimer);setState('저장 중…');saveTimer=setTimeout(()=>{persistLocal();if(session&&current.cloudId)void saveCloud(false)},700)}
 function sourceFileName(){return current.sourceName||decodeURIComponent(String(current.sourceStoragePath||'').split('/').pop()||'')}
 function sourceExtension(){return String(sourceFileName()).split('.').pop()?.toLowerCase()||''}
+function roundTripMode(){return current.sourceFormat==='hwpx'||sourceExtension()==='hwpx'}
 function updateSourceUi(){const status=$('#sourceStatus'),button=$('#downloadSource');const linked=Boolean(current.sourceFile||current.sourceStoragePath);if(status){status.textContent=linked?`원본 ${sourceExtension().toUpperCase()||'FILE'} 연결`:'웹 문서';status.dataset.linked=String(linked)}if(button)button.hidden=!linked;editor.classList.toggle('hwpx-roundtrip',roundTripMode())}
 function updateMeta(){const text=editorPlainText().replace(/\s+/g,' ').trim();$('#wordCount').textContent=`${text.length.toLocaleString()}자`;$('#updatedAt').textContent=humanTime(current.updatedAt);$('#formatBadge').textContent=String(current.sourceFormat||'EKODI').toUpperCase();updateSourceUi()}
 function newDocument(){
@@ -145,7 +146,7 @@ async function loadCloud(){
 function applyReadOnlyView(){
   if(!readOnlyView)return;
   editor.contentEditable='false';titleInput.readOnly=true;document.body.dataset.docsView='readonly';
-  document.querySelectorAll('[data-command],#insertTable,#insertLink,#runAi,#applyAi,#appendAi,#saveCloud,#fileInput,#sourceFileInput,#newDoc').forEach(node=>{node.disabled=true;node.setAttribute?.('aria-disabled','true')});
+  document.querySelectorAll('[data-command],#insertTable,#insertLink,#runAi,#applyAi,#appendAi,#saveCloud,#saveLocalHwpxCopy,#fileInput,#sourceFileInput,#newDoc').forEach(node=>{node.disabled=true;node.setAttribute?.('aria-disabled','true')});
   setState('읽기 전용 웹 보기','ok');
 }
 function sourceMime(file){const ext=String(file?.name||'').split('.').pop()?.toLowerCase()||'';if(ext==='hwpx')return 'application/hwp+zip';if(ext==='hwp')return 'application/x-hwp';if(ext==='pdf')return 'application/pdf';return String(file?.type||'application/octet-stream')}
@@ -276,6 +277,36 @@ async function exportDocx(){
   const doc=new mod.Document({sections:[{properties:{},children:blocks.length?blocks:[new mod.Paragraph('')]}]});
   downloadBlob(await mod.Packer.toBlob(doc),`${slug(titleInput.value)}.docx`);
 }
+async function saveLocalHwpxCopy(){
+  if(readOnlyView||!roundTripMode()){setState('편집 가능한 HWPX 원본을 먼저 가져오세요.','error');return}
+  const sourceName=sourceFileName();
+  if(!current.sourceBuffer&&!current.sourceStoragePath){setState('원본 HWPX를 다시 연결해 주세요.','error');return}
+  if(!window.confirm('원본 구조를 보존한 HWPX 편집 사본을 저장합니다. 페이지 배치 및 미리보기는 한컴오피스에서 확인해야 합니다. 원본은 덮어쓰지 마세요.'))return;
+  const docId=current.id, originalName=sourceName.toLowerCase();
+  let handle=null;
+  try{
+    if(typeof window.showSaveFilePicker==='function'){
+      handle=await window.showSaveFilePicker({suggestedName:sourceName.replace(/\.hwpx$/i,'')+'-편집본.hwpx',types:[{description:'한글 HWPX',accept:{'application/hwp+zip':['.hwpx']}}]});
+      if(!handle.name.toLowerCase().endsWith('.hwpx')||handle.name.toLowerCase()===originalName)throw new Error('원본과 다른 HWPX 파일명을 선택하세요.');
+    }
+    if(current.id!==docId)throw new Error('편집 문서가 변경되었습니다.');
+    const sourceBuffer=await ensureRoundTripSourceBuffer();
+    if(current.id!==docId||!sourceBuffer)throw new Error('원본 문서가 변경되었거나 연결되지 않았습니다.');
+    const result=await createRoundTripHwpxBlob({sourceBuffer,title:cleanTitle(titleInput.value),editor});
+    if(current.id!==docId)throw new Error('편집 문서가 변경되었습니다.');
+    if(handle){
+      const writable=await handle.createWritable();
+      try{await writable.write(result.blob);await writable.close()}catch(error){try{await writable.abort()}catch{}throw error}
+      const saved=await (await handle.getFile()).arrayBuffer(),expected=await result.blob.arrayBuffer();
+      const a=new Uint8Array(saved),b=new Uint8Array(expected);
+      if(a.length!==b.length||a.some((byte,i)=>byte!==b[i]))throw new Error('저장 파일 검증 실패');
+      setState('HWPX 편집 사본 저장 및 바이트 검증 완료 · 출력 확인 필요','ok');
+    }else{
+      downloadBlob(result.blob,sourceName.replace(/\.hwpx$/i,'')+'-편집본.hwpx');
+      setState('HWPX 편집 사본 다운로드 요청 · 출력 확인 필요','ok');
+    }
+  }catch(error){if(error.name!=='AbortError')setState(`HWPX 사본 저장 실패: ${error.message}`,'error')}
+}
 async function exportFile(kind){
   persistLocal();const name=slug(titleInput.value);
   if(kind==='pdf'){window.print();return}
@@ -308,6 +339,7 @@ editor.addEventListener('input',()=>{updateMeta();scheduleSave()});
 titleInput.addEventListener('input',scheduleSave);
 $('#newDoc').addEventListener('click',newDocument);
 $('#saveCloud').addEventListener('click',()=>void saveCloud(true));
+$('#saveLocalHwpxCopy')?.addEventListener('click',()=>void saveLocalHwpxCopy());
 $('#historyToggle').addEventListener('click',async()=>{
   const panel=$('#versionPanel');
   if(!session){panel.hidden=true;return}
