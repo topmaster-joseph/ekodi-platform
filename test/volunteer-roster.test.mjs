@@ -34,7 +34,8 @@ test('operator page prominently separates applicants and donors without exposing
  assert.match(html,/data-admin-table hidden/);
  assert.match(html,/data-admin-tab="budget"/);
  assert.match(html,/data-admin-pane="budget"[^>]* hidden/);
- assert.match(html,/정산 잔액<\/small><strong>미확인/);
+ assert.match(html,/정산 잔액<\/small><strong data-finance-balance>미확인/);
+ assert.match(html,/data-finance-controls hidden/);
  assert.match(html,/행사 전용 공통 회계 원장이 아직 연결되지 않았습니다/);
  assert.match(html,/data-admin-login[^>]+ hidden/);
  const css=await readFile(new URL('../space/volunteer.css',import.meta.url),'utf8');
@@ -176,4 +177,9 @@ test('admin script renders applicant and donor counts separately, and hides data
  assert.equal(nodes['[data-admin-table]'].hidden,false);
  assert.equal(nodes['[data-admin-login]'].hidden,true);
  assert.match(nodes['[data-admin-status]'].textContent,/봉사 신청자 2건 · 후원 약정 3건/);
+});
+
+test('finance endpoint rejects anonymous and cross-origin requests',async()=>{
+ const path='/volunteer/api/admin/finance';assert.equal((await route(path,request())).status,401);
+ assert.equal((await route(path,request('list',{headers:{origin:'https://untrusted.example'}}))).status,403);
 });
