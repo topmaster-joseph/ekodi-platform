@@ -142,8 +142,7 @@ test('Church pilot publicly serves notices and schedule directly under /church w
       assert.equal(url,spec.origin);
       upstreamOptions=options;
       return new Response('<!doctype html><html data-ekodi-character-context="church"><head><title>'+
-        info.title+' | 에코디교회</title><link href="'+owner.replace(/\/$/,'')+
-        '/styles.css"></head><body '+info.marker+'><a href="/ekodichurch/">홈</a>'+
+        info.title+' | 에코디교회</title><link href="/ekodichurch/styles.css"></head><body '+info.marker+'><a href="/ekodichurch/">홈</a>'+
         '<script src="/ekodichurch/church-public-updates.js"></script></body></html>',
         {status:200,headers:{'content-type':'text/html; charset=utf-8'}});
     });
