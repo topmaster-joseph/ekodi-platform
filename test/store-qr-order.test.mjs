@@ -84,9 +84,12 @@ test('order page renders category tabs and a deposit section without inventing a
   assert.match(html, /role="tablist"/);
   assert.equal((html.match(/role="tabpanel"/g) || []).length, 2);
   assert.match(html, /class="qo-deposit"/);
-  assert.match(html, /입금계좌는 매장에서 안내합니다/);
-  assert.equal(storeDepositAccount('pizzamaru', {}), null);
-  assert.equal(storeDepositAccount('pizzamaru', { STORE_DEPOSIT_PIZZAMARU: '농협|abc|홍길동' }), null);
+  assert.match(html, /신한은행/);
+  assert.match(html, /110-248-100718/);
+  assert.match(html, /박은희/);
+  assert.deepEqual({ ...storeDepositAccount('pizzamaru', {}) }, { bank: '신한은행', number: '110-248-100718', holder: '박은희' });
+  assert.deepEqual({ ...storeDepositAccount('pizzamaru', { STORE_DEPOSIT_PIZZAMARU: '농협|abc|홍길동' }) }, { bank: '신한은행', number: '110-248-100718', holder: '박은희' });
+  assert.equal(storeDepositAccount('jadam', {}), null);
   const ok = storeDepositAccount('pizzamaru', { STORE_DEPOSIT_PIZZAMARU: '농협|301-1234-5678-91|홍길동' });
   assert.deepEqual({ ...ok }, { bank: '농협', number: '301-1234-5678-91', holder: '홍길동' });
   const withAccount = await (await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order'), { ...env, STORE_DEPOSIT_PIZZAMARU: '농협|301-1234-5678-91|홍길동' }, 'pizzamaru', fetchWith(menu))).text();
