@@ -143,7 +143,7 @@ test('Church pilot publicly serves notices and schedule directly under /church w
       upstreamOptions=options;
       return new Response('<!doctype html><html data-ekodi-character-context="church"><head><title>'+
         info.title+' | 에코디교회</title><link href="/ekodichurch/styles.css"></head><body '+info.marker+'><a href="/ekodichurch/">홈</a>'+
-        '<script src="/ekodichurch/church-public-updates.js"></script></body></html>',
+        '<a href="#top">맨 위로</a><script src="/ekodichurch/church-public-updates.js"></script></body></html>',
         {status:200,headers:{'content-type':'text/html; charset=utf-8'}});
     });
     assert.equal(response.status,200,route);
@@ -153,9 +153,10 @@ test('Church pilot publicly serves notices and schedule directly under /church w
     assert.deepEqual(upstreamOptions.headers,{accept:'text/html'});
     const html=await response.text();
     assert.ok(html.includes(info.marker),route);
-    assert.ok(html.includes('<base href="/ekodichurch/'+info.slug+'/">'),route);
+    assert.ok(!html.includes('<base href='),route+' source uses root-absolute CSS/JS and must preserve fragment navigation');
     assert.ok(html.includes('src="/ekodichurch/church-public-updates.js"'),route);
     assert.ok(html.includes('href="/ekodichurch/"'),route);
+    assert.ok(html.includes('href="#top"'),route);
     const head=await routeNativeBrandHome(new Request('https://ekodi.kr'+route,{method:'HEAD'}),
       async()=>new Response(null,{status:200,headers:{'content-type':'text/html'}}));
     assert.equal(head.status,200);
