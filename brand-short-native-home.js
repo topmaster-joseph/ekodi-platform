@@ -35,6 +35,20 @@ function failClosed(owner,status=503){
   });
 }
 
+// The Mall Pages homepage is authored with root-absolute /assets/, /seller/,
+// /checkout/ and /auth/ links. <base> affects only relative URLs; without this
+// narrowly-scoped rewrite those links escape to an unrelated SPACE storefront.
+// Match the already-live /ekodimall gateway's HTML attribute behaviour. Never
+// rewrite another brand or rewrite arbitrary JavaScript, tenant IDs or API data.
+export function rewritePilotMallOwnedLinks(html,legacyRoot='/ekodimall'){
+  const root=String(legacyRoot||'');
+  if(root!=='/ekodimall')throw new Error('Mall owner prefix mismatch');
+  return String(html??'').replace(
+    /\b(href|src|action)=(["'])\/(?!\/|ekodimall(?:\/|[?#"']))([^"']*)\2/gi,
+    (_,attribute,quote,suffix)=>`${attribute}=${quote}${root}/${suffix}${quote}`,
+  );
+}
+
 // Only an anonymous public HTML landing is proxied. No authenticated headers,
 // cookies, POST bodies, subpaths, or admin operations cross into Pages domains.
 export async function routeNativeBrandHome(request,externalFetch=globalThis.fetch){
@@ -63,6 +77,7 @@ export async function routeNativeBrandHome(request,externalFetch=globalThis.fetc
       return failClosed(spec.owner,502);
     // Source HTML still uses relative assets. Keep them on the *existing* site
     // during this pilot; outgoing deep links also keep the old, proven owner.
+    if(spec.owner==='mall')html=rewritePilotMallOwnedLinks(html,spec.legacyRoot);
     html=html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<base href="'+spec.legacyRoot+'/">');
   }
   const headers=new Headers(upstream.headers);
