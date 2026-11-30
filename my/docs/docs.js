@@ -161,13 +161,14 @@ async function loadOriginalBlob(){
   if(current.sourceFile)return current.sourceFile;if(!current.sourceStoragePath||!session||!sb)throw new Error('계정에 연결된 원본 파일을 불러올 수 없습니다.');
   const {data,error}=await sb.storage.from(SOURCE_BUCKET).download(current.sourceStoragePath);if(error||!data)throw error||new Error('원본 파일 다운로드 실패');current.sourceFile=data;current.sourceName=sourceFileName();return data;
 }
-async function ensureRoundTripSourceBuffer(){if(current.sourceBuffer)return current.sourceBuffer;if(sourceExtension()!=='hwpx')return null;const blob=await loadOriginalBlob();current.sourceBuffer=await blob.arrayBuffer();return current.sourceBuffer}
+async function ensureRoundTripSourceBuffer(){if(current.sourceBuffer)return current.sourceBuffer;if(sourceExtension()!=='hwpx'){if(current.sourceFormat==='hwpx')throw new Error('원본 HWPX 파일이 필요합니다. 원본을 다시 연결한 뒤 저장해 주세요.');return null}const blob=await loadOriginalBlob();current.sourceBuffer=await blob.arrayBuffer();return current.sourceBuffer}
 async function attachOriginalSource(file){if(!file)return;const ext=String(file.name||'').split('.').pop()?.toLowerCase()||'';if(!['hwp','hwpx','pdf'].includes(ext))throw new Error('HWP, HWPX, PDF 원본만 연결할 수 있습니다.');current.sourceFile=file;current.sourceName=file.name;current.sourceBuffer=ext==='hwpx'?await file.arrayBuffer():null;if(session)await uploadOriginalSource(file);persistLocal();updateSourceUi();setState(session?'원본 파일 연결·저장 완료':'원본 연결됨 · 로그인 후 계정 저장','ok')}
 async function downloadOriginalSource(){try{const blob=await loadOriginalBlob();downloadBlob(blob,sourceFileName()||'document-source')}catch(error){alert(`원본 파일을 받지 못했습니다: ${error.message}`)}}
 
 async function saveCloud(version=true){
   if(!session||!sb){setState('로그인 후 계정 저장 가능','error');return}
-  if(current.sourceFile&&!current.sourceStoragePath){try{await uploadOriginalSource(current.sourceFile)}catch(error){console.warn('document source upload',error);setState('원본 저장 실패 · 문서 저장 계속','error')}}
+  if(current.sourceFile&&!current.sourceStoragePath){try{await uploadOriginalSource(current.sourceFile)}catch(error){console.warn('document source upload',error);setState('원본 저장 실패 · 계정 저장 중단','error');return}}
+  if(current.sourceFormat==='hwpx'&&!current.sourceStoragePath){setState('원본 HWPX 연결 후 계정 저장 가능','error');return}
   const snap=snapshotCurrent(),payload={owner_user_id:session.user.id,workspace_key:`personal:${session.user.id}`,title:snap.title,content_html:snap.content_html,source_format:snap.source_format,source_storage_path:current.sourceStoragePath||null,updated_at:nowIso()};
   setState('계정 저장 중…');
   if(current.cloudId&&version){
@@ -257,7 +258,7 @@ async function importFile(file){
     else html=plainToHtml(text);
   }
   current={id:localId(),cloudId:'',sourceFormat:format,sourceStoragePath:'',sourceName:ext==='hwpx'?name:'',sourceBuffer:ext==='hwpx'?sourceBuffer:null,sourceFile:ext==='hwpx'?file:null,updatedAt:nowIso()};titleInput.value=importedTitle||name.replace(/\.[^.]+$/,'')||'가져온 문서';
-  const count=setEditorHtml(html,{focus:true});if(!count)throw new Error('문서 본문을 읽지 못했습니다. 파일을 HWPX 또는 DOCX로 다시 저장한 뒤 가져와 주세요.');if(ext==='hwpx'&&session){try{await uploadOriginalSource(file)}catch(error){console.warn('source upload',error)}}persistLocal();setState(ext==='hwpx'?`원본 보존 HWPX 가져오기 완료 · ${count.toLocaleString()}자`:`가져오기 완료 · ${count.toLocaleString()}자`,'ok');
+  const count=setEditorHtml(html,{focus:true});if(!count)throw new Error('문서 본문을 읽지 못했습니다. 파일을 HWPX 또는 DOCX로 다시 저장한 뒤 가져와 주세요.');persistLocal();setState(ext==='hwpx'?`HWPX 로컬 가져오기 · 계정 저장 전 원본 미전송 · ${count.toLocaleString()}자`:`가져오기 완료 · ${count.toLocaleString()}자`,'ok');
 }
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 async function exportDocx(){
