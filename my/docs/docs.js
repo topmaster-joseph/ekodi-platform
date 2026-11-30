@@ -14,6 +14,16 @@ const editor=$('#editor'),titleInput=$('#titleInput'),docList=$('#docList'),save
 let session=null,cloudDocs=[],localDocs=[],versions=[],current={id:'',cloudId:'',sourceFormat:'ekodi',sourceStoragePath:'',sourceName:'',sourceBuffer:null,sourceFile:null,updatedAt:new Date().toISOString()};
 const pageParams=new URLSearchParams(location.search),requestedDocId=pageParams.get('doc')||'',readOnlyView=pageParams.get('view')==='1';
 let requestedDocOpened=false;
+const localHwpxSources=new Map();
+const LOCAL_HWPX_SESSION_LIMIT=60*1024*1024;
+function retainLocalHwpx(id,file,buffer){
+  const used=[...localHwpxSources.values()].reduce((sum,item)=>sum+item.sourceBuffer.byteLength,0);
+  if(!buffer||localHwpxSources.size>=12||used+buffer.byteLength>LOCAL_HWPX_SESSION_LIMIT)throw new Error('이번 세션의 HWPX 원본 보관 한도(12개/60MB)입니다. 편집 사본 저장 후 새 창을 사용하세요.');
+  localHwpxSources.set(id,{sourceName:file.name,sourceFile:file,sourceBuffer:buffer});
+}
+function flushPendingLocalDraft(){
+  if(saveTimer!==null){clearTimeout(saveTimer);saveTimer=null;if(current.id&&!readOnlyView)persistLocal()}
+}
 let savedRange=null,selectedText='',aiOperation='proofread',lastAiTarget=null,saveTimer=null,draggedBlock=null,fileDragDepth=0;
 
 const cleanTitle=v=>(String(v||'').trim()||'제목 없는 문서').slice(0,160);
@@ -95,17 +105,21 @@ function persistLocal(){
   const ix=localDocs.findIndex(row=>row.id===snap.id);if(ix>=0)localDocs[ix]=snap;else localDocs.unshift(snap);
   writeLocal();setState('로컬 자동저장');renderList();updateMeta();
 }
-function scheduleSave(){clearTimeout(saveTimer);setState('저장 중…');saveTimer=setTimeout(()=>{persistLocal();if(session&&current.cloudId)void saveCloud(false)},700)}
+function scheduleSave(){clearTimeout(saveTimer);setState('저장 중…');saveTimer=setTimeout(()=>{saveTimer=null;persistLocal();if(session&&current.cloudId)void saveCloud(false)},700)}
 function sourceFileName(){return current.sourceName||decodeURIComponent(String(current.sourceStoragePath||'').split('/').pop()||'')}
 function sourceExtension(){return String(sourceFileName()).split('.').pop()?.toLowerCase()||''}
 function roundTripMode(){return current.sourceFormat==='hwpx'||sourceExtension()==='hwpx'}
-function updateSourceUi(){const status=$('#sourceStatus'),button=$('#downloadSource');const linked=Boolean(current.sourceFile||current.sourceStoragePath);if(status){status.textContent=linked?`원본 ${sourceExtension().toUpperCase()||'FILE'} 연결`:'웹 문서';status.dataset.linked=String(linked)}if(button)button.hidden=!linked;editor.classList.toggle('hwpx-roundtrip',roundTripMode())}
+function updateSourceUi(){const status=$('#sourceStatus'),button=$('#downloadSource');const linked=Boolean(current.sourceFile||current.sourceStoragePath);if(status){status.textContent=linked?`원본 ${sourceExtension().toUpperCase()||'FILE'} 연결`:roundTripMode()?'원본 HWPX 다시 연결 필요':'웹 문서';status.dataset.linked=String(linked)}if(button)button.hidden=!linked;editor.classList.toggle('hwpx-roundtrip',roundTripMode())}
 function updateMeta(){const text=editorPlainText().replace(/\s+/g,' ').trim();$('#wordCount').textContent=`${text.length.toLocaleString()}자`;$('#updatedAt').textContent=humanTime(current.updatedAt);$('#formatBadge').textContent=String(current.sourceFormat||'EKODI').toUpperCase();updateSourceUi()}
 function newDocument(){
+  flushPendingLocalDraft();
   current={id:localId(),cloudId:'',sourceFormat:'ekodi',sourceStoragePath:'',sourceName:'',sourceBuffer:null,sourceFile:null,updatedAt:nowIso()};titleInput.value='제목 없는 문서';setEditorHtml('<h1>새 문서</h1><p>내용을 입력하세요.</p>',{focus:true});persistLocal()
 }
 function openRow(row,cloud=false){
+  if((cloud?`cloud-${row.id}`:row.id)===current.id)return;
+  flushPendingLocalDraft();
   current={id:cloud?`cloud-${row.id}`:row.id,cloudId:cloud?row.id:(row.cloud_id||''),sourceFormat:row.source_format||'ekodi',sourceStoragePath:row.source_storage_path||'',sourceName:'',sourceBuffer:null,sourceFile:null,updatedAt:row.updated_at||nowIso()};
+  if(!cloud&&localHwpxSources.has(current.id))Object.assign(current,localHwpxSources.get(current.id));
   titleInput.value=row.title||'제목 없는 문서';setEditorHtml(row.content_html||'<p><br></p>');renderList();captureSelection();if(!$('#versionPanel').hidden)void loadVersions()
 }
 function renderList(){
@@ -163,7 +177,7 @@ async function loadOriginalBlob(){
   const {data,error}=await sb.storage.from(SOURCE_BUCKET).download(current.sourceStoragePath);if(error||!data)throw error||new Error('원본 파일 다운로드 실패');current.sourceFile=data;current.sourceName=sourceFileName();return data;
 }
 async function ensureRoundTripSourceBuffer(){if(current.sourceBuffer)return current.sourceBuffer;if(sourceExtension()!=='hwpx'){if(current.sourceFormat==='hwpx')throw new Error('원본 HWPX 파일이 필요합니다. 원본을 다시 연결한 뒤 저장해 주세요.');return null}const blob=await loadOriginalBlob();current.sourceBuffer=await blob.arrayBuffer();return current.sourceBuffer}
-async function attachOriginalSource(file){if(!file)return;const ext=String(file.name||'').split('.').pop()?.toLowerCase()||'';if(!['hwp','hwpx','pdf'].includes(ext))throw new Error('HWP, HWPX, PDF 원본만 연결할 수 있습니다.');current.sourceFile=file;current.sourceName=file.name;current.sourceBuffer=ext==='hwpx'?await file.arrayBuffer():null;if(session)await uploadOriginalSource(file);persistLocal();updateSourceUi();setState(session?'원본 파일 연결·저장 완료':'원본 연결됨 · 로그인 후 계정 저장','ok')}
+async function attachOriginalSource(file){if(!file)return;const ext=String(file.name||'').split('.').pop()?.toLowerCase()||'';if(!['hwp','hwpx','pdf'].includes(ext))throw new Error('HWP, HWPX, PDF 원본만 연결할 수 있습니다.');localHwpxSources.delete(current.id);current.sourceFile=file;current.sourceName=file.name;current.sourceBuffer=ext==='hwpx'?await file.arrayBuffer():null;if(session)await uploadOriginalSource(file);persistLocal();updateSourceUi();setState(session?'원본 파일 연결·저장 완료':'원본 연결됨 · 로그인 후 계정 저장','ok')}
 async function downloadOriginalSource(){try{const blob=await loadOriginalBlob();downloadBlob(blob,sourceFileName()||'document-source')}catch(error){alert(`원본 파일을 받지 못했습니다: ${error.message}`)}}
 
 async function saveCloud(version=true){
@@ -184,7 +198,7 @@ async function saveCloud(version=true){
   else({data,error}=await sb.from('document_files').insert(payload).select('*').single());
   if(error){console.error('document save',error);setState('계정 저장 실패','error');return}
   current.cloudId=data.id;current.id=`cloud-${data.id}`;current.updatedAt=data.updated_at;
-  localDocs=localDocs.filter(row=>row.id!==snap.id);writeLocal();
+  localHwpxSources.delete(snap.id);localDocs=localDocs.filter(row=>row.id!==snap.id);writeLocal();
   setState('계정에 저장됨','ok');await loadCloud();updateMeta();
   if(!$('#versionPanel').hidden)await loadVersions();
 }
@@ -258,7 +272,10 @@ async function importFile(file){
     else if(ext==='md'||ext==='markdown')html=markdownToHtml(text);
     else html=plainToHtml(text);
   }
-  current={id:localId(),cloudId:'',sourceFormat:format,sourceStoragePath:'',sourceName:ext==='hwpx'?name:'',sourceBuffer:ext==='hwpx'?sourceBuffer:null,sourceFile:ext==='hwpx'?file:null,updatedAt:nowIso()};titleInput.value=importedTitle||name.replace(/\.[^.]+$/,'')||'가져온 문서';
+  if(readOnlyView)throw new Error('읽기 전용 문서는 가져올 수 없습니다.');
+  flushPendingLocalDraft();
+  const id=localId();if(ext==='hwpx')retainLocalHwpx(id,file,sourceBuffer);
+  current={id,cloudId:'',sourceFormat:format,sourceStoragePath:'',sourceName:ext==='hwpx'?name:'',sourceBuffer:ext==='hwpx'?sourceBuffer:null,sourceFile:ext==='hwpx'?file:null,updatedAt:nowIso()};titleInput.value=importedTitle||name.replace(/\.[^.]+$/,'')||'가져온 문서';
   const count=setEditorHtml(html,{focus:true});if(!count)throw new Error('문서 본문을 읽지 못했습니다. 파일을 HWPX 또는 DOCX로 다시 저장한 뒤 가져와 주세요.');persistLocal();setState(ext==='hwpx'?`HWPX 로컬 가져오기 · 계정 저장 전 원본 미전송 · ${count.toLocaleString()}자`:`가져오기 완료 · ${count.toLocaleString()}자`,'ok');
 }
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
@@ -348,7 +365,7 @@ $('#historyToggle').addEventListener('click',async()=>{
 });
 $('#authButton').addEventListener('click',()=>void authAction());
 $('#toggleLibrary')?.addEventListener('click',()=>togglePanel('library'));$('#toggleAi')?.addEventListener('click',()=>togglePanel('ai'));
-$('#fileInput').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{await importFile(file)}catch(error){alert(`파일을 가져오지 못했습니다: ${error.message}`)}finally{e.target.value=''}});
+$('#fileInput').addEventListener('change',async e=>{const files=[...(e.target.files||[])];if(!files.length)return;try{await importDroppedFiles(files)}catch(error){alert(`파일을 가져오지 못했습니다: ${error.message}`)}finally{e.target.value=''}});
 $('#sourceFileInput')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{await attachOriginalSource(file)}catch(error){alert(`원본 파일을 연결하지 못했습니다: ${error.message}`)}finally{e.target.value=''}});
 $('#downloadSource')?.addEventListener('click',()=>void downloadOriginalSource());
 const pageWrap=$('#pageWrap');
