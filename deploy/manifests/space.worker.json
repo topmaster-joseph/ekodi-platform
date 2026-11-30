@@ -88,7 +88,7 @@
           "공식 소셜채널",
           "Instagram",
           "YouTube",
-          "/_ekodi/space/storefront.css?v=20260911-v2",
+          "/_ekodi/space/storefront.css?v=20261130-v3",
           "rel=\"canonical\" href=\"https://ekodi.kr/pizzamaru\"",
           "data-store-entity=\"pizzamaru\"",
           "\"@type\":\"Restaurant\""
@@ -96,6 +96,24 @@
         "headerExpect": [
           "x-ekodi-route: space-storefront",
           "x-robots-tag: index, follow",
+          "cache-control: no-store"
+        ]
+      },
+      {
+        "url": "https://ekodi.kr/pizzamaru/order",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "피자마루 목포대점 QR 주문",
+          "role=\"tablist\"",
+          "입금 안내",
+          "/_ekodi/space/store-order.css?v="
+        ],
+        "headerExpect": [
+          "x-ekodi-route: store-qr-order",
+          "x-ekodi-order-mode: menu-sheet-no-payment",
           "cache-control: no-store"
         ]
       },
