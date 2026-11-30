@@ -90,7 +90,7 @@ export async function routeNativeBrandHome(request,externalFetch=globalThis.fetc
     // Expose only two pre-verified, public Church info links on the short
     // landing; worship, devotion, membership, live and admin keep old routes.
     // The original /ekodichurch homepage HTML is never modified.
-    if(spec.owner==='church'&&path.replace(/\\/+$/,'')==='/church'){
+    if(spec.owner==='church'&&(path==='/church'||path==='/church/')){
       html=html.replaceAll('href="/ekodichurch/notices/"','href="/church/notices/"')
         .replaceAll('href="/ekodichurch/schedule/"','href="/church/schedule/"');
     }
