@@ -112,11 +112,11 @@ begin
  elsif p_action<>'list' then raise exception 'INVALID_ACTION' using errcode='22023'; end if;
  select coalesce(sum(amount_krw) filter(where status='confirmed' and confirmed_at is not null),0),
  coalesce(sum(amount_krw) filter(where status='pending'),0) into v_confirmed,v_pending from public.volunteer_pledges where activity_id=a.id;
- select coalesce(sum(e.amount) filter(where e.entry_type='income' and not c.cancelled),0),
- coalesce(sum(e.amount) filter(where e.entry_type='expense' and not c.cancelled),0),
- coalesce(jsonb_agg(jsonb_build_object('id',e.id,'date',e.occurred_on,'type',e.entry_type,'category',e.category,'description',e.description,'amount',e.amount,'evidence',e.evidence_ref,'revision',c.revision,'cancelled',c.cancelled) order by e.occurred_on desc,e.created_at desc),'[]'::jsonb)
- into v_income,v_expense,v_rows from public.organization_finance_entries e join public.volunteer_finance_entry_control c on c.entry_id=e.id
- where e.tenant_id=s.tenant_id and e.report_id=s.report_id and c.activity_id=a.id;
+ select coalesce(sum(le.amount) filter(where le.entry_type='income' and not lc.cancelled),0),
+ coalesce(sum(le.amount) filter(where le.entry_type='expense' and not lc.cancelled),0),
+ coalesce(jsonb_agg(jsonb_build_object('id',le.id,'date',le.occurred_on,'type',le.entry_type,'category',le.category,'description',le.description,'amount',le.amount,'evidence',le.evidence_ref,'revision',lc.revision,'cancelled',lc.cancelled) order by le.occurred_on desc,le.created_at desc),'[]'::jsonb)
+ into v_income,v_expense,v_rows from public.organization_finance_entries le join public.volunteer_finance_entry_control lc on lc.entry_id=le.id
+ where le.tenant_id=s.tenant_id and le.report_id=s.report_id and lc.activity_id=a.id;
  -- The report is private. Totals are derived from the two authoritative sources;
  -- no confirmed pledge is inserted as a duplicate manual entry.
  if p_action<>'list' then update public.organization_finance_reports set income_total=v_income+v_confirmed,expense_total=v_expense,closing_balance=v_income+v_confirmed-v_expense,updated_at=now() where id=s.report_id; end if;
