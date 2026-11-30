@@ -26,7 +26,7 @@ export function verifiedBbqcgMenu(snapshot){
     if(!row?.verified_at||!Number.isFinite(Date.parse(row.verified_at)))return false;
     if(text(row.availability,40).toLowerCase()!=='available')return false;
     unique.add(id);return true;
-  }).slice(0,60).map(row=>Object.freeze({
+  }).slice(0,300).map(row=>Object.freeze({
     id:text(row.id,40),name:text(row.name,80),category:text(row.category||'메뉴',40),
     description:text(row.description,240),price:Number(row.base_price)
   }));
