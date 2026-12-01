@@ -37,9 +37,10 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
   for(const plan of ['S1','S2','S3','S4']){
    const state=createOwnerFixture(plan),errors=[],unexpected=[],blocked=[];let quota=false;
    const context=await browser.newContext({viewport:{width:390,height:844},locale:'ko-KR'});
+   let page;
    try{
     await context.addInitScript(({token,email})=>localStorage.setItem('sb-renzehysxirjilvdxacv-auth-token',JSON.stringify({access_token:token,expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:'inert-fixture-refresh',user:{id:'00000000-0000-4000-8000-000000000001',email}})),{token:TOKEN,email:EMAIL});
-    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));context.on('page',p=>{if(p!==page)void p.close();});
+    page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));context.on('page',p=>{if(p!==page)void p.close();});
     page.on('response',r=>{if(r.status()===429){quota=true;}});
     await context.route('**/*',async route=>{
      const request=route.request(),url=request.url(),method=request.method(),kind=fixtureRouteKind(url,method,request.isNavigationRequest());
@@ -56,7 +57,7 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
      if(source==='repo'){unexpected.push({kind:'offline-network-attempt',path:new URL(url).pathname});return route.abort('blockedbyclient');}
      return route.continue();
     });
-    async function load(){const response=await page.goto(PAGE,{waitUntil:'domcontentloaded',timeout:30000});assert.equal(response.status(),200);await page.locator('[data-design-form]').waitFor({state:'visible',timeout:20000});assert.equal(await page.locator('[data-homepage-owner-editor-version]').getAttribute('data-homepage-owner-editor-version'),HOMEPAGE_OWNER_EDITOR_VERSION);assert.ok(!quota);}
+    async function load(reload=false){const response=reload?await page.reload({waitUntil:'domcontentloaded',timeout:30000}):await page.goto(PAGE,{waitUntil:'domcontentloaded',timeout:30000});assert.equal(response.status(),200);await page.locator('[data-design-form]').waitFor({state:'visible',timeout:20000});assert.equal(await page.locator('[data-homepage-owner-editor-version]').getAttribute('data-homepage-owner-editor-version'),HOMEPAGE_OWNER_EDITOR_VERSION);assert.ok(!quota);}
     await load();const initial=visualState(plan,{}),rights=DESIGN_ENTITLEMENTS[plan];
     const editor=()=>page.locator('.design-editor');
     assert.equal(await editor().locator('select[name=index] option').count(),rights.designs);
@@ -76,14 +77,14 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
     await editor().getByRole('button',{name:'디자인 저장',exact:true}).click();await editor().locator('.status').filter({hasText:'디자인을 저장했습니다.'}).waitFor();
     assert.equal(state.revision,2);assert.equal(state.design.field,'food');assert.equal(state.design.index,rights.designs);
     assert.equal(Object.hasOwn(state.design,'plan'),false);assert.equal(Object.hasOwn(state.design,'aspect'),rights.tune);
-    const saved=structuredClone(state.design);await load();assert.equal(await editor().locator('[name=field]').inputValue(),'food');assert.equal(Number(await editor().locator('[name=index]').inputValue()),rights.designs);
+    const saved=structuredClone(state.design);await load(true);assert.equal(await editor().locator('[name=field]').inputValue(),'food');assert.equal(Number(await editor().locator('[name=index]').inputValue()),rights.designs);
     for(const width of [360,390,768,1366]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'horizontal overflow at '+width);}
     await page.screenshot({path:path.join(artifactRoot,plan+'-owner-ui.png'),fullPage:true});
     await editor().getByRole('button',{name:'이전 디자인으로 복구',exact:true}).click();await editor().locator('.status').filter({hasText:'이전 디자인으로 복구했습니다.'}).waitFor();assert.deepEqual(state.design,beforeChange);assert.equal(state.revision,3);
     state.forceConflict=true;await editor().getByRole('button',{name:'디자인 저장',exact:true}).click();await editor().locator('.status').filter({hasText:'다른 화면에서 변경되었습니다.'}).waitFor();assert.equal(state.revision,3);assert.deepEqual(state.design,beforeChange);
     assert.equal(quota,false);assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
     results.push({plan,noOpPreserved:true,savedReloaded:true,restored:true,conflictHandled:true,viewports:[360,390,768,1366],fixtureSaveAttempts:state.writes.length,liveCustomerWrites:0,savedField:saved.field,blockedRequests:blocked.length});
-   }finally{await context.close();}
+   }catch(error){await fs.writeFile(path.join(artifactRoot,plan+'-failed.json'),JSON.stringify({plan,assetSource:source,pageErrors:errors,unexpectedRequests:unexpected,fixtureRevision:state.revision,fixtureSaveAttempts:state.writes.length,liveCustomerWrites:0},null,2));if(page)await page.screenshot({path:path.join(artifactRoot,plan+'-failed.png'),fullPage:true}).catch(()=>{});throw error;}finally{await context.close();}
   }
  }finally{await browser.close();}
  const report={ok:true,mode:'ekodi-owned-isolated-chromium',assetSource:source,realAccountAuthentication:false,fixtureRpcOnly:true,liveCustomerWrites:0,editorVersion:HOMEPAGE_OWNER_EDITOR_VERSION,results};
