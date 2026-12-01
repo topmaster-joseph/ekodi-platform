@@ -36,6 +36,7 @@ function inspect(path,type,body,headers){
 export async function verifyPrintProduction({fetchImpl=fetch,log=()=>{}}={}){
   const checked=[];
   let currentOrderUI=false;
+  let currentPreflightUI=false;
   for(const path of [...PRINT_PATHS,'/print/studio.js','/print/studio.css']){
     let error;
     for(let attempt=0;attempt<3;attempt++){
@@ -45,7 +46,10 @@ export async function verifyPrintProduction({fetchImpl=fetch,log=()=>{}}={}){
         assert.equal(response.status,200,path+' unexpected status '+response.status);
         const body=await response.text();
         inspect(path,response.headers.get('content-type')||'',body,response.headers);
-        if(path==='/print/')currentOrderUI=body.includes('<script defer src="/print/orders.js"></script>');
+        if(path==='/print/'){
+          currentOrderUI=body.includes('<script defer src="/print/orders.js"></script>');
+          currentPreflightUI=body.includes('<script defer src="/print/preflight.js"></script>');
+        }
         checked.push({path,status:response.status,characters:body.length});
         log('OK '+path);
         error=null;break;
@@ -67,6 +71,16 @@ export async function verifyPrintProduction({fetchImpl=fetch,log=()=>{}}={}){
       assert.ok(code.includes(marker),'orders.js missing '+marker);
     checked.push({path:'/print/orders.js',status:200,characters:code.length});
     log('OK /print/orders.js');
+  }
+  if(currentPreflightUI){
+    const preflight=await fetchImpl(ORIGIN+'/print/preflight.js',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000)});
+    assert.equal(preflight.status,200,'print preflight.js not deployed');
+    assert.match(String(preflight.headers.get('content-type')||''),/javascript/i);
+    const code=await preflight.text();
+    for(const marker of ['EKODIPrintPreflight','detectedType','recommendedDpi','MAX_BYTES'])
+      assert.ok(code.includes(marker),'preflight.js missing '+marker);
+    checked.push({path:'/print/preflight.js',status:200,characters:code.length});
+    log('OK /print/preflight.js');
   }
   const res=await fetchImpl(ORIGIN+'/__ekodi/version',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000)});
   assert.equal(res.status,200,'Shared Site attestation response');

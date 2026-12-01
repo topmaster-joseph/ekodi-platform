@@ -41,3 +41,13 @@
 #managerActivationPanel button:disabled{opacity:.55;cursor:not-allowed}
 .status[data-error="true"]{color:#a03535}
 .status[data-error="false"]{color:#426c61}
+
+/* File preflight is advisory: no paid order, printer pre-approval or data transfer. */
+.print-preflight{margin:10px 0 20px;padding:15px 17px;background:#f4f8f7;border:1px solid #ccdcd6;border-radius:12px;color:#294843}
+.print-preflight strong{font-size:14px}
+.print-preflight p{font-size:13px;line-height:1.6;margin:7px 0 8px}
+.print-preflight ul{padding-left:20px;margin:0;color:#4c6660;font-size:12px}
+.print-preflight li{margin:3px 0}
+.print-preflight[data-status="review"]{background:#fff9ed;border-color:#ddc58e;color:#66481b}
+.print-preflight[data-status="blocked"]{background:#fff3f0;border-color:#e2b6aa;color:#87362b}
+@media(max-width:480px){.print-preflight{padding:12px}}
