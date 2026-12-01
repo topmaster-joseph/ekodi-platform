@@ -210,15 +210,13 @@
       if(!ownId(request?.id))throw Error('receipt_missing');
       requestKey=crypto.randomUUID(); // never replay successful request
       panel.hidden=true;
+      let uploadError=false;
       if(file){
-        try{
-          await uploadArtwork(file,auth,request.id);
-          statusText($('memberStatus'),'견적 요청과 비공개 파일 업로드가 접수되었습니다. 실제 주문·결제는 아직 확정되지 않았습니다.');
-        }catch(error){
-          statusText($('memberStatus'),'견적 요청은 접수되었지만 파일 업로드가 실패했습니다. 운영자와 파일 전달 방법을 확인해 주세요.',true);
-        }
-      }else statusText($('memberStatus'),'견적 요청이 접수되었습니다. 운영자 견적을 기다려 주세요. (결제·발주 전)');
+        try{await uploadArtwork(file,auth,request.id)}
+        catch(error){uploadError=true;}
+      }
       form.reset();await loadOrders();
+      statusText($('memberStatus'),uploadError?'견적 요청은 접수됐으나 파일 첨부에 실패했습니다. 내 요청의 파일 추가 버튼으로 다시 첨부해 주세요.':file?'견적 요청과 비공개 파일 업로드가 접수됐습니다. 비용·발주 확정 전입니다.':'견적 요청이 접수됐습니다. 운영자 견적을 기다려 주세요. (결제·발주 전)',uploadError);
     }catch(error){
       statusText(status,friendlyError(error),true);
       if(error?.message==='login_required'||error?.message==='authorization_required')promptLogin();
@@ -233,7 +231,7 @@
   function cell(label,value){
     const div=el('div','', 'order-line');div.append(el('strong',label+': '),el('span',String(value??'')));return div;
   }
-  function renderCustomer(rows,quotes,acceptances,events){
+  function renderCustomer(rows,quotes,acceptances,events,delivery){
     history.replaceChildren();
     if(!rows.length){history.append(el('p','접수된 요청이 없습니다. 위에서 시안을 만든 뒤 견적·제작 요청을 접수해 보세요.'));return;}
     for(const item of rows){
@@ -267,6 +265,8 @@
         else card.append(el('p','견적 유효기간이 종료됐습니다. 운영자에게 재견적을 요청해 주세요.','order-state'));
       }
       if(milestones.length){const last=milestones[milestones.length-1];card.append(cell('제작 진행',EVENTS[last.event_key]||last.event_key));}
+      if(accepted && item.fulfillment_mode==='courier')card.append(deliveryForm(item,delivery.find(x=>x.request_id===item.id)));
+      card.append(artworkControls(item,true));
       history.append(card);
     }
   }
@@ -275,7 +275,7 @@
     const input=el('input');input.type=type;if(min!==undefined)input.min=String(min);if(max!==undefined)input.max=String(max);input.required=true;
     label.append(input);return {label,input};
   }
-  function renderOperator(rows,quotes,acceptances){
+  function renderOperator(rows,quotes,acceptances,role){
     const host=$('printOperatorList');host.replaceChildren();
     if(!rows.length){host.append(el('p','확인할 인쇄 요청이 없습니다.'));return;}
     for(const item of rows){
@@ -284,6 +284,17 @@
       const article=el('article','','print-order-card');
       article.append(el('strong',(PRODUCTS[item.product_key]||item.product_key)+' · '+item.quantity+'개'),cell('신청',item.format_label+' / '+item.service_mode),cell('접수일',formatDate(item.created_at)));
       if(item.notes)article.append(cell('요청',item.notes));
+      article.append(artworkControls(item,false));
+      if(accepted&&item.fulfillment_mode==='courier'){
+        const button=el('button','승인된 배송지 조회','button');button.type='button';
+        button.addEventListener('click',async()=>{
+          button.disabled=true;
+          try{const rows=await list('print_delivery_details?select=recipient_name,recipient_phone,postcode,address_line1,address_line2,delivery_note&request_id=eq.'+item.id+'&limit=1');
+            if(rows.length){article.append(cell('배송 수령인',rows[0].recipient_name+' / '+rows[0].recipient_phone));article.append(cell('비공개 배송지',rows[0].postcode+' '+rows[0].address_line1+' '+rows[0].address_line2));}
+            else article.append(el('p','배송 정보 미입력'));
+          }catch(error){statusText($('memberStatus'),friendlyError(error),true);}
+        });article.append(button);
+      }
       if(!quote){
         const form=el('form','','operator-form');
         const price=field('제작비·디자인비 합계 (원)', 'number',1,100000000);
@@ -310,7 +321,7 @@
         article.append(el('p',accepted?'고객 견적 승인 완료':'고객 승인 대기','order-state'));
         if(accepted){
           const f=el('form','','operator-form'),select=el('select');select.required=true;
-          for(const [value,label] of Object.entries(EVENTS)){const opt=el('option',label);opt.value=value;select.append(opt);}
+          for(const [value,label] of Object.entries(EVENTS)){if(value==='payment_verified'&&role!=='manager')continue;const opt=el('option',label);opt.value=value;select.append(opt);}
           const evidence=field('증빙번호 / 업체 주문번호 / 결제 확인번호');
           evidence.input.minLength=8;evidence.input.maxLength=240;
           const note=field('진행 안내 (개인정보·계좌번호 입력 금지)');note.input.required=false;note.input.maxLength=500;
@@ -338,21 +349,22 @@
     if(!auth)return promptLogin();
     statusText($('memberStatus'),'내 인쇄 요청과 견적을 확인하고 있습니다.');
     try{
-      const ownerRows=await list('print_requests?select=id,product_key,service_mode,format_label,quantity,finish,notes,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
+      const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
       const perms=await list('print_service_operators?select=role,active&user_id=eq.'+auth.userId+'&limit=1');
       const operator=perms.some(p=>p.active===true);
-      const operatorRows=operator?await list('print_requests?select=id,product_key,service_mode,format_label,quantity,finish,notes,created_at&order=created_at.desc&limit=30'):ownerRows;
+      const operatorRows=operator?await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&order=created_at.desc&limit=30'):ownerRows;
       // All results remain row-level filtered by the identity provider.
       const allIds=[...new Set([...ownerRows,...operatorRows].map(r=>r.id))].filter(ownId);
       const filter=allIds.length?'request_id=in.('+allIds.join(',')+')':'request_id=eq.00000000-0000-0000-0000-000000000000';
-      const [quotes,acceptances,events]=await Promise.all([
+      const [quotes,acceptances,events,delivery]=await Promise.all([
         list('print_quotes?select=id,request_id,total_krw,shipping_krw,quote_notes,valid_until&'+filter),
         list('print_quote_acceptances?select=request_id,quote_id&'+filter),
-        list('print_fulfillment_events?select=request_id,event_key,created_at&'+filter+'&order=created_at.asc')
+        list('print_fulfillment_events?select=request_id,event_key,created_at&'+filter+'&order=created_at.asc'),
+        list('print_delivery_details?select=request_id&'+filter)
       ]);
-      renderCustomer(ownerRows,quotes,acceptances,events);
+      renderCustomer(ownerRows,quotes,acceptances,events,delivery);
       $('operatorPanel').hidden=!operator;
-      if(operator)renderOperator(operatorRows,quotes,acceptances);
+      if(operator)renderOperator(operatorRows,quotes,acceptances,perms[0]?.role);
       statusText($('memberStatus'),'에코디 통합 회원 인증 확인 · 인쇄 요청 '+ownerRows.length+'건 (결제/발주 자동 실행 없음)');
     }catch(error){
       statusText($('memberStatus'),friendlyError(error),true);
