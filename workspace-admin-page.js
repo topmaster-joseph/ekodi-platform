@@ -422,9 +422,14 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
       panel.dataset.adminNavPanel=bucket.id;
       // Both menu families remain visible at first glance, rather than acting as exclusive accordions.
       const compactMission=workspace==='ekodimission'&&!service&&window.matchMedia('(max-width:700px)').matches;
-      button.setAttribute('aria-expanded',String(!compactMission));
-      panel.hidden=compactMission;
-      if(compactMission){const active=bucket.items.find(([key])=>key===activeKey);button.textContent=bucket.label+(active?' · '+active[1]:'');}
+      button.setAttribute('aria-expanded','true');
+      panel.hidden=false;
+      if(compactMission){
+        button.setAttribute('aria-expanded','false');
+        panel.hidden=true;
+        const active=bucket.items.find(([key])=>key===activeKey);
+        button.textContent=bucket.label+(active?' · '+active[1]:'');
+      }
       for(const [key,label] of bucket.items){
         const a=document.createElement('a');
         a.href=sectionHref(key);
