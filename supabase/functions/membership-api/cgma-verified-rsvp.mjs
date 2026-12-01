@@ -69,7 +69,10 @@ export async function readCgmaMaterials(req,deps){
   if(rpc?.error)return result('unavailable',503);
   const d=rpc?.data;
   if(d?.status==='withheld')return result('withheld');
-  if(d?.status!=='released'||!Number.isSafeInteger(d.publishedRevision)||!Array.isArray(d.materials?.progress)||!Array.isArray(d.materials?.budgetLines)||!Number.isFinite(d.materials?.budgetTotal))return result('unavailable',503);
-  return {http:200,data:{status:'released',publishedRevision:d.publishedRevision,materials:{progress:d.materials.progress.map(({period,title,detail})=>({period,title,detail})),budgetLines:d.materials.budgetLines.map(({item,basis,qty,unit,amount})=>({item,basis,qty,unit,amount})),budgetTotal:d.materials.budgetTotal}}};
+  if(!['agenda_only','released'].includes(d?.status)||!Number.isSafeInteger(d.publishedRevision)||!Array.isArray(d.agenda))return result('unavailable',503);
+  const agenda=d.agenda.map(({time,kind,title,detail})=>({time,kind,title,detail}));
+  if(d.status==='agenda_only')return {http:200,data:{status:'agenda_only',publishedRevision:d.publishedRevision,agenda}};
+  if(!Array.isArray(d.materials?.progress)||!Array.isArray(d.materials?.budgetLines)||!Number.isFinite(d.materials?.budgetTotal))return result('unavailable',503);
+  return {http:200,data:{status:'released',publishedRevision:d.publishedRevision,agenda,materials:{progress:d.materials.progress.map(({period,title,detail})=>({period,title,detail})),budgetLines:d.materials.budgetLines.map(({item,basis,qty,unit,amount})=>({item,basis,qty,unit,amount})),budgetTotal:d.materials.budgetTotal}}};
  }catch{return result('unavailable',503);}
 }
