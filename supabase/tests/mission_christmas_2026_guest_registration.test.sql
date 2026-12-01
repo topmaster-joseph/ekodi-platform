@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(15);
 insert into auth.users(id,email,email_confirmed_at) values ('c1059391-0000-4000-8000-000000000001','guest-proof@example.invalid',now()),('c1059391-0000-4000-8000-000000000002','guest-other@example.invalid',now());
 insert into public.people(id,display_name) values ('c1059392-0000-4000-8000-000000000001','Guest account'),('c1059392-0000-4000-8000-000000000002','Other account');
 insert into public.login_identities(person_id,auth_user_id,provider,provider_subject,email,is_primary) values
@@ -32,4 +32,18 @@ select is(jsonb_array_length(public.mission_christmas_2026_claim(current_setting
 select throws_ok($q$select public.mission_christmas_2026_claim(current_setting('christmas.test.receipt'))$q$,'P0001','CLAIM_INVALID','receipt single use');
 select is((public.mission_christmas_2026_apply(array['261225-christmas-open-table'],2,'participant','',false,true)->'applications'->0->>'status'),'cancelled','claimed record can be cancelled by owner');
 reset role;
+-- A receipt may still be connected after a session closes; no capacity or status changes.
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claims','{"role":"anon"}',true);
+set local role anon;
+select set_config('christmas.test.closed_receipt',public.mission_christmas_2026_guest_apply(array['261225-christmas-worship'],'Guest','guest-proof@example.invalid','',1,'participant','',true)->>'receipt',true);
+reset role;
+update public.activities a set registration_open=false from public.tenants t where t.id=a.workspace_tenant_id and t.slug='ekodimission' and a.activity_key='261225-christmas-worship';
+select set_config('request.jwt.claim.sub','c1059391-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"c1059391-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select is(jsonb_array_length(public.mission_christmas_2026_claim(current_setting('christmas.test.closed_receipt'))->'applications'),3,'closed session ownership-only claim succeeds');
+select throws_ok($q$select public.mission_christmas_2026_apply(array['261225-christmas-worship'],1,'participant','',false,true)$q$,'P0001','APPLICATION_CLOSED','closed session cannot be cancelled');
+reset role;
+select is((select p.status from public.activity_participations p join public.activities a on a.id=p.activity_id where a.activity_key='261225-christmas-worship' and p.person_id='c1059392-0000-4000-8000-000000000001'),'applied','closed claim preserves status');
 select * from finish(); rollback;

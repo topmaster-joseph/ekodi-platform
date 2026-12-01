@@ -16,6 +16,38 @@ alter table private.christmas_2026_guest_receipts enable row level security;
 revoke all on private.christmas_2026_guest_receipts from public,anon,authenticated,service_role;
 create index christmas_2026_guest_email_time_idx on private.christmas_2026_guest_receipts(email,created_at desc);
 
+-- A claim is a transfer of ownership, not a change to attendance or capacity.
+-- Verify exact row transition and one-transaction receipt authorization.
+create function private.christmas_2026_is_claim_transition(p_old public.activity_participations,p_new public.activity_participations)
+returns boolean language sql stable security definer set search_path=public,pg_temp as $$
+ select coalesce(auth.role()='authenticated' and auth.uid() is not null
+  and p_old.source_ref='christmas_2026_guest' and p_new.source_ref='christmas_2026_member'
+  and p_new.person_id=private.current_person_id()
+  and (to_jsonb(p_old)-'person_id'-'source_ref'-'updated_at')=(to_jsonb(p_new)-'person_id'-'source_ref'-'updated_at')
+  and exists(select 1 from public.activities a join public.tenants t on t.id=a.workspace_tenant_id
+    where a.id=p_old.activity_id and a.metadata->>'series_key'='2026-christmas' and t.slug='ekodimission')
+  and exists(select 1 from private.christmas_2026_guest_receipts g
+    where g.guest_person_id=p_old.person_id and g.claimed_person_id=p_new.person_id
+      and g.claimed_txid=txid_current()),false);
+$$;
+revoke all on function private.christmas_2026_is_claim_transition(public.activity_participations,public.activity_participations) from public,anon,authenticated,service_role;
+
+-- Preserve existing closure checks everywhere, except the verified ownership-only
+-- transfer. Closed event status still cannot be changed through self-service.
+create or replace function public.activity_block_closed_public_registration()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_activity public.activities%rowtype;
+begin
+ if new.source_channel in ('admin','import') then return new; end if;
+ if tg_op='UPDATE' then
+  if private.christmas_2026_is_claim_transition(old,new) then return new; end if;
+ end if;
+ select * into v_activity from public.activities where id=new.activity_id;
+ if not found or not public.activity_registration_is_open(v_activity) then raise exception 'APPLICATION_CLOSED'; end if;
+ return new;
+end; $$;
+revoke all on function public.activity_block_closed_public_registration() from public;
+
 -- #10593: authenticated self-service on the existing Activity ledger.
 -- No guest impersonation, separate participant store, public activation or new table.
 create or replace function public.mission_christmas_2026_identity_guard()
@@ -39,13 +71,9 @@ begin
     and exists(select 1 from private.christmas_2026_guest_receipts g
       where g.guest_person_id=new.person_id and g.created_txid=txid_current()
         and g.claimed_person_id is null) then return new; end if;
-  -- Receipt claim moves only the Christmas rows to the verified signed-in Person.
-  if tg_op='UPDATE' and auth.uid() is not null and old.activity_id=new.activity_id
-    and old.source_ref='christmas_2026_guest' and new.source_ref='christmas_2026_member'
-    and new.person_id=private.current_person_id()
-    and exists(select 1 from private.christmas_2026_guest_receipts g
-      where g.guest_person_id=old.person_id and g.claimed_person_id=new.person_id
-        and g.claimed_txid=txid_current()) then return new; end if;
+  if tg_op='UPDATE' then
+    if private.christmas_2026_is_claim_transition(old,new) then return new; end if;
+  end if;
   if auth.role()='service_role' then raise exception 'CHRISTMAS_AUTH_REQUIRED'; end if;
   if auth.uid() is null then raise exception 'CHRISTMAS_AUTH_REQUIRED'; end if;
   if public.activity_is_workspace_operator(a.workspace_tenant_id) then return new; end if;
@@ -119,7 +147,6 @@ begin
  -- Lock the same activity rows in the same key order as member/guest intake.
  for a in select x.* from public.activities x join public.tenants t on t.id=x.workspace_tenant_id join public.activity_participations q on q.activity_id=x.id
    where t.slug='ekodimission' and x.metadata->>'series_key'='2026-christmas' and q.person_id=g.guest_person_id order by x.activity_key for update of x loop
-  if not public.activity_registration_is_open(a) then raise exception 'CLAIM_REVIEW_REQUIRED'; end if;
   if exists(select 1 from public.activity_participations q where q.activity_id=a.id and q.person_id=v_person) then raise exception 'CLAIM_REVIEW_REQUIRED'; end if;
  end loop;
  update private.christmas_2026_guest_receipts set claimed_person_id=v_person,claimed_txid=txid_current(),claimed_at=now() where guest_person_id=g.guest_person_id;

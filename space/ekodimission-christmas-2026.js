@@ -89,7 +89,7 @@
  const guests=[...root.querySelectorAll('[data-christmas-guest]')],member=root.querySelector('[data-christmas-form]'),partner=root.querySelector('[data-christmas-partner]'),claim=root.querySelector('[data-christmas-claim]');
  if(!claim)return;
  const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
- const messages={CLAIM_INVALID:'접수번호와 로그인 계정의 확인된 이메일을 확인해 주세요.',CLAIM_REVIEW_REQUIRED:'이미 신청한 일정이 있거나 접수가 마감되었습니다. 운영자에게 연결을 문의해 주세요.',GUEST_RATE_LIMIT:'오늘의 비로그인 신청 횟수를 초과했습니다. 로그인 후 관리하거나 운영자에게 문의해 주세요.',APPLICATION_CLOSED:'신청이 마감된 일정이 있습니다.',INVALID_FIELDS:'입력 항목과 개인정보 동의를 확인해 주세요.'};
+ const messages={CLAIM_INVALID:'접수번호와 로그인 계정의 확인된 이메일을 확인해 주세요.',CLAIM_REVIEW_REQUIRED:'이미 같은 일정의 신청내역이 있습니다. 운영자에게 연결을 문의해 주세요.',GUEST_RATE_LIMIT:'오늘의 비로그인 신청 횟수를 초과했습니다. 로그인 후 관리하거나 운영자에게 문의해 주세요.',APPLICATION_CLOSED:'신청이 마감된 일정이 있습니다.',INVALID_FIELDS:'입력 항목과 개인정보 동의를 확인해 주세요.'};
  function sync(){const signed=Boolean(token());guests.forEach(f=>f.hidden=signed);if(member)member.hidden=!signed;if(partner)partner.hidden=!signed;if(claim)claim.hidden=!signed;const login=root.querySelector('[data-christmas-login]');if(login)login.hidden=signed;}
  async function send(path,payload,bearer=''){const headers={'content-type':'application/json'};if(bearer)headers.authorization='Bearer '+bearer;const r=await fetch('/mission/api/christmas/2026/'+path,{method:'POST',headers,body:JSON.stringify(payload),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok||d.ok!==true)throw Error(messages[d.error]||'처리 결과를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.');return d;}
  for(const f of guests)f.addEventListener('submit',async e=>{e.preventDefault();if(token()){sync();return}if(!f.reportValidity())return;
