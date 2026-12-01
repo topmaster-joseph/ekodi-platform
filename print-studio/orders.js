@@ -88,6 +88,96 @@
     if(!result.ok)throw Error('upload_failed');
     return path; // private path, never a public URL
   }
+
+  async function storageList(ownerId,requestId){
+    if(!ownId(ownerId)||!ownId(requestId))throw Error('invalid_file');
+    const auth=session();if(!auth)throw Error('login_required');
+    const res=await fetch(API+'/storage/v1/object/list/ekodi-print-artwork',{
+      method:'POST',cache:'no-store',
+      headers:{apikey:KEY,authorization:'Bearer '+auth.token,'content-type':'application/json'},
+      body:JSON.stringify({prefix:ownerId+'/'+requestId+'/',limit:10,sortBy:{column:'created_at',order:'desc'}})
+    });
+    if(!res.ok)throw Error('files_unavailable');
+    const items=await res.json();
+    return (Array.isArray(items)?items:[]).filter(item=>/^[a-f0-9-]{36}\.(pdf|png|jpe?g)$/i.test(item.name||''));
+  }
+  async function downloadArtwork(ownerId,requestId,filename){
+    if(!ownId(ownerId)||!ownId(requestId)||!/^[a-f0-9-]{36}\.(pdf|png|jpe?g)$/i.test(filename||''))throw Error('invalid_file');
+    const auth=session();if(!auth)throw Error('login_required');
+    const url=API+'/storage/v1/object/authenticated/ekodi-print-artwork/'+ownerId+'/'+requestId+'/'+filename;
+    const res=await fetch(url,{headers:{apikey:KEY,authorization:'Bearer '+auth.token},cache:'no-store'});
+    if(!res.ok)throw Error('files_unavailable');
+    const blob=await res.blob(),href=URL.createObjectURL(blob);
+    const link=el('a');link.href=href;link.download='EKODI-print-'+filename;document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(href),1000);
+  }
+  function artworkControls(request,owner){
+    const section=el('div','','print-upload-option');
+    const show=el('button','첨부한 인쇄파일 보기','button');show.type='button';
+    const list=el('div','','order-attachments');
+    show.addEventListener('click',async()=>{
+      show.disabled=true;list.replaceChildren();
+      try{
+        const rows=await storageList(request.owner_id,request.id);
+        if(!rows.length)list.append(el('small','첨부파일이 없습니다.'));
+        for(const f of rows){
+          const download=el('button','PDF/이미지 파일 저장 · '+formatDate(f.created_at),'button');download.type='button';
+          download.addEventListener('click',async()=>{
+            try{await downloadArtwork(request.owner_id,request.id,f.name)}
+            catch(error){statusText($('memberStatus'),friendlyError(error),true)}
+          });list.append(download);
+        }
+      }catch(error){list.append(el('small','파일 목록을 확인할 수 없습니다.'));}
+      finally{show.disabled=false;}
+    });
+    section.append(show,list);
+    if(owner){
+      const input=el('input');input.type='file';input.accept='.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
+      const label=el('label','인쇄파일 추가 (20MB 이하)');label.append(input);
+      const send=el('button','파일 추가 업로드','button');send.type='button';
+      send.addEventListener('click',async()=>{
+        const file=input.files?.[0];if(!file)return statusText($('memberStatus'),'업로드할 파일을 선택해 주세요.',true);
+        send.disabled=true;
+        try{await uploadArtwork(file,session(),request.id);input.value='';show.click();statusText($('memberStatus'),'비공개 인쇄파일을 첨부했습니다.');}
+        catch(error){statusText($('memberStatus'),'인쇄파일 업로드를 확인하지 못했습니다. (20MB PDF/JPG/PNG만 허용)',true)}
+        finally{send.disabled=false;}
+      });
+      section.append(label,send);
+    }
+    return section;
+  }
+  function deliveryForm(request,existing){
+    const host=el('div','','delivery-card');
+    if(existing){
+      host.append(el('p','배송 정보가 비공개로 등록되어 있습니다. 변경은 인쇄 운영자에게 요청해 주세요.','order-state'));
+      return host;
+    }
+    const form=el('form','','delivery-form');
+    const name=field('수령인 이름');name.input.maxLength=80;
+    const phone=field('연락처');phone.input.maxLength=24;
+    const zip=field('우편번호');zip.input.maxLength=12;
+    const addr=field('기본 배송지');addr.input.maxLength=240;
+    const detail=field('상세 배송지');detail.input.maxLength=160;detail.input.required=false;
+    const note=field('배송 참고사항');note.input.maxLength=200;note.input.required=false;
+    const btn=el('button','비공개 배송지 등록','button primary');btn.type='submit';
+    form.append(el('p','택배 배송지 (견적 승인 후에만 입력)'));
+    for(const x of [name,phone,zip,addr,detail,note])form.append(x.label);
+    form.append(btn);
+    form.addEventListener('submit',async(event)=>{
+      event.preventDefault();if(!form.checkValidity())return form.reportValidity();btn.disabled=true;
+      try{
+        await rest('/rest/v1/print_delivery_details',{method:'POST',body:{
+          request_id:request.id,owner_id:session()?.userId,
+          recipient_name:clean(name.input.value,80),recipient_phone:clean(phone.input.value,24),
+          postcode:clean(zip.input.value,12),address_line1:clean(addr.input.value,240),
+          address_line2:clean(detail.input.value,160),delivery_note:clean(note.input.value,200)
+        },headers:{prefer:'return=minimal'}});
+        await loadOrders();statusText($('memberStatus'),'배송지를 비공개로 등록했습니다.');
+      }catch(error){statusText($('memberStatus'),friendlyError(error),true);btn.disabled=false;}
+    });
+    host.append(form);return host;
+  }
+
   form.addEventListener('submit',async(event)=>{
     event.preventDefault();
     if(busy||!form.checkValidity())return form.reportValidity();
