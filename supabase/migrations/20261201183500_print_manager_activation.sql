@@ -25,7 +25,9 @@ DECLARE
 BEGIN
   -- Never authorize by client request fields, email, unverified JWT user metadata,
   -- or by membership in any Print-only table.
-  IF caller IS NULL OR NOT public.is_platform_admin() THEN
+  IF caller IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.profiles p WHERE p.user_id=caller AND p.platform_admin=true
+  ) THEN
     RAISE EXCEPTION 'EKODI_PRINT_PLATFORM_ADMIN_REQUIRED' USING ERRCODE='42501';
   END IF;
 
