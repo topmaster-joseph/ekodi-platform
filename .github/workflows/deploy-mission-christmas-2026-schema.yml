@@ -5,6 +5,7 @@ on:
       - '.github/workflows/deploy-mission-christmas-2026-schema.yml'
       - 'scripts/sql/mission-christmas-2026-*'
       - 'scripts/deploy-mission-christmas-2026-schema.sh'
+      - 'test/mission-christmas-2026-dev-parity.test.mjs'
   workflow_dispatch:
     inputs:
       release_branch_ref:
@@ -44,7 +45,7 @@ jobs:
             ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$file"
           done < scripts/sql/mission-christmas-2026-migrations.sha
           bash -n scripts/deploy-mission-christmas-2026-schema.sh
-          node --test test/mission-christmas-2026-draft-activities.test.mjs test/mission-christmas-2026-admin-settings.test.mjs
+          node --test test/mission-christmas-2026-draft-activities.test.mjs test/mission-christmas-2026-admin-settings.test.mjs test/mission-christmas-2026-dev-parity.test.mjs
   production:
     if: github.event_name == 'workflow_dispatch'
     needs: validate
