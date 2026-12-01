@@ -125,7 +125,10 @@ CREATE POLICY "print_events_authorized_operator_only" ON public.print_fulfillmen
     AND EXISTS(SELECT 1 FROM public.print_quote_acceptances qa WHERE qa.request_id=request_id)
     AND (
       event_key IN ('artwork_reviewed','issue_opened')
-      OR (event_key='payment_verified' AND evidence_ref <> 'pending')
+      OR (event_key='payment_verified' AND evidence_ref <> 'pending' AND EXISTS(
+        SELECT 1 FROM public.print_service_operators po
+        WHERE po.user_id=(select auth.uid()) AND po.active AND po.role='manager'
+      ))
       OR (event_key='vendor_ordered' AND EXISTS(SELECT 1 FROM public.print_fulfillment_events e WHERE e.request_id=request_id AND e.event_key='payment_verified'))
       OR (event_key='production_started' AND EXISTS(SELECT 1 FROM public.print_fulfillment_events e WHERE e.request_id=request_id AND e.event_key='vendor_ordered'))
       OR (event_key='shipped' AND EXISTS(SELECT 1 FROM public.print_fulfillment_events e WHERE e.request_id=request_id AND e.event_key='production_started'))
