@@ -1,0 +1,12 @@
+{
+  "name": "ekodi-office-native-smoke",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@rhwp/core": "0.9.1"
+  }
+}
