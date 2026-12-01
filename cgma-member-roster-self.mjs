@@ -19,7 +19,8 @@ export function createRosterSelfService(deps){
       if(!who)return response({status:'identity_required'},401);
       const record=await deps.store.find(who.person_id);
       if(!record)return response({status:'verification_required'});
-      if(record.state!=='approved')return response({status:'review_pending'});
+      if(record.state==='pending')return response({status:'review_pending'});
+      if(record.state!=='approved')return response({status:'verification_required'});
       if(record.person_id!==who.person_id||record.tenant!=='cheonggye'||!record.reviewer_id||!record.store_id)return response({status:'verification_required'});
       const match=await candidate(await deps.rows(),record.proof);
       if(!match||match.no!==record.roster_no||!await deps.storeAllowed(record.store_id,match))return response({status:'verification_required'});
@@ -47,13 +48,13 @@ export function createRosterSelfService(deps){
       const who=await person(request);
       if(!who)return response({status:'identity_required'},401);
       if(!await deps.authorizeReviewer(request,who))return response({status:'forbidden'},403);
-      if(!validId(input?.personId)||!validId(input?.storeId)||typeof input?.version!=='string'||input.personId===who.person_id)return response({status:'invalid_input'},400);
+      if(!validId(input?.personId)||!validId(input?.storeId)||typeof input?.version!=='string'||!['in_person','registered_contact'].includes(input?.reviewMethod)||input.personId===who.person_id)return response({status:'invalid_input'},400);
       const record=await deps.store.find(input.personId);
       if(!record||record.person_id!==input.personId||record.tenant!=='cheonggye'||record.state!=='pending'||record.version!==input.version)return response({status:'conflict'},409);
       const match=await candidate(await deps.rows(),record.proof);
       if(!match||!await deps.storeAllowed(input.storeId,match))return response({status:'review_required'},409);
       // Atomic compare-and-set and a unique active proof constraint are mandatory.
-      const ok=await deps.store.approve({personId:input.personId,version:record.version,proof:record.proof,rosterNo:match.no,storeId:input.storeId,reviewerId:who.auth_user_id});
+      const ok=await deps.store.approve({personId:input.personId,version:record.version,proof:record.proof,rosterNo:match.no,storeId:input.storeId,reviewerId:who.auth_user_id,reviewMethod:input.reviewMethod});
       return ok?response({status:'confirmed'}):response({status:'conflict'},409);
     }catch{return unavailable();}
   }
