@@ -1,0 +1,59 @@
+name: Verify Homepage Owner Design UI
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'homepage-design-client.js'
+      - 'homepage-design-catalog.js'
+      - 'ekodibiz-homepage-service-page.js'
+      - 'scripts/verify-homepage-owner-design-ui.mjs'
+      - 'scripts/lib/homepage-owner-ui-fixtures.mjs'
+      - '.github/workflows/verify-homepage-owner-design-ui.yml'
+  pull_request:
+    paths:
+      - 'homepage-design-client.js'
+      - 'homepage-design-catalog.js'
+      - 'scripts/verify-homepage-owner-design-ui.mjs'
+      - 'scripts/lib/homepage-owner-ui-fixtures.mjs'
+      - 'test/homepage-owner-design-ui.test.mjs'
+      - '.github/workflows/verify-homepage-owner-design-ui.yml'
+permissions:
+  contents: read
+concurrency:
+  group: homepage-owner-ui-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+jobs:
+  owner-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ekodi-native-chromium-${{ runner.os }}-${{ runner.arch }}-playwright-1.55.1-v1
+      - name: Install EKODI-owned isolated Chromium runtime
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false playwright@1.55.1
+          for attempt in 1 2; do
+            if npx playwright install --with-deps chromium; then break; fi
+            if [ "$attempt" = 2 ]; then exit 1; fi
+            sleep 5
+          done
+      - name: Verify owner controls with isolated fixtures and zero live writes
+        env:
+          EKODI_HOMEPAGE_OWNER_SOURCE: ${{ github.event_name == 'pull_request' && 'repo' || 'production' }}
+        run: node scripts/verify-homepage-owner-design-ui.mjs
+      - name: Retain scope-labeled UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: homepage-owner-design-ui-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/homepage-owner-design-ui
+          if-no-files-found: warn
+          retention-days: 7
