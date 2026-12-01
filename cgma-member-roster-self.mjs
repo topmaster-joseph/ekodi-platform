@@ -22,7 +22,7 @@ export function createRosterSelfService(deps){
       if(record.state!=='approved')return response({status:'review_pending'});
       if(record.person_id!==who.person_id||record.tenant!=='cheonggye'||!record.reviewer_id||!record.store_id)return response({status:'verification_required'});
       const match=await candidate(await deps.rows(),record.proof);
-      if(!match||match.no!==record.roster_no||!await deps.storeAllowed(record.store_id))return response({status:'verification_required'});
+      if(!match||match.no!==record.roster_no||!await deps.storeAllowed(record.store_id,match))return response({status:'verification_required'});
       return response({status:'confirmed',profile:{storeId:record.store_id,store:match.store,name:match.name,phone:match.phone}});
     }catch{return unavailable();}
   }
@@ -49,9 +49,9 @@ export function createRosterSelfService(deps){
       if(!await deps.authorizeReviewer(request,who))return response({status:'forbidden'},403);
       if(!validId(input?.personId)||!validId(input?.storeId)||typeof input?.version!=='string'||input.personId===who.person_id)return response({status:'invalid_input'},400);
       const record=await deps.store.find(input.personId);
-      if(!record||record.tenant!=='cheonggye'||record.state!=='pending'||record.version!==input.version)return response({status:'conflict'},409);
+      if(!record||record.person_id!==input.personId||record.tenant!=='cheonggye'||record.state!=='pending'||record.version!==input.version)return response({status:'conflict'},409);
       const match=await candidate(await deps.rows(),record.proof);
-      if(!match||!await deps.storeAllowed(input.storeId))return response({status:'review_required'},409);
+      if(!match||!await deps.storeAllowed(input.storeId,match))return response({status:'review_required'},409);
       // Atomic compare-and-set and a unique active proof constraint are mandatory.
       const ok=await deps.store.approve({personId:input.personId,version:record.version,proof:record.proof,rosterNo:match.no,storeId:input.storeId,reviewerId:who.auth_user_id});
       return ok?response({status:'confirmed'}):response({status:'conflict'},409);
