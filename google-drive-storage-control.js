@@ -428,13 +428,21 @@ async function createCheonggyeRosterSelfService(request, env) {
     },
     storeAllowed:async(id,row)=>{
       if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return false;
-      const params=new URLSearchParams({select:'id,tenant_id,name',id:'eq.'+id,tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',limit:'2'});
+      const params=new URLSearchParams({select:'id,tenant_id,name,is_published',is_published:'eq.true',id:'eq.'+id,tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',limit:'2'});
       const stores=await cheonggyeSupabaseJson('/rest/v1/stores?'+params,token,env);
-      return Array.isArray(stores)&&stores.length===1&&stores[0].id===id&&stores[0].tenant_id==='c1b26bcc-05f8-4392-b665-ec5c44008e91'&&normalizeText(stores[0].name)===row.store;
+      return Array.isArray(stores)&&stores.length===1&&stores[0].id===id&&stores[0].is_published===true&&stores[0].tenant_id==='c1b26bcc-05f8-4392-b665-ec5c44008e91'&&normalizeText(stores[0].name)===row.store;
     },
-    // Do not inherit the legacy tenant-admin/platform-admin fallback for approvals.
-    // The separately tracked local officer authority must be verified first (#10603).
-    authorizeReviewer:async()=>false
+    resolveStore:async(row)=>{
+      const params=new URLSearchParams({select:'id,name',tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',is_published:'eq.true',limit:'1000'});
+      const stores=await cheonggyeSupabaseJson('/rest/v1/stores?'+params,token,env);
+      if(!Array.isArray(stores)||stores.length>=1000)return null;
+      const matches=stores.filter(x=>normalizeText(x.name)===row.store);
+      return matches.length===1?matches[0].id:null;
+    },
+    // No legacy admin, global admin or canonical-person fallback. Specific current-office
+    // login binding must be independently approved and active in the authoritative DB.
+    authorizeReviewer:async()=>env.CGMA_ROSTER_REVIEW_ENABLED==='true'&&await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_roster_review_authority',token,env,{method:'POST',body:'{}'})===true,
+    targetActive:async(user,person)=>await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_roster_review_target',token,env,{method:'POST',body:JSON.stringify({p_user:user,p_person:person})})===true
   });
 }
 
@@ -641,7 +649,7 @@ async function autoActivatePrimary(env,id){
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(BASE)) return null;
-  if (url.pathname === ROSTER_SELF_PATH) {
+  if (url.pathname === ROSTER_SELF_PATH || url.pathname === ROSTER_SELF_PATH+'/review') {
     return handleRosterSelfHttp(request,{
       enabled:env.CGMA_ROSTER_SELF_ENABLED==='true',
       serviceFactory:()=>createCheonggyeRosterSelfService(request,env)
