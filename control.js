@@ -56,7 +56,7 @@
     const s=ensureSession(text);s.messages=s.messages||[];s.messages.push({role,text:String(text||'').slice(0,12000),at:now(),...extra});s.updatedAt=now();if(extra.status)s.status=extra.status;
     state.sessions=[s,...state.sessions.filter(x=>x.id!==s.id)].slice(0,24);saveHistory();renderRecent();renderMessages({scrollToEnd:true});
   }
-  function setView(view){state.view=view;$$('[data-view]').forEach(n=>n.classList.toggle('active',n.dataset.view===view));$$('[data-view-panel]').forEach(n=>n.classList.toggle('active',n.dataset.viewPanel===view));if(view!=='chat')renderPanels();if(view==='github')void refreshGitHubOperations();if(view==='agents')void refreshSiteAiFleet();closeRail()}
+  function setView(view){state.view=view;$$('[data-view]').forEach(n=>n.classList.toggle('active',n.dataset.view===view));$$('[data-view-panel]').forEach(n=>n.classList.toggle('active',n.dataset.viewPanel===view));if(view!=='chat')renderPanels();if(view==='github')void refreshGitHubOperations();if(view==='agents')void refreshSiteAiFleet();if(view==='agents')void refreshSiteAiDesk();closeRail()}
   function renderRecent(){const root=$('#recentTasks');const items=state.sessions.slice(0,14);root.innerHTML=items.length?items.map(s=>'<button type="button" class="recent-item" data-session="'+esc(s.id)+'">'+esc(s.title||'새 작업')+'</button>').join(''):'<div class="section-title">아직 작업이 없습니다.</div>';root.querySelectorAll('[data-session]').forEach(b=>b.onclick=()=>{state.activeId=b.dataset.session;setView('chat');renderMessages({scrollToEnd:true})})}
   function renderMessages({scrollToEnd=false}={}){const s=state.sessions.find(x=>x.id===state.activeId);const messages=s?.messages||[];$('#emptyState').hidden=messages.length>0;$('#messages').innerHTML=messages.map(m=>{
     const meta=[m.provider,m.target,m.status&&statusLabel(m.status)].filter(Boolean).join(' · ');
@@ -333,6 +333,55 @@
     }
   }
 
+  // Site AI Desk: central oversight of independent site AIs. Data is rendered
+  // with textContent only; the pause switch is a same-origin super-admin PUT.
+  const SITE_AI_DESK_STATUS={proposed:'승인대기',applied:'적용',rejected:'취소',rolled_back:'되돌림',escalated:'중앙협업',expired:'만료',failed:'실패'};
+  async function refreshSiteAiDesk(){
+    const summary=$('#siteAiDeskSummary'),root=$('#siteAiDeskCards');
+    if(!summary||!root)return;
+    summary.textContent='사이트 AI 데스크를 확인하는 중입니다.';
+    root.replaceChildren();
+    try{
+      const data=await api('/api/control/ai/v8/site-ai/desk');
+      if(data?.ok!==true||!Array.isArray(data.sites))throw new Error('사이트 AI 데스크 계약 불일치');
+      summary.textContent=data.available
+        ?('최근 30일 활동 사이트 '+data.sites.length+'곳 · 중앙 협업 요청 '+(data.escalations||[]).length+'건 · 전체 '+(data.globalEnabled?'가동':'일시정지'))
+        :'사이트 AI 원장을 확인할 수 없습니다.';
+      for(const site of data.sites.slice(0,100)){
+        const article=document.createElement('article');article.className='card';
+        const head=document.createElement('div');head.className='card-head';
+        const title=document.createElement('strong');title.textContent=String(site.siteKey||'사이트');
+        const badge=document.createElement('span');badge.className='badge';badge.textContent=site.enabled?'사이트 AI 가동':'일시정지';
+        head.append(title,badge);article.append(head);
+        const desc=document.createElement('p');
+        const counts=Object.entries(site.counts||{}).map(([k,v])=>(SITE_AI_DESK_STATUS[k]||k)+' '+v).join(' · ');
+        desc.textContent=(counts||'최근 활동 없음')+(site.lastActivityAt?' · 최근 '+new Date(site.lastActivityAt).toLocaleString('ko-KR'):'')+(site.reason?' · '+site.reason:'');
+        article.append(desc);
+        const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary';
+        toggle.textContent=site.enabled?'일시 정지':'다시 가동';
+        toggle.addEventListener('click',async()=>{
+          const reason=site.enabled?(prompt('일시 정지 사유(사이트 관리자에게 표시)','중앙 점검 중')||'중앙 점검 중'):'';
+          toggle.disabled=true;
+          try{await api('/api/control/ai/v8/site-ai/desk/policy',{method:'PUT',body:JSON.stringify({siteKey:site.siteKey,enabled:!site.enabled,reason})});toast('사이트 AI 정책을 저장했습니다.');await refreshSiteAiDesk()}
+          catch(error){toast(error.message||'저장 실패');toggle.disabled=false}
+        });
+        article.append(toggle);root.append(article);
+      }
+      for(const item of (data.escalations||[]).slice(0,20)){
+        const article=document.createElement('article');article.className='card';
+        const head=document.createElement('div');head.className='card-head';
+        const title=document.createElement('strong');title.textContent=String(item.summary||'중앙 협업 요청');
+        const badge=document.createElement('span');badge.className='badge';badge.textContent='중앙 협업';
+        head.append(title,badge);article.append(head);
+        const desc=document.createElement('p');desc.textContent=String(item.siteKey||'')+' · '+(item.taskId||'원장 미기록')+' · '+new Date(item.createdAt).toLocaleString('ko-KR');
+        article.append(desc);root.append(article);
+      }
+    }catch(error){
+      summary.textContent=error?.auth?'최고관리자 재로그인 필요':'사이트 AI 데스크를 확인할 수 없습니다.';
+      root.replaceChildren();
+    }
+  }
+
   // GitHub observations are read-only and require the existing super-admin
   // authorization; no GitHub token is used by this browser UI.
   async function refreshGitHubOperations(){
@@ -497,6 +546,7 @@
     $$('[data-prompt]').forEach(b=>b.onclick=()=>{$('#commandInput').value=b.dataset.prompt;resizeInput();$('#commandInput').focus({preventScroll:true})});
     $$('[data-refresh]').forEach(b=>b.onclick=()=>{refreshOrchestratorTasks().catch(()=>toast('오케스트레이터 상태 갱신 실패'))});
     $('#siteAiFleetRefresh').addEventListener('click',()=>void refreshSiteAiFleet());
+    $('#siteAiDeskRefresh')?.addEventListener('click',()=>void refreshSiteAiDesk());
     $('#githubOperationsRefresh').addEventListener('click',()=>void refreshGitHubOperations());
     $('#githubProbeRun').addEventListener('click',async()=>{
       const button=$('#githubProbeRun');

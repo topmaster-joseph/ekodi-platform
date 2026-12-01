@@ -30,7 +30,7 @@
     return;
   }
   $('cardHandoff').hidden = true;
-  $('editorTitle').textContent = product.name + ' 시안 작업';
+  $('editor-title').textContent = product.name + ' 시안 작업';
   $('previewTitle').textContent = product.name + ' 미리보기';
   document.title = product.name + ' 시안 · 에코디인쇄';
   $('format').innerHTML = product.formats.map((f,i) =>
@@ -119,22 +119,12 @@
     const d=info();
     if (!$('approve').checked || !$('designForm').checkValidity() || !d.headline) {
       $('designForm').reportValidity();
-      return status('정보 검토에 동의하고 필수 항목을 입력해 주세요.',true);
+      return status('시안과 규격을 확인하고 승인한 뒤 견적을 요청해 주세요.',true);
     }
-    const body=[
-      '[에코디인쇄 인쇄 견적 요청 · 주문 확정 아님]',
-      '품목: '+product.name,'규격: '+d.label,'수량: '+d.quantity,
-      '후가공: '+d.finish,'제목: '+d.headline,
-      '요청자/단체명: '+clean($('requester').value),
-      '회신 이메일: '+clean($('contactEmail').value),
-      '',
-      '검토용 SVG 또는 PDF 시안 파일을 이메일에 직접 첨부합니다.',
-      '최종 인쇄 규격, 도련, 색상 및 견적은 업체 확인 후 승인합니다.',
-      '이 이메일은 메일 앱을 열기 위한 초안이며 자동 발송되지 않습니다.'
-    ].join('\n');
-    const link='mailto:ekodibiz@gmail.com?subject='+encodeURIComponent('[에코디인쇄] '+product.name+' 견적 문의')+'&body='+encodeURIComponent(body);
-    window.location.href=link;
-    status('메일 앱에서 수신자와 첨부파일을 확인하고 직접 전송하세요. 주문·결제가 완료된 상태는 아닙니다.');
+    if (!window.EKODIPrintOrders || typeof window.EKODIPrintOrders.open!=='function')
+      return status('원스톱 주문 화면을 불러오지 못했습니다. 페이지를 새로고침해 주세요.',true);
+    window.EKODIPrintOrders.open({kind:category,format:d.label,quantity:d.quantity,design:d});
+    status('견적·제작 요청서로 이동했습니다. 최종 접수는 통합 로그인 후 명시적으로 진행됩니다.');
   }
   $('designForm').addEventListener('input',(event)=>{if(event.target.id!=='approve')changed();});
   $('designForm').addEventListener('change',(event)=>{if(event.target.id!=='approve')changed();});

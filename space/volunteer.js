@@ -8,7 +8,7 @@ if(form){
  const english=Object.freeze({
   skip:'Skip to main content',brand:'EKODI Volunteer',navActivities:'Activities',navAdmin:'Activity management',navEkodi:'EKODI',footer:'Turning goodwill into action for our neighbors.',privacyLink:'Privacy policy',
   back:'← All volunteer activities',adminLink:'Admin',eventTitle:'12th Love Briquette Delivery',
-  checking:'Checking registration status',startApplication:'Open volunteer application',formTitle:'Volunteer Application',
+  checking:'Checking registration status',activityTab:'Activity information',startApplication:'Volunteer application',formTitle:'Volunteer Application',
   guestNote:'No login required. Only essential information is collected.',
   volunteerFormTitle:'Volunteer Application',pledgeFormTitle:'Briquette Donation Pledge',
   submitVolunteer:'Submit volunteer application',submitPledge:'Submit donation pledge',
@@ -42,7 +42,7 @@ if(form){
   sourceRegistration:'Deadline extended to December 3 (11:59 PM KST). First 50 applicants; apply online, by telephone, text message or Google Form',
   sourceSupport:'Briquettes (KRW 1,300 each), boiler heating oil, KRW 500,000 (as stated in the original notice)',
   applyVolunteer:'Join as a volunteer',
-  applyDonation:'Donate briquettes',
+  applyDonation:'Donation application',
   storyLead:'Together with local churches, Mokpo International Christian School, Christian civic groups, and mission organizations, we are holding the 12th Love Briquette Delivery.',
   storyCommitment:'I donate briquettes and gladly volunteer with a joyful heart and willing hands.',
   storyExpand:'Read our faith, mission and previous year’s story',
@@ -101,6 +101,7 @@ if(form){
  const partyBox=form.querySelector('[data-volunteer-party]'),pledgeBox=form.querySelector('[data-volunteer-pledge]'),amount=form.querySelector('[data-pledge-total]');
  const btn=form.querySelector('[type=submit]'),message=form.querySelector('[data-status]'),availability=document.querySelector('[data-registration-state]');
  const applyPanel=document.querySelector('[data-apply-panel]'),donationInfo=document.querySelector('[data-volunteer-donation-info]');
+ const activityPanel=document.querySelector('[data-activity-panel]');
  const formTitle=form.querySelector('[data-v-i18n="formTitle"]');
  const modeLinks=[...document.querySelectorAll('[data-v-apply-mode]')];
  const languageButtons=[...document.querySelectorAll('[data-v-lang]')];
@@ -125,13 +126,15 @@ if(form){
   if(doesPledge&&Number(bricks.value)<1)bricks.value='10';
   // Do not erase the other mode's quantity when switching: only the visible
   // choice is submitted; inactive controls are disabled and the RPC receives 0.
-  if(donationInfo)donationInfo.hidden=!doesPledge;
+  if(donationInfo)donationInfo.hidden=selectedMode!=='pledge';
+  if(activityPanel)activityPanel.hidden=selectedMode!==null;
+  if(applyPanel)applyPanel.hidden=selectedMode===null;
   if(formTitle)formTitle.textContent=language==='en'
     ?(doesPledge?english.pledgeFormTitle:english.volunteerFormTitle)
     :(doesPledge?'연탄 후원 신청서':'봉사 참여 신청서');
   amount.textContent=fmt(Number(bricks.value)*1300)+(language==='en'?' KRW':'원');
   for(const link of modeLinks){
-   const active=selectedMode===link.dataset.vApplyMode;
+   const active=(selectedMode||'info')===link.dataset.vApplyMode;
    if(active)link.setAttribute('aria-current','true');
    else link.removeAttribute?.('aria-current');
   }
@@ -182,21 +185,21 @@ if(form){
  // One privacy-protected form is shared; the two buttons reveal only their own fields.
  // No form is submitted when a mode button is clicked.
  function selectMode(target,{updateUrl=true,scroll=false}={}){
-  if(target!=='volunteer'&&target!=='pledge')return;
-  mode.value=target;
-  selectedMode=target;
-  if(applyPanel)applyPanel.hidden=false;
+  if(!['info','volunteer','pledge'].includes(target))return;
+  if(target!=='info')mode.value=target;
+  selectedMode=target==='info'?null:target;
   if(updateUrl){
    try{
     const url=new URL(location.href);
-    url.searchParams.set('apply',target);
+    if(target==='info')url.searchParams.delete('apply');else url.searchParams.set('apply',target);
+    if(url.hash==='#volunteer-form'||url.hash==='#activity-info')url.hash='';
     history.replaceState(history.state,'',url.toString());
    }catch{}
   }
   sync();
-  if(scroll)form.scrollIntoView?.({block:'start',behavior:'smooth'});
+  if(scroll&&target!=='info')form.scrollIntoView?.({block:'start',behavior:'smooth'});
  }
- modeLinks.forEach(link=>link.addEventListener('click',()=>selectMode(link.dataset.vApplyMode)));
+ modeLinks.forEach(link=>link.addEventListener('click',event=>{event?.preventDefault();selectMode(link.dataset.vApplyMode);}));
  mode.addEventListener('change',()=>{
   // A hidden mode field is server submitted, and can only be modified through these two links.
   if(mode.value==='pledge'||mode.value==='volunteer')selectMode(mode.value,{updateUrl:false});
@@ -252,6 +255,95 @@ if(admin){
  const pledgeCount=admin.querySelector('[data-pledge-count]');
  const applicantLabel=admin.querySelector('[data-volunteer-subcount]');
  const pledgeLabel=admin.querySelector('[data-pledge-subcount]');
+ const tabs=[...(admin.querySelectorAll?.('[data-admin-tab]')||[])],panes=[...(admin.querySelectorAll?.('[data-admin-pane]')||[])];
+ const budgetConfirmed=admin.querySelector('[data-budget-confirmed]'),budgetPending=admin.querySelector('[data-budget-pending]'),budgetStatus=admin.querySelector('[data-budget-status]');
+ function selectAdminTab(key,focus=false){
+  if(!tabs.some(tab=>tab.dataset.adminTab===key))return;
+  for(const tab of tabs){const selected=tab.dataset.adminTab===key;tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;if(selected&&focus)tab.focus?.();}
+  for(const pane of panes)pane.hidden=pane.dataset.adminPane!==key;
+ }
+ for(const [i,tab] of tabs.entries()){
+  tab.addEventListener('click',()=>selectAdminTab(tab.dataset.adminTab));
+  tab.addEventListener('keydown',event=>{
+   const index=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
+   if(index>=0){event.preventDefault();selectAdminTab(tabs[index].dataset.adminTab,true);}
+  });
+ }
+ function clearBudget(){
+  if(budgetConfirmed)budgetConfirmed.textContent='—';
+  if(budgetPending)budgetPending.textContent='—';
+  if(budgetStatus)budgetStatus.textContent='후원 원장 확인 전입니다.';
+ }
+ function renderBudget(pledges){
+  if(!budgetConfirmed||!budgetPending||!budgetStatus)return;
+  clearBudget();
+  const seen=new Set();let confirmed=0,pending=0;
+  for(const p of pledges){
+   if(!p||!['confirmed','pending','cancelled'].includes(p.status)||typeof p.id!=='string'||!p.id||seen.has(p.id)){budgetStatus.textContent='후원 원장의 중복 또는 상태 오류로 집계를 보류합니다.';return;}
+   seen.add(p.id);
+   if(p.status==='cancelled')continue;
+   const amount=Number(p.amount_krw);
+   if(!Number.isSafeInteger(amount)||amount<1||(p.status==='confirmed'&&!Number.isFinite(Date.parse(p.confirmed_at||'')))){budgetStatus.textContent='후원 원장의 금액 또는 입금 확인 정보가 유효하지 않아 집계를 보류합니다.';return;}
+   if(p.status==='confirmed')confirmed+=amount;else pending+=amount;
+   if(!Number.isSafeInteger(confirmed)||!Number.isSafeInteger(pending)){budgetStatus.textContent='후원 금액 범위 오류로 집계를 보류합니다.';return;}
+  }
+  budgetConfirmed.textContent=fmt(confirmed)+'원';
+  budgetPending.textContent=fmt(pending)+'원';
+  budgetStatus.textContent='현재 행사 후원 원장 기준 · 취소 약정 및 미입금 금액은 입금 확인 후원금에 포함하지 않습니다.';
+ }
+ const controls=admin.querySelector('[data-finance-controls]'),financeForm=admin.querySelector('[data-finance-form]'),planForm=admin.querySelector('[data-finance-plan]');
+ const financeNotice=admin.querySelector('[data-finance-notice]'),financeMessage=admin.querySelector('[data-finance-message]');
+ let ledger=null,editing=null,requestId=null,busy=false;
+ const incomeCategories=new Set(['other_income','opening_funds']);
+ const categoryNames={other_income:'기타 수입',opening_funds:'이월·지원금',briquettes:'연탄 구입',heating_oil:'난방유',transport:'운송비',supplies:'물품비',other_expense:'기타 지출'};
+ function filteredEntries(){const from=admin.querySelector('[data-finance-from]')?.value||'',to=admin.querySelector('[data-finance-to]')?.value||'';return (ledger?.entries||[]).filter(e=>(!from||e.date>=from)&&(!to||e.date<=to));}
+ function resetEntry(){editing=null;requestId=null;financeForm?.reset();if(financeForm)financeForm.elements.date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());}
+ function renderEntries(){
+  const target=admin.querySelector('[data-finance-rows]');if(!target)return;target.replaceChildren();
+  for(const e of filteredEntries()){
+   const tr=document.createElement('tr');
+   cell(tr,e.date);cell(tr,categoryNames[e.category]||e.category);cell(tr,e.description);cell(tr,fmt(e.amount)+'원');cell(tr,e.evidence||'—');
+   const td=document.createElement('td');
+   if(e.cancelled)td.textContent='취소됨';else{
+    const edit=document.createElement('button');edit.type='button';edit.className='outline';edit.textContent='수정';
+    edit.addEventListener('click',()=>{editing=e;requestId=null;for(const k of ['date','category','amount','description','evidence'])financeForm.elements[k].value=e[k]??'';financeForm.scrollIntoView?.({block:'nearest'});});
+    const cancel=document.createElement('button');cancel.type='button';cancel.className='outline';cancel.textContent='취소';
+    cancel.addEventListener('click',()=>{if(window.confirm('거래를 취소하시겠습니까? 이력은 보존됩니다.'))financeCommand('cancel',{id:e.id,revision:e.revision});});
+    td.append(edit,cancel);
+   }tr.append(td);target.append(tr);
+  }
+  if(!target.children.length)empty(target,'등록된 수입·지출 내역이 없습니다.',6);
+ }
+ function clearFinance(){ledger=null;if(controls)controls.hidden=true;for(const k of ['income','expense','balance']){const n=admin.querySelector('[data-finance-'+k+']');if(n)n.textContent='미확인';}if(financeNotice)financeNotice.hidden=false;}
+ function renderFinance(d){if(!d.configured){clearFinance();return;}ledger=d;
+  for(const k of ['income','expense','balance'])admin.querySelector('[data-finance-'+k+']').textContent=fmt(d[k])+'원';
+  if(budgetConfirmed)budgetConfirmed.textContent=fmt(d.confirmed)+'원';if(budgetPending)budgetPending.textContent=fmt(d.pending)+'원';
+  planForm.elements.income.value=d.plannedIncome;planForm.elements.expense.value=d.plannedExpense;
+  financeNotice.hidden=true;controls.hidden=false;renderEntries();
+ }
+ async function financeCommand(action,payload={}){
+  if(!controls||busy)return;busy=true;for(const b of controls.querySelectorAll('button'))b.disabled=true;
+  try{const d=await call('finance',action,{payload});renderFinance(d);if(action!=='list'&&d.configured){financeMessage.textContent='저장 및 서버 재집계 완료';if(action!=='plan')resetEntry();}}
+  catch(e){clearFinance();if(financeNotice)financeNotice.textContent='회계 원장을 확인할 수 없습니다. 저장 결과 확인 후 다시 시도해 주세요.';status.textContent=e.message;}
+  finally{busy=false;for(const b of controls.querySelectorAll('button'))b.disabled=false;}
+ }
+ if(controls){
+  resetEntry();
+  financeForm.addEventListener('submit',event=>{event.preventDefault();const f=financeForm.elements;const category=f.category.value;
+   const payload={date:f.date.value,category,type:incomeCategories.has(category)?'income':'expense',amount:Number(f.amount.value),description:f.description.value,evidence:f.evidence.value};
+   if(editing){payload.id=editing.id;payload.revision=editing.revision;financeCommand('edit',payload);}
+   else{requestId=requestId||crypto.randomUUID();payload.requestId=requestId;financeCommand('add',payload);}
+  });
+  planForm.addEventListener('submit',event=>{event.preventDefault();financeCommand('plan',{income:Number(planForm.elements.income.value),expense:Number(planForm.elements.expense.value)});});
+  admin.querySelector('[data-finance-reset]').addEventListener('click',resetEntry);
+  for(const k of ['from','to'])admin.querySelector('[data-finance-'+k+']').addEventListener('change',renderEntries);
+  admin.querySelector('[data-finance-export]').addEventListener('click',()=>{
+   if(!ledger)return;
+   const safe=v=>{let s=String(v??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+   const rows=[['행사 전체 정산','금액'],['예상 수입',ledger.plannedIncome],['예상 지출',ledger.plannedExpense],['입금 확인 후원금',ledger.confirmed],['미입금 약정(수입 제외)',ledger.pending],['총수입',ledger.income],['총지출',ledger.expense],['잔액',ledger.balance],[],['선택 기간 수기 거래','분류','내용','금액','증빙','상태'],...filteredEntries().map(e=>[e.date,categoryNames[e.category],e.description,e.amount,e.evidence,e.cancelled?'취소':'유효'])];
+   const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(row=>row.map(safe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='2026-coal-delivery-settlement.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+ }
  const accessToken=()=>{
   const fromMission=window.EKODIMissionAuth?.getToken?.()||window.EKODI_MY_AUTH?.getAccessToken?.()||'';
   if(fromMission)return fromMission;
@@ -305,7 +397,7 @@ if(admin){
  const refresh=async()=>{
   if(refreshing)return;
   refreshing=true;
-  wrap.hidden=true;login.hidden=true;
+  wrap.hidden=true;login.hidden=true;clearBudget();clearFinance();
   status.textContent='봉사 신청자와 후원 현황을 확인하고 있습니다.';
   try{
    // Fetch the canonical Activity/Person registration ledger and the independent pledge ledger.
@@ -316,6 +408,7 @@ if(admin){
    ]);
    const applicants=Array.isArray(registration.participants)?registration.participants:[];
    const pledges=Array.isArray(donation.pledges)?donation.pledges:[];
+   if(Array.isArray(donation.pledges))renderBudget(pledges);
    applicantRows.replaceChildren();pledgeRows.replaceChildren();
    for(const a of applicants){
     const tr=document.createElement('tr');
@@ -356,6 +449,7 @@ if(admin){
    pledgeLabel.textContent=fmt(pledges.length)+'건';
    status.textContent='봉사 신청자 '+fmt(applicants.length)+'건 · 후원 약정 '+fmt(pledges.length)+'건';
    login.hidden=true;wrap.hidden=false;
+   if(controls)await financeCommand('list');
   }catch(error){
    wrap.hidden=true;
    login.hidden=!(error.code==='login_required');

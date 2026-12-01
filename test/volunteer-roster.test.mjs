@@ -32,6 +32,11 @@ test('operator page prominently separates applicants and donors without exposing
  assert.match(html,/data-volunteer-rows/);
  assert.match(html,/data-pledge-rows/);
  assert.match(html,/data-admin-table hidden/);
+ assert.match(html,/data-admin-tab="budget"/);
+ assert.match(html,/data-admin-pane="budget"[^>]* hidden/);
+ assert.match(html,/정산 잔액<\/small><strong data-finance-balance>미확인/);
+ assert.match(html,/data-finance-controls hidden/);
+ assert.match(html,/행사 전용 공통 회계 원장이 아직 연결되지 않았습니다/);
  assert.match(html,/data-admin-login[^>]+ hidden/);
  const css=await readFile(new URL('../space/volunteer.css',import.meta.url),'utf8');
  assert.match(css,/\[hidden\]\{display:none!important\}/);
@@ -126,9 +131,12 @@ test('admin script renders applicant and donor counts separately, and hides data
   '[data-volunteer-rows]':makeElement(),'[data-pledge-rows]':makeElement(),
   '[data-volunteer-count]':makeElement(),'[data-people-count]':makeElement(),'[data-pledge-count]':makeElement(),
   '[data-volunteer-subcount]':makeElement(),'[data-pledge-subcount]':makeElement(),
-  '[data-admin-refresh]':makeElement()
+  '[data-admin-refresh]':makeElement(),
+  '[data-budget-confirmed]':makeElement(),'[data-budget-pending]':makeElement(),'[data-budget-status]':makeElement()
  };
- const admin={querySelector:s=>nodes[s]};
+ const tabs=['applicants','pledges','budget'].map(key=>({...makeElement(),dataset:{adminTab:key}}));
+ const panes=['applicants','pledges','budget'].map(key=>({...makeElement(),dataset:{adminPane:key},hidden:key!=='applicants'}));
+ const admin={querySelector:s=>nodes[s],querySelectorAll:s=>s==='[data-admin-tab]'?tabs:s==='[data-admin-pane]'?panes:[]};
  const element=tag=>({...makeElement(),tagName:tag,colSpan:0});
  const requests=[];
  const mock={
@@ -147,7 +155,7 @@ test('admin script renders applicant and donor counts separately, and hides data
        {name:'Test Person A',phone:'010-1111-2222',party_size:1,status:'applied',submitted_at:'2026-11-26T00:12:00Z'},
        {name:'Test Person B',phone:'010-3333-4444',party_size:1,status:'applied',submitted_at:'2026-11-25T23:46:00Z'}
       ]}
-     :{ok:true,pledges:[]}
+     :{ok:true,pledges:[{id:'p1',status:'confirmed',amount_krw:13000,confirmed_at:'2026-11-30T01:00:00Z'},{id:'p2',status:'pending',amount_krw:26000},{id:'p3',status:'cancelled',amount_krw:39000}]}
    };
   }
  };
@@ -156,10 +164,40 @@ test('admin script renders applicant and donor counts separately, and hides data
  assert.equal(requests.length,2);
  assert.equal(nodes['[data-volunteer-count]'].textContent,'2');
  assert.equal(nodes['[data-people-count]'].textContent,'2');
- assert.equal(nodes['[data-pledge-count]'].textContent,'0');
+ assert.equal(nodes['[data-pledge-count]'].textContent,'3');
+ assert.equal(nodes['[data-budget-confirmed]'].textContent,'13,000원');
+ assert.equal(nodes['[data-budget-pending]'].textContent,'26,000원');
+ tabs[2].listeners.click();
+ assert.deepEqual(panes.map(p=>p.hidden),[true,true,false]);
+ assert.equal(tabs[2].attributes['aria-selected'],'true');
+ tabs[0].listeners.click();
+ assert.deepEqual(panes.map(p=>p.hidden),[false,true,true]);
  assert.equal(nodes['[data-volunteer-rows]'].children.length,2);
- assert.equal(nodes['[data-pledge-rows]'].children.length,1);
+ assert.equal(nodes['[data-pledge-rows]'].children.length,3);
  assert.equal(nodes['[data-admin-table]'].hidden,false);
  assert.equal(nodes['[data-admin-login]'].hidden,true);
- assert.match(nodes['[data-admin-status]'].textContent,/봉사 신청자 2건 · 후원 약정 0건/);
+ assert.match(nodes['[data-admin-status]'].textContent,/봉사 신청자 2건 · 후원 약정 3건/);
+});
+
+test('finance endpoint rejects anonymous and cross-origin requests',async()=>{
+ const path='/volunteer/api/admin/finance';assert.equal((await route(path,request())).status,401);
+ assert.equal((await route(path,request('list',{headers:{origin:'https://untrusted.example'}}))).status,403);
+});
+
+test('finance RPC forwards only the canonical campaign and rejects backend authorization failures',async()=>{
+ const previous=globalThis.fetch;const calls=[];
+ globalThis.fetch=async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return new Response(JSON.stringify({message:'VOLUNTEER_FINANCE_FORBIDDEN'}),{status:403});};
+ try{
+  const path='/volunteer/api/admin/finance';
+  const response=await route(path,{method:'POST',headers:{origin:'https://ekodi.kr',authorization:'Bearer '+'x'.repeat(35),'content-type':'application/json'},body:JSON.stringify({action:'list',campaign:'2026-coal-delivery',workspace:'another-tenant'})});
+  assert.equal(response.status,403);assert.equal((await response.json()).entries,undefined);
+  assert.equal(calls.length,1);assert.match(calls[0].url,/volunteer_finance_command$/);
+  assert.deepEqual(calls[0].body,{p_workspace_slug:'ekodimission',p_activity_key:'261205-coal-delivery',p_action:'list',p_payload:{}});
+ }finally{globalThis.fetch=previous;}
+});
+test('production manifest asserts deployed budget controls rather than only the old roster',async()=>{
+ const manifest=JSON.parse(await readFile(new URL('../deploy/manifests/space.worker.json',import.meta.url),'utf8'));const probes=[];
+ JSON.stringify(manifest,(k,v)=>{if(v&&v.url==='https://ekodi.kr/volunteer/admin'&&Array.isArray(v.expect))probes.push(v);return v;});
+ assert.ok(probes.length);
+ for(const p of probes)for(const marker of ['data-admin-tab="budget"','data-finance-controls hidden','data-finance-form','data-finance-plan','data-finance-export'])assert.ok(p.expect.includes(marker),marker);
 });

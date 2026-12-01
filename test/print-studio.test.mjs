@@ -11,6 +11,17 @@ const build=readFileSync(new URL('scripts/build.mjs',root),'utf8');
 const routes=readFileSync(new URL('platform-route-registry.js',root),'utf8');
 const biz=readFileSync(new URL('ekodibiz/index.html',root),'utf8');
 
+test('all studio JavaScript DOM element IDs exist in the shipped HTML',()=>{
+  // A 200 HTTP response and syntactically valid JS did not catch editorTitle vs editor-title.
+  const ids=[...src.matchAll(/\$\('([^']+)'\)/g)].map(match=>match[1]);
+  assert.ok(ids.length>15,'expected to audit all editor bindings');
+  for(const id of new Set(ids)){
+    assert.ok(html.includes('id="'+id+'"'),'Missing element #'+id+' referenced by studio.js');
+  }
+  assert.ok(html.includes('id="editor-title"'));
+  assert.ok(src.includes("$('editor-title').textContent"));
+});
+
 test('EKODI Print ships a single studio and six real, non-redirect product paths',()=>{
   new vm.Script(src,{filename:'print-studio/studio.js'});
   for(const id of ['cards','banners','flyers','posters','stickers','booklets']){
@@ -26,8 +37,9 @@ test('EKODI Print ships a single studio and six real, non-redirect product paths
   assert.doesNotMatch(html,/<script>(?!<\/script>)/);
 });
 
-test('Print proofing is explicit, local-only and never claims payment or submission',()=>{
-  assert.match(src,/mailto:ekodibiz@gmail\.com/);
+test('Print proofing stays browser-local and hands off to a separate, explicitly consented order form',()=>{
+  assert.match(src,/EKODIPrintOrders\.open/);
+  assert.doesNotMatch(src,/mailto:/);
   assert.match(src,/createObjectURL/);
   assert.match(src,/window\.print\(\)/);
   assert.match(src,/requestQuote'\)\.disabled=/);
@@ -35,8 +47,9 @@ test('Print proofing is explicit, local-only and never claims payment or submiss
   assert.doesNotMatch(src,/\bfetch\s*\(/);
   assert.doesNotMatch(src,/\blocalStorage\b|\bsessionStorage\b/);
   assert.doesNotMatch(src,/\bXMLHttpRequest\b/);
-  assert.match(html,/자동 전송하지 않습니다/);
-  assert.match(html,/주문 접수·견적 확정·결제·제작·배송은 아직 자동화되어 있지 않습니다/);
+  assert.match(html,/id="printOrderForm"/);
+  assert.match(html,/견적 승인 자체는 결제나 발주가 아닙니다/);
+  assert.match(html,/id="operatorPanel" hidden/);
   assert.match(html,/id="approve"/);
   assert.match(html,/id="requestQuote" disabled/);
   assert.match(html,/id="photo".*accept="image\/jpeg,image\/png"/);
@@ -97,4 +110,18 @@ test('SVG output escapes user text and prevents SVG markup injection',()=>{
   app.node('designForm').listeners.input({target:{id:'headline'}});
   assert.doesNotMatch(app.node('previewSvg').innerHTML,/<img/);
   assert.match(app.node('previewSvg').innerHTML,/&lt;img/);
+});
+
+
+test('checked design opens a native EKODI quote, not an external mail application',()=>{
+  const app=runStudio('/print/flyers/');
+  let received=null;
+  app.context.window.EKODIPrintOrders={open:value=>{received=value}};
+  app.node('approve').checked=true;
+  app.node('approve').listeners.change();
+  app.node('requestQuote').listeners.click();
+  assert.equal(received.kind,'flyers');
+  assert.equal(received.quantity,100);
+  assert.match(received.format,/A4/);
+  assert.equal(typeof received.design.headline,'string');
 });

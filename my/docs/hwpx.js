@@ -208,8 +208,29 @@ export async function importHwpx(file,providedZip=null){
 
 function textTagRegex(){return /<((?:[A-Za-z0-9_-]+:)?t)\b([^>]*?)(\/>|>([\s\S]*?)<\/\1>)/g}
 function countTextTags(xml){let count=0;for(const _ of String(xml||'').matchAll(textTagRegex()))count+=1;return count}
-function patchTextTags(xml,edits){let index=0;return String(xml||'').replace(textTagRegex(),(full,tag,attrs,_tail)=>{const current=index++;if(!edits.has(current))return full;return `<${tag}${attrs}>${esc(edits.get(current))}</${tag}>`})}
-function editorSectionEdits(editor,section){const edits=new Map();for(const node of editor.querySelectorAll(`[data-hwpx-section="${section}"][data-hwpx-text]`)){const index=Number(node.getAttribute('data-hwpx-text'));if(Number.isInteger(index)&&index>=0&&!edits.has(index))edits.set(index,String(node.textContent||'').replace(/\u200b/g,''))}return edits}
+export function patchTextTags(xml,edits){
+  const source=String(xml||'');
+  if(/<!DOCTYPE|<!ENTITY/i.test(source))throw new Error('HWPX XML declarations are not supported');
+  const doc=xmlDocument(source);
+  if(!doc)throw new Error('HWPX XML validation unavailable');
+  const nodes=descendants(doc,'t'),matches=[...source.matchAll(textTagRegex())];
+  if(nodes.length!==matches.length||edits.size!==nodes.length)throw new Error('HWPX text mapping mismatch');
+  let index=0;
+  const result=source.replace(textTagRegex(),(full,tag,attrs,tail,inner)=>{
+    const current=index++,node=nodes[current];
+    if(!edits.has(current)||node.nodeName!==tag)throw new Error('HWPX text mapping mismatch');
+    const next=String(edits.get(current)),previous=String(node.textContent||'');
+    if(next===previous)return full;
+    if([...node.childNodes].some(child=>child.nodeType!==3)||inner?.includes('<'))throw new Error('HWPX complex text editing is not supported');
+    if(/[\u0000-\u001F\uFFFE\uFFFF]/u.test(next))throw new Error('HWPX structural text editing is not supported');
+    node.textContent=next;
+    return `<${tag}${attrs}>${esc(next)}</${tag}>`;
+  });
+  const verified=xmlDocument(result);
+  if(!verified||!doc.documentElement.isEqualNode(verified.documentElement))throw new Error('HWPX XML preservation check failed');
+  return result;
+}
+function editorSectionEdits(editor,section){const edits=new Map();for(const node of editor.querySelectorAll(`[data-hwpx-section="${section}"][data-hwpx-text]`)){const index=Number(node.getAttribute('data-hwpx-text'));if(!Number.isInteger(index)||index<0||edits.has(index))throw new Error('HWPX text mapping mismatch');edits.set(index,String(node.textContent||''))}return edits}
 
 export async function createRoundTripHwpxBlob({sourceBuffer,title,editor},providedZip=null){
   if(!sourceBuffer||!editor)throw new Error('원본 HWPX 패키지와 편집 문서가 필요합니다.');

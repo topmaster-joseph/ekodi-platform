@@ -414,6 +414,7 @@ function missionSaturdayFollowing(date,weeks){
 export function missionSaturdayLastPast(nextSaturday){
   return missionSaturdayFollowing(nextSaturday,-1);
 }
+export const MISSION_COAL_SATURDAY=Object.freeze({date:'2026-12-05',time:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달'});
 async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
   // A single, idempotent D1 statement registers every Saturday since 2024-02-03.
   // INSERT OR IGNORE preserves operator changes (cancelled/rescheduled) and prior replies.
@@ -437,6 +438,15 @@ async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
       AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
       AND status='scheduled'`)
     .bind(boardId).run();
+  // 2026-12-05 is a one-day joint Saturday: the 12th coal-delivery volunteer
+  // service: gather 09:20 at EKODI Church, move to Mokpo for the 10:00 delivery,
+  // then shared meal and devotion meeting. Only an
+  // untouched default row is converted, so operator edits are never overwritten.
+  await env.DB.prepare(`UPDATE ekodi_mission_saturday_events SET starts_at='09:20',venue=?,title=?
+    WHERE board_id=? AND meeting_date='2026-12-05' AND starts_at='11:00'
+      AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
+      AND status='scheduled'`)
+    .bind(MISSION_COAL_SATURDAY.venue,MISSION_COAL_SATURDAY.title,boardId).run();
   // Roll back the earlier mistaken weekly-17:00 auto-conversion, bounded to
   // upcoming scheduled rows with the unchanged default event metadata.
   // Explicitly customized venue, title, time and cancelled/history stay intact.
