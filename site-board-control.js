@@ -8,12 +8,14 @@ const lower=value=>clean(value,320).toLowerCase();
 const json=(data,status=200,extraHeaders={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...extraHeaders}});
 const now=()=>new Date().toISOString();
 const BOARD_MANAGE_ROLES=new Set(['owner','admin','moderator']);
-// Church announcement and event categories are official publications, not member posts.
+// Church announcement, event and congregational-meeting (공동의회 예결산·사역계획) categories
+// are official publications edited only by board managers, never member posts.
+const CHURCH_OFFICIAL_CATEGORIES=Object.freeze(['notice','schedule','assembly']);
 export function churchOfficialCategoryRequiresManager(siteId,categoryId){
-  return siteId==='ekodichurch'&&['notice','schedule'].includes(safeCategoryId(categoryId));
+  return siteId==='ekodichurch'&&CHURCH_OFFICIAL_CATEGORIES.includes(safeCategoryId(categoryId));
 }
 const MISSION_OFFICIAL_CATEGORIES=Object.freeze(['mission-notice','mission-schedule']);
-const ALL_OFFICIAL_CATEGORY_IDS=new Set(['mission-notice','mission-schedule','notice','schedule']);
+const ALL_OFFICIAL_CATEGORY_IDS=new Set(['mission-notice','mission-schedule','notice','schedule','assembly']);
 const isMissionOfficialCategory=(instance,categoryId)=>instance.site_id==='ekodimission'&&MISSION_OFFICIAL_CATEGORIES.includes(categoryId);
 const isChurchOfficialCategory=(instance,categoryId)=>churchOfficialCategoryRequiresManager(instance.site_id,categoryId);
 const isPublicOfficialCategory=(instance,categoryId)=>isMissionOfficialCategory(instance,categoryId)||isChurchOfficialCategory(instance,categoryId);
@@ -383,7 +385,7 @@ export function boardIdentityShell(route,html){
 
 export function page(route,posts,categoryId=''){
   const official=['notice','schedule','mission-notice','mission-schedule'].includes(categoryId);
-  const items=posts.length?posts.map(post=>`<article><a href="${route.basePath}/post/${post.id}"><h2>${htmlEscape(post.title)}</h2></a>${official?'':`<p>${htmlEscape(post.body).slice(0,220)}</p>`}<time>${htmlEscape(String(post.createdAt||'').slice(0,10))}</time></article>`).join(''):'<p class="empty">등록된 글이 없습니다.</p>';
+  const items=posts.length?posts.map(post=>`<article><a href="${route.basePath}/post/${post.id}"><h2>${htmlEscape(post.title)}</h2></a>${official||post.categoryId==='assembly'?'':`<p>${htmlEscape(post.body).slice(0,220)}</p>`}<time>${htmlEscape(String(post.createdAt||'').slice(0,10))}</time></article>`).join(''):'<p class="empty">등록된 글이 없습니다.</p>';
   return new Response(boardIdentityShell(route,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${['mission-notice','notice'].includes(categoryId)?'공지사항':['mission-schedule','schedule'].includes(categoryId)?'주요일정':'게시판'}</title><style>body{margin:0;background:#fff;color:#111;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}main{width:min(920px,calc(100% - 28px));margin:0 auto;padding:18px 0}header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:12px 0}h1{font-size:22px;margin:0}article{padding:15px 0;border-bottom:1px solid #e6e6e6}h2{font-size:18px;margin:0 0 7px}a{color:#111;text-decoration:none}p{white-space:pre-wrap;line-height:1.5;margin:0 0 7px}time{font-size:12px;color:#666}.empty{padding:30px 0}</style></head><body><main><header><h1>${['mission-notice','notice'].includes(categoryId)?'공지사항':['mission-schedule','schedule'].includes(categoryId)?'주요일정':'게시판'}</h1>${categoryId?`<p><a href="${route.siteId==='ekodichurch'?'/ekodichurch':'/ekodimission'}">${route.siteId==='ekodichurch'?'에코디교회':'에코디선교회'} 홈으로</a></p>`:''}</header>${items}</main></body></html>`),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-ekodi-board-id':boardId(route.siteId),'x-ekodi-board-independent':'true'}});
 }
 export function postPage(route,post){
@@ -992,7 +994,7 @@ export async function handleSiteBoardRequest(request,env){
     if(!existing)return boardJson(instance,{error:'not_found'},404);
     // Even a previous author cannot alter or delete an official Church item without the editor role.
     if(route.siteId==='ekodichurch'&&!who.manage){
-      const tagged=await env.DB.prepare("SELECT category_id FROM ekodi_board_post_categories WHERE board_id=? AND post_id=? AND category_id IN ('notice','schedule') LIMIT 1").bind(instance.board_id,id).first();
+      const tagged=await env.DB.prepare("SELECT category_id FROM ekodi_board_post_categories WHERE board_id=? AND post_id=? AND category_id IN ('notice','schedule','assembly') LIMIT 1").bind(instance.board_id,id).first();
       if(churchOfficialCategoryRequiresManager(route.siteId,tagged?.category_id))return boardJson(instance,{error:'official_category_requires_board_manager'},403);
     }
     const owns=clean(existing.author_person_id,160)===who.personId;
