@@ -96,14 +96,14 @@ test('language changes keep typed data, preserve API payload, and translate subm
   },
   window:{},location,history,URL,
   Intl,Number,String,Map,Date,JSON,
-  FormData:class {constructor(){}get(key){return fields[key]||null}},
+  FormData:class {constructor(){}get(key){return ({mode:mode.value,partySize:party.value,bricks:bricks.value}[key]??fields[key])||null}},
   fetch:async(url,options)=>{
    requests.push({url,options});
    const status=String(url).endsWith('/status');
    return {
     ok:true,json:async()=>status
      ?{ok:true,registration_open:true,applied_count:3,capacity:50,waitlist_count:1}
-     :{ok:true,receiptId:'abcdef12-1234-4abc-9012-123456789abc',participationStatus:'applied'}
+     :JSON.parse(options.body).mode==='pledge'?{ok:true,receiptId:'bcdefa34-1234-4abc-9012-123456789abc',pledgeStatus:'pending'}:{ok:true,receiptId:'abcdef12-1234-4abc-9012-123456789abc',participationStatus:'applied'}
    };
   },
   BroadcastChannel:class {postMessage(){}close(){}}
@@ -171,7 +171,14 @@ test('language changes keep typed data, preserve API payload, and translate subm
  assert.match(location.href,/apply=pledge/);
  assert.equal(party.disabled,true);
  assert.equal(bricks.disabled,false);
+ assert.equal(button.disabled,false);
+ await form.listeners.submit({preventDefault(){}});
+ const pledge=JSON.parse(requests[2].options.body);
+ assert.equal(pledge.mode,'pledge');assert.equal(pledge.partySize,0);assert.equal(pledge.bricks,10);
+ assert.match(message.textContent,/bcdefa34/);assert.equal(button.disabled,true);
+ await form.listeners.submit({preventDefault(){}});assert.equal(requests.length,3);
  volunteerAction.listeners.click();
+ assert.equal(button.disabled,true);assert.match(message.textContent,/abcdef12/);
  assert.equal(mode.value,'volunteer');
  assert.equal(party.disabled,false);
  assert.equal(bricks.disabled,true);
