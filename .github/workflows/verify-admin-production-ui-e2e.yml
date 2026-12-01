@@ -95,6 +95,12 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/verify-bbqcg-production-readonly.mjs
+      - name: Verify deployed homepage owner design controls with inert fixtures
+        if: ${{ github.event_name != 'pull_request' }}
+        shell: bash
+        env:
+          EKODI_HOMEPAGE_OWNER_SOURCE: production
+        run: node scripts/verify-homepage-owner-design-ui.mjs
       - name: Upload authenticated Admin visual evidence
         if: ${{ always() && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@v4
@@ -104,5 +110,6 @@ jobs:
             artifacts/admin-production-ui-e2e
             artifacts/admin-three-surfaces-layout
             artifacts/bbqcg-production-readonly
+            artifacts/homepage-owner-design-ui
           if-no-files-found: warn
           retention-days: 7

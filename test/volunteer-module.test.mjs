@@ -151,3 +151,17 @@ test('migration enforces RLS, tenant authorization, audit, and deadline checks',
  for(const guard of ['alter table public.volunteer_pledges enable row level security','revoke all on table public.volunteer_pledges','current_site_activity_contexts()','VOLUNTEER_DEADLINE_PASSED','VOLUNTEER_PLEDGE_ALREADY_CONFIRMED','volunteer_pledge_audit','activity_submit_participation('])assert.ok(sql.includes(guard),guard);
  assert.doesNotMatch(sql,/grant (?:select|update|insert) on table public\.volunteer_pledges to (?:anon|authenticated)/i);
 });
+
+test('character guide renders five language-neutral vector scenes with compact facts and collapsed full source',async()=>{
+ const html=await (await visit('/volunteer/activities/2026-coal-delivery')).text();
+ for(const key of ['meet','deliver','share','support','prepare'])assert.match(html,new RegExp('data-activity-scene="'+key+'"'));
+ assert.equal((html.match(/<svg class="volunteer-scene"/g)||[]).length,5);
+ assert.match(html,/data-v-i18n="compactVenue">목포 서산초 후문 버스 정류장/);
+ assert.match(html,/data-v-i18n="compactDeadline">신청 마감 12월 3일\(목\) 23:59/);
+ assert.match(html,/<details class="volunteer-story-detail volunteer-event-details">/);
+ assert.match(html,/<details class="wrap volunteer-extended-story">/);
+ assert.doesNotMatch(html,/<details class="wrap volunteer-extended-story" open/);
+ assert.match(html,/data-v-i18n="storyFaith"/);
+ const css=await readFile(new URL('../space/volunteer.css',import.meta.url),'utf8');
+ assert.match(css,/\.volunteer-scenes\{display:grid/);
+});
