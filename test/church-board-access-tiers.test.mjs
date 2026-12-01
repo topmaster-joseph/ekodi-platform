@@ -166,6 +166,10 @@ test('Church board: visitors see titles, signed-in users read, registered member
     assert.equal((await request(root+'/api/posts',{identity:'member',method:'POST',body:{title:'가짜 공지',body:'x',categoryId:'notice'}})).status,403);
     assert.equal((await request(root+'/api/posts/'+notice.data.id,{identity:'member',method:'PATCH',body:{title:'변조',body:'변조'}})).status,403);
     assert.equal((await request(root+'/api/posts/'+post.data.id,{identity:'member',method:'PATCH',body:{title:'교인 나눔(수정)',body:'은혜 나눔'}})).status,200);
+    const ownList=(await request(root+'/api/posts',{identity:'member'})).data.items;
+    assert.equal(ownList.find(x=>x.id===post.data.id).own,true);
+    assert.equal(ownList.find(x=>x.id===notice.data.id).own,undefined);
+    assert.ok(!JSON.stringify(ownList).includes('member@example.invalid'),'no author identity in list');
     assert.equal((await request(root+'/api/membership-requests',{identity:'member',method:'POST',body:{displayName:'김교인'}})).status,409);
 
     // Revoking membership removes write access again.

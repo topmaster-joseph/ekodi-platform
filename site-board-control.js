@@ -1074,8 +1074,14 @@ export async function handleSiteBoardRequest(request,env){
   if(method==='GET'&&sub==='/api/posts'){
     const categoryId=safeCategoryId(new URL(request.url).searchParams.get('category'));
     const selected=isPublicOfficialCategory(instance,categoryId)?categoryId:'';
-    const items=await listPosts(env,instance,selected);
+    let items=await listPosts(env,instance,selected);
     const visitor=route.siteId==='ekodichurch'&&!who.authenticated;
+    if(route.siteId==='ekodichurch'&&who.authenticated){
+      // Lets a member see edit/delete on their own posts without exposing any author identity.
+      const mine=await env.DB.prepare("SELECT id FROM ekodi_board_posts WHERE board_id=? AND author_person_id=? AND status='published'").bind(instance.board_id,who.personId).all();
+      const own=new Set((mine.results||[]).map(r=>Number(r.id)));
+      items=items.map(item=>own.has(item.id)?{...item,own:true}:item);
+    }
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
     // Signed-in readers receive bodies, so their copy must never be shared by a cache.
     if(route.siteId==='ekodichurch')response.headers.set('cache-control',visitor?'no-store':'private, no-store');
