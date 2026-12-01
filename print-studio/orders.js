@@ -44,6 +44,7 @@
       sessionStorage.removeItem(PENDING_KEY);
       if(!saved||Date.now()-Number(saved.at)>3600000||!PRODUCTS[saved.kind])return;
       open(saved);
+      sessionStorage.removeItem(PENDING_KEY);
       statusText(status,'로그인 전 준비했던 제작 규격을 복원했습니다. 인쇄 파일은 개인정보 보호를 위해 다시 선택해 주세요.');
     }catch{}
   }
@@ -293,7 +294,7 @@
           });
           card.append(label,button);
         }else if(accepted)card.append(el('p','견적 승인 완료 · 제작은 실제 결제 확인 후 진행','order-state'));
-        else card.append(el('p','견적 유효기간이 종료됐습니다. 운영자에게 재견적을 요청해 주세요.','order-state'));
+        else card.append(el('p','견적 유효기간이 종료됐습니다. 새 제작·견적 요청을 접수해 주세요.','order-state'));
       }
       if(milestones.length){const last=milestones[milestones.length-1];card.append(cell('제작 진행',EVENTS[last.event_key]||last.event_key));}
       if(accepted && item.fulfillment_mode==='courier')card.append(deliveryForm(item,delivery.find(x=>x.request_id===item.id)));
