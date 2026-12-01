@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { submitCgmaVerifiedRsvp } from "./cgma-verified-rsvp.mjs";
+import { submitCgmaVerifiedRsvp, readCgmaMaterials } from "./cgma-verified-rsvp.mjs";
 
 const cors={
   "Access-Control-Allow-Origin":"*",
@@ -31,8 +31,9 @@ Deno.serve(async(req)=>{
   if(!auth)return json({error:"unauthorized"},401);
   const requestUrl=new URL(req.url),path=requestUrl.pathname.replace(/^\/membership-api/,"")||"/";
   try{
-    if(path==="/cgma-assembly-2026-rsvp"){
-      const outcome=await submitCgmaVerifiedRsvp(req,{
+    if(path==="/cgma-assembly-2026-rsvp"||path==="/cgma-assembly-2026-materials"){
+      const execute=path.endsWith("-materials")?readCgmaMaterials:submitCgmaVerifiedRsvp;
+      const outcome=await execute(req,{
         enabled:Deno.env.get("CGMA_VERIFIED_RSVP_ENABLED")==="true",
         userId:auth.user.id,
         now:Date.now,
@@ -46,7 +47,8 @@ Deno.serve(async(req)=>{
           const data=await res.json().catch(()=>null);
           return data||{status:"unavailable"};
         },
-        write:async(payload:Record<string,unknown>)=>adminDb.rpc("cgma_assembly_2026_verified_rsvp",payload)
+        write:async(payload:Record<string,unknown>)=>adminDb.rpc("cgma_assembly_2026_verified_rsvp",payload),
+        read:async(payload:Record<string,unknown>)=>adminDb.rpc("cgma_assembly_materials_member",payload)
       });
       return json(outcome.data,outcome.http);
     }
