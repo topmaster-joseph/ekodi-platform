@@ -1,50 +1,54 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PRINT_PATHS,verifyPrintProduction} from '../scripts/verify-print-production.mjs';
-const pages=[...PRINT_PATHS,'/print/studio.js','/print/studio.css'];
-const html='<!doctype html><meta name="robots" content="noindex,nofollow"><div id="products"></div><div id="editor"></div><div id="cardHandoff"></div><button id="requestQuote"></button><a href="/ekodibiz/cards/">명함</a><script src="/print/studio.js"></script><link rel="stylesheet" href="/print/studio.css">';
-const js="const createObjectURL=()=>{}; const marker='mailto:ekodibiz@gmail.com'; function svgFor(){}; const id='requestQuote';";
+
+const routes=[...PRINT_PATHS,'/print/studio.js','/print/studio.css','/print/orders.js'];
+const html='<!doctype html><meta name="robots" content="noindex,nofollow"><div id="products"></div><div id="editor"></div><div id="cardHandoff"></div><button id="requestQuote"></button><a href="/ekodibiz/cards/">명함</a><script src="/print/studio.js"></script><script defer src="/print/orders.js"></script><link rel="stylesheet" href="/print/studio.css">';
+const js="const createObjectURL=()=>{};const id='requestQuote';function svgFor(){};window.EKODIPrintOrders.open({});";
+const orders="window.EKODIPrintOrders={};const print_requests=true;const print_quote_acceptances=true;const print_fulfillment_events=true;";
 const css='.products{} @media print{} @media(max-width:480px){}';
-function fixture(path){
+const goodCsp="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co";
+function fixture(path,{legacy=false,brokenCsp='',brokenAsset=false}={}){
   if(path==='/__ekodi/version')return new Response(JSON.stringify({ok:true,service:'shared-site',versionId:'test-version'}),{status:200,headers:{'content-type':'application/json'}});
-  const c=path.endsWith('.js')?js:path.endsWith('.css')?css:html;
+  const document=legacy?html.replace('<script defer src="/print/orders.js"></script>',''):html;
+  if(brokenAsset&&path==='/print/orders.js')return new Response('Missing',{status:404});
+  const content=path==='/print/studio.js'?js:path==='/print/studio.css'?css:path==='/print/orders.js'?orders:document;
   const type=path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html';
-  return new Response(c,{status:200,headers:{'content-type':type,...(type==='text/html'?{'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data: blob:",'cache-control':'no-store'}:{})}});
+  return new Response(content,{status:200,headers:{'content-type':type,...(type==='text/html'?{'content-security-policy':brokenCsp||goodCsp,'cache-control':'no-store'}:{})}});
 }
-test('canary is GET-only and covers all seven HTML paths, both assets and release receipt',async()=>{
+test('production canary reads all product paths, two editor scripts, CSS and release attestation with GET only',async()=>{
   const seen=[];
-  const r=await verifyPrintProduction({fetchImpl:(url,opts)=>{seen.push({url,opts});return fixture(new URL(url).pathname);}});
-  assert.equal(r.checked.length,9);
-  assert.equal(r.versionId,'test-version');
-  assert.deepEqual(seen.map(x=>new URL(x.url).pathname),[...pages,'/__ekodi/version']);
+  const result=await verifyPrintProduction({fetchImpl:(url,opts)=>{seen.push({url,opts});return fixture(new URL(url).pathname);}});
+  assert.equal(result.checked.length,10);
+  assert.equal(result.versionId,'test-version');
+  assert.deepEqual(seen.map(x=>new URL(x.url).pathname),[...routes.slice(0,-1),'/print/orders.js','/__ekodi/version']);
   assert.ok(seen.every(x=>x.url.startsWith('https://ekodi.kr/')&&x.opts.method==='GET'&&x.opts.redirect==='manual'));
 });
-test('Edge same-origin visit analytics is allowed but arbitrary remote connections are forbidden',async()=>{
-  const make=(csp)=>async(url)=>{
-    const path=new URL(url).pathname;
-    const base=fixture(path);
-    if(path!=='/print/')return base;
-    return new Response(await base.text(),{status:200,headers:{'content-type':'text/html','content-security-policy':csp,'cache-control':'no-store'}});
-  };
-  for(const connect of ["connect-src 'self'", "connect-src 'none'", '']){
-    const csp=["default-src 'none'","script-src 'self'","style-src 'self'",connect].filter(Boolean).join('; ');
-    const r=await verifyPrintProduction({fetchImpl:make(csp)});
-    assert.equal(r.checked.length,9);
-  }
-  const unsafe="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://unknown.example";
-  await assert.rejects(verifyPrintProduction({fetchImpl:make(unsafe)}),/unexpected outbound CSP/);
+test('a safe, already-deployed legacy static page remains testable during staged rollout',async()=>{
+  const r=await verifyPrintProduction({fetchImpl:(url)=>fixture(new URL(url).pathname,{legacy:true})});
+  assert.equal(r.checked.length,9);
 });
-test('canary rejects redirects, missing pages, wrong assets and absent release attestation',async()=>{
-  for(const bad of [
-    path=>path==='/print/'?new Response(null,{status:308,headers:{location:'/print/banners/'}}):null,
-    path=>path==='/print/cards/'?new Response('Not Found',{status:404}):null,
-    path=>path==='/print/studio.js'?new Response('fake',{status:200,headers:{'content-type':'application/javascript'}}):null,
-    path=>path==='/print/'?new Response(html,{status:200,headers:{'content-type':'text/html','content-security-policy':"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'",'cache-control':'no-store'}}):null,
-    path=>path==='/__ekodi/version'?new Response(JSON.stringify({ok:false,service:'shared-site',versionId:'unknown'}),{status:200,headers:{'content-type':'application/json'}}):null
+test('only EKODI Supabase is an approved external connect-src destination',async()=>{
+  for(const allowed of ["connect-src 'self'","connect-src 'none'",goodCsp]){
+    const csp=allowed===goodCsp?allowed:"default-src 'none'; script-src 'self'; style-src 'self'; "+allowed;
+    const result=await verifyPrintProduction({fetchImpl:url=>fixture(new URL(url).pathname,{brokenCsp:csp})});
+    assert.equal(result.checked.length,10);
+  }
+  for(const unsafe of ["connect-src https://unknown.example","connect-src 'self' https://unknown.example","script-src 'none'"]){
+    const csp="default-src 'none'; script-src 'self'; style-src 'self'; "+unsafe;
+    await assert.rejects(verifyPrintProduction({fetchImpl:url=>fixture(new URL(url).pathname,{brokenCsp:csp})}));
+  }
+});
+test('fail closed on missing or redirected pages, blocked editor scripts and false release receipt',async()=>{
+  for(const failed of [
+    path=>path==='/print/'?new Response(null,{status:307,headers:{location:'/print/flyers/'}}):null,
+    path=>path==='/print/cards/'?new Response('404',{status:404}):null,
+    path=>path==='/print/orders.js'?new Response('404',{status:404}):null,
+    path=>path==='/print/'?fixture(path,{brokenCsp:"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'"}):null,
+    path=>path==='/__ekodi/version'?new Response(JSON.stringify({ok:false,service:'shared-site',versionId:'unknown'}),{status:200}):null
   ]){
-    await assert.rejects(verifyPrintProduction({fetchImpl:(url)=>{
-      const path=new URL(url).pathname;
-      return bad(path)||fixture(path);
+    await assert.rejects(verifyPrintProduction({fetchImpl:url=>{
+      const path=new URL(url).pathname;return failed(path)||fixture(path);
     }}));
   }
 });
