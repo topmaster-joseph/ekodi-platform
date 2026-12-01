@@ -32,14 +32,14 @@ begin
   if coalesce(d->>'field','') not in ('personal','franchise','brand','food','build','service','farm','nonprofit','institution','organization','event') then return jsonb_build_object('ok',false,'error','invalid_field'); end if;
   if jsonb_typeof(d->'index') is distinct from 'number' or coalesce(d->>'index','') !~ '^[0-9]{1,3}$' then return jsonb_build_object('ok',false,'error','invalid_index'); end if;
   v_index := (d->>'index')::integer;
-  if v_index<1 or v_index>case when s.plan='S1' then 50 else 500 end then return jsonb_build_object('ok',false,'error','plan_limit'); end if;
+  if v_index<1 or v_index>(case when s.plan='S1' then 50 else 500 end) then return jsonb_build_object('ok',false,'error','plan_limit'); end if;
   if d ? 'modules' then
    if jsonb_typeof(d->'modules')<>'object' then return jsonb_build_object('ok',false,'error','invalid_modules'); end if;
    if s.plan='S1' and d->'modules'<>'{}'::jsonb then return jsonb_build_object('ok',false,'error','plan_limit'); end if;
    for pair in select key,value from jsonb_each_text(d->'modules') loop
     if not pair.key=any(roles) or pair.value !~ ('^common-'||pair.key||'-[0-9]{2}$') then return jsonb_build_object('ok',false,'error','invalid_module'); end if;
     profile := right(pair.value,2)::integer; rank := (array_position(roles,pair.key)-1)*50+profile;
-    if profile<1 or profile>50 or rank>case when s.plan='S2' then 200 else 500 end then return jsonb_build_object('ok',false,'error','plan_limit'); end if;
+    if profile<1 or profile>50 or rank>(case when s.plan='S2' then 200 else 500 end) then return jsonb_build_object('ok',false,'error','plan_limit'); end if;
    end loop;
   end if;
   if d ? 'order' then

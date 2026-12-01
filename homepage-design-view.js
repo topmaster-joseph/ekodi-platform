@@ -36,7 +36,7 @@ export function homepageDesignLibraryResponse(url,{head=false}={}){
 
 function commonLibraryResponse(url,{head=false}={}){
  const q=url.searchParams,plan=Object.hasOwn(DESIGN_ENTITLEMENTS,q.get('plan'))?q.get('plan'):'S1',r=DESIGN_ENTITLEMENTS[plan];
- const list=COMMON_DESIGN_MODULES.slice(0,r.common),page=Math.max(1,Math.min(Math.ceil(list.length/12),Number(q.get('page'))||1)),chosen=list.find(m=>m.id===q.get('module'));
+ const list=COMMON_DESIGN_MODULES.slice(0,r.common),page=Math.max(1,Math.min(Math.ceil(list.length/12),Math.floor(Number(q.get('page'))||1))),chosen=list.find(m=>m.id===q.get('module'));
  const d=resolveHomepageDesign({plan},'common-preview');
  const show=m=>renderDesignModule(m.id,{kicker:'공통 모듈 · 예시 콘텐츠',title:m.role==='hero'?'우리의 고유한 이야기':'소개와 콘텐츠',body:'제목 길이와 사진·내용에 맞추어 배치를 보정합니다.',artwork:true,items:[{title:'콘텐츠 예시',body:'실제 등록한 내용만 표시합니다.'}]},d);
  const href=p=>'/homepage/designs?library=common&plan='+plan+'&page='+p;
