@@ -71,8 +71,9 @@ try{
     await page.waitForFunction(()=>document.querySelector('[data-finance-balance]').textContent==='13,000원');
     const plan=page.locator('[data-finance-plan]');
     await plan.locator('[name="income"]').fill('50000');await plan.locator('[name="expense"]').fill('40000');
-    await plan.locator('button[type="submit"]').click();
-    await page.waitForFunction(()=>document.querySelector('[data-finance-message]').textContent.includes('완료'));
+    const savedPlan=page.waitForResponse(r=>r.url().endsWith('/volunteer/api/admin/finance')&&r.request().postDataJSON()?.action==='plan'&&r.ok());
+    await plan.locator('button[type="submit"]').click();await savedPlan;
+    await page.waitForFunction(()=>!document.querySelector('[data-finance-plan] button[type=submit]').disabled);
     assert.equal(plannedIncome,50000);assert.equal(plannedExpense,40000);
     const download=page.waitForEvent('download');await page.locator('[data-finance-export]').click();const file=await download;
     assert.match(file.suggestedFilename(),/settlement\.csv$/);
