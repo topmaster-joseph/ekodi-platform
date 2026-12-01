@@ -794,27 +794,46 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     const batchRows=canonical.map(item=>{
       const listings=(Array.isArray(item.listings)?item.listings:[]).filter(x=>x.external_item_ref&&x.provider!=='store');
       const providers=[...new Set(listings.map(x=>x.provider))];
-      const providerChecks=providers.map(provider=>{const writable=providerWriteReady(provider);return `<label class="batch-provider ${writable?'':'disabled'}"><input type="checkbox" data-batch-provider value="${esc(provider)}" ${writable?'checked':'disabled'}><span>${esc(providerLabel(provider))}${writable?'':' · 연결 필요'}</span></label>`}).join('');
-      const writable=providers.filter(providerWriteReady);
-      const disabled=writable.length?'':'disabled';
+      const providerChecks=providers.map(provider=>{const writable=providerWriteReady(provider);return `<label class="batch-provider ${writable?'':'disabled'}"><input type="checkbox" data-batch-provider value="${esc(provider)}" ${writable?'':'disabled'}><span>${esc(providerLabel(provider))}${writable?'':' · 연결 필요'}</span></label>`}).join('');
+      const disabled='disabled';
       return `<article class="batch-menu-row" data-canonical-menu-id="${esc(item.id)}"><div class="batch-menu-copy"><small>${esc(item.category||'미분류')} · 기준가 ${item.base_price==null?'확인 필요':won(item.base_price)}</small><strong>${esc(item.name)}</strong><div class="batch-provider-list">${providerChecks||'<span class="tag warn">플랫폼 매핑 필요</span>'}</div></div><div class="batch-menu-actions"><input data-batch-price type="number" min="0" step="100" value="${esc(item.base_price??'')}" aria-label="${esc(item.name)} 일괄 판매가" ${disabled}><button class="button" data-batch-menu-action="price" type="button" ${disabled}>가격변경</button><button class="button" data-batch-menu-action="available" type="button" ${disabled}>판매</button><button class="button" data-batch-menu-action="sold_out" type="button" ${disabled}>품절</button><button class="button" data-batch-menu-action="hidden" type="button" ${disabled}>숨김</button></div></article>`;
     }).join('');
     $('mainPanel').innerHTML=`${bbqQrOwnerMenuPanel()}<h2>통합 메뉴 일괄관리</h2><p class="panel-lead">기준메뉴 한 번의 변경을 선택한 배달플랫폼에 동시에 요청합니다. 실제 쓰기 권한이 확인된 플랫폼만 실행 대상으로 활성화합니다.</p>${readinessPanel}<div class="batch-menu-list">${batchRows||'<div class="empty"><strong>일괄관리할 기준메뉴가 없습니다.</strong>아래 검증 스냅샷 또는 공식 연결에서 실제 메뉴 원장을 먼저 확보해 주세요.</div>'}</div><div class="note">가격변경·판매·품절·숨김은 사람 승인 기록과 공식 쓰기 어댑터가 모두 확인된 경우에만 실행 대기열에 등록됩니다. 화면 표시만으로 외부 앱 반영을 완료로 간주하지 않습니다.</div><section class="site-lifecycle"><h2>플랫폼 원장 비교</h2><p class="panel-lead">배달앱·POS의 공식 또는 승인된 Bridge 스냅샷만 표시합니다. 직접 입력한 가상 메뉴는 사용하지 않습니다.</p>${rows?`<div class="table-wrap"><table><thead><tr><th>메뉴</th><th>분류</th><th>채널</th><th>가격</th><th>상태</th><th>옵션</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><strong>아직 가져온 메뉴가 없습니다.</strong>연결관리에서 POS 또는 배달플랫폼 Bridge가 승인·연결되면 실제 등록 메뉴와 가격이 이곳에 나타납니다.</div>'}${warning}</section>${platformImportPanel()}`;
-    document.querySelectorAll('[data-batch-menu-action]').forEach(button=>button.onclick=async()=>{
-      const row=button.closest('[data-canonical-menu-id]');
-      const action=button.dataset.batchMenuAction;
-      const providers=[...row.querySelectorAll('[data-batch-provider]:checked:not(:disabled)')].map(input=>input.value);
-      const value=action==='price'?row.querySelector('[data-batch-price]')?.value:null;
-      if(!providers.length){setState('공식 쓰기 연결 필요','warn');return}
-      if(action==='price'&&!/^\d+$/.test(String(value||''))){setState('판매가 확인 필요','warn');return}
-      const buttons=[...row.querySelectorAll('[data-batch-menu-action]')];buttons.forEach(item=>item.disabled=true);
-      try{
-        setState('통합 메뉴 변경 요청 중');
-        const result=await rpc('store_platform_menu_batch_queue',{p_slug:SLUG,p_menu_item_id:row.dataset.canonicalMenuId,p_action:action,p_value:value,p_providers:providers});
-        const waiting=Number(result.needs_connection||0),queued=Number(result.queued||0);
-        setState(waiting?`일괄요청 ${queued}건 실행대기 · ${waiting}건 연결 재확인`:`일괄요청 ${queued}건 실행대기`,waiting?'warn':'live');
-      }catch(e){$('pageCopy').textContent=e.message;setState('통합 메뉴 변경 실패','warn')}
-      finally{buttons.forEach(item=>item.disabled=!row.querySelector('[data-batch-provider]:checked:not(:disabled)'))}
+    // Require an explicit platform choice; a queued request is not an external write receipt.
+    document.querySelectorAll('[data-canonical-menu-id]').forEach(row=>{
+      const checks=[...row.querySelectorAll('[data-batch-provider]')];
+      const buttons=[...row.querySelectorAll('[data-batch-menu-action]')];
+      const price=row.querySelector('[data-batch-price]');
+      const eligible=checks.filter(input=>!input.disabled);
+      let pending=false;
+      const selected=()=>[...row.querySelectorAll('[data-batch-provider]:checked:not(:disabled)')].filter(input=>eligible.includes(input)&&providerWriteReady(input.value)).map(input=>input.value);
+      const sync=()=>{
+        checks.forEach(input=>input.disabled=pending||!eligible.includes(input)||!providerWriteReady(input.value));
+        const disabled=pending||!selected().length;
+        buttons.forEach(button=>button.disabled=disabled);
+        if(price)price.disabled=disabled;
+      };
+      checks.forEach(input=>input.addEventListener('change',sync));sync();
+      buttons.forEach(button=>button.onclick=async()=>{
+        if(pending)return;
+        const action=button.dataset.batchMenuAction;
+        const providers=selected();
+        const value=action==='price'?price?.value:null;
+        if(!providers.length){setState('공식 쓰기 연결 필요 · 변경할 플랫폼을 선택해 주세요','warn');return}
+        if(!['price','available','sold_out','hidden'].includes(action))return;
+        if(action==='price'&&!/^\d+$/.test(String(value||''))){setState('판매가 확인 필요','warn');return}
+        const name=row.querySelector('.batch-menu-copy strong')?.textContent||'선택한 메뉴';
+        const operation=({price:'가격 변경 '+won(Number(value)),available:'판매 재개',sold_out:'품절',hidden:'숨김'})[action];
+        if(!window.confirm([STORE_NAME,name,providers.map(providerLabel).join(', '),operation,'선택한 플랫폼에만 변경을 요청합니다. 외부 반영 완료는 별도로 확인해야 합니다.'].join('\n')))return;
+        pending=true;sync();
+        try{
+          setState('통합 메뉴 변경 요청 중');
+          const result=await rpc('store_platform_menu_batch_queue',{p_slug:SLUG,p_menu_item_id:row.dataset.canonicalMenuId,p_action:action,p_value:value,p_providers:providers});
+          const waiting=Number(result.needs_connection||0),queued=Number(result.queued||0);
+          setState(waiting?`일괄요청 ${queued}건 실행대기 · ${waiting}건 연결 재확인`:queued?`일괄요청 ${queued}건 실행대기`:'실행대기 등록 없음 · 메뉴 연결 확인 필요',waiting||!queued?'warn':'live');
+        }catch(e){$('pageCopy').textContent=e.message;setState('통합 메뉴 변경 실패 · 반영 여부 확인 필요','warn')}
+        finally{pending=false;sync()}
+      });
     });
     bindPlatformImport();
     bindBbqQrOwnerMenuForm();
