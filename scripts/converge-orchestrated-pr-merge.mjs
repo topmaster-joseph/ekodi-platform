@@ -371,6 +371,7 @@ const qtinOrderTouched=changedFiles.some(file=>[
   'migrations/0203_qtin_product_intros.sql',
   'migrations/0204_qtin_order_delivery.sql',
   'migrations/0205_qtin_operator_notice_outbox.sql',
+  'migrations/202611240210_qtin_order_approval.sql',
   'wrangler.qtin-order.toml',
   'wrangler.qtin-order.staging.toml',
   '.github/workflows/deploy-qtin-order.yml',
@@ -465,6 +466,11 @@ const sharedSiteTouched=changedFiles.some(file=>
   // /notifications/ is included in Shared Site dist. A static-only change must
   // trigger its receipt-bound release even if the Control API was already deployed.
   file.startsWith('notifications/')||
+  // Mail Admin is compiled into Shared Site Core; token merges require guarded release.
+  file==='mail-admin-page.js'||
+  // Print Studio is compiled into Site Core. A GITHUB_TOKEN merge skips push;
+  // explicitly dispatch the protected Shared Site release for source-only edits.
+  file.startsWith('print-studio/')||
   // AI Ops source and its shared readable-command stylesheet ship in Site Core.
   // A token-mediated protected merge does not trigger main push workflows.
   // Dispatch only the existing receipt-bound Site Core lane for these UI assets.
@@ -480,6 +486,8 @@ const sharedSiteTouched=changedFiles.some(file=>
   ['social-admin.js','social-admin.css','social-account-admin.js','social-account-admin.css','admin-service-catalog.js'].includes(file)||
   // CGMA workspace pages compiled into Site Core (/cgma/ai-education/, /cgma/motor-festival-2026/).
   ['cgma-ai-education-route.js','cgma-motor-festival-route.js','cgma-edoc-sign-route.js','cgma-edoc-admin.js','cgma-edoc-admin.css'].includes(file)||
+  // ekodi.kr/factchat (admin FactChat portal) ships inside the platform router entry worker.
+  file==='factchat-portal-route.js'||
   (file.startsWith('prototypes/cgma-')&&/\.(html|js)$/.test(file))||
   // cgmurrc booth member/admin pages are compiled into Site Core by scripts/build.mjs.
   (file.startsWith('prototypes/cgmurrc-')&&/\.(html|js)$/.test(file))||

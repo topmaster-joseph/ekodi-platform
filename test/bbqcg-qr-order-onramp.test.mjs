@@ -109,7 +109,8 @@ test('mutations are rejected; HEAD and assets preserve the same chrome and respo
   assert.match(css,/bbqcg-shared-chrome-v1/);
   assert.match(css,/@media\(max-width:560px\)/);
   assert.match(css,/@media\(max-width:820px\)/);
-  assert.match(js,/event\.preventDefault\(\)/);
+  assert.match(js,/preventDefault\(\)/);
+  assert.match(js,/qo-cart/);
   assert.doesNotMatch(js,/fetch\(|sendBeacon\(|\/api\/checkout|paymentKey/);
   assert.match(js,/toLocaleString\('ko-KR'\)/);
   const space=await readFile(new URL('../space-worker.js',import.meta.url),'utf8');

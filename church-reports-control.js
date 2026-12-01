@@ -1,3 +1,4 @@
+import { invokeAiProviderCapability } from './ai-provider-control.js';
 import { officeFileToHtml } from './church-office-import.js';
 const PREFIX = '/api/church/admin/reports';
 const VALID_STATUS = new Set(['DRAFT', 'AI_DRAFT', 'REVIEW', 'APPROVED', 'SENT']);
@@ -117,7 +118,9 @@ async function settings(env) {
 function mailConfigured(env) {
   return Boolean(clean(env.GMAIL_CLIENT_ID, 500) && clean(env.GMAIL_CLIENT_SECRET, 500) && clean(env.GMAIL_REFRESH_TOKEN, 2000));
 }
-function aiConfigured(env) { return Boolean(clean(env.OPENAI_API_KEY, 300)); }
+// AI drafting goes through the central EKODI provider router (free-first,
+// budget-guarded, logged, evaluable), never a hard-wired paid vendor.
+function aiConfigured(env) { return Boolean(env?.DB?.prepare); }
 function sourceEndpoint() { return CHURCH_PASTOR_API; }
 async function overview(request, env, sessionData) {
   const upcoming = nextReportPeriod();
@@ -296,9 +299,6 @@ function fallbackBody(report) {
     '', section('6. 기도제목', report.prayers || sourcePrayerText(snapshot)),
   ].join('\n');
 }
-function extractOutputText(data) {
-  return (data?.output || []).flatMap(item => item?.content || []).filter(part => part?.type === 'output_text').map(part => part.text || '').join('\n').trim();
-}
 function aiSourceFacts(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return {};
   return {
@@ -307,23 +307,21 @@ function aiSourceFacts(snapshot) {
     items: Array.isArray(snapshot.items) ? snapshot.items.slice(0, 120) : [],
   };
 }
-async function generateWithOpenAI(env, report) {
+async function generateWithEkodiAi(env, report) {
   if (!aiConfigured(env)) return null;
   const facts = {
     manual: { activities: report.activities, outcomes: report.outcomes, evaluation: report.evaluation, plans: report.plans, requests: report.requests, prayers: report.prayers, sourceNotes: report.sourceNotes },
     recordedSources: aiSourceFacts(report.sourceSnapshot),
   };
-  const response = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: clean(env.OPENAI_MODEL, 120) || 'gpt-5',
-      instructions: 'You draft concise Korean ministry reports for EKODI Church. Use only supplied facts. Never invent names, counts, dates, outcomes, plans, or prayer requests. recordedSources are verified historical church worship and event records. Future plans must come from manual.plans. Member contact details and pastoral-care details are excluded from the evidence by design. If evidence is missing, write 확인 필요. Keep the tone factual, pastoral, and suitable for ministry reporting.',
-      input: `보고서: ${report.title}\n활동기간 ${report.activityFrom}~${report.activityTo}\n계획기간 ${report.planFrom}~${report.planTo}\n\n자료(JSON):\n${JSON.stringify(facts)}\n\n다음 순서로 작성: 1. 지난 2개월 주요 사역 2. 참여·성과·변화 3. 감사와 평가 4. 향후 2개월 계획 5. 협조 요청 6. 기도제목.`,
-    }),
+  const result = await invokeAiProviderCapability(env, {
+    capability: 'documents',
+    system: 'You draft concise Korean ministry reports for EKODI Church. Use only supplied facts. Never invent names, counts, dates, outcomes, plans, or prayer requests. recordedSources are verified historical church worship and event records. Future plans must come from manual.plans. Member contact details and pastoral-care details are excluded from the evidence by design. If evidence is missing, write 확인 필요. Keep the tone factual, pastoral, and suitable for ministry reporting.',
+    input: `보고서: ${report.title}\n활동기간 ${report.activityFrom}~${report.activityTo}\n계획기간 ${report.planFrom}~${report.planTo}\n\n자료(JSON):\n${JSON.stringify(facts)}\n\n다음 순서로 작성: 1. 지난 2개월 주요 사역 2. 참여·성과·변화 3. 감사와 평가 4. 향후 2개월 계획 5. 협조 요청 6. 기도제목.`,
+    maxOutputTokens: 4096,
+    governance: { module: 'church-reports', purpose: 'ministry-report-draft' },
   });
-  if (!response.ok) throw new Error(`AI 생성 실패 (${response.status})`);
-  const data = await response.json(); return extractOutputText(data) || null;
+  const text = String(result?.text || '').trim();
+  return text ? { text, provider: clean(result?.provider, 80) } : null;
 }
 async function generateDraft(request, env, sessionData, id) {
   let report = await getReport(env, id, true); if (!report) return json({ error: '사역보고를 찾을 수 없습니다.' }, 404, request, env);
@@ -332,7 +330,7 @@ async function generateDraft(request, env, sessionData, id) {
   try { report = await syncSources(request, env, sessionData, id); sourceSynced = true; }
   catch (error) { console.warn('Church report source fallback', error); report = await getReport(env, id, true) || report; }
   let body; let mode = 'smart-template';
-  try { body = await generateWithOpenAI(env, report); if (body) mode = 'openai'; } catch (error) { console.warn('Church report AI fallback', error); }
+  try { const drafted = await generateWithEkodiAi(env, report); if (drafted) { body = drafted.text; mode = `ekodi-ai:${drafted.provider || 'router'}`; } } catch (error) { console.warn('Church report AI fallback', error); }
   if (!body) body = fallbackBody(report);
   const who = sessionData.userId; const now = new Date().toISOString();
   await env.DB.prepare(`UPDATE church_ministry_reports SET body_text=?, ai_mode=?, status='AI_DRAFT', send_error='', updated_at=?, updated_by=? WHERE id=?`)
@@ -417,10 +415,10 @@ function documentUrl(value) {
 }
 function documentRow(row) {
   return { id: row.id, bundle: row.bundle, bundleUrl: row.bundle_url, title: row.title, category: row.category, year: row.doc_year,
-    gdocUrl: row.gdoc_url, hwpxUrl: row.hwpx_url, note: row.note, editable: Number(row.editable || 0) > 0, sortOrder: Number(row.sort_order || 0), createdAt: row.created_at, updatedAt: row.updated_at };
+    gdocUrl: row.gdoc_url, hwpxUrl: row.hwpx_url, note: row.note, editable: Number(row.editable || 0) > 0, attachmentType: row.attachment_type || '', sortOrder: Number(row.sort_order || 0), createdAt: row.created_at, updatedAt: row.updated_at };
 }
 async function listDocuments(request, env, sessionData) {
-  const rows = await env.DB.prepare("SELECT d.*, (SELECT COUNT(*) FROM church_document_contents c WHERE c.doc_id=d.id) AS editable FROM church_documents d WHERE d.status='active' ORDER BY d.bundle DESC, d.sort_order ASC, d.created_at ASC LIMIT 300").all();
+  const rows = await env.DB.prepare("SELECT d.*, (SELECT COUNT(*) FROM church_document_contents c WHERE c.doc_id=d.id) AS editable, (SELECT a.content_type FROM church_document_attachments a WHERE a.doc_id=d.id) AS attachment_type FROM church_documents d WHERE d.status='active' ORDER BY d.bundle DESC, d.sort_order ASC, d.created_at ASC LIMIT 300").all();
   return json({ documents: (rows.results || []).map(documentRow), canWrite: roleAllowed(sessionData, WRITE_ROLES) }, 200, request, env);
 }
 async function createDocument(request, env, sessionData) {
@@ -583,6 +581,48 @@ async function downloadIssued(request, env, sessionData, id) {
   headers.set('content-security-policy', "default-src 'none'; sandbox");
   return new Response(object.body, { status: 200, headers });
 }
+// ── 문서별 첨부 원본(PDF·이미지): 전체 인쇄(PDF 묶음)에 함께 들어간다 ──
+const ATTACH_PREFIX = 'church/ekodichurch/attachments/';
+async function getAttachment(request, env, sessionData, id) {
+  const row = await env.DB.prepare('SELECT * FROM church_document_attachments WHERE doc_id=?').bind(id).first();
+  if (!row || !env.CHURCH_DOCUMENT_FILES || !String(row.file_key).startsWith(ATTACH_PREFIX)) return json({ error: '첨부 파일이 없습니다.' }, 404, request, env);
+  const object = await env.CHURCH_DOCUMENT_FILES.get(row.file_key);
+  if (!object) return json({ error: '첨부 파일을 찾을 수 없습니다.' }, 404, request, env);
+  await audit(env, sessionData.email, 'church.document.attachment.read', id, row.content_type);
+  const headers = new Headers(json({}, 200, request, env).headers);
+  headers.set('content-type', row.content_type);
+  headers.set('cache-control', 'private, no-store, max-age=0');
+  headers.set('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(row.file_name || 'attachment')}`);
+  headers.set('content-security-policy', "default-src 'none'; sandbox");
+  return new Response(object.body, { status: 200, headers });
+}
+async function putAttachment(request, env, sessionData, id) {
+  if (!env.CHURCH_DOCUMENT_FILES) return json({ error: '문서 보관소가 아직 연결되지 않았습니다.' }, 503, request, env);
+  const doc = await env.DB.prepare("SELECT id FROM church_documents WHERE id=? AND status='active'").bind(id).first();
+  if (!doc) return json({ error: '문서를 찾을 수 없습니다.' }, 404, request, env);
+  if (Number(request.headers.get('content-length') || 0) > ISSUED_MAX_BYTES + 64 * 1024) return json({ error: '파일은 10MB 이하만 올릴 수 있습니다.' }, 413, request, env);
+  let form; try { form = await request.formData(); } catch { return json({ error: '업로드 형식을 확인해 주세요.' }, 400, request, env); }
+  const file = form.get('file');
+  if (!file || typeof file.arrayBuffer !== 'function') return json({ error: '파일을 선택해 주세요.' }, 400, request, env);
+  const mime = String(file.type || '').toLowerCase();
+  if (!ISSUED_MIME.has(mime)) return json({ error: 'PDF, JPG, PNG, WEBP 파일만 올릴 수 있습니다.' }, 415, request, env);
+  if (!file.size || file.size > ISSUED_MAX_BYTES) return json({ error: '파일은 10MB 이하만 올릴 수 있습니다.' }, 413, request, env);
+  const bytes = await file.arrayBuffer();
+  if (!issuedMagicOk(bytes, mime)) return json({ error: '파일 내용이 형식과 맞지 않습니다.' }, 415, request, env);
+  const key = `${ATTACH_PREFIX}${id}/${crypto.randomUUID()}.${ISSUED_MIME.get(mime)}`;
+  const sha256 = await sha256Hex(bytes);
+  const fileName = clean(file.name, 160).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') || `attachment.${ISSUED_MIME.get(mime)}`;
+  const previous = await env.DB.prepare('SELECT file_key FROM church_document_attachments WHERE doc_id=?').bind(id).first();
+  await env.CHURCH_DOCUMENT_FILES.put(key, bytes, { httpMetadata: { contentType: mime }, customMetadata: { tenant: 'ekodichurch', kind: 'document-attachment', sha256 } });
+  const now = new Date().toISOString();
+  try {
+    await env.DB.prepare('INSERT INTO church_document_attachments (doc_id,file_key,file_name,content_type,size_bytes,sha256,uploaded_by,uploaded_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(doc_id) DO UPDATE SET file_key=excluded.file_key,file_name=excluded.file_name,content_type=excluded.content_type,size_bytes=excluded.size_bytes,sha256=excluded.sha256,uploaded_by=excluded.uploaded_by,uploaded_at=excluded.uploaded_at')
+      .bind(id, key, fileName, mime, bytes.byteLength, sha256, sessionData.email, now).run();
+  } catch (error) { await env.CHURCH_DOCUMENT_FILES.delete(key).catch(() => {}); throw error; }
+  if (previous?.file_key && String(previous.file_key).startsWith(ATTACH_PREFIX)) await env.CHURCH_DOCUMENT_FILES.delete(previous.file_key).catch(() => {});
+  await audit(env, sessionData.email, 'church.document.attachment.upload', id, `${mime} ${bytes.byteLength}`);
+  return json({ ok: true, contentType: mime, fileName }, 200, request, env);
+}
 async function archiveIssued(request, env, sessionData, id) {
   const result = await env.DB.prepare("UPDATE church_issued_documents SET status='archived', updated_at=? WHERE id=? AND status='active'").bind(new Date().toISOString(), id).run();
   if (!Number(result?.meta?.changes || 0)) return json({ error: '서류를 찾을 수 없습니다.' }, 404, request, env);
@@ -619,6 +659,13 @@ export async function handleChurchReportsRequest(request, env) {
     if (request.method !== 'POST') return json({ error: '허용되지 않은 요청입니다.' }, 405, request, env);
     if (!roleAllowed(sessionData, WRITE_ROLES)) return json({ error: '문서 등록 권한이 없습니다.' }, 403, request, env);
     return importOfficeDocument(request, env, sessionData);
+  }
+  const attachmentMatch = path.match(/^\/api\/church\/admin\/reports\/documents\/(cdoc-[A-Za-z0-9-]{1,80})\/attachment$/);
+  if (attachmentMatch) {
+    if (!roleAllowed(sessionData, DOCUMENT_READ_ROLES)) return json({ error: '문서보관 조회 권한이 없습니다.' }, 403, request, env);
+    if (request.method === 'GET') return getAttachment(request, env, sessionData, attachmentMatch[1]);
+    if (request.method === 'POST') { if (!roleAllowed(sessionData, WRITE_ROLES)) return json({ error: '첨부 등록 권한이 없습니다.' }, 403, request, env); return putAttachment(request, env, sessionData, attachmentMatch[1]); }
+    return json({ error: '허용되지 않은 요청입니다.' }, 405, request, env);
   }
   const contentMatch = path.match(/^\/api\/church\/admin\/reports\/documents\/(cdoc-[A-Za-z0-9-]{1,80})\/content$/);
   if (contentMatch) {

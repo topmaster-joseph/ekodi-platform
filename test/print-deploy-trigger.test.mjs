@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const root=new URL('../',import.meta.url);
+const workflow=readFileSync(new URL('.github/workflows/deploy-site-core.yml',root),'utf8');
+const build=readFileSync(new URL('scripts/build.mjs',root),'utf8');
+const convergence=readFileSync(new URL('scripts/converge-orchestrated-pr-merge.mjs',root),'utf8');
+const html=readFileSync(new URL('print-studio/index.html',root),'utf8');
+test('Shared Site guarded production deploy triggers on print-studio source edits',()=>{
+  const start=workflow.indexOf('  push:');
+  const end=workflow.indexOf('\npermissions:',start);
+  assert.ok(start>=0&&end>start,'guarded workflow push trigger not found');
+  const push=workflow.slice(start,end);
+  assert.match(push,/^\s+- 'print-studio\/\*\*'\s*$/m,'must watch every Print HTML/CSS/JS source file');
+  assert.match(push,/^\s+- '_headers'\s*$/m,'must track policy changes');
+  assert.match(push,/^\s+- 'scripts\/build\.mjs'\s*$/m,'must track bundling');
+  assert.match(workflow,/^name: Deploy EKODI Shared Site Core/m);
+  assert.match(build,/cp\(\x60\$\{root\}print-studio\x60,\s*\x60\$\{output\}print\x60/);
+  const touched=convergence.slice(convergence.indexOf('const sharedSiteTouched='),convergence.indexOf('// Church public Pages',convergence.indexOf('const sharedSiteTouched=')));
+  assert.match(touched,/file\.startsWith\('print-studio\/'\)/,'token-mediated merges must dispatch protected Site Core');
+  assert.match(convergence,/if\(sharedSiteTouched\)\{[\s\S]*?deploy-site-core\.yml\/dispatches/);
+  assert.match(html,/<script defer src="\/print\/studio.js"><\/script>/);
+  assert.match(html,/<link rel="stylesheet" href="\/print\/studio.css">/);
+});

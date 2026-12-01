@@ -3,10 +3,10 @@ const CAMPAIGNS=Object.freeze({
   '2026-coal-delivery':Object.freeze({
     slug:'2026-coal-delivery',workspace:'ekodimission',key:'261205-coal-delivery',
     title:'제12회 사랑의 연탄 배달',category:'연탄 나눔 · 지역 봉사',
-    date:'2026년 12월 5일(토) 오전 10시',deadline:'2026년 11월 27일(금) 낮 12시',
+    date:'2026년 12월 5일(토) 오전 10시',deadline:'2026년 12월 3일(목) 오후 11시 59분',
     venue:'목포 서산초등학교 후문 버스 정류장',capacity:50,
     unitPrice:1300,bank:'농협 351-1185-2874-13',accountHolder:'토끼와거북',
-    host:'목포국제기독학교 · 전남기독신문사 · 에코디선교회 등 지역 협력단체',
+    host:'목포국제기독학교, (사)Hearts&Hands, 에코디선교회, 믿음회, 목포크리스찬아카데미, 목포평강교회, 목포장로교회, 목포충현교회, 목포예찬교회',
     organizer:'토끼와거북',contact:'061-274-1007 / 010-6603-8877',
     summary:'이웃의 겨울을 따뜻하게 하는 연탄 배달에 함께해 주세요. 직접 봉사하거나 연탄을 후원할 수 있습니다.'
   })
@@ -15,24 +15,75 @@ export const volunteerCampaigns=CAMPAIGNS;
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeJson=(respond,value,status=200)=>respond({ok:status<400,...value},status);
 const page=(title,body,robots='index,follow')=>
-'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="'+robots+'"><link rel="stylesheet" href="/volunteer/assets/volunteer.css"><title>'+escapeHtml(title)+' | 에코디 봉사</title><meta name="description" content="에코디 봉사 · 현장 참여와 나눔을 연결하는 온라인 봉사 신청"></head><body><a class="skip" href="#main">본문으로 건너뛰기</a><header class="site-top"><a class="logo" href="/volunteer"><span class="symbol">E</span><span><strong>에코디 봉사</strong><small>EKODI VOLUNTEER</small></span></a><nav><a href="/volunteer">활동 찾기</a><a href="/volunteer/admin">활동 관리</a><a href="/">에코디</a></nav></header><main id="main">'+body+'</main><footer class="site-bottom"><strong>에코디 봉사</strong><span>나눔을 약속으로 끝내지 않고, 이웃의 삶으로 연결합니다.</span><a href="/privacy">개인정보처리방침</a></footer><script src="/volunteer/assets/volunteer.js" defer></script></body></html>';
+'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="'+robots+'"><link rel="stylesheet" href="/volunteer/assets/volunteer.css"><title>'+escapeHtml(title)+' | 에코디 봉사</title><meta name="description" content="에코디 봉사 · 현장 참여와 나눔을 연결하는 온라인 봉사 신청"></head><body><a class="skip" href="#main" data-v-i18n="skip">본문으로 건너뛰기</a><header class="site-top"><a class="logo" href="/volunteer"><span class="symbol">E</span><span><strong data-v-i18n="brand">에코디 봉사</strong><small>EKODI VOLUNTEER</small></span></a><nav><a href="/volunteer" data-v-i18n="navActivities">활동 찾기</a><a href="/volunteer/admin" data-v-i18n="navAdmin">활동 관리</a><a href="/" data-v-i18n="navEkodi">에코디</a></nav></header><main id="main">'+body+'</main><footer class="site-bottom"><strong data-v-i18n="brand">에코디 봉사</strong><span data-v-i18n="footer">나눔을 약속으로 끝내지 않고, 이웃의 삶으로 연결합니다.</span><a href="/privacy" data-v-i18n="privacyLink">개인정보처리방침</a></footer><script src="/volunteer/assets/volunteer.js" defer></script></body></html>';
+const VOLUNTEER_MAIN_IMAGE='https://d2ol7oe51mr4n9.cloudfront.net/user_3IgFYuI0BG12rOdEtYmFORAqXKR/1d0668d9-71d5-4fd7-8cbe-02a7e0a2e8a3.png';
+const COAL_MAIN_IMAGE='https://d2ol7oe51mr4n9.cloudfront.net/user_3IgFYuI0BG12rOdEtYmFORAqXKR/b92a8103-0ca0-427e-aa18-c2ba667c711c.png';
+const COAL_ORIGINAL_FLYER='https://d2ol7oe51mr4n9.cloudfront.net/user_3IgFYuI0BG12rOdEtYmFORAqXKR/0e814c8e-34ca-4768-b1c0-66c3f6a61a53.jpg';
+/* Source copy transcribed from the original 2026-12-05 12th coal-delivery flyer.
+   Keep its testimony, scripture references, history, supporters and application
+   information intact; presentation can change without rewriting the source. */
+const COAL_SOURCE=Object.freeze({
+ title:'12회 사랑의 연탄 배달',
+ timing:'2026년12월5일(토) 오전 10시, 봉사시간 인정',
+ lead:'지역교회와 목포국제기독학교, 기독시민단체, 선교단체와 함께 12회 사랑의 연탄배달을 합니다.',
+ faith:'하나님께서는 죄 없는 유일한 아들 예수님을 이 땅에 보내시고 우리의 죄를 대신하여 십자가 죽으심과 부활을 믿는 우리에게 죽음과 사망에서 구원하여 생명을 주셨습니다. 주는 것이 받는 것보다 복이 있다(행20:35), 가난한 자를 불쌍히 여기는 것은 여호와께 꾸어 드리는 것이니 그의 선행을 그에게 갚아 주시리라(잠19:17) 자기의 재물을 가난한 사람들에게 아낌없이 나누어 주었으니, 그의 의로움은 영원히 남을 것이며(시112:9) 라는 말씀대로 순종하는 삶이 복된 인생입니다.',
+ history:'작년에 55명의 초중고, 대학청년, 학부모, 목회자, 외국인 유학생들이 참석한 가운데 310만원 연탄 기부금을 모아 연탄, 난방 보일러기름, 다문화 유학생, 우크라이나 아동, 장애형제를 지원하였습니다. 금년에도 유달동 주민센터의 추천을 받아 사랑의 연탄배달과 난방 보일러 등 사랑의 나눔을 하게 되어 기쁘고 기대 됩니다.',
+ children:'연탄 한 장 친구들이 돼지 저금통과 용돈을 모아 연탄을 구입하고 추운 날씨에도 이마에 땀방울을 흘리면서 참여하는데 “삶으로 가르치는 것만이 남는다”는 말처럼 자녀들에게 살아있는 교육과 더불어 살아가는 아름다운 추억을 만들 것입니다. 건강하고 좋은 추억을 먹고 자란 우리 자녀가 건강하게 자라나며 이웃을 섬기는 멋진 친구들이 됩니다. 함께해요.',
+ registration:'신청 마감 연장: 12월 3일(목) 오후 11시 59분까지. 선착순 50명(신청서, 전화, 문자, 구글폼 신청 가능)',
+ support:'연탄(1장 1,300원), 보일러등유 오십만원',
+ commitment:'연탄 기부도 하고 기쁜 마음과 몸으로 사랑의 봉사를 신청합니다.'
+});
 function homePage(){
-  const items=Object.values(CAMPAIGNS).map(c=>'<article class="campaign"><span class="eyebrow">'+escapeHtml(c.category)+'</span><h2>'+escapeHtml(c.title)+'</h2><p>'+escapeHtml(c.summary)+'</p><dl><div><dt>봉사 일정</dt><dd>'+escapeHtml(c.date)+'</dd></div><div><dt>신청 마감</dt><dd>'+escapeHtml(c.deadline)+'</dd></div></dl><a class="cta" href="/volunteer/activities/'+encodeURIComponent(c.slug)+'">봉사·후원 신청하기</a></article>').join('');
-  return page('봉사활동','<section class="hero"><p class="eyebrow">ACT TOGETHER</p><h1>함께하는 마음이<br>이웃의 내일이 됩니다.</h1><p>자원봉사 참여부터 물품 후원까지 한곳에서 신청하고, 각 활동의 진행 현황을 확인합니다.</p></section><section class="wrap"><div class="section-title"><p class="eyebrow">VOLUNTEER ACTIVITIES</p><h2>지금 함께할 활동</h2></div><div class="campaign-grid">'+items+'</div></section>');
+  const c=CAMPAIGNS['2026-coal-delivery'],route='/volunteer/activities/'+encodeURIComponent(c.slug);
+  const other=Object.values(CAMPAIGNS).filter(item=>item.slug!==c.slug);
+  const more=other.length?'<section class="wrap volunteer-other"><h2>다른 봉사활동</h2><div class="campaign-grid">'+other.map(a=>'<article class="campaign"><h3>'+escapeHtml(a.title)+'</h3><p>'+escapeHtml(a.date)+'</p><a class="cta" href="/volunteer/activities/'+encodeURIComponent(a.slug)+'">신청하기</a></article>').join('')+'</div></section>':'';
+  const brand='<a class="volunteer-brand-banner" href="#volunteer-activities" aria-label="에코디 봉사활동 보기"><img src="'+VOLUNTEER_MAIN_IMAGE+'" width="1672" height="481" alt="에코디 봉사 - 함께하는 봉사, 더 따뜻한 지역사회" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"></a>';
+  const event='<a class="volunteer-coal-banner" href="'+route+'" aria-label="제12회 사랑의 연탄 배달 신청서 열기"><img src="'+COAL_MAIN_IMAGE+'" width="1672" height="448" alt="제12회 사랑의 연탄 배달 - 2026년 12월 5일 오전 10시" loading="eager" decoding="async" referrerpolicy="no-referrer"></a>';
+  const action='<div class="volunteer-brief"><span>'+escapeHtml(c.date)+' · <strong>신청기간 연장: '+escapeHtml(c.deadline)+'까지</strong></span><div class="volunteer-home-actions"><a class="outline" href="'+route+'">활동안내</a><a class="cta volunteer-primary" href="'+route+'?apply=volunteer#volunteer-form">봉사 신청하기</a><a class="outline" href="'+route+'?apply=pledge#volunteer-form">후원 신청하기</a></div></div>';
+  const original='<details class="volunteer-original"><summary>신청 안내문 원본 보기</summary><a href="'+COAL_ORIGINAL_FLYER+'" target="_blank" rel="noopener noreferrer" aria-label="연탄 봉사 신청 안내문 원본 크게 보기"><img src="'+COAL_ORIGINAL_FLYER+'" width="992" height="1403" alt="제12회 사랑의 연탄 배달 원본 행사 안내문과 신청서" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a></details>';
+  return page('봉사활동','<section class="wrap volunteer-main"><h1 class="visually-hidden">에코디 봉사</h1>'+brand+'<div id="volunteer-activities" class="volunteer-activity-feature">'+event+action+original+'</div></section>'+more);
 }
 function detailPage(c){
- const fields='<div class="field-grid"><label>이름 <span class="required">*</span><input name="name" maxlength="80" autocomplete="name" required placeholder="이름을 입력하세요"></label><label>연락처 <span class="required">*</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" required placeholder="010-0000-0000"></label><label>소속(선택)<input name="affiliation" maxlength="120" placeholder="교회·학교·단체 또는 개인"></label><label>참여 형태 <span class="required">*</span><select name="mode" required><option value="volunteer">직접 봉사</option><option value="pledge">연탄 후원</option><option value="both">봉사와 후원 모두</option></select></label></div>';
- const volunteer='<div class="choice" data-volunteer-party><label>봉사 참여 인원 (본인 포함)<input name="partySize" type="number" min="1" max="20" step="1" value="1" required></label><p>참여 정원 50명입니다. 초과 접수 시 대기자로 등록될 수 있습니다.</p></div>';
- const pledge='<div class="choice" data-volunteer-pledge hidden><label>후원할 연탄 수량 (장)<input name="bricks" type="number" min="1" max="10000" step="1" value="10" disabled></label><p><strong data-pledge-total>13,000원</strong> · 연탄 1장 1,300원</p><p>후원 신청만으로 입금이 완료되지는 않습니다. 아래 계좌로 별도 이체해 주세요.</p></div>';
- const consent='<label class="check"><input name="privacyConsent" type="checkbox" required><span><strong>개인정보 수집·이용에 동의합니다. *</strong> 수집 항목: 이름·연락처·선택한 소속·신청 내용. 목적: 행사 신청 확인, 현장 안내, 후원 약정 및 연락. 행사 운영과 확인에 필요한 기간만 이용하며, 삭제 등 문의는 행사 연락처로 요청할 수 있습니다.</span></label><label class="check"><input name="photoConsent" type="checkbox"><span>활동 사진·영상 촬영 및 게시에 동의합니다. (선택, 거부해도 신청 가능)</span></label>';
- const form='<form id="volunteer-form" data-volunteer-form data-campaign="'+escapeHtml(c.slug)+'" novalidate><h2>온라인 신청서</h2><p class="subtle">로그인하지 않아도 신청할 수 있습니다. 필수 정보만 입력해 주세요.</p><div class="honeypot" aria-hidden="true"><label>홈페이지<input name="website" tabindex="-1" autocomplete="off"></label></div>'+fields+volunteer+pledge+'<label class="note-label">전달할 말씀 (선택)<textarea name="note" maxlength="500" rows="3" placeholder="현장 도움이 필요하거나 주최 측에 알릴 사항"></textarea></label>'+consent+'<button class="cta apply" type="submit">신청 접수하기</button><p role="status" aria-live="polite" class="form-status" data-status></p></form>';
- const info='<aside class="sidecard"><p class="eyebrow">EVENT INFORMATION</p><h2>활동 안내</h2><dl><div><dt>일시</dt><dd>'+escapeHtml(c.date)+'</dd></div><div><dt>모임 장소</dt><dd>'+escapeHtml(c.venue)+'</dd></div><div><dt>신청 마감</dt><dd>'+escapeHtml(c.deadline)+'</dd></div><div><dt>참가 정원</dt><dd>'+c.capacity+'명</dd></div><div><dt>주관</dt><dd>'+escapeHtml(c.organizer)+'</dd></div><div><dt>연락처</dt><dd>'+escapeHtml(c.contact)+'</dd></div></dl><hr><h3>연탄 후원 안내</h3><p>연탄 1장 '+c.unitPrice.toLocaleString('ko-KR')+'원</p><p class="bank">'+escapeHtml(c.bank)+'</p><p>예금주: '+escapeHtml(c.accountHolder)+'</p><p class="subtle">은행 이체는 별도로 진행합니다. 입금 여부는 담당자가 확인합니다.</p><a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(c.venue)+'" target="_blank" rel="noopener noreferrer">모임 장소 지도 보기</a></aside>';
- const hero='<section class="hero hero-inner"><a class="back" href="/volunteer">← 봉사활동 목록</a><p class="eyebrow">'+escapeHtml(c.category)+'</p><h1>'+escapeHtml(c.title)+'</h1><p>'+escapeHtml(c.summary)+'</p><div class="pills"><span>'+escapeHtml(c.date)+'</span><span>선착순 '+c.capacity+'명</span></div><p class="status-line" data-registration-state>실시간 접수 상태를 확인하고 있습니다.</p></section>';
- return page(c.title,hero+'<section class="wrap two-col"><div>'+form+'</div>'+info+'</section><section class="wrap caveat"><h2>참여 전 확인사항</h2><p>행사 당일 안전 안내에 따라 이동하고, 추운 날씨에 대비해 따뜻한 옷과 장갑을 준비해 주세요. 행사 시간은 오전 10시 모임 기준이며 종료 시각은 현장 안내를 따릅니다.</p><p>공동 주최: '+escapeHtml(c.host)+'</p></section>');
+ const t=(key,korean)=>'<span data-v-i18n="'+key+'">'+korean+'</span>';
+ const fields='<div class="field-grid"><label>'+t('name','이름')+' <span class="required">*</span><input name="name" maxlength="80" autocomplete="name" required data-v-placeholder="namePlaceholder" placeholder="이름을 입력하세요"></label><label>'+t('phone','연락처')+' <span class="required">*</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" required placeholder="010-0000-0000"></label><label>'+t('affiliation','소속(선택)')+'<input name="affiliation" maxlength="120" data-v-placeholder="affiliationPlaceholder" placeholder="교회·학교·단체 또는 개인"></label><input type="hidden" name="mode" value="volunteer"></div>';
+ const volunteer='<div class="choice" data-volunteer-party><label>'+t('partySize','봉사 참여 인원 (본인 포함)')+'<input name="partySize" type="number" min="1" max="20" step="1" value="1" required></label><p data-v-i18n="capacityNotice">참여 정원 50명입니다. 초과 접수 시 대기자로 등록될 수 있습니다.</p></div>';
+ const pledge='<div class="choice" data-volunteer-pledge hidden><label>'+t('bricks','후원할 연탄 수량 (장)')+'<input name="bricks" type="number" min="1" max="10000" step="1" value="10" disabled></label><p><strong data-pledge-total>13,000원</strong> · '+t('perBriquette','연탄 1장 1,300원')+'</p><p data-v-i18n="donationPayment">후원 신청만으로 입금이 완료되지는 않습니다. 아래 계좌로 별도 이체해 주세요.</p></div>';
+ const consent='<label class="check"><input name="privacyConsent" type="checkbox" required><span><strong data-v-i18n="privacyHeading">개인정보 수집·이용에 동의합니다. *</strong> <span data-v-i18n="privacyDetails">수집 항목: 이름·연락처·선택한 소속·신청 내용. 목적: 행사 신청 확인, 현장 안내, 후원 약정 및 연락. 행사 운영과 확인에 필요한 기간만 이용하며, 삭제 등 문의는 행사 연락처로 요청할 수 있습니다.</span></span></label><label class="check"><input name="photoConsent" type="checkbox"><span data-v-i18n="photoConsent">활동 사진·영상 촬영 및 게시에 동의합니다. (선택, 거부해도 신청 가능)</span></label>';
+ const form='<form id="volunteer-form" data-volunteer-form data-campaign="'+escapeHtml(c.slug)+'" novalidate><h2 data-v-i18n="formTitle">봉사 참여 신청서</h2><p class="subtle" data-v-i18n="guestNote">로그인하지 않아도 신청할 수 있습니다. 필수 정보만 입력해 주세요.</p><div class="honeypot" aria-hidden="true"><label>홈페이지<input name="website" tabindex="-1" autocomplete="off"></label></div>'+fields+volunteer+pledge+'<label class="note-label">'+t('note','전달할 말씀 (선택)')+'<textarea name="note" maxlength="500" rows="3" data-v-placeholder="notePlaceholder" placeholder="현장 도움이 필요하거나 주최 측에 알릴 사항"></textarea></label>'+consent+'<button class="cta apply" type="submit" data-v-i18n="submit">신청 접수하기</button><p role="status" aria-live="polite" class="form-status" data-status tabindex="-1"></p></form>';
+ const info='<aside class="sidecard" id="activity-info"><p class="eyebrow">EVENT INFORMATION</p><h2 data-v-i18n="activityInfo">활동 안내</h2><dl><div><dt data-v-i18n="dateLabel">일시</dt><dd data-v-i18n="eventDate">'+escapeHtml(c.date)+'</dd></div><div><dt data-v-i18n="venueLabel">모임 장소</dt><dd data-v-i18n="venue">'+escapeHtml(c.venue)+'</dd></div><div><dt data-v-i18n="deadlineLabel">신청 마감</dt><dd data-v-i18n="deadline">'+escapeHtml(c.deadline)+'</dd></div><div><dt data-v-i18n="capacityLabel">참가 정원</dt><dd>'+c.capacity+'<span data-v-i18n="peopleUnit">명</span></dd></div><div><dt data-v-i18n="organizerLabel">주관</dt><dd data-v-i18n="organizer">'+escapeHtml(c.organizer)+'</dd></div><div><dt data-v-i18n="contactLabel">연락처</dt><dd>'+escapeHtml(c.contact)+'</dd></div></dl><p class="volunteer-side-footnote" data-v-i18n="sourceRegistration">'+escapeHtml(COAL_SOURCE.registration)+'</p><a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(c.venue)+'" target="_blank" rel="noopener noreferrer" data-v-i18n="mapLink">모임 장소 지도 보기</a></aside>';
+ const donation='<aside class="sidecard" data-volunteer-donation-info hidden><h3 data-v-i18n="donationInfo">연탄 후원 안내</h3><p class="volunteer-source-support" data-v-i18n="sourceSupport">'+escapeHtml(COAL_SOURCE.support)+'</p><p data-v-i18n="priceEach">연탄 1장 '+c.unitPrice.toLocaleString('ko-KR')+'원</p><p class="bank">'+escapeHtml(c.bank)+'</p><p data-v-i18n="accountHolder">예금주: '+escapeHtml(c.accountHolder)+'</p><p class="subtle" data-v-i18n="bankCaveat">은행 이체는 별도로 진행합니다. 입금 여부는 담당자가 확인합니다.</p></aside>';
+ const storyline='<section class="wrap volunteer-story" aria-labelledby="volunteer-story-heading">'+
+  '<div class="volunteer-story-lead"><p class="eyebrow" data-v-i18n="storyEyebrow">사랑의 연탄배달</p><h2 id="volunteer-story-heading" data-v-i18n="storyHeading">'+escapeHtml(COAL_SOURCE.title)+'</h2>'+
+  '<p class="volunteer-story-first" data-v-i18n="storyLead">'+escapeHtml(COAL_SOURCE.lead)+'</p>'+
+  '<p class="volunteer-story-commitment" data-v-i18n="storyCommitment">'+escapeHtml(COAL_SOURCE.commitment)+'</p></div>'+
+  '<details class="volunteer-story-detail"><summary data-v-i18n="storyExpand">함께 나누는 믿음과 지난해의 이야기 읽기</summary>'+
+  '<div class="volunteer-story-copy"><h3 data-v-i18n="storyFaithTitle">말씀을 따라 나누는 삶</h3>'+
+  '<p data-v-i18n="storyFaith">'+escapeHtml(COAL_SOURCE.faith)+'</p>'+
+  '<h3 data-v-i18n="storyHistoryTitle">지난해의 나눔과 올해의 소망</h3>'+
+  '<p data-v-i18n="storyHistory">'+escapeHtml(COAL_SOURCE.history)+'</p>'+
+  '<h3 data-v-i18n="storyChildrenTitle">아이들과 함께하는 살아 있는 교육</h3>'+
+  '<p data-v-i18n="storyChildren">'+escapeHtml(COAL_SOURCE.children)+'</p></div></details>'+
+  '<details class="volunteer-story-detail volunteer-source-original"><summary data-v-i18n="storyOriginal">원본 안내문과 신청서 보기</summary>'+
+  '<a href="'+COAL_ORIGINAL_FLYER+'" rel="noopener noreferrer" target="_blank" aria-label="원본 안내문 확대 보기">'+
+  '<img src="'+COAL_ORIGINAL_FLYER+'" width="992" height="1403" loading="lazy" decoding="async" alt="12회 사랑의 연탄 배달: 원본 행사 사진, 안내문, 신청서"></a></details>'+
+  '</section>';
+ const quick='<div class="volunteer-event-quick"><p class="volunteer-service" data-v-i18n="sourceTiming">'+escapeHtml(COAL_SOURCE.timing)+'</p>'+
+  '<p class="volunteer-application-deadline" data-v-i18n="sourceRegistration">'+escapeHtml(COAL_SOURCE.registration)+'</p>'+
+  '<p class="volunteer-extended-deadline" data-v-i18n="deadlineChange">신청 마감 연장: 2026년 12월 3일(목) 오후 11시 59분까지 · 원본 이미지의 11월 27일은 종전 일정입니다.</p>'+
+  '<div class="volunteer-event-actions" role="group" aria-label="활동 선택 / Activity selection"><a class="outline" data-v-apply-mode="info" data-v-i18n="activityTab" aria-current="true" href="#activity-info">활동안내</a><a class="outline" data-v-i18n="startApplication" data-v-apply-mode="volunteer" href="#volunteer-form">봉사 신청하기</a>'+
+  '<a class="outline" data-v-apply-mode="pledge" data-v-i18n="applyDonation" href="#volunteer-form">후원 신청하기</a></div></div>';
+ const hero='<section class="wrap volunteer-event-head"><div class="volunteer-detail-toolbar"><a class="back" href="/volunteer" data-v-i18n="back">← 봉사활동 목록</a><div class="volunteer-language" role="group" aria-label="Language / 언어"><button type="button" data-v-lang="ko" aria-pressed="true">한국어</button><button type="button" data-v-lang="en" aria-pressed="false">English</button></div><a class="outline volunteer-admin-link" href="/volunteer/admin" data-v-i18n="adminLink">관리자 페이지</a></div><h1 class="visually-hidden" data-v-i18n="eventTitle">'+escapeHtml(c.title)+'</h1><div class="volunteer-coal-banner"><img src="'+COAL_MAIN_IMAGE+'" width="1672" height="448" alt="'+escapeHtml(c.title)+' - '+escapeHtml(c.date)+'" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"></div>'+quick+'<div class="volunteer-event-bar"><span data-registration-state data-v-i18n="checking">실시간 접수 확인 중</span></div></section>';
+ return page(c.title,hero+'<div data-activity-panel><section class="wrap volunteer-info-panel">'+info+'</section>'+storyline+'<section class="wrap caveat"><h2 data-v-i18n="safetyTitle">참여 전 확인사항</h2><p data-v-i18n="safetyNote">행사 당일 안전 안내에 따라 이동하고, 추운 날씨에 대비해 따뜻한 옷과 장갑을 준비해 주세요. 행사 시간은 오전 10시 모임 기준이며 종료 시각은 현장 안내를 따릅니다.</p><p>'+t('partnerLabel','주최:')+' <span data-v-i18n="partners">'+escapeHtml(c.host)+'</span></p><p data-v-i18n="organizerFooter">주관: 토끼와거북</p></section></div><section class="wrap volunteer-application-panel" data-apply-panel hidden>'+form+donation+'</section>');
 }
 function adminPage(){
- const body='<section class="hero hero-inner"><a class="back" href="/volunteer">← 봉사활동</a><p class="eyebrow">OPERATOR</p><h1>봉사 후원 관리</h1><p>해당 활동의 권한을 부여받은 관리자만 후원 약정과 입금 확인 현황을 열람할 수 있습니다.</p></section><section class="wrap" data-volunteer-admin><p role="status" aria-live="polite" data-admin-status>관리자 인증을 확인하고 있습니다.</p><a data-admin-login class="cta" href="/auth/?site=space&return_to=https%3A%2F%2Fekodi.kr%2Fvolunteer%2Fadmin" hidden>관리자 로그인</a><div data-admin-table hidden><button type="button" class="outline" data-admin-refresh>현황 새로고침</button><div class="table-scroll"><table><thead><tr><th>이름</th><th>후원 장수</th><th>약정액</th><th>상태</th><th>입금 확인</th></tr></thead><tbody data-pledge-rows></tbody></table></div></div></section>';
- return page('후원 관리',body,'noindex,nofollow,noarchive');
+ const header='<section class="wrap volunteer-admin-head"><div class="volunteer-admin-heading"><a class="back" href="/volunteer/activities/2026-coal-delivery">← 연탄봉사 신청페이지</a><span class="eyebrow">OPERATOR</span></div><h1>연탄봉사 신청·후원 관리</h1><p>봉사 신청자와 연탄 후원 약정은 별도로 접수·관리됩니다. 개인정보는 권한 있는 운영진만 확인할 수 있습니다.</p></section>';
+ const summary='<div class="volunteer-admin-summary" aria-label="활동 신청 현황"><div><small>봉사 신청</small><strong data-volunteer-count>—</strong><span>건</span></div><div><small>참여 인원</small><strong data-people-count>—</strong><span>명</span></div><div><small>후원 약정</small><strong data-pledge-count>—</strong><span>건</span></div></div>';
+ const applicants='<section class="volunteer-admin-section" data-applicant-section data-admin-pane="applicants" id="volunteer-admin-applicants" role="tabpanel" aria-labelledby="volunteer-tab-applicants"><div class="volunteer-admin-section-title"><h2>봉사 신청자 명단</h2><span data-volunteer-subcount></span></div><div class="table-scroll"><table><thead><tr><th>신청자</th><th>연락처</th><th>인원</th><th>상태</th><th>신청 일시</th></tr></thead><tbody data-volunteer-rows></tbody></table></div></section>';
+ const donors='<section class="volunteer-admin-section" data-pledge-section data-admin-pane="pledges" id="volunteer-admin-pledges" role="tabpanel" aria-labelledby="volunteer-tab-pledges" hidden><div class="volunteer-admin-section-title"><h2>연탄 후원 약정</h2><span data-pledge-subcount></span></div><div class="table-scroll"><table><thead><tr><th>이름</th><th>후원 장수</th><th>약정액</th><th>상태</th><th>입금 확인</th></tr></thead><tbody data-pledge-rows></tbody></table></div></section>';
+ const tabs='<div class="volunteer-admin-tabs" role="tablist" aria-label="연탄봉사 관리 메뉴"><button type="button" role="tab" data-admin-tab="applicants" id="volunteer-tab-applicants" aria-controls="volunteer-admin-applicants" aria-selected="true">봉사 신청자</button><button type="button" role="tab" data-admin-tab="pledges" id="volunteer-tab-pledges" aria-controls="volunteer-admin-pledges" aria-selected="false" tabindex="-1">후원 신청자</button><button type="button" role="tab" data-admin-tab="budget" id="volunteer-tab-budget" aria-controls="volunteer-admin-budget" aria-selected="false" tabindex="-1">예산관리</button></div>';
+ const budget='<section class="volunteer-admin-section" data-admin-pane="budget" id="volunteer-admin-budget" role="tabpanel" aria-labelledby="volunteer-tab-budget" hidden><h2>행사 예산관리</h2><div class="volunteer-budget-summary"><div><small>입금 확인 후원금</small><strong data-budget-confirmed>—</strong></div><div><small>미입금 후원 약정</small><strong data-budget-pending>—</strong></div><div><small>총수입</small><strong data-finance-income>미확인</strong></div><div><small>총지출</small><strong data-finance-expense>미확인</strong></div><div><small>정산 잔액</small><strong data-finance-balance>미확인</strong></div></div><p class="subtle" data-budget-status role="status">후원 원장 확인 전입니다.</p><p class="volunteer-budget-notice" data-finance-notice>행사 전용 공통 회계 원장이 아직 연결되지 않았습니다. 입금 확인 후원금은 후원 약정 원장의 관리자 확인액이며 전체 수입이나 은행 잔액이 아닙니다. 원장 연결 확인 전에는 수입·지출 등록 및 정산 확정을 사용할 수 없습니다.</p><div data-finance-controls hidden><p role="status" data-finance-message></p><form data-finance-plan><h3>예산계획</h3><label>예상 수입<input name="income" type="number" min="0" max="100000000000" step="1" required></label><label>예상 지출<input name="expense" type="number" min="0" max="100000000000" step="1" required></label><button type="submit" class="cta">예산 저장</button></form><form data-finance-form><h3>수입·지출 등록</h3><p class="subtle">입금 확인 후원금은 자동 집계됩니다. 동일 후원금은 다시 등록하지 마세요.</p><label>거래일<input name="date" type="date" required></label><label>분류<select name="category" required><optgroup label="수입"><option value="other_income">기타 수입</option><option value="opening_funds">이월·지원금</option></optgroup><optgroup label="지출"><option value="briquettes">연탄 구입</option><option value="heating_oil">난방유</option><option value="transport">운송비</option><option value="supplies">물품비</option><option value="other_expense">기타 지출</option></optgroup></select></label><label>금액(원)<input name="amount" type="number" min="1" max="100000000000" step="1" required></label><label>내용<input name="description" maxlength="300" required></label><label>증빙번호·참조<input name="evidence" maxlength="500"></label><button class="cta" type="submit">저장</button><button class="outline" type="button" data-finance-reset>새로 입력</button></form><h3>거래 원장</h3><label>시작일<input type="date" data-finance-from></label><label>종료일<input type="date" data-finance-to></label><button class="outline" type="button" data-finance-export>정산 CSV 저장</button><div class="table-scroll"><table><thead><tr><th>일자</th><th>구분</th><th>내용</th><th>금액</th><th>증빙</th><th>관리</th></tr></thead><tbody data-finance-rows></tbody></table></div></div></section>';
+ const body=header+'<section class="wrap volunteer-admin-body" data-volunteer-admin><p role="status" aria-live="polite" data-admin-status>관리자 인증을 확인하고 있습니다.</p><a data-admin-login class="cta" href="/auth/?site=space&return_to=https%3A%2F%2Fekodi.kr%2Fvolunteer%2Fadmin" hidden>관리자 로그인</a><div data-admin-table hidden>'+summary+'<button type="button" class="outline" data-admin-refresh>현황 새로고침</button>'+tabs+applicants+donors+budget+'<p class="subtle">이름·전화번호 등 개인정보는 외부에 공유하거나 공개 게시하지 마세요.</p></div></section>';
+ return page('봉사 신청·후원 관리',body,'noindex,nofollow,noarchive');
 }
 function isAvailable(c){return c&&typeof c==='object';}
 async function rpc(env,name,args,token=''){
@@ -94,7 +145,22 @@ export async function routeVolunteer(request,env,{json,withHeaders}){
   if(!saved.data?.ok||!saved.data?.receipt_id)return send({error:'persistence_unverified',message:'신청 저장을 확인하지 못했습니다.'},503);
   return send({receiptId:saved.data.receipt_id,participationStatus:saved.data.participation_status||'',pledgeStatus:saved.data.pledge_status||'',message:'신청이 접수되었습니다.'});
  }
- if(p==='/volunteer/api/admin/pledges'){
+ if(p==='/volunteer/api/admin/finance'){
+  if(request.method!=='POST')return send({error:'method_not_allowed'},405);
+  if(request.headers.get('origin')!=='https://ekodi.kr')return send({error:'origin_not_allowed'},403);
+  const token=String(request.headers.get('authorization')||'');
+  if(!/^Bearer \S{20,}$/i.test(token))return send({error:'authentication_required'},401);
+  const raw=await request.text();if(raw.length>12000)return send({error:'payload_too_large'},413);
+  let data;try{data=JSON.parse(raw)}catch{return send({error:'invalid_json'},400)}
+  const campaign=CAMPAIGNS[String(data?.campaign||'')],action=String(data?.action||'');
+  if(!campaign)return send({error:'not_found'},404);
+  if(!['list','add','edit','cancel','plan'].includes(action))return send({error:'invalid_action'},400);
+  const result=await rpc(env,'volunteer_finance_command',{p_workspace_slug:campaign.workspace,p_activity_key:campaign.key,p_action:action,p_payload:data.payload||{}},token);
+  if(!result.ok)return send({error:result.status===403?'forbidden':result.status===400?'invalid_entry':'admin_unavailable'},[400,401,403,409].includes(result.status)?result.status:503);
+  if(!result.data?.ok)return send({error:'persistence_unverified'},503);
+  return send(result.data);
+ }
+ if(p==='/volunteer/api/admin/pledges'||p==='/volunteer/api/admin/registrations'){
   if(request.method!=='POST')return send({error:'method_not_allowed'},405);
   const origin=request.headers.get('origin')||'';
   if(origin&&origin!=='https://ekodi.kr')return send({error:'origin_not_allowed'},403);
@@ -104,11 +170,14 @@ export async function routeVolunteer(request,env,{json,withHeaders}){
   const c=CAMPAIGNS[String(data?.campaign||'')];
   if(!c)return send({error:'not_found'},404);
   const action=String(data?.action||'');
-  const result=action==='list'
-   ?await rpc(env,'volunteer_pledge_admin_snapshot',{p_workspace_slug:c.workspace,p_activity_key:c.key},token)
-   :action==='confirm'&&/^[0-9a-f-]{36}$/i.test(String(data?.pledgeId||''))
-    ?await rpc(env,'volunteer_pledge_admin_confirm',{p_pledge_id:String(data.pledgeId)},token)
-    :null;
+  const roster=p==='/volunteer/api/admin/registrations';
+  const result=roster&&action==='list'
+   ?await rpc(env,'volunteer_admin_registration_snapshot',{p_workspace_slug:c.workspace,p_activity_key:c.key},token)
+   :!roster&&action==='list'
+    ?await rpc(env,'volunteer_pledge_admin_snapshot',{p_workspace_slug:c.workspace,p_activity_key:c.key},token)
+    :!roster&&action==='confirm'&&/^[0-9a-f-]{36}$/i.test(String(data?.pledgeId||''))
+     ?await rpc(env,'volunteer_pledge_admin_confirm',{p_pledge_id:String(data.pledgeId)},token)
+     :null;
   if(!result)return send({error:'invalid_action'},400);
   if(!result.ok)return send({error:result.status===403?'forbidden':'admin_unavailable'},result.status===401?401:result.status===403?403:503);
   return send(result.data&&typeof result.data==='object'?result.data:{result:result.data});

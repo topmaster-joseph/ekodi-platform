@@ -13,6 +13,10 @@ on:
   pull_request:
     paths:
       - 'ekodipay-worker.js'
+      - 'ekodipay-web-*.js'
+      - 'test/ekodipay-web.test.mjs'
+      - 'test/ekodipay-web-bundle.test.mjs'
+      - 'migrations/202611270900_ekodipay_web.sql'
       - 'site-discovery-head.js'
       - 'ekodipay-preview.js'
       - 'test/ekodipay-preview.test.mjs'
@@ -25,6 +29,10 @@ on:
     branches: [main]
     paths:
       - 'ekodipay-worker.js'
+      - 'ekodipay-web-*.js'
+      - 'test/ekodipay-web.test.mjs'
+      - 'test/ekodipay-web-bundle.test.mjs'
+      - 'migrations/202611270900_ekodipay_web.sql'
       - 'site-discovery-head.js'
       - 'ekodipay-preview.js'
       - 'test/ekodipay-preview.test.mjs'
@@ -57,11 +65,19 @@ jobs:
       - name: Test payment paths and denied money movement
         run: |
           node --check ekodipay-worker.js
+          node --check ekodipay-web-core.js
+          node --check ekodipay-web-page.js
+          node --check ekodipay-web-client.js
+          node --test test/ekodipay-web.test.mjs
           node --check ekodipay-preview.js
           node --test test/ekodipay-canonical.test.mjs test/ekodipay-demo-flow.test.mjs test/ekodipay-preview.test.mjs test/ekodipay-service-hub.test.mjs
           node scripts/constitution-check.mjs
       - name: Cloudflare bundle dry-run
         run: npx --yes wrangler@4.127.1 deploy --dry-run --config wrangler.ekodipay.toml --outdir /tmp/ekodipay-dry-run
+      - name: Execute the bundled browser program in isolated fixtures
+        env:
+          EKODIPAY_WEB_BUNDLE: /tmp/ekodipay-dry-run/ekodipay-worker.js
+        run: node --test test/ekodipay-web-bundle.test.mjs
   deploy-production:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_branch_ref != '' && inputs.release_task_id != ''))
     needs: validate

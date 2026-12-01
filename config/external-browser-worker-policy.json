@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "policyId": "EKODI-BROWSER-WORKER-EXTERNAL-001",
+  "status": "enforced",
+  "owner": "ekodi-orchestrator",
+  "purpose": "EKODI-owned isolated, read-only browser lane for any public HTTPS website (evidence capture, public screen verification). Complements EKODI-BROWSER-WORKER-001, which stays canonical ekodi.kr only.",
+  "canonicalWorkerUnchanged": "EKODI-BROWSER-WORKER-001",
+  "approval": {
+    "approvedBy": "owner",
+    "approvedAt": "2026-11-29",
+    "scope": "open any public HTTPS website with strengthened security"
+  },
+  "originPolicy": {
+    "anyPublicHttpsHost": true,
+    "httpForbidden": true,
+    "userinfoForbidden": true,
+    "ipLiteralHostsForbidden": true,
+    "nonStandardPortsForbidden": true,
+    "localAndInternalHostnamesForbidden": true,
+    "privateNetworkResolutionForbidden": true,
+    "resolutionCheckedOnEveryRequest": true,
+    "connectedServerAddressVerified": true,
+    "webSocketsBlocked": true,
+    "deniedHostSuffixes": ["localhost", "local", "internal", "intranet", "lan", "home.arpa", "corp"],
+    "dataFileJavascriptSchemesForbidden": true
+  },
+  "isolation": {
+    "ephemeralBrowserContextRequired": true,
+    "persistentUserProfileForbidden": true,
+    "storageStatePersisted": false,
+    "downloadsDefault": "deny",
+    "serviceWorkers": "block",
+    "permissionsGranted": [],
+    "popups": "close",
+    "clipboardIntegration": false,
+    "hostInputInjection": false,
+    "headlessDefault": true,
+    "ekodiCredentialsAttached": false
+  },
+  "taskProtocol": {
+    "allowedActions": ["goto", "click", "press", "waitFor", "assertText", "snapshot", "screenshot"],
+    "textInputForbidden": true,
+    "credentialEntryForbidden": true,
+    "rawJavascriptForbidden": true,
+    "arbitraryShellForbidden": true,
+    "maxActions": 20,
+    "maxNavigations": 8,
+    "maxDistinctHosts": 12,
+    "maxTaskSeconds": 120
+  },
+  "networkSafety": {
+    "mutationMode": "always-block-non-idempotent-http",
+    "allowedMethods": ["GET", "HEAD", "OPTIONS"],
+    "mutationGrantAvailable": false
+  },
+  "evidence": {
+    "machineReadableResultRequired": true,
+    "screenshotSupported": true,
+    "passwordFieldsMasked": true,
+    "urlQueryAndFragmentRedacted": true,
+    "bodyTextInReceipt": false
+  }
+}

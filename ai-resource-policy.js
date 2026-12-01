@@ -80,7 +80,10 @@ export function normalizeAiResourcePolicy(value = {}) {
   };
 }
 function gateCandidate(candidate = {}, context = {}, policy = DEFAULT_AI_RESOURCE_POLICY) {
-  const resourceClass = String(candidate.resourceClass || '').trim();
+  // Legacy alias: free shared-tier adapters once declared 'shared-free-api', which
+  // silently blocked every one of them (2026-11-24..28 the orchestrator ran core-only).
+  const declared = String(candidate.resourceClass || '').trim();
+  const resourceClass = declared === 'shared-free-api' ? 'ekodi-shared-api' : declared;
   if (!RESOURCE_CLASSES.includes(resourceClass)) return 'unknown_resource_class';
   if (candidate.available === false) return 'unavailable';
   if (candidate.officialPath === false) return 'unofficial_path';

@@ -5,7 +5,8 @@ export const DESIRED_DISCOVERY_BOT_POLICY = Object.freeze({
   ai_bots_protection: 'block',
   ai_search: 'disabled',
   ai_training: 'block',
-  ai_user: 'block',
+  // SEARCH-EXPOSURE-FIX-20261128: 사용자 대리 AI 조회는 robots.txt 공개 경로 정책으로 통제(운영자 승인 2026-11-29).
+  ai_user: 'disabled',
   bot_preference_sync_enabled: false,
   is_robots_txt_managed: false,
 });
@@ -14,7 +15,7 @@ export function validateDesiredPolicy(policy = DESIRED_DISCOVERY_BOT_POLICY) {
   const errors = [];
   if (policy.ai_search !== 'disabled') errors.push('AI Search must remain allowed (ai_search=disabled means no Cloudflare blocking rule).');
   if (policy.ai_training !== 'block') errors.push('AI Training must be blocked.');
-  if (policy.ai_user !== 'block') errors.push('AI assistants/agents must be blocked by default.');
+  if (policy.ai_user !== 'disabled') errors.push('User-initiated AI retrieval is governed by EKODI robots.txt (public paths only); Cloudflare must not block it (ai_user=disabled).');
   if (policy.ai_bots_protection !== 'block') errors.push('Legacy AI crawler protection must remain enabled.');
   if (policy.bot_preference_sync_enabled !== false) errors.push('Bot Preference Sync must remain off because EKODI owns robots.txt generation.');
   if (policy.is_robots_txt_managed !== false) errors.push('Cloudflare managed robots.txt must remain off because EKODI owns robots.txt generation.');

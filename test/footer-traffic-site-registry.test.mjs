@@ -12,6 +12,7 @@ const NON_SITE_PREFIXES = new Set([
   'deployment-probe', 'health', 'mail', 'mcp', 'my', 'privacy', 'terms', 'preview', 'shell',
   'webhooks', 'google-origin-bridge', 'verify', 'o2o', 'admin-menu-', 'index',
   'auth-center', 'oauth-consent', 'admin-shell', 'workspace-admin',
+  'workspace-trade-', // Worker-first /workspace-trade-*.js routes only serve JS; not a site root
   'cg', // glob fragment of "/cg*" (cgma, cgmurrc are registered individually)
 ]);
 
@@ -45,7 +46,7 @@ test('every public ekodi.kr site prefix is registered for footer visit statistic
 });
 
 test('registered prefixes resolve to their own site, never the root counter', () => {
-  for (const prefix of ['bbqcg', 'pizzamaru', 'yogurt', 'cmpmyi', 'pyeonggongmok', 'sosik', 'qtin', 'mokpo-presbytery', 'jubilee', 'open', 'business-coop', 'singles', 'proposal', 'office', 'cgmurrc', 'ekodipay']) {
+  for (const prefix of ['print', 'bbqcg', 'pizzamaru', 'yogurt', 'cmpmyi', 'pyeonggongmok', 'sosik', 'qtin', 'mokpo-presbytery', 'jubilee', 'open', 'business-coop', 'singles', 'proposal', 'office', 'cgmurrc', 'ekodipay']) {
     const site = trafficSiteIdForVisit('ekodi.kr', prefix);
     assert.notEqual(site, 'root', prefix);
   }

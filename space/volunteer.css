@@ -1,3 +1,164 @@
 
 :root{--ink:#182c25;--green:#204a39;--green2:#326c4e;--muted:#60736c;--line:#dce5dd;--cream:#f7f7f1;--gold:#eee7cc}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fcfcfa;color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}a{color:var(--green);text-underline-offset:.2em}button,input,select,textarea{font:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #b37517;outline-offset:2px}.skip{position:absolute;top:-10rem;left:1rem;background:#fff;padding:.5rem;z-index:10}.skip:focus{top:.5rem}.site-top{max-width:1160px;margin:auto;padding:17px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}.logo{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;line-height:1.15}.logo span:last-child{display:grid;gap:4px}.logo small{font-size:10px;letter-spacing:.19em;color:var(--muted)}.symbol{width:38px;height:38px;display:grid;place-items:center;background:var(--green);color:#fff;border-radius:12px;font-weight:800}.site-top nav{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}.site-top nav a{text-decoration:none}.site-top nav a:hover{text-decoration:underline}.hero{padding:75px max(24px,calc((100vw - 1100px)/2));background:linear-gradient(120deg,#e5ede5,#f7f5e9);border-top:1px solid var(--line)}.hero-inner{padding-top:55px;padding-bottom:55px}.eyebrow{font-size:12px;letter-spacing:.17em;font-weight:800;color:var(--green2);margin:0 0 8px;text-transform:uppercase}.hero h1{font-size:clamp(33px,5.1vw,59px);letter-spacing:-.055em;line-height:1.19;margin:6px 0 19px;max-width:780px}.hero p:not(.eyebrow){max-width:750px;color:#3e5449;font-size:17px}.back{display:inline-block;margin-bottom:25px;text-decoration:none;font-size:14px;font-weight:650}.wrap{max-width:1148px;margin:0 auto;padding:50px 24px}.section-title h2{font-size:30px;letter-spacing:-.04em;margin:0 0 25px}.campaign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px}.campaign,.sidecard,form[data-volunteer-form]{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 40px #12251a08;padding:28px}.campaign h2{font-size:26px;letter-spacing:-.04em;margin:3px 0 15px}.campaign p{color:var(--muted)}.campaign dl,.sidecard dl{margin:25px 0}.campaign dl div,.sidecard dl div{display:grid;grid-template-columns:94px 1fr;gap:14px;padding:8px 0;border-bottom:1px solid #edf0eb}.campaign dt,.sidecard dt{color:#708078;font-size:14px}.campaign dd,.sidecard dd{margin:0;font-weight:650;font-size:14px}.cta{border:0;background:var(--green);color:#fff;display:inline-block;text-align:center;border-radius:12px;padding:12px 22px;min-height:48px;font-weight:750;text-decoration:none}.cta:hover{background:#133a2b;color:white}.two-col{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:24px;align-items:start}.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.pills span{background:#fff;color:var(--green);border:1px solid #ceded0;border-radius:30px;padding:7px 15px;font-size:13px;font-weight:700}.status-line{font-size:14px!important;font-weight:750}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.field-grid label,.choice label,.note-label{display:grid;gap:7px;font-weight:650;font-size:14px}.field-grid input,.field-grid select,.choice input,.note-label textarea{width:100%;border:1px solid #c9d8cd;border-radius:10px;padding:11px 12px;background:#fff;color:var(--ink);min-height:46px}.field-grid input:focus,.field-grid select:focus,.choice input:focus,.note-label textarea:focus{outline:2px solid #5f9c78;outline-offset:0}form h2{font-size:29px;letter-spacing:-.04em;margin:0 0 4px}.subtle{color:var(--muted);font-size:13px}.required{color:#9d3827}.choice{background:#f4f7f2;margin:21px 0;padding:19px;border-radius:14px}.choice p{margin:8px 0 0;color:#4f6058;font-size:14px}.choice input{max-width:200px}.note-label{margin:20px 0}.check{display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:16px 0;color:#4b5e53}.check input{width:18px;height:18px;flex:0 0 18px;margin:3px 0 0;accent-color:var(--green)}.apply{width:100%;margin-top:14px}.apply:disabled{opacity:.55;cursor:not-allowed}.form-status{min-height:22px;font-size:14px;font-weight:700}.form-status[data-state=error]{color:#9f2424}.form-status[data-state=success]{color:#23683b}.sidecard h2{font-size:24px;margin:2px 0 18px}.sidecard h3{font-size:18px}.sidecard hr{border:0;border-top:1px solid var(--line);margin:24px 0}.bank{font-weight:850;font-size:18px;letter-spacing:.015em;word-break:break-word}.caveat{padding-top:0;color:var(--muted)}.caveat h2{color:var(--ink);font-size:20px}.site-bottom{border-top:1px solid var(--line);max-width:1148px;margin:30px auto 0;padding:30px 24px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;font-size:13px;color:var(--muted)}.site-bottom strong{color:var(--ink)}.honeypot{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.table-scroll{overflow-x:auto;margin-top:20px}table{border-collapse:collapse;width:100%;min-width:600px}th,td{border-bottom:1px solid var(--line);padding:12px;text-align:left;vertical-align:middle}th{background:#f3f5ef;font-size:13px}.outline{background:white;border:1px solid #afc2b4;color:var(--green);border-radius:9px;padding:9px 13px;font-weight:700}.outline:disabled{opacity:.5}@media(max-width:700px){.site-top{padding:13px 16px;align-items:flex-start}.site-top nav{justify-content:flex-end;gap:8px}.site-top nav a{font-size:12px}.symbol{width:34px;height:34px}.hero{padding:46px 20px}.hero-inner{padding:37px 20px}.wrap{padding:24px 16px}.two-col{grid-template-columns:1fr}.field-grid{grid-template-columns:1fr}.campaign,.sidecard,form[data-volunteer-form]{padding:20px;border-radius:16px}.site-bottom{padding:22px 16px}.hero p:not(.eyebrow){font-size:15px}}
+
+
+/* Separate visuals for EKODI Volunteer and its individual campaign. */
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.volunteer-main{padding-top:26px;padding-bottom:30px}
+.volunteer-brand-banner,.volunteer-coal-banner{display:block;overflow:hidden;border-radius:14px;border:1px solid var(--line);background:#edf1ea;text-decoration:none}
+.volunteer-brand-banner img,.volunteer-coal-banner img{display:block;width:100%;height:auto}
+.volunteer-brand-banner:hover,.volunteer-coal-banner:hover{box-shadow:0 12px 32px #1d3c2824}
+.volunteer-activity-feature{margin:30px auto 0;scroll-margin-top:18px}
+.volunteer-brief{display:flex;justify-content:space-between;gap:18px;align-items:center;padding:18px 3px 10px}
+.volunteer-brief>span{font-size:14px;font-weight:650;color:var(--ink)}
+.volunteer-primary{white-space:nowrap;flex-shrink:0}
+.volunteer-original{margin-top:5px;color:var(--muted);font-size:14px}
+.volunteer-original summary{cursor:pointer;padding:12px 3px;width:max-content;max-width:100%;font-weight:600}
+.volunteer-original img{display:block;max-width:min(100%,540px);height:auto;margin:8px 0 16px;border:1px solid var(--line);border-radius:8px}
+.volunteer-event-head{padding-top:18px;padding-bottom:8px}
+.volunteer-event-head .back{margin-bottom:12px}
+.volunteer-event-bar{display:flex;gap:15px;justify-content:space-between;align-items:center;padding:15px 3px 0;font-size:14px;font-weight:700;color:var(--green)}
+.volunteer-event-bar>.cta{flex:0 0 auto}
+@media(max-width:700px){
+ .volunteer-main{padding-top:12px;padding-bottom:18px}
+ .volunteer-brand-banner,.volunteer-coal-banner{border-radius:8px}
+ .volunteer-activity-feature{margin-top:16px}
+ .volunteer-brief{flex-direction:column;align-items:stretch;gap:12px;padding-top:12px}
+ .volunteer-brief>span{font-size:12px}
+ .volunteer-primary{width:100%}
+ .volunteer-event-head{padding-top:12px;padding-bottom:4px}
+ .volunteer-event-bar{align-items:stretch;flex-direction:column;gap:8px}
+ .volunteer-event-bar>.cta{width:100%}
+}
+
+/* The application language choice and protected operator entrance remain visible on mobile. */
+.volunteer-detail-toolbar{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.volunteer-detail-toolbar .back{margin:0 auto 0 0}
+.volunteer-language{display:inline-flex;align-items:center;padding:3px;gap:3px;border:1px solid var(--line);background:#f4f7f2;border-radius:12px}
+.volunteer-language button{background:transparent;border:0;color:#4d6356;padding:7px 11px;border-radius:9px;min-height:38px;font-size:13px;font-weight:700}
+.volunteer-language button[aria-pressed=true]{background:var(--green);color:#fff;box-shadow:0 2px 8px #112f201b}
+.volunteer-language button:focus-visible{outline:3px solid #b37517;outline-offset:2px}
+.volunteer-admin-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;white-space:nowrap}
+.volunteer-admin-link:hover{border-color:var(--green);background:#f0f5f0}
+@media(max-width:700px){
+ .volunteer-detail-toolbar{gap:8px;justify-content:space-between}
+ .volunteer-detail-toolbar .back{width:100%;margin:0}
+ .volunteer-language{flex:1;justify-content:center}
+ .volunteer-language button{flex:1}
+ .volunteer-admin-link{flex:0 0 auto;padding:9px 12px;font-size:13px}
+}
+
+/* Applicant roster and donation pledges must be distinct, private operator sections. */
+[hidden]{display:none!important}
+.volunteer-admin-head{padding-top:20px;padding-bottom:20px}
+.volunteer-admin-heading{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:10px}
+.volunteer-admin-heading .back{margin:0}
+.volunteer-admin-head h1{margin:10px 0;font-size:clamp(25px,3.2vw,38px);line-height:1.25;letter-spacing:-.045em}
+.volunteer-admin-head>p{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
+.volunteer-admin-body{padding-top:10px;padding-bottom:35px}
+.volunteer-admin-body>[data-admin-status]{font-weight:650;margin:0 0 15px}
+.volunteer-admin-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}
+.volunteer-admin-summary>div{border:1px solid var(--line);background:#f7faf6;border-radius:12px;padding:15px;display:flex;flex-wrap:wrap;gap:5px;align-items:baseline}
+.volunteer-admin-summary small{width:100%;color:var(--muted);font-size:12px}
+.volunteer-admin-summary strong{font-size:clamp(22px,3vw,30px);font-weight:800;color:var(--green)}
+.volunteer-admin-summary span{font-size:13px;color:var(--muted)}
+.volunteer-admin-section{margin:22px 0 25px}
+.volunteer-admin-section-title{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid var(--green);padding-bottom:12px}
+.volunteer-admin-section-title h2{font-size:20px;letter-spacing:-.03em;margin:0}
+.volunteer-admin-section-title span{font-weight:700;color:var(--green);white-space:nowrap}
+.volunteer-admin-section .table-scroll{margin-top:0}
+.volunteer-admin-section table{min-width:600px}
+.volunteer-admin-section table th{white-space:nowrap}
+.volunteer-admin-section table td{overflow-wrap:anywhere}
+@media(max-width:700px){
+ .volunteer-admin-head{padding:15px 16px}
+ .volunteer-admin-head h1{font-size:24px}
+ .volunteer-admin-body{padding-top:12px}
+ .volunteer-admin-summary>div{padding:10px}
+ .volunteer-admin-section{margin:18px 0 20px}
+ .volunteer-admin-section-title h2{font-size:17px}
+ .volunteer-admin-section .table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ .volunteer-admin-section table{min-width:590px;font-size:13px}
+ .volunteer-admin-section table td,.volunteer-admin-section table th{padding:11px 9px}
+}
+
+/* 12th coal-delivery: faithfully transcribed original notice, reorganized for reading and applying. */
+.volunteer-event-quick{display:grid;gap:12px;padding:18px 2px 2px}
+.volunteer-service{color:var(--ink);font-size:clamp(15px,1.8vw,19px);font-weight:800;margin:0;line-height:1.55}
+.volunteer-application-deadline{font-size:14px;color:var(--muted);margin:0;line-height:1.6}
+.volunteer-event-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:4px}
+.volunteer-event-actions .cta,.volunteer-event-actions .outline{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;font-weight:780;text-decoration:none;padding:13px 15px;font-size:15px}
+.volunteer-event-actions .outline{background:#fff}
+.volunteer-event-bar{border-top:1px solid var(--line);margin-top:19px;padding-top:15px}
+.volunteer-story{margin-top:5px;margin-bottom:20px}
+.volunteer-story-lead{border-top:1px solid var(--line);padding:26px 0 18px}
+.volunteer-story-lead .eyebrow{margin:0 0 8px}
+.volunteer-story-lead h2{font-size:clamp(22px,3vw,31px);line-height:1.35;letter-spacing:-.04em;margin:0 0 17px}
+.volunteer-story-first{max-width:900px;margin:0 0 12px;font-size:17px;line-height:1.85;word-break:keep-all}
+.volunteer-story-commitment{font-size:15px;color:var(--green);font-weight:750;margin:0 0 2px;line-height:1.75;word-break:keep-all}
+.volunteer-story-detail{border-top:1px solid var(--line);padding:0}
+.volunteer-story-detail:last-child{border-bottom:1px solid var(--line)}
+.volunteer-story-detail summary{font-weight:750;font-size:15px;color:var(--ink);cursor:pointer;padding:16px 10px 16px 0;line-height:1.5}
+.volunteer-story-detail summary::marker{color:var(--green)}
+.volunteer-story-detail summary:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.volunteer-story-copy{max-width:940px;padding:1px 0 24px}
+.volunteer-story-copy h3{font-size:18px;letter-spacing:-.025em;color:var(--ink);margin:22px 0 8px}
+.volunteer-story-copy p{margin:0;line-height:1.95;font-size:15px;color:#354840;word-break:keep-all}
+.volunteer-source-original>a{display:block;max-width:690px;margin:4px auto 20px}
+.volunteer-source-original img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.volunteer-source-support{font-size:14px;line-height:1.7;word-break:keep-all}
+.volunteer-side-footnote{margin:14px 0 0;font-size:13px;line-height:1.6;color:var(--muted)}
+@media(max-width:700px){
+ .volunteer-event-quick{gap:8px;padding:12px 0 0}
+ .volunteer-service{font-size:15px}
+ .volunteer-application-deadline{font-size:12px}
+ .volunteer-event-actions{gap:8px}
+ .volunteer-event-actions .cta,.volunteer-event-actions .outline{font-size:13px;min-height:48px;padding:11px 7px}
+ .volunteer-event-bar{margin-top:12px}
+ .volunteer-story{margin-top:0;padding-top:0}
+ .volunteer-story-lead{padding:20px 0 15px}
+ .volunteer-story-lead h2{font-size:23px}
+ .volunteer-story-first{font-size:15px;line-height:1.8}
+ .volunteer-story-commitment{font-size:14px}
+ .volunteer-story-detail summary{font-size:14px}
+ .volunteer-story-copy h3{font-size:16px}
+ .volunteer-story-copy p{font-size:14px;line-height:1.85}
+}
+
+/* Volunteer-only and briquette-pledge-only application flows */
+.volunteer-extended-deadline{margin:4px 0 2px;padding:12px 15px;border-left:4px solid #2f6a4a;border-radius:5px;background:#edf5ee;color:#18442f;font-size:14px;font-weight:700;line-height:1.6;word-break:keep-all}
+.volunteer-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.volunteer-home-actions a{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:750;min-height:52px;text-align:center;padding:12px 15px;border-radius:12px}
+.volunteer-home-actions .outline{border:1px solid #bacfc0;color:var(--green);background:white}
+.volunteer-application-panel{scroll-margin-top:16px}
+.volunteer-application-panel[hidden],.volunteer-application-panel [hidden]{display:none!important}
+.volunteer-event-actions a[aria-current=true]{outline:3px solid #4b835f;outline-offset:3px}
+.volunteer-event-actions a:focus-visible,.volunteer-home-actions a:focus-visible{outline:3px solid #b37517;outline-offset:3px}
+@media(max-width:700px){
+ .volunteer-extended-deadline{font-size:13px;padding:10px 12px}
+ .volunteer-home-actions{gap:8px}
+ .volunteer-home-actions a{font-size:13px;min-height:48px;padding:10px 9px}
+ .volunteer-application-panel{padding-top:22px;gap:15px}
+}
+
+/* Three mutually exclusive activity views, with information shown by default. */
+.volunteer-event-actions,.volunteer-home-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.volunteer-event-actions a[aria-current=true]{background:var(--green);color:#fff;border-color:var(--green);outline:none}
+.volunteer-event-actions a[aria-current=true]:focus-visible{outline:3px solid #b37517;outline-offset:2px}
+.volunteer-info-panel,.volunteer-application-panel{padding-top:16px;padding-bottom:16px}
+.volunteer-application-panel{display:grid;gap:20px}
+.volunteer-event-actions a,.volunteer-home-actions a{min-width:0;word-break:keep-all;white-space:normal;line-height:1.35}
+@media(max-width:700px){.volunteer-event-actions,.volunteer-home-actions{gap:6px}.volunteer-event-actions a,.volunteer-home-actions a{padding:9px 4px;font-size:13px;min-height:48px}.volunteer-info-panel,.volunteer-application-panel{padding-top:12px}}
+
+/* Scoped admin tabs and read-only event accounting preflight. */
+.volunteer-admin-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0}
+.volunteer-admin-tabs button{background:#fff;border:1px solid var(--line);color:var(--green);border-radius:10px;padding:10px 4px;min-height:48px;font-weight:750;word-break:keep-all;line-height:1.4}
+.volunteer-admin-tabs button[aria-selected=true]{background:var(--green);color:white;border-color:var(--green)}
+.volunteer-budget-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.volunteer-budget-summary>div{border:1px solid var(--line);background:#fff;border-radius:12px;padding:14px;display:grid;gap:8px}
+.volunteer-budget-summary small{color:var(--muted);font-size:13px}.volunteer-budget-summary strong{font-size:19px;color:var(--green);overflow-wrap:anywhere}
+.volunteer-budget-notice{background:#f4f7f2;border-left:3px solid var(--green2);padding:14px;border-radius:8px;font-size:14px;word-break:keep-all}
+@media(max-width:700px){.volunteer-admin-tabs{gap:5px}.volunteer-admin-tabs button{font-size:13px}.volunteer-budget-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.volunteer-budget-summary>div{padding:10px}}
+
+[data-finance-controls] form{display:grid;gap:10px;padding:16px;border:1px solid var(--line);border-radius:12px;margin:16px 0}[data-finance-controls] label{display:grid;gap:5px;margin:8px 0}[data-finance-controls] input,[data-finance-controls] select{min-width:0;width:100%;box-sizing:border-box}[data-finance-controls] button{margin:4px 4px 4px 0}

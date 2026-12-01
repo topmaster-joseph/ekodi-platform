@@ -88,7 +88,7 @@
           "공식 소셜채널",
           "Instagram",
           "YouTube",
-          "/_ekodi/space/storefront.css?v=20260911-v2",
+          "/_ekodi/space/storefront.css?v=20261130-v3",
           "rel=\"canonical\" href=\"https://ekodi.kr/pizzamaru\"",
           "data-store-entity=\"pizzamaru\"",
           "\"@type\":\"Restaurant\""
@@ -96,6 +96,24 @@
         "headerExpect": [
           "x-ekodi-route: space-storefront",
           "x-robots-tag: index, follow",
+          "cache-control: no-store"
+        ]
+      },
+      {
+        "url": "https://ekodi.kr/pizzamaru/order",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "피자마루 목포대점 QR 주문",
+          "role=\"tablist\"",
+          "입금 안내",
+          "/_ekodi/space/store-order.css?v="
+        ],
+        "headerExpect": [
+          "x-ekodi-route: store-qr-order",
+          "x-ekodi-order-mode: menu-sheet-no-payment",
           "cache-control: no-store"
         ]
       },
@@ -149,6 +167,39 @@
         ]
       },
       {
+        "url": "https://ekodi.kr/bbqcg",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": [
+          "BBQ 무안청계점",
+          "전화 주문하기",
+          "메뉴·주문 방법",
+          "자체 온라인 결제는 준비 중입니다."
+        ],
+        "headerExpect": [
+          "x-ekodi-route: space-storefront",
+          "x-robots-tag: index, follow",
+          "cache-control: no-store"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/bbqcg/order",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": [
+          "QR 메뉴·주문 안내",
+          "온라인 결제 및 매장 자동 접수는 아직 준비 중입니다.",
+          "현재 이 화면에서 금액을 결제하거나 주문을 매장으로 전송할 수 없습니다.",
+          "입금 안내"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: bbqcg-qr-order",
+          "x-robots-tag: noindex, nofollow, noarchive",
+          "cache-control: no-store"
+        ]
+      },
+      {
         "url": "https://ekodi.kr/ekodimission",
         "statuses": [
           200
@@ -158,12 +209,12 @@
           "EKODI MISSION",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
           "EVERY SATURDAY",
           "이번 주 토요모임",
           "data-mission-saturday",
-          "/ekodimission/assets/saturday.js"
+          "/mission/assets/saturday.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -185,9 +236,9 @@
           "현장 참석 관리",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js",
-          "/ekodimission/assets/presence.js"
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
+          "/mission/assets/presence.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -209,17 +260,17 @@
           "활동 목록",
           "data-activity-year",
           "data-activity-month",
-          "/ekodimission/apply/261003-autumn-trip",
-          "/ekodimission/apply/260926-open-table",
+          "/mission/apply/261003-autumn-trip",
+          "/mission/apply/260926-open-table",
           "16:00–18:00",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
           "2025 사랑의 연탄봉사",
           "한국외국인선교회 무안지부 설립",
           "2026 제주 여름캠프",
-          "/ekodimission/activities/261010-naju-yeongsan"
+          "/mission/activities/261010-naju-yeongsan"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -246,8 +297,8 @@
           "data-mission-nav",
           "class=\"mission-site-header\"",
           "href=\"https://www.naju.go.kr/tour/festival/river\"",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -286,9 +337,9 @@
           "data-event-application",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/site.js",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/site.js",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -314,9 +365,9 @@
           "261003-autumn-community-trip",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/site.js",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/site.js",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -337,8 +388,8 @@
         "expect": [
           "가을 공동체 여행 공동편집",
           "data-collab-editor",
-          "/ekodimission/assets/collab.js",
-          "/ekodimission/assets/collab.css"
+          "/mission/assets/collab.js",
+          "/mission/assets/collab.css"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-collab",
@@ -454,8 +505,8 @@
           "PARTICIPATE",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -476,8 +527,8 @@
           "PARTNERSHIP",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
           "함께할 수 있는 네 가지 길"
         ],
         "headerExpect": [
@@ -502,8 +553,8 @@
           "한국외국인선교회 무안지부 설립",
           "제주 여름캠프",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -524,8 +575,8 @@
           "STORIES & NEWS",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
           "OUR JOURNEY",
           "연혁 전체 보기",
           "2026년 9–10월 선교편지"
@@ -549,8 +600,8 @@
           "GIVE & SHARE",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -571,8 +622,8 @@
           "VISION & VALUES",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
           "생명을 살리는 공동체"
         ],
         "headerExpect": [
@@ -580,6 +631,30 @@
           "x-ekodi-independent-site: true",
           "x-ekodi-publication-status: published",
           "x-robots-tag: index, follow",
+          "cache-control: no-store"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/ekodimission/assembly/2026",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "2026년 에코디선교회 정기총회",
+          "data-mission-assembly=\"2026\"",
+          "class=\"mission-site-header\"",
+          "data-mission-nav",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
+          "/mission/assets/assembly.js"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: ekodimission-public",
+          "x-ekodi-independent-site: true",
+          "x-ekodi-publication-status: published",
+          "x-robots-tag: noindex, nofollow, noarchive",
           "cache-control: no-store"
         ],
         "rollbackVerify": false
@@ -594,8 +669,8 @@
           "PRAYER",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -616,8 +691,8 @@
           "STEWARDSHIP & TRANSPARENCY",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -639,8 +714,8 @@
           "class=\"mission-site-header\"",
           "data-mission-nav",
           "data-ekodi-devotion",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
           "/bible/devotion.js"
         ],
         "headerExpect": [
@@ -662,8 +737,8 @@
           "CONTACT",
           "class=\"mission-site-header\"",
           "data-mission-nav",
-          "/ekodimission/assets/shell.css",
-          "/ekodimission/assets/shell.js"
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js"
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-public",
@@ -700,10 +775,37 @@
         "expect": [
           "에코디 봉사",
           "제12회 사랑의 연탄 배달",
+          "class=\"volunteer-brand-banner\"",
+          "1d0668d9-71d5-4fd7-8cbe-02a7e0a2e8a3.png",
+          "b92a8103-0ca0-427e-aa18-c2ba667c711c.png",
           "/volunteer/activities/2026-coal-delivery"
         ],
         "headerExpect": [
           "x-ekodi-route: volunteer-public",
+          "cache-control: no-store"
+        ]
+      },
+      {
+        "url": "https://ekodi.kr/volunteer/admin",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": [
+          "연탄봉사 신청·후원 관리",
+          "봉사 신청자 명단",
+          "연탄 후원 약정",
+          "data-volunteer-rows",
+          "data-pledge-rows",
+          "data-admin-tab=\"budget\"",
+          "data-finance-controls hidden",
+          "data-finance-form",
+          "data-finance-plan",
+          "data-finance-export",
+          "정산 잔액",
+          "/volunteer/assets/volunteer.js"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: volunteer-public",
+          "x-robots-tag: noindex",
           "cache-control: no-store"
         ]
       },
@@ -714,14 +816,48 @@
         ],
         "redirect": "manual",
         "expect": [
-          "온라인 신청서",
+          "봉사 참여 신청서",
           "data-volunteer-form",
           "name=\"privacyConsent\"",
-          "농협 351-1185-2874-13"
+          "농협 351-1185-2874-13",
+          "data-v-i18n=\"storyLead\"",
+          "data-v-i18n=\"storyFaith\"",
+          "55명의 초중고",
+          "310만원 연탄 기부금",
+          "행20:35",
+          "data-v-apply-mode=\"info\"",
+          "data-activity-panel",
+          "data-v-apply-mode=\"volunteer\"",
+          "data-v-apply-mode=\"pledge\"",
+          "data-apply-panel hidden",
+          "data-volunteer-donation-info hidden",
+          "신청 마감 연장: 2026년 12월 3일(목) 오후 11시 59분까지",
+          "목포예찬교회",
+          "data-v-lang=\"ko\"",
+          "data-v-lang=\"en\"",
+          "href=\"/volunteer/admin\"",
+          "data-v-i18n=\"privacyDetails\"",
+          "data-v-i18n=\"photoConsent\""
         ],
         "headerExpect": [
           "x-ekodi-route: volunteer-public",
           "cache-control: no-store"
+        ]
+      },
+      {
+        "url": "https://ekodi.kr/volunteer/assets/volunteer.js",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": [
+          "Volunteer Application",
+          "languageButtons",
+          "contact_conflict",
+          "history.replaceState",
+          "selectMode",
+          "submitPledge"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: volunteer-asset"
         ]
       },
       {

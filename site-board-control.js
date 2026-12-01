@@ -227,8 +227,12 @@ async function ensureInstance(env,route){
 }
 
 // The independent board accepts an EKODI administrator only after the internal
-// CONTROL_API validates the real bearer session. A claimed email, header or
-// platform role never grants board-local owner/admin/moderator permissions.
+// CONTROL_API validates the real bearer session. A claimed email or header never
+// grants permissions. Exception (owner decision 2026-11-29): the platform
+// super administrators hold every permission on every site board. Their status
+// is proven server-side only — a verified CONTROL_API super_admin session, or a
+// verified (email-confirmed) EKODI login whose email is an active super_admin
+// in both admins and admin_google_accounts (same rule as seonammedi admin).
 async function verifiedAdminPrincipal(request,env){
   if(!env?.CONTROL_API?.fetch)return null;
   const authorization=String(request.headers.get('authorization')||'');
@@ -246,7 +250,16 @@ async function verifiedAdminPrincipal(request,env){
   const email=lower(session.email);
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return null;
   const personId='admin:'+email;
-  return Object.freeze({id:personId,email,subject:{key:personId}});
+  return Object.freeze({id:personId,email,subject:{key:personId},platformRole:lower(session.role)});
+}
+
+const PLATFORM_SUPER_ADMIN_SQL="SELECT a.role FROM admins a JOIN admin_google_accounts g ON lower(trim(g.email))=lower(trim(a.email)) WHERE lower(trim(a.email))=? AND a.role='super_admin' AND g.role='super_admin' AND g.status='active' LIMIT 1";
+async function isPlatformSuperAdmin(env,principal){
+  if(principal?.platformRole==='super_admin')return true;
+  const email=lower(principal?.email);
+  if(!email||!env?.DB?.prepare)return false;
+  const row=await env.DB.prepare(PLATFORM_SUPER_ADMIN_SQL).bind(email).first().catch(()=>null);
+  return lower(row?.role)==='super_admin';
 }
 
 async function actor(request,env,instance){
@@ -258,6 +271,9 @@ async function actor(request,env,instance){
   const membership=await env.DB.prepare(`SELECT role,status FROM ekodi_board_memberships
     WHERE board_id=? AND person_id=? LIMIT 1`).bind(instance.board_id,personId).first().catch(()=>null);
   const boardMember=membership?.status==='active';
+  if(await isPlatformSuperAdmin(env,principal)){
+    return Object.freeze({authenticated:true,personId,email,role:'owner',boardMember:true,manage:true,platformSuperAdmin:true});
+  }
   const role=boardMember?(lower(membership.role)||'member'):'member';
   const manage=boardMember&&BOARD_MANAGE_ROLES.has(role);
   return Object.freeze({authenticated:true,personId,email,role,boardMember,manage});
@@ -398,6 +414,7 @@ function missionSaturdayFollowing(date,weeks){
 export function missionSaturdayLastPast(nextSaturday){
   return missionSaturdayFollowing(nextSaturday,-1);
 }
+export const MISSION_COAL_SATURDAY=Object.freeze({date:'2026-12-05',time:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달'});
 async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
   // A single, idempotent D1 statement registers every Saturday since 2024-02-03.
   // INSERT OR IGNORE preserves operator changes (cancelled/rescheduled) and prior replies.
@@ -421,6 +438,15 @@ async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
       AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
       AND status='scheduled'`)
     .bind(boardId).run();
+  // 2026-12-05 is a one-day joint Saturday: the 12th coal-delivery volunteer
+  // service: gather 09:20 at EKODI Church, move to Mokpo for the 10:00 delivery,
+  // then shared meal and devotion meeting. Only an
+  // untouched default row is converted, so operator edits are never overwritten.
+  await env.DB.prepare(`UPDATE ekodi_mission_saturday_events SET starts_at='09:20',venue=?,title=?
+    WHERE board_id=? AND meeting_date='2026-12-05' AND starts_at='11:00'
+      AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
+      AND status='scheduled'`)
+    .bind(MISSION_COAL_SATURDAY.venue,MISSION_COAL_SATURDAY.title,boardId).run();
   // Roll back the earlier mistaken weekly-17:00 auto-conversion, bounded to
   // upcoming scheduled rows with the unchanged default event metadata.
   // Explicitly customized venue, title, time and cancelled/history stay intact.
@@ -607,6 +633,20 @@ export function churchSundayWorshipEvents(today=missionKstToday(),config=CHURCH_
       url:'/ekodichurch/#worship',kind:'recurring-worship'};
   });
 }
+// 에코디 심야기도회: 매주 일~목 23:30, 에코디교회 및 온라인(교회·선교회 홈페이지 라이브). 다가오는 7일분을 공개 주요일정에 표시.
+export const CHURCH_MIDNIGHT_PRAYER=Object.freeze({title:'에코디 심야기도회',time:'23:30',
+  venue:'에코디교회 · 온라인(교회·선교회 홈페이지 라이브)',days:Object.freeze([0,1,2,3,4]),horizonDays:7});
+export function churchMidnightPrayerEvents(today=missionKstToday(),config=CHURCH_MIDNIGHT_PRAYER){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(today)))return [];
+  const out=[];
+  for(let i=0;i<config.horizonDays;i++){
+    const day=new Date(today+'T00:00:00Z');day.setUTCDate(day.getUTCDate()+i);
+    if(!config.days.includes(day.getUTCDay()))continue;
+    out.push({id:0,source:'ekodichurch',sourceLabel:'에코디교회',date:day.toISOString().slice(0,10),time:config.time,
+      venue:config.venue,title:config.title,url:'/live/church/',kind:'recurring-prayer'});
+  }
+  return out;
+}
 // 관리자 '일정'(church.events)에 등록된 공개 가능 일정. 실패해도 주요일정 화면은 계속 보여준다.
 export function churchAdminEventItems(rows){
   if(!Array.isArray(rows))return [];
@@ -655,6 +695,9 @@ async function readSharedPublicSchedules(env,instance){
   for(const event of churchSundayWorshipEvents(today)){
     if(items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&item.kind==='official-post'&&/주일/.test(item.title)))continue;
     items.push(event);
+  }
+  for(const event of churchMidnightPrayerEvents(today)){
+    if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&/심야기도/.test(item.title)))items.push(event);
   }
   items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source));
   return boardJson(instance,{ok:true,mode:'published-read-only',items:items.slice(0,30)});

@@ -54,7 +54,7 @@ export function createHuggingFaceProvider(env={},options={}){
     costClass:'free-preferred',
     capabilities:Object.freeze(['text','reasoning','code']),
     trustClass:'external',
-    resourceClass:'shared-free-api',
+    resourceClass:'ekodi-shared-api',
     fundingSource:'ekodi',
     officialPath:true,
     async invoke(input={}){

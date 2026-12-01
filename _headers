@@ -131,6 +131,29 @@
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow, noarchive
 
+# EKODI PRINT: static asset-first routing bypasses the Site Worker.
+# Allow only the first-party print editor JS/CSS; all other active content stays denied.
+# Do not relax the site-wide CSP for this browser-local, no-order/no-payment studio.
+/print
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  ! Cache-Control
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/print/
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  ! Cache-Control
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/print/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  ! Cache-Control
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
 # Proposal Studio is a read-only browser-local editor; globally locked-down CSP
 # Otherwise the global CSP blocks its same-origin JS/CSS.
 /proposal/

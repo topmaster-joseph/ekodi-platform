@@ -31,7 +31,8 @@ export function bibleCorePolicy() {
 
 export function parseScriptureReference(value) {
   const text = String(value || '').trim();
-  const match = text.match(/^(.+?)\s*(\d+)(?::(\d+)(?:\s*[-~]\s*(\d+))?)?$/u);
+  // Half-verse marks (e.g. 1:1-9a, 1:9b-15) read the whole verse; the citation keeps the mark.
+  const match = text.match(/^(.+?)\s*(\d+)(?::(\d+)[ab]?(?:\s*[-~]\s*(\d+)[ab]?)?)?$/u);
   if (!match) return null;
   const book = resolveBook(match[1]);
   if (!book) return null;
