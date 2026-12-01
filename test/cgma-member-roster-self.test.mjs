@@ -13,10 +13,11 @@ function setup(){
   const proof=async v=>JSON.stringify([v.store,v.name,v.phone]);
   const store={
     async find(id){return records.get(id)},
-    async submit(id,user,hash){if(limited)return 'limited';if(records.get(id)?.state==='approved')return 'already_approved';records.set(id,{tenant:'cheonggye',person_id:id,state:'pending',proof:hash,version:'v1'});return 'pending'},
+    async pending(){return [...records.values()].filter(r=>r.state==='pending')},
+    async submit(id,user,hash){if(limited)return 'limited';if(records.get(id)?.state==='approved')return 'already_approved';records.set(id,{tenant:'cheonggye',person_id:id,auth_user_id:user,updated_at:1,state:'pending',proof:hash,version:'v1'});return 'pending'},
     async approve(p){const old=records.get(p.personId);if(old?.state!=='pending'||old.version!==p.version||old.proof!==p.proof||[...records.values()].some(r=>r.state==='approved'&&r.proof===p.proof))return false;records.set(p.personId,{...old,state:'approved',roster_no:p.rosterNo,store_id:p.storeId,reviewer_id:p.reviewerId});return true}
   };
-  const service=createRosterSelfService({identity:async r=>r,normalize:v=>v?.store&&v?.name&&v?.phone?v:null,proof,store,rows:async()=>{if(fail)throw Error('offline');return rows},authorizeReviewer:async(_,who)=>who.person_id===reviewer,storeAllowed:async(id,match)=>allow&&id===storeId&&match.store===input.store});
+  const service=createRosterSelfService({identity:async r=>r,normalize:v=>v?.store&&v?.name&&v?.phone?v:null,proof,store,rows:async()=>{if(fail)throw Error('offline');return rows},authorizeReviewer:async(_,who)=>who.person_id===reviewer,targetActive:async()=>true,resolveStore:async row=>row.store===input.store?storeId:null,storeAllowed:async(id,match)=>allow&&id===storeId&&match.store===input.store});
   return {service,records,setRows:v=>rows=v,setAllow:v=>allow=v,setLimited:v=>limited=v,setFail:v=>fail=v};
 }
 const approval=(p=person)=>({personId:p,storeId,version:'v1',reviewMethod:'registered_contact'});
@@ -29,3 +30,5 @@ test('current roster revalidation prevents revoked and duplicate identity projec
 test('rate limit and provider outage fail closed',async()=>{const {service:s,setLimited,setFail}=setup();setLimited(true);assert.equal((await s.submit(identity(person),input)).status,429);setLimited(false);await s.submit(identity(person),input);await s.review(identity(reviewer),approval());setFail(true);assert.equal((await s.read(identity(person))).status,503)});
 
 test('name and phone match alone is not reviewer attestation',async()=>{const {service:s}=setup();await s.submit(identity(person),input);assert.equal((await s.review(identity(reviewer),{...approval(),reviewMethod:'match_only'})).status,400)});
+
+test('review queue requires scoped reviewer and masks member contact',async()=>{const {service:s}=setup();await s.submit(identity(person),input);await s.submit(identity(other),{...input,name:'없는 회원'});assert.equal((await s.queue(identity(person))).status,403);const r=await s.queue(identity(reviewer));assert.equal(r.status,200);assert.equal(r.data.items.length,2);assert.equal(r.data.items[0].phoneMasked,'010****1234');assert.ok(!('proof' in r.data.items[0]));assert.ok(!('phone' in r.data.items[0]));assert.equal(r.data.items[1].status,'review_required');});
