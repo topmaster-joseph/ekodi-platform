@@ -89,6 +89,46 @@ try{
    report.profiles.push({profile:profile.name,actor,passed:true,financeCalls:calls.filter(c=>c.path.endsWith('/finance')).length});
    await context.close();
   }
+  // Public signup uses a separate empty browser context: no login, cookies or test token.
+  const guest=await browser.newContext({viewport:{width:profile.width,height:profile.height},isMobile:profile.name==='mobile',hasTouch:profile.name==='mobile',locale:'ko-KR',serviceWorkers:'block'});
+  const submissions=[];
+  const campaignPath='/volunteer/api/campaigns/2026-coal-delivery/';
+  await guest.route('**/*',async route=>{
+   const req=route.request(),url=new URL(req.url()),method=req.method().toUpperCase();
+   const reply=body=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});
+   if(url.origin===ORIGIN&&url.pathname===campaignPath+'status')return reply({ok:true,registration_open:true,applied_count:0,capacity:50,waitlist_count:0});
+   if(url.origin===ORIGIN&&url.pathname===campaignPath+'apply'){
+    assert.equal(method,'POST');assert.equal(req.headers().authorization,undefined);
+    const data=req.postDataJSON();submissions.push(data);
+    assert.equal(data.privacyConsent,true);
+    return reply({ok:true,receiptId:data.mode==='volunteer'?'11111111-0000-4000-8000-000000000001':'22222222-0000-4000-8000-000000000002',participationStatus:data.mode==='volunteer'?'applied':'',pledgeStatus:data.mode==='pledge'?'pending':''});
+   }
+   if(!['GET','HEAD','OPTIONS'].includes(method)||req.headers().authorization)return route.abort('blockedbyclient');
+   return route.continue();
+  });
+  const publicPage=await guest.newPage();publicPage.setDefaultTimeout(15000);
+  const publicResponse=await publicPage.goto(ORIGIN+'/volunteer/activities/2026-coal-delivery',{waitUntil:'domcontentloaded',timeout:30000});
+  assert.equal(publicResponse?.status(),200);
+  await publicPage.locator('[data-v-apply-mode="volunteer"]').click();
+  const application=publicPage.locator('[data-volunteer-form]'), submit=application.locator('button[type="submit"]');
+  await application.locator('[name="name"]').fill('QA guest fixture');
+  await application.locator('[name="phone"]').fill('0000000001');
+  await application.locator('[name="privacyConsent"]').check();
+  await submit.click();
+  await publicPage.waitForFunction(()=>document.querySelector('[data-volunteer-form] [data-status]').textContent.includes('11111111'));
+  assert.equal(await submit.isDisabled(),true);
+  await publicPage.locator('[data-v-apply-mode="pledge"]').click();
+  await application.locator('[name="bricks"]').fill('10');
+  await submit.click();
+  await publicPage.waitForFunction(()=>document.querySelector('[data-volunteer-form] [data-status]').textContent.includes('22222222'));
+  assert.equal(await submit.isDisabled(),true);
+  await publicPage.locator('[data-v-apply-mode="volunteer"]').click();
+  assert.equal(await submit.isDisabled(),true);
+  assert.match(await application.locator('[data-status]').textContent(),/11111111/);
+  assert.deepEqual(submissions.map(x=>[x.mode,x.partySize,x.bricks]),[['volunteer',1,0],['pledge',0,10]]);
+  assert.equal(new URL(publicPage.url()).pathname,'/volunteer/activities/2026-coal-delivery');
+  report.profiles.push({profile:profile.name,actor:'anonymous-applicant',passed:true,syntheticApplications:2});
+  await guest.close();
  }
  report.passed=true;
 }finally{await browser.close();await fs.writeFile(OUTPUT+'/report.json',JSON.stringify(report,null,2));}

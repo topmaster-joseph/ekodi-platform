@@ -114,7 +114,8 @@ if(form){
  const originalTitle=document.title;
  const initialLanguage=new URL(location.href).searchParams.get('lang');
  let language=initialLanguage==='en'?'en':'ko';
- let open=false,saving=false,finished=false,knownStatus=null,hadStatusError=false,lastOutcome=null,lastError='';
+ let open=false,saving=false,knownStatus=null,hadStatusError=false,lastError='';
+ const outcomes=new Map();
  let selectedMode=null;
  const translate=key=>messages[language][key]||messages[language].genericError;
  const formatted=(s,values)=>s.replace(/\{(\w+)\}/g,(_,key)=>String(values[key]??''));
@@ -138,6 +139,7 @@ if(form){
    if(active)link.setAttribute('aria-current','true');
    else link.removeAttribute?.('aria-current');
   }
+  const finished=outcomes.has(value);
   btn.disabled=!open||saving||finished||(!!applyPanel&&!selectedMode);
   btn.textContent=finished?(language==='en'?english.completed:'접수 완료'):
     language==='en'?(doesPledge?english.submitPledge:english.submitVolunteer):
@@ -157,6 +159,7 @@ if(form){
   message.textContent='';message.dataset.state='';
   if(saving){message.textContent=translate('saving');return}
   if(lastError){message.dataset.state='error';message.textContent=translate(lastError);return}
+  const lastOutcome=outcomes.get(mode.value);
   if(lastOutcome){
    message.dataset.state='success';
    const label=lastOutcome.mode==='pledge'?'pledgeSuccess':
@@ -185,7 +188,8 @@ if(form){
  // One privacy-protected form is shared; the two buttons reveal only their own fields.
  // No form is submitted when a mode button is clicked.
  function selectMode(target,{updateUrl=true,scroll=false}={}){
-  if(!['info','volunteer','pledge'].includes(target))return;
+  if(saving||!['info','volunteer','pledge'].includes(target))return;
+  if(target!==(selectedMode||'info'))lastError='';
   if(target!=='info')mode.value=target;
   selectedMode=target==='info'?null:target;
   if(updateUrl){
@@ -196,7 +200,7 @@ if(form){
     history.replaceState(history.state,'',url.toString());
    }catch{}
   }
-  sync();
+  sync();renderMessage();
   if(scroll&&target!=='info')form.scrollIntoView?.({block:'start',behavior:'smooth'});
  }
  modeLinks.forEach(link=>link.addEventListener('click',event=>{event?.preventDefault();selectMode(link.dataset.vApplyMode);}));
@@ -218,8 +222,9 @@ if(form){
   .then(getJson).then(data=>{knownStatus=data;open=data.ok===true&&data.registration_open===true;hadStatusError=false;renderStatus();sync();})
   .catch(()=>{open=false;hadStatusError=true;renderStatus();sync();});
  form.addEventListener('submit',async event=>{
-   event.preventDefault();lastError='';lastOutcome=null;renderMessage();
-   if(!open||saving||finished)return;
+   event.preventDefault();
+   if(!open||saving||outcomes.has(mode.value)||!selectedMode)return;
+   lastError='';renderMessage();
    if(!form.reportValidity())return;
    const raw=new FormData(form),purpose=String(raw.get('mode')||'volunteer');
    const payload={name:String(raw.get('name')||'').trim(),phone:String(raw.get('phone')||'').trim(),affiliation:String(raw.get('affiliation')||'').trim(),
@@ -233,7 +238,7 @@ if(form){
        const allowed=['invalid_application','application_closed','contact_conflict','application_unavailable','persistence_unverified'];
        lastError=allowed.includes(data.error)?data.error:'genericError';
      }else{
-       finished=true;lastOutcome={mode:purpose,receiptId:String(data.receiptId),participationStatus:String(data.participationStatus||'')};
+       outcomes.set(purpose,{mode:purpose,receiptId:String(data.receiptId),participationStatus:String(data.participationStatus||'')});
        message.focus?.();
        try{const bus=new BroadcastChannel('ekodi-volunteer-application');bus.postMessage({campaign:slug,at:Date.now()});bus.close()}catch{}
      }
