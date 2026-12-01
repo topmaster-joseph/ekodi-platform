@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {seonamSiteLogout,SITE_LOGOUT_JS} from '../services/independent-board/site-logout.mjs';
+import {seonamSiteLogout,SITE_LOGOUT_JS,SITE_LOGOUT_SOURCE} from '../services/independent-board/site-logout.mjs';
+import {Script} from 'node:vm';
 
 const KEY='sb-renzehysxirjilvdxacv-auth-token';
 function store(seed){const m=new Map(seed?[[KEY,JSON.stringify({access_token:seed})]]:[]);return {getItem:k=>m.has(k)?m.get(k):null,removeItem:k=>m.delete(k),has:k=>m.has(k)}}
@@ -43,7 +44,7 @@ test('logout is wired into the board shell and the home app with the same functi
   assert.match(worker,/<script>'\+script\+'\\n;'\+SITE_LOGOUT_JS\+'<\\\/script>'/,'logout rides the single inline script');
   assert.ok(SITE_LOGOUT_JS.startsWith('try{(')&&SITE_LOGOUT_JS.endsWith(')(true)}catch{}'),'isolated from the page script');
   const app=await readFile(new URL('../sites/seonammedi/public/app.js',import.meta.url),'utf8');
-  assert.ok(app.includes('try{('+seonamSiteLogout.toString()+')(false)}catch{}'),'home app.js must carry the same logout function');
+  assert.ok(app.includes('try{('+SITE_LOGOUT_SOURCE+')(false)}catch{}'),'home app.js must carry the same logout function');
   const central=JSON.stringify(worker.match(/const BOARD_CATEGORY_CLIENT_JS=.*/)[0]);
   assert.doesNotMatch(central,/site-logout|removeItem/,'central-category stays free of credential handling');
 });
@@ -53,4 +54,20 @@ test('phone footer keeps 관리·로그아웃 on the title row and every other f
   assert.match(css,/footer\.site-footer\{display:grid!important;grid-template-columns:minmax\(0,1fr\) auto auto/);
   assert.match(css,/footer\.site-footer>\.site-logout\{grid-column:3;grid-row:1/);
   assert.match(css,/footer\.site-footer>:not\(a\):not\(\.site-logout\):not\(\.site-footer-copy\)\{grid-column:1\/-1/);
+});
+
+test('the shipped inline snippet runs on its own in a page (bundler-safe, no __name helper)',async()=>{
+  // Regression 2026-12-01: deriving the snippet with Function#toString() picked up
+  // esbuild keepNames `__name(...)` calls after wrangler bundling; in the browser that
+  // threw inside try/catch and the button never appeared.
+  const src=await readFile(new URL('../services/independent-board/site-logout.mjs',import.meta.url),'utf8');
+  assert.doesNotMatch(src,/\.toString\(\)\s*\+/,'snippet must be a literal source string');
+  assert.doesNotMatch(SITE_LOGOUT_JS,/__name|__defProp/);
+  let appended=null;
+  const footer={querySelector:()=>null,append:b=>{appended=b}};
+  const store={getItem:()=>JSON.stringify({access_token:'t'}),removeItem(){}};
+  const context={document:{querySelector:q=>q==='footer.site-footer'?footer:null,createElement:()=>({addEventListener(){}})},localStorage:store,sessionStorage:store,URL,location:{href:'https://x/',search:''}};
+  new Script(SITE_LOGOUT_JS).runInNewContext(context);
+  assert.ok(appended,'button is appended when a session exists');
+  assert.equal(appended.textContent,'로그아웃');
 });
