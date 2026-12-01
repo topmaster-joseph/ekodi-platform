@@ -322,7 +322,8 @@
     if(!missionAuthUi)return;
     const authenticated=status==='in';
     missionAuthUi.state.textContent=authenticated?missionAccountLabel(account):'';
-    missionAuthUi.state.title=authenticated?christmasT('로그인 아이디: ','Signed in as: ')+missionAccountLabel(account):'';
+    missionAuthUi.state.title=authenticated?'로그인 아이디: '+missionAccountLabel(account):'';
+    if(christmasEnglish&&authenticated)missionAuthUi.state.title='Signed in as: '+missionAccountLabel(account);
     missionAuthUi.state.hidden=!authenticated;
     missionAuthUi.login.hidden=authenticated;
     missionAuthUi.logout.hidden=!authenticated;
