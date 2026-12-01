@@ -21,6 +21,7 @@ on:
       - 'test/management-platform-foundation.test.mjs'
       - 'test/management-responsive-layout.test.mjs'
       - 'test/management-workbench-ui.test.mjs'
+      - 'test/management-session-safety.test.mjs'
       - 'deploy/manifests/management.worker.json'
       - 'ekodi-service-manifest.js'
       - 'ekodi-shell-injector.js'
@@ -37,6 +38,7 @@ on:
       - 'test/management-platform-foundation.test.mjs'
       - 'test/management-responsive-layout.test.mjs'
       - 'test/management-workbench-ui.test.mjs'
+      - 'test/management-session-safety.test.mjs'
       - 'deploy/manifests/management.worker.json'
       - 'ekodi-service-manifest.js'
       - 'ekodi-shell-injector.js'
@@ -70,7 +72,7 @@ jobs:
           node --check management-platform.js
           node --check management-worker.js
           node --check management/app.js
-          node --test test/management-platform-foundation.test.mjs test/management-responsive-layout.test.mjs test/management-workbench-ui.test.mjs
+          node --test test/management-platform-foundation.test.mjs test/management-responsive-layout.test.mjs test/management-workbench-ui.test.mjs test/management-session-safety.test.mjs
           npm run validate:boundaries
           npm run validate:shell
           npm run validate:mission
