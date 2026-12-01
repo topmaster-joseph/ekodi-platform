@@ -48,4 +48,26 @@ fi
 query scripts/sql/mission-christmas-2026-postflight.sql true "$tmp/post.json"
 jq -c '.[0]' "$tmp/post.json"
 jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/post.json" >/dev/null
+# Management read-only role deliberately lacks EXECUTE on the public RPC.
+# Preserve privilege separation: independently prove the anonymous API projection.
+case "$project" in
+  lxcxwbdwwojjkgybbqii) public_key="${CHRISTMAS_DEV_PUBLISHABLE_KEY:?DEV publishable key required}";;
+  renzehysxirjilvdxacv) public_key="${CHRISTMAS_PROD_PUBLISHABLE_KEY:?PROD publishable key required}";;
+  *) exit 1;;
+esac
+[[ "$public_key" == sb_publishable_* ]] || { echo 'Only a publishable key is permitted'; exit 1; }
+echo "Anonymous catalog proof: project=$project"
+catalog_ok=false
+for attempt in 1 2 3 4 5; do
+  code="$(curl -sS --max-time 15 -o "$tmp/catalog.json" -w '%{http_code}' -X POST "https://$project.supabase.co/rest/v1/rpc/mission_christmas_2026_public_catalog" -H "apikey: $public_key" -H 'Content-Type: application/json' --data '{}')" || code=000
+  if [ "$code" = 200 ] && jq -e '.ok == true and (.activities | type == "array" and length == 0)' "$tmp/catalog.json" >/dev/null; then
+    catalog_ok=true
+    break
+  fi
+  # Allow bounded PostgREST schema-cache propagation without replaying writes.
+  if [ "$code" != 404 ] && [ "$code" != 503 ] && [ "$code" != 000 ]; then break; fi
+  sleep 2
+done
+test "$catalog_ok" = true || { echo "Anonymous catalog proof failed HTTP $code; no success claim" >&2; exit 1; }
+echo '{"public_empty":true,"anonymous_catalog_http":200}'
 echo "Christmas schema verified on $project: 17 private closed records, tenant-scoped guards, no public or participant data."

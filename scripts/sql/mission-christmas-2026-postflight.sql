@@ -10,5 +10,4 @@ select
  has_function_privilege('anon','public.mission_christmas_2026_public_catalog()','EXECUTE') as public_read,
  not has_function_privilege('anon','public.mission_christmas_2026_apply(text[],integer,text,text,boolean,boolean)','EXECUTE') as private_write,
  not has_function_privilege('anon','public.mission_christmas_2026_publish(boolean)','EXECUTE') as private_publish,
- has_function_privilege('authenticated','public.mission_christmas_2026_admin_settings(text,text,boolean)','EXECUTE') as admin_entry,
- jsonb_array_length(public.mission_christmas_2026_public_catalog()->'activities')=0 as public_empty;
+ has_function_privilege('authenticated','public.mission_christmas_2026_admin_settings(text,text,boolean)','EXECUTE') as admin_entry;
