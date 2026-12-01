@@ -32,20 +32,27 @@ const FIELDS = [
 ];
 export const DESIGN_FIELDS=Object.freeze(FIELDS.map(f=>Object.freeze({id:f[0],name:f[1],audience:f[2],topics:Object.freeze(f[3].split(',')),imageDirection:f[4],layoutOffset:({personal:0,franchise:7,brand:13,food:19,build:24,service:31,farm:37,nonprofit:4,institution:10,organization:28,event:43})[f[0]],lead:({personal:1,franchise:2,brand:0,food:1,build:1,service:3,farm:1,nonprofit:3,institution:4,organization:4,event:3})[f[0]]})));
 export const COMMON_DESIGN_MODULES=Object.freeze(DESIGN_ROLES.flatMap(role=>DESIGN_LAYOUTS.map(layout=>Object.freeze({id:`common-${role}-${String(layout.id).padStart(2,'0')}`,role,layout:layout.id,name:layout.name,version:HOMEPAGE_DESIGN_VERSION}))));
-const NARRATIVE_ORDERS=Object.freeze([
+export const DESIGN_NARRATIVE_ORDERS=Object.freeze([
  ['about','gallery','contact','events','news'],['gallery','about','events','news','contact'],
  ['contact','about','gallery','news','events'],['about','events','gallery','contact','news'],
  ['news','about','gallery','events','contact'],['events','about','contact','gallery','news'],
  ['gallery','contact','about','news','events'],['about','news','events','gallery','contact'],
  ['news','gallery','about','contact','events'],['contact','gallery','events','about','news']
 ]);
+export function fieldSectionOrder(field,index,orders){
+ const base=orders[Math.floor((index-1)/50)]||orders[0];
+ return base.slice(field.lead).concat(base.slice(0,field.lead));
+}
+export function defaultHomepageDesignControls(seed,order){
+ return {theme:seed%10,font:seed%3===0?'serif':'sans',density:'balanced',aspect:'auto',alignment:'auto',radius:'auto',order:order.slice()};
+}
 export function fieldDesignModules(fieldId){
  const field=DESIGN_FIELDS.find(f=>f.id===fieldId)||DESIGN_FIELDS[0];
  return Array.from({length:500},(_,i)=>{
-  const narrative=Math.floor(i/50),layout=DESIGN_LAYOUTS[(i+field.layoutOffset)%50],order=NARRATIVE_ORDERS[narrative];
+  const narrative=Math.floor(i/50),layout=DESIGN_LAYOUTS[(i+field.layoutOffset)%50];
   return {id:`${field.id}-${String(i+1).padStart(3,'0')}`,field:field.id,index:i+1,narrative,
    layout:layout.id,name:`${field.topics[narrative]} · ${layout.name}`,imageDirection:field.imageDirection,
-   sectionOrder:order.slice(field.lead).concat(order.slice(0,field.lead)),version:HOMEPAGE_DESIGN_VERSION};
+   sectionOrder:fieldSectionOrder(field,i+1,DESIGN_NARRATIVE_ORDERS),version:HOMEPAGE_DESIGN_VERSION};
  });
 }
 
@@ -63,8 +70,9 @@ export function resolveHomepageDesign(site={},slug='',preference=site.design){
  const seed=designSeed(slug||site.display_name||'homepage');
  const index=Number.isInteger(raw.index)&&raw.index>=1&&raw.index<=rights.designs?raw.index:seed%rights.designs+1;
  const module=fieldDesignModules(field.id)[index-1];
+ const defaults=defaultHomepageDesignControls(seed,module.sectionOrder);
  const modules={};if(rights.common>50&&raw.modules&&typeof raw.modules==='object')for(const [role,id] of Object.entries(raw.modules)){const m=COMMON_DESIGN_MODULES.find(m=>m.id===id&&m.role===role);if(m&&COMMON_DESIGN_MODULES.indexOf(m)<rights.common)modules[role]=m.layout;}
  const order=[];if(rights.compose&&Array.isArray(raw.order))for(const role of raw.order)if(DESIGN_ROLES.includes(role)&&role!=='hero'&&!order.includes(role))order.push(role);
- for(const role of module.sectionOrder)if(!order.includes(role))order.push(role);
- return {plan,rights,field,module,seed,artSeed:designSeed((slug||site.display_name||'homepage')+'|'+field.id),modules,order,theme:rights.theme&&Number.isInteger(raw.theme)&&raw.theme>=0&&raw.theme<10?raw.theme:seed%10,font:rights.theme&&['sans','serif','rounded'].includes(raw.font)?raw.font:(seed%3===0?'serif':'sans'),density:rights.compose&&['compact','balanced','airy'].includes(raw.density)?raw.density:'balanced',aspect:rights.tune&&['auto','1/1','4/5','16/9'].includes(raw.aspect)?raw.aspect:'auto',alignment:rights.tune&&['auto','start','center','end'].includes(raw.alignment)?raw.alignment:'auto',radius:rights.tune&&['auto','square','soft','round'].includes(raw.radius)?raw.radius:'auto'};
+ for(const role of defaults.order)if(!order.includes(role))order.push(role);
+ return {plan,rights,field,module,seed,artSeed:designSeed((slug||site.display_name||'homepage')+'|'+field.id),modules,order,theme:rights.theme&&Number.isInteger(raw.theme)&&raw.theme>=0&&raw.theme<10?raw.theme:defaults.theme,font:rights.theme&&['sans','serif','rounded'].includes(raw.font)?raw.font:defaults.font,density:rights.compose&&['compact','balanced','airy'].includes(raw.density)?raw.density:defaults.density,aspect:rights.tune&&['auto','1/1','4/5','16/9'].includes(raw.aspect)?raw.aspect:defaults.aspect,alignment:rights.tune&&['auto','start','center','end'].includes(raw.alignment)?raw.alignment:defaults.alignment,radius:rights.tune&&['auto','square','soft','round'].includes(raw.radius)?raw.radius:defaults.radius};
 }

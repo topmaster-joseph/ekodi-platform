@@ -1,6 +1,6 @@
 import {DESIGN_FIELDS,DESIGN_LAYOUTS,DESIGN_ENTITLEMENTS} from './homepage-design-catalog.js';
 import {homepageDesignLibraryResponse,homepageDesignPlanTable} from './homepage-design-view.js';
-import {homepageDesignOwnerClient} from './homepage-design-client.js';
+import {homepageDesignOwnerClient,HOMEPAGE_OWNER_EDITOR_VERSION} from './homepage-design-client.js';
 // EKODIBIZ 홈페이지 구독 서비스 — 화면 탭(신청·요금제·업종별 기능·이용 기준) + 단계형 신청(유형→요금제 설명→결제·추가→상담/바로 구독)
 // Canonical public page: https://ekodi.kr/homepage , 관리자: https://ekodi.kr/homepage/admin
 // 기존 신청·자동 개설 RPC를 재사용하고 공통 문의 API로 담당자에게 제안·후속 업무를 알린다.
@@ -283,7 +283,7 @@ export function ekodiBizHomepageServiceHtml() {
     <a href="/ekodibiz/refund">환불정책</a>
   </nav>
 </header>
-<main data-ekodibiz-homepage-service="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}">
+<main data-ekodibiz-homepage-service="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-homepage-owner-editor-version="${HOMEPAGE_OWNER_EDITOR_VERSION}">
   <section class="hero">
     <span class="badge">제작비 0원 · 부가세 포함 · 월납 9,900원부터</span>
     <h1>홈페이지, 월 9,900원으로 시작하세요</h1>
