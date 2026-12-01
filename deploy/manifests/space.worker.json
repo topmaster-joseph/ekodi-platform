@@ -670,7 +670,7 @@
         ],
         "headerExpect": [
           "x-ekodi-route: ekodimission-assembly-data",
-          "cache-control: private, no-store"
+          "cache-control: no-store"
         ],
         "rollbackVerify": false
       },
