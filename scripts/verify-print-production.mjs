@@ -16,7 +16,8 @@ function inspect(path,type,body,headers){
     // with 'self'. An absent directive is also safe because default-src remains 'none'.
     // Fail closed for arbitrary third-party network destinations.
     const connections=directives.filter(item=>item==='connect-src'||item.startsWith('connect-src '));
-    assert.ok(connections.every(item=>item==="connect-src 'none'"||item==="connect-src 'self'"),
+    const allowed=new Set(["connect-src 'none'","connect-src 'self'","connect-src 'self' https://renzehysxirjilvdxacv.supabase.co"]);
+    assert.ok(connections.every(item=>allowed.has(item)),
       path+' unexpected outbound CSP: '+csp.slice(0,500));
     assert.ok(!csp.includes("script-src 'none'"),path+' blocks editor JavaScript');
     assert.match(String(headers.get('cache-control')||''),/no-store/,path+' draft cache policy');
@@ -24,7 +25,7 @@ function inspect(path,type,body,headers){
     assert.match(body,/<meta name="robots" content="noindex,nofollow"/,path+' privacy');
   }else if(path==='/print/studio.js'){
     assert.match(type,/javascript/i,path+' content-type');
-    for(const marker of ['createObjectURL','mailto:ekodibiz@gmail.com','svgFor(',"'requestQuote'"])
+    for(const marker of ['createObjectURL','svgFor(',"'requestQuote'"])
       assert.ok(body.includes(marker),path+' missing '+marker);
   }else{
     assert.match(type,/css/i,path+' content-type');
@@ -34,6 +35,7 @@ function inspect(path,type,body,headers){
 }
 export async function verifyPrintProduction({fetchImpl=fetch,log=()=>{}}={}){
   const checked=[];
+  let currentOrderUI=false;
   for(const path of [...PRINT_PATHS,'/print/studio.js','/print/studio.css']){
     let error;
     for(let attempt=0;attempt<3;attempt++){
@@ -43,6 +45,7 @@ export async function verifyPrintProduction({fetchImpl=fetch,log=()=>{}}={}){
         assert.equal(response.status,200,path+' unexpected status '+response.status);
         const body=await response.text();
         inspect(path,response.headers.get('content-type')||'',body,response.headers);
+        if(path==='/print/')currentOrderUI=body.includes('<script defer src="/print/orders.js"></script>');
         checked.push({path,status:response.status,characters:body.length});
         log('OK '+path);
         error=null;break;
@@ -52,6 +55,18 @@ export async function verifyPrintProduction({fetchImpl=fetch,log=()=>{}}={}){
       }
     }
     if(error)throw Error('EKODI Print canary failure '+path+': '+String(error.message||error));
+  }
+  // During staged release the old static build may remain live. Only require
+  // the new orders asset if the deployed HTML actually references it.
+  if(currentOrderUI){
+    const orders=await fetchImpl(ORIGIN+'/print/orders.js',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000)});
+    assert.equal(orders.status,200,'print orders.js not deployed');
+    assert.match(String(orders.headers.get('content-type')||''),/javascript/i);
+    const code=await orders.text();
+    for(const marker of ['EKODIPrintOrders','print_requests','print_quote_acceptances','print_fulfillment_events'])
+      assert.ok(code.includes(marker),'orders.js missing '+marker);
+    checked.push({path:'/print/orders.js',status:200,characters:code.length});
+    log('OK /print/orders.js');
   }
   const res=await fetchImpl(ORIGIN+'/__ekodi/version',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000)});
   assert.equal(res.status,200,'Shared Site attestation response');
