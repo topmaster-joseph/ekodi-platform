@@ -46,10 +46,10 @@ test('published site is a generic one-page site with contact, safe links and str
 });
 
 test('renderer fetches the public RPC and sets its own CSP and route header', async () => {
-  let called = null;
-  const res = await renderHomepageSubscriptionSite(new Request('https://ekodi.kr/hp-abcd1234'), env, 'hp-abcd1234', async (url, init) => { called = { url, body: init.body }; return new Response(JSON.stringify(published)); });
-  assert.equal(called.url, 'https://x.supabase.co/rest/v1/rpc/homepage_site_public');
-  assert.deepEqual(JSON.parse(called.body), { p_slug: 'hp-abcd1234' });
+  const calls = [];
+  const res = await renderHomepageSubscriptionSite(new Request('https://ekodi.kr/hp-abcd1234'), env, 'hp-abcd1234', async (url, init) => { calls.push({ url, body: init.body }); return new Response(JSON.stringify(published)); });
+  assert.equal(calls[0].url, 'https://x.supabase.co/rest/v1/rpc/homepage_site_public');
+  assert.deepEqual(JSON.parse(calls[0].body), { p_slug: 'hp-abcd1234' });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('x-ekodi-route'), 'space-homepage-subscription');
   assert.match(res.headers.get('content-security-policy'), /style-src 'unsafe-inline'/);

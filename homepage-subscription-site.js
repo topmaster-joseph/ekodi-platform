@@ -1,3 +1,5 @@
+import {resolveHomepageDesign} from './homepage-design-catalog.js';
+import {HOMEPAGE_DESIGN_CSS,designVariables,renderDesignModule} from './homepage-design-view.js';
 // EKODIBIZ 홈페이지 구독으로 자동 개설되는 사이트(https://ekodi.kr/hp-xxxxxxxx) 공개 화면.
 // 데이터: public.homepage_site_public(p_slug) — 공개 전(준비 중)에는 이름·연락처를 노출하지 않는다.
 // 개인·매장·기관·단체·조직·행사 공용 한 페이지 템플릿 + 검색엔진용 구조화 데이터(JSON-LD).
@@ -30,6 +32,11 @@ export async function fetchHomepageSite(slug, env, fetchImpl = fetch) {
     });
     if (!r.ok) return null;
     const d = await r.json().catch(() => null);
+    if(d && d.published){
+      try{const dr=await fetchImpl(`${env.SUPABASE_URL}/rest/v1/rpc/homepage_design_read`,{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'content-type':'application/json'},body:JSON.stringify({p_slug:String(slug).toLowerCase()})});
+        if(dr.ok){const pref=await dr.json();if(pref?.ok&&pref.design){d.design=pref.design;if(pref.plan)d.plan=pref.plan;}}}
+      catch{/* Existing sites remain available while the design schema converges. */}
+    }
     return d && typeof d === 'object' ? d : null;
   } catch { return null; }
 }
@@ -64,11 +71,11 @@ footer{width:min(880px,calc(100% - 32px));margin:0 auto 24px;padding:18px 0;bord
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.gallery figure{margin:0}.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}.gallery figcaption{font-size:12px;color:var(--muted)}
 .events{list-style:none;padding:0;margin:0}.events li{padding:8px 0;border-bottom:1px solid var(--line)}.events p{margin:.2rem 0 0}.post{padding:10px 0;border-bottom:1px solid var(--line)}.post h3{margin:0}.post .date{margin:0;font-size:12px}`;
 
-function shell({ title, description, canonical, robots, jsonLd = '', body }) {
+function shell({ title, description, canonical, robots, jsonLd = '', body, design = null }) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:type" content="website">
-<style>${CSS}</style>${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}</head><body>${body}
+<style>${CSS}${HOMEPAGE_DESIGN_CSS}</style>${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}</head><body${design ? ` class="design-site" data-font="${design.font}" data-density="${design.density}" data-radius="${design.radius}" style="${designVariables(design)}"` : ''}>${body}
 <footer data-site-shell="footer">이 홈페이지는 <a href="https://ekodi.kr/homepage">에코디비즈 홈페이지 구독</a>으로 운영됩니다.</footer></body></html>`;
 }
 
@@ -96,17 +103,21 @@ export function renderHomepageSiteHtml(site, slug, mediaBase = '') {
   const gallery = (Array.isArray(site.gallery) ? site.gallery : []).map((g) => ({ url: homepageMediaUrl(mediaBase, g?.path), caption: String(g?.caption || '') })).filter((g) => g.url);
   const posts = Array.isArray(site.posts) ? site.posts : [];
   const events = Array.isArray(site.events) ? site.events : [];
-  const extra = `${gallery.length ? `<section aria-labelledby="gallery"><h2 id="gallery">사진</h2><div class="gallery">${gallery.map((g) => `<figure><img src="${esc(g.url)}" alt="${esc(g.caption || name)}" loading="lazy" decoding="async">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div></section>` : ''}
-${events.length ? `<section aria-labelledby="events"><h2 id="events">일정</h2><ul class="events">${events.map((e) => `<li><b>${esc(kdate(e.event_date))}${e.event_time ? ` ${esc(e.event_time)}` : ''}</b> ${esc(e.title)}${e.place ? ` <span>· ${esc(e.place)}</span>` : ''}${e.note ? `<p>${esc(e.note)}</p>` : ''}</li>`).join('')}</ul></section>` : ''}
-${posts.length ? `<section aria-labelledby="posts"><h2 id="posts">소식</h2>${posts.map((x) => `<article class="post"><h3>${esc(x.title)}</h3><p class="date">${esc(kdate(x.created_at))}</p>${x.body ? `<p>${nl2br(x.body)}</p>` : ''}</article>`).join('')}</section>` : ''}`;
-  const body = `<main data-homepage-site="${esc(slug)}">
-${hero ? `<img class="hero" src="${esc(hero)}" alt="${esc(name)}" fetchpriority="high">` : ''}
-<section><span class="kicker">${esc(a.label)}</span><h1>${esc(site.headline || name)}</h1>${site.intro ? `<p>${esc(site.intro)}</p>` : ''}
-<div class="actions">${phone ? `<a class="btn primary" href="tel:${esc(tel(phone))}">전화하기</a>` : ''}${map ? `<a class="btn" href="${esc(map)}" target="_blank" rel="noopener noreferrer">지도 보기</a>` : ''}${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`).join('')}</div></section>
-${info ? `<section aria-labelledby="info"><h2 id="info">${a.schema === 'Event' ? '행사 안내' : '안내'}</h2><dl>${info}</dl></section>` : ''}
-${extra}
+  const design=resolveHomepageDesign(site,slug);
+  const moduleId=role=>`common-${role}-${String(design.modules[role]||((design.module.layout+design.module.narrative*3+['hero','about','services','gallery','news','events','contact','links','process','faq'].indexOf(role)*7-1)%50+1)).padStart(2,'0')}`;
+  const sectionLabels={personal:['활동·연락 안내','작품과 활동'],franchise:['지점 이용 안내','공간과 서비스'],brand:['방문·이용 안내','브랜드와 공간'],food:['방문·이용 안내','음식과 공간'],build:['작업 상담 안내','공간과 작업'],service:['이용·교육 안내','서비스와 교육 현장'],farm:['구매·방문 안내','산지와 상품'],nonprofit:['모임·참여 안내','공동체 활동'],institution:['기관 이용 안내','교육·사업 현장'],organization:['조직·참여 안내','주요 활동'],event:['행사 안내','행사와 장소']}[design.field.id]||['안내','사진'];
+  const sections={};
+  if(info)sections.contact=renderDesignModule(moduleId('contact'),{id:'info',title:sectionLabels[0],items:[phone&&{title:'전화',body:phone},address&&{title:a.schema==='Event'?'장소':'주소',body:address},hours&&{title:a.schema==='Event'?'일정':'운영시간',body:hours}].filter(Boolean)},design);
+  if(gallery.length)sections.gallery=renderDesignModule(moduleId('gallery'),{title:sectionLabels[1],items:gallery.map(g=>({image:g.url,caption:g.caption||name}))},design);
+  if(events.length)sections.events=renderDesignModule(moduleId('events'),{title:'일정',items:events.map(e=>({title:e.title,date:kdate(e.event_date)+(e.event_time?' '+e.event_time:''),body:[e.place,e.note].filter(Boolean).join(' · ')}))},design);
+  if(posts.length)sections.news=renderDesignModule(moduleId('news'),{id:'posts',title:'소식',items:posts.map(x=>({title:x.title,body:x.body,date:kdate(x.created_at)}))},design);
+  const ordered=[...design.order,...Object.keys(sections)].filter((role,i,all)=>all.indexOf(role)===i&&sections[role]);
+  const actions=[phone&&{url:'tel:'+tel(phone),label:'전화하기'},map&&{url:map,label:'지도 보기'},...links].filter(Boolean);
+  const body = `<main data-homepage-site="${esc(slug)}" data-design-id="${design.module.id}" data-design-version="${design.module.version}">
+${renderDesignModule(moduleId('hero'),{kicker:a.label,title:site.headline||name,body:site.intro,image:hero,imageAlt:name,artwork:!hero,actions},design)}
+${ordered.map(role=>sections[role]).join('')}
 </main>`;
-  return { status: 200, html: shell({ title: `${name} · EKODI`, description: site.intro || name, canonical, robots: 'index,follow', jsonLd: homepageSiteJsonLd(site, canonical), body }) };
+  return { status: 200, html: shell({ title: `${name} · EKODI`, description: site.intro || name, canonical, robots: 'index,follow', jsonLd: homepageSiteJsonLd(site, canonical), body, design }) };
 }
 
 export async function renderHomepageSubscriptionSite(request, env, slug, fetchImpl = fetch) {

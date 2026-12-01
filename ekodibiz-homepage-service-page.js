@@ -1,3 +1,6 @@
+import {DESIGN_FIELDS,DESIGN_LAYOUTS,DESIGN_ENTITLEMENTS} from './homepage-design-catalog.js';
+import {homepageDesignLibraryResponse,homepageDesignPlanTable} from './homepage-design-view.js';
+import {homepageDesignOwnerClient} from './homepage-design-client.js';
 // EKODIBIZ 홈페이지 구독 서비스 — 화면 탭(신청·요금제·업종별 기능·이용 기준) + 단계형 신청(유형→요금제 설명→결제·추가→상담/바로 구독)
 // Canonical public page: https://ekodi.kr/homepage , 관리자: https://ekodi.kr/homepage/admin
 // 기존 신청·자동 개설 RPC를 재사용하고 공통 문의 API로 담당자에게 제안·후속 업무를 알린다.
@@ -146,6 +149,7 @@ export function isEkodiBizHomepageAdminPath(pathname = '') {
 export function ekodiBizHomepageRoute(request, url) {
   if (!['GET', 'HEAD'].includes(request.method)) return null;
   const head = request.method === 'HEAD';
+  if (/^\/homepage\/designs\/?$/.test(url.pathname)) return homepageDesignLibraryResponse(url,{head});
   if (isEkodiBizHomepageServicePath(url.pathname)) return ekodiBizHomepageServiceResponse({ head });
   if (isEkodiBizHomepageAdminPath(url.pathname)) return ekodiBizHomepageAdminResponse({ head });
   return null;
@@ -335,6 +339,7 @@ export function ekodiBizHomepageServiceHtml() {
         <details><summary>계산 내역 보기</summary><ul id="calcLines"></ul><p id="calcNote"></p></details>
       </div>
       <details class="step"><summary>내 유형에 맞는 이용 제안 미리 보기</summary><pre id="salesPreview" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px"></pre></details>
+      <div class="step"><h3>우리다운 디자인 선택</h3><p>공통 디자인 모듈 500개와 11개 분야별 500개씩의 구성을 바탕으로 글·사진에 맞춰 배치를 보정합니다.</p><a id="designBrowse" href="/homepage/designs">디자인 둘러보기·선택</a><input id="designChoice" type="hidden"><p id="designChoiceLabel" class="note" aria-live="polite">선택하지 않으면 홈페이지 주소에 맞는 추천 디자인을 자동 적용합니다.</p></div>
       <div class="step"><h3><span class="num">4</span>신청자 정보</h3>
         <div class="row">
           <label>이름·기관·단체명 * <input id="business" maxlength="80" required autocomplete="organization"></label>
@@ -368,6 +373,7 @@ export function ekodiBizHomepageServiceHtml() {
       <tr><th scope="row">맞춤 개발</th><td data-label="기능·개발 범위">요금제 밖 전용 기능(외부 시스템 연동 등)</td><td class="num" data-label="제작비">견적</td><td class="num" data-label="월 구독료">기능별 유지비</td></tr></tbody></table></div>
     <p class="note legend">${Object.entries(FEATURE_STATUS).map(([k, v]) => `<span class="st st-${k}">${v.label}</span> ${esc(v.note)}`).join('<br>')}<br>기능별 제공 상태는 구독 신청 탭의 요금제 설명과 업종별 기능 탭에 표시됩니다.</p>
     <p class="note">표시된 금액으로 매월 이용합니다. 최소 약정기간과 월납 할증이 없습니다. 첫 달만 적용되는 행사 가격이 아닌 기본 월 요금입니다. 연납은 선택할 수 있으며, 12개월 이용료를 10개월 금액으로 선납합니다.</p>
+    <h2>구독 단계별 디자인·맞춤화</h2>${homepageDesignPlanTable()}
     <h2 id="addons">추가 옵션</h2>
     <div class="table-wrap"><table><thead><tr><th>옵션</th><th>요금</th></tr></thead><tbody>${addonRows}</tbody></table></div>
   </section>
@@ -404,6 +410,8 @@ export function ekodiBizHomepageServiceHtml() {
   <nav aria-label="에코디비즈 푸터 메뉴"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/ekodibiz/refund">환불정책</a><a href="/">EKODI</a></nav>
 </footer>
 <script>(function(){
+  var DESIGN_FIELDS=${JSON.stringify(DESIGN_FIELDS)},DESIGN_LAYOUTS=${JSON.stringify(DESIGN_LAYOUTS)},DESIGN_RIGHTS=${JSON.stringify(DESIGN_ENTITLEMENTS)};
+  function designPreference(){var m=v('designChoice').match(/^([a-z]+)-([0-9]{3})$/);return m&&DESIGN_FIELDS.some(function(f){return f.id===m[1];})&&Number(m[2])>=1&&Number(m[2])<=500?{field:m[1],index:Number(m[2])}:null;}
   var PRICING=${JSON.stringify(P)};
   var AUDIENCES=${JSON.stringify(HOMEPAGE_AUDIENCES)};
   var estimate=${estimateHomepageSubscription.toString()};
@@ -428,6 +436,9 @@ export function ekodiBizHomepageServiceHtml() {
   function update(){var inc=PRICING.plans[v('plan')].includes;
     ['booking','payment'].forEach(function(k){var input=$(k);if(input.disabled&&!inc[k])input.checked=false;input.disabled=inc[k];if(inc[k])input.checked=true;});
     var e=estimate(PRICING,sel());last=e;
+    var dp=designPreference(),df=DESIGN_FIELDS.find(function(f){return f.id===(dp&&dp.field);})||DESIGN_FIELDS.find(function(f){return f.audience===audience().id;})||DESIGN_FIELDS[2];
+    $('designBrowse').href='/homepage/designs?field='+df.id+'&plan='+e.plan;
+    $('designChoiceLabel').textContent=dp?(dp.index>DESIGN_RIGHTS[e.plan].designs?'선택한 디자인은 S2 이상에서 이용할 수 있습니다. 현재 단계의 디자인을 다시 고르거나 요금제를 변경해 주세요.':df.name+' · '+df.topics[Math.floor((dp.index-1)/50)]+' · '+DESIGN_LAYOUTS[(dp.index-1+df.layoutOffset)%50].name):'선택하지 않으면 홈페이지 주소에 맞는 추천 디자인을 자동 적용합니다.';
     $('salesPreview').textContent=salesBuild({display_name:v('business'),audience:audience().id,plan:e.plan,contract:e.contract,options:sel()},PRICING,AUDIENCES,estimate).draft;
     $('calcMonthlyLabel').textContent=e.contract==='annual'?'월 환산 약':'월 예상 구독료';
     $('calcMonthly').textContent=won(e.monthly);
@@ -439,7 +450,7 @@ export function ekodiBizHomepageServiceHtml() {
   [].slice.call(document.querySelectorAll('[data-preset]')).forEach(function(b){b.addEventListener('click',function(){var p=JSON.parse(b.getAttribute('data-preset'));
     $('type').value=p.type;setPlan(p.plan);$('pages').value=0;$('social').value=p.social||0;$('lang').value=0;
     ['booking','payment','logo','photo'].forEach(function(k){$(k).disabled=false;$(k).checked=!!p[k];});$('nonprofit').checked=!!p.nonprofit;update();openPage('apply');});});
-  setPlan('S1');$('plan').value='S1';update();
+  var dq=new URLSearchParams(location.search),requestedPlan=dq.get('plan');$('designChoice').value=dq.get('design')||'';var initialDesign=designPreference(),initialField=DESIGN_FIELDS.find(function(f){return f.id===(initialDesign&&initialDesign.field);});if(initialField){var ar=document.querySelector('[name=audience][value='+initialField.audience+']');if(ar)ar.checked=true;}setPlan(Object.prototype.hasOwnProperty.call(PRICING.plans,requestedPlan)?requestedPlan:'S1');update();
   var f=$('hpForm'),s=$('status'),d=$('done'),btns=[$('send'),$('subscribe')];
   f.addEventListener('submit',async function(e){e.preventDefault();s.className='status';
     var mode=(e.submitter&&e.submitter.getAttribute('data-mode'))||'consult',sub=mode==='subscribe';
@@ -448,13 +459,14 @@ export function ekodiBizHomepageServiceHtml() {
     if(v('phone')&&!/^[0-9+\\-\\s()]{8,20}$/.test(v('phone'))){s.className='status error';s.textContent='연락처를 확인해 주세요.';return;}
     if(!$('consent').checked){s.className='status error';s.textContent='개인정보 수집·이용에 동의해 주세요.';return;}
     if(sub&&!$('terms').checked){s.className='status error';s.textContent='바로 구독 신청은 요금제·이용 기준 확인에 체크해 주세요.';return;}
+    var dp=designPreference();if(dp&&dp.index>DESIGN_RIGHTS[v('plan')].designs){s.className='status error';s.textContent='현재 구독 단계의 디자인을 선택해 주세요.';return;}
     update();var c=last;btns.forEach(function(x){x.disabled=true;});s.textContent='신청서를 보내고 있습니다.';
     var cm={'12':'월납 (기존 선택값)',annual:'연납 · 12개월 선납',monthly:'월납 · 최소 약정기간 없음'}[c.contract];
     var head=sub?'[홈페이지 바로 구독 신청]':'[홈페이지 구독 상담 신청]';
-    var msg=[head,'신청 방식: '+(sub?'바로 구독 신청 (요금·이용기준 확인 동의)':'상담 신청'),'이용 유형: '+audience().name,'이름·기관·단체명: '+v('business'),'담당자: '+v('name'),'연락처: '+v('phone'),'이메일: '+v('email'),'업종·유형: '+(v('type')||'-'),'현재 홈페이지·SNS: '+(v('current')||'-'),'상인회 회원: '+$('member').options[$('member').selectedIndex].text,'비영리: '+($('nonprofit').checked?'예':'아니오'),'-',
+    var msg=[head,'신청 방식: '+(sub?'바로 구독 신청 (요금·이용기준 확인 동의)':'상담 신청'),'이용 유형: '+audience().name,'이름·기관·단체명: '+v('business'),'담당자: '+v('name'),'연락처: '+v('phone'),'이메일: '+v('email'),'디자인 요청: '+(v('designChoice')||'자동 추천'),'업종·유형: '+(v('type')||'-'),'현재 홈페이지·SNS: '+(v('current')||'-'),'상인회 회원: '+$('member').options[$('member').selectedIndex].text,'비영리: '+($('nonprofit').checked?'예':'아니오'),'-',
       '[선택 구성 · 예상 금액(부가세 포함)]'].concat(c.lines.map(function(l){return '- '+l.label+': 월 '+won(l.amount);}),[$('logo').checked?'- 로고 디자인(1회)':'',$('photo').checked?'- 사진 촬영(1회)':'','납부 방식: '+cm+(c.discountRate?' · 할인 '+Math.round(c.discountRate*100)+'%':''),'월 예상 구독료: '+won(c.monthly),'제작비: '+won(c.setup),'첫 결제 예상: '+won(c.firstPayment),'-','개인정보 동의: 예','요청사항: '+(v('message')||'-')]).filter(function(x){return x!=='';}).join('\\n');
     var prov=null;
-    try{var pr=await fetch('${EKODIBIZ_HOMEPAGE_SUPABASE_URL}/rest/v1/rpc/homepage_subscription_submit',{method:'POST',headers:{apikey:'${EKODIBIZ_HOMEPAGE_SUPABASE_KEY}','content-type':'application/json'},cache:'no-store',body:JSON.stringify({p:{mode:mode,audience:audience().id,plan:c.plan,contract:c.contract,monthly_estimate:c.monthly,display_name:v('business'),email:v('email'),phone:v('phone'),contact_name:v('name'),message:v('message'),consent:$('consent').checked,terms:$('terms').checked,website:v('website'),options:{pages:v('pages'),social:v('social'),lang:v('lang'),booking:$('booking').checked,payment:$('payment').checked,logo:$('logo').checked,photo:$('photo').checked,member:v('member'),nonprofit:$('nonprofit').checked,type:v('type'),current:v('current')}}})});
+    try{var pr=await fetch('${EKODIBIZ_HOMEPAGE_SUPABASE_URL}/rest/v1/rpc/homepage_subscription_submit',{method:'POST',headers:{apikey:'${EKODIBIZ_HOMEPAGE_SUPABASE_KEY}','content-type':'application/json'},cache:'no-store',body:JSON.stringify({p:{mode:mode,audience:audience().id,plan:c.plan,contract:c.contract,monthly_estimate:c.monthly,display_name:v('business'),email:v('email'),phone:v('phone'),contact_name:v('name'),message:v('message'),consent:$('consent').checked,terms:$('terms').checked,website:v('website'),options:{design:designPreference()||{},pages:v('pages'),social:v('social'),lang:v('lang'),booking:$('booking').checked,payment:$('payment').checked,logo:$('logo').checked,photo:$('photo').checked,member:v('member'),nonprofit:$('nonprofit').checked,type:v('type'),current:v('current')}}})});
       prov=await pr.json().catch(function(){return null;});
     }catch(err){prov=null;}
     if(prov&&prov.ok===false){var em={rate_limited:'같은 이메일로 오늘 신청이 많습니다. 내일 다시 시도하거나 전화로 문의해 주세요.',busy:'신청이 많아 잠시 후 다시 시도해 주세요.',phone_required:'바로 구독 신청은 전화번호가 필요합니다.',terms_required:'요금제·이용 기준 확인에 체크해 주세요.',consent_required:'개인정보 수집·이용에 동의해 주세요.',invalid_email:'이메일 주소를 확인해 주세요.',invalid_phone:'연락처를 확인해 주세요.'};s.className='status error';s.textContent=em[prov.error]||'신청 처리에 실패했습니다. ${o.phone} 로 연락 주세요.';btns.forEach(function(x){x.disabled=false;});return;}
@@ -496,7 +508,7 @@ export function ekodiBizHomepageServiceHtml() {
       (gal.length<(L.gallery||0)?'<label class="file">사진 추가 (여러 장 가능) <input type="file" accept="image/*" multiple data-up="gallery"></label>':'<p class="note">현재 요금제의 갤러리 한도('+(L.gallery||0)+'장)를 모두 사용했습니다.</p>');
     h+='<h4>게시판(소식)</h4>'+(L.board?'<form data-post><input name="title" maxlength="120" placeholder="제목" required><textarea name="body" maxlength="5000" placeholder="내용"></textarea><button type="submit" class="primary">소식 올리기</button></form>'+(d.posts||[]).map(function(p){return '<div class="item"><b>'+hpEsc(p.title)+'</b> <span class="note">'+hpEsc(String(p.created_at||'').slice(0,10))+'</span> <button type="button" class="ghost" data-del-post="'+hpEsc(p.id)+'">삭제</button></div>';}).join(''):'<p class="note">'+PLAN_NOTE+'</p>');
     h+='<h4>일정표</h4>'+(L.schedule?'<form data-event><div class="row"><input name="event_date" type="date" required><input name="event_time" maxlength="40" placeholder="시간 (예: 오전 10시)"></div><input name="title" maxlength="120" placeholder="일정 이름" required><input name="place" maxlength="120" placeholder="장소"><button type="submit" class="primary">일정 추가</button></form>'+(d.events||[]).map(function(e){return '<div class="item"><b>'+hpEsc(e.event_date)+'</b> '+hpEsc(e.event_time||'')+' '+hpEsc(e.title)+(e.place?' · '+hpEsc(e.place):'')+' <button type="button" class="ghost" data-del-event="'+hpEsc(e.id)+'">삭제</button></div>';}).join(''):'<p class="note">'+PLAN_NOTE+'</p>');
-    el.innerHTML=h+'<p class="status" role="status"></p>';}
+    el.innerHTML=h+'<p class="status" role="status"></p>';el.dispatchEvent(new CustomEvent('homepage-manager-rendered',{bubbles:true}));}
   async function loadMgr(slug){var el=box.querySelector('[data-mgr="'+slug+'"]');if(!el)return;try{renderMgr(el,await hpRpc('homepage_site_manage',{p_slug:slug}));}catch(e){el.innerHTML='<p class="status error">'+hpEsc(e.message)+'</p>';}}
   function mgrOf(t){var el=t.closest('[data-mgr]');return el?{el:el,slug:el.getAttribute('data-mgr'),st:el.querySelector('.status')}:null;}
   function say(m,txt,ok){if(m&&m.st){m.st.className='status '+(ok?'ok':'error');m.st.textContent=txt;}}
@@ -521,6 +533,7 @@ export function ekodiBizHomepageServiceHtml() {
   box.addEventListener('submit',async function(e){var f=e.target.closest('form[data-slug]');if(!f)return;e.preventDefault();var st=f.querySelector('.status'),b=f.querySelector('button');b.disabled=true;st.className='status';st.textContent='저장 중입니다.';
     try{await hpRpc('homepage_site_owner_update',{p_slug:f.getAttribute('data-slug'),p:{headline:f.headline.value,intro:f.intro.value,phone:f.phone.value,address:f.address.value,hours:f.hours.value,links:linesToLinks(f.links.value)}});st.className='status ok';st.textContent='저장했습니다. 공개 중인 홈페이지는 몇 분 안에 바뀝니다.';}
     catch(err){st.className='status error';st.textContent=err.message;}b.disabled=false;});
+  ${homepageDesignOwnerClient()}
   function maybe(){if(!loaded&&!document.getElementById('minePanel').hidden){loaded=true;load();}}
   document.getElementById('ptab-mine').addEventListener('click',maybe);
   [].slice.call(document.querySelectorAll('[data-goto="minePanel"]')).forEach(function(a){a.addEventListener('click',function(){setTimeout(maybe,0);});});
