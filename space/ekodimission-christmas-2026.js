@@ -82,3 +82,24 @@
   form.addEventListener('submit',e=>{e.preventDefault();void save(false)});cancel.addEventListener('click',()=>{void save(true)});
   window.addEventListener('ekodi:mission-auth-changed',()=>{void read()});window.addEventListener('ekodi:auth-logout',()=>{void read()});void read();
 })();
+
+// Guest intake and authenticated receipt linking. Never persist receipt or PII in storage.
+(()=>{
+ const root=document.querySelector('[data-christmas-page]');if(!root)return;
+ const guests=[...root.querySelectorAll('[data-christmas-guest]')],member=root.querySelector('[data-christmas-form]'),partner=root.querySelector('[data-christmas-partner]'),claim=root.querySelector('[data-christmas-claim]');
+ const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
+ const messages={CLAIM_INVALID:'접수번호와 로그인 계정의 확인된 이메일을 확인해 주세요.',CLAIM_REVIEW_REQUIRED:'이미 신청한 일정이 있거나 접수가 마감되었습니다. 운영자에게 연결을 문의해 주세요.',GUEST_RATE_LIMIT:'오늘의 비로그인 신청 횟수를 초과했습니다. 로그인 후 관리하거나 운영자에게 문의해 주세요.',APPLICATION_CLOSED:'신청이 마감된 일정이 있습니다.',INVALID_FIELDS:'입력 항목과 개인정보 동의를 확인해 주세요.'};
+ function sync(){const signed=Boolean(token());guests.forEach(f=>f.hidden=signed);if(member)member.hidden=!signed;if(partner)partner.hidden=!signed;if(claim)claim.hidden=!signed;const login=root.querySelector('[data-christmas-login]');if(login)login.hidden=signed;}
+ async function send(path,payload,bearer=''){const headers={'content-type':'application/json'};if(bearer)headers.authorization='Bearer '+bearer;const r=await fetch('/mission/api/christmas/2026/'+path,{method:'POST',headers,body:JSON.stringify(payload),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok||d.ok!==true)throw Error(messages[d.error]||'처리 결과를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.');return d;}
+ for(const f of guests)f.addEventListener('submit',async e=>{e.preventDefault();if(token()){sync();return}if(!f.reportValidity())return;
+  const el=f.elements,cooperation=f.dataset.christmasGuest==='cooperation',out=f.querySelector('[data-guest-result]'),button=f.querySelector('[type=submit]');
+  const keys=cooperation?['261225-christmas-cooperation']:[...f.querySelectorAll('[name=activity]:checked')].map(x=>x.value);
+  if(!keys.length){out.textContent='참여할 일정을 선택해 주세요.';return}
+  const payload={keys,name:el.guestName.value,email:el.email.value,phone:el.phone.value,partySize:cooperation?1:Number(el.partySize.value),role:cooperation?'support':el.role.value,note:cooperation?'기관·단체: '+el.organization.value.trim().replace(/[\r\n]+/g,' ')+'\n협력 내용: '+el.details.value.trim():el.note.value,consent:el.consent.checked,website:el.website.value};
+  button.disabled=true;out.textContent='접수 중입니다.';
+  try{const d=await send('guest',payload);out.replaceChildren();const title=document.createElement('strong');title.textContent=d.applications.some(a=>a.status==='waitlist')?'접수 완료 · 대기 일정 포함':'접수 완료';const note=document.createElement('p');note.textContent='아래 접수번호를 안전하게 보관해 주세요. 로그인 후 신청내역 연결에 사용합니다.';const code=document.createElement('code');code.textContent=d.receipt;const copy=document.createElement('button');copy.type='button';copy.className='button secondary';copy.textContent='접수번호 복사';copy.onclick=async()=>{try{await navigator.clipboard.writeText(d.receipt);copy.textContent='복사됨'}catch{copy.textContent='접수번호를 직접 복사해 주세요'}};out.append(title,note,code,copy);f.reset();button.hidden=true;
+  }catch(err){out.textContent=err.message;}finally{button.disabled=false;}
+ });
+ if(claim)claim.addEventListener('submit',async e=>{e.preventDefault();const bearer=token();if(!bearer){sync();return}if(!claim.reportValidity())return;const status=claim.querySelector('[data-claim-status]'),button=claim.querySelector('button');button.disabled=true;status.textContent='연결 중입니다.';try{await send('claim',{receipt:claim.elements.receipt.value.trim()},bearer);if(token()!==bearer)return;claim.reset();status.textContent='내 신청내역 연결 완료';window.dispatchEvent(new Event('ekodi:mission-auth-changed'));}catch(err){status.textContent=err.message;}finally{button.disabled=false}});
+ window.addEventListener('ekodi:mission-auth-changed',sync);window.addEventListener('ekodi:auth-logout',sync);sync();
+})();

@@ -698,7 +698,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     if(!force&&((active&&['INPUT','SELECT','TEXTAREA'].includes(active.tagName))||document.querySelector('dialog[open]')))return;
     activityLiveBusy=true;
     try{
-      const fresh=await activityRpc('activity_admin_snapshot',{p_workspace_slug:workspace,p_activity_key:activityKey});
+      const fresh=await activityRpc(workspace==='ekodimission'&&isMissionChristmasActivity(activityKey)?'mission_christmas_2026_admin_snapshot':'activity_admin_snapshot',{p_workspace_slug:workspace,p_activity_key:activityKey});
       const signature=activitySnapshotSignature(fresh);
       if(force||signature!==activityLiveSignature){activityLiveSignature=signature;await activityAdmin(activityKey,true)}
     }catch{}finally{activityLiveBusy=false}
@@ -739,7 +739,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
       const requested=activityKeyOverride||new URLSearchParams(location.search).get('activity')||missionDefault||activities[0]?.activity_key||'';
       const christmas=workspace==='ekodimission'&&isMissionChristmasActivity(requested);
       const [snap,shareInfo,paymentSnap,messageHistory]=requested?await Promise.all([
-        activityRpc('activity_admin_snapshot',{p_workspace_slug:workspace,p_activity_key:requested}),
+        activityRpc(christmas?'mission_christmas_2026_admin_snapshot':'activity_admin_snapshot',{p_workspace_slug:workspace,p_activity_key:requested}),
         activityRpc('activity_admin_share_status',{p_workspace_slug:workspace,p_activity_key:requested}).catch(()=>({active:false,unavailable:true})),
         christmas?Promise.resolve({summary:{},payments:[]}):activityRpc('activity_admin_payment_snapshot',{p_workspace_slug:workspace,p_activity_key:requested}).catch(()=>({summary:{},payments:[]})),
         activityRpc('activity_admin_message_history',{p_workspace_slug:workspace,p_activity_key:requested,p_limit:10}).catch(()=>({messages:[]}))

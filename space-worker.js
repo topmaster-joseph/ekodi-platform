@@ -36,7 +36,7 @@ const MISSION_TRIP_COLLAB_PATH='/ekodimission/edit/261003-autumn-trip';
 const MISSION_COLLAB_API='/ekodimission/api/collab';
 const MISSION_ADMIN_ACTIVITY_RPC_API='/ekodimission/api/admin/activity-rpc';
 const MISSION_ADMIN_ME_API='/ekodimission/api/admin/me';
-const MISSION_ADMIN_ACTIVITY_RPCS=new Set(['mission_christmas_2026_admin_settings','mission_christmas_2026_publish','activity_admin_snapshot','activity_admin_update_participation','activity_admin_add_participant','activity_admin_share_status','activity_admin_create_share','activity_admin_revoke_share','activity_admin_upsert_media_link','activity_admin_hide_media_link','activity_admin_payment_snapshot','activity_admin_update_payment','activity_admin_message_recipients','activity_admin_record_message','activity_admin_message_history','ekodi_points_operator_award_attendance']);
+const MISSION_ADMIN_ACTIVITY_RPCS=new Set(['mission_christmas_2026_admin_snapshot','mission_christmas_2026_admin_settings','mission_christmas_2026_publish','activity_admin_snapshot','activity_admin_update_participation','activity_admin_add_participant','activity_admin_share_status','activity_admin_create_share','activity_admin_revoke_share','activity_admin_upsert_media_link','activity_admin_hide_media_link','activity_admin_payment_snapshot','activity_admin_update_payment','activity_admin_message_recipients','activity_admin_record_message','activity_admin_message_history','ekodi_points_operator_award_attendance']);
 const MISSION_SHARE_PATH_RE=/^\/ekodimission\/share\/([A-Za-z0-9_-]{32,200})$/;
 const MISSION_ACTIVITY_ARCHIVE_RE=/^\/ekodimission\/activities\/([a-z0-9-]+)\/archive$/;
 const MISSION_ACTIVITY_MEDIA_RE=/^\/ekodimission\/api\/activities\/([a-z0-9-]+)\/media$/;
@@ -353,6 +353,37 @@ async function routeMissionAdminActivityRpc(request,env){
     const response=json(env,{error:'activity_gateway_upstream_unavailable',message:'행사 관리 데이터 연결을 확인해 주세요.'},503);response.headers.set('x-ekodi-activity-gateway','mission-admin-v1');return response;
   }
 }
+async function routeChristmasGuestApplication(request,env,claim=false){
+  const respond=(body,status=200)=>{const r=json(env,body,status);r.headers.set('cache-control','private, no-store');return r;};
+  if(request.method!=='POST')return respond({ok:false,error:'method_not_allowed'},405);
+  if(request.headers.get('origin')!=='https://ekodi.kr')return respond({ok:false,error:'origin_not_allowed'},403);
+  if(!String(request.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return respond({ok:false,error:'invalid_content_type'},415);
+  if(env.DATA_ENABLED!=='true'||!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return respond({ok:false,error:'application_unavailable'},503);
+  let b;try{const raw=await request.text();if(raw.length>8192)return respond({ok:false,error:'payload_too_large'},413);b=JSON.parse(raw)}catch{return respond({ok:false,error:'invalid_json'},400)}
+  if(!b||typeof b!=='object'||Array.isArray(b))return respond({ok:false,error:'invalid_fields'},400);
+  const authorization=String(request.headers.get('authorization')||'');
+  let args,rpc;
+  if(claim){
+    if(!/^Bearer [^\s]+$/i.test(authorization))return respond({ok:false,error:'authentication_required'},401);
+    if(typeof b.receipt!=='string'||!/^[a-f0-9]{48}$/.test(b.receipt))return respond({ok:false,error:'CLAIM_INVALID'},400);
+    rpc='mission_christmas_2026_claim';args={p_receipt:b.receipt};
+  }else{
+    if(authorization)return respond({ok:false,error:'use_member_application'},400);
+    if(!Array.isArray(b.keys)||b.keys.length<1||b.keys.length>17||!b.keys.every(k=>typeof k==='string'&&/^(?:261225-christmas-(?:worship|open-table|cooperation)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(k)))return respond({ok:false,error:'invalid_activity'},400);
+    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>80||typeof b.email!=='string'||b.email.length>254||!b.email.trim()||typeof(b.phone??'')!=='string'||String(b.phone??'').length>40||!Number.isInteger(b.partySize)||b.partySize<1||b.partySize>20||!['participant','mascot','card','interpretation','safety','support'].includes(b.role)||typeof(b.note??'')!=='string'||String(b.note??'').length>500||b.consent!==true||b.cancel===true||b.website)return respond({ok:false,error:'invalid_fields'},400);
+    if(b.keys.includes('261225-christmas-cooperation')&&(b.keys.length!==1||!/^기관·단체: [^\n]+\n협력 내용: .+/.test(b.note||'')))return respond({ok:false,error:'invalid_cooperation'},400);
+    rpc='mission_christmas_2026_guest_apply';args={p_keys:[...new Set(b.keys)],p_name:b.name.trim(),p_email:b.email.trim(),p_phone:String(b.phone||'').trim(),p_party_size:b.partySize,p_role:b.role,p_note:String(b.note||''),p_consent:true,p_website:''};
+  }
+  try{
+    const headers={apikey:env.SUPABASE_PUBLISHABLE_KEY,'content-type':'application/json','cache-control':'no-store'};if(claim)headers.authorization=authorization;
+    const upstream=await fetch(env.SUPABASE_URL+'/rest/v1/rpc/'+rpc,{method:'POST',headers,body:JSON.stringify(args)});
+    const d=await upstream.json().catch(()=>null);
+    if(!upstream.ok){const known=['CLAIM_INVALID','CLAIM_REVIEW_REQUIRED','CHRISTMAS_AUTH_REQUIRED','APPLICATION_CLOSED','GUEST_RATE_LIMIT','INVALID_FIELDS','INVALID_ACTIVITY','INVALID_COOPERATION','PRIVACY_CONSENT_REQUIRED','CHRISTMAS_CAPACITY_EXCEEDED'];const code=known.find(x=>String(d?.message||'').includes(x));return respond({ok:false,error:code||'application_unavailable'},upstream.status===401?401:code==='GUEST_RATE_LIMIT'?429:code?409:503);}
+    if(d?.ok!==true||!Array.isArray(d.applications)||(!claim&&!/^[a-f0-9]{48}$/.test(d.receipt||'')))return respond({ok:false,error:'application_unavailable'},503);
+    return respond({ok:true,...(!claim?{receipt:d.receipt}:{}),applications:d.applications.map(a=>({activity_key:a.activity_key,status:a.status,party_size:a.party_size}))});
+  }catch{return respond({ok:false,error:'application_unavailable'},503)}
+}
+
 async function routeChristmasMemberApplication(request,env){
   if(!['GET','POST'].includes(request.method))return json(env,{ok:false,error:'method_not_allowed'},405);
   if(request.method==='POST'&&request.headers.get('origin')!=='https://ekodi.kr')return json(env,{ok:false,error:'origin_not_allowed'},403);
@@ -603,6 +634,8 @@ export default{
       }),'space-gone');
     }
     const christmasPath=missionRuntimePath(url.pathname);
+    if(christmasPath==='/ekodimission/api/christmas/2026/guest')return routeChristmasGuestApplication(request,env);
+    if(christmasPath==='/ekodimission/api/christmas/2026/claim')return routeChristmasGuestApplication(request,env,true);
     if(christmasPath==='/ekodimission/api/christmas/2026/applications')return routeChristmasMemberApplication(request,env);
     const missionApplicationMatch=missionRuntimePath(url.pathname).match(MISSION_ACTIVITY_APPLICATION_RE);
     if(missionApplicationMatch)return submitMissionEventApplication(request,env,missionApplicationMatch[1],missionApplicationMatch[1]);
