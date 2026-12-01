@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {verifyIndependentBoardLive, LIVE_BOARDS} from '../scripts/verify-independent-board-live.mjs';
 import {readFile} from 'node:fs/promises';
 
-function fixture({mismatch = false, subscription = true, leak = false, social = false, singlesLeak = false, privateLeak = false, privateHeaderLeak = false, privateHeaderValue = null} = {}) {
+function fixture({mismatch = false, subscription = true, leak = false, social = false, singlesLeak = false, privateLeak = false, privateHeaderLeak = false, privateHeaderValue = null, missionLeak = false} = {}) {
   const calls = [];
   const fetcher = async (url, options) => {
     calls.push({path: url.pathname, method: options.method, authorization: options.headers.authorization});
@@ -27,6 +27,12 @@ function fixture({mismatch = false, subscription = true, leak = false, social = 
       if (path.endsWith('/api/health')) return new Response(JSON.stringify({
         ok: true, boardId: id, siteId: site, independent: true, aiIndependent: true,
       }), {status: 200, headers});
+      if (site === 'ekodimission') {
+        if (path.endsWith('/api/me')) return new Response(JSON.stringify({authenticated: false, tier: 'guest'}), {status: 200, headers});
+        if (path.endsWith('/api/posts') || path.endsWith('/api/shared-schedules'))
+          return new Response(JSON.stringify({error: 'authentication_required', tier: 'guest'}), {status: missionLeak ? 200 : 401, headers});
+        if (path === '/ekodimission/board') return new Response('<h1>로그인이 필요합니다</h1>', {status: 401, headers: {...headers, 'content-type': 'text/html; charset=utf-8'}});
+      }
       if (path.endsWith('/api/posts')) return new Response(JSON.stringify({boardId: id, items: []}), {status: 200, headers});
       if (path.endsWith('/api/config')) return new Response(JSON.stringify({siteId: 'cgma', allowAnonymousWrite: false}), {status: 200, headers});
       if (path.endsWith('/api/categories') || path.endsWith('/api/search')) return new Response(JSON.stringify({items: []}), {status: 200, headers});
@@ -49,10 +55,15 @@ test('production sentinel validates every subpage with GET only and never sends 
   const {calls, fetcher} = fixture();
   const result = await verifyIndependentBoardLive({fetcher, sleep: async () => {}});
   assert.equal(result.ok, true);
-  assert.equal(result.pathsChecked, 30);
+  assert.equal(result.pathsChecked, 32);
   assert.deepEqual(result.boards, ['cgma', 'cheonggye', 'ekodimission', 'ekodichurch']);
   assert.deepEqual(result.privateBoards,['cheonggye']);
   assert.ok(calls.every(c => c.method === 'GET' && c.authorization === undefined));
+});
+
+test('anonymous read of the login-only Mission board fails the production gate', async () => {
+  const {fetcher} = fixture({missionLeak: true});
+  await assert.rejects(() => verifyIndependentBoardLive({fetcher, sleep: async () => {}}), /ekodimission\/board\/api\/posts: expected 401, got HTTP 200/);
 });
 
 test('a 200 response from the wrong CGMA board instance is never accepted', async () => {

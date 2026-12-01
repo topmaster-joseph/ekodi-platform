@@ -5,7 +5,8 @@ import {CHEONGGYE_PUBLICATION_HOLD} from '../region-publication-hold.js';
 export const LIVE_BOARDS = Object.freeze([
   {site: 'cgma', prefix: '/cgma/board'},
   {site: 'cheonggye', prefix: '/cheonggye/board'},
-  {site: 'ekodimission', prefix: '/ekodimission/board'},
+  // Mission board details require an EKODI login (site access tiers): anonymous reads are 401.
+  {site: 'ekodimission', prefix: '/ekodimission/board', loginRequired: true},
   {site: 'ekodichurch', prefix: '/ekodichurch/board'},
 ]);
 
@@ -91,6 +92,18 @@ export async function verifyIndependentBoardLive({
     assert.equal(health.body.aiIndependent, true);
     assert.equal(health.response.headers.get('x-ekodi-board-independent'), 'true');
     assert.equal(health.response.headers.get('x-ekodi-board-id'), id, board.site + ' board ID response header');
+    if (board.loginRequired) {
+      const denied = await request(board.prefix + '/api/posts', [401]);
+      const deniedBody = await denied.json();
+      assert.equal(deniedBody.error, 'authentication_required', board.site + ' anonymous read must be refused');
+      assert.equal(deniedBody.tier, 'guest');
+      const deniedPage = await request(board.prefix, [401]);
+      assert.match(deniedPage.headers.get('content-type') || '', /text\/html/i, board.site + ' login page');
+      await request(board.prefix + '/api/shared-schedules', [401]);
+      const me = await json(board.prefix + '/api/me');
+      assert.equal(me.body.tier, 'guest', board.site + ' anonymous tier');
+      continue;
+    }
     const posts = await json(board.prefix + '/api/posts');
     assert.equal(posts.body.boardId, id);
     assert.ok(Array.isArray(posts.body.items), board.site + ' items');

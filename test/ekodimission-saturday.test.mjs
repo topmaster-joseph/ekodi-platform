@@ -6,7 +6,8 @@ import {MISSION_COAL_SATURDAY,handleSiteBoardRequest,missionSaturdayFor,missionS
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 const url='https://ekodi.kr/ekodimission/board/api/saturday';
 
-function fakeDb(){
+// member=true: the caller is a registered Mission member (writes allowed under site access tiers).
+function fakeDb({member=false}={}){
   const events=new Map(),replies=new Map(),preferences=new Map(),privateResponses=new Map();
   let nextId=1;
   const board={board_id:'site:ekodimission:main',site_id:'ekodimission',tenant_slug:'ekodimission',status:'active',comments_enabled:1};
@@ -67,7 +68,7 @@ function fakeDb(){
         },
         async first(){
           if(sql.includes('FROM ekodi_board_instances'))return board;
-          if(sql.includes('FROM ekodi_board_memberships'))return null;
+          if(sql.includes('FROM ekodi_board_memberships'))return member?{role:'member',status:'active'}:null;
           if(sql.includes('FROM ekodi_mission_saturday_events'))return events.get(this.args[0]+'|'+this.args[1])||null;
           if(sql.includes('SELECT enabled FROM ekodi_mission_recurring_participation'))return preferences.get(this.args[0]+'|'+this.args[1])||null;
           if(sql.includes('SELECT attendance FROM ekodi_mission_saturday_private_rsvp'))return privateResponses.get(this.args[0]+'|'+this.args[1]+'|'+this.args[2])||null;
@@ -110,6 +111,15 @@ const request=(method='GET',payload=null,auth=false,origin='https://ekodi.kr')=>
   ...(payload?{body:JSON.stringify(payload)}:{})
 });
 
+test('a logged-in account that is not a registered member cannot reply or RSVP',async()=>{
+  const db=fakeDb(),e=env(db);
+  const state=await (await handleSiteBoardRequest(request('GET',null,true),e)).json();
+  const reply=await handleSiteBoardRequest(request('POST',{meetingDate:state.meeting.date,displayName:'방문자',attendance:'join',body:'참석',publicConsent:true},true),e);
+  assert.equal(reply.status,403);
+  assert.equal((await reply.json()).error,'member_registration_required');
+  assert.equal(db.replies.size,0);
+});
+
 test('KST weekly dates always target Saturday with year-end rollover',()=>{
   assert.equal(missionSaturdayFor('2026-10-29'),'2026-10-31');
   assert.equal(missionSaturdayFor('2026-10-31'),'2026-10-31');
@@ -150,7 +160,7 @@ test('anonymous visitors can see a single upcoming weekly meeting but cannot sub
 });
 
 test('verified members create or revise one public answer per date; contact details are rejected',async()=>{
-  const db=fakeDb(),e=env(db);
+  const db=fakeDb({member:true}),e=env(db);
   const first=await (await handleSiteBoardRequest(request(),e)).json();
   const meetingDate=first.meeting.date;
   const payload={meetingDate,displayName:'말씀친구',attendance:'join',body:'이번 주 토요모임에 참여하겠습니다.',publicConsent:true};
@@ -166,8 +176,10 @@ test('verified members create or revise one public answer per date; contact deta
   assert.equal(revised.replies[0].attendance,'question');
   assert.equal(db.replies.size,1);
   const guest=await (await handleSiteBoardRequest(request(),e)).json();
-  assert.equal(guest.replies[0].own,false);
-  assert.equal(guest.replies[0].displayName,'말씀친구');
+  // Site access tiers: anonymous visitors see the meeting, never names or replies.
+  assert.equal(guest.restricted,true);
+  assert.equal(guest.replies.length,0);
+  assert.equal(JSON.stringify(guest).includes('말씀친구'),false);
   assert.equal(JSON.stringify(guest).includes('saturday-tester@example.org'),false);
   const privateReply=await handleSiteBoardRequest(request('POST',{...payload,body:'010-1234-5678로 연락주세요'},true),e);
   assert.equal(privateReply.status,400);
@@ -179,7 +191,7 @@ test('verified members create or revise one public answer per date; contact deta
 
 
 test('reply is optional for attendance registration and may be added or cleared later',async()=>{
-  const db=fakeDb(),e=env(db);
+  const db=fakeDb({member:true}),e=env(db);
   const initial=await (await handleSiteBoardRequest(request(),e)).json();
   const base={meetingDate:initial.meeting.date,displayName:'참여자',attendance:'join',publicConsent:true};
   const blank=await handleSiteBoardRequest(request('POST',{...base,body:''},true),e);
@@ -249,7 +261,7 @@ test('registration history includes the first 2024-02-03 Saturday and remains pa
 });
 
 test('private recurring RSVP uses explicit opt-in, allows one-off changes, and never marks verified attendance',async()=>{
-  const db=fakeDb(),e=env(db),privateUrl=url+'/participation';
+  const db=fakeDb({member:true}),e=env(db),privateUrl=url+'/participation';
   const call=(method='GET',payload,authenticated=true,origin='https://ekodi.kr')=>handleSiteBoardRequest(
     new Request(privateUrl,{method,headers:{...(authenticated?{authorization:'Bearer fake-verified-test-token'}:{}),...(method==='POST'?{'content-type':'application/json',origin}:{})},
       ...(payload?{body:JSON.stringify(payload)}:{})}),e);
@@ -292,7 +304,7 @@ test('private recurring RSVP uses explicit opt-in, allows one-off changes, and n
 });
 
 test('recurring RSVP remains person-private and is not shared across authenticated accounts',async()=>{
-  const db=fakeDb(),e=env(db),privateUrl=url+'/participation';
+  const db=fakeDb({member:true}),e=env(db),privateUrl=url+'/participation';
   e.CONTROL_API.fetch=async request=>{
     const email=String(request.headers.get('authorization')).includes('second')?'second@example.org':'first@example.org';
     return new Response(JSON.stringify({authenticated:true,role:'admin',email}),{status:200});
