@@ -28,3 +28,34 @@
   cancel.addEventListener('click',()=>{void save(true)});
   window.addEventListener('ekodi:mission-auth-changed',()=>{void read()});window.addEventListener('ekodi:auth-logout',()=>{void read()});void read();
 })();
+
+(()=>{
+  const form=document.querySelector('[data-christmas-partner]');if(!form)return;
+  const status=document.querySelector('[data-christmas-partner-status]');
+  const submit=form.querySelector('[type=submit]'),cancel=form.querySelector('[data-christmas-partner-cancel]');
+  const endpoint='/mission/api/christmas/2026/applications',key='261225-christmas-cooperation';
+  const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
+  let ready=false,busy=false,sequence=0;
+  const controls=()=>{submit.disabled=!ready||busy;cancel.disabled=!ready||busy;};
+  async function read(){const n=++sequence,bearer=token();ready=false;controls();
+    if(!bearer){status.textContent='아래 에코디 통합 로그인 후 문의할 수 있습니다.';return;}
+    try{const r=await fetch(endpoint,{headers:{authorization:'Bearer '+bearer},cache:'no-store'});const d=await r.json();
+      if(n!==sequence||token()!==bearer)return;if(!r.ok||!d.ok||!Array.isArray(d.applications))throw Error('협력 문의 상태를 확인하지 못했습니다.');
+      const existing=d.applications.find(a=>a.activity_key===key);
+      ready=true;status.textContent=existing&&existing.status!=='cancelled'?'협력 문의가 등록되어 있습니다. 새 내용 입력 시 변경됩니다.':'협력 문의를 작성해 주세요.';
+    }catch(e){if(n===sequence)status.textContent=e.message;}finally{if(n===sequence)controls();}
+  }
+  async function save(isCancel){const bearer=token();if(!ready||busy||!bearer)return;
+    if(!isCancel&&!form.reportValidity())return;
+    const org=form.elements.organization.value.trim().replace(/[\r\n]+/g,' ');
+    const details=form.elements.details.value.trim();
+    if(!isCancel&&(!org||!details)){status.textContent='기관·단체명과 협력 희망 내용을 입력해 주세요.';return;}
+    busy=true;controls();status.textContent='처리 중입니다.';
+    try{const r=await fetch(endpoint,{method:'POST',headers:{authorization:'Bearer '+bearer,'content-type':'application/json'},body:JSON.stringify({keys:[key],partySize:1,role:'support',note:isCancel?'':'기관·단체: '+org+'\n협력 내용: '+details,consent:form.elements.consent.checked,cancel:isCancel})});const d=await r.json();
+      if(token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications))throw Error('협력 문의를 저장하지 못했습니다.');
+      await read();form.reset();
+    }catch(e){status.textContent=e.message;}finally{busy=false;controls();}
+  }
+  form.addEventListener('submit',e=>{e.preventDefault();void save(false)});cancel.addEventListener('click',()=>{void save(true)});
+  window.addEventListener('ekodi:mission-auth-changed',()=>{void read()});window.addEventListener('ekodi:auth-logout',()=>{void read()});void read();
+})();

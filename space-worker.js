@@ -364,9 +364,10 @@ async function routeChristmasMemberApplication(request,env){
     let raw;try{raw=await request.text()}catch{return json(env,{ok:false,error:'invalid_json'},400)}
     if(raw.length>8192)return json(env,{ok:false,error:'payload_too_large'},413);
     let b;try{b=JSON.parse(raw)}catch{return json(env,{ok:false,error:'invalid_json'},400)}
-    if(!Array.isArray(b?.keys)||b.keys.length<1||b.keys.length>16||!b.keys.every(k=>typeof k==='string'&&/^(?:261225-christmas-(?:worship|open-table)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(k)))return json(env,{ok:false,error:'invalid_activity'},400);
+    if(!Array.isArray(b?.keys)||b.keys.length<1||b.keys.length>17||!b.keys.every(k=>typeof k==='string'&&/^(?:261225-christmas-(?:worship|open-table|cooperation)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(k)))return json(env,{ok:false,error:'invalid_activity'},400);
     if(!Number.isInteger(b.partySize)||b.partySize<1||b.partySize>20||!['participant','mascot','card','interpretation','safety','support'].includes(b.role))return json(env,{ok:false,error:'invalid_fields'},400);
     if(b.cancel!==true&&b.consent!==true)return json(env,{ok:false,error:'privacy_consent_required'},400);
+    if(b.keys.includes('261225-christmas-cooperation')&&(b.keys.length!==1||(b.cancel!==true&&(typeof b.note!=='string'||b.note.length>500||!/^기관·단체: [^\n]+\n협력 내용: .+/.test(b.note)))))return json(env,{ok:false,error:'invalid_cooperation'},400);
     rpc='mission_christmas_2026_apply';args={p_keys:[...new Set(b.keys)],p_party_size:b.partySize,p_role:b.role,p_note:String(b.note||'').slice(0,500),p_consent:b.consent===true,p_cancel:b.cancel===true};
   }
   try{

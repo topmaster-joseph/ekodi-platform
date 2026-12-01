@@ -8,7 +8,7 @@ insert into public.people(id,display_name,status) values
  ('c1059300-0000-4000-8000-000000000003','Synthetic C','active'),
  ('c1059300-0000-4000-8000-000000000004','Synthetic D','active'),
  ('c1059300-0000-4000-8000-000000000005','Synthetic E','active');
-select is((select count(*)::int from public.activities a join public.tenants t on t.id=a.workspace_tenant_id where t.slug='ekodimission' and a.metadata->>'series_key'='2026-christmas' and a.status='draft' and a.visibility='private' and not a.registration_open),16,'16 draft activities exist in the canonical ledger');
+select is((select count(*)::int from public.activities a join public.tenants t on t.id=a.workspace_tenant_id where t.slug='ekodimission' and a.metadata->>'series_key'='2026-christmas' and a.metadata->>'session_kind'<>'cooperation' and a.status='draft' and a.visibility='private' and not a.registration_open),16,'16 draft activities exist in the canonical ledger');
 -- Synthetic registrations through the ledger, not live or real participant data.
 insert into public.activity_participations(activity_id,person_id,source_channel,status,party_size)
 select a.id,'c1059300-0000-4000-8000-000000000001','admin','confirmed',4
