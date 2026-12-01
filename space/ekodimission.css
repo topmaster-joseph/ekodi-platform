@@ -539,3 +539,10 @@ body:has(.hero-split) .mission-site-header nav a{font-size:clamp(.81rem,.9vw,.89
 .christmas-page .christmas-session-slot b{font-size:.9rem;display:block;color:#264b39}.christmas-page .christmas-session-slot small,.christmas-page .christmas-session-slot span{font-size:.78rem;display:block;margin-top:.25rem;color:#536659}
 .christmas-page .christmas-partnership-visual{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr);gap:.9rem;align-items:center;margin:1rem 0}.christmas-page .christmas-partnership-visual p{margin:.3rem 0;font-size:.9rem}
 @media(max-width:620px){.christmas-page .christmas-role-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.christmas-page .christmas-visual-card{display:grid;grid-template-columns:minmax(100px,38%) minmax(0,1fr);align-items:start}.christmas-page .christmas-visual-card>.christmas-character-art{margin:.6rem 0 .6rem .35rem;width:calc(100% - .35rem)}.christmas-page .christmas-visual-copy{padding:.75rem}.christmas-page .christmas-visual-copy h3{font-size:1rem}.christmas-page .christmas-session-day{grid-template-columns:1fr;gap:.3rem}.christmas-page .christmas-outreach-schedule{padding:.75rem}.christmas-page .christmas-partnership-visual{grid-template-columns:minmax(0,36%) minmax(0,1fr)}}
+
+/* Christmas 2026 photographic-style 3D illustrations: keep native detail, avoid enlarging small source crops. */
+.christmas-page .christmas-character-art{aspect-ratio:1;object-fit:cover;border-radius:12px;max-width:198px;margin-inline:auto;background:#e7e1d6}
+.christmas-page .christmas-visual-card>.christmas-character-art{width:min(100%,198px);margin:.75rem auto 0}
+.christmas-page .christmas-role-card{padding:.55rem;background:#fff}.christmas-page .christmas-role-card strong{padding:.6rem .2rem .2rem}
+.christmas-page .christmas-partnership-visual>.christmas-character-art{max-width:160px}
+@media(max-width:620px){.christmas-page .christmas-visual-card>.christmas-character-art{width:calc(100% - .5rem);margin:.65rem 0 .65rem .5rem}.christmas-page .christmas-role-card{padding:.35rem}.christmas-page .christmas-visual-copy{padding:.7rem .6rem}}
