@@ -1,0 +1,30 @@
+(()=>{
+  const form=document.querySelector('[data-christmas-form]');if(!form)return;
+  const status=document.querySelector('[data-christmas-status]'),mine=document.querySelector('[data-christmas-my]');
+  const login=document.querySelector('[data-christmas-login]'),submit=form.querySelector('[type=submit]'),cancel=form.querySelector('[data-christmas-cancel]');
+  const endpoint='/mission/api/christmas/2026/applications';
+  const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
+  const labels={applied:'접수',waitlist:'대기',confirmed:'확정',attended:'참석',cancelled:'취소',no_show:'불참'};
+  const errors={CHRISTMAS_AUTH_REQUIRED:'에코디 통합 로그인을 확인해 주세요.',APPLICATION_CLOSED:'신청 또는 변경이 마감된 회차입니다.',CHRISTMAS_CAPACITY_EXCEEDED:'잔여 인원이 부족합니다. 기존 신청은 유지됩니다.',CONTACT_REQUIRED:'에코디 내 정보에 연락처를 등록해 주세요.'};
+  let busy=false,ready=false,seq=0;
+  function controls(){submit.disabled=busy||!ready;cancel.disabled=busy||!ready;login.hidden=Boolean(token());}
+  function paint(rows){mine.replaceChildren();const h=document.createElement('h3');h.textContent='내 신청 현황';mine.append(h);
+    for(const a of rows){const item=document.createElement('p');const field=Array.from(form.querySelectorAll('[name=activity]')).find(e=>e.value===a.activity_key);item.textContent=(field?.parentElement?.textContent.trim()||a.activity_key)+' · '+(labels[a.status]||'확인 필요')+' · '+a.party_size+'명';mine.append(item);}
+    if(!rows.length){const item=document.createElement('p');item.textContent='신청 내역이 없습니다.';mine.append(item);}
+  }
+  async function read(){const n=++seq,bearer=token();ready=false;mine.replaceChildren();controls();if(!bearer){status.textContent='로그인 후 신청할 수 있습니다.';return;}
+    try{const r=await fetch(endpoint,{headers:{authorization:'Bearer '+bearer},cache:'no-store'});const d=await r.json();if(n!==seq||token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications))throw Error(errors[d.error]||'내 신청 내역을 확인하지 못했습니다.');ready=true;paint(d.applications);status.textContent='신청 가능한 일정을 선택해 주세요.';}
+    catch(e){if(n===seq)status.textContent=e.message;}finally{if(n===seq)controls();}
+  }
+  async function save(isCancel){const bearer=token();if(busy||!ready||!bearer)return;const keys=Array.from(form.querySelectorAll('[name=activity]:checked'),x=>x.value);
+    if(!keys.length){status.textContent='참여 회차를 선택해 주세요.';return;}
+    if(!isCancel&&!form.reportValidity())return;
+    const payload={keys,partySize:Number(form.elements.partySize.value),role:form.elements.role.value,note:form.elements.note.value,consent:form.elements.consent.checked,cancel:isCancel};
+    busy=true;controls();status.textContent='처리 중입니다.';
+    try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+bearer},body:JSON.stringify(payload)});const d=await r.json();if(token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications))throw Error(errors[d.error]||'저장을 확인하지 못했습니다.');await read();status.textContent=isCancel?'선택 회차 취소 처리 결과를 확인해 주세요.':'저장 결과를 내 신청 현황에서 확인해 주세요. 대기는 참가 확정이 아닙니다.';}
+    catch(e){status.textContent=e.message;}finally{busy=false;controls();}
+  }
+  form.addEventListener('submit',e=>{e.preventDefault();void save(false)});
+  cancel.addEventListener('click',()=>{void save(true)});
+  window.addEventListener('ekodi:mission-auth-changed',()=>{void read()});window.addEventListener('ekodi:auth-logout',()=>{void read()});void read();
+})();
