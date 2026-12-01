@@ -8,9 +8,15 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 query() {
   local file="$1" read_only="$2" result="$3" code
+  echo "Schema query: project=$project file=$(basename "$file") read_only=$read_only"
   jq -Rs --argjson ro "$read_only" '{query:.,read_only:$ro}' "$file" > "$tmp/request.json"
   code="$(curl -sS --max-time 75 -o "$result" -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$project/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data-binary @"$tmp/request.json")"
-  if [ "$code" != 201 ]; then echo "Schema query failed HTTP $code; no success claim; inspect read-only state before retry." >&2; return 1; fi
+  if [ "$code" != 201 ]; then
+    local safe_code
+    safe_code="$(jq -r '(.code // .error_code // .sqlstate // "") | if type=="string" and test("^[A-Z0-9]{5}$") then . else "unavailable" end' "$result" 2>/dev/null || echo unavailable)"
+    echo "Schema query failed HTTP $code; project=$project file=$(basename "$file") SQLSTATE=$safe_code; no success claim." >&2
+    return 1
+  fi
 }
 while read -r hash file; do
   test "$(git hash-object "$file")" = "$hash"
