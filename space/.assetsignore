@@ -1,0 +1,2 @@
+# Bundled into space-worker.js only. Member-only data must never be served as a static asset.
+ekodimission-assembly-2026.data.js
