@@ -1,3 +1,26 @@
+// Progressive tabs: unenhanced HTML remains readable; all forms stay mounted.
+(()=>{
+ const root=document.querySelector('[data-christmas-page]');if(!root)return;
+ const nav=root.querySelector('[data-christmas-tabs]');if(!nav)return;
+ const tabs=Array.from(nav.querySelectorAll('[data-christmas-tab]'));
+ const panels=Array.from(root.querySelectorAll('[data-christmas-panel]'));
+ if(!tabs.length||tabs.some(t=>!panels.some(p=>p.id===t.dataset.christmasTab)))return;
+ nav.setAttribute('role','tablist');
+ tabs.forEach(t=>{t.id='christmas-tab-'+t.dataset.christmasTab;t.setAttribute('role','tab');t.setAttribute('aria-controls',t.dataset.christmasTab);});
+ panels.forEach(p=>{p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','christmas-tab-'+p.id);p.tabIndex=0;});
+ function show(id,focus=false){
+  const selected=tabs.find(t=>t.dataset.christmasTab===id)||tabs[0];
+  tabs.forEach(t=>{const active=t===selected;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;});
+  panels.forEach(p=>{p.hidden=p.id!==selected.dataset.christmasTab;});
+  if(focus)selected.focus();
+ }
+ function current(){return location.hash.slice(1);}
+ function select(id,focus=false){show(id,focus);if(current()!==id)history.pushState(null,'','#'+id);}
+ root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);if(!tabs.some(t=>t.dataset.christmasTab===id))return;e.preventDefault();select(id);if(!nav.contains(a))nav.scrollIntoView({block:'start',behavior:'auto'});});
+ nav.addEventListener('keydown',e=>{const i=tabs.indexOf(e.target);if(i<0)return;let next;if(e.key==='ArrowRight'||e.key==='ArrowDown')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft'||e.key==='ArrowUp')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else if(e.key===' '||e.key==='Enter')next=i;else return;e.preventDefault();select(tabs[next].dataset.christmasTab,true);});
+ window.addEventListener('hashchange',()=>show(current()));window.addEventListener('popstate',()=>show(current()));show(current());
+})();
+
 (()=>{
   const form=document.querySelector('[data-christmas-form]');if(!form)return;
   const status=document.querySelector('[data-christmas-status]'),mine=document.querySelector('[data-christmas-my]');
@@ -38,7 +61,7 @@
   let ready=false,busy=false,sequence=0;
   const controls=()=>{submit.disabled=!ready||busy;cancel.disabled=!ready||busy;};
   async function read(){const n=++sequence,bearer=token();ready=false;controls();
-    if(!bearer){status.textContent='아래 에코디 통합 로그인 후 문의할 수 있습니다.';return;}
+    if(!bearer){status.textContent='신청·내 현황 탭의 에코디 통합 로그인 후 문의할 수 있습니다.';return;}
     try{const r=await fetch(endpoint,{headers:{authorization:'Bearer '+bearer},cache:'no-store'});const d=await r.json();
       if(n!==sequence||token()!==bearer)return;if(!r.ok||!d.ok||!Array.isArray(d.applications))throw Error('협력 문의 상태를 확인하지 못했습니다.');
       const existing=d.applications.find(a=>a.activity_key===key);

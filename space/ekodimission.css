@@ -486,3 +486,28 @@ body:has(.hero-split) .mission-site-header nav a{font-size:clamp(.81rem,.9vw,.89
 .ekodi-history-tabs a small{font-size:.66rem;letter-spacing:.12em;opacity:.75}
 .ekodi-history-tabs a[aria-current="page"]{background:var(--accent);color:#fff}
 @media(max-width:620px){.ekodi-history-tabs a{padding:7px 11px;font-size:.86rem}.ekodi-history-tabs a small{display:none}}
+
+/* Christmas 2026: compact overview and accessible independent panels. */
+.christmas-page{max-width:1080px;margin-inline:auto;min-width:0}
+.christmas-page .open-table-hero{display:block;padding:clamp(1rem,3vw,2rem) 0 1.15rem;border:0}
+.christmas-page .open-table-copy h1{font-size:clamp(1.8rem,5vw,3.2rem);line-height:1.23;word-break:keep-all;margin:.4rem 0 .65rem;letter-spacing:-.035em}
+.christmas-page .open-table-copy>p{margin:.3rem 0;line-height:1.6;word-break:keep-all}
+.christmas-page .christmas-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.8rem 0 .2rem}
+.christmas-page .christmas-overview>div{display:grid;gap:.22rem;padding:.75rem .85rem;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff);min-width:0}
+.christmas-page .christmas-overview small,.christmas-page .christmas-overview span{font-size:.85rem;color:var(--muted);line-height:1.45;word-break:keep-all}
+.christmas-page .christmas-overview strong{font-size:1.05rem;word-break:keep-all}
+.christmas-page .open-table-actions{margin:.65rem 0 0;display:flex}
+.christmas-page .open-table-actions a{min-height:44px;padding:.65rem 1.1rem}
+.christmas-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff);scroll-margin-top:90px}
+.christmas-tabs a{display:flex;justify-content:center;align-items:center;text-align:center;min-height:44px;padding:.45rem .2rem;color:inherit;font-weight:700;text-decoration:none;border-radius:8px;font-size:.95rem;word-break:keep-all;line-height:1.3}
+.christmas-tabs a[aria-selected="true"]{background:#183c32;color:#fff}
+.christmas-tabs a:focus-visible{outline:2px solid #407c68;outline-offset:2px}
+.christmas-page [data-christmas-panel][hidden]{display:none!important}
+.christmas-page [data-christmas-panel]{padding:1.1rem 0 1.5rem;margin:0;border-top:0;min-width:0}
+.christmas-page [data-christmas-panel] h2{font-size:clamp(1.35rem,3.5vw,2rem);line-height:1.3;word-break:keep-all;margin:.3rem 0 .6rem}
+.christmas-page .service-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.christmas-page .service-card{padding:1rem;min-width:0}
+.christmas-page .service-card h3{font-size:1.08rem;line-height:1.4;word-break:keep-all;margin:0 0 .45rem}
+.christmas-page .service-card p{margin:.3rem 0;font-size:.95rem;line-height:1.5;overflow-wrap:anywhere}
+.christmas-page .apply-form{min-width:0;max-width:100%}
+@media(max-width:620px){.christmas-page{padding-inline:14px}.christmas-page .christmas-overview{grid-template-columns:1fr;gap:5px}.christmas-page .christmas-overview>div{grid-template-columns:minmax(78px,auto) 1fr;align-items:center;padding:.5rem .65rem}.christmas-page .christmas-overview span{grid-column:2;font-size:.79rem}.christmas-page .open-table-actions a{width:100%;justify-content:center}.christmas-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.christmas-tabs a{font-size:.88rem}.christmas-page .service-grid{grid-template-columns:1fr}.christmas-page .service-card{padding:.85rem}.christmas-page .apply-form .field-grid{grid-template-columns:1fr}.christmas-page .apply-form .check-row{align-items:flex-start}.christmas-page .apply-form input:not([type=checkbox]),.christmas-page .apply-form select,.christmas-page .apply-form textarea{font-size:16px;max-width:100%}}
