@@ -18,12 +18,12 @@
     version:3,
     release:'language-visibility-v1',
     links:Object.freeze([
-      Object.freeze({href:'/ekodimission/history',label:christmasT('연혁','History')}),
-      Object.freeze({href:'/ekodimission#notices',label:christmasT('공지','News')}),
-      Object.freeze({href:'/ekodimission/devotion',label:christmasT('묵상','Devotion')}),
-      Object.freeze({href:'/ekodimission#schedule',label:christmasT('일정','Schedule')}),
-      Object.freeze({href:'/ekodimission/live',label:christmasT('방송','Live')}),
-      Object.freeze({href:'/ekodimission/activities',label:christmasT('활동','Activities')})
+      Object.freeze({href:'/ekodimission/history',label:'연혁'}),
+      Object.freeze({href:'/ekodimission#notices',label:'공지'}),
+      Object.freeze({href:'/ekodimission/devotion',label:'묵상'}),
+      Object.freeze({href:'/ekodimission#schedule',label:'일정'}),
+      Object.freeze({href:'/ekodimission/live',label:'방송'}),
+      Object.freeze({href:'/ekodimission/activities',label:'활동'})
     ]),
     language:Object.freeze({
       sourceLocale,
@@ -86,7 +86,7 @@
     const current=location.pathname.replace(/\/+$/,'')||'/';
     const link=item=>{
       const a=document.createElement('a');
-      a.href=item.href;a.textContent=item.label;
+      a.href=item.href;a.textContent=christmasEnglish?({연혁:'History',공지:'News',묵상:'Devotion',일정:'Schedule',방송:'Live',활동:'Activities'}[item.label]||item.label):item.label;
       const targetUrl=new URL(a.href,location.origin);
       const target=targetUrl.pathname.replace(/\/+$/,'')||'/';
       const isCurrent=targetUrl.hash?current===target&&targetUrl.hash===location.hash:current===target;
@@ -119,7 +119,8 @@
     more.append(summary,popup);
     more.addEventListener('keydown',event=>{if(event.key==='Escape'){more.open=false;summary.focus()}});
     document.addEventListener('click',event=>{if(more.open&&!more.contains(event.target))more.open=false});
-    const mobile=dropdown('mission-nav-mobile',christmasT('메뉴','Menu'),contract.links);
+    const mobile=dropdown('mission-nav-mobile','메뉴',contract.links);
+    if(christmasEnglish)mobile.querySelector('summary').textContent='Menu';
     const language=document.createElement('label');
     language.className='mission-language';
     language.dataset.missionLanguageControl='';
