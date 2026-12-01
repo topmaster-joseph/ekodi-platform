@@ -126,10 +126,18 @@ try{
   assert.ok((await publicPage.locator('.volunteer-primary').getAttribute('href')).includes('lang=en'));
   await publicPage.locator('.volunteer-primary').click();
   await publicPage.locator('[data-volunteer-form]').waitFor({state:'visible'});
+  await publicPage.waitForFunction(()=>document.documentElement.lang==='en');
   assert.equal(await publicPage.locator('html').getAttribute('lang'),'en');
   assert.equal(await publicPage.locator('[data-v-i18n="guestNote"]').textContent(),'No login required. Only essential information is collected.');
   const publicResponse=await publicPage.goto(ORIGIN+'/volunteer/activities/2026-coal-delivery?lang=en',{waitUntil:'domcontentloaded',timeout:30000});
   assert.equal(publicResponse?.status(),200);
+  await publicPage.locator('[data-volunteer-visual]').waitFor({state:'visible'});
+  await publicPage.waitForFunction(()=>document.documentElement.lang==='en');
+  assert.equal(await publicPage.locator('[data-activity-scene]').count(),5);
+  assert.equal(await publicPage.locator('[data-v-i18n="scene_meet"]').textContent(),'Meet');
+  assert.equal(await publicPage.locator('.volunteer-extended-story').getAttribute('open'),null);
+  assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'illustrated guide horizontal overflow');
+  await publicPage.screenshot({path:OUTPUT+'/'+profile.name+'-illustrated-en.png',fullPage:true});
   await publicPage.locator('[data-v-apply-mode="volunteer"]').click();
   const application=publicPage.locator('[data-volunteer-form]'), submit=application.locator('button[type="submit"]');
   await application.locator('[name="name"]').fill('QA guest fixture');
