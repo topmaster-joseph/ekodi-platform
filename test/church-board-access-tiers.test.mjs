@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { handleSiteBoardRequest, churchAccessTier, churchVisitorPost } from '../site-board-control.js';
+import { handleSiteBoardRequest, churchAccessTier, churchVisitorPost, churchCanSeePost, churchMemberOnlyCategory } from '../site-board-control.js';
 
 // Church access tiers on the real handler with in-memory SQL only (no production data):
 // 방문자(visitor) → 홈페이지 회원(user) → 교회 등록회원(member) → 사역자(minister).
@@ -180,5 +180,67 @@ test('Church board: visitors see titles, signed-in users read, registered member
     const actions=db.prepare("SELECT action FROM ekodi_board_audit WHERE board_id='site:ekodichurch:main' ORDER BY id").all().map(r=>r.action);
     assert.ok(actions.includes('membership.request'));
     assert.ok(actions.includes('membership.request.approve'));
+  } finally { db.close(); }
+});
+
+test('prayer (기도제목) is a member-only category: invisible to visitors and plain users, titles included', async () => {
+  assert.equal(churchMemberOnlyCategory('ekodichurch','prayer'),true);
+  assert.equal(churchMemberOnlyCategory('ekodimission','prayer'),false);
+  assert.equal(churchCanSeePost({boardMember:false},{categoryId:'prayer'}),false);
+  assert.equal(churchCanSeePost({boardMember:true},{categoryId:'prayer'}),true);
+  assert.equal(churchCanSeePost({boardMember:false},{categoryId:null}),true);
+
+  const {db,request} = isolatedEnvironment();
+  const root='/ekodichurch/board';
+  try {
+    assert.equal((await request(root+'/api/memberships/bootstrap',{identity:'owner',method:'POST',reauth:'local-reauth-fixture'})).status,201);
+    // Make 'member' a registered church member through the normal request/approve flow.
+    await request(root+'/api/membership-requests',{identity:'member',method:'POST',body:{displayName:'김교인'}});
+    const personId=(await request(root+'/api/membership-requests',{identity:'owner'})).data.pending[0].personId;
+    assert.equal((await request(root+'/api/membership-requests/decision',{identity:'owner',method:'POST',body:{personId,decision:'approve'}})).status,200);
+
+    // Members post a prayer request (tag is kept even without a category row) and a general post.
+    assert.equal((await request(root+'/api/posts',{identity:'user',method:'POST',body:{title:'x',body:'y',categoryId:'prayer'}})).status,403);
+    const prayer=await request(root+'/api/posts',{identity:'member',method:'POST',body:{title:'어머니 수술 기도',body:'수요일 수술',categoryId:'prayer'}});
+    assert.equal(prayer.status,201);
+    assert.equal(prayer.data.categoryId,'prayer');
+    const share=await request(root+'/api/posts',{identity:'member',method:'POST',body:{title:'주일 나눔',body:'은혜'}});
+    const id=prayer.data.id;
+    assert.equal(db.prepare('SELECT category_id FROM ekodi_board_post_categories WHERE post_id=?').get(id).category_id,'prayer');
+
+    const leaks=json=>/어머니 수술 기도|수요일 수술/.test(JSON.stringify(json));
+    for (const who of ['', 'user']) {
+      const label=who||'visitor';
+      const list=await request(root+'/api/posts',who?{identity:who}:{});
+      assert.equal(leaks(list.data),false,label+' list');
+      assert.ok(list.data.items.some(x=>x.id===share.data.id),label+' still sees general posts');
+      const scoped=await request(root+'/api/posts?category=prayer',who?{identity:who}:{});
+      assert.equal(scoped.status,200);assert.deepEqual(scoped.data.items,[],label+' scoped');
+      assert.equal(leaks((await request(root+'/',who?{identity:who}:{})).data),false,label+' html index');
+    }
+    // Detail routes answer 404 for a signed-in non-member (a visitor is stopped at the sign-in gate first).
+    for (const path of ['/api/posts/'+id,'/api/posts/'+id+'/comments','/api/posts/'+id+'/attachments','/post/'+id]) {
+      const r=await request(root+path,{identity:'user'});
+      assert.equal(r.status,404,path);
+      assert.equal(leaks(r.data),false,path);
+      assert.ok([401,404].includes((await request(root+path)).status),'visitor '+path);
+    }
+    assert.equal(leaks((await request(root+'/api/search?q='+encodeURIComponent('기도'),{identity:'user'})).data),false,'search');
+
+    // Members and ministers see it everywhere.
+    for (const who of ['member','owner']) {
+      const list=await request(root+'/api/posts',{identity:who});
+      assert.ok(list.data.items.some(x=>x.id===id&&x.categoryId==='prayer'),who+' list');
+      const scoped=await request(root+'/api/posts?category=prayer',{identity:who});
+      assert.deepEqual(scoped.data.items.map(x=>x.id),[id],who+' scoped');
+      assert.equal((await request(root+'/api/posts/'+id,{identity:who})).data.body,'수요일 수술');
+      assert.ok((await request(root+'/api/search?q='+encodeURIComponent('기도'),{identity:who})).data.items.some(x=>x.id===id));
+    }
+    assert.equal((await request(root+'/api/posts/'+id+'/comments',{identity:'member',method:'POST',body:{body:'함께 기도합니다'}})).status,201);
+
+    // Releasing membership hides it again.
+    assert.equal((await request(root+'/api/memberships',{identity:'owner',method:'DELETE',body:{personId}})).status,200);
+    assert.equal((await request(root+'/api/posts/'+id,{identity:'member'})).status,404);
+    assert.equal(leaks((await request(root+'/api/posts',{identity:'member'})).data),false);
   } finally { db.close(); }
 });
