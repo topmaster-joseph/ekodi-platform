@@ -49,7 +49,7 @@ if(form){
  const english=Object.freeze({
   skip:'Skip to main content',brand:'EKODI Volunteer',navActivities:'Activities',navAdmin:'Activity management',navEkodi:'EKODI',footer:'Turning goodwill into action for our neighbors.',privacyLink:'Privacy policy',
   back:'← All volunteer activities',adminLink:'Admin',eventTitle:'12th Love Briquette Delivery',
-  scene_meet:'Meet',scene_deliver:'Deliver',scene_share:'Share warmth',scene_support:'Donate',scene_prepare:'Prepare',compactDate:'Dec 5 (Sat), 10 AM',compactVenue:'Bus stop behind Seosan Elementary School, Mokpo',compactCapacity:'50 people',compactSafety:'Warm clothing and gloves · Follow on-site safety instructions',compactDeadline:'Apply by Dec 3, 11:59 PM (KST)',detailsMore:'Event details',storyMore:'Our mission and original flyer',
+  scene_meet:'Meet',scene_deliver:'Deliver',scene_share:'Share warmth',scene_support:'Donate',scene_prepare:'Prepare',compactDate:'Dec 5 (Sat), 10 AM',compactHours:'Volunteer hours recognized',compactVenue:'Bus stop behind Seosan Elementary School, Mokpo',compactCapacity:'50 people',compactSafety:'Warm clothing and gloves · Follow on-site safety instructions',compactDeadline:'Apply by Dec 3, 11:59 PM (KST)',detailsMore:'Event details',storyMore:'Our mission and original flyer',
   checking:'Checking registration status',activityTab:'Activity information',startApplication:'Volunteer application',formTitle:'Volunteer Application',
   guestNote:'No login required. Only essential information is collected.',
   volunteerFormTitle:'Volunteer Application',pledgeFormTitle:'Briquette Donation Pledge',
