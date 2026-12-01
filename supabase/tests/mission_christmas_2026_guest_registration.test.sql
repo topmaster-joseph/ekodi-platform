@@ -1,0 +1,35 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(12);
+insert into auth.users(id,email,email_confirmed_at) values ('c1059391-0000-4000-8000-000000000001','guest-proof@example.invalid',now()),('c1059391-0000-4000-8000-000000000002','guest-other@example.invalid',now());
+insert into public.people(id,display_name) values ('c1059392-0000-4000-8000-000000000001','Guest account'),('c1059392-0000-4000-8000-000000000002','Other account');
+insert into public.login_identities(person_id,auth_user_id,provider,provider_subject,email,is_primary) values
+ ('c1059392-0000-4000-8000-000000000001','c1059391-0000-4000-8000-000000000001','google','guest-proof-fixture','guest-proof@example.invalid',true),
+ ('c1059392-0000-4000-8000-000000000002','c1059391-0000-4000-8000-000000000002','google','guest-other-fixture','guest-other@example.invalid',true);
+update public.activities a set starts_at=now()+interval '30 days',ends_at=now()+interval '31 days',status='published',visibility='public',registration_open=true from public.tenants t where t.id=a.workspace_tenant_id and t.slug='ekodimission' and a.metadata->>'series_key'='2026-christmas';
+select ok(not has_table_privilege('anon','private.christmas_2026_guest_receipts','SELECT'),'receipt private');
+select ok(not has_function_privilege('anon','public.mission_christmas_2026_claim(text)','EXECUTE'),'claim requires login');
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claims','{"role":"anon"}',true);
+set local role anon;
+select throws_ok($q$select public.mission_christmas_2026_guest_apply(array['261225-christmas-open-table'],'Guest','guest-proof@example.invalid','',2,'participant','',false)$q$,'P0001','PRIVACY_CONSENT_REQUIRED','consent required');
+select throws_ok($q$select public.mission_christmas_2026_guest_apply(array['261225-christmas-open-table'],'Guest','guest-proof@example.invalid','',2,'participant','',true,'bot')$q$,'P0001','INVALID_FIELDS','honeypot rejects');
+select set_config('christmas.test.receipt',public.mission_christmas_2026_guest_apply(array['261225-christmas-open-table','261218-christmas-outreach-am'],'Guest','guest-proof@example.invalid','',2,'card','',true)->>'receipt',true);
+select ok(current_setting('christmas.test.receipt') ~ '^[a-f0-9]{48}$','unguessable receipt returned');
+select throws_ok($q$select public.mission_christmas_2026_apply(array['261225-christmas-open-table'],1,'participant','',true)$q$,'42501','permission denied for function mission_christmas_2026_apply','anon cannot modify member records');
+reset role;
+select is((select count(*)::int from public.activity_participations p join private.christmas_2026_guest_receipts g on g.guest_person_id=p.person_id where g.email='guest-proof@example.invalid'),2,'canonical ledger receives two guest rows');
+select is((select count(*)::int from public.activity_participations where person_id='c1059392-0000-4000-8000-000000000001'),0,'existing account untouched');
+select set_config('request.jwt.claim.sub','c1059391-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"c1059391-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select public.mission_christmas_2026_claim(current_setting('christmas.test.receipt'))$q$,'P0001','CLAIM_INVALID','wrong verified email denied');
+reset role;
+select set_config('request.jwt.claim.sub','c1059391-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"c1059391-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select is(jsonb_array_length(public.mission_christmas_2026_claim(current_setting('christmas.test.receipt'))->'applications'),2,'correct authenticated owner claims both');
+select throws_ok($q$select public.mission_christmas_2026_claim(current_setting('christmas.test.receipt'))$q$,'P0001','CLAIM_INVALID','receipt single use');
+select is((public.mission_christmas_2026_apply(array['261225-christmas-open-table'],2,'participant','',false,true)->'applications'->0->>'status'),'cancelled','claimed record can be cancelled by owner');
+reset role;
+select * from finish(); rollback;
