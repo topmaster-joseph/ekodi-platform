@@ -21,7 +21,8 @@ const errorStatus={
  verified_rsvp_unavailable:['unavailable',503],trusted_server_required:['unavailable',503],
  identity_required:['identity_required',401],invalid_choice:['invalid_input',400],invalid_contact:['invalid_input',400],
  stale_revision:['stale_revision',409],attendance_locked:['attendance_locked',409],roster_verification_stale:['verification_required',409],
- store_not_eligible:['verification_required',409],store_already_registered:['store_already_registered',409]
+ store_not_eligible:['verification_required',409],store_already_registered:['store_already_registered',409],
+ pending_proxy_request:['pending_proxy_request',409],special_request_store_mismatch:['special_request_store_mismatch',409],application_closed:['application_closed',409]
 };
 export async function submitCgmaVerifiedRsvp(req,deps){
  try{
