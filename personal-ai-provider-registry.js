@@ -97,9 +97,21 @@ export function createPersonalProvider(providerId, options = {}) {
   return null;
 }
 
-export function firstConnectionGuide(connectedProviderIds = []) {
+export function firstConnectionGuide(connectedProviderIds = [], { chatgptSignInEnabled = true } = {}) {
   const connected = new Set((Array.isArray(connectedProviderIds) ? connectedProviderIds : []).map(String));
   if ([...API_PROVIDERS, ...OAUTH_PROVIDERS].some(item => connected.has(item.id))) return null;
+  // ChatGPT 로그인(OpenAI client ID)이 아직 열리지 않았으면 API 키 연결을 먼저 안내한다.
+  if (!chatgptSignInEnabled) return Object.freeze({
+    title:'처음 한 번만 내 AI 키를 연결하세요',
+    body:'ChatGPT 로그인은 OpenAI 승인 후 열립니다. 지금은 OpenAI·Claude·Gemini 중 하나의 API 키를 한 번 연결하면 에코디 모든 사이트(사이트 AI 포함)에서 사용됩니다.',
+    steps:[
+      'OpenAI API 키 화면(platform.openai.com/api-keys)에서 새 키를 만들어 복사합니다.',
+      '아래 「API 키로 연결」의 OpenAI 칸에 붙여넣고 「연결」을 누릅니다.',
+      '키는 브라우저가 아니라 에코디 서버에 암호화해 보관됩니다. 사용료는 본인 계정에서 차감됩니다.',
+      '이후에는 사이트 상단 「AI · 내 계정」에서 고르기만 하면 됩니다.',
+    ],
+    recommendedProvider:'openai-api',
+  });
   return Object.freeze({
     title:'처음 한 번만 내 AI 계정으로 로그인하세요',
     body:'ChatGPT 계정으로 한 번 로그인하면 이후 에코디 모든 사이트에서 계정 선택만으로 사용됩니다. 연결하지 않아도 EKODI Core는 계속 사용할 수 있습니다.',

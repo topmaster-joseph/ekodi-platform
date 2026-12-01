@@ -106,10 +106,18 @@ test('shared shell bundles the personal AI switch on every site without reviving
   assert.match(read('shell/user-ai-entry.js'), /__EKODI_USER_AI_ENTRY_RETIRED__/);
 });
 
-test('connection UI is login-first; API keys only under an advanced, collapsed option', () => {
+// Owner decision 2026-12-02: ChatGPT 로그인(client ID)이 열리기 전에는 API 키 연결을 먼저 보여 준다.
+// 로그인이 열리면 다시 로그인 우선 + API 키는 접힌 고급 항목.
+test('connection UI is login-first when ChatGPT sign-in is open, API-key-first until then', () => {
   const ui = read('my/user-ai-provider-ui.js');
   assert.match(ui, /data-login-first/);
-  assert.match(ui, /<details class="personal-ai-advanced"><summary>고급: API 키로 연결 \(선택\)<\/summary>/);
+  assert.match(ui, /signInOpen \? '' : ' open'/);
+  assert.match(ui, /signInOpen \? '고급: API 키로 연결 \(선택\)' : 'API 키로 연결 \(지금 사용 가능\)'/);
+  assert.match(ui, /signInOpen \? oauthGrid \+ apiSection : apiSection \+ oauthGrid/);
   assert.equal(firstConnectionGuide([]).recommendedProvider, 'chatgpt-plan');
   assert.match(firstConnectionGuide([]).steps[0], /ChatGPT로 로그인/);
+  const closed = firstConnectionGuide([], { chatgptSignInEnabled:false });
+  assert.equal(closed.recommendedProvider, 'openai-api');
+  assert.match(closed.steps[1], /API 키로 연결/);
+  assert.equal(firstConnectionGuide(['openai-api'], { chatgptSignInEnabled:false }), null);
 });
