@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';
 import {DESIGN_FIELDS,DESIGN_NARRATIVE_ORDERS,fieldSectionOrder,defaultHomepageDesignControls,resolveHomepageDesign,designSeed} from '../homepage-design-catalog.js';
 import {homepageDesignOwnerClient,HOMEPAGE_OWNER_EDITOR_VERSION} from '../homepage-design-client.js';
@@ -14,3 +15,16 @@ test('browser fixtures cannot forward unknown provider operations or writes',()=
  assert.equal(fixtureRouteKind('https://ekodi.kr/mail/api/contact','POST'),'block-write');assert.equal(fixtureRouteKind('https://external.invalid/','GET',true),'block-navigation');assert.equal(fixtureRouteKind('https://ekodi.kr/homepage','GET',true),'public-asset');
 });
 test('serialized default helpers are self-contained and source version is explicit',()=>{const order=vm.runInNewContext('('+fieldSectionOrder.toString()+')')({lead:1},1,[['about','gallery','contact']]);assert.equal(Array.from(order).join(','),'gallery,contact,about');const derive=vm.runInNewContext('('+defaultHomepageDesignControls.toString()+')');assert.equal(derive(3,[]).font,'serif');new vm.Script(homepageDesignOwnerClient());assert.ok(ekodiBizHomepageServiceHtml().includes('data-homepage-owner-editor-version="'+HOMEPAGE_OWNER_EDITOR_VERSION+'"'));});
+
+
+test('guarded release invokes owner proof sequentially on production only and retains its evidence', async()=>{
+ const workflow=await readFile(new URL('../.github/workflows/verify-admin-production-ui-e2e.yml',import.meta.url),'utf8');
+ const anchor='      - name: Verify deployed homepage owner design controls with inert fixtures';
+ const start=workflow.indexOf(anchor);assert.ok(start>workflow.indexOf('      - name: Verify BBQCG guest/public production contracts'));
+ const step=workflow.slice(start,workflow.indexOf('\n      - name:',start+anchor.length));
+ assert.match(step,/if: \$\{\{ github\.event_name != 'pull_request' \}\}/);
+ assert.match(step,/EKODI_HOMEPAGE_OWNER_SOURCE: production/);
+ assert.match(step,/run: node scripts\/verify-homepage-owner-design-ui\.mjs/);
+ assert.doesNotMatch(step,/always\(\)|continue-on-error|secrets\./);
+ assert.match(workflow,/artifacts\/homepage-owner-design-ui/);
+});
