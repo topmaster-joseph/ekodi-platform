@@ -82,3 +82,38 @@ test('only EKODI Supabase is allowed for secure customer requests; no global CSP
   assert.match(dispatch,/const printIntakeSchemaTouched=/);
   assert.match(dispatch,/deploy-print-intake-schema\.yml\/dispatches/);
 });
+
+
+test('Print manager activation requires explicit consent and an existing verified platform admin identity',()=>{
+  const migration=read('supabase/migrations/20261201183500_print_manager_activation.sql');
+  const proof=read('scripts/sql/print-manager-activation-postflight.sql');
+  for(const marker of [
+    'SECURITY DEFINER', "SET search_path=''", 'public.is_platform_admin()',
+    'u.email_confirmed_at IS NOT NULL','u.is_anonymous,false',
+    'u.deleted_at IS NULL','granted_by=EXCLUDED.granted_by',
+    "REVOKE ALL ON FUNCTION public.print_activate_manager() FROM PUBLIC,anon,authenticated",
+    'GRANT EXECUTE ON FUNCTION public.print_activate_manager() TO authenticated',
+    'print_operator_activation_audit','ALTER TABLE public.print_operator_activation_audit ENABLE ROW LEVEL SECURITY'
+  ])assert.ok(migration.includes(marker),marker);
+  assert.match(migration,/VALUES\(caller,'manager',true,caller,now\(\)\)/);
+  assert.doesNotMatch(migration,/email\s*=\s*['"][^'"]+['"]/i);
+  assert.doesNotMatch(migration,/send_payment|charge_card|place_vendor_order/i);
+  assert.match(proof,/anon_cannot_activate/);
+  assert.match(proof,/client_cannot_grant/);
+  for(const id of ['managerActivationPanel','managerActivateConsent','activatePrintManager','managerActivateStatus'])
+    assert.match(html,new RegExp('id="'+id+'"'));
+  assert.match(js,/await rest\('\/rest\/v1\/rpc\/is_platform_admin'\)/);
+  assert.match(js,/await rest\('\/rest\/v1\/rpc\/print_activate_manager',\{method:'POST',body:\{\}\}\)/);
+  assert.match(js,/if\(!\$\('managerActivateConsent'\)\.checked\)return/);
+  assert.doesNotMatch(js,/\/rest\/v1\/print_service_operators['"]\s*,\s*\{\s*method:\s*['"]POST/);
+});
+
+test('Print manager activation is a protected release with audit RLS, not a public registration path',()=>{
+  const workflow=read('.github/workflows/deploy-print-intake-schema.yml');
+  assert.match(workflow,/PINNED_MANAGER_BLOB:/);
+  assert.match(workflow,/Verify development manager activation controls/);
+  assert.match(workflow,/Apply guarded Print manager activation to production/);
+  assert.match(workflow,/Verify production manager activation safeguards/);
+  assert.match(dispatch,/20261201183500_print_manager_activation\.sql/);
+  assert.match(dispatch,/print-manager-/);
+});
