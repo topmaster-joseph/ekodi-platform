@@ -681,9 +681,9 @@ export default{
       return withHeaders(env,renderBbqcgServiceStandards(request),'bbqcg-service-guide');
     }
 
-    if(url.pathname==='/_ekodi/space/store-order.css'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderCss(),'storefront-asset');
-    if(url.pathname==='/_ekodi/space/store-order.js'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderScript(),'storefront-asset');
-    if(url.pathname==='/_ekodi/space/store-order-qr.js'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderQrScript(),'storefront-asset');
+    if((url.pathname==='/store-order.css'||url.pathname==='/_ekodi/space/store-order.css')&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderCss(),'storefront-asset');
+    if((url.pathname==='/store-order.js'||url.pathname==='/_ekodi/space/store-order.js')&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderScript(),'storefront-asset');
+    if((url.pathname==='/store-order-qr.js'||url.pathname==='/_ekodi/space/store-order-qr.js')&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderQrScript(),'storefront-asset');
     {
       const qrOrderMatch=url.pathname.match(/^\/([a-z0-9-]+)\/order\/?$/);
       if(qrOrderMatch&&qrOrderMatch[1]!=='bbqcg'&&isStoreQrOrderSlug(qrOrderMatch[1])){
