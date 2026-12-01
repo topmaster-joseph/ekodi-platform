@@ -49,6 +49,8 @@ jobs:
         run: deno check --node-modules-dir=auto supabase/functions/membership-api/index.ts
       - name: Run Sovereign tenant delegation contract
         run: node --test test/sovereign-tenant-delegation.test.mjs
+      - name: Test CGMA verified RSVP broker
+        run: node --test test/cgma-verified-rsvp-broker.test.mjs
       - name: Run Trust invariants
         run: deno test supabase/functions/_shared/trust.test.ts
       - name: Verify shadow-only cutover guard
