@@ -1,0 +1,10 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(5);
+select ok(not has_function_privilege('anon','public.mission_christmas_2026_apply(text[],integer,text,text,boolean,boolean)','EXECUTE'),'guest cannot invoke member registration');
+select ok(has_function_privilege('authenticated','public.mission_christmas_2026_apply(text[],integer,text,text,boolean,boolean)','EXECUTE'),'authenticated client may invoke scoped RPC');
+select ok(not has_function_privilege('anon','public.mission_christmas_2026_my_applications()','EXECUTE'),'guest cannot read personal application status');
+select ok(position('private.current_person_id()' in pg_get_functiondef('public.mission_christmas_2026_apply(text[],integer,text,text,boolean,boolean)'::regprocedure))>0,'canonical authenticated person binding');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.activity_participations'::regclass and tgname='mission_christmas_2026_identity_guard' and not tgisinternal),'common ledger guards alternate write paths');
+select * from finish();
+rollback;
