@@ -1,0 +1,43 @@
+name: Verify Volunteer Native Accounting
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/verify-volunteer-native-accounting.mjs'
+      - '.github/workflows/verify-volunteer-native-accounting.yml'
+permissions:
+  contents: read
+concurrency:
+  group: volunteer-native-accounting-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify canonical guest write denial
+        shell: bash
+        run: |
+          set -euo pipefail
+          code=$(curl -sS --connect-timeout 5 --max-time 20 -o /tmp/volunteer-finance-guest.json -w '%{http_code}' -X POST 'https://ekodi.kr/volunteer/api/admin/finance' -H 'origin: https://ekodi.kr' -H 'content-type: application/json' --data '{"campaign":"2026-coal-delivery","action":"list"}')
+          test "$code" = 401
+      - name: Install pinned isolated Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: Verify PC and mobile against deployed HTML and JS with synthetic API only
+        run: |
+          node --check scripts/verify-volunteer-native-accounting.mjs
+          node scripts/verify-volunteer-native-accounting.mjs
+      - name: Upload redacted synthetic-only browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: volunteer-native-accounting
+          path: artifacts/volunteer-native/
+          if-no-files-found: warn
