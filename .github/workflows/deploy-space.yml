@@ -713,6 +713,22 @@ jobs:
           promote "$VOLUNTEER_FINANCE_DEV" dev
           query "$VOLUNTEER_FINANCE_DEV" scripts/sql/volunteer_event_finance_rollback.sql false "$tmp/dev-fixture.json"
           promote "$SUPABASE_PROJECT_REF" prod
+          # Private report projection follows payment confirmation, without copying pledges.
+          cat > "$tmp/report-sync-proof.sql" <<'SQL'
+          select exists(select 1 from pg_trigger where tgrelid='public.volunteer_pledges'::regclass
+            and tgname='volunteer_confirmed_pledge_report_sync' and not tgisinternal and tgenabled in ('O','A')) as trigger_ready,
+            not has_function_privilege('anon','public.volunteer_sync_confirmed_pledge_report()','EXECUTE') as anon_blocked,
+            not has_function_privilege('authenticated','public.volunteer_sync_confirmed_pledge_report()','EXECUTE') as direct_call_blocked;
+          SQL
+          query "$VOLUNTEER_FINANCE_DEV" scripts/sql/volunteer_event_finance_report_sync.sql false "$tmp/dev-sync.json"
+          query "$VOLUNTEER_FINANCE_DEV" scripts/sql/volunteer_event_finance_report_sync_rollback.sql false "$tmp/dev-sync-fixture.json"
+          jq -e 'length==1 and .[0].report_sync_fixture_rolled_back==true' "$tmp/dev-sync-fixture.json" >/dev/null
+          query "$VOLUNTEER_FINANCE_DEV" "$tmp/report-sync-proof.sql" true "$tmp/dev-sync-proof.json"
+          jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/dev-sync-proof.json" >/dev/null
+          query "$SUPABASE_PROJECT_REF" scripts/sql/volunteer_event_finance_report_sync.sql false "$tmp/prod-sync.json"
+          query "$SUPABASE_PROJECT_REF" "$tmp/report-sync-proof.sql" true "$tmp/prod-sync-proof.json"
+          jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/prod-sync-proof.json" >/dev/null
+          echo 'Volunteer report sync DEV rollback and PROD trigger/privilege proof passed.'
           echo 'Volunteer event ledger DEV fixture and production scope/RLS proof passed.'
 
       - name: Stage and verify approved BBQ store workspace before production
