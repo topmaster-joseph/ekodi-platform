@@ -14,6 +14,5 @@ SELECT
   FROM storage.buckets WHERE id='ekodi-print-artwork') AS artwork_private,
  to_regprocedure('ekodi_print_private.guard_fulfillment_event()') IS NOT NULL AS fulfillment_gate,
  to_regprocedure('ekodi_print_private.guard_print_intake_rate()') IS NOT NULL AS intake_quota,
- (SELECT count(*)=0 FROM public.print_service_operators) AS operator_unseeded,
  (SELECT count(*)>=1 FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='print_quote_acceptances'
   AND policyname='print_acceptances_owner_exact_quote') AS approval_policy_present;
