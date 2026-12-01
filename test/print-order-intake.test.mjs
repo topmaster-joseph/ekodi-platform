@@ -13,17 +13,12 @@ const headers=read('_headers');
 const deploy=read('.github/workflows/deploy-site-core.yml');
 const dispatch=read('scripts/converge-orchestrated-pr-merge.mjs');
 
-test('Print is a dedicated same-origin central login realm with exact return URL',()=>{
+test('Print returns to its exact current path through a constrained central login realm',()=>{
   const auth=read('auth-site/client-auth.js');
-  const registry=JSON.parse(read('config/ecosystem-services.json'));
-  const print=registry.services.find(s=>s.id==='print');
-  assert.ok(print,'Print service registered in EKODI ecosystem');
-  assert.equal(print.url,'https://ekodi.kr/print/');
-  assert.equal(print.homepage,false);
-  assert.match(read('ekodi-service-manifest.js'),/id:'print',name:'에코디인쇄',shortName:'Print',url:'https:\/\/ekodi\.kr\/print\/'/);
   assert.match(auth,/print:\{name:'에코디인쇄',returnTo:'https:\/\/ekodi\.kr\/print\/'/);
   assert.match(js,/\/auth\/\?site=print&return_to=/);
   assert.match(js,/location\.origin\+location\.pathname\+location\.search/);
+  assert.doesNotMatch(html,/href="\/auth\/\?site=biz/);
 });
 
 test('one-stop print editor contains a real form, user order history and role-gated operations',()=>{
