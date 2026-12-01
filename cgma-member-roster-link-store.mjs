@@ -10,6 +10,12 @@ export function createRosterLinkStore(DB,{now=Date.now,version=()=>crypto.random
  const find=async person=>validId(person)?DB.prepare("SELECT * FROM cgma_roster_links WHERE person_id=? AND tenant='cheonggye'").bind(person).first():null;
  return {
   find,
+  async pending(){
+   const r=await DB.prepare("SELECT person_id,auth_user_id,proof,version,updated_at FROM cgma_roster_links WHERE tenant='cheonggye' AND state='pending' AND updated_at>=? ORDER BY updated_at DESC,person_id LIMIT 101").bind(now()-PENDING_TTL).all();
+   if(!Array.isArray(r?.results))throw Error('roster_queue_unavailable');
+   if(r.results.length>100)throw Error('roster_queue_capacity');
+   return r.results;
+  },
   async submit(person,user,proof){
    if(!validId(person)||!validId(user)||!validProof(proof))throw Error('invalid_roster_claim');
    const at=now(),window=at-HOUR;
