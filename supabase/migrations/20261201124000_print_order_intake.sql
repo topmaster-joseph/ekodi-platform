@@ -196,7 +196,7 @@ REVOKE ALL ON SCHEMA ekodi_print_private FROM PUBLIC;
 CREATE OR REPLACE FUNCTION ekodi_print_private.guard_print_intake_rate()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $
+AS $$
 DECLARE recent_count integer;
 BEGIN
   SELECT count(*) INTO recent_count FROM public.print_requests
@@ -206,7 +206,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION ekodi_print_private.guard_print_intake_rate() FROM PUBLIC,anon,authenticated;
 DROP TRIGGER IF EXISTS print_intake_daily_quota ON public.print_requests;
 CREATE TRIGGER print_intake_daily_quota BEFORE INSERT ON public.print_requests
