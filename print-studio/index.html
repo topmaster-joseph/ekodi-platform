@@ -7,6 +7,7 @@
 <title>에코디인쇄 | 디자인부터 인쇄 요청까지</title>
 <link rel="stylesheet" href="/print/studio.css">
 <script defer src="/print/studio.js"></script>
+<script defer src="/print/preflight.js"></script>
 <script defer src="/print/orders.js"></script>
 </head>
 <body>
@@ -70,6 +71,13 @@
     <label for="artworkFile">인쇄용 파일 첨부 (선택 · PDF/JPG/PNG · 20MB 이하)
       <input type="file" id="artworkFile" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/png,image/jpeg">
     </label>
+    <section id="printPreflightPanel" class="print-preflight" aria-label="인쇄파일 사전 점검" aria-live="polite">
+      <strong>인쇄파일 사전 점검</strong>
+      <p id="printPreflightSummary">파일을 선택하면 PDF·PNG·JPG의 실제 형식과 인쇄 크기 대비 이미지 해상도를 기기에서 확인합니다.</p>
+      <ul id="printPreflightDetails">
+        <li>파일을 올리기 전 브라우저 내부에서만 검사하며, 미리보기 검사는 최종 인쇄 승인이나 PDF/X 인증이 아닙니다.</li>
+      </ul>
+    </section>
     <p class="disclaimer">배경에 사용한 로컬 사진은 자동 첨부되지 않습니다. 인쇄용 원본 파일은 여기서 직접 선택해 주세요. 업로드한 파일은 비공개로 보관됩니다.</p>
     <label class="terms"><input type="checkbox" id="requestConsent" required> <span>견적 요청 내용과 개인정보 처리 안내를 확인했습니다. 이 요청은 결제나 인쇄 발주가 아니며, 최종 금액 승인 전에는 비용이 발생하지 않습니다.</span></label>
     <div class="orderactions">
