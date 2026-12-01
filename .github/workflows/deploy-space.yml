@@ -35,6 +35,9 @@ on:
       - 'tenant-live-page.js'
       - 'storefront-page.js'
       - 'homepage-subscription-site.js'
+      - 'homepage-design-*.js'
+      - 'supabase/migrations/20261201140000_homepage_design_library.sql'
+      - 'test/homepage-design-library.test.mjs'
       - 'supabase/migrations/20261121160000_homepage_subscription_auto_provision.sql'
       - 'supabase/migrations/20261122010000_homepage_subscription_admin_check_lint.sql'
       - 'supabase/migrations/20261122140000_homepage_owner_self_service.sql'
@@ -106,6 +109,9 @@ on:
       - 'tenant-live-page.js'
       - 'storefront-page.js'
       - 'homepage-subscription-site.js'
+      - 'homepage-design-*.js'
+      - 'supabase/migrations/20261201140000_homepage_design_library.sql'
+      - 'test/homepage-design-library.test.mjs'
       - 'supabase/migrations/20261121160000_homepage_subscription_auto_provision.sql'
       - 'supabase/migrations/20261122010000_homepage_subscription_admin_check_lint.sql'
       - 'supabase/migrations/20261122140000_homepage_owner_self_service.sql'
@@ -453,6 +459,13 @@ jobs:
           apply_dev_migration "supabase/migrations/20261129170000_homepage_followup_queue.sql"
           apply_migration "supabase/migrations/20261122190000_homepage_media_board_schedule.sql"
           apply_migration "supabase/migrations/20261129170000_homepage_followup_queue.sql"
+          # Versioned design preferences use the same owner/plan authority, DEV before PROD.
+          apply_dev_migration "supabase/migrations/20261201140000_homepage_design_library.sql"
+          query_dev_sql "select to_regprocedure('public.homepage_design_read(text)') is not null and to_regprocedure('public.homepage_design_save(text,jsonb,integer,boolean)') is not null as design_ready" /tmp/homepage-design-dev-proof.json
+          grep -Fq '"design_ready":true' /tmp/homepage-design-dev-proof.json
+          apply_migration "supabase/migrations/20261201140000_homepage_design_library.sql"
+          query_sql "select to_regprocedure('public.homepage_design_read(text)') is not null and to_regprocedure('public.homepage_design_save(text,jsonb,integer,boolean)') is not null as design_ready" /tmp/homepage-design-prod-proof.json
+          grep -Fq '"design_ready":true' /tmp/homepage-design-prod-proof.json
           if ! grep -Fq '"homepage_sub":true' /tmp/space-schema-before.json; then
             apply_migration "$HOMEPAGE_SUB_MIGRATION"
           fi

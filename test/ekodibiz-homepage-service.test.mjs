@@ -46,7 +46,7 @@ test('9900 is the actual tax-inclusive monthly entry cost without any commitment
   assert.ok(html.includes('처음 내는 금액 9,900원'));
   assert.ok(html.includes('12개월 이용 합계 118,800원'));
   assert.ok(html.includes('<option value="monthly">월납 · 표시 요금 그대로</option>'));
-  assert.ok(html.includes("$('plan').value='S1';update();"));
+  assert.ok(html.includes("setPlan(Object.prototype.hasOwnProperty.call(PRICING.plans,requestedPlan)?requestedPlan:'S1');update();"));
   assert.ok(!html.includes('부가세 별도'));
   assert.ok(!html.includes('+30%'));
   assert.ok(!html.includes('12개월 약정'));
