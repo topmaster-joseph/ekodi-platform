@@ -47,7 +47,7 @@
   }
   function renderAccount(me){
     panel.replaceChildren();
-    const status=me.application?.status||'';
+    const status=me.membershipRequest?.status||'';
     panel.append(badge('account'));
     if(status==='pending'){
       panel.append(heading('선교회 회원 등록을 신청했습니다.','운영진이 확인한 뒤 승인하면 토요모임 답글·정기참여·게시판 글쓰기를 할 수 있습니다. 지금은 모든 내용을 볼 수 있습니다.'));
@@ -59,7 +59,7 @@
     form.noValidate=false;
     const nameLabel=make('label','');nameLabel.append(make('span','','이름 또는 모임에서 부르는 이름 *'));
     const name=make('input','');name.name='displayName';name.id='mission-tier-name';name.required=true;name.minLength=2;name.maxLength=30;name.autocomplete='name';
-    if(me.application?.displayName)name.value=me.application.displayName;
+    if(me.membershipRequest?.displayName)name.value=me.membershipRequest.displayName;
     nameLabel.append(name);
     const noteLabel=make('label','');noteLabel.append(make('span','','운영진에게 남길 말 (선택)'));
     const note=make('textarea','');note.name='note';note.id='mission-tier-note';note.maxLength=300;note.rows=2;
@@ -72,10 +72,10 @@
       if(!form.reportValidity())return;
       submit.disabled=true;message.textContent='신청을 보내고 있습니다.';
       try{
-        await call('/member-applications',{method:'POST',body:JSON.stringify({displayName:name.value.trim(),note:note.value.trim()})});
+        await call('/membership-requests',{method:'POST',body:JSON.stringify({displayName:name.value.trim(),note:note.value.trim()})});
         await refresh();
       }catch(error){
-        message.textContent=error.status===401?'로그인이 만료되었습니다. 다시 로그인해 주세요.':'신청을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.';
+        message.textContent=error.message==='already_member'?'이미 선교회 등록회원입니다. 새로고침해 주세요.':error.status===401?'로그인이 만료되었습니다. 다시 로그인해 주세요.':'신청을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.';
         submit.disabled=false;
       }
     });
@@ -92,9 +92,9 @@
     const status=make('p','mission-tier-status','신청 목록을 불러오고 있습니다.');status.setAttribute('role','status');
     panel.append(status,list);
     try{
-      const data=await call('/member-applications?status=pending');
+      const data=await call('/membership-requests');
       if(current!==generation)return;
-      const items=Array.isArray(data.items)?data.items:[];
+      const items=Array.isArray(data.pending)?data.pending:[];
       status.textContent=items.length?'대기 중인 신청 '+items.length+'건':'대기 중인 신청이 없습니다.';
       for(const item of items){
         const row=make('li','mission-tier-application');
@@ -108,7 +108,7 @@
           button.addEventListener('click',async()=>{
             for(const b of actions.querySelectorAll('button'))b.disabled=true;
             try{
-              await call('/member-applications/decision',{method:'POST',body:JSON.stringify({personId:item.personId,decision})});
+              await call('/membership-requests/decision',{method:'POST',body:JSON.stringify({personId:item.personId,decision})});
               row.remove();
               const left=list.querySelectorAll('li').length;
               status.textContent=(decision==='approve'?'승인했습니다. ':'보류했습니다. ')+(left?'남은 신청 '+left+'건':'대기 중인 신청이 없습니다.');

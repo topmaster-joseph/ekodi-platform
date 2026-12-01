@@ -17,7 +17,7 @@ function missionDb({membership=null,application=null,meeting=true}={}){
         async first(){
           if(sql.includes('SELECT * FROM ekodi_board_instances'))return instance;
           if(sql.includes('FROM ekodi_board_memberships'))return membership;
-          if(sql.includes('FROM ekodi_board_member_applications'))return application;
+          if(sql.includes('FROM ekodi_board_member_requests'))return application;
           if(sql.includes('FROM ekodi_mission_saturday_events')&&meeting)
             return {meeting_date:bound[1]||'2026-12-05',starts_at:'11:00',venue:'에코디교회',title:'토요 성경토론과 식사',status:'scheduled'};
           if(sql.includes('FROM ekodi_board_posts'))return {id:1,status:'published',author_person_id:'person-1'};
@@ -139,22 +139,22 @@ test('revoked membership falls back to account tier',async t=>{
 
 test('member application: account applies, manager lists and approves, guest is refused',async t=>{
   // guest
-  assert.equal((await call(missionDb(),'/api/member-applications',{method:'POST',body:{displayName:'홍길동'}})).status,401);
+  assert.equal((await call(missionDb(),'/api/membership-requests',{method:'POST',body:{displayName:'홍길동'}})).status,401);
   login(t);
   const db=missionDb();
-  const bad=await call(db,'/api/member-applications',{method:'POST',token:'unit-token',body:{displayName:'홍'}});
+  const bad=await call(db,'/api/membership-requests',{method:'POST',token:'unit-token',body:{displayName:'홍'}});
   assert.equal(bad.status,400);
-  const ok=await call(db,'/api/member-applications',{method:'POST',token:'unit-token',body:{displayName:'홍길동',note:'토요모임 참석'}});
+  const ok=await call(db,'/api/membership-requests',{method:'POST',token:'unit-token',body:{displayName:'홍길동',note:'토요모임 참석'}});
   assert.equal(ok.status,201);
   assert.equal((await ok.json()).status,'pending');
-  const insert=db.runs.find(x=>x.sql.includes('INSERT INTO ekodi_board_member_applications'));
+  const insert=db.runs.find(x=>x.sql.includes('INSERT INTO ekodi_board_member_requests'));
   assert.equal(insert.bound[1],'person-1');
   assert.equal(insert.bound[2],'member@nonexistent.invalid');
   // a non-manager cannot list or decide
-  assert.equal((await call(db,'/api/member-applications',{token:'unit-token'})).status,403);
-  assert.equal((await call(db,'/api/member-applications/decision',{method:'POST',token:'unit-token',body:{personId:'p2',decision:'approve'}})).status,403);
+  assert.equal((await call(db,'/api/membership-requests',{token:'unit-token'})).status,403);
+  assert.equal((await call(db,'/api/membership-requests/decision',{method:'POST',token:'unit-token',body:{personId:'p2',decision:'approve'}})).status,403);
   // cross-origin submission refused
-  const cross=await handleSiteBoardRequest(new Request('https://ekodi.kr/ekodimission/board/api/member-applications',{method:'POST',
+  const cross=await handleSiteBoardRequest(new Request('https://ekodi.kr/ekodimission/board/api/membership-requests',{method:'POST',
     headers:{authorization:'Bearer unit-token',origin:'https://evil.example','content-type':'application/json'},body:'{"displayName":"홍길동"}'}),{DB:db});
   assert.equal(cross.status,403);
 });
@@ -162,17 +162,17 @@ test('member application: account applies, manager lists and approves, guest is 
 test('manager approval creates an active member without downgrading managers',async t=>{
   login(t,'manager-1');
   const db=missionDb({membership:{role:'admin',status:'active'},application:{status:'pending'}});
-  const list=await call(db,'/api/member-applications',{token:'unit-token'});
+  const list=await call(db,'/api/membership-requests',{token:'unit-token'});
   assert.equal(list.status,200);
   assert.equal(list.headers.get('cache-control'),'private, no-store');
-  const decided=await call(db,'/api/member-applications/decision',{method:'POST',token:'unit-token',body:{personId:'person-9',decision:'approve'}});
+  const decided=await call(db,'/api/membership-requests/decision',{method:'POST',token:'unit-token',body:{personId:'person-9',decision:'approve'}});
   assert.equal(decided.status,200);
   const upsert=db.runs.find(x=>x.sql.includes('INSERT INTO ekodi_board_memberships'));
   assert.match(upsert.sql,/CASE WHEN role IN \('owner','admin','moderator'\) THEN role ELSE 'member' END/);
   assert.equal(upsert.bound[1],'person-9');
-  const status=db.runs.find(x=>x.sql.startsWith('UPDATE ekodi_board_member_applications'));
+  const status=db.runs.find(x=>x.sql.startsWith('UPDATE ekodi_board_member_requests'));
   assert.equal(status.bound[0],'approved');
-  const invalid=await call(db,'/api/member-applications/decision',{method:'POST',token:'unit-token',body:{personId:'person-9',decision:'promote'}});
+  const invalid=await call(db,'/api/membership-requests/decision',{method:'POST',token:'unit-token',body:{personId:'person-9',decision:'promote'}});
   assert.equal(invalid.status,400);
 });
 
