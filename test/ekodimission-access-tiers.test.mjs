@@ -20,7 +20,7 @@ function missionDb({membership=null,application=null,meeting=true}={}){
           if(sql.includes('FROM ekodi_board_member_requests'))return application;
           if(sql.includes('FROM ekodi_mission_saturday_events')&&meeting)
             return {meeting_date:bound[1]||'2026-12-05',starts_at:'11:00',venue:'에코디교회',title:'토요 성경토론과 식사',status:'scheduled'};
-          if(sql.includes('FROM ekodi_board_posts'))return {id:1,status:'published',author_person_id:'person-1'};
+          if(sql.includes('FROM ekodi_board_posts'))return {id:1,status:'published',author_person_id:'person-1',title:'원글',body:'원문'};
           return null;
         },
         async all(){
@@ -76,7 +76,7 @@ test('guest keeps health, me and the dated Saturday history; me reports the gues
   assert.equal((await call(db,'/api/health')).status,200);
   const me=await (await call(db,'/api/me')).json();
   assert.equal(me.tier,'guest');
-  assert.deepEqual(me.permissions,{read:false,write:false,manage:false});
+  assert.deepEqual(me.permissions,{read:false,write:false,comment:false,saturdayReply:false,participation:false,manage:false});
 });
 
 test('guest sees this week\'s meeting basics but no names, replies or counts',async()=>{
@@ -90,7 +90,7 @@ test('guest sees this week\'s meeting basics but no names, replies or counts',as
   assert.doesNotMatch(JSON.stringify(body),/홍길동/);
 });
 
-test('account (logged in, not registered): reads details, cannot write anything',async t=>{
+test('account (logged in, not registered): reads details, writes posts, comments and Saturday replies',async t=>{
   login(t);
   const db=missionDb();
   const read=await call(db,'/api/posts?category=mission-notice',{token:'unit-token'});
@@ -99,20 +99,40 @@ test('account (logged in, not registered): reads details, cannot write anything'
   assert.equal(sat.replies[0].displayName,'홍길동');
   const me=await (await call(db,'/api/me',{token:'unit-token'})).json();
   assert.equal(me.tier,'account');
-  assert.deepEqual(me.permissions,{read:true,write:false,manage:false});
-  for(const [path,method,body] of [
-    ['/api/posts','POST',{title:'t',body:'b'}],
-    ['/api/posts/1','PATCH',{title:'t'}],
-    ['/api/posts/1','DELETE'],
-    ['/api/posts/1/comments','POST',{body:'c'}],
-    ['/api/saturday','POST',{meetingDate:'2026-12-05',publicConsent:true,displayName:'길동',attendance:'join'}],
-    ['/api/saturday/participation','POST',{attendance:'attend'}],
-  ]){
-    const r=await call(db,path,{method,token:'unit-token',body});
-    assert.equal(r.status,403,method+' '+path);
-    assert.equal((await r.json()).error,'member_registration_required',method+' '+path);
+  assert.deepEqual(me.permissions,{read:true,write:true,comment:true,saturdayReply:true,participation:false,manage:false});
+  // Owner decision 2026-12-01: logged-in accounts may write on the board and reply.
+  const post=await call(db,'/api/posts',{method:'POST',token:'unit-token',body:{title:'나눔',body:'본문'}});
+  assert.equal(post.status,201);
+  const comment=await call(db,'/api/posts/1/comments',{method:'POST',token:'unit-token',body:{body:'아멘'}});
+  assert.equal(comment.status,201);
+  const edit=await call(db,'/api/posts/1',{method:'PATCH',token:'unit-token',body:{title:'수정'}});
+  assert.equal(edit.status,200,'own post may be edited');
+  const reply=await call(db,'/api/saturday',{method:'POST',token:'unit-token',body:{meetingDate:sat.meeting.date,publicConsent:true,displayName:'길동',attendance:'join'}});
+  assert.equal(reply.status,200);
+  // Still member-only: recurring attendance and official categories.
+  const participation=await call(db,'/api/saturday/participation',{method:'POST',token:'unit-token',body:{attendance:'attend'}});
+  assert.equal(participation.status,403);
+  assert.equal((await participation.json()).error,'member_registration_required');
+  const notice=await call(db,'/api/posts',{method:'POST',token:'unit-token',body:{title:'공지',body:'b',categoryId:'mission-notice'}});
+  assert.equal(notice.status,403);
+  assert.equal((await notice.json()).error,'official_post_manager_required');
+});
+
+test('guest still cannot write anything',async()=>{
+  const db=missionDb();
+  for(const [path,method,body] of [['/api/posts','POST',{title:'t',body:'b'}],['/api/posts/1/comments','POST',{body:'c'}],
+    ['/api/saturday','POST',{meetingDate:'2026-12-05',publicConsent:true,displayName:'길동',attendance:'join'}]]){
+    const r=await call(db,path,{method,body});
+    assert.equal(r.status,401,method+' '+path);
   }
   assert.equal(db.runs.filter(x=>/INSERT INTO ekodi_board_posts|INSERT INTO ekodi_board_comments|saturday_replies/.test(x.sql)).length,0);
+});
+
+test('post list and detail mark only the caller\'s own posts and are never shared by caches',async t=>{
+  login(t);
+  const db=missionDb();
+  const detail=await call(db,'/api/posts/1',{token:'unit-token'});
+  assert.equal(detail.headers.get('cache-control'),'private, no-store');
 });
 
 test('registered member writes posts and comments; official notices stay manager-only',async t=>{
@@ -133,7 +153,9 @@ test('registered member writes posts and comments; official notices stay manager
 test('revoked membership falls back to account tier',async t=>{
   login(t);
   const db=missionDb({membership:{role:'member',status:'revoked'}});
-  const r=await call(db,'/api/posts',{method:'POST',token:'unit-token',body:{title:'t',body:'b'}});
+  const me=await (await call(db,'/api/me',{token:'unit-token'})).json();
+  assert.equal(me.tier,'account');
+  const r=await call(db,'/api/saturday/participation',{method:'POST',token:'unit-token',body:{attendance:'attend'}});
   assert.equal(r.status,403);
 });
 
@@ -182,4 +204,20 @@ test('other boards are untouched: anonymous Church posts stay public',async()=>{
   const db={batch:async()=>[],prepare(sql){return{bind(){return this},async run(){runs.push(sql);return{success:true,meta:{}}},async first(){return sql.includes('SELECT * FROM ekodi_board_instances')?instance:null},async all(){return{results:[]}}}}};
   const r=await handleSiteBoardRequest(new Request('https://ekodi.kr/ekodichurch/board/api/posts?category=schedule'),{DB:db});
   assert.equal(r.status,200);
+});
+
+test('mission community board page is registered, shell-compliant, noindex and CSP-clean',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {validateMissionPageSource,missionPageEntries}=await import('../scripts/validate-ekodimission-shell-contract.mjs');
+  const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+  const [page,worker,js]=await Promise.all([read('space/ekodimission-community.page'),read('space-worker.js'),read('space/ekodimission-community.js')]);
+  assert.equal(validateMissionPageSource(page,'community'),true);
+  assert.match(page,/<meta name="robots" content="noindex,nofollow,noarchive">/);
+  assert.ok(!/\sstyle=/.test(page)&&!/<script>(?!<\/script>)/.test(page));
+  assert.ok(missionPageEntries(worker).some(e=>e.publicPath==='/ekodimission/community'));
+  assert.match(worker,/MISSION_NOINDEX_PATHS=new Set\(\[[^\]]*'\/ekodimission\/community'/);
+  // Official notices/schedules stay on the home page; only own posts expose edit/delete.
+  assert.ok(js.includes("const OFFICIAL=new Set(['mission-notice','mission-schedule'])"));
+  assert.ok(js.includes('if(post.own){'));
+  assert.ok(!js.includes('innerHTML'),'user text is rendered with textContent only');
 });

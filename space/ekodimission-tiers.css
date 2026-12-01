@@ -20,8 +20,9 @@
 .mission-tier-application p{margin:.3rem 0 0;font-size:.86rem}
 .mission-tier-actions{display:flex;gap:.4rem}
 .mission-tier-actions button{min-height:44px}
-/* Writing controls belong to registered members; the server refuses others anyway. */
+/* Recurring attendance belongs to registered members; the server refuses others anyway. */
 :root[data-mission-tier="guest"] [data-mission-saturday-form],
-:root[data-mission-tier="account"] [data-mission-saturday-form],
 :root[data-mission-tier="account"] [data-mission-participation-controls]{display:none!important}
+.mission-tier-links{display:flex;gap:.5rem;flex-wrap:wrap}
 @media(max-width:520px){.mission-member-tier{margin:1rem 16px;padding:.9rem}.mission-tier-application{align-items:flex-start}}
+[data-mission-member-tier] [hidden]{display:none!important}

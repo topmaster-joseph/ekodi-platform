@@ -38,6 +38,11 @@
     node.dataset.tier=tier;
     return node;
   }
+  function boardLink(){
+    const links=make('div','mission-tier-links');
+    const board=make('a','button','선교회 게시판 가기');board.href='/ekodimission/community';
+    links.append(board);return links;
+  }
   function renderGuest(){
     panel.replaceChildren();
     const login=make('a','button mission-tier-login','에코디 통합인증 로그인');
@@ -50,11 +55,11 @@
     const status=me.membershipRequest?.status||'';
     panel.append(badge('account'));
     if(status==='pending'){
-      panel.append(heading('선교회 회원 등록을 신청했습니다.','운영진이 확인한 뒤 승인하면 토요모임 답글·정기참여·게시판 글쓰기를 할 수 있습니다. 지금은 모든 내용을 볼 수 있습니다.'));
+      panel.append(heading('선교회 회원 등록을 신청했습니다.','운영진이 승인하면 토요모임 정기참여 설정을 할 수 있습니다. 게시판 글쓰기·댓글과 토요모임 답글은 지금도 할 수 있습니다.'),boardLink());
       return;
     }
-    panel.append(heading(status==='rejected'?'회원 등록이 승인되지 않았습니다.':'선교회 등록회원이 되면 글을 쓸 수 있습니다.',
-      status==='rejected'?'궁금한 점은 토요모임 운영진에게 문의해 주세요. 다시 신청할 수도 있습니다.':'홈페이지 회원은 내용을 볼 수 있고, 선교회 등록회원은 토요모임 답글·정기참여·게시판 글쓰기를 할 수 있습니다.'));
+    panel.append(heading(status==='rejected'?'회원 등록이 승인되지 않았습니다.':'게시판에 글과 댓글을 남길 수 있습니다.',
+      status==='rejected'?'궁금한 점은 토요모임 운영진에게 문의해 주세요. 다시 신청할 수도 있습니다.':'로그인한 홈페이지 회원은 게시판 글쓰기·댓글과 토요모임 답글을 쓸 수 있습니다. 매주 참석하는 정기참여 설정은 선교회 등록회원이 되면 할 수 있습니다.'));
     const form=make('form','mission-tier-form');
     form.noValidate=false;
     const nameLabel=make('label','');nameLabel.append(make('span','','이름 또는 모임에서 부르는 이름 *'));
@@ -79,11 +84,11 @@
         submit.disabled=false;
       }
     });
-    panel.append(form);
+    panel.append(boardLink(),form);
   }
   function renderMember(){
     panel.replaceChildren();
-    panel.append(badge('member'),heading('선교회 등록회원입니다.','토요모임 답글과 정기참여, 게시판 글쓰기와 댓글을 사용할 수 있습니다.'));
+    panel.append(badge('member'),heading('선교회 등록회원입니다.','토요모임 답글과 정기참여, 게시판 글쓰기와 댓글을 사용할 수 있습니다.'),boardLink());
   }
   async function renderManager(current){
     panel.replaceChildren();

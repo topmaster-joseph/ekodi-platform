@@ -111,13 +111,18 @@ const request=(method='GET',payload=null,auth=false,origin='https://ekodi.kr')=>
   ...(payload?{body:JSON.stringify(payload)}:{})
 });
 
-test('a logged-in account that is not a registered member cannot reply or RSVP',async()=>{
+test('a logged-in account that is not a registered member may reply but not set recurring attendance',async()=>{
   const db=fakeDb(),e=env(db);
   const state=await (await handleSiteBoardRequest(request('GET',null,true),e)).json();
+  // Owner decision 2026-12-01: any logged-in account may leave a Saturday reply.
   const reply=await handleSiteBoardRequest(request('POST',{meetingDate:state.meeting.date,displayName:'방문자',attendance:'join',body:'참석',publicConsent:true},true),e);
-  assert.equal(reply.status,403);
-  assert.equal((await reply.json()).error,'member_registration_required');
-  assert.equal(db.replies.size,0);
+  assert.equal(reply.status,200);
+  assert.equal(db.replies.size,1);
+  const rsvp=await handleSiteBoardRequest(new Request(url+'/participation',{method:'POST',
+    headers:{authorization:'Bearer fake-verified-test-token','content-type':'application/json',origin:'https://ekodi.kr'},
+    body:JSON.stringify({attendance:'attend'})}),e);
+  assert.equal(rsvp.status,403);
+  assert.equal((await rsvp.json()).error,'member_registration_required');
 });
 
 test('KST weekly dates always target Saturday with year-end rollover',()=>{
