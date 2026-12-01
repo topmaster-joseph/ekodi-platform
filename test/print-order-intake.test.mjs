@@ -20,6 +20,7 @@ test('Print is a dedicated same-origin central login realm with exact return URL
   assert.ok(print,'Print service registered in EKODI ecosystem');
   assert.equal(print.url,'https://ekodi.kr/print/');
   assert.equal(print.homepage,false);
+  assert.match(read('ekodi-service-manifest.js'),/id:'print',name:'에코디인쇄',shortName:'Print',url:'https:\/\/ekodi\.kr\/print\/'/);
   assert.match(auth,/print:\{name:'에코디인쇄',returnTo:'https:\/\/ekodi\.kr\/print\/'/);
   assert.match(js,/\/auth\/\?site=print&return_to=/);
   assert.match(js,/location\.origin\+location\.pathname\+location\.search/);
