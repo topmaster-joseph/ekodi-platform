@@ -203,7 +203,7 @@ export function ekodiBizHomepageServiceHtml() {
     </div>`;
   }).join('');
   const planOptions = plans.map((p) => `<option value="${p.id}">${esc(p.name)} (월 ${won(p.monthly)})</option>`).join('');
-  const audienceCards = HOMEPAGE_AUDIENCES.map((a, i) => {const photo=homepageAudiencePhoto(a.id);return `<label class="audience-choice photo-choice"><img src="${photo.thumb}" alt="" width="480" height="320" loading="lazy" decoding="async"><span class="choice-copy"><input type="radio" name="audience" value="${a.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(a.name)}</strong><small>${esc(a.examples)}</small></span></span></label>`;}).join('');
+  const audienceCards = HOMEPAGE_AUDIENCES.map((a, i) => {const photo=homepageAudiencePhoto(a.id);return `<label class="audience-choice photo-choice"><img src="${photo.thumb}" alt="" width="480" height="320" loading="lazy" decoding="async"><span class="choice-copy"><input type="radio" name="audience" value="${a.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(a.name)}</strong><small>${esc(a.examples.split(' · ').slice(0,2).join(' · '))}</small></span></span></label>`;}).join('');
   const planFor = { S1: '개인·소개 한 페이지로 충분한 분', S2: '소식·사진을 꾸준히 올리고 검색에 노출하려는 곳', S3: '예약·견적을 받고 홍보까지 맡기려는 곳', S4: '온라인 주문·결제와 회원 관리가 필요한 곳' };
   const planCards = plans.map((p, i) => `<label class="plan-choice"><input type="radio" name="planChoice" value="${p.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(p.name)}</strong><b>월 ${won(p.monthly)}</b><small>${esc(planFor[p.id])}</small></span></label>`).join('');
   const planDetails = plans.map((p, i) => `<div class="plan-info" data-plan="${p.id}"${i === 0 ? '' : ' hidden'}><h4>${esc(p.name)} · 월 ${won(p.monthly)} <small>(제작비 ${won(p.setup)} · 부가세 포함)</small></h4><p>${esc(planFor[p.id])}에게 맞습니다.</p><ul class="feat status-list">${p.scope.split(/,\s*/).map((f) => { const k = featureStatus(f); return `<li><span class="st st-${k}">${FEATURE_STATUS[k].label}</span> ${esc(f)}</li>`; }).join('')}</ul></div>`).join('');
@@ -290,7 +290,7 @@ export function ekodiBizHomepageServiceHtml() {
     <div><span class="badge">제작비 0원 · 부가세 포함</span>
       <h1>우리다운 홈페이지,<br>월 9,900원부터.</h1>
       <p class="lead">사진으로 고르고, 가볍게 시작하세요.<br>개인부터 매장·기관·단체까지.</p>
-      <div class="hero-actions"><a class="cta" href="/homepage/designs">디자인 먼저 보기</a><a class="cta secondary-cta" href="#apply">9,900원으로 시작하기</a></div>
+      <div class="hero-actions"><a class="cta" href="/homepage/designs">디자인 먼저 보기</a><a class="cta secondary-cta" href="#apply">간단히 신청하기</a></div>
       <p class="hero-facts"><span>기본 주소·호스팅·보안 포함</span><span>월 1회 기본 수정</span></p>
       <p class="note">처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</p>
     </div>

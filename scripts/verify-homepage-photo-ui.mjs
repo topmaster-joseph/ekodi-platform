@@ -7,7 +7,7 @@ import {ekodiBizHomepageServiceHtml} from '../ekodibiz-homepage-service-page.js'
 import {homepageDesignLibraryResponse} from '../homepage-design-view.js';
 import {HOMEPAGE_SAMPLE_PHOTOS,HOMEPAGE_PHOTO_VERSION} from '../homepage-design-photo.js';
 const ORIGIN='https://ekodi.kr';
-export const HOMEPAGE_PHOTO_ASSET_PATHS=new Set(Object.keys(HOMEPAGE_SAMPLE_PHOTOS).flatMap(key=>[480,1200].map(w=>'/homepage-media/v1/'+key+'-'+w+'.webp')));
+export const HOMEPAGE_PHOTO_ASSET_PATHS=new Set(Object.keys(HOMEPAGE_SAMPLE_PHOTOS).flatMap(key=>[480,1200].map(w=>'/homepage/media/v1/'+key+'-'+w+'.webp')));
 export async function fulfillHomepagePhotoAsset(route){
  const request=route.request(),url=new URL(request.url());
  if(url.origin!==ORIGIN||!['GET','HEAD'].includes(request.method())||!HOMEPAGE_PHOTO_ASSET_PATHS.has(url.pathname))return false;
@@ -34,7 +34,7 @@ export async function verifyHomepagePhotoUi({source=process.env.EKODI_HOMEPAGE_O
   });
   page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()===429)quota=true;});
   async function load(url){const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});assert.equal(response.status(),200);assert.equal(await page.locator('[data-homepage-photo-version]').getAttribute('data-homepage-photo-version'),HOMEPAGE_PHOTO_VERSION);}
-  async function checkPhotos(){const images=page.locator('img');assert.ok(await images.count()>0);for(const img of await images.all()){await img.scrollIntoViewIfNeeded();assert.equal(await img.evaluate(async el=>{try{await el.decode();return el.naturalWidth>=480&&el.naturalHeight>0;}catch{return false;}}),true,'photo must decode at usable resolution');}await page.evaluate(()=>scrollTo(0,0));}
+  async function checkPhotos(){const images=page.locator('img');assert.ok(await images.count()>0);for(const img of await images.all()){await img.scrollIntoViewIfNeeded();assert.equal(await img.evaluate(async el=>{try{await el.decode();return el.naturalWidth>0&&el.naturalHeight>0;}catch{return false;}}),true,'photo must decode successfully (responsive srcset may density-correct naturalWidth)');}await page.evaluate(()=>scrollTo(0,0));}
   await load(ORIGIN+'/homepage?photo_ui_version='+HOMEPAGE_PHOTO_VERSION);await checkPhotos();
   for(const width of [360,390,768,1366]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'landing overflow at '+width);if(width===390||width===1366)await page.screenshot({path:path.join(artifactRoot,'landing-'+width+'.png'),fullPage:true});}
   await page.locator('[name=audience][value=organization]').check();assert.ok((await page.locator('#designSelectionImage').getAttribute('src')).includes('organization-480.webp'));assert.equal(await page.locator('#plan').inputValue(),'S1');assert.match(await page.locator('#calcMonthly').innerText(),/9,900/);

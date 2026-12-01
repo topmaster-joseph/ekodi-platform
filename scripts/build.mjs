@@ -28,7 +28,7 @@ async function appendOutputSources(targetAsset, sourceSpecs, { targetMarker = ''
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 await Promise.all(assets.map(asset => cp(`${root}${asset}`, `${output}${asset}`)));
-await cp(`${root}homepage-media`, `${output}homepage-media`, { recursive: true });
+await cp(`${root}homepage-media`, `${output}homepage/media`, { recursive: true });
 await cp(root + 'my/vendor/qrcode.min.js', output + 'o2o-qr-vendor.js');
 await cp(root + 'my/vendor/qrcodejs.LICENSE.txt', output + 'o2o-qr-vendor.LICENSE.txt');
 // CGMA AI education survey is served only by cheonggye-market via cgma-root-gateway (D1-backed);
