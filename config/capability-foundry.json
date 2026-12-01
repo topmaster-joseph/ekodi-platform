@@ -254,6 +254,59 @@
           "publishedAt": "2026-09-22"
         }
       }
+    },
+    {
+      "id": "physical-ai-synthetic-safety",
+      "name": "피지컬 AI 안전 가상시험",
+      "purpose": "가상의 로봇 이동, 장애물, 비상정지를 평가하고 장비와 운영환경에 접근하지 않는 최소 모듈의 샘플",
+      "modules": [
+        "physical-ai.synthetic-safety-trial",
+        "workflow.capability-composer"
+      ],
+      "capabilities": [
+        "core.analytics"
+      ],
+      "sampleInput": {
+        "synthetic": true,
+        "context": {
+          "surface": "sandbox",
+          "workspaceId": "sandbox_physical_sample",
+          "role": "sandbox-executor",
+          "simulationOnly": true
+        },
+        "device": {
+          "kind": "synthetic_robot",
+          "hardwareConnected": false
+        },
+        "scene": {
+          "width": 5,
+          "height": 5,
+          "start": {
+            "x": 1,
+            "y": 1
+          },
+          "obstacles": [
+            {
+              "x": 3,
+              "y": 1
+            }
+          ]
+        },
+        "instructions": [
+          {
+            "type": "move",
+            "dx": 1,
+            "dy": 0,
+            "steps": 1
+          },
+          {
+            "type": "observe"
+          },
+          {
+            "type": "emergency_stop"
+          }
+        ]
+      }
     }
   ]
 }
