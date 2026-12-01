@@ -49,7 +49,10 @@ const MISSION_OFFICIAL_CATEGORIES=Object.freeze(['mission-notice','mission-sched
 //   member  : active board membership ("선교회 등록회원") -> may also write
 //   manager : owner/admin/moderator -> official notices/schedules, member approvals
 export const SITE_ACCESS_TIERS=Object.freeze({
-  ekodimission:Object.freeze({readRequiresLogin:true,writeRequiresMember:true,memberApplications:true}),
+  // Owner decision 2026-12-01: any logged-in account may write board posts, comments and
+  // Saturday replies; recurring Saturday attendance stays with registered members.
+  ekodimission:Object.freeze({readRequiresLogin:true,writeRequiresMember:true,memberApplications:true,
+    accountWrites:Object.freeze(['post','comment','saturday-reply'])}),
 });
 export const siteAccessPolicy=siteId=>SITE_ACCESS_TIERS[siteId]||null;
 export function accessTier(who){
@@ -890,12 +893,25 @@ function tierDenied(instance,who,kind,{html=false,route=null}={}){
   response.headers.set('cache-control','no-store');
   return response;
 }
+// Which write a request performs, so a site can open some writes to every logged-in account.
+export function writeAction(method,sub){
+  if(!isMutation(method))return '';
+  if(sub==='/api/posts'&&method==='POST')return 'post';
+  if(/^\/api\/posts\/\d+$/.test(sub)&&['PATCH','DELETE'].includes(method))return 'post';
+  if(/^\/api\/posts\/\d+\/comments$/.test(sub)&&method==='POST')return 'comment';
+  if(sub==='/api/saturday'&&method==='POST')return 'saturday-reply';
+  if(sub==='/api/saturday/participation')return 'participation';
+  return 'other';
+}
+const accountMayWrite=(policy,action)=>Boolean(action&&policy?.accountWrites?.includes(action));
 // Returns a denial Response when the site's tier policy forbids this request, otherwise null.
 export function tierGate(instance,who,method,options={}){
   const policy=siteAccessPolicy(instance?.site_id);
   if(!policy)return null;
   if(policy.readRequiresLogin&&!who.authenticated)return tierDenied(instance,who,'read',options);
-  if(policy.writeRequiresMember&&isMutation(method)&&!(who.boardMember||who.manage))return tierDenied(instance,who,'write',options);
+  if(policy.writeRequiresMember&&isMutation(method)&&!(who.boardMember||who.manage)){
+    if(!(who.authenticated&&accountMayWrite(policy,writeAction(method,options.sub||''))))return tierDenied(instance,who,'write',options);
+  }
   return null;
 }
 // Membership requests for tier-policy sites. Same table, paths and response shapes as the
@@ -984,7 +1000,7 @@ export async function handleSiteBoardRequest(request,env){
   if(route.siteId==='ekodimission'&&sub==='/api/saturday'){
     // The meeting itself (date, time, place) stays public: Friday notifications and the
     // Church home read it anonymously. Names, replies and counts are for logged-in accounts.
-    if(isMutation(method)){const gate=tierGate(instance,who,method);if(gate)return gate;}
+    if(isMutation(method)){const gate=tierGate(instance,who,method,{sub});if(gate)return gate;}
     const response=await missionSaturdayBoard(request,env,instance,who,method);
     if(siteAccessPolicy(instance.site_id)?.readRequiresLogin&&!who.authenticated&&response.status===200){
       const data=await response.clone().json().catch(()=>null);
@@ -994,7 +1010,7 @@ export async function handleSiteBoardRequest(request,env){
     return response;
   }
   if(route.siteId==='ekodimission'&&sub==='/api/saturday/participation'){
-    const gate=tierGate(instance,who,method);
+    const gate=tierGate(instance,who,method,{sub});
     if(gate)return gate;
     return missionSaturdayParticipation(request,env,instance,who,method);
   }
@@ -1017,7 +1033,10 @@ export async function handleSiteBoardRequest(request,env){
     if(policy){
       payload.tier=accessTier(who);
       payload.boardMember=Boolean(who.boardMember||who.manage);
-      payload.permissions={read:!policy.readRequiresLogin||who.authenticated,write:!policy.writeRequiresMember||Boolean(who.boardMember||who.manage),manage:who.manage};
+      const member=Boolean(who.boardMember||who.manage);
+      const can=action=>!policy.writeRequiresMember||member||(who.authenticated&&accountMayWrite(policy,action));
+      payload.permissions={read:!policy.readRequiresLogin||who.authenticated,write:can('post'),comment:can('comment'),
+        saturdayReply:can('saturday-reply'),participation:can('participation'),manage:who.manage};
       if(policy.memberApplications&&who.authenticated){
         const row=who.boardMember||who.manage?null:await env.DB.prepare('SELECT status,display_name,updated_at FROM ekodi_board_member_requests WHERE board_id=? AND person_id=? LIMIT 1')
           .bind(instance.board_id,who.personId).first().catch(()=>null);
@@ -1087,7 +1106,7 @@ export async function handleSiteBoardRequest(request,env){
     return membershipRequests(request,env,instance,who,method,sub);
   }
   if(!MEMBER_GATE_PUBLIC_PATHS.has(sub)&&!sub.startsWith('/api/memberships')&&!sub.startsWith('/api/lifecycle')){
-    const gate=tierGate(instance,who,method,{html:method==='GET'&&(sub==='/'||/^\/post\/\d+$/.test(sub)),route});
+    const gate=tierGate(instance,who,method,{sub,html:method==='GET'&&(sub==='/'||/^\/post\/\d+$/.test(sub)),route});
     if(gate)return gate;
   }
 
@@ -1227,7 +1246,8 @@ export async function handleSiteBoardRequest(request,env){
     const selected=isPublicOfficialCategory(instance,categoryId)?categoryId:'';
     let items=await listPosts(env,instance,selected);
     const visitor=route.siteId==='ekodichurch'&&!who.authenticated;
-    if(route.siteId==='ekodichurch'&&who.authenticated){
+    const tiered=Boolean(siteAccessPolicy(instance.site_id));
+    if((route.siteId==='ekodichurch'||tiered)&&who.authenticated){
       // Lets a member see edit/delete on their own posts without exposing any author identity.
       const mine=await env.DB.prepare("SELECT id FROM ekodi_board_posts WHERE board_id=? AND author_person_id=? AND status='published'").bind(instance.board_id,who.personId).all();
       const own=new Set((mine.results||[]).map(r=>Number(r.id)));
@@ -1236,12 +1256,18 @@ export async function handleSiteBoardRequest(request,env){
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
     // Signed-in readers receive bodies, so their copy must never be shared by a cache.
     if(route.siteId==='ekodichurch')response.headers.set('cache-control',visitor?'no-store':'private, no-store');
+    if(tiered)response.headers.set('cache-control','private, no-store');
     return response;
   }
   const apiPost=sub.match(/^\/api\/posts\/(\d+)$/);
   if(method==='GET'&&apiPost){
     const post=await readPost(env,instance,Number(apiPost[1]));
-    return post?boardJson(instance,post):boardJson(instance,{error:'not_found'},404);
+    if(!post)return boardJson(instance,{error:'not_found'},404);
+    if(!siteAccessPolicy(instance.site_id))return boardJson(instance,post);
+    const author=await env.DB.prepare("SELECT author_person_id FROM ekodi_board_posts WHERE board_id=? AND id=? LIMIT 1").bind(instance.board_id,post.id).first();
+    const response=boardJson(instance,{...post,own:who.authenticated&&clean(author?.author_person_id,160)===who.personId});
+    response.headers.set('cache-control','private, no-store');
+    return response;
   }
 
   if(method==='POST'&&sub==='/api/posts'){
