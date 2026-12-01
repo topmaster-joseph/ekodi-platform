@@ -35,7 +35,7 @@
     for(const a of rows){const item=document.createElement('p');const field=Array.from(form.querySelectorAll('[name=activity]')).find(e=>e.value===a.activity_key);item.textContent=(a.activity_key.includes('-outreach-')?'12월 '+a.activity_key.slice(4,6)+'일 '+(a.activity_key.endsWith('-am')?'오전':'오후'):(field?.parentElement?.textContent.trim()||a.activity_key))+' · '+(labels[a.status]||'확인 필요')+' · '+a.party_size+'명';mine.append(item);}
     if(!rows.length){const item=document.createElement('p');item.textContent='신청 내역이 없습니다.';mine.append(item);}
   }
-  async function read(){const n=++seq,bearer=token();ready=false;mine.replaceChildren();controls();if(!bearer){status.textContent='로그인 후 신청할 수 있습니다.';return;}
+  async function read(){const n=++seq,bearer=token();ready=false;mine.replaceChildren();controls();if(!bearer){status.textContent=document.querySelector('[data-christmas-guest="event"]')?'신청내역 확인·변경·취소는 로그인 후 가능합니다.':'로그인 후 신청할 수 있습니다.';return;}
     try{const r=await fetch(endpoint,{headers:{authorization:'Bearer '+bearer},cache:'no-store'});const d=await r.json();if(n!==seq||token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications))throw Error(errors[d.error]||'내 신청 내역을 확인하지 못했습니다.');ready=true;paint(d.applications);status.textContent='신청 가능한 일정을 선택해 주세요.';}
     catch(e){if(n===seq)status.textContent=e.message;}finally{if(n===seq)controls();}
   }
@@ -61,7 +61,7 @@
   let ready=false,busy=false,sequence=0;
   const controls=()=>{submit.disabled=!ready||busy;cancel.disabled=!ready||busy;};
   async function read(){const n=++sequence,bearer=token();ready=false;controls();
-    if(!bearer){status.textContent='신청·내 현황 탭의 에코디 통합 로그인 후 문의할 수 있습니다.';return;}
+    if(!bearer){status.textContent=document.querySelector('[data-christmas-guest="cooperation"]')?'협력 문의의 변경·취소는 로그인 후 가능합니다.':'신청·내 현황 탭의 에코디 통합 로그인 후 문의할 수 있습니다.';return;}
     try{const r=await fetch(endpoint,{headers:{authorization:'Bearer '+bearer},cache:'no-store'});const d=await r.json();
       if(n!==sequence||token()!==bearer)return;if(!r.ok||!d.ok||!Array.isArray(d.applications))throw Error('협력 문의 상태를 확인하지 못했습니다.');
       const existing=d.applications.find(a=>a.activity_key===key);
