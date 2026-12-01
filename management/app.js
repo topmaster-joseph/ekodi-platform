@@ -30,11 +30,15 @@ function watchSessionExpiry(){
   if(sessionExpiredWhileOpen()||!state.session||typeof setTimeout!=='function')return;
   const remaining=Math.max(0,(Number(state.session.expiresAt)-30)*1000-Date.now());
   const currentToken=state.session.accessToken,currentUser=state.session.user.id;
-  sessionExpiryTimer=setTimeout(()=>{
+  const id=setTimeout(()=>{
+    // A cancelled callback may race with account rotation. Never clear the new
+    // account's timer registration from an obsolete callback.
+    if(sessionExpiryTimer!==id)return;
     sessionExpiryTimer=null;
     if(state.session?.accessToken!==currentToken||state.session?.user?.id!==currentUser)return;
     if(!sessionExpiredWhileOpen())watchSessionExpiry();
   },Math.min(remaining,2147480000));
+  sessionExpiryTimer=id;
 }
 function selectionKey(){return activeSession()?`${SELECTION_KEY}:${state.session.user.id}`:null}
 function saveSession(value){cancelSessionExpiryTimer();clearSpaces();resetRequestRouting();state.session=value;state.selection=null;state.managementView='spaces';sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));renderIdentity();watchSessionExpiry();if(state.catalog.length)renderMemberPicker()}
