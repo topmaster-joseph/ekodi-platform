@@ -5,6 +5,8 @@ on:
       - '.github/workflows/deploy-mission-christmas-2026-schema.yml'
       - 'scripts/sql/mission-christmas-2026-*'
       - 'scripts/deploy-mission-christmas-2026-schema.sh'
+      - 'test/mission-christmas-2026-dev-parity.test.mjs'
+      - 'test/mission-christmas-2026-query-repair.test.mjs'
   workflow_dispatch:
     inputs:
       release_branch_ref:
@@ -44,7 +46,7 @@ jobs:
             ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$file"
           done < scripts/sql/mission-christmas-2026-migrations.sha
           bash -n scripts/deploy-mission-christmas-2026-schema.sh
-          node --test test/mission-christmas-2026-draft-activities.test.mjs test/mission-christmas-2026-admin-settings.test.mjs
+          node --test test/mission-christmas-2026-draft-activities.test.mjs test/mission-christmas-2026-admin-settings.test.mjs test/mission-christmas-2026-dev-parity.test.mjs test/mission-christmas-2026-query-repair.test.mjs
   production:
     if: github.event_name == 'workflow_dispatch'
     needs: validate
@@ -78,6 +80,8 @@ jobs:
         run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
       - name: Apply and verify development before production
         env:
+          CHRISTMAS_DEV_PUBLISHABLE_KEY: ${{ vars.SUPABASE_DEV_PUBLISHABLE_KEY || 'sb_publishable_SyaM4rBxa1JdE9arZrhULg_z1BIQRXL' }}
+          CHRISTMAS_PROD_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PROD_PUBLISHABLE_KEY || 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_' }}
           TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
           TOKEN_C: ${{ secrets.SUPABASE_PAT }}
