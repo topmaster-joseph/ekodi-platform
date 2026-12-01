@@ -23,7 +23,9 @@ test('materials require fresh canonical identity and confirmed membership',async
 });
 test('materials delivery projects only approved snapshot fields',async()=>{
  let args;const progress=[{period:'test',title:'report',detail:'detail'}],budgetLines=[{item:'test',basis:'fixture',qty:1,unit:5,amount:5}];
- const s=setup({read:async p=>{args=p;return {data:{status:'released',publishedRevision:7,materials:{progress:progress.map(x=>({...x,private:'hidden'})),budgetLines:budgetLines.map(x=>({...x,private:'hidden'})),budgetTotal:5,private:'hidden'}}}}});
- assert.deepEqual((await readCgmaMaterials(materialRequest(),s.deps)).data,{status:'released',publishedRevision:7,materials:{progress,budgetLines,budgetTotal:5}});
+ const s=setup({read:async p=>{args=p;return {data:{status:'released',publishedRevision:7,agenda:[{time:'15:00',kind:'보고',title:'fixture',detail:'detail',private:'hidden'}],materials:{progress:progress.map(x=>({...x,private:'hidden'})),budgetLines:budgetLines.map(x=>({...x,private:'hidden'})),budgetTotal:5,private:'hidden'}}}}});
+ assert.deepEqual((await readCgmaMaterials(materialRequest(),s.deps)).data,{status:'released',publishedRevision:7,agenda:[{time:'15:00',kind:'보고',title:'fixture',detail:'detail'}],materials:{progress,budgetLines,budgetTotal:5}});
  assert.deepEqual(args,{p_user:user,p_person:person,p_verified_at:'2023-11-14T22:13:20.000Z'});
 });
+
+test('agenda-only delivery does not leak unreleased financial materials',async()=>{const s=setup({read:async()=>({data:{status:'agenda_only',publishedRevision:7,agenda:[{time:'15:00',kind:'보고',title:'fixture',detail:'detail'}],materials:{budgetTotal:999}}})});assert.deepEqual((await readCgmaMaterials(materialRequest(),s.deps)).data,{status:'agenda_only',publishedRevision:7,agenda:[{time:'15:00',kind:'보고',title:'fixture',detail:'detail'}]});});
