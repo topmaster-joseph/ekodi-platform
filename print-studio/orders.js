@@ -13,7 +13,7 @@
   const el=(tag,txt='',cls='')=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
   const clean=(value,max=500)=>String(value??'').trim().slice(0,max);
   const ownId=id=>/^[a-f0-9-]{36}$/i.test(String(id||''));
-  const statusText=(node,value,isError=false)=>{node.textContent=value;node.style.color=isError?'#a03535':'#426c61'};
+  const statusText=(node,value,isError=false)=>{node.textContent=value;node.dataset.error=String(Boolean(isError))};
   const loginUrl=()=>{
     const target=location.origin+location.pathname+location.search; // exact previous page, not /my
     return '/auth/?site=print&return_to='+encodeURIComponent(target);
@@ -376,6 +376,7 @@
   }
   async function loadOrders(){
     const auth=session();
+    $('managerActivationPanel').hidden=true;
     $('printLogin').hidden=!!auth;
     history.replaceChildren();
     if(!auth)return promptLogin();
@@ -384,6 +385,11 @@
       const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
       const perms=await list('print_service_operators?select=role,active&user_id=eq.'+auth.userId+'&limit=1');
       const operator=perms.some(p=>p.active===true);
+      if(!operator){
+        let centralAdmin=false;
+        try{centralAdmin=(await rest('/rest/v1/rpc/is_platform_admin'))===true;}catch{}
+        $('managerActivationPanel').hidden=!centralAdmin;
+      }
       const operatorRows=operator?await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&order=created_at.desc&limit=30'):ownerRows;
       // All results remain row-level filtered by the identity provider.
       const allIds=[...new Set([...ownerRows,...operatorRows].map(r=>r.id))].filter(ownId);
@@ -403,6 +409,20 @@
       if(error?.message==='authorization_required')promptLogin();
     }
   }
+  $('managerActivateConsent').addEventListener('change',checked=>{ $('activatePrintManager').disabled=!$('managerActivateConsent').checked; });
+  $('activatePrintManager').addEventListener('click',async()=>{
+    if(!$('managerActivateConsent').checked)return;
+    const button=$('activatePrintManager');button.disabled=true;
+    statusText($('managerActivateStatus'),'기존 에코디 관리자 권한을 서버에서 검증하고 있습니다.');
+    try{
+      const granted=await rest('/rest/v1/rpc/print_activate_manager',{method:'POST',body:{}});
+      if(granted?.active!==true||granted?.role!=='manager')throw Error('activation_unverified');
+      $('managerActivateConsent').checked=false;
+      await loadOrders();
+      statusText($('memberStatus'),'인쇄 관리자 역할이 기존 중앙 관리자 권한 검증과 감사기록을 통해 활성화됐습니다.');
+    }catch(error){statusText($('managerActivateStatus'),'활성화할 수 없습니다. 중앙 플랫폼 관리자 인증상태와 보호 배포를 확인해 주세요.',true);}
+    finally{button.disabled=!$('managerActivateConsent').checked;}
+  });
   $('loadPrintOrders').addEventListener('click',loadOrders);
   if(session())restorePending();
   loadOrders().catch(()=>{});
