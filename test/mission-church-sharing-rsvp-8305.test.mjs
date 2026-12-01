@@ -178,3 +178,24 @@ test('Mission summary renders one inline heading and updates after private RSVP 
  const shell=await read('space/ekodimission-shell.js');
  assert.match(shell,/button\.textContent='공유하기'/);
 });
+
+test('Christmas source is shared identically by both existing calendar APIs, not copied into boards',async()=>{
+ const f=fixture(),original=globalThis.fetch;
+ try{
+  globalThis.fetch=async(url,init)=>{
+   if(String(url).endsWith('/rpc/mission_christmas_2026_public_catalog'))return Response.json({ok:true,activities:[
+    {activity_key:'261225-christmas-worship',title:'2026 성탄기념예배',venue:'에코디교회',starts_at:'2026-12-25T11:00:00+09:00'},
+    {activity_key:'261225-christmas-open-table',title:'2026 성탄 식탁나눔',venue:'비비큐 무안청계점(변동 가능)',starts_at:'2026-12-25T15:00:00+09:00'},
+    {activity_key:'261225-christmas-cooperation',title:'협력문의',venue:'온라인',starts_at:'2026-12-25T15:00:00+09:00'}]});
+   if(String(url).endsWith('/rpc/church_public_events'))return Response.json([]);
+   return original(url,init);
+  };
+  const church=await f.fetch('ekodichurch','/api/shared-schedules');
+  const mission=await f.fetch('ekodimission','/api/shared-schedules');
+  assert.equal(church.status,200);assert.equal(mission.status,200);
+  const list=x=>x.data.items.filter(i=>i.kind==='christmas-activity');
+  assert.deepEqual(list(church),list(mission));
+  assert.equal(list(church).length,missionKstToday()<='2026-12-25'?2:0);
+  assert.equal((await f.fetch('ekodimission','/api/posts?category=mission-schedule')).data.items.length,0);
+ }finally{globalThis.fetch=original;f.sql.close();}
+});

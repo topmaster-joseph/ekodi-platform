@@ -60,7 +60,9 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     '260926-chuseok-open-table':'/mission/apply/260926-open-table',
     '261003-autumn-community-trip':'/mission/apply/261003-autumn-trip'
   });
+  function isMissionChristmasActivity(key){return /^(?:261225-christmas-(?:worship|open-table|cooperation)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(String(key||''))}
   function missionActivityPublicUrl(activity,activityKey){
+    if(isMissionChristmasActivity(activityKey))return '/mission/christmas/2026';
     const candidate=[activity?.public_url,activity?.application_url,activity?.public_path].find(value=>typeof value==='string'&&value.trim());
     if(candidate){
       try{
@@ -728,10 +730,11 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
       const activities=Array.isArray(all?.activities)?all.activities:[];
       const missionDefault=workspace==='ekodimission'&&activities.some(a=>a.activity_key===MISSION_DEFAULT_ACTIVITY)?MISSION_DEFAULT_ACTIVITY:'';
       const requested=activityKeyOverride||new URLSearchParams(location.search).get('activity')||missionDefault||activities[0]?.activity_key||'';
+      const christmas=workspace==='ekodimission'&&isMissionChristmasActivity(requested);
       const [snap,shareInfo,paymentSnap,messageHistory]=requested?await Promise.all([
         activityRpc('activity_admin_snapshot',{p_workspace_slug:workspace,p_activity_key:requested}),
         activityRpc('activity_admin_share_status',{p_workspace_slug:workspace,p_activity_key:requested}).catch(()=>({active:false,unavailable:true})),
-        activityRpc('activity_admin_payment_snapshot',{p_workspace_slug:workspace,p_activity_key:requested}).catch(()=>({summary:{},payments:[]})),
+        christmas?Promise.resolve({summary:{},payments:[]}):activityRpc('activity_admin_payment_snapshot',{p_workspace_slug:workspace,p_activity_key:requested}).catch(()=>({summary:{},payments:[]})),
         activityRpc('activity_admin_message_history',{p_workspace_slug:workspace,p_activity_key:requested,p_limit:10}).catch(()=>({messages:[]}))
       ]):[all,{active:false},{summary:{},payments:[]},{messages:[]}];
       const summary=snap?.summary||{}, participants=Array.isArray(snap?.participants)?snap.participants:[], selected=activities.find(a=>a.activity_key===requested)||activities[0]||null;
@@ -770,6 +773,29 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
         +'<label>동반자<input name="companions" placeholder="이름을 쉼표로 구분"></label><label>후속상태<select name="followUpStatus">'+followUpOptions('none')+'</select></label><label>지원·비고<input name="supportNotes" maxlength="2000"></label><label>후속 메모<input name="followUpNote" maxlength="2000"></label>'
         +'</div><label class="check-row"><input name="privacyConsent" type="checkbox" required><span>활동 운영을 위한 개인정보 수집·이용 동의를 확인했습니다. *</span></label><div class="actions"><button class="button primary" type="submit">참가자 추가</button></div><p class="empty" id="activityAddStatus"></p></form></section></details>';
 
+      if(christmas){
+        const panel=$('mainPanel');
+        panel.querySelectorAll('.activity-payment-summary,[data-payment-status],[data-payment-fee],[data-payment-paid],[data-payment-method],[data-payment-note]').forEach(element=>element.remove());
+        const statusHeading=panel.querySelector('.activity-table th:nth-child(3)');if(statusHeading)statusHeading.textContent='참여 상태';
+        // Do not offer participant list sharing for this event by default.
+        $('activityShareButton')?.remove();$('activityShareDialog')?.remove();
+        const inquiry=requested==='261225-christmas-cooperation';
+        const used=participants.filter(p=>['applied','confirmed','attended'].includes(p.status)).reduce((n,p)=>n+Number(p.party_size||0),0);
+        const settings=document.createElement('section');
+        settings.className='trade-form';settings.setAttribute('aria-label','성탄행사 운영 설정');
+        settings.innerHTML='<h3>2026 성탄행사 운영 설정</h3><p>무료 행사 · '+(inquiry?'협력 문의 (참석 정원 별도)':selected?.capacity?'정원 '+ae(selected.capacity)+'명 · 신청/확정/참석 '+fmt(used)+'명':'예배 신청')+'</p>'
+          +'<form id="christmasSettingsForm">'+(inquiry?'':'<label>장소 (예정·변동 가능 문구 포함)<input name="venue" maxlength="200" required value="'+ae(selected?.venue||'')+'"></label>')
+          +'<label class="check-row"><input type="checkbox" name="open" '+(selected?.registration_open?'checked':'')+' '+(selected?.status==='published'&&selected?.visibility==='public'?'':'disabled')+'> 신청 접수 열기</label><button class="button" type="submit">행사 설정 저장</button></form>'
+          +'<p id="christmasSettingsStatus" role="status"></p>';
+        // Initial publication is intentionally separate from ordinary settings.
+        if(selected?.status==='draft'&&selected?.visibility==='private'){
+          const publish=document.createElement('button');publish.className='button';publish.type='button';publish.textContent='성탄행사 전체 공개 및 접수 시작';
+          publish.onclick=async()=>{if(!window.confirm('운영 검증을 마친 성탄행사 16개 일정과 협력 문의를 모두 공개하고 접수를 시작하시겠습니까?'))return;publish.disabled=true;try{const d=await activityRpc('mission_christmas_2026_publish',{p_confirm:true});if(d?.ok!==true||d.published!==17)throw Error('공개 결과 미확인');await activityAdmin(requested)}catch(e){$('christmasSettingsStatus').textContent=e.message;publish.disabled=false}};
+          settings.append(publish);
+        }
+        panel.querySelector('.activity-toolbar')?.after(settings);
+        $('christmasSettingsForm').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,button=f.querySelector('button');button.disabled=true;try{const d=await activityRpc('mission_christmas_2026_admin_settings',{p_activity_key:requested,p_venue:inquiry?'':f.elements.venue.value.trim(),p_registration_open:f.elements.open.checked});if(d?.ok!==true)throw Error('저장 결과 미확인');await activityAdmin(requested)}catch(err){$('christmasSettingsStatus').textContent=err.message;button.disabled=false}};
+      }
       const picker=$('activityPicker');if(picker)picker.onchange=()=>{const u=new URL(location.href);u.searchParams.set('activity',picker.value);history.replaceState(null,'',u.pathname+u.search);activityAdmin(picker.value)};
       const selectAll=$('activitySelectAll');if(selectAll)selectAll.onchange=()=>document.querySelectorAll('[data-activity-row]:not([hidden]) [data-activity-select]').forEach(x=>x.checked=selectAll.checked);
       document.querySelectorAll('[data-payment-status]').forEach(select=>select.onchange=async()=>{const row=select.closest('[data-activity-row]');if(!row)return;try{state('참가비 상태 저장 중');await activityRpc('activity_admin_update_payment',{p_participation_id:row.dataset.participationId,p_payment_status:select.value,p_fee_amount:Number(row.querySelector('[data-payment-fee]')?.value||0),p_paid_amount:Number(row.querySelector('[data-payment-paid]')?.value||0),p_payment_method:String(row.querySelector('[data-payment-method]')?.value||''),p_payment_note:String(row.querySelector('[data-payment-note]')?.value||'')});await activityAdmin(requested,true)}catch(err){state('참가비 저장 확인 필요');$('pageCopy').textContent=err.message}});
@@ -805,7 +831,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
       if(shareRevoke)shareRevoke.onclick=async()=>{try{await activityRpc('activity_admin_revoke_share',{p_share_id:shareRevoke.dataset.shareId});shareDialog?.close();await activityAdmin(requested);state('외부 공유 중지')}catch(err){if(shareStatus){shareStatus.classList.add('error');shareStatus.textContent=err.message}state('외부 공유 확인 필요')}};
       if(shareCopy)shareCopy.onclick=async()=>{const value=String(shareLink?.value||'');if(!value)return;try{await navigator.clipboard.writeText(value)}catch{shareLink?.focus();shareLink?.select();document.execCommand?.('copy')}if(shareStatus){shareStatus.classList.remove('error');shareStatus.textContent='공유 링크를 복사했습니다.'}};
 
-      document.querySelectorAll('[data-activity-save]').forEach(btn=>btn.onclick=async()=>{const row=btn.closest('[data-activity-row]');if(!row)return;try{state('참가자 저장 중');const get=n=>row.querySelector('[data-field="'+n+'"]')?.value??'';await activityRpc('activity_admin_update_participation',{p_participation_id:row.dataset.participationId,p_status:get('status'),p_participant_role:get('role'),p_party_size:Number(get('partySize')||1),p_companions:companionsFromInput(get('companions')),p_support_notes:get('supportNotes'),p_follow_up_status:get('followUp'),p_follow_up_note:get('followUpNote'),p_media_consent:null});await activityRpc('activity_admin_update_payment',{p_participation_id:row.dataset.participationId,p_payment_status:String(row.querySelector('[data-payment-status]')?.value||'unpaid'),p_fee_amount:Number(row.querySelector('[data-payment-fee]')?.value||0),p_paid_amount:Number(row.querySelector('[data-payment-paid]')?.value||0),p_payment_method:String(row.querySelector('[data-payment-method]')?.value||''),p_payment_note:String(row.querySelector('[data-payment-note]')?.value||'')});await activityAdmin(requested)}catch(e){state('저장 확인 필요');$('pageCopy').textContent=e.message}});
+      document.querySelectorAll('[data-activity-save]').forEach(btn=>btn.onclick=async()=>{const row=btn.closest('[data-activity-row]');if(!row)return;try{state('참가자 저장 중');const get=n=>row.querySelector('[data-field="'+n+'"]')?.value??'';await activityRpc('activity_admin_update_participation',{p_participation_id:row.dataset.participationId,p_status:get('status'),p_participant_role:get('role'),p_party_size:Number(get('partySize')||1),p_companions:companionsFromInput(get('companions')),p_support_notes:get('supportNotes'),p_follow_up_status:get('followUp'),p_follow_up_note:get('followUpNote'),p_media_consent:null});if(!christmas)await activityRpc('activity_admin_update_payment',{p_participation_id:row.dataset.participationId,p_payment_status:String(row.querySelector('[data-payment-status]')?.value||'unpaid'),p_fee_amount:Number(row.querySelector('[data-payment-fee]')?.value||0),p_paid_amount:Number(row.querySelector('[data-payment-paid]')?.value||0),p_payment_method:String(row.querySelector('[data-payment-method]')?.value||''),p_payment_note:String(row.querySelector('[data-payment-note]')?.value||'')});await activityAdmin(requested)}catch(e){state('저장 확인 필요');$('pageCopy').textContent=e.message}});
       document.querySelectorAll('[data-activity-checkin]').forEach(btn=>btn.onclick=async()=>{const row=btn.closest('[data-activity-row]');if(!row)return;try{state('체크인 중');await activityRpc('activity_admin_update_participation',{p_participation_id:row.dataset.participationId,p_status:'attended'});await activityAdmin(requested)}catch(e){state('체크인 확인 필요');$('pageCopy').textContent=e.message}});
       document.querySelectorAll('[data-activity-points]').forEach(btn=>btn.onclick=async()=>{
         const row=btn.closest('[data-activity-row]');if(!row)return;

@@ -28,7 +28,7 @@ test('print HTML, nested product paths and assets use a scoped, first-party CSP'
     assert.deepEqual(directivesByName.get('default-src'),["'none'"]);
     assert.deepEqual(directivesByName.get('script-src'),["'self'"]);
     assert.deepEqual(directivesByName.get('style-src'),["'self'"]);
-    assert.deepEqual(directivesByName.get('connect-src'),["'none'"]);
+    assert.deepEqual(directivesByName.get('connect-src'),["'self'","https://renzehysxirjilvdxacv.supabase.co"]);
     assert.deepEqual(directivesByName.get('frame-ancestors'),["'none'"]);
     assert.deepEqual(directivesByName.get('form-action'),["'none'"]);
     assert.deepEqual(directivesByName.get('object-src'),["'none'"]);

@@ -402,6 +402,14 @@ const booksTouched=changedFiles.some(file=>
 // PUBLISHING-HUMAN-PROD-001: Explicit server-authorized Supabase private schema
 // and existing Creator AI source lanes. GITHUB_TOKEN merges suppress main push.
 // TENANT-SERVICE-SCHEMA-RELEASE-001: protected promotion is separate from Site Core.
+// EKODI Print intake private data must be promoted independently of static UI.
+const printIntakeSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261201124000_print_order_intake.sql'||
+  file==='supabase/migrations/20261201183500_print_manager_activation.sql'||
+  file==='.github/workflows/deploy-print-intake-schema.yml'||
+  file.startsWith('scripts/sql/print-intake-')||
+  file.startsWith('scripts/sql/print-manager-')
+);
 const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261102162000_tenant_site_service_catalog.sql'||
   file==='supabase/migrations/20261103004500_tenant_ai_tool_selection.sql'||
@@ -711,6 +719,22 @@ async function dispatchBundleGraphLanes(){
   if(notDispatched.length)console.log(JSON.stringify({ok:true,action:'bundle-graph-not-dispatched',workers:notDispatched.map(({name,config,excluded,touched})=>({name,config,excluded:excluded||'no lane registered',touched})),pr:pr.number,taskId}));
 }
 async function dispatchPostMergeDeploys(){
+  if(printIntakeSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('print-schema-release: protected merge required');
+    const sha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/i.test(sha))fail('print-schema-release: missing exact protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||mainHead.data?.object?.sha!==sha)fail('print-schema-release: main advanced; reauthorize source exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-print-intake-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{
+        release_branch_ref:branch,release_task_id:taskId,expected_main_sha:sha
+      }})
+    });
+    if(dispatched.r.status!==204)fail('print-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-print-schema-dispatched',taskId,branch,pr:pr.number,sha}));
+  }
+
   // Never dispatch a private-schema production migration on the unmerged source SHA.
   // Verify the official merged PR and protected main are exactly the same commit.
   // If main advances before dispatch, fail closed: the production workflow will
