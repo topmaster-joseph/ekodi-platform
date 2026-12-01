@@ -159,6 +159,16 @@
       "actionTier": "assist",
       "implementation": "capability-sample-runtime:capability-composer",
       "description": "샘플 레시피가 등록된 Capability만 조합하는지 확인하고 누락을 차단한다."
+    },
+    {
+      "id": "physical-ai.synthetic-safety-trial",
+      "family": "safety_verification",
+      "name": "피지컬 AI 가상 안전 시험",
+      "state": "module_candidate",
+      "kind": "pure_module",
+      "actionTier": "observe",
+      "implementation": "ekodi-physical-ai-simulation:simulatePhysicalAiTrial",
+      "description": "가상 로봇 이동·장애물·정지·작업공간 격리를 외부 장비 제어 없이 시험한다. 실제 장치 사용이나 서비스 등록을 허가하지 않는다."
     }
   ],
   "sampleRecipes": [
@@ -243,6 +253,59 @@
           "rightsAllowed": true,
           "publishedAt": "2026-09-22"
         }
+      }
+    },
+    {
+      "id": "physical-ai-synthetic-safety",
+      "name": "피지컬 AI 안전 가상시험",
+      "purpose": "가상의 로봇 이동, 장애물, 비상정지를 평가하고 장비와 운영환경에 접근하지 않는 최소 모듈의 샘플",
+      "modules": [
+        "physical-ai.synthetic-safety-trial",
+        "workflow.capability-composer"
+      ],
+      "capabilities": [
+        "core.analytics"
+      ],
+      "sampleInput": {
+        "synthetic": true,
+        "context": {
+          "surface": "sandbox",
+          "workspaceId": "sandbox_physical_sample",
+          "role": "sandbox-executor",
+          "simulationOnly": true
+        },
+        "device": {
+          "kind": "synthetic_robot",
+          "hardwareConnected": false
+        },
+        "scene": {
+          "width": 5,
+          "height": 5,
+          "start": {
+            "x": 1,
+            "y": 1
+          },
+          "obstacles": [
+            {
+              "x": 3,
+              "y": 1
+            }
+          ]
+        },
+        "instructions": [
+          {
+            "type": "move",
+            "dx": 1,
+            "dy": 0,
+            "steps": 1
+          },
+          {
+            "type": "observe"
+          },
+          {
+            "type": "emergency_stop"
+          }
+        ]
       }
     }
   ]
