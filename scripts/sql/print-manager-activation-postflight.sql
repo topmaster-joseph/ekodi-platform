@@ -6,6 +6,6 @@ SELECT
  NOT has_table_privilege('authenticated','public.print_service_operators','insert') AS client_cannot_grant,
  NOT has_function_privilege('anon','public.print_activate_manager()','execute') AS anon_cannot_activate,
  has_function_privilege('authenticated','public.print_activate_manager()','execute') AS signed_in_may_request_activation,
- position('public.is_platform_admin()' in pg_get_functiondef('public.print_activate_manager()'::regprocedure))>0 AS verified_platform_authority,
+ position('p.platform_admin=true' in pg_get_functiondef('public.print_activate_manager()'::regprocedure))>0 AS verified_platform_authority,
  position('auth.uid()' in pg_get_functiondef('public.print_activate_manager()'::regprocedure))>0 AS user_scoped,
  position('auth.users' in pg_get_functiondef('public.print_activate_manager()'::regprocedure))>0 AS verified_identity_gate;
