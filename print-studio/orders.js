@@ -92,6 +92,40 @@
     $('printLogin').hidden=false;
     statusText($('memberStatus'),'견적 요청·조회는 에코디 통합 로그인 후 가능합니다.');
   }
+  let preflightRevision=0;
+  function paintPreflight(result){
+    const summary=$('printPreflightSummary'), details=$('printPreflightDetails');
+    summary.textContent=result.summary;
+    details.replaceChildren();
+    for(const note of result.notes)details.append(el('li',note));
+    $('printPreflightPanel').dataset.status=result.allowed?(result.dpi!==null&&result.dpi<result.recommendedDpi?'review':'checked'):'blocked';
+  }
+  function resetPreflight(){
+    $('printPreflightSummary').textContent='파일을 선택하면 파일 내부 형식과 인쇄 크기 대비 해상도를 검사합니다.';
+    $('printPreflightDetails').replaceChildren(el('li','시안 확인은 실제 인쇄용 파일 인증이 아닙니다. 최종 제작업체 검수는 별도로 진행합니다.'));
+    $('printPreflightPanel').dataset.status='idle';
+  }
+  async function inspectArtwork(file){
+    if(!window.EKODIPrintPreflight?.inspect)throw Error('print_preflight_unavailable');
+    return window.EKODIPrintPreflight.inspect(file,{productKey:currentKind,formatLabel:currentSpec});
+  }
+  async function updatePreflight(){
+    const sequence=++preflightRevision;
+    const file=$('artworkFile').files?.[0]||null;
+    if(!file){resetPreflight();return;}
+    $('printPreflightSummary').textContent='선택한 파일의 내부 형식과 이미지 크기를 확인하고 있습니다.';
+    try{
+      const result=await inspectArtwork(file);
+      if(sequence===preflightRevision)paintPreflight(result);
+    }catch{
+      if(sequence===preflightRevision)paintPreflight({
+        allowed:false,summary:'파일 사전 점검을 완료하지 못했습니다. 다른 PDF/JPG/PNG 파일을 선택해 주세요.',
+        notes:['개인 파일 내용은 서버로 전송하지 않았습니다.']
+      });
+    }
+  }
+  $('artworkFile').addEventListener('change',()=>{updatePreflight().catch(()=>{});});
+
   function open(spec){
     currentKind=PRODUCTS[spec?.kind]?spec.kind:'cards';
     currentSpec=clean(spec?.format||'명함 양면 90×50 mm',120);
@@ -100,6 +134,7 @@
     requestKey=crypto.randomUUID();
     storePending();
     panel.hidden=false;
+    updatePreflight().catch(()=>{});
     form.scrollIntoView({behavior:'smooth',block:'start'});
     statusText(status,PRODUCTS[currentKind]+' · '+currentSpec+' · '+currentQuantity+'개 견적을 요청할 수 있습니다. 실제 제작은 견적 승인과 별도 결제 확인 이후 진행됩니다.');
   }
@@ -219,8 +254,16 @@
     if(file&&!['application/pdf','image/png','image/jpeg'].includes(file.type))return statusText(status,'PDF/JPG/PNG 파일만 첨부할 수 있습니다.',true);
     if(file&&file.size>20*1024*1024)return statusText(status,'파일 크기가 20MB를 초과합니다.',true);
     busy=true;$('submitPrintOrder').disabled=true;
-    statusText(status,'개인정보와 요청 내용을 확인하여 비공개로 접수하고 있습니다.');
     try{
+      if(file){
+        const report=await inspectArtwork(file);
+        paintPreflight(report);
+        if(!report.allowed){
+          statusText(status,'인쇄파일 점검 실패: '+report.summary,true);
+          return;
+        }
+      }
+      statusText(status,'개인정보와 요청 내용을 확인하여 비공개로 접수하고 있습니다.');
       const payload={
         request_key:requestKey,owner_id:auth.userId,product_key:currentKind,
         service_mode:$('serviceMode').value,format_label:currentSpec,quantity:currentQuantity,
@@ -247,7 +290,7 @@
         try{await uploadArtwork(file,auth,request.id)}
         catch(error){uploadError=true;}
       }
-      form.reset();await loadOrders();
+      form.reset();resetPreflight();await loadOrders();
       statusText($('memberStatus'),uploadError?'견적 요청은 접수됐으나 파일 첨부에 실패했습니다. 내 요청의 파일 추가 버튼으로 다시 첨부해 주세요.':file?'견적 요청과 비공개 파일 업로드가 접수됐습니다. 비용·발주 확정 전입니다.':'견적 요청이 접수됐습니다. 운영자 견적을 기다려 주세요. (결제·발주 전)',uploadError);
     }catch(error){
       statusText(status,friendlyError(error),true);

@@ -4,6 +4,47 @@ const form=document.querySelector('[data-volunteer-form]');
 const getJson=async response=>response.json().catch(()=>({}));
 const fmt=v=>new Intl.NumberFormat('ko-KR').format(Number(v)||0);
 const api='/volunteer/api/';
+const isEnglish=()=>new URL(location.href).searchParams.get('lang')==='en';
+function languageLinks(english){
+ for(const link of document.querySelectorAll('a[href]')){
+  const url=new URL(link.getAttribute('href'),location.href);
+  if(url.origin!==new URL(location.href).origin)continue;
+  if(url.pathname==='/volunteer'||url.pathname.startsWith('/volunteer/')){
+   // In-page controls stay in-page; retain language on canonical cross-page links.
+   if((link.getAttribute('href')||'').startsWith('#'))continue;
+   if(english)url.searchParams.set('lang','en');else url.searchParams.delete('lang');
+   link.setAttribute('href',url.pathname+url.search+url.hash);
+  }else if(link.hasAttribute('data-admin-login')){
+   const back=url.searchParams.get('return_to');if(!back)continue;
+   const target=new URL(back);if(english)target.searchParams.set('lang','en');else target.searchParams.delete('lang');
+   url.searchParams.set('return_to',target.toString());link.setAttribute('href',url.pathname+url.search);
+  }
+ }
+}
+if(!form){
+ const english=isEnglish(),common={"skip":"Skip to main content","brand":"EKODI Volunteer","navActivities":"Activities","navAdmin":"Activity management","navEkodi":"EKODI","footer":"Turning goodwill into action for our neighbors.","privacyLink":"Privacy policy"};
+ document.documentElement.lang=english?'en':'ko';
+ if(english){
+  document.title=document.querySelector('[data-volunteer-admin]')?'Briquette Delivery Management | EKODI Volunteer':'EKODI Volunteer';
+  for(const n of document.querySelectorAll('[data-v-en]'))n.textContent=n.dataset.vEn;
+  for(const n of document.querySelectorAll('[data-v-i18n]'))if(common[n.dataset.vI18n])n.textContent=common[n.dataset.vI18n];
+  for(const n of document.querySelectorAll('[data-v-en-label]'))n.label=n.dataset.vEnLabel;
+  for(const n of document.querySelectorAll('[data-v-en-aria]'))n.setAttribute('aria-label',n.dataset.vEnAria);
+  for(const n of document.querySelectorAll('[data-v-english-summary]'))n.hidden=false;
+ }
+ languageLinks(english);
+ let dirty=false;
+ const adminForms=[...document.querySelectorAll('[data-finance-form],[data-finance-plan]')];
+ for(const f of adminForms)f.addEventListener('input',()=>{dirty=true});
+ for(const b of document.querySelectorAll('[data-v-lang]')){
+  b.setAttribute('aria-pressed',String(b.dataset.vLang===(english?'en':'ko')));
+  b.addEventListener('click',()=>{
+   const target=b.dataset.vLang==='en';if(target===english)return;
+   if(dirty&&!window.confirm(english?'Switch language and reload? Unsaved changes may be lost.':'언어를 변경하면 새로고침됩니다. 저장하지 않은 내용이 사라질 수 있습니다. 계속하시겠습니까?'))return;
+   const url=new URL(location.href);if(target)url.searchParams.set('lang','en');else url.searchParams.delete('lang');location.assign(url.toString());
+  });
+ }
+}
 if(form){
  const english=Object.freeze({
   skip:'Skip to main content',brand:'EKODI Volunteer',navActivities:'Activities',navAdmin:'Activity management',navEkodi:'EKODI',footer:'Turning goodwill into action for our neighbors.',privacyLink:'Privacy policy',
@@ -182,6 +223,7 @@ if(form){
   if(updateUrl){
    try{const url=new URL(location.href);if(language==='en')url.searchParams.set('lang','en');else url.searchParams.delete('lang');history.replaceState(history.state,'',url.toString())}catch{}
   }
+  languageLinks(language==='en');
   sync();renderStatus();renderMessage();
  }
  languageButtons.forEach(button=>button.addEventListener('click',()=>setLanguage(button.dataset.vLang)));
@@ -249,6 +291,15 @@ if(form){
 
 const admin=document.querySelector('[data-volunteer-admin]');
 if(admin){
+ const adminEnglish=isEnglish();
+ const translations={"후원 원장 확인 전입니다.":"Donation ledger not yet verified.","후원 원장의 중복 또는 상태 오류로 집계를 보류합니다.":"Totals withheld because the pledge ledger contains duplicate or invalid records.","후원 원장의 금액 또는 입금 확인 정보가 유효하지 않아 집계를 보류합니다.":"Totals withheld because the pledge amount or payment confirmation is invalid.","후원 금액 범위 오류로 집계를 보류합니다.":"Totals withheld because the pledge amounts exceed the supported range.","현재 행사 후원 원장 기준 · 취소 약정 및 미입금 금액은 입금 확인 후원금에 포함하지 않습니다.":"Based on this event's pledge ledger. Cancelled and unpaid pledges are excluded from confirmed donations.","기타 수입":"Other income","이월·지원금":"Opening funds / support","연탄 구입":"Briquettes","난방유":"Heating oil","운송비":"Transport","물품비":"Supplies","기타 지출":"Other expenses","취소됨":"Cancelled","수정":"Edit","취소":"Cancel","거래를 취소하시겠습니까? 이력은 보존됩니다.":"Cancel this transaction? Its history will be preserved.","등록된 수입·지출 내역이 없습니다.":"No income or expense entries.","미확인":"Unverified","저장 및 서버 재집계 완료":"Saved and recalculated by the server.","회계 원장을 확인할 수 없습니다. 저장 결과 확인 후 다시 시도해 주세요.":"Could not verify the ledger. Check whether the save succeeded before retrying.","행사 전체 정산":"Event settlement","금액":"Amount (KRW)","예상 수입":"Planned income","예상 지출":"Planned expenses","입금 확인 후원금":"Confirmed donations","미입금 약정(수입 제외)":"Unpaid pledges (excluded from income)","총수입":"Total income","총지출":"Total expenses","잔액":"Balance","선택 기간 수기 거래":"Manual transactions in selected period","분류":"Category","내용":"Description","증빙":"Evidence","상태":"Status","유효":"Active","관리자 로그인이 필요합니다.":"Administrator sign-in required.","이 활동의 관리자 권한이 없습니다.":"You do not have permission to manage this activity.","관리자 정보를 확인할 수 없습니다.":"Could not verify administrator information.","신청 완료":"Applied","참여 확정":"Confirmed","참여 완료":"Attended","대기":"Waitlisted","불참":"No-show","입금 대기":"Awaiting payment","봉사 신청자와 후원 현황을 확인하고 있습니다.":"Checking volunteer applications and donation pledges.","등록된 봉사 신청자가 없습니다.":"No volunteer applications.","입금 확인":"Confirm payment","실제 입금 사실을 대조해 확인하셨습니까?":"Have you verified the actual bank deposit?","등록된 연탄 후원 약정이 없습니다.":"No briquette donation pledges.","봉사 신청자 ":"Volunteer applications: ","건 · 후원 약정 ":" records · Donation pledges: ","건":" records","명":" people","장":" briquettes","원":" KRW"};
+ const translateAdmin=value=>adminEnglish?(translations[value]??value):value;
+ const initialNotice=admin.querySelector('[data-finance-notice]');
+ if(adminEnglish){
+  if(initialNotice)initialNotice.textContent='The event ledger is not connected yet. Confirmed pledges are administrator-verified donations, not total income or bank balances. Registration and settlement are disabled until the ledger is verified.';
+  const budgetStatus=admin.querySelector('[data-budget-status]');if(budgetStatus)budgetStatus.textContent=translateAdmin('후원 원장 확인 전입니다.');
+  const status=admin.querySelector('[data-admin-status]');if(status)status.textContent='Checking administrator authentication.';
+ }
  const status=admin.querySelector('[data-admin-status]');
  const login=admin.querySelector('[data-admin-login]');
  const wrap=admin.querySelector('[data-admin-table]');
@@ -277,59 +328,59 @@ if(admin){
  function clearBudget(){
   if(budgetConfirmed)budgetConfirmed.textContent='—';
   if(budgetPending)budgetPending.textContent='—';
-  if(budgetStatus)budgetStatus.textContent='후원 원장 확인 전입니다.';
+  if(budgetStatus)budgetStatus.textContent=translateAdmin("후원 원장 확인 전입니다.");
  }
  function renderBudget(pledges){
   if(!budgetConfirmed||!budgetPending||!budgetStatus)return;
   clearBudget();
   const seen=new Set();let confirmed=0,pending=0;
   for(const p of pledges){
-   if(!p||!['confirmed','pending','cancelled'].includes(p.status)||typeof p.id!=='string'||!p.id||seen.has(p.id)){budgetStatus.textContent='후원 원장의 중복 또는 상태 오류로 집계를 보류합니다.';return;}
+   if(!p||!['confirmed','pending','cancelled'].includes(p.status)||typeof p.id!=='string'||!p.id||seen.has(p.id)){budgetStatus.textContent=translateAdmin("후원 원장의 중복 또는 상태 오류로 집계를 보류합니다.");return;}
    seen.add(p.id);
    if(p.status==='cancelled')continue;
    const amount=Number(p.amount_krw);
-   if(!Number.isSafeInteger(amount)||amount<1||(p.status==='confirmed'&&!Number.isFinite(Date.parse(p.confirmed_at||'')))){budgetStatus.textContent='후원 원장의 금액 또는 입금 확인 정보가 유효하지 않아 집계를 보류합니다.';return;}
+   if(!Number.isSafeInteger(amount)||amount<1||(p.status==='confirmed'&&!Number.isFinite(Date.parse(p.confirmed_at||'')))){budgetStatus.textContent=translateAdmin("후원 원장의 금액 또는 입금 확인 정보가 유효하지 않아 집계를 보류합니다.");return;}
    if(p.status==='confirmed')confirmed+=amount;else pending+=amount;
-   if(!Number.isSafeInteger(confirmed)||!Number.isSafeInteger(pending)){budgetStatus.textContent='후원 금액 범위 오류로 집계를 보류합니다.';return;}
+   if(!Number.isSafeInteger(confirmed)||!Number.isSafeInteger(pending)){budgetStatus.textContent=translateAdmin("후원 금액 범위 오류로 집계를 보류합니다.");return;}
   }
-  budgetConfirmed.textContent=fmt(confirmed)+'원';
-  budgetPending.textContent=fmt(pending)+'원';
-  budgetStatus.textContent='현재 행사 후원 원장 기준 · 취소 약정 및 미입금 금액은 입금 확인 후원금에 포함하지 않습니다.';
+  budgetConfirmed.textContent=fmt(confirmed)+translateAdmin("원");
+  budgetPending.textContent=fmt(pending)+translateAdmin("원");
+  budgetStatus.textContent=translateAdmin("현재 행사 후원 원장 기준 · 취소 약정 및 미입금 금액은 입금 확인 후원금에 포함하지 않습니다.");
  }
  const controls=admin.querySelector('[data-finance-controls]'),financeForm=admin.querySelector('[data-finance-form]'),planForm=admin.querySelector('[data-finance-plan]');
  const financeNotice=admin.querySelector('[data-finance-notice]'),financeMessage=admin.querySelector('[data-finance-message]');
  let ledger=null,editing=null,requestId=null,busy=false;
  const incomeCategories=new Set(['other_income','opening_funds']);
- const categoryNames={other_income:'기타 수입',opening_funds:'이월·지원금',briquettes:'연탄 구입',heating_oil:'난방유',transport:'운송비',supplies:'물품비',other_expense:'기타 지출'};
+ const categoryNames={other_income:translateAdmin("기타 수입"),opening_funds:translateAdmin("이월·지원금"),briquettes:translateAdmin("연탄 구입"),heating_oil:translateAdmin("난방유"),transport:translateAdmin("운송비"),supplies:translateAdmin("물품비"),other_expense:translateAdmin("기타 지출")};
  function filteredEntries(){const from=admin.querySelector('[data-finance-from]')?.value||'',to=admin.querySelector('[data-finance-to]')?.value||'';return (ledger?.entries||[]).filter(e=>(!from||e.date>=from)&&(!to||e.date<=to));}
  function resetEntry(){editing=null;requestId=null;financeForm?.reset();if(financeForm)financeForm.elements.date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());}
  function renderEntries(){
   const target=admin.querySelector('[data-finance-rows]');if(!target)return;target.replaceChildren();
   for(const e of filteredEntries()){
    const tr=document.createElement('tr');
-   cell(tr,e.date);cell(tr,categoryNames[e.category]||e.category);cell(tr,e.description);cell(tr,fmt(e.amount)+'원');cell(tr,e.evidence||'—');
+   cell(tr,e.date);cell(tr,categoryNames[e.category]||e.category);cell(tr,e.description);cell(tr,fmt(e.amount)+translateAdmin("원"));cell(tr,e.evidence||'—');
    const td=document.createElement('td');
-   if(e.cancelled)td.textContent='취소됨';else{
-    const edit=document.createElement('button');edit.type='button';edit.className='outline';edit.textContent='수정';
+   if(e.cancelled)td.textContent=translateAdmin("취소됨");else{
+    const edit=document.createElement('button');edit.type='button';edit.className='outline';edit.textContent=translateAdmin("수정");
     edit.addEventListener('click',()=>{editing=e;requestId=null;for(const k of ['date','category','amount','description','evidence'])financeForm.elements[k].value=e[k]??'';financeForm.scrollIntoView?.({block:'nearest'});});
-    const cancel=document.createElement('button');cancel.type='button';cancel.className='outline';cancel.textContent='취소';
-    cancel.addEventListener('click',()=>{if(window.confirm('거래를 취소하시겠습니까? 이력은 보존됩니다.'))financeCommand('cancel',{id:e.id,revision:e.revision});});
+    const cancel=document.createElement('button');cancel.type='button';cancel.className='outline';cancel.textContent=translateAdmin("취소");
+    cancel.addEventListener('click',()=>{if(window.confirm(translateAdmin("거래를 취소하시겠습니까? 이력은 보존됩니다.")))financeCommand('cancel',{id:e.id,revision:e.revision});});
     td.append(edit,cancel);
    }tr.append(td);target.append(tr);
   }
-  if(!target.children.length)empty(target,'등록된 수입·지출 내역이 없습니다.',6);
+  if(!target.children.length)empty(target,translateAdmin("등록된 수입·지출 내역이 없습니다."),6);
  }
- function clearFinance(){ledger=null;if(controls)controls.hidden=true;for(const k of ['income','expense','balance']){const n=admin.querySelector('[data-finance-'+k+']');if(n)n.textContent='미확인';}if(financeNotice)financeNotice.hidden=false;}
+ function clearFinance(){ledger=null;if(controls)controls.hidden=true;for(const k of ['income','expense','balance']){const n=admin.querySelector('[data-finance-'+k+']');if(n)n.textContent=translateAdmin("미확인");}if(financeNotice)financeNotice.hidden=false;}
  function renderFinance(d){if(!d.configured){clearFinance();return;}ledger=d;
-  for(const k of ['income','expense','balance'])admin.querySelector('[data-finance-'+k+']').textContent=fmt(d[k])+'원';
-  if(budgetConfirmed)budgetConfirmed.textContent=fmt(d.confirmed)+'원';if(budgetPending)budgetPending.textContent=fmt(d.pending)+'원';
+  for(const k of ['income','expense','balance'])admin.querySelector('[data-finance-'+k+']').textContent=fmt(d[k])+translateAdmin("원");
+  if(budgetConfirmed)budgetConfirmed.textContent=fmt(d.confirmed)+translateAdmin("원");if(budgetPending)budgetPending.textContent=fmt(d.pending)+translateAdmin("원");
   planForm.elements.income.value=d.plannedIncome;planForm.elements.expense.value=d.plannedExpense;
   financeNotice.hidden=true;controls.hidden=false;renderEntries();
  }
  async function financeCommand(action,payload={}){
   if(!controls||busy)return;busy=true;for(const b of controls.querySelectorAll('button'))b.disabled=true;
-  try{const d=await call('finance',action,{payload});renderFinance(d);if(action!=='list'&&d.configured){financeMessage.textContent='저장 및 서버 재집계 완료';if(action!=='plan')resetEntry();}}
-  catch(e){clearFinance();if(financeNotice)financeNotice.textContent='회계 원장을 확인할 수 없습니다. 저장 결과 확인 후 다시 시도해 주세요.';status.textContent=e.message;}
+  try{const d=await call('finance',action,{payload});renderFinance(d);if(action!=='list'&&d.configured){financeMessage.textContent=translateAdmin("저장 및 서버 재집계 완료");if(action!=='plan')resetEntry();}}
+  catch(e){clearFinance();if(financeNotice)financeNotice.textContent=translateAdmin("회계 원장을 확인할 수 없습니다. 저장 결과 확인 후 다시 시도해 주세요.");status.textContent=e.message;}
   finally{busy=false;for(const b of controls.querySelectorAll('button'))b.disabled=false;}
  }
  if(controls){
@@ -345,7 +396,7 @@ if(admin){
   admin.querySelector('[data-finance-export]').addEventListener('click',()=>{
    if(!ledger)return;
    const safe=v=>{let s=String(v??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
-   const rows=[['행사 전체 정산','금액'],['예상 수입',ledger.plannedIncome],['예상 지출',ledger.plannedExpense],['입금 확인 후원금',ledger.confirmed],['미입금 약정(수입 제외)',ledger.pending],['총수입',ledger.income],['총지출',ledger.expense],['잔액',ledger.balance],[],['선택 기간 수기 거래','분류','내용','금액','증빙','상태'],...filteredEntries().map(e=>[e.date,categoryNames[e.category],e.description,e.amount,e.evidence,e.cancelled?'취소':'유효'])];
+   const rows=[[translateAdmin("행사 전체 정산"),translateAdmin("금액")],[translateAdmin("예상 수입"),ledger.plannedIncome],[translateAdmin("예상 지출"),ledger.plannedExpense],[translateAdmin("입금 확인 후원금"),ledger.confirmed],[translateAdmin("미입금 약정(수입 제외)"),ledger.pending],[translateAdmin("총수입"),ledger.income],[translateAdmin("총지출"),ledger.expense],[translateAdmin("잔액"),ledger.balance],[],[translateAdmin("선택 기간 수기 거래"),translateAdmin("분류"),translateAdmin("내용"),translateAdmin("금액"),translateAdmin("증빙"),translateAdmin("상태")],...filteredEntries().map(e=>[e.date,categoryNames[e.category],e.description,e.amount,e.evidence,e.cancelled?translateAdmin("취소"):translateAdmin("유효")])];
    const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(row=>row.map(safe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='2026-coal-delivery-settlement.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
  }
@@ -363,7 +414,7 @@ if(admin){
  };
  async function call(endpoint,action,extra={}){
   const token=accessToken();
-  if(!token)throw Object.assign(new Error('관리자 로그인이 필요합니다.'),{code:'login_required'});
+  if(!token)throw Object.assign(new Error(translateAdmin("관리자 로그인이 필요합니다.")),{code:'login_required'});
   const response=await fetch(api+'admin/'+endpoint,{
    method:'POST',
    headers:{'content-type':'application/json','authorization':'Bearer '+token},
@@ -374,8 +425,8 @@ if(admin){
   const data=await getJson(response);
   if(!response.ok||!data.ok){
    const code=response.status===401?'login_required':response.status===403?'forbidden':'unavailable';
-   const msg=code==='login_required'?'관리자 로그인이 필요합니다.':
-    code==='forbidden'?'이 활동의 관리자 권한이 없습니다.':'관리자 정보를 확인할 수 없습니다.';
+   const msg=code==='login_required'?translateAdmin("관리자 로그인이 필요합니다."):
+    code==='forbidden'?translateAdmin("이 활동의 관리자 권한이 없습니다."):translateAdmin("관리자 정보를 확인할 수 없습니다.");
    throw Object.assign(new Error(msg),{code});
   }
   return data;
@@ -392,18 +443,18 @@ if(admin){
  const shortDate=value=>{
   const d=Date.parse(value||'');
   if(!Number.isFinite(d))return '—';
-  return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(d);
+  return new Intl.DateTimeFormat(adminEnglish?'en-GB':'ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(d);
  };
  const statusLabel=value=>({
-  applied:'신청 완료',confirmed:'참여 확정',attended:'참여 완료',waitlist:'대기',cancelled:'취소',
-  no_show:'불참',pending:'입금 대기'
+  applied:translateAdmin("신청 완료"),confirmed:translateAdmin("참여 확정"),attended:translateAdmin("참여 완료"),waitlist:translateAdmin("대기"),cancelled:translateAdmin("취소"),
+  no_show:translateAdmin("불참"),pending:translateAdmin("입금 대기")
  })[String(value||'')]||String(value||'—');
  let refreshing=false;
  const refresh=async()=>{
   if(refreshing)return;
   refreshing=true;
   wrap.hidden=true;login.hidden=true;clearBudget();clearFinance();
-  status.textContent='봉사 신청자와 후원 현황을 확인하고 있습니다.';
+  status.textContent=translateAdmin("봉사 신청자와 후원 현황을 확인하고 있습니다.");
   try{
    // Fetch the canonical Activity/Person registration ledger and the independent pledge ledger.
    // Both RPCs validate the same tenant-local operator role on the server.
@@ -419,24 +470,24 @@ if(admin){
     const tr=document.createElement('tr');
     cell(tr,a.name||'—');
     cell(tr,a.phone||'—');
-    cell(tr,fmt(a.party_size||0)+'명');
+    cell(tr,fmt(a.party_size||0)+translateAdmin("명"));
     cell(tr,statusLabel(a.status));
     cell(tr,shortDate(a.submitted_at));
     applicantRows.append(tr);
    }
-   if(!applicants.length)empty(applicantRows,'등록된 봉사 신청자가 없습니다.',5);
+   if(!applicants.length)empty(applicantRows,translateAdmin("등록된 봉사 신청자가 없습니다."),5);
    for(const p of pledges){
     const tr=document.createElement('tr');
     cell(tr,p.name||'—');
-    cell(tr,fmt(p.bricks)+'장');
-    cell(tr,fmt(p.amount_krw)+'원');
-    cell(tr,statusLabel(p.status));
+    cell(tr,fmt(p.bricks)+translateAdmin("장"));
+    cell(tr,fmt(p.amount_krw)+translateAdmin("원"));
+    cell(tr,p.status==='confirmed'?(adminEnglish?'Payment confirmed':'입금 확인'):statusLabel(p.status));
     const td=document.createElement('td');
     if(p.status==='pending'){
      const button=document.createElement('button');
-     button.type='button';button.className='outline';button.textContent='입금 확인';
+     button.type='button';button.className='outline';button.textContent=translateAdmin("입금 확인");
      button.addEventListener('click',async()=>{
-      if(!window.confirm('실제 입금 사실을 대조해 확인하셨습니까?'))return;
+      if(!window.confirm(translateAdmin("실제 입금 사실을 대조해 확인하셨습니까?")))return;
       button.disabled=true;
       try{await call('pledges','confirm',{pledgeId:p.id});await refresh()}
       catch(error){status.textContent=error.message;button.disabled=false}
@@ -445,20 +496,20 @@ if(admin){
     }else td.textContent='—';
     tr.append(td);pledgeRows.append(tr);
    }
-   if(!pledges.length)empty(pledgeRows,'등록된 연탄 후원 약정이 없습니다.',5);
+   if(!pledges.length)empty(pledgeRows,translateAdmin("등록된 연탄 후원 약정이 없습니다."),5);
    const active=applicants.filter(a=>!['cancelled','no_show'].includes(a.status));
    count.textContent=fmt(active.length);
    peopleCount.textContent=fmt(active.reduce((n,a)=>n+(Number(a.party_size)||0),0));
    pledgeCount.textContent=fmt(pledges.length);
-   applicantLabel.textContent=fmt(applicants.length)+'건';
-   pledgeLabel.textContent=fmt(pledges.length)+'건';
-   status.textContent='봉사 신청자 '+fmt(applicants.length)+'건 · 후원 약정 '+fmt(pledges.length)+'건';
+   applicantLabel.textContent=fmt(applicants.length)+translateAdmin("건");
+   pledgeLabel.textContent=fmt(pledges.length)+translateAdmin("건");
+   status.textContent=translateAdmin("봉사 신청자 ")+fmt(applicants.length)+translateAdmin("건 · 후원 약정 ")+fmt(pledges.length)+translateAdmin("건");
    login.hidden=true;wrap.hidden=false;
    if(controls)await financeCommand('list');
   }catch(error){
    wrap.hidden=true;
    login.hidden=!(error.code==='login_required');
-   status.textContent=error.message||'관리자 정보를 확인할 수 없습니다.';
+   status.textContent=error.message||translateAdmin("관리자 정보를 확인할 수 없습니다.");
   }finally{refreshing=false}
  };
  admin.querySelector('[data-admin-refresh]').addEventListener('click',refresh);

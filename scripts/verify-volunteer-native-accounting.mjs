@@ -84,6 +84,19 @@ try{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'horizontal overflow');
     await page.screenshot({path:OUTPUT+'/'+profile.name+'-operator-fixture.png',fullPage:true});
     assert.deepEqual(calls.filter(c=>c.path.endsWith('/finance')).map(c=>c.action),['list','add','edit','cancel','plan']);
+    // Same protected records and accounting values in English, using a fresh rendering.
+    await page.goto(ADMIN+'?lang=en',{waitUntil:'domcontentloaded'});
+    await page.locator('[data-admin-table]').waitFor({state:'visible'});
+    await page.locator('[data-admin-tab="budget"]').click();
+    await page.locator('[data-finance-controls]').waitFor({state:'visible'});
+    assert.equal(await page.locator('html').getAttribute('lang'),'en');
+    assert.equal(await page.locator('[data-admin-tab="budget"]').textContent(),'Budget');
+    assert.equal(await page.locator('[data-finance-income]').textContent(),'13,000 KRW');
+    assert.equal(await page.locator('[data-finance-balance]').textContent(),'13,000 KRW');
+    assert.equal(await page.locator('[data-finance-export]').textContent(),'Export settlement CSV');
+    assert.equal(await page.locator('[name="category"] option[value="transport"]').textContent(),'Transport');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'English operator horizontal overflow');
+    await page.screenshot({path:OUTPUT+'/'+profile.name+'-operator-en-fixture.png',fullPage:true});
    }
    assert.equal(errors.length,0,actor+' '+profile.name+' uncaught JS: '+errors.join(';'));
    report.profiles.push({profile:profile.name,actor,passed:true,financeCalls:calls.filter(c=>c.path.endsWith('/finance')).length});
@@ -107,7 +120,15 @@ try{
    return route.continue();
   });
   const publicPage=await guest.newPage();publicPage.setDefaultTimeout(15000);
-  const publicResponse=await publicPage.goto(ORIGIN+'/volunteer/activities/2026-coal-delivery',{waitUntil:'domcontentloaded',timeout:30000});
+  await publicPage.goto(ORIGIN+'/volunteer?lang=en',{waitUntil:'domcontentloaded',timeout:30000});
+  await publicPage.waitForFunction(()=>document.documentElement.lang==='en');
+  assert.equal(await publicPage.locator('.volunteer-primary').textContent(),'Volunteer application');
+  assert.ok((await publicPage.locator('.volunteer-primary').getAttribute('href')).includes('lang=en'));
+  await publicPage.locator('.volunteer-primary').click();
+  await publicPage.locator('[data-volunteer-form]').waitFor({state:'visible'});
+  assert.equal(await publicPage.locator('html').getAttribute('lang'),'en');
+  assert.equal(await publicPage.locator('[data-v-i18n="guestNote"]').textContent(),'No login required. Only essential information is collected.');
+  const publicResponse=await publicPage.goto(ORIGIN+'/volunteer/activities/2026-coal-delivery?lang=en',{waitUntil:'domcontentloaded',timeout:30000});
   assert.equal(publicResponse?.status(),200);
   await publicPage.locator('[data-v-apply-mode="volunteer"]').click();
   const application=publicPage.locator('[data-volunteer-form]'), submit=application.locator('button[type="submit"]');
@@ -125,6 +146,7 @@ try{
   await publicPage.locator('[data-v-apply-mode="volunteer"]').click();
   assert.equal(await submit.isDisabled(),true);
   assert.match(await application.locator('[data-status]').textContent(),/11111111/);
+  assert.match(await application.locator('[data-status]').textContent(),/Your volunteer application has been received/);
   assert.deepEqual(submissions.map(x=>[x.mode,x.partySize,x.bricks]),[['volunteer',1,0],['pledge',0,10]]);
   assert.equal(new URL(publicPage.url()).pathname,'/volunteer/activities/2026-coal-delivery');
   report.profiles.push({profile:profile.name,actor:'anonymous-applicant',passed:true,syntheticApplications:2});
