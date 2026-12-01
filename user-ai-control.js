@@ -309,7 +309,7 @@ async function status(request, env, identity) {
     providers:publicProviders(credentials, vaultReady, env),
     chatgptSignIn:{ enabled:chatgptSignInConfig(env).enabled, contractVersion:CHATGPT_SIGNIN_CONTRACT.version },
     connectedProviderIds,
-    connectionGuide:firstConnectionGuide(connectedProviderIds),
+    connectionGuide:firstConnectionGuide(connectedProviderIds, { chatgptSignInEnabled:chatgptSignInConfig(env).enabled }),
     routing:{
       automatic:true,
       interactive:routeSequence({ mode:pref.mode, intent:'interactive', surface:'user' }),
