@@ -158,6 +158,60 @@ CREATE POLICY "print_artwork_owner_new_upload" ON storage.objects
       AND r.owner_id=(select auth.uid()))
   );
 
+
+-- Explicit fulfillment address, requested only AFTER quote approval.
+-- Address is never exposed on public screens, search projections, or unauthenticated requests.
+CREATE TABLE IF NOT EXISTS public.print_delivery_details (
+  request_id uuid PRIMARY KEY REFERENCES public.print_requests(id) ON DELETE RESTRICT,
+  owner_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id),
+  recipient_name text NOT NULL CHECK(length(recipient_name) BETWEEN 2 AND 80),
+  recipient_phone text NOT NULL CHECK(length(recipient_phone) BETWEEN 9 AND 24),
+  postcode text NOT NULL CHECK(length(postcode) BETWEEN 4 AND 12),
+  address_line1 text NOT NULL CHECK(length(address_line1) BETWEEN 5 AND 240),
+  address_line2 text NOT NULL DEFAULT '' CHECK(length(address_line2)<=160),
+  delivery_note text NOT NULL DEFAULT '' CHECK(length(delivery_note)<=200),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.print_delivery_details ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.print_delivery_details FROM anon,authenticated;
+GRANT SELECT,INSERT ON public.print_delivery_details TO authenticated;
+CREATE POLICY "print_delivery_only_owner_or_verified_staff_read" ON public.print_delivery_details
+  FOR SELECT TO authenticated USING (
+    owner_id=(select auth.uid())
+    OR EXISTS(SELECT 1 FROM public.print_service_operators po WHERE po.user_id=(select auth.uid()) AND po.active)
+  );
+CREATE POLICY "print_delivery_only_after_customer_quote_approval" ON public.print_delivery_details
+  FOR INSERT TO authenticated WITH CHECK (
+    owner_id=(select auth.uid())
+    AND EXISTS(
+      SELECT 1 FROM public.print_requests r
+      JOIN public.print_quote_acceptances qa ON qa.request_id=r.id
+      WHERE r.id=request_id AND r.owner_id=(select auth.uid()) AND r.fulfillment_mode='courier'
+    )
+  );
+
+-- Bound intake volume to protect production free-tier quota; new accounts cannot spam unbounded requests.
+CREATE SCHEMA IF NOT EXISTS ekodi_print_private;
+REVOKE ALL ON SCHEMA ekodi_print_private FROM PUBLIC;
+CREATE OR REPLACE FUNCTION ekodi_print_private.guard_print_intake_rate()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $
+DECLARE recent_count integer;
+BEGIN
+  SELECT count(*) INTO recent_count FROM public.print_requests
+  WHERE owner_id=NEW.owner_id AND created_at>now()-interval '24 hours';
+  IF recent_count>=12 THEN
+    RAISE EXCEPTION 'print_intake_daily_limit' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION ekodi_print_private.guard_print_intake_rate() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS print_intake_daily_quota ON public.print_requests;
+CREATE TRIGGER print_intake_daily_quota BEFORE INSERT ON public.print_requests
+FOR EACH ROW EXECUTE FUNCTION ekodi_print_private.guard_print_intake_rate();
+
 COMMENT ON TABLE public.print_requests IS 'One-stop print: customer quote request only; no payment or manufacturing execution.';
 COMMENT ON TABLE public.print_quotes IS 'Staff-issued immutable KRW quote; self-issued quotes forbidden by operator RLS.';
 COMMENT ON TABLE public.print_quote_acceptances IS 'Immutable explicit customer consent to exact valid quote amount; not a payment receipt.';
