@@ -22,9 +22,11 @@ export function createPersonalOpenAiProvider(options = {}) {
   const model = String(options.model || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const available = Boolean(apiKey && typeof fetchImpl === 'function');
+  const providerId = options.providerId === 'chatgpt-plan' ? 'chatgpt-plan' : 'openai-personal';
+  const funding = providerId === 'chatgpt-plan' ? 'personal-chatgpt-plan' : 'personal';
 
   return Object.freeze({
-    id:'openai-personal',
+    id:providerId,
     model,
     available,
     async invoke({ message = '' } = {}) {
@@ -40,7 +42,7 @@ export function createPersonalOpenAiProvider(options = {}) {
           instructions:'You are EKODI User AI. Be concise, respect user agency, privacy and tenant boundaries, and never claim external execution without verified results.',
           input,
           max_output_tokens:800,
-          metadata:{ ekodi_surface:'user', ekodi_funding:'personal' },
+          metadata:{ ekodi_surface:'user', ekodi_funding:funding },
         }),
       });
       let data = null;

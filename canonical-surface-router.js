@@ -61,7 +61,7 @@ function canonicalSlashRedirect(request,prefix){
 function canonicalExecutionRootRedirect(request,spec){
   const path=new URL(request.url).pathname;
   const apiLike=spec.id.endsWith('-api')||spec.prefix.includes('/api/');
-  if(apiLike||spec.exact||spec.id==='ai'||path!==spec.prefix)return null;
+  if(apiLike||spec.exact||spec.id==='ai'||spec.id==='volunteer'||path!==spec.prefix)return null;
   return canonicalSlashRedirect(request,spec.prefix);
 }
 function directDocumentNavigation(request){
@@ -239,7 +239,7 @@ async function proxyAdminRuntime(request,legacyFetch){
 }
 // 영상서재 is served from an external origin under the apex, so it gets a
 // strict policy: no third-party connections, no framing, no plugins.
-const VIDEO_CSP=["default-src 'none'","script-src 'unsafe-inline'","style-src 'unsafe-inline' https://fonts.googleapis.com","font-src https://fonts.gstatic.com","img-src 'self' data: blob:","media-src 'self' blob: https:","connect-src 'none'","frame-ancestors 'none'","base-uri 'none'","form-action 'none'","object-src 'none'"].join('; ');
+const VIDEO_CSP=["default-src 'none'","script-src 'unsafe-inline'","style-src 'unsafe-inline' https://fonts.googleapis.com","font-src https://fonts.gstatic.com","img-src 'self' data: blob:","media-src 'self' blob: https:","connect-src 'none'","manifest-src 'self'","frame-ancestors 'none'","base-uri 'none'","form-action 'none'","object-src 'none'"].join('; ');
 function withVideoSecurityHeaders(response){
   const headers=new Headers(response.headers);
   if(String(headers.get('content-type')||'').includes('text/html'))headers.set('content-security-policy',VIDEO_CSP);

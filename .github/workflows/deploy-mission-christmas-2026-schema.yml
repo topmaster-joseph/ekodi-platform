@@ -1,0 +1,96 @@
+name: Deploy EKODI Mission Christmas 2026 Schema
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-mission-christmas-2026-schema.yml'
+      - 'scripts/sql/mission-christmas-2026-*'
+      - 'scripts/deploy-mission-christmas-2026-schema.sh'
+      - 'test/mission-christmas-2026-dev-parity.test.mjs'
+      - 'test/mission-christmas-2026-query-repair.test.mjs'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Exact orchestrator-issued release branch
+        required: true
+        type: string
+      release_task_id:
+        description: Matching orchestrator release task
+        required: true
+        type: string
+      expected_main_sha:
+        description: Exact protected merge SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: ekodi-mission-christmas-schema-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify reviewed migration blobs and scope
+        run: |
+          set -euo pipefail
+          test "$(wc -l < scripts/sql/mission-christmas-2026-migrations.sha)" = 6
+          while read -r hash file; do
+            [[ "$file" =~ ^supabase/migrations/20261201[0-9]+_mission_christmas_2026_[a-z_]+\.sql$ ]]
+            test "$(git hash-object "$file")" = "$hash"
+            ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$file"
+          done < scripts/sql/mission-christmas-2026-migrations.sha
+          bash -n scripts/deploy-mission-christmas-2026-schema.sh
+          node --test test/mission-christmas-2026-draft-activities.test.mjs test/mission-christmas-2026-admin-settings.test.mjs test/mission-christmas-2026-dev-parity.test.mjs test/mission-christmas-2026-query-repair.test.mjs
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+      EXPECTED_SHA: ${{ inputs.expected_main_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify protected merge and exact release provenance
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+          git merge-base --is-ancestor 743533e074061c03350c9db442f35c76a89c128a "$EXPECTED_SHA"
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Apply and verify development before production
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          token="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          test -n "$token" || { echo 'Protected Supabase credential unavailable; no writes'; exit 1; }
+          echo "::add-mask::$token"
+          export SUPABASE_ACCESS_TOKEN="$token"
+          bash scripts/deploy-mission-christmas-2026-schema.sh lxcxwbdwwojjkgybbqii
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+          bash scripts/deploy-mission-christmas-2026-schema.sh renzehysxirjilvdxacv
+          echo 'Schema ready, registration still closed. Publication must use the authenticated event administrator.'

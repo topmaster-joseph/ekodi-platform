@@ -13,7 +13,7 @@ test('approved source of truth contains exactly October 2026 31 daily passages',
  assert.equal(resolveCommonScripture('2026-10-31').passage,'고린도전서 2:6-16');
  assert.equal(resolveCommonScripture('2026-10-00').found,false);
  assert.equal(resolveCommonScripture('bad-date').found,false);
- assert.equal(resolveCommonScripture('2026-12-11').found,false);
+ assert.equal(resolveCommonScripture('2027-01-11').found,false);
 });
 test('public JSON API responds by exact day or month and rejects unknown dates',async()=>{
  const req=url=>new Request('https://ekodi.kr'+url);
@@ -22,7 +22,7 @@ test('public JSON API responds by exact day or month and rejects unknown dates',
  assert.equal((await day.json()).passage,'신명기 31:1-8');
  const month=await handlePublicCommonScripture(req('/api/public/scripture/common?month=2026-10'));
  assert.equal(month.status,200);assert.equal((await month.json()).readings.length,31);
- const absent=await handlePublicCommonScripture(req('/api/public/scripture/common?date=2026-12-10'));
+ const absent=await handlePublicCommonScripture(req('/api/public/scripture/common?date=2027-01-10'));
  assert.equal(absent.status,404);assert.equal((await absent.json()).found,false);
  assert.equal(handlePublicCommonScripture(req('/api/public/other')),null);
 });

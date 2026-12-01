@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  defaultWindow, targetIssueFor, inPreparationWindow, campaignState, parseIssueTitle, titleMatchesIssue, isQtinFamily,
-  extractItemIds, parseProductDetail, buildOrderDraft, assessConfirmation, csvEscape, normalizePhone, newOrderId, isValidTossOrderId, kstToUtc, CHURCH_PICKUP_ADDRESS,
+  defaultWindow, effectiveCampaignWindow, targetIssueFor, inPreparationWindow, campaignState, parseIssueTitle, titleMatchesIssue, isQtinFamily,
+  extractItemIds, parseProductDetail, qtinAudienceGroup, buildOrderDraft, assessConfirmation, csvEscape, normalizePhone, newOrderId, isValidTossOrderId, kstToUtc, CHURCH_PICKUP_ADDRESS,
 } from '../qtin-order-core.js';
-import worker, { handleRequest, syncCampaign, runScheduled, confirmPayment, handleWebhook, renderOrderPage, renderAdminPage } from '../qtin-order-worker.js';
+import worker, { NOTICE_CRON, handleRequest, syncCampaign, runScheduled, dispatchDueQtinNotices, confirmPayment, handleWebhook, renderOrderPage, renderAdminPage } from '../qtin-order-worker.js';
 
 // ---------- in-memory D1 shim ----------
 function d1() {
@@ -31,6 +31,8 @@ async function freshEnv(extra = {}) {
   DB.raw.exec(await readFile(new URL('../migrations/0202_qtin_buyer_accounts.sql', import.meta.url), 'utf8'));
   DB.raw.exec(await readFile(new URL('../migrations/0203_qtin_product_intros.sql', import.meta.url), 'utf8'));
   DB.raw.exec(await readFile(new URL('../migrations/0204_qtin_order_delivery.sql', import.meta.url), 'utf8'));
+  DB.raw.exec(await readFile(new URL('../migrations/0205_qtin_operator_notice_outbox.sql', import.meta.url), 'utf8'));
+  DB.raw.exec(await readFile(new URL('../migrations/202611240210_qtin_order_approval.sql', import.meta.url), 'utf8'));
   return { DB, PUBLIC_BASE_URL: 'https://ekodi.kr/qtin', OPERATOR_EMAILS: 'topmaster.joseph@gmail.com', PAYMENTS_ENABLED: 'true', TOSS_CLIENT_KEY: 'live_ck_abc', TOSS_SECRET_KEY: 'live_sk_abc', QTM_SEED_ITEM_IDS: '1719304225', ...extra };
 }
 
@@ -68,21 +70,81 @@ const OPEN_NOW = kstToUtc(2026, 11, 22, 10, 0, 0);
 const BEFORE_NOW = kstToUtc(2026, 11, 10, 10, 0, 0);
 const AFTER_NOW = kstToUtc(2026, 11, 27, 10, 0, 0);
 
-test('intake window is prior-month 20th 00:00 to 25th 23:59:59 KST, including January rollover', () => {
-  assert.deepEqual(defaultWindow(2026, 12), { opensAt: '2026-11-19T15:00:00.000Z', closesAt: '2026-11-25T14:59:59.000Z' });
-  assert.deepEqual(defaultWindow(2027, 1), { opensAt: '2026-12-19T15:00:00.000Z', closesAt: '2026-12-25T14:59:59.000Z' });
+test('intake window is prior-month 15th 00:00 to 25th 23:59:59 KST, including January rollover', () => {
+  assert.deepEqual(defaultWindow(2026, 12), { opensAt: '2026-11-14T15:00:00.000Z', closesAt: '2026-11-25T14:59:59.000Z' });
+  assert.deepEqual(defaultWindow(2027, 1), { opensAt: '2026-12-14T15:00:00.000Z', closesAt: '2026-12-25T14:59:59.000Z' });
   assert.equal(targetIssueFor(OPEN_NOW).id, '2026-12');
   assert.equal(targetIssueFor(kstToUtc(2026, 12, 20, 0, 0, 1)).id, '2027-01');
-  assert.equal(inPreparationWindow(kstToUtc(2026, 11, 19, 0, 0, 0)), true);
+  assert.equal(inPreparationWindow(kstToUtc(2026, 11, 14, 0, 0, 0)), true);
   assert.equal(inPreparationWindow(kstToUtc(2026, 11, 26, 0, 0, 0)), false);
   const c = { ...defaultWindow(2026, 12), manual_state: '', status: 'scheduled' };
   const row = { opens_at: c.opensAt, closes_at: c.closesAt, manual_state: '', status: 'scheduled' };
-  assert.equal(campaignState(row, kstToUtc(2026, 11, 19, 23, 59, 59)), 'scheduled');
-  assert.equal(campaignState(row, kstToUtc(2026, 11, 20, 0, 0, 0)), 'open');
+  assert.equal(campaignState(row, kstToUtc(2026, 11, 14, 23, 59, 59)), 'scheduled');
+  assert.equal(campaignState(row, kstToUtc(2026, 11, 15, 0, 0, 0)), 'open');
   assert.equal(campaignState(row, kstToUtc(2026, 11, 25, 23, 59, 59)), 'open');
   assert.equal(campaignState(row, kstToUtc(2026, 11, 26, 0, 0, 0)), 'closed');
   assert.equal(campaignState({ ...row, manual_state: 'force_open' }, AFTER_NOW), 'open');
   assert.equal(campaignState({ ...row, manual_state: 'force_closed' }, OPEN_NOW), 'closed');
+});
+
+test('only the exact old standard opening is normalized, not customized or manually closed', () => {
+  const original = defaultWindow(2026, 12);
+  const legacy = { target_year: 2026, target_month: 12, opens_at: kstToUtc(2026, 11, 20).toISOString(), closes_at: original.closesAt, manual_state: 'force_closed' };
+  assert.equal(effectiveCampaignWindow(legacy).opens_at, original.opensAt);
+  assert.equal(effectiveCampaignWindow({ ...legacy, opens_at: kstToUtc(2026, 11, 18).toISOString() }).opens_at, kstToUtc(2026, 11, 18).toISOString());
+  assert.equal(campaignState(effectiveCampaignWindow(legacy), kstToUtc(2026, 11, 20)), 'closed');
+});
+
+test('existing stored 20th campaign is open on 15th and its persisted start is reconciled', async () => {
+  const env = await openEnvWithProducts();
+  await env.DB.prepare('UPDATE qtin_campaigns SET opens_at=? WHERE id=?').bind(kstToUtc(2026, 11, 20).toISOString(), '2026-12').run();
+  const firstDay = kstToUtc(2026, 11, 15, 0, 0, 0);
+  const cat = await (await handleRequest(new Request('https://ekodi.kr/qtin/api/catalog'), env, firstDay)).json();
+  assert.equal(cat.campaign.state, 'open');
+  assert.equal(cat.campaign.opensAt, defaultWindow(2026, 12).opensAt);
+  await runScheduled(env, firstDay, { fetchPage: fakeFetchPage });
+  const stored = await env.DB.prepare('SELECT opens_at FROM qtin_campaigns WHERE id=?').bind('2026-12').first();
+  assert.equal(stored.opens_at, defaultWindow(2026, 12).opensAt);
+});
+
+test('live verified Toss DONE sends one private phone notice; replay and webhook never duplicate', async () => {
+  const received = [];
+  const env = await openEnvWithProducts({ QTIN_OPERATOR_NOTIFY_ENABLED: 'true', OPERATOR_NOTIFY: { notify: async input => { received.push(input); return { ok: true, push: true }; } } });
+  const order = await pendingOrder(env);
+  const toss = mockToss(async (url, init) => {
+    const input = url.endsWith('/confirm') ? JSON.parse(init.body) : { paymentKey: 'pk_operator', orderId: order.orderId, amount: order.amount };
+    return { body: { paymentKey: input.paymentKey, orderId: input.orderId, totalAmount: input.amount, status: 'DONE', method: '카드' } };
+  });
+  try {
+    assert.equal((await confirmPayment(env, { paymentKey: 'pk_operator', orderId: order.orderId, amount: order.amount }, OPEN_NOW)).ok, true);
+    assert.equal(received.length, 1);
+    assert.equal(received[0].source, 'qtin');
+    assert.equal(received[0].link, 'https://ekodi.kr/qtin/admin');
+    assert.doesNotMatch(JSON.stringify(received), /010-9999-0000|김선교|pk_operator|buyer@gmail.com/);
+    assert.equal((await confirmPayment(env, { paymentKey: 'pk_operator', orderId: order.orderId, amount: order.amount }, OPEN_NOW)).idempotent, true);
+    await handleWebhook(env, { data: { paymentKey: 'pk_operator', orderId: order.orderId } });
+    assert.equal(received.length, 1);
+    assert.equal((await env.DB.prepare('SELECT status FROM qtin_operator_notice_outbox WHERE order_id=?').bind(order.orderId).first()).status, 'sent');
+  } finally { toss.restore(); }
+});
+
+test('phone push failure is retried without undoing paid status; email alone does not mark alert delivered', async () => {
+  let pushes = 0;
+  const env = await openEnvWithProducts({ QTIN_OPERATOR_NOTIFY_ENABLED: 'true', OPERATOR_NOTIFY: { notify: async () => { pushes++; return { ok: true, push: false, mail: true }; } } });
+  const order = await pendingOrder(env);
+  const toss = mockToss(async (url, init) => {
+    const input = JSON.parse(init.body);
+    return { body: { paymentKey: input.paymentKey, orderId: input.orderId, totalAmount: input.amount, status: 'DONE', method: '카드' } };
+  });
+  try { assert.equal((await confirmPayment(env, { paymentKey: 'pk_retry', orderId: order.orderId, amount: order.amount }, OPEN_NOW)).ok, true); }
+  finally { toss.restore(); }
+  assert.equal((await env.DB.prepare('SELECT status FROM qtin_orders WHERE id=?').bind(order.orderId).first()).status, 'paid');
+  assert.equal((await env.DB.prepare('SELECT status FROM qtin_operator_notice_outbox WHERE order_id=?').bind(order.orderId).first()).status, 'retry');
+  env.OPERATOR_NOTIFY.notify = async () => { pushes++; return { ok: true, push: true }; };
+  const result = await dispatchDueQtinNotices(env, new Date(Date.now() + 7 * 60 * 1000));
+  assert.equal(result.sent, 1);
+  assert.equal(pushes, 2);
+  assert.equal((await env.DB.prepare('SELECT status FROM qtin_operator_notice_outbox WHERE order_id=?').bind(order.orderId).first()).status, 'sent');
 });
 
 test('issue titles parse series and month; non-QTIN products are excluded', () => {
@@ -340,8 +402,11 @@ test('pending orders expire on schedule and a closed page disables payment', asy
 test('worker contract: routes, cron and secrets stay out of config', async () => {
   const prod = await readFile(new URL('../wrangler.qtin-order.toml', import.meta.url), 'utf8');
   assert.match(prod, /pattern = "ekodi\.kr\/qtin\*"/);
-  assert.match(prod, /crons = \["0 15 \* \* \*", "0 3 \* \* \*"\]/);
+  assert.match(prod, /crons = \["0 15 \* \* \*", "0 3 \* \* \*", "15,45 \* \* \* \*"\]/);
+  assert.ok(prod.includes(`"${NOTICE_CRON}"`), "notice-only cron string must match the worker constant");
   assert.match(prod, /database_name = "ekodi-auth"/);
+  assert.match(prod, /QTIN_OPERATOR_NOTIFY_ENABLED = "true"/);
+  assert.match(prod, /binding = "OPERATOR_NOTIFY"\s*service = "ekodi-auth-api"\s*entrypoint = "OperatorNotifier"/);
   // Test-key phase: the committed client key must never be a live key without an explicit release.
   assert.match(prod, /TOSS_CLIENT_KEY = "(test_ck_[A-Za-z0-9]+)?"/);
   assert.ok(!/TOSS_SECRET_KEY\s*=/.test(prod));
@@ -427,6 +492,32 @@ test('operators can place labelled test orders that never enter totals or the CS
     const csv = await (await handleRequest(new Request('https://ekodi.kr/qtin/api/admin/campaigns/2026-12/export.csv', auth), env, OPEN_NOW)).text();
     assert.ok(!csv.includes(order.orderId));
   } finally { sb2.restore(); }
+});
+
+test('operator-only Toss TEST payments do not create real purchase phone notifications', async () => {
+  const sent = [];
+  const env = await testModeEnv();
+  env.QTIN_OPERATOR_NOTIFY_ENABLED = 'true';
+  env.OPERATOR_NOTIFY = { notify: async notice => { sent.push(notice); return { ok: true, push: true }; } };
+  const sb = mockSupabase('topmaster.joseph@gmail.com');
+  let order;
+  try {
+    const req = new Request('https://ekodi.kr/qtin/api/orders', {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer tok' },
+      body: JSON.stringify(testOrderBody)
+    });
+    order = await (await handleRequest(req, env, OPEN_NOW)).json();
+    assert.match(order.orderId, /^QTINTEST-/);
+  } finally { sb.restore(); }
+  const toss = mockToss(async (_, init) => {
+    const body = JSON.parse(init.body);
+    return { body: { paymentKey: body.paymentKey, orderId: body.orderId, totalAmount: body.amount, status: 'DONE', method: '테스트카드' } };
+  });
+  try {
+    assert.equal((await confirmPayment(env, { paymentKey: 'pk_test', orderId: order.orderId, amount: order.amount }, OPEN_NOW)).ok, true);
+  } finally { toss.restore(); }
+  assert.equal(sent.length, 0);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM qtin_operator_notice_outbox').first()).n, 0);
 });
 
 // ---------- EKODIPAY-CORE-001: merchant (MID) switch ----------
@@ -925,4 +1016,186 @@ test('QTIN in-page Google login never exposes orders after an admin 403 response
   assert.equal(browser.elements.get('adminWorkspace').hidden, true);
   assert.match(browser.elements.get('state').textContent, /권한 없음/);
   assert.match(browser.elements.get('adminAuthMessage').textContent, /관리자 권한이 없습니다/);
+});
+
+
+test('QTIN catalog audience labels derive only from product series and never affect checkout validation',()=>{
+  const cases=[
+    ['큐티인(QTIN)(작은글씨) 2026년 12월호','adult'],
+    ['큐티인(QTIN)(큰글씨) 2026년 12월호','adult'],
+    ['QTIN Young 2026년 12월호','youth'],
+    ['QTin Teens 2026년 12월호','youth'],
+    ['어린이 큐티인(저학년) 2026년 12월호','children'],
+    ['QTin Kids 2026년 12월호','children'],
+    ['큐티인 샛별 2026년 12월호','preschool'],
+    ['QTin Stars 2026년 12월호','preschool'],
+    ['QTin Sparks 2026년 12월호','preschool']
+  ];
+  for(const [name,audience] of cases)assert.equal(qtinAudienceGroup(name,name),audience,name);
+  assert.equal(qtinAudienceGroup('Unlisted QTM format',''), 'adult');
+});
+
+test('Church and Mission QTIN pages share one purchase engine but match the correct parent header and footer',()=>{
+  const fixture={
+    campaign:{id:'2026-12',year:2026,month:12,state:'open',opensAt:'2026-11-20T15:00:00Z',closesAt:'2026-11-25T14:59:00Z'},
+    products:[
+      {id:'b1',qtmItemId:'p1',series:'큐티인(QTIN)(큰글씨)',name:'큐티인(QTIN)(큰글씨) 2026년 12월호',salePrice:4500,listPrice:5000,imageUrl:'',productUrl:'https://www.qtm.or.kr/shop/p1'},
+      {id:'b2',qtmItemId:'p2',series:'QTin Teens',name:'QTin Teens 2026년 12월호',salePrice:4800,listPrice:5000,imageUrl:'',productUrl:'https://www.qtm.or.kr/shop/p2'},
+      {id:'b3',qtmItemId:'p3',series:'어린이 큐티인',name:'어린이 큐티인 2026년 12월호',salePrice:4400,listPrice:5000,imageUrl:'',productUrl:'https://www.qtm.or.kr/shop/p3'},
+      {id:'b4',qtmItemId:'p4',series:'QTin Stars',name:'QTin Stars 2026년 12월호',salePrice:4500,listPrice:5000,imageUrl:'',productUrl:'https://www.qtm.or.kr/shop/p4'}
+    ],
+    payment:{ready:false,testMode:false,widget:false}
+  };
+  for(const org of ['church','mission']){
+    const page=renderOrderPage(fixture,{org,scriptNonce:'synthetic-nonce'});
+    assert.match(page,/name="viewport" content="width=device-width,initial-scale=1"/);
+    assert.match(page,/class="qtin-site-header/);
+    assert.match(page,/class="qtin-site-footer/);
+    assert.match(page,/data-qtin-tab="all"/);
+    for(const key of ['adult','youth','children','preschool'])assert.match(page,new RegExp('data-qtin-tab="'+key+'"'));
+    assert.match(page,/class="qtin-catalog-tabs" role="tablist"/);
+    assert.match(page,/id="qtinBookGrid" class="grid" role="tabpanel"/);
+    assert.match(page,/data-id="b1" data-price="4500" data-audience="adult"/);
+    assert.match(page,/data-id="b2" data-price="4800" data-audience="youth"/);
+    assert.match(page,/data-id="b3" data-price="4400" data-audience="children"/);
+    assert.match(page,/data-id="b4" data-price="4500" data-audience="preschool"/);
+    assert.match(page,/function setAudience\(active, shouldFocus=false\)/);
+    assert.match(page,/book\.hidden=active!=='all'/);
+    assert.match(page,/const books = \[\.\.\.document\.querySelectorAll\('\.book'\)\]/);
+    assert.match(page,/function items\(\) \{ return books\.map/);
+    assert.match(page,/role="status" aria-live="polite"/);
+    assert.match(page,/id="buyerForm"/);
+    assert.match(page,/id="payDialog"/);
+    assert.match(page,/id="payCard"/);
+    assert.match(page,/data-step="1"/);
+    assert.match(page,/\.qtin-catalog \.book\[hidden\]\{display:none!important\}/);
+    assert.doesNotMatch(page,/<iframe[^>]*src="\/qtin/);
+    if(org==='church'){
+      assert.match(page,/href="\/ekodichurch\/devotion\/"[^>]*>매일묵상/);
+      assert.match(page,/href="\/qtin\/church" aria-current="page"/);
+      assert.match(page,/에코디교회 정찬균/);
+      assert.match(page,/고유번호 307-82-82097/);
+      assert.doesNotMatch(page,/사업자 소재지/);
+    }else{
+      assert.match(page,/href="\/ekodimission\/history">연혁/);
+      assert.match(page,/href="\/ekodimission\/activities">활동/);
+      assert.match(page,/href="\/qtin\/mission" aria-current="page"/);
+      assert.match(page,/EKODI MISSION/);
+      assert.match(page,/곁을 내어주며/);
+      assert.doesNotMatch(page,/에코디교회 정찬균/);
+    }
+  }
+  const general=renderOrderPage(fixture,{org:''});
+  assert.match(general,/EKODI QTIN/);
+  assert.doesNotMatch(general,/href="\/qtin\/church" aria-current="page"/);
+});
+
+// ---------- EKODI-QTIN-ORDER-APPROVAL-001 ----------
+async function paidEnv(notify) {
+  const env = await openEnvWithProducts({ QTIN_OPERATOR_NOTIFY_ENABLED: 'true', OPERATOR_NOTIFY: { notify } });
+  const order = await pendingOrder(env);
+  await env.DB.prepare("UPDATE qtin_orders SET status='paid', approved_at=? WHERE id=?").bind(OPEN_NOW.toISOString(), order.orderId).run();
+  return { env, order };
+}
+const CLOSE_TICK = kstToUtc(2026, 11, 26, 0, 0, 0); // the 00:00 KST cron right after the 25th 23:59:59 close
+
+test('no approval request while intake is still open', async () => {
+  const sent = [];
+  const { env } = await paidEnv(async input => { sent.push(input); return { ok: true, push: true }; });
+  sent.length = 0;
+  await runScheduled(env, kstToUtc(2026, 11, 25, 23, 0, 0), { noticesOnly: true });
+  assert.equal(sent.length, 0);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM qtin_order_approvals').first()).n, 0);
+});
+
+test('close sends one PII-free final-order approval push, then reminds daily until approved', async () => {
+  const sent = [];
+  const { env } = await paidEnv(async input => { sent.push(input); return { ok: true, push: true }; });
+  sent.length = 0;
+  const report = await runScheduled(env, CLOSE_TICK, { noticesOnly: true });
+  assert.equal(report.approvals.created, 1);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /2026년 12월호 마감 · 최종 발주 승인 필요/);
+  assert.match(sent[0].lines[0], /결제완료 1건 · 2권/);
+  assert.ok(sent[0].lines.some(l => /큰글씨.*2권/.test(l)));
+  assert.equal(sent[0].link, 'https://ekodi.kr/qtin/admin?campaign=2026-12#approval');
+  assert.doesNotMatch(JSON.stringify(sent), /김선교|010-9999-0000|buyer@gmail.com/);
+  await runScheduled(env, new Date(CLOSE_TICK.getTime() + 30 * 60000), { noticesOnly: true });
+  assert.equal(sent.length, 1, 'no duplicate within the reminder interval');
+  await runScheduled(env, new Date(CLOSE_TICK.getTime() + 24 * 3600000 + 60000), { noticesOnly: true });
+  assert.equal(sent.length, 2);
+  assert.match(sent[1].subject, /^\[다시 알림\]/);
+});
+
+test('failed phone push is retried soon and not counted as delivered', async () => {
+  let ok = false; const sent = [];
+  const { env } = await paidEnv(async input => { sent.push(input); return ok ? { ok: true, push: true } : { ok: false, push: false, code: 'OPERATOR_PUSH_NO_DEVICE' }; });
+  sent.length = 0;
+  await runScheduled(env, CLOSE_TICK, { noticesOnly: true });
+  let row = await env.DB.prepare('SELECT * FROM qtin_order_approvals').first();
+  assert.equal(row.notice_count, 0);
+  assert.equal(row.notice_last_error, 'OPERATOR_PUSH_NO_DEVICE');
+  ok = true;
+  await runScheduled(env, new Date(CLOSE_TICK.getTime() + 61 * 60000), { noticesOnly: true });
+  row = await env.DB.prepare('SELECT * FROM qtin_order_approvals').first();
+  assert.equal(row.notice_count, 1);
+  assert.equal(sent.length, 2);
+});
+
+test('admin approval requires a closed campaign and matching totals; reminders stop after approval', async () => {
+  const sent = [];
+  const { env, order } = await paidEnv(async input => { sent.push(input); return { ok: true, push: true }; });
+  const auth = body => ({ method: 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  let sb = mockSupabase('topmaster.joseph@gmail.com');
+  try {
+    // Pin the clock inside the 2026-12 intake window; the real clock passed its close on 2026-11-26.
+    const early = await handleRequest(new Request('https://ekodi.kr/qtin/api/admin/campaigns/2026-12/approve', auth({ expectedOrders: 1, expectedAmount: 9000 })), env, OPEN_NOW);
+    assert.equal(early.status, 409, 'cannot approve while intake is open');
+  } finally { sb.restore(); }
+  await env.DB.prepare("UPDATE qtin_campaigns SET manual_state='force_closed' WHERE id='2026-12'").run();
+  await runScheduled(env, CLOSE_TICK, { noticesOnly: true });
+  sb = mockSupabase('topmaster.joseph@gmail.com');
+  try {
+    const summary = await (await handleRequest(new Request('https://ekodi.kr/qtin/api/admin/campaigns/2026-12', { headers: { authorization: 'Bearer tok' } }), env)).json();
+    assert.equal(summary.approval.status, 'pending');
+    const live = summary.approvalLive;
+    assert.equal(live.orders, 1);
+    const blocked = await handleRequest(new Request('https://ekodi.kr/qtin/api/admin/campaigns/2026-12/mark-ordered', auth()), env);
+    assert.equal(blocked.status, 409, 'mark-ordered needs approval first');
+    const stale = await handleRequest(new Request('https://ekodi.kr/qtin/api/admin/campaigns/2026-12/approve', auth({ expectedOrders: 2, expectedAmount: live.amount })), env);
+    assert.equal(stale.status, 409);
+    const res = await handleRequest(new Request('https://ekodi.kr/qtin/api/admin/campaigns/2026-12/approve', auth({ expectedOrders: live.orders, expectedAmount: live.amount })), env);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).approval.status, 'approved');
+    const marked = await (await handleRequest(new Request('https://ekodi.kr/qtin/api/admin/campaigns/2026-12/mark-ordered', auth()), env)).json();
+    assert.equal(marked.updated, 1);
+  } finally { sb.restore(); }
+  assert.equal((await env.DB.prepare('SELECT fulfillment_status FROM qtin_orders WHERE id=?').bind(order.orderId).first()).fulfillment_status, 'ordered');
+  const before = sent.length;
+  await runScheduled(env, new Date(CLOSE_TICK.getTime() + 3 * 86400000), { noticesOnly: true });
+  assert.equal(sent.length, before, 'approved campaigns are never re-notified');
+});
+
+test('read-only staff cannot approve', async () => {
+  const { env } = await paidEnv(async () => ({ ok: true, push: true }));
+  await env.DB.prepare("UPDATE qtin_campaigns SET manual_state='force_closed' WHERE id='2026-12'").run();
+  const original = globalThis.fetch;
+  globalThis.fetch = async url => String(url).includes('/auth/v1/user')
+    ? new Response(JSON.stringify({ id: 'u2', email: 'member@gmail.com', email_confirmed_at: '2026-01-01' }), { status: 200 })
+    : new Response(JSON.stringify([{ role: 'member' }]), { status: 200 });
+  try {
+    const res = await handleRequest(new Request('https://ekodi.kr/qtin/api/admin/campaigns/2026-12/approve', { method: 'POST', headers: { authorization: 'Bearer tok' }, body: '{"expectedOrders":1,"expectedAmount":9000}' }), env);
+    assert.equal(res.status, 403);
+  } finally { globalThis.fetch = original; }
+});
+
+test('notices-only cron never triggers QTM sync; admin page carries the approval panel', async () => {
+  const env = await freshEnv();
+  let fetched = 0;
+  const report = await runScheduled(env, OPEN_NOW, { noticesOnly: true, fetchPage: async () => { fetched++; return ''; } });
+  assert.equal(fetched, 0);
+  assert.equal(report.sync ?? null, null);
+  const page = renderAdminPage('n');
+  assert.match(page, /최종 발주 승인/);
+  assert.match(page, /id="approvalBox"/);
 });

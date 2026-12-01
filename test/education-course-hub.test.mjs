@@ -163,8 +163,9 @@ test('anonymous course catalog exposes learning content but not instructor or ow
  assert.match(response.headers.get('cache-control'),/no-store/);
  const text=await response.text();
  const data=JSON.parse(text);
- assert.ok(data.courses.length>=6,'allow new approved courses');
- assert.equal(new Set(data.courses.map(c=>c.id)).size,6);
+ const expectedIds=JSON.parse(await read('education/courses/catalog.json')).courses.filter(c=>c.status==='available').map(c=>c.id).sort();
+ assert.deepEqual(data.courses.map(c=>c.id).sort(),expectedIds);
+ assert.equal(new Set(data.courses.map(c=>c.id)).size,expectedIds.length);
  for(const key of ['googleSlidesId','presentationUrl','editUrl','sourceUrl','ownerFolderUrl',
    'sourceFilename','sourceAccess','teacherTool','reviewFlags','registeredAt','taskId']){
   assert.ok(!text.includes('"'+key+'"'),'owner-only field '+key+' must not be public');

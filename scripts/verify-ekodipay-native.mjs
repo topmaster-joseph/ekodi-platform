@@ -55,6 +55,61 @@ try{
  if(demoRequired&&!demoAvailable)failed=true;
  results.push({device:'demo-release-readiness',demoAvailable,demoRequired,
    status:demoAvailable?'deployed':'awaiting-guarded-deployment'});
+ const webAccountAvailable=json?.webAccountUi==='web-wallet-v1';
+ // The account UI is deployed; a missing marker is not a smaller success.
+ if(!webAccountAvailable)failed=true;
+ if(webAccountAvailable){
+  const status=await request.request.get(base+'/api/web/status',{timeout:20000});
+  const config=status.ok()?await status.json():null;
+  const mallReports=config?.mallSellerReports===true&&config?.sellerReports===true;
+  if(demoRequired&&!mallReports)failed=true;
+  for(const viewport of [
+   {name:'desktop',width:1440,height:900,isMobile:false},
+   {name:'mobile',width:390,height:844,isMobile:true},
+  ]){
+   const context=await browser.newContext({viewport:{width:viewport.width,height:viewport.height},isMobile:viewport.isMobile,locale:'ko-KR'});
+   try{
+    for(const view of ['wallet','send','request','seller']){
+     const page=await context.newPage();
+     const pageErrors=[];page.on('pageerror',error=>pageErrors.push(error.message.slice(0,140)));
+     const response=await page.goto(base+'/'+view,{waitUntil:'networkidle',timeout:20000});
+     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
+     const notice=await page.locator('#notice').textContent();
+     const inputs=await page.locator('input[id="cardNumber"],input[id="cvc"],input[type="password"]').count();
+     const financialButtons=await page.locator('button[data-requires-connection]:not([disabled])').count();
+     const csp=response?.headers()['content-security-policy']||'';
+     const cspNonce=/script-src[^;]*'nonce-[a-f0-9]{32}'/.test(csp);
+     const ok=response?.status()===200&&overflow<=2&&inputs===0&&financialButtons===0&&
+       notice?.includes(view==='seller'&&mallReports?'에코디 계정으로 로그인':'서비스 연결을 준비')&&pageErrors.length===0&&cspNonce;
+     if(!ok)failed=true;
+     await page.screenshot({path:output+'/'+viewport.name+'-web-'+view+'.png',fullPage:true,animations:'disabled'});
+     results.push({device:viewport.name+'-web-'+view,status:response?.status(),overflow,inputs,financialButtons,notice,pageErrors,cspNonce,ok});
+     await page.close();
+    }
+   }finally{await context.close();}
+  }
+  const financialSafety=config?.enabled===false&&config?.cardRegistration===false&&
+    config?.delegatedPayment===false&&config?.payoutExecution===false;
+  if(!financialSafety)failed=true;
+  results.push({device:'web-account-activation',status:status.status(),financialSafety});
+  if(mallReports){
+   const anonymous=await request.request.get(base+'/api/web/seller/mall/report?start=2026-11-27&end=2026-11-27',{timeout:20000});
+   const source=await request.request.get('https://ekodi.kr/ekodimall/api/me',{timeout:20000});
+   const ledger=await request.request.get(base+'/api/web/seller/mall/ledger',{timeout:20000});
+   const sourceLedger=await request.request.get('https://ekodi.kr/ekodimall/api/settlements',{timeout:20000});
+   const ledgerAvailable=ledger.status()===401;
+   const ledgerIsolation=ledgerAvailable&&sourceLedger.status()===401;
+   if((demoRequired||ledgerAvailable)&&!ledgerIsolation)failed=true;
+   results.push({device:'mall-owner-ledger',ledgerAvailable,ledgerAnonymous:ledger.status(),
+    sourceLedgerAnonymous:sourceLedger.status(),ledgerIsolation,authenticatedOwnerData:'not-accessed-in-anonymous-verification'});
+   const ownerIsolation=anonymous.status()===401&&source.status()===401;
+   if(!ownerIsolation)failed=true;
+   results.push({device:'mall-owner-report',mallReports,anonymous:anonymous.status(),source:source.status(),ownerIsolation,
+    authenticatedOwnerData:'not-accessed-in-anonymous-verification'});
+  }
+ }
+ results.push({device:'web-account-release-readiness',webAccountAvailable,
+   status:webAccountAvailable?'deployed':'awaiting-guarded-deployment'});
  if(demoAvailable){
   for(const viewport of [
    {name:'desktop',width:1440,height:900,isMobile:false},

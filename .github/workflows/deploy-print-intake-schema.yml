@@ -1,0 +1,153 @@
+name: Deploy EKODI Print Intake Schema
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-print-intake-schema.yml'
+      - 'supabase/migrations/20261201124000_print_order_intake.sql'
+      - 'scripts/sql/print-intake-preflight.sql'
+      - 'scripts/sql/print-intake-postflight.sql'
+      - 'test/print-order-intake.test.mjs'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: 'Exact protected EKODI Orchestrator recovery branch'
+        required: true
+        type: string
+      release_task_id:
+        description: 'Matching EKODI Orchestrator release task ID'
+        required: true
+        type: string
+      expected_main_sha:
+        description: 'Exact protected main merge SHA'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-print-private-schema-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+
+env:
+  MIGRATION: supabase/migrations/20261201124000_print_order_intake.sql
+  PREFLIGHT: scripts/sql/print-intake-preflight.sql
+  POSTFLIGHT: scripts/sql/print-intake-postflight.sql
+  PINNED_BLOB: f915456085298f32f1875493fdae3c75b781463f
+  DEV_PROJECT: lxcxwbdwwojjkgybbqii
+  PROD_PROJECT: renzehysxirjilvdxacv
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate additive private schema and client contracts
+        run: |
+          set -euo pipefail
+          node --check print-studio/studio.js
+          node --check print-studio/orders.js
+          node --test test/print-order-intake.test.mjs test/print-studio.test.mjs test/print-csp-policy.test.mjs
+          test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
+          test -s "$PREFLIGHT" && test -s "$POSTFLIGHT"
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$MIGRATION"
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_BRANCH: ${{ inputs.release_branch_ref }}
+      RELEASE_TASK: ${{ inputs.release_task_id }}
+      EXPECTED_SHA: ${{ inputs.expected_main_sha }}
+      TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+      TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+      TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify protected merge and exact orchestrator release receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/main'
+          [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
+          [[ "$RELEASE_BRANCH" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]]
+          [[ "$RELEASE_TASK" =~ ^orch_[a-zA-Z0-9_-]+$ ]]
+          test "${RELEASE_BRANCH##*/}" = "$RELEASE_TASK"
+          branch_enc="$(printf '%s' "$RELEASE_BRANCH" | jq -sRr @uri)"
+          task_enc="$(printf '%s' "$RELEASE_TASK" | jq -sRr @uri)"
+          curl --fail-with-body -sS --retry 2 --max-time 20 \
+            "https://ekodi.kr/api/orchestrator/release-receipt?taskId=$task_enc&branchRef=$branch_enc" |
+            jq -e --arg task "$RELEASE_TASK" --arg branch "$RELEASE_BRANCH" \
+              '.ok == true and .authorized == true and .authority == "ekodi-orchestrator" and .taskId == $task and .branchRef == $branch' >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+      - name: Resolve protected Supabase management credential
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          if [ -z "$token" ]; then echo 'No authorized Supabase production credential; no schema writes.'; exit 1; fi
+          echo "::add-mask::$token"
+          echo "SUPABASE_ACCESS_TOKEN=$token" >> "$GITHUB_ENV"
+      - name: Verify development RLS and storage policy are active
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -Rs '{query:.,read_only:true}' "$POSTFLIGHT" > /tmp/ekodi-print-read.json
+          code=$(curl -sS --max-time 35 -o /tmp/ekodi-print-dev.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$DEV_PROJECT/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-read.json)
+          test "$code" = 201
+          jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-print-dev.json >/dev/null
+      - name: Preflight production schema without writes
+        shell: bash
+        id: preflight
+        run: |
+          set -euo pipefail
+          jq -Rs '{query:.,read_only:true}' "$PREFLIGHT" > /tmp/ekodi-print-preflight-request.json
+          code=$(curl -sS --max-time 35 -o /tmp/ekodi-print-preflight-result.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$PROD_PROJECT/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-preflight-request.json)
+          test "$code" = 201
+          jq -e 'length == 1 and (.[0].fresh == true or .[0].all_present == true)' /tmp/ekodi-print-preflight-result.json >/dev/null
+          if jq -e '.[0].all_present == true' /tmp/ekodi-print-preflight-result.json >/dev/null; then echo 'already=true' >> "$GITHUB_OUTPUT"; else echo 'already=false' >> "$GITHUB_OUTPUT"; fi
+      - name: Apply reviewed, additive Print intake schema to production
+        if: steps.preflight.outputs.already == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
+          jq -Rs '{query:.,read_only:false}' "$MIGRATION" > /tmp/ekodi-print-write.json
+          code=$(curl -sS --max-time 75 -o /tmp/ekodi-print-write-result.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$PROD_PROJECT/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-write.json)
+          if [ "$code" != 201 ]; then echo "Protected Print migration failed (HTTP $code), no success claim"; exit 1; fi
+      - name: Verify production operator grants, exact quote consent and private artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -Rs '{query:.,read_only:true}' "$POSTFLIGHT" > /tmp/ekodi-print-read.json
+          code=$(curl -sS --max-time 40 -o /tmp/ekodi-print-proof.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$PROD_PROJECT/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-read.json)
+          test "$code" = 201
+          jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-print-proof.json >/dev/null
+          echo 'EKODI PRINT RLS, signed quote approvals and private artwork verified. No printer/payment dispatch.'

@@ -2,6 +2,7 @@ import {isSeasonalOperationsPath,seasonalOperationsResponse} from './seasonal-wo
 import { isSeasonalPortalPath, seasonalPortalResponse } from './seasonal-workforce/route.mjs';
 import { routeCooperative, cooperativeLocatorGuard } from './cooperative-control.js';
 import { isCgmaAiEducationPath, routeCgmaAiEducation } from './cgma-ai-education-route.js';
+import { isFactChatPortalPath, routeFactChatPortal } from './factchat-portal-route.js';
 import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-festival-route.js';
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
 import legacyPlatformRouter from './platform-router-worker.js';
@@ -37,12 +38,14 @@ import { workspaceTradeAdminScript } from './workspace-trade-admin-page.js';
 import { isTradePartnerPath, tradePartnerPage, tradePartnerCss, tradePartnerScript } from './workspace-trade-portal.js';
 import { tradeProductPublicRoute, tradeProductPublicPage } from './trade-product-public-page.js';
 import { isEkodiBizRefundPolicyPath, ekodiBizRefundPolicyResponse } from './ekodibiz-refund-policy-page.js';
-import { isEkodiBizHomepageServicePath, ekodiBizHomepageServiceResponse } from './ekodibiz-homepage-service-page.js';
+import { ekodiBizHomepageRoute } from './ekodibiz-homepage-service-page.js';
 import { isPublicWorkspacePath } from './workspace-route-policy.js';
 import { workspaceRouteFromPublicPath } from './workspace-route-policy.js';
 import { isInsurancePublicPath, routeInsurancePublic } from './insurance-public-route.js';
 import { marketingProjectionForPath, proxyCanonicalMarketing } from './marketing-canonical-projection.js';
 import { routeCanonicalSurface } from './canonical-surface-router.js';
+import { isMissionCanonicalPath, missionPublicReferences } from './mission-public-path.js';
+import { routeNativeBrandHome } from './brand-short-native-home.js';
 import { handlePreviewRequest } from './preview-page.js';
 import { storeGatewayPage } from './store-gateway-page.js';
 import { isEkodiIndexNowKeyPath, ekodiIndexNowKeyResponse } from './platform-indexnow.js';
@@ -80,8 +83,9 @@ import { applyPlatformSecurityHeaders, enforcePlatformRequestSecurity } from './
 import { applyContentProtection, contentProtectionAssetResponse } from './content-protection-policy.js';
 import { handleMediaShieldRequest, isMediaShieldPath, mediaShieldPlayerResponse } from './ekodi-media-shield.js';
 import { mediaShieldPageResponse } from './ekodi-media-shield-pages.js';
+import { applyCspReportOnly, handleCspReport, isCspReportPath } from './csp-report-policy.js';
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
-import { ensureFooterTraffic } from './footer-traffic-guarantee.js';
+import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withPublicEdgeCache } from './public-edge-cache.js';
 import { applyTrafficResponsePolicy, assessTrafficTier, recordTrafficOutcome, trafficRequestGuard } from './traffic-governor.js';
 // EKODI-EDGE-TRAFFIC-SHIELD-001: fetch() isolates a flooding client before the site-wide tier assessment.
@@ -91,6 +95,7 @@ import { handleSeonamMediAdminApi } from './seonammedi-admin-control.js';
 import { handleSeonamMediMonitorApi } from './seonammedi-monitor.js';
 import { handleSiteBoardRequest } from './site-board-control.js';
 import { injectSitePublicationAdmin, resolvePublicationSiteForRequest, sitePublicationAdminAsset, sitePublicationGuard } from './site-publication-runtime.js';
+import { siteAiDeskAsset, injectSiteAiDesk } from './site-ai-desk-ui.js';
 
 const PUBLIC_HOST='ekodi.kr';
 const CGMA_HOSTS=new Set(['cgma.or.kr','www.cgma.or.kr']);
@@ -114,7 +119,7 @@ const EKODIMISSION_APEX_PREFIX='/ekodimission';
 const DEPLOYMENT_PROBE_PATH='/deployment-probe';
 const RELEASE_ATTESTATION_PATH='/__ekodi/version';
 const STORE_GATEWAY_PATHS=new Set(['/cmpmyi','/cmpmyi/']);
-const WORKSPACE_ASSETS=new Set(['style.css','config.js','app.js','storefront.json','storefront.css','jadam-storefront.css','organization.css']);
+const WORKSPACE_ASSETS=new Set(['style.css','config.js','app.js','storefront.json','storefront.css','jadam-storefront.css','organization.css','store-order.css','store-order.js','store-order-qr.js']);
 const SEONAMMEDI_PREFIX='/seonammedi';
 const SEONAMMEDI_HOSTS=new Set(['seonammedi.kr','www.seonammedi.kr','xn--3e0b8b58jw4co4mnpll3k.kr','www.xn--3e0b8b58jw4co4mnpll3k.kr']);
 const DELETED_SEONAM_PREFIXES=['/seonam-medi','/seonam-med'];
@@ -164,6 +169,12 @@ function deletedSeonamResponse(){return new Response('Not Found',{status:404,hea
 function applySeonamMediCachePolicy(out,pathname){const path=String(pathname||'');const local=(path.replace(/^\/seonammedi(?=\/|$)/i,'')||'/').toLowerCase();const type=String(out.headers.get('content-type')||'').toLowerCase();const privatePath=/^\/(?:admin|minutes|auth|board)(?:\/|$)/.test(local);if(privatePath){out.headers.set('cache-control','no-store');out.headers.set('x-robots-tag','noindex, nofollow, noarchive');return out}if(path.includes('/.well-known/ekodi-release.json'))out.headers.set('cache-control','no-store');else if(type.includes('text/html'))out.headers.set('cache-control','public, max-age=0');else if(/\.[a-f0-9]{12}\.(?:js|css)$/.test(path))out.headers.set('cache-control','public, max-age=31536000, immutable');else if(/\.(?:js|css)$/.test(path))out.headers.set('cache-control','no-cache, must-revalidate');return out;}
 async function routeSeonamMediStatic(request,env){if(!env?.ASSETS?.fetch)return new Response('Site assets unavailable',{status:503,headers:{'cache-control':'no-store'}});const source=new URL(request.url);const target=new URL(request.url);if(source.pathname===SEONAMMEDI_PREFIX)target.pathname=SEONAMMEDI_PREFIX+'/';else if(/^\/seonammedi\/notices\/\d+\/?$/.test(source.pathname)&&['GET','HEAD'].includes(request.method))target.pathname=SEONAMMEDI_PREFIX+'/';const upstream=await env.ASSETS.fetch(new Request(target.toString(),request));const out=new Response(upstream.body,upstream);out.headers.set('x-ekodi-route','seonammedi-static');out.headers.set('x-content-type-options','nosniff');if((out.headers.get('content-type')||'').includes('text/html')&&(source.pathname===SEONAMMEDI_PREFIX+'/admin'||source.pathname.startsWith(SEONAMMEDI_PREFIX+'/admin/')||source.pathname===SEONAMMEDI_PREFIX+'/minutes'||source.pathname.startsWith(SEONAMMEDI_PREFIX+'/minutes/')))out.headers.set('x-robots-tag','noindex, nofollow, noarchive');return applySeonamMediCachePolicy(out,source.pathname);}
 async function routeSeonamMediDomain(request,env){if(!env?.ASSETS?.fetch)return new Response('Site assets unavailable',{status:503,headers:{'cache-control':'no-store'}});const source=new URL(request.url);const target=new URL(request.url);target.hostname='ekodi.kr';target.pathname=source.pathname==='/'?SEONAMMEDI_PREFIX+'/':SEONAMMEDI_PREFIX+source.pathname;if(/^\/notices\/\d+\/?$/.test(source.pathname)&&['GET','HEAD'].includes(request.method))target.pathname=SEONAMMEDI_PREFIX+'/';const upstream=await env.ASSETS.fetch(new Request(target.toString(),request));const out=new Response(upstream.body,upstream);out.headers.set('x-ekodi-route','seonammedi-domain');out.headers.set('x-content-type-options','nosniff');return applySeonamMediCachePolicy(out,source.pathname);}
+// cgmurrc (청계면 도시재생 주민협의체): the public homepage, share image and booth pages are
+// Site Core static assets. /cgmurrc is also a registered workspace, so without this
+// asset-first route those paths fall through to the workspace service and the pages break.
+// /cgmurrc/admin and every other /cgmurrc path stay with the workspace.
+export function isCgmurrcStaticPath(pathname){const path=String(pathname||'');return path==='/cgmurrc'||path==='/cgmurrc/'||path==='/cgmurrc/og.png'||path==='/cgmurrc/booth'||path.startsWith('/cgmurrc/booth/');}
+async function routeCgmurrcStatic(request,env){if(!env?.ASSETS?.fetch)return new Response('Site assets unavailable',{status:503,headers:{'cache-control':'no-store'}});const source=new URL(request.url);const target=new URL(request.url);if(source.pathname==='/cgmurrc/')target.pathname='/cgmurrc';else if(source.pathname==='/cgmurrc/booth')target.pathname='/cgmurrc/booth/';const upstream=await env.ASSETS.fetch(new Request(target.toString(),request));const out=new Response(upstream.body,upstream);out.headers.set('x-ekodi-route','cgmurrc-static');out.headers.set('x-content-type-options','nosniff');return out;}
 function isPyeonggongmokPath(pathname){const path=String(pathname||'');return path===PYEONGGONGMOK_PREFIX||path.startsWith(PYEONGGONGMOK_PREFIX+'/');}
 async function routePyeonggongmokStatic(request,env){if(!env?.ASSETS?.fetch)return new Response('Site assets unavailable',{status:503,headers:{'cache-control':'no-store'}});const source=new URL(request.url);const target=new URL(request.url);if(source.pathname===PYEONGGONGMOK_PREFIX)target.pathname=PYEONGGONGMOK_PREFIX+'/';const upstream=await env.ASSETS.fetch(new Request(target.toString(),request));const out=new Response(upstream.body,upstream);out.headers.set('x-ekodi-route','pyeonggongmok-static');out.headers.set('x-content-type-options','nosniff');if((out.headers.get('content-type')||'').includes('text/html'))out.headers.set('cache-control','no-store');return out;}
 
@@ -351,9 +362,12 @@ async function routePublicWorkspace(request,env){
 function isEkodiMissionSpacePath(pathname){
   const raw=String(pathname||'').toLowerCase();
   const path=raw.length>1?raw.replace(/\/+$/,''):raw;
-  if(path!==EKODIMISSION_APEX_PREFIX&&!path.startsWith(EKODIMISSION_APEX_PREFIX+'/'))return false;
-  if(path===EKODIMISSION_APEX_PREFIX+'/live'||path.startsWith(EKODIMISSION_APEX_PREFIX+'/live/'))return false;
-  if(path===EKODIMISSION_APEX_PREFIX+'/admin'||path.startsWith(EKODIMISSION_APEX_PREFIX+'/admin/'))return false;
+  const prefix=isMissionCanonicalPath(path)?'/mission':EKODIMISSION_APEX_PREFIX;
+  if(path!==prefix&&!path.startsWith(prefix+'/'))return false;
+  // The dedicated Mission LIVE viewer is directly owned by SPACE on the new path.
+  if(path===prefix+'/live/admin'||path.startsWith(prefix+'/live/admin/'))return false;
+  if(prefix!== '/mission'&&(path===prefix+'/live'||path.startsWith(prefix+'/live/')))return false;
+  if(path===prefix+'/admin'||path.startsWith(prefix+'/admin/'))return false;
   return true;
 }
 async function routeEkodiMissionSpace(request,env){
@@ -538,12 +552,20 @@ async function routePlatform(request,env,ctx){
     // SPACE workspace fallback. Match before Church/Mission/CGMA/SeonamMedi routing.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isPublicAccountingNoticePath(url.pathname))
       return legacyPlatformRouter.fetch(request,env,ctx);
+    if(host===PUBLIC_HOST&&isFactChatPortalPath(url.pathname))return routeFactChatPortal(request,env);
     if(host===PUBLIC_HOST){const cooperative=await routeCooperative(request,env);if(cooperative)return cooperative;}
     const legacySurface=legacySurfaceRedirect(request);if(legacySurface)return legacySurface;
     const legacyStores=legacyStoreGatewayRedirect(request,env);if(legacyStores)return legacyStores;
     const seonamBoard=legacySeonamBoardRedirect(request);if(seonamBoard)return seonamBoard;
     if(host===PUBLIC_HOST&&isSinglesRoute(url.pathname))return routeSinglesSurface(request,env);
-    const siteBoard=await handleSiteBoardRequest(request,env);if(siteBoard)return siteBoard;
+    const siteBoard=await handleSiteBoardRequest(request,env);
+    if(siteBoard){
+      if(!/^\/mission\/board(?:\/|$)/.test(url.pathname)||!['GET','HEAD'].includes(request.method)||!siteBoard.ok)return siteBoard;
+      const type=String(siteBoard.headers.get('content-type')||'').toLowerCase();
+      if(!/(?:text\/html|application\/json)/.test(type))return siteBoard;
+      const headers=new Headers(siteBoard.headers);headers.delete('content-length');headers.delete('content-encoding');
+      return new Response(request.method==='HEAD'?null:missionPublicReferences(await siteBoard.text()),{status:siteBoard.status,headers});
+    }
     if(host===PUBLIC_HOST&&isCgmaAiEducationPath(url.pathname))return routeCgmaAiEducation(request,env);
     if(host===PUBLIC_HOST&&isCgmaMotorFestivalPath(url.pathname))return routeCgmaMotorFestival(request,env);
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
@@ -553,6 +575,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isSeonamMediPath(url.pathname))return routeSeonamMediStatic(request,env);
     if(SEONAMMEDI_HOSTS.has(host)&&['GET','HEAD'].includes(request.method))return routeSeonamMediDomain(request,env);
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isPyeonggongmokPath(url.pathname))return routePyeonggongmokStatic(request,env);
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmurrcStaticPath(url.pathname))return routeCgmurrcStatic(request,env);
     if(host===PUBLIC_HOST&&(url.pathname==='/api/finance'||url.pathname.startsWith('/api/finance/')))return routeTaxFinance(request,env,ctx);
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){const adminTarget=legacyAdminAliasTarget(url.pathname);if(adminTarget){const target=new URL(request.url);target.pathname=adminTarget;return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'admin-canonical-handoff'}})}}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
@@ -585,6 +608,30 @@ async function routePlatform(request,env,ctx){
     }
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isChurchMemberHomePath(url.pathname))return churchMemberHomePage(request);
     if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))return routeEkodiMissionSpace(request,env);
+    // BRAND-SHORT-PHASE1: pilot is a direct response, never a client redirect.
+    // Legacy URLs own every asset, admin form and data write until per-service E2E.
+    if(host===PUBLIC_HOST){
+      const brandHome=await routeNativeBrandHome(request);
+      if(brandHome)return brandHome;
+    }
+    if(host===PUBLIC_HOST&&/^\/biz\/?$/.test(url.pathname)){
+      if(!['GET','HEAD'].includes(request.method))
+        return new Response('Method Not Allowed',{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
+      const upstream=await routeEkodiBizPublic(request,env);
+      if(upstream.status>=300&&upstream.status<400)
+        return new Response('Brand site temporarily unavailable',{status:503,headers:{'cache-control':'no-store','x-robots-tag':'noindex, nofollow','x-ekodi-route':'brand-short-biz-upstream-redirect-rejected'}});
+      if(upstream.status!==200)return upstream;
+      const body=request.method==='GET'?await upstream.text():null;
+      if(body!==null&&!/(?:에코디비즈|EKODIBIZ)/i.test(body))
+        return new Response('Brand identity unavailable',{status:502,headers:{'cache-control':'no-store','x-robots-tag':'noindex, nofollow','x-ekodi-route':'brand-short-biz-identity-guard'}});
+      const headers=new Headers(upstream.headers);
+      headers.delete('content-length');headers.delete('content-encoding');headers.delete('etag');headers.delete('location');
+      headers.set('cache-control','no-store');headers.set('x-robots-tag','noindex, follow');
+      headers.set('x-ekodi-route','brand-short-native-biz-home-pilot');
+      headers.set('x-ekodi-owner-brand','ekodibiz');
+      return new Response(body,{status:200,headers});
+    }
+
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&(url.pathname==='/work/admin'||url.pathname.startsWith('/work/admin/'))){
       const internal=new URL(request.url);
       const suffix=url.pathname.slice('/work/admin'.length);
@@ -683,7 +730,7 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/workspace-trade-portal.js')return tradePartnerScript();
         if(isTradePartnerPath(url.pathname))return injectEkodiTenantReadability(tradePartnerPage());
         if(['GET','HEAD'].includes(request.method)&&isEkodiBizRefundPolicyPath(url.pathname))return ekodiBizRefundPolicyResponse({head:request.method==='HEAD'});
-        if(['GET','HEAD'].includes(request.method)&&isEkodiBizHomepageServicePath(url.pathname))return ekodiBizHomepageServiceResponse({head:request.method==='HEAD'});
+        {const homepageRoute=ekodiBizHomepageRoute(request,url);if(homepageRoute)return homepageRoute;}
         {const tradeProduct=tradeProductPublicRoute(url.pathname);if(tradeProduct)return injectEkodiTenantReadability(tradeProductPublicPage(tradeProduct));}
         if(/^\/cheonggye\/admin\/publishing\/?$/i.test(url.pathname))return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
         if(url.pathname==='/ekodi-church'||url.pathname.startsWith('/ekodi-church/')){const target=new URL(request.url);target.pathname=url.pathname.replace(/^\/ekodi-church(?=\/|$)/i,'/ekodichurch');return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff'}});}
@@ -781,7 +828,7 @@ async function routePlatform(request,env,ctx){
     return legacyResponse;
 }
 
-export default {
+const ekodiSharedSiteEntry={
   async fetch(request,env,ctx){
     const guard=await enforcePlatformRequestSecurity(request,env);
     if(guard)return applyPlatformSecurityHeaders(guard,request);
@@ -796,6 +843,8 @@ export default {
     // self-hosted DRM API are answered before any tenant routing so no route can bypass them.
     const protectionAsset=contentProtectionAssetResponse(request)||mediaShieldPlayerResponse(request);
     if(protectionAsset)return applyPlatformSecurityHeaders(protectionAsset,request);
+    // EKODI-CSP-REPORT-001: browser CSP violation reports (report-only stage). Answered before tenant routing.
+    if(isCspReportPath(new URL(request.url).pathname))return applyPlatformSecurityHeaders(await handleCspReport(request),request);
     // EKODI-MEDIA-SHIELD-002: protected-video studio (/admin/media-shield) and viewer (/my/media/<id>).
     const mediaShieldPage=mediaShieldPageResponse(request);
     if(mediaShieldPage)return applyContentProtection(mediaShieldPage,request,env).then(response=>applyPlatformSecurityHeaders(response,request));
@@ -813,7 +862,8 @@ export default {
       // FOOTER-TRAFFIC-GUARANTEE: every public HTML page leaving the Shared Site shows footer visit stats.
       try{response=ensureFooterTraffic(response,request)}catch(error){console.error('footer traffic guarantee skipped',error)}
       // EKODI-CONTENT-PROTECTION-001: admin·member·reader documents get the copy/capture deterrent + forensic trace.
-      return applyContentProtection(response,request,env).then(response=>applyPlatformSecurityHeaders(response,request));
+      // EKODI-CSP-REPORT-001: sampled report-only CSP on documents that ship no enforcing policy.
+      return applyContentProtection(response,request,env).then(response=>applyPlatformSecurityHeaders(applyCspReportOnly(response,request,env),request));
     };
     const incomingUrl=new URL(request.url);
     const retiredBbq=resolvedHost(request,env)===PUBLIC_HOST?retiredBbqRouteResponse(request):null;
@@ -829,6 +879,8 @@ export default {
     if(canonicalQueryRedirect)return finalize(captureTrackedLanding(request,env,ctx,canonicalQueryRedirect));
     const publicationAsset=sitePublicationAdminAsset(request);
     if(publicationAsset)return finalize(publicationAsset);
+    const siteAiAsset=siteAiDeskAsset(request);
+    if(siteAiAsset)return finalize(siteAiAsset);
     // The 2026 motor festival intake is a time-boxed event page with its own route policy. It must not be
     // replaced by the CGMA Shared Site publication status page (cgma is 'maintenance' on the Shared Site
     // because the tenant home is served by the CGMA gateway/Pages), or the gateway rejects it as 502.
@@ -852,7 +904,10 @@ export default {
     try{response=await routePlatform(request,env,ctx)}catch(error){record(500);throw error}
     // Phase 8: 쿠키가 있는 제휴 클릭·에코디몰 주문 생성만 비동기로 귀속한다(응답은 바꾸지 않음).
     response=observeAttributedResponse(request,env,ctx,response);
-    if(adminPublicationSite)response=injectSitePublicationAdmin(response,adminPublicationSite);
+    if(adminPublicationSite){
+      response=injectSitePublicationAdmin(response,adminPublicationSite);
+      try{response=injectSiteAiDesk(response,adminPublicationSite,env)}catch(error){console.error('site ai desk inject skipped',error)}
+    }
     else if(request.method==='GET'){try{const reqUrl=new URL(request.url);const publicSite=await resolvePublicationSiteForRequest(request,env)||(reqUrl.hostname==='ekodi.kr'&&isPublicDiscoveryPath(reqUrl.pathname)?{id:'',name:''}:null);if(publicSite)response=await ensureSiteDiscoveryHead(request,response,publicSite)}catch(error){console.error('site discovery head skipped',error)}}
     return finalize(response);
   },
@@ -869,3 +924,7 @@ export default {
     }
   },
 };
+// FOOTER-TRAFFIC-GUARANTEE (2026-11-29 audit): many routes return before finalize
+// (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
+// wraps the whole Shared Site entry. It is idempotent with the finalize pass.
+export default withFooterTraffic(ekodiSharedSiteEntry);

@@ -61,7 +61,8 @@ async function bundledShell(request,env,ctx){
   const illustrationUrl=new URL(request.url);illustrationUrl.pathname='/illustration-system.js';
   const designInheritanceUrl=new URL(request.url);designInheritanceUrl.pathname='/service-design-inheritance.js';
   const linkCompatUrl=new URL(request.url);linkCompatUrl.pathname='/ecosystem-link-compat.js';
-  const [shellResponse,navResponse,contextResponse,userHeaderResponse,userFooterResponse,userAiEntryResponse,userLanguageResponse,mediaMeetingResponse,characterRegistryResponse,characterIdentityResponse,userCharacterResponse,ccmMrResponse,adminShellResponse,uiGovernorResponse,publicSurfaceAdminResponse,headerResponse,messageResponse,illustrationResponse,designInheritanceResponse,linkCompatResponse,unifiedAuthResponse]=await Promise.all([
+  const personalAiUrl=new URL(request.url);personalAiUrl.pathname='/personal-ai-switch.js';
+  const [shellResponse,navResponse,contextResponse,userHeaderResponse,userFooterResponse,userAiEntryResponse,userLanguageResponse,mediaMeetingResponse,characterRegistryResponse,characterIdentityResponse,userCharacterResponse,ccmMrResponse,adminShellResponse,uiGovernorResponse,publicSurfaceAdminResponse,headerResponse,messageResponse,illustrationResponse,designInheritanceResponse,linkCompatResponse,unifiedAuthResponse,personalAiResponse]=await Promise.all([
     safeAssetFetch(env,shellUrl,request),
     safeAssetFetch(env,navUrl,request),
     safeAssetFetch(env,contextUrl,request),
@@ -83,6 +84,7 @@ async function bundledShell(request,env,ctx){
     safeAssetFetch(env,designInheritanceUrl,request),
     safeAssetFetch(env,linkCompatUrl,request),
     safeAssetFetch(env,unifiedAuthUrl,request),
+    safeAssetFetch(env,personalAiUrl,request),
   ]);
   if(!shellResponse.ok)return withHeaders(shellResponse);
   const shell=await shellResponse.text();
@@ -106,6 +108,7 @@ async function bundledShell(request,env,ctx){
   const illustrationSystem=illustrationResponse.ok?await illustrationResponse.text():'';
   const designInheritance=designInheritanceResponse.ok?await designInheritanceResponse.text():'';
   const linkCompat=linkCompatResponse.ok?await linkCompatResponse.text():'';
+  const personalAi=personalAiResponse.ok?await personalAiResponse.text():'';
   const headers=new Headers(shellResponse.headers);
   headers.set('content-type','application/javascript; charset=utf-8');
   headers.set('cache-control','public, max-age=60, stale-while-revalidate=300');
@@ -127,9 +130,10 @@ async function bundledShell(request,env,ctx){
   headers.set('x-ekodi-illustration-system',illustrationSystem?'v1':'missing');
   headers.set('x-ekodi-service-design',designInheritance?'v1':'missing');
   headers.set('x-ekodi-link-compat',linkCompat?'v1':'missing');
+  headers.set('x-ekodi-personal-ai-switch',personalAi?'v1':'missing');
   headers.set('x-ekodi-user-shortcuts','my-only');
   headers.set('x-ekodi-shell-bundle-cache',releaseRefresh?'refresh':'miss');
-  const bundle=canonicalizeBundledServiceUrls(`${USER_SHORTCUT_GUARD}\n${USER_FOOTER_BOOTSTRAP}\n${USER_EXPERIENCE_PROFILES_BOOTSTRAP}\n${LANGUAGE_REGISTRY_BOOTSTRAP}\n${characterRegistry}\n${characterIdentity}\n${shell}\n${globalNav}\n${userContext}\n${userHeader}\n${userFooter}\n${userLanguage}\n${mediaMeeting}\n${userCharacter}\n${ccmMrPlayer}\n${adminShell}\n${fixedHeader}\n${userAiEntry}\n${uiGovernor}\n${publicSurfaceAdmin}\n${messageUI}\n${illustrationSystem}\n${designInheritance}\n${linkCompat}\n${unifiedAuth}\n`);
+  const bundle=canonicalizeBundledServiceUrls(`${USER_SHORTCUT_GUARD}\n${USER_FOOTER_BOOTSTRAP}\n${USER_EXPERIENCE_PROFILES_BOOTSTRAP}\n${LANGUAGE_REGISTRY_BOOTSTRAP}\n${characterRegistry}\n${characterIdentity}\n${shell}\n${globalNav}\n${userContext}\n${userHeader}\n${userFooter}\n${userLanguage}\n${mediaMeeting}\n${userCharacter}\n${ccmMrPlayer}\n${adminShell}\n${fixedHeader}\n${userAiEntry}\n${uiGovernor}\n${publicSurfaceAdmin}\n${messageUI}\n${illustrationSystem}\n${designInheritance}\n${linkCompat}\n${unifiedAuth}\n${personalAi}\n`);
   const response=withHeaders(new Response(bundle,{status:200,headers}));
   if(bundleCache&&bundleCacheKey&&ctx?.waitUntil){
     const stored=response.clone();

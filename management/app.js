@@ -109,7 +109,7 @@ function renderIdentity(){
   // EKODI common Shell owns header account actions; member body owns logout.
   const start=document.querySelector('.cta-row .button');if(start)start.href=authUrl();
   if(member){
-    $('memberMeta').textContent=`무료등급 · ${state.session?.user?.email||'회원'} · 기능 선택형`;
+    $('memberMeta').textContent=`에코디 회원 · ${state.session?.user?.email||'회원'} · 기능 선택형`;
     setManagementView(state.managementView);
   }else if($('workbenchScope'))$('workbenchScope').textContent='현재 공간 미선택';
 }
@@ -579,6 +579,9 @@ async function loadVerifiedSpaces(){
   const previous=prior?{id:prior.id,slug:prior.slug,kind:prior.kind,role:prior.role}:null;
   const token=state.session.accessToken,userId=state.session.user.id,serial=++state.spacesRequest;
   state.spaces=[];state.selectedWorkspace=null;$('verifiedSpacesList').replaceChildren();
+  // Clear previously rendered tenant-scoped growth and finance immediately while
+  // membership re-verification is pending, not only after the fetch resolves.
+  renderGrowthWorkspace();
   $('selectedWorkspaceStatus').textContent='운영 공간 권한을 다시 확인하고 있습니다.';
   if($('workbenchScope'))$('workbenchScope').textContent='운영 공간 권한 재확인 중';
   renderNextAction('checking');

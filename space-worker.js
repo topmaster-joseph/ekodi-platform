@@ -1,18 +1,23 @@
 import { realtimeTenant } from './realtime-tenant-registry.js';
+import { isMissionCanonicalPath, missionRuntimePath, missionPublicReferences } from './mission-public-path.js';
 import { handleMissionActivityEditor, MISSION_ACTIVITY_EDITOR_PATH } from './mission-activity-editor-api.js';
+import { renderMissionChristmas2026 } from './mission-christmas-2026-page.js';
 import { tenantLivePage } from './tenant-live-page.js';
 import { isPublicWorkspacePath, workspaceRouteFromPublicPath, workspaceSlugFromPublicPath } from './workspace-route-policy.js';
 import { renderStorefrontPage, storefrontCss } from './storefront-page.js';
+import { isHomepageSubscriptionSlug, renderHomepageSubscriptionSite } from './homepage-subscription-site.js';
 import { renderBbqCheonggyePage, bbqCheonggyeCss, bbqCheonggyeQrScript } from './bbq-cheonggye-site.js';
 import { renderBbqcgOrderPortal, bbqcgOrderPortalCss, bbqcgOrderClientScript } from './bbqcg-order-portal.js';
 import { renderBbqcgServiceStandards, bbqcgServiceStandardsCss, bbqcgPublicResourceDownload, bbqcgHomeWithResources } from './bbqcg-service-standards.js';
 import { renderJadamStorefrontPage, jadamStorefrontCss } from './jadam-storefront.js';
 import { renderRestaurantStorefrontPage, restaurantStorefrontCss } from './restaurant-storefront.js';
+import { renderStoreQrOrderPage, storeQrOrderCss, storeQrOrderScript, storeQrOrderQrScript, isStoreQrOrderSlug } from './store-qr-order.js';
 import { isOrganizationWorkspaceSlug, renderOrganizationPublicPage, organizationPublicCss } from './organization-public-page.js';
 import { renderBnslovePublicPage, bnslovePublicCss } from './bnslove-public-page.js';
 import { isMnuBizWorkspaceSlug, renderMnuBizPublicPage, mnubizPublicCss } from './mnubiz-public-page.js';
 import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheon-page.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
+import { routeVolunteer } from './volunteer-module.js';
 
 const EKODIMISSION_PREFIX='/ekodimission';
 const EKODIMISSION_PUBLIC_ROUTE='ekodimission-public';
@@ -30,7 +35,7 @@ const MISSION_TRIP_COLLAB_PATH='/ekodimission/edit/261003-autumn-trip';
 const MISSION_COLLAB_API='/ekodimission/api/collab';
 const MISSION_ADMIN_ACTIVITY_RPC_API='/ekodimission/api/admin/activity-rpc';
 const MISSION_ADMIN_ME_API='/ekodimission/api/admin/me';
-const MISSION_ADMIN_ACTIVITY_RPCS=new Set(['activity_admin_snapshot','activity_admin_update_participation','activity_admin_add_participant','activity_admin_share_status','activity_admin_create_share','activity_admin_revoke_share','activity_admin_upsert_media_link','activity_admin_hide_media_link','activity_admin_payment_snapshot','activity_admin_update_payment','activity_admin_message_recipients','activity_admin_record_message','activity_admin_message_history','ekodi_points_operator_award_attendance']);
+const MISSION_ADMIN_ACTIVITY_RPCS=new Set(['mission_christmas_2026_admin_settings','mission_christmas_2026_publish','activity_admin_snapshot','activity_admin_update_participation','activity_admin_add_participant','activity_admin_share_status','activity_admin_create_share','activity_admin_revoke_share','activity_admin_upsert_media_link','activity_admin_hide_media_link','activity_admin_payment_snapshot','activity_admin_update_payment','activity_admin_message_recipients','activity_admin_record_message','activity_admin_message_history','ekodi_points_operator_award_attendance']);
 const MISSION_SHARE_PATH_RE=/^\/ekodimission\/share\/([A-Za-z0-9_-]{32,200})$/;
 const MISSION_ACTIVITY_ARCHIVE_RE=/^\/ekodimission\/activities\/([a-z0-9-]+)\/archive$/;
 const MISSION_ACTIVITY_MEDIA_RE=/^\/ekodimission\/api\/activities\/([a-z0-9-]+)\/media$/;
@@ -39,9 +44,11 @@ const MISSION_ACTIVITY_MEDIA_FILE_RE=/^\/ekodimission\/media\/([0-9a-f-]{36})$/;
 const MISSION_MEDIA_MAX_FILE_BYTES=8*1024*1024;
 const MISSION_ACTIVITY_REGISTRATION_RE=/^\/ekodimission\/api\/activities\/([a-z0-9-]+)\/registration$/;
 const MISSION_ACTIVITY_APPLICATION_RE=/^\/ekodimission\/api\/activities\/([0-9]{6}-[a-z0-9][a-z0-9-]{2,79})\/applications$/;
+// Member-facing pages stay out of search indexes even though the route is public.
+const MISSION_NOINDEX_PATHS=new Set(['/ekodimission/presence','/ekodimission/assembly/2026']);
 const MISSION_PUBLIC_ADMIN_PATHS=new Set(['/ekodimission/activities',MISSION_EVENT_PATH,MISSION_TRIP_PATH,MISSION_NAJU_PATH]);
-const EKODIMISSION_PAGES=new Map([['/ekodimission/presence','/ekodimission-presence.page'],['/ekodimission','/ekodimission.page'],['/ekodimission/vision','/ekodimission-vision.page'],['/ekodimission/history','/ekodimission-history.page'],['/ekodimission/activities','/ekodimission-activities.page'],['/ekodimission/activities/261010-naju-yeongsan','/ekodimission-naju-festival.page'],[MISSION_EVENT_PATH,'/ekodimission-open-table-apply.page'],['/ekodimission/apply/261003-autumn-trip','/ekodimission-autumn-trip-apply.page'],['/ekodimission/prayer','/ekodimission-prayer.page'],['/ekodimission/participate','/ekodimission-participate.page'],['/ekodimission/partners','/ekodimission-partners.page'],['/ekodimission/stories','/ekodimission-stories.page'],['/ekodimission/give','/ekodimission-give.page'],['/ekodimission/transparency','/ekodimission-transparency.page'],['/ekodimission/contact','/ekodimission-contact.page'],['/ekodimission/devotion','/ekodimission-devotion.page']]);
-const EKODIMISSION_ASSETS=new Map([['/ekodimission/assets/presence.js','/ekodimission-presence.js'],['/ekodimission/assets/presence.css','/ekodimission-presence.css'],['/ekodimission/assets/presence-operator.js','/ekodimission-presence-operator.js'],['/ekodimission/assets/site.css','/ekodimission.css'],['/ekodimission/assets/site.js','/ekodimission.js'],['/ekodimission/assets/saturday.js','/ekodimission-saturday.js'],['/ekodimission/assets/participation.js','/ekodimission-participation.js'],['/ekodimission/assets/participation.css','/ekodimission-participation.css'],['/ekodimission/assets/home-photo.js','/ekodimission-home-photo.js'],['/ekodimission/assets/saturday-history.js','/ekodimission-saturday-history.js'],['/ekodimission/assets/activity-editor.js','/ekodimission-activity-editor.js'],['/ekodimission/assets/shell.css','/ekodimission-shell.css'],['/ekodimission/assets/shell.js','/ekodimission-shell.js'],['/ekodimission/assets/mission-table-hero.svg','/mission-table-hero.svg'],['/ekodimission/assets/open-table-hero-260926.svg','/open-table-hero-260926.svg'],['/ekodimission/assets/open-table-meal-260925.jpg','/open-table-meal-260925.jpg'],['/ekodimission/assets/share.css','/ekodimission-share.css'],['/ekodimission/assets/collab.css','/ekodimission-collab.css'],['/ekodimission/assets/collab.js','/ekodimission-collab.js'],['/ekodimission/assets/archive.js','/ekodimission-archive.js']]);
+const EKODIMISSION_PAGES=new Map([['/ekodimission/presence','/ekodimission-presence.page'],['/ekodimission','/ekodimission.page'],['/ekodimission/vision','/ekodimission-vision.page'],['/ekodimission/history','/ekodimission-history.page'],['/ekodimission/activities','/ekodimission-activities.page'],['/ekodimission/activities/261010-naju-yeongsan','/ekodimission-naju-festival.page'],[MISSION_EVENT_PATH,'/ekodimission-open-table-apply.page'],['/ekodimission/apply/261003-autumn-trip','/ekodimission-autumn-trip-apply.page'],['/ekodimission/prayer','/ekodimission-prayer.page'],['/ekodimission/participate','/ekodimission-participate.page'],['/ekodimission/partners','/ekodimission-partners.page'],['/ekodimission/stories','/ekodimission-stories.page'],['/ekodimission/give','/ekodimission-give.page'],['/ekodimission/transparency','/ekodimission-transparency.page'],['/ekodimission/contact','/ekodimission-contact.page'],['/ekodimission/devotion','/ekodimission-devotion.page'],['/ekodimission/assembly/2026','/ekodimission-assembly-2026.page']]);
+const EKODIMISSION_ASSETS=new Map([['/ekodimission/assets/christmas-2026.js','/ekodimission-christmas-2026.js'],['/ekodimission/assets/presence.js','/ekodimission-presence.js'],['/ekodimission/assets/presence.css','/ekodimission-presence.css'],['/ekodimission/assets/presence-operator.js','/ekodimission-presence-operator.js'],['/ekodimission/assets/site.css','/ekodimission.css'],['/ekodimission/assets/site.js','/ekodimission.js'],['/ekodimission/assets/saturday.js','/ekodimission-saturday.js'],['/ekodimission/assets/participation.js','/ekodimission-participation.js'],['/ekodimission/assets/participation.css','/ekodimission-participation.css'],['/ekodimission/assets/home-photo.js','/ekodimission-home-photo.js'],['/ekodimission/assets/saturday-history.js','/ekodimission-saturday-history.js'],['/ekodimission/assets/activity-editor.js','/ekodimission-activity-editor.js'],['/ekodimission/assets/shell.css','/ekodimission-shell.css'],['/ekodimission/assets/shell.js','/ekodimission-shell.js'],['/ekodimission/assets/mission-table-hero.svg','/mission-table-hero.svg'],['/ekodimission/assets/open-table-hero-260926.svg','/open-table-hero-260926.svg'],['/ekodimission/assets/open-table-meal-260925.jpg','/open-table-meal-260925.jpg'],['/ekodimission/assets/share.css','/ekodimission-share.css'],['/ekodimission/assets/collab.css','/ekodimission-collab.css'],['/ekodimission/assets/collab.js','/ekodimission-collab.js'],['/ekodimission/assets/archive.js','/ekodimission-archive.js'],['/ekodimission/assets/assembly.css','/ekodimission-assembly.css'],['/ekodimission/assets/assembly.js','/ekodimission-assembly.js'],['/ekodimission/assets/assembly-2026.json','/ekodimission-assembly-2026.json']]);
 function normalizedMissionPath(pathname){const clean=String(pathname||'').replace(/\/+$/,'');return clean||'/'}
 function publishMissionHtml(html){
   // Mission owns its public UI. Keep the shared admin-capability shell, but suppress
@@ -59,7 +66,7 @@ function missionShareDate(value){
   return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
 }
 function missionShareResponse(env,html,status=200){
-  const response=withHeaders(env,new Response(html,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}}),'ekodimission-share');
+  const response=withHeaders(env,new Response(missionPublicReferences(html),{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}}),'ekodimission-share');
   response.headers.set('x-ekodi-independent-site','true');
   response.headers.set('x-ekodi-site-class','brand-site');
   response.headers.set('x-ekodi-workspace','ekodimission');
@@ -131,7 +138,7 @@ async function routeMissionCollabPage(request,env){
   const target=new URL(request.url);target.pathname='/ekodimission-trip-collab.page';target.search='';target.hash='';
   const asset=await env.ASSETS.fetch(new Request(target.toString(),request));const headers=new Headers(asset.headers);
   headers.set('content-type','text/html; charset=utf-8');headers.set('cache-control','no-store');headers.delete('content-length');
-  const html=await asset.text();const response=withHeaders(env,new Response(request.method==='HEAD'?null:html,{status:asset.status,headers}),'ekodimission-collab');
+  const html=missionPublicReferences(await asset.text());const response=withHeaders(env,new Response(request.method==='HEAD'?null:html,{status:asset.status,headers}),'ekodimission-collab');
   response.headers.set('x-ekodi-independent-site','true');response.headers.set('x-ekodi-workspace','ekodimission');response.headers.set('x-ekodi-publication-status','private-edit');response.headers.set('x-robots-tag','noindex, nofollow, noarchive');return response;
 }
 
@@ -345,10 +352,45 @@ async function routeMissionAdminActivityRpc(request,env){
     const response=json(env,{error:'activity_gateway_upstream_unavailable',message:'행사 관리 데이터 연결을 확인해 주세요.'},503);response.headers.set('x-ekodi-activity-gateway','mission-admin-v1');return response;
   }
 }
+async function routeChristmasMemberApplication(request,env){
+  if(!['GET','POST'].includes(request.method))return json(env,{ok:false,error:'method_not_allowed'},405);
+  if(request.method==='POST'&&request.headers.get('origin')!=='https://ekodi.kr')return json(env,{ok:false,error:'origin_not_allowed'},403);
+  const authorization=String(request.headers.get('authorization')||'');
+  if(!/^Bearer [^\s]+$/i.test(authorization))return json(env,{ok:false,error:'authentication_required'},401);
+  if(env.DATA_ENABLED!=='true'||!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return json(env,{ok:false,error:'application_unavailable'},503);
+  let args={},rpc='mission_christmas_2026_my_applications';
+  if(request.method==='POST'){
+    if(!String(request.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return json(env,{ok:false,error:'invalid_content_type'},415);
+    let raw;try{raw=await request.text()}catch{return json(env,{ok:false,error:'invalid_json'},400)}
+    if(raw.length>8192)return json(env,{ok:false,error:'payload_too_large'},413);
+    let b;try{b=JSON.parse(raw)}catch{return json(env,{ok:false,error:'invalid_json'},400)}
+    if(!Array.isArray(b?.keys)||b.keys.length<1||b.keys.length>17||!b.keys.every(k=>typeof k==='string'&&/^(?:261225-christmas-(?:worship|open-table|cooperation)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(k)))return json(env,{ok:false,error:'invalid_activity'},400);
+    if(!Number.isInteger(b.partySize)||b.partySize<1||b.partySize>20||!['participant','mascot','card','interpretation','safety','support'].includes(b.role))return json(env,{ok:false,error:'invalid_fields'},400);
+    if(b.cancel!==true&&b.consent!==true)return json(env,{ok:false,error:'privacy_consent_required'},400);
+    if(b.keys.includes('261225-christmas-cooperation')&&(b.keys.length!==1||(b.cancel!==true&&(typeof b.note!=='string'||b.note.length>500||!/^기관·단체: [^\n]+\n협력 내용: .+/.test(b.note)))))return json(env,{ok:false,error:'invalid_cooperation'},400);
+    rpc='mission_christmas_2026_apply';args={p_keys:[...new Set(b.keys)],p_party_size:b.partySize,p_role:b.role,p_note:String(b.note||'').slice(0,500),p_consent:b.consent===true,p_cancel:b.cancel===true};
+  }
+  try{
+    const upstream=await fetch(env.SUPABASE_URL+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,authorization,'content-type':'application/json','cache-control':'no-store'},body:JSON.stringify(args)});
+    const data=await upstream.json().catch(()=>null);
+    if(!upstream.ok){const message=String(data?.message||'');const known=['CHRISTMAS_AUTH_REQUIRED','APPLICATION_CLOSED','CHRISTMAS_CAPACITY_EXCEEDED','CONTACT_REQUIRED','PRIVACY_CONSENT_REQUIRED'];const code=known.find(k=>message.includes(k));return json(env,{ok:false,error:code||'application_unavailable'},code==='CHRISTMAS_AUTH_REQUIRED'||upstream.status===401?401:code?409:503);}
+    if(data?.ok!==true||!Array.isArray(data.applications))return json(env,{ok:false,error:'application_unavailable'},503);
+    return json(env,{ok:true,applications:data.applications.map(a=>({activity_key:a.activity_key,status:a.status,party_size:a.party_size}))});
+  }catch{return json(env,{ok:false,error:'application_unavailable'},503)}
+}
 async function routeEkodiMission(request,env){
-  const url=new URL(request.url);const pathname=normalizedMissionPath(url.pathname);if(pathname===MISSION_ACTIVITY_EDITOR_PATH)return handleMissionActivityEditor(request,env,{respond:(data,status)=>json(env,data,status),publicRpc:(rpc,args)=>missionSupabaseRpc(env,rpc,args)});if(pathname===MISSION_ADMIN_ME_API)return routeMissionAdminMe(request,env);if(pathname===MISSION_ADMIN_ACTIVITY_RPC_API)return routeMissionAdminActivityRpc(request,env);if(pathname===MISSION_TRIP_CONTENT_API)return routeMissionTripContent(request,env);if(pathname===MISSION_COLLAB_API)return routeMissionCollabApi(request,env);if(pathname===MISSION_TRIP_COLLAB_PATH)return routeMissionCollabPage(request,env);const registrationMatch=pathname.match(MISSION_ACTIVITY_REGISTRATION_RE);if(registrationMatch)return routeMissionActivityRegistration(request,env,registrationMatch[1]);const uploadMatch=pathname.match(MISSION_ACTIVITY_MEDIA_UPLOAD_RE);if(uploadMatch)return routeMissionActivityMediaUpload(request,env,uploadMatch[1]);const mediaFileMatch=pathname.match(MISSION_ACTIVITY_MEDIA_FILE_RE);if(mediaFileMatch)return routeMissionActivityMediaFile(request,env,mediaFileMatch[1]);const mediaMatch=pathname.match(MISSION_ACTIVITY_MEDIA_RE);if(mediaMatch)return routeMissionActivityMedia(request,env,mediaMatch[1]);const archiveMatch=pathname.match(MISSION_ACTIVITY_ARCHIVE_RE);if(archiveMatch)return routeMissionActivityArchive(request,env,archiveMatch[1]);const shareMatch=pathname.match(MISSION_SHARE_PATH_RE);
+  const url=new URL(request.url);
+  if(missionRuntimePath(url.pathname)==='/ekodimission/christmas/2026'){
+    if(!['GET','HEAD'].includes(request.method))return json(env,{error:'method_not_allowed'},405);
+    const result=await missionSupabaseRpc(env,'mission_christmas_2026_public_catalog',{});
+    if(!result.ok||result.data?.ok!==true)return withHeaders(env,new Response(request.method==='HEAD'?null:'행사 정보를 확인할 수 없습니다.',{status:503,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive'}}),'ekodimission-not-found');
+    const html=renderMissionChristmas2026(result.data);
+    if(!html)return withHeaders(env,new Response(request.method==='HEAD'?null:'행사 준비 중입니다.',{status:404,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive'}}),'ekodimission-not-found');
+    return brandSiteResponse(withHeaders(env,new Response(request.method==='HEAD'?null:publishMissionHtml(html),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}}),EKODIMISSION_PUBLIC_ROUTE));
+  }
+  const originalPath=missionRuntimePath(url.pathname);const pathname=MISSION_EVENT_LEGACY_PATHS.has(originalPath)&&isMissionCanonicalPath(url.pathname)?MISSION_EVENT_PATH:originalPath;if(pathname===MISSION_ACTIVITY_EDITOR_PATH)return handleMissionActivityEditor(request,env,{respond:(data,status)=>json(env,data,status),publicRpc:(rpc,args)=>missionSupabaseRpc(env,rpc,args)});if(pathname===MISSION_ADMIN_ME_API)return routeMissionAdminMe(request,env);if(pathname===MISSION_ADMIN_ACTIVITY_RPC_API)return routeMissionAdminActivityRpc(request,env);if(pathname===MISSION_TRIP_CONTENT_API)return routeMissionTripContent(request,env);if(pathname===MISSION_COLLAB_API)return routeMissionCollabApi(request,env);if(pathname===MISSION_TRIP_COLLAB_PATH)return routeMissionCollabPage(request,env);const registrationMatch=pathname.match(MISSION_ACTIVITY_REGISTRATION_RE);if(registrationMatch)return routeMissionActivityRegistration(request,env,registrationMatch[1]);const uploadMatch=pathname.match(MISSION_ACTIVITY_MEDIA_UPLOAD_RE);if(uploadMatch)return routeMissionActivityMediaUpload(request,env,uploadMatch[1]);const mediaFileMatch=pathname.match(MISSION_ACTIVITY_MEDIA_FILE_RE);if(mediaFileMatch)return routeMissionActivityMediaFile(request,env,mediaFileMatch[1]);const mediaMatch=pathname.match(MISSION_ACTIVITY_MEDIA_RE);if(mediaMatch)return routeMissionActivityMedia(request,env,mediaMatch[1]);const archiveMatch=pathname.match(MISSION_ACTIVITY_ARCHIVE_RE);if(archiveMatch)return routeMissionActivityArchive(request,env,archiveMatch[1]);const shareMatch=pathname.match(MISSION_SHARE_PATH_RE);
   if(shareMatch)return routeMissionShare(request,env,shareMatch[1]);
-  if(MISSION_EVENT_LEGACY_PATHS.has(pathname)){const target=new URL(MISSION_EVENT_PATH+url.search,'https://ekodi.kr');return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'ekodimission-event-canonical','x-ekodi-publication-status':'published'}});}
+if(MISSION_EVENT_LEGACY_PATHS.has(pathname)){const target=new URL(MISSION_EVENT_PATH+url.search,'https://ekodi.kr');return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'ekodimission-event-canonical','x-ekodi-publication-status':'published'}});}
   if(pathname==='/ekodimission/live'){
     const tenant=realtimeTenant('ekodimission');if(!tenant)return withHeaders(env,new Response('Not Found',{status:404}),'ekodimission-not-found');
     return brandSiteResponse(liveStudioHeaders(withHeaders(env,tenantLivePage(tenant),EKODIMISSION_PUBLIC_ROUTE)));
@@ -357,9 +399,10 @@ async function routeEkodiMission(request,env){
   if(!assetPath)return brandSiteResponse(withHeaders(env,new Response('Not Found',{status:404,headers:{'content-type':'text/plain; charset=utf-8'}}),'ekodimission-not-found'));
   const target=new URL(request.url);target.pathname=assetPath;target.search='';const asset=await env.ASSETS.fetch(new Request(target.toString(),request));
   const isPage=EKODIMISSION_PAGES.has(pathname);let served=asset;
-  if(isPage){const headers=new Headers(asset.headers);headers.set('content-type','text/html; charset=utf-8');headers.delete('content-length');const html=publishMissionHtml(await asset.text());const rendered=pathname==='/ekodimission/presence'?html.replace('content="index,follow"','content="noindex,nofollow,noarchive"'):html;served=new Response(request.method==='HEAD'?null:rendered,{status:asset.status,statusText:asset.statusText,headers});}
+  if(isPage){const headers=new Headers(asset.headers);headers.set('content-type','text/html; charset=utf-8');headers.delete('content-length');const html=missionPublicReferences(publishMissionHtml(await asset.text()));const rendered=pathname==='/ekodimission/presence'?html.replace('content="index,follow"','content="noindex,nofollow,noarchive"'):html;served=new Response(request.method==='HEAD'?null:rendered,{status:asset.status,statusText:asset.statusText,headers});}
+  else if(/\.(?:js|css|svg)$/.test(pathname)){const headers=new Headers(asset.headers);headers.delete('content-length');headers.delete('content-encoding');served=new Response(request.method==='HEAD'?null:missionPublicReferences(await asset.text()),{status:asset.status,statusText:asset.statusText,headers});}
   const branded=brandSiteResponse(withHeaders(env,served,EKODIMISSION_ASSETS.has(pathname)?'ekodimission-asset':EKODIMISSION_PUBLIC_ROUTE));
-  if(pathname==='/ekodimission/presence')branded.headers.set('x-robots-tag','noindex, nofollow, noarchive');
+  if(MISSION_NOINDEX_PATHS.has(pathname))branded.headers.set('x-robots-tag','noindex, nofollow, noarchive');
   if(isPage&&MISSION_PUBLIC_ADMIN_PATHS.has(pathname)&&typeof HTMLRewriter==='function'){
     return injectEkodiShell(branded,'mission','public',{existingHeader:true,memberGate:'service-owned'});
   }
@@ -519,6 +562,14 @@ async function appShell(request,env,route='space-home',profile=DEFAULT_PAGE_PROF
 export default{
   async fetch(request,env){
     const url=new URL(request.url);
+    // Reusable, tenant-scoped Volunteer service; canonical /volunteer is direct, never a redirect.
+    if(/^\/volunteer(?:\/|$)/.test(url.pathname)){
+      const response=await routeVolunteer(request,env,{json,withHeaders});
+      if(request.method==='GET'&&response.status===200&&String(response.headers.get('content-type')||'').includes('text/html')&&typeof HTMLRewriter==='function'){
+        return injectEkodiShell(response,'ekodi','public',{existingHeader:true,memberGate:'service-owned'});
+      }
+      return response;
+    }
     const legacyAlias=url.hostname.toLowerCase()==='space.ekodi.kr';
     const canonicalRedirect=()=>{
       const target=new URL(url.pathname+url.search,'https://ekodi.kr');
@@ -530,16 +581,18 @@ export default{
         status:410,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive'}
       }),'space-gone');
     }
-    const missionApplicationMatch=normalizedMissionPath(url.pathname).match(MISSION_ACTIVITY_APPLICATION_RE);
+    const christmasPath=missionRuntimePath(url.pathname);
+    if(christmasPath==='/ekodimission/api/christmas/2026/applications')return routeChristmasMemberApplication(request,env);
+    const missionApplicationMatch=missionRuntimePath(url.pathname).match(MISSION_ACTIVITY_APPLICATION_RE);
     if(missionApplicationMatch)return submitMissionEventApplication(request,env,missionApplicationMatch[1],missionApplicationMatch[1]);
-    if(normalizedMissionPath(url.pathname)===MISSION_TRIP_CONTENT_API)return routeMissionTripContent(request,env);
-    if(normalizedMissionPath(url.pathname)===MISSION_COLLAB_API)return routeMissionCollabApi(request,env);
-    if(normalizedMissionPath(url.pathname)===MISSION_ADMIN_ACTIVITY_RPC_API||normalizedMissionPath(url.pathname)===MISSION_ACTIVITY_EDITOR_PATH)return routeEkodiMission(request,env);
+    if(missionRuntimePath(url.pathname)===MISSION_TRIP_CONTENT_API)return routeMissionTripContent(request,env);
+    if(missionRuntimePath(url.pathname)===MISSION_COLLAB_API)return routeMissionCollabApi(request,env);
+    if(missionRuntimePath(url.pathname)===MISSION_ADMIN_ACTIVITY_RPC_API||missionRuntimePath(url.pathname)===MISSION_ACTIVITY_EDITOR_PATH)return routeEkodiMission(request,env);
     // Public post-event photo/link submissions must reach the Mission media handlers.
     // All body, consent, origin and file signature checks remain inside routeEkodiMission.
-    const missionWritePath=normalizedMissionPath(url.pathname);
+    const missionWritePath=missionRuntimePath(url.pathname);
     if(request.method==='POST'&&(MISSION_ACTIVITY_MEDIA_UPLOAD_RE.test(missionWritePath)||MISSION_ACTIVITY_MEDIA_RE.test(missionWritePath)))return routeEkodiMission(request,env);
-    if(['GET','HEAD'].includes(request.method)&&(normalizedMissionPath(url.pathname)===EKODIMISSION_PREFIX||normalizedMissionPath(url.pathname).startsWith(EKODIMISSION_PREFIX+'/')))return routeEkodiMission(request,env);
+    if(['GET','HEAD'].includes(request.method)&&(missionWritePath===EKODIMISSION_PREFIX||missionWritePath.startsWith(EKODIMISSION_PREFIX+'/')))return routeEkodiMission(request,env);
     if(url.pathname==='/health')return json(env,{ok:true,service:'ekodi-space',product:'operating-space',identity:'ekodi-id',workspaceIdentity:'workspace-id',routeModel:['root-slug','workspace-service'],memberNamespaceRequired:false,dataEnabled:runtimeConfig(env).dataEnabled,dataMode:runtimeConfig(env).dataMode});
     if(url.pathname==='/config.js')return withHeaders(env,new Response(`window.EKODI_SPACE_CONFIG=${JSON.stringify(runtimeConfig(env))};`,{headers:{'content-type':'application/javascript; charset=utf-8','cache-control':'no-store'}}),'config');
     if(url.pathname==='/storefront.json'){
@@ -574,6 +627,19 @@ export default{
       return withHeaders(env,renderBbqcgServiceStandards(request),'bbqcg-service-guide');
     }
 
+    if(url.pathname==='/_ekodi/space/store-order.css'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderCss(),'storefront-asset');
+    if(url.pathname==='/_ekodi/space/store-order.js'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderScript(),'storefront-asset');
+    if(url.pathname==='/_ekodi/space/store-order-qr.js'&&['GET','HEAD'].includes(request.method))return withHeaders(env,storeQrOrderQrScript(),'storefront-asset');
+    {
+      const qrOrderMatch=url.pathname.match(/^\/([a-z0-9-]+)\/order\/?$/);
+      if(qrOrderMatch&&qrOrderMatch[1]!=='bbqcg'&&isStoreQrOrderSlug(qrOrderMatch[1])){
+        const qrSlug=qrOrderMatch[1];
+        if(!['GET','HEAD'].includes(request.method))return withHeaders(env,new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}}),'store-qr-order');
+        const resolved=await pageProfile('/'+qrSlug,env);
+        if(resolved.status==='paused')return withHeaders(env,new Response('Site unavailable',{status:404,headers:{'cache-control':'no-store'}}),'store-qr-order');
+        return withHeaders(env,await renderStoreQrOrderPage(request,env,qrSlug),'store-qr-order');
+      }
+    }
     if(url.pathname==='/bbqcg/assets/order-qr.js')return withHeaders(env,bbqCheonggyeQrScript(),'bbqcg-asset');
     if(url.pathname==='/storefront.css'||url.pathname==='/_ekodi/space/storefront.css')return withHeaders(env,restaurantStorefrontCss(),'storefront-asset');
     if(url.pathname==='/jadam-storefront.css'||url.pathname==='/_ekodi/space/jadam-storefront.css')return withHeaders(env,jadamStorefrontCss(),'storefront-asset');
@@ -628,6 +694,9 @@ export default{
       if(isMnuBizWorkspaceSlug(requested)&&!workspaceRoute?.service){
         const page=withHeaders(env,renderMnuBizPublicPage(),'space-organization');
         return injectEkodiShell(page,'community','public',{existingHeader:true});
+      }
+      if(isHomepageSubscriptionSlug(requested)&&!workspaceRoute?.service){
+        return await renderHomepageSubscriptionSite(request,env,requested);
       }
       if(isOrganizationWorkspaceSlug(requested)&&!workspaceRoute?.service){
         return withHeaders(env,await renderOrganizationPublicPage(request,env,resolved,requested),'space-organization');

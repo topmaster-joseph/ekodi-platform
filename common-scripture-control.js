@@ -2,7 +2,7 @@
 // registration requests. Approved months live in config/common-scripture/*.json (reviewed in git and
 // served identically to every site); requests submitted here are stored as drafts for promotion.
 import authWorker from './auth-worker.js';
-import { commonScriptureSnapshot, registeredCommonScriptureMonths } from './common-scripture-registry.js';
+import { commonScriptureSnapshot, registeredCommonScriptureMonths, commonScriptureOutline } from './common-scripture-registry.js';
 import { activityRegistrySnapshot } from './devotional-activities.js';
 import { parseScriptureReference } from './bible-core.js';
 
@@ -35,27 +35,32 @@ function daysIn(month) {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
-async function overrideStatuses(env, month) {
+async function overrideRows(env, month) {
   if (!env.DB) return {};
-  const rows = await env.DB.prepare('SELECT date,status FROM devotion_activity_overrides WHERE date LIKE ?').bind(`${month}-%`).all().catch(() => ({ results: [] }));
-  return Object.fromEntries((rows.results || []).map(row => [row.date, row.status]));
+  const rows = await env.DB.prepare(`SELECT date,status,json_extract(activities_json,'$.poem.title') AS poem_title,
+    json_extract(activities_json,'$.song.title') AS song_title FROM devotion_activity_overrides WHERE date LIKE ?`).bind(`${month}-%`).all().catch(() => ({ results: [] }));
+  return Object.fromEntries((rows.results || []).map(row => [row.date, row]));
 }
 export async function commonScriptureMonthView(env, month) {
   const registry = commonScriptureSnapshot(month);
   if (!registry) return null;
   const activities = activityRegistrySnapshot(month);
-  const overrides = await overrideStatuses(env, month);
+  const overrides = await overrideRows(env, month);
   const days = registry.readings.map(reading => {
     const curated = activities?.days?.find(item => item.day === reading.day && item.passage === reading.passage);
     return {
       date: reading.date, day: reading.day, passage: reading.passage,
       title: Array.isArray(registry.titles) ? registry.titles[reading.day - 1] || '' : '',
-      activity: overrides[reading.date] ? `override-${overrides[reading.date]}` : curated ? 'curated' : 'fallback',
+      activity: overrides[reading.date] ? `override-${overrides[reading.date].status}` : curated ? 'curated' : 'fallback',
+      // 2026-11-29: 공통본문 관리에서 묵상 시·노래를 함께 관리 — 편집본(초안 포함)이 있으면 그 제목, 없으면 큐레이션 제목.
+      poemTitle: String((overrides[reading.date] ? overrides[reading.date].poem_title : curated?.poem?.title) || ''),
+      songTitle: String((overrides[reading.date] ? overrides[reading.date].song_title : curated?.song?.title) || ''),
     };
   });
   return {
     month, id: registry.id, status: registry.status, nameKo: registry.nameKo,
     range: registry.range || `${registry.readings[0]?.passage || ''} ~ ${registry.readings.at(-1)?.passage || ''}`,
+    ...(registry.outline ? { outline: registry.outline } : {}),
     approvedBy: registry.approvedBy || '', approvedAt: registry.approvedAt || '', authority: registry.authority || '',
     activityRegistry: activities?.id || null, activityReview: activities?.reviewStatus || null,
     coverage: { curated: days.filter(day => day.activity === 'curated').length, overrides: days.filter(day => day.activity.startsWith('override')).length, total: days.length },
@@ -87,7 +92,15 @@ export async function handleCommonScriptureControl(request, env) {
       const rows = await env.DB.prepare('SELECT month,payload_json,status,submitted_by,note,updated_at FROM common_scripture_drafts ORDER BY month DESC LIMIT 24').all();
       drafts = (rows.results || []).map(row => ({ ...row, payload: JSON.parse(row.payload_json || '{}'), payload_json: undefined }));
     }
-    return json({ ok: true, months, drafts, role: auth.session.role }, 200, headers);
+    // Planned months: a yearly reference outline exists but the daily readings are not registered yet.
+    const registered = new Set(registeredCommonScriptureMonths());
+    const planned = [];
+    for (const year of ['2027']) for (let m = 1; m <= 12; m += 1) {
+      const month = `${year}-${String(m).padStart(2, '0')}`;
+      const outline = !registered.has(month) && commonScriptureOutline(month);
+      if (outline) planned.push({ month, outline });
+    }
+    return json({ ok: true, months, planned, drafts, role: auth.session.role }, 200, headers);
   }
   if (request.method === 'POST' && url.pathname === `${PREFIX}/drafts`) {
     if (String(auth.session.role || '') !== 'super_admin') return json({ ok: false, error: '최고관리자만 공통본문 등록을 요청할 수 있습니다.', code: 'SUPER_ADMIN_REQUIRED' }, 403, headers);

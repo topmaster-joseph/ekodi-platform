@@ -199,7 +199,7 @@
     },
     {
       "id": "mutual-growth-seminar-2026",
-      "title": "상생 세미나 · 에코디와 혁신의 삶·크리스천의 투자 철학",
+      "title": "라온시우터 상생 세미나 · 에코디(Eco-De)와 희년의 삶·크리스천의 투자 철학",
       "year": 2026,
       "fields": [
         "faith-community-finance"
@@ -207,14 +207,14 @@
       "audiences": [
         "residents-university"
       ],
-      "summary": "지역 주민과 목포대학교 학생을 위한 2시간 상생 세미나. 개최일·신청 방법은 추후 확정.",
+      "summary": "지역 주민과 목포대학교 학생을 위한 2시간 상생 세미나. 개최일·장소 예약·신청 방식은 미확정.",
       "durationMinutes": 120,
       "dateStatus": "unconfirmed",
       "venueStatus": "unconfirmed",
       "delivery": "seminar",
       "syllabus": [
         "개회 및 취지 설명 (14:00–14:10)",
-        "에코디(Eco-Do)와 혁신의 삶: 생태계 회복과 책임 (14:10–14:35)",
+        "에코디(Eco-De)와 희년의 삶: 생태계 회복과 책임 (14:10–14:35)",
         "나눔과 회복의 공동체 및 실천 (14:35–15:00)",
         "휴식 (15:00–15:10)",
         "크리스천의 투자 철학: 청지기 정신 (15:10–15:25)",
@@ -226,7 +226,7 @@
       "learnerTool": "/edu/study/mutual-growth-2026/",
       "resources": [
         {
-          "label": "상생 세미나 공개 안내·발표자료",
+          "label": "라온시우터 상생 세미나 행사 안내·발표자료",
           "url": "/edu/study/mutual-growth-2026/"
         }
       ],

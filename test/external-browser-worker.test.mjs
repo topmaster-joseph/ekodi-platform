@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {isForbiddenAddress,externalUrlViolation,resolvePublicHost,normalizeExternalTask,POLICY_ID} from '../scripts/ekodi-external-browser-worker.mjs';
+
+test('policy file matches worker id and keeps canonical worker unchanged', ()=>{
+  const p=JSON.parse(fs.readFileSync('config/external-browser-worker-policy.json','utf8'));
+  assert.equal(p.policyId,POLICY_ID);
+  assert.equal(p.canonicalWorkerUnchanged,'EKODI-BROWSER-WORKER-001');
+  assert.equal(p.networkSafety.mutationGrantAvailable,false);
+  assert.equal(p.taskProtocol.textInputForbidden,true);
+  const canonical=JSON.parse(fs.readFileSync('config/background-browser-worker-policy.json','utf8'));
+  assert.equal(canonical.originPolicy.canonicalOriginOnly,true);
+});
+
+test('private, loopback, metadata and reserved addresses are forbidden', ()=>{
+  for(const ip of ['127.0.0.1','10.1.2.3','172.16.0.1','172.31.255.255','192.168.0.10','169.254.169.254',
+    '100.64.0.1','0.0.0.0','224.0.0.1','255.255.255.255','198.18.0.1','::1','::','fc00::1','fd12::1',
+    'fe80::1','ff02::1','::ffff:127.0.0.1','::ffff:7f00:1','64:ff9b::10.0.0.1','2001:db8::1','not-an-ip'])
+    assert.equal(isForbiddenAddress(ip),true,ip);
+  for(const ip of ['8.8.8.8','203.246.0.1','172.32.0.1','1.1.1.1','2606:4700::1111'])
+    assert.equal(isForbiddenAddress(ip),false,ip);
+});
+
+test('URL gate allows public https hosts and rejects unsafe forms', ()=>{
+  assert.equal(externalUrlViolation('https://mokpo.factchat.bot/'),null);
+  assert.equal(externalUrlViolation('https://www.example.com/a?b=1'),null);
+  assert.equal(externalUrlViolation('http://example.com/'),'BROWSER_SCHEME_FORBIDDEN');
+  assert.equal(externalUrlViolation('file:///etc/passwd'),'BROWSER_SCHEME_FORBIDDEN');
+  assert.equal(externalUrlViolation('javascript:alert(1)'),'BROWSER_SCHEME_FORBIDDEN');
+  assert.equal(externalUrlViolation('https://user:pw@example.com/'),'BROWSER_USERINFO_FORBIDDEN');
+  assert.equal(externalUrlViolation('https://example.com:8443/'),'BROWSER_PORT_FORBIDDEN');
+  assert.equal(externalUrlViolation('https://169.254.169.254/'),'BROWSER_IP_LITERAL_FORBIDDEN');
+  assert.equal(externalUrlViolation('https://[::1]/'),'BROWSER_IP_LITERAL_FORBIDDEN');
+  assert.equal(externalUrlViolation('https://localhost/'),'BROWSER_HOST_FORBIDDEN');
+  assert.equal(externalUrlViolation('https://db.internal/'),'BROWSER_HOST_FORBIDDEN');
+  assert.equal(externalUrlViolation('https://intranet/'),'BROWSER_HOST_FORBIDDEN');
+});
+
+test('DNS gate fails closed and blocks rebinding to private addresses', async ()=>{
+  const fake=map=>async host=>{if(!(host in map))throw new Error('nx');return map[host].map(address=>({address}));};
+  const lookup=fake({'ok.example':['93.184.216.34'],'mixed.example':['93.184.216.34','10.0.0.5'],'empty.example':[]});
+  assert.deepEqual(await resolvePublicHost('ok.example',lookup),{ok:true});
+  assert.equal((await resolvePublicHost('mixed.example',lookup)).code,'BROWSER_PRIVATE_NETWORK_FORBIDDEN');
+  assert.equal((await resolvePublicHost('empty.example',lookup)).code,'BROWSER_DNS_FAILED');
+  assert.equal((await resolvePublicHost('missing.example',lookup)).code,'BROWSER_DNS_FAILED');
+});
+
+test('task normalization forbids text input and bounds navigation', ()=>{
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:[{type:'fill',selector:'#id',value:'x'}]}),{code:'BROWSER_TEXT_INPUT_FORBIDDEN'});
+  assert.throws(()=>normalizeExternalTask({url:'http://a.example/'}),{code:'BROWSER_SCHEME_FORBIDDEN'});
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:[{type:'evaluate'}]}),{code:'BROWSER_ACTION_INVALID'});
+  const many=Array.from({length:8},()=>({type:'goto',url:'https://a.example/'}));
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:many}),{code:'BROWSER_TOO_MANY_NAVIGATIONS'});
+  const t=normalizeExternalTask({url:'https://a.example/',actions:[{type:'click',selector:'text=로그인',optional:true},{type:'screenshot',name:'a b'}]});
+  assert.equal(t.actions[0].optional,true);
+  assert.equal(t.actions[1].name,'a_b');
+});
+
+test('registered FactChat login-path task is valid and read-only', ()=>{
+  const task=JSON.parse(fs.readFileSync('config/external-browser-tasks/mnu-factchat-login-path.json','utf8'));
+  const t=normalizeExternalTask(task);
+  assert.equal(t.url,'https://mokpo.factchat.bot/');
+  assert.ok(t.actions.every(a=>!['fill','type'].includes(a.type)));
+});
+
+test('popup guard never closes the owned page and capture step fails on worker failure', ()=>{
+  const src=fs.readFileSync('scripts/ekodi-external-browser-worker.mjs','utf8');
+  assert.ok(src.includes("if(opened!==page)opened.close()"));
+  assert.ok(src.indexOf('const page=await context.newPage()')<src.indexOf("context.on('page'"));
+  const wf=fs.readFileSync('.github/workflows/ekodi-external-browser-worker.yml','utf8');
+  assert.ok(wf.includes('set -o pipefail'));
+});

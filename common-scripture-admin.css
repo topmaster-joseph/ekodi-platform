@@ -17,3 +17,11 @@
 .cs-form{display:grid;gap:10px;margin-top:10px}.cs-form label{display:grid;gap:5px;font-size:13px;font-weight:700}.cs-form input,.cs-form textarea{border:1px solid #cdd7cf;border-radius:10px;padding:8px 10px;font:inherit;font-weight:400}
 .cs-feedback{margin:0;font-size:13px;color:#5f6b66}.cs-error{color:#9a3c2b}.cs-drafts{margin:10px 0 0;padding-left:18px;font-size:13px}
 @media(max-width:760px){.cs-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cs-outline{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin:0 0 12px;padding:10px 14px;border:1px solid #d9c98f;border-radius:12px;background:#fbf6e6;color:#4d3f12}.cs-outline b{font-size:13px}.cs-outline span{font-size:14px}.cs-tab.planned{opacity:.75;border-style:dashed}
+.cs-work{white-space:normal!important;min-width:120px}.cs-missing{color:#9aa49f;font-size:12px}
+.cs-btn.small{padding:4px 10px;font-size:12px}
+.cs-editor{border:1px solid #d9c98f;border-radius:14px;padding:14px;background:#fffdf6}.cs-editor[hidden]{display:none}
+.cs-editor-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.cs-editor-head h3{margin:0;font-size:16px;flex:1}
+.cs-poem-song{grid-template-columns:repeat(2,minmax(0,1fr))}.cs-poem-song fieldset{border:1px solid #dde4de;border-radius:12px;padding:10px 12px;display:grid;gap:8px;min-width:0}
+.cs-poem-song legend{font-weight:800;padding:0 4px}.cs-poem-song .cs-actions,.cs-poem-song .cs-feedback{grid-column:1/-1}
+@media(max-width:760px){.cs-poem-song{grid-template-columns:minmax(0,1fr)}}

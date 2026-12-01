@@ -1,6 +1,7 @@
 // Free, keyless-first web evidence for AI Commons answers. Results are untrusted data, never instructions.
-// Order: Naver Search API (free quota, only when keys exist) -> Google News RSS -> Korean Wikipedia.
-export const COMMONS_WEB_LIMITS=Object.freeze({query:80,perSource:4,total:6,snippet:220,context:1500,timeoutMs:6000});
+// Sources: Google News RSS, Bing News RSS, GDELT news and Korean Wikipedia (all keyless).
+// Naver Search is deliberately excluded: its API HUB terms forbid using search results for AI summarisation.
+export const COMMONS_WEB_LIMITS=Object.freeze({query:80,perSource:4,total:6,snippet:220,context:1500,timeoutMs:4000,budgetMs:7000,retryBeforeMs:3500});
 const FRESHNESS=/(최신|최근|오늘|어제|내일|현재|지금|요즘|이번\s?(주|달|해)|올해|뉴스|속보|발표|공고|일정|가격|시세|환율|날씨|몇\s?월|20[2-3]\d년|latest|today|current|news)/i;
 export function commonsQuestionNeedsWeb(text){return FRESHNESS.test(String(text||''))}
 const ENTITIES={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ','#39':"'"};
@@ -35,19 +36,6 @@ function isoDate(value){const time=Date.parse(value||'');return Number.isFinite(
 async function fetchWithTimeout(fetchImpl,url,init={}){
   return fetchImpl(url,{...init,signal:AbortSignal.timeout(COMMONS_WEB_LIMITS.timeoutMs)});
 }
-async function naverSearch(query,env,fetchImpl){
-  const id=String(env?.NAVER_SEARCH_CLIENT_ID||'').trim(),secret=String(env?.NAVER_SEARCH_CLIENT_SECRET||'').trim();
-  if(!id||!secret)return[];
-  const headers={'X-Naver-Client-Id':id,'X-Naver-Client-Secret':secret,accept:'application/json'};
-  const out=[];
-  for(const [kind,label] of [['news','네이버 뉴스'],['webkr','네이버 웹문서']]){
-    const response=await fetchWithTimeout(fetchImpl,`https://openapi.naver.com/v1/search/${kind}.json?display=${COMMONS_WEB_LIMITS.perSource}&sort=${kind==='news'?'date':'sim'}&query=${encodeURIComponent(query)}`,{headers});
-    if(!response.ok)continue;
-    const data=await response.json().catch(()=>({}));
-    for(const item of Array.isArray(data.items)?data.items:[])out.push({title:plainText(item.title,120),url:safeHttpsUrl(item.originallink||item.link),snippet:plainText(item.description),source:label,date:isoDate(item.pubDate)});
-  }
-  return out;
-}
 export function parseNewsRss(xml){
   const items=[];
   for(const block of String(xml||'').match(/<item>[\s\S]*?<\/item>/g)||[]){
@@ -69,6 +57,17 @@ async function bingNews(query,fetchImpl){
   if(!response.ok)throw new Error('http_'+response.status);
   return parseNewsRss(await response.text()).map(item=>({...item,url:bingTarget(item.url),source:item.source==='Google 뉴스'?'Bing 뉴스':item.source})).filter(item=>item.url).slice(0,COMMONS_WEB_LIMITS.perSource);
 }
+// GDELT DOC API: free, keyless worldwide news index; Korean-language articles from the last 7 days.
+async function gdeltNews(query,fetchImpl){
+  const q=encodeURIComponent(query+' sourcelang:korean');
+  const response=await fetchWithTimeout(fetchImpl,`https://api.gdeltproject.org/api/v2/doc/doc?query=${q}&mode=artlist&format=json&sort=datedesc&timespan=7d&maxrecords=${COMMONS_WEB_LIMITS.perSource}`,{headers:{accept:'application/json'}});
+  if(!response.ok)throw new Error('http_'+response.status);
+  const data=await response.json().catch(()=>({}));
+  return(Array.isArray(data.articles)?data.articles:[]).map(item=>{
+    const seen=String(item.seendate||'').match(/^(\d{4})(\d{2})(\d{2})/);
+    return{title:plainText(item.title,140),url:safeHttpsUrl(item.url),snippet:'',source:plainText(item.domain,40)||'GDELT 뉴스',date:seen?`${seen[1]}-${seen[2]}-${seen[3]}`:''};
+  }).filter(item=>item.url&&item.title);
+}
 // Bing wraps article links in a redirect; keep the real https article address when it is present.
 export function bingTarget(value){
   try{const url=new URL(value);const target=url.searchParams.get('url');return target?safeHttpsUrl(target):safeHttpsUrl(value)}catch{return''}
@@ -87,11 +86,11 @@ function sourceStatus(result){
   return/^http_\d{3}$/.test(message)||message==='timeout'?message:'error';
 }
 async function runSources(query,env,fetchImpl){
-  const names=['naver','google','bing','wiki'];
-  const settled=await Promise.allSettled([naverSearch(query,env,fetchImpl),googleNews(query,fetchImpl),bingNews(query,fetchImpl),
+  const names=['google','bing','gdelt','wiki'];
+  const settled=await Promise.allSettled([googleNews(query,fetchImpl),bingNews(query,fetchImpl),gdeltNews(query,fetchImpl),
     wikipedia(commonsWebKeywords(query).slice(0,2).join(' ')||query,fetchImpl)]);
   const status={};
-  settled.forEach((result,i)=>{status[names[i]]=names[i]==='naver'&&!String(env?.NAVER_SEARCH_CLIENT_ID||'').trim()?'not_configured':sourceStatus(result)});
+  settled.forEach((result,i)=>{status[names[i]]=sourceStatus(result)});
   return{settled,status};
 }
 function collect(settled,seen,sources){
@@ -106,14 +105,25 @@ function collect(settled,seen,sources){
     }
   }
 }
-export async function searchCommonsWeb(text,env={},fetchImpl=globalThis.fetch){
+export async function searchCommonsWeb(text,env={},fetchImpl=globalThis.fetch,clock=()=>Date.now()){
+  // The whole search shares one time budget so slow feeds can never delay the AI answer for long.
+  const started=clock();
+  let timer;
+  const budget=new Promise(resolve=>{timer=setTimeout(()=>resolve('timeout'),COMMONS_WEB_LIMITS.budgetMs)});
+  try{
+    const result=await Promise.race([searchWithin(text,env,fetchImpl,clock,started),budget]);
+    if(result==='timeout')return Object.freeze({query:commonsWebQuery(text),sources:Object.freeze([]),status:Object.freeze({budget:'timeout'})});
+    return result;
+  }finally{clearTimeout(timer)}
+}
+async function searchWithin(text,env,fetchImpl,clock,started){
   const query=commonsWebQuery(text);
   if(query.length<2)return Object.freeze({query,sources:Object.freeze([]),status:Object.freeze({})});
   const seen=new Set(),sources=[];
   let {settled,status}=await runSources(query,env,fetchImpl);
   collect(settled,seen,sources);
   const words=commonsWebKeywords(query);
-  if(!sources.length&&words.length>1){
+  if(!sources.length&&words.length>1&&clock()-started<COMMONS_WEB_LIMITS.retryBeforeMs){
     // Too many words can starve every feed; retry once with the leading topic words only.
     const narrow=words.slice(0,2).join(' ');
     ({settled,status}=await runSources(narrow,env,fetchImpl));

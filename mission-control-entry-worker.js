@@ -7,6 +7,7 @@ import { handleEkodiV8CommandControl } from './ai-command-control.js';
 import { acceptGitHubWebhook, drainGitHubObservations } from './github-operations-webhook.js';
 import { runEkodiPulseSchedule } from './ekodi-pulse-runtime.js';
 import { handleUserAiControl } from './user-ai-control.js';
+import { handleSiteAiDesk } from './site-ai-desk.js';
 import { applyUserAiPlanOverrides, handleUserAiAdminControl } from './user-ai-admin-control.js';
 import { AI_ACCESS_POLICY } from './ai-access-orchestration.js';
 import { PERSONAL_AI_PROVIDER_REGISTRY } from './personal-ai-provider-registry.js';
@@ -155,6 +156,8 @@ async function proxyPersonalFinanceAdminControl(request, env) {
 
 // EKODI-OPERATOR-NOTIFY-001: 내부 Worker 전용 운영자 알림 RPC(named entrypoint, 공개 경로 없음).
 export { OperatorNotifier } from './operator-notify.js';
+import { sendOperatorNotice } from './operator-notify.js';
+import { runHomepageFollowupAlerts } from './homepage-followup-alert.js';
 import { runMailPushWatch } from './mail-push-watch.js';
 
 export default {
@@ -272,6 +275,15 @@ export default {
         if (response) return userAiResponse(response);
       }
       catch (error) { console.error('User AI control error', error); return errorResponse('개인 AI 연결 처리 중 오류가 발생했습니다.', 'USER_AI_CONTROL_ERROR'); }
+    }
+
+    if (path === '/api/site-ai' || path.startsWith('/api/site-ai/')) {
+      try {
+        const runtimeEnv = await applyUserAiPlanOverrides(env);
+        const response = await handleSiteAiDesk(request, runtimeEnv);
+        if (response) return applyApiSecurityHeaders(response);
+      }
+      catch (error) { console.error('Site AI desk error', error); return errorResponse('사이트 AI 처리 중 오류가 발생했습니다.', 'SITE_AI_DESK_ERROR'); }
     }
 
     if (path.startsWith('/api/learning/')) {
@@ -470,6 +482,15 @@ export default {
     });
     if(ctx?.waitUntil)ctx.waitUntil(notificationHealthAudit);
     else await notificationHealthAudit;
+
+    // SEARCH-EXPOSURE-FIX-20261128 item 4: 홈페이지 신청 후속 기한 경과 → 최고관리자 휴대폰 알림(시간당 1회 점검, 단계별 1회 알림).
+    const followupTick = new Date(Number(controller?.scheduledTime || Date.now()));
+    if (followupTick.getUTCMinutes() < 10) {
+      const followup = runHomepageFollowupAlerts(env, { now: followupTick.getTime(), notify: sendOperatorNotice })
+        .then(r => { if (r?.alerted || r?.ok === false) console.log('homepage followup alerts', JSON.stringify(r)); })
+        .catch(error => console.error('homepage followup alerts failed', error?.message));
+      if (ctx?.waitUntil) ctx.waitUntil(followup); else await followup;
+    }
 
     const customerSchedule = typeof customerEntryWorker.scheduled === 'function'
       ? await customerEntryWorker.scheduled(controller, env, ctx)

@@ -67,6 +67,6 @@ test('restricted crawlers can retrieve only the public health exception while re
   for (const crawler of [...DISCOVERY_CRAWLER_POLICY.training, ...DISCOVERY_CRAWLER_POLICY.agent]) {
     assert.ok(robots.includes(`User-agent: ${crawler}\nAllow: ${OPS_HEALTH_PATH}\nDisallow: /`));
   }
-  assert.ok(robots.includes(`User-agent: ChatGPT-User\nAllow: ${OPS_HEALTH_PATH}\nDisallow: /`));
+  assert.ok(robots.includes('User-agent: ChatGPT-User\nAllow: /\n'));
   assert.equal(OPS_HEALTH_PATH, '/ops/health.json');
 });

@@ -1,4 +1,5 @@
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
+import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const CENTRAL_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -12,6 +13,7 @@ export function churchOfficialCategoryRequiresManager(siteId,categoryId){
   return siteId==='ekodichurch'&&['notice','schedule'].includes(safeCategoryId(categoryId));
 }
 const MISSION_OFFICIAL_CATEGORIES=Object.freeze(['mission-notice','mission-schedule']);
+const ALL_OFFICIAL_CATEGORY_IDS=new Set(['mission-notice','mission-schedule','notice','schedule']);
 const isMissionOfficialCategory=(instance,categoryId)=>instance.site_id==='ekodimission'&&MISSION_OFFICIAL_CATEGORIES.includes(categoryId);
 const isChurchOfficialCategory=(instance,categoryId)=>churchOfficialCategoryRequiresManager(instance.site_id,categoryId);
 const isPublicOfficialCategory=(instance,categoryId)=>isMissionOfficialCategory(instance,categoryId)||isChurchOfficialCategory(instance,categoryId);
@@ -50,9 +52,11 @@ export function resolveSiteBoardRoute(input){
   if(host==='ekodi.kr'||host===INTERNAL_BOARD_SERVICE_HOST){
     const match=url.pathname.match(/^\/([a-z0-9-]+)\/board(?:\/(.*))?\/?$/i);
     if(match){
-      const siteId=safeSiteId(match[1]);
+      const publicSlug=safeSiteId(match[1]);
+      // The short Mission URL must resolve the existing board, not create a new tenant.
+      const siteId=publicSlug==='mission'?'ekodimission':publicSlug;
       const rest=match[2]?'/'+match[2]:'/';
-      return Object.freeze({siteId,tenantSlug:tenantSlugFor(siteId),basePath:`/${siteId}/board`,subPath:rest});
+      return Object.freeze({siteId,tenantSlug:tenantSlugFor(siteId),basePath:`/${publicSlug}/board`,subPath:rest});
     }
   }
   return null;
@@ -223,8 +227,12 @@ async function ensureInstance(env,route){
 }
 
 // The independent board accepts an EKODI administrator only after the internal
-// CONTROL_API validates the real bearer session. A claimed email, header or
-// platform role never grants board-local owner/admin/moderator permissions.
+// CONTROL_API validates the real bearer session. A claimed email or header never
+// grants permissions. Exception (owner decision 2026-11-29): the platform
+// super administrators hold every permission on every site board. Their status
+// is proven server-side only — a verified CONTROL_API super_admin session, or a
+// verified (email-confirmed) EKODI login whose email is an active super_admin
+// in both admins and admin_google_accounts (same rule as seonammedi admin).
 async function verifiedAdminPrincipal(request,env){
   if(!env?.CONTROL_API?.fetch)return null;
   const authorization=String(request.headers.get('authorization')||'');
@@ -242,7 +250,16 @@ async function verifiedAdminPrincipal(request,env){
   const email=lower(session.email);
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return null;
   const personId='admin:'+email;
-  return Object.freeze({id:personId,email,subject:{key:personId}});
+  return Object.freeze({id:personId,email,subject:{key:personId},platformRole:lower(session.role)});
+}
+
+const PLATFORM_SUPER_ADMIN_SQL="SELECT a.role FROM admins a JOIN admin_google_accounts g ON lower(trim(g.email))=lower(trim(a.email)) WHERE lower(trim(a.email))=? AND a.role='super_admin' AND g.role='super_admin' AND g.status='active' LIMIT 1";
+async function isPlatformSuperAdmin(env,principal){
+  if(principal?.platformRole==='super_admin')return true;
+  const email=lower(principal?.email);
+  if(!email||!env?.DB?.prepare)return false;
+  const row=await env.DB.prepare(PLATFORM_SUPER_ADMIN_SQL).bind(email).first().catch(()=>null);
+  return lower(row?.role)==='super_admin';
 }
 
 async function actor(request,env,instance){
@@ -254,6 +271,9 @@ async function actor(request,env,instance){
   const membership=await env.DB.prepare(`SELECT role,status FROM ekodi_board_memberships
     WHERE board_id=? AND person_id=? LIMIT 1`).bind(instance.board_id,personId).first().catch(()=>null);
   const boardMember=membership?.status==='active';
+  if(await isPlatformSuperAdmin(env,principal)){
+    return Object.freeze({authenticated:true,personId,email,role:'owner',boardMember:true,manage:true,platformSuperAdmin:true});
+  }
   const role=boardMember?(lower(membership.role)||'member'):'member';
   const manage=boardMember&&BOARD_MANAGE_ROLES.has(role);
   return Object.freeze({authenticated:true,personId,email,role,boardMember,manage});
@@ -304,6 +324,9 @@ const boardJson=(instance,data,status=200)=>json(data,status,{'x-ekodi-board-id'
 async function parseBody(request){try{return await request.json()}catch{return null}}
 
 async function listPosts(env,instance,categoryId=''){
+  // An official category from another tenant must never fall back to that
+  // board's unrelated public posts, even after this board acquires news.
+  if(ALL_OFFICIAL_CATEGORY_IDS.has(categoryId)&&!isPublicOfficialCategory(instance,categoryId))return [];
   const selected=isPublicOfficialCategory(instance,categoryId)?categoryId:'';
   const rows=selected
     ?await env.DB.prepare(`SELECT p.id,p.title,p.body,p.created_at,p.updated_at,pc.category_id
@@ -327,14 +350,46 @@ async function readPost(env,instance,id){
 }
 
 function htmlEscape(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
-function page(route,posts,categoryId=''){
-  const items=posts.length?posts.map(post=>`<article><a href="${route.basePath}/post/${post.id}"><h2>${htmlEscape(post.title)}</h2></a><p>${htmlEscape(post.body).slice(0,220)}</p><time>${htmlEscape(post.createdAt)}</time></article>`).join(''):'<p class="empty">등록된 글이 없습니다.</p>';
-  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${['mission-notice','notice'].includes(categoryId)?'공지사항':['mission-schedule','schedule'].includes(categoryId)?'주요일정':'게시판'}</title><style>body{margin:0;background:#fff;color:#111;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}main{width:min(920px,calc(100% - 28px));margin:0 auto;padding:18px 0}header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:12px 0}h1{font-size:22px;margin:0}article{padding:15px 0;border-bottom:1px solid #e6e6e6}h2{font-size:18px;margin:0 0 7px}a{color:#111;text-decoration:none}p{white-space:pre-wrap;line-height:1.5;margin:0 0 7px}time{font-size:12px;color:#666}.empty{padding:30px 0}</style></head><body><main><header><h1>${['mission-notice','notice'].includes(categoryId)?'공지사항':['mission-schedule','schedule'].includes(categoryId)?'주요일정':'게시판'}</h1>${categoryId?`<p><a href="${route.siteId==='ekodichurch'?'/ekodichurch':'/ekodimission'}">${route.siteId==='ekodichurch'?'에코디교회':'에코디선교회'} 홈으로</a></p>`:''}</header>${items}</main></body></html>`,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-ekodi-board-id':boardId(route.siteId),'x-ekodi-board-independent':'true'}});
+
+/**
+ * Church/Mission independent board routes keep their own CRUD and tenant
+ * isolation, while sharing the public site's identity, navigation and footer.
+ * No redirects or data migrations are needed.
+ */
+export function boardIdentityShell(route,html){
+  if(!['ekodichurch','ekodimission'].includes(route?.siteId))return html;
+  const church=route.siteId==='ekodichurch';
+  const root=church?'/ekodichurch/':'/ekodimission';
+  const head=church
+    ? '<link rel="stylesheet" href="/ekodichurch/styles.css"><link rel="stylesheet" href="/ekodichurch/church-refresh.css"><link rel="stylesheet" href="/ekodichurch/responsive.css"><link rel="stylesheet" href="/ekodichurch/church-footer.css"><link rel="stylesheet" href="/ekodichurch/church-account-header.css"><link rel="stylesheet" href="/ekodichurch/church-public-updates.css">'
+    : '<link rel="stylesheet" href="/ekodimission/assets/site.css"><link rel="stylesheet" href="/ekodimission/assets/shell.css">';
+  const header=church
+    ? '<header class="site-header" id="top"><a class="brand" href="/ekodichurch/" aria-label="에코디교회 홈"><span class="brand-mark" aria-hidden="true">E</span><span><strong>에코디교회</strong><small>EKODI CHURCH</small></span></a><button class="menu-button" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="메뉴 열기"><span></span><span></span></button><nav id="main-nav" aria-label="주요 메뉴"><a href="/ekodichurch/devotion/">매일묵상</a><a href="/ekodichurch/#worship">예배·방송</a><a href="/ekodichurch/notices/">공지사항</a><a href="/ekodichurch/schedule/">주요일정</a><a href="/ekodichurch/#together">함께하기</a><a href="/qtin/church">큐티인 신청</a></nav></header>'
+    : '<header class="mission-site-header" id="top"><a class="mission-brand" href="/ekodimission"><span class="mission-brand-mark" aria-hidden="true">E</span><span><strong>에코디선교회</strong><small>EKODI MISSION</small></span></a><nav data-mission-nav aria-label="주요 메뉴"><a href="/ekodimission">홈</a><a href="/ekodimission#notices">공지</a><a href="/ekodimission#schedule">일정</a><a href="/ekodimission/activities">활동</a></nav></header>';
+  const footer=church
+    ? '<footer class="site-footer church-footer" data-ekodi-service-footer><div class="church-footer-inner"><strong class="church-footer-brand">EKODI CHURCH</strong><div class="church-footer-info" aria-label="에코디교회 운영 정보"><span class="church-footer-identity">에코디교회 정찬균</span><span>전남 무안군 청계면 백련동1길 17-4, 1층</span><span>고유번호 307-82-82097</span><a href="mailto:ekodichurch@gmail.com">ekodichurch@gmail.com</a></div><nav class="church-footer-legal" aria-label="법적 고지"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="mailto:ekodibiz@gmail.com">문의</a></nav><div class="church-footer-bottom"><span>© 2026 EKODI CHURCH</span><a href="#top">맨 위로 ↑</a></div></div></footer>'
+    : '<footer class="site-footer" data-ekodi-service-footer><div><strong>에코디선교회</strong><p>말씀대로 살아내고, 곁을 내어주며, 사람과 공동체를 살려내는 선교.</p></div><p class="footnote">EKODI MISSION · ekodi.kr/ekodimission</p></footer>';
+  const scripts=church
+    ? '<script src="/ekodichurch/devotion/devotion-page.js" defer></script><script src="/ekodichurch/church-shell.js?v=20261122" defer></script><script src="/ekodichurch/church-account-header.js" defer></script>'
+    : '<script src="/ekodimission/assets/shell.js" defer></script>';
+  const styles='<style>body.ekodi-board-shell{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#f8f7f1;color:#173b2c}main.ekodi-board-content{box-sizing:border-box;flex:1 0 auto;width:min(920px,calc(100% - 32px));margin:0 auto;padding:clamp(24px,4vw,48px) 0 80px}main.ekodi-board-content .ekodi-board-heading{padding-bottom:16px;border-bottom:1px solid #d9e1d7;margin-bottom:14px}main.ekodi-board-content h1{font-size:clamp(24px,4vw,34px);line-height:1.25;color:#183f30;margin:0 0 9px}main.ekodi-board-content article{padding:18px 4px;border-bottom:1px solid #e0e8df}main.ekodi-board-content article h2{font-size:clamp(16px,2.5vw,19px);margin:0 0 7px;overflow-wrap:anywhere}main.ekodi-board-content a{color:#1e5840}main.ekodi-board-content p{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.7}main.ekodi-board-content time{display:block;font-size:12px;color:#64776c}main.ekodi-board-content .empty{padding:24px 0;color:#68756b}body.ekodi-board-shell .site-footer{flex-shrink:0}body.ekodi-board-shell .site-header{z-index:60}body.ekodi-board-shell .mission-site-header{position:sticky;top:0;z-index:60}body.ekodi-board-shell main .ekodi-board-heading>a{font-size:13px}main.ekodi-board-content article>p:empty{display:none}@media(max-width:480px){main.ekodi-board-content{width:calc(100% - 24px);padding:22px 0 48px}}</style>';
+  // Keep the existing board data/read APIs; only augment the rendered HTML.
+  const content=String(html).replace('<main><header>','<main class="ekodi-board-content"><div class="ekodi-board-heading">')
+    .replace('</header>','</div>').replace('<main>','<main class="ekodi-board-content">');
+  return content.replace('</head>',head+styles+'</head>')
+    .replace('<body>','<body class="ekodi-board-shell" data-ekodi-footer-mode="service">'+header)
+    .replace('</body>',footer+scripts+'</body>');
 }
-function postPage(route,post){
+
+export function page(route,posts,categoryId=''){
+  const official=['notice','schedule','mission-notice','mission-schedule'].includes(categoryId);
+  const items=posts.length?posts.map(post=>`<article><a href="${route.basePath}/post/${post.id}"><h2>${htmlEscape(post.title)}</h2></a>${official?'':`<p>${htmlEscape(post.body).slice(0,220)}</p>`}<time>${htmlEscape(String(post.createdAt||'').slice(0,10))}</time></article>`).join(''):'<p class="empty">등록된 글이 없습니다.</p>';
+  return new Response(boardIdentityShell(route,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${['mission-notice','notice'].includes(categoryId)?'공지사항':['mission-schedule','schedule'].includes(categoryId)?'주요일정':'게시판'}</title><style>body{margin:0;background:#fff;color:#111;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}main{width:min(920px,calc(100% - 28px));margin:0 auto;padding:18px 0}header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:12px 0}h1{font-size:22px;margin:0}article{padding:15px 0;border-bottom:1px solid #e6e6e6}h2{font-size:18px;margin:0 0 7px}a{color:#111;text-decoration:none}p{white-space:pre-wrap;line-height:1.5;margin:0 0 7px}time{font-size:12px;color:#666}.empty{padding:30px 0}</style></head><body><main><header><h1>${['mission-notice','notice'].includes(categoryId)?'공지사항':['mission-schedule','schedule'].includes(categoryId)?'주요일정':'게시판'}</h1>${categoryId?`<p><a href="${route.siteId==='ekodichurch'?'/ekodichurch':'/ekodimission'}">${route.siteId==='ekodichurch'?'에코디교회':'에코디선교회'} 홈으로</a></p>`:''}</header>${items}</main></body></html>`),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-ekodi-board-id':boardId(route.siteId),'x-ekodi-board-independent':'true'}});
+}
+export function postPage(route,post){
   if(!post)return new Response('Not Found',{status:404});
   const comments=post.comments.map(c=>`<li>${htmlEscape(c.body)} <small>${htmlEscape(c.createdAt)}</small></li>`).join('');
-  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(post.title)}</title></head><body><main><p><a href="${route.basePath}">← 게시판</a></p><h1>${htmlEscape(post.title)}</h1><p style="white-space:pre-wrap">${htmlEscape(post.body)}</p><hr><ul>${comments}</ul></main></body></html>`,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-ekodi-board-id':boardId(route.siteId),'x-ekodi-board-independent':'true'}});
+  return new Response(boardIdentityShell(route,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(post.title)}</title></head><body><main><p><a href="${route.basePath}">← 게시판</a></p><h1>${htmlEscape(post.title)}</h1><p style="white-space:pre-wrap">${htmlEscape(post.body)}</p><hr><ul>${comments}</ul></main></body></html>`),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-ekodi-board-id':boardId(route.siteId),'x-ekodi-board-independent':'true'}});
 }
 
 
@@ -359,6 +414,7 @@ function missionSaturdayFollowing(date,weeks){
 export function missionSaturdayLastPast(nextSaturday){
   return missionSaturdayFollowing(nextSaturday,-1);
 }
+export const MISSION_COAL_SATURDAY=Object.freeze({date:'2026-12-05',time:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달'});
 async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
   // A single, idempotent D1 statement registers every Saturday since 2024-02-03.
   // INSERT OR IGNORE preserves operator changes (cancelled/rescheduled) and prior replies.
@@ -382,6 +438,15 @@ async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
       AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
       AND status='scheduled'`)
     .bind(boardId).run();
+  // 2026-12-05 is a one-day joint Saturday: the 12th coal-delivery volunteer
+  // service: gather 09:20 at EKODI Church, move to Mokpo for the 10:00 delivery,
+  // then shared meal and devotion meeting. Only an
+  // untouched default row is converted, so operator edits are never overwritten.
+  await env.DB.prepare(`UPDATE ekodi_mission_saturday_events SET starts_at='09:20',venue=?,title=?
+    WHERE board_id=? AND meeting_date='2026-12-05' AND starts_at='11:00'
+      AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
+      AND status='scheduled'`)
+    .bind(MISSION_COAL_SATURDAY.venue,MISSION_COAL_SATURDAY.title,boardId).run();
   // Roll back the earlier mistaken weekly-17:00 auto-conversion, bounded to
   // upcoming scheduled rows with the unchanged default event metadata.
   // Explicitly customized venue, title, time and cancelled/history stay intact.
@@ -568,6 +633,20 @@ export function churchSundayWorshipEvents(today=missionKstToday(),config=CHURCH_
       url:'/ekodichurch/#worship',kind:'recurring-worship'};
   });
 }
+// 에코디 심야기도회: 매주 일~목 23:30, 에코디교회 및 온라인(교회·선교회 홈페이지 라이브). 다가오는 7일분을 공개 주요일정에 표시.
+export const CHURCH_MIDNIGHT_PRAYER=Object.freeze({title:'에코디 심야기도회',time:'23:30',
+  venue:'에코디교회 · 온라인(교회·선교회 홈페이지 라이브)',days:Object.freeze([0,1,2,3,4]),horizonDays:7});
+export function churchMidnightPrayerEvents(today=missionKstToday(),config=CHURCH_MIDNIGHT_PRAYER){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(today)))return [];
+  const out=[];
+  for(let i=0;i<config.horizonDays;i++){
+    const day=new Date(today+'T00:00:00Z');day.setUTCDate(day.getUTCDate()+i);
+    if(!config.days.includes(day.getUTCDay()))continue;
+    out.push({id:0,source:'ekodichurch',sourceLabel:'에코디교회',date:day.toISOString().slice(0,10),time:config.time,
+      venue:config.venue,title:config.title,url:'/live/church/',kind:'recurring-prayer'});
+  }
+  return out;
+}
 // 관리자 '일정'(church.events)에 등록된 공개 가능 일정. 실패해도 주요일정 화면은 계속 보여준다.
 export function churchAdminEventItems(rows){
   if(!Array.isArray(rows))return [];
@@ -610,15 +689,53 @@ async function readSharedPublicSchedules(env,instance){
       title:String(event.title||'토요 성경토론과 식사'),
       url:'/ekodimission?meeting='+encodeURIComponent(date)+'#saturday',kind:'recurring-meeting'});
   }
-  for(const event of [...await readChurchAdminEvents(),...churchKeyEvents(today)]){
+  const [churchAdminEvents,christmasEvents]=await Promise.all([readChurchAdminEvents(),readChristmasPublicSchedules(today)]);
+  for(const event of [...churchAdminEvents,...churchKeyEvents(today)]){
     if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&item.title===event.title))items.push(event);
   }
   for(const event of churchSundayWorshipEvents(today)){
     if(items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&item.kind==='official-post'&&/주일/.test(item.title)))continue;
     items.push(event);
   }
-  items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source));
-  return boardJson(instance,{ok:true,mode:'published-read-only',items:items.slice(0,30)});
+  for(const event of churchMidnightPrayerEvents(today)){
+    if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&/심야기도/.test(item.title)))items.push(event);
+  }
+  const bySchedule=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source);
+  items.sort(bySchedule);
+  // Preserve the established ordinary schedule window, and do not truncate any
+  // of the 16 published Christmas sessions simply because that window is full.
+  const ordinary=items.filter(item=>!christmasEvents.some(event=>event.source===item.source&&event.date===item.date&&event.time===item.time&&event.title===item.title)).slice(0,30);
+  return boardJson(instance,{ok:true,mode:'published-read-only',items:[...ordinary,...christmasEvents].sort(bySchedule)});
+}
+// Christmas uses the same tenant-owned published activity catalog as its detail page.
+// The existing Church calendar accepts the historical Mission path prefix only.
+// That compatibility path is served directly by the Mission worker, not redirected.
+export function christmasPublicScheduleItems(catalog,today){
+  if(catalog?.ok!==true||!Array.isArray(catalog.activities))return [];
+  const seen=new Set(),items=[];
+  for(const row of catalog.activities){
+    const key=String(row?.activity_key||'');
+    if(!/^(?:261225-christmas-(?:worship|open-table)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(key)||seen.has(key))continue;
+    const dt=new Date(row.starts_at);
+    if(!Number.isFinite(dt.getTime()))continue;
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(dt).map(p=>[p.type,p.value]));
+    const date=parts.year+'-'+parts.month+'-'+parts.day,time=parts.hour+':'+parts.minute;
+    const title=clean(row.title,200),venue=clean(row.venue,200);
+    if(date<today||!title||!venue)continue;
+    seen.add(key);
+    items.push({id:key,source:'ekodimission',sourceLabel:'에코디선교회',date,time,venue,title,
+      url:'/ekodimission/christmas/2026',kind:'christmas-activity'});
+  }
+  return items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+}
+async function readChristmasPublicSchedules(today){
+  try{
+    const r=await fetch(CENTRAL_SUPABASE_URL+'/rest/v1/rpc/mission_christmas_2026_public_catalog',{
+      method:'POST',headers:{apikey:CENTRAL_PUBLISHABLE_KEY,authorization:'Bearer '+CENTRAL_PUBLISHABLE_KEY,'content-type':'application/json'},
+      body:'{}',cache:'no-store',signal:AbortSignal.timeout(4000)
+    });
+    return r.ok?christmasPublicScheduleItems(await r.json().catch(()=>null),today):[];
+  }catch{return [];}
 }
 // Return only anonymous aggregates; never expose private RSVP rows, names or member identities.
 // A date-specific override has priority over an ongoing recurring setting and public reply.
@@ -812,6 +929,23 @@ export async function handleSiteBoardRequest(request,env){
     return boardJson(instance,{ok:true});
   }
 
+  // The Church's reviewed, dated Sunday public-news source is an internal publisher:
+  // first-party GET refreshes only the Church notice category, idempotently, with
+  // an audit-friendly system identity. HTTP write authorization is unchanged.
+  const requestedOfficialCategory=method==='GET'&&(sub==='/'||sub==='/api/posts')
+    ?safeCategoryId(new URL(request.url).searchParams.get('category')):'';
+  // Explicit foreign official categories must never expose another tenant's notices:
+  // /ekodichurch/board/api/posts?category=mission-notice is an empty scoped result.
+  if(requestedOfficialCategory&&ALL_OFFICIAL_CATEGORY_IDS.has(requestedOfficialCategory)&&
+     !isPublicOfficialCategory(instance,requestedOfficialCategory)){
+    return sub==='/api/posts'
+      ?boardJson(instance,{boardId:instance.board_id,categoryId:null,items:[]})
+      :page(route,[],'');
+  }
+  if(method==='GET'&&route.siteId==='ekodichurch'&&(sub==='/'||sub==='/api/posts')&&
+     (!requestedOfficialCategory||requestedOfficialCategory==='notice')){
+    await syncApprovedChurchWeeklyNotices(env,instance);
+  }
   if(method==='GET'&&sub==='/'){
     const categoryId=safeCategoryId(new URL(request.url).searchParams.get('category'));
     const selected=isPublicOfficialCategory(instance,categoryId)?categoryId:'';

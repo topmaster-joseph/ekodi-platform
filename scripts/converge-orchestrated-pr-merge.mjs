@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { safeGitHubHttpDiagnostic } from './github-http-diagnostic.mjs';
 const repo=String(process.env.GITHUB_REPOSITORY||'').trim();
 const token=String(process.env.GH_TOKEN||'').trim();
+// EKODI-RELEASE-WORKFLOWS-TOKEN-002 (owner approval 2026-11-22): GITHUB_TOKEN can never merge a
+// change to .github/workflows (HTTP 403 "Resource not accessible by integration"). Only then is the
+// exact-SHA merge retried once with the owner-issued, repo-scoped workflows token. Every other
+// call — and every ordinary merge — keeps using GITHUB_TOKEN.
+const workflowsToken=String(process.env.GH_WORKFLOWS_TOKEN||'').trim();
+function integrationScopeRefusal(response,data){return response?.status===403&&/Resource not accessible by integration/i.test(String(data?.message||''));}
 // Post-merge reconcile (RECOVERY-POST-MERGE-LANES-001): dispatched on main by the release
 // provenance recovery after an immediate merge, naming the merged orchestrator branch.
 const reconcileBranch=String(process.env.POST_MERGE_RECONCILE_BRANCH||'').trim();
@@ -27,7 +33,9 @@ async function api(path,init={}){
       return {r:{ok:true,status:204,headers:new Headers()},data:{}};
     }
   }
-  const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
+  const {token:overrideToken,...rest}=init;
+  init=rest;
+  const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
   const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={raw:text}};
   if(!r.ok && [401,403,429].includes(r.status)) console.error(safeGitHubHttpDiagnostic({status:r.status,headers:r.headers,data}));
   return {r,data};
@@ -258,6 +266,7 @@ const controlApiTouched=changedFiles.some(file=>
   // An API-only notification update must not silently ship just the static page.
   'notification-control.js',
   'notification-webpush.js',
+  'operator-notify.js',
   // Search Visibility evidence D1 API is part of Control API deployment ownership.
   'search-visibility-control.js',
   // JOURNAL-EDITOR-ALERTS-20261113: 저널 편집부 알림 API(최고관리자 전용)는 Control API에 묶인다.
@@ -361,6 +370,8 @@ const qtinOrderTouched=changedFiles.some(file=>[
   'migrations/0202_qtin_buyer_accounts.sql',
   'migrations/0203_qtin_product_intros.sql',
   'migrations/0204_qtin_order_delivery.sql',
+  'migrations/0205_qtin_operator_notice_outbox.sql',
+  'migrations/202611240210_qtin_order_approval.sql',
   'wrangler.qtin-order.toml',
   'wrangler.qtin-order.staging.toml',
   '.github/workflows/deploy-qtin-order.yml',
@@ -391,6 +402,12 @@ const booksTouched=changedFiles.some(file=>
 // PUBLISHING-HUMAN-PROD-001: Explicit server-authorized Supabase private schema
 // and existing Creator AI source lanes. GITHUB_TOKEN merges suppress main push.
 // TENANT-SERVICE-SCHEMA-RELEASE-001: protected promotion is separate from Site Core.
+// EKODI Print intake private data must be promoted independently of static UI.
+const printIntakeSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261201124000_print_order_intake.sql'||
+  file==='.github/workflows/deploy-print-intake-schema.yml'||
+  file.startsWith('scripts/sql/print-intake-')
+);
 const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261102162000_tenant_site_service_catalog.sql'||
   file==='supabase/migrations/20261103004500_tenant_ai_tool_selection.sql'||
@@ -449,9 +466,17 @@ const shellRuntimeTouched=changedFiles.some(file=>
    'scripts/converge-orchestrated-pr-merge.mjs'].includes(file)
 );
 const sharedSiteTouched=changedFiles.some(file=>
+  // Office is built into the existing Shared Site Core dist; token-mediated merges
+  // do not emit normal main push events. Dispatch only its guarded release owner.
+  file.startsWith('office-prototype/')||
   // /notifications/ is included in Shared Site dist. A static-only change must
   // trigger its receipt-bound release even if the Control API was already deployed.
   file.startsWith('notifications/')||
+  // Mail Admin is compiled into Shared Site Core; token merges require guarded release.
+  file==='mail-admin-page.js'||
+  // Print Studio is compiled into Site Core. A GITHUB_TOKEN merge skips push;
+  // explicitly dispatch the protected Shared Site release for source-only edits.
+  file.startsWith('print-studio/')||
   // AI Ops source and its shared readable-command stylesheet ship in Site Core.
   // A token-mediated protected merge does not trigger main push workflows.
   // Dispatch only the existing receipt-bound Site Core lane for these UI assets.
@@ -467,6 +492,8 @@ const sharedSiteTouched=changedFiles.some(file=>
   ['social-admin.js','social-admin.css','social-account-admin.js','social-account-admin.css','admin-service-catalog.js'].includes(file)||
   // CGMA workspace pages compiled into Site Core (/cgma/ai-education/, /cgma/motor-festival-2026/).
   ['cgma-ai-education-route.js','cgma-motor-festival-route.js','cgma-edoc-sign-route.js','cgma-edoc-admin.js','cgma-edoc-admin.css'].includes(file)||
+  // ekodi.kr/factchat (admin FactChat portal) ships inside the platform router entry worker.
+  file==='factchat-portal-route.js'||
   (file.startsWith('prototypes/cgma-')&&/\.(html|js)$/.test(file))||
   // cgmurrc booth member/admin pages are compiled into Site Core by scripts/build.mjs.
   (file.startsWith('prototypes/cgmurrc-')&&/\.(html|js)$/.test(file))||
@@ -690,6 +717,22 @@ async function dispatchBundleGraphLanes(){
   if(notDispatched.length)console.log(JSON.stringify({ok:true,action:'bundle-graph-not-dispatched',workers:notDispatched.map(({name,config,excluded,touched})=>({name,config,excluded:excluded||'no lane registered',touched})),pr:pr.number,taskId}));
 }
 async function dispatchPostMergeDeploys(){
+  if(printIntakeSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('print-schema-release: protected merge required');
+    const sha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/i.test(sha))fail('print-schema-release: missing exact protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||mainHead.data?.object?.sha!==sha)fail('print-schema-release: main advanced; reauthorize source exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-print-intake-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{
+        release_branch_ref:branch,release_task_id:taskId,expected_main_sha:sha
+      }})
+    });
+    if(dispatched.r.status!==204)fail('print-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-print-schema-dispatched',taskId,branch,pr:pr.number,sha}));
+  }
+
   // Never dispatch a private-schema production migration on the unmerged source SHA.
   // Verify the official merged PR and protected main are exactly the same commit.
   // If main advances before dispatch, fail closed: the production workflow will
@@ -1146,7 +1189,12 @@ for(let cycle=0;cycle<180;cycle++){
   }
 
   await retireUnapprovedReleaseRuns();
-  const merged=await api('/pulls/'+pr.number+'/merge',{method:'PUT',body:JSON.stringify({sha:headSha,merge_method:'squash',commit_title:fresh.title})});
+  const mergeBody=JSON.stringify({sha:headSha,merge_method:'squash',commit_title:fresh.title});
+  const merged=await api('/pulls/'+pr.number+'/merge',{method:'PUT',body:mergeBody}).then(first=>{
+    if(!(integrationScopeRefusal(first.r,first.data)&&workflowsToken))return first;
+    console.log(JSON.stringify({ok:true,action:'merge-retry-workflows-token',pr:pr.number,headSha}));
+    return api('/pulls/'+pr.number+'/merge',{method:'PUT',token:workflowsToken,body:mergeBody});
+  });
   if(merged.r.ok&&merged.data?.merged===true){
     await dispatchPostMergeDeploys();
     console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:merged.data.sha,taskId,branch,authority:'ekodi-orchestrator'}));

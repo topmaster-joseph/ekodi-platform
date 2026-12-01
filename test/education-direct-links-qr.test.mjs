@@ -33,7 +33,7 @@ const pages=[
  'education/index.html','education/admission/index.html','education/study/index.html',
  'education/study/academy/index.html','education/study/ai-bootcamp/index.html',
  'education/study/ai-bootcamp/studio/index.html','education/study/ai-bootcamp/documents/index.html',
- 'education/study/cold-safety-2026/index.html','education/study/mutual-growth-2026/index.html','education/study/farm-marketing/index.html',
+ 'education/study/cold-safety-2026/index.html','education/seminars/index.html','education/study/mutual-growth-2026/index.html','education/study/farm-marketing/index.html',
  'education/pizza-experience/index.html','education/factchat/index.html',
  'education/course-hub/index.html','education/course-hub/signin.html',
  'education/study/live/index.html','education/study/live/lab/index.html',

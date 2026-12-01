@@ -17,6 +17,7 @@ Discovery Projection is narrower than ordinary application access and can never 
 - `search-index`: public search indexing and snippet generation; allow on explicitly public routes.
 - `answer-retrieval`: retrieval for answer/search products; allow only against public discovery projections.
 - `training`: foundation-model training or bulk corpus collection; deny by default.
+- `userRetrieval`: an assistant reading a public page because a person asked it to (ChatGPT-User, Claude-User, Perplexity-User, DuckAssistBot, MistralAI-User); public paths only, private prefixes denied (operator approval 2026-11-29).
 - `agent`: autonomous browsing/actions; deny by default unless a separately authorized agent contract exists.
 - `unknown-scraper`: challenge or deny by default.
 
@@ -49,7 +50,7 @@ The production Cloudflare policy is guarded and continuously reconcilable from `
 
 - Search behavior remains allowed.
 - Training behavior is blocked.
-- AI assistant/agent behavior is blocked by default.
+- User-initiated AI retrieval is allowed on public paths only (robots.txt governs it; Cloudflare `ai_user` does not block it). Autonomous agent behavior is blocked by default.
 - Legacy AI crawler protection remains enabled.
 - Cloudflare-managed robots/Bot Preference Sync remain disabled because EKODI owns the generated robots policy.
 - A global verified-bot block is treated as a conflict and causes the policy enforcer to fail closed instead of falsely claiming SEO/AEO reachability.
@@ -73,5 +74,5 @@ Changes that widen discovery data, permit training crawlers, expose new public r
 5. Training and unknown scraper access are denied by default.
 6. `robots.txt` is never treated as the sole protection for private data.
 7. Public pages remain usable by people when all crawler access is disabled.
-8. Production Cloudflare search policy must remain non-blocking while training and agent policy remains blocking.
+8. Production Cloudflare search and user-initiated retrieval policy must remain non-blocking while training policy remains blocking.
 9. Cloudflare policy reconciliation must fail closed on a conflicting global verified-bot block.

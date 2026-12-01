@@ -19,11 +19,11 @@ test('draft validation: month format, day count, passage syntax, and no re-regis
   const days = Array.from({ length: 31 }, (_, i) => ({ passage: `고린도전서 15:${i + 1}`, title: `t${i}` }));
   assert.equal(validateDraft({ month: '2026-11', days: days.slice(0, 30) }).error, 'month_already_registered');
   assert.equal(validateDraft({ month: '2026-13', days }).error, 'invalid_month');
-  assert.deepEqual(validateDraft({ month: '2026-12', days: days.slice(0, 30) }), { error: 'day_count_mismatch', expected: 31, received: 30 });
+  assert.deepEqual(validateDraft({ month: '2027-01', days: days.slice(0, 30) }), { error: 'day_count_mismatch', expected: 31, received: 30 });
   const bad = days.map((d, i) => (i === 4 ? { passage: '없는책 1:1', title: '' } : d));
-  assert.deepEqual(validateDraft({ month: '2026-12', days: bad }), { error: 'invalid_passage', days: [5] });
-  const ok = validateDraft({ month: '2026-12', days, note: '<b>메모</b>' });
-  assert.equal(ok.month, '2026-12');
+  assert.deepEqual(validateDraft({ month: '2027-01', days: bad }), { error: 'invalid_passage', days: [5] });
+  const ok = validateDraft({ month: '2027-01', days, note: '<b>메모</b>' });
+  assert.equal(ok.month, '2027-01');
   assert.equal(ok.days.length, 31);
   assert.equal(ok.note, 'b메모/b');
 });

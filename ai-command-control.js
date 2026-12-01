@@ -6,6 +6,7 @@ import { isSameOriginAdminMutation, prepareAdminOrchestratorSubmission, evaluate
 import { getCoreAiGatewayStatus } from './core-ai-gateway.js';
 import { previewSiteAiMicroIntent } from './ekodi-site-ai-intent-preview.js';
 import { readSiteAiFleet } from './ekodi-site-ai-fleet-readonly.js';
+import { readSiteAiDeskOverview, setSiteAiSitePolicy } from './site-ai-desk.js';
 import siteAiCapabilityRegistry from './config/capability-registry.json' with { type: 'json' };
 import siteAiLifecycleRegistry from './config/site-lifecycle-registry.json' with { type: 'json' };
 import { adminAuthorityForRole, hasEkodiCapability } from './ekodi-authorization.js';
@@ -177,6 +178,22 @@ export async function handleEkodiV8CommandControl(request, env) {
       return json(request, env, { ok:false,code:'SITE_AI_FLEET_READ_ONLY' }, 405);
     const snapshot = await readSiteAiFleet(env, siteAiLifecycleRegistry);
     return json(request, env, { ok:true, ...snapshot });
+  }
+
+  // Central EKODI view of the Site AI Desk: per-site outcomes, escalations and
+  // the per-site pause switch. Site AIs keep running independently unless paused.
+  if (url.pathname === `${PREFIX}/site-ai/desk`) {
+    const denied = requirePlatformSuperAdmin('ai:read'); if (denied) return denied;
+    if (request.method !== 'GET') return json(request, env, { ok:false, code:'SITE_AI_DESK_READ_ONLY' }, 405);
+    return json(request, env, await readSiteAiDeskOverview(env));
+  }
+  if (url.pathname === `${PREFIX}/site-ai/desk/policy`) {
+    const denied = requirePlatformSuperAdmin('ai:operate'); if (denied) return denied;
+    if (request.method !== 'PUT') return json(request, env, { ok:false, code:'SITE_AI_POLICY_PUT_ONLY' }, 405);
+    if (!isSameOriginAdminMutation(request)) return json(request, env, { ok:false, code:'SITE_AI_POLICY_SAME_ORIGIN_REQUIRED' }, 403);
+    const input = await readJson(request);
+    const saved = await setSiteAiSitePolicy(env, input || {}, auth.session.email || 'super_admin');
+    return json(request, env, saved, saved.ok ? 200 : 400);
   }
 
   // EKODI site-AI advisory-only intent preview. This never allocates authority or tasks.
