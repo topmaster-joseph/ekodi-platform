@@ -25,12 +25,30 @@ const required=['test','EKODI AI Orchestration Gate'];
 // User-authored reconciliation touch: retrigger protected PR checks after GitHub update-branch.
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function fail(m){throw new Error('[EKODI][ORCH-AUTO-MERGE] '+m)}
+// RECONCILE-VERIFIED-SKIP-001 (2026-12-01): the recovery's own lane predicates are narrower than
+// this converger's (e.g. site-board-control.js reaches Site Core only here). Observed: release
+// orch_recovery_bbd656e4… merged immediately, both sides assumed the other dispatched Site Core,
+// and no Site Core run was ever created. A lane is skipped only when GitHub shows a run of that
+// workflow for this exact merge commit; otherwise it is dispatched (lanes are concurrency-guarded).
+async function laneAlreadyRunForMerge(workflow){
+  if(!/^[0-9a-f]{40}$/.test(headSha))return false;
+  try{
+    const r=await fetch('https://api.github.com/repos/'+repo+'/actions/workflows/'+encodeURIComponent(workflow)+'/runs?head_sha='+headSha+'&per_page=5',
+      {headers:{authorization:`Bearer ${token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}});
+    if(!r.ok)return false;
+    const data=await r.json().catch(()=>({}));
+    return Number(data?.total_count||0)>0;
+  }catch{return false}
+}
 async function api(path,init={}){
   if(postMergeReconcile&&String(init.method||'').toUpperCase()==='POST'){
     const m=String(path).match(/^\/actions\/workflows\/([^/]+)\/dispatches$/);
     if(m&&RECOVERY_DISPATCHED_WORKFLOWS.has(m[1])){
-      console.log(JSON.stringify({ok:true,action:'reconcile-skip-already-dispatched',workflow:m[1],branch}));
-      return {r:{ok:true,status:204,headers:new Headers()},data:{}};
+      if(await laneAlreadyRunForMerge(m[1])){
+        console.log(JSON.stringify({ok:true,action:'reconcile-skip-already-dispatched',workflow:m[1],branch}));
+        return {r:{ok:true,status:204,headers:new Headers()},data:{}};
+      }
+      console.log(JSON.stringify({ok:true,action:'reconcile-dispatch-missing-lane',workflow:m[1],branch,headSha}));
     }
   }
   const {token:overrideToken,...rest}=init;
