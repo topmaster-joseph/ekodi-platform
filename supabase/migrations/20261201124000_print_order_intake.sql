@@ -121,19 +121,10 @@ CREATE POLICY "print_events_owner_or_staff_view" ON public.print_fulfillment_eve
 CREATE POLICY "print_events_authorized_operator_only" ON public.print_fulfillment_events
   FOR INSERT TO authenticated WITH CHECK (
     actor_id=(select auth.uid())
-    AND EXISTS(SELECT 1 FROM public.print_service_operators po WHERE po.user_id=(select auth.uid()) AND po.active)
-    AND EXISTS(SELECT 1 FROM public.print_quote_acceptances qa WHERE qa.request_id=request_id)
-    AND (
-      event_key IN ('artwork_reviewed','issue_opened')
-      OR (event_key='payment_verified' AND evidence_ref <> 'pending' AND EXISTS(
-        SELECT 1 FROM public.print_service_operators po
-        WHERE po.user_id=(select auth.uid()) AND po.active AND po.role='manager'
-      ))
-      OR (event_key='vendor_ordered' AND EXISTS(SELECT 1 FROM public.print_fulfillment_events e WHERE e.request_id=request_id AND e.event_key='payment_verified'))
-      OR (event_key='production_started' AND EXISTS(SELECT 1 FROM public.print_fulfillment_events e WHERE e.request_id=request_id AND e.event_key='vendor_ordered'))
-      OR (event_key='shipped' AND EXISTS(SELECT 1 FROM public.print_fulfillment_events e WHERE e.request_id=request_id AND e.event_key='production_started'))
-      OR (event_key='completed' AND EXISTS(SELECT 1 FROM public.print_fulfillment_events e WHERE e.request_id=request_id AND e.event_key='shipped'))
-    )
+    AND EXISTS(SELECT 1 FROM public.print_service_operators po
+      WHERE po.user_id=(select auth.uid()) AND po.active)
+    AND EXISTS(SELECT 1 FROM public.print_quote_acceptances qa
+      WHERE qa.request_id=request_id)
   );
 
 -- Restricted artwork uploads: private, no anonymous reads, no SVG/HTML scripts,
@@ -189,6 +180,65 @@ CREATE POLICY "print_delivery_only_after_customer_quote_approval" ON public.prin
       WHERE r.id=request_id AND r.owner_id=(select auth.uid()) AND r.fulfillment_mode='courier'
     )
   );
+
+-- Validate stage order inside a private trigger, never by self-querying the RLS policy.
+-- Operator action is evidence-only; it does NOT send funds or place a supplier order.
+CREATE SCHEMA IF NOT EXISTS ekodi_print_private;
+REVOKE ALL ON SCHEMA ekodi_print_private FROM PUBLIC;
+CREATE OR REPLACE FUNCTION ekodi_print_private.guard_fulfillment_event()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE
+  is_manager boolean;
+  fulfillment text;
+  prerequisite text;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.print_quote_acceptances a WHERE a.request_id=NEW.request_id
+  ) THEN
+    RAISE EXCEPTION 'print_quote_not_accepted' USING ERRCODE='23514';
+  END IF;
+  IF NEW.event_key<>'issue_opened' AND EXISTS(
+    SELECT 1 FROM public.print_fulfillment_events e
+    WHERE e.request_id=NEW.request_id AND e.event_key=NEW.event_key
+  ) THEN
+    RAISE EXCEPTION 'print_event_already_recorded' USING ERRCODE='23505';
+  END IF;
+  IF NEW.event_key='payment_verified' THEN
+    SELECT EXISTS(
+      SELECT 1 FROM public.print_service_operators po
+      WHERE po.user_id=(select auth.uid()) AND po.role='manager' AND po.active
+    ) INTO is_manager;
+    IF NOT is_manager THEN
+      RAISE EXCEPTION 'print_payment_manager_only' USING ERRCODE='42501';
+    END IF;
+  END IF;
+  prerequisite=CASE NEW.event_key
+    WHEN 'vendor_ordered' THEN 'payment_verified'
+    WHEN 'production_started' THEN 'vendor_ordered'
+    WHEN 'shipped' THEN 'production_started'
+    WHEN 'completed' THEN 'shipped'
+    ELSE NULL
+  END;
+  IF NEW.event_key='completed' THEN
+    SELECT fulfillment_mode INTO fulfillment FROM public.print_requests
+    WHERE id=NEW.request_id;
+    IF fulfillment IN ('pickup','discuss') THEN prerequisite='production_started'; END IF;
+  END IF;
+  IF prerequisite IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM public.print_fulfillment_events e
+    WHERE e.request_id=NEW.request_id AND e.event_key=prerequisite
+  ) THEN
+    RAISE EXCEPTION 'print_event_missing_prerequisite' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION ekodi_print_private.guard_fulfillment_event() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER print_guard_fulfillment_event
+BEFORE INSERT ON public.print_fulfillment_events
+FOR EACH ROW EXECUTE FUNCTION ekodi_print_private.guard_fulfillment_event();
 
 -- Bound intake volume to protect production free-tier quota; new accounts cannot spam unbounded requests.
 CREATE SCHEMA IF NOT EXISTS ekodi_print_private;
