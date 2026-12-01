@@ -1,0 +1,39 @@
+name: Verify Homepage Design Library Native
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Deploy EKODI Shared Site Core', 'Deploy EKODI Operating Space']
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: homepage-design-native-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+jobs:
+  readiness:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Wait for both deployment owners to expose the native design gallery
+        run: node scripts/verify-homepage-design-readiness.mjs
+  desktop:
+    needs: readiness
+    uses: ./.github/workflows/ekodi-background-browser-worker.yml
+    with:
+      verification_lane: homepage-design
+      surface_paths: /homepage,/homepage/designs?field=food&plan=S4&design=food-500
+      device_profile: desktop
+      expected_visible_selector: .design-gallery .dm
+  mobile:
+    needs: desktop
+    uses: ./.github/workflows/ekodi-background-browser-worker.yml
+    with:
+      verification_lane: homepage-design
+      surface_paths: /homepage,/homepage/designs?field=food&plan=S4&design=food-500
+      device_profile: mobile-portrait
+      expected_visible_selector: .design-gallery .dm

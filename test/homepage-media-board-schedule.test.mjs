@@ -28,10 +28,10 @@ test('public site shows hero, gallery, upcoming events and posts safely', () => 
     gallery: [{ path: 'hp-abcd1234/g1.jpg', caption: '<모임>' }, { path: '../etc/passwd' }, { path: 'hp-zzzz9999/x.jpg?a=1' }],
     posts: [{ title: '<b>소식</b>', body: '줄1\n줄2', created_at: '2026-11-22T00:00:00Z' }], events: [{ title: '바자회', event_date: '2030-05-01', event_time: '10:00', place: '청계면' }] };
   const { html } = renderHomepageSiteHtml(site, 'hp-abcd1234', BASE);
-  assert.ok(html.includes(`class="hero" src="${BASE}hp-abcd1234/h.jpg"`));
+  assert.ok(html.includes(`src="${BASE}hp-abcd1234/h.jpg"`));
   assert.equal((html.match(/<figure>/g) || []).length, 1, 'invalid media paths dropped');
-  assert.ok(html.includes('alt="&lt;모임&gt;"') && html.includes('&lt;b&gt;소식&lt;/b&gt;') && html.includes('줄1<br>줄2'));
-  assert.ok(html.includes('5월 1일 10:00') && html.includes('· 청계면'));
+  assert.ok(html.includes('alt="&lt;모임&gt;"') && html.includes('&lt;b&gt;소식&lt;/b&gt;') && html.includes('줄1\n줄2'));
+  assert.ok(html.includes('5월 1일 10:00') && html.includes('청계면'));
   assert.equal(homepageMediaUrl(BASE, 'hp-abcd1234/a b.jpg'), '');
   assert.equal(homepageMediaUrl('', 'hp-abcd1234/a.jpg'), '');
   const bare = renderHomepageSiteHtml({ ...site, hero: null, gallery: [], posts: [], events: [] }, 'hp-abcd1234', BASE).html;

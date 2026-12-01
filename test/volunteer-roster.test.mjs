@@ -32,9 +32,10 @@ test('operator page prominently separates applicants and donors without exposing
  assert.match(html,/data-volunteer-rows/);
  assert.match(html,/data-pledge-rows/);
  assert.match(html,/data-admin-table hidden/);
+ assert.match(html,/data-v-lang="en"/);assert.match(html,/data-v-en="Event budget"/);assert.match(html,/data-v-en="Export settlement CSV"/);
  assert.match(html,/data-admin-tab="budget"/);
  assert.match(html,/data-admin-pane="budget"[^>]* hidden/);
- assert.match(html,/정산 잔액<\/small><strong data-finance-balance>미확인/);
+ assert.match(html,/정산 잔액<\/span><\/small><strong data-finance-balance>미확인/);
  assert.match(html,/data-finance-controls hidden/);
  assert.match(html,/행사 전용 공통 회계 원장이 아직 연결되지 않았습니다/);
  assert.match(html,/data-admin-login[^>]+ hidden/);
@@ -139,9 +140,13 @@ test('admin script renders applicant and donor counts separately, and hides data
  const admin={querySelector:s=>nodes[s],querySelectorAll:s=>s==='[data-admin-tab]'?tabs:s==='[data-admin-pane]'?panes:[]};
  const element=tag=>({...makeElement(),tagName:tag,colSpan:0});
  const requests=[];
+ for(const lang of ['ko','en']){
+ requests.length=0;
  const mock={
+  location:{href:'https://ekodi.kr/volunteer/admin?lang='+lang},
   window:{addEventListener(){},EKODIMissionAuth:{getToken:()=> 'test-admin-token-'+ 'x'.repeat(36)}},
   document:{
+   documentElement:{lang:'ko'},querySelectorAll(){return []},
    querySelector(sel){return sel==='[data-volunteer-admin]'?admin:null},
    createElement:element
   },
@@ -165,8 +170,8 @@ test('admin script renders applicant and donor counts separately, and hides data
  assert.equal(nodes['[data-volunteer-count]'].textContent,'2');
  assert.equal(nodes['[data-people-count]'].textContent,'2');
  assert.equal(nodes['[data-pledge-count]'].textContent,'3');
- assert.equal(nodes['[data-budget-confirmed]'].textContent,'13,000원');
- assert.equal(nodes['[data-budget-pending]'].textContent,'26,000원');
+ assert.equal(nodes['[data-budget-confirmed]'].textContent,lang==='en'?'13,000 KRW':'13,000원');
+ assert.equal(nodes['[data-budget-pending]'].textContent,lang==='en'?'26,000 KRW':'26,000원');
  tabs[2].listeners.click();
  assert.deepEqual(panes.map(p=>p.hidden),[true,true,false]);
  assert.equal(tabs[2].attributes['aria-selected'],'true');
@@ -176,7 +181,9 @@ test('admin script renders applicant and donor counts separately, and hides data
  assert.equal(nodes['[data-pledge-rows]'].children.length,3);
  assert.equal(nodes['[data-admin-table]'].hidden,false);
  assert.equal(nodes['[data-admin-login]'].hidden,true);
- assert.match(nodes['[data-admin-status]'].textContent,/봉사 신청자 2건 · 후원 약정 3건/);
+ assert.match(nodes['[data-admin-status]'].textContent,lang==='en'?/Volunteer applications: 2 records · Donation pledges: 3 records/:/봉사 신청자 2건 · 후원 약정 3건/);
+ assert.equal(mock.document.documentElement.lang,lang);
+ }
 });
 
 test('finance endpoint rejects anonymous and cross-origin requests',async()=>{

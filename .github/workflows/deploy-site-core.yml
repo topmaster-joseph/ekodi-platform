@@ -109,6 +109,8 @@ on:
       - 'ekodibiz-refund-policy-page.js'
       - 'test/ekodibiz-refund-policy.test.mjs'
       - 'ekodibiz-homepage-service-page.js'
+      - 'homepage-design-*.js'
+      - 'test/homepage-design-library.test.mjs'
       - 'test/ekodibiz-homepage-service.test.mjs'
       - 'cgma-motor-festival-route.js'
       - 'prototypes/cgma-motor-festival-2026*'
