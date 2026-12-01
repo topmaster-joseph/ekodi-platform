@@ -90,6 +90,15 @@
     <div id="printOrderList" class="print-order-list"></div>
   </div>
 </section>
+<section class="order-dashboard" id="managerActivationPanel" hidden aria-labelledby="activationTitle">
+  <div class="heading"><h2 id="activationTitle">인쇄 관리자 기능 활성화</h2><p>기존 에코디 플랫폼 관리자 권한이 서버에서 확인된 로그인 사용자에게만 표시합니다.</p></div>
+  <div class="panel">
+    <p>인쇄 관리자 역할을 직접 활성화하면 견적 발행, 승인된 주문 검토, 제작 진행 증빙을 관리할 수 있습니다. 이 단계는 주문, 결제, 인쇄업체 발주를 실행하지 않습니다.</p>
+    <label class="terms"><input type="checkbox" id="managerActivateConsent"> <span>본인의 기존 플랫폼 관리자 권한으로 인쇄 운영 기능을 활성화하며, 주문자료·배송정보를 업무 목적으로만 열람하고 모든 견적·제작 변경에 근거를 남기는 데 동의합니다.</span></label>
+    <button class="button primary" type="button" id="activatePrintManager" disabled>내 인쇄 관리자 기능 활성화</button>
+    <p id="managerActivateStatus" role="status" class="status" aria-live="polite"></p>
+  </div>
+</section>
 <section class="order-dashboard" id="operatorPanel" hidden aria-labelledby="operatorTitle">
   <div class="heading"><h2 id="operatorTitle">인쇄 서비스 운영자 업무</h2><p>서버에서 인쇄 운영 권한이 확인된 계정에만 열립니다.</p></div>
   <div class="panel"><p class="disclaimer">운영자 견적 입력·제작 진행 등록은 실제 증빙에 근거해야 합니다. 금액 미확정 상태에서 결제를 요구하거나 무단으로 인쇄업체에 발주하지 않습니다.</p><div id="printOperatorList" class="print-order-list"></div></div>

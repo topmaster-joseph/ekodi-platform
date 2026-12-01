@@ -34,3 +34,10 @@
   .print-order-card{padding:13px}
   .orderactions button,.orderactions .button{flex:1;min-width:140px}
 }
+
+/* Print activation is an explicit owner click, never an implicit login side effect. */
+#managerActivationPanel .terms{display:flex;align-items:flex-start;gap:10px;padding:13px;background:#f0f6f3;border-radius:10px;margin:12px 0 18px}
+#managerActivationPanel .terms input{flex:none;margin:4px 0 0}
+#managerActivationPanel button:disabled{opacity:.55;cursor:not-allowed}
+.status[data-error="true"]{color:#a03535}
+.status[data-error="false"]{color:#426c61}
