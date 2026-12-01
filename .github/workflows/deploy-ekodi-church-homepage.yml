@@ -1,6 +1,6 @@
 name: Deploy EKODI Church Homepage
 # Release reconciliation marker: church-operating-space-20260924
-# Reconcile Church public Pages to source commit 856dc1aed51de3dacf83e55798f7f3f5f65a7219 (2026-12-06 예배자료 초안: 슬프다 이 성이여 · 예레미야애가 1:1–9a, ekodi-church#212; #208 footer 포함).
+# Reconcile Church public Pages to source commit 23e18a94062875bba26230bdbc95635a706a0a0c (2026년 제3회 공동의회 예결산·사역계획 공개 화면·사역자 바로 편집·A4 인쇄, 12/06 주보 광고, ekodi-church#213).
 
 on:
   workflow_dispatch:
