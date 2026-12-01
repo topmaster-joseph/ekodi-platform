@@ -19,6 +19,35 @@
     return '/auth/?site=biz&return_to='+encodeURIComponent(target);
   };
   $('printLogin').href=loginUrl();
+
+  const PENDING_KEY='ekodi-print-pending-v1';
+  function storePending(){
+    // Only a short-lived product brief in THIS tab. No names, email, payment,
+    // postal address, artwork bytes, or authorizing token is persisted.
+    try{
+      sessionStorage.setItem(PENDING_KEY,JSON.stringify({
+        at:Date.now(),kind:currentKind,format:currentSpec,quantity:currentQuantity,
+        design:{
+          headline:clean(currentDesign.headline||'',80),
+          subtitle:clean(currentDesign.subtitle||'',100),
+          details:clean(currentDesign.details||'',220),
+          background:clean(currentDesign.background||'',9),
+          accent:clean(currentDesign.accent||'',9),
+          finish:clean(currentDesign.finish||'',60)
+        }
+      }));
+    }catch{}
+  }
+  function restorePending(){
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(PENDING_KEY)||'null');
+      sessionStorage.removeItem(PENDING_KEY);
+      if(!saved||Date.now()-Number(saved.at)>3600000||!PRODUCTS[saved.kind])return;
+      open(saved);
+      statusText(status,'로그인 전 준비했던 제작 규격을 복원했습니다. 인쇄 파일은 개인정보 보호를 위해 다시 선택해 주세요.');
+    }catch{}
+  }
+
   function session(){
     try{
       const raw=localStorage.getItem(SESSION_KEY);
@@ -68,6 +97,7 @@
     currentQuantity=Number.isInteger(+spec?.quantity)&&+spec.quantity>0?+spec.quantity:200;
     currentDesign=spec?.design && typeof spec.design==='object'?spec.design:{};
     requestKey=crypto.randomUUID();
+    storePending();
     panel.hidden=false;
     form.scrollIntoView({behavior:'smooth',block:'start'});
     statusText(status,PRODUCTS[currentKind]+' · '+currentSpec+' · '+currentQuantity+'개 견적을 요청할 수 있습니다. 실제 제작은 견적 승인과 별도 결제 확인 이후 진행됩니다.');
@@ -210,6 +240,7 @@
       if(!ownId(request?.id))throw Error('receipt_missing');
       requestKey=crypto.randomUUID(); // never replay successful request
       panel.hidden=true;
+      try{sessionStorage.removeItem(PENDING_KEY)}catch{}
       let uploadError=false;
       if(file){
         try{await uploadArtwork(file,auth,request.id)}
@@ -372,5 +403,6 @@
     }
   }
   $('loadPrintOrders').addEventListener('click',loadOrders);
+  if(session())restorePending();
   loadOrders().catch(()=>{});
 })();
