@@ -16,7 +16,7 @@
   const statusText=(node,value,isError=false)=>{node.textContent=value;node.style.color=isError?'#a03535':'#426c61'};
   const loginUrl=()=>{
     const target=location.origin+location.pathname+location.search; // exact previous page, not /my
-    return '/auth/?site=biz&return_to='+encodeURIComponent(target);
+    return '/auth/?site=print&return_to='+encodeURIComponent(target);
   };
   $('printLogin').href=loginUrl();
 
