@@ -162,3 +162,22 @@
 @media(max-width:700px){.volunteer-admin-tabs{gap:5px}.volunteer-admin-tabs button{font-size:13px}.volunteer-budget-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.volunteer-budget-summary>div{padding:10px}}
 
 [data-finance-controls] form{display:grid;gap:10px;padding:16px;border:1px solid var(--line);border-radius:12px;margin:16px 0}[data-finance-controls] label{display:grid;gap:5px;margin:8px 0}[data-finance-controls] input,[data-finance-controls] select{min-width:0;width:100%;box-sizing:border-box}[data-finance-controls] button{margin:4px 4px 4px 0}
+
+/* Illustrated activity overview: text remains live, not baked into images. */
+.volunteer-visual{padding:clamp(14px,2.5vw,26px);background:#fff;border:1px solid #e5e7dd;border-radius:20px;box-shadow:0 8px 28px #23382b09}
+.volunteer-visual h2{margin:0 0 16px;font-size:clamp(20px,3vw,28px);color:#254e38;letter-spacing:-.03em}
+.volunteer-scenes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.volunteer-scene-card{grid-column:span 2;margin:0;min-width:0;overflow:hidden;border:1px solid #e9e7df;border-radius:16px;background:#faf8f1;text-align:center}
+.volunteer-scene-card:nth-child(n+4){grid-column:span 3;background:#f8f7ee}
+.volunteer-scene{display:block;width:100%;height:auto;aspect-ratio:180/112}
+.volunteer-scene-card:nth-child(n+4) .volunteer-scene{max-height:175px}
+.volunteer-scene-card figcaption{padding:9px 4px 10px;font-weight:780;color:#234b36;font-size:clamp(13px,2vw,17px);line-height:1.3;overflow-wrap:anywhere}
+.volunteer-facts{margin-top:16px;padding:12px;background:#edf3eb;border-radius:13px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.volunteer-facts>div{display:grid;gap:5px;min-width:0}
+.volunteer-facts span{font-size:11px;color:#52675b}
+.volunteer-facts strong{font-size:clamp(12px,1.4vw,15px);color:#20382b;line-height:1.45;overflow-wrap:anywhere}
+.volunteer-prepare-short{font-size:12px;color:#52675b;text-align:center;margin:14px 0 0;line-height:1.6}
+.volunteer-event-details,.volunteer-extended-story{margin-top:12px;border:1px solid #e5e7dd;border-radius:12px;padding:0 14px;background:#fff}
+.volunteer-extended-story>summary{cursor:pointer;padding:14px 0;color:#234b36;font-weight:700;font-size:14px}
+.volunteer-event-details .sidecard{border:0;box-shadow:none;padding:8px 0 16px}
+@media(max-width:700px){.volunteer-scenes{gap:7px}.volunteer-scene-card{border-radius:12px}.volunteer-scene-card figcaption{font-size:12px}.volunteer-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.volunteer-visual{padding:12px}.volunteer-extended-story{margin-inline:16px;width:auto}}
