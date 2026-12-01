@@ -71,4 +71,6 @@ test('only EKODI Supabase is allowed for secure customer requests; no global CSP
   assert.match(headers,/^\/\*\n  X-Content-Type-Options: nosniff/m);
   assert.match(deploy,/print-studio\/\*\*/);
   assert.match(dispatch,/file\.startsWith\('print-studio\/'\)/);
+  assert.match(dispatch,/const printIntakeSchemaTouched=/);
+  assert.match(dispatch,/deploy-print-intake-schema\.yml\/dispatches/);
 });
