@@ -405,8 +405,10 @@ const booksTouched=changedFiles.some(file=>
 // EKODI Print intake private data must be promoted independently of static UI.
 const printIntakeSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261201124000_print_order_intake.sql'||
+  file==='supabase/migrations/20261201183500_print_manager_activation.sql'||
   file==='.github/workflows/deploy-print-intake-schema.yml'||
-  file.startsWith('scripts/sql/print-intake-')
+  file.startsWith('scripts/sql/print-intake-')||
+  file.startsWith('scripts/sql/print-manager-')
 );
 const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261102162000_tenant_site_service_catalog.sql'||
