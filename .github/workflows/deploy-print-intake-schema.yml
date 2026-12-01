@@ -38,7 +38,7 @@ env:
   MANAGER_MIGRATION: supabase/migrations/20261201183500_print_manager_activation.sql
   MANAGER_PREFLIGHT: scripts/sql/print-manager-activation-preflight.sql
   MANAGER_POSTFLIGHT: scripts/sql/print-manager-activation-postflight.sql
-  PINNED_MANAGER_BLOB: c9bb6137259ff56ab788a240c2e932a323ec9df7
+  PINNED_MANAGER_BLOB: 291cd30991530528320109a0e03dc0995d87c4ed
   PREFLIGHT: scripts/sql/print-intake-preflight.sql
   POSTFLIGHT: scripts/sql/print-intake-postflight.sql
   PINNED_BLOB: f915456085298f32f1875493fdae3c75b781463f
