@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { submitCgmaVerifiedRsvp } from "./cgma-verified-rsvp.mjs";
 
 const cors={
   "Access-Control-Allow-Origin":"*",
@@ -30,6 +31,25 @@ Deno.serve(async(req)=>{
   if(!auth)return json({error:"unauthorized"},401);
   const requestUrl=new URL(req.url),path=requestUrl.pathname.replace(/^\/membership-api/,"")||"/";
   try{
+    if(path==="/cgma-assembly-2026-rsvp"){
+      const outcome=await submitCgmaVerifiedRsvp(req,{
+        enabled:Deno.env.get("CGMA_VERIFIED_RSVP_ENABLED")==="true",
+        userId:auth.user.id,
+        now:Date.now,
+        identity:async()=>{const {data,error}=await auth.db.rpc("current_ekodi_identity");return error?null:data;},
+        roster:async(bearer:string)=>{
+          const res=await fetch("https://ekodi.kr/api/control/storage/google/cheonggye-members/self",{
+            method:"GET",headers:{authorization:bearer},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)
+          });
+          if(res.status===503)return {status:"unavailable"};
+          if(!res.ok)return {status:"verification_required"};
+          const data=await res.json().catch(()=>null);
+          return data||{status:"unavailable"};
+        },
+        write:async(payload:Record<string,unknown>)=>adminDb.rpc("cgma_assembly_2026_verified_rsvp",payload)
+      });
+      return json(outcome.data,outcome.http);
+    }
     if(req.method==="GET"&&path==="/mine"){
       const [{data:claims,error},{data:profile}]=await Promise.all([
         auth.db.from("store_claims").select("id,tenant_id,store_id,requested_role,status,applicant_note,admin_note,requested_at,reviewed_at").eq("user_id",auth.user.id).order("requested_at",{ascending:false}),
