@@ -88,7 +88,7 @@ test('Print manager activation requires explicit consent and an existing verifie
   const migration=read('supabase/migrations/20261201183500_print_manager_activation.sql');
   const proof=read('scripts/sql/print-manager-activation-postflight.sql');
   for(const marker of [
-    'SECURITY DEFINER', "SET search_path=''", 'public.is_platform_admin()',
+    'SECURITY DEFINER', "SET search_path=''", 'p.platform_admin=true',
     'u.email_confirmed_at IS NOT NULL','u.is_anonymous,false',
     'u.deleted_at IS NULL','granted_by=EXCLUDED.granted_by',
     "REVOKE ALL ON FUNCTION public.print_activate_manager() FROM PUBLIC,anon,authenticated",
