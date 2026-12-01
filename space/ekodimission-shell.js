@@ -1,6 +1,9 @@
 (()=>{
   // Deployment sync: keep the published language-visibility contract aligned with ekodi-space assets.
   const sourceLocale='ko-KR';
+  const christmasLocale=document.querySelector('[data-christmas-page]')?.dataset.christmasLocale||'';
+  const christmasEnglish=christmasLocale==='en';
+  const christmasT=(ko,en)=>christmasEnglish?en:ko;
   // Redirect legacy year anchors formerly embedded in the news page.
   if(location.pathname.replace(/\/+$/,'')==='/ekodimission/stories'&&/^#history-20\d{2}$/.test(location.hash)){
     location.replace('/ekodimission/history'+location.hash);
@@ -15,12 +18,12 @@
     version:3,
     release:'language-visibility-v1',
     links:Object.freeze([
-      Object.freeze({href:'/ekodimission/history',label:'연혁'}),
-      Object.freeze({href:'/ekodimission#notices',label:'공지'}),
-      Object.freeze({href:'/ekodimission/devotion',label:'묵상'}),
-      Object.freeze({href:'/ekodimission#schedule',label:'일정'}),
-      Object.freeze({href:'/ekodimission/live',label:'방송'}),
-      Object.freeze({href:'/ekodimission/activities',label:'활동'})
+      Object.freeze({href:'/ekodimission/history',label:christmasT('연혁','History')}),
+      Object.freeze({href:'/ekodimission#notices',label:christmasT('공지','News')}),
+      Object.freeze({href:'/ekodimission/devotion',label:christmasT('묵상','Devotion')}),
+      Object.freeze({href:'/ekodimission#schedule',label:christmasT('일정','Schedule')}),
+      Object.freeze({href:'/ekodimission/live',label:christmasT('방송','Live')}),
+      Object.freeze({href:'/ekodimission/activities',label:christmasT('활동','Activities')})
     ]),
     language:Object.freeze({
       sourceLocale,
@@ -108,15 +111,15 @@
     const more=document.createElement('details');
     more.className='mission-nav-more';
     const summary=document.createElement('summary');
-    summary.textContent='더보기';
-    summary.setAttribute('aria-label','추가 메뉴 열기');
+    summary.textContent=christmasT('더보기','More');
+    summary.setAttribute('aria-label',christmasT('추가 메뉴 열기','Open more navigation'));
     const popup=document.createElement('div');
     popup.className='mission-nav-menu';
     popup.append(...secondary);
     more.append(summary,popup);
     more.addEventListener('keydown',event=>{if(event.key==='Escape'){more.open=false;summary.focus()}});
     document.addEventListener('click',event=>{if(more.open&&!more.contains(event.target))more.open=false});
-    const mobile=dropdown('mission-nav-mobile','메뉴',contract.links);
+    const mobile=dropdown('mission-nav-mobile',christmasT('메뉴','Menu'),contract.links);
     const language=document.createElement('label');
     language.className='mission-language';
     language.dataset.missionLanguageControl='';
@@ -145,6 +148,15 @@
   }
   async function initLanguage(select){
     if(!select)return;
+    // This single reviewed page has its own published locale scope. No global catalog override.
+    if(christmasLocale){
+      const control=select.closest('[data-mission-language-control]');if(control){control.hidden=false;control.title='한국어 / English';}
+      select.setAttribute('aria-label','한국어 / English');
+      select.replaceChildren(Object.assign(document.createElement('option'),{value:'ko-KR',textContent:'한국어'}),Object.assign(document.createElement('option'),{value:'en',textContent:'English'}));
+      select.value=christmasEnglish?'en':'ko-KR';document.documentElement.lang=christmasEnglish?'en':'ko';
+      select.addEventListener('change',()=>{const next=new URL(location.href);if(select.value==='en')next.searchParams.set('lang','en');else next.searchParams.delete('lang');location.assign(next.toString());});
+      return;
+    }
     try{
       const [registryResponse,statusResponse]=await Promise.all([
         fetch(languageRegistryUrl,{headers:{accept:'application/json'},cache:'no-store'}),
@@ -209,7 +221,7 @@
     }
   }
 
-  const MISSION_LOGIN='/auth/?site=mission&return_to='+encodeURIComponent(location.origin==='https://ekodi.kr'&&location.pathname.startsWith('/ekodimission')?location.href:'https://ekodi.kr/ekodimission');
+  const MISSION_LOGIN='/auth/?site=mission&return_to='+encodeURIComponent(location.origin==='https://ekodi.kr'&&(location.pathname.startsWith('/ekodimission')||christmasLocale&&location.pathname==='/mission/christmas/2026')?location.href:'https://ekodi.kr/ekodimission');
   const CENTRAL_AUTH_KEY='sb-renzehysxirjilvdxacv-auth-token';
   const SUPABASE_ORIGIN='https://renzehysxirjilvdxacv.supabase.co';
   const SUPABASE_PUBLIC_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -241,8 +253,8 @@
     const brand=footer.querySelector('strong');
     const description=footer.querySelector('div > p');
     const meta=footer.querySelector('.footnote');
-    if(brand)brand.textContent='에코디선교회';
-    if(description)description.textContent='말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.';
+    if(brand)brand.textContent=christmasT('에코디선교회','EKODI Mission');
+    if(description)description.textContent=christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, and serving alongside our neighbors.');
     if(meta)meta.textContent='EKODI MISSION · ekodi.kr/ekodimission';
   }
   function mountDevotionAuthNextToAdmin(authRow, devotion){
@@ -278,16 +290,16 @@
     const row=document.createElement('div');
     row.className='mission-auth-actions';
     row.dataset.autoI18nIgnore='';
-    row.setAttribute('aria-label','로그인 상태');
+    row.setAttribute('aria-label',christmasT('로그인 상태','Sign-in status'));
     const state=document.createElement('span');
     state.className='mission-auth-state';state.dataset.missionAuthState='';
     state.setAttribute('role','status');state.setAttribute('aria-live','polite');
     state.textContent='';
     state.hidden=true;
     const login=document.createElement('a');login.href=MISSION_LOGIN;
-    login.className='mission-auth-button';login.textContent='로그인';
+    login.className='mission-auth-button';login.textContent=christmasT('로그인','Sign in');
     const logout=document.createElement('button');logout.type='button';
-    logout.className='mission-auth-button mission-auth-logout';logout.hidden=true;logout.textContent='로그아웃';
+    logout.className='mission-auth-button mission-auth-logout';logout.hidden=true;logout.textContent=christmasT('로그아웃','Sign out');
     row.append(state,login,logout);
     target.append(row);
     if(devotion)mountDevotionAuthNextToAdmin(row,devotion);
@@ -309,7 +321,7 @@
     if(!missionAuthUi)return;
     const authenticated=status==='in';
     missionAuthUi.state.textContent=authenticated?missionAccountLabel(account):'';
-    missionAuthUi.state.title=authenticated?'로그인 아이디: '+missionAccountLabel(account):'';
+    missionAuthUi.state.title=authenticated?christmasT('로그인 아이디: ','Signed in as: ')+missionAccountLabel(account):'';
     missionAuthUi.state.hidden=!authenticated;
     missionAuthUi.login.hidden=authenticated;
     missionAuthUi.logout.hidden=!authenticated;
