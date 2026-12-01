@@ -1,0 +1,15 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {initSync,HwpDocument} from '@rhwp/core';
+import {createNativeHwpxFromTemplate} from './create-template-hwpx.mjs';
+initSync({module:readFileSync(new URL('./node_modules/@rhwp/core/rhwp_bg.wasm',import.meta.url))});
+const template=Uint8Array.from(readFileSync(new URL('../../my/docs/Skeleton.hwpx',import.meta.url)));
+const before=template.slice();
+const text='EKODI TEMPLATE 789 한글 문서 시험';
+const result=createNativeHwpxFromTemplate(HwpDocument,template,text);
+assert.equal(result.pages,1);
+assert.deepEqual(template,before);
+assert.throws(()=>createNativeHwpxFromTemplate(HwpDocument,new Uint8Array(20),text),/unreviewed template/);
+assert.throws(()=>createNativeHwpxFromTemplate(HwpDocument,template,'\n'),/invalid template text/);
+if(process.argv[2])writeFileSync(process.argv[2],result.bytes,{flag:'wx'});
+console.log(JSON.stringify({format:result.format,pages:result.pages,bytes:result.bytes.length,templateUnchanged:true,synthetic:true}));
