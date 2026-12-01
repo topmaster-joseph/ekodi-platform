@@ -5,8 +5,12 @@
 (function(root){
   const MAX_BYTES=20*1024*1024;
   const PREFIX_BYTES=128*1024;
+  // These are image PPI at final print size, NOT printer dots-per-inch (DPI).
+  // Advisory: 300 PPI close-view print; 150 PPI posters; 100 PPI banners at distance.
+  // Providers may require higher/lower specifications. Confirm before paid orders.
+  // https://www.hp.com/us-en/tech-takes/printing/how-to/large-format-printing-best-practices.html
   const RECOMMENDED_DPI=Object.freeze({
-    cards:300,banners:75,flyers:300,posters:150,stickers:300,booklets:300
+    cards:300,banners:100,flyers:300,posters:150,stickers:300,booklets:300
   });
   function physical(formatLabel){
     const m=String(formatLabel||'').match(/([1-9]\d{0,4})\s*[×xX]\s*([1-9]\d{0,4})\s*mm\b/i);
@@ -59,7 +63,7 @@
     if(!result.allowed)return '파일을 첨부할 수 없습니다: '+result.notes.join(' ');
     if(result.type==='application/pdf')return 'PDF 형식 확인 · 인쇄소의 페이지 크기·도련·폰트·CMYK 검수 필요';
     if(result.dpi===null)return '이미지 형식 확인 · 실제 픽셀 해상도 또는 제작 규격의 수동 확인 필요';
-    return result.dpi+' DPI 상당 (권장 '+result.recommendedDpi+' DPI 이상) · '+
+    return result.dpi+' PPI 상당 (참고 기준 '+result.recommendedDpi+' PPI 이상) · '+
       (result.dpi<result.recommendedDpi?'저해상도 검토 필요':'픽셀 해상도 기준 통과, 별도 인쇄 검수 필요');
   }
   function blocked(message){

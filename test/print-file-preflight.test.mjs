@@ -61,7 +61,7 @@ test('PNG pixel density is evaluated against the actual mm print format',async()
   assert.equal(good.allowed,true);
   assert.equal(good.dpi>=299,true);
   assert.equal(good.recommendedDpi,300);
-  assert.match(good.summary,/DPI/);
+  assert.match(good.summary,/PPI/);
   const bad=await p.inspect(asFile(png(500,500),'image/png'),{productKey:'cards',formatLabel:'명함 양면 90×50 mm'});
   assert.equal(bad.allowed,true); // warning, not unconsented failure
   assert.equal(bad.dpi<300,true);
@@ -88,7 +88,7 @@ test('PDF signatures are checked but print certification is explicitly not promi
 test('provider-specific banner production limits are never invented',async()=>{
   const report=await p.inspect(asFile(png(3000,900),'image/png'),{productKey:'banners',formatLabel:'3000×900 mm'});
   assert.equal(report.allowed,true);
-  assert.equal(report.recommendedDpi,75);
+  assert.equal(report.recommendedDpi,100);
   assert.ok(report.notes.some(note=>note.includes('제작업체 사양')));
   assert.ok(report.dpi<75);
   assert.equal(p.physical('명함 양면 90×50 mm').width,90);
