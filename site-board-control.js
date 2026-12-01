@@ -43,6 +43,23 @@ const CHURCH_VISITOR_GET_ROUTES=Object.freeze(['/','/api/posts','/api/health','/
 // The only mutation a signed-in non-member may make is asking to become a member.
 const CHURCH_OPEN_MUTATIONS=Object.freeze(['/api/membership-requests']);
 const MISSION_OFFICIAL_CATEGORIES=Object.freeze(['mission-notice','mission-schedule']);
+// Per-site access tiers. Only sites listed here change behaviour; every other board keeps its own rules.
+//   guest   : not logged in  -> site pages only, no board/schedule details
+//   account : any EKODI login ("홈페이지 회원") -> may read details
+//   member  : active board membership ("선교회 등록회원") -> may also write
+//   manager : owner/admin/moderator -> official notices/schedules, member approvals
+export const SITE_ACCESS_TIERS=Object.freeze({
+  ekodimission:Object.freeze({readRequiresLogin:true,writeRequiresMember:true,memberApplications:true}),
+});
+export const siteAccessPolicy=siteId=>SITE_ACCESS_TIERS[siteId]||null;
+export function accessTier(who){
+  if(!who?.authenticated)return 'guest';
+  if(who.manage)return 'manager';
+  if(who.boardMember)return 'member';
+  return 'account';
+}
+const MEMBER_GATE_PUBLIC_PATHS=new Set(['/api/health','/api/config','/api/me','/api/saturday/history']);
+const isMutation=method=>['POST','PUT','PATCH','DELETE'].includes(method);
 const ALL_OFFICIAL_CATEGORY_IDS=new Set(['mission-notice','mission-schedule','notice','schedule','assembly']);
 const isMissionOfficialCategory=(instance,categoryId)=>instance.site_id==='ekodimission'&&MISSION_OFFICIAL_CATEGORIES.includes(categoryId);
 const isChurchOfficialCategory=(instance,categoryId)=>churchOfficialCategoryRequiresManager(instance.site_id,categoryId);
@@ -711,7 +728,7 @@ async function readChurchAdminEvents(){
     return r.ok?churchAdminEventItems(await r.json().catch(()=>[])):[];
   }catch{return [];}
 }
-async function readSharedPublicSchedules(env,instance){
+async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
   const today=missionKstToday(),missionId=boardId('ekodimission'),churchId=boardId('ekodichurch');
   const sql=[
     'SELECT p.id,p.board_id,p.title,p.body,pc.category_id FROM ekodi_board_posts p',
@@ -751,7 +768,10 @@ async function readSharedPublicSchedules(env,instance){
   // Preserve the established ordinary schedule window, and do not truncate any
   // of the 16 published Christmas sessions simply because that window is full.
   const ordinary=items.filter(item=>!christmasEvents.some(event=>event.source===item.source&&event.date===item.date&&event.time===item.time&&event.title===item.title)).slice(0,30);
-  return boardJson(instance,{ok:true,mode:'published-read-only',items:[...ordinary,...christmasEvents].sort(bySchedule)});
+  // Logged-out callers lose only the Mission board's posted schedules (members' detail);
+  // the public Saturday meeting basics and published public events stay visible.
+  const visible=[...ordinary,...christmasEvents].filter(item=>includeMission||!(item.source==='ekodimission'&&item.kind==='official-post')).sort(bySchedule);
+  return boardJson(instance,{ok:true,mode:'published-read-only',items:visible});
 }
 // Christmas uses the same tenant-owned published activity catalog as its detail page.
 // The existing Church calendar accepts the historical Mission path prefix only.
@@ -854,6 +874,91 @@ async function missionSaturdayBoard(request,env,instance,who,method){
   });
 }
 
+function tierDenied(instance,who,kind,{html=false,route=null}={}){
+  const loginRequired=!who.authenticated;
+  const error=loginRequired?'authentication_required':'member_registration_required';
+  const status=loginRequired?401:403;
+  if(html&&route){
+    const message=loginRequired
+      ?'게시판과 주요일정은 에코디 통합인증으로 로그인한 뒤 확인할 수 있습니다.'
+      :'글쓰기는 선교회 등록회원만 할 수 있습니다. 선교회 홈에서 회원 등록을 신청해 주세요.';
+    const login='/auth/?site=mission&return_to='+encodeURIComponent('https://ekodi.kr/mission');
+    return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>로그인이 필요합니다</title></head><body><main><h1>${loginRequired?'로그인이 필요합니다':'선교회 등록회원 전용'}</h1><p>${message}</p><p><a href="${loginRequired?login:'/mission'}">${loginRequired?'에코디 로그인':'선교회 홈으로'}</a></p></main></body></html>`,
+      {status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
+  }
+  const response=boardJson(instance,{error,tier:accessTier(who),required:kind==='read'?'account':'member'},status);
+  response.headers.set('cache-control','no-store');
+  return response;
+}
+// Returns a denial Response when the site's tier policy forbids this request, otherwise null.
+export function tierGate(instance,who,method,options={}){
+  const policy=siteAccessPolicy(instance?.site_id);
+  if(!policy)return null;
+  if(policy.readRequiresLogin&&!who.authenticated)return tierDenied(instance,who,'read',options);
+  if(policy.writeRequiresMember&&isMutation(method)&&!(who.boardMember||who.manage))return tierDenied(instance,who,'write',options);
+  return null;
+}
+// Membership requests for tier-policy sites. Same table, paths and response shapes as the
+// Church board's /api/membership-requests, so every EKODI board shares one approval model.
+async function membershipRequests(request,env,instance,who,method,sub){
+  if(!who.authenticated)return boardJson(instance,{error:'authentication_required',tier:accessTier(who)},401);
+  if(isMutation(method)){
+    const origin=request.headers.get('origin');
+    if(origin&&origin!==new URL(request.url).origin)return boardJson(instance,{error:'origin_not_allowed'},403);
+  }
+  const noStore=response=>{response.headers.set('cache-control','private, no-store');return response;};
+  if(sub==='/api/membership-requests'&&method==='POST'){
+    if(who.boardMember||who.manage)return boardJson(instance,{error:'already_member',tier:accessTier(who)},409);
+    const body=await parseBody(request)||{};
+    const displayName=clean(body.displayName,30),note=clean(body.note,300);
+    if(displayName.length<2)return boardJson(instance,{error:'display_name_required'},400);
+    const stamp=now();
+    await env.DB.prepare(`INSERT INTO ekodi_board_member_requests
+      (board_id,person_id,email,display_name,note,status,decided_by,created_at,updated_at)
+      VALUES (?,?,?,?,?,'pending','',?,?)
+      ON CONFLICT(board_id,person_id) DO UPDATE SET email=excluded.email,display_name=excluded.display_name,
+      note=excluded.note,status='pending',decided_by='',updated_at=excluded.updated_at`)
+      .bind(instance.board_id,who.personId,clean(who.email,320),displayName,note,stamp,stamp).run();
+    await audit(env,instance,who,'membership.request','person',who.personId,{});
+    return noStore(boardJson(instance,{ok:true,status:'pending'},201));
+  }
+  if(sub==='/api/membership-requests'&&method==='GET'){
+    if(!who.manage)return boardJson(instance,{error:'forbidden'},403);
+    const pending=await env.DB.prepare(`SELECT person_id,email,display_name,note,status,created_at,updated_at FROM ekodi_board_member_requests
+      WHERE board_id=? AND status='pending' ORDER BY created_at LIMIT 200`).bind(instance.board_id).all();
+    const members=await env.DB.prepare(`SELECT m.person_id,m.role,m.created_at,r.email,r.display_name FROM ekodi_board_memberships m
+      LEFT JOIN ekodi_board_member_requests r ON r.board_id=m.board_id AND r.person_id=m.person_id
+      WHERE m.board_id=? AND m.status='active' ORDER BY m.role,r.display_name LIMIT 500`).bind(instance.board_id).all();
+    return noStore(boardJson(instance,{
+      pending:(pending.results||[]).map(r=>({personId:r.person_id,email:r.email,displayName:r.display_name,note:r.note,requestedAt:r.created_at,updatedAt:r.updated_at})),
+      members:(members.results||[]).map(r=>({personId:r.person_id,role:r.role,email:r.email||'',displayName:r.display_name||'',since:r.created_at}))
+    }));
+  }
+  if(sub==='/api/membership-requests/decision'&&method==='POST'){
+    if(!who.manage)return boardJson(instance,{error:'forbidden'},403);
+    const body=await parseBody(request)||{};
+    const personId=clean(body.personId,160),decision=lower(body.decision);
+    if(!personId||!['approve','reject'].includes(decision))return boardJson(instance,{error:'invalid_decision'},400);
+    const pending=await env.DB.prepare("SELECT person_id FROM ekodi_board_member_requests WHERE board_id=? AND person_id=? AND status='pending' LIMIT 1")
+      .bind(instance.board_id,personId).first();
+    if(!pending)return boardJson(instance,{error:'not_found'},404);
+    const stamp=now();
+    if(decision==='approve'){
+      // Never downgrade an existing manager to member.
+      await env.DB.prepare(`INSERT INTO ekodi_board_memberships(board_id,person_id,role,status,created_at,updated_at)
+        VALUES (?,?,'member','active',?,?)
+        ON CONFLICT(board_id,person_id) DO UPDATE SET status='active',
+        role=CASE WHEN role IN ('owner','admin','moderator') THEN role ELSE 'member' END,updated_at=excluded.updated_at`)
+        .bind(instance.board_id,personId,stamp,stamp).run();
+    }
+    await env.DB.prepare('UPDATE ekodi_board_member_requests SET status=?,decided_by=?,updated_at=? WHERE board_id=? AND person_id=?')
+      .bind(decision==='approve'?'approved':'rejected',who.email||who.personId,stamp,instance.board_id,personId).run();
+    await audit(env,instance,who,'membership.request.'+decision,'person',personId,{});
+    return noStore(boardJson(instance,{ok:true,personId,status:decision==='approve'?'approved':'rejected'}));
+  }
+  return boardJson(instance,{error:'method_not_allowed'},405);
+}
+
 export async function handleSiteBoardRequest(request,env){
   let route=resolveSiteBoardRoute(request.url);
   if(!route)route=await dynamicDomainRoute(request,env);
@@ -866,27 +971,61 @@ export async function handleSiteBoardRequest(request,env){
     if(method!=='GET')return boardJson(instance,{error:'method_not_allowed'},405);
     const otherSite=route.siteId==='ekodichurch'?'ekodimission':'ekodichurch';
     await ensureInstance(env,{siteId:otherSite,tenantSlug:otherSite});
-    return readSharedPublicSchedules(env,instance);
+    // Mission schedule details are for logged-in accounts: anonymous callers of the Mission
+    // endpoint get 401, and the Church cross-feed leaves Mission items out for them.
+    const missionPolicy=siteAccessPolicy('ekodimission');
+    if(missionPolicy?.readRequiresLogin&&!who.authenticated&&route.siteId==='ekodimission')
+      return tierDenied(instance,who,'read');
+    return readSharedPublicSchedules(env,instance,{includeMission:!(missionPolicy?.readRequiresLogin&&!who.authenticated)});
   }
   if(route.siteId==='ekodimission'&&sub==='/api/saturday/history'){
     return missionSaturdayHistory(request,env,instance,method);
   }
   if(route.siteId==='ekodimission'&&sub==='/api/saturday'){
-    return missionSaturdayBoard(request,env,instance,who,method);
+    // The meeting itself (date, time, place) stays public: Friday notifications and the
+    // Church home read it anonymously. Names, replies and counts are for logged-in accounts.
+    if(isMutation(method)){const gate=tierGate(instance,who,method);if(gate)return gate;}
+    const response=await missionSaturdayBoard(request,env,instance,who,method);
+    if(siteAccessPolicy(instance.site_id)?.readRequiresLogin&&!who.authenticated&&response.status===200){
+      const data=await response.clone().json().catch(()=>null);
+      if(data?.ok)return boardJson(instance,{ok:true,meeting:data.meeting,restricted:true,replies:[],
+        me:{authenticated:false,displayName:'',role:'anonymous',tier:'guest'}});
+    }
+    return response;
   }
   if(route.siteId==='ekodimission'&&sub==='/api/saturday/participation'){
+    const gate=tierGate(instance,who,method);
+    if(gate)return gate;
     return missionSaturdayParticipation(request,env,instance,who,method);
   }
   if(method==='GET'&&sub==='/api/me'){
-    const church=route.siteId==='ekodichurch';
-    const request_=church&&who.authenticated&&!who.boardMember
-      ?await env.DB.prepare('SELECT status,updated_at FROM ekodi_board_member_requests WHERE board_id=? AND person_id=? LIMIT 1').bind(instance.board_id,who.personId).first().catch(()=>null)
-      :null;
-    const response=boardJson(instance,{
-      authenticated:who.authenticated,role:who.role,manage:who.manage,
-      account:who.authenticated?who.email:'',
-      ...(church?{tier:churchAccessTier(who),boardMember:who.boardMember===true,membershipRequest:request_?{status:request_.status,updatedAt:request_.updated_at}:null}:{})
-    });
+    if(route.siteId==='ekodichurch'){
+      const church=route.siteId==='ekodichurch';
+      const request_=church&&who.authenticated&&!who.boardMember
+        ?await env.DB.prepare('SELECT status,updated_at FROM ekodi_board_member_requests WHERE board_id=? AND person_id=? LIMIT 1').bind(instance.board_id,who.personId).first().catch(()=>null)
+        :null;
+      const response=boardJson(instance,{
+        authenticated:who.authenticated,role:who.role,manage:who.manage,
+        account:who.authenticated?who.email:'',
+        ...(church?{tier:churchAccessTier(who),boardMember:who.boardMember===true,membershipRequest:request_?{status:request_.status,updatedAt:request_.updated_at}:null}:{})
+      });
+      response.headers.set('cache-control','private, no-store');
+      return response;
+    }
+    const policy=siteAccessPolicy(instance.site_id);
+    const payload={authenticated:who.authenticated,role:who.role,manage:who.manage,account:who.authenticated?who.email:''};
+    if(policy){
+      payload.tier=accessTier(who);
+      payload.boardMember=Boolean(who.boardMember||who.manage);
+      payload.permissions={read:!policy.readRequiresLogin||who.authenticated,write:!policy.writeRequiresMember||Boolean(who.boardMember||who.manage),manage:who.manage};
+      if(policy.memberApplications&&who.authenticated){
+        const row=who.boardMember||who.manage?null:await env.DB.prepare('SELECT status,display_name,updated_at FROM ekodi_board_member_requests WHERE board_id=? AND person_id=? LIMIT 1')
+          .bind(instance.board_id,who.personId).first().catch(()=>null);
+        payload.membershipRequest=row?{status:row.status,displayName:row.display_name,updatedAt:row.updated_at}:null;
+      }
+    }
+    
+    const response=boardJson(instance,payload);
     response.headers.set('cache-control','private, no-store');
     return response;
   }
@@ -942,6 +1081,14 @@ export async function handleSiteBoardRequest(request,env){
   // Keep the health identity and non-sensitive visibility config publicly readable.
   if(instance.visibility==='members'&&!who.boardMember&&sub!=='/api/health'&&sub!=='/api/config'){
     return boardJson(instance,{error:who.authenticated?'board_membership_required':'authentication_required'},who.authenticated?403:401);
+  }
+
+  if(siteAccessPolicy(instance.site_id)?.memberApplications&&sub.startsWith('/api/membership-requests')){
+    return membershipRequests(request,env,instance,who,method,sub);
+  }
+  if(!MEMBER_GATE_PUBLIC_PATHS.has(sub)&&!sub.startsWith('/api/memberships')&&!sub.startsWith('/api/lifecycle')){
+    const gate=tierGate(instance,who,method,{html:method==='GET'&&(sub==='/'||/^\/post\/\d+$/.test(sub)),route});
+    if(gate)return gate;
   }
 
   if(route.siteId==='ekodichurch'){
@@ -1011,7 +1158,11 @@ export async function handleSiteBoardRequest(request,env){
 
   if(method==='GET'&&sub==='/api/memberships'){
     if(!who.manage)return boardJson(instance,{error:'forbidden'},403);
-    const rows=await env.DB.prepare('SELECT person_id,role,status,created_at,updated_at FROM ekodi_board_memberships WHERE board_id=? ORDER BY role,person_id').bind(instance.board_id).all();
+    const rows=await env.DB.prepare(`SELECT m.person_id,m.role,m.status,m.created_at,m.updated_at,
+      COALESCE(a.email,'') AS email,COALESCE(a.display_name,'') AS display_name
+      FROM ekodi_board_memberships m LEFT JOIN ekodi_board_member_requests a
+      ON a.board_id=m.board_id AND a.person_id=m.person_id
+      WHERE m.board_id=? ORDER BY m.role,m.person_id`).bind(instance.board_id).all();
     return boardJson(instance,{items:rows.results||[]});
   }
   if(method==='PUT'&&sub==='/api/memberships'){

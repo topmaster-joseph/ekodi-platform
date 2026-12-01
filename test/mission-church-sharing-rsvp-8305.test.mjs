@@ -44,7 +44,11 @@ test('unique public planned count includes recurring/private/public per member a
   reply.run(bid,date,'F','공개 F','','join',stamp,stamp);
   const summary=await missionSaturdayPublicSummary(f.env,bid,date);
   assert.deepEqual(summary,{plannedJoin:4,comments:2},'A recurring + C private + D dedup + F public; B maybe and E cancel excluded');
-  const publicView=await f.fetch('ekodimission','/api/saturday');
+  // Counts are member-community detail: anonymous visitors get none, logged-in accounts see them.
+  const anonymousView=await f.fetch('ekodimission','/api/saturday');
+  assert.equal(anonymousView.status,200);
+  assert.equal(anonymousView.data.summary,undefined);
+  const publicView=await f.fetch('ekodimission','/api/saturday','GET',null,'visitor');
   assert.equal(publicView.status,200);
   assert.deepEqual(publicView.data.summary,summary);
   assert.ok(!JSON.stringify(publicView.data.summary).includes('person_id'));
@@ -79,11 +83,19 @@ test('two independent official boards share only published future schedule metad
   assert.equal(churchJson.status,201);
   const churchOwn=await f.fetch('ekodichurch','/api/posts?category=schedule');
   assert.deepEqual(churchOwn.data.items.map(x=>x.title).sort(),['교회 봉사 모임','교회 연말 모임'].sort());
-  const missionOwn=await f.fetch('ekodimission','/api/posts?category=mission-schedule');
+  assert.equal((await f.fetch('ekodimission','/api/posts?category=mission-schedule')).status,401);
+  const missionOwn=await f.fetch('ekodimission','/api/posts?category=mission-schedule','GET',null,'visitor');
   assert.deepEqual(missionOwn.data.items.map(x=>x.title),['선교회 연말 모임']);
-  const fromChurch=await f.fetch('ekodichurch','/api/shared-schedules');
-  const fromMission=await f.fetch('ekodimission','/api/shared-schedules');
+  const fromChurch=await f.fetch('ekodichurch','/api/shared-schedules','GET',null,'visitor');
+  const fromMission=await f.fetch('ekodimission','/api/shared-schedules','GET',null,'visitor');
   assert.equal(fromChurch.status,200);assert.equal(fromMission.status,200);
+  // Logged out: the Mission feed needs a login; the Church calendar drops Mission board posts only.
+  assert.equal((await f.fetch('ekodimission','/api/shared-schedules')).status,401);
+  const anonymousChurch=await f.fetch('ekodichurch','/api/shared-schedules');
+  assert.equal(anonymousChurch.status,200);
+  assert.ok(!anonymousChurch.data.items.some(x=>x.title==='선교회 연말 모임'));
+  assert.ok(anonymousChurch.data.items.some(x=>x.title==='교회 연말 모임'));
+  assert.ok(anonymousChurch.data.items.some(x=>x.kind==='recurring-meeting'&&x.source==='ekodimission'));
   assert.deepEqual(fromChurch.data.items,fromMission.data.items);
   for(const entry of ['교회 연말 모임','교회 봉사 모임','선교회 연말 모임'])assert.ok(fromChurch.data.items.some(x=>x.title===entry));
   const churchJsonProjection=fromChurch.data.items.find(x=>x.title==='교회 봉사 모임');
@@ -97,7 +109,7 @@ test('two independent official boards share only published future schedule metad
   assert.equal((await f.fetch('ekodichurch','/api/shared-schedules','POST',{date:next})).status,405);
   assert.match((await f.fetch('ekodichurch','/?category=schedule')).data,/<h1>주요일정<\/h1>/);
   assert.match((await f.fetch('ekodichurch','/?category=schedule')).data,/에코디교회 홈으로/);
-  assert.equal((await f.fetch('ekodimission','/api/posts?category=mission-schedule')).data.items.length,1);
+  assert.equal((await f.fetch('ekodimission','/api/posts?category=mission-schedule','GET',null,'visitor')).data.items.length,1);
  }finally{f.sql.close();}
 });
 
@@ -115,8 +127,8 @@ test('published Church and Mission feeds agree on 11:00 recurring Saturdays afte
   sql.run(board,legacyDate,'17:00','에코디교회','토요 성경토론과 함께하는 식사','scheduled','2026-11-05T00:00:00Z');
   sql.run(board,customDate,'15:30','사역지 현장','특별모임','scheduled','2026-11-05T00:00:00Z');
   const [church,mission]=await Promise.all([
-   f.fetch('ekodichurch','/api/shared-schedules'),
-   f.fetch('ekodimission','/api/shared-schedules')
+   f.fetch('ekodichurch','/api/shared-schedules','GET',null,'visitor'),
+   f.fetch('ekodimission','/api/shared-schedules','GET',null,'visitor')
   ]);
   assert.equal(church.status,200);assert.equal(mission.status,200);
   assert.deepEqual(church.data.items,mission.data.items);
@@ -191,11 +203,12 @@ test('Christmas source is shared identically by both existing calendar APIs, not
    return original(url,init);
   };
   const church=await f.fetch('ekodichurch','/api/shared-schedules');
-  const mission=await f.fetch('ekodimission','/api/shared-schedules');
+  const mission=await f.fetch('ekodimission','/api/shared-schedules','GET',null,'visitor');
   assert.equal(church.status,200);assert.equal(mission.status,200);
   const list=x=>x.data.items.filter(i=>i.kind==='christmas-activity');
+  // Published public events stay on the anonymous Church calendar.
   assert.deepEqual(list(church),list(mission));
   assert.equal(list(church).length,missionKstToday()<='2026-12-25'?2:0);
-  assert.equal((await f.fetch('ekodimission','/api/posts?category=mission-schedule')).data.items.length,0);
+  assert.equal((await f.fetch('ekodimission','/api/posts?category=mission-schedule','GET',null,'visitor')).data.items.length,0);
  }finally{globalThis.fetch=original;f.sql.close();}
 });

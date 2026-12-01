@@ -64,6 +64,9 @@ test('Mission official categories are board-manager-only and filtered independen
     const ts='2026-11-05T08:00:00Z';
     f.sql.prepare(`INSERT INTO ekodi_board_memberships(board_id,person_id,role,status,created_at,updated_at) VALUES(?,?,?,?,?,?)`)
       .run('site:ekodimission:main','admin:mission.manager@example.org','owner','active',ts,ts);
+    // A registered Mission member (writes allowed) who is not a board manager.
+    f.sql.prepare(`INSERT INTO ekodi_board_memberships(board_id,person_id,role,status,created_at,updated_at) VALUES(?,?,?,?,?,?)`)
+      .run('site:ekodimission:main','admin:mission.other@example.org','member','active',ts,ts);
 
     const anon=await f.call('/api/posts?category=mission-notice','POST',{title:'거짓 공지',body:'가짜',categoryId:'mission-notice'});
     assert.equal(anon.status,401);
@@ -85,17 +88,18 @@ test('Mission official categories are board-manager-only and filtered independen
     },'manager-secret');
     assert.equal(event.status,201);
 
-    const noticeList=await f.call('/api/posts?category=mission-notice');
+    assert.equal((await f.call('/api/posts?category=mission-notice')).status,401,'Mission details need a login');
+    const noticeList=await f.call('/api/posts?category=mission-notice','GET',null,'other-secret');
     assert.equal(noticeList.status,200);
     assert.equal(noticeList.data.items.length,1);
     assert.equal(noticeList.data.items[0].id,notice.data.id);
     assert.equal(noticeList.data.items[0].categoryId,'mission-notice');
-    const scheduleList=await f.call('/api/posts?category=mission-schedule');
+    const scheduleList=await f.call('/api/posts?category=mission-schedule','GET',null,'other-secret');
     assert.deepEqual(scheduleList.data.items.map(p=>p.id),[event.data.id]);
-    const all=await f.call('/api/posts');
+    const all=await f.call('/api/posts','GET',null,'other-secret');
     assert.equal(all.data.items.length,3);
 
-    const noticesPage=await f.call('/?category=mission-notice');
+    const noticesPage=await f.call('/?category=mission-notice','GET',null,'other-secret');
     assert.equal(noticesPage.status,200);
     assert.match(noticesPage.data,/<h1>공지사항<\/h1>/);
     assert.doesNotMatch(noticesPage.data,/일반 대화/);
@@ -107,7 +111,7 @@ test('Mission official categories are board-manager-only and filtered independen
     assert.equal(demotedEdit.status,403);
     const demotedDelete=await f.call('/api/posts/'+event.data.id,'DELETE',null,'manager-secret');
     assert.equal(demotedDelete.status,403);
-    assert.equal((await f.call('/api/posts?category=mission-schedule')).data.items.length,1);
+    assert.equal((await f.call('/api/posts?category=mission-schedule','GET',null,'other-secret')).data.items.length,1);
   }finally{f.sql.close();}
 });
 
