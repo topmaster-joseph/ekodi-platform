@@ -40,7 +40,7 @@ jobs:
       - name: Verify reviewed migration blobs and scope
         run: |
           set -euo pipefail
-          test "$(git hash-object supabase/migrations/20261201214000_mission_christmas_2026_guest_registration.sql)" = 'da7bd4de1a85c2ff04c2826eb0146db96747a402'
+          test "$(git hash-object supabase/migrations/20261201214000_mission_christmas_2026_guest_registration.sql)" = 'e7d430bb9f2d53a9a2dc0a1fecb7ad705fddddef'
           bash -n scripts/deploy-mission-christmas-2026-guest-schema.sh
           node --test test/mission-christmas-2026-guest-registration.test.mjs test/mission-christmas-2026-mobile-tabs.test.mjs test/mission-christmas-2026-member-registration.test.mjs
   production:

@@ -20,7 +20,7 @@ query() {
 }
 
 migration='supabase/migrations/20261201214000_mission_christmas_2026_guest_registration.sql'
-test "$(git hash-object "$migration")" = 'da7bd4de1a85c2ff04c2826eb0146db96747a402'
+test "$(git hash-object "$migration")" = 'e7d430bb9f2d53a9a2dc0a1fecb7ad705fddddef'
 query scripts/sql/mission-christmas-2026-guest-preflight.sql true "$tmp/pre.json"
 jq -c '.[0]' "$tmp/pre.json"
 jq -e 'length==1 and .[0].baseline==true' "$tmp/pre.json" >/dev/null
