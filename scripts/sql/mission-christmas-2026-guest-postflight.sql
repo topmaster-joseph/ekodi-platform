@@ -1,0 +1,8 @@
+select
+ (select count(*)=17 from public.activities a join public.tenants t on t.id=a.workspace_tenant_id where t.slug='ekodimission' and a.metadata->>'series_key'='2026-christmas') as series_preserved,
+ (select relrowsecurity from pg_class where oid='private.christmas_2026_guest_receipts'::regclass) as receipt_rls,
+ not has_table_privilege('anon','private.christmas_2026_guest_receipts','SELECT,INSERT,UPDATE,DELETE') and not has_table_privilege('authenticated','private.christmas_2026_guest_receipts','SELECT,INSERT,UPDATE,DELETE') as receipt_private,
+ has_function_privilege('anon','public.mission_christmas_2026_guest_apply(text[],text,text,text,integer,text,text,boolean,text)','EXECUTE') and not has_function_privilege('authenticated','public.mission_christmas_2026_guest_apply(text[],text,text,text,integer,text,text,boolean,text)','EXECUTE') as guest_scope,
+ not has_function_privilege('anon','public.mission_christmas_2026_claim(text)','EXECUTE') and has_function_privilege('authenticated','public.mission_christmas_2026_claim(text)','EXECUTE') as claim_scope,
+ not has_function_privilege('anon','public.mission_christmas_2026_my_applications()','EXECUTE') and not has_function_privilege('anon','public.mission_christmas_2026_apply(text[],integer,text,text,boolean,boolean)','EXECUTE') and not has_function_privilege('anon','public.mission_christmas_2026_admin_snapshot(text,text)','EXECUTE') as management_private,
+ (select count(*)=3 from pg_trigger where tgrelid='public.activity_participations'::regclass and tgname in ('activity_christmas_2026_capacity_guard','mission_christmas_2026_identity_guard','mission_christmas_2026_free_guard') and not tgisinternal and tgenabled='O') as guards;
