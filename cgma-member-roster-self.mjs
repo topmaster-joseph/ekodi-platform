@@ -43,6 +43,27 @@ export function createRosterSelfService(deps){
       return pending();
     }catch{return unavailable();}
   }
+  async function queue(request){
+    try{
+      const who=await person(request);
+      if(!who)return response({status:'identity_required'},401);
+      if(!await deps.authorizeReviewer(request,who))return response({status:'forbidden'},403);
+      const records=await deps.store.pending();
+      const rows=await deps.rows();
+      const matches=[];
+      for(const record of records){
+        if(record.person_id===who.person_id)continue;
+        if(!await deps.targetActive(record.auth_user_id,record.person_id))continue;
+        const match=await candidate(rows,record.proof);
+        const base={personId:record.person_id,version:record.version,requestedAt:record.updated_at};
+        if(!match){matches.push({...base,status:'review_required'});continue;}
+        const shop=await deps.resolveStore(match);
+        if(!shop){matches.push({...base,status:'review_required'});continue;}
+        matches.push({...base,status:'candidate',rosterNo:match.no,storeId:shop,store:match.store,name:match.name,phoneMasked:match.phone.slice(0,3)+'****'+match.phone.slice(-4)});
+      }
+      return response({status:'review_queue',items:matches});
+    }catch{return unavailable();}
+  }
   async function review(request,input){
     try{
       const who=await person(request);
@@ -51,12 +72,14 @@ export function createRosterSelfService(deps){
       if(!validId(input?.personId)||!validId(input?.storeId)||typeof input?.version!=='string'||!['in_person','registered_contact'].includes(input?.reviewMethod)||input.personId===who.person_id)return response({status:'invalid_input'},400);
       const record=await deps.store.find(input.personId);
       if(!record||record.person_id!==input.personId||record.tenant!=='cheonggye'||record.state!=='pending'||record.version!==input.version)return response({status:'conflict'},409);
+      if(!await deps.targetActive(record.auth_user_id,input.personId))return response({status:'review_required'},409);
       const match=await candidate(await deps.rows(),record.proof);
       if(!match||!await deps.storeAllowed(input.storeId,match))return response({status:'review_required'},409);
       // Atomic compare-and-set and a unique active proof constraint are mandatory.
+      if(!await deps.authorizeReviewer(request,who))return response({status:'forbidden'},403);
       const ok=await deps.store.approve({personId:input.personId,version:record.version,proof:record.proof,rosterNo:match.no,storeId:input.storeId,reviewerId:who.auth_user_id,reviewMethod:input.reviewMethod});
       return ok?response({status:'confirmed'}):response({status:'conflict'},409);
     }catch{return unavailable();}
   }
-  return {read,submit,review};
+  return {read,submit,queue,review};
 }
