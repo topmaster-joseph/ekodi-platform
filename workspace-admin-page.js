@@ -698,7 +698,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     if(!force&&((active&&['INPUT','SELECT','TEXTAREA'].includes(active.tagName))||document.querySelector('dialog[open]')))return;
     activityLiveBusy=true;
     try{
-      const fresh=await activityRpc(workspace==='ekodimission'&&isMissionChristmasActivity(activityKey)?'mission_christmas_2026_admin_snapshot':'activity_admin_snapshot',{p_workspace_slug:workspace,p_activity_key:activityKey});
+      const fresh=await christmasActivitySnapshot(activityKey);
       const signature=activitySnapshotSignature(fresh);
       if(force||signature!==activityLiveSignature){activityLiveSignature=signature;await activityAdmin(activityKey,true)}
     }catch{}finally{activityLiveBusy=false}
@@ -718,6 +718,12 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     const missionGateway=workspace==='ekodimission';
     const r=await fetch(missionGateway?'/mission/api/admin/activity-rpc':SUPABASE_URL+'/rest/v1/rpc/'+encodeURIComponent(name),{method:'POST',headers:{...(missionGateway?{}:{apikey:SUPABASE_KEY}),authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(missionGateway?{rpc:name,args:body}:body),cache:'no-store'});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.message||d.error||('activity_'+r.status)),{status:r.status,code:d.code||d.error});return d;
+  }
+  async function christmasActivitySnapshot(activityKey){
+    const args={p_workspace_slug:workspace,p_activity_key:activityKey};
+    if(workspace!=='ekodimission'||!isMissionChristmasActivity(activityKey))return activityRpc('activity_admin_snapshot',args);
+    try{return await activityRpc('mission_christmas_2026_admin_snapshot',args)}
+    catch(e){if(e.code!=='activity_schema_not_ready'&&e.code!=='PGRST202')throw e;return activityRpc('activity_admin_snapshot',args)}
   }
   const ACTIVITY_STATUS_LABEL=Object.freeze({applied:'신청',waitlist:'대기',confirmed:'확정',attended:'참석',no_show:'불참',cancelled:'취소'});
   const FOLLOW_UP_LABEL=Object.freeze({none:'없음',pending:'후속 필요',contacted:'연락함',closed:'완료'});
@@ -739,7 +745,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
       const requested=activityKeyOverride||new URLSearchParams(location.search).get('activity')||missionDefault||activities[0]?.activity_key||'';
       const christmas=workspace==='ekodimission'&&isMissionChristmasActivity(requested);
       const [snap,shareInfo,paymentSnap,messageHistory]=requested?await Promise.all([
-        activityRpc(christmas?'mission_christmas_2026_admin_snapshot':'activity_admin_snapshot',{p_workspace_slug:workspace,p_activity_key:requested}),
+        christmasActivitySnapshot(requested),
         activityRpc('activity_admin_share_status',{p_workspace_slug:workspace,p_activity_key:requested}).catch(()=>({active:false,unavailable:true})),
         christmas?Promise.resolve({summary:{},payments:[]}):activityRpc('activity_admin_payment_snapshot',{p_workspace_slug:workspace,p_activity_key:requested}).catch(()=>({summary:{},payments:[]})),
         activityRpc('activity_admin_message_history',{p_workspace_slug:workspace,p_activity_key:requested,p_limit:10}).catch(()=>({messages:[]}))

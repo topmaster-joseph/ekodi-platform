@@ -32,7 +32,7 @@
   let busy=false,ready=false,seq=0;
   function controls(){submit.disabled=busy||!ready;cancel.disabled=busy||!ready;login.hidden=Boolean(token());}
   function paint(rows){mine.replaceChildren();const h=document.createElement('h3');h.textContent='내 신청 현황';mine.append(h);
-    for(const a of rows){const item=document.createElement('p');const field=Array.from(form.querySelectorAll('[name=activity]')).find(e=>e.value===a.activity_key);item.textContent=(field?.parentElement?.textContent.trim()||a.activity_key)+' · '+(labels[a.status]||'확인 필요')+' · '+a.party_size+'명';mine.append(item);}
+    for(const a of rows){const item=document.createElement('p');const field=Array.from(form.querySelectorAll('[name=activity]')).find(e=>e.value===a.activity_key);item.textContent=(a.activity_key.includes('-outreach-')?'12월 '+a.activity_key.slice(4,6)+'일 '+(a.activity_key.endsWith('-am')?'오전':'오후'):(field?.parentElement?.textContent.trim()||a.activity_key))+' · '+(labels[a.status]||'확인 필요')+' · '+a.party_size+'명';mine.append(item);}
     if(!rows.length){const item=document.createElement('p');item.textContent='신청 내역이 없습니다.';mine.append(item);}
   }
   async function read(){const n=++seq,bearer=token();ready=false;mine.replaceChildren();controls();if(!bearer){status.textContent='로그인 후 신청할 수 있습니다.';return;}
@@ -87,6 +87,7 @@
 (()=>{
  const root=document.querySelector('[data-christmas-page]');if(!root)return;
  const guests=[...root.querySelectorAll('[data-christmas-guest]')],member=root.querySelector('[data-christmas-form]'),partner=root.querySelector('[data-christmas-partner]'),claim=root.querySelector('[data-christmas-claim]');
+ if(!claim)return;
  const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
  const messages={CLAIM_INVALID:'접수번호와 로그인 계정의 확인된 이메일을 확인해 주세요.',CLAIM_REVIEW_REQUIRED:'이미 신청한 일정이 있거나 접수가 마감되었습니다. 운영자에게 연결을 문의해 주세요.',GUEST_RATE_LIMIT:'오늘의 비로그인 신청 횟수를 초과했습니다. 로그인 후 관리하거나 운영자에게 문의해 주세요.',APPLICATION_CLOSED:'신청이 마감된 일정이 있습니다.',INVALID_FIELDS:'입력 항목과 개인정보 동의를 확인해 주세요.'};
  function sync(){const signed=Boolean(token());guests.forEach(f=>f.hidden=signed);if(member)member.hidden=!signed;if(partner)partner.hidden=!signed;if(claim)claim.hidden=!signed;const login=root.querySelector('[data-christmas-login]');if(login)login.hidden=signed;}
