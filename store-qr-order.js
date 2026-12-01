@@ -15,7 +15,7 @@ export const STORE_QR_ORDER_STORES = Object.freeze({
     aliases: { '클래식': '클래식(L)' }
   })
 });
-export const STORE_QR_ORDER_ASSET_VERSION = '20261130c';
+export const STORE_QR_ORDER_ASSET_VERSION = '20261201a';
 // Bank transfer details shown until online payment is approved. Only fill these
 // with details confirmed by the store owner; never guess an account number.
 // Env override: STORE_DEPOSIT_<SLUG> = "은행|계좌번호|예금주".
@@ -84,6 +84,18 @@ async function loadSnapshot(slug, env, fetchImpl) {
   } catch { return null; }
 }
 
+export function renderStoreOrderTabs(groups) {
+  if (!Array.isArray(groups) || !groups.length) return '';
+  const nav = groups.map((group, index) => `<a href="#qo-${index}" role="tab" id="qo-tab-${index}" aria-controls="qo-${index}" aria-selected="${index === 0 ? 'true' : 'false'}" data-tab="${index}">${esc(group.label)} <small>${group.items.length}</small></a>`).join('');
+  const sections = groups.map((group, index) => `<section class="qo-group" id="qo-${index}" role="tabpanel" aria-labelledby="qo-tab-${index}" data-panel="${index}"><h2>${esc(group.label)} <small>${group.items.length}개</small></h2>${group.items.map((item) => `<article class="qo-item"><div><h3>${esc(item.name)}</h3>${item.description ? `<p>${esc(item.description)}</p>` : ''}<strong>${item.base_price.toLocaleString('ko-KR')}원</strong></div><div class="qo-qty" data-id="${esc(item.id)}"><button type="button" data-step="-1" aria-label="${esc(item.name)} 빼기">−</button><output data-qty-for="${esc(item.id)}" data-name="${esc(item.name)}" data-price="${item.base_price}" data-item-price="${item.base_price}">0</output><button type="button" data-step="1" aria-label="${esc(item.name)} 담기">+</button></div></article>`).join('')}</section>`).join('');
+  return `<nav class="qo-nav" role="tablist" aria-label="메뉴 분류">${nav}</nav>${sections}`;
+}
+
+export function renderStoreOrderCart({ storeName, table = '', phone = '', phoneText = '', extraActions = '', note = '온라인 결제는 지원하지 않습니다. 금액은 매장 판매가 기준이며 옵션·쿠폰은 매장에서 최종 확인합니다.' }) {
+  return `<aside class="qo-cart" aria-label="주문서" data-store="${esc(storeName)}" data-table="${esc(table)}"><div class="qo-wrap"><details id="qo-sheet"><summary><span>🛒 주문서 <b id="qo-count">0</b>개</span><strong id="qo-total">0원</strong><span class="qo-open">펼치기</span></summary><ol id="qo-lines"><li class="qo-line qo-line-empty">메뉴의 + 버튼을 눌러 담아 주세요.</li></ol><p class="qo-note">${esc(note)}</p><div class="qo-actions"><button type="button" id="qo-copy">주문서 복사</button>${phone ? `<a class="qo-call" href="${esc(phone)}" aria-label="매장 전화 ${esc(phoneText)}">📞 전화 주문</a>` : ''}${extraActions}<button type="button" id="qo-clear">비우기</button></div></details></div></aside><div id="qo-toast" role="status" aria-live="polite"></div>`;
+}
+
+
 export async function renderStoreQrOrderPage(request, env = {}, slug, fetchImpl = fetch) {
   const store = STORE_QR_ORDER_STORES[slug];
   if (!store) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
@@ -94,16 +106,13 @@ export async function renderStoreQrOrderPage(request, env = {}, slug, fetchImpl 
   const phoneText = text(snapshot?.store?.phone || store.fallbackPhone, 20);
   const phone = phoneHref(phoneText);
   const table = tableLabel(request.url);
-  const nav = groups.map((group, index) => `<a href="#qo-${index}" role="tab" id="qo-tab-${index}" aria-controls="qo-${index}" aria-selected="${index === 0 ? 'true' : 'false'}" data-tab="${index}">${esc(group.label)} <small>${group.items.length}</small></a>`).join('');
   const deposit = storeDepositAccount(slug, env);
-  const sections = groups.map((group, index) => `<section class="qo-group" id="qo-${index}" role="tabpanel" aria-labelledby="qo-tab-${index}" data-panel="${index}"><h2>${esc(group.label)} <small>${group.items.length}개</small></h2>${group.items.map((item) => `<article class="qo-item"><div><h3>${esc(item.name)}</h3>${item.description ? `<p>${esc(item.description)}</p>` : ''}<strong>${item.base_price.toLocaleString('ko-KR')}원</strong></div><div class="qo-qty" data-id="${esc(item.id)}"><button type="button" data-step="-1" aria-label="${esc(item.name)} 빼기">−</button><output data-qty-for="${esc(item.id)}" data-name="${esc(item.name)}" data-price="${item.base_price}">0</output><button type="button" data-step="1" aria-label="${esc(item.name)} 담기">+</button></div></article>`).join('')}</section>`).join('');
   const empty = '<div class="qo-empty"><strong>판매 메뉴를 불러오지 못했습니다.</strong><p>잠시 후 다시 열거나 매장으로 전화 주문해 주세요.</p></div>';
   const html = `<!doctype html><html lang="ko" data-store-order="${esc(slug)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="${esc(store.theme)}"><meta name="description" content="${esc(store.name)} QR 주문 — 매장 판매 메뉴와 가격을 고르고 주문서를 만들어 전화 또는 카운터에서 주문합니다."><link rel="canonical" href="https://ekodi.kr${storeQrOrderPath(slug)}"><link rel="stylesheet" href="/_ekodi/space/store-order.css?v=${STORE_QR_ORDER_ASSET_VERSION}"><title>QR 주문 | ${esc(store.name)}</title></head><body>
 <a class="qo-skip" href="#qo-main">본문으로 이동</a>
 <header class="qo-hero"><div class="qo-wrap"><p>${esc(store.kicker)}</p><h1>${esc(store.name)} QR 주문</h1><p class="qo-lead">메뉴를 담으면 주문서가 만들어집니다. ${table ? `<b>테이블 ${esc(table)}</b> 주문서로 카운터에 보여 주시거나` : '주문서를'} 매장 전화로 불러 주세요. 결제는 매장에서 합니다.</p><a class="qo-back" href="/${esc(slug)}">매장 홈으로</a></div></header>
-<main id="qo-main" class="qo-wrap"><nav class="qo-nav" role="tablist" aria-label="메뉴 분류">${nav}</nav>${groups.length ? sections : empty}<section class="qo-deposit" aria-labelledby="qo-deposit-h"><h2 id="qo-deposit-h">입금 안내</h2><p>온라인 주문결제가 열리기 전까지는 매장 결제 또는 계좌이체로 결제합니다.</p>${deposit ? `<dl><dt>은행</dt><dd>${esc(deposit.bank)}</dd><dt>계좌번호</dt><dd><b id="qo-account">${esc(deposit.number)}</b> <button type="button" id="qo-copy-account" data-account="${esc(deposit.number)}">계좌 복사</button></dd><dt>예금주</dt><dd>${esc(deposit.holder)}</dd></dl><p class="qo-note">입금자명에 주문자 이름(또는 테이블 번호)을 적고, 이체 후 매장에 주문서를 보여 주거나 전화로 알려 주세요.</p>` : `<p class="qo-note"><b>입금계좌는 매장에서 안내합니다.</b> ${phone ? `<a href="${esc(phone)}">${esc(phoneText)}</a>로 문의해 주세요.` : '카운터에 문의해 주세요.'}</p>`}</section></main>
-<aside class="qo-cart" aria-label="주문서" data-store="${esc(store.name)}" data-table="${esc(table)}"><div class="qo-wrap"><details id="qo-sheet"><summary><span>주문서 <b id="qo-count">0</b>개</span><strong id="qo-total">0원</strong></summary><ol id="qo-lines"></ol><p class="qo-note">온라인 결제는 지원하지 않습니다. 금액은 매장 판매가 기준이며 옵션·쿠폰은 매장에서 최종 확인합니다.</p><div class="qo-actions"><button type="button" id="qo-copy">주문서 복사</button>${phone ? `<a class="qo-call" href="${esc(phone)}">전화로 주문 ${esc(phoneText)}</a>` : ''}<button type="button" id="qo-clear">비우기</button></div></details></div></aside>
-<div id="qo-toast" role="status" aria-live="polite"></div>
+<main id="qo-main" class="qo-wrap">${groups.length ? renderStoreOrderTabs(groups) : empty}<section class="qo-deposit" aria-labelledby="qo-deposit-h"><h2 id="qo-deposit-h">입금 안내</h2><p>온라인 주문결제가 열리기 전까지는 매장 결제 또는 계좌이체로 결제합니다.</p>${deposit ? `<dl><dt>은행</dt><dd>${esc(deposit.bank)}</dd><dt>계좌번호</dt><dd><b id="qo-account">${esc(deposit.number)}</b> <button type="button" id="qo-copy-account" data-account="${esc(deposit.number)}">계좌 복사</button></dd><dt>예금주</dt><dd>${esc(deposit.holder)}</dd></dl><p class="qo-note">입금자명에 주문자 이름(또는 테이블 번호)을 적고, 이체 후 매장에 주문서를 보여 주거나 전화로 알려 주세요.</p>` : `<p class="qo-note"><b>입금계좌는 매장에서 안내합니다.</b> ${phone ? `<a href="${esc(phone)}">${esc(phoneText)}</a>로 문의해 주세요.` : '카운터에 문의해 주세요.'}</p>`}</section></main>
+${renderStoreOrderCart({ storeName: store.name, table, phone, phoneText })}
 <script defer src="/_ekodi/space/store-order.js?v=${STORE_QR_ORDER_ASSET_VERSION}"></script></body></html>`;
   return new Response(request.method === 'HEAD' ? null : html, { headers: {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex,nofollow,noarchive',
@@ -111,25 +120,30 @@ export async function renderStoreQrOrderPage(request, env = {}, slug, fetchImpl 
   } });
 }
 
-export function storeQrOrderCss() {
-  return new Response(String.raw`:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#fbf8f2;color:#1c2421;font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.55;padding-bottom:92px}
+export const storeOrderComponentCss = String.raw`.qo-nav{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:10px 14px;background:#fbf8f2;border-bottom:1px solid #ece5da}.qo-nav::-webkit-scrollbar{display:none}.qo-nav a{flex:none;display:inline-flex;align-items:center;gap:4px;padding:8px 13px;border:1px solid #ddd6ca;border-radius:999px;background:#fff;color:#1c2421;text-decoration:none;font-size:13px;font-weight:750;white-space:nowrap}.qo-nav a[aria-selected=true]{background:#0f6b3a;border-color:#0f6b3a;color:#fff}.qo-nav small{opacity:.7;font-weight:600}
+.qo-group{scroll-margin-top:60px;margin:12px 0 18px}.qo-group[hidden]{display:none}.qo-group h2{font-size:18px;margin:6px 0 10px}.qo-group h2 small{font-size:12px;color:#6c7270;font-weight:600}
+.qo-group{display:block}.qo-group>.qo-item{margin-bottom:8px}
+.qo-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;background:#fff;border:1px solid #ece5da;border-radius:12px}.qo-item>div:first-child{min-width:0}.qo-item h3{margin:0;font-size:15px;line-height:1.35}.qo-item p{margin:3px 0 2px;font-size:12px;line-height:1.45;color:#6c7270}.qo-item strong{display:block;margin-top:2px;font-size:15px;color:#1c2421}.qo-item.on{border-color:#0f6b3a;box-shadow:0 0 0 1px #0f6b3a inset;background:#f5fbf7}
+.qo-qty{display:flex;align-items:center;gap:4px;flex:none}.qo-qty button{width:38px;height:38px;border-radius:10px;border:1px solid #cfc7ba;background:#fff;color:#1c2421;font-size:20px;line-height:1;cursor:pointer;padding:0}.qo-qty button[data-step="1"]{background:#0f6b3a;border-color:#0f6b3a;color:#fff}.qo-qty output{min-width:24px;text-align:center;font-weight:850;font-size:15px}
+.qo-empty{background:#fff;border:1px dashed #c8bfb2;border-radius:12px;padding:20px}
+.qo-cart{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-top:1px solid #e2dbcf;box-shadow:0 -6px 20px rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom)}.qo-cart .qo-wrap{width:min(980px,calc(100% - 28px));margin:0 auto}.qo-cart summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0;cursor:pointer;font-weight:850;list-style:none;color:#1c2421}.qo-cart summary::-webkit-details-marker{display:none}.qo-cart summary strong{margin-left:auto;font-size:18px;color:#0f6b3a}.qo-open{font-size:12px;font-weight:700;color:#6c7270}details[open] .qo-open{font-size:0}details[open] .qo-open::after{content:'접기';font-size:12px}
+.qo-cart ol{margin:0;padding:0;list-style:none;max-height:38vh;overflow:auto;font-size:14px}.qo-line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #eee6d8}.qo-line span{min-width:0}.qo-line b{white-space:nowrap}.qo-line-empty{color:#6c7270;justify-content:center}
+.qo-note{font-size:12px;color:#6c7270;margin:8px 0}.qo-actions{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:14px}.qo-actions button,.qo-actions a{flex:1 1 140px;display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 12px;border-radius:11px;border:1px solid #cfc7ba;background:#fff;font:inherit;font-weight:800;color:#1c2421;text-decoration:none;cursor:pointer;text-align:center;white-space:nowrap;font-size:15px}.qo-actions .qo-call{background:#0f6b3a;border-color:#0f6b3a;color:#fff}.qo-actions button[disabled]{opacity:.55;cursor:not-allowed}
+.qo-deposit{margin:22px 0 10px;padding:16px;border:1px solid #e3d9c6;border-radius:12px;background:#fffdf6}.qo-deposit h2{margin:0 0 6px;font-size:17px}.qo-deposit p{margin:0 0 8px;font-size:13px}.qo-deposit dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:8px 0;font-size:15px}.qo-deposit dt{color:#6c7270}.qo-deposit dd{margin:0}.qo-deposit button{margin-left:6px;padding:4px 10px;border:1px solid #cfc7ba;border-radius:8px;background:#fff;font:inherit;font-size:12px;cursor:pointer}
+#qo-toast{position:fixed;left:50%;bottom:110px;z-index:60;transform:translateX(-50%);background:#1c2421;color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}#qo-toast.show{opacity:1}
+.qo-nav a:focus-visible,.qo-qty button:focus-visible,.qo-actions :focus-visible,.qo-cart summary:focus-visible{outline:3px solid #f39a1e;outline-offset:2px}
+@media(min-width:760px){.qo-group:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.qo-group h2{grid-column:1/-1}.qo-group>.qo-item{margin:0}}
+@media(prefers-reduced-motion:reduce){#qo-toast{transition:none}}`;
+const storeOrderPageCss = String.raw`:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#fbf8f2;color:#1c2421;font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.55;padding-bottom:96px}
 .qo-skip{position:absolute;left:-9999px}.qo-skip:focus{left:10px;top:10px;background:#fff;padding:8px;z-index:9}
 .qo-wrap{width:min(980px,calc(100% - 28px));margin:0 auto}
-.qo-hero{background:#0f6b3a;color:#fff;padding:26px 0 20px}.qo-hero p{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.85}.qo-hero h1{margin:6px 0;font-size:clamp(24px,5vw,36px);letter-spacing:-.04em}.qo-hero .qo-lead{font-size:14px;letter-spacing:0;font-weight:500;opacity:1}.qo-back{display:inline-block;margin-top:10px;color:#fff;font-size:13px}
-.qo-nav{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;padding:10px 0;background:#fbf8f2}.qo-nav a{flex:none;padding:7px 12px;border:1px solid #ddd6ca;border-radius:999px;background:#fff;color:inherit;text-decoration:none;font-size:13px;font-weight:750}
-.qo-group{scroll-margin-top:60px;margin:8px 0 18px}.qo-group[hidden]{display:none}.qo-nav a[aria-selected=true]{background:#0f6b3a;border-color:#0f6b3a;color:#fff}.qo-nav small{opacity:.7;font-weight:600}.qo-group h2 small{font-size:12px;color:#6c7270;font-weight:600}.qo-item.on{border-color:#0f6b3a;box-shadow:0 0 0 1px #0f6b3a inset}.qo-deposit{margin:22px 0 10px;padding:16px;border:1px solid #e3d9c6;border-radius:12px;background:#fffdf6}.qo-deposit h2{margin:0 0 6px;font-size:17px}.qo-deposit p{margin:0 0 8px;font-size:13px}.qo-deposit dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:8px 0;font-size:15px}.qo-deposit dt{color:#6c7270}.qo-deposit dd{margin:0}.qo-deposit button{margin-left:6px;padding:4px 10px;border:1px solid #cfc7ba;border-radius:8px;background:#fff;font:inherit;font-size:12px;cursor:pointer}.qo-line{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed #eee6d8}.qo-line span{min-width:0}.qo-line b{white-space:nowrap}.qo-group h2{font-size:18px;margin:6px 0 8px}
-.qo-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;background:#fff;border:1px solid #ece5da;border-radius:12px}.qo-item h3{margin:0;font-size:15px}.qo-item p{margin:2px 0;font-size:12px;color:#6c7270}.qo-item strong{font-size:15px}
-.qo-qty{display:flex;align-items:center;gap:6px;flex:none}.qo-qty button{width:38px;height:38px;border-radius:10px;border:1px solid #cfc7ba;background:#fff;font-size:20px;line-height:1;cursor:pointer}.qo-qty output{min-width:22px;text-align:center;font-weight:850}
-.qo-empty{background:#fff;border:1px dashed #c8bfb2;border-radius:12px;padding:20px}
-.qo-cart{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fff;border-top:1px solid #e2dbcf;box-shadow:0 -6px 20px #0001}.qo-cart summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0;cursor:pointer;font-weight:850;list-style:none}.qo-cart summary::-webkit-details-marker{display:none}
-.qo-cart ol{margin:0;padding:0;list-style:none;max-height:38vh;overflow:auto;font-size:14px}.qo-note{font-size:12px;color:#6c7270}.qo-actions{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:14px}.qo-actions button,.qo-call{flex:1 1 140px;display:inline-flex;align-items:center;justify-content:center;min-height:46px;border-radius:11px;border:1px solid #cfc7ba;background:#fff;font:inherit;font-weight:800;color:inherit;text-decoration:none;cursor:pointer}.qo-call{background:#0f6b3a;border-color:#0f6b3a;color:#fff}
-#qo-toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#1c2421;color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}#qo-toast.show{opacity:1}
-a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #f39a1e;outline-offset:2px}
-@media(prefers-reduced-motion:reduce){#qo-toast{transition:none}}`, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
+.qo-hero{background:#0f6b3a;color:#fff;padding:18px 0 16px}.qo-hero p{margin:0;font-size:11px;font-weight:800;letter-spacing:.08em;opacity:.85}.qo-hero h1{margin:4px 0;font-size:clamp(22px,5.5vw,32px);line-height:1.2;letter-spacing:-.03em}.qo-hero .qo-lead{font-size:13px;letter-spacing:0;font-weight:500;opacity:.95}.qo-back{display:inline-block;margin-top:6px;color:#fff;font-size:13px}
+`;
+export function storeQrOrderCss() {
+  return new Response(storeOrderPageCss + storeOrderComponentCss, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
 }
 
-export function storeQrOrderScript() {
-  return new Response(String.raw`(()=>{'use strict';
+export const storeOrderClientJs = String.raw`(()=>{'use strict';
 const cart=document.querySelector('.qo-cart');if(!cart)return;
 const lines=document.getElementById('qo-lines'),total=document.getElementById('qo-total'),count=document.getElementById('qo-count'),toast=document.getElementById('qo-toast');
 const qty=new Map();let timer;
@@ -139,13 +153,15 @@ tabs.forEach(t=>t.addEventListener('click',e=>{e.preventDefault();show(t.dataset
 if(tabs.length)show(0);
 const say=m=>{if(!toast)return;toast.textContent=m;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),1600)};
 const won=n=>n.toLocaleString('ko-KR')+'원';
-function render(){let sum=0,items=0;lines.textContent='';for(const out of document.querySelectorAll('output[data-qty-for]')){const q=qty.get(out.dataset.qtyFor)||0;out.textContent=String(q);if(!q)continue;const price=Number.parseInt(out.dataset.price,10);if(!Number.isSafeInteger(price))continue;sum+=q*price;items+=q;const li=document.createElement('li');li.className='qo-line';const n=document.createElement('span');n.textContent=out.dataset.name+' × '+q;const a=document.createElement('b');a.textContent=won(q*price);li.append(n,a);li.dataset.sheet=out.dataset.name+' × '+q+' = '+won(q*price);lines.append(li)}for(const out of document.querySelectorAll('output[data-qty-for]'))out.closest('.qo-item')?.classList.toggle('on',(qty.get(out.dataset.qtyFor)||0)>0);total.textContent=won(sum);count.textContent=String(items);return {sum,items}}
+function render(){let sum=0,items=0;lines.textContent='';for(const out of document.querySelectorAll('output[data-qty-for]')){const q=qty.get(out.dataset.qtyFor)||0;out.textContent=String(q);if(!q)continue;const price=Number.parseInt(out.dataset.price,10);if(!Number.isSafeInteger(price))continue;sum+=q*price;items+=q;const li=document.createElement('li');li.className='qo-line';const n=document.createElement('span');n.textContent=out.dataset.name+' × '+q;const a=document.createElement('b');a.textContent=won(q*price);li.append(n,a);li.dataset.sheet=out.dataset.name+' × '+q+' = '+won(q*price);lines.append(li)}for(const out of document.querySelectorAll('output[data-qty-for]'))out.closest('.qo-item')?.classList.toggle('on',(qty.get(out.dataset.qtyFor)||0)>0);if(!items){const e=document.createElement('li');e.className='qo-line qo-line-empty';e.textContent='메뉴의 + 버튼을 눌러 담아 주세요.';lines.append(e)}total.textContent=won(sum);count.textContent=String(items);return {sum,items}}
 document.addEventListener('click',e=>{const b=e.target.closest('.qo-qty button');if(!b)return;const id=b.parentElement.dataset.id;const next=Math.max(0,Math.min(20,(qty.get(id)||0)+Number(b.dataset.step)));qty.set(id,next);render()});
-function sheet(){const r=render();if(!r.items)return '';const head=cart.dataset.store+' 주문'+(cart.dataset.table?' (테이블 '+cart.dataset.table+')':'');return [head,...[...lines.children].map(li=>'- '+li.dataset.sheet),'합계 '+won(r.sum)].join('\n')}
+function sheet(){const r=render();if(!r.items)return '';const head=cart.dataset.store+' 주문'+(cart.dataset.table?' (테이블 '+cart.dataset.table+')':'');return [head,...[...lines.children].filter(li=>li.dataset.sheet).map(li=>'- '+li.dataset.sheet),'합계 '+won(r.sum)].join('\n')}
 document.getElementById('qo-copy')?.addEventListener('click',async()=>{const t=sheet();if(!t){say('메뉴를 먼저 담아 주세요.');return}try{await navigator.clipboard.writeText(t);say('주문서를 복사했습니다.')}catch{say('복사하지 못했습니다. 화면을 보여 주세요.')}});
 document.getElementById('qo-copy-account')?.addEventListener('click',async e=>{try{await navigator.clipboard.writeText(e.currentTarget.dataset.account);say('계좌번호를 복사했습니다.')}catch{say('복사하지 못했습니다.')}});
 document.getElementById('qo-clear')?.addEventListener('click',()=>{qty.clear();render();say('주문서를 비웠습니다.')});
-render();})();`, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
+render();})();`;
+export function storeQrOrderScript() {
+  return new Response(storeOrderClientJs, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
 }
 
 // Renders a scannable QR to the store's order page into [data-store-order-qr] hosts.

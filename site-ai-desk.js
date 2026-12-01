@@ -1,0 +1,551 @@
+// EKODI Site AI Desk (EKODI-SITE-AI-DESK-001)
+//
+// 사이트 AI = 각 사이트 관리자가 "본인" 개인 AI 계정(ChatGPT 로그인·OpenAI·Claude·Gemini API)으로
+//            자기 사이트의 문구를 고치는 독립 실행자.
+// 중앙 AI  = EKODI가 정한 헌장(이 파일의 결정적 정책)으로 범위·위험을 판정하고, 범위를 넘는 요청은
+//            중앙 명령 원장(human_gate)으로 넘겨 협업하며, 사이트별 사이트 AI를 멈출 수 있는 감독자.
+//
+// 원칙
+// - 사이트 AI는 등록된 텍스트 항목만 "제안"한다. 적용은 같은 사이트 관리자가 미리보기 후 승인해야 한다.
+// - 코드·HTML·링크·결제·권한·도메인·비밀값·법적 식별번호는 사이트 AI가 다루지 않는다(중앙으로 이관).
+// - AI 비용은 관리자 본인 계정이 부담한다. EKODI 유료 API로 자동 전환하지 않는다(KRW 0).
+// - 모든 적용은 직전 상태를 저장해 한 번에 되돌릴 수 있다. 다른 변경이 끼어들면 덮어쓰지 않는다.
+// - 다른 사이트를 수정할 수 없다(사이트 키는 권한 확인 대상일 뿐, 요청 본문으로 바꿀 수 없다).
+
+import { isAllowedOrigin } from './auth-worker.js';
+import {
+  canonicalSiteSubject,
+  canManageSiteSubject,
+  putSiteChromeSettings,
+  readSiteChromeSettings,
+} from './site-chrome-runtime.js';
+import { invokePersonalAiForIdentity, personalAiConnectionSummary, resolveUserAiIdentity } from './user-ai-control.js';
+import { ingestEkodiPulse } from './ekodi-command-ledger.js';
+import { sendOperatorPush } from './operator-push.js';
+
+export const SITE_AI_DESK_POLICY_ID = 'EKODI-SITE-AI-DESK-001';
+export const SITE_AI_DESK_VERSION = '2026-12-01.1';
+const API_PREFIX = '/api/site-ai';
+const PROPOSAL_TTL_MS = 24 * 60 * 60 * 1000;
+const DAILY_SITE_LIMIT = 40;
+const DAILY_ACTOR_LIMIT = 20;
+const MAX_INSTRUCTION = 800;
+const MAX_CHANGES = 10;
+const STATUSES = Object.freeze(['proposed', 'applying', 'applied', 'rejected', 'rolled_back', 'escalated', 'expired', 'failed']);
+
+// 사이트 AI가 바꿀 수 있는 항목(사이트 머리글·바닥글 문구). 링크·사업자번호·저작권은 제외.
+export const SITE_AI_EDITABLE_FIELDS = Object.freeze([
+  Object.freeze({ id:'header.siteName', label:'사이트 이름(머리글)', max:120 }),
+  Object.freeze({ id:'header.tagline', label:'한 줄 소개(머리글)', max:180 }),
+  Object.freeze({ id:'header.homeLabel', label:'홈 메뉴 이름', max:40 }),
+  Object.freeze({ id:'footer.brand', label:'바닥글 이름', max:120 }),
+  Object.freeze({ id:'footer.operator.name', label:'운영 단체명', max:120 }),
+  Object.freeze({ id:'footer.operator.representative', label:'대표자', max:80 }),
+  Object.freeze({ id:'footer.contact.address', label:'주소', max:240 }),
+  Object.freeze({ id:'footer.contact.email', label:'연락 이메일', max:160, kind:'email' }),
+  Object.freeze({ id:'footer.precedenceNotice', label:'바닥글 안내문', max:300 }),
+]);
+const FIELD_MAP = new Map(SITE_AI_EDITABLE_FIELDS.map(field => [field.id, field]));
+
+// 중앙 AI 헌장: 이 범주는 사이트 AI가 실행하지 않고 중앙(에코디)으로 협업 요청한다.
+export const SITE_AI_CENTRAL_RULES = Object.freeze([
+  Object.freeze({ id:'money', label:'결제·금전', re:/(결제|환불|정산|송금|이체|계좌|요금제|구독료|가격\s*(변경|인상|인하)|MID|토스페이|카드\s*결제|payment|refund|payout)/i }),
+  Object.freeze({ id:'access', label:'로그인·권한', re:/(로그인|비밀번호|권한|관리자\s*(추가|지정|삭제|변경|등록)|회원\s*(삭제|탈퇴|정지)|본인\s*인증|login|password|permission)/i }),
+  Object.freeze({ id:'domain', label:'도메인·주소', re:/(도메인|DNS|리다이렉트|redirect|domain|사이트\s*주소\s*변경|URL\s*변경)/i }),
+  Object.freeze({ id:'code', label:'코드·화면 구조', re:/(코드|스크립트|자바\s*스크립트|javascript|HTML|CSS|레이아웃|디자인\s*(전체|개편|변경)|새\s*(페이지|메뉴|기능)|기능\s*(추가|개발|수정)|배포|deploy|<\s*\/?\s*[a-z])/i }),
+  Object.freeze({ id:'secret', label:'비밀값', re:/(api\s*키|api[_ -]?key|액세스\s*토큰|access[_ -]?token|비밀값|secret)/i }),
+  Object.freeze({ id:'legal', label:'법적 고지·식별번호', re:/(사업자\s*등록\s*번호|고유\s*번호|통신판매업|이용\s*약관|개인정보\s*처리\s*방침|저작권)/i }),
+  Object.freeze({ id:'lifecycle', label:'사이트 공개·삭제', re:/(사이트\s*(삭제|폐쇄|비공개|공개\s*전환)|전체\s*삭제|점검\s*화면)/i }),
+]);
+const SENSITIVE_RE = /(주민\s*등록\s*번호|주민번호|여권\s*번호|카드\s*번호|보안\s*코드|cvv|비밀번호|password)/i;
+const SENSITIVE_VALUE_RE = /(\b\d{6}\s*-\s*[1-4]\d{6}\b|\b(?:\d{4}[- ]?){3}\d{4}\b)/;
+const UNSAFE_VALUE_RE = /(<|>|\{\{|\}\}|javascript:|data:|vbscript:|https?:\/\/|www\.|\[REDACTED)/i;
+const EMAIL_RE = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
+
+const clean = (value, max = 2000) => String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
+const nowIso = () => new Date().toISOString();
+const newId = () => `sai_${(crypto.randomUUID?.() || `${Date.now()}${Math.random().toString(16).slice(2)}`).replace(/-/g, '').slice(0, 24)}`;
+function parseJson(value, fallback) { try { return JSON.parse(value); } catch { return fallback; } }
+
+// ---------------------------------------------------------------------------
+// Central charter (pure functions — unit tested)
+
+export function centralScreenInstruction(instruction = '') {
+  const text = clean(instruction, MAX_INSTRUCTION * 2);
+  const hits = SITE_AI_CENTRAL_RULES.filter(rule => rule.re.test(text)).map(rule => ({ id:rule.id, label:rule.label }));
+  return Object.freeze({ escalate:hits.length > 0, categories:hits, sensitive:SENSITIVE_RE.test(text) });
+}
+
+function getPath(object, path) {
+  return path.split('.').reduce((node, key) => (node && typeof node === 'object' ? node[key] : undefined), object);
+}
+function setPath(object, path, value) {
+  const keys = path.split('.');
+  let node = object;
+  for (const key of keys.slice(0, -1)) {
+    if (!node[key] || typeof node[key] !== 'object') node[key] = {};
+    node = node[key];
+  }
+  node[keys[keys.length - 1]] = value;
+}
+
+export function editableSnapshot(chrome = {}) {
+  return SITE_AI_EDITABLE_FIELDS.map(field => ({ field:field.id, label:field.label, max:field.max, value:clean(getPath(chrome, field.id), field.max) }));
+}
+
+/** 사이트 AI 출력에서 JSON 한 덩어리를 꺼낸다. 실패하면 null. */
+export function extractSiteAiJson(text = '') {
+  const raw = String(text || '').replace(/```(?:json)?/gi, '');
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  const parsed = parseJson(raw.slice(start, end + 1), null);
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+}
+
+/** 중앙 사후검증: 허용 항목·안전한 값만 남긴다. 거절 사유는 rejected에 남긴다. */
+export function validateSiteAiChanges(output, chrome = {}) {
+  const accepted = [];
+  const rejected = [];
+  const seen = new Set();
+  const list = Array.isArray(output?.changes) ? output.changes.slice(0, MAX_CHANGES * 2) : [];
+  for (const item of list) {
+    const fieldId = clean(item?.field, 80);
+    const field = FIELD_MAP.get(fieldId);
+    if (!field) { rejected.push({ field:fieldId || '(unknown)', reason:'not_editable' }); continue; }
+    if (seen.has(fieldId)) { rejected.push({ field:fieldId, reason:'duplicate' }); continue; }
+    if (typeof item?.value !== 'string') { rejected.push({ field:fieldId, reason:'not_text' }); continue; }
+    const value = clean(item.value.replace(/\s+/g, ' '), field.max + 1);
+    if (!value) { rejected.push({ field:fieldId, reason:'empty' }); continue; }
+    if (value.length > field.max) { rejected.push({ field:fieldId, reason:'too_long' }); continue; }
+    if (UNSAFE_VALUE_RE.test(value)) { rejected.push({ field:fieldId, reason:'unsafe_content' }); continue; }
+    if (SENSITIVE_VALUE_RE.test(value) || SENSITIVE_RE.test(value)) { rejected.push({ field:fieldId, reason:'sensitive_content' }); continue; }
+    if (field.kind === 'email' && !EMAIL_RE.test(value)) { rejected.push({ field:fieldId, reason:'invalid_email' }); continue; }
+    const before = clean(getPath(chrome, fieldId), field.max);
+    if (before === value) { rejected.push({ field:fieldId, reason:'no_change' }); continue; }
+    seen.add(fieldId);
+    accepted.push({ field:fieldId, label:field.label, before, after:value });
+    if (accepted.length >= MAX_CHANGES) break;
+  }
+  const outOfScope = (Array.isArray(output?.outOfScope) ? output.outOfScope : [])
+    .map(item => clean(item, 200)).filter(Boolean).slice(0, 5);
+  return Object.freeze({ accepted, rejected, outOfScope, summary:clean(output?.summary, 300) });
+}
+
+export function applyChangesToChrome(chrome = {}, changes = []) {
+  const next = { header:structuredClone(chrome.header || {}), footer:structuredClone(chrome.footer || {}) };
+  for (const change of changes) {
+    if (!FIELD_MAP.has(change.field)) continue;
+    setPath(next, change.field, change.after);
+    if (change.field === 'footer.contact.email') setPath(next, 'footer.contact.emailHref', `mailto:${change.after}`);
+  }
+  return next;
+}
+
+export function chromeToken(chrome = {}) {
+  return `${Number(chrome.version || 0)}:${clean(chrome.updatedAt || 'default', 40)}`;
+}
+
+export function buildSiteAiPrompt({ siteName = '', snapshot = [], instruction = '' } = {}) {
+  const fields = snapshot.map(item => `- ${item.field} | ${item.label} | 최대 ${item.max}자 | 현재: ${item.value || '(비어 있음)'}`).join('\n');
+  const prompt = [
+    `[EKODI 사이트 AI] 너는 "${clean(siteName, 80)}" 사이트 전용 AI다. EKODI 중앙 AI 헌장을 따른다.`,
+    '규칙: 1) 아래 수정 가능 항목의 문구만 바꾼다. 2) HTML·코드·링크(URL)·결제·권한·도메인·비밀값·사업자번호는 다루지 않고 outOfScope에 적는다.',
+    '3) 관리자 지시에 없는 사실(주소·이메일·대표자·연락처 등)을 지어내지 않는다. 4) 한국어로, 짧고 정확하게.',
+    '5) 출력은 JSON 하나만: {"summary":"무엇을 바꾸는지 한 문장","changes":[{"field":"header.tagline","value":"새 문구"}],"outOfScope":["처리 못한 요청"]}',
+    '수정 가능 항목(field | 이름 | 제한 | 현재값):',
+    fields,
+    `관리자 지시: """${clean(instruction, MAX_INSTRUCTION)}"""`,
+  ].join('\n');
+  return prompt.slice(0, 3800);
+}
+
+// ---------------------------------------------------------------------------
+// Storage
+
+async function ensureSchema(db) {
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS site_ai_proposals (
+      id TEXT PRIMARY KEY,
+      site_key TEXT NOT NULL,
+      actor_email TEXT NOT NULL,
+      actor_subject TEXT NOT NULL DEFAULT '',
+      instruction TEXT NOT NULL DEFAULT '',
+      provider TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      changes_json TEXT NOT NULL DEFAULT '[]',
+      rejected_json TEXT NOT NULL DEFAULT '[]',
+      out_of_scope_json TEXT NOT NULL DEFAULT '[]',
+      escalation_task_id TEXT,
+      base_token TEXT NOT NULL DEFAULT '',
+      before_json TEXT NOT NULL DEFAULT '{}',
+      applied_token TEXT,
+      created_at TEXT NOT NULL,
+      decided_at TEXT,
+      decided_by TEXT
+    )`),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_site_ai_proposals_site ON site_ai_proposals(site_key, created_at DESC)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_site_ai_proposals_actor ON site_ai_proposals(actor_email, created_at DESC)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS site_ai_site_policy (
+      site_key TEXT PRIMARY KEY,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      reason TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    )`),
+  ]);
+}
+
+function globalEnabled(env = {}) {
+  return String(env.SITE_AI_DESK_ENABLED ?? 'true').trim().toLowerCase() !== 'false';
+}
+
+async function sitePolicy(env, siteKey) {
+  const row = await env.DB.prepare('SELECT enabled,reason,updated_by,updated_at FROM site_ai_site_policy WHERE site_key=?').bind(siteKey).first();
+  return { enabled:row ? Number(row.enabled) === 1 : true, reason:clean(row?.reason, 200), updatedAt:row?.updated_at || null };
+}
+
+function publicProposal(row) {
+  if (!row) return null;
+  return {
+    id:row.id,
+    siteKey:row.site_key,
+    status:STATUSES.includes(row.status) ? row.status : 'failed',
+    summary:row.summary || '',
+    instruction:row.instruction || '',
+    provider:row.provider || null,
+    model:row.model || null,
+    changes:parseJson(row.changes_json, []),
+    rejected:parseJson(row.rejected_json, []),
+    outOfScope:parseJson(row.out_of_scope_json, []),
+    escalationTaskId:row.escalation_task_id || null,
+    createdAt:row.created_at,
+    decidedAt:row.decided_at || null,
+    canApply:row.status === 'proposed' && Date.now() - Date.parse(row.created_at) < PROPOSAL_TTL_MS,
+    canRollback:row.status === 'applied',
+  };
+}
+
+async function recentProposals(env, siteKey, limit = 8) {
+  const rows = await env.DB.prepare('SELECT * FROM site_ai_proposals WHERE site_key=? ORDER BY created_at DESC LIMIT ?').bind(siteKey, limit).all();
+  return (rows.results || []).map(publicProposal);
+}
+
+async function dailyCounts(env, siteKey, actorEmail) {
+  const since = new Date(Date.now() - PROPOSAL_TTL_MS).toISOString();
+  const site = await env.DB.prepare('SELECT COUNT(*) AS c FROM site_ai_proposals WHERE site_key=? AND created_at>=?').bind(siteKey, since).first();
+  const actor = await env.DB.prepare('SELECT COUNT(*) AS c FROM site_ai_proposals WHERE actor_email=? AND created_at>=?').bind(actorEmail, since).first();
+  return { site:Number(site?.c || 0), actor:Number(actor?.c || 0) };
+}
+
+// ---------------------------------------------------------------------------
+// Central collaboration
+
+async function escalateToCentral(env, { id, siteKey, siteName, actorEmail, categories = [], items = [], instruction = '' }) {
+  const labels = [...new Set([...categories.map(c => c.label), ...items])].slice(0, 6);
+  const summary = clean(`[사이트 AI 협업 요청] ${siteName || siteKey}: ${labels.join(', ') || '범위 밖 요청'}`, 400);
+  let taskId = null;
+  try {
+    const task = await ingestEkodiPulse(env, {
+      taskId:`task_siteai_${id}`,
+      goal:clean(`${summary}\n관리자 요청: ${instruction}`, 1200),
+      risk:'normal',
+      target:{ surface:'site-ai-desk', siteKey },
+      context:{ proposalId:id, requestedBy:actorEmail, categories:categories.map(c => c.id), items },
+      event:{
+        id:`siteai_${id}`,
+        kind:'site_ai_escalation',
+        source:'site-ai-desk',
+        summary,
+        changeClass:'yellow',
+        actionable:true,
+        requiresHumanDecision:true,
+      },
+    });
+    taskId = task?.id || `task_siteai_${id}`;
+  } catch (error) {
+    console.error('Site AI escalation ledger failed', String(error?.message || error).slice(0, 120));
+  }
+  try {
+    await sendOperatorPush(env, { title:'사이트 AI 협업 요청', body:summary, targetPath:'/admin/control' });
+  } catch {}
+  return taskId;
+}
+
+// ---------------------------------------------------------------------------
+// HTTP
+
+function json(request, env, data, status = 200) {
+  const headers = {
+    'content-type':'application/json; charset=utf-8',
+    'cache-control':'no-store',
+    'x-content-type-options':'nosniff',
+    vary:'Origin',
+    'access-control-allow-methods':'GET, POST, OPTIONS',
+    'access-control-allow-headers':'content-type, authorization',
+  };
+  const origin = request.headers.get('origin') || '';
+  if (origin && isAllowedOrigin(origin, env)) headers['access-control-allow-origin'] = origin;
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function bearer(request) {
+  const raw = String(request.headers.get('authorization') || '');
+  return raw.toLowerCase().startsWith('bearer ') ? raw.slice(7).trim() : '';
+}
+
+async function authorize(request, env, siteKey, deps) {
+  const identity = await deps.resolveIdentity(request);
+  if (!identity?.email) return { ok:false, status:401, code:'SITE_AI_LOGIN_REQUIRED' };
+  const chrome = await deps.readChrome(env, siteKey);
+  if (!chrome) return { ok:false, status:404, code:'SITE_AI_SITE_NOT_ELIGIBLE' };
+  const allowed = await deps.canManage(env, { email:String(identity.email).toLowerCase(), token:bearer(request) }, siteKey);
+  if (!allowed) return { ok:false, status:403, code:'SITE_AI_SITE_ADMIN_REQUIRED' };
+  return { ok:true, identity, chrome, actor:String(identity.email).toLowerCase() };
+}
+
+async function statusResponse(request, env, siteKey, auth, deps) {
+  const policy = await sitePolicy(env, siteKey);
+  const connection = await deps.connection(env, auth.identity);
+  return json(request, env, {
+    ok:true,
+    policyId:SITE_AI_DESK_POLICY_ID,
+    version:SITE_AI_DESK_VERSION,
+    siteKey,
+    siteName:auth.chrome.siteName,
+    enabled:globalEnabled(env) && policy.enabled,
+    pausedReason:!globalEnabled(env) ? '중앙 에코디가 사이트 AI를 일시 정지했습니다.' : policy.enabled ? '' : (policy.reason || '중앙 에코디가 이 사이트의 사이트 AI를 일시 정지했습니다.'),
+    personalAi:{ connected:connection.connected, preferred:connection.preferred, connectUrl:'https://ekodi.kr/my/#personal-ai' },
+    editableFields:editableSnapshot(auth.chrome),
+    proposals:await recentProposals(env, siteKey),
+    rules:{ ekodiPaidApi:false, approvalRequired:true, rollback:true, centralCategories:SITE_AI_CENTRAL_RULES.map(r => r.label) },
+  });
+}
+
+async function proposeResponse(request, env, siteKey, auth, deps) {
+  if (!globalEnabled(env) || !(await sitePolicy(env, siteKey)).enabled)
+    return json(request, env, { ok:false, code:'SITE_AI_PAUSED', error:'중앙 에코디가 이 사이트의 사이트 AI를 일시 정지했습니다.' }, 423);
+  const body = await request.json().catch(() => null);
+  const instruction = clean(body?.instruction, MAX_INSTRUCTION);
+  if (instruction.length < 2) return json(request, env, { ok:false, code:'SITE_AI_INSTRUCTION_REQUIRED', error:'무엇을 바꿀지 적어 주세요.' }, 400);
+  const screen = centralScreenInstruction(instruction);
+  if (screen.sensitive) return json(request, env, { ok:false, code:'SITE_AI_SENSITIVE_INPUT', error:'비밀번호·주민번호·카드번호 같은 민감정보는 AI에게 보내지 않습니다.' }, 400);
+  const counts = await dailyCounts(env, siteKey, auth.actor);
+  if (counts.site >= DAILY_SITE_LIMIT || counts.actor >= DAILY_ACTOR_LIMIT)
+    return json(request, env, { ok:false, code:'SITE_AI_DAILY_LIMIT', error:'오늘 사이트 AI 요청 한도에 도달했습니다. 내일 다시 이용해 주세요.' }, 429);
+
+  const id = newId();
+  const createdAt = nowIso();
+  const base = { id, siteKey, actor:auth.actor, subject:String(auth.identity.subjectKey || ''), instruction, createdAt,
+    baseToken:chromeToken(auth.chrome), before:JSON.stringify({ header:auth.chrome.header, footer:auth.chrome.footer }) };
+  const insert = (fields) => env.DB.prepare(`INSERT INTO site_ai_proposals
+    (id,site_key,actor_email,actor_subject,instruction,provider,model,status,summary,changes_json,rejected_json,out_of_scope_json,escalation_task_id,base_token,before_json,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(base.id, base.siteKey, base.actor, base.subject, base.instruction,
+    fields.provider || '', fields.model || '', fields.status, fields.summary || '', JSON.stringify(fields.changes || []),
+    JSON.stringify(fields.rejected || []), JSON.stringify(fields.outOfScope || []), fields.taskId || null, base.baseToken, base.before, base.createdAt).run();
+
+  // 1) 중앙 사전판정: 범위 밖이면 AI를 부르지 않고(비용 0) 중앙으로 협업 요청.
+  if (screen.escalate) {
+    const taskId = await deps.escalate(env, { id, siteKey, siteName:auth.chrome.siteName, actorEmail:auth.actor, categories:screen.categories, instruction });
+    const summary = `중앙 에코디 협업 필요: ${screen.categories.map(c => c.label).join(', ')}`;
+    await insert({ status:'escalated', summary, outOfScope:screen.categories.map(c => c.label), taskId });
+    return json(request, env, { ok:true, proposal:publicProposal(await env.DB.prepare('SELECT * FROM site_ai_proposals WHERE id=?').bind(id).first()),
+      message:'이 요청은 사이트 AI 범위를 넘어 중앙 에코디에 협업 요청으로 넘겼습니다.' }, 202);
+  }
+
+  // 2) 사이트 AI 실행: 관리자 본인 개인 AI 계정으로만.
+  const prompt = buildSiteAiPrompt({ siteName:auth.chrome.siteName, snapshot:editableSnapshot(auth.chrome), instruction });
+  const result = await deps.invokeAi(env, auth.identity, { message:prompt, site:siteKey });
+  if (!result?.ok) {
+    const notConnected = result?.code === 'PERSONAL_AI_NOT_CONNECTED';
+    return json(request, env, {
+      ok:false,
+      code:notConnected ? 'SITE_AI_PERSONAL_AI_REQUIRED' : 'SITE_AI_PROVIDER_UNAVAILABLE',
+      error:notConnected ? '먼저 내 AI 계정(ChatGPT·OpenAI 등)을 연결해 주세요.' : '연결된 내 AI가 지금 응답하지 않습니다. 잠시 후 다시 시도해 주세요.',
+      connectUrl:'https://ekodi.kr/my/#personal-ai',
+    }, notConnected ? 409 : 502);
+  }
+
+  // 3) 중앙 사후검증.
+  const output = extractSiteAiJson(result.text);
+  const checked = validateSiteAiChanges(output || {}, auth.chrome);
+  let taskId = null;
+  if (checked.outOfScope.length) {
+    taskId = await deps.escalate(env, { id, siteKey, siteName:auth.chrome.siteName, actorEmail:auth.actor, items:checked.outOfScope, instruction });
+  }
+  const status = checked.accepted.length ? 'proposed' : checked.outOfScope.length ? 'escalated' : 'failed';
+  const summary = checked.summary || (checked.accepted.length ? '문구 수정안' : output ? '바꿀 수 있는 항목이 없었습니다.' : 'AI 응답을 해석하지 못했습니다.');
+  await insert({ status, summary, provider:result.provider, model:result.model, changes:checked.accepted, rejected:checked.rejected, outOfScope:checked.outOfScope, taskId });
+  const proposal = publicProposal(await env.DB.prepare('SELECT * FROM site_ai_proposals WHERE id=?').bind(id).first());
+  return json(request, env, { ok:status !== 'failed', proposal, providerLabel:result.providerLabel || result.provider }, status === 'failed' ? 422 : 200);
+}
+
+async function loadOwnProposal(env, siteKey, id) {
+  const row = await env.DB.prepare('SELECT * FROM site_ai_proposals WHERE id=? AND site_key=?').bind(clean(id, 60), siteKey).first();
+  return row || null;
+}
+
+async function applyResponse(request, env, siteKey, auth, id, deps) {
+  if (!globalEnabled(env) || !(await sitePolicy(env, siteKey)).enabled)
+    return json(request, env, { ok:false, code:'SITE_AI_PAUSED', error:'중앙 에코디가 이 사이트의 사이트 AI를 일시 정지했습니다.' }, 423);
+  const row = await loadOwnProposal(env, siteKey, id);
+  if (!row) return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_NOT_FOUND' }, 404);
+  if (row.status !== 'proposed') return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_NOT_PENDING', error:'이미 처리된 제안입니다.' }, 409);
+  if (Date.now() - Date.parse(row.created_at) >= PROPOSAL_TTL_MS) {
+    await env.DB.prepare("UPDATE site_ai_proposals SET status='expired',decided_at=? WHERE id=? AND status='proposed'").bind(nowIso(), row.id).run();
+    return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_EXPIRED', error:'24시간이 지난 제안입니다. 다시 요청해 주세요.' }, 409);
+  }
+  if (chromeToken(auth.chrome) !== row.base_token)
+    return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_STALE', error:'그 사이에 사이트 설정이 바뀌었습니다. 다시 요청해 주세요.' }, 409);
+  const changes = parseJson(row.changes_json, []);
+  // 저장 직전에 한 번 더 중앙 검증(원장 변조·정책 변경 대비).
+  const recheck = validateSiteAiChanges({ changes:changes.map(c => ({ field:c.field, value:c.after })) }, auth.chrome);
+  if (!recheck.accepted.length || recheck.accepted.length !== changes.length)
+    return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_POLICY_CHANGED', error:'중앙 정책 검증을 통과하지 못했습니다. 다시 요청해 주세요.' }, 409);
+  const claimed = await env.DB.prepare("UPDATE site_ai_proposals SET status='applying',decided_at=?,decided_by=? WHERE id=? AND status='proposed'")
+    .bind(nowIso(), auth.actor, row.id).run();
+  if (Number(claimed?.meta?.changes ?? 1) === 0) return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_NOT_PENDING' }, 409);
+  try {
+    const next = applyChangesToChrome(auth.chrome, recheck.accepted);
+    const saved = await deps.putChrome(env, siteKey, next, `site-ai:${auth.actor}`);
+    if (!saved) throw new Error('SITE_CHROME_SAVE_FAILED');
+    const verified = recheck.accepted.map(change => ({ field:change.field, verified:clean(getPath(saved, change.field), 400) === change.after }));
+    await env.DB.prepare("UPDATE site_ai_proposals SET status='applied',applied_token=? WHERE id=?").bind(chromeToken(saved), row.id).run();
+    return json(request, env, { ok:true, status:'applied', verified, allVerified:verified.every(v => v.verified),
+      note:'공개 화면에는 최대 1~5분 안에 반영됩니다.' });
+  } catch (error) {
+    console.error('Site AI apply failed', String(error?.message || error).slice(0, 120));
+    await env.DB.prepare("UPDATE site_ai_proposals SET status='proposed',decided_at=NULL,decided_by=NULL WHERE id=? AND status='applying'").bind(row.id).run();
+    return json(request, env, { ok:false, code:'SITE_AI_APPLY_FAILED', error:'적용하지 못했습니다. 사이트는 바뀌지 않았습니다.' }, 500);
+  }
+}
+
+async function rollbackResponse(request, env, siteKey, auth, id, deps) {
+  const row = await loadOwnProposal(env, siteKey, id);
+  if (!row) return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_NOT_FOUND' }, 404);
+  if (row.status !== 'applied') return json(request, env, { ok:false, code:'SITE_AI_NOT_APPLIED', error:'적용된 제안만 되돌릴 수 있습니다.' }, 409);
+  if (chromeToken(auth.chrome) !== row.applied_token)
+    return json(request, env, { ok:false, code:'SITE_AI_ROLLBACK_CONFLICT', error:'적용 뒤에 다른 수정이 있어 자동으로 되돌리지 않았습니다. 가장 최근 변경부터 되돌려 주세요.' }, 409);
+  const before = parseJson(row.before_json, null);
+  if (!before?.header || !before?.footer) return json(request, env, { ok:false, code:'SITE_AI_ROLLBACK_SNAPSHOT_MISSING' }, 409);
+  const saved = await deps.putChrome(env, siteKey, before, `site-ai-rollback:${auth.actor}`);
+  if (!saved) return json(request, env, { ok:false, code:'SITE_AI_ROLLBACK_FAILED', error:'되돌리지 못했습니다.' }, 500);
+  await env.DB.prepare("UPDATE site_ai_proposals SET status='rolled_back',decided_at=?,decided_by=? WHERE id=?").bind(nowIso(), auth.actor, row.id).run();
+  return json(request, env, { ok:true, status:'rolled_back' });
+}
+
+async function rejectResponse(request, env, siteKey, auth, id) {
+  const result = await env.DB.prepare("UPDATE site_ai_proposals SET status='rejected',decided_at=?,decided_by=? WHERE id=? AND site_key=? AND status='proposed'")
+    .bind(nowIso(), auth.actor, clean(id, 60), siteKey).run();
+  if (Number(result?.meta?.changes ?? 1) === 0) return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_NOT_PENDING' }, 409);
+  return json(request, env, { ok:true, status:'rejected' });
+}
+
+const DEFAULT_DEPS = Object.freeze({
+  resolveIdentity:resolveUserAiIdentity,
+  readChrome:readSiteChromeSettings,
+  putChrome:putSiteChromeSettings,
+  canManage:canManageSiteSubject,
+  connection:personalAiConnectionSummary,
+  invokeAi:invokePersonalAiForIdentity,
+  escalate:escalateToCentral,
+});
+
+export async function handleSiteAiDesk(request, env = {}, overrides = {}) {
+  const url = new URL(request.url);
+  if (url.pathname !== API_PREFIX && !url.pathname.startsWith(`${API_PREFIX}/`)) return null;
+  const deps = { ...DEFAULT_DEPS, ...overrides };
+  const origin = request.headers.get('origin');
+  if (origin && !isAllowedOrigin(origin, env)) return json(request, env, { ok:false, code:'SITE_AI_ORIGIN_FORBIDDEN' }, 403);
+  if (request.method === 'OPTIONS') {
+    const preflight = json(request, env, {});
+    return new Response(null, { status:204, headers:preflight.headers });
+  }
+  if (request.method === 'POST' && !origin) return json(request, env, { ok:false, code:'SITE_AI_ORIGIN_REQUIRED' }, 403);
+  if (!env.DB?.prepare) return json(request, env, { ok:false, code:'SITE_AI_DATABASE_UNAVAILABLE' }, 503);
+  const siteKey = canonicalSiteSubject(url.searchParams.get('site'));
+  if (!siteKey || !/^[a-z0-9-]{1,80}$/.test(siteKey)) return json(request, env, { ok:false, code:'SITE_AI_SITE_REQUIRED' }, 400);
+  await ensureSchema(env.DB);
+  const auth = await authorize(request, env, siteKey, deps);
+  if (!auth.ok) return json(request, env, { ok:false, code:auth.code }, auth.status);
+
+  const sub = url.pathname.slice(API_PREFIX.length) || '/';
+  if (request.method === 'GET' && sub === '/status') return statusResponse(request, env, siteKey, auth, deps);
+  if (request.method === 'POST' && sub === '/proposals') return proposeResponse(request, env, siteKey, auth, deps);
+  const action = sub.match(/^\/proposals\/(sai_[a-z0-9]{6,40})\/(apply|reject|rollback)$/);
+  if (action && request.method === 'POST') {
+    if (action[2] === 'apply') return applyResponse(request, env, siteKey, auth, action[1], deps);
+    if (action[2] === 'reject') return rejectResponse(request, env, siteKey, auth, action[1]);
+    return rollbackResponse(request, env, siteKey, auth, action[1], deps);
+  }
+  return json(request, env, { ok:false, code:'SITE_AI_NOT_FOUND' }, 404);
+}
+
+// ---------------------------------------------------------------------------
+// Central EKODI overview (super-admin, called from ai-command-control)
+
+export async function readSiteAiDeskOverview(env = {}) {
+  if (!env.DB?.prepare) return { ok:true, available:false, sites:[], escalations:[] };
+  try {
+    await ensureSchema(env.DB);
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const counts = await env.DB.prepare(`SELECT site_key,status,COUNT(*) AS c,MAX(created_at) AS last_at FROM site_ai_proposals
+      WHERE created_at>=? GROUP BY site_key,status`).bind(since).all();
+    const policies = await env.DB.prepare('SELECT site_key,enabled,reason,updated_by,updated_at FROM site_ai_site_policy').all();
+    const sites = new Map();
+    const siteEntry = key => {
+      if (!sites.has(key)) sites.set(key, { siteKey:key, enabled:true, reason:'', counts:{}, lastActivityAt:null });
+      return sites.get(key);
+    };
+    for (const row of counts.results || []) {
+      const entry = siteEntry(row.site_key);
+      entry.counts[row.status] = Number(row.c || 0);
+      if (!entry.lastActivityAt || row.last_at > entry.lastActivityAt) entry.lastActivityAt = row.last_at;
+    }
+    for (const row of policies.results || []) {
+      const entry = siteEntry(row.site_key);
+      entry.enabled = Number(row.enabled) === 1;
+      entry.reason = clean(row.reason, 200);
+    }
+    const escalations = await env.DB.prepare(`SELECT id,site_key,summary,out_of_scope_json,escalation_task_id,created_at FROM site_ai_proposals
+      WHERE escalation_task_id IS NOT NULL ORDER BY created_at DESC LIMIT 20`).all();
+    return {
+      ok:true,
+      available:true,
+      policyId:SITE_AI_DESK_POLICY_ID,
+      version:SITE_AI_DESK_VERSION,
+      globalEnabled:globalEnabled(env),
+      sites:[...sites.values()].sort((a, b) => String(b.lastActivityAt || '').localeCompare(String(a.lastActivityAt || ''))),
+      escalations:(escalations.results || []).map(row => ({ id:row.id, siteKey:row.site_key, summary:row.summary,
+        outOfScope:parseJson(row.out_of_scope_json, []), taskId:row.escalation_task_id, createdAt:row.created_at })),
+    };
+  } catch (error) {
+    console.error('Site AI overview failed', String(error?.message || error).slice(0, 120));
+    return { ok:true, available:false, sites:[], escalations:[] };
+  }
+}
+
+export async function setSiteAiSitePolicy(env = {}, input = {}, actor = '') {
+  const siteKey = canonicalSiteSubject(input.siteKey);
+  if (!siteKey || !/^[a-z0-9-]{1,80}$/.test(siteKey)) return { ok:false, code:'SITE_AI_SITE_REQUIRED' };
+  if (typeof input.enabled !== 'boolean') return { ok:false, code:'SITE_AI_ENABLED_BOOLEAN_REQUIRED' };
+  await ensureSchema(env.DB);
+  const now = nowIso();
+  await env.DB.prepare(`INSERT INTO site_ai_site_policy(site_key,enabled,reason,updated_by,updated_at) VALUES(?,?,?,?,?)
+    ON CONFLICT(site_key) DO UPDATE SET enabled=excluded.enabled,reason=excluded.reason,updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
+    .bind(siteKey, input.enabled ? 1 : 0, clean(input.reason, 200), clean(actor, 240), now).run();
+  return { ok:true, siteKey, enabled:input.enabled, updatedAt:now };
+}
+
+export const SITE_AI_DESK_CONTRACT = Object.freeze({
+  policyId:SITE_AI_DESK_POLICY_ID,
+  version:SITE_AI_DESK_VERSION,
+  siteAi:'proposes text edits with the site admin\'s own AI account',
+  centralAi:'deterministic charter screen + post-validation + escalation ledger + per-site pause',
+  approval:'same-site administrator preview and approval required',
+  rollback:'single-step restore when no later edit intervened',
+  ekodiPaidApi:false,
+  editableFields:SITE_AI_EDITABLE_FIELDS.map(field => field.id),
+});

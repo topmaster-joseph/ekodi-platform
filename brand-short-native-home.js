@@ -7,6 +7,16 @@ const PAGE_ROOTS=Object.freeze({
     owner:'church',origin:'https://ekodi-church.pages.dev/',
     legacyRoot:'/ekodichurch',marker:'data-ekodi-character-context="church"',
   }),
+  // Public document views only. The original Church Pages assets and board
+  // remain the sole owner of content, authentication, writes and member roles.
+  '/church/notices':Object.freeze({
+    owner:'church',origin:'https://ekodi-church.pages.dev/notices/',
+    legacyRoot:'/ekodichurch/notices',marker:'data-church-public-page="notices"',
+  }),
+  '/church/schedule':Object.freeze({
+    owner:'church',origin:'https://ekodi-church.pages.dev/schedule/',
+    legacyRoot:'/ekodichurch/schedule',marker:'data-church-public-page="schedule"',
+  }),
   '/lab':Object.freeze({
     owner:'lab',origin:'https://ekodilab.pages.dev/',
     legacyRoot:'/ekodilab',marker:'에코디연구소',
@@ -33,6 +43,20 @@ function failClosed(owner,status=503){
       'x-ekodi-owner-brand':owner,
     },
   });
+}
+
+// The Mall Pages homepage is authored with root-absolute /assets/, /seller/,
+// /checkout/ and /auth/ links. <base> affects only relative URLs; without this
+// narrowly-scoped rewrite those links escape to an unrelated SPACE storefront.
+// Match the already-live /ekodimall gateway's HTML attribute behaviour. Never
+// rewrite another brand or rewrite arbitrary JavaScript, tenant IDs or API data.
+export function rewritePilotMallOwnedLinks(html,legacyRoot='/ekodimall'){
+  const root=String(legacyRoot||'');
+  if(root!=='/ekodimall')throw new Error('Mall owner prefix mismatch');
+  return String(html??'').replace(
+    /\b(href|src|action)=(["'])\/(?!\/|ekodimall(?:\/|[?#"']))([^"']*)\2/gi,
+    (_,attribute,quote,suffix)=>`${attribute}=${quote}${root}/${suffix}${quote}`,
+  );
 }
 
 // Only an anonymous public HTML landing is proxied. No authenticated headers,
@@ -63,7 +87,19 @@ export async function routeNativeBrandHome(request,externalFetch=globalThis.fetc
       return failClosed(spec.owner,502);
     // Source HTML still uses relative assets. Keep them on the *existing* site
     // during this pilot; outgoing deep links also keep the old, proven owner.
-    html=html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<base href="'+spec.legacyRoot+'/">');
+    // Expose only two pre-verified, public Church info links on the short
+    // landing; worship, devotion, membership, live and admin keep old routes.
+    // The original /ekodichurch homepage HTML is never modified.
+    if(spec.owner==='church'&&(path==='/church'||path==='/church/')){
+      html=html.replaceAll('href="/ekodichurch/notices/"','href="/church/notices/"')
+        .replaceAll('href="/ekodichurch/schedule/"','href="/church/schedule/"');
+    }
+    if(spec.owner==='mall')html=rewritePilotMallOwnedLinks(html,spec.legacyRoot);
+    // Public Church notices/schedule documents already use root-absolute
+    // /ekodichurch CSS/JS links. Injecting <base> there would turn #top
+    // into navigation back to the legacy page; preserve short-document anchors.
+    if(!(spec.owner==='church'&&spec.legacyRoot.startsWith('/ekodichurch/')))
+      html=html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<base href="'+spec.legacyRoot+'/">');
   }
   const headers=new Headers(upstream.headers);
   for(const name of ['set-cookie','content-length','content-encoding','etag','location'])headers.delete(name);

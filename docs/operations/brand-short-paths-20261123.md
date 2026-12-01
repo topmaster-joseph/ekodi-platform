@@ -47,3 +47,12 @@ GitHub change/PR is **not** proof of deployment. Inspect protected checks, promo
 ## 2026-11-29 verification and continuity checklist
 
 Before the first public switch, verify the protected original owner on both paths. The new short home must return HTTP 200 directly, expose the intended EKODI brand (never a merchant storefront), and load CSS/JS from the still-working original path. The existing Church, Biz, Lab, Mall and Mission sites must continue to serve their original deep links, admin flows and data without a redirect. The owner-approved staged root pilot is **not** authorization to expose short-path checkout, authenticated forms, or payment APIs. A failed short-root proof blocks only the pilot; no legacy shutdown or automatic source-domain fallback is permitted.
+
+
+## Phase 2 — Church public notices and calendar, 2026-11-30
+
+The first Church short homepage is working without an HTTP redirect, and the original Church Pages site remains the authoritative owner. Allow only two additional proven public HTML routes in this phase: `/church/notices/` and `/church/schedule/`. Serve their existing Pages origin views directly via the Shared Site, but keep the actual board read/write APIs, generated CSS/JS, member dashboard, authentication callbacks and calendar data under `/ekodichurch`. The short Church homepage may link to these two explicitly approved public pages. Preserve the old public pages and all their existing external links unchanged.
+
+Each new entry uses `GET/HEAD`, exact path matching, origin identity marker verification, no redirect, `no-store`, and `noindex` until complete E2E. Any origin mismatch, unexpected redirect or failed fetch must **fail closed**. Do not enable the new `/church/devotion`, `/church/my`, `/church/admin`, worship/streaming or board-write paths; their time-dependent login and permission workflows require separate tests.
+
+Acceptance: current `/ekodichurch/`, `/ekodichurch/notices/` and `/ekodichurch/schedule/` must remain fully functional, as must all other brands and customer workspaces. Direct `/church/notices/` and `/church/schedule/` must respond without 30x, visibly show the correct Church brand, load actual CSS/JS and read the same Church board/calendar sources. Confirm the new Church homepage public links, and reject any cross-tenant storefront fallback. Guarded Orchestrator CI, staging, production deploy, and real external browser verification are mandatory.

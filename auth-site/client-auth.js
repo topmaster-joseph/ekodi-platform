@@ -16,6 +16,7 @@ const realms={
   singles:{name:'EKODI 동행',returnTo:'https://ekodi.kr/singles/',origins:['https://ekodi.kr'],open:true,kind:'singles'},
   church:{name:'EKODI Church',returnTo:'https://ekodi.kr/ekodichurch/',origins:['https://ekodi.kr'],open:true,kind:'church'},
   biz:{name:'EKODI Biz',returnTo:'https://ekodi.kr/ekodibiz/',open:true,kind:'biz'},
+  print:{name:'에코디인쇄',returnTo:'https://ekodi.kr/print/',origins:['https://ekodi.kr'],open:true,kind:'print'},
   trade:{name:'EKODI Trading',returnTo:'https://ekodi.kr/ekodibiz/trade/',open:true,kind:'trade'},
   mall:{name:'EKODI Mall',returnTo:'https://ekodi.kr/ekodimall',origins:['https://ekodi.kr'],open:true,kind:'mall'},
   pay:{name:'EKODI Pay',returnTo:'https://ekodi.kr/ekodipay/',open:true,kind:'pay'},

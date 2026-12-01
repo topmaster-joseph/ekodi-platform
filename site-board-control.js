@@ -414,6 +414,7 @@ function missionSaturdayFollowing(date,weeks){
 export function missionSaturdayLastPast(nextSaturday){
   return missionSaturdayFollowing(nextSaturday,-1);
 }
+export const MISSION_COAL_SATURDAY=Object.freeze({date:'2026-12-05',time:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달'});
 async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
   // A single, idempotent D1 statement registers every Saturday since 2024-02-03.
   // INSERT OR IGNORE preserves operator changes (cancelled/rescheduled) and prior replies.
@@ -437,6 +438,15 @@ async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
       AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
       AND status='scheduled'`)
     .bind(boardId).run();
+  // 2026-12-05 is a one-day joint Saturday: the 12th coal-delivery volunteer
+  // service: gather 09:20 at EKODI Church, move to Mokpo for the 10:00 delivery,
+  // then shared meal and devotion meeting. Only an
+  // untouched default row is converted, so operator edits are never overwritten.
+  await env.DB.prepare(`UPDATE ekodi_mission_saturday_events SET starts_at='09:20',venue=?,title=?
+    WHERE board_id=? AND meeting_date='2026-12-05' AND starts_at='11:00'
+      AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
+      AND status='scheduled'`)
+    .bind(MISSION_COAL_SATURDAY.venue,MISSION_COAL_SATURDAY.title,boardId).run();
   // Roll back the earlier mistaken weekly-17:00 auto-conversion, bounded to
   // upcoming scheduled rows with the unchanged default event metadata.
   // Explicitly customized venue, title, time and cancelled/history stay intact.
@@ -679,7 +689,8 @@ async function readSharedPublicSchedules(env,instance){
       title:String(event.title||'토요 성경토론과 식사'),
       url:'/ekodimission?meeting='+encodeURIComponent(date)+'#saturday',kind:'recurring-meeting'});
   }
-  for(const event of [...await readChurchAdminEvents(),...churchKeyEvents(today)]){
+  const [churchAdminEvents,christmasEvents]=await Promise.all([readChurchAdminEvents(),readChristmasPublicSchedules(today)]);
+  for(const event of [...churchAdminEvents,...churchKeyEvents(today)]){
     if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&item.title===event.title))items.push(event);
   }
   for(const event of churchSundayWorshipEvents(today)){
@@ -689,8 +700,42 @@ async function readSharedPublicSchedules(env,instance){
   for(const event of churchMidnightPrayerEvents(today)){
     if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&/심야기도/.test(item.title)))items.push(event);
   }
-  items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source));
-  return boardJson(instance,{ok:true,mode:'published-read-only',items:items.slice(0,30)});
+  const bySchedule=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source);
+  items.sort(bySchedule);
+  // Preserve the established ordinary schedule window, and do not truncate any
+  // of the 16 published Christmas sessions simply because that window is full.
+  const ordinary=items.filter(item=>!christmasEvents.some(event=>event.source===item.source&&event.date===item.date&&event.time===item.time&&event.title===item.title)).slice(0,30);
+  return boardJson(instance,{ok:true,mode:'published-read-only',items:[...ordinary,...christmasEvents].sort(bySchedule)});
+}
+// Christmas uses the same tenant-owned published activity catalog as its detail page.
+// The existing Church calendar accepts the historical Mission path prefix only.
+// That compatibility path is served directly by the Mission worker, not redirected.
+export function christmasPublicScheduleItems(catalog,today){
+  if(catalog?.ok!==true||!Array.isArray(catalog.activities))return [];
+  const seen=new Set(),items=[];
+  for(const row of catalog.activities){
+    const key=String(row?.activity_key||'');
+    if(!/^(?:261225-christmas-(?:worship|open-table)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(key)||seen.has(key))continue;
+    const dt=new Date(row.starts_at);
+    if(!Number.isFinite(dt.getTime()))continue;
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(dt).map(p=>[p.type,p.value]));
+    const date=parts.year+'-'+parts.month+'-'+parts.day,time=parts.hour+':'+parts.minute;
+    const title=clean(row.title,200),venue=clean(row.venue,200);
+    if(date<today||!title||!venue)continue;
+    seen.add(key);
+    items.push({id:key,source:'ekodimission',sourceLabel:'에코디선교회',date,time,venue,title,
+      url:'/ekodimission/christmas/2026',kind:'christmas-activity'});
+  }
+  return items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+}
+async function readChristmasPublicSchedules(today){
+  try{
+    const r=await fetch(CENTRAL_SUPABASE_URL+'/rest/v1/rpc/mission_christmas_2026_public_catalog',{
+      method:'POST',headers:{apikey:CENTRAL_PUBLISHABLE_KEY,authorization:'Bearer '+CENTRAL_PUBLISHABLE_KEY,'content-type':'application/json'},
+      body:'{}',cache:'no-store',signal:AbortSignal.timeout(4000)
+    });
+    return r.ok?christmasPublicScheduleItems(await r.json().catch(()=>null),today):[];
+  }catch{return [];}
 }
 // Return only anonymous aggregates; never expose private RSVP rows, names or member identities.
 // A date-specific override has priority over an ongoing recurring setting and public reply.

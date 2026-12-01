@@ -636,6 +636,30 @@
         "rollbackVerify": false
       },
       {
+        "url": "https://ekodi.kr/ekodimission/assembly/2026",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "2026년 에코디선교회 정기총회",
+          "data-mission-assembly=\"2026\"",
+          "class=\"mission-site-header\"",
+          "data-mission-nav",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
+          "/mission/assets/assembly.js"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: ekodimission-public",
+          "x-ekodi-independent-site: true",
+          "x-ekodi-publication-status: published",
+          "x-robots-tag: noindex, nofollow, noarchive",
+          "cache-control: no-store"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/ekodimission/prayer",
         "statuses": [
           200
@@ -771,6 +795,12 @@
           "연탄 후원 약정",
           "data-volunteer-rows",
           "data-pledge-rows",
+          "data-admin-tab=\"budget\"",
+          "data-finance-controls hidden",
+          "data-finance-form",
+          "data-finance-plan",
+          "data-finance-export",
+          "정산 잔액",
           "/volunteer/assets/volunteer.js"
         ],
         "headerExpect": [
@@ -795,6 +825,8 @@
           "55명의 초중고",
           "310만원 연탄 기부금",
           "행20:35",
+          "data-v-apply-mode=\"info\"",
+          "data-activity-panel",
           "data-v-apply-mode=\"volunteer\"",
           "data-v-apply-mode=\"pledge\"",
           "data-apply-panel hidden",

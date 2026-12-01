@@ -114,7 +114,8 @@ if(form){
  const originalTitle=document.title;
  const initialLanguage=new URL(location.href).searchParams.get('lang');
  let language=initialLanguage==='en'?'en':'ko';
- let open=false,saving=false,finished=false,knownStatus=null,hadStatusError=false,lastOutcome=null,lastError='';
+ let open=false,saving=false,knownStatus=null,hadStatusError=false,lastError='';
+ const outcomes=new Map();
  let selectedMode=null;
  const translate=key=>messages[language][key]||messages[language].genericError;
  const formatted=(s,values)=>s.replace(/\{(\w+)\}/g,(_,key)=>String(values[key]??''));
@@ -138,6 +139,7 @@ if(form){
    if(active)link.setAttribute('aria-current','true');
    else link.removeAttribute?.('aria-current');
   }
+  const finished=outcomes.has(value);
   btn.disabled=!open||saving||finished||(!!applyPanel&&!selectedMode);
   btn.textContent=finished?(language==='en'?english.completed:'접수 완료'):
     language==='en'?(doesPledge?english.submitPledge:english.submitVolunteer):
@@ -157,6 +159,7 @@ if(form){
   message.textContent='';message.dataset.state='';
   if(saving){message.textContent=translate('saving');return}
   if(lastError){message.dataset.state='error';message.textContent=translate(lastError);return}
+  const lastOutcome=outcomes.get(mode.value);
   if(lastOutcome){
    message.dataset.state='success';
    const label=lastOutcome.mode==='pledge'?'pledgeSuccess':
@@ -185,7 +188,8 @@ if(form){
  // One privacy-protected form is shared; the two buttons reveal only their own fields.
  // No form is submitted when a mode button is clicked.
  function selectMode(target,{updateUrl=true,scroll=false}={}){
-  if(!['info','volunteer','pledge'].includes(target))return;
+  if(saving||!['info','volunteer','pledge'].includes(target))return;
+  if(target!==(selectedMode||'info'))lastError='';
   if(target!=='info')mode.value=target;
   selectedMode=target==='info'?null:target;
   if(updateUrl){
@@ -196,7 +200,7 @@ if(form){
     history.replaceState(history.state,'',url.toString());
    }catch{}
   }
-  sync();
+  sync();renderMessage();
   if(scroll&&target!=='info')form.scrollIntoView?.({block:'start',behavior:'smooth'});
  }
  modeLinks.forEach(link=>link.addEventListener('click',event=>{event?.preventDefault();selectMode(link.dataset.vApplyMode);}));
@@ -218,8 +222,9 @@ if(form){
   .then(getJson).then(data=>{knownStatus=data;open=data.ok===true&&data.registration_open===true;hadStatusError=false;renderStatus();sync();})
   .catch(()=>{open=false;hadStatusError=true;renderStatus();sync();});
  form.addEventListener('submit',async event=>{
-   event.preventDefault();lastError='';lastOutcome=null;renderMessage();
-   if(!open||saving||finished)return;
+   event.preventDefault();
+   if(!open||saving||outcomes.has(mode.value)||!selectedMode)return;
+   lastError='';renderMessage();
    if(!form.reportValidity())return;
    const raw=new FormData(form),purpose=String(raw.get('mode')||'volunteer');
    const payload={name:String(raw.get('name')||'').trim(),phone:String(raw.get('phone')||'').trim(),affiliation:String(raw.get('affiliation')||'').trim(),
@@ -233,7 +238,7 @@ if(form){
        const allowed=['invalid_application','application_closed','contact_conflict','application_unavailable','persistence_unverified'];
        lastError=allowed.includes(data.error)?data.error:'genericError';
      }else{
-       finished=true;lastOutcome={mode:purpose,receiptId:String(data.receiptId),participationStatus:String(data.participationStatus||'')};
+       outcomes.set(purpose,{mode:purpose,receiptId:String(data.receiptId),participationStatus:String(data.participationStatus||'')});
        message.focus?.();
        try{const bus=new BroadcastChannel('ekodi-volunteer-application');bus.postMessage({campaign:slug,at:Date.now()});bus.close()}catch{}
      }
@@ -291,6 +296,59 @@ if(admin){
   budgetPending.textContent=fmt(pending)+'원';
   budgetStatus.textContent='현재 행사 후원 원장 기준 · 취소 약정 및 미입금 금액은 입금 확인 후원금에 포함하지 않습니다.';
  }
+ const controls=admin.querySelector('[data-finance-controls]'),financeForm=admin.querySelector('[data-finance-form]'),planForm=admin.querySelector('[data-finance-plan]');
+ const financeNotice=admin.querySelector('[data-finance-notice]'),financeMessage=admin.querySelector('[data-finance-message]');
+ let ledger=null,editing=null,requestId=null,busy=false;
+ const incomeCategories=new Set(['other_income','opening_funds']);
+ const categoryNames={other_income:'기타 수입',opening_funds:'이월·지원금',briquettes:'연탄 구입',heating_oil:'난방유',transport:'운송비',supplies:'물품비',other_expense:'기타 지출'};
+ function filteredEntries(){const from=admin.querySelector('[data-finance-from]')?.value||'',to=admin.querySelector('[data-finance-to]')?.value||'';return (ledger?.entries||[]).filter(e=>(!from||e.date>=from)&&(!to||e.date<=to));}
+ function resetEntry(){editing=null;requestId=null;financeForm?.reset();if(financeForm)financeForm.elements.date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());}
+ function renderEntries(){
+  const target=admin.querySelector('[data-finance-rows]');if(!target)return;target.replaceChildren();
+  for(const e of filteredEntries()){
+   const tr=document.createElement('tr');
+   cell(tr,e.date);cell(tr,categoryNames[e.category]||e.category);cell(tr,e.description);cell(tr,fmt(e.amount)+'원');cell(tr,e.evidence||'—');
+   const td=document.createElement('td');
+   if(e.cancelled)td.textContent='취소됨';else{
+    const edit=document.createElement('button');edit.type='button';edit.className='outline';edit.textContent='수정';
+    edit.addEventListener('click',()=>{editing=e;requestId=null;for(const k of ['date','category','amount','description','evidence'])financeForm.elements[k].value=e[k]??'';financeForm.scrollIntoView?.({block:'nearest'});});
+    const cancel=document.createElement('button');cancel.type='button';cancel.className='outline';cancel.textContent='취소';
+    cancel.addEventListener('click',()=>{if(window.confirm('거래를 취소하시겠습니까? 이력은 보존됩니다.'))financeCommand('cancel',{id:e.id,revision:e.revision});});
+    td.append(edit,cancel);
+   }tr.append(td);target.append(tr);
+  }
+  if(!target.children.length)empty(target,'등록된 수입·지출 내역이 없습니다.',6);
+ }
+ function clearFinance(){ledger=null;if(controls)controls.hidden=true;for(const k of ['income','expense','balance']){const n=admin.querySelector('[data-finance-'+k+']');if(n)n.textContent='미확인';}if(financeNotice)financeNotice.hidden=false;}
+ function renderFinance(d){if(!d.configured){clearFinance();return;}ledger=d;
+  for(const k of ['income','expense','balance'])admin.querySelector('[data-finance-'+k+']').textContent=fmt(d[k])+'원';
+  if(budgetConfirmed)budgetConfirmed.textContent=fmt(d.confirmed)+'원';if(budgetPending)budgetPending.textContent=fmt(d.pending)+'원';
+  planForm.elements.income.value=d.plannedIncome;planForm.elements.expense.value=d.plannedExpense;
+  financeNotice.hidden=true;controls.hidden=false;renderEntries();
+ }
+ async function financeCommand(action,payload={}){
+  if(!controls||busy)return;busy=true;for(const b of controls.querySelectorAll('button'))b.disabled=true;
+  try{const d=await call('finance',action,{payload});renderFinance(d);if(action!=='list'&&d.configured){financeMessage.textContent='저장 및 서버 재집계 완료';if(action!=='plan')resetEntry();}}
+  catch(e){clearFinance();if(financeNotice)financeNotice.textContent='회계 원장을 확인할 수 없습니다. 저장 결과 확인 후 다시 시도해 주세요.';status.textContent=e.message;}
+  finally{busy=false;for(const b of controls.querySelectorAll('button'))b.disabled=false;}
+ }
+ if(controls){
+  resetEntry();
+  financeForm.addEventListener('submit',event=>{event.preventDefault();const f=financeForm.elements;const category=f.category.value;
+   const payload={date:f.date.value,category,type:incomeCategories.has(category)?'income':'expense',amount:Number(f.amount.value),description:f.description.value,evidence:f.evidence.value};
+   if(editing){payload.id=editing.id;payload.revision=editing.revision;financeCommand('edit',payload);}
+   else{requestId=requestId||crypto.randomUUID();payload.requestId=requestId;financeCommand('add',payload);}
+  });
+  planForm.addEventListener('submit',event=>{event.preventDefault();financeCommand('plan',{income:Number(planForm.elements.income.value),expense:Number(planForm.elements.expense.value)});});
+  admin.querySelector('[data-finance-reset]').addEventListener('click',resetEntry);
+  for(const k of ['from','to'])admin.querySelector('[data-finance-'+k+']').addEventListener('change',renderEntries);
+  admin.querySelector('[data-finance-export]').addEventListener('click',()=>{
+   if(!ledger)return;
+   const safe=v=>{let s=String(v??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+   const rows=[['행사 전체 정산','금액'],['예상 수입',ledger.plannedIncome],['예상 지출',ledger.plannedExpense],['입금 확인 후원금',ledger.confirmed],['미입금 약정(수입 제외)',ledger.pending],['총수입',ledger.income],['총지출',ledger.expense],['잔액',ledger.balance],[],['선택 기간 수기 거래','분류','내용','금액','증빙','상태'],...filteredEntries().map(e=>[e.date,categoryNames[e.category],e.description,e.amount,e.evidence,e.cancelled?'취소':'유효'])];
+   const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(row=>row.map(safe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='2026-coal-delivery-settlement.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+ }
  const accessToken=()=>{
   const fromMission=window.EKODIMissionAuth?.getToken?.()||window.EKODI_MY_AUTH?.getAccessToken?.()||'';
   if(fromMission)return fromMission;
@@ -344,7 +402,7 @@ if(admin){
  const refresh=async()=>{
   if(refreshing)return;
   refreshing=true;
-  wrap.hidden=true;login.hidden=true;clearBudget();
+  wrap.hidden=true;login.hidden=true;clearBudget();clearFinance();
   status.textContent='봉사 신청자와 후원 현황을 확인하고 있습니다.';
   try{
    // Fetch the canonical Activity/Person registration ledger and the independent pledge ledger.
@@ -396,6 +454,7 @@ if(admin){
    pledgeLabel.textContent=fmt(pledges.length)+'건';
    status.textContent='봉사 신청자 '+fmt(applicants.length)+'건 · 후원 약정 '+fmt(pledges.length)+'건';
    login.hidden=true;wrap.hidden=false;
+   if(controls)await financeCommand('list');
   }catch(error){
    wrap.hidden=true;
    login.hidden=!(error.code==='login_required');
