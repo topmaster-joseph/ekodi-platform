@@ -22,6 +22,8 @@ test('self-service adapter validates canonical identity and reads only owned ros
  assert.ok(s.includes("sheetRange('A:I')"));
  assert.ok(s.includes('parseActiveRoster(data.values)'));
  assert.ok(s.includes('createRosterLinkStore(env.DB)'));
- assert.ok(s.includes('authorizeReviewer:async()=>false'));
+ assert.ok(s.includes("env.CGMA_ROSTER_REVIEW_ENABLED==='true'"));
+ assert.ok(s.includes('/rest/v1/rpc/cgma_roster_review_authority'));
+ assert.ok(s.includes('/rest/v1/rpc/cgma_roster_review_target'));
  assert.doesNotMatch(s,/cheonggyeAdminSession|platform_admin|SERVICE_ROLE_KEY|tenant_members.*(INSERT|UPDATE)/);
 });
