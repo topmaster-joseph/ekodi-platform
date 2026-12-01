@@ -148,8 +148,11 @@ test('CGMA isolated real-handler CRUD respects account sessions, local membershi
     assert.equal((await request(root+'/api/posts/'+id)).status,404);
 
     // A site-scoped board must not leak another site's published content.
+    // (A signed-out Church reader is stopped at the sign-in gate before lookup: 401, still no content.)
     const church=await request('/ekodichurch/board/api/posts/'+id);
-    assert.equal(church.status,404);
+    assert.ok([401,404].includes(church.status),String(church.status));
+    assert.equal(church.data?.title,undefined);
+    assert.equal(church.data?.body,undefined);
 
     const rows=db.prepare("SELECT action FROM ekodi_board_audit WHERE board_id=? ORDER BY id")
       .all('site:cgma:main').map(row=>row.action);

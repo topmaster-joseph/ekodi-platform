@@ -65,6 +65,7 @@
         body:JSON.stringify(change),signal:AbortSignal.timeout(10000)});
       const data=await response.json().catch(()=>null);
       if(response.status===401){unauthenticated();return;}
+      if(response.status===403&&data?.error==='member_registration_required')throw new Error('정기참여 설정은 선교회 등록회원만 할 수 있습니다. 「선교회 회원 등록 신청」을 이용해 주세요.');
       if(!response.ok||!data?.ok)throw new Error(data?.error==='meeting_date_changed'?'모임 날짜가 변경되었습니다. 다시 확인해 주세요.':data?.error==='meeting_not_open'?'이번 모임 신청이 마감되었습니다.':'참여 설정이 저장되지 않았습니다.');
       current=data;
       message('참여 설정이 저장되었습니다.');

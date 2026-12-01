@@ -130,9 +130,16 @@
       data.replies.filter(item=>item.attendance==='join').length;
     const comments=Number.isSafeInteger(data.summary?.comments)?data.summary.comments:
       data.replies.filter(item=>String(item.body||'').trim()).length;
-    if(count)count.textContent=String(attendees);
-    if(commentCount)commentCount.textContent=String(comments);
+    if(count)count.textContent=data.restricted?'–':String(attendees);
+    if(commentCount)commentCount.textContent=data.restricted?'–':String(comments);
     renderReplies(data.replies);
+    if(data.restricted){
+      // Logged out: the meeting is public, names and counts are shown after login.
+      for(const [container,countNode] of [[replies,publicJoinCount],[declined,publicCancelCount]]){
+        if(countNode)countNode.textContent='–';
+        if(container){container.replaceChildren();const row=document.createElement('li');row.textContent='로그인 후 참여 명단을 볼 수 있습니다.';container.append(row);}
+      }
+    }
     const authenticated=data.me?.authenticated===true;
     if(form)form.hidden=!authenticated;
     if(login){
@@ -229,7 +236,7 @@
         headers:{'content-type':'application/json',accept:'application/json',authorization:'Bearer '+bearer},
         credentials:'same-origin',body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
       const saved=await response.json().catch(()=>null);
-      if(!response.ok||!saved?.ok)throw new Error(saved?.error==='meeting_date_changed'?'모임 날짜가 바뀌었습니다. 새 날짜를 확인해 주세요.':saved?.error==='private_information_in_public_reply'?'공개 답글에 이메일이나 전화번호를 적지 말아 주세요.':saved?.error==='public_consent_required'?'공개 동의를 확인해 주세요.':'저장이 확인되지 않았습니다. 다시 시도해 주세요.');
+      if(!response.ok||!saved?.ok)throw new Error(saved?.error==='member_registration_required'?'참여 답글은 선교회 등록회원만 남길 수 있습니다. 위의 「선교회 회원 등록 신청」을 이용해 주세요.':saved?.error==='meeting_date_changed'?'모임 날짜가 바뀌었습니다. 새 날짜를 확인해 주세요.':saved?.error==='private_information_in_public_reply'?'공개 답글에 이메일이나 전화번호를 적지 말아 주세요.':saved?.error==='public_consent_required'?'공개 동의를 확인해 주세요.':'저장이 확인되지 않았습니다. 다시 시도해 주세요.');
       render(saved);
       say('이번 주 참여 신청이 저장되었습니다. 수정하려면 내용을 바꾸고 다시 등록해 주세요.','success');
     }catch(error){
@@ -275,12 +282,16 @@
   const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const formatDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'')?date.slice(0,4)+'.'+date.slice(5,7)+'.'+date.slice(8,10):'';
   const make=(tag,className='',value='')=>{const e=document.createElement(tag);if(className)e.className=className;if(value)e.textContent=value;return e};
+  // Board details need an EKODI login (site access tiers), so reads carry the verified token.
   async function readJson(url,options={}){
-    const response=await fetch(url,{headers:{accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(9000),...options});
+    const bearer=token();
+    const headers={accept:'application/json',...(bearer?{authorization:'Bearer '+bearer}:{}),...(options.headers||{})};
+    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(9000),...options,headers});
     const data=await response.json().catch(()=>null);
-    if(!response.ok||!data)throw new Error('service_unavailable');
+    if(!response.ok||!data){const error=new Error(data?.error||'service_unavailable');error.status=response.status;throw error;}
     return data;
   }
+  const LOGIN_NOTICE='로그인 후 공지사항을 확인할 수 있습니다.',LOGIN_SCHEDULE='로그인 후 주요일정을 확인할 수 있습니다.';
   function scheduleData(post){
     const lines=String(post?.body||'').replace(/\r/g,'').split('\n');
     const when=lines[0]?.match(/^일정:\s*(\d{4}-\d{2}-\d{2})\s+([01]\d|2[0-3]):([0-5]\d)$/);
@@ -414,9 +425,9 @@
       const posts=data.items.filter(p=>p.categoryId===kind&&Number.isSafeInteger(p.id)&&p.id>0);
       postsByKind.set(kind,posts);
       draw(kind,posts.map(p=>({id:p.id,title:p.title,meta:formatDate(String(p.createdAt||'').slice(0,10)),post:p})));
-    }catch{
+    }catch(error){
       postsByKind.set(kind,[]);
-      draw(kind,[],'공지사항을 불러오지 못했습니다.');
+      draw(kind,[],error?.status===401?LOGIN_NOTICE:'공지사항을 불러오지 못했습니다.');
     }
   }
   async function readSchedule(){
@@ -426,7 +437,7 @@
       const data=await readJson(api+'/posts?category='+kind);
       if(!Array.isArray(data.items))throw new Error('invalid_feed');
       posts=data.items.filter(p=>p.categoryId===kind&&Number.isSafeInteger(p.id)&&p.id>0);
-    }catch{error='등록된 일정을 확인하지 못했습니다.'}
+    }catch(failure){error=failure?.status===401?LOGIN_SCHEDULE:'등록된 일정을 확인하지 못했습니다.'}
     try{
       const data=await readJson(api+'/saturday');
       if(data.ok===true&&data.meeting?.status==='scheduled'&&/^\d{4}-\d{2}-\d{2}$/.test(data.meeting.date)){
@@ -536,7 +547,7 @@
     scheduleCalendar.month=today().slice(0,7);scheduleCalendar.selected=today();
     renderScheduleCalendar();selectedScheduleDay();
   });
-  window.addEventListener('ekodi:mission-auth-changed',()=>{void refreshManager()});
+  window.addEventListener('ekodi:mission-auth-changed',()=>{void refreshManager();void readNotices()});
   window.addEventListener('ekodi:auth-logout',()=>{manager=false;refreshManagerVisibility()});
   // Refresh cross-site published events without manual reload; never poll in background.
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void readSchedule()});

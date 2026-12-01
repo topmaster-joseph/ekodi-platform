@@ -1,0 +1,27 @@
+/* Mission access tiers: guest / account (홈페이지 회원) / member (선교회 등록회원) / manager */
+.mission-member-tier{max-width:var(--max,1120px);margin:1.2rem auto;padding:1rem 1.2rem;border:1px solid var(--line,#ded8ca);border-radius:1rem;background:var(--card,#fffdf8);display:grid;gap:.6rem;min-width:0}
+.mission-member-tier:empty{display:none}
+.mission-tier-copy h2{font-size:1.1rem;margin:.1rem 0 .3rem;text-wrap:balance}
+.mission-tier-copy p{margin:0;color:var(--muted,#5c665e);font-size:.92rem;line-height:1.6}
+.mission-tier-copy .eyebrow{font-size:.7rem;letter-spacing:.14em;font-weight:800}
+.mission-tier-badge{justify-self:start;padding:.2rem .7rem;border-radius:999px;font-size:.78rem;font-weight:800;background:#eef2ee;color:#315c46}
+.mission-tier-badge[data-tier="member"]{background:#315c46;color:#fff}
+.mission-tier-badge[data-tier="manager"]{background:#aa5f33;color:#fff}
+.mission-tier-login{justify-self:start;min-height:44px}
+.mission-tier-form{display:grid;gap:.55rem;max-width:34rem}
+.mission-tier-form label{display:grid;gap:.25rem;font-size:.88rem;font-weight:700}
+.mission-tier-form input,.mission-tier-form textarea{width:100%;max-width:100%;min-height:44px;padding:.55rem .7rem;border:1px solid var(--line,#ded8ca);border-radius:.7rem;font:inherit}
+.mission-tier-form button{justify-self:start;min-height:44px}
+.mission-tier-status{margin:0;font-size:.88rem;color:#8a4f22}
+.mission-tier-applications{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.mission-tier-application{display:flex;gap:.8rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.7rem;border:1px solid var(--line,#ded8ca);border-radius:.8rem;min-width:0}
+.mission-tier-application div{min-width:0}
+.mission-tier-application small{display:block;color:var(--muted,#5c665e);overflow-wrap:anywhere}
+.mission-tier-application p{margin:.3rem 0 0;font-size:.86rem}
+.mission-tier-actions{display:flex;gap:.4rem}
+.mission-tier-actions button{min-height:44px}
+/* Writing controls belong to registered members; the server refuses others anyway. */
+:root[data-mission-tier="guest"] [data-mission-saturday-form],
+:root[data-mission-tier="account"] [data-mission-saturday-form],
+:root[data-mission-tier="account"] [data-mission-participation-controls]{display:none!important}
+@media(max-width:520px){.mission-member-tier{margin:1rem 16px;padding:.9rem}.mission-tier-application{align-items:flex-start}}
