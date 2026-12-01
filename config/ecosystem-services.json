@@ -108,21 +108,6 @@
       "status": "live"
     },
     {
-      "id": "print",
-      "name": "에코디인쇄",
-      "nameEn": "EKODI Print",
-      "descriptionKo": "명함·현수막·전단지 시안과 견적·제작 요청",
-      "descriptionEn": "Design, quote and managed print production requests",
-      "url": "https://ekodi.kr/print/",
-      "label": "ekodi.kr/print",
-      "icon": "business",
-      "category": "business-growth",
-      "order": 42,
-      "homepage": false,
-      "productionVerified": false,
-      "status": "preparing"
-    },
-    {
       "id": "business",
       "name": "에코디비즈니스OS",
       "nameEn": "Business OS",
