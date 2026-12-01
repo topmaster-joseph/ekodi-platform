@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {renderMissionChristmas2026} from '../mission-christmas-2026-page.js';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('Christmas overview precedes four unique progressive tabs and preserves application form',()=>{
+ const activities=[{activity_key:'261225-christmas-open-table',title:'식탁',summary:'<script>',starts_at:'2099-12-25T06:00:00Z',capacity:50,remaining:50,registration_open:true},{activity_key:'261218-christmas-outreach-am',title:'홍보',starts_at:'2099-12-18T01:00:00Z',capacity:5,remaining:5,registration_open:true},{activity_key:'261225-christmas-cooperation',title:'협력',starts_at:'2099-12-25T06:00:00Z',registration_open:true}];
+ const html=renderMissionChristmas2026({activities});
+ assert.ok(html.indexOf('christmas-overview')<html.indexOf('data-christmas-tabs'));
+ for(const id of ['event-guide','outreach','cooperation','apply']){assert.equal(html.split('data-christmas-tab="'+id+'"').length,2);assert.equal(html.split('id="'+id+'" data-christmas-panel').length,2);}
+ assert.match(html,/data-christmas-form/);assert.match(html,/data-christmas-partner/);assert.match(html,/data-christmas-my/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/data-christmas-panel hidden/);
+});
+test('tab enhancement maintains mounted panels, keyboard navigation and history',()=>{const js=read('space/ekodimission-christmas-2026.js');assert.match(js,/p.hidden=p.id!==selected.dataset.christmasTab/);assert.match(js,/aria-selected/);assert.match(js,/ArrowRight/);assert.match(js,/popstate/);assert.match(js,/history.pushState/);assert.match(js,/const endpoint='\/mission\/api\/christmas\/2026\/applications'/);});
+test('mobile styles remain Christmas/mission scoped and collapse the long admin navigation',()=>{const css=read('space/ekodimission.css');const admin=read('workspace-admin-page.js');assert.match(css,/\.christmas-page \[data-christmas-panel\]\[hidden\]/);assert.match(css,/\.christmas-tabs\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);assert.match(admin,/compactMission=workspace==='ekodimission'&&!service&&window.matchMedia/);assert.match(admin,/if\(compactMission\)\{\s*button.setAttribute\('aria-expanded','false'\);\s*panel.hidden=true/);assert.match(admin,/html\[data-ekodi-tenant="ekodimission"\].*admin-nav-accordion-panel\[hidden\]/);});
