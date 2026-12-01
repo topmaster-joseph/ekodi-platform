@@ -13,9 +13,32 @@ function storedSession(){
   return null;
 }
 function activeSession(){return Boolean(state.session?.accessToken&&state.session?.user?.id&&Number(state.session?.expiresAt||0)>Math.floor(Date.now()/1000)+30)}
+// A still-open member page must not retain prior tenant information after token expiry.
+// The 30-second buffer matches activeSession() and avoids making nearly expired API calls.
+let sessionExpiryTimer=null;
+function cancelSessionExpiryTimer(){
+  if(sessionExpiryTimer!==null&&typeof clearTimeout==='function')clearTimeout(sessionExpiryTimer);
+  sessionExpiryTimer=null;
+}
+function sessionExpiredWhileOpen(){
+  if(!state.session||activeSession())return false;
+  clearSession();
+  return true;
+}
+function watchSessionExpiry(){
+  cancelSessionExpiryTimer();
+  if(sessionExpiredWhileOpen()||!state.session||typeof setTimeout!=='function')return;
+  const remaining=Math.max(0,(Number(state.session.expiresAt)-30)*1000-Date.now());
+  const currentToken=state.session.accessToken,currentUser=state.session.user.id;
+  sessionExpiryTimer=setTimeout(()=>{
+    sessionExpiryTimer=null;
+    if(state.session?.accessToken!==currentToken||state.session?.user?.id!==currentUser)return;
+    if(!sessionExpiredWhileOpen())watchSessionExpiry();
+  },Math.min(remaining,2147480000));
+}
 function selectionKey(){return activeSession()?`${SELECTION_KEY}:${state.session.user.id}`:null}
-function saveSession(value){clearSpaces();resetRequestRouting();state.session=value;state.selection=null;state.managementView='spaces';sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));renderIdentity();if(state.catalog.length)renderMemberPicker()}
-function clearSession(){state.session=null;state.selection=null;state.managementView='spaces';clearSpaces();resetRequestRouting();$('memberModuleLinks').replaceChildren();sessionStorage.removeItem(SESSION_KEY);renderIdentity()}
+function saveSession(value){cancelSessionExpiryTimer();clearSpaces();resetRequestRouting();state.session=value;state.selection=null;state.managementView='spaces';sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));renderIdentity();watchSessionExpiry();if(state.catalog.length)renderMemberPicker()}
+function clearSession(){cancelSessionExpiryTimer();state.session=null;state.selection=null;state.managementView='spaces';clearSpaces();resetRequestRouting();$('memberModuleLinks').replaceChildren();sessionStorage.removeItem(SESSION_KEY);renderIdentity()}
 function storedSelection(){
   const fallback={workspaceKind:'person',modules:['chief','marketing']};
   const key=selectionKey();
@@ -732,7 +755,7 @@ function saveSelection(){
 }
 function logout(){clearSession();location.hash='';$('saveStatus').textContent='로그아웃했습니다. 기능을 이용하려면 다시 로그인해야 합니다.'}
 async function boot(){
-  state.session=storedSession();renderIdentity();try{await exchangeCentralToken()}catch(error){console.error('management auth exchange',error);clearSession()}
+  state.session=storedSession();renderIdentity();watchSessionExpiry();try{await exchangeCentralToken()}catch(error){console.error('management auth exchange',error);clearSession()}
   try{await loadCatalog()}catch(error){console.error(error);$('publicModuleGrid').textContent='서비스 목록을 불러오지 못했습니다.'}
   if(activeSession())await loadVerifiedSpaces();
 }
@@ -742,6 +765,13 @@ for(const view of MANAGEMENT_VIEWS){
   if(!tab)continue;
   tab.addEventListener('click',()=>setManagementView(view.key));
   tab.addEventListener('keydown',event=>moveManagementView(event,view.key));
+}
+// Background browsers can pause timers; check again when the page becomes visible.
+if(typeof document.addEventListener==='function')
+  document.addEventListener('visibilitychange',()=>{sessionExpiredWhileOpen()});
+if(typeof window.addEventListener==='function'){
+  window.addEventListener('focus',()=>{sessionExpiredWhileOpen()});
+  window.addEventListener('pageshow',()=>{sessionExpiredWhileOpen()});
 }
 $('workbenchNextButton').addEventListener('click',()=>{
   const target=$('workbenchNextButton').dataset.view;
