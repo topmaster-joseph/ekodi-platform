@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/deploy-print-intake-schema.yml'
       - 'supabase/migrations/20261201124000_print_order_intake.sql'
+      - 'supabase/migrations/20261201183500_print_manager_activation.sql'
+      - 'scripts/sql/print-manager-activation-preflight.sql'
+      - 'scripts/sql/print-manager-activation-postflight.sql'
       - 'scripts/sql/print-intake-preflight.sql'
       - 'scripts/sql/print-intake-postflight.sql'
       - 'test/print-order-intake.test.mjs'
@@ -32,6 +35,10 @@ concurrency:
 
 env:
   MIGRATION: supabase/migrations/20261201124000_print_order_intake.sql
+  MANAGER_MIGRATION: supabase/migrations/20261201183500_print_manager_activation.sql
+  MANAGER_PREFLIGHT: scripts/sql/print-manager-activation-preflight.sql
+  MANAGER_POSTFLIGHT: scripts/sql/print-manager-activation-postflight.sql
+  PINNED_MANAGER_BLOB: c9bb6137259ff56ab788a240c2e932a323ec9df7
   PREFLIGHT: scripts/sql/print-intake-preflight.sql
   POSTFLIGHT: scripts/sql/print-intake-postflight.sql
   PINNED_BLOB: f915456085298f32f1875493fdae3c75b781463f
@@ -54,8 +61,11 @@ jobs:
           node --check print-studio/orders.js
           node --test test/print-order-intake.test.mjs test/print-studio.test.mjs test/print-csp-policy.test.mjs
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
+          test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
           test -s "$PREFLIGHT" && test -s "$POSTFLIGHT"
+          test -s "$MANAGER_PREFLIGHT" && test -s "$MANAGER_POSTFLIGHT"
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$MIGRATION"
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$MANAGER_MIGRATION"
   production:
     if: github.event_name == 'workflow_dispatch'
     needs: validate
@@ -85,6 +95,7 @@ jobs:
           test "$GITHUB_SHA" = "$EXPECTED_SHA"
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
+          test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
           [[ "$RELEASE_BRANCH" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]]
           [[ "$RELEASE_TASK" =~ ^orch_[a-zA-Z0-9_-]+$ ]]
           test "${RELEASE_BRANCH##*/}" = "$RELEASE_TASK"
@@ -133,12 +144,69 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
+          test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
           jq -Rs '{query:.,read_only:false}' "$MIGRATION" > /tmp/ekodi-print-write.json
           code=$(curl -sS --max-time 75 -o /tmp/ekodi-print-write-result.json -w '%{http_code}' \
             -X POST "https://api.supabase.com/v1/projects/$PROD_PROJECT/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-write.json)
           if [ "$code" != 201 ]; then echo "Protected Print migration failed (HTTP $code), no success claim"; exit 1; fi
+      - name: Verify development manager activation controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -Rs '{query:.,read_only:true}' "$MANAGER_POSTFLIGHT" > /tmp/ekodi-print-manager-dev-request.json
+          code=$(curl -sS --max-time 35 -o /tmp/ekodi-print-manager-dev-result.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$DEV_PROJECT/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-manager-dev-request.json)
+          test "$code" = 201
+          jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-print-manager-dev-result.json >/dev/null
+
+      - name: Preflight production manager activation
+        id: manager_preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -Rs '{query:.,read_only:true}' "$MANAGER_PREFLIGHT" > /tmp/ekodi-print-manager-preflight.json
+          code=$(curl -sS --max-time 35 -o /tmp/ekodi-print-manager-preflight-result.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$PROD_PROJECT/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-manager-preflight.json)
+          test "$code" = 201
+          jq -e 'length == 1 and (.[0].fresh == true or .[0].all_present == true)' /tmp/ekodi-print-manager-preflight-result.json >/dev/null
+          if jq -e '.[0].all_present == true' /tmp/ekodi-print-manager-preflight-result.json >/dev/null; then
+            echo 'already=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'already=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Apply guarded Print manager activation to production
+        if: steps.manager_preflight.outputs.already == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
+          jq -Rs '{query:.,read_only:false}' "$MANAGER_MIGRATION" > /tmp/ekodi-print-manager-write.json
+          code=$(curl -sS --max-time 75 -o /tmp/ekodi-print-manager-write-result.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$PROD_PROJECT/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-manager-write.json)
+          if [ "$code" != 201 ]; then echo "Protected Print manager activation schema refused (HTTP $code)"; exit 1; fi
+
+      - name: Verify production manager activation safeguards
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -Rs '{query:.,read_only:true}' "$MANAGER_POSTFLIGHT" > /tmp/ekodi-print-manager-proof-request.json
+          code=$(curl -sS --max-time 35 -o /tmp/ekodi-print-manager-proof.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$PROD_PROJECT/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-print-manager-proof-request.json)
+          test "$code" = 201
+          jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-print-manager-proof.json >/dev/null
+          echo 'Print manager opt-in is protected and auditable; no staff accounts have been automatically granted.'
+
       - name: Verify production operator grants, exact quote consent and private artwork
         shell: bash
         run: |
