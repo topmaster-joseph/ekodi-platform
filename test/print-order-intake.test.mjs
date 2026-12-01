@@ -30,7 +30,7 @@ test('customer quote approval is a separate immutable consent, not a payment act
     assert.match(js,new RegExp(marker));
   assert.match(js,/print-quote-accept-2026-12/);
   assert.match(js,/agreed_total_krw/);
-  assert.match(js,/결제나 인쇄 발주가 아닙니다/);
+  assert.match(html,/견적 승인 자체는 결제나 발주가 아닙니다/);
   assert.doesNotMatch(js,/\/payments\/charge|\/payment\/confirm|\/vendor\/order\/create/);
   assert.match(js,/crypto\.randomUUID\(\)/);
   assert.match(js,/idempotency|requestKey/i);
