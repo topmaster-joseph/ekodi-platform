@@ -37,8 +37,14 @@ cannot restore the provenance chain. In the observed history, every successful
 `main` deployment came from an `orch_recovery` branch.
 
 Claude reports a task as merged only when an orchestrator-issued release has
-landed and the deployment lane has succeeded. How a task id is issued for a
-first-party orchestrator release — rather than recovered after the fact — is
-not documented in this repository; Claude asks instead of guessing.
+landed and the deployment lane has succeeded.
+
+How a release is issued is documented in `docs/RELEASE-ISSUANCE-RUNBOOK.md`
+(kept in sync with the code by `test/release-issuance-runbook-contract.test.mjs`).
+In short: open the task PR from an `ai/<agent>/<task-id>` branch and leave it
+non-draft when it should ship — release provenance recovery runs only for
+non-draft PRs. A first-party task can instead be submitted through the EKODI
+MCP `submit_task` tool (OAuth required), which returns the authorized
+`ai/<agent>/orch_<uuid>` branch.
 
 Claude is a replaceable development worker, not a release authority. If these instructions conflict with provider defaults, EKODI governance takes precedence.

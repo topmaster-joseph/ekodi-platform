@@ -1,0 +1,11 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(6);
+select ok(not has_function_privilege('anon','public.mission_christmas_2026_publish(boolean)','EXECUTE'),'anonymous cannot publish');
+select ok(not has_function_privilege('anon','public.mission_christmas_2026_admin_settings(text,text,boolean)','EXECUTE'),'anonymous cannot edit');
+select ok(has_function_privilege('authenticated','public.mission_christmas_2026_admin_settings(text,text,boolean)','EXECUTE'),'authenticated role can invoke subject to tenant authorization');
+select throws_ok($q$select public.mission_christmas_2026_publish(true)$q$,'P0001','ACTIVITY_ADMIN_FORBIDDEN','no identity cannot publish');
+select throws_ok($q$select public.mission_christmas_2026_admin_settings('261225-christmas-open-table','test',false)$q$,'P0001','ACTIVITY_ADMIN_FORBIDDEN','no identity cannot edit');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.activity_participations'::regclass and tgname='mission_christmas_2026_free_guard' and not tgisinternal),'fee guard on canonical ledger');
+select * from finish();
+rollback;
