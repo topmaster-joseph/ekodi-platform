@@ -670,6 +670,12 @@ Deno.serve(async(req)=>{
       const reviewer=await tenantReviewerAuthorization(auth.user.id,row.tenant_id);
       await observeAccessTrustShadow({subjectId:auth.user.id,workspaceId:row.tenant_id??null,site:clip(row.site_key,60),action:"review",risk:"high",legacyAllowed:reviewer.allowed,roles:reviewer.roles});
       if(!reviewer.allowed)return json(req,{error:"reviewer_required"},403);
+      // CGMA membership review is separate from accepting a request. The
+      // cutover flag is enforced by the scoped database receipt guard.
+      if(decision==="approved"&&row.site_key==="cgma"&&row.requested_role==="member"&&Deno.env.get("CGMA_VERIFIED_RSVP_ENABLED")==="true"){
+        const {data:ready,error:feeError}=await auth.db.rpc("cgma_new_member_access_review_ready",{p_target_user:row.user_id});
+        if(feeError||ready!==true)return json(req,{error:"membership_fees_unconfirmed"},409);
+      }
       let tenant:any=null;
       let store:any=null;
       if(decision==="approved"){
