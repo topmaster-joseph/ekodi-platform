@@ -51,3 +51,25 @@ export async function submitCgmaVerifiedRsvp(req,deps){
   return rpc?.data?.ok===true?result('saved'):result('unavailable',503);
  }catch{return result('unavailable',503);}
 }
+
+export async function readCgmaMaterials(req,deps){
+ try{
+  if(!deps.enabled)return result('unavailable',503);
+  if(req.method!=='GET')return result('method_not_allowed',405);
+  if(req.headers.get('origin')!=='https://ekodi.kr')return result('forbidden',403);
+  const bearer=req.headers.get('authorization')||'';
+  if(!/^Bearer [^\s]{1,8192}$/.test(bearer)||!validId(deps.userId))return result('identity_required',401);
+  const identity=await deps.identity();
+  if(identity?.authenticated!==true||identity?.canonical!==true||identity.auth_user_id!==deps.userId||!validId(identity.person_id))return result('identity_required',401);
+  const at=new Date(deps.now()).toISOString();
+  const proof=await deps.roster(bearer);
+  if(proof?.status==='unavailable')return result('unavailable',503);
+  if(proof?.status!=='confirmed'||!validId(proof.profile?.storeId))return result('verification_required',403);
+  const rpc=await deps.read({p_user:deps.userId,p_person:identity.person_id,p_verified_at:at});
+  if(rpc?.error)return result('unavailable',503);
+  const d=rpc?.data;
+  if(d?.status==='withheld')return result('withheld');
+  if(d?.status!=='released'||!Number.isSafeInteger(d.publishedRevision)||!Array.isArray(d.materials?.progress)||!Array.isArray(d.materials?.budgetLines)||!Number.isFinite(d.materials?.budgetTotal))return result('unavailable',503);
+  return {http:200,data:{status:'released',publishedRevision:d.publishedRevision,materials:{progress:d.materials.progress.map(({period,title,detail})=>({period,title,detail})),budgetLines:d.materials.budgetLines.map(({item,basis,qty,unit,amount})=>({item,basis,qty,unit,amount})),budgetTotal:d.materials.budgetTotal}}};
+ }catch{return result('unavailable',503);}
+}
