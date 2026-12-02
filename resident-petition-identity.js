@@ -9,6 +9,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 const encoder=new TextEncoder();
 const validId=v=>typeof v==='string'&&uuid.test(v);
 const validToken=v=>typeof v==='string'&&tokenPattern.test(v);
+const normalizedEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
 const hex=bytes=>[...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function hash(v){return hex(await crypto.subtle.digest('SHA-256',encoder.encode(v)))}
 function newToken(){return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
@@ -44,20 +45,22 @@ export async function handleResidentPetitionIdentity(request,{policy,principalFo
   if(action==='issue'){
    if(typeof authority?.mayIssuePetitionInvite!=='function'||typeof authority?.issuePetitionInvite!=='function')return fail(503,'unavailable');
    if(await authority.mayIssuePetitionInvite(principal,scope)!==true)return fail(403,'forbidden');
+   const targetEmail=normalizedEmail(input.targetEmail);
+   if(!targetEmail)return fail(400,'target_email_required');
    const token=newToken(),tokenHash=await hash(token);
    const expiresAt=new Date(+clock+72*3600000).toISOString();
-   const issued=await authority.issuePetitionInvite({...scope,tokenHash,issuerPersonId:principal.id,capabilities:[...capabilities],expiresAt,at});
+   const issued=await authority.issuePetitionInvite({...scope,tokenHash,issuerPersonId:principal.id,targetEmail,capabilities:[...capabilities],expiresAt,at});
    if(issued?.committed!==true||issued.auditCommitted!==true)return fail(503,'unavailable');
    return json(201,{ok:true,inviteUrl:new URL('/guro/invite#'+token,request.url).href,expiresAt});
   }
   if(action==='accept'){
    if(!validToken(input.token))return fail(400,'invalid_input');
    if(typeof authority?.acceptPetitionInviteAtomically!=='function')return fail(503,'unavailable');
-   // Must atomically consume one unexpired invite, bind the first verified person, grant only
+   // Must atomically check the designated verified email, consume one unexpired invite, bind the first verified person, grant only
    // the four petition capabilities in the existing EKODI authority registry, and audit.
    // Same-person retries may succeed idempotently; a different person may never succeed.
    const result=await authority.acceptPetitionInviteAtomically({...scope,tokenHash:await hash(input.token),personId:principal.id,email:principal.email,capabilities:[...capabilities],at});
-   if(result?.outcome==='invalid'||result?.outcome==='already_claimed')return fail(403,'invite_unavailable');
+   if(result?.outcome==='invalid'||result?.outcome==='already_claimed'||result?.outcome==='email_mismatch')return fail(403,'invite_unavailable');
    if(result?.outcome!=='committed'||result.auditCommitted!==true||result.personId!==principal.id)return fail(503,'unavailable');
    return json(200,{ok:true,role:'petition_admin',next:'/guro/manage'});
   }
