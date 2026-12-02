@@ -899,6 +899,13 @@ const ekodiSharedSiteEntry={
       try{signPage=await routeCgmaEdocSign(request,env)}catch(error){record(500);throw error}
       return finalize(signPage);
     }
+    // The CGMA member accounting page (login-gated, data via member token) follows the same rule:
+    // Shared Site serves it directly, never the CGMA publication maintenance page.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmaAccountingMemberPath(incomingUrl.pathname)){
+      let accountingPage;
+      try{accountingPage=await legacyPlatformRouter.fetch(request,env,ctx)}catch(error){record(500);throw error}
+      return finalize(accountingPage);
+    }
     const cooperativeGuard=await cooperativeLocatorGuard(request,env);
     if(cooperativeGuard)return finalize(cooperativeGuard);
     const publicationGuard=await sitePublicationGuard(request,env);
