@@ -107,7 +107,7 @@
         "redirect": "manual",
         "expect": [
           ".qo-nav",
-          ".qo-cart"
+          ".qo-summary"
         ],
         "headerExpect": [
           "content-type: text/css"
@@ -120,7 +120,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "qo-cart"
+          "qo-summary"
         ],
         "headerExpect": [
           "content-type: text/javascript"
