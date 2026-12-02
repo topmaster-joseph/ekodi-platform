@@ -244,3 +244,52 @@ test('prayer (기도제목) is a member-only category: invisible to visitors and
     assert.equal(leaks((await request(root+'/api/posts',{identity:'member'})).data),false);
   } finally { db.close(); }
 });
+
+test("prayer '응답됨': only the author or a minister may set or clear it; only members ever see it", async () => {
+  const {db,request} = isolatedEnvironment();
+  const root='/ekodichurch/board';
+  try {
+    assert.equal((await request(root+'/api/memberships/bootstrap',{identity:'owner',method:'POST',reauth:'local-reauth-fixture'})).status,201);
+    for (const identity of ['member','user']) {
+      await request(root+'/api/membership-requests',{identity,method:'POST',body:{displayName:identity}});
+    }
+    for (const p of (await request(root+'/api/membership-requests',{identity:'owner'})).data.pending) {
+      assert.equal((await request(root+'/api/membership-requests/decision',{identity:'owner',method:'POST',body:{personId:p.personId,decision:'approve'}})).status,200);
+    }
+    const prayer=(await request(root+'/api/posts',{identity:'member',method:'POST',body:{title:'취업 기도',body:'면접',categoryId:'prayer'}})).data.id;
+    const share=(await request(root+'/api/posts',{identity:'member',method:'POST',body:{title:'나눔',body:'은혜'}})).data.id;
+    const mark=(identity,id,answered)=>request(root+'/api/posts/'+id+'/answered',{identity,method:'POST',body:{answered}});
+
+    // Visitors and other members cannot change it; non-prayer posts and bad input are refused.
+    assert.equal((await request(root+'/api/posts/'+prayer+'/answered',{method:'POST',body:{answered:true}})).status,401);
+    assert.equal((await mark('user',prayer,true)).status,403);
+    assert.equal((await mark('user',prayer,true)).data.error,'author_or_minister_required');
+    assert.equal((await mark('member',share,true)).status,409);
+    assert.equal((await request(root+'/api/posts/'+prayer+'/answered',{identity:'member',method:'POST',body:{answered:'yes'}})).status,400);
+    assert.equal((await request(root+'/api/posts/'+prayer+'/answered',{identity:'member'})).status,405);
+    assert.equal((await mark('member',999999,true)).status,404);
+
+    // The author marks it answered; members see it in the list and the detail.
+    const set=await mark('member',prayer,true);
+    assert.equal(set.status,200);assert.equal(set.data.answered,true);assert.ok(set.data.answeredAt);
+    const seen=(await request(root+'/api/posts',{identity:'user'})).data.items.find(x=>x.id===prayer);
+    assert.equal(seen.answered,true);
+    assert.ok(seen.answeredAt);
+    assert.equal((await request(root+'/api/posts/'+prayer,{identity:'member'})).data.answered,true);
+    assert.equal((await request(root+'/api/posts/'+prayer,{identity:'member'})).data.own,true);
+    assert.equal((await request(root+'/api/posts/'+prayer,{identity:'user'})).data.own,false);
+
+    // A minister may clear it; the author may set it again.
+    assert.equal((await mark('owner',prayer,false)).data.answered,false);
+    assert.equal((await request(root+'/api/posts',{identity:'member'})).data.items.find(x=>x.id===prayer).answered,false);
+    assert.equal((await mark('member',prayer,true)).status,200);
+
+    // Once the author's membership is released, they can no longer change it.
+    const memberId=(await request(root+'/api/membership-requests',{identity:'owner'})).data.members.find(m=>m.displayName==='member').personId;
+    assert.equal((await request(root+'/api/memberships',{identity:'owner',method:'DELETE',body:{personId:memberId}})).status,200);
+    assert.equal((await mark('member',prayer,false)).status,403);
+
+    const actions=db.prepare("SELECT action FROM ekodi_board_audit WHERE board_id='site:ekodichurch:main' AND action LIKE 'prayer.%' ORDER BY id").all().map(r=>r.action);
+    assert.deepEqual(actions,['prayer.answered','prayer.unanswered','prayer.answered']);
+  } finally { db.close(); }
+});
