@@ -131,7 +131,7 @@ export function maskAccountNumber(number) {
 }
 
 // 총무 입력값 검증. 금액은 항상 양수로 받고 지출이면 음수로 저장한다.
-export function normalizeEntryInput(body = {}, allowedCategories = null) {
+export function normalizeEntryInput(body = {}, allowedCategories = null, keepCategory = '') {
   const date = isoToSheetDate(body.date) ? text(body.date) : '';
   const kind = text(body.kind);
   const category = text(body.category).slice(0, 40);
@@ -142,7 +142,8 @@ export function normalizeEntryInput(body = {}, allowedCategories = null) {
   if (kind !== '수입' && kind !== '지출') errors.push('구분');
   if (!description) errors.push('내역');
   if (!(amount > 0)) errors.push('금액');
-  if (category && allowedCategories && !allowedCategories[kind === '수입' ? 'in' : 'out']?.includes(category)) errors.push('항목');
+  // 예산에 없는 기존 항목명(예: 원본 시트의 '기타')은 수정할 때 그대로 둘 수 있다. 새 이름은 예산 항목만 허용.
+  if (category && allowedCategories && category !== text(keepCategory) && !allowedCategories[kind === '수입' ? 'in' : 'out']?.includes(category)) errors.push('항목');
   if (errors.length) return { ok: false, error: `${errors.join(', ')}을(를) 확인해 주세요.` };
   return { ok: true, entry: { date, kind, category, description, amount: kind === '지출' ? -amount : amount } };
 }

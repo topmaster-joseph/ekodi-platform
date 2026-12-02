@@ -6,6 +6,7 @@
 // POST   …/years  {year}                               총무: 새 연도 시작(전년 예산 복사 + 전년 잔액 이월)
 // POST   …/import {year}                               총무: 기존 구글시트 자료 1회 가져오기(해당 연도가 비어 있을 때만)
 // GET    …/audit                                       총무: 최근 변경 이력
+// PUT    …/settings {sourceUrl, sourceVisibleToMembers}  총무: 원본 문서 링크
 import {
   buildEntries, accountingView, normalizeEntryInput, normalizeBudgetInput, normalizeAccountInput,
   parseCsv, importRecordsFromSheet, ledgerSheetName, budgetSheetName,
@@ -25,6 +26,7 @@ export async function ensureAccountingSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_budget (id TEXT PRIMARY KEY, year TEXT NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '', budget INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS cgma_acc_budget_year ON cgma_acc_budget(year, direction, sort)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_accounts (id TEXT PRIMARY KEY, purpose TEXT NOT NULL, bank TEXT NOT NULL, number TEXT NOT NULL DEFAULT '', balance INTEGER, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, actor TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`),
   ]);
   readySchemas.add(db);
@@ -59,6 +61,13 @@ async function accountingSession(request, env, deps) {
   return admin;
 }
 
+async function readSettings(db) {
+  const rows = await db.prepare(`SELECT key,value FROM cgma_acc_settings`).all();
+  const map = Object.fromEntries((rows.results || []).map(row => [row.key, row.value]));
+  return { sourceUrl:map.source_url || '', sourceVisibleToMembers:map.source_visible_members === '1' };
+}
+const saveSetting = (db, key, value, email) => db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(key, value, email, new Date().toISOString());
+const safeSourceUrl = value => { try { const url = new URL(String(value || '').trim()); return url.protocol === 'https:' && /(^|\.)google\.com$/.test(url.hostname) ? url.toString() : ''; } catch { return ''; } };
 const kstYear = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 4);
 const validYear = value => /^20\d{2}$/.test(String(value || ''));
 const nowIso = () => new Date().toISOString();
@@ -116,6 +125,9 @@ export async function handleCgmaAccounting(request, env, deps) {
       const view = accountingView({ year, years:[...new Set([year, ...years])].sort((a, b) => b.localeCompare(a)), entries, budget, role:session.role });
       view.empty = !entries.length && !budget.items.length;
       view.importAvailable = session.role === 'manager' && view.empty;
+      const settings = await readSettings(db);
+      view.sourceUrl = session.role === 'manager' || settings.sourceVisibleToMembers ? settings.sourceUrl : '';
+      if (session.role === 'manager') view.settings = settings;
       view.checkedAt = nowIso();
       return reply(view);
     }
@@ -129,6 +141,15 @@ export async function handleCgmaAccounting(request, env, deps) {
 
     const body = await request.json().catch(() => ({}));
     const stamp = nowIso();
+
+    if (sub === '/settings' && request.method === 'PUT') {
+      const raw = String(body.sourceUrl || '').trim();
+      const sourceUrl = raw ? safeSourceUrl(raw) : '';
+      if (raw && !sourceUrl) return reply({ error:'구글 문서·시트의 https 주소만 등록할 수 있습니다.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      await db.batch([saveSetting(db, 'source_url', sourceUrl, session.email), saveSetting(db, 'source_visible_members', body.sourceVisibleToMembers ? '1' : '0', session.email)]);
+      await audit(db, session, 'settings-update', { sourceUrlSet:Boolean(sourceUrl), sourceVisibleToMembers:Boolean(body.sourceVisibleToMembers) });
+      return reply({ ok:true });
+    }
     const conflict = () => reply({ error:'그사이 다른 사람이 수정했습니다. 새로고침 후 다시 시도해 주세요.', code:'CGMA_ACCOUNTING_CONFLICT' }, 409);
     const notFound = () => reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
 
@@ -157,7 +178,7 @@ export async function handleCgmaAccounting(request, env, deps) {
         return reply({ ok:true, id });
       }
       const { budget } = await loadYear(db, current.year);
-      const input = normalizeEntryInput(body, categoriesOf(budget.items));
+      const input = normalizeEntryInput(body, categoriesOf(budget.items), current.category);
       if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
       if (input.entry.date.slice(0, 4) !== current.year) return reply({ error:`${current.year}년 일자만 입력할 수 있습니다.`, code:'CGMA_ACCOUNTING_YEAR_MISMATCH' }, 400);
       const e = input.entry, seq = e.date === current.entry_date ? current.seq : await nextSeq(db, current.year, e.date);
@@ -267,6 +288,8 @@ export async function handleCgmaAccounting(request, env, deps) {
       ];
       const accountCount = await db.prepare(`SELECT COUNT(*) AS n FROM cgma_acc_accounts`).first();
       if (!Number(accountCount?.n)) statements.push(...records.accounts.map(a => db.prepare(`INSERT INTO cgma_acc_accounts(id,purpose,bank,number,balance,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), a.purpose, a.bank, a.number, a.balance, a.note, a.sort, session.email, stamp)));
+      const settings = await readSettings(db);
+      if (!settings.sourceUrl && safeSourceUrl(body.sheetUrl)) statements.push(saveSetting(db, 'source_url', safeSourceUrl(body.sheetUrl), session.email));
       await db.batch(statements);
       const balance = records.entries.reduce((sum, e) => sum + e.amount, 0);
       await audit(db, session, 'sheet-import', { year:target, entries:records.entries.length, budgetItems:records.budgetItems.length, balance });
