@@ -11,12 +11,14 @@ CREATE TABLE IF NOT EXISTS resident_petition_records (
  received_at TEXT NOT NULL,
  expires_at TEXT NOT NULL,
  withdrawn_at TEXT,
+ owner_person_id TEXT,
  last_event_id TEXT,
  PRIMARY KEY(workspace_id,petition_id,submission_id),
  CHECK((status='withdrawn' AND payload_cipher IS NULL AND payload_iv IS NULL) OR
        (status<>'withdrawn' AND payload_cipher IS NOT NULL AND payload_iv IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS resident_petition_scope_received ON resident_petition_records(workspace_id,petition_id,received_at);
+CREATE INDEX IF NOT EXISTS resident_petition_owner ON resident_petition_records(workspace_id,petition_id,owner_person_id);
 CREATE INDEX IF NOT EXISTS resident_petition_expiry ON resident_petition_records(expires_at);
 CREATE TABLE IF NOT EXISTS resident_petition_audit (
  event_id TEXT PRIMARY KEY,
