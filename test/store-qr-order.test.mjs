@@ -127,3 +127,22 @@ test('every /_ekodi/space/ asset referenced by store order pages is allowlisted 
   assert.ok(used.size >= 3);
   for (const asset of used) assert.ok(allow.includes(`'${asset}'`), `router must allow /_ekodi/space/${asset}`);
 });
+
+test('space worker serves every router-allowlisted workspace asset at the root path the router forwards to', () => {
+  const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
+  const space = readFileSync(new URL('../space-worker.js', import.meta.url), 'utf8');
+  assert.match(router, /env\.SPACE\.fetch\(workspaceUpstreamRequest\(request,`\/\$\{asset\}`\)\)/, 'router forwards /_ekodi/space/<asset> to SPACE as /<asset>');
+  for (const asset of ['store-order.css', 'store-order.js', 'store-order-qr.js', 'storefront.css']) {
+    assert.ok(space.includes(`url.pathname==='/${asset}'`), `space-worker must handle /${asset}`);
+  }
+});
+
+test('order page opts out of forced dark mode with its own readable dark theme', async () => {
+  const html = await (await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order'), env, 'pizzamaru', fetchWith([row(1)]))).text();
+  assert.match(html, /<meta name="color-scheme" content="light dark">/);
+  assert.match(html, /<html lang="ko" data-store-order="pizzamaru">/);
+  const css = await storeQrOrderCss().text();
+  assert.match(css, /@media\(prefers-color-scheme:dark\)\{html\[data-store-order\]/);
+  for (const sel of ['.qo-item h3', '.qo-deposit dd', '.qo-cart summary', '.qo-qty output']) assert.ok(css.includes(`html[data-store-order] ${sel}`), `dark colour for ${sel}`);
+  assert.match(css, /\.qo-item h3\{[^}]*color:#1c2421/);
+});

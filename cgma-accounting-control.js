@@ -1,0 +1,342 @@
+// 청계면상인회 수입·지출(예결산) API — 원본은 에코디 DB(D1, cgma_acc_* 테이블). 다른 조직 회계와 섞지 않는다.
+// GET    {BASE}/cheonggye-accounting?year=2026        정회원(열람)·총무/임원(전체)
+// POST   …/entries · PUT/DELETE …/entries/{id}         총무: 거래 입력·수정·삭제(version 일치 시)
+// POST   …/budget  · PUT/DELETE …/budget/{id}          총무: 예산 항목 추가·수정·삭제
+// POST   …/accounts· PUT/DELETE …/accounts/{id}        총무: 통장현황
+// POST   …/years  {year}                               총무: 새 연도 시작(전년 예산 복사 + 전년 잔액 이월)
+// POST   …/import {year}                               총무: 기존 구글시트 자료 1회 가져오기(해당 연도가 비어 있을 때만)
+// GET    …/audit                                       총무: 최근 변경 이력
+// PUT    …/settings {sourceUrl, sourceVisibleToMembers, publicYears}  총무: 원본 문서 링크·총회 공개 연도
+// GET    …/public-summary?year=2026                    누구나: 총무가 공개한 연도의 항목별 예산·결산 합계만(거래·이름·계좌 없음)
+import {
+  buildEntries, accountingView, normalizeEntryInput, normalizeBudgetInput, normalizeAccountInput,
+  parseCsv, importRecordsFromSheet, ledgerSheetName, budgetSheetName,
+} from './cgma-accounting-core.js';
+
+export const CGMA_ACCOUNTING_PATH = '/cheonggye-accounting';
+// 최초 이전 전용: 총무가 붙여 넣은 기존 시트 링크(링크 공개 상태)에서 `세부내역{연도}`·`예결산{연도}` 탭을 CSV로 읽는다.
+// 시트 주소는 저장소·DB에 남기지 않는다(쓰기 없음, 이전 후 사용하지 않음).
+const sheetIdFromUrl = value => /\/spreadsheets\/d\/([A-Za-z0-9_-]{20,100})/.exec(String(value || ''))?.[1] || '';
+
+const readySchemas = new WeakSet();
+export async function ensureAccountingSchema(db) {
+  if (readySchemas.has(db)) return;
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_entries (id TEXT PRIMARY KEY, year TEXT NOT NULL, entry_date TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL, category TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS cgma_acc_entries_year ON cgma_acc_entries(year, entry_date, seq)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_budget (id TEXT PRIMARY KEY, year TEXT NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '', budget INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS cgma_acc_budget_year ON cgma_acc_budget(year, direction, sort)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_accounts (id TEXT PRIMARY KEY, purpose TEXT NOT NULL, bank TEXT NOT NULL, number TEXT NOT NULL DEFAULT '', balance INTEGER, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, actor TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`),
+  ]);
+  readySchemas.add(db);
+}
+
+async function accountingSession(request, env, deps) {
+  const header = request.headers.get('authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) return { response: deps.json({ authenticated:false, error:'로그인이 필요합니다.', code:'CGMA_ACCOUNTING_LOGIN_REQUIRED' }, 401) };
+  if (token.split('.').length === 3) {
+    try {
+      const [user, raw] = await Promise.all([
+        deps.supabaseJson('/auth/v1/user', token, env),
+        deps.supabaseJson('/rest/v1/rpc/current_site_activity_contexts', token, env, { method:'POST', body:'{}' }),
+      ]);
+      const context = (Array.isArray(raw) ? raw : []).find(item => deps.workspaceSlugs.has(String(item?.tenant || '').trim().toLowerCase()));
+      if (user?.id && user?.email && context?.tenant_id) {
+        const workspaceRole = String(context.authorization_role || '').trim().toLowerCase();
+        return { session:{ email:String(user.email).toLowerCase(), role:deps.adminRoles.has(workspaceRole) ? 'manager' : 'member', workspaceRole } };
+      }
+    } catch (error) {
+      const status = Number(error?.status || 0);
+      if (status === 401 || status === 403) return { response: deps.json({ authenticated:false, error:'로그인이 만료되었습니다.', code:'CGMA_ACCOUNTING_AUTH_EXPIRED' }, 401) };
+      console.error('CGMA accounting session failed', error);
+      return { response: deps.json({ authenticated:false, error:'권한을 확인할 수 없습니다.', code:'CGMA_ACCOUNTING_AUTH_UNAVAILABLE' }, 503) };
+    }
+  }
+  // 플랫폼 최고관리자 세션(비 JWT)은 기존 상인회 관리자 검증을 그대로 사용한다.
+  const admin = await deps.adminSession(request, env);
+  if (admin.session) return { session:{ email:String(admin.session.email || ''), role:'manager', workspaceRole:String(admin.session.role || '') } };
+  if ([401, 403].includes(Number(admin.response?.status))) return { response: deps.json({ authenticated:false, error:'청계면상인회 정회원 또는 임원 계정으로 로그인해 주세요.', code:'CGMA_ACCOUNTING_MEMBER_REQUIRED' }, 403) };
+  return admin;
+}
+
+async function readSettings(db) {
+  const rows = await db.prepare(`SELECT key,value FROM cgma_acc_settings`).all();
+  const map = Object.fromEntries((rows.results || []).map(row => [row.key, row.value]));
+  const publicYears = String(map.public_years || '').split(',').filter(validYear).sort();
+  return { sourceUrl:map.source_url || '', sourceVisibleToMembers:map.source_visible_members === '1', publicYears };
+}
+const saveSetting = (db, key, value, email) => db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(key, value, email, new Date().toISOString());
+const safeSourceUrl = value => { try { const url = new URL(String(value || '').trim()); return url.protocol === 'https:' && /(^|\.)google\.com$/.test(url.hostname) ? url.toString() : ''; } catch { return ''; } };
+// 새 연도 시작으로 만든 이월 줄(‘YYYY년 이월’)은 직전 연도 장부가 바뀌면 잔액을 따라간다.
+async function syncCarry(db, year) {
+  const prior = String(Number(year) - 1);
+  const opening = await db.prepare(`SELECT id,amount FROM cgma_acc_entries WHERE year=? AND kind='이월' AND description=?`).bind(year, `${prior}년 이월`).first();
+  if (!opening) return;
+  const row = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS total FROM cgma_acc_entries WHERE year=?`).bind(prior).first();
+  if (!Number(row?.n)) return;
+  const total = Number(row.total) || 0;
+  if (total !== Number(opening.amount)) await db.prepare(`UPDATE cgma_acc_entries SET amount=?,version=version+1,updated_by='system:carry',updated_at=? WHERE id=?`).bind(total, new Date().toISOString(), opening.id).run();
+}
+const kstYear = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 4);
+const validYear = value => /^20\d{2}$/.test(String(value || ''));
+const nowIso = () => new Date().toISOString();
+
+async function listYears(db) {
+  const rows = await db.prepare(`SELECT year FROM cgma_acc_entries UNION SELECT year FROM cgma_acc_budget`).all();
+  return [...new Set((rows.results || []).map(row => String(row.year)).filter(validYear))].sort((a, b) => b.localeCompare(a));
+}
+async function loadYear(db, year) {
+  const [entries, budget, accounts] = await Promise.all([
+    db.prepare(`SELECT id,entry_date AS date,seq,kind,category,description,amount,version FROM cgma_acc_entries WHERE year=? ORDER BY entry_date,seq`).bind(year).all(),
+    db.prepare(`SELECT id,direction,name,basis,budget,note,sort,version FROM cgma_acc_budget WHERE year=? ORDER BY direction,sort,name`).bind(year).all(),
+    db.prepare(`SELECT id,purpose,bank,number,balance,note,sort,version FROM cgma_acc_accounts ORDER BY sort,purpose`).all(),
+  ]);
+  const items = (budget.results || []).map(row => ({ ...row, budget:Number(row.budget) || 0 }));
+  return { entries:buildEntries(entries.results || []), budget:{ items, accounts:(accounts.results || []).map(row => ({ ...row, balance:row.balance == null ? null : Number(row.balance) })) } };
+}
+const categoriesOf = items => ({ in:[...new Set(items.filter(i => i.direction === 'in').map(i => i.name))], out:[...new Set(items.filter(i => i.direction === 'out').map(i => i.name))] });
+async function nextSeq(db, year, date) {
+  const row = await db.prepare(`SELECT COALESCE(MAX(seq),0)+1 AS seq FROM cgma_acc_entries WHERE year=? AND entry_date=?`).bind(year, date).first();
+  return Number(row?.seq || 1);
+}
+async function audit(db, session, action, detail) {
+  try { await db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES(?,?,?,?)`).bind(action, session.email, JSON.stringify(detail).slice(0, 4000), nowIso()).run(); }
+  catch (error) { console.error('CGMA accounting audit failed', error); }
+}
+
+async function fetchSheetCsv(sheetId, tab, fetcher = fetch) {
+  const response = await fetcher(`https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(tab)}`, { redirect:'follow' });
+  const type = response.headers.get('content-type') || '';
+  if (!response.ok || !/text\/csv/i.test(type)) throw Object.assign(new Error('SHEET_CSV_UNAVAILABLE'), { status:response.status });
+  return parseCsv(await response.text());
+}
+
+export async function handleCgmaAccounting(request, env, deps) {
+  const url = new URL(request.url);
+  const root = `${deps.base}${CGMA_ACCOUNTING_PATH}`;
+  if (!url.pathname.startsWith(root)) return null;
+  const reply = (data, status = 200) => { const response = deps.json(data, status); response.headers.set('cache-control', 'no-store'); return response; };
+  const db = env.DB;
+  if (!db) return reply({ error:'회계 DB를 사용할 수 없습니다.', code:'CGMA_ACCOUNTING_DB_UNAVAILABLE' }, 503);
+
+  // 총회 자료용 공개 요약: 로그인 없이, 총무가 공개로 지정한 연도만, 항목별 합계만 내보낸다.
+  if (url.pathname === `${root}/public-summary` && ['GET', 'HEAD'].includes(request.method)) {
+    const publicReply = data => { const response = reply(data); response.headers.set('access-control-allow-origin', '*'); response.headers.set('cache-control', 'public, max-age=60'); return response; };
+    try {
+      await ensureAccountingSchema(db);
+      const year = String(url.searchParams.get('year') || '');
+      if (!validYear(year)) return reply({ error:'연도를 확인해 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      const settings = await readSettings(db);
+      if (!settings.publicYears.includes(year)) return publicReply({ ok:true, year, published:false });
+      await syncCarry(db, year);
+      const { entries, budget } = await loadYear(db, year);
+      if (!entries.length && !budget.items.length) return publicReply({ ok:true, year, published:false });
+      const summary = accountingView({ year, years:[year], entries, budget, role:'member' }).summary;
+      const pick = section => ({ budget:section.budget, actual:section.actual, items:section.items.map(group => ({ name:group.name, basis:group.lines.map(line => line.basis).filter(Boolean).join(' / '), budget:group.budget, actual:group.actual, unclassified:Boolean(group.unclassified) })) });
+      const activity = entries.filter(entry => entry.direction !== 'opening').length;
+      return publicReply({ ok:true, year, published:true, settled:activity > 0, transactionCount:activity, opening:summary.opening, balance:summary.balance, income:pick(summary.income), expense:pick(summary.expense), checkedAt:nowIso() });
+    } catch (error) {
+      console.error('CGMA accounting public summary failed', error);
+      return reply({ error:'요약을 불러오지 못했습니다.', code:'CGMA_ACCOUNTING_FAILED' }, 500);
+    }
+  }
+
+  const auth = await accountingSession(request, env, deps);
+  if (!auth.session) return auth.response;
+  const { session } = auth;
+  const sub = url.pathname.slice(root.length) || '/';
+
+  try {
+    await ensureAccountingSchema(db);
+    const years = await listYears(db);
+    const requested = String(url.searchParams.get('year') || '');
+    const year = validYear(requested) ? requested : (years[0] || kstYear());
+
+    if (sub === '/' && request.method === 'GET') {
+      await syncCarry(db, year);
+      const { entries, budget } = await loadYear(db, year);
+      const view = accountingView({ year, years:[...new Set([year, ...years])].sort((a, b) => b.localeCompare(a)), entries, budget, role:session.role });
+      view.empty = !entries.length && !budget.items.length;
+      view.importAvailable = session.role === 'manager' && view.empty;
+      const settings = await readSettings(db);
+      view.sourceUrl = session.role === 'manager' || settings.sourceVisibleToMembers ? settings.sourceUrl : '';
+      if (session.role === 'manager') view.settings = settings;
+      view.checkedAt = nowIso();
+      return reply(view);
+    }
+
+    if (session.role !== 'manager') return reply({ error:'수정은 총무·임원만 할 수 있습니다.', code:'CGMA_ACCOUNTING_FORBIDDEN' }, 403);
+
+    if (sub === '/audit' && request.method === 'GET') {
+      const rows = await db.prepare(`SELECT action,actor,detail,created_at FROM cgma_acc_audit ORDER BY id DESC LIMIT 50`).all();
+      return reply({ ok:true, items:rows.results || [] });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const stamp = nowIso();
+
+    if (sub === '/settings' && request.method === 'PUT') {
+      const raw = String(body.sourceUrl || '').trim();
+      const sourceUrl = raw ? safeSourceUrl(raw) : '';
+      if (raw && !sourceUrl) return reply({ error:'구글 문서·시트의 https 주소만 등록할 수 있습니다.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      const statements = [saveSetting(db, 'source_url', sourceUrl, session.email), saveSetting(db, 'source_visible_members', body.sourceVisibleToMembers ? '1' : '0', session.email)];
+      if (Array.isArray(body.publicYears)) statements.push(saveSetting(db, 'public_years', [...new Set(body.publicYears.map(String).filter(validYear))].sort().join(','), session.email));
+      await db.batch(statements);
+      await audit(db, session, 'settings-update', { sourceUrlSet:Boolean(sourceUrl), sourceVisibleToMembers:Boolean(body.sourceVisibleToMembers), publicYears:Array.isArray(body.publicYears) ? body.publicYears : undefined });
+      return reply({ ok:true });
+    }
+    const conflict = () => reply({ error:'그사이 다른 사람이 수정했습니다. 새로고침 후 다시 시도해 주세요.', code:'CGMA_ACCOUNTING_CONFLICT' }, 409);
+    const notFound = () => reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
+
+    // ── 거래 ──
+    if (sub === '/entries' && request.method === 'POST') {
+      const { budget } = await loadYear(db, year);
+      const input = normalizeEntryInput(body, categoriesOf(budget.items));
+      if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      if (input.entry.date.slice(0, 4) !== year) return reply({ error:`${year}년 장부에는 ${year}년 일자만 입력할 수 있습니다.`, code:'CGMA_ACCOUNTING_YEAR_MISMATCH' }, 400);
+      const id = crypto.randomUUID(), e = input.entry;
+      await db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?)`).bind(id, year, e.date, await nextSeq(db, year, e.date), e.kind, e.category, e.description, e.amount, session.email, stamp, session.email, stamp).run();
+      await audit(db, session, 'entry-create', { year, id, ...e });
+      return reply({ ok:true, id }, 201);
+    }
+    const entryMatch = sub.match(/^\/entries\/([0-9a-f-]{36})$/);
+    if (entryMatch && (request.method === 'PUT' || request.method === 'DELETE')) {
+      const id = entryMatch[1];
+      const current = await db.prepare(`SELECT * FROM cgma_acc_entries WHERE id=?`).bind(id).first();
+      if (!current) return notFound();
+      if (current.kind === '이월') return reply({ error:'전년도 이월 줄은 ‘새 연도 시작’으로만 만들어집니다.', code:'CGMA_ACCOUNTING_OPENING_LOCKED' }, 409);
+      if (Number(body.version) !== Number(current.version)) return conflict();
+      if (request.method === 'DELETE') {
+        const result = await db.prepare(`DELETE FROM cgma_acc_entries WHERE id=? AND version=?`).bind(id, current.version).run();
+        if (!result.meta?.changes) return conflict();
+        await audit(db, session, 'entry-delete', { removed:current });
+        return reply({ ok:true, id });
+      }
+      const { budget } = await loadYear(db, current.year);
+      const input = normalizeEntryInput(body, categoriesOf(budget.items), current.category);
+      if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      if (input.entry.date.slice(0, 4) !== current.year) return reply({ error:`${current.year}년 일자만 입력할 수 있습니다.`, code:'CGMA_ACCOUNTING_YEAR_MISMATCH' }, 400);
+      const e = input.entry, seq = e.date === current.entry_date ? current.seq : await nextSeq(db, current.year, e.date);
+      const result = await db.prepare(`UPDATE cgma_acc_entries SET entry_date=?,seq=?,kind=?,category=?,description=?,amount=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=?`).bind(e.date, seq, e.kind, e.category, e.description, e.amount, session.email, stamp, id, current.version).run();
+      if (!result.meta?.changes) return conflict();
+      await audit(db, session, 'entry-update', { id, before:current, after:e });
+      return reply({ ok:true, id });
+    }
+
+    // ── 예산 항목 ──
+    if (sub === '/budget' && request.method === 'POST') {
+      const input = normalizeBudgetInput(body, { requireName:true });
+      if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      const sort = await db.prepare(`SELECT COALESCE(MAX(sort),0)+1 AS sort FROM cgma_acc_budget WHERE year=? AND direction=?`).bind(year, input.direction).first();
+      const id = crypto.randomUUID();
+      await db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,'',?,1,?,?)`).bind(id, year, input.direction, input.name, input.basis, input.budget, Number(sort?.sort || 1), session.email, stamp).run();
+      await audit(db, session, 'budget-create', { year, id, name:input.name, direction:input.direction, basis:input.basis, budget:input.budget });
+      return reply({ ok:true, id }, 201);
+    }
+    const budgetMatch = sub.match(/^\/budget\/([0-9a-f-]{36})$/);
+    if (budgetMatch && (request.method === 'PUT' || request.method === 'DELETE')) {
+      const id = budgetMatch[1];
+      const current = await db.prepare(`SELECT * FROM cgma_acc_budget WHERE id=?`).bind(id).first();
+      if (!current) return notFound();
+      if (Number(body.version) !== Number(current.version)) return conflict();
+      if (request.method === 'DELETE') {
+        const result = await db.prepare(`DELETE FROM cgma_acc_budget WHERE id=? AND version=?`).bind(id, current.version).run();
+        if (!result.meta?.changes) return conflict();
+        await audit(db, session, 'budget-delete', { removed:current });
+        return reply({ ok:true, id });
+      }
+      const input = normalizeBudgetInput({ name:current.name, direction:current.direction, ...body });
+      if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      const name = input.name || current.name;
+      const result = await db.prepare(`UPDATE cgma_acc_budget SET name=?,basis=?,budget=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=?`).bind(name, input.basis, input.budget, session.email, stamp, id, current.version).run();
+      if (!result.meta?.changes) return conflict();
+      // 항목명을 바꾸면 같은 연도 거래의 항목도 함께 바꿔 집행액이 끊기지 않게 한다.
+      if (name !== current.name) await db.prepare(`UPDATE cgma_acc_entries SET category=?,version=version+1,updated_by=?,updated_at=? WHERE year=? AND category=? AND kind=?`).bind(name, session.email, stamp, current.year, current.name, current.direction === 'in' ? '수입' : '지출').run();
+      await audit(db, session, 'budget-update', { id, before:{ name:current.name, basis:current.basis, budget:current.budget }, after:{ name, basis:input.basis, budget:input.budget } });
+      return reply({ ok:true, id });
+    }
+
+    // ── 통장현황 ──
+    if (sub === '/accounts' && request.method === 'POST') {
+      const input = normalizeAccountInput(body);
+      if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      const id = crypto.randomUUID(), a = input.account;
+      const sort = await db.prepare(`SELECT COALESCE(MAX(sort),0)+1 AS sort FROM cgma_acc_accounts`).first();
+      await db.prepare(`INSERT INTO cgma_acc_accounts(id,purpose,bank,number,balance,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)`).bind(id, a.purpose, a.bank, a.number, a.balance, a.note, Number(sort?.sort || 1), session.email, stamp).run();
+      await audit(db, session, 'account-create', { id, purpose:a.purpose, bank:a.bank });
+      return reply({ ok:true, id }, 201);
+    }
+    const accountMatch = sub.match(/^\/accounts\/([0-9a-f-]{36})$/);
+    if (accountMatch && (request.method === 'PUT' || request.method === 'DELETE')) {
+      const id = accountMatch[1];
+      const current = await db.prepare(`SELECT * FROM cgma_acc_accounts WHERE id=?`).bind(id).first();
+      if (!current) return notFound();
+      if (Number(body.version) !== Number(current.version)) return conflict();
+      if (request.method === 'DELETE') {
+        await db.prepare(`DELETE FROM cgma_acc_accounts WHERE id=? AND version=?`).bind(id, current.version).run();
+        await audit(db, session, 'account-delete', { removed:current });
+        return reply({ ok:true, id });
+      }
+      const input = normalizeAccountInput(body);
+      if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      const a = input.account;
+      const result = await db.prepare(`UPDATE cgma_acc_accounts SET purpose=?,bank=?,number=?,balance=?,note=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=?`).bind(a.purpose, a.bank, a.number, a.balance, a.note, session.email, stamp, id, current.version).run();
+      if (!result.meta?.changes) return conflict();
+      await audit(db, session, 'account-update', { id, before:{ ...current, number:undefined }, after:{ ...a, number:undefined } });
+      return reply({ ok:true, id });
+    }
+
+    // ── 새 연도 시작 ──
+    if (sub === '/years' && request.method === 'POST') {
+      const target = String(body.year || '');
+      if (!validYear(target)) return reply({ error:'연도를 확인해 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      if (years.includes(target)) return reply({ error:`${target}년 장부가 이미 있습니다.`, code:'CGMA_ACCOUNTING_YEAR_EXISTS' }, 409);
+      const prior = years.filter(y => y < target).sort((a, b) => b.localeCompare(a))[0];
+      const statements = [];
+      let carry = 0;
+      if (prior) {
+        const { entries, budget } = await loadYear(db, prior);
+        carry = entries.reduce((sum, entry) => sum + entry.amount, 0);
+        budget.items.forEach((item, index) => statements.push(db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), target, item.direction, item.name, item.name === '이월금' ? `${prior}년 결산 잔액` : item.basis, item.name === '이월금' ? carry : item.budget, item.note || '', index + 1, session.email, stamp)));
+      }
+      statements.push(db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,0,'이월','이월금',?,?,1,?,?,?,?)`).bind(crypto.randomUUID(), target, `${target}-01-01`, prior ? `${prior}년 이월` : '시작 잔액', carry, session.email, stamp, session.email, stamp));
+      await db.batch(statements);
+      await audit(db, session, 'year-create', { year:target, prior:prior || null, carry });
+      return reply({ ok:true, year:target, carry }, 201);
+    }
+
+    // ── 기존 구글시트 1회 가져오기 ──
+    if (sub === '/import' && request.method === 'POST') {
+      const target = String(body.year || year);
+      const sheetId = sheetIdFromUrl(body.sheetUrl);
+      if (!validYear(target) || !sheetId) return reply({ error:'기존 구글시트 주소를 확인해 주세요.', code:'CGMA_ACCOUNTING_IMPORT_SOURCE_INVALID' }, 400);
+      const existing = await loadYear(db, target);
+      if (existing.entries.length || existing.budget.items.length) return reply({ error:`${target}년 자료가 이미 있어 가져오지 않았습니다.`, code:'CGMA_ACCOUNTING_IMPORT_NOT_EMPTY' }, 409);
+      let ledgerValues, budgetValues;
+      try { [ledgerValues, budgetValues] = await Promise.all([fetchSheetCsv(sheetId, ledgerSheetName(target), deps.fetch), fetchSheetCsv(sheetId, budgetSheetName(target), deps.fetch)]); }
+      catch (error) { console.error('CGMA sheet CSV import failed', error); return reply({ error:'기존 시트를 읽지 못했습니다. 시트 공유가 ‘링크가 있는 모든 사용자’인지 확인해 주세요.', code:'CGMA_ACCOUNTING_IMPORT_SOURCE_UNAVAILABLE' }, 502); }
+      const records = importRecordsFromSheet({ ledgerValues, budgetValues });
+      if (!records.entries.length || !records.budgetItems.length) return reply({ error:'시트에서 거래나 예산을 찾지 못했습니다.', code:'CGMA_ACCOUNTING_IMPORT_EMPTY' }, 422);
+      const statements = [
+        ...records.entries.map(e => db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?)`).bind(crypto.randomUUID(), target, e.date || `${target}-01-01`, e.seq, e.kind, e.category, e.description, e.amount, session.email, stamp, session.email, stamp)),
+        ...records.budgetItems.map(b => db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), target, b.direction, b.name, b.basis, b.budget, b.note || '', b.sort, session.email, stamp)),
+      ];
+      const accountCount = await db.prepare(`SELECT COUNT(*) AS n FROM cgma_acc_accounts`).first();
+      if (!Number(accountCount?.n)) statements.push(...records.accounts.map(a => db.prepare(`INSERT INTO cgma_acc_accounts(id,purpose,bank,number,balance,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), a.purpose, a.bank, a.number, a.balance, a.note, a.sort, session.email, stamp)));
+      const settings = await readSettings(db);
+      if (!settings.sourceUrl && safeSourceUrl(body.sheetUrl)) statements.push(saveSetting(db, 'source_url', safeSourceUrl(body.sheetUrl), session.email));
+      await db.batch(statements);
+      const balance = records.entries.reduce((sum, e) => sum + e.amount, 0);
+      await audit(db, session, 'sheet-import', { year:target, entries:records.entries.length, budgetItems:records.budgetItems.length, balance });
+      return reply({ ok:true, year:target, entries:records.entries.length, budgetItems:records.budgetItems.length, balance }, 201);
+    }
+
+    return reply({ error:'Not Found', code:'CGMA_ACCOUNTING_ROUTE_NOT_FOUND' }, 404);
+  } catch (error) {
+    console.error('CGMA accounting failed', request.method, url.pathname, error);
+    return reply({ error:'상인회 회계 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', code:'CGMA_ACCOUNTING_FAILED' }, 500);
+  }
+}

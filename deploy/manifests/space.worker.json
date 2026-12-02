@@ -100,6 +100,33 @@
         ]
       },
       {
+        "url": "https://ekodi.kr/_ekodi/space/store-order.css?v=release-check",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          ".qo-nav",
+          ".qo-cart"
+        ],
+        "headerExpect": [
+          "content-type: text/css"
+        ]
+      },
+      {
+        "url": "https://ekodi.kr/_ekodi/space/store-order.js?v=release-check",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "qo-cart"
+        ],
+        "headerExpect": [
+          "content-type: text/javascript"
+        ]
+      },
+      {
         "url": "https://ekodi.kr/pizzamaru/order",
         "statuses": [
           200

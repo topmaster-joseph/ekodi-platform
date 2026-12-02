@@ -31,7 +31,7 @@ env:
   WRANGLER_VERSION: '4.119.0'
   CGMA_SOURCE_REPO: topmaster-joseph/cheonggye-market
   # 2026-10-20 owner decision: representative address cgma.or.kr (gateway canonical follows page path).
-  CGMA_SOURCE_REF: 'd4257ed563608e4f8a3ade4e78cba31ca71b3e9c'
+  CGMA_SOURCE_REF: '88ecfcaf2f5d5e74d83b53d0210461977c1482aa'
   EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
   EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
 

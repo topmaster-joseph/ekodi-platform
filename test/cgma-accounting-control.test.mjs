@@ -1,0 +1,281 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { handleCgmaAccounting } from '../cgma-accounting-control.js';
+import { isCgmaAccountingMemberPath, cgmaAccountingMemberPage } from '../cgma-accounting-member-page.js';
+
+const BASE = '/api/control/storage/google';
+const SHEET = 'https://docs.google.com/spreadsheets/d/TESTSHEET-not-real-0123456789/edit';
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers:{ 'content-type':'application/json' } });
+
+function d1() {
+  const sqlite = new DatabaseSync(':memory:');
+  const statement = (sql, params = []) => ({
+    bind: (...next) => statement(sql, next),
+    async first() { return sqlite.prepare(sql).get(...params) || null; },
+    async all() { return { results:sqlite.prepare(sql).all(...params) }; },
+    async run() { const r = sqlite.prepare(sql).run(...params); return { meta:{ changes:Number(r.changes) } }; },
+  });
+  return { sqlite, prepare:sql => statement(sql), async batch(list) { sqlite.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); sqlite.exec('COMMIT'); return out; } catch (e) { sqlite.exec('ROLLBACK'); throw e; } } };
+}
+
+const csv = rows => rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : v).join(',')).join('\n');
+const LEDGER_CSV = csv([
+  ['2026년 청계면상인회 수입지출 세부내역서'], ['수입'], ['지출'], ['-'], ['3. 세부내역'], ['일자', '구분', '항목', '통장기록 및 세부내역', '', '', '', '금액', '잔액'],
+  ['251231', '-', '', '전년도', '', '', '', '2,347,412', '2,347,412'],
+  ['260105', '수입', '기존회비', '가게A', '', '', '', '60,000', '2,407,412'],
+  ['260107', '수입', '', '상점가,상점나', '', '', '', '780,000', '3,187,412'],
+  ['', '수입', '기존회비', '', '', '', '', '', '3,187,412'],
+  ['', '지출', '회의비', '다과', '', '', '', '-5,000', '3,182,412'],
+  ['', '', '', '', '', '', '', '', ''],
+]);
+const BUDGET_CSV = csv([
+  ['2026년 청계면상인회 예산 및 결산'], [], ['0. 통장현황', '용도', '은행명', '계좌번호', '', '잔액', '비고'],
+  ['', '수입금 계좌', '신한', '111 222 333444', '', '', '회비'], ['', '적립금 계좌', '신협', '555 666 777888', '', '12,615', ''],
+  ['1. 수입예산'], ['항목', '산출근거'], [], ['이월금', '2025년 결산 잔액', '', '', '', '', '2,347,412'], ['기존회비', '50명', '', '', '', '', '3,000,000'], ['합계'],
+  [], ['2. 지출예산'], ['항목'], [], ['회의비', '임원', '', '', '', '', '500,000'], ['회의비', '운영위', '', '', '', '', '500,000'], ['홍보비', '현수막', '', '', '', '', '600,000'], ['합계'],
+]);
+
+function harness(role = 'manager') {
+  const db = d1();
+  let currentRole = role;
+  const fetched = [];
+  const deps = {
+    base:BASE, json,
+    adminSession:async () => ({ response:json({}, 403) }),
+    supabaseJson:async path => path.startsWith('/auth') ? { id:'u', email:`${currentRole}@cgma.kr` } : [{ tenant:'cheonggye', tenant_id:'x', authorization_role:currentRole === 'manager' ? 'admin' : 'member' }],
+    workspaceSlugs:new Set(['cheonggye', 'cgma']), adminRoles:new Set(['admin', 'manager', 'owner']),
+    fetch:async url => { fetched.push(url); return new Response(url.includes(encodeURIComponent('세부내역2026')) ? LEDGER_CSV : BUDGET_CSV, { headers:{ 'content-type':'text/csv; charset=utf-8' } }); },
+  };
+  const call = async (method, path = '', body, query = '?year=2026') => {
+    const res = await handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting${path}${query}`, { method, headers:{ authorization:'Bearer a.b.c', 'content-type':'application/json' }, body:body && method !== 'GET' ? JSON.stringify(body) : undefined }), { DB:db }, deps);
+    return { status:res.status, body:await res.json() };
+  };
+  return { call, db, fetched, as:next => { currentRole = next; } };
+}
+
+test('empty year offers a one-time sheet import only to managers', async () => {
+  const h = harness('manager');
+  const first = await h.call('GET');
+  assert.equal(first.status, 200);
+  assert.equal(first.body.empty, true);
+  assert.equal(first.body.importAvailable, true);
+  const imported = await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  assert.equal(imported.status, 201);
+  assert.equal(imported.body.entries, 4); // 빈 줄(금액·내역 없음) 제외
+  assert.equal(imported.body.balance, 3182412);
+  const again = await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  assert.equal(again.status, 409, 'import must never run twice');
+  const view = (await h.call('GET')).body;
+  assert.equal(view.summary.balance, 3182412);
+  assert.equal(view.summary.income.items.find(i => i.name === '이월금').actual, 2347412);
+  assert.equal(view.summary.expense.items.find(i => i.name === '회의비').budget, 1000000);
+  assert.equal(view.summary.unclassified.length, 1);
+  assert.equal(view.accounts.length, 2);
+  assert.equal(view.accounts[1].balance, 12615);
+  assert.equal(view.importAvailable, false);
+});
+
+test('member reads masked data and every write is refused', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  h.as('member');
+  const view = await h.call('GET');
+  assert.equal(view.body.role, 'member');
+  assert.equal(view.body.accounts[0].number, '****-3444');
+  assert.equal(view.body.importAvailable, false);
+  for (const [method, path] of [['POST', '/entries'], ['POST', '/budget'], ['POST', '/accounts'], ['POST', '/years'], ['POST', '/import'], ['GET', '/audit']])
+    assert.equal((await h.call(method, path, { year:'2027' })).status, 403, `${method} ${path}`);
+});
+
+test('manager entry lifecycle with optimistic versioning and audit', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  const created = await h.call('POST', '/entries', { date:'2026-12-02', kind:'지출', category:'홍보비', description:'명함', amount:'13,400' });
+  assert.equal(created.status, 201);
+  assert.equal((await h.call('POST', '/entries', { date:'2025-12-02', kind:'지출', category:'홍보비', description:'x', amount:1 })).status, 400, 'other-year date rejected');
+  assert.equal((await h.call('POST', '/entries', { date:'2026-12-02', kind:'지출', category:'없는항목', description:'x', amount:1 })).status, 400);
+  let view = (await h.call('GET')).body;
+  const entry = view.entries.find(e => e.id === created.body.id);
+  assert.equal(entry.amount, -13400);
+  assert.equal(view.entries.at(-1).id, entry.id, 'latest date sorts last');
+  const unclassified = view.entries.find(e => e.description.startsWith('상점가'));
+  const fixed = await h.call('PUT', `/entries/${unclassified.id}`, { date:unclassified.date, kind:'수입', category:'기존회비', description:unclassified.description, amount:780000, version:unclassified.version });
+  assert.equal(fixed.status, 200);
+  assert.equal((await h.call('PUT', `/entries/${unclassified.id}`, { date:unclassified.date, kind:'수입', category:'기존회비', description:'stale', amount:1, version:unclassified.version })).status, 409, 'stale version rejected');
+  view = (await h.call('GET')).body;
+  assert.equal(view.summary.unclassified.length, 0);
+  assert.equal(view.summary.income.items.find(i => i.name === '기존회비').actual, 840000);
+  const opening = view.entries.find(e => e.kind === '이월');
+  assert.equal((await h.call('DELETE', `/entries/${opening.id}`, { version:opening.version })).status, 409, 'opening row locked');
+  const removed = await h.call('DELETE', `/entries/${entry.id}`, { version:entry.version });
+  assert.equal(removed.status, 200);
+  const auditLog = (await h.call('GET', '/audit')).body.items.map(i => i.action);
+  assert.deepEqual(auditLog.slice(0, 4), ['entry-delete', 'entry-update', 'entry-create', 'sheet-import']);
+  const deleted = JSON.parse((await h.call('GET', '/audit')).body.items[0].detail);
+  assert.equal(deleted.removed.description, '명함', 'deleted row is recoverable from audit');
+});
+
+test('budget rename carries matching transactions; new year copies budget and carries balance', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  let view = (await h.call('GET')).body;
+  const meeting = view.budgetItems.find(i => i.name === '회의비' && i.basis === '임원');
+  assert.equal((await h.call('PUT', `/budget/${meeting.id}`, { name:'회의비', basis:'임원 회의 10회', budget:'550,000', version:meeting.version })).status, 200);
+  const promo = view.budgetItems.find(i => i.name === '홍보비');
+  await h.call('POST', '/entries', { date:'2026-03-01', kind:'지출', category:'홍보비', description:'조끼', amount:118000 });
+  assert.equal((await h.call('PUT', `/budget/${promo.id}`, { name:'홍보·인쇄비', basis:'현수막', budget:600000, version:promo.version })).status, 200);
+  view = (await h.call('GET')).body;
+  assert.equal(view.summary.expense.items.find(i => i.name === '홍보·인쇄비').actual, 118000);
+  assert.equal(view.summary.expense.items.find(i => i.name === '회의비').budget, 1050000);
+  assert.equal((await h.call('POST', '/budget', { direction:'out', name:'후원금', basis:'면민의 날', budget:300000 })).status, 201);
+  const balance2026 = (await h.call('GET')).body.summary.balance;
+  const started = await h.call('POST', '/years', { year:'2027' });
+  assert.equal(started.status, 201);
+  assert.equal(started.body.carry, balance2026);
+  assert.equal((await h.call('POST', '/years', { year:'2027' })).status, 409);
+  const y2027 = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.deepEqual(y2027.years, ['2027', '2026']);
+  assert.equal(y2027.summary.balance, balance2026);
+  assert.equal(y2027.summary.income.items.find(i => i.name === '이월금').budget, balance2026);
+  assert.ok(y2027.budgetItems.some(i => i.name === '후원금'));
+});
+
+test('accounts can be added, edited and removed by managers', async () => {
+  const h = harness('manager');
+  const added = await h.call('POST', '/accounts', { purpose:'사업비 계좌', bank:'농협', number:'999 000 111 22', balance:'0', note:'' });
+  assert.equal(added.status, 201);
+  let account = (await h.call('GET')).body.accounts[0];
+  assert.equal((await h.call('PUT', `/accounts/${account.id}`, { ...account, balance:'50,000', version:account.version })).status, 200);
+  account = (await h.call('GET')).body.accounts[0];
+  assert.equal(account.balance, 50000);
+  assert.equal((await h.call('DELETE', `/accounts/${account.id}`, { version:account.version })).status, 200);
+  assert.equal((await h.call('GET')).body.accounts.length, 0);
+});
+
+test('unauthenticated and DB-less requests are refused', async () => {
+  const req = () => new Request(`https://ekodi.kr${BASE}/cheonggye-accounting`);
+  assert.equal((await handleCgmaAccounting(req(), { DB:d1() }, { base:BASE, json })).status, 401);
+  assert.equal((await handleCgmaAccounting(req(), {}, { base:BASE, json })).status, 503);
+});
+
+test('member page route and wiring', async () => {
+  assert.ok(isCgmaAccountingMemberPath('/cgma/member/accounting/'));
+  assert.ok(!isCgmaAccountingMemberPath('/cgma/member'));
+  const html = await cgmaAccountingMemberPage().text();
+  assert.match(html, /cgma-accounting-member\.js/);
+  assert.doesNotMatch(html, /<script>/, 'no inline script under PUBLIC_CSP');
+  const site = readFileSync(new URL('../site-worker.js', import.meta.url), 'utf8');
+  for (const asset of ['cgma-accounting-ui.js', 'cgma-accounting.css', 'cgma-accounting-member.js']) assert.ok(site.includes(`'/cgma/admin/assets/${asset}','/${asset}'`), asset);
+  const admin = readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8');
+  assert.match(admin, /section==='accounting'\)return cgmaAccountingAdmin\(\)/);
+  const storage = readFileSync(new URL('../google-drive-storage-control.js', import.meta.url), 'utf8');
+  const handler = storage.slice(storage.indexOf('export async function handleGoogleDriveStorageControl'));
+  const at = handler.indexOf('CGMA_ACCOUNTING_PATH}`)');
+  assert.ok(at > 0 && at < handler.indexOf('await ensureSchema(env.DB)'), 'accounting route is dispatched before generic storage admin auth');
+});
+
+test('import requires a sheet link, keeps it only as the manager source link', async () => {
+  const h = harness('manager');
+  assert.equal((await h.call('POST', '/import', { year:'2026' })).status, 400);
+  assert.equal((await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET })).status, 201);
+  assert.match(h.fetched[0], /gviz\/tq\?tqx=out:csv&headers=0&sheet=/);
+  const dump = JSON.stringify(h.db.sqlite.prepare('SELECT * FROM cgma_acc_audit').all());
+  assert.doesNotMatch(dump, /TESTSHEET/, 'link is not copied into the audit log');
+  const manager = (await h.call('GET')).body;
+  assert.equal(manager.sourceUrl, SHEET, 'imported sheet becomes the source link');
+  h.as('member');
+  assert.equal((await h.call('GET')).body.sourceUrl, '', 'members do not see it unless enabled');
+  const source = readFileSync(new URL('../cgma-accounting-control.js', import.meta.url), 'utf8') + readFileSync(new URL('../cgma-accounting-core.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /spreadsheets\/d\/[A-Za-z0-9_-]{20,}/, 'no real sheet id in public source');
+});
+
+test('member accounting page is routed before the CGMA publication guard', () => {
+  const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
+  const entry = router.slice(router.indexOf('const cooperativeGuard=await cooperativeLocatorGuard') - 600);
+  const route = router.indexOf('isCgmaAccountingMemberPath(incomingUrl.pathname)');
+  assert.ok(route > 0 && route < router.indexOf('const publicationGuard=await sitePublicationGuard(request,env)'));
+  assert.match(entry, /legacyPlatformRouter\.fetch\(request,env,ctx\)/);
+});
+
+test('source link settings: managers only, https google links, optional member visibility', async () => {
+  const h = harness('manager');
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'http://evil.example/x' })).status, 400);
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'javascript:alert(1)' })).status, 400);
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET, sourceVisibleToMembers:true })).status, 200);
+  assert.equal((await h.call('GET')).body.settings.sourceVisibleToMembers, true);
+  h.as('member');
+  assert.equal((await h.call('GET')).body.sourceUrl, SHEET);
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'' })).status, 403);
+  h.as('manager');
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'', sourceVisibleToMembers:false })).status, 200);
+  assert.equal((await h.call('GET')).body.sourceUrl, '');
+});
+
+test('imported expenses with a category outside the budget can still be edited', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  h.db.sqlite.prepare("UPDATE cgma_acc_entries SET category='기타' WHERE description='다과'").run();
+  const entry = (await h.call('GET')).body.entries.find(e => e.description === '다과');
+  const kept = await h.call('PUT', `/entries/${entry.id}`, { date:entry.date, kind:'지출', category:'기타', description:'다과(복사비)', amount:6000, version:entry.version });
+  assert.equal(kept.status, 200, kept.body.error);
+  const moved = (await h.call('GET')).body.entries.find(e => e.id === entry.id);
+  assert.equal(moved.amount, -6000);
+  assert.equal((await h.call('PUT', `/entries/${entry.id}`, { date:entry.date, kind:'지출', category:'새로운이름', description:'x', amount:1, version:moved.version })).status, 400, 'new unknown names still rejected');
+  assert.equal((await h.call('PUT', `/entries/${entry.id}`, { date:entry.date, kind:'지출', category:'회의비', description:'다과', amount:6000, version:moved.version })).status, 200);
+});
+
+test('UI never depends on blocked browser dialogs', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(ui, /\b(prompt|confirm|alert)\(/);
+  assert.match(ui, /data-budget-form/);
+  assert.match(ui, /cgmaAccSettingsForm/);
+});
+
+test('public summary is hidden until a manager publishes the year, then exposes totals only', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  const anon = async year => { const res = await handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting/public-summary?year=${year}`), { DB:h.db }, { base:BASE, json }); return { status:res.status, cors:res.headers.get('access-control-allow-origin'), body:await res.json() }; };
+  assert.deepEqual((await anon('2026')).body, { ok:true, year:'2026', published:false });
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET, publicYears:['2026', 'abc'] })).status, 200);
+  const pub = await anon('2026');
+  assert.equal(pub.status, 200);
+  assert.equal(pub.cors, '*');
+  assert.equal(pub.body.published, true);
+  assert.equal(pub.body.settled, true);
+  assert.equal(pub.body.balance, 3182412);
+  assert.equal(pub.body.expense.items.find(i => i.name === '회의비').budget, 1000000);
+  const text = JSON.stringify(pub.body);
+  for (const secret of ['상점가', '가게A', '333444', 'TESTSHEET', 'entries', 'accounts']) assert.ok(!text.includes(secret), `leaks ${secret}`);
+  assert.equal((await anon('20x6')).status, 400);
+  assert.deepEqual((await h.call('GET')).body.settings.publicYears, ['2026']);
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET })).status, 200);
+  assert.deepEqual((await h.call('GET')).body.settings.publicYears, ['2026'], 'saving the link keeps publish choices');
+});
+
+test('next-year carry follows later changes to the prior year', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  await h.call('POST', '/years', { year:'2027' });
+  await h.call('POST', '/entries', { date:'2026-12-20', kind:'지출', category:'회의비', description:'총회 다과', amount:50000 });
+  const y2026 = (await h.call('GET')).body.summary.balance;
+  const y2027 = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.equal(y2027.summary.balance, y2026);
+  assert.equal(y2027.entries[0].amount, y2026);
+});
+
+test('managers land on the ledger entry view; ?tab= overrides', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /isManager\(\) \? 'ledger' : 'budget'/);
+  assert.match(ui, /searchParams\.get\('tab'\)/);
+  assert.match(ui, /cgmaAccPublicForm/);
+});
+
+test('CGMA admin home quick actions focus on association work, accounting first', () => {
+  const admin = readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8');
+  const home = admin.slice(admin.indexOf('function rootHome(){'), admin.indexOf("state('운영 홈')}", admin.indexOf('function rootHome(){')));
+  assert.ok(home.indexOf("['accounting','수입·지출 입력'") < home.indexOf("['member','정회원 명단'"));
+  assert.match(home, /정기총회 참석관리/);
+  for (const key of ['work', 'marketing', 'finance', 'tax', 'mail']) assert.match(home, new RegExp(`workspace!=='cgma'&&canSection\\('${key}'\\)`));
+});
