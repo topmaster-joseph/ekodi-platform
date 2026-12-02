@@ -64,6 +64,7 @@ task 브랜치 PR (ai/<agent>/<slug>, Draft 아님)
 - `.github/workflows/**`를 바꾸는 변경은 `EKODI_RELEASE_WORKFLOWS_TOKEN`(소유자 발급, Contents+Workflows 쓰기)이 있어야 orch 브랜치를 만들 수 있습니다.
 - 필수 체크가 아직 초록이 아니면 recovery PR은 "parked" 댓글을 남기고 대기하며, 체크가 초록이 되면 게이트가 convergence를 다시 시작합니다.
 - main이 앞서 나가 task 브랜치가 뒤처지면 `latest_main_not_in_source_ancestry`로 대기합니다. task 브랜치에 main을 머지해 다시 push합니다.
+- 즉시 머지된 릴리스는 converger가 post-merge reconcile 모드로 배포 레인을 이어받습니다. recovery 쪽 레인 판단이 더 좁기 때문에, converger는 머지 커밋에 대한 실행이 GitHub에 실제로 있을 때만 그 레인을 건너뜁니다(`RECONCILE-VERIFIED-SKIP-001`). 배포 뒤에는 각 레인이 이 커밋(`head_sha`)으로 실행됐는지 확인합니다.
 
 ## 관련 파일
 

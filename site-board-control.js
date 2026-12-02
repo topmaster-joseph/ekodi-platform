@@ -199,6 +199,13 @@ async function ensureSchema(env){
       updated_at TEXT NOT NULL,
       PRIMARY KEY(board_id,person_id)
     )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_prayer_answers (
+      board_id TEXT NOT NULL,
+      post_id INTEGER NOT NULL,
+      answered_by TEXT NOT NULL DEFAULT '',
+      answered_at TEXT NOT NULL,
+      PRIMARY KEY(board_id,post_id)
+    )`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_member_requests (
       board_id TEXT NOT NULL,
       person_id TEXT NOT NULL,
@@ -393,6 +400,14 @@ async function audit(env,instance,who,action,targetType='',targetId='',detail={}
     .bind(instance.board_id,who?.personId||'',action,targetType,String(targetId||''),JSON.stringify(detail||{}),now()).run().catch(()=>null);
 }
 
+// Adds answered/answeredAt to prayer posts. Called only for registered church members.
+async function withPrayerAnswers(env,instance,items){
+  const ids=items.filter(item=>item.categoryId==='prayer').map(item=>Number(item.id)).filter(Boolean);
+  if(!ids.length)return items;
+  const rows=await env.DB.prepare(`SELECT post_id,answered_at FROM ekodi_board_prayer_answers WHERE board_id=? AND post_id IN (${ids.map(()=>'?').join(',')})`).bind(instance.board_id,...ids).all();
+  const answered=new Map((rows.results||[]).map(r=>[Number(r.post_id),r.answered_at]));
+  return items.map(item=>item.categoryId==='prayer'?{...item,answered:answered.has(Number(item.id)),answeredAt:answered.get(Number(item.id))||null}:item);
+}
 function publicPost(row){return {id:Number(row.id),title:row.title,body:row.body,categoryId:row.category_id||null,createdAt:row.created_at,updatedAt:row.updated_at};}
 function publicComment(row){return {id:Number(row.id),postId:Number(row.post_id),body:row.body,createdAt:row.created_at,updatedAt:row.updated_at};}
 function publicAttachment(row){return {id:Number(row.id),postId:Number(row.post_id),name:row.name,url:row.url,mimeType:row.mime_type||'',sizeBytes:Number(row.size_bytes||0),createdAt:row.created_at,updatedAt:row.updated_at};}
@@ -1229,6 +1244,30 @@ export async function handleSiteBoardRequest(request,env){
       }
       return boardJson(instance,{error:'method_not_allowed'},405);
     }
+    // 기도제목 '응답됨': only the prayer's author or a minister may set or clear it.
+    const answeredMatch=sub.match(/^\/api\/posts\/(\d+)\/answered$/);
+    if(answeredMatch){
+      if(method!=='POST')return boardJson(instance,{error:'method_not_allowed'},405);
+      const id=Number(answeredMatch[1]);
+      const post=await env.DB.prepare(`SELECT p.id,p.author_person_id,
+          (SELECT pc.category_id FROM ekodi_board_post_categories pc WHERE pc.board_id=p.board_id AND pc.post_id=p.id ORDER BY pc.category_id LIMIT 1) AS category_id
+        FROM ekodi_board_posts p WHERE p.board_id=? AND p.id=? AND p.status='published' LIMIT 1`).bind(instance.board_id,id).first();
+      if(!post)return boardJson(instance,{error:'not_found'},404);
+      if(post.category_id!=='prayer')return boardJson(instance,{error:'prayer_only'},409);
+      const author=clean(post.author_person_id,160)===who.personId;
+      if(!author&&!who.manage)return boardJson(instance,{error:'author_or_minister_required'},403);
+      const body=await parseBody(request);
+      if(typeof body?.answered!=='boolean')return boardJson(instance,{error:'answered_boolean_required'},400);
+      const stamp=now();
+      if(body.answered){
+        await env.DB.prepare(`INSERT INTO ekodi_board_prayer_answers(board_id,post_id,answered_by,answered_at) VALUES (?,?,?,?)
+          ON CONFLICT(board_id,post_id) DO UPDATE SET answered_by=excluded.answered_by,answered_at=excluded.answered_at`).bind(instance.board_id,id,who.personId,stamp).run();
+      }else{
+        await env.DB.prepare('DELETE FROM ekodi_board_prayer_answers WHERE board_id=? AND post_id=?').bind(instance.board_id,id).run();
+      }
+      await audit(env,instance,who,body.answered?'prayer.answered':'prayer.unanswered','post',id,{by:author?'author':'minister'});
+      return boardJson(instance,{ok:true,id,answered:body.answered,answeredAt:body.answered?stamp:null});
+    }
     if(method==='POST'&&sub==='/api/membership-requests/decision'){
       if(!who.manage)return boardJson(instance,{error:'forbidden'},403);
       const body=await parseBody(request),personId=clean(body?.personId,160),decision=lower(body?.decision);
@@ -1338,6 +1377,7 @@ export async function handleSiteBoardRequest(request,env){
       const names=await authorNamesFor(env,instance,'ekodi_board_posts',items.map(item=>item.id));
       items=items.map(item=>({...item,authorName:names.get(item.id)||AUTHOR_FALLBACK}));
     }
+    if(route.siteId==='ekodichurch'&&who.boardMember)items=await withPrayerAnswers(env,instance,items);
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
     // Signed-in readers receive bodies, so their copy must never be shared by a cache.
     if(route.siteId==='ekodichurch')response.headers.set('cache-control',visitor?'no-store':'private, no-store');
@@ -1348,14 +1388,19 @@ export async function handleSiteBoardRequest(request,env){
   if(method==='GET'&&apiPost){
     const post=await readPost(env,instance,Number(apiPost[1]));
     if(!post)return boardJson(instance,{error:'not_found'},404);
-    if(!siteAccessPolicy(instance.site_id))return boardJson(instance,post);
+    const church=route.siteId==='ekodichurch';
+    if(!siteAccessPolicy(instance.site_id)&&!church)return boardJson(instance,post);
     const author=await env.DB.prepare("SELECT author_person_id FROM ekodi_board_posts WHERE board_id=? AND id=? LIMIT 1").bind(instance.board_id,post.id).first();
-    const [postNames,commentNames]=await Promise.all([
-      authorNamesFor(env,instance,'ekodi_board_posts',[post.id]),
-      authorNamesFor(env,instance,'ekodi_board_comments',(post.comments||[]).map(comment=>comment.id))]);
-    const response=boardJson(instance,{...post,authorName:postNames.get(post.id)||AUTHOR_FALLBACK,
-      comments:(post.comments||[]).map(comment=>({...comment,authorName:commentNames.get(comment.id)||AUTHOR_FALLBACK})),
-      own:who.authenticated&&clean(author?.author_person_id,160)===who.personId});
+    let detail={...post,own:who.authenticated&&clean(author?.author_person_id,160)===who.personId};
+    if(siteAccessPolicy(instance.site_id)){
+      const [postNames,commentNames]=await Promise.all([
+        authorNamesFor(env,instance,'ekodi_board_posts',[post.id]),
+        authorNamesFor(env,instance,'ekodi_board_comments',(post.comments||[]).map(comment=>comment.id))]);
+      detail={...detail,authorName:postNames.get(post.id)||AUTHOR_FALLBACK,
+        comments:(post.comments||[]).map(comment=>({...comment,authorName:commentNames.get(comment.id)||AUTHOR_FALLBACK}))};
+    }
+    if(church&&who.boardMember)[detail]=await withPrayerAnswers(env,instance,[detail]);
+    const response=boardJson(instance,detail);
     response.headers.set('cache-control','private, no-store');
     return response;
   }
