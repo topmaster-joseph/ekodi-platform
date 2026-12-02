@@ -232,3 +232,42 @@ test('UI never depends on blocked browser dialogs', () => {
   assert.match(ui, /data-budget-form/);
   assert.match(ui, /cgmaAccSettingsForm/);
 });
+
+test('public summary is hidden until a manager publishes the year, then exposes totals only', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  const anon = async year => { const res = await handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting/public-summary?year=${year}`), { DB:h.db }, { base:BASE, json }); return { status:res.status, cors:res.headers.get('access-control-allow-origin'), body:await res.json() }; };
+  assert.deepEqual((await anon('2026')).body, { ok:true, year:'2026', published:false });
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET, publicYears:['2026', 'abc'] })).status, 200);
+  const pub = await anon('2026');
+  assert.equal(pub.status, 200);
+  assert.equal(pub.cors, '*');
+  assert.equal(pub.body.published, true);
+  assert.equal(pub.body.settled, true);
+  assert.equal(pub.body.balance, 3182412);
+  assert.equal(pub.body.expense.items.find(i => i.name === '회의비').budget, 1000000);
+  const text = JSON.stringify(pub.body);
+  for (const secret of ['상점가', '가게A', '333444', 'TESTSHEET', 'entries', 'accounts']) assert.ok(!text.includes(secret), `leaks ${secret}`);
+  assert.equal((await anon('20x6')).status, 400);
+  assert.deepEqual((await h.call('GET')).body.settings.publicYears, ['2026']);
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET })).status, 200);
+  assert.deepEqual((await h.call('GET')).body.settings.publicYears, ['2026'], 'saving the link keeps publish choices');
+});
+
+test('next-year carry follows later changes to the prior year', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  await h.call('POST', '/years', { year:'2027' });
+  await h.call('POST', '/entries', { date:'2026-12-20', kind:'지출', category:'회의비', description:'총회 다과', amount:50000 });
+  const y2026 = (await h.call('GET')).body.summary.balance;
+  const y2027 = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.equal(y2027.summary.balance, y2026);
+  assert.equal(y2027.entries[0].amount, y2026);
+});
+
+test('managers land on the ledger entry view; ?tab= overrides', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /isManager\(\) \? 'ledger' : 'budget'/);
+  assert.match(ui, /searchParams\.get\('tab'\)/);
+  assert.match(ui, /cgmaAccPublicForm/);
+});
