@@ -56,7 +56,7 @@ async function boundedJson(request,max=32768){
   for(const c of chunks){bytes.set(c,offset);offset+=c.length}
   return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }
-export async function handleResidentPetition(request,{policy,store,rateLimit,authorize,now=()=>new Date()}={}){
+export async function handleResidentPetition(request,{policy,store,rateLimit,authorize,principalFor,now=()=>new Date()}={}){
   // Route mounting, trusted policy resolution, and store transaction semantics are host responsibilities.
   // No request body is consumed while disabled, or before rate limit/origin checks.
   if(!ready(policy)||!store||typeof store.submit!=='function'||typeof rateLimit!=='function'||
@@ -68,16 +68,23 @@ export async function handleResidentPetition(request,{policy,store,rateLimit,aut
     try{if(await rateLimit(request,{workspaceId:policy.workspaceId,petitionId:policy.petitionId})!==true)return fail(429,'try_later')}
     catch{return fail(503,'intake_unavailable')}
     let body;try{body=await boundedJson(request)}catch{return fail(400,'invalid_input')}
+    let ownerPersonId=null;
+    if(request.headers.has('authorization')){
+      try{const principal=typeof principalFor==='function'?await principalFor(request):null;
+        if(principal?.kind!=='user'||principal?.provider!=='supabase'||typeof principal.id!=='string'||!principal.id.startsWith('person:')||principal.id.length>240)return fail(401,'login_required');
+        ownerPersonId=principal.id;
+      }catch{return fail(401,'login_required')}
+    }
     const received=now();
     const record=normalizeResidentPetition(body,policy,received.toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));
     if(!record)return fail(400,'invalid_input');
     // submit must atomically enforce scoped submission id uniqueness and reject different payloads
     // for the same id. It must encrypt/private-store the record and exclude it from logs/analytics.
     try{
-      const receipt=await store.submit({...record,workspaceId:policy.workspaceId,petitionId:policy.petitionId,
+      const receipt=await store.submit({...record,...(ownerPersonId?{ownerPersonId}:{}),workspaceId:policy.workspaceId,petitionId:policy.petitionId,
         receivedAt:received.toISOString(),expiresAt:new Date(+received+policy.retentionDays*86400000).toISOString()});
       if(!receipt||!uuid.test(receipt.id))return fail(503,'intake_unavailable');
-      return json({ok:true,receiptId:receipt.id,status:'received_pending_review'},201);
+      return json({ok:true,receiptId:receipt.id,status:'received_pending_review',...(ownerPersonId?{linkedToAccount:true}:{})},201);
     }catch{return fail(503,'intake_unavailable')}
   }
   // Only the trusted host's server-side scoped authorization may permit list/export.
