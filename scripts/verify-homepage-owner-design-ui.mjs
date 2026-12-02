@@ -1,3 +1,5 @@
+import {fulfillHomepagePhotoAsset,verifyHomepagePhotoUi} from './verify-homepage-photo-ui.mjs';
+import {HOMEPAGE_PHOTO_VERSION} from '../homepage-design-photo.js';
 // EKODI-owned isolated Chromium. Real page assets, inert intercepted sessions/RPCs.
 // This does not authenticate a real account or write any production subscriber data.
 import assert from 'node:assert/strict';
@@ -20,7 +22,7 @@ async function waitForOwnerAssets(){
   try{const r=await fetch(PAGE.split('#')[0],{redirect:'error',headers:{'cache-control':'no-cache'},signal:AbortSignal.timeout(10000)});const html=await r.text();
    if(r.status===429||/Error\s*(?:code\s*)?[: ]?\s*1027/i.test(html))throw Object.assign(Error('Quota observed; canary stopped.'),{code:'CF_QUOTA_CIRCUIT_OPEN'});
    if([401,403].includes(r.status))throw Object.assign(Error('Canary asset access denied.'),{code:'OWNER_ASSET_ACCESS_DENIED'});
-   if(r.status===200&&html.includes('data-homepage-owner-editor-version="'+HOMEPAGE_OWNER_EDITOR_VERSION+'"'))return;
+   if(r.status===200&&html.includes('data-homepage-owner-editor-version="'+HOMEPAGE_OWNER_EDITOR_VERSION+'"')&&html.includes('data-homepage-photo-version="'+HOMEPAGE_PHOTO_VERSION+'"'))return;
    last='http_'+r.status+'_or_version_pending';
   }catch(e){if(['CF_QUOTA_CIRCUIT_OPEN','OWNER_ASSET_ACCESS_DENIED'].includes(e.code))throw e;last='network_or_timeout';}
   if(Date.now()+30000>=deadline)break;await new Promise(r=>setTimeout(r,30000));
@@ -54,6 +56,7 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
      if(source==='repo'&&new URL(url).origin===ORIGIN&&new URL(url).pathname==='/homepage')return route.fulfill({contentType:'text/html',body:ekodiBizHomepageServiceHtml()});
      if(kind.startsWith('block-')){blocked.push({kind,method,path:new URL(url).pathname});if(!classifyMutationSecurityBlock(method,url))unexpected.push({kind,method,path:new URL(url).pathname});return route.abort('blockedbyclient');}
      if(Object.values(request.headers()).some(value=>value.includes(TOKEN))){unexpected.push({kind:'fixture-token-forward-attempt'});return route.abort('blockedbyclient');}
+     if(source==='repo'&&await fulfillHomepagePhotoAsset(route))return;
      if(source==='repo'){unexpected.push({kind:'offline-network-attempt',path:new URL(url).pathname});return route.abort('blockedbyclient');}
      return route.continue();
     });
@@ -90,4 +93,5 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
  const report={ok:true,mode:'ekodi-owned-isolated-chromium',assetSource:source,realAccountAuthentication:false,fixtureRpcOnly:true,liveCustomerWrites:0,editorVersion:HOMEPAGE_OWNER_EDITOR_VERSION,results};
  await fs.writeFile(path.join(artifactRoot,'result.json'),JSON.stringify(report,null,2));console.log('EKODI_HOMEPAGE_OWNER_UI='+JSON.stringify(report));return report;
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await verifyOwnerDesignUi();
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){await verifyOwnerDesignUi();await verifyHomepagePhotoUi();}
+

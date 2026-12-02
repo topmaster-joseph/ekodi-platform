@@ -1,3 +1,4 @@
+import {homepageAudiencePhoto,homepageSamplePhoto,HOMEPAGE_PHOTO_CSS,HOMEPAGE_PHOTO_VERSION} from './homepage-design-photo.js';
 import {DESIGN_FIELDS,DESIGN_LAYOUTS,DESIGN_ENTITLEMENTS} from './homepage-design-catalog.js';
 import {homepageDesignLibraryResponse,homepageDesignPlanTable} from './homepage-design-view.js';
 import {homepageDesignOwnerClient,HOMEPAGE_OWNER_EDITOR_VERSION} from './homepage-design-client.js';
@@ -202,7 +203,7 @@ export function ekodiBizHomepageServiceHtml() {
     </div>`;
   }).join('');
   const planOptions = plans.map((p) => `<option value="${p.id}">${esc(p.name)} (월 ${won(p.monthly)})</option>`).join('');
-  const audienceCards = HOMEPAGE_AUDIENCES.map((a, i) => `<label class="audience-choice"><input type="radio" name="audience" value="${a.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(a.name)}</strong><small>${esc(a.examples)}</small></span></label>`).join('');
+  const audienceCards = HOMEPAGE_AUDIENCES.map((a, i) => {const photo=homepageAudiencePhoto(a.id);return `<label class="audience-choice photo-choice"><img src="${photo.thumb}" alt="" width="480" height="320" loading="lazy" decoding="async"><span class="choice-copy"><input type="radio" name="audience" value="${a.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(a.name)}</strong><small>${esc(a.examples.split(' · ').slice(0,2).join(' · '))}</small></span></span></label>`;}).join('');
   const planFor = { S1: '개인·소개 한 페이지로 충분한 분', S2: '소식·사진을 꾸준히 올리고 검색에 노출하려는 곳', S3: '예약·견적을 받고 홍보까지 맡기려는 곳', S4: '온라인 주문·결제와 회원 관리가 필요한 곳' };
   const planCards = plans.map((p, i) => `<label class="plan-choice"><input type="radio" name="planChoice" value="${p.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(p.name)}</strong><b>월 ${won(p.monthly)}</b><small>${esc(planFor[p.id])}</small></span></label>`).join('');
   const planDetails = plans.map((p, i) => `<div class="plan-info" data-plan="${p.id}"${i === 0 ? '' : ' hidden'}><h4>${esc(p.name)} · 월 ${won(p.monthly)} <small>(제작비 ${won(p.setup)} · 부가세 포함)</small></h4><p>${esc(planFor[p.id])}에게 맞습니다.</p><ul class="feat status-list">${p.scope.split(/,\s*/).map((f) => { const k = featureStatus(f); return `<li><span class="st st-${k}">${FEATURE_STATUS[k].label}</span> ${esc(f)}</li>`; }).join('')}</ul></div>`).join('');
@@ -264,6 +265,7 @@ export function ekodiBizHomepageServiceHtml() {
     .addons{display:grid;gap:10px}.addons[open]{padding-bottom:4px}
     .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}button.secondary{background:transparent;color:var(--accent);border:2px solid var(--accent)}
     .st{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:800;margin-right:4px;vertical-align:1px}.st-auto{background:#1f6b4f;color:#fff}.st-setup{background:#e7eefb;color:#21437a}.st-planned{background:#f6ecd9;color:#7a4b06}.status-list{columns:1;list-style:none;padding-left:0}.status-list li{margin:.25rem 0}.legend{line-height:2}
+    ${HOMEPAGE_PHOTO_CSS}
     ${SHARED_ROW_CSS}
     .mine-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:var(--card);display:grid;gap:8px}.mine-card h3{margin:0}.mine-card form{display:grid;gap:8px}.admin-box{border:2px dashed var(--accent);border-radius:14px;padding:12px 14px;margin-top:14px}.mgr-box summary{font-weight:800;cursor:pointer;min-height:40px;display:flex;align-items:center}.mgr h4{margin:.9rem 0 .3rem}.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.thumbs figure{margin:0;display:grid;gap:4px}.thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}.thumbs button{min-height:32px;padding:2px 8px;font-size:12px}.file{display:inline-flex;gap:8px;align-items:center;font-weight:700;margin:.4rem 0}.file input{min-height:auto;border:0;padding:0}.mgr .item{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}.mgr .item button{min-height:30px;padding:2px 10px;font-size:12px}.mgr form{display:grid;gap:6px;margin-bottom:8px}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -283,13 +285,18 @@ export function ekodiBizHomepageServiceHtml() {
     <a href="/ekodibiz/refund">환불정책</a>
   </nav>
 </header>
-<main data-ekodibiz-homepage-service="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-homepage-owner-editor-version="${HOMEPAGE_OWNER_EDITOR_VERSION}">
-  <section class="hero">
-    <span class="badge">제작비 0원 · 부가세 포함 · 월납 9,900원부터</span>
-    <h1>홈페이지, 월 9,900원으로 시작하세요</h1>
-    <p class="lead">개인과 매장, 기관과 단체의 소개·사진·연락처를 담은 모바일 홈페이지를 만듭니다. 기본 주소·호스팅·보안 연결과 월 1회 기본 수정까지 9,900원에 포함합니다.</p>
-    <p class="lead"><strong>처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</strong></p>
+<main data-ekodibiz-homepage-service="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-homepage-owner-editor-version="${HOMEPAGE_OWNER_EDITOR_VERSION}" data-homepage-photo-version="${HOMEPAGE_PHOTO_VERSION}">
+  <section class="hero photo-hero">
+    <div><span class="badge">제작비 0원 · 부가세 포함</span>
+      <h1>우리다운 홈페이지,<br>월 9,900원부터.</h1>
+      <p class="lead">사진으로 고르고, 가볍게 시작하세요.<br>개인부터 매장·기관·단체까지.</p>
+      <div class="hero-actions"><a class="cta" href="/homepage/designs">디자인 먼저 보기</a><a class="cta secondary-cta" href="#apply">간단히 신청하기</a></div>
+      <p class="hero-facts"><span>기본 주소·호스팅·보안 포함</span><span>월 1회 기본 수정</span></p>
+      <p class="note">처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</p>
+    </div>
+    <div><div class="photo-stage"><div class="photo-browser"><div class="browser-bar"><i class="browser-dot"></i><i class="browser-dot"></i><i class="browser-dot"></i><small>OUR LITTLE SPACE</small></div><img src="${homepageSamplePhoto('food').src}" srcset="${homepageSamplePhoto('food').thumb} 480w, ${homepageSamplePhoto('food').src} 1200w" sizes="(max-width:760px) 90vw, 480px" width="1200" height="800" alt="${homepageSamplePhoto('food').alt}" fetchpriority="high" decoding="async"><div class="browser-copy"><strong>느리게 머무는 공간</strong><span>카페 홈페이지 디자인 예시</span></div></div><div class="photo-mini"><img src="${homepageSamplePhoto('personal').thumb}" width="480" height="320" alt="" decoding="async"><span>나의 작업과 이야기를 담다</span></div></div><p class="photo-caption">AI로 만든 디자인·사진 예시</p></div>
   </section>
+  <ol class="visual-steps" aria-label="시작 순서"><li><b>01</b>유형·디자인 선택</li><li><b>02</b>요금 확인</li><li><b>03</b>간단히 신청</li></ol>
 
   <div class="page-tabs" role="tablist" aria-label="홈페이지 구독 안내" id="pageTabs">
     <button type="button" role="tab" id="ptab-apply" aria-controls="apply" aria-selected="true" tabindex="0">구독 신청</button>
@@ -306,11 +313,12 @@ export function ekodiBizHomepageServiceHtml() {
         <div class="audience-grid" role="group" aria-label="홈페이지 이용 유형">${audienceCards}</div>
         <p class="audience-guide" id="audienceGuide" aria-live="polite">${esc(HOMEPAGE_AUDIENCES[0].guide)} 모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다.</p>
       </div>
+      <div class="step design-pick"><img id="designSelectionImage" src="${homepageSamplePhoto('personal').thumb}" alt="${homepageSamplePhoto('personal').alt}" width="480" height="320" loading="lazy" decoding="async"><div><h3>우리다운 디자인 선택</h3><p class="note">사진과 구성을 보고 선택하세요.</p><a class="cta" id="designBrowse" href="/homepage/designs">디자인 둘러보기·선택</a><input id="designChoice" type="hidden"><p id="designChoiceLabel" class="note" aria-live="polite">추천 디자인 자동 적용</p><details><summary class="note">디자인 범위 안내</summary><p class="note">공통 모듈 500개 · 11개 분야별 500개 구성. 구독 단계별 선택 범위가 다릅니다. 사진은 AI로 만든 예시이며, 운영 홈페이지에는 직접 올린 사진을 사용합니다.</p></details></div></div>
       <div class="step"><h3><span class="num">2</span>요금제 선택</h3>
         <input type="hidden" id="plan" value="S1">
         <div class="plan-grid" role="radiogroup" aria-label="요금제">${planCards}</div>
-        <div class="plan-detail" id="planDetail" aria-live="polite">${planDetails}</div>
-        <p class="note legend">${Object.entries(FEATURE_STATUS).map(([k, v]) => `<span class="st st-${k}">${v.label}</span> ${esc(v.note)}`).join('<br>')}</p>
+        <details class="plan-disclosure"><summary>선택한 요금제의 포함 기능 보기</summary><div class="plan-detail" id="planDetail" aria-live="polite">${planDetails}</div></details>
+        <details class="plan-disclosure"><summary>자동 개설·설정·준비 중 안내</summary><p class="note legend">${Object.entries(FEATURE_STATUS).map(([k, v]) => `<span class="st st-${k}">${v.label}</span> ${esc(v.note)}`).join('<br>')}</p></details><p class="note">준비 중인 기능은 제공 전까지 청구하지 않습니다.</p>
       </div>
       <div class="step"><h3><span class="num">3</span>결제 방식 · 추가 선택</h3>
         <div class="row3">
@@ -339,7 +347,6 @@ export function ekodiBizHomepageServiceHtml() {
         <details><summary>계산 내역 보기</summary><ul id="calcLines"></ul><p id="calcNote"></p></details>
       </div>
       <details class="step"><summary>내 유형에 맞는 이용 제안 미리 보기</summary><pre id="salesPreview" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px"></pre></details>
-      <div class="step"><h3>우리다운 디자인 선택</h3><p>공통 디자인 모듈 500개와 11개 분야별 500개씩의 구성을 바탕으로 글·사진에 맞춰 배치를 보정합니다.</p><a id="designBrowse" href="/homepage/designs">디자인 둘러보기·선택</a><input id="designChoice" type="hidden"><p id="designChoiceLabel" class="note" aria-live="polite">선택하지 않으면 홈페이지 주소에 맞는 추천 디자인을 자동 적용합니다.</p></div>
       <div class="step"><h3><span class="num">4</span>신청자 정보</h3>
         <div class="row">
           <label>이름·기관·단체명 * <input id="business" maxlength="80" required autocomplete="organization"></label>
@@ -410,6 +417,7 @@ export function ekodiBizHomepageServiceHtml() {
   <nav aria-label="에코디비즈 푸터 메뉴"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/ekodibiz/refund">환불정책</a><a href="/">EKODI</a></nav>
 </footer>
 <script>(function(){
+  var PHOTO_FIELDS=${JSON.stringify(Object.fromEntries(DESIGN_FIELDS.map(f=>[f.id,homepageSamplePhoto(f.id)])))};
   var DESIGN_FIELDS=${JSON.stringify(DESIGN_FIELDS)},DESIGN_LAYOUTS=${JSON.stringify(DESIGN_LAYOUTS)},DESIGN_RIGHTS=${JSON.stringify(DESIGN_ENTITLEMENTS)};
   function designPreference(){var m=v('designChoice').match(/^([a-z]+)-([0-9]{3})$/);return m&&DESIGN_FIELDS.some(function(f){return f.id===m[1];})&&Number(m[2])>=1&&Number(m[2])<=500?{field:m[1],index:Number(m[2])}:null;}
   var PRICING=${JSON.stringify(P)};
@@ -438,6 +446,7 @@ export function ekodiBizHomepageServiceHtml() {
     var e=estimate(PRICING,sel());last=e;
     var dp=designPreference(),df=DESIGN_FIELDS.find(function(f){return f.id===(dp&&dp.field);})||DESIGN_FIELDS.find(function(f){return f.audience===audience().id;})||DESIGN_FIELDS[2];
     $('designBrowse').href='/homepage/designs?field='+df.id+'&plan='+e.plan;
+    var photo=PHOTO_FIELDS[df.id];$('designSelectionImage').src=photo.thumb;$('designSelectionImage').alt=photo.alt;
     $('designChoiceLabel').textContent=dp?(dp.index>DESIGN_RIGHTS[e.plan].designs?'선택한 디자인은 S2 이상에서 이용할 수 있습니다. 현재 단계의 디자인을 다시 고르거나 요금제를 변경해 주세요.':df.name+' · '+df.topics[Math.floor((dp.index-1)/50)]+' · '+DESIGN_LAYOUTS[(dp.index-1+df.layoutOffset)%50].name):'선택하지 않으면 홈페이지 주소에 맞는 추천 디자인을 자동 적용합니다.';
     $('salesPreview').textContent=salesBuild({display_name:v('business'),audience:audience().id,plan:e.plan,contract:e.contract,options:sel()},PRICING,AUDIENCES,estimate).draft;
     $('calcMonthlyLabel').textContent=e.contract==='annual'?'월 환산 약':'월 예상 구독료';
@@ -623,5 +632,6 @@ export function ekodiBizHomepageServiceResponse({ head = false } = {}) {
     },
   });
 }
+
 
 

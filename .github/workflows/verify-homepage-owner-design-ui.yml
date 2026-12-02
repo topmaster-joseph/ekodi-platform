@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     paths:
+      - 'homepage-design-photo.js'
+      - 'homepage-media/**'
+      - 'scripts/verify-homepage-photo-ui.mjs'
+      - 'homepage-design-view.js'
       - 'homepage-design-client.js'
       - 'homepage-design-catalog.js'
       - 'ekodibiz-homepage-service-page.js'
@@ -12,6 +16,10 @@ on:
       - '.github/workflows/verify-homepage-owner-design-ui.yml'
   pull_request:
     paths:
+      - 'homepage-design-photo.js'
+      - 'homepage-media/**'
+      - 'scripts/verify-homepage-photo-ui.mjs'
+      - 'homepage-design-view.js'
       - 'homepage-design-client.js'
       - 'homepage-design-catalog.js'
       - 'scripts/verify-homepage-owner-design-ui.mjs'
@@ -57,3 +65,4 @@ jobs:
           path: artifacts/homepage-owner-design-ui
           if-no-files-found: warn
           retention-days: 7
+
