@@ -186,3 +186,11 @@ test('import requires a sheet link and never stores it', async () => {
   const source = readFileSync(new URL('../cgma-accounting-control.js', import.meta.url), 'utf8') + readFileSync(new URL('../cgma-accounting-core.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /spreadsheets\/d\/[A-Za-z0-9_-]{20,}/, 'no real sheet id in public source');
 });
+
+test('member accounting page is routed before the CGMA publication guard', () => {
+  const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
+  const entry = router.slice(router.indexOf('const cooperativeGuard=await cooperativeLocatorGuard') - 600);
+  const route = router.indexOf('isCgmaAccountingMemberPath(incomingUrl.pathname)');
+  assert.ok(route > 0 && route < router.indexOf('const publicationGuard=await sitePublicationGuard(request,env)'));
+  assert.match(entry, /legacyPlatformRouter\.fetch\(request,env,ctx\)/);
+});
