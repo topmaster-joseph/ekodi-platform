@@ -158,3 +158,22 @@ test('responsive layout: wrapped tabs, order summary after the menu, mobile bar,
   assert.match(css, /@media\(min-width:900px\)\{\.qo-layout\{display:grid;grid-template-columns:minmax\(0,1fr\) 340px/);
   assert.match(css, /@media\(min-width:900px\)\{[^@]*\.qo-bar\{display:none\}/);
 });
+
+test('release manifest markers for order pages and assets exist in what the code serves (prevents gate rollback)', async () => {
+  const manifest = JSON.parse(readFileSync(new URL('../deploy/manifests/space.worker.json', import.meta.url), 'utf8'));
+  const checks = [];
+  (function walk(o) { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (typeof o.url === 'string' && Array.isArray(o.expect)) checks.push(o); Object.values(o).forEach(walk); } })(manifest);
+  const served = {
+    '/_ekodi/space/store-order.css': await storeQrOrderCss().text(),
+    '/_ekodi/space/store-order.js': await storeQrOrderScript().text(),
+    '/pizzamaru/order': await (await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order'), env, 'pizzamaru', fetchWith([row(1)]))).text()
+  };
+  let seen = 0;
+  for (const check of checks) {
+    const path = new URL(check.url).pathname;
+    if (!(path in served)) continue;
+    seen += 1;
+    for (const marker of check.expect) assert.ok(served[path].includes(marker), `${path} must contain manifest marker ${marker}`);
+  }
+  assert.equal(seen, 3);
+});
