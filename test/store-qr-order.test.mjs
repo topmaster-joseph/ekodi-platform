@@ -127,3 +127,12 @@ test('every /_ekodi/space/ asset referenced by store order pages is allowlisted 
   assert.ok(used.size >= 3);
   for (const asset of used) assert.ok(allow.includes(`'${asset}'`), `router must allow /_ekodi/space/${asset}`);
 });
+
+test('space worker serves every router-allowlisted workspace asset at the root path the router forwards to', () => {
+  const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
+  const space = readFileSync(new URL('../space-worker.js', import.meta.url), 'utf8');
+  assert.match(router, /env\.SPACE\.fetch\(workspaceUpstreamRequest\(request,`\/\$\{asset\}`\)\)/, 'router forwards /_ekodi/space/<asset> to SPACE as /<asset>');
+  for (const asset of ['store-order.css', 'store-order.js', 'store-order-qr.js', 'storefront.css']) {
+    assert.ok(space.includes(`url.pathname==='/${asset}'`), `space-worker must handle /${asset}`);
+  }
+});

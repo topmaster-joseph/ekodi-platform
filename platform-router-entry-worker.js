@@ -20,6 +20,7 @@ import { investSubjectUiScript } from './invest-subject-ui.js';
 import { routeInvestSite } from './invest-site-system.js';
 import { isSinglesRoute, routeSinglesSurface } from './singles-surface.js';
 import { isPublicAccountingNoticePath } from './public-accounting-notice-page.js';
+import { isCgmaAccountingMemberPath } from './cgma-accounting-member-page.js';
 import { investIntroPage, investAnalysisPage, investAnalysisScript } from './invest-access-ui.js';
 import { MAIL_HOST, mailUserPage, handleMailApi } from './mail-user-page.js';
 import { handleMailContactApi, mailContactPage, runJournalDigest } from './mail-contact.js';
@@ -552,6 +553,9 @@ async function routePlatform(request,env,ctx){
     // SPACE workspace fallback. Match before Church/Mission/CGMA/SeonamMedi routing.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isPublicAccountingNoticePath(url.pathname))
       return legacyPlatformRouter.fetch(request,env,ctx);
+    // 청계면상인회 정회원 수입·지출 열람 화면도 Shared Site가 소유한다(CGMA 일반 라우팅보다 먼저).
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmaAccountingMemberPath(url.pathname))
+      return legacyPlatformRouter.fetch(request,env,ctx);
     if(host===PUBLIC_HOST&&isFactChatPortalPath(url.pathname))return routeFactChatPortal(request,env);
     if(host===PUBLIC_HOST){const cooperative=await routeCooperative(request,env);if(cooperative)return cooperative;}
     const legacySurface=legacySurfaceRedirect(request);if(legacySurface)return legacySurface;
@@ -894,6 +898,13 @@ const ekodiSharedSiteEntry={
       let signPage;
       try{signPage=await routeCgmaEdocSign(request,env)}catch(error){record(500);throw error}
       return finalize(signPage);
+    }
+    // The CGMA member accounting page (login-gated, data via member token) follows the same rule:
+    // Shared Site serves it directly, never the CGMA publication maintenance page.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmaAccountingMemberPath(incomingUrl.pathname)){
+      let accountingPage;
+      try{accountingPage=await legacyPlatformRouter.fetch(request,env,ctx)}catch(error){record(500);throw error}
+      return finalize(accountingPage);
     }
     const cooperativeGuard=await cooperativeLocatorGuard(request,env);
     if(cooperativeGuard)return finalize(cooperativeGuard);

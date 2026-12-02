@@ -97,7 +97,7 @@ const storedWorkspace=()=>{try{return localStorage.getItem('ekodi_my_active_work
 const rememberWorkspace=value=>{try{if(value)localStorage.setItem('ekodi_my_active_workspace',value);else localStorage.removeItem('ekodi_my_active_workspace')}catch{}};
 const serviceDefinition=id=>SERVICES.find(([sid])=>sid===id)||null;
 const FOCUS_HASHES=new Map([['#recommendations','recommendations'],['#money','money'],['#creator','creator'],['#personal-brand','personal-brand'],['#journey-preview','journey-preview'],['#life-channels','life-channels']]);
-const TAB_HASHES=new Map([['#home','home'],['#intent','home'],['#intentPlanText','home'],['#platforms','services'],['#workspaces','services'],['#activity','activity'],['#memberHome','home'],['#account','account']]);
+const TAB_HASHES=new Map([['#home','home'],['#intent','home'],['#intentPlanText','home'],['#platforms','services'],['#workspaces','services'],['#activity','activity'],['#memberHome','home'],['#account','account'],['#personal-ai','account']]);
 const focusSurfaceKey=()=>FOCUS_HASHES.get(location.hash)||'';
 const activeTabKey=()=>TAB_HASHES.get(location.hash)||(focusSurfaceKey()?'focus':'home');
 function requestedReturnTarget(){
@@ -236,6 +236,8 @@ function setAccountTab(tab){
 }
 function initAccountTabs(){
  try{const saved=sessionStorage.getItem('ekodi_my_account_tab');activeAccountTab=ACCOUNT_TABS.includes(saved)?saved:'basic'}catch{activeAccountTab='basic'}
+ // Deep link from site AI / personal AI chooser: #personal-ai opens 내 AI (API key form) directly.
+ if(location.hash==='#personal-ai')activeAccountTab='ai';
  document.querySelectorAll('[data-account-tab]').forEach(button=>button.addEventListener('click',()=>setAccountTab(button.dataset.accountTab||'basic')));
  document.querySelectorAll('[data-account-open]').forEach(button=>button.addEventListener('click',()=>setAccountTab(button.dataset.accountOpen||'basic')));
  document.querySelectorAll('[data-account-back]').forEach(button=>button.addEventListener('click',()=>setAccountTab('menu')));
@@ -598,7 +600,7 @@ window.addEventListener('ekodi:personalization-signal',event=>{
  ephemeralSignals=[signal,...ephemeralSignals.filter(item=>!(item.service_id===signal.service_id&&item.source===signal.source&&item.signal_type===signal.signal_type))].slice(0,30);
  platformUi();
 });
-window.addEventListener('hashchange',()=>{if(location.hash==='#memberHome')activeHomePanel='continue';if(location.hash==='#intent'||location.hash==='#intentPlanText')activeHomePanel='intent';if(location.hash==='#account')setAccountTab('menu');if(location.hash==='#platforms')setServicesTab('menu');if(location.hash==='#workspaces')setServicesTab('spaces');syncSurfaceState({scroll:true});progressiveSurfaceUi();if(location.hash==='#activity')recentActivityUi()});
+window.addEventListener('hashchange',()=>{if(location.hash==='#memberHome')activeHomePanel='continue';if(location.hash==='#intent'||location.hash==='#intentPlanText')activeHomePanel='intent';if(location.hash==='#account')setAccountTab('menu');if(location.hash==='#personal-ai')setAccountTab('ai');if(location.hash==='#platforms')setServicesTab('menu');if(location.hash==='#workspaces')setServicesTab('spaces');syncSurfaceState({scroll:true});progressiveSurfaceUi();if(location.hash==='#activity')recentActivityUi()});
 
 enforceMyVisualIsolation();
 initAccountTabs();

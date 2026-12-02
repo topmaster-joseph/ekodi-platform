@@ -141,11 +141,14 @@ function renderStatus(host, status) {
   const connectedText = connected.length ? connected.map(providerLabel).join(' · ') : '개인 AI 미연결';
   const hasConnected = connected.length > 0;
   // 기본은 계정 로그인 방식. API 키 입력은 접힌 '고급' 항목으로만 남긴다.
-  const setupContent = `
-    <div class="personal-ai-grid" data-login-first>${oauthProviders.map(oauthProviderCard).join('')}</div>
-    <details class="personal-ai-advanced"><summary>고급: API 키로 연결 (선택)</summary>
+  const signInOpen = oauthProviders.some(provider => provider.signInAvailable);
+  const oauthGrid = `<div class="personal-ai-grid" data-login-first>${oauthProviders.map(oauthProviderCard).join('')}</div>`;
+  const apiSection = `<details class="personal-ai-advanced"${signInOpen ? '' : ' open'} data-api-key-section><summary>${signInOpen ? '고급: API 키로 연결 (선택)' : 'API 키로 연결 (지금 사용 가능)'}</summary>
       <div class="personal-ai-grid">${apiProviders.map(apiProviderCard).join('')}</div>
-    </details>
+    </details>`;
+  // ChatGPT 로그인이 열리기 전에는 지금 쓸 수 있는 API 키 연결을 먼저 보여 준다.
+  const setupContent = `
+    ${signInOpen ? oauthGrid + apiSection : apiSection + oauthGrid}
     <div class="personal-ai-grid">${webProviders.map(webProviderCard).join('')}</div>`;
 
   host.innerHTML = `

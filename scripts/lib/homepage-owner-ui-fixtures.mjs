@@ -21,7 +21,7 @@ export function createOwnerFixture(plan){
 }
 export function ownerFixtureRpc(name,body,state){
  state.rpcCalls.push(name);
- if(name==='homepage_my_requests')return {ok:true,email:OWNER_FIXTURE_EMAIL,is_admin:false,requests:[{id:'owner-ui-fixture',display_name:'검증 전용 홈페이지 · 격리 데이터',mode:'subscribe',audience:'business',plan:state.plan,contract:'monthly',monthly_estimate:9900,status:'provisioned',site_slug:OWNER_FIXTURE_SLUG,published:false,headline:'검증 전용 제목',intro:'실제 고객 자료가 아닌 브라우저 내부 시험용 내용입니다.',phone:'',address:'',hours:'',links:[]}]};
+ if(name==='homepage_my_requests')return {ok:true,email:OWNER_FIXTURE_EMAIL,is_admin:false,requests:[{id:'owner-ui-fixture',display_name:'검증 전용 홈페이지 · 격리 데이터',mode:'subscribe',audience:'business',plan:state.plan,contract:'monthly',monthly_estimate:({S1:9900,S2:19900,S3:29900,S4:49900})[state.plan],status:'provisioned',site_slug:OWNER_FIXTURE_SLUG,published:false,headline:'검증 전용 제목',intro:'실제 고객 자료가 아닌 브라우저 내부 시험용 내용입니다.',phone:'',address:'',hours:'',links:[]}]};
  if(body.p_slug!==OWNER_FIXTURE_SLUG)return {ok:false,error:'forbidden'};
  if(name==='homepage_site_manage')return {ok:true,slug:OWNER_FIXTURE_SLUG,plan:state.plan,limits:{hero:true,gallery:6,board:state.plan!=='S1',schedule:state.plan!=='S1'},media:[],posts:[],events:[]};
  if(name==='homepage_design_read')return {ok:true,plan:state.plan,audience:'business',design:structuredClone(state.design),revision:state.revision,can_restore:state.previous!==null};

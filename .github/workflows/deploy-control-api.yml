@@ -722,6 +722,10 @@ jobs:
             node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64url'))" | npx --yes wrangler@${WRANGLER_VERSION} secret put MOKPO_MISSION_PII_KEY --config wrangler.api.staging.runtime.toml >/dev/null
             echo 'Generated an isolated staging Mokpo mission PII key (staging only).' >> "$GITHUB_STEP_SUMMARY"
           fi
+          if ! printf '%s' "$names" | grep -Fq 'USER_AI_CREDENTIAL_ENCRYPTION_KEY'; then
+            node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64url'))" | npx --yes wrangler@${WRANGLER_VERSION} secret put USER_AI_CREDENTIAL_ENCRYPTION_KEY --config wrangler.api.staging.runtime.toml >/dev/null
+            echo 'Generated an isolated staging personal AI vault key (staging only).' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Verify Personal Finance Control service binding in staging
         shell: bash
         run: |
@@ -920,6 +924,12 @@ jobs:
           if ! printf '%s' "$mf_names" | grep -Fq 'MOKPO_MISSION_PII_KEY'; then
             node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64url'))" | npx --yes wrangler@${WRANGLER_VERSION} secret put MOKPO_MISSION_PII_KEY --config wrangler.api.toml >/dev/null
             echo 'Generated a persistent, isolated Mokpo mission policy council PII encryption key in Cloudflare Worker secrets.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # USER_AI_CREDENTIAL_ENCRYPTION_KEY (개인 AI 금고) must never be replaced: a new key makes every
+          # stored personal AI credential undecryptable. Same authoritative-listing rule as above.
+          if ! printf '%s' "$mf_names" | grep -Fq 'USER_AI_CREDENTIAL_ENCRYPTION_KEY'; then
+            node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64url'))" | npx --yes wrangler@${WRANGLER_VERSION} secret put USER_AI_CREDENTIAL_ENCRYPTION_KEY --config wrangler.api.toml >/dev/null
+            echo 'Generated a persistent personal AI credential vault key in Cloudflare Worker secrets.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Provision SeonamMedi hourly crawl dispatch token
         shell: bash

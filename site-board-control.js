@@ -38,6 +38,15 @@ export function churchVisitorPost(post){
   }
   return {...post,body:'',locked:true};
 }
+// Member-only categories (교회 등록회원·사역자 only): invisible to everyone else, titles included.
+const CHURCH_MEMBER_CATEGORIES=Object.freeze(['prayer']);
+export function churchMemberOnlyCategory(siteId,categoryId){
+  return siteId==='ekodichurch'&&CHURCH_MEMBER_CATEGORIES.includes(safeCategoryId(categoryId));
+}
+// True when this reader may see this post at all (lists, search, detail, comments, attachments).
+export function churchCanSeePost(who,post){
+  return !CHURCH_MEMBER_CATEGORIES.includes(post?.categoryId)||who?.boardMember===true;
+}
 // GET routes a visitor may open on the Church board; everything else needs a sign-in.
 const CHURCH_VISITOR_GET_ROUTES=Object.freeze(['/','/api/posts','/api/health','/api/config','/api/categories']);
 // The only mutation a signed-in non-member may make is asking to become a member.
@@ -49,7 +58,10 @@ const MISSION_OFFICIAL_CATEGORIES=Object.freeze(['mission-notice','mission-sched
 //   member  : active board membership ("선교회 등록회원") -> may also write
 //   manager : owner/admin/moderator -> official notices/schedules, member approvals
 export const SITE_ACCESS_TIERS=Object.freeze({
-  ekodimission:Object.freeze({readRequiresLogin:true,writeRequiresMember:true,memberApplications:true}),
+  // Owner decision 2026-12-01: any logged-in account may write board posts, comments and
+  // Saturday replies; recurring Saturday attendance stays with registered members.
+  ekodimission:Object.freeze({readRequiresLogin:true,writeRequiresMember:true,memberApplications:true,
+    accountWrites:Object.freeze(['post','comment','saturday-reply'])}),
 });
 export const siteAccessPolicy=siteId=>SITE_ACCESS_TIERS[siteId]||null;
 export function accessTier(who){
@@ -386,7 +398,8 @@ async function listPosts(env,instance,categoryId=''){
   // An official category from another tenant must never fall back to that
   // board's unrelated public posts, even after this board acquires news.
   if(ALL_OFFICIAL_CATEGORY_IDS.has(categoryId)&&!isPublicOfficialCategory(instance,categoryId))return [];
-  const selected=isPublicOfficialCategory(instance,categoryId)?categoryId:'';
+  // Callers gate member-only categories (prayer) before asking for them.
+  const selected=isPublicOfficialCategory(instance,categoryId)||churchMemberOnlyCategory(instance.site_id,categoryId)?categoryId:'';
   const rows=selected
     ?await env.DB.prepare(`SELECT p.id,p.title,p.body,p.created_at,p.updated_at,pc.category_id
       FROM ekodi_board_posts p JOIN ekodi_board_post_categories pc
@@ -890,12 +903,25 @@ function tierDenied(instance,who,kind,{html=false,route=null}={}){
   response.headers.set('cache-control','no-store');
   return response;
 }
+// Which write a request performs, so a site can open some writes to every logged-in account.
+export function writeAction(method,sub){
+  if(!isMutation(method))return '';
+  if(sub==='/api/posts'&&method==='POST')return 'post';
+  if(/^\/api\/posts\/\d+$/.test(sub)&&['PATCH','DELETE'].includes(method))return 'post';
+  if(/^\/api\/posts\/\d+\/comments$/.test(sub)&&method==='POST')return 'comment';
+  if(sub==='/api/saturday'&&method==='POST')return 'saturday-reply';
+  if(sub==='/api/saturday/participation')return 'participation';
+  return 'other';
+}
+const accountMayWrite=(policy,action)=>Boolean(action&&policy?.accountWrites?.includes(action));
 // Returns a denial Response when the site's tier policy forbids this request, otherwise null.
 export function tierGate(instance,who,method,options={}){
   const policy=siteAccessPolicy(instance?.site_id);
   if(!policy)return null;
   if(policy.readRequiresLogin&&!who.authenticated)return tierDenied(instance,who,'read',options);
-  if(policy.writeRequiresMember&&isMutation(method)&&!(who.boardMember||who.manage))return tierDenied(instance,who,'write',options);
+  if(policy.writeRequiresMember&&isMutation(method)&&!(who.boardMember||who.manage)){
+    if(!(who.authenticated&&accountMayWrite(policy,writeAction(method,options.sub||''))))return tierDenied(instance,who,'write',options);
+  }
   return null;
 }
 // Membership requests for tier-policy sites. Same table, paths and response shapes as the
@@ -984,7 +1010,7 @@ export async function handleSiteBoardRequest(request,env){
   if(route.siteId==='ekodimission'&&sub==='/api/saturday'){
     // The meeting itself (date, time, place) stays public: Friday notifications and the
     // Church home read it anonymously. Names, replies and counts are for logged-in accounts.
-    if(isMutation(method)){const gate=tierGate(instance,who,method);if(gate)return gate;}
+    if(isMutation(method)){const gate=tierGate(instance,who,method,{sub});if(gate)return gate;}
     const response=await missionSaturdayBoard(request,env,instance,who,method);
     if(siteAccessPolicy(instance.site_id)?.readRequiresLogin&&!who.authenticated&&response.status===200){
       const data=await response.clone().json().catch(()=>null);
@@ -994,7 +1020,7 @@ export async function handleSiteBoardRequest(request,env){
     return response;
   }
   if(route.siteId==='ekodimission'&&sub==='/api/saturday/participation'){
-    const gate=tierGate(instance,who,method);
+    const gate=tierGate(instance,who,method,{sub});
     if(gate)return gate;
     return missionSaturdayParticipation(request,env,instance,who,method);
   }
@@ -1017,7 +1043,10 @@ export async function handleSiteBoardRequest(request,env){
     if(policy){
       payload.tier=accessTier(who);
       payload.boardMember=Boolean(who.boardMember||who.manage);
-      payload.permissions={read:!policy.readRequiresLogin||who.authenticated,write:!policy.writeRequiresMember||Boolean(who.boardMember||who.manage),manage:who.manage};
+      const member=Boolean(who.boardMember||who.manage);
+      const can=action=>!policy.writeRequiresMember||member||(who.authenticated&&accountMayWrite(policy,action));
+      payload.permissions={read:!policy.readRequiresLogin||who.authenticated,write:can('post'),comment:can('comment'),
+        saturdayReply:can('saturday-reply'),participation:can('participation'),manage:who.manage};
       if(policy.memberApplications&&who.authenticated){
         const row=who.boardMember||who.manage?null:await env.DB.prepare('SELECT status,display_name,updated_at FROM ekodi_board_member_requests WHERE board_id=? AND person_id=? LIMIT 1')
           .bind(instance.board_id,who.personId).first().catch(()=>null);
@@ -1087,7 +1116,7 @@ export async function handleSiteBoardRequest(request,env){
     return membershipRequests(request,env,instance,who,method,sub);
   }
   if(!MEMBER_GATE_PUBLIC_PATHS.has(sub)&&!sub.startsWith('/api/memberships')&&!sub.startsWith('/api/lifecycle')){
-    const gate=tierGate(instance,who,method,{html:method==='GET'&&(sub==='/'||/^\/post\/\d+$/.test(sub)),route});
+    const gate=tierGate(instance,who,method,{sub,html:method==='GET'&&(sub==='/'||/^\/post\/\d+$/.test(sub)),route});
     if(gate)return gate;
   }
 
@@ -1099,6 +1128,17 @@ export async function handleSiteBoardRequest(request,env){
       if(!CHURCH_VISITOR_FULL_CATEGORIES.includes(tagged?.category_id)){
         if(sub.startsWith('/post/'))return loginRequiredPage(route);
         return boardJson(instance,{error:'login_required',tier:'visitor'},401);
+      }
+    }
+    // A member-only post does not exist for anyone else: 404, never a hint that it is there.
+    if(method==='GET'&&!who.boardMember){
+      const id=Number(sub.match(/^\/(?:api\/posts|post)\/(\d+)(?:\/(?:comments|attachments))?$/)?.[1]||0);
+      if(id){
+        const tagged=await env.DB.prepare('SELECT category_id FROM ekodi_board_post_categories WHERE board_id=? AND post_id=? LIMIT 1').bind(instance.board_id,id).first();
+        if(CHURCH_MEMBER_CATEGORIES.includes(tagged?.category_id)){
+          if(sub.startsWith('/post/'))return new Response('Not Found',{status:404,headers:{'cache-control':'no-store'}});
+          return boardJson(instance,{error:'not_found'},404);
+        }
       }
     }
     // Writing is for registered church members (managers included); others may only ask to join.
@@ -1215,8 +1255,8 @@ export async function handleSiteBoardRequest(request,env){
   }
   if(method==='GET'&&sub==='/'){
     const categoryId=safeCategoryId(new URL(request.url).searchParams.get('category'));
-    const selected=isPublicOfficialCategory(instance,categoryId)?categoryId:'';
-    const posts=await listPosts(env,instance,selected);
+    const selected=isPublicOfficialCategory(instance,categoryId)||(churchMemberOnlyCategory(route.siteId,categoryId)&&who.boardMember)?categoryId:'';
+    const posts=(await listPosts(env,instance,selected)).filter(post=>route.siteId!=='ekodichurch'||churchCanSeePost(who,post));
     return page(route,route.siteId==='ekodichurch'&&!who.authenticated?posts.map(churchVisitorPost):posts,selected);
   }
   const postPageMatch=sub.match(/^\/post\/(\d+)$/);
@@ -1224,10 +1264,17 @@ export async function handleSiteBoardRequest(request,env){
   if(method==='GET'&&sub==='/api/health')return boardJson(instance,{ok:true,boardId:instance.board_id,siteId:instance.site_id,aiIndependent:true,independent:true});
   if(method==='GET'&&sub==='/api/posts'){
     const categoryId=safeCategoryId(new URL(request.url).searchParams.get('category'));
-    const selected=isPublicOfficialCategory(instance,categoryId)?categoryId:'';
-    let items=await listPosts(env,instance,selected);
+    // A member-only category filter is honoured only for members; others get an empty, scoped list.
+    if(churchMemberOnlyCategory(route.siteId,categoryId)&&!who.boardMember){
+      const response=boardJson(instance,{boardId:instance.board_id,categoryId,items:[],access:churchAccessTier(who)});
+      response.headers.set('cache-control','private, no-store');
+      return response;
+    }
+    const selected=isPublicOfficialCategory(instance,categoryId)||churchMemberOnlyCategory(route.siteId,categoryId)?categoryId:'';
+    let items=(await listPosts(env,instance,selected)).filter(post=>route.siteId!=='ekodichurch'||churchCanSeePost(who,post));
     const visitor=route.siteId==='ekodichurch'&&!who.authenticated;
-    if(route.siteId==='ekodichurch'&&who.authenticated){
+    const tiered=Boolean(siteAccessPolicy(instance.site_id));
+    if((route.siteId==='ekodichurch'||tiered)&&who.authenticated){
       // Lets a member see edit/delete on their own posts without exposing any author identity.
       const mine=await env.DB.prepare("SELECT id FROM ekodi_board_posts WHERE board_id=? AND author_person_id=? AND status='published'").bind(instance.board_id,who.personId).all();
       const own=new Set((mine.results||[]).map(r=>Number(r.id)));
@@ -1236,12 +1283,18 @@ export async function handleSiteBoardRequest(request,env){
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
     // Signed-in readers receive bodies, so their copy must never be shared by a cache.
     if(route.siteId==='ekodichurch')response.headers.set('cache-control',visitor?'no-store':'private, no-store');
+    if(tiered)response.headers.set('cache-control','private, no-store');
     return response;
   }
   const apiPost=sub.match(/^\/api\/posts\/(\d+)$/);
   if(method==='GET'&&apiPost){
     const post=await readPost(env,instance,Number(apiPost[1]));
-    return post?boardJson(instance,post):boardJson(instance,{error:'not_found'},404);
+    if(!post)return boardJson(instance,{error:'not_found'},404);
+    if(!siteAccessPolicy(instance.site_id))return boardJson(instance,post);
+    const author=await env.DB.prepare("SELECT author_person_id FROM ekodi_board_posts WHERE board_id=? AND id=? LIMIT 1").bind(instance.board_id,post.id).first();
+    const response=boardJson(instance,{...post,own:who.authenticated&&clean(author?.author_person_id,160)===who.personId});
+    response.headers.set('cache-control','private, no-store');
+    return response;
   }
 
   if(method==='POST'&&sub==='/api/posts'){
@@ -1257,7 +1310,7 @@ export async function handleSiteBoardRequest(request,env){
       .bind(instance.board_id,who.personId,who.email,title,textBody,stamp,stamp).run();
     const id=Number(result?.meta?.last_row_id||0);
     if(categoryId){
-      const official=isPublicOfficialCategory(instance,categoryId);
+      const official=isPublicOfficialCategory(instance,categoryId)||churchMemberOnlyCategory(route.siteId,categoryId);
       const category=official||await env.DB.prepare("SELECT category_id FROM ekodi_board_categories WHERE board_id=? AND category_id=? AND status='active' LIMIT 1").bind(instance.board_id,categoryId).first();
       if(category)await env.DB.prepare('INSERT OR IGNORE INTO ekodi_board_post_categories(board_id,post_id,category_id) VALUES (?,?,?)').bind(instance.board_id,id,categoryId).run();
     }
@@ -1294,7 +1347,7 @@ export async function handleSiteBoardRequest(request,env){
       await env.DB.prepare('DELETE FROM ekodi_board_post_categories WHERE board_id=? AND post_id=?').bind(instance.board_id,id).run();
       const categoryId=safeCategoryId(body.categoryId);
       if(categoryId){
-        const category=isPublicOfficialCategory(instance,categoryId)||await env.DB.prepare("SELECT category_id FROM ekodi_board_categories WHERE board_id=? AND category_id=? AND status='active' LIMIT 1").bind(instance.board_id,categoryId).first();
+        const category=isPublicOfficialCategory(instance,categoryId)||churchMemberOnlyCategory(route.siteId,categoryId)||await env.DB.prepare("SELECT category_id FROM ekodi_board_categories WHERE board_id=? AND category_id=? AND status='active' LIMIT 1").bind(instance.board_id,categoryId).first();
         if(category)await env.DB.prepare('INSERT OR IGNORE INTO ekodi_board_post_categories(board_id,post_id,category_id) VALUES (?,?,?)').bind(instance.board_id,id,categoryId).run();
       }
     }
@@ -1330,7 +1383,7 @@ export async function handleSiteBoardRequest(request,env){
         (SELECT pc.category_id FROM ekodi_board_post_categories pc WHERE pc.board_id=p.board_id AND pc.post_id=p.id ORDER BY pc.category_id LIMIT 1) AS category_id
       FROM ekodi_board_posts p WHERE p.board_id=? AND p.status='published' AND (p.title LIKE ? OR p.body LIKE ?)
       ORDER BY p.created_at DESC,p.id DESC LIMIT 50`).bind(instance.board_id,like,like).all();
-    return boardJson(instance,{query:q,items:(rows.results||[]).map(publicPost)});
+    return boardJson(instance,{query:q,items:(rows.results||[]).map(publicPost).filter(post=>route.siteId!=='ekodichurch'||churchCanSeePost(who,post))});
   }
   if(method==='GET'&&sub==='/api/categories'){
     const rows=await env.DB.prepare("SELECT category_id,name,sort_order,created_at,updated_at FROM ekodi_board_categories WHERE board_id=? AND status='active' ORDER BY sort_order,name").bind(instance.board_id).all();
