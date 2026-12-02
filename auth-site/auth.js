@@ -1,5 +1,6 @@
 import { lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { ensureMemberConsent } from './member-consent.js?v=20261203-member-consent-1';
 import { identityLabel, renderLinkButtons, policyBox, MERGE_POLICY_VERSION } from './federated-login.js?v=20261107-login-lock-1';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -49,6 +50,7 @@ const marketing=site==='marketing';
 const reviewMode=marketing&&params.get('review')==='1';
 const explicitPro=marketing&&(params.get('plan')==='pro'||params.get('intent')==='pro');
 const manageMode=params.get('manage')==='1';
+const consentForce=params.get('consent')==='1';
 const interactiveMode=reviewMode||explicitPro||manageMode;
 function isMarketingReturnOrigin(origin){
   if(config.origins.includes(origin))return true;
@@ -375,6 +377,11 @@ async function renderInteractiveAccess(s,workspaces){
 
 async function renderAccess(s){
   if(routing&&!interactiveMode)return;
+  // MEMBER-CONSENT-001: one terms/optional-profile agreement per EKODI ID before any handoff.
+  if(!manageMode&&!reviewMode){
+    const consent=await ensureMemberConsent(s,{force:consentForce});
+    if(consent==='declined'){try{await sb.auth.signOut({scope:'local'})}catch(error){console.warn('consent decline signout',error)}location.assign(returnTo);return;}
+  }
   // Public citizen writing needs a verified Google session, not workspace membership.
   // Handoff directly to the allowlisted SeonamMedi board before workspace queries.
   if(site==='seonammedi'){

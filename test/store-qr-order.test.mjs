@@ -143,6 +143,18 @@ test('order page opts out of forced dark mode with its own readable dark theme',
   assert.match(html, /<html lang="ko" data-store-order="pizzamaru">/);
   const css = await storeQrOrderCss().text();
   assert.match(css, /@media\(prefers-color-scheme:dark\)\{html\[data-store-order\]/);
-  for (const sel of ['.qo-item h3', '.qo-deposit dd', '.qo-cart summary', '.qo-qty output']) assert.ok(css.includes(`html[data-store-order] ${sel}`), `dark colour for ${sel}`);
+  for (const sel of ['.qo-item h3', '.qo-deposit dd', '.qo-summary', '.qo-qty output']) assert.ok(css.includes(`html[data-store-order] ${sel}`), `dark colour for ${sel}`);
   assert.match(css, /\.qo-item h3\{[^}]*color:#1c2421/);
+});
+
+test('responsive layout: wrapped tabs, order summary after the menu, mobile bar, desktop side column', async () => {
+  const html = await (await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order'), env, 'pizzamaru', fetchWith([row(1), row(2, { category: '음료' })]))).text();
+  const layout = html.indexOf('class="qo-layout"'), tabs = html.indexOf('role="tablist"'), summary = html.indexOf('id="qo-summary"'), deposit = html.indexOf('class="qo-deposit"');
+  assert.ok(layout < tabs && tabs < summary && summary < deposit, 'tabs → menu → order summary → deposit');
+  assert.match(html, /class="qo-bar" href="#qo-summary"/);
+  const css = await storeQrOrderCss().text();
+  assert.match(css, /\.qo-nav\{display:flex;flex-wrap:wrap/);
+  assert.doesNotMatch(css, /\.qo-nav\{[^}]*overflow-x:auto/);
+  assert.match(css, /@media\(min-width:900px\)\{\.qo-layout\{display:grid;grid-template-columns:minmax\(0,1fr\) 340px/);
+  assert.match(css, /@media\(min-width:900px\)\{[^@]*\.qo-bar\{display:none\}/);
 });
