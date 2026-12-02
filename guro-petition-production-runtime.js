@@ -4,6 +4,7 @@
 import {routeGuroPetitionOnline} from './guro-petition-online-route.js';
 import {residentPetitionPolicyReady} from './guro-petition-online-form.js';
 import {createResidentPetitionDurableStore} from './resident-petition-durable-store.js';
+import {guroRetentionPolicyReady} from './guro-petition-retention.js';
 import {principalFromSupabaseRequest} from './ekodi-principal.js';
 const scopePath=/^\/guro(?:\/|$)/;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,7 +21,7 @@ export async function routeGuroPetitionProduction(request,env={},opts={}){
  if(url.hostname!=='ekodi.kr'||!scopePath.test(url.pathname)||env.DATA_MODE!=='production'||env.DATA_ENABLED!=='true'||env.GURO_PETITION_ENABLED!=='true')return null;
  try{
   const policy=JSON.parse(env.GURO_PETITION_POLICY||'null'),db=env.GURO_PETITION_DB;
-  if(!residentPetitionPolicyReady(policy)||!uuid.test(policy.workspaceId)||policy.tenantSlug!=='guro'||!db?.prepare||!db?.batch||env.SUPABASE_URL!=='https://renzehysxirjilvdxacv.supabase.co'||!env.SUPABASE_PUBLISHABLE_KEY)return unavailable();
+  if(env.GURO_PETITION_RETENTION_ENABLED!=='true'||!guroRetentionPolicyReady(policy)||!residentPetitionPolicyReady(policy)||!uuid.test(policy.workspaceId)||policy.tenantSlug!=='guro'||!db?.prepare||!db?.batch||env.SUPABASE_URL!=='https://renzehysxirjilvdxacv.supabase.co'||!env.SUPABASE_PUBLISHABLE_KEY)return unavailable();
   const aesBytes=rawKey(env.GURO_PETITION_KEY),rateBytes=rawKey(env.GURO_PETITION_RATE_KEY);
   if(hex(aesBytes)===hex(rateBytes))return unavailable();
   const key=await crypto.subtle.importKey('raw',aesBytes,{name:'AES-GCM'},false,['encrypt','decrypt']);
