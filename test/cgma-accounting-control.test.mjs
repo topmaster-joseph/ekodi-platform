@@ -176,13 +176,17 @@ test('member page route and wiring', async () => {
   assert.ok(at > 0 && at < handler.indexOf('await ensureSchema(env.DB)'), 'accounting route is dispatched before generic storage admin auth');
 });
 
-test('import requires a sheet link and never stores it', async () => {
+test('import requires a sheet link, keeps it only as the manager source link', async () => {
   const h = harness('manager');
   assert.equal((await h.call('POST', '/import', { year:'2026' })).status, 400);
   assert.equal((await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET })).status, 201);
   assert.match(h.fetched[0], /gviz\/tq\?tqx=out:csv&headers=0&sheet=/);
   const dump = JSON.stringify(h.db.sqlite.prepare('SELECT * FROM cgma_acc_audit').all());
-  assert.doesNotMatch(dump, /TESTSHEET/);
+  assert.doesNotMatch(dump, /TESTSHEET/, 'link is not copied into the audit log');
+  const manager = (await h.call('GET')).body;
+  assert.equal(manager.sourceUrl, SHEET, 'imported sheet becomes the source link');
+  h.as('member');
+  assert.equal((await h.call('GET')).body.sourceUrl, '', 'members do not see it unless enabled');
   const source = readFileSync(new URL('../cgma-accounting-control.js', import.meta.url), 'utf8') + readFileSync(new URL('../cgma-accounting-core.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /spreadsheets\/d\/[A-Za-z0-9_-]{20,}/, 'no real sheet id in public source');
 });
@@ -193,4 +197,38 @@ test('member accounting page is routed before the CGMA publication guard', () =>
   const route = router.indexOf('isCgmaAccountingMemberPath(incomingUrl.pathname)');
   assert.ok(route > 0 && route < router.indexOf('const publicationGuard=await sitePublicationGuard(request,env)'));
   assert.match(entry, /legacyPlatformRouter\.fetch\(request,env,ctx\)/);
+});
+
+test('source link settings: managers only, https google links, optional member visibility', async () => {
+  const h = harness('manager');
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'http://evil.example/x' })).status, 400);
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'javascript:alert(1)' })).status, 400);
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET, sourceVisibleToMembers:true })).status, 200);
+  assert.equal((await h.call('GET')).body.settings.sourceVisibleToMembers, true);
+  h.as('member');
+  assert.equal((await h.call('GET')).body.sourceUrl, SHEET);
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'' })).status, 403);
+  h.as('manager');
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'', sourceVisibleToMembers:false })).status, 200);
+  assert.equal((await h.call('GET')).body.sourceUrl, '');
+});
+
+test('imported expenses with a category outside the budget can still be edited', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  h.db.sqlite.prepare("UPDATE cgma_acc_entries SET category='기타' WHERE description='다과'").run();
+  const entry = (await h.call('GET')).body.entries.find(e => e.description === '다과');
+  const kept = await h.call('PUT', `/entries/${entry.id}`, { date:entry.date, kind:'지출', category:'기타', description:'다과(복사비)', amount:6000, version:entry.version });
+  assert.equal(kept.status, 200, kept.body.error);
+  const moved = (await h.call('GET')).body.entries.find(e => e.id === entry.id);
+  assert.equal(moved.amount, -6000);
+  assert.equal((await h.call('PUT', `/entries/${entry.id}`, { date:entry.date, kind:'지출', category:'새로운이름', description:'x', amount:1, version:moved.version })).status, 400, 'new unknown names still rejected');
+  assert.equal((await h.call('PUT', `/entries/${entry.id}`, { date:entry.date, kind:'지출', category:'회의비', description:'다과', amount:6000, version:moved.version })).status, 200);
+});
+
+test('UI never depends on blocked browser dialogs', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(ui, /\b(prompt|confirm|alert)\(/);
+  assert.match(ui, /data-budget-form/);
+  assert.match(ui, /cgmaAccSettingsForm/);
 });
