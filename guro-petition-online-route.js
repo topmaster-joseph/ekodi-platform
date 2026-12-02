@@ -17,7 +17,7 @@ export async function routeGuroPetitionOnline(request,{resolvePolicy,store,rateL
  let policy;try{policy=await resolvePolicy('guro');if(!residentPetitionPolicyReady(policy)||await store.health({workspaceId:policy.workspaceId,petitionId:policy.petitionId})!==true)return reply(503,'온라인 접수 준비 중입니다.')}catch{return reply(503,'온라인 접수 준비 중입니다.')}
  const verified=async(req,scope)=>{const principal=await authorize(req,scope);return principal?.allowed===true&&typeof principal.actorId==='string'&&principal.actorId.trim()?principal:null};
  const permit=async(req,scope)=>Boolean(await verified(req,scope));
- const deps={policy,store,rateLimit,authorize:permit,audit,now};
+ const deps={policy,store,rateLimit,authorize:permit,audit,now,principalFor};
  if(path==='/guro/my'||path==='/guro/invite')return renderGuroIdentityPage(request);
  if(path.startsWith('/guro/api/admin-invite')||path.startsWith('/guro/api/my'))return handleResidentPetitionIdentity(request,{...deps,principalFor,authority});
  if(path==='/guro'||path==='/guro/')return renderGuroPetitionOnline(request,policy);
