@@ -1,4 +1,4 @@
-import {PROPOSAL_DOMAINS,PROPOSAL_GOALS,createProposalDraft,selectedStages,reviewProposalDraft,draftToMarkdown,validImportedDraft,normalizeReferenceUrl,restoreImportedProposalDraft} from './core.js';
+import {PROPOSAL_DOMAINS,PROPOSAL_GOALS,createProposalDraft,selectedStages,reviewProposalDraft,draftToMarkdown,validImportedDraft,normalizeReferenceUrl,restoreImportedProposalDraft,PROPOSAL_SITE_PROFILES,proposalSiteProfile,createSiteProposalDraft,buildSiteProposalAiGuide,proposalSiteLaunchPath} from './core.js';
 import {analyzeProposalSources,makeGuidedProposalDraft,calculateProposalBudget,reviewProposalBudget,parseKrwAmount,proposalToPrintHtml,proposalToPresentationMd,proposalBudgetToCsv,proposalToMarkdownWithBudget} from './analysis.js';
 import {buildProposalDocx} from './docx.js';
 import {buildProposalBudgetXlsx} from './xlsx.js';
@@ -37,6 +37,23 @@ function make(tag,content,className){
 function addOption(select,entry){const option=document.createElement('option');option.value=entry.id;option.textContent=entry.name;select.append(option);}
 for(const row of PROPOSAL_DOMAINS)addOption(byId('domainInput'),row);
 for(const row of PROPOSAL_GOALS)addOption(byId('goalInput'),row);
+const siteProfileInput=byId('siteProfileInput');
+for(const profile of PROPOSAL_SITE_PROFILES)addOption(siteProfileInput,{id:profile.id,name:profile.name});
+siteProfileInput.value=proposalSiteProfile(new URLSearchParams(location.search).get('site')).id;
+function syncSiteProfile({updateFields=true}={}){
+  const profile=proposalSiteProfile(siteProfileInput.value);
+  byId('siteProfileNote').textContent=profile.help+' 사이트 구분은 작성 양식 선택용이며 로그인·권한·비공개 데이터 접근에 영향을 주지 않습니다.';
+  const siteLink=byId('siteLaunchLink');
+  siteLink.href=proposalSiteLaunchPath(profile.id);
+  siteLink.textContent='사이트별 제안서 시작 링크: '+siteLink.getAttribute('href');
+  if(updateFields){
+    byId('domainInput').value=profile.domain;
+    byId('goalInput').value=profile.goal;
+  }
+}
+siteProfileInput.addEventListener('change',()=>syncSiteProfile());
+syncSiteProfile();
+
 function renderSourceList(){
   const list=byId('sourceList');list.replaceChildren();
   for(const source of sources){
@@ -116,7 +133,7 @@ function snapshot(){
 }
 function draw(){
   byId('editor').hidden=false;
-  byId('projectMeta').textContent='분야: '+(PROPOSAL_DOMAINS.find(e=>e.id===project.domain)?.name||project.domain)+' · 목적: '+(PROPOSAL_GOALS.find(e=>e.id===project.goal)?.name||project.goal)+' · 브라우저 작업 초안';
+  byId('projectMeta').textContent='활용 유형: '+proposalSiteProfile(project.siteProfileHint).name+'(작성 힌트, 권한 아님) · 분야: '+(PROPOSAL_DOMAINS.find(e=>e.id===project.domain)?.name||project.domain)+' · 목적: '+(PROPOSAL_GOALS.find(e=>e.id===project.goal)?.name||project.goal)+' · 브라우저 작업 초안';
   for(const element of document.querySelectorAll('[data-decision]'))element.value=String(project.decisions?.[element.dataset.decision]||'');
   const zone=byId('sectionEditor');zone.replaceChildren();
   for(const section of project.sections){
@@ -157,7 +174,7 @@ byId('generateBtn').addEventListener('click',()=>{
     const firstSource=sources[0]?.name||'';
     const sourceTitle=firstSource.replace(/^https:\/\//,'').split('/').filter(Boolean).pop()?.replace(/\.(?:txt|md|csv|json|pdf|hwpx|docx|xlsx|pptx)$/i,'')||'참고자료 기반 제안서';
     const title=inputTitle||(!inputIdea&&firstSource?sourceTitle:'');
-    project=createProposalDraft({title,idea:inputIdea,domain:byId('domainInput').value,goal:byId('goalInput').value,sourceNames:sources.map(s=>s.name)});
+    project=createSiteProposalDraft({siteId:siteProfileInput.value,title,idea:inputIdea,domain:byId('domainInput').value,goal:byId('goalInput').value,sourceNames:sources.map(s=>s.name)});
     if(!inputTitle&&title)byId('titleInput').value=project.title;
     project.sources.forEach((row,index)=>{row.excerpt=sources[index]?.excerpt||'';row.readStatus=sources[index]?.kind||'unsupported';});
     draw();setBackupState(true);byId('editor').scrollIntoView({behavior:'smooth',block:'start'});
@@ -337,6 +354,13 @@ byId('exportXlsx').addEventListener('click',()=>{
  }catch(error){status('Excel 생성 실패: '+error.message);}
 });
 
+byId('exportAiBrief').addEventListener('click',()=>{
+  if(!snapshot())return status('먼저 제안서 구조를 만들어 주세요.');
+  const guide=buildSiteProposalAiGuide({siteId:project.siteProfileHint,draft:project});
+  download(basename()+'_AI작성지침.txt',guide,'text/plain;charset=utf-8');
+  status('비공개 원문·사용자 작성 내용·고객정보를 포함하지 않은 AI 작성 지침만 저장을 요청했습니다. AI 모델 호출·자동전송은 수행하지 않았습니다.');
+});
+
 byId('exportJson').addEventListener('click',()=>{
   if(!snapshot())return status('먼저 제안서 구조를 만들어 주세요.');
   download(basename()+'_프로젝트.json',JSON.stringify(project,null,2),'application/json;charset=utf-8');
@@ -352,6 +376,10 @@ byId('importInput').addEventListener('change',async event=>{
     const restored=restoreImportedProposalDraft(data);
     if(!confirmReplace())return;
     project=restored;
+    // Imported site hints are untrusted display hints, never membership or approval.
+    project.siteProfileHint=proposalSiteProfile(project.siteProfileHint).id;
+    siteProfileInput.value=project.siteProfileHint;
+    syncSiteProfile({updateFields:false});
     byId('titleInput').value=project.title||'';
     byId('ideaInput').value=project.idea||'';
     byId('domainInput').value=PROPOSAL_DOMAINS.some(item=>item.id===project.domain)?project.domain:'auto';

@@ -150,3 +150,91 @@ export function restoreImportedProposalDraft(data){
     }))
   };
 }
+
+/**
+ * Public, non-authoritative site presets for the shared Proposal Studio.
+ * A site selector or ?site= query changes a template ONLY. It must never
+ * grant workspace membership, read private site data, or attest legal identity.
+ */
+export const PROPOSAL_SITE_PROFILES=Object.freeze([
+  {id:'general',name:'공통 제안서',domain:'auto',goal:'proposal',
+    help:'사이트와 무관한 일반 문서 초안입니다.'},
+  {id:'ekodibiz',name:'에코디비즈',domain:'business',goal:'proposal',
+    help:'상품·고객 문제·납품 범위·수익성에 맞게 제안합니다.'},
+  {id:'edu',name:'에코디교육',domain:'education',goal:'proposal',
+    help:'학습대상·교육과정·현장실습·평가방법을 확인합니다.'},
+  {id:'cgma',name:'청계면상인회',domain:'public',goal:'funding',
+    help:'상권 문제·지역 협력·지원근거·성과지표를 점검합니다.'},
+  {id:'church',name:'에코디교회',domain:'mission',goal:'proposal',
+    help:'말씀·공동체·사역목적·참여자의 보호를 중심으로 정리합니다.'},
+  {id:'mission',name:'에코디선교회',domain:'mission',goal:'funding',
+    help:'선교목적·협력관계·사역성과·후원 투명성을 점검합니다.'},
+  {id:'seonammedi',name:'서남권 국립의대 소통센터',domain:'public',goal:'proposal',
+    help:'공공의료의 필요성·지역 의견·정책 근거를 구분합니다.'},
+  {id:'volunteer',name:'에코디봉사',domain:'nonprofit',goal:'funding',
+    help:'수혜대상·참여·안전·후원금 사용과 사회적 가치를 살핍니다.'},
+  {id:'mall',name:'에코디몰',domain:'business',goal:'proposal',
+    help:'상품 공급·고객 가치·운영 책임·실현가능성을 검토합니다.'}
+].map(profile=>Object.freeze(profile)));
+
+export function proposalSiteProfile(value='general'){
+  const key=String(value??'').trim().toLowerCase();
+  if(key.length>64)return PROPOSAL_SITE_PROFILES[0];
+  return PROPOSAL_SITE_PROFILES.find(profile=>profile.id===key)||PROPOSAL_SITE_PROFILES[0];
+}
+
+export function proposalSiteLaunchPath(siteId='general'){
+  const id=proposalSiteProfile(siteId).id;
+  return id==='general'?'/proposal/':'/proposal/?site='+encodeURIComponent(id);
+}
+
+/**
+ * Reuse the original domain-specific draft model. siteProfileHint is an
+ * unverified UI classification, NOT the effective tenant or data authority.
+ */
+export function createSiteProposalDraft({
+  siteId='general',title,idea='',domain,goal,sourceNames=[]
+}={}){
+  const profile=proposalSiteProfile(siteId);
+  const draft=createProposalDraft({
+    title,idea,domain:domain??profile.domain,goal:goal??profile.goal,sourceNames
+  });
+  draft.siteProfileHint=profile.id;
+  return draft;
+}
+
+/**
+ * An offline, shareable AI writing *instruction*, NOT an AI model request.
+ * Deliberately excludes all user-authored title/body, source excerpts/URLs,
+ * organization secrets and customer identifiers, even from imported drafts.
+ */
+export function buildSiteProposalAiGuide({siteId='general',draft}={}){
+  const profile=proposalSiteProfile(siteId);
+  const allowedDomain=PROPOSAL_DOMAINS.some(item=>item.id===draft?.domain)
+    ? draft.domain:profile.domain;
+  const allowedGoal=PROPOSAL_GOALS.some(item=>item.id===draft?.goal)
+    ? draft.goal:profile.goal;
+  const template=createProposalDraft({
+    title:'제안서 작성 지침',domain:allowedDomain,goal:allowedGoal
+  });
+  const sections=template.sections.map((part,index)=>
+    (index+1)+'. '+part.name+' — '+part.guide
+  ).join('\n');
+  return [
+    'EKODI Proposal Studio · 사이트별 AI 작성 지침 (사용자 검토용)',
+    '활용 유형: '+profile.name+' / '+(PROPOSAL_DOMAINS.find(x=>x.id===allowedDomain)?.name||'일반')+
+      ' / '+(PROPOSAL_GOALS.find(x=>x.id===allowedGoal)?.name||'일반 제안서'),
+    '',
+    '이 파일은 AI 서비스를 자동 호출하지 않았습니다. 실제 제안서나 승인된 견적이 아닙니다.',
+    '아래 목차에 따라 사용자 승인 자료와 사실 검증 출처에 근거해 초안을 구성하세요.',
+    '정보 부족, 미검증 자료, 추정 수치와 실제 수치를 반드시 구별하세요.',
+    '존재하지 않는 성과·고객 사례·요금·법률 근거·참고문헌·승인을 만들어내지 마세요.',
+    '성명, 연락처, 고객정보, 비공개 계약자료, 계정정보, 비밀번호와 개인식별 정보는',
+    '허가받지 않은 외부 AI·개인 계정으로 전송하지 마세요.',
+    '대외 발송, 계약 서명, 광고, 결제는 담당자의 별도 승인이 필요합니다.',
+    '',
+    '[작성 목차와 확인 질문]',sections,
+    '',
+    '작성 완료 후 실제 제안서 원문·예산·출처·담당자 승인 여부를 별도로 점검하세요.'
+  ].join('\n');
+}
