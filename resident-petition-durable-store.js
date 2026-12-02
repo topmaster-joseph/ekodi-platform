@@ -26,9 +26,10 @@ export function createResidentPetitionDurableStore({db,key,now=()=>new Date()}={
   },
   async submit(r){
    const p=payload(r),id=crypto.randomUUID(),encrypted=await seal(r,r.submissionId,p);
-   await stmt("INSERT INTO resident_petition_records(workspace_id,petition_id,submission_id,receipt_id,status,payload_cipher,payload_iv,received_at,expires_at) VALUES(?,?,?,?,'received_pending_review',?,?,?,?) ON CONFLICT(workspace_id,petition_id,submission_id) DO NOTHING",...scopeArgs(r),r.submissionId,id,encrypted.cipher,encrypted.iv,r.receivedAt,r.expiresAt).run();
+   await stmt("INSERT INTO resident_petition_records(workspace_id,petition_id,submission_id,receipt_id,status,payload_cipher,payload_iv,received_at,expires_at,owner_person_id) VALUES(?,?,?,?,'received_pending_review',?,?,?,?,?) ON CONFLICT(workspace_id,petition_id,submission_id) DO NOTHING",...scopeArgs(r),r.submissionId,id,encrypted.cipher,encrypted.iv,r.receivedAt,r.expiresAt,r.ownerPersonId||null).run();
    const row=await find(r,r.submissionId);
    if(!row||row.withdrawn_at||row.expires_at<=now().toISOString())throw Error('receipt_unavailable');
+   if((row.owner_person_id||null)!==(r.ownerPersonId||null))throw Error('submission_owner_conflict');
    if(JSON.stringify(await open(r,row))!==JSON.stringify(p))throw Error('submission_conflict');
    return {id:row.receipt_id};
   },
