@@ -1,6 +1,7 @@
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
+import { handleCgmaAccounting, CGMA_ACCOUNTING_PATH } from './cgma-accounting-control.js';
 
 const BASE = '/api/control/storage/google';
 const REDIRECT_URI = 'https://drive.ekodi.kr/api/control/storage/google/callback';
@@ -596,6 +597,13 @@ async function autoActivatePrimary(env,id){
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(BASE)) return null;
+  // 청계면상인회 수입·지출(예결산) — 정회원 열람 + 총무 수정, 원본은 에코디 DB(cgma_acc_*).
+  if (url.pathname.startsWith(`${BASE}${CGMA_ACCOUNTING_PATH}`)) {
+    return handleCgmaAccounting(request, env, {
+      base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
+      workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+    });
+  }
   const isCheonggyeRoute = url.pathname.startsWith(`${BASE}/cheonggye-members`);
   if (!isCheonggyeRoute) {
     if (!env.DB) return json({error:'Storage registry database unavailable',code:'STORAGE_DB_UNAVAILABLE'},503);

@@ -21,6 +21,7 @@ import { o2oHubPage } from './o2o-hub-page.js';
 import { isEkodibizAgencyPath, proxyEkodibizAgency, legacyAgencyAdminRedirect } from './ekodibiz-agency-route.js';
 import { isO2OIssuedLinkPath, o2oIssuedLinkResponse } from './o2o-issued-links.js';
 import { isPublicAccountingNoticePath, publicAccountingNoticePage } from './public-accounting-notice-page.js';
+import { isCgmaAccountingMemberPath, cgmaAccountingMemberPage } from './cgma-accounting-member-page.js';
 
 // Static Assets canonicalizes *.html URLs to extensionless paths.
 // Always request canonical asset paths internally so edge redirects never escape the Worker.
@@ -70,6 +71,9 @@ const WORKSPACE_ADMIN_ASSET_ALIASES = new Map([
   ['/cgma/admin/assets/cgma-motor-festival-admin.css','/cgma-motor-festival-admin.css'],
   ['/cgma/admin/assets/cgma-edoc-admin.js','/cgma-edoc-admin.js'],
   ['/cgma/admin/assets/cgma-edoc-admin.css','/cgma-edoc-admin.css'],
+  ['/cgma/admin/assets/cgma-accounting-ui.js','/cgma-accounting-ui.js'],
+  ['/cgma/admin/assets/cgma-accounting.css','/cgma-accounting.css'],
+  ['/cgma/admin/assets/cgma-accounting-member.js','/cgma-accounting-member.js'],
 ]);
 
 const ADMIN_HOSTS = new Set([
@@ -202,6 +206,9 @@ const ADMIN_ASSETS = new Set([
   '/marketing-funnel-admin.js',
   '/cgma-member-admin.css',
   '/cgma-member-admin.js',
+  '/cgma-accounting-ui.js',
+  '/cgma-accounting.css',
+  '/cgma-accounting-member.js',
   '/insurance-admin.css',
   '/insurance-admin.js',
   '/insurance-network-admin.css',
@@ -765,6 +772,9 @@ export default {
     if (host === PUBLIC_HOST) {
       if (['GET','HEAD'].includes(request.method) && isPublicAccountingNoticePath(url.pathname)) {
         return withHostSecurity(publicAccountingNoticePage(url.pathname), PUBLIC_CSP, 'public, max-age=120', 'public-accounting-notice');
+      }
+      if (['GET','HEAD'].includes(request.method) && isCgmaAccountingMemberPath(url.pathname)) {
+        return withHostSecurity(cgmaAccountingMemberPage(), PUBLIC_CSP, 'no-store', 'cgma-accounting-member');
       }
       // All agency routes belong to the EKODIBIZ service binding, not the apex static fallback.
       // Preserve its authentication and payment CSP; do not broaden the general service proxy.
