@@ -21,6 +21,7 @@ import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { routeVolunteer } from './volunteer-module.js';
 import { routeGuroPetitionStaging } from './guro-petition-staging.js';
 import { routeGuroPetitionProduction } from './guro-petition-production-runtime.js';
+import { runGuroPetitionRetention } from './guro-petition-retention.js';
 
 const EKODIMISSION_PREFIX='/ekodimission';
 const EKODIMISSION_PUBLIC_ROUTE='ekodimission-public';
@@ -776,5 +777,8 @@ export default{
       return appShell(request,env,workspaceRoute?.service?'space-workspace-service':'space-workspace',resolved.profile);
     }
     return withHeaders(env,await env.ASSETS.fetch(request),'space-asset');
+  },
+  async scheduled(controller,env){
+    if(controller.cron==='10 18 * * *')await runGuroPetitionRetention(env);
   }
 };
