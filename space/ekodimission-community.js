@@ -9,6 +9,7 @@
   const $=selector=>root.querySelector(selector);
   const status=$('[data-community-status]'),login=$('[data-community-login]'),write=$('[data-community-write]');
   const listWrap=root.querySelector('.community-list-wrap');
+  const profile=$('[data-community-profile]'),profileForm=$('[data-community-profile-form]'),profileStatus=$('[data-community-profile-status]');
   const form=$('[data-community-form]'),cancel=$('[data-community-cancel]'),list=$('[data-community-list]'),detail=$('[data-community-detail]');
   const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
   const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -33,7 +34,7 @@
   function showLogin(){
     const link=root.querySelector('[data-community-login-link]');
     if(link)link.href=window.EKODIMissionAuth?.loginUrl||('/auth/?site=mission&return_to='+encodeURIComponent(location.href));
-    login.hidden=false;write.hidden=true;detail.hidden=true;listWrap.hidden=true;list.replaceChildren();
+    login.hidden=false;write.hidden=true;detail.hidden=true;listWrap.hidden=true;profile.hidden=true;list.replaceChildren();
     status.textContent='';
   }
   function renderList(items){
@@ -42,7 +43,8 @@
     for(const post of items){
       const row=make('li','community-item');
       const open=make('button','community-open');open.type='button';
-      open.append(make('strong','',post.title),make('span','',(String(post.body||'').replace(/\s+/g,' ').slice(0,90))),make('time','',day(post.createdAt)));
+      const meta=make('small','community-meta');meta.append(make('b','',post.authorName||'회원'),make('time','',day(post.createdAt)));
+      open.append(make('strong','',post.title),make('span','',(String(post.body||'').replace(/\s+/g,' ').slice(0,90))),meta);
       open.addEventListener('click',()=>{void openPost(post.id)});
       row.append(open);
       if(post.own)row.append(make('span','community-mine','내 글'));
@@ -55,7 +57,7 @@
     try{
       const data=await call('/posts');
       if(current!==generation)return;
-      login.hidden=true;write.hidden=false;listWrap.hidden=false;
+      login.hidden=true;write.hidden=false;listWrap.hidden=false;profile.hidden=false;void loadProfile();
       const items=(Array.isArray(data.items)?data.items:[]).filter(post=>!OFFICIAL.has(post.categoryId)&&Number.isSafeInteger(post.id));
       renderList(items);
       status.textContent=items.length?'글 '+items.length+'개':'';
@@ -74,7 +76,8 @@
       const post=await call('/posts/'+id);
       detail.replaceChildren();
       const head=make('div','community-detail-head');
-      head.append(make('h2','',post.title),make('time','',day(post.createdAt)));
+      const meta=make('p','community-meta');meta.append(make('b','',post.authorName||'회원'),make('time','',day(post.createdAt)));
+      head.append(make('h2','',post.title),meta);
       const close=make('button','button secondary','목록으로');close.type='button';
       close.addEventListener('click',()=>{detail.hidden=true;openId=0;history.replaceState(null,'','/ekodimission/community');});
       detail.append(head,make('div','community-body',post.body));
@@ -99,7 +102,8 @@
       comments.append(make('h3','','댓글 '+(post.comments?.length||0)));
       const ul=make('ul','');
       for(const comment of post.comments||[]){
-        const li=make('li','');li.append(make('p','',comment.body),make('time','',day(comment.createdAt)));ul.append(li);
+        const li=make('li','');const meta=make('small','community-meta');meta.append(make('b','',comment.authorName||'회원'),make('time','',day(comment.createdAt)));
+        li.append(meta,make('p','',comment.body));ul.append(li);
       }
       if(!(post.comments||[]).length)ul.append(make('li','community-empty','첫 댓글을 남겨 주세요.'));
       const commentForm=make('form','community-comment-form');
@@ -123,6 +127,26 @@
       detail.replaceChildren(make('p','community-hint',error.status===404?'지워졌거나 없는 글입니다.':'글을 불러오지 못했습니다.'));
     }
   }
+  async function loadProfile(){
+    try{
+      const data=await call('/profile');
+      profileForm.elements.displayName.value=data.displayName||'';
+      if(!data.displayName)profileStatus.textContent='표시 이름을 정하지 않으면 「회원」으로 보입니다.';
+    }catch{profileStatus.textContent='';}
+  }
+  profileForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!profileForm.reportValidity())return;
+    const button=profileForm.querySelector('[type=submit]');button.disabled=true;
+    try{
+      const data=await call('/profile',{method:'PUT',body:JSON.stringify({displayName:profileForm.elements.displayName.value.trim()})});
+      profileForm.elements.displayName.value=data.displayName;
+      profileStatus.textContent='표시 이름을 저장했습니다. 지금까지 쓴 글과 댓글에도 이 이름이 보입니다.';
+      await load();if(openId)await openPost(openId);
+    }catch(error){
+      profileStatus.textContent=error.message==='invalid_display_name'?'2~20자로 적어 주세요. 이메일·전화번호는 쓸 수 없습니다.':failure(error,'저장하지 못했습니다.');
+    }finally{button.disabled=false;}
+  });
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(!form.reportValidity())return;

@@ -192,6 +192,13 @@ async function ensureSchema(env){
       updated_at TEXT NOT NULL,
       PRIMARY KEY(board_id,person_id)
     )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_display_names (
+      board_id TEXT NOT NULL,
+      person_id TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY(board_id,person_id)
+    )`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_member_requests (
       board_id TEXT NOT NULL,
       person_id TEXT NOT NULL,
@@ -924,6 +931,50 @@ export function tierGate(instance,who,method,options={}){
   }
   return null;
 }
+// Board display names (게시판 표시 이름) for tier-policy sites. Authors are shown by the name they
+// chose for this board, else the name from their membership request, else '회원'. Never an email.
+const AUTHOR_FALLBACK='회원';
+export function validDisplayName(value){
+  const name=clean(value,20);
+  if(name.length<2)return '';
+  if(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(name)||/\d{3,4}[\s-]?\d{4}/.test(name))return '';
+  return name;
+}
+async function displayNameOf(env,instance,personId){
+  if(!personId)return '';
+  const row=await env.DB.prepare(`SELECT COALESCE(
+      (SELECT display_name FROM ekodi_board_display_names WHERE board_id=? AND person_id=?),
+      (SELECT display_name FROM ekodi_board_member_requests WHERE board_id=? AND person_id=?),'') AS name`)
+    .bind(instance.board_id,personId,instance.board_id,personId).first().catch(()=>null);
+  return clean(row?.name,30);
+}
+async function authorNamesFor(env,instance,table,ids){
+  const list=[...new Set(ids.filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,200);
+  if(!list.length)return new Map();
+  const rows=await env.DB.prepare(`SELECT t.id,COALESCE(d.display_name,r.display_name,'') AS name FROM ${table} t
+    LEFT JOIN ekodi_board_display_names d ON d.board_id=t.board_id AND d.person_id=t.author_person_id
+    LEFT JOIN ekodi_board_member_requests r ON r.board_id=t.board_id AND r.person_id=t.author_person_id
+    WHERE t.board_id=? AND t.id IN (${list.map(()=>'?').join(',')})`).bind(instance.board_id,...list).all().catch(()=>({results:[]}));
+  return new Map((rows.results||[]).map(row=>[Number(row.id),clean(row.name,30)||AUTHOR_FALLBACK]));
+}
+async function boardProfile(request,env,instance,who,method){
+  if(!who.authenticated)return boardJson(instance,{error:'authentication_required',tier:accessTier(who)},401);
+  const noStore=response=>{response.headers.set('cache-control','private, no-store');return response;};
+  if(method==='GET')return noStore(boardJson(instance,{displayName:await displayNameOf(env,instance,who.personId)}));
+  if(method!=='PUT')return boardJson(instance,{error:'method_not_allowed'},405);
+  const origin=request.headers.get('origin');
+  if(origin&&origin!==new URL(request.url).origin)return boardJson(instance,{error:'origin_not_allowed'},403);
+  const body=await parseBody(request)||{};
+  const name=validDisplayName(body.displayName);
+  if(!name)return boardJson(instance,{error:'invalid_display_name'},400);
+  const stamp=now();
+  await env.DB.prepare(`INSERT INTO ekodi_board_display_names(board_id,person_id,display_name,updated_at) VALUES (?,?,?,?)
+    ON CONFLICT(board_id,person_id) DO UPDATE SET display_name=excluded.display_name,updated_at=excluded.updated_at`)
+    .bind(instance.board_id,who.personId,name,stamp).run();
+  await audit(env,instance,who,'profile.display_name','person',who.personId,{});
+  return noStore(boardJson(instance,{ok:true,displayName:name}));
+}
+
 // Membership requests for tier-policy sites. Same table, paths and response shapes as the
 // Church board's /api/membership-requests, so every EKODI board shares one approval model.
 async function membershipRequests(request,env,instance,who,method,sub){
@@ -1112,6 +1163,9 @@ export async function handleSiteBoardRequest(request,env){
     return boardJson(instance,{error:who.authenticated?'board_membership_required':'authentication_required'},who.authenticated?403:401);
   }
 
+  if(siteAccessPolicy(instance.site_id)&&sub==='/api/profile'){
+    return boardProfile(request,env,instance,who,method);
+  }
   if(siteAccessPolicy(instance.site_id)?.memberApplications&&sub.startsWith('/api/membership-requests')){
     return membershipRequests(request,env,instance,who,method,sub);
   }
@@ -1280,6 +1334,10 @@ export async function handleSiteBoardRequest(request,env){
       const own=new Set((mine.results||[]).map(r=>Number(r.id)));
       items=items.map(item=>own.has(item.id)?{...item,own:true}:item);
     }
+    if(tiered&&who.authenticated){
+      const names=await authorNamesFor(env,instance,'ekodi_board_posts',items.map(item=>item.id));
+      items=items.map(item=>({...item,authorName:names.get(item.id)||AUTHOR_FALLBACK}));
+    }
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
     // Signed-in readers receive bodies, so their copy must never be shared by a cache.
     if(route.siteId==='ekodichurch')response.headers.set('cache-control',visitor?'no-store':'private, no-store');
@@ -1292,7 +1350,12 @@ export async function handleSiteBoardRequest(request,env){
     if(!post)return boardJson(instance,{error:'not_found'},404);
     if(!siteAccessPolicy(instance.site_id))return boardJson(instance,post);
     const author=await env.DB.prepare("SELECT author_person_id FROM ekodi_board_posts WHERE board_id=? AND id=? LIMIT 1").bind(instance.board_id,post.id).first();
-    const response=boardJson(instance,{...post,own:who.authenticated&&clean(author?.author_person_id,160)===who.personId});
+    const [postNames,commentNames]=await Promise.all([
+      authorNamesFor(env,instance,'ekodi_board_posts',[post.id]),
+      authorNamesFor(env,instance,'ekodi_board_comments',(post.comments||[]).map(comment=>comment.id))]);
+    const response=boardJson(instance,{...post,authorName:postNames.get(post.id)||AUTHOR_FALLBACK,
+      comments:(post.comments||[]).map(comment=>({...comment,authorName:commentNames.get(comment.id)||AUTHOR_FALLBACK})),
+      own:who.authenticated&&clean(author?.author_person_id,160)===who.personId});
     response.headers.set('cache-control','private, no-store');
     return response;
   }
