@@ -1,4 +1,5 @@
 import { lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
+import { ensureMemberConsent } from './member-consent.js?v=20261203-member-consent-1';
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const IDENTITY=`${SUPABASE_URL}/functions/v1/identity-api`;
@@ -294,6 +295,16 @@ async function handoffExistingSession(s){
   if(routing)return true;
   routing=true;
   lastHandoffError=null;
+  // MEMBER-CONSENT-001 (owner request 2026-12-03): whichever login method was used, the
+  // EKODI ID agrees to the terms (and optionally enters profile details) once per consent
+  // version before returning to the original page. ?consent=1 reopens it to change choices.
+  const consent=await ensureMemberConsent(s,{force:params.get('consent')==='1'});
+  if(consent==='declined'){
+    routing=false;
+    try{await timeout(sb.auth.signOut({scope:'local'}),5000,'consent_decline_signout_timeout')}catch(error){console.warn('consent decline signout',error);try{localStorage.removeItem('sb-renzehysxirjilvdxacv-auth-token')}catch{}}
+    location.assign(cancelledLoginTarget());
+    return true;
+  }
   $('serviceBadge').textContent='인증 완료';
   show('googleButtonHost',false);show('googleRetry',false);show('cancelSignedOut',false);
   const who=String(s?.user?.email||'').trim();

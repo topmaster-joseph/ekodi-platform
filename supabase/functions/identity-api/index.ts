@@ -614,6 +614,56 @@ async function detachIdentity(req:Request,userId:string,identityId:string){
   }
   return json(req,{ok:true,newEkodiId:await ekodiIdForPerson(data.newPersonId)});
 }
+// MEMBER-CONSENT-001 (owner request 2026-12-03): one terms agreement per EKODI person, with an
+// optional, member-chosen profile (name, phone, birth date, region) and per-channel marketing
+// opt-in. Stored append-only in identity_audit_logs (action member.consent); the newest row wins.
+const CONSENT_VERSION="ekodi-member-consent-2026-12-03";
+const MARKETING_CHANNELS=["push","sms","email"] as const;
+function consentText(value:unknown,max:number){return String(value??"").replace(/[\u0000-\u001f\u007f<>]/g,"").trim().slice(0,max);}
+function normalizeConsent(body:any,now=new Date()):{ok:true,record:Record<string,unknown>}|{ok:false,error:string}{
+  if(body?.version!==CONSENT_VERSION)return {ok:false,error:"consent_version_mismatch"};
+  for(const key of ["terms","privacy","age14"])if(body?.[key]!==true)return {ok:false,error:`required_${key}`};
+  const profile:Record<string,string>={};
+  const name=consentText(body?.profile?.name,40);if(name)profile.name=name;
+  const phone=consentText(body?.profile?.phone,20).replace(/[^0-9]/g,"");
+  if(phone){if(!/^01[016789][0-9]{7,8}$/.test(phone))return {ok:false,error:"invalid_phone"};profile.phone=phone;}
+  const birth=consentText(body?.profile?.birth,10);
+  if(birth){
+    const m=birth.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const d=m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null;
+    if(!m||!d||d.getUTCMonth()!==+m[2]-1||d>now||+m[1]<1900)return {ok:false,error:"invalid_birth"};
+    if(new Date(Date.UTC(+m[1]+14,+m[2]-1,+m[3]))>now)return {ok:false,error:"age_under_14"};
+    profile.birth=birth;
+  }
+  const region=consentText(body?.profile?.region,40);if(region)profile.region=region;
+  const marketing:Record<string,boolean>={};
+  for(const key of MARKETING_CHANNELS)marketing[key]=body?.marketing?.[key]===true;
+  return {ok:true,record:{version:CONSENT_VERSION,terms:true,privacy:true,age14:true,marketing,profile,agreedAt:now.toISOString()}};
+}
+async function latestConsent(personId:string|null,userId:string){
+  let query=admin.from("identity_audit_logs").select("metadata,created_at").eq("action","member.consent").order("created_at",{ascending:false}).limit(1);
+  query=personId?query.eq("person_id",personId):query.eq("auth_user_id",userId);
+  const {data,error}=await query.maybeSingle();
+  if(error)throw error;
+  return data;
+}
+async function getConsent(req:Request,userId:string){
+  const personId=await personForUser(userId);
+  const row=await latestConsent(personId,userId);
+  const meta=(row?.metadata??null) as any;
+  return json(req,{ok:true,version:CONSENT_VERSION,current:meta?.version===CONSENT_VERSION,
+    consent:meta?{version:meta.version??null,agreedAt:meta.agreedAt??row?.created_at??null,marketing:meta.marketing??{},profile:meta.profile??{}}:null});
+}
+async function saveConsent(req:Request,userId:string){
+  let body:any=null;try{body=await req.json();}catch{body=null;}
+  const result=normalizeConsent(body);
+  if(!result.ok)return json(req,{error:result.error},422);
+  const personId=await personForUser(userId);
+  const {error}=await admin.from("identity_audit_logs").insert({person_id:personId,auth_user_id:userId,action:"member.consent",provider:null,metadata:result.record});
+  if(error)throw error;
+  return json(req,{ok:true,version:CONSENT_VERSION,current:true},201);
+}
+
 function providerFrom(path:string,suffix:string){
   const match=path.match(new RegExp(`^/providers/([a-z0-9_-]+)${suffix.replaceAll("/","\\/")}$`));
   return match?.[1]??null;
@@ -640,6 +690,8 @@ Deno.serve(async(req)=>{
     if(!user)return json(req,{error:"unauthorized"},401);
 
     if(req.method==="POST"&&path==="/session/handoff")return await sessionHandoff(req,user);
+    if(req.method==="GET"&&path==="/consent")return await getConsent(req,user.id);
+    if(req.method==="POST"&&path==="/consent")return await saveConsent(req,user.id);
     if(req.method==="GET"&&path==="/identities")return await listIdentities(req,user.id);
     if(req.method==="POST"&&path==="/google/link/challenge")return await beginLink(req,user.id,"google");
     if(req.method==="POST"&&path==="/google/link/exchange")return await finishLink(req,user.id,"google");

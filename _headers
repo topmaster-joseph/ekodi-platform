@@ -200,6 +200,9 @@
 /client-auth.js
   Cache-Control: no-store
 
+/member-consent.js
+  Cache-Control: no-store
+
 /auth-workspace-target.js
   Cache-Control: no-store
 
