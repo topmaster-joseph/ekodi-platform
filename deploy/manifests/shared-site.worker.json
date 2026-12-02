@@ -2531,6 +2531,66 @@
         "rollbackVerify": false
       },
       {
+        "url": "https://ekodi.kr/church/notices/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "data-church-public-page=\"notices\"",
+          "href=\"/ekodichurch/styles.css\""
+        ],
+        "forbid": [
+          "YOGURT PURPLE",
+          "data-ekodi-operating-space-label"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: brand-short-native-home-pilot"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/church/schedule/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "data-church-public-page=\"schedule\"",
+          "href=\"/ekodichurch/styles.css\""
+        ],
+        "forbid": [
+          "YOGURT PURPLE",
+          "data-ekodi-operating-space-label"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: brand-short-native-home-pilot"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/mall/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "EKODI MALL",
+          "href=\"/ekodimall/seller/\"",
+          "href=\"/ekodimall/checkout/\"",
+          "src=\"/ekodimall/assets/app.js\""
+        ],
+        "forbid": [
+          "YOGURT PURPLE",
+          "href=\"/seller/\"",
+          "src=\"/assets/app.js\""
+        ],
+        "headerExpect": [
+          "x-ekodi-route: brand-short-native-home-pilot"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/ekodichurch/",
         "statuses": [
           200
