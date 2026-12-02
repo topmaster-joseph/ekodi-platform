@@ -20,6 +20,7 @@ import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheo
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { routeVolunteer } from './volunteer-module.js';
 import { routeGuroPetitionStaging } from './guro-petition-staging.js';
+import { routeGuroPetitionProduction } from './guro-petition-production-runtime.js';
 
 const EKODIMISSION_PREFIX='/ekodimission';
 const EKODIMISSION_PUBLIC_ROUTE='ekodimission-public';
@@ -615,6 +616,8 @@ export default{
     const url=new URL(request.url);
     const guroStaging=await routeGuroPetitionStaging(request,env);
     if(guroStaging)return guroStaging;
+    const guroProduction=await routeGuroPetitionProduction(request,env);
+    if(guroProduction)return guroProduction;
     // Bundled data modules (e.g. member-only assembly data) are never served as files, even if an asset upload slipped.
     if(/\.data\.js$/i.test(url.pathname))return withHeaders(env,new Response('Not Found',{status:404,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}}),'space-private-data');
     // Reusable, tenant-scoped Volunteer service; canonical /volunteer is direct, never a redirect.
