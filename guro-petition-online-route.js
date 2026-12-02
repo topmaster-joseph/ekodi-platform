@@ -2,12 +2,13 @@ import {renderGuroPetitionOnline,residentPetitionPolicyReady} from './guro-petit
 import {handleResidentPetition} from './resident-petition-intake.js';
 import {handleResidentPetitionNames} from './resident-petition-admin-names.js';
 import {handleResidentPetitionRoster} from './resident-petition-admin-export.js';
+import {handleResidentPetitionIdentity} from './resident-petition-identity.js';
 import {handleResidentPetitionReview} from './resident-petition-review.js';
 // The existing workspace runtime must resolve the policy, bind real storage and verify the
 // principal. This module must never be initialized from request-provided policy or roles.
-const paths=new Set(['/guro','/guro/','/guro/api/petition','/guro/manage','/guro/manage/names','/guro/manage/roster','/guro/manage/review']);
+const paths=new Set(['/guro','/guro/','/guro/api/petition','/guro/manage','/guro/manage/names','/guro/manage/roster','/guro/manage/review','/guro/api/admin-invite','/guro/api/admin-invite/accept','/guro/api/my/claim','/guro/api/my']);
 const reply=(status,body)=>new Response(body,{status,headers:{'cache-control':'private, no-store','x-robots-tag':'noindex, nofollow, noarchive','content-type':'text/plain; charset=utf-8','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
-export async function routeGuroPetitionOnline(request,{resolvePolicy,store,rateLimit,authorize,audit,now}={}){
+export async function routeGuroPetitionOnline(request,{resolvePolicy,store,rateLimit,authorize,audit,now,principalFor,authority}={}){
  const path=new URL(request.url).pathname;if(!paths.has(path))return null;
  // Never show an active form unless real durable storage, audit, rate limit and authority are wired.
  if(typeof resolvePolicy!=='function'||typeof store?.submit!=='function'||typeof store?.listPrivate!=='function'||typeof store?.transition!=='function'||typeof store?.health!=='function'||typeof rateLimit!=='function'||typeof authorize!=='function'||typeof audit!=='function')return reply(503,'온라인 접수 준비 중입니다.');
@@ -15,6 +16,7 @@ export async function routeGuroPetitionOnline(request,{resolvePolicy,store,rateL
  const verified=async(req,scope)=>{const principal=await authorize(req,scope);return principal?.allowed===true&&typeof principal.actorId==='string'&&principal.actorId.trim()?principal:null};
  const permit=async(req,scope)=>Boolean(await verified(req,scope));
  const deps={policy,store,rateLimit,authorize:permit,audit,now};
+ if(path.startsWith('/guro/api/admin-invite')||path.startsWith('/guro/api/my'))return handleResidentPetitionIdentity(request,{...deps,principalFor,authority});
  if(path==='/guro'||path==='/guro/')return renderGuroPetitionOnline(request,policy);
  if(path==='/guro/api/petition')return request.method==='POST'?handleResidentPetition(request,deps):reply(405,'Method not allowed');
  if(path==='/guro/manage/review')return handleResidentPetitionReview(request,{...deps,authorize:verified});
