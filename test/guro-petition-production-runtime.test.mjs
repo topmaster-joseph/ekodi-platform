@@ -9,7 +9,7 @@ const grant={site:'guro',tenant:'guro',tenant_id:workspaceId,workspace_key:'tena
 const data={name:'합성 주민',address:'합성 주소',birthDate:'1990-01-01',signature:[[[0,0],[50,50]]],submissionId:'00000000-0000-4000-8000-000000000012',petitionVersion:'v1',privacyVersion:'p1',petitionConsent:true,privacyConsent:true};
 const req=(path,body,token)=>new Request(origin+path,{method:body?'POST':'GET',headers:{'cf-connecting-ip':'192.0.2.42',...(body?{origin,'content-type':'application/json'}:{}),...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});
 function setup(){
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../migrations/202612021530_resident_petition_private.sql',import.meta.url),'utf8'));
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../resident-petition/sql/001_private_intake.sql',import.meta.url),'utf8'));
  const make=(sql,args=[])=>({bind:(...args)=>make(sql,args),first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({success:true,results:sqlite.prepare(sql).all(...args)}),run:async()=>({success:true,meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}})});
  const db={prepare:s=>make(s),batch:async commands=>{sqlite.exec('BEGIN');try{const rows=[];for(const c of commands)rows.push(await c.run());sqlite.exec('COMMIT');return rows}catch(e){sqlite.exec('ROLLBACK');throw e}}};
  const env={DATA_MODE:'production',DATA_ENABLED:'true',GURO_PETITION_ENABLED:'true',GURO_PETITION_POLICY:JSON.stringify(policy),GURO_PETITION_DB:db,GURO_PETITION_KEY:Buffer.alloc(32,1).toString('base64'),GURO_PETITION_RATE_KEY:Buffer.alloc(32,2).toString('base64'),SUPABASE_URL:'https://renzehysxirjilvdxacv.supabase.co',SUPABASE_PUBLISHABLE_KEY:'synthetic'};
