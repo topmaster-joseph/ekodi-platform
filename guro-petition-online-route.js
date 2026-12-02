@@ -8,7 +8,7 @@ import {handleResidentPetitionIdentity} from './resident-petition-identity.js';
 import {handleResidentPetitionReview} from './resident-petition-review.js';
 // The existing workspace runtime must resolve the policy, bind real storage and verify the
 // principal. This module must never be initialized from request-provided policy or roles.
-const paths=new Set(['/guro','/guro/','/guro/api/petition','/guro/manage','/guro/manage/names','/guro/manage/roster','/guro/manage/review','/guro/api/admin-invite','/guro/api/admin-invite/accept','/guro/api/my/claim','/guro/api/my','/guro/my','/guro/invite']);
+const paths=new Set(['/guro','/guro/','/guro/api/petition','/guro/manage','/guro/manage/names','/guro/manage/roster','/guro/manage/review','/guro/api/admin-invite','/guro/api/admin-invite/accept','/guro/api/my/claim','/guro/api/my','/guro/api/my/prefill','/guro/my','/guro/invite']);
 const reply=(status,body)=>new Response(body,{status,headers:{'cache-control':'private, no-store','x-robots-tag':'noindex, nofollow, noarchive','content-type':'text/plain; charset=utf-8','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
 export async function routeGuroPetitionOnline(request,{resolvePolicy,store,rateLimit,authorize,audit,now,principalFor=principalFromSupabaseRequest,authority}={}){
  const path=new URL(request.url).pathname;if(!paths.has(path))return null;
