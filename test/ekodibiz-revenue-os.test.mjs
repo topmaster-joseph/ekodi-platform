@@ -88,7 +88,7 @@ test('worker exposes operational APIs and persistent AI staff queue', () => {
   assert.match(worker, /export class RevenueStore extends DurableObject/);
   for (const role of ['growth_scout','offer_builder','ops_coordinator','finance_gatekeeper']) assert.match(worker, new RegExp(role));
   assert.match(worker, /processSafeTasks/);
-  assert.match(worker, /personalDataMode: 'anonymous-goal-only'/);
+  assert.match(worker, /personalDataMode: EKODIBIZ_GOAL_PRIVACY_CONTRACT.mode/);
 });
 
 test('production and staging use SQLite Durable Object persistence', () => {
@@ -110,8 +110,10 @@ test('free-tier operations stay event-driven without consuming a dedicated cron 
 test('public page collects no anonymous intake while backend safeguards remain explicit', () => {
   assert.doesNotMatch(html, /<form/i);
   assert.doesNotMatch(html, /name=["'](?:email|phone|name)["']/i);
-  assert.match(worker, /containsContactData: false/);
-  assert.match(worker, /personalDataMode: 'anonymous-goal-only'/);
+  assert.match(worker, /containsContactData: null/);
+  assert.match(worker, /privacyScreening: 'basic-patterns-passed'/);
+  assert.match(worker, /cleanAnonymousSalesGoal\(value\)/);
+  assert.match(worker, /personalDataMode: EKODIBIZ_GOAL_PRIVACY_CONTRACT.mode/);
 });
 test('Toss merchant contact disclosure is present in static homepage and all six locales', () => {
   const phone='010-3501-8542', link='tel:+821035018542';
