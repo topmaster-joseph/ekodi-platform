@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {createResidentPetitionDurableStore} from '../resident-petition-durable-store.js';
-const migration=readFileSync(new URL('../migrations/202612021530_resident_petition_private.sql',import.meta.url),'utf8');
+const migration=readFileSync(new URL('../resident-petition/sql/001_private_intake.sql',import.meta.url),'utf8');
 const clock=()=>new Date('2026-12-02T00:00:00Z');
 function binding(sqlite){
  const make=(sql,args=[])=>({bind:(...args)=>make(sql,args),first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({success:true,results:sqlite.prepare(sql).all(...args)}),run:async()=>({success:true,meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}})});
