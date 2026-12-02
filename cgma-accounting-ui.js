@@ -2,7 +2,7 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261202c';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261202d';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -22,7 +22,9 @@ function installStyle() {
 export async function mountCgmaAccounting({ root, getToken, state = () => {}, summaryRoot = null }) {
   if (!root || typeof getToken !== 'function') throw new Error('CGMA_ACCOUNTING_CONTEXT_REQUIRED');
   installStyle();
-  let data = null, year = '', tab = 'budget', busy = false;
+  // 첫 화면: 주소의 ?tab= 이 있으면 그 탭, 없으면 총무는 세부내역(입력·수정), 회원은 예산 대비 집행.
+  const requestedTab = (() => { try { return new URL(location.href).searchParams.get('tab') || ''; } catch { return ''; } })();
+  let data = null, year = '', tab = '', busy = false;
   let filter = { kind:'', category:'', q:'' };
   let editing = null, editingBudget = '', editingAccount = null, armed = '';
   const $ = selector => root.querySelector(selector);
@@ -189,6 +191,9 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     return `<section class="cgma-acc-block"><h3>원본 문서 링크</h3>
       <form id="cgmaAccSettingsForm" class="cgma-acc-inline"><label class="grow">구글 문서·시트 주소<input name="sourceUrl" type="url" value="${esc(settings.sourceUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><label class="check"><input type="checkbox" name="sourceVisibleToMembers"${settings.sourceVisibleToMembers ? ' checked' : ''}> 정회원 화면에도 표시</label><button type="submit" class="primary">저장</button></form>
       <p class="cgma-acc-note">상단의 ‘원본 문서 ↗’ 버튼으로 열립니다. 원본 문서에는 계좌번호·회원 이름이 그대로 있으니 정회원 표시는 신중히 정해 주세요.</p></section>
+      <section class="cgma-acc-block"><h3>총회 자료 공개</h3>
+      <form id="cgmaAccPublicForm" class="cgma-acc-inline">${data.years.slice().sort().map(y => `<label class="check"><input type="checkbox" name="publicYears" value="${esc(y)}"${(settings.publicYears || []).includes(y) ? ' checked' : ''}> ${esc(y)}년 ${Number(y) < Number(today().slice(0, 4)) || (Number(y) === Number(today().slice(0, 4)) && Number(today().slice(5, 7)) >= 11) ? '결산' : '예산'}</label>`).join('')}<button type="submit" class="primary">공개 설정 저장</button></form>
+      <p class="cgma-acc-note">체크한 연도는 정기총회 ‘예산안’ 탭에 항목별 예산·결산 합계만 표시됩니다(거래내역·이름·계좌번호는 공개하지 않음). 다음 연도 예산은 ‘새 연도 시작’으로 만든 뒤 예산 대비 집행 탭에서 금액을 고치세요.</p></section>
       <section class="cgma-acc-block"><h3>새 연도 시작</h3>
       <form id="cgmaAccStartForm" class="cgma-acc-inline"><label>연도<input name="year" inputmode="numeric" maxlength="4" value="${esc(next)}"></label><button type="submit">시작</button></form>
       <p class="cgma-acc-note">직전 연도 예산 항목을 복사하고, 직전 연도 잔액을 이월금으로 넣습니다.</p></section>`;
@@ -216,6 +221,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     try {
       data = await request();
       year = data.year;
+      if (!tab) tab = TABS.some(([key]) => key === requestedTab) ? requestedTab : (isManager() ? 'ledger' : 'budget');
       if (!isManager() && ['audit', 'settings'].includes(tab)) tab = 'budget';
       if (editing) editing = data.entries.find(entry => entry.id === editing.id) || null;
       $('#cgmaAccYear').innerHTML = data.years.map(y => `<option value="${esc(y)}"${y === year ? ' selected' : ''}>${esc(y)}년</option>`).join('');
@@ -253,6 +259,11 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       return act('통장 저장', async () => { if (target) await request(`/accounts/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) }); else await request('/accounts', { method:'POST', body:JSON.stringify(payload) }); editingAccount = null; }, '통장현황을 저장했습니다.');
     },
     cgmaAccSettingsForm(form) { const f = form.elements; return act('설정 저장', () => request('/settings', { method:'PUT', body:JSON.stringify({ sourceUrl:f.sourceUrl.value, sourceVisibleToMembers:f.sourceVisibleToMembers.checked }) }), '원본 문서 링크를 저장했습니다.'); },
+    cgmaAccPublicForm(form) {
+      const publicYears = [...form.querySelectorAll('input[name="publicYears"]:checked')].map(input => input.value);
+      const s = data.settings || {};
+      return act('공개 설정 저장', () => request('/settings', { method:'PUT', body:JSON.stringify({ sourceUrl:s.sourceUrl || '', sourceVisibleToMembers:Boolean(s.sourceVisibleToMembers), publicYears }) }), publicYears.length ? `${publicYears.join('·')}년 자료를 총회 예산안 탭에 공개했습니다.` : '총회 공개를 모두 해제했습니다.');
+    },
     cgmaAccStartForm(form) { const target = digits(form.elements.year.value); return act('새 연도 시작', async () => { await request('/years', { method:'POST', body:JSON.stringify({ year:target }) }); year = target; tab = 'budget'; }, `${target}년 장부를 시작했습니다.`); },
     cgmaAccImportForm(form) { const sheetUrl = form.elements.sheetUrl.value.trim(); return act('가져오기', async () => { const r = await request('/import', { method:'POST', body:JSON.stringify({ year, sheetUrl }) }); return `거래 ${r.entries}건, 예산 ${r.budgetItems}줄을 가져왔습니다. 잔액 ${won(r.balance)}`; }); },
   };
