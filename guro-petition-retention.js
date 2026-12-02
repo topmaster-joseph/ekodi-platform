@@ -3,10 +3,11 @@
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cleanId=s=>typeof s==='string'&&s.length>0&&s.length<=128&&/^[A-Za-z0-9._:-]+$/.test(s);
 const days=n=>Number.isInteger(n)&&n>=1&&n<=3650;
+export function guroRetentionPolicyReady(policy){return policy?.tenantSlug==='guro'&&policy?.privacyApproved===true&&policy?.retentionApproved===true&&uuid.test(policy.workspaceId||'')&&cleanId(policy.petitionId)&&days(policy.retentionDays)&&days(policy.auditRetentionDays)}
 export async function runGuroPetitionRetention(env={},now=()=>new Date()){
  if(env.DATA_MODE!=='production'||env.GURO_PETITION_RETENTION_ENABLED!=='true')return {ok:true,skipped:true};
  const policy=JSON.parse(env.GURO_PETITION_POLICY||'null'),db=env.GURO_PETITION_DB;
- if(policy?.tenantSlug!=='guro'||policy?.privacyApproved!==true||policy?.retentionApproved!==true||!uuid.test(policy.workspaceId||'')||!cleanId(policy.petitionId)||!days(policy.retentionDays)||!days(policy.auditRetentionDays)||!db?.prepare||!db?.batch)throw Error('GURO_RETENTION_APPROVED_SCOPE_REQUIRED');
+ if(!guroRetentionPolicyReady(policy)||!db?.prepare||!db?.batch)throw Error('GURO_RETENTION_APPROVED_SCOPE_REQUIRED');
  const at=now(),stamp=at.toISOString(),auditCutoff=new Date(+at-policy.auditRetentionDays*86400000).toISOString();
  const scoped=(sql,cutoff)=>db.prepare(sql).bind(policy.workspaceId,policy.petitionId,cutoff);
  // Remove only expired rows for this exact immutable workspace and petition.
