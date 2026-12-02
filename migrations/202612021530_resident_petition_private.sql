@@ -29,3 +29,23 @@ CREATE TABLE IF NOT EXISTS resident_petition_audit (
  action TEXT NOT NULL,
  at TEXT NOT NULL
 );
+
+-- Bounded, pseudonymous counters; raw IP addresses and access tokens are never stored.
+CREATE TABLE IF NOT EXISTS resident_petition_rate (
+ workspace_id TEXT NOT NULL,
+ petition_id TEXT NOT NULL,
+ bucket_key TEXT NOT NULL,
+ bucket_until TEXT NOT NULL,
+ hits INTEGER NOT NULL,
+ PRIMARY KEY(workspace_id,petition_id,bucket_key)
+);
+CREATE INDEX IF NOT EXISTS resident_petition_rate_expiry ON resident_petition_rate(bucket_until);
+CREATE TABLE IF NOT EXISTS resident_petition_access_audit (
+ event_id TEXT PRIMARY KEY,
+ workspace_id TEXT NOT NULL,
+ petition_id TEXT NOT NULL,
+ actor_id TEXT NOT NULL,
+ action TEXT NOT NULL,
+ record_count INTEGER NOT NULL,
+ at TEXT NOT NULL
+);
