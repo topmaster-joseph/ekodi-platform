@@ -29,3 +29,5 @@ test('materials delivery projects only approved snapshot fields',async()=>{
 });
 
 test('agenda-only delivery does not leak unreleased financial materials',async()=>{const s=setup({read:async()=>({data:{status:'agenda_only',publishedRevision:7,agenda:[{time:'15:00',kind:'보고',title:'fixture',detail:'detail'}],materials:{budgetTotal:999}}})});assert.deepEqual((await readCgmaMaterials(materialRequest(),s.deps)).data,{status:'agenda_only',publishedRevision:7,agenda:[{time:'15:00',kind:'보고',title:'fixture',detail:'detail'}]});});
+
+test('new applicant fee and account review conflicts do not become a successful RSVP',async()=>{for(const message of ['membership_fees_unconfirmed','membership_approval_required']){const s=setup({write:async()=>({error:{message}})});const result=await submitCgmaVerifiedRsvp(request(),s.deps);assert.equal(result.http,409);assert.deepEqual(result.data,{status:message});}});
