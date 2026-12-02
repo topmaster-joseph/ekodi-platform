@@ -136,3 +136,13 @@ test('space worker serves every router-allowlisted workspace asset at the root p
     assert.ok(space.includes(`url.pathname==='/${asset}'`), `space-worker must handle /${asset}`);
   }
 });
+
+test('order page opts out of forced dark mode with its own readable dark theme', async () => {
+  const html = await (await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order'), env, 'pizzamaru', fetchWith([row(1)]))).text();
+  assert.match(html, /<meta name="color-scheme" content="light dark">/);
+  assert.match(html, /<html lang="ko" data-store-order="pizzamaru">/);
+  const css = await storeQrOrderCss().text();
+  assert.match(css, /@media\(prefers-color-scheme:dark\)\{html\[data-store-order\]/);
+  for (const sel of ['.qo-item h3', '.qo-deposit dd', '.qo-cart summary', '.qo-qty output']) assert.ok(css.includes(`html[data-store-order] ${sel}`), `dark colour for ${sel}`);
+  assert.match(css, /\.qo-item h3\{[^}]*color:#1c2421/);
+});
