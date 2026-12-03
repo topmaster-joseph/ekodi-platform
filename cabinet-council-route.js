@@ -54,15 +54,19 @@ export function parseCabinetList(html){
   const anchor=/<a\b([^>]*)>([\s\S]*?)<\/a>/gi;let m;
   while((m=anchor.exec(src))){
     const attrs=m[1];
-    const idMatch=/newsId=(\d{6,12})/.exec(attrs)||/['"(,]\s*['"]?(1\d{8})['"]?\s*[,)]/.exec(attrs);
-    if(!idMatch)continue;
-    const title=oneLine(htmlToText(m[2]));
+    const title=oneLine(htmlToText(m[2]).replace(/20\d{2}[.\-]\d{2}[.\-]\d{2}\.?/g,' '));
     if(!/국무회의/.test(title)||title.length>120)continue;
-    const id=idMatch[1];
+    const idMatch=/newsId=(\d{6,12})/.exec(attrs)||/['"(,=\s]\s*['"]?(1[45]\d{7})['"]?(?=[\s,)'"]|$)/.exec(attrs);
+    // 정책브리핑 상단 '콘텐츠 영역'의 최신 회차는 newsId 없는 공통 링크(pageParam)로 나온다.
+    // 이 경우 회차 번호로 식별하고 원출처 목록으로 연결한다(잘못된 원문 연결 방지).
+    const roundOnly=!idMatch&&/제\s*\d{1,3}\s*회/.test(title)&&!/수어/.test(title);
+    if(!idMatch&&!roundOnly)continue;
+    const roundNo=(/제\s*(\d{1,3})\s*회/.exec(title)||[])[1];
+    const id=idMatch?idMatch[1]:`r${roundNo}${/임시/.test(title)?'t':''}`;
     if(seen.has(id))continue;
     const tail=src.slice(m.index+m[0].length,m.index+m[0].length+900);
     const head=src.slice(Math.max(0,m.index-400),m.index);
-    const d=/(20\d{2})[.\-](\d{2})[.\-](\d{2})/.exec(tail)||/(20\d{2})[.\-](\d{2})[.\-](\d{2})(?![\s\S]*20\d{2}[.\-]\d{2}[.\-]\d{2})/.exec(head);
+    const d=/(20\d{2})[.\-](\d{2})[.\-](\d{2})/.exec(m[2])||/(20\d{2})[.\-](\d{2})[.\-](\d{2})/.exec(tail)||/(20\d{2})[.\-](\d{2})[.\-](\d{2})(?![\s\S]*20\d{2}[.\-]\d{2}[.\-]\d{2})/.exec(head);
     const date=d?`${d[1]}-${d[2]}-${d[3]}`:'';
     const sign=/수어/.test(title)||/policyBriefingView/.test(attrs);
     const round=/제\s*(\d{1,3})\s*회/.exec(title);
@@ -75,10 +79,12 @@ export function parseCabinetList(html){
       round:round?Number(round[1]):null,
       extraordinary:/임시/.test(title),
       kind,
-      url:`${SOURCE_ORIGIN}${path}?newsId=${id}`,
+      detail:!roundOnly,
+      url:roundOnly?CABINET_SOURCE_LIST:`${SOURCE_ORIGIN}${path}?newsId=${id}`,
     });
   }
-  return out;
+  const realRounds=new Set(out.filter(x=>x.detail&&x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
+  return out.filter(x=>x.detail||!realRounds.has(`${x.round}${x.extraordinary?'t':''}`));
 }
 
 export function sortCabinetItems(items){
@@ -137,8 +143,8 @@ async function cachePut(key,value,ttl,ctx){
   const p=c.put(key,res).catch(()=>{});
   if(ctx?.waitUntil)ctx.waitUntil(p);else await p;
 }
-const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v1';
-const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v1';
+const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v2';
+const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v2';
 const itemKey=id=>`https://ekodi.kr/__cache/cabinet/item/v1/${id}`;
 
 export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
@@ -148,6 +154,8 @@ export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
   const pages=await Promise.allSettled(Array.from({length:LIST_PAGES},(_,i)=>fetcher(`${CABINET_SOURCE_LIST}?pageIndex=${i+1}`)));
   const merged=new Map();let okPages=0;
   for(const p of pages){if(p.status!=='fulfilled')continue;const items=parseCabinetList(p.value);if(items.length)okPages++;for(const it of items)if(!merged.has(it.id))merged.set(it.id,it)}
+  const realRounds=new Set([...merged.values()].filter(x=>x.detail!==false&&x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
+  for(const [k,x] of merged)if(x.detail===false&&realRounds.has(`${x.round}${x.extraordinary?'t':''}`))merged.delete(k);
   if(merged.size&&pages[0].status==='fulfilled'){
     const body={ok:true,source:CABINET_SOURCE_LIST,fetchedAt:new Date().toISOString(),pagesRead:okPages,items:sortCabinetItems([...merged.values()])};
     lastGoodList=body;
@@ -182,7 +190,7 @@ function listRows(items){
   let year=null;const parts=[];
   for(const it of items.filter(x=>x.kind!=='sign')){
     if(it.year!==year){if(year!==null)parts.push('</ol>');year=it.year;parts.push(`<h2 class="cb-year">${esc(year||'날짜 미상')}년</h2><ol class="cb-list">`)}
-    parts.push(`<li class="cb-item" data-id="${esc(it.id)}"><div class="cb-row"><span class="cb-date">${esc(it.date)}</span><span class="cb-round">${it.round?`제${esc(it.round)}회`:''}${it.extraordinary?' <b class="cb-tag">임시</b>':''}</span><a class="cb-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a><button type="button" class="cb-more" data-cabinet-detail="${esc(it.id)}" aria-expanded="false">요약·안건</button></div><div class="cb-detail" hidden></div></li>`);
+    parts.push(`<li class="cb-item" data-id="${esc(it.id)}"><div class="cb-row"><span class="cb-date">${esc(it.date)}</span><span class="cb-round">${it.round?`제${esc(it.round)}회`:''}${it.extraordinary?' <b class="cb-tag">임시</b>':''}</span><a class="cb-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>${it.detail===false?'<span class="cb-more is-pending">원출처에서 확인</span>':`<button type="button" class="cb-more" data-cabinet-detail="${esc(it.id)}" aria-expanded="false">요약·안건</button>`}</div><div class="cb-detail" hidden></div></li>`);
   }
   if(year!==null)parts.push('</ol>');
   return parts.join('');
@@ -243,6 +251,7 @@ export const CABINET_CSS=`.cb-wrap{max-width:1080px;margin:0 auto;padding:28px 1
 .cb-title{color:#1d232b;text-decoration:none;overflow-wrap:anywhere}
 .cb-title:hover{text-decoration:underline}
 .cb-more{padding:.35rem .6rem;font-size:.85rem}
+.cb-more.is-pending,.cb-more.is-pending:hover{border-color:#cfd6de;color:#6b7280;cursor:default;background:#fff}
 .cb-detail{margin:.5rem 0 .2rem;padding:.8rem 1rem;background:#f7f9fb;border-radius:10px;font-size:.95rem}
 .cb-detail h3{font-size:.95rem;margin:.6rem 0 .3rem}
 .cb-detail ul{margin:.2rem 0;padding-left:1.2rem}
@@ -267,7 +276,7 @@ function render(list,fresh){
   let year=null,html='';
   for(const it of rows){
     if(it.year!==year){if(year!==null)html+='</ol>';year=it.year;html+='<h2 class="cb-year">'+esc(year||'날짜 미상')+'년</h2><ol class="cb-list">'}
-    html+='<li class="cb-item'+(fresh.has(it.id)?' is-new':'')+'" data-id="'+esc(it.id)+'"><div class="cb-row"><span class="cb-date">'+esc(it.date)+'</span><span class="cb-round">'+(it.round?'제'+esc(it.round)+'회':'')+(it.extraordinary?' <b class="cb-tag">임시</b>':'')+(fresh.has(it.id)?' <b class="cb-tag">NEW</b>':'')+'</span><a class="cb-title" href="'+esc(it.url)+'" target="_blank" rel="noopener noreferrer">'+esc(it.title)+'</a><button type="button" class="cb-more" data-cabinet-detail="'+esc(it.id)+'" aria-expanded="false">요약·안건</button></div><div class="cb-detail" hidden></div></li>';
+    html+='<li class="cb-item'+(fresh.has(it.id)?' is-new':'')+'" data-id="'+esc(it.id)+'"><div class="cb-row"><span class="cb-date">'+esc(it.date)+'</span><span class="cb-round">'+(it.round?'제'+esc(it.round)+'회':'')+(it.extraordinary?' <b class="cb-tag">임시</b>':'')+(fresh.has(it.id)?' <b class="cb-tag">NEW</b>':'')+'</span><a class="cb-title" href="'+esc(it.url)+'" target="_blank" rel="noopener noreferrer">'+esc(it.title)+'</a>'+(it.detail===false?'<span class="cb-more is-pending">원출처에서 확인</span>':'<button type="button" class="cb-more" data-cabinet-detail="'+esc(it.id)+'" aria-expanded="false">요약·안건</button>')+'</div><div class="cb-detail" hidden></div></li>';
   }
   box.innerHTML=html+'</ol>';
 }

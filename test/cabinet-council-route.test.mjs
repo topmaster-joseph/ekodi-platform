@@ -83,3 +83,30 @@ test('shared site router mounts the cabinet route with the shared shell', ()=>{
   const src=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
   assert.match(src,/isCabinetCouncilPath\(url\.pathname\)\)\{const cabinet=await routeCabinetCouncil\(request,env,ctx\);return injectEkodiShell\(cabinet,'ekodi','public'\);\}/);
 });
+
+const FEATURED_PAGE=`<div class="contents_area">
+<a href="https://www.korea.kr/briefing/pageParam" class="item"><strong>제51회 국무회의 브리핑</strong><span>2026.12.01</span></a>
+<a href="/briefing/pageParam"><strong>제50회 국무회의 브리핑</strong><span>2026.11.24</span></a>
+<a href="/briefing/pageParam"><strong>제49회 국무회의 브리핑</strong><span>2026.11.17</span></a>
+</div>${LIST_PAGE}`;
+
+test('highlighted newest rounds without newsId are kept, linked to the source list, and deduped by round', ()=>{
+  const items=sortCabinetItems(parseCabinetList(FEATURED_PAGE));
+  const r51=items.find(x=>x.round===51), r50=items.find(x=>x.round===50);
+  assert.ok(r51&&r50,'51st and 50th rounds are listed');
+  assert.equal(r51.id,'r51');assert.equal(r51.date,'2026-12-01');assert.equal(r51.detail,false);
+  assert.equal(r51.url,'https://www.korea.kr/briefing/stateCouncilList.do');
+  assert.equal(items[0].round,51,'newest round first');
+  const r49=items.filter(x=>x.round===49&&x.kind!=='sign');
+  assert.equal(r49.length,1,'the highlighted 49th round collapses into the real newsId entry');
+  assert.equal(r49[0].id,'148975896');
+});
+
+test('page does not offer a detail button for rounds without a source id', async ()=>{
+  const res=await routeCabinetCouncil(new Request('https://ekodi.kr/cabinet'),{},null,{fetcher:async url=>url.includes('pageIndex=1')?FEATURED_PAGE:''});
+  const html=await res.text();
+  assert.match(html,/제51회 국무회의 브리핑/);
+  assert.doesNotMatch(html,/data-cabinet-detail="r51"/);
+  assert.match(html,/원출처에서 확인/);
+});
+
