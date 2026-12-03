@@ -82,3 +82,20 @@ test('member guide explains grades and the legacy /mnubiz/network address still 
   const site=await read('mnubiz-public-page.js');
   assert.doesNotMatch(site,/인증코드/);
 });
+
+test('self registration: login email only, name+phone match keeps grade, no takeover',async()=>{
+  const sql=await read('supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql');
+  assert.match(sql,/select lower\(u\.email\) into mail from auth\.users u where u\.id=uid and u\.email_confirmed_at is not null/);
+  assert.match(sql,/raise exception 'ALREADY_LINKED'/);
+  assert.match(sql,/raise exception 'PHONE_INVALID'/);
+  assert.match(sql,/'associate','자가 등록 '/);
+  assert.doesNotMatch(sql,/p_email/,'email is never typed by the caller');
+  assert.match(sql,/grant execute on function public\.mnubiz_alumni_self_register\(text,text\) to authenticated/);
+  const html=await renderMnuBizMembersPage().text();
+  assert.match(html,/id="mb-register" class="mb-block" hidden/);
+  assert.match(html,/name="email" type="email" readonly title="로그인한 이메일로 등록됩니다"/);
+  const js=await read('space/mnubiz/members/client.js');
+  assert.match(js,/rpc\('mnubiz_alumni_self_register',\{p_name:/);
+  const lane=await read('scripts/deploy-mnubiz-alumni-members-schema.sh');
+  assert.match(lane,/20261203203000_mnubiz_alumni_self_register\.sql/);
+});

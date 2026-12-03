@@ -7,5 +7,6 @@ select jsonb_build_object(
   'directory', to_regprocedure('public.mnubiz_alumni_directory()') is not null,
   'grade', to_regprocedure('public.mnubiz_alumni_admin_set_grade(uuid,text,text)') is not null,
   'system_column', exists(select 1 from information_schema.columns where table_schema='public' and table_name='mnubiz_alumni_members' and column_name='is_system'),
+  'self_register', to_regprocedure('public.mnubiz_alumni_self_register(text,text)') is not null and not has_function_privilege('anon','public.mnubiz_alumni_self_register(text,text)','execute'),
   'anon_no_exec', not has_function_privilege('anon','public.mnubiz_alumni_directory()','execute')
 ) as result;
