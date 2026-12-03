@@ -128,3 +128,15 @@ test('birth date and address are member-editable, private by default; name and p
   const deploy=await read('scripts/deploy-mnubiz-alumni-members-schema.sh');
   assert.match(deploy,/20261203213000_mnubiz_alumni_birth_address\.sql/);
 });
+
+test('member tables collapse into labelled cards on mobile', async () => {
+  const html = await renderMnuBizMembersPage().text();
+  assert.equal((html.match(/<table class="mb-cards">/g) || []).length, 2);
+  const css = await read('space/mnubiz/members/style.css');
+  assert.match(css, /@media\(max-width:760px\)\{\s*\.mb-table\{overflow:visible\}/);
+  assert.match(css, /\.mb-cards td::before\{content:attr\(data-label\)/);
+  const js = await read('space/mnubiz/members/client.js');
+  assert.match(js, /data-label="연락처"/);
+  assert.match(js, /data-label="'\+DIR_LABEL\[k\]\+'"/);
+  assert.match(js, /href="tel:/);
+});

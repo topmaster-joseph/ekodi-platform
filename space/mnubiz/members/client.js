@@ -24,19 +24,20 @@ function fillProfile(m){
 async function loadDirectory(){
  try{const d=await rpc('mnubiz_alumni_directory');
   $('mb-directory').hidden=false;
-  $('mb-dir-rows').innerHTML=(d.members||[]).map(m=>'<tr><td>'+esc(m.name)+(m.officer_role?' <small>'+ROLE[m.officer_role]+'</small>':'')+'</td>'+['company','position','occupation','region','birth_date','address','phone','email'].map(k=>'<td>'+esc(d.scope==='officer'&&!m['show_'+k]?'':m[k]||'')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="9">등록된 회원이 없습니다.</td></tr>';
+  $('mb-dir-rows').innerHTML=(d.members||[]).map(m=>'<tr><td data-label="이름" class="mb-card-title">'+esc(m.name)+(m.officer_role?' <small>'+ROLE[m.officer_role]+'</small>':'')+'</td>'+['company','position','occupation','region','birth_date','address','phone','email'].map(k=>'<td data-label="'+DIR_LABEL[k]+'">'+esc(d.scope==='officer'&&!m['show_'+k]&&k!=='phone'?'':m[k]||'')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="9">등록된 회원이 없습니다.</td></tr>';
   if(d.scope==='officer')renderAdmin(d.members||[]);
  }catch(e){if(message(e)!==ERR.REGULAR_MEMBER_REQUIRED)throw e;$('mb-directory').hidden=true}
 }
+const DIR_LABEL={company:'상호',position:'직책',occupation:'직업',region:'지역',birth_date:'생년월일',address:'주소',phone:'휴대폰',email:'이메일'};
 function renderAdmin(rows){
  $('mb-admin').hidden=false;
  const tb=$('mb-admin-rows');tb.innerHTML='';
  for(const m of rows){
   const tr=document.createElement('tr');
-  tr.innerHTML='<td>'+esc(m.name)+(m.officer_role?' <small>'+ROLE[m.officer_role]+'</small>':'')+'</td><td>'+esc(m.phone)+'</td>'+
-   '<td><input data-k="email" type="email" value="'+esc(m.email||'')+'" placeholder="회신받은 이메일"></td><td>'+(m.linked?'연결됨':'대기')+'</td>'+
-   '<td><select data-k="grade"><option value="associate"'+(m.grade==='associate'?' selected':'')+'>준회원</option><option value="regular"'+(m.grade==='regular'?' selected':'')+'>정회원</option></select></td>'+
-   '<td><input data-k="note" maxlength="200" value="'+esc(m.dues_note||'')+'" placeholder="예: 2026.12 회비 확인"></td><td></td>';
+  tr.innerHTML='<td data-label="이름" class="mb-card-title">'+esc(m.name)+(m.officer_role?' <small>'+ROLE[m.officer_role]+'</small>':'')+' <span class="mb-link '+(m.linked?'on':'')+'">'+(m.linked?'계정 연결됨':'연결 대기')+'</span></td><td data-label="연락처">'+(m.phone?'<a href="tel:'+esc(m.phone.replace(/[^0-9+]/g,''))+'">'+esc(m.phone)+'</a>':'')+'</td>'+
+   '<td data-label="로그인 이메일"><input data-k="email" type="email" inputmode="email" value="'+esc(m.email||'')+'" placeholder="회신받은 이메일"></td><td data-label="연결" class="mb-hide-card">'+(m.linked?'연결됨':'대기')+'</td>'+
+   '<td data-label="등급"><select data-k="grade"><option value="associate"'+(m.grade==='associate'?' selected':'')+'>준회원</option><option value="regular"'+(m.grade==='regular'?' selected':'')+'>정회원</option></select></td>'+
+   '<td data-label="회비 확인"><input data-k="note" maxlength="200" value="'+esc(m.dues_note||'')+'" placeholder="예: 2026.12 회비 확인"></td><td data-label="" class="mb-card-action"></td>';
   const save=document.createElement('button');save.type='button';save.className='mb-btn';save.textContent='저장';
   save.onclick=async()=>{save.disabled=true;try{
     const email=tr.querySelector('[data-k=email]').value.trim();const grade=tr.querySelector('[data-k=grade]').value;const note=tr.querySelector('[data-k=note]').value.trim();

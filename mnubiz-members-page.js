@@ -34,20 +34,20 @@ export function renderMnuBizMembersPage(){
   fieldRows+'</tbody></table></div>'+
   '<div class="mb-actions"><button class="mb-btn primary" type="submit">확인·저장</button></div></form></section>'+
   '<section id="mb-directory" class="mb-block" hidden><h2>동문 명단</h2><p class="mb-note">정회원에게만 보이며, 이름·연락처와 각 회원이 공개한 항목만 표시됩니다.</p>'+
-  '<div class="mb-table"><table><thead><tr><th>이름</th><th>상호</th><th>직책</th><th>직업</th><th>지역</th><th>생년월일</th><th>주소</th><th>휴대폰</th><th>이메일</th></tr></thead><tbody id="mb-dir-rows"></tbody></table></div></section>'+
+  '<div class="mb-table"><table class="mb-cards"><thead><tr><th>이름</th><th>상호</th><th>직책</th><th>직업</th><th>지역</th><th>생년월일</th><th>주소</th><th>휴대폰</th><th>이메일</th></tr></thead><tbody id="mb-dir-rows"></tbody></table></div></section>'+
   '<section id="mb-admin" class="mb-block" hidden><h2>회원 관리 (회장·총무)</h2>'+
   '<p class="mb-note">회비 납부 여부를 확인한 뒤 정회원·준회원을 변경합니다. 변경할 때 확인 내용(예: 2026년 12월 회비 확인)을 꼭 적어 주세요. 준회원은 본인 정보만 볼 수 있습니다.</p>'+
-  '<div class="mb-table"><table><thead><tr><th>이름</th><th>연락처</th><th>로그인 이메일</th><th>연결</th><th>등급</th><th>회비 확인 내용</th><th>처리</th></tr></thead><tbody id="mb-admin-rows"></tbody></table></div>'+
+  '<div class="mb-table"><table class="mb-cards"><thead><tr><th>이름</th><th>연락처</th><th>로그인 이메일</th><th>연결</th><th>등급</th><th>회비 확인 내용</th><th>처리</th></tr></thead><tbody id="mb-admin-rows"></tbody></table></div>'+
   '<h3>회원 추가</h3><form id="mb-add" class="mb-add"><input name="name" placeholder="이름" maxlength="40" required><input name="phone" placeholder="휴대폰" maxlength="30"><input name="email" type="email" placeholder="이메일(선택)"><button class="mb-btn" type="submit">추가</button></form></section>';
   const html='<!doctype html><html lang="ko" data-ekodi-ui-surface="user-public" data-ekodi-site-subject="mnubiz" data-ekodi-user-header="default" data-ekodi-user-ai-entry="off"><head>'+
   '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'+
   '<meta name="robots" content="noindex,nofollow,noarchive"><title>회원 공간 · '+SITE+'</title>'+
-  '<link rel="canonical" href="https://ekodi.kr'+BASE+'"><link rel="stylesheet" href="'+BASE+'/style.css?v=20261203">'+
+  '<link rel="canonical" href="https://ekodi.kr'+BASE+'"><link rel="stylesheet" href="'+BASE+'/style.css?v=20261203m">'+
   '</head><body><header class="site-header mnubiz-header" role="banner"><div class="mb-wrap mb-header">'+
   '<a class="mb-brand" data-ekodi-header-home href="/mnubiz/"><span class="mb-mark">MNU</span><span><strong data-ekodi-header-site-name>'+SITE+'</strong><small>BUSINESS ALUMNI</small></span></a>'+
   '<nav class="mb-nav" data-ekodi-header-actions aria-label="주요 메뉴"><a href="/mnubiz/">동문회</a><a href="'+BASE+'">회원 공간</a></nav></div></header>'+
   '<main id="main"><div class="mb-wrap">'+body+'</div></main>'+
-  '<script type="module" src="'+BASE+'/client.js?v=20261203"></script></body></html>';
+  '<script type="module" src="'+BASE+'/client.js?v=20261203m"></script></body></html>';
   return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',
     'x-robots-tag':'noindex, nofollow, noarchive','x-ekodi-workspace':'mnubiz','x-ekodi-site-subject':'mnubiz'}});
 }
