@@ -32,7 +32,7 @@ create table if not exists public.mnubiz_alumni_roster (
   updated_at timestamptz not null default now()
 );
 alter table public.mnubiz_alumni_roster enable row level security;
-revoke all on public.mnubiz_alumni_roster from anon, authenticated;
+revoke all on public.mnubiz_alumni_roster from anon, authenticated, service_role;
 
 create table if not exists public.mnubiz_roster_access (
   id integer primary key default 1 check (id=1),
@@ -40,7 +40,7 @@ create table if not exists public.mnubiz_roster_access (
   updated_at timestamptz not null default now()
 );
 alter table public.mnubiz_roster_access enable row level security;
-revoke all on public.mnubiz_roster_access from anon, authenticated;
+revoke all on public.mnubiz_roster_access from anon, authenticated, service_role;
 insert into public.mnubiz_roster_access(id) values (1) on conflict (id) do nothing;
 
 create table if not exists public.mnubiz_roster_attempts (
@@ -51,7 +51,7 @@ create table if not exists public.mnubiz_roster_attempts (
 );
 create index if not exists mnubiz_roster_attempts_user_idx on public.mnubiz_roster_attempts(user_id,attempted_at desc);
 alter table public.mnubiz_roster_attempts enable row level security;
-revoke all on public.mnubiz_roster_attempts from anon, authenticated;
+revoke all on public.mnubiz_roster_attempts from anon, authenticated, service_role;
 
 create or replace function public.mnubiz_roster_unlock(p_code text)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$

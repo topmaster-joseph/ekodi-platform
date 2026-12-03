@@ -42,7 +42,7 @@ test('database: network login-only with name+type only; roster only through veri
   assert.match(business,/business_name/);assert.match(business,/business_type/);
   assert.doesNotMatch(business,/\bname text|phone|email/);
   assert.match(sql,/create policy mnubiz_alumni_business_read on public\.mnubiz_alumni_business for select to authenticated using \(true\)/);
-  assert.match(sql,/revoke all on public\.mnubiz_alumni_roster from anon, authenticated;/);
+  assert.match(sql,/revoke all on public\.mnubiz_alumni_roster from anon, authenticated, service_role;/);
   assert.doesNotMatch(sql,/grant [^;]*on public\.mnubiz_alumni_roster/);
   assert.doesNotMatch(sql,/grant [^;]*on public\.mnubiz_roster_access/);
   assert.match(sql,/security definer/);
