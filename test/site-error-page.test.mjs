@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {siteErrorResponse,isSiteErrorResponse,replaceUnresolvedWorkspaceService} from '../site-error-page.js';
+
+const request=(path='/unknown/service',init={})=>new Request('https://ekodi.kr'+path,init);
+const fallback=(route='space-workspace-service',status=200,type='text/html')=>new Response('unrelated operating spaces',{status,headers:{'content-type':type,'x-ekodi-route':route}});
+for(const status of [403,404,410,429,500,502,503,504]){
+  test('document status '+status,async()=>{
+    const response=siteErrorResponse(request(),status);
+    assert.equal(response.status,status);
+    assert.equal(isSiteErrorResponse(response),true);
+    assert.equal(response.headers.get('location'),null);
+    assert.match(response.headers.get('cache-control'),/no-store/);
+    assert.match(response.headers.get('x-robots-tag'),/noindex/);
+    const html=await response.text();
+    assert.match(html,/EKODI SERVICE GUIDE/);
+    assert.doesNotMatch(html,/<script|내 운영공간|unrelated operating spaces/);
+    const css=html.match(/<style>([\s\S]*?)<\/style>/)[1];
+    const hash=createHash('sha256').update(css).digest('base64');
+    assert.ok(response.headers.get('content-security-policy').includes("sha256-"+hash));
+  });
+}
+test('HEAD response has no body',async()=>{
+  assert.equal(await siteErrorResponse(request('/unknown/service',{method:'HEAD'}),404).text(),'');
+});
+test('same public error independent of account and query',async()=>{
+  const guest=siteErrorResponse(request(),404);
+  const auth=siteErrorResponse(request('/unknown/service?token=private-sentinel',{headers:{cookie:'private-sentinel',authorization:'Bearer private-sentinel'}}),404);
+  assert.equal(await guest.text(),await auth.text());
+  assert.equal(auth.headers.get('set-cookie'),null);
+});
+test('API/assets and non-document traffic untouched',()=>{
+  for(const p of ['/a/api/orders','/a/assets/image.png','/a/admin','/workspace-api/v1/me','/a/file.js','/a/auth','/a/_ekodi/asset'])assert.equal(siteErrorResponse(request(p),404),null,p);
+  assert.equal(siteErrorResponse(request('/a/service',{method:'POST'}),404),null);
+  assert.equal(siteErrorResponse(request('/a/service',{headers:{accept:'application/json'}}),404),null);
+  assert.equal(siteErrorResponse(request('/a/service',{headers:{accept:'text/html;q=0'}}),404),null);
+  assert.equal(siteErrorResponse(request('/a/service',{headers:{'sec-fetch-dest':'script'}}),404),null);
+});
+test('unrecognized nested generic shell replaced, valid roots/routes preserved',async()=>{
+  const result=replaceUnresolvedWorkspaceService(request('/bbq/order'),fallback());
+  assert.equal(result.status,404);
+  assert.doesNotMatch(await result.text(),/unrelated operating spaces/);
+  for(const path of ['/guro/','/deployment-probe'])assert.equal(replaceUnresolvedWorkspaceService(request(path),fallback('space-workspace')),null);
+  for(const marker of ['space-storefront','bbqcg-qr-order','space-organization','space-home'])assert.equal(replaceUnresolvedWorkspaceService(request('/bbqcg/order'),fallback(marker)),null,marker);
+  assert.equal(replaceUnresolvedWorkspaceService(request('/a/service'),fallback('space-workspace-service',503)),null);
+  assert.equal(replaceUnresolvedWorkspaceService(request('/a/service'),fallback('space-workspace-service',200,'application/json')),null);
+});
+test('gateway short-circuits before shell/discovery and attribution',()=>{
+  const source=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
+  assert.match(source,/const unresolved=replaceUnresolvedWorkspaceService\(request,routed\);\s*if\(unresolved\)return unresolved;/);
+  assert.match(source,/request\.method==='GET'&&!isSiteErrorResponse\(response\)\?decorateDiscoveryResponse/);
+  assert.match(source,/if\(isSiteErrorResponse\(response\)\)return finalize\(response\);\s*\/\/ Phase 8/);
+  assert.match(source,/if\(isSiteErrorResponse\(response\)\)return applyPlatformSecurityHeaders\(response,request\);/);
+});
