@@ -238,8 +238,8 @@ jobs:
       - name: Verify AI agency canonical routes and anonymous access boundary
         run: node scripts/verify-ekodibiz-ai-agency-live.mjs
 
+  # Separate browser failure domain; protected worker release never relies on an untrusted profile.
   verify-agency-native:
-    # Separate browser failure domain; protected worker release never relies on an untrusted profile.
     needs: deploy-production
     if: ${{ needs.deploy-production.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
