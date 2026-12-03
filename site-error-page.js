@@ -38,3 +38,6 @@ export function replaceUnresolvedWorkspaceService(request,response){
   const segments=new URL(request.url).pathname.split('/').filter(Boolean);
   return segments.length>1?siteErrorResponse(request,404):null;
 }
+
+// A generic root is a private membership-resolution document, not a public site.
+export function isNeutralWorkspaceResponse(response){return response?.status===200&&response.headers.get('x-ekodi-route')==='space-workspace'&&response.headers.get('x-ekodi-space-route-mode')==='member-resolution';}
