@@ -39,6 +39,7 @@
     anthropic:'Claude 유료 API · 명시적 예산/승인 필요 · 자동 유료전환 없음',
     'factchat-ekodi':'FactChat 에코디 계정 · 크레딧 차감(유료) · 명시적 예산/승인 필요 · 기본 체인에 자동 편입 안 됨',
     'factchat-institution':'국립목포대 기관계정 · 최고관리자 사용 승인 시에만 라우팅 · 연결 확인은 크레딧을 쓰지 않는 키 검증',
+    'upstage-solar':'국산 AI(소버린) · 무료·지원 크레딧 전용 확인 후에만 활성화 · 기본 체인에 자동 편입 안 됨 · 모두의 AI 공식 API 공개 시 같은 통로로 연결',
   });
   const AI_KEY_LINKS=Object.freeze({
     openai:'https://platform.openai.com/api-keys',
@@ -52,6 +53,7 @@
     anthropic:'https://platform.claude.com/settings/keys',
     'factchat-ekodi':'https://factchat-cloud.mindlogic.ai/',
     'factchat-institution':'https://mokpo.factchat.bot/dashboard/developers',
+    'upstage-solar':'https://console.upstage.ai/api-keys',
   });
   const CAP_LABELS={default:'기본',documents:'문서 AI',admin:'관리자 AI',marketing:'마케팅 AI',translation:'번역'};
   let aiView='operations',aiDetailSelection='';

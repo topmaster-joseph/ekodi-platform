@@ -32,7 +32,7 @@ async function withFetch(handler,run){const original=globalThis.fetch;globalThis
 
 test('canonical free-first chain is unchanged and FactChat accounts are opt-in route targets only',()=>{
   assert.deepEqual(AI_PROVIDER_CONTROL_CONTRACT.providerOrder,['cloudflare-workers-ai','gemini','openrouter-free','groq-free','cerebras-free','qwen-free','deepseek-free-credit','huggingface-free-credit','openai','anthropic']);
-  assert.deepEqual([...AI_PROVIDER_CONTROL_CONTRACT.optInProviders],['factchat-ekodi','factchat-institution']);
+  assert.deepEqual([...AI_PROVIDER_CONTROL_CONTRACT.optInProviders],['factchat-ekodi','factchat-institution','upstage-solar']);
   assert.ok(AI_PROVIDER_CONTROL_CONTRACT.providers.includes('factchat-institution'));
 });
 
