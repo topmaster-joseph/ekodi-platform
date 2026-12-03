@@ -31,3 +31,9 @@ test('network gate matches exact scope, body, expiration and mutation budget',()
  assert.equal(gate('POST',p.origin+'/submit',Buffer.from(body)),false);
  now=p.expiresAt;assert.equal(gate('GET',p.origin+'/form',null),false);
 });
+
+test('upload action requires bounded synthetic file identity and digest, never a local path',()=>{
+ const action={type:'upload',selector:'#file',fileId:'fixture-file-01',fileSha256:hash,fileName:'synthetic-proof.txt',mimeType:'text/plain',size:20};
+ const p=plan();p.actions.unshift(action);assert.doesNotThrow(()=>validateSyntheticBrowserPlan(p));
+ for(const patch of [{fileName:'../secret.txt'},{fileName:'document.pdf'},{fileSha256:'bad'},{size:65537},{mimeType:'application/octet-stream'},{path:'/etc/passwd'},{fileId:'../file'}])assert.throws(()=>validateSyntheticBrowserPlan({...p,actions:[{...action,...patch},...p.actions.slice(1)]}),/BROWSER_FILE_SCOPE_INVALID/);
+});
