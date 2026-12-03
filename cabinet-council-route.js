@@ -15,7 +15,7 @@ const PREFIX='/cabinet';
 const SOURCE_ORIGIN='https://www.korea.kr';
 export const CABINET_SOURCE_LIST=SOURCE_ORIGIN+'/briefing/stateCouncilList.do';
 export const CABINET_ARCHIVE_URL='https://theme.archives.go.kr/next/cabinet/viewArchiveDescription.do';
-const LIST_PAGES=4;            // 정책브리핑 목록 1쪽 약 30건 × 4쪽 = 현 정부 전체 회차를 덮는다(2026-12 기준 68건).
+const LIST_PAGES=8;            // 정책브리핑 목록은 1쪽 10건, 2026-12 기준 67건 → 8쪽까지 읽는다(3분 캐시).
 const LIST_TTL=180;            // 초. 화면은 60초마다 다시 묻고, 원출처는 3분에 한 번만 읽는다.
 const ITEM_TTL=3600;
 const FETCH_TIMEOUT_MS=8000;
@@ -83,6 +83,24 @@ export function parseCabinetList(html){
       url:roundOnly?CABINET_SOURCE_LIST:`${SOURCE_ORIGIN}${path}?newsId=${id}`,
     });
   }
+  // 링크가 아닌 요소(버튼·스크립트 링크·이미지 대체텍스트)로만 보이는 회차도 놓치지 않도록
+  // 본문 텍스트에서 「제N회 (임시) 국무회의 (결과) 브리핑 + 날짜」를 한 번 더 찾는다.
+  const known=new Set(out.filter(x=>x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
+  const textOnly=src.replace(/<img\b[^>]*\balt=["']([^"']*)["'][^>]*>/gi,' $1 ');
+  const flat=htmlToText(textOnly);
+  const re=/제\s*(\d{1,3})\s*회\s*(임시\s*)?국무회의\s*(?:결과\s*)?브리핑/g;let t;
+  while((t=re.exec(flat))){
+    const before=flat.slice(Math.max(0,t.index-12),t.index);
+    if(/수어/.test(before))continue;
+    const key=`${Number(t[1])}${t[2]?'t':''}`;
+    if(known.has(key))continue;
+    const near=flat.slice(t.index,t.index+t[0].length+160);
+    const d=/(20\d{2})[.\-](\d{2})[.\-](\d{2})/.exec(near);
+    if(!d)continue;
+    known.add(key);
+    const date=`${d[1]}-${d[2]}-${d[3]}`;
+    out.push({id:`r${key}`,title:oneLine(t[0]),date,year:Number(d[1]),round:Number(t[1]),extraordinary:!!t[2],kind:'briefing',detail:false,url:CABINET_SOURCE_LIST});
+  }
   const realRounds=new Set(out.filter(x=>x.detail&&x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
   return out.filter(x=>x.detail||!realRounds.has(`${x.round}${x.extraordinary?'t':''}`));
 }
@@ -143,8 +161,8 @@ async function cachePut(key,value,ttl,ctx){
   const p=c.put(key,res).catch(()=>{});
   if(ctx?.waitUntil)ctx.waitUntil(p);else await p;
 }
-const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v2';
-const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v2';
+const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v3';
+const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v3';
 const itemKey=id=>`https://ekodi.kr/__cache/cabinet/item/v1/${id}`;
 
 export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){

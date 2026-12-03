@@ -110,3 +110,16 @@ test('page does not offer a detail button for rounds without a source id', async
   assert.match(html,/원출처에서 확인/);
 });
 
+const BUTTON_PAGE=`<div class="contents_area">
+<button type="button" onclick="goView(this)" data-param="x"><strong>제51회 국무회의 브리핑</strong></button><p class="date">2026.12.01</p>
+<div class="thumb"><img src="/a.jpg" alt="제50회 국무회의 브리핑"><span>2026.11.24</span></div>
+<p>수어 영상 제50회 국무회의 결과 브리핑 2026.11.24</p>
+</div>${LIST_PAGE}`;
+
+test('rounds shown only as buttons or image alt text are still listed once', ()=>{
+  const items=sortCabinetItems(parseCabinetList(BUTTON_PAGE)).filter(x=>x.kind!=='sign');
+  assert.deepEqual(items.slice(0,2).map(x=>[x.round,x.date,x.detail,x.id]),[[51,'2026-12-01',false,'r51'],[50,'2026-11-24',false,'r50']]);
+  assert.equal(items.filter(x=>x.round===50).length,1,'sign-language caption does not duplicate the round');
+  assert.equal(items.filter(x=>x.round===49).length,1);
+});
+
