@@ -60,7 +60,7 @@ import { isStorePosAgentDownloadPath, storePosAgentDownload } from './store-pos-
 import { tenantAdminCommandHomeScript, tenantAdminCommandHomeCss } from './tenant-admin-command-home.js';
 import { isLearningPath, learningPage, learningScript, learningStyles } from './learning-page.js';
 import { decorateDiscoveryResponse } from './discovery-layer.js';
-import { isSiteErrorResponse, replaceUnresolvedWorkspaceService, siteErrorResponse } from './site-error-page.js';
+import { isSiteErrorResponse, isNeutralWorkspaceResponse, replaceUnresolvedWorkspaceService, siteErrorResponse } from './site-error-page.js';
 import { ensureSiteDiscoveryHead } from './site-discovery-head.js';
 import { realtimeTenantAdminFromPath, realtimeTenantFromPath } from './realtime-tenant-registry.js';
 import { managementCameraPage, tenantLivePage } from './tenant-live-page.js';
@@ -343,6 +343,7 @@ async function routePublicWorkspace(request,env){
   const unresolved=replaceUnresolvedWorkspaceService(request,routed);
   if(unresolved)return unresolved;
   if(isSiteErrorResponse(routed))return routed;
+  if(isNeutralWorkspaceResponse(routed))return request.method==='HEAD'?new Response(null,routed):rewriteWorkspaceShellAssets(routed);
   if(isBbqcgChromePublicRoute(workspacePath,routed.headers.get('x-ekodi-route'))){
     routed.headers.set('x-ekodi-public-surface','customer-storefront');
     return finalize(injectEkodiShell(routed,'space','public',{existingHeader:true,contextKind:'public'}));
@@ -805,7 +806,7 @@ async function routePlatform(request,env,ctx){
       if(['GET','HEAD'].includes(request.method)&&url.pathname.startsWith(EKODIBIZ_ASSET_PREFIX))return routeEkodiBizAsset(request,env);
       if(['GET','HEAD'].includes(request.method)&&url.pathname===DEPLOYMENT_PROBE_PATH)return routeDeploymentProbe(request,env);
       if(['GET','HEAD'].includes(request.method)&&/^\/mokpo-presbytery(?:\/|$)/.test(url.pathname)){const path=url.pathname;const policyBase='/mokpo-presbytery/mission/policy-council-2026';const isPolicyPage=path===policyBase||path===policyBase+'/';const isPolicyScript=path===policyBase+'/app.js';const viewerBase='/mokpo-presbytery/mission/viewer';const isViewerPage=path===viewerBase||path===viewerBase+'/';const isViewerScript=path===viewerBase+'/viewer.js';const isSiteScript=path==='/mokpo-presbytery/mission/site.js';const isRosterPage=path==='/mokpo-presbytery/roster'||path==='/mokpo-presbytery/roster/';const isRosterScript=path==='/mokpo-presbytery/roster/roster.js';if(!isPolicyPage&&!isPolicyScript&&!isViewerPage&&!isViewerScript&&!isSiteScript&&!isRosterPage&&!isRosterScript&&!/^\/mokpo-presbytery\/(?:mission\/?)?$/.test(path)&&path!=='/mokpo-presbytery')return new Response('Not Found',{status:404,headers:{'cache-control':'no-store'}});if(!env?.ASSETS?.fetch)return new Response('Site assets unavailable',{status:503,headers:{'cache-control':'no-store'}});const target=new URL(request.url);target.pathname=isRosterScript?'/mokpo-presbytery/roster/roster.js':isRosterPage?'/mokpo-presbytery/roster/':isSiteScript?'/mokpo-presbytery/mission/site.js':isViewerScript?viewerBase+'/viewer.js':isViewerPage?viewerBase+'/':isPolicyScript?policyBase+'/app.js':isPolicyPage?policyBase+'/':path.startsWith('/mokpo-presbytery/mission')?'/mokpo-presbytery/mission/':'/mokpo-presbytery/';const upstream=await env.ASSETS.fetch(new Request(target.toString(),request));const out=new Response(upstream.body,upstream);out.headers.set('cache-control','no-store');out.headers.set('x-robots-tag','noindex, nofollow, noarchive');out.headers.set('x-ekodi-route','mokpo-presbytery-static-pilot');return out;}
-      if(['GET','HEAD'].includes(request.method)&&isPublicWorkspacePath(url.pathname)&&!isEkodiBizOwnedPath(url.pathname)){const response=await routePublicWorkspace(request,env);return request.method==='GET'&&!isSiteErrorResponse(response)?decorateDiscoveryResponse(response,url.pathname):response;}
+      if(['GET','HEAD'].includes(request.method)&&isPublicWorkspacePath(url.pathname)&&!isEkodiBizOwnedPath(url.pathname)){const response=await routePublicWorkspace(request,env);return request.method==='GET'&&!isSiteErrorResponse(response)&&!isNeutralWorkspaceResponse(response)?decorateDiscoveryResponse(response,url.pathname):response;}
       if(['GET','HEAD'].includes(request.method)&&url.pathname.startsWith(WORKSPACE_ASSET_PREFIX))return routeWorkspaceAsset(request,env);
       if(['GET','HEAD'].includes(request.method)&&url.pathname==='/auth/start'){
         const auth=workspaceAuthRedirect(request);if(auth)return auth;
@@ -872,7 +873,7 @@ const ekodiSharedSiteEntry={
       response=applyTrafficResponsePolicy(response,request,traffic);
       // FOOTER-TRAFFIC-GUARANTEE: every public HTML page leaving the Shared Site shows footer visit stats.
       try{response=ensureFooterTraffic(response,request)}catch(error){console.error('footer traffic guarantee skipped',error)}
-      if(isSiteErrorResponse(response))return applyPlatformSecurityHeaders(response,request);
+      if(isSiteErrorResponse(response)||isNeutralWorkspaceResponse(response))return applyPlatformSecurityHeaders(response,request);
       // EKODI-CONTENT-PROTECTION-001: admin·member·reader documents get the copy/capture deterrent + forensic trace.
       // EKODI-CSP-REPORT-001: sampled report-only CSP on documents that ship no enforcing policy.
       return applyContentProtection(response,request,env).then(response=>applyPlatformSecurityHeaders(applyCspReportOnly(response,request,env),request));
@@ -921,7 +922,7 @@ const ekodiSharedSiteEntry={
     const adminPublicationSite=await resolvePublicationSiteForRequest(request,env,{admin:true});
     let response;
     try{response=await routePlatform(request,env,ctx)}catch(error){record(500);throw error}
-    if(isSiteErrorResponse(response))return finalize(response);
+    if(isSiteErrorResponse(response)||isNeutralWorkspaceResponse(response))return finalize(response);
     // Phase 8: 쿠키가 있는 제휴 클릭·에코디몰 주문 생성만 비동기로 귀속한다(응답은 바꾸지 않음).
     response=observeAttributedResponse(request,env,ctx,response);
     if(adminPublicationSite){
