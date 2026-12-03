@@ -594,20 +594,24 @@ async function appShell(request,env,route='space-home',profile=DEFAULT_PAGE_PROF
   const contentType=asset.headers.get('content-type')||'';
   if(!contentType.includes('text/html'))return withHeaders(env,asset,route);
   let html=await asset.text();
+  const gated=route==='space-workspace'&&new URL(request.url).pathname!=='/deployment-probe';
   const tokens={
-    '__SPACE_PAGE_DOCUMENT_TITLE__':profile.documentTitle,
+    '__SPACE_PAGE_DOCUMENT_TITLE__':gated?'서비스 연결 안내 · EKODI':profile.documentTitle,
+    '__SPACE_ROUTE_MODE__':gated?'member-resolution':'normal',
+    '__SPACE_ROUTE_GATE_CLASS__':gated?'':'hidden',
     '__SPACE_PAGE_NAME__':profile.name,
     '__SPACE_PAGE_KICKER__':profile.kicker,
     '__SPACE_PAGE_LEAD__':profile.lead,
     '__SPACE_PAGE_THEME__':profile.theme,
     '__SPACE_PAGE_DESCRIPTION__':profile.description,
     '__SPACE_PAGE_ROBOTS__':profile.robots||'noindex,nofollow,noarchive',
-    '__SPACE_PUBLIC_CLASS__':profile.theme==='yogurt'?'':'hidden',
-    '__SPACE_INTERNAL_CLASS__':profile.theme==='yogurt'?'hidden':'',
+    '__SPACE_PUBLIC_CLASS__':!gated&&profile.theme==='yogurt'?'':'hidden',
+    '__SPACE_INTERNAL_CLASS__':gated||profile.theme==='yogurt'?'hidden':'',
   };
   for(const [token,value] of Object.entries(tokens))html=html.replaceAll(token,htmlText(value));
   const headers=new Headers(asset.headers);headers.delete('content-length');headers.delete('content-encoding');headers.delete('etag');
-  return withHeaders(env,new Response(html,{status:asset.status,statusText:asset.statusText,headers}),route);
+  if(gated){headers.set('x-ekodi-space-route-mode','member-resolution');headers.set('x-robots-tag','noindex, nofollow, noarchive');}
+  return withHeaders(env,new Response(request.method==='HEAD'?null:html,{status:asset.status,statusText:asset.statusText,headers}),route);
 }
 
 export default{
