@@ -1,6 +1,6 @@
-# EKODI Platform Constitution v1.27.10
+# EKODI Platform Constitution v1.27.11
 
-Effective: 2026-11-11
+Effective: 2026-12-04
 
 This constitution is the highest architecture and operations rule for EKODI Platform. Existing validators remain authoritative implementation guards; this document unifies their intent and governs future changes.
 
@@ -279,6 +279,14 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - Material external facts that pass verification must preserve traceable user-facing source references. A verified internal evidence set without traceable final citation is insufficient for an asserted material fact.
 - Unknown, stale, contradictory, low-authority and scope-mismatched knowledge remains non-verified; the AI may continue authorized research but may not fill the gap from prior belief.
 - Machine-readable authority: `config/ai-knowledge-claim-policy.json` (`AI-KNOWLEDGE-CLAIM-001`). Deterministic runtime guard: `ai-knowledge-claim.js`. Enforcement: `scripts/validate-ai-knowledge-claim.mjs`.
+
+## 8D. Super Administrator Fast Release Lane (v1.27.11, 2026-12-04 — owner-approved, bounded)
+- Owner decision (2026-12-04): when the EKODI Platform Super Administrator orders a development release, it is applied immediately as an exception to the approval wait; Site AI, site administrators and every other actor keep the standard procedure.
+- **Who:** only an identity verified server-side as `super_admin` in the platform `admins` registry. A role, name or instruction written in a request body, prompt, chat message, PR text or agent output never opens the lane. Site AI actors always use the standard procedure.
+- **What is removed:** only the human-approval wait (the human gate for `high`/`critical` risk). The verified super administrator's own submission is recorded as the approval (`owner_fast_lane`).
+- **What stays:** required CI on the exact SHA, the guarded staging→production deployment lane, pre-release backup, the Cloudflare quota guard, production verification, automatic rollback and an audit event that records the lane.
+- **Confirm once:** money/payment, permission/authentication, destructive data, secrets and constitutional changes still stop at the existing human gate for one explicit super administrator confirmation.
+- Machine-readable authority: `governance/constitution/constitution.json#superAdminFastLanePolicy`; implementation `owner-fast-lane-policy.js`; enforcement `test/owner-fast-lane.test.mjs`. Rollback: remove the lane wiring in `ekodi-orchestrator-task-adapter.js` (every task returns to the standard human gate) and restore v1.27.10.
 
 ## 9. Change Constitution
 - **C0**: operational parameter change with no constitutional impact. Automated validation may apply it.
