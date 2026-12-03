@@ -54,7 +54,7 @@ export function parseCabinetList(html){
   const anchor=/<a\b([^>]*)>([\s\S]*?)<\/a>/gi;let m;
   while((m=anchor.exec(src))){
     const attrs=m[1];
-    const title=oneLine(htmlToText(m[2]).replace(/20\d{2}[.\-]\d{2}[.\-]\d{2}\.?/g,' '));
+    const title=oneLine(htmlToText(m[2]).replace(/20\d{2}[.\-]\d{2}[.\-]\d{2}\.?/g,' ')).replace(/^(?:이전|다음)\s*(?:기사|글)?\s*[:：]?\s*/,'');
     if(!/국무회의/.test(title)||title.length>120)continue;
     const idMatch=/newsId=(\d{6,12})/.exec(attrs)||/['"(,=\s]\s*['"]?(1[45]\d{7})['"]?(?=[\s,)'"]|$)/.exec(attrs);
     // 정책브리핑 상단 '콘텐츠 영역'의 최신 회차는 newsId 없는 공통 링크(pageParam)로 나온다.
@@ -138,7 +138,7 @@ export function parseCabinetItem(html){
   const itemRe=/<\s*([^<>\n]{4,160}?(?:법률안|공포안|령안|규칙안|동의안|계획안|예산안|조약|협정|건|안))\s*>/g;
   let a;while((a=itemRe.exec(text))&&agenda.length<80){const t=oneLine(a[1]);if(!agendaSeen.has(t)){agendaSeen.add(t);agenda.push(t)}}
   return {
-    title:titleMatch?oneLine(titleMatch[0]):'',
+    title:titleMatch?oneLine(titleMatch[0]).replace(/\s+[-|].*$/,''):'',
     date:dateMatch?`${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`:'',
     summary,counts,reports,agenda,
   };
@@ -161,9 +161,9 @@ async function cachePut(key,value,ttl,ctx){
   const p=c.put(key,res).catch(()=>{});
   if(ctx?.waitUntil)ctx.waitUntil(p);else await p;
 }
-const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v4';
-const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v4';
-const LEGACY_STALE_KEYS=['https://ekodi.kr/__cache/cabinet/list-stale/v3','https://ekodi.kr/__cache/cabinet/list-stale/v2','https://ekodi.kr/__cache/cabinet/list-stale/v1'];
+const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v5';
+const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v5';
+const LEGACY_STALE_KEYS=['https://ekodi.kr/__cache/cabinet/list-stale/v4','https://ekodi.kr/__cache/cabinet/list-stale/v3','https://ekodi.kr/__cache/cabinet/list-stale/v2','https://ekodi.kr/__cache/cabinet/list-stale/v1'];
 const itemKey=id=>`https://ekodi.kr/__cache/cabinet/item/v1/${id}`;
 
 // 정책브리핑 '검색결과 목록'은 최신 회차를 늦게 싣는다(2026-12-04 확인: 제50회 원문은 있으나 목록은 제49회부터).
