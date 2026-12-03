@@ -4,6 +4,7 @@ on:
     paths:
       - 'supabase/migrations/20261203100000_mnubiz_alumni_members.sql'
       - 'supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql'
+      - 'supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql'
       - 'scripts/sql/mnubiz-alumni-members-*.sql'
       - 'scripts/deploy-mnubiz-alumni-members-schema.sh'
       - '.github/workflows/deploy-mnubiz-alumni-members-schema.yml'
@@ -42,7 +43,8 @@ jobs:
           set -euo pipefail
           test "$(git hash-object supabase/migrations/20261203100000_mnubiz_alumni_members.sql)" = '1b790e34ac28cabaa5ced8213715437b80938c89'
           test "$(git hash-object supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql)" = 'f3789672ed8cc7d26a6d1f0f5e50c0da557251a2'
-          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261203100000_mnubiz_alumni_members.sql supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql
+          test "$(git hash-object supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql)" = '36973623a2416b268556e77eb5672f0a45877e02'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261203100000_mnubiz_alumni_members.sql supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql
           bash -n scripts/deploy-mnubiz-alumni-members-schema.sh
           node scripts/validate-supabase-public-grants.mjs
           node --test test/mnubiz-members.test.mjs

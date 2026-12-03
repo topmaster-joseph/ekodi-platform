@@ -3,7 +3,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const FIELDS=['company','position','occupation','region','phone','email','degree','bio'];
 const GRADE={regular:'정회원',associate:'준회원'};
 const ROLE={president:'회장',secretary:'총무'};
-const ERR={REGULAR_MEMBER_REQUIRED:'준회원은 본인 정보만 볼 수 있습니다.',OFFICER_REQUIRED:'회장·총무만 처리할 수 있습니다.',DUES_NOTE_REQUIRED:'회비 확인 내용을 적어 주세요.',MEMBER_NOT_LINKED:'회원 정보가 아직 연결되지 않았습니다.'};
+const ERR={REGULAR_MEMBER_REQUIRED:'준회원은 본인 정보만 볼 수 있습니다.',OFFICER_REQUIRED:'회장·총무만 처리할 수 있습니다.',DUES_NOTE_REQUIRED:'회비 확인 내용을 적어 주세요.',MEMBER_NOT_LINKED:'회원 정보가 아직 연결되지 않았습니다.',PHONE_INVALID:'휴대폰 번호를 확인해 주세요 (010으로 시작하는 번호).',NAME_REQUIRED:'이름을 입력해 주세요.',ALREADY_LINKED:'이 이름·번호는 이미 다른 계정과 연결되어 있습니다. 총무에게 문의해 주세요.',EMAIL_IN_USE:'이 이메일은 이미 다른 회원으로 등록되어 있습니다. 총무에게 문의해 주세요.',VERIFIED_EMAIL_REQUIRED:'이메일 인증이 끝난 계정으로 로그인해 주세요.',ALREADY_REGISTERED:'이미 등록되어 있습니다.'};
 const state={sb:null,me:null,officer:false};
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -56,7 +56,14 @@ async function boot(){
   const u=await state.sb.auth.getUser();
   if(u.error||!u.data?.user){$('mb-auth').hidden=false;status('로그인이 필요합니다. 로그인 후 이 페이지로 돌아옵니다.');return}
   const me=await rpc('mnubiz_alumni_me');state.officer=!!me.officer;state.me=me.member;
-  if(!state.me&&!state.officer){status('로그인한 이메일('+(u.data.user.email||'')+')이 동문회 명단에 없습니다. 총무에게 등록 이메일을 알려 주세요.');return}
+  if(!state.me){
+   $('mb-register').hidden=false;const rf=$('mb-reg-form');rf.elements.email.value=u.data.user.email||'';
+   rf.onsubmit=async ev=>{ev.preventDefault();const b=rf.querySelector('button');b.disabled=true;
+    try{const r=await rpc('mnubiz_alumni_self_register',{p_name:rf.elements.name.value,p_phone:rf.elements.phone.value});
+     status(r.matched?'동문회 명단과 연결되었습니다. 내 정보를 확인해 주세요.':'준회원으로 등록되었습니다. 회비 확인 후 정회원으로 바뀝니다.');
+     setTimeout(()=>location.reload(),1200)}catch(e){status('등록하지 못했습니다: '+message(e));b.disabled=false}};
+   if(!state.officer){status('회원 등록을 위해 이름과 휴대폰 번호를 입력해 주세요.');return}
+  }
   if(state.me){$('mb-profile').hidden=false;fillProfile(state.me)}
   $('mb-form').onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget;const p={name:f.elements.name.value};
    for(const k of FIELDS){if(k!=='email')p[k]=f.elements[k].value;p['show_'+k]=f.elements['show_'+k].checked}
