@@ -10,9 +10,9 @@ assert.ok(start>=0&&end>start);
 const id='orch_abcdefghijklmnop';
 const accepted={ok:true,accepted:true,code:'EKODI_ORCHESTRATOR_TASK_SUBMITTED',taskId:id,branchRef:'ai/ekodi-admin/'+id,state:'blocked',stateVersion:3,humanGate:{required:true},executionAuthorized:false,deploymentAuthorized:false,productionVerified:false};
 const command='/배포 space PR #10772 검증된 코드의 보호 배포를 진행하라.';
-function fixture({authenticated=true,origin='https://ekodi.kr',status=202,data=accepted,lookup={ok:true,task:{taskId:id,state:'blocked'}}}={}){
- const calls=[],messages=[],notices=[];
- const sandbox={API:'https://ekodi.kr',location:{origin},state:{},token:()=>authenticated?'synthetic-session':'',headers:()=>({authorization:'Bearer synthetic-session','content-type':'application/json'}),crypto:webcrypto,TextEncoder,Uint8Array,EXTERNAL_SECRET_RE:/(?:password|token)\s*[:=]/i,setTab(){},showStatus(...args){notices.push(args)},ensureSession:()=>({id:'test-session'}),addSessionMessage(...args){messages.push(args)},renderAi(){},refreshSummary:async()=>{},fetch:async(url,options)=>{calls.push({url,options,body:JSON.parse(options.body)});return{status,json:async()=>data}},api:async path=>{calls.push({path});return lookup}};
+function fixture({authenticated=true,origin='https://ekodi.kr',status=202,data=accepted,lookup={ok:true,task:{taskId:id,state:'blocked'}},switchOnFetch=false}={}){
+ const calls=[],messages=[],notices=[];let sessionToken=authenticated?'synthetic-session':'';
+ const sandbox={API:'https://ekodi.kr',location:{origin},state:{},token:()=>sessionToken,headers:()=>({authorization:'Bearer synthetic-session','content-type':'application/json'}),crypto:webcrypto,TextEncoder,Uint8Array,EXTERNAL_SECRET_RE:/(?:password|token)\s*[:=]/i,setTab(){},showStatus(...args){notices.push(args)},ensureSession:()=>({id:'test-session'}),addSessionMessage(...args){messages.push(args)},renderAi(){},refreshSummary:async()=>{},fetch:async(url,options)=>{calls.push({url,options,body:JSON.parse(options.body)});if(switchOnFetch)sessionToken='different-synthetic-session';return{status,json:async()=>data}},api:async path=>{calls.push({path});return lookup}};
  vm.createContext(sandbox);vm.runInContext(source.slice(start,end)+'\nthis.handle=handleOfficialHttpsCommand;',sandbox);
  return {handle:sandbox.handle,calls,messages,notices};
 }
@@ -43,7 +43,7 @@ test('invalid, unauthenticated and off-origin official commands never execute or
  const f=fixture();assert.equal(await f.handle('일반 대화'),false);assert.equal(f.calls.length,0);
 });
 test('reject invalid receipts and query central task without claiming deployment',async()=>{
- for(const options of [{status:403},{data:{...accepted,accepted:false}},{data:{...accepted,branchRef:'ai/other/'+id}},{data:{...accepted,productionVerified:true}}]){
+ for(const options of [{status:403},{data:{...accepted,accepted:false}},{data:{...accepted,branchRef:'ai/other/'+id}},{data:{...accepted,productionVerified:true}},{data:{...accepted,state:'failed'}},{data:{...accepted,humanGate:null}},{switchOnFetch:true}]){
   const f=fixture(options);assert.equal(await f.handle(command),true);assert.ok(f.messages.some(m=>m[2]?.status==='failed'));assert.ok(!f.messages.some(m=>m[1].includes('공식 작업번호를 받았습니다')));
  }
  const f=fixture();assert.equal(await f.handle('/작업 '+id),true);assert.equal(f.calls[0].path,'/api/control/ai/v8/orchestrator/tasks/'+id);assert.ok(f.messages.some(m=>m[1].includes('상태: blocked')));
