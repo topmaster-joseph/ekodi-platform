@@ -156,7 +156,7 @@
     // home before Control decides; mark the home now, before the saved state is applied.
     if(onAdminHome())document.body.classList.add('admin-command-home');
     root=el('div','ekodi-assist');root.id='ekodiAssistDock';
-    root.innerHTML='<button type="button" class="ekodi-assist-launcher" id="ekodiAssistLauncher" aria-label="에코디와 대화 열기" aria-expanded="false">✦<span class="ekodi-assist-badge" id="ekodiAssistBadge" hidden></span></button><section class="ekodi-assist-panel" id="ekodiAssistPanel" hidden aria-label="에코디와 대화하기"><aside class="ekodi-assist-rail" id="ekodiAssistRail"><div class="ekodi-assist-rail-head"><strong id="ekodiAssistRailTitle">최근 대화</strong><button type="button" id="ekodiAssistNew" aria-label="새 대화">＋</button></div><div class="ekodi-assist-tabs" role="tablist"><button type="button" class="ekodi-assist-tab" data-assist-tab="ai">에코디와 대화</button><button type="button" class="ekodi-assist-tab" data-assist-tab="inbox">대화 · 문의</button></div><label class="ekodi-assist-search"><span>⌕</span><input id="ekodiAssistSearch" type="search" placeholder="최근 대화 검색" autocomplete="off"></label><div class="ekodi-assist-history" id="ekodiAssistHistory"></div><div class="ekodi-assist-rail-foot"><small id="ekodiAssistContext">현재 화면을 확인 중입니다.</small><a href="/operator" target="_blank" rel="noopener">운영자 전체 화면 ↗</a></div></aside><main class="ekodi-assist-main"><header class="ekodi-assist-head"><button type="button" class="ekodi-assist-rail-toggle" id="ekodiAssistRailToggle" aria-label="최근 대화 보기" aria-controls="ekodiAssistRail" aria-expanded="false">☰</button><div class="ekodi-assist-title"><strong id="ekodiAssistTitle">새 대화</strong><small>EKODI Orchestrator · 권한 기반 안전 실행</small></div><button type="button" class="ekodi-assist-close" id="ekodiAssistClose" aria-label="관리자 화면으로 돌아가기">×</button></header><div class="ekodi-assist-contextbar" role="status"><span class="ekodi-assist-context-label">현재 화면</span><strong id="ekodiAssistActivePage">관리자 작업영역</strong><span class="ekodi-assist-route-status" id="ekodiAssistRouteStatus" data-state="ready">명령 대기</span></div><div class="ekodi-assist-chat-scroll" id="ekodiAssistChat" aria-live="polite" data-ekodi-main-conversation="true"></div><footer class="ekodi-assist-composer-wrap" id="ekodiAssistComposer"><section class="ekodi-assist-proactive" id="ekodiAssistProactive" aria-label="에코디 선제 제안" hidden></section><form class="ekodi-assist-composer" id="ekodiAssistForm"><textarea class="ekodi-assist-command" id="ekodiAssistCommand" rows="2" maxlength="1800" placeholder="에코디와 대화하기"></textarea><div class="ekodi-assist-execution-row"><button type="button" class="ekodi-assist-plus" id="ekodiAssistComposerNew" aria-label="새 대화">＋</button><label class="ekodi-assist-target-label"><span>실행</span><select class="ekodi-assist-target" id="ekodiAssistExecutionTarget" aria-label="실행 대상"><option value="ekodi">EKODI</option><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option><option value="gemini">Gemini</option><option value="qwen">Qwen</option><option value="factchat-institution">FactChat · 목포대</option><option value="multi">여러 AI</option></select></label><button type="submit" class="ekodi-assist-send" aria-label="선택한 대상으로 실행">실행</button></div></form><small>입력은 위 · 실행 대상은 아래 · 외부 AI 전송 시 민감정보는 차단합니다.</small></footer></main></section>';
+    root.innerHTML='<button type="button" class="ekodi-assist-launcher" id="ekodiAssistLauncher" aria-label="에코디와 대화 열기" aria-expanded="false">✦<span class="ekodi-assist-badge" id="ekodiAssistBadge" hidden></span></button><section class="ekodi-assist-panel" id="ekodiAssistPanel" hidden aria-label="에코디와 대화하기"><aside class="ekodi-assist-rail" id="ekodiAssistRail"><div class="ekodi-assist-rail-head"><strong id="ekodiAssistRailTitle">최근 대화</strong><button type="button" id="ekodiAssistNew" aria-label="새 대화">＋</button></div><div class="ekodi-assist-tabs" role="tablist"><button type="button" class="ekodi-assist-tab" data-assist-tab="ai">에코디와 대화</button><button type="button" class="ekodi-assist-tab" data-assist-tab="inbox">대화 · 문의</button></div><label class="ekodi-assist-search"><span>⌕</span><input id="ekodiAssistSearch" type="search" placeholder="최근 대화 검색" autocomplete="off"></label><div class="ekodi-assist-history" id="ekodiAssistHistory"></div><div class="ekodi-assist-rail-foot"><small id="ekodiAssistContext">현재 화면을 확인 중입니다.</small><a href="/operator" target="_blank" rel="noopener">운영자 전체 화면 ↗</a></div></aside><main class="ekodi-assist-main"><header class="ekodi-assist-head"><button type="button" class="ekodi-assist-rail-toggle" id="ekodiAssistRailToggle" aria-label="최근 대화 보기" aria-controls="ekodiAssistRail" aria-expanded="false">☰</button><div class="ekodi-assist-title"><strong id="ekodiAssistTitle">새 대화</strong><small>EKODI Orchestrator · 권한 기반 안전 실행</small></div><button type="button" class="ekodi-assist-close" id="ekodiAssistClose" aria-label="관리자 화면으로 돌아가기">×</button></header><div class="ekodi-assist-contextbar" role="status"><span class="ekodi-assist-context-label">현재 화면</span><strong id="ekodiAssistActivePage">관리자 작업영역</strong><span class="ekodi-assist-route-status" id="ekodiAssistRouteStatus" data-state="ready">명령 대기</span></div><div class="ekodi-assist-chat-scroll" id="ekodiAssistChat" aria-live="polite" data-ekodi-main-conversation="true"></div><footer class="ekodi-assist-composer-wrap" id="ekodiAssistComposer"><section class="ekodi-assist-proactive" id="ekodiAssistProactive" aria-label="에코디 선제 제안" hidden></section><form class="ekodi-assist-composer" id="ekodiAssistForm"><textarea class="ekodi-assist-command" id="ekodiAssistCommand" rows="2" maxlength="1800" placeholder="에코디와 대화하기 · /배포 서비스ID 작업내용 · /작업 작업번호"></textarea><div class="ekodi-assist-execution-row"><button type="button" class="ekodi-assist-plus" id="ekodiAssistComposerNew" aria-label="새 대화">＋</button><label class="ekodi-assist-target-label"><span>실행</span><select class="ekodi-assist-target" id="ekodiAssistExecutionTarget" aria-label="실행 대상"><option value="ekodi">EKODI</option><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option><option value="gemini">Gemini</option><option value="qwen">Qwen</option><option value="factchat-institution">FactChat · 목포대</option><option value="multi">여러 AI</option></select></label><button type="submit" class="ekodi-assist-send" aria-label="선택한 대상으로 실행">실행</button></div></form><small>입력은 위 · 실행 대상은 아래 · 외부 AI 전송 시 민감정보는 차단합니다.</small></footer></main></section>';
     document.body.appendChild(root);document.body.classList.add('admin-command-history-ready');
     root.querySelector('#ekodiAssistLauncher').addEventListener('click',()=>setOpen(true));
     root.querySelector('#ekodiAssistClose').addEventListener('click',()=>setOpen(false));
@@ -479,8 +479,51 @@
     scopedAdd('assistant','상태 확인 시간이 끝났습니다. 실행 결과로 간주하지 않습니다.',{kind:'status',status:'failed'});renderAi();
   }
 
+  // Explicit first-party HTTPS handoff. Existing server-side role and human gates are authoritative.
+  // Never pass this command to the general AI provider, log its intent locally or claim a deployment.
+  async function handleOfficialHttpsCommand(value){
+    if(!/^\/(?:배포|작업)(?:\s|$)/u.test(value))return false;
+    const release=value.match(/^\/배포\s+([a-z0-9][a-z0-9._-]{0,79})\s+([\s\S]{10,1200})$/u);
+    const lookup=value.match(/^\/작업\s+(orch_[a-z0-9][a-z0-9_-]{15,120})$/i);
+    state.tab='ai';setTab('ai',false);
+    if(!release&&!lookup){showStatus('공식 작업 명령: /배포 서비스ID 작업내용 또는 /작업 orch_작업번호',true);return true}
+    if(location.origin!==API||!token()){showStatus('에코디 관리자 인증이 필요합니다. 공식 작업을 전송하지 않았습니다.',true);return true}
+    if(EXTERNAL_SECRET_RE.test(value)){showStatus('비밀값이 포함된 요청은 전송하지 않습니다.',true);return true}
+    const session=ensureSession(release?'공식 배포 요청 · '+release[1]:'공식 작업 상태 조회');
+    const sessionId=session.id;
+    addSessionMessage('user',release?'공식 배포 요청 · '+release[1]:'공식 작업 조회 · '+lookup[1],{kind:'status',sessionId});
+    renderAi();
+    try{
+      if(release){
+        const service=release[1],intent=release[2].trim();
+        if(intent.length<10||intent.length>1200)throw Error('공식 작업 내용은 10~1200자로 작성해 주세요.');
+        // Identical intent retries use the same server-side identity-bound idempotency key.
+        const material=JSON.stringify(['https-admin-release-v1',service,intent]);
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(material));
+        const idempotencyKey='https_release_'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+        const response=await fetch(API+'/api/control/ai/v8/orchestrator/submit',{method:'POST',cache:'no-store',redirect:'error',headers:headers(true),body:JSON.stringify({service,intent,risk:'high',deploymentRequested:true,idempotencyKey})});
+        let data={};try{data=await response.json()}catch{}
+        const id=typeof data.taskId==='string'?data.taskId:'';
+        if(response.status!==202||data.ok!==true||data.accepted!==true||data.code!=='EKODI_ORCHESTRATOR_TASK_SUBMITTED'||!/^orch_[a-z0-9][a-z0-9_-]{15,120}$/i.test(id)||data.branchRef!=='ai/ekodi-admin/'+id||!Number.isInteger(data.stateVersion)||data.stateVersion<1||data.executionAuthorized!==false||data.deploymentAuthorized!==false||data.productionVerified!==false)throw Error('공식 작업 접수 영수증을 확인하지 못했습니다. 동일 명령을 재전송하면 동일 작업을 조회합니다.');
+        const label=data.humanGate?.required===true?'승인 대기':'접수 확인';
+        addSessionMessage('assistant',label+' · '+id+'\n공식 작업번호를 받았습니다. 실행·배포 완료는 아닙니다.\n상태 조회: /작업 '+id,{kind:'status',status:data.humanGate?.required===true?'awaiting_human':'active',sessionId});
+      }else{
+        const id=lookup[1];
+        const data=await api('/api/control/ai/v8/orchestrator/tasks/'+encodeURIComponent(id));
+        const task=data.task;
+        if(data.ok!==true||task?.taskId!==id||typeof task.state!=='string'||!/^[a-z_]{1,40}$/.test(task.state))throw Error('공식 작업 상태를 확인하지 못했습니다.');
+        addSessionMessage('assistant','중앙 기록 · '+id+'\n상태: '+task.state+'\n상태 조회는 실제 배포 검증을 대체하지 않습니다.',{kind:'status',status:'active',sessionId});
+      }
+      await refreshSummary();renderAi();
+    }catch{
+      addSessionMessage('assistant','공식 HTTPS 요청을 확인하지 못했습니다. 인증·연결·접수 상태를 확인하세요. 운영 배포 완료로 처리하지 않습니다.',{kind:'status',status:'failed',sessionId});renderAi();
+    }
+    return true;
+  }
+
   async function submitAi(text){
     const value=String(text||'').trim();if(!value)return;
+    if(await handleOfficialHttpsCommand(value))return;
     state.tab='ai';setTab('ai',false);
     const history=beginConversationTurn(value);const requestSessionId=activeSession()?.id;showStatus('요청을 분류하고 안전 경계를 확인 중입니다.');
     const c=context();const risky=highRiskArea(value);
