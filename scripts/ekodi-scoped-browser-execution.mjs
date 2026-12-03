@@ -10,7 +10,7 @@ const keys=(o,allowed)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o
 const pathOk=p=>typeof p==='string'&&/^\/[a-zA-Z0-9_/-]{0,200}$/.test(p)&&!p.startsWith('//')&&!p.includes('//');
 const selectorOk=s=>bounded(s,100)&&/^#[A-Za-z][A-Za-z0-9_-]*$/.test(s);
 const valueOk=v=>typeof v==='string'&&v.length<=1000&&!/[\x00-\x1f\x7f]/.test(v);
-const actionTypes=new Set(['click','fill','select','check','uncheck','press','assertText','goto']);
+const actionTypes=new Set(['click','fill','select','check','uncheck','press','assertText','goto','upload']);
 const methodTypes=new Set(['GET','HEAD','POST','PUT','PATCH','DELETE']);
 export function validateSyntheticBrowserPlan(plan){
  if(!keys(plan,['version','mode','taskId','nonce','origin','startPath','issuedAt','expiresAt','actions','requests'])||plan.version!==1||plan.mode!=='isolated-synthetic'||!id(plan.taskId)||!id(plan.nonce))reject('BROWSER_PLAN_INVALID');
@@ -22,7 +22,8 @@ export function validateSyntheticBrowserPlan(plan){
   if(!a||!actionTypes.has(a.type))reject('BROWSER_ACTION_INVALID');
   if(a.type==='goto'){if(!keys(a,['type','path'])||!pathOk(a.path))reject('BROWSER_PATH_INVALID');continue}
   if(!selectorOk(a.selector))reject('BROWSER_SELECTOR_INVALID');
-  if(a.type==='fill'||a.type==='select'){if(!keys(a,['type','selector','value'])||!valueOk(a.value))reject('BROWSER_VALUE_INVALID')}
+  if(a.type==='upload'){if(!keys(a,['type','selector','fileId','fileSha256','fileName','mimeType','size'])||!id(a.fileId)||!/^[a-f0-9]{64}$/.test(a.fileSha256||'')||!bounded(a.fileName,80)||!/^synthetic-[A-Za-z0-9_-]+\.txt$/.test(a.fileName)||a.mimeType!=='text/plain'||!Number.isSafeInteger(a.size)||a.size<1||a.size>65536)reject('BROWSER_FILE_SCOPE_INVALID')}
+  else if(a.type==='fill'||a.type==='select'){if(!keys(a,['type','selector','value'])||!valueOk(a.value))reject('BROWSER_VALUE_INVALID')}
   else if(a.type==='press'){if(!keys(a,['type','selector','key'])||!['Enter','Tab','Escape','Space','ArrowDown','ArrowUp'].includes(a.key))reject('BROWSER_KEY_INVALID')}
   else if(a.type==='assertText'){if(!keys(a,['type','selector','text'])||!bounded(a.text,300))reject('BROWSER_ASSERT_INVALID')}
   else if(!keys(a,['type','selector']))reject('BROWSER_ACTION_INVALID');
@@ -85,7 +86,7 @@ export async function executeSyntheticBrowserPlan(envelope,authority){
     return route.fulfill({response});
    }catch{blocked++;return route.abort('failed')}
   });
-  if(typeof context.routeWebSocket==='function')await context.routeWebSocket('**/*',socket=>socket.close());
+  if(typeof context.routeWebSocket==='function')await context.routeWebSocket('**/*',socket=>{blocked++;socket.close()});
   else reject('BROWSER_WEBSOCKET_GUARD_REQUIRED');
   const page=await context.newPage();
   context.on('page',p=>{if(p!==page){blocked++;void p.close()}});
@@ -105,6 +106,13 @@ export async function executeSyntheticBrowserPlan(envelope,authority){
      const type=(await target.getAttribute('type')||'').toLowerCase();
      if(['password','file','hidden'].includes(type)||/password|token|secret|otp|credential/i.test(a.selector))reject('BROWSER_CREDENTIAL_FIELD_FORBIDDEN');
      await target.fill(a.value,opts);
+    }
+    if(a.type==='upload'){
+     if((await target.getAttribute('type')||'').toLowerCase()!=='file'||typeof authority.resolveSyntheticFile!=='function')reject('BROWSER_FILE_RESOLVER_REQUIRED');
+     const supplied=await authority.resolveSyntheticFile(a.fileId);
+     if(!Buffer.isBuffer(supplied)||supplied.length!==a.size||sha(supplied)!==a.fileSha256)reject('BROWSER_FILE_INTEGRITY_FAILED');
+     // Copy only authorized bounded bytes; never pass an arbitrary file path to Chromium.
+     await target.setInputFiles({name:a.fileName,mimeType:a.mimeType,buffer:Buffer.from(supplied)},opts);
     }
     if(a.type==='select')await target.selectOption(a.value,opts);
     if(a.type==='check')await target.check(opts);
