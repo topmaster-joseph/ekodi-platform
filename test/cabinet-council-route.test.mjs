@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isCabinetCouncilPath, parseCabinetList, parseCabinetItem, sortCabinetItems, loadCabinetList, routeCabinetCouncil, discoverNewerRounds, CABINET_JS } from '../cabinet-council-route.js';
+import { isCabinetCouncilPath, parseCabinetList, parseCabinetItem, sortCabinetItems, loadCabinetList, routeCabinetCouncil, discoverNewerRounds, resetCabinetStateForTest, parseYoutubeFeed, mergeVideos, CABINET_JS, CABINET_CSS } from '../cabinet-council-route.js';
 
 const LIST_PAGE=`<ul class="list">
 <li><a href="/briefing/stateCouncilView.do?newsId=148955725&pageIndex=1"><strong>제52회 국무회의 브리핑</strong></a><span class="date">2025.12.02</span></li>
@@ -107,7 +107,7 @@ test('page does not offer a detail button for rounds without a source id', async
   const html=await res.text();
   assert.match(html,/제51회 국무회의 브리핑/);
   assert.doesNotMatch(html,/data-cabinet-detail="r51"/);
-  assert.match(html,/원출처에서 확인/);
+  assert.match(html,/class="cb-more is-link" href="https:\/\/www\.korea\.kr\/briefing\/stateCouncilList\.do"[^>]*>원문</);
 });
 
 const BUTTON_PAGE=`<div class="contents_area">
@@ -125,6 +125,7 @@ test('rounds shown only as buttons or image alt text are still listed once', ()=
 
 
 test('first page is retried once and later pages stop at the first empty batch', async ()=>{
+  resetCabinetStateForTest();
   const calls=[];let failedOnce=false;
   const list=await loadCabinetList({force:true,fetcher:async url=>{
     calls.push(url);
@@ -164,5 +165,67 @@ test('next/previous labels and site suffixes are stripped from titles', ()=>{
   assert.deepEqual(items.map(x=>x.title),['제51회 국무회의 브리핑','제49회 국무회의 브리핑']);
   const d=parseCabinetItem('<title>제50회 국무회의 브리핑 - 국무회의 브리핑 | 브리핑룸 | 대한민국 정책브리핑</title><span>2026.11.24</span>');
   assert.equal(d.title,'제50회 국무회의 브리핑');
+});
+
+const FEED=`<?xml version="1.0"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015">
+<entry><yt:videoId>AAAAAAAAAAA</yt:videoId><title>[LIVE] 이재명 대통령 주재 제52회 국무회의 생중계</title><published>2026-12-08T01:00:00+00:00</published></entry>
+<entry><yt:videoId>BBBBBBBBBBB</yt:videoId><title>정부 정책 브리핑</title><published>2026-12-07T01:00:00+00:00</published></entry>
+<entry><yt:videoId>CCCCCCCCCCC</yt:videoId><title>제51회 국무회의 &amp; 모두발언 다시보기</title><published>2026-12-01T02:00:00+00:00</published></entry>
+</feed>`;
+
+test('KTV feed keeps only cabinet-meeting videos, marks fresh live streams, and merges with earlier finds', ()=>{
+  const vids=parseYoutubeFeed(FEED);
+  assert.deepEqual(vids.map(v=>v.id),['AAAAAAAAAAA','CCCCCCCCCCC']);
+  assert.equal(vids[1].title,'제51회 국무회의 & 모두발언 다시보기');
+  assert.equal(vids[0].round,52);
+  const now=Date.parse('2026-12-08T02:00:00Z');
+  const merged=mergeVideos(vids,[{id:'DDDDDDDDDDD',title:'제50회 국무회의',published:'2026-11-24T01:00:00+00:00',thumb:'',url:''}],now);
+  assert.deepEqual(merged.map(v=>[v.id,v.live]),[['AAAAAAAAAAA',true],['CCCCCCCCCCC',false],['DDDDDDDDDDD',false]]);
+  assert.equal(mergeVideos(vids,[],Date.parse('2026-12-09T02:00:00Z'))[0].live,false,'live badge expires');
+});
+
+test('page leads with the newest video player, tabs and a year select box', async ()=>{
+  resetCabinetStateForTest();
+  const res=await routeCabinetCouncil(new Request('https://ekodi.kr/cabinet'),{},null,{fetcher:async url=>url.includes('feeds/videos.xml')?FEED:url.includes('pageIndex=1')?LIST_PAGE:''});
+  const html=await res.text();
+  assert.match(html,/<title>에코디 국무회의 실시간·다시보기<\/title>/);
+  assert.match(html,/<h1>에코디 국무회의 <span>실시간·다시보기<\/span><\/h1>/);
+  const player=html.indexOf('id="cbFrame"'), tabs=html.indexOf('role="tablist"');
+  assert.ok(player>0&&player<tabs,'player comes before the tabs');
+  assert.match(html,/youtube-nocookie\.com\/embed\/AAAAAAAAAAA/);
+  assert.match(html,/<b class="cb-live">LIVE<\/b>/);
+  assert.match(html,/id="cbYear"[^>]*><option value="">전체 연도<\/option><option value="2026">2026년<\/option><option value="2025">2025년<\/option>/);
+  assert.match(html,/id="panel-videos"[^>]*hidden/);
+  const csp=res.headers.get('content-security-policy');
+  assert.match(csp,/frame-src https:\/\/www\.youtube-nocookie\.com/);
+  assert.match(csp,/img-src 'self' data: https:\/\/i\.ytimg\.com/);
+  assert.doesNotMatch(csp,/unsafe-inline/);
+});
+
+test('stale copy is served instantly while the source is re-read in the background', async ()=>{
+  resetCabinetStateForTest();
+  let slow=0;
+  await routeCabinetCouncil(new Request('https://ekodi.kr/cabinet/api/list'),{},null,{fetcher:async url=>url.includes('pageIndex=1')?LIST_PAGE:''});
+  const waits=[];
+  const res=await routeCabinetCouncil(new Request('https://ekodi.kr/cabinet/api/list'),{},{waitUntil:p=>waits.push(p)},{fetcher:async url=>{slow++;await new Promise(r=>setTimeout(r,50));return url.includes('pageIndex=1')?LIST_PAGE:''}});
+  const body=await res.json();
+  assert.equal(body.cache,'revalidating');
+  assert.ok(body.items.length>0);
+  assert.equal(waits.length,1,'refresh handed to waitUntil');
+  await Promise.all(waits);
+  assert.ok(slow>0);
+});
+
+test('mobile layout keeps rows compact and the toolbar in one block', ()=>{
+  assert.match(CABINET_CSS,/@media \(max-width:640px\)\{.*\.cb-row\{grid-template-columns:2\.9rem auto minmax\(0,1fr\) auto/);
+  assert.match(CABINET_CSS,/@media \(min-width:960px\)\{\.cb-layout\{display:grid;grid-template-columns:minmax\(0,1\.4fr\) minmax\(0,1fr\)/,'video and list side by side on wide screens');
+});
+
+test('all-years view separates rounds with year dividers', async ()=>{
+  resetCabinetStateForTest();
+  const res=await routeCabinetCouncil(new Request('https://ekodi.kr/cabinet'),{},null,{fetcher:async url=>url.includes('pageIndex=1')?LIST_PAGE:''});
+  const html=await res.text();
+  const y26=html.indexOf('<li class="cb-ygroup" data-year="2026">2026년</li>'), y25=html.indexOf('<li class="cb-ygroup" data-year="2025">2025년</li>');
+  assert.ok(y26>0&&y25>y26);
 });
 
