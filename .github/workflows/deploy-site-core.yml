@@ -424,6 +424,8 @@ on:
       # EKODI Print pages are copied by scripts/build.mjs; JS/HTML/CSS-only
       # changes must promote through the guarded Shared Site release too.
       - 'print-studio/**'
+      # EKODI Business Card Studio (/ekodibiz/cards) is copied by scripts/build.mjs too.
+      - 'business-card-studio/**'
       # EKODI Office is built from this one source directory. Do not launch on docs-only desktop preflight.
       - 'office-prototype/**'
       - 'notifications/**'
