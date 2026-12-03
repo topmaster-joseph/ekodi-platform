@@ -3,6 +3,8 @@ name: Deploy EKODI Shared Site Core
 
 on:
   schedule:
+    # 한국시간 09:17~14:17 매시 17분(하루 6회). 이유·변경 규칙: docs/OWNER-DECISION-SHARED-SITE-DEPLOY-SCHEDULE-20261204.md
+    # 이 값을 바꾸면 위 문서의 '현재 설정'과 '변경 이력'도 함께 고칠 것 (test/deploy-schedule-record.test.mjs가 확인)
     - cron: '17 0-5 * * *'
   workflow_dispatch:
     inputs:
