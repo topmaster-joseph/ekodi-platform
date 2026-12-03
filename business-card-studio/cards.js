@@ -11,6 +11,14 @@ const STORE={
     backTitle:'무안하다 미술관',backLine:'전시기획자',backRole:'대표',backEmail:'',backUrl:''}
 };
 const MISSION={title:'에코디선교회',name:'정찬균',phone:'010 3501 8542',bank:'국민 782301-01-666597',url:'https://ekodi.kr/mission'};
+const VENDORS=[
+  {id:'adsland',name:'애즈랜드',product:'일반명함 (무광코팅 아트지 250g)',url:'https://www.adsland.com/',minQty:500,qtys:[500,1000],price:'장당 18원~',lead:'당일 출고 상품 운영',method:'옵셋',tags:['최저 단가','대량'],source:'adsland.com 메인 표기'},
+  {id:'swadpia',name:'성원애드피아',product:'일반지명함 (스노우 250·300g, 양면 컬러)',url:'https://www.swadpia.co.kr/goods/goods_intro_new/GNC',minQty:500,qtys:[500,1000],price:'2,970원~',lead:'결제·교정 후 1~2일',method:'옵셋',tags:['대량','후가공 다양'],source:'swadpia.co.kr 일반지명함 안내'},
+  {id:'swadpiaPremium',name:'성원애드피아',product:'고급지명함 (반누보 등 수입지 12종)',url:'https://www.swadpia.co.kr/goods/goods_intro_new/GNC',minQty:100,qtys:[100,200,500],price:'11,000원~',lead:'결제·교정 후 1~2일 (후가공 시 추가)',method:'옵셋·UV',tags:['고급 용지'],source:'swadpia.co.kr 고급지명함 안내'},
+  {id:'redprinting',name:'레드프린팅',product:'고급지 명함 (디지털 인쇄)',url:'https://www.redprinting.co.kr/ko/product/item/BC/BCSPDFT',minQty:100,qtys:[100,200,300,500],price:'100장 7,600원~',lead:'주문 다음 영업일 출고 예정',method:'디지털',tags:['소량','빠른 출고'],source:'redprinting.co.kr 상품 페이지'},
+  {id:'ohprintme',name:'오프린트미',product:'베이직 명함',url:'https://www.ohprint.me/',minQty:50,qtys:[50,100,200],price:'10,300원~',lead:'주문 즉시 제작 (확인필요)',method:'디지털',tags:['초소량','앱 주문'],source:'ohprint.me 메인 표기'}
+];
+let vendorId='adsland';
 let active='bbq', qrData='', qrSource='', missionQrData='', missionQrSource='', renderSerial=0;
 const isStore=()=>STORE[active].kind==='store';
 const backQrUrl=()=>isStore()?MISSION.url:(STORE[active].back==='ekodibiz'?STORE[active].backUrl:'');
@@ -105,10 +113,26 @@ s+=txt(72,214,c.backTitle,70,'#2d241d',900);
 s+=c.backLine?txt(75,262,c.backLine,25,'#6b5a4a',650):'';
 s+=path('M72 '+(c.backLine?284:244)+' H560','none','stroke="#d0543b" stroke-width="4"');
 s+=backContact(c,75,c.backLine?346:318,'#2d241d','#5d5045');s+='</svg>';return s;}
-function makeArt(side,showGuides){const c=STORE[active];let svg=(!isStore()?(side==='front'?cgmaFront(c):(c.back==='gallery'?galleryBack(c):ekodibizBack(c))):(side==='front'?storeFront(c,active==='pizza'):missionBack()));if(showGuides)svg=svg.replace('</svg>',guides()+'</svg>');return svg;}
-function updateActions(){const good=$('approve').checked&&!validated()&&!!qrData&&qrSource===STORE[active].url&&(!backQrUrl()||(!!missionQrData&&missionQrSource===backQrUrl()));
+function makeArt(side,showGuides){const c=STORE[active];let svg=(!isStore()?(side==='front'?cgmaFront(c):(c.back==='gallery'?galleryBack(c):ekodibizBack(c))):(side==='front'?storeFront(c,active==='pizza'):missionBack()));if(showGuides)svg=svg.replace('</svg>',guides()+'</svg>');else if(bleedMm()===1)svg=svg.replace('width="940" height="540" viewBox="0 0 940 540"','width="920" height="520" viewBox="10 10 920 520"');return svg;}
+function vendor(){return VENDORS.find(v=>v.id===vendorId)||VENDORS[0];}
+function fillVendors(){const sel=$('printVendor');sel.innerHTML=VENDORS.map(v=>'<option value="'+v.id+'">'+enc(v.name+' · '+v.product+' · '+v.price)+'</option>').join('');sel.value=vendorId;fillQty();}
+function fillQty(){const v=vendor(),q=$('quantity'),prev=Number(q.value)||0;q.innerHTML=v.qtys.map(n=>'<option value="'+n+'">'+n.toLocaleString('ko-KR')+'매</option>').join('');q.value=String(v.qtys.includes(prev)?prev:v.qtys[0]);}
+function bleedMm(){return $('bleed').value==='1'?1:2;}
+function liveReview(){const v=vendor(),c=STORE[active],qty=Number($('quantity').value)||0,b=bleedMm(),items=[];
+const add=(cls,t)=>items.push('<li class="'+cls+'">'+enc(t)+'</li>');
+add(qty>=v.minQty?'ok':'bad','수량 '+qty.toLocaleString('ko-KR')+'매 · '+v.name+' 최소 '+v.minQty.toLocaleString('ko-KR')+'매'+(qty>=v.minQty?' 충족':' 미달'));
+add('ok','양면 컬러 인쇄 · 완성 90 × 50mm');
+add('warn','PDF 작업 규격 '+(90+b*2)+' × '+(50+b*2)+'mm(사방 '+b+'mm) — '+v.name+' 주문 화면의 작업 사이즈와 같은지 확인');
+add('info','인쇄 방식 '+v.method+(v.method.includes('디지털')?' · 소량에 유리, 색감은 옵셋과 약간 다를 수 있음':' · 대량 단가 유리, 소량은 비효율'));
+const err=validated();add(err?'bad':'ok',err||'필수 정보·계좌·전자우편 입력 완료');
+const qrs=[c.url].concat(backQrUrl()?[backQrUrl()]:[]);add(qrData&&(!backQrUrl()||missionQrData)?'ok':'warn','QR '+qrs.length+'개 생성 — 인쇄 전 휴대폰으로 스캔 확인: '+qrs.map(u=>u.replace(/^https?:\/\//,'')).join(', '));
+add($('finish').value.includes('무광')?'info':'info','후가공 '+$('finish').value+' — 업체 옵션에서 같은 항목 선택');
+add('info','예상 가격 '+v.price+' · '+v.lead+' (최종 금액은 업체에서 확정)');
+$('liveReview').innerHTML=items.join('');$('vendorMeta').textContent=v.tags.join(' · ')+' · 출처: '+v.source;
+$('vendor').href=v.url;$('vendorLabel').textContent=v.name+' 주문 페이지 열기';}
+function updateActions(){const good=$('approve').checked&&!validated()&&Number($('quantity').value)>=vendor().minQty&&!!qrData&&qrSource===STORE[active].url&&(!backQrUrl()||(!!missionQrData&&missionQrSource===backQrUrl()));
 $('download').disabled=!good;$('request').disabled=!good;
-$('vendor').setAttribute('aria-disabled',String(!good));
+$('vendor').setAttribute('aria-disabled',String(!good||Number($('quantity').value)<vendor().minQty));liveReview();
 if(!good&&$('approve').checked)setStatus(validated()||'QR코드 생성이 완료되지 않았습니다.',true);
 }
 async function makeQr(box,url){box.innerHTML='';if(!validUrl(url))return '';
@@ -125,9 +149,9 @@ await generateQr(c.url);if(backQrUrl())await generateMissionQr(backQrUrl());if(s
 $('frontPreview').innerHTML=makeArt('front',true);$('backPreview').innerHTML=makeArt('back',true);
 updateActions();if(!validated())setStatus('양면 검토 후 PDF를 생성하세요.',false);else setStatus(validated(),true);}
 let scheduled=false;function scheduleRender(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;render();});}
-function urlToJpeg(svg){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{try{const canvas=document.createElement('canvas');canvas.width=1110;canvas.height=638;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1110,638);ctx.drawImage(img,0,0,1110,638);const data=canvas.toDataURL('image/jpeg',.96);resolve(Uint8Array.from(atob(data.split(',')[1]),c=>c.charCodeAt(0)));}catch(e){reject(e)}};img.onerror=()=>reject(Error('명함 인쇄 이미지로 변환하지 못했습니다.'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});}
-function pdfBytes(images){const encoder=new TextEncoder(), chunks=[], offsets=[0];let length=0;const push=s=>{const b=typeof s==='string'?encoder.encode(s):s;chunks.push(b);length+=b.length};
-const pageW=(94*72/25.4).toFixed(5),pageH=(54*72/25.4).toFixed(5);
+function urlToJpeg(svg){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{try{const canvas=document.createElement('canvas');const W=bleedMm()===1?1086:1110,H=bleedMm()===1?614:638;canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.drawImage(img,0,0,W,H);const data=canvas.toDataURL('image/jpeg',.96);resolve(Uint8Array.from(atob(data.split(',')[1]),c=>c.charCodeAt(0)));}catch(e){reject(e)}};img.onerror=()=>reject(Error('명함 인쇄 이미지로 변환하지 못했습니다.'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});}
+function pdfBytes(images,small){const encoder=new TextEncoder(), chunks=[], offsets=[0];let length=0;const push=s=>{const b=typeof s==='string'?encoder.encode(s):s;chunks.push(b);length+=b.length};
+const pageW=(small?92*72/25.4:94*72/25.4).toFixed(5),pageH=(small?52*72/25.4:54*72/25.4).toFixed(5),IW=small?1086:1110,IH=small?614:638;
 const objects=[
   '<< /Type /Catalog /Pages 2 0 R >>',
   '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
@@ -136,27 +160,29 @@ const objects=[
 ];
 push('%PDF-1.4\n%EKODI\n');
 for(let i=1;i<=8;i++){offsets[i]=length;push(i+' 0 obj\n');if(i<=4){push(objects[i-1]+'\n');}
-if(i===5||i===6){const img=images[i-5];push('<< /Type /XObject /Subtype /Image /Width 1110 /Height 638 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.length+' >>\nstream\n');push(img);push('\nendstream\n');}
+if(i===5||i===6){const img=images[i-5];push('<< /Type /XObject /Subtype /Image /Width '+IW+' /Height '+IH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.length+' >>\nstream\n');push(img);push('\nendstream\n');}
 if(i===7||i===8){const command='q '+pageW+' 0 0 '+pageH+' 0 0 cm /Im'+(i===7?1:2)+' Do Q\n';push('<< /Length '+encoder.encode(command).length+' >>\nstream\n'+command+'endstream\n');}push('endobj\n');}
 const start=length;push('xref\n0 9\n0000000000 65535 f \n');for(let i=1;i<=8;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
 push('trailer\n<< /Size 9 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF');const merged=new Uint8Array(length);let p=0;for(const ch of chunks){merged.set(ch,p);p+=ch.length;}return merged;}
 async function download(){if($('download').disabled)return;const button=$('download');button.disabled=true;setStatus('인쇄용 PDF를 생성합니다.');try{
-  const [a,b]=await Promise.all([urlToJpeg(makeArt('front',false)),urlToJpeg(makeArt('back',false))]);const bytes=pdfBytes([a,b]);
+  const [a,b]=await Promise.all([urlToJpeg(makeArt('front',false)),urlToJpeg(makeArt('back',false))]);const bytes=pdfBytes([a,b],bleedMm()===1);
   if(bytes.length<40000)throw Error('생성된 PDF 크기가 비정상적입니다.');
   const blob=new Blob([bytes],{type:'application/pdf'}),link=document.createElement('a'),objectUrl=URL.createObjectURL(blob);
-  link.href=objectUrl;link.download='EKODI-'+active+'-94x54mm-double-sided.pdf';document.body.append(link);link.click();link.remove();
+  link.href=objectUrl;link.download='EKODI-'+active+'-'+vendor().id+'-'+(bleedMm()===1?'92x52':'94x54')+'mm-'+$('quantity').value+'ea-double-sided.pdf';document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(objectUrl),15000);setStatus('PDF 다운로드를 요청했습니다. 실제 파일을 열어 양면·글자·QR을 검토한 뒤 인쇄업체에 업로드하세요.');
 }catch(e){setStatus('인쇄 파일 생성 실패: '+e.message,true);}finally{updateActions();}}
 function request(){if($('request').disabled)return;const c=STORE[active],subject='[에코디 명함 인쇄 요청] '+c.title,body=[
 '인쇄 요청 초안 (메일 발송 전에는 접수되지 않습니다.)','명함: '+c.title,'수량: '+$('quantity').value+'매','명의: '+(isStore()?c.name:(c.role+' '+c.name)),'양면: '+(isStore()?'매장 / 에코디선교회':'청계면상인회 / '+c.backTitle),
-'사이즈: 90×50mm 완성 / 94×54mm 작업','후가공: '+$('finish').value,'QR 목적지: '+c.url+(backQrUrl()?' · 뒷면 '+backQrUrl():''),'',
+'인쇄 업체: '+vendor().name+' · '+vendor().product,'사이즈: 90×50mm 완성 / '+(bleedMm()===1?'92×52':'94×54')+'mm 작업','후가공: '+$('finish').value,'QR 목적지: '+c.url+(backQrUrl()?' · 뒷면 '+backQrUrl():''),'',
 '※ 다운로드한 인쇄용 PDF 파일을 메일에 직접 첨부하고 검토 후 발송해 주세요.','※ 견적·배송·결제는 별도 확정입니다.'].join('\n');
 const href='mailto:ekodibiz@gmail.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 setStatus('메일 작성 창을 열었습니다. PDF를 첨부하고 발송해야 인쇄 요청이 전달됩니다.');window.location.href=href;}
 document.querySelectorAll('[data-card]').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.card;head();fields();$('approve').checked=false;updateActions();render();}));
 $('approve').addEventListener('change',updateActions);
+$('printVendor').addEventListener('change',()=>{vendorId=$('printVendor').value;fillQty();updateActions();});
+['quantity','finish','bleed'].forEach(id=>$(id).addEventListener('change',updateActions));
 $('guides').addEventListener('change',()=>{$('frontPreview').innerHTML=makeArt('front',true);$('backPreview').innerHTML=makeArt('back',true);});
 $('download').addEventListener('click',download);$('request').addEventListener('click',request);
 $('vendor').addEventListener('click',e=>{if($('vendor').getAttribute('aria-disabled')==='true'){e.preventDefault();setStatus('먼저 양면과 QR 정보를 검토·승인해 주세요.',true);}});
-head();fields();render();
+fillVendors();head();fields();render();
 })();

@@ -42,7 +42,7 @@ test('worker asset path, print geometry and explicit handoff keep printing separ
  assert.doesNotMatch(source,/fetch\(/); // Never store PII or submit orders as a hidden request
 });
 test('PDF assembler builds a valid two-page xref structure',()=>{
- const first=source.indexOf('function pdfBytes(images){'),last=source.indexOf('\nasync function download(){',first);
+ const first=source.indexOf('function pdfBytes(images,small){'),last=source.indexOf('\nasync function download(){',first);
  assert.ok(first>=0&&last>first);
  const sandbox={TextEncoder,Uint8Array,String};
  const assemble=new vm.Script(source.slice(first,last)+'\npdfBytes;',{filename:'pdf-assembler.js'}).runInNewContext(sandbox);
@@ -55,4 +55,11 @@ test('PDF assembler builds a valid two-page xref structure',()=>{
  assert.equal((txt.match(/\/Type \/Page /g)||[]).length,2);
  const m=txt.match(/startxref\n(\d+)\n%%EOF/);assert.ok(m);
  assert.equal(txt.indexOf('xref\n0 9\n'),Number(m[1]));
+ const small=new TextDecoder('latin1').decode(assemble([jpg,jpg],true));
+ assert.match(small,/\/MediaBox \[0 0 260\.78740 147\.40157\]/); // 사방 1mm 업체 규격
+});
+test('print vendor selection drives live review and enforces vendor minimum quantity',()=>{
+ for(const v of ['애즈랜드','성원애드피아','레드프린팅','오프린트미','minQty','liveReview'])assert.ok(source.includes(v),v);
+ assert.match(html,/id="printVendor"/);assert.match(html,/id="liveReview"/);assert.match(html,/id="bleed"/);
+ assert.match(source,/Number\(\$\('quantity'\)\.value\)>=vendor\(\)\.minQty/);
 });
