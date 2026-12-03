@@ -5,6 +5,7 @@ const BASE='/mnubiz/members';
 const SITE='국립목포대학교 경영동문회';
 export const MNUBIZ_MEMBER_FIELDS=Object.freeze([
   ['company','상호'],['position','직책'],['occupation','직업'],['region','지역'],
+  ['birth_date','생년월일'],['address','주소'],
   ['phone','휴대폰'],['email','이메일'],['degree','학위·과정'],['bio','자기소개']
 ]);
 export function isMnuBizMembersPath(pathname){return pathname===BASE||pathname===BASE+'/';}
@@ -16,8 +17,11 @@ export function renderMnuBizMembersPage(){
     const input=key==='bio'
       ?'<textarea name="'+key+'" maxlength="500" rows="3"></textarea>'
       :key==='email'?'<input name="email" type="email" readonly title="이메일 변경은 회장·총무에게 요청하세요.">'
+      :key==='birth_date'?'<input name="birth_date" type="date" min="1900-01-01" max="2015-12-31">'
+      :key==='address'?'<input name="address" maxlength="200" autocomplete="street-address">'
       :'<input name="'+key+'" maxlength="80">';
-    return '<tr><th scope="row">'+label+'</th><td>'+input+'</td><td class="mb-check"><label><input type="checkbox" name="show_'+key+'"> 공개</label></td></tr>';
+    const check=key==='phone'?'<label><input type="checkbox" name="show_phone" checked disabled> 필수 공개</label>':'<label><input type="checkbox" name="show_'+key+'"> 공개</label>';
+    return '<tr><th scope="row">'+label+'</th><td>'+input+'</td><td class="mb-check">'+check+'</td></tr>';
   }).join('');
   const body='<section class="mb-head"><p class="mb-tag">MEMBERS ONLY</p><h1>동문회 회원 공간</h1>'+
   '<p class="mb-intro">내 정보를 확인하고 항목마다 공개 여부를 고를 수 있습니다. 이름은 항상 공개되고, 나머지 항목은 체크한 것만 정회원에게 보입니다.</p></section>'+
@@ -29,8 +33,8 @@ export function renderMnuBizMembersPage(){
   '<tr><th scope="row">이름</th><td><input name="name" maxlength="40" required></td><td class="mb-check"><label><input type="checkbox" checked disabled> 필수 공개</label></td></tr>'+
   fieldRows+'</tbody></table></div>'+
   '<div class="mb-actions"><button class="mb-btn primary" type="submit">확인·저장</button></div></form></section>'+
-  '<section id="mb-directory" class="mb-block" hidden><h2>동문 명단</h2><p class="mb-note">정회원에게만 보이며, 각 회원이 공개한 항목만 표시됩니다.</p>'+
-  '<div class="mb-table"><table><thead><tr><th>이름</th><th>상호</th><th>직책</th><th>직업</th><th>지역</th><th>휴대폰</th><th>이메일</th></tr></thead><tbody id="mb-dir-rows"></tbody></table></div></section>'+
+  '<section id="mb-directory" class="mb-block" hidden><h2>동문 명단</h2><p class="mb-note">정회원에게만 보이며, 이름·연락처와 각 회원이 공개한 항목만 표시됩니다.</p>'+
+  '<div class="mb-table"><table><thead><tr><th>이름</th><th>상호</th><th>직책</th><th>직업</th><th>지역</th><th>생년월일</th><th>주소</th><th>휴대폰</th><th>이메일</th></tr></thead><tbody id="mb-dir-rows"></tbody></table></div></section>'+
   '<section id="mb-admin" class="mb-block" hidden><h2>회원 관리 (회장·총무)</h2>'+
   '<p class="mb-note">회비 납부 여부를 확인한 뒤 정회원·준회원을 변경합니다. 변경할 때 확인 내용(예: 2026년 12월 회비 확인)을 꼭 적어 주세요. 준회원은 본인 정보만 볼 수 있습니다.</p>'+
   '<div class="mb-table"><table><thead><tr><th>이름</th><th>연락처</th><th>로그인 이메일</th><th>연결</th><th>등급</th><th>회비 확인 내용</th><th>처리</th></tr></thead><tbody id="mb-admin-rows"></tbody></table></div>'+
