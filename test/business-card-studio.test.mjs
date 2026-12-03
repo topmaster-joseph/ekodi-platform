@@ -63,3 +63,8 @@ test('print vendor selection drives live review and enforces vendor minimum quan
  assert.match(html,/id="printVendor"/);assert.match(html,/id="liveReview"/);assert.match(html,/id="bleed"/);
  assert.match(source,/Number\(\$\('quantity'\)\.value\)>=vendor\(\)\.minQty/);
 });
+
+test('combined BBQ + Pizzamaru card keeps both stores and the mission back',()=>{
+ assert.match(html,/data-card="combo"/);assert.match(html,/data-card="bbq"/);assert.match(html,/data-card="pizza"/);
+ for(const v of ['comboFront','comboQrData','https://ekodi.kr/pizzamaru','비비큐 QR','피자마루 QR'])assert.ok(source.includes(v),v);
+});
