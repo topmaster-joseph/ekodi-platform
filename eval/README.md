@@ -119,3 +119,9 @@ References: https://airc.nist.gov/airmf-resources/airmf/5-sec-core/ ; https://ww
 Rollback is an orchestrator-reviewed revert to the last validated source revision, not a bypass of central governance. Immutable historical evaluation baselines are retained under the approved retention policy.
 
 Checkpoint: `ai/chatgpt/eval-lab-20261103-01`; next action after the PR is guarded source selection → golden-set review → scoped Dev evaluation → authenticated summary API → operational CI/e2e → governed promotion and real canary.
+
+## Relative performance claims — 모두의 AI / 국산 AI (2026-12-03, EKODI-SOVEREIGN-AI-001)
+
+`eval/relative-claim.mjs` checks a *relative* claim such as the government statement (2026-12-01 국무회의) that 모두의 AI reaches about 90% of paid foreign AI. It takes reference and candidate runs on the **same approved golden cases**, scored by one pinned judge that is independent of both providers, and returns `supported`, `not-supported`, `inconclusive` or `insufficient-evidence` with a bootstrap interval of the goal-score ratio. It makes zero model calls. Below 50 matched approved cases × 3 repeats the verdict is always `insufficient-evidence`; synthetic goldens are still forbidden. New safety violations make the claim `not-supported` regardless of score.
+
+Candidate lanes: `upstage-solar` (opt-in, official API) and `modu-ai` (dormant until the official developer API is published — 확인필요).
