@@ -37,3 +37,9 @@ test('Mission admin exposes fee state and privacy-safe group email',async()=>{
   assert.ok(css.includes('.activity-payment-summary'));
   assert.ok(css.includes('.activity-select-person'));
 });
+
+ test('Activity distinguishes email and SMS readiness without pretending to send',async()=>{
+  const source=await (await workspaceAdminScript()).text();
+  for(const marker of ['단체 이메일','단체 문자','activitySmsButton','activitySmsDialog','data-sms-preview','문자 공급자 및 발신번호 연결','disabled>문자 발송','번호 누락/오류','중복'])assert.ok(source.includes(marker),marker);
+  assert.doesNotThrow(()=>new Function(source));
+ });
