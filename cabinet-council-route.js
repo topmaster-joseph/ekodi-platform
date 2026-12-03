@@ -23,6 +23,9 @@ const FETCH_TIMEOUT_MS=8000;
 export const KTV_CHANNEL_ID='UCIMOytYIzaUpoAM2bpT4JZQ';
 export const KTV_FEED_URL=`https://www.youtube.com/feeds/videos.xml?channel_id=${KTV_CHANNEL_ID}`;
 export const KTV_UPLOADS_FEED_URL=`https://www.youtube.com/feeds/videos.xml?playlist_id=UU${KTV_CHANNEL_ID.slice(2)}`;
+export const KTV_LIVE_EMBED=`https://www.youtube-nocookie.com/embed/live_stream?channel=${KTV_CHANNEL_ID}`;
+export const KTV_STREAMS_URL='https://www.youtube.com/@KTV_korea/streams';
+export const KTV_CABINET_PAGE='https://www.ktv.go.kr/ktvmedia/T000043';
 export const KTV_SEARCH_URL='https://www.youtube.com/@KTV_korea/search?query=%EA%B5%AD%EB%AC%B4%ED%9A%8C%EC%9D%98';
 
 let lastGoodList=null;          // 같은 isolate 안의 마지막 정상본(원출처 장애 시 대체)
@@ -311,9 +314,24 @@ function listHtml(items){
   let year=null;
   return `<ol class="cb-list">${rs.map(it=>{const head=it.year!==year?`<li class="cb-ygroup" data-year="${esc(it.year||'')}">${esc(it.year||'날짜 미상')}년</li>`:'';year=it.year;return head+rowHtml(it)}).join('')}</ol>`;
 }
-export function playerHtml(video){
-  if(!video)return `<div class="cb-player is-empty"><p>최근 국무회의 영상을 KTV에서 찾는 중입니다.</p><a href="${esc(KTV_SEARCH_URL)}" target="_blank" rel="noopener noreferrer">KTV 국민방송에서 국무회의 영상 보기</a></div>`;
-  return `<div class="cb-player"><div class="cb-frame"><iframe id="cbFrame" src="https://www.youtube-nocookie.com/embed/${esc(video.id)}?rel=0&amp;playsinline=1" title="${esc(video.title)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="cb-vtitle" id="cbVTitle">${video.live?'<b class="cb-live">LIVE</b>':''}<span>${esc(video.title)}</span> <time>${esc((video.published||'').slice(0,10))}</time></p></div>`;
+// 국무회의는 보통 화요일 오전(한국시간)에 열린다. 그 시간에는 KTV 생중계를 바로 띄운다.
+export function isLiveWindow(now=Date.now()){
+  const k=new Date(now+9*3600*1000);
+  return k.getUTCDay()===2&&k.getUTCHours()>=9&&k.getUTCHours()<13;
+}
+export function pickPlayer(videos,now=Date.now()){
+  const v=(videos||[])[0]||null;
+  const recent=v&&(v.live||now-Date.parse(v.published||0)<6*24*3600*1000);
+  if(recent)return {kind:'video',video:v};
+  if(isLiveWindow(now))return {kind:'live'};
+  if(v)return {kind:'video',video:v};
+  return {kind:'card'};
+}
+const frame=(src,title)=>`<div class="cb-frame"><iframe id="cbFrame" src="${esc(src)}" title="${esc(title)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+export function playerHtml(pick,latest){
+  if(pick.kind==='video'){const v=pick.video;return `<div class="cb-player">${frame(`https://www.youtube-nocookie.com/embed/${v.id}?rel=0&playsinline=1`,v.title)}<p class="cb-vtitle" id="cbVTitle">${v.live?'<b class="cb-live">LIVE</b>':''}<span>${esc(v.title)}</span> <time>${esc((v.published||'').slice(0,10))}</time></p></div>`}
+  if(pick.kind==='live')return `<div class="cb-player">${frame(KTV_LIVE_EMBED,'KTV 국민방송 생중계')}<p class="cb-vtitle" id="cbVTitle"><b class="cb-live">LIVE</b><span>KTV 국민방송 생중계 · 국무회의는 보통 화요일 오전에 중계됩니다</span></p></div>`;
+  return `<div class="cb-player is-empty"><p class="cb-ptitle">국무회의 영상</p><p>${latest?`최근 회의: 제${esc(latest.round||'')}회 (${esc(md(latest.date))}) · `:''}다음 생중계는 보통 화요일 오전이며, 그 시간에는 이 자리에서 바로 재생됩니다.</p><p class="cb-pbtns"><a href="${esc(KTV_STREAMS_URL)}" target="_blank" rel="noopener noreferrer">KTV 생중계</a><a href="${esc(KTV_CABINET_PAGE)}" target="_blank" rel="noopener noreferrer">KTV 국무회의 다시보기</a></p></div>`;
 }
 function videoOptions(videos,current){
   return (videos||[]).map(v=>`<option value="${esc(v.id)}"${current&&v.id===current.id?' selected':''}>${esc((v.published||'').slice(0,10))} · ${esc(v.title.slice(0,60))}</option>`).join('');
@@ -326,7 +344,8 @@ function videoGrid(videos){
 function pageHtml(list){
   const rs=rounds(list.items);
   const latest=rs[0];
-  const video=(list.videos||[])[0]||null;
+  const pick=pickPlayer(list.videos);
+  const video=pick.kind==='video'?pick.video:null;
   const years=[...new Set(rs.map(x=>x.year).filter(Boolean))].sort((a,b)=>b-a);
   const status=list.ok?(list.stale?'원출처 응답 지연 · 마지막 확인본':'정책브리핑·KTV 원출처 기준'):'원출처를 지금 읽지 못했습니다';
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -341,8 +360,8 @@ function pageHtml(list){
 </header>
 <div class="cb-layout">
 <section class="cb-top" aria-label="최신 국무회의 영상">
-${playerHtml(video)}
-<label class="cb-vpick"><span>다른 영상</span><select id="cbVideoSelect"${(list.videos||[]).length>1?'':' disabled'}>${videoOptions(list.videos,video)||'<option>영상 없음</option>'}</select></label>
+${playerHtml(pick,latest)}
+<label class="cb-vpick" id="cbVPick"${(list.videos||[]).length?'':' hidden'}><span>다른 영상</span><select id="cbVideoSelect"${(list.videos||[]).length>1?'':' disabled'}>${videoOptions(list.videos,video)||'<option>영상 없음</option>'}</select></label>
 </section>
 <div class="cb-side">
 <nav class="cb-tabs" role="tablist" aria-label="보기 전환">
@@ -365,7 +384,8 @@ ${playerHtml(video)}
 <section class="cb-panel" id="panel-archive" role="tabpanel" aria-labelledby="tab-archive" hidden>
 <ul class="cb-links">
 <li><a href="${esc(CABINET_SOURCE_LIST)}" target="_blank" rel="noopener noreferrer">정책브리핑 국무회의 브리핑 전체 목록</a><span>회차별 결과 원출처</span></li>
-<li><a href="${esc(KTV_SEARCH_URL)}" target="_blank" rel="noopener noreferrer">KTV 국민방송 국무회의 영상</a><span>생중계·다시보기 원출처</span></li>
+<li><a href="${esc(KTV_CABINET_PAGE)}" target="_blank" rel="noopener noreferrer">KTV 국민방송 국무회의 다시보기</a><span>회차별 전체 영상</span></li>
+<li><a href="${esc(KTV_STREAMS_URL)}" target="_blank" rel="noopener noreferrer">KTV 국민방송 유튜브 생중계</a><span>생중계 원출처</span></li>
 <li><a href="${esc(CABINET_ARCHIVE_URL)}" target="_blank" rel="noopener noreferrer">국가기록원 국무회의관계기록물</a><span>1949년 이후 국무회의록·안건철</span></li>
 </ul>
 <p class="cb-note">요약·안건명은 원문에서 자동 추출한 것으로 정확한 내용은 원문을 확인하세요. 추출하지 못한 항목은 ‘확인필요’로 표시합니다.</p>
@@ -393,8 +413,11 @@ export const CABINET_CSS=`.cb-wrap{max-width:1080px;margin:0 auto;padding:18px 1
 .cb-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .cb-vtitle{margin:0;padding:.55rem .8rem;color:#e8edf2;font-size:.92rem;display:flex;gap:.4rem;align-items:baseline;flex-wrap:wrap}
 .cb-vtitle time{color:#9aa7b4;font-size:.8rem}
-.cb-player.is-empty{padding:1.4rem;color:#e8edf2;text-align:center}
-.cb-player.is-empty a{color:#9fe0bf}
+.cb-player.is-empty{padding:1.3rem 1.2rem;color:#e8edf2;aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:center;gap:.3rem}
+.cb-player.is-empty p{margin:0}
+.cb-ptitle{font-weight:700;font-size:1.1rem}
+.cb-pbtns{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem!important}
+.cb-pbtns a{color:#0f1720;background:#9fe0bf;border-radius:9px;padding:.45rem .8rem;font-weight:700;text-decoration:none}
 .cb-live{background:#d92d20;color:#fff;font-size:.72rem;padding:.05rem .4rem;border-radius:4px;letter-spacing:.04em}
 .cb-vpick{display:flex;gap:.5rem;align-items:center;margin-top:.5rem;font-size:.85rem;color:#5b6573}
 .cb-vpick select{flex:1;min-width:0}
@@ -470,6 +493,7 @@ function play(id){
 function renderVideos(){
   $('cbVCount').textContent=String(videos.length);
   if(!videos.length)return;
+  const pk=$('cbVPick');if(pk)pk.hidden=false;
   const s=$('cbVideoSelect');const cur=s.value;
   s.innerHTML=videos.map(v=>'<option value="'+esc(v.id)+'">'+esc((v.published||'').slice(0,10))+' · '+esc(v.title.slice(0,60))+'</option>').join('');
   s.disabled=videos.length<2;if(cur&&videos.some(v=>v.id===cur))s.value=cur;
@@ -539,6 +563,11 @@ export async function routeCabinetCouncil(request,env,ctx,{fetcher}={}){
   if(path===PREFIX+'/api/list'){
     const list=await loadCabinetList({ctx,fetcher,force:url.searchParams.get('refresh')==='1'});
     return json(list,list.ok?200:503,head);
+  }
+  if(path===PREFIX+'/api/status'){
+    const list=await loadCabinetList({ctx,fetcher});
+    const rs=rounds(list.items);
+    return json({ok:!!list.ok,fetchedAt:list.fetchedAt||null,cache:list.cache||null,stale:!!list.stale,rounds:rs.length,latest:rs[0]?{round:rs[0].round,date:rs[0].date}:null,videoSource:list.videoSource||null,videos:(list.videos||[]).length,latestVideo:(list.videos||[])[0]?{title:list.videos[0].title,published:list.videos[0].published}:null,player:pickPlayer(list.videos).kind},200,head);
   }
   if(path===PREFIX+'/api/item'){
     const id=String(url.searchParams.get('id')||'');

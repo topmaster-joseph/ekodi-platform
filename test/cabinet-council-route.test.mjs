@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isCabinetCouncilPath, parseCabinetList, parseCabinetItem, sortCabinetItems, loadCabinetList, routeCabinetCouncil, discoverNewerRounds, resetCabinetStateForTest, parseYoutubeFeed, mergeVideos, CABINET_JS, CABINET_CSS } from '../cabinet-council-route.js';
+import { isCabinetCouncilPath, parseCabinetList, parseCabinetItem, sortCabinetItems, loadCabinetList, routeCabinetCouncil, discoverNewerRounds, resetCabinetStateForTest, parseYoutubeFeed, mergeVideos, pickPlayer, isLiveWindow, CABINET_JS, CABINET_CSS } from '../cabinet-council-route.js';
 
 const LIST_PAGE=`<ul class="list">
 <li><a href="/briefing/stateCouncilView.do?newsId=148955725&pageIndex=1"><strong>제52회 국무회의 브리핑</strong></a><span class="date">2025.12.02</span></li>
@@ -253,5 +253,24 @@ test('feed failures are reported, not hidden', async ()=>{
   resetCabinetStateForTest();
   const body=await loadCabinetList({force:true,fetcher:async url=>{if(url.includes('feeds/videos.xml'))throw new Error('source_http_404');return url.includes('pageIndex=1')?LIST_PAGE:''}});
   assert.match(body.videoSource,/^feed_error:source_http_404/);
+});
+
+test('player falls back to KTV live on Tuesday mornings and to a link card otherwise', ()=>{
+  const tue10=Date.parse('2026-12-08T01:00:00Z'), fri8=Date.parse('2026-12-04T00:00:00Z');
+  assert.equal(isLiveWindow(tue10),true);assert.equal(isLiveWindow(fri8),false);
+  assert.equal(pickPlayer([],tue10).kind,'live');
+  assert.equal(pickPlayer([],fri8).kind,'card');
+  const old=[{id:'CCCCCCCCCCC',title:'제50회 국무회의',published:'2026-11-24T01:00:00Z'}];
+  assert.equal(pickPlayer(old,tue10).kind,'live','live window beats an old replay');
+  assert.equal(pickPlayer(old,fri8).kind,'video');
+  assert.equal(pickPlayer([{id:'AAAAAAAAAAA',title:'제51회 국무회의',published:'2026-12-01T02:00:00Z'}],Date.parse('2026-12-04T00:00:00Z')).kind,'video');
+});
+
+test('status endpoint reports video collection health in a small payload', async ()=>{
+  resetCabinetStateForTest();
+  const res=await routeCabinetCouncil(new Request('https://ekodi.kr/cabinet/api/status'),{},null,{fetcher:async url=>url.includes('feeds/videos.xml')?FEED:url.includes('pageIndex=1')?LIST_PAGE:''});
+  const body=await res.json();
+  assert.equal(body.ok,true);assert.equal(body.videoSource,'ok');assert.equal(body.videos,2);
+  assert.ok(body.rounds>0);assert.ok(['video','live','card'].includes(body.player));
 });
 
