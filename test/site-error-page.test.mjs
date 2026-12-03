@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {createContext,runInContext} from 'node:vm';
+import {shouldGuaranteeFooterTraffic} from '../footer-traffic-guarantee.js';
 import {siteErrorResponse,isSiteErrorResponse,isNeutralWorkspaceResponse,replaceUnresolvedWorkspaceService} from '../site-error-page.js';
 
 const request=(path='/unknown/service',init={})=>new Request('https://ekodi.kr'+path,init);
@@ -58,6 +60,7 @@ test('gateway short-circuits before shell/discovery and attribution',()=>{
 test('neutral root marker excludes unrelated shell and public footer, not ordinary pages',()=>{
   const neutral=new Response('guide',{headers:{'content-type':'text/html','x-ekodi-route':'space-workspace','x-ekodi-space-route-mode':'member-resolution'}});
   assert.equal(isNeutralWorkspaceResponse(neutral),true);
+  assert.equal(shouldGuaranteeFooterTraffic(neutral,request('/guro/')),false);
   assert.equal(isNeutralWorkspaceResponse(fallback('space-workspace')),false);
   assert.equal(isNeutralWorkspaceResponse(fallback('space-storefront')),false);
   const router=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
@@ -77,4 +80,38 @@ test('targeted membership resolution occurs before personal UI or unrelated work
   const boot=app.slice(app.indexOf('async function boot()'));
   assert.ok(boot.indexOf('if(memberResolution)')<boot.indexOf('if(routeMatch'));
   assert.match(boot,/catch\{renderRouteGate\(\);\}/);
+});
+
+function rootHarness(){
+  const els=new Map();
+  function element(id){
+    if(!els.has(id))els.set(id,{textContent:'',hidden:false,classList:{toggle(name,hidden){if(name==='hidden')els.get(id).hidden=hidden;}}});
+    return els.get(id);
+  }
+  const document={documentElement:{dataset:{ekodiSpaceRoute:'member-resolution'}},getElementById:element,querySelectorAll:()=>[],title:''};
+  const location={pathname:'/guro/',href:'https://ekodi.kr/guro/'};
+  const ctx=createContext({document,location,window:{EKODI_SPACE_CONFIG:{dataEnabled:true}},URL,URLSearchParams,console});
+  const source=readFileSync(new URL('../space/app.js',import.meta.url),'utf8').replace(/\nboot\(\);\s*$/,'');
+  runInContext(source+"\n globalThis.exercise=async function(responses){const calls=[];renderRouteGate();api=async path=>{calls.push(path);const value=responses.shift();if(value instanceof Error)throw value;return value;};try{await renderSignedIn();}catch{renderRouteGate();}return calls;};",ctx);
+  return {ctx,element,document};
+}
+test('root gate behavior: unauthorized, absent, and cross-workspace store responses stay neutral',async()=>{
+  for(const result of [[{}],[{space:{workspace_id:'a',slug:'other'}}],[{space:{workspace_id:'a',slug:'guro',kind:'store'}},{workspace:{workspace_id:'b',slug:'guro'}}]]){
+    const h=rootHarness();const calls=await h.ctx.exercise(result);
+    assert.equal(h.element('internalShell').hidden,true);
+    assert.equal(h.element('routeGate').hidden,false);
+    assert.equal(h.element('account').textContent,'');
+    assert.equal(h.document.documentElement.dataset.workspaceId,undefined);
+    assert.equal(calls.includes('/spaces'),false);
+  }
+});
+test('root gate behavior: authorized matching organization reveals only its own space',async()=>{
+  const h=rootHarness();const calls=await h.ctx.exercise([{space:{workspace_id:'a',slug:'guro',name:'Verified workspace',kind:'organization',role:'member'}}]);
+  assert.equal(h.element('internalShell').hidden,false);
+  assert.equal(h.element('routeGate').hidden,true);
+  assert.equal(h.element('spaceIndex').hidden,true);
+  assert.equal(h.element('workspaceName').textContent,'Verified workspace');
+  assert.equal(h.document.documentElement.dataset.workspaceId,'a');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0],'/spaces/resolve?slug=guro');
 });
