@@ -38,6 +38,7 @@
         <div class="points-history-heading"><h3>최근 거래</h3><button type="button" id="exportPointsHistory" class="points-export" hidden disabled>표시된 내역 CSV</button></div>
         <p class="points-history-note">현재 사이트에서 조회된 최근 거래만 내려받습니다. 전체 거래 증명서나 실시간 잔액 확인서를 대신하지 않습니다.</p>
         <div id="history" class="history" aria-live="polite"></div>
+        <label class="points-presence-toggle"><input type="checkbox" id="presenceToggle" checked> 에코디 사이트를 둘러보는 시간도 활동포인트로 기록 <small>(1분 넘게 아무 활동이 없으면 멈춥니다 · 사이트별 정책과 하루 상한 적용)</small></label>
       </div>
     </section>
     <section class="panel invite-panel points-progress" id="pointsProgressSection" role="tabpanel" aria-labelledby="pointsTabProgress" hidden>
@@ -124,5 +125,5 @@
     </div>
     <div class="my-footer-credo"><strong>&#54632;&#44760;&#54616;&#51648;&#47564;, &#45824;&#49888; &#44208;&#51221;&#54616;&#51648; &#50506;&#49845;&#45768;&#45796;.</strong><span>My EKODI&#45716; &#45817;&#49888;&#51032; &#49440;&#53469;&#51012; &#51473;&#49900;&#50640; &#46160;&#44256; &#54596;&#50836;&#54620; &#51221;&#48372;&#50752; &#45796;&#51020; &#54665;&#46041;&#51012; &#50672;&#44208;&#54633;&#45768;&#45796;.</span><small class="my-footer-copyright">© EKODI (에코디). All rights reserved.</small></div>
   </footer>
-  <script src="/my/config.js"></script><script type="module" src="/my/points/app.js?v=20261112-csv-owner-binding-v2"></script>
+  <script src="/my/config.js"></script><script type="module" src="/my/points/app.js?v=20261204-presence-v1"></script>
 </body></html>

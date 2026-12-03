@@ -48,6 +48,7 @@ const PUBLIC_ASSETS = new Set([
   '/homepage-ambient.js',
   '/homepage-auth-state.js',
   '/points-active-client.js',
+  '/points-presence.js',
   '/o2o-hub-client.js',
   '/o2o-link-core.js',
   '/o2o-hub.css',

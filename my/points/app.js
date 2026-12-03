@@ -579,3 +579,8 @@ if(sb){
   });
 }
 void start();
+
+// Site-wide activity-time points: members may turn them off on this device.
+(()=>{const box=document.getElementById('presenceToggle');if(!box)return;
+  try{box.checked=localStorage.getItem('ekodi-points-presence')!=='off';}catch{}
+  box.addEventListener('change',()=>{try{box.checked?localStorage.removeItem('ekodi-points-presence'):localStorage.setItem('ekodi-points-presence','off');}catch{}});})();
