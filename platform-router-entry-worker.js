@@ -339,7 +339,9 @@ async function routePublicWorkspace(request,env){
   const workspacePath=new URL(request.url).pathname;
   const progressiveHome=isWorkspaceProgressiveHome(workspacePath);
   const finalize=response=>isCgmaRoot(workspacePath)?injectCgmaRegionalLinks(response):response;
-  const upstream=await env.SPACE.fetch(request);const routed=new Response(upstream.body,upstream);routed.headers.set('x-ekodi-workspace-gateway','space-service-binding');
+  let upstream;
+  try{upstream=await env.SPACE.fetch(request);}catch(error){const guide=siteErrorResponse(request,503);if(guide)return guide;throw error;}
+  const routed=new Response(upstream.body,upstream);routed.headers.set('x-ekodi-workspace-gateway','space-service-binding');
   const unresolved=replaceUnresolvedWorkspaceService(request,routed);
   if(unresolved)return unresolved;
   if(isSiteErrorResponse(routed))return routed;
