@@ -229,3 +229,29 @@ test('all-years view separates rounds with year dividers', async ()=>{
   assert.ok(y26>0&&y25>y26);
 });
 
+test('refresh with a previous copy reads only page 1, discovery and the video feed', async ()=>{
+  resetCabinetStateForTest();
+  await loadCabinetList({force:true,fetcher:async url=>url.includes('pageIndex=1')?LIST_PAGE:''});
+  const calls=[];
+  const body=await loadCabinetList({force:true,fetcher:async url=>{calls.push(url);if(url.includes('feeds/videos.xml'))return FEED;return url.includes('pageIndex=1')?LIST_PAGE:''}});
+  assert.equal(calls.filter(u=>u.includes('stateCouncilList')).length,1,'only page 1');
+  assert.equal(body.videoSource,'ok');
+  assert.equal(body.videos[0].id,'AAAAAAAAAAA');
+});
+
+test('old-format cached copies (no videos) are not served instantly', async ()=>{
+  resetCabinetStateForTest();
+  // 첫 정상본(영상 없음 형식 흉내)
+  await loadCabinetList({force:true,fetcher:async url=>url.includes('pageIndex=1')?LIST_PAGE:''});
+  const waits=[];
+  const res=await routeCabinetCouncil(new Request('https://ekodi.kr/cabinet/api/list'),{},{waitUntil:p=>waits.push(p)},{fetcher:async url=>url.includes('feeds/videos.xml')?FEED:url.includes('pageIndex=1')?LIST_PAGE:''});
+  const body=await res.json();
+  assert.ok(Array.isArray(body.videos));
+});
+
+test('feed failures are reported, not hidden', async ()=>{
+  resetCabinetStateForTest();
+  const body=await loadCabinetList({force:true,fetcher:async url=>{if(url.includes('feeds/videos.xml'))throw new Error('source_http_404');return url.includes('pageIndex=1')?LIST_PAGE:''}});
+  assert.match(body.videoSource,/^feed_error:source_http_404/);
+});
+

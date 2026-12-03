@@ -19,10 +19,10 @@ const LIST_PAGES=8;            // 정책브리핑 목록은 1쪽 10건, 2026-12 
 const LIST_TTL=180;            // 초. 화면은 60초마다 다시 묻고, 원출처는 3분에 한 번만 읽는다.
 const ITEM_TTL=3600;
 const FETCH_TIMEOUT_MS=8000;
-const FULL_REFRESH_MS=60*60*1000; // 전체 쪽은 1시간에 한 번, 평소에는 1쪽 + 새 회차 발견만 다시 읽는다.
 // KTV 국민방송 유튜브(@KTV_korea) — 국무회의 생중계·다시보기 원출처. 공공누리 제1유형 공개 영상.
 export const KTV_CHANNEL_ID='UCIMOytYIzaUpoAM2bpT4JZQ';
 export const KTV_FEED_URL=`https://www.youtube.com/feeds/videos.xml?channel_id=${KTV_CHANNEL_ID}`;
+export const KTV_UPLOADS_FEED_URL=`https://www.youtube.com/feeds/videos.xml?playlist_id=UU${KTV_CHANNEL_ID.slice(2)}`;
 export const KTV_SEARCH_URL='https://www.youtube.com/@KTV_korea/search?query=%EA%B5%AD%EB%AC%B4%ED%9A%8C%EC%9D%98';
 
 let lastGoodList=null;          // 같은 isolate 안의 마지막 정상본(원출처 장애 시 대체)
@@ -168,9 +168,9 @@ async function cachePut(key,value,ttl,ctx){
   const p=c.put(key,res).catch(()=>{});
   if(ctx?.waitUntil)ctx.waitUntil(p);else await p;
 }
-const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v6';
-const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v6';
-const LEGACY_STALE_KEYS=['https://ekodi.kr/__cache/cabinet/list-stale/v5','https://ekodi.kr/__cache/cabinet/list-stale/v4','https://ekodi.kr/__cache/cabinet/list-stale/v3','https://ekodi.kr/__cache/cabinet/list-stale/v2','https://ekodi.kr/__cache/cabinet/list-stale/v1'];
+const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v7';
+const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v7';
+const LEGACY_STALE_KEYS=['https://ekodi.kr/__cache/cabinet/list-stale/v6','https://ekodi.kr/__cache/cabinet/list-stale/v5','https://ekodi.kr/__cache/cabinet/list-stale/v4','https://ekodi.kr/__cache/cabinet/list-stale/v3','https://ekodi.kr/__cache/cabinet/list-stale/v2','https://ekodi.kr/__cache/cabinet/list-stale/v1'];
 const itemKey=id=>`https://ekodi.kr/__cache/cabinet/item/v1/${id}`;
 
 // 정책브리핑 '검색결과 목록'은 최신 회차를 늦게 싣는다(2026-12-04 확인: 제50회 원문은 있으나 목록은 제49회부터).
@@ -228,7 +228,8 @@ async function refreshCabinetList({fetcher,prev}){
   let first=await readPage(1);
   if(!first.ok){await new Promise(r=>setTimeout(r,400));first=await readPage(1)}
   const merged=new Map();
-  const full=!prev?.items?.length||!prev.fullAt||Date.now()-Date.parse(prev.fullAt)>FULL_REFRESH_MS;
+  // 지난 회차는 바뀌지 않으므로 전체 쪽은 정상본이 아예 없을 때만 읽는다. 평소에는 1쪽·새 회차·영상만.
+  const full=!prev?.items?.length;
   if(!full)for(const it of prev.items)merged.set(it.id,it);
   let okPages=0;
   if(first.ok){
@@ -245,11 +246,12 @@ async function refreshCabinetList({fetcher,prev}){
   }
   const realRounds=new Set([...merged.values()].filter(x=>x.detail!==false&&x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
   for(const [k,x] of merged)if(x.detail===false&&realRounds.has(`${x.round}${x.extraordinary?'t':''}`))merged.delete(k);
-  let videos=prev?.videos||[];
-  try{videos=mergeVideos(parseYoutubeFeed(await fetcher(KTV_FEED_URL)),videos)}catch{videos=mergeVideos([],videos)}
-  if(!first.ok||!merged.size)return {ok:false,error:String(first.reason?.message||first.reason||'source_parse_empty'),videos};
+  let videos=prev?.videos||[],videoSource='ok';
+  try{let xml;try{xml=await fetcher(KTV_FEED_URL)}catch{xml=await fetcher(KTV_UPLOADS_FEED_URL)}const found=parseYoutubeFeed(xml);videos=mergeVideos(found,videos);if(!found.length)videoSource='feed_no_cabinet_videos'}
+  catch(e){videos=mergeVideos([],videos);videoSource='feed_error:'+String(e?.message||e).slice(0,60)}
+  if(!first.ok||!merged.size)return {ok:false,error:String(first.reason?.message||first.reason||'source_parse_empty'),videos,videoSource};
   const now=new Date().toISOString();
-  return {ok:true,source:CABINET_SOURCE_LIST,fetchedAt:now,fullAt:full?now:prev.fullAt,pagesRead:okPages,items:sortCabinetItems([...merged.values()]),videos};
+  return {ok:true,source:CABINET_SOURCE_LIST,fetchedAt:now,fullAt:full?now:(prev.fullAt||prev.fetchedAt),pagesRead:okPages,items:sortCabinetItems([...merged.values()]),videos,videoSource,videoFeed:KTV_FEED_URL};
 }
 
 async function refreshAndStore({ctx,fetcher,prev}){
@@ -267,7 +269,8 @@ export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
   if(hit?.items?.length&&(!force||Date.now()-Date.parse(hit.fetchedAt||0)<30000))return {...hit,cache:'hit'};
   let stale=hit?.items?.length?hit:(lastGoodList||await cacheGet(LIST_STALE_KEY));
   for(const key of LEGACY_STALE_KEYS){if(stale?.items?.length)break;stale=await cacheGet(key)}
-  if(stale?.items?.length&&!force&&ctx?.waitUntil){
+  // 즉시 응답은 현재 형식(영상 포함)의 정상본만. 이전 형식 캐시는 기다려서 새로 읽는다(1쪽만이라 빠름).
+  if(stale?.items?.length&&Array.isArray(stale.videos)&&!force&&ctx?.waitUntil){
     if(!refreshing)refreshing=refreshAndStore({ctx,fetcher,prev:stale}).catch(()=>null).finally(()=>{refreshing=null});
     ctx.waitUntil(refreshing);
     return {...stale,cache:'revalidating'};
