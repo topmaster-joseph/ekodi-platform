@@ -70,3 +70,11 @@ test('converger runs post-merge lanes when GitHub answers 5xx after the merge la
   assert.match(c,/MERGE-5XX-RECONCILE-20261203/);
   assert.match(c,/if\(after\?\.merged===true&&String\(after\?\.head\?\.sha\|\|''\)===headSha\)\{[\s\S]{0,200}await dispatchPostMergeDeploys\(\);/);
 });
+
+test('production lanes dispatch the logged-in check themselves after success',async()=>{
+  for(const f of ['.github/workflows/deploy-space.yml','.github/workflows/deploy-mnubiz-alumni-members-schema.yml']){
+    const wf=await read(f);
+    assert.match(wf,/authenticated-check:\n    needs: production\n    if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request' && needs\.production\.result == 'success'/,f);
+    assert.match(wf,/actions\/workflows\/ekodi-authenticated-browser-check\.yml\/dispatches/,f);
+  }
+});
