@@ -261,7 +261,8 @@
     const meta=footer.querySelector('.footnote');
     if(brand)brand.textContent=christmasChurch?christmasT('에코디교회','EKODI Church'):christmasT('에코디선교회','EKODI Mission');
     if(description)description.textContent=christmasChurch?christmasT('말씀으로 삶을 읽고 함께 살아내는 공동체.','A community living out the Word together.'):christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, and serving alongside our neighbors.');
-    if(meta)meta.textContent=christmasChurch?'EKODI CHURCH · ekodi.kr/church':'EKODI MISSION · ekodi.kr/ekodimission';
+    if(meta)meta.textContent='EKODI MISSION · ekodi.kr/ekodimission';
+    if(christmasChurch&&meta)meta.textContent='EKODI CHURCH · ekodi.kr/church';
   }
   function mountDevotionAuthNextToAdmin(authRow, devotion){
     const renderer=devotion.querySelector('[data-ekodi-devotion]');

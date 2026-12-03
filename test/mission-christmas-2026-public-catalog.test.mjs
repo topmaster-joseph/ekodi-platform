@@ -11,7 +11,11 @@ test('published catalog escapes text, shows real seats, does not collect PII or 
   const html=renderMissionChristmas2026({activities:[row]});
   assert.match(html,/성탄 식탁나눔/);assert.match(html,/정원 50명 · 잔여 48명/);
   assert.match(html,/변동 가능/);assert.match(html,/&lt;script&gt;bad\(\)&lt;\/script&gt;/);
-  assert.doesNotMatch(html,/<script>bad|<form|결제하기|납부하기/);
+  // The separately consented public greeting form is independent of closed registration.
+  assert.doesNotMatch(html,/<script>bad|결제하기|납부하기|data-christmas-form|data-christmas-guest|data-christmas-partner(?:\s|>)/);
+  assert.match(html,/<form data-message-form/);
+  assert.match(html,/name="publicConsent" type="checkbox" required/);
+  assert.doesNotMatch(html,/<input[^>]+(?:type="(?:email|tel)"|name="(?:email|phone|guestName)")/);
   assert.match(html,/온라인 신청 기능은 운영 검증 후 공개/);
 });
 test('mission native page uses canonical RPC and never redirects or exposes draft records',async()=>{
