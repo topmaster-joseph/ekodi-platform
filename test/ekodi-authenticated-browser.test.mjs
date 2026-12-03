@@ -40,9 +40,13 @@ test('receipts drop the one-time token carried in the URL fragment',()=>{
 
 test('authenticated workflow: main only, masked one-time login, least-privilege verifier, no artifacts',async()=>{
   const wf=await read('.github/workflows/ekodi-authenticated-browser-check.yml');
-  assert.match(wf,/^on:\n  workflow_dispatch:/m);
-  assert.doesNotMatch(wf,/pull_request|upload-artifact/);
-  assert.match(wf,/if: github\.ref == 'refs\/heads\/main'/);
+  assert.match(wf,/workflow_run:\n    workflows: \["Deploy EKODI Operating Space", "Deploy EKODI MNU Alumni Members Schema"\]/);
+  assert.match(wf,/github\.event\.workflow_run\.conclusion == 'success' && github\.event\.workflow_run\.head_branch == 'main'/);
+  assert.match(wf,/'\["desktop","mobile-portrait"\]'/);
+  assert.match(wf,/^  workflow_dispatch:/m);
+  assert.doesNotMatch(wf,/^\s*pull_request(_target)?:/m,'never runs on PR code');
+  assert.doesNotMatch(wf,/upload-artifact/);
+  assert.match(wf,/github\.ref == 'refs\/heads\/main' &&/);
   assert.match(wf,/environment: production/);
   assert.match(wf,/::add-mask::\$hash/);
   assert.match(wf,/::add-mask::\$service/);
@@ -59,4 +63,10 @@ test('system verifier is hidden from member lists and can never be an officer or
   assert.match(sql,/add column if not exists is_system boolean not null default false/);
   assert.match(sql,/check \(not is_system or \(officer_role is null and grade='associate'\)\)/);
   assert.equal((sql.match(/where not m\.is_system/g)||[]).length,2);
+});
+
+test('converger runs post-merge lanes when GitHub answers 5xx after the merge landed',async()=>{
+  const c=await read('scripts/converge-orchestrated-pr-merge.mjs');
+  assert.match(c,/MERGE-5XX-RECONCILE-20261203/);
+  assert.match(c,/if\(after\?\.merged===true&&String\(after\?\.head\?\.sha\|\|''\)===headSha\)\{[\s\S]{0,200}await dispatchPostMergeDeploys\(\);/);
 });

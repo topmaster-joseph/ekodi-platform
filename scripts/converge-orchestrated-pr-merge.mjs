@@ -1241,6 +1241,20 @@ for(let cycle=0;cycle<180;cycle++){
     console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:merged.data.sha,taskId,branch,authority:'ekodi-orchestrator'}));
     process.exit(0);
   }
+  // MERGE-5XX-RECONCILE-20261203: GitHub can answer 5xx after the merge actually landed
+  // (#10822: HTTP 502, merged). Re-read the PR; when it merged at our exact head, run the
+  // post-merge lanes instead of failing, or the guarded lanes are silently skipped.
+  if(merged.r.status>=500){
+    await sleep(3000);
+    const after=(await api('/pulls/'+pr.number)).data;
+    if(after?.merged===true&&String(after?.head?.sha||'')===headSha){
+      console.log(JSON.stringify({ok:true,action:'merge-5xx-but-merged',status:merged.r.status,pr:pr.number,mergeSha:after.merge_commit_sha}));
+      await dispatchPostMergeDeploys();
+      console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:after.merge_commit_sha,taskId,branch,authority:'ekodi-orchestrator'}));
+      process.exit(0);
+    }
+    await sleep(2000);continue;
+  }
   if([405,409,422].includes(merged.r.status)){await sleep(1000);continue}
   fail('merge failed '+merged.r.status+' '+JSON.stringify(merged.data).slice(0,500));
 }

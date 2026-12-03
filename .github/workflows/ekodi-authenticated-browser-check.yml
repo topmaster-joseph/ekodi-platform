@@ -7,7 +7,12 @@ name: EKODI Authenticated Browser Check
 #  * the verifier holds the least privilege needed (alumni: 준회원 system row, hidden from lists);
 #  * page text and screenshots are never recorded; no artifacts are uploaded (public repo logs);
 #  * the browser revokes the verifier's sessions (global logout) before finishing.
+# EKODI-AUTH-BROWSER-AUTO-001 (2026-12-03): also runs automatically, desktop + mobile,
+# after a successful main deploy of the Operating Space or the alumni member schema.
 on:
+  workflow_run:
+    workflows: ["Deploy EKODI Operating Space", "Deploy EKODI MNU Alumni Members Schema"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       surface_path:
@@ -29,12 +34,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: ekodi-authenticated-browser-check-${{ inputs.verification_lane }}-${{ inputs.device_profile }}
+  group: ekodi-authenticated-browser-check-${{ inputs.verification_lane || 'post-deploy' }}-${{ inputs.device_profile || 'all' }}
   cancel-in-progress: false
 
 jobs:
   check:
-    if: github.ref == 'refs/heads/main'
+    if: >
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event != 'pull_request'))
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.device_profile) || '["desktop","mobile-portrait"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     environment: production
@@ -87,8 +99,8 @@ jobs:
           echo 'Verifier ready; one-time login minted (masked).'
       - name: Build authenticated task
         env:
-          SURFACE: ${{ inputs.surface_path }}
-          DEVICE: ${{ inputs.device_profile }}
+          SURFACE: ${{ inputs.surface_path || '/mnubiz/members' }}
+          DEVICE: ${{ matrix.device }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -118,7 +130,7 @@ jobs:
           jq -c '{ok,authenticated,finalUrl,deviceProfile,steps:[.results[]|{type,selector,visible,passed,matched,horizontalOverflow,status}],pageErrors:(.pageErrors|length),httpErrors:(.httpErrorResponses|length),blockedMutations:(.blockedMutations|length)}' "$result"
           {
             echo '### EKODI Authenticated Browser Check'
-            echo "- surface: ${{ inputs.surface_path }} (${{ inputs.device_profile }})"
+            echo "- surface: ${{ inputs.surface_path || '/mnubiz/members' }} (${{ matrix.device }}, trigger: ${{ github.event_name }})"
             echo "- result: $(jq -r '.ok' "$result"), page errors: $(jq '.pageErrors|length' "$result"), HTTP errors: $(jq '.httpErrorResponses|length' "$result")"
             echo '- evidence: page text and screenshots are not recorded (member data protection)'
           } >> "$GITHUB_STEP_SUMMARY"
