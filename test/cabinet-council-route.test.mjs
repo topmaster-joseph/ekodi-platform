@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isCabinetCouncilPath, parseCabinetList, parseCabinetItem, sortCabinetItems, loadCabinetList, routeCabinetCouncil, CABINET_JS } from '../cabinet-council-route.js';
+import { isCabinetCouncilPath, parseCabinetList, parseCabinetItem, sortCabinetItems, loadCabinetList, routeCabinetCouncil, discoverNewerRounds, CABINET_JS } from '../cabinet-council-route.js';
 
 const LIST_PAGE=`<ul class="list">
 <li><a href="/briefing/stateCouncilView.do?newsId=148955725&pageIndex=1"><strong>제52회 국무회의 브리핑</strong></a><span class="date">2025.12.02</span></li>
@@ -133,5 +133,29 @@ test('first page is retried once and later pages stop at the first empty batch',
   }});
   assert.equal(list.ok,true);
   assert.ok(list.items.some(x=>x.id==='148975896'));
-  assert.deepEqual(calls.map(u=>u.split('=').pop()),['1','1','2','3'],'retry page 1, then one batch of two, then stop');
+  assert.deepEqual(calls.filter(u=>u.includes('stateCouncilList')).map(u=>u.split('=').pop()),['1','1','2','3'],'retry page 1, then one batch of two, then stop');
 });
+
+const VIEW=(title,date,nav)=>`<h1>${title}</h1><span>${date}</span><p>대통령 주재로 오늘 ${title.replace(' 브리핑','')}를 개최하였습니다. △법률안 1건을 심의·의결하였습니다.</p>${nav}`;
+const VIEWS={
+  '148975896':VIEW('제49회 국무회의 브리핑','2026.11.17','<a href="/briefing/stateCouncilView.do?newsId=148975391">이전 제48회 국무회의 브리핑</a><a href="/briefing/stateCouncilView.do?newsId=148976402">다음 제50회 국무회의 브리핑</a>'),
+  '148976402':VIEW('제50회 국무회의 브리핑','2026.11.24','<a href="/briefing/stateCouncilView.do?newsId=148975896">이전 제49회 국무회의 브리핑</a><a href="/briefing/stateCouncilView.do?newsId=148977010">다음 제51회 국무회의 브리핑</a>'),
+  '148977010':VIEW('제51회 국무회의 브리핑','2026.12.01','<a href="/briefing/stateCouncilView.do?newsId=148976402">이전 제50회 국무회의 브리핑</a>'),
+};
+
+test('newer rounds missing from the source list are discovered through next-article links', async ()=>{
+  const base=parseCabinetList(LIST_PAGE);
+  const calls=[];
+  const found=await discoverNewerRounds(base,{fetcher:async url=>{calls.push(url);const id=url.split('=').pop();if(!VIEWS[id])throw new Error('404');return VIEWS[id]}});
+  assert.deepEqual(found.map(x=>[x.round,x.id,x.date,x.detail]),[[50,'148976402','2026-11-24',true],[51,'148977010','2026-12-01',true]]);
+  assert.ok(calls.length<=4,'bounded extra requests');
+  const list=await loadCabinetList({force:true,fetcher:async url=>{if(url.includes('pageIndex=1'))return LIST_PAGE;if(url.includes('stateCouncilList'))return '';const id=url.split('=').pop();if(!VIEWS[id])throw new Error('404');return VIEWS[id]}});
+  const top=sortCabinetItems(list.items).filter(x=>x.kind!=='sign');
+  assert.equal(top[0].round,51);assert.equal(top[0].url,'https://www.korea.kr/briefing/stateCouncilView.do?newsId=148977010');
+});
+
+test('discovery stops quietly when the source view is unreachable', async ()=>{
+  const found=await discoverNewerRounds(parseCabinetList(LIST_PAGE),{fetcher:async()=>{throw new Error('source_http_503')}});
+  assert.deepEqual(found,[]);
+});
+
