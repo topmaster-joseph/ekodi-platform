@@ -150,7 +150,7 @@ export function renderMnuBizPublicPage(){
       <span class="mnubiz-brand__text"><strong class="mnubiz-brand__name" data-ekodi-header-site-name>${esc(name)}</strong><span class="mnubiz-brand__sub">BUSINESS ALUMNI</span></span>
     </a>
     <nav class="mnubiz-nav" data-ekodi-header-actions aria-label="동문회 주요 메뉴">
-      <a href="#about">소개</a><a href="#network">동문 네트워크</a><a href="#news">소식 · 행사</a>
+      <a href="#about">소개</a><a href="#network">동문 네트워크</a><a href="#news">소식 · 행사</a><a href="/mnubiz/members">회원 공간</a>
     </nav>
   </div>
 </header>
@@ -160,7 +160,7 @@ export function renderMnuBizPublicPage(){
       <p class="mnubiz-kicker">MOKPO NATIONAL UNIVERSITY · BUSINESS ALUMNI</p>
       <h1>${esc(name)}</h1>
       <p class="mnubiz-lead">동문을 잇고, 경험을 나누고, 다음 기회를 함께 만드는 경영동문 네트워크입니다. 공개 정보와 회원 활동을 명확히 구분하면서 서로의 경험과 기회를 연결합니다.</p>
-      <div class="mnubiz-actions"><a class="mnubiz-button mnubiz-button--primary" href="#network">동문 네트워크 보기</a><a class="mnubiz-button" href="#news">소식 · 행사 보기</a></div>
+      <div class="mnubiz-actions"><a class="mnubiz-button mnubiz-button--primary" href="#network">동문 네트워크 보기</a><a class="mnubiz-button" href="#news">소식 · 행사 보기</a><a class="mnubiz-button" href="/mnubiz/members">회원 공간</a></div>
       <div class="mnubiz-meta" aria-label="동문회 운영 구조">
         <div><strong>NETWORK</strong><span>선후배 · 재학생 · 졸업생 연결</span></div>
         <div><strong>CAREER & BUSINESS</strong><span>진로 · 창업 · 경영 경험 공유</span></div>

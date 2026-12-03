@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {isMnuBizMembersPath,isMnuBizMembersAsset,renderMnuBizMembersPage,MNUBIZ_MEMBER_FIELDS} from '../mnubiz-members-page.js';
+
+const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
+
+test('member space routes only its own paths',()=>{
+  assert.equal(isMnuBizMembersPath('/mnubiz/members'),true);
+  assert.equal(isMnuBizMembersPath('/mnubiz/members/'),true);
+  assert.equal(isMnuBizMembersPath('/mnubiz/members/other'),false);
+  assert.equal(isMnuBizMembersAsset('/mnubiz/members/client.js'),true);
+  assert.equal(isMnuBizMembersAsset('/mnubiz/members/style.css'),true);
+  assert.equal(isMnuBizMembersAsset('/mnubiz/members/secret.json'),false);
+});
+
+test('shell is private, embeds no member data and offers per-field disclosure with name always public',async()=>{
+  const res=renderMnuBizMembersPage();
+  const html=await res.text();
+  assert.equal(res.headers.get('x-robots-tag'),'noindex, nofollow, noarchive');
+  assert.match(html,/noindex,nofollow,noarchive/);
+  assert.match(html,/<input type="checkbox" checked disabled> 필수 공개/);
+  for(const [key,label] of MNUBIZ_MEMBER_FIELDS){
+    assert.ok(html.includes('name="show_'+key+'"'),key);
+    assert.ok(html.includes(label),label);
+  }
+  for(const label of ['상호','직책','직업','지역'])assert.ok(html.includes(label));
+  assert.match(html,/id="mb-profile" class="mb-block" hidden/);
+  assert.match(html,/id="mb-directory" class="mb-block" hidden/);
+  assert.match(html,/id="mb-admin" class="mb-block" hidden/);
+  assert.doesNotMatch(html,/010-\d{3,4}-\d{4}/);
+  assert.doesNotMatch(html,/service_role|secret_key/i);
+});
+
+test('client uses checked RPCs only, never reads the roster table directly',async()=>{
+  const js=await read('space/mnubiz/members/client.js');
+  for(const fn of ['mnubiz_alumni_me','mnubiz_alumni_update_me','mnubiz_alumni_directory','mnubiz_alumni_admin_set_grade','mnubiz_alumni_admin_upsert'])assert.ok(js.includes("'"+fn+"'"),fn);
+  assert.doesNotMatch(js,/\.from\('mnubiz_alumni_members'\)/);
+  assert.match(js,/REGULAR_MEMBER_REQUIRED/);
+  assert.doesNotMatch(js,/010-\d{3,4}-\d{4}/);
+});
+
+test('schema enforces grades, officer-only changes, dues note and closed table access',async()=>{
+  const sql=await read('supabase/migrations/20261203100000_mnubiz_alumni_members.sql');
+  assert.match(sql,/alter table public\.mnubiz_alumni_members enable row level security/);
+  assert.match(sql,/revoke all on public\.mnubiz_alumni_members from anon, authenticated, service_role/);
+  assert.match(sql,/grade text not null default 'associate' check \(grade in \('associate','regular'\)\)/);
+  assert.match(sql,/officer_role in \('president','secretary'\)/);
+  assert.match(sql,/raise exception 'REGULAR_MEMBER_REQUIRED'/);
+  assert.match(sql,/raise exception 'OFFICER_REQUIRED'/);
+  assert.match(sql,/raise exception 'DUES_NOTE_REQUIRED'/);
+  for(const col of ['show_company','show_position','show_occupation','show_region','show_phone','show_email'])
+    assert.match(sql,new RegExp(col+' boolean not null default false'));
+  // member self-update must not touch grade, officer role or email
+  const self=sql.slice(sql.indexOf('function public.mnubiz_alumni_update_me'),sql.indexOf('function public.mnubiz_alumni_directory'));
+  assert.doesNotMatch(self,/(^|[\s,(])(grade|officer_role|email)=/m);
+  assert.doesNotMatch(sql,/010-\d{3,4}-\d{4}/);
+});
+
+test('worker serves the page and assets; schema has its own guarded release lane',async()=>{
+  const worker=await read('space-worker.js');
+  assert.match(worker,/isMnuBizMembersPath\(url\.pathname\)/);
+  assert.match(worker,/isMnuBizMembersAsset\(url\.pathname\)/);
+  const converge=await read('scripts/converge-orchestrated-pr-merge.mjs');
+  assert.match(converge,/deploy-mnubiz-alumni-members-schema\.yml/);
+  const wf=await read('.github/workflows/deploy-mnubiz-alumni-members-schema.yml');
+  assert.match(wf,/environment: production/);
+  assert.match(wf,/validate-ekodi-ai-change-orchestration\.mjs" --release/);
+  const site=await read('mnubiz-public-page.js');
+  assert.match(site,/href="\/mnubiz\/members"/);
+});

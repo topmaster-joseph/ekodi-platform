@@ -1,0 +1,47 @@
+// 국립목포대학교 경영동문회 · 회원 공간 (/mnubiz/members)
+// The server renders only an empty shell. Member data is fetched by the browser through
+// checked Supabase functions (mnubiz_alumni_*), so nothing personal is ever embedded here.
+const BASE='/mnubiz/members';
+const SITE='국립목포대학교 경영동문회';
+export const MNUBIZ_MEMBER_FIELDS=Object.freeze([
+  ['company','상호'],['position','직책'],['occupation','직업'],['region','지역'],
+  ['phone','휴대폰'],['email','이메일'],['degree','학위·과정'],['bio','자기소개']
+]);
+export function isMnuBizMembersPath(pathname){return pathname===BASE||pathname===BASE+'/';}
+export function isMnuBizMembersAsset(pathname){return pathname===BASE+'/client.js'||pathname===BASE+'/style.css';}
+export function renderMnuBizMembersPage(){
+  const fieldRows=MNUBIZ_MEMBER_FIELDS.map(([key,label])=>{
+    const input=key==='bio'
+      ?'<textarea name="'+key+'" maxlength="500" rows="3"></textarea>'
+      :key==='email'?'<input name="email" type="email" readonly title="이메일 변경은 회장·총무에게 요청하세요.">'
+      :'<input name="'+key+'" maxlength="80">';
+    return '<tr><th scope="row">'+label+'</th><td>'+input+'</td><td class="mb-check"><label><input type="checkbox" name="show_'+key+'"> 공개</label></td></tr>';
+  }).join('');
+  const body='<section class="mb-head"><p class="mb-tag">MEMBERS ONLY</p><h1>동문회 회원 공간</h1>'+
+  '<p class="mb-intro">내 정보를 확인하고 항목마다 공개 여부를 고를 수 있습니다. 이름은 항상 공개되고, 나머지 항목은 체크한 것만 정회원에게 보입니다.</p></section>'+
+  '<p id="mb-status" class="mb-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>'+
+  '<div id="mb-auth" hidden><a class="mb-btn primary" id="mb-login" href="https://ekodi.kr/auth/?site=space">에코디 통합 로그인</a>'+
+  '<p class="mb-note">동문회에 등록한 이메일로 로그인하면 회원 정보가 자동으로 연결됩니다.</p></div>'+
+  '<section id="mb-profile" class="mb-block" hidden><h2>내 정보</h2><p id="mb-grade" class="mb-grade"></p>'+
+  '<form id="mb-form"><div class="mb-table"><table class="mb-profile-table"><thead><tr><th>항목</th><th>내용</th><th>공개 여부</th></tr></thead><tbody>'+
+  '<tr><th scope="row">이름</th><td><input name="name" maxlength="40" required></td><td class="mb-check"><label><input type="checkbox" checked disabled> 필수 공개</label></td></tr>'+
+  fieldRows+'</tbody></table></div>'+
+  '<div class="mb-actions"><button class="mb-btn primary" type="submit">확인·저장</button></div></form></section>'+
+  '<section id="mb-directory" class="mb-block" hidden><h2>동문 명단</h2><p class="mb-note">정회원에게만 보이며, 각 회원이 공개한 항목만 표시됩니다.</p>'+
+  '<div class="mb-table"><table><thead><tr><th>이름</th><th>상호</th><th>직책</th><th>직업</th><th>지역</th><th>휴대폰</th><th>이메일</th></tr></thead><tbody id="mb-dir-rows"></tbody></table></div></section>'+
+  '<section id="mb-admin" class="mb-block" hidden><h2>회원 관리 (회장·총무)</h2>'+
+  '<p class="mb-note">회비 납부 여부를 확인한 뒤 정회원·준회원을 변경합니다. 변경할 때 확인 내용(예: 2026년 12월 회비 확인)을 꼭 적어 주세요. 준회원은 본인 정보만 볼 수 있습니다.</p>'+
+  '<div class="mb-table"><table><thead><tr><th>이름</th><th>연락처</th><th>로그인 이메일</th><th>연결</th><th>등급</th><th>회비 확인 내용</th><th>처리</th></tr></thead><tbody id="mb-admin-rows"></tbody></table></div>'+
+  '<h3>회원 추가</h3><form id="mb-add" class="mb-add"><input name="name" placeholder="이름" maxlength="40" required><input name="phone" placeholder="휴대폰" maxlength="30"><input name="email" type="email" placeholder="이메일(선택)"><button class="mb-btn" type="submit">추가</button></form></section>';
+  const html='<!doctype html><html lang="ko" data-ekodi-ui-surface="user-public" data-ekodi-site-subject="mnubiz" data-ekodi-user-header="default" data-ekodi-user-ai-entry="off"><head>'+
+  '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'+
+  '<meta name="robots" content="noindex,nofollow,noarchive"><title>회원 공간 · '+SITE+'</title>'+
+  '<link rel="canonical" href="https://ekodi.kr'+BASE+'"><link rel="stylesheet" href="'+BASE+'/style.css?v=20261203">'+
+  '</head><body><header class="site-header mnubiz-header" role="banner"><div class="mb-wrap mb-header">'+
+  '<a class="mb-brand" data-ekodi-header-home href="/mnubiz/"><span class="mb-mark">MNU</span><span><strong data-ekodi-header-site-name>'+SITE+'</strong><small>BUSINESS ALUMNI</small></span></a>'+
+  '<nav class="mb-nav" data-ekodi-header-actions aria-label="주요 메뉴"><a href="/mnubiz/">동문회</a><a href="'+BASE+'">회원 공간</a></nav></div></header>'+
+  '<main id="main"><div class="mb-wrap">'+body+'</div></main>'+
+  '<script type="module" src="'+BASE+'/client.js?v=20261203"></script></body></html>';
+  return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',
+    'x-robots-tag':'noindex, nofollow, noarchive','x-ekodi-workspace':'mnubiz','x-ekodi-site-subject':'mnubiz'}});
+}
