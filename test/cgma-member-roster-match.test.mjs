@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseActiveRoster,matchForOfficerReview,confirmedPrefill,publicClaimResponse,normalizePhone} from '../cgma-member-roster-match.mjs';
+const header=['연번','가입일','업종','상호','성명','비고','상태','연락처','확인메모'];
+const rows=parseActiveRoster([header,[1,'','', '시험 상가','시험 회원','','active','010-0000-1234',''],[2,'','','다른 상가','시험 회원','','inactive','010-0000-1234','']]);
+const input={store:'시험 상가',name:'시험 회원',phone:'+82 10 0000 1234'};
+const link={...input,tenant:'cheonggye',personId:'test-person',state:'approved',approvedBy:'test-reviewer',storeId:'test-store',rosterNo:'1'};
+test('active records only and exact normalization',()=>{assert.equal(rows.length,1);assert.equal(matchForOfficerReview(rows,input).state,'candidate');});
+test('no fuzzy match',()=>assert.equal(matchForOfficerReview(rows,{...input,name:'시험 회윈'}).state,'review_required'));
+test('duplicate matches and duplicate identifiers fail closed',()=>{assert.equal(matchForOfficerReview([...rows,...rows],input).state,'review_required');assert.equal(matchForOfficerReview([...rows,{...rows[0],name:'different'}],input).state,'review_required');});
+test('roster schema drift fails closed',()=>assert.throws(()=>parseActiveRoster([header.slice(0,6)]),/schema_mismatch/));
+test('no approval, another person or tenant yields no prefill',()=>{assert.equal(confirmedPrefill(rows,{...link,state:'pending'},'test-person','cheonggye'),null);assert.equal(confirmedPrefill(rows,link,'other','cheonggye'),null);assert.equal(confirmedPrefill(rows,link,'test-person','other'),null);});
+test('confirmed person receives only necessary fields',()=>assert.deepEqual(confirmedPrefill(rows,link,'test-person','cheonggye'),{storeId:'test-store',store:'시험 상가',name:'시험 회원',phone:'01000001234'}));
+test('revoked or changed roster cannot prefill',()=>{assert.equal(confirmedPrefill([],link,'test-person','cheonggye'),null);assert.equal(confirmedPrefill([{...rows[0],phone:'01000009999'}],link,'test-person','cheonggye'),null);});
+test('unverified claim response reveals no membership result',()=>assert.deepEqual(publicClaimResponse(),{status:'review_pending'}));
+test('invalid phone rejected',()=>assert.equal(normalizePhone('010abc1234'),''));

@@ -1,3 +1,8 @@
+import { handleRosterSelfHttp, ROSTER_SELF_PATH } from './cgma-member-roster-http.mjs';
+import { createRosterSelfService } from './cgma-member-roster-self.mjs';
+import { createRosterLinkStore } from './cgma-member-roster-link-store.mjs';
+import { createRosterProof, normalizeRosterInput } from './cgma-member-roster-proof.mjs';
+import { parseActiveRoster, normalizeText } from './cgma-member-roster-match.mjs';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
@@ -394,6 +399,54 @@ async function cheonggyeAccess(env) {
   if (!row) throw new Error('CGMA_PRIMARY_GOOGLE_DRIVE_NOT_READY');
   return { row, access: await accessToken(env,row) };
 }
+// Disabled until the official CGMA release verifies reviewer authority,
+// the D1 migration, identity link approval and the assembly RSVP server boundary.
+async function createCheonggyeRosterSelfService(request, env) {
+  const token=cheonggyeBearerToken(request);
+  if(!token || token.split('.').length!==3) return createRosterSelfService({identity:async()=>null});
+  const proofSecret=String(env.STORAGE_CREDENTIAL_KEY||'');
+  if(proofSecret.length<32||!env.DB) throw new Error('roster_self_unavailable');
+  const proof=await createRosterProof(await sha256(proofSecret));
+  let cachedIdentity;
+  const identity=async()=>{
+    if(cachedIdentity!==undefined)return cachedIdentity;
+    try{
+      const user=await cheonggyeSupabaseJson('/auth/v1/user',token,env);
+      const record=await cheonggyeSupabaseJson('/rest/v1/rpc/current_ekodi_identity',token,env,{method:'POST',body:'{}'});
+      cachedIdentity=record?.auth_user_id===user?.id&&record?.authenticated===true&&record?.canonical===true?record:null;
+      return cachedIdentity;
+    }catch(error){if(error?.status===401||error?.status===403){cachedIdentity=null;return null;}throw error;}
+  };
+  return createRosterSelfService({
+    identity,
+    store:createRosterLinkStore(env.DB),
+    normalize:normalizeRosterInput,
+    proof,
+    rows:async()=>{
+      const {access}=await cheonggyeAccess(env);
+      const data=await sheetsFetch(access,`/${CHEONGGYE_SPREADSHEET_ID}/values/${sheetRange('A:I')}?majorDimension=ROWS`);
+      return parseActiveRoster(data.values);
+    },
+    storeAllowed:async(id,row)=>{
+      if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return false;
+      const params=new URLSearchParams({select:'id,tenant_id,name,is_published',is_published:'eq.true',id:'eq.'+id,tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',limit:'2'});
+      const stores=await cheonggyeSupabaseJson('/rest/v1/stores?'+params,token,env);
+      return Array.isArray(stores)&&stores.length===1&&stores[0].id===id&&stores[0].is_published===true&&stores[0].tenant_id==='c1b26bcc-05f8-4392-b665-ec5c44008e91'&&normalizeText(stores[0].name)===row.store;
+    },
+    resolveStore:async(row)=>{
+      const params=new URLSearchParams({select:'id,name',tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',is_published:'eq.true',limit:'1000'});
+      const stores=await cheonggyeSupabaseJson('/rest/v1/stores?'+params,token,env);
+      if(!Array.isArray(stores)||stores.length>=1000)return null;
+      const matches=stores.filter(x=>normalizeText(x.name)===row.store);
+      return matches.length===1?matches[0].id:null;
+    },
+    // No legacy admin, global admin or canonical-person fallback. Specific current-office
+    // login binding must be independently approved and active in the authoritative DB.
+    authorizeReviewer:async()=>env.CGMA_ROSTER_REVIEW_ENABLED==='true'&&await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_roster_review_authority',token,env,{method:'POST',body:'{}'})===true,
+    targetActive:async(user,person)=>await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_roster_review_target',token,env,{method:'POST',body:JSON.stringify({p_user:user,p_person:person})})===true
+  });
+}
+
 async function cheonggyeValues(env) {
   const { access } = await cheonggyeAccess(env);
   const data = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values/${sheetRange('A:F')}?majorDimension=ROWS`);
@@ -597,6 +650,12 @@ async function autoActivatePrimary(env,id){
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(BASE)) return null;
+  if (url.pathname === ROSTER_SELF_PATH || url.pathname === ROSTER_SELF_PATH+'/review') {
+    return handleRosterSelfHttp(request,{
+      enabled:env.CGMA_ROSTER_SELF_ENABLED==='true',
+      serviceFactory:()=>createCheonggyeRosterSelfService(request,env)
+    });
+  }
   // 청계면상인회 수입·지출(예결산) — 정회원 열람 + 총무 수정, 원본은 에코디 DB(cgma_acc_*).
   if (url.pathname.startsWith(`${BASE}${CGMA_ACCOUNTING_PATH}`)) {
     return handleCgmaAccounting(request, env, {
