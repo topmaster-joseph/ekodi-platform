@@ -61,18 +61,23 @@ export function essayPrompt(topic) {
 // JOURNAL-ESSAY-PARSE-20261115: 무료 AI는 제목 뒤 빈 줄, '# 제목', '**제목**', '제목:'·'요약:' 같은 머리말을 섞어 낸다.
 // 빈 줄을 건너뛰고 머리말·강조 표시를 걷어 첫 두 의미 있는 줄을 제목·요약으로 쓴다(11/14 첫 원고가 이 때문에 버려짐).
 const stripMark = (line) => String(line || '').replace(/^\s*#+\s*/, '').replace(/\*\*/g, '').replace(/^\s*(제목|title|요약|summary|한 문장 요약)\s*[:：]\s*/i, '').replace(/^["“『「]|["”』」]$/g, '').trim();
+// JOURNAL-ESSAY-LABELS-20261203: 11/30 원고는 '**제목**'·'**한 문장 요약**'을 이름표만 있는 줄로 따로 써서 제목이 「제목」으로 게재됐다.
+// 이름표만 있는 줄과 구분선('---')은 제목·요약·본문 어디에도 쓰지 않는다.
+const LABEL_ONLY = /^(제목|title|요약|summary|한\s*문장\s*요약|한줄\s*요약|본문|에세이)\s*[:：]?$/i;
+export function isLabelOnly(line) { return LABEL_ONLY.test(stripMark(line)); }
+const dropLabelLines = (text) => String(text || '').split('\n').filter((l) => !isLabelOnly(l) && !/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)).join('\n');
 export function parseEssay(text, topic) {
   const lines = String(text || '').replace(HAN, '').replace(/\r/g, '').split('\n');
   const meaningful = [];
   let i = 0;
   for (; i < lines.length && meaningful.length < 2; i += 1) {
     const line = stripMark(lines[i]);
-    if (!line || /^(본문|에세이)\s*[:：]?$/.test(line)) continue;
+    if (!line || isLabelOnly(line)) continue;
     meaningful.push(line);
   }
   const title = clean(meaningful[0], 80);
   let summary = clean(meaningful[1], 200);
-  let body = clean(lines.slice(i).join('\n').replace(/^\s*(본문)\s*[:：]?\s*$/m, '').trim(), 9000);
+  let body = clean(dropLabelLines(lines.slice(i).join('\n')).replace(/^\s*(본문)\s*[:：]?\s*$/m, '').trim(), 9000);
   // 요약 줄이 소제목이면 요약이 없는 원고 — 첫 문단 첫 문장을 요약으로 쓴다.
   if (/^##\s/.test(String(lines[i - 1] || '').trim())) { body = clean(`${lines[i - 1]}\n${body}`, 9000); summary = ''; }
   if (!summary) summary = clean((body.replace(/^#+.*$/gm, '').trim().split(/(?<=[.!?。])\s/)[0] || ''), 160);
@@ -138,6 +143,20 @@ export async function writeEssayDraft(writeText, topic) {
   return text;
 }
 
+/** 이름표(「제목」 등)가 제목으로 저장된 글을 저장된 원문으로 다시 읽어 바로잡는다(멱등). */
+export async function repairLabelTitles(db) {
+  const rows = (await db.prepare('SELECT id, slug, topic_key, category, title, summary, body FROM publishing_journal_essays').all()).results || [];
+  const fixed = [];
+  for (const row of rows) {
+    if (!isLabelOnly(row.title)) continue;
+    const parsed = parseEssay(`${row.title}\n${row.summary || ''}\n\n${row.body || ''}`, [row.topic_key, row.category]);
+    if (!parsed || isLabelOnly(parsed.title)) continue;
+    await db.prepare('UPDATE publishing_journal_essays SET title=?, summary=?, body=? WHERE id=?').bind(parsed.title, parsed.summary, parsed.body, row.id).run();
+    fixed.push(row.slug);
+  }
+  return fixed;
+}
+
 /** 매일 예약 실행에서 호출. ① 검토 기간이 지난 투고를 게재 ② 7일이 지났으면 새 에세이를 쓰고 투고. */
 export async function essayTick(db, writeText, { notify = null, now = Date.now() } = {}) {
   await ensureEssayTable(db);
@@ -149,6 +168,7 @@ export async function essayTick(db, writeText, { notify = null, now = Date.now()
     await db.prepare("UPDATE publishing_journal_essays SET status='published', published_at=? WHERE id=? AND status='submitted'").bind(nowIso(now), row.id).run();
     out.published.push(row.slug);
   }
+  out.repaired = await repairLabelTitles(db);
   const last = await db.prepare('SELECT MAX(created_at) AS last, COUNT(*) AS n FROM publishing_journal_essays').first();
   if (last?.last && now - Date.parse(last.last) < ESSAY_POLICY.everyDays * 864e5 - 3600_000) { out.skipped = 'not_due'; return out; }
   const topic = nextTopic(Number(last?.n || 0));

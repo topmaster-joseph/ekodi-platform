@@ -23,7 +23,13 @@ export function splitParagraphs(raw, perPara = 3) {
 // 요약(deck)과 같은 첫 문단도 반복이므로 뺀다. AI 원고에 섞인 한자 표기는 한글로 고친다.
 const HANJA_FIXES = Object.freeze({ '介绍': '소개', '介紹': '소개', '方法': '방법', '使用': '사용' });
 const DUPLICATE_TAIL = /(에코디서점|에코디몰).{0,40}(판매|만나|구입|구매)|AI\s*협업\s*초안|저자\s*감수\s*(도서|표기)/;
-function fixHanja(text) { return Object.entries(HANJA_FIXES).reduce((out, [from, to]) => out.split(from).join(to), String(text || '')); }
+// 무료 AI가 '방법을介绍하는'처럼 조사 뒤에 붙여 쓴 한자를 고칠 때 띄어쓰기도 되살린다('방법을 소개하는').
+const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function fixHanja(text) {
+  return Object.entries(HANJA_FIXES).reduce((out, [from, to]) => out
+    .replace(new RegExp(`([가-힣][을를은는이가의에와과도])${escapeRe(from)}`, 'g'), `$1 ${to}`)
+    .split(from).join(to), String(text || ''));
+}
 function norm(text) { return String(text || '').replace(/[\s『』「」"'·.,—-]/g, ''); }
 export function dedupeBookParagraphs(paras, summary = '') {
   const cleaned = paras.map((p) => {
