@@ -19,8 +19,15 @@ const LIST_PAGES=8;            // 정책브리핑 목록은 1쪽 10건, 2026-12 
 const LIST_TTL=180;            // 초. 화면은 60초마다 다시 묻고, 원출처는 3분에 한 번만 읽는다.
 const ITEM_TTL=3600;
 const FETCH_TIMEOUT_MS=8000;
+const FULL_REFRESH_MS=60*60*1000; // 전체 쪽은 1시간에 한 번, 평소에는 1쪽 + 새 회차 발견만 다시 읽는다.
+// KTV 국민방송 유튜브(@KTV_korea) — 국무회의 생중계·다시보기 원출처. 공공누리 제1유형 공개 영상.
+export const KTV_CHANNEL_ID='UCIMOytYIzaUpoAM2bpT4JZQ';
+export const KTV_FEED_URL=`https://www.youtube.com/feeds/videos.xml?channel_id=${KTV_CHANNEL_ID}`;
+export const KTV_SEARCH_URL='https://www.youtube.com/@KTV_korea/search?query=%EA%B5%AD%EB%AC%B4%ED%9A%8C%EC%9D%98';
 
 let lastGoodList=null;          // 같은 isolate 안의 마지막 정상본(원출처 장애 시 대체)
+let refreshing=null;            // 같은 isolate 안에서 원출처 다시 읽기를 한 번만 진행
+export function resetCabinetStateForTest(){lastGoodList=null;refreshing=null}
 
 export function isCabinetCouncilPath(pathname){
   return pathname===PREFIX||pathname.startsWith(PREFIX+'/');
@@ -161,9 +168,9 @@ async function cachePut(key,value,ttl,ctx){
   const p=c.put(key,res).catch(()=>{});
   if(ctx?.waitUntil)ctx.waitUntil(p);else await p;
 }
-const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v5';
-const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v5';
-const LEGACY_STALE_KEYS=['https://ekodi.kr/__cache/cabinet/list-stale/v4','https://ekodi.kr/__cache/cabinet/list-stale/v3','https://ekodi.kr/__cache/cabinet/list-stale/v2','https://ekodi.kr/__cache/cabinet/list-stale/v1'];
+const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v6';
+const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v6';
+const LEGACY_STALE_KEYS=['https://ekodi.kr/__cache/cabinet/list-stale/v5','https://ekodi.kr/__cache/cabinet/list-stale/v4','https://ekodi.kr/__cache/cabinet/list-stale/v3','https://ekodi.kr/__cache/cabinet/list-stale/v2','https://ekodi.kr/__cache/cabinet/list-stale/v1'];
 const itemKey=id=>`https://ekodi.kr/__cache/cabinet/item/v1/${id}`;
 
 // 정책브리핑 '검색결과 목록'은 최신 회차를 늦게 싣는다(2026-12-04 확인: 제50회 원문은 있으나 목록은 제49회부터).
@@ -193,42 +200,82 @@ export async function discoverNewerRounds(items,{fetcher=fetchText,hops=4}={}){
   return found.filter(x=>x.date);
 }
 
-export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
-  // '지금 확인'도 30초 안에 다시 누르면 캐시본을 준다(원출처 과호출 방지).
-  const hit=await cacheGet(LIST_KEY);
-  if(hit?.items?.length&&(!force||Date.now()-Date.parse(hit.fetchedAt||0)<30000))return {...hit,cache:'hit'};
-  // 원출처 과부하·차단을 피하려고 1쪽을 먼저(실패 시 1회 재시도) 읽고, 나머지는 2개씩 나눠 읽는다.
-  const readPage=async n=>{try{return {status:'fulfilled',value:await fetcher(`${CABINET_SOURCE_LIST}?pageIndex=${n}`)}}catch(e){return {status:'rejected',reason:e}}};
-  const pages=[];
-  let first=await readPage(1);
-  if(first.status==='rejected'){await new Promise(r=>setTimeout(r,400));first=await readPage(1)}
-  pages.push(first);
-  if(first.status==='fulfilled'){
-    for(let n=2;n<=LIST_PAGES;n+=2){
-      const batch=await Promise.all([readPage(n),...(n+1<=LIST_PAGES?[readPage(n+1)]:[])]);
-      pages.push(...batch);
-      if(batch.every(p=>p.status==='fulfilled'&&!parseCabinetList(p.value).some(x=>x.detail!==false)))break; // 빈 쪽이면 끝
-    }
+// KTV 유튜브 피드(Atom) → 국무회의 영상. 피드는 최근 15개만 주므로 이전에 찾은 영상과 합쳐 보관한다.
+export function parseYoutubeFeed(xml){
+  const out=[];
+  for(const chunk of String(xml||'').split(/<entry\b/).slice(1)){
+    const id=(/<yt:videoId>([\w-]{11})<\/yt:videoId>/.exec(chunk)||[])[1];
+    const rawTitle=(/<title[^>]*>([\s\S]*?)<\/title>/.exec(chunk)||[])[1];
+    if(!id||!rawTitle)continue;
+    const title=oneLine(decodeEntities(rawTitle.replace(/<!\[CDATA\[|\]\]>/g,'')));
+    if(!/국무회의/.test(title))continue;
+    const published=(/<published>([^<]+)<\/published>/.exec(chunk)||[])[1]||'';
+    out.push({id,title,published,round:Number((/제\s*(\d{1,3})\s*회/.exec(title)||[])[1])||null,thumb:`https://i.ytimg.com/vi/${id}/hqdefault.jpg`,url:`https://www.youtube.com/watch?v=${id}`});
   }
-  const merged=new Map();let okPages=0;
-  for(const p of pages){if(p.status!=='fulfilled')continue;const items=parseCabinetList(p.value);if(items.length)okPages++;for(const it of items)if(!merged.has(it.id))merged.set(it.id,it)}
-  if(merged.size&&pages[0].status==='fulfilled'){
+  return out;
+}
+export function mergeVideos(fresh,prev,now=Date.now()){
+  const map=new Map();
+  for(const v of [...(prev||[]),...(fresh||[])])map.set(v.id,{...map.get(v.id),...v});
+  return [...map.values()]
+    .map(v=>({...v,live:/생중계|LIVE|라이브|실시간/i.test(v.title)&&now-Date.parse(v.published||0)<6*3600*1000}))
+    .sort((a,b)=>String(b.published).localeCompare(String(a.published)))
+    .slice(0,24);
+}
+
+async function refreshCabinetList({fetcher,prev}){
+  const readPage=async n=>{try{return {ok:true,items:parseCabinetList(await fetcher(`${CABINET_SOURCE_LIST}?pageIndex=${n}`))}}catch(e){return {ok:false,reason:e}}};
+  let first=await readPage(1);
+  if(!first.ok){await new Promise(r=>setTimeout(r,400));first=await readPage(1)}
+  const merged=new Map();
+  const full=!prev?.items?.length||!prev.fullAt||Date.now()-Date.parse(prev.fullAt)>FULL_REFRESH_MS;
+  if(!full)for(const it of prev.items)merged.set(it.id,it);
+  let okPages=0;
+  if(first.ok){
+    if(first.items.length)okPages++;
+    for(const it of first.items)merged.set(it.id,it);
+    if(full){
+      for(let n=2;n<=LIST_PAGES;n+=2){
+        const batch=await Promise.all([readPage(n),...(n+1<=LIST_PAGES?[readPage(n+1)]:[])]);
+        for(const b of batch){if(b.ok&&b.items.length)okPages++;if(b.ok)for(const it of b.items)if(!merged.has(it.id))merged.set(it.id,it)}
+        if(batch.every(b=>b.ok&&!b.items.some(x=>x.detail!==false)))break; // 빈 쪽이면 끝
+      }
+    }
     try{for(const it of await discoverNewerRounds([...merged.values()],{fetcher}))merged.set(it.id,it)}catch{}
   }
   const realRounds=new Set([...merged.values()].filter(x=>x.detail!==false&&x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
   for(const [k,x] of merged)if(x.detail===false&&realRounds.has(`${x.round}${x.extraordinary?'t':''}`))merged.delete(k);
-  if(merged.size&&pages[0].status==='fulfilled'){
-    const body={ok:true,source:CABINET_SOURCE_LIST,fetchedAt:new Date().toISOString(),pagesRead:okPages,items:sortCabinetItems([...merged.values()])};
-    lastGoodList=body;
-    await cachePut(LIST_KEY,body,LIST_TTL,ctx);
-    await cachePut(LIST_STALE_KEY,body,7*24*3600,ctx);
-    return {...body,cache:'miss'};
-  }
-  let stale=lastGoodList||await cacheGet(LIST_STALE_KEY);
+  let videos=prev?.videos||[];
+  try{videos=mergeVideos(parseYoutubeFeed(await fetcher(KTV_FEED_URL)),videos)}catch{videos=mergeVideos([],videos)}
+  if(!first.ok||!merged.size)return {ok:false,error:String(first.reason?.message||first.reason||'source_parse_empty'),videos};
+  const now=new Date().toISOString();
+  return {ok:true,source:CABINET_SOURCE_LIST,fetchedAt:now,fullAt:full?now:prev.fullAt,pagesRead:okPages,items:sortCabinetItems([...merged.values()]),videos};
+}
+
+async function refreshAndStore({ctx,fetcher,prev}){
+  const body=await refreshCabinetList({fetcher,prev});
+  if(!body.ok)return body;
+  lastGoodList=body;
+  await cachePut(LIST_KEY,body,LIST_TTL,ctx);
+  await cachePut(LIST_STALE_KEY,body,30*24*3600,ctx);
+  return body;
+}
+
+// 화면이 기다리지 않도록: 3분 안의 캐시는 그대로, 그보다 오래된 정상본은 바로 보여 주고 뒤에서 다시 읽는다.
+export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
+  const hit=await cacheGet(LIST_KEY);
+  if(hit?.items?.length&&(!force||Date.now()-Date.parse(hit.fetchedAt||0)<30000))return {...hit,cache:'hit'};
+  let stale=hit?.items?.length?hit:(lastGoodList||await cacheGet(LIST_STALE_KEY));
   for(const key of LEGACY_STALE_KEYS){if(stale?.items?.length)break;stale=await cacheGet(key)}
-  const reason=pages[0].status==='rejected'?String(pages[0].reason?.message||pages[0].reason||'source_unreachable'):'source_parse_empty';
-  if(stale?.items?.length)return {...stale,ok:true,stale:true,staleReason:reason,cache:'stale'};
-  return {ok:false,error:reason,source:CABINET_SOURCE_LIST,items:[]};
+  if(stale?.items?.length&&!force&&ctx?.waitUntil){
+    if(!refreshing)refreshing=refreshAndStore({ctx,fetcher,prev:stale}).catch(()=>null).finally(()=>{refreshing=null});
+    ctx.waitUntil(refreshing);
+    return {...stale,cache:'revalidating'};
+  }
+  const body=await refreshAndStore({ctx,fetcher,prev:stale});
+  if(body.ok)return {...body,cache:'miss'};
+  if(stale?.items?.length)return {...stale,ok:true,stale:true,staleReason:body.error,cache:'stale'};
+  return {ok:false,error:body.error,source:CABINET_SOURCE_LIST,items:[],videos:body.videos||[]};
 }
 
 export async function loadCabinetItem(id,{ctx,fetcher=fetchText}={}){
@@ -240,128 +287,215 @@ export async function loadCabinetItem(id,{ctx,fetcher=fetchText}={}){
   return {...body,cache:'miss'};
 }
 
-const CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
+const CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
 function headers(type,extra={}){
   return {'content-type':type,'x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','x-ekodi-route':CABINET_ROUTE,'cache-control':'no-store',...extra};
 }
 const json=(body,status=200,head=false)=>new Response(head?null:JSON.stringify(body),{status,headers:headers('application/json; charset=utf-8',{'cache-control':'public, max-age=30'})});
 
-const KIND_LABEL={briefing:'결과 브리핑',sign:'수어 영상',other:'자료'};
-function listRows(items){
-  if(!items.length)return '<p class="cb-empty" id="cbEmpty">정책브리핑에서 목록을 불러오는 중입니다. 잠시 후 새로고침하세요.</p>';
-  let year=null;const parts=[];
-  for(const it of items.filter(x=>x.kind!=='sign')){
-    if(it.year!==year){if(year!==null)parts.push('</ol>');year=it.year;parts.push(`<h2 class="cb-year">${esc(year||'날짜 미상')}년</h2><ol class="cb-list">`)}
-    parts.push(`<li class="cb-item" data-id="${esc(it.id)}"><div class="cb-row"><span class="cb-date">${esc(it.date)}</span><span class="cb-round">${it.round?`제${esc(it.round)}회`:''}${it.extraordinary?' <b class="cb-tag">임시</b>':''}</span><a class="cb-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>${it.detail===false?'<span class="cb-more is-pending">원출처에서 확인</span>':`<button type="button" class="cb-more" data-cabinet-detail="${esc(it.id)}" aria-expanded="false">요약·안건</button>`}</div><div class="cb-detail" hidden></div></li>`);
-  }
-  if(year!==null)parts.push('</ol>');
-  return parts.join('');
+const rounds=items=>(items||[]).filter(x=>x.kind!=='sign');
+export const shortTitle=t=>String(t||'').replace(/^제\s*\d{1,3}\s*회\s*/,'').replace(/^임시\s*/,'')||t;
+const md=date=>{const m=/^\d{4}-(\d{2})-(\d{2})$/.exec(date||'');return m?`${Number(m[1])}.${Number(m[2])}`:'날짜 확인필요'};
+export function rowHtml(it){
+  const action=it.detail===false
+    ?`<a class="cb-more is-link" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">원문</a>`
+    :`<button type="button" class="cb-more" data-cabinet-detail="${esc(it.id)}" aria-expanded="false">요약</button>`;
+  return `<li class="cb-item" data-id="${esc(it.id)}" data-year="${esc(it.year||'')}"><div class="cb-row"><span class="cb-date">${esc(md(it.date))}</span><span class="cb-round">${it.round?`제${esc(it.round)}회`:'–'}${it.extraordinary?'<b class="cb-tag">임시</b>':''}</span><a class="cb-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc(it.title)}">${esc(shortTitle(it.title))}</a>${action}</div><div class="cb-detail" hidden></div></li>`;
+}
+function listHtml(items){
+  const rs=rounds(items);
+  if(!rs.length)return '<p class="cb-empty">정책브리핑에서 목록을 불러오는 중입니다. 잠시 후 다시 확인합니다.</p>';
+  let year=null;
+  return `<ol class="cb-list">${rs.map(it=>{const head=it.year!==year?`<li class="cb-ygroup" data-year="${esc(it.year||'')}">${esc(it.year||'날짜 미상')}년</li>`:'';year=it.year;return head+rowHtml(it)}).join('')}</ol>`;
+}
+export function playerHtml(video){
+  if(!video)return `<div class="cb-player is-empty"><p>최근 국무회의 영상을 KTV에서 찾는 중입니다.</p><a href="${esc(KTV_SEARCH_URL)}" target="_blank" rel="noopener noreferrer">KTV 국민방송에서 국무회의 영상 보기</a></div>`;
+  return `<div class="cb-player"><div class="cb-frame"><iframe id="cbFrame" src="https://www.youtube-nocookie.com/embed/${esc(video.id)}?rel=0&amp;playsinline=1" title="${esc(video.title)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="cb-vtitle" id="cbVTitle">${video.live?'<b class="cb-live">LIVE</b>':''}<span>${esc(video.title)}</span> <time>${esc((video.published||'').slice(0,10))}</time></p></div>`;
+}
+function videoOptions(videos,current){
+  return (videos||[]).map(v=>`<option value="${esc(v.id)}"${current&&v.id===current.id?' selected':''}>${esc((v.published||'').slice(0,10))} · ${esc(v.title.slice(0,60))}</option>`).join('');
+}
+function videoGrid(videos){
+  if(!(videos||[]).length)return `<p class="cb-empty">아직 모은 영상이 없습니다. <a href="${esc(KTV_SEARCH_URL)}" target="_blank" rel="noopener noreferrer">KTV 국민방송에서 보기</a></p>`;
+  return `<ul class="cb-vgrid">${videos.map(v=>`<li><button type="button" class="cb-vcard" data-video="${esc(v.id)}"><img src="${esc(v.thumb)}" alt="" loading="lazy" width="480" height="360"><span>${v.live?'<b class="cb-live">LIVE</b> ':''}${esc(v.title)}</span><time>${esc((v.published||'').slice(0,10))}</time></button></li>`).join('')}</ul>`;
 }
 
 function pageHtml(list){
-  const latest=(list.items||[]).find(x=>x.kind!=='sign');
-  const count=(list.items||[]).filter(x=>x.kind!=='sign').length;
-  const status=list.ok?(list.stale?'원출처 응답 지연 — 마지막 확인본을 보여 드립니다':'정책브리핑 원출처 기준'):'원출처를 지금 읽지 못했습니다';
+  const rs=rounds(list.items);
+  const latest=rs[0];
+  const video=(list.videos||[])[0]||null;
+  const years=[...new Set(rs.map(x=>x.year).filter(Boolean))].sort((a,b)=>b-a);
+  const status=list.ok?(list.stale?'원출처 응답 지연 · 마지막 확인본':'정책브리핑·KTV 원출처 기준'):'원출처를 지금 읽지 못했습니다';
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>국무회의 이력·실시간 | 에코디</title>
-<meta name="description" content="대한민국 국무회의 회차별 결과 브리핑, 심의·의결 안건, 부처보고를 정책브리핑 원출처 기준으로 실시간 모아 봅니다.">
+<title>에코디 국무회의 실시간·다시보기</title>
+<meta name="description" content="국무회의 생중계·다시보기 영상과 회차별 결과(심의·의결 안건, 부처보고)를 정책브리핑·KTV 원출처 기준으로 한 화면에서 봅니다.">
 <link rel="canonical" href="https://ekodi.kr/cabinet"><link rel="stylesheet" href="${PREFIX}/app.css">
 </head><body>
 <main class="cb-wrap" id="cabinetLive" data-cabinet-live>
 <header class="cb-head">
-<p class="cb-eyebrow">에코디 공공정보 · 국무회의</p>
-<h1>국무회의 이력·실시간 보기</h1>
-<p class="cb-lede">정책브리핑에 올라온 국무회의 결과를 회차별로 모으고, 새 회차가 올라오면 이 화면에 바로 나타납니다.</p>
-<div class="cb-status" aria-live="polite"><span class="cb-dot${list.ok&&!list.stale?' is-live':''}" id="cbDot"></span><span id="cbStatus">${esc(status)}</span> · <span id="cbChecked">${esc(list.fetchedAt?new Date(list.fetchedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'확인필요')}</span> · 현 정부 <b id="cbCount">${count}</b>회차</div>
-${latest?`<p class="cb-latest">최신: <a href="${esc(latest.url)}" target="_blank" rel="noopener noreferrer" id="cbLatest">${esc(latest.title)} (${esc(latest.date)})</a></p>`:''}
+<h1>에코디 국무회의 <span>실시간·다시보기</span></h1>
+<p class="cb-status" aria-live="polite"><span class="cb-dot${list.ok&&!list.stale?' is-live':''}" id="cbDot"></span><span id="cbStatus">${esc(status)}</span><span class="cb-sep">·</span><span id="cbChecked">${esc(list.fetchedAt?new Date(list.fetchedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'확인필요')}</span><span class="cb-sep">·</span>최신 결과 <a id="cbLatest" href="${esc(latest?.url||CABINET_SOURCE_LIST)}" target="_blank" rel="noopener noreferrer">${latest?`제${esc(latest.round||'')}회 (${esc(md(latest.date))})`:'확인필요'}</a></p>
 </header>
-<form class="cb-tools" id="cbTools" role="search"><label class="cb-search"><span>찾기</span><input id="cbQuery" type="search" placeholder="회차, 날짜, 제목 (예: 임시, 2026-11)" autocomplete="off"></label>
-<button type="button" id="cbRefresh">지금 확인</button></form>
-<section id="cbList" aria-label="국무회의 회차 목록">${listRows(list.items||[])}</section>
-<section class="cb-archive"><h2>더 이전 기록</h2><ul>
-<li><a href="${esc(CABINET_SOURCE_LIST)}" target="_blank" rel="noopener noreferrer">정책브리핑 국무회의 브리핑 전체 목록</a> — 이 화면의 원출처</li>
-<li><a href="${esc(CABINET_ARCHIVE_URL)}" target="_blank" rel="noopener noreferrer">국가기록원 국무회의관계기록물(1949~)</a> — 정부수립 이후 국무회의록·안건철</li>
+<div class="cb-layout">
+<section class="cb-top" aria-label="최신 국무회의 영상">
+${playerHtml(video)}
+<label class="cb-vpick"><span>다른 영상</span><select id="cbVideoSelect"${(list.videos||[]).length>1?'':' disabled'}>${videoOptions(list.videos,video)||'<option>영상 없음</option>'}</select></label>
+</section>
+<div class="cb-side">
+<nav class="cb-tabs" role="tablist" aria-label="보기 전환">
+<button type="button" role="tab" id="tab-results" aria-controls="panel-results" aria-selected="true" class="is-on">회차별 결과 <b id="cbCount">${rs.length}</b></button>
+<button type="button" role="tab" id="tab-videos" aria-controls="panel-videos" aria-selected="false">영상 다시보기 <b id="cbVCount">${(list.videos||[]).length}</b></button>
+<button type="button" role="tab" id="tab-archive" aria-controls="panel-archive" aria-selected="false">이전 기록</button>
+</nav>
+<section class="cb-panel" id="panel-results" role="tabpanel" aria-labelledby="tab-results">
+<form class="cb-tools" id="cbTools" role="search">
+<select id="cbYear" aria-label="연도"><option value="">전체 연도</option>${years.map(y=>`<option value="${y}">${y}년</option>`).join('')}</select>
+<input id="cbQuery" type="search" placeholder="회차·날짜·제목 찾기" autocomplete="off" aria-label="찾기">
+<button type="button" id="cbRefresh">새로고침</button>
+</form>
+<div id="cbList">${listHtml(list.items)}</div>
+</section>
+<section class="cb-panel" id="panel-videos" role="tabpanel" aria-labelledby="tab-videos" hidden>
+<div id="cbVideos">${videoGrid(list.videos)}</div>
+<p class="cb-note">영상: KTV 국민방송 유튜브(공공누리 제1유형). 생중계는 보통 화요일 오전에 열리며 일정은 바뀔 수 있습니다.</p>
+</section>
+<section class="cb-panel" id="panel-archive" role="tabpanel" aria-labelledby="tab-archive" hidden>
+<ul class="cb-links">
+<li><a href="${esc(CABINET_SOURCE_LIST)}" target="_blank" rel="noopener noreferrer">정책브리핑 국무회의 브리핑 전체 목록</a><span>회차별 결과 원출처</span></li>
+<li><a href="${esc(KTV_SEARCH_URL)}" target="_blank" rel="noopener noreferrer">KTV 국민방송 국무회의 영상</a><span>생중계·다시보기 원출처</span></li>
+<li><a href="${esc(CABINET_ARCHIVE_URL)}" target="_blank" rel="noopener noreferrer">국가기록원 국무회의관계기록물</a><span>1949년 이후 국무회의록·안건철</span></li>
 </ul>
-<p class="cb-note">출처: 대한민국 정책브리핑(korea.kr) 「국무회의 브리핑」, 국가기록원. 요약과 안건명은 원문에서 자동 추출한 것으로 정확한 내용은 원문을 확인하세요. 추출하지 못한 항목은 ‘확인필요’로 표시됩니다.</p></section>
+<p class="cb-note">요약·안건명은 원문에서 자동 추출한 것으로 정확한 내용은 원문을 확인하세요. 추출하지 못한 항목은 ‘확인필요’로 표시합니다.</p>
+</section>
+</div>
+</div>
 </main>
 <script src="${PREFIX}/app.js" defer></script></body></html>`;
 }
 
-export const CABINET_CSS=`.cb-wrap{max-width:1080px;margin:0 auto;padding:28px 18px 56px;font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;color:#1d232b;line-height:1.55}
-.cb-eyebrow{margin:0;color:#3b6e5a;font-weight:700;font-size:.9rem}
-.cb-head h1{margin:.2rem 0 .4rem;font-size:clamp(1.5rem,3.6vw,2.1rem)}
-.cb-lede{margin:0 0 .8rem;color:#4b5563}
-.cb-status{font-size:.92rem;color:#4b5563;display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-.cb-dot{width:.6rem;height:.6rem;border-radius:50%;background:#c0841a;display:inline-block}
-.cb-dot.is-live{background:#1f9d55;box-shadow:0 0 0 0 rgba(31,157,85,.5);animation:cbPulse 2s infinite}
-@keyframes cbPulse{0%{box-shadow:0 0 0 0 rgba(31,157,85,.45)}70%{box-shadow:0 0 0 .5rem rgba(31,157,85,0)}100%{box-shadow:0 0 0 0 rgba(31,157,85,0)}}
-.cb-latest{margin:.6rem 0 0;padding:.6rem .8rem;background:#eef6f2;border-radius:10px}
-.cb-latest a{color:#1d5c45;font-weight:700}
-.cb-tools{display:flex;gap:.6rem;align-items:end;margin:1.2rem 0 .4rem;flex-wrap:wrap}
-.cb-search{display:flex;flex-direction:column;flex:1 1 260px;font-size:.85rem;color:#4b5563}
-.cb-search input{margin-top:.25rem;padding:.6rem .7rem;border:1px solid #cfd6de;border-radius:10px;font:inherit;min-width:0}
-.cb-tools button,.cb-more{border:1px solid #1d5c45;background:#fff;color:#1d5c45;border-radius:10px;padding:.55rem .9rem;font:inherit;cursor:pointer}
+export const CABINET_CSS=`.cb-wrap{max-width:1080px;margin:0 auto;padding:18px 16px 48px;font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;color:#1d232b;line-height:1.5}
+.cb-head h1{margin:0 0 .3rem;font-size:clamp(1.35rem,3.2vw,1.9rem);letter-spacing:-.02em}
+.cb-head h1 span{color:#1d5c45}
+.cb-status{margin:0 0 .8rem;font-size:.86rem;color:#5b6573;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.cb-status a{color:#1d5c45;font-weight:700}
+.cb-sep{color:#b7bec7}
+.cb-dot{width:.55rem;height:.55rem;border-radius:50%;background:#c0841a;display:inline-block}
+.cb-dot.is-live{background:#1f9d55;animation:cbPulse 2s infinite}
+@keyframes cbPulse{0%{box-shadow:0 0 0 0 rgba(31,157,85,.45)}70%{box-shadow:0 0 0 .45rem rgba(31,157,85,0)}100%{box-shadow:0 0 0 0 rgba(31,157,85,0)}}
+.cb-top{margin-bottom:.9rem;min-width:0}
+.cb-side{min-width:0}
+@media (min-width:960px){.cb-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:1.2rem;align-items:start}.cb-top{position:sticky;top:84px;margin:0}.cb-panel{max-height:calc(100vh - 230px);min-height:420px;overflow:auto;padding-right:.2rem}.cb-vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cb-player{background:#0f1720;border-radius:14px;overflow:hidden}
+.cb-frame{position:relative;aspect-ratio:16/9;background:#000}
+.cb-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cb-vtitle{margin:0;padding:.55rem .8rem;color:#e8edf2;font-size:.92rem;display:flex;gap:.4rem;align-items:baseline;flex-wrap:wrap}
+.cb-vtitle time{color:#9aa7b4;font-size:.8rem}
+.cb-player.is-empty{padding:1.4rem;color:#e8edf2;text-align:center}
+.cb-player.is-empty a{color:#9fe0bf}
+.cb-live{background:#d92d20;color:#fff;font-size:.72rem;padding:.05rem .4rem;border-radius:4px;letter-spacing:.04em}
+.cb-vpick{display:flex;gap:.5rem;align-items:center;margin-top:.5rem;font-size:.85rem;color:#5b6573}
+.cb-vpick select{flex:1;min-width:0}
+.cb-tabs{display:flex;gap:.25rem;border-bottom:2px solid #e3e8ee;margin:0 0 .7rem;overflow-x:auto}
+.cb-tabs button{border:0;background:none;padding:.6rem .8rem;font:inherit;font-weight:600;color:#5b6573;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.cb-tabs button b{font-weight:600;font-size:.78rem;background:#eef1f4;border-radius:999px;padding:0 .4rem;margin-left:.15rem}
+.cb-tabs button.is-on{color:#1d5c45;border-bottom-color:#1d5c45}
+.cb-tools{display:grid;grid-template-columns:auto 1fr auto;gap:.45rem;margin:0 0 .4rem;position:sticky;top:0;background:#fff;padding:.2rem 0;z-index:1}
+.cb-tools select,.cb-tools input,.cb-vpick select{padding:.5rem .6rem;border:1px solid #cfd6de;border-radius:9px;font:inherit;background:#fff;min-width:0}
+.cb-tools button,.cb-more{border:1px solid #1d5c45;background:#fff;color:#1d5c45;border-radius:9px;padding:.45rem .75rem;font:inherit;cursor:pointer;text-decoration:none;white-space:nowrap}
 .cb-tools button:hover,.cb-more:hover{background:#1d5c45;color:#fff}
-.cb-year{margin:1.4rem 0 .4rem;font-size:1.1rem;border-bottom:2px solid #e3e8ee;padding-bottom:.3rem}
 .cb-list{list-style:none;margin:0;padding:0}
-.cb-item{border-bottom:1px solid #eef1f4;padding:.55rem 0}
+.cb-item{border-bottom:1px solid #eef1f4}
+.cb-ygroup{list-style:none;font-size:.8rem;font-weight:700;color:#1d5c45;padding:.55rem .1rem .2rem;border-bottom:1px solid #dfe5eb}
 .cb-item.is-new{background:#fffbe8}
-.cb-row{display:grid;grid-template-columns:7.2rem 5.4rem 1fr auto;gap:.6rem;align-items:center}
-.cb-date{color:#6b7280;font-variant-numeric:tabular-nums}
-.cb-round{font-weight:700}
-.cb-tag{font-size:.75rem;background:#fde8e8;color:#a42828;padding:.05rem .35rem;border-radius:6px}
-.cb-title{color:#1d232b;text-decoration:none;overflow-wrap:anywhere}
+.cb-row{display:grid;grid-template-columns:3.4rem 4.4rem minmax(0,1fr) auto;gap:.5rem;align-items:center;padding:.42rem .1rem}
+.cb-date{color:#6b7280;font-variant-numeric:tabular-nums;font-size:.9rem}
+.cb-round{font-weight:700;font-size:.92rem;white-space:nowrap}
+.cb-tag{font-size:.7rem;background:#fde8e8;color:#a42828;padding:0 .3rem;border-radius:5px;margin-left:.2rem;font-weight:600}
+.cb-title{color:#1d232b;text-decoration:none;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cb-title:hover{text-decoration:underline}
-.cb-more{padding:.35rem .6rem;font-size:.85rem}
-.cb-more.is-pending,.cb-more.is-pending:hover{border-color:#cfd6de;color:#6b7280;cursor:default;background:#fff}
-.cb-detail{margin:.5rem 0 .2rem;padding:.8rem 1rem;background:#f7f9fb;border-radius:10px;font-size:.95rem}
-.cb-detail h3{font-size:.95rem;margin:.6rem 0 .3rem}
+.cb-more{padding:.25rem .55rem;font-size:.82rem}
+.cb-more.is-link{border-color:#cfd6de;color:#5b6573}
+.cb-detail{margin:.1rem 0 .5rem;padding:.7rem .9rem;background:#f7f9fb;border-radius:10px;font-size:.93rem}
+.cb-detail h3{font-size:.92rem;margin:.5rem 0 .25rem}
 .cb-detail ul{margin:.2rem 0;padding-left:1.2rem}
-.cb-counts{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}
-.cb-counts span{background:#fff;border:1px solid #dfe5eb;border-radius:999px;padding:.1rem .6rem;font-size:.85rem}
-.cb-archive{margin-top:2rem;padding-top:1rem;border-top:2px solid #e3e8ee}
-.cb-archive h2{font-size:1.05rem}
-.cb-note,.cb-empty{color:#6b7280;font-size:.88rem}
-@media (max-width:640px){.cb-row{grid-template-columns:1fr auto;gap:.2rem .6rem}.cb-date{grid-column:1}.cb-round{grid-column:2;text-align:right}.cb-title{grid-column:1/-1}.cb-more{grid-column:1/-1;justify-self:start}}`;
+.cb-counts{display:flex;flex-wrap:wrap;gap:.35rem;margin:.35rem 0}
+.cb-counts span{background:#fff;border:1px solid #dfe5eb;border-radius:999px;padding:.05rem .55rem;font-size:.82rem}
+.cb-vgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.7rem}
+.cb-vcard{display:flex;flex-direction:column;gap:.3rem;width:100%;border:0;background:none;padding:0;text-align:left;font:inherit;cursor:pointer;color:#1d232b}
+.cb-vcard img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#e3e8ee}
+.cb-vcard span{font-size:.9rem;line-height:1.35}
+.cb-vcard time{font-size:.8rem;color:#6b7280}
+.cb-links{list-style:none;padding:0;margin:0}
+.cb-links li{padding:.6rem 0;border-bottom:1px solid #eef1f4;display:flex;flex-direction:column}
+.cb-links a{color:#1d5c45;font-weight:700}
+.cb-links span{font-size:.85rem;color:#6b7280}
+.cb-note,.cb-empty{color:#6b7280;font-size:.85rem}
+@media (max-width:640px){.cb-wrap{padding:12px 12px 40px}.cb-row{grid-template-columns:2.9rem auto minmax(0,1fr) auto;gap:.4rem}.cb-round{font-size:.88rem}.cb-title{font-size:.88rem;color:#4b5563}.cb-tools{grid-template-columns:7.2rem 1fr}.cb-tools button{grid-column:1/-1}}`;
 
 export const CABINET_JS=`(()=>{'use strict';
 const $=id=>document.getElementById(id);
 const POLL_MS=60000;
 let known=new Set([...document.querySelectorAll('.cb-item')].map(li=>li.dataset.id));
-let items=[];
+let items=[],videos=[],fails=0;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function fmt(iso){try{return new Date(iso).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}catch{return '확인필요'}}
-function render(list,fresh){
-  const box=$('cbList');const q=($('cbQuery').value||'').trim().toLowerCase();
-  const rows=list.filter(x=>x.kind!=='sign').filter(x=>!q||(x.title+' '+x.date+' '+(x.round?'제'+x.round+'회':'')+(x.extraordinary?' 임시':'')).toLowerCase().includes(q));
-  if(!rows.length){box.innerHTML='<p class="cb-empty">조건에 맞는 회차가 없습니다.</p>';return}
-  let year=null,html='';
-  for(const it of rows){
-    if(it.year!==year){if(year!==null)html+='</ol>';year=it.year;html+='<h2 class="cb-year">'+esc(year||'날짜 미상')+'년</h2><ol class="cb-list">'}
-    html+='<li class="cb-item'+(fresh.has(it.id)?' is-new':'')+'" data-id="'+esc(it.id)+'"><div class="cb-row"><span class="cb-date">'+esc(it.date)+'</span><span class="cb-round">'+(it.round?'제'+esc(it.round)+'회':'')+(it.extraordinary?' <b class="cb-tag">임시</b>':'')+(fresh.has(it.id)?' <b class="cb-tag">NEW</b>':'')+'</span><a class="cb-title" href="'+esc(it.url)+'" target="_blank" rel="noopener noreferrer">'+esc(it.title)+'</a>'+(it.detail===false?'<span class="cb-more is-pending">원출처에서 확인</span>':'<button type="button" class="cb-more" data-cabinet-detail="'+esc(it.id)+'" aria-expanded="false">요약·안건</button>')+'</div><div class="cb-detail" hidden></div></li>';
-  }
-  box.innerHTML=html+'</ol>';
+const st=t=>String(t||'').replace(/^제\\s*\\d{1,3}\\s*회\\s*/,'').replace(/^임시\\s*/,'')||t;
+const md=d=>{const m=/^\\d{4}-(\\d{2})-(\\d{2})$/.exec(d||'');return m?Number(m[1])+'.'+Number(m[2]):'날짜 확인필요'};
+function fmt(iso){try{return new Date(iso).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch{return '확인필요'}}
+function row(it,fresh){
+  const act=it.detail===false?'<a class="cb-more is-link" href="'+esc(it.url)+'" target="_blank" rel="noopener noreferrer">원문</a>':'<button type="button" class="cb-more" data-cabinet-detail="'+esc(it.id)+'" aria-expanded="false">요약</button>';
+  return '<li class="cb-item'+(fresh.has(it.id)?' is-new':'')+'" data-id="'+esc(it.id)+'" data-year="'+esc(it.year||'')+'"><div class="cb-row"><span class="cb-date">'+esc(md(it.date))+'</span><span class="cb-round">'+(it.round?'제'+esc(it.round)+'회':'–')+(it.extraordinary?'<b class="cb-tag">임시</b>':'')+(fresh.has(it.id)?'<b class="cb-tag">NEW</b>':'')+'</span><a class="cb-title" href="'+esc(it.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(it.title)+'">'+esc(st(it.title))+'</a>'+act+'</div><div class="cb-detail" hidden></div></li>';
+}
+function filtered(list){
+  const q=($('cbQuery').value||'').trim().toLowerCase(),y=$('cbYear').value;
+  return list.filter(x=>x.kind!=='sign').filter(x=>!y||String(x.year)===y).filter(x=>!q||(x.title+' '+x.date+' '+md(x.date)+' '+(x.round?'제'+x.round+'회':'')+(x.extraordinary?' 임시':'')).toLowerCase().includes(q));
+}
+function render(fresh){
+  if(!items.length){filterDom();return}
+  const rows=filtered(items);
+  let yr=null;
+  $('cbList').innerHTML=rows.length?'<ol class="cb-list">'+rows.map(x=>{const h=x.year!==yr?'<li class="cb-ygroup" data-year="'+esc(x.year||'')+'">'+esc(x.year||'날짜 미상')+'년</li>':'';yr=x.year;return h+row(x,fresh||new Set())}).join('')+'</ol>':'<p class="cb-empty">조건에 맞는 회차가 없습니다.</p>';
+}
+function filterDom(){const q=($('cbQuery').value||'').trim().toLowerCase(),y=$('cbYear').value;document.querySelectorAll('.cb-item').forEach(li=>{li.hidden=(!!y&&li.dataset.year!==y)||(!!q&&!li.textContent.toLowerCase().includes(q))});document.querySelectorAll('.cb-ygroup').forEach(g=>{g.hidden=!!y&&g.dataset.year!==y})}
+function play(id){
+  const v=videos.find(x=>x.id===id)||{id,title:'',published:''};
+  const f=$('cbFrame');
+  if(f)f.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?rel=0&playsinline=1&autoplay=1';
+  const t=$('cbVTitle');if(t&&v.title)t.innerHTML=(v.live?'<b class="cb-live">LIVE</b>':'')+'<span>'+esc(v.title)+'</span> <time>'+esc((v.published||'').slice(0,10))+'</time>';
+  const s=$('cbVideoSelect');if(s)s.value=id;
+  document.querySelector('.cb-top').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderVideos(){
+  $('cbVCount').textContent=String(videos.length);
+  if(!videos.length)return;
+  const s=$('cbVideoSelect');const cur=s.value;
+  s.innerHTML=videos.map(v=>'<option value="'+esc(v.id)+'">'+esc((v.published||'').slice(0,10))+' · '+esc(v.title.slice(0,60))+'</option>').join('');
+  s.disabled=videos.length<2;if(cur&&videos.some(v=>v.id===cur))s.value=cur;
+  $('cbVideos').innerHTML='<ul class="cb-vgrid">'+videos.map(v=>'<li><button type="button" class="cb-vcard" data-video="'+esc(v.id)+'"><img src="'+esc(v.thumb)+'" alt="" loading="lazy" width="480" height="360"><span>'+(v.live?'<b class="cb-live">LIVE</b> ':'')+esc(v.title)+'</span><time>'+esc((v.published||'').slice(0,10))+'</time></button></li>').join('')+'</ul>';
+  if(!$('cbFrame')){const box=document.querySelector('.cb-player');if(box){box.classList.remove('is-empty');box.innerHTML='<div class="cb-frame"><iframe id="cbFrame" src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(videos[0].id)+'?rel=0&playsinline=1" title="'+esc(videos[0].title)+'" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="cb-vtitle" id="cbVTitle"><span>'+esc(videos[0].title)+'</span></p>'}}
 }
 function status(data){
   const live=data.ok&&!data.stale;
   $('cbDot').classList.toggle('is-live',live);
-  $('cbStatus').textContent=data.ok?(data.stale?'원출처 응답 지연 — 마지막 확인본':'정책브리핑 원출처 기준'):'원출처를 지금 읽지 못했습니다';
+  $('cbStatus').textContent=data.ok?(data.stale?'원출처 응답 지연 · 마지막 확인본':'정책브리핑·KTV 원출처 기준'):'원출처를 지금 읽지 못했습니다';
   $('cbChecked').textContent=data.fetchedAt?fmt(data.fetchedAt):'확인필요';
-  $('cbCount').textContent=String((data.items||[]).filter(x=>x.kind!=='sign').length);
+  const rs=(data.items||[]).filter(x=>x.kind!=='sign');
+  $('cbCount').textContent=String(rs.length);
+  const l=$('cbLatest');if(l&&rs[0]){l.textContent='제'+(rs[0].round||'')+'회 ('+md(rs[0].date)+')';l.href=rs[0].url}
 }
 async function poll(manual){
   try{
     const r=await fetch('/cabinet/api/list'+(manual?'?refresh=1':''),{cache:'no-store',credentials:'omit'});
-    const data=await r.json();status(data);
+    const data=await r.json();fails=0;status(data);
+    if(data.videos&&data.videos.length){const changed=JSON.stringify(data.videos.map(v=>v.id))!==JSON.stringify(videos.map(v=>v.id));videos=data.videos;if(changed)renderVideos()}
     if(!data.items||!data.items.length)return;
     const fresh=new Set(data.items.filter(x=>known.size&&!known.has(x.id)&&x.kind!=='sign').map(x=>x.id));
-    items=data.items;known=new Set(items.map(x=>x.id));render(items,fresh);
-    if(fresh.size){const first=items.find(x=>fresh.has(x.id));document.title='(새 회차) 국무회의 이력·실시간 | 에코디';const l=$('cbLatest');if(l&&first){l.textContent=first.title+' ('+first.date+')';l.href=first.url}}
-  }catch(e){$('cbStatus').textContent='연결 확인 중… 잠시 후 다시 시도합니다';$('cbDot').classList.remove('is-live')}
+    items=data.items;known=new Set(items.map(x=>x.id));render(fresh);
+    if(fresh.size)document.title='(새 회차) 에코디 국무회의 실시간·다시보기';
+  }catch(e){fails++;if(fails>1){$('cbStatus').textContent='잠시 연결이 늦습니다 · 자동으로 다시 확인합니다';$('cbDot').classList.remove('is-live')}}
 }
 async function detail(btn){
   const li=btn.closest('.cb-item');const box=li.querySelector('.cb-detail');
-  const open=box.hidden;box.hidden=!open;btn.setAttribute('aria-expanded',String(open));if(!open||box.dataset.loaded)return;
+  const open=box.hidden;box.hidden=!open;btn.setAttribute('aria-expanded',String(open));btn.textContent=open?'닫기':'요약';if(!open||box.dataset.loaded)return;
   box.textContent='원문에서 요약을 읽는 중입니다…';
   try{
     const r=await fetch('/cabinet/api/item?id='+encodeURIComponent(btn.dataset.cabinetDetail),{credentials:'omit'});const d=await r.json();
@@ -371,17 +505,23 @@ async function detail(btn){
       +(counts?'<div class="cb-counts">'+counts+'</div>':'')
       +((d.reports||[]).length?'<h3>부처보고</h3><ul>'+d.reports.map(x=>'<li>'+esc(x.title)+' ('+esc(x.ministry)+')</li>').join('')+'</ul>':'')
       +((d.agenda||[]).length?'<h3>주요 안건 ('+d.agenda.length+')</h3><ul>'+d.agenda.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')
-      +'<p class="cb-note"><a href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">정책브리핑 원문 보기</a> · 자동 추출 '+esc(fmt(d.fetchedAt))+'</p>';
+      +'<p class="cb-note"><a href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">정책브리핑 원문 보기</a></p>';
     box.dataset.loaded='1';
   }catch(e){box.innerHTML='요약을 지금 읽지 못했습니다(확인필요). <a href="https://www.korea.kr/briefing/stateCouncilView.do?newsId='+esc(btn.dataset.cabinetDetail)+'" target="_blank" rel="noopener noreferrer">원문 보기</a>'}
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-cabinet-detail]');if(b){e.preventDefault();detail(b)}});
-$('cbTools').addEventListener('submit',e=>{e.preventDefault()});
-$('cbQuery').addEventListener('input',()=>{if(items.length)render(items,new Set());else{const q=$('cbQuery').value.trim().toLowerCase();document.querySelectorAll('.cb-item').forEach(li=>{li.hidden=!!q&&!li.textContent.toLowerCase().includes(q)})}});
+function tab(id){document.querySelectorAll('.cb-tabs [role=tab]').forEach(b=>{const on=b.id===id;b.classList.toggle('is-on',on);b.setAttribute('aria-selected',String(on));const p=$(b.getAttribute('aria-controls'));if(p)p.hidden=!on})}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-cabinet-detail]');if(b){e.preventDefault();detail(b);return}
+  const v=e.target.closest('[data-video]');if(v){e.preventDefault();play(v.dataset.video);return}
+  const t=e.target.closest('.cb-tabs [role=tab]');if(t){tab(t.id)}
+});
+$('cbVideoSelect').addEventListener('change',e=>{if(e.target.value)play(e.target.value)});
+$('cbTools').addEventListener('submit',e=>e.preventDefault());
+$('cbQuery').addEventListener('input',()=>render());
+$('cbYear').addEventListener('change',()=>render());
 $('cbRefresh').addEventListener('click',()=>poll(true));
 poll(false);
 setInterval(()=>{if(document.visibilityState==='visible')poll(false)},POLL_MS);
-if(!document.querySelector('.cb-item'))setTimeout(()=>poll(false),8000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll(false)});
 })();`;
 
