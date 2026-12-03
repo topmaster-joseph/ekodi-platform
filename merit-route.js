@@ -9,7 +9,10 @@
 // - 대상자 본인이 아니면 '대상자 동의를 받았음'을 확인해야만 생성할 수 있다.
 // - 주민등록번호 형태의 값은 분석·출력에서 자동으로 가린다. 주민번호·계좌번호 입력칸은 두지 않는다.
 // - 근거(증빙·출처)가 없는 활동은 '확인필요'로 표시해 사실과 추정을 구분한다.
-// 2단계(별도 과제): 에코디 내부 활동기록 연동, 동의 링크 발송, 공개 웹 출처 검색, 에코디 AI 문장 다듬기.
+// 2단계: 한글(HWPX) 직접 내보내기(merit-hwpx-template.js, 브라우저 안에서 생성) 완료.
+// 다음 과제: 에코디 내부 활동기록 연동, 동의 링크 발송, 공개 웹 출처 검색, 에코디 AI 문장 다듬기.
+
+import { MERIT_HWPX_HEADER, MERIT_HWPX_SECTION_HEAD, MERIT_HWPX_CONTENT_HPF, MERIT_HWPX_VERSION, MERIT_HWPX_SETTINGS, MERIT_HWPX_CONTAINER, MERIT_HWPX_CONTAINER_RDF, MERIT_HWPX_MANIFEST } from './merit-hwpx-template.js';
 
 export const MERIT_ROUTE='merit-platform';
 const PREFIX='/merit';
@@ -91,7 +94,119 @@ function meritBuild(input,fields,other){
   return {name,org,summary,groups:groups.map(group=>({label:group.field.label,items:group.items})),effects,unverified,warnings};
 }
 
-export const meritCore=Object.freeze({maskSensitive:meritMaskSensitive,classify:(text)=>meritClassify(text,MERIT_FIELDS,MERIT_OTHER_FIELD),period:meritPeriod,hasEvidence:meritHasEvidence,extract:(raw)=>meritExtract(raw,MERIT_FIELDS,MERIT_OTHER_FIELD),build:(input)=>meritBuild(input,MERIT_FIELDS,MERIT_OTHER_FIELD)});
+// 공적조서 한 벌의 문서 모델: 화면(HTML)과 한글(HWPX)이 같은 블록을 그린다.
+function meritDocBlocks(result,p,year){
+  const need=v=>String(v||'').trim()?{text:String(v).trim()}:{text:'확인필요',need:true};
+  const brief=p.award==='brief';
+  const blocks=[{t:'title',text:'공 적 조 서'},{t:'center',text:'(사회적 공헌활동 부문)'},{t:'h',text:'1. 인적사항'},
+    {t:'table',widths:[15,35,15,35],rows:[
+      [{text:'성명',head:true},need(p.name),{text:'생년월일',head:true},need(p.birth)],
+      [{text:'소속',head:true},need(p.org),{text:'직위',head:true},need(p.role)],
+      [{text:'주소',head:true},need(p.addr),{text:'추천 기관',head:true},{text:String(p.nominator||'').trim()||'-'}]]},
+    {t:'h',text:'2. 공적 요지'},{t:'p',runs:[{text:result.summary}]},{t:'h',text:'3. 세부 공적 내용'}];
+  const letters='가나다라마바사아자차';
+  result.groups.forEach((group,gi)=>{
+    blocks.push({t:'sub',text:(letters[gi]||String(gi+1))+'. '+group.label});
+    group.items.slice(0,brief?3:50).forEach(item=>{
+      const prefix=item.period&&!String(item.text).includes(item.period)?item.period+' · ':'';
+      const runs=[{text:'○ '+prefix+item.text}];
+      if(item.evidence!=='증빙 있음')runs.push({text:' (확인필요)',need:true});
+      blocks.push({t:'p',runs});
+    });
+  });
+  let n=4;
+  if(!brief){
+    blocks.push({t:'h',text:(n++)+'. 공적의 효과 및 파급성'});
+    blocks.push({t:'table',widths:[18,32,25,25],rows:[['구분','주요내용','강점','개선점'].map(text=>({text,head:true})),...result.effects.map(row=>[{text:row.label},{text:row.main},{text:row.strength},{text:row.improve}])]});
+  }
+  blocks.push({t:'h',text:n+'. 확인 사항'});
+  blocks.push({t:'p',runs:[{text:'증빙 미확인 활동 '+result.unverified+"건은 '확인필요'로 표시했습니다. 증빙을 확인한 뒤 확정하세요."}]});
+  blocks.push({t:'gap'},{t:'center',text:'위 기재 내용은 사실과 다름이 없음을 확인합니다.'},{t:'center',text:year+'년      월      일'},{t:'right',text:'추천자 : '+String(p.nominator||'').trim()+'          (인)'});
+  return blocks;
+}
+function meritBlocksHtml(blocks){
+  const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const cell=c=>c.need?'<span class="mr-need">'+esc(c.text)+'</span>':esc(c.text);
+  return blocks.map(b=>{
+    if(b.t==='title')return '<h3>'+esc(b.text)+'</h3>';
+    if(b.t==='center')return '<p class="mr-center">'+esc(b.text)+'</p>';
+    if(b.t==='right')return '<p class="mr-right">'+esc(b.text)+'</p>';
+    if(b.t==='h'||b.t==='sub')return '<h4>'+esc(b.text)+'</h4>';
+    if(b.t==='gap')return '<p class="mr-gap"></p>';
+    if(b.t==='table')return '<table>'+b.rows.map(row=>'<tr>'+row.map(c=>c.head?'<th>'+esc(c.text)+'</th>':'<td>'+cell(c)+'</td>').join('')+'</tr>').join('')+'</table>';
+    return '<p>'+(b.runs||[]).map(cell).join('')+'</p>';
+  }).join('');
+}
+function meritXmlText(value){
+  return String(value??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+// 글자 모양: 0 본문, 7 제목, 8 큰 제목, 9 확인필요(주황 굵게), 10 작은 글씨, 11 굵게 / 문단 모양: 0 양쪽, 20 가운데, 21 오른쪽 / 테두리: 3 표, 4 표 머리칸
+function meritHwpxSection(blocks,head){
+  let id=1000;
+  const TEXT_WIDTH=42520;
+  const run=(text,cp)=>'<hp:run charPrIDRef="'+cp+'"><hp:t>'+meritXmlText(text)+'</hp:t></hp:run>';
+  const para=(pp,runs)=>'<hp:p id="'+(id++)+'" paraPrIDRef="'+pp+'" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'+(runs||run('',0))+'</hp:p>';
+  const table=b=>{
+    const rowCnt=b.rows.length,colCnt=b.rows[0].length;
+    const total=b.widths.reduce((a,c)=>a+c,0);
+    const widths=b.widths.map(w=>Math.floor(TEXT_WIDTH*w/total));widths[widths.length-1]+=TEXT_WIDTH-widths.reduce((a,c)=>a+c,0);
+    const rows=b.rows.map((row,r)=>'<hp:tr>'+row.map((c,ci)=>'<hp:tc name="" header="'+(c.head&&r===0?1:0)+'" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="'+(c.head?4:3)+'"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">'+para(c.head?20:0,run(c.text,c.head?11:(c.need?9:0)))+'</hp:subList><hp:cellAddr colAddr="'+ci+'" rowAddr="'+r+'"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="'+widths[ci]+'" height="282"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>').join('')+'</hp:tr>').join('');
+    return '<hp:tbl id="'+(id++)+'" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="'+rowCnt+'" colCnt="'+colCnt+'" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="'+TEXT_WIDTH+'" widthRelTo="ABSOLUTE" height="'+(282*rowCnt)+'" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="510" right="510" top="141" bottom="141"/>'+rows+'</hp:tbl>';
+  };
+  const [first,...rest]=blocks;
+  let xml=head+run(first&&first.t==='title'?first.text:'',7)+'</hp:p>';
+  for(const b of (first&&first.t==='title'?rest:blocks)){
+    if(b.t==='title')xml+=para(20,run(b.text,7));
+    else if(b.t==='center')xml+=para(20,run(b.text,0));
+    else if(b.t==='right')xml+=para(21,run(b.text,0));
+    else if(b.t==='h')xml+=para(0,'')+para(0,run(b.text,8));
+    else if(b.t==='sub')xml+=para(0,run(b.text,11));
+    else if(b.t==='gap')xml+=para(0,'')+para(0,'');
+    else if(b.t==='table')xml+=para(0,'<hp:run charPrIDRef="0">'+table(b)+'<hp:t/></hp:run>');
+    else xml+=para(0,(b.runs||[]).map(r=>run(r.text,r.need?9:0)).join(''));
+  }
+  return xml+'</hs:sec>';
+}
+function meritCrc32(bytes){
+  let crc=-1;
+  for(let i=0;i<bytes.length;i++){let c=(crc^bytes[i])&255;for(let k=0;k<8;k++)c=c&1?(c>>>1)^0xEDB88320:c>>>1;crc=(crc>>>8)^c}
+  return (crc^-1)>>>0;
+}
+// 압축 없는(STORE) ZIP. HWPX 규칙상 첫 항목은 압축하지 않은 mimetype이어야 한다.
+function meritZip(entries){
+  const enc=new TextEncoder();const chunks=[];const central=[];let offset=0;
+  const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  for(const entry of entries){
+    const name=enc.encode(entry.name);const data=typeof entry.data==='string'?enc.encode(entry.data):entry.data;const crc=meritCrc32(data);
+    const common=[...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0)];
+    const local=new Uint8Array([...u32(0x04034b50),...common]);
+    chunks.push(local,name,data);
+    central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...common,...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset)]),name);
+    offset+=local.length+name.length+data.length;
+  }
+  const centralSize=central.reduce((a,c)=>a+c.length,0);
+  const end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(entries.length),...u16(entries.length),...u32(centralSize),...u32(offset),...u16(0)]);
+  const all=[...chunks,...central,end];const out=new Uint8Array(all.reduce((a,c)=>a+c.length,0));let at=0;for(const c of all){out.set(c,at);at+=c.length}
+  return out;
+}
+function meritHwpxFiles(blocks,tpl,title,nowIso){
+  const preview=blocks.map(b=>b.t==='table'?b.rows.map(r=>r.map(c=>c.text).join(' | ')).join('\r\n'):(b.runs?b.runs.map(r=>r.text).join(''):(b.text||''))).join('\r\n').slice(0,1000);
+  return [
+    {name:'mimetype',data:'application/hwp+zip'},
+    {name:'version.xml',data:tpl.version},
+    {name:'Contents/header.xml',data:tpl.header},
+    {name:'Contents/section0.xml',data:meritHwpxSection(blocks,tpl.sectionHead)},
+    {name:'Preview/PrvText.txt',data:preview},
+    {name:'settings.xml',data:tpl.settings},
+    {name:'META-INF/container.rdf',data:tpl.containerRdf},
+    {name:'Contents/content.hpf',data:tpl.contentHpf.replace('{{TITLE}}',meritXmlText(title)).split('{{NOW}}').join(nowIso)},
+    {name:'META-INF/container.xml',data:tpl.container},
+    {name:'META-INF/manifest.xml',data:tpl.manifest},
+  ];
+}
+
+export const meritCore=Object.freeze({maskSensitive:meritMaskSensitive,classify:(text)=>meritClassify(text,MERIT_FIELDS,MERIT_OTHER_FIELD),period:meritPeriod,hasEvidence:meritHasEvidence,extract:(raw)=>meritExtract(raw,MERIT_FIELDS,MERIT_OTHER_FIELD),build:(input)=>meritBuild(input,MERIT_FIELDS,MERIT_OTHER_FIELD),docBlocks:meritDocBlocks,blocksHtml:meritBlocksHtml,hwpxSection:(blocks)=>meritHwpxSection(blocks,MERIT_HWPX_SECTION_HEAD),zip:meritZip,crc32:meritCrc32,hwpxFiles:(blocks,title,nowIso)=>meritHwpxFiles(blocks,MERIT_HWPX_TEMPLATE,title,nowIso)});
+export const MERIT_HWPX_TEMPLATE=Object.freeze({header:MERIT_HWPX_HEADER,sectionHead:MERIT_HWPX_SECTION_HEAD,contentHpf:MERIT_HWPX_CONTENT_HPF,version:MERIT_HWPX_VERSION,settings:MERIT_HWPX_SETTINGS,container:MERIT_HWPX_CONTAINER,containerRdf:MERIT_HWPX_CONTAINER_RDF,manifest:MERIT_HWPX_MANIFEST});
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
@@ -139,7 +254,7 @@ export function meritPageHtml(){
 <div id="mrItems" class="mr-items" aria-live="polite"></div></section>
 
 <section class="mr-card" aria-labelledby="mrStep4"><h2 id="mrStep4">4. 공적조서 만들기</h2>
-<div class="mr-actions"><button type="button" id="mrBuild" class="mr-primary">공적조서 생성</button><button type="button" id="mrWord" disabled>Word·한글용 파일 받기</button><button type="button" id="mrPrint" disabled>인쇄·PDF</button><button type="button" id="mrClear">입력 지우기</button></div>
+<div class="mr-actions"><button type="button" id="mrBuild" class="mr-primary">공적조서 생성</button><button type="button" id="mrHwpx" disabled>한글(HWPX) 받기</button><button type="button" id="mrWord" disabled>Word 파일 받기</button><button type="button" id="mrPrint" disabled>인쇄·PDF</button><button type="button" id="mrClear">입력 지우기</button></div>
 <div id="mrStatus" class="mr-status" role="status"></div>
 <article id="mrDoc" class="mr-doc" hidden></article></section>
 <template id="mrFieldOptions">${FIELD_OPTIONS}</template>
@@ -191,28 +306,19 @@ function clientMain(){
     renderItems();save();status('활동 '+added+'건을 분야별로 분류했습니다. 분야·기간·증빙을 확인하고 고쳐 주세요.')};
   $('mrAddRow').onclick=()=>{items.push({field:OTHER.key,fieldLabel:OTHER.label,period:'',text:'',evidence:'확인필요'});renderItems();save()};
   ['mrName','mrBirth','mrOrg','mrRole','mrAddr','mrAward','mrNominator'].forEach(id=>$(id).addEventListener('input',save));
-  function docHtml(result,p){
-    const need=v=>String(v||'').trim()?esc(v):'<span class="mr-need">확인필요</span>';
-    const brief=p.award==='brief';
-    const groups=result.groups.map((group,gi)=>'<h4>'+'가나다라마바사아자차'[gi]+'. '+esc(group.label)+'</h4>'+group.items.slice(0,brief?3:50).map(item=>'<p>○ '+(item.period&&!String(item.text).includes(item.period)?esc(item.period)+' · ':'')+esc(item.text)+(item.evidence==='증빙 있음'?'':' <span class="mr-need">(확인필요)</span>')+'</p>').join('')).join('');
-    const effects=result.effects.map(row=>'<tr><td>'+esc(row.label)+'</td><td>'+esc(row.main)+'</td><td>'+esc(row.strength)+'</td><td>'+esc(row.improve)+'</td></tr>').join('');
-    return '<h3>공 적 조 서</h3><p class="mr-sub">(사회적 공헌활동 부문)</p>'+
-      '<h4>1. 인적사항</h4><table><tr><th>성명</th><td>'+need(p.name)+'</td><th>생년월일</th><td>'+need(p.birth)+'</td></tr><tr><th>소속</th><td>'+need(p.org)+'</td><th>직위</th><td>'+need(p.role)+'</td></tr><tr><th>주소</th><td colspan="3">'+need(p.addr)+'</td></tr></table>'+
-      '<h4>2. 공적 요지</h4><p>'+esc(result.summary)+'</p>'+
-      '<h4>3. 세부 공적 내용</h4>'+groups+
-      (brief?'':'<h4>4. 공적의 효과 및 파급성</h4><table><tr><th>구분</th><th>주요내용</th><th>강점</th><th>개선점</th></tr>'+effects+'</table>')+
-      '<h4>'+(brief?'4':'5')+'. 확인 사항</h4><p>증빙 미확인 활동 '+result.unverified+'건은 \'확인필요\'로 표시했습니다. 증빙을 확인한 뒤 확정하세요.</p>'+
-      '<p class="mr-center mr-gap">위 기재 내용은 사실과 다름이 없음을 확인합니다.</p><p class="mr-center">'+new Date().getFullYear()+'년 &nbsp;&nbsp; 월 &nbsp;&nbsp; 일</p><p class="mr-right">추천자 : '+(p.nominator?esc(p.nominator):'')+' &nbsp;&nbsp;&nbsp;&nbsp; (인)</p>';
-  }
+  let lastBlocks=null;
+  function docHtml(result,p){lastBlocks=DOC_BLOCKS(result,p,new Date().getFullYear());return BLOCKS_HTML(lastBlocks)}
   $('mrBuild').onclick=()=>{
     if(writer()==='nominator'&&!$('mrConsent').checked){status('추천자가 작성할 때는 대상자 동의를 받았다는 확인이 필요합니다.',true);return}
     const p=person();const result=BUILD({person:p,items});
     if(!result.groups.length||!String(p.name).trim()){status(result.warnings.join(' '),true);return}
-    lastDoc=docHtml(result,p);$('mrDoc').innerHTML=lastDoc;$('mrDoc').hidden=false;$('mrWord').disabled=false;$('mrPrint').disabled=false;
+    lastDoc=docHtml(result,p);$('mrDoc').innerHTML=lastDoc;$('mrDoc').hidden=false;$('mrWord').disabled=false;$('mrHwpx').disabled=false;$('mrPrint').disabled=false;
     status(result.warnings.length?result.warnings.join(' '):'공적조서를 만들었습니다.',result.unverified>0);save();
   };
   $('mrWord').onclick=()=>{if(!lastDoc)return;const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:"맑은 고딕";font-size:11pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:4px}th{background:#e8eef0}h3,.mr-center,.mr-sub{text-align:center}.mr-right{text-align:right}.mr-need{color:#b45309}</style></head><body>'+lastDoc+'</body></html>';
     const blob=new Blob(['﻿',html],{type:'application/msword'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='공적조서_'+(person().name||'초안').trim()+'.doc';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+  function download(bytes,type,name){const blob=new Blob([bytes],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+  $('mrHwpx').onclick=()=>{if(!lastBlocks)return;const who=(person().name||'초안').trim();const files=HWPX_FILES(lastBlocks,'공적조서 '+who,new Date().toISOString().replace(/\.\d{3}Z$/,'Z'));download(ZIP(files),'application/hwp+zip','공적조서_'+who+'.hwpx');status('한글(HWPX) 파일을 만들었습니다. 한글에서 바로 열어 수정할 수 있습니다.')};
   $('mrPrint').onclick=()=>window.print();
   $('mrClear').onclick=()=>{if(!confirm('이 브라우저에 임시저장된 입력을 모두 지울까요?'))return;try{localStorage.removeItem(KEY)}catch{}location.reload()};
   restore();$('mrConsentWrap').hidden=writer()!=='nominator';renderItems();
@@ -230,7 +336,15 @@ ${meritPeriod.toString()}
 ${meritHasEvidence.toString()}
 ${meritExtract.toString()}
 ${meritBuild.toString()}
-const MASK=meritMaskSensitive;const EXTRACT=raw=>meritExtract(raw,FIELDS,OTHER);const BUILD=input=>meritBuild(input,FIELDS,OTHER);
+${meritDocBlocks.toString()}
+${meritBlocksHtml.toString()}
+${meritXmlText.toString()}
+${meritHwpxSection.toString()}
+${meritCrc32.toString()}
+${meritZip.toString()}
+${meritHwpxFiles.toString()}
+const HWPX_TPL=${JSON.stringify(MERIT_HWPX_TEMPLATE)};
+const DOC_BLOCKS=meritDocBlocks;const BLOCKS_HTML=meritBlocksHtml;const ZIP=meritZip;const HWPX_FILES=(blocks,title,now)=>meritHwpxFiles(blocks,HWPX_TPL,title,now);const MASK=meritMaskSensitive;const EXTRACT=raw=>meritExtract(raw,FIELDS,OTHER);const BUILD=input=>meritBuild(input,FIELDS,OTHER);
 (${clientMain.toString()})();
 })();`;
 
