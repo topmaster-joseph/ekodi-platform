@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'scripts/ekodi-scoped-browser-execution.mjs'
+      - 'scripts/ekodi-synthetic-browser-ledger.mjs'
+      - 'test/ekodi-synthetic-browser-ledger.test.mjs'
       - 'scripts/verify-ekodi-scoped-browser-synthetic.mjs'
       - 'test/ekodi-scoped-browser-execution.test.mjs'
       - '.github/workflows/verify-ekodi-scoped-browser.yml'
@@ -24,7 +26,7 @@ jobs:
         with:
           node-version: '24'
       - name: Verify authorization and network boundary
-        run: node --test test/ekodi-scoped-browser-execution.test.mjs
+        run: node --test test/ekodi-scoped-browser-execution.test.mjs test/ekodi-synthetic-browser-ledger.test.mjs
       - name: Install pinned native Chromium harness
         run: |
           npm install --no-save --package-lock=false playwright@1.55.1
