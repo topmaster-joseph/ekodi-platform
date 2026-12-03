@@ -37,6 +37,24 @@ function withCommerceCsp(response) {
   return out;
 }
 
+// BOOKS-SITEMAP-DYNAMIC-20261203: 고정 사이트맵에 판매 중인 책(출간된 AI 협업 도서 포함)을 자동으로 더한다 — 새 책이 바로 검색 노출되게.
+const xmlEsc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export async function dynamicSitemap(staticXml, catalog, today = new Date().toISOString().slice(0, 10)) {
+  const xml = String(staticXml || '');
+  const have = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1].replace(/&amp;/g, '&')));
+  const extra = [];
+  for (const b of catalog?.books || []) {
+    if (!b?.directSale?.enabled || !/^[A-Z0-9-]{3,40}$/.test(String(b.id || ''))) continue;
+    const loc = `https://ekodi.kr/books/book/?id=${b.id}`;
+    if (have.has(loc)) continue;
+    const day = /^\d{4}-\d{2}-\d{2}/.test(String(b.editionApproval?.approvedAt || '')) ? String(b.editionApproval.approvedAt).slice(0, 10) : today;
+    extra.push(`  <url><loc>${xmlEsc(loc)}</loc><lastmod>${day}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`);
+    have.add(loc);
+  }
+  if (!extra.length || !xml.includes('</urlset>')) return xml;
+  return xml.replace('</urlset>', `${extra.join('\n')}\n</urlset>`);
+}
+
 function assetRequest(request, pathname) {
   const url = new URL(request.url);
   url.pathname = pathname;
@@ -46,6 +64,14 @@ function assetRequest(request, pathname) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if ((url.pathname === '/sitemap.xml' || url.pathname === '/books/sitemap.xml') && request.method === 'GET') {
+      const asset = await env.ASSETS.fetch(assetRequest(request, '/sitemap.xml'));
+      if (!asset.ok) return asset;
+      const base = await asset.text();
+      let body = base;
+      try { body = await dynamicSitemap(base, await loadCatalog(env)); } catch { body = base; }
+      return new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+    }
     if (url.pathname === '/health') {
       return new Response(JSON.stringify({ ok: true, service: 'ekodi-books', bookstore: true, directCommerce: Boolean(env.DB), publishingNetwork: true, publishingService: 'https://ekodi.kr/publishing/' }), {
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
