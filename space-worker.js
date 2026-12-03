@@ -17,7 +17,7 @@ import { isOrganizationWorkspaceSlug, renderOrganizationPublicPage, organization
 import { renderBnslovePublicPage, bnslovePublicCss } from './bnslove-public-page.js';
 import { isMnuBizWorkspaceSlug, renderMnuBizPublicPage, mnubizPublicCss } from './mnubiz-public-page.js';
 import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheon-page.js';
-import { isMnuBizMembersPath, isMnuBizMembersAsset, renderMnuBizMembersPage } from './mnubiz-members-page.js';
+import { isMnuBizMembersPath, isMnuBizMembersAsset, renderMnuBizMembersPage, isMnuBizNetworkAlias, mnubizNetworkRedirect } from './mnubiz-members-page.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { routeVolunteer } from './volunteer-module.js';
 
@@ -705,6 +705,7 @@ export default{
     if(['GET','HEAD'].includes(request.method)&&isMnuBizSuncheonPath(url.pathname)){
       return injectEkodiShell(withHeaders(env,renderMnuBizSuncheonPage(url.pathname),'mnubiz-suncheon-page'),'community','public',{existingHeader:true});
     }
+    if(['GET','HEAD'].includes(request.method)&&isMnuBizNetworkAlias(url.pathname))return withHeaders(env,mnubizNetworkRedirect(),'mnubiz-network-alias');
     if(['GET','HEAD'].includes(request.method)&&isMnuBizMembersPath(url.pathname)){
       return injectEkodiShell(withHeaders(env,renderMnuBizMembersPage(),'mnubiz-members-page'),'community','public',{existingHeader:true});
     }

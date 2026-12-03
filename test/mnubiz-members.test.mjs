@@ -69,3 +69,16 @@ test('worker serves the page and assets; schema has its own guarded release lane
   const site=await read('mnubiz-public-page.js');
   assert.match(site,/href="\/mnubiz\/members"/);
 });
+
+test('member guide explains grades and the legacy /mnubiz/network address still resolves',async()=>{
+  const {isMnuBizNetworkAlias,mnubizNetworkRedirect}=await import('../mnubiz-members-page.js');
+  assert.equal(isMnuBizNetworkAlias('/mnubiz/network'),true);
+  const r=mnubizNetworkRedirect();
+  assert.equal(r.status,308);
+  assert.equal(r.headers.get('location'),'https://ekodi.kr/mnubiz/members#mb-directory');
+  const html=await renderMnuBizMembersPage().text();
+  assert.match(html,/id="guide"/);
+  assert.match(html,/준회원은 본인 정보만 볼 수 있습니다/);
+  const site=await read('mnubiz-public-page.js');
+  assert.doesNotMatch(site,/인증코드/);
+});

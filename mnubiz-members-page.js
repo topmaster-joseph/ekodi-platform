@@ -8,6 +8,8 @@ export const MNUBIZ_MEMBER_FIELDS=Object.freeze([
   ['phone','휴대폰'],['email','이메일'],['degree','학위·과정'],['bio','자기소개']
 ]);
 export function isMnuBizMembersPath(pathname){return pathname===BASE||pathname===BASE+'/';}
+export function isMnuBizNetworkAlias(pathname){return pathname==='/mnubiz/network'||pathname==='/mnubiz/network/';}
+export function mnubizNetworkRedirect(){return new Response(null,{status:308,headers:{location:'https://ekodi.kr'+BASE+'#mb-directory','cache-control':'no-store'}});}
 export function isMnuBizMembersAsset(pathname){return pathname===BASE+'/client.js'||pathname===BASE+'/style.css';}
 export function renderMnuBizMembersPage(){
   const fieldRows=MNUBIZ_MEMBER_FIELDS.map(([key,label])=>{
@@ -22,7 +24,7 @@ export function renderMnuBizMembersPage(){
   '<p id="mb-status" class="mb-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>'+
   '<div id="mb-auth" hidden><a class="mb-btn primary" id="mb-login" href="https://ekodi.kr/auth/?site=space">에코디 통합 로그인</a>'+
   '<p class="mb-note">동문회에 등록한 이메일로 로그인하면 회원 정보가 자동으로 연결됩니다.</p></div>'+
-  '<section id="mb-profile" class="mb-block" hidden><h2>내 정보</h2><p id="mb-grade" class="mb-grade"></p>'+
+  '<section class="mb-block" id="guide"><h2>회원 안내</h2>'+'<p><b>조직</b> 지도교수 윤철호 · 회장 임동섭 · 총무 정찬균. 국립목포대학교 총동문회 산하 경영동문회로, 회원 상호 간 우의 증진과 모교 발전에 기여합니다.</p>'+'<p><b>회원 등급</b> 월 정기회비를 납부하는 회원은 정회원, 미납 회원은 준회원입니다(운영세부규칙). 회장·총무가 회비 납부를 확인해 등급을 변경합니다. 준회원은 본인 정보만 볼 수 있습니다.</p>'+'<p><b>모임·회비</b> 매 학기 1회 정기모임(변동 가능). 정회원 월 10,000원(소급 납부 가능). 무사유·무통지로 6개월 이상 미납하면 회원 자격이 보류됩니다. 납입 계좌는 총무에게 문의하세요.</p>'+'<p class="mb-note">근거: 경영동문회 운영세부규칙, 경영동문회 회칙(안). 회칙은 아직 「안」 단계이며 총회 의결 전입니다.</p></section>'+'<section id="mb-profile" class="mb-block" hidden><h2>내 정보</h2><p id="mb-grade" class="mb-grade"></p>'+
   '<form id="mb-form"><div class="mb-table"><table class="mb-profile-table"><thead><tr><th>항목</th><th>내용</th><th>공개 여부</th></tr></thead><tbody>'+
   '<tr><th scope="row">이름</th><td><input name="name" maxlength="40" required></td><td class="mb-check"><label><input type="checkbox" checked disabled> 필수 공개</label></td></tr>'+
   fieldRows+'</tbody></table></div>'+

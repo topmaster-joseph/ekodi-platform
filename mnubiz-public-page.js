@@ -73,6 +73,8 @@ html[data-ekodi-site-subject="mnubiz"][data-ekodi-user-ui] body>main.mnubiz-main
 .mnubiz-card__index{font:800 11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;color:var(--mnubiz-brass)}
 .mnubiz-card h3{margin:28px 0 8px;font-size:21px;letter-spacing:-.03em;color:#0d2c4a!important}
 .mnubiz-card p{margin:0;color:#526276!important;font-size:14px;line-height:1.7;word-break:keep-all}
+.mnubiz-card--wide{grid-column:1/-1;min-height:auto}
+.mnubiz-card--wide h3{margin-top:14px}
 .mnubiz-network{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,.55fr);gap:16px}
 .mnubiz-network__primary,.mnubiz-network__aside{padding:clamp(28px,4vw,44px);border:1px solid #d9d1c2!important;background:#fffdf8!important}
 .mnubiz-network__primary{background:linear-gradient(135deg,#0d2c4a,#173d63)!important;color:#fff!important}
@@ -177,6 +179,7 @@ export function renderMnuBizPublicPage(){
         <a class="mnubiz-card" href="#network"><span class="mnubiz-card__index">01 · CONNECT</span><h3>동문 연결</h3><p>졸업생과 재학생, 선후배가 필요한 관계를 찾고 서로의 경험을 나눌 수 있도록 연결합니다.</p></a>
         <a class="mnubiz-card" href="#network"><span class="mnubiz-card__index">02 · CAREER</span><h3>진로 · 사업 네트워크</h3><p>취업, 창업, 경영, 협업 등 동문이 가진 현장 경험을 필요한 사람과 연결하는 기반을 만듭니다.</p></a>
         <a class="mnubiz-card" href="#news"><span class="mnubiz-card__index">03 · ARCHIVE</span><h3>행사 · 소식 · 기록</h3><p>모임과 행사, 공지, 동문 소식을 축적하되 개인정보와 비공개 회원 정보는 공개 화면과 분리합니다.</p></a>
+        <div class="mnubiz-card mnubiz-card--wide"><span class="mnubiz-card__index">04 · ORGANIZATION</span><h3>조직</h3><p>지도교수 윤철호 · 동문회 회장 임동섭 · 동문회 총무 정찬균. 국립목포대학교 총동문회 산하 경영동문회로 매 학기 1회 정기모임을 엽니다.</p></div>
       </div>
     </div>
   </section>
@@ -185,8 +188,8 @@ export function renderMnuBizPublicPage(){
     <div class="mnubiz-shell">
       <div class="mnubiz-section__head"><div><p class="mnubiz-section__eyebrow">NETWORK</p><h2>동문 네트워크</h2></div><p class="mnubiz-section__desc">동문 관계와 참여, 모임과 추천 정보를 경영동문회 범위에서 안전하게 연결하고 관리합니다.</p></div>
       <div class="mnubiz-network">
-        <div class="mnubiz-network__primary"><p class="mnubiz-section__eyebrow">ALUMNI NETWORK</p><h3>관계가 필요한 순간에 연결되는 동문회</h3><p>동문 연결, 참여, 모임, 추천과 관계 기능을 한 흐름으로 이어갑니다. 공개 정보와 회원 전용 활동은 권한에 따라 분리합니다.</p><a class="mnubiz-button" href="#news">소식 · 행사 보기</a></div>
-        <aside class="mnubiz-network__aside"><h3>운영 원칙</h3><p>공개 페이지는 로그인 없이 확인할 수 있고, 회원 활동과 운영 기능은 인증과 역할 확인 후 제공됩니다. 개인정보는 공개 페이지에 노출하지 않습니다.</p></aside>
+        <div class="mnubiz-network__primary"><p class="mnubiz-section__eyebrow">ALUMNI NETWORK</p><h3>관계가 필요한 순간에 연결되는 동문회</h3><p>동문 연결, 참여, 모임, 추천과 관계 기능을 한 흐름으로 이어갑니다. 공개 정보와 회원 전용 활동은 권한에 따라 분리합니다.</p><a class="mnubiz-button" href="/mnubiz/members">회원공간 들어가기</a></div>
+        <aside class="mnubiz-network__aside"><h3>운영 원칙</h3><p>회원공간에서 로그인 후 내 정보와 항목별 공개 여부를 관리합니다. 동문 명단은 정회원에게, 각 회원이 공개한 항목만 보입니다. 개인정보는 공개 페이지에 노출하지 않습니다.</p></aside>
       </div>
     </div>
   </section>
@@ -195,6 +198,7 @@ export function renderMnuBizPublicPage(){
     <div class="mnubiz-shell">
       <div class="mnubiz-section__head"><div><p class="mnubiz-section__eyebrow">NEWS & EVENTS</p><h2>소식 · 행사</h2></div><p class="mnubiz-section__desc">동문회에서 확인한 공지와 일정을 공개하며, 행사 신청과 참여 기록도 같은 흐름에서 연결합니다.</p></div>
       <div class="mnubiz-empty"><span class="mnubiz-empty__date">2026.11</span><div><strong>순천·광양 해양비즈니스 연구 세미나(계획안)</strong><p>2026년 11월 26일~27일 · 연구발표·산학협의·해양물류 연구방법론 · 참가예정 6명</p><p><a href="/mnubiz/seminars/suncheon-2026">세미나 기본계획 보기</a> · <a href="/mnubiz/seminars/suncheon-2026/settlement">회원용 정산</a></p><p>학교 지원금·공간·세부 일정은 아직 승인 또는 예약 전입니다.</p></div></div>
+      <div class="mnubiz-empty"><span class="mnubiz-empty__date">2026.08</span><div><strong>2026 MNU 성과발표회 및 학술회의(제주)</strong><p>2026년 8월 17일~19일 · 제주 · 2026 MNU 글로벌 리딩 연구그룹 육성 지원사업</p><p>주제: 대학촌 상권 활성화를 위한 생성형 AI 기반 상가 맞춤형 콘텐츠 개발 · 성과발표, 성과 확산 회의, 학술회의(연구발표 3편), 발전방향 협의</p><p>참여 회원 명단은 <a href="/mnubiz/members">회원공간</a>에서 정회원이 확인할 수 있습니다.</p></div></div>
     </div>
   </section>
 </main>
