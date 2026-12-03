@@ -14,7 +14,8 @@ test('release issuance runbook matches the recovery, gate and convergence code',
     read('config/ai-change-orchestration-policy.json')
   ]);
   // Draft PRs never start issuance.
-  assert.match(recoverWf,/github\.event\.pull_request\.draft == false/);
+  assert.match(recoverWf,/\.draft==false/);
+  assert.match(doc,/workflow_run/);
   assert.match(doc,/Draft로 두면 발급이 시작되지 않습니다/);
   // Task id and orchestrator branch shape.
   assert.ok(recoverJs.includes('const taskId=`orch_recovery_${headSha.slice(0,32).toLowerCase()}`;'));

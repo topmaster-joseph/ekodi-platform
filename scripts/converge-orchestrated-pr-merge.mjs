@@ -433,6 +433,13 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261103004500_tenant_ai_tool_selection.sql'||
   file==='.github/workflows/deploy-tenant-site-service-schema.yml'
 );
+// MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
+const mnubizAlumniSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261203100000_mnubiz_alumni_members.sql'||
+  file==='scripts/deploy-mnubiz-alumni-members-schema.sh'||
+  file==='.github/workflows/deploy-mnubiz-alumni-members-schema.yml'||
+  file.startsWith('scripts/sql/mnubiz-alumni-members-')
+);
 const humanAuthorSchemaTouched=requiresHumanAuthorSchemaRelease(changedFiles);
 const creatorAuthorTouched=requiresCreatorAuthorRelease(changedFiles);
 // Publishing static pages (ekodi.kr/publishing) are served by the Publishing Worker's assets.
@@ -777,6 +784,19 @@ async function dispatchPostMergeDeploys(){
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',
       workflow:'deploy-tenant-site-service-schema.yml',pr:pr.number,mergeSha,taskId,branch,
       authority:'ekodi-orchestrator'}));
+  }
+  if(mnubizAlumniSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('mnubiz-alumni-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('mnubiz-alumni-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('mnubiz-alumni-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-mnubiz-alumni-members-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('mnubiz-alumni-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-mnubiz-alumni-members-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(humanAuthorSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
