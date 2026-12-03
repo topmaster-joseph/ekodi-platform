@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 const STORE={
   bbq:{title:'비비큐 무안청계점',kind:'store',name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/bbqcg'},
   pizza:{title:'피자마루 목포대점',kind:'store',name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/pizzamaru'},
+  combo:{title:'비비큐 무안청계점 · 피자마루 목포대점',kind:'store',combo:true,name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/bbqcg',url2:'https://ekodi.kr/pizzamaru'},
   cgma:{title:'청계면상인회',kind:'association',back:'ekodibiz',name:'정찬균',role:'회장',phone:'010 3501 8542',business:'비비큐치킨&피자마루',email:'cgma4989@gmail.com',bank:'신한 100 037 318876',url:'http://cgma.or.kr',
     backTitle:'에코디비즈',backLine:'프로그램 개발 · 홈페이지 · 쇼핑몰 · 태양광 / 컨설팅 · 무역 · 도서출판 · AI 마케팅',backRole:'대표',backEmail:'ekodibiz@gmail.com',backUrl:'https://ekodibiz.kr',backBank:'케이뱅크 700 151 290001'},
   cgmajk:{title:'청계면상인회',kind:'association',back:'gallery',name:'정경탁',role:'기획팀장',phone:'010 6659 0691',business:'무안하다 미술관',email:'cgma4989@gmail.com',bank:'신한 100 037 318876',url:'http://cgma.or.kr',
@@ -18,7 +19,7 @@ const VENDORS=[
   {id:'redprinting',name:'레드프린팅',product:'고급지 명함 (디지털 인쇄)',url:'https://www.redprinting.co.kr/ko/product/item/BC/BCSPDFT',minQty:100,qtys:[100,200,300,500],price:'100장 7,600원~',lead:'주문 다음 영업일 출고 예정',method:'디지털',tags:['소량','빠른 출고'],source:'redprinting.co.kr 상품 페이지'},
   {id:'ohprintme',name:'오프린트미',product:'베이직 명함',url:'https://www.ohprint.me/',minQty:50,qtys:[50,100,200],price:'10,300원~',lead:'주문 즉시 제작 (확인필요)',method:'디지털',tags:['초소량','앱 주문'],source:'ohprint.me 메인 표기'}
 ];
-let vendorId='adsland';
+let vendorId='adsland', comboQrData='', comboQrSource='';
 let active='bbq', qrData='', qrSource='', missionQrData='', missionQrSource='', renderSerial=0;
 const isStore=()=>STORE[active].kind==='store';
 const backQrUrl=()=>isStore()?MISSION.url:(STORE[active].back==='ekodibiz'?STORE[active].backUrl:'');
@@ -26,7 +27,7 @@ const enc=s=>String(s===null||s===undefined?'':s).replace(/[&<>"']/g,c=>({'&':'&
 const input=(key,label,value)=>'<label for="field-'+key+'">'+label+'<input id="field-'+key+'" data-field="'+key+'" value="'+enc(value)+'" maxlength="120" spellcheck="false"></label>';
 function setStatus(msg,error){$('status').textContent=msg;$('status').style.color=error?'#a22d2d':'#40634d';}
 function validUrl(s){try{const u=new URL(String(s));return ['http:','https:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&u.href.length<=500}catch{return false}}
-function validated(){const c=STORE[active];if(!c.title.trim()||!c.name.trim()||!c.phone.trim()||!c.bank.trim())return '필수 정보에 빈 값이 있습니다'+(!c.phone.trim()?' (전화번호 입력 필요)':'')+'.';if(!validUrl(c.url))return 'QR 목적지 주소를 올바른 http(s) URL로 입력하세요.';if(isStore()&&(!validUrl(MISSION.url)||!MISSION.bank.trim()))return '선교회 홈페이지 주소와 후원계좌를 확인하세요.';if(!isStore()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email))return '전자우편 주소를 확인하세요.';if(!isStore()&&!String(c.backTitle||'').trim())return '뒷면 상호를 입력하세요.';if(c.back==='ekodibiz'&&!validUrl(c.backUrl))return '에코디비즈 홈페이지(QR) 주소를 확인하세요.';if(c.back==='ekodibiz'&&!String(c.backBank||'').trim())return '에코디비즈 입금계좌를 입력하세요.';return '';}
+function validated(){const c=STORE[active];if(c.combo&&!validUrl(c.url2))return '피자마루 QR 목적지 주소를 확인하세요.';if(!c.title.trim()||!c.name.trim()||!c.phone.trim()||!c.bank.trim())return '필수 정보에 빈 값이 있습니다'+(!c.phone.trim()?' (전화번호 입력 필요)':'')+'.';if(!validUrl(c.url))return 'QR 목적지 주소를 올바른 http(s) URL로 입력하세요.';if(isStore()&&(!validUrl(MISSION.url)||!MISSION.bank.trim()))return '선교회 홈페이지 주소와 후원계좌를 확인하세요.';if(!isStore()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email))return '전자우편 주소를 확인하세요.';if(!isStore()&&!String(c.backTitle||'').trim())return '뒷면 상호를 입력하세요.';if(c.back==='ekodibiz'&&!validUrl(c.backUrl))return '에코디비즈 홈페이지(QR) 주소를 확인하세요.';if(c.back==='ekodibiz'&&!String(c.backBank||'').trim())return '에코디비즈 입금계좌를 입력하세요.';return '';}
 function fields(){const c=STORE[active], store=c.kind==='store';const f=[];
 f.push(input('title','상호 / 단체명',c.title));
 f.push(input('name','성명',c.name));
@@ -34,7 +35,7 @@ if(!store)f.push(input('role','직함',c.role));
 f.push(input('phone','전화번호',c.phone));
 if(!store){f.push(input('business','전화번호 옆 소속 상호',c.business));f.push(input('email','전자우편',c.email));}
 f.push(input('bank',store?'매장 계좌번호':'회비계좌',c.bank));
-f.push(input('url','QR 목적지 URL (명함에는 표시하지 않음)',c.url));
+f.push(input('url',c.combo?'비비큐 QR 목적지 URL':'QR 목적지 URL (명함에는 표시하지 않음)',c.url));if(c.combo)f.push(input('url2','피자마루 QR 목적지 URL',c.url2));
 if(store){f.push('<hr style="border:0;border-top:1px solid #dfebe1;width:100%;margin:6px 0"><strong style="font-size:12px">공통 뒷면 · 에코디선교회</strong>');f.push(input('mission.name','대표 성명',MISSION.name));f.push(input('mission.phone','대표 전화번호',MISSION.phone));f.push(input('mission.bank','선교회 후원계좌',MISSION.bank));f.push(input('mission.url','선교회 홈페이지 (QR 목적지)',MISSION.url));}
 if(!store){f.push('<hr style="border:0;border-top:1px solid #dfebe1;width:100%;margin:6px 0"><strong style="font-size:12px">뒷면 · 소속 사업장</strong>');f.push(input('backTitle','뒷면 상호',c.backTitle));f.push(input('backLine','뒷면 소개 문구 (선택, " / "로 두 줄)',c.backLine));f.push(input('backRole','뒷면 직함',c.backRole));f.push(input('backEmail','뒷면 전자우편 (선택)',c.backEmail));f.push(input('backUrl',c.back==='ekodibiz'?'뒷면 홈페이지 (QR 목적지)':'뒷면 홈페이지 (선택)',c.backUrl));if(c.back==='ekodibiz')f.push(input('backBank','뒷면 입금계좌',c.backBank));}
 $('details').innerHTML=f.join('');
@@ -62,6 +63,21 @@ s+=txt(70,410,'계좌번호',26,'#8c4d30',750)+txt(223,410,c.bank,31,'#242d27',7
 s+=path('M65 286 H646 M65 360 H646','none','stroke="#e8d5c1" stroke-width="2"');
 s+=qrArt(708,242,171);s+=txt(794,451,'홈페이지 QR',25,red?'#7c2333':'#176b44',800,'text-anchor="middle"');
 s+=path('M0 495 Q300 520 575 480 T940 504 L940 540 L0 540Z',red?'#8c1226':'#146440');s+=path('M0 509 Q330 536 580 494 T940 506','none','stroke="'+(red?'#e5b65b':'#cc725a')+'" stroke-width="12"');
+s+='</svg>';return s;}
+function comboFront(c){let s=openSvg();s+=rect(0,0,940,540,'#fffbf1');
+s+=path('M0 0 H505 L445 187 H0Z','url(#burgundy)');s+=path('M505 0 H940 V187 H445Z','url(#pine)');
+s+=path('M0 165 Q300 215 620 169 T940 165 L940 205 L0 205Z','#f2b866');s+=path('M0 170 Q290 223 640 175 T940 168 L940 202 L0 202Z','#fffaf0');
+s+='<g opacity=".4">'+circle(392,58,46,'#f4a25c')+'</g><g opacity=".22">'+circle(880,74,62,'#f2bd62')+'</g>';
+s+=txt(60,98,'비비큐',62,'#fff9ee',900)+txt(62,145,'무안청계점',32,'#f8e3c4',760);
+s+=txt(536,98,'피자마루',62,'#fbf5e8',900)+txt(538,145,'목포대점',32,'#d9ecd9',760);
+s+=txt(70,262,'성명',26,'#8c4d30',750)+txt(195,262,c.name,36,'#242d27',750);
+s+=txt(70,336,'전화번호',26,'#8c4d30',750)+txt(195,336,c.phone,36,'#242d27',750);
+s+=txt(70,410,'계좌번호',26,'#8c4d30',750)+txt(195,410,c.bank,30,'#242d27',720);
+s+=path('M65 286 H560 M65 360 H560','none','stroke="#e8d5c1" stroke-width="2"');
+s+=qrArt(596,252,116)+txt(654,412,'비비큐 QR',21,'#7c2333',800,'text-anchor="middle"');
+s+=qrArt(764,252,116,comboQrData)+txt(822,412,'피자마루 QR',21,'#176b44',800,'text-anchor="middle"');
+s+=path('M0 495 Q240 520 470 488 L470 540 L0 540Z','#8c1226')+path('M470 488 Q700 470 940 504 L940 540 L470 540Z','#146440');
+s+=path('M0 509 Q330 536 580 494 T940 506','none','stroke="#e5b65b" stroke-width="12"');
 s+='</svg>';return s;}
 function missionBack(){let s=openSvg();s+=rect(0,0,940,540,'url(#sun)');s+=circle(780,170,96,'#f6d88d','opacity=".45"');s+=path('M0 478 Q190 430 380 470 T720 455 T940 462 L940 540 L0 540Z','#bbd7aa');s+=path('M0 500 Q190 468 377 500 T710 486 T940 494 L940 540 L0 540Z','#6b9f76');s+=path('M0 520 Q180 500 379 524 T940 512 L940 540 L0 540Z','#22683b');
 s+=circle(178,226,92,'#e2eecb');s+=path('M127 240 Q142 185 177 224 Q212 180 234 243 L209 280 Q180 300 152 277Z','#3e8e57');s+=circle(149,214,14,'#376c47')+circle(208,214,14,'#376c47')+circle(179,197,15,'#477b40');s+=rect(171,135,17,76,'#e3ae32')+rect(145,154,70,16,'#e3ae32');
@@ -113,7 +129,7 @@ s+=txt(72,214,c.backTitle,70,'#2d241d',900);
 s+=c.backLine?txt(75,262,c.backLine,25,'#6b5a4a',650):'';
 s+=path('M72 '+(c.backLine?284:244)+' H560','none','stroke="#d0543b" stroke-width="4"');
 s+=backContact(c,75,c.backLine?346:318,'#2d241d','#5d5045');s+='</svg>';return s;}
-function makeArt(side,showGuides){const c=STORE[active];let svg=(!isStore()?(side==='front'?cgmaFront(c):(c.back==='gallery'?galleryBack(c):ekodibizBack(c))):(side==='front'?storeFront(c,active==='pizza'):missionBack()));if(showGuides)svg=svg.replace('</svg>',guides()+'</svg>');else if(bleedMm()===1)svg=svg.replace('width="940" height="540" viewBox="0 0 940 540"','width="920" height="520" viewBox="10 10 920 520"');return svg;}
+function makeArt(side,showGuides){const c=STORE[active];let svg=(!isStore()?(side==='front'?cgmaFront(c):(c.back==='gallery'?galleryBack(c):ekodibizBack(c))):(side==='front'?(c.combo?comboFront(c):storeFront(c,active==='pizza')):missionBack()));if(showGuides)svg=svg.replace('</svg>',guides()+'</svg>');else if(bleedMm()===1)svg=svg.replace('width="940" height="540" viewBox="0 0 940 540"','width="920" height="520" viewBox="10 10 920 520"');return svg;}
 function vendor(){return VENDORS.find(v=>v.id===vendorId)||VENDORS[0];}
 function fillVendors(){const sel=$('printVendor');sel.innerHTML=VENDORS.map(v=>'<option value="'+v.id+'">'+enc(v.name+' · '+v.product+' · '+v.price)+'</option>').join('');sel.value=vendorId;fillQty();}
 function fillQty(){const v=vendor(),q=$('quantity'),prev=Number(q.value)||0;q.innerHTML=v.qtys.map(n=>'<option value="'+n+'">'+n.toLocaleString('ko-KR')+'매</option>').join('');q.value=String(v.qtys.includes(prev)?prev:v.qtys[0]);}
@@ -128,9 +144,11 @@ const err=validated();add(err?'bad':'ok',err||'필수 정보·계좌·전자우�
 const qrs=[c.url].concat(backQrUrl()?[backQrUrl()]:[]);add(qrData&&(!backQrUrl()||missionQrData)?'ok':'warn','QR '+qrs.length+'개 생성 — 인쇄 전 휴대폰으로 스캔 확인: '+qrs.map(u=>u.replace(/^https?:\/\//,'')).join(', '));
 add($('finish').value.includes('무광')?'info':'info','후가공 '+$('finish').value+' — 업체 옵션에서 같은 항목 선택');
 add('info','예상 가격 '+v.price+' · '+v.lead+' (최종 금액은 업체에서 확정)');
-$('liveReview').innerHTML=items.join('');$('vendorMeta').textContent=v.tags.join(' · ')+' · 출처: '+v.source;
+$('liveReview').innerHTML=items.join('');
+$('vendorInfo').innerHTML='<dl><dt>업체</dt><dd>'+enc(v.name)+'</dd><dt>종류</dt><dd>'+enc(v.product)+'</dd><dt>가격</dt><dd>'+enc(v.price)+' (공개 페이지 기준)</dd><dt>최소 수량</dt><dd>'+v.minQty.toLocaleString('ko-KR')+'매</dd><dt>출고</dt><dd>'+enc(v.lead)+'</dd><dt>인쇄 방식</dt><dd>'+enc(v.method)+'</dd><dt>특징</dt><dd>'+enc(v.tags.join(' · '))+'</dd></dl><p style="margin:10px 0 0"><a href="'+enc(v.url)+'" target="_blank" rel="noopener noreferrer">'+enc(v.name)+' 상품 페이지 보기 ↗</a></p>';
+$('tabSummary').textContent='선택: '+(STORE[active].kind==='store'?STORE[active].title:STORE[active].title+' · '+STORE[active].name)+' · '+v.name+' · '+(Number($('quantity').value)||0).toLocaleString('ko-KR')+'매 · '+$('finish').value;$('vendorMeta').textContent=v.tags.join(' · ')+' · 출처: '+v.source;
 $('vendor').href=v.url;$('vendorLabel').textContent=v.name+' 주문 페이지 열기';}
-function updateActions(){const good=$('approve').checked&&!validated()&&Number($('quantity').value)>=vendor().minQty&&!!qrData&&qrSource===STORE[active].url&&(!backQrUrl()||(!!missionQrData&&missionQrSource===backQrUrl()));
+function updateActions(){const good=$('approve').checked&&!validated()&&Number($('quantity').value)>=vendor().minQty&&!!qrData&&qrSource===STORE[active].url&&(!backQrUrl()||(!!missionQrData&&missionQrSource===backQrUrl()))&&(!STORE[active].combo||(!!comboQrData&&comboQrSource===STORE[active].url2));
 $('download').disabled=!good;$('request').disabled=!good;
 $('vendor').setAttribute('aria-disabled',String(!good||Number($('quantity').value)<vendor().minQty));liveReview();
 if(!good&&$('approve').checked)setStatus(validated()||'QR코드 생성이 완료되지 않았습니다.',true);
@@ -142,10 +160,11 @@ const canvas=box.querySelector('canvas');const image=box.querySelector('img');le
 if(canvas&&canvas.width>0)data=canvas.toDataURL('image/png');else if(image&&image.src.startsWith('data:image/'))data=image.src;
 if(!data)throw Error('QR 이미지가 없습니다');return data;}
 catch(e){setStatus('QR코드 생성에 실패했습니다. 다시 확인하세요.',true);return '';}}
+let comboBox=null;async function generateComboQr(url){if(comboQrSource===url&&comboQrData)return;comboQrData='';comboQrSource='';if(!comboBox){comboBox=document.createElement('div');comboBox.hidden=true;document.body.append(comboBox);}comboQrData=await makeQr(comboBox,url);if(comboQrData)comboQrSource=url;}
 async function generateQr(url){qrData='';qrSource='';qrData=await makeQr($('qrPreview'),url);if(qrData)qrSource=url;}
 let missionBox=null;async function generateMissionQr(url){if(missionQrSource===url&&missionQrData)return;missionQrData='';missionQrSource='';if(!missionBox){missionBox=document.createElement('div');missionBox.hidden=true;document.body.append(missionBox);}missionQrData=await makeQr(missionBox,url);if(missionQrData)missionQrSource=url;}
 async function render(){const sequence=++renderSerial;const c=STORE[active];$('qrText').textContent=c.url;
-await generateQr(c.url);if(backQrUrl())await generateMissionQr(backQrUrl());if(sequence!==renderSerial)return;
+await generateQr(c.url);if(c.combo)await generateComboQr(c.url2);if(backQrUrl())await generateMissionQr(backQrUrl());if(sequence!==renderSerial)return;
 $('frontPreview').innerHTML=makeArt('front',true);$('backPreview').innerHTML=makeArt('back',true);
 updateActions();if(!validated())setStatus('양면 검토 후 PDF를 생성하세요.',false);else setStatus(validated(),true);}
 let scheduled=false;function scheduleRender(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;render();});}
@@ -184,5 +203,9 @@ $('printVendor').addEventListener('change',()=>{vendorId=$('printVendor').value;
 $('guides').addEventListener('change',()=>{$('frontPreview').innerHTML=makeArt('front',true);$('backPreview').innerHTML=makeArt('back',true);});
 $('download').addEventListener('click',download);$('request').addEventListener('click',request);
 $('vendor').addEventListener('click',e=>{if($('vendor').getAttribute('aria-disabled')==='true'){e.preventDefault();setStatus('먼저 양면과 QR 정보를 검토·승인해 주세요.',true);}});
-fillVendors();head();fields();render();
+const TABS=['design','vendor','type','info','proof'];
+function showTab(id,focus){if(!TABS.includes(id))id='design';TABS.forEach(t=>{const on=t===id;$('t-'+t).setAttribute('aria-selected',String(on));$('t-'+t).tabIndex=on?0:-1;$('tab-'+t).hidden=!on;});if(focus)$('t-'+id).focus();try{history.replaceState(null,'','#'+id);}catch(e){}if(window.innerWidth<1000)document.querySelector('.tabs').scrollIntoView({block:'start'});}
+document.querySelectorAll('.tabs [role=tab]').forEach(b=>{b.addEventListener('click',()=>showTab(b.dataset.tab));b.addEventListener('keydown',e=>{const i=TABS.indexOf(b.dataset.tab);if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();showTab(TABS[(i+(e.key==='ArrowRight'?1:TABS.length-1))%TABS.length],true);}});});
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.go)));
+fillVendors();head();fields();render();showTab((location.hash||'').slice(1)||'design');
 })();

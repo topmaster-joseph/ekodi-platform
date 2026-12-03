@@ -8,31 +8,36 @@
 <header class="site-header"><a class="brand" href="/ekodibiz/">EKODI <span>BUSINESS CARD STUDIO</span></a><a class="backlink" href="/ekodibiz/">에코디비즈</a></header>
 <main class="wrap">
 <section class="intro"><div><p class="eyebrow">EKODI BIZ · DESIGN TO PRINT</p><h1>에코디 명함 스튜디오</h1><p>선택한 명함의 양면을 확인하고, 연락처와 QR코드를 검토한 뒤 인쇄용 파일을 내려받아 인쇄를 요청합니다.</p></div>
-<div class="step"><span>01 디자인</span><span>02 정보 확인</span><span>03 인쇄 파일</span><span>04 인쇄 요청</span></div></section>
-<section class="workspace" aria-label="명함 제작">
-<div class="sidepanel">
-<h2>명함 선택</h2>
+</section>
+<nav class="tabs" role="tablist" aria-label="명함 제작 단계"><button type="button" role="tab" id="t-design" aria-controls="tab-design" aria-selected="true" data-tab="design"><b>1</b>명함 선택</button><button type="button" role="tab" id="t-vendor" aria-controls="tab-vendor" aria-selected="false" data-tab="vendor" tabindex="-1"><b>2</b>인쇄 업체</button><button type="button" role="tab" id="t-type" aria-controls="tab-type" aria-selected="false" data-tab="type" tabindex="-1"><b>3</b>인쇄 종류</button><button type="button" role="tab" id="t-info" aria-controls="tab-info" aria-selected="false" data-tab="info" tabindex="-1"><b>4</b><span><i class="mhide">인쇄 </i>정보 검토</span></button><button type="button" role="tab" id="t-proof" aria-controls="tab-proof" aria-selected="false" data-tab="proof" tabindex="-1"><b>5</b>시안</button></nav>
+<p class="tabsummary" id="tabSummary" aria-live="polite"></p>
+<section class="workspace tabbed" aria-label="명함 제작">
+<div class="tabpanel sidepanel" id="tab-design" role="tabpanel" aria-labelledby="t-design"><h2>명함 선택</h2>
 <div id="designs" class="designs" role="group" aria-label="디자인 종류">
 <button type="button" data-card="bbq" aria-pressed="true"><strong>비비큐 무안청계점</strong><small>앞면 매장 · 뒷면 에코디선교회</small></button>
 <button type="button" data-card="pizza" aria-pressed="false"><strong>피자마루 목포대점</strong><small>앞면 매장 · 뒷면 에코디선교회</small></button>
+<button type="button" data-card="combo" aria-pressed="false"><strong>비비큐 · 피자마루 통합</strong><small>앞면 두 매장 · 뒷면 에코디선교회</small></button>
 <button type="button" data-card="cgma" aria-pressed="false"><strong>청계면상인회 · 정찬균 회장</strong><small>앞면 상인회 · 뒷면 에코디비즈</small></button>
 <button type="button" data-card="cgmajk" aria-pressed="false"><strong>청계면상인회 · 정경탁 기획팀장</strong><small>앞면 상인회 · 뒷면 무안하다 미술관</small></button>
 </div>
-<h2>인쇄 업체·종류 선택</h2><div class="settings" style="margin:0 0 27px"><label for="printVendor">인쇄 업체 · 종류</label><select id="printVendor"></select>
-<label for="quantity">인쇄 수량</label><select id="quantity"></select>
+<div class="tabnav"><button type="button" class="primary next" data-go="vendor">인쇄 업체 선택 →</button></div></div>
+<div class="tabpanel sidepanel" id="tab-vendor" role="tabpanel" aria-labelledby="t-vendor" hidden><h2>인쇄 업체 선택</h2><div class="settings" style="margin:0"><label for="printVendor">인쇄 업체 · 종류</label><select id="printVendor"></select></div><div class="vendorinfo" id="vendorInfo"></div>
+<div class="tabnav"><button type="button" class="primary next" data-go="type">인쇄 종류 선택 →</button></div></div>
+<div class="tabpanel sidepanel" id="tab-type" role="tabpanel" aria-labelledby="t-type" hidden><h2>인쇄 종류 선택</h2><div class="settings" style="margin:0"><label for="quantity">인쇄 수량</label><select id="quantity"></select>
 <label for="bleed">PDF 작업 여백</label><select id="bleed"><option value="2" selected>사방 2mm · 작업 94 × 54mm</option><option value="1">사방 1mm · 작업 92 × 52mm</option></select>
 <label for="finish">권장 후가공</label><select id="finish"><option value="양면 컬러 · 무광 코팅" selected>양면 컬러 · 무광 코팅</option><option value="양면 컬러 · 무코팅">양면 컬러 · 무코팅</option></select></div>
-<h2>인쇄 정보 검토</h2><p class="hint">수정한 내용은 이 브라우저의 미리보기에만 적용됩니다. 다른 사용자에게 저장되거나 인쇄업체에 자동 전송되지 않습니다.</p>
+<div class="tabnav"><button type="button" class="primary next" data-go="info">인쇄 정보 검토 →</button></div></div>
+<div class="tabpanel sidepanel" id="tab-info" role="tabpanel" aria-labelledby="t-info" hidden><h2>인쇄 정보 검토</h2><p class="hint">수정한 내용은 이 브라우저의 미리보기에만 적용됩니다. 다른 사용자에게 저장되거나 인쇄업체에 자동 전송되지 않습니다.</p>
 <form id="details" autocomplete="off"></form>
-
-</div>
-<div class="previewpanel">
+<div class="qr-check"><div id="qrPreview" aria-hidden="true"></div><div><strong>홈페이지 QR코드 확인</strong><p id="qrText"></p><small>QR코드는 입력한 목적지 주소로 새로 생성됩니다. 인쇄 주문 전에 실제 휴대전화로 스캔해 열리는지 확인하세요.</small></div></div>
+<div class="tabnav"><button type="button" class="primary next" data-go="proof">시안 확인 →</button></div></div>
+<div class="tabpanel previewpanel" id="tab-proof" role="tabpanel" aria-labelledby="t-proof" hidden>
 <div class="previewhead"><div><p class="eyebrow">LIVE PRINT PREVIEW</p><h2 id="cardHeading">비비큐 무안청계점</h2><p id="cardNote">양면 디자인 · 재단 90 × 50mm · 작업 94 × 54mm</p></div>
 <label class="toggle"><input id="guides" type="checkbox" checked> 재단·안전선 보기</label></div>
 <div class="card-grid"><div class="face"><div class="face-label"><strong>앞면</strong><span>FRONT</span></div><div id="frontPreview" class="artboard" role="img" aria-label="명함 앞면 인쇄 시안"></div></div>
 <div class="face"><div class="face-label"><strong>뒷면</strong><span>BACK</span></div><div id="backPreview" class="artboard" role="img" aria-label="명함 뒷면 인쇄 시안"></div></div></div>
 <div class="legend"><span><i class="legend-trim"></i> 재단선 90 × 50mm</span><span><i class="legend-safe"></i> 안전선 (재단선 안쪽 3mm)</span></div>
-<div class="qr-check"><div id="qrPreview" aria-hidden="true"></div><div><strong>홈페이지 QR코드 확인</strong><p id="qrText"></p><small>QR코드는 입력한 목적지 주소로 새로 생성됩니다. 인쇄 주문 전에 실제 휴대전화로 스캔해 열리는지 확인하세요.</small></div></div>
+
 <div class="live-review" aria-live="polite"><div class="live-head"><strong>실시간 인쇄 검토</strong><span id="vendorMeta"></span></div><ul id="liveReview"></ul><small>가격·출고는 업체 공개 페이지 기준(2026-12-03 확인)이며, 최종 금액·작업 규격은 주문 화면에서 확정됩니다.</small></div>
 <div class="review"><label><input type="checkbox" id="approve"> <span>앞·뒷면 정보, 연락처·계좌, QR 목적지와 인쇄 재단선을 검토했습니다.</span></label></div>
 <div class="actions"><button type="button" class="primary" id="download" disabled>양면 인쇄용 PDF 다운로드</button>

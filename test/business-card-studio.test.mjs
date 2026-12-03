@@ -63,3 +63,14 @@ test('print vendor selection drives live review and enforces vendor minimum quan
  assert.match(html,/id="printVendor"/);assert.match(html,/id="liveReview"/);assert.match(html,/id="bleed"/);
  assert.match(source,/Number\(\$\('quantity'\)\.value\)>=vendor\(\)\.minQty/);
 });
+
+test('combined BBQ + Pizzamaru card keeps both stores and the mission back',()=>{
+ assert.match(html,/data-card="combo"/);assert.match(html,/data-card="bbq"/);assert.match(html,/data-card="pizza"/);
+ for(const v of ['comboFront','comboQrData','https://ekodi.kr/pizzamaru','비비큐 QR','피자마루 QR'])assert.ok(source.includes(v),v);
+});
+
+test('studio is organised as five tabs: card, vendor, print type, info review, proof',()=>{
+ for(const t of ['design','vendor','type','info','proof']){assert.match(html,new RegExp('id="t-'+t+'"'));assert.match(html,new RegExp('id="tab-'+t+'"'));}
+ for(const l of ['명함 선택','인쇄 업체','인쇄 종류','정보 검토','시안'])assert.ok(html.includes(l),l);
+ assert.match(html,/role="tablist"/);assert.match(source,/function showTab\(/);
+});
