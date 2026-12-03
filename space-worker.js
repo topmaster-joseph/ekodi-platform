@@ -17,6 +17,7 @@ import { isOrganizationWorkspaceSlug, renderOrganizationPublicPage, organization
 import { renderBnslovePublicPage, bnslovePublicCss } from './bnslove-public-page.js';
 import { isMnuBizWorkspaceSlug, renderMnuBizPublicPage, mnubizPublicCss } from './mnubiz-public-page.js';
 import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheon-page.js';
+import { isMnuBizMembersPath, renderMnuBizMembersPage, isMnuBizNetworkAlias, mnubizNetworkRedirect } from './mnubiz-members-page.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { routeVolunteer } from './volunteer-module.js';
 
@@ -704,7 +705,11 @@ export default{
     if(['GET','HEAD'].includes(request.method)&&isMnuBizSuncheonPath(url.pathname)){
       return injectEkodiShell(withHeaders(env,renderMnuBizSuncheonPage(url.pathname),'mnubiz-suncheon-page'),'community','public',{existingHeader:true});
     }
-    if(['GET','HEAD'].includes(request.method)&&['/mnubiz/seminars/suncheon-2026/style.css','/mnubiz/seminars/suncheon-2026/client.js'].includes(url.pathname)){
+    if(['GET','HEAD'].includes(request.method)&&isMnuBizNetworkAlias(url.pathname))return withHeaders(env,mnubizNetworkRedirect(),'mnubiz-network-alias');
+    if(['GET','HEAD'].includes(request.method)&&isMnuBizMembersPath(url.pathname)){
+      return injectEkodiShell(withHeaders(env,renderMnuBizMembersPage(),'mnubiz-members-page'),'community','public',{existingHeader:true});
+    }
+    if(['GET','HEAD'].includes(request.method)&&['/mnubiz/seminars/suncheon-2026/style.css','/mnubiz/seminars/suncheon-2026/client.js','/mnubiz/members/client.js'].includes(url.pathname)){
       if(!env?.ASSETS?.fetch)return new Response('Asset service unavailable',{status:503,headers:{'cache-control':'no-store'}});
       const asset=await env.ASSETS.fetch(request);
       const out=withHeaders(env,asset,'mnubiz-suncheon-asset');
