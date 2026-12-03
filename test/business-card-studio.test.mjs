@@ -74,3 +74,8 @@ test('studio is organised as five tabs: card, vendor, print type, info review, p
  for(const l of ['명함 선택','인쇄 업체','인쇄 종류','정보 검토','시안'])assert.ok(html.includes(l),l);
  assert.match(html,/role="tablist"/);assert.match(source,/function showTab\(/);
 });
+
+test('EKODI Church evangelism card: church front, gospel message back',()=>{
+ assert.match(html,/data-card="church"/);
+ for(const v of ['churchFront','gospelBack','https://ekodi.kr/ekodichurch/','요한복음 3:16 (개역한글)','주일예배 · 매주 일요일 오전 11시','백련동1길 17-4'])assert.ok(source.includes(v),v);
+});
