@@ -1,10 +1,8 @@
 name: Inspect Guro Live via EKODI Native Browser
 
-# Read-only production observation; not a release gate or permission grant.
+# Read-only production acceptance: HTTP 200 or the generic workspace is not sufficient.
+# Run separately from pre-release source validation; does not grant deployment permission.
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/verify-guro-live-native-browser.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,4 +16,5 @@ jobs:
       surface_paths: /guro,/guro/
       surface_registry: config/guro-public-browser-surfaces.json
       device_profile: mobile-portrait
-      verification_lane: guro-public-observation
+      verification_lane: guro-public-acceptance
+      expected_visible_selector: '#t-sign'
