@@ -421,6 +421,7 @@ export const CABINET_CSS=`.cb-wrap{max-width:1080px;margin:0 auto;padding:18px 1
 .cb-live{background:#d92d20;color:#fff;font-size:.72rem;padding:.05rem .4rem;border-radius:4px;letter-spacing:.04em}
 .cb-vpick{display:flex;gap:.5rem;align-items:center;margin-top:.5rem;font-size:.85rem;color:#5b6573}
 .cb-vpick select{flex:1;min-width:0}
+.cb-vpick[hidden],.cb-panel[hidden],.cb-item[hidden],.cb-ygroup[hidden]{display:none}
 .cb-tabs{display:flex;gap:.25rem;border-bottom:2px solid #e3e8ee;margin:0 0 .7rem;overflow-x:auto}
 .cb-tabs button{border:0;background:none;padding:.6rem .8rem;font:inherit;font-weight:600;color:#5b6573;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
 .cb-tabs button b{font-weight:600;font-size:.78rem;background:#eef1f4;border-radius:999px;padding:0 .4rem;margin-left:.15rem}
