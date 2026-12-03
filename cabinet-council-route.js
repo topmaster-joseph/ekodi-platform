@@ -161,17 +161,60 @@ async function cachePut(key,value,ttl,ctx){
   const p=c.put(key,res).catch(()=>{});
   if(ctx?.waitUntil)ctx.waitUntil(p);else await p;
 }
-const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v3';
-const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v3';
+const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v4';
+const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v4';
+const LEGACY_STALE_KEYS=['https://ekodi.kr/__cache/cabinet/list-stale/v3','https://ekodi.kr/__cache/cabinet/list-stale/v2','https://ekodi.kr/__cache/cabinet/list-stale/v1'];
 const itemKey=id=>`https://ekodi.kr/__cache/cabinet/item/v1/${id}`;
+
+// 정책브리핑 '검색결과 목록'은 최신 회차를 늦게 싣는다(2026-12-04 확인: 제50회 원문은 있으나 목록은 제49회부터).
+// 회차 원문의 이전·다음 글 링크를 따라 목록보다 새 회차를 찾는다(최대 hops회, 같은 원문 번호대만).
+export async function discoverNewerRounds(items,{fetcher=fetchText,hops=4}={}){
+  const real=items.filter(x=>x.detail!==false&&x.kind==='briefing'&&/^\d+$/.test(x.id));
+  if(!real.length)return [];
+  let current=real.reduce((a,b)=>Number(b.id)>Number(a.id)?b:a);
+  const known=new Set(items.map(x=>x.id));const found=[];
+  for(let hop=0;hop<hops;hop++){
+    let html;try{html=await fetcher(`${SOURCE_ORIGIN}/briefing/stateCouncilView.do?newsId=${current.id}`)}catch{break}
+    if(found.length&&found[found.length-1].id===current.id){
+      const meta=parseCabinetItem(html);
+      if(meta.date){current.date=meta.date;current.year=Number(meta.date.slice(0,4))}
+    }
+    const base=Number(current.id);
+    const next=parseCabinetList(html)
+      .filter(x=>x.kind==='briefing'&&x.detail!==false&&/^\d+$/.test(x.id)&&!known.has(x.id)&&Number(x.id)>base&&Number(x.id)-base<200000&&/stateCouncilView/.test(x.url))
+      .sort((a,b)=>Number(a.id)-Number(b.id))[0];
+    if(!next)break;
+    next.date='';next.year=null;next.discovered=true;
+    known.add(next.id);found.push(next);current=next;
+  }
+  // 마지막으로 찾은 회차의 날짜 확인(목록에는 날짜가 없으므로 원문에서 읽는다)
+  const last=found[found.length-1];
+  if(last&&!last.date){try{const meta=parseCabinetItem(await fetcher(`${SOURCE_ORIGIN}/briefing/stateCouncilView.do?newsId=${last.id}`));if(meta.date){last.date=meta.date;last.year=Number(meta.date.slice(0,4))}}catch{}}
+  return found.filter(x=>x.date);
+}
 
 export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
   // '지금 확인'도 30초 안에 다시 누르면 캐시본을 준다(원출처 과호출 방지).
   const hit=await cacheGet(LIST_KEY);
   if(hit?.items?.length&&(!force||Date.now()-Date.parse(hit.fetchedAt||0)<30000))return {...hit,cache:'hit'};
-  const pages=await Promise.allSettled(Array.from({length:LIST_PAGES},(_,i)=>fetcher(`${CABINET_SOURCE_LIST}?pageIndex=${i+1}`)));
+  // 원출처 과부하·차단을 피하려고 1쪽을 먼저(실패 시 1회 재시도) 읽고, 나머지는 2개씩 나눠 읽는다.
+  const readPage=async n=>{try{return {status:'fulfilled',value:await fetcher(`${CABINET_SOURCE_LIST}?pageIndex=${n}`)}}catch(e){return {status:'rejected',reason:e}}};
+  const pages=[];
+  let first=await readPage(1);
+  if(first.status==='rejected'){await new Promise(r=>setTimeout(r,400));first=await readPage(1)}
+  pages.push(first);
+  if(first.status==='fulfilled'){
+    for(let n=2;n<=LIST_PAGES;n+=2){
+      const batch=await Promise.all([readPage(n),...(n+1<=LIST_PAGES?[readPage(n+1)]:[])]);
+      pages.push(...batch);
+      if(batch.every(p=>p.status==='fulfilled'&&!parseCabinetList(p.value).some(x=>x.detail!==false)))break; // 빈 쪽이면 끝
+    }
+  }
   const merged=new Map();let okPages=0;
   for(const p of pages){if(p.status!=='fulfilled')continue;const items=parseCabinetList(p.value);if(items.length)okPages++;for(const it of items)if(!merged.has(it.id))merged.set(it.id,it)}
+  if(merged.size&&pages[0].status==='fulfilled'){
+    try{for(const it of await discoverNewerRounds([...merged.values()],{fetcher}))merged.set(it.id,it)}catch{}
+  }
   const realRounds=new Set([...merged.values()].filter(x=>x.detail!==false&&x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
   for(const [k,x] of merged)if(x.detail===false&&realRounds.has(`${x.round}${x.extraordinary?'t':''}`))merged.delete(k);
   if(merged.size&&pages[0].status==='fulfilled'){
@@ -181,7 +224,8 @@ export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
     await cachePut(LIST_STALE_KEY,body,7*24*3600,ctx);
     return {...body,cache:'miss'};
   }
-  const stale=lastGoodList||await cacheGet(LIST_STALE_KEY);
+  let stale=lastGoodList||await cacheGet(LIST_STALE_KEY);
+  for(const key of LEGACY_STALE_KEYS){if(stale?.items?.length)break;stale=await cacheGet(key)}
   const reason=pages[0].status==='rejected'?String(pages[0].reason?.message||pages[0].reason||'source_unreachable'):'source_parse_empty';
   if(stale?.items?.length)return {...stale,ok:true,stale:true,staleReason:reason,cache:'stale'};
   return {ok:false,error:reason,source:CABINET_SOURCE_LIST,items:[]};
@@ -337,6 +381,7 @@ $('cbQuery').addEventListener('input',()=>{if(items.length)render(items,new Set(
 $('cbRefresh').addEventListener('click',()=>poll(true));
 poll(false);
 setInterval(()=>{if(document.visibilityState==='visible')poll(false)},POLL_MS);
+if(!document.querySelector('.cb-item'))setTimeout(()=>poll(false),8000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll(false)});
 })();`;
 
