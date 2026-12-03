@@ -14,7 +14,7 @@
 
 ```
 task 브랜치 PR (ai/<agent>/<slug>, Draft 아님)
-  └─ recover-release-provenance.yml  (pull_request_target)
+  └─ recover-release-provenance.yml  (workflow_run: EKODI AI Orchestration Gate 완료 시, 또는 workflow_dispatch pr_number)
        ├─ D1 ekodi_orchestrator_tasks 에 task 생성: orch_recovery_<sha 앞 32자>
        ├─ https://ekodi.kr/api/orchestrator/release-receipt 에서 receipt 확인 (authorized=true)
        ├─ 정확히 같은 SHA로 브랜치 생성: ai/<agent>/orch_recovery_<sha32>
@@ -46,8 +46,9 @@ task 브랜치 PR (ai/<agent>/<slug>, Draft 아님)
 1. 브랜치 이름은 `ai/<agent>/<task-slug>` 형식입니다. 정규식: `config/ai-change-orchestration-policy.json`의 `sourceControl.branchNaming.requiredPattern`.
    이 형식이 아니면 `EKODI AI Orchestration Gate`(AI-BRANCH-001)와 `staging`(AI-ORCHESTRATE-001)이 실패합니다.
 2. PR은 같은 저장소 브랜치에서 `main`으로 엽니다. 포크 PR은 자동 발급이 금지됩니다.
-3. **Draft로 두면 발급이 시작되지 않습니다.** `recover-release-provenance.yml`은 `draft == false`일 때만 실행됩니다.
-   검증 중에는 Draft로 열어도 되지만, 배포할 때는 Ready for review로 바꿉니다(그 이벤트가 발급을 시작합니다).
+3. **Draft로 두면 발급이 시작되지 않습니다.** `recover-release-provenance.yml`은 PR이 `draft==false`일 때만 발급합니다.
+   2026-12-02부터 GitHub가 공개 저장소의 `pull_request_target`을 기본 차단하므로, 발급은 Orchestration Gate의 `workflow_run` 완료 이벤트(기본 브랜치 런타임)로 시작합니다.
+   검증 중에는 Draft로 열어도 되지만, 배포할 때는 Ready for review로 바꾼 뒤 새 커밋을 올리거나 `recover-release-provenance.yml`을 `pr_number`로 실행합니다.
 4. task PR은 직접 머지하지 않습니다. 내용이 먼저 main에 들어가면 recovery PR이 빈 PR이 되어 출처 체인을 복구할 수 없습니다.
 5. 배포 확인: recovery PR이 머지되고 해당 배포 레인(예: Deploy EKODI Operating Space)이 `workflow_dispatch`로 성공했는지,
    그리고 운영 URL이 매니페스트 기대값대로 응답하는지 확인한 뒤에만 "배포 완료"라고 보고합니다.

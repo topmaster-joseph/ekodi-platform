@@ -433,6 +433,14 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261103004500_tenant_ai_tool_selection.sql'||
   file==='.github/workflows/deploy-tenant-site-service-schema.yml'
 );
+// MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
+const mnubizAlumniSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261203100000_mnubiz_alumni_members.sql'||
+  file==='supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql'||
+  file==='scripts/deploy-mnubiz-alumni-members-schema.sh'||
+  file==='.github/workflows/deploy-mnubiz-alumni-members-schema.yml'||
+  file.startsWith('scripts/sql/mnubiz-alumni-members-')
+);
 const humanAuthorSchemaTouched=requiresHumanAuthorSchemaRelease(changedFiles);
 const creatorAuthorTouched=requiresCreatorAuthorRelease(changedFiles);
 // Publishing static pages (ekodi.kr/publishing) are served by the Publishing Worker's assets.
@@ -777,6 +785,19 @@ async function dispatchPostMergeDeploys(){
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',
       workflow:'deploy-tenant-site-service-schema.yml',pr:pr.number,mergeSha,taskId,branch,
       authority:'ekodi-orchestrator'}));
+  }
+  if(mnubizAlumniSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('mnubiz-alumni-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('mnubiz-alumni-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('mnubiz-alumni-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-mnubiz-alumni-members-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('mnubiz-alumni-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-mnubiz-alumni-members-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(humanAuthorSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
@@ -1219,6 +1240,20 @@ for(let cycle=0;cycle<180;cycle++){
     await dispatchPostMergeDeploys();
     console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:merged.data.sha,taskId,branch,authority:'ekodi-orchestrator'}));
     process.exit(0);
+  }
+  // MERGE-5XX-RECONCILE-20261203: GitHub can answer 5xx after the merge actually landed
+  // (#10822: HTTP 502, merged). Re-read the PR; when it merged at our exact head, run the
+  // post-merge lanes instead of failing, or the guarded lanes are silently skipped.
+  if(merged.r.status>=500){
+    await sleep(3000);
+    const after=(await api('/pulls/'+pr.number)).data;
+    if(after?.merged===true&&String(after?.head?.sha||'')===headSha){
+      console.log(JSON.stringify({ok:true,action:'merge-5xx-but-merged',status:merged.r.status,pr:pr.number,mergeSha:after.merge_commit_sha}));
+      await dispatchPostMergeDeploys();
+      console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:after.merge_commit_sha,taskId,branch,authority:'ekodi-orchestrator'}));
+      process.exit(0);
+    }
+    await sleep(2000);continue;
   }
   if([405,409,422].includes(merged.r.status)){await sleep(1000);continue}
   fail('merge failed '+merged.r.status+' '+JSON.stringify(merged.data).slice(0,500));

@@ -1,0 +1,139 @@
+name: EKODI Authenticated Browser Check
+
+# EKODI-AUTH-BROWSER-001 (owner instruction 2026-12-03): prove logged-in member views in
+# production without anyone's local machine. Design:
+#  * a dedicated system verifier account (browser-verifier@ekodi.kr), never a real person;
+#  * a one-time magic-link token minted inside this job and masked, never in the task file;
+#  * the verifier holds the least privilege needed (alumni: 준회원 system row, hidden from lists);
+#  * page text and screenshots are never recorded; no artifacts are uploaded (public repo logs);
+#  * the browser revokes the verifier's sessions (global logout) before finishing.
+# EKODI-AUTH-BROWSER-AUTO-001 (2026-12-03): also runs automatically, desktop + mobile,
+# after a successful main deploy of the Operating Space or the alumni member schema.
+on:
+  workflow_run:
+    workflows: ["Deploy EKODI Operating Space", "Deploy EKODI MNU Alumni Members Schema"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      surface_path:
+        description: Allowlisted member surface
+        required: true
+        type: choice
+        options: ['/mnubiz/members']
+      device_profile:
+        required: true
+        type: choice
+        default: desktop
+        options: [desktop, mobile-portrait, tablet, compact-mobile, mobile-landscape]
+      verification_lane:
+        required: false
+        type: string
+        default: manual
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-authenticated-browser-check-${{ inputs.verification_lane || 'post-deploy' }}-${{ inputs.device_profile || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: >
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event != 'pull_request'))
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.device_profile) || '["desktop","mobile-portrait"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: production
+    env:
+      PROJECT_REF: renzehysxirjilvdxacv
+      SUPABASE_URL: https://renzehysxirjilvdxacv.supabase.co
+      VERIFIER_EMAIL: browser-verifier@ekodi.kr
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install isolated Chromium harness
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: Prepare verifier and mint one-time login
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          mgmt="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          test -n "$mgmt" || { echo 'Protected Supabase credential unavailable'; exit 1; }
+          echo "::add-mask::$mgmt"
+          keys="$(curl -sS --fail --max-time 30 "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" -H "Authorization: Bearer $mgmt")"
+          service="$(echo "$keys" | jq -r '[.[]|select(.type=="secret" or .name=="service_role")|.api_key][0] // empty')"
+          test -n "$service" || { echo 'Service key unavailable'; exit 1; }
+          echo "::add-mask::$service"
+          auth=(-H "apikey: $service" -H "Authorization: Bearer $service" -H 'content-type: application/json')
+          # Idempotent: 422 means the verifier already exists.
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "$SUPABASE_URL/auth/v1/admin/users" "${auth[@]}" \
+            --data "$(jq -nc --arg e "$VERIFIER_EMAIL" '{email:$e,email_confirm:true,user_metadata:{ekodi_system:"authenticated-browser-verifier"}}')")"
+          case "$code" in 200|201|422) ;; *) echo "verifier provisioning failed HTTP $code"; exit 1;; esac
+          # Least-privilege roster row: hidden system 준회원 (sees only itself).
+          sql="insert into public.mnubiz_alumni_members(name,email,is_system,grade) select '에코디 점검계정','$VERIFIER_EMAIL',true,'associate' where not exists(select 1 from public.mnubiz_alumni_members where lower(email)='$VERIFIER_EMAIL');"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $mgmt" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")"
+          test "$code" = 201 || { echo "verifier roster row failed HTTP $code"; exit 1; }
+          link="$(curl -sS --fail --max-time 30 -X POST "$SUPABASE_URL/auth/v1/admin/generate_link" "${auth[@]}" \
+            --data "$(jq -nc --arg e "$VERIFIER_EMAIL" '{type:"magiclink",email:$e}')")"
+          hash="$(echo "$link" | jq -r '.hashed_token // .properties.hashed_token // empty')"
+          [[ "$hash" =~ ^[a-fA-F0-9]{20,128}$ ]] || { echo 'one-time login was not issued'; exit 1; }
+          echo "::add-mask::$hash"
+          echo "EKODI_BROWSER_AUTH_HANDOFF_HASH=$hash" >> "$GITHUB_ENV"
+          echo 'Verifier ready; one-time login minted (masked).'
+      - name: Build authenticated task
+        env:
+          SURFACE: ${{ inputs.surface_path || '/mnubiz/members' }}
+          DEVICE: ${{ matrix.device }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          case "$SURFACE" in
+            /mnubiz/members)
+              # 준회원 verifier: own profile form must render; member directory must stay hidden.
+              actions='[{"type":"waitFor","selector":"#mb-profile","timeoutMs":15000},{"type":"waitFor","selector":"#mb-form input[name=show_company]","timeoutMs":5000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"assertHidden","selector":"#mb-admin"},{"type":"assertText","text":"준회원"},{"type":"snapshot"}]';;
+            *) echo 'surface not allowlisted'; exit 1;;
+          esac
+          jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \
+            '{taskId:$id,path:$p,deviceProfile:$d,allowMutation:false,authenticated:true,timeoutMs:90000,actions:$a}' > artifacts/auth-browser-task.json
+      - name: Run EKODI authenticated browser
+        env:
+          EKODI_BROWSER_TASK_FILE: artifacts/auth-browser-task.json
+          EKODI_BROWSER_ARTIFACT_DIR: artifacts/auth-browser
+        run: node scripts/ekodi-background-browser-worker.mjs
+      - name: Validate redacted evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          result="$(find artifacts/auth-browser -name result.json -print -quit)"
+          test -n "$result"
+          jq -e '.ok == true and .authenticated == true and .canonicalOrigin == "https://ekodi.kr" and (.screenshots|length) == 0' "$result" >/dev/null
+          jq -e '[.results[] | select(.type=="snapshot") | select(.bodyText != "[authenticated-redacted]")] | length == 0' "$result" >/dev/null
+          jq -e '[.results[] | select(.type=="snapshot" and .horizontalOverflow == true)] | length == 0' "$result" >/dev/null
+          ! grep -Eq '[0-9a-f]{40,}|010-?[0-9]{3,4}-?[0-9]{4}' "$result"
+          jq -c '{ok,authenticated,finalUrl,deviceProfile,steps:[.results[]|{type,selector,visible,passed,matched,horizontalOverflow,status}],pageErrors:(.pageErrors|length),httpErrors:(.httpErrorResponses|length),blockedMutations:(.blockedMutations|length)}' "$result"
+          {
+            echo '### EKODI Authenticated Browser Check'
+            echo "- surface: ${{ inputs.surface_path || '/mnubiz/members' }} (${{ matrix.device }}, trigger: ${{ github.event_name }})"
+            echo "- result: $(jq -r '.ok' "$result"), page errors: $(jq '.pageErrors|length' "$result"), HTTP errors: $(jq '.httpErrorResponses|length' "$result")"
+            echo '- evidence: page text and screenshots are not recorded (member data protection)'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Discard local evidence
+        if: always()
+        run: rm -rf artifacts
