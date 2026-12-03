@@ -57,3 +57,33 @@ test('an essay submitted mid-run (09:46) is published by the next morning run th
   const next = await essayTick(db, async () => null, { now: Date.parse('2026-11-24T00:40:50Z') });
   assert.deepEqual(next.published, [submitted]);
 });
+
+test('label-only lines (**제목**, **한 문장 요약**, ---) never become the title; stored rows are repaired (11/30 「제목」)', async () => {
+  const { parseEssay, repairLabelTitles } = await import('../publishing-journal-essays.js');
+  const para = 'AI가 제공하는 분석과 자동화는 일의 속도를 높이지만 해석과 책임은 사람의 몫입니다. '.repeat(30);
+  const raw = `**제목**\nAI와 함께 살아가는 일상: 사람의 판단과 책임을 지키는 방법\n**한 문장 요약**\nAI는 효율을 높이지만 판단과 책임은 사람이 진다.\n---\n## 1. AI는 도구, 사람은 주인\n${para}`;
+  const parsed = parseEssay(raw, nextTopic(1));
+  assert.equal(parsed.title, 'AI와 함께 살아가는 일상: 사람의 판단과 책임을 지키는 방법');
+  assert.equal(parsed.summary, 'AI는 효율을 높이지만 판단과 책임은 사람이 진다.');
+  assert.doesNotMatch(parsed.body, /한 문장 요약|^---/m);
+
+  const db = createD1(new DatabaseSync(':memory:'));
+  await essayTick(db, async () => null, { now: Date.parse('2026-11-01T00:00:00Z') });
+  await db.prepare(`INSERT INTO publishing_journal_essays (id,slug,topic_key,category,title,summary,body,status,created_at,publish_at,published_at)
+    VALUES ('x','ekodian-20261130-ai-work','ai-work','ai','제목','AI와 함께 살아가는 일상: 사람의 판단과 책임을 지키는 방법',?, 'published','2026-11-30T00:40:00Z','2026-12-01T00:40:00Z','2026-12-01T00:40:42Z')`)
+    .bind(`**한 문장 요약**\nAI는 효율을 높이지만 판단과 책임은 사람이 진다.\n---\n## 1. AI는 도구, 사람은 주인\n${para}`).run();
+  assert.deepEqual(await repairLabelTitles(db), ['ekodian-20261130-ai-work']);
+  const row = await db.prepare("SELECT title, summary, body, status FROM publishing_journal_essays WHERE id='x'").first();
+  assert.equal(row.title, 'AI와 함께 살아가는 일상: 사람의 판단과 책임을 지키는 방법');
+  assert.equal(row.summary, 'AI는 효율을 높이지만 판단과 책임은 사람이 진다.');
+  assert.equal(row.status, 'published');
+  assert.match(row.body, /^## 1\./);
+  assert.deepEqual(await repairLabelTitles(db), [], 'idempotent');
+});
+
+test('hanja fixes restore the space after a particle (11/29 "방법을소개하는")', async () => {
+  const { toJournalPost } = await import('../journal-books.js');
+  const post = toJournalPost({ slug: 's', title: 't', summary: '기술을 활용하는 방법을介绍하는 책', body: '자기介绍와 方法을 다룹니다. 둘째 문장. 셋째 문장.', published_at: '2026-11-29T00:00:00Z' }, {});
+  assert.equal(post.excerpt, '기술을 활용하는 방법을 소개하는 책');
+  assert.match(JSON.stringify(post), /자기소개와 방법을/);
+});
