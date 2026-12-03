@@ -144,7 +144,9 @@ const err=validated();add(err?'bad':'ok',err||'필수 정보·계좌·전자우�
 const qrs=[c.url].concat(backQrUrl()?[backQrUrl()]:[]);add(qrData&&(!backQrUrl()||missionQrData)?'ok':'warn','QR '+qrs.length+'개 생성 — 인쇄 전 휴대폰으로 스캔 확인: '+qrs.map(u=>u.replace(/^https?:\/\//,'')).join(', '));
 add($('finish').value.includes('무광')?'info':'info','후가공 '+$('finish').value+' — 업체 옵션에서 같은 항목 선택');
 add('info','예상 가격 '+v.price+' · '+v.lead+' (최종 금액은 업체에서 확정)');
-$('liveReview').innerHTML=items.join('');$('vendorMeta').textContent=v.tags.join(' · ')+' · 출처: '+v.source;
+$('liveReview').innerHTML=items.join('');
+$('vendorInfo').innerHTML='<dl><dt>업체</dt><dd>'+enc(v.name)+'</dd><dt>종류</dt><dd>'+enc(v.product)+'</dd><dt>가격</dt><dd>'+enc(v.price)+' (공개 페이지 기준)</dd><dt>최소 수량</dt><dd>'+v.minQty.toLocaleString('ko-KR')+'매</dd><dt>출고</dt><dd>'+enc(v.lead)+'</dd><dt>인쇄 방식</dt><dd>'+enc(v.method)+'</dd><dt>특징</dt><dd>'+enc(v.tags.join(' · '))+'</dd></dl><p style="margin:10px 0 0"><a href="'+enc(v.url)+'" target="_blank" rel="noopener noreferrer">'+enc(v.name)+' 상품 페이지 보기 ↗</a></p>';
+$('tabSummary').textContent='선택: '+(STORE[active].kind==='store'?STORE[active].title:STORE[active].title+' · '+STORE[active].name)+' · '+v.name+' · '+(Number($('quantity').value)||0).toLocaleString('ko-KR')+'매 · '+$('finish').value;$('vendorMeta').textContent=v.tags.join(' · ')+' · 출처: '+v.source;
 $('vendor').href=v.url;$('vendorLabel').textContent=v.name+' 주문 페이지 열기';}
 function updateActions(){const good=$('approve').checked&&!validated()&&Number($('quantity').value)>=vendor().minQty&&!!qrData&&qrSource===STORE[active].url&&(!backQrUrl()||(!!missionQrData&&missionQrSource===backQrUrl()))&&(!STORE[active].combo||(!!comboQrData&&comboQrSource===STORE[active].url2));
 $('download').disabled=!good;$('request').disabled=!good;
@@ -201,5 +203,9 @@ $('printVendor').addEventListener('change',()=>{vendorId=$('printVendor').value;
 $('guides').addEventListener('change',()=>{$('frontPreview').innerHTML=makeArt('front',true);$('backPreview').innerHTML=makeArt('back',true);});
 $('download').addEventListener('click',download);$('request').addEventListener('click',request);
 $('vendor').addEventListener('click',e=>{if($('vendor').getAttribute('aria-disabled')==='true'){e.preventDefault();setStatus('먼저 양면과 QR 정보를 검토·승인해 주세요.',true);}});
-fillVendors();head();fields();render();
+const TABS=['design','vendor','type','info','proof'];
+function showTab(id,focus){if(!TABS.includes(id))id='design';TABS.forEach(t=>{const on=t===id;$('t-'+t).setAttribute('aria-selected',String(on));$('t-'+t).tabIndex=on?0:-1;$('tab-'+t).hidden=!on;});if(focus)$('t-'+id).focus();try{history.replaceState(null,'','#'+id);}catch(e){}if(window.innerWidth<1000)document.querySelector('.tabs').scrollIntoView({block:'start'});}
+document.querySelectorAll('.tabs [role=tab]').forEach(b=>{b.addEventListener('click',()=>showTab(b.dataset.tab));b.addEventListener('keydown',e=>{const i=TABS.indexOf(b.dataset.tab);if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();showTab(TABS[(i+(e.key==='ArrowRight'?1:TABS.length-1))%TABS.length],true);}});});
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.go)));
+fillVendors();head();fields();render();showTab((location.hash||'').slice(1)||'design');
 })();
