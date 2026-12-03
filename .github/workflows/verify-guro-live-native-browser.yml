@@ -16,5 +16,6 @@ jobs:
     with:
       surface_path: /guro/
       surface_paths: /guro,/guro/
+      surface_registry: config/guro-public-browser-surfaces.json
       device_profile: mobile-portrait
       verification_lane: guro-public-observation
