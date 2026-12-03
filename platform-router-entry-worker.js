@@ -42,6 +42,7 @@ import { tradeProductPublicRoute, tradeProductPublicPage } from './trade-product
 import { isEkodiBizRefundPolicyPath, ekodiBizRefundPolicyResponse } from './ekodibiz-refund-policy-page.js';
 import { ekodiBizHomepageRoute } from './ekodibiz-homepage-service-page.js';
 import { isPublicWorkspacePath } from './workspace-route-policy.js';
+import { routeGuroApex } from './guro-petition-apex-gateway.js';
 import { workspaceRouteFromPublicPath } from './workspace-route-policy.js';
 import { isInsurancePublicPath, routeInsurancePublic } from './insurance-public-route.js';
 import { marketingProjectionForPath, proxyCanonicalMarketing } from './marketing-canonical-projection.js';
@@ -613,6 +614,7 @@ async function routePlatform(request,env,ctx){
       }
     }
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isChurchMemberHomePath(url.pathname))return churchMemberHomePage(request);
+    if(host===PUBLIC_HOST){const guro=await routeGuroApex(request,env);if(guro)return guro;}
     if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))return routeEkodiMissionSpace(request,env);
     // BRAND-SHORT-PHASE1: pilot is a direct response, never a client redirect.
     // Legacy URLs own every asset, admin form and data write until per-service E2E.
