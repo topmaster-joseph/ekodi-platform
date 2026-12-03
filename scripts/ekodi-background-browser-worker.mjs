@@ -32,6 +32,24 @@ const PROFILE = Object.freeze({
   tablet: { width:768, height:1024, isMobile:false, hasTouch:true },
   desktop: { width:1440, height:900, isMobile:false, hasTouch:false },
 });
+// EKODI-AUTH-BROWSER-001 (2026-12-03): opt-in authenticated verification for member pages.
+// The one-time login token comes only from the job environment (never the task file),
+// only a dedicated system verifier account is used, page text and screenshots are never
+// recorded, and only the Supabase auth calls plus an explicit read RPC allowlist may POST.
+const AUTH_SUPABASE_ORIGIN='https://renzehysxirjilvdxacv.supabase.co';
+export const AUTH_READ_RPCS=Object.freeze(['mnubiz_alumni_me','mnubiz_alumni_directory']);
+export function isAllowedAuthenticatedPost(rawUrl){
+  let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;
+  if(['/auth/v1/verify','/auth/v1/token','/auth/v1/logout'].includes(u.pathname)) return true;
+  const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
+  return Boolean(m&&AUTH_READ_RPCS.includes(m[1]));
+}
+function authHandoffHash(){
+  const v=String(process.env.EKODI_BROWSER_AUTH_HANDOFF_HASH||'').trim();
+  if(!/^[a-f0-9]{20,128}$/i.test(v)) fail('BROWSER_AUTH_HANDOFF_MISSING','Authenticated task requires a one-time handoff from the job environment');
+  return v;
+}
 const ACTIONS = new Set(['goto','click','fill','press','waitFor','assertText','assertHidden','assertDisabled','snapshot','screenshot']);
 const SAFE_KEYS = new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Space']);
 
@@ -219,6 +237,7 @@ export function normalizeTask(raw={}){
     path:safePath(raw.path||'/'),
     deviceProfile,
     allowMutation:raw.allowMutation===true,
+    authenticated:raw.authenticated===true,
     actions:normalized,
     timeoutMs:Math.min(Math.max(Number(raw.timeoutMs)||60000,5000),120000),
   };
@@ -308,8 +327,11 @@ export async function runTask(rawTask, options={}){
     }
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
-      blockedMutations.push({method,url:clean(req.url(),500)});
-      return route.abort('blockedbyclient');
+      // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
+      if(!(task.authenticated && method==='POST' && isAllowedAuthenticatedPost(req.url()))){
+        blockedMutations.push({method,url:clean(req.url(),500)});
+        return route.abort('blockedbyclient');
+      }
     }
     if(STAGING_ACCESS && new URL(req.url()).origin===ORIGIN)
       return route.continue({headers:{...req.headers(),...STAGING_ACCESS}});
@@ -426,8 +448,9 @@ export async function runTask(rawTask, options={}){
     fail('BROWSER_NAVIGATION_THROTTLED','Navigation '+canonicalPath+' exhausted attempts');
   };
 
+  // Authenticated: the one-time token rides only in the first navigation's fragment; receipts drop fragments.
   try{
-    results.push({type:'initial-goto',...(await goto(task.path))});
+    results.push({type:'initial-goto',...(task.authenticated?{authenticated:true,...(await goto(task.path.split('#')[0]+'#ekodi_token='+authHandoffHash()+'&ekodi_type=magiclink'))}:await goto(task.path))});
     for(let i=0;i<task.actions.length;i++){
       if(quotaCircuit) fail('CF_QUOTA_CIRCUIT_OPEN','CF-QUOTA-001 circuit open during browser actions'+quotaDetails()+'; no further requests');
       if(Date.now()>=deadline) fail('BROWSER_TASK_TIMEOUT','Browser task timed out');
@@ -491,9 +514,11 @@ export async function runTask(rawTask, options={}){
             await page.waitForTimeout(250);
           }
         }
+        if(task.authenticated) snap.bodyText='[authenticated-redacted]';
         results.push({type:'snapshot',...snap,horizontalOverflow:snap.scrollWidth>snap.clientWidth+1}); continue;
       }
       if(action.type==='screenshot'){
+        if(task.authenticated) fail('BROWSER_AUTH_SCREENSHOT_FORBIDDEN','Authenticated checks never record screenshots');
         const filename=`${String(i+1).padStart(2,'0')}-${action.name.replace(/[^a-zA-Z0-9._-]/g,'_')}.png`;
         const target=path.join(taskDir,filename);
         await page.screenshot({path:target,fullPage:action.fullPage});
@@ -505,6 +530,16 @@ export async function runTask(rawTask, options={}){
 
     if(quotaCircuit) fail('CF_QUOTA_CIRCUIT_OPEN','CF-QUOTA-001 circuit open before success receipt'+quotaDetails()+'; no false PASS');
     if(blockedExternalNavigations.length) fail('BROWSER_REDIRECT_ORIGIN_FORBIDDEN','External top-level navigation blocked before request');
+    if(task.authenticated){
+      // Revoke the verifier's refresh tokens so nothing outlives this run.
+      await page.evaluate(async origin=>{
+        const key=Object.keys(localStorage).find(k=>/^sb-.*-auth-token$/.test(k));
+        const token=key?JSON.parse(localStorage.getItem(key)||'{}').access_token:'';
+        if(token) await fetch(origin+'/auth/v1/logout?scope=global',{method:'POST',headers:{authorization:'Bearer '+token,apikey:'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_'}}).catch(()=>{});
+        localStorage.clear();
+      },AUTH_SUPABASE_ORIGIN).catch(()=>{});
+      results.push({type:'auth-logout',attempted:true});
+    }
     const finalUrl=page.url();
     if(new URL(finalUrl).origin!==ORIGIN) fail('BROWSER_FINAL_ORIGIN_FORBIDDEN','Final browser origin is not canonical');
     const report={
@@ -527,6 +562,7 @@ export async function runTask(rawTask, options={}){
       clipboardShared:false,
       hostInputInjection:false,
       allowMutation:task.allowMutation,
+      authenticated:task.authenticated,
       blockedMutations,
       blockedExternalNavigationCount:blockedExternalNavigations.length,
       recoveredNavigations,
