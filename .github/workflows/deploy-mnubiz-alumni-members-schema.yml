@@ -93,3 +93,25 @@ jobs:
           bash scripts/deploy-mnubiz-alumni-members-schema.sh lxcxwbdwwojjkgybbqii
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
           bash scripts/deploy-mnubiz-alumni-members-schema.sh renzehysxirjilvdxacv
+
+  # EKODI-AUTH-BROWSER-AUTO-002: runs started by the release bot emit no workflow_run
+  # events, so the production lane dispatches the logged-in check itself (PC + mobile).
+  authenticated-check:
+    needs: production
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.production.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch EKODI authenticated browser check
+        run: |
+          set -euo pipefail
+          for device in desktop mobile-portrait; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ekodi-authenticated-browser-check.yml/dispatches" \
+              -f ref=main -f "inputs[surface_path]=/mnubiz/members" -f "inputs[device_profile]=$device" \
+              -f "inputs[verification_lane]=post-deploy-${GITHUB_RUN_ID}"
+          done
+          echo 'Authenticated checks dispatched (desktop, mobile-portrait).'
