@@ -1,6 +1,6 @@
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
-const FIELDS=['company','position','occupation','region','phone','email','degree','bio'];
+const FIELDS=['company','position','occupation','region','birth_date','address','phone','email','degree','bio'];
 const GRADE={regular:'정회원',associate:'준회원'};
 const ROLE={president:'회장',secretary:'총무'};
 const ERR={REGULAR_MEMBER_REQUIRED:'준회원은 본인 정보만 볼 수 있습니다.',OFFICER_REQUIRED:'회장·총무만 처리할 수 있습니다.',DUES_NOTE_REQUIRED:'회비 확인 내용을 적어 주세요.',MEMBER_NOT_LINKED:'회원 정보가 아직 연결되지 않았습니다.',PHONE_INVALID:'휴대폰 번호를 확인해 주세요 (010으로 시작하는 번호).',NAME_REQUIRED:'이름을 입력해 주세요.',ALREADY_LINKED:'이 이름·번호는 이미 다른 계정과 연결되어 있습니다. 총무에게 문의해 주세요.',EMAIL_IN_USE:'이 이메일은 이미 다른 회원으로 등록되어 있습니다. 총무에게 문의해 주세요.',VERIFIED_EMAIL_REQUIRED:'이메일 인증이 끝난 계정으로 로그인해 주세요.',ALREADY_REGISTERED:'이미 등록되어 있습니다.'};
@@ -18,13 +18,13 @@ async function handoff(){
 }
 function fillProfile(m){
  const f=$('mb-form');f.elements.name.value=m.name||'';
- for(const k of FIELDS){f.elements[k].value=m[k]||'';f.elements['show_'+k].checked=!!m['show_'+k]}
+ for(const k of FIELDS){f.elements[k].value=m[k]||'';f.elements['show_'+k].checked=k==='phone'||!!m['show_'+k]}
  $('mb-grade').textContent='회원 등급: '+(GRADE[m.grade]||m.grade)+(m.officer_role?' · '+ROLE[m.officer_role]:'')+(m.grade==='associate'?' (회비 납부 확인 후 정회원으로 변경됩니다)':'');
 }
 async function loadDirectory(){
  try{const d=await rpc('mnubiz_alumni_directory');
   $('mb-directory').hidden=false;
-  $('mb-dir-rows').innerHTML=(d.members||[]).map(m=>'<tr><td>'+esc(m.name)+(m.officer_role?' <small>'+ROLE[m.officer_role]+'</small>':'')+'</td>'+['company','position','occupation','region','phone','email'].map(k=>'<td>'+esc(d.scope==='officer'&&!m['show_'+k]?'':m[k]||'')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="7">등록된 회원이 없습니다.</td></tr>';
+  $('mb-dir-rows').innerHTML=(d.members||[]).map(m=>'<tr><td>'+esc(m.name)+(m.officer_role?' <small>'+ROLE[m.officer_role]+'</small>':'')+'</td>'+['company','position','occupation','region','birth_date','address','phone','email'].map(k=>'<td>'+esc(d.scope==='officer'&&!m['show_'+k]?'':m[k]||'')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="9">등록된 회원이 없습니다.</td></tr>';
   if(d.scope==='officer')renderAdmin(d.members||[]);
  }catch(e){if(message(e)!==ERR.REGULAR_MEMBER_REQUIRED)throw e;$('mb-directory').hidden=true}
 }
@@ -66,7 +66,7 @@ async function boot(){
   }
   if(state.me){$('mb-profile').hidden=false;fillProfile(state.me)}
   $('mb-form').onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget;const p={name:f.elements.name.value};
-   for(const k of FIELDS){if(k!=='email')p[k]=f.elements[k].value;p['show_'+k]=f.elements['show_'+k].checked}
+   for(const k of FIELDS){if(k!=='email')p[k]=f.elements[k].value;if(k!=='phone')p['show_'+k]=f.elements['show_'+k].checked}
    try{const r=await rpc('mnubiz_alumni_update_me',{p});state.me=r.member;fillProfile(r.member);status('내 정보와 공개 설정을 저장했습니다.');if(!$('mb-directory').hidden)await loadDirectory()}catch(e){status('저장하지 못했습니다: '+message(e))}};
   $('mb-add').onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget;
    try{await rpc('mnubiz_alumni_admin_upsert',{p:{name:f.elements.name.value,phone:f.elements.phone.value,email:f.elements.email.value}});f.reset();status('회원을 추가했습니다.');await loadDirectory()}catch(e){status('추가하지 못했습니다: '+message(e))}};

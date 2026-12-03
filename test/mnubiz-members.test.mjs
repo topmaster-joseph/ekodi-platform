@@ -99,3 +99,32 @@ test('self registration: login email only, name+phone match keeps grade, no take
   const lane=await read('scripts/deploy-mnubiz-alumni-members-schema.sh');
   assert.match(lane,/20261203203000_mnubiz_alumni_self_register\.sql/);
 });
+
+test('birth date and address are member-editable, private by default; name and phone are mandatory-public',async()=>{
+  const sql=await read('supabase/migrations/20261203213000_mnubiz_alumni_birth_address.sql');
+  assert.match(sql,/add column if not exists birth_date date/);
+  assert.match(sql,/add column if not exists show_birth_date boolean not null default false/);
+  assert.match(sql,/add column if not exists show_address boolean not null default false/);
+  assert.match(sql,/alter column show_phone set default true/);
+  const self=sql.slice(sql.indexOf('function public.mnubiz_alumni_update_me'),sql.indexOf('function public.mnubiz_alumni_directory'));
+  assert.match(self,/show_phone=true/);
+  assert.match(self,/where user_id=uid/);
+  assert.doesNotMatch(self,/(^|[\s,(])(grade|officer_role|email)=/m);
+  const dir=sql.slice(sql.indexOf('function public.mnubiz_alumni_directory'));
+  assert.match(dir,/'birth_date',case when m\.show_birth_date/);
+  assert.match(dir,/'address',case when m\.show_address then m\.address end/);
+  assert.match(dir,/'phone',m\.phone,/);
+  assert.match(dir,/where not m\.is_system/);
+  assert.doesNotMatch(sql,/drop (table|column)|truncate/i);
+  const html=await renderMnuBizMembersPage().text();
+  assert.match(html,/name="birth_date" type="date"/);
+  assert.match(html,/name="address"/);
+  assert.match(html,/name="show_birth_date"/);
+  assert.match(html,/name="show_address"/);
+  assert.match(html,/name="show_phone" checked disabled> 필수 공개/);
+  const js=await read('space/mnubiz/members/client.js');
+  assert.match(js,/'birth_date','address'/);
+  assert.match(js,/if\(k!=='phone'\)p\['show_'\+k\]/);
+  const deploy=await read('scripts/deploy-mnubiz-alumni-members-schema.sh');
+  assert.match(deploy,/20261203213000_mnubiz_alumni_birth_address\.sql/);
+});
