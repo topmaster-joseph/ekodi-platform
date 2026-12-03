@@ -1,8 +1,20 @@
 name: EKODI Release Provenance Auto Recovery
 
+# RELEASE-RECOVERY-TRIGGER-20261203: GitHub blocks pull_request_target by default in
+# public repositories from 2026-12-02 (every run here became startup_failure). Recovery
+# now starts when the EKODI AI Orchestration Gate finishes for a pull request, or by an
+# explicit dispatch. workflow_run always executes this file and the checked-out runtime
+# from the default branch, so the trust model is unchanged: PR code never runs here.
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, labeled]
+  workflow_run:
+    workflows: ["EKODI AI Orchestration Gate"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Same-repository task PR number to recover
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -13,16 +25,17 @@ permissions:
   statuses: read
 
 concurrency:
-  group: ekodi-release-provenance-recovery-${{ github.event.pull_request.number }}
+  group: ekodi-release-provenance-recovery-${{ github.event.workflow_run.head_branch || inputs.pr_number }}
   cancel-in-progress: false
 
 jobs:
   recover:
     if: >
-      github.event.pull_request.draft == false &&
-      startsWith(github.event.pull_request.head.ref, 'ai/') &&
-      !contains(github.event.pull_request.head.ref, '/orch_') &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       startsWith(github.event.workflow_run.head_branch, 'ai/') &&
+       !contains(github.event.workflow_run.head_branch, '/orch_'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     environment: production
@@ -42,10 +55,36 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+      - name: Resolve the exact same-repository task pull request
+        id: pr
+        env:
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          INPUT_PR: ${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_PR:-}" ]; then
+            [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo 'pr_number must be numeric'; exit 1; }
+            number="$INPUT_PR"
+          else
+            number="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${RUN_HEAD_BRANCH}&per_page=5" --jq '.[0].number // empty')"
+            test -n "$number" || { echo "action=noop-no-open-pr" >> "$GITHUB_OUTPUT"; echo 'No open PR for this branch; nothing to recover.'; exit 0; }
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$number" > "$RUNNER_TEMP/pr.json"
+          # Draft PRs never release; forks never release; orchestrator branches are not re-issued.
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.state=="open" and .draft==false and .head.repo.full_name==$repo and (.head.ref|startswith("ai/")) and ((.head.ref|contains("/orch_"))|not)' "$RUNNER_TEMP/pr.json" >/dev/null || { echo "action=noop-not-eligible" >> "$GITHUB_OUTPUT"; echo 'PR is draft, closed, forked or already orchestrated; nothing to recover.'; exit 0; }
+          if [ -n "${RUN_HEAD_SHA:-}" ] && [ "$(jq -r .head.sha "$RUNNER_TEMP/pr.json")" != "$RUN_HEAD_SHA" ]; then
+            echo "action=noop-stale-head" >> "$GITHUB_OUTPUT"; echo 'Gate result is for an older head; the newer head gets its own run.'; exit 0
+          fi
+          jq '{pull_request:., number:.number, sender:{login:.user.login}}' "$RUNNER_TEMP/pr.json" > "$RUNNER_TEMP/event.json"
+          echo "event_path=$RUNNER_TEMP/event.json" >> "$GITHUB_OUTPUT"
+          echo "action=recover" >> "$GITHUB_OUTPUT"
       - name: Recover exact-SHA approved release provenance
         id: recover
+        if: steps.pr.outputs.action == 'recover'
         env:
           GITHUB_EVENT_NAME: pull_request
+          EKODI_RECOVERY_EVENT_PATH: ${{ steps.pr.outputs.event_path }}
         run: node scripts/recover-release-provenance.mjs
       - name: Report recovery result
         if: always()
