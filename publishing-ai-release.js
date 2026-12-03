@@ -2,10 +2,10 @@ import { publishedEssays } from './publishing-journal-essays.js';
 // PUBLISHING-AI-RELEASE-001 — 최고관리자 '최종 검수 확인' 한 번으로 출판까지.
 // 확인 → (감수 완료 처리) → 출간본 정리 → EPUB → 서점 파일 보관(R2) → 자동 가격 → 출간 기록 → 첫 저널 글.
 // - 기존 서점 책은 건드리지 않는다. AI 협업 책은 출간 기록(D1)으로만 서점·저널에 합류한다.
-// - 'AI 협업 초안 · 저자 감수' 표기, 건강·금융 일반정보 안내는 출간본에 남긴다.
+// - AI 활용 고지(AI_NOTICE)와 건강·금융 일반정보 안내는 출간본·저널에 남긴다.
 // - 가격은 국내 전자책 시장 가격대(입문 4,900~9,900원, 2026)와 분량으로 자동 산정한다. 수동 변경은 출간 기록에서만.
 import { buildEpub, AI_NOTICE } from './publishing-ai-epub.js';
-import { sensitiveKinds } from './publishing-ai-quality.js';
+import { sensitiveKinds, fixForeignScript } from './publishing-ai-quality.js';
 
 export const RELEASE_POLICY = Object.freeze({
   catalogPrefix: 'BOOK-EKODI-AI-',
@@ -130,6 +130,33 @@ export function releaseToCatalogEntry(r) {
   };
 }
 
+// JOURNAL-CLEAN-20261203: 저널 글 정리 — 한자·일본어 섞임 제거, 예전 'AI 협업 초안 · 저자 감수' 문구 → 새 고지(AI_NOTICE) 한 번.
+const OLD_NOTICE = /AI\s*협업\s*초안\s*·?\s*저자\s*감수/;
+export function cleanJournalPost(post) {
+  const text = v => fixForeignScript(String(v ?? '')).replace(/[ \t]+\n/g, '\n').trim();
+  const dropOld = v => v.split(/\n/).map(line => line.split(/(?<=[.!?])\s+/).filter(sentence => !OLD_NOTICE.test(sentence)).join(' ').trim())
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const title = text(post.title).replace(OLD_NOTICE, '').trim();
+  const summary = dropOld(text(post.summary));
+  let body = dropOld(text(post.body));
+  if (!body.includes(AI_NOTICE)) body = `${body}\n\n${AI_NOTICE}`.trim();
+  return { ...post, title, summary, body };
+}
+
+/** 이미 올라간 저널 글을 정리해 저장한다(바뀐 글만, 한 번). */
+export async function journalCleanupTick(db) {
+  await ensureReleaseTables(db);
+  const rows = (await db.prepare('SELECT id, title, summary, body FROM publishing_book_journal').all()).results || [];
+  const fixed = [];
+  for (const r of rows) {
+    const c = cleanJournalPost(r);
+    if (c.title === r.title && c.summary === r.summary && c.body === r.body) continue;
+    await db.prepare('UPDATE publishing_book_journal SET title=?, summary=?, body=? WHERE id=?').bind(c.title, c.summary, c.body, r.id).run();
+    fixed.push(r.id);
+  }
+  return fixed;
+}
+
 export async function publicReleases(db) {
   await ensureReleaseTables(db);
   const rows = (await db.prepare("SELECT * FROM publishing_ai_releases WHERE status='on_sale' ORDER BY released_at DESC LIMIT 200").all()).results || [];
@@ -137,7 +164,7 @@ export async function publicReleases(db) {
   // JOURNAL-ESSAYS-20261113: 검토 기간을 지나 게재된 에코디언 에세이도 함께 내보낸다.
   let essays = [];
   try { essays = await publishedEssays(db); } catch { essays = []; }
-  return { ok: true, books: rows.map(releaseToCatalogEntry), journal: posts, essays };
+  return { ok: true, books: rows.map(releaseToCatalogEntry), journal: posts.map(cleanJournalPost), essays };
 }
 
 // ---- 출간 도서 저널 글(무료 AI, 주기적) ----------------------------------------------
@@ -160,16 +187,17 @@ export async function writeJournalPost(db, release, index, writeText) {
 책: 『${release.title}』${release.subtitle ? ' — ' + release.subtitle : ''} (저자 ${release.author}, 에코디서점 판매 중)
 글의 종류: ${label} — ${brief}. ${theme === 'chapter' || theme === 'quote' ? `다룰 장: ${focus}.` : ''}
 목차: ${toc.join(' / ')}
-규칙: 과장 광고 금지, 따뜻하고 분명한 문장, 사실이 아닌 수치·후기 지어내지 않기, 마지막 줄에 "AI 협업 초안 · 저자 감수 도서"를 밝히기.`;
+규칙: 과장 광고 금지, 따뜻하고 분명한 문장, 사실이 아닌 수치·후기 지어내지 않기, 한자·일본어·영어 낱말을 섞지 않고 한국어로만 쓰기, 마지막 줄에 "${AI_NOTICE}"를 밝히기.`;
   let text = null;
   try { text = typeof writeText === 'function' ? await writeText('너는 에코디저널의 편집자다. 한국어로만 쓴다.', prompt, 1400, 'journal') : null; } catch { text = null; }
   if (!text) {
-    text = `『${release.title}』 ${label}\n${release.abstract || release.title + '을 소개합니다.'}\n\n${release.abstract || ''}\n\n목차: ${toc.join(' · ')}\n\n에코디서점에서 만나실 수 있습니다. AI 협업 초안 · 저자 감수 도서입니다.`;
+    text = `『${release.title}』 ${label}\n${release.abstract || release.title + '을 소개합니다.'}\n\n${release.abstract || ''}\n\n목차: ${toc.join(' · ')}\n\n에코디서점에서 만나실 수 있습니다.\n\n${AI_NOTICE}`;
   }
   const lines = String(text).trim().split('\n');
-  const title = clean(lines[0].replace(/^#+\s*/, ''), 120) || `『${release.title}』 ${label}`;
-  const summary = clean(lines[1], 240);
-  const body = clean(lines.slice(2).join('\n'), 6000) || clean(text, 6000);
+  const tidy = cleanJournalPost({ title: lines[0].replace(/^#+\s*/, ''), summary: lines[1], body: lines.slice(2).join('\n') || text });
+  const title = clean(tidy.title, 120) || `『${release.title}』 ${label}`;
+  const summary = clean(tidy.summary, 240);
+  const body = String(tidy.body ?? '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, 6000); // 문단(줄바꿈)은 살린다
   const slug = `book-${release.catalog_id.toLowerCase()}-${index + 1}`;
   await db.prepare('INSERT OR IGNORE INTO publishing_book_journal (id,book_id,catalog_id,slug,title,summary,body,theme,published_at) VALUES (?,?,?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), release.book_id, release.catalog_id, slug, title, summary, body, theme, now()).run();
@@ -179,6 +207,7 @@ export async function writeJournalPost(db, release, index, writeText) {
 /** 예약 실행에서 호출: 출간 도서마다 7일에 한 편, 책당 8편까지. */
 export async function journalTick(db, writeText, max = 2) {
   await ensureReleaseTables(db);
+  try { await journalCleanupTick(db); } catch { /* 정리는 다음 실행에 다시 */ }
   const rows = (await db.prepare(`SELECT r.*, (SELECT COUNT(*) FROM publishing_book_journal j WHERE j.book_id=r.book_id) AS n,
       (SELECT MAX(published_at) FROM publishing_book_journal j WHERE j.book_id=r.book_id) AS last FROM publishing_ai_releases r WHERE r.status='on_sale'`).all()).results || [];
   const due = rows.filter(r => r.n < RELEASE_POLICY.journalMaxPerBook && (!r.last || Date.now() - Date.parse(r.last) >= RELEASE_POLICY.journalEveryDays * 864e5 - 36e5));

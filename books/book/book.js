@@ -54,6 +54,24 @@
     } else $('tocSource').textContent = '목차는 출간 확정 후 공개됩니다.';
     const ld = { '@context': 'https://schema.org', '@type': 'Book', name: book.title, author: { '@type': 'Person', name: book.author }, inLanguage: book.language || 'ko', bookFormat: 'https://schema.org/EBook', url: canonical, description: book.abstract || undefined, image: book.coverImage ? `https://ekodi.kr/books${book.coverImage.replace(/^\/books/, '')}` : undefined, isbn: book.identifiers?.isbnEbook || undefined, offers: saleReady(book) ? { '@type': 'Offer', price: String(book.listPrice.amount), priceCurrency: 'KRW', availability: 'https://schema.org/InStock', url: `https://ekodi.kr/books/buy/?book=${book.id}` } : undefined };
     const s = document.createElement('script'); s.type = 'application/ld+json'; s.textContent = JSON.stringify(ld); document.head.append(s);
+    // BOOKS-RECOMMEND-20261203: 함께 보면 좋은 책 — 판매 중인 다른 책 3권(같은 저자·같은 시리즈 먼저). 자동으로 갱신된다.
+    const pool = (catalog.books || []).filter(b => b.id !== book.id && b.directSale?.enabled && b.title);
+    const score = b => (b.author && b.author === book.author ? 2 : 0) + (b.series && b.series === book.series ? 1 : 0);
+    const picks = pool.map((b, i) => [score(b), -i, b]).sort((x, y) => y[0] - x[0] || y[1] - x[1]).slice(0, 3).map(x => x[2]);
+    if (picks.length) {
+      const band = el('section', 'content-band book-related'); const inner = el('div', 'shell');
+      inner.append(el('h2', '', '함께 보면 좋은 책'));
+      const list = el('ul', 'book-related-list');
+      for (const b of picks) {
+        const li = el('li', ''); const a = el('a', '', b.title); a.href = under(b.detailUrl && b.detailUrl.startsWith('/book/') ? b.detailUrl : `/book/?id=${encodeURIComponent(b.id)}`);
+        li.append(a);
+        const meta = [b.author, b.listPrice?.label].filter(Boolean).join(' · ');
+        if (meta) li.append(el('span', '', ` — ${meta}`));
+        list.append(li);
+      }
+      inner.append(list); band.append(inner);
+      $('tocBand').after(band);
+    }
     $('bookRoot').hidden = false;
   }
 

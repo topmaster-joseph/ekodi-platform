@@ -10,7 +10,7 @@ test('foreign script observed in the 2026-11-05 drafts is fixed or flagged', () 
   const out = fixForeignScript(sample);
   assert.equal(countForeign(out), 0);
   assert.match(out, /소개합니다/); assert.match(out, /일일 운동량/); assert.match(out, /수면 패턴/); assert.match(out, /주민들/);
-  assert.match(out, /더좋은 전략/); assert.match(out, /새로운 습관/); assert.doesNotMatch(out, /bestimm/);
+  assert.match(out, /더 좋은 전략/); assert.match(out, /특징을 소개합니다/, 'replaced word is spaced from its particle'); assert.match(out, /새로운 습관/); assert.doesNotMatch(out, /bestimm/);
   assert.equal(fixForeignScript(out), out, 'idempotent');
 });
 
