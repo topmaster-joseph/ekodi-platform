@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {siteErrorResponse,isSiteErrorResponse,replaceUnresolvedWorkspaceService} from '../site-error-page.js';
+import {siteErrorResponse,isSiteErrorResponse,isNeutralWorkspaceResponse,replaceUnresolvedWorkspaceService} from '../site-error-page.js';
 
 const request=(path='/unknown/service',init={})=>new Request('https://ekodi.kr'+path,init);
 const fallback=(route='space-workspace-service',status=200,type='text/html')=>new Response('unrelated operating spaces',{status,headers:{'content-type':type,'x-ekodi-route':route}});
@@ -50,7 +50,31 @@ test('unrecognized nested generic shell replaced, valid roots/routes preserved',
 test('gateway short-circuits before shell/discovery and attribution',()=>{
   const source=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
   assert.match(source,/const unresolved=replaceUnresolvedWorkspaceService\(request,routed\);\s*if\(unresolved\)return unresolved;/);
-  assert.match(source,/request\.method==='GET'&&!isSiteErrorResponse\(response\)\?decorateDiscoveryResponse/);
-  assert.match(source,/if\(isSiteErrorResponse\(response\)\)return finalize\(response\);\s*\/\/ Phase 8/);
-  assert.match(source,/if\(isSiteErrorResponse\(response\)\)return applyPlatformSecurityHeaders\(response,request\);/);
+  assert.match(source,/request\.method==='GET'&&!isSiteErrorResponse\(response\)&&!isNeutralWorkspaceResponse\(response\)\?decorateDiscoveryResponse/);
+  assert.match(source,/if\(isSiteErrorResponse\(response\)\|\|isNeutralWorkspaceResponse\(response\)\)return finalize\(response\);\s*\/\/ Phase 8/);
+  assert.match(source,/if\(isSiteErrorResponse\(response\)\|\|isNeutralWorkspaceResponse\(response\)\)return applyPlatformSecurityHeaders\(response,request\);/);
+});
+
+test('neutral root marker excludes unrelated shell and public footer, not ordinary pages',()=>{
+  const neutral=new Response('guide',{headers:{'content-type':'text/html','x-ekodi-route':'space-workspace','x-ekodi-space-route-mode':'member-resolution'}});
+  assert.equal(isNeutralWorkspaceResponse(neutral),true);
+  assert.equal(isNeutralWorkspaceResponse(fallback('space-workspace')),false);
+  assert.equal(isNeutralWorkspaceResponse(fallback('space-storefront')),false);
+  const router=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
+  assert.ok(router.indexOf('if(isNeutralWorkspaceResponse(routed))')<router.indexOf('if(isBbqcgChromePublicRoute(workspacePath'));
+  const worker=readFileSync(new URL('../space-worker.js',import.meta.url),'utf8');
+  assert.match(worker,/gated=route==='space-workspace'&&new URL\(request.url\).pathname!=='\/deployment-probe'/);
+  assert.match(worker,/'__SPACE_INTERNAL_CLASS__':gated\|\|profile.theme==='yogurt'\?'hidden':''/);
+});
+test('targeted membership resolution occurs before personal UI or unrelated workspace list',()=>{
+  const app=readFileSync(new URL('../space/app.js',import.meta.url),'utf8');
+  const gate=app.slice(app.indexOf('async function renderVerifiedWorkspaceRoot()'),app.indexOf('async function renderSignedIn()'));
+  assert.match(gate,/api\(`\/spaces\/resolve\?slug=/);
+  assert.match(gate,/space\.slug!==slug/);
+  assert.match(gate,/workspace\.workspace_id\)!==String\(space\.workspace_id\)/);
+  assert.doesNotMatch(gate,/api\('\/spaces'\)|user\?\.email|renderSwitcher\(/);
+  assert.ok(gate.indexOf('workspace_snapshot_unverified')<gate.indexOf("show('internalShell',true)"));
+  const boot=app.slice(app.indexOf('async function boot()'));
+  assert.ok(boot.indexOf('if(memberResolution)')<boot.indexOf('if(routeMatch'));
+  assert.match(boot,/catch\{renderRouteGate\(\);\}/);
 });
