@@ -218,7 +218,11 @@ function clientMain(){
   restore();$('mrConsentWrap').hidden=writer()!=='nominator';renderItems();
 }
 
-export const MERIT_JS=`(()=>{'use strict';
+// Wrangler bundles with esbuild keepNames, which injects __name(fn,"name") calls into the
+// function sources serialized below. Browsers have no __name, so the client defines it first
+// (same remedy as funding-core.js NAME_PRELUDE). Found by the EKODI browser on 2026-12-03.
+export const MERIT_NAME_PRELUDE='const __name=(target,value)=>Object.defineProperty(target,"name",{value,configurable:true});';
+export const MERIT_JS=`(()=>{'use strict';${MERIT_NAME_PRELUDE}
 const FIELDS=${JSON.stringify(MERIT_FIELDS)};const OTHER=${JSON.stringify(MERIT_OTHER_FIELD)};
 ${meritMaskSensitive.toString()}
 ${meritClassify.toString()}
