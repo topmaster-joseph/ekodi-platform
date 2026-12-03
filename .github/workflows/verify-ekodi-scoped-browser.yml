@@ -1,0 +1,35 @@
+name: Verify EKODI Scoped Browser Execution
+on:
+  pull_request:
+    paths:
+      - 'scripts/ekodi-scoped-browser-execution.mjs'
+      - 'scripts/ekodi-synthetic-browser-ledger.mjs'
+      - 'test/ekodi-synthetic-browser-ledger.test.mjs'
+      - 'scripts/verify-ekodi-scoped-browser-synthetic.mjs'
+      - 'test/ekodi-scoped-browser-execution.test.mjs'
+      - '.github/workflows/verify-ekodi-scoped-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ekodi-scoped-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify authorization and network boundary
+        run: node --test test/ekodi-scoped-browser-execution.test.mjs test/ekodi-synthetic-browser-ledger.test.mjs
+      - name: Install pinned native Chromium harness
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: Verify scoped synthetic save and replay denial
+        run: node scripts/verify-ekodi-scoped-browser-synthetic.mjs
