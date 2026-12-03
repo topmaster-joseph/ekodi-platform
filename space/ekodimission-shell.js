@@ -123,7 +123,8 @@
     more.append(summary,popup);
     more.addEventListener('keydown',event=>{if(event.key==='Escape'){more.open=false;summary.focus()}});
     document.addEventListener('click',event=>{if(more.open&&!more.contains(event.target))more.open=false});
-    const mobile=dropdown('mission-nav-mobile','메뉴',navItems);
+    const mobile=dropdown('mission-nav-mobile','메뉴',contract.links);
+    if(christmasChurch)mobile.querySelector('.mission-nav-menu').replaceChildren(...navItems.map(link));
     if(christmasEnglish)mobile.querySelector('summary').textContent='Menu';
     const language=document.createElement('label');
     language.className='mission-language';
