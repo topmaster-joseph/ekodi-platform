@@ -18,6 +18,8 @@ on:
       - 'ekodibiz-ai-agency.js'
       - 'test/ekodibiz-ai-agency*.test.mjs'
       - 'scripts/verify-ekodibiz-ai-agency-live.mjs'
+      - 'scripts/verify-ekodibiz-ai-agency-native.mjs'
+      - 'test/ekodibiz-ai-agency-native-contract.test.mjs'
       - 'test/ekodibiz-agency-live-canary.test.mjs'
       - 'wrangler.ekodibiz*.toml'
       - 'test/ekodibiz-revenue-os.test.mjs'
@@ -32,6 +34,8 @@ on:
       - 'ekodibiz-ai-agency.js'
       - 'test/ekodibiz-ai-agency*.test.mjs'
       - 'scripts/verify-ekodibiz-ai-agency-live.mjs'
+      - 'scripts/verify-ekodibiz-ai-agency-native.mjs'
+      - 'test/ekodibiz-ai-agency-native-contract.test.mjs'
       - 'test/ekodibiz-agency-live-canary.test.mjs'
       - 'wrangler.ekodibiz*.toml'
       - 'test/ekodibiz-revenue-os.test.mjs'
@@ -75,6 +79,8 @@ jobs:
           node --test test/ekodibiz-ai-agency*.test.mjs
           node --test test/ekodibiz-agency-deploy-trigger-contract.test.mjs
           node --check scripts/verify-ekodibiz-ai-agency-live.mjs
+          node --check scripts/verify-ekodibiz-ai-agency-native.mjs
+          node scripts/verify-ekodibiz-ai-agency-native.mjs --plan
           node --test test/ekodibiz-agency-live-canary.test.mjs
           npm run validate:boundaries
           npm run validate:ui-dna
@@ -231,3 +237,60 @@ jobs:
           exit 1
       - name: Verify AI agency canonical routes and anonymous access boundary
         run: node scripts/verify-ekodibiz-ai-agency-live.mjs
+
+  # Separate browser failure domain; protected worker release never relies on an untrusted profile.
+  verify-agency-native:
+    needs: deploy-production
+    if: ${{ needs.deploy-production.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout verified production source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Use Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Assert scope and privacy guards without browser access
+        run: |
+          set -euo pipefail
+          node --check scripts/verify-ekodibiz-ai-agency-native.mjs
+          node --test test/ekodibiz-ai-agency-native-contract.test.mjs
+          node scripts/verify-ekodibiz-ai-agency-native.mjs --plan
+      - name: Install first-party isolated Chromium
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: Verify 4 agency views across 5 viewports (read-only)
+        run: |
+          set -euo pipefail
+          node scripts/verify-ekodibiz-ai-agency-native.mjs --run --out=artifacts/ekodibiz-agency-native
+      - name: Publish explicit evidence scope
+        if: ${{ always() }}
+        run: |
+          {
+            echo '## EKODIBIZ AI agency native browser evidence'
+            echo '- Exact origin: https://ekodi.kr'
+            echo '- Anonymous-only isolated Chromium; 4 screens x 320/390/768/1366/1440 widths'
+            echo '- Checks: UI tabs/keyboard, form visibility, no overflow, share URL privacy, operator tab locks'
+            echo '- No login, provider purchases, real charges, personal records, submissions or checkout actions'
+            echo '- A successful guest browser proof is NOT authenticated operator or PG approval evidence'
+            if [ -f artifacts/ekodibiz-agency-native/summary.json ]; then
+              node -e "const x=require('./artifacts/ekodibiz-agency-native/summary.json');console.log('- Result: '+(x.ok?'PASS':'FAIL')+'; completed='+x.checks.length+'/20; error='+(x.errorCode||'none'))"
+            else
+              echo '- Result: no evidence generated'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload sanitized screenshots and verification ledger
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekodibiz-agency-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/ekodibiz-agency-native/
+          retention-days: 14
+          if-no-files-found: warn
