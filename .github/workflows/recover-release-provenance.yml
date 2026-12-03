@@ -83,7 +83,7 @@ jobs:
         id: recover
         if: steps.pr.outputs.action == 'recover'
         env:
-          GITHUB_EVENT_NAME: pull_request
+          EKODI_RECOVERY_EVENT_NAME: pull_request
           EKODI_RECOVERY_EVENT_PATH: ${{ steps.pr.outputs.event_path }}
         run: node scripts/recover-release-provenance.mjs
       - name: Report recovery result

@@ -40,6 +40,8 @@ test('trusted recovery workflow runs without an approval label and executes only
   assert.match(workflow,/\.draft==false/,'draft PRs never release');
   assert.match(workflow,/\.head\.repo\.full_name==\$repo/,'fork PRs never release');
   assert.match(workflow,/noop-stale-head/,'only the exact gated head is recovered');
+  assert.match(workflow,/EKODI_RECOVERY_EVENT_NAME: pull_request/,'GITHUB_EVENT_NAME cannot be overridden by a step');
+  assert.doesNotMatch(workflow,/GITHUB_EVENT_NAME: pull_request/);
   assert.doesNotMatch(workflow,/contains\(github\.event\.pull_request\.labels\.\*\.name, 'orchestrator-human-gate-approved'\)/);
   assert.match(workflow,/!contains\(github\.event\.workflow_run\.head_branch, '\/orch_'\)/);
   assert.match(workflow,/ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
