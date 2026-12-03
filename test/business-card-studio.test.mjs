@@ -16,11 +16,19 @@ test('EKODI card studio ships at canonical original path and is linked from EKOD
  assert.doesNotMatch(html,/<script>(?!<\/script>)/);
 });
 test('latest approved card content retained without image-generated invented numbers',()=>{
- for(const value of ['비비큐 무안청계점','피자마루 목포대점','청계면상인회','박은희','061 453 8295','신한 110 248 100718','정찬균','010 3501 8542','ekodi.kr/mission','cgma4989@gmail.com','신한 100 037 318876','청춘이 계속되는 거리'])assert.ok(source.includes(value),value);
+ for(const value of ['비비큐 무안청계점','피자마루 목포대점','청계면상인회','박은희','061 453 8295','신한 110 248 100718','정찬균','010 3501 8542','ekodi.kr/mission','cgma4989@gmail.com','신한 100 037 318876','국민 782301-01-666597','에코디비즈','정경탁','기획팀장','무안하다 미술관','010 6659 0691','전시기획자','비비큐치킨&피자마루','케이뱅크 700 151 290001','ekodibiz@gmail.com'])assert.ok(source.includes(value),value);
  assert.match(source,/https:\/\/ekodi\.kr\/bbqcg/);
  assert.match(source,/https:\/\/ekodi\.kr\/pizzamaru/);
  assert.doesNotMatch(source,/pizzamaru\.ekodi\.kr|ekodi\.kr\/bbq'/);
  assert.match(source,/QR 목적지/);
+ assert.doesNotMatch(source,/txt\(70,229,'상호'/); // 매장 앞면의 작은 '상호' 행 제거
+ assert.doesNotMatch(source,/자담치킨&피자마루/);
+ assert.match(html,/data-card="cgmajk"/);
+ assert.match(source,/missionQrData/);
+ assert.match(source,/backUrl:'https:\/\/ekodibiz\.kr'/);
+ assert.match(source,/backBank/);
+ assert.doesNotMatch(source,/founder-face\.webp|founder-character|founderChar|photoClip/); // 인물 대신 선교회 로고
+ assert.ok(source.indexOf("'성명',26")<source.indexOf("'전화번호',26")); // 매장 앞면 성명이 첫 행
  assert.match(source,/new QRCode/);
  assert.match(source,/qrData/);
 });
