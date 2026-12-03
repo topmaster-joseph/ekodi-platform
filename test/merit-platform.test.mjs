@@ -97,3 +97,17 @@ test('a paragraph is split at Korean sentence endings, not at date dots', ()=>{
   assert.equal(items[0].period,'2026. 12. 3.');
   assert.equal(items[1].period,'2025. 5.');
 });
+
+test('client defines __name before any serialized function (bundler keepNames regression)', async ()=>{
+  const { MERIT_NAME_PRELUDE } = await import('../merit-route.js');
+  const preludeAt=MERIT_JS.indexOf(MERIT_NAME_PRELUDE);
+  assert.ok(preludeAt>0,'prelude present');
+  assert.ok(preludeAt<MERIT_JS.indexOf('function meritMaskSensitive'),'prelude precedes serialized functions');
+  // Simulate what wrangler/esbuild keepNames does to the serialized client code.
+  const bundled=MERIT_JS.replace('const $=id=>document.getElementById(id);','const $=__name(id=>document.getElementById(id),"$");');
+  assert.notEqual(bundled,MERIT_JS,'simulation applied');
+  const calls=[];
+  const fakeDocument={getElementById:()=>{calls.push('get');throw new Error('stop-after-name-helper')},querySelectorAll:()=>[],querySelector:()=>null};
+  assert.throws(()=>new Function('document','localStorage',bundled)(fakeDocument,{getItem:()=>null,setItem(){}}),/stop-after-name-helper/,'runs past __name without ReferenceError');
+  assert.ok(calls.length>0);
+});
