@@ -868,10 +868,11 @@ const ekodiSharedSiteEntry={
     const record=status=>{if(trafficRecorded)return;trafficRecorded=true;recordTrafficOutcome({durationMs:Date.now()-trafficStartedAt,status})};
     const finalize=response=>{
       record(response.status);
-      if(isSiteErrorResponse(response))return applyPlatformSecurityHeaders(response,request);
+      // Error documents are ineligible for the public footer guarantee (non-200).
       response=applyTrafficResponsePolicy(response,request,traffic);
       // FOOTER-TRAFFIC-GUARANTEE: every public HTML page leaving the Shared Site shows footer visit stats.
       try{response=ensureFooterTraffic(response,request)}catch(error){console.error('footer traffic guarantee skipped',error)}
+      if(isSiteErrorResponse(response))return applyPlatformSecurityHeaders(response,request);
       // EKODI-CONTENT-PROTECTION-001: admin·member·reader documents get the copy/capture deterrent + forensic trace.
       // EKODI-CSP-REPORT-001: sampled report-only CSP on documents that ship no enforcing policy.
       return applyContentProtection(response,request,env).then(response=>applyPlatformSecurityHeaders(applyCspReportOnly(response,request,env),request));
