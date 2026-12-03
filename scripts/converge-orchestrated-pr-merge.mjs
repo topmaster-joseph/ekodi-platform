@@ -436,6 +436,7 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
 // MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
 const mnubizAlumniSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261203100000_mnubiz_alumni_members.sql'||
+  file==='supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql'||
   file==='scripts/deploy-mnubiz-alumni-members-schema.sh'||
   file==='.github/workflows/deploy-mnubiz-alumni-members-schema.yml'||
   file.startsWith('scripts/sql/mnubiz-alumni-members-')

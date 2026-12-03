@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {isAllowedAuthenticatedPost,AUTH_READ_RPCS,normalizeTask,sanitizeNativeBrowserReceipt,redactNativeBrowserUrl} from '../scripts/ekodi-background-browser-worker.mjs';
+
+const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
+const S='https://renzehysxirjilvdxacv.supabase.co';
+
+test('authenticated mode may POST only Supabase auth calls and allowlisted read RPCs',()=>{
+  for(const p of ['/auth/v1/verify','/auth/v1/token','/auth/v1/logout'])assert.equal(isAllowedAuthenticatedPost(S+p),true,p);
+  assert.equal(isAllowedAuthenticatedPost(S+'/rest/v1/rpc/mnubiz_alumni_me'),true);
+  assert.equal(isAllowedAuthenticatedPost(S+'/rest/v1/rpc/mnubiz_alumni_directory'),true);
+  for(const bad of [S+'/rest/v1/rpc/mnubiz_alumni_update_me',S+'/rest/v1/rpc/mnubiz_alumni_admin_set_grade',S+'/rest/v1/mnubiz_alumni_members',
+    'https://ekodi.kr/api/session','https://evil.example/auth/v1/verify',S+'/auth/v1/admin/users','not a url'])
+    assert.equal(isAllowedAuthenticatedPost(bad),false,bad);
+  assert.ok(AUTH_READ_RPCS.every(fn=>!/update|admin|set_|upsert|delete/.test(fn)),'read-only RPCs only');
+});
+
+test('authenticated flag is opt-in and the login token never comes from the task file',async()=>{
+  assert.equal(normalizeTask({path:'/mnubiz/members'}).authenticated,false);
+  assert.equal(normalizeTask({path:'/mnubiz/members',authenticated:true}).authenticated,true);
+  const src=await read('scripts/ekodi-background-browser-worker.mjs');
+  assert.match(src,/process\.env\.EKODI_BROWSER_AUTH_HANDOFF_HASH/);
+  assert.doesNotMatch(src,/raw\.(authToken|token|handoff)/);
+  assert.match(src,/if\(task\.authenticated\) snap\.bodyText='\[authenticated-redacted\]'/);
+  assert.match(src,/BROWSER_AUTH_SCREENSHOT_FORBIDDEN/);
+  assert.match(src,/auth\/v1\/logout\?scope=global/);
+});
+
+test('receipts drop the one-time token carried in the URL fragment',()=>{
+  const token='a'.repeat(56);
+  const url='https://ekodi.kr/mnubiz/members#ekodi_token='+token+'&ekodi_type=magiclink';
+  assert.equal(redactNativeBrowserUrl(url),'https://ekodi.kr/mnubiz/members');
+  const safe=JSON.stringify(sanitizeNativeBrowserReceipt({results:[{type:'initial-goto',url,path:'/mnubiz/members#ekodi_token='+token}],
+    blockedMutations:[{method:'POST',url:S+'/rest/v1/x?token='+token}],pageErrors:['failed at '+url+' for 010-1234-5678 a@b.kr']}));
+  assert.ok(!safe.includes(token));
+  assert.ok(!safe.includes('010-1234-5678'));
+  assert.ok(!safe.includes('a@b.kr'));
+});
+
+test('authenticated workflow: main only, masked one-time login, least-privilege verifier, no artifacts',async()=>{
+  const wf=await read('.github/workflows/ekodi-authenticated-browser-check.yml');
+  assert.match(wf,/^on:\n  workflow_dispatch:/m);
+  assert.doesNotMatch(wf,/pull_request|upload-artifact/);
+  assert.match(wf,/if: github\.ref == 'refs\/heads\/main'/);
+  assert.match(wf,/environment: production/);
+  assert.match(wf,/::add-mask::\$hash/);
+  assert.match(wf,/::add-mask::\$service/);
+  assert.match(wf,/browser-verifier@ekodi\.kr/);
+  assert.match(wf,/is_system,grade\) select '에코디 점검계정','\$VERIFIER_EMAIL',true,'associate'/);
+  assert.match(wf,/options: \['\/mnubiz\/members'\]/);
+  assert.match(wf,/assertHidden","selector":"#mb-directory"/);
+  assert.match(wf,/bodyText != "\[authenticated-redacted\]"/);
+  assert.match(wf,/rm -rf artifacts/);
+});
+
+test('system verifier is hidden from member lists and can never be an officer or 정회원',async()=>{
+  const sql=await read('supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql');
+  assert.match(sql,/add column if not exists is_system boolean not null default false/);
+  assert.match(sql,/check \(not is_system or \(officer_role is null and grade='associate'\)\)/);
+  assert.equal((sql.match(/where not m\.is_system/g)||[]).length,2);
+});

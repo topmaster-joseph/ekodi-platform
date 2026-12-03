@@ -17,8 +17,8 @@ query() {
     return 1
   fi
 }
-migration='supabase/migrations/20261203100000_mnubiz_alumni_members.sql'
-{ echo 'begin;'; cat "$migration"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
+migrations=(supabase/migrations/20261203100000_mnubiz_alumni_members.sql supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql)
+{ echo 'begin;'; cat "${migrations[@]}"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
 query scripts/sql/mnubiz-alumni-members-postflight.sql true "$tmp/post.json"
 jq -c '.[0].result' "$tmp/post.json"
