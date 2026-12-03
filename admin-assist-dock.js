@@ -487,7 +487,8 @@
     const lookup=value.match(/^\/작업\s+(orch_[a-z0-9][a-z0-9_-]{15,120})$/i);
     state.tab='ai';setTab('ai',false);
     if(!release&&!lookup){showStatus('공식 작업 명령: /배포 서비스ID 작업내용 또는 /작업 orch_작업번호',true);return true}
-    if(location.origin!==API||!token()){showStatus('에코디 관리자 인증이 필요합니다. 공식 작업을 전송하지 않았습니다.',true);return true}
+    const initialSessionToken=token();
+    if(location.origin!==API||!initialSessionToken){showStatus('에코디 관리자 인증이 필요합니다. 공식 작업을 전송하지 않았습니다.',true);return true}
     if(EXTERNAL_SECRET_RE.test(value)){showStatus('비밀값이 포함된 요청은 전송하지 않습니다.',true);return true}
     const session=ensureSession(release?'공식 배포 요청 · '+release[1]:'공식 작업 상태 조회');
     const sessionId=session.id;
@@ -501,15 +502,19 @@
         const material=JSON.stringify(['https-admin-release-v1',service,intent]);
         const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(material));
         const idempotencyKey='https_release_'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+        if(token()!==initialSessionToken)throw Error('관리자 인증이 변경되었습니다.');
         const response=await fetch(API+'/api/control/ai/v8/orchestrator/submit',{method:'POST',cache:'no-store',redirect:'error',headers:headers(true),body:JSON.stringify({service,intent,risk:'high',deploymentRequested:true,idempotencyKey})});
         let data={};try{data=await response.json()}catch{}
+        if(token()!==initialSessionToken)throw Error('관리자 인증이 변경되었습니다.');
         const id=typeof data.taskId==='string'?data.taskId:'';
-        if(response.status!==202||data.ok!==true||data.accepted!==true||data.code!=='EKODI_ORCHESTRATOR_TASK_SUBMITTED'||!/^orch_[a-z0-9][a-z0-9_-]{15,120}$/i.test(id)||data.branchRef!=='ai/ekodi-admin/'+id||!Number.isInteger(data.stateVersion)||data.stateVersion<1||data.executionAuthorized!==false||data.deploymentAuthorized!==false||data.productionVerified!==false)throw Error('공식 작업 접수 영수증을 확인하지 못했습니다. 동일 명령을 재전송하면 동일 작업을 조회합니다.');
+        const acceptedState=['received','triaged','assigned','executing','production_verifying','completed'].includes(data.state)||(data.state==='blocked'&&data.humanGate?.required===true);
+        if(!acceptedState||response.status!==202||data.ok!==true||data.accepted!==true||data.code!=='EKODI_ORCHESTRATOR_TASK_SUBMITTED'||!/^orch_[a-z0-9][a-z0-9_-]{15,120}$/i.test(id)||data.branchRef!=='ai/ekodi-admin/'+id||!Number.isInteger(data.stateVersion)||data.stateVersion<1||data.executionAuthorized!==false||data.deploymentAuthorized!==false||data.productionVerified!==false)throw Error('공식 작업 접수 영수증을 확인하지 못했습니다. 동일 명령을 재전송하면 동일 작업을 조회합니다.');
         const label=data.humanGate?.required===true?'승인 대기':'접수 확인';
         addSessionMessage('assistant',label+' · '+id+'\n공식 작업번호를 받았습니다. 실행·배포 완료는 아닙니다.\n상태 조회: /작업 '+id,{kind:'status',status:data.humanGate?.required===true?'awaiting_human':'active',sessionId});
       }else{
         const id=lookup[1];
         const data=await api('/api/control/ai/v8/orchestrator/tasks/'+encodeURIComponent(id));
+        if(token()!==initialSessionToken)throw Error('관리자 인증이 변경되었습니다.');
         const task=data.task;
         if(data.ok!==true||task?.taskId!==id||typeof task.state!=='string'||!/^[a-z_]{1,40}$/.test(task.state))throw Error('공식 작업 상태를 확인하지 못했습니다.');
         addSessionMessage('assistant','중앙 기록 · '+id+'\n상태: '+task.state+'\n상태 조회는 실제 배포 검증을 대체하지 않습니다.',{kind:'status',status:'active',sessionId});
