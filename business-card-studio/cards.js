@@ -6,6 +6,8 @@ const STORE={
   bbq:{title:'비비큐 무안청계점',kind:'store',name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/bbqcg'},
   pizza:{title:'피자마루 목포대점',kind:'store',name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/pizzamaru'},
   combo:{title:'비비큐 무안청계점 · 피자마루 목포대점',kind:'store',combo:true,name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/bbqcg',url2:'https://ekodi.kr/pizzamaru'},
+  church:{title:'에코디교회',kind:'church',name:'정찬균',role:'담임목사',phone:'010 3501 8542',tagline:'말씀으로 삶을 읽고 함께 살아내는 공동체',worship:'주일예배 · 매주 일요일 오전 11시',prayer:'심야기도회 · 일~목 밤 11시 30분',address:'전남 무안군 청계면 백련동1길 17-4, 1층',url:'https://ekodi.kr/ekodichurch/',
+    msgTitle:'당신은 하나님께 사랑받는 사람입니다',verse:'하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 / 이는 저를 믿는 자마다 멸망치 않고 / 영생을 얻게 하려 하심이니라',verseRef:'요한복음 3:16 (개역한글)',invite:'예수님을 만나는 기쁨, 에코디교회에서 함께 나눠요'},
   cgma:{title:'청계면상인회',kind:'association',back:'ekodibiz',name:'정찬균',role:'회장',phone:'010 3501 8542',business:'비비큐치킨&피자마루',email:'cgma4989@gmail.com',bank:'신한 100 037 318876',url:'http://cgma.or.kr',
     backTitle:'에코디비즈',backLine:'프로그램 개발 · 홈페이지 · 쇼핑몰 · 태양광 / 컨설팅 · 무역 · 도서출판 · AI 마케팅',backRole:'대표',backEmail:'ekodibiz@gmail.com',backUrl:'https://ekodibiz.kr',backBank:'케이뱅크 700 151 290001'},
   cgmajk:{title:'청계면상인회',kind:'association',back:'gallery',name:'정경탁',role:'기획팀장',phone:'010 6659 0691',business:'무안하다 미술관',email:'cgma4989@gmail.com',bank:'신한 100 037 318876',url:'http://cgma.or.kr',
@@ -27,8 +29,11 @@ const enc=s=>String(s===null||s===undefined?'':s).replace(/[&<>"']/g,c=>({'&':'&
 const input=(key,label,value)=>'<label for="field-'+key+'">'+label+'<input id="field-'+key+'" data-field="'+key+'" value="'+enc(value)+'" maxlength="120" spellcheck="false"></label>';
 function setStatus(msg,error){$('status').textContent=msg;$('status').style.color=error?'#a22d2d':'#40634d';}
 function validUrl(s){try{const u=new URL(String(s));return ['http:','https:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&u.href.length<=500}catch{return false}}
-function validated(){const c=STORE[active];if(c.combo&&!validUrl(c.url2))return '피자마루 QR 목적지 주소를 확인하세요.';if(!c.title.trim()||!c.name.trim()||!c.phone.trim()||!c.bank.trim())return '필수 정보에 빈 값이 있습니다'+(!c.phone.trim()?' (전화번호 입력 필요)':'')+'.';if(!validUrl(c.url))return 'QR 목적지 주소를 올바른 http(s) URL로 입력하세요.';if(isStore()&&(!validUrl(MISSION.url)||!MISSION.bank.trim()))return '선교회 홈페이지 주소와 후원계좌를 확인하세요.';if(!isStore()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email))return '전자우편 주소를 확인하세요.';if(!isStore()&&!String(c.backTitle||'').trim())return '뒷면 상호를 입력하세요.';if(c.back==='ekodibiz'&&!validUrl(c.backUrl))return '에코디비즈 홈페이지(QR) 주소를 확인하세요.';if(c.back==='ekodibiz'&&!String(c.backBank||'').trim())return '에코디비즈 입금계좌를 입력하세요.';return '';}
+function validated(){const c=STORE[active];if(c.kind==='church'){for(const k of ['title','name','phone','worship','address','msgTitle','verse','verseRef'])if(!String(c[k]||'').trim())return '필수 정보에 빈 값이 있습니다.';if(!validUrl(c.url))return '교회 홈페이지(QR) 주소를 확인하세요.';return '';}if(c.combo&&!validUrl(c.url2))return '피자마루 QR 목적지 주소를 확인하세요.';if(!c.title.trim()||!c.name.trim()||!c.phone.trim()||!c.bank.trim())return '필수 정보에 빈 값이 있습니다'+(!c.phone.trim()?' (전화번호 입력 필요)':'')+'.';if(!validUrl(c.url))return 'QR 목적지 주소를 올바른 http(s) URL로 입력하세요.';if(isStore()&&(!validUrl(MISSION.url)||!MISSION.bank.trim()))return '선교회 홈페이지 주소와 후원계좌를 확인하세요.';if(!isStore()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email))return '전자우편 주소를 확인하세요.';if(!isStore()&&!String(c.backTitle||'').trim())return '뒷면 상호를 입력하세요.';if(c.back==='ekodibiz'&&!validUrl(c.backUrl))return '에코디비즈 홈페이지(QR) 주소를 확인하세요.';if(c.back==='ekodibiz'&&!String(c.backBank||'').trim())return '에코디비즈 입금계좌를 입력하세요.';return '';}
 function fields(){const c=STORE[active], store=c.kind==='store';const f=[];
+if(c.kind==='church'){f.push(input('title','교회 이름',c.title));f.push(input('tagline','교회 소개 문구',c.tagline));f.push(input('role','직분',c.role));f.push(input('name','성명',c.name));f.push(input('phone','전화번호',c.phone));f.push(input('worship','예배 안내',c.worship));f.push(input('prayer','기도회 안내 (선택)',c.prayer));f.push(input('address','주소',c.address));f.push(input('url','교회 홈페이지 (QR 목적지)',c.url));
+f.push('<hr style="border:0;border-top:1px solid #dfebe1;width:100%;margin:6px 0"><strong style="font-size:12px">뒷면 · 전도 메시지</strong>');f.push(input('msgTitle','제목',c.msgTitle));f.push(input('verse','성경 말씀 (" / "로 줄바꿈)',c.verse));f.push(input('verseRef','말씀 출처',c.verseRef));f.push(input('invite','초대 문구',c.invite));}
+else{
 f.push(input('title','상호 / 단체명',c.title));
 f.push(input('name','성명',c.name));
 if(!store)f.push(input('role','직함',c.role));
@@ -38,12 +43,13 @@ f.push(input('bank',store?'매장 계좌번호':'회비계좌',c.bank));
 f.push(input('url',c.combo?'비비큐 QR 목적지 URL':'QR 목적지 URL (명함에는 표시하지 않음)',c.url));if(c.combo)f.push(input('url2','피자마루 QR 목적지 URL',c.url2));
 if(store){f.push('<hr style="border:0;border-top:1px solid #dfebe1;width:100%;margin:6px 0"><strong style="font-size:12px">공통 뒷면 · 에코디선교회</strong>');f.push(input('mission.name','대표 성명',MISSION.name));f.push(input('mission.phone','대표 전화번호',MISSION.phone));f.push(input('mission.bank','선교회 후원계좌',MISSION.bank));f.push(input('mission.url','선교회 홈페이지 (QR 목적지)',MISSION.url));}
 if(!store){f.push('<hr style="border:0;border-top:1px solid #dfebe1;width:100%;margin:6px 0"><strong style="font-size:12px">뒷면 · 소속 사업장</strong>');f.push(input('backTitle','뒷면 상호',c.backTitle));f.push(input('backLine','뒷면 소개 문구 (선택, " / "로 두 줄)',c.backLine));f.push(input('backRole','뒷면 직함',c.backRole));f.push(input('backEmail','뒷면 전자우편 (선택)',c.backEmail));f.push(input('backUrl',c.back==='ekodibiz'?'뒷면 홈페이지 (QR 목적지)':'뒷면 홈페이지 (선택)',c.backUrl));if(c.back==='ekodibiz')f.push(input('backBank','뒷면 입금계좌',c.backBank));}
+}
 $('details').innerHTML=f.join('');
 $('details').querySelectorAll('[data-field]').forEach(field=>field.addEventListener('input',()=>{
   if(field.dataset.field.startsWith('mission.'))MISSION[field.dataset.field.split('.')[1]]=field.value;else c[field.dataset.field]=field.value;
   $('approve').checked=false;updateActions();scheduleRender();
 }));}
-function head(){const c=STORE[active];$('cardHeading').textContent=isStore()?c.title:c.title+' · '+c.name+' '+c.role;$('cardNote').textContent=isStore()?'매장 앞면 · 에코디선교회 뒷면':'상인회 소속 앞면 · '+(c.backTitle||'사업장')+' 뒷면';document.querySelectorAll('[data-card]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.card===active)));}
+function head(){const c=STORE[active];$('cardHeading').textContent=isStore()||c.kind==='church'?c.title+(c.kind==='church'?' · 전도용':''):c.title+' · '+c.name+' '+c.role;$('cardNote').textContent=c.kind==='church'?'교회 앞면 · 전도 메시지 뒷면':isStore()?'매장 앞면 · 에코디선교회 뒷면':'상인회 소속 앞면 · '+(c.backTitle||'사업장')+' 뒷면';document.querySelectorAll('[data-card]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.card===active)));}
 function openSvg(){return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="940" height="540" viewBox="0 0 940 540" role="img"><defs><linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffef8"/><stop offset=".75" stop-color="#f4f0da"/><stop offset="1" stop-color="#eedb9f"/></linearGradient><linearGradient id="burgundy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#730f21"/><stop offset="1" stop-color="#3f0713"/></linearGradient><linearGradient id="pine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1d613f"/><stop offset="1" stop-color="#103b2c"/></linearGradient></defs>';}
 function txt(x,y,s,z=30,color='#26382f',weight=650,extra=''){return '<text x="'+x+'" y="'+y+'" font-family="Noto Sans KR,Malgun Gothic,Apple SD Gothic Neo,sans-serif" font-size="'+z+'" font-weight="'+weight+'" fill="'+color+'" '+extra+'>'+enc(s)+'</text>';}
 function rect(x,y,w,h,color,rx=0,attr=''){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+color+'" '+attr+'/>';}
@@ -78,6 +84,31 @@ s+=qrArt(596,252,116)+txt(654,412,'비비큐 QR',21,'#7c2333',800,'text-anchor="
 s+=qrArt(764,252,116,comboQrData)+txt(822,412,'피자마루 QR',21,'#176b44',800,'text-anchor="middle"');
 s+=path('M0 495 Q240 520 470 488 L470 540 L0 540Z','#8c1226')+path('M470 488 Q700 470 940 504 L940 540 L470 540Z','#146440');
 s+=path('M0 509 Q330 536 580 494 T940 506','none','stroke="#e5b65b" stroke-width="12"');
+s+='</svg>';return s;}
+function churchFront(c){let s=openSvg();s+=rect(0,0,940,540,'#fbf8f1');
+s+=rect(0,0,940,200,'#1f4f3a');s+=path('M0 182 Q260 228 520 190 T940 186 L940 214 L0 214Z','#e3ae32');s+=path('M0 188 Q260 236 520 198 T940 194 L940 214 L0 214Z','#fbf8f1');
+s+='<g opacity=".18">'+circle(840,70,110,'#f6d88d')+'</g>';
+s+=rect(70,56,15,74,'#e3ae32',2)+rect(48,78,59,15,'#e3ae32',2);
+s+=txt(132,118,c.title,66,'#fbf5e6',900);
+s+=c.tagline?txt(134,160,c.tagline,24,'#d7e8dc',650):'';
+s+='<text x="66" y="262" font-family="Noto Sans KR,Malgun Gothic,Apple SD Gothic Neo,sans-serif" fill="#1f2f28"><tspan font-size="34" font-weight="820">'+enc((c.role?c.role+' ':'')+c.name)+'</tspan><tspan dx="22" font-size="32" font-weight="740">'+enc(c.phone)+'</tspan></text>';
+s+=path('M64 284 H640','none','stroke="#e2d6bd" stroke-width="2"');
+s+=txt(66,328,c.worship,26,'#5a3d1e',760);
+s+=c.prayer?txt(66,370,c.prayer,26,'#5a3d1e',760):'';
+s+=txt(66,(c.prayer?412:370),c.address,22,'#44554a',650);
+s+=qrArt(712,250,150);s+=txt(787,440,'교회 홈페이지 QR',20,'#1f4f3a',800,'text-anchor="middle"');
+s+=path('M0 490 Q300 515 600 486 T940 498 L940 540 L0 540Z','#1f4f3a');
+s+='</svg>';return s;}
+function gospelBack(c){let s=openSvg();s+=rect(0,0,940,540,'#fffaf0');
+s+='<g opacity=".55">'+circle(470,560,330,'#f8e2a6')+'</g>'+'<g opacity=".7">'+circle(470,560,220,'#f6cf72')+'</g>';
+s+=path('M0 470 Q240 430 470 462 T940 452 L940 540 L0 540Z','#bfd7b0','opacity=".85"');s+=path('M0 500 Q260 474 470 498 T940 492 L940 540 L0 540Z','#3e8e57');
+s+=rect(462,46,16,58,'#d39a24',2)+rect(442,62,56,14,'#d39a24',2);
+s+=txt(470,152,c.msgTitle,42,'#1f4f3a',900,'text-anchor="middle"');
+s+=path('M300 176 H640','none','stroke="#e3ae32" stroke-width="4" stroke-linecap="round"');
+String(c.verse||'').split(' / ').slice(0,4).forEach((l,i)=>{s+=txt(470,228+i*44,l.trim(),28,'#2d2a24',700,'text-anchor="middle"');});
+const n=Math.min(4,String(c.verse||'').split(' / ').length);
+s+=txt(470,228+n*44+2,'— '+c.verseRef,21,'#7a5a2a',700,'text-anchor="middle"');
+s+=c.invite?rect(250,410,440,46,'#ffffff',23,'opacity=".88" stroke="#e3c77a" stroke-width="2"')+txt(470,441,c.invite,22,'#1f4f3a',800,'text-anchor="middle"'):'';
 s+='</svg>';return s;}
 function missionBack(){let s=openSvg();s+=rect(0,0,940,540,'url(#sun)');s+=circle(780,170,96,'#f6d88d','opacity=".45"');s+=path('M0 478 Q190 430 380 470 T720 455 T940 462 L940 540 L0 540Z','#bbd7aa');s+=path('M0 500 Q190 468 377 500 T710 486 T940 494 L940 540 L0 540Z','#6b9f76');s+=path('M0 520 Q180 500 379 524 T940 512 L940 540 L0 540Z','#22683b');
 s+=circle(178,226,92,'#e2eecb');s+=path('M127 240 Q142 185 177 224 Q212 180 234 243 L209 280 Q180 300 152 277Z','#3e8e57');s+=circle(149,214,14,'#376c47')+circle(208,214,14,'#376c47')+circle(179,197,15,'#477b40');s+=rect(171,135,17,76,'#e3ae32')+rect(145,154,70,16,'#e3ae32');
@@ -129,7 +160,7 @@ s+=txt(72,214,c.backTitle,70,'#2d241d',900);
 s+=c.backLine?txt(75,262,c.backLine,25,'#6b5a4a',650):'';
 s+=path('M72 '+(c.backLine?284:244)+' H560','none','stroke="#d0543b" stroke-width="4"');
 s+=backContact(c,75,c.backLine?346:318,'#2d241d','#5d5045');s+='</svg>';return s;}
-function makeArt(side,showGuides){const c=STORE[active];let svg=(!isStore()?(side==='front'?cgmaFront(c):(c.back==='gallery'?galleryBack(c):ekodibizBack(c))):(side==='front'?(c.combo?comboFront(c):storeFront(c,active==='pizza')):missionBack()));if(showGuides)svg=svg.replace('</svg>',guides()+'</svg>');else if(bleedMm()===1)svg=svg.replace('width="940" height="540" viewBox="0 0 940 540"','width="920" height="520" viewBox="10 10 920 520"');return svg;}
+function makeArt(side,showGuides){const c=STORE[active];let svg=(c.kind==='church'?(side==='front'?churchFront(c):gospelBack(c)):!isStore()?(side==='front'?cgmaFront(c):(c.back==='gallery'?galleryBack(c):ekodibizBack(c))):(side==='front'?(c.combo?comboFront(c):storeFront(c,active==='pizza')):missionBack()));if(showGuides)svg=svg.replace('</svg>',guides()+'</svg>');else if(bleedMm()===1)svg=svg.replace('width="940" height="540" viewBox="0 0 940 540"','width="920" height="520" viewBox="10 10 920 520"');return svg;}
 function vendor(){return VENDORS.find(v=>v.id===vendorId)||VENDORS[0];}
 function fillVendors(){const sel=$('printVendor');sel.innerHTML=VENDORS.map(v=>'<option value="'+v.id+'">'+enc(v.name+' · '+v.product+' · '+v.price)+'</option>').join('');sel.value=vendorId;fillQty();}
 function fillQty(){const v=vendor(),q=$('quantity'),prev=Number(q.value)||0;q.innerHTML=v.qtys.map(n=>'<option value="'+n+'">'+n.toLocaleString('ko-KR')+'매</option>').join('');q.value=String(v.qtys.includes(prev)?prev:v.qtys[0]);}
