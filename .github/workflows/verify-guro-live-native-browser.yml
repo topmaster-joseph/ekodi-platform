@@ -1,0 +1,20 @@
+name: Inspect Guro Live via EKODI Native Browser
+
+# Read-only production observation; not a release gate or permission grant.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/verify-guro-live-native-browser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    uses: ./.github/workflows/ekodi-background-browser-worker.yml
+    with:
+      surface_path: /guro/
+      surface_paths: /guro,/guro/
+      device_profile: mobile-portrait
+      verification_lane: guro-public-observation
