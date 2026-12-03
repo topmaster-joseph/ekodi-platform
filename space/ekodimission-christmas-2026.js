@@ -105,3 +105,4 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  if(claim)claim.addEventListener('submit',async e=>{e.preventDefault();const bearer=token();if(!bearer){sync();return}if(!claim.reportValidity())return;const status=claim.querySelector('[data-claim-status]'),button=claim.querySelector('button');button.disabled=true;status.textContent=christmasT("연결 중입니다.","Linking…");try{await send('claim',{receipt:claim.elements.receipt.value.trim()},bearer);if(token()!==bearer)return;claim.reset();status.textContent=christmasT("내 신청내역 연결 완료","Your registration has been linked.");window.dispatchEvent(new Event('ekodi:mission-auth-changed'));}catch(err){status.textContent=err.message;}finally{button.disabled=false}});
  window.addEventListener('ekodi:mission-auth-changed',sync);window.addEventListener('ekodi:auth-logout',sync);sync();
 })();
+

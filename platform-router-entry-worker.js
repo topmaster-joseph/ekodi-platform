@@ -48,6 +48,7 @@ import { marketingProjectionForPath, proxyCanonicalMarketing } from './marketing
 import { routeCanonicalSurface } from './canonical-surface-router.js';
 import { isMissionCanonicalPath, missionPublicReferences } from './mission-public-path.js';
 import { routeNativeBrandHome } from './brand-short-native-home.js';
+import {projectChristmasHomepage} from './christmas-2026-campaign.js';
 import { handlePreviewRequest } from './preview-page.js';
 import { storeGatewayPage } from './store-gateway-page.js';
 import { isEkodiIndexNowKeyPath, ekodiIndexNowKeyResponse } from './platform-indexnow.js';
@@ -379,7 +380,7 @@ async function routeEkodiMissionSpace(request,env){
   routed.headers.set('x-ekodi-workspace-gateway','space-service-binding');
   if(routed.headers.get('x-ekodi-independent-site')==='true'){
     routed.headers.set('x-ekodi-public-surface','independent-workspace-site');
-    return injectEkodiTenantReadability(routed,{operatingSpace:false});
+    return projectChristmasHomepage(injectEkodiTenantReadability(routed,{operatingSpace:false}),request,'mission');
   }
   return routed;
 }
@@ -566,6 +567,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isSinglesRoute(url.pathname))return routeSinglesSurface(request,env);
     const siteBoard=await handleSiteBoardRequest(request,env);
     if(siteBoard){
+      // Public greetings are user-authored plain text, not site URL markup.
+      if(/^\/(?:mission|church|ekodimission|ekodichurch)\/board\/api\/christmas-2026\/messages(?:\/moderate)?\/?$/.test(url.pathname))return siteBoard;
       if(!/^\/mission\/board(?:\/|$)/.test(url.pathname)||!['GET','HEAD'].includes(request.method)||!siteBoard.ok)return siteBoard;
       const type=String(siteBoard.headers.get('content-type')||'').toLowerCase();
       if(!/(?:text\/html|application\/json)/.test(type))return siteBoard;
@@ -613,12 +616,14 @@ async function routePlatform(request,env,ctx){
       }
     }
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isChurchMemberHomePath(url.pathname))return churchMemberHomePage(request);
+    // One exact shared campaign document; no new Church-wide route ownership or redirect.
+    if(host===PUBLIC_HOST&&url.pathname==='/church/christmas/2026')return routeEkodiMissionSpace(request,env);
     if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))return routeEkodiMissionSpace(request,env);
     // BRAND-SHORT-PHASE1: pilot is a direct response, never a client redirect.
     // Legacy URLs own every asset, admin form and data write until per-service E2E.
     if(host===PUBLIC_HOST){
       const brandHome=await routeNativeBrandHome(request);
-      if(brandHome)return brandHome;
+      if(brandHome)return projectChristmasHomepage(brandHome,request,'church');
     }
     if(host===PUBLIC_HOST&&/^\/biz\/?$/.test(url.pathname)){
       if(!['GET','HEAD'].includes(request.method))

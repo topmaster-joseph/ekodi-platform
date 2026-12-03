@@ -1,4 +1,5 @@
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
+import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -113,7 +114,7 @@ export function resolveSiteBoardRoute(input){
     if(match){
       const publicSlug=safeSiteId(match[1]);
       // The short Mission URL must resolve the existing board, not create a new tenant.
-      const siteId=publicSlug==='mission'?'ekodimission':publicSlug;
+      const siteId=publicSlug==='mission'?'ekodimission':publicSlug==='church'&&isChristmasMessagePath('/'+(match[2]||''))?'ekodichurch':publicSlug;
       const rest=match[2]?'/'+match[2]:'/';
       return Object.freeze({siteId,tenantSlug:tenantSlugFor(siteId),basePath:`/${publicSlug}/board`,subPath:rest});
     }
@@ -1059,6 +1060,7 @@ export async function handleSiteBoardRequest(request,env){
   if(!instance)return new Response('Board unavailable',{status:503,headers:{'cache-control':'no-store'}});
   const method=request.method.toUpperCase(),sub=route.subPath.replace(/\/+$/,'')||'/';
   const who=await actor(request,env,instance);
+  if(['ekodichurch','ekodimission'].includes(route.siteId)&&isChristmasMessagePath(sub))return handleChristmasMessages(request,env,{siteId:route.siteId,sub,who,instance});
   if(['ekodichurch','ekodimission'].includes(route.siteId)&&sub==='/api/shared-schedules'){
     if(method!=='GET')return boardJson(instance,{error:'method_not_allowed'},405);
     const otherSite=route.siteId==='ekodichurch'?'ekodimission':'ekodichurch';

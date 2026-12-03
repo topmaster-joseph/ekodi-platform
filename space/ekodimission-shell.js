@@ -3,6 +3,7 @@
   const sourceLocale='ko-KR';
   const christmasLocale=document.querySelector('[data-christmas-page]')?.dataset.christmasLocale||'';
   const christmasEnglish=christmasLocale==='en';
+  const christmasChurch=document.querySelector('[data-christmas-page]')?.dataset.christmasSite==='church';
   const christmasT=(ko,en)=>christmasEnglish?en:ko;
   // Redirect legacy year anchors formerly embedded in the news page.
   if(location.pathname.replace(/\/+$/,'')==='/ekodimission/stories'&&/^#history-20\d{2}$/.test(location.hash)){
@@ -86,7 +87,7 @@
     const current=location.pathname.replace(/\/+$/,'')||'/';
     const link=item=>{
       const a=document.createElement('a');
-      a.href=item.href;a.textContent=christmasEnglish?({연혁:'History',공지:'News',묵상:'Devotion',일정:'Schedule',방송:'Live',활동:'Activities'}[item.label]||item.label):item.label;
+      a.href=item.href;a.textContent=christmasEnglish?({연혁:'History',공지:'News',묵상:'Devotion',일정:'Schedule',방송:'Live',활동:'Activities','교회 홈':'Church home',예배:'Worship',함께하기:'Together'}[item.label]||item.label):item.label;
       const targetUrl=new URL(a.href,location.origin);
       const target=targetUrl.pathname.replace(/\/+$/,'')||'/';
       const isCurrent=targetUrl.hash?current===target&&targetUrl.hash===location.hash:current===target;
@@ -96,7 +97,10 @@
       }
       return a;
     };
-    const links=contract.links.map(link);
+    const navItems=christmasChurch?[
+      {href:'/church',label:'교회 홈'},{href:'/ekodichurch/devotion/',label:'묵상'},{href:'/ekodichurch/#worship',label:'예배'},{href:'/church/notices',label:'공지'},{href:'/church/schedule',label:'일정'},{href:'/ekodichurch/#together',label:'함께하기'}
+    ]:contract.links;
+    const links=navItems.map(link);
     const primary=links.filter((a,index)=>primaryIndices.has(index));
     const secondary=links.filter((a,index)=>!primaryIndices.has(index));
     const dropdown=(className,label,items)=>{
@@ -120,6 +124,7 @@
     more.addEventListener('keydown',event=>{if(event.key==='Escape'){more.open=false;summary.focus()}});
     document.addEventListener('click',event=>{if(more.open&&!more.contains(event.target))more.open=false});
     const mobile=dropdown('mission-nav-mobile','메뉴',contract.links);
+    if(christmasChurch)mobile.querySelector('.mission-nav-menu').replaceChildren(...navItems.map(link));
     if(christmasEnglish)mobile.querySelector('summary').textContent='Menu';
     const language=document.createElement('label');
     language.className='mission-language';
@@ -222,7 +227,7 @@
     }
   }
 
-  const MISSION_LOGIN='/auth/?site=mission&return_to='+encodeURIComponent(location.origin==='https://ekodi.kr'&&(location.pathname.startsWith('/ekodimission')||christmasLocale&&location.pathname==='/mission/christmas/2026')?location.href:'https://ekodi.kr/ekodimission');
+  const MISSION_LOGIN='/auth/?site='+(christmasChurch?'church':'mission')+'&return_to='+encodeURIComponent(location.origin==='https://ekodi.kr'&&(location.pathname.startsWith('/ekodimission')||christmasLocale&&['/mission/christmas/2026','/church/christmas/2026'].includes(location.pathname))?location.href:'https://ekodi.kr/ekodimission');
   const CENTRAL_AUTH_KEY='sb-renzehysxirjilvdxacv-auth-token';
   const SUPABASE_ORIGIN='https://renzehysxirjilvdxacv.supabase.co';
   const SUPABASE_PUBLIC_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -254,9 +259,10 @@
     const brand=footer.querySelector('strong');
     const description=footer.querySelector('div > p');
     const meta=footer.querySelector('.footnote');
-    if(brand)brand.textContent=christmasT('에코디선교회','EKODI Mission');
-    if(description)description.textContent=christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, and serving alongside our neighbors.');
+    if(brand)brand.textContent=christmasChurch?christmasT('에코디교회','EKODI Church'):christmasT('에코디선교회','EKODI Mission');
+    if(description)description.textContent=christmasChurch?christmasT('말씀으로 삶을 읽고 함께 살아내는 공동체.','A community living out the Word together.'):christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, and serving alongside our neighbors.');
     if(meta)meta.textContent='EKODI MISSION · ekodi.kr/ekodimission';
+    if(christmasChurch&&meta)meta.textContent='EKODI CHURCH · ekodi.kr/church';
   }
   function mountDevotionAuthNextToAdmin(authRow, devotion){
     const renderer=devotion.querySelector('[data-ekodi-devotion]');
