@@ -566,6 +566,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isSinglesRoute(url.pathname))return routeSinglesSurface(request,env);
     const siteBoard=await handleSiteBoardRequest(request,env);
     if(siteBoard){
+      // Public greetings are user-authored plain text, not site URL markup.
+      if(/^\/(?:mission|church|ekodimission|ekodichurch)\/board\/api\/christmas-2026\/messages(?:\/moderate)?\/?$/.test(url.pathname))return siteBoard;
       if(!/^\/mission\/board(?:\/|$)/.test(url.pathname)||!['GET','HEAD'].includes(request.method)||!siteBoard.ok)return siteBoard;
       const type=String(siteBoard.headers.get('content-type')||'').toLowerCase();
       if(!/(?:text\/html|application\/json)/.test(type))return siteBoard;
