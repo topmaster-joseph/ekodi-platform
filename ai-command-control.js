@@ -299,6 +299,31 @@ export async function handleEkodiV8CommandControl(request, env) {
       notice:'Provider configured status is not proof of healthy connection. Reuse suggestions are not execution authority. Local provider verification is not yet wired.' });
   }
 
+  // Read-only proof that the existing logged-in administrator can submit official tasks.
+  // Does not issue credentials, elevate privileges, approve a human gate or authorize release.
+  if (url.pathname === `${PREFIX}/orchestrator/session`) {
+    if (request.method !== 'GET') return json(request, env, { ok:false, code:'ORCHESTRATOR_SESSION_READ_ONLY' }, 405);
+    if (url.origin !== 'https://ekodi.kr' || ['cross-site','same-site'].includes(request.headers.get('sec-fetch-site')||'') ||
+        (request.headers.get('origin') && request.headers.get('origin') !== url.origin)) {
+      return json(request, env, { ok:false, code:'ORCHESTRATOR_SAME_ORIGIN_REQUIRED' }, 403);
+    }
+    const readDenied = requirePlatformSuperAdmin('ai:read'); if (readDenied) return readDenied;
+    const operateDenied = requirePlatformSuperAdmin('ai:operate'); if (operateDenied) return operateDenied;
+    try {
+      const identity = await resolveOrchestratorPlatformAdminIdentity(env, auth.session);
+      if (!identity) return json(request, env, { ok:false, code:'ORCHESTRATOR_CANONICAL_ADMIN_REQUIRED' }, 403);
+      return json(request, env, {
+        ok:true, code:'EKODI_ORCHESTRATOR_SESSION_READY',
+        sessionAuthenticated:true, canonicalAdminVerified:true,
+        taskSubmissionAllowed:true, taskStatusAllowed:true,
+        authority:'ekodi-orchestrator', transport:'first-party-https',
+        executionAuthorized:false, deploymentAuthorized:false, productionVerified:false,
+      });
+    } catch {
+      return json(request, env, { ok:false, code:'ORCHESTRATOR_SESSION_UNAVAILABLE' }, 503);
+    }
+  }
+
   // Official first-party task submission; creates a genuine Orchestrator task/branch
   // but never authorizes a merge, deployment, payment, or human-gate bypass.
   if (request.method === 'POST' && url.pathname === `${PREFIX}/orchestrator/submit`) {
@@ -533,5 +558,5 @@ export async function handleEkodiV8CommandControl(request, env) {
 export const EKODI_V8_COMMAND_CONTROL = Object.freeze({
   version: '1.3.0',
   prefix: PREFIX,
-  surfaces: Object.freeze(['status', 'tasks', 'tasks/:taskId/consultation', 'orchestrator/human-gates', 'orchestrator/tasks/:taskId', 'orchestrator/tasks/:taskId/approve', 'pulse', 'drain', 'collaboration-settings', 'collaboration-settings/audit', 'sovereignty/preview', 'orchestrator/submit', 'site-ai/intent-preview', 'site-ai/fleet']),
+  surfaces: Object.freeze(['status', 'tasks', 'tasks/:taskId/consultation', 'orchestrator/human-gates', 'orchestrator/tasks/:taskId', 'orchestrator/tasks/:taskId/approve', 'pulse', 'drain', 'collaboration-settings', 'collaboration-settings/audit', 'sovereignty/preview', 'orchestrator/submit', 'orchestrator/session', 'site-ai/intent-preview', 'site-ai/fleet']),
 });
