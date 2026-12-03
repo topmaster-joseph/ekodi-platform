@@ -159,3 +159,10 @@ test('discovery stops quietly when the source view is unreachable', async ()=>{
   assert.deepEqual(found,[]);
 });
 
+test('next/previous labels and site suffixes are stripped from titles', ()=>{
+  const items=parseCabinetList('<a href="/briefing/stateCouncilView.do?newsId=148977010">다음기사 제51회 국무회의 브리핑</a><a href="/briefing/stateCouncilView.do?newsId=148975896">이전 글 제49회 국무회의 브리핑</a>');
+  assert.deepEqual(items.map(x=>x.title),['제51회 국무회의 브리핑','제49회 국무회의 브리핑']);
+  const d=parseCabinetItem('<title>제50회 국무회의 브리핑 - 국무회의 브리핑 | 브리핑룸 | 대한민국 정책브리핑</title><span>2026.11.24</span>');
+  assert.equal(d.title,'제50회 국무회의 브리핑');
+});
+
