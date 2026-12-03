@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {readStoredSession,parseMyConfig,presenceOptedOut,restClient,startPresence,stopPresence} from '../points-presence.js';
+import {createEkodiActivityTracker} from '../points-active-client.js';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+function store(entries){const m=new Map(Object.entries(entries));return {get length(){return m.size;},key:i=>[...m.keys()][i],getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,v)};}
+const session={access_token:'member-token',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'u1'}};
+const cfgText=`window.EKODI_MY_CONFIG=${JSON.stringify({dataEnabled:true,pointsEnabled:true,supabaseUrl:'https://lxcxwbdwwojjkgybbqii.supabase.co',supabasePublishableKey:'sb_publishable_x'})};`;
+function doc(){const ev=new Map();return {ev,visibilityState:'visible',hasFocus:()=>true,addEventListener:(t,f)=>ev.set(t,f),removeEventListener:t=>ev.delete(t)};}
+
+test('reads only a valid unexpired stored member session',()=>{
+  assert.deepEqual(readStoredSession(store({'sb-abc-auth-token':JSON.stringify(session)})),{access_token:'member-token'});
+  assert.equal(readStoredSession(store({'sb-abc-auth-token':JSON.stringify({...session,expires_at:1})})),null);
+  assert.equal(readStoredSession(store({other:'x'})),null);
+});
+test('config parser accepts only the My EKODI config shape',()=>{
+  assert.equal(parseMyConfig(cfgText).pointsEnabled,true);
+  assert.equal(parseMyConfig('alert(1)'),null);
+});
+test('opt-out, logged-out, my site and disabled points never start',async()=>{
+  const calls=[];const fetchImpl=async u=>{calls.push(u);return {ok:true,text:async()=>cfgText.replace('"pointsEnabled":true','"pointsEnabled":false')};};
+  assert.equal(await startPresence({siteId:'church',storage:store({'ekodi-points-presence':'off','sb-a-auth-token':JSON.stringify(session)}),fetchImpl,documentRef:doc()}),false);
+  assert.equal(await startPresence({siteId:'church',storage:store({}),fetchImpl,documentRef:doc()}),false);
+  assert.equal(await startPresence({siteId:'my',storage:store({'sb-a-auth-token':JSON.stringify(session)}),fetchImpl,documentRef:doc()}),false);
+  assert.equal(calls.length,0);
+  assert.equal(await startPresence({siteId:'church',storage:store({'sb-a-auth-token':JSON.stringify(session)}),fetchImpl,documentRef:doc()}),false);
+  assert.equal(presenceOptedOut(store({'ekodi-points-presence':'off'})),true);
+});
+test('starts for a signed-in member and sends only server-measured hints with the member token',async()=>{
+  const sent=[];
+  const fetchImpl=async(url,init)=>{
+    if(url==='/my/config.js')return {ok:true,text:async()=>cfgText};
+    sent.push({url,init});return {ok:true,json:async()=>({session_id:'d5b768ab-99ad-4bfc-bc11-111111111111',awarded:false})};
+  };
+  const d=doc();
+  assert.equal(await startPresence({siteId:'church',storage:store({'sb-a-auth-token':JSON.stringify(session)}),fetchImpl,documentRef:d}),true);
+  assert.ok(d.ev.has('scroll')&&d.ev.has('pointermove'));
+  stopPresence();
+  const client=restClient(JSON.parse(cfgText.slice(23,-1)),{fetchImpl,storage:store({'sb-a-auth-token':JSON.stringify(session)})});
+  await client.rpc('ekodi_points_active_heartbeat',{p_site:'church'});
+  assert.equal(sent[0].url,'https://lxcxwbdwwojjkgybbqii.supabase.co/rest/v1/rpc/ekodi_points_active_heartbeat');
+  assert.equal(sent[0].init.headers.authorization,'Bearer member-token');
+  assert.equal(sent[0].init.credentials,'omit');
+});
+test('idle policy: activity within 1 minute counts, 1 minute of nothing pauses; disabled site stops polling',async()=>{
+  let now=0,calls=[],reply={data:{session_id:'d5b768ab-99ad-4bfc-bc11-111111111111'},error:null};
+  const d=doc();
+  const sb={auth:{getSession:async()=>({data:{session:{access_token:'t'}}})},rpc:async(n,p)=>{calls.push(p);return reply;}};
+  const t=createEkodiActivityTracker({supabase:sb,siteId:'church',enabled:true,documentRef:d,clock:()=>now,schedule:()=>1,cancel:()=>{}});
+  t.start();                        // arriving on the page counts as activity
+  now=15000;await t.tick();
+  now=30000;await t.tick();assert.equal(calls.at(-1).p_recent_interaction,true);
+  now=59000;d.ev.get('scroll')();   // reading/scrolling keeps it active
+  now=110000;await t.tick();assert.equal(calls.at(-1).p_recent_interaction,true);
+  now=120000;await t.tick();assert.equal(calls.at(-1).p_recent_interaction,false); // 61s idle
+  reply={data:null,error:{message:'POINT_SITE_DISABLED'}};
+  now=135000;await t.tick();assert.equal(t.running,false);
+});
+test('shell loads presence only on ekodi.kr for signed-in members, never on My EKODI; asset is public',()=>{
+  const shell=read('shell/shell.js');
+  assert.match(shell,/function startPointsPresence\(\)\{\n  if\(!service\?\.id\|\|service\.id==='my'\|\|location\.hostname\.toLowerCase\(\)!=='ekodi\.kr'\|\|!localMemberSession\(\)/);
+  assert.match(shell,/queueMicrotask\(startPointsPresence\)/);
+  assert.match(read('site-worker.js'),/'\/points-presence\.js'/);
+  assert.match(read('scripts/build.mjs'),/'points-presence\.js'/);
+  assert.doesNotMatch(read('points-presence.js'),/service_role|sb_secret_|renzehysxirjilvdxacv/);
+});

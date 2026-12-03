@@ -462,6 +462,13 @@ function startCycleRefresh(){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshThemeCycle();});
 }
 async function fetchJson(url){const response=await fetch(url,{mode:'cors'});if(!response.ok)throw new Error(`${new URL(url).pathname}_${response.status}`);return response.json();}
+// Site-wide activity-time points for signed-in members (owner policy
+// 2026-12-04). Server-measured and server-gated; a site without an enabled
+// active rule stops the clock on the first reply. Never blocks the page.
+function startPointsPresence(){
+  if(!service?.id||service.id==='my'||location.hostname.toLowerCase()!=='ekodi.kr'||!localMemberSession()||handoffPending())return;
+  import('/points-presence.js').then(m=>m.startPresence({siteId:service.id})).catch(()=>{});
+}
 async function boot(){
   // Both files are public and independent. Start together so the first render
   // does not wait for one network round-trip before requesting the other.
@@ -489,7 +496,7 @@ async function boot(){
   if(handedTenant)state.tenantId=handedTenant.slice(0,120);
   if(handedStore)state.storeId=handedStore.slice(0,120);
   if(!state.workspaceName&&state.workspaceKey)state.workspaceName=inferredWorkspaceName(state.workspaceKey);
-  writeStored();applyHostTokens();buildUi();applyProgressiveHomeFocus();startCycleRefresh();queueMicrotask(sendTrafficBeacon);
+  writeStored();applyHostTokens();buildUi();applyProgressiveHomeFocus();startCycleRefresh();queueMicrotask(sendTrafficBeacon);queueMicrotask(startPointsPresence);
 }
 window.EKODIShell={
   setContext:mergeContext,
