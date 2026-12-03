@@ -66,3 +66,17 @@ test('server readiness uses authenticated session, canonical registry, both capa
  const end=server.indexOf('// Official first-party task submission',start);assert.ok(start>=0&&end>start);
  const route=server.slice(start,end);assert.ok(route.includes("request.method !== 'GET'"));assert.ok(route.includes("url.origin !== 'https://ekodi.kr'"));assert.ok(route.includes("requirePlatformSuperAdmin('ai:read')"));assert.ok(route.includes("requirePlatformSuperAdmin('ai:operate')"));assert.ok(route.includes("resolveOrchestratorPlatformAdminIdentity(env, auth.session)"));assert.ok(route.includes("deploymentAuthorized:false"));assert.ok(!route.includes("submitOrchestratorTask("));assert.ok(!route.includes("approveOrchestratorTask("));assert.ok(server.indexOf('const auth = await sessionCheck(request, env);')<start);
 });
+
+test('first-party connect control invokes only the existing authenticated connection check',()=>{
+ assert.match(source,/id="ekodiAssistConnectExecution"/);
+ const start=source.indexOf("const connectButton=root.querySelector('#ekodiAssistConnectExecution')");
+ const end=source.indexOf("input.addEventListener('keydown'",start);
+ assert.ok(start>=0&&end>start);
+ const handlers=source.slice(start,end);
+ assert.ok(handlers.includes("await submitAi('/실행연결')"));
+ assert.ok(handlers.includes("connectButton.disabled=true"));
+ assert.ok(handlers.includes("finally{connectButton.disabled=false}"));
+ const formHandler=handlers.slice(handlers.indexOf("form.addEventListener('submit'"));
+ assert.ok(formHandler.includes("if(target==='ekodi'||/^\\/(?:배포|작업|실행연결)(?:\\s|$)/u.test(text))".replaceAll('\\\\','\\')));
+ assert.ok(formHandler.indexOf("submitAi(text);return")<formHandler.indexOf("handoffCommand(target,text)"));
+});
