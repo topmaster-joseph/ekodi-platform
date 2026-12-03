@@ -5,8 +5,12 @@ import {generateKeyPairSync,sign,createHash} from 'node:crypto';
 import {executeSyntheticBrowserPlan} from './ekodi-scoped-browser-execution.mjs';
 const html='<!doctype html><html><meta charset="utf-8"><link rel="icon" href="/favicon"><body><label>Label<input id="name"></label><select id="kind"><option value="a">A</option><option value="b">B</option></select><label><input id="agree" type="checkbox">Agree</label><button id="submit">Submit</button><p id="result">Pending</p><script>document.querySelector("#submit").onclick=async()=>{const r=await fetch("/submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:document.querySelector("#name").value,kind:document.querySelector("#kind").value,agree:document.querySelector("#agree").checked})});if(r.ok)document.querySelector("#result").textContent="Verified saved"}</script></body></html>';
 const uploadHtml='<!doctype html><html><meta charset="utf-8"><link rel="icon" href="/favicon"><body><input type="file" id="file"><button id="send">Upload</button><p id="result">Pending</p><script>document.querySelector("#send").onclick=async()=>{const file=document.querySelector("#file").files[0];if(!file)return;const r=await fetch("/upload",{method:"POST",headers:{"content-type":"text/plain"},body:await file.arrayBuffer()});if(r.ok)document.querySelector("#result").textContent="Verified upload"}</script></body></html>';
+const downloadBytes=Buffer.from('Synthetic document download proof','utf8');
+const downloadHtml='<!doctype html><html><meta charset="utf-8"><link rel="icon" href="/favicon"><body><a id="download" href="/download-file" download="synthetic-download.txt">Download</a><p id="result">Ready for verification</p></body></html>';
 let writes=0,stored=null,uploaded=null,uploadCount=0;
 const server=createServer(async(req,res)=>{
+ if(req.method==='GET'&&req.url==='/download-form'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(downloadHtml)}
+ if(req.method==='GET'&&req.url==='/download-file'){res.writeHead(200,{'content-type':'text/plain','content-disposition':'attachment; filename="synthetic-download.txt"','content-length':downloadBytes.length});return res.end(downloadBytes)}
  if(req.method==='GET'&&req.url==='/upload-form'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(uploadHtml)}
  if(req.method==='POST'&&req.url==='/upload'){const chunks=[];for await(const chunk of req)chunks.push(chunk);uploaded=Buffer.concat(chunks);uploadCount++;res.writeHead(201,{'content-type':'application/json'});return res.end('{"ok":true}')}
  if(req.method==='GET'&&req.url==='/form'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html)}
@@ -41,5 +45,12 @@ try{
  assert.equal(bad.ok,false);assert.equal(uploadCount,0);
  const uploadReceipt=await executeSyntheticBrowserPlan(grant(uploadPlan),{...authority,resolveSyntheticFile:resolver});
  assert.equal(uploadReceipt.ok,true,JSON.stringify(uploadReceipt));assert.equal(uploadReceipt.successfulMutationResponses,1);assert.equal(uploadCount,1);assert.deepEqual(uploaded,bytes);
- console.log('EKODI_SCOPED_BROWSER_SYNTHETIC_OK: fill, select, check, submit, verified save, replay denied, hash-bound upload');
+ const downloadPlan={...p,nonce:'synthetic-download-unique',startPath:'/download-form',issuedAt:Date.now(),expiresAt:Date.now()+120000,actions:[{type:'download',selector:'#download',fileId:'fixture-download-01',fileSha256:createHash('sha256').update(downloadBytes).digest('hex'),fileName:'synthetic-download.txt',mimeType:'text/plain',size:downloadBytes.length},{type:'assertText',selector:'#result',text:'Ready for verification'}],requests:[{method:'GET',path:'/download-form',maxCalls:1},{method:'GET',path:'/favicon',maxCalls:2},{method:'GET',path:'/download-file',maxCalls:1}]};
+ let savedDownloads=0;
+ const sink=async file=>{assert.equal(file.fileId,'fixture-download-01');assert.deepEqual(file.bytes,downloadBytes);savedDownloads++;return true};
+ const wrongDownload=await executeSyntheticBrowserPlan(grant({...downloadPlan,nonce:'synthetic-download-bad',actions:[{...downloadPlan.actions[0],fileSha256:'0'.repeat(64)},downloadPlan.actions[1]]}),{...authority,acceptSyntheticFile:sink});
+ assert.equal(wrongDownload.ok,false);assert.equal(savedDownloads,0);
+ const downloadReceipt=await executeSyntheticBrowserPlan(grant(downloadPlan),{...authority,acceptSyntheticFile:sink});
+ assert.equal(downloadReceipt.ok,true,JSON.stringify(downloadReceipt));assert.equal(downloadReceipt.verifiedDownloads,1);assert.equal(savedDownloads,1);
+ console.log('EKODI_SCOPED_BROWSER_SYNTHETIC_OK: fill, select, check, submit, verified save, replay denied, hash-bound upload and download');
 }finally{await new Promise(resolve=>server.close(resolve))}
