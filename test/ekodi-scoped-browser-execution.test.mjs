@@ -37,3 +37,10 @@ test('upload action requires bounded synthetic file identity and digest, never a
  const p=plan();p.actions.unshift(action);assert.doesNotThrow(()=>validateSyntheticBrowserPlan(p));
  for(const patch of [{fileName:'../secret.txt'},{fileName:'document.pdf'},{fileSha256:'bad'},{size:65537},{mimeType:'application/octet-stream'},{path:'/etc/passwd'},{fileId:'../file'}])assert.throws(()=>validateSyntheticBrowserPlan({...p,actions:[{...action,...patch},...p.actions.slice(1)]}),/BROWSER_FILE_SCOPE_INVALID/);
 });
+
+test('download requires the same signed bounded metadata and only one download per task',()=>{
+ const action={type:'download',selector:'#download',fileId:'fixture-download-01',fileSha256:hash,fileName:'synthetic-proof.txt',mimeType:'text/plain',size:20};
+ const p=plan();p.actions.unshift(action);assert.doesNotThrow(()=>validateSyntheticBrowserPlan(p));
+ for(const patch of [{fileName:'../secret.txt'},{fileSha256:'bad'},{size:65537},{path:'/tmp/result'}])assert.throws(()=>validateSyntheticBrowserPlan({...p,actions:[{...action,...patch},...p.actions.slice(1)]}),/BROWSER_FILE_SCOPE_INVALID/);
+ assert.throws(()=>validateSyntheticBrowserPlan({...p,actions:[action,...p.actions]}),/BROWSER_DOWNLOAD_BUDGET_INVALID/);
+});
