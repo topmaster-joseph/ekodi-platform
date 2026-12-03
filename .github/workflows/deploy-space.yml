@@ -31,6 +31,8 @@ on:
       - 'mnubiz-public-page.js'
       - 'mnubiz-suncheon-page.js'
       - 'test/mnubiz-suncheon.test.mjs'
+      - 'mnubiz-members-page.js'
+      - 'test/mnubiz-members.test.mjs'
       - 'realtime-tenant-registry.js'
       - 'tenant-live-page.js'
       - 'storefront-page.js'
@@ -105,6 +107,8 @@ on:
       - 'mnubiz-public-page.js'
       - 'mnubiz-suncheon-page.js'
       - 'test/mnubiz-suncheon.test.mjs'
+      - 'mnubiz-members-page.js'
+      - 'test/mnubiz-members.test.mjs'
       - 'realtime-tenant-registry.js'
       - 'tenant-live-page.js'
       - 'storefront-page.js'
@@ -222,7 +226,7 @@ jobs:
           node --check pizzamaru-catalog.js
           node --check jadam-storefront.js
           node --check space/app.js
-          node --test test/space-auth-apex-constitution.test.mjs test/workspace-routing-10g.test.mjs test/store-discovery.test.mjs test/store-operating-space.test.mjs test/store-user-site-admin.test.mjs test/storefront-public.test.mjs test/pizzamaru-full-menu-social.test.mjs test/jadam-storefront-brand.test.mjs test/ekodimission-site.test.mjs test/ekodimission-home-and-media-consent.test.mjs test/organization-subsite.test.mjs test/mnubiz-workspace.test.mjs test/mnubiz-suncheon.test.mjs
+          node --test test/space-auth-apex-constitution.test.mjs test/workspace-routing-10g.test.mjs test/store-discovery.test.mjs test/store-operating-space.test.mjs test/store-user-site-admin.test.mjs test/storefront-public.test.mjs test/pizzamaru-full-menu-social.test.mjs test/jadam-storefront-brand.test.mjs test/ekodimission-site.test.mjs test/ekodimission-home-and-media-consent.test.mjs test/organization-subsite.test.mjs test/mnubiz-workspace.test.mjs test/mnubiz-suncheon.test.mjs test/mnubiz-members.test.mjs
           node scripts/validate-ekodimission-shell-contract.mjs
           node --test test/ekodimission-shell-contract.test.mjs test/ekodimission-photo-upload.test.mjs
           grep -Fq "pattern = \"space.ekodi.kr\"" wrangler.space.toml
@@ -1298,3 +1302,25 @@ jobs:
           grep -Eiq '^x-ekodi-shell:[[:space:]]*v2' /tmp/mnubiz.headers
           grep -Eiq '^x-ekodi-user-footer:[[:space:]]*shared' /tmp/mnubiz.headers
           echo 'mnubiz public UI verified with CSP-safe CSS and shared user chrome.'
+
+  # EKODI-AUTH-BROWSER-AUTO-002: runs started by the release bot emit no workflow_run
+  # events, so the production lane dispatches the logged-in check itself (PC + mobile).
+  authenticated-check:
+    needs: production
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.production.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch EKODI authenticated browser check
+        run: |
+          set -euo pipefail
+          for device in desktop mobile-portrait; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ekodi-authenticated-browser-check.yml/dispatches" \
+              -f ref=main -f "inputs[surface_path]=/mnubiz/members" -f "inputs[device_profile]=$device" \
+              -f "inputs[verification_lane]=post-deploy-${GITHUB_RUN_ID}"
+          done
+          echo 'Authenticated checks dispatched (desktop, mobile-portrait).'

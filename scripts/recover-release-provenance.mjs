@@ -3,8 +3,11 @@ import { rateLimitDecision, isIntegrationScopeRefusal, staleWorkflowFiles, stale
 import {findExactHumanGateApproval} from './release-human-gate-evidence.mjs';
 
 const repo=String(process.env.GITHUB_REPOSITORY||'').trim();
-const eventName=String(process.env.GITHUB_EVENT_NAME||'').trim();
-const eventPath=String(process.env.GITHUB_EVENT_PATH||'').trim();
+// GitHub does not let a step override GITHUB_EVENT_NAME, so the workflow_run/dispatch
+// trigger declares the resolved PR event explicitly (RELEASE-RECOVERY-TRIGGER-20261203).
+const eventName=String(process.env.EKODI_RECOVERY_EVENT_NAME||process.env.GITHUB_EVENT_NAME||'').trim();
+// RELEASE-RECOVERY-TRIGGER-20261203: the workflow_run trigger hands over a resolved PR payload.
+const eventPath=String(process.env.EKODI_RECOVERY_EVENT_PATH||process.env.GITHUB_EVENT_PATH||'').trim();
 const ghToken=String(process.env.GH_TOKEN||'').trim();
 // EKODI-RELEASE-WORKFLOWS-TOKEN-001 (owner approval 2026-11-22): GITHUB_TOKEN can never
 // hold the `workflows` permission, so a release whose change touches .github/workflows is
