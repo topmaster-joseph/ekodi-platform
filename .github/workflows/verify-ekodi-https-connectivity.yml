@@ -1,0 +1,27 @@
+name: Verify EKODI HTTPS Connectivity
+on:
+  pull_request:
+    paths:
+      - 'scripts/verify-ekodi-https-connectivity.mjs'
+      - 'test/verify-ekodi-https-connectivity.test.mjs'
+      - 'test/admin-assist-official-https-handoff.test.mjs'
+      - 'admin-assist-dock.js'
+      - '.github/workflows/verify-ekodi-https-connectivity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify bounded recovery and official handoff contracts
+        run: node --test test/verify-ekodi-https-connectivity.test.mjs test/admin-assist-official-https-handoff.test.mjs
+      - name: Observe canonical public DNS and verified HTTPS
+        run: node scripts/verify-ekodi-https-connectivity.mjs
