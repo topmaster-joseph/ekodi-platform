@@ -58,18 +58,18 @@ returns jsonb language plpgsql security definer set search_path = public, extens
 declare
   uid uuid := auth.uid();
   stored text;
-  ok boolean;
+  v_ok boolean;
 begin
   if uid is null then raise exception 'login_required' using errcode='28000'; end if;
-  if (select count(*) from public.mnubiz_roster_attempts where user_id=uid and not ok and attempted_at>now()-interval '15 minutes')>=5
-     or (select count(*) from public.mnubiz_roster_attempts where user_id=uid and not ok and attempted_at>now()-interval '1 day')>=15 then
+  if (select count(*) from public.mnubiz_roster_attempts a where a.user_id=uid and not a.ok and a.attempted_at>now()-interval '15 minutes')>=5
+     or (select count(*) from public.mnubiz_roster_attempts a where a.user_id=uid and not a.ok and a.attempted_at>now()-interval '1 day')>=15 then
     raise exception 'too_many_attempts' using errcode='P0001';
   end if;
-  select code_hash into stored from public.mnubiz_roster_access where id=1;
+  select r.code_hash into stored from public.mnubiz_roster_access r where r.id=1;
   if stored is null then raise exception 'not_configured' using errcode='P0001'; end if;
-  ok := coalesce(length(p_code) between 4 and 64, false) and extensions.crypt(p_code, stored)=stored;
-  insert into public.mnubiz_roster_attempts(user_id,ok) values (uid,ok);
-  if not ok then return jsonb_build_object('ok',false); end if;
+  v_ok := coalesce(length(p_code) between 4 and 64, false) and extensions.crypt(p_code, stored)=stored;
+  insert into public.mnubiz_roster_attempts(user_id,ok) values (uid,v_ok);
+  if not v_ok then return jsonb_build_object('ok',false); end if;
   return jsonb_build_object('ok',true,'members',coalesce((
     select jsonb_agg(jsonb_build_object('name',name,'role',role_label,'title',title,'events',events) order by sort_order,name)
     from public.mnubiz_alumni_roster),'[]'::jsonb));
