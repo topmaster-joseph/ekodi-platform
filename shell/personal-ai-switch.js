@@ -63,21 +63,54 @@ function currentLabel(st){
 }
 function emit(st){try{window.dispatchEvent(new CustomEvent('ekodi:personal-ai-change',{detail:{preference:st?.preference||null,label:currentLabel(st)}}));}catch{}}
 
-const STYLE=`.ekodi-pai-chip{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:4px 10px;border:1px solid rgba(127,127,127,.35);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap}
+const STYLE=`.ekodi-pai-chip{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:6px 12px;min-height:36px;border:1px solid rgba(127,127,127,.35);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+.ekodi-pai-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:#16a34a;flex:none}
 .ekodi-pai-chip:hover{background:rgba(127,127,127,.12)}
-.ekodi-pai-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px}
-.ekodi-pai-panel{width:min(420px,100%);max-height:86vh;overflow:auto;background:#fff;color:#0f172a;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:20px;font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
-.ekodi-pai-panel h2{margin:0 0 4px;font-size:18px}.ekodi-pai-panel p{margin:0 0 12px;color:#475569;font-size:13px}
-.ekodi-pai-option{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:12px;margin:0 0 8px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+.ekodi-pai-chip:focus-visible,.ekodi-pai-option:focus-visible,.ekodi-pai-actions a:focus-visible,.ekodi-pai-actions button:focus-visible,.ekodi-pai-x:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.ekodi-pai-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px;animation:ekodi-pai-fade .16s ease-out}
+.ekodi-pai-panel{position:relative;width:min(440px,100%);max-height:86vh;overflow:auto;overscroll-behavior:contain;background:#fff;color:#0f172a;border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,.28);padding:22px 20px 18px;font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;text-align:left;animation:ekodi-pai-pop .18s ease-out}
+.ekodi-pai-panel h2{margin:0 40px 4px 0;font-size:20px;font-weight:800;letter-spacing:-.02em;color:#0f172a}
+.ekodi-pai-panel p{margin:0 0 14px;color:#475569;font-size:14px}
+.ekodi-pai-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:#f1f5f9;color:#334155;font:600 20px/1 system-ui,sans-serif;cursor:pointer}
+.ekodi-pai-group{margin:14px 0 8px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#64748b}
+.ekodi-pai-option{display:flex;gap:12px;align-items:center;width:100%;min-height:60px;text-align:left;padding:12px 14px;margin:0 0 8px;border:1.5px solid #e2e8f0;border-radius:14px;background:#fff;color:inherit;font:inherit;cursor:pointer;transition:border-color .12s,background .12s}
+.ekodi-pai-option:hover{border-color:#94a3b8}
 .ekodi-pai-option[aria-pressed="true"]{border-color:#2563eb;background:#eff6ff}
-.ekodi-pai-option small{display:block;color:#64748b;font-size:12px}
-.ekodi-pai-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.ekodi-pai-actions a,.ekodi-pai-actions button{flex:1 1 auto;text-align:center;padding:10px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
-.ekodi-pai-actions .primary{background:#0f172a;border-color:#0f172a;color:#fff}
-.ekodi-pai-note{margin-top:10px;font-size:12px;color:#64748b}
-.ekodi-pai-toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483001;background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}`;
+.ekodi-pai-option[disabled]{opacity:.6;cursor:progress}
+.ekodi-pai-dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #94a3b8;background:#fff;box-sizing:border-box}
+.ekodi-pai-option[aria-pressed="true"] .ekodi-pai-dot{border:6px solid #2563eb}
+.ekodi-pai-text{flex:1;min-width:0}
+.ekodi-pai-option strong{display:block;font-size:15px;font-weight:700;color:#0f172a}
+.ekodi-pai-option small{display:block;margin-top:2px;color:#64748b;font-size:13px;line-height:1.4}
+.ekodi-pai-badge{flex:none;padding:3px 8px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px;font-weight:700}
+.ekodi-pai-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ekodi-pai-actions a,.ekodi-pai-actions button{flex:1 1 140px;display:inline-flex;align-items:center;justify-content:center;min-height:46px;text-align:center;padding:10px 14px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;box-sizing:border-box}
+.ekodi-pai-actions button[disabled]{flex-basis:100%;color:#94a3b8;background:#f8fafc;cursor:not-allowed}
+.ekodi-pai-actions .primary{flex-basis:100%;background:#0f172a;border-color:#0f172a;color:#fff}
+.ekodi-pai-note{margin-top:12px;padding:10px 12px;border-radius:12px;background:#f8fafc;font-size:12px;line-height:1.5;color:#64748b}
+.ekodi-pai-toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483001;max-width:calc(100vw - 32px);background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font:14px/1.4 system-ui,-apple-system,"Noto Sans KR",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);text-align:center}
+@keyframes ekodi-pai-fade{from{opacity:0}to{opacity:1}}
+@keyframes ekodi-pai-pop{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (max-width:600px){
+.ekodi-pai-backdrop{align-items:flex-end;padding:0}
+.ekodi-pai-panel{width:100%;max-height:90vh;border-radius:22px 22px 0 0;padding:28px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.ekodi-pai-panel::before{content:"";position:absolute;top:10px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#cbd5e1}
+.ekodi-pai-x{top:16px}
+.ekodi-pai-actions a,.ekodi-pai-actions button{flex-basis:calc(50% - 4px)}
+.ekodi-pai-chip{margin-left:4px;padding:6px 10px}
+}
+@media (prefers-reduced-motion:reduce){.ekodi-pai-backdrop,.ekodi-pai-panel{animation:none}}`;
+// 사이트 CSP(style-src 'self')는 페이지에 끼워 넣은 <style>을 막는다. CSSOM으로 만든 시트(adoptedStyleSheets)는
+// CSP 대상이 아니므로 먼저 그것을 쓰고, 지원하지 않는 브라우저에서만 <style>로 대신한다.
+let styleSheet=null;
 function ensureStyle(){
-  if(document.querySelector('style[data-ekodi-personal-ai-style]'))return;
+  if(styleSheet||document.querySelector('style[data-ekodi-personal-ai-style]'))return;
+  try{
+    if('adoptedStyleSheets' in Document.prototype&&'replaceSync' in CSSStyleSheet.prototype){
+      styleSheet=new CSSStyleSheet();styleSheet.replaceSync(STYLE);
+      document.adoptedStyleSheets=[...document.adoptedStyleSheets,styleSheet];return;
+    }
+  }catch{styleSheet=null;}
   const st=document.createElement('style');st.dataset.ekodiPersonalAiStyle=VERSION;st.textContent=STYLE;document.head.append(st);
 }
 function toast(text){
@@ -103,15 +136,17 @@ async function choose(){
   if(!session()){location.assign('https://ekodi.kr/auth/?return_to='+encodeURIComponent(location.href));return null;}
   let st;try{st=await status(true);}catch(error){toast(error.message);return null;}
   return new Promise(resolve=>{
-    const close=value=>{backdrop.remove();document.removeEventListener('keydown',onKey);resolve(value);};
+    const close=value=>{backdrop.remove();document.documentElement.style.overflow='';document.removeEventListener('keydown',onKey);resolve(value);};
     const onKey=e=>{if(e.key==='Escape')close(null);};
     const pref=st.preference||{};const list=accounts(st);
     const current=pref.mode==='off'?'off':pref.mode==='personal-first'&&list.some(p=>p.id===pref.preferredProvider)?pref.preferredProvider:(list.length&&pref.mode!=='ekodi-first'?(list.find(p=>p.id===pref.preferredProvider)||list[0]).id:'auto');
-    const option=(id,title,sub)=>{const b=el('button',{type:'button',className:'ekodi-pai-option'},[el('span',{textContent:id===current?'●':'○'}),el('span',{},[el('strong',{textContent:title}),el('small',{textContent:sub})])]);b.setAttribute('aria-pressed',String(id===current));b.addEventListener('click',async()=>{b.disabled=true;try{await select(id);toast(title+' 사용으로 설정했습니다.');close(id);}catch(error){toast(error.message);b.disabled=false;}});return b;};
+    const option=(id,title,sub)=>{const on=id===current;const b=el('button',{type:'button',className:'ekodi-pai-option'},[el('span',{className:'ekodi-pai-dot'}),el('span',{className:'ekodi-pai-text'},[el('strong',{textContent:title}),el('small',{textContent:sub})]),on?el('span',{className:'ekodi-pai-badge',textContent:'사용 중'}):null]);b.setAttribute('aria-pressed',String(id===current));b.addEventListener('click',async()=>{b.disabled=true;try{await select(id);toast(title+' 사용으로 설정했습니다.');close(id);}catch(error){toast(error.message);b.disabled=false;}});return b;};
     const panel=el('div',{className:'ekodi-pai-panel',role:'dialog'});panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','내 AI 선택');
-    panel.append(el('h2',{textContent:'내 AI 선택'}),el('p',{textContent:'선택한 계정은 에코디 모든 사이트에 똑같이 적용됩니다. 언제든 바꿀 수 있습니다.'}));
+    panel.append(el('button',{type:'button',className:'ekodi-pai-x',textContent:'×',onclick:()=>close(null)}),el('h2',{textContent:'내 AI 선택'}),el('p',{textContent:'선택한 계정은 에코디 모든 사이트에 똑같이 적용됩니다. 언제든 바꿀 수 있습니다.'}));
+    panel.lastElementChild.previousElementSibling.previousElementSibling.setAttribute('aria-label','닫기');
+    if(list.length)panel.append(el('div',{className:'ekodi-pai-group',textContent:'내 계정'}));
     for(const p of list)panel.append(option(p.id,label(p)+' · 내 계정',p.kind==='personal-oauth'?'내 ChatGPT 플랜 사용량으로 응답 · 에코디 비용 0원':'내 API 키로 응답 · 사용료는 본인 계정'));
-    panel.append(option('auto','에코디 자동 선택','상황에 맞게 에코디가 알아서 고릅니다'),option('off','AI 사용 안 함','AI 없이 에코디 기본 기능만 씁니다'));
+    panel.append(el('div',{className:'ekodi-pai-group',textContent:'기본 설정'}),option('auto','에코디 자동 선택','상황에 맞게 에코디가 알아서 고릅니다'),option('off','AI 사용 안 함','AI 없이 에코디 기본 기능만 씁니다'));
     const actions=el('div',{className:'ekodi-pai-actions'});
     const chatgpt=(st.providers||[]).find(p=>p.id==='chatgpt-plan');
     if(chatgpt&&!chatgpt.connected){
@@ -126,7 +161,8 @@ async function choose(){
     backdrop.addEventListener('click',e=>{if(e.target===backdrop)close(null);});
     document.addEventListener('keydown',onKey);
     document.body.append(backdrop);
-    panel.querySelector('button')?.focus();
+    (panel.querySelector('.ekodi-pai-option[aria-pressed="true"]')||panel.querySelector('.ekodi-pai-option'))?.focus();
+    document.documentElement.style.overflow='hidden';
   });
 }
 
