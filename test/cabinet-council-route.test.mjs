@@ -123,3 +123,15 @@ test('rounds shown only as buttons or image alt text are still listed once', ()=
   assert.equal(items.filter(x=>x.round===49).length,1);
 });
 
+
+test('first page is retried once and later pages stop at the first empty batch', async ()=>{
+  const calls=[];let failedOnce=false;
+  const list=await loadCabinetList({force:true,fetcher:async url=>{
+    calls.push(url);
+    if(url.endsWith('pageIndex=1')&&!failedOnce){failedOnce=true;throw new Error('source_http_429')}
+    return url.endsWith('pageIndex=1')?LIST_PAGE:'';
+  }});
+  assert.equal(list.ok,true);
+  assert.ok(list.items.some(x=>x.id==='148975896'));
+  assert.deepEqual(calls.map(u=>u.split('=').pop()),['1','1','2','3'],'retry page 1, then one batch of two, then stop');
+});

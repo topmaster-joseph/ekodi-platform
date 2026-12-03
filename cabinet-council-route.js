@@ -163,13 +163,26 @@ async function cachePut(key,value,ttl,ctx){
 }
 const LIST_KEY='https://ekodi.kr/__cache/cabinet/list/v3';
 const LIST_STALE_KEY='https://ekodi.kr/__cache/cabinet/list-stale/v3';
+const LEGACY_STALE_KEYS=['https://ekodi.kr/__cache/cabinet/list-stale/v2','https://ekodi.kr/__cache/cabinet/list-stale/v1'];
 const itemKey=id=>`https://ekodi.kr/__cache/cabinet/item/v1/${id}`;
 
 export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
   // '지금 확인'도 30초 안에 다시 누르면 캐시본을 준다(원출처 과호출 방지).
   const hit=await cacheGet(LIST_KEY);
   if(hit?.items?.length&&(!force||Date.now()-Date.parse(hit.fetchedAt||0)<30000))return {...hit,cache:'hit'};
-  const pages=await Promise.allSettled(Array.from({length:LIST_PAGES},(_,i)=>fetcher(`${CABINET_SOURCE_LIST}?pageIndex=${i+1}`)));
+  // 원출처 과부하·차단을 피하려고 1쪽을 먼저(실패 시 1회 재시도) 읽고, 나머지는 2개씩 나눠 읽는다.
+  const readPage=async n=>{try{return {status:'fulfilled',value:await fetcher(`${CABINET_SOURCE_LIST}?pageIndex=${n}`)}}catch(e){return {status:'rejected',reason:e}}};
+  const pages=[];
+  let first=await readPage(1);
+  if(first.status==='rejected'){await new Promise(r=>setTimeout(r,400));first=await readPage(1)}
+  pages.push(first);
+  if(first.status==='fulfilled'){
+    for(let n=2;n<=LIST_PAGES;n+=2){
+      const batch=await Promise.all([readPage(n),...(n+1<=LIST_PAGES?[readPage(n+1)]:[])]);
+      pages.push(...batch);
+      if(batch.every(p=>p.status==='fulfilled'&&!parseCabinetList(p.value).some(x=>x.detail!==false)))break; // 빈 쪽이면 끝
+    }
+  }
   const merged=new Map();let okPages=0;
   for(const p of pages){if(p.status!=='fulfilled')continue;const items=parseCabinetList(p.value);if(items.length)okPages++;for(const it of items)if(!merged.has(it.id))merged.set(it.id,it)}
   const realRounds=new Set([...merged.values()].filter(x=>x.detail!==false&&x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
@@ -181,7 +194,8 @@ export async function loadCabinetList({ctx,fetcher=fetchText,force=false}={}){
     await cachePut(LIST_STALE_KEY,body,7*24*3600,ctx);
     return {...body,cache:'miss'};
   }
-  const stale=lastGoodList||await cacheGet(LIST_STALE_KEY);
+  let stale=lastGoodList||await cacheGet(LIST_STALE_KEY);
+  for(const key of LEGACY_STALE_KEYS){if(stale?.items?.length)break;stale=await cacheGet(key)}
   const reason=pages[0].status==='rejected'?String(pages[0].reason?.message||pages[0].reason||'source_unreachable'):'source_parse_empty';
   if(stale?.items?.length)return {...stale,ok:true,stale:true,staleReason:reason,cache:'stale'};
   return {ok:false,error:reason,source:CABINET_SOURCE_LIST,items:[]};
@@ -337,6 +351,7 @@ $('cbQuery').addEventListener('input',()=>{if(items.length)render(items,new Set(
 $('cbRefresh').addEventListener('click',()=>poll(true));
 poll(false);
 setInterval(()=>{if(document.visibilityState==='visible')poll(false)},POLL_MS);
+if(!document.querySelector('.cb-item'))setTimeout(()=>poll(false),8000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll(false)});
 })();`;
 
