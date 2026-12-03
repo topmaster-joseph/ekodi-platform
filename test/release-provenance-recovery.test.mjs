@@ -33,12 +33,15 @@ test('release provenance recovery runs on owner standing delegation, gated by ex
 
 test('trusted recovery workflow runs without an approval label and executes only default-branch runtime',async()=>{
   const workflow=await read('.github/workflows/recover-release-provenance.yml');
-  assert.match(workflow,/pull_request_target:/);
-  assert.match(workflow,/types: \[opened, reopened, synchronize, ready_for_review, labeled\]/);
-  assert.match(workflow,/head\.repo\.full_name == github\.repository/);
-  assert.match(workflow,/github\.event\.pull_request\.draft == false/,'draft PRs never release');
+  // RELEASE-RECOVERY-TRIGGER-20261203: pull_request_target is blocked by GitHub in public repos.
+  assert.doesNotMatch(workflow,/^\s*pull_request_target:/m);
+  assert.match(workflow,/workflow_run:\n\s+workflows: \["EKODI AI Orchestration Gate"\]\n\s+types: \[completed\]/);
+  assert.match(workflow,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+  assert.match(workflow,/\.draft==false/,'draft PRs never release');
+  assert.match(workflow,/\.head\.repo\.full_name==\$repo/,'fork PRs never release');
+  assert.match(workflow,/noop-stale-head/,'only the exact gated head is recovered');
   assert.doesNotMatch(workflow,/contains\(github\.event\.pull_request\.labels\.\*\.name, 'orchestrator-human-gate-approved'\)/);
-  assert.match(workflow,/!contains\(github\.event\.pull_request\.head\.ref, '\/orch_'\)/);
+  assert.match(workflow,/!contains\(github\.event\.workflow_run\.head_branch, '\/orch_'\)/);
   assert.match(workflow,/ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.match(workflow,/CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.match(workflow,/CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
