@@ -3,3 +3,4 @@
 .cgma-member-head h2 small{font-size:14px;font-weight:600;color:#6b7280;margin-left:6px}
 .cgma-member-new{border:1px solid #e6eaf1;border-radius:10px;padding:8px 12px;margin:8px 0;background:#fff}
 .cgma-member-new>summary{cursor:pointer;font-weight:700;padding:4px 0}
+.cgma-member-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
