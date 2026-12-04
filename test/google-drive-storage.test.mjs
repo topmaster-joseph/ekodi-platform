@@ -201,7 +201,9 @@ test('Cheonggye realtime member path survives D1 read quota by using encrypted R
 test('Cheonggye 웹관리 A:F contract preserves 비고 as column F', () => {
   assert.match(control, /name:String\(row\[4\]/);
   assert.match(control, /note:String\(row\[5\]/);
-  assert.match(control, /member\.name,member\.note/);
+  // 원본(연도 탭) B:F = 일자·상호·이름·금액·비고, 사본(웹관리) A:F = 연번·가입일·업종·상호·성명·비고
+  assert.match(control, /cheonggyeOriginalRow = m => \[m\.joinedAt, m\.store, m\.name, /);
+  assert.match(control, /m\.store, m\.name, m\.note\|\|''\]/);
   assert.match(cheonggyeAdmin, /name="note"/);
   assert.match(cheonggyeAdmin, /data-sort="note">비고/);
   assert.doesNotMatch(cheonggyeAdmin, /연락처/);

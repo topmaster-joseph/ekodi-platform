@@ -37,13 +37,13 @@ const BUDGET_CSV = csv([
   [], ['2. 지출예산'], ['항목'], [], ['회의비', '임원', '', '', '', '', '500,000'], ['회의비', '운영위', '', '', '', '', '500,000'], ['홍보비', '현수막', '', '', '', '', '600,000'], ['합계'],
 ]);
 
-function harness(role = 'manager') {
+function harness(role = 'manager', { platformAdmin = false } = {}) {
   const db = d1();
   let currentRole = role;
   const fetched = [];
   const deps = {
     base:BASE, json,
-    adminSession:async () => ({ response:json({}, 403) }),
+    adminSession:async () => platformAdmin ? ({ session:{ email:'chair@ekodi.kr', role:'super_admin' } }) : ({ response:json({}, 403) }),
     supabaseJson:async path => path.startsWith('/auth') ? { id:'u', email:`${currentRole}@cgma.kr` } : [{ tenant:'cheonggye', tenant_id:'x', authorization_role:currentRole === 'manager' ? 'admin' : 'member' }],
     workspaceSlugs:new Set(['cheonggye', 'cgma']), adminRoles:new Set(['admin', 'manager', 'owner']),
     fetch:async url => { fetched.push(url); return new Response(url.includes(encodeURIComponent('세부내역2026')) ? LEDGER_CSV : BUDGET_CSV, { headers:{ 'content-type':'text/csv; charset=utf-8' } }); },
@@ -278,4 +278,17 @@ test('CGMA admin home quick actions focus on association work, accounting first'
   assert.ok(home.indexOf("['accounting','수입·지출 입력'") < home.indexOf("['member','정회원 명단'"));
   assert.match(home, /정기총회 참석관리/);
   for (const key of ['work', 'marketing', 'finance', 'tax', 'mail']) assert.match(home, new RegExp(`workspace!=='cgma'&&canSection\\('${key}'\\)`));
+});
+
+test('EKODI 최고관리자는 상인회 공간에서 회원 역할이어도 수입·지출을 바로 입력·수정한다', async () => {
+  const chair = harness('member', { platformAdmin:true });
+  const view = await chair.call('GET');
+  assert.equal(view.status, 200);
+  assert.equal(view.body.role, 'manager');
+  const created = await chair.call('POST', '/entries', { date:'2026-12-04', kind:'지출', category:'기타', description:'다과', amount:12000 });
+  assert.notEqual(created.status, 403, '최고관리자 쓰기 권한');
+  assert.notEqual(created.body.code, 'CGMA_ACCOUNTING_FORBIDDEN');
+  const member = harness('member');
+  assert.equal((await member.call('GET')).body.role, 'member');
+  assert.equal((await member.call('POST', '/entries', { date:'2026-12-04', kind:'지출', category:'기타', description:'다과', amount:12000 })).status, 403);
 });
