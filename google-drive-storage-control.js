@@ -62,6 +62,20 @@ function html(message, ok = false) {
   });
 }
 
+// 연결 실패 이유를 화면에 알려 관리자가 바로 다시 시도할 수 있게 한다(자격증명·토큰 값은 표시하지 않음).
+export function oauthCallbackFailureMessage(error = {}) {
+  const code = String(error?.code || '');
+  const googleError = String(error?.googleError || '').replace(/[^a-z_]/gi, '').slice(0, 40);
+  const retry = '<a href="/admin/settings/storage">Storage 화면</a>에서 「Google 연결」을 다시 눌러 주세요. 휴대폰 앱(카카오톡 등) 안의 브라우저보다 Chrome이나 PC에서 진행하면 안정적입니다.';
+  if (code === 'GOOGLE_SCOPE_NOT_GRANTED' || /insufficient|permission/i.test(String(error?.message || '')))
+    return `Google 권한 화면에서 일부 항목이 선택되지 않았습니다. 다시 연결하면서 <b>모든 항목에 체크</b>한 뒤 「계속」을 눌러 주세요. ${retry} (오류 코드: GOOGLE_SCOPE_NOT_GRANTED)`;
+  if (googleError === 'invalid_grant')
+    return `Google 인증 코드가 이미 사용되었거나 만료되었습니다. ${retry} (오류 코드: invalid_grant)`;
+  if (code === 'GOOGLE_TOKEN_EXCHANGE_FAILED')
+    return `Google 인증 코드를 교환하지 못했습니다. ${retry} (오류 코드: ${googleError || code})`;
+  return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'})`;
+}
+
 function safeAdminReturnPath(value) {
   const candidate = String(value || '').trim();
   if (!candidate || candidate.length > 2048 || !candidate.startsWith('/') || candidate.startsWith('//')) return ADMIN_RETURN_PATH;
@@ -699,6 +713,10 @@ export async function handleGoogleDriveStorageControl(request, env) {
     try {
       const token = await tokenRequest(env,{client_id:googleClientId(env),client_secret:String(env.GOOGLE_DRIVE_CLIENT_SECRET),code,grant_type:'authorization_code',redirect_uri:redirectUri});
       if (!token.refresh_token) return html('Google에서 장기 연결용 refresh token을 받지 못했습니다. 연결을 다시 시도해 주세요.');
+      // Google 권한 화면에서 체크박스를 하나라도 빼면 Drive·시트 호출이 실패한다. 연결 전에 알려 다시 시도하게 한다.
+      const granted = new Set(String(token.scope || '').split(/\s+/).filter(Boolean));
+      const missingScopes = SCOPES.filter(scope => scope.startsWith('https://') && !granted.has(scope));
+      if (token.scope && missingScopes.length) return html(oauthCallbackFailureMessage({ code:'GOOGLE_SCOPE_NOT_GRANTED' }));
       const profile = await about(token.access_token);
       const email = String(profile.user?.emailAddress || '').trim().toLowerCase();
       const domain = email.split('@')[1] || '';
@@ -719,7 +737,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
       // Pending credentials must not overwrite the existing Sheets/Drive cache.
       if (payload.role === 'primary') await autoActivatePrimary(env,id);
       return adminRedirect(payload.returnTo);
-    } catch (error) { console.error('Google Drive OAuth callback failed',error); return html('Google Drive 계정 연결 중 오류가 발생했습니다.'); }
+    } catch (error) { console.error('Google Drive OAuth callback failed',error?.code||'',error?.googleError||'',error?.status||'',error); return html(oauthCallbackFailureMessage(error)); }
   }
 
   if (url.pathname === `${BASE}/cheonggye-members/health` && request.method === 'GET') {
