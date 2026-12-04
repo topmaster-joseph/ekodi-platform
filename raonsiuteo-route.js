@@ -5,9 +5,9 @@ import {injectEkodiShell} from './ekodi-shell-injector.js';
 export const RAON_SITE=Object.freeze({slug:'raonsiuteo',publicSlug:'raonsiuteo',workspaceId:'raonsiuteo',name:'라온시우터',domain:'ekodi.kr/raonsiuteo'});
 export function isRaonsiuteoPublicPath(path){return ['/raonsiuteo','/raonsiuteo/','/raonsiuteo/site.css'].includes(path)}
 const unavailable=()=>new Response('라온시우터 사이트 준비 중입니다.',{status:503,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-robots-tag':'noindex'}});
-export async function routeRaonsiuteoPublic(request,env,{availability=cooperativeLocatorAvailability,inject=injectEkodiShell}={}){
+export async function routeRaonsiuteoPublic(request,env,{availability=cooperativeLocatorAvailability,inject=injectEkodiShell,host=new URL(request.url).hostname}={}){
  const url=new URL(request.url);
- if(url.hostname!=='ekodi.kr'||!['GET','HEAD'].includes(request.method)||!isRaonsiuteoPublicPath(url.pathname))return null;
+ if(host!=='ekodi.kr'||!['GET','HEAD'].includes(request.method)||!isRaonsiuteoPublicPath(url.pathname))return null;
  // No public interception without the exact registered tenant. Never appropriate an occupied slug.
  if(!env?.DB?.prepare)return null;
  let tenant;try{tenant=await env.DB.prepare('SELECT id,slug,name,domain,status FROM customer_tenants WHERE slug=?').bind(RAON_SITE.slug).first()}catch{return null}
