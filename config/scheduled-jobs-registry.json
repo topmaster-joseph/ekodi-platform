@@ -368,6 +368,18 @@
       "decided": "확인필요"
     },
     {
+      "id": "gha:schedule-governor.yml:53 0 * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/schedule-governor.yml",
+      "name": "EKODI Schedule Governor",
+      "cron": "53 0 * * *",
+      "timezone": "UTC",
+      "purpose": "예약주기 자동 조절 — 사용량·실패 신호를 보고 정해진 범위 안에서 주기 완화·복귀 (EKODI-SCHED-GOVERNOR-001)",
+      "reason": "Cloudflare 일일 한도 초기화(09:00 KST)와 Free Tier Governor(09:45) 다음인 09:53 KST에 하루 1회 판단 — 최고관리자 지시(2026-12-04)",
+      "decided": "2026-12-04 (최고관리자 승인)",
+      "decisionDoc": "docs/EKODI-SCHEDULE-GOVERNOR-LOG.md"
+    },
+    {
       "id": "gha:seonammedi-crawl-alert.yml:45 */2 * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/seonammedi-crawl-alert.yml",
