@@ -13,8 +13,13 @@ export function plan(existing){
 }
 export function newKey(){return randomBytes(32).toString('base64')}
 function wrangler(args,input){
- const r=spawnSync('npx',['--yes','wrangler@'+process.env.WRANGLER_VERSION,...args,'--config','wrangler.space.toml'],{input,encoding:'utf8',stdio:['pipe','pipe','pipe']});
- if(r.status!==0)throw Error('GURO_KEYS_WRANGLER_FAILED');
+ const r=spawnSync('npx',['--yes','wrangler@'+process.env.WRANGLER_VERSION,...args,'--config','wrangler.space.toml'],{input,encoding:'utf8',stdio:['pipe','pipe','pipe'],env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}});
+ if(r.status!==0){
+  // Diagnostics only: wrangler never echoes stdin, and key material is redacted defensively.
+  const tail=String(r.stderr||r.error||'').split('\n').filter(l=>l.trim()&&!/WARNING|Proxy/.test(l)).slice(-6).join('\n').replace(input?new RegExp(input.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&'),'g'):/$^/,'[redacted]');
+  console.error('GURO_KEYS_WRANGLER_STEP='+args.slice(0,2).join(' ')+'\n'+tail);
+  throw Error('GURO_KEYS_WRANGLER_FAILED');
+ }
  return r.stdout;
 }
 async function main(){
