@@ -71,3 +71,32 @@ test('popup guard never closes the owned page and capture step fails on worker f
   const wf=fs.readFileSync('.github/workflows/ekodi-external-browser-worker.yml','utf8');
   assert.ok(wf.includes('set -o pipefail'));
 });
+
+test('address lifecycle actions are bounded, gated and registered in policy', ()=>{
+  const p=JSON.parse(fs.readFileSync('config/external-browser-worker-policy.json','utf8'));
+  for(const a of ['probe','assertRedirect','assertGone']) assert.ok(p.taskProtocol.allowedActions.includes(a),a);
+  assert.deepEqual(p.taskProtocol.addressLifecycleActions.redirectStatuses,[301,308]);
+  const t=normalizeExternalTask({url:'https://ekodi.kr/mission',actions:[
+    {type:'probe',url:'https://old.example/'},
+    {type:'assertRedirect',url:'https://old.example/',to:'https://ekodi.kr/mission'},
+    {type:'assertGone',url:'https://gone.example/'}]});
+  assert.deepEqual(t.actions.map(a=>a.type),['probe','assertRedirect','assertGone']);
+  assert.equal(t.actions[1].to,'https://ekodi.kr/mission');
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:[{type:'probe',url:'http://a.example/'}]}),{code:'BROWSER_SCHEME_FORBIDDEN'});
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:[{type:'assertGone',url:'https://localhost/'}]}),{code:'BROWSER_HOST_FORBIDDEN'});
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:[{type:'assertRedirect',url:'https://a.example/'}]}),{code:'BROWSER_REDIRECT_TARGET_REQUIRED'});
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:Array.from({length:8},()=>({type:'probe',url:'https://b.example/'}))}),{code:'BROWSER_TOO_MANY_NAVIGATIONS'});
+  const src=fs.readFileSync('scripts/ekodi-external-browser-worker.mjs','utf8');
+  assert.ok(src.includes("GONE_CODES=new Set(['BROWSER_DNS_FAILED','BROWSER_NAVIGATION_FAILED'])"),'private-network verdict must never count as gone');
+});
+
+test('legacy ekodicommunity browser tasks are valid, read-only and point at the canonical mission path', ()=>{
+  for(const f of ['legacy-ekodicommunity-before','legacy-ekodicommunity-proof']){
+    const t=normalizeExternalTask(JSON.parse(fs.readFileSync(`config/external-browser-tasks/${f}.json`,'utf8')));
+    assert.equal(t.url,'https://ekodi.kr/mission');
+    assert.ok(t.actions.every(a=>!['fill','type'].includes(a.type)));
+  }
+  const proof=normalizeExternalTask(JSON.parse(fs.readFileSync('config/external-browser-tasks/legacy-ekodicommunity-proof.json','utf8')));
+  assert.ok(proof.actions.some(a=>a.type==='assertRedirect'&&a.url==='https://ekodi.or.kr/'&&a.to==='https://ekodi.kr/mission'));
+  assert.ok(proof.actions.some(a=>a.type==='assertGone'&&a.url==='https://ekodicommunity.pages.dev/'));
+});

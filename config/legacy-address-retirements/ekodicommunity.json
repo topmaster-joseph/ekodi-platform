@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "retirementId": "ekodicommunity",
+  "purpose": "옛 에코디선교회 화면(Cloudflare Pages 프로젝트 ekodicommunity)을 정리하고, 연결된 도메인은 정식 선교회 주소로 영구 이동",
+  "pagesProject": "ekodicommunity",
+  "canonical": "https://ekodi.kr/mission",
+  "canonicalMarker": "에코디선교회",
+  "redirectHosts": ["ekodi.or.kr", "www.ekodi.or.kr"],
+  "deleteProjectWhenNoUnmanagedDomain": true,
+  "approval": {
+    "approvedBy": "owner",
+    "approvedAt": "2026-12-04",
+    "receipt": "LAR-2026-12-04-ekodicommunity",
+    "scope": "삭제 전에 연결된 도메인을 확인하고, 연결돼 있으면 정식 주소로 넘기는 설정부터 한 뒤 옛 주소(ekodicommunity.pages.dev)를 정리",
+    "evidence": "Owner chat instruction 2026-12-04 13:40 and 20:53 KST"
+  },
+  "protected": [
+    "https://ekodi.kr/mission and every ekodi.kr path",
+    "mail and verification DNS (MX, TXT, CAA, SRV) of every zone",
+    "every other Pages project, Worker, route and zone rule"
+  ]
+}
