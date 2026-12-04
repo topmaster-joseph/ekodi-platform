@@ -16,9 +16,19 @@ const ready=p=>p?.enabled===true&&p?.publicationApproved===true&&p?.privacyAppro
   Number.isInteger(p.retentionDays)&&p.retentionDays>0&&p.retentionDays<=3650&&
   p.requireBirthDate===true;
 
+export function normalizeKoreanMobile(value){
+  if(typeof value!=='string'||value.length>20)return null;
+  const digits=value.replace(/[\s-]/g,'');
+  if(!/^01[016789]\d{7,8}$/.test(digits))return null;
+  return digits.length===10?digits.slice(0,3)+'-'+digits.slice(3,6)+'-'+digits.slice(6):digits.slice(0,3)+'-'+digits.slice(3,7)+'-'+digits.slice(7);
+}
 export function normalizeResidentPetition(body,policy,today){
   if(!body||typeof body!=='object'||Array.isArray(body))return null;
   const name=str(body.name,60),address=str(body.address,240),birthDate=body.birthDate;
+  // Contact is optional unless the trusted policy requires it; stored only as normalized digits-with-hyphens.
+  let phone=null;
+  if(body.phone!==undefined&&body.phone!==null&&body.phone!==''){phone=normalizeKoreanMobile(body.phone);if(!phone)return null}
+  if(policy?.requirePhone===true&&!phone)return null;
   if(!name||!address||!date.test(typeof birthDate==='string'?birthDate:'')||
     birthDate<'1900-01-01'||birthDate>today)return null;
   const parsed=new Date(birthDate+'T00:00:00Z');
@@ -41,7 +51,7 @@ export function normalizeResidentPetition(body,policy,today){
     }
   }
   if(length<20)return null;
-  return {name,address,birthDate,signature:strokes,submissionId:body.submissionId,
+  return {name,address,birthDate,...(phone?{phone}:{}),signature:strokes,submissionId:body.submissionId,
     petitionVersion:policy.version,privacyVersion:policy.privacyVersion,
     petitionConsent:true,privacyConsent:true};
 }
