@@ -631,3 +631,22 @@ button.dynamic-intent-card{
   body[data-living-gateway="v7-calm-personal"] .dynamic-service-card{min-height:96px!important}
   .dynamic-start-search{grid-template-columns:minmax(0,1fr) 58px}
 }
+
+/* EKODI-HOME-MOBILE-HEADER-LOCK (2026-12-04)
+   One authoritative mobile header: brand left + login right on a single 64px row,
+   content offset equal to the header (no overlap, no blank band), compact v7 hero.
+   Overrides the build-wide fixed-header offset (72px) and the inline 108px two-row header. */
+@media(max-width:640px){
+  html body:has(>.site-header){padding-top:calc(var(--ekodi-home-header-height,64px) + env(safe-area-inset-top,0px))!important}
+  html body>.site-header{height:calc(var(--ekodi-home-header-height,64px) + env(safe-area-inset-top,0px))!important;min-height:0!important;padding:env(safe-area-inset-top,0px) 0 0!important;display:flex!important;align-items:center!important}
+  html body>.site-header .navbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;column-gap:10px!important;width:calc(100% - 28px)!important;margin-inline:auto!important}
+  html body>.site-header .brand{min-width:0!important;max-width:100%!important}
+  html body>.site-header .brand-copy{min-width:0!important;overflow:hidden!important}
+  html body>.site-header .brand small{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  html body>.site-header .nav{margin:0!important;justify-content:flex-end!important;flex-wrap:nowrap!important;overflow:visible!important}
+  html body>.site-header .nav>a:not(.login){display:none!important}
+  html body>.site-header .login{white-space:nowrap!important}
+  html body main#platform{padding-top:12px!important}
+  html body #values{margin-top:0!important}
+  body[data-living-gateway="v7-calm-personal"] .hero{padding:22px 0 24px!important}
+}
