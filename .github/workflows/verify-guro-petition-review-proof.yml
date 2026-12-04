@@ -111,11 +111,11 @@ jobs:
           snap(){ for t in 1 2 3; do code=$(curl -sS -o list.json -w '%{http_code}' --max-time 20 "${A[@]}" https://ekodi.kr/guro/api/manage/list); [ "$code" = 200 ] && jq -e '.ok==true' list.json >/dev/null && return 0; echo "LIST_RETRY=$code"; sleep 20; done; return 1; }
           st(){ jq -r --arg r "$1" '[.records[]?|select(.receiptId==$r)|.status][0] // "absent"' list.json; }
           snap; for r in "$ra" "$rr" "$rw"; do s=$(st "$r"); echo "BEFORE=$s"; test "$s" = received_pending_review; done
-          review(){ code=$(curl -sS -o rv.json -w '%{http_code}' --max-time 20 -X POST "${A[@]}" -H 'content-type: application/json' --data "$(jq -nc --arg r "$1" --arg a "$2" '{receiptId:$r,action:$a}')" https://ekodi.kr/guro/manage/review); echo "REVIEW_$2=$code $(jq -c '{ok}' rv.json)"; test "$code" = 200; }
+          review(){ code=$(curl -sS -o rv.json -w '%{http_code}' --max-time 20 -X POST "${A[@]}" -H 'origin: https://ekodi.kr' -H 'content-type: application/json' --data "$(jq -nc --arg r "$1" --arg a "$2" '{receiptId:$r,action:$a}')" https://ekodi.kr/guro/manage/review); echo "REVIEW_$2=$code $(jq -c '{ok}' rv.json)"; test "$code" = 200; }
           review "$ra" approve; review "$rr" reject; review "$rw" withdraw
           sleep 5; snap; sa=$(st "$ra"); sr=$(st "$rr"); sw=$(st "$rw"); echo "AFTER approve=$sa reject=$sr withdraw=$sw"
           test "$sa" = approved; test "$sr" = rejected; [[ "$sw" == withdrawn || "$sw" == absent ]]
-          code=$(curl -sS -o deny.json -w '%{http_code}' --max-time 20 -X POST -H 'content-type: application/json' --data "$(jq -nc --arg r "$rr" '{receiptId:$r,action:"approve"}')" https://ekodi.kr/guro/manage/review); echo "ANON_REVIEW=$code"; [[ "$code" == 401 || "$code" == 403 ]]
+          code=$(curl -sS -o deny.json -w '%{http_code}' --max-time 20 -X POST -H 'origin: https://ekodi.kr' -H 'content-type: application/json' --data "$(jq -nc --arg r "$rr" '{receiptId:$r,action:"approve"}')" https://ekodi.kr/guro/manage/review); echo "ANON_REVIEW=$code"; [[ "$code" == 401 || "$code" == 403 ]]
           curl -sS --max-time 20 https://ekodi.kr/guro/api/signers > pub.json
           jq -e '[.rows[].name]|index("시○○인")!=null' pub.json >/dev/null; echo 'PUBLIC_SHOWS_APPROVED'
           jq -e '[.rows[].name]|(index("시○○려")==null and index("시○○회")==null)' pub.json >/dev/null; echo 'PUBLIC_HIDES_REJECTED_AND_WITHDRAWN'
