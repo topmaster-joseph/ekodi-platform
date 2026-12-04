@@ -211,8 +211,8 @@ async function completeEkodiAdminLogin(){
   navigateToAdmin(result);
 }
 // No duplicate login (owner decision 2026-12-04): when this browser already holds a
-// central EKODI session, the admin console offers 「이 계정으로 계속」 (one click, no new
-// Google prompt) next to 「다른 계정으로 로그인」 (owner rule 2026-11-09). The server
+// central EKODI session, the admin console continues with it directly (no new Google
+// prompt); ?switch=1 still offers 「다른 계정으로 로그인」. The server
 // accepts it only when EKODI's registry shows the current session was made by the
 // registered Google account, and re-checks super-admin platform authority; sensitive
 // actions keep the fresh Google step-up.
@@ -235,19 +235,14 @@ async function continueWithCentralGoogle(){
   }
 }
 async function offerCentralGoogleContinue(){
+  // Owner decision 2026-12-04: already logged in → go straight to the admin console.
+  // ?switch=1 keeps the "다른 계정으로 로그인" path (the Google button below).
   if(!centralAdminConsoleTarget(safeReturn)||params.get('switch')==='1'||params.get('via')==='ekodi')return false;
   const central=centralGoogleAccount();if(!central)return false;
   let config=null;try{config=await request('/api/ekodi/admin/config')}catch{}
   if(!config?.enabled||config.identityOrigin!==CANONICAL_AUTH_ORIGIN)return false;
-  const host=$('googleButtonHost');
-  const button=document.createElement('button');
-  button.type='button';button.className='google-btn';button.id='adminCentralContinue';
-  button.textContent=`이 계정으로 계속 (${central.email})`;
-  button.addEventListener('click',async()=>{button.disabled=true;notice('로그인된 Google 계정의 관리자 권한을 확인하고 있습니다.');if(!await continueWithCentralGoogle())button.disabled=false});
-  host.insertAdjacentElement('beforebegin',button);
-  const other=document.createElement('p');other.className='micro';other.id='adminOtherAccountCopy';other.textContent='다른 계정으로 로그인하려면 아래 Google 로그인을 사용하세요.';
-  host.insertAdjacentElement('beforebegin',other);button.insertAdjacentElement('afterend',other);
-  return false;
+  notice(`${central.email} 계정으로 이미 로그인되어 있어 관리자 화면으로 바로 이동합니다.`);
+  return continueWithCentralGoogle();
 }
 // The central EKODI admin console stays Google-only; operator screens that borrow the
 // admin realm (education instructor, cooperative, tax, live …) also accept every login

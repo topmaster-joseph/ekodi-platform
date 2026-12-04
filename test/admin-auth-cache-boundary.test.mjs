@@ -52,9 +52,9 @@ test('guarded production release verifies current auth entry, bridge and workspa
   assert.ok(root.expect.includes('/auth/auth-entry.js?v=20261107-login-lock-1'));
   assert.ok(bootstrap.expect.includes('dataset.seamlessSso'));
   assert.ok(entry.expect.includes("./auth-router.js?v=20261107-login-lock-1"));
-  assert.ok(router.expect.includes('admin-auth.js?v=20261204-admin-central-sso-1'));
+  assert.ok(router.expect.includes('admin-auth.js?v=20261204-direct-continue-1'));
   assert.ok(router.expect.includes('business-auth.js?v=20260826-free-fallback-1'));
-  assert.ok(router.expect.includes('client-auth.js?v=20261107-login-lock-1'));
+  assert.ok(router.expect.includes('client-auth.js?v=20261204-direct-continue-1'));
   assert.ok(client.expect.includes('/session/handoff'));
   assert.ok(client.expect.includes('session_timeout'));
   assert.ok(workspaceTarget.expect.includes('workspace_key:requested'));

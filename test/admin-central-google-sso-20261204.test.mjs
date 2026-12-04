@@ -117,13 +117,11 @@ test('Google proof comes from the EKODI login_identities registry of the current
   assert.deepEqual(googleIdentitiesOf(null), []);
 });
 
-test('관리자 로그인 화면은 중앙 로그인이 있으면 Google 재인증 없이 「이 계정으로 계속」과 「다른 계정」을 묻는다', () => {
+test('관리자 로그인 화면은 중앙 로그인이 있으면 Google 재인증 없이 바로 진행하고, switch=1이면 다른 계정을 고를 수 있다', () => {
   const surface = read('auth-site/admin-auth.js');
-  assert.match(surface, /button\.textContent=`이 계정으로 계속 \(\$\{central\.email\}\)`/);
-  assert.match(surface, /다른 계정으로 로그인하려면 아래 Google 로그인을 사용하세요/);
+  assert.match(surface, /관리자 화면으로 바로 이동합니다/);
   assert.match(surface, /if\(!await offerCentralGoogleContinue\(\)\)\{await prepare\(\);await showEkodiAlternative\(\);\}/);
   assert.match(surface, /params\.get\('switch'\)==='1'/, '다른 계정으로 로그인 경로 유지');
-  assert.doesNotMatch(surface, /ekodi-admin-continue-v1/, '묻지 않고 자동으로 넘기지 않는다(2026-11-09 규칙)');
   // 관리자 진입 스크립트는 첫 화면 용량 한도(44.5KB) 안에서 변경하지 않는다.
   assert.doesNotMatch(read('admin-central-handoff.js'), /autoSso|ekodi-admin-continue/);
 });
