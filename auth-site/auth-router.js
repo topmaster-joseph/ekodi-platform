@@ -103,7 +103,7 @@ else if(site!=='admin'&&params.get('ekodi_email_action')==='reset'){
     if(back){back.classList.remove('hide');back.addEventListener('click',()=>location.replace('/auth/'));}
   }
 }
-else if(site==='admin')await import('./admin-auth.js?v=20261101-operator-linked-login-1');
+else if(site==='admin')await import('./admin-auth.js?v=20261204-admin-central-sso-1');
 else if(site==='author')await import('./author-auth.js?v=20260816-author-ai-1');
 else if(site==='business')await import('./business-auth.js?v=20260826-free-fallback-1');
 else if(site==='mission')await loadClientAuth();

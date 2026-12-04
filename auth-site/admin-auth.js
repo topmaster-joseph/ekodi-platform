@@ -92,6 +92,7 @@ async function completeGoogleLogin(credential,challenge){
   // Store the verified token only for this origin and tab before same-tab navigation.
   // Keep the existing fragment fallback when sessionStorage is unavailable.
   try{sessionStorage.setItem('ekodi-auth-token',result.token)}catch{}
+  try{localStorage.setItem('ekodi-admin-continue-v1',String(result.email||'').trim().toLowerCase())}catch{}
   navigateToAdmin(result);
 }
 function renderOriginBridgeButton(host,config,challenge){
@@ -208,7 +209,54 @@ async function completeEkodiAdminLogin(){
   });
   if(verified.authenticated!==true)throw new Error('ekodi_admin_session_not_ready');
   try{sessionStorage.setItem('ekodi-auth-token',result.token)}catch{}
+  rememberAdminContinue(result.email);
   navigateToAdmin(result);
+}
+// No duplicate login (owner decision 2026-12-04): when this browser already holds a
+// central EKODI session proven by Google, the admin console reuses it. The first time
+// the administrator chooses 「이 계정으로 계속」; afterwards new tabs continue silently.
+// The server still re-verifies the registered Google account (email + sub + hd) and
+// super-admin platform authority; sensitive actions keep the fresh Google step-up.
+const ADMIN_CONTINUE_KEY='ekodi-admin-continue-v1';
+const ADMIN_CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token';
+function rememberAdminContinue(email){const value=String(email||'').trim().toLowerCase();if(!value)return;try{localStorage.setItem(ADMIN_CONTINUE_KEY,value)}catch{}}
+// The browser cannot tell which login path made the central session (EKODI's Google
+// login issues an email session); the server checks EKODI's login_identities registry
+// and refuses anything that is not the registered Google account.
+function centralGoogleAccount(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(ADMIN_CENTRAL_SESSION_KEY)||'null');const d=raw?.currentSession||raw;
+    if(!d?.access_token&&!d?.refresh_token)return null;
+    const email=String(d.user?.email||'').trim().toLowerCase();
+    return email?{email}:null;
+  }catch{return null}
+}
+async function continueWithCentralGoogle({silent=false}={}){
+  try{await completeEkodiAdminLogin();return true}catch(error){
+    try{localStorage.removeItem(ADMIN_CONTINUE_KEY)}catch{}
+    if(!silent)notice(error?.data?.error||'중앙 로그인 계정으로 관리자 확인을 하지 못했습니다. 아래 Google 로그인으로 진행해 주세요.','error');
+    return false;
+  }
+}
+async function offerCentralGoogleContinue(){
+  if(!centralAdminConsoleTarget(safeReturn)||params.get('switch')==='1'||params.get('via')==='ekodi')return false;
+  const central=centralGoogleAccount();if(!central)return false;
+  let config=null;try{config=await request('/api/ekodi/admin/config')}catch{}
+  if(!config?.enabled||config.identityOrigin!==CANONICAL_AUTH_ORIGIN)return false;
+  let remembered='';try{remembered=localStorage.getItem(ADMIN_CONTINUE_KEY)||''}catch{}
+  if(remembered&&remembered===central.email){
+    notice(`${central.email} 계정으로 이미 로그인되어 있어 관리자 화면으로 이어갑니다.`);
+    if(await continueWithCentralGoogle({silent:true}))return true;
+  }
+  const host=$('googleButtonHost');
+  const button=document.createElement('button');
+  button.type='button';button.className='google-btn';button.id='adminCentralContinue';
+  button.textContent=`이 계정으로 계속 (${central.email})`;
+  button.addEventListener('click',async()=>{button.disabled=true;notice('로그인된 Google 계정의 관리자 권한을 확인하고 있습니다.');if(!await continueWithCentralGoogle())button.disabled=false});
+  host.insertAdjacentElement('beforebegin',button);
+  const other=document.createElement('p');other.className='micro';other.id='adminOtherAccountCopy';other.textContent='다른 계정으로 로그인하려면 아래 Google 로그인을 사용하세요.';
+  host.insertAdjacentElement('beforebegin',other);button.insertAdjacentElement('afterend',other);
+  return false;
 }
 // The central EKODI admin console stays Google-only; operator screens that borrow the
 // admin realm (education instructor, cooperative, tax, live …) also accept every login
@@ -251,5 +299,5 @@ async function showEkodiAlternative(){
     if(pending)button.click();
   }
 }
-show('signedOut',true);show('signedIn',false);await prepare();
-await showEkodiAlternative();
+show('signedOut',true);show('signedIn',false);
+if(!await offerCentralGoogleContinue()){await prepare();await showEkodiAlternative();}
