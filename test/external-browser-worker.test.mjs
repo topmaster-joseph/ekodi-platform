@@ -71,3 +71,51 @@ test('popup guard never closes the owned page and capture step fails on worker f
   const wf=fs.readFileSync('.github/workflows/ekodi-external-browser-worker.yml','utf8');
   assert.ok(wf.includes('set -o pipefail'));
 });
+
+test('address lifecycle actions are bounded, gated and registered in policy', ()=>{
+  const p=JSON.parse(fs.readFileSync('config/external-browser-worker-policy.json','utf8'));
+  for(const a of ['probe','assertRedirect','assertGone']) assert.ok(p.taskProtocol.allowedActions.includes(a),a);
+  assert.deepEqual(p.taskProtocol.addressLifecycleActions.redirectStatuses,[301,308]);
+  const t=normalizeExternalTask({url:'https://ekodi.kr/mission',actions:[
+    {type:'probe',url:'https://old.example/'},
+    {type:'assertRedirect',url:'https://old.example/',to:'https://ekodi.kr/mission'},
+    {type:'assertGone',url:'https://gone.example/'}]});
+  assert.deepEqual(t.actions.map(a=>a.type),['probe','assertRedirect','assertGone']);
+  assert.equal(t.actions[1].to,'https://ekodi.kr/mission');
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:[{type:'probe',url:'http://a.example/'}]}),{code:'BROWSER_SCHEME_FORBIDDEN'});
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:[{type:'assertGone',url:'https://localhost/'}]}),{code:'BROWSER_HOST_FORBIDDEN'});
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:[{type:'assertRedirect',url:'https://a.example/'}]}),{code:'BROWSER_REDIRECT_TARGET_REQUIRED'});
+  assert.throws(()=>normalizeExternalTask({url:'https://a.example/',actions:Array.from({length:8},()=>({type:'probe',url:'https://b.example/'}))}),{code:'BROWSER_TOO_MANY_NAVIGATIONS'});
+  const src=fs.readFileSync('scripts/ekodi-external-browser-worker.mjs','utf8');
+  assert.ok(src.includes("GONE_CODES=new Set(['BROWSER_DNS_FAILED','BROWSER_NAVIGATION_FAILED'])"),'private-network verdict must never count as gone');
+});
+
+test('legacy ekodicommunity browser tasks are valid, read-only and point at the canonical mission path', ()=>{
+  for(const f of ['legacy-ekodicommunity-before','legacy-ekodicommunity-proof-gone','legacy-ekodicommunity-proof-redirect-gone','legacy-ekodicommunity-proof-redirect-deploy']){
+    const t=normalizeExternalTask(JSON.parse(fs.readFileSync(`config/external-browser-tasks/${f}.json`,'utf8')));
+    assert.equal(t.url,'https://ekodi.kr/mission');
+    assert.ok(t.actions.every(a=>!['fill','type'].includes(a.type)));
+  }
+  const load=f=>normalizeExternalTask(JSON.parse(fs.readFileSync(`config/external-browser-tasks/legacy-ekodicommunity-proof-${f}.json`,'utf8')));
+  const has=(t,type,url)=>t.actions.some(a=>a.type===type&&a.url===url&&(type!=='assertRedirect'||a.to==='https://ekodi.kr/mission'));
+  assert.ok(has(load('redirect-gone'),'assertRedirect','https://ekodi.or.kr/')&&has(load('redirect-gone'),'assertGone','https://ekodicommunity.pages.dev/'));
+  assert.ok(has(load('gone'),'assertGone','https://ekodicommunity.pages.dev/')&&!load('gone').actions.some(a=>a.type==='assertRedirect'));
+  assert.ok(has(load('redirect-deploy'),'assertRedirect','https://ekodicommunity.pages.dev/')&&has(load('redirect-deploy'),'assertRedirect','https://ekodi.or.kr/'));
+  const wf=fs.readFileSync('.github/workflows/retire-legacy-pages-address.yml','utf8');
+  assert.ok(wf.includes("-proof-${{ needs.production.outputs.proof || 'gone' }}.json"),'workflow picks the proof that matches the plan');
+});
+
+test('probe records blocked or non-https redirects as observations and failures keep partial evidence', async ()=>{
+  const src=fs.readFileSync('scripts/ekodi-external-browser-worker.mjs','utf8');
+  assert.ok(src.includes("code:'BROWSER_REDIRECT_BLOCKED'"));
+  assert.ok(src.includes("code:'BROWSER_REDIRECT_LEFT_HTTPS'"));
+  assert.ok(src.includes("!current.startsWith('chrome-error://')"));
+  const {sanitizeExternalFailure}=await import('../scripts/ekodi-external-browser-worker.mjs');
+  const e=new Error('Expected permanent redirect');e.code='BROWSER_ASSERT_REDIRECT_FAILED';
+  e.partialResults=[{type:'probe',url:'https://old.example/path?token=secret',reachable:false,code:'BROWSER_REDIRECT_BLOCKED',blockedHop:'BROWSER_SCHEME_FORBIDDEN'}];
+  const r=sanitizeExternalFailure(e);
+  assert.equal(r.ok,false);
+  assert.equal(r.code,'BROWSER_ASSERT_REDIRECT_FAILED');
+  assert.equal(r.results[0].blockedHop,'BROWSER_SCHEME_FORBIDDEN');
+  assert.ok(!JSON.stringify(r).includes('secret'),'query secrets redacted');
+});
