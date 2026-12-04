@@ -183,7 +183,9 @@
       },
       {
         "url": "https://ekodi.kr/yogurtpurple",
-        "statuses": [410],
+        "statuses": [
+          410
+        ],
         "redirect": "manual",
         "expect": [
           "삭제된 주소입니다."
@@ -195,7 +197,9 @@
       },
       {
         "url": "https://ekodi.kr/bbqcg",
-        "statuses": [200],
+        "statuses": [
+          200
+        ],
         "redirect": "manual",
         "expect": [
           "BBQ 무안청계점",
@@ -212,7 +216,9 @@
       },
       {
         "url": "https://ekodi.kr/bbqcg/order",
-        "statuses": [200],
+        "statuses": [
+          200
+        ],
         "redirect": "manual",
         "expect": [
           "QR 메뉴·주문 안내",
@@ -853,7 +859,9 @@
       },
       {
         "url": "https://ekodi.kr/volunteer/admin",
-        "statuses": [200],
+        "statuses": [
+          200
+        ],
         "redirect": "manual",
         "expect": [
           "연탄봉사 신청·후원 관리",
@@ -912,7 +920,9 @@
       },
       {
         "url": "https://ekodi.kr/volunteer/assets/volunteer.js",
-        "statuses": [200],
+        "statuses": [
+          200
+        ],
         "redirect": "manual",
         "expect": [
           "Volunteer Application",
@@ -940,6 +950,25 @@
           "content-type: application/json",
           "cache-control: no-store"
         ]
+      },
+      {
+        "url": "https://ekodi.kr/mokdaehumun",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "data-ekodi-organization=\"mokdaehumun\"",
+          "청계목대후문자율상권활성화협의회 총회",
+          "2026년 12월 4일(금) 오후 3시",
+          "승달산길 17-4"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: space-organization",
+          "x-robots-tag: noindex, nofollow, noarchive",
+          "cache-control: no-store"
+        ],
+        "rollbackVerify": false
       }
     ]
   }
