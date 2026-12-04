@@ -201,6 +201,36 @@ async function writeIdentityAudit(personId:string|null,authUserId:string|null,ac
   if(error)console.error("identity audit",error.message);
 }
 
+// AUTH-HYBRID-002 (2026-12-04): new-device login notice (hybrid login recommendation 1).
+// A coarse, privacy-light device profile (OS · browser · form factor) is derived from the
+// User-Agent only; no IP, no fingerprinting script, nothing stored in the browser. The device
+// key is a per-Person hash, so it cannot be correlated across people. Detection never blocks
+// login: any failure returns null and the login proceeds exactly as before.
+function loginDeviceProfile(req:Request){
+  const ua=String(req.headers.get("User-Agent")||"").slice(0,400);
+  const os=/Windows/i.test(ua)?"Windows":/iPhone|iPad|iPod/i.test(ua)?"iOS":/Android/i.test(ua)?"Android":/CrOS/i.test(ua)?"ChromeOS":/Mac OS X|Macintosh/i.test(ua)?"macOS":/Linux/i.test(ua)?"Linux":"기타";
+  const browser=/KAKAOTALK/i.test(ua)?"카카오톡":/NAVER/i.test(ua)?"네이버앱":/SamsungBrowser/i.test(ua)?"삼성 인터넷":/Whale/i.test(ua)?"웨일":/Edg(e|A|iOS)?\//i.test(ua)?"Edge":/Firefox|FxiOS/i.test(ua)?"Firefox":/Chrome|CriOS/i.test(ua)?"Chrome":/Safari/i.test(ua)?"Safari":"기타";
+  const kind=/iPad|Tablet/i.test(ua)?"tablet":/Mobi|iPhone|Android/i.test(ua)?"mobile":"desktop";
+  return {label:`${os} · ${browser}`,kind,os,browser};
+}
+async function loginDeviceNotice(personId:string|null,req:Request){
+  if(!personId)return null;
+  try{
+    const device=loginDeviceProfile(req);
+    const deviceKey=(await sha256(`ekodi-login-device:v1:${personId}:${device.os}:${device.browser}:${device.kind}`)).slice(0,32);
+    const {data,error}=await admin.from("identity_audit_logs").select("metadata").eq("person_id",personId).eq("action","identity.login").order("created_at",{ascending:false}).limit(200);
+    if(error)throw error;
+    const rows=data||[];
+    const tracked=rows.some((row:any)=>typeof row?.metadata?.deviceKey==="string");
+    const known=rows.some((row:any)=>row?.metadata?.deviceKey===deviceKey);
+    // The first tracked login after this release only learns the device; it never alarms.
+    return {deviceKey,deviceLabel:device.label,deviceKind:device.kind,newDevice:tracked&&!known};
+  }catch(e){
+    console.error("login device notice",String((e as any)?.message||e));
+    return null;
+  }
+}
+
 async function issueChallenge(req:Request,provider:string,purpose:"login"|"link",initiatorUserId:string|null=null){
   const config=await enabledProvider(provider);
   if(!config)return json(req,{error:"provider_unavailable"},404);
@@ -324,8 +354,10 @@ async function exchangeProvider(req:Request,provider:string){
   const session=adapters.get(provider)?.redirect?await canonicalAccountSession(personId,link):{...link,canonical:false};
   const platformAdmin=await platformAdminForUser(session.user.id);
   const ekodiId=await ekodiIdForPerson(personId);
-  await writeIdentityAudit(personId,session.user.id,"identity.login",provider,null,{platformAdmin,canonicalSession:session.canonical,loginAuthUser:link.user.id});
-  return json(req,{ok:true,provider,accountSession:session.canonical,tokenHash:session.tokenHash,type:"email",platformAdmin,ekodiId,user:{email:contactEmail,name:profile.displayName}},200);
+  const device=await loginDeviceNotice(personId,req);
+  await writeIdentityAudit(personId,session.user.id,"identity.login",provider,null,{platformAdmin,canonicalSession:session.canonical,loginAuthUser:link.user.id,...(device||{})});
+  if(device?.newDevice)await writeIdentityAudit(personId,session.user.id,"identity.new_device",provider,null,{deviceKey:device.deviceKey,deviceLabel:device.deviceLabel,deviceKind:device.deviceKind});
+  return json(req,{ok:true,provider,accountSession:session.canonical,tokenHash:session.tokenHash,type:"email",platformAdmin,ekodiId,newDevice:device?.newDevice===true,deviceLabel:device?.deviceLabel||null,user:{email:contactEmail,name:profile.displayName}},200);
 }
 
 // EMAIL-ID-001: public signup never opens until an operator has verified the
