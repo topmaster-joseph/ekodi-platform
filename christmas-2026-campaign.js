@@ -2,7 +2,7 @@
 import {christmasScene} from './mission-christmas-2026-scenes.js';
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const CHRISTMAS_HERO='/mission/assets/christmas-2026-hero.jpg';
-export const CHRISTMAS_CAMPAIGN_CSS='/mission/assets/christmas-2026-campaign.css?v=1';
+export const CHRISTMAS_CAMPAIGN_CSS='/mission/assets/christmas-2026-campaign.css?v=2';
 export const CHRISTMAS_MESSAGE_JS='/mission/assets/christmas-2026-messages.js?v=1';
 const siteName=site=>site==='church'?'church':'mission';
 export function christmasDetailPath(site,english=false){return '/'+siteName(site)+'/christmas/2026'+(english?'?lang=en':'')}
@@ -22,6 +22,13 @@ export function christmasMessageBoard(english,{moderation=true}={}){
  return '<section class="christmas-message-board" id="christmas-messages" data-christmas-messages data-christmas-locale="'+(english?'en':'ko')+'" aria-labelledby="christmas-message-title"><p class="eyebrow">CHRISTMAS · OPEN TABLE</p><h2 id="christmas-message-title">'+t('성탄 격려 · 기념 메시지','Christmas Greetings & Encouragement')+'</h2><p class="christmas-message-intro">'+t('교회와 선교회가 함께 나누는 성탄의 마음','One shared space for EKODI Church & Mission')+'</p><form data-message-form class="christmas-message-form"><label>'+t('닉네임 (선택)','Nickname (optional)')+'<input name="nickname" maxlength="24" autocomplete="off"></label><label>'+t('성탄의 마음을 나눠주세요','Share your Christmas message')+'<textarea name="message" maxlength="300" rows="3" required></textarea></label><label class="christmas-honeypot" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><label class="check-row"><input name="publicConsent" type="checkbox" required><span>'+t('메시지와 닉네임이 양쪽 홈페이지에 공개되는 데 동의합니다.','I consent to sharing my message and nickname publicly on both sites.')+'</span></label><p class="christmas-privacy-note">'+t('연락처·이메일 등 개인정보는 입력하지 마세요. 메시지는 관리자 확인 후 공개됩니다.','Do not include private contact information. Messages are published after moderation.')+'</p><button class="button primary" type="submit" disabled>'+t('메시지 등록','Send greeting')+'</button><p data-message-status role="status" aria-live="polite"></p></form><div data-message-list class="christmas-message-list" aria-live="polite"></div>'+(moderation?'<details data-message-admin hidden><summary>'+t('메시지 관리','Manage greetings')+'</summary><div data-message-queue></div></details>':'')+'</section>';
 }
 
+/** Compact entry link only: the native site hero stays the homepage main image. */
+export function renderChristmasLink(english,{site='mission'}={}){
+ const t=(ko,en)=>escapeHtml(english?en:ko);
+ return '<aside class="christmas-campaign-link" data-christmas-link data-campaign-site="'+siteName(site)+'" lang="'+(english?'en':'ko')+'"><a href="'+escapeHtml(christmasDetailPath(site,english))+'"><span class="christmas-link-kicker">CHRISTMAS 2026</span><strong>'+t('성탄행사 안내 · 참여 신청','Christmas 2026 events & registration')+'</strong><span class="christmas-link-meta">'+t('거리홍보 12.18~24 · 성탄예배·식탁나눔 12.25','Outreach Dec 18–24 · Worship & open table Dec 25')+'</span><span class="christmas-link-go" aria-hidden="true">→</span></a></aside>';
+}
+/** Sites whose homepage shows only the entry link (full campaign lives on /{site}/christmas/2026). */
+export const CHRISTMAS_LINK_ONLY_SITES=new Set(['mission']);
 /** Exact root pages only; preserve original site header, content, footer and source ownership. */
 export async function projectChristmasHomepage(response,request,site){
  if(request.method!=='GET'||response.status!==200||!String(response.headers.get('content-type')||'').includes('text/html'))return response;
@@ -29,8 +36,13 @@ export async function projectChristmasHomepage(response,request,site){
  if(path!=='/'+siteName(site))return response;
  const html=await response.text();
  const headers=new Headers(response.headers);for(const key of ['content-length','content-encoding','etag'])headers.delete(key);
- if(!/<main\b[^>]*>/i.test(html)||!/<\/main\s*>/i.test(html)||!/<\/head\s*>/i.test(html)||html.includes('data-christmas-campaign'))return new Response(html,{status:response.status,statusText:response.statusText,headers});
+ if(!/<main\b[^>]*>/i.test(html)||!/<\/main\s*>/i.test(html)||!/<\/head\s*>/i.test(html)||html.includes('data-christmas-campaign')||html.includes('data-christmas-link'))return new Response(html,{status:response.status,statusText:response.statusText,headers});
  const english=['en','en-us','en-gb'].includes(String(new URL(request.url).searchParams.get('lang')||'').toLowerCase());
+ if(CHRISTMAS_LINK_ONLY_SITES.has(siteName(site))){
+  const linked=html.replace(/<\/head\s*>/i,'<link rel="stylesheet" href="'+CHRISTMAS_CAMPAIGN_CSS+'"></head>').replace(/<main\b[^>]*>/i,m=>m+renderChristmasLink(english,{site}));
+  headers.set('cache-control','no-store');headers.set('x-ekodi-christmas-campaign','2026-link');
+  return new Response(linked,{status:response.status,statusText:response.statusText,headers});
+ }
  const head='<link rel="stylesheet" href="'+CHRISTMAS_CAMPAIGN_CSS+'"><script defer src="'+CHRISTMAS_MESSAGE_JS+'"></script>';
  const out=html.replace(/<\/head\s*>/i,head+'</head>').replace(/<main\b[^>]*>/i,m=>m+renderChristmasCampaign(english,{site,embedded:true})).replace(/<\/main\s*>/i,christmasMessageBoard(english,{moderation:false})+'</main>');
  headers.set('cache-control','no-store');headers.set('x-ekodi-christmas-campaign','2026-shared');
