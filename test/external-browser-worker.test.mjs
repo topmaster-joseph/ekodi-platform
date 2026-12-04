@@ -100,3 +100,18 @@ test('legacy ekodicommunity browser tasks are valid, read-only and point at the 
   assert.ok(proof.actions.some(a=>a.type==='assertRedirect'&&a.url==='https://ekodi.or.kr/'&&a.to==='https://ekodi.kr/mission'));
   assert.ok(proof.actions.some(a=>a.type==='assertGone'&&a.url==='https://ekodicommunity.pages.dev/'));
 });
+
+test('probe records blocked or non-https redirects as observations and failures keep partial evidence', async ()=>{
+  const src=fs.readFileSync('scripts/ekodi-external-browser-worker.mjs','utf8');
+  assert.ok(src.includes("code:'BROWSER_REDIRECT_BLOCKED'"));
+  assert.ok(src.includes("code:'BROWSER_REDIRECT_LEFT_HTTPS'"));
+  assert.ok(src.includes("!current.startsWith('chrome-error://')"));
+  const {sanitizeExternalFailure}=await import('../scripts/ekodi-external-browser-worker.mjs');
+  const e=new Error('Expected permanent redirect');e.code='BROWSER_ASSERT_REDIRECT_FAILED';
+  e.partialResults=[{type:'probe',url:'https://old.example/path?token=secret',reachable:false,code:'BROWSER_REDIRECT_BLOCKED',blockedHop:'BROWSER_SCHEME_FORBIDDEN'}];
+  const r=sanitizeExternalFailure(e);
+  assert.equal(r.ok,false);
+  assert.equal(r.code,'BROWSER_ASSERT_REDIRECT_FAILED');
+  assert.equal(r.results[0].blockedHop,'BROWSER_SCHEME_FORBIDDEN');
+  assert.ok(!JSON.stringify(r).includes('secret'),'query secrets redacted');
+});
