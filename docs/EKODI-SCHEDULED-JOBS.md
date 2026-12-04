@@ -1,0 +1,91 @@
+# EKODI 예약작업 전체 기록
+
+> 이 문서는 `config/scheduled-jobs-registry.json`에서 자동 생성됩니다. 직접 고치지 말고 레지스트리를 고친 뒤 `node scripts/scheduled-jobs-inventory.mjs --write-doc`을 실행하세요.
+> 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
+
+- 기준일: 2026-12-04
+- 전체 예약작업: **68건** (GitHub Actions 53 · Cloudflare Worker 14 · Supabase 1)
+- 이유가 아직 확인되지 않은 항목: **44건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
+- 하루 실행 횟수(대략): GitHub Actions **726회**, Cloudflare Worker·Supabase **2262회**
+- 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(1440회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
+- 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
+
+## 운영 원칙
+
+1. 예약작업을 새로 만들거나 시각을 바꾸는 PR은 레지스트리에 **목적(purpose)·이유(reason)·결정일(decided)**을 함께 적는다. 빠지면 자동 점검이 실패한다.
+2. 시각을 바꾸기 전에 Cloudflare 사용량 정책 CF-QUOTA-001(`config/cloudflare-production-quota-guard.json`, 무료 요금제 하루 요청 100,000건)을 확인한다.
+3. 정각(:00)은 GitHub 예약 실행이 몰리는 시간이므로 가능하면 피한다.
+4. 개별 결정 문서가 있으면 `decisionDoc`에 연결한다 (예: Shared Site 배포 시각).
+
+## 목록
+
+| 플랫폼 | 위치 | 작업 | 크론(UTC) | 한국시간 | 하루 실행 | 목적 | 이유·근거 |
+|---|---|---|---|---|---|---|---|
+| GitHub Actions | `.github/workflows/admin-availability-watch.yml` | Admin Availability Watch | `*/15 * * * *` | 15분마다 | 96 | 관리자 화면(ekodi.kr/admin) 접속 가능 여부 감시 | 확인필요 |
+| GitHub Actions | `.github/workflows/autonomous-discovery-cycle.yml` | EKODI Autonomous Discovery Cycle | `17 * * * *` | 매시 17분 | 24 | 자율 발견 주기 — 새 기술·개선 후보 수집 | 확인필요 |
+| GitHub Actions | `.github/workflows/autonomous-technology-radar.yml` | EKODI Autonomous Technology Radar | `23 21 * * 0` | 매주 월요일 06:23 | 0.14 | 주간 기술 레이더 — 신기술 평가 후보 정리 | 확인필요 |
+| GitHub Actions | `.github/workflows/backup-ekodi-core.yml` | Backup EKODI Core | `30 18 * * *` | 매일 03:30 | 1 | 핵심 데이터 정기 백업 | 이용이 가장 적은 새벽 03:30 KST에 실행 (시간 선택 근거 문서는 확인필요) |
+| GitHub Actions | `.github/workflows/board-anonymous-write-live-canary.yml` | EKODI Board Anonymous Write Live Canary | `17 23 * * *` | 매일 08:17 | 1 | 게시판 익명 글쓰기 운영 점검(카나리) | 확인필요 |
+| GitHub Actions | `.github/workflows/cgma-ai-education-health-watch.yml` | CGMA AI Education Survey Health Watch | `23 * * * *` | 매시 23분 | 24 | 상인회 AI교육 설문 페이지(ekodi.kr/cgma/ai-education) 정상 여부 감시 | CGMA-AIEDU-RETIRE-001: D1 기반 설문이 계속 제공되는지 매시 읽기 전용 확인 (파일 주석) |
+| GitHub Actions | `.github/workflows/cgma-board-health-watch.yml` | CGMA Board Independent Health Watch | `17 * * * *` | 매시 17분 | 24 | 상인회 게시판 독립 상태 감시 | 확인필요 |
+| GitHub Actions | `.github/workflows/church-canonical-offline-staging.yml` | EKODI Church Canonical Offline Staging Candidate | `53 14 * * *` | 매일 23:53 | 1 | 교회 홈페이지 스테이징 산출물 매일 갱신(운영 반영 없음) | 보호된 main에서 배포 권한 없이 공개 산출물 증거만 갱신 (파일 주석) |
+| GitHub Actions | `.github/workflows/cloudflare-account-hygiene.yml` | Cloudflare Account Hygiene | `17 18 * * *` | 매일 03:17 | 1 | Cloudflare 계정 정리 점검(불필요 자원 확인) | 부하가 적은 새벽 03:17 KST (확인필요) |
+| GitHub Actions | `.github/workflows/cloudflare-account-pool-health.yml` | Cloudflare Account Pool Health | `35 0 * * *` | 매일 09:35 | 1 | Cloudflare 계정 풀 상태 점검 | 확인필요 |
+| GitHub Actions | `.github/workflows/cloudflare-web-domain-inventory.yml` | Cloudflare First-Party Web Domain Inventory | `37 17 * * 1` | 매주 화요일 02:37 | 0.14 | 에코디 웹 도메인 주간 전수 목록 | 확인필요 |
+| GitHub Actions | `.github/workflows/configure-personal-ai-oauth.yml` | Configure EKODI Personal AI OAuth | `17 * * * *` | 매시 17분 | 24 | 개인 AI(OAuth) 연결 설정 점검·수렴 | 확인필요 |
+| GitHub Actions | `.github/workflows/data-store-readonly-watch.yml` | EKODI Data Store Read-Only Watch | `7 * * * *` | 매시 07분 | 24 | 데이터 저장소 읽기 전용 상태 감시 | 매시 07분 — 다른 감시(+15 오케스트레이터, +37 운영)와 겹치지 않게 분산 (ekodi-native-operations-watch.yml 주석) |
+| GitHub Actions | `.github/workflows/deploy-ekodi-lab-homepage.yml` | Deploy EKODI Lab Homepage | `37 */4 * * *` | 4시간마다 37분 (매일) | 6 | 에코디 연구소(Lab) 홈페이지 배포 수렴 | 확인필요 |
+| GitHub Actions | `.github/workflows/deploy-marketing-pages.yml` | Deploy Marketing AI Pages | `23 * * * *` | 매시 23분 | 24 | 마케팅 AI 페이지 배포 수렴 | 2026-08-19 공통 셸 운영 계약에 따라 정기 수렴 (파일 주석, 세부 확인필요) |
+| GitHub Actions | `.github/workflows/deploy-site-core.yml` | Deploy EKODI Shared Site Core | `17 0-5 * * *` | 매일 09:17, 10:17, 11:17, 12:17, 13:17, 14:17 | 6 | 공통 사이트(Shared Site Core) 운영 배포 | Cloudflare 무료 요금제 하루 요청 100,000건 보호(CF-QUOTA-001) — 한도 초기화(09:00 KST) 직후 낮 시간대로 배포 분산, 최고관리자 기억(일괄 배포 시 부하)과 일치 |
+| GitHub Actions | `.github/workflows/device-agent-production-verification.yml` | Device Agent Production Verification | `17 * * * *` | 매시 17분 | 24 | PC 장치 에이전트 운영 검증 | 확인필요 |
+| GitHub Actions | `.github/workflows/ecosystem-performance-watch.yml` | Ecosystem Performance Watch | `37 * * * *` | 매시 37분 | 24 | 에코디 전체 성능 감시 | 확인필요 |
+| GitHub Actions | `.github/workflows/education-release-continuity.yml` | EKODI Education Guarded Release Continuity | `17 * * * *` | 매시 17분 | 24 | 교육(ekodi.kr/edu) 배포 연속성 확인 | 확인필요 |
+| GitHub Actions | `.github/workflows/ekodi-ai-orchestration-gate.yml` | EKODI AI Orchestration Gate | `17 3 * * *` | 매일 12:17 | 1 | AI 오케스트레이션 게이트 일일 점검 | 확인필요 |
+| GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `37 * * * *` | 매시 37분 | 24 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
+| GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `45 23 * * *` | 매일 08:45 | 1 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
+| GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `0 23 * * 0` | 매주 월요일 08:00 | 0.14 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
+| GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `26 23 * * 2` | 매주 수요일 08:26 | 0.14 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
+| GitHub Actions | `.github/workflows/free-tier-resource-governor.yml` | Free Tier Resource Governor | `45 0 * * *` | 매일 09:45 | 1 | 무료 요금제 자원 사용량 관리(한도 초과 방지) | 무료 한도 초기화(09:00 KST) 직후 09:45에 일일 수집 (확인필요) |
+| GitHub Actions | `.github/workflows/github-governance-audit.yml` | EKODI GitHub Governance Audit | `17 */6 * * *` | 6시간마다 17분 (매일) | 4 | GitHub 거버넌스(권한·보호 규칙) 감사 | 확인필요 |
+| GitHub Actions | `.github/workflows/international-maturity-audit.yml` | International Maturity Audit | `20 21 * * 0` | 매주 월요일 06:20 | 0.14 | 다국어·국제화 성숙도 주간 감사 | 확인필요 |
+| GitHub Actions | `.github/workflows/mall-seo-probe.yml` | EKODI Mall SEO Probe | `23 20 * * 0` | 매주 월요일 05:23 | 0.14 | 에코디몰 검색 노출(사이트맵·robots·IndexNow·메타) 주간 점검 | SEARCH-EXPOSURE-FIX-20261128: 수동 전용이라 10/30 이후 멈춰 있던 점검을 주 1회 자동화 (파일 주석) |
+| GitHub Actions | `.github/workflows/monitor.yml` | EKODI site monitor | `7 * * * *` | 매시 07분 | 24 | 에코디 사이트 상태 모니터 | 확인필요 |
+| GitHub Actions | `.github/workflows/reconcile-ekodi-church-homepage.yml` | Reconcile EKODI Church Production | `17 * * * *` | 매시 17분 | 24 | 교회 홈페이지 운영 상태 수렴 | 확인필요 |
+| GitHub Actions | `.github/workflows/reconcile-independent-board-release.yml` | EKODI Independent Board Release Reconciliation | `23 * * * *` | 매시 23분 | 24 | 독립 게시판 배포 수렴 | 확인필요 |
+| GitHub Actions | `.github/workflows/reconcile-orchestrated-pr-continuity.yml` | EKODI Orchestrated PR Continuity Reconciliation | `11,41 * * * *` | 매시 11·41분 | 48 | 오케스트레이터 PR 연속성 수렴(멈춘 배포용 PR 처리) | 확인필요 |
+| GitHub Actions | `.github/workflows/reconcile-orchestrator-completions.yml` | Reconcile EKODI Orchestrator Completions | `*/15 * * * *` | 15분마다 | 96 | 오케스트레이터 완료 작업 수렴 | 확인필요 |
+| GitHub Actions | `.github/workflows/seonammedi-crawl-alert.yml` | SeonamMedi Crawl Self-Watch | `45 */2 * * *` | 2시간마다 45분 (매일) | 12 | 서남권국립의대 뉴스 수집 자체 감시 — 이상 시 최고관리자 알림 | 수집이 멈추면 GitHub 이슈로 휴대폰 알림 (파일 주석) |
+| GitHub Actions | `.github/workflows/seonammedi-news-monitor-runner.yml` | SeonamMedi News Monitor (Runner Egress) | `25 * * * *` | 매시 25분 | 24 | 서남권국립의대 뉴스 수집(GitHub 러너 경유) | Google News·Bing이 Cloudflare Workers 접속을 거부(503)해 GitHub 러너에서 매시 수집 (파일 주석) |
+| GitHub Actions | `.github/workflows/source-integrity-audit.yml` | Low-load Source Integrity Audit | `37 18 * * *` | 매일 03:37 | 1 | 소스 무결성 감사(저부하) | 03:37 KST 저부하 시간, 운영 점검은 상한·압력 제한 (파일 주석) |
+| GitHub Actions | `.github/workflows/submit-seonammedi-indexnow.yml` | Submit SeonamMedi Search IndexNow | `31 0 * * *` | 매일 09:31 | 1 | 서남권국립의대 검색엔진 색인 요청(IndexNow) | 배포 없이 바뀐 주소도 포함하려고 매일 실행, 1회 3건 이내 (파일 주석) |
+| GitHub Actions | `.github/workflows/supabase-free-plan-liveness.yml` | Supabase Free Plan Liveness | `17 */8 * * *` | 8시간마다 17분 (매일) | 3 | Supabase 무료 프로젝트 활성 유지 | 무료 프로젝트는 일정 기간 미사용 시 일시중지되므로 하루 3번 작은 읽기 요청 (파일 주석, 중지 기준은 공식 문서 확인필요) |
+| GitHub Actions | `.github/workflows/system-health-analytics.yml` | System Health Analytics | `20 0 * * *` | 매일 09:20 | 1 | 시스템 건강 지표 일일 분석 | 확인필요 |
+| GitHub Actions | `.github/workflows/system-health-code-audit.yml` | EKODI Code Health Audit | `10 0 * * 1` | 매주 월요일 09:10 | 0.14 | 코드 건강 감사 — 주간 스냅샷·월간 구조 기준선 | 월 09:10 KST 주간, 매월 1일 09:20 KST 월간 (파일 주석) |
+| GitHub Actions | `.github/workflows/system-health-code-audit.yml` | EKODI Code Health Audit | `20 0 1 * *` | 매월 1일 09:20 | 0.03 | 코드 건강 감사 — 주간 스냅샷·월간 구조 기준선 | 월 09:10 KST 주간, 매월 1일 09:20 KST 월간 (파일 주석) |
+| GitHub Actions | `.github/workflows/traffic-intelligence-analytics.yml` | Traffic Intelligence Analytics | `35 0 * * *` | 매일 09:35 | 1 | 방문 통계 일일 분석 | 확인필요 |
+| GitHub Actions | `.github/workflows/verify-business-links.yml` | Verify Business OS Links | `17 0 * * *` | 매일 09:17 | 1 | 비즈니스 OS 링크 일일 검증 | 확인필요 |
+| GitHub Actions | `.github/workflows/verify-ekodi-orchestrator-live-e2e.yml` | Verify EKODI Orchestrator Live Production E2E | `15 0 * * *` | 매일 09:15 | 1 | 오케스트레이터 운영 E2E 검증(하루 2회) | 확인필요 |
+| GitHub Actions | `.github/workflows/verify-ekodi-orchestrator-live-e2e.yml` | Verify EKODI Orchestrator Live Production E2E | `45 0 * * *` | 매일 09:45 | 1 | 오케스트레이터 운영 E2E 검증(하루 2회) | 확인필요 |
+| GitHub Actions | `.github/workflows/verify-language-selector-native.yml` | EKODI LANG-UI-001 Native Browser Acceptance | `27 18 * * 1` | 매주 화요일 03:27 | 0.14 | 언어 선택(LANG-UI-001) 실제 브라우저 주간 검사 | 주간 변화 감지 — 화 03:27 KST (파일 주석) |
+| GitHub Actions | `.github/workflows/verify-points-backup-drive-acl.yml` | Verify Points Backup Drive Membership (Read Only) | `43 2 * * *` | 매일 11:43 | 1 | 활동포인트 백업 드라이브 권한 점검(읽기 전용) | 배포 이벤트와 별개로 하루 1회 운영 환경만 감사 (파일 주석) |
+| GitHub Actions | `.github/workflows/verify-points-public-lockdown.yml` | Verify Points Public Lockdown (Credentialless, Read Only) | `19 3 * * *` | 매일 12:19 | 1 | 활동포인트 공개 차단 상태 점검(읽기 전용) | 확인필요 |
+| GitHub Actions | `.github/workflows/verify-points-staging-browser.yml` | Verify Points Staging (EKODI Browser) | `17 2,14 * * *` | 매일 11:17, 23:17 | 2 | 활동포인트 스테이징 실제 화면 검증 | 병합 이벤트와 별개로 하루 2회 개발 환경만 E2E (파일 주석) |
+| GitHub Actions | `.github/workflows/verify-seasonal-workforce-native.yml` | Seasonal Workforce Native PC Mobile Verification | `17 0 * * *` | 매일 09:17 | 1 | 계절근로 PC·모바일 실화면 검증 | 확인필요 |
+| GitHub Actions | `.github/workflows/verify-seonammedi-domains.yml` | Verify SeonamMedi Domains | `23 1 * * *` | 매일 10:23 | 1 | 서남권국립의대 도메인 연결 검증 | 확인필요 |
+| GitHub Actions | `.github/workflows/verify-site-search-exposure.yml` | Verify EKODI Site Search Exposure (SEARCH-EXPOSURE-ALL-001) | `17 21 * * *` | 매일 06:17 | 1 | 전체 사이트 검색 노출 점검(SEARCH-EXPOSURE-ALL-001) | 확인필요 |
+| GitHub Actions | `.github/workflows/watch-ekodi-church-source.yml` | Watch EKODI Church Source | `*/15 * * * *` | 15분마다 | 96 | 교회 저장소 변경 감시 | 확인필요 |
+| Cloudflare Worker | `sites/ekodi-insurance/api/wrangler.toml` | ekodi-insurance-api | `17 3 * * *` | 매일 12:17 | 1 | 보험 API 일일 작업 | 확인필요 |
+| Cloudflare Worker | `sites/ekodi-mall/api/wrangler.toml` | ekodi-mall-api | `*/10 * * * *` | 10분마다 | 144 | 에코디몰 결제 대사·만료 주문 정리 | EKODI-MALL-PAY-RECON-001 (파일 주석) |
+| Cloudflare Worker | `wrangler.ai.release.toml` | ekodi-ai-control | `5 * * * *` | 매시 05분 | 24 | AI 관제(ekodi-ai-control) 매시 작업 — 릴리스 설정 | 확인필요 |
+| Cloudflare Worker | `wrangler.ai.toml` | ekodi-ai-control | `5 * * * *` | 매시 05분 | 24 | AI 관제(ekodi-ai-control) 매시 작업 | 확인필요 |
+| Cloudflare Worker | `wrangler.api.development.toml` | ekodi-auth-api-development | `*/10 * * * *` | 10분마다 | 144 | 인증 API 개발환경 10분 주기 작업 | 개발 계정 — 운영 한도와 분리 (주기 근거 확인필요) |
+| Cloudflare Worker | `wrangler.api.toml` | ekodi-auth-api | `*/10 * * * *` | 10분마다 | 144 | 인증 API(ekodi-auth) 10분 주기 작업(알림·정리 등) | 확인필요 |
+| Cloudflare Worker | `wrangler.marketing-domains.development.toml` | ekodi-marketing-domain-api-development | `*/10 * * * *` | 10분마다 | 144 | 마케팅 도메인 API 개발환경 10분 주기 작업 | 개발 계정 — 운영 한도와 분리 (주기 근거 확인필요) |
+| Cloudflare Worker | `wrangler.marketing-domains.toml` | ekodi-marketing-domain-api | `*/10 * * * *` | 10분마다 | 144 | 마케팅 도메인 API 10분 주기 작업 | 확인필요 |
+| Cloudflare Worker | `wrangler.marketing-publishing.toml` | ekodi-marketing-publishing-api | `* * * * *` | 1분마다 | 1440 | 마케팅 예약 게시 실행(1분 주기) | 예약 게시 시각을 분 단위로 지키기 위함으로 보임 — 하루 1,440회 실행, 사용량 영향 검토 필요 (확인필요) |
+| Cloudflare Worker | `wrangler.publishing.toml` | ekodi-publishing | `40 0 * * *` | 매일 09:40 | 1 | 출판 AI 원고 초안 작업(PUBLISHING-AI-WEEKLY-001) | 무료 한도 초기화 직후 09:40 KST, 원고 초안은 무료 한도 안에서만 (파일 주석) |
+| Cloudflare Worker | `wrangler.qtin-order.toml` | ekodi-qtin-order | `0 15 * * *` | 매일 00:00 | 1 | 큐티인 공동구매 — 다음 호 준비(14~25일)·가격/표지 동기화·미결제 만료·오래된 개인정보 익명화 | 00:00 KST (파일 주석) |
+| Cloudflare Worker | `wrangler.qtin-order.toml` | ekodi-qtin-order | `0 3 * * *` | 매일 12:00 | 1 | 큐티인 공동구매 — 위와 같은 일일 처리 2회차 | 12:00 KST (파일 주석) |
+| Cloudflare Worker | `wrangler.qtin-order.toml` | ekodi-qtin-order | `15,45 * * * *` | 매시 15·45분 | 48 | 큐티인 결제·최종 승인 휴대폰 알림 | 30분마다 알림만 (파일 주석) |
+| Cloudflare Worker | `wrangler.space.toml` | ekodi-space | `10 18 * * *` | 매일 03:10 | 1 | 에코디 스페이스 일일 정리 | 매일 03:10 KST, 비공개 보존은 승인 전까지 비활성 (파일 주석) |
+| Supabase pg_cron | `supabase/migrations/20261031010000_singles_postpaid_subscription.sql` | singles-daily-ops | `0 19 * * *` | 매일 04:00 | 1 | 에코디 동행 일일 운영(구독·요금 정리) | 확인필요 |
