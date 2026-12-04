@@ -46,6 +46,7 @@ try:
                 page.locator("#name").fill(name)
             page.locator("#address").fill("합성 검증 주소")
             page.locator("#birth").fill("1990-01-01")
+            page.locator("#phone").fill("010-1234-5678")
             page.locator("#petition-consent").check()
             page.locator("#privacy-consent").check()
             page.get_by_role("button",name="연명 제출하기").click()
