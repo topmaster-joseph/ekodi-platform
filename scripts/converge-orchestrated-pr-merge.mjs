@@ -3,6 +3,8 @@ import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
 import { fileURLToPath } from 'node:url';
+import { readFileSync as readConstitutionFile } from 'node:fs';
+import { protectedConstitutionFiles, CONSTITUTION_APPROVAL_LABEL } from './lib/constitution-release-gate.mjs';
 import { safeGitHubHttpDiagnostic } from './github-http-diagnostic.mjs';
 const repo=String(process.env.GITHUB_REPOSITORY||'').trim();
 const token=String(process.env.GH_TOKEN||'').trim();
@@ -198,6 +200,10 @@ if(pr.draft===true){console.log('[EKODI][ORCH-AUTO-MERGE] draft PR; unpublished 
 const filesLookup=await api('/pulls/'+pr.number+'/files?per_page=100');
 if(!filesLookup.r.ok)fail('PR file lookup failed '+filesLookup.r.status);
 const changedFiles=(Array.isArray(filesLookup.data)?filesLookup.data:[]).map(file=>String(file.filename||''));
+// CONSTITUTION-RELEASE-GATE-001: protected constitution/policy changes converge only
+// when release provenance recovery verified the source PR's exact-SHA `constitution`
+// check and carried the owner approval label onto this orchestrator PR.
+const constitutionProtectedFiles=protectedConstitutionFiles(changedFiles,JSON.parse(readConstitutionFile('governance/constitution/constitution.json','utf8').replace(/^\uFEFF/,'')).changeControl?.protectedPaths);
 // GitHub token-mediated merges do not emit regular main push events.
 // Dispatch CGMA's guarded edge workflow through the verified orchestrator.
 const cgmaApexTouched=changedFiles.some(file=>[
@@ -1203,6 +1209,7 @@ for(let cycle=0;cycle<180;cycle++){
   // Commit statuses are compatibility signals. Before any protected merge
   // reconciliation, require the real GitHub Actions jobs on this exact head.
   if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(3000);continue}
+  if(constitutionProtectedFiles.length&&!(Array.isArray(p?.labels)?p.labels:[]).some(label=>label?.name===CONSTITUTION_APPROVAL_LABEL))fail('constitution owner approval required: protected files '+constitutionProtectedFiles.slice(0,8).join(', ')+' changed; the source PR needs the '+CONSTITUTION_APPROVAL_LABEL+' label and a passing constitution check before recovery carries it here');
 
   // First converge the real PR head with the current protected base. This avoids
   // chasing GitHub's ephemeral test-merge SHA while main is actively changing.

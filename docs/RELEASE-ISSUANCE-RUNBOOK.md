@@ -77,3 +77,14 @@ task 브랜치 PR (ai/<agent>/<slug>, Draft 아님)
 | 머지·배포 레인 dispatch | `.github/workflows/converge-orchestrated-pr-merge.yml`, `scripts/converge-orchestrated-pr-merge.mjs` |
 | 머지 후 점검(배포 안 함) | `.github/workflows/merged-release-recovery-preflight.yml` |
 | 배포 레인 예시 | `.github/workflows/deploy-space.yml` |
+
+## 헌법·보호 정책 변경 (CONSTITUTION-RELEASE-GATE-001, 2026-12-04)
+
+`governance/constitution/constitution.json`의 `changeControl.protectedPaths`에 해당하는 파일(예: `CONSTITUTION.md`, `governance/**`)을 바꾸는 PR은 일반 필수 검사에 더해 다음을 통과해야 병합·배포됩니다.
+
+1. 최고관리자가 작업 PR에 `constitution-approved` 라벨을 붙입니다. 라벨을 붙이면 `constitution` 검사가 자동으로 다시 실행됩니다.
+2. 복구(`recover-release-provenance.mjs`)는 같은 SHA의 최신 `constitution` 검사 결과가 성공일 때만 즉시 병합하고, 승인 라벨을 복구 PR로 옮깁니다. 아니면 작업 PR에 안내 댓글을 남기고 대기합니다.
+3. 대기 후에는 `recover-release-provenance.yml`을 `pr_number=<작업 PR 번호>`로 다시 실행합니다.
+4. 수렴(`converge-orchestrated-pr-merge.mjs`)도 승인 라벨이 없는 보호 정책 변경은 병합하지 않습니다.
+
+보호 경로를 건드리지 않는 일반 변경에는 아무 영향이 없습니다.
