@@ -94,21 +94,24 @@ jobs:
       - name: Production Cloudflare quota circuit check
         id: quota
         run: node scripts/cloudflare-production-budget.mjs --output=cloudflare-production-quota.json
+      - name: Quota decision for a resource-reducing retirement (CF-QUOTA-001)
+        id: gate
+        run: node scripts/retire-legacy-pages-address.mjs --config="config/legacy-address-retirements/$RETIREMENT_ID.json" --quota-decision=cloudflare-production-quota.json
       - name: Stop without mutation on quota protection
-        if: steps.quota.outputs.skip_nonessential == 'true'
+        if: steps.gate.outputs.proceed != 'true'
         run: |
-          echo 'Legacy address retirement deferred: Cloudflare quota protection active.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Legacy address retirement deferred by CF-QUOTA-001: ${{ steps.gate.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Preflight — canonical health, attached domains, zones, web DNS (read only)
         id: pre
-        if: steps.quota.outputs.skip_nonessential != 'true'
+        if: steps.gate.outputs.proceed == 'true'
         run: node scripts/retire-legacy-pages-address.mjs --config="config/legacy-address-retirements/$RETIREMENT_ID.json"
       - name: Redirect first, then detach and delete, then verify
-        if: steps.quota.outputs.skip_nonessential != 'true' && steps.pre.outputs.mode != 'redirect-deploy'
+        if: steps.gate.outputs.proceed == 'true' && steps.pre.outputs.mode != 'redirect-deploy'
         run: |
           set -euo pipefail
           node scripts/retire-legacy-pages-address.mjs --config="config/legacy-address-retirements/$RETIREMENT_ID.json" --execute | tee /tmp/legacy-retirement.log
       - name: Domain outside the EKODI account — keep project as a redirect-only site
-        if: steps.quota.outputs.skip_nonessential != 'true' && steps.pre.outputs.mode == 'redirect-deploy'
+        if: steps.gate.outputs.proceed == 'true' && steps.pre.outputs.mode == 'redirect-deploy'
         run: |
           set -euo pipefail
           cfg="config/legacy-address-retirements/$RETIREMENT_ID.json"
@@ -123,6 +126,7 @@ jobs:
           {
             echo '### Legacy address retirement'
             echo "- Config: config/legacy-address-retirements/$RETIREMENT_ID.json"
+            echo "- Quota decision: ${{ steps.gate.outputs.reason || 'not reached' }}"
             echo "- Plan: ${{ steps.pre.outputs.mode || 'not reached' }}"
             echo '- Order: canonical health → attached domains → 301 to canonical (proven) → detach → delete → verify'
             echo '- Protected: canonical ekodi.kr paths, mail/verification DNS, unrelated rules, other projects'
@@ -137,7 +141,7 @@ jobs:
 
   browser-proof:
     needs: production
-    if: needs.production.result == 'success'
+    if: needs.production.result == 'success' && needs.production.outputs.mode != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
