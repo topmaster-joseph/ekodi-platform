@@ -5,7 +5,10 @@
   "pagesProject": "ekodicommunity",
   "canonical": "https://ekodi.kr/mission",
   "canonicalMarker": "에코디선교회",
-  "redirectHosts": ["ekodi.or.kr", "www.ekodi.or.kr"],
+  "redirectHosts": [
+    "ekodi.or.kr",
+    "www.ekodi.or.kr"
+  ],
   "deleteProjectWhenNoUnmanagedDomain": true,
   "approval": {
     "approvedBy": "owner",
@@ -18,5 +21,17 @@
     "https://ekodi.kr/mission and every ekodi.kr path",
     "mail and verification DNS (MX, TXT, CAA, SRV) of every zone",
     "every other Pages project, Worker, route and zone rule"
-  ]
+  ],
+  "resourceProfile": {
+    "usesD1": false,
+    "reducesFootprint": true,
+    "cloudflareApiCallsApprox": 30,
+    "note": "Pages project 삭제로 Cloudflare 자원이 줄어듦. D1·Workers 요청을 쓰지 않음."
+  },
+  "quotaExemption": {
+    "approvedBy": "owner",
+    "approvedAt": "2026-12-04",
+    "rule": "survive 모드가 D1 소모 속도(burn rate)만으로 켜졌을 때는 이 정리를 진행; 실제 한도 보호·소진·429·D1 한도 경고에서는 보류",
+    "evidence": "Owner choice '지금 실행 (권장)' 2026-12-04 KST after run 47333165574 deferred by CF-QUOTA-001 survive (burnRateMode, d1_rows_read_month 39.4%)"
+  }
 }
