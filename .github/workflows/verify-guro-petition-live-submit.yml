@@ -62,6 +62,8 @@ jobs:
           task_enc="$(printf '%s' "$EKODI_RELEASE_TASK_ID" | jq -sRr @uri)"
           curl --fail-with-body -sS --retry 2 --max-time 20 "https://ekodi.kr/api/orchestrator/release-receipt?taskId=$task_enc&branchRef=$branch_enc" |
             jq -e --arg task "$EKODI_RELEASE_TASK_ID" --arg branch "$EKODI_RELEASE_BRANCH_REF" '.ok == true and .authorized == true and .authority == "ekodi-orchestrator" and .taskId == $task and .branchRef == $branch' >/dev/null
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
       - name: Synthetic submission, masking and access proof
         id: proof
         shell: bash
