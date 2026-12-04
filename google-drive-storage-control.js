@@ -675,6 +675,8 @@ export async function handleGoogleDriveStorageControl(request, env) {
     return handleCgmaAccounting(request, env, {
       base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+      // 원본 구글시트 동기화: 정회원 명단과 같은 에코디 기본 Google 연결로 읽고 쓴다.
+      sheetsAccess:async workerEnv => (await cheonggyeAccess(workerEnv)).access,
     });
   }
   const isCheonggyeRoute = url.pathname.startsWith(`${BASE}/cheonggye-members`);
