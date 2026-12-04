@@ -56,6 +56,7 @@ const params=new URLSearchParams(location.search);
 const site=params.get('site')||'portal';
 const DIRECT_LOGIN=params.get('direct')==='1'&&params.get('manage')!=='1'&&params.get('review')!=='1';
 const CHOOSE_ACCOUNT=site==='seonammedi'&&params.get('select_account')==='1';
+const SWITCH_ACCOUNT_REQUESTED=params.get('switch')==='1';
 const CHURCH_CHOOSE_ACCOUNT=site==='church'&&params.get('select_account')==='1';
 // Store administrators must be able to choose the explicitly delegated Google identity.
 const SPACE_CHOOSE_ACCOUNT=site==='space'&&params.get('select_account')==='1';
@@ -430,8 +431,10 @@ async function prepare(){
   if(ADMIN_TOOL_CHOOSE_ACCOUNT){await renderGoogle();return}
   if(existing){
     if(FORCE_ACCOUNT&&String(existing.user?.email||'').trim().toLowerCase()!==EXPECTED_ACCOUNT){await clearStaleSession();await renderGoogle();return}
-    // Ask before reusing an existing session: continue with this account or sign in with another one.
-    if(!PREOPENED_BRIDGE){askContinueOrSwitch(existing);return}
+    // Owner decision 2026-12-04 (supersedes 2026-11-09): an existing EKODI login goes straight
+    // to the requested menu/page. The account choice is offered only when explicitly asked
+    // for with ?switch=1 (e.g. "다른 계정으로 로그인").
+    if(!PREOPENED_BRIDGE&&SWITCH_ACCOUNT_REQUESTED){askContinueOrSwitch(existing);return}
     await continueExistingSession(existing);
     return;
   }
