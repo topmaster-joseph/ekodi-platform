@@ -109,6 +109,31 @@ export function planRetirement({ config, project, projectDomains = [], hosts = {
   return { project: projectState, projectAction, hosts: rows, blocked, mode, proof };
 }
 
+/**
+ * CF-QUOTA-001 decision for a retirement lane. The guard still wins on real
+ * quota protection (Workers requests, D1 read/write limits, 429 circuit). Only
+ * when the pause comes solely from the adaptive burn-rate projection may a
+ * retirement that declares it uses no D1 and reduces footprint proceed, and
+ * only with the owner's recorded exemption.
+ */
+export function quotaDecision(report = {}, config = {}) {
+  const adaptive = report.adaptive || {};
+  const d1 = report.d1 || {};
+  if (!report.skipNonessential) return { proceed: true, reason: 'quota-normal' };
+  const hardProtect = ['protect', 'exhausted', 'blocked', 'circuit-open'].includes(String(report.state || '').toLowerCase())
+    || d1.readQuota?.skipNonessential === true || d1.writeQuota?.skipNonessential === true
+    || report.circuitOpen === true;
+  if (hardProtect) return { proceed: false, reason: 'hard-quota-protection' };
+  const burnRateOnly = adaptive.blockNonessential === true
+    && adaptive.reasons?.burnRateMode === adaptive.mode
+    && adaptive.reasons?.usageMode !== adaptive.mode
+    && adaptive.reasons?.runtimeMode !== adaptive.mode;
+  const profile = config.resourceProfile || {};
+  const exempt = profile.usesD1 === false && profile.reducesFootprint === true && config.quotaExemption?.approvedBy === 'owner';
+  if (burnRateOnly && exempt) return { proceed: true, reason: 'owner-exempt-resource-reducing-retirement-under-burn-rate-pause' };
+  return { proceed: false, reason: burnRateOnly ? 'burn-rate-pause-without-exemption' : 'adaptive-pause' };
+}
+
 function selfTest() {
   const config = validateConfig({
     pagesProject: 'ekodicommunity', canonical: 'https://ekodi.kr/mission', canonicalMarker: '에코디선교회',
@@ -150,6 +175,16 @@ function selfTest() {
   // Assembled so the zero-subdomain guard never sees a new EKODI subdomain literal.
   assert.throws(() => validateConfig({ ...config, redirectHosts: [['church', 'ekodi', 'kr'].join('.')] }));
   assert.throws(() => validateConfig({ ...config, canonical: 'https://example.com/' }));
+  // Quota guard: real protection always wins; burn-rate-only pause yields only to an owner-exempt, D1-free retirement.
+  const exemptConfig = { ...config, resourceProfile: { usesD1: false, reducesFootprint: true }, quotaExemption: { approvedBy: 'owner' } };
+  const burn = { state: 'normal', skipNonessential: true, d1: { readQuota: { skipNonessential: false }, writeQuota: { skipNonessential: false } },
+    adaptive: { mode: 'survive', blockNonessential: true, reasons: { usageMode: 'normal', burnRateMode: 'survive', runtimeMode: 'normal' } } };
+  assert.equal(quotaDecision(burn, exemptConfig).proceed, true);
+  assert.equal(quotaDecision(burn, config).proceed, false);
+  assert.equal(quotaDecision({ ...burn, state: 'protect' }, exemptConfig).proceed, false);
+  assert.equal(quotaDecision({ ...burn, d1: { readQuota: { skipNonessential: true } } }, exemptConfig).proceed, false);
+  assert.equal(quotaDecision({ ...burn, adaptive: { ...burn.adaptive, reasons: { usageMode: 'survive', burnRateMode: 'survive' } } }, exemptConfig).proceed, false);
+  assert.equal(quotaDecision({ skipNonessential: false }, config).proceed, true);
   console.log('Legacy Pages address retirement safety tests passed');
 }
 
@@ -159,6 +194,13 @@ async function main() {
   if (arg('self-test')) return selfTest();
   const configPath = argValue('config') || 'config/legacy-address-retirements/ekodicommunity.json';
   const config = validateConfig(JSON.parse(await fs.readFile(configPath, 'utf8')));
+  if (arg('quota-decision')) {
+    const report = JSON.parse(await fs.readFile(argValue('quota-decision'), 'utf8'));
+    const decision = quotaDecision(report, config);
+    console.log('QUOTA DECISION ' + JSON.stringify({ ...decision, state: report.state, adaptiveMode: report.adaptive?.mode || null, pressureMetric: report.adaptive?.pressureMetric || null }));
+    if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'proceed=' + decision.proceed + '\nreason=' + decision.reason + '\n');
+    return;
+  }
   const legacyUrl = 'https://' + config.pagesProject + '.pages.dev/';
 
   if (arg('write-redirect-site')) {
