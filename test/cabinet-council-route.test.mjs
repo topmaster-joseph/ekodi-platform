@@ -274,3 +274,7 @@ test('status endpoint reports video collection health in a small payload', async
   assert.ok(body.rounds>0);assert.ok(['video','live','card'].includes(body.player));
 });
 
+test('hidden attribute wins over flex layout for the empty video picker', ()=>{
+  assert.match(CABINET_CSS,/\.cb-vpick\[hidden\][^{]*\{display:none\}/);
+});
+
