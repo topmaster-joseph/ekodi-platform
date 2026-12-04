@@ -345,7 +345,7 @@ function validHandoff(site:string,raw:string){
   const canonicalPrefixes:Record<string,string[]>={
     cgma:["/cgma"], marketing:["/ekodibiz/marketing-ai"], biz:["/ekodibiz"],
     trade:["/ekodibiz/trade"], mall:["/ekodimall"], pay:["/ekodipay"],
-    books:["/books"], church:["/ekodichurch"], lab:["/ekodilab"],
+    books:["/books"], church:["/ekodichurch"], lab:["/lab"],
     mission:["/ekodimission"], community:["/community"], edu:["/edu"],
     media:["/media"], social:["/social"], energy:["/energy"], admin:["/admin"],
     seonammedi:["/seonammedi"]

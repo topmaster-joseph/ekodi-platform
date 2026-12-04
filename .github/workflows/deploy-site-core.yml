@@ -1253,7 +1253,7 @@ jobs:
             'https://ekodi.kr/pay',
             'https://ekodi.kr/ekodibiz/pay',
             'https://ekodi.kr/ekodichurch/',
-            'https://ekodi.kr/ekodilab/'
+            'https://ekodi.kr/lab/'
           ]);
           for(const service of registry.services||[]) {
             if(service.productionVerified!==true || !service.url) continue;

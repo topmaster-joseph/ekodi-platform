@@ -19,7 +19,7 @@ test('registered workspace sites are represented once plus existing independent 
     const exact=entries.find(entry=>entry.slug===slug);
     assert.ok(exact,'site omitted: '+slug);
     assert.equal(exact.path,'/'+slug+'/admin/services');
-    assert.ok(isWorkspaceAdminPathShape(exact.path)||['cheonggye','ekodilab'].includes(slug),'admin route unsupported: '+slug);
+    assert.ok(isWorkspaceAdminPathShape(exact.path)||['cheonggye','lab'].includes(slug),'admin route unsupported: '+slug);
   }
   for(const slug of ['ekodimall','ekodimission'])assert.ok(entries.some(s=>s.slug===slug));
   assert.match(script,/사이트 관리자 권한으로만 저장/);
@@ -27,12 +27,12 @@ test('registered workspace sites are represented once plus existing independent 
 
 test('dedicated region/lab public owners remain unchanged while only settings pages hand off',()=>{
   assert.equal(workspaceRouteFromPublicPath('/cheonggye')?.slug,'cheonggye');
-  assert.equal(workspaceRouteFromPublicPath('/ekodilab'),null);
+  assert.equal(workspaceRouteFromPublicPath('/lab'),null);
   assert.equal(isWorkspaceAdminPathShape('/cheonggye/admin/services'),true);
-  assert.equal(isWorkspaceAdminPathShape('/ekodilab/admin/services'),false);
+  assert.equal(isWorkspaceAdminPathShape('/lab/admin/services'),false);
   assert.equal(isWorkspaceAdminPathShape('/admin/services'),false);
   assert.match(router,/SITE-AI-TOOLS-ADMIN-ROUTE-001/);
-  for(const slug of ['cheonggye','ekodilab']){
+  for(const slug of ['cheonggye','lab']){
     assert.ok(router.includes("url.pathname==='/"+slug+"/admin/services'"));
   }
   assert.ok(router.indexOf('SITE-AI-TOOLS-ADMIN-ROUTE-001')<router.indexOf('const canonical=await routeCanonicalSurface'));

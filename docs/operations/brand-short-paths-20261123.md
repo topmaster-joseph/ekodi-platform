@@ -8,7 +8,7 @@ Use the short, unique **public** path after `https://ekodi.kr` for EKODI-owned b
 | EKODI Mission | `/ekodimission` | `/mission` | Mission / Shared Site two-Worker release, auth/board/apply/live/media/e2e probes |
 | EKODI Church | `/ekodichurch` | `/church` | Church Pages and Shared Site route ownership; member, board, pastor admin, worship, LIVE |
 | EKODI Biz | `/ekodibiz` | `/biz` | Checkout, refunds, agency API, trade, marketing, sensitive admin |
-| EKODI Lab | `/ekodilab` | `/lab` | Pages origin, worker projection, lab admin, SEO |
+| EKODI Lab | `/lab` | `/lab` | Pages origin, worker projection, lab admin, SEO |
 | EKODI Mall | `/ekodimall` | `/mall` | Existing `/mall` -> `/ekodimall` redirect removal; seller/admin/payment/settlement |
 
 Already concise roots `/edu`, `/publishing`, `/volunteer` are unchanged. Customer-owned brands and tenant routes such as `/cgma`, `/jadam`, `/pizzamaru`, `/yogurt` are not renamed.
@@ -35,7 +35,7 @@ GitHub change/PR is **not** proof of deployment. Inspect protected checks, promo
 | `/mission` | Native production on SPACE; old `/ekodimission` remains | SPACE / ekodimission | POST persistence, role checks, LIVE and return_to regression |
 | `/church` | **GET/HEAD homepage pilot only** via trusted Church Pages origin; relative assets and navigation continue under `/ekodichurch`; noindex | Church Pages | Dedicated Church Pages route owner, deep links, member/worship/admin/calendar/LIVE and required login validation |
 | `/biz` | **GET/HEAD homepage pilot only** via the existing EKODIBIZ service binding; preserve original canonical and outbound links, noindex | EKODIBIZ | Checkout, refunds, tax/accounting, trade/agency and OAuth return E2E |
-| `/lab` | **GET/HEAD homepage pilot only** via the existing Lab Pages origin; relative assets and navigation continue under `/ekodilab`; noindex | Lab Pages | Dedicated Lab Pages native child routes, admin and content/SEO acceptance |
+| `/lab` | **GET/HEAD homepage pilot only** via the existing Lab Pages origin; relative assets and navigation continue under `/lab`; noindex | Lab Pages | Dedicated Lab Pages native child routes, admin and content/SEO acceptance |
 | `/mall` | **GET/HEAD homepage pilot only** via the existing Mall Pages origin; preserve relative assets, product navigation and all checkout links at `/ekodimall`; noindex | Mall Pages | Native product/checkout, JSON-LD, order/refund, seller/admin/API/cookies E2E before removing legacy nested 308s |
 
 **Anti-tenant leakage:** `church` and `biz` are now reserved platform roots, not customer workspace slugs. If the owning Pages site redirects, is unreachable, returns wrong branding or non-HTML, a short-path pilot fails closed instead of rendering an unrelated merchant. Probes must independently verify that `/church` and `/biz` no longer show YOGURT PURPLE. Existing customer routes `/yogurt`, `/pizzamaru` and `/cgma` must remain unchanged.

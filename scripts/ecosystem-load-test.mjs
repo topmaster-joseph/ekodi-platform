@@ -8,7 +8,7 @@ const DEFAULT_TARGETS = [
   { label: 'biz', url: 'https://biz.ekodi.kr/' },
   { label: 'marketing', url: 'https://marketing.ekodi.kr/' },
   { label: 'church', url: 'https://ekodi.kr/ekodichurch/' },
-  { label: 'lab', url: 'https://ekodi.kr/ekodilab/' },
+  { label: 'lab', url: 'https://ekodi.kr/lab/' },
 ];
 
 const targets = process.env.LOAD_TARGETS_JSON

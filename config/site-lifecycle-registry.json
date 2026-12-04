@@ -156,8 +156,8 @@
       "name": "에코디연구소",
       "ownerKind": "organization",
       "class": "workspace_user_site",
-      "canonicalUrl": "https://ekodi.kr/ekodilab",
-      "currentServiceUrl": "https://ekodi.kr/ekodilab",
+      "canonicalUrl": "https://ekodi.kr/lab",
+      "currentServiceUrl": "https://ekodi.kr/lab",
       "migrationState": "retain_existing",
       "runtime": "tenant_customer_site",
       "action": "connect_core_preserve_public_surface"

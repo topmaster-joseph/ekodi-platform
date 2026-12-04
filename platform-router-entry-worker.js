@@ -671,7 +671,7 @@ async function routePlatform(request,env,ctx){
     // roots and all other dedicated admin pages keep their canonical owners.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&
       (url.pathname==='/cheonggye/admin/services'||url.pathname==='/cheonggye/admin/services/'||
-       url.pathname==='/ekodilab/admin/services'||url.pathname==='/ekodilab/admin/services/')){
+       url.pathname==='/lab/admin/services'||url.pathname==='/lab/admin/services/')){
       return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
     }
     const canonical=await routeCanonicalSurface(request,env,{legacyFetch:next=>legacyPlatformRouter.fetch(next,env,ctx)});

@@ -14,7 +14,7 @@
 
 ## 정본과 게시 범위
 - 정본: `config/ekodi-site-missions.json` — 중앙 서비스 등록부의 **37개 에코디 운영 ID·공식명**에 1:1 연결, 서비스별 서로 다른 한국어 사명선언.
-- **실제 페이지 소스에 반영**: `/` 모브랜드 소개 및 `/publishing`, `/books`, `/management`, `/edu`, `/insurance`, `/ekodilab`, `/social`, `/community`, `/journal`, `/delivery`, `/business`, `/author`, `/life`, `/work`, `/money`, `/support`, `/energy`, `/ekodicafe`, `/bible` 각 사이트의 소개·첫 화면 맥락.
+- **실제 페이지 소스에 반영**: `/` 모브랜드 소개 및 `/publishing`, `/books`, `/management`, `/edu`, `/insurance`, `/lab`, `/social`, `/community`, `/journal`, `/delivery`, `/business`, `/author`, `/life`, `/work`, `/money`, `/support`, `/energy`, `/ekodicafe`, `/bible` 각 사이트의 소개·첫 화면 맥락.
 - 각 사이트 전용 스타일 또는 자체 스타일 블록을 사용한다. `data-ekodi-mission`은 검증 식별자이고, 별도 플랫폼 Shell을 통한 강제 주입은 하지 않는다.
 - **독립 소유·배포 사이트**: 교회, 선교회, 지부, 가맹·제휴 매장, 협회, 서남메디 등은 해당 운영자 권한·별도 source/release를 확인하기 전 전역 배포하지 않는다. 특히 독립 계약·가맹점에 에코디 정신을 법적 사명으로 강제하지 않는다.
 - `live`가 아닌 사이트는 사명선언 정본에 존재하더라도 실제 공개·검색 색인·서비스 개시를 의미하지 않는다. 기존 PREVIEW/비공개/준비중을 유지한다.

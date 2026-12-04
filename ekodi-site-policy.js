@@ -27,7 +27,7 @@ const OWNED_CUSTOMER_SITE_DEFINITIONS = [
     id: 'lab',
     slug: 'ekodi-lab',
     name: '에코디연구소',
-    domain: 'lab.ekodi.kr',
+    domain: 'ekodi.kr/lab',
     workspaceKind: 'organization',
     defaultActivityRole: 'director',
     defaultActivityRoleLabel: '연구소장',

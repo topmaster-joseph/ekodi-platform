@@ -73,7 +73,7 @@ const REGISTERED_LEGACY_HOSTS=Object.freeze({
   // Hosting the Naver proof file does not establish Search Advisor ownership or indexing.
   '/ekodibiz':['ekodibiz.kr'],
   '/ekodichurch':['ekodichurch.kr'],
-  '/ekodilab':['ekodilab.kr'],
+  '/lab':['ekodilab.kr'],
   '/ekodimall':['ekodimall.kr'],
 });
 const safeHost=value=>{

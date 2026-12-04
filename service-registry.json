@@ -75,8 +75,8 @@
       "id": "lab",
       "name": "에코디연구소",
       "label": "Lab",
-      "domain": "ekodi.kr/ekodilab",
-      "href": "https://ekodi.kr/ekodilab",
+      "domain": "ekodi.kr/lab",
+      "href": "https://ekodi.kr/lab",
       "icon": "L",
       "qaVerified": true,
       "healthCheck": true

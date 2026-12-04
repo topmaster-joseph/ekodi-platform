@@ -8,7 +8,7 @@ const majorHosts = [
   ['biz', 'https://ekodi.kr/ekodibiz/'],
   ['marketing', 'https://ekodi.kr/ekodibiz/marketing-ai'],
   ['church', 'https://ekodi.kr/ekodichurch/'],
-  ['lab', 'https://ekodi.kr/ekodilab/'],
+  ['lab', 'https://ekodi.kr/lab/'],
 ];
 
 async function fetchWithRetry(url, options = {}, attempts = 4) {

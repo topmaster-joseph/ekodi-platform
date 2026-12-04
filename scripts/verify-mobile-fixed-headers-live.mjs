@@ -87,7 +87,7 @@ async function audit(){
     ['cgma-registry','https://ekodi.kr/cgma',true],
     ['mnubiz-registry','https://ekodi.kr/mnubiz',true],
     ['insurance','https://ekodi.kr/insurance',true],
-    ['lab','https://ekodi.kr/ekodilab',true],
+    ['lab','https://ekodi.kr/lab',true],
     ['mall','https://ekodi.kr/ekodimall',true],
   ];
   for(const [id,url,publicBrandSurface] of canonicalUserSurfaces){

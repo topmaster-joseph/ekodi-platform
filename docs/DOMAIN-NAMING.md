@@ -15,7 +15,7 @@ Effective policy (owner-approved C3 migration, 2026-10-23): **all first-party we
 | EKODI Mall | `https://ekodi.kr/ekodimall/` |
 | EKODI Church | `https://ekodi.kr/ekodichurch/` |
 | EKODI Mission | `https://ekodi.kr/mission/` |
-| EKODI Lab | `https://ekodi.kr/ekodilab/` |
+| EKODI Lab | `https://ekodi.kr/lab/` |
 | Books / publishing | `https://ekodi.kr/books/` and `https://ekodi.kr/publishing/` |
 | Education | `https://ekodi.kr/edu/` |
 | Workspace administration | `https://ekodi.kr/{workspace}/admin/` |

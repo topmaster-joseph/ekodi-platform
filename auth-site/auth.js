@@ -17,7 +17,7 @@ const services={
   pay:{name:'에코디결제',tenant:null,role:'member',returnTo:'https://ekodi.kr/ekodipay',origins:['https://ekodi.kr'],requestable:false},
   books:{name:'에코디북스',tenant:null,role:'member',returnTo:'https://ekodi.kr/books',origins:['https://ekodi.kr'],requestable:true},
   church:{name:'에코디교회',tenant:null,role:'member',returnTo:'https://ekodi.kr/ekodichurch/',origins:['https://ekodi.kr'],requestable:true},
-  lab:{name:'에코디연구소',tenant:null,role:'member',returnTo:'https://ekodi.kr/ekodilab',origins:['https://lab.ekodi.kr'],requestable:true},
+  lab:{name:'에코디연구소',tenant:null,role:'member',returnTo:'https://ekodi.kr/lab',origins:['https://lab.ekodi.kr'],requestable:true},
   mission:{name:'에코디선교회',tenant:'ekodimission',role:'member',returnTo:'https://ekodi.kr/ekodimission',origins:['https://ekodi.kr'],requestable:true},
   community:{name:'커뮤니티',tenant:null,role:'member',returnTo:'https://ekodi.kr/community',origins:['https://ekodi.kr'],requestable:true},
   edu:{name:'에코디교육',tenant:null,role:'member',returnTo:'https://ekodi.kr/edu',origins:['https://ekodi.kr'],requestable:true},

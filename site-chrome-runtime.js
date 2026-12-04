@@ -18,7 +18,7 @@ const SUBJECT_ALIASES=Object.freeze({
 const CANONICAL_PATHS=Object.freeze({
   'ekodi-biz':'/ekodibiz',
   'ekodi-church':'/ekodichurch',
-  'ekodi-lab':'/ekodilab',
+  'ekodi-lab':'/lab',
   'ekodi-trade':'/ekodibiz/trade',
   'ekodi-cafe':'/cafe',
   cgma:'/cgma',

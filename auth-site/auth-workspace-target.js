@@ -8,7 +8,7 @@ const PERSON_SCOPED_SITES=new Set(['social','energy']);
 const params=new URLSearchParams(location.search);
 const site=String(params.get('site')||'').trim().toLowerCase();
 const requested=String(params.get('workspace')||'').trim();
-const serviceDefaults={cgma:'https://ekodi.kr/cgma/',mission:'https://ekodi.kr/ekodimission/',church:'https://ekodi.kr/ekodichurch/',marketing:'https://ekodi.kr/ekodibiz/marketing-ai',biz:'https://ekodi.kr/ekodibiz',trade:'https://ekodi.kr/ekodibiz/trade',mall:'https://ekodi.kr/ekodimall',pay:'https://ekodi.kr/ekodipay',books:'https://ekodi.kr/books',lab:'https://ekodi.kr/ekodilab',community:'https://ekodi.kr/community',edu:'https://ekodi.kr/edu',media:'https://ekodi.kr/media',social:'https://ekodi.kr/social',energy:'https://ekodi.kr/energy'};
+const serviceDefaults={cgma:'https://ekodi.kr/cgma/',mission:'https://ekodi.kr/ekodimission/',church:'https://ekodi.kr/ekodichurch/',marketing:'https://ekodi.kr/ekodibiz/marketing-ai',biz:'https://ekodi.kr/ekodibiz',trade:'https://ekodi.kr/ekodibiz/trade',mall:'https://ekodi.kr/ekodimall',pay:'https://ekodi.kr/ekodipay',books:'https://ekodi.kr/books',lab:'https://ekodi.kr/lab',community:'https://ekodi.kr/community',edu:'https://ekodi.kr/edu',media:'https://ekodi.kr/media',social:'https://ekodi.kr/social',energy:'https://ekodi.kr/energy'};
 const serviceOrigins={
   cgma:['https://ekodi.kr','https://cgma.or.kr','https://cgma.ekodi.kr'],
   marketing:['https://marketing.ekodi.kr','https://jadam.ekodi.kr','https://pizzamaru.ekodi.kr','https://yogurt.ekodi.kr','https://yogurtpurple.ekodi.kr'],

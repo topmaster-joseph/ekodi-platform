@@ -22,7 +22,7 @@ export const PUBLIC_MARKER_TARGETS = Object.freeze([
     retiredRepository: 'topmaster-joseph/ekodi-site',
     contract: 'ekodi.lab-release.v1',
     urls: Object.freeze([
-      'https://ekodi.kr/ekodilab/lab-release.json',
+      'https://ekodi.kr/lab/lab-release.json',
       'https://ekodilab.pages.dev/lab-release.json'
     ]),
     requirePayloadHash: false

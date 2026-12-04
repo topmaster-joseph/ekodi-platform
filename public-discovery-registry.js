@@ -45,7 +45,7 @@ export function isApexSearchSubmissionUrl(value){
 }
 
 export const TRAILING_SLASH_CANONICAL_PATHS=Object.freeze(new Set([
-  '/bible','/books','/cafe','/community','/edu','/ekodichurch','/ekodilab','/ekodipay',
+  '/bible','/books','/cafe','/community','/edu','/ekodichurch','/lab','/ekodipay',
   '/journal','/jubilee','/life','/live','/management','/open','/publishing','/pyeonggongmok','/work',
 ]));
 

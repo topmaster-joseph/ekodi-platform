@@ -48,7 +48,7 @@ export const PLATFORM_EXECUTION_SURFACES=Object.freeze([
   Object.freeze({id:'live',prefix:'/live',legacyHost:platformHost('live')}),
   Object.freeze({id:'cloud',prefix:'/cloud',legacyHost:platformHost('cloud')}),
   Object.freeze({id:'trade',prefix:'/trade',legacyHost:platformHost('trade')}),
-  Object.freeze({id:'lab',prefix:'/ekodilab',host:'ekodilab.pages.dev',canonicalHost:platformHost('lab')}),
+  Object.freeze({id:'lab',prefix:'/lab',host:'ekodilab.pages.dev',canonicalHost:platformHost('lab')}),
   Object.freeze({id:'cafe',prefix:'/cafe',host:'ekodi-cafe.pages.dev',canonicalHost:platformHost('cafe')}),
   // 영상서재: original stays on Vercel; EKODI only links the canonical path (reversible: remove this line).
   Object.freeze({id:'video',prefix:'/video',host:'ekodi-video.vercel.app',basePathAware:true}),
@@ -66,7 +66,7 @@ export const PLATFORM_LEGACY_HOST_PATHS=Object.freeze({
   [platformHost('marketing-connect-api')]:'/marketing-connect-api',[platformHost('marketing-publish-api')]:'/marketing-publish-api',
   [platformHost('live')]:'/live',[platformHost('live.biz')]:'/live/biz',
   [platformHost('live.church')]:'/live/church',[platformHost('live.lab')]:'/live/lab',[platformHost('cloud')]:'/cloud',[platformHost('trade')]:'/trade',
-  [platformHost('trade.biz')]:'/ekodibiz/trade',[platformHost('biz')]:'/ekodibiz',[platformHost('church')]:'/ekodichurch',[platformHost('lab')]:'/ekodilab',
+  [platformHost('trade.biz')]:'/ekodibiz/trade',[platformHost('biz')]:'/ekodibiz',[platformHost('church')]:'/ekodichurch',[platformHost('lab')]:'/lab',
   [platformHost('mall')]:'/ekodibiz/mall',[platformHost('mall.biz')]:'/ekodibiz/mall',[platformHost('mail')]:'/mail',[platformHost('mail.biz')]:'/mail',
   [platformHost('mail.church')]:'/mail',[platformHost('mail.lab')]:'/mail',[platformHost('mail.books')]:'/mail',[platformHost('mail.trade')]:'/mail',
   [platformHost('messenger')]:'/messenger',[platformHost('invest')]:'/invest',[platformHost('tax')]:'/tax',[platformHost('cafe')]:'/cafe',

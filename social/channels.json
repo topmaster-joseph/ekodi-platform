@@ -46,7 +46,7 @@
       "name": "에코디연구소",
       "shortName": "Lab",
       "description": "연구, 전략, 교육과 현장 프로젝트의 지식 콘텐츠를 연결합니다.",
-      "website": "https://ekodi.kr/ekodilab",
+      "website": "https://ekodi.kr/lab",
       "isActive": true,
       "order": 40,
       "socialPolicy": "inherit_org",

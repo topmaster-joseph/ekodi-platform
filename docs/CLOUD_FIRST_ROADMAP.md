@@ -29,7 +29,7 @@ Move the entire EKODI ecosystem to a web/cloud-first operating model:
 | Media | `https://ekodi.kr/media/` | Service-specific |
 | Education | `https://ekodi.kr/edu/` | Public + protected roles |
 | Publishing | `https://ekodi.kr/publishing/` | Public + protected roles |
-| Lab | `https://ekodi.kr/ekodilab/` | Public + protected roles |
+| Lab | `https://ekodi.kr/lab/` | Public + protected roles |
 | Community | `https://ekodi.kr/community/` | Public + protected roles |
 | Login/Admin | `https://ekodi.kr/auth/`, `/admin/` | Authenticated by role |
 

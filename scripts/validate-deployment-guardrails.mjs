@@ -134,7 +134,7 @@ requireText('.github/workflows/deploy-ekodi-lab-homepage.yml', [
   'ekodilab.pages.json',
   'sites/ekodi-lab',
   'lab-release.json',
-  'https://ekodi.kr/ekodilab',
+  'https://ekodi.kr/lab',
 ]);
 forbidText('.github/workflows/deploy-ekodi-lab-homepage.yml', ['wrangler pages deploy', 'pages deploy .', 'Configure EKODI DNS', 'Attach custom domains']);
 

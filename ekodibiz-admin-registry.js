@@ -22,7 +22,7 @@ const EKODIBIZ_ADMIN_SCOPE_DEFINITIONS = [
   {
     id: 'lab', label: '에코디연구소', shortLabel: '연구소',
     description: '연구소 운영공간과 사이트·서비스·권한을 관리합니다.',
-    adminHref: '/ekodi-lab/admin?source=ekodibiz', publicHref: '/ekodilab', kind: 'workspace', tenantSlugs: ['ekodi-lab','ekodilab'],
+    adminHref: '/ekodi-lab/admin?source=ekodibiz', publicHref: '/lab', kind: 'workspace', tenantSlugs: ['ekodi-lab','ekodilab'],
   },
 ];
 

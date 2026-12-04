@@ -32,7 +32,7 @@
 | 14 | 창작·교육 | 에코디서점 (`books`) | `/books` | 고유 BI/독립 AI | 독자 경험 | 실운영 확인 필요 |
 | 15 | 창작·교육 | 출판 (`publishing`) | `/publishing` | 고유 BI/독립 AI | 저작·출판 권리 | 실운영 확인 필요 |
 | 16 | 창작·교육 | 에코디 저널 (`journal`) | `/journal` | 고유 BI/독립 AI | 기록과 지식 공유 | 실운영 확인 필요 |
-| 17 | 창작·교육 | 에코디연구소 (`lab`) | `/ekodilab` | 고유 BI/독립 AI | 연구 검증 | 실운영 확인 필요 |
+| 17 | 창작·교육 | 에코디연구소 (`lab`) | `/lab` | 고유 BI/독립 AI | 연구 검증 | 실운영 확인 필요 |
 | 18 | 사역·공동체 | EKODI Social (`social`) | `/social` | 서비스 자체 BI/권리 검토 | 개인 주도의 관계 | 실운영 확인 필요 |
 | 19 | 개인·공통 | EKODI Messenger (`messenger`) | `/messenger` | 기반서비스 BI/공통계약 | 비밀·동의·소통 | 실운영 확인 필요 |
 | 20 | 생활·금융 | Energy AI (`energy`) | `/energy` | 서비스 자체 BI/권리 검토 | 에너지 자립 | 실운영 확인 필요 |

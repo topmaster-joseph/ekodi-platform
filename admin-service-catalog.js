@@ -26,7 +26,7 @@ export const ADMIN_SERVICE_CATALOG = Object.freeze([
   { id:'live', name:'에코디 라이브', basePath:'/live', group:'public' },
   { id:'mail', name:'에코디 메일', basePath:'/mail', group:'public' },
   { id:'work', name:'에코디 워크', basePath:'/work', group:'professional' },
-  { id:'lab', name:'에코디연구소', basePath:'/ekodilab', group:'knowledge' },
+  { id:'lab', name:'에코디연구소', basePath:'/lab', group:'knowledge' },
   { id:'cafe', name:'에코디 카페', basePath:'/cafe', group:'community' },
   { id:'cmpmyi', name:'통합 매장 운영', basePath:'/cmpmyi', group:'sites', kind:'site', siteRelation:'user', channelAdminSection:'publishing', channelAdminPath:'/cmpmyi/admin/panel/publishing', channelAggregate:true, channelSubjectKey:'' },
   { id:'developer', name:'개발자 서비스', basePath:'/developer', group:'professional' },

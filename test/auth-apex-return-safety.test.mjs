@@ -9,7 +9,7 @@ const client=read('auth-site/client-auth.js');
 const workspace=read('auth-site/auth-workspace-target.js');
 const server=read('supabase/functions/access-api/index.ts');
 const canonical={
-  biz:'/ekodibiz', books:'/books', lab:'/ekodilab',
+  biz:'/ekodibiz', books:'/books', lab:'/lab',
   edu:'/edu', media:'/media', marketing:'/ekodibiz/marketing-ai',
   social:'/social', energy:'/energy'
 };

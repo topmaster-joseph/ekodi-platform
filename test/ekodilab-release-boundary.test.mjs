@@ -17,7 +17,7 @@ test('EKODI Lab release is centrally guarded and bound to the apex public path',
   assert.equal(target.project,'ekodilab');
   assert.equal(target.directory,'sites/ekodi-lab');
   assert.equal(target.productionUrl,'https://ekodilab.pages.dev/');
-  for(const marker of ['에코디연구소','현장에 묻고,','https://ekodi.kr/ekodilab','EKODI LAB'])assert.ok(target.expect.includes(marker),marker);
+  for(const marker of ['에코디연구소','현장에 묻고,','https://ekodi.kr/lab','EKODI LAB'])assert.ok(target.expect.includes(marker),marker);
   for(const marker of ['성수이로 00','1234 5678','https://ekodilab.pages.dev'])assert.ok(target.forbid.includes(marker),marker);
 
   assert.match(workflow,/sites\/ekodi-lab/);
@@ -26,7 +26,7 @@ test('EKODI Lab release is centrally guarded and bound to the apex public path',
   assert.match(workflow,/guarded-pages-release\.mjs/);
   assert.match(workflow,/ekodilab\.pages\.json/);
   assert.match(workflow,/lab-release\.json/);
-  assert.match(workflow,/https:\/\/ekodi\.kr\/ekodilab/);
+  assert.match(workflow,/https:\/\/ekodi\.kr\/lab/);
   assert.match(workflow,/schedule:/);
   assert.match(workflow,/workflow_dispatch:[\s\S]*release_branch_ref:[\s\S]*release_task_id:/);
   assert.match(workflow,/github\.event_name == 'workflow_dispatch'/);

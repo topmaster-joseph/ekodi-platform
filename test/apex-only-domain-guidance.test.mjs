@@ -24,7 +24,7 @@ test('current domain policy and public guidance advertise apex-only first-party 
 
   const lifecycle = await read('docs/site-lifecycle.md');
   assert.match(lifecycle, /리디렉션 별칭을 남기지 않는다/);
-  for (const [name, path] of [['church','ekodichurch'], ['biz','ekodibiz'], ['lab','ekodilab'], ['trade','trade']]) {
+  for (const [name, path] of [['church','ekodichurch'], ['biz','ekodibiz'], ['lab', 'lab'], ['trade','trade']]) {
     assert.ok(lifecycle.includes('ekodi.kr/' + path), path + ' canonical route missing');
     assert.ok(!lifecycle.includes(oldBrowserHost(name)), name + ' legacy browser host must not be promoted');
   }

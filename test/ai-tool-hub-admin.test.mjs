@@ -76,7 +76,7 @@ test('AI operations center keeps the existing provider runtime and supports cura
   await select('site-settings');
   assert.match(body.innerHTML, /href="\/cgma\/admin\/services"/);
   assert.match(body.innerHTML, /href="\/cheonggye\/admin\/services"/);
-  assert.match(body.innerHTML, /href="\/ekodilab\/admin\/services"/);
+  assert.match(body.innerHTML, /href="\/lab\/admin\/services"/);
   assert.match(body.innerHTML, /선택만으로 API 사용권/);
   assert.doesNotMatch(body.innerHTML, /권한을 자동 부여/);
   await select('providers');

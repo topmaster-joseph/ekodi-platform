@@ -96,7 +96,7 @@ jobs:
           done <<'TENANTS'
           ekodimission|https://ekodi.kr/ekodimission/live/|EKODI Mission
           ekodi-biz|https://ekodi.kr/ekodibiz/live/|EKODI Biz
-          ekodi-lab|https://ekodi.kr/ekodilab/live/|EKODI Lab
+          ekodi-lab|https://ekodi.kr/lab/live/|EKODI Lab
           cgma|https://ekodi.kr/cgma/live/|CGMA
           mokdaehumun|https://ekodi.kr/mokdaehumun/live/|Mokdae Humun
           jadam|https://ekodi.kr/jadam/live/|Jadam

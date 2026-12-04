@@ -9,7 +9,7 @@ test('EKODI Lab keeps its own evidence/connection CI and research home identity'
  assert.match(s,/에코디연구소<small>EKODI LAB<\/small>/);
  assert.match(s,/.mark\[data-lab-ci="evidence-path"\] svg/);
  for(const value of ['href="#about"','href="#research"','href="#projects"','href="#archive"','href="#contact"'])assert.ok(s.includes(value));
- assert.match(s,/<link rel="canonical" href="https:\/\/ekodi\.kr\/ekodilab"/);
+ assert.match(s,/<link rel="canonical" href="https:\/\/ekodi\.kr\/lab"/);
  assert.ok(!s.includes('EKODI®'));
  assert.doesNotMatch(s,/<(?:image|foreignObject|script)\b[^>]*data-lab-ci/);
 });

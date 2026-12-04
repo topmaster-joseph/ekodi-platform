@@ -473,7 +473,7 @@
     biz: 'ekodi.kr/ekodibiz',
     marketing: 'ekodi.kr/marketing',
     church: 'ekodi.kr/ekodichurch',
-    lab: 'ekodi.kr/ekodilab',
+    lab: 'ekodi.kr/lab',
     'client-cgma': 'ekodi.kr/cgma',
     'client-jadam': 'ekodi.kr/jadam',
     'client-pizzamaru': 'ekodi.kr/pizzamaru',

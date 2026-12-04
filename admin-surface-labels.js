@@ -6,7 +6,7 @@
     'my.ekodi.kr': ['ekodi.kr/my', 'https://ekodi.kr/my/'],
     'church.ekodi.kr': ['ekodi.kr/ekodichurch', 'https://ekodi.kr/ekodichurch'],
     'biz.ekodi.kr': ['ekodi.kr/ekodibiz', 'https://ekodi.kr/ekodibiz'],
-    'lab.ekodi.kr': ['ekodi.kr/ekodilab', 'https://ekodi.kr/ekodilab'],
+    'lab.ekodi.kr': ['ekodi.kr/lab', 'https://ekodi.kr/lab'],
     'trade.ekodi.kr': ['ekodi.kr/ekodibiz/trade', 'https://ekodi.kr/ekodibiz/trade'],
     'mall.ekodi.kr': ['ekodi.kr/ekodimall', 'https://ekodi.kr/ekodimall'],
     'business.ekodi.kr': ['ekodi.kr/business', 'https://ekodi.kr/business'],

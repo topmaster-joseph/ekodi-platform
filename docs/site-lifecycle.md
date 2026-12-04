@@ -33,7 +33,7 @@ URL은 신분증이 아니다. 인증과 권한의 기준은 항상 immutable `w
 | 청계면상인회 | `ekodi.kr/cgma`, `cgma.or.kr` | 기존 사이트·고객 소유 도메인 유지 후 Core 연결 |
 | 에코디교회 | `ekodi.kr/ekodichurch` | 공식 경로 단독 사용; 기존 웹 서브도메인은 C3 보호 폐기 대상 |
 | 에코디비즈 | `ekodi.kr/ekodibiz` | 공식 경로 단독 사용; 기존 웹 서브도메인은 C3 보호 폐기 대상 |
-| 에코디연구소 | `ekodi.kr/ekodilab` | 공식 경로 단독 사용; 기존 웹 서브도메인은 C3 보호 폐기 대상 |
+| 에코디연구소 | `ekodi.kr/lab` | 공식 경로 단독 사용; 기존 웹 서브도메인은 C3 보호 폐기 대상 |
 | EKODI Global Trading | `ekodi.kr/trade` | 공식 경로 이용; 기존 웹 서브도메인은 검증 후 폐기 |
 | 에코디 카페 | `ekodi.kr/cafe` (예정) | 준비 상태; 경로 연결·운영 완료를 사칭하지 않음 |
 

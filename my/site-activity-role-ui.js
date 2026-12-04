@@ -4,7 +4,7 @@ const cfg=window.EKODI_MY_CONFIG||{};
 const OWNED_SITE_URLS=Object.freeze({
   church:'https://ekodi.kr/ekodichurch',
   biz:'https://ekodi.kr/ekodibiz',
-  lab:'https://ekodi.kr/ekodilab',
+  lab:'https://ekodi.kr/lab',
   trade:'https://trade.ekodi.kr/',
 });
 const ROLE_FALLBACK=Object.freeze({

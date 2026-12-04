@@ -2,7 +2,7 @@ import { searchVerificationFileResponse } from './search-engine-verification.js'
 
 const CANONICAL = Object.freeze({
   'ekodichurch.kr': 'https://ekodi.kr/ekodichurch',
-  'ekodilab.kr': 'https://ekodi.kr/ekodilab',
+  'ekodilab.kr': 'https://ekodi.kr/lab',
   'ekodimall.kr': 'https://ekodi.kr/ekodimall'
 });
 
