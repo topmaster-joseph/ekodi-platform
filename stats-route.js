@@ -41,7 +41,9 @@ export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>D
   if(t<state.openUntil){if(stale)return {...stale,cache:'stale',stale:true,staleReason:'upstream_circuit_open'};throw Object.assign(new Error('upstream_circuit_open'),{status:503})}
   if(!takeBudget(t)){if(stale)return {...stale,cache:'stale',stale:true,staleReason:'request_budget_locked'};throw Object.assign(new Error('request_budget_locked'),{status:429})}
   try{
-    const response=await fetchImpl(request.url,{method:'GET',redirect:'error',headers:{accept:'application/json'},signal:AbortSignal.timeout(UPSTREAM_POLICY.timeoutMs)});
+    // Cloudflare Workers reject redirect:'error'; use manual and refuse any 3xx so the official host stays fixed.
+    const response=await fetchImpl(request.url,{method:'GET',redirect:'manual',headers:{accept:'application/json','user-agent':'EKODI-Statistics/1.0 (+https://ekodi.kr/stats)'},signal:AbortSignal.timeout(UPSTREAM_POLICY.timeoutMs)});
+    if(response.status>=300&&response.status<400)throw new Error('upstream_redirect_refused');
     if(!response.ok)throw new Error('upstream_http_'+response.status);
     const result=normalizeWorldBank(await response.json(),request,new Date(t).toISOString());
     state.failures=0;state.lastSuccessAt=new Date(t).toISOString();state.lastGood.set(request.url,result);

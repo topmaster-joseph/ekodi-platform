@@ -7,7 +7,7 @@ import { trafficSiteIdForVisit } from '../traffic-intelligence.js';
 
 const req=(path,init={})=>new Request('https://ekodi.kr'+path,init);
 const row=(code,year,value)=>({countryiso3code:code,country:{value:code==='KOR'?'Korea, Rep.':code},date:String(year),indicator:{id:'SP.POP.65UP.TO.ZS'},value});
-const okFetch=calls=>async url=>{calls.push(url);return {ok:true,json:async()=>[{pages:1,total:2,lastupdated:'2026-10-15'},[row('KOR',2022,17.6),row('KOR',2023,null)]]}};
+const okFetch=calls=>async (url,init)=>{calls.push(url);assert.equal(init.redirect,'manual');return {ok:true,status:200,json:async()=>[{pages:1,total:2,lastupdated:'2026-10-15'},[row('KOR',2022,17.6),row('KOR',2023,null)]]}};
 
 test('only /stats paths are claimed, slug is registered and routed with the common shell',()=>{
   assert.equal(isStatsPath('/stats'),true);assert.equal(isStatsPath('/stats/api/series'),true);
@@ -62,6 +62,9 @@ test('failure path: stale copy, circuit breaker and request budget lock',async()
   resetStatsStateForTest();const calls=[];const q='/stats/api/series?indicator=aged65&countries=KOR&start=2022&end=2023';
   await routeStats(req(q),{},null,{fetchImpl:okFetch(calls)});
   const failing=async()=>({ok:false,status:503});
+  const redirecting=async()=>({ok:false,status:302});
+  assert.equal((await (await routeStats(req(q),{},null,{fetchImpl:redirecting})).json()).series.stale,true);
+  routeModule.__resetBreakerForTest();
   const stale=await (await routeStats(req(q),{},null,{fetchImpl:failing})).json();
   assert.equal(stale.series.stale,true);assert.equal(stale.series.staleReason,'upstream_failed');
   const other='/stats/api/series?indicator=gdp&countries=JPN&start=2020&end=2021';
