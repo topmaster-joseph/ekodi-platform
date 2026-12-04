@@ -116,8 +116,10 @@ function safeReturn(raw){
       &&target.searchParams.get('return_to')?.startsWith('https://ekodi.kr/admin/')
       &&![...target.searchParams.keys()].some(key=>!['site','via','return_to'].includes(key));
     const adminToolReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'
-      &&(['/admin/site-admins','/admin/site-admins/','/admin/people','/admin/people/'].includes(target.pathname)||target.pathname==='/guro'||target.pathname.startsWith('/guro/'));
-    const internalEkodi=adminReturn||adminToolReturn||(config.kind==='seonammedi'?seonammediCanonical:(config.kind==='cgma-client'?cgmaPlatform:(config.kind==='coop'?coopPlatform:sameCanonicalPath)));
+      &&['/admin/site-admins','/admin/site-admins/','/admin/people','/admin/people/'].includes(target.pathname);
+    // Guro resident petition (member history / committee admin) returns to its own same-origin page.
+    const guroReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/guro'||target.pathname.startsWith('/guro/'));
+    const internalEkodi=adminReturn||adminToolReturn||guroReturn||(config.kind==='seonammedi'?seonammediCanonical:(config.kind==='cgma-client'?cgmaPlatform:(config.kind==='coop'?coopPlatform:sameCanonicalPath)));
     const trustedLegacy=target.origin!=='https://ekodi.kr'&&allowedOrigins.has(target.origin);
     const missionPath=config.kind!=='mission'||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')));
     const churchLive=config.kind==='church'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/live/church'||target.pathname.startsWith('/live/church/'));
