@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="엑셀·CSV 데이터를 올리면 검증된 통계 엔진이 계산하고 쉬운 말로 해석해 주는 EKODI AI 통계분석 도우미. 데이터는 내 기기 밖으로 나가지 않습니다.">
+  <title>AI 통계분석 도우미 | EKODI 모두의 AI</title>
+  <link rel="canonical" href="https://ekodi.kr/ai/stats/">
+  <link rel="stylesheet" href="../api/stats/style?v=20261205-stats-1">
+</head>
+<body>
+<main class="st-shell" id="aiStats" data-ai-stats>
+  <header class="st-top">
+    <a class="st-back" href="../">← 모두의 AI</a>
+    <div class="st-brand"><span>EKODI</span><strong>AI 통계분석 도우미</strong></div>
+  </header>
+
+  <section class="st-hero">
+    <p class="st-eyebrow">STATISTICS · 계산은 엔진이, 설명은 쉬운 말로</p>
+    <h1>데이터를 넣으면 바로 분석합니다.</h1>
+    <p>엑셀에서 저장한 CSV를 올리거나 붙여 넣으세요. 숫자는 검증된 통계 엔진이 계산하고(SciPy와 결과 대조 완료), 결과는 쉬운 우리말로 풀어 드립니다.</p>
+    <p class="st-privacy">🔒 모든 계산은 이 브라우저 안에서만 이루어집니다. 올린 데이터는 서버로 전송·저장되지 않습니다.</p>
+  </section>
+
+  <nav class="st-tabs" aria-label="기능 선택">
+    <a href="#analyze" class="st-tab">① 데이터 분석</a>
+    <a href="#evidence" class="st-tab">② 지원사업 통계근거</a>
+  </nav>
+
+  <section class="st-card" id="analyze" aria-labelledby="analyzeTitle">
+    <h2 id="analyzeTitle">① 데이터 분석</h2>
+    <div class="st-grid">
+      <label class="st-field">CSV 파일 선택<input id="csvFile" type="file" accept=".csv,.tsv,.txt,text/csv"></label>
+      <label class="st-field">또는 붙여 넣기 (첫 줄은 열 이름)<textarea id="csvText" rows="6" placeholder="성별,만족도,재방문&#10;남,4,예&#10;여,5,예"></textarea></label>
+    </div>
+    <div class="st-actions"><button id="loadData" type="button">데이터 불러오기</button><button id="loadSample" type="button" class="st-ghost">예시 데이터</button></div>
+    <p id="dataSummary" class="st-note" role="status" aria-live="polite">아직 데이터가 없습니다.</p>
+
+    <div class="st-grid" id="analysisControls" hidden>
+      <label class="st-field">분석 종류
+        <select id="analysisType">
+          <option value="describe">기술통계 (평균·표준편차·중앙값)</option>
+          <option value="ttest">두 집단 평균 비교 (웰치 t검정)</option>
+          <option value="crosstab">범주 관련성 (교차표·카이제곱)</option>
+          <option value="pearson">상관분석 (피어슨 r)</option>
+          <option value="ols">회귀분석 (다중선형회귀)</option>
+          <option value="alpha">신뢰도 (Cronbach α)</option>
+        </select>
+      </label>
+      <label class="st-field" id="fieldA">변수 A<select id="colA"></select></label>
+      <label class="st-field" id="fieldB">변수 B<select id="colB"></select></label>
+      <label class="st-field" id="fieldMulti" hidden>변수 여러 개 (Ctrl/길게 눌러 선택)<select id="colMulti" multiple size="5"></select></label>
+    </div>
+    <div class="st-actions" id="runRow" hidden><button id="runAnalysis" type="button">분석 실행</button></div>
+    <div id="result" class="st-result" aria-live="polite"></div>
+  </section>
+
+  <section class="st-card" id="evidence" aria-labelledby="evidenceTitle">
+    <h2 id="evidenceTitle">② 지원사업 통계근거 작성기</h2>
+    <p>사업계획서의 '추진 배경·필요성'에 넣을 통계 문단을 출처와 기준연도를 붙여 만들어 드립니다. 숫자는 공식 통계에서 직접 확인한 값을 넣어 주세요.</p>
+    <p class="st-note">공식 통계 찾기: <a href="https://kosis.kr" rel="noopener" target="_blank">국가통계포털 KOSIS</a> · <a href="https://www.data.go.kr" rel="noopener" target="_blank">공공데이터포털</a></p>
+    <div class="st-grid">
+      <label class="st-field">지역·대상<input id="evRegion" placeholder="예: 전남 무안군 청계면"></label>
+      <label class="st-field">지표 이름<input id="evIndicator" placeholder="예: 65세 이상 인구"></label>
+      <label class="st-field">단위<input id="evUnit" placeholder="예: 명"></label>
+      <label class="st-field">출처 기관<input id="evSource" placeholder="예: 통계청 KOSIS"></label>
+      <label class="st-field">통계표 이름<input id="evTable" placeholder="예: 주민등록인구현황"></label>
+    </div>
+    <label class="st-field">연도별 값 (한 줄에 "연도,값")<textarea id="evSeries" rows="4" placeholder="2020,3120&#10;2025,3410"></textarea></label>
+    <div class="st-actions"><button id="makeEvidence" type="button">근거 문단 만들기</button></div>
+    <div id="evidenceOut" class="st-result" aria-live="polite"></div>
+  </section>
+
+  <p class="st-foot">통계 엔진 버전 <span id="engineVersion">-</span> · 유의수준 5% 기준 · 결과는 참고용이며 중요한 결정에는 전문가 검토를 권합니다.</p>
+</main>
+<script type="module" src="../api/stats/client?v=20261205-stats-1"></script>
+</body>
+</html>
