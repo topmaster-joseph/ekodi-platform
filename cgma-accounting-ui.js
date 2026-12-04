@@ -2,7 +2,7 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261204a';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261204b';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -46,7 +46,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   async function act(label, work, done) {
     if (busy) return; busy = true; state(`${label} 중`); message(`${label} 중입니다…`);
     try { const note = await work(); await refresh(true); message(note || done || '저장했습니다.'); state('저장됨'); }
-    catch (error) { message(error.message, true); state(`${label} 실패`); if (error.code === 'CGMA_ACCOUNTING_CONFLICT') await refresh(true); }
+    catch (error) { message(error.message, true); state(`${label} 실패`); if (error.code === 'CGMA_ACCOUNTING_CONFLICT' || error.code === 'CGMA_ACCOUNTING_SHEET_CHANGED') await refresh(true); }
     finally { busy = false; }
   }
   // 삭제 같은 되돌리기 어려운 동작은 같은 버튼을 한 번 더 눌러 확정한다(팝업 없음).
@@ -95,6 +95,11 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (summaryRoot) summaryRoot.innerHTML = '';
     const checks = $('#cgmaAccChecks');
     const list = s.checks.filter(check => check.code !== 'UNCLASSIFIED');
+    // 원본 시트 동기화 상태(총무에게만): 연결 실패나 시트에서 불러온 사실을 알린다.
+    const sync = data.sync || {};
+    if (isManager() && sync.enabled && !sync.ok) list.unshift({ message:sync.code === 'GOOGLE_REAUTH_REQUIRED' ? '원본 시트 연결이 끊겼습니다. ekodi.kr/admin/settings/storage 에서 Google 연결을 다시 승인해 주세요. 그동안 여기서 고친 내용은 연결되면 시트에 기록됩니다.' : '원본 시트와 동기화하지 못했습니다. 잠시 후 새로고침해 주세요.' });
+    if (isManager() && sync.enabled && sync.ok && sync.available === false) list.unshift({ message:`원본 시트에 ${data.year}년 탭(세부내역${data.year}·예결산${data.year})이 없어 이 연도는 웹에만 저장됩니다.` });
+    if (isManager() && sync.pulled) list.unshift({ message:'원본 시트에서 바뀐 내용을 불러왔습니다.' });
     checks.hidden = !isManager() || !list.length;
     checks.innerHTML = list.map(check => `<li>${esc(check.message)}</li>`).join('');
   }
@@ -189,8 +194,12 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const settings = data.settings || {};
     const next = String(Math.max(...data.years.map(Number)) + 1);
     return `<section class="cgma-acc-block"><h3>원본 문서 링크</h3>
-      <form id="cgmaAccSettingsForm" class="cgma-acc-inline"><label class="grow">구글 문서·시트 주소<input name="sourceUrl" type="url" value="${esc(settings.sourceUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><label class="check"><input type="checkbox" name="sourceVisibleToMembers"${settings.sourceVisibleToMembers ? ' checked' : ''}> 정회원 화면에도 표시</label><button type="submit" class="primary">저장</button></form>
-      <p class="cgma-acc-note">상단의 ‘원본 문서 ↗’ 버튼으로 열립니다. 원본 문서에는 계좌번호·회원 이름이 그대로 있으니 정회원 표시는 신중히 정해 주세요.</p></section>
+      <form id="cgmaAccSettingsForm" class="cgma-acc-inline"><label class="grow">구글 문서·시트 주소<input name="sourceUrl" type="url" value="${esc(settings.sourceUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><label class="check"><input type="checkbox" name="sourceVisibleToMembers"${settings.sourceVisibleToMembers ? ' checked' : ''}> 정회원 화면에도 표시</label>
+        <label class="check"><input type="checkbox" name="syncWithSource"${settings.syncWithSource ? ' checked' : ''}> 원본 시트와 동기화(양쪽에서 수정)</label>
+        <label${settings.syncWithSource ? ' hidden' : ''}>처음 연결할 때 기준<select name="syncPrefer"><option value="sheet">시트 내용으로 웹을 맞춤</option><option value="web">웹 내용을 시트에 씀</option></select></label>
+        <button type="submit" class="primary">저장</button></form>
+      <p class="cgma-acc-note">상단의 ‘원본 문서 ↗’ 버튼으로 열립니다. 원본 문서에는 계좌번호·회원 이름이 그대로 있으니 정회원 표시는 신중히 정해 주세요.</p>
+      <p class="cgma-acc-note">동기화를 켜면 시트(세부내역·예결산 연도 탭)에서 고친 내용은 이 화면을 열 때 반영되고, 여기서 고친 내용은 시트의 같은 자리에 바로 기록됩니다. 잔액·집행액·합계는 시트 수식 그대로 둡니다.</p></section>
       <section class="cgma-acc-block"><h3>총회 자료 공개</h3>
       <form id="cgmaAccPublicForm" class="cgma-acc-inline">${data.years.slice().sort().map(y => `<label class="check"><input type="checkbox" name="publicYears" value="${esc(y)}"${(settings.publicYears || []).includes(y) ? ' checked' : ''}> ${esc(y)}년 ${Number(y) < Number(today().slice(0, 4)) || (Number(y) === Number(today().slice(0, 4)) && Number(today().slice(5, 7)) >= 11) ? '결산' : '예산'}</label>`).join('')}<button type="submit" class="primary">공개 설정 저장</button></form>
       <p class="cgma-acc-note">체크한 연도는 정기총회 ‘예산안’ 탭에 항목별 예산·결산 합계만 표시됩니다(거래내역·이름·계좌번호는 공개하지 않음). 다음 연도 예산은 ‘새 연도 시작’으로 만든 뒤 예산 대비 집행 탭에서 금액을 고치세요.</p></section>
@@ -258,7 +267,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       const payload = { purpose:f.purpose.value, bank:f.bank.value, number:f.number.value, balance:f.balance.value.trim() === '' ? '' : digits(f.balance.value), note:f.note.value };
       return act('통장 저장', async () => { if (target) await request(`/accounts/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) }); else await request('/accounts', { method:'POST', body:JSON.stringify(payload) }); editingAccount = null; }, '통장현황을 저장했습니다.');
     },
-    cgmaAccSettingsForm(form) { const f = form.elements; return act('설정 저장', () => request('/settings', { method:'PUT', body:JSON.stringify({ sourceUrl:f.sourceUrl.value, sourceVisibleToMembers:f.sourceVisibleToMembers.checked }) }), '원본 문서 링크를 저장했습니다.'); },
+    cgmaAccSettingsForm(form) { const f = form.elements; return act('설정 저장', () => request('/settings', { method:'PUT', body:JSON.stringify({ sourceUrl:f.sourceUrl.value, sourceVisibleToMembers:f.sourceVisibleToMembers.checked, syncWithSource:f.syncWithSource.checked, syncPrefer:f.syncPrefer?.value || 'sheet' }) }), f.syncWithSource.checked ? '원본 시트와 동기화를 켰습니다. 화면을 새로 불러옵니다.' : '원본 문서 설정을 저장했습니다.'); },
     cgmaAccPublicForm(form) {
       const publicYears = [...form.querySelectorAll('input[name="publicYears"]:checked')].map(input => input.value);
       const s = data.settings || {};
