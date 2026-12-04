@@ -40,3 +40,10 @@ test('auth center records the hybrid principle, exceptions and recommendations',
   assert.match(center, /### 11\.1 예외/);
   assert.match(center, /### 11\.2 통합 계정 보호 권고/);
 });
+
+test('My EKODI cache-busts the assets that carry the login-device view', () => {
+  // 2026-12-04: the device list markup shipped but phones kept the cached app.js, so the
+  // section stayed on its placeholder for a logged-in owner. Asset versions must move with it.
+  assert.match(myHtml, /\/my\/app\.js\?v=20261204-login-devices-v1/);
+  assert.match(myHtml, /\/my\/styles\.css\?v=20261204-login-devices-v1/);
+});
