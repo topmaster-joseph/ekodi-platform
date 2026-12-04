@@ -96,14 +96,19 @@ function pastorClient(POLICY){
     $('pageTitle').textContent=title;$('pageCopy').textContent=copy;document.title=`${title} · 에코디교회`;
     renderNav();
   }
-  function stored(){try{const v=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');return v?.accessToken?v:null;}catch{return null;}}
-  function save(v){sessionStorage.setItem(SESSION_KEY,JSON.stringify(v));}
+  // 중앙 EKODI 로그인(같은 ekodi.kr 출처의 Supabase 세션)을 그대로 이어받아 다시 로그인하지 않는다.
+  // 이 탭에서 「로그아웃」한 경우에만 이어받지 않는다. 갱신한 토큰은 중앙 세션에 되돌려 기록한다.
+  const CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token',SSO_SUPPRESS_KEY='ekodi-church-admin-sso-suppress-v1';
+  function centralSession(){try{if(sessionStorage.getItem(SSO_SUPPRESS_KEY)==='1')return null;}catch{}try{const raw=JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY)||'null');const d=raw?.currentSession||raw;if(!d?.access_token)return null;const c=normalize(d);c.source='central';return c;}catch{return null;}}
+  function writeCentralSession(v){if(v?.source!=='central')return;try{const prev=JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY)||'null')||{};localStorage.setItem(CENTRAL_SESSION_KEY,JSON.stringify({...prev,access_token:v.accessToken,refresh_token:v.refreshToken,expires_at:v.expiresAt,token_type:'bearer',user:prev.user||v.user}));}catch{}}
+  function stored(){let own=null;try{const v=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');own=v?.accessToken?v:null;}catch{}const central=centralSession();if(central&&(!own||own.source==='central'))return central;return own;}
+  function save(v){sessionStorage.setItem(SESSION_KEY,JSON.stringify(v));writeCentralSession(v);}
   function clear(){sessionStorage.removeItem(SESSION_KEY);}
   function authHref(){const u=new URL(AUTH_URL);u.searchParams.set('site','church');u.searchParams.set('return_to',location.origin+location.pathname);return u.href;}
   async function authRequest(path,body){const r=await fetch(SUPABASE_URL+path,{method:'POST',headers:{apikey:SUPABASE_KEY,'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error_description||d.msg||d.error||`auth_${r.status}`),{status:r.status});return d;}
   function normalize(d,current={}){return{accessToken:d.access_token||'',refreshToken:d.refresh_token||current.refreshToken||'',expiresAt:Number(d.expires_at||0)||Math.floor(Date.now()/1000)+Number(d.expires_in||3600),user:{id:d.user?.id||current.user?.id||'',email:d.user?.email||current.user?.email||''}};}
-  async function consumeHandoff(){const p=new URLSearchParams(location.hash.slice(1));const token=p.get('ekodi_token');if(!token)return stored();const d=await authRequest('/auth/v1/verify',{token_hash:token,type:p.get('ekodi_type')||'email'});const next=normalize(d);if(!next.accessToken)throw new Error('로그인 연결에 실패했습니다.');save(next);history.replaceState(null,'',location.pathname+location.search);return next;}
-  async function validSession(){let s=stored();if(!s?.accessToken)return null;if(!s.expiresAt||s.expiresAt>Math.floor(Date.now()/1000)+60)return s;if(!s.refreshToken){clear();return null;}try{const d=await authRequest('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refreshToken});s=normalize(d,s);save(s);return s;}catch{clear();return null;}}
+  async function consumeHandoff(){const p=new URLSearchParams(location.hash.slice(1));const token=p.get('ekodi_token');if(!token)return stored();const d=await authRequest('/auth/v1/verify',{token_hash:token,type:p.get('ekodi_type')||'email'});const next=normalize(d);if(!next.accessToken)throw new Error('로그인 연결에 실패했습니다.');save(next);try{sessionStorage.removeItem(SSO_SUPPRESS_KEY);}catch{}history.replaceState(null,'',location.pathname+location.search);return next;}
+  async function validSession(){let s=stored();if(!s?.accessToken)return null;if(!s.expiresAt||s.expiresAt>Math.floor(Date.now()/1000)+60)return s;if(!s.refreshToken){clear();return null;}try{const d=await authRequest('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refreshToken});const source=s.source;s=normalize(d,s);if(source)s.source=source;save(s);return s;}catch{clear();return null;}}
   async function rest(table,params='',options={}){if(!session?.accessToken)throw Object.assign(new Error('AUTH_REQUIRED'),{status:401});const url=new URL(DATA_API);url.searchParams.set('table',table);for(const [key,value] of new URLSearchParams(params))url.searchParams.append(key,value);const headers={authorization:`Bearer ${session.accessToken}`,'content-type':'application/json',Prefer:options.prefer||'return=representation'};const r=await fetch(url,{method:options.method||'GET',headers,body:options.body?JSON.stringify(options.body):undefined,cache:'no-store'});if(options.count)return{ok:r.ok,status:r.status,count:Number((r.headers.get('content-range')||'/0').split('/').pop()||0),data:await r.json().catch(()=>[])};const d=await r.json().catch(()=>[]);if(!r.ok)throw Object.assign(new Error(d?.error||d?.message||`data_${r.status}`),{status:r.status,code:d?.error||d?.code});return d;}
   async function count(table,filter=''){const q=['select=id',filter,'limit=1'].filter(Boolean).join('&');const result=await rest(table,q,{count:true,prefer:'count=exact'});if(!result.ok)throw new Error(`count_${result.status}`);return result.count;}
   async function siteChromeApi(options={}){if(!session?.accessToken)throw Object.assign(new Error('AUTH_REQUIRED'),{status:401});const u=new URL(SITE_CHROME_API);u.searchParams.set('subject_key',CHURCH);const x=await fetch(u,{...options,headers:{authorization:`Bearer ${session.accessToken}`,'content-type':'application/json',...(options.headers||{})},cache:'no-store'});const d=await x.json().catch(()=>({}));if(!x.ok)throw Object.assign(new Error(d.error||`site_chrome_${x.status}`),{status:x.status});return d}
@@ -458,7 +463,7 @@ function pastorClient(POLICY){
     void go(next);
   });
   window.addEventListener('popstate',()=>{const next=sectionFromPath();if(next!==section)void go(next);});
-  $('churchLogout')?.addEventListener('click',()=>{clear();location.assign(base)});
+  $('churchLogout')?.addEventListener('click',()=>{clear();try{sessionStorage.setItem(SSO_SUPPRESS_KEY,'1');}catch{}location.assign(base)});
   boot();
 }
 
