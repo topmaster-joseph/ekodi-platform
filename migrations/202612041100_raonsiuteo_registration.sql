@@ -7,13 +7,13 @@ WHERE NOT EXISTS (
  SELECT 1 FROM customer_tenants
  WHERE lower(trim(slug))='raonsiuteo'
  OR lower(rtrim(replace(replace(replace(lower(trim(domain)),'https://',''),'http://',''),'www.',''),'/'))='ekodi.kr/raonsiuteo'
- OR lower(trim(domain)) LIKE 'raonsiuteo.ekodi.kr%'
+ OR lower(replace(replace(replace(lower(trim(domain)),'https://',''),'http://',''),'www.','')) LIKE 'raonsiuteo.%'
  OR lower(replace(replace(replace(lower(trim(domain)),'https://',''),'http://',''),'www.','')) LIKE 'ekodi.kr/raonsiuteo/%'
 )
 AND NOT EXISTS (
  SELECT 1 FROM public_site_controls
  WHERE lower(trim(site_id))='raonsiuteo'
- OR lower(trim(domain)) LIKE 'raonsiuteo.ekodi.kr%'
+ OR lower(replace(replace(replace(lower(trim(domain)),'https://',''),'http://',''),'www.','')) LIKE 'raonsiuteo.%'
  OR lower(rtrim(replace(replace(replace(lower(trim(domain)),'https://',''),'http://',''),'www.',''),'/'))='ekodi.kr/raonsiuteo'
  OR lower(replace(replace(replace(lower(trim(domain)),'https://',''),'http://',''),'www.','')) LIKE 'ekodi.kr/raonsiuteo/%'
 );
