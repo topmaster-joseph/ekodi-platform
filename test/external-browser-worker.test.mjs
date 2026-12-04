@@ -91,14 +91,18 @@ test('address lifecycle actions are bounded, gated and registered in policy', ()
 });
 
 test('legacy ekodicommunity browser tasks are valid, read-only and point at the canonical mission path', ()=>{
-  for(const f of ['legacy-ekodicommunity-before','legacy-ekodicommunity-proof']){
+  for(const f of ['legacy-ekodicommunity-before','legacy-ekodicommunity-proof-gone','legacy-ekodicommunity-proof-redirect-gone','legacy-ekodicommunity-proof-redirect-deploy']){
     const t=normalizeExternalTask(JSON.parse(fs.readFileSync(`config/external-browser-tasks/${f}.json`,'utf8')));
     assert.equal(t.url,'https://ekodi.kr/mission');
     assert.ok(t.actions.every(a=>!['fill','type'].includes(a.type)));
   }
-  const proof=normalizeExternalTask(JSON.parse(fs.readFileSync('config/external-browser-tasks/legacy-ekodicommunity-proof.json','utf8')));
-  assert.ok(proof.actions.some(a=>a.type==='assertRedirect'&&a.url==='https://ekodi.or.kr/'&&a.to==='https://ekodi.kr/mission'));
-  assert.ok(proof.actions.some(a=>a.type==='assertGone'&&a.url==='https://ekodicommunity.pages.dev/'));
+  const load=f=>normalizeExternalTask(JSON.parse(fs.readFileSync(`config/external-browser-tasks/legacy-ekodicommunity-proof-${f}.json`,'utf8')));
+  const has=(t,type,url)=>t.actions.some(a=>a.type===type&&a.url===url&&(type!=='assertRedirect'||a.to==='https://ekodi.kr/mission'));
+  assert.ok(has(load('redirect-gone'),'assertRedirect','https://ekodi.or.kr/')&&has(load('redirect-gone'),'assertGone','https://ekodicommunity.pages.dev/'));
+  assert.ok(has(load('gone'),'assertGone','https://ekodicommunity.pages.dev/')&&!load('gone').actions.some(a=>a.type==='assertRedirect'));
+  assert.ok(has(load('redirect-deploy'),'assertRedirect','https://ekodicommunity.pages.dev/')&&has(load('redirect-deploy'),'assertRedirect','https://ekodi.or.kr/'));
+  const wf=fs.readFileSync('.github/workflows/retire-legacy-pages-address.yml','utf8');
+  assert.ok(wf.includes("-proof-${{ needs.production.outputs.proof || 'gone' }}.json"),'workflow picks the proof that matches the plan');
 });
 
 test('probe records blocked or non-https redirects as observations and failures keep partial evidence', async ()=>{

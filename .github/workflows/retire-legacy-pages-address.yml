@@ -73,6 +73,7 @@ jobs:
     environment: production
     outputs:
       mode: ${{ steps.pre.outputs.mode }}
+      proof: ${{ steps.pre.outputs.proof }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -155,7 +156,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: EKODI external browser proof (read only)
         env:
-          EKODI_BROWSER_TASK_FILE: config/external-browser-tasks/legacy-${{ env.RETIREMENT_ID }}-proof.json
+          EKODI_BROWSER_TASK_FILE: config/external-browser-tasks/legacy-${{ env.RETIREMENT_ID }}-proof-${{ needs.production.outputs.proof || 'gone' }}.json
           EKODI_BROWSER_ARTIFACT_DIR: artifacts/external-browser-worker
         shell: bash
         run: |

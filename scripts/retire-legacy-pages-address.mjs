@@ -103,7 +103,10 @@ export function planRetirement({ config, project, projectDomains = [], hosts = {
       if (project.source?.type) blocked.push('Git-connected Pages project cannot take a redirect-only direct upload');
     } else projectAction = 'delete';
   }
-  return { project: projectState, projectAction, hosts: rows, blocked, mode: blocked.length ? 'blocked' : projectAction };
+  const mode = blocked.length ? 'blocked' : projectAction;
+  // Which EKODI browser proof fits the plan: never prove a redirect that was not configured.
+  const proof = projectAction === 'redirect-deploy' ? 'redirect-deploy' : (rows.some(r => r.edgeRedirect) ? 'redirect-gone' : 'gone');
+  return { project: projectState, projectAction, hosts: rows, blocked, mode, proof };
 }
 
 function selfTest() {
@@ -119,10 +122,17 @@ function selfTest() {
     hosts: { 'ekodi.or.kr': { zone, dns: [{ name: 'ekodi.or.kr', type: 'CNAME', content: 'ekodicommunity.pages.dev', proxied: true }, { name: 'ekodi.or.kr', type: 'MX', content: 'mx' }] }, 'www.ekodi.or.kr': { zone, dns: [] } }
   });
   assert.equal(plan.mode, 'delete');
+  assert.equal(plan.proof, 'redirect-gone');
   assert.deepEqual(plan.hosts.map(h => h.dnsAction), ['replace', 'create']);
   // Attached domain whose zone is elsewhere: keep project as a redirect-only site.
   plan = planRetirement({ config, project: { name: 'ekodicommunity' }, projectDomains: ['ekodi.or.kr'], hosts: {} });
   assert.equal(plan.mode, 'redirect-deploy');
+  assert.equal(plan.proof, 'redirect-deploy');
+  // Observed 2026-12-04: ekodi.or.kr answers no HTTPS and is not in the account; nothing attached -> delete, prove gone.
+  plan = planRetirement({ config, project: { name: 'ekodicommunity' }, projectDomains: [], hosts: {} });
+  assert.equal(plan.mode, 'delete');
+  assert.equal(plan.proof, 'gone');
+  assert.ok(plan.hosts.every(h => h.note.includes('확인필요')));
   assert.equal(planRetirement({ config, project: { name: 'x', source: { type: 'github' } }, projectDomains: ['ekodi.or.kr'] }).mode, 'blocked');
   // Unknown attached domain or someone else's unproxied record: never touched.
   assert.equal(planRetirement({ config, project: { name: 'x' }, projectDomains: ['other.example'] }).mode, 'blocked');
@@ -249,7 +259,7 @@ async function main() {
   const before = await inventory();
   const pre = evidence('PRECHECK', before);
   await fs.writeFile('artifacts/legacy-address-retirement-precheck.json', JSON.stringify(pre, null, 2));
-  await writeOutputs({ mode: before.plan.mode });
+  await writeOutputs({ mode: before.plan.mode, proof: before.plan.proof });
 
   if (arg('verify-redirect-deploy')) {
     const legacy = await probe(legacyUrl);
