@@ -37,6 +37,8 @@ test('assets are served and the client script parses',async()=>{
   const js=await routeStats(req('/stats/app.js'));assert.match(js.headers.get('content-type'),/javascript/);assert.equal(await js.text(),STATS_JS);
   assert.doesNotThrow(()=>new Function(STATS_JS));
   const css=await routeStats(req('/stats/app.css'));assert.equal(await css.text(),STATS_CSS);
+  // mobile: long method labels must not widen the page (production overflow 2026-12-05)
+  assert.match(STATS_CSS,/\.st-field select,\.st-field input\{max-width:100%/);assert.match(STATS_CSS,/max-width:560px\)\{\.st-field select,\.st-field input\{width:100%\}/);
 });
 
 test('catalog never labels unconnected sources as connected',async()=>{
