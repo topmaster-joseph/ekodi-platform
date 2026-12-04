@@ -54,7 +54,9 @@ async function verifyStoredFile({id,bytes,hash,folder,drive,key,fetchImpl}){
 }
 
 export async function uploadVerifiedEncryptedBackup({encryptedBytes,mainSha,recipient,now=new Date(),
-  key,fetchImpl=fetch}={}){
+  key,fetchImpl=fetch,automatedRestoreRaw=process.env.POINTS_BACKUP_AUTOMATED_RESTORE}={}){
+  // Fail closed before any upload when restore evidence is missing.
+  const automatedRestore=parseAutomatedRestore(automatedRestoreRaw);
   assert(Buffer.isBuffer(encryptedBytes)&&encryptedBytes.length>=256&&
     encryptedBytes.length<=MAX_ARCHIVE_BYTES,'POINTS_BACKUP_CIPHERTEXT_SIZE_INVALID');
   assert(encryptedBytes.subarray(0,AGE_HEADER.length).equals(AGE_HEADER),
@@ -98,6 +100,10 @@ export async function uploadVerifiedEncryptedBackup({encryptedBytes,mainSha,reci
       storage_object_bytes_included:false,
       edge_function_code_included:false,
       full_instance_recovery_verified:false},
+    // Owner decision 2026-12-04: automated restore verification replaces the
+    // independent human restore and the two-signer receipt.
+    restore_policy:'automated_restore_before_encryption_owner_single_approval_20261204',
+    automated_restore:automatedRestore,
     independent_restore_verified:false,
     two_signer_receipt_verified:false,
     production_schema_write_authorized:false,
@@ -119,8 +125,19 @@ export async function uploadVerifiedEncryptedBackup({encryptedBytes,mainSha,reci
     folder:acl.subfolderIds.MANIFESTS,drive:acl.canonicalDriveId,key,fetchImpl});
   return {status:'encrypted_archive_and_manifest_readback_verified',
     project_ref:PROJECT,verified_archive_hash:true,verified_manifest_hash:true,
+    automated_restore_verified:true,
     independent_restore_verified:false,production_schema_write_authorized:false,
     points_activation_authorized:false};
+}
+
+export function parseAutomatedRestore(raw){
+  let v;try{v=JSON.parse(String(raw||''));}catch{v=null;}
+  if(!v||v.verified!==true||v.method!=='ephemeral_local_supabase_restore_before_encryption'||
+     !Number.isInteger(v.tables)||v.tables<1||!Number.isInteger(v.rows)||v.mismatched_tables!==0||
+     !/^[a-f0-9]{64}$/.test(String(v.archive_plaintext_sha256||'')))
+    throw new Error('AUTOMATED_RESTORE_VERIFICATION_REQUIRED');
+  return {verified:true,method:v.method,tables:v.tables,rows:v.rows,mismatched_tables:0,
+    archive_plaintext_sha256:v.archive_plaintext_sha256};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

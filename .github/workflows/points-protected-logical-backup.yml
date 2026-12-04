@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - run: node --test test/points-protected-backup-transfer.test.mjs
+      - run: node --test test/points-protected-backup-transfer.test.mjs test/points-backup-restore-verify.test.mjs
 
   backup:
     needs: contract
@@ -106,6 +106,30 @@ jobs:
             test -s "$dir/$name.sql"
           done
           tar -C "$dir" -czf "$dir/backup.tar.gz" roles.sql schema.sql data.sql
+          # Automated restore verification (owner decision 2026-12-04, replaces
+          # the independent human restore and two-signer receipt): restore the
+          # three files into a throwaway local Supabase database on this runner
+          # and require the restored row counts to equal the dump. Plaintext
+          # never leaves the runner; the local database is destroyed.
+          prod_major="$(psql "$SUPABASE_PROD_DB_URL" --no-psqlrc -At -c 'show server_version_num' 2>/dev/null | cut -c1-2)"
+          [[ "$prod_major" =~ ^1[5-9]$ ]] || { echo "::error::PRODUCTION_PG_MAJOR_UNKNOWN"; exit 2; }
+          restore_home="$(mktemp -d)"
+          trap '(cd "$restore_home" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1); rm -rf "$dir" "$restore_home"' EXIT
+          if ! (cd "$restore_home" && supabase init --force >/dev/null 2>&1 &&
+                sed -i -E "s/^major_version = .*/major_version = $prod_major/" supabase/config.toml &&
+                supabase db start >"$dir/local.log" 2>&1); then
+            echo "::error::EPHEMERAL_RESTORE_DB_START_FAILED"; exit 2
+          fi
+          export RESTORE_DB_URL='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          if ! psql --single-transaction -v ON_ERROR_STOP=1 --no-psqlrc -q -d "$RESTORE_DB_URL" \
+              -f "$dir/roles.sql" -f "$dir/schema.sql" \
+              -c 'SET session_replication_role = replica' -f "$dir/data.sql" >"$dir/restore.log" 2>&1; then
+            echo "::error::AUTOMATED_RESTORE_FAILED $(grep -m1 -oE 'ERROR: +[^\"]{0,160}' "$dir/restore.log" | sed -E 's/postgres(ql)?:\/\/[^ ]+/[db]/g')"; exit 2
+          fi
+          restore_summary="$(node scripts/points-backup-restore-verify.mjs "$dir/data.sql" "$dir/backup.tar.gz")"
+          echo "::notice title=automated restore verification::$restore_summary"
+          export POINTS_BACKUP_AUTOMATED_RESTORE="$restore_summary"
+          (cd "$restore_home" && supabase stop --no-backup >/dev/null 2>&1) || true
           age -r "$POINTS_BACKUP_AGE_RECIPIENT" -o "$dir/backup.age" "$dir/backup.tar.gz"
           export POINTS_BACKUP_ENCRYPTED_PATH="$dir/backup.age"
           export POINTS_BACKUP_EXPECTED_MAIN_SHA="$EXPECTED_MAIN_SHA"
@@ -118,7 +142,7 @@ jobs:
           {
             echo '### Protected Supabase logical backup'
             echo 'Only an encrypted archive and a pending-restore manifest may have been uploaded.'
-            echo 'No independent restore or two-signer receipt is produced by this job.'
+            echo 'The dump was restored into a throwaway local database and its row counts were verified before encryption (owner decision 2026-12-04).'
             echo 'No SQL schema write, functions deployment, grants, rewards, transfer, donation or spend activation.'
             echo 'Never treat this run as migration or economic-release authorization.'
           } >> "$GITHUB_STEP_SUMMARY"
