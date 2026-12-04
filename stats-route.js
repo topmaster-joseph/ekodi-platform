@@ -121,7 +121,7 @@ export function statsHtml(){
 <ul class="st-suggest" id="stSuggest" hidden></ul></header>
 <nav class="st-tabs" role="tablist" aria-label="통계 메뉴">${cards}</nav>
 <section class="st-panel" id="stPanel" aria-live="polite"><p class="st-muted">불러오는 중…</p></section>
-<p class="st-foot"><span data-ko="표시되는 수치는 원출처 API 응답 또는 계산 엔진 결과이며, 가상 수치를 쓰지 않습니다. 미연동 기관은 '미연동'으로 표시합니다." data-en="All figures come from official source APIs or the deterministic engine; no synthetic numbers are shown. Unconnected sources are labelled as such.">표시되는 수치는 원출처 API 응답 또는 계산 엔진 결과이며, 가상 수치를 쓰지 않습니다. 미연동 기관은 '미연동'으로 표시합니다.</span></p>
+<p class="st-foot"><span data-ko="표시되는 수치는 원출처 API 응답 또는 계산 엔진 결과이며, 가상 수치를 쓰지 않습니다. 미연동 기관은 '미연동'으로 표시합니다." data-en="All figures come from official source APIs or the deterministic engine; no synthetic numbers are shown. Unconnected sources are labelled as such.">표시되는 수치는 원출처 API 응답 또는 계산 엔진 결과이며, 가상 수치를 쓰지 않습니다. 미연동 기관은 '미연동'으로 표시합니다.</span> <a href="/trend">에코디 트렌드(변화 감지·전망) →</a></p>
 </main><script src="/stats/app.js" defer></script></body></html>`;
 }
 
