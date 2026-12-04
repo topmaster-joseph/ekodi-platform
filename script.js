@@ -84,7 +84,6 @@ async function logout() {
   } finally {
     sessionStorage.removeItem('ekodi-auth-token');
     sessionStorage.removeItem('ekodi-admin-email');
-    try { localStorage.removeItem('ekodi-admin-continue-v1'); } catch {}
     shell.setAttribute('aria-hidden', 'true');
     gate.classList.remove('hidden');
     adminLoginForm.hidden = true;

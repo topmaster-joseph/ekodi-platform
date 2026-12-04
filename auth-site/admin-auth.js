@@ -92,7 +92,6 @@ async function completeGoogleLogin(credential,challenge){
   // Store the verified token only for this origin and tab before same-tab navigation.
   // Keep the existing fragment fallback when sessionStorage is unavailable.
   try{sessionStorage.setItem('ekodi-auth-token',result.token)}catch{}
-  try{localStorage.setItem('ekodi-admin-continue-v1',String(result.email||'').trim().toLowerCase())}catch{}
   navigateToAdmin(result);
 }
 function renderOriginBridgeButton(host,config,challenge){
@@ -209,17 +208,15 @@ async function completeEkodiAdminLogin(){
   });
   if(verified.authenticated!==true)throw new Error('ekodi_admin_session_not_ready');
   try{sessionStorage.setItem('ekodi-auth-token',result.token)}catch{}
-  rememberAdminContinue(result.email);
   navigateToAdmin(result);
 }
 // No duplicate login (owner decision 2026-12-04): when this browser already holds a
-// central EKODI session proven by Google, the admin console reuses it. The first time
-// the administrator chooses 「이 계정으로 계속」; afterwards new tabs continue silently.
-// The server still re-verifies the registered Google account (email + sub + hd) and
-// super-admin platform authority; sensitive actions keep the fresh Google step-up.
-const ADMIN_CONTINUE_KEY='ekodi-admin-continue-v1';
+// central EKODI session, the admin console offers 「이 계정으로 계속」 (one click, no new
+// Google prompt) next to 「다른 계정으로 로그인」 (owner rule 2026-11-09). The server
+// accepts it only when EKODI's registry shows the current session was made by the
+// registered Google account, and re-checks super-admin platform authority; sensitive
+// actions keep the fresh Google step-up.
 const ADMIN_CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token';
-function rememberAdminContinue(email){const value=String(email||'').trim().toLowerCase();if(!value)return;try{localStorage.setItem(ADMIN_CONTINUE_KEY,value)}catch{}}
 // The browser cannot tell which login path made the central session (EKODI's Google
 // login issues an email session); the server checks EKODI's login_identities registry
 // and refuses anything that is not the registered Google account.
@@ -231,10 +228,9 @@ function centralGoogleAccount(){
     return email?{email}:null;
   }catch{return null}
 }
-async function continueWithCentralGoogle({silent=false}={}){
+async function continueWithCentralGoogle(){
   try{await completeEkodiAdminLogin();return true}catch(error){
-    try{localStorage.removeItem(ADMIN_CONTINUE_KEY)}catch{}
-    if(!silent)notice(error?.data?.error||'중앙 로그인 계정으로 관리자 확인을 하지 못했습니다. 아래 Google 로그인으로 진행해 주세요.','error');
+    notice(error?.data?.error||'중앙 로그인 계정으로 관리자 확인을 하지 못했습니다. 아래 Google 로그인으로 진행해 주세요.','error');
     return false;
   }
 }
@@ -243,11 +239,6 @@ async function offerCentralGoogleContinue(){
   const central=centralGoogleAccount();if(!central)return false;
   let config=null;try{config=await request('/api/ekodi/admin/config')}catch{}
   if(!config?.enabled||config.identityOrigin!==CANONICAL_AUTH_ORIGIN)return false;
-  let remembered='';try{remembered=localStorage.getItem(ADMIN_CONTINUE_KEY)||''}catch{}
-  if(remembered&&remembered===central.email){
-    notice(`${central.email} 계정으로 이미 로그인되어 있어 관리자 화면으로 이어갑니다.`);
-    if(await continueWithCentralGoogle({silent:true}))return true;
-  }
   const host=$('googleButtonHost');
   const button=document.createElement('button');
   button.type='button';button.className='google-btn';button.id='adminCentralContinue';

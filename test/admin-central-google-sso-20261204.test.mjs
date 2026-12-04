@@ -117,17 +117,15 @@ test('Google proof comes from the EKODI login_identities registry of the current
   assert.deepEqual(googleIdentitiesOf(null), []);
 });
 
-test('관리자 로그인 화면은 중앙 Google 세션에 「이 계정으로 계속」을 묻고, 이후 새 탭은 묻지 않고 이어간다', () => {
+test('관리자 로그인 화면은 중앙 로그인이 있으면 Google 재인증 없이 「이 계정으로 계속」과 「다른 계정」을 묻는다', () => {
   const surface = read('auth-site/admin-auth.js');
   assert.match(surface, /button\.textContent=`이 계정으로 계속 \(\$\{central\.email\}\)`/);
-  assert.match(surface, /if\(remembered&&remembered===central\.email\)/);
+  assert.match(surface, /다른 계정으로 로그인하려면 아래 Google 로그인을 사용하세요/);
   assert.match(surface, /if\(!await offerCentralGoogleContinue\(\)\)\{await prepare\(\);await showEkodiAlternative\(\);\}/);
   assert.match(surface, /params\.get\('switch'\)==='1'/, '다른 계정으로 로그인 경로 유지');
-  const handoff = read('admin-central-handoff.js');
-  // 새 탭에 관리자 토큰이 없으면 기억된 관리자로 인증 화면을 한 번 거쳐 자동으로 이어간다.
-  assert.match(handoff, /if\(!value\)return autoSso\(\)\|\|showLogin\(\);/);
-  assert.match(handoff, /const k='ekodi-admin-auto-sso-v1';if\(!r\|\|safeSession\.get\(k\)\)return!1;safeSession\.set\(k,'1'\)/, '탭당 한 번만 자동 이어받기(무한 이동 방지)');
-  assert.match(handoff, /localStorage\.removeItem\('ekodi-admin-continue-v1'\)\}catch\{\}showLogin\('로그아웃 완료'\)/, '로그아웃하면 자동 이어받기 중단');
+  assert.doesNotMatch(surface, /ekodi-admin-continue-v1/, '묻지 않고 자동으로 넘기지 않는다(2026-11-09 규칙)');
+  // 관리자 진입 스크립트는 첫 화면 용량 한도(44.5KB) 안에서 변경하지 않는다.
+  assert.doesNotMatch(read('admin-central-handoff.js'), /autoSso|ekodi-admin-continue/);
 });
 
 test('최고관리자는 모든 사이트 관리자 화면에서 전체 권한과 전체 메뉴를 가진다', () => {
