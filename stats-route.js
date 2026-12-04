@@ -143,6 +143,8 @@ export const STATS_CSS=`:root{--st-ink:#0f1b2d;--st-sub:#5a6577;--st-line:#e3e8e
 .st-panel{background:#fff;border:1px solid var(--st-line);border-radius:16px;padding:18px;min-height:240px}
 .st-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 12px}
 .st-field{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--st-sub)}
+.st-field{min-width:0;max-width:100%}.st-field select,.st-field input{max-width:100%;box-sizing:border-box}
+.st-panel{overflow-wrap:anywhere;min-width:0}
 .st-field select,.st-field input,.st-field textarea{font:inherit;font-size:.95rem;color:var(--st-ink);border:1px solid var(--st-line);border-radius:10px;padding:8px 10px;background:#fff}
 .st-field textarea{min-height:120px;width:100%;box-sizing:border-box}
 .st-chips{display:flex;flex-wrap:wrap;gap:6px}.st-chip{border:1px solid var(--st-line);background:var(--st-bg);border-radius:999px;padding:4px 10px;font:inherit;font-size:.85rem;cursor:pointer}.st-chip[aria-pressed="true"]{background:var(--st-accent);border-color:var(--st-accent);color:#fff}
@@ -158,7 +160,7 @@ export const STATS_CSS=`:root{--st-ink:#0f1b2d;--st-sub:#5a6577;--st-line:#e3e8e
 .st-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.st-muted{color:var(--st-sub);font-size:.88rem}
 .st-foot{color:var(--st-sub);font-size:.8rem;margin:14px 2px}
 @media (max-width:860px){.st-tabs{grid-template-columns:repeat(4,1fr)}}
-@media (max-width:560px){.st-hero{padding:20px 16px;border-radius:16px}.st-tabs{grid-template-columns:repeat(3,1fr)}.st-tab{padding:8px;font-size:.82rem}.st-panel{padding:14px}.st-row{flex-direction:column;align-items:stretch}}
+@media (max-width:560px){.st-field select,.st-field input{width:100%}.st-hero{padding:20px 16px;border-radius:16px}.st-tabs{grid-template-columns:repeat(3,1fr)}.st-tab{padding:8px;font-size:.82rem}.st-panel{padding:14px}.st-row{flex-direction:column;align-items:stretch}}
 @media print{.st-hero,.st-tabs,.st-row,.st-btn,.st-views{display:none!important}.st-panel{border:0}}`;
 
 export const STATS_JS=`(()=>{'use strict';
