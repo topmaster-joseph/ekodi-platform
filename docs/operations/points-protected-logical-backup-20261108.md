@@ -4,6 +4,17 @@ Task: `points-protected-logical-backup-20261108`, parent #7778. 2026-11-08 KST.
 
 **State:** a manual, production-environment-gated backup operator is prepared. **It has not been executed against production**; backup files and independent restore receipts are still absent. No production database credentials, recovery keys or PII are committed.
 
+## 2026-12-04 — owner decision: automated restore verification replaces the human two-signer restore
+
+The owner (대표) decided on 2026-12-04 that the separate human restore drill and the two-independent-signer receipt are impractical and are **replaced** by an automated restore check inside the backup job. This supersedes the restore requirements below (line items about a different custodian, independent restore evidence and the two-signer receipt) for the points production release only.
+
+- Before encryption, the job restores `roles.sql`, `schema.sql` and `data.sql` with the official Supabase procedure (`psql --single-transaction`, `session_replication_role = replica`) into a **throwaway local Supabase database on the protected runner**, matching the production Postgres major version.
+- `scripts/points-backup-restore-verify.mjs` counts every `COPY` block in the data dump and requires each restored table to hold exactly the same number of rows (fail closed on any mismatch, missing table, unterminated block or empty dump). The target must be the local `127.0.0.1:54322` database; production is refused.
+- Only aggregate numbers (table count, row count, mismatches, plaintext-archive SHA-256) are printed and written to the manifest as `automated_restore` with `restore_policy=automated_restore_before_encryption_owner_single_approval_20261204`. The upload is refused before any request unless this evidence is verified.
+- The local database is stopped with `--no-backup` and all plaintext is deleted by the EXIT trap; nothing is uploaded as an Actions artifact.
+- **Production schema promotion requires only the owner's single explicit approval** after a verified automated-restore backup. `independent_restore_verified` and `two_signer_receipt_verified` stay `false` in the manifest because those human steps no longer exist; they are not release gates any more.
+- Accepted risk (recorded): no second person checks the backup, and the check proves the dump restores with identical row counts, not that a decryption by the private-key holder works. The owner should still test-decrypt one archive with the USB/paper key once.
+
 ## Purpose and independent preconditions
 
 Supabase Free does not include managed daily database backups. The official Supabase [platform recovery guide](https://supabase.com/docs/guides/self-hosting/restore-from-platform) specifies three separately exported logical files for roles, schema and data, and warns that a database dump does not back up Storage objects, Edge Functions or external Auth configuration. The workflow therefore pins Supabase CLI **v2.122.1** with stable `--db-url` flags, rather than silently adopting the Nov 2026 v3 CLI flag changes.

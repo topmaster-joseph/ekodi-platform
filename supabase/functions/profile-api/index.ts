@@ -43,7 +43,39 @@ async function profileForPerson(personId:string){
   return {
     profile:{display_name:String(person?.display_name||"").trim(),status:person?.status||"active",updated_at:person?.updated_at||null},
     identities:(identities||[]).map(({auth_user_id:_,...identity})=>identity),
+    devices:await loginDevicesForPerson(personId),
   };
+}
+// AUTH-HYBRID-002 (2026-12-04): the owner's own recent login devices, from the identity
+// audit log that identity-api writes. Only coarse labels (OS · browser) leave the server;
+// the per-Person device key stays internal. Never fails the profile read.
+const NEW_DEVICE_WINDOW_MS=14*24*60*60*1000;
+async function loginDevicesForPerson(personId:string){
+  try{
+    const {data,error}=await admin.from("identity_audit_logs").select("metadata,provider,created_at").eq("person_id",personId).eq("action","identity.login").order("id",{ascending:false}).limit(200);
+    if(error)throw error;
+    const byKey=new Map<string,any>();
+    for(const row of data||[]){
+      const meta=(row as any)?.metadata||{};
+      const key=typeof meta.deviceKey==="string"?meta.deviceKey:"";
+      if(!key)continue;
+      const at=String((row as any).created_at||"");
+      const entry=byKey.get(key)||{label:String(meta.deviceLabel||"알 수 없는 기기").slice(0,60),kind:["mobile","tablet","desktop"].includes(meta.deviceKind)?meta.deviceKind:"desktop",first_seen_at:at,last_seen_at:at,logins:0,flagged:false,provider:(row as any).provider||null};
+      entry.logins+=1;
+      if(at<entry.first_seen_at)entry.first_seen_at=at;
+      if(at>entry.last_seen_at)entry.last_seen_at=at;
+      if(meta.newDevice===true)entry.flagged=true;
+      byKey.set(key,entry);
+    }
+    const now=Date.now();
+    return [...byKey.values()]
+      .map(({flagged,...entry})=>({...entry,is_new:flagged&&now-Date.parse(entry.first_seen_at)<NEW_DEVICE_WINDOW_MS}))
+      .sort((a,b)=>b.last_seen_at.localeCompare(a.last_seen_at))
+      .slice(0,8);
+  }catch(e){
+    console.error("login devices",String((e as any)?.message||e));
+    return [];
+  }
 }
 function displayName(value:unknown){
   const name=String(value??"").trim().replace(/\s+/g," ");

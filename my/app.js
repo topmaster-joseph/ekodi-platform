@@ -34,7 +34,7 @@ function redirectSignedOutToLogin(){
 const enabled=Boolean(cfg.dataEnabled&&cfg.supabaseUrl&&cfg.supabasePublishableKey);
 const PROFILE_API=enabled?`${cfg.supabaseUrl}/functions/v1/profile-api`:'';
 const sb=enabled?createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}}):null;
-let session=null,items=[],access=new Map(),workspaces=new Map(),filter='all',activeWorkspaceKey='',profile=null,linkedIdentities=[],profileError='';
+let session=null,items=[],access=new Map(),workspaces=new Map(),filter='all',activeWorkspaceKey='',profile=null,linkedIdentities=[],loginDevices=[],profileError='';
 let personalizationPreferences=new Map(),personalizationSignals=[],ephemeralSignals=[],discoveryOpen=false;
 window.EKODI_MY_AUTH=Object.freeze({getAccessToken:()=>String(session?.access_token||''),getUserId:()=>String(session?.user?.id||''),isSignedIn:()=>Boolean(session?.access_token)});
 // Browser signals are not proof of reading or attending. A user must opt in
@@ -441,6 +441,17 @@ function profileUi(){
  // Redirect providers sign in with an internal alias address; show the provider, never the alias.
  const visibleEmail=email=>/^identity\+[a-z]+\.[a-f0-9]{32}@ekodi\.kr$/i.test(String(email||''))?'':String(email||'');
  host.innerHTML=linkedIdentities.length?linkedIdentities.map(identity=>{const name=providerName[identity.provider]||identity.provider||'로그인';const email=visibleEmail(identity.email);return `<span class="identity-row"><span><strong>${esc(name)}</strong>${email?` · ${esc(email)}`:''}</span>${identity.is_primary?'<b>기본</b>':'<b>연결됨</b>'}</span>`}).join(''):'<span class="identity-row muted-row">연결된 로그인 수단이 없습니다.</span>';
+ renderLoginDevices();
+}
+// AUTH-HYBRID-002 (2026-12-04): 최근 로그인 기기 · 새 기기 알림 (하이브리드 로그인 권고 1).
+function renderLoginDevices(){
+ const box=document.getElementById('loginDeviceList');if(!box)return;
+ if(!session||!enabled){box.innerHTML='<span class="identity-row muted-row">로그인 후 확인합니다.</span>';return}
+ if(!loginDevices.length){box.innerHTML='<span class="identity-row muted-row">기기 기록은 다음 로그인부터 쌓입니다.</span>';return}
+ const kindName={mobile:'휴대폰',tablet:'태블릿',desktop:'컴퓨터'};
+ const day=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'':`${d.getMonth()+1}.${d.getDate()}`};
+ const fresh=loginDevices.filter(d=>d.is_new);
+ box.innerHTML=(fresh.length?`<span class="identity-row device-alert" role="status"><span><strong>새 기기에서 로그인했습니다.</strong> 본인이 아니라면 아래 로그인 수단 관리에서 연결을 확인해 주세요.</span></span>`:'')+loginDevices.map(d=>`<span class="identity-row"><span><strong>${esc(d.label||'기기')}</strong> · ${esc(kindName[d.kind]||'기기')} · 최근 ${esc(day(d.last_seen_at))}</span>${d.is_new?'<b class="device-new">새 기기</b>':''}</span>`).join('');
 }
 function summaryUi(){
  const connectedCount=session?SERVICES.filter(([id])=>connected(id)).length:0;
@@ -530,11 +541,11 @@ async function callProfileApi(method='GET',body=null){
  return data;
 }
 async function loadProfile(){
- profile=null;linkedIdentities=[];profileError='';
+ profile=null;linkedIdentities=[];loginDevices=[];profileError='';
  if(!enabled||!session)return;
  try{
   const data=await callProfileApi();
-  profile=data?.profile||null;linkedIdentities=Array.isArray(data?.identities)?data.identities:[];
+  profile=data?.profile||null;linkedIdentities=Array.isArray(data?.identities)?data.identities:[];loginDevices=Array.isArray(data?.devices)?data.devices:[];
  }catch(error){
   console.warn('profile-api',error);profileError='기본정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.';
  }
@@ -579,7 +590,7 @@ async function saveProfile(event){
  const old=button.textContent;button.disabled=true;input.disabled=true;button.textContent='저장 중…';status.className='profile-status';status.textContent='내 기본정보를 안전하게 저장하고 있습니다.';
  try{
   const data=await callProfileApi('PATCH',{display_name:name});
-  profile=data?.profile||{display_name:name};linkedIdentities=Array.isArray(data?.identities)?data.identities:linkedIdentities;profileError='';
+  profile=data?.profile||{display_name:name};linkedIdentities=Array.isArray(data?.identities)?data.identities:linkedIdentities;if(Array.isArray(data?.devices))loginDevices=data.devices;profileError='';
   identityUi();profileUi();memberHomeUi();status.className='profile-status success';status.textContent='저장되었습니다. EKODI 개인 이름에 바로 반영되었습니다.';
  }catch(error){
   console.error('profile save',error);status.className='profile-status error';status.textContent='저장하지 못했습니다. 기존 정보는 변경되지 않았습니다.';

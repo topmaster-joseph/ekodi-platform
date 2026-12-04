@@ -52,6 +52,11 @@ function fakeStorage({scope=acl,alterParent=false,alterCiphertext=false}={}){
   return {fetchImpl,entries,requests};
 }
 
+// Default restore evidence for tests that exercise other fail-closed paths.
+process.env.POINTS_BACKUP_AUTOMATED_RESTORE=JSON.stringify({verified:true,
+  method:'ephemeral_local_supabase_restore_before_encryption',tables:3,rows:42,
+  mismatched_tables:0,archive_plaintext_sha256:'a'.repeat(64)});
+
 test('private ACL must pass before data writes are even attempted',async()=>{
   const fake=fakeStorage({scope:{...acl,ok:false}});
   await assert.rejects(checkBackupAcl({key,fetchImpl:fake.fetchImpl}),
@@ -80,9 +85,10 @@ test('actual ciphertext and manifest are independently read back from canonical 
   const f=fakeStorage();
   const outcome=await uploadVerifiedEncryptedBackup({
     encryptedBytes:ciphertext,mainSha,recipient,key,fetchImpl:f.fetchImpl,
-    now:new Date('2026-11-08T01:00:00.000Z')
+    now:new Date('2026-11-08T01:00:00.000Z'),automatedRestoreRaw:RESTORE_OK
   });
   assert.equal(outcome.status,'encrypted_archive_and_manifest_readback_verified');
+  assert.equal(outcome.automated_restore_verified,true);
   assert.equal(outcome.independent_restore_verified,false);
   assert.equal(outcome.points_activation_authorized,false);
   assert.equal(f.entries.size,2);
@@ -96,6 +102,9 @@ test('actual ciphertext and manifest are independently read back from canonical 
   assert.equal(manifest.project_ref,'renzehysxirjilvdxacv');
   assert.equal(manifest.independent_restore_verified,false);
   assert.equal(manifest.two_signer_receipt_verified,false);
+  assert.equal(manifest.restore_policy,'automated_restore_before_encryption_owner_single_approval_20261204');
+  assert.equal(manifest.automated_restore.verified,true);
+  assert.equal(manifest.automated_restore.mismatched_tables,0);
   assert.deepEqual(manifest.coverage,{
     type:'application_logical_only',
     supabase_managed_auth_included:false,
@@ -127,4 +136,17 @@ test('network, missing keys or mismatched ACL result never cause production writ
     encryptedBytes:ciphertext,mainSha,recipient,key:'',fetchImpl:f.fetchImpl}),
     /POINTS_BACKUP_STORAGE_KEY_MISSING/);
   assert.equal(f.requests.some(x=>x.method==='POST'),false);
+});
+
+const RESTORE_OK=JSON.stringify({verified:true,method:'ephemeral_local_supabase_restore_before_encryption',
+  tables:3,rows:42,mismatched_tables:0,archive_plaintext_sha256:'a'.repeat(64)});
+
+test('backup upload fails closed before any request without verified automated restore',async()=>{
+  for(const raw of ['',JSON.stringify({verified:false}),
+    RESTORE_OK.replace('"mismatched_tables":0','"mismatched_tables":1')]){
+    const f=fakeStorage();
+    await assert.rejects(uploadVerifiedEncryptedBackup({encryptedBytes:ciphertext,mainSha,recipient,key,
+      fetchImpl:f.fetchImpl,automatedRestoreRaw:raw}),/AUTOMATED_RESTORE_VERIFICATION_REQUIRED/);
+    assert.equal(f.requests.length,0);
+  }
 });

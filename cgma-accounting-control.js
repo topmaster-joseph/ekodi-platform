@@ -46,7 +46,10 @@ async function accountingSession(request, env, deps) {
       const context = (Array.isArray(raw) ? raw : []).find(item => deps.workspaceSlugs.has(String(item?.tenant || '').trim().toLowerCase()));
       if (user?.id && user?.email && context?.tenant_id) {
         const workspaceRole = String(context.authorization_role || '').trim().toLowerCase();
-        return { session:{ email:String(user.email).toLowerCase(), role:deps.adminRoles.has(workspaceRole) ? 'manager' : 'member', workspaceRole } };
+        if (deps.adminRoles.has(workspaceRole)) return { session:{ email:String(user.email).toLowerCase(), role:'manager', workspaceRole } };
+        // 상인회 공간에서는 일반 회원 역할이어도 EKODI 최고관리자(회장)면 총무·임원과 같이 바로 입력·수정한다.
+        const admin = await deps.adminSession(request, env).catch(() => ({}));
+        return { session:{ email:String(user.email).toLowerCase(), role:admin?.session ? 'manager' : 'member', workspaceRole } };
       }
     } catch (error) {
       const status = Number(error?.status || 0);

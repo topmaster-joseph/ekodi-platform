@@ -9,6 +9,10 @@ const PROFILE='https://'+PROJECT+'.supabase.co/functions/v1/profile-api/me';
 const PUBLISHABLE='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const CACHE_TTL=5*60*1000;
+const LOGOUT='https://'+PROJECT+'.supabase.co/auth/v1/logout?scope=local';
+const SITE_ACCESS='https://ekodi.kr/workspace-api/v1/site-chrome/access';
+const accessCache=new Map();
+let accessInFlight='';
 let scheduled=false;
 let requestInFlight='';
 const displayCache=new Map();
@@ -60,6 +64,45 @@ function localName(session){
   const metadata=session?.user?.user_metadata||{};
   return String(metadata.display_name||metadata.full_name||metadata.name||'').trim()||'EKODI 회원';
 }
+// 헤더의 '관리'·'통합관리'는 서버가 이 계정의 권한을 확인한 경우에만 보인다(화면 표시용).
+// 실제 관리 화면과 API는 각자 서버에서 권한을 다시 확인한다.
+function siteSubject(){
+  const explicit=String(document.documentElement.dataset.ekodiSiteSubject||document.body?.dataset?.ekodiSiteSubject||'').trim().toLowerCase();
+  if(explicit)return explicit;
+  const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
+  const aliases={ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodichurch:'ekodi-church',church:'ekodi-church',ekodilab:'ekodi-lab',lab:'ekodi-lab',cheonggye:'cgma','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
+  if(!first||['my','auth','admin','api','shell','privacy','terms'].includes(first))return '';
+  return /^[a-z0-9][a-z0-9-]{0,60}$/.test(aliases[first]||first)?aliases[first]||first:'';
+}
+function siteAccess(session){
+  const id=String(session?.user?.id||'');const subject=siteSubject();const key=id+':'+(subject||'-');
+  const cached=accessCache.get(key);
+  if(cached&&cached.until>Date.now())return cached.data;
+  if(accessInFlight!==key){
+    accessInFlight=key;
+    const url=new URL(SITE_ACCESS);url.searchParams.set('subject_key',subject||'ekodi');
+    fetch(url,{headers:{authorization:'Bearer '+session.access_token},cache:'no-store',credentials:'omit'})
+      .then(async response=>response.ok?response.json():null)
+      .then(data=>{accessCache.set(key,{data:data||{},until:Date.now()+CACHE_TTL});})
+      .catch(()=>{accessCache.set(key,{data:{},until:Date.now()+60_000});})
+      .finally(()=>{accessInFlight='';schedule();});
+  }
+  return cached?.data||{};
+}
+async function logout(session){
+  // 이 브라우저의 EKODI 로그인(중앙 세션)과 이 탭의 사이트별 세션을 함께 끝낸다.
+  try{await fetch(LOGOUT,{method:'POST',headers:{apikey:PUBLISHABLE,authorization:'Bearer '+session.access_token},keepalive:true,credentials:'omit'})}catch{}
+  try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i)||'';if(TOKEN_KEY.test(key))localStorage.removeItem(key);}}catch{}
+  try{for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i)||'';if(key==='ekodi-auth-token'||/session/i.test(key))sessionStorage.removeItem(key);}}catch{}
+  accessCache.clear();displayCache.clear();
+  window.dispatchEvent(new CustomEvent('ekodi:auth-state',{detail:{signedIn:false}}));
+  location.reload();
+}
+function actionLink(text,href,kind){
+  const link=document.createElement('a');
+  link.textContent=text;link.href=href;link.className='ekodi-unified-auth__link';link.dataset.ekodiAuthAction=kind;
+  return link;
+}
 function paint(){
   scheduled=false;
   const header=activeUserHeader();
@@ -96,14 +139,26 @@ function paint(){
   const cached=displayCache.get(id);
   if(cached&&cached.until<=Date.now())displayCache.delete(id);
   const display=displayCache.get(id)?.name||localName(session);
-  const key='member:'+id+':'+display;
+  const access=siteAccess(session);
+  const manageUrl=access.canManage===true&&typeof access.adminUrl==='string'&&access.adminUrl.startsWith('/')?access.adminUrl:'';
+  const platformAdmin=access.platformAdmin===true;
+  const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-');
   if(node.dataset.ekodiIdentityKey!==key){
     const label=document.createElement('span');
     label.className='ekodi-unified-auth__name';
     label.textContent=shortName(display);
     label.title=display;
     label.setAttribute('aria-label','로그인 계정 '+display);
-    node.replaceChildren(label);
+    const parts=[label];
+    if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink('관리',manageUrl,'site-admin'));
+    if(platformAdmin)parts.push(actionLink('통합관리','/admin/','platform-admin'));
+    if(!header.querySelector('[data-ekodi-page-logout]')){
+      const out=document.createElement('button');
+      out.type='button';out.textContent='로그아웃';out.className='ekodi-unified-auth__link ekodi-unified-auth__logout';out.dataset.ekodiAuthAction='logout';
+      out.addEventListener('click',()=>{out.disabled=true;void logout(canonicalSession()||session);});
+      parts.push(out);
+    }
+    node.replaceChildren(...parts);
     node.dataset.ekodiIdentityKey=key;
   }
   if(!displayCache.has(id)&&requestInFlight!==id){

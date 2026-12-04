@@ -84,3 +84,19 @@
 @media print{.cgma-acc-actions,.cgma-acc-add,.cgma-acc-tabs,.cgma-acc-side,.cgma-acc-row-actions,.cgma-acc-filters,.cgma-acc-checks,.cgma-acc-lines,.cgma-acc-message{display:none!important}.cgma-acc-workspace{display:block}.cgma-acc-table{border:0;overflow:visible}}
 .cgma-acc-block-head{flex-wrap:wrap}
 @media (max-width:520px){.cgma-acc table.budget th:nth-child(5),.cgma-acc table.budget td:nth-child(5){display:none}.cgma-acc table.budget td,.cgma-acc table.budget th{padding:7px 6px}.cgma-acc-block-head span{font-size:.74rem}}
+/* 휴대폰: 세부내역 표를 한 줄 카드로(가로 잘림 없이) */
+@media (max-width:600px){
+  .cgma-acc-table table.ledger{min-width:0;width:100%}
+  .cgma-acc-table table.ledger thead{display:none}
+  .cgma-acc-table table.ledger,.cgma-acc-table table.ledger tbody{display:block}
+  .cgma-acc-table table.ledger tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"date cat amt" "desc desc desc" "kind bal act";gap:3px 8px;padding:10px 12px;border-bottom:1px solid var(--acc-line);align-items:center}
+  .cgma-acc-table table.ledger td{display:block;padding:0;border:0;min-width:0;white-space:normal}
+  .cgma-acc-table table.ledger td:nth-child(1){grid-area:date;font-size:12px;color:#5b6b64}
+  .cgma-acc-table table.ledger td:nth-child(2){grid-area:kind;font-size:12px;color:#5b6b64}
+  .cgma-acc-table table.ledger td:nth-child(3){grid-area:cat;font-size:12px;font-weight:700}
+  .cgma-acc-table table.ledger td:nth-child(4){grid-area:desc;font-size:14px}
+  .cgma-acc-table table.ledger td:nth-child(5){grid-area:amt;font-weight:800;text-align:right}
+  .cgma-acc-table table.ledger td:nth-child(6){grid-area:bal;font-size:12px;color:#5b6b64;text-align:right}
+  .cgma-acc-table table.ledger td:nth-child(6)::before{content:"잔액 "}
+  .cgma-acc-table table.ledger td:nth-child(7){grid-area:act;text-align:right}
+}

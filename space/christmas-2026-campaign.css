@@ -40,3 +40,13 @@
 .christmas-message-card button{margin:.5rem .25rem 0 0}.christmas-message-empty{color:#637064;text-align:center;grid-column:1/-1}
 @media(max-width:760px){.christmas-campaign-hero{display:flex;flex-direction:column;min-height:0;align-items:stretch}.christmas-campaign-hero .christmas-hero-art{position:relative;inset:auto;width:100%;height:auto;aspect-ratio:878/332;object-fit:cover;z-index:auto}.christmas-campaign-hero::after{display:none}.christmas-hero-copy{width:100%;padding:1.15rem}.christmas-hero-copy h1,.christmas-hero-copy h2{font-size:clamp(1.5rem,6.2vw,2.2rem)}.christmas-campaign .christmas-campaign-overview{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}.christmas-campaign-card{grid-template-columns:1fr;gap:.45rem;padding:.4rem;align-items:start}.christmas-campaign-card strong{font-size:.83rem;word-break:normal}.christmas-campaign-card span,.christmas-campaign-card small{font-size:.72rem}.christmas-campaign-card img.christmas-character-art{max-width:100%}.christmas-hero-actions a{flex:1;min-width:0;padding:.6rem .4rem}}
 @media(max-width:390px){.christmas-hero-copy{padding:.85rem}.christmas-hero-actions{flex-direction:column}.christmas-campaign-card{padding:.35rem}.christmas-campaign-card span,.christmas-campaign-card small{font-size:.69rem}}
+
+/* Homepage entry link: native hero stays the main image; the full campaign opens on click. */
+.christmas-campaign-link{box-sizing:border-box;max-width:1180px;width:100%;margin:.9rem auto;min-width:0;font-family:inherit}
+.christmas-campaign-link a,a.christmas-campaign-link{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .9rem;padding:.8rem 1.1rem;border-radius:14px;background:linear-gradient(90deg,#142f26,#264b39);color:#fff;text-decoration:none;box-shadow:0 6px 18px #24382922}
+.christmas-campaign-link a:hover,.christmas-campaign-link a:focus-visible,a.christmas-campaign-link:hover,a.christmas-campaign-link:focus-visible{background:linear-gradient(90deg,#10281f,#1f3f30);outline:2px solid #f6dd9c;outline-offset:2px}
+.christmas-link-kicker{font-size:.72rem;letter-spacing:.14em;font-weight:700;color:#f6dd9c}
+.christmas-campaign-link strong{font-size:1rem;font-weight:700}
+.christmas-link-meta{font-size:.85rem;opacity:.88;min-width:0}
+.christmas-link-go{margin-left:auto;font-size:1.15rem;color:#f6dd9c}
+a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizing:border-box}

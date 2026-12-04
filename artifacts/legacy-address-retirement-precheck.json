@@ -1,0 +1,50 @@
+{
+  "label": "PRECHECK",
+  "canonical": "https://ekodi.kr/mission",
+  "project": "ekodicommunity",
+  "projectState": "present",
+  "projectSource": "direct-upload",
+  "attachedDomains": [
+    {
+      "name": "ekodi.or.kr",
+      "status": "active"
+    }
+  ],
+  "legacyPagesDev": {
+    "status": 200,
+    "location": ""
+  },
+  "mode": "delete",
+  "projectAction": "delete",
+  "hosts": [
+    {
+      "host": "ekodi.or.kr",
+      "attached": true,
+      "zoneManaged": true,
+      "dnsAction": "replace",
+      "edgeRedirect": true,
+      "zone": "ekodi.or.kr",
+      "webDns": [
+        {
+          "type": "CNAME",
+          "proxied": true,
+          "pagesTarget": true
+        }
+      ],
+      "preservedDnsTypes": [
+        "MX"
+      ]
+    },
+    {
+      "host": "www.ekodi.or.kr",
+      "attached": false,
+      "zoneManaged": true,
+      "dnsAction": "create",
+      "edgeRedirect": true,
+      "zone": "ekodi.or.kr",
+      "webDns": [],
+      "preservedDnsTypes": []
+    }
+  ],
+  "blocked": []
+}

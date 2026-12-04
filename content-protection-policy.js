@@ -10,7 +10,7 @@
 // - Public promotional pages are left untouched for SEO/AEO, accessibility and
 //   payment-review visibility. Inputs, textareas and contenteditable stay copyable.
 
-export const CONTENT_PROTECTION_VERSION='v2';
+export const CONTENT_PROTECTION_VERSION='v3';
 export const CONTENT_GUARD_SCRIPT_PATH='/__ekodi/content-guard.js';
 export const CONTENT_GUARD_STYLE_PATH='/__ekodi/content-guard.css';
 const ADMIN_SEGMENT=/(^|\/)admin(?:\/|$)/i;
@@ -159,6 +159,10 @@ const CONTENT_GUARD_CLIENT_SOURCE=String.raw`function contentGuardClient(){
     if(ms)timer=setTimeout(hideShield,ms);
   }
   function hideShield(){root.classList.remove('ekodi-cg-shielded');}
+  // 관리자 화면(…/admin…)은 권한 있는 운영자가 업무 기록·문의용으로 화면을 캡처한다(소유자 요청 2026-12-04).
+  // 캡처 시 흐림(화면 전환·캡처 도구·PrintScreen)은 회원·열람 화면에만 적용하고, 관리자 화면은 추적 워터마크로만 보호한다.
+  var adminSurface=/(^|\/)admin(?:\/|$)/i.test(String(location.pathname||''));
+  function captureShield(ms){if(!adminSurface)showShield(ms);}
   doc.addEventListener('keydown',function(event){
     var key=String(event.key||'').toLowerCase(),mod=event.ctrlKey||event.metaKey;
     var devtools=key==='f12'||(mod&&event.shiftKey&&(key==='i'||key==='j'||key==='c'))||(event.metaKey&&event.altKey&&(key==='i'||key==='j'||key==='c'));
@@ -166,8 +170,8 @@ const CONTENT_GUARD_CLIENT_SOURCE=String.raw`function contentGuardClient(){
     if(devtools||(sourceOrSave&&!editable(event.target))){event.preventDefault();event.stopPropagation();showShield(800);}
   },true);
   doc.addEventListener('keyup',function(event){
-    if(String(event.key||'')==='PrintScreen'){
-      showShield(1500);
+    if(String(event.key||'')==='PrintScreen'&&!adminSurface){
+      captureShield(1500);
       try{navigator.clipboard&&navigator.clipboard.writeText&&navigator.clipboard.writeText('EKODI 보호 화면 — 추적코드 '+trace).catch(function(){});}catch(e){}
     }
   },true);
@@ -176,11 +180,11 @@ const CONTENT_GUARD_CLIENT_SOURCE=String.raw`function contentGuardClient(){
     setTimeout(function(){
       var active=doc.activeElement;
       if(active&&active.tagName==='IFRAME')return; // focus moved into an embedded admin frame
-      showShield(0);
+      captureShield(0);
     },0);
   });
   window.addEventListener('focus',hideShield);
-  doc.addEventListener('visibilitychange',function(){if(doc.visibilityState==='hidden')showShield(0);else hideShield();});
+  doc.addEventListener('visibilitychange',function(){if(doc.visibilityState==='hidden')captureShield(0);else hideShield();});
   window.addEventListener('beforeprint',function(){showShield(0);});
   window.addEventListener('afterprint',hideShield);
   // Forensic watermark: low-contrast, non-interactive, re-attached if removed.
