@@ -52,7 +52,7 @@ async function profileForPerson(personId:string){
 const NEW_DEVICE_WINDOW_MS=14*24*60*60*1000;
 async function loginDevicesForPerson(personId:string){
   try{
-    const {data,error}=await admin.from("identity_audit_logs").select("metadata,provider,created_at").eq("person_id",personId).eq("action","identity.login").order("created_at",{ascending:false}).limit(200);
+    const {data,error}=await admin.from("identity_audit_logs").select("metadata,provider,created_at").eq("person_id",personId).eq("action","identity.login").order("id",{ascending:false}).limit(200);
     if(error)throw error;
     const byKey=new Map<string,any>();
     for(const row of data||[]){
