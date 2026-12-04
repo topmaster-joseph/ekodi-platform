@@ -1,0 +1,139 @@
+name: EKODI Guro Petition Admin Review Proof
+# Owner instruction 2026-12-04: prove approve / reject / withdraw really work in production.
+# Submits THREE synthetic, clearly-labelled signatures, reviews them through the real admin API as the
+# system verifier (browser-verifier@ekodi.kr) holding a TEMPORARY guro tenant_admin grant, checks the
+# resulting states, public list and roster, then always deletes the synthetic receipts, removes the
+# temporary grant and revokes the verifier sessions. Resident data is never printed.
+on:
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: 'EKODI verified release branch'
+        required: true
+        type: string
+      release_task_id:
+        description: 'EKODI verified release task'
+        required: true
+        type: string
+      expected_main_sha:
+        description: 'Exact protected main commit'
+        required: true
+        type: string
+      proof_approval:
+        description: 'Owner-authorized admin review proof phrase'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ekodi-guro-petition-review-proof
+  cancel-in-progress: false
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+      EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
+      GURO_LIVE_PROOF_APPROVAL: ${{ inputs.proof_approval }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_VERSION: '4.119.0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify owner approval, exact head and release receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GURO_LIVE_PROOF_APPROVAL" = 'RUN_EKODI_GURO_REVIEW_PROOF'
+          [[ "$EXPECTED_MAIN_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_MAIN_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_MAIN_SHA"
+          [[ "$EKODI_RELEASE_BRANCH_REF" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]]
+          test "${EKODI_RELEASE_BRANCH_REF##*/}" = "$EKODI_RELEASE_TASK_ID"
+          branch_enc="$(printf '%s' "$EKODI_RELEASE_BRANCH_REF" | jq -sRr @uri)"
+          task_enc="$(printf '%s' "$EKODI_RELEASE_TASK_ID" | jq -sRr @uri)"
+          curl --fail-with-body -sS --retry 2 --max-time 20 "https://ekodi.kr/api/orchestrator/release-receipt?taskId=$task_enc&branchRef=$branch_enc" |
+            jq -e --arg task "$EKODI_RELEASE_TASK_ID" --arg branch "$EKODI_RELEASE_BRANCH_REF" '.ok == true and .authorized == true and .authority == "ekodi-orchestrator" and .taskId == $task and .branchRef == $branch' >/dev/null
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Mint verifier session and temporary guro admin grant
+        id: grant
+        shell: bash
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          PROJECT_REF=renzehysxirjilvdxacv; SUPABASE_URL=https://renzehysxirjilvdxacv.supabase.co; V=browser-verifier@ekodi.kr
+          mgmt="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"; test -n "$mgmt"; echo "::add-mask::$mgmt"
+          keys="$(curl -sS --fail --max-time 30 "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" -H "Authorization: Bearer $mgmt")"
+          service="$(echo "$keys" | jq -r '[.[]|select(.type=="secret" or .name=="service_role")|.api_key][0] // empty')"; test -n "$service"; echo "::add-mask::$service"
+          anon="$(echo "$keys" | jq -r '[.[]|select(.type=="publishable" or .name=="anon")|.api_key][0] // empty')"; test -n "$anon"
+          auth=(-H "apikey: $service" -H "Authorization: Bearer $service" -H 'content-type: application/json')
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "$SUPABASE_URL/auth/v1/admin/users" "${auth[@]}" --data "$(jq -nc --arg e "$V" '{email:$e,email_confirm:true,user_metadata:{ekodi_system:"authenticated-browser-verifier"}}')")"
+          case "$code" in 200|201|422) ;; *) echo "verifier provisioning failed $code"; exit 1;; esac
+          q(){ curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $mgmt" -H 'content-type: application/json' --data "$(jq -nc --arg q "$1" '{query:$q}')"; }
+          gid="$(q "insert into public.site_access_registry(email,site_key,tenant_id,role,status,source,note) select '$V','guro',t.id,'tenant_admin','active','registry','TEMPORARY review proof run $GITHUB_RUN_ID' from public.tenants t where t.slug='guro' returning id" | jq -r '.[0].id // empty')"
+          [[ "$gid" =~ ^[0-9a-f-]{36}$ ]] || { echo 'temporary grant failed'; exit 1; }
+          echo "grant_id=$gid" >> "$GITHUB_OUTPUT"; echo "TEMPORARY_GRANT_CREATED"
+          link="$(curl -sS --fail --max-time 30 -X POST "$SUPABASE_URL/auth/v1/admin/generate_link" "${auth[@]}" --data "$(jq -nc --arg e "$V" '{type:"magiclink",email:$e}')")"
+          hash="$(echo "$link" | jq -r '.hashed_token // .properties.hashed_token // empty')"; echo "::add-mask::$hash"
+          tok="$(curl -sS --fail --max-time 30 -X POST "$SUPABASE_URL/auth/v1/verify" -H "apikey: $anon" -H 'content-type: application/json' --data "$(jq -nc --arg h "$hash" '{token_hash:$h,type:"magiclink"}')" | jq -r '.access_token // empty')"
+          test -n "$tok"; echo "::add-mask::$tok"
+          echo "GURO_ADMIN_TOKEN=$tok" >> "$GITHUB_ENV"; echo "GURO_MGMT=$mgmt" >> "$GITHUB_ENV"; echo "GURO_SERVICE=$service" >> "$GITHUB_ENV"
+          echo 'VERIFIER_SESSION_READY'
+      - name: Submit three synthetic signatures and review them through the real admin API
+        id: proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          policy=$(sed -n "s/^GURO_PETITION_POLICY = '\(.*\)'$/\1/p" wrangler.space.toml)
+          A=(-H "authorization: Bearer $GURO_ADMIN_TOKEN")
+          submit(){ body=$(POLICY="$policy" SID="$(node -e 'console.log(crypto.randomUUID())')" N="$1" node -e "const p=JSON.parse(process.env.POLICY);console.log(JSON.stringify({name:process.env.N,address:'자동 점검용 시험 주소',birthDate:'1990-01-01',phone:'010-0000-0000',signature:[[[100,100],[300,220],[520,140],[700,260]]],petitionVersion:p.version,privacyVersion:p.privacyVersion,petitionConsent:true,privacyConsent:true,submissionId:process.env.SID}))")
+            curl -sS --max-time 20 -X POST -H 'origin: https://ekodi.kr' -H 'content-type: application/json' --data "$body" https://ekodi.kr/guro/api/petition | jq -r '.receiptId // empty'; }
+          ra=$(submit 시험승인); sleep 1; rr=$(submit 시험반려); sleep 1; rw=$(submit 시험철회)
+          for r in "$ra" "$rr" "$rw"; do [[ "$r" =~ ^[0-9a-f-]{36}$ ]]; done
+          echo "receipts=$ra,$rr,$rw" >> "$GITHUB_OUTPUT"; echo 'SUBMITTED=3'
+          st(){ curl -sS --max-time 20 "${A[@]}" https://ekodi.kr/guro/api/manage/list | jq -r --arg r "$1" '[.records[]?|select(.receiptId==$r)|.status][0] // "absent"'; }
+          for r in "$ra" "$rr" "$rw"; do s=$(st "$r"); echo "BEFORE=$s"; test "$s" = received_pending_review; done
+          review(){ code=$(curl -sS -o rv.json -w '%{http_code}' --max-time 20 -X POST "${A[@]}" -H 'content-type: application/json' --data "$(jq -nc --arg r "$1" --arg a "$2" '{receiptId:$r,action:$a}')" https://ekodi.kr/guro/manage/review); echo "REVIEW_$2=$code $(jq -c '{ok}' rv.json)"; test "$code" = 200; }
+          review "$ra" approve; review "$rr" reject; review "$rw" withdraw
+          sa=$(st "$ra"); sr=$(st "$rr"); sw=$(st "$rw"); echo "AFTER approve=$sa reject=$sr withdraw=$sw"
+          test "$sa" = approved; test "$sr" = rejected; [[ "$sw" == withdrawn || "$sw" == absent ]]
+          code=$(curl -sS -o deny.json -w '%{http_code}' --max-time 20 -X POST -H 'content-type: application/json' --data "$(jq -nc --arg r "$rr" '{receiptId:$r,action:"approve"}')" https://ekodi.kr/guro/manage/review); echo "ANON_REVIEW=$code"; [[ "$code" == 401 || "$code" == 403 ]]
+          curl -sS --max-time 20 https://ekodi.kr/guro/api/signers > pub.json
+          jq -e '[.rows[].name]|index("시○○인")!=null' pub.json >/dev/null; echo 'PUBLIC_SHOWS_APPROVED'
+          jq -e '[.rows[].name]|(index("시○○려")==null and index("시○○회")==null)' pub.json >/dev/null; echo 'PUBLIC_HIDES_REJECTED_AND_WITHDRAWN'
+          curl -sS --max-time 20 "${A[@]}" https://ekodi.kr/guro/manage/roster > roster.html
+          grep -q '시험승인' roster.html && ! grep -q '시험반려' roster.html && ! grep -q '시험철회' roster.html; echo 'ROSTER_ONLY_APPROVED'
+          rm -f roster.html pub.json rv.json deny.json
+      - name: Delete synthetic records, remove temporary grant, revoke verifier sessions
+        if: always()
+        shell: bash
+        env:
+          RECEIPTS: ${{ steps.proof.outputs.receipts }}
+          GRANT_ID: ${{ steps.grant.outputs.grant_id }}
+        run: |
+          set -uo pipefail
+          for r in ${RECEIPTS//,/ }; do
+            [[ "$r" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || continue
+            npx --yes "wrangler@$WRANGLER_VERSION" d1 execute GURO_PETITION_DB --config wrangler.space.toml --remote --command "DELETE FROM resident_petition_audit WHERE receipt_id='$r'; DELETE FROM resident_petition_records WHERE receipt_id='$r';" > /dev/null && echo 'SYNTHETIC_RECORD_DELETED'
+          done
+          if [[ "${GRANT_ID:-}" =~ ^[0-9a-f-]{36}$ ]]; then
+            curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/renzehysxirjilvdxacv/database/query" -H "Authorization: Bearer $GURO_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "delete from public.site_access_registry where id='$GRANT_ID' and email='browser-verifier@ekodi.kr'" '{query:$q}')" > /dev/null && echo 'TEMPORARY_GRANT_REMOVED'
+          fi
+          if [[ -n "${GURO_ADMIN_TOKEN:-}" ]]; then curl -sS -o /dev/null --max-time 20 -X POST "https://renzehysxirjilvdxacv.supabase.co/auth/v1/logout?scope=global" -H "apikey: $GURO_SERVICE" -H "Authorization: Bearer $GURO_ADMIN_TOKEN" && echo 'VERIFIER_SESSIONS_REVOKED'; fi
+          code=$(curl -sS -o final.json -w '%{http_code}' --max-time 20 https://ekodi.kr/guro/api/signers); echo "FINAL_PUBLIC_COUNT=$(jq -r .count final.json) ($code)"
