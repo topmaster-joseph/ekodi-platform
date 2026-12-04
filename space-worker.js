@@ -15,6 +15,7 @@ import { renderRestaurantStorefrontPage, restaurantStorefrontCss } from './resta
 import { renderStoreQrOrderPage, storeQrOrderCss, storeQrOrderScript, storeQrOrderQrScript, isStoreQrOrderSlug } from './store-qr-order.js';
 import { isOrganizationWorkspaceSlug, renderOrganizationPublicPage, organizationPublicCss } from './organization-public-page.js';
 import { renderBnslovePublicPage, bnslovePublicCss } from './bnslove-public-page.js';
+import { renderMokdaeHumunPublicPage } from './mokdaehumun-public-page.js';
 import { isMnuBizWorkspaceSlug, renderMnuBizPublicPage, mnubizPublicCss } from './mnubiz-public-page.js';
 import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheon-page.js';
 import { isMnuBizMembersPath, isMnuBizMembersAsset, renderMnuBizMembersPage, isMnuBizNetworkAlias, mnubizNetworkRedirect } from './mnubiz-members-page.js';
@@ -765,6 +766,9 @@ export default{
         return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-workspace-alias':`${requested}->${resolved.canonicalSlug}`}});
       }
       if(resolved.status==='paused')return withHeaders(env,new Response('<!doctype html><html lang="ko"><meta charset="utf-8"><title>사용자 사이트 일시중지 · EKODI</title><body><main><h1>사용자 사이트가 일시중지되었습니다.</h1><p>운영공간 관리자 설정에서 다시 활성화할 수 있습니다.</p></main></body></html>',{status:404,headers:{'content-type':'text/html; charset=utf-8'}}),'space-paused');
+      if(requested==='mokdaehumun'&&!workspaceRoute?.service){
+        return withHeaders(env,renderMokdaeHumunPublicPage(request),'space-organization');
+      }
       if(requested==='bnslove'&&!workspaceRoute?.service){
         return withHeaders(env,renderBnslovePublicPage(),'space-organization');
       }
