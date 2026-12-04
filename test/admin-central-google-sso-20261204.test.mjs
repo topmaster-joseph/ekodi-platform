@@ -124,8 +124,9 @@ test('관리자 로그인 화면은 중앙 Google 세션에 「이 계정으로 
   assert.match(surface, /if\(!await offerCentralGoogleContinue\(\)\)\{await prepare\(\);await showEkodiAlternative\(\);\}/);
   assert.match(surface, /params\.get\('switch'\)==='1'/, '다른 계정으로 로그인 경로 유지');
   const handoff = read('admin-central-handoff.js');
-  assert.match(handoff, /if\(!value\)\{if\(autoCentralSso\(\)\)return;return showLogin\(\)\}/);
-  assert.match(handoff, /safeSession\.get\('ekodi-admin-auto-sso-v1'\)==='1'\)return false/, '탭당 한 번만 자동 이어받기(무한 이동 방지)');
+  // 새 탭에 관리자 토큰이 없으면 기억된 관리자로 인증 화면을 한 번 거쳐 자동으로 이어간다.
+  assert.match(handoff, /if\(!value\)return autoSso\(\)\|\|showLogin\(\);/);
+  assert.match(handoff, /const k='ekodi-admin-auto-sso-v1';if\(!r\|\|safeSession\.get\(k\)\)return!1;safeSession\.set\(k,'1'\)/, '탭당 한 번만 자동 이어받기(무한 이동 방지)');
   assert.match(handoff, /localStorage\.removeItem\('ekodi-admin-continue-v1'\)\}catch\{\}showLogin\('로그아웃 완료'\)/, '로그아웃하면 자동 이어받기 중단');
 });
 
