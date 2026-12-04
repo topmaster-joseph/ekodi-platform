@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {plan,newKey,NAMES,APPROVAL} from '../scripts/provision-guro-petition-keys.mjs';
+test('keys are created once and never rotated', () => {
+  assert.equal(plan([]), 'create');
+  assert.equal(plan(['OTHER']), 'create');
+  assert.equal(plan([...NAMES, 'OTHER']), 'keep');
+  assert.throws(() => plan(['GURO_PETITION_KEY']), /PARTIAL/);
+});
+test('generated keys match the runtime 32-byte base64 contract', () => {
+  const k = newKey();
+  assert.match(k, /^[A-Za-z0-9+/]{43}=$/);
+  assert.equal(Buffer.from(k, 'base64').length, 32);
+  assert.notEqual(newKey(), k);
+});
+test('workflow is owner-gated and never prints key material', () => {
+  const wf = readFileSync('.github/workflows/provision-guro-petition-keys.yml', 'utf8');
+  assert.match(wf, /workflow_dispatch/);
+  assert.match(wf, new RegExp(APPROVAL));
+  assert.match(wf, /release-receipt/);
+  const src = readFileSync('scripts/provision-guro-petition-keys.mjs', 'utf8');
+  assert.doesNotMatch(src, /console\.log\([^)]*(?:\ba\b|\bb\b|newKey)/);
+});

@@ -1,4 +1,4 @@
-export const ROSTER_PRINT_STYLE="@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:13px system-ui,sans-serif;color:#19231f;max-width:850px;margin:24px auto;padding:0 12px}h1{font-size:21px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #aaa;padding:5px;overflow-wrap:anywhere}th:first-child{width:7%}th:nth-child(2){width:14%}th:nth-child(3){width:37%}th:nth-child(4){width:18%}svg{display:block;width:100%;height:27px}tr{break-inside:avoid}section+section{break-before:page}.foot{font-size:11px;color:#444}@media print{body{margin:0;padding:0}}";
+export const ROSTER_PRINT_STYLE="@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:13px system-ui,sans-serif;color:#19231f;max-width:850px;margin:24px auto;padding:0 12px}h1{font-size:21px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #aaa;padding:5px;overflow-wrap:anywhere}th:first-child{width:6%}th:nth-child(2){width:12%}th:nth-child(3){width:31%}th:nth-child(4){width:14%}th:nth-child(5){width:15%}svg{display:block;width:100%;height:27px}tr{break-inside:avoid}section+section{break-before:page}.foot{font-size:11px;color:#444}@media print{body{margin:0;padding:0}}";
 // Private, printable roster. The host must bind trusted workspace policy, authorization,
 // a scoped private store and a durable audit sink. This module does not publish a route.
 import {normalizeResidentPetition} from './resident-petition-intake.js';
@@ -12,8 +12,8 @@ const signature=strokes=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1
 function render(rows,policy){
  const pages=[];
  for(let i=0;i<Math.max(rows.length,1);i+=20){
-  const body=rows.slice(i,i+20).map((r,j)=>'<tr><td>'+(i+j+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.address)+'</td><td>'+esc(r.birthDate)+'</td><td>'+signature(r.signature)+'</td></tr>').join('');
-  pages.push('<section><h1>'+esc(policy.title)+'</h1><p>제출처: '+esc(policy.recipient)+' · 비공개 제출용 연명부</p><p>문서 버전: '+esc(policy.version)+' · 전체 '+rows.length+'명</p><table><thead><tr><th>번호</th><th>성명</th><th>주소</th><th>생년월일</th><th>서명</th></tr></thead><tbody>'+(body||'<tr><td colspan="5">출력 가능한 연명이 없습니다.</td></tr>')+'</tbody></table><p class="foot">개인정보 포함 · 목적 외 이용 및 공개 금지 · '+(pages.length+1)+' / '+Math.max(1,Math.ceil(rows.length/20))+'</p></section>');
+  const body=rows.slice(i,i+20).map((r,j)=>'<tr><td>'+(i+j+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.address)+'</td><td>'+esc(r.birthDate)+'</td><td>'+esc(r.phone||'')+'</td><td>'+signature(r.signature)+'</td></tr>').join('');
+  pages.push('<section><h1>'+esc(policy.title)+'</h1><p>제출처: '+esc(policy.recipient)+' · 비공개 제출용 연명부</p><p>문서 버전: '+esc(policy.version)+' · 전체 '+rows.length+'명</p><table><thead><tr><th>번호</th><th>성명</th><th>주소</th><th>생년월일</th><th>연락처</th><th>서명</th></tr></thead><tbody>'+(body||'<tr><td colspan="6">출력 가능한 연명이 없습니다.</td></tr>')+'</tbody></table><p class="foot">개인정보 포함 · 목적 외 이용 및 공개 금지 · '+(pages.length+1)+' / '+Math.max(1,Math.ceil(rows.length/20))+'</p></section>');
  }
  return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>비공개 연명부</title><style>'+ROSTER_PRINT_STYLE+'</style></head><body>'+pages.join('')+'</body></html>';
 }
