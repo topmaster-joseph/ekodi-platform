@@ -202,7 +202,7 @@ async function api(p){const r=await fetch(p,{headers:{accept:'application/json'}
 async function signal(id){const k=id+'|'+scope;if(S.has(k))return S.get(k);const p=api('/trend/api/signal?'+new URLSearchParams({topic:id,scope:scope==='korea'?'korea':'world'})).then(j=>j.signal).catch(e=>({error:e.message}));S.set(k,p);return p}
 const vel=s=>s&&s.interpretation?(s.interpretation.dimensions.find(d=>d.id==='velocity')||{}).basis:null;
 function row(t,s,i,mode){const it=s&&s.interpretation;const v=vel(s);const ch=v&&v.change28dVsPrev28d!=null?Math.round(v.change28dVsPrev28d*100):null;
- const score=s&&s.error?'<span class="tr-meta">'+L('조회 실패','unavailable')+'</span>':it&&it.eti!=null?it.eti.toFixed(1)+'<small>ETI</small>':'<span class="tr-meta">'+L('데이터 부족','insufficient')+'</span>';
+ const score=!s?'<span class="tr-meta">…</span>':s.error?'<span class="tr-meta">'+L('조회 실패','unavailable')+'</span>':it&&it.eti!=null?it.eti.toFixed(1)+'<small>ETI</small>':'<span class="tr-meta">'+L('데이터 부족','insufficient')+'</span>';
  return '<li><span class="tr-n">'+String(i+1).padStart(2,'0')+'</span><div><button type="button" class="tr-name" data-topic="'+t.id+'">'+esc(tName(t))+'</button><div class="tr-meta">'+(it?esc(lcName(it.lifecycle))+' · ':'')+(ch!=null?'<span class="'+(ch>=0?'tr-up':'tr-down')+'">'+(ch>=0?'▲ +':'▼ ')+ch+'%</span> '+L('(28일)','(28d)'):'')+'</div></div><div class="tr-score">'+score+'</div></li>'}
 function bindRows(root){root.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>openTopic(b.dataset.topic))}
 async function rankView(ids,sortFn,filterFn,note){const P=$('trPanel');const topics=ids.map(id=>C.watchlist.find(t=>t.id===id));
