@@ -13,7 +13,7 @@ const CONFIG_URL='https://ekodi.kr/shell/user-footer.json';
 const SITE_CHROME_URL='https://ekodi.kr/workspace-api/v1/site-chrome/public';
 // Education and the independent BBQ storefront do not have customer-tenant chrome
 // configuration. Preserve the site-owned native footer without a doomed 404 lookup.
-const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg']);
+const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg','ai','modu-ai','cabinet','pillars']);
 const USER_SURFACES=new Set(['public','workspace']);
 const SERVICE_OWNED_FOOTER_SERVICES=new Set();
 const SITE_COPYRIGHT_ATTR='data-ekodi-copyright-credit';
