@@ -8,13 +8,14 @@
       if(!buttons.length||buttons.length!==panels.length)return;
       const groupName=group.dataset.missionTabs;
       const values=new Set(buttons.map(item=>item.dataset.missionTab));
+      const defaultTab=values.has(group.dataset.missionTabDefault)?group.dataset.missionTabDefault:'saturday';
       const activeFromUrl=()=>{
         const hash=decodeURIComponent(location.hash.slice(1));
         if(groupName==='home'&&hash==='mission-updates')return 'notices';
-        return values.has(hash)?hash:'saturday';
+        return values.has(hash)?hash:defaultTab;
       };
       const show=(value)=>{
-        const selected=values.has(value)?value:'saturday';
+        const selected=values.has(value)?value:defaultTab;
         for(const button of buttons){
           const isActive=button.dataset.missionTab===selected;
           button.setAttribute('aria-selected',String(isActive));
