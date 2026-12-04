@@ -15,6 +15,16 @@ DATA_MODE = "production"
 SUPABASE_URL = "https://renzehysxirjilvdxacv.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_"
 AUTH_URL = "https://ekodi.kr/auth/?site=space"
+# Guro resident petition — owner-approved activation 2026-12-04 (task guro-petition-activate-20261204).
+# Personal data lives only in the dedicated private D1 below, encrypted with secrets GURO_PETITION_KEY/GURO_PETITION_RATE_KEY.
+GURO_PETITION_ENABLED = "true"
+GURO_PETITION_RETENTION_ENABLED = "true"
+GURO_PETITION_POLICY = '{"enabled":true,"publicationApproved":true,"privacyApproved":true,"retentionApproved":true,"requireBirthDate":true,"requirePhone":true,"publicSignerList":true,"tenantSlug":"guro","workspaceId":"e141c40e-e8fe-49cc-9ac0-95919d65def5","petitionId":"guro-odor-petition-2026","version":"2026-12-04.1","privacyVersion":"2026-12-04.1","title":"구로마을 악취 피해 해결 및 주민 공동 탄원서 연명부","controller":"구로마을 행복한농부 악취 대책위원회","purpose":"구로마을 악취 피해 해결을 위한 주민 공동 탄원서 작성 및 제출","recipient":"무안경찰서장","withdrawalContact":"구로마을 대책위원회 김종수 (ghappy365@naver.com)","retentionDays":180,"auditRetentionDays":365}'
+
+[[d1_databases]]
+binding = "GURO_PETITION_DB"
+database_name = "ekodi-guro-petition-private"
+database_id = "4a3dff22-39b7-4e9f-8c08-c95e8ec5162a"
 
 [[services]]
 binding = "STORAGE"

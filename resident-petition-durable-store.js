@@ -4,7 +4,7 @@ const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const scopeArgs=s=>[s.workspaceId,s.petitionId];
-const payload=r=>({name:r.name,address:r.address,birthDate:r.birthDate,signature:r.signature,submissionId:r.submissionId,petitionVersion:r.petitionVersion,privacyVersion:r.privacyVersion,petitionConsent:r.petitionConsent,privacyConsent:r.privacyConsent});
+const payload=r=>({name:r.name,address:r.address,birthDate:r.birthDate,...(r.phone?{phone:r.phone}:{}),signature:r.signature,submissionId:r.submissionId,petitionVersion:r.petitionVersion,privacyVersion:r.privacyVersion,petitionConsent:r.petitionConsent,privacyConsent:r.privacyConsent});
 const aad=(s,id)=>enc.encode(JSON.stringify(['resident-petition-v1',s.workspaceId,s.petitionId,id]));
 const checkKey=k=>k?.type==='secret'&&k.algorithm?.name==='AES-GCM'&&k.algorithm?.length===256&&k.usages?.includes('encrypt')&&k.usages?.includes('decrypt');
 export function createResidentPetitionDurableStore({db,key,now=()=>new Date()}={}){

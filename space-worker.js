@@ -24,6 +24,7 @@ import { routeGuroPetitionStaging } from './guro-petition-staging.js';
 import { routeGuroPetitionProduction } from './guro-petition-production-runtime.js';
 import { runGuroPetitionRetention } from './guro-petition-retention.js';
 
+const GURO_CARTOON=/^\/guro\/cartoon\/(0\d|1[0-3])\.webp$/;
 const EKODIMISSION_PREFIX='/ekodimission';
 const EKODIMISSION_PUBLIC_ROUTE='ekodimission-public';
 const MISSION_EVENT_RECORD_KEY='260926-chuseok-open-table';
@@ -618,6 +619,11 @@ async function appShell(request,env,route='space-home',profile=DEFAULT_PAGE_PROF
 export default{
   async fetch(request,env){
     const url=new URL(request.url);
+    // Public cartoon cuts for the Guro petition overview (owner-approved material, no personal data).
+    if(GURO_CARTOON.test(url.pathname)&&['GET','HEAD'].includes(request.method)){
+      const asset=await env.ASSETS.fetch(new Request(new URL(url.pathname,url.origin),{method:request.method}));
+      if(asset.ok)return new Response(request.method==='HEAD'?null:asset.body,{status:200,headers:{'content-type':'image/webp','cache-control':'public, max-age=86400','x-content-type-options':'nosniff','x-ekodi-route':'guro-petition-runtime'}});
+    }
     const guroStaging=await routeGuroPetitionStaging(request,env);
     if(guroStaging)return guroStaging;
     const guroProduction=await routeGuroPetitionProduction(request,env);
