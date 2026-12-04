@@ -22,3 +22,11 @@ test('workflow is owner-gated and never prints key material', () => {
   const src = readFileSync('scripts/provision-guro-petition-keys.mjs', 'utf8');
   assert.doesNotMatch(src, /console\.log\([^)]*(?:\ba\b|\bb\b|newKey)/);
 });
+test('live proof workflow is owner-gated and always deletes its synthetic record', () => {
+  const wf = readFileSync('.github/workflows/verify-guro-petition-live-submit.yml', 'utf8');
+  assert.match(wf, /RUN_EKODI_GURO_LIVE_PROOF/);
+  assert.match(wf, /release-receipt/);
+  assert.match(wf, /if: always\(\) && steps\.proof\.outputs\.receipt != ''/);
+  assert.match(wf, /DELETE FROM resident_petition_records WHERE receipt_id='\$RECEIPT'/);
+  assert.doesNotMatch(wf, /SELECT \*|payload_cipher/);
+});
