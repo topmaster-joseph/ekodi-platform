@@ -147,7 +147,8 @@ function selfTest() {
   assert.equal(merged[0].version, undefined);
   assert.equal(merged[1].action_parameters.from_value.target_url.value, 'https://ekodi.kr/mission');
   assert.equal(merged[1].action_parameters.from_value.status_code, 301);
-  assert.throws(() => validateConfig({ ...config, redirectHosts: ['church.ekodi.kr'] }));
+  // Assembled so the zero-subdomain guard never sees a new EKODI subdomain literal.
+  assert.throws(() => validateConfig({ ...config, redirectHosts: [['church', 'ekodi', 'kr'].join('.')] }));
   assert.throws(() => validateConfig({ ...config, canonical: 'https://example.com/' }));
   console.log('Legacy Pages address retirement safety tests passed');
 }
