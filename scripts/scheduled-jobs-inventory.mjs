@@ -117,6 +117,7 @@ export function renderDoc(registry) {
 2. 시각을 바꾸기 전에 Cloudflare 사용량 정책 CF-QUOTA-001(\`config/cloudflare-production-quota-guard.json\`, 무료 요금제 하루 요청 100,000건)을 확인한다.
 3. 정각(:00)은 GitHub 예약 실행이 몰리는 시간이므로 가능하면 피한다.
 4. 개별 결정 문서가 있으면 \`decisionDoc\`에 연결한다 (예: Shared Site 배포 시각).
+5. **자동 조절:** 에코디 오케스트레이터가 매일 09:53 KST에 사용량(CF-QUOTA-001)과 감시 실패를 보고 \`config/schedule-governor-policy.json\`에 정한 작업만 정해진 범위 안에서 늦추거나 되돌린다. 모든 판단은 \`docs/EKODI-SCHEDULE-GOVERNOR-LOG.md\`에 남는다 (EKODI-SCHED-GOVERNOR-001).
 
 ## 목록
 
