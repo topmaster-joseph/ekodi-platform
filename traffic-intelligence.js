@@ -73,7 +73,7 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   'ekodibiz/trade':'trade', 'ekodibiz/marketing-ai':'marketing',
   'ekodibiz/mall':'mall',
   // 2026-12-04: root-level EKODI public pages (국무회의 이력, 모두의 AI 대응 현황).
-  cabinet:'cabinet', 'modu-ai':'modu-ai'
+  cabinet:'cabinet', 'modu-ai':'modu-ai', stats:'stats'
 });
 const KNOWN_SITE_IDS = new Set(Object.values(ROOT_PATH_SITE_IDS));
 
