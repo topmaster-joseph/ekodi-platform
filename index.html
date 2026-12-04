@@ -230,10 +230,12 @@ main{padding:46px 0 72px}
 @media(max-width:640px){
   body{padding-top:calc(var(--ekodi-home-header-height) + env(safe-area-inset-top,0px))}
   .shell{width:min(100% - 24px,520px)}
-  .site-header{position:fixed;top:0;left:0;right:0;width:100%;height:calc(var(--ekodi-home-header-height) + env(safe-area-inset-top,0px));min-height:0;z-index:2147482000;padding:calc(10px + env(safe-area-inset-top,0px)) 0 8px;align-items:flex-start}
-  .navbar{display:block;width:calc(100% - 24px);margin-inline:auto}
+  :root{--ekodi-home-header-height:64px}
+  .site-header{position:fixed;top:0;left:0;right:0;width:100%;height:calc(var(--ekodi-home-header-height) + env(safe-area-inset-top,0px));min-height:0;z-index:2147482000;padding:env(safe-area-inset-top,0px) 0 0;align-items:center}
+  .navbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;width:calc(100% - 28px);margin-inline:auto}
+  .brand{min-width:0}.brand-copy{overflow:hidden}.brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .brand strong{font-size:21px}.brand small{font-size:9px}
-  .nav{margin-top:9px;max-width:none;justify-content:flex-start;gap:8px 13px;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding-bottom:2px}
+  .nav{margin:0;max-width:none;justify-content:flex-end;gap:8px;flex-wrap:nowrap;overflow:visible}.nav>a:not(.login){display:none}
   .nav::-webkit-scrollbar{display:none}.nav a{font-size:12px;white-space:nowrap;flex:0 0 auto}
   .login{padding:8px 11px}.login svg{width:14px;height:14px}main{padding:26px 0 48px}.hero{min-height:0;padding:18px 0 30px}
   .eyebrow{font-size:10px;letter-spacing:.2em}.hero h1{font-size:clamp(42px,13vw,58px)}.hero h1 span{font-size:clamp(19px,6vw,27px)}
