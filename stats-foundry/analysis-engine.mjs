@@ -188,6 +188,12 @@ export function analyze(request){
     case 'anova':{need(2);const g=column(table,cols[0]),v=num(table,cols[1]);const levels=[...new Set(g.filter(x=>!MISSING.has(String(x).toLowerCase())))].sort();if(levels.length<2||levels.length>30)throw new Error('group_levels_out_of_range');result={groups:levels,...anovaOneWay(levels.map(l=>v.filter((_,i)=>g[i]===l)))};break}
     case 'regression':need(2);result=olsRegression(num(table,cols[0]),cols.slice(1).map(c=>num(table,c)),cols.slice(1));break;
     case 'alpha':need(2);result=cronbachAlpha(cols.map(c=>num(table,c)));break;
+    case 'mediation':need(3);result=mediation(num(table,cols[0]),num(table,cols[1]),num(table,cols[2]),{iterations:options.iterations,seed:options.seed});break;
+    case 'moderation':need(3);result=moderation(num(table,cols[0]),num(table,cols[1]),num(table,cols[2]));break;
+    case 'factor':need(3);result=factorAnalysis(cols.map(c=>num(table,c)),cols,{factors:Number.isInteger(options.factors)?options.factors:null});break;
+    case 'validity':{const spec=options.constructs&&typeof options.constructs==='object'?options.constructs:null;if(!spec)throw new Error('constructs_required');const cs={};for(const [k,v] of Object.entries(spec).slice(0,12)){if(!Array.isArray(v))throw new Error('invalid_constructs');for(const c of v)if(!table.columns.includes(String(c)))throw new Error('unknown_column:'+String(c).slice(0,60));cs[String(k).slice(0,40)]=v.map(c=>num(table,String(c)))}result=constructValidity(cs);break}
+    case 'bootstrap':{need(1);const v=num(table,cols[0]).filter(Number.isFinite);if(v.length<5)throw new Error('need_5_values');const ci=bootstrapCi(s=>mean(s),v,{iterations:options.iterations,seed:options.seed});result={test:'bootstrap_mean',n:v.length,mean:mean(v),...ci};break}
+    case 'forecast':need(2);result=trendForecast(num(table,cols[0]),num(table,cols[1]),{horizon:options.horizon});break;
     default:throw new Error('unsupported_method');
   }
   return {engine:ENGINE_VERSION,method,rowsRead:table.rows.length,columnsAvailable:table.columns,result,interpretation:null,note:'계산 엔진 결과입니다. AI 해석은 계산값을 바꾸지 않습니다.'};
@@ -198,4 +204,104 @@ export function runStatisticsSample(payload={}){
   const csv=String(payload?.csv||'group,score,hours\nA,72,3\nA,75,4\nA,70,2\nB,81,6\nB,79,5\nB,85,7');
   const checks=['describe','ttest','correlation'].map(method=>{const cols=method==='describe'?['score']:method==='ttest'?['group','score']:['hours','score'];const out=analyze({csv,method,columns:cols});return {method,ok:!!out.result}});
   return {ok:checks.every(c=>c.ok),engine:ENGINE_VERSION,checks,externalNetwork:false,persisted:false};
+}
+
+// ---------- phase 2 (2026-12-05): academic extensions ----------
+// Seeded PRNG so bootstrap results are reproducible (same seed → same CI).
+export function mulberry32(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function percentile(sorted,p){return quantile(sorted,p)}
+export function tQuantile(p,df){ // two-sided critical value: P(|T|>q)=1-p
+  let lo=0,hi=1000;for(let i=0;i<200;i++){const mid=(lo+hi)/2;if(tTwoSidedP(mid,df)>1-p)lo=mid;else hi=mid}return (lo+hi)/2;
+}
+function completeRows(cols){const n=Math.min(...cols.map(c=>c.length)),out=[];for(let i=0;i<n;i++){const r=cols.map(c=>c[i]);if(r.every(Number.isFinite))out.push(r)}return out}
+const coef=(fit,name)=>fit.coefficients.find(c=>c.name===name);
+
+export function bootstrapCi(statFn,rows,{iterations=1000,seed=20261205,level=0.95}={}){
+  const B=Math.max(200,Math.min(5000,Math.floor(iterations))),rnd=mulberry32(seed),est=[];
+  for(let b=0;b<B;b++){const s=Array.from({length:rows.length},()=>rows[Math.floor(rnd()*rows.length)]);try{const v=statFn(s);if(Number.isFinite(v))est.push(v)}catch{}}
+  est.sort((a,b)=>a-b);const alpha=(1-level)/2;
+  return {iterations:B,valid:est.length,seed,level,lower:percentile(est,alpha),upper:percentile(est,1-alpha),se:Math.sqrt(variance(est))};
+}
+export function mediation(x,m,y,options={}){
+  const rows=completeRows([x,m,y]);if(rows.length<10)throw new Error('need_10_complete_cases');
+  const col=i=>rows.map(r=>r[i]);
+  const a=coef(olsRegression(col(1),[col(0)],['X']),'X'),full=olsRegression(col(2),[col(0),col(1)],['X','M']),b=coef(full,'M'),cp=coef(full,'X'),c=coef(olsRegression(col(2),[col(0)],['X']),'X');
+  const indirect=a.estimate*b.estimate,sobelSe=Math.sqrt(b.estimate**2*a.se**2+a.estimate**2*b.se**2),z=indirect/sobelSe;
+  const boot=bootstrapCi(s=>{const X=s.map(r=>r[0]),M=s.map(r=>r[1]),Y=s.map(r=>r[2]);return coef(olsRegression(M,[X],['X']),'X').estimate*coef(olsRegression(Y,[X,M],['X','M']),'M').estimate},rows,options);
+  return {test:'mediation',n:rows.length,a:a.estimate,aP:a.p,b:b.estimate,bP:b.p,direct:cp.estimate,directP:cp.p,total:c.estimate,totalP:c.p,indirect,sobelZ:z,sobelP:2*(1-normCdf(Math.abs(z))),bootstrap:boot,indirectSignificant:boot.lower>0||boot.upper<0};
+}
+export function normCdf(z){return z<0?0.5*(1-regGammaP(0.5,z*z/2)):0.5*(1+regGammaP(0.5,z*z/2))}
+export function moderation(y,x,w){
+  const rows=completeRows([y,x,w]);if(rows.length<10)throw new Error('need_10_complete_cases');
+  const mx=mean(rows.map(r=>r[1])),mw=mean(rows.map(r=>r[2])),sw=Math.sqrt(variance(rows.map(r=>r[2])));
+  const X=rows.map(r=>r[1]-mx),W=rows.map(r=>r[2]-mw),XW=X.map((v,i)=>v*W[i]),Y=rows.map(r=>r[0]);
+  const fit=olsRegression(Y,[X,W,XW],['X','W','XxW']),bx=coef(fit,'X').estimate,bi=coef(fit,'XxW').estimate;
+  const base=olsRegression(Y,[X,W],['X','W']);
+  return {test:'moderation',n:rows.length,centered:true,coefficients:fit.coefficients,r2:fit.r2,deltaR2:fit.r2-base.r2,interaction:bi,interactionP:coef(fit,'XxW').p,simpleSlopes:{lowW:bx-bi*sw,meanW:bx,highW:bx+bi*sw}};
+}
+export function correlationMatrix(cols){
+  const rows=completeRows(cols),k=cols.length,n=rows.length;if(n<3)throw new Error('need_3_complete_cases');
+  const m=Array.from({length:k},(_,j)=>mean(rows.map(r=>r[j]))),s=Array.from({length:k},(_,j)=>Math.sqrt(variance(rows.map(r=>r[j]))));
+  if(s.some(v=>!(v>0)))throw new Error('zero_variance');
+  return {n,matrix:Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>rows.reduce((acc,r)=>acc+(r[i]-m[i])*(r[j]-m[j]),0)/((n-1)*s[i]*s[j])))};
+}
+export function jacobiEigen(A){
+  const n=A.length,a=A.map(r=>[...r]),V=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
+  for(let sweep=0;sweep<100;sweep++){
+    let off=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)off+=a[i][j]**2;if(off<1e-22)break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){if(Math.abs(a[p][q])<1e-300)continue;
+      const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+      for(let k=0;k<n;k++){const akp=a[k][p],akq=a[k][q];a[k][p]=c*akp-s*akq;a[k][q]=s*akp+c*akq}
+      for(let k=0;k<n;k++){const apk=a[p][k],aqk=a[q][k];a[p][k]=c*apk-s*aqk;a[q][k]=s*apk+c*aqk}
+      for(let k=0;k<n;k++){const vkp=V[k][p],vkq=V[k][q];V[k][p]=c*vkp-s*vkq;V[k][q]=s*vkp+c*vkq}}
+  }
+  const order=a.map((r,i)=>[r[i],i]).sort((x,y)=>y[0]-x[0]);
+  return {values:order.map(o=>o[0]),vectors:order.map(([,i])=>{const v=V.map(r=>r[i]);const sgn=v.reduce((s,x)=>Math.abs(x)>Math.abs(s)?x:s,0)<0?-1:1;return v.map(x=>x*sgn)})};
+}
+function varimax(L,{maxIter=500,tol=1e-8}={}){
+  const p=L.length,k=L[0].length;if(k<2)return L.map(r=>[...r]);
+  const h=L.map(r=>Math.sqrt(r.reduce((s,v)=>s+v*v,0))||1),A=L.map((r,i)=>r.map(v=>v/h[i]));
+  for(let it=0;it<maxIter;it++){let moved=0;
+    for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
+      let u=0,v=0,num=0,den=0;for(let r=0;r<p;r++){const x=A[r][i],y=A[r][j],uu=x*x-y*y,vv=2*x*y;u+=uu;v+=vv;num+=2*uu*vv;den+=uu*uu-vv*vv}
+      const phi=0.25*Math.atan2(num-2*u*v/p,den-(u*u-v*v)/p);if(Math.abs(phi)<tol)continue;moved++;
+      const c=Math.cos(phi),s=Math.sin(phi);for(let r=0;r<p;r++){const x=A[r][i],y=A[r][j];A[r][i]=c*x+s*y;A[r][j]=-s*x+c*y}}
+    if(!moved)break}
+  return A.map((r,i)=>r.map(v=>v*h[i]));
+}
+export function factorAnalysis(cols,names=cols.map((_,i)=>'v'+(i+1)),{factors=null,rotate=true}={}){
+  if(cols.length<3)throw new Error('need_3_items');
+  const {n,matrix}=correlationMatrix(cols),eig=jacobiEigen(matrix);
+  const k=Math.max(1,Math.min(cols.length-1,factors||eig.values.filter(v=>v>1).length||1));
+  let L=names.map((_,i)=>Array.from({length:k},(_,f)=>eig.vectors[f][i]*Math.sqrt(Math.max(eig.values[f],0))));
+  if(rotate&&k>1)L=varimax(L);
+  const p=cols.length,inv=invert(matrix);let r2=0,q2=0;
+  for(let i=0;i<p;i++)for(let j=0;j<p;j++)if(i!==j){r2+=matrix[i][j]**2;const pc=-inv[i][j]/Math.sqrt(inv[i][i]*inv[j][j]);q2+=pc*pc}
+  return {test:'factor_analysis',extraction:'principal_components',rotation:rotate&&k>1?'varimax':'none',n,eigenvalues:eig.values,factors:k,varianceExplained:eig.values.slice(0,k).map(v=>v/p*100),kmo:r2/(r2+q2),
+    loadings:names.map((name,i)=>({item:name,loadings:L[i],communality:L[i].reduce((s,v)=>s+v*v,0)}))};
+}
+// constructs: {A:[colA1,colA2,...],B:[...]}. Loadings = first principal component per construct (reference values, not PLS outer loadings).
+export function constructValidity(constructs){
+  const names=Object.keys(constructs);if(names.length<1)throw new Error('need_constructs');
+  const all=[];names.forEach(nm=>constructs[nm].forEach(c=>all.push(c)));
+  const {matrix}=correlationMatrix(all);let offset=0;const idx={};
+  for(const nm of names){idx[nm]=constructs[nm].map((_,i)=>offset+i);offset+=constructs[nm].length}
+  const per=names.map(nm=>{
+    const items=constructs[nm];if(items.length<2)throw new Error('need_2_items_per_construct:'+nm);
+    const sub=idx[nm].map(i=>idx[nm].map(j=>matrix[i][j])),e=jacobiEigen(sub),lam=e.vectors[0].map(v=>Math.abs(v)*Math.sqrt(e.values[0]));
+    const sl=lam.reduce((s,v)=>s+v,0),err=lam.reduce((s,v)=>s+(1-v*v),0);
+    return {construct:nm,items:items.length,alpha:cronbachAlpha(items).alpha,loadings:lam,cr:sl*sl/(sl*sl+err),ave:lam.reduce((s,v)=>s+v*v,0)/lam.length};
+  });
+  const avg=(I,J,same)=>{let s=0,c=0;for(const i of I)for(const j of J){if(same&&j<=i)continue;s+=Math.abs(matrix[i][j]);c++}return s/c};
+  const htmt=[];for(let a=0;a<names.length;a++)for(let b=a+1;b<names.length;b++){const A=idx[names[a]],B=idx[names[b]];htmt.push({pair:[names[a],names[b]],htmt:avg(A,B,false)/Math.sqrt(avg(A,A,true)*avg(B,B,true))})}
+  return {test:'construct_validity',loadingMethod:'first_principal_component',constructs:per,htmt,criteria:{cr:'≥0.70',ave:'≥0.50',htmt:'<0.85 (보수) / <0.90'}};
+}
+export function trendForecast(years,values,{horizon=5,level=0.95}={}){
+  const rows=completeRows([years,values]);if(rows.length<4)throw new Error('need_4_points');
+  const t=rows.map(r=>r[0]),y=rows.map(r=>r[1]),fit=olsRegression(y,[t],['year']),b0=fit.coefficients[0].estimate,b1=fit.coefficients[1].estimate;
+  const n=rows.length,mt=mean(t),sxx=t.reduce((s,v)=>s+(v-mt)**2,0),sse=y.reduce((s,v,i)=>s+(v-(b0+b1*t[i]))**2,0),s=Math.sqrt(sse/(n-2)),q=tQuantile(level,n-2);
+  const H=Math.max(1,Math.min(20,Math.floor(horizon))),last=Math.max(...t);
+  return {test:'linear_trend_forecast',n,slope:b1,slopeP:fit.coefficients[1].p,r2:fit.r2,level,
+    forecast:Array.from({length:H},(_,i)=>{const yr=last+i+1,yh=b0+b1*yr,half=q*s*Math.sqrt(1+1/n+(yr-mt)**2/sxx);return {year:yr,value:yh,lower:yh-half,upper:yh+half}}),
+    caution:'과거 직선 추세를 연장한 참고값이며 공식 전망이 아닙니다.'};
 }

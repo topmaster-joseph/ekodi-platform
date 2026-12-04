@@ -111,6 +111,8 @@ on:
       - 'stats-foundry/**'
       - 'test/stats-route.test.mjs'
       - 'test/stats-analysis-engine.test.mjs'
+      - 'test/stats-academic-engine.test.mjs'
+      - 'test/fixtures/stats-academic-reference.json'
       - 'test/stats-foundry-public-statistics.test.mjs'
       - 'content-protection-policy.js'
       - 'ekodibiz-agency-route.js'
@@ -714,7 +716,7 @@ jobs:
           node --test test/hub-apex-routing.test.mjs
           node --test test/cabinet-council-route.test.mjs
           node --test test/modu-ai-status-route.test.mjs
-          node --test test/stats-route.test.mjs test/stats-analysis-engine.test.mjs test/stats-foundry-public-statistics.test.mjs
+          node --test test/stats-route.test.mjs test/stats-analysis-engine.test.mjs test/stats-academic-engine.test.mjs test/stats-foundry-public-statistics.test.mjs
           node --test test/admin-subdomain-redirect-runtime.test.mjs
           node --test test/tapo-admin-asset-boundary.test.mjs test/admin-true-lazy.test.mjs test/mall-production-verifier-contract.test.mjs
           node --test test/admin-assist-dock.test.mjs test/admin-deploy-report.test.mjs test/openai-workspace-release-contract.test.mjs test/shared-site-admin-probe.test.mjs
