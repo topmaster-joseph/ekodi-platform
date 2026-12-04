@@ -169,6 +169,15 @@
       "actionTier": "observe",
       "implementation": "ekodi-physical-ai-simulation:simulatePhysicalAiTrial",
       "description": "가상 로봇 이동·장애물·정지·작업공간 격리를 외부 장비 제어 없이 시험한다. 실제 장치 사용이나 서비스 등록을 허가하지 않는다."
+    },
+    {
+      "id": "data.statistics-engine",
+      "family": "data",
+      "name": "에코디통계 결정론적 분석 엔진",
+      "state": "sandboxed",
+      "kind": "pure_module",
+      "implementation": "stats-foundry/analysis-engine:runStatisticsSample",
+      "description": "기술통계·빈도·상관·t검정·카이제곱·분산분석·회귀·Cronbach α를 외부 호출·저장 없이 계산한다. SciPy 기준값 대조 시험(3종)을 통과해야 하며 AI가 수치를 만들지 않는다. 서비스 등록을 허가하지 않는다."
     }
   ],
   "sampleRecipes": [
@@ -306,6 +315,22 @@
             "type": "emergency_stop"
           }
         ]
+      }
+    },
+    {
+      "id": "statistics-engine-synthetic",
+      "name": "에코디통계 분석 엔진 가상시험",
+      "purpose": "가상 CSV로 기술통계·t검정·상관 계산이 외부 전송·저장 없이 재현되는지 확인하는 샘플",
+      "modules": [
+        "data.statistics-engine",
+        "workflow.capability-composer"
+      ],
+      "capabilities": [
+        "core.analytics"
+      ],
+      "sampleInput": {
+        "synthetic": true,
+        "csv": "group,score,hours\nA,72,3\nA,75,4\nA,70,2\nB,81,6\nB,79,5\nB,85,7"
       }
     }
   ]
