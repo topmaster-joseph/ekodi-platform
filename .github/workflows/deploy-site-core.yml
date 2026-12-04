@@ -107,6 +107,8 @@ on:
       - 'test/cabinet-council-route.test.mjs'
       - 'modu-ai-status-route.js'
       - 'test/modu-ai-status-route.test.mjs'
+      - 'pillars-route.js'
+      - 'test/pillars-route.test.mjs'
       - 'stats-route.js'
       - 'stats-foundry/**'
       - 'test/stats-route.test.mjs'
@@ -714,6 +716,7 @@ jobs:
           node --test test/hub-apex-routing.test.mjs
           node --test test/cabinet-council-route.test.mjs
           node --test test/modu-ai-status-route.test.mjs
+          node --test test/pillars-route.test.mjs
           node --test test/stats-route.test.mjs test/stats-analysis-engine.test.mjs test/stats-foundry-public-statistics.test.mjs
           node --test test/admin-subdomain-redirect-runtime.test.mjs
           node --test test/tapo-admin-asset-boundary.test.mjs test/admin-true-lazy.test.mjs test/mall-production-verifier-contract.test.mjs
