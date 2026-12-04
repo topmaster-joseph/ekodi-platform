@@ -21,14 +21,14 @@ on:
       - 'sites/ekodi-lab/**'
       - 'scripts/guarded-pages-release.mjs'
       - 'scripts/validate-deployment-guardrails.mjs'
-      - 'test/lab-release-boundary.test.mjs'
+      - 'test/ekodilab-release-boundary.test.mjs'
   pull_request:
     paths:
       - '.github/workflows/deploy-ekodi-lab-homepage.yml'
       - 'deploy/manifests/ekodilab.pages.json'
       - 'sites/ekodi-lab/**'
       - 'scripts/validate-deployment-guardrails.mjs'
-      - 'test/lab-release-boundary.test.mjs'
+      - 'test/ekodilab-release-boundary.test.mjs'
 
 permissions:
   contents: read
@@ -49,7 +49,7 @@ jobs:
       - name: Validate Lab release boundary
         run: |
           set -euo pipefail
-          node --test test/lab-release-boundary.test.mjs
+          node --test test/ekodilab-release-boundary.test.mjs
           node scripts/validate-deployment-guardrails.mjs
           node -e "const m=require('./deploy/manifests/ekodilab.pages.json'); if(m.targets?.length!==1||m.targets[0].project!=='ekodilab') process.exit(1)"
 
