@@ -17,7 +17,8 @@
         "core.communication",
         "core.interpreter",
         "core.analytics",
-        "support.benefit-radar"
+        "support.benefit-radar",
+        "core.stats"
       ],
       "signals": [
         "시작",
