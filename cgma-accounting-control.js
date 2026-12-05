@@ -79,12 +79,14 @@ const safeSourceUrl = value => { try { const url = new URL(String(value || '').t
 // 새 연도 시작으로 만든 이월 줄(‘YYYY년 이월’)은 직전 연도 장부가 바뀌면 잔액을 따라간다.
 async function syncCarry(db, year) {
   const prior = String(Number(year) - 1);
-  const opening = await db.prepare(`SELECT id,amount FROM cgma_acc_entries WHERE year=? AND kind='이월' AND description=?`).bind(year, `${prior}년 이월`).first();
+  // 전년 장부가 없을 때 '새로 시작'으로 만든 '시작 잔액' 줄도, 전년 장부가 생기면 전년 이월로 따라가게 한다.
+  const opening = await db.prepare(`SELECT id,amount,description FROM cgma_acc_entries WHERE year=? AND kind='이월' AND description IN (?, '시작 잔액') ORDER BY CASE WHEN description=? THEN 0 ELSE 1 END LIMIT 1`).bind(year, `${prior}년 이월`, `${prior}년 이월`).first();
   if (!opening) return;
   const row = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS total FROM cgma_acc_entries WHERE year=?`).bind(prior).first();
   if (!Number(row?.n)) return;
   const total = Number(row.total) || 0;
-  if (total !== Number(opening.amount)) await db.prepare(`UPDATE cgma_acc_entries SET amount=?,version=version+1,updated_by='system:carry',updated_at=? WHERE id=?`).bind(total, new Date().toISOString(), opening.id).run();
+  const label = `${prior}년 이월`;
+  if (total !== Number(opening.amount) || opening.description !== label) await db.prepare(`UPDATE cgma_acc_entries SET amount=?,description=?,version=version+1,updated_by='system:carry',updated_at=? WHERE id=?`).bind(total, label, new Date().toISOString(), opening.id).run();
 }
 const kstYear = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 4);
 const validYear = value => /^20\d{2}$/.test(String(value || ''));

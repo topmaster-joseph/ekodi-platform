@@ -331,3 +331,15 @@ test('a year started blank (only a 0원 시작 잔액 row) still offers the one-
   h2.db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('real-opening','2026','2026-01-01',0,'이월','이월금','2025년 이월',1000,1,'t','t','t','t')`).run();
   assert.equal((await h2.call('POST', '/import', { year:'2026', sheetUrl:SHEET })).status, 409);
 });
+
+test('a next year started before the prior ledger existed ("시작 잔액") follows the prior balance once it is imported', async () => {
+  const h = harness('manager');
+  await h.call('GET');
+  h.db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('early-2027','2027','2027-01-01',0,'이월','이월금','시작 잔액',0,1,'t','t','t','t')`).run();
+  assert.equal((await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET })).status, 201);
+  const next = (await h.call('GET', '', undefined, '?year=2027')).body;
+  const opening = next.entries.find(e => e.direction === 'opening');
+  assert.equal(opening.amount, 3182412);
+  assert.equal(opening.description, '2026년 이월');
+  assert.equal(next.entries.filter(e => e.direction === 'opening').length, 1);
+});
