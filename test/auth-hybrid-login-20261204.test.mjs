@@ -44,6 +44,6 @@ test('auth center records the hybrid principle, exceptions and recommendations',
 test('My EKODI cache-busts the assets that carry the login-device view', () => {
   // 2026-12-04: the device list markup shipped but phones kept the cached app.js, so the
   // section stayed on its placeholder for a logged-in owner. Asset versions must move with it.
-  assert.match(myHtml, /\/my\/app\.js\?v=20261204-login-devices-v1/);
+  assert.match(myHtml, /\/my\/app\.js\?v=20261205-hero-all-tabs-v1/);
   assert.match(myHtml, /\/my\/styles\.css\?v=20261204-login-devices-v1/);
 });
