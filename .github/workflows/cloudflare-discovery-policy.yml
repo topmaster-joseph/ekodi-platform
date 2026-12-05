@@ -61,7 +61,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # CF-DISCOVERY-TOKEN-20261206: 봇 관리 설정만 다루는 전용 키(Zone:Bot Management Edit + Zone:Read, ekodi.kr)를
+      # 우선 쓴다. 공용 배포 키에는 봇 관리 권한이 없어 403이 났다(run 47521248098).
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DISCOVERY_POLICY_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       EKODI_ALLOW_CLOUDFLARE_DISCOVERY_MUTATION: MAIN_APPROVED
       EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}

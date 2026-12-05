@@ -20,5 +20,6 @@ test('Cloudflare discovery policy dispatch requires orchestrator release intent'
  assert.match(wf,/EKODI_RELEASE_TASK_ID: \$\{\{ inputs\.release_task_id \|\| '' \}\}/);
  assert.match(wf,/\^ai\/\[a-zA-Z0-9\._-\]\+\/orch_/);
  assert.ok(wf.indexOf('Verify orchestrator release intent')<wf.indexOf('Enforce purpose-bound Cloudflare AI bot policy'));
+ assert.match(wf,/CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_DISCOVERY_POLICY_TOKEN \|\| secrets\.CLOUDFLARE_API_TOKEN \}\}/);
  assert.doesNotMatch(wf,/continue-on-error: true/);
 });
