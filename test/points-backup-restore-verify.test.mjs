@@ -51,3 +51,8 @@ test('restore failure shows a masked first error line',()=>{
   assert.match(wf,/s\/'\[\^'\]\*'\/'…'\/g/);
   assert.match(wf,/case "\$err" in \*data\.sql:\*\)/);
 });
+
+test('restore runs as the local stack superuser so roles.sql can alter reserved roles',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/points-protected-logical-backup.yml',import.meta.url),'utf8');
+  assert.match(wf,/RESTORE_DB_URL='postgresql:\/\/supabase_admin:postgres@127\.0\.0\.1:54322\/postgres'/);
+});

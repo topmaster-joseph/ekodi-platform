@@ -111,7 +111,9 @@ jobs:
                 supabase db start >"$dir/local.log" 2>&1); then
             echo "::error::EPHEMERAL_RESTORE_DB_START_FAILED"; exit 2
           fi
-          export RESTORE_DB_URL='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          # roles.sql alters reserved roles (supabase_admin), which only a superuser
+          # may do; the throwaway local stack's superuser is supabase_admin.
+          export RESTORE_DB_URL='postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres'
           if ! psql --single-transaction -v ON_ERROR_STOP=1 --no-psqlrc -q -d "$RESTORE_DB_URL" \
               -f "$dir/roles.sql" -f "$dir/schema.sql" \
               -c 'SET session_replication_role = replica' -f "$dir/data.sql" >"$dir/restore.log" 2>&1; then
