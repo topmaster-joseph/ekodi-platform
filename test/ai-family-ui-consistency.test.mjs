@@ -31,3 +31,14 @@ test('EKODI-SUPPORT-CHROME-001: /support pages render on the light public surfac
   assert.equal((worker.match(/injectEkodiShell\(withHeaders\(response,env\),'support','public'\)/g)||[]).length,2);
   assert.match(read('support/account.css'),/html\[data-ekodi-user-ui\] \.wrap>\.ekodi-account\{display:none!important\}/);
 });
+
+test('EKODI-SUPPORT-CHROME-002: the /support hero is not adopted as the shared header',()=>{
+  assert.match(read('support/index.html'),/<header class="hero" data-ekodi-user-header="off">/);
+  assert.match(read('shell/user-ui-header.js'),/node\.dataset\.ekodiUserHeader==='off'/);
+});
+
+test('login prompt stays hidden for signed-in users and the chip shows the registered name',()=>{
+  assert.match(read('ai-control/interpreter.css'),/\.login-link\[hidden\]/);
+  const account=read('ai-control/account.js');
+  assert.match(account,/functions\/v1\/profile-api\/me/);assert.match(account,/display_name/);
+});
