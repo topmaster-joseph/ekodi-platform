@@ -746,7 +746,24 @@ export async function handleGoogleDriveStorageControl(request, env) {
          return html('요청한 EKODI 공유드라이브 이용 계정과 Google에서 로그인한 계정이 일치하지 않습니다.');
       stage = 'CONNECTION_SAVE';
       const encrypted = await encryptCredential(env,{refreshToken:token.refresh_token});
-      const id = crypto.randomUUID(); const now = new Date().toISOString();
+      const now = new Date().toISOString();
+      // idx_storage_primary_active allows only ONE non-disabled primary row, so a
+      // second staged primary can never be inserted (owner hit UNIQUE on
+      // 2026-12-05). Re-consenting the same canonical account refreshes that
+      // row's credential in place and keeps its Drive/route mapping; a primary
+      // of another account is never disabled here and the admin is told.
+      if (payload.role === 'primary') {
+        const existing = await env.DB.prepare(`SELECT id,account_email,status FROM storage_connections WHERE role='primary' AND status!='disabled' ORDER BY updated_at DESC LIMIT 1`).first();
+        if (existing && String(existing.account_email||'').trim().toLowerCase() === email) {
+          await env.DB.prepare(`UPDATE storage_connections SET credential_ciphertext=?,credential_iv=?,scopes=?,display_name=?,account_domain=?,updated_at=?,last_verified_at=? WHERE id=?`)
+            .bind(encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),String(profile.user?.displayName || ''),domain,now,now,existing.id).run();
+          await autoActivatePrimary(env,existing.id);
+          return adminRedirect(payload.returnTo);
+        }
+        if (existing)
+          return html('다른 계정의 기본 저장소 연결이 남아 있습니다. 관리자 화면에서 기존 연결을 해제한 뒤 다시 연결해 주세요. (오류 코드: PRIMARY_OTHER_ACCOUNT_ACTIVE)');
+      }
+      const id = crypto.randomUUID();
       // Stage new OAuth without revoking the existing verified primary.
       // Do not cut over until an administrator-verified shared drive is ready.
       await env.DB.prepare(`INSERT INTO storage_connections(id,provider,role,account_email,account_domain,display_name,status,credential_ciphertext,credential_iv,scopes,created_by,created_at,updated_at,last_verified_at) VALUES(?,'google_drive',?,?,?,?, 'connected',?,?,?,?,?,?,?)`)
