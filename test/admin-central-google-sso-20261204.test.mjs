@@ -88,15 +88,28 @@ test('중앙 EKODI 로그인이 같은 등록 Google 계정이면 관리자 화�
   assert.ok(result.body.token);
 });
 
-test('카카오·네이버 등 Google이 아닌 중앙 세션은 관리자 화면에서 계속 거절된다', async () => {
-  // 같은 Person에 Google이 연결돼 있어도 이번 세션이 카카오로 들어왔으면 거절.
-  const result = await consoleLogin(baseUser(), { identities: [registryIdentity('kakao'), registryIdentity('google', SUPER.email, { is_current: false })] });
+test('카카오·네이버 세션은 서버가 최고관리자로 확인하지 않으면 관리자 화면에서 거절된다', async () => {
+  // 같은 Person에 Google이 연결돼 있어도 이번 세션이 카카오로 들어왔고, 플랫폼 권한이 없으면 거절.
+  const result = await consoleLogin(baseUser(), { platformAdmin: false, identities: [registryIdentity('kakao'), registryIdentity('google', SUPER.email, { is_current: false })] });
+  assert.equal(result.status, 403);
+  assert.equal(result.body.code, 'ADMIN_CONSOLE_GOOGLE_ONLY');
+});
+
+test('헤더에 전체관리를 보여 준 서버 확인(최고관리자)은 어떤 로그인 경로든 다시 인증하지 않는다 (2026-12-06)', async () => {
+  const result = await consoleLogin(baseUser(), { platformAdmin: true, identities: [registryIdentity('kakao'), registryIdentity('google', SUPER.email, { is_current: false })] });
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.role, 'super_admin');
+});
+
+test('최고관리자가 아닌 운영자 계정은 Google 세션이 아니면 계속 거절된다', async () => {
+  const OPERATOR = { ...SUPER, id: 8, role: 'operator' };
+  const result = await consoleLogin(baseUser(), { platformAdmin: true, accounts: [OPERATOR], identities: [registryIdentity('kakao')] });
   assert.equal(result.status, 403);
   assert.equal(result.body.code, 'ADMIN_CONSOLE_GOOGLE_ONLY');
 });
 
 test('등록되지 않은 다른 Google 계정은 거절된다', async () => {
-  const result = await consoleLogin(baseUser(), { identities: [registryIdentity('google', 'someone@gmail.com')] });
+  const result = await consoleLogin(baseUser(), { platformAdmin: false, identities: [registryIdentity('google', 'someone@gmail.com')] });
   assert.equal(result.status, 403);
   assert.equal(result.body.code, 'ADMIN_CONSOLE_GOOGLE_ONLY');
 });
