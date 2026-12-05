@@ -237,7 +237,7 @@ test('public summary is hidden until a manager publishes the year, then exposes 
   const h = harness('manager');
   await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
   const anon = async year => { const res = await handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting/public-summary?year=${year}`), { DB:h.db }, { base:BASE, json }); return { status:res.status, cors:res.headers.get('access-control-allow-origin'), body:await res.json() }; };
-  assert.deepEqual((await anon('2026')).body, { ok:true, year:'2026', published:false });
+  assert.deepEqual((await anon('2026')).body, { ok:true, year:'2026', mode:'settlement', published:false });
   assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET, publicYears:['2026', 'abc'] })).status, 200);
   const pub = await anon('2026');
   assert.equal(pub.status, 200);
@@ -291,4 +291,23 @@ test('EKODI 최고관리자는 상인회 공간에서 회원 역할이어도 수
   const member = harness('member');
   assert.equal((await member.call('GET')).body.role, 'member');
   assert.equal((await member.call('POST', '/entries', { date:'2026-12-04', kind:'지출', category:'기타', description:'다과', amount:12000 })).status, 403);
+});
+
+test('총회 공개는 같은 연도의 예산과 결산을 따로 공개하고, 새 연도는 올해·다음 해만 시작한다', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  const thisYear = String(new Date(Date.now() + 9 * 3600 * 1000).getUTCFullYear());
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'', publicYears:['2026-budget'] })).status, 200);
+  const pub = async (query) => { const res = await handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting/public-summary${query}`), { DB:h.db }, { base:BASE, json }); return res.json(); };
+  assert.equal((await pub('?year=2026&mode=budget')).published, true, '2026년 예산 공개');
+  assert.equal((await pub('?year=2026')).published, false, '결산은 따로 공개');
+  await h.call('PUT', '/settings', { sourceUrl:'', publicYears:['2026', '2026-budget'] });
+  assert.equal((await pub('?year=2026')).mode, 'settlement');
+  assert.equal((await pub('?year=2026')).published, true);
+  assert.deepEqual((await h.call('GET')).body.settings.publicYears, ['2026', '2026-budget']);
+
+  const far = await h.call('POST', '/years', { year:String(Number(thisYear) + 2) });
+  assert.equal(far.status, 400);
+  assert.equal(far.body.code, 'CGMA_ACCOUNTING_YEAR_OUT_OF_RANGE');
+  assert.equal((await h.call('POST', '/years', { year:'2026' })).status, thisYear === '2026' || thisYear === '2025' ? 409 : 400, '이미 있는 연도는 중복 불가');
 });
