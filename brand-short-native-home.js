@@ -21,6 +21,13 @@ const PAGE_ROOTS=Object.freeze({
     owner:'lab',origin:'https://ekodilab.pages.dev/',
     legacyRoot:'/ekodilab',marker:'에코디연구소',
   }),
+  // Public privacy policy only. The Lab Pages origin stays the sole owner of
+  // all assets, admin (/ekodilab/admin/*) and content; this is a read-only
+  // GET/HEAD projection so the short-path site needs no /ekodilab fallback.
+  '/lab/privacy':Object.freeze({
+    owner:'lab',origin:'https://ekodilab.pages.dev/privacy.html',
+    legacyRoot:'/ekodilab',marker:'에코디연구소',
+  }),
   '/mall':Object.freeze({
     owner:'mall',origin:'https://ekodi-mall.pages.dev/',
     legacyRoot:'/ekodimall',marker:'EKODI MALL',
