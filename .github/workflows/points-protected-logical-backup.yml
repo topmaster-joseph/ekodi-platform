@@ -111,11 +111,18 @@ jobs:
                 supabase db start >"$dir/local.log" 2>&1); then
             echo "::error::EPHEMERAL_RESTORE_DB_START_FAILED"; exit 2
           fi
-          export RESTORE_DB_URL='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          # roles.sql alters reserved roles (supabase_admin), which only a superuser
+          # may do; the throwaway local stack's superuser is supabase_admin.
+          export RESTORE_DB_URL='postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres'
           if ! psql --single-transaction -v ON_ERROR_STOP=1 --no-psqlrc -q -d "$RESTORE_DB_URL" \
               -f "$dir/roles.sql" -f "$dir/schema.sql" \
               -c 'SET session_replication_role = replica' -f "$dir/data.sql" >"$dir/restore.log" 2>&1; then
-            echo "::error::AUTOMATED_RESTORE_FAILED $(grep -m1 -oE 'ERROR: +[^\"]{0,160}' "$dir/restore.log" | sed -E 's/postgres(ql)?:\/\/[^ ]+/[db]/g')"; exit 2
+            # Show the first restore error so it can be fixed, never data values:
+            # strip temp paths and URLs, mask quoted literals, and for errors in
+            # data.sql also mask quoted identifiers/values and COPY context.
+            err="$(grep -m1 -E 'ERROR:' "$dir/restore.log" | sed -E "s#$dir/##g; s#postgres(ql)?://[^ ]+#[db]#g; s/'[^']*'/'…'/g" | cut -c1-300)"
+            case "$err" in *data.sql:*) err="$(printf '%s' "$err" | sed -E 's/"[^"]*"/"…"/g; s/(column [A-Za-z0-9_]+):.*/\1: …/')";; esac
+            echo "::error::AUTOMATED_RESTORE_FAILED ${err:-no ERROR line}"; exit 2
           fi
           restore_summary="$(node scripts/points-backup-restore-verify.mjs "$dir/data.sql" "$dir/backup.tar.gz")"
           echo "::notice title=automated restore verification::$restore_summary"

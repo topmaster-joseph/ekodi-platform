@@ -303,23 +303,50 @@ export function covenantActionConstraint({ action = {}, scorecard = null } = {})
     return Object.freeze({ highImpact: true, reason: 'covenant_unknown_site', criteria: [], site });
   }
 
-  if (!scorecard || typeof scorecard !== 'object') {
+  // 성적표의 '모양' 을 먼저 본다. 빈 객체나 반쯤 만든 객체를 '바닥 전부 정상' 으로
+  // 읽으면, 재지도 않고 자율을 열어주게 된다. 없는 배열을 빈 배열로 갈음하지 않고,
+  // evaluateCovenantScorecard 가 실제로 돌려주는 모양만 성적표로 인정한다.
+  const wellFormed = !!scorecard && typeof scorecard === 'object' && !Array.isArray(scorecard)
+    && !!scorecard.sites && typeof scorecard.sites === 'object' && !Array.isArray(scorecard.sites)
+    && Object.keys(scorecard.sites).length > 0
+    && Array.isArray(scorecard.breachedFloors) && Array.isArray(scorecard.unmeasuredFloors);
+  if (!wellFormed) {
     return Object.freeze({ highImpact: true, reason: 'covenant_scorecard_missing', criteria: [], site: site || null });
   }
 
-  const relevant = site
-    ? [...(scorecard.breachedFloors || []), ...(scorecard.unmeasuredFloors || [])].filter(f => f.site === site)
-    : [...(scorecard.breachedFloors || []), ...(scorecard.unmeasuredFloors || [])];
-  if (relevant.length) {
+  if (site) {
+    // 사이트별 판정은 그 사이트의 자기 판정(floorsOk)을 따른다. 바닥 목록이
+    // 비었다는 사실에서 '괜찮다' 를 역산하지 않는다 — 재지 않은 것과 괜찮은 것은
+    // 같지 않다.
+    const row = scorecard.sites[site];
+    if (!row || typeof row !== 'object') {
+      return Object.freeze({ highImpact: true, reason: 'covenant_scorecard_missing', criteria: [], site });
+    }
+    if (row.floorsOk !== true) {
+      const unmeasured = Array.isArray(row.floorsUnmeasured) ? row.floorsUnmeasured : [];
+      const breached = scorecard.breachedFloors.filter(f => f?.site === site).map(f => f.criterion);
+      return Object.freeze({
+        highImpact: true,
+        reason: breached.length ? 'covenant_floor_breached' : 'covenant_floor_unmeasured',
+        criteria: breached.length ? breached : unmeasured,
+        site,
+      });
+    }
+    return Object.freeze({ highImpact: false, reason: 'covenant_floors_ok', criteria: [], site });
+  }
+
+  const breachedAll = scorecard.breachedFloors.map(f => f?.criterion).filter(Boolean);
+  const unmeasuredAll = scorecard.unmeasuredFloors.map(f => f?.criterion).filter(Boolean);
+  if (breachedAll.length || unmeasuredAll.length) {
     return Object.freeze({
       highImpact: true,
-      reason: relevant.some(f => (scorecard.breachedFloors || []).includes(f)) ? 'covenant_floor_breached' : 'covenant_floor_unmeasured',
-      criteria: relevant.map(f => f.criterion),
-      site: site || null,
+      reason: breachedAll.length ? 'covenant_floor_breached' : 'covenant_floor_unmeasured',
+      criteria: breachedAll.length ? breachedAll : unmeasuredAll,
+      site: null,
     });
   }
 
-  return Object.freeze({ highImpact: false, reason: 'covenant_floors_ok', criteria: [], site: site || null });
+  return Object.freeze({ highImpact: false, reason: 'covenant_floors_ok', criteria: [], site: null });
 }
 
 /**

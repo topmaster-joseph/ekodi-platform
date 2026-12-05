@@ -930,6 +930,26 @@
         ]
       },
       {
+        "url": "https://ekodi.kr/volunteer/activities/2026-coal-delivery/photos",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": [
+          "data-volunteer-photos",
+          "얼굴은 흐리게 처리했습니다",
+          "/volunteer/assets/coal-2026/19.jpg"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/volunteer/assets/coal-2026/01.jpg",
+        "statuses": [200],
+        "redirect": "manual",
+        "headerExpect": [
+          "content-type: image/jpeg"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/volunteer/assets/volunteer.js",
         "statuses": [200],
         "redirect": "manual",

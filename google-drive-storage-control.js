@@ -30,7 +30,8 @@ const GOOGLE_REAUTH_REQUIRED = 'GOOGLE_REAUTH_REQUIRED';
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const CHEONGGYE_WORKSPACE_SLUGS = new Set(['cheonggye','cgma']);
-const CHEONGGYE_WORKSPACE_ADMIN_ROLES = new Set(['tenant_admin','workspace_admin','owner','admin','manager','client_admin']);
+// platform_admin: current_site_activity_contexts는 검증된 최고관리자에게 모든 고객사이트를 이 역할로 돌려준다(관리자인데 '권한 없음'이던 원인).
+const CHEONGGYE_WORKSPACE_ADMIN_ROLES = new Set(['platform_admin','tenant_admin','workspace_admin','owner','admin','manager','client_admin']);
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const SCOPES = [
   'openid', 'email', 'profile',
@@ -57,9 +58,26 @@ function json(data, status = 200, sourceHeaders = new Headers()) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
+// Owner request 2026-12-06: a readable result page. The plain-language
+// message comes first, technical codes are folded away, and the next step is a
+// clear button back to the Storage screen.
 function html(message, ok = false) {
-  const title = ok ? 'Google Drive 연결 완료' : 'Google Drive 연결 확인 필요';
-  return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font-family:system-ui;padding:32px;max-width:680px;margin:auto"><h1>${title}</h1><p>${message}</p><p><a href="${ADMIN_RETURN}">EKODI 관리자 Storage로 돌아가기</a></p></body></html>`, {
+  const title = ok ? 'Google Drive 연결 완료' : 'Google Drive 연결을 마치지 못했습니다';
+  const raw = String(message || '');
+  const codeMatch = raw.match(/\s*\(오류 코드: ([^)]*)\)\s*$/);
+  const body = codeMatch ? raw.slice(0, codeMatch.index) : raw;
+  const code = codeMatch ? codeMatch[1].replace(/[<>&"]/g, '') : '';
+  const accent = ok ? '#127a4a' : '#b4441c';
+  const page = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>`+
+    `<body style="margin:0;background:#f4f6f9;font-family:system-ui,-apple-system,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#182438">`+
+    `<main style="max-width:560px;margin:8vh auto;padding:0 16px"><section style="background:#fff;border:1px solid #dfe5ee;border-radius:16px;padding:28px 26px;box-shadow:0 6px 24px rgba(24,36,56,.06)">`+
+    `<div style="width:44px;height:44px;border-radius:50%;background:${accent}1a;color:${accent};display:grid;place-items:center;font-size:22px;font-weight:800">${ok?'✓':'!'}</div>`+
+    `<h1 style="font-size:22px;line-height:1.35;margin:16px 0 10px">${title}</h1>`+
+    `<p style="font-size:15px;line-height:1.7;margin:0 0 20px;color:#33445c">${body}</p>`+
+    `<a href="${ADMIN_RETURN}" style="display:inline-block;background:#182438;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px">저장소 화면으로 돌아가기</a>`+
+    (code ? `<details style="margin-top:22px;font-size:13px;color:#5b6b80"><summary style="cursor:pointer">기술 정보 (관리자 확인용)</summary><p style="margin:8px 0 0;word-break:break-all;font-family:ui-monospace,Consolas,monospace">${code}</p></details>` : '')+
+    `</section></main></body></html>`;
+  return new Response(page, {
     status:ok ? 200 : 400, headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}
   });
 }
@@ -551,13 +569,33 @@ async function connectionRows(env) {
 }
 async function rowById(env, id) { return env.DB.prepare('SELECT * FROM storage_connections WHERE id=? AND status != ?').bind(id,'disabled').first(); }
 
+// 공유드라이브 최상위(=드라이브 ID) 메타데이터와 이 계정의 역할로 drives.list와 같은 모양을 만든다.
+// 관리자(organizer)만 canManageMembers, 쓰기 가능 역할만 canAddChildren(그룹으로 받은 권한은 인정하지 않아 더 엄격).
+async function sharedDriveByMetadata(access, driveId, email) {
+  const id = encodeURIComponent(driveId);
+  const [file, perms] = await Promise.all([
+    driveFetch(access, `/files/${id}?supportsAllDrives=true&fields=id,name,driveId,createdTime`),
+    driveFetch(access, `/files/${id}/permissions?supportsAllDrives=true&fields=permissions(emailAddress,role,type)`),
+  ]);
+  if (!file?.id || file.id !== driveId) return null;
+  const mine = (perms.permissions || []).find(p => p.type === 'user' && String(p.emailAddress || '').toLowerCase() === String(email || '').toLowerCase());
+  const role = String(mine?.role || '');
+  return { id:file.id, name:file.name, createdTime:file.createdTime, hidden:false,
+    capabilities:{ canManageMembers:role === 'organizer', canAddChildren:['organizer','fileOrganizer','writer'].includes(role) } };
+}
 async function listDrives(env, row) {
   const access = await accessToken(env,row);
-  const [profile, shared] = await Promise.all([
-    about(access), driveFetch(access, '/drives?pageSize=100&fields=drives(id,name,createdTime,hidden,capabilities(canAddChildren,canManageMembers))')
-  ]);
-  const root = await driveFetch(access, '/files/root?fields=id,name&supportsAllDrives=true');
   const preferredId = primarySharedDriveId(env);
+  const profile = await about(access);
+  let shared;
+  try { shared = await driveFetch(access, '/drives?pageSize=100&fields=drives(id,name,createdTime,hidden,capabilities(canAddChildren,canManageMembers))'); }
+  catch (error) {
+    // drives.list는 drive·drive.readonly 범위가 있어야 한다. 에코디는 drive.file·drive.metadata.readonly만
+    // 요청하므로 403 insufficientPermissions가 난다. 지정된 공식 공유드라이브 하나만 메타데이터 범위로 확인한다.
+    if (error?.status !== 403 || !preferredId) throw error;
+    shared = { drives:[await sharedDriveByMetadata(access, preferredId, profile.user?.emailAddress)].filter(Boolean) };
+  }
+  const root = await driveFetch(access, '/files/root?fields=id,name&supportsAllDrives=true');
   const sharedDrives = (shared.drives || [])
     .filter(d => !d.hidden)
     .map(d => ({...d,rootId:d.id,type:'shared-drive',preferred:Boolean(preferredId && d.id === preferredId)}))

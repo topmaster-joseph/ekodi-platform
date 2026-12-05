@@ -36,6 +36,8 @@ export const CURATION_KEYWORDS = [
 ];
 const EXCLUDE = /(식품|간식|음료|커피|차\s?티백|건강|영양|비타민|화장품|크림|로션|세럼|샴푸|유아|아기|아동|어린이|키즈|베이비|충전|전기|배터리|USB|LED|전자|블루투스|무선|의료|마스크|핫팩|방향제|탈취제|세제|살균|소독|라이터|성인|식칼|과도|담배|전자담배|의약|렌즈|중고|리퍼)/i;
 const MIN_PRICE = 1500, MAX_PRICE = 40000;
+// 키워드별 imported 수가 상한(?) 이상인 키워드 — idx_supply_candidates_status_keyword로 imported 행만 읽는다.
+export const SATURATED_KEYWORDS_SQL = "SELECT keyword FROM supply_candidates WHERE status='imported' GROUP BY keyword HAVING COUNT(*) >= ?";
 const DEFAULT_PER_KEYWORD = 15;
 const RESCAN_MS = 7 * 24 * 60 * 60 * 1000;
 // 운영자 결정(2026-10-25): 1시간마다 새 키워드 1개를 소싱(탐색)한다. 등록은 10분마다 소량씩 계속한다.
@@ -125,8 +127,10 @@ export async function runCuration(env, deps, { fetchImpl = fetch, perRun = 3 } =
   if (active >= target) return { active, target, done: true };
   const summary = { active, target, imported: 0, rejected: 0 };
   // 키워드 상한에 걸리지 않은 대기 후보만 센다(상한에 막힌 후보가 쌓여 탐색이 멈추지 않도록).
+  // D1 읽기 절감(2026-12-06): 후보마다 상관 부분질의로 imported를 다시 세던 방식이 실행당 약 950만 행을 읽어
+  // 월 D1 읽기의 94%를 차지했다. 상한에 도달한 키워드를 한 번만 집계해 제외한다(결과 동일).
   const queued = await env.DB.prepare(`SELECT COUNT(*) n FROM supply_candidates c WHERE c.status='new'
-    AND (SELECT COUNT(*) FROM supply_candidates x WHERE x.keyword=c.keyword AND x.status='imported') < ?`).bind(perKeyword).first();
+    AND c.keyword NOT IN (${SATURATED_KEYWORDS_SQL})`).bind(perKeyword).first();
   const intervalMin = Math.max(10, Number(env.DOMEGGOOK_DISCOVERY_INTERVAL_MIN) || DEFAULT_DISCOVERY_INTERVAL_MIN);
   const lastScan = await env.DB.prepare('SELECT MAX(scanned_at) t FROM supply_curation_keywords').first();
   const hourlyDue = !lastScan?.t || Date.now() - Date.parse(lastScan.t) >= intervalMin * 60 * 1000;
@@ -136,7 +140,7 @@ export async function runCuration(env, deps, { fetchImpl = fetch, perRun = 3 } =
   const picks = await env.DB.prepare(`SELECT c.item_no,c.keyword,c.title FROM supply_candidates c
     LEFT JOIN supply_curation_keywords k ON k.keyword=c.keyword
     WHERE c.status='new' AND c.score * COALESCE(k.weight_adj,1) >= ?
-      AND (SELECT COUNT(*) FROM supply_candidates x WHERE x.keyword=c.keyword AND x.status='imported') < ?
+      AND c.keyword NOT IN (${SATURATED_KEYWORDS_SQL})
     ORDER BY c.score * COALESCE(k.weight_adj,1) DESC LIMIT ?`).bind(minScore, perKeyword, Math.min(perRun, target - active)).all();
   const approved = await supplyApproved(env);
   summary.approved = approved;
