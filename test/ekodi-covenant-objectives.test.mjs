@@ -252,3 +252,54 @@ test('바닥이 없는 사이트는 온전하다고 보지 않는다', async () 
   assert.equal(floorsOkFor([{ layer: 'floor', status: 'ok' }, { layer: 'floor', status: 'breached' }]), false);
   assert.equal(floorsOkFor([{ layer: 'floor', status: 'unmeasured' }]), false);
 });
+
+test('성적표 모양이 아닌 것을 바닥 정상으로 읽지 않는다', () => {
+  // 빈 객체를 '바닥 전부 정상' 으로 읽으면, 재지도 않고 자율을 열어준다.
+  // 없는 배열을 빈 배열로 갈음하는 것이 그 구멍이었다.
+  const malformed = [
+    {}, [], 'ok', 0, 1, true, null, undefined, NaN,
+    { sites: {} },
+    { sites: [] },
+    { sites: { church: {} }, breachedFloors: [] },
+    { breachedFloors: [], unmeasuredFloors: [] },
+    { sites: { church: { floorsOk: true } }, breachedFloors: [] },
+    { sites: { church: { floorsOk: true } }, unmeasuredFloors: [] },
+  ];
+  for (const scorecard of malformed) {
+    const out = covenantActionConstraint({ action: { site: 'church' }, scorecard });
+    assert.equal(out.highImpact, true, `${JSON.stringify(scorecard)} 가 통과했다`);
+    assert.equal(out.reason, 'covenant_scorecard_missing', JSON.stringify(scorecard));
+  }
+});
+
+test('성적표에 그 사이트가 없으면 괜찮다고 보지 않는다', () => {
+  const scorecard = evaluateCovenantScorecard({ church: { devotion_gap_days: 0, worship_pack_ready: true, inquiry_response_days: 1 } });
+  const partial = { ...scorecard, sites: { mall: scorecard.sites.mall } };
+  const out = covenantActionConstraint({ action: { site: 'church' }, scorecard: partial });
+  assert.equal(out.highImpact, true);
+  assert.equal(out.reason, 'covenant_scorecard_missing');
+});
+
+test('사이트 판정은 그 사이트의 자기 판정을 따른다', () => {
+  const base = evaluateCovenantScorecard({});
+  // 바닥 목록은 비웠지만 사이트가 스스로 온전하지 않다고 말하는 경우.
+  const lying = { ...base, breachedFloors: [], unmeasuredFloors: [],
+    sites: { ...base.sites, church: { floorsOk: false, floorsUnmeasured: ['devotion_gap_days'] } } };
+  const out = covenantActionConstraint({ action: { site: 'church' }, scorecard: lying });
+  assert.equal(out.highImpact, true, '바닥 목록이 비었다는 이유로 괜찮다고 읽으면 안 된다');
+  assert.deepEqual(out.criteria, ['devotion_gap_days']);
+});
+
+test('사이트 자기판정이 참이 아닌 모든 값은 온전함이 아니다', () => {
+  // floorsOk 가 거짓인 경우만 막으면, 비어 있거나 엉뚱한 값이 온전함으로 통과한다.
+  const base = evaluateCovenantScorecard({});
+  for (const floorsOk of [undefined, null, 'true', 'ok', 1, 0, '', [], {}, NaN]) {
+    const scorecard = { ...base, breachedFloors: [], unmeasuredFloors: [],
+      sites: { ...base.sites, church: { floorsOk, floorsUnmeasured: ['devotion_gap_days'] } } };
+    const out = covenantActionConstraint({ action: { site: 'church' }, scorecard });
+    assert.equal(out.highImpact, true, `floorsOk=${JSON.stringify(floorsOk)} 가 통과했다`);
+  }
+  const good = { ...base, breachedFloors: [], unmeasuredFloors: [],
+    sites: { ...base.sites, church: { floorsOk: true, floorsUnmeasured: [] } } };
+  assert.equal(covenantActionConstraint({ action: { site: 'church' }, scorecard: good }).highImpact, false);
+});

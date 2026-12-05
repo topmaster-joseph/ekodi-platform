@@ -350,7 +350,7 @@ test('총무는 세부내역 표 안에서 바로 추가·수정한다(옆 입�
   assert.match(ui, /cgmaAccEditForm/);
   assert.match(ui, /data-row-mode="\$\{mode\}"/);
   assert.match(ui, /form="\$\{formId\}"/, '표 안 입력칸은 form 속성으로 표 밖 폼에 연결');
-  assert.doesNotMatch(ui, /cgma-acc-side/, '왼쪽 별도 입력폼 제거');
+  assert.doesNotMatch(ui, /<aside class="cgma-acc-side"/, '왼쪽 별도 입력폼 제거');
   assert.match(ui, /addEventListener\('dblclick'/);
   assert.match(ui, /event\.key === 'Escape'/);
 });

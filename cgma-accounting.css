@@ -41,9 +41,28 @@
 /* 블록·분할 배치 */
 .cgma-acc-panel{display:flex;flex-direction:column;gap:12px}
 .cgma-acc-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.cgma-acc-split.is-tabbed{grid-template-columns:1fr}
+.cgma-acc-split [data-inactive="true"]{display:none}
+.cgma-acc-side-tabs{display:flex;gap:8px;margin:12px 0 10px}
+.cgma-acc-side-tabs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:180px;padding:10px 16px;border:1px solid var(--acc-line);border-radius:10px;background:#fff;color:var(--acc-muted);text-align:left}
+.cgma-acc-side-tabs button strong{font-size:1.05em;color:inherit}
+.cgma-acc-side-tabs button span{font-size:.85em}
+.cgma-acc-side-tabs button[aria-selected="true"]{border-color:var(--acc-teal);background:var(--acc-teal);color:#fff}
+@media (max-width:600px){.cgma-acc-side-tabs button{flex:1;min-width:0}}
 .cgma-acc-block{display:flex;flex-direction:column;gap:8px}
 .cgma-acc-block-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.cgma-acc-block-head span{font-size:.8rem;color:var(--acc-muted);font-variant-numeric:tabular-nums}
-.cgma-acc-workspace{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}
+.cgma-acc-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+/* 세부내역: 입력·수정 줄은 위에 한 줄, 목록은 그 아래 전체 폭 */
+.cgma-acc-workspace .cgma-acc-side{position:static;padding:10px 12px}
+.cgma-acc-workspace .cgma-acc-form{flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.cgma-acc-workspace .cgma-acc-form h3{flex:0 0 auto;margin:0 4px 8px 0;font-size:.95rem;white-space:nowrap}
+.cgma-acc-workspace .cgma-acc-form .cgma-acc-note{flex:1 0 100%;margin:0}
+.cgma-acc-workspace .cgma-acc-form label{flex:1 1 120px;min-width:0;font-size:.8rem}
+.cgma-acc-workspace .cgma-acc-form label:has(input[name=description]){flex:3 1 220px}
+.cgma-acc-workspace .cgma-acc-form input,.cgma-acc-workspace .cgma-acc-form select{min-height:36px;padding:4px 8px}
+.cgma-acc-workspace .cgma-acc-seg{flex:0 0 auto}
+.cgma-acc-workspace .cgma-acc-buttons{flex:0 0 auto;display:flex;gap:6px}
+.cgma-acc-workspace .cgma-acc-buttons button{min-height:36px;white-space:nowrap}
 .cgma-acc-side{position:sticky;top:52px;border:1px solid var(--acc-line);border-radius:14px;padding:14px;background:#fbfcfb}
 .cgma-acc-main{min-width:0}
 .cgma-acc-form{display:flex;flex-direction:column;gap:10px}
@@ -81,7 +100,7 @@
 @media (max-width:1100px){.cgma-acc-split{grid-template-columns:1fr}}
 @media (max-width:860px){.cgma-acc-workspace{grid-template-columns:1fr}.cgma-acc-side{position:static}.cgma-acc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.cgma-acc th,.cgma-acc td{padding:7px 8px}.cgma-acc-cards strong{font-size:1.05rem}.cgma-acc-inline>label{flex:1 1 100%}}
-@media print{.cgma-acc-actions,.cgma-acc-add,.cgma-acc-tabs,.cgma-acc-side,.cgma-acc-row-actions,.cgma-acc-filters,.cgma-acc-checks,.cgma-acc-lines,.cgma-acc-message{display:none!important}.cgma-acc-workspace{display:block}.cgma-acc-table{border:0;overflow:visible}}
+@media print{.cgma-acc-side-tabs{display:none!important}.cgma-acc-split [data-inactive="true"]{display:block!important}.cgma-acc-actions,.cgma-acc-add,.cgma-acc-tabs,.cgma-acc-side,.cgma-acc-row-actions,.cgma-acc-filters,.cgma-acc-checks,.cgma-acc-lines,.cgma-acc-message{display:none!important}.cgma-acc-workspace{display:block}.cgma-acc-table{border:0;overflow:visible}}
 .cgma-acc-block-head{flex-wrap:wrap}
 @media (max-width:520px){.cgma-acc table.budget th:nth-child(5),.cgma-acc table.budget td:nth-child(5){display:none}.cgma-acc table.budget td,.cgma-acc table.budget th{padding:7px 6px}.cgma-acc-block-head span{font-size:.74rem}}
 /* 휴대폰: 세부내역 표를 한 줄 카드로(가로 잘림 없이) */
