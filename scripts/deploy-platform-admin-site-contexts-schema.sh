@@ -17,7 +17,7 @@ query() {
     return 1
   fi
 }
-{ echo 'begin;'; cat supabase/migrations/20261205140000_platform_admin_site_contexts.sql; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
+{ echo 'begin;'; cat supabase/migrations/20261206010000_platform_admin_single_rule.sql; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
 query scripts/sql/platform-admin-site-contexts-postflight.sql true "$tmp/post.json"
 jq -c '.[0].result' "$tmp/post.json"
