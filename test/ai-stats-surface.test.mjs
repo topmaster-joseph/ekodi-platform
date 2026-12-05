@@ -38,3 +38,9 @@ test('worker serves page and assets with the AI CSP and surface headers',()=>{
   const probe=JSON.parse(read('deploy/manifests/ai-control.worker.json')).worker.requests.find(item=>item.url==='https://ekodi.kr/ai/stats/');
   assert.ok(probe?.headerExpect.includes('x-ekodi-ai-surface: stats'));
 });
+
+test('stats helper points to 에코디통계 for official statistics and advanced methods',()=>{
+  const html=read('ai-control/stats.html');
+  assert.match(html,/<a href="\/stats" class="st-tab st-tab-out">공식 통계·고급 분석 → 에코디통계<\/a>/);
+  assert.match(html,/<a href="\/stats">에코디통계<\/a>/);
+});
