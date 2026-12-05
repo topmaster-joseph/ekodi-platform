@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import {renderAccount} from '/ai/api/ui/account.js?v=20261205-ui-1';
+import {renderAccount,profileOptions} from '/ai/api/ui/account.js?v=20261206-ui-2';
 
 const $=id=>document.getElementById(id);
 const LANGS=Object.freeze({
@@ -24,7 +24,7 @@ function setSession(session){
   state.session=session||null;
   $('sessionState').textContent=state.session?(state.session.user?.email||'로그인됨'):'바로 사용';
   $('loginLink').hidden=true;
-  renderAccount($('aiAccount'),{session:state.session,client:state.client,login:state.loginUrl});
+  renderAccount($('aiAccount'),{session:state.session,client:state.client,login:state.loginUrl,...profileOptions(state.config)});
 }
 async function bootAuth(){
   try{

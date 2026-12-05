@@ -11,8 +11,17 @@ export function accountName(session){
 export function loginHref(base='/auth/?site=ai'){
   const url=new URL(base,location.origin);url.searchParams.set('site','ai');url.searchParams.set('return_to',location.href.split('#')[0]);return url.toString();
 }
+// Registered EKODI name (same source as the shared header), cached per account for this tab.
+const nameCache=new Map();
+async function profileName(session,profileApi,apikey){
+  const id=String(session?.user?.id||'');if(!id||!profileApi||!session?.access_token)return '';
+  if(nameCache.has(id))return nameCache.get(id);
+  const pending=fetch(profileApi,{headers:{apikey,authorization:'Bearer '+session.access_token},cache:'no-store',credentials:'omit'})
+    .then(r=>r.ok?r.json():null).then(d=>String(d?.profile?.display_name||'').replace(/\s+/g,' ').trim()).catch(()=>'');
+  nameCache.set(id,pending);const name=await pending;nameCache.set(id,name);return name;
+}
 function el(tag,cls,text){const node=document.createElement(tag);node.className=cls;if(text)node.textContent=text;return node}
-export function renderAccount(host,{session=null,client=null,login=loginHref()}={}){
+export function renderAccount(host,{session=null,client=null,login=loginHref(),profileApi='',apikey=''}={}){
   if(!host)return;
   host.classList.add('ai-account');host.dataset.aiAccount=session?'signed-in':'signed-out';
   host.querySelectorAll(`[${ROLE}]`).forEach(node=>node.remove());
@@ -26,6 +35,7 @@ export function renderAccount(host,{session=null,client=null,login=loginHref()}=
     const out=el('button','ai-account__logout','로그아웃');out.type='button';out.setAttribute(ROLE,'logout');
     out.addEventListener('click',async()=>{out.disabled=true;out.textContent='로그아웃 중…';try{await client?.auth?.signOut()}catch{}location.reload();});
     host.append(name,out);
+    void Promise.resolve(profileName(session,profileApi,apikey)).then(n=>{if(n&&name.isConnected){name.querySelector('.ai-account__label').textContent=n;name.setAttribute('aria-label',`로그인 계정 ${n} · 마이페이지`);}});
   }else if(pageLogin){
     pageLogin.hidden=false;pageLogin.classList.add('ai-account__login');pageLogin.textContent='로그인';if(!pageLogin.getAttribute('href')||pageLogin.getAttribute('href').startsWith('..'))pageLogin.href=login;
   }else{
@@ -40,8 +50,12 @@ export async function bootAccount(host){
     if(!response.ok||!config.supabaseUrl||!config.supabasePublishableKey)return;
     const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
     const client=createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-    const login=loginHref(config.authUrl||'/auth/?site=ai');
-    const {data}=await client.auth.getSession();renderAccount(host,{session:data.session,client,login});
-    client.auth.onAuthStateChange((_event,session)=>renderAccount(host,{session,client,login}));
+    const login=loginHref(config.authUrl||'/auth/?site=ai');const profile=profileOptions(config);
+    const {data}=await client.auth.getSession();renderAccount(host,{session:data.session,client,login,...profile});
+    client.auth.onAuthStateChange((_event,session)=>renderAccount(host,{session,client,login,...profile}));
   }catch{}
+}
+export function profileOptions(config){
+  const base=String(config?.supabaseUrl||'').replace(/\/$/,'');
+  return base?{profileApi:base+'/functions/v1/profile-api/me',apikey:String(config.supabasePublishableKey||'')}:{};
 }
