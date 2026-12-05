@@ -2,7 +2,7 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206a';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206b';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -117,7 +117,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
 
   // ── 예산 대비 집행 ──
   function budgetEditor(line, group) {
-    return `<tr class="cgma-acc-editing"><td colspan="5"><form class="cgma-acc-inline" data-budget-form="${esc(line.id)}">
+    return `<tr class="cgma-acc-editing"><td colspan="6"><form class="cgma-acc-inline" data-budget-form="${esc(line.id)}">
       <label>항목명<input name="name" value="${esc(group.name)}" maxlength="40" required></label>
       <label class="grow">산출근거<input name="basis" value="${esc(line.basis)}" maxlength="200"></label>
       <label>예산액(원)<input name="budget" inputmode="numeric" value="${esc(line.budget)}"></label>
@@ -129,20 +129,21 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       const over = group.direction === 'out' && group.budget > 0 && group.actual > group.budget;
       const pct = group.budget ? Math.min(100, Math.round(group.actual / group.budget * 100)) : 0;
       const basis = group.lines.map(line => line.basis).filter(Boolean).join(' / ');
-      const lineButtons = isManager() && group.lines.length ? `<div class="cgma-acc-lines">${group.lines.map(line => `<button type="button" class="chip" data-budget-edit="${esc(line.id)}" aria-label="${esc(group.name)} 수정">${esc(line.basis || '산출근거 없음')} · ${won(line.budget)} ✎</button>`).join('')}</div>` : (basis ? `<div class="cgma-acc-basis">${esc(basis)}</div>` : '');
+      // 항목과 산출근거를 다른 칸에, 산출근거는 줄마다 한 줄로(관리자는 눌러서 그 자리에서 수정).
+      const basisCell = group.lines.length ? `<ul class="cgma-acc-basis-list">${group.lines.map(line => `<li>${isManager() ? `<button type="button" class="basis-line" data-budget-edit="${esc(line.id)}" aria-label="${esc(group.name)} 산출근거 수정" title="${esc(line.basis || '산출근거 없음')}"><span class="text">${esc(line.basis || '산출근거 없음')}</span><span class="amt">${won(line.budget)}</span><span class="pen" aria-hidden="true">✎</span></button>` : `<span class="basis-line" title="${esc(line.basis)}"><span class="text">${esc(line.basis || '—')}</span>${group.lines.length > 1 ? `<span class="amt">${won(line.budget)}</span>` : ''}</span>`}</li>`).join('')}</ul>` : (basis ? `<span class="basis-line"><span class="text">${esc(basis)}</span></span>` : '<span class="cgma-acc-basis">—</span>');
       const editingLine = group.lines.find(line => line.id === editingBudget);
-      const row = `<tr${group.unclassified ? ' data-unclassified="true"' : ''}${over ? ' data-over="true"' : ''}><th scope="row"><span class="name">${esc(group.name)}</span>${lineButtons}</th><td class="num">${won(group.budget)}</td><td class="num"><span>${won(group.actual)}</span>${group.budget ? `<span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}</td><td class="num">${won(group.remaining)}</td><td class="num">${group.rate == null ? '—' : `${group.rate}%`}</td></tr>`;
+      const row = `<tr${group.unclassified ? ' data-unclassified="true"' : ''}${over ? ' data-over="true"' : ''}><th scope="row"><span class="name">${esc(group.name)}</span></th><td class="basis">${basisCell}</td><td class="num">${won(group.budget)}</td><td class="num"><span>${won(group.actual)}</span>${group.budget ? `<span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}</td><td class="num">${won(group.remaining)}</td><td class="num">${group.rate == null ? '—' : `${group.rate}%`}</td></tr>`;
       return row + (editingLine ? budgetEditor(editingLine, group) : '');
-    }).join('') || '<tr><td colspan="5" class="empty">예산 항목이 없습니다.</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="empty">예산 항목이 없습니다.</td></tr>';
   }
   function renderBudget() {
     const s = data.summary;
-    const table = (title, section, direction) => `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${title}</h3><span>${won(section.actual)} / ${won(section.budget)}</span></div><div class="cgma-acc-table"><table class="budget"><thead><tr><th>항목 · 산출근거</th><th>예산액</th><th>${direction === 'in' ? '수입액' : '지출액'}</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${budgetRows(section)}</tbody><tfoot><tr><th>합계</th><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${won(section.budget - section.actual)}</td><td></td></tr></tfoot></table></div></section>`;
+    const table = (title, section, direction) => `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${title}</h3><span>${won(section.actual)} / ${won(section.budget)}</span></div><div class="cgma-acc-table"><table class="budget"><thead><tr><th>항목</th><th>산출근거</th><th>예산액</th><th>${direction === 'in' ? '수입액' : '지출액'}</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${budgetRows(section)}</tbody><tfoot><tr><th>합계</th><td></td><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${won(section.budget - section.actual)}</td><td></td></tr></tfoot></table></div></section>`;
     const add = isManager() ? `<details class="cgma-acc-add"><summary>+ 예산 항목 추가</summary><form id="cgmaAccBudgetForm" class="cgma-acc-inline"><label>구분<select name="direction"><option value="out">지출</option><option value="in">수입</option></select></label><label>항목명<input name="name" maxlength="40" required placeholder="예: 후원금"></label><label class="grow">산출근거<input name="basis" maxlength="200" placeholder="예: 면민의 날 후원"></label><label>예산액(원)<input name="budget" inputmode="numeric" value="0"></label><button type="submit" class="primary">추가</button></form></details>` : '';
     const side = budgetSide === 'out' ? 'out' : 'in';
     const sideTab = (key, label, section) => `<button type="button" role="tab" data-budget-side="${key}" aria-selected="${side === key}"><strong>${label}</strong><span>${won(section.actual)} / ${won(section.budget)}</span></button>`;
     // 수입·지출을 나란히 두면 지출 표가 잘리므로 탭으로 하나씩 넓게 보인다(인쇄는 둘 다).
-    return `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="수입·지출 구분">${sideTab('in', '수입', s.income)}${sideTab('out', '지출', s.expense)}</nav><div class="cgma-acc-split is-tabbed"><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${add}<p class="cgma-acc-note">${isManager() ? '항목 아래의 산출근거 버튼(✎)을 누르면 그 자리에서 항목명·산출근거·예산액을 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
+    return `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="수입·지출 구분">${sideTab('in', '수입', s.income)}${sideTab('out', '지출', s.expense)}</nav><div class="cgma-acc-split is-tabbed"><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${add}<p class="cgma-acc-note">${isManager() ? '산출근거 줄(✎)을 누르면 그 자리에서 항목명·산출근거·예산액을 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
   }
 
   // ── 세부내역 ──
