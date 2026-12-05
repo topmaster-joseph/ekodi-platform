@@ -1,3 +1,4 @@
+-- Re-release 2026-12-06: first dispatch hit a transient Supabase 502 at the development step.
 select jsonb_build_object(
   'function', to_regprocedure('public.current_site_activity_contexts()') is not null,
   'single_rule', position('ekodi_platform_admin_for_auth_user(v_user_id)' in pg_get_functiondef('public.current_site_activity_contexts()'::regprocedure)) > 0,
