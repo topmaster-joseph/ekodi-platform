@@ -430,7 +430,9 @@ test('mission public activities have per-activity sharing and a compact navigati
   assert.match(archive,/sharedDate/);
 });
 
-test('2026-12-05 Saturday becomes the coal-delivery joint meeting without overwriting operator edits',async()=>{
+test('2026-12-05 Saturday becomes the coal-delivery joint meeting without overwriting operator edits',async t=>{
+  // 그 토요일 이전 시점으로 고정한다(지난 날짜는 'completed'로 바뀌므로 실제 시계에 기대면 12/6부터 깨진다).
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-01T00:00:00Z')});
   const db=fakeDb(),e=env(db),key='site:ekodimission:main|2026-12-05';
   db.events.set(key,{meeting_date:'2026-12-05',starts_at:'11:00',venue:'에코디교회',title:'토요 성경토론과 함께하는 식사',status:'scheduled'});
   await handleSiteBoardRequest(request(),e);
