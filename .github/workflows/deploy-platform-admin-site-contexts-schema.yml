@@ -107,7 +107,7 @@ jobs:
           set -euo pipefail
           for device in desktop mobile-portrait; do
             gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ekodi-authenticated-browser-check.yml/dispatches" \
-              -f ref=main -f "inputs[surface_path]=/mnubiz/admin" -f "inputs[device_profile]=$device" \
+              -f ref=main -f "inputs[surface_path]=/mnubiz/members" -f "inputs[device_profile]=$device" \
               -f "inputs[verification_lane]=post-deploy-${GITHUB_RUN_ID}"
           done
           echo 'Authenticated checks dispatched (desktop, mobile-portrait).'

@@ -37,6 +37,8 @@ test('스키마 반영은 검토된 파일 해시·개발 먼저·사후 검증�
   assert.match(wf, /if: github\.event_name == 'workflow_dispatch'/);
   assert.match(wf, /validate-ekodi-ai-change-orchestration\.mjs" --release/);
   assert.match(wf, /deploy-platform-admin-site-contexts-schema\.sh lxcxwbdwwojjkgybbqii\n[\s\S]*deploy-platform-admin-site-contexts-schema\.sh renzehysxirjilvdxacv/);
+  // 로그인 점검 작업자는 허용 목록(/mnubiz/members)만 받는다.
+  assert.match(wf, /inputs\[surface_path\]=\/mnubiz\/members/);
   const lane = read('scripts/deploy-platform-admin-site-contexts-schema.sh');
   assert.match(lane, /case "\$project" in lxcxwbdwwojjkgybbqii\|renzehysxirjilvdxacv\) ;; \*\) exit 1;; esac/);
   assert.match(lane, /platform-admin-site-contexts-postflight\.sql true/);
