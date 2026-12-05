@@ -1,5 +1,5 @@
 // EKODI AI 통계분석 도우미 — browser client (EKODI-AI-STATS-001). No network calls: data stays on device.
-import { STATS_ENGINE_VERSION, parseCsv, describe, welchTTest, crosstab, pearson, olsRegression, cronbachAlpha, growth, interpret, fmtP, josa } from './engine?v=20261205-stats-2';
+import { STATS_ENGINE_VERSION, parseCsv, describe, welchTTest, crosstab, pearson, olsRegression, cronbachAlpha, growth, interpret, fmtP, josa } from './engine?v=20261205-stats-3';
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
