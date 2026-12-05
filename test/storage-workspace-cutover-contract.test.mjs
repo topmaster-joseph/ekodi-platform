@@ -65,7 +65,8 @@ test('admin distinguishes connected-but-unverified from actual ready primary',()
 
 test('primary OAuth auto-activates only through the same guarded select and bootstrap paths',()=>{
   const callback=slice("if (url.pathname === \`${BASE}/callback\`","if (url.pathname === \`${BASE}/cheonggye-members/health\`");
-  assert.match(callback,/if \(payload\.role === 'primary'\) await autoActivatePrimary\(env,id\);\n\s*return adminRedirect/);
+  // Activation result is surfaced (owner report 2026-12-05) before the redirect.
+  assert.match(callback,/const activation = await autoActivatePrimary\(env,id\);\n\s*if \(!activation\.ok\) return html\(primaryActivationMessage\(activation\)\);\n\s*\}\n\s*return adminRedirect/);
   const auto=slice('async function autoActivatePrimary','export async function handleGoogleDriveStorageControl');
   assert.match(auto,/primarySharedDriveId\(env\)/);
   assert.match(auto,/await selectDriveForConnection\(env,row,driveId\)/);

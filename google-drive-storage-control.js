@@ -11,8 +11,10 @@ const ALLOWED_GOOGLE_REDIRECT_URIS = new Set([REDIRECT_URI,CANONICAL_REDIRECT_UR
 const ALLOWED_MARKETING_GOOGLE_REDIRECT_URIS = new Set([MARKETING_YOUTUBE_CALLBACK]);
 const YOUTUBE_SCOPES = ['openid','email','https://www.googleapis.com/auth/youtube.upload','https://www.googleapis.com/auth/youtube.readonly'];
 const GOOGLE_USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo';
-const ADMIN_ORIGIN = 'https://admin.ekodi.kr';
-const ADMIN_RETURN_PATH = '/#storage';
+// admin.ekodi.kr only redirects to the apex admin home and drops the path, so
+// OAuth returns land on the canonical apex Storage screen (owner report 2026-12-05).
+const ADMIN_ORIGIN = 'https://ekodi.kr';
+const ADMIN_RETURN_PATH = '/admin/settings/storage';
 const ADMIN_RETURN = `${ADMIN_ORIGIN}${ADMIN_RETURN_PATH}`;
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -82,6 +84,14 @@ export function oauthCallbackFailureMessage(error = {}) {
     ? String(error?.message || error?.name || '').replace(/\S+@\S+|[A-Za-z0-9_-]{24,}/g, '').replace(/[^A-Za-z0-9_.:() -]/g, '').trim().slice(0, 120)
     : '';
   return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z0-9_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'}${googleError ? ' · ' + googleError : ''}${stage ? ' · ' + stage : ''}${detail ? ' · ' + detail : ''})`;
+}
+
+// Google sign-in succeeded and the credential is saved, but the shared drive
+// was not made ready. Say so instead of silently returning to the admin home.
+export function primaryActivationMessage(result = {}) {
+  const code = String(result?.code || 'PRIMARY_AUTO_ACTIVATE_FAILED').replace(/[^A-Z0-9_]/g, '').slice(0, 60);
+  const detail = String(result?.detail || '').replace(/\S+@\S+|[A-Za-z0-9_-]{24,}/g, '').replace(/[<>&"]/g, '').trim().slice(0, 160);
+  return `Google 계정 연결은 저장됐지만 EKODI 공유드라이브 준비가 끝나지 않았습니다. 이 화면을 캡처해 관리자(Claude)에게 보내 주세요. (오류 코드: ${code}${detail ? ' · ' + detail : ''})`;
 }
 
 function safeAdminReturnPath(value) {
@@ -673,7 +683,7 @@ async function autoActivatePrimary(env,id){
     if(picked.status!==200) return {ok:false,code:picked.body?.code||'DRIVE_SELECT_REFUSED'};
     row=await rowById(env,id);
     const built=await bootstrapPrimaryConnection(env,row);
-    return built.status===200 ? {ok:true} : {ok:false,code:built.body?.code||'DRIVE_BOOTSTRAP_REFUSED'};
+    return built.status===200 ? {ok:true} : {ok:false,code:built.body?.code||'DRIVE_BOOTSTRAP_REFUSED',detail:String(built.body?.error||'')};
   } catch(error) { console.error('Primary auto-activation failed',error); return {ok:false,code:'PRIMARY_AUTO_ACTIVATE_FAILED'}; }
 }
 
@@ -757,7 +767,8 @@ export async function handleGoogleDriveStorageControl(request, env) {
         if (existing && String(existing.account_email||'').trim().toLowerCase() === email) {
           await env.DB.prepare(`UPDATE storage_connections SET credential_ciphertext=?,credential_iv=?,scopes=?,display_name=?,account_domain=?,updated_at=?,last_verified_at=? WHERE id=?`)
             .bind(encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),String(profile.user?.displayName || ''),domain,now,now,existing.id).run();
-          await autoActivatePrimary(env,existing.id);
+          const activation = await autoActivatePrimary(env,existing.id);
+          if (!activation.ok) return html(primaryActivationMessage(activation));
           return adminRedirect(payload.returnTo);
         }
         if (existing)
@@ -769,7 +780,10 @@ export async function handleGoogleDriveStorageControl(request, env) {
       await env.DB.prepare(`INSERT INTO storage_connections(id,provider,role,account_email,account_domain,display_name,status,credential_ciphertext,credential_iv,scopes,created_by,created_at,updated_at,last_verified_at) VALUES(?,'google_drive',?,?,?,?, 'connected',?,?,?,?,?,?,?)`)
         .bind(id,payload.role,email,domain,String(profile.user?.displayName || ''),encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),payload.adminEmail,now,now,now).run();
       // Pending credentials must not overwrite the existing Sheets/Drive cache.
-      if (payload.role === 'primary') await autoActivatePrimary(env,id);
+      if (payload.role === 'primary') {
+        const activation = await autoActivatePrimary(env,id);
+        if (!activation.ok) return html(primaryActivationMessage(activation));
+      }
       return adminRedirect(payload.returnTo);
     } catch (error) { console.error('Google Drive OAuth callback failed',stage,error?.code||'',error?.googleError||'',error?.status||'',error); if (error && typeof error === 'object' && !error.stage) { try { error.stage = stage; } catch {} } return html(oauthCallbackFailureMessage(error)); }
   }
