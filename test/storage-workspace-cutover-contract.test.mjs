@@ -86,3 +86,20 @@ test('opening storage status finishes a staged primary only via guarded auto-act
   assert.match(status,/await autoActivatePrimary\(env,staged\.id\)/);
   assert.doesNotMatch(status,/UPDATE storage_|writeCheonggyeConnectionCache/);
 });
+
+test('re-consenting the same primary account refreshes its credential instead of a second primary insert',()=>{
+  const callback=slice("if (url.pathname === \`${BASE}/callback\`","if (url.pathname === \`${BASE}/cheonggye-members/health\`");
+  const lookup=callback.indexOf("WHERE role='primary' AND status!='disabled'");
+  const refresh=callback.indexOf('UPDATE storage_connections SET credential_ciphertext=?');
+  const insert=callback.indexOf('INSERT INTO storage_connections');
+  assert.ok(lookup>0&&refresh>lookup&&insert>refresh,'same-account refresh must precede the insert');
+  assert.match(callback,/=== email\)/);
+  assert.match(callback,/await autoActivatePrimary\(env,existing\.id\)/);
+  assert.match(callback,/PRIMARY_OTHER_ACCOUNT_ACTIVE/);
+});
+
+test('storage action buttons keep readable text on hover',()=>{
+  const css=readFileSync(new URL('../storage-admin.css',import.meta.url),'utf8');
+  assert.match(css,/\.storage-actions \.primary:hover[^{]*\{[^}]*color:#fff!important/);
+  assert.match(css,/\.storage-actions \.secondary:hover[^{]*\{[^}]*color:#182438!important/);
+});
