@@ -24,7 +24,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   installStyle();
   // 첫 화면: 주소의 ?tab= 이 있으면 그 탭, 없으면 총무는 세부내역(입력·수정), 회원은 예산 대비 집행.
   const requestedTab = (() => { try { return new URL(location.href).searchParams.get('tab') || ''; } catch { return ''; } })();
-  let data = null, year = '', tab = '', busy = false;
+  let data = null, year = '', tab = '', busy = false, budgetSide = 'in';
   let filter = { kind:'', category:'', q:'' };
   let editing = null, editingBudget = '', editingAccount = null, armed = '';
   const $ = selector => root.querySelector(selector);
@@ -139,7 +139,10 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const s = data.summary;
     const table = (title, section, direction) => `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${title}</h3><span>${won(section.actual)} / ${won(section.budget)}</span></div><div class="cgma-acc-table"><table class="budget"><thead><tr><th>항목 · 산출근거</th><th>예산액</th><th>${direction === 'in' ? '수입액' : '지출액'}</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${budgetRows(section)}</tbody><tfoot><tr><th>합계</th><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${won(section.budget - section.actual)}</td><td></td></tr></tfoot></table></div></section>`;
     const add = isManager() ? `<details class="cgma-acc-add"><summary>+ 예산 항목 추가</summary><form id="cgmaAccBudgetForm" class="cgma-acc-inline"><label>구분<select name="direction"><option value="out">지출</option><option value="in">수입</option></select></label><label>항목명<input name="name" maxlength="40" required placeholder="예: 후원금"></label><label class="grow">산출근거<input name="basis" maxlength="200" placeholder="예: 면민의 날 후원"></label><label>예산액(원)<input name="budget" inputmode="numeric" value="0"></label><button type="submit" class="primary">추가</button></form></details>` : '';
-    return `<div class="cgma-acc-split">${table('수입', s.income, 'in')}${table('지출', s.expense, 'out')}</div>${add}<p class="cgma-acc-note">${isManager() ? '항목 아래의 산출근거 버튼(✎)을 누르면 그 자리에서 항목명·산출근거·예산액을 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
+    const side = budgetSide === 'out' ? 'out' : 'in';
+    const sideTab = (key, label, section) => `<button type="button" role="tab" data-budget-side="${key}" aria-selected="${side === key}"><strong>${label}</strong><span>${won(section.actual)} / ${won(section.budget)}</span></button>`;
+    // 수입·지출을 나란히 두면 지출 표가 잘리므로 탭으로 하나씩 넓게 보인다(인쇄는 둘 다).
+    return `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="수입·지출 구분">${sideTab('in', '수입', s.income)}${sideTab('out', '지출', s.expense)}</nav><div class="cgma-acc-split is-tabbed"><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${add}<p class="cgma-acc-note">${isManager() ? '항목 아래의 산출근거 버튼(✎)을 누르면 그 자리에서 항목명·산출근거·예산액을 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
   }
 
   // ── 세부내역 ──
@@ -305,6 +308,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (jump) { tab = 'ledger'; filter = { kind:'', category:UNCLASSIFIED, q:'' }; return renderPanel(); }
     const t = event.target.closest('button'); if (!t || !root.contains(t)) return;
     if (t.dataset.tab) { tab = t.dataset.tab; return renderPanel(); }
+    if (t.dataset.budgetSide) { budgetSide = t.dataset.budgetSide === 'out' ? 'out' : 'in'; return renderPanel(); }
     if (t.dataset.edit) { editing = data.entries.find(item => item.id === t.dataset.edit) || null; renderPanel(); $('#cgmaAccForm')?.scrollIntoView({ behavior:'smooth', block:'nearest' }); return; }
     if (t.id === 'cgmaAccCancel') { editing = null; return renderPanel(); }
     if (t.dataset.delete) {
