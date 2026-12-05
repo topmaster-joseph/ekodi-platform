@@ -35,11 +35,11 @@ test('restore target must be the throwaway local database, never production',()=
   }
 });
 
-test('workflow restores and verifies before encryption and cleans up',()=>{
+test('workflow restores and verifies before upload and cleans up',()=>{
   const wf=readFileSync(new URL('../.github/workflows/points-protected-logical-backup.yml',import.meta.url),'utf8');
   const restore=wf.indexOf('scripts/points-backup-restore-verify.mjs');
-  const encrypt=wf.indexOf('age -r "$POINTS_BACKUP_AGE_RECIPIENT"');
-  assert.ok(restore>0&&encrypt>restore,'restore verification must precede encryption');
+  const encrypt=wf.indexOf('POINTS_BACKUP_ENCRYPTED_PATH=');
+  assert.ok(restore>0&&encrypt>restore,'restore verification must precede upload');
   assert.match(wf,/supabase stop --no-backup/);
   assert.match(wf,/POINTS_BACKUP_AUTOMATED_RESTORE/);
   assert.doesNotMatch(wf,/upload-artifact/);
