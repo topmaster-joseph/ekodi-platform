@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import { oauthCallbackFailureMessage as msg } from '../google-drive-storage-control.js';
 
 test('Google 연결 실패 화면은 원인과 다시 시도 방법을 알려 준다', () => {
@@ -40,4 +41,10 @@ test('primary activation failure is shown with a safe code, and OAuth returns to
   assert.match(src,/const ADMIN_ORIGIN = 'https:\/\/ekodi\.kr';/);
   assert.match(src,/const ADMIN_RETURN_PATH = '\/admin\/settings\/storage';/);
   assert.match(src,/if \(!activation\.ok\) return html\(primaryActivationMessage\(activation\)\)/);
+});
+
+test('drive-list refusal during auto-activation carries a safe reason',()=>{
+  const src=readFileSync(new URL('../google-drive-storage-control.js',import.meta.url),'utf8');
+  assert.match(src,/code:'DRIVE_LIST_FAILED',reason:\[error\?\.code,error\?\.googleError,error\?\.recoveryState,error\?\.status\]/);
+  assert.match(src,/code:picked\.body\?\.code\|\|'DRIVE_SELECT_REFUSED',detail:String\(picked\.body\?\.reason\|\|''\)/);
 });
