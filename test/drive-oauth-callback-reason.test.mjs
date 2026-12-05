@@ -48,3 +48,9 @@ test('drive-list refusal during auto-activation carries a safe reason',()=>{
   assert.match(src,/code:'DRIVE_LIST_FAILED',reason:\[error\?\.code,error\?\.googleError,error\?\.recoveryState,error\?\.status\]/);
   assert.match(src,/code:picked\.body\?\.code\|\|'DRIVE_SELECT_REFUSED',detail:String\(picked\.body\?\.reason\|\|''\)/);
 });
+
+test('OAuth requests the full Drive scope that drives.list needs',()=>{
+  const src=readFileSync(new URL('../google-drive-storage-control.js',import.meta.url),'utf8');
+  const scopes=src.slice(src.indexOf('const SCOPES = ['),src.indexOf('];',src.indexOf('const SCOPES = [')));
+  assert.match(scopes,/'https:\/\/www\.googleapis\.com\/auth\/drive',/);
+});

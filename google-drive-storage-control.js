@@ -34,6 +34,10 @@ const CHEONGGYE_WORKSPACE_ADMIN_ROLES = new Set(['tenant_admin','workspace_admin
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const SCOPES = [
   'openid', 'email', 'profile',
+  // drives.list/drives.get and reading or writing the existing shared-drive
+  // folders require the full Drive scope; drive.file + metadata.readonly made
+  // primary activation fail with 403 insufficientPermissions (2026-12-06).
+  'https://www.googleapis.com/auth/drive',
   'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/drive.metadata.readonly',
   'https://www.googleapis.com/auth/spreadsheets',

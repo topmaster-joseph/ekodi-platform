@@ -40,7 +40,7 @@ Enable Google Drive API for the Google Cloud project that owns the OAuth web cli
 
 `https://drive.ekodi.kr/api/control/storage/google/callback`
 
-The runtime requests `openid`, `email`, `profile`, `drive.file`, and `drive.metadata.readonly`. Shared Drives are supported with `supportsAllDrives=true`.
+The runtime requests `openid`, `email`, `profile`, `drive`, `drive.file`, `drive.metadata.readonly` and `spreadsheets`. The full `drive` scope is required because `drives.list`/`drives.get` accept only `drive` or `drive.readonly`, and the storage gateway reads and writes existing shared-drive folders (2026-12-06: activation failed with 403 insufficientPermissions without it). `drive` is a Google restricted scope; until the OAuth app is verified, Google may show an unverified-app notice to the administrators who connect. Shared Drives are supported with `supportsAllDrives=true`.
 
 Cloudflare Worker secrets required on `ekodi-storage-control`:
 
