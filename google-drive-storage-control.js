@@ -30,7 +30,8 @@ const GOOGLE_REAUTH_REQUIRED = 'GOOGLE_REAUTH_REQUIRED';
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const CHEONGGYE_WORKSPACE_SLUGS = new Set(['cheonggye','cgma']);
-const CHEONGGYE_WORKSPACE_ADMIN_ROLES = new Set(['tenant_admin','workspace_admin','owner','admin','manager','client_admin']);
+// platform_admin: current_site_activity_contexts는 검증된 최고관리자에게 모든 고객사이트를 이 역할로 돌려준다(관리자인데 '권한 없음'이던 원인).
+const CHEONGGYE_WORKSPACE_ADMIN_ROLES = new Set(['platform_admin','tenant_admin','workspace_admin','owner','admin','manager','client_admin']);
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const SCOPES = [
   'openid', 'email', 'profile',
