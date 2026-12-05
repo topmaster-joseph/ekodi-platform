@@ -452,7 +452,7 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
 );
 // MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
 const platformAdminContextsSchemaTouched=changedFiles.some(file=>
-  file==='supabase/migrations/20261205140000_platform_admin_site_contexts.sql'||
+  file==='supabase/migrations/20261206010000_platform_admin_single_rule.sql'||
   file==='scripts/deploy-platform-admin-site-contexts-schema.sh'||
   file==='scripts/sql/platform-admin-site-contexts-postflight.sql'||
   file==='.github/workflows/deploy-platform-admin-site-contexts-schema.yml'
