@@ -11,6 +11,7 @@ const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const CACHE_TTL=5*60*1000;
 const LOGOUT='https://'+PROJECT+'.supabase.co/auth/v1/logout?scope=local';
 const SITE_ACCESS='https://ekodi.kr/workspace-api/v1/site-chrome/access';
+const PLATFORM_ADMIN_ENTRY='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/admin/');
 const accessCache=new Map();
 let accessInFlight='';
 let scheduled=false;
@@ -153,8 +154,11 @@ function paint(){
     label.setAttribute('aria-label','로그인 계정 '+display+' · 마이페이지');
     const parts=[label];
     if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink('사이트관리',manageUrl,'site-admin'));
-    if(platformAdmin)parts.push(actionLink('전체관리','/admin/','platform-admin'));
-    if(!header.querySelector('[data-ekodi-page-logout]')){
+    // 전체관리는 인증 화면을 거쳐 이미 로그인된 최고관리자 계정을 그대로 이어받아 바로 들어간다(추가 인증 없음).
+    if(platformAdmin)parts.push(actionLink('전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
+    // 페이지에 자체 로그아웃이 이미 있으면 중복으로 넣지 않는다.
+    const pageLogout=header.querySelector('[data-ekodi-page-logout]')||[...header.querySelectorAll('a,button')].some(item=>!node.contains(item)&&String(item.textContent||'').trim()==='로그아웃');
+    if(!pageLogout){
       const out=document.createElement('a');
       out.href='#ekodi-logout';out.setAttribute('role','button');
       out.textContent='로그아웃';out.className='ekodi-unified-auth__link ekodi-unified-auth__logout';out.dataset.ekodiAuthAction='logout';

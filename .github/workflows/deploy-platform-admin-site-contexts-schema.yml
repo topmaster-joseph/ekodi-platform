@@ -1,0 +1,113 @@
+name: Deploy EKODI Platform Admin Site Contexts Schema
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261205140000_platform_admin_site_contexts.sql'
+      - 'scripts/sql/platform-admin-site-contexts-postflight.sql'
+      - 'scripts/deploy-platform-admin-site-contexts-schema.sh'
+      - '.github/workflows/deploy-platform-admin-site-contexts-schema.yml'
+      - 'test/platform-admin-site-contexts-20261205.test.mjs'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Exact orchestrator-issued release branch
+        required: true
+        type: string
+      release_task_id:
+        description: Matching orchestrator release task
+        required: true
+        type: string
+      expected_main_sha:
+        description: Exact protected merge SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: ekodi-platform-admin-contexts-schema-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify reviewed migration blob and scope
+        run: |
+          set -euo pipefail
+          test "$(git hash-object supabase/migrations/20261205140000_platform_admin_site_contexts.sql)" = '763b887f710265af28ae16ed7d9460773d94cf88'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column|delete[[:space:]]+from|update[[:space:]]+public)' supabase/migrations/20261205140000_platform_admin_site_contexts.sql
+          bash -n scripts/deploy-platform-admin-site-contexts-schema.sh
+          node scripts/validate-supabase-public-grants.mjs
+          node --test test/platform-admin-site-contexts-20261205.test.mjs
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+      EXPECTED_SHA: ${{ inputs.expected_main_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify protected merge and exact release provenance
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Apply and verify development before production
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          token="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          test -n "$token" || { echo 'Protected Supabase credential unavailable; no writes'; exit 1; }
+          echo "::add-mask::$token"
+          export SUPABASE_ACCESS_TOKEN="$token"
+          bash scripts/deploy-platform-admin-site-contexts-schema.sh lxcxwbdwwojjkgybbqii
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+          bash scripts/deploy-platform-admin-site-contexts-schema.sh renzehysxirjilvdxacv
+
+  # EKODI-AUTH-BROWSER-AUTO-002: runs started by the release bot emit no workflow_run
+  # events, so the production lane dispatches the logged-in check itself (PC + mobile).
+  authenticated-check:
+    needs: production
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.production.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch EKODI authenticated browser check
+        run: |
+          set -euo pipefail
+          for device in desktop mobile-portrait; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ekodi-authenticated-browser-check.yml/dispatches" \
+              -f ref=main -f "inputs[surface_path]=/mnubiz/admin" -f "inputs[device_profile]=$device" \
+              -f "inputs[verification_lane]=post-deploy-${GITHUB_RUN_ID}"
+          done
+          echo 'Authenticated checks dispatched (desktop, mobile-portrait).'
