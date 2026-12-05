@@ -29,3 +29,15 @@ test('connection-save failures show a short sanitized storage reason',()=>{
   assert.doesNotMatch(m,/joseph@|abcdefghijklmnopqrstuvwxyz/);
   assert.doesNotMatch(msg({stage:'DRIVE_PROFILE',message:'secret detail'}),/secret detail/);
 });
+
+test('primary activation failure is shown with a safe code, and OAuth returns to the apex Storage screen',async()=>{
+  const mod=await import('../google-drive-storage-control.js');
+  const m=mod.primaryActivationMessage({code:'PRIMARY_SHARED_DRIVE_MANAGER_REQUIRED',detail:'공유드라이브 관리자 권한 <b> joseph@ekodi.kr'});
+  assert.match(m,/PRIMARY_SHARED_DRIVE_MANAGER_REQUIRED · 공유드라이브 관리자 권한/);
+  assert.doesNotMatch(m,/<b>|joseph@/);
+  const {readFileSync}=await import('node:fs');
+  const src=readFileSync(new URL('../google-drive-storage-control.js',import.meta.url),'utf8');
+  assert.match(src,/const ADMIN_ORIGIN = 'https:\/\/ekodi\.kr';/);
+  assert.match(src,/const ADMIN_RETURN_PATH = '\/admin\/settings\/storage';/);
+  assert.match(src,/if \(!activation\.ok\) return html\(primaryActivationMessage\(activation\)\)/);
+});
