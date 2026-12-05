@@ -434,7 +434,9 @@ test('2026-12-05 Saturday becomes the coal-delivery joint meeting without overwr
   const db=fakeDb(),e=env(db),key='site:ekodimission:main|2026-12-05';
   db.events.set(key,{meeting_date:'2026-12-05',starts_at:'11:00',venue:'에코디교회',title:'토요 성경토론과 함께하는 식사',status:'scheduled'});
   await handleSiteBoardRequest(request(),e);
-  assert.deepEqual({...db.events.get(key)},{meeting_date:'2026-12-05',starts_at:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달',status:'scheduled'});
+  // 한국시간 0시가 지나면 지난 모임은 'completed'로 보관되므로 기대 상태도 날짜에 따라 정한다.
+  const seoulToday=new Date(Date.now()+9*3600*1000).toISOString().slice(0,10);
+  assert.deepEqual({...db.events.get(key)},{meeting_date:'2026-12-05',starts_at:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달',status:seoulToday>'2026-12-05'?'completed':'scheduled'});
   const edited=fakeDb(),editedKey=key;
   edited.events.set(editedKey,{meeting_date:'2026-12-05',starts_at:'09:30',venue:'운영진 지정 장소',title:'운영진 수정',status:'scheduled'});
   await handleSiteBoardRequest(request(),env(edited));
