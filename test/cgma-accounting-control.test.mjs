@@ -311,3 +311,23 @@ test('총회 공개는 같은 연도의 예산과 결산을 따로 공개하고,
   assert.equal(far.body.code, 'CGMA_ACCOUNTING_YEAR_OUT_OF_RANGE');
   assert.equal((await h.call('POST', '/years', { year:'2026' })).status, thisYear === '2026' || thisYear === '2025' ? 409 : 400, '이미 있는 연도는 중복 불가');
 });
+
+test('a year started blank (only a 0원 시작 잔액 row) still offers the one-time sheet import', async () => {
+  const h = harness('manager');
+  await h.call('GET');
+  h.db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('blank-opening','2026','2026-01-01',0,'이월','이월금','시작 잔액',0,1,'t','t','t','t')`).run();
+  const before = (await h.call('GET')).body;
+  assert.equal(before.empty, true);
+  assert.equal(before.importAvailable, true);
+  const imported = await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  assert.equal(imported.status, 201);
+  const view = (await h.call('GET')).body;
+  assert.equal(view.summary.balance, 3182412);
+  assert.equal(view.entries.filter(e => e.direction === 'opening').length, 1, 'placeholder opening row is replaced, not duplicated');
+  assert.equal(view.empty, false);
+  // 금액이 있는 시작 잔액은 실제 자료이므로 가져오기를 막는다.
+  const h2 = harness('manager');
+  await h2.call('GET');
+  h2.db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('real-opening','2026','2026-01-01',0,'이월','이월금','2025년 이월',1000,1,'t','t','t','t')`).run();
+  assert.equal((await h2.call('POST', '/import', { year:'2026', sheetUrl:SHEET })).status, 409);
+});
