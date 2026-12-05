@@ -90,7 +90,9 @@ test('공통 헤더: 로그인 / 이름 · 사이트관리(권한자만) · 전�
   assert.match(source, /actionLink\('사이트관리',manageUrl,'site-admin'\)/);
   assert.doesNotMatch(source, /'통합관리'|actionLink\('관리'/);
   assert.match(source, /access\.canManage===true&&typeof access\.adminUrl==='string'&&access\.adminUrl\.startsWith\('\/'\)/);
-  assert.match(source, /if\(platformAdmin\)parts\.push\(actionLink\('전체관리','\/admin\/','platform-admin'\)\)/);
+  assert.match(source, /if\(platformAdmin\)parts\.push\(actionLink\('전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'\)\)/);
+  assert.match(source, /const PLATFORM_ADMIN_ENTRY='\/auth\/\?site=admin&direct=1&return_to='\+encodeURIComponent\('https:\/\/ekodi\.kr\/admin\/'\)/);
+  assert.match(source, /String\(item\.textContent\|\|''\)\.trim\(\)==='로그아웃'/, '페이지 자체 로그아웃이 있으면 중복 생략');
   assert.match(source, /workspace-api\/v1\/site-chrome\/access/);
   // 로그아웃은 중앙 세션과 이 탭의 사이트 세션을 함께 지운다(저장은 하지 않음).
   assert.match(source, /auth\/v1\/logout\?scope=local/);
