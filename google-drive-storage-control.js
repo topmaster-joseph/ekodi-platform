@@ -629,7 +629,7 @@ async function selectDriveForConnection(env,row,driveId){
     return {status:403,body:{error:'기본 저장소는 지정된 EKODI Workspace 계정으로만 변경할 수 있습니다.',code:'PRIMARY_WORKSPACE_ACCOUNT_REQUIRED'}};
   let available;
   try { available=await listDrives(env,row); }
-  catch(error) { console.error('Drive select list failed',error); return {error,status:502,body:{error:'Google Drive 목록을 읽을 수 없습니다.',code:'DRIVE_LIST_FAILED'}}; }
+  catch(error) { console.error('Drive select list failed',error?.code||'',error?.googleError||'',error?.status||'',error); return {error,status:502,body:{error:'Google Drive 목록을 읽을 수 없습니다.',code:'DRIVE_LIST_FAILED',reason:[error?.code,error?.googleError,error?.recoveryState,error?.status].filter(Boolean).map(String).join(' ')}}; }
   const selected=available.drives.find(d => d.id === String(driveId || ''));
   if (!selected) return {status:400,body:{error:'이 계정에서 사용할 수 없는 Drive입니다.'}};
   if(row.role==='secondary'&&selected.id===primarySharedDriveId(env)&&
@@ -690,7 +690,7 @@ async function autoActivatePrimary(env,id){
   try {
     let row=await rowById(env,id); if(!row) return {ok:false,code:'CONNECTION_NOT_FOUND'};
     const picked=await selectDriveForConnection(env,row,driveId);
-    if(picked.status!==200) return {ok:false,code:picked.body?.code||'DRIVE_SELECT_REFUSED'};
+    if(picked.status!==200) return {ok:false,code:picked.body?.code||'DRIVE_SELECT_REFUSED',detail:String(picked.body?.reason||'')};
     row=await rowById(env,id);
     const built=await bootstrapPrimaryConnection(env,row);
     return built.status===200 ? {ok:true} : {ok:false,code:built.body?.code||'DRIVE_BOOTSTRAP_REFUSED',detail:String(built.body?.error||'')};
