@@ -1,43 +1,20 @@
 // EKODI AI 통계분석 도우미 — deterministic statistics engine (EKODI-AI-STATS-001, 2026-12-05)
 // Numbers are computed here, never by a language model. Runs entirely in the browser: uploaded data
 // never leaves the device. Results are cross-checked against SciPy in test/ai-stats-engine.test.mjs.
-export const STATS_ENGINE_VERSION='2026-12-05.v1';
+export const STATS_ENGINE_VERSION='2026-12-05.v2-unified';
 
-// ---------- special functions ----------
-const LANCZOS=[676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
-export function lgamma(x){
-  if(x<0.5)return Math.log(Math.PI/Math.abs(Math.sin(Math.PI*x)))-lgamma(1-x);
-  x-=1;let a=0.99999999999980993;const t=x+7.5;
-  for(let i=0;i<8;i++)a+=LANCZOS[i]/(x+i+1);
-  return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);
-}
-function betacf(a,b,x){
-  const MAXIT=300,EPS=3e-16,FPMIN=1e-300;let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;
-  if(Math.abs(d)<FPMIN)d=FPMIN;d=1/d;let h=d;
-  for(let m=1;m<=MAXIT;m++){
-    const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));
-    d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;d=1/d;h*=d*c;
-    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
-    d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;d=1/d;const del=d*c;h*=del;
-    if(Math.abs(del-1)<EPS)break;
-  }
-  return h;
-}
-export function betaincReg(a,b,x){
-  if(x<=0)return 0;if(x>=1)return 1;
-  const bt=Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x));
-  return x<(a+1)/(a+b+2)?bt*betacf(a,b,x)/a:1-bt*betacf(b,a,1-x)/b;
-}
-export function gammaincReg(a,x){ // lower regularized P(a,x)
-  if(x<=0)return 0;
-  if(x<a+1){let sum=1/a,del=sum,ap=a;for(let n=0;n<500;n++){ap+=1;del*=x/ap;sum+=del;if(Math.abs(del)<Math.abs(sum)*1e-16)break}return sum*Math.exp(-x+a*Math.log(x)-lgamma(a))}
-  let b=x+1-a,c=1/1e-300,d=1/b,h=d;
-  for(let i=1;i<500;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-16)break}
-  return 1-Math.exp(-x+a*Math.log(x)-lgamma(a))*h;
-}
-export const tTwoSidedP=(t,df)=>betaincReg(df/2,0.5,df/(df+t*t));
-export const chi2Sf=(x,df)=>x<=0?1:1-gammaincReg(df/2,x/2);
-export const fSf=(f,d1,d2)=>f<=0?1:betaincReg(d2/2,d1/2,d2/(d2+d1*f));
+// ---------- shared core (EKODI-STATS-UNIFY-001) ----------
+// Every number on /ai/stats comes from the same engine as ekodi.kr/stats (stats-foundry/analysis-engine.mjs).
+// ai-control/stats-core.mjs is a byte-identical copy served to the browser; test/stats-engine-unified.test.mjs
+// fails the build if the two drift. This file only adapts shapes, guards and Korean wording.
+import * as core from './stats-core.mjs';
+export const STATS_CORE_VERSION=core.ENGINE_VERSION;
+export const lgamma=core.lnGamma;
+export const betaincReg=(a,b,x)=>core.regIncBeta(x,a,b);
+export const gammaincReg=core.regGammaP;
+export const tTwoSidedP=core.tTwoSidedP;
+export const chi2Sf=core.chiUpperP;
+export const fSf=core.fUpperP;
 
 // ---------- helpers ----------
 const fail=code=>{throw new Error(code)};
@@ -45,7 +22,6 @@ const finite=xs=>xs.filter(v=>typeof v==='number'&&Number.isFinite(v));
 const sum=xs=>xs.reduce((s,x)=>s+x,0);
 export const mean=xs=>sum(xs)/xs.length;
 export function variance(xs){if(xs.length<2)return NaN;const m=mean(xs);return sum(xs.map(x=>(x-m)**2))/(xs.length-1)}
-function quantile(sorted,p){const pos=(sorted.length-1)*p,lo=Math.floor(pos),hi=Math.ceil(pos);return sorted[lo]+(sorted[hi]-sorted[lo])*(pos-lo)}
 
 // ---------- CSV ----------
 export function parseCsv(text,{maxRows=20000,maxCols=60}={}){
@@ -71,81 +47,51 @@ export function parseCsv(text,{maxRows=20000,maxCols=60}={}){
   return{header,rows:data.length,columns};
 }
 
-// ---------- analyses ----------
+// ---------- analyses (adapters over the shared core) ----------
 export function describe(values){
-  const xs=finite(values);if(!xs.length)fail('no_numeric_values');
-  const s=[...xs].sort((a,b)=>a-b),sd=Math.sqrt(variance(xs));
-  return{n:xs.length,missing:values.length-xs.length,mean:mean(xs),sd,median:quantile(s,0.5),q1:quantile(s,0.25),q3:quantile(s,0.75),min:s[0],max:s[s.length-1]};
+  const r=core.describe(values);if(!r.n)fail('no_numeric_values');
+  return{n:r.n,missing:r.missing,mean:r.mean,sd:r.sd??NaN,median:r.median,q1:r.q1,q3:r.q3,min:r.min,max:r.max};
 }
 
 export function welchTTest(a,b){
   const x=finite(a),y=finite(b);if(x.length<2||y.length<2)fail('ttest_needs_two_per_group');
-  const vx=variance(x),vy=variance(y),se=Math.sqrt(vx/x.length+vy/y.length);if(!(se>0))fail('ttest_zero_variance');
-  const diff=mean(x)-mean(y),t=diff/se;
-  const df=(vx/x.length+vy/y.length)**2/((vx/x.length)**2/(x.length-1)+(vy/y.length)**2/(y.length-1));
-  const pooled=Math.sqrt(((x.length-1)*vx+(y.length-1)*vy)/(x.length+y.length-2));
-  return{test:'welch_t',nA:x.length,nB:y.length,meanA:mean(x),meanB:mean(y),diff,t,df,p:tTwoSidedP(t,df),cohenD:pooled>0?diff/pooled:NaN};
+  if(!(variance(x)/x.length+variance(y)/y.length>0))fail('ttest_zero_variance');
+  const r=core.tTestIndependent(x,y);
+  return{test:'welch_t',nA:r.n1,nB:r.n2,meanA:r.mean1,meanB:r.mean2,diff:r.mean1-r.mean2,t:r.t,df:r.df,p:r.p,cohenD:Number.isFinite(r.cohensD)?r.cohensD:NaN};
 }
 
 export function crosstab(rowValues,colValues){
-  const pairs=rowValues.map((r,i)=>[r,colValues[i]]).filter(([r,c])=>r!==null&&r!==''&&c!==null&&c!=='');
-  const rows=[...new Set(pairs.map(p=>String(p[0])))].sort(),cols=[...new Set(pairs.map(p=>String(p[1])))].sort();
-  if(rows.length<2||cols.length<2)fail('crosstab_needs_two_categories_each');
-  if(rows.length*cols.length>400)fail('crosstab_too_many_cells');
-  const table=rows.map(r=>cols.map(c=>pairs.filter(p=>String(p[0])===r&&String(p[1])===c).length));
-  return{rows,cols,...chiSquare(table)};
+  const ct=core.crosstab(rowValues.map(v=>v??''),colValues.map(v=>v??''));
+  if(ct.rows.length<2||ct.cols.length<2)fail('crosstab_needs_two_categories_each');
+  if(ct.rows.length*ct.cols.length>400)fail('crosstab_too_many_cells');
+  return{rows:ct.rows,cols:ct.cols,...chiSquare(ct.table)};
 }
 export function chiSquare(table){
-  const R=table.length,C=table[0].length,n=sum(table.map(sum));if(!(n>0))fail('chi2_empty');
-  const rs=table.map(sum),cs=table[0].map((_,j)=>sum(table.map(r=>r[j])));
-  let chi2=0,minExpected=Infinity,lowCells=0;
-  for(let i=0;i<R;i++)for(let j=0;j<C;j++){const e=rs[i]*cs[j]/n;minExpected=Math.min(minExpected,e);if(e<5)lowCells++;chi2+=e>0?(table[i][j]-e)**2/e:0}
-  const df=(R-1)*(C-1);
-  return{test:'chi_square',table,n,chi2,df,p:chi2Sf(chi2,df),cramersV:Math.sqrt(chi2/(n*Math.min(R-1,C-1))),minExpected,lowExpectedShare:lowCells/(R*C)};
+  if(!Array.isArray(table)||!table.length||!(sum(table.map(sum))>0))fail('chi2_empty');
+  const r=core.chiSquare(table),cells=r.expected.flat();
+  return{test:'chi_square',table,n:r.n,chi2:r.chi2,df:r.df,p:r.p,cramersV:r.cramersV,minExpected:Math.min(...cells),lowExpectedShare:r.lowExpectedCells/cells.length};
 }
 
 export function pearson(xv,yv){
-  const pairs=xv.map((x,i)=>[x,yv[i]]).filter(([x,y])=>Number.isFinite(x)&&Number.isFinite(y));
-  if(pairs.length<3)fail('correlation_needs_three_pairs');
-  const xs=pairs.map(p=>p[0]),ys=pairs.map(p=>p[1]),mx=mean(xs),my=mean(ys);
-  let sxy=0,sxx=0,syy=0;for(const [x,y] of pairs){sxy+=(x-mx)*(y-my);sxx+=(x-mx)**2;syy+=(y-my)**2}
-  if(!(sxx>0&&syy>0))fail('correlation_zero_variance');
-  const r=sxy/Math.sqrt(sxx*syy),n=pairs.length,df=n-2,t=r*Math.sqrt(df/Math.max(1e-300,1-r*r));
-  return{test:'pearson',n,r,t,df,p:Math.abs(r)>=1?0:tTwoSidedP(t,df)};
+  const n=xv.filter((x,i)=>Number.isFinite(x)&&Number.isFinite(yv[i])).length;if(n<3)fail('correlation_needs_three_pairs');
+  let r;try{r=core.pearson(xv,yv)}catch(e){fail(e.message==='zero_variance'?'correlation_zero_variance':e.message)}
+  return{test:'pearson',n:r.n,r:r.r,t:r.t,df:r.df,p:r.p};
 }
 
-function invert(m){
-  const n=m.length,a=m.map((row,i)=>[...row,...Array.from({length:n},(_,j)=>i===j?1:0)]);
-  for(let c=0;c<n;c++){
-    let piv=c;for(let r=c+1;r<n;r++)if(Math.abs(a[r][c])>Math.abs(a[piv][c]))piv=r;
-    if(Math.abs(a[piv][c])<1e-12)fail('regression_collinear');
-    [a[c],a[piv]]=[a[piv],a[c]];const d=a[c][c];for(let j=0;j<2*n;j++)a[c][j]/=d;
-    for(let r=0;r<n;r++)if(r!==c){const f=a[r][c];if(f)for(let j=0;j<2*n;j++)a[r][j]-=f*a[c][j]}
-  }
-  return a.map(row=>row.slice(n));
-}
 export function olsRegression(y,predictors,names=[]){
   const k=predictors.length;if(!k)fail('regression_needs_predictor');
-  const idx=y.map((_,i)=>i).filter(i=>Number.isFinite(y[i])&&predictors.every(p=>Number.isFinite(p[i])));
-  const n=idx.length,p=k+1;if(n<=p+1)fail('regression_needs_more_rows');
-  const X=idx.map(i=>[1,...predictors.map(col=>col[i])]),Y=idx.map(i=>y[i]);
-  const XtX=Array.from({length:p},(_,a)=>Array.from({length:p},(_,b)=>sum(X.map(r=>r[a]*r[b]))));
-  const XtY=Array.from({length:p},(_,a)=>sum(X.map((r,i)=>r[a]*Y[i])));
-  const inv=invert(XtX),beta=inv.map(row=>sum(row.map((v,j)=>v*XtY[j])));
-  const fitted=X.map(r=>sum(r.map((v,j)=>v*beta[j]))),resid=Y.map((v,i)=>v-fitted[i]);
-  const sse=sum(resid.map(e=>e*e)),my=mean(Y),sst=sum(Y.map(v=>(v-my)**2)),dfe=n-p,mse=sse/dfe;
-  const r2=sst>0?1-sse/sst:NaN,adjR2=1-(1-r2)*(n-1)/dfe,F=((sst-sse)/k)/mse;
-  const coefs=beta.map((b,j)=>{const se=Math.sqrt(mse*inv[j][j]),t=b/se;return{name:j===0?'(절편)':(names[j-1]||`X${j}`),b,se,t,p:tTwoSidedP(t,dfe)}});
-  return{test:'ols',n,k,coefs,r2,adjR2,F,dfModel:k,dfResid:dfe,pF:fSf(F,k,dfe)};
+  const labels=predictors.map((_,i)=>names[i]||`X${i+1}`);
+  let r;try{r=core.olsRegression(y,predictors,labels)}catch(e){fail(e.message==='singular_matrix'?'regression_collinear':e.message==='need_more_observations'?'regression_needs_more_rows':e.message)}
+  const coefs=r.coefficients.map((c,j)=>({name:j===0?'(절편)':c.name,b:c.estimate,se:c.se,t:c.t,p:c.p}));
+  if(coefs.some(c=>!Number.isFinite(c.se)))fail('regression_collinear');
+  return{test:'ols',n:r.n,k,coefs,r2:r.r2,adjR2:r.adjR2,F:r.F,dfModel:r.df1,dfResid:r.df2,pF:r.p};
 }
 
 export function cronbachAlpha(items){
-  const k=items.length;if(k<2)fail('alpha_needs_two_items');
-  const idx=items[0].map((_,i)=>i).filter(i=>items.every(col=>Number.isFinite(col[i])));
-  if(idx.length<3)fail('alpha_needs_three_complete_rows');
-  const cols=items.map(col=>idx.map(i=>col[i])),totals=idx.map((_,r)=>sum(cols.map(c=>c[r])));
-  const itemVar=sum(cols.map(variance)),totalVar=variance(totals);if(!(totalVar>0))fail('alpha_zero_variance');
-  return{test:'cronbach_alpha',k,n:idx.length,alpha:(k/(k-1))*(1-itemVar/totalVar)};
+  if(!Array.isArray(items)||items.length<2)fail('alpha_needs_two_items');
+  let r;try{r=core.cronbachAlpha(items)}catch(e){fail(e.message==='need_3_complete_cases'?'alpha_needs_three_complete_rows':e.message)}
+  if(!Number.isFinite(r.alpha))fail('alpha_zero_variance');
+  return{test:'cronbach_alpha',k:r.k,n:r.n,alpha:r.alpha};
 }
 
 // ---------- ④ 통계근거 (growth) ----------

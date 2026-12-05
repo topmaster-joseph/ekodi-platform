@@ -11,6 +11,7 @@ const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const CACHE_TTL=5*60*1000;
 const LOGOUT='https://'+PROJECT+'.supabase.co/auth/v1/logout?scope=local';
 const SITE_ACCESS='https://ekodi.kr/workspace-api/v1/site-chrome/access';
+const PLATFORM_ADMIN_ENTRY='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/admin/');
 const accessCache=new Map();
 let accessInFlight='';
 let scheduled=false;
@@ -64,7 +65,7 @@ function localName(session){
   const metadata=session?.user?.user_metadata||{};
   return String(metadata.display_name||metadata.full_name||metadata.name||'').trim()||'EKODI 회원';
 }
-// 헤더의 '관리'·'통합관리'는 서버가 이 계정의 권한을 확인한 경우에만 보인다(화면 표시용).
+// 헤더의 '사이트관리'·'전체관리'는 서버가 이 계정의 권한을 확인한 경우에만 보인다(화면 표시용).
 // 실제 관리 화면과 API는 각자 서버에서 권한을 다시 확인한다.
 function siteSubject(){
   const explicit=String(document.documentElement.dataset.ekodiSiteSubject||document.body?.dataset?.ekodiSiteSubject||'').trim().toLowerCase();
@@ -144,18 +145,24 @@ function paint(){
   const platformAdmin=access.platformAdmin===true;
   const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-');
   if(node.dataset.ekodiIdentityKey!==key){
-    const label=document.createElement('span');
-    label.className='ekodi-unified-auth__name';
+    // 이름·사이트관리·전체관리·로그아웃을 모두 링크(a)로 그려, 각 사이트 헤더의 메뉴 글꼴과 크기를 똑같이 따른다.
+    const label=document.createElement('a');
+    label.href='/my/';label.dataset.ekodiAuthAction='my';
+    label.className='ekodi-unified-auth__link ekodi-unified-auth__name';
     label.textContent=shortName(display);
     label.title=display;
-    label.setAttribute('aria-label','로그인 계정 '+display);
+    label.setAttribute('aria-label','로그인 계정 '+display+' · 마이페이지');
     const parts=[label];
-    if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink('관리',manageUrl,'site-admin'));
-    if(platformAdmin)parts.push(actionLink('통합관리','/admin/','platform-admin'));
-    if(!header.querySelector('[data-ekodi-page-logout]')){
-      const out=document.createElement('button');
-      out.type='button';out.textContent='로그아웃';out.className='ekodi-unified-auth__link ekodi-unified-auth__logout';out.dataset.ekodiAuthAction='logout';
-      out.addEventListener('click',()=>{out.disabled=true;void logout(canonicalSession()||session);});
+    if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink('사이트관리',manageUrl,'site-admin'));
+    // 전체관리는 인증 화면을 거쳐 이미 로그인된 최고관리자 계정을 그대로 이어받아 바로 들어간다(추가 인증 없음).
+    if(platformAdmin)parts.push(actionLink('전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
+    // 페이지에 자체 로그아웃이 이미 있으면 중복으로 넣지 않는다.
+    const pageLogout=header.querySelector('[data-ekodi-page-logout]')||[...header.querySelectorAll('a,button')].some(item=>!node.contains(item)&&String(item.textContent||'').trim()==='로그아웃');
+    if(!pageLogout){
+      const out=document.createElement('a');
+      out.href='#ekodi-logout';out.setAttribute('role','button');
+      out.textContent='로그아웃';out.className='ekodi-unified-auth__link ekodi-unified-auth__logout';out.dataset.ekodiAuthAction='logout';
+      out.addEventListener('click',event=>{event.preventDefault();if(out.getAttribute('aria-disabled')==='true')return;out.setAttribute('aria-disabled','true');void logout(canonicalSession()||session);});
       parts.push(out);
     }
     node.replaceChildren(...parts);

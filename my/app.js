@@ -148,10 +148,14 @@ function syncSurfaceState({scroll=false}={}){
  document.body.dataset.homeMode=signedIn&&key?'focus':'home';
  document.body.dataset.activeTab=tab;
  syncMyActivityTracker();
- document.querySelectorAll('[data-my-tab-section]').forEach(section=>{section.hidden=signedIn?section.dataset.myTabSection!==tab:section.dataset.myTabSection!=='home'});
+ // MY-HERO-ALL-TABS (owner request 2026-12-05): the greeting hero stays on top of 홈, 내 서비스
+ // and 내 활동 (data-my-tab-also), so those tabs open under the same top screen.
+ const tabAlso=section=>(section.dataset.myTabAlso||'').split(/\s+/).filter(Boolean);
+ document.querySelectorAll('[data-my-tab-section]').forEach(section=>{section.hidden=signedIn?section.dataset.myTabSection!==tab&&!tabAlso(section).includes(tab):section.dataset.myTabSection!=='home'});
  if(signedIn&&tab==='account')syncAccountTabs();
  if(signedIn&&tab==='services')syncServiceTabs();
- document.querySelectorAll('[data-member-only]').forEach(section=>{section.hidden=!signedIn||tab!=='home'});
+ document.querySelectorAll('[data-member-only]').forEach(section=>{section.hidden=!signedIn||(tab!=='home'&&!tabAlso(section).includes(tab))});
+ document.querySelectorAll('[data-home-view]').forEach(button=>button.classList.toggle('is-off-tab',tab!=='home'));
  syncHomePanels();
  document.querySelectorAll('[data-focus-surface]').forEach(section=>{section.hidden=!signedIn||section.dataset.focusSurface!==key});
  document.querySelectorAll('[data-focus-companion]').forEach(section=>{section.hidden=!signedIn||section.dataset.focusCompanion!==key});
@@ -164,6 +168,8 @@ function syncSurfaceState({scroll=false}={}){
  const compact=$('#workspaceCompact');if(compact)compact.hidden=!signedIn;
  if(scroll){
   requestAnimationFrame(()=>{
+   const hero=$('#memberHero');
+   if(!key&&location.hash!=='#intentPlanText'&&hero&&!hero.hidden&&tabAlso(hero).includes(tab)){window.scrollTo({top:0,behavior:'smooth'});return}
    const target=location.hash==='#intentPlanText'?$('#intentPlanText'):(key?document.getElementById(key):document.querySelector(`[data-my-tab-section="${tab}"]:not([hidden])`));
    target?.scrollIntoView({behavior:'smooth',block:'start'});
   });
@@ -293,7 +299,11 @@ function initHomeWayfinder(){
  try{activeHomePanel=sessionStorage.getItem('ekodi_my_home_panel')||'intent'}catch{activeHomePanel='intent'}
  if(location.hash==='#memberHome')activeHomePanel='continue';
  if(location.hash==='#intent'||location.hash==='#intentPlanText')activeHomePanel='intent';
- document.querySelectorAll('[data-home-view]').forEach(button=>button.addEventListener('click',()=>setHomePanel(button.dataset.homeView||'intent',{focus:true})));
+ document.querySelectorAll('[data-home-view]').forEach(button=>button.addEventListener('click',()=>{
+ // From 내 서비스/내 활동 the hero's home buttons first return to the 홈 tab.
+ if(activeTabKey()!=='home'){activeHomePanel=['intent','continue'].includes(button.dataset.homeView)?button.dataset.homeView:'intent';try{sessionStorage.setItem('ekodi_my_home_panel',activeHomePanel)}catch{}location.hash='#home';requestAnimationFrame(()=>setHomePanel(activeHomePanel,{focus:true}));return}
+ setHomePanel(button.dataset.homeView||'intent',{focus:true});
+}));
  syncHomePanels();
 }
 
@@ -465,8 +475,8 @@ function workspaceUi(){
  if(!enabled){host.innerHTML='<div class="empty"><strong>격리 스테이징에서는 실제 Workspace를 읽지 않습니다.</strong></div>';return}
  if(!session){host.innerHTML='<div class="empty"><strong>Google 인증 후 Workspace를 확인할 수 있습니다.</strong></div>';return}
  const rows=uniqueWorkspaces();ensureActiveWorkspace();
- if(!rows.length){host.innerHTML='<div class="empty"><strong>아직 연결된 Workspace가 없습니다.</strong><p>개인 서비스를 시작하거나 기관 초대를 받으면 여기에 나타납니다.</p></div>';return}
- host.innerHTML=rows.map(w=>{const active=w.workspace_key===activeWorkspaceKey,action=active?'?? ??':'? ?? ??';return `<button class="workspace-card workspace-button${w.workspace_key===activeWorkspaceKey?' selected':''}" type="button" data-workspace-key="${esc(w.workspace_key)}"><span class="workspace-icon">${w.workspace_kind==='business'?'사':w.workspace_kind==='organization'?'기':'개'}</span><span class="workspace-body"><small>${esc(w.workspace_kind||'personal')}</small><h3>${esc(w.workspace_name||'내 Workspace')}</h3><p>${esc((w.services||[]).join(' · '))}</p><span class="meta"><span>${esc(plan(w.plan))}</span><span>${esc(w.role||'member')}</span>${w.workspace_key===activeWorkspaceKey?'<span>현재 공간</span>':''}<span>${esc(action)}</span></span></span></button>`}).join('');
+ if(!rows.length){host.innerHTML='<div class="empty"><strong>참여 중인 공간이 아직 없습니다.</strong><p>개인 서비스를 시작하거나 기관 초대를 받으면 여기에 나타납니다.</p></div>';return}
+ host.innerHTML=rows.map(w=>{const active=w.workspace_key===activeWorkspaceKey,action=active?'사용 중':'이 공간 열기';return `<button class="workspace-card workspace-button${w.workspace_key===activeWorkspaceKey?' selected':''}" type="button" data-workspace-key="${esc(w.workspace_key)}"><span class="workspace-icon">${w.workspace_kind==='business'?'사':w.workspace_kind==='organization'?'기':'개'}</span><span class="workspace-body"><small>${esc(w.workspace_kind||'personal')}</small><h3>${esc(w.workspace_name||'내 Workspace')}</h3><p>${esc((w.services||[]).join(' · '))}</p><span class="meta"><span>${esc(plan(w.plan))}</span><span>${esc(w.role||'member')}</span>${w.workspace_key===activeWorkspaceKey?'<span>현재 공간</span>':''}<span>${esc(action)}</span></span></span></button>`}).join('');
  host.querySelectorAll('[data-workspace-key]').forEach(button=>button.addEventListener('click',()=>enterWorkspace(button.dataset.workspaceKey||'')));
 }
 async function loadPersonalization(){

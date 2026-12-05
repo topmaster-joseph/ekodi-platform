@@ -60,7 +60,7 @@ test('그 사이트 관리자에게만 그 사이트 관리 화면이 보인다'
   assert.equal(result.body.platformAdmin, false);
 });
 
-test('최고관리자는 사이트 권한이 따로 없어도 모든 사이트 관리와 통합관리가 보인다', async () => {
+test('최고관리자는 사이트 권한이 따로 없어도 모든 사이트관리와 전체관리가 보인다', async () => {
   const result = await access({ platformAdmin: true });
   assert.equal(result.body.canManage, true);
   assert.equal(result.body.adminUrl, '/ekodichurch/admin');
@@ -79,12 +79,20 @@ test('없는 사이트는 관리 화면을 주지 않지만 최고관리자 여�
   assert.equal(result.body.platformAdmin, true);
 });
 
-test('공통 헤더: 로그인 / 이름 · 관리(권한자만) · 통합관리(최고관리자만) · 로그아웃', () => {
+test('공통 헤더: 로그인 / 이름 · 사이트관리(권한자만) · 전체관리(최고관리자만) · 로그아웃', () => {
   const source = read('shell/unified-user-auth.js');
   assert.match(source, /link\.textContent='로그인'/);
   assert.match(source, /out\.textContent='로그아웃'/);
+  // 모든 항목을 링크로 그려 사이트 헤더 메뉴와 같은 글꼴·크기를 따른다(2026-12-05 실화면 확인 후 보완).
+  assert.match(source, /const label=document\.createElement\('a'\);\n    label\.href='\/my\/'/);
+  assert.match(source, /const out=document\.createElement\('a'\);/);
+  assert.doesNotMatch(source, /createElement\('button'\)/);
+  assert.match(source, /actionLink\('사이트관리',manageUrl,'site-admin'\)/);
+  assert.doesNotMatch(source, /'통합관리'|actionLink\('관리'/);
   assert.match(source, /access\.canManage===true&&typeof access\.adminUrl==='string'&&access\.adminUrl\.startsWith\('\/'\)/);
-  assert.match(source, /if\(platformAdmin\)parts\.push\(actionLink\('통합관리','\/admin\/','platform-admin'\)\)/);
+  assert.match(source, /if\(platformAdmin\)parts\.push\(actionLink\('전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'\)\)/);
+  assert.match(source, /const PLATFORM_ADMIN_ENTRY='\/auth\/\?site=admin&direct=1&return_to='\+encodeURIComponent\('https:\/\/ekodi\.kr\/admin\/'\)/);
+  assert.match(source, /String\(item\.textContent\|\|''\)\.trim\(\)==='로그아웃'/, '페이지 자체 로그아웃이 있으면 중복 생략');
   assert.match(source, /workspace-api\/v1\/site-chrome\/access/);
   // 로그아웃은 중앙 세션과 이 탭의 사이트 세션을 함께 지운다(저장은 하지 않음).
   assert.match(source, /auth\/v1\/logout\?scope=local/);
@@ -92,7 +100,7 @@ test('공통 헤더: 로그인 / 이름 · 관리(권한자만) · 통합관리(
   assert.doesNotMatch(source, /localStorage\.setItem|sessionStorage\.setItem|innerHTML/);
   const css = read('shell/user-ui-shell.css');
   assert.match(css, /EKODI-UNIFIED-AUTH-ACTIONS-001/);
-  assert.match(css, /\.ekodi-unified-auth__logout\{appearance:none/);
+  assert.match(css, /\.ekodi-unified-auth__logout\[aria-disabled=true\]/);
 });
 
 test('이미 로그인되어 있으면 로그인 화면에서 묻지 않고 바로 진행한다', () => {

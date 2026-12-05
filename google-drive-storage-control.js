@@ -11,8 +11,10 @@ const ALLOWED_GOOGLE_REDIRECT_URIS = new Set([REDIRECT_URI,CANONICAL_REDIRECT_UR
 const ALLOWED_MARKETING_GOOGLE_REDIRECT_URIS = new Set([MARKETING_YOUTUBE_CALLBACK]);
 const YOUTUBE_SCOPES = ['openid','email','https://www.googleapis.com/auth/youtube.upload','https://www.googleapis.com/auth/youtube.readonly'];
 const GOOGLE_USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo';
-const ADMIN_ORIGIN = 'https://admin.ekodi.kr';
-const ADMIN_RETURN_PATH = '/#storage';
+// admin.ekodi.kr only redirects to the apex admin home and drops the path, so
+// OAuth returns land on the canonical apex Storage screen (owner report 2026-12-05).
+const ADMIN_ORIGIN = 'https://ekodi.kr';
+const ADMIN_RETURN_PATH = '/admin/settings/storage';
 const ADMIN_RETURN = `${ADMIN_ORIGIN}${ADMIN_RETURN_PATH}`;
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -73,7 +75,23 @@ export function oauthCallbackFailureMessage(error = {}) {
     return `Google 인증 코드가 이미 사용되었거나 만료되었습니다. ${retry} (오류 코드: invalid_grant)`;
   if (code === 'GOOGLE_TOKEN_EXCHANGE_FAILED')
     return `Google 인증 코드를 교환하지 못했습니다. ${retry} (오류 코드: ${googleError || code})`;
-  return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'})`;
+  if (/^GOOGLE_DRIVE_API_403$/.test(code) && /accessNotConfigured|SERVICE_DISABLED|BILLING|billing|projectDenied|suspended/i.test(googleError))
+    return `Google Cloud 프로젝트에서 Drive 사용이 막혀 있습니다(결제 계정 정지 또는 Drive API 비활성). 대표님이 Google Cloud 결제·API 상태를 복구해야 연결됩니다. (오류 코드: ${code}${googleError ? ' · ' + googleError : ''})`;
+  const stage = String(error?.stage || '').replace(/[^A-Z_]/g, '');
+  // Storage-side failures (D1/crypto) carry no secrets in their message, but
+  // strip anything address- or token-like before showing a short reason.
+  const detail = stage === 'CONNECTION_SAVE'
+    ? String(error?.message || error?.name || '').replace(/\S+@\S+|[A-Za-z0-9_-]{24,}/g, '').replace(/[^A-Za-z0-9_.:() -]/g, '').trim().slice(0, 120)
+    : '';
+  return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z0-9_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'}${googleError ? ' · ' + googleError : ''}${stage ? ' · ' + stage : ''}${detail ? ' · ' + detail : ''})`;
+}
+
+// Google sign-in succeeded and the credential is saved, but the shared drive
+// was not made ready. Say so instead of silently returning to the admin home.
+export function primaryActivationMessage(result = {}) {
+  const code = String(result?.code || 'PRIMARY_AUTO_ACTIVATE_FAILED').replace(/[^A-Z0-9_]/g, '').slice(0, 60);
+  const detail = String(result?.detail || '').replace(/\S+@\S+|[A-Za-z0-9_-]{24,}/g, '').replace(/[<>&"]/g, '').trim().slice(0, 160);
+  return `Google 계정 연결은 저장됐지만 EKODI 공유드라이브 준비가 끝나지 않았습니다. 이 화면을 캡처해 관리자(Claude)에게 보내 주세요. (오류 코드: ${code}${detail ? ' · ' + detail : ''})`;
 }
 
 function safeAdminReturnPath(value) {
@@ -365,7 +383,11 @@ async function driveFetch(access, path, init = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(data?.error?.message || `Google Drive API failed (${response.status})`);
-    if (response.status === 401) error.code = GOOGLE_REAUTH_REQUIRED;
+    error.status = response.status;
+    // Safe, value-free reason (e.g. accessNotConfigured, SERVICE_DISABLED) so the
+    // callback page can say why without exposing tokens or account data.
+    error.googleError = String(data?.error?.errors?.[0]?.reason || data?.error?.details?.[0]?.reason || data?.error?.status || '');
+    error.code = response.status === 401 ? GOOGLE_REAUTH_REQUIRED : `GOOGLE_DRIVE_API_${response.status}`;
     throw error;
   }
   return data;
@@ -406,7 +428,17 @@ async function primaryStorageConnection(env) {
 async function cheonggyeAccess(env) {
   const row = await primaryStorageConnection(env);
   if (!row) throw new Error('CGMA_PRIMARY_GOOGLE_DRIVE_NOT_READY');
-  return { row, access: await accessToken(env,row) };
+  try { return { row, access: await accessToken(env,row) }; }
+  catch (error) {
+    // R2 캐시가 다시 승인하기 전의(이미 폐기된) 열쇠를 들고 있으면 매번 '연결 끊김'이 된다.
+    // DB의 최신 기본 연결이 다른 열쇠면 그것으로 다시 시도하고, 성공하면 캐시를 고친다(자가 복구).
+    if (!needsGoogleReauth(error) || !env.DB) throw error;
+    const fresh = await env.DB.prepare(`SELECT * FROM storage_connections WHERE role='primary' AND status IN ('ready','connected') ORDER BY updated_at DESC LIMIT 1`).first();
+    if (!fresh?.credential_ciphertext || fresh.credential_ciphertext === row.credential_ciphertext) throw error;
+    const access = await accessToken(env,fresh);
+    await writeCheonggyeConnectionCache(env,fresh).catch(cacheError => console.error('Cheonggye connection cache heal failed',cacheError));
+    return { row:fresh, access };
+  }
 }
 // 청계면상인회 정회원 명단: 원본은 총무가 관리하는 연도 탭(예: '26년', 회비납부순 · 연번/일자/상호/이름/금액/비고, 5~124행).
 // 관리자 화면은 이 원본 탭을 직접 읽고 쓴다. '웹관리' 탭은 업종을 더한 동기 사본(연번·가입일·업종·상호·성명·비고)으로,
@@ -597,7 +629,7 @@ async function selectDriveForConnection(env,row,driveId){
     return {status:403,body:{error:'기본 저장소는 지정된 EKODI Workspace 계정으로만 변경할 수 있습니다.',code:'PRIMARY_WORKSPACE_ACCOUNT_REQUIRED'}};
   let available;
   try { available=await listDrives(env,row); }
-  catch(error) { console.error('Drive select list failed',error); return {error,status:502,body:{error:'Google Drive 목록을 읽을 수 없습니다.',code:'DRIVE_LIST_FAILED'}}; }
+  catch(error) { console.error('Drive select list failed',error?.code||'',error?.googleError||'',error?.status||'',error); return {error,status:502,body:{error:'Google Drive 목록을 읽을 수 없습니다.',code:'DRIVE_LIST_FAILED',reason:[error?.code,error?.googleError,error?.recoveryState,error?.status].filter(Boolean).map(String).join(' ')}}; }
   const selected=available.drives.find(d => d.id === String(driveId || ''));
   if (!selected) return {status:400,body:{error:'이 계정에서 사용할 수 없는 Drive입니다.'}};
   if(row.role==='secondary'&&selected.id===primarySharedDriveId(env)&&
@@ -652,16 +684,29 @@ async function bootstrapPrimaryConnection(env,row){
 // OAuth, select the configured canonical shared drive and build/repair its folder
 // routes with the same guards as the admin buttons. Any refusal keeps the staged
 // row for the manual buttons and leaves the serving connection untouched.
+// 같은 계정 재승인: 공식 공유드라이브·폴더 연결은 그대로 두고, 새 열쇠로 상인회 시트 편집 권한만 확인한 뒤 캐시를 바꾼다.
+async function refreshPrimaryCredentialInPlace(env,id){
+  try {
+    const row=await rowById(env,id);
+    if(!row||row.role!=='primary'||!['ready','connected'].includes(String(row.status||''))||!isCanonicalSharedDrive(env,row)) return {ok:false,code:'PRIMARY_FULL_ACTIVATION_REQUIRED'};
+    const access=await accessToken(env,row);
+    const sheetMeta=await driveFetch(access,`/files/${encodeURIComponent(CHEONGGYE_SPREADSHEET_ID)}?supportsAllDrives=true&fields=id,capabilities(canEdit)`);
+    if(sheetMeta?.id!==CHEONGGYE_SPREADSHEET_ID||sheetMeta?.capabilities?.canEdit!==true) return {ok:false,code:'CHEONGGYE_SHEET_EDIT_ACCESS_REQUIRED'};
+    await writeCheonggyeConnectionCache(env,row);
+    return {ok:true};
+  } catch(error) { console.error('Primary in-place credential refresh failed',error?.code||'',error); return {ok:false,code:'PRIMARY_IN_PLACE_REFRESH_FAILED'}; }
+}
+
 async function autoActivatePrimary(env,id){
   const driveId=primarySharedDriveId(env);
   if(!driveId) return {ok:false,code:'PRIMARY_SHARED_DRIVE_ID_UNSET'};
   try {
     let row=await rowById(env,id); if(!row) return {ok:false,code:'CONNECTION_NOT_FOUND'};
     const picked=await selectDriveForConnection(env,row,driveId);
-    if(picked.status!==200) return {ok:false,code:picked.body?.code||'DRIVE_SELECT_REFUSED'};
+    if(picked.status!==200) return {ok:false,code:picked.body?.code||'DRIVE_SELECT_REFUSED',detail:String(picked.body?.reason||'')};
     row=await rowById(env,id);
     const built=await bootstrapPrimaryConnection(env,row);
-    return built.status===200 ? {ok:true} : {ok:false,code:built.body?.code||'DRIVE_BOOTSTRAP_REFUSED'};
+    return built.status===200 ? {ok:true} : {ok:false,code:built.body?.code||'DRIVE_BOOTSTRAP_REFUSED',detail:String(built.body?.error||'')};
   } catch(error) { console.error('Primary auto-activation failed',error); return {ok:false,code:'PRIMARY_AUTO_ACTIVATE_FAILED'}; }
 }
 
@@ -712,6 +757,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
     const stateRow = await env.DB.prepare('SELECT * FROM storage_oauth_states WHERE nonce_hash=? AND expires_at>?').bind(hash,new Date().toISOString()).first();
     if (!stateRow) return html('이미 사용되었거나 만료된 연결 요청입니다.');
     await env.DB.prepare('DELETE FROM storage_oauth_states WHERE nonce_hash=?').bind(hash).run();
+    let stage = 'TOKEN_EXCHANGE';
     try {
       const token = await tokenRequest(env,{client_id:googleClientId(env),client_secret:String(env.GOOGLE_DRIVE_CLIENT_SECRET),code,grant_type:'authorization_code',redirect_uri:redirectUri});
       if (!token.refresh_token) return html('Google에서 장기 연결용 refresh token을 받지 못했습니다. 연결을 다시 시도해 주세요.');
@@ -719,6 +765,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
       const granted = new Set(String(token.scope || '').split(/\s+/).filter(Boolean));
       const missingScopes = SCOPES.filter(scope => scope.startsWith('https://') && !granted.has(scope));
       if (token.scope && missingScopes.length) return html(oauthCallbackFailureMessage({ code:'GOOGLE_SCOPE_NOT_GRANTED' }));
+      stage = 'DRIVE_PROFILE';
       const profile = await about(token.access_token);
       const email = String(profile.user?.emailAddress || '').trim().toLowerCase();
       const domain = email.split('@')[1] || '';
@@ -730,16 +777,43 @@ export async function handleGoogleDriveStorageControl(request, env) {
          return html(`EKODI 기본 공유드라이브는 ${primaryAccountEmail(env)} 계정으로만 연결할 수 있습니다.`);
        if (payload.role === 'secondary' && payload.accountHint && email !== payload.accountHint)
          return html('요청한 EKODI 공유드라이브 이용 계정과 Google에서 로그인한 계정이 일치하지 않습니다.');
+      stage = 'CONNECTION_SAVE';
       const encrypted = await encryptCredential(env,{refreshToken:token.refresh_token});
-      const id = crypto.randomUUID(); const now = new Date().toISOString();
+      const now = new Date().toISOString();
+      // idx_storage_primary_active allows only ONE non-disabled primary row, so a
+      // second staged primary can never be inserted (owner hit UNIQUE on
+      // 2026-12-05). Re-consenting the same canonical account refreshes that
+      // row's credential in place and keeps its Drive/route mapping; a primary
+      // of another account is never disabled here and the admin is told.
+      if (payload.role === 'primary') {
+        const existing = await env.DB.prepare(`SELECT id,account_email,status FROM storage_connections WHERE role='primary' AND status!='disabled' ORDER BY updated_at DESC LIMIT 1`).first();
+        if (existing && String(existing.account_email||'').trim().toLowerCase() === email) {
+          await env.DB.prepare(`UPDATE storage_connections SET credential_ciphertext=?,credential_iv=?,scopes=?,display_name=?,account_domain=?,updated_at=?,last_verified_at=? WHERE id=?`)
+            .bind(encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),String(profile.user?.displayName || ''),domain,now,now,existing.id).run();
+          // 이미 공식 공유드라이브로 작동하던 같은 계정의 재승인은 열쇠만 바꾸면 된다.
+          // (현재 권한 범위(drive.file·metadata)로는 공유드라이브 목록 API가 403이라
+          //  전체 재활성화를 돌리면 '연결 확인 필요'로 끝나고 캐시가 옛 열쇠로 남았다.)
+          const refreshed = await refreshPrimaryCredentialInPlace(env,existing.id);
+          if (refreshed.ok) return adminRedirect(payload.returnTo);
+          const activation = await autoActivatePrimary(env,existing.id);
+          if (!activation.ok) return html(primaryActivationMessage(activation));
+          return adminRedirect(payload.returnTo);
+        }
+        if (existing)
+          return html('다른 계정의 기본 저장소 연결이 남아 있습니다. 관리자 화면에서 기존 연결을 해제한 뒤 다시 연결해 주세요. (오류 코드: PRIMARY_OTHER_ACCOUNT_ACTIVE)');
+      }
+      const id = crypto.randomUUID();
       // Stage new OAuth without revoking the existing verified primary.
       // Do not cut over until an administrator-verified shared drive is ready.
       await env.DB.prepare(`INSERT INTO storage_connections(id,provider,role,account_email,account_domain,display_name,status,credential_ciphertext,credential_iv,scopes,created_by,created_at,updated_at,last_verified_at) VALUES(?,'google_drive',?,?,?,?, 'connected',?,?,?,?,?,?,?)`)
         .bind(id,payload.role,email,domain,String(profile.user?.displayName || ''),encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),payload.adminEmail,now,now,now).run();
       // Pending credentials must not overwrite the existing Sheets/Drive cache.
-      if (payload.role === 'primary') await autoActivatePrimary(env,id);
+      if (payload.role === 'primary') {
+        const activation = await autoActivatePrimary(env,id);
+        if (!activation.ok) return html(primaryActivationMessage(activation));
+      }
       return adminRedirect(payload.returnTo);
-    } catch (error) { console.error('Google Drive OAuth callback failed',error?.code||'',error?.googleError||'',error?.status||'',error); return html(oauthCallbackFailureMessage(error)); }
+    } catch (error) { console.error('Google Drive OAuth callback failed',stage,error?.code||'',error?.googleError||'',error?.status||'',error); if (error && typeof error === 'object' && !error.stage) { try { error.stage = stage; } catch {} } return html(oauthCallbackFailureMessage(error)); }
   }
 
   if (url.pathname === `${BASE}/cheonggye-members/health` && request.method === 'GET') {

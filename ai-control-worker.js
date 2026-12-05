@@ -780,6 +780,9 @@ export default{async fetch(request,env,ctx){
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/stats/')return statsAsset(request,env,'stats','text/html; charset=utf-8','stats');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/client')return statsAsset(request,env,'stats.js','text/javascript; charset=utf-8','stats-client');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/engine')return statsAsset(request,env,'stats-engine.js','text/javascript; charset=utf-8','stats-engine');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/ui/account.js')return statsAsset(request,env,'account.js','text/javascript; charset=utf-8','ui-account');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/ui/account.css')return statsAsset(request,env,'account.css','text/css; charset=utf-8','ui-account-style');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/stats-core.mjs')return statsAsset(request,env,'stats-core.mjs','text/javascript; charset=utf-8','stats-core');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/style')return statsAsset(request,env,'stats.css','text/css; charset=utf-8','stats-style');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/interpreter/client')return interpreterBrowserAsset(request,env,'interpreter.js','text/javascript; charset=utf-8');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/interpreter/style')return interpreterBrowserAsset(request,env,'interpreter.css','text/css; charset=utf-8');

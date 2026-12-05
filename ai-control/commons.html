@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="필요한 AI는 바로 쓰고, 없으면 함께 만드는 EKODI 모두의 AI">
   <title>EKODI 모두의 AI</title>
-  <link rel="stylesheet" href="/ai/api/commons/style?v=20261123-ai-commons-web-5">
+  <link rel="stylesheet" href="/ai/api/commons/style?v=20261206-ai-commons-web-7">
+  <link rel="stylesheet" href="/ai/api/ui/account.css?v=20261206-ui-2">
 </head>
 <body>
   <header class="site-header">
@@ -19,8 +20,8 @@
         <a href="/ai/#wantTitle">서비스 찾기</a>
         <a href="/ai/#requestTitle">개발 요청</a>
       </nav>
-      <div class="session-bar">
-        <span id="sessionState">서비스를 확인하는 중입니다.</span>
+      <div class="session-bar" id="sessionBar">
+        <span id="sessionState" class="ai-sr-only">서비스를 확인하는 중입니다.</span>
         <a id="loginLink" class="login" href="../auth/?site=ai">로그인</a>
       </div>
     </div>
@@ -218,6 +219,6 @@
 
     <footer><span>EKODI 모두의 AI · 무료 AI 우선 · 답변은 확인 후 사용하세요</span><a href="../">ekodi.kr</a></footer>
   </main>
-  <script type="module" src="/ai/api/commons/client?v=20261123-ai-commons-web-5"></script>
+  <script type="module" src="/ai/api/commons/client?v=20261206-ai-commons-web-7"></script>
 </body>
 </html>
