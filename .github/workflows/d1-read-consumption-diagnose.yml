@@ -25,6 +25,11 @@ concurrency:
   group: d1-read-consumption-diagnose
   cancel-in-progress: true
 
+# Release receipt for every job (the gate runs in validate and diagnose).
+env:
+  EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
+  EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -52,8 +57,6 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
-      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
