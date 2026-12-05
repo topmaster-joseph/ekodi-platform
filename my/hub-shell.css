@@ -281,6 +281,7 @@ body[data-active-tab="account"] #personal-ai{margin-top:0!important;padding-top:
 #account .account-basic-profile,#account .account-basic-identity{min-width:0}
 #account .account-basic-identity .linked-identities{margin:0 0 12px}
 #account .account-basic-identity>.text-link{display:inline-block;margin:4px 0 10px}
+#account .account-basic-identity>#memberConsentManage{display:block;width:max-content;max-width:100%;margin:0 0 10px}
 #account .account-privacy-note{margin:12px 0 0;padding-top:12px;border-top:1px solid #e1e9e2;font-size:13px;line-height:1.65;color:#68766d}
 #account .account-privacy-note a{font-weight:700;color:#31523d;text-decoration:underline;text-underline-offset:3px}
 /* The connection accordion must use the full width; a grid layout squeezed provider cards into tiny columns. */
