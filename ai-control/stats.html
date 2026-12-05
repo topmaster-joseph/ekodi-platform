@@ -6,7 +6,7 @@
   <meta name="description" content="엑셀·CSV 데이터를 올리면 검증된 통계 엔진이 계산하고 쉬운 말로 해석해 주는 EKODI AI 통계분석 도우미. 데이터는 내 기기 밖으로 나가지 않습니다.">
   <title>AI 통계분석 도우미 | EKODI 모두의 AI</title>
   <link rel="canonical" href="https://ekodi.kr/ai/stats/">
-  <link rel="stylesheet" href="../api/stats/style?v=20261205-stats-1">
+  <link rel="stylesheet" href="../api/stats/style?v=20261205-stats-2">
 </head>
 <body>
 <main class="st-shell" id="aiStats" data-ai-stats>
@@ -25,6 +25,7 @@
   <nav class="st-tabs" aria-label="기능 선택">
     <a href="#analyze" class="st-tab">① 데이터 분석</a>
     <a href="#evidence" class="st-tab">② 지원사업 통계근거</a>
+    <a href="/stats" class="st-tab st-tab-out">공식 통계·고급 분석 → 에코디통계</a>
   </nav>
 
   <section class="st-card" id="analyze" aria-labelledby="analyzeTitle">
@@ -58,7 +59,7 @@
   <section class="st-card" id="evidence" aria-labelledby="evidenceTitle">
     <h2 id="evidenceTitle">② 지원사업 통계근거 작성기</h2>
     <p>사업계획서의 '추진 배경·필요성'에 넣을 통계 문단을 출처와 기준연도를 붙여 만들어 드립니다. 숫자는 공식 통계에서 직접 확인한 값을 넣어 주세요.</p>
-    <p class="st-note">공식 통계 찾기: <a href="https://kosis.kr" rel="noopener" target="_blank">국가통계포털 KOSIS</a> · <a href="https://www.data.go.kr" rel="noopener" target="_blank">공공데이터포털</a></p>
+    <p class="st-note">에코디 안에서 찾기: <a href="/stats">에코디통계</a>(국내·지역·세계 공식 통계) · 외부 원출처: <a href="https://kosis.kr" rel="noopener" target="_blank">국가통계포털 KOSIS</a> · <a href="https://www.data.go.kr" rel="noopener" target="_blank">공공데이터포털</a></p>
     <div class="st-grid">
       <label class="st-field">지역·대상<input id="evRegion" placeholder="예: 전남 무안군 청계면"></label>
       <label class="st-field">지표 이름<input id="evIndicator" placeholder="예: 65세 이상 인구"></label>
@@ -73,6 +74,6 @@
 
   <p class="st-foot">통계 엔진 버전 <span id="engineVersion">-</span> · 유의수준 5% 기준 · 결과는 참고용이며 중요한 결정에는 전문가 검토를 권합니다.</p>
 </main>
-<script type="module" src="../api/stats/client?v=20261205-stats-1"></script>
+<script type="module" src="../api/stats/client?v=20261205-stats-2"></script>
 </body>
 </html>
