@@ -44,7 +44,11 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   const PLATFORM_ADMIN_INTENT_KEY='ekodi-platform-admin-intent';
   const PLATFORM_ADMIN_INTENT_MAX_AGE_MS=10*60*1000;
       const AUTH_URL='https://ekodi.kr/auth/';
-  const clean=location.pathname.replace(/\/+$/,'');
+  // Owner decision 2026-12-06: cgma.or.kr/admin is the outside address of ekodi.kr/cgma/admin.
+  // The cgma.or.kr Pages layer proxies this page; resolve routes as /cgma/admin and build links
+  // without the /cgma prefix so the browser keeps showing cgma.or.kr/admin/...
+  const HOST_ALIAS_PREFIX=({'cgma.or.kr':'/cgma'})[location.hostname]||'';
+  const clean=((HOST_ALIAS_PREFIX&&!location.pathname.startsWith(HOST_ALIAS_PREFIX+'/')?HOST_ALIAS_PREFIX:'')+location.pathname).replace(/\/+$/,'');
   const tradeAdminMatch=clean.match(/^\/[^/]+\/trade\/admin(?:\/([^/]+)(?:\/[^/]+)*)?$/i);
   const tradeAdminRoute=Boolean(tradeAdminMatch);
   if(tradeAdminRoute&&!['publishing','marketing','channels'].includes(String(tradeAdminMatch?.[1]||'').toLowerCase()))return;
@@ -78,7 +82,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   const CHANNEL_TARGETS=new Map((CHANNEL_CATALOG||[]).map(target=>[target.id,target]));
   const CHANNEL_PROVIDERS=Object.freeze(Object.fromEntries((CHANNEL_CATALOG||[]).map(target=>[target.id,target])));
   const CHANNEL_AUTH_PATHS=Object.freeze({youtube:'/v1/connect/youtube/start',meta:'/v1/connect/meta/start',threads:'/v1/connect/threads/start'});
-  const base=`/${publicWorkspace}`;
+  const base=HOST_ALIAS_PREFIX&&HOST_ALIAS_PREFIX===`/${publicWorkspace}`?'':`/${publicWorkspace}`;
   const adminBase=standaloneMall?'/ekodimall/admin':service==='mall'?'/ekodimall/admin':service?`${base}/${service}/admin`:`${base}/admin`;
   const sectionHref=key=>key==='overview'?`${adminBase}/overview`:`${adminBase}/${key==='channels'?'channel-settings':key}`;
   const $=id=>document.getElementById(id);

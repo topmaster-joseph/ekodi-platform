@@ -430,11 +430,16 @@ test('mission public activities have per-activity sharing and a compact navigati
   assert.match(archive,/sharedDate/);
 });
 
-test('2026-12-05 Saturday becomes the coal-delivery joint meeting without overwriting operator edits',async()=>{
+test('2026-12-05 Saturday becomes the coal-delivery joint meeting without overwriting operator edits',async t=>{
+  // 그 토요일 이전 시점으로 고정한다(지난 날짜는 'completed'로 바뀌므로 실제 시계에 기대면 12/6부터 깨진다).
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-01T00:00:00Z')});
   const db=fakeDb(),e=env(db),key='site:ekodimission:main|2026-12-05';
   db.events.set(key,{meeting_date:'2026-12-05',starts_at:'11:00',venue:'에코디교회',title:'토요 성경토론과 함께하는 식사',status:'scheduled'});
   await handleSiteBoardRequest(request(),e);
-  assert.deepEqual({...db.events.get(key)},{meeting_date:'2026-12-05',starts_at:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달',status:'scheduled'});
+  // The meeting closes itself once its KST date has passed, so the expected status
+  // follows the clock instead of breaking every PR the day after the event.
+  const expectedStatus=missionKstToday()>'2026-12-05'?'completed':'scheduled';
+  assert.deepEqual({...db.events.get(key)},{meeting_date:'2026-12-05',starts_at:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달',status:expectedStatus});
   const edited=fakeDb(),editedKey=key;
   edited.events.set(editedKey,{meeting_date:'2026-12-05',starts_at:'09:30',venue:'운영진 지정 장소',title:'운영진 수정',status:'scheduled'});
   await handleSiteBoardRequest(request(),env(edited));
