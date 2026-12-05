@@ -30,7 +30,22 @@
     if(waitTimeout){clearTimeout(waitTimeout);waitTimeout=0}
     window.removeEventListener('message',onStartMessage);
   };
-  const notifyReady=()=>{try{window.opener.postMessage({type:'ekodi-google-origin-bridge-ready'},TARGET_ORIGIN)}catch{}};
+  // Owner report 2026-12-06: when the main window signs in without needing this
+  // pre-opened popup (existing Google session), the popup used to sit on
+  // "waiting" forever. Close it once the opener has left the /auth page.
+  const waitStartedAt=Date.now();
+  let sawAuthPage=false;
+  const closeIfOpenerMovedOn=()=>{
+    if(started)return false;
+    let path='';
+    try{path=String(window.opener?.location?.pathname||'')}catch{return false}
+    if(!path)return false;
+    const onAuth=/^\/auth\/?$/.test(path);
+    if(onAuth){sawAuthPage=true;return false}
+    if(sawAuthPage||Date.now()-waitStartedAt>6000){finishReady();status.textContent='EKODI 창에서 로그인이 끝났습니다. 이 창은 닫힙니다.';setTimeout(()=>window.close(),300);return true}
+    return false;
+  };
+  const notifyReady=()=>{if(closeIfOpenerMovedOn())return;try{window.opener.postMessage({type:'ekodi-google-origin-bridge-ready'},TARGET_ORIGIN)}catch{}};
   const startGoogle=(clientId,nonce,state)=>{
     if(started)return;
     if(!validRequest(clientId,nonce,state)){finishReady();fail('유효하지 않은 인증 요청입니다. 창을 닫고 다시 시도해 주세요.');return}
@@ -70,7 +85,7 @@
     window.addEventListener('message',onStartMessage);
     notifyReady();
     readyTimer=setInterval(notifyReady,250);
-    waitTimeout=setTimeout(()=>{if(!started){finishReady();fail('관리자 인증 연결 시간이 초과되었습니다. 창을 닫고 다시 시도해 주세요.')}},15000);
+    waitTimeout=setTimeout(()=>{if(!started&&!closeIfOpenerMovedOn()){finishReady();fail('관리자 인증 연결 시간이 초과되었습니다. 창을 닫고 다시 시도해 주세요.')}},15000);
     return;
   }
 

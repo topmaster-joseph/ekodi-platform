@@ -26,3 +26,11 @@ test('canonical auth path owns the Google bridge and the legacy auth host is ret
   assert.match(build,/google-origin-bridge\.html/);
   assert.match(admin,/new URL\('\/auth\/google-origin-bridge',GOOGLE_BRIDGE_ORIGIN\)/);
 });
+test('pre-opened bridge closes itself once the opener left /auth without using it',async()=>{
+  const {readFileSync:rf}=await import('node:fs');
+  const src=rf(new URL('../auth-site/google-origin-bridge.js',import.meta.url),'utf8');
+  assert.match(src,/const closeIfOpenerMovedOn=\(\)=>\{/);
+  assert.match(src,/if\(started\)return false;/);
+  assert.match(src,/sawAuthPage\|\|Date\.now\(\)-waitStartedAt>6000/);
+  assert.match(src,/const notifyReady=\(\)=>\{if\(closeIfOpenerMovedOn\(\)\)return;/);
+});
