@@ -83,5 +83,13 @@ test('a signed-in member is never labelled Guest and the card speaks plain Korea
   assert.doesNotMatch(on401, /renderGuest\(\)/);
   assert.match(on401, /renderPortfolio\(null, \{ degraded: true \}\)/);
   assert.doesNotMatch(src, /UNIVERSAL MEMBERSHIP|Google 인증 하나로/);
-  assert.match(read('my/index.html'), /\/my\/membership-summary\.js\?v=20261206-member-state-1/);
+  assert.match(read('my/index.html'), /\/my\/membership-summary\.js\?v=20261206-entitlement-ko-1/);
+});
+
+test('AI entitlement card shows Korean labels without repeating 개인 (MY-ENTITLEMENT-KO-20261206)', () => {
+  const src = read('my/membership-summary.js');
+  assert.doesNotMatch(src, /EKODI AI ENTITLEMENT/);
+  assert.match(src, /subject\.type === 'person' \? '개인' : `\$\{subject\.name\} · 기관·단체`/);
+  assert.match(src, /owner:'소유자'/);
+  assert.doesNotMatch(src, /esc\(selected\.role \|\| 'member'\)/);
 });
