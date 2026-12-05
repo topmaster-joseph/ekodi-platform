@@ -790,7 +790,7 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/admin/people'||url.pathname==='/admin/people/')return personAuthorityPage();
         if(url.pathname==='/admin/site-admins'||url.pathname==='/admin/site-admins/')return siteAdminBootstrapPage();
         {const moved=churchWorshipEditorRedirect(url.pathname);if(moved)return moved;}
-        if(isChurchPastorAdminPath(url.pathname))return injectEkodiShell(churchPastorAdminPage(),'church','admin');
+        if(isChurchPastorAdminPath(url.pathname)){if(url.searchParams.get('embed')==='my')return churchPastorAdminPage({embed:true});return injectEkodiShell(churchPastorAdminPage(),'church','admin');}
         // Canonical public/admin address migration: preserve query parameters,
         // use GET/HEAD only and never redirect vendor intake or credential APIs.
         if(['GET','HEAD'].includes(request.method)){

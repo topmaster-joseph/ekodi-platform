@@ -306,3 +306,7 @@ html[data-ekodi-church-unified-admin] .registry-card-head{justify-content:space-
 html[data-ekodi-church-unified-admin] #mainPanel .trade-grid label.span-all{grid-column:1/-1}
 html[data-ekodi-church-unified-admin] #mainPanel .registry-stats{margin:0 0 10px;font-size:13px;color:#475467}
 html[data-ekodi-church-unified-admin] #mainPanel .registry-stats strong{color:#172033}
+
+/* Embedded in the church My Page (?embed=my): the My Page header already frames it. */
+html[data-ekodi-admin-embed="my"] [data-ekodi-admin-topbar]{display:none!important}
+html[data-ekodi-admin-embed="my"] body{background:transparent}
