@@ -47,3 +47,10 @@ body[data-ekodi-ui="USER"] #account .account-privacy-note{font-size:12px}
   body[data-ekodi-ui="USER"] main#home :is(h1){font-size:clamp(26px,7.4vw,34px)!important;line-height:1.18!important}
   body[data-ekodi-ui="USER"] main#home :is(#intent,#myHub,#memberHome,#recommendations,#money,#servicesWayfinder,#workspaces,#activity,#platforms,#account) h2{font-size:22px!important;margin-top:4px!important}
 }
+
+/* MY-HERO-ALL-TABS (2026-12-05): the same greeting hero tops 홈·내 서비스·내 활동; the
+   current tab is the highlighted chip, and the home-only chips step back elsewhere. */
+.home-wayfinder a[aria-current="page"]{border-color:#9ab8ff!important;background:#f7faff!important;box-shadow:0 0 0 3px rgba(63,124,255,.08)}
+.home-wayfinder a[aria-current="page"]>span{background:linear-gradient(145deg,#5a8eff,#306ff1)!important;color:#fff!important}
+.home-wayfinder button.is-off-tab[aria-pressed="true"]{border-color:#d8e4f2!important;background:rgba(255,255,255,.86)!important;box-shadow:none!important}
+.home-wayfinder button.is-off-tab[aria-pressed="true"]>span{background:#eef4ff!important;color:#3f74dd!important}
