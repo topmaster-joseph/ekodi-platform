@@ -99,8 +99,11 @@ test('re-consenting the same primary account refreshes its credential instead of
   assert.match(callback,/PRIMARY_OTHER_ACCOUNT_ACTIVE/);
 });
 
-test('storage action buttons keep readable text on hover',()=>{
+test('storage buttons have distinct readable normal, hover, pressed, focus and disabled states',()=>{
   const css=readFileSync(new URL('../storage-admin.css',import.meta.url),'utf8');
-  assert.match(css,/\.storage-actions \.primary:hover[^{]*\{[^}]*color:#fff!important/);
-  assert.match(css,/\.storage-actions \.secondary:hover[^{]*\{[^}]*color:#182438!important/);
+  assert.match(css,/button\.primary\{background:#182438!important[^}]*color:#fff!important/);
+  assert.match(css,/button\.primary:hover:not\(:disabled\)\{background:#2e4a73!important[^}]*color:#fff!important/);
+  assert.match(css,/button\.secondary:hover:not\(:disabled\)[^{]*\{background:#eef3fa!important/);
+  assert.match(css,/button:focus-visible\{[^}]*box-shadow/);
+  assert.match(css,/button:disabled[^{]*\{background:#e9edf2!important[^}]*color:#7d8a9c!important/);
 });
