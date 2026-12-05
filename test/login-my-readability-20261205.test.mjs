@@ -19,7 +19,7 @@ test('login page explains itself with a 3-step icon flow instead of paragraphs',
 test('My EKODI loads the glance layer after the shell styles', () => {
   const html = read('my/index.html');
   const shell = html.indexOf('/my/hub-shell.css?v=');
-  const glance = html.indexOf('/my/glance.css?v=20261205-glance-1');
+  const glance = html.indexOf('/my/glance.css?v=20261206-dedupe-1');
   assert.ok(shell > 0 && glance > shell);
 });
 
@@ -27,7 +27,7 @@ test('glance layer hides kicker labels and lead copy, never status lines or form
   const css = read('my/glance.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(css, /p\.eyebrow/);
   assert.match(css, /:is\(h1,h2,h3\):not\(\.recommendation-card h3\) \+ p:not\(\[class\]\)/);
-  assert.doesNotMatch(css, /(profile-status|label|input|button|form)[^{]*\{display:none/);
+  assert.doesNotMatch(css, /(profile-status|(?<![\w-])(label|input|button|form)(?![\w-]))[^{]*\{display:none/);
   for (const id of ['intent', 'myHub', 'memberHome', 'money', 'workspaces', 'activity', 'platforms', 'account']) {
     assert.match(css, new RegExp(`#${id} h2::before\\{content:`));
   }
@@ -49,14 +49,29 @@ test('the seamless login card itself shows the 3 steps and folds the email form 
 test('the greeting hero tops 홈, 내 서비스 and 내 활동 and marks the current tab', () => {
   const html = read('my/index.html');
   assert.match(html, /id="memberHero"[^>]*data-my-tab-section="home" data-my-tab-also="services activity"/);
-  assert.match(html, /href="#platforms" data-hero-tab="services"/);
-  assert.match(html, /href="#activity" data-hero-tab="activity"/);
+  // 내 서비스·내 활동 live in the header tab bar only (MY-DEDUPE-20261206).
+  const hero = html.slice(html.indexOf('id="memberHero"'), html.indexOf('</section>', html.indexOf('id="memberHero"')));
+  assert.doesNotMatch(hero, /href="#platforms"|href="#activity"/);
   const app = read('my/app.js');
   assert.match(app, /section\.dataset\.myTabSection!==tab&&!tabAlso\(section\)\.includes\(tab\)/);
   assert.match(app, /\[data-member-only\][^\n]*tab!=='home'&&!tabAlso\(section\)\.includes\(tab\)/);
-  assert.match(app, /\[data-hero-tab\][^\n]*aria-current','page'/);
   // Switching to those tabs keeps the hero in view instead of scrolling it away.
   assert.match(app, /tabAlso\(hero\)\.includes\(tab\)\)\{window\.scrollTo\(\{top:0/);
   // 내 정보 keeps its own top screen.
   assert.doesNotMatch(html, /data-my-tab-also="[^"]*account/);
+});
+
+test('My EKODI shows no duplicated menus, developer ids or broken Korean (MY-DEDUPE-20261206)', () => {
+  const css = read('my/glance.css');
+  assert.match(css, /\.my-footer-inner > nav,\s*body\[data-ekodi-ui="USER"\] \.my-footer-note\{display:none!important\}/);
+  assert.match(css, /#workspaceList \.platform-admin-workspace ~ \.empty p\{display:none\}/);
+  const app = read('my/app.js');
+  assert.match(app, /action=active\?'사용 중':'이 공간 열기'/);
+  assert.doesNotMatch(app, /'\?\?[ ?]*\?\?'/, 'no mojibake placeholders left in UI strings');
+  assert.match(app, /참여 중인 공간이 아직 없습니다/);
+  const intent = read('my/intent-navigator.js');
+  assert.doesNotMatch(intent, />INTENT PLAN|<small>CAPABILITIES</);
+  assert.match(intent, /<small>추천 결과<\/small>/);
+  const html = read('my/index.html');
+  assert.match(html, /\/my\/intent-navigator\.js\?v=20261206-dedupe-v1/);
 });
