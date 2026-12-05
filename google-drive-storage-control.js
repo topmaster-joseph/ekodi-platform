@@ -551,13 +551,33 @@ async function connectionRows(env) {
 }
 async function rowById(env, id) { return env.DB.prepare('SELECT * FROM storage_connections WHERE id=? AND status != ?').bind(id,'disabled').first(); }
 
+// 공유드라이브 최상위(=드라이브 ID) 메타데이터와 이 계정의 역할로 drives.list와 같은 모양을 만든다.
+// 관리자(organizer)만 canManageMembers, 쓰기 가능 역할만 canAddChildren(그룹으로 받은 권한은 인정하지 않아 더 엄격).
+async function sharedDriveByMetadata(access, driveId, email) {
+  const id = encodeURIComponent(driveId);
+  const [file, perms] = await Promise.all([
+    driveFetch(access, `/files/${id}?supportsAllDrives=true&fields=id,name,driveId,createdTime`),
+    driveFetch(access, `/files/${id}/permissions?supportsAllDrives=true&fields=permissions(emailAddress,role,type)`),
+  ]);
+  if (!file?.id || file.id !== driveId) return null;
+  const mine = (perms.permissions || []).find(p => p.type === 'user' && String(p.emailAddress || '').toLowerCase() === String(email || '').toLowerCase());
+  const role = String(mine?.role || '');
+  return { id:file.id, name:file.name, createdTime:file.createdTime, hidden:false,
+    capabilities:{ canManageMembers:role === 'organizer', canAddChildren:['organizer','fileOrganizer','writer'].includes(role) } };
+}
 async function listDrives(env, row) {
   const access = await accessToken(env,row);
-  const [profile, shared] = await Promise.all([
-    about(access), driveFetch(access, '/drives?pageSize=100&fields=drives(id,name,createdTime,hidden,capabilities(canAddChildren,canManageMembers))')
-  ]);
-  const root = await driveFetch(access, '/files/root?fields=id,name&supportsAllDrives=true');
   const preferredId = primarySharedDriveId(env);
+  const profile = await about(access);
+  let shared;
+  try { shared = await driveFetch(access, '/drives?pageSize=100&fields=drives(id,name,createdTime,hidden,capabilities(canAddChildren,canManageMembers))'); }
+  catch (error) {
+    // drives.list는 drive·drive.readonly 범위가 있어야 한다. 에코디는 drive.file·drive.metadata.readonly만
+    // 요청하므로 403 insufficientPermissions가 난다. 지정된 공식 공유드라이브 하나만 메타데이터 범위로 확인한다.
+    if (error?.status !== 403 || !preferredId) throw error;
+    shared = { drives:[await sharedDriveByMetadata(access, preferredId, profile.user?.emailAddress)].filter(Boolean) };
+  }
+  const root = await driveFetch(access, '/files/root?fields=id,name&supportsAllDrives=true');
   const sharedDrives = (shared.drives || [])
     .filter(d => !d.hidden)
     .map(d => ({...d,rootId:d.id,type:'shared-drive',preferred:Boolean(preferredId && d.id === preferredId)}))
