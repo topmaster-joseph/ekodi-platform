@@ -2,7 +2,7 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261205a';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261205b';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -45,7 +45,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   const message = (text, error = false) => { const el = $('#cgmaAccMessage'); if (el) { el.textContent = text || ''; el.dataset.error = error ? 'true' : 'false'; el.hidden = !text; } };
   async function act(label, work, done) {
     if (busy) return; busy = true; state(`${label} 중`); message(`${label} 중입니다…`);
-    try { const note = await work(); await refresh(true); message(note || done || '저장했습니다.'); state('저장됨'); }
+    // work()가 서버 응답 객체를 돌려주면 안내 문구로 쓰지 않는다(문자열만 안내).
+    try { const note = await work(); await refresh(true); message(typeof note === 'string' && note ? note : done || '저장했습니다.'); state('저장됨'); }
     catch (error) { message(error.message, true); state(`${label} 실패`); if (error.code === 'CGMA_ACCOUNTING_CONFLICT' || error.code === 'CGMA_ACCOUNTING_SHEET_CHANGED') await refresh(true); }
     finally { busy = false; }
   }
