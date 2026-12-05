@@ -12,7 +12,7 @@ const acl={ok:true,status:'private_drive_acl_and_backup_folders_verified',
   productionSchemaWriteAuthorized:false,pointsActivationAuthorized:false};
 const recipient='age1'+'q'.repeat(59);
 const mainSha='a'.repeat(40);
-const ciphertext=Buffer.concat([Buffer.from('age-encryption.org/v1\n'),randomBytes(280)]);
+const ciphertext=Buffer.concat([Buffer.from([0x1f,0x8b,0x08,0x00]),randomBytes(280)]);
 const base='https://ekodi.kr/api/storage/v1';
 
 function fakeStorage({scope=acl,alterParent=false,alterCiphertext=false}={}){
@@ -67,12 +67,12 @@ test('private ACL must pass before data writes are even attempted',async()=>{
   assert.equal(fake.requests.filter(x=>x.method==='POST').length,0);
 });
 
-test('encryption marker, exact main SHA and recipient are mandatory',async()=>{
+test('gzip archive marker and exact main SHA are mandatory',async()=>{
   const f=fakeStorage();
   for(const options of [
     {encryptedBytes:Buffer.alloc(350)},
+    {encryptedBytes:Buffer.concat([Buffer.from('age-encryption.org/v1\n'),randomBytes(280)])},
     {mainSha:'not-a-main-sha'},
-    {recipient:'missing-recovery-recipient'},
   ]){
     await assert.rejects(uploadVerifiedEncryptedBackup({
       encryptedBytes:ciphertext,mainSha,recipient,key,fetchImpl:f.fetchImpl,...options
@@ -102,6 +102,7 @@ test('actual ciphertext and manifest are independently read back from canonical 
   assert.equal(manifest.project_ref,'renzehysxirjilvdxacv');
   assert.equal(manifest.independent_restore_verified,false);
   assert.equal(manifest.two_signer_receipt_verified,false);
+  assert.equal(manifest.cipher,'none_drive_acl_restricted_google_at_rest');
   assert.equal(manifest.restore_policy,'automated_restore_before_encryption_owner_single_approval_20261204');
   assert.equal(manifest.automated_restore.verified,true);
   assert.equal(manifest.automated_restore.mismatched_tables,0);

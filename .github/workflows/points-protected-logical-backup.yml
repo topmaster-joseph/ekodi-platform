@@ -1,7 +1,7 @@
 name: EKODI Points Protected Free-plan Logical Backup (Manual)
 
 # No backup runs on PR, push or cron. Requires production environment access,
-# owner-managed age recipient and DB URL, and independently verified Drive ACL.
+# owner-managed DB URL, and independently verified Drive ACL.
 # Does not perform restore, DDL, function deployment or points activation.
 on:
   workflow_dispatch:
@@ -38,7 +38,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
       SUPABASE_PROD_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
-      POINTS_BACKUP_AGE_RECIPIENT: ${{ secrets.POINTS_BACKUP_AGE_RECIPIENT }}
       EKODI_STORAGE_GATEWAY_KEY: ${{ secrets.EKODI_STORAGE_GATEWAY_KEY }}
     steps:
       - uses: actions/checkout@v7
@@ -62,7 +61,6 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_MAIN_SHA"
           test -n "$SUPABASE_PROD_DB_URL"
           test -n "$EKODI_STORAGE_GATEWAY_KEY"
-          [[ "$POINTS_BACKUP_AGE_RECIPIENT" =~ ^age1[a-z0-9]{30,120}$ ]]
           node --input-type=module -e '
             const u=new URL(process.env.SUPABASE_PROD_DB_URL);
             const ref="renzehysxirjilvdxacv";
@@ -74,14 +72,7 @@ jobs:
           '
           test "$(supabase --version)" = 2.122.1
           node scripts/points-protected-backup-transfer.mjs --acl-only
-      - name: Install supported age encryption tool
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          sudo apt-get -qq update
-          sudo apt-get -qq install -y age
-          command -v age
-      - name: Dump roles, schema and data, encrypt immediately, verify actual Drive readback
+      - name: Dump roles, schema and data, restore-verify, store in ACL-verified Drive, verify readback
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -130,8 +121,9 @@ jobs:
           echo "::notice title=automated restore verification::$restore_summary"
           export POINTS_BACKUP_AUTOMATED_RESTORE="$restore_summary"
           (cd "$restore_home" && supabase stop --no-backup >/dev/null 2>&1) || true
-          age -r "$POINTS_BACKUP_AGE_RECIPIENT" -o "$dir/backup.age" "$dir/backup.tar.gz"
-          export POINTS_BACKUP_ENCRYPTED_PATH="$dir/backup.age"
+          # Owner decision 2026-12-05: no age key. The archive goes only to the
+          # ACL-verified Shared Drive backup folder (approved super admins).
+          export POINTS_BACKUP_ENCRYPTED_PATH="$dir/backup.tar.gz"
           export POINTS_BACKUP_EXPECTED_MAIN_SHA="$EXPECTED_MAIN_SHA"
           node scripts/points-protected-backup-transfer.mjs --encrypted-upload
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_MAIN_SHA"
@@ -141,7 +133,7 @@ jobs:
         run: |
           {
             echo '### Protected Supabase logical backup'
-            echo 'Only an encrypted archive and a pending-restore manifest may have been uploaded.'
+            echo 'Only the restore-verified archive and its manifest may have been uploaded, to the ACL-verified Shared Drive backup folder.'
             echo 'The dump was restored into a throwaway local database and its row counts were verified before encryption (owner decision 2026-12-04).'
             echo 'No SQL schema write, functions deployment, grants, rewards, transfer, donation or spend activation.'
             echo 'Never treat this run as migration or economic-release authorization.'
