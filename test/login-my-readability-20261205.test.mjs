@@ -75,3 +75,13 @@ test('My EKODI shows no duplicated menus, developer ids or broken Korean (MY-DED
   const html = read('my/index.html');
   assert.match(html, /\/my\/intent-navigator\.js\?v=20261206-dedupe-v1/);
 });
+
+test('a signed-in member is never labelled Guest and the card speaks plain Korean (MY-MEMBERSHIP-20261206)', () => {
+  const src = read('my/membership-summary.js');
+  const start = src.indexOf('if (response.status === 401) {');
+  const on401 = src.slice(start, src.indexOf('if (!response.ok)', start));
+  assert.doesNotMatch(on401, /renderGuest\(\)/);
+  assert.match(on401, /renderPortfolio\(null, \{ degraded: true \}\)/);
+  assert.doesNotMatch(src, /UNIVERSAL MEMBERSHIP|Google 인증 하나로/);
+  assert.match(read('my/index.html'), /\/my\/membership-summary\.js\?v=20261206-member-state-1/);
+});

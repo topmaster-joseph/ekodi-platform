@@ -428,7 +428,17 @@ async function primaryStorageConnection(env) {
 async function cheonggyeAccess(env) {
   const row = await primaryStorageConnection(env);
   if (!row) throw new Error('CGMA_PRIMARY_GOOGLE_DRIVE_NOT_READY');
-  return { row, access: await accessToken(env,row) };
+  try { return { row, access: await accessToken(env,row) }; }
+  catch (error) {
+    // R2 캐시가 다시 승인하기 전의(이미 폐기된) 열쇠를 들고 있으면 매번 '연결 끊김'이 된다.
+    // DB의 최신 기본 연결이 다른 열쇠면 그것으로 다시 시도하고, 성공하면 캐시를 고친다(자가 복구).
+    if (!needsGoogleReauth(error) || !env.DB) throw error;
+    const fresh = await env.DB.prepare(`SELECT * FROM storage_connections WHERE role='primary' AND status IN ('ready','connected') ORDER BY updated_at DESC LIMIT 1`).first();
+    if (!fresh?.credential_ciphertext || fresh.credential_ciphertext === row.credential_ciphertext) throw error;
+    const access = await accessToken(env,fresh);
+    await writeCheonggyeConnectionCache(env,fresh).catch(cacheError => console.error('Cheonggye connection cache heal failed',cacheError));
+    return { row:fresh, access };
+  }
 }
 // 청계면상인회 정회원 명단: 원본은 총무가 관리하는 연도 탭(예: '26년', 회비납부순 · 연번/일자/상호/이름/금액/비고, 5~124행).
 // 관리자 화면은 이 원본 탭을 직접 읽고 쓴다. '웹관리' 탭은 업종을 더한 동기 사본(연번·가입일·업종·상호·성명·비고)으로,
@@ -674,6 +684,19 @@ async function bootstrapPrimaryConnection(env,row){
 // OAuth, select the configured canonical shared drive and build/repair its folder
 // routes with the same guards as the admin buttons. Any refusal keeps the staged
 // row for the manual buttons and leaves the serving connection untouched.
+// 같은 계정 재승인: 공식 공유드라이브·폴더 연결은 그대로 두고, 새 열쇠로 상인회 시트 편집 권한만 확인한 뒤 캐시를 바꾼다.
+async function refreshPrimaryCredentialInPlace(env,id){
+  try {
+    const row=await rowById(env,id);
+    if(!row||row.role!=='primary'||!['ready','connected'].includes(String(row.status||''))||!isCanonicalSharedDrive(env,row)) return {ok:false,code:'PRIMARY_FULL_ACTIVATION_REQUIRED'};
+    const access=await accessToken(env,row);
+    const sheetMeta=await driveFetch(access,`/files/${encodeURIComponent(CHEONGGYE_SPREADSHEET_ID)}?supportsAllDrives=true&fields=id,capabilities(canEdit)`);
+    if(sheetMeta?.id!==CHEONGGYE_SPREADSHEET_ID||sheetMeta?.capabilities?.canEdit!==true) return {ok:false,code:'CHEONGGYE_SHEET_EDIT_ACCESS_REQUIRED'};
+    await writeCheonggyeConnectionCache(env,row);
+    return {ok:true};
+  } catch(error) { console.error('Primary in-place credential refresh failed',error?.code||'',error); return {ok:false,code:'PRIMARY_IN_PLACE_REFRESH_FAILED'}; }
+}
+
 async function autoActivatePrimary(env,id){
   const driveId=primarySharedDriveId(env);
   if(!driveId) return {ok:false,code:'PRIMARY_SHARED_DRIVE_ID_UNSET'};
@@ -767,6 +790,11 @@ export async function handleGoogleDriveStorageControl(request, env) {
         if (existing && String(existing.account_email||'').trim().toLowerCase() === email) {
           await env.DB.prepare(`UPDATE storage_connections SET credential_ciphertext=?,credential_iv=?,scopes=?,display_name=?,account_domain=?,updated_at=?,last_verified_at=? WHERE id=?`)
             .bind(encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),String(profile.user?.displayName || ''),domain,now,now,existing.id).run();
+          // 이미 공식 공유드라이브로 작동하던 같은 계정의 재승인은 열쇠만 바꾸면 된다.
+          // (현재 권한 범위(drive.file·metadata)로는 공유드라이브 목록 API가 403이라
+          //  전체 재활성화를 돌리면 '연결 확인 필요'로 끝나고 캐시가 옛 열쇠로 남았다.)
+          const refreshed = await refreshPrimaryCredentialInPlace(env,existing.id);
+          if (refreshed.ok) return adminRedirect(payload.returnTo);
           const activation = await autoActivatePrimary(env,existing.id);
           if (!activation.ok) return html(primaryActivationMessage(activation));
           return adminRedirect(payload.returnTo);
