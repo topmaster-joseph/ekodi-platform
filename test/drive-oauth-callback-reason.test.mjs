@@ -11,3 +11,14 @@ test('Google 연결 실패 화면은 원인과 다시 시도 방법을 알려 �
   assert.match(msg({}), /\/admin\/settings\/storage/);
   assert.doesNotMatch(msg({ googleError:'<script>', code:'GOOGLE_TOKEN_EXCHANGE_FAILED' }), /<script>/);
 });
+
+test('Drive API failures show a safe status, reason and stage instead of a bare generic code',async()=>{
+  const {oauthCallbackFailureMessage:msg}=await import('../google-drive-storage-control.js');
+  const blocked=msg({code:'GOOGLE_DRIVE_API_403',googleError:'accessNotConfigured',stage:'DRIVE_PROFILE'});
+  assert.match(blocked,/Google Cloud 프로젝트에서 Drive 사용이 막혀/);
+  assert.match(blocked,/GOOGLE_DRIVE_API_403 · accessNotConfigured/);
+  const other=msg({code:'GOOGLE_DRIVE_API_500',googleError:'backendError',stage:'DRIVE_PROFILE'});
+  assert.match(other,/GOOGLE_DRIVE_API_500 · backendError · DRIVE_PROFILE/);
+  assert.match(msg({stage:'CONNECTION_SAVE'}),/GOOGLE_OAUTH_CALLBACK_FAILED · CONNECTION_SAVE/);
+  assert.doesNotMatch(msg({code:'X',googleError:'ya29.token<script>'}),/<script>|ya29\./);
+});
