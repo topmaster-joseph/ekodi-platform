@@ -54,3 +54,11 @@ body[data-ekodi-ui="USER"] #account .account-privacy-note{font-size:12px}
 .home-wayfinder a[aria-current="page"]>span{background:linear-gradient(145deg,#5a8eff,#306ff1)!important;color:#fff!important}
 .home-wayfinder button.is-off-tab[aria-pressed="true"]{border-color:#d8e4f2!important;background:rgba(255,255,255,.86)!important;box-shadow:none!important}
 .home-wayfinder button.is-off-tab[aria-pressed="true"]>span{background:#eef4ff!important;color:#3f74dd!important}
+
+/* MY-DEDUPE-20261206: one place per thing. The header nav is the only tab bar, so the
+   footer's repeat of 내 서비스·내 활동·내 정보 and its second slogan step aside; the
+   admin card and an empty workspace list no longer read as a contradiction. */
+body[data-ekodi-ui="USER"] .my-footer-inner > nav,
+body[data-ekodi-ui="USER"] .my-footer-note{display:none!important}
+#workspaceList .platform-admin-workspace ~ .empty p{display:none}
+#workspaceList .platform-admin-workspace ~ .empty{padding:14px 18px}
