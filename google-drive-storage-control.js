@@ -684,6 +684,19 @@ async function bootstrapPrimaryConnection(env,row){
 // OAuth, select the configured canonical shared drive and build/repair its folder
 // routes with the same guards as the admin buttons. Any refusal keeps the staged
 // row for the manual buttons and leaves the serving connection untouched.
+// 같은 계정 재승인: 공식 공유드라이브·폴더 연결은 그대로 두고, 새 열쇠로 상인회 시트 편집 권한만 확인한 뒤 캐시를 바꾼다.
+async function refreshPrimaryCredentialInPlace(env,id){
+  try {
+    const row=await rowById(env,id);
+    if(!row||row.role!=='primary'||!['ready','connected'].includes(String(row.status||''))||!isCanonicalSharedDrive(env,row)) return {ok:false,code:'PRIMARY_FULL_ACTIVATION_REQUIRED'};
+    const access=await accessToken(env,row);
+    const sheetMeta=await driveFetch(access,`/files/${encodeURIComponent(CHEONGGYE_SPREADSHEET_ID)}?supportsAllDrives=true&fields=id,capabilities(canEdit)`);
+    if(sheetMeta?.id!==CHEONGGYE_SPREADSHEET_ID||sheetMeta?.capabilities?.canEdit!==true) return {ok:false,code:'CHEONGGYE_SHEET_EDIT_ACCESS_REQUIRED'};
+    await writeCheonggyeConnectionCache(env,row);
+    return {ok:true};
+  } catch(error) { console.error('Primary in-place credential refresh failed',error?.code||'',error); return {ok:false,code:'PRIMARY_IN_PLACE_REFRESH_FAILED'}; }
+}
+
 async function autoActivatePrimary(env,id){
   const driveId=primarySharedDriveId(env);
   if(!driveId) return {ok:false,code:'PRIMARY_SHARED_DRIVE_ID_UNSET'};
@@ -777,6 +790,11 @@ export async function handleGoogleDriveStorageControl(request, env) {
         if (existing && String(existing.account_email||'').trim().toLowerCase() === email) {
           await env.DB.prepare(`UPDATE storage_connections SET credential_ciphertext=?,credential_iv=?,scopes=?,display_name=?,account_domain=?,updated_at=?,last_verified_at=? WHERE id=?`)
             .bind(encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),String(profile.user?.displayName || ''),domain,now,now,existing.id).run();
+          // 이미 공식 공유드라이브로 작동하던 같은 계정의 재승인은 열쇠만 바꾸면 된다.
+          // (현재 권한 범위(drive.file·metadata)로는 공유드라이브 목록 API가 403이라
+          //  전체 재활성화를 돌리면 '연결 확인 필요'로 끝나고 캐시가 옛 열쇠로 남았다.)
+          const refreshed = await refreshPrimaryCredentialInPlace(env,existing.id);
+          if (refreshed.ok) return adminRedirect(payload.returnTo);
           const activation = await autoActivatePrimary(env,existing.id);
           if (!activation.ok) return html(primaryActivationMessage(activation));
           return adminRedirect(payload.returnTo);
