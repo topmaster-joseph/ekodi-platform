@@ -69,3 +69,10 @@ test('identity-api stores consent per EKODI person with the same version and val
   // Consent endpoints sit behind the authenticated-user check.
   assert.ok(api.indexOf('const user=await currentUser(req);') < api.indexOf('path==="/consent"'));
 });
+
+test('My EKODI offers a way back to the consent screen to change choices', () => {
+  const my = read('my/index.html');
+  assert.match(my, /id="memberConsentManage" href="https:\/\/ekodi\.kr\/auth\/\?site=my&consent=1&return_to=https%3A%2F%2Fekodi\.kr%2Fmy%2F%23account"/);
+  // ?consent=1 forces the gate open even for a member who already agreed.
+  assert.match(read('auth-site/client-auth.js'), /ensureMemberConsent\(s,\{force:params\.get\('consent'\)==='1'\}\)/);
+});
