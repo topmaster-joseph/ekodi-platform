@@ -70,7 +70,8 @@ async function accountingSession(request, env, deps) {
 async function readSettings(db) {
   const rows = await db.prepare(`SELECT key,value FROM cgma_acc_settings`).all();
   const map = Object.fromEntries((rows.results || []).map(row => [row.key, row.value]));
-  const publicYears = String(map.public_years || '').split(',').filter(validYear).sort();
+  // 공개 항목: '2026' = 그 연도 결산(지난·올해) 또는 예산(다음 연도), '2026-budget' = 올해·지난 연도의 예산만 공개.
+  const publicYears = String(map.public_years || '').split(',').filter(validPublicKey).sort();
   return { sourceUrl:map.source_url || '', sourceVisibleToMembers:map.source_visible_members === '1', publicYears, syncWithSource:map.source_sync === '1' && Boolean(syncSheetId(map.source_url)), sheetState:map };
 }
 const saveSetting = (db, key, value, email) => db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(key, value, email, new Date().toISOString());
@@ -87,6 +88,7 @@ async function syncCarry(db, year) {
 }
 const kstYear = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 4);
 const validYear = value => /^20\d{2}$/.test(String(value || ''));
+const validPublicKey = value => /^20\d{2}(-budget)?$/.test(String(value || ''));
 const nowIso = () => new Date().toISOString();
 
 async function listYears(db) {
@@ -188,14 +190,17 @@ export async function handleCgmaAccounting(request, env, deps) {
       const year = String(url.searchParams.get('year') || '');
       if (!validYear(year)) return reply({ error:'연도를 확인해 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
       const settings = await readSettings(db);
-      if (!settings.publicYears.includes(year)) return publicReply({ ok:true, year, published:false });
+      // mode=budget: 예산만 보는 화면. 'YYYY-budget' 또는 다음 연도의 'YYYY'가 공개되어 있으면 보인다.
+      const budgetMode = url.searchParams.get('mode') === 'budget';
+      const allowed = budgetMode ? settings.publicYears.includes(`${year}-budget`) || (settings.publicYears.includes(year) && Number(year) > Number(kstYear())) : settings.publicYears.includes(year);
+      if (!allowed) return publicReply({ ok:true, year, mode:budgetMode ? 'budget' : 'settlement', published:false });
       await syncCarry(db, year);
       const { entries, budget } = await loadYear(db, year);
-      if (!entries.length && !budget.items.length) return publicReply({ ok:true, year, published:false });
+      if (!entries.length && !budget.items.length) return publicReply({ ok:true, year, mode:budgetMode ? 'budget' : 'settlement', published:false });
       const summary = accountingView({ year, years:[year], entries, budget, role:'member' }).summary;
       const pick = section => ({ budget:section.budget, actual:section.actual, items:section.items.map(group => ({ name:group.name, basis:group.lines.map(line => line.basis).filter(Boolean).join(' / '), budget:group.budget, actual:group.actual, unclassified:Boolean(group.unclassified) })) });
       const activity = entries.filter(entry => entry.direction !== 'opening').length;
-      return publicReply({ ok:true, year, published:true, settled:activity > 0, transactionCount:activity, opening:summary.opening, balance:summary.balance, income:pick(summary.income), expense:pick(summary.expense), checkedAt:nowIso() });
+      return publicReply({ ok:true, year, mode:budgetMode ? 'budget' : 'settlement', published:true, settled:activity > 0, transactionCount:activity, opening:summary.opening, balance:summary.balance, income:pick(summary.income), expense:pick(summary.expense), checkedAt:nowIso() });
     } catch (error) {
       console.error('CGMA accounting public summary failed', error);
       return reply({ error:'요약을 불러오지 못했습니다.', code:'CGMA_ACCOUNTING_FAILED' }, 500);
@@ -250,7 +255,7 @@ export async function handleCgmaAccounting(request, env, deps) {
         // 처음 켤 때 기준: 'sheet'(기본) = 시트 내용으로 웹을 맞춤, 'web' = 웹 내용을 시트에 씀.
         if (enable) statements.push(saveSetting(db, `sheet_hash_${year}`, '', session.email), saveSetting(db, `sheet_dirty_${year}`, body.syncPrefer === 'web' ? '1' : '0', session.email));
       }
-      if (Array.isArray(body.publicYears)) statements.push(saveSetting(db, 'public_years', [...new Set(body.publicYears.map(String).filter(validYear))].sort().join(','), session.email));
+      if (Array.isArray(body.publicYears)) statements.push(saveSetting(db, 'public_years', [...new Set(body.publicYears.map(String).filter(validPublicKey))].sort().join(','), session.email));
       await db.batch(statements);
       await audit(db, session, 'settings-update', { syncWithSource:body.syncWithSource === undefined ? undefined : Boolean(body.syncWithSource), syncPrefer:body.syncPrefer, sourceUrlSet:Boolean(sourceUrl), sourceVisibleToMembers:Boolean(body.sourceVisibleToMembers), publicYears:Array.isArray(body.publicYears) ? body.publicYears : undefined });
       return reply({ ok:true });
@@ -370,6 +375,8 @@ export async function handleCgmaAccounting(request, env, deps) {
     if (sub === '/years' && request.method === 'POST') {
       const target = String(body.year || '');
       if (!validYear(target)) return reply({ error:'연도를 확인해 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      // 새 장부는 올해·다음 해까지만 연다(먼 미래 연도 실수 방지).
+      if (![kstYear(), String(Number(kstYear()) + 1)].includes(target)) return reply({ error:`새 연도는 올해(${kstYear()}) 또는 다음 해(${Number(kstYear()) + 1})만 시작할 수 있습니다.`, code:'CGMA_ACCOUNTING_YEAR_OUT_OF_RANGE' }, 400);
       if (years.includes(target)) return reply({ error:`${target}년 장부가 이미 있습니다.`, code:'CGMA_ACCOUNTING_YEAR_EXISTS' }, 409);
       const prior = years.filter(y => y < target).sort((a, b) => b.localeCompare(a))[0];
       const statements = [];
