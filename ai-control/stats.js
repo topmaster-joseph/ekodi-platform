@@ -1,6 +1,6 @@
 // EKODI AI 통계분석 도우미 — browser client (EKODI-AI-STATS-001). No network calls here: data stays on device. (The header login indicator lives in account.js.)
 import { STATS_ENGINE_VERSION, parseCsv, describe, welchTTest, crosstab, pearson, olsRegression, cronbachAlpha, growth, interpret, fmtP, josa } from './engine?v=20261205-stats-3';
-import { bootAccount } from '/ai/api/ui/account.js?v=20261205-ui-1';
+import { bootAccount } from '/ai/api/ui/account.js?v=20261206-ui-2';
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
