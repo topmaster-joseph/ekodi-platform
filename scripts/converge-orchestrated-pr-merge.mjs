@@ -290,6 +290,9 @@ const controlApiTouched=changedFiles.some(file=>
   'notification-control.js',
   'notification-webpush.js',
   'operator-notify.js',
+  // SEARCH-EXPOSURE-FIX-20261128: 홈페이지 후속 기한 알림은 Mission Control cron 에 묶인다.
+  'homepage-followup-alert.js',
+  'homepage-sales-automation.js',
   // Search Visibility evidence D1 API is part of Control API deployment ownership.
   'search-visibility-control.js',
   // JOURNAL-EDITOR-ALERTS-20261113: 저널 편집부 알림 API(최고관리자 전용)는 Control API에 묶인다.
@@ -375,6 +378,15 @@ const marketingPublishingTouched=changedFiles.some(file=>
   file==='deploy/manifests/marketing-publishing.worker.json'||
   file==='.github/workflows/deploy-marketing-publishing.yml'
 );
+// CF-DISCOVERY-DISPATCH-20261205: 검색·AI 크롤러 정책(robots 계약·Cloudflare ai_* 설정)이 바뀌면
+// 토큰 병합 뒤에도 Cloudflare 존 정책을 같은 발급 영수증으로 반영한다(main push 가 없으므로).
+const cloudflareDiscoveryTouched=changedFiles.some(file=>[
+  'discovery-layer.js',
+  'scripts/enforce-cloudflare-discovery-policy.mjs',
+  'DISCOVERY_LAYER.md',
+  'governance/security/discovery-secure-projection.md',
+  '.github/workflows/cloudflare-discovery-policy.yml',
+].includes(file));
 const spaceTouched=changedFiles.some(file=>
   file.startsWith('space/')||
   file==='space-worker.js'||
@@ -964,6 +976,14 @@ async function dispatchPostMergeDeploys(){
     });
     if(!dispatch.r.ok)fail('CGMA Apex Edge deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-cgma-apex-edge.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(cloudflareDiscoveryTouched){
+    const dispatch=await api('/actions/workflows/cloudflare-discovery-policy.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('Cloudflare Discovery Policy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'cloudflare-discovery-policy.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   // Only the guarded operating-space workflow can mutate production.
   // The originating orchestrator release receipt is mandatory.
