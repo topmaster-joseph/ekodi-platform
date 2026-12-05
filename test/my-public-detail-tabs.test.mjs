@@ -20,7 +20,7 @@ test('public and digital card settings have four accessible task tabs without du
  assert.match(app,/initPublicDetailTabs\(\);/);
  assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
  assert.match(css,/@media\(max-width:720px\)/);
- assert.match(html,/my\/app\.js\?v=20261204-login-devices-v1/);
+ assert.match(html,/my\/app\.js\?v=20261205-hero-all-tabs-v1/);
 });
 
 function buildFixture(){
