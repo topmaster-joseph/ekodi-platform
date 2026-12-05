@@ -2,7 +2,7 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261205b';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206a';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -27,6 +27,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   let data = null, year = '', tab = '', busy = false;
   let filter = { kind:'', category:'', q:'' };
   let editing = null, editingBudget = '', editingAccount = null, armed = '';
+  // 표 안 입력줄의 작성 중 값: 검색·필터로 표를 다시 그려도 입력한 내용이 사라지지 않게 보관한다.
+  let newDraft = {}, editDraft = {};
   const $ = selector => root.querySelector(selector);
   const isManager = () => data?.role === 'manager';
 
@@ -143,22 +145,26 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   }
 
   // ── 세부내역 ──
-  function entryForm() {
-    const entry = editing;
-    const kind = entry ? (entry.kind === '수입' ? '수입' : '지출') : '지출';
+  // 총무는 표 안에서 바로 입력·수정한다: 맨 윗줄이 새 거래 입력줄, ‘수정’을 누르면 그 줄이 입력칸으로 바뀐다.
+  // 표 안에는 <form>을 둘 수 없으므로 입력칸은 form 속성으로 표 밖의 빈 폼(cgmaAccNewForm·cgmaAccEditForm)에 연결한다.
+  const defaultDate = () => (year === today().slice(0, 4) ? today() : `${year}-12-31`);
+  function categoryOptions(kind, current) {
     const options = categoriesFor(kind);
-    const keep = entry?.category && !options.includes(entry.category) ? entry.category : '';
-    const date = entry?.date || (year === today().slice(0, 4) ? today() : `${year}-12-31`);
-    return `<aside class="cgma-acc-side"><form id="cgmaAccForm" class="cgma-acc-form">
-      <h3>${entry ? '거래 수정' : '수입·지출 입력'}</h3>
-      ${entry ? `<p class="cgma-acc-note">${esc(entry.date)} · ${esc(entry.description)}</p>` : ''}
-      <div class="cgma-acc-seg" role="radiogroup" aria-label="구분"><label><input type="radio" name="kind" value="수입"${kind === '수입' ? ' checked' : ''}><span>수입</span></label><label><input type="radio" name="kind" value="지출"${kind === '지출' ? ' checked' : ''}><span>지출</span></label></div>
-      <label>일자<input type="date" name="date" required value="${esc(date)}"></label>
-      <label>항목<select name="category"><option value="">미분류(나중에 지정)</option>${keep ? `<option value="${esc(keep)}" selected>${esc(keep)} (예산에 없는 항목)</option>` : ''}${options.map(name => `<option${name === entry?.category ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
-      <label>내역<input name="description" maxlength="300" required placeholder="예: 임원 회의 식대 (3회)" value="${esc(entry?.description)}"></label>
-      <label>금액(원)<input name="amount" inputmode="numeric" required placeholder="50000" value="${entry ? esc(Math.abs(entry.amount)) : ''}"></label>
-      <div class="cgma-acc-buttons"><button type="submit" class="primary">${entry ? '수정 저장' : '저장'}</button>${entry ? '<button type="button" id="cgmaAccCancel">취소</button>' : ''}</div>
-    </form></aside>`;
+    const keep = current && !options.includes(current) ? current : '';
+    return `<option value="">미분류</option>${keep ? `<option value="${esc(keep)}" selected>${esc(keep)} (예산에 없음)</option>` : ''}${options.map(name => `<option value="${esc(name)}"${name === current ? ' selected' : ''}>${esc(name)}</option>`).join('')}`;
+  }
+  function editorRow(formId, values, mode) {
+    const f = ` form="${formId}"`;
+    const kind = values.kind === '수입' ? '수입' : '지출';
+    return `<tr class="cgma-acc-rowedit" data-row-mode="${mode}">
+      <td><input type="date" name="date"${f} required value="${esc(values.date || defaultDate())}" aria-label="일자"></td>
+      <td><select name="kind"${f} aria-label="구분"><option${kind === '수입' ? ' selected' : ''}>수입</option><option${kind === '지출' ? ' selected' : ''}>지출</option></select></td>
+      <td><select name="category"${f} aria-label="항목">${categoryOptions(kind, values.category || '')}</select></td>
+      <td class="desc"><input name="description"${f} maxlength="300" required placeholder="${mode === 'new' ? '새 거래 내역 입력 후 Enter' : '내역'}" value="${esc(values.description)}" aria-label="내역"></td>
+      <td class="num"><input name="amount"${f} inputmode="numeric" required placeholder="금액" value="${esc(values.amount)}" aria-label="금액(원)"></td>
+      <td class="num">${mode === 'edit' ? num(values.balance) : ''}</td>
+      <td class="cgma-acc-row-actions"><button type="submit"${f} class="primary">${mode === 'new' ? '추가' : '저장'}</button>${mode === 'edit' ? '<button type="button" id="cgmaAccCancel">취소</button>' : ''}</td>
+    </tr>`;
   }
   function renderLedger() {
     const categories = [...new Set(data.entries.map(entry => entry.category || UNCLASSIFIED))];
@@ -176,9 +182,13 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const actions = entry => !manage ? '' : entry.direction === 'opening' ? '<td></td>' : `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button><button type="button" class="danger" data-delete="${esc(entry.id)}">삭제</button></td>`;
     const option = (value, label, current) => `<option value="${esc(value)}"${value === current ? ' selected' : ''}>${esc(label)}</option>`;
     const tools = `<div class="cgma-acc-filters"><select data-filter="kind" aria-label="구분">${option('', '구분 전체', filter.kind)}${option('수입', '수입', filter.kind)}${option('지출', '지출', filter.kind)}</select><select data-filter="category" aria-label="항목">${option('', '항목 전체', filter.category)}${option(UNCLASSIFIED, UNCLASSIFIED, filter.category)}${categories.filter(c => c !== UNCLASSIFIED).map(c => option(c, c, filter.category)).join('')}</select><input type="search" data-filter="q" placeholder="내역·항목 검색" value="${esc(filter.q)}" aria-label="검색"><span>${rows.length}건</span></div>`;
-    const body = rows.map(entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${editing?.id === entry.id ? ' data-selected="true"' : ''}><td>${esc(entry.date ? entry.date.slice(2).replaceAll('-', '.') : '')}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`).join('') || `<tr><td colspan="${manage ? 7 : 6}" class="empty">조건에 맞는 내역이 없습니다.</td></tr>`;
-    const table = `<div class="cgma-acc-main">${tools}<div class="cgma-acc-table"><table class="ledger"><thead><tr><th>일자</th><th>구분</th><th>항목</th><th>내역</th><th>금액</th><th>잔액</th>${manage ? '<th>관리</th>' : ''}</tr></thead><tbody>${body}</tbody></table></div><p class="cgma-acc-note">최근 거래가 위에 보입니다.</p></div>`;
-    return manage ? `<div class="cgma-acc-workspace">${entryForm()}${table}</div>` : table;
+    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${manage && entry.direction !== 'opening' ? ` data-row-edit="${esc(entry.id)}" title="두 번 누르면 이 줄에서 바로 수정"` : ''}><td>${esc(entry.date ? entry.date.slice(2).replaceAll('-', '.') : '')}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
+    const editRow = entry => editorRow('cgmaAccEditForm', { ...entry, amount:Math.abs(entry.amount), ...editDraft }, 'edit');
+    const body = rows.map(entry => (manage && editing?.id === entry.id ? editRow(entry) : viewRow(entry))).join('') || `<tr><td colspan="${manage ? 7 : 6}" class="empty">조건에 맞는 내역이 없습니다.</td></tr>`;
+    const addRow = manage ? editorRow('cgmaAccNewForm', newDraft, 'new') : '';
+    const forms = manage ? '<form id="cgmaAccNewForm" hidden></form><form id="cgmaAccEditForm" hidden></form>' : '';
+    const note = manage ? '맨 윗줄에 바로 입력하고 Enter(또는 ‘추가’)를 누르면 저장됩니다. 기존 거래는 ‘수정’을 누르거나 줄을 두 번 누르면 그 자리에서 고칠 수 있습니다(Esc 취소). 최근 거래가 위에 보입니다.' : '최근 거래가 위에 보입니다.';
+    return `<div class="cgma-acc-main">${tools}${forms}<div class="cgma-acc-table"><table class="ledger${manage ? ' editable' : ''}"><thead><tr><th>일자</th><th>구분</th><th>항목</th><th>내역</th><th>금액</th><th>잔액</th>${manage ? '<th>관리</th>' : ''}</tr></thead><tbody>${addRow}${body}</tbody></table></div><p class="cgma-acc-note">${note}</p></div>`;
   }
 
   // ── 통장현황 ──
@@ -242,6 +252,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       if (!tab) tab = TABS.some(([key]) => key === requestedTab) ? requestedTab : (isManager() ? 'ledger' : 'budget');
       if (!isManager() && ['audit', 'settings'].includes(tab)) tab = 'budget';
       if (editing) editing = data.entries.find(entry => entry.id === editing.id) || null;
+      if (!editing) editDraft = {};
       $('#cgmaAccYear').innerHTML = data.years.map(y => `<option value="${esc(y)}"${y === year ? ' selected' : ''}>${esc(y)}년</option>`).join('');
       $('#cgmaAccRole').textContent = isManager() ? '총무 관리' : '회원 열람';
       const source = $('#cgmaAccSource');
@@ -257,19 +268,29 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     }
   }
 
+  function saveEntry(form, target) {
+    const f = form.elements;
+    const payload = { date:f.date.value, kind:f.kind.value, category:f.category.value, description:f.description.value.trim(), amount:digits(f.amount.value) };
+    if (!payload.date || !payload.description || !payload.amount) { message('일자·내역·금액을 입력해 주세요.', true); (!payload.description ? f.description : !payload.amount ? f.amount : f.date)?.focus(); return; }
+    return act('저장', async () => {
+      if (target) await request(`/entries/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) });
+      else await request('/entries', { method:'POST', body:JSON.stringify(payload) });
+      if (target) { editing = null; editDraft = {}; }
+      // 연속 입력: 일자·구분·항목은 그대로 두고 내역·금액만 비운다.
+      else newDraft = { date:payload.date, kind:payload.kind, category:payload.category };
+      return target ? '거래를 수정했습니다.' : `추가했습니다${payload.category ? '' : ' (미분류)'}. 다음 거래를 이어서 입력하세요.`;
+    }).then(() => { if (!target && tab === 'ledger') root.querySelector('[data-row-mode="new"] input[name="description"]')?.focus(); });
+  }
+  function startEdit(id) {
+    editing = data.entries.find(item => item.id === id) || null; editDraft = {};
+    renderPanel();
+    const input = root.querySelector('[data-row-mode="edit"] input[name="description"]');
+    input?.focus(); input?.scrollIntoView({ behavior:'smooth', block:'nearest' });
+  }
   const budgetLine = id => (data.budgetItems || []).find(item => item.id === id);
   const submitters = {
-    cgmaAccForm(form) {
-      const f = form.elements;
-      const payload = { date:f.date.value, kind:f.kind.value, category:f.category.value, description:f.description.value.trim(), amount:digits(f.amount.value) };
-      const target = editing;
-      return act('저장', async () => {
-        if (target) await request(`/entries/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) });
-        else await request('/entries', { method:'POST', body:JSON.stringify(payload) });
-        editing = null;
-        return target ? '거래를 수정했습니다.' : `저장했습니다${payload.category ? '' : ' (미분류)'}.`;
-      });
-    },
+    cgmaAccNewForm(form) { return saveEntry(form, null); },
+    cgmaAccEditForm(form) { return saveEntry(form, editing); },
     cgmaAccBudgetForm(form) { const f = form.elements; return act('예산 추가', () => request('/budget', { method:'POST', body:JSON.stringify({ direction:f.direction.value, name:f.name.value, basis:f.basis.value, budget:digits(f.budget.value) }) }), '예산 항목을 추가했습니다.'); },
     cgmaAccAccountForm(form) {
       const f = form.elements, target = editingAccount;
@@ -289,7 +310,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   renderShell();
   $('#cgmaAccRefresh').addEventListener('click', () => refresh(false));
   $('#cgmaAccPrint').addEventListener('click', () => window.print());
-  $('#cgmaAccYear').addEventListener('change', event => { year = event.target.value; editing = null; editingBudget = ''; refresh(false); });
+  $('#cgmaAccYear').addEventListener('change', event => { year = event.target.value; editing = null; editDraft = {}; newDraft = {}; editingBudget = ''; refresh(false); });
   root.addEventListener('submit', event => {
     event.preventDefault();
     const form = event.target;
@@ -305,12 +326,12 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (jump) { tab = 'ledger'; filter = { kind:'', category:UNCLASSIFIED, q:'' }; return renderPanel(); }
     const t = event.target.closest('button'); if (!t || !root.contains(t)) return;
     if (t.dataset.tab) { tab = t.dataset.tab; return renderPanel(); }
-    if (t.dataset.edit) { editing = data.entries.find(item => item.id === t.dataset.edit) || null; renderPanel(); $('#cgmaAccForm')?.scrollIntoView({ behavior:'smooth', block:'nearest' }); return; }
-    if (t.id === 'cgmaAccCancel') { editing = null; return renderPanel(); }
+    if (t.dataset.edit) return startEdit(t.dataset.edit);
+    if (t.id === 'cgmaAccCancel') { editing = null; editDraft = {}; return renderPanel(); }
     if (t.dataset.delete) {
       const entry = data.entries.find(item => item.id === t.dataset.delete);
       if (!entry || !confirmTwice(`entry:${entry.id}`, t)) return;
-      return act('삭제', async () => { await request(`/entries/${entry.id}`, { method:'DELETE', body:JSON.stringify({ version:entry.version }) }); if (editing?.id === entry.id) editing = null; }, `${entry.description} 거래를 삭제했습니다.`);
+      return act('삭제', async () => { await request(`/entries/${entry.id}`, { method:'DELETE', body:JSON.stringify({ version:entry.version }) }); if (editing?.id === entry.id) { editing = null; editDraft = {}; } }, `${entry.description} 거래를 삭제했습니다.`);
     }
     if (t.dataset.budgetEdit) { editingBudget = editingBudget === t.dataset.budgetEdit ? '' : t.dataset.budgetEdit; renderPanel(); root.querySelector(`[data-budget-form="${CSS.escape(t.dataset.budgetEdit)}"] input`)?.focus(); return; }
     if (t.dataset.budgetCancel) { editingBudget = ''; return renderPanel(); }
@@ -330,13 +351,25 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   root.addEventListener('change', event => {
     const key = event.target.dataset?.filter;
     if (key && key !== 'q') { filter[key] = event.target.value; return renderPanel(); }
-    if (event.target.name === 'kind' && event.target.form?.id === 'cgmaAccForm') {
-      const select = event.target.form.elements.category;
-      select.innerHTML = `<option value="">미분류(나중에 지정)</option>` + categoriesFor(event.target.value).map(name => `<option>${esc(name)}</option>`).join('');
+    const form = event.target.form;
+    if (form && (form.id === 'cgmaAccNewForm' || form.id === 'cgmaAccEditForm')) {
+      if (event.target.name === 'kind') form.elements.category.innerHTML = categoryOptions(event.target.value, '');
+      keepDraft(form);
     }
   });
-  root.addEventListener('input', event => { if (event.target.dataset?.filter === 'q') { filter.q = event.target.value || ''; const pos = event.target.selectionStart; renderPanel(); const input = root.querySelector('[data-filter="q"]'); input?.focus(); input?.setSelectionRange(pos, pos); } });
-  root.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && event.target.dataset?.jump) { event.preventDefault(); event.target.click(); } });
+  // 표 안 입력줄 값 보관(검색어 입력 등으로 표를 다시 그려도 유지).
+  function keepDraft(form) {
+    const f = form.elements;
+    const values = { date:f.date.value, kind:f.kind.value, category:f.category.value, description:f.description.value, amount:f.amount.value };
+    if (form.id === 'cgmaAccNewForm') newDraft = values; else editDraft = values;
+  }
+  root.addEventListener('dblclick', event => {
+    if (!isManager() || event.target.closest('button,input,select,a')) return;
+    const row = event.target.closest('tr[data-row-edit]');
+    if (row && root.contains(row)) startEdit(row.dataset.rowEdit);
+  });
+  root.addEventListener('input', event => { const owner = event.target.form; if (owner && (owner.id === 'cgmaAccNewForm' || owner.id === 'cgmaAccEditForm')) return keepDraft(owner); if (event.target.dataset?.filter === 'q') { filter.q = event.target.value || ''; const pos = event.target.selectionStart; renderPanel(); const input = root.querySelector('[data-filter="q"]'); input?.focus(); input?.setSelectionRange(pos, pos); } });
+  root.addEventListener('keydown', event => { if (event.key === 'Escape' && editing && event.target.closest?.('[data-row-mode="edit"]')) { editing = null; editDraft = {}; renderPanel(); return; } if ((event.key === 'Enter' || event.key === ' ') && event.target.dataset?.jump) { event.preventDefault(); event.target.click(); } });
   await refresh(false);
   return { refresh };
 }
