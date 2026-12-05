@@ -130,7 +130,7 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'policies', group: 'accounts', icon: '§', labels: { ko: '정책 내부경로', en: 'Policy Internal Route' }, internal: true },
 
   { id: 'public-site-controls', group: 'settings', icon: '▤', labels: { ko: '공통 UI·사이트 설정', en: 'Shared UI & Site Settings' }, risk: 'high' },
-  { id: 'language-status', group: 'settings', icon: '文', labels: { ko: '언어·번역 설정', en: 'Language & Translation Settings' } },
+  { id: 'language-status', group: 'settings', icon: '文', labels: { ko: '언어·번역 현황', en: 'Language & Translation Status' } },
   { id: 'ai-module-spec', group: 'settings', icon: 'API', labels: { ko: '외부 연동·API', en: 'External Integrations & API' }, risk: 'high' },
   { id: 'storage', group: 'settings', icon: '▣', labels: { ko: '보관함·저장소', en: 'Archive & Storage' }, risk: 'high' },
   { id: 'ai-settings', group: 'ai', icon: '⚙', labels: { ko: 'AI·자동화 정책', en: 'AI & Automation Policies' }, risk: 'high', governance: { track:'agent', changeClass:'yellow', controlPlane:true, globalPolicyMutation:'super_admin' } },
