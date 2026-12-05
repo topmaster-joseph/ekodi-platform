@@ -45,3 +45,18 @@ test('the seamless login card itself shows the 3 steps and folds the email form 
   // Reset, verification and explicit email-mode links open the form straight away.
   assert.match(email, /openByDefault=resetOnly\|\|searchNow\.has\('ekodi_email_mode'\)\|\|searchNow\.has\('ekodi_email_action'\)/);
 });
+
+test('the greeting hero tops 홈, 내 서비스 and 내 활동 and marks the current tab', () => {
+  const html = read('my/index.html');
+  assert.match(html, /id="memberHero"[^>]*data-my-tab-section="home" data-my-tab-also="services activity"/);
+  assert.match(html, /href="#platforms" data-hero-tab="services"/);
+  assert.match(html, /href="#activity" data-hero-tab="activity"/);
+  const app = read('my/app.js');
+  assert.match(app, /section\.dataset\.myTabSection!==tab&&!tabAlso\(section\)\.includes\(tab\)/);
+  assert.match(app, /\[data-member-only\][^\n]*tab!=='home'&&!tabAlso\(section\)\.includes\(tab\)/);
+  assert.match(app, /\[data-hero-tab\][^\n]*aria-current','page'/);
+  // Switching to those tabs keeps the hero in view instead of scrolling it away.
+  assert.match(app, /tabAlso\(hero\)\.includes\(tab\)\)\{window\.scrollTo\(\{top:0/);
+  // 내 정보 keeps its own top screen.
+  assert.doesNotMatch(html, /data-my-tab-also="[^"]*account/);
+});
