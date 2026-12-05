@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import {renderAccount} from '/ai/api/ui/account.js?v=20261205-ui-1';
+import {renderAccount,profileOptions} from '/ai/api/ui/account.js?v=20261206-ui-2';
 
 const $=id=>document.getElementById(id);
 const state={config:null,client:null,session:null,categories:[],requests:[],sourceServiceId:'',activeCategory:''};
@@ -13,7 +13,7 @@ async function api(path,options={}){
   const response=await fetch(apiUrl(path),{...options,headers,cache:'no-store'});const data=await response.json().catch(()=>({}));
   if(!response.ok)throw Object.assign(new Error(data.error||`http_${response.status}`),{status:response.status,data});return data;
 }
-function setSession(session){state.session=session||null;$('loginLink').hidden=Boolean(state.session);renderAccount($('sessionBar'),{session:state.session,client:state.client,login:$('loginLink').href});$('sessionState').textContent=state.session?'로그인됨':'둘러보기 · 대화는 로그인 후';updateChatSession();void loadChatAvailability();if($('assistanceHistory'))void loadAssistanceHistory();if($('assistanceAdminPanel'))void loadAssistanceAdmin()}
+function setSession(session){state.session=session||null;$('loginLink').hidden=Boolean(state.session);renderAccount($('sessionBar'),{session:state.session,client:state.client,login:$('loginLink').href,...profileOptions(state.config)});$('sessionState').textContent=state.session?'로그인됨':'둘러보기 · 대화는 로그인 후';updateChatSession();void loadChatAvailability();if($('assistanceHistory'))void loadAssistanceHistory();if($('assistanceAdminPanel'))void loadAssistanceAdmin()}
 function serviceStatusMeta(service){return [service.categoryLabel,service.availabilityLabel,service.deliveryLabel].filter(Boolean).join(' · ')||'운영 · 바로 실행'}
 function serviceButton(service){
   const link=document.createElement('a');link.className='service-button';link.href=service.launchUrl;
