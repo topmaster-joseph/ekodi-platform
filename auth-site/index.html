@@ -43,6 +43,13 @@
     .flow-methods i{font-style:normal;font-weight:900;font-size:10px;width:16px;height:16px;border-radius:5px;display:grid;place-items:center;font-family:Arial,sans-serif}
     .m-g{background:#fff;color:#4285f4;border:1px solid #dadce0}.m-k{background:#fee500;color:#191919}.m-n{background:#03c75a;color:#fff}.m-e{background:#edf3ee;color:#174f38}
     .principles,#signedOutCopy{display:none!important}
+    .card-flow{list-style:none;margin:0 0 14px;padding:0;display:flex;gap:6px}
+    .card-flow li{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border-radius:10px;background:#f1f5f1;color:#24352b;font-size:12px;font-weight:700;white-space:nowrap}
+    .card-flow li span{color:#174f38;font-size:14px}
+    html:not([data-seamless-sso="1"]) .card-flow{display:none}
+    .ekodi-email-toggle{width:100%;margin-top:10px;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#24352b;border:1px solid #ccd2cd;border-radius:12px;font-weight:700}
+    .ekodi-email-toggle[aria-expanded="true"]{background:#eef3ef}
+    .ekodi-email-password[hidden],.ekodi-email-toggle[hidden]{display:none!important}
     footer a{color:inherit}
     @media(max-width:780px){.shell{padding-top:26px!important;gap:20px!important}.intro h1{font-size:clamp(32px,9vw,44px);margin:8px 0 0}.login-flow{margin-top:16px}.flow-icon{width:50px;height:50px;border-radius:16px}.login-flow li+li::before{top:24px}.login-flow b{font-size:13px}}
   </style>
@@ -64,6 +71,7 @@
       <div class="service-line"><div><small>접속 서비스</small><strong id="serviceName">EKODI</strong></div><span id="serviceBadge">인증 필요</span></div>
 
       <div id="signedOut">
+        <ol class="card-flow" aria-label="로그인 3단계"><li><span aria-hidden="true">①</span>수단 선택</li><li><span aria-hidden="true">②</span>에코디 ID 하나</li><li><span aria-hidden="true">③</span>보던 화면</li></ol>
         <div id="googleButtonHost" class="google-button-host" aria-label="현재 사용 가능한 로그인 수단"><div class="login-skeleton" data-login-skeleton aria-hidden="true"><span></span><span></span><span></span></div></div>
         <div id="federatedButtonHost" class="federated-button-host hide" aria-label="추가 로그인 수단"></div>
         <button id="googleRetry" class="google-btn hide" type="button"><span class="gmark">G</span><span>다시 시도</span></button>
