@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {countDumpRows,compareCounts,restoredCounts} from '../scripts/points-backup-restore-verify.mjs';
+import {countDumpRows,compareCounts,restoredCounts,filterApplicationData} from '../scripts/points-backup-restore-verify.mjs';
 
 const dump=[
   'SET statement_timeout = 0;',
@@ -49,10 +49,29 @@ test('restore failure shows a masked first error line',()=>{
   const wf=readFileSync(new URL('../.github/workflows/points-protected-logical-backup.yml',import.meta.url),'utf8');
   assert.match(wf,/grep -m1 -E 'ERROR:' "\$dir\/restore\.log"/);
   assert.match(wf,/s\/'\[\^'\]\*'\/'…'\/g/);
-  assert.match(wf,/case "\$err" in \*data\.sql:\*\)/);
+  assert.match(wf,/case "\$err" in \*"does not exist"\*\) ;; \*data\.sql:\*\|\*data\.app\.sql:\*\)/);
 });
 
 test('restore runs as the local stack superuser so roles.sql can alter reserved roles',()=>{
   const wf=readFileSync(new URL('../.github/workflows/points-protected-logical-backup.yml',import.meta.url),'utf8');
   assert.match(wf,/RESTORE_DB_URL='postgresql:\/\/supabase_admin:postgres@127\.0\.0\.1:54322\/postgres'/);
+});
+
+test('managed Supabase schemas are left out of the restore check, application data kept',()=>{
+  const sql=[
+    'COPY "auth"."users" ("id", "email") FROM stdin;','1\ta@b','2\tc@d','\\.',
+    "SELECT pg_catalog.setval('\"auth\".\"refresh_tokens_id_seq\"', 5, true);",
+    'COPY "public"."point_ledger" ("id") FROM stdin;','1','\\.',
+    "SELECT pg_catalog.setval('\"public\".\"point_ledger_id_seq\"', 1, true);",
+    'COPY storage.objects (id) FROM stdin;','x','\\.',
+  ].join('\n');
+  const r=filterApplicationData(sql);
+  assert.equal(r.skippedTables,2);assert.equal(r.skippedRows,3);
+  assert.doesNotMatch(r.sql,/auth|storage\.objects|a@b/);
+  assert.match(r.sql,/"public"\."point_ledger"/);
+  assert.match(r.sql,/point_ledger_id_seq/);
+  assert.deepEqual([...countDumpRows(r.sql)],[['"public"."point_ledger"',1]]);
+  const wf=readFileSync(new URL('../.github/workflows/points-protected-logical-backup.yml',import.meta.url),'utf8');
+  assert.match(wf,/--filter-app "\$dir\/data\.sql" >"\$dir\/data\.app\.sql"/);
+  assert.match(wf,/tar -C "\$dir" -czf "\$dir\/backup\.tar\.gz" roles\.sql schema\.sql data\.sql/);
 });
