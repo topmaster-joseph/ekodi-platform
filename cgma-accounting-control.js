@@ -95,6 +95,10 @@ async function listYears(db) {
   const rows = await db.prepare(`SELECT year FROM cgma_acc_entries UNION SELECT year FROM cgma_acc_budget`).all();
   return [...new Set((rows.results || []).map(row => String(row.year)).filter(validYear))].sort((a, b) => b.localeCompare(a));
 }
+// '새로 시작'만 눌러 0원 시작 잔액 한 줄만 있는 연도는 비어 있는 장부로 본다(구글시트 가져오기 허용).
+export const isBlankYear = ({ entries = [], budget = {} } = {}) => !(budget.items || []).length
+  && entries.every(entry => entry.direction === 'opening' && !Number(entry.amount));
+
 async function loadYear(db, year) {
   const [entries, budget, accounts] = await Promise.all([
     db.prepare(`SELECT id,entry_date AS date,seq,kind,category,description,amount,version FROM cgma_acc_entries WHERE year=? ORDER BY entry_date,seq`).bind(year).all(),
@@ -223,7 +227,7 @@ export async function handleCgmaAccounting(request, env, deps) {
       await syncCarry(db, year);
       const { entries, budget } = await loadYear(db, year);
       const view = accountingView({ year, years:[...new Set([year, ...years])].sort((a, b) => b.localeCompare(a)), entries, budget, role:session.role });
-      view.empty = !entries.length && !budget.items.length;
+      view.empty = isBlankYear({ entries, budget });
       view.importAvailable = session.role === 'manager' && view.empty;
       const settings = await readSettings(db);
       view.sourceUrl = session.role === 'manager' || settings.sourceVisibleToMembers ? settings.sourceUrl : '';
@@ -398,13 +402,15 @@ export async function handleCgmaAccounting(request, env, deps) {
       const sheetId = sheetIdFromUrl(body.sheetUrl);
       if (!validYear(target) || !sheetId) return reply({ error:'기존 구글시트 주소를 확인해 주세요.', code:'CGMA_ACCOUNTING_IMPORT_SOURCE_INVALID' }, 400);
       const existing = await loadYear(db, target);
-      if (existing.entries.length || existing.budget.items.length) return reply({ error:`${target}년 자료가 이미 있어 가져오지 않았습니다.`, code:'CGMA_ACCOUNTING_IMPORT_NOT_EMPTY' }, 409);
+      if (!isBlankYear(existing)) return reply({ error:`${target}년 자료가 이미 있어 가져오지 않았습니다.`, code:'CGMA_ACCOUNTING_IMPORT_NOT_EMPTY' }, 409);
       let ledgerValues, budgetValues;
       try { [ledgerValues, budgetValues] = await Promise.all([fetchSheetCsv(sheetId, ledgerSheetName(target), deps.fetch), fetchSheetCsv(sheetId, budgetSheetName(target), deps.fetch)]); }
       catch (error) { console.error('CGMA sheet CSV import failed', error); return reply({ error:'기존 시트를 읽지 못했습니다. 시트 공유가 ‘링크가 있는 모든 사용자’인지 확인해 주세요.', code:'CGMA_ACCOUNTING_IMPORT_SOURCE_UNAVAILABLE' }, 502); }
       const records = importRecordsFromSheet({ ledgerValues, budgetValues });
       if (!records.entries.length || !records.budgetItems.length) return reply({ error:'시트에서 거래나 예산을 찾지 못했습니다.', code:'CGMA_ACCOUNTING_IMPORT_EMPTY' }, 422);
       const statements = [
+        // 0원 시작 잔액 자리표시 줄은 시트의 전년도 이월로 대체한다.
+        ...existing.entries.map(entry => db.prepare(`DELETE FROM cgma_acc_entries WHERE id=? AND year=? AND kind='이월' AND amount=0`).bind(entry.id, target)),
         ...records.entries.map(e => db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?)`).bind(crypto.randomUUID(), target, e.date || `${target}-01-01`, e.seq, e.kind, e.category, e.description, e.amount, session.email, stamp, session.email, stamp)),
         ...records.budgetItems.map(b => db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), target, b.direction, b.name, b.basis, b.budget, b.note || '', b.sort, session.email, stamp)),
       ];
