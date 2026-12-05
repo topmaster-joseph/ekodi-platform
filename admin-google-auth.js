@@ -605,6 +605,17 @@ export function googleIdentityMatchesAccount(google = {}, account = {}) {
   return true;
 }
 
+async function serverConfirmsPlatformAdmin(token) {
+  try {
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/access-api/platform-authority`,{
+      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,authorization:`Bearer ${token}`},
+      cache:'no-store',
+    });
+    if (!response.ok) return false;
+    return (await response.json().catch(()=>null))?.platformAdmin === true;
+  } catch { return false; }
+}
+
 async function currentGoogleIdentities(token) {
   try {
     const response = await fetch(`${EKODI_IDENTITY_API}/identities`, {
@@ -659,6 +670,18 @@ async function handleEkodiAdminLogin(request, env) {
       const row = await env.DB.prepare(`SELECT * FROM admin_google_accounts
         WHERE email=? AND status='active'`).bind(google.email).first();
       if (row && googleIdentityMatchesAccount(google,row)) { account=row; break; }
+    }
+    // Owner decision 2026-12-06: the header already showed 「전체관리」 because the server
+    // confirmed this account as super admin (access-api platformAdmin: a verified Google
+    // identity on the same Person + platform role). The console honours that same server
+    // check instead of asking the super admin to authenticate again, whatever login path
+    // opened the current session. Operator/viewer accounts still need a Google session.
+    if (!account && await serverConfirmsPlatformAdmin(token)) {
+      for (const email of identity.verifiedEmails) {
+        const row = await env.DB.prepare(`SELECT * FROM admin_google_accounts
+          WHERE email=? AND status='active'`).bind(email).first();
+        if (row && row.role === 'super_admin' && !row.required_hd) { account=row; break; }
+      }
     }
     if (!account) return json({
       error:'EKODI 통합 관리자 화면은 등록된 Google 계정으로만 로그인할 수 있습니다.',code:'ADMIN_CONSOLE_GOOGLE_ONLY'
