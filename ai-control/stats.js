@@ -1,5 +1,6 @@
-// EKODI AI 통계분석 도우미 — browser client (EKODI-AI-STATS-001). No network calls: data stays on device.
+// EKODI AI 통계분석 도우미 — browser client (EKODI-AI-STATS-001). No network calls here: data stays on device. (The header login indicator lives in account.js.)
 import { STATS_ENGINE_VERSION, parseCsv, describe, welchTTest, crosstab, pearson, olsRegression, cronbachAlpha, growth, interpret, fmtP, josa } from './engine?v=20261205-stats-3';
+import { bootAccount } from '/ai/api/ui/account.js?v=20261205-ui-1';
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -72,3 +73,6 @@ $('loadSample').addEventListener('click',()=>{$('csvText').value=SAMPLE;load(SAM
 $('analysisType').addEventListener('change',layout);
 $('runAnalysis').addEventListener('click',run);
 $('makeEvidence').addEventListener('click',evidence);
+
+// EKODI-AI-ACCOUNT-001: same login indicator as /ai (sign-in state only, handled in account.js).
+bootAccount(document.getElementById('aiAccount'));
