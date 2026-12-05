@@ -73,7 +73,10 @@ export function oauthCallbackFailureMessage(error = {}) {
     return `Google 인증 코드가 이미 사용되었거나 만료되었습니다. ${retry} (오류 코드: invalid_grant)`;
   if (code === 'GOOGLE_TOKEN_EXCHANGE_FAILED')
     return `Google 인증 코드를 교환하지 못했습니다. ${retry} (오류 코드: ${googleError || code})`;
-  return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'})`;
+  if (/^GOOGLE_DRIVE_API_403$/.test(code) && /accessNotConfigured|SERVICE_DISABLED|BILLING|billing|projectDenied|suspended/i.test(googleError))
+    return `Google Cloud 프로젝트에서 Drive 사용이 막혀 있습니다(결제 계정 정지 또는 Drive API 비활성). 대표님이 Google Cloud 결제·API 상태를 복구해야 연결됩니다. (오류 코드: ${code}${googleError ? ' · ' + googleError : ''})`;
+  const stage = String(error?.stage || '').replace(/[^A-Z_]/g, '');
+  return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z0-9_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'}${googleError ? ' · ' + googleError : ''}${stage ? ' · ' + stage : ''})`;
 }
 
 function safeAdminReturnPath(value) {
@@ -365,7 +368,11 @@ async function driveFetch(access, path, init = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(data?.error?.message || `Google Drive API failed (${response.status})`);
-    if (response.status === 401) error.code = GOOGLE_REAUTH_REQUIRED;
+    error.status = response.status;
+    // Safe, value-free reason (e.g. accessNotConfigured, SERVICE_DISABLED) so the
+    // callback page can say why without exposing tokens or account data.
+    error.googleError = String(data?.error?.errors?.[0]?.reason || data?.error?.details?.[0]?.reason || data?.error?.status || '');
+    error.code = response.status === 401 ? GOOGLE_REAUTH_REQUIRED : `GOOGLE_DRIVE_API_${response.status}`;
     throw error;
   }
   return data;
@@ -712,6 +719,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
     const stateRow = await env.DB.prepare('SELECT * FROM storage_oauth_states WHERE nonce_hash=? AND expires_at>?').bind(hash,new Date().toISOString()).first();
     if (!stateRow) return html('이미 사용되었거나 만료된 연결 요청입니다.');
     await env.DB.prepare('DELETE FROM storage_oauth_states WHERE nonce_hash=?').bind(hash).run();
+    let stage = 'TOKEN_EXCHANGE';
     try {
       const token = await tokenRequest(env,{client_id:googleClientId(env),client_secret:String(env.GOOGLE_DRIVE_CLIENT_SECRET),code,grant_type:'authorization_code',redirect_uri:redirectUri});
       if (!token.refresh_token) return html('Google에서 장기 연결용 refresh token을 받지 못했습니다. 연결을 다시 시도해 주세요.');
@@ -719,6 +727,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
       const granted = new Set(String(token.scope || '').split(/\s+/).filter(Boolean));
       const missingScopes = SCOPES.filter(scope => scope.startsWith('https://') && !granted.has(scope));
       if (token.scope && missingScopes.length) return html(oauthCallbackFailureMessage({ code:'GOOGLE_SCOPE_NOT_GRANTED' }));
+      stage = 'DRIVE_PROFILE';
       const profile = await about(token.access_token);
       const email = String(profile.user?.emailAddress || '').trim().toLowerCase();
       const domain = email.split('@')[1] || '';
@@ -730,6 +739,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
          return html(`EKODI 기본 공유드라이브는 ${primaryAccountEmail(env)} 계정으로만 연결할 수 있습니다.`);
        if (payload.role === 'secondary' && payload.accountHint && email !== payload.accountHint)
          return html('요청한 EKODI 공유드라이브 이용 계정과 Google에서 로그인한 계정이 일치하지 않습니다.');
+      stage = 'CONNECTION_SAVE';
       const encrypted = await encryptCredential(env,{refreshToken:token.refresh_token});
       const id = crypto.randomUUID(); const now = new Date().toISOString();
       // Stage new OAuth without revoking the existing verified primary.
@@ -739,7 +749,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
       // Pending credentials must not overwrite the existing Sheets/Drive cache.
       if (payload.role === 'primary') await autoActivatePrimary(env,id);
       return adminRedirect(payload.returnTo);
-    } catch (error) { console.error('Google Drive OAuth callback failed',error?.code||'',error?.googleError||'',error?.status||'',error); return html(oauthCallbackFailureMessage(error)); }
+    } catch (error) { console.error('Google Drive OAuth callback failed',stage,error?.code||'',error?.googleError||'',error?.status||'',error); if (error && typeof error === 'object' && !error.stage) { try { error.stage = stage; } catch {} } return html(oauthCallbackFailureMessage(error)); }
   }
 
   if (url.pathname === `${BASE}/cheonggye-members/health` && request.method === 'GET') {

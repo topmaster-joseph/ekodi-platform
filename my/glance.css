@@ -1,0 +1,49 @@
+/* READABILITY-20261205 (owner request): My EKODI at a glance.
+   Minimum text — English kicker labels and explanatory lead paragraphs give way to
+   icon headings, icon chips and the existing step tabs. Function text (status lines,
+   form labels, buttons, links) stays; only descriptive copy is hidden. */
+
+/* 1. English kicker labels (MY PROFILE, PUBLIC PAGE, STEP BY STEP …) */
+body[data-ekodi-ui="USER"] main#home :is(p.eyebrow,.member-experience-kicker),
+body[data-ekodi-ui="USER"] main#home article > small:first-child,
+body[data-ekodi-ui="USER"] main#home .account-basic-profile > small:first-child,
+body[data-ekodi-ui="USER"] main#home .character-card-head small{display:none!important}
+
+/* 2. Explanatory lead paragraphs right under a heading (cards that carry a link keep theirs) */
+body[data-ekodi-ui="USER"] main#home :is(h1,h2,h3):not(.recommendation-card h3) + p:not([class]),
+body[data-ekodi-ui="USER"] main#home .intent-step-copy p,
+body[data-ekodi-ui="USER"] main#home .section-head > p:not(.eyebrow):not([class*="status"]),
+body[data-ekodi-ui="USER"] .my-footer-brand p{display:none!important}
+
+/* 3. Icon headings — each section is recognised by its symbol first. */
+body[data-ekodi-ui="USER"] main#home :is(#intent,#myHub,#memberHome,#recommendations,#money,#servicesWayfinder,#workspaces,#activity,#platforms,#account) h2{display:flex;align-items:center;gap:10px}
+body[data-ekodi-ui="USER"] main#home :is(#intent,#myHub,#memberHome,#recommendations,#money,#servicesWayfinder,#workspaces,#activity,#platforms,#account) h2::before{
+  flex:none;display:grid;place-items:center;width:1.55em;height:1.55em;border-radius:.5em;
+  background:#eaf3ec;color:#1f5a3f;font-size:.82em;line-height:1}
+body[data-ekodi-ui="USER"] main#home #intent h2::before{content:'✦'}
+body[data-ekodi-ui="USER"] main#home #myHub h2::before{content:'➜'}
+body[data-ekodi-ui="USER"] main#home #memberHome h2::before{content:'↻'}
+body[data-ekodi-ui="USER"] main#home #recommendations h2::before{content:'💡'}
+body[data-ekodi-ui="USER"] main#home #money h2::before{content:'₩'}
+body[data-ekodi-ui="USER"] main#home #servicesWayfinder h2::before{content:'🧭'}
+body[data-ekodi-ui="USER"] main#home #workspaces h2::before{content:'🏠'}
+body[data-ekodi-ui="USER"] main#home #activity h2::before{content:'🕘'}
+body[data-ekodi-ui="USER"] main#home #platforms h2::before{content:'▦'}
+body[data-ekodi-ui="USER"] main#home #account h2::before{content:'👤'}
+
+/* 4. 내 정보 › 기본정보: the account links become tappable icon chips. */
+body[data-ekodi-ui="USER"] #account .account-basic-identity > .text-link{
+  display:flex!important;align-items:center;gap:10px;width:100%;max-width:100%;box-sizing:border-box;
+  margin:0 0 8px!important;padding:12px 14px;border:1px solid #d6e0d8;border-radius:14px;
+  background:#fff;color:#1f3a2c;font-weight:700;text-decoration:none}
+body[data-ekodi-ui="USER"] #account .account-basic-identity > .text-link::before{
+  flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#eaf3ec;font-size:16px}
+body[data-ekodi-ui="USER"] #account .account-basic-identity > .text-link[href*="manage=1"]::before{content:'🔑'}
+body[data-ekodi-ui="USER"] #account .account-basic-identity > #memberConsentManage::before{content:'✅'}
+body[data-ekodi-ui="USER"] #account .account-privacy-note{font-size:12px}
+
+/* 5. Mobile: tighter rhythm so one screen shows more. */
+@media(max-width:640px){
+  body[data-ekodi-ui="USER"] main#home :is(h1){font-size:clamp(26px,7.4vw,34px)!important;line-height:1.18!important}
+  body[data-ekodi-ui="USER"] main#home :is(#intent,#myHub,#memberHome,#recommendations,#money,#servicesWayfinder,#workspaces,#activity,#platforms,#account) h2{font-size:22px!important;margin-top:4px!important}
+}
