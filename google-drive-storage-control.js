@@ -76,7 +76,12 @@ export function oauthCallbackFailureMessage(error = {}) {
   if (/^GOOGLE_DRIVE_API_403$/.test(code) && /accessNotConfigured|SERVICE_DISABLED|BILLING|billing|projectDenied|suspended/i.test(googleError))
     return `Google Cloud 프로젝트에서 Drive 사용이 막혀 있습니다(결제 계정 정지 또는 Drive API 비활성). 대표님이 Google Cloud 결제·API 상태를 복구해야 연결됩니다. (오류 코드: ${code}${googleError ? ' · ' + googleError : ''})`;
   const stage = String(error?.stage || '').replace(/[^A-Z_]/g, '');
-  return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z0-9_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'}${googleError ? ' · ' + googleError : ''}${stage ? ' · ' + stage : ''})`;
+  // Storage-side failures (D1/crypto) carry no secrets in their message, but
+  // strip anything address- or token-like before showing a short reason.
+  const detail = stage === 'CONNECTION_SAVE'
+    ? String(error?.message || error?.name || '').replace(/\S+@\S+|[A-Za-z0-9_-]{24,}/g, '').replace(/[^A-Za-z0-9_.:() -]/g, '').trim().slice(0, 120)
+    : '';
+  return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z0-9_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'}${googleError ? ' · ' + googleError : ''}${stage ? ' · ' + stage : ''}${detail ? ' · ' + detail : ''})`;
 }
 
 function safeAdminReturnPath(value) {

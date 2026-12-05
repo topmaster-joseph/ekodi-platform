@@ -22,3 +22,10 @@ test('Drive API failures show a safe status, reason and stage instead of a bare 
   assert.match(msg({stage:'CONNECTION_SAVE'}),/GOOGLE_OAUTH_CALLBACK_FAILED · CONNECTION_SAVE/);
   assert.doesNotMatch(msg({code:'X',googleError:'ya29.token<script>'}),/<script>|ya29\./);
 });
+
+test('connection-save failures show a short sanitized storage reason',()=>{
+  const m=msg({stage:'CONNECTION_SAVE',message:'D1_ERROR: NOT NULL constraint failed: storage_connections.created_by (joseph@ekodi.kr) abcdefghijklmnopqrstuvwxyz123456'});
+  assert.match(m,/CONNECTION_SAVE · D1_ERROR: NOT NULL constraint failed: storage_connections.created_by/);
+  assert.doesNotMatch(m,/joseph@|abcdefghijklmnopqrstuvwxyz/);
+  assert.doesNotMatch(msg({stage:'DRIVE_PROFILE',message:'secret detail'}),/secret detail/);
+});
