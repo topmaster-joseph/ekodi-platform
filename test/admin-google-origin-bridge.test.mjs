@@ -34,3 +34,11 @@ test('pre-opened bridge closes itself once the opener left /auth without using i
   assert.match(src,/sawAuthPage\|\|Date\.now\(\)-waitStartedAt>6000/);
   assert.match(src,/const notifyReady=\(\)=>\{if\(closeIfOpenerMovedOn\(\)\)return;/);
 });
+test('already signed-in admin is not shown an orphan Google bridge popup',()=>{
+  const direct=read('admin-direct-google.js');
+  assert.match(direct,/function hasCentralSession\(\)/);
+  assert.match(direct,/auth\.searchParams\.get\('switch'\)!=='1'&&hasCentralSession\(\)\)return;/);
+  assert.ok(direct.indexOf('hasCentralSession())return;')<direct.indexOf('popup=openBridge(auth)'),'skip must happen before the popup opens');
+  assert.match(admin,/closePreopenedBridgeForCentralLogin\(\);\n  return continueWithCentralGoogle\(\);/);
+  assert.match(admin,/if\(closePreopenedOnReady\)\{try\{event\.source\.close\(\)\}catch\{\}return\}/);
+});

@@ -15,6 +15,18 @@ function canonicalAuthUrl(anchor){
   for(const [key,value] of clicked.searchParams)url.searchParams.append(key,value);
   return url;
 }
+// Owner report 2026-12-06: an admin who is already signed in to EKODI is sent
+// straight to the console by /auth, so a pre-opened Google bridge would be
+// left behind as an orphan popup. Skip the pre-open in that case; ?switch=1
+// (다른 계정으로 로그인) still opens it.
+const CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token';
+function hasCentralSession(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY)||'null');const d=raw?.currentSession||raw;
+    if(!d?.access_token&&!d?.refresh_token)return false;
+    return Boolean(String(d.user?.email||'').trim());
+  }catch{return false}
+}
 function openBridge(auth){
   const bridge=new URL(BRIDGE_PATH,auth.origin);
   return window.open(bridge.href,'ekodi_google_origin_bridge','popup,width=520,height=680,resizable=yes,scrollbars=yes');
@@ -32,6 +44,7 @@ document.addEventListener('click',event=>{
   const returnTo=auth.searchParams.get('return_to')||auth.searchParams.get('returnTo')||'';
   let adminReturn=false;try{adminReturn=/(^|\/)admin(?:\/|$)/i.test(new URL(returnTo,location.href).pathname)}catch{}
   if(!adminReturn)return;
+  if(auth.searchParams.get('switch')!=='1'&&hasCentralSession())return;
   let popup=null;try{popup=openBridge(auth)}catch{}
   if(!popup)return;
   event.preventDefault();
