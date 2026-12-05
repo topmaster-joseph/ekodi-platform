@@ -9,7 +9,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
-const LOCAL_DB=/^postgresql:\/\/postgres:postgres@127\.0\.0\.1:54322\/postgres$/;
+const LOCAL_DB=/^postgresql:\/\/(postgres|supabase_admin):postgres@127\.0\.0\.1:54322\/postgres$/;
 
 // Count the rows of every `COPY "schema"."table" (...) FROM stdin;` block.
 export function countDumpRows(sql){
