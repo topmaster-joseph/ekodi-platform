@@ -48,3 +48,14 @@ test('drive-list refusal during auto-activation carries a safe reason',()=>{
   assert.match(src,/code:'DRIVE_LIST_FAILED',reason:\[error\?\.code,error\?\.googleError,error\?\.recoveryState,error\?\.status\]/);
   assert.match(src,/code:picked\.body\?\.code\|\|'DRIVE_SELECT_REFUSED',detail:String\(picked\.body\?\.reason\|\|''\)/);
 });
+
+test('OAuth requests the full Drive scope and shows a readable result page',async()=>{
+  const {readFileSync:rf}=await import('node:fs');
+  const src=rf(new URL('../google-drive-storage-control.js',import.meta.url),'utf8');
+  const scopes=src.slice(src.indexOf('const SCOPES = ['),src.indexOf('];',src.indexOf('const SCOPES = [')));
+  assert.match(scopes,/'https:\/\/www\.googleapis\.com\/auth\/drive',/);
+  const page=src.slice(src.indexOf('function html(message, ok = false)'),src.indexOf('export function oauthCallbackFailureMessage'));
+  assert.match(page,/저장소 화면으로 돌아가기/);
+  assert.match(page,/<details[^`]*기술 정보/);
+  assert.match(page,/오류 코드: \(\[\^\)\]\*\)/);
+});
