@@ -33,7 +33,7 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
     {key:'care',label:'돌봄 · 후속',owner:'church',capability:'care'}
   ]},
   {id:'ministry',scope:'dedicated',label:'예배 · 사역',tabs:[
-    {key:'worship',label:'예배 · 말씀',owner:'church',capability:'worship'},
+    {key:'worship',label:'예배 · 말씀',owner:'church',capability:'worship',href:'/ekodichurch/my/?tab=prep'},
     {key:'calendar',label:'일정',owner:'church',capability:'calendar'},
     {key:'ministry',label:'사역 · 팀',owner:'church',capability:'ministry'},
     {key:'reports',label:'사역보고',owner:'church',capability:'reports'},
@@ -77,7 +77,8 @@ export function mountChurchAdminNavigation(options){
   // A hidden menu stays reachable while it is the page being viewed, so the site AI can never strand a user.
   const visible = groups.map(group=>({...group,label:labelOf(group.id,group.label),tabs:group.tabs.filter(tab=>canView(tab)&&(!hiddenKeys.has(tab.key)||tab.key===activeKey)).map(tab=>({...tab,label:labelOf(tab.key,tab.label)}))}))
     .filter(group=>showUnavailable||group.tabs.length);
-  const href = tab=>base+'/'+tab.key;
+  // A tab may name its single owning surface (e.g. 예배준비실 in the church member page).
+  const href = tab=>tab.href||base+'/'+tab.key;
   const activeGroup=visible.find(group=>group.tabs.some(tab=>tab.key===activeKey&&tab.owner===activeOwner))||visible.find(group=>(group.aliases||[]).includes(activeKey));
   // Project the same authorized routes under two clear, non-clickable sections.
   // Keep Service Settings within Common Menu without duplicating its destination.

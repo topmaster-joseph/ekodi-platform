@@ -10,6 +10,12 @@ export function churchPastorCanAccess(role,section){const policy=tenantAdminPoli
 export function churchPastorSectionsForRole(role){return [...ALLOWED_SECTIONS].filter(section=>churchPastorCanAccess(role,section));}
 
 const CHURCH_DETAIL_ROUTE_SECTIONS=new Set(['people','attendance','worship','care','calendar','ministry','offerings','banking','accounting','receipts','reports','documents','ai','chrome']);
+// 주일모임 편집은 교회 마이페이지의 예배준비실 한 곳에서만 합니다(중복 화면 제거, 2026-12-07).
+// 예전 관리자 주소는 같은 권한(church tenant_admin)으로 지키는 예배준비실로 옮겨 갑니다.
+export const CHURCH_WORSHIP_EDITOR_PATH='/ekodichurch/my/?tab=prep';
+export function churchWorshipEditorRedirect(pathname){
+  return /^\/ekodichurch\/admin\/worship\/?$/i.test(String(pathname||''))?new Response(null,{status:302,headers:{location:CHURCH_WORSHIP_EDITOR_PATH,'cache-control':'no-store'}}):null;
+}
 export function isChurchPastorAdminPath(pathname){
   const clean=String(pathname||'').replace(/\/+$/,'');
   const match=clean.match(/^\/ekodichurch\/admin(?:\/([^/]+)(\/.*)?)?$/i);
