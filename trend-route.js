@@ -41,7 +41,7 @@ export async function providerFetch(providerId,url,normalize,{fetchImpl=globalTh
   if(t<s.openUntil){if(stale)return {data:stale,cache:'stale',reason:'upstream_circuit_open'};return {data:null,error:'upstream_circuit_open'}}
   const blocked=take(p,s,t);if(blocked){if(stale)return {data:stale,cache:'stale',reason:blocked};return {data:null,error:blocked}}
   try{
-    const init={method,redirect:'manual',headers:{accept,'user-agent':UA,'api-user-agent':UA,...extraHeaders},signal:AbortSignal.timeout(BREAKER.timeoutMs)};if(body){init.body=body;init.headers['content-type']='application/json'}
+    const init={method,redirect:'manual',headers:{accept,'user-agent':UA,'api-user-agent':UA,...extraHeaders},signal:AbortSignal.timeout(p.timeoutMs||BREAKER.timeoutMs)};if(body){init.body=body;init.headers['content-type']='application/json'}
     const res=await fetchImpl(url,init);
     if(res.status===404&&notFoundValue!==undefined){s.failures=0;return {data:notFoundValue,cache:'miss'}}
     if(res.status===403&&providerId==='github'){s.lockedUntil=t+60000;s.lockReason='upstream_rate_limited';throw new Error('upstream_http_403')}
