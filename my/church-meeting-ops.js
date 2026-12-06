@@ -101,28 +101,18 @@ function ensureHost(){
   host=document.createElement('section');host.id='churchMeetingOps';host.hidden=true;host.setAttribute('aria-label','에코디교회 모임 운영');
   const anchor=q('#creator')||q('#account')||q('main')?.lastElementChild;
   if(anchor?.parentNode)anchor.parentNode.insertBefore(host,anchor);else q('main')?.append(host);
-  host.addEventListener('input',event=>{if(!event.target.matches('[data-pack-field]'))return;const pack=activePack();if(!pack)return;const key=event.target.dataset.packField;pack[key]=['songs','order'].includes(key)?parseList(event.target.value):event.target.value;saveDraft(pack);renderEditor(pack)});
   host.addEventListener('click',onClick);return host;
 }
 function editorValue(pack,key){const value=['songs','order'].includes(key)?(pack?.[key]||[]).join('\n'):pack?.[key]||'';return esc(value)}
-function renderEditor(pack){
-  const host=ensureHost();const box=q('[data-cmo-editor]',host);if(!box||!pack)return;
-  const homepage=buildHomepage(pack),live=buildLive(pack);
-  box.innerHTML=`<div class="cmo-editor">
-    <label>날짜<input type="date" data-pack-field="date" value="${editorValue(pack,'date')}"></label><label>모임명<input data-pack-field="title" value="${editorValue(pack,'title')}"></label>
-    <label>본문<input data-pack-field="scripture" value="${editorValue(pack,'scripture')}" placeholder="예: 신명기 28:1-14"></label><label>말씀 제목<input data-pack-field="sermonTitle" value="${editorValue(pack,'sermonTitle')}"></label>
-    <label>말씀나눔<input data-pack-field="preacher" value="${editorValue(pack,'preacher')}"></label><label>대표기도<input data-pack-field="prayer" value="${editorValue(pack,'prayer')}"></label>
-    <label class="wide">찬양<textarea rows="3" data-pack-field="songs">${editorValue(pack,'songs')}</textarea></label><label class="wide">모임 순서<textarea rows="4" data-pack-field="order">${editorValue(pack,'order')}</textarea></label>
-    <label class="wide">공지<textarea rows="3" data-pack-field="announcements">${editorValue(pack,'announcements')}</textarea></label><label>식사준비<input data-pack-field="meal" value="${editorValue(pack,'meal')}"></label>
-  </div><div class="cmo-actions"><button class="primary" type="button" data-cmo-action="all">전체 자동 준비</button><button type="button" data-cmo-action="save">초안 저장</button><button type="button" data-cmo-action="bulletin">주보</button><button type="button" data-cmo-action="ppt">PPTX</button><button class="publish" type="button" data-cmo-action="homepage">홈페이지 게시</button><button type="button" data-cmo-action="live">라이브 설정</button><a href="${CONSOLE_URL}" target="_blank" rel="noopener">교회 운영 콘솔</a></div>
-  <div class="cmo-preview"><strong>홈페이지</strong>\n${esc(homepage)}\n\n<strong>라이브</strong>\n${esc(live.title)}\n${esc(live.description)}</div>`;
-}
+// 주일모임 편집은 교회 마이페이지 예배준비실 한 곳에서만 합니다(중복 편집기 제거, 2026-12-07).
+// 이 카드는 최근 주일 상태만 읽어 보여 주고 예배준비실로 안내합니다. 이 화면에서는 저장하지 않습니다.
+const PREP_URL='https://ekodi.kr/ekodichurch/my/?tab=prep';
 function render(){
   const host=ensureHost(),workspaceKey=selectedChurchWorkspace();if(!signedIn()||!workspaceKey){host.hidden=true;return}host.hidden=false;
-  const sunday=state.services.find(item=>item.kind==='sunday'),sourceText=state.source?` · ${state.source}`:'';
-  host.innerHTML=`<div class="cmo-head"><div><p class="eyebrow">EKODI CHURCH · MEETING OPS</p><h2>에코디교회 · 주일모임 운영</h2><p>원자료 하나로 주보·PPTX·홈페이지 게시·라이브방송 설정을 이어서 준비합니다.</p></div><span class="cmo-status">${state.loading?'자료 확인 중…':state.error?esc(state.error):`목회자 ${esc(state.role||'staff')}${sourceText}`}</span></div>
-  ${state.loading?'<div class="cmo-empty">에코디교회 자료를 불러오고 있습니다.</div>':`<div class="cmo-grid">${[sunday].filter(Boolean).map(pack=>`<button type="button" class="cmo-card${state.selected?.id===pack.id?' active':''}" data-cmo-select="${esc(pack.id)}"><small>${label(pack.kind)} · <span class="cmo-state">${pack.published?'홈페이지 게시됨':'초안'}</span></small><strong>${esc(pack.sermonTitle||pack.title||'말씀 제목 입력')}</strong><span>${esc(formatDate(pack.date))}${pack.scripture?` · ${esc(pack.scripture)}`:''}</span></button>`).join('')}</div><div data-cmo-editor></div>`}`;
-  if(state.selected)renderEditor(activePack());
+  const sunday=state.services.find(item=>item.kind==='sunday');
+  const status=state.loading?'자료 확인 중…':state.error?esc(state.error):`목회자 ${esc(state.role||'staff')}`;
+  host.innerHTML=`<div class="cmo-head"><div><p class="eyebrow">EKODI CHURCH · 예배준비실</p><h2>에코디교회 · 주일모임</h2><p>주보·PPT·홈페이지 게시·라이브 준비는 교회 마이페이지의 예배준비실 한 곳에서 합니다.</p></div><span class="cmo-status">${status}</span></div>
+  ${state.loading?'<div class="cmo-empty">에코디교회 자료를 불러오고 있습니다.</div>':`<div class="cmo-grid">${sunday&&sunday.date?`<a class="cmo-card" href="${PREP_URL}" data-cmo-prep><small>${label(sunday.kind)} · <span class="cmo-state">${sunday.published?'홈페이지 게시됨':'초안'}</span></small><strong>${esc(sunday.sermonTitle||sunday.title||'말씀 제목 입력 전')}</strong><span>${esc(formatDate(sunday.date))}${sunday.scripture?` · ${esc(sunday.scripture)}`:''}</span></a>`:''}</div><div class="cmo-actions"><a class="primary" href="${PREP_URL}" data-cmo-prep>예배준비실 열기</a></div>`}`;
 }
 async function fetchPublishedStore(access){
   const params=new URLSearchParams({select:'*',order:'service_date.desc',limit:'40'});
@@ -149,14 +139,6 @@ async function verifyAndLoad(){
     state.services=[sunday];state.source=source;state.selected=sunday;state.error='';
   }catch(error){state.error=error?.message||'모임 자료를 불러오지 못했습니다.';state.services=[emptyService('sunday')];state.selected=state.services[0]}finally{state.loading=false;render()}
 }
-async function persist(pack,published){
-  const access=token();if(!access)throw new Error('로그인이 필요합니다.');if(!pack.date)throw new Error('모임 날짜를 입력해 주세요.');if(pack.kind!=='sunday')throw new Error('토요모임은 에코디선교회 관리자 화면에서만 관리합니다.');if(new Date(pack.date+'T12:00:00+09:00').getUTCDay()!==0)throw new Error('주일모임은 일요일 날짜만 등록할 수 있습니다.');if(published&&(!String(pack.scripture||'').trim()||!String(pack.sermonTitle||'').trim()))throw new Error('공통본문과 말씀 제목을 확인한 뒤 게시하세요.');
-  saveDraft(pack);
-  const row={service_type:pack.kind,service_date:pack.date,service_name:label(pack.kind),service_time:serviceTime(pack.kind),scripture:pack.scripture||'',title:pack.sermonTitle||'',preacher:pack.preacher||'',songs:(pack.songs||[]).join('\n'),prayer:pack.prayer||'',notice:pack.announcements||'',meal:pack.meal||'',is_published:Boolean(published),updated_at:new Date().toISOString()};
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/church_worship_materials?on_conflict=service_type,service_date`,{method:'POST',headers:{apikey:PUBLISHABLE_KEY,authorization:`Bearer ${access}`,'content-type':'application/json',prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify(row)});
-  const data=await response.json().catch(()=>[]);if(!response.ok)throw new Error(data?.message||data?.hint||`저장 실패 ${response.status}`);
-  pack.published=Boolean(published);return data?.[0]||row;
-}
 async function copy(text,message){try{await navigator.clipboard.writeText(text);setStatus(message)}catch{setStatus('복사하지 못했습니다. 직접 선택해 복사해 주세요.')}}
 function setStatus(message){const status=q('.cmo-status',ensureHost());if(status)status.textContent=message}
 function bulletinHtml(pack){
@@ -174,23 +156,7 @@ async function makePpt(pack){
   if(pack.announcements){slide=pptx.addSlide();slide.addText('알림',{x:.7,y:.55,w:11.8,h:.7,fontSize:27,bold:true});slide.addText(pack.announcements,{x:1,y:1.55,w:11,h:4.8,fontSize:21,margin:.08})}
   slide=pptx.addSlide();addTitle(slide,'말씀대로 살아내고, 서로를 살려내는 공동체','에코디교회');await pptx.writeFile({fileName:`EKODI_${label(pack.kind)}_${yymmdd(pack.date)||'meeting'}.pptx`});setStatus('PPTX를 만들었습니다.')
 }
-async function prepareAll(pack){
-  const liveWindow=window.open('about:blank','_blank');
-  await persist(pack,true);openBulletin(pack);await makePpt(pack);saveDraft(pack);
-  if(liveWindow)liveWindow.location.href=liveUrl(pack);
-  setStatus('주보·PPTX·홈페이지 게시·라이브 설정을 모두 준비했습니다.');render();
-}
-async function onClick(event){
-  const select=event.target.closest('[data-cmo-select]');if(select){const chosen=state.services.find(item=>item.id===select.dataset.cmoSelect);if(chosen){state.selected=chosen;render()}return}
-  const action=event.target.closest('[data-cmo-action]')?.dataset.cmoAction;if(!action)return;const pack=activePack();if(!pack)return;
-  try{
-    if(action==='save'){await persist(pack,false);setStatus('초안을 저장했습니다.');render()}
-    if(action==='bulletin')openBulletin(pack);
-    if(action==='ppt')await makePpt(pack);
-    if(action==='homepage'){await persist(pack,true);setStatus('홈페이지에 게시했습니다.');render()}
-    if(action==='live'){saveDraft(pack);window.open(liveUrl(pack),'_blank','noopener');setStatus('라이브 스튜디오에 모임 설정을 전달했습니다.')}
-    if(action==='all')await prepareAll(pack);
-  }catch(error){console.error('[EKODI Church Meeting Ops]',error);setStatus(error?.message||'준비 중 오류가 발생했습니다.')}
-}
+// 이 카드에서는 저장·게시하지 않습니다. 링크는 기본 동작으로 예배준비실을 엽니다.
+function onClick(){}
 const observer=new MutationObserver(()=>{const key=selectedChurchWorkspace();if(key!==state.workspaceKey)void verifyAndLoad()});const workspaces=q('#workspaceList');if(workspaces)observer.observe(workspaces,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 window.addEventListener('ekodi:my-session',()=>void verifyAndLoad());window.addEventListener('pageshow',()=>void verifyAndLoad());setTimeout(()=>void verifyAndLoad(),0);

@@ -37,7 +37,7 @@ import { businessCenterCss, businessCenterScript } from './ekodibiz-business-cen
 import { isOrganizationAdminPath, organizationAdminPage, organizationAdminCss, organizationAdminScript } from './organization-admin-page.js';
 import { legacyAdminAliasTarget } from './admin-address-policy.js';
 import { isStoreAdminPathShape, resolveStoreAdminRoute, storeAdminPage, storeAdminCss, storeAdminScript } from './store-admin-engine.js';
-import { churchPastorAdminPage, churchPastorAdminScript, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
+import { churchPastorAdminPage, churchPastorAdminScript, churchWorshipEditorRedirect, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
 import { siteAdminBootstrapPage, siteAdminBootstrapScript } from './site-admin-bootstrap-page.js';
 import { personAuthorityPage, personAuthorityScript } from './person-authority-page.js';
 import { churchMemberHomePage, isChurchMemberHomePath } from './church-member-home-page.js';
@@ -766,6 +766,7 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/admin/people/script')return personAuthorityScript();
         if(url.pathname==='/admin/people'||url.pathname==='/admin/people/')return personAuthorityPage();
         if(url.pathname==='/admin/site-admins'||url.pathname==='/admin/site-admins/')return siteAdminBootstrapPage();
+        {const moved=churchWorshipEditorRedirect(url.pathname);if(moved)return moved;}
         if(isChurchPastorAdminPath(url.pathname))return injectEkodiShell(churchPastorAdminPage(),'church','admin');
         // Canonical public/admin address migration: preserve query parameters,
         // use GET/HEAD only and never redirect vendor intake or credential APIs.
