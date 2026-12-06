@@ -33,7 +33,7 @@ for(const [path,owner,legacy,marker] of pages){
     assert.equal(response.headers.get('location'),null);
     assert.equal(response.headers.get('x-ekodi-owner-brand'),owner);
     assert.equal(response.headers.get('x-ekodi-route'),'brand-short-native-home-pilot');
-    assert.equal(response.headers.get('x-robots-tag'),'noindex, follow');
+    assert.equal(response.headers.get('x-robots-tag'),path==='/lab'?'index, follow, max-image-preview:large':'noindex, follow');
     assert.equal(response.headers.get('set-cookie'),null);
     assert.equal(seen.length,1);
     assert.equal(seen[0].options.redirect,'manual');
@@ -90,7 +90,7 @@ test('Lab pilot publicly serves the privacy policy directly under /lab/privacy w
   assert.equal(response.status,200);
   assert.equal(response.headers.get('location'),null);
   assert.equal(response.headers.get('x-ekodi-owner-brand'),'lab');
-  assert.equal(response.headers.get('x-robots-tag'),'noindex, follow');
+  assert.equal(response.headers.get('x-robots-tag'),'index, follow, max-image-preview:large');
   assert.equal(response.headers.get('set-cookie'),null);
   assert.deepEqual(Object.keys(upstream.headers),['accept']);
   assert.equal(upstream.redirect,'manual');
