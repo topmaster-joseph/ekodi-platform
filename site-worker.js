@@ -3,7 +3,7 @@ import { canonicalTrackingQueryRedirect } from './canonical-query-policy.js';
 import { isWorkspaceAdminPath, workspaceAdminPage, workspaceAdminCss, workspaceAdminScript } from './workspace-admin-page.js';
 import { businessCenterCss, businessCenterScript } from './ekodibiz-business-center.js';
 import { legacyAdminAliasTarget } from './admin-address-policy.js';
-import { churchPastorAdminPage, churchPastorAdminScript, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
+import { churchPastorAdminPage, churchPastorAdminScript, churchWorshipEditorRedirect, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
 import { siteAdminBootstrapPage, siteAdminBootstrapScript } from './site-admin-bootstrap-page.js';
 import { personAuthorityPage, personAuthorityScript } from './person-authority-page.js';
 import { dorajiOfficeResponse, isDorajiOfficePath } from './ekodibiz-doraji-office.js';
@@ -992,6 +992,7 @@ export default {
       if (['GET','HEAD'].includes(request.method) && url.pathname==='/admin/people/script') return personAuthorityScript();
       if (['GET','HEAD'].includes(request.method) && (url.pathname==='/admin/people'||url.pathname==='/admin/people/')) return personAuthorityPage();
       if (['GET','HEAD'].includes(request.method) && (url.pathname==='/admin/site-admins'||url.pathname==='/admin/site-admins/')) return siteAdminBootstrapPage();
+      if (['GET','HEAD'].includes(request.method)) { const moved = churchWorshipEditorRedirect(url.pathname); if (moved) return moved; }
       if (['GET','HEAD'].includes(request.method) && isChurchPastorAdminPath(url.pathname)) return injectEkodiShell(churchPastorAdminPage(), 'church', 'admin');
       if (isWorkspaceAdminPath(url.pathname)) return injectEkodiShell(workspaceAdminPage(url.pathname), 'space', 'admin');
       // Keep EKODIBIZ business-unit routes owned by the shared apex shell, even after Pay routing changes.

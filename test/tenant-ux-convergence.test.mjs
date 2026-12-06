@@ -131,7 +131,7 @@ test('delegated admin navigation never requires a category click before reaching
   assert.match(church,/mountChurchAdminNavigation/);
   assert.match(churchNav,/link\.href=href\(first\)/);
   assert.match(churchNav,/root\.append\(link\)/);
-  assert.match(churchNav,/const href = tab=>base\+'\/'\+tab\.key/);
+  assert.match(churchNav,/const href = tab=>tab\.href\|\|base\+'\/'\+tab\.key/);
 
   assert.match(trade,/a\.href=sectionHref\(key\)/);
   assert.match(trade,/sub\.hidden=true/);

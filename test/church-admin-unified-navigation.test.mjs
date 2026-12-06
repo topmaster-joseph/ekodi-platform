@@ -70,7 +70,7 @@ test('role filtering never includes forbidden destinations or constructs a misle
   try{
     mountChurchAdminNavigation({root,tabsRoot,groups:CHURCH_ADMIN_MENU,
       activeKey:'worship',activeOwner:'church',canView:tab=>tab.key==='worship'});
-    assert.deepEqual(root.children.filter(item=>item.href).map(item=>item.href),['/ekodichurch/admin/worship']);
+    assert.deepEqual(root.children.filter(item=>item.href).map(item=>item.href),['/ekodichurch/my/?tab=prep']);
     assert.deepEqual(root.children.filter(item=>item.className==='church-admin-nav-heading').map(item=>item.textContent),['전용메뉴'],'restricted roles must not see an empty Common Menu');
     assert.equal(tabsRoot.children.length,0);
     assert.equal(tabsRoot.hidden,true);
@@ -137,7 +137,7 @@ test('capability-limited church administrators see stable inert labels but no fo
     const all=root.children.filter(item=>item.dataset.adminNavGroup);
     assert.deepEqual(all.map(item=>item.textContent),[...CHURCH_ADMIN_MENU.filter(group=>group.id==='services'),...CHURCH_ADMIN_MENU.filter(group=>group.id!=='services')].map(group=>group.label));
     const linked=all.filter(item=>item.href);
-    assert.deepEqual(linked.map(item=>item.href),['/ekodichurch/admin/worship']);
+    assert.deepEqual(linked.map(item=>item.href),['/ekodichurch/my/?tab=prep']);
     for(const item of all.filter(item=>!item.href)){
       assert.equal(item.tagName,undefined); // inert span in the DOM adapter
       assert.equal(item.attributes['aria-disabled'],'true');
@@ -166,4 +166,17 @@ test('Church layout is compact, semantic and scoped to the Church tenant only',a
   assert.doesNotMatch(pastorJs,/viewTabs\.after\(details\)/);
   assert.match(workspaceJs,/viewTabs\.after\(tabs\)/);
   assert.match(css,/@media\(max-width:620px\)/,'small screen touch sizing preserved');
+});
+
+test('old 예배 · 말씀 admin address forwards to the single 예배준비실 editor',async()=>{
+  const {churchWorshipEditorRedirect,CHURCH_WORSHIP_EDITOR_PATH}=await import('../church-pastor-admin-page.js');
+  for(const path of ['/ekodichurch/admin/worship','/ekodichurch/admin/worship/']){
+    const r=churchWorshipEditorRedirect(path);
+    assert.equal(r.status,302);
+    assert.equal(r.headers.get('location'),'/ekodichurch/my/?tab=prep');
+  }
+  assert.equal(CHURCH_WORSHIP_EDITOR_PATH,'/ekodichurch/my/?tab=prep');
+  for(const path of ['/ekodichurch/admin','/ekodichurch/admin/people','/ekodichurch/admin/worship/extra','/ekodimission/admin/saturday'])assert.equal(churchWorshipEditorRedirect(path),null,path);
+  const fs=await import('node:fs');
+  for(const file of ['platform-router-entry-worker.js','site-worker.js'])assert.match(fs.readFileSync(new URL('../'+file,import.meta.url),'utf8'),/churchWorshipEditorRedirect\(url\.pathname\)/,file);
 });

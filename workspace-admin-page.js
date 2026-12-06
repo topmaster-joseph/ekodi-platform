@@ -910,7 +910,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
         </div><div class="actions"><button type="submit" class="button" name="meeting_action" value="draft">초안 저장</button><button type="submit" class="button primary" name="meeting_action" value="publish">본문 확인 후 공개</button></div>
         <p class="trade-flash" id="missionMeetingFlash" role="status"></p>
       </form>`:'';
-      $('mainPanel').innerHTML=`<div class="service-row"><div><strong>에코디선교회 · 토요모임 전용</strong><p>본문은 에코디 공통 매일묵상 원본을 기준으로 합니다. 10월 10일 오전 11시 모임 후 나주 영산강축제 일정이 이어집니다.</p></div><a href="/ekodichurch/admin/worship">교회 주일모임 →</a></div>
+      $('mainPanel').innerHTML=`<div class="service-row"><div><strong>에코디선교회 · 토요모임 전용</strong><p>본문은 에코디 공통 매일묵상 원본을 기준으로 합니다. 10월 10일 오전 11시 모임 후 나주 영산강축제 일정이 이어집니다.</p></div><a href="/ekodichurch/my/?tab=prep">교회 예배준비실 →</a></div>
         <div class="table-wrap"><table><thead><tr><th>날짜</th><th>공통본문</th><th>말씀 제목</th><th>상태</th><th>관리</th></tr></thead><tbody>${rows.map((row,index)=>`<tr><td>${ae(row.service_date)}</td><td>${ae(row.scripture||'원본 미확인')}</td><td>${ae(row.title||'제목 미정')}</td><td>${row.is_published?'게시':'초안'}</td><td>${writable?`<button type="button" class="button" data-saturday-edit="${index}">편집</button>`:''}</td></tr>`).join('')}</tbody></table></div>${form}`;
       const editor=$('missionSaturdayForm');
       if(editor){
