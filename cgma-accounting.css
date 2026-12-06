@@ -187,3 +187,6 @@
 .cgma-acc-loading .spinner{width:20px;height:20px;border:3px solid #cfe5dd;border-top-color:var(--acc-teal);border-radius:50%;animation:cgma-acc-spin .8s linear infinite}
 @keyframes cgma-acc-spin{to{transform:rotate(360deg)}}
 @media print{.cgma-acc-loading{display:none!important}.cgma-acc-year{border:0;background:none;padding:0}}
+/* 세부내역 입력줄: '+ 새 항목 추가'를 고르면 항목 선택칸 아래에 새 항목명 입력칸이 열린다. */
+.cgma-acc table.ledger tr.cgma-acc-rowedit td.category input{margin-top:4px}
+.cgma-acc table.ledger tr.cgma-acc-rowedit td.category input[hidden]{display:none}

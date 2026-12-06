@@ -2,13 +2,14 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206e';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206f';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
 const digits = value => String(value ?? '').replace(/[^\d]/g, '');
 const today = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 const UNCLASSIFIED = '미분류';
+const NEW_CATEGORY = '__new__'; // 항목 선택칸의 '+ 새 항목 추가' 값
 const ACTION_LABEL = { 'entry-create':'거래 입력', 'entry-update':'거래 수정', 'entry-delete':'거래 삭제', 'budget-create':'예산항목 추가', 'budget-update':'예산 수정', 'budget-delete':'예산항목 삭제', 'account-create':'통장 추가', 'account-update':'통장 수정', 'account-delete':'통장 삭제', 'year-create':'새 연도 시작', 'sheet-import':'시트 자료 가져오기', 'settings-update':'원본 문서 링크' };
 const TABS = [['accounts','통장현황'], ['ledger','세부내역'], ['budget','예산 대비 집행'], ['audit','변경이력', true], ['settings','설정', true]];
 
@@ -140,13 +141,13 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   function renderBudget() {
     const s = data.summary;
     const table = (title, section, direction) => `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${title}</h3><span>${won(section.actual)} / ${won(section.budget)}</span></div><div class="cgma-acc-table"><table class="budget"><thead><tr><th>항목</th><th>산출근거</th><th>예산액</th><th>${direction === 'in' ? '수입액' : '지출액'}</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${budgetRows(section)}</tbody><tfoot><tr><th>합계</th><td></td><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${won(section.budget - section.actual)}</td><td></td></tr></tfoot></table></div></section>`;
-    const add = isManager() ? `<details class="cgma-acc-add"><summary>+ 예산 항목 추가</summary><form id="cgmaAccBudgetForm" class="cgma-acc-inline"><label>구분<select name="direction"><option value="out">지출</option><option value="in">수입</option></select></label><label>항목명<input name="name" maxlength="40" required placeholder="예: 후원금"></label><label class="grow">산출근거<input name="basis" maxlength="200" placeholder="예: 면민의 날 후원"></label><label>예산액(원)<input name="budget" inputmode="numeric" value="0"></label><button type="submit" class="primary">추가</button></form></details>` : '';
     const side = ['in', 'out'].includes(budgetSide) ? budgetSide : 'all';
+    const add = isManager() ? `<details class="cgma-acc-add"><summary>+ 수입·지출 항목 추가</summary><form id="cgmaAccBudgetForm" class="cgma-acc-inline"><label>구분<select name="direction"><option value="out"${side === 'in' ? '' : ' selected'}>지출</option><option value="in"${side === 'in' ? ' selected' : ''}>수입</option></select></label><label>항목명<input name="name" maxlength="40" required placeholder="예: 후원금"></label><label class="grow">산출근거<input name="basis" maxlength="200" placeholder="예: 면민의 날 후원"></label><label>예산액(원)<input name="budget" inputmode="numeric" value="0"></label><button type="submit" class="primary">추가</button></form></details>` : '';
     // 탭 버튼은 이름 바로 옆에 수치를 한 줄로 보인다.
     const sideTab = (key, label, value) => `<button type="button" role="tab" data-budget-side="${key}" aria-selected="${side === key}"><strong>${label}</strong>${value ? `<span>${value}</span>` : ''}</button>`;
     const nav = `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="예산 대비 집행 보기">${sideTab('all', '총괄표', '')}${sideTab('in', '수입', `${won(s.income.actual)} / ${won(s.income.budget)}`)}${sideTab('out', '지출', `${won(s.expense.actual)} / ${won(s.expense.budget)}`)}</nav>`;
     // 총괄표는 화면에서 ‘총괄표’를 골랐을 때만, 인쇄할 때는 항상 맨 앞에 보인다. 수입·지출 상세표는 인쇄 때 모두 나온다.
-    return `${nav}<div class="cgma-acc-split is-tabbed"><div data-budget-panel="all"${side === 'all' ? '' : ' data-inactive="true"'}>${summaryTable(s)}</div><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${side === 'all' ? '' : add}<p class="cgma-acc-note">${side === 'all' ? '항목 이름을 누르면 그 항목의 세부내역으로 이동합니다. ' : isManager() ? '산출근거 줄(✎)을 눌러 바로 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
+    return `${nav}<div class="cgma-acc-split is-tabbed"><div data-budget-panel="all"${side === 'all' ? '' : ' data-inactive="true"'}>${summaryTable(s)}</div><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${add}<p class="cgma-acc-note">${side === 'all' ? '항목 이름을 누르면 그 항목의 세부내역으로 이동합니다. ' : isManager() ? '산출근거 줄(✎)을 눌러 바로 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
   }
   // 총괄표: 수입·지출 항목을 한 표에 모으고 소계와 수지 차액을 보인다.
   function summaryTable(s) {
@@ -164,7 +165,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   function categoryOptions(kind, current) {
     const options = categoriesFor(kind);
     const keep = current && !options.includes(current) ? current : '';
-    return `<option value="">미분류</option>${keep ? `<option value="${esc(keep)}" selected>${esc(keep)} (예산에 없음)</option>` : ''}${options.map(name => `<option value="${esc(name)}"${name === current ? ' selected' : ''}>${esc(name)}</option>`).join('')}`;
+    const adding = current === NEW_CATEGORY;
+    return `<option value="">미분류</option>${keep && !adding ? `<option value="${esc(keep)}" selected>${esc(keep)} (예산에 없음)</option>` : ''}${options.map(name => `<option value="${esc(name)}"${name === current ? ' selected' : ''}>${esc(name)}</option>`).join('')}<option value="${NEW_CATEGORY}"${adding ? ' selected' : ''}>+ 새 ${kind === '수입' ? '수입' : '지출'}항목 추가…</option>`;
   }
   function editorRow(formId, values, mode) {
     const f = ` form="${formId}"`;
@@ -172,7 +174,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     return `<tr class="cgma-acc-rowedit" data-row-mode="${mode}">
       <td><input type="date" name="date"${f} required value="${esc(values.date || defaultDate())}" aria-label="일자"></td>
       <td><select name="kind"${f} aria-label="구분"><option${kind === '수입' ? ' selected' : ''}>수입</option><option${kind === '지출' ? ' selected' : ''}>지출</option></select></td>
-      <td><select name="category"${f} aria-label="항목">${categoryOptions(kind, values.category || '')}</select></td>
+      <td class="category"><select name="category"${f} aria-label="항목">${categoryOptions(kind, values.category || '')}</select><input name="newCategory"${f} maxlength="40" placeholder="새 항목명" aria-label="새 항목명" value="${esc(values.newCategory)}"${values.category === NEW_CATEGORY ? '' : ' hidden'}></td>
       <td class="desc"><input name="description"${f} maxlength="300" required placeholder="${mode === 'new' ? '새 거래 내역 입력 후 Enter' : '내역'}" value="${esc(values.description)}" aria-label="내역"></td>
       <td class="num"><input name="amount"${f} inputmode="numeric" required placeholder="금액" value="${esc(values.amount)}" aria-label="금액(원)"></td>
       <td class="num">${mode === 'edit' ? num(values.balance) : ''}</td>
@@ -298,8 +300,13 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   function saveEntry(form, target) {
     const f = form.elements;
     const payload = { date:f.date.value, kind:f.kind.value, category:f.category.value, description:f.description.value.trim(), amount:digits(f.amount.value) };
+    // '+ 새 항목 추가'를 골랐으면 그 이름으로 예산 항목(예산액 0원)을 먼저 등록하고 거래에 쓴다. 원본 시트 예결산 탭에도 줄이 추가된다.
+    const newName = payload.category === NEW_CATEGORY ? String(f.newCategory?.value || '').trim() : '';
+    if (payload.category === NEW_CATEGORY && !newName) { message('새 항목명을 입력해 주세요.', true); f.newCategory?.focus(); return; }
+    if (newName) payload.category = newName;
     if (!payload.date || !payload.description || !payload.amount) { message('일자·내역·금액을 입력해 주세요.', true); (!payload.description ? f.description : !payload.amount ? f.amount : f.date)?.focus(); return; }
     return act('저장', async () => {
+      if (newName && !categoriesFor(payload.kind).includes(newName)) await request('/budget', { method:'POST', body:JSON.stringify({ direction:payload.kind === '수입' ? 'in' : 'out', name:newName, basis:'', budget:0 }) });
       if (target) await request(`/entries/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) });
       else await request('/entries', { method:'POST', body:JSON.stringify(payload) });
       if (target) { editing = null; editDraft = {}; }
@@ -385,13 +392,17 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const form = event.target.form;
     if (form && (form.id === 'cgmaAccNewForm' || form.id === 'cgmaAccEditForm')) {
       if (event.target.name === 'kind') form.elements.category.innerHTML = categoryOptions(event.target.value, '');
+      if (event.target.name === 'kind' || event.target.name === 'category') {
+        const input = form.elements.newCategory, adding = form.elements.category.value === NEW_CATEGORY;
+        if (input) { input.hidden = !adding; if (adding) input.focus(); }
+      }
       keepDraft(form);
     }
   });
   // 표 안 입력줄 값 보관(검색어 입력 등으로 표를 다시 그려도 유지).
   function keepDraft(form) {
     const f = form.elements;
-    const values = { date:f.date.value, kind:f.kind.value, category:f.category.value, description:f.description.value, amount:f.amount.value };
+    const values = { date:f.date.value, kind:f.kind.value, category:f.category.value, newCategory:f.newCategory?.value || '', description:f.description.value, amount:f.amount.value };
     if (form.id === 'cgmaAccNewForm') newDraft = values; else editDraft = values;
   }
   root.addEventListener('dblclick', event => {
