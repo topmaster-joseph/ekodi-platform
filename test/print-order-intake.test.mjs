@@ -122,7 +122,7 @@ test('Print manager activation is a protected release with audit RLS, not a publ
 test('admin quick-order is server-verified, owner-scoped, and shares explicit customer consent',()=>{
   assert.match(js,/quick\.id='printAdminQuickOrder'; quick\.hidden=true/);
   assert.match(js,/const centralAdmin=await confirmedAdmin\(auth\)/);
-  assert.match(js,/if\(centralAdmin\)renderQuick\(auth,ownerRows,epoch\)/);
+  assert.match(js,/renderQuick\(auth,ownerRows,epoch,savedRows\)/);
   assert.match(js,/r\.owner_id===auth\.userId&&ownId\(r\.id\)/);
   assert.match(js,/await rest\('\/rest\/v1\/rpc\/is_platform_admin'\)\)===true&&sameAuth\(auth\)/);
   assert.match(js,/defaultQty=\{cards:200,banners:1,flyers:100,posters:1,stickers:100,booklets:10\}/);
@@ -138,4 +138,21 @@ test('admin quick-order is server-verified, owner-scoped, and shares explicit cu
   assert.match(js,/if\(\$\('serviceMode'\)\.value==='ready_to_print'&&!file\)/);
   assert.match(html,/id="requestConsent" required/);
   assert.equal([...js.matchAll(/method:'POST',body:payload,headers:\{prefer:'return=representation'\}/g)].length,1);
+});
+
+
+test('pre-order design registration is private, immutable and separate from quote intake',()=>{
+  const migration=read('supabase/migrations/20261207014000_print_saved_designs.sql');
+  for(const marker of ['p.platform_admin=true','u.email_confirmed_at IS NOT NULL','ALTER TABLE public.print_saved_designs ENABLE ROW LEVEL SECURITY','GRANT SELECT,INSERT ON public.print_saved_designs TO authenticated','owner_id=(select auth.uid())','ekodi-print-designs',"'ekodi-print-designs',false,20971520",'UNIQUE(owner_id,product_key,title,format_label,sha256)'])
+    assert.ok(migration.includes(marker),marker);
+  assert.doesNotMatch(migration,/GRANT[^;]*(UPDATE|DELETE|ALL)[^;]*ON public\.print_saved_designs TO authenticated/i);
+  assert.match(js,/crypto\.subtle\.digest\('SHA-256'/);
+  assert.match(js,/blob\.size!==row\.byte_size\|\|await designHash\(blob\)!==row\.sha256/);
+  assert.match(js,/await readDesign\(row,auth\);\s*return row/);
+  assert.match(js,/저장|등록번호/);
+  assert.match(js,/selectedSaved\?await readDesign\(selectedSaved,auth\):null/);
+  assert.match(js,/transfer\.items\.add\(selectedFile\)/);
+  assert.match(js,/파일 등록만 수행하며 견적·주문·결제는 발생하지 않습니다/);
+  const registration=js.slice(js.indexOf('async function registerDesign'),js.indexOf('function renderQuick'));
+  assert.doesNotMatch(registration,/print_requests|print_quotes|payment|vendor_order/);
 });
