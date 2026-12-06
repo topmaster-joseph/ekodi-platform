@@ -31,3 +31,12 @@ test('expired site-admin session is ignored; central session still wins', async 
     { 'ekodi-workspace-admin-session': JSON.stringify({ accessToken: 'ws-token', expiresAt: future }) },
     { 'sb-renzehysxirjilvdxacv-auth-token': JSON.stringify({ access_token: 'central', expires_at: future }) }), 'central');
 });
+
+test('desk waits for a session instead of calling /status anonymously, and can rebuild after a refusal', async () => {
+  const js = await siteAiDeskAsset(new Request('https://ekodi.kr/site-ai-desk.js')).text();
+  const load = js.slice(js.indexOf('async function load('), js.indexOf('async function propose('));
+  assert.match(load, /^async function load\(show=false\)\{if\(!token\(\)\)\{awaitSession\(\);return\}/);
+  assert.match(load, /root\?\.remove\(\);root=null;return/);
+  assert.match(js, /function awaitSession\(\)\{if\(sessionWaits\+\+>=30\)return;setTimeout/);
+  new Function(js.replace(/^\(\(\)=>\{/, '(()=>{return;')); // still parses as a script
+});
