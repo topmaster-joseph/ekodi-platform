@@ -239,7 +239,7 @@
     if(document.visibilityState==='visible'){hideQuick();loadOrders().catch(()=>{});}
   });
   $('cardOrderButton').addEventListener('click',()=>open({kind:'cards',format:'명함 양면 90×50 mm',quantity:200,design:{}}));
-  $('closePrintOrder').addEventListener('click',()=>{panel.hidden=true;});
+  $('closePrintOrder').addEventListener('click',()=>{if(busy)return;cancelPrepared();panel.hidden=true;});
   async function uploadArtwork(file,auth,requestId){
     const type=String(file?.type||'').toLowerCase();
     const extension=({'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'})[type];
@@ -346,8 +346,8 @@
   form.addEventListener('submit',async(event)=>{
     event.preventDefault();
     if(busy||!form.checkValidity())return form.reportValidity();
-    const auth=session();
-    if(!auth){promptLogin();statusText(status,'로그인이 필요합니다. 디자인 시안은 브라우저에 남아 있습니다.',true);return;}
+    const auth=session(), preparedOwner=adminPreparedOwner;
+    if(!auth){cancelPrepared();promptLogin();statusText(status,'로그인이 필요합니다. 디자인 시안은 브라우저에 남아 있습니다.',true);return;}
     const file=$('artworkFile').files?.[0]||null;
     if($('serviceMode').value==='ready_to_print'&&!file)return statusText(status,'완성 파일 인쇄를 선택하셨습니다. PDF/JPG/PNG 파일을 첨부해 주세요.',true);
     if(file&&!['application/pdf','image/png','image/jpeg'].includes(file.type))return statusText(status,'PDF/JPG/PNG 파일만 첨부할 수 있습니다.',true);
@@ -362,7 +362,7 @@
           return;
         }
       }
-      if(adminPreparedOwner&&(!sameAuth(auth)||adminPreparedOwner!==auth.userId||!await confirmedAdmin(auth))){cancelPrepared();hideQuick();promptLogin();return;}
+      if(!sameAuth(auth)||(preparedOwner&&(adminPreparedOwner!==preparedOwner||preparedOwner!==auth.userId||!await confirmedAdmin(auth)||adminPreparedOwner!==preparedOwner))){cancelPrepared();hideQuick();promptLogin();return;}
       statusText(status,'개인정보와 요청 내용을 확인하여 비공개로 접수하고 있습니다.');
       const payload={
         request_key:requestKey,owner_id:auth.userId,product_key:currentKind,
