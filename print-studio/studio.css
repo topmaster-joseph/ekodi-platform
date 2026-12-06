@@ -51,3 +51,17 @@
 .print-preflight[data-status="review"]{background:#fff9ed;border-color:#ddc58e;color:#66481b}
 .print-preflight[data-status="blocked"]{background:#fff3f0;border-color:#e2b6aa;color:#87362b}
 @media(max-width:480px){.print-preflight{padding:12px}}
+
+
+/* Order preparation is a compact, responsive customer workspace. */
+.print-session[hidden],.print-session img[hidden],.print-session a[hidden],#printSessionAttached[hidden]{display:none!important}
+.print-session-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.5rem;align-items:start}
+.print-session-form{display:grid;gap:1rem;min-width:0}
+.print-session-preview{min-width:0;background:#f6f8f7;border:1px solid #dce5df;border-radius:14px;padding:1.25rem;overflow-wrap:anywhere}
+.print-session-preview img{display:block;width:100%;max-height:420px;object-fit:contain;background:#fff;border-radius:8px;margin:1rem 0}
+.print-session-proof{display:grid;gap:.7rem;padding:1.25rem;background:#fff;border:1px solid #dce5df;border-radius:8px}
+.print-session-proof strong{font-size:1.25rem;color:#173e3d}
+.print-session-proof p,.print-session-proof small{margin:0;white-space:pre-wrap}
+.print-session-form button{min-height:44px}
+@media(max-width:760px){.print-session-layout{grid-template-columns:1fr;gap:1rem}.print-session-preview{padding:1rem}}
+@media print{.print-session{display:none!important}}
