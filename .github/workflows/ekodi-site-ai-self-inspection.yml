@@ -112,7 +112,8 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           if [ "$VERIFIER_ROLE" = site_ai_auditor ]; then
-            pages='overview people attendance care worship calendar offerings receipts reports'
+            # worship is a tenant_admin-only editing screen; the read-only auditor would only see its permission wall
+            pages='overview people attendance care calendar offerings receipts reports'
           else
             pages='overview worship calendar'
           fi
