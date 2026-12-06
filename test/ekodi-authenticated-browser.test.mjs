@@ -109,3 +109,9 @@ test('admin shell catalog snapshots are allowlisted reads (2026-12-07)',()=>{
     assert.ok(isAllowedAuthenticatedPost(`https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/${rpc}`),rpc);
   assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/tenant_site_service_catalog_update'));
 });
+
+test('cgma admin proof asserts 상인회 정관 on the bylaws page so mobile (collapsed menu) proves it too (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
+  assert.ok(line.indexOf('"상인회 정관"')>line.indexOf('"path":"/cgma/admin/bylaws"'));
+});
