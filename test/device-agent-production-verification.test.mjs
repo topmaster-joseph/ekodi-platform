@@ -735,7 +735,7 @@ test('hourly native observation cannot be cancelled by unrelated PR or deploymen
   assert.equal(cancellable('pull_request'), true);
   assert.equal(cancellable('workflow_dispatch'), false);
 
-  assert.match(workflow, /- cron: '17 \* \* \* \*'/);
+  assert.match(workflow, /- cron: '20 \* \* \* \*'/);
   assert.match(workflow, /real-device:\s*\n\s*needs: contract\s*\n\s*if: >-\s*\n\s*github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /environment: production/);
   assert.match(workflow, /Issue short-lived genuine super-admin session/);
