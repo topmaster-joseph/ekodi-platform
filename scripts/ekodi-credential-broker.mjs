@@ -28,6 +28,8 @@ export function validateProfiles(doc) {
     if (ids.has(p.id)) errors.push(`${at}: duplicate id`); ids.add(p.id);
     if (p.provider !== 'cloudflare') errors.push(`${at}: only cloudflare is supported`);
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(p.zone || '')) errors.push(`${at}: must be scoped to exactly one zone`);
+    // 발급 장치 키는 'API 토큰 편집' 하나만 가지므로 존 조회 권한이 없다 → 존 ID를 승인 목록에 고정한다.
+    if (!/^[a-f0-9]{32}$/.test(p.zoneId || '')) errors.push(`${at}: zoneId (32 hex) is required`);
     if (!String(p.purpose || '').trim()) errors.push(`${at}: purpose is required`);
     if (!Array.isArray(p.permissions) || !p.permissions.length || p.permissions.length > 4) errors.push(`${at}: 1-4 permissions required`);
     for (const perm of p.permissions || []) if (FORBIDDEN_PERMISSION.test(perm)) errors.push(`${at}: forbidden permission ${perm}`);
@@ -75,9 +77,7 @@ async function issue(profile, { issuer, repo, dryRun }) {
     if (!match) throw new Error(`permission group not found: ${name}`);
     return match.id;
   });
-  const zones = await cf(`/zones?name=${encodeURIComponent(profile.zone)}&status=active`, { token: issuer });
-  if (!zones?.[0]?.id) throw new Error(`zone not found: ${profile.zone}`);
-  const request = buildTokenRequest(profile, { zoneId: zones[0].id, permissionIds });
+  const request = buildTokenRequest(profile, { zoneId: profile.zoneId, permissionIds });
   if (dryRun) { audit({ action: 'dry-run', profile: profile.id, name: request.name, expires_on: request.expires_on, permissions: profile.permissions }); return; }
 
   const created = await cf('/user/tokens', { token: issuer, method: 'POST', body: request });
@@ -86,6 +86,15 @@ async function issue(profile, { issuer, repo, dryRun }) {
   console.log(`::add-mask::${value}`);
   const verify = await cf('/user/tokens/verify', { token: value });
   if (verify?.status !== 'active') throw new Error(`issued token not active (${verify?.status})`);
+  // 새 키가 실제로 지정 존을 보는지 확인(존 ID 오기·권한 누락을 저장 전에 잡는다).
+  const zone = await cf(`/zones/${profile.zoneId}`, { token: value }).catch(async (error) => {
+    await cf(`/user/tokens/${created.id}`, { token: issuer, method: 'DELETE' }).catch(() => {});
+    throw new Error(`issued token cannot read zone ${profile.zone}; revoked (${error.message})`);
+  });
+  if (zone?.name !== profile.zone) {
+    await cf(`/user/tokens/${created.id}`, { token: issuer, method: 'DELETE' }).catch(() => {});
+    throw new Error(`zoneId does not belong to ${profile.zone}; revoked`);
+  }
 
   const set = spawnSync('gh', ['secret', 'set', profile.targetSecret, '--repo', repo], { input: value, encoding: 'utf8' });
   if (set.status !== 0) {

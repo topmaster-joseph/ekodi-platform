@@ -13,6 +13,7 @@ test('approved profile list is valid, zone-scoped and least-privilege', async ()
   assert.deepEqual(discovery.permissions, ['Bot Management Write', 'Zone Read']);
   assert.equal(discovery.zone, 'ekodi.kr');
   assert.equal(discovery.targetSecret, 'CLOUDFLARE_DISCOVERY_POLICY_TOKEN');
+  assert.match(discovery.zoneId, /^[a-f0-9]{32}$/);
 });
 
 test('broker refuses dangerous profiles', async () => {
@@ -26,6 +27,7 @@ test('broker refuses dangerous profiles', async () => {
   assert.match(bad({ targetSecret: 'CLOUDFLARE_TOKEN_ISSUER' }).join(), /protected/);
   assert.match(bad({ targetSecret: 'CLOUDFLARE_API_TOKEN' }).join(), /protected/);
   assert.match(bad({ provider: 'aws' }).join(), /only cloudflare/);
+  assert.match(bad({ zoneId: 'nope' }).join(), /zoneId/);
   assert.match(validateProfiles({ ...doc, profiles: [doc.profiles[0], doc.profiles[0]] }).join(), /duplicate id/);
 });
 
