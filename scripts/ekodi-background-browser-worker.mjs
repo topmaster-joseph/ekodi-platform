@@ -50,7 +50,18 @@ function authHandoffHash(){
   if(!/^[a-f0-9]{20,128}$/i.test(v)) fail('BROWSER_AUTH_HANDOFF_MISSING','Authenticated task requires a one-time handoff from the job environment');
   return v;
 }
-const ACTIONS = new Set(['goto','click','fill','press','waitFor','assertText','assertHidden','assertDisabled','snapshot','screenshot']);
+const ACTIONS = new Set(['goto','click','fill','press','waitFor','assertText','assertHidden','assertDisabled','snapshot','screenshot','layoutAudit']);
+// SITE-AI-SELF-INSPECTION-001 (2026-12-06): structure-only admin layout audit. Returns marker ids,
+// counts, offsets and short UI control labels; never page text, field values or personal data.
+export const LAYOUT_AUDIT_MARKERS=Object.freeze([
+  ['managed_site_not_found',/managed_site_not_found/],
+  ['frame_blocked',/ERR_BLOCKED_BY_RESPONSE|이\(가\) 차단됨|refused to connect/],
+  ['raw_undefined',/(^|[\s:>])undefined($|[\s<])/],
+  ['raw_object',/\[object Object\]/],
+  ['raw_nan',/(^|\s)NaN(원|$|\s)/],
+  ['load_failed',/데이터를 불러오지 못했습니다|불러오지 못했습니다/],
+  ['schema_missing',/목회 데이터 기반 준비 필요|PGRST20[0-9]|42P01/],
+]);
 const SAFE_KEYS = new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Space']);
 
 const clean=(value,max=300)=>String(value??'').trim().slice(0,max);
@@ -230,6 +241,7 @@ export function normalizeTask(raw={}){
       return {type,text:value};
     }
     if(type==='screenshot') return {type,name:clean(item.name,80)||`shot-${index+1}`,fullPage:item.fullPage!==false};
+    if(type==='layoutAudit') return {type,label:clean(item.label,60)||`audit-${index+1}`};
     return {type};
   });
   return {
@@ -516,6 +528,30 @@ export async function runTask(rawTask, options={}){
         }
         if(task.authenticated) snap.bodyText='[authenticated-redacted]';
         results.push({type:'snapshot',...snap,horizontalOverflow:snap.scrollWidth>snap.clientWidth+1}); continue;
+      }
+      if(action.type==='layoutAudit'){
+        await page.waitForTimeout(400);
+        const markerSources=LAYOUT_AUDIT_MARKERS.map(([id,re])=>[id,re.source,re.flags]);
+        const audit=await page.evaluate(markerSources=>{
+          const norm=t=>String(t||'').replace(/\s+/g,' ').trim();
+          const body=(document.body?.innerText||'').slice(0,200000);
+          const markers=markerSources.filter(([,src,flags])=>new RegExp(src,flags).test(body)).map(([id])=>id);
+          const main=document.querySelector('main');const panel=document.getElementById('mainPanel');
+          let offsetLeft=null,offsetRight=null,centered=false;
+          if(main&&panel&&panel.offsetParent!==null){
+            const m=main.getBoundingClientRect(),p=panel.getBoundingClientRect(),cs=getComputedStyle(main);
+            offsetLeft=Math.round(p.left-(m.left+parseFloat(cs.paddingLeft||'0')));
+            offsetRight=Math.round((m.right-parseFloat(cs.paddingRight||'0'))-p.right);
+            centered=offsetLeft>48&&Math.abs(offsetLeft-offsetRight)<=24;
+          }
+          const navLabels=[...document.querySelectorAll('[data-ekodi-admin-nav] a,[data-ekodi-admin-nav] span[data-admin-nav-group]')].map(el=>norm(el.textContent)).filter(Boolean);
+          const dup=list=>{const c=new Map();for(const x of list)c.set(x,(c.get(x)||0)+1);return [...c].filter(([,n])=>n>1).map(([k])=>k.slice(0,24)).slice(0,10);};
+          const controls=panel?[...panel.querySelectorAll('button,a.button')].filter(el=>!el.closest('table,tr,li,datalist')&&el.offsetParent!==null).map(el=>norm(el.textContent)).filter(t=>t&&t.length<=24):[];
+          const frames=panel?panel.querySelectorAll('iframe').length:0;
+          const panelTextLength=panel?norm(panel.innerText).length:0;
+          return {markers,offsetLeft,offsetRight,centered,duplicateNavLabels:dup(navLabels),duplicateControlLabels:dup(controls),iframes:frames,panelVisible:Boolean(panel&&panel.offsetParent!==null),panelTextLength,horizontalOverflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1,path:location.pathname};
+        },markerSources);
+        results.push({type:'layoutAudit',label:action.label,...audit}); continue;
       }
       if(action.type==='screenshot'){
         if(task.authenticated) fail('BROWSER_AUTH_SCREENSHOT_FORBIDDEN','Authenticated checks never record screenshots');

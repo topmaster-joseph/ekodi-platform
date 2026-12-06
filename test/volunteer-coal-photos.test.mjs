@@ -12,7 +12,7 @@ test('coal delivery photo gallery lists all 19 face-blurred photos with alt text
  const response=await visit('/volunteer/activities/2026-coal-delivery/photos');
  assert.equal(response.status,200);
  const html=await response.text();
- assert.equal((html.match(/<figure class="volunteer-photo/g)||[]).length,19);
+ assert.equal((html.match(/<figure class="volunteer-photo/g)||[]).length,51);
  assert.match(html,/얼굴은 흐리게 처리했습니다/);
  assert.doesNotMatch(html,/<img(?![^>]*alt="[^"]+")[^>]*>/);
 });
@@ -24,16 +24,18 @@ test('photo assets are served only for the bundled numbered files',async()=>{
  const ok=await visit('/volunteer/assets/coal-2026/07.jpg');
  assert.equal(ok.status,200);assert.equal(ok.headers.get('content-type'),'image/jpeg');
  assert.equal(seen.at(-1),'/volunteer-coal-2026/07.jpg');
- assert.notEqual((await visit('/volunteer/assets/coal-2026/20.jpg')).status,200);
+ assert.notEqual((await visit('/volunteer/assets/coal-2026/03.jpg')).status,200,'removed duplicate photo is not served');
+ assert.notEqual((await visit('/volunteer/assets/coal-2026/56.jpg')).status,200);
+ assert.equal((await visit('/volunteer/assets/coal-2026/43.jpg')).status,200);
  assert.notEqual((await visit('/volunteer/assets/coal-2026/1.jpg')).status,200);
  assert.equal((await visit('/volunteer/activities/unknown-campaign/photos')).status,404);
 });
 test('bundled photos are small, metadata-free JPEGs',async()=>{
  const files=(await readdir(new URL('../space/volunteer-coal-2026/',import.meta.url))).filter(f=>f.endsWith('.jpg'));
- assert.equal(files.length,19);
+ assert.equal(files.length,51);
  for(const f of files){
   const url=new URL('../space/volunteer-coal-2026/'+f,import.meta.url);
-  assert.ok((await stat(url)).size<300*1024,f+' must stay under 300KB');
+  assert.ok((await stat(url)).size<150*1024,f+' must stay under 150KB');
   const bytes=await readFile(url);
   assert.equal(bytes.indexOf(Buffer.from('Exif')),-1,f+' must not carry EXIF/GPS');
  }

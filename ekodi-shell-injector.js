@@ -137,6 +137,9 @@ class UserHeaderAdopter{
   constructor(){this.seen=false;}
   element(element){
     if(this.seen)return;
+    // EKODI-HEADER-OPTOUT-001: a page section marked up as <header> (e.g. a hero) can opt out
+    // with data-ekodi-user-header="off"; the shared header then becomes the real top header.
+    if(String(element.getAttribute('data-ekodi-user-header')||'').toLowerCase()==='off')return;
     this.seen=true;
     element.setAttribute('data-ekodi-user-header-root',USER_UI_VERSION);
     if(!element.getAttribute('role'))element.setAttribute('role','banner');

@@ -132,6 +132,12 @@ async function replaceYearFromSheet(db, year, records, actor) {
     ...records.accounts.map(a => db.prepare(`INSERT INTO cgma_acc_accounts(id,purpose,bank,number,balance,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), a.purpose, a.bank, a.number, a.balance, a.note, a.sort, actor, stamp)),
   ]);
 }
+// 동기화 실패 사유(총무 화면 안내·원인 추적용). 토큰·주소 같은 비밀값은 담지 않고 단계·HTTP 상태·짧은 메시지만 남긴다.
+export function syncFailure(error, stage) {
+  const status = Number(error?.status) || 0;
+  const message = String(error?.message || error || '').replace(/ya29\.[\w.-]+|Bearer\s+\S+|https?:\/\/\S+/g, '…').slice(0, 160);
+  return { stage, status, reason:message };
+}
 // 조회·저장 전에: 시트가 마지막 동기화 이후 바뀌었으면 불러오고, 웹 수정이 시트에 아직 안 써졌으면(dirty) 먼저 쓴다.
 async function syncBefore(db, env, deps, year, actor) {
   const settings = await readSettings(db);
@@ -149,7 +155,7 @@ async function syncBefore(db, env, deps, year, actor) {
     return { enabled:true, ok:true, available:true, pulled:true };
   } catch (error) {
     console.error('CGMA accounting sheet sync (pull) failed', year, error?.code || '', error?.status || '', error?.message || error);
-    return { enabled:true, ok:false, code:error?.code || 'CGMA_SHEET_SYNC_FAILED' };
+    return { enabled:true, ok:false, code:error?.code || 'CGMA_SHEET_SYNC_FAILED', ...syncFailure(error, 'pull') };
   }
 }
 // 웹 수정 후: D1 자료를 시트의 같은 자리에 쓰고, 쓴 뒤의 시트 상태를 기준점으로 저장한다. 실패하면 다음 조회 때 다시 쓴다.
@@ -169,7 +175,7 @@ async function syncAfter(db, env, deps, year, actor, prepared = null) {
   } catch (error) {
     console.error('CGMA accounting sheet sync (push) failed', year, error?.code || '', error?.status || '', error?.message || error);
     await saveSetting(db, `sheet_dirty_${year}`, '1', actor).run().catch(() => {});
-    return { enabled:true, ok:false, code:error?.code || 'CGMA_SHEET_SYNC_FAILED' };
+    return { enabled:true, ok:false, code:error?.code || 'CGMA_SHEET_SYNC_FAILED', ...syncFailure(error, 'push') };
   }
 }
 
@@ -222,7 +228,8 @@ export async function handleCgmaAccounting(request, env, deps) {
     await ensureAccountingSchema(db);
     const years = await listYears(db);
     const requested = String(url.searchParams.get('year') || '');
-    const year = validYear(requested) ? requested : (years[0] || kstYear());
+    // 기본 조회 연도는 당해 연도(한국시간). 지정한 연도가 있으면 그 연도.
+    const year = validYear(requested) ? requested : kstYear();
 
     if (sub === '/' && request.method === 'GET') {
       const sync = await syncBefore(db, env, deps, year, session.email);

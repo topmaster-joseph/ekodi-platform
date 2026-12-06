@@ -33,7 +33,7 @@ for(const [path,owner,legacy,marker] of pages){
     assert.equal(response.headers.get('location'),null);
     assert.equal(response.headers.get('x-ekodi-owner-brand'),owner);
     assert.equal(response.headers.get('x-ekodi-route'),'brand-short-native-home-pilot');
-    assert.equal(response.headers.get('x-robots-tag'),'noindex, follow');
+    assert.equal(response.headers.get('x-robots-tag'),path==='/lab'?'index, follow, max-image-preview:large':'noindex, follow');
     assert.equal(response.headers.get('set-cookie'),null);
     assert.equal(seen.length,1);
     assert.equal(seen[0].options.redirect,'manual');
@@ -71,6 +71,41 @@ for(const [path,owner,legacy,marker] of pages){
     assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow, noarchive');
   });
 }
+
+test('Lab pilot publicly serves the privacy policy directly under /lab/privacy without a redirect, keeping the Lab Pages origin the owner',async()=>{
+  const spec=nativeBrandHomeSpec('/lab/privacy/');
+  assert.equal(spec?.owner,'lab');
+  assert.equal(spec?.origin,'https://ekodilab.pages.dev/privacy.html');
+  assert.equal(spec?.legacyRoot,'/ekodilab');
+  let upstream;
+  const response=await routeNativeBrandHome(new Request('https://ekodi.kr/lab/privacy',{
+    headers:{cookie:'private=1',authorization:'Bearer private'},
+  }),async(url,options)=>{
+    assert.equal(url,spec.origin);
+    upstream=options;
+    return new Response('<!doctype html><html><head><title>개인정보처리방침 | 에코디연구소</title></head>'+
+      '<body>에코디연구소 개인정보처리방침</body></html>',
+      {status:200,headers:{'content-type':'text/html; charset=utf-8','set-cookie':'leak=1'}});
+  });
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('location'),null);
+  assert.equal(response.headers.get('x-ekodi-owner-brand'),'lab');
+  assert.equal(response.headers.get('x-robots-tag'),'index, follow, max-image-preview:large');
+  assert.equal(response.headers.get('set-cookie'),null);
+  assert.deepEqual(Object.keys(upstream.headers),['accept']);
+  assert.equal(upstream.redirect,'manual');
+  assert.ok((await response.text()).includes('에코디연구소'));
+  const head=await routeNativeBrandHome(new Request('https://ekodi.kr/lab/privacy',{method:'HEAD'}),
+    async()=>new Response(null,{status:200,headers:{'content-type':'text/html'}}));
+  assert.equal(head.status,200);
+  assert.equal(await head.text(),'');
+  const post=await routeNativeBrandHome(new Request('https://ekodi.kr/lab/privacy',{method:'POST',body:'x'}),
+    async()=>{throw new Error('must not proxy writes')});
+  assert.equal(post.status,405);
+  const bad=await routeNativeBrandHome(new Request('https://ekodi.kr/lab/privacy'),
+    async()=>new Response('<html><body>YOGURT PURPLE</body></html>',{status:200,headers:{'content-type':'text/html'}}));
+  assert.equal(bad.status,502);
+});
 
 test('only exact branded home paths are piloted; private and payment flows stay at their original owners',async()=>{
   for(const path of ['/church/devotion','/church/admin','/lab/activities','/lab/admin','/biz/api/orders','/mall/checkout','/mission/admin']){

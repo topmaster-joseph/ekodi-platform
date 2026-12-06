@@ -354,3 +354,14 @@ test('총무는 세부내역 표 안에서 바로 추가·수정한다(옆 입�
   assert.match(ui, /addEventListener\('dblclick'/);
   assert.match(ui, /event\.key === 'Escape'/);
 });
+
+test('수입·지출 탭 순서·예산 총괄표·세부내역 구분/항목 조회 버튼', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  const order = [...ui.match(/const TABS = \[(.*)\];/)[1].matchAll(/\['(\w+)'/g)].map(m => m[1]);
+  assert.deepEqual(order, ['accounts', 'ledger', 'budget', 'audit', 'settings']);
+  assert.match(ui, /function summaryTable/);
+  assert.match(ui, /sideTab\('all', '총괄표'/);
+  assert.match(ui, /data-filter-kind/);
+  assert.match(ui, /data-filter-category/);
+  assert.match(ui, /data-jump-category/);
+});

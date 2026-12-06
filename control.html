@@ -99,20 +99,47 @@
         <div class="cards" id="taskCards"></div>
       </section>
       <section class="view" id="viewAgents" data-view-panel="agents">
-        <div class="panel-head"><div><h2>Agents</h2><p>EKODI가 사용할 AI 실행 대상을 한곳에서 확인합니다.</p></div></div>
-        <div class="cards" id="agentCards"></div>
+        <div class="panel-head"><div><h2>Agents</h2><p>EKODI가 사용할 AI 실행 대상을 에이전트 종류별로 나눠 봅니다.</p></div></div>
+        <div class="agent-tabs" role="tablist" aria-label="에이전트 분류">
+          <button type="button" role="tab" class="agent-tab active" data-agent-tab="all" aria-selected="true">전체</button>
+          <button type="button" role="tab" class="agent-tab" data-agent-tab="central" aria-selected="false">중앙 AI <span class="agent-tab-count" data-agent-count="central"></span></button>
+          <button type="button" role="tab" class="agent-tab" data-agent-tab="external" aria-selected="false">외부 AI <span class="agent-tab-count" data-agent-count="external"></span></button>
+          <button type="button" role="tab" class="agent-tab" data-agent-tab="site" aria-selected="false">사이트 AI <span class="agent-tab-count" data-agent-count="site"></span></button>
+          <button type="button" role="tab" class="agent-tab" data-agent-tab="desk" aria-selected="false">사이트 AI 데스크 <span class="agent-tab-count" data-agent-count="desk"></span></button>
+          <button type="button" role="tab" class="agent-tab" data-agent-tab="journal" aria-selected="false">작업 일지 <span class="agent-tab-count" data-agent-count="journal"></span></button>
+        </div>
+        <div class="agent-group" data-agent-group="central">
+          <div class="panel-head site-ai-fleet-head"><div><h3>중앙 AI</h3><p>EKODI Core — 계획·분류·검증·최종 통제를 맡는 오케스트레이터입니다.</p></div></div>
+          <div class="cards" id="agentCoreCards"></div>
+        </div>
+        <div class="agent-group" data-agent-group="external">
+          <div class="panel-head site-ai-fleet-head"><div><h3>외부 AI</h3><p>EKODI 라우팅·권한 정책 아래 연결해 쓰는 외부 AI·에이전트입니다.</p></div></div>
+          <div class="cards" id="agentCards"></div>
+        </div>
+        <div class="agent-group" data-agent-group="site">
         <div class="panel-head site-ai-fleet-head">
-          <div><h3>사이트별 독립 AI</h3><p>등록된 사이트와 기존 개선 작업 기록을 구분해 표시합니다. AI 연결·가동은 별도로 검증해야 합니다.</p></div>
+          <div><h3>사이트별 독립 AI</h3><p>운영 DB에서 사이트 등록·사이트 AI 가동·관리자·AI 실행 실증·최근 활동을 직접 확인해 한 줄로 보여 줍니다.</p></div>
           <button type="button" class="secondary" id="siteAiFleetRefresh">새로고침</button>
         </div>
         <p class="composer-note" id="siteAiFleetSummary" role="status" aria-live="polite">사이트별 상태 조회 전</p>
         <div class="cards" id="siteAiFleetCards"></div>
+        </div>
+        <div class="agent-group" data-agent-group="desk">
         <div class="panel-head site-ai-fleet-head">
           <div><h3>사이트 AI 데스크 (중앙 감독)</h3><p>각 사이트 관리자가 본인 AI로 만든 수정안·적용·되돌림과 중앙 협업 요청을 봅니다. 사이트별로 일시 정지할 수 있습니다.</p></div>
           <button type="button" class="secondary" id="siteAiDeskRefresh">새로고침</button>
         </div>
         <p class="composer-note" id="siteAiDeskSummary" role="status" aria-live="polite">사이트 AI 데스크 조회 전</p>
         <div class="cards" id="siteAiDeskCards"></div>
+        </div>
+        <div class="agent-group" data-agent-group="journal">
+        <div class="panel-head site-ai-fleet-head">
+          <div><h3>사이트 AI 작업 일지</h3><p>어느 사이트 AI가 무엇을 했고(끝남) 무엇을 하고 있는지(진행 중) 기록합니다. 문구=사이트 관리자 승인, 코드·메뉴·스타일=중앙 AI 검토·승인, 결제·권한 등 핵심=최고관리자 결정.</p></div>
+        </div>
+        <p class="composer-note" id="siteAiJournalSummary" role="status" aria-live="polite">작업 일지 조회 전</p>
+        <div class="cards" id="siteAiJournalInProgress"></div>
+        <div class="cards" id="siteAiJournalActivity"></div>
+        </div>
       </section>
       <section class="view" id="viewWorkers" data-view-panel="workers">
         <div class="panel-head"><div><h2>Workers</h2><p>Cloud · Browser · Local 실행계층 상태를 표시합니다.</p></div></div>
