@@ -19,14 +19,14 @@ const PAGE_ROOTS=Object.freeze({
   }),
   '/lab':Object.freeze({
     owner:'lab',origin:'https://ekodilab.pages.dev/',
-    legacyRoot:'/ekodilab',marker:'에코디연구소',
+    legacyRoot:'/ekodilab',marker:'에코디연구소',indexable:true,
   }),
   // Public privacy policy only. The Lab Pages origin stays the sole owner of
   // all assets, admin (/ekodilab/admin/*) and content; this is a read-only
   // GET/HEAD projection so the short-path site needs no /ekodilab fallback.
   '/lab/privacy':Object.freeze({
     owner:'lab',origin:'https://ekodilab.pages.dev/privacy.html',
-    legacyRoot:'/ekodilab',marker:'에코디연구소',
+    legacyRoot:'/ekodilab',marker:'에코디연구소',indexable:true,
   }),
   '/mall':Object.freeze({
     owner:'mall',origin:'https://ekodi-mall.pages.dev/',
@@ -112,7 +112,9 @@ export async function routeNativeBrandHome(request,externalFetch=globalThis.fetc
   for(const name of ['set-cookie','content-length','content-encoding','etag','location'])headers.delete(name);
   headers.set('content-type','text/html; charset=utf-8');
   headers.set('cache-control','no-store');
-  headers.set('x-robots-tag','noindex, follow');
+  // A root promoted to its short canonical address opts in to indexing; every
+  // other pilot stays noindex until its own canonical switch is proven.
+  headers.set('x-robots-tag',spec.indexable?'index, follow, max-image-preview:large':'noindex, follow');
   headers.set('x-content-type-options','nosniff');
   headers.set('x-ekodi-route','brand-short-native-home-pilot');
   headers.set('x-ekodi-owner-brand',spec.owner);
