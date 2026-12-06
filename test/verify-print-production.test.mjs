@@ -9,12 +9,12 @@ const orders="window.EKODIPrintOrders={};const print_requests=true;const print_q
 const preflight="window.EKODIPrintPreflight={};const detectedType=true;const recommendedDpi=300;const MAX_BYTES=20971520;";
 const css='.products{} @media print{} @media(max-width:480px){}';
 const goodCsp="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co";
-function fixture(path,{legacy=false,brokenCsp='',brokenAsset=false}={}){
+function fixture(path,{legacy=false,brokenCsp='',brokenAsset=false,oldCards=false}={}){
   if(path==='/__ekodi/version')return new Response(JSON.stringify({ok:true,service:'shared-site',versionId:'test-version'}),{status:200,headers:{'content-type':'application/json'}});
   const document=legacy?html.replace('<script defer src="/print/orders.js"></script>','').replace('<script defer src="/print/preflight.js"></script>',''):html;
   if(brokenAsset&&path==='/print/orders.js')return new Response('Missing',{status:404});
   const cardDocument=document+'<section data-integrated-card-studio><div id="frontPreview"></div><div id="backPreview"></div><button id="request"></button><script src="/print/cards/cards.js"></script><script src="/o2o-qr-vendor.js"></script></section>';
-  const content=path==='/print/studio.js'?js:path==='/print/studio.css'?css:path==='/print/orders.js'?orders:path==='/print/preflight.js'?preflight:path==='/print/cards/'?cardDocument:document;
+  const content=path==='/print/studio.js'?js:path==='/print/studio.css'?css:path==='/print/orders.js'?orders:path==='/print/preflight.js'?preflight:path==='/print/cards/'?(oldCards?document+'<a href="/ekodibiz/cards/">기존 명함 편집기</a>':cardDocument):document;
   const type=path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html';
   return new Response(content,{status:200,headers:{'content-type':type,...(type==='text/html'?{'content-security-policy':brokenCsp||goodCsp,'cache-control':'no-store'}:{})}});
 }
@@ -53,4 +53,12 @@ test('fail closed on missing or redirected pages, blocked editor scripts and fal
       const path=new URL(url).pathname;return failed(path)||fixture(path);
     }}));
   }
+});
+
+test('pre-release canary distinguishes healthy old card release from strict post-deploy acceptance',async()=>{
+ const fetchImpl=url=>fixture(new URL(url).pathname,{oldCards:true});
+ const old=await verifyPrintProduction({fetchImpl});assert.equal(old.integratedCardStudio,false);
+ await assert.rejects(verifyPrintProduction({fetchImpl,requireIntegrated:true}),/data-integrated-card-studio/);
+ const current=await verifyPrintProduction({fetchImpl:url=>fixture(new URL(url).pathname),requireIntegrated:true});
+ assert.equal(current.integratedCardStudio,true);
 });
