@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// EKODI TREND daily research snapshot (2026-12-07, owner: "계속 직접해").
+// GDELT, arXiv and OpenAlex refuse or throttle Cloudflare's shared egress (observed 429/500/
+// timeouts from the Worker). This runs on a GitHub runner once a day, politely paced, and
+// writes observed values only; a failed source is recorded as an error, never as zeros.
+import { writeFileSync } from 'node:fs';
+import { TREND_WATCHLIST } from '../trend-foundry/sources.mjs';
+import { gdeltRequest, normalizeGdelt, arxivYearRequest, parseArxivTotal, openalexRequest, normalizeOpenalex } from '../trend-foundry/adapters.mjs';
+
+const UA='EKODI-Trend-Snapshot/1.0 (+https://ekodi.kr/trend; joseph@ekodi.kr)';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const out=process.argv[2]||'trend-research-snapshot.json';
+const only=process.env.TREND_SNAPSHOT_TOPICS?new Set(process.env.TREND_SNAPSHOT_TOPICS.split(',')):null;
+async function get(url,{text=false,accept='application/json',tries=2,backoff=30000}={}){
+  for(let i=0;i<tries;i++){
+    try{
+      const res=await fetch(url,{headers:{'user-agent':UA,accept},signal:AbortSignal.timeout(45000)});
+      if(res.status===429||res.status>=500){if(i+1<tries){await sleep(backoff);continue}throw new Error('http_'+res.status)}
+      if(!res.ok)throw new Error('http_'+res.status);
+      return text?await res.text():await res.json();
+    }catch(e){if(i+1>=tries)throw e;await sleep(backoff)}
+  }
+}
+const now=new Date(),year=now.getUTCFullYear();
+const snapshot={schema:'ekodi-trend-research-snapshot/1',generatedAt:now.toISOString(),topics:{}};
+for(const topic of TREND_WATCHLIST){
+  if(only&&!only.has(topic.id))continue;
+  const row={phrase:topic.en};
+  try{const g=gdeltRequest(topic.en);row.news=normalizeGdelt(await get(g.url));row.newsUrl=g.sourceUrl}catch(e){row.newsError=String(e.message).slice(0,80)}
+  await sleep(6000);
+  try{const y={};let u=null;for(const yr of [year-2,year-1]){const r=arxivYearRequest(topic.en,yr);u=r.sourceUrl;y[yr]=parseArxivTotal(await get(r.url,{text:true,accept:'application/atom+xml'}));await sleep(3500)}row.preprints=y;row.preprintsUrl=u}catch(e){row.preprintsError=String(e.message).slice(0,80)}
+  try{const o=openalexRequest(topic.en,{now,apiKey:process.env.OPENALEX_API_KEY||null});const r=normalizeOpenalex(await get(o.url));row.research=r.years;row.researchUrl=o.sourceUrl}catch(e){row.researchError=String(e.message).slice(0,80)}
+  snapshot.topics[topic.id]=row;
+  console.log(topic.id,{news:row.news?.length??row.newsError,preprints:row.preprints??row.preprintsError,research:row.research?Object.keys(row.research).length:row.researchError});
+}
+const ok=Object.values(snapshot.topics).filter(t=>t.news||t.preprints||t.research).length;
+snapshot.summary={topics:Object.keys(snapshot.topics).length,withData:ok};
+writeFileSync(out,JSON.stringify(snapshot));
+console.log('wrote',out,snapshot.summary);
+if(ok===0){console.error('no topic produced data; not publishing');process.exit(2)}

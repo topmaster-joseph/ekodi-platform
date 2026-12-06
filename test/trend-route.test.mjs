@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isTrendPath, routeTrend, resetTrendStateForTest, providerFetch, trendHealth, TREND_JS, TREND_CSS, TREND_TABS } from '../trend-route.js';
+import { isTrendPath, routeTrend, resetTrendStateForTest, resetTrendSnapshotForTest, SNAPSHOT_KEY, providerFetch, trendHealth, TREND_JS, TREND_CSS, TREND_TABS } from '../trend-route.js';
 import { TREND_DOMAINS, TREND_WATCHLIST, TREND_SOURCES } from '../trend-foundry/sources.mjs';
 import { cleanQuery, pageviewsRequest, normalizePageviews, normalizeGdelt, normalizeOpenalex, openalexRequest, wikiResolveRequest, PROVIDERS } from '../trend-foundry/adapters.mjs';
 import { PLATFORM_ROUTE_REGISTRY } from '../platform-route-registry.js';
@@ -159,4 +159,23 @@ test('Naver DataLab: off without key, joins velocity when configured; shopping e
   const sh=await (await routeTrend(req('/trend/api/shopping'),env,null,{fetchImpl:fakeUpstream([]),now:()=>NOW})).json();
   assert.equal(sh.ok,true);assert.equal(sh.categories.length,10);assert.equal(sh.kind,'observed');assert.match(sh.note,/28일/);
   assert.ok(sh.categories.every(c=>Number.isFinite(c.change28d)));
+});
+
+test('daily research snapshot (R2) supplies news/research/preprints for watchlist topics; stale snapshot ignored',async()=>{
+  const news=Array.from({length:92},(_,i)=>({date:new Date(NOW-(92-i)*86400000).toISOString().slice(0,10),value:i>63?20:10,count:i}));
+  const snap=at=>({schema:'ekodi-trend-research-snapshot/1',generatedAt:new Date(at).toISOString(),topics:{humanoid:{phrase:'Humanoid robot',news,newsUrl:'https://api.gdeltproject.org/x',preprints:{2024:40,2025:80},preprintsUrl:'https://arxiv.org/search/?q',research:{2024:100,2025:300},researchUrl:'https://openalex.org/works?q'}}});
+  const bucket=v=>({get:async k=>{assert.equal(k,SNAPSHOT_KEY);return {json:async()=>v}}});
+  resetTrendStateForTest();resetTrendSnapshotForTest();const calls=[];
+  const {signal}=await (await routeTrend(req('/trend/api/signal?topic=humanoid&deep=1'),{TREND_SNAPSHOTS:bucket(snap(NOW-3600e3))},null,{fetchImpl:fakeUpstream(calls),now:()=>NOW})).json();
+  assert.ok(!calls.some(u=>/gdeltproject|arxiv|openalex/.test(u)));assert.ok(calls.some(u=>u.includes('api.github.com')));
+  for(const id of ['gdelt-doc','openalex','arxiv'])assert.equal(signal.provenance.find(p=>p.source===id).cache,'snapshot');
+  assert.match(signal.provenance.find(p=>p.source==='gdelt-doc').label,/에코디 일일 수집/);
+  assert.ok(signal.interpretation.dimensions.find(d=>d.id==='social').score>50);assert.equal(signal.interpretation.dimensions.find(d=>d.id==='industrial').basis.sources.length,3);
+  // light mode also benefits (no extra upstream calls)
+  resetTrendStateForTest();resetTrendSnapshotForTest();
+  const light=await (await routeTrend(req('/trend/api/signal?topic=humanoid'),{TREND_SNAPSHOTS:bucket(snap(NOW-3600e3))},null,{fetchImpl:fakeUpstream([]),now:()=>NOW})).json();
+  assert.ok(light.signal.provenance.some(p=>p.cache==='snapshot'));
+  resetTrendStateForTest();resetTrendSnapshotForTest();const c2=[];
+  const old=await (await routeTrend(req('/trend/api/signal?topic=humanoid&deep=1'),{TREND_SNAPSHOTS:bucket(snap(NOW-80*3600e3))},null,{fetchImpl:fakeUpstream(c2),now:()=>NOW})).json();
+  assert.ok(!old.signal.provenance.some(p=>p.cache==='snapshot'));assert.ok(c2.some(u=>u.includes('gdeltproject')));
 });

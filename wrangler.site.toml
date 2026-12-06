@@ -156,6 +156,12 @@ bucket_name = "ekodi-storage"
 binding = "MEDIA_SHIELD_BUCKET"
 bucket_name = "ekodi-storage"
 
+# EKODI TREND (2026-12-07): read-only daily research snapshot written by
+# .github/workflows/ekodi-trend-research-snapshot.yml under trend/research-snapshot.json.
+[[r2_buckets]]
+binding = "TREND_SNAPSHOTS"
+bucket_name = "ekodi-storage"
+
 [[ratelimits]]
 name = "MAIL_CONTACT_RATE_LIMITER"
 namespace_id = "3901"

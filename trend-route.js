@@ -73,6 +73,18 @@ export function trendCatalog(env={}){
     eti:{engine:ETI_VERSION,weights:w.weights,weightsSource:w.source,defaultWeights:DEFAULT_WEIGHTS,range:[0,100]},asOf:TREND_CATALOG_AS_OF};
 }
 
+// ---------- daily research snapshot (GitHub runner → R2) ----------
+export const SNAPSHOT_KEY='trend/research-snapshot.json';
+export const SNAPSHOT_MAX_AGE_MS=72*3600*1000;
+let snapshotMemo={at:0,value:null};
+export function resetTrendSnapshotForTest(){snapshotMemo={at:0,value:null}}
+export async function readResearchSnapshot(env={},now=Date.now()){
+  if(!env.TREND_SNAPSHOTS?.get)return null;
+  if(now-snapshotMemo.at<30*60*1000)return snapshotMemo.value;
+  let value=null;
+  try{const obj=await env.TREND_SNAPSHOTS.get(SNAPSHOT_KEY);if(obj){const j=await obj.json();if(j?.schema==='ekodi-trend-research-snapshot/1'&&j.topics)value=j}}catch{value=null}
+  snapshotMemo={at:now,value};return value;
+}
 // ---------- signal assembly ----------
 export async function buildSignal({topic=null,query=null,scope='world',deep=false},{env={},fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   const opt={fetchImpl,ctx,now};const t=now();const base=topic||{id:null,domain:null,ko:isHangul(query)?query:null,en:isHangul(query)?null:query,stats:null};
@@ -98,17 +110,26 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
     if(nv.data?.length){search={naver:nv.data};provenance.push({source:'naver-datalab',label:'네이버 데이터랩 검색어트렌드 — '+kw,url:nr.sourceUrl,period:`${nr.start}~${nr.end}`,cache:nv.cache,stale:nv.cache==='stale'})}else notes.push('naver_'+nv.error)}
   // 3) deep sources (news, research) on demand only — protects free quotas
   let news=null,research=null,preprints=null,repos=null;const phrase=base.en||titles.en;
+  // Watchlist topics use the daily snapshot (collected off-Worker) for news and research;
+  // a stale (>72h) or missing snapshot falls back to the live calls below.
+  const snap=base.id?await readResearchSnapshot(env,t):null,row=snap&&t-Date.parse(snap.generatedAt)<=SNAPSHOT_MAX_AGE_MS?snap.topics?.[base.id]:null;
+  const snapLabel=snap?' · 에코디 일일 수집 '+snap.generatedAt.slice(0,16).replace('T',' ')+' UTC':'';
+  if(row){
+    if(row.news?.length>=84){news=row.news;provenance.push({source:'gdelt-doc',label:'GDELT — "'+row.phrase+'"'+snapLabel,url:row.newsUrl,period:`${row.news[0].date}~${row.news.at(-1).date}`,cache:'snapshot',stale:false})}else if(row.newsError)notes.push('gdelt_snapshot_'+row.newsError);
+    if(row.research){research=row.research;provenance.push({source:'openalex',label:'OpenAlex — "'+row.phrase+'"'+snapLabel,url:row.researchUrl,period:Object.keys(row.research).join(','),cache:'snapshot',stale:false})}else if(row.researchError)notes.push('openalex_snapshot_'+row.researchError);
+    if(row.preprints){preprints=row.preprints;provenance.push({source:'arxiv',label:'arXiv — "'+row.phrase+'"'+snapLabel,url:row.preprintsUrl,period:Object.keys(row.preprints).join(','),cache:'snapshot',stale:false})}else if(row.preprintsError)notes.push('arxiv_snapshot_'+row.preprintsError);
+  }
   if(deep&&phrase){
-    const g=gdeltRequest(phrase);const gr=await providerFetch('gdelt',g.url,normalizeGdelt,opt);
+    if(!news){const g=gdeltRequest(phrase);const gr=await providerFetch('gdelt',g.url,normalizeGdelt,opt);
     if(gr.data?.length>=84){news=gr.data;provenance.push({source:'gdelt-doc',label:'GDELT — '+g.phrase,url:g.sourceUrl,period:`${gr.data[0].date}~${gr.data.at(-1).date}`,cache:gr.cache,stale:gr.cache==='stale'})}
-    else notes.push('gdelt_'+(gr.error||'too_short')+(gr.detail?':'+gr.detail:''));
-    const o=openalexRequest(phrase,{now:new Date(t),apiKey:env.OPENALEX_API_KEY||null});const or=await providerFetch('openalex',o.url,normalizeOpenalex,opt);
+    else notes.push('gdelt_'+(gr.error||'too_short')+(gr.detail?':'+gr.detail:''));}
+    if(!research){const o=openalexRequest(phrase,{now:new Date(t),apiKey:env.OPENALEX_API_KEY||null});const or=await providerFetch('openalex',o.url,normalizeOpenalex,opt);
     if(or.data){research=or.data.years;provenance.push({source:'openalex',label:'OpenAlex — "'+phrase+'"',url:o.sourceUrl,period:Object.keys(research).join(','),cache:or.cache,stale:or.cache==='stale'})}
-    else notes.push('openalex_'+or.error+(or.detail?':'+or.detail:''));
+    else notes.push('openalex_'+or.error+(or.detail?':'+or.detail:''));}
     const y=new Date(t).getUTCFullYear(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const yearly=async(id,mk,parse,o2={})=>{const out={};let srcUrl=null;for(const yr of [y-2,y-1]){const rq=mk(phrase,yr);srcUrl=rq.sourceUrl;const r=await providerFetch(id,rq.url,parse,{...opt,...o2});if(r.data==null)return {error:r.error+(r.detail?':'+r.detail:'')};if(id==='arxiv'&&r.cache==='miss'&&yr===y-2)await sleep(3100);out[yr]=typeof r.data==='number'?r.data:r.data.total}return {years:out,url:srcUrl}};
-    const ax=await yearly('arxiv',arxivYearRequest,parseArxivTotal,{text:true,accept:'application/atom+xml'});
-    if(ax.years){preprints=ax.years;provenance.push({source:'arxiv',label:'arXiv — "'+phrase+'"',url:ax.url,period:Object.keys(ax.years).join(','),cache:'miss',stale:false})}else notes.push('arxiv_'+ax.error);
+    if(!preprints){const ax=await yearly('arxiv',arxivYearRequest,parseArxivTotal,{text:true,accept:'application/atom+xml'});
+    if(ax.years){preprints=ax.years;provenance.push({source:'arxiv',label:'arXiv — "'+phrase+'"',url:ax.url,period:Object.keys(ax.years).join(','),cache:'miss',stale:false})}else notes.push('arxiv_'+ax.error);}
     const gh=await yearly('github',githubYearRequest,normalizeGithubTotal,{accept:'application/vnd.github+json',headers:env.GITHUB_TRENDS_TOKEN?{authorization:'Bearer '+env.GITHUB_TRENDS_TOKEN}:{}});
     if(gh.years){repos=gh.years;provenance.push({source:'github',label:'GitHub 저장소 — "'+phrase+'"',url:gh.url,period:Object.keys(gh.years).join(','),cache:'miss',stale:false})}else notes.push('github_'+gh.error);
   }
