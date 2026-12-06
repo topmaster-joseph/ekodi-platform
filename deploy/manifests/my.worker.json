@@ -233,7 +233,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "\"pointsEnabled\":false",
+          "\"pointsEnabled\":true",
           "\"dataMode\":\"production\""
         ],
         "rollbackExpect": [
@@ -310,7 +310,7 @@
         "candidateVerify": false,
         "candidateVerifyReason": "Canonical /my runtime config is checked after guarded promotion; internal /config.js is checked in the candidate.",
         "expect": [
-          "\"pointsEnabled\":false",
+          "\"pointsEnabled\":true",
           "\"dataMode\":\"production\""
         ],
         "rollbackExpect": [
