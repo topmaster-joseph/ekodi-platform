@@ -102,4 +102,8 @@ test('job-scoped grant targets the cgma tenant by site_key and fails closed on z
   assert.doesNotMatch(grant,/t\.slug='cgma'/);
   assert.match(grant,/returning 1 as granted/);
   assert.match(grant,/jq 'length'\)" = 1/);
+test('admin shell catalog snapshots are allowlisted reads (2026-12-07)',()=>{
+  for(const rpc of ['tenant_site_service_catalog_snapshot','tenant_ai_tool_catalog_snapshot'])
+    assert.ok(isAllowedAuthenticatedPost(`https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/${rpc}`),rpc);
+  assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/tenant_site_service_catalog_update'));
 });

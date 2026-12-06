@@ -38,7 +38,8 @@ const PROFILE = Object.freeze({
 // recorded, and only the Supabase auth calls plus an explicit read RPC allowlist may POST.
 const AUTH_SUPABASE_ORIGIN='https://renzehysxirjilvdxacv.supabase.co';
 // current_site_activity_contexts: STABLE, no writes — the site admin's role lookup (2026-12-07, /cgma/admin/member proof).
-export const AUTH_READ_RPCS=Object.freeze(['mnubiz_alumni_me','mnubiz_alumni_directory','current_site_activity_contexts']);
+// tenant_*_catalog_snapshot: STABLE snapshots the site admin shell reads to build its menu (2026-12-07).
+export const AUTH_READ_RPCS=Object.freeze(['mnubiz_alumni_me','mnubiz_alumni_directory','current_site_activity_contexts','tenant_site_service_catalog_snapshot','tenant_ai_tool_catalog_snapshot']);
 export function isAllowedAuthenticatedPost(rawUrl){
   let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
   if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;
