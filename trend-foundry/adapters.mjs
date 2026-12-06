@@ -54,7 +54,10 @@ export function gdeltRequest(phrase){
 }
 // value = matching articles per day, norm = all monitored articles; we keep per-million share.
 export function normalizeGdelt(json){
-  const series=json?.timeline?.[0]?.data;if(!Array.isArray(series))throw new Error('gdelt_unexpected_shape');
+  // An empty timeline means no matching coverage in the window — return no series (never zeros).
+  if(Array.isArray(json?.timeline)&&json.timeline.length===0)return [];
+  const series=json?.timeline?.[0]?.data;
+  if(!Array.isArray(series))throw new Error('gdelt_unexpected_shape:'+JSON.stringify(json).replace(/[^\w:{}\[\],"-]/g,' ').slice(0,90));
   return series.map(p=>{const d=String(p.date);return {date:`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`,value:p.norm>0?Number(p.value)/Number(p.norm)*1e6:0,count:Number(p.value)||0}});
 }
 export function openalexRequest(phrase,{now=new Date(),apiKey=null}={}){
