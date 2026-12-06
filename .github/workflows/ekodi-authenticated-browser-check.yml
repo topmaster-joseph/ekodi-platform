@@ -19,7 +19,8 @@ on:
         description: Allowlisted member surface
         required: true
         type: choice
-        options: ['/mnubiz/members']
+        # /my = 통합 로그인 실증: 마이페이지 회원 화면 + 같은 로그인으로 교회·선교회 사이트 헤더의 로그아웃(로그인 상태) 확인.
+        options: ['/mnubiz/members', '/my']
       device_profile:
         required: true
         type: choice
@@ -108,6 +109,9 @@ jobs:
             /mnubiz/members)
               # 준회원 verifier: own profile form must render; member directory must stay hidden.
               actions='[{"type":"waitFor","selector":"#mb-profile","timeoutMs":15000},{"type":"waitFor","selector":"#mb-form input[name=show_company]","timeoutMs":5000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"assertHidden","selector":"#mb-admin"},{"type":"assertText","text":"준회원"},{"type":"snapshot"}]';;
+            /my)
+              # EKODI-AUTH-BROWSER-SSO-001 (2026-12-06): one EKODI ID logs in once and is recognised across sites.
+              actions='[{"type":"waitFor","selector":"#memberHero","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/ekodichurch"},{"type":"waitFor","selector":"[data-ekodi-auth-action=\"logout\"]","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/mission"},{"type":"waitFor","selector":"[data-ekodi-auth-action=\"logout\"]","timeoutMs":15000},{"type":"snapshot"}]';;
             *) echo 'surface not allowlisted'; exit 1;;
           esac
           jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \

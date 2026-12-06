@@ -65,3 +65,13 @@ export function requiredChecksToHeal(required, checkRuns, workflowRunBySuite, no
   const missing = waitedMs >= missingGraceMs ? missingRequiredChecks(required, checkRuns) : [];
   return { stuck, missing, heal: [...new Set([...stuck, ...missing])] };
 }
+
+// CONVERGE-POLL-BACKOFF-001 (2026-12-06): waiting for required checks used to poll every 3 s with
+// several API calls per cycle; with ~87 convergence runs an hour that exhausted the 5,000/h core
+// budget in ~14 minutes and froze every deploy lane. Checks take minutes, so poll gently:
+// 10 s for the first three cycles (fast PRs stay fast), 20 s up to cycle 10, then 30 s.
+export const CONVERGE_PENDING_POLL_MS = Object.freeze([10_000, 20_000, 30_000]);
+export function pendingPollDelayMs(cycle){
+  const n=Number.isFinite(cycle)&&cycle>0?Math.floor(cycle):0;
+  return n<3?CONVERGE_PENDING_POLL_MS[0]:n<10?CONVERGE_PENDING_POLL_MS[1]:CONVERGE_PENDING_POLL_MS[2];
+}
