@@ -459,6 +459,12 @@ const cloudflareDiscoveryTouched=changedFiles.some(file=>[
   'governance/security/discovery-secure-projection.md',
   '.github/workflows/cloudflare-discovery-policy.yml',
 ].includes(file));
+// EKODI-CREDENTIAL-BROKER-20261206: 승인 프로필·발급 장치가 바뀌면 같은 영수증으로 키 발급을 실행한다.
+const credentialBrokerTouched=changedFiles.some(file=>[
+  'governance/security/credential-broker-profiles.json',
+  'scripts/ekodi-credential-broker.mjs',
+  '.github/workflows/ekodi-credential-broker.yml',
+].includes(file));
 const spaceTouched=changedFiles.some(file=>
   file.startsWith('space/')||
   file==='space-worker.js'||
@@ -1086,6 +1092,14 @@ async function dispatchPostMergeDeploys(){
     });
     if(!dispatch.r.ok)fail('CGMA Apex Edge deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-cgma-apex-edge.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(credentialBrokerTouched){
+    const dispatch=await api('/actions/workflows/ekodi-credential-broker.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('EKODI Credential Broker dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'ekodi-credential-broker.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(cloudflareDiscoveryTouched){
     const dispatch=await api('/actions/workflows/cloudflare-discovery-policy.yml/dispatches',{
