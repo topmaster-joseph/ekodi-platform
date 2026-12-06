@@ -33,7 +33,7 @@ export function findingsFromAudits(audits = []) {
   const findings = [];
   for (const a of audits) {
     const where = String(a.path || a.label || '').slice(0, 120);
-    for (const m of a.markers || []) findings.push({ kind: 'error_marker', where, detail: MARKER_KO[m] || m, repairClass: 'site_or_engine' });
+    for (const m of a.markers || []) findings.push({ kind: 'error_marker', marker: m, where, detail: MARKER_KO[m] || m, repairClass: 'site_or_engine' });
     if (a.centered) findings.push({ kind: 'centered_layout', where, detail: `본문이 가운데로 몰림(왼쪽 ${a.offsetLeft}px / 오른쪽 ${a.offsetRight}px)`, repairClass: 'site_layout' });
     const dupKeys = [...(a.duplicateNavKeys || [])];
     for (const label of a.duplicateNavLabels || []) findings.push({ kind: 'duplicate_menu', where, key: dupKeys.shift() || '', detail: `왼쪽 메뉴 중복: ${label}`, repairClass: 'site_menu' });
