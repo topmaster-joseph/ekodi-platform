@@ -116,7 +116,11 @@ async function driveJson(token, path, init = {}) {
   if (init.body && !headers.has('content-type')) headers.set('content-type','application/json');
   const response = await fetch(`https://www.googleapis.com/drive/v3${path}`,{...init,headers});
   const data = await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(`CANONICAL_STORAGE_DRIVE_${response.status}`);
+  if (!response.ok) {
+    // Value-free Google reason (e.g. invalidParameter) so a 400/403 is diagnosable.
+    const reason = String(data?.error?.errors?.[0]?.reason || data?.error?.status || '').replace(/[^A-Za-z_]/g,'').slice(0,40);
+    throw new Error(`CANONICAL_STORAGE_DRIVE_${response.status}${reason ? '_' + reason : ''}`);
+  }
   return data;
 }
 async function ensureSubfolderPath(token, parentId, path = '') {
@@ -302,7 +306,7 @@ export async function verifyCanonicalBackupDriveAcl(env) {
     throw new Error('CANONICAL_BACKUP_ROUTE_MISMATCH');
   const token=await accessToken(env,connection), driveId=connection.drive_id;
   const permissionParams=new URLSearchParams({
-    supportsAllDrives:'true',pageSize:'1000',
+    supportsAllDrives:'true',pageSize:'100', // permissions.list maximum is 100
     fields:'nextPageToken,permissions(type,role,emailAddress,deleted)'
   });
   const rootPermissions=await driveJson(token,
