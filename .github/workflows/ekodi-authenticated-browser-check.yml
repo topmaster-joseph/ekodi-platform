@@ -20,7 +20,9 @@ on:
         required: true
         type: choice
         # /my = 통합 로그인 실증: 마이페이지 회원 화면 + 다시 로그인하지 않고 다른 사이트(경영동문회 회원공간)에서도 인식.
-        options: ['/mnubiz/members', '/my']
+        # /cgma/admin/member (EKODI-AUTH-BROWSER-ADMIN-001, owner approval 2026-12-07 'A방식'): the verifier gets the
+        # 청계면상인회 site-admin role only for this job and it is revoked in an always() step; every write is blocked.
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member']
       device_profile:
         required: true
         type: choice
@@ -97,7 +99,17 @@ jobs:
           [[ "$hash" =~ ^[a-fA-F0-9]{20,128}$ ]] || { echo 'one-time login was not issued'; exit 1; }
           echo "::add-mask::$hash"
           echo "EKODI_BROWSER_AUTH_HANDOFF_HASH=$hash" >> "$GITHUB_ENV"
+          echo "EKODI_VERIFIER_MGMT=$mgmt" >> "$GITHUB_ENV"
           echo 'Verifier ready; one-time login minted (masked).'
+      - name: Grant job-scoped site-admin role (admin surfaces only)
+        if: startsWith(inputs.surface_path, '/cgma/admin')
+        run: |
+          set -euo pipefail
+          sql="insert into public.site_access_registry(email,site_key,tenant_id,role,status,source,note) select '$VERIFIER_EMAIL','cgma',t.id,'tenant_admin','active','ekodi-auth-browser-ephemeral','run $GITHUB_RUN_ID read-only browser proof; auto-revoked' from public.tenants t where t.slug='cgma' on conflict (email,site_key,tenant_id,role) do update set status='active',source=excluded.source,note=excluded.note,updated_at=now();"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")"
+          test "$code" = 201 || { echo "job-scoped role grant failed HTTP $code"; exit 1; }
+          echo 'Job-scoped cgma site-admin role granted to the system verifier (revoked at job end).'
       - name: Build authenticated task
         env:
           SURFACE: ${{ inputs.surface_path || '/mnubiz/members' }}
@@ -114,6 +126,9 @@ jobs:
               # another site without logging in again (/mnubiz/members as 준회원: own profile only, directory hidden).
               # Church/mission headers own their login UI, so they are not a stable cross-site marker.
               actions='[{"type":"waitFor","selector":"#memberHero","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/mnubiz/members"},{"type":"waitFor","selector":"#mb-profile","timeoutMs":20000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"snapshot"}]';;
+            /cgma/admin/member)
+              # 상인회 명단관리: single screen (no tabs), pending approvals + roster, 가입연도 column, new-entry row.
+              actions='[{"type":"waitFor","selector":".cgma-member-table","timeoutMs":25000},{"type":"waitFor","selector":"#cgmaMemberYear","timeoutMs":5000},{"type":"assertText","text":"상인회 명단관리"},{"type":"assertText","text":"가입연도"},{"type":"assertText","text":"상인회 정관"},{"type":"snapshot"},{"type":"goto","path":"/cgma/admin/bylaws"},{"type":"waitFor","selector":".cgma-bylaws","timeoutMs":20000},{"type":"assertText","text":"제1조"},{"type":"snapshot"}]';;
             *) echo 'surface not allowlisted'; exit 1;;
           esac
           jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \
@@ -140,6 +155,16 @@ jobs:
             echo "- result: $(jq -r '.ok' "$result"), page errors: $(jq '.pageErrors|length' "$result"), HTTP errors: $(jq '.httpErrorResponses|length' "$result")"
             echo '- evidence: page text and screenshots are not recorded (member data protection)'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Revoke job-scoped site-admin role
+        if: always()
+        run: |
+          set -euo pipefail
+          test -n "${EKODI_VERIFIER_MGMT:-}" || exit 0
+          sql="delete from public.site_access_registry where lower(email)='$VERIFIER_EMAIL' and source='ekodi-auth-browser-ephemeral';"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")"
+          test "$code" = 201 || { echo "::error::job-scoped role revoke failed HTTP $code"; exit 1; }
+          echo 'Job-scoped role revoked.'
       - name: Discard local evidence
         if: always()
         run: rm -rf artifacts
