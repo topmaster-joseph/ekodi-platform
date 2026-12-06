@@ -10,6 +10,9 @@ on:
       - 'scripts/sql/print-manager-activation-postflight.sql'
       - 'scripts/sql/print-intake-preflight.sql'
       - 'scripts/sql/print-intake-postflight.sql'
+      - 'supabase/migrations/20261207011000_print_design_library.sql'
+      - 'scripts/sql/print-intake-design-library-*.sql'
+      - 'test/print-design-library.test.mjs'
       - 'test/print-order-intake.test.mjs'
   workflow_dispatch:
     inputs:
@@ -42,6 +45,10 @@ env:
   PREFLIGHT: scripts/sql/print-intake-preflight.sql
   POSTFLIGHT: scripts/sql/print-intake-postflight.sql
   PINNED_BLOB: f915456085298f32f1875493fdae3c75b781463f
+  DESIGN_MIGRATION: supabase/migrations/20261207011000_print_design_library.sql
+  DESIGN_PREFLIGHT: scripts/sql/print-intake-design-library-preflight.sql
+  DESIGN_POSTFLIGHT: scripts/sql/print-intake-design-library-postflight.sql
+  PINNED_DESIGN_BLOB: 395db035697590fa20d2c120464585414e0d41b1
   DEV_PROJECT: lxcxwbdwwojjkgybbqii
   PROD_PROJECT: renzehysxirjilvdxacv
 
@@ -59,6 +66,11 @@ jobs:
           set -euo pipefail
           node --check print-studio/studio.js
           node --check print-studio/orders.js
+          node --check print-studio/design-library.js
+          node --test test/print-design-library.test.mjs
+          test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
+          test -s "$DESIGN_PREFLIGHT" && test -s "$DESIGN_POSTFLIGHT"
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$DESIGN_MIGRATION"
           node --test test/print-order-intake.test.mjs test/print-studio.test.mjs test/print-csp-policy.test.mjs
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
           test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
@@ -96,6 +108,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
           test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
+          test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
           [[ "$RELEASE_BRANCH" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]]
           [[ "$RELEASE_TASK" =~ ^orch_[a-zA-Z0-9_-]+$ ]]
           test "${RELEASE_BRANCH##*/}" = "$RELEASE_TASK"
@@ -219,3 +232,35 @@ jobs:
           test "$code" = 201
           jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-print-proof.json >/dev/null
           echo 'EKODI PRINT RLS, signed quote approvals and private artwork verified. No printer/payment dispatch.'
+
+      - name: Guarded design library migration and verification (development then production)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
+          for project in "$DEV_PROJECT" "$PROD_PROJECT"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+            jq -Rs '{query:.,read_only:true}' "$DESIGN_PREFLIGHT" > /tmp/ekodi-design-pre.json
+            code=$(curl -sS --max-time 35 -o /tmp/ekodi-design-pre-result.json -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-design-pre.json)
+            test "$code" = 201
+            jq -e 'length == 1 and (.[0].fresh == true or .[0].all_present == true)' /tmp/ekodi-design-pre-result.json >/dev/null
+            if jq -e '.[0].fresh == true' /tmp/ekodi-design-pre-result.json >/dev/null; then
+              jq -Rs '{query:.,read_only:false}' "$DESIGN_MIGRATION" > /tmp/ekodi-design-write.json
+              code=$(curl -sS --max-time 75 -o /tmp/ekodi-design-write-result.json -w '%{http_code}' \
+                -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+                -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-design-write.json)
+              test "$code" = 201
+            fi
+            jq -Rs '{query:.,read_only:true}' "$DESIGN_POSTFLIGHT" > /tmp/ekodi-design-proof.json
+            code=$(curl -sS --max-time 35 -o /tmp/ekodi-design-proof-result.json -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-design-proof.json)
+            test "$code" = 201
+            jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-design-proof-result.json >/dev/null
+          done
+          echo 'Private order-independent design library verified in both environments.'
