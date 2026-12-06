@@ -223,3 +223,11 @@ test('Church Pages release verifies compact notice title/date rows and full deta
   assert.match(proof,/await browser\.close\(\)/);
   assert.doesNotMatch(proof,/\.click\('#goLiveButton'|method:'POST'|method:'PATCH'/);
 });
+
+test('Church Pages deploy runs the header gate that accepts the owner-approved 주보 menu (2026-12-07)',async()=>{
+  const wf=await read('.github/workflows/deploy-ekodi-church-homepage.yml');
+  const gate=await read('scripts/verify-church-header-navigation.mjs');
+  assert.match(wf,/verify-church-header-navigation\.mjs \\\n\s+--html church\/index\.html --subnav church\/church-section-nav\.js --expect-qtin/);
+  assert.match(gate,/\['\/ekodichurch\/worship\/','주보'\]/);
+  assert.match(gate,/seven-item-qtin-bulletin-selected-content/);
+});
