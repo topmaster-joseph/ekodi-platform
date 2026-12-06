@@ -41,3 +41,10 @@ test('workflow is manual, production-gated, owner-approved, backup-gated, single
   assert.match(wf,/test "\$after" = "\$expected"/);
   assert.doesNotMatch(wf,/upload-artifact|functions deploy|points-api deploy/);
 });
+
+test('inline node gate has no single quotes that would end the shell string',()=>{
+  const block=wf.slice(wf.indexOf("node -e '")+9,wf.indexOf("' \"$run\""));
+  assert.ok(block.length>100);
+  assert.doesNotMatch(block,/'/);
+  assert.match(wf,/--log > \/tmp\/backup-run\.log/);
+});
