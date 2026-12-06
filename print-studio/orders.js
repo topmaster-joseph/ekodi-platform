@@ -15,7 +15,7 @@
   const ownId=id=>/^[a-f0-9-]{36}$/i.test(String(id||''));
   const statusText=(node,value,isError=false)=>{node.textContent=value;node.dataset.error=String(Boolean(isError))};
   const loginUrl=()=>{
-    const target=location.origin+location.pathname+location.search; // exact previous page, not /my
+    const target=location.origin+location.pathname+location.search+location.hash; // exact previous page, not /my
     return '/auth/?site=print&return_to='+encodeURIComponent(target);
   };
   $('printLogin').href=loginUrl();
@@ -139,7 +139,7 @@
     statusText(status,PRODUCTS[currentKind]+' · '+currentSpec+' · '+currentQuantity+'개 견적을 요청할 수 있습니다. 실제 제작은 견적 승인과 별도 결제 확인 이후 진행됩니다.');
   }
   window.EKODIPrintOrders={open};
-  $('cardOrderButton').addEventListener('click',()=>open({kind:'cards',format:'명함 양면 90×50 mm',quantity:200,design:{}}));
+  $('cardOrderButton')?.addEventListener('click',()=>open({kind:'cards',format:'명함 양면 90×50 mm',quantity:200,design:{}}));
   $('closePrintOrder').addEventListener('click',()=>{panel.hidden=true;});
   async function uploadArtwork(file,auth,requestId){
     const type=String(file?.type||'').toLowerCase();
