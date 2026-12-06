@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-12-04",
+  "asOf": "2026-12-06",
   "policy": "EKODI-SCHED-REGISTRY-001",
   "jobs": [
     {
@@ -70,15 +70,15 @@
       "decided": "확인필요"
     },
     {
-      "id": "gha:cgma-board-health-watch.yml:17 * * * *",
+      "id": "gha:cgma-board-health-watch.yml:3 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/cgma-board-health-watch.yml",
       "name": "CGMA Board Independent Health Watch",
-      "cron": "17 * * * *",
+      "cron": "3 * * * *",
       "timezone": "UTC",
       "purpose": "상인회 게시판 독립 상태 감시",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "SCHED-PHASE-001: 매시 :17에 6개 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변).",
+      "decided": "2026-12-06 소유자 지시"
     },
     {
       "id": "gha:church-canonical-offline-staging.yml:53 14 * * *",
@@ -181,15 +181,15 @@
       "decisionDoc": "docs/OWNER-DECISION-SHARED-SITE-DEPLOY-SCHEDULE-20261204.md"
     },
     {
-      "id": "gha:device-agent-production-verification.yml:17 * * * *",
+      "id": "gha:device-agent-production-verification.yml:20 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/device-agent-production-verification.yml",
       "name": "Device Agent Production Verification",
-      "cron": "17 * * * *",
+      "cron": "20 * * * *",
       "timezone": "UTC",
       "purpose": "PC 장치 에이전트 운영 검증",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "SCHED-PHASE-001: 매시 :17에 6개 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변).",
+      "decided": "2026-12-06 소유자 지시"
     },
     {
       "id": "gha:ecosystem-performance-watch.yml:37 * * * *",
