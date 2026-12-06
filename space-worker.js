@@ -3,6 +3,7 @@ import { realtimeTenant } from './realtime-tenant-registry.js';
 import { isMissionCanonicalPath, missionRuntimePath, missionPublicReferences } from './mission-public-path.js';
 import { handleMissionActivityEditor, MISSION_ACTIVITY_EDITOR_PATH } from './mission-activity-editor-api.js';
 import { renderMissionChristmas2026 } from './mission-christmas-2026-page.js';
+import { invitationImageResponse } from './christmas-2026-invitation-gallery.js';
 import { tenantLivePage } from './tenant-live-page.js';
 import { isPublicWorkspacePath, workspaceRouteFromPublicPath, workspaceSlugFromPublicPath } from './workspace-route-policy.js';
 import { renderStorefrontPage, storefrontCss } from './storefront-page.js';
@@ -436,6 +437,7 @@ export async function routeMissionAssemblyData(request,env,{fetchImpl=fetch}={})
 }
 async function routeEkodiMission(request,env){
   const url=new URL(request.url);
+  const invitation=invitationImageResponse(request);if(invitation)return invitation;
   const churchChristmas=url.pathname==='/church/christmas/2026';
   if(churchChristmas||missionRuntimePath(url.pathname)==='/ekodimission/christmas/2026'){
     if(!['GET','HEAD'].includes(request.method))return json(env,{error:'method_not_allowed'},405);

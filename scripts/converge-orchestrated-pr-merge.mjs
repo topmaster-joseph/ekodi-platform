@@ -1,4 +1,6 @@
-import { CONVERGE_MAX_RUNS_PER_HEAD, CONVERGE_RUN_BUDGET_MS, mayHandOff, requiredChecksToHeal, workflowsToRedispatch } from './lib/converge-stuck-check.mjs';
+import { CONVERGE_MAX_RUNS_PER_HEAD, CONVERGE_RUN_BUDGET_MS, mayHandOff, pendingPollDelayMs, requiredChecksToHeal, workflowsToRedispatch } from './lib/converge-stuck-check.mjs';
+import { isGetRequest, mintReadToken } from './lib/github-app-token.mjs';
+import { TURN_MAX_HOLDER_CHECKS, TURN_WAKE_COUNT, holdsTurn, olderThan, orchestratorQueue, requiredState } from './lib/converge-merge-turn.mjs';
 import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
@@ -16,6 +18,9 @@ const token=String(process.env.GH_TOKEN||'').trim();
 // exact-SHA merge retried once with the owner-issued, repo-scoped workflows token. Every other
 // call — and every ordinary merge — keeps using GITHUB_TOKEN.
 const workflowsToken=String(process.env.GH_WORKFLOWS_TOKEN||'').trim();
+// EKODI-AUTOMATION-APP-001: polling reads use the read-only EKODI app budget when configured.
+let readToken=await mintReadToken({appId:process.env.EKODI_AUTOMATION_APP_ID,privateKey:process.env.EKODI_AUTOMATION_APP_PRIVATE_KEY,repo:String(process.env.GITHUB_REPOSITORY||'')});
+console.log(JSON.stringify({ok:true,action:'read-budget',source:readToken?'ekodi-automation-app':'github-token'}));
 function integrationScopeRefusal(response,data){return response?.status===403&&/Resource not accessible by integration/i.test(String(data?.message||''));}
 // Post-merge reconcile (RECOVERY-POST-MERGE-LANES-001): dispatched on main by the release
 // provenance recovery after an immediate merge, naming the merged orchestrator branch.
@@ -89,8 +94,11 @@ async function api(path,init={}){
   const {token:overrideToken,...rest}=init;
   init=rest;
   for(let attempt=0;;attempt++){
-    const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
+    const useRead=!overrideToken&&readToken&&isGetRequest(init);
+    const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||(useRead?readToken:token)}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
     const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={raw:text}};
+    // A refused or exhausted app read falls back to GITHUB_TOKEN for the rest of this run.
+    if(useRead&&!r.ok&&[401,403,404,429].includes(r.status)){console.log(JSON.stringify({ok:true,action:'read-budget-fallback',status:r.status}));readToken='';attempt--;continue}
     if(!r.ok && [401,403,429].includes(r.status)) console.error(safeGitHubHttpDiagnostic({status:r.status,headers:r.headers,data}));
     // CONVERGE-RATE-DEFER-001: a quota refusal is not this PR's defect. Wait once when the
     // response itself states when to return, and otherwise step back without spending more.
@@ -172,6 +180,29 @@ async function convergeRunsForHead(){
   const {r,data}=await api('/actions/workflows/converge-orchestrated-pr-merge.yml/runs?branch='+encodeURIComponent(branch)+'&per_page=50');
   if(!r.ok)return CONVERGE_MAX_RUNS_PER_HEAD;
   return (Array.isArray(data.workflow_runs)?data.workflow_runs:[]).filter(run=>run?.head_sha===headSha).length;
+}
+// CONVERGE-MERGE-TURN-001: who holds the update+merge turn ahead of this PR, if anyone.
+async function mergeTurnHolder(self){
+  const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=asc');
+  if(!r.ok||!Array.isArray(data))return null; // unknown queue: never block a release on it
+  const older=olderThan(orchestratorQueue(data,self.number),self).slice(0,TURN_MAX_HOLDER_CHECKS);
+  for(const other of older){
+    const st=await api('/commits/'+other.head.sha+'/status');
+    if(!st.r.ok)continue;
+    const state=requiredState(required,new Map((st.data.statuses||[]).map(s=>[s.context,s])));
+    if(holdsTurn({state,updatedAt:other.updated_at,nowMs:Date.now()}))return {pr:other.number,state};
+  }
+  return null;
+}
+async function wakeNextInLine(){
+  try{
+    const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=asc');
+    if(!r.ok||!Array.isArray(data))return;
+    for(const next of orchestratorQueue(data,pr?.number).slice(0,TURN_WAKE_COUNT)){
+      const d=await api('/actions/workflows/converge-orchestrated-pr-merge.yml/dispatches',{method:'POST',body:JSON.stringify({ref:next.head.ref})});
+      console.log(JSON.stringify({ok:true,action:'merge-turn-wake',pr:next.number,status:d.r.status}));
+    }
+  }catch(error){console.log(JSON.stringify({ok:true,action:'merge-turn-wake-skipped',reason:String(error?.message||error).slice(0,200)}))}
 }
 async function handOffConvergence(reason){
   const runs=await convergeRunsForHead();
@@ -458,6 +489,12 @@ const cloudflareDiscoveryTouched=changedFiles.some(file=>[
   'DISCOVERY_LAYER.md',
   'governance/security/discovery-secure-projection.md',
   '.github/workflows/cloudflare-discovery-policy.yml',
+].includes(file));
+// EKODI-CREDENTIAL-BROKER-20261206: 승인 프로필·발급 장치가 바뀌면 같은 영수증으로 키 발급을 실행한다.
+const credentialBrokerTouched=changedFiles.some(file=>[
+  'governance/security/credential-broker-profiles.json',
+  'scripts/ekodi-credential-broker.mjs',
+  '.github/workflows/ekodi-credential-broker.yml',
 ].includes(file));
 const spaceTouched=changedFiles.some(file=>
   file.startsWith('space/')||
@@ -1087,7 +1124,16 @@ async function dispatchPostMergeDeploys(){
     if(!dispatch.r.ok)fail('CGMA Apex Edge deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-cgma-apex-edge.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
-  if(cloudflareDiscoveryTouched){
+  if(credentialBrokerTouched){
+    const dispatch=await api('/actions/workflows/ekodi-credential-broker.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('EKODI Credential Broker dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'ekodi-credential-broker.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  // 발급 장치가 함께 바뀌면 정책 반영은 발급 장치가 새 키를 저장한 뒤 직접 이어서 실행한다(동시 실행 경합 방지, run 47666491880).
+  if(cloudflareDiscoveryTouched&&!credentialBrokerTouched){
     const dispatch=await api('/actions/workflows/cloudflare-discovery-policy.yml/dispatches',{
       method:'POST',
       body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
@@ -1342,12 +1388,18 @@ for(let cycle=0;cycle<180;cycle++){
   const failed=required.filter(k=>['failure','error'].includes(headStatuses.get(k)?.state));
   if(failed.length&&!await requiredChecksStillRunning(headSha))fail('required check failed on head '+headSha.slice(0,12)+': '+failed.join(', ')+'; fix and push to restart convergence');
   const pending=required.filter(k=>headStatuses.get(k)?.state!=='success');
-  if(pending.length){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(3000);continue}
+  if(pending.length){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
   // Commit statuses are compatibility signals. Before any protected merge
   // reconciliation, require the real GitHub Actions jobs on this exact head.
-  if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(3000);continue}
+  if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
   if(constitutionProtectedFiles.length&&!(Array.isArray(p?.labels)?p.labels:[]).some(label=>label?.name===CONSTITUTION_APPROVAL_LABEL))fail('constitution owner approval required: protected files '+constitutionProtectedFiles.slice(0,8).join(', ')+' changed; the source PR needs the '+CONSTITUTION_APPROVAL_LABEL+' label and a passing constitution check before recovery carries it here');
 
+  // CONVERGE-MERGE-TURN-001: a behind PR waits (without re-running CI) while an older
+  // orchestrator PR holds the turn; that PR's merge wakes this one. Watchdog remains the net.
+  if(p?.mergeable_state==='behind'){
+    const holder=await mergeTurnHolder(p);
+    if(holder){console.log(JSON.stringify({ok:true,action:'merge-turn-wait',pr:pr.number,holder:holder.pr,holderState:holder.state,branch}));process.exit(0)}
+  }
   // First converge the real PR head with the current protected base. This avoids
   // chasing GitHub's ephemeral test-merge SHA while main is actively changing.
   const update=await api('/pulls/'+pr.number+'/update-branch',{method:'PUT',body:JSON.stringify({expected_head_sha:headSha})});
@@ -1384,6 +1436,7 @@ for(let cycle=0;cycle<180;cycle++){
   if(merged.r.ok&&merged.data?.merged===true){
     await dispatchPostMergeDeploys();
     console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:merged.data.sha,taskId,branch,authority:'ekodi-orchestrator'}));
+    await wakeNextInLine();
     process.exit(0);
   }
   // MERGE-5XX-RECONCILE-20261203: GitHub can answer 5xx after the merge actually landed
@@ -1396,6 +1449,7 @@ for(let cycle=0;cycle<180;cycle++){
       console.log(JSON.stringify({ok:true,action:'merge-5xx-but-merged',status:merged.r.status,pr:pr.number,mergeSha:after.merge_commit_sha}));
       await dispatchPostMergeDeploys();
       console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:after.merge_commit_sha,taskId,branch,authority:'ekodi-orchestrator'}));
+      await wakeNextInLine();
       process.exit(0);
     }
     await sleep(2000);continue;

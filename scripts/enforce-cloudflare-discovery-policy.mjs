@@ -2,7 +2,9 @@ const API = 'https://api.cloudflare.com/client/v4';
 const ZONE_NAME = 'ekodi.kr';
 
 export const DESIRED_DISCOVERY_BOT_POLICY = Object.freeze({
-  ai_bots_protection: 'block',
+  // CF-LEGACY-AI-TOGGLE-20261207: 구형 일괄 'AI 봇 차단'은 끈다. 학습 차단은 세분화된 ai_training=block 이 맡고,
+  // 구형 일괄 차단은 운영자가 허용한 사용자 대리 AI 조회까지 막는다. Cloudflare 도 이 값을 disabled 로 유지했다(run 47670476060).
+  ai_bots_protection: 'disabled',
   ai_search: 'disabled',
   ai_training: 'block',
   // SEARCH-EXPOSURE-FIX-20261128: 사용자 대리 AI 조회는 robots.txt 공개 경로 정책으로 통제(운영자 승인 2026-11-29).
@@ -16,7 +18,7 @@ export function validateDesiredPolicy(policy = DESIRED_DISCOVERY_BOT_POLICY) {
   if (policy.ai_search !== 'disabled') errors.push('AI Search must remain allowed (ai_search=disabled means no Cloudflare blocking rule).');
   if (policy.ai_training !== 'block') errors.push('AI Training must be blocked.');
   if (policy.ai_user !== 'disabled') errors.push('User-initiated AI retrieval is governed by EKODI robots.txt (public paths only); Cloudflare must not block it (ai_user=disabled).');
-  if (policy.ai_bots_protection !== 'block') errors.push('Legacy AI crawler protection must remain enabled.');
+  if (policy.ai_bots_protection !== 'disabled') errors.push('Legacy blanket AI bot blocking must stay off; training is blocked by ai_training and user retrieval is allowed (operator approval 2026-11-29).');
   if (policy.bot_preference_sync_enabled !== false) errors.push('Bot Preference Sync must remain off because EKODI owns robots.txt generation.');
   if (policy.is_robots_txt_managed !== false) errors.push('Cloudflare managed robots.txt must remain off because EKODI owns robots.txt generation.');
   return errors;

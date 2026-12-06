@@ -81,8 +81,8 @@ test('CGMA left menu: service settings precedes common and site-specific menus c
     assert.equal(nav.length, 1, profile);
     for(const key of ['edocs','member','booths','festival','market-oversight','petitions','ip-archive','education-survey'])
       assert.ok(nav[0][1].includes(key),key);
-    // 정회원 신청 승인은 정회원 화면에 합쳐져 메뉴에 따로 없다(주소 /applications는 같은 화면).
-    assert.ok(!nav[0][1].includes('applications'),profile);
+    // 2026-12-06: '정회원 신청 승인' is a tab inside '상인회 명단관리', not a separate menu.
+    assert.ok(!nav[0][1].includes('applications'),'applications merged into member');
   }
   assert.equal(navFor('ekodimission', 'delegated-manager')[0][0], '업무메뉴');
   const hidden=navFor('cgma','local',key=>key!=='edocs');

@@ -52,7 +52,10 @@ test('authenticated workflow: main only, masked one-time login, least-privilege 
   assert.match(wf,/::add-mask::\$service/);
   assert.match(wf,/browser-verifier@ekodi\.kr/);
   assert.match(wf,/is_system,grade\) select '에코디 점검계정','\$VERIFIER_EMAIL',true,'associate'/);
-  assert.match(wf,/options: \['\/mnubiz\/members'\]/);
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my'\]/);
+  // 통합 로그인 실증(/my): 같은 에코디 ID가 다시 로그인하지 않고 다른 사이트에서도 인식된다. 쓰기는 하지 않는다.
+  assert.match(wf,/"path":"\/mnubiz\/members"\},\{"type":"waitFor","selector":"#mb-profile"/);
+  assert.doesNotMatch(wf,/"type":"(click|fill|press)"/);
   assert.match(wf,/assertHidden","selector":"#mb-directory"/);
   assert.match(wf,/bodyText != "\[authenticated-redacted\]"/);
   assert.match(wf,/rm -rf artifacts/);

@@ -67,7 +67,8 @@ export function parseEssay(text, topic) {
   let i = 0;
   for (; i < lines.length && meaningful.length < 2; i += 1) {
     const line = stripMark(lines[i]);
-    if (!line || /^(본문|에세이)\s*[:：]?$/.test(line)) continue;
+    // JOURNAL-ESSAY-MARKUP-20261206: '**제목**'·'**한 문장 요약**'처럼 머리말만 있는 줄과 '---' 구분선은 건너뛴다.
+    if (!line || /^(본문|에세이|제목|title|부제|subtitle|요약|summary|한\s*문장\s*요약)\s*[:：]?$/i.test(line) || /^([-*_=─—]\s*){3,}$/.test(line)) continue;
     meaningful.push(line);
   }
   const title = clean(meaningful[0], 80);

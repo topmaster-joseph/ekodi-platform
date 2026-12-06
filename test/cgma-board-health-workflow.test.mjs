@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 const workflow=await readFile(new URL('../.github/workflows/cgma-board-health-watch.yml',import.meta.url),'utf8');
 const probe=await readFile(new URL('../scripts/monitor-cgma-board.mjs',import.meta.url),'utf8');
 test('CGMA independent health watch is hourly, read-only, and deduplicates incidents',()=>{
-  assert.match(workflow,/cron: '17 \* \* \* \*'/);
+  assert.match(workflow,/cron: '3 \* \* \* \*'/);
   assert.match(workflow,/contents: read/);
   assert.match(workflow,/issues: write/);
   assert.match(workflow,/cancel-in-progress: false/);

@@ -116,3 +116,24 @@ test('adapters: fixed hosts, encoded input, normalizers',()=>{
   assert.deepEqual(normalizeOpenalex({meta:{cost_usd:0.001},group_by:[{key:'2025',count:3}]}).years,{2025:3});
   assert.ok(!openalexRequest('x',{now:new Date(NOW)}).url.includes('api_key'));assert.ok(openalexRequest('x',{now:new Date(NOW),apiKey:'k'}).url.includes('api_key=k'));
 });
+
+test('breaker open after isolate restart: last-good copy from Cache API is served (no bare upstream_circuit_open)',async()=>{
+  const store=new Map();const prev=globalThis.caches;
+  globalThis.caches={default:{match:async k=>store.has(k)?new Response(store.get(k)):undefined,put:async(k,r)=>{store.set(typeof k==='string'?k:k.url,await r.text())}}};
+  try{
+    resetTrendStateForTest();const url='https://example.invalid/lg';
+    const ok=async()=>({ok:true,status:200,json:async()=>({v:7})});const down=async()=>({ok:false,status:503,json:async()=>({})});
+    assert.deepEqual((await providerFetch('wikipedia',url,j=>j,{fetchImpl:ok,now:()=>NOW})).data,{v:7});
+    await new Promise(r=>setTimeout(r,10));
+    for(const k of [...store.keys()])if(!k.includes('lastgood=1'))store.delete(k);
+    resetTrendStateForTest();
+    for(let i=0;i<3;i++)await providerFetch('wikipedia','https://example.invalid/other'+i,j=>j,{fetchImpl:down,now:()=>NOW});
+    assert.equal(trendHealth(NOW).providers.wikipedia.breakerOpen,true);
+    const r=await providerFetch('wikipedia',url,j=>j,{fetchImpl:down,now:()=>NOW});
+    assert.equal(r.cache,'stale');assert.equal(r.reason,'upstream_circuit_open');assert.deepEqual(r.data,{v:7});
+  }finally{globalThis.caches=prev;resetTrendStateForTest()}
+});
+
+test('trend client retries transient errors and offers a retry button',()=>{
+  assert.match(TREND_JS,/attempt<3/);assert.match(TREND_JS,/trRetry/);
+});
