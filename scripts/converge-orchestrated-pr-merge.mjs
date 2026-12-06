@@ -1,4 +1,5 @@
 import { CONVERGE_MAX_RUNS_PER_HEAD, CONVERGE_RUN_BUDGET_MS, mayHandOff, pendingPollDelayMs, requiredChecksToHeal, workflowsToRedispatch } from './lib/converge-stuck-check.mjs';
+import { isGetRequest, mintReadToken } from './lib/github-app-token.mjs';
 import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
@@ -16,6 +17,9 @@ const token=String(process.env.GH_TOKEN||'').trim();
 // exact-SHA merge retried once with the owner-issued, repo-scoped workflows token. Every other
 // call — and every ordinary merge — keeps using GITHUB_TOKEN.
 const workflowsToken=String(process.env.GH_WORKFLOWS_TOKEN||'').trim();
+// EKODI-AUTOMATION-APP-001: polling reads use the read-only EKODI app budget when configured.
+let readToken=await mintReadToken({appId:process.env.EKODI_AUTOMATION_APP_ID,privateKey:process.env.EKODI_AUTOMATION_APP_PRIVATE_KEY,repo:String(process.env.GITHUB_REPOSITORY||'')});
+console.log(JSON.stringify({ok:true,action:'read-budget',source:readToken?'ekodi-automation-app':'github-token'}));
 function integrationScopeRefusal(response,data){return response?.status===403&&/Resource not accessible by integration/i.test(String(data?.message||''));}
 // Post-merge reconcile (RECOVERY-POST-MERGE-LANES-001): dispatched on main by the release
 // provenance recovery after an immediate merge, naming the merged orchestrator branch.
@@ -89,8 +93,11 @@ async function api(path,init={}){
   const {token:overrideToken,...rest}=init;
   init=rest;
   for(let attempt=0;;attempt++){
-    const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
+    const useRead=!overrideToken&&readToken&&isGetRequest(init);
+    const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||(useRead?readToken:token)}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
     const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={raw:text}};
+    // A refused or exhausted app read falls back to GITHUB_TOKEN for the rest of this run.
+    if(useRead&&!r.ok&&[401,403,404,429].includes(r.status)){console.log(JSON.stringify({ok:true,action:'read-budget-fallback',status:r.status}));readToken='';attempt--;continue}
     if(!r.ok && [401,403,429].includes(r.status)) console.error(safeGitHubHttpDiagnostic({status:r.status,headers:r.headers,data}));
     // CONVERGE-RATE-DEFER-001: a quota refusal is not this PR's defect. Wait once when the
     // response itself states when to return, and otherwise step back without spending more.
