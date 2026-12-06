@@ -4,13 +4,21 @@ const SELECTION_KEY='ekodi-management-selection-v1';
 const $=id=>document.getElementById(id);
 const state={session:null,catalog:[],selection:null,spaces:[],spacesRequest:0,selectedWorkspace:null,managementView:'spaces'};
 
+const CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token',SSO_SUPPRESS_KEY='ekodi-management-sso-suppress-v1';
+// 중앙 EKODI 로그인(같은 ekodi.kr 출처의 Supabase 세션)을 이어받아 다시 로그인하지 않는다. 이 탭에서 로그아웃한 경우에만 이어받지 않는다.
+function centralSession(){try{if(sessionStorage.getItem(SSO_SUPPRESS_KEY)==='1')return null}catch{}try{const raw=JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY)||'null');const d=raw?.currentSession||raw;if(!d?.access_token||!d?.refresh_token||!d?.user?.id)return null;const expiresIn=Number(d.expires_in||3600);return{accessToken:d.access_token,refreshToken:d.refresh_token,expiresIn,expiresAt:Number(d.expires_at||0)||Math.floor(Date.now()/1000)+expiresIn,user:{id:d.user.id,email:d.user.email||''},source:'central'}}catch{return null}}
+function writeCentralSession(v){if(v?.source!=='central')return;try{const prev=JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY)||'null')||{};localStorage.setItem(CENTRAL_SESSION_KEY,JSON.stringify({...prev,access_token:v.accessToken,refresh_token:v.refreshToken,expires_at:v.expiresAt,expires_in:v.expiresIn,token_type:'bearer',user:prev.user||v.user}))}catch{}}
+function suppressCentralSession(){try{sessionStorage.setItem(SSO_SUPPRESS_KEY,'1')}catch{}}
+function allowCentralSession(){try{sessionStorage.removeItem(SSO_SUPPRESS_KEY)}catch{}}
 function storedSession(){
+  const fresh=value=>Boolean(value?.accessToken&&value?.refreshToken&&value?.user?.id&&Number(value.expiresAt||0)>Math.floor(Date.now()/1000)+30);
   try{
     const value=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');
-    if(value?.accessToken&&value?.refreshToken&&value?.user?.id&&Number(value.expiresAt||0)>Math.floor(Date.now()/1000)+30)return value;
+    if(fresh(value)&&value.source!=='central')return value;
   }catch{}
   sessionStorage.removeItem(SESSION_KEY);
-  return null;
+  const central=centralSession();
+  return fresh(central)?central:null;
 }
 function activeSession(){return Boolean(state.session?.accessToken&&state.session?.user?.id&&Number(state.session?.expiresAt||0)>Math.floor(Date.now()/1000)+30)}
 // A still-open member page must not retain prior tenant information after token expiry.
@@ -644,7 +652,7 @@ async function exchangeCentralToken(){
   const params=new URLSearchParams(location.hash.slice(1));const tokenHash=params.get('ekodi_token');if(!tokenHash)return false;
   history.replaceState(null,'',location.pathname+location.search);
   const response=await fetch('/api/auth/exchange',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tokenHash,type:params.get('ekodi_type')||'email'})});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||'auth_exchange_failed');data.expiresAt=sessionExpiry(data);saveSession(data);history.replaceState(null,'',location.pathname+location.search);return true;
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'auth_exchange_failed');data.expiresAt=sessionExpiry(data);allowCentralSession();saveSession(data);history.replaceState(null,'',location.pathname+location.search);return true;
 }
 async function loadCatalog(){
   const response=await fetch('/api/catalog',{headers:{accept:'application/json'}});if(!response.ok)throw new Error(`catalog_${response.status}`);const data=await response.json();state.catalog=Array.isArray(data.modules)?data.modules:[];renderPublicCatalog();renderMemberPicker();
@@ -757,7 +765,7 @@ function saveSelection(){
   if(!activeSession()){location.assign(authUrl());return}
   const modules=[...document.querySelectorAll('#memberModuleGrid input:checked')].map(input=>input.value);state.selection={workspaceKind:$('workspaceKind').value,modules};localStorage.setItem(selectionKey(),JSON.stringify(state.selection));$('saveStatus').textContent=`이 브라우저에 저장됨 · ${modules.length}개 AI 선택 · 이용권한은 각 서비스가 별도로 확인합니다.`;renderModuleLaunches();renderGrowthWorkspace();renderNextAction();
 }
-function logout(){clearSession();location.hash='';$('saveStatus').textContent='로그아웃했습니다. 기능을 이용하려면 다시 로그인해야 합니다.'}
+function logout(){suppressCentralSession();clearSession();location.hash='';$('saveStatus').textContent='로그아웃했습니다. 기능을 이용하려면 다시 로그인해야 합니다.'}
 async function boot(){
   state.session=storedSession();renderIdentity();watchSessionExpiry();try{await exchangeCentralToken()}catch(error){console.error('management auth exchange',error);clearSession()}
   try{await loadCatalog()}catch(error){console.error(error);$('publicModuleGrid').textContent='서비스 목록을 불러오지 못했습니다.'}

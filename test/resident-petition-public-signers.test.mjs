@@ -72,7 +72,7 @@ test('committee materials are placed once in existing tabs and the cartoon stays
   const {renderGuroPetitionOnline}=await import('../guro-petition-online-form.js');
   const p=JSON.parse(readFileSync('wrangler.space.toml','utf8').match(/GURO_PETITION_POLICY = '(.*)'/)[1]);
   const html=await (await renderGuroPetitionOnline(new Request('https://ekodi.kr/guro/'),p)).text();
-  assert.equal((html.match(/role="tab"/g)||[]).length,5);assert.match(html,/id="t-demands"[^>]*>요구사항</);
+  assert.equal((html.match(/role="tab" aria-selected/g)||[]).length,6);assert.match(html,/id="t-history"[^>]*>활동이력</);assert.equal((html.match(/class="subtab"/g)||[]).length,6);assert.match(html,/https:\/\/youtu\.be\/TtZBJnaNHTM/);assert.match(html,/id="t-demands"[^>]*>요구사항</);
   for(const title of ['김산 무안군수에게 요구하는 10대 요구사항','제2차 집회 성명서','집회 구호 및 피켓 문구','총무의 입장','위법 의혹 수사촉구 요구서','경찰서 제출 시 첨부자료'])assert.equal(html.split(title).length-1,1,title);
   assert.equal((html.match(/주민 동의서의 작성 경위와 허위작성 의혹을 조사하라/g)||[]).length,1);
   assert.equal((html.match(/\/guro\/cartoon\/\d\d\.webp/g)||[]).length,14);

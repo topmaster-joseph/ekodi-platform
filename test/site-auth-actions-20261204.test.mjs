@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { handleSiteChromeApi } from '../site-chrome-runtime.js';
+
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const USER = { id: 'u-1', email: 'member@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' };
+
+function fakeDb({ grantRole = null } = {}) {
+  return {
+    prepare(sql) {
+      let args = [];
+      const stmt = {
+        bind(...values) { args = values; return stmt; },
+        async first() {
+          if (/FROM customer_tenants WHERE slug=/.test(sql)) {
+            return args[0] === 'ekodi-church' ? { id: 't-church', slug: 'ekodi-church', name: '에코디교회', domain: null, status: 'active' } : null;
+          }
+          if (/FROM customer_access_grants/.test(sql)) return grantRole ? { role: grantRole, enabled: 1 } : null;
+          return null;
+        },
+        async all() { return { results: [] }; },
+        async run() { return {}; },
+      };
+      return stmt;
+    },
+  };
+}
+
+async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin = false, token = 'tkn' } = {}) {
+  const original = globalThis.fetch;
+  globalThis.fetch = async url => {
+    const href = String(url);
+    const reply = body => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (href.endsWith('/auth/v1/user')) return reply(USER);
+    if (href.includes('/access-api/platform-authority')) return reply({ ok: true, platformAdmin });
+    if (href.includes('current_site_activity_contexts')) return reply([]);
+    throw new Error('unexpected ' + href);
+  };
+  try {
+    const headers = token ? { authorization: `Bearer ${token}` } : {};
+    const response = await handleSiteChromeApi(new Request(`https://ekodi.kr/v1/site-chrome/access?subject_key=${subject}`, { headers }), { DB: fakeDb({ grantRole }) });
+    return { status: response.status, body: await response.json(), cache: response.headers.get('cache-control') };
+  } finally { globalThis.fetch = original; }
+}
+
+test('일반 회원에게는 관리 메뉴가 보이지 않는다', async () => {
+  const result = await access();
+  assert.equal(result.status, 200);
+  assert.equal(result.body.canManage, false);
+  assert.equal(result.body.adminUrl, null);
+  assert.equal(result.body.platformAdmin, false);
+  assert.equal(result.cache, 'private, no-store');
+});
+
+test('그 사이트 관리자에게만 그 사이트 관리 화면이 보인다', async () => {
+  const result = await access({ grantRole: 'tenant_admin' });
+  assert.equal(result.body.canManage, true);
+  assert.equal(result.body.adminUrl, '/ekodichurch/admin');
+  assert.equal(result.body.platformAdmin, false);
+});
+
+test('최고관리자는 사이트 권한이 따로 없어도 모든 사이트관리와 전체관리가 보인다', async () => {
+  const result = await access({ platformAdmin: true });
+  assert.equal(result.body.canManage, true);
+  assert.equal(result.body.adminUrl, '/ekodichurch/admin');
+  assert.equal(result.body.platformAdmin, true);
+});
+
+test('로그인하지 않은 요청은 권한 확인을 받지 못한다', async () => {
+  const result = await access({ token: '' });
+  assert.equal(result.status, 401);
+});
+
+test('없는 사이트는 관리 화면을 주지 않지만 최고관리자 여부는 알려 준다', async () => {
+  const result = await access({ subject: 'nowhere', platformAdmin: true });
+  assert.equal(result.body.canManage, false);
+  assert.equal(result.body.adminUrl, null);
+  assert.equal(result.body.platformAdmin, true);
+});
+
+test('공통 헤더: 로그인 / 이름 · 사이트관리(권한자만) · 전체관리(최고관리자만) · 로그아웃', () => {
+  const source = read('shell/unified-user-auth.js');
+  assert.match(source, /link\.textContent='로그인'/);
+  assert.match(source, /out\.textContent='로그아웃'/);
+  // 모든 항목을 링크로 그려 사이트 헤더 메뉴와 같은 글꼴·크기를 따른다(2026-12-05 실화면 확인 후 보완).
+  assert.match(source, /const label=document\.createElement\('a'\);\n    label\.href='\/my\/'/);
+  assert.match(source, /const out=document\.createElement\('a'\);/);
+  assert.doesNotMatch(source, /createElement\('button'\)/);
+  assert.match(source, /actionLink\('사이트관리',manageUrl,'site-admin'\)/);
+  assert.doesNotMatch(source, /'통합관리'|actionLink\('관리'/);
+  assert.match(source, /access\.canManage===true&&typeof access\.adminUrl==='string'&&access\.adminUrl\.startsWith\('\/'\)/);
+  assert.match(source, /if\(platformAdmin\)parts\.push\(actionLink\('전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'\)\)/);
+  assert.match(source, /const PLATFORM_ADMIN_ENTRY='\/auth\/\?site=admin&direct=1&return_to='\+encodeURIComponent\('https:\/\/ekodi\.kr\/admin\/'\)/);
+  assert.match(source, /String\(item\.textContent\|\|''\)\.trim\(\)==='로그아웃'/, '페이지 자체 로그아웃이 있으면 중복 생략');
+  assert.match(source, /workspace-api\/v1\/site-chrome\/access/);
+  // 로그아웃은 중앙 세션과 이 탭의 사이트 세션을 함께 지운다(저장은 하지 않음).
+  assert.match(source, /auth\/v1\/logout\?scope=local/);
+  assert.match(source, /if\(TOKEN_KEY\.test\(key\)\)localStorage\.removeItem\(key\)/);
+  assert.doesNotMatch(source, /localStorage\.setItem|sessionStorage\.setItem|innerHTML/);
+  const css = read('shell/user-ui-shell.css');
+  assert.match(css, /EKODI-UNIFIED-AUTH-ACTIONS-001/);
+  assert.match(css, /\.ekodi-unified-auth__logout\[aria-disabled=true\]/);
+});
+
+test('이미 로그인되어 있으면 로그인 화면에서 묻지 않고 바로 진행한다', () => {
+  const client = read('auth-site/client-auth.js');
+  assert.match(client, /if\(!PREOPENED_BRIDGE&&SWITCH_ACCOUNT_REQUESTED\)\{askContinueOrSwitch\(existing\);return\}\n    await continueExistingSession\(existing\);/);
+  const admin = read('auth-site/admin-auth.js');
+  assert.match(admin, /관리자 화면으로 바로 이동합니다/);
+  assert.match(admin, /return continueWithCentralGoogle\(\);/);
+  assert.doesNotMatch(admin, /이 계정으로 계속/);
+});

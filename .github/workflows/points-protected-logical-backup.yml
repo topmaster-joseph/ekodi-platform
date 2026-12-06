@@ -1,7 +1,7 @@
 name: EKODI Points Protected Free-plan Logical Backup (Manual)
 
 # No backup runs on PR, push or cron. Requires production environment access,
-# owner-managed age recipient and DB URL, and independently verified Drive ACL.
+# owner-managed DB URL, and independently verified Drive ACL.
 # Does not perform restore, DDL, function deployment or points activation.
 on:
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - run: node --test test/points-protected-backup-transfer.test.mjs
+      - run: node --test test/points-protected-backup-transfer.test.mjs test/points-backup-restore-verify.test.mjs
 
   backup:
     needs: contract
@@ -38,7 +38,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
       SUPABASE_PROD_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
-      POINTS_BACKUP_AGE_RECIPIENT: ${{ secrets.POINTS_BACKUP_AGE_RECIPIENT }}
       EKODI_STORAGE_GATEWAY_KEY: ${{ secrets.EKODI_STORAGE_GATEWAY_KEY }}
     steps:
       - uses: actions/checkout@v7
@@ -62,7 +61,6 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_MAIN_SHA"
           test -n "$SUPABASE_PROD_DB_URL"
           test -n "$EKODI_STORAGE_GATEWAY_KEY"
-          [[ "$POINTS_BACKUP_AGE_RECIPIENT" =~ ^age1[a-z0-9]{30,120}$ ]]
           node --input-type=module -e '
             const u=new URL(process.env.SUPABASE_PROD_DB_URL);
             const ref="renzehysxirjilvdxacv";
@@ -74,14 +72,7 @@ jobs:
           '
           test "$(supabase --version)" = 2.122.1
           node scripts/points-protected-backup-transfer.mjs --acl-only
-      - name: Install supported age encryption tool
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          sudo apt-get -qq update
-          sudo apt-get -qq install -y age
-          command -v age
-      - name: Dump roles, schema and data, encrypt immediately, verify actual Drive readback
+      - name: Dump roles, schema and data, restore-verify, store in ACL-verified Drive, verify readback
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -106,8 +97,47 @@ jobs:
             test -s "$dir/$name.sql"
           done
           tar -C "$dir" -czf "$dir/backup.tar.gz" roles.sql schema.sql data.sql
-          age -r "$POINTS_BACKUP_AGE_RECIPIENT" -o "$dir/backup.age" "$dir/backup.tar.gz"
-          export POINTS_BACKUP_ENCRYPTED_PATH="$dir/backup.age"
+          # Automated restore verification (owner decision 2026-12-04, replaces
+          # the independent human restore and two-signer receipt): restore the
+          # three files into a throwaway local Supabase database on this runner
+          # and require the restored row counts to equal the dump. Plaintext
+          # never leaves the runner; the local database is destroyed.
+          prod_major="$(psql "$SUPABASE_PROD_DB_URL" --no-psqlrc -At -c 'show server_version_num' 2>/dev/null | cut -c1-2)"
+          [[ "$prod_major" =~ ^1[5-9]$ ]] || { echo "::error::PRODUCTION_PG_MAJOR_UNKNOWN"; exit 2; }
+          restore_home="$(mktemp -d)"
+          trap '(cd "$restore_home" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1); rm -rf "$dir" "$restore_home"' EXIT
+          if ! (cd "$restore_home" && supabase init --force >/dev/null 2>&1 &&
+                sed -i -E "s/^major_version = .*/major_version = $prod_major/" supabase/config.toml &&
+                supabase db start >"$dir/local.log" 2>&1); then
+            echo "::error::EPHEMERAL_RESTORE_DB_START_FAILED"; exit 2
+          fi
+          # roles.sql alters reserved roles (supabase_admin), which only a superuser
+          # may do; the throwaway local stack's superuser is supabase_admin.
+          export RESTORE_DB_URL='postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres'
+          # Supabase-managed schemas (auth, storage...) follow the service version,
+          # which the local stack may not match; verify the application schemas.
+          # The archive itself still contains the full data.sql.
+          if ! node scripts/points-backup-restore-verify.mjs --filter-app "$dir/data.sql" >"$dir/data.app.sql" 2>"$dir/filter.json"; then
+            echo "::error::$(head -c 200 "$dir/filter.json")"; exit 2
+          fi
+          echo "::notice title=managed schemas not restore-checked::$(head -c 200 "$dir/filter.json")"
+          if ! psql --single-transaction -v ON_ERROR_STOP=1 --no-psqlrc -q -d "$RESTORE_DB_URL" \
+              -f "$dir/roles.sql" -f "$dir/schema.sql" \
+              -c 'SET session_replication_role = replica' -f "$dir/data.app.sql" >"$dir/restore.log" 2>&1; then
+            # Show the first restore error so it can be fixed, never data values:
+            # strip temp paths and URLs, mask quoted literals, and for errors in
+            # data.sql also mask quoted identifiers/values and COPY context.
+            err="$(grep -m1 -E 'ERROR:' "$dir/restore.log" | sed -E "s#$dir/##g; s#postgres(ql)?://[^ ]+#[db]#g; s/'[^']*'/'…'/g" | cut -c1-300)"
+            case "$err" in *"does not exist"*) ;; *data.sql:*|*data.app.sql:*) err="$(printf '%s' "$err" | sed -E 's/"[^"]*"/"…"/g; s/(column [A-Za-z0-9_]+):.*/\1: …/')";; esac
+            echo "::error::AUTOMATED_RESTORE_FAILED ${err:-no ERROR line}"; exit 2
+          fi
+          restore_summary="$(node scripts/points-backup-restore-verify.mjs "$dir/data.app.sql" "$dir/backup.tar.gz")"
+          echo "::notice title=automated restore verification::$restore_summary"
+          export POINTS_BACKUP_AUTOMATED_RESTORE="$restore_summary"
+          (cd "$restore_home" && supabase stop --no-backup >/dev/null 2>&1) || true
+          # Owner decision 2026-12-05: no age key. The archive goes only to the
+          # ACL-verified Shared Drive backup folder (approved super admins).
+          export POINTS_BACKUP_ENCRYPTED_PATH="$dir/backup.tar.gz"
           export POINTS_BACKUP_EXPECTED_MAIN_SHA="$EXPECTED_MAIN_SHA"
           node scripts/points-protected-backup-transfer.mjs --encrypted-upload
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_MAIN_SHA"
@@ -117,8 +147,8 @@ jobs:
         run: |
           {
             echo '### Protected Supabase logical backup'
-            echo 'Only an encrypted archive and a pending-restore manifest may have been uploaded.'
-            echo 'No independent restore or two-signer receipt is produced by this job.'
+            echo 'Only the restore-verified archive and its manifest may have been uploaded, to the ACL-verified Shared Drive backup folder.'
+            echo 'The dump was restored into a throwaway local database and its row counts were verified before encryption (owner decision 2026-12-04).'
             echo 'No SQL schema write, functions deployment, grants, rewards, transfer, donation or spend activation.'
             echo 'Never treat this run as migration or economic-release authorization.'
           } >> "$GITHUB_STEP_SUMMARY"

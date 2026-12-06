@@ -69,7 +69,7 @@ async function loadMarketingAuth(){
   catch(error){console.warn('Versioned Marketing auth load failed; retrying canonical asset.',error);return await import('./marketing-auth-hotfix.js')}
 }
 async function loadClientAuth(){
-  try{return await import('./client-auth.js?v=20261107-login-lock-1')}
+  try{return await import('./client-auth.js?v=20261204-direct-continue-1')}
   catch(error){console.warn('Versioned universal identity auth load failed; retrying canonical asset.',error);return await import('./client-auth.js')}
 }
 
@@ -103,7 +103,7 @@ else if(site!=='admin'&&params.get('ekodi_email_action')==='reset'){
     if(back){back.classList.remove('hide');back.addEventListener('click',()=>location.replace('/auth/'));}
   }
 }
-else if(site==='admin')await import('./admin-auth.js?v=20261101-operator-linked-login-1');
+else if(site==='admin')await import('./admin-auth.js?v=20261204-direct-continue-1');
 else if(site==='author')await import('./author-auth.js?v=20260816-author-ai-1');
 else if(site==='business')await import('./business-auth.js?v=20260826-free-fallback-1');
 else if(site==='mission')await loadClientAuth();

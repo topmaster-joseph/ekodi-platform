@@ -13,7 +13,7 @@ const CONFIG_URL='https://ekodi.kr/shell/user-footer.json';
 const SITE_CHROME_URL='https://ekodi.kr/workspace-api/v1/site-chrome/public';
 // Education and the independent BBQ storefront do not have customer-tenant chrome
 // configuration. Preserve the site-owned native footer without a doomed 404 lookup.
-const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg']);
+const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend']);
 const USER_SURFACES=new Set(['public','workspace']);
 const SERVICE_OWNED_FOOTER_SERVICES=new Set();
 const SITE_COPYRIGHT_ATTR='data-ekodi-copyright-credit';
@@ -112,6 +112,13 @@ function installStyle(){
   link.dataset.ekodiUserUiStyle='external-csp-v1';
   (document.head||document.documentElement).append(link);
 }
+// EKODI-FOOTER-CONTRAST-002: a transparent footer shows the page behind it, so contrast must be measured
+// against the nearest opaque ancestor (default white), never against rgba(0,0,0,0) read as black.
+function alphaOf(value){const m=String(value||'').match(/rgba\(\s*[\d.]+[,\s]+[\d.]+[,\s]+[\d.]+\s*[,/]\s*([\d.]+%?)/i)||String(value||'').match(/color\([^)]*\/\s*([\d.]+%?)\s*\)/i);if(!m)return String(value||'').trim()==='transparent'?0:1;const v=m[1].endsWith('%')?parseFloat(m[1])/100:parseFloat(m[1]);return Number.isFinite(v)?v:1;}
+function effectiveBackground(node){
+  for(let el=node;el&&el.nodeType===1;el=el.parentElement){const bg=getComputedStyle(el).backgroundColor;if(alphaOf(bg)>=.5){const rgb=parseRgb(bg);if(rgb)return rgb;}}
+  return [255,255,255];
+}
 function parseRgb(value){
   const raw=String(value||'');
   const rgb=raw.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
@@ -127,7 +134,7 @@ function luminance(rgb){
 function contrast(a,b){const l1=luminance(a),l2=luminance(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);}
 function applyReadableFooter(footer){
   if(!(footer instanceof HTMLElement))return;
-  const bg=parseRgb(getComputedStyle(footer).backgroundColor);
+  const bg=effectiveBackground(footer);
   const light=[247,250,248];
   const dark=[28,43,34];
   const useLight=!bg||contrast(bg,light)>=contrast(bg,dark);

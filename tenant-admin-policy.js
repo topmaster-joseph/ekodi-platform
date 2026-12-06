@@ -7,7 +7,8 @@ export const TENANT_ADMIN_CAPABILITIES=Object.freeze({
 });
 const FULL=Object.freeze(['*']);
 export const TENANT_ADMIN_ROLE_CAPABILITIES=Object.freeze({
-  platform_admin:FULL,tenant_admin:FULL,store_owner:FULL,owner:FULL,admin:FULL,client_admin:FULL,senior_pastor:FULL,workspace_admin:FULL,
+  // super_admin: the platform's 최고관리자 holds every capability on every site.
+  super_admin:FULL,platform_admin:FULL,tenant_admin:FULL,store_owner:FULL,owner:FULL,admin:FULL,client_admin:FULL,senior_pastor:FULL,workspace_admin:FULL,
   pastor:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.language,TENANT_ADMIN_CAPABILITIES.people,TENANT_ADMIN_CAPABILITIES.attendance,TENANT_ADMIN_CAPABILITIES.activities,TENANT_ADMIN_CAPABILITIES.worship,TENANT_ADMIN_CAPABILITIES.care,TENANT_ADMIN_CAPABILITIES.calendar,TENANT_ADMIN_CAPABILITIES.ministry,TENANT_ADMIN_CAPABILITIES.reports,TENANT_ADMIN_CAPABILITIES.ai]),
   church_treasurer:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.offerings,TENANT_ADMIN_CAPABILITIES.finance,TENANT_ADMIN_CAPABILITIES.financeManage,TENANT_ADMIN_CAPABILITIES.receipts]),
   church_finance:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.offerings,TENANT_ADMIN_CAPABILITIES.finance,TENANT_ADMIN_CAPABILITIES.financeManage,TENANT_ADMIN_CAPABILITIES.receipts]),
@@ -23,7 +24,7 @@ export const TENANT_ADMIN_ROLE_CAPABILITIES=Object.freeze({
   external_developer:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.developerInspect,TENANT_ADMIN_CAPABILITIES.preview,TENANT_ADMIN_CAPABILITIES.logs,TENANT_ADMIN_CAPABILITIES.tests,TENANT_ADMIN_CAPABILITIES.pr,TENANT_ADMIN_CAPABILITIES.integrationInspect,TENANT_ADMIN_CAPABILITIES.integrationTest]),
 });
 const TENANT_ADMIN_NAVIGATION_PROFILE_BY_ROLE=Object.freeze({
-  platform_admin:'delegated-manager',tenant_admin:'delegated-manager',store_owner:'delegated-manager',owner:'delegated-manager',admin:'delegated-manager',client_admin:'delegated-manager',senior_pastor:'delegated-manager',workspace_admin:'delegated-manager',
+  super_admin:'delegated-manager',platform_admin:'delegated-manager',tenant_admin:'delegated-manager',store_owner:'delegated-manager',owner:'delegated-manager',admin:'delegated-manager',client_admin:'delegated-manager',senior_pastor:'delegated-manager',workspace_admin:'delegated-manager',
   hq_manager:'delegated-manager',manager:'delegated-manager',pastor:'delegated-manager',church_treasurer:'delegated-manager',church_finance:'delegated-manager',marketing_manager:'delegated-manager',accounting_manager:'delegated-manager',
   care_staff:'local-operator',marketer:'local-operator',client_editor:'local-operator',accountant:'local-operator',store_staff:'local-operator',staff:'local-operator',
   client_viewer:'viewer',viewer:'viewer',member:'viewer',

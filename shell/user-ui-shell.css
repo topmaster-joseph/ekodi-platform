@@ -887,6 +887,10 @@ html[data-ekodi-user-ui] .ekodi-standard-header__row :is(a,button):focus-visible
 /* EKODI-UNIFIED-AUTH-CSP-001 · login display rules moved intact from runtime inline style.
  * Authentication and server-side roles are unchanged; CSP stays strict. */
 .ekodi-unified-auth{display:inline-flex;align-items:center;justify-content:center;min-width:0;max-width:min(21ch,34vw);margin-inline-start:8px;vertical-align:middle;font:inherit}.ekodi-unified-auth__link,.ekodi-unified-auth__name{display:inline-block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;font-weight:650;line-height:1.35}.ekodi-unified-auth__link{text-decoration:none;color:inherit}.ekodi-unified-auth__link:focus-visible{outline:2px solid currentColor;outline-offset:3px}@media(max-width:600px){.ekodi-unified-auth{max-width:12ch;margin-inline-start:4px}}
+/* EKODI-UNIFIED-AUTH-ACTIONS-001 · 로그인 계정 이름 + 권한별 관리 링크 + 로그아웃.
+ * '사이트관리'·'전체관리'는 서버가 권한을 확인한 계정에게만 나타난다. */
+.ekodi-unified-auth:has([data-ekodi-auth-action]){gap:10px;max-width:min(46ch,62vw)}.ekodi-unified-auth .ekodi-unified-auth__name{max-width:12ch}.ekodi-unified-auth:has([data-ekodi-auth-action]) .ekodi-unified-auth__link{font-weight:inherit}.ekodi-unified-auth__logout{cursor:pointer}.ekodi-unified-auth__logout[aria-disabled=true]{opacity:.45;cursor:progress}
+@media(max-width:600px){.ekodi-unified-auth:has([data-ekodi-auth-action]){gap:8px;max-width:58vw;font-size:.92em}.ekodi-unified-auth:has([data-ekodi-auth-action]) .ekodi-unified-auth__name{display:none}}
 
 /* EKODI-STRICT-CSP-SERVICES-002 · originally inline Shell media/message/illustration/design style rules.
  * Exact first-party CSS moved here; every affected runtime now uses the existing linked stylesheet. */

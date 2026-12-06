@@ -16,10 +16,12 @@ test('documents view uses tabs and cards instead of wide tables', () => {
   assert.match(read('church-pastor-admin-page.js'), /church-reports-admin\.js\?v=20261124-bundle2/);
 });
 
-test('login page asks to continue or switch when a session already exists', () => {
+test('login page goes straight through when already logged in; account choice only on ?switch=1', () => {
   const js = read('auth-site/client-auth.js');
   assert.ok(js.includes('function askContinueOrSwitch(existing)'));
-  assert.ok(js.includes("if(!PREOPENED_BRIDGE){askContinueOrSwitch(existing);return}"));
+  assert.ok(js.includes("const SWITCH_ACCOUNT_REQUESTED=params.get('switch')==='1';"));
+  assert.ok(js.includes("if(!PREOPENED_BRIDGE&&SWITCH_ACCOUNT_REQUESTED){askContinueOrSwitch(existing);return}"));
+  assert.ok(js.includes('await continueExistingSession(existing);'));
   assert.ok(js.includes('if(awaitingAccountChoice)return false;'));
   const html = read('auth-site/index.html');
   assert.ok(html.includes('id="continueSignedIn"'));

@@ -30,3 +30,14 @@ test('live proof workflow is owner-gated and always deletes its synthetic record
   assert.match(wf, /DELETE FROM resident_petition_records WHERE receipt_id='\$RECEIPT'/);
   assert.doesNotMatch(wf, /SELECT \*|payload_cipher/);
 });
+test('admin review proof is owner-gated, temporary and always cleans up', () => {
+  const wf = readFileSync('.github/workflows/verify-guro-petition-review-proof.yml', 'utf8');
+  assert.match(wf, /RUN_EKODI_GURO_REVIEW_PROOF/);
+  assert.match(wf, /release-receipt/);
+  assert.match(wf, /EKODI AI Orchestration Gate/);
+  for (const a of ['approve', 'reject', 'withdraw']) assert.match(wf, new RegExp('review "\\$r[arw]" ' + a));
+  assert.match(wf, /if: always\(\)\n[\s\S]*delete from public\.site_access_registry where id='\$GRANT_ID' and email='browser-verifier@ekodi\.kr'/);
+  assert.match(wf, /DELETE FROM resident_petition_records WHERE receipt_id='\$r'/);
+  assert.match(wf, /logout\?scope=global/);
+  assert.doesNotMatch(wf, /cat roster\.html|echo "\$tok"|payload_cipher/);
+});

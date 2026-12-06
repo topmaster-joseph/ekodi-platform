@@ -65,7 +65,8 @@ test('admin distinguishes connected-but-unverified from actual ready primary',()
 
 test('primary OAuth auto-activates only through the same guarded select and bootstrap paths',()=>{
   const callback=slice("if (url.pathname === \`${BASE}/callback\`","if (url.pathname === \`${BASE}/cheonggye-members/health\`");
-  assert.match(callback,/if \(payload\.role === 'primary'\) await autoActivatePrimary\(env,id\);\n\s*return adminRedirect/);
+  // Activation result is surfaced (owner report 2026-12-05) before the redirect.
+  assert.match(callback,/const activation = await autoActivatePrimary\(env,id\);\n\s*if \(!activation\.ok\) return html\(primaryActivationMessage\(activation\)\);\n\s*\}\n\s*return adminRedirect/);
   const auto=slice('async function autoActivatePrimary','export async function handleGoogleDriveStorageControl');
   assert.match(auto,/primarySharedDriveId\(env\)/);
   assert.match(auto,/await selectDriveForConnection\(env,row,driveId\)/);
@@ -85,4 +86,24 @@ test('opening storage status finishes a staged primary only via guarded auto-act
   assert.match(status,/bind\(primaryAccountEmail\(env\)\)/);
   assert.match(status,/await autoActivatePrimary\(env,staged\.id\)/);
   assert.doesNotMatch(status,/UPDATE storage_|writeCheonggyeConnectionCache/);
+});
+
+test('re-consenting the same primary account refreshes its credential instead of a second primary insert',()=>{
+  const callback=slice("if (url.pathname === \`${BASE}/callback\`","if (url.pathname === \`${BASE}/cheonggye-members/health\`");
+  const lookup=callback.indexOf("WHERE role='primary' AND status!='disabled'");
+  const refresh=callback.indexOf('UPDATE storage_connections SET credential_ciphertext=?');
+  const insert=callback.indexOf('INSERT INTO storage_connections');
+  assert.ok(lookup>0&&refresh>lookup&&insert>refresh,'same-account refresh must precede the insert');
+  assert.match(callback,/=== email\)/);
+  assert.match(callback,/await autoActivatePrimary\(env,existing\.id\)/);
+  assert.match(callback,/PRIMARY_OTHER_ACCOUNT_ACTIVE/);
+});
+
+test('storage buttons have distinct readable normal, hover, pressed, focus and disabled states',()=>{
+  const css=readFileSync(new URL('../storage-admin.css',import.meta.url),'utf8');
+  assert.match(css,/button\.primary\{background:#182438!important[^}]*color:#fff!important/);
+  assert.match(css,/button\.primary:hover:not\(:disabled\)\{background:#2e4a73!important[^}]*color:#fff!important/);
+  assert.match(css,/button\.secondary:hover:not\(:disabled\)[^{]*\{background:#eef3fa!important/);
+  assert.match(css,/button:focus-visible\{[^}]*box-shadow/);
+  assert.match(css,/button:disabled[^{]*\{background:#e9edf2!important[^}]*color:#7d8a9c!important/);
 });

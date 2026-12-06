@@ -1623,9 +1623,9 @@
         ],
         "redirect": "manual",
         "expect": [
-          "admin-auth.js?v=20261101-operator-linked-login-1",
+          "admin-auth.js?v=20261204-direct-continue-1",
           "business-auth.js?v=20260826-free-fallback-1",
-          "client-auth.js?v=20261107-login-lock-1",
+          "client-auth.js?v=20261204-direct-continue-1",
           "isRegistryUserService",
           "manifestService"
         ],

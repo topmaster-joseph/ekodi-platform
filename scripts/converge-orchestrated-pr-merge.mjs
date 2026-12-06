@@ -225,6 +225,11 @@ const identityApiTouched=changedFiles.some(file=>
   file.startsWith('supabase/functions/identity-api/')||
   file==='.github/workflows/deploy-identity-api.yml'
 );
+// Central Profile API (My EKODI 기본정보·로그인 기기): same reason as the Access API above.
+const profileApiTouched=changedFiles.some(file=>
+  file.startsWith('supabase/functions/profile-api/')||
+  file==='.github/workflows/deploy-profile-api.yml'
+);
 // EKODI 동행 singles-api Edge Function: same reason as the Access API above.
 const singlesApiTouched=changedFiles.some(file=>
   file.startsWith('supabase/functions/singles-api/')||
@@ -291,6 +296,9 @@ const controlApiTouched=changedFiles.some(file=>
   'notification-control.js',
   'notification-webpush.js',
   'operator-notify.js',
+  // SEARCH-EXPOSURE-FIX-20261128: 홈페이지 후속 기한 알림은 Mission Control cron 에 묶인다.
+  'homepage-followup-alert.js',
+  'homepage-sales-automation.js',
   // Search Visibility evidence D1 API is part of Control API deployment ownership.
   'search-visibility-control.js',
   // JOURNAL-EDITOR-ALERTS-20261113: 저널 편집부 알림 API(최고관리자 전용)는 Control API에 묶인다.
@@ -376,6 +384,15 @@ const marketingPublishingTouched=changedFiles.some(file=>
   file==='deploy/manifests/marketing-publishing.worker.json'||
   file==='.github/workflows/deploy-marketing-publishing.yml'
 );
+// CF-DISCOVERY-DISPATCH-20261205: 검색·AI 크롤러 정책(robots 계약·Cloudflare ai_* 설정)이 바뀌면
+// 토큰 병합 뒤에도 Cloudflare 존 정책을 같은 발급 영수증으로 반영한다(main push 가 없으므로).
+const cloudflareDiscoveryTouched=changedFiles.some(file=>[
+  'discovery-layer.js',
+  'scripts/enforce-cloudflare-discovery-policy.mjs',
+  'DISCOVERY_LAYER.md',
+  'governance/security/discovery-secure-projection.md',
+  '.github/workflows/cloudflare-discovery-policy.yml',
+].includes(file));
 const spaceTouched=changedFiles.some(file=>
   file.startsWith('space/')||
   file==='space-worker.js'||
@@ -440,6 +457,18 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='.github/workflows/deploy-tenant-site-service-schema.yml'
 );
 // MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
+const platformAdminContextsSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261206010000_platform_admin_single_rule.sql'||
+  file==='scripts/deploy-platform-admin-site-contexts-schema.sh'||
+  file==='scripts/sql/platform-admin-site-contexts-postflight.sql'||
+  file==='.github/workflows/deploy-platform-admin-site-contexts-schema.yml'
+);
+const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261206090000_church_member_registry.sql'||
+  file==='scripts/deploy-church-member-registry-schema.sh'||
+  file==='scripts/sql/church-member-registry-postflight.sql'||
+  file==='.github/workflows/deploy-church-member-registry-schema.yml'
+);
 const mnubizAlumniSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261203100000_mnubiz_alumni_members.sql'||
   file==='supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql'||
@@ -719,7 +748,7 @@ const handDispatchedLanes=new Set([
   [cgmaApexTouched,'deploy-cgma-apex-edge.yml'],[spaceTouched,'deploy-space.yml'],[qtinOrderTouched,'deploy-qtin-order.yml'],
   [mallSiteTouched,'deploy-ekodi-mall.yml'],[booksTouched,'deploy-books.yml'],[publishingSiteTouched,'deploy-publishing.yml'],[labHomepageTouched,'deploy-ekodi-lab-homepage.yml'],[controlApiTouched,'deploy-control-api.yml'],
   [marketingPublishingTouched,'deploy-marketing-publishing.yml'],[marketingGrowthTouched,'deploy-marketing-growth.yml'],[myTouched,'deploy-my.yml'],
-  [accessApiTouched,'deploy-access-api.yml'],[identityApiTouched,'deploy-identity-api.yml'],[singlesApiTouched,'deploy-singles-api.yml'],[independentBoardTouched,'deploy-independent-board.yml'],[aiControlTouched,'deploy-ai-control.yml'],
+  [accessApiTouched,'deploy-access-api.yml'],[identityApiTouched,'deploy-identity-api.yml'],[profileApiTouched,'deploy-profile-api.yml'],[singlesApiTouched,'deploy-singles-api.yml'],[independentBoardTouched,'deploy-independent-board.yml'],[aiControlTouched,'deploy-ai-control.yml'],
   [shellRuntimeTouched,'deploy-ekodi-shell.yml'],[churchApiTouched,'deploy-church-pastor-api.yml'],[churchPagesTouched,'deploy-ekodi-church-homepage.yml'],
   [sharedSiteTouched,'deploy-site-core.yml'],
 ].filter(([touched])=>touched).map(([,workflow])=>workflow));
@@ -792,6 +821,32 @@ async function dispatchPostMergeDeploys(){
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',
       workflow:'deploy-tenant-site-service-schema.yml',pr:pr.number,mergeSha,taskId,branch,
       authority:'ekodi-orchestrator'}));
+  }
+  if(platformAdminContextsSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('platform-admin-contexts-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('platform-admin-contexts-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('platform-admin-contexts-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-platform-admin-site-contexts-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('platform-admin-contexts-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-platform-admin-site-contexts-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(churchMemberRegistrySchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('church-member-registry-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('church-member-registry-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('church-member-registry-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-church-member-registry-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('church-member-registry-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-church-member-registry-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(mnubizAlumniSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
@@ -966,6 +1021,14 @@ async function dispatchPostMergeDeploys(){
     if(!dispatch.r.ok)fail('CGMA Apex Edge deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-cgma-apex-edge.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
+  if(cloudflareDiscoveryTouched){
+    const dispatch=await api('/actions/workflows/cloudflare-discovery-policy.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('Cloudflare Discovery Policy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'cloudflare-discovery-policy.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
   // Only the guarded operating-space workflow can mutate production.
   // The originating orchestrator release receipt is mandatory.
   if(spaceTouched){
@@ -1074,6 +1137,14 @@ async function dispatchPostMergeDeploys(){
     });
     if(!dispatch.r.ok)fail('Identity API deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-identity-api.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(profileApiTouched){
+    const dispatch=await api('/actions/workflows/deploy-profile-api.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('Profile API deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-profile-api.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(singlesApiTouched){
     const dispatch=await api('/actions/workflows/deploy-singles-api.yml/dispatches',{

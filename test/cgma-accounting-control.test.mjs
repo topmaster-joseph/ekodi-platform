@@ -37,13 +37,13 @@ const BUDGET_CSV = csv([
   [], ['2. 지출예산'], ['항목'], [], ['회의비', '임원', '', '', '', '', '500,000'], ['회의비', '운영위', '', '', '', '', '500,000'], ['홍보비', '현수막', '', '', '', '', '600,000'], ['합계'],
 ]);
 
-function harness(role = 'manager') {
+function harness(role = 'manager', { platformAdmin = false } = {}) {
   const db = d1();
   let currentRole = role;
   const fetched = [];
   const deps = {
     base:BASE, json,
-    adminSession:async () => ({ response:json({}, 403) }),
+    adminSession:async () => platformAdmin ? ({ session:{ email:'chair@ekodi.kr', role:'super_admin' } }) : ({ response:json({}, 403) }),
     supabaseJson:async path => path.startsWith('/auth') ? { id:'u', email:`${currentRole}@cgma.kr` } : [{ tenant:'cheonggye', tenant_id:'x', authorization_role:currentRole === 'manager' ? 'admin' : 'member' }],
     workspaceSlugs:new Set(['cheonggye', 'cgma']), adminRoles:new Set(['admin', 'manager', 'owner']),
     fetch:async url => { fetched.push(url); return new Response(url.includes(encodeURIComponent('세부내역2026')) ? LEDGER_CSV : BUDGET_CSV, { headers:{ 'content-type':'text/csv; charset=utf-8' } }); },
@@ -237,7 +237,7 @@ test('public summary is hidden until a manager publishes the year, then exposes 
   const h = harness('manager');
   await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
   const anon = async year => { const res = await handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting/public-summary?year=${year}`), { DB:h.db }, { base:BASE, json }); return { status:res.status, cors:res.headers.get('access-control-allow-origin'), body:await res.json() }; };
-  assert.deepEqual((await anon('2026')).body, { ok:true, year:'2026', published:false });
+  assert.deepEqual((await anon('2026')).body, { ok:true, year:'2026', mode:'settlement', published:false });
   assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET, publicYears:['2026', 'abc'] })).status, 200);
   const pub = await anon('2026');
   assert.equal(pub.status, 200);
@@ -278,4 +278,90 @@ test('CGMA admin home quick actions focus on association work, accounting first'
   assert.ok(home.indexOf("['accounting','수입·지출 입력'") < home.indexOf("['member','정회원 명단'"));
   assert.match(home, /정기총회 참석관리/);
   for (const key of ['work', 'marketing', 'finance', 'tax', 'mail']) assert.match(home, new RegExp(`workspace!=='cgma'&&canSection\\('${key}'\\)`));
+});
+
+test('EKODI 최고관리자는 상인회 공간에서 회원 역할이어도 수입·지출을 바로 입력·수정한다', async () => {
+  const chair = harness('member', { platformAdmin:true });
+  const view = await chair.call('GET');
+  assert.equal(view.status, 200);
+  assert.equal(view.body.role, 'manager');
+  const created = await chair.call('POST', '/entries', { date:'2026-12-04', kind:'지출', category:'기타', description:'다과', amount:12000 });
+  assert.notEqual(created.status, 403, '최고관리자 쓰기 권한');
+  assert.notEqual(created.body.code, 'CGMA_ACCOUNTING_FORBIDDEN');
+  const member = harness('member');
+  assert.equal((await member.call('GET')).body.role, 'member');
+  assert.equal((await member.call('POST', '/entries', { date:'2026-12-04', kind:'지출', category:'기타', description:'다과', amount:12000 })).status, 403);
+});
+
+test('총회 공개는 같은 연도의 예산과 결산을 따로 공개하고, 새 연도는 올해·다음 해만 시작한다', async () => {
+  const h = harness('manager');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  const thisYear = String(new Date(Date.now() + 9 * 3600 * 1000).getUTCFullYear());
+  assert.equal((await h.call('PUT', '/settings', { sourceUrl:'', publicYears:['2026-budget'] })).status, 200);
+  const pub = async (query) => { const res = await handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting/public-summary${query}`), { DB:h.db }, { base:BASE, json }); return res.json(); };
+  assert.equal((await pub('?year=2026&mode=budget')).published, true, '2026년 예산 공개');
+  assert.equal((await pub('?year=2026')).published, false, '결산은 따로 공개');
+  await h.call('PUT', '/settings', { sourceUrl:'', publicYears:['2026', '2026-budget'] });
+  assert.equal((await pub('?year=2026')).mode, 'settlement');
+  assert.equal((await pub('?year=2026')).published, true);
+  assert.deepEqual((await h.call('GET')).body.settings.publicYears, ['2026', '2026-budget']);
+
+  const far = await h.call('POST', '/years', { year:String(Number(thisYear) + 2) });
+  assert.equal(far.status, 400);
+  assert.equal(far.body.code, 'CGMA_ACCOUNTING_YEAR_OUT_OF_RANGE');
+  assert.equal((await h.call('POST', '/years', { year:'2026' })).status, thisYear === '2026' || thisYear === '2025' ? 409 : 400, '이미 있는 연도는 중복 불가');
+});
+
+test('a year started blank (only a 0원 시작 잔액 row) still offers the one-time sheet import', async () => {
+  const h = harness('manager');
+  await h.call('GET');
+  h.db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('blank-opening','2026','2026-01-01',0,'이월','이월금','시작 잔액',0,1,'t','t','t','t')`).run();
+  const before = (await h.call('GET')).body;
+  assert.equal(before.empty, true);
+  assert.equal(before.importAvailable, true);
+  const imported = await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  assert.equal(imported.status, 201);
+  const view = (await h.call('GET')).body;
+  assert.equal(view.summary.balance, 3182412);
+  assert.equal(view.entries.filter(e => e.direction === 'opening').length, 1, 'placeholder opening row is replaced, not duplicated');
+  assert.equal(view.empty, false);
+  // 금액이 있는 시작 잔액은 실제 자료이므로 가져오기를 막는다.
+  const h2 = harness('manager');
+  await h2.call('GET');
+  h2.db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('real-opening','2026','2026-01-01',0,'이월','이월금','2025년 이월',1000,1,'t','t','t','t')`).run();
+  assert.equal((await h2.call('POST', '/import', { year:'2026', sheetUrl:SHEET })).status, 409);
+});
+
+test('a next year started before the prior ledger existed ("시작 잔액") follows the prior balance once it is imported', async () => {
+  const h = harness('manager');
+  await h.call('GET');
+  h.db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('early-2027','2027','2027-01-01',0,'이월','이월금','시작 잔액',0,1,'t','t','t','t')`).run();
+  assert.equal((await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET })).status, 201);
+  const next = (await h.call('GET', '', undefined, '?year=2027')).body;
+  const opening = next.entries.find(e => e.direction === 'opening');
+  assert.equal(opening.amount, 3182412);
+  assert.equal(opening.description, '2026년 이월');
+  assert.equal(next.entries.filter(e => e.direction === 'opening').length, 1);
+});
+
+test('총무는 세부내역 표 안에서 바로 추가·수정한다(옆 입력폼 없음)', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /cgmaAccNewForm/);
+  assert.match(ui, /cgmaAccEditForm/);
+  assert.match(ui, /data-row-mode="\$\{mode\}"/);
+  assert.match(ui, /form="\$\{formId\}"/, '표 안 입력칸은 form 속성으로 표 밖 폼에 연결');
+  assert.doesNotMatch(ui, /<aside class="cgma-acc-side"/, '왼쪽 별도 입력폼 제거');
+  assert.match(ui, /addEventListener\('dblclick'/);
+  assert.match(ui, /event\.key === 'Escape'/);
+});
+
+test('수입·지출 탭 순서·예산 총괄표·세부내역 구분/항목 조회 버튼', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  const order = [...ui.match(/const TABS = \[(.*)\];/)[1].matchAll(/\['(\w+)'/g)].map(m => m[1]);
+  assert.deepEqual(order, ['accounts', 'ledger', 'budget', 'audit', 'settings']);
+  assert.match(ui, /function summaryTable/);
+  assert.match(ui, /sideTab\('all', '총괄표'/);
+  assert.match(ui, /data-filter-kind/);
+  assert.match(ui, /data-filter-category/);
+  assert.match(ui, /data-jump-category/);
 });

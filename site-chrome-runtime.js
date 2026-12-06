@@ -171,6 +171,10 @@ async function canManageStoreViaSupabase(who,tenant){
   }
   return false;
 }
+async function isPlatformAdmin(who){
+  const response=await fetch(`${SUPABASE_URL}/functions/v1/access-api/platform-authority`,{headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${who.token}`,origin:'https://ekodi.kr','cache-control':'no-store'},signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  if(!response?.ok)return false;const data=await response.json().catch(()=>null);return data?.platformAdmin===true;
+}
 async function canManage(env,who,tenant){return await canManageViaD1(env,who,tenant)||await canManageViaContexts(who,tenant)||await canManageStoreViaSupabase(who,tenant)}
 // 디자인 프로필 등 다른 사이트 설정 API가 같은 판정을 쓰도록 공개합니다(who: {email, token}).
 export async function canManageSiteSubject(env,who,subjectKey){
@@ -192,6 +196,15 @@ export async function handleSiteChromeApi(request,env){
     return json(publicCurrent,200,'public, max-age=60, stale-while-revalidate=300');
   }
   const who=await identity(request);if(!who)return json({error:'AUTH_REQUIRED'},401);
+  // 공통 헤더가 '관리' 메뉴를 권한 있는 계정에게만 보이도록 묻는 읽기 전용 확인.
+  // 최고관리자(플랫폼 관리자)는 모든 사이트를 관리할 수 있다. 실제 관리 화면·API는 각자 다시 서버에서 확인한다.
+  if(path==='/v1/site-chrome/access'&&request.method==='GET'){
+    const tenant=await tenantForSubject(env,subjectKey);
+    const platformAdmin=await isPlatformAdmin(who);
+    const active=Boolean(tenant&&tenant.status==='active');
+    const manage=active&&(platformAdmin||await canManage(env,who,tenant));
+    return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?`${canonicalPath(tenant.slug)}/admin`:null},200,'private, no-store');
+  }
   const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
   if(!(await canManage(env,who,tenant)))return json({error:'SUBJECT_FORBIDDEN'},403);
   if(path==='/v1/site-chrome'&&request.method==='GET')return json(await readSiteChromeSettings(env,subjectKey));

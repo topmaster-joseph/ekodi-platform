@@ -38,7 +38,13 @@
     "ekodiCredentialsAttached": false
   },
   "taskProtocol": {
-    "allowedActions": ["goto", "click", "press", "waitFor", "assertText", "snapshot", "screenshot"],
+    "allowedActions": ["goto", "click", "press", "waitFor", "assertText", "snapshot", "screenshot", "probe", "assertRedirect", "assertGone"],
+    "addressLifecycleActions": {
+      "addedAt": "2026-12-04",
+      "purpose": "Read-only proof that a retired address permanently redirects to its canonical EKODI path or no longer answers.",
+      "redirectStatuses": [301, 308],
+      "goneWhen": "HTTP >= 400, DNS failure or navigation failure; a private-network verdict never counts as gone"
+    },
     "textInputForbidden": true,
     "credentialEntryForbidden": true,
     "rawJavascriptForbidden": true,

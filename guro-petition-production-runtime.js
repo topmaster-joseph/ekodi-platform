@@ -50,7 +50,7 @@ export async function routeGuroPetitionProduction(request,env={},opts={}){
    const clock=now(),at=clock.toISOString(),minute=Math.floor(+clock/60000);
    const action=s.action||'submit';
    const bucket=hex(await crypto.subtle.sign('HMAC',rateKey,new TextEncoder().encode(JSON.stringify([s.workspaceId,s.petitionId,action,source,minute]))));
-   const until=new Date((minute+2)*60000).toISOString(),limit=action==='submit'?6:20;
+   const until=new Date((minute+2)*60000).toISOString(),limit=action==='submit'?6:action==='public_list'?120:20; // public_list: many villagers share one mobile-carrier IP
    // Expired counters are cleaned within the approved private scope.
    await stmt('DELETE FROM resident_petition_rate WHERE workspace_id=? AND petition_id=? AND bucket_until<=?',s.workspaceId,s.petitionId,at).run();
    const row=await stmt('INSERT INTO resident_petition_rate(workspace_id,petition_id,bucket_key,bucket_until,hits) VALUES(?,?,?,?,1) ON CONFLICT(workspace_id,petition_id,bucket_key) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits',s.workspaceId,s.petitionId,bucket,until,limit).first();

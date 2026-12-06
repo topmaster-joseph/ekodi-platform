@@ -8,6 +8,9 @@ import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-fe
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
 import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
+import { isPillarsPath, routePillars } from './pillars-route.js';
+import { isStatsPath, routeStats } from './stats-route.js';
+import { isTrendPath, routeTrend } from './trend-route.js';
 import legacyPlatformRouter from './platform-router-worker.js';
 import { canonicalTrackingQueryRedirect } from './canonical-query-policy.js';
 import { captureTrackedLanding, observeAttributedResponse } from './marketing-attribution-capture.js';
@@ -585,6 +588,12 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
     // 모두의 AI 대응 진행현황·지역교육(공개, 읽기 전용): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isModuAiStatusPath(url.pathname)){const moduAi=await routeModuAiStatus(request);return injectEkodiShell(moduAi,'ekodi','public');}
+    // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
+    // 에코디통계(공개 통계는 비로그인, 업로드 분석은 저장하지 않음): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isStatsPath(url.pathname)){const stats=await routeStats(request,env,ctx);return injectEkodiShell(stats,'ekodi','public');}
+    // 에코디 트렌드(공개 트렌드는 비로그인, 관측·해석·예측 분리, 미연동 출처는 미연동 표시): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isTrendPath(url.pathname)){const trend=await routeTrend(request,env,ctx);return injectEkodiShell(trend,'ekodi','public');}
     if(host===PUBLIC_HOST&&url.pathname.startsWith(MALL_API_APEX_PREFIX)){const mallApi=await routeMallApiApex(request,env);if(mallApi)return mallApi;}
     if((host===PUBLIC_HOST||SEONAMMEDI_HOSTS.has(host))&&url.pathname.startsWith('/api/seonammedi/')){const seonamApi=await routeSeonamMediApi(request,env,ctx);if(seonamApi)return seonamApi;}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isDeletedSeonamPath(url.pathname))return deletedSeonamResponse();

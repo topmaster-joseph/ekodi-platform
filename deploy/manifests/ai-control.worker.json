@@ -78,6 +78,41 @@
         "rollbackHeaderExpect": []
       },
       {
+        "url": "https://ekodi.kr/ai/stats/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "AI 통계분석 도우미",
+          "데이터 분석",
+          "지원사업 통계근거"
+        ],
+        "headerExpect": [
+          "x-ekodi-canonical-surface: ai",
+          "x-ekodi-ai-surface: stats"
+        ],
+        "candidateUrl": "https://ekodi-ai-control.topmaster-joseph.workers.dev/stats/",
+        "candidateStatuses": [
+          200
+        ],
+        "candidateExpect": [
+          "AI 통계분석 도우미",
+          "데이터 분석",
+          "지원사업 통계근거"
+        ],
+        "candidateHeaderExpect": [
+          "x-ekodi-ai-surface: stats"
+        ],
+        "candidateForbid": [],
+        "rollbackStatuses": [
+          200,
+          404
+        ],
+        "rollbackExpect": [],
+        "rollbackHeaderExpect": []
+      },
+      {
         "url": "https://ekodi.kr/ai/api/interpreter/style",
         "statuses": [
           200

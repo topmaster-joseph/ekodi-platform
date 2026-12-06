@@ -11,8 +11,10 @@ const ALLOWED_GOOGLE_REDIRECT_URIS = new Set([REDIRECT_URI,CANONICAL_REDIRECT_UR
 const ALLOWED_MARKETING_GOOGLE_REDIRECT_URIS = new Set([MARKETING_YOUTUBE_CALLBACK]);
 const YOUTUBE_SCOPES = ['openid','email','https://www.googleapis.com/auth/youtube.upload','https://www.googleapis.com/auth/youtube.readonly'];
 const GOOGLE_USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo';
-const ADMIN_ORIGIN = 'https://admin.ekodi.kr';
-const ADMIN_RETURN_PATH = '/#storage';
+// admin.ekodi.kr only redirects to the apex admin home and drops the path, so
+// OAuth returns land on the canonical apex Storage screen (owner report 2026-12-05).
+const ADMIN_ORIGIN = 'https://ekodi.kr';
+const ADMIN_RETURN_PATH = '/admin/settings/storage';
 const ADMIN_RETURN = `${ADMIN_ORIGIN}${ADMIN_RETURN_PATH}`;
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -28,7 +30,8 @@ const GOOGLE_REAUTH_REQUIRED = 'GOOGLE_REAUTH_REQUIRED';
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const CHEONGGYE_WORKSPACE_SLUGS = new Set(['cheonggye','cgma']);
-const CHEONGGYE_WORKSPACE_ADMIN_ROLES = new Set(['tenant_admin','workspace_admin','owner','admin','manager','client_admin']);
+// platform_admin: current_site_activity_contexts는 검증된 최고관리자에게 모든 고객사이트를 이 역할로 돌려준다(관리자인데 '권한 없음'이던 원인).
+const CHEONGGYE_WORKSPACE_ADMIN_ROLES = new Set(['platform_admin','tenant_admin','workspace_admin','owner','admin','manager','client_admin']);
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const SCOPES = [
   'openid', 'email', 'profile',
@@ -55,11 +58,58 @@ function json(data, status = 200, sourceHeaders = new Headers()) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
+// Owner request 2026-12-06: a readable result page. The plain-language
+// message comes first, technical codes are folded away, and the next step is a
+// clear button back to the Storage screen.
 function html(message, ok = false) {
-  const title = ok ? 'Google Drive 연결 완료' : 'Google Drive 연결 확인 필요';
-  return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font-family:system-ui;padding:32px;max-width:680px;margin:auto"><h1>${title}</h1><p>${message}</p><p><a href="${ADMIN_RETURN}">EKODI 관리자 Storage로 돌아가기</a></p></body></html>`, {
+  const title = ok ? 'Google Drive 연결 완료' : 'Google Drive 연결을 마치지 못했습니다';
+  const raw = String(message || '');
+  const codeMatch = raw.match(/\s*\(오류 코드: ([^)]*)\)\s*$/);
+  const body = codeMatch ? raw.slice(0, codeMatch.index) : raw;
+  const code = codeMatch ? codeMatch[1].replace(/[<>&"]/g, '') : '';
+  const accent = ok ? '#127a4a' : '#b4441c';
+  const page = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>`+
+    `<body style="margin:0;background:#f4f6f9;font-family:system-ui,-apple-system,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#182438">`+
+    `<main style="max-width:560px;margin:8vh auto;padding:0 16px"><section style="background:#fff;border:1px solid #dfe5ee;border-radius:16px;padding:28px 26px;box-shadow:0 6px 24px rgba(24,36,56,.06)">`+
+    `<div style="width:44px;height:44px;border-radius:50%;background:${accent}1a;color:${accent};display:grid;place-items:center;font-size:22px;font-weight:800">${ok?'✓':'!'}</div>`+
+    `<h1 style="font-size:22px;line-height:1.35;margin:16px 0 10px">${title}</h1>`+
+    `<p style="font-size:15px;line-height:1.7;margin:0 0 20px;color:#33445c">${body}</p>`+
+    `<a href="${ADMIN_RETURN}" style="display:inline-block;background:#182438;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px">저장소 화면으로 돌아가기</a>`+
+    (code ? `<details style="margin-top:22px;font-size:13px;color:#5b6b80"><summary style="cursor:pointer">기술 정보 (관리자 확인용)</summary><p style="margin:8px 0 0;word-break:break-all;font-family:ui-monospace,Consolas,monospace">${code}</p></details>` : '')+
+    `</section></main></body></html>`;
+  return new Response(page, {
     status:ok ? 200 : 400, headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}
   });
+}
+
+// 연결 실패 이유를 화면에 알려 관리자가 바로 다시 시도할 수 있게 한다(자격증명·토큰 값은 표시하지 않음).
+export function oauthCallbackFailureMessage(error = {}) {
+  const code = String(error?.code || '');
+  const googleError = String(error?.googleError || '').replace(/[^a-z_]/gi, '').slice(0, 40);
+  const retry = '<a href="/admin/settings/storage">Storage 화면</a>에서 「Google 연결」을 다시 눌러 주세요. 휴대폰 앱(카카오톡 등) 안의 브라우저보다 Chrome이나 PC에서 진행하면 안정적입니다.';
+  if (code === 'GOOGLE_SCOPE_NOT_GRANTED' || /insufficient|permission/i.test(String(error?.message || '')))
+    return `Google 권한 화면에서 일부 항목이 선택되지 않았습니다. 다시 연결하면서 <b>모든 항목에 체크</b>한 뒤 「계속」을 눌러 주세요. ${retry} (오류 코드: GOOGLE_SCOPE_NOT_GRANTED)`;
+  if (googleError === 'invalid_grant')
+    return `Google 인증 코드가 이미 사용되었거나 만료되었습니다. ${retry} (오류 코드: invalid_grant)`;
+  if (code === 'GOOGLE_TOKEN_EXCHANGE_FAILED')
+    return `Google 인증 코드를 교환하지 못했습니다. ${retry} (오류 코드: ${googleError || code})`;
+  if (/^GOOGLE_DRIVE_API_403$/.test(code) && /accessNotConfigured|SERVICE_DISABLED|BILLING|billing|projectDenied|suspended/i.test(googleError))
+    return `Google Cloud 프로젝트에서 Drive 사용이 막혀 있습니다(결제 계정 정지 또는 Drive API 비활성). 대표님이 Google Cloud 결제·API 상태를 복구해야 연결됩니다. (오류 코드: ${code}${googleError ? ' · ' + googleError : ''})`;
+  const stage = String(error?.stage || '').replace(/[^A-Z_]/g, '');
+  // Storage-side failures (D1/crypto) carry no secrets in their message, but
+  // strip anything address- or token-like before showing a short reason.
+  const detail = stage === 'CONNECTION_SAVE'
+    ? String(error?.message || error?.name || '').replace(/\S+@\S+|[A-Za-z0-9_-]{24,}/g, '').replace(/[^A-Za-z0-9_.:() -]/g, '').trim().slice(0, 120)
+    : '';
+  return `Google Drive 계정 연결 중 오류가 발생했습니다. ${retry} (오류 코드: ${code.replace(/[^A-Z0-9_]/g, '') || 'GOOGLE_OAUTH_CALLBACK_FAILED'}${googleError ? ' · ' + googleError : ''}${stage ? ' · ' + stage : ''}${detail ? ' · ' + detail : ''})`;
+}
+
+// Google sign-in succeeded and the credential is saved, but the shared drive
+// was not made ready. Say so instead of silently returning to the admin home.
+export function primaryActivationMessage(result = {}) {
+  const code = String(result?.code || 'PRIMARY_AUTO_ACTIVATE_FAILED').replace(/[^A-Z0-9_]/g, '').slice(0, 60);
+  const detail = String(result?.detail || '').replace(/\S+@\S+|[A-Za-z0-9_-]{24,}/g, '').replace(/[<>&"]/g, '').trim().slice(0, 160);
+  return `Google 계정 연결은 저장됐지만 EKODI 공유드라이브 준비가 끝나지 않았습니다. 이 화면을 캡처해 관리자(Claude)에게 보내 주세요. (오류 코드: ${code}${detail ? ' · ' + detail : ''})`;
 }
 
 function safeAdminReturnPath(value) {
@@ -351,7 +401,11 @@ async function driveFetch(access, path, init = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(data?.error?.message || `Google Drive API failed (${response.status})`);
-    if (response.status === 401) error.code = GOOGLE_REAUTH_REQUIRED;
+    error.status = response.status;
+    // Safe, value-free reason (e.g. accessNotConfigured, SERVICE_DISABLED) so the
+    // callback page can say why without exposing tokens or account data.
+    error.googleError = String(data?.error?.errors?.[0]?.reason || data?.error?.details?.[0]?.reason || data?.error?.status || '');
+    error.code = response.status === 401 ? GOOGLE_REAUTH_REQUIRED : `GOOGLE_DRIVE_API_${response.status}`;
     throw error;
   }
   return data;
@@ -392,19 +446,71 @@ async function primaryStorageConnection(env) {
 async function cheonggyeAccess(env) {
   const row = await primaryStorageConnection(env);
   if (!row) throw new Error('CGMA_PRIMARY_GOOGLE_DRIVE_NOT_READY');
-  return { row, access: await accessToken(env,row) };
+  try { return { row, access: await accessToken(env,row) }; }
+  catch (error) {
+    // R2 캐시가 다시 승인하기 전의(이미 폐기된) 열쇠를 들고 있으면 매번 '연결 끊김'이 된다.
+    // DB의 최신 기본 연결이 다른 열쇠면 그것으로 다시 시도하고, 성공하면 캐시를 고친다(자가 복구).
+    if (!needsGoogleReauth(error) || !env.DB) throw error;
+    const fresh = await env.DB.prepare(`SELECT * FROM storage_connections WHERE role='primary' AND status IN ('ready','connected') ORDER BY updated_at DESC LIMIT 1`).first();
+    if (!fresh?.credential_ciphertext || fresh.credential_ciphertext === row.credential_ciphertext) throw error;
+    const access = await accessToken(env,fresh);
+    await writeCheonggyeConnectionCache(env,fresh).catch(cacheError => console.error('Cheonggye connection cache heal failed',cacheError));
+    return { row:fresh, access };
+  }
 }
-async function cheonggyeValues(env) {
-  const { access } = await cheonggyeAccess(env);
-  const data = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values/${sheetRange('A:F')}?majorDimension=ROWS`);
-  return { access, values:Array.isArray(data.values) ? data.values : [] };
+// 청계면상인회 정회원 명단: 원본은 총무가 관리하는 연도 탭(예: '26년', 회비납부순 · 연번/일자/상호/이름/금액/비고, 5~124행).
+// 관리자 화면은 이 원본 탭을 직접 읽고 쓴다. '웹관리' 탭은 업종을 더한 동기 사본(연번·가입일·업종·상호·성명·비고)으로,
+// 원본이 바뀌면 다음 조회 때 자동으로 맞춘다. 연번(A열)과 소계 수식(4행)은 건드리지 않는다.
+const CHEONGGYE_ORIGINAL_FIRST_ROW = 5;
+const CHEONGGYE_ORIGINAL_LAST_ROW = 124;
+const cheonggyeA1 = (tab, range) => `'${String(tab).replaceAll("'","''")}'!${range}`;
+const cheonggyeKey = (store, name) => `${String(store||'').replace(/\s+/g,'').toLowerCase()}|${String(name||'').replace(/\s+/g,'').toLowerCase()}`;
+const cheonggyeDate = value => String(value||'').replace(/\s+/g,'').replace(/\.$/,'');
+const cheonggyeAmount = value => { const digits=String(value??'').replace(/[^\d]/g,''); return digits ? Number(digits) : ''; };
+async function cheonggyeOriginalTab(access) {
+  const meta = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}?fields=sheets(properties(sheetId,title))`);
+  const years = (meta.sheets||[]).map(item => item.properties||{}).map(p => ({ ...p, year:Number((/^(\d{2})년$/.exec(String(p.title||'').trim())||[])[1]||0) })).filter(p => p.year);
+  if (!years.length) throw new Error('CGMA_ORIGINAL_TAB_NOT_FOUND');
+  years.sort((x,y) => y.year - x.year);
+  return { title:years[0].title, sheetId:years[0].sheetId };
 }
+async function cheonggyeSnapshot(env, injectedAccess = null) {
+  const access = injectedAccess || (await cheonggyeAccess(env)).access;
+  const original = await cheonggyeOriginalTab(access);
+  const ranges = [cheonggyeA1(original.title, `A${CHEONGGYE_ORIGINAL_FIRST_ROW}:F${CHEONGGYE_ORIGINAL_LAST_ROW}`), cheonggyeA1(CHEONGGYE_SHEET_NAME, 'A2:F')];
+  const data = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchGet?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE&${ranges.map(r => 'ranges='+encodeURIComponent(r)).join('&')}`);
+  const [orig=[], web=[]] = (data.valueRanges||[]).map(v => Array.isArray(v.values) ? v.values : []);
+  const mirror = web.map(row => ({ no:Number(row[0]||0), joinedAt:String(row[1]||''), category:String(row[2]||''), store:String(row[3]||''), name:String(row[4]||''), note:String(row[5]||'') }))
+    .filter(row => row.no || row.store || row.name);
+  const byKey = new Map(mirror.map(row => [cheonggyeKey(row.store,row.name), row]));
+  const size = CHEONGGYE_ORIGINAL_LAST_ROW - CHEONGGYE_ORIGINAL_FIRST_ROW + 1;
+  const slots = Array.from({ length:size }, (_,i) => { const row = orig[i] || [];
+    return { sheetRow:CHEONGGYE_ORIGINAL_FIRST_ROW+i, no:Number(String(row[0]||'').replace(/[^\d]/g,''))||i+1, joinedAt:cheonggyeDate(row[1]), store:String(row[2]||'').trim(), name:String(row[3]||'').trim(), amount:cheonggyeAmount(row[4]), note:String(row[5]||'').trim() }; });
+  const members = slots.filter(slot => slot.store || slot.name).map(slot => ({ ...slot, category:byKey.get(cheonggyeKey(slot.store,slot.name))?.category || '' }));
+  return { access, original, slots, members, mirror };
+}
+function cheonggyeMirrorRows(members) { return members.map(m => [m.no, m.joinedAt, m.category||'', m.store, m.name, m.note||'']); }
+function cheonggyeMirrorStale(snapshot) {
+  const want = JSON.stringify(cheonggyeMirrorRows(snapshot.members).map(r => r.map(String)));
+  const have = JSON.stringify(snapshot.mirror.map(m => [m.no, m.joinedAt, m.category, m.store, m.name, m.note].map(String)));
+  return want !== have;
+}
+async function cheonggyeWrite(snapshot, originalData = [], members = snapshot.members) {
+  const rows = cheonggyeMirrorRows(members);
+  const pad = Math.max(0, snapshot.mirror.length - rows.length);
+  const data = [...originalData, { range:cheonggyeA1(CHEONGGYE_SHEET_NAME, `A2:F${1+rows.length+pad}`), majorDimension:'ROWS', values:[...rows, ...Array.from({length:pad}, () => ['','','','','',''])] }]
+    .filter(item => item.values.length);
+  if (!data.length) return;
+  // RAW: 가입일 '25.12.26' 같은 문자열을 날짜로 바꾸지 않고, 금액은 숫자로 넣어 원본 소계(sum) 수식이 그대로 계산된다.
+  await sheetsFetch(snapshot.access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data }) });
+}
+const cheonggyeOriginalRow = m => [m.joinedAt, m.store, m.name, m.amount === '' || m.amount == null ? '' : Number(m.amount), m.note||''];
 function parseCheonggye(values) {
   return values.slice(1).map((row,index) => ({ sheetRow:index+2, no:Number(row[0]||0), joinedAt:String(row[1]||''), category:String(row[2]||''), store:String(row[3]||''), name:String(row[4]||''), note:String(row[5]||'') }))
     .filter(row => row.no || row.joinedAt || row.category || row.store || row.name || row.note);
 }
 function normalizeMember(body = {}) {
-  return { joinedAt:String(body.joinedAt||'').trim(), category:String(body.category||'').trim(), store:String(body.store||'').trim(), name:String(body.name||'').trim(), note:String(body.note||'').trim() };
+  return { joinedAt:cheonggyeDate(body.joinedAt), category:String(body.category||'').trim(), store:String(body.store||'').trim(), name:String(body.name||'').trim(), amount:cheonggyeAmount(body.amount), note:String(body.note||'').trim() };
 }
 async function cheonggyeAudit(env, session, action, memberNo, detail = '') {
   const createdAt = new Date().toISOString();
@@ -419,28 +525,43 @@ async function cheonggyeAudit(env, session, action, memberNo, detail = '') {
     catch(error) { console.error('Cheonggye D1 audit unavailable; R2 audit retained',error); }
   }
 }
-async function cheonggyeList(env) { const { values } = await cheonggyeValues(env); return parseCheonggye(values); }
-async function cheonggyeAppend(env, member) {
-  const { access, values } = await cheonggyeValues(env); const members=parseCheonggye(values);
-  const nextNo=members.reduce((max,row)=>Math.max(max,Number(row.no||0)),0)+1;
-  const body=JSON.stringify({values:[[nextNo,member.joinedAt,member.category,member.store,member.name,member.note]]});
-  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values/${sheetRange('A:F')}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {method:'POST',body});
-  return nextNo;
+async function cheonggyeList(env, access = null) {
+  const snapshot = await cheonggyeSnapshot(env, access);
+  if (cheonggyeMirrorStale(snapshot)) await cheonggyeWrite(snapshot).catch(error => console.error('Cheonggye mirror sync failed', error));
+  return snapshot.members.map(({ sheetRow, ...member }) => ({ ...member, sheet:snapshot.original.title }));
 }
-async function cheonggyeUpdate(env, no, member) {
-  const { access, values }=await cheonggyeValues(env); const target=parseCheonggye(values).find(row=>Number(row.no)===Number(no));
-  if(!target)return false;
-  const range=sheetRange(`A${target.sheetRow}:F${target.sheetRow}`);
-  const body=JSON.stringify({range:`'${CHEONGGYE_SHEET_NAME}'!A${target.sheetRow}:F${target.sheetRow}`,majorDimension:'ROWS',values:[[no,member.joinedAt,member.category,member.store,member.name,member.note]]});
-  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values/${range}?valueInputOption=USER_ENTERED`, {method:'PUT',body}); return true;
+async function cheonggyeAppend(env, member, access = null) {
+  const snapshot = await cheonggyeSnapshot(env, access);
+  const lastFilled = snapshot.slots.reduce((last, slot, i) => (slot.store || slot.name) ? i : last, -1);
+  const slot = snapshot.slots[lastFilled + 1];
+  if (!slot) throw new Error('CGMA_ORIGINAL_FULL');
+  const created = { ...member, no:slot.no, sheetRow:slot.sheetRow };
+  await cheonggyeWrite(snapshot, [{ range:cheonggyeA1(snapshot.original.title, `B${slot.sheetRow}:F${slot.sheetRow}`), majorDimension:'ROWS', values:[cheonggyeOriginalRow(created)] }], [...snapshot.members, created]);
+  return slot.no;
 }
-async function cheonggyeDelete(env, no) {
-  const { access, values }=await cheonggyeValues(env); const target=parseCheonggye(values).find(row=>Number(row.no)===Number(no));
-  if(!target)return false;
-  const meta=await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}?fields=sheets(properties(sheetId,title))`);
-  const sheet=(meta.sheets||[]).find(item=>item.properties?.title===CHEONGGYE_SHEET_NAME); if(!sheet)throw new Error('CGMA_SHEET_TAB_NOT_FOUND');
-  const body=JSON.stringify({requests:[{deleteDimension:{range:{sheetId:sheet.properties.sheetId,dimension:'ROWS',startIndex:target.sheetRow-1,endIndex:target.sheetRow}}}]});
-  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}:batchUpdate`, {method:'POST',body}); return true;
+async function cheonggyeUpdate(env, no, member, access = null) {
+  const snapshot = await cheonggyeSnapshot(env, access);
+  const target = snapshot.members.find(row => Number(row.no) === Number(no));
+  if (!target) return false;
+  const next = { ...target, ...member };
+  await cheonggyeWrite(snapshot, [{ range:cheonggyeA1(snapshot.original.title, `B${target.sheetRow}:F${target.sheetRow}`), majorDimension:'ROWS', values:[cheonggyeOriginalRow(next)] }],
+    snapshot.members.map(row => row === target ? next : row));
+  return true;
+}
+async function cheonggyeDelete(env, no, access = null) {
+  // 원본의 연번은 고정이므로 지운 줄 아래의 회원을 한 칸씩 올리고 마지막 줄을 비운다(행 삭제로 소계 수식 범위가 줄지 않게).
+  const snapshot = await cheonggyeSnapshot(env, access);
+  const index = snapshot.slots.findIndex(slot => (slot.store || slot.name) && Number(slot.no) === Number(no));
+  if (index < 0) return false;
+  const lastFilled = snapshot.slots.reduce((last, slot, i) => (slot.store || slot.name) ? i : last, -1);
+  const moved = snapshot.slots.slice(index + 1, lastFilled + 1);
+  const values = [...moved.map(cheonggyeOriginalRow), ['','','','','']];
+  const first = snapshot.slots[index].sheetRow;
+  const remaining = []; let k = 0;
+  for (const slot of snapshot.slots.slice(0, lastFilled + 1)) { if (slot === snapshot.slots[index]) continue; const base = snapshot.slots[k++];
+    const m = snapshot.members.find(row => row.sheetRow === slot.sheetRow); if (m) remaining.push({ ...m, no:base.no, sheetRow:base.sheetRow }); }
+  await cheonggyeWrite(snapshot, [{ range:cheonggyeA1(snapshot.original.title, `B${first}:F${first + values.length - 1}`), majorDimension:'ROWS', values }], remaining);
+  return true;
 }
 async function connectionRows(env) {
   const rows = await env.DB.prepare(`SELECT id,provider,role,account_email,account_domain,display_name,drive_id,drive_name,drive_root_id,archive_root_id,status,scopes,created_by,created_at,updated_at,last_verified_at FROM storage_connections WHERE status != 'disabled' ORDER BY CASE role WHEN 'primary' THEN 0 ELSE 1 END, created_at`).all();
@@ -448,13 +569,33 @@ async function connectionRows(env) {
 }
 async function rowById(env, id) { return env.DB.prepare('SELECT * FROM storage_connections WHERE id=? AND status != ?').bind(id,'disabled').first(); }
 
+// 공유드라이브 최상위(=드라이브 ID) 메타데이터와 이 계정의 역할로 drives.list와 같은 모양을 만든다.
+// 관리자(organizer)만 canManageMembers, 쓰기 가능 역할만 canAddChildren(그룹으로 받은 권한은 인정하지 않아 더 엄격).
+async function sharedDriveByMetadata(access, driveId, email) {
+  const id = encodeURIComponent(driveId);
+  const [file, perms] = await Promise.all([
+    driveFetch(access, `/files/${id}?supportsAllDrives=true&fields=id,name,driveId,createdTime`),
+    driveFetch(access, `/files/${id}/permissions?supportsAllDrives=true&fields=permissions(emailAddress,role,type)`),
+  ]);
+  if (!file?.id || file.id !== driveId) return null;
+  const mine = (perms.permissions || []).find(p => p.type === 'user' && String(p.emailAddress || '').toLowerCase() === String(email || '').toLowerCase());
+  const role = String(mine?.role || '');
+  return { id:file.id, name:file.name, createdTime:file.createdTime, hidden:false,
+    capabilities:{ canManageMembers:role === 'organizer', canAddChildren:['organizer','fileOrganizer','writer'].includes(role) } };
+}
 async function listDrives(env, row) {
   const access = await accessToken(env,row);
-  const [profile, shared] = await Promise.all([
-    about(access), driveFetch(access, '/drives?pageSize=100&fields=drives(id,name,createdTime,hidden,capabilities(canAddChildren,canManageMembers))')
-  ]);
-  const root = await driveFetch(access, '/files/root?fields=id,name&supportsAllDrives=true');
   const preferredId = primarySharedDriveId(env);
+  const profile = await about(access);
+  let shared;
+  try { shared = await driveFetch(access, '/drives?pageSize=100&fields=drives(id,name,createdTime,hidden,capabilities(canAddChildren,canManageMembers))'); }
+  catch (error) {
+    // drives.list는 drive·drive.readonly 범위가 있어야 한다. 에코디는 drive.file·drive.metadata.readonly만
+    // 요청하므로 403 insufficientPermissions가 난다. 지정된 공식 공유드라이브 하나만 메타데이터 범위로 확인한다.
+    if (error?.status !== 403 || !preferredId) throw error;
+    shared = { drives:[await sharedDriveByMetadata(access, preferredId, profile.user?.emailAddress)].filter(Boolean) };
+  }
+  const root = await driveFetch(access, '/files/root?fields=id,name&supportsAllDrives=true');
   const sharedDrives = (shared.drives || [])
     .filter(d => !d.hidden)
     .map(d => ({...d,rootId:d.id,type:'shared-drive',preferred:Boolean(preferredId && d.id === preferredId)}))
@@ -526,7 +667,7 @@ async function selectDriveForConnection(env,row,driveId){
     return {status:403,body:{error:'기본 저장소는 지정된 EKODI Workspace 계정으로만 변경할 수 있습니다.',code:'PRIMARY_WORKSPACE_ACCOUNT_REQUIRED'}};
   let available;
   try { available=await listDrives(env,row); }
-  catch(error) { console.error('Drive select list failed',error); return {error,status:502,body:{error:'Google Drive 목록을 읽을 수 없습니다.',code:'DRIVE_LIST_FAILED'}}; }
+  catch(error) { console.error('Drive select list failed',error?.code||'',error?.googleError||'',error?.status||'',error); return {error,status:502,body:{error:'Google Drive 목록을 읽을 수 없습니다.',code:'DRIVE_LIST_FAILED',reason:[error?.code,error?.googleError,error?.recoveryState,error?.status].filter(Boolean).map(String).join(' ')}}; }
   const selected=available.drives.find(d => d.id === String(driveId || ''));
   if (!selected) return {status:400,body:{error:'이 계정에서 사용할 수 없는 Drive입니다.'}};
   if(row.role==='secondary'&&selected.id===primarySharedDriveId(env)&&
@@ -581,19 +722,34 @@ async function bootstrapPrimaryConnection(env,row){
 // OAuth, select the configured canonical shared drive and build/repair its folder
 // routes with the same guards as the admin buttons. Any refusal keeps the staged
 // row for the manual buttons and leaves the serving connection untouched.
+// 같은 계정 재승인: 공식 공유드라이브·폴더 연결은 그대로 두고, 새 열쇠로 상인회 시트 편집 권한만 확인한 뒤 캐시를 바꾼다.
+async function refreshPrimaryCredentialInPlace(env,id){
+  try {
+    const row=await rowById(env,id);
+    if(!row||row.role!=='primary'||!['ready','connected'].includes(String(row.status||''))||!isCanonicalSharedDrive(env,row)) return {ok:false,code:'PRIMARY_FULL_ACTIVATION_REQUIRED'};
+    const access=await accessToken(env,row);
+    const sheetMeta=await driveFetch(access,`/files/${encodeURIComponent(CHEONGGYE_SPREADSHEET_ID)}?supportsAllDrives=true&fields=id,capabilities(canEdit)`);
+    if(sheetMeta?.id!==CHEONGGYE_SPREADSHEET_ID||sheetMeta?.capabilities?.canEdit!==true) return {ok:false,code:'CHEONGGYE_SHEET_EDIT_ACCESS_REQUIRED'};
+    await writeCheonggyeConnectionCache(env,row);
+    return {ok:true};
+  } catch(error) { console.error('Primary in-place credential refresh failed',error?.code||'',error); return {ok:false,code:'PRIMARY_IN_PLACE_REFRESH_FAILED'}; }
+}
+
 async function autoActivatePrimary(env,id){
   const driveId=primarySharedDriveId(env);
   if(!driveId) return {ok:false,code:'PRIMARY_SHARED_DRIVE_ID_UNSET'};
   try {
     let row=await rowById(env,id); if(!row) return {ok:false,code:'CONNECTION_NOT_FOUND'};
     const picked=await selectDriveForConnection(env,row,driveId);
-    if(picked.status!==200) return {ok:false,code:picked.body?.code||'DRIVE_SELECT_REFUSED'};
+    if(picked.status!==200) return {ok:false,code:picked.body?.code||'DRIVE_SELECT_REFUSED',detail:String(picked.body?.reason||'')};
     row=await rowById(env,id);
     const built=await bootstrapPrimaryConnection(env,row);
-    return built.status===200 ? {ok:true} : {ok:false,code:built.body?.code||'DRIVE_BOOTSTRAP_REFUSED'};
+    return built.status===200 ? {ok:true} : {ok:false,code:built.body?.code||'DRIVE_BOOTSTRAP_REFUSED',detail:String(built.body?.error||'')};
   } catch(error) { console.error('Primary auto-activation failed',error); return {ok:false,code:'PRIMARY_AUTO_ACTIVATE_FAILED'}; }
 }
 
+// 테스트 전용: 시트 접근 토큰을 직접 넘겨 원본·웹관리 동기 규칙을 검증한다(라우트는 사용하지 않음).
+export const cheonggyeMemberSheetOps = Object.freeze({ list:cheonggyeList, create:cheonggyeAppend, update:cheonggyeUpdate, remove:cheonggyeDelete });
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(BASE)) return null;
@@ -602,6 +758,8 @@ export async function handleGoogleDriveStorageControl(request, env) {
     return handleCgmaAccounting(request, env, {
       base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+      // 원본 구글시트 동기화: 정회원 명단과 같은 에코디 기본 Google 연결로 읽고 쓴다.
+      sheetsAccess:async workerEnv => (await cheonggyeAccess(workerEnv)).access,
     });
   }
   const isCheonggyeRoute = url.pathname.startsWith(`${BASE}/cheonggye-members`);
@@ -637,9 +795,15 @@ export async function handleGoogleDriveStorageControl(request, env) {
     const stateRow = await env.DB.prepare('SELECT * FROM storage_oauth_states WHERE nonce_hash=? AND expires_at>?').bind(hash,new Date().toISOString()).first();
     if (!stateRow) return html('이미 사용되었거나 만료된 연결 요청입니다.');
     await env.DB.prepare('DELETE FROM storage_oauth_states WHERE nonce_hash=?').bind(hash).run();
+    let stage = 'TOKEN_EXCHANGE';
     try {
       const token = await tokenRequest(env,{client_id:googleClientId(env),client_secret:String(env.GOOGLE_DRIVE_CLIENT_SECRET),code,grant_type:'authorization_code',redirect_uri:redirectUri});
       if (!token.refresh_token) return html('Google에서 장기 연결용 refresh token을 받지 못했습니다. 연결을 다시 시도해 주세요.');
+      // Google 권한 화면에서 체크박스를 하나라도 빼면 Drive·시트 호출이 실패한다. 연결 전에 알려 다시 시도하게 한다.
+      const granted = new Set(String(token.scope || '').split(/\s+/).filter(Boolean));
+      const missingScopes = SCOPES.filter(scope => scope.startsWith('https://') && !granted.has(scope));
+      if (token.scope && missingScopes.length) return html(oauthCallbackFailureMessage({ code:'GOOGLE_SCOPE_NOT_GRANTED' }));
+      stage = 'DRIVE_PROFILE';
       const profile = await about(token.access_token);
       const email = String(profile.user?.emailAddress || '').trim().toLowerCase();
       const domain = email.split('@')[1] || '';
@@ -651,16 +815,43 @@ export async function handleGoogleDriveStorageControl(request, env) {
          return html(`EKODI 기본 공유드라이브는 ${primaryAccountEmail(env)} 계정으로만 연결할 수 있습니다.`);
        if (payload.role === 'secondary' && payload.accountHint && email !== payload.accountHint)
          return html('요청한 EKODI 공유드라이브 이용 계정과 Google에서 로그인한 계정이 일치하지 않습니다.');
+      stage = 'CONNECTION_SAVE';
       const encrypted = await encryptCredential(env,{refreshToken:token.refresh_token});
-      const id = crypto.randomUUID(); const now = new Date().toISOString();
+      const now = new Date().toISOString();
+      // idx_storage_primary_active allows only ONE non-disabled primary row, so a
+      // second staged primary can never be inserted (owner hit UNIQUE on
+      // 2026-12-05). Re-consenting the same canonical account refreshes that
+      // row's credential in place and keeps its Drive/route mapping; a primary
+      // of another account is never disabled here and the admin is told.
+      if (payload.role === 'primary') {
+        const existing = await env.DB.prepare(`SELECT id,account_email,status FROM storage_connections WHERE role='primary' AND status!='disabled' ORDER BY updated_at DESC LIMIT 1`).first();
+        if (existing && String(existing.account_email||'').trim().toLowerCase() === email) {
+          await env.DB.prepare(`UPDATE storage_connections SET credential_ciphertext=?,credential_iv=?,scopes=?,display_name=?,account_domain=?,updated_at=?,last_verified_at=? WHERE id=?`)
+            .bind(encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),String(profile.user?.displayName || ''),domain,now,now,existing.id).run();
+          // 이미 공식 공유드라이브로 작동하던 같은 계정의 재승인은 열쇠만 바꾸면 된다.
+          // (현재 권한 범위(drive.file·metadata)로는 공유드라이브 목록 API가 403이라
+          //  전체 재활성화를 돌리면 '연결 확인 필요'로 끝나고 캐시가 옛 열쇠로 남았다.)
+          const refreshed = await refreshPrimaryCredentialInPlace(env,existing.id);
+          if (refreshed.ok) return adminRedirect(payload.returnTo);
+          const activation = await autoActivatePrimary(env,existing.id);
+          if (!activation.ok) return html(primaryActivationMessage(activation));
+          return adminRedirect(payload.returnTo);
+        }
+        if (existing)
+          return html('다른 계정의 기본 저장소 연결이 남아 있습니다. 관리자 화면에서 기존 연결을 해제한 뒤 다시 연결해 주세요. (오류 코드: PRIMARY_OTHER_ACCOUNT_ACTIVE)');
+      }
+      const id = crypto.randomUUID();
       // Stage new OAuth without revoking the existing verified primary.
       // Do not cut over until an administrator-verified shared drive is ready.
       await env.DB.prepare(`INSERT INTO storage_connections(id,provider,role,account_email,account_domain,display_name,status,credential_ciphertext,credential_iv,scopes,created_by,created_at,updated_at,last_verified_at) VALUES(?,'google_drive',?,?,?,?, 'connected',?,?,?,?,?,?,?)`)
         .bind(id,payload.role,email,domain,String(profile.user?.displayName || ''),encrypted.ciphertext,encrypted.iv,SCOPES.join(' '),payload.adminEmail,now,now,now).run();
       // Pending credentials must not overwrite the existing Sheets/Drive cache.
-      if (payload.role === 'primary') await autoActivatePrimary(env,id);
+      if (payload.role === 'primary') {
+        const activation = await autoActivatePrimary(env,id);
+        if (!activation.ok) return html(primaryActivationMessage(activation));
+      }
       return adminRedirect(payload.returnTo);
-    } catch (error) { console.error('Google Drive OAuth callback failed',error); return html('Google Drive 계정 연결 중 오류가 발생했습니다.'); }
+    } catch (error) { console.error('Google Drive OAuth callback failed',stage,error?.code||'',error?.googleError||'',error?.status||'',error); if (error && typeof error === 'object' && !error.stage) { try { error.stage = stage; } catch {} } return html(oauthCallbackFailureMessage(error)); }
   }
 
   if (url.pathname === `${BASE}/cheonggye-members/health` && request.method === 'GET') {
@@ -672,7 +863,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
   catch(error) { console.error('Storage admin session check failed',error); return json({error:'Storage admin authentication unavailable',code:'STORAGE_AUTH_UNAVAILABLE'},503); }
   if (!auth.session) return auth.response;
   if (url.pathname === `${BASE}/cheonggye-members` && request.method === 'GET') {
-    try { const members=await cheonggyeList(env); return json({ok:true,scope:CHEONGGYE_SCOPE,members,count:members.length,source:'google-sheets',sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,checkedAt:new Date().toISOString()},200,auth.response.headers); }
+    try { const members=await cheonggyeList(env); return json({ok:true,scope:CHEONGGYE_SCOPE,members,count:members.length,source:'google-sheets',sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,original:members[0]?.sheet||'',checkedAt:new Date().toISOString()},200,auth.response.headers); }
     catch(error){console.error('Cheonggye member list failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'청계면상인회 Google Sheet를 읽을 수 없습니다.',code:'CHEONGGYE_SHEET_READ_FAILED'},502,auth.response.headers);}
   }
   if (url.pathname === `${BASE}/cheonggye-members` && request.method === 'POST') {

@@ -18,7 +18,18 @@ on:
       - 'DISCOVERY_LAYER.md'
       - 'governance/security/discovery-secure-projection.md'
       - '.github/workflows/cloudflare-discovery-policy.yml'
+  # CF-DISCOVERY-DISPATCH-20261205: 토큰 병합은 main push 를 만들지 않으므로, 오케스트레이터 병합 스크립트가
+  # 발급 브랜치·작업 ID를 넘겨 이 정책 반영을 실행한다(main 에서 입력 없이 누르면 게이트가 거부).
   workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Orchestrator-issued ai/<agent>/orch_<task-id> branch
+        required: false
+        type: string
+      release_task_id:
+        description: Verified EKODI orchestrator task ID
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -53,11 +64,25 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       EKODI_ALLOW_CLOUDFLARE_DISCOVERY_MUTATION: MAIN_APPROVED
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
+      - name: Verify orchestrator release intent
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$EKODI_RELEASE_BRANCH_REF" ]; then
+            echo '::error::Run from the orchestrator merge with release_branch_ref and release_task_id (ai/<agent>/orch_<task-id>).'
+            exit 1
+          fi
+          test -n "$EKODI_RELEASE_TASK_ID"
+          [[ "$EKODI_RELEASE_BRANCH_REF" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]]
+          [[ "$EKODI_RELEASE_BRANCH_REF" == *"/$EKODI_RELEASE_TASK_ID" ]]
       - name: EKODI AI Orchestration Gate
         run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
       - name: Enforce purpose-bound Cloudflare AI bot policy
