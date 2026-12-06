@@ -2,7 +2,7 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206d';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206e';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -67,9 +67,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   function renderShell() {
     root.innerHTML = `<section class="cgma-acc" aria-live="polite">
       <header class="cgma-acc-top">
-        <div class="cgma-acc-title"><h2>수입·지출</h2><span class="cgma-acc-badge" id="cgmaAccRole"></span></div>
+        <div class="cgma-acc-title"><label class="cgma-acc-year"><span>조회 연도</span><select id="cgmaAccYear" aria-label="조회 연도"></select></label><span class="cgma-acc-badge" id="cgmaAccRole"></span></div>
         <div class="cgma-acc-actions">
-          <select id="cgmaAccYear" aria-label="연도"></select>
           <a id="cgmaAccSource" class="button" target="_blank" rel="noopener noreferrer" hidden>원본 문서 ↗</a>
           <button type="button" id="cgmaAccRefresh" title="새로고침">↻</button>
           <button type="button" id="cgmaAccPrint">인쇄</button>
@@ -80,7 +79,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       <ul class="cgma-acc-checks" id="cgmaAccChecks" hidden></ul>
       <div id="cgmaAccEmpty" class="cgma-acc-empty" hidden></div>
       <nav class="cgma-acc-tabs" role="tablist" aria-label="수입·지출 메뉴">${TABS.map(([key, label, manager]) => `<button type="button" role="tab" data-tab="${key}"${manager ? ' data-manager-only="true" hidden' : ''}>${label}</button>`).join('')}</nav>
-      <div id="cgmaAccPanel" class="cgma-acc-panel"></div>
+      <div class="cgma-acc-panel-wrap"><div id="cgmaAccLoading" class="cgma-acc-loading" role="status" hidden><span class="spinner" aria-hidden="true"></span><span>회계자료를 불러오는 중입니다…</span></div><div id="cgmaAccPanel" class="cgma-acc-panel"></div></div>
     </section>`;
   }
 
@@ -147,7 +146,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const sideTab = (key, label, value) => `<button type="button" role="tab" data-budget-side="${key}" aria-selected="${side === key}"><strong>${label}</strong>${value ? `<span>${value}</span>` : ''}</button>`;
     const nav = `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="예산 대비 집행 보기">${sideTab('all', '총괄표', '')}${sideTab('in', '수입', `${won(s.income.actual)} / ${won(s.income.budget)}`)}${sideTab('out', '지출', `${won(s.expense.actual)} / ${won(s.expense.budget)}`)}</nav>`;
     // 총괄표는 화면에서 ‘총괄표’를 골랐을 때만, 인쇄할 때는 항상 맨 앞에 보인다. 수입·지출 상세표는 인쇄 때 모두 나온다.
-    return `${nav}<div class="cgma-acc-split is-tabbed"><div data-budget-panel="all"${side === 'all' ? '' : ' data-inactive="true"'}>${summaryTable(s)}</div><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${side === 'all' ? '' : add}<p class="cgma-acc-note">${side === 'all' ? '항목 이름을 누르면 그 항목의 세부내역으로 바로 이동합니다. 산출근거·예산액은 수입·지출 버튼에서 고칠 수 있습니다. ' : isManager() ? '산출근거 줄(✎)을 누르면 그 자리에서 항목명·산출근거·예산액을 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
+    return `${nav}<div class="cgma-acc-split is-tabbed"><div data-budget-panel="all"${side === 'all' ? '' : ' data-inactive="true"'}>${summaryTable(s)}</div><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${side === 'all' ? '' : add}<p class="cgma-acc-note">${side === 'all' ? '항목 이름을 누르면 그 항목의 세부내역으로 이동합니다. ' : isManager() ? '산출근거 줄(✎)을 눌러 바로 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
   }
   // 총괄표: 수입·지출 항목을 한 표에 모으고 소계와 수지 차액을 보인다.
   function summaryTable(s) {
@@ -155,7 +154,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const rows = (section, kind) => section.items.map((group, index) => `<tr${group.unclassified ? ' data-unclassified="true"' : ''}${group.direction === 'out' && group.budget > 0 && group.actual > group.budget ? ' data-over="true"' : ''}>${index === 0 ? `<th scope="rowgroup" rowspan="${section.items.length + 1}" class="kind">${kind}</th>` : ''}<td><button type="button" class="link" data-jump-category="${esc(group.name)}" data-jump-kind="${kind}" title="${esc(group.name)} 세부내역 보기">${esc(group.name)}</button></td><td class="num">${won(group.budget)}</td><td class="num">${won(group.actual)}</td><td class="num">${won(group.remaining)}</td><td class="num">${group.rate == null ? '—' : `${group.rate}%`}</td></tr>`).join('');
     const subtotal = (section, kind) => `<tr class="subtotal">${section.items.length ? '' : `<th scope="row" class="kind">${kind}</th>`}<th scope="row">${kind} 소계</th><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${won(section.budget - section.actual)}</td><td class="num">${rate(section.actual, section.budget)}</td></tr>`;
     const diffBudget = s.income.budget - s.expense.budget, diffActual = s.income.actual - s.expense.actual;
-    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 예산 대비 집행 총괄표</h3><span>현재 잔액 ${won(s.balance ?? diffActual)}</span></div><div class="cgma-acc-table"><table class="budget summary"><thead><tr><th>구분</th><th>항목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th colspan="2">수지 차액 (수입 − 지출)</th><td class="num">${won(diffBudget)}</td><td class="num">${won(diffActual)}</td><td></td><td></td></tr></tfoot></table></div></section>`;
+    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 예산 대비 집행 총괄표</h3></div><div class="cgma-acc-table"><table class="budget summary"><thead><tr><th>구분</th><th>항목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th colspan="2">수지 차액 (수입 − 지출)</th><td class="num">${won(diffBudget)}</td><td class="num">${won(diffActual)}</td><td></td><td></td></tr></tfoot></table></div></section>`;
   }
 
   // ── 세부내역 ──
@@ -272,7 +271,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   }
 
   async function refresh(silent = false) {
-    if (!silent) { state('불러오는 중'); message('회계자료를 확인하고 있습니다.'); }
+    const loading = $('#cgmaAccLoading'), section = root.querySelector('.cgma-acc');
+    if (!silent) { state('불러오는 중'); message(''); if (loading) loading.hidden = false; section?.setAttribute('aria-busy','true'); }
     try {
       data = await request();
       year = data.year;
@@ -292,7 +292,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       message(error.status === 401 ? '로그인이 필요합니다.' : error.code === 'CGMA_ACCOUNTING_MEMBER_REQUIRED' ? '청계면상인회 정회원 계정으로 로그인해야 볼 수 있습니다.' : error.message, true);
       state('확인 필요');
       root.dispatchEvent(new CustomEvent('cgma-accounting-error', { detail:{ status:error.status, code:error.code } }));
-    }
+    } finally { if (loading) loading.hidden = true; section?.removeAttribute('aria-busy'); }
   }
 
   function saveEntry(form, target) {
