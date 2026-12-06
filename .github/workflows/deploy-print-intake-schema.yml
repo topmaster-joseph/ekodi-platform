@@ -10,7 +10,9 @@ on:
       - 'scripts/sql/print-manager-activation-postflight.sql'
       - 'scripts/sql/print-intake-preflight.sql'
       - 'scripts/sql/print-intake-postflight.sql'
+      - 'supabase/migrations/20261207010500_platform_admin_helper.sql'
       - 'supabase/migrations/20261207011000_print_design_library.sql'
+      - 'test/print-platform-admin-helper.test.mjs'
       - 'scripts/sql/print-intake-design-library-*.sql'
       - 'test/print-design-library.test.mjs'
       - 'test/print-order-intake.test.mjs'
@@ -45,6 +47,8 @@ env:
   PREFLIGHT: scripts/sql/print-intake-preflight.sql
   POSTFLIGHT: scripts/sql/print-intake-postflight.sql
   PINNED_BLOB: f915456085298f32f1875493fdae3c75b781463f
+  ADMIN_HELPER_MIGRATION: supabase/migrations/20261207010500_platform_admin_helper.sql
+  PINNED_ADMIN_HELPER_BLOB: 7840bba86723ad4c2f5ba8e5980177bfabe7a2c9
   DESIGN_MIGRATION: supabase/migrations/20261207011000_print_design_library.sql
   DESIGN_PREFLIGHT: scripts/sql/print-intake-design-library-preflight.sql
   DESIGN_POSTFLIGHT: scripts/sql/print-intake-design-library-postflight.sql
@@ -67,7 +71,8 @@ jobs:
           node --check print-studio/studio.js
           node --check print-studio/orders.js
           node --check print-studio/design-library.js
-          node --test test/print-design-library.test.mjs
+          node --test test/print-design-library.test.mjs test/print-platform-admin-helper.test.mjs
+          test "$(git hash-object "$ADMIN_HELPER_MIGRATION")" = "$PINNED_ADMIN_HELPER_BLOB"
           test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
           test -s "$DESIGN_PREFLIGHT" && test -s "$DESIGN_POSTFLIGHT"
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$DESIGN_MIGRATION"
@@ -238,8 +243,23 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
+          test "$(git hash-object "$ADMIN_HELPER_MIGRATION")" = "$PINNED_ADMIN_HELPER_BLOB"
           for project in "$DEV_PROJECT" "$PROD_PROJECT"; do
             test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+            # Create-if-absent helper: a no-op where is_platform_admin() already exists (production).
+            jq -Rs '{query:.,read_only:false}' "$ADMIN_HELPER_MIGRATION" > /tmp/ekodi-admin-helper.json
+            code=$(curl -sS --max-time 35 -o /tmp/ekodi-admin-helper-result.json -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-admin-helper.json)
+            test "$code" = 201
+            jq -Rs '{query:.,read_only:true}' <<<"select to_regprocedure('public.is_platform_admin()') is not null as helper, not has_function_privilege('anon','public.is_platform_admin()','execute') as anon_denied" > /tmp/ekodi-admin-helper-proof.json
+            code=$(curl -sS --max-time 35 -o /tmp/ekodi-admin-helper-proof-result.json -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-admin-helper-proof.json)
+            test "$code" = 201
+            jq -e 'length == 1 and .[0].helper == true and .[0].anon_denied == true' /tmp/ekodi-admin-helper-proof-result.json >/dev/null
             jq -Rs '{query:.,read_only:true}' "$DESIGN_PREFLIGHT" > /tmp/ekodi-design-pre.json
             code=$(curl -sS --max-time 35 -o /tmp/ekodi-design-pre-result.json -w '%{http_code}' \
               -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
