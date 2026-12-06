@@ -92,6 +92,7 @@
     "policyId": "UNIVERSAL-AFFORDABLE-SERVICES-001",
     "source": "governance/constitution/constitution.json#universalAffordableServicePolicy",
     "inherited": true,
-    "implementationTrackingIssue": 11290
+    "implementationTrackingIssue": 11290,
+    "subscriptionKindsSource": "governance/constitution/constitution.json#universalAffordableServicePolicy/subscriptionPortfolio"
   }
 }
