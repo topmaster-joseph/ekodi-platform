@@ -18,6 +18,13 @@
     booklets:['우리의 이야기','작은 실천이 만드는 변화','책자 표지에 들어갈 문구를 입력하세요']
   };
   const part = location.pathname.replace(/\/+$/,'').split('/')[2] || 'banners';
+  const view = document.body && document.body.dataset ? document.body.dataset.printView : '';
+  const tab = view || (location.pathname.replace(/\/+$/,'') === '/print' ? 'home' : 'studio');
+  document.querySelectorAll('[data-print-tab]').forEach((a) => {
+    if (a.dataset && a.dataset.printTab === tab) a.setAttribute('aria-current','page');
+  });
+  // /print/designs/ and /print/orders/ reuse the library/order scripts; no proof editor there.
+  if (view === 'designs' || view === 'orders') return;
   const category = items[part] ? part : 'banners';
   const product = items[category];
   document.querySelectorAll('[data-product]').forEach((a) => {
