@@ -100,6 +100,17 @@ def loopback_server(fixture):
                         return self.reply(503, {"error": "fixture_unavailable"})
                     spaces = [] if fixture.revoke else [{**WORKSPACE, "role": fixture.role}]
                     return self.reply(200, {"spaces": spaces, "scope": "authenticated-member-only"})
+                if path == "/api/store-summary":
+                    # Synthetic menu/connection configuration, strictly loopback-only.
+                    # Not a financial or production telemetry source.
+                    return self.reply(200, {
+                        "dataPolicy": "verified-read-only",
+                        "workspace": {"id": WORKSPACE["id"], "slug": WORKSPACE["slug"], "kind": "store"},
+                        "summary": {
+                            "canonicalMenuCount": 0, "platformListingCount": 0,
+                            "connectedChannelCount": 0, "orderEnabled": False
+                        },
+                    })
                 # No fixture financial endpoints are implemented: never provide fake
                 # sales or customer records to the UI.
                 return self.reply(403, {"error": "fixture_no_financial_data"})
@@ -182,6 +193,24 @@ def check_viewports(browser, base, fixture):
             check(len(metrics["tabs"]) == 4 and all(t["visible"] and t["left"] >= -1 and t["right"] <= width + 1
                 for t in metrics["tabs"]), f"{width}px: four workbench tabs overflow")
             choose_and_enable_growth(page)
+            check(page.locator("#siteDiagnosisEvidence .site-diagnosis-area").count() == 5,
+                  f"{width}px: five evidence-based diagnostic areas missing")
+            check(page.locator('#siteDiagnosisEvidence [data-evidence="verified"]').count() == 1,
+                  "no fabricated readiness source should be marked verified")
+            page.locator("#siteDiagnosisRun").click()
+            page.wait_for_function(
+                "document.querySelectorAll('#siteDiagnosisEvidence [data-evidence=verified]').length===2",
+                timeout=10000
+            )
+            check(page.locator("#siteDiagnosisActions").get_by_text("P1 · 공식 매장 운영자료 점검").count() > 0,
+                  "source-backed empty menu/channel requires improvement review")
+            page.locator("#siteDiagnosisPlan").click()
+            draft = page.locator("#siteDiagnosisDraft").input_value()
+            check("격리 시험 공간" in draft and "승인 전" in draft
+                  and "건강점수 아님" in draft, "site-scoped review draft missing limits")
+            check(page.evaluate(
+                "Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth"
+            ) <= 4, f"{width}px: diagnosis layout caused horizontal overflow")
             check(page.locator("#growthWorkspaceDetails").get_by_text("공식 완료 주문·매출 조회").count() == 1,
                   "owner financial read control missing")
             page.locator("#viewSpaces").click()
@@ -205,12 +234,19 @@ def check_role_and_refresh(browser, base, fixture):
         fixture.hold_next = True
         fixture.request_started.clear()
         fixture.release.clear()
+        page.locator("#viewGrowth").click()
+        page.locator("#siteDiagnosisPlan").click()
+        check(page.locator("#siteDiagnosisDraftWrap").is_visible(),
+              "pre-refresh draft not visible")
         page.locator("#viewSpaces").click()
         page.locator("#refreshSpaces").click()
         check(fixture.request_started.wait(timeout=8), "delayed recheck did not reach fixture server")
         check(page.locator("#growthWorkspaceDetails").locator("dl").count() == 0,
               "previous tenant growth details remained visible during recheck")
         check("재확인 중" in page.locator("#workbenchScope").inner_text(), "pending scope not announced")
+        check(page.locator("#siteDiagnosisDraftWrap").is_hidden(), "old draft visible during role recheck")
+        check(page.locator("#siteDiagnosisDraft").input_value() == "",
+              "old role's diagnosis text retained during pending verification")
         fixture.release.set()
         page.wait_for_function("document.querySelector('#spacesStatus').textContent.includes('확인 완료')",
                                timeout=12000)
