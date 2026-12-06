@@ -129,3 +129,18 @@ test('current independent Church Pages requires QTIN in public primary navigatio
   assert.throws(()=>verifyChurchPublicSubpageNavigation(oldSubpage,'devotion',options),/stale or inconsistent/);
   assert.throws(()=>verifyChurchHeaderNavigation(qtinHome.replace('/qtin/church','/ekodichurch/my/'),nested(),options),/unapproved primary navigation/);
 });
+
+test('owner-approved seven-item menu with 주보 (site AI pilot 2026-12-07) passes home and subpage gates',()=>{
+  const oldHome=modernHome(),oldSubpage=pageHtml('devotion');
+  const noticesFirst=html=>html.replace(/(<nav id="main-nav"[^>]*>)([\s\S]*?)(<a href="\/ekodichurch\/notices\/"[^>]*>공지사항<\/a>)/,'$1$3$2');
+  const withBulletin=html=>html.replace(/(<a href="\/ekodichurch\/#worship"[^>]*>예배·방송<\/a>)/,'$1<a href="/ekodichurch/worship/">주보</a>');
+  const home=withBulletin(noticesFirst(oldHome.replace('href="/ekodichurch/my/">마이페이지','href="/qtin/church">큐티인 신청')));
+  const sub=withBulletin(noticesFirst(oldSubpage.replace('href="/ekodichurch/my/">마이페이지','href="/qtin/church">큐티인 신청')));
+  const options={requireQtinPrimary:true};
+  const proof=verifyChurchHeaderNavigation(home,nested(),options);
+  assert.equal(proof.contract,'seven-item-qtin-bulletin-selected-content');
+  assert.equal(proof.primaryItems,7);
+  assert.equal(verifyChurchPublicSubpageNavigation(sub,'devotion',options).contract,'seven-item-qtin-bulletin-subpage');
+  // 주보 in any other position or pointing elsewhere is not approved.
+  assert.throws(()=>verifyChurchHeaderNavigation(home.replace('/ekodichurch/worship/','/ekodichurch/#weekly-worship'),nested(),options),/unapproved primary navigation/);
+});
