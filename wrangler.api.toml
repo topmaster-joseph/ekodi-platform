@@ -100,6 +100,14 @@ EKODI_GROQ_FREE_DAILY_CALL_LIMIT = "900"
 # Personal API remains preferred when connected; otherwise EKODI sponsors a small bounded allowance.
 USER_AI_FREE_MONTHLY_REQUESTS = "20"
 USER_AI_FLEX_MONTHLY_REQUESTS = "20"
+# Points governance (#6739). Owner approval 2026-12-06/07: the production admin
+# console proposes/decides site and rule changes against the PRODUCTION project.
+# POINTS_SERVICE_ROLE_KEY is a Worker secret synced from the owner-provisioned
+# GitHub secret POINTS_PRODUCTION_SERVICE_KEY; without it the API answers 503.
+POINTS_POLICY_READ_ENABLED = "true"
+POINTS_POLICY_WRITE_ENABLED = "true"
+POINTS_SOURCE_ENV = "production"
+POINTS_SUPABASE_URL = "https://renzehysxirjilvdxacv.supabase.co/"
 ALLOWED_ORIGINS = "https://ekodi.kr,https://author.ekodi.kr,https://cgma.or.kr,https://jadam.ekodi.kr,https://pizzamaru.ekodi.kr,https://yogurt.ekodi.kr"
 
 [ai]

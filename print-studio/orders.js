@@ -86,6 +86,113 @@
     if(code.startsWith('request_failed_'))return '접수 또는 조회를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.';
     return '처리에 실패했습니다. 입력 내용과 연결 상태를 확인해 주세요.';
   }
+  // Reuse the authenticated customer's private order artwork, never operator-visible
+  // artwork belonging to another user. Role is rechecked on every preparation.
+  let ownerWorkspaceRows=[], ownerWorkspaceId='', ownerFileRevision=0;
+  const ownerFormats={cards:'명함 양면 90×50 mm',banners:'현수막 3000×900 mm',flyers:'A4 세로 4분할 재단',posters:'A3',stickers:'스티커 규격 업체 협의',booklets:'A5 리플릿·책자'};
+  function ownerCount(){
+    const n=Number($('ownerPrintQuantity').value),kind=$('ownerPrintKind').value,format=$('ownerPrintFormat').value;
+    const four=kind==='flyers'&&/A4/i.test(format)&&/4\s*(?:분할|장|up)/i.test(format);
+    $('ownerPrintCount').textContent=Number.isInteger(n)&&n>=1&&n<=100000
+      ?'완성품 '+n.toLocaleString('ko-KR')+'개'+(four?' · A4 원지 '+Math.ceil(n/4).toLocaleString('ko-KR')+'매 이상 (4분할, 여유분 별도)':''):'수량은 1~100,000 사이의 정수로 입력하세요.';
+    return four;
+  }
+  function resetOwnerFiles(){
+    ++ownerFileRevision;
+    const files=$('ownerPrintFile');files.replaceChildren(new Option('시안을 먼저 선택하세요',''));files.disabled=true;
+  }
+  function renderOwnerDesigns(){
+    const design=$('ownerPrintDesign');
+    design.replaceChildren(new Option('새 원본 첨부',''));
+    const kind=$('ownerPrintKind').value;
+    for(const row of ownerWorkspaceRows.filter(x=>x.product_key===kind))
+      design.append(new Option((row.headline||row.format_label||PRODUCTS[kind])+' · '+formatDate(row.created_at),row.id));
+    resetOwnerFiles();
+  }
+  function hideOwnerWorkspace(){
+    ownerWorkspaceRows=[];ownerWorkspaceId='';$('ownerPrintWorkspace').hidden=true;renderOwnerDesigns();
+  }
+  async function showOwnerWorkspace(rows,auth,allowed){
+    if(!allowed||session()?.userId!==auth.userId)return;
+    ownerWorkspaceRows=rows.filter(x=>x.owner_id===auth.userId&&ownId(x.id)&&PRODUCTS[x.product_key]);
+    ownerWorkspaceId=auth.userId;
+    renderOwnerDesigns();ownerCount();$('ownerPrintWorkspace').hidden=false;
+  }
+  $('ownerPrintKind').addEventListener('change',()=>{
+    $('ownerPrintFormat').value=ownerFormats[$('ownerPrintKind').value]||'';
+    $('ownerPrintName').value='';renderOwnerDesigns();ownerCount();
+  });
+  $('ownerPrintPreset').addEventListener('change',()=>{
+    if($('ownerPrintPreset').value)$('ownerPrintQuantity').value=$('ownerPrintPreset').value;
+    ownerCount();
+  });
+  $('ownerPrintQuantity').addEventListener('input',()=>{
+    $('ownerPrintPreset').value='';ownerCount();
+  });
+  $('ownerPrintFormat').addEventListener('input',ownerCount);
+  $('ownerPrintDesign').addEventListener('change',async()=>{
+    resetOwnerFiles();
+    const revision=ownerFileRevision,auth=session();
+    const row=ownerWorkspaceRows.find(x=>x.id===$('ownerPrintDesign').value&&x.owner_id===auth?.userId);
+    if(!row)return;
+    $('ownerPrintName').value=row.headline||PRODUCTS[row.product_key]+' 제작';
+    $('ownerPrintFormat').value=row.format_label;ownerCount();
+    try{
+      const items=await storageList(auth.userId,row.id);
+      if(revision!==ownerFileRevision||session()?.userId!==auth.userId||ownerWorkspaceId!==auth.userId)return;
+      const select=$('ownerPrintFile');select.replaceChildren(new Option('새 파일 첨부',''));
+      for(const item of items)select.append(new Option(item.name.split('.').pop().toUpperCase()+' 원본 · '+formatDate(item.created_at),item.name));
+      select.disabled=false;
+      if(items.length===1)select.value=items[0].name;
+      statusText($('ownerPrintStatus'),items.length?'기존 인쇄 원본을 선택할 수 있습니다.':'첨부된 원본이 없어 새 파일을 첨부해야 합니다.');
+    }catch{if(revision===ownerFileRevision)statusText($('ownerPrintStatus'),'기존 파일 조회 실패. 새 원본을 첨부할 수 있습니다.',true);}
+  });
+  $('ownerPrintPrepare').addEventListener('click',async()=>{
+    const auth=session(),button=$('ownerPrintPrepare'),msg=$('ownerPrintStatus');
+    if(!auth||auth.userId!==ownerWorkspaceId)return statusText(msg,'통합 로그인 후 권한을 다시 확인하세요.',true);
+    const kind=$('ownerPrintKind').value,format=clean($('ownerPrintFormat').value,120),name=clean($('ownerPrintName').value,80),quantity=Number($('ownerPrintQuantity').value);
+    if(!PRODUCTS[kind]||!format||!Number.isInteger(quantity)||quantity<1||quantity>100000)return statusText(msg,'종류·규격·수량을 확인하세요.',true);
+    const four=ownerCount(),revision=ownerFileRevision;
+    const row=ownerWorkspaceRows.find(x=>x.id===$('ownerPrintDesign').value&&x.owner_id===auth.userId&&x.product_key===kind);
+    const filename=$('ownerPrintFile').value;
+    button.disabled=true;
+    try{
+      if((await rest('/rest/v1/rpc/is_platform_admin'))!==true)throw Error('authorization_required');
+      let file=null;
+      if(filename){
+        if(!row||!/^[a-f0-9-]{36}\.(pdf|png|jpe?g)$/i.test(filename))throw Error('invalid_file');
+        const response=await fetch(API+'/storage/v1/object/authenticated/ekodi-print-artwork/'+auth.userId+'/'+row.id+'/'+filename,{
+          headers:{apikey:KEY,authorization:'Bearer '+auth.token},cache:'no-store'
+        });
+        if(!response.ok)throw Error('files_unavailable');
+        const blob=await response.blob();
+        const ext=filename.split('.').pop().toLowerCase(),type=ext==='pdf'?'application/pdf':ext==='png'?'image/png':'image/jpeg';
+        if(blob.size<=0||blob.size>20*1024*1024)throw Error('invalid_file');
+        file=new File([blob],filename,{type});
+      }
+      if(session()?.userId!==auth.userId||ownerWorkspaceId!==auth.userId||revision!==ownerFileRevision)throw Error('authorization_required');
+      form.reset();
+      open({kind,format,quantity,design:{headline:name||PRODUCTS[kind]+' 제작',finish:four?'4분할 재단':'업체 협의'}});
+      $('serviceMode').value='ready_to_print';
+      if(four)$('orderNotes').value='완성 전단지 '+quantity+'장 / A4 원지 '+Math.ceil(quantity/4)+'매 이상 / 4분할 재단 / 여유분 별도. 실제 원지 매수 및 재단비는 견적 시 확인.';
+      if(file){
+        const transfer=new DataTransfer();transfer.items.add(file);$('artworkFile').files=transfer.files;
+        await updatePreflight();
+      }
+      statusText(msg,'견적 요청 창을 준비했습니다. '+(file?'기존 원본을 불러왔습니다.':'인쇄 원본을 첨부하세요.')+' 최종 확인 후 접수하세요.');
+    }catch(error){statusText(msg,friendlyError(error),true);}
+    finally{button.disabled=false;}
+  });
+  $('headerPrintLogin').href=loginUrl();
+  function refreshHeader(auth){
+    $('headerPrintLogin').href=auth?'#dashboardTitle':loginUrl();
+    $('headerPrintLogin').textContent=auth?'내 인쇄 요청':'통합 로그인';
+  }
+  window.addEventListener('storage',event=>{
+    if(event.key===SESSION_KEY||event.key===null){
+      hideOwnerWorkspace();form.reset();panel.hidden=true;loadOrders().catch(()=>{});
+    }
+  });
   function promptLogin(){
     const url=loginUrl();
     $('printLogin').href=url;
@@ -420,19 +527,21 @@
   async function loadOrders(){
     const auth=session();
     $('managerActivationPanel').hidden=true;
+    $('operatorPanel').hidden=true;
+    hideOwnerWorkspace();refreshHeader(auth);
     $('printLogin').hidden=!!auth;
     history.replaceChildren();
     if(!auth)return promptLogin();
     statusText($('memberStatus'),'내 인쇄 요청과 견적을 확인하고 있습니다.');
     try{
-      const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
+      const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,headline,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
       const perms=await list('print_service_operators?select=role,active&user_id=eq.'+auth.userId+'&limit=1');
       const operator=perms.some(p=>p.active===true);
-      if(!operator){
-        let centralAdmin=false;
-        try{centralAdmin=(await rest('/rest/v1/rpc/is_platform_admin'))===true;}catch{}
-        $('managerActivationPanel').hidden=!centralAdmin;
-      }
+      let centralAdmin=false;
+      try{centralAdmin=(await rest('/rest/v1/rpc/is_platform_admin'))===true;}catch{}
+      if(session()?.userId!==auth.userId)return;
+      $('managerActivationPanel').hidden=operator||!centralAdmin;
+      await showOwnerWorkspace(ownerRows,auth,centralAdmin);
       const operatorRows=operator?await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&order=created_at.desc&limit=30'):ownerRows;
       // All results remain row-level filtered by the identity provider.
       const allIds=[...new Set([...ownerRows,...operatorRows].map(r=>r.id))].filter(ownId);
@@ -443,6 +552,7 @@
         list('print_fulfillment_events?select=request_id,event_key,created_at&'+filter+'&order=created_at.asc'),
         list('print_delivery_details?select=request_id&'+filter)
       ]);
+      if(session()?.userId!==auth.userId)return;
       renderCustomer(ownerRows,quotes,acceptances,events,delivery);
       $('operatorPanel').hidden=!operator;
       if(operator)renderOperator(operatorRows,quotes,acceptances,perms[0]?.role);
