@@ -45,3 +45,15 @@ test('admin people section is the 교적부 with card, history, CSP-safe print',
   assert.doesNotMatch(page, /window\.open\('','_blank'/);
   assert.match(page, /\['active','newcomer'\]\.includes/);
 });
+
+test('registry schema ships only through the receipt-gated protected workflow', () => {
+  const wf = read('.github/workflows/deploy-church-member-registry-schema.yml');
+  const sh = read('scripts/deploy-church-member-registry-schema.sh');
+  const conv = read('scripts/converge-orchestrated-pr-merge.mjs');
+  assert.match(wf, /environment: production/);
+  assert.match(wf, /validate-ekodi-ai-change-orchestration\.mjs" --release/);
+  assert.match(wf, /deploy-church-member-registry-schema\.sh lxcxwbdwwojjkgybbqii[\s\S]*deploy-church-member-registry-schema\.sh renzehysxirjilvdxacv/);
+  assert.match(sh, /20261206090000_church_member_registry\.sql/);
+  assert.match(sh, /church-member-registry-postflight\.sql/);
+  assert.match(conv, /deploy-church-member-registry-schema\.yml\/dispatches/);
+});
