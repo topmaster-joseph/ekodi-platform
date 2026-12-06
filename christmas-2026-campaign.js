@@ -11,7 +11,7 @@ export function renderChristmasCampaign(english,{site='mission',embedded=false}=
  const t=(ko,en)=>escapeHtml(english?en:ko),detail=christmasDetailPath(site,english);
  const href=anchor=>(embedded?detail:'')+'#'+anchor;
  const cards=[
- ['outreach','mascot','거리홍보활동','Street outreach','12월 18~24일','Dec 18–24','10:00~12:00 · 14:00~16:00','10 am–12 pm · 2–4 pm','회차별 최대 5명','5 per session'],
+ ['outreach','mascot','거리홍보활동','Street outreach','12월 18~24일','Dec 18–24','11:00~12:00 · 14:00~15:00','11 am–12 pm · 2–3 pm','회차별 최대 2명','2 per session'],
  ['event-guide','worship','성탄기념예배','Christmas worship','12월 25일 11:00','Dec 25 · 11 am','에코디교회','EKODI Church','무료','Free'],
  ['event-guide','table','성탄 식탁나눔','Christmas open table','12월 25일 15:00~17:00','Dec 25 · 3–5 pm','함께 나누는 식탁','Everyone welcome','무료 · 50명','Free · 50 people']];
  const languages=embedded?'<div class="christmas-campaign-language" aria-label="Language"><a href="'+escapeHtml('/'+siteName(site))+'"'+(!english?' aria-current="true"':'')+'>한국어</a><a href="'+escapeHtml('/'+siteName(site)+'?lang=en')+'"'+(english?' aria-current="true"':'')+'>English</a></div>':'';
