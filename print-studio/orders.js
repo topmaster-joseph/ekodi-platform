@@ -10,6 +10,9 @@
   const EVENTS={artwork_reviewed:'파일·시안 검수',payment_verified:'결제 확인(증빙 필요)',vendor_ordered:'제작업체 발주 확인',production_started:'제작 진행',shipped:'발송 확인',completed:'수령 완료',issue_opened:'추가 확인 필요'};
   const panel=$('orderPanel'), form=$('printOrderForm'), status=$('orderStatus'), history=$('printOrderList');
   let currentKind='banners', currentSpec='3000×900 mm', currentQuantity=100, currentDesign={}, requestKey=crypto.randomUUID(), busy=false;
+  let preparedArtwork=null, preparedOwner='', verifiedSession=false;
+  const selectedArtwork=()=>$('artworkFile').files?.[0]||preparedArtwork;
+  function clearPrepared(){preparedArtwork=null;preparedOwner='';verifiedSession=false;$('printSessionAttached').hidden=true;$('printSessionAttached').textContent='';}
   const el=(tag,txt='',cls='')=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
   const clean=(value,max=500)=>String(value??'').trim().slice(0,max);
   const ownId=id=>/^[a-f0-9-]{36}$/i.test(String(id||''));
@@ -111,7 +114,7 @@
   }
   async function updatePreflight(){
     const sequence=++preflightRevision;
-    const file=$('artworkFile').files?.[0]||null;
+    const file=selectedArtwork();
     if(!file){resetPreflight();return;}
     $('printPreflightSummary').textContent='선택한 파일의 내부 형식과 이미지 크기를 확인하고 있습니다.';
     try{
@@ -124,9 +127,10 @@
       });
     }
   }
-  $('artworkFile').addEventListener('change',()=>{updatePreflight().catch(()=>{});});
+  $('artworkFile').addEventListener('change',()=>{preparedArtwork=null;$('printSessionAttached').hidden=true;$('printSessionAttached').textContent='';updatePreflight().catch(()=>{});});
 
   function open(spec){
+    clearPrepared();$('artworkFile').value='';form.reset();resetPreflight();
     currentKind=PRODUCTS[spec?.kind]?spec.kind:'cards';
     currentSpec=clean(spec?.format||'명함 양면 90×50 mm',120);
     currentQuantity=Number.isInteger(+spec?.quantity)&&+spec.quantity>0?+spec.quantity:200;
@@ -138,9 +142,21 @@
     form.scrollIntoView({behavior:'smooth',block:'start'});
     statusText(status,PRODUCTS[currentKind]+' · '+currentSpec+' · '+currentQuantity+'개 견적을 요청할 수 있습니다. 실제 제작은 견적 승인과 별도 결제 확인 이후 진행됩니다.');
   }
-  window.EKODIPrintOrders={open};
+  async function openVerifiedSession(spec,expectedOwner){
+    const auth=session();if(!auth||auth.userId!==expectedOwner||busy)return false;
+    if((await rest('/rest/v1/rpc/is_platform_admin'))!==true||session()?.userId!==expectedOwner)return false;
+    if(!PRODUCTS[spec?.kind]||!Number.isInteger(spec.quantity)||spec.quantity<1||spec.quantity>100000)return false;
+    const file=spec.artwork||null;
+    if(file&&(!['application/pdf','image/png','image/jpeg'].includes(file.type)||file.size<=0||file.size>20*1024*1024))return false;
+    open(spec);verifiedSession=true;preparedOwner=auth.userId;preparedArtwork=file;
+    $('serviceMode').value=file?'ready_to_print':'design_and_print';
+    $('orderNotes').value=clean(spec.notes,1000);
+    if(file){$('printSessionAttached').textContent='선택한 원본: '+file.name+' (최종 제출 시 비공개 업로드)';$('printSessionAttached').hidden=false;}
+    await updatePreflight();return true;
+  }
+  window.EKODIPrintOrders={open,openVerifiedSession};
   $('cardOrderButton').addEventListener('click',()=>open({kind:'cards',format:'명함 양면 90×50 mm',quantity:200,design:{}}));
-  $('closePrintOrder').addEventListener('click',()=>{panel.hidden=true;});
+  $('closePrintOrder').addEventListener('click',()=>{panel.hidden=true;clearPrepared();$('artworkFile').value='';resetPreflight();});
   async function uploadArtwork(file,auth,requestId){
     const type=String(file?.type||'').toLowerCase();
     const extension=({'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'})[type];
@@ -249,12 +265,15 @@
     if(busy||!form.checkValidity())return form.reportValidity();
     const auth=session();
     if(!auth){promptLogin();statusText(status,'로그인이 필요합니다. 디자인 시안은 브라우저에 남아 있습니다.',true);return;}
-    const file=$('artworkFile').files?.[0]||null;
+    const file=selectedArtwork();
     if($('serviceMode').value==='ready_to_print'&&!file)return statusText(status,'완성 파일 인쇄를 선택하셨습니다. PDF/JPG/PNG 파일을 첨부해 주세요.',true);
     if(file&&!['application/pdf','image/png','image/jpeg'].includes(file.type))return statusText(status,'PDF/JPG/PNG 파일만 첨부할 수 있습니다.',true);
     if(file&&file.size>20*1024*1024)return statusText(status,'파일 크기가 20MB를 초과합니다.',true);
     busy=true;$('submitPrintOrder').disabled=true;
     try{
+      if(verifiedSession&&(auth.userId!==preparedOwner||(await rest('/rest/v1/rpc/is_platform_admin'))!==true||session()?.userId!==preparedOwner)){
+        statusText(status,'최고관리자 권한 또는 로그인 계정이 변경되었습니다. 주문 준비를 다시 시작해 주세요.',true);return;
+      }
       if(file){
         const report=await inspectArtwork(file);
         paintPreflight(report);
@@ -290,7 +309,7 @@
         try{await uploadArtwork(file,auth,request.id)}
         catch(error){uploadError=true;}
       }
-      form.reset();resetPreflight();await loadOrders();
+      clearPrepared();form.reset();resetPreflight();await loadOrders();
       statusText($('memberStatus'),uploadError?'견적 요청은 접수됐으나 파일 첨부에 실패했습니다. 내 요청의 파일 추가 버튼으로 다시 첨부해 주세요.':file?'견적 요청과 비공개 파일 업로드가 접수됐습니다. 비용·발주 확정 전입니다.':'견적 요청이 접수됐습니다. 운영자 견적을 기다려 주세요. (결제·발주 전)',uploadError);
     }catch(error){
       statusText(status,friendlyError(error),true);
@@ -420,6 +439,8 @@
   async function loadOrders(){
     const auth=session();
     $('managerActivationPanel').hidden=true;
+    window.EKODIPrintOrderSession?.setAuthorized(false,'');
+    $('operatorPanel').hidden=true;
     $('printLogin').hidden=!!auth;
     history.replaceChildren();
     if(!auth)return promptLogin();
@@ -428,11 +449,11 @@
       const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
       const perms=await list('print_service_operators?select=role,active&user_id=eq.'+auth.userId+'&limit=1');
       const operator=perms.some(p=>p.active===true);
-      if(!operator){
-        let centralAdmin=false;
-        try{centralAdmin=(await rest('/rest/v1/rpc/is_platform_admin'))===true;}catch{}
-        $('managerActivationPanel').hidden=!centralAdmin;
-      }
+      let centralAdmin=false;
+      try{centralAdmin=(await rest('/rest/v1/rpc/is_platform_admin'))===true;}catch{}
+      if(session()?.userId!==auth.userId)return;
+      window.EKODIPrintOrderSession?.setAuthorized(centralAdmin,auth.userId);
+      if(!operator)$('managerActivationPanel').hidden=!centralAdmin;
       const operatorRows=operator?await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&order=created_at.desc&limit=30'):ownerRows;
       // All results remain row-level filtered by the identity provider.
       const allIds=[...new Set([...ownerRows,...operatorRows].map(r=>r.id))].filter(ownId);
@@ -467,6 +488,7 @@
     finally{button.disabled=!$('managerActivateConsent').checked;}
   });
   $('loadPrintOrders').addEventListener('click',loadOrders);
+  window.addEventListener('storage',event=>{if(event.key===SESSION_KEY||event.key===null){clearPrepared();panel.hidden=true;loadOrders().catch(()=>{});}});
   if(session())restorePending();
   loadOrders().catch(()=>{});
 })();
