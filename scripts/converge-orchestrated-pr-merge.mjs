@@ -1108,7 +1108,8 @@ async function dispatchPostMergeDeploys(){
     if(!dispatch.r.ok)fail('EKODI Credential Broker dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'ekodi-credential-broker.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
-  if(cloudflareDiscoveryTouched){
+  // 발급 장치가 함께 바뀌면 정책 반영은 발급 장치가 새 키를 저장한 뒤 직접 이어서 실행한다(동시 실행 경합 방지, run 47666491880).
+  if(cloudflareDiscoveryTouched&&!credentialBrokerTouched){
     const dispatch=await api('/actions/workflows/cloudflare-discovery-policy.yml/dispatches',{
       method:'POST',
       body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
