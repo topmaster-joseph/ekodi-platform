@@ -44,11 +44,11 @@
 .cgma-acc-split.is-tabbed{grid-template-columns:1fr}
 .cgma-acc-split [data-inactive="true"]{display:none}
 .cgma-acc-side-tabs{display:flex;gap:8px;margin:12px 0 10px}
-.cgma-acc-side-tabs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:180px;padding:10px 16px;border:1px solid var(--acc-line);border-radius:10px;background:#fff;color:var(--acc-muted);text-align:left}
+.cgma-acc-side-tabs button{display:flex;flex-direction:row;align-items:baseline;gap:8px;white-space:nowrap;min-width:0;padding:6px 14px;border:1px solid var(--acc-line);border-radius:10px;background:#fff;color:var(--acc-muted);text-align:left}
 .cgma-acc-side-tabs button strong{font-size:1.05em;color:inherit}
 .cgma-acc-side-tabs button span{font-size:.85em}
 .cgma-acc-side-tabs button[aria-selected="true"]{border-color:var(--acc-teal);background:var(--acc-teal);color:#fff}
-@media (max-width:600px){.cgma-acc-side-tabs button{flex:1;min-width:0}}
+@media (max-width:600px){.cgma-acc-side-tabs{flex-wrap:wrap}.cgma-acc-side-tabs button{flex:1 1 auto;min-width:0;padding:6px 10px}.cgma-acc-side-tabs button span{font-size:.78em}}
 .cgma-acc-block{display:flex;flex-direction:column;gap:8px}
 .cgma-acc-block-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.cgma-acc-block-head span{font-size:.8rem;color:var(--acc-muted);font-variant-numeric:tabular-nums}
 .cgma-acc-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
@@ -82,7 +82,7 @@
 /* 표 */
 .cgma-acc-table{overflow-x:auto;border:1px solid var(--acc-line);border-radius:12px;background:#fff}
 .cgma-acc table{width:100%;border-collapse:collapse;font-size:.85rem}
-.cgma-acc th,.cgma-acc td{padding:8px 10px;border-bottom:1px solid #edf1ef;text-align:left;vertical-align:top}
+.cgma-acc th,.cgma-acc td{padding:5px 10px;border-bottom:1px solid #edf1ef;text-align:left;vertical-align:top}
 .cgma-acc thead th{background:var(--acc-soft);font-size:.75rem;color:var(--acc-muted);white-space:nowrap;position:sticky;top:0}
 .cgma-acc tfoot th,.cgma-acc tfoot td{font-weight:800;background:#f9fbfa}
 .cgma-acc td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -148,3 +148,27 @@
   .cgma-acc-table table.ledger tr.cgma-acc-rowedit td:nth-child(6)::before{content:none}
   .cgma-acc-table table.ledger tr.cgma-acc-rowedit td.desc{min-width:0}
 }
+
+/* 줄간격 축소: 표 행 높이를 낮춘다(관리 버튼도 작게) */
+.cgma-acc table.ledger td,.cgma-acc table.ledger th,.cgma-acc table.budget td,.cgma-acc table.budget th{padding-top:4px;padding-bottom:4px;line-height:1.35}
+.cgma-acc table.ledger .cgma-acc-row-actions button{min-height:24px;padding:0 7px}
+.cgma-acc table.budget .basis-line{min-height:22px;padding:1px 6px}
+/* 세부내역 구분·항목 조회 버튼 */
+.cgma-acc-filters{flex-direction:column;align-items:stretch;gap:6px}
+.cgma-acc-filters .chip-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.cgma-acc-filters .chip-label{font-size:.76rem;font-weight:800;color:var(--acc-muted);min-width:30px}
+.cgma-acc button.filter-chip{min-height:28px;padding:0 10px;border-radius:999px;font-size:.8rem;gap:5px}
+.cgma-acc button.filter-chip small{font-size:.72em;color:var(--acc-muted);font-weight:700}
+.cgma-acc button.filter-chip[aria-pressed="true"]{background:var(--acc-teal);border-color:var(--acc-teal);color:#fff}
+.cgma-acc button.filter-chip[aria-pressed="true"] small{color:#e7f1ec}
+.cgma-acc-filters .chip-row.search input{flex:1 1 200px;width:auto!important}
+.cgma-acc-filters .chip-row.search span{font-size:.78rem;color:var(--acc-muted);white-space:nowrap}
+/* 예산 대비 집행 총괄표 */
+.cgma-acc table.summary th.kind{vertical-align:middle;text-align:center;background:#f6f9f7;font-weight:800;width:56px}
+.cgma-acc table.summary tr.subtotal th,.cgma-acc table.summary tr.subtotal td{background:#f3f8f5;font-weight:800;border-bottom:2px solid var(--acc-line)}
+.cgma-acc table.summary tfoot th,.cgma-acc table.summary tfoot td{font-weight:800;background:#fffbea}
+.cgma-acc table.summary button.link{min-height:0;padding:0;border:0;background:none;color:var(--acc-ink);font:inherit;text-align:left;cursor:pointer}
+.cgma-acc table.summary button.link:hover{color:var(--acc-teal);text-decoration:underline}
+.cgma-acc table.summary tr[data-over="true"] td:nth-last-child(2){color:#c0392b}
+@media (max-width:520px){.cgma-acc table.summary th,.cgma-acc table.summary td{display:table-cell!important;font-size:.76rem;padding:4px 5px}.cgma-acc table.summary th.kind{width:auto}}
+@media print{.cgma-acc-filters{display:none!important}.cgma-acc table.summary button.link{color:inherit}}
