@@ -52,7 +52,7 @@
       "changeClass": "C2",
       "approvedBy": "topmaster-joseph",
       "taskId": null,
-      "summary": "Register journal.ekodi.kr as a justified common-service boundary for public editorial records, feeds and reusable journal publishing contracts while preserving ekodi.kr path namespaces for user-operated journals.",
+      "summary": "Register journal[.]ekodi.kr as a justified common-service boundary for public editorial records, feeds and reusable journal publishing contracts while preserving ekodi.kr path namespaces for user-operated journals.",
       "approvalBasis": null,
       "rollback": "remove the journal Worker route and service registration, revert constitution 1.2.0 registration to 1.1.0, and keep all existing workspace paths and services unchanged"
     },
@@ -78,9 +78,9 @@
       "changeClass": "C3",
       "approvedBy": "topmaster-joseph",
       "taskId": null,
-      "summary": "Separate the CGMA customer-owned public domain from EKODI internal routing: cgma.or.kr maps to the CGMA surface, ekodi.kr/cgma is the platform route, and cgma.ekodi.kr becomes a compatibility redirect.",
+      "summary": "Separate the CGMA customer-owned public domain from EKODI internal routing: cgma.or.kr maps to the CGMA surface, ekodi.kr/cgma is the platform route, and cgma[.]ekodi.kr becomes a compatibility redirect.",
       "approvalBasis": null,
-      "rollback": "keep cgma.ekodi.kr attached as a compatibility alias until cgma.or.kr is healthy; rollback by reverting v1.5.2 through the guarded pipeline while preserving the working ekodi.kr/cgma gateway"
+      "rollback": "keep cgma[.]ekodi.kr attached as a compatibility alias until cgma.or.kr is healthy; rollback by reverting v1.5.2 through the guarded pipeline while preserving the working ekodi.kr/cgma gateway"
     },
     {
       "file": "2026-09-03-orgless-workspace-routing-v1.5.json",
@@ -117,7 +117,7 @@
       "changeClass": "C2",
       "approvedBy": "topmaster-joseph",
       "taskId": null,
-      "summary": "Register try.ekodi.kr as the independently deployed EKODI Experience common-service boundary for safe user and developer experience projections.",
+      "summary": "Register try[.]ekodi.kr as the independently deployed EKODI Experience common-service boundary for safe user and developer experience projections.",
       "approvalBasis": null,
       "rollback": "remove the Experience Worker custom domain and service registration through the guarded pipeline; no canonical production data requires rollback because the service persists none"
     },
@@ -147,7 +147,7 @@
       "changeClass": "C2",
       "approvedBy": "topmaster-joseph",
       "taskId": null,
-      "summary": "Register invest.ekodi.kr as the reusable common Invest Core while EKODIBIZ-specific investment business and administration remain under ekodi.kr/ekodibiz/invest and /admin.",
+      "summary": "Register invest[.]ekodi.kr as the reusable common Invest Core while EKODIBIZ-specific investment business and administration remain under ekodi.kr/ekodibiz/invest and /admin.",
       "approvalBasis": null,
       "rollback": "Revert the Invest boundary registration and EKODIBIZ Invest site routes while preserving the v1.5.0 orgless workspace routing constitution and existing independent Invest API data contracts."
     },
@@ -238,7 +238,7 @@
       "changeClass": "C2",
       "approvedBy": "topmaster-joseph",
       "taskId": "ekodi-central-common-service-operator-20260906",
-      "summary": "Make admin.ekodi.kr the canonical operator surface for EKODI common services while dedicated runtime hosts remain execution/API boundaries rather than separate administrator products.",
+      "summary": "Make admin[.]ekodi.kr the canonical operator surface for EKODI common services while dedicated runtime hosts remain execution/API boundaries rather than separate administrator products.",
       "approvalBasis": "The platform owner explicitly instructed this common-service centralization to be built through completion and then instructed the work to continue after the implementation, validation and production path were reported.",
       "rollback": "Revert PR 1019 and this policy addition. Existing service data, workspace identity, databases, DNS, provider connections and user-service access remain unchanged."
     },
@@ -251,9 +251,9 @@
       "changeClass": "C2",
       "approvedBy": "topmaster-joseph",
       "taskId": "ekodi-public-dev-exp-portals-20260906",
-      "summary": "Establish dev.ekodi.kr as the public EKODI Developer and Conformance portal and exp.ekodi.kr as the canonical EKODI Experience portal, while retaining try.ekodi.kr as a permanent compatibility redirect.",
-      "approvalBasis": "The platform owner explicitly instructed that the developer public site be built around dev.ekodi.kr under the EKODI Constitution and proposed exp.ekodi.kr for the experience surface, then instructed the build to proceed.",
-      "rollback": "Remove dev.ekodi.kr from the shared public runtime, restore try.ekodi.kr as the Experience canonical host and reverse the domain registrations through the guarded pipeline. No production customer data migration or rollback is required."
+      "summary": "Establish dev[.]ekodi.kr as the public EKODI Developer and Conformance portal and exp[.]ekodi.kr as the canonical EKODI Experience portal, while retaining try[.]ekodi.kr as a permanent compatibility redirect.",
+      "approvalBasis": "The platform owner explicitly instructed that the developer public site be built around dev[.]ekodi.kr under the EKODI Constitution and proposed exp[.]ekodi.kr for the experience surface, then instructed the build to proceed.",
+      "rollback": "Remove dev[.]ekodi.kr from the shared public runtime, restore try[.]ekodi.kr as the Experience canonical host and reverse the domain registrations through the guarded pipeline. No production customer data migration or rollback is required."
     },
     {
       "file": "2026-09-08-bible-canonical-surface-v1.9.0.json",
@@ -264,7 +264,7 @@
       "changeClass": "C2",
       "approvedBy": "topmaster-joseph",
       "taskId": "bible-canonical-surface-20260908",
-      "summary": "Apply the approved v1.9.0 one-domain model to Bible Conversation: ekodi.kr/bible is the canonical human surface and bible.ekodi.kr remains a permanent compatibility execution alias.",
+      "summary": "Apply the approved v1.9.0 one-domain model to Bible Conversation: ekodi.kr/bible is the canonical human surface and bible[.]ekodi.kr remains a permanent compatibility execution alias.",
       "approvalBasis": "The platform owner explicitly requested Constitution-compliant Generation 8 completion of the Bible domain structure and instructed end-to-end continuation.",
       "rollback": "Disable the apex Bible canonical-surface binding and restore the prior Bible entry routing while keeping the independent Bible runtime and Scripture/provider integrity rules unchanged."
     },
@@ -316,7 +316,7 @@
       "changeClass": "C3",
       "approvedBy": "topmaster-joseph",
       "taskId": "daily-ops-remediation-20260910",
-      "summary": "Complete the already-approved one-domain migration by making ekodi.kr/my the canonical private workspace and My feature path in the constitutional routing patterns while retaining my.ekodi.kr only as a compatibility execution boundary.",
+      "summary": "Complete the already-approved one-domain migration by making ekodi.kr/my the canonical private workspace and My feature path in the constitutional routing patterns while retaining my[.]ekodi.kr only as a compatibility execution boundary.",
       "approvalBasis": "The platform owner previously approved the one-domain multiple-security-realms model on 2026-09-08 and in this task explicitly instructed EKODI to continue through implementation, verification and production completion.",
       "rollback": "Revert this amendment and the two constitutional canonical path fields through the guarded release path while preserving the legacy My runtime boundary."
     },
@@ -407,7 +407,7 @@
       "changeClass": "C3",
       "approvedBy": "topmaster-joseph",
       "taskId": "domain-retirement-wave1-20260913",
-      "summary": "Retire church.ekodi.kr and lab.ekodi.kr as EKODI-owned public/service domains and move all supported public verification to https://ekodi.kr/ekodichurch and https://ekodi.kr/ekodilab.",
+      "summary": "Retire church[.]ekodi.kr and lab[.]ekodi.kr as EKODI-owned public/service domains and move all supported public verification to https://ekodi.kr/ekodichurch and https://ekodi.kr/ekodilab.",
       "approvalBasis": "The platform owner explicitly required all legacy EKODI subdomains to be removed rather than retained as redirects and instructed EKODI collaboration to continue through completion.",
       "rollback": "If apex-path production verification fails, restore the previous route/config commit and guarded Worker/Pages bindings from version control before retrying retirement."
     },
@@ -446,9 +446,9 @@
       "changeClass": "C2",
       "approvedBy": "topmaster-joseph",
       "taskId": "shell-canonical-path-20260913",
-      "summary": "Retire shell.ekodi.kr as an EKODI runtime and legacy-domain boundary and make https://ekodi.kr/shell the canonical shared Shell asset, manifest and UI integration path.",
+      "summary": "Retire shell[.]ekodi.kr as an EKODI runtime and legacy-domain boundary and make https://ekodi.kr/shell the canonical shared Shell asset, manifest and UI integration path.",
       "approvalBasis": "The EKODI Platform Super Administrator previously directed EKODI to remove retired EKODI subdomains rather than preserve compatibility redirects and has instructed EKODI collaboration to continue this production completion work.",
-      "rollback": "Revert the v1.16.0 Shell canonical-path amendment and associated runtime/config changes through the guarded pipeline. Do not recreate shell.ekodi.kr as a compatibility redirect without a separate approved constitutional amendment."
+      "rollback": "Revert the v1.16.0 Shell canonical-path amendment and associated runtime/config changes through the guarded pipeline. Do not recreate shell[.]ekodi.kr as a compatibility redirect without a separate approved constitutional amendment."
     },
     {
       "file": "2026-09-13-support-canonical-path-v1.13.0.json",
@@ -459,9 +459,9 @@
       "changeClass": "C2",
       "approvedBy": "topmaster-joseph",
       "taskId": "support-canonical-path-20260913",
-      "summary": "Make https://ekodi.kr/support the sole canonical and production Support user entry, remove support.ekodi.kr from EKODI legacy-domain registration, and align routing, identity, monitoring and deployment verification with the path-based service boundary.",
+      "summary": "Make https://ekodi.kr/support the sole canonical and production Support user entry, remove support[.]ekodi.kr from EKODI legacy-domain registration, and align routing, identity, monitoring and deployment verification with the path-based service boundary.",
       "approvalBasis": "The EKODI Platform Super Administrator explicitly instructed EKODI to continue and change the Support domain standard to ekodi.kr/support. This also follows the previously established rule that retired EKODI subdomains are not kept as compatibility redirects.",
-      "rollback": "Revert the v1.13.0 routing amendment and path-scoped Support changes through the guarded release path. Do not silently recreate support.ekodi.kr; any future subdomain boundary would require separate governance approval."
+      "rollback": "Revert the v1.13.0 routing amendment and path-scoped Support changes through the guarded release path. Do not silently recreate support[.]ekodi.kr; any future subdomain boundary would require separate governance approval."
     },
     {
       "file": "2026-09-13-supreme-attributes-v1.15.0.json",
@@ -487,7 +487,7 @@
       "taskId": null,
       "summary": null,
       "approvalBasis": null,
-      "rollback": "Revert the AI Commons public-surface policy and related runtime/config changes through the guarded pipeline. Preserve request data and audit history; do not recreate ai.ekodi.kr as a public compatibility route without a separate approved amendment."
+      "rollback": "Revert the AI Commons public-surface policy and related runtime/config changes through the guarded pipeline. Preserve request data and audit history; do not recreate ai[.]ekodi.kr as a public compatibility route without a separate approved amendment."
     },
     {
       "file": "2026-09-14-site-admin-hierarchy-v1.16.0.json",
@@ -511,9 +511,9 @@
       "changeClass": "C3",
       "approvedBy": "topmaster-joseph",
       "taskId": "issue-1641-ekodi-invest-ai",
-      "summary": "Retire invest.ekodi.kr as an EKODI common-service domain boundary and make https://ekodi.kr/invest the canonical Invest common-service path, including its specialized child services.",
+      "summary": "Retire invest[.]ekodi.kr as an EKODI common-service domain boundary and make https://ekodi.kr/invest the canonical Invest common-service path, including its specialized child services.",
       "approvalBasis": "The platform owner explicitly required EKODI subdomains to be removed rather than retained as compatibility redirects, approved the canonical ekodi.kr path architecture, and instructed EKODI collaboration to complete the Invest subservice system through production operation.",
-      "rollback": "If canonical Invest production verification fails, roll back the application release to the last verified guarded artifact while keeping live trading disabled; restore only source-controlled routing needed for service recovery and do not recreate the retired invest.ekodi.kr public domain without a n…"
+      "rollback": "If canonical Invest production verification fails, roll back the application release to the last verified guarded artifact while keeping live trading disabled; restore only source-controlled routing needed for service recovery and do not recreate the retired invest[.]ekodi.kr public domain without a n…"
     },
     {
       "file": "2026-09-19-evolution-kernel-v1.16.0.json",

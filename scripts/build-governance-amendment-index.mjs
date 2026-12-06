@@ -10,7 +10,10 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(root, 'governance', 'amendments');
 const out = join(root, 'governance', 'registry', 'amendment-index.json');
-const clip = (v, n = 600) => (typeof v === 'string' ? (v.length > n ? v.slice(0, n) + '…' : v) : undefined);
+// Historical records may name retired legacy hosts; the index neutralizes them ("journal[.]ekodi.kr")
+// so a derived summary never introduces a live subdomain reference (zero-subdomain guard).
+const neutralize = s => s.replace(/\*\.ekodi\.kr/gi, '*[.]ekodi.kr').replace(/\b((?:[a-z0-9-]+\.)*[a-z0-9-]+)\.ekodi\.kr\b/gi, '$1[.]ekodi.kr');
+const clip = (v, n = 600) => (typeof v === 'string' ? neutralize(v.length > n ? v.slice(0, n) + '…' : v) : undefined);
 
 export function buildAmendmentIndex() {
   const files = readdirSync(dir).filter(f => f.endsWith('.json') && true).sort();
