@@ -282,3 +282,23 @@ body.church-doc-resizing-row,body.church-doc-resizing-row *{cursor:row-resize!im
 .church-doc-bundle-slot span{flex:1 1 220px;color:#475467;font-size:13px}
 .church-doc-bundle-slot label.button{cursor:pointer}
 .church-doc-panel-head [data-doc-bundle-print]{margin-left:auto}
+/* 교적부(Member Registry) */
+html[data-ekodi-church-unified-admin] #registryForm fieldset{border:1px solid #d0d5dd;border-radius:8px;padding:10px 12px;margin:0 0 12px;min-width:0}
+html[data-ekodi-church-unified-admin] #registryForm legend{font-weight:700;padding:0 6px}
+html[data-ekodi-church-unified-admin] #registryForm label.wide{display:grid;gap:4px;margin-bottom:10px}
+html[data-ekodi-church-unified-admin] #registryForm textarea{width:100%;box-sizing:border-box}
+html[data-ekodi-church-unified-admin] .registry-card{margin-top:18px;padding:14px;border:1px solid #d0d5dd;border-radius:10px;background:#fff}
+html[data-ekodi-church-unified-admin] .registry-card th[scope=row]{width:28%;text-align:left;white-space:nowrap}
+html[data-ekodi-church-unified-admin] .linklike{background:none;border:0;padding:0;color:#175cd3;text-decoration:underline;cursor:pointer;font:inherit}
+html[data-ekodi-church-unified-admin] .registry-card-head{justify-content:space-between;align-items:center}
+.registry-print-sheet{display:none}
+@media print{
+  html.registry-printing body>*:not(.registry-print-sheet){display:none!important}
+  html.registry-printing .registry-print-sheet{display:block;font-family:'Noto Sans KR',sans-serif;color:#111}
+  .registry-print-sheet h1{font-size:20px;margin:0 0 4px}
+  .registry-print-sheet h2{font-size:15px;margin:14px 0 6px}
+  .registry-print-sheet p{margin:0 0 12px;font-size:12px;color:#555}
+  .registry-print-sheet table{width:100%;border-collapse:collapse;margin-bottom:10px}
+  .registry-print-sheet th,.registry-print-sheet td{border:1px solid #999;padding:5px 8px;font-size:12.5px;text-align:left;vertical-align:top}
+  .registry-print-sheet th{background:#f2f2f2;width:22%}
+}
