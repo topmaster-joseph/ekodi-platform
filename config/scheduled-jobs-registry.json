@@ -763,6 +763,17 @@
       "purpose": "에코디 동행 일일 운영(구독·요금 정리)",
       "reason": "확인필요",
       "decided": "확인필요"
+    },
+    {
+      "id": "gha:ekodi-site-ai-self-inspection.yml:47 20 * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/ekodi-site-ai-self-inspection.yml",
+      "name": "EKODI Site AI Self Inspection",
+      "cron": "47 20 * * *",
+      "timezone": "UTC",
+      "purpose": "에코디교회 사이트AI가 관리자 화면을 스스로 점검하고 문제를 수리작업으로 등록·해결 시 종료",
+      "reason": "목사님 지시(2026-12-06): 소소한 화면 문제는 사이트AI가 자율로 처리. 새벽(05:47 KST)은 사용자·배포가 적고 정각 혼잡을 피한 시각",
+      "decided": "2026-12-06"
     }
   ]
 }
