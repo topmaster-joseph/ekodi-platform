@@ -37,11 +37,13 @@ test('DB errors do not leak diagnostic secrets',async()=>{
  assert.equal(p.ledgerAvailable,false);assert.ok(!JSON.stringify(p).includes('credential'));
 });
 test('bounded query is strictly read-only',async()=>{
- let sql='';
- const env={DB:{prepare(s){sql=s;return {all:async()=>({results:[valid]})}}}};
+ const seen=[];
+ const env={DB:{prepare(s){seen.push(s);return {all:async()=>({results:[valid]})}}}};
  const p=await readSiteAiFleet(env,registry);
- assert.match(sql,/SELECT site_id/);assert.doesNotMatch(sql,/(INSERT|UPDATE|DELETE)/i);
- assert.match(sql,/LIMIT 100/);assert.equal(p.entries[0].lastImprovement.pr,9333);
+ const sql=seen.find(s=>/SELECT site_id/.test(s));
+ assert.ok(sql);assert.match(sql,/LIMIT 100/);
+ // 실검증 조회까지 포함해 모든 쿼리는 읽기 전용이다.
+ for(const q of seen)assert.doesNotMatch(q,/(INSERT|UPDATE|DELETE|CREATE|DROP)/i);assert.equal(p.entries[0].lastImprovement.pr,9333);
 });
 test('invalid evidence date, task id and commit are discarded',()=>{
  const p=projectSiteAiFleet(registry,[{...valid,run_day:'invalid'}, {...valid,task_id:'../../admin',merge_sha:'invalid',run_day:'2026-11-12'}],{ledgerAvailable:true});

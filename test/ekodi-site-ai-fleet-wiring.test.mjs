@@ -21,7 +21,10 @@ test('Agents UI includes safe site fleet and user-visible unavailable states',as
  assert.match(js,/refreshSiteAiFleet\(\)/);
  assert.match(js,/if\(view==='agents'\)void refreshSiteAiFleet\(\)/);
  assert.match(js,/integration!=='observation_only'/);
- assert.match(js,/AI 가동 미검증/);
+ // 2026-12-06: 일괄 '미검증' 대신 서버 실검증 결과(statusKo·한 줄 상태)를 그대로 표시한다.
+ assert.doesNotMatch(js,/AI 가동 미검증/);
+ assert.match(js,/siteAiVerification\?\.statusKo/);
+ assert.match(js,/siteAiVerification\?\.line/);
  assert.match(js,/document\.createElement\('a'\)/);
  assert.match(js,/link\.href=path/);
 });

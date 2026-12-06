@@ -287,13 +287,51 @@
     }finally{state.busy=false;$('#sendButton').disabled=false;$('#commandInput').focus({preventScroll:true})}
   }
   function card(titleText,status,description){return '<article class="card"><div class="card-head"><strong>'+esc(titleText)+'</strong><span class="badge">'+esc(status)+'</span></div><p>'+esc(description||'')+'</p></article>'}
+  // Agents 분류 탭: 전체·중앙 AI·외부 AI·사이트 AI·데스크·작업 일지. 선택은 세션에만 기억한다.
+  const AGENT_TAB_KEY='ekodi.control.agentTab';
+  function setAgentCount(group,count){const n=document.querySelector('[data-agent-count="'+group+'"]');if(n)n.textContent=Number.isFinite(count)?String(count):''}
+  function setAgentTab(tab){
+    const valid=['all','central','external','site','desk','journal'];
+    const next=valid.includes(tab)?tab:'all';
+    $$('[data-agent-tab]').forEach(n=>{const on=n.dataset.agentTab===next;n.classList.toggle('active',on);n.setAttribute('aria-selected',String(on))});
+    $$('[data-agent-group]').forEach(n=>{n.hidden=next!=='all'&&n.dataset.agentGroup!==next});
+    try{sessionStorage.setItem(AGENT_TAB_KEY,next)}catch{}
+  }
+  function initAgentTabs(){
+    $$('[data-agent-tab]').forEach(n=>n.addEventListener('click',()=>setAgentTab(n.dataset.agentTab)));
+    let saved='all';try{saved=sessionStorage.getItem(AGENT_TAB_KEY)||'all'}catch{}
+    setAgentTab(saved);
+  }
+  // 에이전트별 한 줄 상태: /api/control/ai/provider-status 실측값(로그인 후)으로 만든다. 확인 전이면 그렇게 표시한다.
+  const AGENT_PROVIDER={chatgpt:'openai',gemini:'gemini',claude:'anthropic',qwen:'openrouter-free'};
+  const COST_KO={'free-preferred':'무료 우선','paid-opt-in':'유료(승인 시만)','account-managed':'계정 한도 내',unknown:'비용 확인필요'};
+  function agentStatus(id){
+    const live=state.providerStatus;
+    if(id==='ekodi'){
+      if(!live)return{badge:'최종 통제',line:'오케스트레이터 · 상태 확인 전(최고관리자 로그인 후 실측)'};
+      const list=Array.isArray(live.providers)?live.providers:[];
+      const on=list.filter(p=>p.available);
+      const g=live.gateway||{};
+      return{badge:g.providerDisabled?'AI 경로 정지':'가동 중',line:'오케스트레이터 ekodi-ai · 명령원장 ekodi-v8 · 모드 '+(g.mode||'확인필요')+' · API 경로 '+on.length+'/'+list.length+' 사용 가능'+(on.length?'('+on.map(p=>p.id).join(', ')+')':'')+' · 유료 자동전환 없음'};
+    }
+    if(id==='genspark')return{badge:'새 창 연결',line:'외부 에이전트 · API 연동 없음 — 실행 대상에서 고르면 새 창에서 직접 작업(브라우저 수동)'};
+    const pid=AGENT_PROVIDER[id];
+    if(!live)return{badge:'새 창 연결',line:'새 창 수동 실행 가능 · API 경로('+pid+') 상태 확인 전'};
+    const p=(Array.isArray(live.providers)?live.providers:[]).find(x=>x.id===pid);
+    if(!p)return{badge:'새 창 연결',line:'새 창 수동 실행 가능 · API 경로('+pid+') 미등록'};
+    return{badge:p.available?'API 사용 가능':'새 창 연결',
+      line:'새 창 수동 실행 가능 · API '+pid+(p.model?'('+p.model+')':'')+' '+(p.available?'연결됨':'키 미등록·비활성')+' · '+(COST_KO[p.costClass]||p.costClass||'비용 확인필요')+(p.freeQuotaRemaining!=null?' · 무료 잔여 '+p.freeQuotaRemaining:'')+(id==='qwen'?' · OpenRouter 무료 경유(확인필요)':'')};
+  }
   function renderPanels(){
     $('#taskCards').innerHTML=state.tasks.length?state.tasks.map(t=>card(t.title,statusLabel(t.status),(t.id||'')+' · '+(t.target||'auto'))).join(''):card('아직 실행 작업이 없습니다','대기','대화에서 실행을 시작하면 Task가 표시됩니다.');
-    $('#agentCards').innerHTML=AGENTS.map(([id,name,kind])=>card(name,id==='ekodi'?'최종 통제':'연결 대상',kind+' · EKODI 라우팅/권한 정책 적용')).join('');
+    const core=AGENTS.filter(([id])=>id==='ekodi'),external=AGENTS.filter(([id])=>id!=='ekodi');
+    if($('#agentCoreCards'))$('#agentCoreCards').innerHTML=core.map(([id,name])=>{const v=agentStatus(id);return card(name,v.badge,v.line)}).join('');
+    $('#agentCards').innerHTML=external.map(([id,name])=>{const v=agentStatus(id);return card(name,v.badge,v.line)}).join('');
+    setAgentCount('central',core.length);setAgentCount('external',external.length);
     $('#workerCards').innerHTML=WORKERS.map(([id,name])=>card(name,'상태는 실행 시 확인',id+' 실행계층')).join('');
     $('#resultCards').innerHTML=state.results.length?state.results.map(r=>card(r.title,statusLabel(r.status),(r.provider||'EKODI')+(r.taskId?' · '+r.taskId:r.actionId?' · Action #'+r.actionId:'')+'\n'+r.summary)).join(''):card('아직 결과가 없습니다','대기','명령 처리 후 검증된 결과가 이곳에 누적됩니다.');
   }
-  // EKODI Site AI fleet: registered sites are not verified running agents.
+  // EKODI Site AI fleet: 운영 DB 실검증(등록·데스크 가동·관리자·AI 실행 실증·최근 활동)을 한 줄로 표시.
   // This view is read-only; no user/tenant secrets or arbitrary HTML are rendered.
   async function refreshSiteAiFleet(){
     const summary=$('#siteAiFleetSummary'),root=$('#siteAiFleetCards');
@@ -305,19 +343,23 @@
       if(data?.ok!==true||data?.contract!=='ekodi.site-ai.fleet-readonly.v1'
         ||data?.integration!=='observation_only'||!Array.isArray(data.entries))
         throw new Error('사이트 AI 관측 계약 불일치');
-      summary.textContent='사이트 '+data.siteCount+'곳 · 독립 AI 등록·가동 실증 미확인 · 개선 이력 '
-        +(data.ledgerAvailable?'조회 가능':'연결 미확인')+' · 관측 전용';
+      setAgentCount('site',Number(data.siteCount)||data.entries.length);
+      const tally=data.verification?.tally||{};
+      summary.textContent=data.verification
+        ?('사이트 '+data.siteCount+'곳 실검증 · 가동 중 '+(tally.active||0)+' · 준비 완료 '+(tally.ready||0)+' · 관리자 미지정 '+(tally.no_admin||0)
+          +' · 일시정지 '+((tally.paused||0)+(tally.disabled||0))+' · 미등록 '+(tally.not_registered||0)+' · 확인 실패 '+(tally.check_failed||0)
+          +' · '+new Date(data.verification.checkedAt).toLocaleString('ko-KR'))
+        :('사이트 '+data.siteCount+'곳 · 실검증 정보를 받지 못했습니다(확인필요)');
       for(const item of data.entries.slice(0,100)){
         const article=document.createElement('article'); article.className='card';
         const head=document.createElement('div');head.className='card-head';
         const title=document.createElement('strong');title.textContent=String(item.name||item.siteId||'사이트');
-        const badge=document.createElement('span');badge.className='badge';badge.textContent='AI 가동 미검증';
+        const badge=document.createElement('span');badge.className='badge';badge.textContent=String(item.siteAiVerification?.statusKo||'확인필요');
         head.append(title,badge);article.append(head);
         const desc=document.createElement('p');
         const run=item.lastImprovement;
-        desc.textContent=run?
-          '최근 개선 작업 '+String(run.runDay||'')+' · '+String(run.state||'unknown')+' · 운영 결과 별도 검증 필요':
-          '최근 개선 작업 기록 '+(data.ledgerAvailable?'없음':'확인 불가');
+        desc.textContent=String(item.siteAiVerification?.line||'검증 정보 없음(확인필요)')
+          +(run?' · 자동개선 '+String(run.runDay||'')+' '+String(run.state||'unknown'):'');
         article.append(desc);
         const path=String(item.detailPath||'');
         if(/^\/[a-z0-9-]+\/admin\/services$/i.test(path)){
@@ -346,6 +388,7 @@
     if(!journal){summary.textContent='작업 일지를 확인할 수 없습니다.';return}
     const inProgress=Array.isArray(journal.inProgress)?journal.inProgress:[];
     const list=Array.isArray(journal.activity)?journal.activity:[];
+    setAgentCount('journal',inProgress.length);
     summary.textContent='진행 중 '+inProgress.length+'건 · 최근 기록 '+list.length+'건 (최근 30일 요청 '+((journal.changeRequests||[]).length)+'건)';
     for(const item of inProgress.slice(0,40)){
       const article=document.createElement('article');article.className='card';
@@ -400,6 +443,7 @@
         });
         article.append(toggle);root.append(article);
       }
+      setAgentCount('desk',data.sites.length);
       renderSiteAiJournal(data.journal);
       for(const item of (data.escalations||[]).slice(0,20)){
         const article=document.createElement('article');article.className='card';
@@ -581,6 +625,7 @@
     $$('[data-refresh]').forEach(b=>b.onclick=()=>{refreshOrchestratorTasks().catch(()=>toast('오케스트레이터 상태 갱신 실패'))});
     $('#siteAiFleetRefresh').addEventListener('click',()=>void refreshSiteAiFleet());
     $('#siteAiDeskRefresh')?.addEventListener('click',()=>void refreshSiteAiDesk());
+    initAgentTabs();
     $('#githubOperationsRefresh').addEventListener('click',()=>void refreshGitHubOperations());
     $('#githubProbeRun').addEventListener('click',async()=>{
       const button=$('#githubProbeRun');
@@ -651,6 +696,7 @@
         }
         const live=await api('/api/control/ai/provider-status');
         if(live?.ok!==true)throw new Error('provider_status_unavailable');
+        state.providerStatus={providers:live.providers||[],gateway:live.gateway||{}};renderPanels();
         runtime.textContent='EKODI API 연결됨 · 실행 검증 별도';
         runtime.classList.add('ok');
       }catch(error){
