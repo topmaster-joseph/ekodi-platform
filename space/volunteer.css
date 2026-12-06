@@ -209,3 +209,10 @@
 .volunteer-coal-link-status{justify-self:start;padding:3px 10px;border-radius:999px;background:#e7f1e9;color:#1d5b34;font-size:.82rem;font-weight:700}
 .volunteer-coal-link-body .cta{justify-self:start;margin-top:4px}
 @media(max-width:700px){.volunteer-real-hero img{aspect-ratio:4/3}.volunteer-real-hero-text{padding:16px}.volunteer-coal-link{grid-template-columns:1fr}.volunteer-coal-link img{min-height:0;aspect-ratio:16/9;height:auto}}
+
+/* 푸터: 브랜드·문구·링크·저작권·방문통계를 가운데 정렬하고 통계는 구분선으로 분리 (2026-12-06) */
+.site-bottom{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px;line-height:1.6}
+.site-bottom>strong{font-size:15px}
+.site-bottom>a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.site-bottom>small{display:block;font-size:12px}
+.site-bottom [data-ekodi-footer-traffic]{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 16px;width:min(100%,560px);margin-top:10px;padding-top:12px;border-top:1px dashed var(--line)}
