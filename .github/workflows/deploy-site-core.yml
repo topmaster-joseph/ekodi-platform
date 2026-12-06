@@ -1014,6 +1014,39 @@ jobs:
       - name: Verify AI agency legacy admin alias regression offline
         run: node --test test/ekodibiz-ai-agency-canonical-route.test.mjs test/ekodibiz-ai-agency-legacy-live.test.mjs
 
+      - name: Install EKODI Trend data-source credentials when supplied
+        # 2026-12-07 owner approval: connect every possible trend data API. Keys live only in
+        # repository secrets and the Worker; absent keys keep the source labelled 미연동.
+        env:
+          NAVER_DATALAB_CLIENT_ID: ${{ secrets.NAVER_DATALAB_CLIENT_ID }}
+          NAVER_DATALAB_CLIENT_SECRET: ${{ secrets.NAVER_DATALAB_CLIENT_SECRET }}
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+          GITHUB_TRENDS_TOKEN: ${{ secrets.GITHUB_TRENDS_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Install once: re-putting on every scheduled deploy would cut an extra Worker version each time.
+          # To rotate a key, set repository variable TREND_SECRET_ROTATION=1 for one deploy, then delete it.
+          existing=$(npx --yes wrangler@4.119.0 secret list --config wrangler.site.toml 2>/dev/null || echo '[]')
+          stamp="${{ vars.TREND_SECRET_ROTATION || '' }}"
+          put_secret() {
+            local key="$1" value="$2"
+            if [ -z "$value" ]; then echo "$key not supplied; source stays 미연동." >> "$GITHUB_STEP_SUMMARY"; return 0; fi
+            if [ -z "$stamp" ] && printf '%s' "$existing" | grep -Fq "\"$key\""; then echo "$key already installed." >> "$GITHUB_STEP_SUMMARY"; return 0; fi
+            if printf '%s' "$value" | npx --yes wrangler@4.119.0 secret put "$key" --config wrangler.site.toml >/dev/null 2>/tmp/trend-secret.err; then
+              echo "$key installed." >> "$GITHUB_STEP_SUMMARY"
+            else
+              sed -E 's/[A-Za-z0-9_-]{20,}/[redacted]/g' /tmp/trend-secret.err >&2 || true
+              printf '%s' "$value" | npx --yes wrangler@4.119.0 versions secret put "$key" --config wrangler.site.toml --message "EKODI Trend: stage $key" >/dev/null
+              echo "$key staged on a new version; promoted by the guarded release." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+          put_secret NAVER_DATALAB_CLIENT_ID "${NAVER_DATALAB_CLIENT_ID:-}"
+          put_secret NAVER_DATALAB_CLIENT_SECRET "${NAVER_DATALAB_CLIENT_SECRET:-}"
+          put_secret OPENALEX_API_KEY "${OPENALEX_API_KEY:-}"
+          put_secret GITHUB_TRENDS_TOKEN "${GITHUB_TRENDS_TOKEN:-}"
+          rm -f /tmp/trend-secret.err
+
       - name: Candidate at 0%, verify routes, promote and auto-rollback on failure
         id: promote
         env:

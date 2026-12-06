@@ -5,7 +5,10 @@ export const MAX_QUERY_LENGTH=60;
 export const PROVIDERS=Object.freeze({
   wikipedia:{id:'wikipedia',sourceId:'wikipedia-pageviews',costPerCall:0,ttl:12*3600,windowMs:60000,maxCallsPerWindow:600,dailyMax:null},
   gdelt:{id:'gdelt',sourceId:'gdelt-doc',costPerCall:0,ttl:6*3600,windowMs:5000,maxCallsPerWindow:1,dailyMax:null},
-  openalex:{id:'openalex',sourceId:'openalex',costPerCall:0.001,ttl:24*3600,windowMs:60000,maxCallsPerWindow:10,dailyMax:40}
+  openalex:{id:'openalex',sourceId:'openalex',costPerCall:0.001,ttl:24*3600,windowMs:60000,maxCallsPerWindow:10,dailyMax:40},
+naver:{id:'naver',sourceId:'naver-datalab',costPerCall:0,ttl:12*3600,windowMs:1000,maxCallsPerWindow:5,dailyMax:300},
+  arxiv:{id:'arxiv',sourceId:'arxiv',costPerCall:0,ttl:24*3600,windowMs:6000,maxCallsPerWindow:2,dailyMax:null},
+  github:{id:'github',sourceId:'github',costPerCall:0,ttl:24*3600,windowMs:60000,maxCallsPerWindow:8,dailyMax:null}
 });
 
 export function cleanQuery(raw){
@@ -65,3 +68,50 @@ export function normalizeOpenalex(json){
   const out={};for(const g of json.group_by){const y=Number(g.key);if(Number.isInteger(y))out[y]=Number(g.count)||0}
   return {years:out,costUsd:Number(json?.meta?.cost_usd)||null};
 }
+
+// ---- 2026-12-07: keyed and additional keyless providers ----
+const isoDay=d=>d.toISOString().slice(0,10);
+export function naverCredentials(env={}){
+  const id=env.NAVER_DATALAB_CLIENT_ID||env.NAVER_CLIENT_ID,secret=env.NAVER_DATALAB_CLIENT_SECRET||env.NAVER_CLIENT_SECRET;
+  return id&&secret?{id:String(id),secret:String(secret)}:null;
+}
+function naverWindow(now,days){const end=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-1));return {start:new Date(end.getTime()-(days-1)*86400000),end}}
+// Naver DataLab search trend: POST JSON, relative ratio (max=100 inside the request).
+export function naverSearchRequest(keyword,{now=new Date(),days=420}={}){
+  const {start,end}=naverWindow(now,days),k=String(keyword).slice(0,60);
+  return {url:'https://openapi.naver.com/v1/datalab/search',method:'POST',start:isoDay(start),end:isoDay(end),
+    body:JSON.stringify({startDate:isoDay(start),endDate:isoDay(end),timeUnit:'date',keywordGroups:[{groupName:k,keywords:[k]}]}),
+    sourceUrl:'https://datalab.naver.com/keyword/trendSearch.naver'};
+}
+function fillDaily(map,startIso,endIso){const out=[];for(let d=new Date(startIso+'T00:00:00Z');d<=new Date(endIso+'T00:00:00Z');d=new Date(d.getTime()+86400000)){const k=isoDay(d);out.push({date:k,value:map.get(k)??0})}return out}
+export function normalizeNaverSearch(json,req){
+  const data=json?.results?.[0]?.data;if(!Array.isArray(data))throw new Error('naver_unexpected_shape');
+  return fillDaily(new Map(data.map(p=>[String(p.period).slice(0,10),Number(p.ratio)||0])),req.start,req.end);
+}
+// Naver Shopping Insight top-level categories (max 3 per request; ratios compare only within a request,
+// so the UI shows each category's own 28-day change, never cross-request levels).
+export const SHOPPING_CATEGORIES=Object.freeze([['50000000','패션의류'],['50000001','패션잡화'],['50000002','화장품/미용'],['50000003','디지털/가전'],['50000004','가구/인테리어'],['50000005','출산/육아'],['50000006','식품'],['50000007','스포츠/레저'],['50000008','생활/건강'],['50000009','여가/생활편의']].map(([code,name])=>Object.freeze({code,name})));
+export function naverShoppingRequest(cats,{now=new Date(),days=120}={}){
+  const {start,end}=naverWindow(now,days);
+  return {url:'https://openapi.naver.com/v1/datalab/shopping/categories',method:'POST',start:isoDay(start),end:isoDay(end),
+    body:JSON.stringify({startDate:isoDay(start),endDate:isoDay(end),timeUnit:'date',category:cats.slice(0,3).map(c=>({name:c.name,param:[c.code]}))}),
+    sourceUrl:'https://datalab.naver.com/shoppingInsight/sCategory.naver'};
+}
+export function normalizeNaverShopping(json,req){
+  if(!Array.isArray(json?.results))throw new Error('naver_unexpected_shape');
+  return json.results.map(r=>({name:String(r.title),series:fillDaily(new Map((r.data||[]).map(p=>[String(p.period).slice(0,10),Number(p.ratio)||0])),req.start,req.end)}));
+}
+// arXiv: one call per calendar year; totals come from opensearch:totalResults.
+export function arxivYearRequest(phrase,year){
+  const q=`all:"${String(phrase).replace(/"/g,'')}" AND submittedDate:[${year}01010000 TO ${year}12312359]`;
+  return {url:`https://export.arxiv.org/api/query?${new URLSearchParams({search_query:q,start:'0',max_results:'0'})}`,year,accept:'application/atom+xml',
+    sourceUrl:`https://arxiv.org/search/?${new URLSearchParams({query:phrase,searchtype:'all'})}`};
+}
+export function parseArxivTotal(xml){const m=String(xml).match(/<opensearch:totalResults[^>]*>(\d+)<\/opensearch:totalResults>/);if(!m)throw new Error('arxiv_unexpected_shape');return Number(m[1])}
+// GitHub repository search: repositories created in a calendar year mentioning the phrase.
+export function githubYearRequest(phrase,year){
+  const q=`"${String(phrase).replace(/"/g,'')}" created:${year}-01-01..${year}-12-31`;
+  return {url:`https://api.github.com/search/repositories?${new URLSearchParams({q,per_page:'1'})}`,year,
+    sourceUrl:`https://github.com/search?${new URLSearchParams({q,type:'repositories'})}`};
+}
+export function normalizeGithubTotal(json){if(!Number.isFinite(json?.total_count))throw new Error('github_unexpected_shape');return {total:json.total_count,incomplete:!!json.incomplete_results}}
