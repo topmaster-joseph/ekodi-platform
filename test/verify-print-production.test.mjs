@@ -14,7 +14,7 @@ function fixture(path,{legacy=false,brokenCsp='',brokenAsset=false,oldCards=fals
   const document=legacy?html.replace('<script defer src="/print/orders.js"></script>','').replace('<script defer src="/print/preflight.js"></script>',''):html;
   if(brokenAsset&&path==='/print/orders.js')return new Response('Missing',{status:404});
   const cardDocument=document+'<section data-integrated-card-studio><div id="frontPreview"></div><div id="backPreview"></div><button id="request"></button><script src="/print/cards/cards.js"></script><script src="/o2o-qr-vendor.js"></script></section>';
-  const content=path==='/print/studio.js'?js:path==='/print/studio.css'?css:path==='/print/orders.js'?orders:path==='/print/preflight.js'?preflight:path==='/print/cards/'?(oldCards?document.replace('href="/print/cards/"','href="/ekodibiz/cards/"'):cardDocument):document;
+  const content=path==='/print/studio.js'?js:path==='/print/studio.css'?css:path==='/print/orders.js'?orders:path==='/print/preflight.js'?preflight:path==='/print/cards/'?(oldCards?document+'<a href="/ekodibiz/cards/">기존 명함 편집기</a>':cardDocument):document;
   const type=path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html';
   return new Response(content,{status:200,headers:{'content-type':type,...(type==='text/html'?{'content-security-policy':brokenCsp||goodCsp,'cache-control':'no-store'}:{})}});
 }
