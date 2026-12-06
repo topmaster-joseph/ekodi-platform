@@ -221,7 +221,13 @@ async function download(){if($('download').disabled)return;const button=$('downl
   link.href=objectUrl;link.download='EKODI-'+active+'-'+vendor().id+'-'+(bleedMm()===1?'92x52':'94x54')+'mm-'+$('quantity').value+'ea-double-sided.pdf';document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(objectUrl),15000);setStatus('PDF 다운로드를 요청했습니다. 실제 파일을 열어 양면·글자·QR을 검토한 뒤 인쇄업체에 업로드하세요.');
 }catch(e){setStatus('인쇄 파일 생성 실패: '+e.message,true);}finally{updateActions();}}
-function request(){if($('request').disabled)return;const c=STORE[active],subject='[에코디 명함 인쇄 요청] '+c.title,body=[
+function request(){if($('request').disabled)return;
+if(document.querySelector('[data-integrated-card-studio]')){
+  if(typeof window.EKODIPrintOrders?.open!=='function'){setStatus('통합 견적 화면을 불러오지 못했습니다. 새로고침해 주세요.',true);return;}
+  window.EKODIPrintOrders.open({kind:'cards',format:'명함 양면 90×50 mm',quantity:Number($('quantity').value),design:{finish:$('finish').value}});
+  setStatus('통합 견적 화면을 열었습니다. 검토한 양면 PDF를 첨부한 뒤 명시적으로 접수해 주세요.');return;
+}
+const c=STORE[active],subject='[에코디 명함 인쇄 요청] '+c.title,body=[
 '인쇄 요청 초안 (메일 발송 전에는 접수되지 않습니다.)','명함: '+c.title,'수량: '+$('quantity').value+'매','명의: '+(isStore()?c.name:(c.role+' '+c.name)),'양면: '+(isStore()?'매장 / 에코디선교회':'청계면상인회 / '+c.backTitle),
 '인쇄 업체: '+vendor().name+' · '+vendor().product,'사이즈: 90×50mm 완성 / '+(bleedMm()===1?'92×52':'94×54')+'mm 작업','후가공: '+$('finish').value,'QR 목적지: '+c.url+(backQrUrl()?' · 뒷면 '+backQrUrl():''),'',
 '※ 다운로드한 인쇄용 PDF 파일을 메일에 직접 첨부하고 검토 후 발송해 주세요.','※ 견적·배송·결제는 별도 확정입니다.'].join('\n');
@@ -229,8 +235,8 @@ const href='mailto:ekodibiz@gmail.com?subject='+encodeURIComponent(subject)+'&bo
 setStatus('메일 작성 창을 열었습니다. PDF를 첨부하고 발송해야 인쇄 요청이 전달됩니다.');window.location.href=href;}
 document.querySelectorAll('[data-card]').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.card;head();fields();$('approve').checked=false;updateActions();render();}));
 $('approve').addEventListener('change',updateActions);
-$('printVendor').addEventListener('change',()=>{vendorId=$('printVendor').value;fillQty();updateActions();});
-['quantity','finish','bleed'].forEach(id=>$(id).addEventListener('change',updateActions));
+$('printVendor').addEventListener('change',()=>{vendorId=$('printVendor').value;fillQty();$('approve').checked=false;updateActions();});
+['quantity','finish','bleed'].forEach(id=>$(id).addEventListener('change',()=>{$('approve').checked=false;updateActions();}));
 $('guides').addEventListener('change',()=>{$('frontPreview').innerHTML=makeArt('front',true);$('backPreview').innerHTML=makeArt('back',true);});
 $('download').addEventListener('click',download);$('request').addEventListener('click',request);
 $('vendor').addEventListener('click',e=>{if($('vendor').getAttribute('aria-disabled')==='true'){e.preventDefault();setStatus('먼저 양면과 QR 정보를 검토·승인해 주세요.',true);}});
