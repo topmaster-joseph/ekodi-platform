@@ -569,6 +569,7 @@ const platformAdminContextsSchemaTouched=changedFiles.some(file=>
 );
 const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261206090000_church_member_registry.sql'||
+  file==='supabase/migrations/20261207010000_church_site_ai_auditor_role.sql'||
   file==='scripts/deploy-church-member-registry-schema.sh'||
   file==='scripts/sql/church-member-registry-postflight.sql'||
   file==='.github/workflows/deploy-church-member-registry-schema.yml'
