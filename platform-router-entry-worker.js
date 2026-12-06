@@ -817,6 +817,19 @@ async function routePlatform(request,env,ctx){
       if(['GET','HEAD'].includes(request.method)&&url.pathname===EKODI_DYNAMIC_LLMS_PATH)return ekodiDynamicLlmsResponse(env,{head:request.method==='HEAD'});
       if(['GET','HEAD'].includes(request.method)){const projectedContent=await publicDiscoveryContentResponse(request,env);if(projectedContent)return projectedContent;}
       if(['GET','HEAD'].includes(request.method)&&STORE_GATEWAY_PATHS.has(url.pathname))return storeGatewayPage(request);
+      if(['GET','HEAD'].includes(request.method)&&['/cmpmyi/flyer','/cmpmyi/flyer/','/cmpmyi/flyer/print.js'].includes(url.pathname)){
+        if(!env?.ASSETS?.fetch)return new Response('Print assets unavailable',{status:503,headers:{'cache-control':'no-store'}});
+        const target=new URL(request.url);
+        target.pathname=url.pathname.endsWith('/print.js')?'/cmpmyi/flyer/print.js':'/cmpmyi/flyer/';
+        const upstream=await env.ASSETS.fetch(new Request(target,request));
+        if(!upstream.ok)return new Response('Print assets unavailable',{status:503,headers:{'cache-control':'no-store'}});
+        const out=new Response(request.method==='HEAD'?null:upstream.body,upstream);
+        out.headers.set('cache-control','no-store');
+        out.headers.set('x-robots-tag','noindex, noarchive');
+        out.headers.set('x-ekodi-route','cmpmyi-joint-flyer');
+        out.headers.set('content-security-policy',"default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        return out;
+      }
       {const marketingProjection=marketingProjectionForPath(url.pathname);if(marketingProjection){const projected=await proxyCanonicalMarketing(request);if(projected)return isProjectionHome(url.pathname,marketingProjection)?injectEkodiProgressiveHome(projected):projected;}}
       if(['GET','HEAD'].includes(request.method)&&EKODIBIZ_PUBLIC_ROUTE.test(url.pathname))return routeEkodiBizPublic(request,env);
       if(url.pathname.startsWith(EKODIBIZ_API_PREFIX))return routeEkodiBizApi(request,env);
