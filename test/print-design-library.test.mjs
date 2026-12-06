@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const js=read('print-studio/design-library.js'),html=read('print-studio/index.html');
+const sql=read('supabase/migrations/20261207011000_print_design_library.sql');
+test('pre-order catalog requires platform identity, owner-only metadata and private immutable artwork',()=>{
+  new vm.Script(js);
+  assert.match(html,/id="printDesignLibrary" hidden/);
+  for(const id of new Set([...js.matchAll(/\$\('([^']+)'\)/g)].map(m=>m[1])))assert.ok(html.includes('id="'+id+'"'),id);
+  assert.match(js,/rpc\/is_platform_admin/);
+  assert.match(js,/row.owner_id!==a.id/);
+  assert.match(sql,/ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql,/REVOKE ALL ON public.print_design_library FROM PUBLIC,anon,authenticated/);
+  assert.match(sql,/GRANT SELECT,INSERT ON public.print_design_library TO authenticated/);
+  assert.match(sql,/owner_id=\(select auth.uid\(\)\) AND \(select public.is_platform_admin\(\)\)/);
+  assert.match(sql,/'ekodi-print-designs','ekodi-print-designs',false,20971520/);
+  assert.doesNotMatch(sql,/GRANT (?:ALL|UPDATE|DELETE) ON public.print_design_library TO authenticated/);
+  assert.match(sql,/UNIQUE\(owner_id,product_key,title,format_label,sha256\)/);
+});
+test('original bytes are checked, repeat upload is not overwrite, registration does not submit order',()=>{
+  assert.match(js,/crypto.subtle.digest\('SHA-256'/);
+  assert.match(js,/b.size!==row.byte_size\|\|await sha\(b\)!==row.sha256/);
+  assert.match(js,/'x-upsert':'false'/);
+  assert.match(js,/res.status===409/);
+  assert.match(js,/await download\(row,a\)/);
+  assert.doesNotMatch(js,/\/rest\/v1\/print_requests|\/rest\/v1\/print_quotes|\/payments\/charge/);
+  assert.match(js,/EKODIPrintOrders.open/);
+  assert.match(js,/new DataTransfer/);
+  assert.match(js,/Math.ceil\(n\/4\)/);
+  assert.match(js,/window.addEventListener\('storage'/);
+  assert.match(js,/generation===g/);
+});
+test('design schema release preserves receipt, blob and development-first verification',()=>{
+  const workflow=read('.github/workflows/deploy-print-intake-schema.yml');
+  assert.match(workflow,/PINNED_DESIGN_BLOB: 395db035697590fa20d2c120464585414e0d41b1/);
+  assert.match(workflow,/api\/orchestrator\/release-receipt/);
+  assert.match(workflow,/for project in "\$DEV_PROJECT" "\$PROD_PROJECT"/);
+  assert.match(workflow,/DESIGN_POSTFLIGHT/);
+  assert.match(read('scripts/converge-orchestrated-pr-merge.mjs'),/20261207011000_print_design_library\.sql/);
+});
