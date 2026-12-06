@@ -87,7 +87,7 @@ test('EKODI volunteer home uses a real-photo hero and links to the current briqu
  assert.doesNotMatch(html,/1d0668d9-71d5-4fd7-8cbe-02a7e0a2e8a3\.png/);
  assert.match(html,/<a class="volunteer-coal-link" href="\/volunteer\/activities\/2026-coal-delivery" data-volunteer-coal-link/);
  assert.match(html,/연탄봉사 안내/);
- assert.match(html,/현장 사진 19장/);
+ assert.match(html,/현장 사진 39장/);
  assert.doesNotMatch(html,/신청기간 연장|\?apply=volunteer#volunteer-form/);
  const hero=await visit('/volunteer/assets/main.jpg');
  assert.equal(hero.status,200);assert.equal(hero.headers.get('content-type'),'image/jpeg');
