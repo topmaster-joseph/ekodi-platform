@@ -3,26 +3,31 @@ const CENTRAL_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const CHURCH_SLUG='ekodi-church';
 const ALLOWED_ORIGINS=new Set(['https://ekodi.kr','https://www.ekodi.kr']);
 
+// SITE-AI-AUDITOR-001 (owner instruction 2026-12-07): the church site AI's system inspector
+// (`site_ai_auditor`) may READ every church admin screen, 교적·재정 included, so its
+// structure-only self inspection covers them. It is deliberately absent from WRITE_ROLES,
+// and the inspector browser blocks every mutation request as a second line of defense.
+const SITE_AI_AUDITOR='site_ai_auditor';
 const READ_ROLES={
-  church_staff:['senior_pastor','pastor','care_staff','staff','viewer'],
-  church_members:['senior_pastor','pastor','care_staff','staff','viewer'],
-  church_services:['senior_pastor','pastor','care_staff','staff','viewer'],
-  church_care_tasks:['senior_pastor','pastor','care_staff'],
-  church_events:['senior_pastor','pastor','care_staff','staff','viewer'],
-  church_attendance:['senior_pastor','pastor','care_staff','staff'],
-  church_attendance_summary:['senior_pastor','pastor','care_staff','staff'],
-  church_groups:['senior_pastor','pastor','care_staff','staff'],
-  church_group_members:['senior_pastor','pastor','care_staff','staff'],
-  church_group_attendance:['senior_pastor','pastor','care_staff','staff'],
-  church_donors:['senior_pastor','church_treasurer','church_finance'],
-  church_offerings:['senior_pastor','church_treasurer','church_finance'],
-  church_ledger_entries:['senior_pastor','church_treasurer','church_finance'],
-  church_receipt_requests:['senior_pastor','church_treasurer','church_finance'],
-  // 교적부: 재정·조회 담당은 열람 불가(개인정보 최소권한).
-  church_registry:['senior_pastor','pastor','care_staff','staff'],
-  church_registry_events:['senior_pastor','pastor','care_staff','staff'],
+  church_staff:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
+  church_members:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
+  church_services:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
+  church_care_tasks:['senior_pastor','pastor','care_staff',SITE_AI_AUDITOR],
+  church_events:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
+  church_attendance:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_attendance_summary:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_groups:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_group_members:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_group_attendance:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_donors:['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR],
+  church_offerings:['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR],
+  church_ledger_entries:['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR],
+  church_receipt_requests:['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR],
+  // 교적부: 재정·조회 담당은 열람 불가(개인정보 최소권한). 사이트AI 점검자는 읽기만.
+  church_registry:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_registry_events:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
 };
-const FINANCE_ACCESS_ROLES=new Set(['senior_pastor','church_treasurer','church_finance']);
+const FINANCE_ACCESS_ROLES=new Set(['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR]);
 // Worship-material edits are guarded by church tenant_admin RLS on
 // church_worship_materials. A church_staff role alone does not grant edits.
 // Keep this read-only capability projection exactly aligned with that policy.
