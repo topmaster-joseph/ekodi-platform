@@ -30,7 +30,7 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
     {key:'overview',label:'오늘의 교회',owner:'church',capability:'dashboard'}
   ]},
   {id:'people',scope:'dedicated',label:'교인 · 돌봄',tabs:[
-    {key:'people',label:'교인 · 가정',owner:'church',capability:'people'},
+    {key:'people',label:'교적 · 가정',owner:'church',capability:'people'},
     {key:'attendance',label:'개인별 출결',owner:'church',capability:'attendance'},
     {key:'care',label:'돌봄 · 후속',owner:'church',capability:'care'}
   ]},
