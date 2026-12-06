@@ -2,7 +2,7 @@ const cfg=window.EKODI_MANAGEMENT_CONFIG||{};
 const SESSION_KEY='ekodi-management-session';
 const SELECTION_KEY='ekodi-management-selection-v1';
 const $=id=>document.getElementById(id);
-const state={session:null,catalog:[],selection:null,spaces:[],spacesRequest:0,selectedWorkspace:null,managementView:'spaces'};
+const state={session:null,catalog:[],selection:null,spaces:[],spacesRequest:0,selectedWorkspace:null,managementView:'spaces',siteDiagnosis:null,siteDiagnosisEpoch:0};
 
 const CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token',SSO_SUPPRESS_KEY='ekodi-management-sso-suppress-v1';
 // 중앙 EKODI 로그인(같은 ekodi.kr 출처의 Supabase 세션)을 이어받아 다시 로그인하지 않는다. 이 탭에서 로그아웃한 경우에만 이어받지 않는다.
@@ -149,6 +149,7 @@ function renderIdentity(){
   }else if($('workbenchScope'))$('workbenchScope').textContent='현재 공간 미선택';
 }
 function clearSpaces(){
+  resetSiteDiagnosis();
   state.spacesRequest+=1;
   state.spaces=[];
   state.selectedWorkspace=null;
@@ -411,6 +412,163 @@ function selectedVerifiedWorkspace(){
   return state.spaces.find(space=>space.id===state.selectedWorkspace.id
     &&space.slug===state.selectedWorkspace.slug&&space.status==='active')||null;
 }
+// Site-by-site diagnosis: a bounded, evidence-based draft for ONE centrally verified
+// workspace. Absence of a source is unknown, not zero or an operational failure.
+function siteDiagnosisKey(space){
+  return space?[space.id,space.slug,space.kind,space.role].join('|'):'';
+}
+function resetSiteDiagnosis(){
+  state.siteDiagnosisEpoch+=1;
+  state.siteDiagnosis=null;
+}
+function siteDiagnosisReport(space,snapshot=null){
+  if(!space||space.status!=='active')return{areas:[],actions:[],evidenceCount:0};
+  const metrics=space.kind==='store'&&storeSummaryIsValid(snapshot,space)?snapshot.summary:null;
+  const areas=[
+    {name:'운영공간·권한',verified:true,details:'중앙 회원 소속에서 활성 상태와 현재 역할을 확인했습니다. 사이트 자체의 정상 가동을 뜻하지 않습니다.'},
+    {name:'사이트 접근·안정성',verified:false,details:'현재 사이트의 응답시간·오류율·배포 건강 기록이 이 화면에 연결되지 않았습니다.'},
+    {name:'검색·홍보',verified:false,details:'공식 검색엔진 노출·유입 및 홍보 게시 승인·성과 자료가 연결되지 않았습니다.'},
+    {name:'고객 경험·전환',verified:false,details:'방문·문의·예약·전환 측정 자료가 연결되지 않았습니다.'},
+    {name:'운영·성과 원본',verified:Boolean(metrics),details:metrics
+      ?'공식 매장 운영자료: 메뉴 '+metrics.canonicalMenuCount+'개, 채널 등록 '+metrics.platformListingCount+'개, 연결 채널 '+metrics.connectedChannelCount+'개, 주문 설정 '+(metrics.orderEnabled?'활성':'비활성')+'. 전체 주문액·매출 또는 손익을 뜻하지 않습니다.'
+      :'사이트 유형별 운영·주문·매출 원본이 이 진단에 연결되지 않았습니다.'}
+  ];
+  const actions=[];
+  if(metrics){
+    for(const note of buildStoreReadinessChecks(metrics)){
+      if(/확인됐습니다/.test(note))continue;
+      actions.push({priority:'P1',title:'공식 매장 운영자료 점검',reason:note,source:'중앙 권한으로 조회한 매장 운영 스냅샷'});
+    }
+  }
+  actions.push(
+    {priority:'P2',title:'사이트 가동·접속 근거 연결',reason:'공식 사이트 상태점검에서 URL별 실제 응답과 오류 이력을 확인한 뒤 개선 여부를 결정합니다.',source:'사이트 상태점검 자료 미연결'},
+    {priority:'P2',title:'검색·홍보 실측 자료 연결',reason:'사이트별 검색 콘솔·홍보 승인 기록과 공개 페이지를 확인하고 실측 전후를 비교합니다.',source:'검색·홍보 자료 미연결'},
+    {priority:'P2',title:'방문·문의·전환 측정 설계',reason:'동의·권한 범위 내에서 사이트별 사용자 여정을 연결하고 전환 실측 후 개선합니다.',source:'고객 경험 자료 미연결'}
+  );
+  if(!metrics)actions.push({priority:'P2',title:'해당 사이트의 경영자료 원본 연결',reason:'운영·성과 출처 및 접근권한을 먼저 확인합니다. 미연결을 매출 0원이나 장애로 분류하지 않습니다.',source:'운영·성과 자료 미연결'});
+  return{areas,actions,evidenceCount:areas.filter(area=>area.verified).length,metrics};
+}
+function renderSiteDiagnosis(){
+  const selector=$('siteDiagnosisWorkspace'),status=$('siteDiagnosisStatus');
+  const evidence=$('siteDiagnosisEvidence'),actions=$('siteDiagnosisActions');
+  if(!selector||!status||!evidence||!actions)return;
+  selector.replaceChildren();
+  const prompt=document.createElement('option');prompt.value='';prompt.textContent='진단할 운영 공간 선택';selector.append(prompt);
+  const space=selectedVerifiedWorkspace();
+  for(const [index,item] of state.spaces.entries()){
+    if(item.status!=='active'||!validSpaceUrl(item.slug))continue;
+    const option=document.createElement('option');option.value=String(index);
+    option.textContent=item.name+' · '+item.kind;
+    selector.append(option);
+  }
+  const index=state.spaces.findIndex(item=>space&&item.id===space.id&&item.slug===space.slug);
+  selector.value=index>=0?String(index):'';
+  evidence.replaceChildren();actions.replaceChildren();
+  const draft=$('siteDiagnosisDraftWrap');if(draft)draft.hidden=true;
+  if($('siteDiagnosisDraft'))$('siteDiagnosisDraft').value='';
+  const run=$('siteDiagnosisRun'),plan=$('siteDiagnosisPlan');
+  if(run)run.disabled=!space||space.kind!=='store';
+  if(plan)plan.disabled=!space;
+  if(!space){
+    status.textContent='중앙에서 권한이 확인된 사이트를 선택하세요. 다른 조직은 진단하지 않습니다.';
+    return;
+  }
+  const stateResult=state.siteDiagnosis;
+  const scoped=stateResult?.key===siteDiagnosisKey(space)?stateResult:null;
+  const report=siteDiagnosisReport(space,scoped?.data||null);
+  const pending=Boolean(scoped?.pending);
+  if(run)run.disabled=run.disabled||pending;
+  status.textContent=pending?'해당 매장의 공식 운영자료 확인 중 · 이전 결과는 표시하지 않습니다.'
+    :scoped?.error?'공식 운영자료를 확인할 수 없습니다. 미연결로 유지합니다. 임의의 수치로 진단하지 않습니다.'
+    :space.name+' · 검증된 근거 '+report.evidenceCount+'/'+report.areas.length+'개 영역 (건강점수 아님)';
+  for(const area of report.areas){
+    const card=document.createElement('article');card.className='site-diagnosis-area';
+    card.dataset.evidence=area.verified?'verified':'unknown';
+    const title=document.createElement('strong');title.textContent=area.name;
+    const badge=document.createElement('small');badge.textContent=area.verified?'근거 확인':'자료 미확인';
+    const info=document.createElement('p');info.textContent=area.details;
+    card.append(title,badge,info);evidence.append(card);
+  }
+  const heading=document.createElement('h4');heading.textContent='개선 검토 우선순위 · 실행 전 승인 필요';actions.append(heading);
+  const list=document.createElement('ol');list.className='site-diagnosis-tasks';
+  for(const item of report.actions){
+    const li=document.createElement('li');const title=document.createElement('strong');
+    title.textContent=item.priority+' · '+item.title;
+    const detail=document.createElement('p');detail.textContent=item.reason;
+    const source=document.createElement('small');source.textContent='근거: '+item.source+' · 상태: 검토 전';
+    li.append(title,detail,source);list.append(li);
+  }
+  actions.append(list);
+}
+async function runSiteDiagnosis(){
+  const space=selectedVerifiedWorkspace();
+  if(!activeSession()||space?.kind!=='store'||!validSpaceUrl(space.slug))return;
+  const epoch=++state.siteDiagnosisEpoch,key=siteDiagnosisKey(space);
+  const token=state.session.accessToken,actor=state.session.user.id,serial=state.spacesRequest;
+  const isCurrent=()=>{
+    const current=selectedVerifiedWorkspace();
+    return activeSession()&&state.session?.accessToken===token&&state.session?.user?.id===actor
+      &&serial===state.spacesRequest&&epoch===state.siteDiagnosisEpoch&&siteDiagnosisKey(current)===key;
+  };
+  state.siteDiagnosis={key,pending:true,data:null};renderSiteDiagnosis();
+  try{
+    const response=await fetch('/api/store-summary?slug='+encodeURIComponent(space.slug),{
+      method:'GET',cache:'no-store',headers:{authorization:'Bearer '+token,accept:'application/json'}
+    });
+    if(!isCurrent())return;
+    if(response.status===401){clearSession();return}
+    if(!response.ok)throw new Error('site_diagnosis_read_unavailable');
+    const data=await response.json();
+    if(!isCurrent())return;
+    if(!storeSummaryIsValid(data,space))throw new Error('site_diagnosis_contract_mismatch');
+    state.siteDiagnosis={key,pending:false,data};renderSiteDiagnosis();
+  }catch(error){
+    if(!isCurrent())return;
+    state.siteDiagnosis={key,pending:false,error:'unavailable',data:null};
+    renderSiteDiagnosis();
+    console.error('management site diagnosis read-only',error);
+  }
+}
+function prepareSiteDiagnosisDraft(){
+  const space=selectedVerifiedWorkspace();
+  if(!activeSession()||!space)return;
+  const scoped=state.siteDiagnosis?.key===siteDiagnosisKey(space)?state.siteDiagnosis:null;
+  const report=siteDiagnosisReport(space,scoped?.data||null);
+  const lines=[
+    '[에코디경영] 사이트별 경영진단·개선 검토 초안',
+    '작성 시각: '+new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}),
+    '대상 사이트: '+space.name,'공간 ID: '+space.id,'공간 유형: '+space.kind,
+    '현재 회원 역할: '+space.role,'확인용 주소: '+(validSpaceUrl(space.slug)||'미확인'),
+    '검증된 근거 영역: '+report.evidenceCount+'/'+report.areas.length+' (성과·건강점수 아님)',
+    '근거: EKODI 중앙 소속 확인'+(report.metrics?' · 읽기 전용 공식 매장 운영 스냅샷':' · 추가 경영 원본 미연결'),
+    '', '[분야별 현황]'
+  ];
+  for(const area of report.areas)lines.push('- '+area.name+' ['+(area.verified?'근거 확인':'자료 미확인')+']: '+area.details);
+  lines.push('','[개선과제 초안 — 승인 전]');
+  report.actions.forEach((item,index)=>lines.push((index+1)+'. '+item.priority+' '+item.title+' / '+item.reason+' / '+item.source));
+  lines.push('','[승인 및 실증 원칙]','- 사이트 책임자·중앙 오케스트레이터가 원본과 권한을 확인하고 변경 범위를 승인할 것.',
+    '- 수정 → 회귀 테스트 → 보호 병합 → 스테이징 → 운영 배포 → 재진단으로 증거를 축적할 것.',
+    '- 본 문서는 이 브라우저에 표시한 초안이며 자동 저장·전송·게시·결제·배포되지 않음.');
+  const editor=$('siteDiagnosisDraft'),wrap=$('siteDiagnosisDraftWrap');
+  if(!editor||!wrap)return;editor.value=lines.join('\n');wrap.hidden=false;
+  const label=$('siteDiagnosisCopyStatus');
+  if(label)label.textContent='검토 초안이 생성됐습니다. 저장·전송되지 않았습니다.';
+}
+async function copySiteDiagnosisDraft(){
+  if(!activeSession()||!selectedVerifiedWorkspace())return;
+  const editor=$('siteDiagnosisDraft'),status=$('siteDiagnosisCopyStatus');
+  if(!editor||!editor.value||$('siteDiagnosisDraftWrap')?.hidden)return;
+  const content=editor.value;
+  try{
+    if(typeof navigator==='undefined'||!navigator.clipboard?.writeText)throw new Error('clipboard_not_supported');
+    await navigator.clipboard.writeText(content);
+    if(status)status.textContent='개선 검토 초안을 복사했습니다. 자동 접수되지는 않습니다.';
+  }catch{
+    if(typeof editor.select==='function')editor.select();
+    if(status)status.textContent='자동 복사를 지원하지 않는 환경입니다. 텍스트를 선택해 직접 복사해 주세요.';
+  }
+}
+
 // Growth journey is a workspace-scoped readiness guide, not an invented cross-tenant KPI report.
 function renderGrowthWorkspace(){
   const host=$('growthWorkspaceDetails'),status=$('growthWorkspaceStatus');
@@ -573,11 +731,13 @@ function renderSelectedWorkspace(){
     select.setAttribute('aria-pressed',selected?'true':'false');
   }
   renderGrowthWorkspace();
+  renderSiteDiagnosis();
 }
 function selectVerifiedWorkspace(space){
   if(!activeSession()||space.status!=='active')return;
   const allowed=state.spaces.some(item=>item.id===space.id&&item.slug===space.slug&&item.status==='active');
   if(!allowed)return;
+  if(siteDiagnosisKey(selectedVerifiedWorkspace())!==siteDiagnosisKey(space))resetSiteDiagnosis();
   state.selectedWorkspace={id:space.id,slug:space.slug};
   renderSelectedWorkspace();
 }
@@ -613,7 +773,9 @@ async function loadVerifiedSpaces(){
   const prior=selectedVerifiedWorkspace();
   const previous=prior?{id:prior.id,slug:prior.slug,kind:prior.kind,role:prior.role}:null;
   const token=state.session.accessToken,userId=state.session.user.id,serial=++state.spacesRequest;
+  resetSiteDiagnosis();
   state.spaces=[];state.selectedWorkspace=null;$('verifiedSpacesList').replaceChildren();
+  renderSiteDiagnosis();
   // Clear previously rendered tenant-scoped growth and finance immediately while
   // membership re-verification is pending, not only after the fetch resolves.
   renderGrowthWorkspace();
@@ -638,8 +800,9 @@ async function loadVerifiedSpaces(){
     $('spacesStatus').textContent=state.spaces.length?`접근 가능한 운영 공간 ${state.spaces.length}곳 · 중앙 권한 확인 완료`:'현재 계정에 연결된 운영 공간이 없습니다.';
   }catch(error){
     if(serial!==state.spacesRequest||!activeSession())return;
+    resetSiteDiagnosis();
     state.spaces=[];state.selectedWorkspace=null;$('verifiedSpacesList').replaceChildren();
-    renderGrowthWorkspace();
+    renderGrowthWorkspace();renderSiteDiagnosis();
     $('selectedWorkspaceStatus').textContent='현재 작업 공간을 선택하지 않았습니다.';
     if($('workbenchScope'))$('workbenchScope').textContent='운영 공간 권한 확인 실패';
     renderNextAction('unavailable');
@@ -668,6 +831,7 @@ function renderMemberPicker(){
   state.catalog.forEach(module=>{const label=document.createElement('label');label.className='module-choice';const input=document.createElement('input');input.type='checkbox';input.value=module.id;input.checked=selected.has(module.id);const text=document.createElement('span');const strong=document.createElement('strong');strong.textContent=module.name;const small=document.createElement('small');small.textContent=module.state==='existing'?'기존 서비스 연결':module.state==='foundation'?'기초 설계 · 준비 중':'준비 중';text.append(strong,small);label.append(input,text);host.append(label)});
   renderModuleLaunches();
   renderGrowthWorkspace();
+  renderSiteDiagnosis();
   renderNextAction();
 }
 function safeModuleUrl(module){
@@ -794,6 +958,15 @@ $('exampleSales').addEventListener('click',()=>useRequestExample('매출을 늘�
 $('exampleMenu').addEventListener('click',()=>useRequestExample('배달앱 메뉴를 한 번에 관리하고 싶어요'));
 $('exampleReview').addEventListener('click',()=>useRequestExample('리뷰 대응이 밀렸어요'));
 $('exampleOrder').addEventListener('click',()=>useRequestExample('주문을 한곳에서 보고 싶어요'));
+$('siteDiagnosisWorkspace').addEventListener('change',()=>{
+  const index=Number($('siteDiagnosisWorkspace').value);
+  if($('siteDiagnosisWorkspace').value===''||!Number.isSafeInteger(index))return;
+  const space=state.spaces[index];
+  if(space&&space.status==='active'&&validSpaceUrl(space.slug))selectVerifiedWorkspace(space);
+});
+$('siteDiagnosisRun').addEventListener('click',runSiteDiagnosis);
+$('siteDiagnosisPlan').addEventListener('click',prepareSiteDiagnosisDraft);
+$('siteDiagnosisCopy').addEventListener('click',copySiteDiagnosisDraft);
 $('refreshSpaces').addEventListener('click',loadVerifiedSpaces);
 $('saveSelection').addEventListener('click',saveSelection);$('logoutButton').addEventListener('click',logout);
 boot();
