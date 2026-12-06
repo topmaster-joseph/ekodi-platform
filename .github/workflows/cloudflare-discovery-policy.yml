@@ -92,6 +92,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'echo "::error::live discovery check failed at line $LINENO"' ERR
           robots="$(curl -fsS --retry 3 --retry-delay 1 --connect-timeout 5 --max-time 20 https://ekodi.kr/robots.txt)"
           printf '%s' "$robots" | grep -Fq 'User-agent: OAI-SearchBot'
           printf '%s' "$robots" | grep -Fq 'User-agent: Claude-SearchBot'
@@ -99,5 +100,7 @@ jobs:
           printf '%s' "$robots" | grep -Fq 'User-agent: GPTBot'
           printf '%s' "$robots" | grep -Fq 'User-agent: ClaudeBot'
           curl -fsS --retry 3 --retry-delay 1 --connect-timeout 5 --max-time 20 https://ekodi.kr/sitemap.xml | grep -Fq '<loc>https://ekodi.kr/</loc>'
-          curl -fsS --retry 3 --retry-delay 1 --connect-timeout 5 --max-time 20 https://ekodi.kr/llms.txt | grep -Fq 'Canonical site: https://ekodi.kr/'
+          # CF-LIVE-CHECK-LLMS-20261207: 운영 llms.txt 는 동적 레지스트리(ekodiDynamicLlmsResponse)가 'Canonical host:' 로 응답한다.
+          llms="$(curl -fsS --retry 3 --retry-delay 1 --connect-timeout 5 --max-time 20 https://ekodi.kr/llms.txt)"
+          printf '%s' "$llms" | grep -Eq '^Canonical (host|site): https://ekodi\.kr/?$' || { echo '::error::llms.txt canonical line missing'; exit 1; }
           echo 'Live EKODI public discovery endpoints remain reachable after Cloudflare enforcement.'
