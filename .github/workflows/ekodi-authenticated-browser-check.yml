@@ -36,8 +36,10 @@ on:
 permissions:
   contents: read
 
+# One system verifier account: a second run's one-time login expires the first's (otp_expired) and its
+# always() revoke would drop the other run's job-scoped role. Serialize every run (2026-12-07).
 concurrency:
-  group: ekodi-authenticated-browser-check-${{ inputs.verification_lane || 'post-deploy' }}-${{ inputs.device_profile || 'all' }}
+  group: ekodi-authenticated-browser-check-verifier
   cancel-in-progress: false
 
 jobs:
@@ -48,6 +50,7 @@ jobs:
        github.event.workflow_run.event != 'pull_request'))
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         device: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.device_profile) || '["desktop","mobile-portrait"]') }}
     runs-on: ubuntu-24.04
