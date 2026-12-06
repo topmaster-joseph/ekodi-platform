@@ -44,7 +44,7 @@ export const EDOC_CATEGORIES=Object.freeze(['회의록','제안서·견적서','
 export const DEFAULT_SIGNER_ROLES=Object.freeze(['총무','사무국장','상인회장']);
 export const MAX_FILE_BYTES=20*1024*1024;
 export const LINK_TTL_MS=30*24*60*60*1000;
-export const SIGN_PAGE_URL='https://ekodi.kr/cgma/sign/';
+export const SIGN_PAGE_URL='https://ekodi.kr/edocs/sign/';
 const MAX_JSON=256*1024;
 const MAX_SIGNERS=10;
 const MAX_STROKES=80,MAX_POINTS=6000,MIN_POINTS=8;
