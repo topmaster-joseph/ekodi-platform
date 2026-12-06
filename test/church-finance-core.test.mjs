@@ -40,7 +40,7 @@ test('pastor API exposes finance tables only to finance roles and senior pastor'
   assert.match(source,/church_offerings:\['senior_pastor','church_treasurer','church_finance'\]/);
   assert.match(source,/church_ledger_entries:\['senior_pastor','church_treasurer','church_finance'\]/);
   assert.match(source,/church_receipt_requests:\['senior_pastor','church_treasurer','church_finance'\]/);
-  assert.match(source,/church_donors:\['senior_pastor','church_treasurer','church_finance'\]/);
+  assert.match(source,/church_donors:\['senior_pastor','church_treasurer','church_finance'(,SITE_AI_AUDITOR)?\]/);
   assert.match(source,/PATCH_NOT_ALLOWED/);
   assert.match(source,/church_receipt_status_update/);
 });

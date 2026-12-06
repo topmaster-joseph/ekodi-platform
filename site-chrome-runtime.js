@@ -1,4 +1,6 @@
-﻿import { siteChromeDefaults } from './config/site-chrome-defaults.js';
+﻿import { handleSiteAdminLayout } from './site-admin-layout.js';
+import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
+import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -152,7 +154,7 @@ async function identity(request){
   const token=bearer(request);if(!token)return null;
   const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${token}`},signal:AbortSignal.timeout(10000)}).catch(()=>null);
   if(!response?.ok)return null;const user=await response.json().catch(()=>null);
-  return user?.id&&user?.email_confirmed_at?{id:String(user.id),email:clean(user.email,240).toLowerCase(),token}:null;
+  return user?.id&&user?.email_confirmed_at?{id:String(user.id),email:clean(user.email,240).toLowerCase(),token,system:clean(user.app_metadata?.ekodi_system||user.user_metadata?.ekodi_system||'',60)}:null;
 }
 async function canManageViaD1(env,who,tenant){
   const grant=await env.DB.prepare('SELECT role,enabled FROM customer_access_grants WHERE tenant_id=? AND email=?').bind(tenant.id,who.email).first();
@@ -197,6 +199,13 @@ export async function handleSiteChromeApi(request,env){
     if(!current)return json({error:'SITE_NOT_FOUND'},404,'public, max-age=30');
     const {updatedBy,publicDomain,...publicCurrent}=current;
     return json(publicCurrent,200,'public, max-age=60, stale-while-revalidate=300');
+  }
+  // SITE-AI-LAYOUT-REPAIR-001: site-local admin layout (menu hide/label/align) — public read, site AI repair.
+  if(path==='/v1/site-chrome/admin-layout'||path.startsWith('/v1/site-chrome/admin-layout/')){
+    const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
+    return handleSiteAdminLayout(request,env,{path,subjectKey:canonicalSiteSubject(tenant.slug),identity,
+      canManage:who=>canManage(env,who,tenant),isPlatformAdmin:who=>isPlatformAdminIdentity(who),
+      recordActivity:async entry=>{try{await ensureSiteAiGovernanceSchema(env.DB);}catch{}return recordSiteAiActivity(env.DB,entry);}});
   }
   const who=await identity(request);if(!who)return json({error:'AUTH_REQUIRED'},401);
   // 공통 헤더가 '관리' 메뉴를 권한 있는 계정에게만 보이도록 묻는 읽기 전용 확인.
