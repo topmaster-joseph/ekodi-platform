@@ -113,7 +113,11 @@ test('connection UI is login-first when ChatGPT sign-in is open, API-key-first u
   assert.match(ui, /data-login-first/);
   assert.match(ui, /signInOpen \? '' : ' open'/);
   assert.match(ui, /signInOpen \? '고급: API 키로 연결 \(선택\)' : 'API 키로 연결 \(지금 사용 가능\)'/);
-  assert.match(ui, /signInOpen \? oauthGrid \+ apiSection : apiSection \+ oauthGrid/);
+  assert.match(ui, /signInOpen \? oauthBlock \+ apiSection : apiSection \+ oauthBlock/);
+  // 승인 전 비활성 ChatGPT 로그인 카드는 숨기고, 웹 AI는 한 줄 바로가기로 보여 준다.
+  assert.match(ui, /provider\.connected \|\| provider\.signInAvailable/);
+  assert.match(ui, /data-personal-ai-weblinks/);
+  assert.doesNotMatch(ui, /function webProviderCard/);
   assert.equal(firstConnectionGuide([]).recommendedProvider, 'chatgpt-plan');
   assert.match(firstConnectionGuide([]).steps[0], /ChatGPT로 로그인/);
   const closed = firstConnectionGuide([], { chatgptSignInEnabled:false });

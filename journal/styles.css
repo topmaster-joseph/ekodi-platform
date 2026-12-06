@@ -310,6 +310,9 @@ body.journal-is-article .journal-readers { display: none; }
 .ekodi-mission-statement .ekodi-mission-label{display:block;margin-bottom:.35rem;font-size:.69rem;line-height:1.4;letter-spacing:.095em;font-weight:850;opacity:.7}
 .ekodi-mission-statement p{margin:0;font-size:clamp(.87rem,1.3vw,.98rem);line-height:1.72;font-weight:500;letter-spacing:normal;word-break:keep-all;color:inherit}
 @media(max-width:480px){.ekodi-mission-statement{padding:.72rem .84rem;margin:.9rem 0 1.1rem}}
+/* JOURNAL-MISSION-WIDTH-20261206: 오른쪽에 여백이 있는데 65ch 상한 때문에 문장이 두 줄로 꺾였다.
+   마스트헤드 아래 가운데에, 문장 길이만큼 넓게(화면이 좁을 때만 줄바꿈) 놓는다. */
+.journal-hero .ekodi-mission-statement{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto}
 
 /* JOURNAL-SUBMISSIONS-20261113 — 투고 안내 */
 .journal-submit-view { max-width: 1040px; margin: 0 auto; padding: 30px 0 10px; }

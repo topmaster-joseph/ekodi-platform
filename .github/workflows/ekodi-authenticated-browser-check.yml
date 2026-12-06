@@ -19,7 +19,8 @@ on:
         description: Allowlisted member surface
         required: true
         type: choice
-        options: ['/mnubiz/members']
+        # /my = 통합 로그인 실증: 마이페이지 회원 화면 + 다시 로그인하지 않고 다른 사이트(경영동문회 회원공간)에서도 인식.
+        options: ['/mnubiz/members', '/my']
       device_profile:
         required: true
         type: choice
@@ -108,6 +109,11 @@ jobs:
             /mnubiz/members)
               # 준회원 verifier: own profile form must render; member directory must stay hidden.
               actions='[{"type":"waitFor","selector":"#mb-profile","timeoutMs":15000},{"type":"waitFor","selector":"#mb-form input[name=show_company]","timeoutMs":5000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"assertHidden","selector":"#mb-admin"},{"type":"assertText","text":"준회원"},{"type":"snapshot"}]';;
+            /my)
+              # EKODI-AUTH-BROWSER-SSO-001 (2026-12-06): one EKODI ID logs in once (on /my) and is recognised on
+              # another site without logging in again (/mnubiz/members as 준회원: own profile only, directory hidden).
+              # Church/mission headers own their login UI, so they are not a stable cross-site marker.
+              actions='[{"type":"waitFor","selector":"#memberHero","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/mnubiz/members"},{"type":"waitFor","selector":"#mb-profile","timeoutMs":20000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"snapshot"}]';;
             *) echo 'surface not allowlisted'; exit 1;;
           esac
           jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \

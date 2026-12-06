@@ -187,6 +187,9 @@
 .cgma-acc-loading .spinner{width:20px;height:20px;border:3px solid #cfe5dd;border-top-color:var(--acc-teal);border-radius:50%;animation:cgma-acc-spin .8s linear infinite}
 @keyframes cgma-acc-spin{to{transform:rotate(360deg)}}
 @media print{.cgma-acc-loading{display:none!important}.cgma-acc-year{border:0;background:none;padding:0}}
+/* 세부내역 입력줄: '+ 새 항목 추가'를 고르면 항목 선택칸 아래에 새 항목명 입력칸이 열린다. */
+.cgma-acc table.ledger tr.cgma-acc-rowedit td.category input{margin-top:4px}
+.cgma-acc table.ledger tr.cgma-acc-rowedit td.category input[hidden]{display:none}
 /* 통장사본(최종잔액 증빙) */
 .cgma-acc-proof-btn{display:inline-flex;align-items:center;min-height:30px;padding:2px 10px;border:1px dashed var(--acc-teal);border-radius:8px;color:var(--acc-teal);font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap}
 .cgma-acc-proof-btn.has{border-style:solid;background:#eef7f2}

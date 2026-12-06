@@ -61,7 +61,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # EKODI-CREDENTIAL-BROKER-20261206: 에코디 발급 장치가 만든 봇 관리 전용 키를 우선 사용(공용 배포 키는 봇 관리 권한 없음).
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DISCOVERY_POLICY_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       EKODI_ALLOW_CLOUDFLARE_DISCOVERY_MUTATION: MAIN_APPROVED
       EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
@@ -91,6 +92,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'echo "::error::live discovery check failed at line $LINENO"' ERR
           robots="$(curl -fsS --retry 3 --retry-delay 1 --connect-timeout 5 --max-time 20 https://ekodi.kr/robots.txt)"
           printf '%s' "$robots" | grep -Fq 'User-agent: OAI-SearchBot'
           printf '%s' "$robots" | grep -Fq 'User-agent: Claude-SearchBot'
@@ -98,5 +100,7 @@ jobs:
           printf '%s' "$robots" | grep -Fq 'User-agent: GPTBot'
           printf '%s' "$robots" | grep -Fq 'User-agent: ClaudeBot'
           curl -fsS --retry 3 --retry-delay 1 --connect-timeout 5 --max-time 20 https://ekodi.kr/sitemap.xml | grep -Fq '<loc>https://ekodi.kr/</loc>'
-          curl -fsS --retry 3 --retry-delay 1 --connect-timeout 5 --max-time 20 https://ekodi.kr/llms.txt | grep -Fq 'Canonical site: https://ekodi.kr/'
+          # CF-LIVE-CHECK-LLMS-20261207: 운영 llms.txt 는 동적 레지스트리(ekodiDynamicLlmsResponse)가 'Canonical host:' 로 응답한다.
+          llms="$(curl -fsS --retry 3 --retry-delay 1 --connect-timeout 5 --max-time 20 https://ekodi.kr/llms.txt)"
+          printf '%s' "$llms" | grep -Eq '^Canonical (host|site): https://ekodi\.kr/?$' || { echo '::error::llms.txt canonical line missing'; exit 1; }
           echo 'Live EKODI public discovery endpoints remain reachable after Cloudflare enforcement.'

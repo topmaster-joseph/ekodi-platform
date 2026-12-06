@@ -118,7 +118,8 @@ function isGlobalPlatformHeaderLink(anchor){
 }
 function pruneIndividualSiteGlobalLinks(header){
   if(!header||!isIndividualSite())return;
-  for(const anchor of header.querySelectorAll('a[href]'))if(isGlobalPlatformHeaderLink(anchor))anchor.remove();
+  // 공통 로그인 표시(이름→마이페이지)는 사이트 메뉴가 아니므로 지우지 않는다.
+  for(const anchor of header.querySelectorAll('a[href]'))if(isGlobalPlatformHeaderLink(anchor)&&!anchor.closest('[data-ekodi-unified-auth]'))anchor.remove();
   header.dataset.ekodiHeaderScope='service-local';
 }
 // 회계공지 메뉴는 site-chrome 의 accountingNotice 를 따른다. 원칙은 모든 사용자

@@ -28,5 +28,6 @@ test('staging My reads only the development project; production values stay out'
   assert.match(toml,/SUPABASE_PUBLISHABLE_KEY = "sb_publishable_/);
   assert.doesNotMatch(toml,/renzehysxirjilvdxacv|sb_secret_|service_role/);
   const prod=read('wrangler.my.toml');
-  assert.match(prod,/POINTS_ENABLED = "false"/);
+  // Owner approval 2026-12-06: production points on, still the production project only.
+  assert.match(prod,/POINTS_ENABLED = "true"/);
 });

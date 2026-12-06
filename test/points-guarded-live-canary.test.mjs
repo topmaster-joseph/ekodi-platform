@@ -43,9 +43,11 @@ test('points canaries reflect real safe assets, not member or economic mutations
     assert.ok(!('method' in request), 'read-only GET check only');
     assert.ok(!('body' in request), 'no POST body or synthetic member data');
   }
-  assert.match(production,/POINTS_ENABLED = "false"/);
+  // Owner approval 2026-12-06: production points on; rollback target is the prior (off) release.
+  assert.match(production,/POINTS_ENABLED = "true"/);
   for(const host of [internal,canonical]){
-    assert.ok(byUrl(host+'/config.js').expect.includes('"pointsEnabled":false'));
+    assert.ok(byUrl(host+'/config.js').expect.includes('"pointsEnabled":true'));
+    assert.ok(byUrl(host+'/config.js').rollbackExpect.includes('"pointsEnabled":false'));
     assert.ok(byUrl(host+'/config.js').expect.includes('"dataMode":"production"'));
   }
 });
