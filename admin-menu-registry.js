@@ -2,6 +2,7 @@ import './platform-maturity-admin.js';
 import './domain-control-admin.js';
 import './homepage-subscriptions-admin.js';
 import './admin-menu-templates.js';
+import './admin-governance-policy.js';
 import './admin-service-handoffs.js';
 import './admin-context-shell-recovery.js';
 
@@ -22,6 +23,7 @@ export const ADMIN_MENU_GROUPS = Object.freeze([
 ]);
 
 export const ADMIN_MENUS = Object.freeze([
+  { id: 'governance-policy', group: 'home', labels: { ko: '헌법·운영정책', en: 'Constitution & Policies' }, sections: ['governance-policy'] },
   { id: 'dashboard', group: 'home', labels: { ko: '플랫폼 현황', en: 'Platform Overview' }, sections: ['platform-overview'] },
   // 사이트관리 2차 = site classification. Its 3차 strip lists the sites of that class
   // (campus-actions.js) and the selected site's own admin menus render below as
@@ -61,6 +63,7 @@ export const ADMIN_MENUS = Object.freeze([
 ]);
 
 export const ADMIN_MENU_REGISTRY = Object.freeze([
+  { id: 'governance-policy', group: 'home', icon: '§', labels: { ko: '헌법·운영정책', en: 'Constitution & Policies' }, superAdminOnly: true },
   { id: 'platform-overview', group: 'home', icon: '◉', delegateSection: 'health', labels: { ko: '플랫폼 전체현황', en: 'Platform Overview' } },
   { id: 'command-home', group: 'home', icon: '⌘', labels: { ko: '에코디와 대화하기', en: 'Talk with EKODI' }, internal: true },
 
@@ -180,7 +183,7 @@ const ADMIN_MENU_CATEGORY_ORDER = Object.freeze({
   accounts: ['access','security','other'],
 });
 const ADMIN_MENU_SECTION_CATEGORY = Object.freeze({
-  'platform-overview':'overview','command-home':'overview',
+  'governance-policy':'overview','platform-overview':'overview','command-home':'overview',
   'engine-all':'catalog','engine-core':'catalog','engine-common':'catalog','engine-operations':'catalog','engine-professional':'catalog','engine-ai':'catalog','engine-integration':'catalog','engine-preview':'catalog','service-modules':'catalog',
   'sites-all':'sites','menu-templates':'sites','sites-core':'sites','sites-business':'sites','sites-community':'sites','sites-clients':'sites','sites-knowledge':'sites','sites-communication':'sites','sites-worklife':'sites','sites-other':'sites','sites-preparing':'sites','sites-internal':'sites','sites-user':'sites','sites-customer-partner':'sites','sites-independent':'sites',campus:'sites',clients:'sites','site-chrome':'sites',cmpmyi:'sites',organization:'sites',workspace:'sites',
   'users-access':'access',security:'security',admins:'access','social-accounts':'access','ai-membership':'access',
