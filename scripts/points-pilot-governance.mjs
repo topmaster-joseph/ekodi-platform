@@ -17,7 +17,12 @@ export async function rpc(fetchImpl,key,name,args){
   const r=await fetchImpl(`${ORIGIN}/rest/v1/rpc/${name}`,{method:'POST',redirect:'manual',
     headers:{apikey:key,'content-type':'application/json',accept:'application/json'},body:JSON.stringify(args)});
   const text=await r.text();
-  if(!r.ok)throw new Error(`${name}_${r.status}_${(text.match(/[A-Z][A-Z_:a-z]{5,60}/)||[''])[0]}`);
+  if(!r.ok){
+    // PostgREST error fields carry SQL error text/codes, not secrets; strip emails.
+    let e={};try{e=JSON.parse(text);}catch{}
+    const msg=[e.code,e.message,e.details].filter(Boolean).join(' | ').replace(/\S+@\S+/g,'[email]').slice(0,300);
+    throw new Error(`${name}_${r.status} ${msg}`);
+  }
   return text?JSON.parse(text):null;
 }
 
