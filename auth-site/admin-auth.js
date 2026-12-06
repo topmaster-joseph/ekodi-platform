@@ -128,7 +128,14 @@ function showNavigationFallback(targetHref){
   const host=$('googleButtonHost');host.replaceChildren();const link=document.createElement('a');link.className='google-btn';link.href=targetHref;link.textContent='인증 완료 · 관리자 화면 열기';link.rel='noreferrer';host.append(link);
   notice('Google 인증은 완료됐지만 자동 화면 이동이 지연되고 있습니다. 아래 버튼을 한 번 누르면 관리자 화면으로 이어집니다.','error');
 }
+// Owner report 2026-12-07: when the admin session is completed without the
+// pre-opened Google bridge (existing session), tell that popup to close itself.
+function dismissPreopenedBridge(){
+  const popup=preopenedBridgeWindow;if(!popup)return;
+  try{if(!popup.closed)popup.postMessage({type:'ekodi-google-origin-bridge-dismiss'},GOOGLE_BRIDGE_ORIGIN)}catch{}
+}
 function navigateToAdmin(result){
+  dismissPreopenedBridge();
   const target=new URL(safeReturn);target.hash=new URLSearchParams({ekodi_admin_token:result.token}).toString();const targetHref=target.href;
   notice('관리자 인증이 완료되었습니다. 관리자 화면으로 이동합니다.');
   const authHref=location.href;window.setTimeout(()=>{if(location.href===authHref)showNavigationFallback(targetHref)},1200);
