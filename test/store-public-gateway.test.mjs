@@ -22,7 +22,7 @@ test('public guide describes two independent sites, BBQ first, and never mixes a
   assert.match(body,/피자마루 목포대점/);
   assert.doesNotMatch(body,/요거트퍼플|YOGURT PURPLE|href="\/yogurt"/i);
   assert.ok(body.includes('href="/cmpmyi/flyer/"'));
-  for(const route of ['/bbqcg','/pizzamaru','/yogurt']){
+  for(const route of ['/bbqcg','/pizzamaru']){
     assert.match(body,new RegExp('href="'+route+'"'),route);
   }
   assert.ok(body.indexOf('BBQ 무안청계점')<body.indexOf('피자마루 목포대점'));
