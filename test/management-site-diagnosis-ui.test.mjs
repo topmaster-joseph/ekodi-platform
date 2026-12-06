@@ -26,7 +26,7 @@ function fakeStorage(initial={}){
   const store=new Map(Object.entries(initial));
   return{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 }
-function page({guest=false,spaces=[store,tenant,blocked],responses=[],summary=goodSummary,deferred=null}={}){
+function page({guest=false,spaces=[store,tenant,blocked],responses=[],summary=goodSummary,deferred=null,siteAiResponse=null,siteAiDeferred=null}={}){
   const els=new Map(),calls=[];let spaceIndex=0,summaryIndex=0;
   const get=id=>{if(!els.has(id))els.set(id,element());return els.get(id)};
   const user=guest?{}:{'ekodi-management-session':JSON.stringify({
@@ -43,6 +43,18 @@ function page({guest=false,spaces=[store,tenant,blocked],responses=[],summary=go
       const current=responses[spaceIndex++]??spaces;
       if(current==='error')return {ok:false,status:503,json:async()=>({error:'offline'})};
       return {ok:true,status:200,json:async()=>({spaces:current,scope:'authenticated-member-only'})};
+    }
+    if(path.startsWith('/api/site-ai/status?site=')){
+      if(siteAiDeferred)return siteAiDeferred.promise;
+      if(siteAiResponse==='login')return {ok:false,status:401,json:async()=>({ok:false})};
+      if(siteAiResponse==='forbidden')return {ok:false,status:403,json:async()=>({ok:false})};
+      if(siteAiResponse==='error')return {ok:false,status:503,json:async()=>({ok:false})};
+      return {ok:true,status:200,json:async()=>(siteAiResponse??{
+        ok:true,policyId:'EKODI-SITE-AI-DESK-001',
+        siteKey:decodeURIComponent(path.slice(path.indexOf('=')+1)),
+        enabled:true,proposals:[{status:'proposed'},{status:'applied'},{status:'central_approved'}],
+        changeRequests:[{id:'r1',siteKey:'fixture-site'}]
+      })};
     }
     if(path==='/api/store-summary?slug=bbqcg'){
       summaryIndex++;
@@ -162,5 +174,103 @@ test('review draft includes site scope, source limits and approval gate; never p
   assert.equal(p.calls.filter(c=>c.options.method==='POST').length,0);
   runInContext('logout()',p.ctx);
   assert.equal(p.get('siteDiagnosisDraftWrap').hidden,true);
+  assert.equal(p.get('siteDiagnosisDraft').value,'');
+});
+
+test('site AI collaboration is separately authorized, read-only, and does not assert live agent status',async()=>{
+  const p=page();await p.flush();selectSpace(p,0);
+  assert.equal(p.get('siteAiCollaborationCheck').disabled,false);
+  assert.equal(p.calls.filter(c=>c.path.includes('/api/site-ai/status')).length,0,
+    'never invoke personal AI or read Site AI without a user action');
+  await p.get('siteAiCollaborationCheck').handlers.click();
+  const calls=p.calls.filter(c=>c.path.startsWith('/api/site-ai/status'));
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].path,'/api/site-ai/status?site=bbqcg');
+  assert.equal(calls[0].options.method,'GET');
+  assert.equal(calls[0].options.credentials,'same-origin');
+  assert.equal(calls[0].options.headers.authorization,'Bearer fixture-only-token');
+  assert.match(p.get('siteAiCollaborationStatus').textContent,/데스크 권한 확인됨/);
+  assert.match(p.get('siteAiCollaborationStatus').textContent,/실제 AI 실행·가동 상태는 별도 검증 필요/);
+  assert.equal(p.get('siteAiCollaborationSummary').children.length,4);
+  assert.equal(p.get('siteAiCollaborationOpen').href,'https://ekodi.kr/bbqcg/admin/services');
+  assert.equal(p.calls.filter(c=>c.options.method==='POST').length,0);
+  p.get('siteDiagnosisPlan').handlers.click();
+  assert.match(p.get('siteDiagnosisDraft').value,/사이트관리AI 협업 확인/);
+  assert.match(p.get('siteDiagnosisDraft').value,/중앙 변경 요청 메타데이터: 1건/);
+  assert.match(p.get('siteDiagnosisDraft').value,/실행\/가동: 별도 서명된 증거 없음/);
+  assert.match(p.get('siteDiagnosisDraft').value,/자동 전송하지 않음/);
+});
+test('guest cannot probe Site AI or see cross-workspace native admin navigation',async()=>{
+  const p=page({guest:true});await p.flush();
+  // Lightweight VM doubles do not parse initial HTML disabled/hidden attributes.
+  // Assert both literal markup and the actual guest UI state when rerendered.
+  runInContext('renderSiteAiCollaboration()',p.ctx);
+  assert.equal(p.get('siteAiCollaborationCheck').disabled,true);
+  assert.equal(p.get('siteAiCollaborationOpen').hidden,true);
+  await p.get('siteAiCollaborationCheck').handlers.click();
+  assert.equal(p.calls.filter(c=>c.path.includes('/api/site-ai/')).length,0);
+  assert.match(html,/id="siteAiCollaborationCheck"[^>]+disabled/);
+});
+test('site AI denial does not become management session revocation or forged agent evidence',async()=>{
+  for(const [mock,phrase] of [['login',/사이트AI 인증/],['forbidden',/사이트AI의 관리자 권한/],['error',/확인하지 못했습니다/]]){
+    const p=page({siteAiResponse:mock});await p.flush();selectSpace(p,0);
+    await p.get('siteAiCollaborationCheck').handlers.click();
+    assert.match(p.get('siteAiCollaborationStatus').textContent,phrase);
+    assert.equal(p.get('memberApp').hidden,false);
+    assert.equal(p.get('siteAiCollaborationSummary').children.length,0);
+    assert.equal(p.get('siteAiCollaborationCheck').disabled,false);
+  }
+});
+test('forged site AI scope and contract cannot count as verified collaboration',async()=>{
+  for(const tamper of [
+    {ok:true,policyId:'EKODI-SITE-AI-DESK-001',siteKey:'another-site',enabled:true,proposals:[],changeRequests:[]},
+    {ok:true,policyId:'unsafe',siteKey:'bbqcg',enabled:true,proposals:[],changeRequests:[]},
+    {ok:true,policyId:'EKODI-SITE-AI-DESK-001',siteKey:'bbqcg',enabled:'true',proposals:[],changeRequests:[]}
+  ]){
+    const p=page({siteAiResponse:tamper});await p.flush();selectSpace(p,0);
+    await p.get('siteAiCollaborationCheck').handlers.click();
+    assert.match(p.get('siteAiCollaborationStatus').textContent,/확인하지 못했습니다/);
+    assert.equal(p.get('siteAiCollaborationSummary').children.length,0);
+  }
+});
+test('site AI response is not rendered with arbitrary proposal content',async()=>{
+  const p=page({siteAiResponse:{ok:true,policyId:'EKODI-SITE-AI-DESK-001',
+    siteKey:'bbqcg',enabled:false,proposals:[{status:'proposed',summary:'<img src=x onerror=alert(1)>'}],
+    changeRequests:[{id:'task-1',summary:'private customer email@example.invalid'}]}});
+  await p.flush();selectSpace(p,0);
+  await p.get('siteAiCollaborationCheck').handlers.click();
+  const summary=p.get('siteAiCollaborationSummary').children.flatMap(row=>row.children.map(z=>z.textContent)).join(' ');
+  assert.match(summary,/관리 데스크 일시정지/);
+  assert.doesNotMatch(summary,/onerror|email@example.invalid|task-1/);
+});
+test('pending Site AI check loses scope on member role downgrade and never resurrects another tenant',async()=>{
+  let resolve;
+  const deferred={promise:new Promise(r=>{resolve=r})};
+  const p=page({siteAiDeferred:deferred,responses:[[store,tenant],[{...store,role:'store_staff'},tenant]]});
+  await p.flush();selectSpace(p,0);
+  const pending=p.get('siteAiCollaborationCheck').handlers.click();
+  assert.match(p.get('siteAiCollaborationStatus').textContent,/확인 중/);
+  await p.get('refreshSpaces').handlers.click();
+  assert.equal(p.get('siteAiCollaborationSummary').children.length,0);
+  assert.equal(p.get('siteAiCollaborationCheck').disabled,true);
+  assert.equal(p.get('siteAiCollaborationOpen').hidden,true);
+  resolve({ok:true,status:200,json:async()=>({
+    ok:true,policyId:'EKODI-SITE-AI-DESK-001',siteKey:'bbqcg',
+    enabled:true,proposals:[{status:'applied'}],changeRequests:[]})});
+  await pending;
+  assert.equal(p.get('siteAiCollaborationSummary').children.length,0);
+  assert.equal(p.get('siteAiCollaborationOpen').hidden,true);
+});
+test('site AI evidence is scoped to the chosen site and cleared on logout',async()=>{
+  const p=page();await p.flush();selectSpace(p,0);
+  await p.get('siteAiCollaborationCheck').handlers.click();
+  assert.equal(p.get('siteAiCollaborationSummary').children.length,4);
+  selectSpace(p,1);
+  assert.equal(p.get('siteAiCollaborationSummary').children.length,0);
+  assert.match(p.get('siteAiCollaborationStatus').textContent,/데스크 미조회/);
+  assert.equal(p.get('siteAiCollaborationOpen').href,'https://ekodi.kr/cgma/admin/services');
+  runInContext('logout()',p.ctx);
+  assert.equal(p.get('siteAiCollaborationSummary').children.length,0);
+  assert.equal(p.get('siteAiCollaborationOpen').hidden,true);
   assert.equal(p.get('siteDiagnosisDraft').value,'');
 });
