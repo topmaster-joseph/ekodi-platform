@@ -222,7 +222,8 @@ export async function handleCgmaAccounting(request, env, deps) {
     await ensureAccountingSchema(db);
     const years = await listYears(db);
     const requested = String(url.searchParams.get('year') || '');
-    const year = validYear(requested) ? requested : (years[0] || kstYear());
+    // 기본 조회 연도는 당해 연도(한국시간). 지정한 연도가 있으면 그 연도.
+    const year = validYear(requested) ? requested : kstYear();
 
     if (sub === '/' && request.method === 'GET') {
       const sync = await syncBefore(db, env, deps, year, session.email);
