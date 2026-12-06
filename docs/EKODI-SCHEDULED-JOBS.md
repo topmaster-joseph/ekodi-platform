@@ -5,7 +5,7 @@
 
 - 기준일: 2026-12-06
 - 전체 예약작업: **70건** (GitHub Actions 55 · Cloudflare Worker 14 · Supabase 1)
-- 이유가 아직 확인되지 않은 항목: **42건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
+- 이유가 아직 확인되지 않은 항목: **38건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
 - 하루 실행 횟수(대략): GitHub Actions **728회**, Cloudflare Worker·Supabase **2262회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(1440회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
@@ -40,7 +40,7 @@
 | GitHub Actions | `.github/workflows/deploy-site-core.yml` | Deploy EKODI Shared Site Core | `17 0-5 * * *` | 매일 09:17, 10:17, 11:17, 12:17, 13:17, 14:17 | 6 | 공통 사이트(Shared Site Core) 운영 배포 | Cloudflare 무료 요금제 하루 요청 100,000건 보호(CF-QUOTA-001) — 한도 초기화(09:00 KST) 직후 낮 시간대로 배포 분산, 최고관리자 기억(일괄 배포 시 부하)과 일치 |
 | GitHub Actions | `.github/workflows/device-agent-production-verification.yml` | Device Agent Production Verification | `20 * * * *` | 매시 20분 | 24 | PC 장치 에이전트 운영 검증 | SCHED-PHASE-001: 매시 :17에 6개 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
 | GitHub Actions | `.github/workflows/ecosystem-performance-watch.yml` | Ecosystem Performance Watch | `37 * * * *` | 매시 37분 | 24 | 에코디 전체 성능 감시 | 확인필요 |
-| GitHub Actions | `.github/workflows/education-release-continuity.yml` | EKODI Education Guarded Release Continuity | `17 * * * *` | 매시 17분 | 24 | 교육(ekodi.kr/edu) 배포 연속성 확인 | 확인필요 |
+| GitHub Actions | `.github/workflows/education-release-continuity.yml` | EKODI Education Guarded Release Continuity | `27 * * * *` | 매시 27분 | 24 | 교육(ekodi.kr/edu) 배포 연속성 확인 | SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
 | GitHub Actions | `.github/workflows/ekodi-ai-orchestration-gate.yml` | EKODI AI Orchestration Gate | `17 3 * * *` | 매일 12:17 | 1 | AI 오케스트레이션 게이트 일일 점검 | 확인필요 |
 | GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `37 * * * *` | 매시 37분 | 24 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
 | GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `45 23 * * *` | 매일 08:45 | 1 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
@@ -50,9 +50,9 @@
 | GitHub Actions | `.github/workflows/github-governance-audit.yml` | EKODI GitHub Governance Audit | `17 */6 * * *` | 6시간마다 17분 (매일) | 4 | GitHub 거버넌스(권한·보호 규칙) 감사 | 확인필요 |
 | GitHub Actions | `.github/workflows/international-maturity-audit.yml` | International Maturity Audit | `20 21 * * 0` | 매주 월요일 06:20 | 0.14 | 다국어·국제화 성숙도 주간 감사 | 확인필요 |
 | GitHub Actions | `.github/workflows/mall-seo-probe.yml` | EKODI Mall SEO Probe | `23 20 * * 0` | 매주 월요일 05:23 | 0.14 | 에코디몰 검색 노출(사이트맵·robots·IndexNow·메타) 주간 점검 | SEARCH-EXPOSURE-FIX-20261128: 수동 전용이라 10/30 이후 멈춰 있던 점검을 주 1회 자동화 (파일 주석) |
-| GitHub Actions | `.github/workflows/monitor.yml` | EKODI site monitor | `7 * * * *` | 매시 07분 | 24 | 에코디 사이트 상태 모니터 | 확인필요 |
-| GitHub Actions | `.github/workflows/reconcile-ekodi-church-homepage.yml` | Reconcile EKODI Church Production | `17 * * * *` | 매시 17분 | 24 | 교회 홈페이지 운영 상태 수렴 | 확인필요 |
-| GitHub Actions | `.github/workflows/reconcile-independent-board-release.yml` | EKODI Independent Board Release Reconciliation | `23 * * * *` | 매시 23분 | 24 | 독립 게시판 배포 수렴 | 확인필요 |
+| GitHub Actions | `.github/workflows/monitor.yml` | EKODI site monitor | `51 * * * *` | 매시 51분 | 24 | 에코디 사이트 상태 모니터 | SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
+| GitHub Actions | `.github/workflows/reconcile-ekodi-church-homepage.yml` | Reconcile EKODI Church Production | `33 * * * *` | 매시 33분 | 24 | 교회 홈페이지 운영 상태 수렴 | SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
+| GitHub Actions | `.github/workflows/reconcile-independent-board-release.yml` | EKODI Independent Board Release Reconciliation | `47 * * * *` | 매시 47분 | 24 | 독립 게시판 배포 수렴 | SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
 | GitHub Actions | `.github/workflows/reconcile-orchestrated-pr-continuity.yml` | EKODI Orchestrated PR Continuity Reconciliation | `11,41 * * * *` | 매시 11·41분 | 48 | 오케스트레이터 PR 연속성 수렴(멈춘 배포용 PR 처리) | 확인필요 |
 | GitHub Actions | `.github/workflows/reconcile-orchestrator-completions.yml` | Reconcile EKODI Orchestrator Completions | `*/15 * * * *` | 15분마다 | 96 | 오케스트레이터 완료 작업 수렴 | 확인필요 |
 | GitHub Actions | `.github/workflows/schedule-governor.yml` | EKODI Schedule Governor | `53 0 * * *` | 매일 09:53 | 1 | 예약주기 자동 조절 — 사용량·실패 신호를 보고 정해진 범위 안에서 주기 완화·복귀 (EKODI-SCHED-GOVERNOR-001) | Cloudflare 일일 한도 초기화(09:00 KST)와 Free Tier Governor(09:45) 다음인 09:53 KST에 하루 1회 판단 — 최고관리자 지시(2026-12-04) |

@@ -203,15 +203,15 @@
       "decided": "확인필요"
     },
     {
-      "id": "gha:education-release-continuity.yml:17 * * * *",
+      "id": "gha:education-release-continuity.yml:27 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/education-release-continuity.yml",
       "name": "EKODI Education Guarded Release Continuity",
-      "cron": "17 * * * *",
+      "cron": "27 * * * *",
       "timezone": "UTC",
       "purpose": "교육(ekodi.kr/edu) 배포 연속성 확인",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변).",
+      "decided": "2026-12-06 소유자 지시"
     },
     {
       "id": "gha:ekodi-ai-orchestration-gate.yml:17 3 * * *",
@@ -313,37 +313,37 @@
       "decided": "확인필요"
     },
     {
-      "id": "gha:monitor.yml:7 * * * *",
+      "id": "gha:monitor.yml:51 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/monitor.yml",
       "name": "EKODI site monitor",
-      "cron": "7 * * * *",
+      "cron": "51 * * * *",
       "timezone": "UTC",
       "purpose": "에코디 사이트 상태 모니터",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변).",
+      "decided": "2026-12-06 소유자 지시"
     },
     {
-      "id": "gha:reconcile-ekodi-church-homepage.yml:17 * * * *",
+      "id": "gha:reconcile-ekodi-church-homepage.yml:33 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/reconcile-ekodi-church-homepage.yml",
       "name": "Reconcile EKODI Church Production",
-      "cron": "17 * * * *",
+      "cron": "33 * * * *",
       "timezone": "UTC",
       "purpose": "교회 홈페이지 운영 상태 수렴",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변).",
+      "decided": "2026-12-06 소유자 지시"
     },
     {
-      "id": "gha:reconcile-independent-board-release.yml:23 * * * *",
+      "id": "gha:reconcile-independent-board-release.yml:47 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/reconcile-independent-board-release.yml",
       "name": "EKODI Independent Board Release Reconciliation",
-      "cron": "23 * * * *",
+      "cron": "47 * * * *",
       "timezone": "UTC",
       "purpose": "독립 게시판 배포 수렴",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변).",
+      "decided": "2026-12-06 소유자 지시"
     },
     {
       "id": "gha:reconcile-orchestrated-pr-continuity.yml:11,41 * * * *",
