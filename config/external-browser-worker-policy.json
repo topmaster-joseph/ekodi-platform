@@ -38,7 +38,22 @@
     "ekodiCredentialsAttached": false
   },
   "taskProtocol": {
-    "allowedActions": ["goto", "click", "press", "waitFor", "assertText", "snapshot", "screenshot", "probe", "assertRedirect", "assertGone"],
+    "allowedActions": ["goto", "click", "press", "waitFor", "assertText", "snapshot", "screenshot", "probe", "assertRedirect", "assertGone", "saveLicensedImage"],
+    "licensedImageCapture": {
+      "addedAt": "2026-12-06",
+      "approvedBy": "owner",
+      "issue": "topmaster-joseph/ekodi-platform#11160",
+      "purpose": "Capture free-licence stock photos for EKODI pages (e.g. 에코디공방) from EKODI-owned infrastructure, with licence and source recorded.",
+      "hosts": {"images.pexels.com": "pexels-license", "images.unsplash.com": "unsplash-license"},
+      "method": "GET",
+      "redirects": 0,
+      "contentTypes": ["image/jpeg", "image/png", "image/webp"],
+      "maxBytes": 8388608,
+      "maxPerTask": 12,
+      "sourcePageRequired": true,
+      "licenceRecordWrittenWithFile": true,
+      "downloadsDefaultUnchanged": "deny (browser downloads stay blocked; bytes are fetched by the worker request client only)"
+    },
     "addressLifecycleActions": {
       "addedAt": "2026-12-04",
       "purpose": "Read-only proof that a retired address permanently redirects to its canonical EKODI path or no longer answers.",
