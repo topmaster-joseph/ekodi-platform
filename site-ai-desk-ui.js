@@ -42,7 +42,11 @@ function render(d){body.replaceChildren();
  else{stateLine.textContent=(d.siteName||'이 사이트')+' · 내 AI('+d.personalAi.connected.join(', ')+')로 작업합니다. 비용은 내 계정에서 차감됩니다.';input.disabled=false;go.disabled=false}
  if(d.proposals?.length){body.append(el('h4','최근 작업'));d.proposals.slice(0,6).forEach(p=>renderProposal(p,body))}
  if(d.changeRequests?.length){body.append(el('h4','코드·메뉴·스타일 요청 진행'));for(const c of d.changeRequests.slice(0,6)){const card=el('article','','ekodi-sai-card');card.append(el('div',(c.progress==='done'?'끝남':'진행 중')+' · '+(c.taskStateKo||({approved:'중앙 AI 승인',needs_owner:'최고관리자 결정 대기',rejected:'반려'}[c.verdict]||c.verdict))+' · '+new Date(c.createdAt).toLocaleString('ko-KR'),'ekodi-sai-meta'),el('p',c.instruction||''));body.append(card)}}}
-async function load(show=false){try{const r=await call('/status');if(r.status===401||r.status===403||r.status===404){root?.remove();return}if(!root)build();if(r.status!==200){stateLine.textContent='사이트 AI 상태를 확인할 수 없습니다.';return}render(r.data);if(show)panel.hidden=false}catch{if(root)stateLine.textContent='연결 오류 — 잠시 후 다시 시도해 주세요.'}}
+let sessionWaits=0;
+// No session yet (e.g. the admin page is still finishing sign-in): wait locally, up to 60s, instead of an
+// anonymous /status call that can only answer 401 (2026-12-07 logged-in proof).
+function awaitSession(){if(sessionWaits++>=30)return;setTimeout(()=>{token()?load():awaitSession()},2000)}
+async function load(show=false){if(!token()){awaitSession();return}try{const r=await call('/status');if(r.status===401||r.status===403||r.status===404){root?.remove();root=null;return}if(!root)build();if(r.status!==200){stateLine.textContent='사이트 AI 상태를 확인할 수 없습니다.';return}render(r.data);if(show)panel.hidden=false}catch{if(root)stateLine.textContent='연결 오류 — 잠시 후 다시 시도해 주세요.'}}
 async function propose(){const text=input.value.trim();if(text.length<2){input.focus();return}go.disabled=true;go.textContent='처리 중…';
  try{const r=await call('/proposals','POST',{instruction:text});const d=r.data||{};
   if(d.proposal){input.value='';await load();const top=el('div','','ekodi-sai-latest');top.append(el('h4',r.status===202||r.status===422?'중앙 에코디 처리 결과':'새 수정안 (미리보기)'));renderProposal(d.proposal,top);if(d.message)top.append(el('p',d.message,'ekodi-sai-note'));body.prepend(top)}
