@@ -61,6 +61,8 @@ export const LAYOUT_AUDIT_MARKERS=Object.freeze([
   ['raw_nan',/(^|\s)NaN(원|$|\s)/],
   ['load_failed',/데이터를 불러오지 못했습니다|불러오지 못했습니다/],
   ['schema_missing',/목회 데이터 기반 준비 필요|PGRST20[0-9]|42P01/],
+  ['auth_wall',/ROLE_NOT_ALLOWED|CHURCH_STAFF_REQUIRED|권한이 없습니다|로그인이 필요합니다|교적부 보호/],
+  ['still_loading',/확인하고 있습니다\.?$|불러오는 중입니다\.?$/],
 ]);
 const SAFE_KEYS = new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Space']);
 
@@ -181,7 +183,7 @@ function redactNativeDiagnostic(value) {
 }
 export function sanitizeNativeBrowserFailure(error) {
   const code=/^[A-Z][A-Z0-9_]{2,64}$/.test(String(error?.code||''))?error.code:'BROWSER_WORKER_FAILED';
-  return sanitizeNativeBrowserReceipt({ok:false,code,message:clean(error?.message||'Browser task failed',500),completedAt:now()});
+  return sanitizeNativeBrowserReceipt({ok:false,code,message:clean(error?.message||'Browser task failed',500),completedAt:now(),...(error?.diagnostics&&typeof error.diagnostics==='object'?{diagnostics:error.diagnostics}:{})});
 }
 
 export function sanitizeNativeBrowserReceipt(report) {
@@ -619,6 +621,10 @@ export async function runTask(rawTask, options={}){
     const safeReport=sanitizeNativeBrowserReceipt(report);
     await fs.writeFile(path.join(taskDir,'result.json'),JSON.stringify(safeReport,null,2));
     return safeReport;
+  } catch(error) {
+    // Failure diagnostics without page text: where the browser ended, after which step, and which requests failed.
+    try{ error.diagnostics={finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length}; }catch{}
+    throw error;
   } finally {
     await context.close().catch(()=>{});
     await browser.close().catch(()=>{});
