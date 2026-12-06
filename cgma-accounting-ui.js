@@ -2,7 +2,7 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206f';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206g';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -100,7 +100,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const list = s.checks.filter(check => check.code !== 'UNCLASSIFIED');
     // 원본 시트 동기화 상태(총무에게만): 연결 실패나 시트에서 불러온 사실을 알린다.
     const sync = data.sync || {};
-    if (isManager() && sync.enabled && !sync.ok) list.unshift({ message:sync.code === 'GOOGLE_REAUTH_REQUIRED' ? '원본 시트 연결이 끊겼습니다. ekodi.kr/admin/settings/storage 에서 Google 연결을 다시 승인해 주세요. 그동안 여기서 고친 내용은 연결되면 시트에 기록됩니다.' : '원본 시트와 동기화하지 못했습니다. 잠시 후 새로고침해 주세요.' });
+    if (isManager() && sync.enabled && !sync.ok) list.unshift({ message:sync.code === 'GOOGLE_REAUTH_REQUIRED' ? '원본 시트 연결이 끊겼습니다. ekodi.kr/admin/settings/storage 에서 Google 연결을 다시 승인해 주세요. 그동안 여기서 고친 내용은 연결되면 시트에 기록됩니다.' : `원본 시트와 동기화하지 못했습니다(${sync.stage === 'push' ? '웹→시트 기록' : '시트→웹 불러오기'}${sync.status ? ` · ${sync.status}` : ''}${sync.reason ? ` · ${sync.reason}` : ''}). 잠시 후 새로고침해 주세요.` });
     if (isManager() && sync.enabled && sync.ok && sync.available === false) list.unshift({ message:`원본 시트에 ${data.year}년 탭(세부내역${data.year}·예결산${data.year})이 없어 이 연도는 웹에만 저장됩니다.` });
     if (isManager() && sync.pulled) list.unshift({ message:'원본 시트에서 바뀐 내용을 불러왔습니다.' });
     checks.hidden = !isManager() || !list.length;
