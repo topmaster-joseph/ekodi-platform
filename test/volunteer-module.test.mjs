@@ -79,21 +79,18 @@ test('volunteer index and mobile-friendly application are directly accessible',a
  assert.doesNotMatch(html,/운영주체|대표 정찬균|사업자 소재지/);
  assert.equal((await visit('/volunteer/activities/not-an-event')).status,404);
 });
-test('EKODI volunteer and coal activity use two separate primary images, with original flyer retained',async()=>{
+test('EKODI volunteer home uses a real-photo hero and links to the current briquette guide',async()=>{
  const response=await visit('/volunteer');const html=await response.text();
  assert.equal(response.status,200);
- assert.match(html,/class="volunteer-brand-banner"/);
- assert.match(html,/1d0668d9-71d5-4fd7-8cbe-02a7e0a2e8a3\.png/);
- assert.match(html,/class="volunteer-coal-banner"/);
- assert.match(html,/b92a8103-0ca0-427e-aa18-c2ba667c711c\.png/);
- assert.match(html,/width="1672" height="481"/);
- assert.match(html,/width="1672" height="448"/);
- assert.match(html,/class="volunteer-original"/);
- assert.match(html,/0e814c8e-34ca-4768-b1c0-66c3f6a61a53\.jpg/);
- assert.match(html,/\?apply=volunteer#volunteer-form">봉사 신청하기<\/a>/);
- assert.match(html,/\?apply=pledge#volunteer-form">후원 신청하기<\/a>/);
- assert.doesNotMatch(html,/함께하는 마음이|자원봉사 참여부터 물품 후원까지/);
- assert.equal((html.match(/class="cta volunteer-primary"/g)||[]).length,1);
+ assert.match(html,/class="volunteer-brand-banner volunteer-real-hero"/);
+ assert.match(html,/src="\/volunteer\/assets\/main\.jpg" width="1600" height="560"/);
+ assert.doesNotMatch(html,/1d0668d9-71d5-4fd7-8cbe-02a7e0a2e8a3\.png/);
+ assert.match(html,/<a class="volunteer-coal-link" href="\/volunteer\/activities\/2026-coal-delivery" data-volunteer-coal-link/);
+ assert.match(html,/연탄봉사 안내/);
+ assert.match(html,/현장 사진 19장/);
+ assert.doesNotMatch(html,/신청기간 연장|\?apply=volunteer#volunteer-form/);
+ const hero=await visit('/volunteer/assets/main.jpg');
+ assert.equal(hero.status,200);assert.equal(hero.headers.get('content-type'),'image/jpeg');
  const detail=await visit('/volunteer/activities/2026-coal-delivery');
  const detailHtml=await detail.text();
  assert.match(detailHtml,/b92a8103-0ca0-427e-aa18-c2ba667c711c\.png/);
@@ -109,7 +106,7 @@ test('EKODI volunteer and coal activity use two separate primary images, with or
  assert.match(detailHtml,/data-volunteer-donation-info hidden/);
  assert.match(detailHtml,/2026년 12월 3일\(목\) 오후 11시 59분/);
  const css=await readFile(new URL('../space/volunteer.css',import.meta.url),'utf8');
- assert.match(css,/\.volunteer-brand-banner img,\.volunteer-coal-banner img\s*\{[^}]*width:100%/);
+ assert.match(css,/\.volunteer-real-hero img\{[^}]*object-fit:cover/);
  assert.match(css,/@media\(max-width:700px\)/);
 });
 test('rejects missing consent, invalid counts, cross-site origins, and untrusted campaigns',async()=>{
