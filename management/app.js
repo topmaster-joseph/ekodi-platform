@@ -2,7 +2,7 @@ const cfg=window.EKODI_MANAGEMENT_CONFIG||{};
 const SESSION_KEY='ekodi-management-session';
 const SELECTION_KEY='ekodi-management-selection-v1';
 const $=id=>document.getElementById(id);
-const state={session:null,catalog:[],selection:null,spaces:[],spacesRequest:0,selectedWorkspace:null,managementView:'spaces',siteDiagnosis:null,siteDiagnosisEpoch:0};
+const state={session:null,catalog:[],selection:null,spaces:[],spacesRequest:0,selectedWorkspace:null,managementView:'spaces',siteDiagnosis:null,siteDiagnosisEpoch:0,siteAiCollaboration:null,siteAiCollaborationEpoch:0};
 
 const CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token',SSO_SUPPRESS_KEY='ekodi-management-sso-suppress-v1';
 // 중앙 EKODI 로그인(같은 ekodi.kr 출처의 Supabase 세션)을 이어받아 다시 로그인하지 않는다. 이 탭에서 로그아웃한 경우에만 이어받지 않는다.
@@ -421,7 +421,111 @@ function siteDiagnosisKey(space){
 function resetSiteDiagnosis(){
   state.siteDiagnosisEpoch+=1;
   state.siteDiagnosis=null;
+  state.siteAiCollaborationEpoch+=1;
+  state.siteAiCollaboration=null;
 }
+// Site-AI status is the existing SITE-AI-DESK-001 server-authorized read-only
+// endpoint. It confirms Desk policy/proposals, NEVER actual agent heartbeat/liveness.
+const SITE_AI_DESK_CONTRACT='EKODI-SITE-AI-DESK-001';
+const SITE_AI_STATES=new Set(['proposed','applying','applied','rejected','rolled_back','escalated','central_approved','central_rejected','expired','failed']);
+function verifiedSiteAiDeskStatus(data,space){
+  if(!data||data.ok!==true||data.policyId!==SITE_AI_DESK_CONTRACT||data.siteKey!==space.slug
+    ||typeof data.enabled!=='boolean'||!Array.isArray(data.proposals)||!Array.isArray(data.changeRequests))return null;
+  const proposals=data.proposals.slice(0,12).filter(item=>SITE_AI_STATES.has(item?.status));
+  const requests=data.changeRequests.slice(0,8).filter(item=>item&&typeof item==='object');
+  // Never expose provider credentials, user emails, raw proposal text or cross-site details.
+  return Object.freeze({
+    enabled:data.enabled,
+    proposed:proposals.filter(p=>p.status==='proposed').length,
+    applied:proposals.filter(p=>p.status==='applied').length,
+    central:proposals.filter(p=>p.status==='central_approved'||p.status==='escalated').length,
+    requestCount:requests.length,
+    checkedAt:new Date().toISOString()
+  });
+}
+function renderSiteAiCollaboration(){
+  const button=$('siteAiCollaborationCheck'),status=$('siteAiCollaborationStatus');
+  const summary=$('siteAiCollaborationSummary'),link=$('siteAiCollaborationOpen');
+  if(!button||!status||!summary||!link)return;
+  const space=selectedVerifiedWorkspace();
+  const eligible=Boolean(activeSession()&&space?.status==='active'&&validSpaceUrl(space.slug));
+  button.disabled=!eligible;
+  link.hidden=!eligible;
+  link.href=eligible?validSpaceUrl(space.slug)+'/admin/services':'#';
+  summary.replaceChildren();
+  if(!eligible){
+    status.textContent='운영 공간을 선택하면 해당 사이트 AI의 관리 상태를 확인할 수 있습니다.';
+    return;
+  }
+  const record=state.siteAiCollaboration?.key===siteDiagnosisKey(space)?state.siteAiCollaboration:null;
+  if(!record){
+    status.textContent='사이트AI 데스크 미조회 · 실제 AI 가동 여부 미검증';
+    return;
+  }
+  if(record.pending){
+    button.disabled=true;
+    status.textContent='선택한 사이트의 관리 권한과 AI 데스크를 확인 중입니다.';
+    return;
+  }
+  if(record.error){
+    status.textContent=record.error==='login'
+      ?'에코디 로그인 또는 사이트AI 인증을 다시 확인해야 합니다. 경영 로그인 권한은 변경되지 않았습니다.'
+      :record.error==='forbidden'
+        ?'해당 사이트AI의 관리자 권한이 없습니다. 중앙에서 확인된 작업공간 소속과 사이트AI 관리권한은 서로 다를 수 있습니다.'
+        :'해당 사이트AI 데스크 상태를 확인하지 못했습니다. 가동이나 장애로 판정하지 않습니다.';
+    return;
+  }
+  const desk=record.desk;
+  if(!desk)return;
+  status.textContent='사이트AI 데스크 권한 확인됨 · 정책 '+(desk.enabled?'활성':'일시정지')
+    +' · 실제 AI 실행·가동 상태는 별도 검증 필요';
+  const items=[
+    ['사이트AI 상태',desk.enabled?'관리 데스크 사용 가능':'관리 데스크 일시정지'],
+    ['최근 제안(최대 12건)','검토 대기 '+desk.proposed+' · 적용 '+desk.applied+' · 중앙 협업 '+desk.central],
+    ['중앙 변경 요청(최대 8건)',desk.requestCount+'건의 요청 메타데이터 확인'],
+    ['근거',SITE_AI_DESK_CONTRACT+' · '+desk.checkedAt+' 조회']
+  ];
+  for(const [name,value] of items){
+    const row=document.createElement('div'),label=document.createElement('strong'),detail=document.createElement('span');
+    label.textContent=name;detail.textContent=value;row.append(label,detail);summary.append(row);
+  }
+}
+async function checkSiteAiCollaboration(){
+  const space=selectedVerifiedWorkspace();
+  if(!activeSession()||space?.status!=='active'||!validSpaceUrl(space.slug))return;
+  const epoch=++state.siteAiCollaborationEpoch,key=siteDiagnosisKey(space);
+  const serial=state.spacesRequest,token=state.session.accessToken,userId=state.session.user.id;
+  const isCurrent=()=>{
+    const selected=selectedVerifiedWorkspace();
+    return activeSession()&&state.session?.accessToken===token&&state.session?.user?.id===userId
+      &&serial===state.spacesRequest&&epoch===state.siteAiCollaborationEpoch&&siteDiagnosisKey(selected)===key;
+  };
+  state.siteAiCollaboration={key,pending:true};renderSiteAiCollaboration();
+  try{
+    // Same apex, authenticated by the existing Supabase identity. The native Site
+    // AI Desk independently checks canManageSiteSubject; Management cannot grant it.
+    const response=await fetch('/api/site-ai/status?site='+encodeURIComponent(space.slug),{
+      method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error',
+      headers:{authorization:'Bearer '+token,accept:'application/json'}
+    });
+    if(!isCurrent())return;
+    if(response.status===401||response.status===403){
+      state.siteAiCollaboration={key,error:response.status===401?'login':'forbidden'};
+      renderSiteAiCollaboration();return;
+    }
+    if(!response.ok)throw new Error('site_ai_desk_unavailable');
+    const data=await response.json();
+    if(!isCurrent())return;
+    const desk=verifiedSiteAiDeskStatus(data,space);
+    if(!desk)throw new Error('site_ai_desk_scope_mismatch');
+    state.siteAiCollaboration={key,desk};renderSiteAiCollaboration();
+  }catch{
+    if(!isCurrent())return;
+    state.siteAiCollaboration={key,error:'unavailable'};
+    renderSiteAiCollaboration();
+  }
+}
+
 function siteDiagnosisReport(space,snapshot=null){
   if(!space||space.status!=='active')return{areas:[],actions:[],evidenceCount:0};
   const metrics=space.kind==='store'&&storeSummaryIsValid(snapshot,space)?snapshot.summary:null;
@@ -456,6 +560,7 @@ function renderSiteDiagnosis(){
   selector.replaceChildren();
   const prompt=document.createElement('option');prompt.value='';prompt.textContent='진단할 운영 공간 선택';selector.append(prompt);
   const space=selectedVerifiedWorkspace();
+  renderSiteAiCollaboration();
   for(const [index,item] of state.spaces.entries()){
     if(item.status!=='active'||!validSpaceUrl(item.slug))continue;
     const option=document.createElement('option');option.value=String(index);
@@ -545,6 +650,14 @@ function prepareSiteDiagnosisDraft(){
     '', '[분야별 현황]'
   ];
   for(const area of report.areas)lines.push('- '+area.name+' ['+(area.verified?'근거 확인':'자료 미확인')+']: '+area.details);
+  const collaboration=state.siteAiCollaboration?.key===siteDiagnosisKey(space)?state.siteAiCollaboration:null;
+  lines.push('','[사이트관리AI 협업 확인]');
+  if(collaboration?.desk){
+    lines.push('사이트AI 데스크: 관리자 권한 확인 · 정책 '+(collaboration.desk.enabled?'활성':'일시정지'));
+    lines.push('중앙 변경 요청 메타데이터: '+collaboration.desk.requestCount+'건 (최근 최대 8건)');
+    lines.push('사이트AI 실행/가동: 별도 서명된 증거 없음 · 미검증');
+  }else lines.push('사이트AI 데스크: 미조회 또는 별도 관리자 권한 미확인 · 실제 실행 미검증');
+  lines.push('진단안 전달: 해당 사이트의 사이트AI 관리화면에서 검토 후 접수; 이 초안은 자동 전송하지 않음.');
   lines.push('','[개선과제 초안 — 승인 전]');
   report.actions.forEach((item,index)=>lines.push((index+1)+'. '+item.priority+' '+item.title+' / '+item.reason+' / '+item.source));
   lines.push('','[승인 및 실증 원칙]','- 사이트 책임자·중앙 오케스트레이터가 원본과 권한을 확인하고 변경 범위를 승인할 것.',
@@ -965,6 +1078,7 @@ $('siteDiagnosisWorkspace').addEventListener('change',()=>{
   const space=state.spaces[index];
   if(space&&space.status==='active'&&validSpaceUrl(space.slug))selectVerifiedWorkspace(space);
 });
+$('siteAiCollaborationCheck').addEventListener('click',checkSiteAiCollaboration);
 $('siteDiagnosisRun').addEventListener('click',runSiteDiagnosis);
 $('siteDiagnosisPlan').addEventListener('click',prepareSiteDiagnosisDraft);
 $('siteDiagnosisCopy').addEventListener('click',copySiteDiagnosisDraft);
