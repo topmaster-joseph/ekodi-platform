@@ -55,7 +55,7 @@ export async function providerFetch(providerId,url,normalize,{fetchImpl=globalTh
     s.failures++;s.lastFailureAt=new Date(t).toISOString();s.lastError=String(error?.message||error).slice(0,120);
     if(s.failures>=BREAKER.threshold)s.openUntil=t+BREAKER.openMs;
     if(stale)return {data:stale,cache:'stale',reason:'upstream_failed'};
-    return {data:null,error:'upstream_unavailable'};
+    return {data:null,error:'upstream_unavailable',detail:s.lastError};
   }
 }
 export function trendHealth(now=Date.now(),env={}){const TREND_SOURCES=sourcesWithStatus(env);
@@ -101,12 +101,12 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
   if(deep&&phrase){
     const g=gdeltRequest(phrase);const gr=await providerFetch('gdelt',g.url,normalizeGdelt,opt);
     if(gr.data?.length>=84){news=gr.data;provenance.push({source:'gdelt-doc',label:'GDELT — '+g.phrase,url:g.sourceUrl,period:`${gr.data[0].date}~${gr.data.at(-1).date}`,cache:gr.cache,stale:gr.cache==='stale'})}
-    else notes.push('gdelt_'+(gr.error||'too_short'));
+    else notes.push('gdelt_'+(gr.error||'too_short')+(gr.detail?':'+gr.detail:''));
     const o=openalexRequest(phrase,{now:new Date(t),apiKey:env.OPENALEX_API_KEY||null});const or=await providerFetch('openalex',o.url,normalizeOpenalex,opt);
     if(or.data){research=or.data.years;provenance.push({source:'openalex',label:'OpenAlex — "'+phrase+'"',url:o.sourceUrl,period:Object.keys(research).join(','),cache:or.cache,stale:or.cache==='stale'})}
-    else notes.push('openalex_'+or.error);
+    else notes.push('openalex_'+or.error+(or.detail?':'+or.detail:''));
     const y=new Date(t).getUTCFullYear(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-    const yearly=async(id,mk,parse,o2={})=>{const out={};let srcUrl=null;for(const yr of [y-2,y-1]){const rq=mk(phrase,yr);srcUrl=rq.sourceUrl;const r=await providerFetch(id,rq.url,parse,{...opt,...o2});if(r.data==null)return {error:r.error};if(id==='arxiv'&&r.cache==='miss'&&yr===y-2)await sleep(3100);out[yr]=typeof r.data==='number'?r.data:r.data.total}return {years:out,url:srcUrl}};
+    const yearly=async(id,mk,parse,o2={})=>{const out={};let srcUrl=null;for(const yr of [y-2,y-1]){const rq=mk(phrase,yr);srcUrl=rq.sourceUrl;const r=await providerFetch(id,rq.url,parse,{...opt,...o2});if(r.data==null)return {error:r.error+(r.detail?':'+r.detail:'')};if(id==='arxiv'&&r.cache==='miss'&&yr===y-2)await sleep(3100);out[yr]=typeof r.data==='number'?r.data:r.data.total}return {years:out,url:srcUrl}};
     const ax=await yearly('arxiv',arxivYearRequest,parseArxivTotal,{text:true,accept:'application/atom+xml'});
     if(ax.years){preprints=ax.years;provenance.push({source:'arxiv',label:'arXiv — "'+phrase+'"',url:ax.url,period:Object.keys(ax.years).join(','),cache:'miss',stale:false})}else notes.push('arxiv_'+ax.error);
     const gh=await yearly('github',githubYearRequest,normalizeGithubTotal,{accept:'application/vnd.github+json',headers:env.GITHUB_TRENDS_TOKEN?{authorization:'Bearer '+env.GITHUB_TRENDS_TOKEN}:{}});
