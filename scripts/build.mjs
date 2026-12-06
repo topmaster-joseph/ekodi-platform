@@ -40,6 +40,13 @@ await Promise.all([
   cp(`${root}prototypes/cgma-edoc-sign.html`,`${output}cgma/sign/index.html`),
   cp(`${root}prototypes/cgma-edoc-sign.js`,`${output}cgma/sign/app.js`),
 ]);
+// The same signing page serves every other EKODI site at /edocs/sign/#token (site name comes from the API).
+await mkdir(`${output}edocs/sign/`,{recursive:true});
+await Promise.all([
+  readFile(`${root}prototypes/cgma-edoc-sign.html`,'utf8').then(html=>writeFile(`${output}edocs/sign/index.html`,
+    html.replaceAll('청계면상인회 · 전자문서','에코디 · 전자문서').replace('<title>청계면상인회 전자서명</title>','<title>에코디 전자서명</title>'))),
+  cp(`${root}prototypes/cgma-edoc-sign.js`,`${output}edocs/sign/app.js`),
+]);
 // CGMA motor festival 2026: public application + admin pages; data only via the Control API.
 await mkdir(`${output}cgma/motor-festival-2026/admin/`,{recursive:true});
 await Promise.all([

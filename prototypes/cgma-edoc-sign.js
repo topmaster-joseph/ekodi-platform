@@ -1,6 +1,8 @@
-// 청계면상인회 전자서명 페이지. The token lives only in the URL fragment and is sent to the
-// same-origin Control API in the x-ekodi-sign-token header. All text is rendered with textContent.
-const API='/api/cgma/edocs/sign';
+// 에코디 전자서명 페이지(/cgma/sign/ 청계면상인회, /edocs/sign/ 다른 모든 사이트). The token lives only in the
+// URL fragment and is sent to the same-origin Control API in the x-ekodi-sign-token header. All text is
+// rendered with textContent; the owning site's name comes from the API answer.
+const SHARED_PAGE=location.pathname.startsWith('/edocs/');
+const API=SHARED_PAGE?'/api/workspace-edocs/sign':'/api/cgma/edocs/sign';
 const SVG_NS='http://www.w3.org/2000/svg';
 const app=document.getElementById('app');
 const token=(location.hash||'').replace(/^#/,'').trim();
@@ -181,8 +183,15 @@ function render(flash=''){
   app.replaceChildren(...nodes);
 }
 
+function showOrg(){
+  const label=String(view?.workspace?.label||'').trim();
+  if(!label)return;
+  const org=document.getElementById('org');
+  if(org)org.textContent=`${label} · 전자문서`;
+  document.title=`${label} 전자서명`;
+}
 async function load(flash=''){
-  try{view=await api();render(flash);}
+  try{view=await api();showOrg();render(flash);}
   catch(error){app.replaceChildren(notice(error.message||'서명 정보를 불러오지 못했습니다.','error'));}
 }
 

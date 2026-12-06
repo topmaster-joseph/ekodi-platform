@@ -281,7 +281,7 @@ try {
   // 8b. 화면 구조: the shell's top summary boxes are gone; counts sit in the list's status bar (filter chips).
   await admin.locator('.cgma-edoc-statusbar').waitFor();
   const top = await admin.evaluate(() => ({ cardsHeight: document.getElementById('summaryCards').getBoundingClientRect().height,
-    chips: [...document.querySelectorAll('.cgma-edoc-chip')].map(c => c.textContent) }));
+    chips: [...document.querySelectorAll('.cgma-edoc-statusbar .cgma-edoc-chip')].map(c => c.textContent) }));
   check('상단 요약 상자 제거 · 상태별 개수는 목록 위 상태 막대로', top.cardsHeight === 0 && top.chips[0] === '전체7' && top.chips.length === 6, top);
   await admin.getByRole('button', { name: /^보관/ }).click();
   await admin.waitForFunction(() => document.querySelector('.cgma-edoc-chip[aria-pressed="true"]')?.textContent.startsWith('보관'));
