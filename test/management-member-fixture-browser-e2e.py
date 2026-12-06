@@ -15,7 +15,7 @@ import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from playwright.sync_api import sync_playwright
 
@@ -100,6 +100,20 @@ def loopback_server(fixture):
                         return self.reply(503, {"error": "fixture_unavailable"})
                     spaces = [] if fixture.revoke else [{**WORKSPACE, "role": fixture.role}]
                     return self.reply(200, {"spaces": spaces, "scope": "authenticated-member-only"})
+                if path == "/api/site-ai/status":
+                    site = parse_qs(urlparse(self.path).query).get("site", [""])[0]
+                    if site != WORKSPACE["slug"]:
+                        return self.reply(403, {"error": "fixture_wrong_site"})
+                    if fixture.role != "store_owner" or fixture.revoke:
+                        return self.reply(403, {"error": "fixture_site_admin_required"})
+                    # This response proves a Site AI Desk fixture contract, NOT a
+                    # real agent heartbeat, generation, or production deployment.
+                    return self.reply(200, {
+                        "ok": True, "policyId": "EKODI-SITE-AI-DESK-001",
+                        "siteKey": site, "enabled": True,
+                        "proposals": [{"status": "proposed"}, {"status": "central_approved"}],
+                        "changeRequests": [{"id": "isolated-task"}],
+                    })
                 if path == "/api/store-summary":
                     # Synthetic menu/connection configuration, strictly loopback-only.
                     # Not a financial or production telemetry source.
@@ -193,6 +207,18 @@ def check_viewports(browser, base, fixture):
             check(len(metrics["tabs"]) == 4 and all(t["visible"] and t["left"] >= -1 and t["right"] <= width + 1
                 for t in metrics["tabs"]), f"{width}px: four workbench tabs overflow")
             choose_and_enable_growth(page)
+            check(page.locator("#siteAiCollaborationSummary").locator("div").count() == 0,
+                  "Site AI status must not be fetched without explicit member action")
+            page.locator("#siteAiCollaborationCheck").click()
+            page.wait_for_function(
+                "document.querySelectorAll('#siteAiCollaborationSummary > div').length === 4",
+                timeout=10000
+            )
+            check("실제 AI 실행·가동 상태는 별도 검증 필요" in page.locator("#siteAiCollaborationStatus").inner_text(),
+                  "Desk status must not masquerade as running Site AI")
+            check(page.locator("#siteAiCollaborationOpen").get_attribute("href")
+                  == "https://ekodi.kr/fixture-safe-store/admin/services",
+                  "native Site AI link must remain on the exact authorized workspace")
             check(page.locator("#siteDiagnosisEvidence .site-diagnosis-area").count() == 5,
                   f"{width}px: five evidence-based diagnostic areas missing")
             check(page.locator('#siteDiagnosisEvidence [data-evidence="verified"]').count() == 1,
@@ -245,6 +271,10 @@ def check_role_and_refresh(browser, base, fixture):
               "previous tenant growth details remained visible during recheck")
         check("재확인 중" in page.locator("#workbenchScope").inner_text(), "pending scope not announced")
         check(page.locator("#siteDiagnosisDraftWrap").is_hidden(), "old draft visible during role recheck")
+        check(page.locator("#siteAiCollaborationSummary").locator("div").count() == 0,
+              "previous owner's Site AI status retained during membership recheck")
+        check(page.locator("#siteAiCollaborationOpen").is_hidden(),
+              "native Site AI admin entry must be hidden until membership reverified")
         check(page.locator("#siteDiagnosisDraft").input_value() == "",
               "old role's diagnosis text retained during pending verification")
         fixture.release.set()
@@ -254,6 +284,9 @@ def check_role_and_refresh(browser, base, fixture):
               "role downgrade reselected previous owner scope")
         page.locator("#verifiedSpacesList .space-select").first.click()
         page.locator("#viewGrowth").click()
+        page.locator("#siteAiCollaborationCheck").click()
+        check("관리자 권한이 없습니다" in page.locator("#siteAiCollaborationStatus").inner_text(),
+              "Site AI Desk must separately deny store-staff access")
         check(page.locator("#growthWorkspaceDetails").get_by_text("공식 완료 주문·매출 조회").count() == 0,
               "store staff can see owner-only financial control")
         print("PASS isolated member fixture: pending sensitive-view clearing and owner-to-staff downgrade")
