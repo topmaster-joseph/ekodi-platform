@@ -183,7 +183,7 @@ function redactNativeDiagnostic(value) {
 }
 export function sanitizeNativeBrowserFailure(error) {
   const code=/^[A-Z][A-Z0-9_]{2,64}$/.test(String(error?.code||''))?error.code:'BROWSER_WORKER_FAILED';
-  return sanitizeNativeBrowserReceipt({ok:false,code,message:clean(error?.message||'Browser task failed',500),completedAt:now()});
+  return sanitizeNativeBrowserReceipt({ok:false,code,message:clean(error?.message||'Browser task failed',500),completedAt:now(),...(error?.diagnostics&&typeof error.diagnostics==='object'?{diagnostics:error.diagnostics}:{})});
 }
 
 export function sanitizeNativeBrowserReceipt(report) {
@@ -621,6 +621,10 @@ export async function runTask(rawTask, options={}){
     const safeReport=sanitizeNativeBrowserReceipt(report);
     await fs.writeFile(path.join(taskDir,'result.json'),JSON.stringify(safeReport,null,2));
     return safeReport;
+  } catch(error) {
+    // Failure diagnostics without page text: where the browser ended, after which step, and which requests failed.
+    try{ error.diagnostics={finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length}; }catch{}
+    throw error;
   } finally {
     await context.close().catch(()=>{});
     await browser.close().catch(()=>{});
