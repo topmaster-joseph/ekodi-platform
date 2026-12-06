@@ -25,6 +25,17 @@ const QTIN=[
   ['/ekodichurch/#together','함께하기'],
   ['/qtin/church','큐티인 신청']
 ];
+// Owner-approved 2026-12-07: site AI pilot (에코디교회 사이트 AI → 중앙 AI 검토 승인, ekodi-church #226)
+// adds '주보' right after 예배·방송, pointing to the latest-bulletin page.
+const QTIN_BULLETIN=[
+  ['/ekodichurch/notices/','공지사항'],
+  ['/ekodichurch/devotion/','매일묵상'],
+  ['/ekodichurch/#worship','예배·방송'],
+  ['/ekodichurch/worship/','주보'],
+  ['/ekodichurch/schedule/','주요일정'],
+  ['/ekodichurch/#together','함께하기'],
+  ['/qtin/church','큐티인 신청']
+];
 const matchesItems=(items,contract)=>items.length===contract.length&&contract.every(([href,label],index)=>items[index][0]===href&&items[index][1]===label);
 const requiredNested=[
   "['예배안내','#worship']",
@@ -51,7 +62,7 @@ const links=nav=>[...nav.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([,attrs,
 export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
   const nav=extractNav(html),items=links(nav);
   const legacy=items.some(([href,label])=>href==='#weekly-worship'&&label==='예배자료');
-  const modernMy=matchesItems(items,MODERN),modernQtin=matchesItems(items,QTIN);
+  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernQtin=matchesItems(items,QTIN)||modernBulletin;
   const modern=options.requireQtinPrimary===true?modernQtin:(modernMy||modernQtin);
   if(legacy && modern)fail('ambiguous navigation version');
   if(legacy){
@@ -59,7 +70,7 @@ export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
     if(!html.includes('data-church-weekly'))fail('legacy worship editor missing');
     return Object.freeze({contract:'legacy-reviewed',primaryItems:items.length});
   }
-  if(!modern)fail('unapproved primary navigation; expected original 예배자료 or exact six-item menu');
+  if(!modern)fail('unapproved primary navigation; expected original 예배자료, the exact six-item menu or the approved seven-item 주보 menu');
   if(!html.includes('src="church-section-nav.js" defer'))fail('selected-content controller not loaded');
   if(!html.includes('church-compact-navigation.css'))fail('responsive navigation stylesheet missing');
   if(!html.includes('data-church-weekly'))fail('date-scoped worship content missing');
@@ -73,7 +84,7 @@ export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
     fail('back-forward navigation restoration missing');
   if(nav.includes('오늘의 삶')||nav.includes('공동체')||nav.includes('협력소식'))
     fail('retired primary menu item returned');
-  return Object.freeze({contract:modernQtin?'six-item-qtin-selected-content':'six-item-selected-content',primaryItems:6,contextItems:requiredNested.length});
+  return Object.freeze({contract:modernBulletin?'seven-item-qtin-bulletin-selected-content':modernQtin?'six-item-qtin-selected-content':'six-item-selected-content',primaryItems:items.length,contextItems:requiredNested.length});
 }
 
 
@@ -86,7 +97,7 @@ export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
 export function verifyChurchPublicSubpageNavigation(html,page,options={}) {
   if(!['devotion','notices','schedule'].includes(page))fail('unsupported subpage');
   const nav=extractNav(html),items=links(nav);
-  const modernMy=matchesItems(items,MODERN),modernQtin=matchesItems(items,QTIN);
+  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernQtin=matchesItems(items,QTIN)||modernBulletin;
   if(!(options.requireQtinPrimary===true?modernQtin:(modernMy||modernQtin))){
     fail('public '+page+' subpage has stale or inconsistent six-item navigation');
   }
@@ -107,7 +118,7 @@ export function verifyChurchPublicSubpageNavigation(html,page,options={}) {
     schedule:['data-church-shared-schedules','data-church-public-manage hidden']
   };
   for(const marker of required[page])if(!html.includes(marker))fail('public '+page+' content/role guard missing: '+marker);
-  return Object.freeze({contract:modernQtin?'six-item-qtin-subpage':'six-item-subpage',page,primaryItems:6});
+  return Object.freeze({contract:modernBulletin?'seven-item-qtin-bulletin-subpage':modernQtin?'six-item-qtin-subpage':'six-item-subpage',page,primaryItems:items.length});
 }
 
 if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1]){
