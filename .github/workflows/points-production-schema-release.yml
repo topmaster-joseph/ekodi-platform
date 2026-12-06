@@ -72,14 +72,16 @@ jobs:
           node -e '
             const r=JSON.parse(process.argv[1]);
             const ageH=(Date.now()-Date.parse(r.updated_at))/36e5;
-            if(!/points-protected-logical-backup\.yml$/.test(String(r.path||'').replace(/@.*/,'')))throw new Error("BACKUP_RUN_WRONG_WORKFLOW");
+            if(!/points-protected-logical-backup\.yml$/.test(String(r.path||"").replace(/@.*/,"")))throw new Error("BACKUP_RUN_WRONG_WORKFLOW");
             if(r.conclusion!=="success")throw new Error("BACKUP_RUN_NOT_SUCCESSFUL");
             if(r.head_branch!=="main")throw new Error("BACKUP_RUN_NOT_MAIN");
             if(!(ageH>=0&&ageH<=72))throw new Error("BACKUP_RUN_TOO_OLD");
             console.log(JSON.stringify({backup_run:r.id,backup_age_hours:Math.round(ageH*10)/10}));
           ' "$run"
-          gh run view "$BACKUP_RUN_ID" --repo "$GITHUB_REPOSITORY" --log \
-            | grep -q '"automated_restore_verified":true' || { echo '::error::BACKUP_RESTORE_EVIDENCE_MISSING'; exit 2; }
+          # Read the whole log first: grep -q on a pipe would SIGPIPE gh under pipefail.
+          gh run view "$BACKUP_RUN_ID" --repo "$GITHUB_REPOSITORY" --log > /tmp/backup-run.log
+          grep -q '"automated_restore_verified":true' /tmp/backup-run.log || { echo '::error::BACKUP_RESTORE_EVIDENCE_MISSING'; exit 2; }
+          rm -f /tmp/backup-run.log
           [[ "$SUPABASE_PROD_DB_URL" =~ ^postgres(ql)?://[^[:space:]]+$ ]] || { echo '::error::PRODUCTION_DB_URL_MISSING'; exit 2; }
 
       - name: Build the ordered release plan
