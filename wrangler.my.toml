@@ -8,7 +8,10 @@ routes = []
 [vars]
 DATA_ENABLED = "true"
 # Points stay inactive until review, migrations and live E2E all pass.
-POINTS_ENABLED = "false"
+# Owner approval 2026-12-06: production points (read-only history, presence
+# heartbeats) after the schema release and points-api deploy. Earning still
+# requires an enabled site and rule.
+POINTS_ENABLED = "true"
 DATA_MODE = "production"
 SUPABASE_URL = "https://renzehysxirjilvdxacv.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_"
