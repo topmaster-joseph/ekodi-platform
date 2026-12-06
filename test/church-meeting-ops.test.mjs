@@ -22,15 +22,12 @@ test('church worship ops is wired into My EKODI',()=>{
   assert.match(ops,/ekodi\.kr\/ekodichurch\/live\//);
 });
 
-test('church worship ops prepares all required outputs',()=>{
-  assert.match(ops,/bulletinHtml/);
-  assert.match(ops,/PptxGenJS/);
-  assert.match(ops,/buildHomepage/);
-  assert.match(ops,/buildLive/);
-  assert.match(ops,/data-cmo-action="all"/);
-  assert.match(ops,/data-cmo-action="homepage"/);
-  assert.match(ops,/church_worship_materials/);
-  assert.match(ops,/resolution=merge-duplicates/);
+test('My EKODI church card is read-only and points to the single 예배준비실 editor',()=>{
+  assert.match(ops,/https:\/\/ekodi\.kr\/ekodichurch\/my\/\?tab=prep/);
+  assert.match(ops,/예배준비실 열기/);
+  assert.match(ops,/church_worship_materials\?/); // status read only
+  assert.doesNotMatch(ops,/resolution=merge-duplicates/,'no second write path to worship materials');
+  assert.doesNotMatch(ops,/data-cmo-action="(all|homepage|save)"/);
 });
 
 test('My EKODI hands the same draft to the church console',()=>{
