@@ -1591,7 +1591,8 @@
       "fair_use_limits_and_rationale",
       "user_impact",
       "consent_and_cancellation",
-      "tests_and_rollback"
+      "tests_and_rollback",
+      "selected_subscription_kinds_and_periods"
     ],
     "proposalOwner": "site_ai",
     "reviewOwner": "ekodi_ai_orchestrator",
@@ -1602,6 +1603,32 @@
       "scripts/validate-constitution.mjs",
       "scripts/validate-universal-membership.mjs"
     ],
-    "implementationStatus": "tracked-per-service-until-production-evidence"
+    "implementationStatus": "tracked-per-service-until-production-evidence",
+    "subscriptionPortfolio": {
+      "allowedKinds": [
+        "free",
+        "feature_addon",
+        "light",
+        "standard",
+        "pro",
+        "automation",
+        "time_pass",
+        "usage_pass",
+        "optional_bundle",
+        "organization",
+        "public_interest_support"
+      ],
+      "periodOptions": [
+        "day",
+        "week",
+        "month",
+        "year"
+      ],
+      "siteAiSelectsRelevantKinds": true,
+      "mandatoryBundlesForbidden": true,
+      "oneTimePassAutoRenewalForbidden": true,
+      "priceAndActivationApprovalRequired": true,
+      "freeAlwaysAvailable": true
+    }
   }
 }
