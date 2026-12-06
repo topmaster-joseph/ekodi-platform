@@ -35,5 +35,5 @@ test('converge uses the workflows token only to retry a merge GITHUB_TOKEN was r
   assert.equal(uses.length,1);
   assert.match(converge,/if\(!\(integrationScopeRefusal\(first\.r,first\.data\)&&workflowsToken\)\)return first;[\s\S]{0,200}api\('\/pulls\/'\+pr\.number\+'\/merge',\{method:'PUT',token:workflowsToken,body:mergeBody\}\)/);
   assert.doesNotMatch(converge,/console\.[a-z]+\([^)]*workflowsToken\b(?!\))/);
-  assert.match(converge,/authorization:`Bearer \$\{overrideToken\|\|token\}`/);
+  assert.match(converge,/authorization:`Bearer \$\{overrideToken\|\|\(useRead\?readToken:token\)\}`/);
 });
