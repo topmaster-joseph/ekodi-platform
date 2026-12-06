@@ -21,6 +21,9 @@ export const CGMA_ACCOUNTING_PATH = '/cheonggye-accounting';
 const sheetIdFromUrl = value => /\/spreadsheets\/d\/([A-Za-z0-9_-]{20,100})/.exec(String(value || ''))?.[1] || '';
 
 const readySchemas = new WeakSet();
+const PROOF_TYPES = new Map([['image/jpeg','jpg'],['image/png','png'],['image/webp','webp']]);
+const PROOF_MAX_BYTES = 5 * 1024 * 1024;
+
 export async function ensureAccountingSchema(db) {
   if (readySchemas.has(db)) return;
   await db.batch([
@@ -28,6 +31,8 @@ export async function ensureAccountingSchema(db) {
     db.prepare(`CREATE INDEX IF NOT EXISTS cgma_acc_entries_year ON cgma_acc_entries(year, entry_date, seq)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_budget (id TEXT PRIMARY KEY, year TEXT NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '', budget INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS cgma_acc_budget_year ON cgma_acc_budget(year, direction, sort)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_proofs (id TEXT PRIMARY KEY, year TEXT NOT NULL, account_id TEXT NOT NULL, r2_key TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, uploaded_by TEXT NOT NULL, uploaded_at TEXT NOT NULL)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS cgma_acc_proofs_account ON cgma_acc_proofs(year, account_id, uploaded_at)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_accounts (id TEXT PRIMARY KEY, purpose TEXT NOT NULL, bank TEXT NOT NULL, number TEXT NOT NULL DEFAULT '', balance INTEGER, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, actor TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`),
@@ -102,13 +107,17 @@ export const isBlankYear = ({ entries = [], budget = {} } = {}) => !(budget.item
   && entries.every(entry => entry.direction === 'opening' && !Number(entry.amount));
 
 async function loadYear(db, year) {
+  let proofs = null;
   const [entries, budget, accounts] = await Promise.all([
     db.prepare(`SELECT id,entry_date AS date,seq,kind,category,description,amount,version FROM cgma_acc_entries WHERE year=? ORDER BY entry_date,seq`).bind(year).all(),
     db.prepare(`SELECT id,direction,name,basis,budget,note,sort,version FROM cgma_acc_budget WHERE year=? ORDER BY direction,sort,name`).bind(year).all(),
     db.prepare(`SELECT id,purpose,bank,number,balance,note,sort,version FROM cgma_acc_accounts ORDER BY sort,purpose`).all(),
-  ]);
+    db.prepare(`SELECT id,account_id,uploaded_at FROM cgma_acc_proofs WHERE year=? ORDER BY uploaded_at`).bind(year).all(),
+  ]).then(([e, b, a, p]) => { proofs = p; return [e, b, a]; });
   const items = (budget.results || []).map(row => ({ ...row, budget:Number(row.budget) || 0 }));
-  return { entries:buildEntries(entries.results || []), budget:{ items, accounts:(accounts.results || []).map(row => ({ ...row, balance:row.balance == null ? null : Number(row.balance) })) } };
+  // 연도별 최신 통장사본(총회 결산 보고용 잔액 증빙) — 이미지는 총무만 /proofs/{id}로 본다.
+  const latestProof = new Map((proofs?.results || []).map(row => [row.account_id, { id:row.id, uploadedAt:row.uploaded_at }]));
+  return { entries:buildEntries(entries.results || []), budget:{ items, accounts:(accounts.results || []).map(row => ({ ...row, balance:row.balance == null ? null : Number(row.balance), proof:latestProof.get(row.id) || null })) } };
 }
 const categoriesOf = items => ({ in:[...new Set(items.filter(i => i.direction === 'in').map(i => i.name))], out:[...new Set(items.filter(i => i.direction === 'out').map(i => i.name))] });
 async function nextSeq(db, year, date) {
@@ -244,6 +253,41 @@ export async function handleCgmaAccounting(request, env, deps) {
     if (sub === '/audit' && request.method === 'GET') {
       const rows = await db.prepare(`SELECT action,actor,detail,created_at FROM cgma_acc_audit ORDER BY id DESC LIMIT 50`).all();
       return reply({ ok:true, items:rows.results || [] });
+    }
+
+    // ── 통장사본(최종잔액 증빙 사진) ──
+    const proofMatch = sub.match(/^\/proofs\/([0-9a-f-]{36})$/);
+    if (proofMatch && request.method === 'GET') {
+      const row = await db.prepare(`SELECT * FROM cgma_acc_proofs WHERE id=?`).bind(proofMatch[1]).first();
+      if (!row || !env.R2_BUCKET) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
+      const object = await env.R2_BUCKET.get(row.r2_key);
+      if (!object) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
+      return new Response(object.body, { headers:{ 'content-type':row.content_type, 'cache-control':'private, no-store', 'x-content-type-options':'nosniff', 'content-disposition':'inline' } });
+    }
+    const proofUpload = sub.match(/^\/accounts\/([0-9a-f-]{36})\/proof$/);
+    if (proofUpload && request.method === 'POST') {
+      if (!env.R2_BUCKET) return reply({ error:'사진 저장소를 사용할 수 없습니다.', code:'CGMA_ACCOUNTING_STORAGE_UNAVAILABLE' }, 503);
+      const account = await db.prepare(`SELECT id,purpose FROM cgma_acc_accounts WHERE id=?`).bind(proofUpload[1]).first();
+      if (!account) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
+      const type = String(request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!PROOF_TYPES.has(type)) return reply({ error:'JPG·PNG·WEBP 사진만 올릴 수 있습니다.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      const proofYear = validYear(String(url.searchParams.get('year') || '')) ? String(url.searchParams.get('year')) : year;
+      const bytes = await request.arrayBuffer();
+      if (!bytes.byteLength || bytes.byteLength > PROOF_MAX_BYTES) return reply({ error:'사진은 5MB 이하로 올려 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      const id = crypto.randomUUID(), stampNow = nowIso();
+      const key = `cgma/accounting/proofs/${proofYear}/${account.id}/${id}.${PROOF_TYPES.get(type)}`;
+      await env.R2_BUCKET.put(key, bytes, { httpMetadata:{ contentType:type } });
+      await db.prepare(`INSERT INTO cgma_acc_proofs(id,year,account_id,r2_key,content_type,size,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?,?)`).bind(id, proofYear, account.id, key, type, bytes.byteLength, session.email, stampNow).run();
+      await audit(db, session, 'account-proof-upload', { id, account:account.id, purpose:account.purpose, year:proofYear, size:bytes.byteLength });
+      return reply({ ok:true, id, uploadedAt:stampNow }, 201);
+    }
+    if (proofMatch && request.method === 'DELETE') {
+      const row = await db.prepare(`SELECT * FROM cgma_acc_proofs WHERE id=?`).bind(proofMatch[1]).first();
+      if (!row) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
+      await db.prepare(`DELETE FROM cgma_acc_proofs WHERE id=?`).bind(row.id).run();
+      if (env.R2_BUCKET) await env.R2_BUCKET.delete(row.r2_key).catch(() => {});
+      await audit(db, session, 'account-proof-delete', { id:row.id, account:row.account_id, year:row.year });
+      return reply({ ok:true, id:row.id });
     }
 
     const body = await request.json().catch(() => ({}));
