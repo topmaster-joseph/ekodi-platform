@@ -172,7 +172,53 @@
     posters:'A3 297×420 mm',stickers:'60×40 mm',booklets:'A5 148×210 mm'
   };
   const defaultQty={cards:200,banners:1,flyers:100,posters:1,stickers:100,booklets:10};
-  function renderQuick(auth,rows,epoch){
+  const designExt={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
+  async function designHash(file){
+    const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+    return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+  }
+  function designPath(row,auth){
+    if(row.owner_id!==auth.userId||!ownId(row.id)||!designExt[row.mime_type])throw Error('invalid_design');
+    return auth.userId+'/'+row.id+'.'+designExt[row.mime_type];
+  }
+  async function readDesign(row,auth){
+    if(!sameAuth(auth))throw Error('authorization_required');
+    const response=await fetch(API+'/storage/v1/object/authenticated/ekodi-print-designs/'+designPath(row,auth),{
+      headers:{apikey:KEY,authorization:'Bearer '+auth.token},cache:'no-store'
+    });
+    if(!response.ok)throw Error('design_file_unavailable');
+    const blob=await response.blob();
+    if(blob.size!==row.byte_size||await designHash(blob)!==row.sha256||!sameAuth(auth))throw Error('design_file_unverified');
+    return new File([blob],'EKODI-design-'+row.id+'.'+designExt[row.mime_type],{type:row.mime_type});
+  }
+  async function registerDesign(auth,kind,title,format,file){
+    if(!file||!designExt[file.type]||file.size<1||file.size>20*1024*1024)throw Error('invalid_file');
+    if(!window.EKODIPrintPreflight?.inspect)throw Error('print_preflight_unavailable');
+    const report=await window.EKODIPrintPreflight.inspect(file,{productKey:kind,formatLabel:format});
+    if(!report.allowed)throw Error('invalid_file');
+    const hash=await designHash(file);
+    if(!await confirmedAdmin(auth))throw Error('authorization_required');
+    const query=new URLSearchParams({select:'id,owner_id,product_key,title,format_label,mime_type,byte_size,sha256',owner_id:'eq.'+auth.userId,product_key:'eq.'+kind,title:'eq.'+title,format_label:'eq.'+format,sha256:'eq.'+hash,limit:'1'});
+    let row=(await rest('/rest/v1/print_saved_designs?'+query))[0];
+    if(!row){
+      const metadata={id:crypto.randomUUID(),owner_id:auth.userId,product_key:kind,title,format_label:format,mime_type:file.type,byte_size:file.size,sha256:hash};
+      if(!sameAuth(auth))throw Error('authorization_required');
+      const result=await rest('/rest/v1/print_saved_designs?select=id,owner_id,product_key,title,format_label,mime_type,byte_size,sha256',{method:'POST',body:metadata,headers:{prefer:'return=representation'}});
+      row=result?.[0];
+    }
+    if(!row||row.sha256!==hash||row.byte_size!==file.size||row.mime_type!==file.type)throw Error('design_receipt_missing');
+    if(!await confirmedAdmin(auth))throw Error('authorization_required');
+    // A retry never replaces an existing immutable file. Verify existing bytes first.
+    try{await readDesign(row,auth);return row;}catch(error){if(error.message!=='design_file_unavailable')throw error;}
+    const response=await fetch(API+'/storage/v1/object/ekodi-print-designs/'+designPath(row,auth),{
+      method:'POST',cache:'no-store',headers:{apikey:KEY,authorization:'Bearer '+auth.token,'content-type':file.type,'x-upsert':'false'},body:file
+    });
+    // Duplicate/ambiguous responses are accepted only if authenticated readback matches.
+    if(!response.ok&&![400,409].includes(response.status))throw Error('upload_failed');
+    await readDesign(row,auth);
+    return row;
+  }
+  function renderQuick(auth,rows,epoch,savedRows=null){
     if(epoch!==quickEpoch||!sameAuth(auth))return;
     quick.replaceChildren();
     const heading=el('div','','heading'),h=el('h2','인쇄주문');
@@ -189,19 +235,26 @@
     const spec=el('input');spec.required=true;spec.maxLength=120;
     const qty=el('input');qty.type='number';qty.min='1';qty.max='100000';qty.step='1';qty.required=true;
     const finish=el('select');for(const v of ['일반','무광','유광','업체 협의'])finish.append(option(v,v));
-    const info=el('p','이전 요청을 선택하면 제목·규격·수량만 가져옵니다. 원본 파일은 자동 복제하지 않으며 다음 단계에서 직접 첨부해야 합니다.','disclaimer');
+    const info=el('p','이전 요청을 선택하면 제목·규격·수량만 가져옵니다. 이전 요청의 원본 파일은 자동 복제하지 않으며 직접 첨부해야 합니다. 등록 시안은 비공개 원본을 다시 검증한 뒤 사용할 수 있습니다.','disclaimer');
+    const libraryFile=el('input');libraryFile.type='file';libraryFile.accept='.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
+    const saveButton=el('button','주문 전 시안 등록','button');saveButton.type='button';saveButton.disabled=savedRows===null;
+    const libraryStatus=el('p',savedRows===null?'시안 보관함이 아직 연결되지 않았습니다. 기존 견적 기능은 이용할 수 있습니다.':'파일 등록만 수행하며 견적·주문·결제는 발생하지 않습니다.','status');libraryStatus.setAttribute('role','status');
+    const saved=(savedRows||[]).filter(r=>r.owner_id===auth.userId&&ownId(r.id)&&PRODUCTS[r.product_key]&&designExt[r.mime_type]);
     const msg=el('p','','status');msg.setAttribute('role','status');
     const button=el('button','시안 확인 및 견적 요청','primary');button.type='submit';
     const owned=rows.filter(r=>r.owner_id===auth.userId&&ownId(r.id)&&PRODUCTS[r.product_key]);
     function applyDesign(){
       const selected=owned.find(r=>r.id===design.value&&r.product_key===kind.value);
-      title.value=selected?clean(selected.headline||PRODUCTS[kind.value]+' 제작',80):'';
-      spec.value=selected?clean(selected.format_label,120):formats[kind.value];
+      const registered=saved.find(r=>'saved:'+r.id===design.value&&r.product_key===kind.value);
+      title.value=registered?registered.title:selected?clean(selected.headline||PRODUCTS[kind.value]+' 제작',80):'';
+      spec.value=registered?registered.format_label:selected?clean(selected.format_label,120):formats[kind.value];
       qty.value=String(selected&&Number.isInteger(Number(selected.quantity))&&Number(selected.quantity)>0&&Number(selected.quantity)<=100000?Number(selected.quantity):defaultQty[kind.value]);
       finish.value=selected&&['일반','무광','유광','업체 협의'].includes(selected.finish)?selected.finish:'일반';
     }
     function populate(){
       design.replaceChildren(option('new','새 시안 파일 선택'));
+      for(const r of saved.filter(r=>r.product_key===kind.value))
+        design.append(option('saved:'+r.id,'보관함 · '+r.title+' · '+r.format_label+' (원본 확인 필요)'));
       for(const r of owned.filter(r=>r.product_key===kind.value))
         design.append(option(r.id,clean(r.headline||r.format_label||'이전 요청',80)+' · '+clean(r.format_label,120)));
       applyDesign();
@@ -209,26 +262,48 @@
     kind.addEventListener('change',populate);design.addEventListener('change',applyDesign);
     populate();
     const two=el('div','','two');two.append(wrap('제작 규격 (mm 포함)',spec),wrap('주문 수량',qty));
-    f.append(wrap('인쇄 품목',kind),wrap('시안 / 이전 요청',design),wrap('시안 제목',title),two,wrap('후가공',finish),info,button,msg);
+    f.append(wrap('인쇄 품목',kind),wrap('시안 / 이전 요청',design),wrap('시안 제목',title),two,wrap('후가공',finish),info,wrap('등록할 원본 (PDF/PNG/JPG, 20MB 이하)',libraryFile),saveButton,libraryStatus,button,msg);
+    saveButton.addEventListener('click',async()=>{
+      if(saveButton.disabled||!sameAuth(auth))return;
+      const file=libraryFile.files?.[0],name=clean(title.value,80),format=clean(spec.value,120),productKey=kind.value;
+      if(!file||!name||!format||!PRODUCTS[productKey])return statusText(libraryStatus,'품목, 시안 제목, 규격 및 원본 파일을 선택해 주세요.',true);
+      saveButton.disabled=true;button.disabled=true;
+      try{
+        const row=await registerDesign(auth,productKey,name,format,file);
+        if(epoch!==quickEpoch||!sameAuth(auth))return;
+        const current=saved.findIndex(r=>r.id===row.id);
+        if(current<0)saved.push(row);else saved[current]=row;
+        kind.value=productKey;populate();design.value='saved:'+row.id;applyDesign();libraryFile.value='';
+        statusText(libraryStatus,'시안 등록 완료 · 원본 해시 확인 · 등록번호 '+row.id+' (주문 전)');
+      }catch(error){if(epoch===quickEpoch)statusText(libraryStatus,'등록 완료를 확인하지 못했습니다. 원본과 제목·규격을 유지하여 다시 시도해 주세요.',true);}
+      finally{if(epoch===quickEpoch){saveButton.disabled=false;button.disabled=false;}}
+    });
     f.addEventListener('submit',async event=>{
       event.preventDefault();
       if(busy||button.disabled||!f.reportValidity())return;
       const q=Number(qty.value);
       if(!PRODUCTS[kind.value]||!clean(title.value,80)||!clean(spec.value,120)||!Number.isInteger(q)||q<1||q>100000)return statusText(msg,'시안 제목, 제작 규격 및 수량을 확인해 주세요.',true);
+      const selectedSaved=saved.find(r=>'saved:'+r.id===design.value&&r.product_key===kind.value);
       const next={kind:kind.value,format:clean(spec.value,120),quantity:q,design:{headline:clean(title.value,80),finish:finish.value}};
       button.disabled=true;
       try{
         if(!await confirmedAdmin(auth)||epoch!==quickEpoch){
           cancelPrepared();hideQuick();return promptLogin();
         }
-        if(busy)return;
+        const selectedFile=selectedSaved?await readDesign(selectedSaved,auth):null;
+        if(busy||epoch!==quickEpoch||!sameAuth(auth))return;
         form.reset();resetPreflight();
         if(open(next,auth.userId)){
           $('serviceMode').value='ready_to_print';
-          statusText(msg,'아래 견적 요청서에 원본 파일을 첨부하고 내용을 확인한 뒤 접수해 주세요.');
+          if(selectedFile){
+            const transfer=new DataTransfer();transfer.items.add(selectedFile);$('artworkFile').files=transfer.files;
+            await updatePreflight();
+          }
+          statusText(msg,selectedFile?'보관함 원본 검증 완료. 아래 견적 요청 내용을 확인해 주세요.':'아래 견적 요청서에 원본 파일을 첨부하고 내용을 확인한 뒤 접수해 주세요.');
           $('artworkFile').focus({preventScroll:true});
         }
-      }finally{button.disabled=false;}
+      }catch(error){if(epoch===quickEpoch)statusText(msg,'보관함 원본을 불러오지 못했습니다. 원본 등록 또는 직접 첨부를 확인해 주세요.',true);}
+      finally{button.disabled=false;}
     });
     quick.append(heading,f);quick.hidden=false;
   }
@@ -534,8 +609,12 @@
       const centralAdmin=await confirmedAdmin(auth);
       if(epoch!==quickEpoch||!sameAuth(auth))return;
       $('managerActivationPanel').hidden=operator||!centralAdmin;
-      if(centralAdmin)renderQuick(auth,ownerRows,epoch);
-      else cancelPrepared();
+      if(centralAdmin){
+        let savedRows=null;
+        try{savedRows=await list('print_saved_designs?select=id,owner_id,product_key,title,format_label,mime_type,byte_size,sha256&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=100');}catch{}
+        if(epoch!==quickEpoch||!sameAuth(auth))return;
+        renderQuick(auth,ownerRows,epoch,savedRows);
+      }else cancelPrepared();
       const operatorRows=operator?await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&order=created_at.desc&limit=30'):ownerRows;
       // All results remain row-level filtered by the identity provider.
       const allIds=[...new Set([...ownerRows,...operatorRows].map(r=>r.id))].filter(ownId);
