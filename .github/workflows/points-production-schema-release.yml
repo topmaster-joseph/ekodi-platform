@@ -84,9 +84,6 @@ jobs:
           rm -f /tmp/backup-run.log
           [[ "$SUPABASE_PROD_DB_URL" =~ ^postgres(ql)?://[^[:space:]]+$ ]] || { echo '::error::PRODUCTION_DB_URL_MISSING'; exit 2; }
 
-      - name: Build the ordered release plan
-        shell: bash
-        run: node scripts/points-production-schema-release.mjs plan supabase/migrations > /tmp/points-release-plan.sql
 
       - name: Require points_not_installed, apply in one transaction, verify
         shell: bash
@@ -96,7 +93,15 @@ jobs:
           expected="$(node scripts/points-production-schema-release.mjs expected-count supabase/migrations)"
           before="$(count)"
           echo "::notice title=before::points migrations recorded in production: $before of $expected"
-          test "$before" = 0 || { echo '::error::PRODUCTION_NOT_IN_POINTS_NOT_INSTALLED_STATE'; exit 2; }
+          # Initial install (0) or a follow-up release of pending migrations only
+          # (owner decision 2026-12-07 for the bounded active rule).
+          test "$before" -lt "$expected" || { echo '::error::NO_PENDING_POINTS_MIGRATIONS'; exit 2; }
+          psql "$SUPABASE_PROD_DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -At \
+            -c "$(node scripts/points-production-schema-release.mjs ledger-versions-sql)" > /tmp/applied-versions.txt
+          node scripts/points-production-schema-release.mjs plan supabase/migrations /tmp/applied-versions.txt > /tmp/points-release-plan.sql
+          pending="$(grep -c '^INSERT INTO supabase_migrations.schema_migrations' /tmp/points-release-plan.sql || true)"
+          test "$((before + pending))" = "$expected" || { echo '::error::LEDGER_DOES_NOT_MATCH_SOURCE_PREFIX'; exit 2; }
+          echo "::notice title=plan::applying $pending pending points migration(s)"
           if ! psql "$SUPABASE_PROD_DB_URL" --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -q \
                -f /tmp/points-release-plan.sql >/tmp/release.log 2>&1; then
             err="$(grep -m1 -E 'ERROR:' /tmp/release.log | sed -E "s#postgres(ql)?://[^ ]+#[db]#g; s/'[^']*'/'…'/g" | cut -c1-300)"

@@ -17,7 +17,7 @@ export const POINTS_CONTRACT=Object.freeze([
   'recognition_read_rpc','recognition_write_rpc','anon_goals_denied','direct_goals_denied',
   'points_tables_secure',
   'ledger_append_only_enforced','ledger_idempotency_unique',
-  'unverified_active_credit_denied','devotion_self_report_credit_denied',
+  'active_credit_bounded','devotion_self_report_credit_denied',
 ]);
 
 export const SCHEMA_QUERY=String.raw`select
@@ -71,11 +71,12 @@ export const SCHEMA_QUERY=String.raw`select
   -- a matching migration-history row or a same-name weakened constraint.
   exists(select 1 from pg_constraint c
     where c.conrelid=to_regclass('public.ekodi_point_rules')
-      and c.conname='ekodi_points_no_unverified_active_credit'
+      -- Owner decision 2026-12-07: active rule allowed only within hard ceilings.
+      and c.conname='ekodi_points_active_credit_bounded'
       and c.contype='c' and c.convalidated
       and pg_get_expr(c.conbin,c.conrelid)=
-        '((rule_id <> ''active''::text) OR (enabled = false))'
-  ) as unverified_active_credit_denied,
+        '((rule_id <> ''active''::text) OR (enabled = false) OR ((points <= 5) AND (daily_cap <= 50) AND (daily_events <= 10) AND (min_active_seconds >= 60)))'
+  ) as active_credit_bounded,
   exists(select 1 from pg_constraint c
     where c.conrelid=to_regclass('public.ekodi_point_evidence_adapters')
       and c.conname='ekodi_points_no_devotion_self_report_credit'

@@ -42,7 +42,9 @@ test('layoutAudit is a read-only action and markers are ids, not page text', () 
 test('findings cover the 2026-12-06 issue types and stay structure-only', () => {
   const f = findingsFromAudits([{ path: '/ekodichurch/admin/languages', markers: ['managed_site_not_found'], centered: true, offsetLeft: 96, offsetRight: 98, duplicateNavLabels: ['사용자 · 권한'], duplicateControlLabels: ['YouTube 최초 연결'], iframes: 1, horizontalOverflow: false, panelVisible: true }]);
   assert.deepEqual(f.map(x => x.kind).sort(), ['centered_layout', 'duplicate_control', 'duplicate_menu', 'embedded_frame', 'error_marker']);
-  assert.equal(findingsFromAudits([{ path: '/x', markers: [], centered: false, duplicateNavLabels: [], duplicateControlLabels: [], iframes: 0, panelVisible: true }]).length, 0);
+  assert.equal(findingsFromAudits([{ path: '/x', markers: [], centered: false, duplicateNavLabels: [], duplicateControlLabels: [], iframes: 0, panelVisible: true, panelTextLength: 400 }]).length, 0);
+  assert.equal(findingsFromAudits([{ path: '/x', markers: [], panelVisible: true, panelTextLength: 19 }])[0].kind, 'panel_empty');
+  assert.ok(LAYOUT_AUDIT_MARKERS.some(([id]) => id === 'auth_wall'));
   assert.match(issueBody({ site: 'ekodichurch', device: 'desktop', runUrl: 'https://example.test/run', findings: f }), /SITE-AI-SELF-INSPECTION-001/);
 });
 
