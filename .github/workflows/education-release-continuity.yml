@@ -5,7 +5,7 @@ on:
     workflows: ["EKODI Orchestrated PR Convergent Merge"]
     types: [completed]
   schedule:
-    - cron: "17 * * * *"
+    - cron: "27 * * * *"
   issue_comment:
     types: [created]
   pull_request:
