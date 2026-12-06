@@ -351,7 +351,9 @@ test('총무는 세부내역 표 안에서 바로 추가·수정한다(옆 입�
   assert.match(ui, /data-row-mode="\$\{mode\}"/);
   assert.match(ui, /form="\$\{formId\}"/, '표 안 입력칸은 form 속성으로 표 밖 폼에 연결');
   assert.doesNotMatch(ui, /<aside class="cgma-acc-side"/, '왼쪽 별도 입력폼 제거');
-  assert.match(ui, /addEventListener\('dblclick'/);
+  // 줄을 한 번 누르면 바로 수정(두 번 누르기 대신).
+  assert.match(ui, /closest\('tr\[data-row-edit\]'\)/);
+  assert.doesNotMatch(ui, /addEventListener\('dblclick'/);
   assert.match(ui, /event\.key === 'Escape'/);
 });
 
