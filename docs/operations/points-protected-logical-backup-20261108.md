@@ -4,6 +4,12 @@ Task: `points-protected-logical-backup-20261108`, parent #7778. 2026-11-08 KST.
 
 **State:** a manual, production-environment-gated backup operator is prepared. **It has not been executed against production**; backup files and independent restore receipts are still absent. No production database credentials, recovery keys or PII are committed.
 
+## 2026-12-07 — owner decision: bounded activity-time points (option 1)
+
+- 2026-12-07 03:13 KST: the owner approved enabling the browser activity-time (`active`) rule, accepting that a scripted heartbeat could earn at most the daily ceiling (≈1,500 P/month per member; points are not cash).
+- Migration `20261207031500_ekodi_points_active_rule_bounded` replaces `ekodi_points_no_unverified_active_credit` with `ekodi_points_active_credit_bounded`: an enabled `active` rule must stay within 5 P per award, 10 awards and 50 P per day, ≥ 60 s active. The devotion self-report denial is unchanged.
+- Released through the same owner-approved production schema workflow (pending migrations only), after a fresh verified backup.
+
 ## 2026-12-06 — owner approval: production points schema release
 
 - 2026-12-06 02:5x KST: first protected backup succeeded (run 47561842720): automated restore of 295 application tables / 2,078 rows with 0 mismatches; archive and manifest read back from the ACL-verified Shared Drive.

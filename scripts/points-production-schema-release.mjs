@@ -20,8 +20,9 @@ function lit(value){
   return `'${value}'`;
 }
 
-export function buildPlan(dir,read=(p)=>readFileSync(p,'utf8')){
-  const items=releaseMigrations(readdirSync(dir));
+export function buildPlan(dir,read=(p)=>readFileSync(p,'utf8'),applied=new Set()){
+  // Only migrations not yet in the production ledger (by version).
+  const items=releaseMigrations(readdirSync(dir)).filter(m=>!applied.has(m.version));
   if(!items.length)throw new Error('NO_POINTS_MIGRATIONS');
   const parts=["SET LOCAL lock_timeout = '10s';"];
   for(const m of items){
@@ -38,8 +39,13 @@ export const LEDGER_COUNT_SQL=`select count(*) from (${MIGRATION_QUERY}) q`;
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const [cmd,dir]=process.argv.slice(2);
-  if(cmd==='plan')process.stdout.write(buildPlan(dir));
+  if(cmd==='plan'){
+    const appliedFile=process.argv[4];
+    const applied=new Set(appliedFile?readFileSync(appliedFile,'utf8').split(/\s+/).filter(v=>/^[0-9]{14}$/.test(v)):[]);
+    process.stdout.write(buildPlan(dir,undefined,applied));
+  }
   else if(cmd==='expected-count')console.log(releaseMigrations(readdirSync(dir)).length);
   else if(cmd==='ledger-count-sql')console.log(LEDGER_COUNT_SQL.replace(/\s+/g,' '));
+  else if(cmd==='ledger-versions-sql')console.log(`select version from (${MIGRATION_QUERY}) q`.replace(/\s+/g,' '));
   else{console.error('usage: plan|expected-count <dir> | ledger-count-sql');process.exit(2);}
 }

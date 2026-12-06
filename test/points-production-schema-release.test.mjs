@@ -36,7 +36,8 @@ test('workflow is manual, production-gated, owner-approved, backup-gated, single
   assert.match(wf,/test "\$OWNER_APPROVAL" = OWNER_APPROVED_SINGLE/);
   assert.match(wf,/BACKUP_RUN_TOO_OLD/);
   assert.match(wf,/"automated_restore_verified":true/);
-  assert.match(wf,/test "\$before" = 0/);
+  assert.match(wf,/test "\$before" -lt "\$expected"/);
+  assert.match(wf,/test "\$\(\(before \+ pending\)\)" = "\$expected"/);
   assert.match(wf,/--single-transaction -v ON_ERROR_STOP=1/);
   assert.match(wf,/test "\$after" = "\$expected"/);
   assert.doesNotMatch(wf,/upload-artifact|functions deploy|points-api deploy/);
@@ -47,4 +48,13 @@ test('inline node gate has no single quotes that would end the shell string',()=
   assert.ok(block.length>100);
   assert.doesNotMatch(block,/'/);
   assert.match(wf,/--log > \/tmp\/backup-run\.log/);
+});
+
+test('follow-up release plans only migrations missing from the ledger',()=>{
+  const all=releaseMigrations(readdirSync(dir));
+  const applied=new Set(all.slice(0,-1).map(m=>m.version));
+  const sql=buildPlan(dir,undefined,applied);
+  assert.equal((sql.match(/INSERT INTO supabase_migrations\.schema_migrations/g)||[]).length,1);
+  assert.match(sql,new RegExp(all.at(-1).file));
+  assert.match(sql,/ekodi_points_active_credit_bounded/);
 });
