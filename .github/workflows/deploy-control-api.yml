@@ -901,7 +901,7 @@ jobs:
           # Points governance (#6739): sync the owner-provisioned production key (sb_secret_*).
           if [ -n "${POINTS_PRODUCTION_SERVICE_KEY:-}" ]; then
             case "$POINTS_PRODUCTION_SERVICE_KEY" in sb_secret_*) ;; *) echo '::error::POINTS_PRODUCTION_SERVICE_KEY_NOT_SB_SECRET'; exit 1;; esac
-            printf '%s' "$POINTS_PRODUCTION_SERVICE_KEY" | npx --yes wrangler@${WRANGLER_VERSION} secret put POINTS_SERVICE_ROLE_KEY --config wrangler.api.toml >/dev/null
+            printf '%s' "$POINTS_PRODUCTION_SERVICE_KEY" | npx --yes wrangler@${WRANGLER_VERSION} versions secret put POINTS_SERVICE_ROLE_KEY --config wrangler.api.toml >/dev/null
           else
             echo '::notice::POINTS_PRODUCTION_SERVICE_KEY not provisioned; points governance stays 503'
           fi
