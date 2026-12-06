@@ -692,7 +692,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // Growth OS summary and site-local automation tabs are Site Core assets.
   // A token-mediated orchestrator merge must dispatch their guarded release.
   ['growth-os-admin.js','growth-os-admin.css','tenant-automation-overview-ui.js','scripts/validate-admin-source.mjs'].includes(file)||
-  ['admin-menu-registry.js','admin-sidebar.js','admin-canonical-routes.js','admin-menu-layout.js','admin-menu-layout.compact.js','admin-menu-runtime.js','admin-demand-loader.js','release-control-admin.js','system-health-admin.js','admin-design-engine.js','config/design-engine.json','config/admin-role-navigation.json'].includes(file)||
+  ['admin-governance-policy.js','admin-menu-registry.js','admin-sidebar.js','admin-canonical-routes.js','admin-menu-layout.js','admin-menu-layout.compact.js','admin-menu-runtime.js','admin-demand-loader.js','release-control-admin.js','system-health-admin.js','admin-design-engine.js','config/design-engine.json','config/admin-role-navigation.json'].includes(file)||
   file==='workspace-admin-page.js'||
   // The Church pastor admin page is compiled into the shared Site Core route.
   file==='church-pastor-admin-page.js'||

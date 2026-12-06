@@ -286,6 +286,9 @@
     "decidedAt": "2026-10-30",
     "source": "owner-approved admin IA v3 stage 2 (2026-10-22): platform-global content engines stay platform; per-site events and messages live in site admins; 2026-10-26 owner-directed platform-only infra cost menu (orchestrator recovery PR #6058)",
     "entries": {
+      "governance-policy": {
+        "audience": "platform-super-admin"
+      },
       "platform-overview": {
         "audience": "platform-super-admin"
       },

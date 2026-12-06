@@ -26,6 +26,7 @@ import { runScheduledIndexNow } from './marketing-indexnow-scheduler.js';
 import { handleMarketingLedgerControl } from './marketing-ledger-control.js';
 import { handleMarketingOrderConnectors } from './marketing-order-connectors.js';
 import { handleAuthorBillingControl, runAuthorBillingSchedule } from './author-billing-control.js';
+import { handleGovernancePolicy } from './governance-policy-control.js';
 import { handleSystemHealthControl } from './system-health-control.js';
 import { handleSearchVisibilityControl } from './search-visibility-control.js';
 import { handleJournalInboxControl, JOURNAL_INBOX_PATH } from './journal-editor-inbox-control.js';
@@ -355,6 +356,10 @@ export default {
       catch (error) { console.error('Search Visibility control error', error); return errorResponse('검색노출 통합관리 처리 중 오류가 발생했습니다.', 'SEARCH_VISIBILITY_CONTROL_ERROR'); }
     }
 
+    if (path === '/api/control/governance-policy') {
+      try { const response = await handleGovernancePolicy(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Governance policy control error', error); return errorResponse('운영정책 조회 오류', 'GOVERNANCE_POLICY_UNAVAILABLE'); }
+    }
     if (path.startsWith('/api/control/system-health')) {
       try { const response = await handleSystemHealthControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('System Health control error', error); return errorResponse('System Health 처리 중 오류가 발생했습니다.', 'SYSTEM_HEALTH_CONTROL_ERROR'); }

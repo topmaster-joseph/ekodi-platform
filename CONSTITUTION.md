@@ -1,6 +1,6 @@
-# EKODI Platform Constitution v1.27.11
+# EKODI Platform Constitution v1.27.12
 
-Effective: 2026-12-04
+Effective: 2026-12-07
 
 This constitution is the highest architecture and operations rule for EKODI Platform. Existing validators remain authoritative implementation guards; this document unifies their intent and governs future changes.
 
@@ -150,6 +150,17 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - Site administrator authority is site-scoped and cannot propagate to another site without an explicit EKODI membership/capability grant for that target site.
 - These conditions apply to current and future user services and are merge-blocking through `validate:membership` and `validate:constitution`.
 - Machine-readable authority: `governance/constitution/constitution.json` -> `universalFreeIdentityPolicy` and `config/universal-membership.json` -> `enforcedLoginInheritance`.
+
+## 3A-2. Universal Meaningful FREE Access and Affordable Service Subscription Constitution
+- Every current and future first-party public EKODI user service and feature site inherits a meaningful FREE entitlement upon verified EKODI ID authentication through any approved login method. No repeat signup or subscription may be required for meaningful core functions. Guest public information and existing public participation remain accessible under Section 2A.
+- FREE must enable actual use, not merely a demonstration or landing page. Published, proportionate security, abuse, resource and fair-use limits may apply. Private workspace, tenant, administrator and paid entitlements remain separately authorized server-side.
+- Advanced and professional capabilities may be offered as optional, independently cancellable, site-specific affordable subscriptions. Price proposals target the lowest economically sustainable level using evidenced costs and demand; no fixed ecosystem-wide price is imposed. Physical goods and external variable costs are disclosed separately. No forced bundles, duplicate same-subject capability charges, hidden charges or payment without explicit user consent.
+- Sites may propose diverse optional subscription and pass types: feature add-ons, light/standard/pro tiers, automation, daily/weekly/monthly/annual passes, usage passes, optional multi-service bundles, organization/team plans and public-interest support. No site must offer every type; FREE remains available, bundles are never mandatory, exact shared capabilities may not be charged twice, and one-time passes must not silently renew. All prices and billing activation remain separately governed.
+- Each Site AI proposes free core and paid advanced capabilities, actual cost and usage, affordable monthly prices, fair-use limits and rationale, user impact, consent/cancellation experience, tests and rollback. Central EKODI AI coordinates review for reuse, duplicate charges, accessibility, economic sustainability, security, privacy and constitutional compliance. AI cannot grant itself billing or authorization authority.
+- New paid plans, price increases, reduction of existing free functions, new payment obligations and sovereign changes require the existing protected Super Administrator approval procedure. Within an approved envelope, reversible operational improvements may follow existing delegated authority; no approval bypass.
+- Cancellation preserves meaningful FREE access and lawful access/export to the user's own data. No automatic paid conversion or silent migration. New public services inherit this rule; locally overriding it is forbidden.
+- Registry-based service inventory, capability-level server-side checks, public/FREE/paid and cancellation tests, tenant isolation, guarded releases and PC/mobile/API production evidence are mandatory. Policy registration alone does not establish service compliance. Track per-service proposals, gaps and evidence until verified; issue #11290.
+- Machine-readable authority: `governance/constitution/constitution.json` → `universalAffordableServicePolicy`; implementation binding: `config/universal-membership.json` → `affordableServicePolicy`.
 
 ## 3A. Authentication Return Continuity Constitution (v1.27.3, 2026-10-26 — mandatory pre-login return)
 - Authentication is a temporary identity boundary, never a navigation destination. After successful sign-in, the user always returns to the exact trusted page that initiated login — the page the user was on immediately before login (로그인 직전 페이지), including its path and functional query context.

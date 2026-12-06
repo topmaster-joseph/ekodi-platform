@@ -12,6 +12,7 @@
 // - 모든 적용은 직전 상태를 저장해 한 번에 되돌릴 수 있다. 다른 변경이 끼어들면 덮어쓰지 않는다.
 // - 다른 사이트를 수정할 수 없다(사이트 키는 권한 확인 대상일 뿐, 요청 본문으로 바꿀 수 없다).
 
+import { sharedGovernancePolicy } from './governance-policy-control.js';
 import { isAllowedOrigin } from './auth-worker.js';
 import {
   canonicalSiteSubject,
@@ -395,6 +396,7 @@ async function statusResponse(request, env, siteKey, auth, deps) {
     proposals:await recentProposals(env, siteKey),
     rules:{ ekodiPaidApi:false, approvalRequired:true, rollback:true, centralCategories:SITE_AI_CENTRAL_RULES.map(r => r.label) },
     governance:describeSiteAiChangeGovernance(),
+    sharedGovernancePolicy:sharedGovernancePolicy(),
     changeRequests:(await readSiteAiOperationsJournal(env.DB, { siteKey, limit:1 })).changeRequests.slice(0, 8),
   });
 }
@@ -574,6 +576,7 @@ export async function handleSiteAiDesk(request, env = {}, overrides = {}) {
   if (!auth.ok) return json(request, env, { ok:false, code:auth.code }, auth.status);
 
   const sub = url.pathname.slice(API_PREFIX.length) || '/';
+  if (request.method === 'GET' && sub === '/governance-policy') return json(request, env, {ok:true, policy:sharedGovernancePolicy()});
   if (request.method === 'GET' && sub === '/status') return statusResponse(request, env, siteKey, auth, deps);
   if (request.method === 'POST' && sub === '/proposals') return proposeResponse(request, env, siteKey, auth, deps);
   const action = sub.match(/^\/proposals\/(sai_[a-z0-9]{6,40})\/(apply|reject|rollback)$/);
@@ -618,6 +621,7 @@ export async function readSiteAiDeskOverview(env = {}) {
       ok:true,
       available:true,
       governance:describeSiteAiChangeGovernance(),
+    sharedGovernancePolicy:sharedGovernancePolicy(),
       journal,
       policyId:SITE_AI_DESK_POLICY_ID,
       version:SITE_AI_DESK_VERSION,

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-27",
+  "updatedAt": "2026-12-07",
   "title": "EKODI Constitution Registry Index",
   "mode": "index-only",
   "authority": {
@@ -386,6 +386,20 @@
         "scripts/validate-virtualization-routing.mjs",
         "test/automatic-execution-constitution.test.mjs",
         "test/hybrid-execution-contract.test.mjs"
+      ]
+    },
+    {
+      "id": "UNIVERSAL-AFFORDABLE-SERVICES-001",
+      "area": "membership",
+      "title": "Universal meaningful FREE and affordable optional subscriptions",
+      "status": "active",
+      "sourcePointer": "/universalAffordableServicePolicy",
+      "impactPaths": [
+        "config/universal-membership.json",
+        "universal-membership.js",
+        "governance-policy-control.js",
+        "site-ai-desk.js",
+        "admin-governance-policy.js"
       ]
     }
   ]

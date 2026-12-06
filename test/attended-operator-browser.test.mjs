@@ -15,7 +15,7 @@ const policy = constitution.attendedOperatorBrowserPolicy;
 const FAKE = 'GOCSPX-' + 'a1B2c3D4e5F6g7H8i9J0kLmN';
 
 test('constitution v1.27.9 records a bounded, owner-approved attended mode that is not automatic execution', () => {
-  assert.equal(constitution.version,'1.27.11');
+  assert.equal(constitution.version,'1.27.12');
   assert.ok(constitution.principles.includes('attended-operator-browser-bounded'));
   assert.equal(policy.id, POLICY_ID);
   assert.equal(policy.isAutomaticExecution, false);
@@ -49,7 +49,7 @@ test('only an interactive operator may start it; agents, CI, schedulers and remo
 
 test('no other EKODI code imports, spawns or schedules the attended runner', () => {
   const allowed = new Set(['tools/ekodi-device-agent/windows/ekodi-attended-browser.mjs', 'tools/ekodi-device-agent/windows/ekodi-attended-gmail-notify.cmd',
-    'test/attended-operator-browser.test.mjs', 'CONSTITUTION.md', 'governance/constitution/constitution.json', 'governance/amendments/2026-11-11-attended-operator-browser-v1.27.9.json', 'governance/amendments/2026-11-11-attended-browser-run-level-v1.27.10.json']);
+    'test/attended-operator-browser.test.mjs', 'CONSTITUTION.md', 'governance/constitution/constitution.json', 'governance/amendments/2026-11-11-attended-operator-browser-v1.27.9.json', 'governance/amendments/2026-11-11-attended-browser-run-level-v1.27.10.json', 'governance/registry/amendment-index.json']);
   const skip = new Set(['node_modules', '.git', 'dist', 'generated', '.wrangler', 'artifacts']);
   const offenders = [];
   const walk = (dir) => {
