@@ -2,7 +2,7 @@
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261206h';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261207a';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -209,13 +209,13 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const unclassifiedCount = count(entry => kindOk(entry) && isUnclassified(entry));
     const categoryChips = [chip('data-filter-category', '', '전체', !filter.category, null), ...(unclassifiedCount || filter.category === UNCLASSIFIED ? [chip('data-filter-category', UNCLASSIFIED, UNCLASSIFIED, filter.category === UNCLASSIFIED, unclassifiedCount)] : []),
       ...ledgerCategories(filter.kind).map(name => chip('data-filter-category', name, name, filter.category === name, count(entry => kindOk(entry) && entry.category === name)))].join('');
-    const tools = `<div class="cgma-acc-filters"><div class="chip-row" role="group" aria-label="구분 조회"><span class="chip-label">구분</span>${kindChips}</div><div class="chip-row" role="group" aria-label="항목 조회"><span class="chip-label">항목</span>${categoryChips}</div><div class="chip-row search"><input type="search" data-filter="q" placeholder="내역·항목 검색" value="${esc(filter.q)}" aria-label="검색"><span>${rows.length}건${rows.length ? ` · 합계 ${num(rows.reduce((sum, entry) => sum + (entry.direction === 'opening' ? 0 : entry.amount), 0))}원` : ''}</span></div></div>`;
-    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${manage && entry.direction !== 'opening' ? ` data-row-edit="${esc(entry.id)}" title="두 번 누르면 이 줄에서 바로 수정"` : ''}><td>${esc(entry.date ? entry.date.slice(2).replaceAll('-', '.') : '')}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
+    const tools = `<div class="cgma-acc-filters"><div class="chip-row" role="group" aria-label="구분 조회"><span class="chip-label">구분</span>${kindChips}</div>${filter.kind || filter.category ? `<div class="chip-row" role="group" aria-label="항목 조회"><span class="chip-label">항목</span>${categoryChips}</div>` : ''}<div class="chip-row search"><input type="search" data-filter="q" placeholder="내역·항목 검색" value="${esc(filter.q)}" aria-label="검색"><span>${rows.length}건${rows.length ? ` · 합계 ${num(rows.reduce((sum, entry) => sum + (entry.direction === 'opening' ? 0 : entry.amount), 0))}원` : ''}</span></div></div>`;
+    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${manage && entry.direction !== 'opening' ? ` data-row-edit="${esc(entry.id)}" title="누르면 이 줄에서 바로 수정"` : ''}><td>${esc(entry.date ? entry.date.slice(2).replaceAll('-', '.') : '')}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
     const editRow = entry => editorRow('cgmaAccEditForm', { ...entry, amount:Math.abs(entry.amount), ...editDraft }, 'edit');
     const body = rows.map(entry => (manage && editing?.id === entry.id ? editRow(entry) : viewRow(entry))).join('') || `<tr><td colspan="${manage ? 7 : 6}" class="empty">조건에 맞는 내역이 없습니다.</td></tr>`;
     const addRow = manage ? editorRow('cgmaAccNewForm', newDraft, 'new') : '';
     const forms = manage ? '<form id="cgmaAccNewForm" hidden></form><form id="cgmaAccEditForm" hidden></form>' : '';
-    const note = manage ? '맨 윗줄에 바로 입력하고 Enter(또는 ‘추가’)를 누르면 저장됩니다. 기존 거래는 ‘수정’을 누르거나 줄을 두 번 누르면 그 자리에서 고칠 수 있습니다(Esc 취소). 최근 거래가 위에 보입니다.' : '최근 거래가 위에 보입니다.';
+    const note = manage ? '맨 윗줄에 바로 입력하고 Enter(또는 ‘추가’)를 누르면 저장됩니다. 기존 거래는 줄을 누르면 그 자리에서 바로 고칠 수 있습니다(Esc 취소). 최근 거래가 위에 보입니다.' : '최근 거래가 위에 보입니다.';
     return `<div class="cgma-acc-main">${tools}${forms}<div class="cgma-acc-table"><table class="ledger${manage ? ' editable' : ''}"><thead><tr><th>일자</th><th>구분</th><th>항목</th><th>내역</th><th>금액</th><th>잔액</th>${manage ? '<th>관리</th>' : ''}</tr></thead><tbody>${addRow}${body}</tbody></table></div><p class="cgma-acc-note">${note}</p></div>`;
   }
 
@@ -362,10 +362,18 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   root.addEventListener('click', event => {
     const jump = event.target.closest('[data-jump="unclassified"]');
     if (jump) { tab = 'ledger'; filter = { kind:'', category:UNCLASSIFIED, q:'' }; return renderPanel(); }
-    const t = event.target.closest('button'); if (!t || !root.contains(t)) return;
+    const t = event.target.closest('button');
+    if (!t) {
+      // 목록 줄을 한 번 누르면 그 자리에서 바로 수정(입력칸·링크·수정 중인 줄은 제외).
+      if (!isManager() || event.target.closest('input,select,textarea,a,label,[data-row-mode]')) return;
+      const row = event.target.closest('tr[data-row-edit]');
+      if (row && root.contains(row) && editing?.id !== row.dataset.rowEdit) startEdit(row.dataset.rowEdit);
+      return;
+    }
+    if (!root.contains(t)) return;
     if (t.dataset.tab) { tab = t.dataset.tab; return renderPanel(); }
     if (t.dataset.budgetSide) { budgetSide = ['in', 'out'].includes(t.dataset.budgetSide) ? t.dataset.budgetSide : 'all'; return renderPanel(); }
-    if (t.dataset.filterKind != null) { filter.kind = t.dataset.filterKind; if (filter.category && filter.category !== UNCLASSIFIED && filter.kind && !ledgerCategories(filter.kind).includes(filter.category)) filter.category = ''; return renderPanel(); }
+    if (t.dataset.filterKind != null) { filter.kind = t.dataset.filterKind; if (!filter.kind) filter.category = ''; if (filter.category && filter.category !== UNCLASSIFIED && filter.kind && !ledgerCategories(filter.kind).includes(filter.category)) filter.category = ''; return renderPanel(); }
     if (t.dataset.filterCategory != null) { filter.category = filter.category === t.dataset.filterCategory ? '' : t.dataset.filterCategory; return renderPanel(); }
     if (t.dataset.jumpCategory != null) { tab = 'ledger'; filter = { kind:t.dataset.jumpKind || '', category:t.dataset.jumpCategory, q:'' }; return renderPanel(); }
     if (t.dataset.edit) return startEdit(t.dataset.edit);
@@ -448,11 +456,6 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const values = { date:f.date.value, kind:f.kind.value, category:f.category.value, newCategory:f.newCategory?.value || '', description:f.description.value, amount:f.amount.value };
     if (form.id === 'cgmaAccNewForm') newDraft = values; else editDraft = values;
   }
-  root.addEventListener('dblclick', event => {
-    if (!isManager() || event.target.closest('button,input,select,a')) return;
-    const row = event.target.closest('tr[data-row-edit]');
-    if (row && root.contains(row)) startEdit(row.dataset.rowEdit);
-  });
   root.addEventListener('input', event => { const owner = event.target.form; if (owner && (owner.id === 'cgmaAccNewForm' || owner.id === 'cgmaAccEditForm')) return keepDraft(owner); if (event.target.dataset?.filter === 'q') { filter.q = event.target.value || ''; const pos = event.target.selectionStart; renderPanel(); const input = root.querySelector('[data-filter="q"]'); input?.focus(); input?.setSelectionRange(pos, pos); } });
   root.addEventListener('keydown', event => { if (event.key === 'Escape' && editing && event.target.closest?.('[data-row-mode="edit"]')) { editing = null; editDraft = {}; renderPanel(); return; } if ((event.key === 'Enter' || event.key === ' ') && event.target.dataset?.jump) { event.preventDefault(); event.target.click(); } });
   await refresh(false);
