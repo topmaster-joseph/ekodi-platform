@@ -72,7 +72,7 @@ export function projectSiteAiFleet(registry={},rows=[],{ledgerAvailable=false}={
 // ③ 사이트 AI를 부를 수 있는 사이트 관리자 수 ④ 실제 AI 실행 실증(관리자 AI가 응답해 만든 제안)
 // ⑤ 최근 작업 기록. 확인하지 못한 항목은 추측하지 않고 '확인 실패'로 남긴다.
 export const SITE_AI_VERIFIED_STATUSES=Object.freeze({
-  active:'가동 중',ready:'가동 준비 완료',no_admin:'사이트 관리자 미지정',paused:'일시정지',
+  active:'가동 중',ready:'가동 준비 완료',no_admin:'사이트 관리자 미지정(최고관리자 사용 가능)',paused:'일시정지',
   disabled:'전체 정지',not_registered:'사이트 미등록',check_failed:'확인 실패',
 });
 const DAY_MS=86400000;
@@ -85,7 +85,7 @@ export function siteAiStatusLine(v){
   if(v.status==='not_registered')return '운영 DB에 활성 사이트로 등록되어 있지 않아 사이트 AI를 열 수 없습니다.';
   if(v.status==='check_failed')return '운영 DB 확인에 실패했습니다(확인필요).';
   parts.push(v.status==='disabled'?'전체 사이트 AI 정지':v.status==='paused'?'일시정지'+(v.pausedReason?'('+v.pausedReason+')':''):'데스크 가동');
-  parts.push(v.adminCount==null?'관리자 확인 실패':'관리자 '+v.adminCount+'명');
+  parts.push(v.adminCount==null?'관리자 확인 실패':v.adminCount===0?'사이트 관리자 0명(최고관리자는 사용 가능)':'관리자 '+v.adminCount+'명');
   parts.push(v.lastAiRunAt?'AI 실행 '+fmtDay(v.lastAiRunAt)+(v.lastAiProvider?'('+v.lastAiProvider+')':''):'AI 실행 기록 없음');
   parts.push('30일 제안 '+(v.proposals30d??0)+'·적용 '+(v.applied30d??0)+'·개발요청 '+(v.buildRequests30d??0));
   if(v.openBuildRequests)parts.push('진행 중 '+v.openBuildRequests+'건');

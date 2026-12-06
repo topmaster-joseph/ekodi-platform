@@ -4,6 +4,13 @@ Task: `points-protected-logical-backup-20261108`, parent #7778. 2026-11-08 KST.
 
 **State:** a manual, production-environment-gated backup operator is prepared. **It has not been executed against production**; backup files and independent restore receipts are still absent. No production database credentials, recovery keys or PII are committed.
 
+## 2026-12-06 — owner approval: production points schema release
+
+- 2026-12-06 02:5x KST: first protected backup succeeded (run 47561842720): automated restore of 295 application tables / 2,078 rows with 0 mismatches; archive and manifest read back from the ACL-verified Shared Drive.
+- 2026-12-06 22:22 KST: the owner (대표) gave the single approval ("승인") to apply the points schema to production.
+- Release path: `.github/workflows/points-production-schema-release.yml` (manual, `production` environment) applies the 21 version-controlled points migrations in source order inside one transaction, records each in `supabase_migrations.schema_migrations`, and requires: exact main SHA, `OWNER_APPROVED_SINGLE`, a successful backup run with automated-restore evidence within 72 h, and production in `points_not_installed`. Any error rolls back everything.
+- Not included: points-api deployment, site/rule enablement, earning. Those remain separate steps.
+
 ## 2026-12-05 — owner decision: super admins open backups by signing in (no separate age key)
 
 The owner (대표) decided on 2026-12-05, on the free Supabase plan, to drop the separate age keypair (USB/paper private key). This supersedes the age-encryption requirements elsewhere in this document.
