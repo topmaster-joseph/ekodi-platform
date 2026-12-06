@@ -287,9 +287,27 @@
     }finally{state.busy=false;$('#sendButton').disabled=false;$('#commandInput').focus({preventScroll:true})}
   }
   function card(titleText,status,description){return '<article class="card"><div class="card-head"><strong>'+esc(titleText)+'</strong><span class="badge">'+esc(status)+'</span></div><p>'+esc(description||'')+'</p></article>'}
+  // Agents 분류 탭: 전체·중앙 AI·외부 AI·사이트 AI·데스크·작업 일지. 선택은 세션에만 기억한다.
+  const AGENT_TAB_KEY='ekodi.control.agentTab';
+  function setAgentCount(group,count){const n=document.querySelector('[data-agent-count="'+group+'"]');if(n)n.textContent=Number.isFinite(count)?String(count):''}
+  function setAgentTab(tab){
+    const valid=['all','central','external','site','desk','journal'];
+    const next=valid.includes(tab)?tab:'all';
+    $$('[data-agent-tab]').forEach(n=>{const on=n.dataset.agentTab===next;n.classList.toggle('active',on);n.setAttribute('aria-selected',String(on))});
+    $$('[data-agent-group]').forEach(n=>{n.hidden=next!=='all'&&n.dataset.agentGroup!==next});
+    try{sessionStorage.setItem(AGENT_TAB_KEY,next)}catch{}
+  }
+  function initAgentTabs(){
+    $$('[data-agent-tab]').forEach(n=>n.addEventListener('click',()=>setAgentTab(n.dataset.agentTab)));
+    let saved='all';try{saved=sessionStorage.getItem(AGENT_TAB_KEY)||'all'}catch{}
+    setAgentTab(saved);
+  }
   function renderPanels(){
     $('#taskCards').innerHTML=state.tasks.length?state.tasks.map(t=>card(t.title,statusLabel(t.status),(t.id||'')+' · '+(t.target||'auto'))).join(''):card('아직 실행 작업이 없습니다','대기','대화에서 실행을 시작하면 Task가 표시됩니다.');
-    $('#agentCards').innerHTML=AGENTS.map(([id,name,kind])=>card(name,id==='ekodi'?'최종 통제':'연결 대상',kind+' · EKODI 라우팅/권한 정책 적용')).join('');
+    const core=AGENTS.filter(([id])=>id==='ekodi'),external=AGENTS.filter(([id])=>id!=='ekodi');
+    if($('#agentCoreCards'))$('#agentCoreCards').innerHTML=core.map(([,name,kind])=>card(name,'최종 통제',kind+' · EKODI 라우팅/권한 정책 적용')).join('');
+    $('#agentCards').innerHTML=external.map(([,name,kind])=>card(name,'연결 대상',kind+' · EKODI 라우팅/권한 정책 적용')).join('');
+    setAgentCount('central',core.length);setAgentCount('external',external.length);
     $('#workerCards').innerHTML=WORKERS.map(([id,name])=>card(name,'상태는 실행 시 확인',id+' 실행계층')).join('');
     $('#resultCards').innerHTML=state.results.length?state.results.map(r=>card(r.title,statusLabel(r.status),(r.provider||'EKODI')+(r.taskId?' · '+r.taskId:r.actionId?' · Action #'+r.actionId:'')+'\n'+r.summary)).join(''):card('아직 결과가 없습니다','대기','명령 처리 후 검증된 결과가 이곳에 누적됩니다.');
   }
@@ -305,6 +323,7 @@
       if(data?.ok!==true||data?.contract!=='ekodi.site-ai.fleet-readonly.v1'
         ||data?.integration!=='observation_only'||!Array.isArray(data.entries))
         throw new Error('사이트 AI 관측 계약 불일치');
+      setAgentCount('site',Number(data.siteCount)||data.entries.length);
       summary.textContent='사이트 '+data.siteCount+'곳 · 독립 AI 등록·가동 실증 미확인 · 개선 이력 '
         +(data.ledgerAvailable?'조회 가능':'연결 미확인')+' · 관측 전용';
       for(const item of data.entries.slice(0,100)){
@@ -346,6 +365,7 @@
     if(!journal){summary.textContent='작업 일지를 확인할 수 없습니다.';return}
     const inProgress=Array.isArray(journal.inProgress)?journal.inProgress:[];
     const list=Array.isArray(journal.activity)?journal.activity:[];
+    setAgentCount('journal',inProgress.length);
     summary.textContent='진행 중 '+inProgress.length+'건 · 최근 기록 '+list.length+'건 (최근 30일 요청 '+((journal.changeRequests||[]).length)+'건)';
     for(const item of inProgress.slice(0,40)){
       const article=document.createElement('article');article.className='card';
@@ -400,6 +420,7 @@
         });
         article.append(toggle);root.append(article);
       }
+      setAgentCount('desk',data.sites.length);
       renderSiteAiJournal(data.journal);
       for(const item of (data.escalations||[]).slice(0,20)){
         const article=document.createElement('article');article.className='card';
@@ -581,6 +602,7 @@
     $$('[data-refresh]').forEach(b=>b.onclick=()=>{refreshOrchestratorTasks().catch(()=>toast('오케스트레이터 상태 갱신 실패'))});
     $('#siteAiFleetRefresh').addEventListener('click',()=>void refreshSiteAiFleet());
     $('#siteAiDeskRefresh')?.addEventListener('click',()=>void refreshSiteAiDesk());
+    initAgentTabs();
     $('#githubOperationsRefresh').addEventListener('click',()=>void refreshGitHubOperations());
     $('#githubProbeRun').addEventListener('click',async()=>{
       const button=$('#githubProbeRun');
