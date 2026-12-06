@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { loadHomepageServices, loadHomepageStatusCounts, renderServiceCards } from './ecosystem-registry.mjs';
 import { finalizeSeonamMediRelease } from './finalize-seonammedi-release.mjs';
 import { composeCardStudio } from './compose-print-card-studio.mjs';
+import { composePrintView, PRINT_VIEWS } from './compose-print-views.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -103,6 +104,12 @@ for (const product of ['cards','banners','flyers','posters','stickers','booklets
   } else {
     await cp(`${root}print-studio/index.html`, `${output}print/${product}/index.html`);
   }
+}
+// EKODI Print workspaces: one design library and one order center for every product.
+for (const view of Object.keys(PRINT_VIEWS)) {
+  await mkdir(`${output}print/${view}/`, { recursive: true });
+  const shell=await readFile(`${root}print-studio/index.html`,'utf8');
+  await writeFile(`${output}print/${view}/index.html`,composePrintView(shell,view));
 }
 // EKODI Proposal Studio: local-only static draft editor, no server persistence.
 await cp(`${root}proposal`, `${output}proposal`, { recursive: true });

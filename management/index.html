@@ -105,6 +105,20 @@
           <p id="siteDiagnosisStatus" class="site-diagnosis-status" role="status" aria-live="polite">로그인 후 확인된 운영공간을 선택하세요.</p>
           <div id="siteDiagnosisEvidence" class="site-diagnosis-evidence" aria-label="분야별 진단 근거"></div>
           <div id="siteDiagnosisActions" class="site-diagnosis-actions" aria-label="근거에 따른 개선과제"></div>
+          <section id="siteAiCollaboration" class="site-ai-collaboration" aria-labelledby="siteAiCollaborationTitle">
+            <div class="site-ai-collaboration-head">
+              <div><p class="eyebrow">SITE AI × MANAGEMENT AI × CENTRAL AI</p>
+                <h4 id="siteAiCollaborationTitle">사이트관리AI 협업</h4>
+                <p>사이트별 AI 데스크의 검증된 상태만 읽습니다. 사이트AI 실행·활성 여부는 별도의 서명된 증거가 필요합니다.</p></div>
+              <div class="site-ai-collaboration-controls">
+                <button id="siteAiCollaborationCheck" class="secondary" type="button" disabled>사이트AI 협업현황 확인</button>
+                <a id="siteAiCollaborationOpen" class="site-ai-native-link" href="#" hidden>해당 사이트 AI 관리화면</a>
+              </div>
+            </div>
+            <p id="siteAiCollaborationStatus" role="status" aria-live="polite">운영 공간을 선택하면 해당 사이트 AI의 관리 상태를 확인할 수 있습니다.</p>
+            <div id="siteAiCollaborationSummary" class="site-ai-collaboration-summary" aria-label="사이트AI 데스크 확인 근거"></div>
+            <p class="note">조회는 읽기 전용입니다. 이 화면에서 사이트AI를 자동 호출하거나 개선안을 전송·승인·실행·배포하지 않습니다.</p>
+          </section>
           <div id="siteDiagnosisDraftWrap" class="site-diagnosis-draft" hidden>
             <label for="siteDiagnosisDraft">개선 검토안 · 저장 또는 전송되지 않은 초안</label>
             <textarea id="siteDiagnosisDraft" rows="12" readonly></textarea>

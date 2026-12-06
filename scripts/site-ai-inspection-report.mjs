@@ -25,6 +25,8 @@ const MARKER_KO = Object.freeze({
   raw_nan: '화면에 NaN 노출',
   load_failed: '데이터를 불러오지 못함',
   schema_missing: '데이터 구조(스키마) 미적용',
+  auth_wall: '점검 계정이 권한 없음·로그인 화면을 봄',
+  still_loading: '화면이 로딩 상태에서 멈춤',
 });
 
 export function findingsFromAudits(audits = []) {
@@ -39,6 +41,7 @@ export function findingsFromAudits(audits = []) {
     if (a.iframes > 0) findings.push({ kind: 'embedded_frame', where, detail: `본문 안 iframe ${a.iframes}개(관리자 CSP에서 차단될 수 있음)`, repairClass: 'site_or_engine' });
     if (a.horizontalOverflow) findings.push({ kind: 'horizontal_overflow', where, detail: '가로 넘침', repairClass: 'site_layout' });
     if (a.panelVisible === false) findings.push({ kind: 'panel_hidden', where, detail: '본문 영역이 보이지 않음', repairClass: 'site_or_engine' });
+    else if (Number.isFinite(a.panelTextLength) && a.panelTextLength < 25) findings.push({ kind: 'panel_empty', where, detail: `본문이 거의 비어 있음(${a.panelTextLength}자)`, repairClass: 'site_or_engine' });
   }
   return findings.map(f => (isSensitiveScreen(f.where) ? { ...f, repairClass: 'sensitive_central' } : f));
 }
