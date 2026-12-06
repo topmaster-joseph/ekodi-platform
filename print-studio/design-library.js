@@ -6,6 +6,22 @@ const API='https://renzehysxirjilvdxacv.supabase.co', KEY='sb_publishable_0QjB0W
 const products={cards:'명함',banners:'현수막',flyers:'전단지',posters:'포스터',stickers:'스티커',booklets:'리플릿·책자'};
 const formats={cards:'명함 양면 90×50 mm',banners:'현수막 3000×900 mm',flyers:'A4 세로 4분할 재단',posters:'A3',stickers:'업체 협의',booklets:'A5'};
 const types={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
+const presets=Object.freeze({
+ 'christmas-banner':{kind:'banners',title:'2026 에코디 성탄행사 현수막',format:'3000×1000 mm',quantity:1,name:'ekodi_christmas_banner_qr_verified.png',bytes:1906665,hash:'e0028026d01337df93b1ee0fa46bc443dc8e6276497a899e654d686bd3eed195',type:'image/png',notes:'실외용 · 사방 타공 및 끈 · 희망 수령일 12월 17일 · 규격 및 원본 해상도 업체 검수 필요'},
+ 'christmas-invitations':{kind:'flyers',title:'2026 성탄 말씀 초대장 500종',format:'A4 세로 4분할 재단 · 완성 90×140 mm',quantity:500,name:'ekodi_christmas_2026_500_verses_A4.pdf',bytes:2145537,hash:'e9f38e46a4419b193d5b3e903d6d621a3e4adb1bd3f89f392395f62b67aed96a',type:'application/pdf',notes:'125페이지 전체 각 1매 · 500종 서로 다른 성구 각 1장 · 컬러 · 재단 후 90×140 mm · 원지 125매(여유분 별도)'}
+});
+function presetFor(row){return Object.values(presets).find(p=>row&&row.product_key===p.kind&&row.sha256===p.hash&&row.byte_size===p.bytes);}
+function presetStatus(message){$('printDesignPresetStatus').textContent=message;}
+function applyPreset(){
+ const p=presets[$('printDesignPreset').value];
+ if(!p){presetStatus('');return;}
+ $('printDesignKind').value=p.kind;$('printDesignName').value=p.title;$('printDesignFormat').value=p.format;$('printDesignUpload').value='';
+ const registered=rows.find(r=>presetFor(r)===p);
+ if(registered){$('printDesignFilter').value=p.kind;paint(registered.id);$('printDesignQty').value=p.quantity;$('printDesignQtyPreset').value=String(p.quantity);details();}
+ presetStatus((registered?'시안 메타데이터 확인 · 원본 다운로드 검증 후 사용 가능. ':'등록할 원본: ')+p.name+' · '+p.notes);
+}
+$('printDesignPreset').addEventListener('change',applyPreset);
+
 const uuid=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'');
 const clean=(v,n)=>String(v||'').trim().slice(0,n);
 let rows=[],active='',generation=0,busy=false;
@@ -20,10 +36,10 @@ const sha=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-
 function path(row,a){if(!uuid(row.id)||row.owner_id!==a.id||!['pdf','png','jpg'].includes(row.file_extension))throw Error('invalid_row');return a.id+'/'+row.id+'/original.'+row.file_extension;}
 async function download(row,a){const r=await req(a,'/storage/v1/object/authenticated/ekodi-print-designs/'+path(row,a));if(!r.ok)throw Error('file_unavailable');const b=await r.blob();if(b.size!==row.byte_size||await sha(b)!==row.sha256)throw Error('file_integrity');return b;}
 function selected(){return rows.find(r=>r.id===$('printDesignSelect').value);}
-function details(){const r=selected(),n=Number($('printDesignQty').value);$('printDesignDetail').textContent=r?r.format_label+' · '+r.file_name+' · '+Math.ceil(r.byte_size/1024).toLocaleString('ko-KR')+' KB (원본 확인 후 주문 가능)':'시안을 선택하세요.';const valid=Number.isInteger(n)&&n>=1&&n<=100000;const four=r?.product_key==='flyers'&&/A4/i.test(r.format_label)&&/4\s*(?:분할|장|up)/i.test(r.format_label);$('printDesignSheets').textContent=valid?'완성품 '+n.toLocaleString('ko-KR')+'개'+(four?' · A4 원지 '+Math.ceil(n/4).toLocaleString('ko-KR')+'매 이상 (여유분 별도)':''):'수량은 1~100,000 정수';}
+function details(){const r=selected(),n=Number($('printDesignQty').value),p=presetFor(r);$('printDesignDetail').textContent=r?r.format_label+' · '+r.file_name+' · '+Math.ceil(r.byte_size/1024).toLocaleString('ko-KR')+' KB (원본 확인 후 주문 가능)':'시안을 선택하세요.';const valid=Number.isInteger(n)&&n>=1&&n<=100000;const four=r?.product_key==='flyers'&&/A4/i.test(r.format_label)&&/4\s*(?:분할|장|up)/i.test(r.format_label);$('printDesignSheets').textContent=valid?'완성품 '+n.toLocaleString('ko-KR')+'개'+(four?' · A4 원지 '+Math.ceil(n/4).toLocaleString('ko-KR')+'매 이상 (여유분 별도)':''):'수량은 1~100,000 정수';if(p===presets['christmas-invitations']&&valid&&n!==500)$('printDesignSheets').textContent+=' · 서로 다른 500종 원본: 500장 외 수량은 인쇄할 페이지·반복 방식 별도 협의';}
 function paint(choose=''){const select=$('printDesignSelect'),kind=$('printDesignFilter').value;select.replaceChildren(new Option('시안 선택',''));for(const r of rows.filter(r=>!kind||r.product_key===kind))select.append(new Option(products[r.product_key]+' · '+r.title,r.id));if(choose)select.value=choose;details();}
 async function list(a,g){const data=await json(a,'/rest/v1/print_design_library?select=*&owner_id=eq.'+a.id+'&order=created_at.desc&limit=500');check(a,g);rows=(Array.isArray(data)?data:[]).filter(r=>r.owner_id===a.id&&uuid(r.id)&&products[r.product_key]);}
-function clear(){generation++;active='';rows=[];panel.hidden=true;$('printDesignRegister').reset();paint();}
+function clear(){generation++;active='';rows=[];panel.hidden=true;$('printDesignRegister').reset();presetStatus('');paint();}
 async function refresh(){const a=session();clear();if(!a)return;const g=generation;try{await admin(a,g);active=a.id;panel.hidden=false;await list(a,g);paint();msg('시안 '+rows.length+'건 · 견적과 별도로 관리합니다.');}catch(e){if(same(a,g)&&active===a.id)msg('시안함 저장소 연결을 확인하지 못했습니다. 보호 배포 상태를 확인하세요.',true);}}
 async function run(fn){const a=session(),g=generation;if(busy)return;if(!a||active!==a.id){clear();return;}busy=true;for(const id of ['printDesignSave','printDesignDownload','printDesignQuote','printDesignReload'])$(id).disabled=true;try{await admin(a,g);await fn(a,g);}catch(e){if(same(a,g))msg('처리 확인 실패: 원본·권한·저장 상태를 확인하세요. 동일 원본 재등록은 중복을 방지합니다.',true);}finally{busy=false;for(const id of ['printDesignSave','printDesignDownload','printDesignQuote','printDesignReload'])$(id).disabled=false;}}
 $('printDesignRegister').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;run(async(a,g)=>{
@@ -31,20 +47,22 @@ const file=$('printDesignUpload').files[0],kind=$('printDesignKind').value,title
 if(!products[kind]||!title||!format||!ext||!file.size||file.size>20971520)throw Error('invalid_file');
 const report=await window.EKODIPrintPreflight.inspect(file,{productKey:kind,formatLabel:format});if(!report.allowed)throw Error('preflight');
 const hash=await sha(file);check(a,g);
+const preset=presets[$('printDesignPreset').value];
+if(preset&&(kind!==preset.kind||file.type!==preset.type||file.size!==preset.bytes||hash!==preset.hash)){presetStatus('준비된 원본과 파일이 일치하지 않습니다. 정확한 원본을 선택하거나 직접 등록을 선택하세요.');throw Error('preset_integrity');}
 const params=new URLSearchParams({select:'*',owner_id:'eq.'+a.id,product_key:'eq.'+kind,sha256:'eq.'+hash});
 let matches=await json(a,'/rest/v1/print_design_library?'+params.toString());let row=matches.find(r=>r.title===title&&r.format_label===format);
 if(!row){const body={id:crypto.randomUUID(),owner_id:a.id,product_key:kind,title,format_label:format,file_name:clean(file.name,180),file_extension:ext,sha256:hash,byte_size:file.size};const res=await req(a,'/rest/v1/print_design_library?select=*',{method:'POST',headers:{'content-type':'application/json',prefer:'return=representation'},body:JSON.stringify(body)});if(res.status===409){matches=await json(a,'/rest/v1/print_design_library?'+params.toString());row=matches.find(r=>r.title===title&&r.format_label===format);}else if(res.ok)row=(await res.json())[0];if(!row)throw Error('catalog_write');}
 check(a,g);try{await download(row,a);}catch(e){if(e.message!=='file_unavailable')throw e;const upload=await req(a,'/storage/v1/object/ekodi-print-designs/'+path(row,a),{method:'POST',headers:{'content-type':file.type,'x-upsert':'false'},body:file});if(!upload.ok&&upload.status!==409)throw Error('upload');await download(row,a);}
-check(a,g);await list(a,g);$('printDesignFilter').value=kind;paint(row.id);$('printDesignUpload').value='';msg('시안 원본 등록 완료 · SHA-256 재검증 완료 · 주문/결제 없음');
+check(a,g);await list(a,g);$('printDesignFilter').value=kind;paint(row.id);const registeredPreset=presetFor(row);if(registeredPreset){$('printDesignQty').value=registeredPreset.quantity;$('printDesignQtyPreset').value=String(registeredPreset.quantity);details();presetStatus('실제 원본 저장·다운로드·SHA-256 일치 확인 완료');}$('printDesignUpload').value='';msg('시안 원본 등록 완료 · SHA-256 재검증 완료 · 주문/결제 없음');
 });});
 $('printDesignKind').addEventListener('change',()=>{$('printDesignFormat').value=formats[$('printDesignKind').value]||'';});
 $('printDesignFilter').addEventListener('change',()=>paint());
-$('printDesignSelect').addEventListener('change',details);
+$('printDesignSelect').addEventListener('change',()=>{const row=selected(),p=presetFor(row);if(p||row?.product_key==='banners'){$('printDesignQty').value=p?.quantity||1;$('printDesignQtyPreset').value=String(p?.quantity||1);}details();});
 $('printDesignQty').addEventListener('input',()=>{$('printDesignQtyPreset').value='';details();});
 $('printDesignQtyPreset').addEventListener('change',()=>{if($('printDesignQtyPreset').value)$('printDesignQty').value=$('printDesignQtyPreset').value;details();});
 $('printDesignReload').addEventListener('click',()=>run(async(a,g)=>{await list(a,g);paint();msg('시안함을 새로고침했습니다.');}));
 $('printDesignDownload').addEventListener('click',()=>run(async(a,g)=>{const row=selected();if(!row)throw Error('select');const blob=await download(row,a);check(a,g);const href=URL.createObjectURL(blob),link=document.createElement('a');link.href=href;link.download=row.file_name;link.click();setTimeout(()=>URL.revokeObjectURL(href),1000);msg('원본 무결성 확인 완료');}));
-$('printDesignQuote').addEventListener('click',()=>run(async(a,g)=>{const row=selected(),quantity=Number($('printDesignQty').value);if(!row||!Number.isInteger(quantity)||quantity<1||quantity>100000)throw Error('invalid_qty');const blob=await download(row,a);check(a,g);if(selected()?.id!==row.id)throw Error('selection_changed');const mime=Object.keys(types).find(k=>types[k]===row.file_extension);const file=new File([blob],row.file_name,{type:mime});const report=await window.EKODIPrintPreflight.inspect(file,{productKey:row.product_key,formatLabel:row.format_label});if(!report.allowed)throw Error('preflight');check(a,g);$('printOrderForm').reset();window.EKODIPrintOrders.open({kind:row.product_key,format:row.format_label,quantity,design:{headline:row.title}});$('serviceMode').value='ready_to_print';const dt=new DataTransfer();dt.items.add(file);$('artworkFile').files=dt.files;$('artworkFile').dispatchEvent(new Event('change'));$('orderNotes').value='등록 시안 '+row.id+' · SHA256 '+row.sha256;msg('원본을 견적 요청 창에 연결했습니다. 최종 확인 후 접수하세요.');}));
+$('printDesignQuote').addEventListener('click',()=>run(async(a,g)=>{const row=selected(),quantity=Number($('printDesignQty').value);if(!row||!Number.isInteger(quantity)||quantity<1||quantity>100000)throw Error('invalid_qty');if(presetFor(row)===presets['christmas-invitations']&&quantity!==500&&quantity%500!==0){msg('500종 원본은 500장 단위로 요청하거나 인쇄할 페이지를 지정한 별도 원본을 등록해 주세요.',true);return;}const blob=await download(row,a);check(a,g);if(selected()?.id!==row.id)throw Error('selection_changed');const mime=Object.keys(types).find(k=>types[k]===row.file_extension);const file=new File([blob],row.file_name,{type:mime});const report=await window.EKODIPrintPreflight.inspect(file,{productKey:row.product_key,formatLabel:row.format_label});if(!report.allowed)throw Error('preflight');check(a,g);$('printOrderForm').reset();window.EKODIPrintOrders.open({kind:row.product_key,format:row.format_label,quantity,design:{headline:row.title}});$('serviceMode').value='ready_to_print';const dt=new DataTransfer();dt.items.add(file);$('artworkFile').files=dt.files;$('artworkFile').dispatchEvent(new Event('change'));$('orderNotes').value='등록 시안 '+row.id+' · SHA256 '+row.sha256+(presetFor(row)?' · '+presetFor(row).notes:'')+(presetFor(row)===presets['christmas-invitations']&&quantity>500?' · 전체 PDF '+(quantity/500)+'부 인쇄':'');msg('원본을 견적 요청 창에 연결했습니다. 최종 확인 후 접수하세요.');}));
 window.addEventListener('storage',e=>{if(e.key===SESSION||e.key===null)refresh();});
 refresh();
 })();
