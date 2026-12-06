@@ -74,16 +74,14 @@ test('Mission admin root stays on overview and applicant roster opens from its m
   assert.doesNotMatch(script,/mountCommandHome|EKODITenantCommandHome/);
 });
 
-test('public-site design settings preview desktop tablet and mobile without changing Admin UI',async()=>{
+test('public-site design settings keep scope notice and open the public site in a new window (framed preview is blocked by frame-ancestors)',async()=>{
   const [css,script]=await Promise.all([(await workspaceAdminCss()).text(),(await workspaceAdminScript()).text()]);
   assert.match(script,/디자인 적용 범위/);
   assert.match(script,/공개 사용자 화면에만 적용/);
-  assert.match(script,/data-preview-device="desktop"/);
-  assert.match(script,/data-preview-device="tablet"/);
-  assert.match(script,/data-preview-device="mobile"/);
-  assert.match(script,/wireDesignPreview/);
-  assert.match(css,/\.design-live-preview/);
-  assert.match(css,/width:min\(390px,100%\)/);
+  assert.doesNotMatch(script,/<iframe id="designPreviewFrame"/);
+  assert.doesNotMatch(script,/<strong>에코디언 캐릭터<\/strong>/);
+  assert.match(script,/새 창에서 보기/);
+  assert.ok(css.length>0);
 });
 
 

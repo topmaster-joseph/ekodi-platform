@@ -335,7 +335,40 @@
 
   // Site AI Desk: central oversight of independent site AIs. Data is rendered
   // with textContent only; the pause switch is a same-origin super-admin PUT.
-  const SITE_AI_DESK_STATUS={proposed:'승인대기',applied:'적용',rejected:'취소',rolled_back:'되돌림',escalated:'중앙협업',expired:'만료',failed:'실패'};
+  const SITE_AI_DESK_STATUS={proposed:'승인대기',applied:'적용',rejected:'취소',rolled_back:'되돌림',escalated:'최고관리자 결정',central_approved:'중앙 승인',central_rejected:'중앙 반려',expired:'만료',failed:'실패'};
+  // 사이트 AI 작업 일지: 진행 중 요청(중앙 원장 상태 실시간)과 최근 활동(추가 전용 기록). textContent only.
+  const SITE_AI_TIER={site_self:'문구·관리자 승인',central_review:'중앙 AI 검토',owner:'최고관리자 결정'};
+  const SITE_AI_ROLE={site_ai:'사이트 AI',central_ai:'중앙 AI',site_admin:'사이트 관리자',super_admin:'최고관리자'};
+  function renderSiteAiJournal(journal){
+    const summary=$('#siteAiJournalSummary'),progress=$('#siteAiJournalInProgress'),activity=$('#siteAiJournalActivity');
+    if(!summary||!progress||!activity)return;
+    progress.replaceChildren();activity.replaceChildren();
+    if(!journal){summary.textContent='작업 일지를 확인할 수 없습니다.';return}
+    const inProgress=Array.isArray(journal.inProgress)?journal.inProgress:[];
+    const list=Array.isArray(journal.activity)?journal.activity:[];
+    summary.textContent='진행 중 '+inProgress.length+'건 · 최근 기록 '+list.length+'건 (최근 30일 요청 '+((journal.changeRequests||[]).length)+'건)';
+    for(const item of inProgress.slice(0,40)){
+      const article=document.createElement('article');article.className='card';
+      const head=document.createElement('div');head.className='card-head';
+      const title=document.createElement('strong');title.textContent=String(item.siteKey||'')+' · '+(item.kinds||[]).map(k=>k.label).join('·');
+      const badge=document.createElement('span');badge.className='badge';
+      badge.textContent=item.taskStateKo||({approved:'중앙 승인',needs_owner:'최고관리자 결정 대기'}[item.verdict]||item.verdict||'진행 중');
+      head.append(title,badge);article.append(head);
+      const desc=document.createElement('p');
+      desc.textContent=String(item.instruction||'')+' · '+(SITE_AI_TIER[item.tier]||item.tier||'')+' · '+(item.taskId||'원장 미기록')+' · '+new Date(item.createdAt).toLocaleString('ko-KR');
+      article.append(desc);progress.append(article);
+    }
+    for(const item of list.slice(0,60)){
+      const article=document.createElement('article');article.className='card';
+      const head=document.createElement('div');head.className='card-head';
+      const title=document.createElement('strong');title.textContent=String(item.siteKey||'')+' · '+String(item.eventKo||item.event||'');
+      const badge=document.createElement('span');badge.className='badge';badge.textContent=SITE_AI_ROLE[item.actorRole]||item.actorRole||'';
+      head.append(title,badge);article.append(head);
+      const desc=document.createElement('p');
+      desc.textContent=String(item.summary||'')+' · '+String(item.actor||'')+' · '+new Date(item.createdAt).toLocaleString('ko-KR');
+      article.append(desc);activity.append(article);
+    }
+  }
   async function refreshSiteAiDesk(){
     const summary=$('#siteAiDeskSummary'),root=$('#siteAiDeskCards');
     if(!summary||!root)return;
@@ -367,6 +400,7 @@
         });
         article.append(toggle);root.append(article);
       }
+      renderSiteAiJournal(data.journal);
       for(const item of (data.escalations||[]).slice(0,20)){
         const article=document.createElement('article');article.className='card';
         const head=document.createElement('div');head.className='card-head';

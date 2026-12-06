@@ -22,13 +22,13 @@ const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status
 
 // ---------- World Bank adapter runtime: cache, stale fallback, circuit breaker, budget ----------
 const SERIES_TTL=12*3600;
-export const UPSTREAM_POLICY=Object.freeze({provider:'world-bank',costPerCall:0,windowMs:60000,maxCallsPerWindow:40,breakerThreshold:3,breakerOpenMs:120000,timeoutMs:10000});
+export const UPSTREAM_POLICY=Object.freeze({provider:'world-bank',costPerCall:0,windowMs:60000,maxCallsPerWindow:40,breakerThreshold:3,breakerOpenMs:30000,timeoutMs:10000,lastGoodTtlSec:30*86400});
 const state={windowStart:0,used:0,failures:0,openUntil:0,lastSuccessAt:null,lastFailureAt:null,lastError:null,lastGood:new Map()};
 export function resetStatsStateForTest(){Object.assign(state,{windowStart:0,used:0,failures:0,openUntil:0,lastSuccessAt:null,lastFailureAt:null,lastError:null,lastGood:new Map()})}
 export function __resetBreakerForTest(){state.failures=0;state.openUntil=0}
 function cacheStore(){try{return globalThis.caches?.default||null}catch{return null}}
 async function cacheGet(key){const c=cacheStore();if(!c)return null;try{const hit=await c.match(key);return hit?await hit.json():null}catch{return null}}
-function cachePut(key,value,ctx){const c=cacheStore();if(!c)return;const p=c.put(key,new Response(JSON.stringify(value),{headers:{'content-type':'application/json','cache-control':'public, max-age='+SERIES_TTL}})).catch(()=>{});try{ctx?.waitUntil?.(p)}catch{}}
+function cachePut(key,value,ctx,ttl=SERIES_TTL){const c=cacheStore();if(!c)return;const p=c.put(key,new Response(JSON.stringify(value),{headers:{'content-type':'application/json','cache-control':'public, max-age='+ttl}})).catch(()=>{});try{ctx?.waitUntil?.(p)}catch{}}
 function takeBudget(now){if(now-state.windowStart>=UPSTREAM_POLICY.windowMs){state.windowStart=now;state.used=0}if(state.used>=UPSTREAM_POLICY.maxCallsPerWindow)return false;state.used++;return true}
 
 export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
@@ -37,7 +37,9 @@ export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>D
   const cached=await cacheGet(key);
   if(cached)return {...cached,cache:'hit',stale:false};
   const t=now();
-  const stale=state.lastGood.get(request.url);
+  // Last-good copy survives isolate restarts (Cache API, 30 days) so a World Bank outage shows the last verified values, never a bare error.
+  const lastGoodKey=key+'&lastgood=1';
+  const stale=state.lastGood.get(request.url)||await cacheGet(lastGoodKey);
   if(t<state.openUntil){if(stale)return {...stale,cache:'stale',stale:true,staleReason:'upstream_circuit_open'};throw Object.assign(new Error('upstream_circuit_open'),{status:503})}
   if(!takeBudget(t)){if(stale)return {...stale,cache:'stale',stale:true,staleReason:'request_budget_locked'};throw Object.assign(new Error('request_budget_locked'),{status:429})}
   try{
@@ -48,7 +50,7 @@ export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>D
     const result=normalizeWorldBank(await response.json(),request,new Date(t).toISOString());
     state.failures=0;state.lastSuccessAt=new Date(t).toISOString();state.lastGood.set(request.url,result);
     if(state.lastGood.size>200)state.lastGood.delete(state.lastGood.keys().next().value);
-    cachePut(key,result,ctx);
+    cachePut(key,result,ctx);cachePut(lastGoodKey,result,ctx,UPSTREAM_POLICY.lastGoodTtlSec);
     return {...result,cache:'miss',stale:false};
   }catch(error){
     state.failures++;state.lastFailureAt=new Date(t).toISOString();state.lastError=String(error?.message||error).slice(0,120);
@@ -157,7 +159,7 @@ export const STATS_CSS=`:root{--st-ink:#0f1b2d;--st-sub:#5a6577;--st-line:#e3e8e
 .st-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700}.st-live{background:#dcfce7;color:#166534}.st-key{background:#fef3c7;color:#92400e}.st-cat{background:#eef2f8;color:#475569}
 .st-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.st-list li{border:1px solid var(--st-line);border-radius:10px;padding:10px}
 .st-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.st-path span{padding:6px 10px;border-radius:10px;background:var(--st-bg);font-size:.88rem}.st-path b{color:var(--st-gold)}
-.st-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.st-muted{color:var(--st-sub);font-size:.88rem}
+.st-retry{margin-top:8px;padding:8px 14px;border:1px solid var(--st-line,#d6dbe4);border-radius:10px;background:#fff;font:inherit;cursor:pointer}.st-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.st-muted{color:var(--st-sub);font-size:.88rem}
 .st-foot{color:var(--st-sub);font-size:.8rem;margin:14px 2px}
 @media (max-width:860px){.st-tabs{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:560px){.st-field select,.st-field input{width:100%}.st-hero{padding:20px 16px;border-radius:16px}.st-tabs{grid-template-columns:repeat(3,1fr)}.st-tab{padding:8px;font-size:.82rem}.st-panel{padding:14px}.st-row{flex-direction:column;align-items:stretch}}
@@ -166,8 +168,8 @@ export const STATS_CSS=`:root{--st-ink:#0f1b2d;--st-sub:#5a6577;--st-line:#e3e8e
 export const STATS_JS=`(()=>{'use strict';
 const $=id=>document.getElementById(id);let C=null,lang='ko',menu='korea',view='chart',last=null;
 const sel={indicator:'population',countries:['KOR'],start:0,end:0};
-const T={ko:{ind:'지표',ctry:'국가·지역 (최대 8)',from:'시작',to:'끝',run:'조회',chart:'그래프',table:'표',csv:'CSV 다운로드',fav:'관심 통계 저장',src:'출처',loading:'원출처에서 불러오는 중…',noData:'해당 기간 자료가 없습니다(원출처 결측).',err:'원출처 응답을 받지 못했습니다. 잠시 후 다시 시도하세요.',stale:'원출처 장애로 직전 확인본을 표시합니다',year:'연도',missing:'결측',cmpNo:'단위·정의가 달라 비교할 수 없습니다'},
- en:{ind:'Indicator',ctry:'Countries (max 8)',from:'From',to:'To',run:'Show',chart:'Chart',table:'Table',csv:'Download CSV',fav:'Save favorite',src:'Source',loading:'Loading from the official source…',noData:'No data for this period (missing at source).',err:'The official source did not respond. Please retry.',stale:'Source unavailable; showing last verified copy',year:'Year',missing:'missing',cmpNo:'Units or definitions differ; not comparable'}};
+const T={ko:{ind:'지표',ctry:'국가·지역 (최대 8)',from:'시작',to:'끝',run:'조회',chart:'그래프',table:'표',csv:'CSV 다운로드',fav:'관심 통계 저장',src:'출처',loading:'원출처에서 불러오는 중…',retrying:'원출처 응답이 늦어 자동으로 다시 시도하는 중…',retry:'다시 시도',noData:'해당 기간 자료가 없습니다(원출처 결측).',err:'원출처 응답을 받지 못했습니다. 잠시 후 다시 시도하세요.',stale:'원출처 장애로 직전 확인본을 표시합니다',year:'연도',missing:'결측',cmpNo:'단위·정의가 달라 비교할 수 없습니다'},
+ en:{ind:'Indicator',ctry:'Countries (max 8)',from:'From',to:'To',run:'Show',chart:'Chart',table:'Table',csv:'Download CSV',fav:'Save favorite',src:'Source',loading:'Loading from the official source…',retrying:'The source is slow — retrying automatically…',retry:'Retry',noData:'No data for this period (missing at source).',err:'The official source did not respond. Please retry.',stale:'Source unavailable; showing last verified copy',year:'Year',missing:'missing',cmpNo:'Units or definitions differ; not comparable'}};
 const t=k=>T[lang][k];const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const indName=i=>lang==='en'?i.labelEn:i.label,ctryName=c=>lang==='en'?c.en:c.ko;
@@ -196,8 +198,11 @@ function bindExplorer(){
 async function load(){
   const out=$('stOut');if(!out)return;out.innerHTML='<p class="st-muted">'+t('loading')+'</p>';
   const q=new URLSearchParams({indicator:sel.indicator,countries:sel.countries.join(','),start:sel.start,end:sel.end});
-  try{const r=await fetch('/stats/api/series?'+q,{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw new Error(j.error);last=j.series;draw()}
-  catch(e){last=null;out.innerHTML='<p class="st-alert">'+t('err')+' ('+esc(e.message)+')</p>'}
+  for(let attempt=0;attempt<3;attempt++){
+    try{const r=await fetch('/stats/api/series?'+q,{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});last=j.series;draw();return}
+    catch(e){const transient=!e.status||e.status>=500||e.status===429;if(transient&&attempt<2){out.innerHTML='<p class="st-muted">'+t('retrying')+'</p>';await new Promise(f=>setTimeout(f,attempt?12000:4000));continue}
+      last=null;out.innerHTML='<p class="st-alert">'+t('err')+' ('+esc(e.message)+')</p> <button type="button" class="st-retry" id="stRetry">'+t('retry')+'</button>';const b=$('stRetry');if(b)b.onclick=load;return}
+  }
 }
 function seriesByGeo(){const m=new Map();for(const o of last.observations){if(!m.has(o.geography))m.set(o.geography,{label:o.geographyLabel,points:[]});m.get(o.geography).points.push(o)}return [...m.entries()]}
 function chartSvg(){

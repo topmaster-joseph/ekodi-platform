@@ -343,3 +343,25 @@ test('a next year started before the prior ledger existed ("시작 잔액") foll
   assert.equal(opening.description, '2026년 이월');
   assert.equal(next.entries.filter(e => e.direction === 'opening').length, 1);
 });
+
+test('총무는 세부내역 표 안에서 바로 추가·수정한다(옆 입력폼 없음)', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /cgmaAccNewForm/);
+  assert.match(ui, /cgmaAccEditForm/);
+  assert.match(ui, /data-row-mode="\$\{mode\}"/);
+  assert.match(ui, /form="\$\{formId\}"/, '표 안 입력칸은 form 속성으로 표 밖 폼에 연결');
+  assert.doesNotMatch(ui, /<aside class="cgma-acc-side"/, '왼쪽 별도 입력폼 제거');
+  assert.match(ui, /addEventListener\('dblclick'/);
+  assert.match(ui, /event\.key === 'Escape'/);
+});
+
+test('수입·지출 탭 순서·예산 총괄표·세부내역 구분/항목 조회 버튼', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  const order = [...ui.match(/const TABS = \[(.*)\];/)[1].matchAll(/\['(\w+)'/g)].map(m => m[1]);
+  assert.deepEqual(order, ['accounts', 'ledger', 'budget', 'audit', 'settings']);
+  assert.match(ui, /function summaryTable/);
+  assert.match(ui, /sideTab\('all', '총괄표'/);
+  assert.match(ui, /data-filter-kind/);
+  assert.match(ui, /data-filter-category/);
+  assert.match(ui, /data-jump-category/);
+});

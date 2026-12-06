@@ -1,0 +1,17 @@
+{
+  "amendmentId": "CONSTITUTION-RELEASE-GATE-001",
+  "constitutionVersion": "1.27.11",
+  "approvedAt": "2026-12-05",
+  "approvedBy": "topmaster-joseph",
+  "status": "approved",
+  "changeClass": "C2",
+  "taskId": "constitution-required-gate-20261204",
+  "summary": "Release enforcement of the existing C2/C3 change-control rule: release provenance recovery and orchestrator convergence refuse to merge a change to changeControl.protectedPaths unless the latest exact-SHA constitution check passed with the owner's constitution-approved label; labeling re-runs the check. Constitution text is unchanged.",
+  "approvalBasis": "Owner instruction 2026-12-04 13:10 KST ('추천순으로 계속해 승인할께') after #10874/#10875 merged a C2 change without the label; owner applied the constitution-approved label to PR #10925 on 2026-12-06 01:57 KST.",
+  "approvalScope": {
+    "constitutionTextChanged": false,
+    "protectedChangesRequireLabelBeforeRelease": true,
+    "ordinaryChangesAffected": false
+  },
+  "rollback": "Revert scripts/lib/constitution-release-gate.mjs wiring in scripts/recover-release-provenance.mjs and scripts/converge-orchestrated-pr-merge.mjs, and the labeled/unlabeled trigger types in .github/workflows/constitution-check.yml."
+}

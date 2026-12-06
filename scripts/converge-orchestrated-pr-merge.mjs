@@ -3,7 +3,12 @@ import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
 import { fileURLToPath } from 'node:url';
+import { readFileSync as readConstitutionFile } from 'node:fs';
+import { protectedConstitutionFiles, CONSTITUTION_APPROVAL_LABEL } from './lib/constitution-release-gate.mjs';
 import { safeGitHubHttpDiagnostic } from './github-http-diagnostic.mjs';
+// CONVERGE-RATE-DEFER-001 (2026-12-06): a quota refusal is not a PR defect.
+import { inspectGitHubBudget } from './github-api-budget-guard.mjs';
+import { decidePreflight, decideRateLimitAction, deferralNotice, RATE_ACTIONS } from './lib/converge-rate-limit.mjs';
 const repo=String(process.env.GITHUB_REPOSITORY||'').trim();
 const token=String(process.env.GH_TOKEN||'').trim();
 // EKODI-RELEASE-WORKFLOWS-TOKEN-002 (owner approval 2026-11-22): GITHUB_TOKEN can never merge a
@@ -25,6 +30,36 @@ const required=['test','EKODI AI Orchestration Gate'];
 // User-authored reconciliation touch: retrigger protected PR checks after GitHub update-branch.
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function fail(m){throw new Error('[EKODI][ORCH-AUTO-MERGE] '+m)}
+// CONVERGE-RATE-DEFER-001: quota refusals get their own exit, separate from a PR defect.
+class ConvergeRateDeferred extends Error{
+  constructor(reason,resetAt){super('[EKODI][ORCH-AUTO-MERGE] rate deferred: '+reason);this.reason=reason;this.resetAt=resetAt??null}
+}
+let rateWaitSpent=false;
+// GET /rate_limit does not consume the core budget (measured 2026-12-06: three
+// consecutive calls, remaining 14801 -> 14801). So ask before spending anything.
+async function readCoreBudget(){
+  try{
+    const r=await fetch('https://api.github.com/rate_limit',
+      {headers:{authorization:`Bearer ${token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}});
+    if(!r.ok)return null;
+    const data=await r.json().catch(()=>null);
+    const core=data?.resources?.core;
+    if(!core)return null;
+    return {remaining:core.remaining,resetAt:Number(core.reset)*1000};
+  }catch{return null}
+}
+async function preflightBudget(){
+  const core=await readCoreBudget();
+  const decision=decidePreflight({remaining:core?.remaining,resetAt:core?.resetAt,nowMs:Date.now()});
+  if(decision.action===RATE_ACTIONS.proceed)return;
+  if(decision.action===RATE_ACTIONS.wait){
+    console.log(JSON.stringify({ok:true,action:'convergence-rate-wait',reason:decision.reason,waitMs:decision.waitMs}));
+    rateWaitSpent=true;
+    await sleep(decision.waitMs);
+    return;
+  }
+  throw new ConvergeRateDeferred(decision.reason,core?.resetAt);
+}
 // RECONCILE-VERIFIED-SKIP-001 (2026-12-01): the recovery's own lane predicates are narrower than
 // this converger's (e.g. site-board-control.js reaches Site Core only here). Observed: release
 // orch_recovery_bbd656e4… merged immediately, both sides assumed the other dispatched Site Core,
@@ -53,10 +88,26 @@ async function api(path,init={}){
   }
   const {token:overrideToken,...rest}=init;
   init=rest;
-  const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
-  const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={raw:text}};
-  if(!r.ok && [401,403,429].includes(r.status)) console.error(safeGitHubHttpDiagnostic({status:r.status,headers:r.headers,data}));
-  return {r,data};
+  for(let attempt=0;;attempt++){
+    const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
+    const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={raw:text}};
+    if(!r.ok && [401,403,429].includes(r.status)) console.error(safeGitHubHttpDiagnostic({status:r.status,headers:r.headers,data}));
+    // CONVERGE-RATE-DEFER-001: a quota refusal is not this PR's defect. Wait once when the
+    // response itself states when to return, and otherwise step back without spending more.
+    // A permission 403 is never a quota refusal and falls straight through to the caller.
+    if(!r.ok){
+      const budget=inspectGitHubBudget({status:r.status,headers:r.headers,body:data,nowMs:Date.now()});
+      const decision=decideRateLimitAction({budget,nowMs:Date.now(),alreadyWaited:rateWaitSpent});
+      if(decision.action===RATE_ACTIONS.defer)throw new ConvergeRateDeferred(decision.reason,budget.resetAt);
+      if(decision.action===RATE_ACTIONS.wait&&attempt===0){
+        console.log(JSON.stringify({ok:true,action:'convergence-rate-wait',reason:decision.reason,waitMs:decision.waitMs,path}));
+        rateWaitSpent=true;
+        await sleep(decision.waitMs);
+        continue;
+      }
+    }
+    return {r,data};
+  }
 }
 async function statusMap(sha){
   const {r,data}=await api('/commits/'+sha+'/status');
@@ -154,6 +205,22 @@ if(!repo||!token||!branch||!headSha)fail('missing runtime input');
 const match=branch.match(/^ai\/([a-z0-9][a-z0-9._-]{0,31})\/(orch_[a-z0-9][a-z0-9_-]{15,120})$/i);
 if(!match){console.log('[EKODI][ORCH-AUTO-MERGE] non-orchestrator branch; noop');process.exit(0)}
 const taskId=match[2];
+// CONVERGE-RATE-DEFER-001: a quota refusal reported after ~250 spent calls keeps the
+// exhaustion going. Ask the free endpoint first and step back having spent nothing.
+function reportRateDeferral(err){
+  console.log(JSON.stringify(deferralNotice({reason:err.reason,pr:globalThis.__ekodiConvergePrNumber??null,branch,headSha,resetAt:err.resetAt})));
+  console.error('[EKODI][ORCH-AUTO-MERGE] '+err.reason+'; no merge attempted, PR content not implicated');
+  process.exit(1);
+}
+process.on('uncaughtException',err=>{
+  if(err instanceof ConvergeRateDeferred)return reportRateDeferral(err);
+  console.error(err?.stack||String(err));process.exit(1);
+});
+process.on('unhandledRejection',err=>{
+  if(err instanceof ConvergeRateDeferred)return reportRateDeferral(err);
+  console.error(err?.stack||String(err));process.exit(1);
+});
+await preflightBudget();
 // Re-dispatched runs for a branch whose PR is already merged/closed, or whose
 // PR has moved to a newer head, have nothing to converge. They never merge, so
 // they exit as a logged no-op before the receipt check instead of failing.
@@ -193,11 +260,16 @@ for(let i=0;i<20&&!pr;i++){
 }
 if(!pr&&postMergeReconcile)fail('merged PR not found');
 if(!pr)fail('open PR not found');
+globalThis.__ekodiConvergePrNumber=pr.number;
 // Draft PRs remain unpublished and must not be merged or deployed.
 if(pr.draft===true){console.log('[EKODI][ORCH-AUTO-MERGE] draft PR; unpublished hold, no merge');process.exit(0)}
 const filesLookup=await api('/pulls/'+pr.number+'/files?per_page=100');
 if(!filesLookup.r.ok)fail('PR file lookup failed '+filesLookup.r.status);
 const changedFiles=(Array.isArray(filesLookup.data)?filesLookup.data:[]).map(file=>String(file.filename||''));
+// CONSTITUTION-RELEASE-GATE-001: protected constitution/policy changes converge only
+// when release provenance recovery verified the source PR's exact-SHA `constitution`
+// check and carried the owner approval label onto this orchestrator PR.
+const constitutionProtectedFiles=protectedConstitutionFiles(changedFiles,JSON.parse(readConstitutionFile('governance/constitution/constitution.json','utf8').replace(/^\uFEFF/,'')).changeControl?.protectedPaths);
 // GitHub token-mediated merges do not emit regular main push events.
 // Dispatch CGMA's guarded edge workflow through the verified orchestrator.
 const cgmaApexTouched=changedFiles.some(file=>[
@@ -456,6 +528,12 @@ const platformAdminContextsSchemaTouched=changedFiles.some(file=>
   file==='scripts/deploy-platform-admin-site-contexts-schema.sh'||
   file==='scripts/sql/platform-admin-site-contexts-postflight.sql'||
   file==='.github/workflows/deploy-platform-admin-site-contexts-schema.yml'
+);
+const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261206090000_church_member_registry.sql'||
+  file==='scripts/deploy-church-member-registry-schema.sh'||
+  file==='scripts/sql/church-member-registry-postflight.sql'||
+  file==='.github/workflows/deploy-church-member-registry-schema.yml'
 );
 const mnubizAlumniSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261203100000_mnubiz_alumni_members.sql'||
@@ -822,6 +900,19 @@ async function dispatchPostMergeDeploys(){
     });
     if(dispatched.r.status!==204)fail('platform-admin-contexts-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-platform-admin-site-contexts-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(churchMemberRegistrySchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('church-member-registry-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('church-member-registry-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('church-member-registry-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-church-member-registry-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('church-member-registry-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-church-member-registry-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(mnubizAlumniSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
@@ -1255,6 +1346,7 @@ for(let cycle=0;cycle<180;cycle++){
   // Commit statuses are compatibility signals. Before any protected merge
   // reconciliation, require the real GitHub Actions jobs on this exact head.
   if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(3000);continue}
+  if(constitutionProtectedFiles.length&&!(Array.isArray(p?.labels)?p.labels:[]).some(label=>label?.name===CONSTITUTION_APPROVAL_LABEL))fail('constitution owner approval required: protected files '+constitutionProtectedFiles.slice(0,8).join(', ')+' changed; the source PR needs the '+CONSTITUTION_APPROVAL_LABEL+' label and a passing constitution check before recovery carries it here');
 
   // First converge the real PR head with the current protected base. This avoids
   // chasing GitHub's ephemeral test-merge SHA while main is actively changing.

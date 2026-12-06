@@ -26,7 +26,7 @@ test('single church navigation registry owns all common and dedicated routes exa
       assert.match(tab.capability,/^[a-zA-Z]+$/);
     }
   }
-  for(const key of ['services','publishing','confirmations','members','status','records','worship','care','calendar','offerings','banking','accounting','receipts','reports','ai','access','chrome']){
+  for(const key of ['services','publishing','confirmations','worship','care','calendar','offerings','banking','accounting','receipts','reports','access','chrome','people']){
     assert.ok(seen.has(key),'missing observed admin route: '+key);
   }
   const service=CHURCH_ADMIN_MENU.find(group=>group.id==='services');
@@ -106,8 +106,8 @@ test('same Church menu outline appears on all seven admin pages regardless of ro
   try{
     const routes=[
       ['overview','church'],['people','church'],['worship','church'],
-      ['offerings','church'],['ai','church'],['chrome','church'],
-      ['services','workspace'],['records','workspace']
+      ['offerings','church'],['access','church'],['chrome','church'],
+      ['services','workspace'],['members','workspace']
     ];
     for(const [activeKey,activeOwner] of routes){
       const root=node(),tabsRoot=node();
