@@ -79,8 +79,10 @@ test('CGMA left menu: service settings precedes common and site-specific menus c
     const nav = navFor('cgma', profile);
     assert.equal(nav[0][0], '업무메뉴', profile);
     assert.equal(nav.length, 1, profile);
-    for(const key of ['edocs','member','applications','booths','festival','market-oversight','petitions','ip-archive','education-survey'])
+    for(const key of ['edocs','member','booths','festival','market-oversight','petitions','ip-archive','education-survey'])
       assert.ok(nav[0][1].includes(key),key);
+    // 정회원 신청 승인은 '정회원 명단/승인' 한 화면으로 합쳐 별도 메뉴가 없다.
+    assert.ok(!nav[0][1].includes('applications'), 'applications merged into member');
   }
   assert.equal(navFor('ekodimission', 'delegated-manager')[0][0], '업무메뉴');
   const hidden=navFor('cgma','local',key=>key!=='edocs');
