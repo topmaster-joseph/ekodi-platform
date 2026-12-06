@@ -4,7 +4,7 @@
 export const MAX_QUERY_LENGTH=60;
 export const PROVIDERS=Object.freeze({
   wikipedia:{id:'wikipedia',sourceId:'wikipedia-pageviews',costPerCall:0,ttl:12*3600,windowMs:60000,maxCallsPerWindow:600,dailyMax:null},
-  gdelt:{id:'gdelt',sourceId:'gdelt-doc',costPerCall:0,ttl:6*3600,windowMs:5000,maxCallsPerWindow:1,dailyMax:null},
+  gdelt:{id:'gdelt',sourceId:'gdelt-doc',costPerCall:0,ttl:6*3600,windowMs:5000,maxCallsPerWindow:1,dailyMax:null,timeoutMs:25000},
   openalex:{id:'openalex',sourceId:'openalex',costPerCall:0.001,ttl:24*3600,windowMs:60000,maxCallsPerWindow:10,dailyMax:40},
 naver:{id:'naver',sourceId:'naver-datalab',costPerCall:0,ttl:12*3600,windowMs:1000,maxCallsPerWindow:5,dailyMax:300},
   arxiv:{id:'arxiv',sourceId:'arxiv',costPerCall:0,ttl:24*3600,windowMs:6000,maxCallsPerWindow:2,dailyMax:null},
