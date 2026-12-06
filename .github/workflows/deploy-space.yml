@@ -624,6 +624,761 @@ jobs:
           promote "$SUPABASE_PROJECT_REF" prod
           echo 'Volunteer registration deadline through Dec 3, 2026 KST confirmed in DEV and PROD.'
 
+      - name: Guarded Christmas outreach schedule and capacity DEV-to-PROD promotion
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          CHRISTMAS_OUTREACH_MIGRATION: supabase/migrations/20261206151605_mission_christmas_outreach_two_seats.sql
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$SUPABASE_SCHEMA_PREFLIGHT_MODE" = management
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          cat > "$scratch/proof.sql" <<'SQL'
+          select
+            (select count(*)=14 from public.activities a join public.tenants t on t.id=a.workspace_tenant_id
+              where t.slug='ekodimission' and a.metadata->>'series_key'='2026-christmas'
+              and a.activity_key ~ '^2612(18|19|20|21|22|23|24)-christmas-outreach-(am|pm)
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          VOLUNTEER_ADMIN_DEV_PROJECT: lxcxwbdwwojjkgybbqii
+          VOLUNTEER_ADMIN_MIGRATION: supabase/migrations/20261128143000_volunteer_site_scoped_admin_grants.sql
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "${SUPABASE_SCHEMA_PREFLIGHT_MODE:-}" = management
+          test -n "${SUPABASE_ACCESS_TOKEN:-}"
+          test -f "$VOLUNTEER_ADMIN_MIGRATION"
+          ! grep -Eiq 'drop[[:space:]]+(table|function)|truncate[[:space:]]|delete[[:space:]]+from' "$VOLUNTEER_ADMIN_MIGRATION"
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          cat > "$temp/proof.sql" <<'SQL'
+          select
+            to_regclass('public.volunteer_site_admin_grants') is not null as grants_table,
+            to_regclass('public.volunteer_site_admin_audit') is not null as audit_table,
+            to_regprocedure('public.volunteer_is_site_admin()') is not null as site_role_helper,
+            to_regprocedure('public.volunteer_admin_registration_snapshot(text,text)') is not null as roster_rpc,
+            coalesce((select relrowsecurity from pg_class where oid=to_regclass('public.volunteer_site_admin_grants')),false) as grants_rls,
+            coalesce((select relrowsecurity from pg_class where oid=to_regclass('public.volunteer_site_admin_audit')),false) as audit_rls,
+            not coalesce(has_table_privilege('anon',to_regclass('public.volunteer_site_admin_grants'),'SELECT'),false) as anon_blocked,
+            not coalesce(has_table_privilege('authenticated',to_regclass('public.volunteer_site_admin_grants'),'SELECT'),false) as members_blocked,
+            coalesce(has_function_privilege('authenticated',to_regprocedure('public.volunteer_admin_registration_snapshot(text,text)'),'EXECUTE'),false) as operator_rpc_executable,
+            not coalesce(has_function_privilege('anon',to_regprocedure('public.volunteer_admin_registration_snapshot(text,text)'),'EXECUTE'),false) as anon_rpc_blocked,
+            coalesce(strpos(pg_get_functiondef('public.volunteer_pledge_admin_snapshot(text,text)'::regprocedure),'volunteer_is_site_admin'),0)>0 as pledge_scope_applied,
+            coalesce(strpos(pg_get_functiondef('public.volunteer_pledge_admin_confirm(uuid)'::regprocedure),'volunteer_is_site_admin'),0)>0 as confirm_scope_applied;
+          SQL
+          check_project() {
+            local project="$1" outfile="$2" code
+            jq -Rs '{query:.,read_only:true}' "$temp/proof.sql" > "$temp/read.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$outfile" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H "Content-Type: application/json" --data-binary @"$temp/read.json")
+            test "$code" = 201 || { echo "Volunteer admin proof query failed (HTTP $code)"; exit 1; }
+          }
+          schema_ready() {
+            jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$1" >/dev/null
+          }
+          promote() {
+            local project="$1" prefix="$2" code
+            check_project "$project" "$temp/$prefix-before.json"
+            if ! schema_ready "$temp/$prefix-before.json"; then
+              jq -Rs '{query:.,read_only:false}' "$VOLUNTEER_ADMIN_MIGRATION" > "$temp/write.json"
+              code=$(curl -sS --retry 2 --max-time 75 -o "$temp/$prefix-apply.json" -w '%{http_code}' \
+                -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+                -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                -H "Content-Type: application/json" --data-binary @"$temp/write.json")
+              test "$code" = 201 || { echo "Volunteer site admin schema promotion failed (HTTP $code)"; cat "$temp/$prefix-apply.json"; exit 1; }
+            fi
+            check_project "$project" "$temp/$prefix-after.json"
+            schema_ready "$temp/$prefix-after.json" || { echo "Volunteer site admin guards failed"; cat "$temp/$prefix-after.json"; exit 1; }
+          }
+          promote "$VOLUNTEER_ADMIN_DEV_PROJECT" dev
+          promote "$SUPABASE_PROJECT_REF" prod
+          echo 'Scoped Volunteer site admin DEV and PROD RLS/RPC proof passed. No user role has been auto-granted.'
+
+      - name: Guarded volunteer event accounting DEV-to-PROD promotion
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          VOLUNTEER_FINANCE_DEV: lxcxwbdwwojjkgybbqii
+          VOLUNTEER_FINANCE_MIGRATION: supabase/migrations/20261201002000_volunteer_event_finance.sql
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$SUPABASE_SCHEMA_PREFLIGHT_MODE" = management
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          query() {
+            local project="$1" file="$2" readonly="$3" out="$4" code
+            jq -Rs --argjson ro "$readonly" '{query:.,read_only:$ro}' "$file" > "$tmp/request.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$out" -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$project/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @"$tmp/request.json")
+            test "$code" = 201 || { echo "Volunteer finance gate HTTP $code"; exit 1; }
+          }
+          cat > "$tmp/pre.sql" <<'SQL'
+          select to_regprocedure('public.volunteer_finance_command(text,text,text,jsonb)') is not null as ready;
+          SQL
+          cat > "$tmp/proof.sql" <<'SQL'
+          select
+            (select count(*)=1 from public.volunteer_finance_scope s join public.activities a on a.id=s.activity_id join public.tenants t on t.id=s.tenant_id join public.organization_finance_reports r on r.id=s.report_id and r.tenant_id=s.tenant_id where a.activity_key='261205-coal-delivery' and a.workspace_tenant_id<>t.id and t.settings->>'accounting_only'='true' and r.publication_state='hidden') as isolated_scope,
+            (select relrowsecurity from pg_class where oid='public.volunteer_finance_scope'::regclass) as scope_rls,
+            (select relrowsecurity from pg_class where oid='public.volunteer_finance_entry_control'::regclass) as entries_rls,
+            not has_table_privilege('authenticated','public.volunteer_finance_scope','SELECT') as direct_scope_blocked,
+            not has_table_privilege('authenticated','public.volunteer_finance_entry_control','UPDATE') as direct_write_blocked,
+            not has_function_privilege('anon','public.volunteer_finance_command(text,text,text,jsonb)','EXECUTE') as anon_blocked,
+            has_function_privilege('authenticated','public.volunteer_finance_command(text,text,text,jsonb)','EXECUTE') as rpc_ready;
+          SQL
+          promote() {
+            local project="$1" label="$2"
+            query "$project" "$tmp/pre.sql" true "$tmp/$label-pre.json"
+            if ! jq -e 'length==1 and .[0].ready==true' "$tmp/$label-pre.json" >/dev/null; then
+              query "$project" "$VOLUNTEER_FINANCE_MIGRATION" false "$tmp/$label-apply.json"
+            fi
+            query "$project" "$tmp/proof.sql" true "$tmp/$label-proof.json"
+            jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/$label-proof.json" >/dev/null
+          }
+          promote "$VOLUNTEER_FINANCE_DEV" dev
+          query "$VOLUNTEER_FINANCE_DEV" scripts/sql/volunteer_event_finance_rollback.sql false "$tmp/dev-fixture.json"
+          promote "$SUPABASE_PROJECT_REF" prod
+          # Private report projection follows payment confirmation, without copying pledges.
+          cat > "$tmp/report-sync-proof.sql" <<'SQL'
+          select exists(select 1 from pg_trigger where tgrelid='public.volunteer_pledges'::regclass
+            and tgname='volunteer_confirmed_pledge_report_sync' and not tgisinternal and tgenabled in ('O','A')) as trigger_ready,
+            not has_function_privilege('anon','public.volunteer_sync_confirmed_pledge_report()','EXECUTE') as anon_blocked,
+            not has_function_privilege('authenticated','public.volunteer_sync_confirmed_pledge_report()','EXECUTE') as direct_call_blocked;
+          SQL
+          query "$VOLUNTEER_FINANCE_DEV" scripts/sql/volunteer_event_finance_report_sync.sql false "$tmp/dev-sync.json"
+          query "$VOLUNTEER_FINANCE_DEV" scripts/sql/volunteer_event_finance_report_sync_rollback.sql false "$tmp/dev-sync-fixture.json"
+          jq -e 'length==1 and .[0].report_sync_fixture_rolled_back==true' "$tmp/dev-sync-fixture.json" >/dev/null
+          query "$VOLUNTEER_FINANCE_DEV" "$tmp/report-sync-proof.sql" true "$tmp/dev-sync-proof.json"
+          jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/dev-sync-proof.json" >/dev/null
+          query "$SUPABASE_PROJECT_REF" scripts/sql/volunteer_event_finance_report_sync.sql false "$tmp/prod-sync.json"
+          query "$SUPABASE_PROJECT_REF" "$tmp/report-sync-proof.sql" true "$tmp/prod-sync-proof.json"
+          jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/prod-sync-proof.json" >/dev/null
+          echo 'Volunteer report sync DEV rollback and PROD trigger/privilege proof passed.'
+          echo 'Volunteer event ledger DEV fixture and production scope/RLS proof passed.'
+
+      - name: Stage and verify approved BBQ store workspace before production
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/main'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object "$BBQ_WORKSPACE_MIGRATION")" = "$BBQ_WORKSPACE_PINNED_BLOB"
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"' EXIT
+          # Only data-plane registrations are provisioned. Never write a role or provider credential.
+          cat > "$temp_dir/proof.sql" <<'SQL'
+          select
+            (select count(*) = 1
+              from public.tenants t join public.stores s on s.tenant_id=t.id
+              join public.store_user_sites us on us.store_id=s.id
+              where t.slug='bbqcg' and t.name='BBQ 무안청계점'
+                and t.kind='business' and t.settings->>'ownership'='customer'
+                and s.slug='bbq-muan-cheonggye' and s.name='BBQ 무안청계점'
+                and s.operating_space_slug='bbqcg'
+                and us.status='active') as workspace_ready,
+            (select count(*) <= 1 from public.stores where operating_space_slug='bbqcg') as unique_store_locator,
+            (select count(*) <= 1 from public.tenants where slug='bbqcg') as unique_tenant_locator;
+          SQL
+          query_project() {
+            local project="$1" result_file="$2" code
+            jq -Rs '{query:.,read_only:true}' "$temp_dir/proof.sql" > "$temp_dir/query.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$result_file" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @"$temp_dir/query.json")
+            [ "$code" = 201 ] || { echo "Failed read-only DB readiness proof for $project (HTTP $code)"; exit 1; }
+          }
+          promote_project() {
+            local project="$1" code
+            jq -Rs '{query:.,read_only:false}' "$BBQ_WORKSPACE_MIGRATION" > "$temp_dir/migration.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$temp_dir/migration-result.json" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @"$temp_dir/migration.json")
+            [ "$code" = 201 ] || { echo "Guarded BBQ Workspace migration failed for $project (HTTP $code)"; exit 1; }
+          }
+          # A missing management credential cannot be turned into an unsecured browser/RPC write.
+          [ "${SUPABASE_SCHEMA_PREFLIGHT_MODE:-}" = management ] || {
+            echo "No authorized management credential for staged BBQ workspace provisioning."
+            exit 1
+          }
+          test -n "${SUPABASE_ACCESS_TOKEN:-}"
+          ! grep -Eiq '(insert[[:space:]]+into[[:space:]]+public\.(store_members|tenant_members|site_access_registry))' "$BBQ_WORKSPACE_MIGRATION"
+          for project in "$BBQ_DEV_PROJECT" "$SUPABASE_PROJECT_REF"; do
+            query_project "$project" "$temp_dir/before.json"
+            jq -e 'length == 1 and (.[0].unique_store_locator == true) and (.[0].unique_tenant_locator == true) ' "$temp_dir/before.json" >/dev/null
+            if ! jq -e '.[0].workspace_ready == true' "$temp_dir/before.json" >/dev/null; then
+              if [ "$project" = "$SUPABASE_PROJECT_REF" ]; then
+                test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+              fi
+              promote_project "$project"
+            fi
+            query_project "$project" "$temp_dir/after.json"
+            jq -e 'length == 1 and (.[0] | all(.[]; . == true))' "$temp_dir/after.json" >/dev/null
+            echo "BBQ customer workspace identity, tenant boundary and tenant ownership confirmed for $project."
+          done
+
+      - name: Verify BBQCG operator onboarding on DEV then PROD
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object "$BBQ_ADMIN_MIGRATION")" = "$BBQ_ADMIN_PINNED_BLOB"
+          [ "${SUPABASE_SCHEMA_PREFLIGHT_MODE:-}" = management ]
+          test -n "${SUPABASE_ACCESS_TOKEN:-}"
+          # No new auth identities, no platform-level admin or unrelated tenant writes.
+          ! grep -Eiq 'insert[[:space:]]+into[[:space:]]+auth\\.users' "$BBQ_ADMIN_MIGRATION"
+          ! grep -Eiq 'insert[[:space:]]+into[[:space:]]+public\\.store_members' "$BBQ_ADMIN_MIGRATION"
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"' EXIT
+          cat > "$temp_dir/proof.sql" <<'SQL'
+          with chosen as (
+            select t.id as tenant_id, s.id as store_id from public.tenants t
+            join public.stores s on s.tenant_id=t.id
+            where t.slug='bbqcg' and t.status='active'
+              and t.settings->>'site_key'='bbqcg'
+              and t.settings->>'ownership'='customer'
+              and s.operating_space_slug='bbqcg'
+              and s.slug='bbq-muan-cheonggye'
+          ), supers as (
+            select u.id,lower(u.email) email
+            from auth.users u join public.profiles p on p.user_id=u.id
+            where lower(u.email) in ('topmaster.joseph@gmail.com','joseph@ekodi.kr')
+              and u.email_confirmed_at is not null and p.platform_admin=true
+          ), dedicated as (
+            select id,email_confirmed_at from auth.users
+            where lower(email)='bbqmuancg@gmail.com'
+          )
+          select
+            (select count(*)=1 from chosen) as scoped_customer,
+            (select count(*)=1 from public.site_access_registry r join chosen c on c.tenant_id=r.tenant_id
+              where r.site_key='bbqcg' and r.email='bbqmuancg@gmail.com'
+              and r.role='tenant_admin'
+              and r.status=case when exists(select 1 from dedicated where email_confirmed_at is not null)
+                                then 'active' else 'pre_registered' end) as dedicated_reserved,
+            (select count(*) from public.tenant_members tm join chosen c on c.tenant_id=tm.tenant_id
+                 join supers u on u.id=tm.user_id
+                 where tm.role='tenant_admin' and tm.status='active') =
+            (select count(*) from supers) as verified_super_local,
+            (select count(*) from public.site_access_registry r join chosen c on c.tenant_id=r.tenant_id
+                 join supers u on u.email=lower(r.email)
+                 where r.site_key='bbqcg' and r.role='tenant_admin' and r.status='active') =
+            (select count(*) from supers) as verified_super_registry,
+            (select count(*) from public.tenant_members tm join auth.users u on u.id=tm.user_id
+                 join chosen c on c.tenant_id=tm.tenant_id
+                 where lower(u.email)='bbqmuancg@gmail.com'
+                   and u.email_confirmed_at is null)=0 as no_unverified_grant,
+            exists(select 1 from pg_trigger tg where tg.tgname='on_auth_user_access'
+                   and tg.tgrelid='auth.users'::regclass
+                   and pg_get_triggerdef(tg.oid) like '%email_confirmed_at%') as verification_trigger;
+          SQL
+          probe_project() {
+            local project="$1" result="$2" code
+            jq -Rs '{query:.,read_only:true}' "$temp_dir/proof.sql" > "$temp_dir/read.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$result" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @"$temp_dir/read.json")
+            [ "$code" = 201 ] || { echo "BBQCG role proof inaccessible for $project HTTP=$code"; exit 1; }
+          }
+          promote_project() {
+            local project="$1" code
+            jq -Rs '{query:.,read_only:false}' "$BBQ_ADMIN_MIGRATION" > "$temp_dir/write.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$temp_dir/write-response.json" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @"$temp_dir/write.json")
+            [ "$code" = 201 ] || { echo "BBQCG protected role migration failed $project HTTP=$code"; exit 1; }
+          }
+          for project in "$BBQ_DEV_PROJECT" "$SUPABASE_PROJECT_REF"; do
+            probe_project "$project" "$temp_dir/before.json"
+            jq -e 'length==1 and .[0].scoped_customer==true' "$temp_dir/before.json" >/dev/null
+            if ! jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$temp_dir/before.json" >/dev/null; then
+              # DEV evidence must succeed before production mutation.
+              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+              promote_project "$project"
+            fi
+            probe_project "$project" "$temp_dir/after.json"
+            jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$temp_dir/after.json" >/dev/null
+            echo "BBQCG verified-only site-scoped operator contract confirmed for $project."
+          done
+
+      - name: Verify tenant-local store administrator access on DEV then PROD
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object "$BBQ_STORE_ACCESS_MIGRATION")" = "$BBQ_STORE_ACCESS_PINNED_BLOB"
+          [ "${SUPABASE_SCHEMA_PREFLIGHT_MODE:-}" = management ]
+          test -n "${SUPABASE_ACCESS_TOKEN:-}"
+          ! grep -Eiq 'insert[[:space:]]+into[[:space:]]+(auth\\.users|public\\.tenant_members|public\\.store_members)' "$BBQ_STORE_ACCESS_MIGRATION"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cat > "$tmp/proof.sql" <<'SQL'
+          select
+            (select count(*)=1 from public.stores s
+              join public.tenants t on t.id=s.tenant_id
+              where t.slug='bbqcg' and t.settings->>'ownership'='customer'
+                and s.operating_space_slug='bbqcg' and s.slug='bbq-muan-cheonggye') as bbq_identity,
+            (select coalesce(
+              pg_get_functiondef(to_regprocedure('private.has_store_private_access(uuid)')),
+              pg_get_functiondef(to_regprocedure('public.has_store_private_access(uuid)')),
+              ''
+            ) ilike '%tenant_members%') as tenant_admin_guard,
+            (select coalesce(
+              pg_get_functiondef(to_regprocedure('private.has_store_private_access(uuid)')),
+              pg_get_functiondef(to_regprocedure('public.has_store_private_access(uuid)')),
+              ''
+            ) ilike '%status%active%') as active_membership_only,
+            (select count(*) = 0 from public.tenant_members tm
+              join auth.users u on u.id=tm.user_id
+              join public.tenants t on t.id=tm.tenant_id
+              where t.slug='bbqcg' and lower(u.email)='bbqmuancg@gmail.com'
+                and u.email_confirmed_at is null) as no_unverified_bbq_admin,
+            (select count(*)=0 from public.store_members sm
+              join public.stores s on s.id=sm.store_id
+              where s.operating_space_slug='bbqcg'
+                and sm.role::text not in ('store_owner','store_staff','platform_admin','tenant_admin')) as no_new_role;
+          SQL
+          query_proof() {
+            local project="$1" out="$2" code
+            jq -Rs '{query:.,read_only:true}' "$tmp/proof.sql" > "$tmp/read.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$out" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @"$tmp/read.json")
+            [ "$code" = 201 ] || { echo "BBQCG tenant access query failed for $project HTTP=$code"; exit 1; }
+          }
+          apply_scoped_fix() {
+            local project="$1" code
+            jq -Rs '{query:.,read_only:false}' "$BBQ_STORE_ACCESS_MIGRATION" > "$tmp/apply.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$tmp/write.json" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @"$tmp/apply.json")
+            [ "$code" = 201 ] || { echo "BBQCG scoped role migration failed for $project HTTP=$code"; exit 1; }
+          }
+          for project in "$BBQ_DEV_PROJECT" "$SUPABASE_PROJECT_REF"; do
+            query_proof "$project" "$tmp/before.json"
+            jq -e 'length==1 and .[0].bbq_identity==true' "$tmp/before.json" >/dev/null
+            if ! jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/before.json" >/dev/null; then
+              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+              apply_scoped_fix "$project"
+            fi
+            query_proof "$project" "$tmp/after.json"
+            jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$tmp/after.json" >/dev/null
+            echo "BBQCG active local tenant administrator private-data boundary verified for $project."
+          done
+
+      - name: Apply verified BBQCG customer facts with guarded DEV first
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object "$BBQ_FACTS_MIGRATION")" = "$BBQ_FACTS_PINNED_BLOB"
+          [ "${SUPABASE_SCHEMA_PREFLIGHT_MODE:-}" = management ]
+          test -n "${SUPABASE_ACCESS_TOKEN:-}"
+          ! grep -Eiq 'insert[[:space:]]+into[[:space:]]+(auth.users|public.(tenant_members|store_members))' "$BBQ_FACTS_MIGRATION"
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"' EXIT
+          cat > "$temp_dir/proof.sql" <<'SQL'
+          select
+            (select count(*)=1 from public.tenants t join public.stores s on s.tenant_id=t.id
+              join public.store_user_sites us on us.store_id=s.id
+              where t.slug='bbqcg' and t.name='BBQ 무안청계점'
+                and t.kind='business' and t.status='active'
+                and t.settings->>'ownership'='customer'
+                and s.slug='bbq-muan-cheonggye' and s.operating_space_slug='bbqcg'
+                and us.status='active') as scoped_customer,
+            (select count(*)=1 from public.stores s join public.tenants t on t.id=s.tenant_id
+              where t.slug='bbqcg' and s.operating_space_slug='bbqcg'
+                and s.public_address='전남 무안군 청계면 승달산길 37-1, 건물 1층'
+                and s.public_phone='061-453-8295'
+                and s.business_hours->>'display'='매일 11:00 ~ 23:00'
+                and s.public_description='대표자 박은희 · BBQ 무안청계점 매장 안내') as facts_ready,
+            (select count(*)=1 from public.stores s join public.tenants t on t.id=s.tenant_id
+              where t.slug='bbqcg' and s.operating_space_slug='bbqcg'
+                and s.order_enabled=false) as no_checkout;
+          SQL
+          probe() {
+            local project="$1" dest="$2" code
+            jq -Rs '{query:.,read_only:true}' "$temp_dir/proof.sql" > "$temp_dir/query.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$dest" -w '%{http_code}' -X POST               "https://api.supabase.com/v1/projects/$project/database/query"               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN"               -H 'Content-Type: application/json' --data-binary @"$temp_dir/query.json")
+            [ "$code" = 201 ] || { echo "BBQCG facts proof failed project=$project HTTP=$code"; exit 1; }
+            jq -e 'length==1 and .[0].scoped_customer==true and .[0].no_checkout==true' "$dest" >/dev/null
+          }
+          apply_facts() {
+            local project="$1" code
+            jq -Rs '{query:.,read_only:false}' "$BBQ_FACTS_MIGRATION" > "$temp_dir/migration.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$temp_dir/result.json" -w '%{http_code}' -X POST               "https://api.supabase.com/v1/projects/$project/database/query"               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN"               -H 'Content-Type: application/json' --data-binary @"$temp_dir/migration.json")
+            [ "$code" = 201 ] || { echo "BBQCG guarded facts apply failed project=$project HTTP=$code"; exit 1; }
+          }
+          for project in "$BBQ_DEV_PROJECT" "$SUPABASE_PROJECT_REF"; do
+            probe "$project" "$temp_dir/before.json"
+            if ! jq -e '.[0].facts_ready==true' "$temp_dir/before.json" >/dev/null; then
+              apply_facts "$project"
+            fi
+            probe "$project" "$temp_dir/after.json"
+            jq -e '.[0].facts_ready==true' "$temp_dir/after.json" >/dev/null
+            echo "BBQCG public facts verified for $project, no checkout enabled."
+          done
+
+      - name: Verify anonymous public projection RPC schema proof
+        shell: bash
+        env:
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_
+        run: |
+          set -euo pipefail
+          base="https://$SUPABASE_PROJECT_REF.supabase.co/rest/v1/rpc"
+          verify_rpc() {
+            local name="$1" body="$2" out="$3" marker="${4:-}"
+            local code
+            code=$(curl -sS -o "$out" -w '%{http_code}' \
+              -X POST "$base/$name" \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+              -H 'Content-Type: application/json' \
+              --data "$body")
+            if [ "$code" != '200' ]; then
+              echo "Required Space public RPC $name is unavailable (HTTP $code)." >&2
+              cat "$out" || true
+              exit 1
+            fi
+            if [ -n "$marker" ]; then
+              grep -Fq "$marker" "$out" || { echo "Required Space public RPC $name returned an unexpected projection." >&2; cat "$out"; exit 1; }
+            fi
+          }
+
+          verify_rpc store_admin_route_profile '{"p_operating_slug":"jadam"}' /tmp/store-route-proof.json '"slug"'
+          verify_rpc organization_public_snapshot '{"p_slug":"hammu"}' /tmp/organization-proof.json '"publicationState"'
+          verify_rpc store_public_storefront '{"p_slug":"jadam"}' /tmp/storefront-proof.json
+          verify_rpc store_user_site_public_profile '{"p_slug":"jadam"}' /tmp/user-site-profile-proof.json
+          verify_rpc store_user_site_public_snapshot '{"p_slug":"jadam"}' /tmp/user-site-snapshot-proof.json
+
+          # BBQ-only owner approved public menu; never project price-unverified or sold-out records.
+          verify_rpc bbqcg_qr_public_catalog '{"p_slug":"bbqcg"}' /tmp/bbqcg-qr-menu-proof.json '"menu"'
+          jq -e '(.store | type == "object") and (.menu | type == "array") and
+            all(.menu[]; (.availability == "available") and (.verified_at != null) and
+              (.base_price | type == "number" and . > 0) and
+              (.source_basis | IN("brand_official","operator_verified","platform_verified","pos_verified")))' /tmp/bbqcg-qr-menu-proof.json >/dev/null
+          verify_rpc bbqcg_qr_public_catalog '{"p_slug":"pizzamaru"}' /tmp/bbqcg-qr-cross-tenant.json
+          jq -e '. == null' /tmp/bbqcg-qr-cross-tenant.json >/dev/null
+          owner_status=$(curl -sS -o /tmp/bbqcg-qr-owner-anon.json -w '%{http_code}' -X POST "$base/bbqcg_qr_menu_owner_submit" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' \
+            --data '{"p_slug":"bbqcg","p_name":"NO_ANON_WRITES","p_approve":false}')
+          case "$owner_status" in 401|403|404) ;; *)
+            echo "Anonymous BBQ menu admin mutation was not rejected: HTTP $owner_status" >&2; exit 1;;
+          esac
+
+          verify_rpc mission_activity_page_public_snapshot '{"p_workspace_slug":"ekodimission"}' /tmp/mission-activity-editor-proof.json
+          jq -e '.ok == true and (.items | type == "array")' /tmp/mission-activity-editor-proof.json >/dev/null
+
+          # 목포노회 선교부 명단 + 부장 조회: public roster masks phones; bad credentials and tokens are refused.
+          if [ "${SUPABASE_SCHEMA_PREFLIGHT_MODE:-}" = 'management' ]; then
+            verify_rpc organization_event_roster_public '{"p_slug":"mokpo-mission","p_event":"pck-policy-2026"}' /tmp/mokpo-roster-proof.json
+            jq -e 'type == "array" and all(.[]; (.phone == null) and ((.phoneMasked // "") | test("^(|010-\\*\\*\\*\\*-\\*\\*\\*\\*)$")))' /tmp/mokpo-roster-proof.json >/dev/null
+            verify_rpc organization_pin_login '{"p_slug":"mokpo-mission","p_phone":"01000000000","p_pin":"0000"}' /tmp/mokpo-pin-proof.json '"INVALID_CREDENTIALS"'
+            verify_rpc organization_name_login '{"p_slug":"mokpo-mission","p_name":"존재하지않는이름","p_pin":"0000"}' /tmp/mokpo-name-proof.json '"INVALID_CREDENTIALS"'
+            pin_snapshot=$(curl -sS -o /tmp/mokpo-pin-snapshot.json -w '%{http_code}' -X POST "$base/organization_pin_snapshot" \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' --data '{"p_slug":"mokpo-mission","p_token":"invalid"}')
+            case "$pin_snapshot" in 4*) ;; *) echo "organization_pin_snapshot accepted an invalid token (HTTP $pin_snapshot)" >&2; exit 1;; esac
+            approve=$(curl -sS -o /tmp/mokpo-approve-proof.json -w '%{http_code}' -X POST "$base/organization_pin_budget_approve" \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' --data '{"p_slug":"mokpo-mission","p_token":"invalid","p_year":2027}')
+            case "$approve" in 4*) ;; *) echo "organization_pin_budget_approve accepted an invalid token (HTTP $approve)" >&2; exit 1;; esac
+            member=$(curl -sS -o /tmp/mokpo-member-proof.json -w '%{http_code}' -X POST "$base/organization_member_snapshot" \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' --data '{"p_slug":"mokpo-mission"}')
+            case "$member" in 4*) ;; *) echo "organization_member_snapshot served an anonymous caller (HTTP $member)" >&2; exit 1;; esac
+            dept=$(curl -sS -o /tmp/mokpo-dept-proof.json -w '%{http_code}' -X POST "$base/organization_department_roster" \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' --data '{"p_slug":"mokpo-mission","p_token":"invalid"}')
+            case "$dept" in 4*) ;; *) echo "organization_department_roster served an anonymous caller (HTTP $dept)" >&2; exit 1;; esac
+            echo 'Mokpo mission roster/viewer RPCs: masked public roster, refused bad PIN and token, anonymous approval and member reads refused.'
+          fi
+
+          if [ "${SUPABASE_SCHEMA_PREFLIGHT_MODE:-}" = 'public-rpc-proof' ]; then
+            echo 'Space Supabase production schema contract verified read-only through six live public RPCs; schema mutation remained disabled.'
+          else
+            echo 'Space public RPC projections verified live after Management API schema preflight.'
+          fi
+
+      - name: Bootstrap or guarded release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if npx wrangler@${WRANGLER_VERSION} deployments status --config wrangler.space.toml --json > /tmp/space-prod-deployments.json 2>&1; then
+            node scripts/guarded-worker-release.mjs --manifest deploy/manifests/space.worker.json
+          else
+            if ! grep -Eq 'has no deployments|does not exist|code: 10007' /tmp/space-prod-deployments.json; then cat /tmp/space-prod-deployments.json; exit 1; fi
+            npx wrangler@${WRANGLER_VERSION} deploy --config wrangler.space.toml
+            for attempt in $(seq 1 18); do
+              root=$(curl -sS -o /tmp/space-live.html -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/space/' || true)
+              health=$(curl -sS -o /tmp/space-live-health.json -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/space/health' || true)
+              route=$(curl -sS -D /tmp/space-live-route.headers -o /tmp/space-live-route.html -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/space/deployment-probe' || true)
+              root_location=$(curl -sSI --connect-timeout 5 --max-time 15 'https://ekodi.kr/space/' | awk 'BEGIN{IGNORECASE=1} /^location:/{sub(/^[^:]+:[[:space:]]*/,""); gsub(/\r/,""); print}' | tail -1)
+              if [[ "$root" == '308' && "$root_location" == 'https://ekodi.kr/my/' && "$health" == '200' && "$route" == '200' ]] && grep -Fq '"service":"ekodi-space"' /tmp/space-live-health.json && grep -Eiq '^x-ekodi-route:[[:space:]]*space-workspace' /tmp/space-live-route.headers; then
+                echo 'Operating Space production bootstrap verified.'
+                exit 0
+              fi
+              sleep 5
+            done
+            exit 1
+          fi
+      - name: Verify BBQ CG canonical host and retired-URL hard block
+        shell: bash
+        run: |
+          set -euo pipefail
+          public_url='https://ekodi.kr/bbqcg'
+          qr_url='https://ekodi.kr/bbqcg/order'
+          qr_code=$(curl -sS -D /tmp/bbq-qr.headers -o /tmp/bbq-qr.html -w '%{http_code}' --connect-timeout 5 --max-time 20 "$qr_url" || true)
+          [ "$qr_code" = 200 ] || { echo "BBQ QR customer menu unavailable HTTP=$qr_code"; exit 1; }
+          # A customer-readable HTML snapshot is not equivalent to a disabled checkout.
+          # Preserve all launch guards, but produce independent diagnostics for each
+          # assertion. Shell's footer enhancer may add attributes to an existing
+          # <footer> tag; it must not cause a false negative when the footer exists.
+          qr_failed=0
+          check_qr() {
+            local description="$1" expression="$2"
+            if grep -Eq "$expression" /tmp/bbq-qr.html; then
+              echo "BBQ QR smoke PASS: $description"
+            else
+              echo "BBQ QR smoke FAIL: $description" >&2
+              qr_failed=1
+            fi
+          }
+          check_qr 'customer menu title' 'QR 메뉴·주문 안내'
+          check_qr 'checkout button disabled' '<button[^>]*disabled[^>]*>결제·매장 접수 준비 중</button>'
+          # Shell HTMLRewriter adopts the native BBQ header into canonical v1.
+          # The original source attribute bbqcg-v1 is deliberately rewritten;
+          # a raw-source assertion wrongly fails on the correctly rendered page.
+          check_qr 'canonical Shell header' 'data-ekodi-user-header-root="v1"'
+          check_qr 'BBQ native header identity' 'aria-label="BBQ 무안청계점 홈"'
+          # Shell also marks the existing (single) native footer as service-owned.
+          check_qr 'BBQ site-owned footer' '<footer[^>]*class="foot([[:space:]]|")'
+          check_qr 'Shell adopted BBQ footer' 'data-ekodi-service-footer="true"'
+          if ! grep -Eiq '^x-ekodi-shell:[[:space:]]*v2' /tmp/bbq-qr.headers; then
+            echo 'BBQ QR smoke FAIL: canonical EKODI Shell response header missing' >&2
+            qr_failed=1
+          fi
+          if [ "$qr_failed" -ne 0 ]; then
+            echo "BBQ QR smoke evidence: HTTP=$qr_code size=$(wc -c < /tmp/bbq-qr.html), route=$(sed -n 's/^x-ekodi-route:[[:space:]]*//Ip' /tmp/bbq-qr.headers | head -1), content-type=$(sed -n 's/^content-type:[[:space:]]*//Ip' /tmp/bbq-qr.headers | head -1)" >&2
+            echo 'Preserving checkout locked; no order or payment request was issued.' >&2
+            exit 1
+          fi
+          echo 'BBQ QR approved-menu page is live with checkout intentionally locked.'
+
+          css_url='https://ekodi.kr/bbqcg/assets/site.css'
+          admin_url='https://ekodi.kr/bbqcg/admin'
+          ready=false
+          for attempt in $(seq 1 10); do
+            html_status=$(curl -sS --connect-timeout 5 --max-time 20 -D /tmp/bbq-live.headers -o /tmp/bbq-live.html -w '%{http_code}' "$public_url" || true)
+            css_status=$(curl -sS --connect-timeout 5 --max-time 20 -o /tmp/bbq-live.css -w '%{http_code}' "$css_url" || true)
+            if [ "$html_status" = 200 ] && [ "$css_status" = 200 ] &&
+               grep -Fq 'data-store-entity="bbqcg"' /tmp/bbq-live.html &&
+               grep -Eiq '^x-ekodi-workspace:[[:space:]]*bbqcg' /tmp/bbq-live.headers &&
+               grep -Fq '@media(max-width:560px)' /tmp/bbq-live.css; then
+              ready=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ready" != true ]; then
+            echo "BBQ apex storefront failed: html=$html_status css=$css_status marker, route header and responsive CSS required."
+            exit 1
+          fi
+          # Read-only: match the exact public-facts + robots policy already used by
+          # the independent BBQ production canary. Never force index or disable noindex.
+          node --input-type=module <<'BBQ_INDEX_PROOF'
+          import { readFileSync } from 'node:fs';
+          import { bbqIndexingProof, bbqIndexingSignals } from './scripts/verify-bbqcg-production-readonly.mjs';
+          const body=readFileSync('/tmp/bbq-live.html','utf8');
+          const headers=readFileSync('/tmp/bbq-live.headers','utf8');
+          const directives=[...headers.matchAll(/^x-robots-tag:\s*([^\r\n]*)/gim)];
+          const robots=directives.at(-1)?.[1]?.trim()||'';
+          const signals=bbqIndexingSignals(body,robots);
+          if(!bbqIndexingProof(body,robots)){
+            console.error('BBQ public indexing evidence mismatch (booleans only):',JSON.stringify(signals));
+            process.exitCode=1;
+          }else console.log('BBQ public indexing evidence matches visible verified facts and robots directives');
+          BBQ_INDEX_PROOF
+          admin_status=$(curl -sS --connect-timeout 5 --max-time 20 -D /tmp/bbq-admin.headers -o /tmp/bbq-admin.html -w '%{http_code}' "$admin_url" || true)
+          case "$admin_status" in
+            200)
+              grep -Fq 'BBQ 무안청계점' /tmp/bbq-admin.html || {
+                echo 'Admin route returned 200 without BBQ store identity'; exit 1;
+              }
+              ! grep -Eiq 'sb_secret_|service_role_key|refresh_token[":][[:space:]]*"|access_token[":][[:space:]]*"' /tmp/bbq-admin.html || {
+                echo 'Admin guest HTML must never expose credentials'; exit 1;
+              }
+              ;;
+            301|302|303|307|308)
+              grep -Eiq '^location:[[:space:]]*https://ekodi.kr/auth/' /tmp/bbq-admin.headers || {
+                echo 'Admin sign-in must use canonical EKODI authentication'; exit 1;
+              }
+              ;;
+            401|403) echo 'Admin guest is denied protected data, as expected.' ;;
+            *) echo "BBQ admin route invalid HTTP $admin_status"; exit 1 ;;
+          esac
+          # The former URL must never redirect to the replacement or serve an alias.
+          for former_path in /bbqcheonggye /bbqcheonggye/ /bbqcheonggye/admin /bbqcheonggye/admin/site /bbqcheonggye/assets/site.css; do
+            former_status=$(curl -sS --connect-timeout 5 --max-time 20 \
+              -D /tmp/bbq-former.headers -o /tmp/bbq-former.out -w '%{http_code}' \
+              "https://ekodi.kr$former_path" || true)
+            [ "$former_status" = 410 ] || {
+              echo "Retired BBQ path is still reachable: $former_path status=$former_status"; exit 1;
+            }
+            ! grep -Eiq '^location:' /tmp/bbq-former.headers || {
+              echo "Retired BBQ path may not redirect: $former_path"; exit 1;
+            }
+            grep -Eiq '^x-robots-tag:[[:space:]]*noindex' /tmp/bbq-former.headers || {
+              echo "Retired BBQ path must remain noindex: $former_path"; exit 1;
+            }
+          done
+          echo 'BBQ CG actual apex, mobile CSS, truthful robots/public-facts policy, guest admin boundary and old-path 410 PASS.'
+      - name: Verify EKODI Mission production shell contract
+        env:
+          EKODI_MISSION_VERIFY_SCOPE: space
+        run: node scripts/verify-ekodimission-production.mjs
+      - name: Verify EKODI Mission inline activity editing on production
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            api_code=$(curl -sS -o /tmp/mission-activity-editor-public.json -w '%{http_code}' --connect-timeout 5 --max-time 20 'https://ekodi.kr/ekodimission/api/activities/editor' || true)
+            asset_code=$(curl -sS -o /tmp/mission-activity-editor.js -w '%{http_code}' --connect-timeout 5 --max-time 20 'https://ekodi.kr/ekodimission/assets/activity-editor.js' || true)
+            list_code=$(curl -sS -o /tmp/mission-activity-editor-list.html -w '%{http_code}' --connect-timeout 5 --max-time 20 'https://ekodi.kr/ekodimission/activities' || true)
+            if [ "$api_code" = '200' ] && [ "$asset_code" = '200' ] && [ "$list_code" = '200' ] &&
+               jq -e '.ok == true and (.items | type == "array")' /tmp/mission-activity-editor-public.json >/dev/null &&
+               grep -Fq 'data-mission-activity-edit' /tmp/mission-activity-editor.js &&
+               grep -Fq 'data-activity-key=' /tmp/mission-activity-editor-list.html; then
+              echo 'Mission public activity snapshot, browser editor and stable activity keys verified in production.'
+              break
+            fi
+            [ "$attempt" -lt 12 ] || { echo 'Mission inline activity editor production verification failed.'; exit 1; }
+            sleep 4
+          done
+          # Anonymous requests must not mutate public editorial content.
+          unauth_code=$(curl -sS -o /tmp/mission-activity-editor-unauth.json -w '%{http_code}' --connect-timeout 5 --max-time 20 -X POST 'https://ekodi.kr/ekodimission/api/activities/editor' -H 'content-type: application/json' --data '{}' || true)
+          [ "$unauth_code" = '401' ] || { echo "Guest activity mutation was not rejected: HTTP $unauth_code"; exit 1; }
+      - name: Verify EKODI Mission collaborative photo upload surface
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive='https://ekodi.kr/ekodimission/activities/261003-autumn-community-trip/archive'
+          code=$(curl -sS -o /tmp/mission-archive.html -w '%{http_code}' --connect-timeout 5 --max-time 20 "$archive" || true)
+          [ "$code" = '200' ]
+          grep -Fq 'data-photo-upload' /tmp/mission-archive.html
+          grep -Fq '사진 함께 올리기' /tmp/mission-archive.html
+          api_code=$(curl -sS -o /tmp/mission-photo-api.json -w '%{http_code}' --connect-timeout 5 --max-time 20             'https://ekodi.kr/ekodimission/api/activities/261003-autumn-community-trip/media-upload' || true)
+          [ "$api_code" = '405' ]
+          echo 'Mission collaborative photo upload UI and POST-only API route are live.'
+      - name: Verify mnubiz user UI, shared header and shared footer
+        shell: bash
+        run: |
+          set -euo pipefail
+          page_code=$(curl -sS -D /tmp/mnubiz.headers -o /tmp/mnubiz.html -w '%{http_code}' --connect-timeout 5 --max-time 20 'https://ekodi.kr/mnubiz/' || true)
+          css_code=$(curl -sS -o /tmp/mnubiz.css -w '%{http_code}' --connect-timeout 5 --max-time 20 'https://ekodi.kr/mnubiz/assets/site.css' || true)
+          [[ "$page_code" == '200' && "$css_code" == '200' ]]
+          grep -Fq 'site-header mnubiz-header' /tmp/mnubiz.html
+          grep -Fq 'data-ekodi-user-footer=' /tmp/mnubiz.html
+          grep -Fq 'data-ekodi-user-header-root=' /tmp/mnubiz.html
+          if grep -Fq 'data-ekodi-user-header-fallback' /tmp/mnubiz.html || grep -Fq '>Community</a>' /tmp/mnubiz.html; then
+            echo 'mnubiz must keep exactly one site-owned header and must not inject the Community fallback header'
+            exit 1
+          fi
+          grep -Fq 'data-ekodi-user-ai-entry="off"' /tmp/mnubiz.html
+          grep -Fq '국립목포대학교 경영동문회' /tmp/mnubiz.html
+          grep -Fq '.mnubiz-hero' /tmp/mnubiz.css
+          grep -Fq 'body>main.mnubiz-main' /tmp/mnubiz.css
+          grep -Fq -- '--ekodi-user-footer-background' /tmp/mnubiz.css
+          if grep -Fq '/mnubiz/community' /tmp/mnubiz.html; then
+            echo 'mnubiz public UI must not expose the legacy Community route'
+            exit 1
+          fi
+          if grep -Fq '운영공간' /tmp/mnubiz.html || grep -Fq 'Workspace' /tmp/mnubiz.html; then
+            echo 'mnubiz public UI must not expose legacy operating-space copy'
+            exit 1
+          fi
+          if grep -Eq '<style[[:space:]>]' /tmp/mnubiz.html; then
+            echo 'mnubiz must not depend on blocked inline CSS'
+            exit 1
+          fi
+          grep -Eiq '^x-ekodi-shell:[[:space:]]*v2' /tmp/mnubiz.headers
+          grep -Eiq '^x-ekodi-user-footer:[[:space:]]*shared' /tmp/mnubiz.headers
+          echo 'mnubiz public UI verified with CSP-safe CSS and shared user chrome.'
+
+  # EKODI-AUTH-BROWSER-AUTO-002: runs started by the release bot emit no workflow_run
+  # events, so the production lane dispatches the logged-in check itself (PC + mobile).
+  authenticated-check:
+    needs: production
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.production.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch EKODI authenticated browser check
+        run: |
+          set -euo pipefail
+          for device in desktop mobile-portrait; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ekodi-authenticated-browser-check.yml/dispatches" \
+              -f ref=main -f "inputs[surface_path]=/mnubiz/members" -f "inputs[device_profile]=$device" \
+              -f "inputs[verification_lane]=post-deploy-${GITHUB_RUN_ID}"
+          done
+          echo 'Authenticated checks dispatched (desktop, mobile-portrait).'
+
+              and capacity=2 and (starts_at at time zone 'Asia/Seoul')::date=('2026-12-'||substring(a.activity_key from 5 for 2))::date
+              and (starts_at at time zone 'Asia/Seoul')::time=case when a.activity_key like '%-am' then time '11:00' else time '14:00' end
+              and ends_at=starts_at+interval '1 hour') as slots,
+            position('then 2' in pg_get_functiondef('public.activity_christmas_2026_capacity_guard()'::regprocedure))>0 as capacity_guard,
+            position('a.capacity is distinct from 2' in pg_get_functiondef('public.mission_christmas_2026_publish(boolean)'::regprocedure))>0 as publish_guard,
+            position('least(2,coalesce(a.capacity,2))' in pg_get_functiondef('public.mission_christmas_2026_guest_apply(text[],text,text,text,integer,text,text,boolean,text)'::regprocedure))>0 as guest_guard;
+          SQL
+          ready() {
+            jq -e 'length==1 and (.[0] | all(.[]; .==true))' "$1" >/dev/null
+          }
+          check() {
+            local project="$1" outfile="$2" code
+            jq -Rs '{query:.,read_only:true}' "$scratch/proof.sql" > "$scratch/read.json"
+            code=$(curl -sS --retry 2 --max-time 75 -o "$outfile" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H "Content-Type: application/json" --data-binary @"$scratch/read.json")
+            test "$code" = 201 || { echo "Christmas outreach proof unavailable (HTTP $code)"; exit 1; }
+          }
+          promote() {
+            local project="$1" label="$2" code
+            check "$project" "$scratch/$label-before.json"
+            if ! ready "$scratch/$label-before.json"; then
+              jq -Rs '{query:.,read_only:false}' "$CHRISTMAS_OUTREACH_MIGRATION" > "$scratch/write.json"
+              code=$(curl -sS --retry 2 --max-time 75 -o "$scratch/$label-apply.json" -w '%{http_code}' \
+                -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+                -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                -H "Content-Type: application/json" --data-binary @"$scratch/write.json")
+              test "$code" = 201 || { echo "Christmas outreach migration failed for $label (HTTP $code)"; exit 1; }
+            fi
+            check "$project" "$scratch/$label-after.json"
+            ready "$scratch/$label-after.json" || { echo "Christmas outreach proof failed for $label"; exit 1; }
+          }
+          promote "$BBQ_DEV_PROJECT" dev
+          promote "$SUPABASE_PROJECT_REF" prod
+          echo 'Christmas outreach: 14 one-hour sessions, two seats each, DEV and PROD verified.'
+
       - name: Guarded Volunteer site admin DEV-to-PROD scoped grants schema promotion
         if: github.event_name != 'pull_request'
         shell: bash
