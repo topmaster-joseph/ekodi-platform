@@ -42,3 +42,8 @@ test('login prompt stays hidden for signed-in users and the chip shows the regis
   const account=read('ai-control/account.js');
   assert.match(account,/functions\/v1\/profile-api\/me/);assert.match(account,/display_name/);
 });
+
+test('EKODI-HEADER-OPTOUT-001: an opted-out <header> is never adopted server- or client-side',()=>{
+  assert.match(read('ekodi-shell-injector.js'),/getAttribute\('data-ekodi-user-header'\)\|\|''\)\.toLowerCase\(\)==='off'\)return;/);
+  assert.match(read('shell/unified-user-auth.js'),/header\.dataset\.ekodiUserHeader==='off'/);
+});
