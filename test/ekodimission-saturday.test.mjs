@@ -450,6 +450,7 @@ test('2026-12-05 Saturday becomes the coal-delivery joint meeting without overwr
   assert.match(client,/고전 16:14/);
   assert.match(client,/공동식사와 묵상모임/);
   const list=await read('space/ekodimission-activities.page');
-  assert.match(list,/신청 12월 3일\(목\) 밤 11시 59분까지/);
+  // 2026-12-05 행사 종료 후 신청 안내는 완료 기록과 현장 사진 링크로 바뀐다.
+  assert.match(list,/href="\/volunteer\/activities\/2026-coal-delivery\/photos"/);
   assert.doesNotMatch(list,/11월 27일 낮 12시까지/);
 });

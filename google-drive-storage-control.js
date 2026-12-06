@@ -58,9 +58,26 @@ function json(data, status = 200, sourceHeaders = new Headers()) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
+// Owner request 2026-12-06: a readable result page. The plain-language
+// message comes first, technical codes are folded away, and the next step is a
+// clear button back to the Storage screen.
 function html(message, ok = false) {
-  const title = ok ? 'Google Drive 연결 완료' : 'Google Drive 연결 확인 필요';
-  return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font-family:system-ui;padding:32px;max-width:680px;margin:auto"><h1>${title}</h1><p>${message}</p><p><a href="${ADMIN_RETURN}">EKODI 관리자 Storage로 돌아가기</a></p></body></html>`, {
+  const title = ok ? 'Google Drive 연결 완료' : 'Google Drive 연결을 마치지 못했습니다';
+  const raw = String(message || '');
+  const codeMatch = raw.match(/\s*\(오류 코드: ([^)]*)\)\s*$/);
+  const body = codeMatch ? raw.slice(0, codeMatch.index) : raw;
+  const code = codeMatch ? codeMatch[1].replace(/[<>&"]/g, '') : '';
+  const accent = ok ? '#127a4a' : '#b4441c';
+  const page = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>`+
+    `<body style="margin:0;background:#f4f6f9;font-family:system-ui,-apple-system,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#182438">`+
+    `<main style="max-width:560px;margin:8vh auto;padding:0 16px"><section style="background:#fff;border:1px solid #dfe5ee;border-radius:16px;padding:28px 26px;box-shadow:0 6px 24px rgba(24,36,56,.06)">`+
+    `<div style="width:44px;height:44px;border-radius:50%;background:${accent}1a;color:${accent};display:grid;place-items:center;font-size:22px;font-weight:800">${ok?'✓':'!'}</div>`+
+    `<h1 style="font-size:22px;line-height:1.35;margin:16px 0 10px">${title}</h1>`+
+    `<p style="font-size:15px;line-height:1.7;margin:0 0 20px;color:#33445c">${body}</p>`+
+    `<a href="${ADMIN_RETURN}" style="display:inline-block;background:#182438;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px">저장소 화면으로 돌아가기</a>`+
+    (code ? `<details style="margin-top:22px;font-size:13px;color:#5b6b80"><summary style="cursor:pointer">기술 정보 (관리자 확인용)</summary><p style="margin:8px 0 0;word-break:break-all;font-family:ui-monospace,Consolas,monospace">${code}</p></details>` : '')+
+    `</section></main></body></html>`;
+  return new Response(page, {
     status:ok ? 200 : 400, headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}
   });
 }

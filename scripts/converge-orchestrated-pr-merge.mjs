@@ -457,6 +457,12 @@ const platformAdminContextsSchemaTouched=changedFiles.some(file=>
   file==='scripts/sql/platform-admin-site-contexts-postflight.sql'||
   file==='.github/workflows/deploy-platform-admin-site-contexts-schema.yml'
 );
+const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261206090000_church_member_registry.sql'||
+  file==='scripts/deploy-church-member-registry-schema.sh'||
+  file==='scripts/sql/church-member-registry-postflight.sql'||
+  file==='.github/workflows/deploy-church-member-registry-schema.yml'
+);
 const mnubizAlumniSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261203100000_mnubiz_alumni_members.sql'||
   file==='supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql'||
@@ -822,6 +828,19 @@ async function dispatchPostMergeDeploys(){
     });
     if(dispatched.r.status!==204)fail('platform-admin-contexts-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-platform-admin-site-contexts-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(churchMemberRegistrySchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('church-member-registry-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('church-member-registry-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('church-member-registry-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-church-member-registry-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('church-member-registry-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-church-member-registry-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(mnubizAlumniSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
