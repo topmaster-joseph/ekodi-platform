@@ -126,19 +126,118 @@
   }
   $('artworkFile').addEventListener('change',()=>{updatePreflight().catch(()=>{});});
 
-  function open(spec){
+  let adminPreparedOwner=null;
+  function open(spec, adminOwner=null){
+    if(busy)return false;
+    adminPreparedOwner=adminOwner;
     currentKind=PRODUCTS[spec?.kind]?spec.kind:'cards';
     currentSpec=clean(spec?.format||'명함 양면 90×50 mm',120);
     currentQuantity=Number.isInteger(+spec?.quantity)&&+spec.quantity>0?+spec.quantity:200;
     currentDesign=spec?.design && typeof spec.design==='object'?spec.design:{};
     requestKey=crypto.randomUUID();
-    storePending();
+    if(adminOwner){try{sessionStorage.removeItem(PENDING_KEY)}catch{}}
+    else storePending();
     panel.hidden=false;
     updatePreflight().catch(()=>{});
     form.scrollIntoView({behavior:'smooth',block:'start'});
     statusText(status,PRODUCTS[currentKind]+' · '+currentSpec+' · '+currentQuantity+'개 견적을 요청할 수 있습니다. 실제 제작은 견적 승인과 별도 결제 확인 이후 진행됩니다.');
+    return true;
   }
-  window.EKODIPrintOrders={open};
+  window.EKODIPrintOrders={open:spec=>open(spec)};
+  // Quick ordering is a private UI convenience, not a new authority or order ledger.
+  // The existing customer RLS and explicit consent remain the only submission path.
+  const quick=el('section','','order-dashboard');
+  quick.id='printAdminQuickOrder'; quick.hidden=true;
+  quick.setAttribute('aria-labelledby','printAdminQuickTitle');
+  $('products').parentElement.after(quick);
+  let quickEpoch=0;
+  const sameAuth=auth=>{const now=session();return !!now&&now.userId===auth.userId&&now.token===auth.token;};
+  async function confirmedAdmin(auth){
+    if(!auth||!sameAuth(auth))return false;
+    try{return (await rest('/rest/v1/rpc/is_platform_admin'))===true&&sameAuth(auth);}
+    catch{return false;}
+  }
+  function hideQuick(){
+    ++quickEpoch;
+    quick.hidden=true;quick.replaceChildren();
+  }
+  function cancelPrepared(){
+    if(!adminPreparedOwner)return;
+    adminPreparedOwner=null;
+    panel.hidden=true;form.reset();resetPreflight();
+    try{sessionStorage.removeItem(PENDING_KEY)}catch{}
+  }
+  const formats={
+    cards:'90×50 mm',banners:'3000×900 mm',flyers:'A4 210×297 mm',
+    posters:'A3 297×420 mm',stickers:'60×40 mm',booklets:'A5 148×210 mm'
+  };
+  const defaultQty={cards:200,banners:1,flyers:100,posters:1,stickers:100,booklets:10};
+  function renderQuick(auth,rows,epoch){
+    if(epoch!==quickEpoch||!sameAuth(auth))return;
+    quick.replaceChildren();
+    const heading=el('div','','heading'),h=el('h2','인쇄주문');
+    h.id='printAdminQuickTitle';
+    heading.append(h,el('p','최고관리자 · 품목별 기존 요청 정보 선택 또는 새 시안 파일로 견적 준비'));
+    const f=el('form','','panel orderform');
+    const wrap=(name,node)=>{const label=el('label',name);label.append(node);return label};
+    const option=(value,label)=>{const o=el('option',label);o.value=value;return o};
+    const kind=el('select');kind.required=true;
+    for(const [k,label] of Object.entries(PRODUCTS))kind.append(option(k,label));
+    kind.value='banners';
+    const design=el('select');design.required=true;
+    const title=el('input');title.required=true;title.maxLength=80;
+    const spec=el('input');spec.required=true;spec.maxLength=120;
+    const qty=el('input');qty.type='number';qty.min='1';qty.max='100000';qty.step='1';qty.required=true;
+    const finish=el('select');for(const v of ['일반','무광','유광','업체 협의'])finish.append(option(v,v));
+    const info=el('p','이전 요청을 선택하면 제목·규격·수량만 가져옵니다. 원본 파일은 자동 복제하지 않으며 다음 단계에서 직접 첨부해야 합니다.','disclaimer');
+    const msg=el('p','','status');msg.setAttribute('role','status');
+    const button=el('button','시안 확인 및 견적 요청','primary');button.type='submit';
+    const owned=rows.filter(r=>r.owner_id===auth.userId&&ownId(r.id)&&PRODUCTS[r.product_key]);
+    function applyDesign(){
+      const selected=owned.find(r=>r.id===design.value&&r.product_key===kind.value);
+      title.value=selected?clean(selected.headline||PRODUCTS[kind.value]+' 제작',80):'';
+      spec.value=selected?clean(selected.format_label,120):formats[kind.value];
+      qty.value=String(selected&&Number.isInteger(Number(selected.quantity))&&Number(selected.quantity)>0&&Number(selected.quantity)<=100000?Number(selected.quantity):defaultQty[kind.value]);
+      finish.value=selected&&['일반','무광','유광','업체 협의'].includes(selected.finish)?selected.finish:'일반';
+    }
+    function populate(){
+      design.replaceChildren(option('new','새 시안 파일 선택'));
+      for(const r of owned.filter(r=>r.product_key===kind.value))
+        design.append(option(r.id,clean(r.headline||r.format_label||'이전 요청',80)+' · '+clean(r.format_label,120)));
+      applyDesign();
+    }
+    kind.addEventListener('change',populate);design.addEventListener('change',applyDesign);
+    populate();
+    const two=el('div','','two');two.append(wrap('제작 규격 (mm 포함)',spec),wrap('주문 수량',qty));
+    f.append(wrap('인쇄 품목',kind),wrap('시안 / 이전 요청',design),wrap('시안 제목',title),two,wrap('후가공',finish),info,button,msg);
+    f.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(busy||button.disabled||!f.reportValidity())return;
+      const q=Number(qty.value);
+      if(!PRODUCTS[kind.value]||!clean(title.value,80)||!clean(spec.value,120)||!Number.isInteger(q)||q<1||q>100000)return statusText(msg,'시안 제목, 제작 규격 및 수량을 확인해 주세요.',true);
+      const next={kind:kind.value,format:clean(spec.value,120),quantity:q,design:{headline:clean(title.value,80),finish:finish.value}};
+      button.disabled=true;
+      try{
+        if(!await confirmedAdmin(auth)||epoch!==quickEpoch){
+          cancelPrepared();hideQuick();return promptLogin();
+        }
+        if(busy)return;
+        form.reset();resetPreflight();
+        if(open(next,auth.userId)){
+          $('serviceMode').value='ready_to_print';
+          statusText(msg,'아래 견적 요청서에 원본 파일을 첨부하고 내용을 확인한 뒤 접수해 주세요.');
+          $('artworkFile').focus({preventScroll:true});
+        }
+      }finally{button.disabled=false;}
+    });
+    quick.append(heading,f);quick.hidden=false;
+  }
+  window.addEventListener('storage',event=>{
+    if(event.key===SESSION_KEY||event.key===null){cancelPrepared();hideQuick();loadOrders().catch(()=>{});}
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'){hideQuick();loadOrders().catch(()=>{});}
+  });
   $('cardOrderButton').addEventListener('click',()=>open({kind:'cards',format:'명함 양면 90×50 mm',quantity:200,design:{}}));
   $('closePrintOrder').addEventListener('click',()=>{panel.hidden=true;});
   async function uploadArtwork(file,auth,requestId){
@@ -263,6 +362,7 @@
           return;
         }
       }
+      if(adminPreparedOwner&&(!sameAuth(auth)||adminPreparedOwner!==auth.userId||!await confirmedAdmin(auth))){cancelPrepared();hideQuick();promptLogin();return;}
       statusText(status,'개인정보와 요청 내용을 확인하여 비공개로 접수하고 있습니다.');
       const payload={
         request_key:requestKey,owner_id:auth.userId,product_key:currentKind,
@@ -283,6 +383,7 @@
       const request=Array.isArray(response)?response[0]:null;
       if(!ownId(request?.id))throw Error('receipt_missing');
       requestKey=crypto.randomUUID(); // never replay successful request
+      adminPreparedOwner=null;
       panel.hidden=true;
       try{sessionStorage.removeItem(PENDING_KEY)}catch{}
       let uploadError=false;
@@ -419,20 +520,22 @@
   }
   async function loadOrders(){
     const auth=session();
+    hideQuick();const epoch=quickEpoch;
+    $('operatorPanel').hidden=true;$('printOperatorList').replaceChildren();
     $('managerActivationPanel').hidden=true;
     $('printLogin').hidden=!!auth;
     history.replaceChildren();
-    if(!auth)return promptLogin();
+    if(!auth){cancelPrepared();return promptLogin();}
     statusText($('memberStatus'),'내 인쇄 요청과 견적을 확인하고 있습니다.');
     try{
-      const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
+      const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,headline,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
       const perms=await list('print_service_operators?select=role,active&user_id=eq.'+auth.userId+'&limit=1');
       const operator=perms.some(p=>p.active===true);
-      if(!operator){
-        let centralAdmin=false;
-        try{centralAdmin=(await rest('/rest/v1/rpc/is_platform_admin'))===true;}catch{}
-        $('managerActivationPanel').hidden=!centralAdmin;
-      }
+      const centralAdmin=await confirmedAdmin(auth);
+      if(epoch!==quickEpoch||!sameAuth(auth))return;
+      $('managerActivationPanel').hidden=operator||!centralAdmin;
+      if(centralAdmin)renderQuick(auth,ownerRows,epoch);
+      else cancelPrepared();
       const operatorRows=operator?await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&order=created_at.desc&limit=30'):ownerRows;
       // All results remain row-level filtered by the identity provider.
       const allIds=[...new Set([...ownerRows,...operatorRows].map(r=>r.id))].filter(ownId);
@@ -443,11 +546,14 @@
         list('print_fulfillment_events?select=request_id,event_key,created_at&'+filter+'&order=created_at.asc'),
         list('print_delivery_details?select=request_id&'+filter)
       ]);
+      if(epoch!==quickEpoch||!sameAuth(auth))return;
       renderCustomer(ownerRows,quotes,acceptances,events,delivery);
       $('operatorPanel').hidden=!operator;
       if(operator)renderOperator(operatorRows,quotes,acceptances,perms[0]?.role);
       statusText($('memberStatus'),'에코디 통합 회원 인증 확인 · 인쇄 요청 '+ownerRows.length+'건 (결제/발주 자동 실행 없음)');
     }catch(error){
+      if(epoch!==quickEpoch)return;
+      hideQuick();cancelPrepared();
       statusText($('memberStatus'),friendlyError(error),true);
       if(error?.message==='authorization_required')promptLogin();
     }
