@@ -38,13 +38,16 @@ test('site AI can hide/relabel ordinary menus but never sensitive ones', () => {
 test('planner: layout fixes local, sensitive/engine findings to central', () => {
   const plan = planLayoutRepair([
     { kind: 'centered_layout', where: '/ekodichurch/admin/worship', repairClass: 'site_layout' },
-    { kind: 'error_marker', where: '/ekodichurch/admin/languages', repairClass: 'site_or_engine' },
+    { kind: 'error_marker', marker: 'managed_site_not_found', where: '/ekodichurch/admin/languages', repairClass: 'site_or_engine' },
+    { kind: 'error_marker', marker: 'auth_wall', where: '/ekodichurch/admin/worship', repairClass: 'site_or_engine' },
+    { kind: 'error_marker', marker: 'load_failed', where: '/ekodichurch/admin/publishing', repairClass: 'site_or_engine' },
     { kind: 'duplicate_menu', where: '/ekodichurch/admin/overview', key: 'members', repairClass: 'site_menu' },
     { kind: 'error_marker', where: '/ekodichurch/admin/offerings', repairClass: 'sensitive_central' },
     { kind: 'embedded_frame', where: '/ekodichurch/admin/design', repairClass: 'site_or_engine' },
   ]);
   assert.deepEqual(plan.ops.map(o => `${o.op}:${o.key || o.value}`), ['align:left', 'hide:languages']);
-  assert.equal(plan.central.length, 4);
+  assert.equal(plan.central.length, 6);
+  assert.ok(!plan.ops.some(o => o.key === 'worship' || o.key === 'publishing'));
 });
 
 test('ledger: versioned repair, daily limit, one-call rollback', async () => {
@@ -77,6 +80,8 @@ test('API: public read; repair only for the verified system site AI or site mana
   const body = await ok.json();
   assert.equal(ok.status, 200); assert.equal(body.actorRole, 'site_ai'); assert.equal(body.refused[0].reason, 'SENSITIVE_MENU_CENTRAL_REVIEW');
   assert.equal(logged[0].event, 'layout_repaired');
+  const canonical = await handleSiteAdminLayout(req('GET'), env, { ...base, subjectKey: 'ekodi-church', path: '/v1/site-chrome/admin-layout', identity: async () => null });
+  assert.equal(canonical.status, 200);
   const other = await handleSiteAdminLayout(req('GET'), env, { ...base, subjectKey: 'ekodimall', path: '/v1/site-chrome/admin-layout', identity: async () => null });
   assert.equal(other.status, 404);
 });
