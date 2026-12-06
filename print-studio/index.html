@@ -12,7 +12,7 @@
 <script defer src="/print/design-library.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="logo" href="/print/">EKODI <span>PRINT</span></a><nav aria-label="상단 이동"><a id="headerPrintLogin" href="/auth/?site=print&amp;return_to=https%3A%2F%2Fekodi.kr%2Fprint%2F">통합 로그인</a><a href="/ekodibiz/">에코디비즈</a><a href="/print/">인쇄 스튜디오</a></nav></header>
+<header class="topbar"><a class="logo" href="/print/">EKODI <span>PRINT</span></a><nav class="print-tabs" aria-label="에코디인쇄 메뉴"><a href="/print/" data-print-tab="home">홈</a><a href="/print/#products" data-print-tab="studio">디자인 제작</a><a href="/print/designs/" data-print-tab="designs">내 시안</a><a href="/print/orders/" data-print-tab="orders">인쇄 주문</a><a href="/print/orders/#dashboardTitle" data-print-tab="status">진행 현황</a><a id="headerPrintLogin" class="tab-login" href="/auth/?site=print&amp;return_to=https%3A%2F%2Fekodi.kr%2Fprint%2F">통합 로그인</a></nav></header>
 <main class="container">
 <section class="hero"><div><p class="eyebrow">PRINT & DESIGN WORKSPACE</p><h1>필요한 홍보물, 시안부터 바로 시작하세요.</h1><p>품목을 선택하고 문구·색상·규격을 바꿔 시안을 만듭니다. 파일 확인 후 인쇄 견적을 요청할 수 있습니다.</p></div><div class="hero-badge"><b>한 곳에서</b><span>명함 · 현수막 · 전단지 · 포스터 · 스티커 · 책자</span></div></section>
 <section aria-labelledby="category-title"><div class="heading"><h2 id="category-title">무엇을 만들까요?</h2><p>상품별 화면은 독립적으로, 작업 방식은 동일하게 제공합니다.</p></div>
@@ -23,7 +23,8 @@
 <a href="/print/posters/" data-product="posters"><span class="symbol" aria-hidden="true">▥</span><strong>포스터</strong><small>A2·A3</small></a>
 <a href="/print/stickers/" data-product="stickers"><span class="symbol" aria-hidden="true">◈</span><strong>스티커</strong><small>라벨·원형</small></a>
 <a href="/print/booklets/" data-product="booklets"><span class="symbol" aria-hidden="true">▧</span><strong>리플릿·책자</strong><small>표지 시안</small></a>
-</nav></section>
+</nav>
+<nav class="workspace-links" aria-label="보관함과 주문센터"><a href="/print/designs/"><strong>내 디자인 보관함</strong><small>모든 품목의 기존 시안과 신규 시안 통합 관리</small></a><a href="/print/orders/"><strong>인쇄 주문센터</strong><small>시안 선택·수량 설정·견적 요청·제작 관리</small></a></nav></section>
 <section class="order-dashboard" id="ownerPrintWorkspace" hidden aria-labelledby="ownerPrintTitle">
 <div class="heading"><h2 id="ownerPrintTitle">최고관리자 인쇄 주문 작업실</h2><p>내 기존 인쇄 원본을 재사용하거나 새 인쇄파일을 첨부해 품목별 견적을 요청하세요.</p></div>
 <div class="panel orderform">
