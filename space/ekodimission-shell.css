@@ -304,3 +304,9 @@ main.subpage .sub-hero{padding-top:.7rem;padding-bottom:1.35rem}
 
 /* Mission-owned purpose appears only on Mission home; all subpages are independent. */
 .mission-home .mission-purpose-statement{margin:1.05rem 0 1.3rem;padding:.78rem 1rem;max-width:65ch;border:1px solid rgba(111,129,137,.17);border-left:3px solid var(--mission-accent);border-radius:0 12px 12px 0;background:rgba(111,129,137,.055);text-align:left}.mission-home .mission-purpose-statement span{display:block;margin-bottom:.35rem;font-size:.7rem;letter-spacing:.095em;line-height:1.4;font-weight:800;opacity:.73}.mission-home .mission-purpose-statement p{margin:0;line-height:1.72;font-size:clamp(.88rem,1.4vw,1rem);word-break:keep-all}@media(max-width:390px){.mission-home .mission-purpose-statement{padding:.7rem .8rem;margin:.85rem 0 1.05rem}}
+
+/* One native public footer identity across Mission home and subpages. */
+.site-footer[data-mission-common-footer="v1"] .mission-footer-brand{display:flex;align-items:center;gap:.5rem}
+.site-footer[data-mission-common-footer="v1"] .mission-footer-home{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.site-footer[data-mission-common-footer="v1"] .mission-brand-mark{display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:50%;background:var(--mission-accent);color:white;flex:none}
+.site-footer[data-mission-common-footer="v1"] .mission-brand-mark svg{display:block;width:19px;height:19px}
