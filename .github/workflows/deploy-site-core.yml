@@ -102,6 +102,7 @@ on:
       - 'invest-admin.js'
       - 'invest-admin.css'
       - 'platform-router-entry-worker.js'
+      - 'site-ai-desk-ui.js'
       - 'factchat-portal-route.js'
       - 'cabinet-council-route.js'
       - 'test/cabinet-council-route.test.mjs'
