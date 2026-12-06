@@ -52,6 +52,8 @@ on:
       - 'test/motor-festival-registration.test.mjs'
       - 'cgma-edoc-api.js'
       - 'test/cgma-edoc-api.test.mjs'
+      - 'workspace-edoc-profiles.js'
+      - 'test/workspace-edoc-api.test.mjs'
       - 'regional-access-control.js'
       - 'local-region-operations-control.js'
       - 'test/local-region-operations.test.mjs'
@@ -314,6 +316,8 @@ on:
       - 'test/motor-festival-registration.test.mjs'
       - 'cgma-edoc-api.js'
       - 'test/cgma-edoc-api.test.mjs'
+      - 'workspace-edoc-profiles.js'
+      - 'test/workspace-edoc-api.test.mjs'
       - 'regional-access-control.js'
       - 'local-region-operations-control.js'
       - 'test/local-region-operations.test.mjs'
@@ -1153,6 +1157,20 @@ jobs:
           test "$cross" = '403'
           grep -Fq '"code":"ORIGIN_FORBIDDEN"' /tmp/edoc-cross.json
           echo 'CGMA e-documents API: anonymous admin 401, unknown signing link 401, cross-origin write 403 (no records written).' >> "$GITHUB_STEP_SUMMARY"
+          # Every other site uses the same engine at /api/workspace-edocs/{site}; prove each boundary read-only.
+          ws='https://ekodi.kr/api/workspace-edocs'
+          for site in ekodichurch ekodimission ekodibiz; do
+            code=$(curl -sS "${curl_retry[@]}" -o /tmp/wedoc-anon.json -w '%{http_code}' "$ws/$site")
+            test "$code" = '401' || { echo "workspace e-documents $site anonymous answered $code"; cat /tmp/wedoc-anon.json; exit 1; }
+            grep -Fq '"code":"ADMIN_LOGIN_REQUIRED"' /tmp/wedoc-anon.json
+          done
+          wsign=$(curl -sS "${curl_retry[@]}" -o /tmp/wedoc-sign.json -w '%{http_code}' -H 'x-ekodi-sign-token: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' "$ws/sign")
+          test "$wsign" = '401'
+          grep -Fq '"code":"SIGN_LINK_INVALID"' /tmp/wedoc-sign.json
+          wcross=$(curl -sS "${curl_retry[@]}" -o /tmp/wedoc-cross.json -w '%{http_code}' -X POST -H 'origin: https://evil.example' -H 'content-type: application/json' --data-binary '{}' "$ws/ekodichurch")
+          test "$wcross" = '403'
+          grep -Fq '"code":"ORIGIN_FORBIDDEN"' /tmp/wedoc-cross.json
+          echo 'Workspace e-documents API (교회·선교회·비즈): anonymous admin 401, unknown signing link 401, cross-origin write 403 (no records written).' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify CGMA motor festival API boundary without writing applicant data
         shell: bash
         run: |

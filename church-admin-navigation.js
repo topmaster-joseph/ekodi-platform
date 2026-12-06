@@ -7,6 +7,7 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
   ]},
   {id:'office',scope:'common',label:'운영 · 문서',tabs:[
     {key:'confirmations',label:'지급 · 수령 확인',owner:'workspace',capability:'confirmations'},
+    {key:'edocs',label:'전자문서 · 서명',owner:'workspace',capability:'access'},
     {key:'mail',label:'메일',owner:'workspace',capability:'connections'},
     {key:'work',label:'업무',owner:'workspace',capability:'operations'}
   ]},

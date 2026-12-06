@@ -14,6 +14,7 @@ const NON_SITE_PREFIXES = new Set([
   'auth-center', 'oauth-consent', 'admin-shell', 'workspace-admin',
   'workspace-trade-', // Worker-first /workspace-trade-*.js routes only serve JS; not a site root
   'cg', // glob fragment of "/cg*" (cgma, cgmurrc are registered individually)
+  'edocs', // /edocs/sign/#token: private-link e-signature page shared by all sites (noindex, strict CSP, no shell), like /cgma/sign/
 ]);
 
 function firstSegment(path) {
