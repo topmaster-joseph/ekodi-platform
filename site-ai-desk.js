@@ -18,6 +18,7 @@ import {
   canManageSiteSubject,
   putSiteChromeSettings,
   readSiteChromeSettings,
+  isPlatformAdminIdentity,
 } from './site-chrome-runtime.js';
 import { invokePersonalAiForIdentity, personalAiConnectionSummary, resolveUserAiIdentity } from './user-ai-control.js';
 import { ingestEkodiPulse } from './ekodi-command-ledger.js';
@@ -544,7 +545,8 @@ const DEFAULT_DEPS = Object.freeze({
   resolveIdentity:resolveUserAiIdentity,
   readChrome:readSiteChromeSettings,
   putChrome:putSiteChromeSettings,
-  canManage:canManageSiteSubject,
+  // 사이트 관리자 또는 최고관리자(2026-12-06 승인: 최고관리자는 모든 사이트의 사이트 AI를 쓸 수 있다).
+  canManage:async (env, who, siteKey) => await canManageSiteSubject(env, who, siteKey) || await isPlatformAdminIdentity(who),
   connection:personalAiConnectionSummary,
   invokeAi:invokePersonalAiForIdentity,
   escalate:escalateToCentral,
