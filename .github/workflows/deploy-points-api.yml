@@ -1,0 +1,122 @@
+name: Deploy EKODI Points API (read-only)
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/points-api/**'
+      - '.github/workflows/deploy-points-api.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/points-api/**'
+      - '.github/workflows/deploy-points-api.yml'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: 'Approved orchestrator source branch'
+        required: true
+        type: string
+      release_task_id:
+        description: 'Approved orchestrator release task'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ekodi-points-api-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Validate read-only points-api contract
+        run: node --test test/points-api-deploy-lane.test.mjs
+
+  production:
+    # Owner approval 2026-12-06 (after the production points schema release):
+    # deploy the read-only, JWT-verified points-api. Orchestrator merges emit no
+    # push event, so the lane is dispatched with release provenance.
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+      TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+      TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+      PROJECT_REF: renzehysxirjilvdxacv
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Recover exact orchestrator release provenance
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+          REQUESTED_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+        run: |
+          set -euo pipefail
+          branch="${REQUESTED_RELEASE_BRANCH_REF:-}"
+          task="${REQUESTED_RELEASE_TASK_ID:-}"
+          if [[ "$GITHUB_EVENT_NAME" == 'push' ]]; then
+            branch="$(gh api "/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merged_at != null and .base.ref == "main" and (.head.ref | startswith("ai/")))] | sort_by(.merged_at) | last | .head.ref // empty')"
+            task=''
+          fi
+          if [[ "$branch" =~ ^ai/[^/]+/(orch_[A-Za-z0-9_-]+)$ ]]; then
+            derived_task="${BASH_REMATCH[1]}"
+            if [ -n "$task" ] && [ "$task" != "$derived_task" ]; then
+              echo "Release task does not match authorized orchestrator branch" >&2
+              exit 1
+            fi
+            echo "EKODI_RELEASE_BRANCH_REF=$branch" >> "$GITHUB_ENV"
+            echo "EKODI_RELEASE_TASK_ID=${task:-$derived_task}" >> "$GITHUB_ENV"
+          else
+            echo "Missing authoritative orchestrator release provenance" >&2
+            exit 1
+          fi
+      - name: EKODI AI Orchestration Gate
+        run: node scripts/validate-ekodi-ai-change-orchestration.mjs --release
+      - name: Select Supabase deployment credential
+        id: credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="${TOKEN_A:-}"
+          [ -n "$token" ] || token="${TOKEN_B:-}"
+          [ -n "$token" ] || token="${TOKEN_C:-}"
+          [ -n "$token" ] || token="${TOKEN_D:-}"
+          if [ -z "$token" ]; then
+            echo 'No Supabase deployment credential is configured.'
+            exit 2
+          fi
+          echo "::add-mask::$token"
+          echo "SUPABASE_ACCESS_TOKEN=$token" >> "$GITHUB_ENV"
+          echo 'Supabase deployment credential selected.'
+      - name: Deploy points-api with JWT verification
+        run: npx --yes supabase@2.116.0 functions deploy points-api --project-ref "$PROJECT_REF"
+      - name: Verify anonymous requests are refused and only GET is allowed
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://$PROJECT_REF.supabase.co/functions/v1/points-api"
+          anon=$(curl -sS -o /dev/null -w '%{http_code}' "$base" || true)
+          echo "anonymous GET -> $anon"
+          test "$anon" = 401
+          pre=$(curl -sS -D /tmp/points-cors.h -o /dev/null -w '%{http_code}' -X OPTIONS "$base" -H 'Origin: https://ekodi.kr' -H 'Access-Control-Request-Method: GET' || true)
+          echo "preflight -> $pre"
+          [[ "$pre" =~ ^(200|204)$ ]]
+          meta="$(curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJECT_REF/functions/points-api")"
+          node -e 'const f=JSON.parse(process.argv[1]);if(f.status!=="ACTIVE"||f.verify_jwt!==true)throw new Error("POINTS_API_NOT_ACTIVE_WITH_JWT");console.log(JSON.stringify({status:f.status,verify_jwt:f.verify_jwt,version:f.version}))' "$meta"
