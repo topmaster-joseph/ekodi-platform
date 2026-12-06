@@ -131,5 +131,6 @@ test('production Control API targets the production points project with an owner
   assert.doesNotMatch(toml,/lxcxwbdwwojjkgybbqii|POINTS_SERVICE_ROLE_KEY *=/);
   assert.match(wf,/POINTS_PRODUCTION_SERVICE_KEY: \$\{\{ secrets\.POINTS_PRODUCTION_SERVICE_KEY \}\}/);
   assert.match(wf,/sb_secret_\*\) ;; \*\) echo '::error::POINTS_PRODUCTION_SERVICE_KEY_NOT_SB_SECRET'/);
-  assert.match(wf,/secret put POINTS_SERVICE_ROLE_KEY --config wrangler\.api\.toml/);
+  // Gradual Worker versions: a plain secret put is refused when the latest version is not deployed.
+  assert.match(wf,/versions secret put POINTS_SERVICE_ROLE_KEY --config wrangler\.api\.toml/);
 });
