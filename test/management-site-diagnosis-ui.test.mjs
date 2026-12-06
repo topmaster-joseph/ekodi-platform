@@ -202,6 +202,9 @@ test('site AI collaboration is separately authorized, read-only, and does not as
 });
 test('guest cannot probe Site AI or see cross-workspace native admin navigation',async()=>{
   const p=page({guest:true});await p.flush();
+  // Lightweight VM doubles do not parse initial HTML disabled/hidden attributes.
+  // Assert both literal markup and the actual guest UI state when rerendered.
+  runInContext('renderSiteAiCollaboration()',p.ctx);
   assert.equal(p.get('siteAiCollaborationCheck').disabled,true);
   assert.equal(p.get('siteAiCollaborationOpen').hidden,true);
   await p.get('siteAiCollaborationCheck').handlers.click();
