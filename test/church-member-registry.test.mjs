@@ -57,3 +57,17 @@ test('registry schema ships only through the receipt-gated protected workflow', 
   assert.match(sh, /church-member-registry-postflight\.sql/);
   assert.match(conv, /deploy-church-member-registry-schema\.yml\/dispatches/);
 });
+
+test('church admin menu cleanup: merged authority, no empty menus, left aligned', async () => {
+  const nav = read('church-admin-navigation.js');
+  const { CHURCH_ADMIN_MENU } = await import('../church-admin-navigation.js');
+  const ids = CHURCH_ADMIN_MENU.map(g => g.id);
+  assert.ok(!ids.includes('operations') && !ids.includes('pastoral-ai'));
+  const authority = CHURCH_ADMIN_MENU.find(g => g.id === 'authority');
+  assert.deepEqual(authority.tabs.map(t => t.key), ['access']);
+  assert.deepEqual(authority.aliases, ['members']);
+  assert.match(nav, /margin-left:0!important;margin-right:auto!important/);
+  assert.doesNotMatch(nav, /max-width:1240px;margin-left:auto;margin-right:auto/);
+  assert.match(nav, /\.admin-view-tabs\{display:none!important\}/);
+  assert.match(page, /href=\\"\/ekodichurch\/admin\/members\\"|href="\/ekodichurch\/admin\/members"/);
+});
