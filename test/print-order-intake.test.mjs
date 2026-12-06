@@ -117,3 +117,31 @@ test('Print manager activation is a protected release with audit RLS, not a publ
   assert.match(dispatch,/20261201183500_print_manager_activation\.sql/);
   assert.match(dispatch,/print-manager-/);
 });
+
+test('owner print workspace uses existing verified platform identity and only owned private artwork',()=>{
+  for(const id of ['ownerPrintWorkspace','ownerPrintKind','ownerPrintDesign','ownerPrintFile','ownerPrintName','ownerPrintFormat','ownerPrintQuantity','ownerPrintPreset','ownerPrintPrepare','headerPrintLogin'])
+    assert.match(html,new RegExp('id="'+id+'"'));
+  assert.match(html,/id="ownerPrintWorkspace" hidden/);
+  assert.match(js,/showOwnerWorkspace\(ownerRows,auth,centralAdmin\)/);
+  assert.match(js,/x.owner_id===auth.userId&&ownId\(x.id\)/);
+  assert.match(js,/if\(\(await rest\('\/rest\/v1\/rpc\/is_platform_admin'\)\)!==true\)throw Error\('authorization_required'\)/);
+  assert.match(js,/storageList\(auth.userId,row.id\)/);
+  assert.match(js,/revision!==ownerFileRevision/);
+  assert.match(js,/form.reset\(\);\s*open\(\{kind,format,quantity/);
+  assert.match(js,/\$\('serviceMode'\).value='ready_to_print'/);
+  assert.match(js,/transfer.items.add\(file\)/);
+  assert.match(js,/hideOwnerWorkspace\(\);form.reset\(\);panel.hidden=true/);
+});
+test('owner quantity counts finished flyers and rounds A4 sheet estimate upward',()=>{
+  const fields={ownerPrintQuantity:{value:'501'},ownerPrintKind:{value:'flyers'},ownerPrintFormat:{value:'A4 세로 4분할 재단'},ownerPrintCount:{textContent:''}};
+  const source=js.slice(js.indexOf('  function ownerCount(){'),js.indexOf('  function resetOwnerFiles(){'));
+  const context=vm.createContext({$:id=>fields[id]});
+  new vm.Script(source+';globalThis.count=ownerCount;').runInContext(context);
+  assert.equal(context.count(),true);
+  assert.match(fields.ownerPrintCount.textContent,/501개.*126매/);
+  fields.ownerPrintQuantity.value='0';context.count();
+  assert.match(fields.ownerPrintCount.textContent,/정수/);
+  fields.ownerPrintQuantity.value='500';fields.ownerPrintKind.value='cards';
+  assert.equal(context.count(),false);
+  assert.doesNotMatch(fields.ownerPrintCount.textContent,/A4 원지/);
+});
