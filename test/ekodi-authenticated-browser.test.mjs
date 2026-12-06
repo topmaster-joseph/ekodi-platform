@@ -87,3 +87,9 @@ test('production lanes dispatch the logged-in check themselves after success',as
     assert.match(wf,/actions\/workflows\/ekodi-authenticated-browser-check\.yml\/dispatches/,f);
   }
 });
+
+test('site-admin role lookup RPC is allowlisted as a read; other RPCs stay blocked (2026-12-07)',()=>{
+  assert.ok(isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/current_site_activity_contexts'));
+  assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/set_site_access'));
+  assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/site_access_registry'));
+});
