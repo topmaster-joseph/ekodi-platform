@@ -120,9 +120,9 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  const refs=JSON.parse(gallery.dataset.refs||'[]');
  const url=i=>'/mission/assets/christmas-2026-invitations/'+String(i).padStart(3,'0')+'.svg';
  function clear(){if(timer!==null)clearTimeout(timer);timer=null;}
- function allowed(){return !paused&&!reduced.matches&&!document.hidden&&inView&&!hover&&!focus&&!panel?.hidden&&!busy;}
+ function allowed(){return !paused&&!document.hidden&&inView&&!hover&&!focus&&!panel?.hidden&&!busy;}
  function schedule(){clear();if(allowed())timer=setTimeout(()=>step(1,false),10000);}
- function label(){toggle.textContent=paused||reduced.matches?christmasT('재생','Play'):christmasT('일시정지','Pause');toggle.setAttribute('aria-label',paused||reduced.matches?christmasT('자동 전환 재생','Play slideshow'):christmasT('자동 전환 일시정지','Pause slideshow'));toggle.setAttribute('aria-pressed',String(paused||reduced.matches));}
+ function label(){toggle.textContent=paused?christmasT('재생','Play'):christmasT('일시정지','Pause');toggle.setAttribute('aria-label',paused?christmasT('자동 전환 재생','Play slideshow'):christmasT('자동 전환 일시정지','Pause slideshow'));toggle.setAttribute('aria-pressed',String(paused));}
  function step(delta,manual){
   clear();if(busy||(!manual&&!allowed())){schedule();return;}
   const target=((index-1+delta+count)%count)+1;busy=true;
@@ -139,7 +139,7 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  }
  controls.hidden=false;label();
  prev.addEventListener('click',()=>step(-1,true));next.addEventListener('click',()=>step(1,true));
- toggle.addEventListener('click',()=>{if(reduced.matches){paused=true;step(1,true);return;}paused=!paused;label();schedule();});
+ toggle.addEventListener('click',()=>{paused=!paused;label();schedule();});
  gallery.addEventListener('mouseenter',()=>{hover=true;clear();});gallery.addEventListener('mouseleave',()=>{hover=false;schedule();});
  gallery.addEventListener('focusin',()=>{focus=true;clear();});gallery.addEventListener('focusout',e=>{if(!gallery.contains(e.relatedTarget)){focus=false;schedule();}});
  document.addEventListener('visibilitychange',schedule);
