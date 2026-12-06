@@ -141,6 +141,63 @@ jobs:
           node scripts/site-ai-inspection-report.mjs "$result" "$SITE" "${{ matrix.device }}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > artifacts/findings.json
           jq -c '{site,device,audits,findings:(.findings|length)}' artifacts/findings.json
           echo "count=$(jq '.findings|length' artifacts/findings.json)" >> "$GITHUB_OUTPUT"
+      - name: Site AI self repair (site-local menu and alignment only)
+        id: repair
+        if: steps.findings.outputs.count != '0'
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          node scripts/site-ai-self-repair.mjs plan artifacts/findings.json artifacts/plan.json
+          node scripts/site-ai-self-repair.mjs repair artifacts/plan.json "$SITE" artifacts/repair.json
+          echo "changed=$(jq -r '.changed // false' artifacts/repair.json)" >> "$GITHUB_OUTPUT"
+      - name: Re-inspect after repair
+        id: reinspect
+        if: steps.repair.outputs.changed == 'true'
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+          EKODI_BROWSER_ARTIFACT_DIR: artifacts/site-ai-after
+        run: |
+          set -euo pipefail
+          export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          sleep 40   # let the 30-second public layout cache expire
+          export EKODI_BROWSER_AUTH_HANDOFF_HASH="$(node scripts/site-ai-self-repair.mjs mint)"
+          echo "::add-mask::$EKODI_BROWSER_AUTH_HANDOFF_HASH"
+          jq '.taskId += "-after"' artifacts/site-ai-task.json > artifacts/site-ai-task-after.json
+          EKODI_BROWSER_TASK_FILE=artifacts/site-ai-task-after.json node scripts/ekodi-background-browser-worker.mjs
+          result="$(find artifacts/site-ai-after -name result.json -print -quit)"
+          jq -e '.ok == true and .authenticated == true and (.screenshots|length) == 0' "$result" >/dev/null
+          node scripts/site-ai-inspection-report.mjs "$result" "$SITE" "${{ matrix.device }}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > artifacts/findings-after.json
+          verdict="$(node scripts/site-ai-self-repair.mjs judge artifacts/findings.json artifacts/findings-after.json)"
+          echo "$verdict"
+          echo "verdict=$(echo "$verdict" | jq -r .verdict)" >> "$GITHUB_OUTPUT"
+          echo "reason=$(echo "$verdict" | jq -r .reason)" >> "$GITHUB_OUTPUT"
+      - name: Keep or automatically roll back the repair
+        if: steps.repair.outputs.changed == 'true'
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+          VERDICT: ${{ steps.reinspect.outputs.verdict }}
+          REASON: ${{ steps.reinspect.outputs.reason }}
+        run: |
+          set -euo pipefail
+          export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          if [ "$VERDICT" = keep ]; then
+            cp artifacts/findings-after.json artifacts/findings.json
+            echo "repair kept: $REASON"
+          else
+            node scripts/site-ai-self-repair.mjs rollback artifacts/repair.json "$SITE" "automatic rollback: ${REASON:-re-inspection failed}"
+            jq --arg r "${REASON:-re-inspection failed}" '.central = true | .body += "\n\n사이트AI 자율 수리를 적용했지만 재점검에서 개선되지 않아 자동으로 되돌렸습니다(" + $r + "). 중앙 AI 검토가 필요합니다."' artifacts/findings.json > artifacts/f.json && mv artifacts/f.json artifacts/findings.json
+          fi
       - name: File, update or close the site AI repair task
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,7 +207,8 @@ jobs:
           title="[사이트AI·$SITE] 관리자 화면 자가점검 수리작업 (${{ matrix.device }})"
           gh label create "$label" --repo "$GITHUB_REPOSITORY" --color 0E8A16 --description '사이트AI 자가점검이 등록한 수리작업' 2>/dev/null || true
           open="$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$label" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
-          if [ "${{ steps.findings.outputs.count }}" != "0" ]; then
+          count="$(jq '.findings|length' artifacts/findings.json)"
+          if [ "$count" != "0" ]; then
             jq -r '.body' artifacts/findings.json > artifacts/issue.md
             if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body-file artifacts/issue.md
             else open="$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label "$label" --body-file artifacts/issue.md | grep -o '[0-9]*$')"; fi
@@ -164,7 +222,8 @@ jobs:
           {
             echo '### EKODI Site AI Self Inspection'
             echo "- site: $SITE (${{ matrix.device }}, trigger: ${{ github.event_name }})"
-            echo "- findings: ${{ steps.findings.outputs.count }} (structure only; page text and screenshots are not recorded)"
+            echo "- findings: ${{ steps.findings.outputs.count }} → after self repair: $count (structure only; page text and screenshots are not recorded)"
+            echo "- self repair: changed=${{ steps.repair.outputs.changed || 'false' }} verdict=${{ steps.reinspect.outputs.verdict || '-' }}"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Discard local evidence
         if: always()

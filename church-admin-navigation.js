@@ -48,14 +48,33 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
 
 // The same menu builder is serialized into both generated client scripts.
 // Authorization is still enforced by each destination's own server-side gate.
-export function mountChurchAdminNavigation({root,tabsRoot,groups,activeKey,activeOwner,canView,base='/ekodichurch/admin',showUnavailable=false}){
+export function mountChurchAdminNavigation(options){
+  const {root,tabsRoot,groups,activeKey,activeOwner,canView,base='/ekodichurch/admin',showUnavailable=false}=options||{};
   if(!root||!tabsRoot)return;
+  // SITE-AI-LAYOUT-REPAIR-001: the site AI's site-local layout (hidden menus, labels, alignment).
+  // Self-contained because this function is serialized into the admin client scripts.
+  const cache=globalThis.__ekodiAdminLayout||(globalThis.__ekodiAdminLayout={});
+  const layout=options.layout||cache.value||null;
+  if(!options.layout&&!cache.requested&&typeof fetch==='function'){
+    cache.requested=true;
+    const subject=String(base).split('/').filter(Boolean)[0]||'';
+    fetch('/workspace-api/v1/site-chrome/admin-layout?subject_key='+encodeURIComponent(subject),{credentials:'omit',cache:'no-store'})
+      .then(r=>r.ok?r.json():null)
+      .then(data=>{
+        const value=data&&data.layout?data.layout:null;cache.value=value;
+        if(value&&((value.hidden||[]).length||Object.keys(value.labels||{}).length||value.align==='left'))mountChurchAdminNavigation({...options,layout:value});
+      }).catch(()=>{cache.value=null;});
+  }
+  const hiddenKeys=new Set(layout&&Array.isArray(layout.hidden)?layout.hidden:[]);
+  const labelOf=(key,fallback)=>(layout&&layout.labels&&typeof layout.labels[key]==='string'&&layout.labels[key])||fallback;
+  if(layout&&layout.align==='left')document.documentElement.dataset.ekodiAdminAlign='left';
   root.replaceChildren();
   tabsRoot.replaceChildren();
   // One stable, deterministic menu outline across all Church admin routes.
   // The site's current server-authorized capability still determines clickability:
   // an unavailable row is inert text, never a link into a forbidden route.
-  const visible = groups.map(group=>({...group,tabs:group.tabs.filter(canView)}))
+  // A hidden menu stays reachable while it is the page being viewed, so the site AI can never strand a user.
+  const visible = groups.map(group=>({...group,label:labelOf(group.id,group.label),tabs:group.tabs.filter(tab=>canView(tab)&&(!hiddenKeys.has(tab.key)||tab.key===activeKey)).map(tab=>({...tab,label:labelOf(tab.key,tab.label)}))}))
     .filter(group=>showUnavailable||group.tabs.length);
   const href = tab=>base+'/'+tab.key;
   const activeGroup=visible.find(group=>group.tabs.some(tab=>tab.key===activeKey&&tab.owner===activeOwner))||visible.find(group=>(group.aliases||[]).includes(activeKey));
@@ -121,6 +140,7 @@ html[data-ekodi-church-unified-admin="true"] main > *,html[data-ekodi-church-uni
 html[data-ekodi-church-unified-admin="true"] main #mainPanel{max-width:none!important;margin-left:0!important;margin-right:0!important;justify-content:start;text-align:left}
 /* 교회 관리자에서는 '업무/운영 지표' 줄이 세부 탭과 중복되므로 숨기고 업무 화면만 보인다. */
 html[data-ekodi-church-unified-admin="true"] .admin-view-tabs{display:none!important}
+html[data-ekodi-admin-align="left"] main > *,html[data-ekodi-admin-align="left"] main #mainPanel{margin-left:0!important;margin-right:auto!important;max-width:none!important}
 html[data-ekodi-church-unified-admin="true"] main .heading{margin-bottom:8px}
 html[data-ekodi-church-unified-admin="true"] .church-admin-detail-tabs{display:flex!important;flex-wrap:wrap;justify-content:flex-start!important;align-items:center;gap:6px;margin:0 0 8px!important;padding:0 0 8px;border-bottom:1px solid #e1e7ef;min-height:0;width:100%;box-sizing:border-box}
 html[data-ekodi-church-unified-admin="true"] .church-admin-detail-tabs[hidden]{display:none!important}

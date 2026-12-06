@@ -216,6 +216,8 @@ export const SITE_AI_ACTIVITY_EVENTS = Object.freeze({
   owner_requested: '최고관리자 결정 요청',
   site_paused: '사이트 AI 일시정지',
   site_resumed: '사이트 AI 재가동',
+  layout_repaired: '관리자 화면 자율 수리',
+  layout_rolled_back: '관리자 화면 수리 되돌림',
 });
 
 /** 추가 전용 기록. 기록 실패가 사이트 작업을 막지 않는다. */

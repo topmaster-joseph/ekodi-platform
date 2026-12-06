@@ -544,12 +544,15 @@ export async function runTask(rawTask, options={}){
             offsetRight=Math.round((m.right-parseFloat(cs.paddingRight||'0'))-p.right);
             centered=offsetLeft>48&&Math.abs(offsetLeft-offsetRight)<=24;
           }
-          const navLabels=[...document.querySelectorAll('[data-ekodi-admin-nav] a,[data-ekodi-admin-nav] span[data-admin-nav-group]')].map(el=>norm(el.textContent)).filter(Boolean);
+          const navEls=[...document.querySelectorAll('[data-ekodi-admin-nav] a,[data-ekodi-admin-nav] span[data-admin-nav-group]')];
+          const navLabels=navEls.map(el=>norm(el.textContent)).filter(Boolean);
+          const navSeen=new Set();const duplicateNavKeys=[];
+          for(const el of navEls){const label=norm(el.textContent);if(!label)continue;const key=(String(el.getAttribute('href')||'').match(/\/admin\/([a-z][a-z0-9-]*)/)||[])[1]||'';if(navSeen.has(label)){if(key)duplicateNavKeys.push(key);}else navSeen.add(label);}
           const dup=list=>{const c=new Map();for(const x of list)c.set(x,(c.get(x)||0)+1);return [...c].filter(([,n])=>n>1).map(([k])=>k.slice(0,24)).slice(0,10);};
           const controls=panel?[...panel.querySelectorAll('button,a.button')].filter(el=>!el.closest('table,tr,li,datalist')&&el.offsetParent!==null).map(el=>norm(el.textContent)).filter(t=>t&&t.length<=24):[];
           const frames=panel?panel.querySelectorAll('iframe').length:0;
           const panelTextLength=panel?norm(panel.innerText).length:0;
-          return {markers,offsetLeft,offsetRight,centered,duplicateNavLabels:dup(navLabels),duplicateControlLabels:dup(controls),iframes:frames,panelVisible:Boolean(panel&&panel.offsetParent!==null),panelTextLength,horizontalOverflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1,path:location.pathname};
+          return {markers,offsetLeft,offsetRight,centered,duplicateNavLabels:dup(navLabels),duplicateNavKeys:duplicateNavKeys.slice(0,10),duplicateControlLabels:dup(controls),iframes:frames,panelVisible:Boolean(panel&&panel.offsetParent!==null),panelTextLength,horizontalOverflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1,path:location.pathname};
         },markerSources);
         results.push({type:'layoutAudit',label:action.label,...audit}); continue;
       }
