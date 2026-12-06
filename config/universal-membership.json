@@ -87,5 +87,11 @@
     "tenantAndWorkspaceAuthorizationRemainSeparate": true,
     "siteAdminAuthorityPropagationForbidden": true,
     "platformAdminAuthorityPropagationForbidden": true
+  },
+  "affordableServicePolicy": {
+    "policyId": "UNIVERSAL-AFFORDABLE-SERVICES-001",
+    "source": "governance/constitution/constitution.json#universalAffordableServicePolicy",
+    "inherited": true,
+    "implementationTrackingIssue": 11290
   }
 }
