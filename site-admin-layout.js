@@ -15,10 +15,16 @@
 export const SITE_AI_LAYOUT_POLICY_ID = 'SITE-AI-LAYOUT-REPAIR-001';
 export const SITE_AI_SYSTEM_IDENTITY = 'browser-verifier@ekodi.kr';
 export const SITE_AI_SYSTEM_METADATA = 'authenticated-browser-verifier';
-export const LAYOUT_SITES = Object.freeze(['ekodichurch']);
+// Canonical subject keys (site-chrome canonicalSiteSubject maps the public 'ekodichurch' to 'ekodi-church').
+export const LAYOUT_SITES = Object.freeze(['ekodi-church', 'ekodichurch']);
 export const PROTECTED_MENU_KEYS = Object.freeze([
   'people', 'attendance', 'care', 'offerings', 'banking', 'accounting', 'receipts', 'access', 'members', 'services',
+  // core ministry screens are never hidden by the site AI either
+  'overview', 'worship', 'calendar',
 ]);
+// Only a marker that proves the screen's own site configuration is broken may quarantine a menu.
+// Permission walls, slow loads, empty panels and engine errors go to the central AI instead.
+export const QUARANTINE_MARKERS = Object.freeze(['managed_site_not_found']);
 const KEY_RE = /^[a-z][a-z0-9-]{1,30}$/;
 const MAX_HIDDEN = 12;
 const MAX_LABEL = 20;
@@ -127,10 +133,11 @@ export function planLayoutRepair(findings = []) {
   const keyOf = where => (String(where || '').match(/\/admin\/([a-z][a-z0-9-]*)/) || [])[1] || '';
   for (const f of findings) {
     const key = keyOf(f.where);
-    if (f.repairClass === 'sensitive_central' || PROTECTED_MENU_KEYS.includes(key)) { central.push(f); continue; }
+    // Left alignment is site-wide and harmless, so it is repaired locally even when found on a sensitive screen.
     if (f.kind === 'centered_layout') { if (!ops.some(o => o.op === 'align')) ops.push({ op: 'align', value: 'left' }); continue; }
+    if (f.repairClass === 'sensitive_central' || PROTECTED_MENU_KEYS.includes(key)) { central.push(f); continue; }
     if (f.kind === 'duplicate_menu' && f.key && !PROTECTED_MENU_KEYS.includes(f.key)) { ops.push({ op: 'hide', key: f.key, why: f.detail }); continue; }
-    if (f.kind === 'error_marker' && key && !PROTECTED_MENU_KEYS.includes(key)) { ops.push({ op: 'hide', key, why: f.detail }); central.push(f); continue; }
+    if (f.kind === 'error_marker' && key && !PROTECTED_MENU_KEYS.includes(key) && QUARANTINE_MARKERS.includes(f.marker)) { ops.push({ op: 'hide', key, why: f.detail }); central.push(f); continue; }
     central.push(f);
   }
   const seen = new Set();
