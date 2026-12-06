@@ -365,3 +365,33 @@ test('수입·지출 탭 순서·예산 총괄표·세부내역 구분/항목 �
   assert.match(ui, /data-filter-category/);
   assert.match(ui, /data-jump-category/);
 });
+
+test('managers upload a passbook photo (final balance proof) per account and year; members cannot read it', async () => {
+  const store = new Map();
+  const R2_BUCKET = { put:async (k, v, o) => { store.set(k, { v:new Uint8Array(v), type:o?.httpMetadata?.contentType }); }, get:async k => store.has(k) ? { body:store.get(k).v } : null, delete:async k => { store.delete(k); } };
+  const db = d1();
+  let role = 'manager';
+  const deps = { base:BASE, json, adminSession:async () => ({ response:json({}, 403) }), supabaseJson:async path => path.startsWith('/auth') ? { id:'u', email:`${role}@cgma.kr` } : [{ tenant:'cheonggye', tenant_id:'x', authorization_role:role === 'manager' ? 'admin' : 'member' }], workspaceSlugs:new Set(['cheonggye', 'cgma']), adminRoles:new Set(['admin', 'manager', 'owner']), fetch:async () => new Response('') };
+  const raw = (method, path, body, headers = {}) => handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting${path}?year=2026`, { method, headers:{ authorization:'Bearer a.b.c', ...headers }, body }), { DB:db, R2_BUCKET }, deps);
+  const jsonCall = async (method, path, body) => { const r = await raw(method, path, body ? JSON.stringify(body) : undefined, { 'content-type':'application/json' }); return { status:r.status, body:await r.json() }; };
+  await jsonCall('GET', '');
+  const created = await jsonCall('POST', '/accounts', { purpose:'수입금 계좌', bank:'신한', number:'111 222 333444', balance:'1493062' });
+  assert.equal(created.status, 201);
+  const id = created.body.id;
+  assert.equal((await raw('POST', `/accounts/${id}/proof`, 'x', { 'content-type':'text/plain' })).status, 400);
+  const up = await raw('POST', `/accounts/${id}/proof`, new Uint8Array([255, 216, 255, 1, 2, 3]), { 'content-type':'image/jpeg' });
+  assert.equal(up.status, 201);
+  const proofId = (await up.json()).id;
+  const view = (await jsonCall('GET', '')).body;
+  assert.equal(view.accounts.find(a => a.id === id).proof.id, proofId);
+  const image = await raw('GET', `/proofs/${proofId}`);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual([...new Uint8Array(await image.arrayBuffer())], [255, 216, 255, 1, 2, 3]);
+  role = 'member';
+  assert.equal((await raw('GET', `/proofs/${proofId}`)).status, 403);
+  role = 'manager';
+  assert.equal((await jsonCall('DELETE', `/proofs/${proofId}`)).status, 200);
+  assert.equal(store.size, 0);
+  assert.equal((await jsonCall('GET', '')).body.accounts.find(a => a.id === id).proof, null);
+});
