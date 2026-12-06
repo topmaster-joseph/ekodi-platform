@@ -35,7 +35,8 @@ test('delegated admins use task-first navigation without changing authority',asy
 
   assert.match(church,/label:'교인 · 돌봄'/);
   assert.match(church,/label:'예배 · 사역'/);
-  assert.match(church,/label:'기록 · AI'/);
+  assert.match(church,/label:'기록'/);
+  assert.doesNotMatch(church,/\['ai','AI 목회비서'\]/);
   assert.match(church,/label:'사이트 · 권한'/);
   const churchNav=await read('church-admin-navigation.js');
   assert.match(church,/mountChurchAdminNavigation/);
