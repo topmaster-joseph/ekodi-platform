@@ -6,7 +6,7 @@ import { workspaceAdminScript } from '../workspace-admin-page.js';
 test('상인회 수입·지출 메뉴는 재무 권한으로 열리고(최고관리자·운영자 포함), 상인회 메뉴만 보인다', async () => {
   const js = await workspaceAdminScript().text();
   assert.match(js, /members:POLICY\.capabilities\.access,accounting:POLICY\.capabilities\.finance,/);
-  assert.match(js, /const CGMA_NAV_ORDER=\['overview','accounting','member',/);
+  assert.match(js, /const CGMA_NAV_ORDER=\['overview','members','bylaws','accounting','member',/); // 2026-12-07: 관리자·권한, 상인회 정관 under 운영 홈
   assert.match(js, /\|\|cgmaNav&&window\.matchMedia\('\(max-width:700px\)'\)\.matches;/);
   for (const key of ['mail', 'channels', 'design', 'languages', 'chrome']) assert.doesNotMatch(js.match(/CGMA_NAV_ORDER=\[[^\]]*\]/)[0], new RegExp(`'${key}'`));
 });

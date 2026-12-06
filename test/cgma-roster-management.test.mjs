@@ -1,19 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { workspaceAdminScript } from '../workspace-admin-page.js';
+import { membershipYear } from '../cgma-member-admin.js';
+import { readFileSync } from 'node:fs';
 
-// Owner decision 2026-12-06: one '상인회 명단관리' menu = 기존 명단 + 가입신청 승인 + 신규 등록.
-test('CGMA roster management merges member list, applications and new registration', async () => {
+// Owner decisions 2026-12-06/07: one '상인회 명단관리' menu, no tabs (승인 대기 + 명단 together),
+// 관리자·권한 right under 운영 홈, and a '상인회 정관' menu.
+test('CGMA roster management is a single screen without tabs', async () => {
   const s = await workspaceAdminScript().text();
   assert.match(s, /member:\['상인회 명단관리'/);
-  assert.match(s, /\['member','상인회 명단관리'\]/);
-  assert.doesNotMatch(s, /\['applications','정회원 신청 승인'\]/);
-  assert.match(s, /CGMA_ROSTER_TABS=\[\['roster','기존 명단'\],\['applications','가입신청 승인'\],\['new','신규 등록'\]\]/);
-  // 가입신청 승인은 옛 내장 화면이 아니라 새 정회원 화면의 승인 대기 목록에서 처리한다.
-  assert.doesNotMatch(s, /cgmaEmbeddedAdmin\('applications'\)/);
-  assert.doesNotMatch(s, /applications:'memberReview'/);
-  assert.match(s, /tab==='applications'\)document\.getElementById\('cgmaMemberPending'\)/);
-  assert.match(s, /getElementById\('cgmaMemberForm'\)/);
-  assert.match(s, /section==='member'\)return cgmaRosterManagement\(\)/);
-  assert.match(s, /section==='applications'\)\{location\.replace\(`\$\{adminBase\}\/member\?tab=applications`\)/);
+  assert.doesNotMatch(s, /cgmaRosterTabs|CGMA_ROSTER_TABS/);
+  assert.match(s, /section==='member'\)return cgmaMemberAdmin\(\)/);
+  assert.match(s, /section==='applications'\)\{location\.replace\(`\$\{adminBase\}\/member`\)/);
+  assert.match(s, /CGMA_NAV_ORDER=\['overview','members','bylaws','accounting','member'/);
+  assert.match(s, /section==='bylaws'\)return cgmaBylaws\(\)/);
+  assert.match(s, /fetch\('\/cgma\/api\/resources\?id=bylaws'/);
+});
+
+test('가입연도: 전년 12월 ~ 당해 11월 가입은 당해 연도 회원', () => {
+  assert.equal(membershipYear('25.12.01'), '2026');
+  assert.equal(membershipYear('25.12.29'), '2026');
+  assert.equal(membershipYear('26.06.15'), '2026');
+  assert.equal(membershipYear('26.11.30'), '2026');
+  assert.equal(membershipYear('26.12.01'), '2027');
+  assert.equal(membershipYear('2026-03-05'), '2026');
+  assert.equal(membershipYear(''), '');
+});
+
+test('member table shows 가입연도 between 가입일 and 업종 and edits on row click', () => {
+  const src = readFileSync(new URL('../cgma-member-admin.js', import.meta.url), 'utf8');
+  assert.match(src, /data-sort="joinedAt">가입일<\/button><\/th><th><button type="button" data-sort="memberYear">가입연도<\/button><\/th><th><button type="button" data-sort="category">업종/);
+  assert.match(src, /tr\[data-row\]/);
+  assert.match(src, /return startEdit\(Number\(rowHit\.dataset\.row\)\)/);
 });

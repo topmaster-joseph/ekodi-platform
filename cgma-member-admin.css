@@ -48,3 +48,8 @@
 .cgma-member-loading .spinner{width:18px;height:18px;border:3px solid #cfe5dd;border-top-color:var(--m-teal);border-radius:50%;animation:cgma-m-spin .8s linear infinite}
 @keyframes cgma-m-spin{to{transform:rotate(360deg)}}
 @media(max-width:720px){.cgma-member-pending li{flex-wrap:wrap}.cgma-member-pending .meta{flex:1 1 100%}}
+
+/* 2026-12-07: 줄을 누르면 바로 수정, 가입연도 열 */
+.cgma-member-table tbody tr[data-row]{cursor:pointer}
+.cgma-member-table tbody tr[data-row]:hover td{background:#f3f8f5}
+.cgma-member-table td.year{white-space:nowrap;color:#174837;font-weight:700}
