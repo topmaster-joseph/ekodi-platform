@@ -1,3 +1,4 @@
+import { constitutionReleaseDecision, CONSTITUTION_APPROVAL_LABEL } from './lib/constitution-release-gate.mjs';
 import fs from 'node:fs';
 import { rateLimitDecision, isIntegrationScopeRefusal, staleWorkflowFiles, staleBaseRemedy, staleBaseAnnouncement, STALE_BASE_LABEL } from './lib/recovery-github-errors.mjs';
 import {findExactHumanGateApproval} from './release-human-gate-evidence.mjs';
@@ -399,12 +400,21 @@ const sourceChecks=await github(`/repos/${repo}/commits/${headSha}/check-runs?pe
 if(!sourceChecks.response.ok)await fail('cannot inspect authentic source CI checks');
 const authenticChecks=Array.isArray(sourceChecks.data?.check_runs)?sourceChecks.data.check_runs:[];
 const requiredChecks=['test','EKODI AI Orchestration Gate'];
-const checksReady=requiredChecks.every(context=>
+const baseChecksReady=requiredChecks.every(context=>
   statuses.get(context)==='success'&&authenticChecks.some(run=>
     run.name===context&&run.app?.slug==='github-actions'&&
     run.status==='completed'&&run.conclusion==='success'
   )
 );
+// CONSTITUTION-RELEASE-GATE-001: a protected constitution/policy change merges only
+// after the source PR's exact-SHA `constitution` check passed with owner approval.
+const constitutionGate=constitutionReleaseDecision({files:sourceFiles,protectedPaths:jsonFile('governance/constitution/constitution.json').changeControl?.protectedPaths,checkRuns:authenticChecks});
+out('constitution_gate',constitutionGate.state);
+const checksReady=baseChecksReady&&(!constitutionGate.required||constitutionGate.state==='approved');
+if(constitutionGate.required&&constitutionGate.state==='approved'){
+  const carried=await github(`/repos/${repo}/issues/${recoveryNumber}/labels`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({labels:[CONSTITUTION_APPROVAL_LABEL]})});
+  if(!carried.response.ok)await fail('cannot carry verified constitution approval to the recovery PR');
+}
 const mainRef=await github(`/repos/${repo}/git/ref/heads/main`);
 if(!mainRef.response.ok)await fail('cannot verify latest main before approved recovery merge');
 const mainSha=text(mainRef.data?.object?.sha,80);
@@ -412,7 +422,11 @@ const currentBase=await github(`/repos/${repo}/compare/${mainSha}...${headSha}`)
 if(!currentBase.response.ok)await fail('cannot inspect source relationship to protected main');
 const upToDate=Number(currentBase.data?.behind_by)===0;
 if(!checksReady||!upToDate){
-  const reason=!checksReady?'authentic_required_checks_not_green':'latest_main_not_in_source_ancestry';
+  const reason=!baseChecksReady?'authentic_required_checks_not_green':!checksReady?`constitution_${constitutionGate.state}`:'latest_main_not_in_source_ancestry';
+  if(constitutionGate.required&&constitutionGate.state!=='approved'){
+    await github(`/repos/${repo}/issues/${prNumber}/comments`,{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({body:`EKODI 헌법 변경 보호(CONSTITUTION-RELEASE-GATE-001): 이 PR은 보호된 헌법·정책 파일을 바꿉니다 (${constitutionGate.touched.slice(0,8).map(f=>'\`'+f+'\`').join(', ')}). 최고관리자가 이 PR에 \`${CONSTITUTION_APPROVAL_LABEL}\` 라벨을 붙여 \`constitution\` 검사가 통과한 뒤, 복구(recover-release-provenance)를 pr_number=${prNumber}로 다시 실행하면 #${recoveryNumber}이 병합됩니다. 현재 상태: \`${constitutionGate.state}\`.`})});
+  }
   out('merge_condition',reason);
   await github(`/repos/${repo}/issues/${recoveryNumber}/comments`,{
     method:'POST',headers:{'content-type':'application/json'},
