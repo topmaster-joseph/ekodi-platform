@@ -65,3 +65,15 @@ test('compatibility /stores redirects to guide while old protected admin and ind
   assert.ok(!manifest.includes('bbqcg-former-store-gateway'));
   assert.ok(!discovery.includes("path: '/stores'"));
 });
+
+test('joint flyer uses the existing embedded image, A4 print CSS and external print handler',async()=>{
+  const [html,js,router,build]=await Promise.all([read('cmpmyi/flyer/index.html'),read('cmpmyi/flyer/print.js'),read('platform-router-entry-worker.js'),read('scripts/build.mjs')]);
+  assert.ok(html.includes('@page{size:A4 portrait;margin:0}'));
+  assert.ok(html.includes('src="data:image/'));
+  assert.ok(html.includes('width:210mm;height:297mm'));
+  assert.ok(html.includes('/cmpmyi/flyer/print.js'));
+  assert.ok(!html.includes('onclick='));
+  assert.ok(js.includes('window.print()'));
+  assert.ok(router.includes('cmpmyi-joint-flyer'));
+  assert.ok(build.includes('cmpmyi/flyer'));
+});
