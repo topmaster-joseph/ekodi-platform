@@ -40,3 +40,16 @@ test('design schema release preserves receipt, blob and development-first verifi
   assert.match(workflow,/DESIGN_POSTFLIGHT/);
   assert.match(read('scripts/converge-orchestrated-pr-merge.mjs'),/20261207011000_print_design_library\.sql/);
 });
+
+
+test('Christmas artwork presets match the verified source fingerprints; orders remain explicit',()=>{
+  assert.match(html,/id="printDesignPreset"/);
+  assert.match(js,/e0028026d01337df93b1ee0fa46bc443dc8e6276497a899e654d686bd3eed195/);
+  assert.match(js,/e9f38e46a4419b193d5b3e903d6d621a3e4adb1bd3f89f392395f62b67aed96a/);
+  assert.match(js,/quantity:1,name:'ekodi_christmas_banner_qr_verified.png'/);
+  assert.match(js,/quantity:500,name:'ekodi_christmas_2026_500_verses_A4.pdf'/);
+  assert.match(js,/file.size!==preset.bytes\|\|hash!==preset.hash/);
+  assert.match(js,/quantity%500!==0/);
+  assert.match(js,/원본 저장·다운로드·SHA-256 일치 확인 완료/);
+  assert.doesNotMatch(js,/\/rest\/v1\/print_requests|\/payments\/charge/);
+});

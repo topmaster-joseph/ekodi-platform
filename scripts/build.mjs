@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadHomepageServices, loadHomepageStatusCounts, renderServiceCards } from './ecosystem-registry.mjs';
 import { finalizeSeonamMediRelease } from './finalize-seonammedi-release.mjs';
+import { composeCardStudio } from './compose-print-card-studio.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -86,7 +87,15 @@ await cp(`${root}business-card-studio`, `${output}ekodibiz/cards`, { recursive: 
 await cp(`${root}print-studio`, `${output}print`, { recursive: true });
 for (const product of ['cards','banners','flyers','posters','stickers','booklets']) {
   await mkdir(`${output}print/${product}/`, { recursive: true });
-  await cp(`${root}print-studio/index.html`, `${output}print/${product}/index.html`);
+  if (product === 'cards') {
+    const shell=await readFile(`${root}print-studio/index.html`,'utf8');
+    const legacy=await readFile(`${root}business-card-studio/index.html`,'utf8');
+    await writeFile(`${output}print/${product}/index.html`,composeCardStudio(shell,legacy));
+    await cp(`${root}business-card-studio/cards.css`,`${output}print/cards/cards.css`);
+    await cp(`${root}business-card-studio/cards.js`,`${output}print/cards/cards.js`);
+  } else {
+    await cp(`${root}print-studio/index.html`, `${output}print/${product}/index.html`);
+  }
 }
 // EKODI Proposal Studio: local-only static draft editor, no server persistence.
 await cp(`${root}proposal`, `${output}proposal`, { recursive: true });

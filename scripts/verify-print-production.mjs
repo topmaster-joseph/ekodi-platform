@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 export const PRINT_PATHS=Object.freeze(['/print/','/print/cards/','/print/banners/','/print/flyers/','/print/posters/','/print/stickers/','/print/booklets/']);
 const ORIGIN='https://ekodi.kr';
-const HTML_MARKERS=['id="products"','id="editor"','id="cardHandoff"','id="requestQuote"','/ekodibiz/cards/','/print/studio.js','/print/studio.css'];
+const HTML_MARKERS=['id="products"','id="editor"','id="cardHandoff"','/print/cards/','/print/studio.js','/print/studio.css'];
 function inspect(path,type,body,headers){
   if(PRINT_PATHS.includes(path)){
     assert.match(type,/text\/html/i,path+' content-type');
@@ -22,6 +22,9 @@ function inspect(path,type,body,headers){
     assert.ok(!csp.includes("script-src 'none'"),path+' blocks editor JavaScript');
     assert.match(String(headers.get('cache-control')||''),/no-store/,path+' draft cache policy');
     for(const marker of HTML_MARKERS) assert.ok(body.includes(marker),path+' missing '+marker);
+    if(path==='/print/cards/'){
+      for(const marker of ['data-integrated-card-studio','id="frontPreview"','id="backPreview"','id="request"','/print/cards/cards.js','/o2o-qr-vendor.js'])assert.ok(body.includes(marker),path+' missing '+marker);
+    }else assert.ok(body.includes('id="requestQuote"'),path+' missing quote action');
     assert.match(body,/<meta name="robots" content="noindex,nofollow"/,path+' privacy');
   }else if(path==='/print/studio.js'){
     assert.match(type,/javascript/i,path+' content-type');

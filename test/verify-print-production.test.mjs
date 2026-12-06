@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PRINT_PATHS,verifyPrintProduction} from '../scripts/verify-print-production.mjs';
 
 const routes=[...PRINT_PATHS,'/print/studio.js','/print/studio.css','/print/orders.js','/print/preflight.js'];
-const html='<!doctype html><meta name="robots" content="noindex,nofollow"><div id="products"></div><div id="editor"></div><div id="cardHandoff"></div><button id="requestQuote"></button><a href="/ekodibiz/cards/">명함</a><script src="/print/studio.js"></script><script defer src="/print/orders.js"></script><script defer src="/print/preflight.js"></script><link rel="stylesheet" href="/print/studio.css">';
+const html='<!doctype html><meta name="robots" content="noindex,nofollow"><div id="products"></div><div id="editor"></div><div id="cardHandoff"></div><button id="requestQuote"></button><a href="/print/cards/">명함</a><script src="/print/studio.js"></script><script defer src="/print/orders.js"></script><script defer src="/print/preflight.js"></script><link rel="stylesheet" href="/print/studio.css">';
 const js="const createObjectURL=()=>{};const id='requestQuote';function svgFor(){};window.EKODIPrintOrders.open({});";
 const orders="window.EKODIPrintOrders={};const print_requests=true;const print_quote_acceptances=true;const print_fulfillment_events=true;";
 const preflight="window.EKODIPrintPreflight={};const detectedType=true;const recommendedDpi=300;const MAX_BYTES=20971520;";
@@ -13,7 +13,8 @@ function fixture(path,{legacy=false,brokenCsp='',brokenAsset=false}={}){
   if(path==='/__ekodi/version')return new Response(JSON.stringify({ok:true,service:'shared-site',versionId:'test-version'}),{status:200,headers:{'content-type':'application/json'}});
   const document=legacy?html.replace('<script defer src="/print/orders.js"></script>','').replace('<script defer src="/print/preflight.js"></script>',''):html;
   if(brokenAsset&&path==='/print/orders.js')return new Response('Missing',{status:404});
-  const content=path==='/print/studio.js'?js:path==='/print/studio.css'?css:path==='/print/orders.js'?orders:path==='/print/preflight.js'?preflight:document;
+  const cardDocument=document+'<section data-integrated-card-studio><div id="frontPreview"></div><div id="backPreview"></div><button id="request"></button><script src="/print/cards/cards.js"></script><script src="/o2o-qr-vendor.js"></script></section>';
+  const content=path==='/print/studio.js'?js:path==='/print/studio.css'?css:path==='/print/orders.js'?orders:path==='/print/preflight.js'?preflight:path==='/print/cards/'?cardDocument:document;
   const type=path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html';
   return new Response(content,{status:200,headers:{'content-type':type,...(type==='text/html'?{'content-security-policy':brokenCsp||goodCsp,'cache-control':'no-store'}:{})}});
 }
