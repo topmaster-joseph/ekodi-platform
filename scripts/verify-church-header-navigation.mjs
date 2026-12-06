@@ -15,7 +15,16 @@ const MODERN=[
   ['/ekodichurch/my/','마이페이지']
 ]; 
 // Preserve dormant central import V2 proof while requiring QTIN for the current independent Church Pages release.
-const QTIN=MODERN.map(([href,label],i)=>i===5?['/qtin/church','큐티인 신청']:[href,label]);
+// Owner decision 2026-12-06: the released QTIN menu leads with 공지사항
+// (공지사항, 매일묵상, 예배·방송, 주요일정, 함께하기, 큐티인 신청).
+const QTIN=[
+  ['/ekodichurch/notices/','공지사항'],
+  ['/ekodichurch/devotion/','매일묵상'],
+  ['/ekodichurch/#worship','예배·방송'],
+  ['/ekodichurch/schedule/','주요일정'],
+  ['/ekodichurch/#together','함께하기'],
+  ['/qtin/church','큐티인 신청']
+];
 const matchesItems=(items,contract)=>items.length===contract.length&&contract.every(([href,label],index)=>items[index][0]===href&&items[index][1]===label);
 const requiredNested=[
   "['예배안내','#worship']",
