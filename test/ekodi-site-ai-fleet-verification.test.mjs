@@ -53,3 +53,9 @@ test('global kill switch and DB failure are reported honestly', async () => {
   assert.equal(broken.entries[0].siteAiVerification.status, 'check_failed');
   assert.match(siteAiStatusLine({ status:'check_failed' }), /확인필요/);
 });
+
+test('super administrator identity check fails closed without a token', async () => {
+  const { isPlatformAdminIdentity } = await import('../site-chrome-runtime.js');
+  assert.equal(await isPlatformAdminIdentity({ email:'x@ekodi.kr' }), false);
+  assert.equal(await isPlatformAdminIdentity(null), false);
+});

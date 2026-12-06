@@ -176,6 +176,9 @@ async function isPlatformAdmin(who){
   if(!response?.ok)return false;const data=await response.json().catch(()=>null);return data?.platformAdmin===true;
 }
 async function canManage(env,who,tenant){return await canManageViaD1(env,who,tenant)||await canManageViaContexts(who,tenant)||await canManageStoreViaSupabase(who,tenant)}
+// 최고관리자(플랫폼 관리자) 여부. 사이트 AI처럼 '최고관리자는 모든 사이트에서 모든 권한'(2026-11-29 원칙)을
+// 따르는 기능이 명시적으로 쓰도록 공개한다. 판정은 Supabase access-api가 한다(fail-closed).
+export async function isPlatformAdminIdentity(who){if(!who?.token)return false;try{return await isPlatformAdmin(who)}catch{return false}}
 // 디자인 프로필 등 다른 사이트 설정 API가 같은 판정을 쓰도록 공개합니다(who: {email, token}).
 export async function canManageSiteSubject(env,who,subjectKey){
   const tenant=await tenantForSubject(env,subjectKey);
