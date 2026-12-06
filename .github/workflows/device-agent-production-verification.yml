@@ -35,7 +35,7 @@ on:
     workflows: [Deploy Control API]
     types: [completed]
   schedule:
-    - cron: '17 * * * *'
+    - cron: '20 * * * *'
   pull_request:
     paths:
       - 'tools/ekodi-device-agent/windows/**'
