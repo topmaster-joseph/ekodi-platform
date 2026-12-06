@@ -65,3 +65,17 @@ test('shell loads presence only on ekodi.kr for signed-in members, never on My E
   assert.match(read('scripts/build.mjs'),/'points-presence\.js'/);
   assert.doesNotMatch(read('points-presence.js'),/service_role|sb_secret_|renzehysxirjilvdxacv/);
 });
+
+test('tenant space pages earn on the manifest site that owns the path (church, not space)',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const src=readFileSync(new URL('../shell/shell.js',import.meta.url),'utf8');
+  const fnSrc=src.slice(src.indexOf('function pointsSiteIdFor('),src.indexOf('function startPointsPresence('));
+  const pointsSiteIdFor=new Function(fnSrc+';return pointsSiteIdFor;')();
+  const services=[{id:'hub',url:'https://ekodi.kr/'},{id:'church',url:'https://ekodi.kr/ekodichurch'},{id:'mission',url:'https://ekodi.kr/ekodimission/'}];
+  assert.equal(pointsSiteIdFor({id:'space'},services,'/ekodichurch/board/notice'),'church');
+  assert.equal(pointsSiteIdFor({id:'space'},services,'/ekodimission'),'mission');
+  assert.equal(pointsSiteIdFor({id:'bible'},services,'/bible/john'),'bible');
+  assert.equal(pointsSiteIdFor({id:'hub'},services,'/'),'hub');
+  assert.match(src,/m\.startPresence\(\{siteId\}\)/);
+  assert.doesNotMatch(src,/^export /m);
+});
