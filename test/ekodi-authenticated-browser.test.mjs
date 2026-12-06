@@ -52,7 +52,13 @@ test('authenticated workflow: main only, masked one-time login, least-privilege 
   assert.match(wf,/::add-mask::\$service/);
   assert.match(wf,/browser-verifier@ekodi\.kr/);
   assert.match(wf,/is_system,grade\) select '에코디 점검계정','\$VERIFIER_EMAIL',true,'associate'/);
-  assert.match(wf,/options: \['\/mnubiz\/members', '\/my'\]/);
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member'\]/);
+  // EKODI-AUTH-BROWSER-ADMIN-001 (owner approval 2026-12-07, 'A방식'): admin role exists only for the job.
+  assert.match(wf,/name: Grant job-scoped site-admin role \(admin surfaces only\)\n        if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\)/);
+  assert.match(wf,/source='ekodi-auth-browser-ephemeral'/);
+  assert.match(wf,/name: Revoke job-scoped site-admin role\n        if: always\(\)/);
+  assert.ok(wf.indexOf('Revoke job-scoped site-admin role')>wf.indexOf('Run EKODI authenticated browser'),'revoke runs after the browser');
+  assert.doesNotMatch(wf,/allowMutation:true/);
   // 통합 로그인 실증(/my): 같은 에코디 ID가 다시 로그인하지 않고 다른 사이트에서도 인식된다. 쓰기는 하지 않는다.
   assert.match(wf,/"path":"\/mnubiz\/members"\},\{"type":"waitFor","selector":"#mb-profile"/);
   assert.doesNotMatch(wf,/"type":"(click|fill|press)"/);
