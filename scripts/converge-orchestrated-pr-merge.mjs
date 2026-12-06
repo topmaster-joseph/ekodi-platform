@@ -1,5 +1,6 @@
 import { CONVERGE_MAX_RUNS_PER_HEAD, CONVERGE_RUN_BUDGET_MS, mayHandOff, pendingPollDelayMs, requiredChecksToHeal, workflowsToRedispatch } from './lib/converge-stuck-check.mjs';
 import { isGetRequest, mintReadToken } from './lib/github-app-token.mjs';
+import { TURN_MAX_HOLDER_CHECKS, TURN_WAKE_COUNT, holdsTurn, olderThan, orchestratorQueue, requiredState } from './lib/converge-merge-turn.mjs';
 import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
@@ -179,6 +180,29 @@ async function convergeRunsForHead(){
   const {r,data}=await api('/actions/workflows/converge-orchestrated-pr-merge.yml/runs?branch='+encodeURIComponent(branch)+'&per_page=50');
   if(!r.ok)return CONVERGE_MAX_RUNS_PER_HEAD;
   return (Array.isArray(data.workflow_runs)?data.workflow_runs:[]).filter(run=>run?.head_sha===headSha).length;
+}
+// CONVERGE-MERGE-TURN-001: who holds the update+merge turn ahead of this PR, if anyone.
+async function mergeTurnHolder(self){
+  const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=asc');
+  if(!r.ok||!Array.isArray(data))return null; // unknown queue: never block a release on it
+  const older=olderThan(orchestratorQueue(data,self.number),self).slice(0,TURN_MAX_HOLDER_CHECKS);
+  for(const other of older){
+    const st=await api('/commits/'+other.head.sha+'/status');
+    if(!st.r.ok)continue;
+    const state=requiredState(required,new Map((st.data.statuses||[]).map(s=>[s.context,s])));
+    if(holdsTurn({state,updatedAt:other.updated_at,nowMs:Date.now()}))return {pr:other.number,state};
+  }
+  return null;
+}
+async function wakeNextInLine(){
+  try{
+    const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=asc');
+    if(!r.ok||!Array.isArray(data))return;
+    for(const next of orchestratorQueue(data,pr?.number).slice(0,TURN_WAKE_COUNT)){
+      const d=await api('/actions/workflows/converge-orchestrated-pr-merge.yml/dispatches',{method:'POST',body:JSON.stringify({ref:next.head.ref})});
+      console.log(JSON.stringify({ok:true,action:'merge-turn-wake',pr:next.number,status:d.r.status}));
+    }
+  }catch(error){console.log(JSON.stringify({ok:true,action:'merge-turn-wake-skipped',reason:String(error?.message||error).slice(0,200)}))}
 }
 async function handOffConvergence(reason){
   const runs=await convergeRunsForHead();
@@ -1370,6 +1394,12 @@ for(let cycle=0;cycle<180;cycle++){
   if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
   if(constitutionProtectedFiles.length&&!(Array.isArray(p?.labels)?p.labels:[]).some(label=>label?.name===CONSTITUTION_APPROVAL_LABEL))fail('constitution owner approval required: protected files '+constitutionProtectedFiles.slice(0,8).join(', ')+' changed; the source PR needs the '+CONSTITUTION_APPROVAL_LABEL+' label and a passing constitution check before recovery carries it here');
 
+  // CONVERGE-MERGE-TURN-001: a behind PR waits (without re-running CI) while an older
+  // orchestrator PR holds the turn; that PR's merge wakes this one. Watchdog remains the net.
+  if(p?.mergeable_state==='behind'){
+    const holder=await mergeTurnHolder(p);
+    if(holder){console.log(JSON.stringify({ok:true,action:'merge-turn-wait',pr:pr.number,holder:holder.pr,holderState:holder.state,branch}));process.exit(0)}
+  }
   // First converge the real PR head with the current protected base. This avoids
   // chasing GitHub's ephemeral test-merge SHA while main is actively changing.
   const update=await api('/pulls/'+pr.number+'/update-branch',{method:'PUT',body:JSON.stringify({expected_head_sha:headSha})});
@@ -1406,6 +1436,7 @@ for(let cycle=0;cycle<180;cycle++){
   if(merged.r.ok&&merged.data?.merged===true){
     await dispatchPostMergeDeploys();
     console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:merged.data.sha,taskId,branch,authority:'ekodi-orchestrator'}));
+    await wakeNextInLine();
     process.exit(0);
   }
   // MERGE-5XX-RECONCILE-20261203: GitHub can answer 5xx after the merge actually landed
@@ -1418,6 +1449,7 @@ for(let cycle=0;cycle<180;cycle++){
       console.log(JSON.stringify({ok:true,action:'merge-5xx-but-merged',status:merged.r.status,pr:pr.number,mergeSha:after.merge_commit_sha}));
       await dispatchPostMergeDeploys();
       console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:after.merge_commit_sha,taskId,branch,authority:'ekodi-orchestrator'}));
+      await wakeNextInLine();
       process.exit(0);
     }
     await sleep(2000);continue;
