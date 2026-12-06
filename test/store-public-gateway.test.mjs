@@ -5,9 +5,9 @@ import { storeGatewayPage, STORE_GUIDE_PATH, STORE_GUIDE_ENTRIES } from '../stor
 import { RESERVED_WORKSPACE_SLUGS, isWorkspaceSlug } from '../workspace-route-policy.js';
 const read=path=>readFile(new URL(`../${path}`,import.meta.url),'utf8');
 
-test('public guide describes three independent sites, BBQ first, and never mixes admin or order state',async()=>{
+test('public guide describes two independent sites, BBQ first, and never mixes admin or order state',async()=>{
   assert.equal(STORE_GUIDE_PATH,'/cmpmyi');
-  assert.deepEqual(STORE_GUIDE_ENTRIES.map(s=>s.path),['/bbqcg','/pizzamaru','/yogurt']);
+  assert.deepEqual(STORE_GUIDE_ENTRIES.map(s=>s.path),['/bbqcg','/pizzamaru']);
   const response=storeGatewayPage(new Request('https://ekodi.kr/cmpmyi?utm_source=bookmark'));
   const body=await response.text();
   assert.equal(response.status,200);
@@ -16,11 +16,12 @@ test('public guide describes three independent sites, BBQ first, and never mixes
   assert.equal(response.headers.get('cache-control'),'no-store');
   assert.equal(response.headers.get('x-content-type-options'),'nosniff');
   assert.match(response.headers.get('content-security-policy'),/default-src 'none'/);
-  assert.match(body,/data-store-guide="three-independent-stores"/);
+  assert.match(body,/data-store-guide="two-independent-stores"/);
   assert.match(body,/rel="canonical" href="https:\/\/ekodi.kr\/cmpmyi"/);
   assert.match(body,/BBQ 무안청계점/);
   assert.match(body,/피자마루 목포대점/);
-  assert.match(body,/요거트퍼플 목포대점/);
+  assert.doesNotMatch(body,/요거트퍼플|YOGURT PURPLE|href="\/yogurt"/i);
+  assert.ok(body.includes('href="/cmpmyi/flyer/"'));
   for(const route of ['/bbqcg','/pizzamaru','/yogurt']){
     assert.match(body,new RegExp('href="'+route+'"'),route);
   }
