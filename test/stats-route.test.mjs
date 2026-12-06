@@ -95,3 +95,26 @@ test('analyze API: JSON only, deterministic result, errors are explicit',async()
   const cmp=await (await routeStats(req('/stats/api/compare?indicators=gdp,population'))).json();
   assert.equal(cmp.comparable,false);assert.equal(cmp.reason,'different_indicator_definition');
 });
+
+test('breaker open after isolate restart: last-good copy from Cache API is served, not upstream_circuit_open',async()=>{
+  const store=new Map();const prev=globalThis.caches;
+  globalThis.caches={default:{match:async k=>store.has(k)?new Response(store.get(k)):undefined,put:async(k,r)=>{store.set(typeof k==='string'?k:k.url,await r.text())}}};
+  try{
+    resetStatsStateForTest();const calls=[];const q='/stats/api/series?indicator=aged65&countries=KOR&start=2022&end=2023';
+    assert.equal((await routeStats(req(q),{},null,{fetchImpl:okFetch(calls)})).status,200);
+    await new Promise(r=>setTimeout(r,10));
+    for(const k of [...store.keys()])if(!k.includes('lastgood=1'))store.delete(k); // short-TTL copy expired
+    resetStatsStateForTest(); // new isolate: in-memory copy gone
+    const failing=async()=>({ok:false,status:503});
+    for(let i=0;i<UPSTREAM_POLICY.breakerThreshold;i++)await routeStats(req(q),{},null,{fetchImpl:failing});
+    assert.equal(routeModule.statsHealth().worldBank.breakerOpen,true);
+    const res=await routeStats(req(q),{},null,{fetchImpl:failing});
+    assert.equal(res.status,200);const j=await res.json();
+    assert.equal(j.ok,true);assert.equal(j.series.stale,true);assert.equal(j.series.staleReason,'upstream_circuit_open');
+    assert.ok(UPSTREAM_POLICY.breakerOpenMs<=30000);
+  }finally{globalThis.caches=prev;resetStatsStateForTest()}
+});
+
+test('stats client retries transient upstream errors and offers a retry button',()=>{
+  assert.match(STATS_JS,/attempt<3/);assert.match(STATS_JS,/stRetry/);
+});
