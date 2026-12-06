@@ -16,7 +16,7 @@ const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status
 const UA='EKODI-Trend/1.0 (+https://ekodi.kr/trend; joseph@ekodi.kr)';
 
 // ---------- provider runtime: cache, stale copy, circuit breaker, window budget, free-quota lock ----------
-const BREAKER={threshold:3,openMs:120000,timeoutMs:10000};
+const BREAKER={threshold:3,openMs:30000,timeoutMs:10000,lastGoodTtlSec:30*86400};
 const fresh=()=>({windowStart:0,used:0,day:'',dayUsed:0,failures:0,openUntil:0,lockedUntil:0,lockReason:null,lastSuccessAt:null,lastFailureAt:null,lastError:null,lastGood:new Map()});
 const state=Object.fromEntries(Object.keys(PROVIDERS).map(k=>[k,fresh()]));
 export function resetTrendStateForTest(){for(const k of Object.keys(state))state[k]=fresh()}
@@ -35,7 +35,9 @@ function take(p,s,t){
 export async function providerFetch(providerId,url,normalize,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now(),notFoundValue}={}){
   const p=PROVIDERS[providerId],s=state[providerId],key='https://ekodi.kr/__trend_cache/'+providerId+'?u='+encodeURIComponent(url);
   const cached=await cacheGet(key);if(cached)return {data:cached,cache:'hit'};
-  const t=now(),stale=s.lastGood.get(url);
+  // Last-good copy survives isolate restarts (Cache API, 30 days): an upstream outage shows the last observed values, never a bare error.
+  const lastGoodKey=key+'&lastgood=1';
+  const t=now(),stale=s.lastGood.get(url)??await cacheGet(lastGoodKey);
   if(t<s.openUntil){if(stale)return {data:stale,cache:'stale',reason:'upstream_circuit_open'};return {data:null,error:'upstream_circuit_open'}}
   const blocked=take(p,s,t);if(blocked){if(stale)return {data:stale,cache:'stale',reason:blocked};return {data:null,error:blocked}}
   try{
@@ -46,7 +48,7 @@ export async function providerFetch(providerId,url,normalize,{fetchImpl=globalTh
     if(!res.ok)throw new Error('upstream_http_'+res.status);
     const data=normalize(await res.json());
     s.failures=0;s.lastSuccessAt=new Date(t).toISOString();s.lastGood.set(url,data);if(s.lastGood.size>300)s.lastGood.delete(s.lastGood.keys().next().value);
-    cachePut(key,data,p.ttl,ctx);return {data,cache:'miss'};
+    cachePut(key,data,p.ttl,ctx);cachePut(lastGoodKey,data,BREAKER.lastGoodTtlSec,ctx);return {data,cache:'miss'};
   }catch(error){
     s.failures++;s.lastFailureAt=new Date(t).toISOString();s.lastError=String(error?.message||error).slice(0,120);
     if(s.failures>=BREAKER.threshold)s.openUntil=t+BREAKER.openMs;
@@ -187,7 +189,7 @@ export const TREND_CSS=`:root{--tr-ink:#0d1626;--tr-sub:#5b6678;--tr-line:#e4e8e
 .tr-btn{border:0;border-radius:10px;background:var(--tr-ink);color:#fff;font:inherit;font-weight:700;padding:8px 13px;cursor:pointer}.tr-btn.alt{background:#eef2f8;color:var(--tr-ink)}
 .tr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-head h2{margin:0;font-size:1.3rem}.tr-key.c0{color:#0e7c6b}.tr-key.c1{color:#c9a24a}.tr-key.c2{color:#1f5eff}
 .tr-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-.tr-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.tr-muted{color:var(--tr-sub);font-size:.88rem}.tr-foot{color:var(--tr-sub);font-size:.8rem;margin:14px 2px}
+.tr-retry{margin-top:8px;padding:8px 14px;border:1px solid #d6dbe4;border-radius:10px;background:#fff;font:inherit;cursor:pointer}.tr-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.tr-muted{color:var(--tr-sub);font-size:.88rem}.tr-foot{color:var(--tr-sub);font-size:.8rem;margin:14px 2px}
 @media (max-width:720px){.tr-grid{grid-template-columns:1fr}.tr-hero{padding:22px 16px;border-radius:16px}.tr-art{width:220px;height:220px;right:-60px}.tr-panel,.tr-detail{padding:14px}}
 @media print{.tr-hero,.tr-tabs,.tr-panel,.tr-row{display:none!important}.tr-detail{border:0}}`;
 
@@ -198,7 +200,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch{re
 const L=(ko,en)=>lang==='en'?en:ko;const tName=t=>lang==='en'?t.en:t.ko;
 const lcName=id=>{const l=C.lifecycle.find(x=>x.id===id);return l?L(l.ko,l.en):id};
 function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-ko]').forEach(n=>{n.textContent=n.dataset[lang]});$('trLang').textContent=lang==='ko'?'EN':'한';$('trQuery').placeholder=L('예: 휴머노이드, 탄소 중립, 1인 가구','e.g. humanoid robot, carbon neutrality')}
-async function api(p){const r=await fetch(p,{headers:{accept:'application/json'}});const j=await r.json().catch(()=>({ok:false,error:'http_'+r.status}));if(!j.ok)throw new Error(j.error||'error');return j}
+async function api(p){const r=await fetch(p,{headers:{accept:'application/json'}});const j=await r.json().catch(()=>({ok:false,error:'http_'+r.status}));if(!j.ok)throw Object.assign(new Error(j.error||'error'),{status:r.status});return j}
 async function signal(id){const k=id+'|'+scope;if(S.has(k))return S.get(k);const p=api('/trend/api/signal?'+new URLSearchParams({topic:id,scope:scope==='korea'?'korea':'world'})).then(j=>j.signal).catch(e=>({error:e.message}));S.set(k,p);return p}
 const vel=s=>s&&s.interpretation?(s.interpretation.dimensions.find(d=>d.id==='velocity')||{}).basis:null;
 function row(t,s,i,mode){const it=s&&s.interpretation;const v=vel(s);const ch=v&&v.change28dVsPrev28d!=null?Math.round(v.change28dVsPrev28d*100):null;
@@ -268,7 +270,7 @@ function showDetail(s,ref){const D=$('trDetail');current={s,ref};D.hidden=false;
  D.scrollIntoView({behavior:'smooth',block:'start'})}
 async function load(ref,deep){const D=$('trDetail');D.hidden=false;D.innerHTML='<p class="tr-muted">'+L('원출처에서 불러와 분석하는 중…','Fetching and analysing…')+'</p>';
  const p=new URLSearchParams(ref.topic?{topic:ref.topic}:{q:ref.q});p.set('scope',scope==='korea'?'korea':'world');if(deep)p.set('deep','1');
- try{const j=await api('/trend/api/signal?'+p);showDetail(j.signal,ref)}catch(e){D.innerHTML='<p class="tr-alert">'+(e.message==='no_observed_data'?L('관측 데이터를 찾지 못했습니다. 다른 표현으로 검색해 보세요.','No observed data found. Try another phrase.'):L('원출처 응답을 받지 못했습니다. 잠시 후 다시 시도하세요.','The source did not respond. Please retry.'))+' ('+esc(e.message)+')</p>'}}
+ for(let attempt=0;attempt<3;attempt++){try{const j=await api('/trend/api/signal?'+p);showDetail(j.signal,ref);return}catch(e){if((!e.status||e.status>=500||e.status===429)&&attempt<2){D.innerHTML='<p class="tr-muted">'+L('원출처 응답이 늦어 자동으로 다시 시도하는 중…','The source is slow — retrying automatically…')+'</p>';await new Promise(f=>setTimeout(f,attempt?12000:4000));continue}D.innerHTML='<p class="tr-alert">'+(e.message==='no_observed_data'?L('관측 데이터를 찾지 못했습니다. 다른 표현으로 검색해 보세요.','No observed data found. Try another phrase.'):L('원출처 응답을 받지 못했습니다. 잠시 후 다시 시도하세요.','The source did not respond. Please retry.'))+' ('+esc(e.message)+')</p> <button type="button" class="tr-retry" id="trRetry">'+L('다시 시도','Retry')+'</button>';const b=$('trRetry');if(b)b.onclick=()=>load(ref,deep);return}}}
 function openTopic(id){try{history.replaceState(null,'','#topic='+id)}catch{}load({topic:id},false)}
 function openQuery(q){try{history.replaceState(null,'','#q='+encodeURIComponent(q))}catch{}load({q},false)}
 async function init(){
