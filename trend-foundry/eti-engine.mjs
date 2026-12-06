@@ -2,7 +2,7 @@
 // Inputs are observed daily series only. The engine never invents a score: when the data
 // is not enough it returns eti:null with status 'insufficient_data'. Reliability and
 // uncertainty are separate indicators, never folded into ETI.
-export const ETI_VERSION='eti-0.1.0';
+export const ETI_VERSION='eti-0.2.0';
 export const DEFAULT_WEIGHTS=Object.freeze({interest:0.20,velocity:0.20,acceleration:0.10,persistence:0.15,spread:0.10,industrial:0.125,social:0.125});
 export const DIMENSIONS=Object.freeze([
   ['interest','관심도','Interest'],['velocity','변화 속도','Velocity'],['acceleration','변화 가속도','Acceleration'],['persistence','지속성','Persistence'],
@@ -101,35 +101,42 @@ export function classifyLifecycle(s,{longTrend=null}={}){
 }
 
 /**
- * computeEti({attention:{ko:[...],en:[...]}, news:[...]|null, research:{year:count}|null}, {weights, now})
+ * computeEti({attention:{ko,en}, search:{naver}, news, research, preprints, repos}, {weights, now})
+ * research/preprints/repos are {year:count} maps (OpenAlex, arXiv, GitHub).
  * Every dimension carries its observed basis so users can see why the index moved.
  */
 export function computeEti(input={},{weights=DEFAULT_WEIGHTS,now=new Date()}={}){
   const year=new Date(now).getUTCFullYear();
   const att=sumSeries([input.attention?.ko,input.attention?.en]);
   const attRates=att?changeRates(att):null;
+  // Relative search interest (Naver DataLab, max=100) joins velocity/acceleration/persistence
+  // only; it has no absolute level, so interest stays on Wikipedia views.
+  const naver=input.search?.naver?.length>=84?input.search.naver:null,naverRates=naver?changeRates(naver):null;
+  const avg=a=>{const v=a.filter(x=>x!=null&&Number.isFinite(x));return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
   const newsRates=input.news?changeRates(input.news):null;
-  const available={wikiKo:!!input.attention?.ko?.length,wikiEn:!!input.attention?.en?.length,news:!!input.news?.length,research:!!input.research};
+  const research=[['openalex',input.research,'연구 논문(OpenAlex)'],['arxiv',input.preprints,'프리프린트(arXiv)'],['github',input.repos,'공개 저장소(GitHub)']].filter(([,y])=>y);
+  const available={wikiKo:!!input.attention?.ko?.length,wikiEn:!!input.attention?.en?.length,naver:!!naver,news:!!input.news?.length,research:research.length>0};
   const perSource=[];
   for(const [id,s] of [['wikiKo',input.attention?.ko],['wikiEn',input.attention?.en]]){const r=s?.length?changeRates(s):null;if(r)perSource.push({id,velocity:r.velocity})}
+  if(naverRates)perSource.push({id:'naver',velocity:naverRates.velocity});
   if(newsRates)perSource.push({id:'news',velocity:newsRates.velocity});
-  const researchGrowth=input.research&&input.research[year-2]>=30?input.research[year-1]/input.research[year-2]-1:null;
-  if(researchGrowth!=null)perSource.push({id:'research',velocity:researchGrowth});
+  const researchScores=[];
+  for(const [id,y,label] of research){const sc=industrialScore(y,year);if(sc!=null){researchScores.push({id,label,score:sc,from:y[year-2],to:y[year-1]});perSource.push({id,velocity:y[year-1]/y[year-2]-1})}}
 
   const dims={
     interest:{score:attRates?r1(interestScore(attRates.recentMean)):null,basis:attRates?{dailyMeanViews28d:r1(attRates.recentMean)}:null},
-    velocity:{score:attRates?r1(tanhScore(attRates.velocity)):null,basis:attRates?{change28dVsPrev28d:r4(attRates.velocity)}:null},
-    acceleration:{score:attRates?r1(tanhScore(attRates.acceleration)):null,basis:attRates?{velocityChange:r4(attRates.acceleration)}:null},
-    persistence:{score:att?r1(persistenceScore(att)):null,basis:att?{weeksObserved:weekly(att).length}:null},
+    velocity:{score:r1(avg([attRates?tanhScore(attRates.velocity):null,naverRates?tanhScore(naverRates.velocity):null])),basis:attRates||naverRates?{change28dVsPrev28d:attRates?r4(attRates.velocity):null,naverChange28d:naverRates?r4(naverRates.velocity):null}:null},
+    acceleration:{score:r1(avg([attRates?tanhScore(attRates.acceleration):null,naverRates?tanhScore(naverRates.acceleration):null])),basis:attRates||naverRates?{velocityChange:attRates?r4(attRates.acceleration):null,naverVelocityChange:naverRates?r4(naverRates.acceleration):null}:null},
+    persistence:{score:r1(avg([att?persistenceScore(att):null,naver?persistenceScore(naver):null])),basis:att?{weeksObserved:weekly(att).length}:null},
     spread:{score:perSource.length>=2?r1(100*perSource.filter(p=>p.velocity>0.05).length/perSource.length):null,basis:{risingSources:perSource.filter(p=>p.velocity>0.05).map(p=>p.id),sources:perSource.map(p=>p.id)}},
-    industrial:{score:r1(industrialScore(input.research,year)),basis:input.research?{works:{[year-2]:input.research[year-2]??null,[year-1]:input.research[year-1]??null}}:null},
+    industrial:{score:r1(avg(researchScores.map(x=>x.score))),basis:researchScores.length?{years:[year-2,year-1],sources:researchScores.map(x=>({id:x.id,label:x.label,from:x.from,to:x.to,score:r1(x.score)}))}:null},
     social:{score:newsRates?r1(tanhScore(newsRates.velocity)):null,basis:newsRates?{newsShareChange28d:r4(newsRates.velocity)}:null}
   };
   let wsum=0,acc=0;for(const d of DIMENSIONS){const sc=dims[d.id].score;if(sc!=null){wsum+=weights[d.id];acc+=weights[d.id]*sc}}
-  const enough=wsum>=MIN_AVAILABLE_WEIGHT&&dims.interest.score!=null&&dims.velocity.score!=null;
+  const enough=wsum>=MIN_AVAILABLE_WEIGHT&&dims.interest.score!=null&&dims.velocity.score!=null&&attRates!=null;
   const eti=enough?r1(acc/wsum):null;
 
-  const sourcesUsed=Object.values(available).filter(Boolean).length;
+  const sourcesUsed=Math.min(Object.values(available).filter(Boolean).length,4);
   const recentAtt=att?att.slice(-90):[];
   const completeness=recentAtt.length?recentAtt.filter(p=>Number.isFinite(p.value)).length/90:0;
   const history=att?Math.min(att.length/365,1):0;
@@ -156,7 +163,9 @@ function explain(d,lifecycle,enough){
   const v=d.velocity.basis?.change28dVsPrev28d;if(v!=null)out.push(`최근 28일 관심 ${v>=0?'+':''}${Math.round(v*100)}% (직전 28일 대비) → 변화 속도 ${d.velocity.score}`);
   const a=d.acceleration.basis?.velocityChange;if(a!=null)out.push(`변화율이 직전 구간보다 ${a>=0?'커짐':'작아짐'} (${a>=0?'+':''}${Math.round(a*100)}%p) → 가속도 ${d.acceleration.score}`);
   const s=d.social.basis?.newsShareChange28d;if(s!=null)out.push(`뉴스 언급 비중 ${s>=0?'+':''}${Math.round(s*100)}% (GDELT) → 사회적 영향력 ${d.social.score}`);
-  const w=d.industrial.basis?.works;if(w&&d.industrial.score!=null){const ys=Object.keys(w);out.push(`연구 논문 ${ys[0]}년 ${w[ys[0]]}건 → ${ys[1]}년 ${w[ys[1]]}건 (OpenAlex) → 산업적 영향력 ${d.industrial.score}`)}
+  const n=d.velocity.basis?.naverChange28d;if(n!=null)out.push(`네이버 검색 관심 ${n>=0?'+':''}${Math.round(n*100)}% (최근 28일, 데이터랩)`);
+  const ind=d.industrial.basis;if(ind&&d.industrial.score!=null)for(const x of ind.sources)out.push(`${x.label} ${ind.years[0]}년 ${x.from}건 → ${ind.years[1]}년 ${x.to}건`);
+  if(ind&&d.industrial.score!=null)out.push(`→ 산업적 영향력 ${d.industrial.score} (출처 ${ind.sources.length}곳 평균)`);
   out.push('생애주기 판정: '+(LIFECYCLE.find(l=>l.id===lifecycle)?.ko||'판정 불가'));
   return out;
 }

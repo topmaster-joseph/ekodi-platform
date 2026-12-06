@@ -20,6 +20,11 @@ function fakeUpstream(calls,{pvStatus=200,gdelt=true}={}){
       const items=[];for(let t=s,i=0;t<=e;t+=86400000,i++){if(i%50===7)continue;const d=new Date(t).toISOString().slice(0,10).replace(/-/g,'');items.push({timestamp:d+'00',views:(e-t)<28*86400000?300:200})}
       return {ok:true,status:200,json:async()=>({items})}}
     if(u.hostname==='api.gdeltproject.org'){if(!gdelt)return {ok:false,status:500,json:async()=>({})};const data=[];for(let i=0;i<92;i++){const d=new Date(NOW-(92-i)*86400000).toISOString().slice(0,10).replace(/-/g,'');data.push({date:d+'T000000Z',value:i>63?20:10,norm:100000})}return {ok:true,status:200,json:async()=>({timeline:[{series:'Article Count',data}]})}}
+    if(u.hostname==='export.arxiv.org'){const yr=u.searchParams.get('search_query').match(/\[(\d{4})/)[1];return {ok:true,status:200,text:async()=>`<feed><opensearch:totalResults xmlns:opensearch="x">${yr==='2025'?120:60}</opensearch:totalResults></feed>`}}
+    if(u.hostname==='api.github.com'){const yr=u.searchParams.get('q').match(/created:(\d{4})/)[1];return {ok:true,status:200,json:async()=>({total_count:yr==='2025'?500:300,incomplete_results:false})}}
+    if(u.hostname==='openapi.naver.com'){assert.equal(init.method,'POST');assert.equal(init.headers['x-naver-client-id'],'nid');const b=JSON.parse(init.body);
+      if(u.pathname==='/v1/datalab/search'){const data=[];for(let t=Date.parse(b.startDate),i=0;t<=Date.parse(b.endDate);t+=86400000,i++)if(i%9)data.push({period:new Date(t).toISOString().slice(0,10),ratio:(Date.parse(b.endDate)-t)<28*86400000?80:40});return {ok:true,status:200,json:async()=>({results:[{title:b.keywordGroups[0].groupName,data}]})}}
+      return {ok:true,status:200,json:async()=>({results:b.category.map((c,k)=>{const data=[];for(let t=Date.parse(b.startDate);t<=Date.parse(b.endDate);t+=86400000)data.push({period:new Date(t).toISOString().slice(0,10),ratio:(Date.parse(b.endDate)-t)<28*86400000?10+k:10});return {title:c.name,data}})})}}
     if(u.hostname==='api.openalex.org'){return {ok:true,status:200,json:async()=>({meta:{cost_usd:0.001},group_by:[{key:'2026',count:900},{key:'2025',count:800},{key:'2024',count:400}]})}}
     throw new Error('unexpected host '+u.hostname);
   };
@@ -49,7 +54,10 @@ test('assets served and client script parses',async()=>{
 test('catalog: 12 domain modules, 2 topics each, honest source modes',async()=>{
   const c=await (await routeTrend(req('/trend/api/catalog'))).json();
   assert.equal(c.domains.length,12);for(const d of TREND_DOMAINS)assert.equal(TREND_WATCHLIST.filter(t=>t.domain===d.id).length,2,d.id);
-  assert.deepEqual(c.sources.filter(s=>s.mode==='live_adapter').map(s=>s.id).sort(),['gdelt-doc','openalex','wikipedia-pageviews','world-bank']);
+  assert.deepEqual(c.sources.filter(s=>s.mode==='live_adapter').map(s=>s.id).sort(),['arxiv','gdelt-doc','github','openalex','wikipedia-pageviews','world-bank']);
+  assert.equal(c.sources.find(s=>s.id==='mss').mode,'linked_service');
+  const keyed=await (await routeTrend(req('/trend/api/catalog'),{NAVER_DATALAB_CLIENT_ID:'a',NAVER_DATALAB_CLIENT_SECRET:'b'})).json();
+  assert.equal(keyed.sources.find(s=>s.id==='naver-datalab').mode,'live_adapter');assert.equal(keyed.sources.find(s=>s.id==='naver-shopping-insight').mode,'live_adapter');
   assert.equal(c.sources.find(s=>s.id==='google-trends').mode,'no_official_api');assert.equal(c.sources.find(s=>s.id==='naver-datalab').mode,'credential_required');
   assert.equal(c.eti.weightsSource,'default');
   const admin=await (await routeTrend(req('/trend/api/catalog'),{TREND_ETI_WEIGHTS:'{"interest":1}'})).json();assert.equal(admin.eti.weightsSource,'default');
@@ -74,7 +82,8 @@ test('signal (deep): news + research added; free text query validated',async()=>
   const {signal}=await (await routeTrend(req('/trend/api/signal?q='+encodeURIComponent('humanoid robot')+'&deep=1'),{},null,{fetchImpl:fakeUpstream(calls),now:()=>NOW})).json();
   assert.ok(calls.some(u=>u.includes('api.gdeltproject.org'))&&calls.some(u=>u.includes('api.openalex.org')));
   assert.ok(signal.interpretation.dimensions.find(d=>d.id==='social').score>50);assert.ok(signal.interpretation.dimensions.find(d=>d.id==='industrial').score>50);
-  assert.equal(signal.provenance.length,4);
+  assert.equal(signal.provenance.length,6);assert.deepEqual(signal.observed.preprintsByYear,{2024:60,2025:120});assert.deepEqual(signal.observed.reposByYear,{2024:300,2025:500});
+  assert.equal(signal.interpretation.dimensions.find(d=>d.id==='industrial').basis.sources.length,3);
   for(const bad of ['','x'.repeat(61)])assert.equal((await routeTrend(req('/trend/api/signal?q='+bad))).status,400);
   assert.equal((await routeTrend(req('/trend/api/signal?topic=__proto__'))).status,400);
   assert.throws(()=>cleanQuery('  '));assert.equal(cleanQuery('a<script>b'),'a script b');
@@ -136,4 +145,18 @@ test('breaker open after isolate restart: last-good copy from Cache API is serve
 
 test('trend client retries transient errors and offers a retry button',()=>{
   assert.match(TREND_JS,/attempt<3/);assert.match(TREND_JS,/trRetry/);
+});
+
+test('Naver DataLab: off without key, joins velocity when configured; shopping endpoint honest',async()=>{
+  resetTrendStateForTest();const env={NAVER_DATALAB_CLIENT_ID:'nid',NAVER_DATALAB_CLIENT_SECRET:'nsec'};
+  const off=await (await routeTrend(req('/trend/api/signal?topic=aging'),{},null,{fetchImpl:fakeUpstream([]),now:()=>NOW})).json();
+  assert.ok(!off.signal.provenance.some(p=>p.source==='naver-datalab'));
+  const calls=[];const on=await (await routeTrend(req('/trend/api/signal?topic=aging'),env,null,{fetchImpl:fakeUpstream(calls),now:()=>NOW})).json();
+  assert.ok(calls.some(u=>u==='https://openapi.naver.com/v1/datalab/search'));
+  const p=on.signal.provenance.find(x=>x.source==='naver-datalab');assert.ok(p);assert.match(p.label,/고령화/);
+  const v=on.signal.interpretation.dimensions.find(d=>d.id==='velocity');assert.ok(v.basis.naverChange28d>0.5);assert.ok(on.signal.observed.naverWeekly.length>0);
+  assert.equal((await routeTrend(req('/trend/api/shopping'))).status,503);
+  const sh=await (await routeTrend(req('/trend/api/shopping'),env,null,{fetchImpl:fakeUpstream([]),now:()=>NOW})).json();
+  assert.equal(sh.ok,true);assert.equal(sh.categories.length,10);assert.equal(sh.kind,'observed');assert.match(sh.note,/28일/);
+  assert.ok(sh.categories.every(c=>Number.isFinite(c.change28d)));
 });
