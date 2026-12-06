@@ -159,6 +159,7 @@ function clearSpaces(){
   $('selectedWorkspaceStatus').textContent='현재 작업 공간을 선택하지 않았습니다.';
   $('spacesStatus').textContent='로그인 후 내 운영 공간을 확인할 수 있습니다.';
   renderGrowthWorkspace();
+  renderSiteDiagnosis();
 }
 function validSpaceUrl(slug){
   if(typeof slug!=='string'||!(/^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/.test(slug)))return null;
