@@ -4,9 +4,9 @@
 > 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
 
 - 기준일: 2026-12-04
-- 전체 예약작업: **69건** (GitHub Actions 54 · Cloudflare Worker 14 · Supabase 1)
+- 전체 예약작업: **70건** (GitHub Actions 55 · Cloudflare Worker 14 · Supabase 1)
 - 이유가 아직 확인되지 않은 항목: **44건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
-- 하루 실행 횟수(대략): GitHub Actions **727회**, Cloudflare Worker·Supabase **2262회**
+- 하루 실행 횟수(대략): GitHub Actions **728회**, Cloudflare Worker·Supabase **2262회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(1440회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
 
@@ -91,3 +91,4 @@
 | Cloudflare Worker | `wrangler.qtin-order.toml` | ekodi-qtin-order | `15,45 * * * *` | 매시 15·45분 | 48 | 큐티인 결제·최종 승인 휴대폰 알림 | 30분마다 알림만 (파일 주석) |
 | Cloudflare Worker | `wrangler.space.toml` | ekodi-space | `10 18 * * *` | 매일 03:10 | 1 | 에코디 스페이스 일일 정리 | 매일 03:10 KST, 비공개 보존은 승인 전까지 비활성 (파일 주석) |
 | Supabase pg_cron | `supabase/migrations/20261031010000_singles_postpaid_subscription.sql` | singles-daily-ops | `0 19 * * *` | 매일 04:00 | 1 | 에코디 동행 일일 운영(구독·요금 정리) | 확인필요 |
+| GitHub Actions | `.github/workflows/ekodi-site-ai-self-inspection.yml` | EKODI Site AI Self Inspection | `47 20 * * *` | 매일 05:47 | 1 | 에코디교회 사이트AI가 관리자 화면을 스스로 점검하고 문제를 수리작업으로 등록·해결 시 종료 | 목사님 지시(2026-12-06): 소소한 화면 문제는 사이트AI가 자율로 처리. 새벽(05:47 KST)은 사용자·배포가 적고 정각 혼잡을 피한 시각 |
