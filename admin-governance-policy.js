@@ -50,6 +50,8 @@ if(typeof document!=='undefined'&&!document.getElementById(ID)){
     window.addEventListener('ekodi-admin-context-changed',e=>{if(e.detail?.context?.type!=='platform')deny();else void load();});
     window.addEventListener('popstate',()=>{if(location.pathname.includes('/'+SECTION))select(pathTab(),false);});
     window.addEventListener('focus',()=>{if(location.pathname.includes('/'+SECTION))void load();});
+    // Refresh while the policy panel is active; no background user session mutation.
+    setInterval(()=>{if(authorized&&document.visibilityState==='visible'&&location.pathname.includes('/'+SECTION))void load();},60000);
     void load();
   }
 }
