@@ -243,6 +243,16 @@
     return null;
   };
   const candidateTokens=()=>[safeRead(sessionStorage,'ekodi-auth-token'),centralSession()?.access_token||'',window.EKODI_MY_AUTH?.getAccessToken?.()||''].filter((value,index,all)=>value&&all.indexOf(value)===index);
+  function normalizeMissionBrand(){
+    if(christmasChurch)return;
+    const brand=document.querySelector('.mission-site-header .mission-brand');
+    if(!brand||brand.querySelector('[data-mission-ci="open-table"]'))return;
+    // Same approved Mission mark used by the native home, not a second brand.
+    const template=document.createElement('template');
+    template.innerHTML="<span class=\"mission-brand-mark\" data-mission-ci=\"open-table\" aria-hidden=\"true\"><svg viewBox=\"0 0 64 64\" fill=\"none\" focusable=\"false\"><path d=\"M10 25 H54 M20 25 V46 M44 25 V46 M13 48 Q32 57 51 48\" stroke=\"currentColor\" stroke-width=\"5.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span>";
+    brand.prepend(template.content);
+  }
+  normalizeMissionBrand();
   function normalizeMissionFooter(){
     let footer=document.querySelector('.site-footer');
     if(!footer){
@@ -263,6 +273,19 @@
     if(description)description.textContent=christmasChurch?christmasT('말씀으로 삶을 읽고 함께 살아내는 공동체.','A community living out the Word together.'):christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, and serving alongside our neighbors.');
     if(meta)meta.textContent='EKODI MISSION · ekodi.kr/ekodimission';
     if(christmasChurch&&meta)meta.textContent='EKODI CHURCH · ekodi.kr/church';
+    if(!christmasChurch){
+      const mark=document.querySelector('.mission-site-header .mission-brand [data-mission-ci="open-table"]');
+      if(brand&&mark&&!footer.querySelector('[data-mission-footer-brand]')){
+        const row=document.createElement('div');
+        row.className='mission-footer-brand';row.dataset.missionFooterBrand='';
+        const home=document.createElement('a');home.href='/ekodimission';home.className='mission-footer-home';
+        home.setAttribute('aria-label',christmasT('에코디선교회 홈','EKODI Mission home'));
+        const icon=mark.cloneNode(true);home.append(icon);
+        brand.before(row);row.append(home,brand);
+      }
+      // Match the native public-path contract, including legacy projection.
+      footer.dataset.missionCommonFooter='v1';
+    }
   }
   function mountDevotionAuthNextToAdmin(authRow, devotion){
     const renderer=devotion.querySelector('[data-ekodi-devotion]');

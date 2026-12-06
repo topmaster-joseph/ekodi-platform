@@ -560,3 +560,19 @@ body:has(.hero-split) .mission-site-header nav a{font-size:clamp(.81rem,.9vw,.89
 .christmas-page .christmas-message-card{background:#fff;padding:1rem;border-radius:14px;border:1px solid #e6dbca;min-width:0;overflow-wrap:anywhere}
 .christmas-page .christmas-message-card p{white-space:pre-wrap;margin:.6rem 0;line-height:1.6}.christmas-page .christmas-message-card time{font-size:.8rem;color:#6b7065}
 .christmas-page .christmas-message-card button{margin:.5rem .25rem 0 0}.christmas-page .christmas-message-empty{color:#637064;text-align:center;grid-column:1/-1}
+
+/* Mission's permanent symbolic hero is independent of seasonal campaign and consented documentary photo archive. */
+.mission-home .mission-symbolic-hero{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;min-width:0;min-height:clamp(300px,31vw,410px);border-radius:20px;background:#17372a;color:#fff;display:flex;align-items:center;box-shadow:0 14px 32px #253e2920}
+.mission-home .mission-symbolic-art{position:absolute;inset:0 0 0 auto;width:76%;height:100%;max-width:none;object-fit:cover;object-position:center;z-index:-2}
+.mission-home .mission-symbolic-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#10291ffb 0%,#10291ff5 21%,#142d21b8 46%,#142d2100 81%)}
+.mission-home .mission-symbolic-copy{width:57%;min-width:0;padding:clamp(1.25rem,3.6vw,3rem);color:#fff}
+.mission-home .mission-symbolic-copy .eyebrow{color:#f3dda7;margin:0 0 .7rem}
+.mission-home .hero .mission-symbolic-copy h1{font-size:clamp(2rem,3.6vw,3.5rem)!important;line-height:1.18!important;color:white;margin:.35rem 0 .8rem;word-break:keep-all}
+.mission-home .hero .mission-symbolic-copy h1 span{color:#e5edbe}
+.mission-home .hero .mission-symbolic-copy .lead{font-size:clamp(.9rem,1.15vw,1.02rem)!important;line-height:1.65;color:#fff9ed;margin:.5rem 0 1rem;max-width:35rem}
+.mission-home .mission-symbolic-copy .actions .button{min-height:44px;border-radius:999px;white-space:normal;text-align:center}
+.mission-home .mission-symbolic-copy .actions .primary{background:#912f32;color:white;border-color:#d7a77d}
+.mission-home .mission-symbolic-copy .actions .secondary{background:#fff9ee;color:#17372a;border-color:#eee0c5}
+.mission-home .mission-symbolic-credit{font-size:.68rem;color:#e9e5d9;margin:.75rem 0 0}
+.mission-home .hero-copy .mission-purpose-statement{margin-top:0}
+@media(max-width:760px){.mission-home .mission-symbolic-hero{display:flex;flex-direction:column;align-items:stretch;min-height:0}.mission-home .mission-symbolic-art{position:relative;inset:auto;width:100%;height:auto;aspect-ratio:736/357;object-fit:cover;z-index:auto}.mission-home .mission-symbolic-hero::after{display:none}.mission-home .mission-symbolic-copy{width:100%;padding:1.1rem}.mission-home .hero .mission-symbolic-copy h1{font-size:clamp(1.65rem,6.2vw,2.4rem)!important}.mission-home .hero .mission-symbolic-copy .lead{font-size:.9rem!important}.mission-home .mission-symbolic-copy .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.mission-home .mission-symbolic-copy .actions .button{white-space:normal;min-height:44px}}

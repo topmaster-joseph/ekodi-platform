@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {renderMissionChristmas2026} from '../mission-christmas-2026-page.js';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const home=read('space/ekodimission.page');
+const catalog={activities:[{activity_key:'261225-christmas-worship',title:'성탄기념예배',starts_at:'2026-12-25T02:00:00Z',registration_open:true}]};
+const tag=(s,t,c)=>s.match(new RegExp('<'+t+' class="'+c+'">[\\s\\S]*?</'+t+'>'))?.[0];
+test('Mission Christmas and home share exact canonical header, CI and footer; Church stays separate',()=>{
+ const event=renderMissionChristmas2026(catalog);
+ assert.equal(tag(event,'header','mission-site-header'),tag(home,'header','mission-site-header').replace('/ekodimission','/mission'));
+ assert.equal(tag(event,'footer','site-footer'),tag(home,'footer','site-footer').replace('ekodi.kr/ekodimission','ekodi.kr/mission'));
+ const en=renderMissionChristmas2026(catalog,{lang:'en'});
+ assert.match(tag(en,'header','mission-site-header'),/data-mission-ci="open-table"/);
+ const church=renderMissionChristmas2026(catalog,{site:'church'});
+ assert.match(tag(church,'header','mission-site-header'),/에코디교회/);
+ assert.doesNotMatch(tag(church,'header','mission-site-header'),/data-mission-ci="open-table"/);
+ const shell=read('space/ekodimission-shell.js');
+ assert.match(shell,/function normalizeMissionBrand/);assert.match(shell,/data-mission-footer-brand/);
+ assert.match(shell,/footer\.dataset\.missionCommonFooter='v1'/);
+});
+test('Permanent Mission symbolic photo preserves real archive and existing member modules',()=>{
+ assert.match(home,/data-mission-symbolic-hero/);assert.match(home,/AI로 제작한 선교회 상징 이미지/);
+ assert.match(home,/data-mission-public-photo-image/);assert.match(home,/data-mission-member-tier/);assert.match(home,/data-mission-saturday/);
+ assert.equal((home.match(/<h1\b/g)||[]).length,1);
+ assert.equal((home.match(/<section\b/g)||[]).length,4);
+ const jpg=readFileSync(new URL('../space/mission-open-table-hero.jpg',import.meta.url));
+ assert.equal(jpg[0],255);assert.equal(jpg[1],216);assert.ok(jpg.length<150000);
+ assert.match(read('space-worker.js'),/\['\/ekodimission\/assets\/mission-open-table-hero.jpg','\/mission-open-table-hero.jpg'\]/);
+});
