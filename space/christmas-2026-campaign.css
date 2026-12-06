@@ -50,3 +50,33 @@
 .christmas-link-meta{font-size:.85rem;opacity:.88;min-width:0}
 .christmas-link-go{margin-left:auto;font-size:1.15rem;color:#f6dd9c}
 a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizing:border-box}
+
+/* Registration panel: form in a wide main column, account/status in a side column (stacks on narrow screens). */
+.christmas-page #apply.apply-section{display:block}
+.christmas-page .christmas-apply-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:1.25rem;align-items:start}
+.christmas-page .christmas-apply-main,.christmas-page .christmas-apply-side{min-width:0;display:grid;gap:1rem;align-content:start}
+.christmas-page .christmas-apply-side{position:sticky;top:5.5rem}
+.christmas-page .christmas-apply-side .christmas-account{margin:0}
+.christmas-page .christmas-apply-side [data-christmas-status]:empty{display:none}
+.christmas-page .christmas-apply-side [data-christmas-status]{margin:0;padding:.75rem .9rem;border-radius:10px;background:#f4efe3;font-size:.93rem;line-height:1.5}
+.christmas-page .christmas-apply-side [data-christmas-my]:not(:empty){padding:1rem;background:#fff;border:1px solid var(--line);border-radius:12px}
+.christmas-page .christmas-apply-side [data-christmas-my] h3{margin:0 0 .5rem;font-size:1.05rem}
+.christmas-page .christmas-apply-main .apply-form{margin:0;padding:1.4rem}
+.christmas-page .christmas-apply-main .christmas-schedule-choices legend{font-size:1.02rem}
+.christmas-page .christmas-apply-main .christmas-schedule-choices>.christmas-choice{display:inline-flex;align-items:center;width:calc(50% - 4px);box-sizing:border-box;font-size:.98rem;vertical-align:top}
+.christmas-page .christmas-apply-main .christmas-schedule-choices>.christmas-choice:nth-of-type(odd){margin-right:8px}
+.christmas-page .christmas-apply-main .christmas-schedule-choices>.christmas-choice span{font-weight:650}
+.christmas-page .christmas-apply-main .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.christmas-page .christmas-apply-main .field-grid .field-wide{grid-column:1/-1}
+.christmas-page .christmas-apply-main .apply-submit{min-height:48px;font-size:1rem}
+@media(max-width:860px){
+ .christmas-page .christmas-apply-layout{grid-template-columns:1fr}
+ .christmas-page .christmas-apply-side{position:static}
+}
+@media(max-width:560px){
+ .christmas-page .christmas-apply-main .christmas-schedule-choices>.christmas-choice{display:flex;width:100%;margin-right:0}
+ .christmas-page .christmas-apply-main .field-grid{grid-template-columns:1fr}
+ .christmas-page .christmas-apply-main .apply-form{padding:1.05rem}
+}
+.christmas-page .christmas-apply-main .christmas-guest-form .christmas-schedule-choices{margin-top:.9rem}
+.christmas-page .christmas-apply-main .check-row{align-items:center}
