@@ -23,7 +23,7 @@ function scan(dir, out = []) {
 }
 
 test('3A-1 is versioned in the constitution, its JSON policy and an approved owner amendment', () => {
-  assert.equal(constitution.version,'1.27.11');
+  assert.equal(constitution.version,'1.27.12');
   assert.ok(constitution.principles.includes('multi-method-login-one-ekodi-id'));
   assert.equal(policy.canonicalEntry, 'https://ekodi.kr/auth/');
   assert.equal(policy.emailPassword.providerPasswordCollectionForbidden, true);
