@@ -56,6 +56,7 @@ function activeUserHeader(){
   if(window.EKODIUserUIHeader?.getState?.().enabled!==true)return null;
   for(const header of document.querySelectorAll('header[data-ekodi-user-header-root],header[data-ekodi-user-header-fixed]')){
     if(header.closest('[data-ekodi-shell-root]'))continue;
+    if(header.dataset.ekodiUserHeader==='off'||header.dataset.ekodiHeaderFixed==='off')continue;
     const style=getComputedStyle(header);
     if(style.display!=='none'&&style.visibility!=='hidden')return header;
   }
