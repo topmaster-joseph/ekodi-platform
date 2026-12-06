@@ -61,9 +61,31 @@ const ESSAY_CATEGORIES = Object.freeze({
   ekodi: ['EKODI 생각', 'EKODI Thinking'], ai: ['AI & Technology', 'AI & Technology'],
   build: ['Build in Public', 'Build in Public'], principles: ['원칙과 가치', 'Principles'], books: ['출판', 'EKODI Books'],
 });
-export function toEssayPost(row) {
+// JOURNAL-ESSAY-MARKUP-20261206: 무료 AI가 '**제목**'·'**한 문장 요약**' 같은 머리말과 '---' 구분선을 섞어 내면
+// 제목이 '제목'으로 저장되고 본문 첫 글자(드롭캡)가 '**'로 시작했다(2026-11-30 에세이). 보여 줄 때 걷어 낸다.
+const ESSAY_LABEL = /^(제목|title|부제|subtitle|요약|summary|한\s*문장\s*요약|본문|에세이)\s*[:：]?$/i;
+const ESSAY_RULE = /^([-*_=─—]\s*){3,}$/;
+const unmark = (line) => String(line || '').replace(/\*\*|__/g, '').replace(/^\s*>\s*/, '').trim();
+export function normalizeEssay(row) {
+  const lines = String(row?.body || '').replace(/\r/g, '').split('\n').map((line) => {
+    const m = /^(\s*#+\s*)(.*)$/.exec(line);
+    return m ? `${m[1].trim()} ${unmark(m[2])}` : unmark(line);
+  }).filter((line) => !ESSAY_RULE.test(line) && !ESSAY_LABEL.test(line.replace(/^#+\s*/, '')));
+  let title = unmark(row?.title), summary = unmark(row?.summary), body = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!title || ESSAY_LABEL.test(title)) {
+    title = summary;
+    const paras = body.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    const first = paras.findIndex((s) => !/^#+\s/.test(s));
+    summary = first >= 0 ? paras.splice(first, 1)[0] : '';
+    body = paras.join('\n\n');
+  }
+  return { ...row, title, summary, body };
+}
+export function toEssayPost(source) {
+  const row = normalizeEssay(source);
   const paras = splitParagraphs(fixHanja(row.body));
-  const body = paras.map((text, i) => (/^#+\s/.test(text) ? { type: 'heading', text: text.replace(/^#+\s*/, '') } : { type: i === 0 ? 'lead' : 'p', text }));
+  const firstText = paras.findIndex((text) => !/^#+\s/.test(text));
+  const body = paras.map((text, i) => (/^#+\s/.test(text) ? { type: 'heading', text: text.replace(/^#+\s*/, '') } : { type: i === firstText ? 'lead' : 'p', text }));
   const [label, labelEn] = ESSAY_CATEGORIES[row.category] || ESSAY_CATEGORIES.ekodi;
   const hash = [...row.slug].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   return Object.freeze({
