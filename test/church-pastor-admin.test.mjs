@@ -48,8 +48,8 @@ test('pastor admin page is private-by-default', async () => {
   assert.match(html, /noindex,nofollow,noarchive/);
   assert.match(html, /church-pastor-admin\.js/);
   assert.match(html, /목회자 운영/);
-  assert.match(html, /<h1 id="pageTitle">오늘의 교회<\/h1>/);
-  assert.match(html, /오늘 일정·다음 예배·새가족·돌봄 후속/);
+  assert.match(html, /<h1 id="pageTitle">교회 현황<\/h1>/);
+  assert.match(html, /다음 예배·새가족·돌봄 후속 등 지금 확인할 교회 현황/);
   assert.match(html, /church-pastor-admin\.js\?v=20261206-cleanup/);
   assert.match(response.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
   assert.doesNotMatch(response.headers.get('content-security-policy') || '', /(?:api|workspace-api)\.ekodi\.kr/);
@@ -118,7 +118,7 @@ test('pastor admin release contract requires nosniff and candidate-only rollback
 
 test('church admin home prioritizes today, newcomers, care and worship follow-up', async () => {
   const source = await fs.promises.readFile(new URL('../church-pastor-admin-page.js', import.meta.url), 'utf8');
-  assert.match(source, /오늘의 교회/);
+  assert.match(source, /교회 현황/);
   assert.match(source, /status=eq\.newcomer/);
   assert.match(source, /새가족 보기/);
   assert.match(source, /돌봄 보기/);

@@ -23,8 +23,8 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
   {id:'authority',scope:'common',label:'사용자 · 권한',tabs:[
     {key:'access',label:'사용자 · 권한',owner:'church',capability:'access'}
   ],aliases:['members']},
-  {id:'home',scope:'dedicated',label:'오늘의 교회',tabs:[
-    {key:'overview',label:'오늘의 교회',owner:'church',capability:'dashboard'}
+  {id:'home',scope:'dedicated',label:'교회 현황',tabs:[
+    {key:'overview',label:'교회 현황',owner:'church',capability:'dashboard'}
   ]},
   {id:'people',scope:'dedicated',label:'교인 · 돌봄',tabs:[
     {key:'people',label:'교적 · 가정',owner:'church',capability:'people'},
