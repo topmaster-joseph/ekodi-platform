@@ -256,3 +256,11 @@ test('failure envelope carries page-text-free diagnostics (2026-12-07)', async (
   assert.equal(out.diagnostics.httpErrorResponses[0].status, 403);
   assert.doesNotMatch(JSON.stringify(out), /ekodi_token=abc|token=secret/);
 });
+
+test('failure diagnostics carry the admin status line and Supabase call paths, not page text (2026-12-07)', () => {
+  const src = source;
+  const diag = src.slice(src.indexOf('try{ error.diagnostics='), src.indexOf('throw error;', src.indexOf('try{ error.diagnostics=')));
+  assert.match(diag, /#pageState/);
+  assert.match(diag, /supabaseCalls\.slice/);
+  assert.doesNotMatch(diag, /innerText|bodyText|#mainPanel/);
+});

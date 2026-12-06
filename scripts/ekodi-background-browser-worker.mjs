@@ -624,7 +624,9 @@ export async function runTask(rawTask, options={}){
     return safeReport;
   } catch(error) {
     // Failure diagnostics without page text: where the browser ended, after which step, and which requests failed.
-    try{ error.diagnostics={finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length}; }catch{}
+    try{ error.diagnostics={finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length,requestFailures:requestFailures.slice(0,10),supabaseCalls:supabaseCalls.slice(0,20),
+      // #pageState is the admin shell's own one-line status (code-generated, not member data) — tells "권한 없음" from "불러오는 중".
+      pageState:clean(await page.locator('#pageState').first().textContent({timeout:1000}).catch(()=>''),160)}; }catch{}
     throw error;
   } finally {
     await context.close().catch(()=>{});
