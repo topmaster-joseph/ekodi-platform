@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {isAllowedAuthenticatedPost,AUTH_READ_RPCS,normalizeTask,sanitizeNativeBrowserReceipt,redactNativeBrowserUrl} from '../scripts/ekodi-background-browser-worker.mjs';
 
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
@@ -92,4 +93,13 @@ test('site-admin role lookup RPC is allowlisted as a read; other RPCs stay block
   assert.ok(isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/current_site_activity_contexts'));
   assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/set_site_access'));
   assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/site_access_registry'));
+});
+
+test('job-scoped grant targets the cgma tenant by site_key and fails closed on zero rows (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const grant=wf.slice(wf.indexOf('Grant job-scoped site-admin role'),wf.indexOf('Build authenticated task'));
+  assert.match(grant,/settings->>'site_key'='cgma'/);
+  assert.doesNotMatch(grant,/t\.slug='cgma'/);
+  assert.match(grant,/returning 1 as granted/);
+  assert.match(grant,/jq 'length'\)" = 1/);
 });

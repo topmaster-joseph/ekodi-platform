@@ -105,10 +105,12 @@ jobs:
         if: startsWith(inputs.surface_path, '/cgma/admin')
         run: |
           set -euo pipefail
-          sql="insert into public.site_access_registry(email,site_key,tenant_id,role,status,source,note) select '$VERIFIER_EMAIL','cgma',t.id,'tenant_admin','active','ekodi-auth-browser-ephemeral','run $GITHUB_RUN_ID read-only browser proof; auto-revoked' from public.tenants t where t.slug='cgma' on conflict (email,site_key,tenant_id,role) do update set status='active',source=excluded.source,note=excluded.note,updated_at=now();"
-          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")"
-          test "$code" = 201 || { echo "job-scoped role grant failed HTTP $code"; exit 1; }
+          sql="insert into public.site_access_registry(email,site_key,tenant_id,role,status,source,note) select '$VERIFIER_EMAIL','cgma',t.id,'tenant_admin','active','ekodi-auth-browser-ephemeral','run $GITHUB_RUN_ID read-only browser proof; auto-revoked' from public.tenants t where t.settings->>'site_key'='cgma' and t.settings->>'operating_model'='customer-site' on conflict (email,site_key,tenant_id,role) do update set status='active',source=excluded.source,note=excluded.note,updated_at=now() returning 1 as granted;"
+          # The cgma tenant's slug is 'cheonggye'; match by site_key and require exactly one granted row
+          # (a 0-row insert still answers 201 and silently proved nothing — 2026-12-07).
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'job-scoped role grant failed'; exit 1; }
+          test "$(echo "$out" | jq 'length')" = 1 || { echo 'job-scoped role grant matched no cgma tenant'; exit 1; }
           echo 'Job-scoped cgma site-admin role granted to the system verifier (revoked at job end).'
       - name: Build authenticated task
         env:
