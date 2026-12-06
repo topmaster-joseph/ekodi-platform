@@ -51,6 +51,8 @@ test('broker runs only through orchestrator receipts and never logs the value', 
   assert.doesNotMatch(src, /console\.log\([^)]*\bvalue\b(?!\})/);
   const converge = await read('scripts/converge-orchestrated-pr-merge.mjs');
   assert.match(converge, /if\(credentialBrokerTouched\)\{[\s\S]*?ekodi-credential-broker\.yml\/dispatches[\s\S]*?release_branch_ref:branch,release_task_id:taskId/);
+  assert.match(converge, /if\(cloudflareDiscoveryTouched&&!credentialBrokerTouched\)\{/);
+  assert.match(wf, /issue:[\s\S]*?environment: production[\s\S]*?EKODI_RELEASE_WORKFLOWS_TOKEN/);
   const discovery = await read('.github/workflows/cloudflare-discovery-policy.yml');
   assert.match(discovery, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_DISCOVERY_POLICY_TOKEN \|\| secrets\.CLOUDFLARE_API_TOKEN \}\}/);
 });

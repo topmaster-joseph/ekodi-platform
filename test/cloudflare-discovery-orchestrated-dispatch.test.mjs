@@ -8,7 +8,7 @@ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 test('converge merge dispatches Cloudflare discovery policy with the orchestrator receipt',async()=>{
  const source=await read('scripts/converge-orchestrated-pr-merge.mjs');
  assert.match(source,/const cloudflareDiscoveryTouched=changedFiles\.some\(file=>\[[\s\S]*?'discovery-layer\.js'[\s\S]*?'scripts\/enforce-cloudflare-discovery-policy\.mjs'/);
- assert.match(source,/if\(cloudflareDiscoveryTouched\)\{[\s\S]*?actions\/workflows\/cloudflare-discovery-policy\.yml\/dispatches[\s\S]*?inputs:\{release_branch_ref:branch,release_task_id:taskId\}/);
+ assert.match(source,/if\(cloudflareDiscoveryTouched&&!credentialBrokerTouched\)\{[\s\S]*?actions\/workflows\/cloudflare-discovery-policy\.yml\/dispatches[\s\S]*?inputs:\{release_branch_ref:branch,release_task_id:taskId\}/);
  assert.match(source,/workflow:'cloudflare-discovery-policy\.yml',pr:pr\.number,taskId,branch,authority:'ekodi-orchestrator'/);
  assert.match(source,/'homepage-followup-alert\.js',/);
 });
