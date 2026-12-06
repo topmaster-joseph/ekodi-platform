@@ -61,6 +61,8 @@ export const LAYOUT_AUDIT_MARKERS=Object.freeze([
   ['raw_nan',/(^|\s)NaN(원|$|\s)/],
   ['load_failed',/데이터를 불러오지 못했습니다|불러오지 못했습니다/],
   ['schema_missing',/목회 데이터 기반 준비 필요|PGRST20[0-9]|42P01/],
+  ['auth_wall',/ROLE_NOT_ALLOWED|CHURCH_STAFF_REQUIRED|권한이 없습니다|로그인이 필요합니다|교적부 보호/],
+  ['still_loading',/확인하고 있습니다\.?$|불러오는 중입니다\.?$/],
 ]);
 const SAFE_KEYS = new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Space']);
 

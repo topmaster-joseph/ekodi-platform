@@ -118,7 +118,8 @@ jobs:
           fi
           actions="$(for p in $pages; do
               [ "$p" = overview ] || jq -nc --arg p "/ekodichurch/admin/$p" '{type:"goto",path:$p}'
-              jq -nc '{type:"waitFor",selector:"#mainPanel",timeoutMs:15000}'
+              # wait until the screen has replaced its loading placeholder with real content
+              jq -nc '{type:"waitFor",selector:"#mainPanel > :not(.loading):not(.loading-shell)",timeoutMs:15000}'
               jq -nc --arg l "$p" '{type:"layoutAudit",label:$l}'
             done; jq -nc '{type:"snapshot"}')"
           actions="$(echo "$actions" | jq -sc '.')"
