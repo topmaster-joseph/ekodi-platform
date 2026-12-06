@@ -115,3 +115,9 @@ test('cgma admin proof asserts 상인회 정관 on the bylaws page so mobile (co
   const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
   assert.ok(line.indexOf('"상인회 정관"')>line.indexOf('"path":"/cgma/admin/bylaws"'));
 });
+
+test('authenticated checks are serialized: one verifier, one login and one role grant at a time (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  assert.match(wf,/concurrency:\n  group: ekodi-authenticated-browser-check-verifier\n  cancel-in-progress: false/);
+  assert.match(wf,/max-parallel: 1/);
+});
