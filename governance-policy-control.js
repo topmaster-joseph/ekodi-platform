@@ -7,7 +7,7 @@ export const GOVERNANCE_POLICY_PATH='/api/control/governance-policy';
 // Site AI receives only the shared policy projection, not internal registry, tenant data or secrets.
 export function sharedGovernancePolicy(){
   const a=constitution.universalAffordableServicePolicy;
-  return {version:constitution.version,effectiveDate:constitution.effectiveDate,precedence:registry.precedence.map(({id,label,rank})=>({id,label,rank})),principles:constitution.principles,subscription:a?{id:a.id,scope:a.scope,rules:a.rules,subscriptionPortfolio:a.subscriptionPortfolio,proposalRequiredFields:a.proposalRequiredFields,proposalOwner:a.proposalOwner,reviewOwner:a.reviewOwner,finalAuthority:a.finalAuthority}:null};
+  return {version:constitution.version,effectiveDate:constitution.effectiveDate,precedence:registry.precedence.map(({id,label,rank})=>({id,label,rank})),principles:constitution.principles,policyIndex:registry.rules.map(({id,title,area,status})=>({id,title,area,status})),subscription:a?{id:a.id,scope:a.scope,rules:a.rules,subscriptionPortfolio:a.subscriptionPortfolio,proposalRequiredFields:a.proposalRequiredFields,proposalOwner:a.proposalOwner,reviewOwner:a.reviewOwner,finalAuthority:a.finalAuthority}:null};
 }
 export function adminGovernanceSnapshot(){
   return {...sharedGovernancePolicy(),constitution,registry,membership,source:'approved deployed repository revision',verification:'policy snapshot only; site compliance requires production evidence'};
