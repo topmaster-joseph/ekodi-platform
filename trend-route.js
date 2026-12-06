@@ -81,7 +81,9 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
   const primary=base.ko?'ko':'en',reqR=wikiResolveRequest(base[primary],primary);
   const r=await providerFetch('wikipedia',reqR.url,j=>normalizeWikiResolve(j,reqR),opt);
   let titles=r.data||{ko:null,en:null};if(r.error)notes.push('wikipedia_resolve_'+r.error);
-  if(primary==='ko'&&!titles.en&&base.en&&scope!=='korea'){const r2req=wikiResolveRequest(base.en,'en');const r2=await providerFetch('wikipedia',r2req.url,j=>normalizeWikiResolve(j,r2req),opt);if(r2.data?.en)titles={...titles,en:r2.data.en}}
+  // Watchlist topics carry a curated English phrase; resolve it directly instead of trusting the
+  // Korean article's interlanguage link (2026-12-07: '피지컬 AI' linked to a company article).
+  if(primary==='ko'&&base.en&&scope!=='korea'){const r2req=wikiResolveRequest(base.en,'en');const r2=await providerFetch('wikipedia',r2req.url,j=>normalizeWikiResolve(j,r2req),opt);if(r2.data?.en)titles={...titles,en:r2.data.en}}
   // 2) attention series
   const attention={};
   for(const lang of scope==='korea'?['ko']:['ko','en']){
@@ -95,7 +97,7 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
   if(nc&&kw){const nr=naverSearchRequest(kw,{now:new Date(t)});const nv=await providerFetch('naver',nr.url,j=>normalizeNaverSearch(j,nr),{...opt,method:'POST',body:nr.body,headers:{'x-naver-client-id':nc.id,'x-naver-client-secret':nc.secret}});
     if(nv.data?.length){search={naver:nv.data};provenance.push({source:'naver-datalab',label:'네이버 데이터랩 검색어트렌드 — '+kw,url:nr.sourceUrl,period:`${nr.start}~${nr.end}`,cache:nv.cache,stale:nv.cache==='stale'})}else notes.push('naver_'+nv.error)}
   // 3) deep sources (news, research) on demand only — protects free quotas
-  let news=null,research=null,preprints=null,repos=null;const phrase=titles.en||base.en;
+  let news=null,research=null,preprints=null,repos=null;const phrase=base.en||titles.en;
   if(deep&&phrase){
     const g=gdeltRequest(phrase);const gr=await providerFetch('gdelt',g.url,normalizeGdelt,opt);
     if(gr.data?.length>=84){news=gr.data;provenance.push({source:'gdelt-doc',label:'GDELT — '+g.phrase,url:g.sourceUrl,period:`${gr.data[0].date}~${gr.data.at(-1).date}`,cache:gr.cache,stale:gr.cache==='stale'})}
@@ -113,13 +115,13 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
   const w=resolveWeights(env.TREND_ETI_WEIGHTS);
   const analysis=computeEti({attention,search,news,research,preprints,repos},{weights:w.weights,now:new Date(t)});
   const weeks=s=>s?weekly(s).slice(-60).map(v=>Math.round(v*10)/10):null;
-  return {topic:{id:base.id,domain:base.domain,ko:base.ko,en:base.en,stats:base.stats},resolved:titles,scope,deep,
+  return {notes,topic:{id:base.id,domain:base.domain,ko:base.ko,en:base.en,stats:base.stats},resolved:titles,scope,deep,
     observed:{kind:'observed',attentionWeekly:{ko:weeks(attention.ko),en:weeks(attention.en)},attentionLastDate:(attention.ko||attention.en)?.at(-1)?.date||null,newsWeekly:weeks(news),naverWeekly:weeks(search?.naver),researchByYear:research,preprintsByYear:preprints,reposByYear:repos},
     interpretation:{kind:'ekodi_interpretation',engine:analysis.engine,status:analysis.status,eti:analysis.eti,dimensions:analysis.dimensions,reliability:analysis.reliability,uncertainty:analysis.uncertainty,lifecycle:analysis.lifecycle,explanation:analysis.explanation,weightsSource:w.source},
     forecast:{kind:'statistical_forecast',...analysis.forecast},
     strategy:strategyFor(analysis.lifecycle),
     relatedStats:base.stats?{url:'/stats#'+base.stats,label:'에코디통계 관련 공식 지표'}:{url:'/stats',label:'에코디통계'},
-    provenance,notes,retrievedAt:new Date(t).toISOString()};
+    provenance,retrievedAt:new Date(t).toISOString()};
 }
 
 export async function routeTrend(request,env={},ctx,{fetchImpl=globalThis.fetch,now}={}){

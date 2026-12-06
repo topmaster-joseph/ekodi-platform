@@ -68,7 +68,7 @@ test('signal (light): Wikipedia only, separated blocks, provenance, zero days fi
   resetTrendStateForTest();const calls=[];
   const res=await routeTrend(req('/trend/api/signal?topic=humanoid'),{},null,{fetchImpl:fakeUpstream(calls),now:()=>NOW});
   assert.equal(res.status,200);const {signal}=await res.json();
-  assert.equal(calls.length,3);assert.ok(calls.every(u=>!/gdelt|openalex/.test(u)));
+  assert.equal(calls.length,4);assert.ok(calls.every(u=>!/gdelt|openalex/.test(u)));
   assert.equal(signal.observed.kind,'observed');assert.equal(signal.interpretation.kind,'ekodi_interpretation');assert.equal(signal.forecast.kind,'statistical_forecast');
   assert.equal(signal.resolved.ko,'휴머노이드');assert.equal(signal.provenance.length,2);assert.match(signal.provenance[0].url,/^https:\/\/pageviews\.wmcloud\.org\//);
   assert.ok(signal.interpretation.eti>0&&signal.interpretation.eti<=100);assert.equal(signal.interpretation.dimensions.find(d=>d.id==='social').score,null);
