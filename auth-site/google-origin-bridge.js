@@ -76,6 +76,7 @@
   function onStartMessage(event){
     if(event.origin!==TARGET_ORIGIN||event.source!==window.opener)return;
     const data=event.data||{};
+    if(data.type==='ekodi-google-origin-bridge-dismiss'){if(!started){finishReady();status.textContent='EKODI 창에서 로그인이 끝났습니다. 이 창은 닫힙니다.';setTimeout(()=>window.close(),200)}return}
     if(data.type!=='ekodi-google-origin-bridge-start')return;
     startGoogle(String(data.clientId||'').trim(),String(data.nonce||'').trim(),String(data.state||'').trim());
   }
@@ -85,7 +86,26 @@
     window.addEventListener('message',onStartMessage);
     notifyReady();
     readyTimer=setInterval(notifyReady,250);
-    waitTimeout=setTimeout(()=>{if(!started&&!closeIfOpenerMovedOn()){finishReady();fail('관리자 인증 연결 시간이 초과되었습니다. 창을 닫고 다시 시도해 주세요.')}},15000);
+    // Owner report 2026-12-07: the EKODI window can finish signing in by itself
+    // (existing Google/EKODI session) after it stayed on /auth for more than 15s.
+    // Stopping the watcher at 15s left this popup stuck on a timeout error. Keep
+    // watching the opener and close as soon as it leaves /auth; only report an
+    // error when the opener is really gone or the long watch expires.
+    waitTimeout=setTimeout(()=>{
+      if(started||closeIfOpenerMovedOn())return;
+      if(readyTimer){clearInterval(readyTimer);readyTimer=0}
+      status.textContent='EKODI 창에서 로그인을 진행하고 있습니다. 로그인이 끝나면 이 창은 자동으로 닫힙니다.';
+      const watchStartedAt=Date.now();
+      const watcher=setInterval(()=>{
+        if(started){clearInterval(watcher);return}
+        let openerGone=false;try{openerGone=!window.opener||window.opener.closed}catch{}
+        if(openerGone){clearInterval(watcher);finishReady();fail('인증을 시작한 EKODI 창이 닫혔습니다. 이 창을 닫아 주세요.');return}
+        sawAuthPage=true;
+        if(closeIfOpenerMovedOn()){clearInterval(watcher);return}
+        notifyReady();
+        if(Date.now()-watchStartedAt>600000){clearInterval(watcher);finishReady();fail('관리자 인증 연결 시간이 초과되었습니다. 창을 닫고 다시 시도해 주세요.')}
+      },500);
+    },15000);
     return;
   }
 

@@ -34,3 +34,13 @@ test('pre-opened bridge closes itself once the opener left /auth without using i
   assert.match(src,/sawAuthPage\|\|Date\.now\(\)-waitStartedAt>6000/);
   assert.match(src,/const notifyReady=\(\)=>\{if\(closeIfOpenerMovedOn\(\)\)return;/);
 });
+test('pre-opened bridge keeps watching past 15s and closes once the opener finishes signing in (2026-12-07)',()=>{
+  const src=read('auth-site/google-origin-bridge.js');
+  const adminSrc=read('auth-site/admin-auth.js');
+  assert.match(src,/EKODI 창에서 로그인을 진행하고 있습니다/);
+  assert.match(src,/if\(closeIfOpenerMovedOn\(\)\)\{clearInterval\(watcher\);return\}/);
+  assert.match(src,/Date\.now\(\)-watchStartedAt>600000/);
+  assert.match(src,/data\.type==='ekodi-google-origin-bridge-dismiss'/);
+  assert.match(adminSrc,/function navigateToAdmin\(result\)\{\n  dismissPreopenedBridge\(\);/);
+  assert.match(adminSrc,/type:'ekodi-google-origin-bridge-dismiss'\},GOOGLE_BRIDGE_ORIGIN/);
+});
