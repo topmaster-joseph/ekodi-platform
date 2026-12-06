@@ -80,3 +80,19 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
 }
 .christmas-page .christmas-apply-main .christmas-guest-form .christmas-schedule-choices{margin-top:.9rem}
 .christmas-page .christmas-apply-main .check-row{align-items:center}
+
+
+/* Shared 2026 outreach invitation gallery */
+.christmas-page .christmas-invitation-gallery{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:center;gap:clamp(1rem,4vw,3rem);padding:clamp(1rem,3vw,2rem);margin:1.5rem 0;border:1px solid #ddd9ce;border-radius:18px;background:#faf9f5}
+.christmas-page .christmas-invitation-copy h3{margin:.5rem 0 .75rem;line-height:1.35;font-size:clamp(1.25rem,2.2vw,1.75rem)}
+.christmas-page .christmas-invitation-kicker{font-size:.75rem;letter-spacing:.15em;font-weight:700;color:#27513c}
+.christmas-page .christmas-invitation-media{width:100%;min-width:0;max-width:340px;justify-self:center}
+.christmas-page .christmas-invitation-frame{display:block;width:100%;overflow:hidden;border:1px solid #e0ded5;border-radius:9px;background:#fff;box-shadow:0 6px 24px #00000012}
+.christmas-page .christmas-invitation-frame img{display:block;width:100%;height:auto;aspect-ratio:9/14;object-fit:contain;margin:0}
+.christmas-page .christmas-invitation-controls{display:flex;align-items:center;justify-content:center;gap:.5rem;flex-wrap:wrap;margin:.75rem 0 .25rem}
+.christmas-page .christmas-invitation-controls[hidden]{display:none}
+.christmas-page .christmas-invitation-controls button{min-height:44px;min-width:44px;padding:.35rem .7rem;border:1px solid #cbcbbf;border-radius:8px;background:#fff;color:#223b30;font:inherit;cursor:pointer}
+.christmas-page .christmas-invitation-controls button:focus-visible,.christmas-page .christmas-invitation-frame:focus-visible{outline:3px solid #28664a;outline-offset:3px}
+.christmas-page [data-invitation-position]{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.9rem;color:#444}
+.christmas-page .christmas-invitation-caption{font-size:.82rem;color:#555;text-align:center;margin:.4rem 0 0}
+@media(max-width:650px){.christmas-page .christmas-invitation-gallery{grid-template-columns:minmax(0,1fr);gap:1rem}.christmas-page .christmas-invitation-media{max-width:320px}.christmas-page .christmas-invitation-copy{text-align:center}}
