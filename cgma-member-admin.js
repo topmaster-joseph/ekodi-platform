@@ -8,13 +8,15 @@ const ACCESS=`${SUPABASE_URL}/functions/v1/access-api`;
 const MEMBERSHIP=`${SUPABASE_URL}/functions/v1/membership-api`;
 const TENANT='cheonggye',SITE='cgma';
 const won=value=>value===''||value==null?'':Number(value).toLocaleString('ko-KR');
-const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261207-year';
+const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261207-toast';
 const POLL_MS=60_000;
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const text=value=>String(value??'').trim();
 const noteField=(note,label)=>String(note||'').split('\n').find(line=>line.startsWith(`${label}:`))?.slice(label.length+1).trim()||'';
 const todayShort=()=>{const d=new Date(Date.now()+9*3600e3);return `${String(d.getUTCFullYear()).slice(2)}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${String(d.getUTCDate()).padStart(2,'0')}`};
 function installStyle(){if(document.querySelector('link[data-cgma-member-style]'))return;const link=document.createElement('link');link.rel='stylesheet';link.href=STYLE;link.dataset.cgmaMemberStyle='true';document.head.append(link)}
+// 저장 진행 안내(2026-12-07): 화면 어디를 보고 있어도 보이도록 아래쪽 가운데에 떠 있는 안내.
+export function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let el=document.getElementById('ekodiSaveToast');if(!el){el=document.createElement('div');el.id='ekodiSaveToast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483000;max-width:min(92vw,560px);padding:12px 20px;border-radius:999px;font:700 15px/1.35 system-ui,-apple-system,"Malgun Gothic",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .2s;text-align:center';document.body.append(el)}clearTimeout(el._ekodiTimer);const color={busy:'#1f3a5f',ok:'#1d6b3d',error:'#a23b2b'}[kind]||'#1f3a5f';el.style.background=color;el.style.color='#fff';el.textContent=(kind==='busy'?'⏳ ':kind==='ok'?'✓ ':'⚠ ')+String(text||'');el.hidden=false;el.style.opacity='1';el.dataset.kind=kind;if(kind!=='busy')el._ekodiTimer=setTimeout(()=>{el.style.opacity='0';el._ekodiTimer=setTimeout(()=>{el.hidden=true},250)},kind==='error'?6000:2500)}
 // 가입연도 규칙(2026-12-07): 전년 12월 ~ 당해 11월 가입 = 당해 연도 회원. 예) 25.12.29 → 2026년, 26.11.30 → 2026년, 26.12.01 → 2027년.
 export function membershipYear(value){
   const m=String(value||'').trim().match(/^(\d{2}|\d{4})[.\-/](\d{1,2})(?:[.\-/]\d{1,2})?$/);if(!m)return '';
@@ -29,7 +31,7 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
   const review=async(base,path,options={})=>{const token=await getToken();if(!token)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});const headers={apikey:PUBLISHABLE_KEY,Authorization:`Bearer ${token}`};if(options.body)headers['content-type']='application/json';const response=await fetch(base+path,{cache:'no-store',...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error(data.error||`http_${response.status}`),{status:response.status});return data};
   const byId=id=>root.querySelector(`#${id}`);
   const setMessage=(message,error=false)=>{const el=byId('cgmaMemberMessage');if(!el)return;el.textContent=message||'';el.dataset.error=error?'true':'false';el.hidden=!message};
-  const setStatus=message=>{if(typeof state==='function')state(message)};
+  const setStatus=message=>{if(typeof state==='function')state(message);const m=String(message||'');if(/ 중$/.test(m))saveToast(m+'…','busy');else if(/실패$/.test(m))saveToast(m,'error');else if(/됨$/.test(m))saveToast(m,'ok')};
   const setLoading=on=>{const el=byId('cgmaMemberLoading');if(el)el.hidden=!on};
   const filtered=()=>{const needle=query.toLocaleLowerCase('ko-KR');const list=needle?rows.filter(row=>[row.no,row.joinedAt,row.category,row.store,row.name,row.amount,row.note].some(value=>String(value||'').toLocaleLowerCase('ko-KR').includes(needle))):rows.slice();const collator=new Intl.Collator('ko-KR',{numeric:true,sensitivity:'base'});return list.sort((a,b)=>{const result=sort.key==='memberYear'?Number(membershipYear(a.joinedAt)||0)-Number(membershipYear(b.joinedAt)||0)||collator.compare(String(a.joinedAt||''),String(b.joinedAt||'')):sort.key==='no'||sort.key==='amount'?Number(a[sort.key]||0)-Number(b[sort.key]||0):collator.compare(String(a[sort.key]||''),String(b[sort.key]||''));return sort.dir==='asc'?result:-result})};
   const renderSummary=()=>{summaryRoot.innerHTML='';const count=byId('cgmaMemberCount');const total=rows.reduce((sum,row)=>sum+Number(row.amount||0),0);if(count)count.textContent=`${rows.length}명 · 회비 ${total.toLocaleString('ko-KR')}원`};

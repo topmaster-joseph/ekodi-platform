@@ -1,3 +1,5 @@
+// 저장 진행 안내(2026-12-07): 화면 어디를 보고 있어도 보이도록 아래쪽 가운데에 떠 있는 안내.
+function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let el=document.getElementById('ekodiSaveToast');if(!el){el=document.createElement('div');el.id='ekodiSaveToast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483000;max-width:min(92vw,560px);padding:12px 20px;border-radius:999px;font:700 15px/1.35 system-ui,-apple-system,"Malgun Gothic",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .2s;text-align:center';document.body.append(el)}clearTimeout(el._ekodiTimer);const color={busy:'#1f3a5f',ok:'#1d6b3d',error:'#a23b2b'}[kind]||'#1f3a5f';el.style.background=color;el.style.color='#fff';el.textContent=(kind==='busy'?'⏳ ':kind==='ok'?'✓ ':'⚠ ')+String(text||'');el.hidden=false;el.style.opacity='1';el.dataset.kind=kind;if(kind!=='busy')el._ekodiTimer=setTimeout(()=>{el.style.opacity='0';el._ekodiTimer=setTimeout(()=>{el.hidden=true},250)},kind==='error'?6000:2500)}
 // 청계면상인회 수입·지출 화면 — 총무용(관리)과 회원용(열람)이 같은 모듈을 쓴다.
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
@@ -47,10 +49,10 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   }
   const message = (text, error = false) => { const el = $('#cgmaAccMessage'); if (el) { el.textContent = text || ''; el.dataset.error = error ? 'true' : 'false'; el.hidden = !text; } };
   async function act(label, work, done) {
-    if (busy) return; busy = true; state(`${label} 중`); message(`${label} 중입니다…`);
+    if (busy) return; busy = true; state(`${label} 중`); message(`${label} 중입니다…`); saveToast(`${label} 중입니다…`, 'busy');
     // work()가 서버 응답 객체를 돌려주면 안내 문구로 쓰지 않는다(문자열만 안내).
-    try { const note = await work(); await refresh(true); message(typeof note === 'string' && note ? note : done || '저장했습니다.'); state('저장됨'); }
-    catch (error) { message(error.message, true); state(`${label} 실패`); if (error.code === 'CGMA_ACCOUNTING_CONFLICT' || error.code === 'CGMA_ACCOUNTING_SHEET_CHANGED') await refresh(true); }
+    try { const note = await work(); await refresh(true); const doneText = typeof note === 'string' && note ? note : done || '저장했습니다.'; message(doneText); saveToast(doneText, 'ok'); state('저장됨'); }
+    catch (error) { message(error.message, true); saveToast(`${label} 실패: ${error.message}`, 'error'); state(`${label} 실패`); if (error.code === 'CGMA_ACCOUNTING_CONFLICT' || error.code === 'CGMA_ACCOUNTING_SHEET_CHANGED') await refresh(true); }
     finally { busy = false; }
   }
   // 삭제 같은 되돌리기 어려운 동작은 같은 버튼을 한 번 더 눌러 확정한다(팝업 없음).

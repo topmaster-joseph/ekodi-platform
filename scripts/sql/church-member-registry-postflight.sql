@@ -9,5 +9,6 @@ select jsonb_build_object(
   'upsert', to_regprocedure('public.church_registry_upsert(text,jsonb,uuid)') is not null,
   'event_add', to_regprocedure('public.church_registry_event_add(text,jsonb,uuid)') is not null,
   'anon_no_exec', not has_function_privilege('anon','public.church_registry_list(text,text,text,integer)','execute'),
-  'auth_no_exec', not has_function_privilege('authenticated','public.church_registry_upsert(text,jsonb,uuid)','execute')
+  'auth_no_exec', not has_function_privilege('authenticated','public.church_registry_upsert(text,jsonb,uuid)','execute'),
+  'auditor_role', exists(select 1 from pg_constraint where conname='staff_role_check' and pg_get_constraintdef(oid) like '%site_ai_auditor%')
 ) as result;

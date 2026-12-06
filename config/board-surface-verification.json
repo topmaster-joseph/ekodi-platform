@@ -45,8 +45,9 @@
     {
       "id": "ekodimission.board",
       "path": "/ekodimission/board",
-      "enabled": true,
-      "kind": "board"
+      "enabled": false,
+      "kind": "board",
+      "verificationNote": "login-required-board-401-excluded-from-logged-out-smoke-20261207"
     },
     {
       "id": "ekodichurch.board",

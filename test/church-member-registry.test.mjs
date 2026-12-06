@@ -29,7 +29,7 @@ test('registry history and audit are private and service-role only', () => {
 });
 
 test('church-pastor-api limits registry to pastoral roles (not finance or viewer)', () => {
-  assert.match(api, /church_registry:\['senior_pastor','pastor','care_staff','staff'\]/);
+  assert.match(api, /church_registry:\['senior_pastor','pastor','care_staff','staff'(,SITE_AI_AUDITOR)?\]/);
   assert.match(api, /church_registry:\['senior_pastor','pastor','staff'\]/);
   assert.match(api, /rpc\('church_registry_get'/);
   assert.match(api, /rpc\('church_registry_upsert'/);
