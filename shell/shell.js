@@ -465,9 +465,19 @@ async function fetchJson(url){const response=await fetch(url,{mode:'cors'});if(!
 // Site-wide activity-time points for signed-in members (owner policy
 // 2026-12-04). Server-measured and server-gated; a site without an enabled
 // active rule stops the clock on the first reply. Never blocks the page.
+// Tenant spaces (e.g. /ekodichurch) are injected as service "space"; the points
+// site is the manifest service whose canonical path owns the current page
+// (owner report 2026-12-07: 에코디교회 earned 0 P because siteId was "space").
+function pointsSiteIdFor(currentService,services,pathname){
+  const root='/'+String(pathname||'/').split('/').filter(Boolean)[0];
+  const owner=(services||[]).find(item=>{try{const p=new URL(item.url).pathname.replace(/\/+$/,'');return p.length>1&&p===root;}catch{return false;}});
+  return owner?.id||currentService?.id||'';
+}
 function startPointsPresence(){
   if(!service?.id||service.id==='my'||location.hostname.toLowerCase()!=='ekodi.kr'||!localMemberSession()||handoffPending())return;
-  import('/points-presence.js').then(m=>m.startPresence({siteId:service.id})).catch(()=>{});
+  const siteId=pointsSiteIdFor(service,manifest?.services,location.pathname);
+  if(!siteId||siteId==='my')return;
+  import('/points-presence.js').then(m=>m.startPresence({siteId})).catch(()=>{});
 }
 async function boot(){
   // Both files are public and independent. Start together so the first render
