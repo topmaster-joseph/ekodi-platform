@@ -1568,7 +1568,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   }
   async function cgmaEdocAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-edoc-admin.js?v=edocs-27c327f21d',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaEdocAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
   async function cgmaFestivalAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-motor-festival-admin.js?v=20261019-festival-1',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaMotorFestivalAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
-  async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261206f',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
+  async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261206g',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
   // 정회원 명단/승인: 명단 확인·추가등록(원본 시트 동기화)과 가입신청 승인을 한 화면에. 예전 주소(/applications)도 여기로 연다.
   async function cgmaMemberAdmin(){
     const main=$('mainPanel');
