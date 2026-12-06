@@ -285,6 +285,10 @@ def check_role_and_refresh(browser, base, fixture):
         page.locator("#verifiedSpacesList .space-select").first.click()
         page.locator("#viewGrowth").click()
         page.locator("#siteAiCollaborationCheck").click()
+        page.wait_for_function(
+            "document.querySelector('#siteAiCollaborationStatus').textContent.includes('관리자 권한이 없습니다')",
+            timeout=10000
+        )
         check("관리자 권한이 없습니다" in page.locator("#siteAiCollaborationStatus").inner_text(),
               "Site AI Desk must separately deny store-staff access")
         check(page.locator("#growthWorkspaceDetails").get_by_text("공식 완료 주문·매출 조회").count() == 0,
