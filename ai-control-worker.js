@@ -780,6 +780,11 @@ export default{async fetch(request,env,ctx){
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/stats/')return statsAsset(request,env,'stats','text/html; charset=utf-8','stats');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/client')return statsAsset(request,env,'stats.js','text/javascript; charset=utf-8','stats-client');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/engine')return statsAsset(request,env,'stats-engine.js','text/javascript; charset=utf-8','stats-engine');
+  // EKODI-AUTOMATION-APP-001: one-click GitHub App manifest page; its form alone may post to github.com.
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/automation-app')return Response.redirect(new URL('/ai/automation-app/'+url.search,request.url).toString(),301);
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/automation-app/'){const r=await statsAsset(request,env,'automation-app','text/html; charset=utf-8','automation-app');r.headers.set('content-security-policy',r.headers.get('content-security-policy').replace("form-action 'self'","form-action 'self' https://github.com"));r.headers.set('x-robots-tag','noindex, nofollow');return r;}
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/automation-app/style')return statsAsset(request,env,'automation-app.css','text/css; charset=utf-8','automation-app-style');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/automation-app/client')return statsAsset(request,env,'automation-app.js','text/javascript; charset=utf-8','automation-app-client');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/ui/account.js')return statsAsset(request,env,'account.js','text/javascript; charset=utf-8','ui-account');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/ui/account.css')return statsAsset(request,env,'account.css','text/css; charset=utf-8','ui-account-style');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/stats-core.mjs')return statsAsset(request,env,'stats-core.mjs','text/javascript; charset=utf-8','stats-core');
