@@ -67,3 +67,11 @@ test('strategy is labelled rule-based and covers what/why/when/how per audience'
   assert.ok(s.actions.length>=6);for(const a of s.actions)for(const k of ['what','why','when','how'])assert.ok(a[k]);
   assert.equal(strategyFor('nope').actions[0].what,'자료가 부족 — 원출처 확인 후 판단 보류');
 });
+
+test('eti-0.2: Naver relative search averages into velocity; research sources averaged; no Naver-only score',()=>{
+  const naver=series(420,(i,n)=>i<n-28?40:80);
+  const r=computeEti({attention:{ko:flat(1000)},search:{naver},research:{2024:100,2025:200},preprints:{2024:50,2025:50},repos:{2024:40,2025:20}},{now:NOW});
+  const v=r.dimensions.find(d=>d.id==='velocity');assert.ok(v.score>50&&v.score<100);assert.equal(v.basis.change28dVsPrev28d,0);
+  const ind=r.dimensions.find(d=>d.id==='industrial');assert.equal(ind.basis.sources.length,3);assert.ok(ind.score>40&&ind.score<70);
+  assert.equal(computeEti({search:{naver}},{now:NOW}).eti,null);
+});

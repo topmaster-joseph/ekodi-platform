@@ -4,7 +4,7 @@
 // engine result (ETI); unconnected sources are labelled 미연동 and never shown as connected.
 // Observed data, EKODI interpretation and statistical forecast are separate blocks on screen.
 import { TREND_SOURCES, TREND_DOMAINS, TREND_WATCHLIST, TREND_CATALOG_AS_OF, watchlistById } from './trend-foundry/sources.mjs';
-import { PROVIDERS, cleanQuery, isHangul, wikiResolveRequest, normalizeWikiResolve, pageviewsRequest, normalizePageviews, gdeltRequest, normalizeGdelt, openalexRequest, normalizeOpenalex } from './trend-foundry/adapters.mjs';
+import { PROVIDERS, cleanQuery, isHangul, wikiResolveRequest, normalizeWikiResolve, pageviewsRequest, normalizePageviews, gdeltRequest, normalizeGdelt, openalexRequest, normalizeOpenalex, naverCredentials, naverSearchRequest, normalizeNaverSearch, naverShoppingRequest, normalizeNaverShopping, SHOPPING_CATEGORIES, arxivYearRequest, parseArxivTotal, githubYearRequest, normalizeGithubTotal } from './trend-foundry/adapters.mjs';
 import { computeEti, strategyFor, resolveWeights, weekly, ETI_VERSION, DIMENSIONS, LIFECYCLE, DEFAULT_WEIGHTS } from './trend-foundry/eti-engine.mjs';
 
 export const TREND_ROUTE='ekodi-trend';
@@ -32,22 +32,24 @@ function take(p,s,t){
   if(p.dailyMax!=null&&s.dayUsed>=p.dailyMax){s.lockedUntil=nextUtcMidnight(t);s.lockReason='free_quota_locked';return 'free_quota_locked'}
   s.used++;s.dayUsed++;return null;
 }
-export async function providerFetch(providerId,url,normalize,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now(),notFoundValue}={}){
-  const p=PROVIDERS[providerId],s=state[providerId],key='https://ekodi.kr/__trend_cache/'+providerId+'?u='+encodeURIComponent(url);
+export async function providerFetch(providerId,url,normalize,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now(),notFoundValue,method='GET',body=null,headers:extraHeaders={},text=false,accept='application/json'}={}){
+  const p=PROVIDERS[providerId],s=state[providerId],key='https://ekodi.kr/__trend_cache/'+providerId+'?u='+encodeURIComponent(url)+(body?'&b='+encodeURIComponent(body):'');
   const cached=await cacheGet(key);if(cached)return {data:cached,cache:'hit'};
   // Last-good copy survives isolate restarts (Cache API, 30 days): an upstream outage shows the last observed values, never a bare error.
   const lastGoodKey=key+'&lastgood=1';
-  const t=now(),stale=s.lastGood.get(url)??await cacheGet(lastGoodKey);
+  const memKey=body?url+'#'+body:url;const t=now(),stale=s.lastGood.get(memKey)??await cacheGet(lastGoodKey);
   if(t<s.openUntil){if(stale)return {data:stale,cache:'stale',reason:'upstream_circuit_open'};return {data:null,error:'upstream_circuit_open'}}
   const blocked=take(p,s,t);if(blocked){if(stale)return {data:stale,cache:'stale',reason:blocked};return {data:null,error:blocked}}
   try{
-    const res=await fetchImpl(url,{method:'GET',redirect:'manual',headers:{accept:'application/json','user-agent':UA,'api-user-agent':UA},signal:AbortSignal.timeout(BREAKER.timeoutMs)});
+    const init={method,redirect:'manual',headers:{accept,'user-agent':UA,'api-user-agent':UA,...extraHeaders},signal:AbortSignal.timeout(BREAKER.timeoutMs)};if(body){init.body=body;init.headers['content-type']='application/json'}
+    const res=await fetchImpl(url,init);
     if(res.status===404&&notFoundValue!==undefined){s.failures=0;return {data:notFoundValue,cache:'miss'}}
+    if(res.status===403&&providerId==='github'){s.lockedUntil=t+60000;s.lockReason='upstream_rate_limited';throw new Error('upstream_http_403')}
     if(res.status===429){s.lockedUntil=providerId==='openalex'?nextUtcMidnight(t):t+60000;s.lockReason=providerId==='openalex'?'free_quota_locked':'upstream_rate_limited';throw new Error('upstream_http_429')}
     if(res.status>=300&&res.status<400)throw new Error('upstream_redirect_refused');
     if(!res.ok)throw new Error('upstream_http_'+res.status);
-    const data=normalize(await res.json());
-    s.failures=0;s.lastSuccessAt=new Date(t).toISOString();s.lastGood.set(url,data);if(s.lastGood.size>300)s.lastGood.delete(s.lastGood.keys().next().value);
+    const data=normalize(text?await res.text():await res.json());
+    s.failures=0;s.lastSuccessAt=new Date(t).toISOString();s.lastGood.set(memKey,data);if(s.lastGood.size>300)s.lastGood.delete(s.lastGood.keys().next().value);
     cachePut(key,data,p.ttl,ctx);cachePut(lastGoodKey,data,BREAKER.lastGoodTtlSec,ctx);return {data,cache:'miss'};
   }catch(error){
     s.failures++;s.lastFailureAt=new Date(t).toISOString();s.lastError=String(error?.message||error).slice(0,120);
@@ -56,15 +58,18 @@ export async function providerFetch(providerId,url,normalize,{fetchImpl=globalTh
     return {data:null,error:'upstream_unavailable'};
   }
 }
-export function trendHealth(now=Date.now()){
+export function trendHealth(now=Date.now(),env={}){const TREND_SOURCES=sourcesWithStatus(env);
   return {service:'ekodi-trend',engine:ETI_VERSION,checkedAt:new Date(now).toISOString(),
     sources:{live:TREND_SOURCES.filter(s=>s.mode==='live_adapter').map(s=>s.id),credentialRequired:TREND_SOURCES.filter(s=>s.mode==='credential_required').map(s=>s.id),catalogOnly:TREND_SOURCES.filter(s=>s.mode==='catalog_only').map(s=>s.id),noOfficialApi:TREND_SOURCES.filter(s=>s.mode==='no_official_api').map(s=>s.id)},
     providers:Object.fromEntries(Object.entries(PROVIDERS).map(([id,p])=>{const s=state[id];return [id,{costPerCall:p.costPerCall,paidOverageAllowed:false,breakerOpen:now<s.openUntil,locked:now<s.lockedUntil,lockReason:now<s.lockedUntil?s.lockReason:null,lockedUntil:now<s.lockedUntil?new Date(s.lockedUntil).toISOString():null,usedToday:s.day===new Date(now).toISOString().slice(0,10)?s.dayUsed:0,dailyMax:p.dailyMax,consecutiveFailures:s.failures,lastSuccessAt:s.lastSuccessAt,lastFailureAt:s.lastFailureAt,lastError:s.lastError,scope:'per_worker_isolate'}]})),
     storage:{personalDataStored:false,interestsStoredIn:'browser_localStorage'}};
 }
+// Keyed sources become live only when their credential is actually configured on the Worker.
+const KEYED={'naver-datalab':e=>!!naverCredentials(e),'naver-shopping-insight':e=>!!naverCredentials(e)};
+export function sourcesWithStatus(env={}){return TREND_SOURCES.map(s=>KEYED[s.id]?{...s,mode:KEYED[s.id](env)?'live_adapter':'credential_required'}:s)}
 export function trendCatalog(env={}){
   const w=resolveWeights(env.TREND_ETI_WEIGHTS);
-  return {domains:TREND_DOMAINS,watchlist:TREND_WATCHLIST,sources:TREND_SOURCES,dimensions:DIMENSIONS,lifecycle:LIFECYCLE,
+  return {domains:TREND_DOMAINS,watchlist:TREND_WATCHLIST,sources:sourcesWithStatus(env),dimensions:DIMENSIONS,lifecycle:LIFECYCLE,
     eti:{engine:ETI_VERSION,weights:w.weights,weightsSource:w.source,defaultWeights:DEFAULT_WEIGHTS,range:[0,100]},asOf:TREND_CATALOG_AS_OF};
 }
 
@@ -85,8 +90,12 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
     if(pv.data?.length){attention[lang]=pv.data;provenance.push({source:'wikipedia-pageviews',label:`${lang}.wikipedia — ${titles[lang]}`,url:pr.sourceUrl,period:`${pr.start}~${pr.end}`,cache:pv.cache,stale:pv.cache==='stale'})}
     else if(pv.error)notes.push(`wikipedia_${lang}_`+pv.error);
   }
+  // 2b) Naver DataLab search interest (Korean) when the key is configured
+  let search=null;const nc=naverCredentials(env),kw=base.ko||(isHangul(String(query||''))?query:null)||titles.ko;
+  if(nc&&kw){const nr=naverSearchRequest(kw,{now:new Date(t)});const nv=await providerFetch('naver',nr.url,j=>normalizeNaverSearch(j,nr),{...opt,method:'POST',body:nr.body,headers:{'x-naver-client-id':nc.id,'x-naver-client-secret':nc.secret}});
+    if(nv.data?.length){search={naver:nv.data};provenance.push({source:'naver-datalab',label:'네이버 데이터랩 검색어트렌드 — '+kw,url:nr.sourceUrl,period:`${nr.start}~${nr.end}`,cache:nv.cache,stale:nv.cache==='stale'})}else notes.push('naver_'+nv.error)}
   // 3) deep sources (news, research) on demand only — protects free quotas
-  let news=null,research=null;const phrase=titles.en||base.en;
+  let news=null,research=null,preprints=null,repos=null;const phrase=titles.en||base.en;
   if(deep&&phrase){
     const g=gdeltRequest(phrase);const gr=await providerFetch('gdelt',g.url,normalizeGdelt,opt);
     if(gr.data?.length>=84){news=gr.data;provenance.push({source:'gdelt-doc',label:'GDELT — '+g.phrase,url:g.sourceUrl,period:`${gr.data[0].date}~${gr.data.at(-1).date}`,cache:gr.cache,stale:gr.cache==='stale'})}
@@ -94,12 +103,18 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
     const o=openalexRequest(phrase,{now:new Date(t),apiKey:env.OPENALEX_API_KEY||null});const or=await providerFetch('openalex',o.url,normalizeOpenalex,opt);
     if(or.data){research=or.data.years;provenance.push({source:'openalex',label:'OpenAlex — "'+phrase+'"',url:o.sourceUrl,period:Object.keys(research).join(','),cache:or.cache,stale:or.cache==='stale'})}
     else notes.push('openalex_'+or.error);
+    const y=new Date(t).getUTCFullYear(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    const yearly=async(id,mk,parse,o2={})=>{const out={};let srcUrl=null;for(const yr of [y-2,y-1]){const rq=mk(phrase,yr);srcUrl=rq.sourceUrl;const r=await providerFetch(id,rq.url,parse,{...opt,...o2});if(r.data==null)return {error:r.error};if(id==='arxiv'&&r.cache==='miss'&&yr===y-2)await sleep(3100);out[yr]=typeof r.data==='number'?r.data:r.data.total}return {years:out,url:srcUrl}};
+    const ax=await yearly('arxiv',arxivYearRequest,parseArxivTotal,{text:true,accept:'application/atom+xml'});
+    if(ax.years){preprints=ax.years;provenance.push({source:'arxiv',label:'arXiv — "'+phrase+'"',url:ax.url,period:Object.keys(ax.years).join(','),cache:'miss',stale:false})}else notes.push('arxiv_'+ax.error);
+    const gh=await yearly('github',githubYearRequest,normalizeGithubTotal,{accept:'application/vnd.github+json',headers:env.GITHUB_TRENDS_TOKEN?{authorization:'Bearer '+env.GITHUB_TRENDS_TOKEN}:{}});
+    if(gh.years){repos=gh.years;provenance.push({source:'github',label:'GitHub 저장소 — "'+phrase+'"',url:gh.url,period:Object.keys(gh.years).join(','),cache:'miss',stale:false})}else notes.push('github_'+gh.error);
   }
   const w=resolveWeights(env.TREND_ETI_WEIGHTS);
-  const analysis=computeEti({attention,news,research},{weights:w.weights,now:new Date(t)});
+  const analysis=computeEti({attention,search,news,research,preprints,repos},{weights:w.weights,now:new Date(t)});
   const weeks=s=>s?weekly(s).slice(-60).map(v=>Math.round(v*10)/10):null;
   return {topic:{id:base.id,domain:base.domain,ko:base.ko,en:base.en,stats:base.stats},resolved:titles,scope,deep,
-    observed:{kind:'observed',attentionWeekly:{ko:weeks(attention.ko),en:weeks(attention.en)},attentionLastDate:(attention.ko||attention.en)?.at(-1)?.date||null,newsWeekly:weeks(news),researchByYear:research},
+    observed:{kind:'observed',attentionWeekly:{ko:weeks(attention.ko),en:weeks(attention.en)},attentionLastDate:(attention.ko||attention.en)?.at(-1)?.date||null,newsWeekly:weeks(news),naverWeekly:weeks(search?.naver),researchByYear:research,preprintsByYear:preprints,reposByYear:repos},
     interpretation:{kind:'ekodi_interpretation',engine:analysis.engine,status:analysis.status,eti:analysis.eti,dimensions:analysis.dimensions,reliability:analysis.reliability,uncertainty:analysis.uncertainty,lifecycle:analysis.lifecycle,explanation:analysis.explanation,weightsSource:w.source},
     forecast:{kind:'statistical_forecast',...analysis.forecast},
     strategy:strategyFor(analysis.lifecycle),
@@ -115,7 +130,17 @@ export async function routeTrend(request,env={},ctx,{fetchImpl=globalThis.fetch,
   if(path===PREFIX+'/app.css')return new Response(head?null:TREND_CSS,{headers:headers('text/css; charset=utf-8')});
   if(path===PREFIX+'/app.js')return new Response(head?null:TREND_JS,{headers:headers('text/javascript; charset=utf-8')});
   if(path===PREFIX+'/api/catalog')return json({ok:true,...trendCatalog(env)},200,{'cache-control':'public, max-age=600'});
-  if(path===PREFIX+'/api/health')return json({ok:true,...trendHealth()});
+  if(path===PREFIX+'/api/health')return json({ok:true,...trendHealth(Date.now(),env)});
+  if(path===PREFIX+'/api/shopping'){
+    const nc=naverCredentials(env);if(!nc)return json({ok:false,error:'credential_required',source:'naver-shopping-insight'},503);
+    const t=(now||Date.now)();const out=[];const notes=[];
+    for(let i=0;i<SHOPPING_CATEGORIES.length;i+=3){const rq=naverShoppingRequest(SHOPPING_CATEGORIES.slice(i,i+3),{now:new Date(t)});
+      const r=await providerFetch('naver',rq.url,j=>normalizeNaverShopping(j,rq),{fetchImpl,ctx,now:now||Date.now,method:'POST',body:rq.body,headers:{'x-naver-client-id':nc.id,'x-naver-client-secret':nc.secret}});
+      if(!r.data){notes.push(r.error);continue}
+      for(const c of r.data){const v=c.series.map(p=>p.value),n=v.length,m=(a,b)=>v.slice(n-b,n-a).reduce((x,y)=>x+y,0)/(b-a);const prev=m(28,56),rec=m(0,28);out.push({name:c.name,change28d:prev>0?Math.round((rec/prev-1)*1e4)/1e4:null,weekly:weekly(c.series).map(x=>Math.round(x*10)/10),period:`${rq.start}~${rq.end}`,stale:r.cache==='stale'})}}
+    if(!out.length)return json({ok:false,error:'no_observed_data',notes},503,{'retry-after':'60'});
+    return json({ok:true,kind:'observed',source:'naver-shopping-insight',sourceUrl:'https://datalab.naver.com/shoppingInsight/sCategory.naver',note:'분야별 비율은 같은 요청(최대 3개 분야) 안에서만 비교 가능해, 각 분야의 최근 28일 변화율만 표시합니다.',categories:out,retrievedAt:new Date(t).toISOString(),notes},200,{'cache-control':'public, max-age=900'});
+  }
   if(path===PREFIX+'/api/signal'){
     const scope=url.searchParams.get('scope')==='korea'?'korea':'world',deep=url.searchParams.get('deep')==='1';
     let topic=null,query=null;
@@ -187,7 +212,7 @@ export const TREND_CSS=`:root{--tr-ink:#0d1626;--tr-sub:#5b6678;--tr-line:#e4e8e
 .tr-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.74rem;font-weight:700}.b-live{background:#dcfce7;color:#166534}.b-key{background:#fef3c7;color:#92400e}.b-cat{background:#eef2f8;color:#475569}.b-no{background:#fee2e2;color:#991b1b}
 .tr-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.tr-list li{border:1px solid var(--tr-line);border-radius:10px;padding:10px;font-size:.88rem}
 .tr-btn{border:0;border-radius:10px;background:var(--tr-ink);color:#fff;font:inherit;font-weight:700;padding:8px 13px;cursor:pointer}.tr-btn.alt{background:#eef2f8;color:var(--tr-ink)}
-.tr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-head h2{margin:0;font-size:1.3rem}.tr-key.c0{color:#0e7c6b}.tr-key.c1{color:#c9a24a}.tr-key.c2{color:#1f5eff}
+.tr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-head h2{margin:0;font-size:1.3rem}.tr-key.c0{color:#0e7c6b}.tr-key.c1{color:#c9a24a}.tr-key.c2{color:#1f5eff}.tr-key.c3{color:#03a94d}
 .tr-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .tr-retry{margin-top:8px;padding:8px 14px;border:1px solid #d6dbe4;border-radius:10px;background:#fff;font:inherit;cursor:pointer}.tr-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.tr-muted{color:var(--tr-sub);font-size:.88rem}.tr-foot{color:var(--tr-sub);font-size:.8rem;margin:14px 2px}
 @media (max-width:720px){.tr-grid{grid-template-columns:1fr}.tr-hero{padding:22px 16px;border-radius:16px}.tr-art{width:220px;height:220px;right:-60px}.tr-panel,.tr-detail{padding:14px}}
@@ -223,18 +248,22 @@ function render(){const P=$('trPanel');document.querySelectorAll('.tr-tab').forE
   P.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;render()});
   rankView(ids,sub==='top'?byEti:sub==='up'?byVel(1):byVel(-1),sub==='up'?s=>(vel(s)||{}).change28dVsPrev28d>0.05:sub==='down'?s=>(vel(s)||{}).change28dVsPrev28d<-0.05:null,base);return}
  if(tab==='domains'){P.innerHTML='<div class="tr-chips">'+C.domains.map(d=>'<button type="button" class="tr-chip" data-d="'+d.id+'" aria-pressed="'+(d.id===domain)+'">'+esc(L(d.ko,d.en))+'</button>').join('')+'</div><div id="trRankWrap"></div>';
-  P.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{domain=b.dataset.d;render()});rankView(C.watchlist.filter(t=>t.domain===domain).map(t=>t.id),byEti,null,base);return}
+  P.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{domain=b.dataset.d;render()});if(domain==='consumer')shopping(P);rankView(C.watchlist.filter(t=>t.domain===domain).map(t=>t.id),byEti,null,base);return}
  if(tab==='radar'){P.innerHTML='<p class="tr-muted">'+L('아직 대중화되지 않았지만 관심이 빠르게 늘어나는 초기징후·출현·재부상 단계 주제입니다. 판정은 관측 데이터에 대한 규칙 기반 분류입니다.','Topics in weak-signal, emerging or resurgence stages (rule-based classification of observed data).')+'</p><div id="trRankWrap"></div>';
   rankView(ids,byVel(1),s=>['signal','emerging','resurgence','growth'].includes(s.interpretation.lifecycle)&&s.interpretation.eti!=null,base);return}
  if(tab==='opportunity'){P.innerHTML='<p class="tr-muted">'+L('성장·출현 단계 주제를 대상별 실행 제안과 함께 봅니다(규칙 기반 제안, AI 해석 아님). 주제를 누르면 무엇을·왜·언제·어떻게를 확인할 수 있습니다.','Growth/emerging topics with rule-based action prompts per audience.')+'</p><div id="trRankWrap"></div>';
   rankView(ids,byEti,s=>['growth','emerging','signal'].includes(s.interpretation.lifecycle),base);return}
  if(tab==='mine'){const f=store.get('ekodiTrendMine',[]);P.innerHTML='<p class="tr-muted">'+L('이 브라우저에 저장한 관심 트렌드입니다. 로그인 계정 저장·알림은 다음 단계에서 제공합니다.','Saved in this browser. Account sync and alerts come next.')+'</p>'+(f.length?'<ol class="tr-rank">'+f.map((x,i)=>'<li><span class="tr-n">'+(i+1)+'</span><div><button type="button" class="tr-name" data-mine="'+i+'">'+esc(x.label)+'</button></div><div><button type="button" class="tr-btn alt" data-del="'+i+'">'+L('삭제','Remove')+'</button></div></li>').join('')+'</ol>':'<p>'+L('아직 저장한 트렌드가 없습니다. 주제 상세에서 ‘관심 저장’을 누르세요.','Nothing saved yet.')+'</p>');
   P.querySelectorAll('[data-mine]').forEach(b=>b.onclick=()=>{const x=f[+b.dataset.mine];x.topic?openTopic(x.topic):openQuery(x.q)});P.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{f.splice(+b.dataset.del,1);store.set('ekodiTrendMine',f);render()});return}
- if(tab==='method'){const badge=m=>m==='live_adapter'?'<span class="tr-badge b-live">'+L('실시간 연동','live')+'</span>':m==='credential_required'?'<span class="tr-badge b-key">'+L('인증키 필요 · 미연동','key required')+'</span>':m==='no_official_api'?'<span class="tr-badge b-no">'+L('공식 API 없음 · 미연동','no official API')+'</span>':'<span class="tr-badge b-cat">'+L('출처 안내 · 미연동','catalog only')+'</span>';
+ if(tab==='method'){const badge=m=>m==='linked_service'?'<span class="tr-badge b-live">'+L('에코디 서비스 연계','linked EKODI service')+'</span>':m==='live_adapter'?'<span class="tr-badge b-live">'+L('실시간 연동','live')+'</span>':m==='credential_required'?'<span class="tr-badge b-key">'+L('인증키 필요 · 미연동','key required')+'</span>':m==='no_official_api'?'<span class="tr-badge b-no">'+L('공식 API 없음 · 미연동','no official API')+'</span>':'<span class="tr-badge b-cat">'+L('출처 안내 · 미연동','catalog only')+'</span>';
   P.innerHTML='<h3>EKODI Trend Index (ETI) '+esc(C.eti.engine)+'</h3><p class="tr-muted">'+L('0~100 지수. 차원별 점수를 가중 평균하며, 산출에 필요한 가중치 합이 0.55 미만이거나 관심도·변화속도 자료가 없으면 지수를 만들지 않습니다. 데이터 신뢰도와 예측 불확실성은 별도 지표입니다. 가중치 출처: ','0–100 weighted index; withheld when data is insufficient. Reliability and uncertainty are separate. Weights: ')+esc(C.eti.weightsSource)+'</p><div class="tr-table"><table><thead><tr><th>'+L('차원','Dimension')+'</th><th>'+L('가중치','Weight')+'</th><th>'+L('근거 데이터','Basis')+'</th></tr></thead><tbody>'+
-  C.dimensions.map(d=>'<tr><td>'+esc(L(d.ko,d.en))+'</td><td>'+C.eti.weights[d.id]+'</td><td>'+esc(({interest:L('최근 28일 일평균 위키백과 조회수(로그 척도)','28-day mean Wikipedia views (log)'),velocity:L('최근 28일 대비 직전 28일 변화율','28d vs prior 28d'),acceleration:L('변화율의 변화','change of change'),persistence:L('최근 12주 중 52주 중앙값 이상인 주 비율','share of recent weeks above 52w median'),spread:L('상승 중인 독립 출처 비율(ko·en·뉴스·연구)','share of rising independent sources'),industrial:L('OpenAlex 연구 논문 전년 대비 증가율','OpenAlex works YoY'),social:L('GDELT 뉴스 언급 비중 변화','GDELT news share change')})[d.id])+'</td></tr>').join('')+'</tbody></table></div>'+
+  C.dimensions.map(d=>'<tr><td>'+esc(L(d.ko,d.en))+'</td><td>'+C.eti.weights[d.id]+'</td><td>'+esc(({interest:L('최근 28일 일평균 위키백과 조회수(로그 척도)','28-day mean Wikipedia views (log)'),velocity:L('최근 28일 대비 직전 28일 변화율(위키백과, 연동 시 네이버 검색 평균)','28d vs prior 28d (Wikipedia; Naver search averaged when connected)'),acceleration:L('변화율의 변화','change of change'),persistence:L('최근 12주 중 52주 중앙값 이상인 주 비율','share of recent weeks above 52w median'),spread:L('상승 중인 독립 출처 비율(위키 ko·en·네이버·뉴스·연구·개발)','share of rising independent sources'),industrial:L('연구 논문(OpenAlex)·프리프린트(arXiv)·신규 저장소(GitHub) 전년 대비 증가율 평균','YoY growth of works, preprints and repositories'),social:L('GDELT 뉴스 언급 비중 변화','GDELT news share change')})[d.id])+'</td></tr>').join('')+'</tbody></table></div>'+
   '<p class="tr-muted">'+L('생애주기: ','Lifecycle: ')+C.lifecycle.map(l=>esc(L(l.ko,l.en))).join(' → ')+'</p><h3>'+L('데이터 출처와 연동 상태','Sources and connection status')+'</h3><ul class="tr-list">'+C.sources.map(s=>'<li><b>'+esc(s.name)+'</b> '+badge(s.mode)+'<br><span class="tr-meta">'+esc(s.note)+'</span><br><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.url)+'</a></li>').join('')+'</ul><p class="tr-muted">'+L('글로벌 트렌드 지도는 국가별 출처 연동 후 제공합니다(현재 미제공). 목록 기준일 ','Global map comes after country-level sources are connected. Catalog as of ')+esc(C.asOf)+'</p>';return}
 }
+function shopping(P){const live=(C.sources.find(x=>x.id==='naver-shopping-insight')||{}).mode==='live_adapter';const box=document.createElement('div');box.className='tr-block';P.appendChild(box);
+ if(!live){box.innerHTML='<p class="tr-muted">'+L('네이버 쇼핑인사이트(쇼핑 분야별 클릭 추이)는 인증키 등록 후 표시됩니다 — 미연동.','Naver Shopping Insight appears once its key is registered (not connected).')+'</p>';return}
+ box.innerHTML='<p class="tr-muted">'+L('쇼핑 분야별 클릭 변화 불러오는 중…','Loading shopping categories…')+'</p>';
+ api('/trend/api/shopping').then(j=>{box.innerHTML='<h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('쇼핑 분야별 클릭 변화(최근 28일)','Shopping category clicks, 28-day change')+'</h3><ol class="tr-rank">'+j.categories.sort((a,b)=>(b.change28d??-9)-(a.change28d??-9)).map((c,i)=>{const ch=c.change28d==null?null:Math.round(c.change28d*100);return '<li><span class="tr-n">'+String(i+1).padStart(2,'0')+'</span><div><b>'+esc(c.name)+'</b></div><div class="tr-score '+(ch==null?'':ch>=0?'tr-up':'tr-down')+'">'+(ch==null?'—':(ch>=0?'+':'')+ch+'%')+'</div></li>'}).join('')+'</ol><p class="tr-meta">'+esc(j.note)+' · '+L('출처','Source')+': <a href="'+esc(j.sourceUrl)+'" target="_blank" rel="noopener">'+L('네이버 데이터랩 쇼핑인사이트','Naver DataLab Shopping Insight')+'</a> · '+esc(j.retrievedAt)+'</p>'}).catch(e=>{box.innerHTML='<p class="tr-alert">'+L('쇼핑인사이트 응답을 받지 못했습니다.','Shopping Insight did not respond.')+' ('+esc(e.message)+')</p>'})}
 // ---------- detail ----------
 function lineChart(series,labels){const all=series.flatMap(s=>s.data.filter(v=>v!=null));if(!all.length)return '';const W=520,H=200,Lm=48,R=10,T=10,B=24,n=Math.max(...series.map(s=>s.data.length));let hi=Math.max(...all),lo=0;if(hi===lo)hi=lo+1;
  const X=i=>Lm+(n<2?0:i/(n-1))*(W-Lm-R),Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);let g='';for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3,y=Y(v);g+='<line x1="'+Lm+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="#e4e8ef"/><text x="'+(Lm-5)+'" y="'+(y+4)+'" text-anchor="end">'+(v>=1000?Math.round(v/100)/10+'k':Math.round(v*10)/10)+'</text>'}
@@ -249,18 +278,21 @@ function radar(dims){const W=260,c=130,r=95,n=dims.length;const pt=(i,v)=>{const
 function detailHtml(s){const it=s.interpretation,fc=s.forecast,t=s.topic,ob=s.observed;const title=esc(t.ko&&lang==='ko'?t.ko:(t.en||t.ko));
  const ser=[];if(ob.attentionWeekly.ko)ser.push({name:L('한국어 위키백과 주간 일평균 조회','ko Wikipedia weekly mean views'),data:ob.attentionWeekly.ko,color:'#0e7c6b',cls:'c0'});if(ob.attentionWeekly.en)ser.push({name:L('영어 위키백과','en Wikipedia'),data:ob.attentionWeekly.en,color:'#c9a24a',cls:'c1'});
  const news=ob.newsWeekly?lineChart([{name:L('GDELT 뉴스 언급 비중(전체 기사 100만 건당)','GDELT news share per million articles'),data:ob.newsWeekly,color:'#1f5eff',cls:'c2'}],[L('약 12주 전','~12w ago'),L('최근','latest')]):'<p class="tr-muted">'+L('뉴스 언급량: 상세 분석 시 조회(무료 한도 보호). ','News volume loads in deep analysis. ')+(s.deep?L('이번 조회에서는 받지 못했습니다(일시 제한·장애).','Not available this time.'):'')+'</p>';
- const res=ob.researchByYear?'<div class="tr-table"><table><thead><tr><th>'+L('연도','Year')+'</th>'+Object.keys(ob.researchByYear).map(y=>'<th>'+y+'</th>').join('')+'</tr></thead><tbody><tr><td>'+L('연구 논문 수','Works')+'</td>'+Object.values(ob.researchByYear).map(v=>'<td>'+Number(v).toLocaleString()+'</td>').join('')+'</tr></tbody></table><p class="tr-meta">'+L('올해 값은 진행 중인 연도라 부분 집계입니다.','Current year is partial.')+'</p></div>':'';
+ const rs=[[L('연구 논문(OpenAlex)','Works (OpenAlex)'),ob.researchByYear],[L('프리프린트(arXiv)','Preprints (arXiv)'),ob.preprintsByYear],[L('신규 공개 저장소(GitHub)','New repositories (GitHub)'),ob.reposByYear]].filter(x=>x[1]);
+ const yrs=[...new Set(rs.flatMap(x=>Object.keys(x[1])))].sort();
+ const res=rs.length?'<div class="tr-table"><table><thead><tr><th>'+L('출처','Source')+'</th>'+yrs.map(y=>'<th>'+y+'</th>').join('')+'</tr></thead><tbody>'+rs.map(([n,v])=>'<tr><td>'+esc(n)+'</td>'+yrs.map(y=>'<td>'+(v[y]==null?'—':Number(v[y]).toLocaleString())+'</td>').join('')+'</tr>').join('')+'</tbody></table><p class="tr-meta">'+L('올해 값은 진행 중인 연도라 부분 집계이며, 지수에는 지난 2개 완결 연도만 씁니다.','Current year is partial; the index uses the last two complete years.')+'</p></div>':'';
+ const nav=ob.naverWeekly?lineChart([{name:L('네이버 검색 관심(데이터랩, 최대=100 상대값)','Naver search interest (relative, max=100)'),data:ob.naverWeekly,color:'#03a94d',cls:'c3'}],[L('약 60주 전','~60w ago'),L('최근','latest')]):'';
  const eti=it.eti!=null?'<div class="tr-eti">'+it.eti.toFixed(1)+' <small>/ 100 ETI</small></div>':'<div class="tr-eti"><small>'+L('분석 불가 · 데이터 부족','Insufficient data')+'</small></div>';
  const fcH=fc.status==='ok'?'<div class="tr-table"><table><thead><tr><th>'+L('기간','Horizon')+'</th><th>'+L('예상 주간 일평균 조회','Expected')+'</th><th>'+L('80% 구간','80% interval')+'</th></tr></thead><tbody>'+fc.horizons.map(h=>'<tr><td>'+h.weeks+L('주 후',' weeks')+'</td><td>'+h.mid+'</td><td>'+h.lo80+' ~ '+h.hi80+'</td></tr>').join('')+'</tbody></table></div><p class="tr-meta">'+L('방법: 최근 ','Method: OLS on log weekly means over ')+fc.fitWeeks+L('주 로그 주간평균 선형추세(OLS) 외삽. 검증: 직전 4주를 숨기고 예측한 평균절대백분율오차(MAPE) ',' weeks. Backtest MAPE on held-out 4 weeks: ')+(fc.backtest.mape!=null?Math.round(fc.backtest.mape*1000)/10+'%':L('확인필요','n/a'))+'. '+L('추세 외삽은 사건·정책 변화를 반영하지 못합니다.','Extrapolation cannot foresee events.')+'</p>':'<p class="tr-muted">'+L('예측에 필요한 30주 이상의 관측 자료가 없어 예측하지 않습니다.','Not enough history to forecast.')+'</p>';
  const st=s.strategy;const stH='<div class="tr-table"><table><thead><tr><th>'+L('대상','For')+'</th><th>'+L('무엇을','What')+'</th><th>'+L('왜','Why')+'</th><th>'+L('언제','When')+'</th><th>'+L('어떻게','How')+'</th></tr></thead><tbody>'+st.actions.map(a=>'<tr><td>'+esc(a.audienceKo)+'</td><td>'+esc(a.what)+'</td><td>'+esc(a.why)+'</td><td>'+esc(a.when)+'</td><td>'+esc(a.how)+'</td></tr>').join('')+'</tbody></table></div>';
  const prov='<div class="tr-source"><b>'+L('출처','Sources')+'</b><br>'+s.provenance.map(p=>esc(p.label)+' · '+esc(p.period)+(p.stale?' · <span class="tr-badge b-key">'+L('원출처 장애로 직전 확인본','last verified copy')+'</span>':'')+'<br><a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.url)+'</a>').join('<br>')+'<br>'+L('조회 시각 ','Retrieved ')+esc(s.retrievedAt)+' · '+esc(it.engine)+'</div>';
  return '<div class="tr-head"><h2>'+title+'</h2><button type="button" class="tr-btn alt" id="trClose">'+L('닫기','Close')+'</button></div>'+
   '<p class="tr-meta">'+L('위키백과 문서: ','Articles: ')+esc([s.resolved.ko,s.resolved.en].filter(Boolean).join(' · ')||'—')+' · '+L(s.scope==='korea'?'대한민국 범위':'세계 범위',s.scope==='korea'?'Korea scope':'World scope')+'</p>'+
-  '<div class="tr-block"><h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('실제 관측 데이터','Observed data')+'</h3>'+(ser.length?lineChart(ser,[L('약 60주 전','~60w ago'),esc(ob.attentionLastDate||'')]):'')+news+res+'</div>'+
+  '<div class="tr-block"><h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('실제 관측 데이터','Observed data')+'</h3>'+(ser.length?lineChart(ser,[L('약 60주 전','~60w ago'),esc(ob.attentionLastDate||'')]):'')+nav+news+res+'</div>'+
   '<div class="tr-block tr-grid"><div><h3><span class="tr-kind k-int">'+L('해석','EKODI')+'</span>'+L('에코디 트렌드 지수','EKODI Trend Index')+'</h3>'+eti+'<p class="tr-meta">'+L('생애주기 ','Lifecycle ')+'<b>'+esc(lcName(it.lifecycle))+'</b> · '+L('데이터 신뢰도 ','Reliability ')+(it.reliability??'—')+' · '+L('불확실성 ','Uncertainty ')+(it.uncertainty??'—')+'</p><ul class="tr-meta">'+it.explanation.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div><div>'+radar(it.dimensions)+'<div class="tr-table"><table><tbody>'+it.dimensions.map(d=>'<tr><td>'+esc(L(d.ko,d.en))+'</td><td>'+(d.score==null?L('자료 없음','n/a'):d.score)+'</td><td class="tr-meta">×'+d.weight+'</td></tr>').join('')+'</tbody></table></div></div></div>'+
   '<div class="tr-block"><h3><span class="tr-kind k-fc">'+L('예측','FORECAST')+'</span>'+L('통계적 전망(관심도)','Statistical outlook')+'</h3>'+fcH+'</div>'+
   '<div class="tr-block"><h3><span class="tr-kind k-rule">'+L('제안','ACTION')+'</span>'+esc(st.label)+'</h3>'+stH+'</div>'+
-  '<div class="tr-row">'+(s.deep?'':'<button type="button" class="tr-btn" id="trDeep">'+L('상세 분석(뉴스·연구 포함)','Deep analysis (news + research)')+'</button>')+'<button type="button" class="tr-btn alt" id="trSave">'+L('관심 저장','Save')+'</button><button type="button" class="tr-btn alt" id="trCsv">CSV</button><button type="button" class="tr-btn alt" id="trPrint">'+L('보고서 인쇄·PDF','Print / PDF')+'</button><a class="tr-btn alt" href="'+esc(s.relatedStats.url)+'">'+esc(L(s.relatedStats.label,'Related statistics'))+' →</a></div>'+prov}
+  '<div class="tr-row">'+(s.deep?'':'<button type="button" class="tr-btn" id="trDeep">'+L('상세 분석(뉴스·연구 포함)','Deep analysis (news + research)')+'</button>')+'<button type="button" class="tr-btn alt" id="trSave">'+L('관심 저장','Save')+'</button><button type="button" class="tr-btn alt" id="trCsv">CSV</button><button type="button" class="tr-btn alt" id="trPrint">'+L('보고서 인쇄·PDF','Print / PDF')+'</button><a class="tr-btn alt" href="'+esc(s.relatedStats.url)+'">'+esc(L(s.relatedStats.label,'Related statistics'))+' →</a><a class="tr-btn alt" href="/support">'+L('정부 지원사업','Support programs')+' →</a></div>'+prov}
 function showDetail(s,ref){const D=$('trDetail');current={s,ref};D.hidden=false;D.innerHTML=detailHtml(s);$('trClose').onclick=()=>{D.hidden=true;D.innerHTML='';current=null;try{history.replaceState(null,'','/trend')}catch{}};
  const deep=$('trDeep');if(deep)deep.onclick=()=>load(ref,true);$('trPrint').onclick=()=>window.print();
  $('trSave').onclick=()=>{const f=store.get('ekodiTrendMine',[]);const item=ref.topic?{topic:ref.topic,label:tName(C.watchlist.find(t=>t.id===ref.topic))}:{q:ref.q,label:ref.q};if(!f.some(x=>x.label===item.label))f.unshift(item);store.set('ekodiTrendMine',f.slice(0,30));$('trSave').textContent='✓'};
