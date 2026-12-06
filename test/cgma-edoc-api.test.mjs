@@ -143,7 +143,7 @@ test('three signers sign strictly left to right; dates are server time; completi
   assert.match(doc.docNo, /^CGMA-2026-0001$/);
   assert.deepEqual(doc.links.map(l => l.role_title), ['총무', '사무국장', '상인회장']);
   const [t1, t2, t3] = doc.links.map(l => tokenOf(l.link));
-  assert.ok(doc.links.every(l => l.link.startsWith('https://ekodi.kr/cgma/sign/#')));
+  assert.ok(doc.links.every(l => l.link.startsWith('https://ekodi.kr/edocs/sign/#')));
 
   // Out of order: 사무국장 and 상인회장 cannot sign first.
   let r = await ctx.call('/sign', { method: 'POST', admin: false, token: t2, body: signBody(doc.sha, '이국장') });

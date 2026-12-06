@@ -57,7 +57,8 @@ const R2 = { async put(k, b, o) { objects.set(k, { bytes: new Uint8Array(b), typ
   async get(k) { const v = objects.get(k); return v ? { body: v.bytes } : null; }, async delete(k) { objects.delete(k); } };
 const env = { DB, CGMA_EDOC_FILES: R2, ASSETS: { async fetch(request) {
   const p = new URL(request.url).pathname;
-  const map = { '/cgma/sign/': ['prototypes/cgma-edoc-sign.html', 'text/html; charset=utf-8'], '/cgma/sign/app.js': ['prototypes/cgma-edoc-sign.js', 'text/javascript; charset=utf-8'] };
+  const map = { '/cgma/sign/': ['prototypes/cgma-edoc-sign.html', 'text/html; charset=utf-8'], '/cgma/sign/app.js': ['prototypes/cgma-edoc-sign.js', 'text/javascript; charset=utf-8'],
+    '/edocs/sign/': ['prototypes/cgma-edoc-sign.html', 'text/html; charset=utf-8'], '/edocs/sign/app.js': ['prototypes/cgma-edoc-sign.js', 'text/javascript; charset=utf-8'] };
   return map[p] ? new Response(await read(map[p][0]), { headers: { 'content-type': map[p][1] } }) : new Response('Not Found', { status: 404 });
 } } };
 const resolveAuthority = async request => request.headers.get('authorization') === 'Bearer proof-admin'
@@ -76,8 +77,8 @@ async function answer(route) {
   const body = ['GET', 'HEAD'].includes(req.method()) ? undefined : req.postDataBuffer();
   const request = new Request(url.toString(), { method: req.method(), headers, body });
   let response = null;
-  if (url.pathname.startsWith('/api/cgma/edocs')) response = await handleCgmaEdocs(request, env, { resolveAuthority, fetch: webFetch });
-  else if (url.pathname.startsWith('/cgma/sign')) response = await routeCgmaEdocSign(request, env);
+  if (url.pathname.startsWith('/api/cgma/edocs') || url.pathname.startsWith('/api/workspace-edocs')) response = await handleCgmaEdocs(request, env, { resolveAuthority, fetch: webFetch });
+  else if (url.pathname.startsWith('/cgma/sign') || url.pathname.startsWith('/edocs/sign')) response = await routeCgmaEdocSign(request, env);
   else if (url.pathname === '/cgma/admin/assets/cgma-edoc-admin.js') response = new Response(await read('cgma-edoc-admin.js'), { headers: { 'content-type': 'text/javascript', 'content-security-policy': ADMIN_CSP } });
   else if (url.pathname === '/cgma/admin/assets/cgma-edoc-admin.css') response = new Response(await read('cgma-edoc-admin.css'), { headers: { 'content-type': 'text/css' } });
   else if (url.pathname === '/cgma/admin/edocs') response = new Response(ADMIN_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': ADMIN_CSP } });
@@ -139,7 +140,7 @@ try {
     return (await fetch('/api/cgma/edocs/' + list.documents[0].id, { headers: { authorization: 'Bearer proof-admin' } })).json();
   });
   const links = detail.signers.map(s => s.link);
-  check('서명자별 링크 발급 (ekodi.kr/cgma/sign/#…)', links.every(l => /^https:\/\/ekodi\.kr\/cgma\/sign\/#[A-Za-z0-9_-]{43}$/.test(l)), { count: links.length });
+  check('서명자별 링크 발급 (ekodi.kr/edocs/sign/#…)', links.every(l => /^https:\/\/ekodi\.kr\/edocs\/sign\/#[A-Za-z0-9_-]{43}$/.test(l)), { count: links.length });
 
   // 2. Mobile: 사무국장 opens first — must be held for 총무.
   const mobile = await context(true);

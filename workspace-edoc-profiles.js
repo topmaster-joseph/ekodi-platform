@@ -79,5 +79,9 @@ export function edocProfile(tenant){
 export const edocDocCode=tenant=>{const slug=canonicalEdocTenant(tenant);return slug==='cgma'?'CGMA':slug.toUpperCase().replace(/[^A-Z0-9]+/g,'').slice(0,24)||'EDOC';};
 // 원본 파일 비공개 R2 키 접두어: 청계면상인회는 기존 cgma/edocs/, 다른 사이트는 workspace/{tenant}/edocs/.
 export const edocKeyPrefix=tenant=>{const slug=canonicalEdocTenant(tenant);return slug==='cgma'?'cgma/edocs/':`workspace/${slug}/edocs/`;};
-// 서명 페이지: 청계면상인회는 기존 /cgma/sign/, 다른 사이트는 공통 /edocs/sign/.
-export const edocSignPage=tenant=>canonicalEdocTenant(tenant)==='cgma'?'https://ekodi.kr/cgma/sign/':'https://ekodi.kr/edocs/sign/';
+// 서명 페이지: 모든 사이트(청계면상인회 포함)가 공통 /edocs/sign/을 씁니다. 사이트 이름은 서명 API 응답으로 표시합니다.
+// 2026-12-07 실서비스 확인: ekodi.kr/cgma/* 는 청계면상인회 전용 게이트웨이(cheonggye-market)가 받아 /cgma/sign/ 이
+// 404였으므로, 청계면상인회 서명 링크도 플랫폼 라우터가 직접 응답하는 /edocs/sign/ 으로 발급합니다.
+// /cgma/sign/ 경로 처리(cgma-edoc-sign-route.js)는 게이트웨이가 위임하게 될 경우를 위해 그대로 둡니다.
+export const EDOC_SIGN_PAGE='https://ekodi.kr/edocs/sign/';
+export const edocSignPage=()=>EDOC_SIGN_PAGE;

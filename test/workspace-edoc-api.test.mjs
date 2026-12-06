@@ -69,14 +69,14 @@ const PDF = new Uint8Array([...new TextEncoder().encode('%PDF-1.7\n'), ...new Ar
 const sig = () => [Array.from({ length: 12 }, (_, i) => [100 + i * 20, 200 + (i % 3) * 10])];
 const tokenOf = link => link.split('#')[1];
 
-test('every site resolves to its own profile; cgma keeps its numbers, keys and signing page', () => {
+test('every site resolves to its own profile; cgma keeps its numbers and keys', () => {
   assert.equal(canonicalEdocTenant('ekodichurch'), 'ekodi-church');
   assert.equal(canonicalEdocTenant('EKODIBIZ'), 'ekodi-biz');
   assert.equal(edocDocCode('cgma'), 'CGMA');
   assert.equal(edocDocCode('ekodichurch'), 'EKODICHURCH');
   assert.equal(edocKeyPrefix('cgma'), 'cgma/edocs/');
   assert.equal(edocKeyPrefix('ekodimission'), 'workspace/ekodimission/edocs/');
-  assert.equal(edocSignPage('cgma'), 'https://ekodi.kr/cgma/sign/');
+  assert.equal(edocSignPage('cgma'), 'https://ekodi.kr/edocs/sign/', 'ekodi.kr/cgma/* belongs to the CGMA gateway; links use the platform page');
   assert.equal(edocSignPage('ekodi-church'), 'https://ekodi.kr/edocs/sign/');
   assert.deepEqual(edocProfile('cgma').roles, ['총무', '사무국장', '상인회장']);
   assert.deepEqual(edocProfile('ekodichurch').roles, ['서기', '재정부장', '담임목사']);
