@@ -117,3 +117,25 @@ test('Print manager activation is a protected release with audit RLS, not a publ
   assert.match(dispatch,/20261201183500_print_manager_activation\.sql/);
   assert.match(dispatch,/print-manager-/);
 });
+
+
+test('admin quick-order is server-verified, owner-scoped, and shares explicit customer consent',()=>{
+  assert.match(js,/quick\.id='printAdminQuickOrder'; quick\.hidden=true/);
+  assert.match(js,/const centralAdmin=await confirmedAdmin\(auth\)/);
+  assert.match(js,/if\(centralAdmin\)renderQuick\(auth,ownerRows,epoch\)/);
+  assert.match(js,/r\.owner_id===auth\.userId&&ownId\(r\.id\)/);
+  assert.match(js,/await rest\('\/rest\/v1\/rpc\/is_platform_admin'\)\)===true&&sameAuth\(auth\)/);
+  assert.match(js,/defaultQty=\{cards:200,banners:1,flyers:100,posters:1,stickers:100,booklets:10\}/);
+  assert.match(js,/!Number\.isInteger\(q\)\|\|q<1\|\|q>100000/);
+  assert.match(js,/form\.reset\(\);resetPreflight\(\);\s*if\(open\(next,auth\.userId\)\)/);
+  assert.match(js,/serviceMode'\)\.value='ready_to_print'/);
+  assert.match(js,/preparedOwner=adminPreparedOwner/);
+  assert.match(js,/adminPreparedOwner!==preparedOwner\|\|preparedOwner!==auth\.userId\|\|!await confirmedAdmin\(auth\)\|\|adminPreparedOwner!==preparedOwner/);
+  assert.match(js,/if\(epoch!==quickEpoch\|\|!sameAuth\(auth\)\)return/);
+  assert.match(js,/window\.addEventListener\('storage'/);
+  assert.match(js,/if\(adminOwner\)\{try\{sessionStorage\.removeItem\(PENDING_KEY\)/);
+  assert.match(js,/원본 파일은 자동 복제하지 않으며/);
+  assert.match(js,/if\(\$\('serviceMode'\)\.value==='ready_to_print'&&!file\)/);
+  assert.match(html,/id="requestConsent" required/);
+  assert.equal([...js.matchAll(/method:'POST',body:payload,headers:\{prefer:'return=representation'\}/g)].length,1);
+});
