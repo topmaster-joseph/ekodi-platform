@@ -113,9 +113,14 @@ test('CLI validates public subpages and emits machine-readable proof',()=>{
 
 test('current independent Church Pages requires QTIN in public primary navigation but preserves historical import',()=>{
   const oldHome=modernHome(),oldSubpage=pageHtml('devotion');
-  const qtinHome=oldHome.replace('href="/ekodichurch/my/">마이페이지','href="/qtin/church">큐티인 신청');
-  const qtinSubpage=oldSubpage.replace('href="/ekodichurch/my/">마이페이지','href="/qtin/church">큐티인 신청');
+  // Released QTIN menu (owner decision 2026-12-06) leads with 공지사항.
+  const noticesFirst=html=>html.replace(/(<nav id="main-nav"[^>]*>)([\s\S]*?)(<a href="\/ekodichurch\/notices\/"[^>]*>공지사항<\/a>)/,'$1$3$2');
+  const qtinHome=noticesFirst(oldHome.replace('href="/ekodichurch/my/">마이페이지','href="/qtin/church">큐티인 신청'));
+  const qtinSubpage=noticesFirst(oldSubpage.replace('href="/ekodichurch/my/">마이페이지','href="/qtin/church">큐티인 신청'));
+  // The previous QTIN order (매일묵상 first) is no longer an approved release menu.
   const options={requireQtinPrimary:true};
+  const previousQtinHome=oldHome.replace('href="/ekodichurch/my/">마이페이지','href="/qtin/church">큐티인 신청');
+  assert.throws(()=>verifyChurchHeaderNavigation(previousQtinHome,nested(),options),/unapproved primary navigation/);
   assert.equal(verifyChurchHeaderNavigation(oldHome,nested()).contract,'six-item-selected-content');
   assert.equal(verifyChurchHeaderNavigation(qtinHome,nested(),options).contract,'six-item-qtin-selected-content');
   assert.throws(()=>verifyChurchHeaderNavigation(oldHome,nested(),options),/unapproved primary navigation/);
