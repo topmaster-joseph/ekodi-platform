@@ -4,6 +4,11 @@ Task: `points-protected-logical-backup-20261108`, parent #7778. 2026-11-08 KST.
 
 **State:** a manual, production-environment-gated backup operator is prepared. **It has not been executed against production**; backup files and independent restore receipts are still absent. No production database credentials, recovery keys or PII are committed.
 
+## 2026-12-08 — owner decision: activity-time points on every site, per-site cap
+
+- 2026-12-08 00:39 KST: the owner chose option 2 — every EKODI site (35 manifest sites, excluding `my` and the generic `space`) gets its own bounded `active` rule (5 P per award, 10 awards and 50 P per day **per site**); there is no cross-site total cap. Accepted risk: a member visiting many sites can earn up to 50 P per site per day.
+- Applied with `points-pilot-governance.yml` (`OWNER_INSTRUCTED_ALL_SITES`) through the governance propose/decide RPCs (owner accounts as proposer/approver).
+
 ## 2026-12-07 — owner decision: bounded activity-time points (option 1)
 
 - 2026-12-07 03:13 KST: the owner approved enabling the browser activity-time (`active`) rule, accepting that a scripted heartbeat could earn at most the daily ceiling (≈1,500 P/month per member; points are not cash).
