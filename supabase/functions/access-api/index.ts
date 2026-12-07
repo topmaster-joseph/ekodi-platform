@@ -412,7 +412,8 @@ async function ensurePrimaryStore(tenant:any,row:any){
   if(error)throw error;
   return data;
 }
-// Approving a non-marketing store registration creates that store (unpublished) in the site's tenant and links
+// Approving a non-marketing store registration creates that store in the site's tenant — published at once, the
+// owner's 2026-12-08 decision (approval is the review) — and links
 // the applicant to it. Store phone comes from the application note ('매장 전화: …'). (2026-12-08)
 export function storeRegistrationPhone(note:unknown){
   const m=String(note??"").match(/^매장 전화:\s*(.+)$/m);
@@ -424,7 +425,7 @@ async function createRegisteredStore(row:any){
   const slug=`s-${String(row.id).replace(/[^a-z0-9]/gi,"").slice(0,10).toLowerCase()}`;
   const {data:existing}=await admin.from("stores").select("id,slug,name").eq("tenant_id",row.tenant_id).eq("slug",slug).maybeSingle();
   if(existing)return existing;
-  const {data,error}=await admin.from("stores").insert({tenant_id:row.tenant_id,slug,name:clip(row.business_name,160),public_phone:storeRegistrationPhone(row.applicant_note),is_published:false,order_enabled:false}).select("id,slug,name").single();
+  const {data,error}=await admin.from("stores").insert({tenant_id:row.tenant_id,slug,name:clip(row.business_name,160),public_phone:storeRegistrationPhone(row.applicant_note),is_published:true,order_enabled:false}).select("id,slug,name").single();
   if(error)throw error;
   return data;
 }
