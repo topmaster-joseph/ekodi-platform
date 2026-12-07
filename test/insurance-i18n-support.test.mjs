@@ -114,6 +114,16 @@ test('i18n engine follows the shared platform language preference', () => {
   for (const page of ['index.html', 'advisor.html', 'support.html']) assert.match(read(page), /src="\/i18n\.js"/, page);
 });
 
+test('support center is organised as menu tabs → category tabs → service tabs', () => {
+  const js = read('support.js');
+  for (const marker of ["'support', 'self-service', 'emergency', 'agent-support', 'faq'", 'category-tabs', 'task-tabs', 'role: \'tab\'', "matchMedia('(max-width: 720px)')", 'popstate']) assert.ok(js.includes(marker), marker);
+  const html = read('support.html');
+  assert.match(html, /data-ekodi-header-actions/);
+  assert.equal((html.match(/data-tab-link=/g) || []).length, 5);
+  for (const page of ['index.html', 'advisor.html']) assert.match(read(page), /class="ins-header-actions" data-ekodi-header-actions/, page);
+  assert.match(read('support.css'), /\.ins-header-actions \.ekodi-user-language\[data-ekodi-language-control\]\{display:none!important\}/);
+});
+
 test('production route serves the support center and new assets under /insurance', async () => {
   assert.equal(insuranceAssetPath('/insurance/support'), '/insurance/support');
   assert.equal(insuranceAssetPath('/insurance/support/'), '/insurance/support');

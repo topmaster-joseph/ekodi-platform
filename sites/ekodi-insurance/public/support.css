@@ -11,5 +11,66 @@
 .nav-emergency{color:#a3261b!important}
 .ins-lang-toggle{display:inline-flex;align-items:center;gap:2px;margin-left:8px;padding:3px;border:1px solid var(--line,#dfe5ec);border-radius:999px;background:#fff;font-size:12px;font-weight:800;white-space:nowrap}.ins-lang-toggle button{border:0;background:transparent;padding:6px 9px;border-radius:999px;cursor:pointer;font:inherit;color:#5b6b7c}.ins-lang-toggle button[aria-pressed="true"]{background:#182231;color:#fff}.ins-lang-toggle span{color:#c0c8d1}
 @media(max-width:980px){.task-grid{grid-template-columns:1fr 1fr}}
-@media(max-width:820px){.support-page .advisor-topbar nav{gap:10px;overflow-x:auto;max-width:62vw}.support-page .advisor-topbar nav a{display:inline!important;white-space:nowrap;font-size:12px}}
-@media(max-width:620px){.task-grid{grid-template-columns:1fr}.support-page .section{width:min(100% - 24px,1180px)}.support-page .hero-actions{flex-direction:row}.support-page .hero-actions a{flex:1 1 46%}.support-page .advisor-topbar{flex-wrap:wrap;gap:8px}.support-page .advisor-topbar nav{max-width:100%;order:3;width:100%}.emergency-strip{position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:20;margin:0;justify-content:center;box-shadow:0 10px 30px rgba(140,29,20,.25)}}
+
+@media(max-width:620px){.task-grid{grid-template-columns:1fr}.support-page .section{width:min(100% - 24px,1180px)}.support-page .hero-actions{flex-direction:row}.support-page .hero-actions a{flex:1 1 46%}.emergency-strip.is-floating{position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:20;margin:0;justify-content:center;box-shadow:0 10px 30px rgba(140,29,20,.25)}}
+
+/* Header: brand | actions (language toggle, login, AI) | menu. Shared by /insurance, /advisor, /support. */
+.ins-header-actions{display:flex;align-items:center;gap:6px;margin-left:auto;order:2;flex:0 0 auto;min-width:0}
+.advisor-topbar,.topbar{flex-wrap:wrap;row-gap:8px}
+.advisor-topbar>.advisor-brand,.topbar>.brand{order:1;min-width:0}
+.advisor-topbar>nav,.topbar>.nav{order:3}
+.topbar>.nav{flex:1 1 auto}
+.ins-header-actions .ekodi-user-language[data-ekodi-language-control]{display:none!important}
+.ins-header-actions .ekodi-pai-chip{margin-left:0;max-width:30vw}
+.ins-lang-toggle{margin-left:0;flex:0 0 auto}.ins-lang-toggle .lang-short{display:none}
+.support-page .advisor-topbar nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.support-page .advisor-topbar nav::-webkit-scrollbar{display:none}
+.support-page .advisor-topbar nav a{display:inline-flex!important;align-items:center;white-space:nowrap;padding:8px 12px;border-radius:999px;font-size:13px}
+.support-page .advisor-topbar nav a.is-active{background:#182231;color:#fff}
+.support-page .advisor-topbar nav a.nav-emergency.is-active{background:#a3261b;color:#fff!important}
+/* Tabs */
+.support-hero{padding-bottom:8px!important}.support-panels{padding-top:12px!important}
+.primary-tabs,.sub-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.sub-tab{border:1px solid var(--line);background:#fff;color:#2b3a4b;border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;min-height:40px}
+.sub-tab:hover{border-color:#8db8db}
+.sub-tab.is-active{background:#182231;border-color:#182231;color:#fff}
+.primary-tab{font-size:15px;padding:10px 16px}
+.primary-tab.is-emergency{color:#a3261b;border-color:#f3c4bf}.primary-tab.is-emergency.is-active{background:#a3261b;border-color:#a3261b;color:#fff}
+.category-tabs .sub-tab{border-radius:12px}
+.task-tabs{margin-top:10px}.task-tabs .sub-tab{font-weight:600;background:#f6f8fb}.task-tabs .sub-tab.is-active{background:#174a74;border-color:#174a74;color:#fff}
+.task-detail{margin-top:14px;max-width:880px}
+.task-auth-note{margin:6px 0 8px;padding:10px 12px;border-radius:10px;background:#fff7e8;color:#7a4b00;font-size:14px}
+.tab-hint{margin:18px 0;color:var(--muted)}
+.quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}
+.quick-card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff;font:inherit;cursor:pointer}
+.quick-card strong{font-size:16px}.quick-card small{color:var(--muted);font-size:12.5px;line-height:1.45}
+.quick-card.is-emergency{border-color:#f3c4bf;background:#fffafa}.quick-card.is-emergency strong{color:#a3261b}
+.emergency-strip.is-floating{display:none}
+.support-panels .support-notice{margin:18px 0}
+@media(max-width:820px){.quick-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){
+  .advisor-topbar,.topbar{padding:10px 12px!important;gap:8px}
+  .advisor-topbar>nav,.support-page .advisor-topbar nav{flex:1 1 100%;max-width:100%;width:100%;order:3}
+  .ins-lang-toggle .lang-full{display:none}.ins-lang-toggle .lang-short{display:inline}
+  .ins-lang-toggle button{padding:6px 8px}
+  .advisor-brand strong{font-size:15px}
+  .primary-tabs,.sub-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-12px;margin-right:-12px;padding:0 12px 4px}
+  .primary-tabs::-webkit-scrollbar,.sub-tabs::-webkit-scrollbar{display:none}
+  .support-page .support-hero h1{font-size:26px;margin-bottom:4px}
+  .support-page .support-hero .primary-tabs{display:none}
+  .quick-grid{grid-template-columns:1fr}
+  .emergency-strip.is-floating{display:flex}
+  .emergency-strip.is-inline{position:static;box-shadow:none}
+  .task-detail{padding:14px}
+}
+.support-hero .panel-title{margin:6px 0 0;font-size:20px;color:#315f85;letter-spacing:-.02em}
+@media(min-width:721px){.support-page .advisor-topbar>nav{order:2;flex:0 1 auto;margin-left:auto}.support-page .ins-header-actions{order:3;margin-left:12px}}
+#supportPanels{scroll-margin-top:84px}
+@media(max-width:720px){
+  .advisor-topbar>.advisor-brand,.topbar>.brand{flex:1 1 0;min-width:0;overflow:hidden}
+  .advisor-brand strong,.topbar .brand strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+  .ins-header-actions{gap:4px}
+  .ins-header-actions .ekodi-pai-chip{max-width:24vw;padding:6px 8px;font-size:12px}
+  #supportPanels{scroll-margin-top:110px}
+}
+@media(max-width:720px){.task-tabs{flex-wrap:wrap;overflow:visible;margin-left:0;margin-right:0;padding:0}.task-tabs .sub-tab{white-space:normal;text-align:left}}
