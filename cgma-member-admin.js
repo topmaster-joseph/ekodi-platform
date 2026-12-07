@@ -1,6 +1,8 @@
 // 정회원 · 신청 승인(한 화면): 위쪽에 승인 대기 신청, 아래쪽에 정회원 명단(맨 윗줄에서 바로 등록·수정).
 // 명단 원본은 저장소 서비스 경로(/storage/…)의 구글 시트, 신청 승인은 Supabase access-api·membership-api(사용자 토큰).
 const API='/storage/api/control/storage/google/cheonggye-members';
+// 정회원 가입신청(공개 화면) — 회장 요청(2026-12-07): 명단관리에서 바로 열고 복사해 안내.
+export const JOIN_URL='https://cgma.or.kr/member/?apply=1';
 const SHEET_URL='https://docs.google.com/spreadsheets/d/1NNYUFgkle_vzSvR-HWM6EVhvfd5qdgJmF2ZYbK9gtlo/edit';
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -8,7 +10,7 @@ const ACCESS=`${SUPABASE_URL}/functions/v1/access-api`;
 const MEMBERSHIP=`${SUPABASE_URL}/functions/v1/membership-api`;
 const TENANT='cheonggye',SITE='cgma';
 const won=value=>value===''||value==null?'':Number(value).toLocaleString('ko-KR');
-const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261207-archive';
+const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261207-join';
 const POLL_MS=60_000;
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const text=value=>String(value??'').trim();
@@ -54,7 +56,7 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
     renderPending();
     if(a.status==='rejected'&&m.status==='rejected')setMessage('승인 대기 목록을 불러오지 못했습니다. 관리자 권한을 확인해 주세요.',true)};
   const renderShell=()=>{root.innerHTML=`<div class="cgma-member">
-    <div class="cgma-member-head"><h2>정회원 <small id="cgmaMemberCount"></small></h2><div class="actions"><a class="button" id="cgmaMemberSource" href="${SHEET_URL}" target="_blank" rel="noopener noreferrer">원본 보기 ↗</a><button class="button" id="cgmaMemberRefresh" type="button" title="새로고침">↻</button></div></div>
+    <div class="cgma-member-head"><h2>정회원 <small id="cgmaMemberCount"></small></h2><div class="actions"><a class="button" id="cgmaMemberJoin" href="${JOIN_URL}" target="_blank" rel="noopener noreferrer" title="${JOIN_URL}">정회원 가입신청 링크 ↗</a><button class="button" id="cgmaMemberJoinCopy" type="button" title="가입신청 링크 복사">링크 복사</button><a class="button" id="cgmaMemberSource" href="${SHEET_URL}" target="_blank" rel="noopener noreferrer">원본 보기 ↗</a><button class="button" id="cgmaMemberRefresh" type="button" title="새로고침">↻</button></div></div>
     <p id="cgmaMemberMessage" class="cgma-member-message" role="status" hidden></p>
     <section class="cgma-member-pending-wrap" aria-label="정회원 신청 승인"><h3>승인 대기 <b id="cgmaPendingCount">0</b></h3><ul class="cgma-member-pending" id="cgmaMemberPending"><li class="empty">신청 목록을 확인하고 있습니다…</li></ul></section>
     <div class="cgma-member-toolbar"><select id="cgmaMemberYearFilter" aria-label="가입연도별 보기"><option value="">전체 연도</option></select><input id="cgmaMemberSearch" type="search" placeholder="상호·성명·업종·비고 검색" aria-label="정회원 검색"></div>
@@ -81,6 +83,7 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
   root.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input[form="cgmaMemberForm"]')){event.preventDefault();form().requestSubmit()}if(event.key==='Escape'&&editingNo!==null)resetForm()});
   byId('cgmaMemberCancel').addEventListener('click',resetForm);
   byId('cgmaMemberRefresh').addEventListener('click',()=>{refresh(false);loadPending()});
+  byId('cgmaMemberJoinCopy')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JOIN_URL);saveToast('가입신청 링크를 복사했습니다','ok')}catch{saveToast('복사하지 못했습니다. 링크를 길게 눌러 복사해 주세요','error')}});
   byId('cgmaMemberSearch').addEventListener('input',event=>{query=event.target.value||'';renderRows()});
   byId('cgmaMemberYearFilter').addEventListener('change',event=>{yearChosen=true;yearFilter=String(event.target.value||'');renderRows()});
   const syncYear=()=>{const cell=byId('cgmaMemberYear');if(cell){const y=membershipYear(field('joinedAt').value);cell.textContent=y?y+'년':''}};field('joinedAt').addEventListener('input',syncYear);
