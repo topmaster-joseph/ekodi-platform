@@ -95,10 +95,11 @@ test('support pages only link to official LOTTE roots and never collect credenti
   assert.equal(new URL(data.OFFICIAL.mobile).hostname, 'm.lotteins.co.kr');
   assert.equal(data.OFFICIAL.callCenterTel, 'tel:15883344');
   const sources = read('support-tasks.js') + read('support.js') + read('support.html');
-  for (const m of sources.matchAll(/https:\/\/[a-z0-9.-]+/gi)) assert.ok(['https://www.lotteins.co.kr', 'https://m.lotteins.co.kr', 'https://ekodi.kr', 'https://insurance-api.ekodi.kr', 'https://ekodi-insurance-api-staging.ekodi-development.workers.dev'].includes(m[0]), m[0]);
+  for (const m of sources.matchAll(/https:\/\/[a-z0-9.-]+/gi)) assert.ok(['https://www.lotteins.co.kr', 'https://m.lotteins.co.kr', 'https://ekodi.kr'].includes(m[0]), m[0]);
   assert.doesNotMatch(sources, /16003434|1600-3434/);
   assert.doesNotMatch(read('support.html') + read('support.js'), /<form|type="password"|name="(?:rrn|password|card)/i);
-  assert.match(read('support.js'), /data\?\.profile\?\.publishable && PHONE_RE\.test\(phone\)/, 'agent phone shown only from a verified published profile');
+  assert.match(read('support.js'), /event\.detail\?\.publishable && PHONE_RE\.test\(phone\)/, 'agent phone shown only from a verified published profile');
+  assert.match(read('support.html'), /src="\/advisor\.js"/);
 });
 
 test('i18n engine follows the shared platform language preference', () => {

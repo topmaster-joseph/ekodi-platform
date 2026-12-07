@@ -3,9 +3,6 @@
   const DATA = window.EKODI_INSURANCE_SUPPORT;
   const root = document.getElementById('supportRoot');
   if (!DATA || !root) return;
-  const PROD_API = 'https://insurance-api.ekodi.kr';
-  const DEV_API = 'https://ekodi-insurance-api-staging.ekodi-development.workers.dev';
-  const API = location.hostname === 'ekodi.kr' ? PROD_API : DEV_API;
   const BASE = location.pathname.startsWith('/insurance') ? '/insurance' : '';
   const PHONE_RE = /^(?:0\d{1,2}-?\d{3,4}-?\d{4}|1\d{3}-?\d{4})$/;
   let agentPhone = '';
@@ -178,17 +175,12 @@
       el('section', { class: 'section' }, el('p', { class: 'boundary' }, T(`공식 연락처 확인 기준: ${DATA.OFFICIAL.checkedAt} · 출처: ${DATA.OFFICIAL.source}. 업무별 세부 화면 주소는 링크 검증 후 추가됩니다.`, `Official contacts checked: ${DATA.OFFICIAL.checkedAt} · Source: KIRI insurer contact table (2024); direct confirmation on the insurer’s site pending. Service-specific deep links are added after link verification.`))));
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
   }
-  async function loadAgent() {
-    try {
-      const response = await fetch(`${API}/api/advisor/profile`, { cache: 'no-store', credentials: 'omit' });
-      if (!response.ok) return;
-      const data = await response.json();
-      const phone = String(data?.profile?.publicPhone || '').trim();
-      if (data?.profile?.publishable && PHONE_RE.test(phone)) { agentPhone = phone; render(); }
-    } catch {}
-  }
+  // The verified advisor profile is loaded once by advisor.js (shared API client); this page only reacts to it.
+  window.addEventListener('ekodi-insurance:advisor-profile', (event) => {
+    const phone = String(event.detail?.publicPhone || '').trim();
+    if (event.detail?.publishable && PHONE_RE.test(phone) && phone !== agentPhone) { agentPhone = phone; render(); }
+  });
   window.EKODIInsuranceSupport = Object.freeze({ render, guideText: (id) => guideText(DATA.TASKS.find((task) => task.id === id) || null) });
   window.addEventListener('ekodi-insurance:locale', render);
   render();
-  loadAgent();
 })();

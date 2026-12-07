@@ -25,16 +25,17 @@
       if(profile.verificationUrl)$('#verificationLink').href=profile.verificationUrl;
       if(profile.officialCompanyUrl)$('#companyLink').href=profile.officialCompanyUrl;
       renderCarrierContext();
+      window.dispatchEvent(new CustomEvent('ekodi-insurance:advisor-profile',{detail:{publishable:Boolean(profile.publishable),publicPhone:String(profile.publicPhone||'')}}));
       const phone=String(profile.publicPhone||'').trim();
       if(profile.publishable&&/^(?:0\d{1,2}-?\d{3,4}-?\d{4}|1\d{3}-?\d{4})$/.test(phone)){for(const host of document.querySelectorAll('.lotte-support .hero-actions,.hero .hero-actions')){if(host.querySelector('[data-agent-call]'))continue;const call=document.createElement('a');call.className='secondary';call.dataset.agentCall='true';call.href='tel:'+phone.replace(/-/g,'');call.textContent='담당 설계사 전화 '+phone;host.append(call);}}
-      const btn=$('#advisorConsultSubmit');btn.disabled=false;btn.textContent='상담 요청 등록';
+      const btn=$('#advisorConsultSubmit')||document.createElement('button');btn.disabled=false;btn.textContent='상담 요청 등록';
       status('프로필과 상담 경로가 확인되었습니다.');
     }catch(error){
       console.warn('advisor profile unavailable',error);
       safeText($('#profileBadge'),'프로필 검증 준비 중');
       safeText($('#advisorName'),'개인 설계사 사이트 준비 중');
       safeText($('#advisorRole'),'모집인 확인정보와 광고검토 후 공개됩니다.');
-      const btn=$('#advisorConsultSubmit');btn.disabled=true;btn.textContent='공개 준비 중';
+      const btn=$('#advisorConsultSubmit')||document.createElement('button');btn.disabled=true;btn.textContent='공개 준비 중';
       status('현재 프로필 공개 게이트가 닫혀 있어 상담요청을 받지 않습니다.',true);
     }
   }
