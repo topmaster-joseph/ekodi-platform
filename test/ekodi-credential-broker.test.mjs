@@ -58,3 +58,38 @@ test('broker runs only through orchestrator receipts and never logs the value', 
   const discovery = await read('.github/workflows/cloudflare-discovery-policy.yml');
   assert.match(discovery, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_DISCOVERY_POLICY_TOKEN \|\| secrets\.CLOUDFLARE_API_TOKEN \}\}/);
 });
+
+// CREDENTIAL-AUTO-ROTATE-20261208
+import { rotationPlan, RENEW_BEFORE_DAYS } from '../scripts/ekodi-credential-broker.mjs';
+
+test('rotation plan marks missing or soon-expiring keys as due', () => {
+  const now = Date.parse('2026-12-08T00:00:00Z');
+  const profiles = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const tokens = [
+    { name: 'ekodi-broker:a:2026-12-07', expires_on: '2027-02-05T00:00:00Z', status: 'active' },
+    { name: 'ekodi-broker:b:2026-10-01', expires_on: '2026-12-20T00:00:00Z', status: 'active' },
+    { name: 'ekodi-broker:c:2026-01-01', expires_on: '2026-03-01T00:00:00Z', status: 'expired' },
+    { name: 'someone-else', expires_on: '2026-12-09T00:00:00Z' },
+  ];
+  assert.deepEqual(rotationPlan(profiles, tokens, now), [
+    { id: 'a', daysLeft: 59, due: false },
+    { id: 'b', daysLeft: 12, due: true },
+    { id: 'c', daysLeft: null, due: true },
+  ]);
+  assert.equal(RENEW_BEFORE_DAYS, 14);
+});
+
+test('scheduled run only checks and requests rotation through a PR', async () => {
+  const wf = await read('.github/workflows/ekodi-credential-broker.yml');
+  assert.match(wf, /schedule:\s*\n\s*- cron: '17 0 \* \* 1'/);
+  const check = wf.slice(wf.indexOf('  rotation-check:'));
+  assert.match(check, /if: github\.event_name == 'schedule' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(check, /--check-due/);
+  assert.match(check, /gh pr create --base main/);
+  assert.doesNotMatch(check, /secret', 'set'|gh secret set|node scripts\/ekodi-credential-broker\.mjs\s*$/m);
+  const issue = wf.slice(wf.indexOf('  issue:'), wf.indexOf('  rotation-check:'));
+  assert.match(issue, /github\.event_name == 'workflow_dispatch'/);
+  const src = await read('scripts/ekodi-credential-broker.mjs');
+  const checkDue = src.slice(src.indexOf("argv.includes('--check-due')"), src.indexOf("argv.includes('--check-due')") + 1400);
+  assert.doesNotMatch(checkDue, /method: 'POST'|method: 'DELETE'|gh', \['secret'/);
+});
