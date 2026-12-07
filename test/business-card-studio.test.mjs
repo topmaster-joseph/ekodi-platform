@@ -39,7 +39,14 @@ test('worker asset path, print geometry and explicit handoff keep printing separ
  assert.match(source,/new Blob\(\[bytes\],\{type:'application\/pdf'\}\)/);
  assert.match(source,/mailto:ekodibiz@gmail\.com/);
  assert.match(html,/주문 접수·결제·제작은 외부 인쇄업체/);
- assert.doesNotMatch(source,/fetch\(/); // Never store PII or submit orders as a hidden request
+ // Never store PII or submit orders as a hidden request: the only network write is the member's explicit
+ // '내 시안에 저장' click into their own RLS-scoped library row and private storage object.
+ assert.equal(source.match(/fetch\(/g).length,1,'single fetch, inside sbReq');
+ assert.match(source,/const sbReq=\(a,path,o=\{\}\)=>fetch\(SB\.api\+path/);
+ const paths=[...source.matchAll(/sbReq\(a,'([^']+)'/g)].map(m=>m[1]);
+ assert.ok(paths.length>=3&&paths.every(p=>p.startsWith('/rest/v1/print_design_library')||p.startsWith('/storage/v1/object/ekodi-print-designs/')),paths.join(','));
+ assert.match(source,/\$\('saveDesign'\)\.addEventListener\('click',saveDesign\)/);
+ assert.doesNotMatch(source,/print_requests|sendBeacon|XMLHttpRequest/);
 });
 test('PDF assembler builds a valid two-page xref structure',()=>{
  const first=source.indexOf('function pdfBytes(images,small){'),last=source.indexOf('\nasync function download(){',first);
