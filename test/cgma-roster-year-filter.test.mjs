@@ -22,7 +22,7 @@ test('date column is 납부일자 and the roster can be viewed by 가입연도',
   assert.match(src, /<select id="cgmaMemberYearFilter" aria-label="가입연도별 보기">/);
   assert.match(src, /const inYear=row=>!yearFilter\|\|String\(membershipYear\(row\.joinedAt\)\|\|''\)===yearFilter/);
   assert.match(src, /const base=yearRows\(\)/, 'search runs inside the selected year');
-  assert.match(src, /rows=Array\.isArray\(data\.members\)\?data\.members:\[\];renderYearFilter\(\)/);
+  assert.match(src, /rows=Array\.isArray\(data\.members\)\?data\.members:\[\];archiveRows=[^;]*;renderYearFilter\(\)/);
   // Year rule still follows the payment date: Dec of Y-1 .. Nov of Y => Y.
   assert.equal(String(membershipYear('25.12.03')), '2026');
   assert.equal(String(membershipYear('26.11.30')), '2026');
