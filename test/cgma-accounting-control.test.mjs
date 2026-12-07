@@ -449,3 +449,11 @@ test('2027 reserve budget moves from income to expense once (never touches years
   await ensureAccountingSchema(db);
   assert.equal(db.sqlite.prepare(`SELECT count(*) n FROM cgma_acc_budget WHERE id='d'`).get().n, 1, 'runs once only');
 });
+
+test('통장현황 수정은 목록 줄에서 바로(엔터 저장·Esc 취소), 아래 양식은 추가 전용', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /form="cgmaAccAccountEditForm" name="purpose"/);
+  assert.match(ui, /cgmaAccAccountEditForm\(form\)/);
+  assert.match(ui, /editingAccount && event\.target\.closest\?\.\('\[data-account-row\]'\)/);
+  assert.doesNotMatch(ui, /✎ 통장 수정/);
+});

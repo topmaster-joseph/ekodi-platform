@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261208c';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261208a';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -226,12 +226,13 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   // ── 통장현황 ──
   function renderAccounts() {
     const manage = isManager();
-    const rows = data.accounts.map(account => `<tr><th scope="row">${esc(account.purpose)}</th><td>${esc(account.bank)}</td><td>${esc(account.number)}</td><td class="num">${account.balance == null ? '확인필요' : won(account.balance)}</td><td>${esc(account.note)}</td>${manage ? `<td class="cgma-acc-proof-cell"><label class="cgma-acc-proof-btn${account.proof ? ' has' : ''}">${account.proof ? `✓ ${esc(account.proof.uploadedAt.slice(5, 10).replace('-', '.'))} · 다시 찍기` : '📷 통장사본 찍기'}<input type="file" accept="image/*" capture="environment" data-proof-upload="${esc(account.id)}" hidden></label></td><td class="cgma-acc-row-actions"><button type="button" data-account-edit="${esc(account.id)}">수정</button><button type="button" class="danger" data-account-delete="${esc(account.id)}">삭제</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${manage ? 7 : 5}" class="empty">등록된 통장이 없습니다.</td></tr>`;
+    // 수정은 목록 줄에서 바로: 수정 중인 통장 줄은 입력칸으로 바뀌고(엔터 저장·Esc 취소), 아래 양식은 새 통장 추가 전용.
+    const editRow = account => `<tr class="cgma-acc-editing" data-account-row="${esc(account.id)}"><th scope="row"><input form="cgmaAccAccountEditForm" name="purpose" required aria-label="용도" value="${esc(account.purpose)}"></th><td><input form="cgmaAccAccountEditForm" name="bank" required aria-label="은행" value="${esc(account.bank)}"></td><td><input form="cgmaAccAccountEditForm" name="number" aria-label="계좌번호" value="${esc(account.number)}"></td><td class="num"><input form="cgmaAccAccountEditForm" name="balance" inputmode="numeric" aria-label="잔액(원)" placeholder="비우면 확인필요" value="${account.balance == null ? '' : esc(account.balance)}"></td><td><input form="cgmaAccAccountEditForm" name="note" aria-label="비고" value="${esc(account.note)}"></td><td class="cgma-acc-proof-cell"></td><td class="cgma-acc-row-actions"><button type="submit" form="cgmaAccAccountEditForm" class="primary">저장</button><button type="button" id="cgmaAccAccountCancel">취소</button></td></tr>`;
+    const rows = data.accounts.map(account => manage && editingAccount?.id === account.id ? editRow(account) : `<tr><th scope="row">${esc(account.purpose)}</th><td>${esc(account.bank)}</td><td>${esc(account.number)}</td><td class="num">${account.balance == null ? '확인필요' : won(account.balance)}</td><td>${esc(account.note)}</td>${manage ? `<td class="cgma-acc-proof-cell"><label class="cgma-acc-proof-btn${account.proof ? ' has' : ''}">${account.proof ? `✓ ${esc(account.proof.uploadedAt.slice(5, 10).replace('-', '.'))} · 다시 찍기` : '📷 통장사본 찍기'}<input type="file" accept="image/*" capture="environment" data-proof-upload="${esc(account.id)}" hidden></label></td><td class="cgma-acc-row-actions"><button type="button" data-account-edit="${esc(account.id)}">수정</button><button type="button" class="danger" data-account-delete="${esc(account.id)}">삭제</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${manage ? 7 : 5}" class="empty">등록된 통장이 없습니다.</td></tr>`;
     // 총회 결산 보고용: 연도별 최신 통장사본(최종잔액이 보이게 찍은 사진)을 표 아래에 모아 보여 주고 인쇄에도 넣는다.
     const proofs = manage ? data.accounts.filter(account => account.proof) : [];
     const gallery = proofs.length ? `<section class="cgma-acc-proofs" aria-label="통장사본"><h3>${esc(year)}년 통장사본 <small>‘총회 공개’를 체크하면 총회 예산안의 결산 화면에 통장현황과 함께 보입니다(계좌번호가 보이면 가린 사진을 올려 주세요)</small></h3><div class="grid">${proofs.map(account => `<figure><img alt="${esc(account.purpose)} 통장사본" data-proof-img="${esc(account.proof.id)}"><figcaption><strong>${esc(account.purpose)}</strong> ${esc(account.bank)} · 잔액 ${account.balance == null ? '확인필요' : won(account.balance)}<span>${esc(account.proof.uploadedAt.slice(0, 10))} 올림</span><label class="cgma-acc-proof-pub"><input type="checkbox" data-proof-publish="${esc(account.proof.id)}"${account.proof.published ? ' checked' : ''}> 총회 공개</label><button type="button" class="danger" data-proof-delete="${esc(account.proof.id)}">사진 삭제</button></figcaption></figure>`).join('')}</div></section>` : '';
-    const a = editingAccount;
-    const form = manage ? `<details class="cgma-acc-add"${a ? ' open' : ''}><summary>${a ? '✎ 통장 수정' : '+ 통장 추가'}</summary><form id="cgmaAccAccountForm" class="cgma-acc-inline"><label>용도<input name="purpose" required value="${esc(a?.purpose)}"></label><label>은행<input name="bank" required value="${esc(a?.bank)}"></label><label>계좌번호<input name="number" value="${esc(a?.number)}"></label><label>잔액(원)<input name="balance" inputmode="numeric" placeholder="비우면 확인필요" value="${a?.balance == null ? '' : esc(a.balance)}"></label><label class="grow">비고<input name="note" value="${esc(a?.note)}"></label><div class="cgma-acc-buttons"><button type="submit" class="primary">${a ? '수정 저장' : '추가'}</button>${a ? '<button type="button" id="cgmaAccAccountCancel">취소</button>' : ''}</div></form></details>` : '';
+    const form = manage ? `<form id="cgmaAccAccountEditForm" hidden></form><details class="cgma-acc-add"><summary>+ 통장 추가</summary><form id="cgmaAccAccountForm" class="cgma-acc-inline"><label>용도<input name="purpose" required></label><label>은행<input name="bank" required></label><label>계좌번호<input name="number"></label><label>잔액(원)<input name="balance" inputmode="numeric" placeholder="비우면 확인필요"></label><label class="grow">비고<input name="note"></label><div class="cgma-acc-buttons"><button type="submit" class="primary">추가</button></div></form></details>` : '';
     return `<div class="cgma-acc-table"><table><thead><tr><th>용도</th><th>은행</th><th>계좌번호</th><th>잔액</th><th>비고</th>${manage ? '<th>통장사본</th><th>관리</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>${gallery}${form}<p class="cgma-acc-note">${manage ? '통장 잔액은 은행 잔액을 확인해 직접 기재하고, 최종잔액이 보이게 통장을 찍어 올리면 총회 보고 자료로 함께 인쇄됩니다.' : '회원 화면에서는 계좌번호 뒤 4자리만 표시합니다.'}</p>`;
   }
 
@@ -334,8 +335,14 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     cgmaAccNewForm(form) { return saveEntry(form, null); },
     cgmaAccEditForm(form) { return saveEntry(form, editing); },
     cgmaAccBudgetForm(form) { const f = form.elements; return act('예산 추가', () => request('/budget', { method:'POST', body:JSON.stringify({ direction:f.direction.value, name:f.name.value, basis:f.basis.value, budget:digits(f.budget.value) }) }), '예산 항목을 추가했습니다.'); },
+    cgmaAccAccountEditForm(form) {
+      const target = editingAccount; if (!target) return;
+      const v = name => form.elements[name]?.value ?? '';
+      const payload = { purpose:v('purpose'), bank:v('bank'), number:v('number'), balance:v('balance').trim() === '' ? '' : digits(v('balance')), note:v('note') };
+      return act('통장 저장', async () => { await request(`/accounts/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) }); editingAccount = null; }, '통장현황을 수정했습니다.');
+    },
     cgmaAccAccountForm(form) {
-      const f = form.elements, target = editingAccount;
+      const f = form.elements, target = null;
       const payload = { purpose:f.purpose.value, bank:f.bank.value, number:f.number.value, balance:f.balance.value.trim() === '' ? '' : digits(f.balance.value), note:f.note.value };
       return act('통장 저장', async () => { if (target) await request(`/accounts/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) }); else await request('/accounts', { method:'POST', body:JSON.stringify(payload) }); editingAccount = null; }, '통장현황을 저장했습니다.');
     },
@@ -398,7 +405,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       if (!confirmTwice(`proof:${t.dataset.proofDelete}`, t)) return;
       return act('사진 삭제', () => request(`/proofs/${t.dataset.proofDelete}`, { method:'DELETE' }), '통장사본을 삭제했습니다.');
     }
-    if (t.dataset.accountEdit) { editingAccount = data.accounts.find(a => a.id === t.dataset.accountEdit) || null; return renderPanel(); }
+    if (t.dataset.accountEdit) { editingAccount = data.accounts.find(a => a.id === t.dataset.accountEdit) || null; const r = renderPanel(); root.querySelector('[data-account-row] input')?.focus(); return r; }
     if (t.id === 'cgmaAccAccountCancel') { editingAccount = null; return renderPanel(); }
     if (t.dataset.accountDelete) {
       const a = data.accounts.find(x => x.id === t.dataset.accountDelete);
@@ -466,7 +473,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (form.id === 'cgmaAccNewForm') newDraft = values; else editDraft = values;
   }
   root.addEventListener('input', event => { const owner = event.target.form; if (owner && (owner.id === 'cgmaAccNewForm' || owner.id === 'cgmaAccEditForm')) return keepDraft(owner); if (event.target.dataset?.filter === 'q') { filter.q = event.target.value || ''; const pos = event.target.selectionStart; renderPanel(); const input = root.querySelector('[data-filter="q"]'); input?.focus(); input?.setSelectionRange(pos, pos); } });
-  root.addEventListener('keydown', event => { if (event.key === 'Escape' && editing && event.target.closest?.('[data-row-mode="edit"]')) { editing = null; editDraft = {}; renderPanel(); return; } if ((event.key === 'Enter' || event.key === ' ') && event.target.dataset?.jump) { event.preventDefault(); event.target.click(); } });
+  root.addEventListener('keydown', event => { if (event.key === 'Escape' && editingAccount && event.target.closest?.('[data-account-row]')) { editingAccount = null; renderPanel(); return; } if (event.key === 'Escape' && editing && event.target.closest?.('[data-row-mode="edit"]')) { editing = null; editDraft = {}; renderPanel(); return; } if ((event.key === 'Enter' || event.key === ' ') && event.target.dataset?.jump) { event.preventDefault(); event.target.click(); } });
   await refresh(false);
   return { refresh };
 }
