@@ -23,7 +23,7 @@ button,input,select,textarea{font:inherit}
 #panel h2{font-size:12px;letter-spacing:.08em;color:var(--ui-teal);margin:22px 0 4px;padding-top:14px;border-top:1px solid var(--ui-line)}
 #panel h2.first{border-top:0;margin-top:12px}
 #panel label{display:block;font-size:12px;font-weight:700;color:#455e5d;margin:9px 0 3px}
-#panel input[type=text],#panel textarea,#panel select{display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #b8c9c5;background:#fff;color:var(--ui-ink);border-radius:8px;font-size:13px;font-weight:400}
+#panel input[type=text],#panel input[type=number],#panel textarea,#panel select{display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #b8c9c5;background:#fff;color:var(--ui-ink);border-radius:8px;font-size:13px;font-weight:400}
 #panel textarea{resize:vertical;min-height:64px}
 #panel textarea.tall{min-height:110px}
 #panel textarea.mid{min-height:90px}
@@ -60,6 +60,8 @@ button.main,.btn.main{background:var(--ui-teal);border-color:var(--ui-teal);colo
 #toolbar button.main{background:var(--ui-teal);color:#fff}
 #toolbar .sp{flex:1}
 #stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:16px;min-height:0}
+button:disabled{opacity:.55;cursor:progress}
+.lf-note[data-error="true"]{color:#a3361f}
 .lf-note{margin:0;padding:0 18px 8px;font-size:12px;color:var(--ui-muted);min-height:1em}
 .wrap{box-shadow:0 12px 40px #0004;overflow:hidden}
 .wrap.hide{display:none}
@@ -132,7 +134,9 @@ button.main,.btn.main{background:var(--ui-teal);border-color:var(--ui-teal);colo
 @page{size:A4 landscape;margin:0}
 @media print{
   body{display:block;height:auto;overflow:visible;background:#fff}
-  .lf-top,.lf-foot,#panel,#toolbar,#lb,.lf-note{display:none!important}
+  .lf-top,.lf-foot,#panel,#toolbar,#lb,button:disabled{opacity:.55;cursor:progress}
+.lf-note[data-error="true"]{color:#a3361f}
+.lf-note{display:none!important}
   .lf-app,#preview,#stage{display:block;padding:0;height:auto;overflow:visible;background:#fff}
   .wrap,.wrap.hide{display:block!important;width:297mm!important;height:210mm!important;margin:0;box-shadow:none;page-break-after:always;break-after:page;overflow:hidden}
   .sheet{transform:none!important}

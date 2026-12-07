@@ -583,6 +583,40 @@
     finally{button.disabled=!$('managerActivateConsent').checked;}
   });
   $('loadPrintOrders').addEventListener('click',loadOrders);
+  // Brand Leaflet Studio (/print/leaflets/) hands its generated print PDF over through
+  // same-origin IndexedDB, never the URL. One-time, owner's browser only, 2-hour expiry.
+  const HANDOFF_DB='ekodi-print-handoff',HANDOFF_STORE='files',HANDOFF_KEY='leaflet',HANDOFF_HASH='#leaflet-handoff';
+  function handoffTx(mode,fn){
+    return new Promise((ok,no)=>{
+      if(!window.indexedDB)return no(Error('no_idb'));
+      const r=indexedDB.open(HANDOFF_DB,1);
+      r.onupgradeneeded=()=>r.result.createObjectStore(HANDOFF_STORE);
+      r.onerror=()=>no(r.error);
+      r.onsuccess=()=>{const t=r.result.transaction(HANDOFF_STORE,mode),q=fn(t.objectStore(HANDOFF_STORE));
+        t.oncomplete=()=>{r.result.close();ok(q&&q.result)};t.onerror=t.onabort=()=>{r.result.close();no(t.error)}};
+    });
+  }
+  async function importLeafletHandoff(){
+    if(location.hash!==HANDOFF_HASH)return;
+    let rec=null;
+    try{rec=await handoffTx('readonly',s=>s.get(HANDOFF_KEY));}catch{return;}
+    const blob=rec&&rec.blob;
+    if(!rec||!(blob instanceof Blob)||blob.type!=='application/pdf'||blob.size<=0||blob.size>20*1024*1024||Date.now()-Number(rec.at)>7200000){
+      statusText($('memberStatus'),'리플릿 스튜디오에서 넘어온 파일이 없거나 만료됐습니다. 스튜디오에서 다시 「인쇄 주문」을 눌러 주세요.',true);return;
+    }
+    const spec={kind:'booklets',format:clean(rec.format||'A4 3단 접지 리플릿 · 297×210 mm',120),quantity:Number.isInteger(+rec.quantity)&&+rec.quantity>0&&+rec.quantity<=100000?+rec.quantity:100,design:{headline:clean(rec.title||'브랜드 리플릿',80),finish:'3단 접지'}};
+    if(!session()){open(spec);promptLogin();statusText(status,'로그인하면 리플릿 스튜디오에서 만든 인쇄 파일이 자동으로 첨부됩니다.');return;}
+    form.reset();open(spec);
+    $('serviceMode').value='ready_to_print';
+    const file=new File([blob],clean(rec.name||'brand-leaflet.pdf',180),{type:'application/pdf'});
+    const transfer=new DataTransfer();transfer.items.add(file);$('artworkFile').files=transfer.files;
+    await updatePreflight().catch(()=>{});
+    $('orderNotes').value=clean('브랜드 리플릿 스튜디오 제작 · A4(297×210 mm) 3단 접지 리플릿 양면 2쪽(1쪽 겉면, 2쪽 안쪽면) · 접지 방식·용지·수량은 견적 시 확인',1000);
+    try{await handoffTx('readwrite',s=>s.delete(HANDOFF_KEY));}catch{}
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    statusText(status,'리플릿 스튜디오에서 만든 인쇄 파일을 첨부했습니다. 수량·연락처를 확인하고 견적을 요청하세요. 결제·발주는 견적 승인 이후 별도로 진행됩니다.');
+  }
   if(session())restorePending();
+  importLeafletHandoff().catch(()=>{});
   loadOrders().catch(()=>{});
 })();
