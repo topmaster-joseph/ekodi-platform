@@ -128,3 +128,19 @@ Task: `invest-autonomous-wealth-p0p3` · Branch: `ai/claude/invest-autonomous-we
 - P1: 토스 조회 전용 어댑터(`/api/v1/holdings`, `/accounts`), 서버 측 토큰 캐시(24h, 단일 토큰), `X-RateLimit-*` 준수. 고정 IP 중계 승인 후(보류 중).
 - P2: 검증된 과거 시세로 워크포워드·스트레스 실행, 결과를 전략 합격 기록으로 저장(`paperValidation`의 마지막 차단 사유 해제).
 - 거버넌스: 모의 자율운용 기능 추가가 `invest` 공통서비스 헌장 개정(C2/C3) 대상인지 오케스트레이터 판정 필요.
+
+## 공식 종가 자동 평가 (INVEST-OFFICIAL-DATA-001, 2026-12-08)
+
+- 목적: 모의운용 평가를 "직접 입력한 시세" 대신 **공식·무료 일별 종가**로 자동화. 실거래·주문 생성 없음.
+- 출처: 금융위원회_주식시세정보(공공데이터포털, `GetStockSecuritiesInfoService_V2`, 실패 시 구 경로). 기준일 다음 영업일 13시 이후 공개되는 **일 1회 데이터**이며 실시간 시세가 아닙니다. 주문 판단용 시세로 쓰지 않습니다(`usableForOrders:false`).
+- 실행: 기존 Control API 10분 크론의 `runInvestAutopilotSchedule` 안에서, 한국시간 14:00 이후 하루 1회(`investment_official_sync_runs` 고유키로 중복 방지). 모의 보유 종목(최대 30개, 6자리 국내 코드)만 조회 → `investment_official_daily_quotes` 저장 → 장부 평가가격 갱신(비교후교체, 동시 주문이 있으면 다음 날 재평가) → Sentinel 손실 한도 검사 → 주간·월간 보고서.
+- 키: 서버 비밀값 `DATA_GO_KR_SERVICE_KEY`(또는 `PUBLIC_DATA_SERVICE_KEY`). 없으면 `not_configured`로 기록만 하고 장부를 바꾸지 않습니다. 키는 응답·로그·이벤트에 남기지 않습니다.
+- 7일보다 오래된 종가, 정수가 아닌 값, 다른 종목 코드는 거절합니다. 응답 필드명(`clpr`·`vs` 등)은 V2 실응답으로 최종 확인이 필요합니다(확인 필요).
+- 상태 API `officialData`: 설정 여부·마지막 실행일·결과. 모든 보유 종목이 공식 종가로 평가되면 `dataBasis:'paper_official_daily_close'`.
+
+## 다음 단계: 토스증권 조회 연동 (계획)
+
+1. 본인 WTS에서 Open API 키 발급 → 서버 비밀 저장소에만 등록(브라우저·AI 입력 금지).
+2. 토스는 허용 IP 등록이 필수이고 Cloudflare Workers에는 고정 출구 IP가 없으므로, 고정 IP 중계 방식을 결정해야 합니다(비용 발생 가능 → 본인 승인).
+3. 조회 전용(GET: 계좌·보유·주문가능금액)만 먼저 연결하고 기존 `invest-broker-readonly-snapshot.js` 검증 계층으로 대조.
+4. 실주문 423 잠금, 60일 모의 검증, 별도 실거래 승인 원칙은 그대로 유지합니다.
