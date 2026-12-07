@@ -33,11 +33,29 @@ export async function ensureAccountingSchema(db) {
     db.prepare(`CREATE INDEX IF NOT EXISTS cgma_acc_budget_year ON cgma_acc_budget(year, direction, sort)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_proofs (id TEXT PRIMARY KEY, year TEXT NOT NULL, account_id TEXT NOT NULL, r2_key TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, uploaded_by TEXT NOT NULL, uploaded_at TEXT NOT NULL)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS cgma_acc_proofs_account ON cgma_acc_proofs(year, account_id, uploaded_at)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_proof_public (proof_id TEXT PRIMARY KEY, published_by TEXT NOT NULL, published_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_accounts (id TEXT PRIMARY KEY, purpose TEXT NOT NULL, bank TEXT NOT NULL, number TEXT NOT NULL DEFAULT '', balance INTEGER, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, actor TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`),
   ]);
+  await migrateReserveBudget(db);
   readySchemas.add(db);
+}
+
+// 2026-12-07 회장 결정: 적립금은 수입 항목이 아니라 지출 '적립금'(신협 적립금 계좌로 이체)으로 처리한다.
+// 원본 시트가 있는 2026년은 시트에서 바로 고쳤고, 시트가 없는 2027년 장부만 한 번 정리한다(이미 거래가 있으면 건드리지 않음).
+const RESERVE_MIGRATION = 'migration_reserve_budget_20261207';
+const RESERVE_BASIS = '상인 역량강화 적립금 (신협 적립금 계좌로 이체)';
+export async function migrateReserveBudget(db) {
+  const done = await db.prepare(`SELECT value FROM cgma_acc_settings WHERE key=?`).bind(RESERVE_MIGRATION).first();
+  if (done) return;
+  const at = new Date().toISOString();
+  await db.batch([
+    db.prepare(`DELETE FROM cgma_acc_budget WHERE year='2027' AND direction='in' AND name='적립금' AND budget=0 AND NOT EXISTS (SELECT 1 FROM cgma_acc_entries WHERE year='2027' AND category='적립금')`),
+    db.prepare(`UPDATE cgma_acc_budget SET basis=?, version=version+1, updated_by='system:reserve-migration', updated_at=? WHERE year='2027' AND direction='out' AND name='적립금' AND basis<>?`).bind(RESERVE_BASIS, at, RESERVE_BASIS),
+    db.prepare(`INSERT OR IGNORE INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)`).bind(RESERVE_MIGRATION, 'done', 'system', at),
+    db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('budget-reserve-migration','system',?,?)`).bind(JSON.stringify({ year:'2027', moved:'수입 적립금 → 지출 적립금' }), at),
+  ]);
 }
 
 async function accountingSession(request, env, deps) {
@@ -112,11 +130,11 @@ async function loadYear(db, year) {
     db.prepare(`SELECT id,entry_date AS date,seq,kind,category,description,amount,version FROM cgma_acc_entries WHERE year=? ORDER BY entry_date,seq`).bind(year).all(),
     db.prepare(`SELECT id,direction,name,basis,budget,note,sort,version FROM cgma_acc_budget WHERE year=? ORDER BY direction,sort,name`).bind(year).all(),
     db.prepare(`SELECT id,purpose,bank,number,balance,note,sort,version FROM cgma_acc_accounts ORDER BY sort,purpose`).all(),
-    db.prepare(`SELECT id,account_id,uploaded_at FROM cgma_acc_proofs WHERE year=? ORDER BY uploaded_at`).bind(year).all(),
+    db.prepare(`SELECT p.id,p.account_id,p.uploaded_at,CASE WHEN x.proof_id IS NULL THEN 0 ELSE 1 END AS published FROM cgma_acc_proofs p LEFT JOIN cgma_acc_proof_public x ON x.proof_id=p.id WHERE p.year=? ORDER BY p.uploaded_at`).bind(year).all(),
   ]).then(([e, b, a, p]) => { proofs = p; return [e, b, a]; });
   const items = (budget.results || []).map(row => ({ ...row, budget:Number(row.budget) || 0 }));
   // 연도별 최신 통장사본(총회 결산 보고용 잔액 증빙) — 이미지는 총무만 /proofs/{id}로 본다.
-  const latestProof = new Map((proofs?.results || []).map(row => [row.account_id, { id:row.id, uploadedAt:row.uploaded_at }]));
+  const latestProof = new Map((proofs?.results || []).map(row => [row.account_id, { id:row.id, uploadedAt:row.uploaded_at, published:Number(row.published) === 1 }]));
   return { entries:buildEntries(entries.results || []), budget:{ items, accounts:(accounts.results || []).map(row => ({ ...row, balance:row.balance == null ? null : Number(row.balance), proof:latestProof.get(row.id) || null })) } };
 }
 const categoriesOf = items => ({ in:[...new Set(items.filter(i => i.direction === 'in').map(i => i.name))], out:[...new Set(items.filter(i => i.direction === 'out').map(i => i.name))] });
@@ -221,10 +239,30 @@ export async function handleCgmaAccounting(request, env, deps) {
       const summary = accountingView({ year, years:[year], entries, budget, role:'member' }).summary;
       const pick = section => ({ budget:section.budget, actual:section.actual, items:section.items.map(group => ({ name:group.name, basis:group.lines.map(line => line.basis).filter(Boolean).join(' / '), budget:group.budget, actual:group.actual, unclassified:Boolean(group.unclassified) })) });
       const activity = entries.filter(entry => entry.direction !== 'opening').length;
-      return publicReply({ ok:true, year, mode:budgetMode ? 'budget' : 'settlement', published:true, settled:activity > 0, transactionCount:activity, opening:summary.opening, balance:summary.balance, income:pick(summary.income), expense:pick(summary.expense), checkedAt:nowIso() });
+      // 결산 공개 때만 통장현황(용도·은행·잔액, 계좌번호 제외)과 총무가 '총회 공개'로 지정한 통장사본을 함께 낸다.
+      const { budget:{ accounts } } = await loadYear(db, year);
+      const bankAccounts = budgetMode ? [] : accounts.map(a => ({ purpose:a.purpose, bank:a.bank, balance:a.balance, note:a.note, proof:a.proof?.published ? { id:a.proof.id, uploadedAt:a.proof.uploadedAt } : null }));
+      return publicReply({ ok:true, year, mode:budgetMode ? 'budget' : 'settlement', published:true, settled:activity > 0, bankAccounts, transactionCount:activity, opening:summary.opening, balance:summary.balance, income:pick(summary.income), expense:pick(summary.expense), checkedAt:nowIso() });
     } catch (error) {
       console.error('CGMA accounting public summary failed', error);
       return reply({ error:'요약을 불러오지 못했습니다.', code:'CGMA_ACCOUNTING_FAILED' }, 500);
+    }
+  }
+
+  // 총회 공개로 지정된 통장사본 이미지: 해당 연도 결산이 공개되어 있을 때만 로그인 없이 보인다.
+  const publicProof = url.pathname.startsWith(`${root}/public-proofs/`) ? url.pathname.slice(root.length).match(/^\/public-proofs\/([0-9a-f-]{36})$/) : null;
+  if (publicProof && ['GET', 'HEAD'].includes(request.method)) {
+    try {
+      await ensureAccountingSchema(db);
+      const row = await db.prepare(`SELECT p.* FROM cgma_acc_proofs p JOIN cgma_acc_proof_public x ON x.proof_id=p.id WHERE p.id=?`).bind(publicProof[1]).first();
+      const settings = row ? await readSettings(db) : null;
+      if (!row || !settings.publicYears.includes(row.year) || !env.R2_BUCKET) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
+      const object = await env.R2_BUCKET.get(row.r2_key);
+      if (!object) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
+      return new Response(object.body, { headers:{ 'content-type':row.content_type, 'cache-control':'public, max-age=300', 'x-content-type-options':'nosniff', 'content-disposition':'inline', 'access-control-allow-origin':'*' } });
+    } catch (error) {
+      console.error('CGMA accounting public proof failed', error);
+      return reply({ error:'사진을 불러오지 못했습니다.', code:'CGMA_ACCOUNTING_FAILED' }, 500);
     }
   }
 
@@ -288,10 +326,21 @@ export async function handleCgmaAccounting(request, env, deps) {
       await audit(db, session, 'account-proof-upload', { id, account:account.id, purpose:account.purpose, year:proofYear, size:bytes.byteLength });
       return reply({ ok:true, id, uploadedAt:stampNow }, 201);
     }
+    const proofPublish = sub.match(/^\/proofs\/([0-9a-f-]{36})\/publish$/);
+    if (proofPublish && request.method === 'PUT') {
+      const row = await db.prepare(`SELECT id,year,account_id FROM cgma_acc_proofs WHERE id=?`).bind(proofPublish[1]).first();
+      if (!row) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
+      const input = await request.json().catch(() => ({}));
+      if (typeof input.published !== 'boolean') return reply({ error:'공개 여부를 확인해 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      if (input.published) await db.prepare(`INSERT OR REPLACE INTO cgma_acc_proof_public(proof_id,published_by,published_at) VALUES(?,?,?)`).bind(row.id, session.email, nowIso()).run();
+      else await db.prepare(`DELETE FROM cgma_acc_proof_public WHERE proof_id=?`).bind(row.id).run();
+      await audit(db, session, input.published ? 'account-proof-publish' : 'account-proof-unpublish', { id:row.id, account:row.account_id, year:row.year });
+      return reply({ ok:true, id:row.id, published:input.published });
+    }
     if (proofMatch && request.method === 'DELETE') {
       const row = await db.prepare(`SELECT * FROM cgma_acc_proofs WHERE id=?`).bind(proofMatch[1]).first();
       if (!row) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
-      await db.prepare(`DELETE FROM cgma_acc_proofs WHERE id=?`).bind(row.id).run();
+      await db.batch([db.prepare(`DELETE FROM cgma_acc_proofs WHERE id=?`).bind(row.id), db.prepare(`DELETE FROM cgma_acc_proof_public WHERE proof_id=?`).bind(row.id)]);
       if (env.R2_BUCKET) await env.R2_BUCKET.delete(row.r2_key).catch(() => {});
       await audit(db, session, 'account-proof-delete', { id:row.id, account:row.account_id, year:row.year });
       return reply({ ok:true, id:row.id });

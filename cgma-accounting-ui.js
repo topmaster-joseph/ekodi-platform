@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261207a';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261207c';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -227,7 +227,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const rows = data.accounts.map(account => `<tr><th scope="row">${esc(account.purpose)}</th><td>${esc(account.bank)}</td><td>${esc(account.number)}</td><td class="num">${account.balance == null ? '확인필요' : won(account.balance)}</td><td>${esc(account.note)}</td>${manage ? `<td class="cgma-acc-proof-cell"><label class="cgma-acc-proof-btn${account.proof ? ' has' : ''}">${account.proof ? `✓ ${esc(account.proof.uploadedAt.slice(5, 10).replace('-', '.'))} · 다시 찍기` : '📷 통장사본 찍기'}<input type="file" accept="image/*" capture="environment" data-proof-upload="${esc(account.id)}" hidden></label></td><td class="cgma-acc-row-actions"><button type="button" data-account-edit="${esc(account.id)}">수정</button><button type="button" class="danger" data-account-delete="${esc(account.id)}">삭제</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${manage ? 7 : 5}" class="empty">등록된 통장이 없습니다.</td></tr>`;
     // 총회 결산 보고용: 연도별 최신 통장사본(최종잔액이 보이게 찍은 사진)을 표 아래에 모아 보여 주고 인쇄에도 넣는다.
     const proofs = manage ? data.accounts.filter(account => account.proof) : [];
-    const gallery = proofs.length ? `<section class="cgma-acc-proofs" aria-label="통장사본"><h3>${esc(year)}년 통장사본 <small>총회 예산안·결산 보고 첨부</small></h3><div class="grid">${proofs.map(account => `<figure><img alt="${esc(account.purpose)} 통장사본" data-proof-img="${esc(account.proof.id)}"><figcaption><strong>${esc(account.purpose)}</strong> ${esc(account.bank)} · 잔액 ${account.balance == null ? '확인필요' : won(account.balance)}<span>${esc(account.proof.uploadedAt.slice(0, 10))} 올림</span><button type="button" class="danger" data-proof-delete="${esc(account.proof.id)}">사진 삭제</button></figcaption></figure>`).join('')}</div></section>` : '';
+    const gallery = proofs.length ? `<section class="cgma-acc-proofs" aria-label="통장사본"><h3>${esc(year)}년 통장사본 <small>‘총회 공개’를 체크하면 총회 예산안의 결산 화면에 통장현황과 함께 보입니다(계좌번호가 보이면 가린 사진을 올려 주세요)</small></h3><div class="grid">${proofs.map(account => `<figure><img alt="${esc(account.purpose)} 통장사본" data-proof-img="${esc(account.proof.id)}"><figcaption><strong>${esc(account.purpose)}</strong> ${esc(account.bank)} · 잔액 ${account.balance == null ? '확인필요' : won(account.balance)}<span>${esc(account.proof.uploadedAt.slice(0, 10))} 올림</span><label class="cgma-acc-proof-pub"><input type="checkbox" data-proof-publish="${esc(account.proof.id)}"${account.proof.published ? ' checked' : ''}> 총회 공개</label><button type="button" class="danger" data-proof-delete="${esc(account.proof.id)}">사진 삭제</button></figcaption></figure>`).join('')}</div></section>` : '';
     const a = editingAccount;
     const form = manage ? `<details class="cgma-acc-add"${a ? ' open' : ''}><summary>${a ? '✎ 통장 수정' : '+ 통장 추가'}</summary><form id="cgmaAccAccountForm" class="cgma-acc-inline"><label>용도<input name="purpose" required value="${esc(a?.purpose)}"></label><label>은행<input name="bank" required value="${esc(a?.bank)}"></label><label>계좌번호<input name="number" value="${esc(a?.number)}"></label><label>잔액(원)<input name="balance" inputmode="numeric" placeholder="비우면 확인필요" value="${a?.balance == null ? '' : esc(a.balance)}"></label><label class="grow">비고<input name="note" value="${esc(a?.note)}"></label><div class="cgma-acc-buttons"><button type="submit" class="primary">${a ? '수정 저장' : '추가'}</button>${a ? '<button type="button" id="cgmaAccAccountCancel">취소</button>' : ''}</div></form></details>` : '';
     return `<div class="cgma-acc-table"><table><thead><tr><th>용도</th><th>은행</th><th>계좌번호</th><th>잔액</th><th>비고</th>${manage ? '<th>통장사본</th><th>관리</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>${gallery}${form}<p class="cgma-acc-note">${manage ? '통장 잔액은 은행 잔액을 확인해 직접 기재하고, 최종잔액이 보이게 통장을 찍어 올리면 총회 보고 자료로 함께 인쇄됩니다.' : '회원 화면에서는 계좌번호 뒤 4자리만 표시합니다.'}</p>`;
@@ -434,6 +434,11 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     }));
   }
   root.addEventListener('change', event => {
+    const publishInput = event.target.closest?.('[data-proof-publish]');
+    if (publishInput) {
+      const on = publishInput.checked;
+      return act('총회 공개', () => request(`/proofs/${publishInput.dataset.proofPublish}/publish`, { method:'PUT', body:JSON.stringify({ published:on }) }), on ? '총회 예산안 결산 화면에 공개했습니다. (설정 → 총회 자료 공개에서 해당 연도가 체크되어 있어야 보입니다)' : '총회 공개를 해제했습니다.');
+    }
     const proofInput = event.target.closest?.('[data-proof-upload]');
     if (proofInput) {
       const file = proofInput.files?.[0]; if (!file) return;
