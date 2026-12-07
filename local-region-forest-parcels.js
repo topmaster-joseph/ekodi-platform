@@ -34,7 +34,14 @@ export const OWNERSHIP_CLASSES=[
 const OWNERSHIP_IDS=new Set(OWNERSHIP_CLASSES.map(item=>item.id));
 export function ownershipClass(id){return OWNERSHIP_CLASSES.find(item=>item.id===id)||OWNERSHIP_CLASSES[OWNERSHIP_CLASSES.length-1]}
 
-export const SURVEY_ANCHOR={label:'승달산길 37-1',address:'전라남도 무안군 청계면 승달산길 37-1',coordinate:null,status:'unverified',note:'기준점 좌표는 공식 주소좌표(도로명주소 API 등) 확인 후 등록'};
+export const SURVEY_ANCHOR={label:'승달산길 37-1',address:'전남광주통합특별시 무안군 청계면 승달산길 37-1',coordinate:null,status:'unverified',note:'기준점 좌표는 공식 주소좌표(도로명주소 API 등) 확인 후 등록'};
+// 2026-07-01 전남광주통합특별시 출범으로 전라남도 법정동(리) 코드가 폐지·신설되었다(행정안전부).
+// PNU 앞 10자리는 새 코드로만 만든다. 이전 코드는 참고용이며 PNU 생성에 쓰지 않는다.
+export const LEGAL_DONG_CODE={
+  name:'전남광주통합특별시 무안군 청계면 도림리',current:null,status:'unverified',
+  previous:{code:'4684033023',name:'전라남도 무안군 청계면 도림리',validUntil:'2026-06-30',status:'reference_only',note:'민간 주소 사이트 표기값(비공식) — 2026-07-01 폐지'},
+  source:{label:'행정안전부 행정기관(행정동) 및 관할구역(법정동) 변경내역(2026.7.1. 시행)',url:'https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000052&nttId=127039'},
+};
 export const SURVEY_RADII_M=[500,1000,2000,3000];
 export const PILOT_TARGET_SQM={min:10000,max:20000,note:'초기 시범숲 목표 — 실제 협의 결과에 따라 변경'};
 
@@ -67,6 +74,7 @@ export const OFFICIAL_SOURCES=[
   {label:'산지정보시스템',url:'https://igis.forestland.go.kr/'},
   {label:'공공데이터포털',url:'https://www.data.go.kr/'},
   {label:FOREST_NOTICE.title,url:FOREST_NOTICE.url},
+  {label:'행정안전부 법정동 변경내역(2026.7.1. 전남광주통합특별시)',url:'https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000052&nttId=127039'},
 ];
 
 export const CADASTRE_DISCLAIMER='연속지적도는 참고용이며 법적 경계측량을 대체하지 않습니다.';
@@ -80,7 +88,7 @@ export function parcelId(lot){return 'dorim-'+String(lot).replace(/[^0-9a-z가-�
 
 function baseParcel(lot){
   return {
-    id:parcelId(lot),lot,legalDong:'도림리',address:'전라남도 무안군 청계면 도림리 '+lot,
+    id:parcelId(lot),lot,legalDong:'도림리',address:'전남광주통합특별시 무안군 청계면 도림리 '+lot,noticeAddress:'전라남도 무안군 청계면 도림리 '+lot,
     pnu:null,pnuStatus:'unverified',geometry:null,boundaryStatus:'missing',crs:null,boundarySource:null,boundaryUpdatedOn:null,
     areaSqm:null,areaStatus:'unverified',schoolIncludedSqm:null,landCategory:null,landCategoryStatus:'unverified',
     ownership:'unknown',ownershipStatus:'unverified',managingAgency:null,zoning:null,mountainClass:null,
@@ -109,6 +117,7 @@ export function pyeong(sqm){const n=Number(sqm);return Number.isFinite(n)?Math.r
 // 표준 PNU(19자리) = 법정동코드(10) + 대지/산 구분(1:일반,2:산) + 본번(4) + 부번(4)
 export function buildPnu(legalDongCode,lot){
   if(!/^\d{10}$/.test(String(legalDongCode||'')))return null;
+  if(String(legalDongCode)===LEGAL_DONG_CODE.previous.code)return null; // 2026-07-01 폐지 코드
   const match=String(lot||'').trim().match(/^(산)?\s*(\d{1,4})(?:-(\d{1,4}))?$/);
   if(!match)return null;
   return String(legalDongCode)+(match[1]?'2':'1')+match[2].padStart(4,'0')+String(match[3]||'0').padStart(4,'0');
