@@ -30,7 +30,7 @@ test('order intake writes the existing RLS ledger only: own row, fixed terms, no
 test('designs list → preview → details → 인쇄 주문하기, and batch order from the full list',()=>{
   assert.match(hub,/text:'인쇄 주문하기'/);
   for(const f of ['용지·재질','면','색상','후가공','희망 납기','수령','요청사항'])assert.ok(hub.includes("'"+f+"'"),f);
-  assert.match(hub,/'선택 '\+n\+'건 주문 신청'/);
+  assert.match(hub,/'선택 '\+items\.length\+'건 주문 신청'/);
   assert.match(hub,/const STEPS=\['접수','견적','승인','제작','배송','완료'\]/);
   assert.match(hub,/r\.owner_id===auth\.id\)\{/,'quote approval only on own request');
   assert.match(hub,/terms_version:'print-quote-accept-2026-12'/);

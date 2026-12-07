@@ -1,0 +1,26 @@
+{
+  "version": "2026-12-07-draft",
+  "currency": "KRW",
+  "vat": "별도",
+  "note": "confirmed:true 인 품목만 고객 화면에 자동 견적을 표시합니다. 금액은 소유자 확인 후에만 확정합니다.",
+  "items": {
+    "banners": {
+      "confirmed": false,
+      "basis": "per_m2",
+      "unit_krw": 17700,
+      "min_krw": 20000,
+      "source": "2026-12-07 운영자 제시 견적 53,000원 (3000×1000mm, 열재단·아일렛) 환산 — 확인필요"
+    },
+    "cards": {
+      "confirmed": false,
+      "basis": "per_100",
+      "unit_krw": 7600,
+      "min_krw": 7600,
+      "source": "레드프린팅 고급지 명함 100장 7,600원~ 공개가 (2026-12-03 확인) — 확인필요"
+    },
+    "flyers": { "confirmed": false, "basis": "per_unit", "unit_krw": null, "min_krw": null, "source": "확인필요" },
+    "posters": { "confirmed": false, "basis": "per_unit", "unit_krw": null, "min_krw": null, "source": "확인필요" },
+    "stickers": { "confirmed": false, "basis": "per_unit", "unit_krw": null, "min_krw": null, "source": "확인필요" },
+    "booklets": { "confirmed": false, "basis": "per_unit", "unit_krw": null, "min_krw": null, "source": "확인필요" }
+  }
+}
