@@ -19,12 +19,12 @@
   };
   const part = location.pathname.replace(/\/+$/,'').split('/')[2] || 'banners';
   const view = document.body && document.body.dataset ? document.body.dataset.printView : '';
-  const tab = view || (location.pathname.replace(/\/+$/,'') === '/print' ? 'home' : 'studio');
+  const tab = view || 'home'; // 상품별 제작 화면은 모두 '홈(디자인 제작)' 탭
   document.querySelectorAll('[data-print-tab]').forEach((a) => {
     if (a.dataset && a.dataset.printTab === tab) a.setAttribute('aria-current','page');
   });
   // /print/designs/ and /print/orders/ reuse the library/order scripts; no proof editor there.
-  if (view === 'designs' || view === 'orders') return;
+  if (view === 'designs' || view === 'orders' || view === 'status') return;
   const category = items[part] ? part : 'banners';
   const product = items[category];
   document.querySelectorAll('[data-product]').forEach((a) => {

@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {composePrintView,PRINT_VIEWS} from '../scripts/compose-print-views.mjs';
+const root=new URL('../',import.meta.url);
+const hub=readFileSync(new URL('print-studio/hub.js',root),'utf8');
+const shell=readFileSync(new URL('print-studio/index.html',root),'utf8');
+const css=readFileSync(new URL('print-studio/studio.css',root),'utf8');
+
+test('three hub views exist: 내 시안 · 인쇄 주문 · 진행 현황',()=>{
+  assert.deepEqual(Object.keys(PRINT_VIEWS).sort(),['designs','orders','status']);
+  for(const v of ['designs','orders','status']){const page=composePrintView(shell,v);assert.match(page,new RegExp('<body data-print-view="'+v+'">[\\s\\S]*id="printHub"'));assert.match(page,/<script defer src="\/print\/hub\.js"><\/script>/);}
+  assert.match(hub,/\['designs','orders','status'\]\.includes\(view\)/);
+});
+test('workspace pages show only the hub (operator panels only on 진행 현황); home hides duplicate panels',()=>{
+  assert.match(css,/body\[data-print-view\] main>section:not\(#printHub\)/);
+  assert.match(css,/body\[data-print-view\]:not\(\[data-print-view="status"\]\) #operatorPanel/);
+  for(const id of ['#adminPrintOrder','.workspace-links','#ownerPrintWorkspace','#printDesignLibrary','section[aria-labelledby="dashboardTitle"]'])
+    assert.ok(css.includes('body:not([data-print-view]) '+id),id);
+});
+test('order intake writes the existing RLS ledger only: own row, fixed terms, no payment or vendor call',()=>{
+  assert.match(hub,/'\/rest\/v1\/print_requests',\{method:'POST'/);
+  assert.match(hub,/owner_id:auth\.id,product_key:row\.product_key,service_mode:'ready_to_print'/);
+  assert.match(hub,/terms_version:'print-request-2026-12'/);
+  assert.match(hub,/design_snapshot:\{source:'print_design_library',design_id:row\.id/);
+  assert.match(hub,/ekodi-print-artwork\/'\+auth\.id\+'\/'\+id\+'\/'\+crypto\.randomUUID\(\)/);
+  assert.doesNotMatch(hub,/payments|toss|vendor_ordered'\s*,\s*method|print_fulfillment_events',\{method/);
+  assert.match(hub,/daily_limit/);
+});
+test('designs list → preview → details → 인쇄 주문하기, and batch order from the full list',()=>{
+  assert.match(hub,/text:'인쇄 주문하기'/);
+  for(const f of ['용지·재질','면','색상','후가공','희망 납기','수령','요청사항'])assert.ok(hub.includes("'"+f+"'"),f);
+  assert.match(hub,/'선택 '\+n\+'건 주문 신청'/);
+  assert.match(hub,/const STEPS=\['접수','견적','승인','제작','배송','완료'\]/);
+  assert.match(hub,/r\.owner_id===auth\.id\)\{/,'quote approval only on own request');
+  assert.match(hub,/terms_version:'print-quote-accept-2026-12'/);
+});
+test('hub renders text via textContent/DOM only (no innerHTML of user data)',()=>{
+  assert.doesNotMatch(hub,/innerHTML/);
+});
