@@ -9,6 +9,17 @@
  */
 export const CHEONGGYE_PUBLICATION_HOLD=true;
 
+/** Owner-approved exceptions to the hold (2026-12-07, #11367): only the
+ * 국민의숲(가칭) project page, its public script and its public read APIs.
+ * Every other Cheonggye surface stays private.
+ */
+export const CHEONGGYE_OWNER_RELEASED_PUBLIC_ROOTS=Object.freeze(['/cheonggye/forest']);
+const OWNER_RELEASED_PUBLIC_ASSETS=new Set(['/cheonggye/local-region-forest-public.js','/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css']);
+const OWNER_RELEASED_PUBLIC_APIS=new Set([
+  '/api/local-operations/cheonggye/projects/forest',
+  '/api/local-operations/cheonggye/projects/forest/parcels',
+]);
+
 const ADMIN_CLIENT_ASSETS=new Set([
   '/cheonggye/local-region-admin-auth.js',
   '/cheonggye/local-region-access-admin.js',
@@ -28,6 +39,7 @@ export function isCheonggyeUnreleasedPublicPath(pathname){
   if(!CHEONGGYE_PUBLICATION_HOLD)return false;
   const path=cleanPath(pathname);
   if(ADMIN_CLIENT_ASSETS.has(path))return false;
+  if(OWNER_RELEASED_PUBLIC_ASSETS.has(path)||CHEONGGYE_OWNER_RELEASED_PUBLIC_ROOTS.some(root=>under(path,root)))return false;
   if(under(path,'/cheonggye/admin')||under(path,'/cgpass/admin')||under(path,'/cheonggyepass/admin'))return false;
   return under(path,'/cheonggye')||under(path,'/cgpass')||under(path,'/cheonggyepass');
 }
@@ -38,6 +50,7 @@ export function isCheonggyeUnreleasedPublicPath(pathname){
 export function isCheonggyeUnreleasedPublicApi(pathname,method='GET'){
   if(!CHEONGGYE_PUBLICATION_HOLD||String(method).toUpperCase()!=='GET')return false;
   const path=cleanPath(pathname);
+  if(OWNER_RELEASED_PUBLIC_APIS.has(path))return false;
   return /^\/api\/local-operations\/cheonggye\/(?:modules|projects)\/[a-z0-9-]+(?:\/parcels)?$/.test(path);
 }
 

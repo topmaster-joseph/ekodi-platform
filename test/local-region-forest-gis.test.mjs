@@ -5,8 +5,9 @@ import {
   compareParcels, toCSV, toGeoJSON, sanitizeParcelInput, publicParcel, summarizeParcels, radiusStatus, validBoundary,
 } from '../local-region-forest-parcels.js';
 import { localRegionForestPublicPage, localRegionForestAdminPage } from '../local-region-forest-page.js';
-import { isCheonggyeUnreleasedPublicApi } from '../region-publication-hold.js';
+import { isCheonggyeUnreleasedPublicApi, isCheonggyeUnreleasedPublicPath, CHEONGGYE_PUBLICATION_HOLD } from '../region-publication-hold.js';
 import { loadForestParcels } from '../local-region-operations-control.js';
+import { localRegionForestLeafletAsset, localRegionForestPublicScript } from '../local-region-forest-public.js';
 
 const region={id:'local:cheonggye',siteSubject:'cheonggye',brand:'청계잇다'};
 const square={type:'Polygon',coordinates:[[[126.43,34.91],[126.431,34.91],[126.431,34.911],[126.43,34.911],[126.43,34.91]]]};
@@ -76,9 +77,21 @@ test('parcel input sanitizer rejects personal data, unsourced or malformed bound
   assert.equal(sanitizeParcelInput({geometry:{type:'Polygon',coordinates:[[[0,0],[1,1]]]},boundarySource:'x'}).geometry,undefined);
 });
 
-test('public parcels API stays behind the owner publication hold',()=>{
-  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest/parcels','GET'),true);
-  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest/parcels/admin','GET'),false);
+test('owner release opens only the forest project while the rest of Cheonggye stays held',()=>{
+  assert.equal(CHEONGGYE_PUBLICATION_HOLD,true);
+  for(const path of ['/cheonggye/forest','/cheonggye/forest/map','/cheonggye/forest/parcels','/cheonggye/local-region-forest-public.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
+  for(const path of ['/cheonggye','/cheonggye/','/cheonggye/forestry','/cheonggye/market','/cgpass','/cheonggyepass/x'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest','GET'),false);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest/parcels','GET'),false);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other','GET'),true);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other/parcels','GET'),true);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/modules/market','GET'),true);
+});
+
+test('released forest page does not link visitors into held Cheonggye pages',async()=>{
+  const html=await localRegionForestPublicPage(region,['opinions']).text();
+  assert.doesNotMatch(html,/href="\/cheonggye#proposal"/);
+  assert.match(html,/참여 채널은 공개 준비 중/);
 });
 
 test('parcel store falls back to code seed before migration and merges verified rows after',async()=>{
@@ -118,4 +131,16 @@ test('admin page exposes 16 management tabs and parcel/weight forms without publ
   assert.match(html,/data-forest-record-form/);
   assert.doesNotMatch(html,/data-forest-candidate-review/);
   assert.doesNotMatch(html,/name="ownerName"/);
+});
+
+test('map library is served same-origin so the platform CSP (script-src self) allows it',async()=>{
+  const js=localRegionForestLeafletAsset('js');
+  assert.equal(js.status,200);assert.match(js.headers.get('content-type'),/javascript/);
+  assert.match(await js.text(),/Leaflet 1\.9\.4/);
+  const css=localRegionForestLeafletAsset('css');
+  assert.match(css.headers.get('content-type'),/text\/css/);assert.match(await css.text(),/\.leaflet-container/);
+  const client=await localRegionForestPublicScript().text();
+  assert.match(client,/\/cheonggye\/local-region-forest-leaflet\.js/);
+  assert.doesNotMatch(client,/cdnjs|unpkg|jsdelivr/);
+  for(const path of ['/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
 });

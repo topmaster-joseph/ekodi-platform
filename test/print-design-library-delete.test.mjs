@@ -41,3 +41,14 @@ test('UI deletes file first, proves it is gone, then deletes the owner row after
   assert.match(fn,/\(await res\.json\(\)\)\.length!==1\)throw Error\('delete_row'\)/);
   assert.match(fn,/const p=path\(row,a\)/,'path() rejects rows not owned by the session');
 });
+
+test('hub (/print/designs/) detail offers owner delete with the same safe order',()=>{
+  const hub=read('print-studio/hub.js');
+  const fn=hub.slice(hub.indexOf('async function deleteDesign'),hub.indexOf('async function designBlob'));
+  const fileAt=fn.indexOf("'/storage/v1/object/ekodi-print-designs',{method:'DELETE'"),probeAt=fn.indexOf("'/storage/v1/object/authenticated/ekodi-print-designs/'+p"),rowAt=fn.indexOf("'/rest/v1/print_design_library?id=eq.'");
+  assert.ok(fileAt>0&&fileAt<probeAt&&probeAt<rowAt);
+  assert.match(fn,/const p=designPath\(a,row\)/);
+  assert.match(fn,/&owner_id=eq\.'\+encodeURIComponent\(a\.id\)/);
+  assert.match(hub,/if\(!window\.confirm\('「'\+row\.title/);
+  assert.match(hub,/grid,confirm,go,remove\);/);
+});

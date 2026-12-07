@@ -53,7 +53,7 @@ test('authenticated workflow: main only, masked one-time login, least-privilege 
   assert.match(wf,/::add-mask::\$service/);
   assert.match(wf,/browser-verifier@ekodi\.kr/);
   assert.match(wf,/is_system,grade\) select '에코디 점검계정','\$VERIFIER_EMAIL',true,'associate'/);
-  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member'\]/);
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting'\]/);
   // EKODI-AUTH-BROWSER-ADMIN-001 (owner approval 2026-12-07, 'A방식'): admin role exists only for the job.
   assert.match(wf,/name: Grant job-scoped site-admin role \(admin surfaces only\)\n        if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\)/);
   assert.match(wf,/source='ekodi-auth-browser-ephemeral'/);
@@ -127,4 +127,24 @@ test('cgma admin proof covers the 가입연도 selector and the 납부일자 col
   const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
   assert.match(line,/"selector":"#cgmaMemberYearFilter"/);
   assert.match(line,/"text":"납부일자"/);
+});
+
+test('cgma admin proof checks newest-first order and the year column without recording member data (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
+  const actions=JSON.parse(line.trim().replace(/^actions='/,'').replace(/';*\s*$/,''));
+  const tables=actions.filter(a=>a.type==='assertTable');
+  assert.deepEqual(tables.map(t=>[t.column,t.order||null,t.parse||null,t.cellPattern||null]),[[1,'desc','date',null],[2,null,null,'^\\d{4}년$']]);
+});
+
+test('cgma 수입·지출 manager view is an allowlisted logged-in proof that never saves (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting'\]/);
+  const line=wf.split('\n').find(l=>l.includes('"selector":"#cgmaAccPanel"'));
+  assert.ok(line,'accounting actions present');
+  assert.match(line,/"text":"총무 관리"/);           // server answered role=manager for a site admin
+  assert.match(line,/"selector":".cgma-acc-table"/);
+  assert.doesNotMatch(line,/"type":"(click|fill|press)"/); // no save attempt in this lane
+  // the job-scoped site-admin grant covers every /cgma/admin surface, including accounting
+  assert.match(wf,/if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\)/);
 });

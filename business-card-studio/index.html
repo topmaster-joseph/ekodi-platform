@@ -21,6 +21,7 @@
 <button type="button" data-card="cgma" aria-pressed="false"><strong>청계면상인회 · 정찬균 회장</strong><small>앞면 상인회 · 뒷면 에코디비즈</small></button>
 <button type="button" data-card="cgmajk" aria-pressed="false"><strong>청계면상인회 · 정경탁 기획팀장</strong><small>앞면 상인회 · 뒷면 무안하다 미술관</small></button>
 </div>
+<div class="pick-preview" id="pickPreview" role="img" aria-label="선택한 명함 앞·뒷면 시안"></div>
 <div class="tabnav"><button type="button" class="primary next" data-go="vendor">인쇄 업체 선택 →</button></div></div>
 <div class="tabpanel sidepanel" id="tab-vendor" role="tabpanel" aria-labelledby="t-vendor" hidden><h2>인쇄 업체 선택</h2><div class="settings" style="margin:0"><label for="printVendor">인쇄 업체 · 종류</label><select id="printVendor"></select></div><div class="vendorinfo" id="vendorInfo"></div>
 <div class="tabnav"><button type="button" class="primary next" data-go="type">인쇄 종류 선택 →</button></div></div>
@@ -42,6 +43,7 @@
 <div class="live-review" aria-live="polite"><div class="live-head"><strong>실시간 인쇄 검토</strong><span id="vendorMeta"></span></div><ul id="liveReview"></ul><small>가격·출고는 업체 공개 페이지 기준(2026-12-03 확인)이며, 최종 금액·작업 규격은 주문 화면에서 확정됩니다.</small></div>
 <div class="review"><label><input type="checkbox" id="approve"> <span>앞·뒷면 정보, 연락처·계좌, QR 목적지와 인쇄 재단선을 검토했습니다.</span></label></div>
 <div class="actions"><button type="button" class="primary" id="download" disabled>양면 인쇄용 PDF 다운로드</button>
+<button type="button" id="saveDesign" disabled>내 시안에 저장</button>
 <button type="button" id="request" disabled>인쇄 요청서 작성</button><a id="vendor" href="https://www.redprinting.co.kr/ko/product/item/BC/BCSPDFT" target="_blank" rel="noopener noreferrer" aria-disabled="true"><span id="vendorLabel">인쇄업체 주문 페이지</span></a></div>
 <p class="alert" id="status" role="status" aria-live="polite">양면을 확인하고 검토 완료를 선택하면 인쇄 파일을 생성할 수 있습니다.</p>
 <p class="fineprint">이 서비스는 인쇄 파일 준비와 업체 이동을 지원합니다. <strong>주문 접수·결제·제작은 외부 인쇄업체에서 직접 완료</strong>해야 하며, 이 페이지에서 주문 완료로 표시하지 않습니다. PDF는 인쇄소 요구에 따라 추가 편집·색상검수가 필요할 수 있습니다.</p>

@@ -1,6 +1,6 @@
 name: Deploy EKODI Church Homepage
 # Release reconciliation marker: church-operating-space-20260924
-# Reconcile Church public Pages to source commit 015d668ad1b0a2ddb325325dfab71939c7068ad5 (예배준비실 단일 편집 화면: 주일 목록·에코디AI 한 문장 준비·공통본문 검증 ekodi-church#227).
+# Reconcile Church public Pages to source commit f595dc14969b1c0e6f555488ff1fa1a6ac2018c4 (에코디선교회 모임준비실: 예배준비실 콘솔 사이트별 분리 ekodi-church#229).
 
 on:
   workflow_dispatch:
