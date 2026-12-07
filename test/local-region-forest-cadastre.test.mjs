@@ -56,3 +56,29 @@ test('upsert SQL merges with json_patch and the stored row renders as an officia
   assert.equal(merged.areaSqm,50983,'notice area is kept; boundary area is separate');
   assert.equal(geometryAreaSqm({type:'Polygon',coordinates:[[[0,0],[1,1]]]}),null);
 });
+
+test('cadastre frame is an isolated, non-held route with a strict CSP and the key stays operator-only',async()=>{
+  const { localRegionForestCadastreFrame, localRegionForestCadastreFrameScript, CADASTRE_FRAME_PATH, CADASTRE_FRAME_SCRIPT_PATH } = await import('../local-region-forest-cadastre-frame.js');
+  const { isCheonggyeUnreleasedPublicPath } = await import('../region-publication-hold.js');
+  const frame=localRegionForestCadastreFrame();
+  const csp=frame.headers.get('content-security-policy');
+  assert.match(csp,/default-src 'none'/);assert.match(csp,/script-src https:\/\/ekodi\.kr https:\/\/api\.vworld\.kr/);assert.match(csp,/frame-ancestors https:\/\/ekodi\.kr/);
+  assert.doesNotMatch(csp,/unsafe-inline/);
+  assert.doesNotMatch(await frame.text(),/<script>(?!<)/,'no inline script');
+  const js=await localRegionForestCadastreFrameScript().text();
+  assert.match(js,/event\.source!==window\.parent\|\|event\.origin!==PARENT_ORIGIN/);
+  assert.match(js,/LP_PA_CBND_BUBUN/);
+  for(const path of [CADASTRE_FRAME_PATH,CADASTRE_FRAME_SCRIPT_PATH])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
+  const { localRegionForestPublicPage, localRegionForestAdminPage } = await import('../local-region-forest-page.js');
+  const pub=await localRegionForestPublicPage({id:'local:cheonggye',siteSubject:'cheonggye'},['map']).text();
+  assert.doesNotMatch(pub,/vworldKey/);
+  const admin=await localRegionForestAdminPage({id:'local:cheonggye',siteSubject:'cheonggye'}).text();
+  assert.match(admin,/data-forest-cadastre-sync/);
+});
+
+test('sanitizer accepts a new legal-dong code but refuses the abolished one',async()=>{
+  const { sanitizeParcelInput } = await import('../local-region-forest-parcels.js');
+  assert.equal(sanitizeParcelInput({legalDongCode:'1284033023'}).legalDongCode,'1284033023');
+  assert.equal(sanitizeParcelInput({legalDongCode:'4684033023'}).legalDongCode,undefined);
+  assert.equal(sanitizeParcelInput({legalDongCode:'12'}).legalDongCode,undefined);
+});
