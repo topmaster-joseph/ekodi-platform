@@ -43,7 +43,7 @@ jobs:
             api=$(curl -fsS --connect-timeout 5 --max-time 12 'https://ekodi.kr/api/health' || true)
             finance=$(curl -fsS --connect-timeout 5 --max-time 12 'https://finance-api.ekodi.kr/health' || true)
             community=$(curl -fsS --connect-timeout 5 --max-time 12 'https://ekodi.kr/community/health' || true)
-            social=$(curl -fsS --connect-timeout 5 --max-time 12 'https://social.ekodi.kr/health' || true)
+            social=$(curl -fsS --connect-timeout 5 --max-time 12 'https://ekodi.kr/social/health' || true)
             if verify_html 'https://ekodi.kr/' 'CONNECTED ECOSYSTEM' \
               && verify_html 'https://admin.ekodi.kr/' '<title>EKODI Admin</title>' \
               && verify_html 'https://auth.ekodi.kr/' 'EKODI 로그인' \
