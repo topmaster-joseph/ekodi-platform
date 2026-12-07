@@ -25,6 +25,8 @@
       if(profile.verificationUrl)$('#verificationLink').href=profile.verificationUrl;
       if(profile.officialCompanyUrl)$('#companyLink').href=profile.officialCompanyUrl;
       renderCarrierContext();
+      const phone=String(profile.publicPhone||'').trim();
+      if(profile.publishable&&/^(?:0\d{1,2}-?\d{3,4}-?\d{4}|1\d{3}-?\d{4})$/.test(phone)){for(const host of document.querySelectorAll('.lotte-support .hero-actions,.hero .hero-actions')){if(host.querySelector('[data-agent-call]'))continue;const call=document.createElement('a');call.className='secondary';call.dataset.agentCall='true';call.href='tel:'+phone.replace(/-/g,'');call.textContent='담당 설계사 전화 '+phone;host.append(call);}}
       const btn=$('#advisorConsultSubmit');btn.disabled=false;btn.textContent='상담 요청 등록';
       status('프로필과 상담 경로가 확인되었습니다.');
     }catch(error){

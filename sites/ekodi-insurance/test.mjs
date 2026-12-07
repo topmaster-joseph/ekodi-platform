@@ -37,13 +37,13 @@ console.log('EKODI Insurance free-D1 single-source separate-consent consultation
 const advisorHtml=fs.readFileSync(new URL('./public/advisor.html',import.meta.url),'utf8');
 const advisorCss=fs.readFileSync(new URL('./public/advisor.css',import.meta.url),'utf8');
 const guide=advisorHtml.match(/<section id="lotte-support"[\s\S]*?<\/section>/)?.[0]||'';
-if(!html.includes('https://ekodi.kr/insurance/advisor#lotte-support'))throw new Error('LOTTE support home link missing');
-for(const marker of ['Foreign','lang="en"','identity verification','electronic signatures','headquarters','does not guarantee approval','before coverage begins','tel:15883344','tel:16003434','href="#consult"','Do not send passwords','not LOTTE Insurance’s official website','2026-12-07']){
-  if(!guide.toLowerCase().includes(marker.toLowerCase()))throw new Error('LOTTE guide missing '+marker);
+if(!html.includes('https://ekodi.kr/insurance/support'))throw new Error('LOTTE support home link missing');
+for(const marker of ['계약자 본인의 인증, 동의 또는 전자서명','대리처리를 보장하는 것은 아닙니다','tel:15883344','href="#consult"','href="/support"','외국인등록번호','공식 사이트가 아닙니다','2026-12-07','확인필요']){
+  if(!guide.includes(marker))throw new Error('LOTTE guide missing '+marker);
 }
-if((guide.match(/<article><h3>/g)||[]).length!==8)throw new Error('LOTTE service categories missing');
+if(guide.includes('tel:16003434')||/평일 09:00/.test(guide))throw new Error('unverified LOTTE phone number or hours must not be published');
 for(const href of guide.matchAll(/href="(https:[^"]+)"/g)){
-  if(!['www.lotteins.co.kr','m.lotteins.co.kr','lotteins.co.kr'].includes(new URL(href[1]).hostname))throw new Error('Nonofficial insurance transaction link');
+  if(!['www.lotteins.co.kr','m.lotteins.co.kr'].includes(new URL(href[1]).hostname))throw new Error('Nonofficial insurance transaction link');
 }
 if(/<form|<input|<script/i.test(guide))throw new Error('LOTTE guide must not collect credentials or execute scripts');
 if(!advisorCss.includes('.lotte-support-cards article'))throw new Error('LOTTE guide layout missing');

@@ -84,6 +84,7 @@ async function putOutcome(consultationId,request,env){
   return{status:200,body:{outcome:{consultationId:cid,partnerId,stage,updatedAt:now}}};
 }
 
+function cleanPhone(value){const v=String(value||'').trim().replace(/\s+/g,'');return /^(?:0\d{1,2}-?\d{3,4}-?\d{4}|1\d{3}-?\d{4})$/.test(v)?v:'';}
 function advisorPublishable(row){
   if(!row)return false;
   const expires=row.advertising_review_expires_at?Date.parse(row.advertising_review_expires_at):NaN;
@@ -91,7 +92,7 @@ function advisorPublishable(row){
 }
 function normalizeAdvisor(row){
   if(!row)return null;
-  return {id:row.id,slug:row.slug,displayName:row.display_name,insurerName:row.insurer_name,roleLabel:row.role_label,intro:row.intro,registrationReference:row.registration_reference,verificationUrl:row.verification_url,officialCompanyUrl:row.official_company_url,wonderOfficialUrl:row.wonder_official_url,directDesignUrl:row.direct_design_url,advertisingReviewRef:row.advertising_review_ref,advertisingReviewExpiresAt:row.advertising_review_expires_at||'',publicEnabled:Boolean(row.public_enabled),publishable:advisorPublishable(row),updatedAt:row.updated_at};
+  return {id:row.id,slug:row.slug,displayName:row.display_name,insurerName:row.insurer_name,roleLabel:row.role_label,intro:row.intro,registrationReference:row.registration_reference,verificationUrl:row.verification_url,officialCompanyUrl:row.official_company_url,wonderOfficialUrl:row.wonder_official_url,directDesignUrl:row.direct_design_url,publicPhone:cleanPhone(row.public_phone),advertisingReviewRef:row.advertising_review_ref,advertisingReviewExpiresAt:row.advertising_review_expires_at||'',publicEnabled:Boolean(row.public_enabled),publishable:advisorPublishable(row),updatedAt:row.updated_at};
 }
 async function advisorProfile(env,publicOnly=false){
   const row=await env.DB.prepare('SELECT * FROM insurance_advisor_profiles WHERE id=?').bind('adv_primary').first();
@@ -104,10 +105,14 @@ async function putAdvisorProfile(request,env){
   const existing=await env.DB.prepare('SELECT * FROM insurance_advisor_profiles WHERE id=?').bind('adv_primary').first();
   const publicEnabled=input.publicEnabled===true;
   const next={displayName:clean(input.displayName??existing?.display_name,120),insurerName:clean(input.insurerName??existing?.insurer_name,120)||'롯데손해보험',roleLabel:clean(input.roleLabel??existing?.role_label,80)||'원더 스마트플래너',intro:clean(input.intro??existing?.intro,1200),registrationReference:clean(input.registrationReference??existing?.registration_reference,120),verificationUrl:safeUrl(input.verificationUrl??existing?.verification_url),officialCompanyUrl:safeUrl(input.officialCompanyUrl??existing?.official_company_url),wonderOfficialUrl:safeUrl(input.wonderOfficialUrl??existing?.wonder_official_url),directDesignUrl:safeUrl(input.directDesignUrl??existing?.direct_design_url),advertisingReviewRef:clean(input.advertisingReviewRef??existing?.advertising_review_ref,120),advertisingReviewExpiresAt:clean(input.advertisingReviewExpiresAt??existing?.advertising_review_expires_at,40)};
+  const phoneInput=input.publicPhone??existing?.public_phone??'';
+  const publicPhone=cleanPhone(phoneInput);
+  if(String(phoneInput||'').trim()&&!publicPhone)return{status:400,body:{error:'advisor_public_phone_invalid'}};
   const check={display_name:next.displayName,insurer_name:next.insurerName,registration_reference:next.registrationReference,verification_url:next.verificationUrl,advertising_review_ref:next.advertisingReviewRef,advertising_review_expires_at:next.advertisingReviewExpiresAt};
   if(publicEnabled&&!advisorPublishable(check))return{status:409,body:{error:'advisor_publish_requires_verified_identity_and_review'}};
   const now=new Date().toISOString();
   await env.DB.prepare('UPDATE insurance_advisor_profiles SET display_name=?,insurer_name=?,role_label=?,intro=?,registration_reference=?,verification_url=?,official_company_url=?,wonder_official_url=?,direct_design_url=?,advertising_review_ref=?,advertising_review_expires_at=?,public_enabled=?,updated_at=? WHERE id=?').bind(next.displayName,next.insurerName,next.roleLabel,next.intro,next.registrationReference,next.verificationUrl,next.officialCompanyUrl,next.wonderOfficialUrl,next.directDesignUrl,next.advertisingReviewRef,next.advertisingReviewExpiresAt||null,publicEnabled?1:0,now,'adv_primary').run();
+  try{await env.DB.prepare('UPDATE insurance_advisor_profiles SET public_phone=? WHERE id=?').bind(publicPhone,'adv_primary').run();}catch(error){if(publicPhone)return{status:409,body:{error:'advisor_public_phone_migration_pending'}};}
   return{status:200,body:{profile:await advisorProfile(env,false)}};
 }
 export async function linkAdvisorConsultation(env,consultationId,advisorProfileId){

@@ -6,12 +6,15 @@
   <meta name="description" content="보험사별 업무를 분리해 운영하는 개인 보험관리·상담 페이지">
   <title>개인 보험상담 | EKODI Insurance</title>
   <link rel="stylesheet" href="/advisor.css">
+  <link rel="stylesheet" href="/support.css">
+  <script src="/i18n-catalog.js" defer></script>
+  <script src="/i18n.js" defer></script>
   <script src="/advisor.js" defer></script>
 </head>
 <body>
   <header class="advisor-topbar">
     <a href="/" class="advisor-brand"><span>E</span><strong>EKODI Insurance Care</strong></a>
-    <nav><a href="#lotte-support">외국인 고객 / English</a><a href="#principles">상담원칙</a><a href="#process">상담과정</a><a href="#verify">모집인 확인</a><a class="cta-mini" href="#consult">상담 요청</a></nav>
+    <nav><a href="/support">고객지원</a><a href="/support#self-service">직접 신청</a><a href="#consult">설계사 상담</a><a href="/support#emergency">사고접수·긴급출동</a><a href="/support#faq">자주 묻는 질문</a><a href="#principles">상담원칙</a><a href="#process">상담과정</a><a href="#verify">모집인 확인</a><a class="cta-mini" href="#consult">상담 요청</a></nav>
   </header>
   <main>
     <section class="hero">
@@ -20,7 +23,7 @@
         <div id="profileBadge" class="profile-badge">프로필 확인 중</div>
         <h1>보험을 권하기 전에,<br>지금 가진 보장을 함께 읽습니다.</h1>
         <p id="profileIntro" class="lead">가입을 서두르기보다 기존 보험, 보험료 부담, 청구 준비를 먼저 정리하는 개인 상담 공간입니다.</p>
-        <div class="hero-actions"><a class="primary" href="/">내 보험 먼저 보기</a><a id="directDesignLink" class="secondary" href="#verify" target="_blank" rel="noopener noreferrer">본사 업무 안내 보기 ↗</a><a class="secondary" href="#consult">필요할 때 상담</a><a class="secondary" href="#lotte-support" lang="en">LOTTE Customer Support</a></div>
+        <div class="hero-actions"><a class="primary" href="/">내 보험 먼저 보기</a><a id="directDesignLink" class="secondary" href="#verify" target="_blank" rel="noopener noreferrer">본사 업무 안내 보기 ↗</a><a class="secondary" href="#consult">필요할 때 상담</a><a class="secondary" href="/support">고객지원 센터</a></div>
         <p class="boundary">이 페이지는 보험회사 공식 홈페이지가 아닌 보험설계사 개인 안내·상담 페이지입니다. 계약 체결과 상품설명은 보험회사 공식 절차와 적법한 모집절차를 따릅니다.</p>
       </div>
       <aside class="advisor-card">
@@ -32,30 +35,23 @@
     </section>
 
     <section id="lotte-support" class="section soft lotte-support" aria-labelledby="lotte-support-title">
-      <div class="section-head"><p class="eyebrow">LOTTE INSURANCE · FOREIGN CUSTOMER SUPPORT</p><h2 id="lotte-support-title">롯데손해보험 외국인 고객 안내 <span lang="en">/ Customer Support</span></h2></div>
-      <p>이곳은 에코디의 독립적인 업무 안내이며 롯데손해보험 공식 사이트가 아닙니다. 계약자 본인 인증·동의·전자서명이 필요한 업무는 담당 설계사도 대신 수행할 수 없습니다. 업무에 따라 공식 고객센터에서도 처리할 수 있습니다.</p>
-      <p lang="en">This is an independent EKODI guide, not LOTTE Insurance’s official website. Even your insurance agent cannot complete required personal identity verification, consent or electronic signatures on your behalf. Depending on the service, you may also use the insurer’s customer center.</p>
-      <div class="hero-actions"><a class="primary" href="https://www.lotteins.co.kr/" target="_blank" rel="noopener noreferrer">공식 홈페이지 / Official website</a><a class="secondary" href="https://m.lotteins.co.kr/" target="_blank" rel="noopener noreferrer">모바일 / Mobile website</a><a class="secondary" href="tel:15883344">고객센터 / Call 1588-3344</a></div>
-      <p><strong>직접 신청 / Self-service:</strong> 업무를 선택해 공식 페이지에서 인증하고 신청 결과 및 효력 시점을 확인하세요. <span lang="en">Choose a service, verify your identity on the official channel, and confirm the result and effective time.</span></p>
-      <div class="cards lotte-support-cards">
-        <article><h3>운전자 추가·범위 변경</h3><strong lang="en">Add a driver / change driver restrictions</strong><p>계약자 본인이 신청·인증해야 하는 절차는 직접 진행하세요. 적용 범위, 연령, 추가 보험료와 효력 발생 시각을 확인하세요.</p><p lang="en">If the procedure requires the policyholder’s identity verification or signature, complete it yourself. Check driver and age restrictions, any extra premium and the effective time.</p><a class="secondary" href="https://m.lotteins.co.kr/mobins_car_modify.jsp" target="_blank" rel="noopener noreferrer">공식 안내 / Official instructions ↗</a></article>
-        <article><h3>단기운전자 확대특약</h3><strong lang="en">Temporary additional driver coverage</strong><p>필요한 기간을 선택하고 실제 보장 개시를 확인하세요. 보장이 시작되기 전에는 추가 운전자가 운전하지 않도록 하세요.</p><p lang="en">Select the required dates and confirm when coverage actually starts. Do not let the additional driver drive before coverage begins.</p><a class="secondary" href="https://m.lotteins.co.kr/web/C/M/C/cmc103.jsp" target="_blank" rel="noopener noreferrer">공식 안내 / Official instructions ↗</a></article>
-        <article><h3>차량·가입금액·특약 변경</h3><strong lang="en">Change vehicle, coverage or endorsements</strong><p>변경 내용과 보험료를 공식 채널에서 확인하고 필요한 본인인증·전자서명을 완료하세요.</p><p lang="en">Review the change and premium through official channels and complete any required identity verification and electronic signature.</p><a class="secondary" href="https://m.lotteins.co.kr/mobins_car_modify.jsp" target="_blank" rel="noopener noreferrer">공식 안내 / Official instructions ↗</a></article>
-        <article><h3>자동이체·납부정보 변경</h3><strong lang="en">Change payment details</strong><p>본인 인증이 필요할 수 있습니다. 타인 명의 계좌는 고객센터에 문의하세요.</p><p lang="en">Identity verification may be required. Contact customer service for a bank account in another person’s name.</p><a class="secondary" href="https://m.lotteins.co.kr/web/C/M/C/cmc012re.jsp" target="_blank" rel="noopener noreferrer">공식 안내 / Official instructions ↗</a></article>
-        <article><h3>주소·연락처 등 고객정보 변경</h3><strong lang="en">Update personal/contact information</strong><p>공식 홈페이지에서 인증하거나 고객센터에 문의하세요.</p><p lang="en">Verify your identity on the official website or contact customer service.</p><a class="secondary" href="https://m.lotteins.co.kr/web/C/M/C/cmc046re.jsp" target="_blank" rel="noopener noreferrer">공식 안내 / Official instructions ↗</a></article>
-        <article><h3>보험금 청구·서류 제출</h3><strong lang="en">Submit an insurance claim</strong><p>청구권자 및 필요한 동의·서류를 확인하세요. 적법한 위임 등 예외는 본사에 문의하세요.</p><p lang="en">Check who is entitled to claim, the required consent and documents. Ask the insurer about authorized representative procedures.</p><a class="secondary" href="https://www.lotteins.co.kr/web/C/D/C/cdc_claim_0502.jsp" target="_blank" rel="noopener noreferrer">공식 안내 / Official instructions ↗</a></article>
-        <article><h3>보험증권·가입증명서·계약조회</h3><strong lang="en">Policy documents and certificates</strong><p>공식 홈페이지 또는 고객센터에서 계약 조회와 발급 가능 여부를 확인하세요.</p><p lang="en">Use the official website or customer service to check policy records and request available documents.</p><a class="secondary" href="https://lotteins.co.kr/web/C/D/K/cdk160.jsp" target="_blank" rel="noopener noreferrer">공식 안내 / Official instructions ↗</a></article>
-        <article><h3>해지·환급·보험계약대출</h3><strong lang="en">Cancellation, refunds and policy loans</strong><p>계약별 자격과 절차, 본인 확인 및 해지 효력을 본사에서 확인한 후 결정하세요.</p><p lang="en">Confirm eligibility, procedure, identity requirements and effective date with the insurer before making a decision.</p><a class="secondary" href="https://lotteins.co.kr/web/C/D/K/cdk160.jsp" target="_blank" rel="noopener noreferrer">공식 안내 / Official instructions ↗</a></article>
-      </div>
+      <div class="section-head"><p class="eyebrow">LOTTE INSURANCE · CUSTOMER SUPPORT</p><h2 id="lotte-support-title">롯데손해보험 고객지원 안내</h2></div>
+      <p>이곳은 에코디의 독립적인 업무 안내이며 롯데손해보험 공식 사이트가 아닙니다.</p>
       <article class="advisor-card lotte-help" id="lotte-special-help">
-        <h3>특별한 상황 / <span lang="en">Special assistance</span></h3>
-        <p>외국인등록정보 불일치, 본인인증 실패, 언어 장벽, 온라인 신청 오류 또는 예외적인 상황은 기존에 안내받은 담당 보험설계사 연락처로 전화해 주세요. 필요한 경우 설계사가 본사와 협의하여 가능한 절차와 서류를 확인해 드릴 수 있습니다. 협의가 승인이나 대리처리를 보장하지는 않습니다.</p>
-        <p lang="en">If you have foreign resident registration issues, identity verification problems, language difficulties, online errors or exceptional circumstances, please call your assigned insurance agent using the contact number previously provided to you. When necessary, your agent can consult LOTTE Insurance headquarters to clarify available procedures and documents. This does not guarantee approval or authorize the agent to act in your place.</p>
-        <a class="secondary" href="#consult">상담 요청 / Request a call</a>
-        <p>개인정보 보호: 비밀번호, 인증번호, 외국인등록번호, 카드번호 등을 에코디 또는 설계사에게 보내지 마세요. <span lang="en">Do not send passwords, verification codes, foreign resident registration numbers or card details to EKODI or your agent.</span></p>
+        <h3>롯데손해보험 고객 중요 안내</h3>
+        <p>저는 롯데손해보험 보험설계사이지만, 계약자 본인의 인증, 동의 또는 전자서명이 필요한 보험 업무는 고객을 대신하여 처리할 수 없습니다.</p>
+        <p>이러한 업무는 롯데손해보험 공식 홈페이지, 모바일 홈페이지 또는 고객센터를 통해 해당 계약에 필요한 절차에 따라 직접 신청해 주시기 바랍니다.</p>
+        <p>다만 언어소통의 어려움, 외국인등록정보 문제, 본인인증 오류 또는 특별한 상황이 있는 경우에는 담당 설계사인 저에게 직접 전화해 주십시오.</p>
+        <p>필요한 경우 롯데손해보험 본사와 협의하여 가능한 해결 방법과 필요한 절차를 안내해 드리겠습니다. 본사 협의가 계약 변경 승인이나 대리처리를 보장하는 것은 아닙니다.</p>
       </article>
-      <article class="advisor-card lotte-help"><h3>사고접수·긴급출동 / <span lang="en">Accidents &amp; roadside assistance</span></h3><p><a href="tel:15883344">1588-3344</a> · <a href="tel:16003434">1600-3434</a></p><p>자동차 사고·긴급출동 24시간, 일반상담 평일 09:00–18:00. <span lang="en">Accident reporting and roadside assistance: 24/7. General customer service: weekdays 9 AM–6 PM.</span></p><a href="https://lotteins.co.kr/web/C/D/K/cdk160.jsp" target="_blank" rel="noopener noreferrer">공식 고객센터 / Official customer center ↗</a></article>
-      <p class="boundary">공식 링크 확인일 / <span lang="en">Official references checked:</span> 2026-12-07. 계약별 처리 방법과 효력은 보험사의 최신 공식 안내가 우선합니다. <span lang="en">The insurer’s current instructions and policy terms prevail.</span></p>
+      <div class="hero-actions"><a class="primary" href="https://www.lotteins.co.kr/" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a><a class="secondary" href="https://m.lotteins.co.kr/" target="_blank" rel="noopener noreferrer">직접 신청하기 ↗</a><a class="secondary" href="tel:15883344">고객센터 전화 1588-3344</a><a class="secondary" href="#consult">상담 요청</a><a class="secondary" href="/support">업무별 안내 17종 보기</a></div>
+      <div class="cards lotte-support-cards">
+        <article><h3>자동차보험 업무</h3><p>운전자 추가·변경, 단기운전자 확대특약, 연령·범위 변경, 차량 변경</p><a class="secondary" href="/support#add-driver">안내 보기</a></article>
+        <article><h3>계약·납부 업무</h3><p>계약 내용 변경, 보험료 납부, 자동이체 변경, 주소·연락처 변경, 해지·환급, 보험계약대출</p><a class="secondary" href="/support#policy-changes">안내 보기</a></article>
+        <article><h3>청구·증명서 업무</h3><p>보험금 청구와 진행 조회, 보험증권·가입증명서 발급, 계약 조회</p><a class="secondary" href="/support#submit-claim">안내 보기</a></article>
+      </div>
+      <article class="advisor-card lotte-help"><h3>사고접수·긴급출동</h3><p><a href="tel:15883344">1588-3344</a></p><p>사고가 나면 먼저 안전을 확보하고, 다친 사람이 있으면 119에 신고한 뒤 보험회사 고객센터에 접수하세요. 운영시간과 전용 번호는 공식 안내로 확인하세요(확인필요).</p><a href="/support#emergency">사고접수·긴급출동 안내 보기</a></article>
+      <p class="boundary">개인정보 보호: 비밀번호, 인증번호, 외국인등록번호, 카드번호 등을 에코디 또는 설계사에게 보내지 마세요. 공식 연락처 확인 기준일 2026-12-07. 계약별 처리 방법과 효력은 보험사의 최신 공식 안내가 우선합니다.</p>
     </section>
 
     <section id="principles" class="section">
