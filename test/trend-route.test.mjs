@@ -121,7 +121,7 @@ test('adapters: fixed hosts, encoded input, normalizers',()=>{
   assert.equal(new URL(wikiResolveRequest('x&action=delete','ko').url).searchParams.get('action'),'query');
   assert.throws(()=>wikiResolveRequest('x','fr'));
   assert.deepEqual(normalizeGdelt({timeline:[{data:[{date:'20261201T000000Z',value:5,norm:1000}]}]}),[{date:'2026-12-01',value:5000,count:5}]);
-  assert.throws(()=>normalizeGdelt({}));
+  assert.deepEqual(normalizeGdelt({}),[]);assert.throws(()=>normalizeGdelt({timeline:'x'}));
   assert.deepEqual(normalizeOpenalex({meta:{cost_usd:0.001},group_by:[{key:'2025',count:3}]}).years,{2025:3});
   assert.ok(!openalexRequest('x',{now:new Date(NOW)}).url.includes('api_key'));assert.ok(openalexRequest('x',{now:new Date(NOW),apiKey:'k'}).url.includes('api_key=k'));
 });

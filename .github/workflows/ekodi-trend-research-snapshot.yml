@@ -26,7 +26,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       WRANGLER_VERSION: 4.119.0
     steps:
