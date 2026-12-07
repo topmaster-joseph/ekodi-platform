@@ -121,3 +121,10 @@ test('authenticated checks are serialized: one verifier, one login and one role 
   assert.match(wf,/concurrency:\n  group: ekodi-authenticated-browser-check-verifier\n  cancel-in-progress: false/);
   assert.match(wf,/max-parallel: 1/);
 });
+
+test('cgma admin proof covers the 가입연도 selector and the 납부일자 column (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
+  assert.match(line,/"selector":"#cgmaMemberYearFilter"/);
+  assert.match(line,/"text":"납부일자"/);
+});
