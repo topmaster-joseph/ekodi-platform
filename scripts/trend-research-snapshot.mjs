@@ -11,10 +11,10 @@ const UA='EKODI-Trend-Snapshot/1.0 (+https://ekodi.kr/trend; joseph@ekodi.kr)';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const out=process.argv[2]||'trend-research-snapshot.json';
 const only=process.env.TREND_SNAPSHOT_TOPICS?new Set(process.env.TREND_SNAPSHOT_TOPICS.split(',')):null;
-async function get(url,{text=false,accept='application/json',tries=2,backoff=30000}={}){
+async function get(url,{text=false,accept='application/json',tries=2,backoff=10000}={}){
   for(let i=0;i<tries;i++){
     try{
-      const res=await fetch(url,{headers:{'user-agent':UA,accept},signal:AbortSignal.timeout(45000)});
+      const res=await fetch(url,{headers:{'user-agent':UA,accept},signal:AbortSignal.timeout(30000)});
       if(res.status===429||res.status>=500){if(i+1<tries){await sleep(backoff);continue}throw new Error('http_'+res.status)}
       if(!res.ok)throw new Error('http_'+res.status);
       return text?await res.text():await res.json();
@@ -26,7 +26,7 @@ const snapshot={schema:'ekodi-trend-research-snapshot/1',generatedAt:now.toISOSt
 for(const topic of TREND_WATCHLIST){
   if(only&&!only.has(topic.id))continue;
   const row={phrase:topic.en};
-  try{const g=gdeltRequest(topic.en);row.news=normalizeGdelt(await get(g.url));row.newsUrl=g.sourceUrl}catch(e){row.newsError=String(e.message).slice(0,80)}
+  try{const g=gdeltRequest(topic.en);const n=normalizeGdelt(await get(g.url,{tries:1}));if(n.length){row.news=n;row.newsUrl=g.sourceUrl}else row.newsError='no_coverage'}catch(e){row.newsError=String(e.message).slice(0,80)}
   await sleep(6000);
   try{const y={};let u=null;for(const yr of [year-2,year-1]){const r=arxivYearRequest(topic.en,yr);u=r.sourceUrl;y[yr]=parseArxivTotal(await get(r.url,{text:true,accept:'application/atom+xml'}));await sleep(3500)}row.preprints=y;row.preprintsUrl=u}catch(e){row.preprintsError=String(e.message).slice(0,80)}
   try{const o=openalexRequest(topic.en,{now,apiKey:process.env.OPENALEX_API_KEY||null});const r=normalizeOpenalex(await get(o.url));row.research=r.years;row.researchUrl=o.sourceUrl}catch(e){row.researchError=String(e.message).slice(0,80)}
