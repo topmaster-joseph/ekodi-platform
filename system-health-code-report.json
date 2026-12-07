@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T16:18:15.767Z",
-  "startedAt": "2026-12-01T16:16:29.115Z",
+  "generatedAt": "2026-12-07T07:51:29.010Z",
+  "startedAt": "2026-12-07T07:49:56.038Z",
   "repository": "topmaster-joseph/ekodi-platform",
   "branch": "main",
-  "head": "e0104fb870a4225bd279e99b6934ed187749929c",
-  "overallScore": 81.9,
+  "head": "ce14c65adb09647e5f5ce7559e6b2ead87d32a38",
+  "overallScore": 81.5,
   "status": "watch",
   "thresholds": {
     "healthy": 90,
@@ -18,19 +18,19 @@
       "weight": 25,
       "score": 25,
       "status": "ok",
-      "detail": "1987개 테스트 파일 · 전체 테스트 통과"
+      "detail": "2096개 테스트 파일 · 전체 테스트 통과"
     },
     "duplication": {
       "weight": 15,
       "score": 1.5,
       "status": "error",
-      "detail": "교차 파일 중복 군집 30개 · 겹침 창 272개 정규화"
+      "detail": "교차 파일 중복 군집 30개 · 겹침 창 375개 정규화"
     },
     "complexity": {
       "weight": 15,
-      "score": 10.4,
+      "score": 10,
       "status": "ok",
-      "detail": "대형 파일 6개 · 매우 큰 파일 0개 · TODO/FIXME 58건"
+      "detail": "대형 파일 7개 · 매우 큰 파일 0개 · TODO/FIXME 58건"
     },
     "security": {
       "weight": 15,
@@ -48,7 +48,7 @@
       "weight": 10,
       "score": 10,
       "status": "ok",
-      "detail": "348개 Workflow · 배포 가드 검증 통과"
+      "detail": "368개 Workflow · 배포 가드 검증 통과"
     },
     "documentation": {
       "weight": 5,
@@ -58,15 +58,15 @@
     }
   },
   "metrics": {
-    "runtimeFiles": 1804,
-    "runtimeLines": 305727,
-    "testFiles": 1987,
-    "workflows": 348,
-    "largeFiles": 6,
+    "runtimeFiles": 1893,
+    "runtimeLines": 319071,
+    "testFiles": 2096,
+    "workflows": 368,
+    "largeFiles": 7,
     "veryLargeFiles": 0,
     "todoMarkers": 58,
     "duplicateGroups": 30,
-    "duplicateWindows": 272
+    "duplicateWindows": 375
   },
   "technicalDebt": [
     {
@@ -199,7 +199,7 @@
       "evidence": [
         "admin-sidebar.js:1252",
         "auth-site/email-password.js:52",
-        "auth-site/email-password.js:212",
+        "auth-site/email-password.js:221",
         "church-pdf.min.mjs:21",
         "community/reading/app.js:112",
         "community/reading/app.js:113",
@@ -213,7 +213,7 @@
       "ok": true,
       "status": 0,
       "timedOut": false,
-      "summary": "✔ fresh citizen opinions keep independent queue-first storage and never direct-write from public handler (6.124709ms)\n✔ explicit Brand Account OAuth requires an authenticated single YouTube channel and registry identity (2.115395ms)\n✔ Brand Account opt-in is scoped and never disables signed OAuth, code exchange or email-based standard mode (9.03214ms)\n✔ account linked banner uses registry ID or explicit connection IDs, never coincident email (4.462738ms)\nℹ tests 10176\nℹ suites 0\nℹ pass 10170\nℹ fail 0\nℹ cancelled 0\nℹ skipped 6\nℹ todo 0\nℹ duration_ms 104377.221536"
+      "summary": "✔ fresh citizen opinions keep independent queue-first storage and never direct-write from public handler (3.51929ms)\n✔ explicit Brand Account OAuth requires an authenticated single YouTube channel and registry identity (0.952267ms)\n✔ Brand Account opt-in is scoped and never disables signed OAuth, code exchange or email-based standard mode (5.401802ms)\n✔ account linked banner uses registry ID or explicit connection IDs, never coincident email (2.638028ms)\nℹ tests 10840\nℹ suites 0\nℹ pass 10834\nℹ fail 0\nℹ cancelled 0\nℹ skipped 6\nℹ todo 0\nℹ duration_ms 91177.483278"
     },
     "security": {
       "ok": true,
