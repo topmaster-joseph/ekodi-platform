@@ -23,7 +23,9 @@
 .cgma-member-pending button{flex:0 0 auto;min-height:28px;padding:2px 10px;border-radius:6px;border:1px solid var(--m-line);background:#fff;font:inherit;font-size:12px;cursor:pointer}
 .cgma-member-pending button.ok{background:var(--m-teal);border-color:var(--m-teal);color:#fff;font-weight:700}
 .cgma-member-pending button.no{color:#b42318}
-.cgma-member-toolbar{margin:4px 0 6px}
+.cgma-member-toolbar{margin:4px 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cgma-member-toolbar select{min-height:32px;border:1px solid var(--m-line);border-radius:8px;padding:4px 10px;font:inherit;background:#fff}
+.cgma-member-toolbar input{flex:1 1 220px}
 .cgma-member-toolbar input{width:min(360px,100%);min-height:32px;border:1px solid var(--m-line);border-radius:8px;padding:4px 10px;font:inherit}
 .cgma-member .table-wrap{position:relative;overflow-x:auto}
 .cgma-member-table{width:100%;border-collapse:collapse}

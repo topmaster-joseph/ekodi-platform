@@ -27,9 +27,9 @@ test('가입연도: 전년 12월 ~ 당해 11월 가입은 당해 연도 회원',
   assert.equal(membershipYear(''), '');
 });
 
-test('member table shows 가입연도 between 가입일 and 업종 and edits on row click', () => {
+test('member table shows 가입연도 between 납부일자 and 업종 and edits on row click', () => {
   const src = readFileSync(new URL('../cgma-member-admin.js', import.meta.url), 'utf8');
-  assert.match(src, /data-sort="joinedAt">가입일<\/button><\/th><th><button type="button" data-sort="memberYear">가입연도<\/button><\/th><th><button type="button" data-sort="category">업종/);
+  assert.match(src, /data-sort="joinedAt">납부일자<\/button><\/th><th><button type="button" data-sort="memberYear">가입연도<\/button><\/th><th><button type="button" data-sort="category">업종/);
   assert.match(src, /tr\[data-row\]/);
   assert.match(src, /return startEdit\(Number\(rowHit\.dataset\.row\)\)/);
 });
