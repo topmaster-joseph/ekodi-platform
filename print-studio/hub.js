@@ -46,7 +46,7 @@ function latestOnly(rows){
   const groups=new Map();
   for(const r of rows){const k=r.product_key+'|'+norm(r.title);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
   return [...groups.values()].map(g=>{g.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));const top=g[0];
-    return Object.assign({},top,{_preview:top.file_extension==='pdf'?(g.find(x=>x.file_extension!=='pdf')||null):null,_versions:g.length});});
+    return Object.assign({},top,{_preview:top.file_extension==='pdf'?(g.find(x=>x.file_extension!=='pdf')||null):null,_versions:g.length,_ids:g.map(x=>x.id)});});
 }
 /* 희망 납기: 오늘(한국 시간)부터 4일 이후만 */
 const DUE_DAYS=4;
@@ -201,11 +201,11 @@ function kindTabs(onPick){
 }
 /* PDF 첫 페이지 미리보기 */
 /* 플랫폼이 이미 제공하는 pdf.js 4.10.38 (church-pdf.min.mjs, 같은 출처) 재사용 */
-async function pdfCanvas(blob){
+async function pdfCanvas(blob,maxW=1600){
   const pdfjs=await import('/church-pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc='/church-pdf.worker.min.mjs';
   const doc=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;
-  const page=await doc.getPage(1),base=page.getViewport({scale:1}),vp=page.getViewport({scale:Math.min(2.5,1600/base.width)});
+  const page=await doc.getPage(1),base=page.getViewport({scale:1}),vp=page.getViewport({scale:Math.min(2.5,maxW/base.width)});
   const c=el('canvas',{class:'hub-pdfpage',width:Math.round(vp.width),height:Math.round(vp.height),role:'img','aria-label':'PDF 1쪽 미리보기'});
   await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
   return {canvas:c,pages:doc.numPages};
@@ -279,6 +279,8 @@ async function upload(f){
 }
 
 /* ---------- 인쇄 주문 (전체 목록에서 한꺼번에) ---------- */
+const reorderId=(()=>{try{const v=new URLSearchParams(location.search).get('reorder');return uuid(v)?v:'';}catch{return '';}})();
+const reorderQty=(()=>{try{const n=Math.floor(Number(new URLSearchParams(location.search).get('qty')));return n>0&&n<=1000000?n:0;}catch{return 0;}})();
 function renderOrders(){
   const picked=new Map();
   const submit=el('button',{type:'button',class:'button primary hub-go',disabled:true,text:'주문할 시안을 선택하세요'});
@@ -300,6 +302,7 @@ function renderOrders(){
       const {grid,fields}=orderFields(r,true);grid.hidden=true;
       fields.est.addEventListener('estimate',()=>{if(picked.has(r.id)){ok.checked=false;gate();}});
       const box=el('input',{type:'checkbox'});
+      if(reorderId&&(r.id===reorderId||(r._ids||[]).includes(reorderId)))queueMicrotask(()=>{if(reorderQty>0){fields.qty.value=reorderQty;fields.refresh();}box.checked=true;box.dispatchEvent(new Event('change'));box.closest('.hub-orderrow').scrollIntoView({block:'center'});say('이전 주문 시안을 선택했습니다. 수량·납기를 확인하고 주문하세요.');});
       box.addEventListener('change',()=>{grid.hidden=!box.checked;if(box.checked)picked.set(r.id,{row:r,fields});else picked.delete(r.id);ok.checked=false;gate();});
       list.append(el('div',{class:'hub-orderrow'},el('label',{class:'hub-pick'},box,el('span',{},el('strong',{text:r.title}),el('small',{text:r.format_label}))),grid));
     }
@@ -322,16 +325,26 @@ function renderOrders(){
 }
 
 /* ---------- 진행 현황 ---------- */
+/* 오프린트미 주문/배송조회 참고: 썸네일 · 상태(희망 납기) · 견적 · 재주문 */
+const STATUS_TEXT=['접수 완료 · 견적 준비 중','견적 도착 · 승인 대기','견적 승인 · 결제 확인 대기','제작 진행 중','배송 중','제작·배송 완료'];
+async function statusThumb(row,box){
+  try{const b=await designBlob(auth,row);
+    if(row.file_extension!=='pdf'){box.replaceChildren(el('img',{src:URL.createObjectURL(b),alt:'',decoding:'async'}));return;}
+    const {canvas}=await pdfCanvas(b,360);box.replaceChildren(canvas);
+  }catch{box.textContent=KIND[row.product_key]||'시안';}
+}
 async function renderStatus(){
-  const rows=await json(auth,'/rest/v1/print_requests?select=id,owner_id,product_key,format_label,quantity,headline,notes,fulfillment_mode,created_at&order=created_at.desc&limit=100');
+  const rows=await json(auth,'/rest/v1/print_requests?select=id,owner_id,product_key,format_label,quantity,headline,notes,fulfillment_mode,design_snapshot,created_at&order=created_at.desc&limit=100');
   if(!rows.length){body.replaceChildren(el('p',{class:'hub-empty'},'주문이 없습니다. ',el('a',{href:'/print/orders/',text:'인쇄 주문'}),'에서 신청하세요.'));return;}
   const ids=rows.map(r=>r.id).filter(uuid).join(',');const f='request_id=in.('+ids+')';
-  const [quotes,accepts,events]=await Promise.all([json(auth,'/rest/v1/print_quotes?select=id,request_id,total_krw,valid_until&'+f),json(auth,'/rest/v1/print_quote_acceptances?select=request_id&'+f),json(auth,'/rest/v1/print_fulfillment_events?select=request_id,event_key,created_at&'+f+'&order=created_at.asc')]);
-  const q=new Map(quotes.map(x=>[x.request_id,x])),acc=new Set(accepts.map(x=>x.request_id));
+  const designIds=[...new Set(rows.map(r=>r.design_snapshot&&r.design_snapshot.design_id).filter(uuid))];
+  const [quotes,accepts,events,lib]=await Promise.all([json(auth,'/rest/v1/print_quotes?select=id,request_id,total_krw,valid_until&'+f),json(auth,'/rest/v1/print_quote_acceptances?select=request_id&'+f),json(auth,'/rest/v1/print_fulfillment_events?select=request_id,event_key,created_at&'+f+'&order=created_at.asc'),
+    designIds.length?json(auth,'/rest/v1/print_design_library?select=id,owner_id,product_key,title,file_extension,file_name,sha256,byte_size&id=in.('+designIds.join(',')+')').catch(()=>[]):Promise.resolve([])]);
+  const q=new Map(quotes.map(x=>[x.request_id,x])),acc=new Set(accepts.map(x=>x.request_id)),designOf=new Map((lib||[]).map(x=>[x.id,x]));
   const ev=new Map();for(const e of events){if(!ev.has(e.request_id))ev.set(e.request_id,new Set());ev.get(e.request_id).add(e.event_key);}
-  const list=el('div',{class:'hub-statuslist'});
+  const list=el('div',{class:'hub-statuslist'}),thumbs=[];
   for(const r of rows){
-    const e=ev.get(r.id)||new Set();
+    const e=ev.get(r.id)||new Set(),snap=r.design_snapshot||{};
     const step=e.has('completed')?5:e.has('shipped')?4:(e.has('production_started')||e.has('vendor_ordered')||e.has('payment_verified'))?3:acc.has(r.id)?2:q.has(r.id)?1:0;
     const bar=el('ol',{class:'hub-steps'},STEPS.map((s,i)=>el('li',{class:i<=step?'on':'',text:s})));
     const quote=q.get(r.id);let action=null;
@@ -339,10 +352,21 @@ async function renderStatus(){
       const live=new Date(quote.valid_until)>new Date();
       action=live?el('button',{type:'button',class:'button primary',text:'견적 '+won(quote.total_krw)+' 승인'}):el('small',{text:'견적 기한 만료 · 재견적 요청 필요'});
       if(live)action.addEventListener('click',async()=>{action.disabled=true;try{await json(auth,'/rest/v1/print_quote_acceptances',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({request_id:r.id,quote_id:quote.id,owner_id:auth.id,agreed_total_krw:quote.total_krw,terms_version:'print-quote-accept-2026-12'})});say('견적 승인 완료');renderStatus();}catch{say('승인하지 못했습니다. 다시 시도하세요.',true);action.disabled=false;}});
-    }else if(quote)action=el('small',{text:'견적 '+won(quote.total_krw)});
-    list.append(el('article',{class:'hub-card'},el('div',{class:'hub-cardhead'},el('strong',{text:r.headline}),el('small',{text:(KIND[r.product_key]||'')+' · '+Number(r.quantity).toLocaleString('ko-KR')+'개 · '+day(r.created_at)})),bar,e.has('issue_opened')?el('p',{class:'hub-issue',text:'확인 필요 사항이 있습니다. 담당자가 연락드립니다.'}):null,action));
+    }
+    const price=quote?won(quote.total_krw):snap.estimate_krw?'자동 견적 '+won(snap.estimate_krw)+' (부가세 별도)':'견적 준비 중';
+    const state=STATUS_TEXT[step]+(snap.due&&step<4?' (희망 납기 '+snap.due.replace(/-/g,'.')+')':'');
+    const design=designOf.get(snap.design_id),thumb=el('div',{class:'hub-thumb','aria-hidden':'true',text:KIND[r.product_key]||'시안'});
+    if(design)thumbs.push([design,thumb]);
+    const reorder=uuid(snap.design_id)&&r.owner_id===auth.id?el('a',{class:'button hub-reorder',href:'/print/orders/?reorder='+snap.design_id+'&qty='+Number(r.quantity),text:'재주문'}):null;
+    list.append(el('article',{class:'hub-card hub-ordercard'},thumb,
+      el('div',{class:'hub-orderinfo'},el('strong',{text:r.headline}),
+        el('small',{text:[KIND[r.product_key],r.format_label,snap.paper,snap.sides,Number(r.quantity).toLocaleString('ko-KR')+'개'].filter(Boolean).join(' / ')}),
+        el('b',{class:'hub-price',text:price}),el('p',{class:'hub-state'+(step>=5?' done':''),text:state}),
+        e.has('issue_opened')?el('p',{class:'hub-issue',text:'확인 필요 사항이 있습니다. 담당자가 연락드립니다.'}):null),
+      bar,el('div',{class:'hub-cardact'},action,reorder)));
   }
   body.replaceChildren(list);
+  for(const [d,t] of thumbs.slice(0,20))await statusThumb(d,t);
 }
 
 async function start(){
