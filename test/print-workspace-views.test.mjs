@@ -58,3 +58,12 @@ test('studio marks the active tab and does not start the proof editor on workspa
   }
   assert.match(studio,/=== '\/print' \? 'home' : 'studio'/);
 });
+
+test('workspace intro login button hides after sign-in so it cannot loop back to login',()=>{
+  const orders=readFileSync(new URL('print-studio/orders.js',root),'utf8');
+  for(const view of Object.keys(PRINT_VIEWS))assert.match(composePrintView(shell,view),/<p class="view-login" id="printViewLogin">/);
+  const fn=orders.slice(orders.indexOf('function refreshHeader('),orders.indexOf('function refreshHeader(')+500);
+  assert.match(fn,/getElementById\('printViewLogin'\)/);
+  assert.match(fn,/viewLogin\.hidden=!!auth/);
+  assert.match(css,/\.view-login\[hidden\]\{display:none!important\}/);
+});

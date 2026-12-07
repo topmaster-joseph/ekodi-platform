@@ -21,7 +21,7 @@ export function composePrintView(shell, view){
   const main='<main class="container">';
   if(!shell.includes(main)||!shell.includes('<body>')||!shell.includes('id="printDesignLibrary"')||!shell.includes('id="dashboardTitle"'))throw Error('Print view composition contract changed');
   const back=encodeURIComponent('https://ekodi.kr/print/'+view+'/');
-  const intro='<section class="view-intro" id="printViewIntro" aria-labelledby="printViewTitle"><p class="eyebrow">EKODI PRINT</p><h1 id="printViewTitle">'+v.heading+'</h1><p>'+v.lead+'</p><p class="disclaimer">'+v.note+'</p><p class="view-login"><a class="button" href="/auth/?site=print&amp;return_to='+back+'">에코디 통합 로그인</a></p></section>';
+  const intro='<section class="view-intro" id="printViewIntro" aria-labelledby="printViewTitle"><p class="eyebrow">EKODI PRINT</p><h1 id="printViewTitle">'+v.heading+'</h1><p>'+v.lead+'</p><p class="disclaimer">'+v.note+'</p><p class="view-login" id="printViewLogin"><a class="button" href="/auth/?site=print&amp;return_to='+back+'">에코디 통합 로그인</a></p></section>';
   return shell
     .replace('<body>','<body data-print-view="'+view+'">')
     .replace(main,main+'\n'+intro)
