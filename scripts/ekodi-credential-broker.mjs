@@ -16,6 +16,18 @@ export const PROTECTED_SECRETS = new Set([
 ]);
 export const MAX_TTL_DAYS = 90;
 export const TOKEN_NAME_PREFIX = 'ekodi-broker:';
+export const RENEW_BEFORE_DAYS = 14;
+export const ISSUER_WARN_DAYS = 30;
+
+// CREDENTIAL-AUTO-ROTATE-20261208: 만료 임박 판단(순수 함수, 테스트 대상).
+export function rotationPlan(profiles, tokens, now = Date.now(), renewBeforeDays = RENEW_BEFORE_DAYS) {
+  return profiles.map(p => {
+    const mine = (tokens || []).filter(t => t?.name?.startsWith(`${TOKEN_NAME_PREFIX}${p.id}:`) && t.status !== 'expired');
+    const latest = mine.map(t => Date.parse(t.expires_on || '')).filter(Number.isFinite).sort((a, b) => b - a)[0];
+    const daysLeft = Number.isFinite(latest) ? Math.floor((latest - now) / 86400000) : null;
+    return { id: p.id, daysLeft, due: daysLeft === null || daysLeft <= renewBeforeDays };
+  });
+}
 
 export function validateProfiles(doc) {
   const errors = [];
@@ -114,6 +126,21 @@ async function main() {
   if (errors.length) { for (const e of errors) console.error(`::error::${e}`); process.exit(1); }
   if (process.argv.includes('--validate-only')) { audit({ action: 'validated', profiles: doc.profiles.map(p => p.id) }); return; }
   const issuer = process.env.CLOUDFLARE_TOKEN_ISSUER;
+  if (process.argv.includes('--check-due')) {
+    // 읽기 전용: 어떤 키도 만들거나 지우지 않는다. 결과는 회전 요청 PR 여부만 결정한다.
+    if (!issuer) { console.error('::error::CLOUDFLARE_TOKEN_ISSUER secret is not registered.'); process.exit(1); }
+    const tokens = await cf('/user/tokens?per_page=100', { token: issuer });
+    const plan = rotationPlan(doc.profiles, tokens);
+    const self = await cf('/user/tokens/verify', { token: issuer });
+    const issuerDays = self?.expires_on ? Math.floor((Date.parse(self.expires_on) - Date.now()) / 86400000) : null;
+    if (issuerDays !== null && issuerDays <= ISSUER_WARN_DAYS) console.log(`::warning::발급 장치 키(CLOUDFLARE_TOKEN_ISSUER)가 ${issuerDays}일 뒤 만료됩니다. 새로 만들어 등록해야 합니다.`);
+    audit({ action: 'rotation-check', plan, issuerDaysLeft: issuerDays });
+    if (process.env.GITHUB_OUTPUT) {
+      const { appendFile } = await import('node:fs/promises');
+      await appendFile(process.env.GITHUB_OUTPUT, `due=${plan.filter(p => p.due).map(p => p.id).join(' ')}\nissuer_days=${issuerDays ?? ''}\n`);
+    }
+    return;
+  }
   const repo = process.env.GITHUB_REPOSITORY;
   if (!issuer) { console.error('::error::CLOUDFLARE_TOKEN_ISSUER secret is not registered (one-time owner setup).'); process.exit(1); }
   if (!repo || !process.env.GH_TOKEN) { console.error('::error::GitHub secret writer token is not available.'); process.exit(1); }
