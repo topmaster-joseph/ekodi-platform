@@ -6,11 +6,14 @@
   const T = {
     ko: {
       skip:'본문으로 바로가기', brand:'에코디공방', 'nav.fields':'분야', 'nav.plan':'제작 계획', 'nav.flow':'이용 흐름',
-      eyebrow:'AI와 함께하는 창작 · 제작 · 교육 · 나눔', slogan:'상상을 현실로,<br>창작을 일상으로.',
-      lead:'만들고 싶은 것을 적어 보세요. 분야와 수량을 고르면 재료·공정의 흐름과 AI 참고 범위를 바로 보여 드립니다.',
+      eyebrow:'CRAFT · MAKE · LEARN · SHARE', slogan:'상상을 현실로,<br>창작을 일상으로.',
+      lead:'손끝의 상상이 작품이 되기까지. 분야와 수량을 고르면 재료와 공정의 흐름, AI 참고 범위를 바로 보여 드립니다.',
+      'p1.t':'정직한 견적', 'p1.d':'AI 참고 범위와 확정 견적을 분명히 구분합니다.', 'p2.t':'내 기기에만 저장', 'p2.d':'계획은 이 기기에만 남고, 개인정보를 받지 않습니다.',
+      'p3.t':'지역 장인과 함께', 'p3.d':'청계에서 시작해 지역 공방과 작가를 잇습니다.', 'band.t':'작은 공방, 큰 시작',
+      'band.d':'공방 창업을 꿈꾼다면 준비 순서와 판매 채널, 지원사업까지 한 흐름으로 안내합니다.', 'band.cta':'창업 안내 보기', more:'자세히 보기',
       'cta.plan':'제작 계획하기', 'cta.class':'체험·교육 보기', 'cta.print':'인쇄물 시안',
       honest:'지금은 1단계 공개 서비스입니다. 계획과 참고 범위는 바로 쓸 수 있고, 제작 의뢰 접수와 결제는 아직 열지 않았습니다.',
-      'fields.title':'무엇을 만들까요?', foot:'에코디공방은 에코디비즈가 운영하는 에코디 플랫폼 서비스입니다. 모든 금액은 참고용이며 확정 견적이 아닙니다.',
+      'fields.title':'무엇을 만들까요?', foot:'에코디공방은 에코디비즈가 운영하는 에코디 플랫폼 서비스입니다. 모든 금액은 참고용이며 확정 견적이 아닙니다. 사진은 AI로 생성한 연출 이미지입니다.',
       live:'바로 사용', linked:'에코디 서비스 연결', preparing:'2단계 준비 중',
       planTitle:'제작 계획하기', planSub:'분야·수량·완성도를 고르면 AI 참고 범위를 계산합니다. 입력한 내용은 이 기기에만 저장됩니다.',
       field:'분야', item:'품목', qty:'수량', level:'완성도', basic:'기본', standard:'표준', premium:'고급', idea:'만들고 싶은 것 (선택)',
@@ -22,11 +25,14 @@
     },
     en: {
       skip:'Skip to content', brand:'EKODI Gongbang', 'nav.fields':'Fields', 'nav.plan':'Plan', 'nav.flow':'How it works',
-      eyebrow:'Create · Make · Learn · Share — with AI', slogan:'Imagination made real.<br>Making, every day.',
-      lead:'Tell us what you want to make. Pick a field and quantity to see the process and an AI reference range right away.',
+      eyebrow:'CRAFT · MAKE · LEARN · SHARE', slogan:'Imagination made real.<br>Making, every day.',
+      lead:'From an idea in your hands to a finished piece. Pick a field and quantity to see materials, process and an AI reference range.',
+      'p1.t':'Honest estimates', 'p1.d':'AI reference ranges are always kept apart from confirmed quotes.', 'p2.t':'Stays on your device', 'p2.d':'Plans stay on this device; no personal data is collected.',
+      'p3.t':'With local makers', 'p3.d':'Starting in Cheonggye, connecting local studios and artists.', 'band.t':'A small studio, a big start',
+      'band.d':'Dreaming of your own studio? Follow one path from preparation to sales channels and support programs.', 'band.cta':'Startup guide', more:'Explore',
       'cta.plan':'Plan a project', 'cta.class':'Classes', 'cta.print':'Print drafts',
       honest:'This is the phase 1 public service. Planning and reference ranges work now; request intake and payments are not open yet.',
-      'fields.title':'What shall we make?', foot:'EKODI Gongbang is an EKODI platform service operated by EKODIBIZ. All amounts are references, not confirmed quotes.',
+      'fields.title':'What shall we make?', foot:'EKODI Gongbang is an EKODI platform service operated by EKODIBIZ. All amounts are references, not confirmed quotes. Photos are AI-generated staged images.',
       live:'Available', linked:'Linked EKODI service', preparing:'Coming in phase 2',
       planTitle:'Plan a project', planSub:'Choose field, quantity and finish to get an AI reference range. Your plan stays on this device.',
       field:'Field', item:'Item', qty:'Quantity', level:'Finish', basic:'Basic', standard:'Standard', premium:'Premium', idea:'What you want to make (optional)',
@@ -47,6 +53,8 @@
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const $ = (s) => document.querySelector(s);
   const L = (m, k) => (lang === 'en' ? m[k + 'En'] : m[k]) || m[k];
+  const IMG_V = '2';
+  const img = (id) => `${BASE}img/${encodeURIComponent(id)}.webp?v=${IMG_V}`;
   const fmt = (n) => Number(n).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR');
 
   function route(){
@@ -69,7 +77,7 @@
   }
   function renderGrid(){
     const host = $('#gb-grid'); if(!host || !catalog) return;
-    host.innerHTML = catalog.modules.map((m) => `<a class="gb-card" href="${BASE}${esc(m.id)}/"><span class="ico" aria-hidden="true">${esc(m.icon)}</span><h3>${esc(L(m, 'name'))}</h3><p>${esc(L(m, 'summary'))}</p><span class="gb-badge ${esc(m.status)}">${esc(t(m.status))}</span></a>`).join('');
+    host.innerHTML = catalog.modules.map((m) => `<a class="gb-card" href="${BASE}${esc(m.id)}/"><figure><img src="${img(m.id)}" alt="" loading="lazy" width="900" height="675"></figure><div class="body"><h3>${esc(L(m, 'name'))}</h3><p>${esc(L(m, 'summary'))}</p><div class="meta"><span class="gb-badge ${esc(m.status)}">${esc(t(m.status))}</span><span>${esc(t('more'))} →</span></div></div></a>`).join('');
   }
   function loadPlans(){ try { const v = JSON.parse(store.get(PLANS_KEY) || '[]'); return Array.isArray(v) ? v.slice(0, 10) : []; } catch { return []; } }
   function savedHtml(){
@@ -135,7 +143,7 @@
       const chips = (lang === 'en' ? mod.itemsEn : mod.items).map((x) => `<span>${esc(x)}</span>`).join('');
       const action = mod.status === 'linked' && mod.link ? `<a class="gb-btn gb-primary" href="${esc(mod.link)}">${esc(t('go'))} →</a>`
         : mod.status === 'live' && mod.unit[1] > 0 ? `<a class="gb-btn gb-primary" href="${BASE}order/" data-plan="${esc(mod.id)}">${esc(t('planThis'))}</a>` : '';
-      view.innerHTML = `<div class="gb-panel"><p class="sub"><a href="${BASE}">${esc(t('back'))}</a></p><h2>${esc(mod.icon)} ${esc(L(mod, 'name'))}</h2><p class="sub">${esc(L(mod, 'summary'))}</p><div class="gb-chips">${chips}</div><span class="gb-badge ${esc(mod.status)}">${esc(t(mod.status))}</span><div class="gb-actions" style="margin-top:14px">${action}</div></div>`;
+      view.innerHTML = `<div class="gb-panel gb-detail"><figure><img src="${img(mod.id)}" alt="${esc(L(mod, 'name'))}" width="900" height="675"></figure><div class="txt"><a class="gb-back" href="${BASE}">${esc(t('back'))}</a><p class="gb-kicker" style="margin-top:14px">${esc(mod.nameEn.toUpperCase())}</p><h2>${esc(L(mod, 'name'))}</h2><p class="sub">${esc(L(mod, 'summary'))}</p><div class="gb-chips">${chips}</div><span class="gb-badge ${esc(mod.status)}">${esc(t(mod.status))}</span><div class="gb-actions" style="margin-top:18px">${action}</div></div></div>`;
       const plan = view.querySelector('[data-plan]');
       if(plan) plan.addEventListener('click', (e) => { e.preventDefault(); renderView(mod.id); });
     } else view.innerHTML = '';

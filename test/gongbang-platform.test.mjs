@@ -14,6 +14,7 @@ const env = { ASSETS: { fetch: async (req) => {
   const p = new URL(req.url).pathname;
   if(p === '/gongbang/') return new Response(html, { headers:{ 'content-type':'text/html; charset=utf-8' } });
   if(p === '/gongbang/app.js') return new Response('1', { headers:{ 'content-type':'text/javascript' } });
+  if(p === '/gongbang/img/craft.webp') return new Response('w', { headers:{ 'content-type':'image/webp' } });
   if(p === '/gongbang/styles.css') return new Response('a{}', { headers:{ 'content-type':'text/css' } });
   return new Response('nf', { status:404 });
 } } };
@@ -78,6 +79,8 @@ test('apis: health, catalog, estimate, honest intake, admin redirect, 404', asyn
   assert.equal(adm.status, 307); assert.equal(adm.headers.get('location'), 'https://ekodi.kr/admin');
   assert.equal((await call('/gongbang/secret/../x')).status, 404);
   assert.equal((await call('/gongbang/nothing-here/')).status, 404);
+  assert.equal((await call('/gongbang/img/craft.webp')).status, 200);
+  assert.equal((await call('/gongbang/img/x.png')).status, 404);
 });
 
 test('front-end has no inline script, no external hosts and keeps plans on-device only', () => {
@@ -88,4 +91,12 @@ test('front-end has no inline script, no external hosts and keeps plans on-devic
   assert.match(app, /localStorage/);
   assert.doesNotMatch(app, /fetch\([^)]*https?:\/\//);
   assert.match(app, /const esc =/);
+});
+
+test('every module has an optimized real-photo image and the hero is present', () => {
+  for(const id of [...GONGBANG_MODULES.map((m) => m.id), 'hero']){
+    const st = fs.statSync(new URL(`../experience/gongbang/img/${id}.webp`, import.meta.url));
+    assert.ok(st.size > 5000 && st.size < 250000, `${id}.webp size ${st.size}`);
+  }
+  assert.match(read('experience/gongbang/index.html'), /AI로 생성한 연출 이미지/);
 });
