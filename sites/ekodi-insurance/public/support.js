@@ -85,27 +85,26 @@
       el('h2', { id: 'noticeTitle' }, lang() === 'en' ? DATA.NOTICE.titleEn : DATA.NOTICE.titleKo),
       paragraphs.map((text) => el('p', {}, text)));
   }
-  function taskCard(task) {
+  function taskDetail(task) {
     const auth = DATA.AUTH[task.auth];
     const agent = DATA.AGENT[task.agent];
     const isEmergency = task.category === 'emergency';
-    return el('article', { class: `task-card${isEmergency ? ' is-emergency' : ''}`, id: task.id, 'data-task': task.id },
+    return el('article', { class: `task-card task-detail${isEmergency ? ' is-emergency' : ''}`, id: `task-${task.id}`, 'data-task': task.id, role: 'tabpanel', tabindex: '-1' },
       el('header', {}, el('h3', {}, L(task.title)), el('small', { lang: lang() === 'en' ? 'ko' : 'en' }, lang() === 'en' ? task.title.ko : task.title.en)),
       el('p', { class: 'task-summary' }, L(task.summary)),
-      el('details', { open: location.hash === `#${task.id}` },
-        el('summary', {}, T('자세히 보기', 'View details')),
-        el('dl', { class: 'task-facts' },
-          el('div', {}, el('dt', {}, T('신청 가능한 사람', 'Who can apply')), el('dd', {}, L(task.who))),
-          el('div', {}, el('dt', {}, T('본인인증', 'Identity verification')), el('dd', {}, L(auth))),
-          el('div', {}, el('dt', {}, T('설계사 지원 범위', 'What your agent can do')), el('dd', {}, L(agent))),
-          el('div', {}, el('dt', {}, T('필요한 서류', 'Documents')), el('dd', {}, el('ul', {}, task.documents.map((doc) => el('li', {}, L(doc)))))),
-          el('div', {}, el('dt', {}, T('신청 방법', 'How to apply')), el('dd', {}, el('ol', {}, task.steps.map((step) => el('li', {}, L(step)))))),
-          el('div', {}, el('dt', {}, T('공식 신청', 'Official channel')), el('dd', { class: 'task-links' },
-            isEmergency ? el('a', { class: 'primary', href: DATA.OFFICIAL.callCenterTel }, T('지금 전화', 'Call now'), ` ${DATA.OFFICIAL.callCenter}`) : ext(DATA.OFFICIAL.mobile, T('모바일 홈페이지', 'Mobile website')),
-            ext(DATA.OFFICIAL.web, T('공식 홈페이지', 'Official website')))),
-          el('div', {}, el('dt', {}, T('고객센터', 'Customer service')), el('dd', {}, el('a', { href: DATA.OFFICIAL.callCenterTel }, DATA.OFFICIAL.callCenter), ' · ', T('운영시간은 공식 안내 확인(확인필요)', 'Check official hours (to be confirmed)'))),
-          el('div', { class: 'task-caution' }, el('dt', {}, T('주의사항·효력 시점', 'Cautions & effective time')), el('dd', {}, L(task.cautions)))),
-        shareBar(task)));
+      task.auth === 'required' ? el('p', { class: 'task-auth-note' }, T('본인인증·동의·전자서명은 설계사가 대신할 수 없습니다. ', 'Your agent cannot complete verification, consent or e-signatures for you. '), el('a', { href: '#support', 'data-tab-link': 'support' }, T('중요 안내 보기', 'Read the notice'))) : null,
+      el('dl', { class: 'task-facts' },
+        el('div', {}, el('dt', {}, T('신청 가능한 사람', 'Who can apply')), el('dd', {}, L(task.who))),
+        el('div', {}, el('dt', {}, T('본인인증', 'Identity verification')), el('dd', {}, L(auth))),
+        el('div', {}, el('dt', {}, T('설계사 지원 범위', 'What your agent can do')), el('dd', {}, L(agent))),
+        el('div', {}, el('dt', {}, T('필요한 서류', 'Documents')), el('dd', {}, el('ul', {}, task.documents.map((doc) => el('li', {}, L(doc)))))),
+        el('div', {}, el('dt', {}, T('신청 방법', 'How to apply')), el('dd', {}, el('ol', {}, task.steps.map((step) => el('li', {}, L(step)))))),
+        el('div', {}, el('dt', {}, T('공식 신청', 'Official channel')), el('dd', { class: 'task-links' },
+          isEmergency ? el('a', { class: 'primary', href: DATA.OFFICIAL.callCenterTel }, T('지금 전화', 'Call now'), ` ${DATA.OFFICIAL.callCenter}`) : ext(DATA.OFFICIAL.mobile, T('모바일 홈페이지', 'Mobile website')),
+          ext(DATA.OFFICIAL.web, T('공식 홈페이지', 'Official website')))),
+        el('div', {}, el('dt', {}, T('고객센터', 'Customer service')), el('dd', {}, el('a', { href: DATA.OFFICIAL.callCenterTel }, DATA.OFFICIAL.callCenter), ' · ', T('운영시간은 공식 안내 확인(확인필요)', 'Check official hours (to be confirmed)'))),
+        el('div', { class: 'task-caution' }, el('dt', {}, T('주의사항·효력 시점', 'Cautions & effective time')), el('dd', {}, L(task.cautions)))),
+      shareBar(task));
   }
   function composer() {
     const status = el('span', { class: 'share-status', role: 'status', 'aria-live': 'polite' });
@@ -137,50 +136,111 @@
     queueMicrotask(refresh);
     return section;
   }
+  const PRIMARY = ['support', 'self-service', 'emergency', 'agent-support', 'faq'];
+  const PRIMARY_LABELS = { support: ['고객지원', 'Customer Support'], 'self-service': ['직접 신청', 'Self-Service'], emergency: ['사고접수·긴급출동', 'Emergency Assistance'], 'agent-support': ['설계사 상담', 'Agent Support'], faq: ['자주 묻는 질문', 'FAQ'] };
+  const SELF_CATEGORIES = () => DATA.CATEGORIES.filter((cat) => cat.id !== 'emergency');
+  const mobile = () => window.matchMedia('(max-width: 720px)').matches;
+  const state = { tab: 'support', category: 'car', task: { car: null, contract: null, payment: null, claim: null, documents: null, emergency: null } };
+  const ALIASES = { 'customer-support': 'support', 'agent-tool': 'agent-support', 'important-notice': 'support' };
+
+  function readHash() {
+    const raw = decodeURIComponent(location.hash.replace(/^#/, ''));
+    const id = raw.replace(/^task-/, '');
+    const task = DATA.TASKS.find((item) => item.id === id);
+    if (task) {
+      state.tab = task.category === 'emergency' ? 'emergency' : 'self-service';
+      if (task.category !== 'emergency') state.category = task.category;
+      state.task[task.category] = task.id;
+      return;
+    }
+    if (DATA.CATEGORIES.some((cat) => cat.id === id && id !== 'emergency')) { state.tab = 'self-service'; state.category = id; return; }
+    const tab = ALIASES[id] || id;
+    if (PRIMARY.includes(tab)) state.tab = tab;
+  }
+  function go(hash, { replace = false } = {}) {
+    try { history[replace ? 'replaceState' : 'pushState'](history.state, '', `${location.pathname}${location.search}#${hash}`); } catch {}
+    readHash(); render(); document.getElementById('supportPanels')?.scrollIntoView({ block: 'start' });
+  }
+  function tabButton(id, label, active, onSelect, extra = {}) {
+    return el('button', { type: 'button', role: 'tab', class: `sub-tab${active ? ' is-active' : ''}`, 'aria-selected': String(active), 'data-tab': id, onclick: onSelect, ...extra }, label);
+  }
+  function taskTabs(category) {
+    const tasks = DATA.TASKS.filter((task) => task.category === category);
+    if (!state.task[category] && !mobile()) state.task[category] = tasks[0]?.id || null;
+    const selected = tasks.find((task) => task.id === state.task[category]) || null;
+    return el('div', { class: 'task-tabs-wrap' },
+      el('div', { class: 'sub-tabs task-tabs', role: 'tablist', 'aria-label': T('세부 업무', 'Services') },
+        tasks.map((task) => tabButton(task.id, L(task.title), task.id === selected?.id, () => go(task.id)))),
+      selected ? taskDetail(selected) : el('p', { class: 'tab-hint' }, T('위에서 업무를 누르면 안내가 표시됩니다.', 'Tap a service above to see the guide.')));
+  }
+  function panelSupport() {
+    return el('div', { class: 'tab-panel', id: 'support', role: 'tabpanel' },
+      el('p', { class: 'lead' }, T('필요한 업무를 고르면 누가, 어디서, 어떻게 신청하는지 바로 보입니다. 업무별 링크를 그대로 공유할 수 있습니다.', 'Pick a service to see who can apply, where, and how. Every service has its own link you can share.')),
+      contactButtons(), notice(),
+      el('div', { class: 'quick-grid' }, [...SELF_CATEGORIES(), DATA.CATEGORIES.find((cat) => cat.id === 'emergency')].map((cat) =>
+        el('button', { type: 'button', class: `quick-card${cat.id === 'emergency' ? ' is-emergency' : ''}`, onclick: () => go(cat.id === 'emergency' ? 'emergency' : cat.id) },
+          el('strong', {}, L(cat)), el('small', {}, DATA.TASKS.filter((task) => task.category === cat.id).map((task) => L(task.title)).join(' · '))))),
+      el('p', { class: 'boundary' }, T('에코디보험은 롯데손해보험 본사의 공식 홈페이지가 아닌 독립적인 고객지원 및 설계사 상담 서비스입니다. 계약별 처리 방법과 효력은 보험회사의 최신 공식 안내가 우선합니다.', 'EKODI Insurance is an independent customer-support and agent-consultation service, not LOTTE Insurance’s official website. The insurer’s current official instructions always prevail.')),
+      shareBar(null));
+  }
+  function panelSelf() {
+    return el('div', { class: 'tab-panel', id: 'self-service', role: 'tabpanel' },
+      el('p', { class: 'muted' }, T('업무에 따라 홈페이지·모바일·고객센터, 적법한 대리 신청 또는 설계사 지원 가능 여부가 다릅니다.', 'Depending on the service, the website, mobile site, customer center, lawful representation or agent support may apply.')),
+      el('div', { class: 'sub-tabs category-tabs', role: 'tablist', 'aria-label': T('업무 분류', 'Categories') },
+        SELF_CATEGORIES().map((cat) => tabButton(cat.id, L(cat), cat.id === state.category, () => go(cat.id)))),
+      taskTabs(state.category));
+  }
+  function panelEmergency() {
+    return el('div', { class: 'tab-panel', id: 'emergency', role: 'tabpanel' },
+      el('a', { class: 'emergency-strip is-inline', href: DATA.OFFICIAL.callCenterTel }, '🚨 ', T('사고·긴급출동은 지금 전화하세요', 'Accident or breakdown? Call now'), ' ', el('strong', {}, DATA.OFFICIAL.callCenter)),
+      taskTabs('emergency'));
+  }
+  function panelAgent() {
+    return el('div', { class: 'tab-panel', id: 'agent-support', role: 'tabpanel' },
+      el('p', {}, T('언어 소통이 어렵거나, 외국인등록정보·본인인증 문제, 특별한 상황이 있으면 담당 설계사에게 전화하거나 상담을 요청하세요.', 'If you have language difficulties, foreign resident registration or identity verification problems, or special circumstances, call your agent or request assistance.')),
+      el('p', { class: 'privacy-warning' }, T('비밀번호, 인증번호, 주민등록번호·외국인등록번호, 카드번호·금융인증정보, 상세 의료정보는 에코디나 설계사에게 보내지 마세요.', 'Never send passwords, verification codes, resident or foreign registration numbers, card or banking credentials, or detailed medical information to EKODI or your agent.')),
+      contactButtons(), composer());
+  }
+  function panelFaq() {
+    return el('div', { class: 'tab-panel', id: 'faq', role: 'tabpanel' },
+      DATA.FAQ.map((item) => el('details', { class: 'faq-item' }, el('summary', {}, L(item.q)), el('p', {}, L(item.a)))),
+      el('p', { class: 'boundary' }, T(`공식 연락처 확인 기준: ${DATA.OFFICIAL.checkedAt} · 출처: ${DATA.OFFICIAL.source}. 업무별 세부 화면 주소는 링크 검증 후 추가됩니다.`, `Official contacts checked: ${DATA.OFFICIAL.checkedAt} · Source: KIRI insurer contact table (2024); direct confirmation on the insurer’s site pending. Service-specific deep links are added after link verification.`)));
+  }
+  function syncNav() {
+    for (const link of document.querySelectorAll('#supportNav a[data-tab-link]')) {
+      const active = link.dataset.tabLink === state.tab;
+      link.classList.toggle('is-active', active);
+      if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    }
+    document.querySelector('#supportNav a.is-active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }
   function render() {
     document.documentElement.lang = lang() === 'en' ? 'en' : 'ko';
     document.title = T('롯데손해보험 고객지원 안내 | EKODI Insurance', 'LOTTE Insurance Customer Support | EKODI Insurance');
     const meta = document.querySelector('meta[name="description"]');
     if (meta) meta.content = T('롯데손해보험 고객을 위한 한국어·영어 업무 안내: 직접 신청, 설계사 지원 범위, 사고접수·긴급출동, 자주 묻는 질문. 에코디의 독립 안내 서비스입니다.', 'Korean and English guide for LOTTE Insurance customers: self-service, what your agent can do, accident reporting and roadside assistance, FAQ. An independent EKODI service.');
     for (const node of document.querySelectorAll('[data-ko][data-en]')) node.textContent = lang() === 'en' ? node.dataset.en : node.dataset.ko;
-    const groups = DATA.CATEGORIES.filter((cat) => cat.id !== 'emergency').map((cat) => el('div', { class: 'task-group' },
-      el('h3', { class: 'group-title' }, L(cat)),
-      el('div', { class: 'task-grid' }, DATA.TASKS.filter((task) => task.category === cat.id).map(taskCard))));
-    const emergencyTasks = DATA.TASKS.filter((task) => task.category === 'emergency');
+    const panels = { support: panelSupport, 'self-service': panelSelf, emergency: panelEmergency, 'agent-support': panelAgent, faq: panelFaq };
     root.replaceChildren(
-      el('section', { class: 'section support-hero', id: 'customer-support' },
+      el('section', { class: 'section support-hero' },
         el('p', { class: 'eyebrow' }, 'LOTTE INSURANCE · CUSTOMER SUPPORT'),
         el('h1', {}, T('롯데손해보험 고객지원 안내', 'LOTTE Insurance Customer Support')),
-        el('p', { class: 'lead' }, T('필요한 업무를 고르면 누가, 어디서, 어떻게 신청하는지 바로 보입니다. 업무별 링크를 그대로 공유할 수 있습니다.', 'Pick a service to see who can apply, where, and how. Every service has its own link you can share.')),
-        el('p', { class: 'boundary' }, T('에코디보험은 롯데손해보험 본사의 공식 홈페이지가 아닌 독립적인 고객지원 및 설계사 상담 서비스입니다. 계약별 처리 방법과 효력은 보험회사의 최신 공식 안내가 우선합니다.', 'EKODI Insurance is an independent customer-support and agent-consultation service, not LOTTE Insurance’s official website. The insurer’s current official instructions always prevail.')),
-        el('a', { class: 'emergency-strip', href: DATA.OFFICIAL.callCenterTel }, '🚨 ', T('사고·긴급출동은 지금 전화하세요', 'Accident or breakdown? Call now'), ' ', el('strong', {}, DATA.OFFICIAL.callCenter)),
-        contactButtons(), shareBar(null)),
-      el('section', { class: 'section' }, notice()),
-      el('section', { class: 'section soft', id: 'self-service', 'aria-labelledby': 'selfTitle' },
-        el('div', { class: 'section-head' }, el('p', { class: 'eyebrow' }, 'SELF-SERVICE'), el('h2', { id: 'selfTitle' }, T('직접 신청', 'Self-Service'))),
-        el('p', { class: 'muted' }, T('모든 업무를 반드시 홈페이지에서 해야 하는 것은 아닙니다. 업무에 따라 홈페이지·모바일·고객센터, 적법한 대리 신청 또는 설계사 지원이 가능한지 다릅니다.', 'Not every service must be done online. Depending on the service, the website, mobile site, customer center, lawful representation or agent support may apply.')),
-        groups),
-      el('section', { class: 'section', id: 'emergency', 'aria-labelledby': 'emTitle' },
-        el('div', { class: 'section-head' }, el('p', { class: 'eyebrow' }, 'EMERGENCY ASSISTANCE'), el('h2', { id: 'emTitle' }, T('사고접수 및 긴급출동', 'Emergency Assistance'))),
-        el('div', { class: 'task-grid' }, emergencyTasks.map(taskCard))),
-      el('section', { class: 'section soft', id: 'agent-support', 'aria-labelledby': 'agentTitle' },
-        el('div', { class: 'section-head' }, el('p', { class: 'eyebrow' }, 'AGENT SUPPORT'), el('h2', { id: 'agentTitle' }, T('설계사 상담', 'Agent Support'))),
-        el('p', {}, T('언어 소통이 어렵거나, 외국인등록정보·본인인증 문제, 특별한 상황이 있으면 담당 설계사에게 전화하거나 상담을 요청하세요.', 'If you have language difficulties, foreign resident registration or identity verification problems, or special circumstances, call your agent or request assistance.')),
-        el('p', { class: 'privacy-warning' }, T('비밀번호, 인증번호, 주민등록번호·외국인등록번호, 카드번호·금융인증정보, 상세 의료정보는 에코디나 설계사에게 보내지 마세요.', 'Never send passwords, verification codes, resident or foreign registration numbers, card or banking credentials, or detailed medical information to EKODI or your agent.')),
-        contactButtons()),
-      el('section', { class: 'section', id: 'faq', 'aria-labelledby': 'faqTitle' },
-        el('div', { class: 'section-head' }, el('p', { class: 'eyebrow' }, 'FAQ'), el('h2', { id: 'faqTitle' }, T('자주 묻는 질문', 'FAQ'))),
-        DATA.FAQ.map((item) => el('details', { class: 'faq-item' }, el('summary', {}, L(item.q)), el('p', {}, L(item.a))))),
-      composer(),
-      el('section', { class: 'section' }, el('p', { class: 'boundary' }, T(`공식 연락처 확인 기준: ${DATA.OFFICIAL.checkedAt} · 출처: ${DATA.OFFICIAL.source}. 업무별 세부 화면 주소는 링크 검증 후 추가됩니다.`, `Official contacts checked: ${DATA.OFFICIAL.checkedAt} · Source: KIRI insurer contact table (2024); direct confirmation on the insurer’s site pending. Service-specific deep links are added after link verification.`))));
-    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+        el('h2', { class: 'panel-title' }, T(...PRIMARY_LABELS[state.tab]))),
+      el('section', { class: 'section support-panels', id: 'supportPanels' }, panels[state.tab]()),
+      el('a', { class: 'emergency-strip is-floating', href: DATA.OFFICIAL.callCenterTel }, '🚨 ', T('사고·긴급출동 전화', 'Emergency call'), ' ', el('strong', {}, DATA.OFFICIAL.callCenter)));
+    syncNav();
   }
+  root.addEventListener('click', (event) => { const link = event.target.closest?.('a[data-tab-link]'); if (link) { event.preventDefault(); go(link.dataset.tabLink); } });
+  document.getElementById('supportNav')?.addEventListener('click', (event) => { const link = event.target.closest?.('a[data-tab-link]'); if (link) { event.preventDefault(); go(link.dataset.tabLink); } });
+  window.addEventListener('popstate', () => { readHash(); render(); });
+  window.addEventListener('hashchange', () => { readHash(); render(); });
+  readHash();
   // The verified advisor profile is loaded once by advisor.js (shared API client); this page only reacts to it.
   window.addEventListener('ekodi-insurance:advisor-profile', (event) => {
     const phone = String(event.detail?.publicPhone || '').trim();
     if (event.detail?.publishable && PHONE_RE.test(phone) && phone !== agentPhone) { agentPhone = phone; render(); }
   });
-  window.EKODIInsuranceSupport = Object.freeze({ render, guideText: (id) => guideText(DATA.TASKS.find((task) => task.id === id) || null) });
+  window.EKODIInsuranceSupport = Object.freeze({ render, state: () => ({ ...state }), guideText: (id) => guideText(DATA.TASKS.find((task) => task.id === id) || null) });
   window.addEventListener('ekodi-insurance:locale', render);
   render();
 })();
