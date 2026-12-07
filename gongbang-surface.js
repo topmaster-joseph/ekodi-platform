@@ -1,0 +1,51 @@
+// EKODI GONGBANG public surface, mounted on the shared Experience runtime at
+// ekodi.kr/gongbang (preservePrefix). Read-only: no writes, no payments.
+import { GONGBANG_META, GONGBANG_MODULES, getGongbangCatalog, estimateGongbang } from './gongbang-catalog.js';
+
+export const GONGBANG_PREFIX = '/gongbang';
+const PAGE_PATHS = new Set(['/', '/order', '/flow', ...GONGBANG_MODULES.map((m) => '/' + m.id)]);
+const STATIC_FILES = new Set(['/styles.css', '/app.js']);
+
+export function isGongbangPath(pathname){
+  return pathname === GONGBANG_PREFIX || pathname.startsWith(GONGBANG_PREFIX + '/');
+}
+
+export function gongbangHealth(){
+  return {
+    ok:true, service:'ekodi-gongbang', publicName:GONGBANG_META.publicName,
+    canonical:GONGBANG_META.canonicalOrigin, phase:GONGBANG_META.phase,
+    boundary:'experience-shared-runtime', dataPolicy:GONGBANG_META.dataPolicy,
+    sideEffects:'none', intake:GONGBANG_META.intake, payments:GONGBANG_META.payments,
+    modules:GONGBANG_MODULES.length, shell:'v2',
+  };
+}
+
+// helpers: { json, htmlAsset, staticAsset, withHeaders, PUBLIC_CACHE }
+export async function handleGongbang(request, env, helpers){
+  const { json, htmlAsset, staticAsset, withHeaders, PUBLIC_CACHE } = helpers;
+  const url = new URL(request.url);
+  const method = request.method.toUpperCase();
+  if(url.pathname === GONGBANG_PREFIX) return withHeaders(new Response(null, { status:308, headers:{ location:'/gongbang/' + url.search } }), 'no-store');
+  const sub = url.pathname.slice(GONGBANG_PREFIX.length).replace(/\/+$/, '') || '/';
+
+  // Honest intake: nothing is stored server-side and no receipt is invented.
+  if(sub === '/api/requests'){
+    return json({ ok:false, error:'intake_not_enabled', confirmed:false,
+      message:'제작 의뢰 접수는 아직 열지 않았습니다. 작성한 계획은 이 기기에만 저장됩니다.',
+      messageEn:'Production-request intake is not open yet. Your plan is saved on this device only.' }, 503);
+  }
+  if(method !== 'GET' && method !== 'HEAD') return json({ error:'read_only_public_surface' }, 405);
+  if(sub === '/health') return json(gongbangHealth(), 200, PUBLIC_CACHE);
+  if(sub === '/api/catalog') return json(getGongbangCatalog(), 200, PUBLIC_CACHE);
+  if(sub === '/api/estimate'){
+    const p = url.searchParams;
+    const result = estimateGongbang({ module:p.get('module'), quantity:p.get('quantity'), level:p.get('level') || 'standard' });
+    return json(result, result.ok ? 200 : 400, 'no-store');
+  }
+  if(sub === '/admin' || sub === '/manage' || sub.startsWith('/manage/')){
+    return withHeaders(new Response(null, { status:307, headers:{ location:'https://ekodi.kr/admin' } }), 'no-store');
+  }
+  if(STATIC_FILES.has(sub)) return staticAsset(env, request, '/gongbang' + sub);
+  if(PAGE_PATHS.has(sub)) return htmlAsset(env, request, '/gongbang/', 'gongbang');
+  return json({ error:'not_found', service:'ekodi-gongbang' }, 404, PUBLIC_CACHE);
+}
