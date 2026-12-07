@@ -27,7 +27,9 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   installStyle();
   // 첫 화면: 주소의 ?tab= 이 있으면 그 탭, 없으면 총무는 세부내역(입력·수정), 회원은 예산 대비 집행.
   const requestedTab = (() => { try { return new URL(location.href).searchParams.get('tab') || ''; } catch { return ''; } })();
-  let data = null, year = '', tab = '', busy = false, budgetSide = 'all';
+  // ?year=YYYY opens that year directly (e.g. the 점검용 2000년 ledger); the server decides what the year holds.
+  const requestedYear = (() => { try { const y = new URL(location.href).searchParams.get('year') || ''; return /^20\d{2}$/.test(y) ? y : ''; } catch { return ''; } })();
+  let data = null, year = requestedYear, tab = '', busy = false, budgetSide = 'all';
   let filter = { kind:'', category:'', q:'' };
   let editing = null, editingBudget = '', editingAccount = null, armed = '';
   // 표 안 입력줄의 작성 중 값: 검색·필터로 표를 다시 그려도 입력한 내용이 사라지지 않게 보관한다.

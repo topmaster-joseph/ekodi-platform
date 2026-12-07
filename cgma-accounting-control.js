@@ -111,6 +111,17 @@ async function syncCarry(db, year) {
   const label = `${prior}년 이월`;
   if (total !== Number(opening.amount) || opening.description !== label) await db.prepare(`UPDATE cgma_acc_entries SET amount=?,description=?,version=version+1,updated_by='system:carry',updated_at=? WHERE id=?`).bind(total, label, new Date().toISOString(), opening.id).run();
 }
+// CGMA-ACCOUNTING-WRITE-CANARY-001 (owner approval 2026-12-08): the system browser verifier may prove
+// 'save works' only inside a sandbox year that has no Google Sheet tab (so the 원본 시트 is never written)
+// and never touches a real ledger. Every other change by that account is refused here, server-side.
+export const VERIFIER_EMAIL = 'browser-verifier@ekodi.kr';
+export const CANARY_YEAR = '2000';
+export function verifierMutationAllowed({ email, method, sub, year, entryYear }) {
+  if (String(email || '').toLowerCase() !== VERIFIER_EMAIL) return true;
+  if (method === 'POST' && sub === '/entries') return year === CANARY_YEAR;
+  if (method === 'DELETE' && /^\/entries\/[0-9a-f-]{36}$/.test(sub)) return entryYear === CANARY_YEAR;
+  return false;
+}
 const kstYear = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 4);
 const validYear = value => /^20\d{2}$/.test(String(value || ''));
 const validPublicKey = value => /^20\d{2}(-budget)?$/.test(String(value || ''));
@@ -294,6 +305,13 @@ export async function handleCgmaAccounting(request, env, deps) {
     }
 
     if (session.role !== 'manager') return reply({ error:'수정은 총무·임원만 할 수 있습니다.', code:'CGMA_ACCOUNTING_FORBIDDEN' }, 403);
+    if (String(session.email || '').toLowerCase() === VERIFIER_EMAIL && !['GET', 'HEAD'].includes(request.method)) {
+      const target = sub.match(/^\/entries\/([0-9a-f-]{36})$/);
+      const entryYear = target ? (await db.prepare(`SELECT year FROM cgma_acc_entries WHERE id=?`).bind(target[1]).first())?.year : '';
+      if (!verifierMutationAllowed({ email:session.email, method:request.method, sub, year, entryYear:String(entryYear || '') })) {
+        return reply({ error:'점검 계정은 점검용 연도(2000년) 거래 입력·삭제만 할 수 있습니다.', code:'CGMA_ACCOUNTING_VERIFIER_SANDBOX' }, 403);
+      }
+    }
 
     if (sub === '/audit' && request.method === 'GET') {
       const rows = await db.prepare(`SELECT action,actor,detail,created_at FROM cgma_acc_audit ORDER BY id DESC LIMIT 50`).all();
