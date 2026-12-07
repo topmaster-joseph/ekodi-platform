@@ -83,3 +83,23 @@ test('sale price = outsourced cost (VAT incl.) / 1.1 x 1.1 margin, from 오프�
   for(const [k,v] of Object.entries(prices.items))assert.match(v.source,/오프린트미/,k+' cost basis cites 오프린트미');
   assert.match(hub,/부가세 포함 '\+won\(withVat\(v\)\)/);
 });
+
+test('진행 현황 shows thumbnail, state with due date, estimate and a 재주문 link that preselects the design and quantity',()=>{
+  assert.match(hub,/select=id,owner_id,product_key,format_label,quantity,headline,notes,fulfillment_mode,design_snapshot,created_at/);
+  assert.match(hub,/'\/print\/orders\/\?reorder='\+snap\.design_id\+'&qty='\+Number\(r\.quantity\)/);
+  assert.match(hub,/r\.id===reorderId\|\|\(r\._ids\|\|\[\]\)\.includes\(reorderId\)/);
+  assert.match(hub,/' \(희망 납기 '\+snap\.due/);
+  assert.match(hub,/pdfCanvas\(b,360\)/);
+});
+
+test('approved card originals (6) are offered as prepared originals with verified fingerprints',async()=>{
+  const {createHash}=await import('node:crypto');
+  const m=JSON.parse(readFileSync(new URL('print-studio/originals/manifest.json',root),'utf8'));
+  const cardsM=m.filter(p=>p.kind==='cards');
+  assert.equal(cardsM.length,6);
+  for(const p of cardsM){
+    const b=readFileSync(new URL('print-studio'+p.source.replace('/print',''),root));
+    assert.equal(b.length,p.bytes,p.title);assert.equal(createHash('sha256').update(b).digest('hex'),p.hash,p.title);
+    assert.equal(b.subarray(0,5).toString(),'%PDF-');assert.match(p.title,/ 명함$/);assert.equal(p.format,'명함 양면 90×50 mm');
+  }
+});
