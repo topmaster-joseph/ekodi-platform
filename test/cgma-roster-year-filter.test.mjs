@@ -22,8 +22,18 @@ test('date column is 납부일자 and the roster can be viewed by 가입연도',
   assert.match(src, /<select id="cgmaMemberYearFilter" aria-label="가입연도별 보기">/);
   assert.match(src, /const inYear=row=>!yearFilter\|\|String\(membershipYear\(row\.joinedAt\)\|\|''\)===yearFilter/);
   assert.match(src, /const base=yearRows\(\)/, 'search runs inside the selected year');
-  assert.match(src, /rows=Array\.isArray\(data\.members\)\?data\.members:\[\];renderYearFilter\(\)/);
+  assert.match(src, /rows=Array\.isArray\(data\.members\)\?data\.members:\[\];archiveRows=[^;]*;renderYearFilter\(\)/);
   // Year rule still follows the payment date: Dec of Y-1 .. Nov of Y => Y.
   assert.equal(String(membershipYear('25.12.03')), '2026');
   assert.equal(String(membershipYear('26.11.30')), '2026');
+});
+
+test('roster opens newest payment date first (2026-12-07 owner request)', async () => {
+  const { paidDateKey } = await import('../cgma-member-admin.js');
+  assert.match(src, /sort=\{key:'joinedAt',dir:'desc'\}/);
+  assert.ok(paidDateKey('26.12.06') > paidDateKey('26.9.30'));
+  assert.ok(paidDateKey('26.1.2') > paidDateKey('25.12.31'));
+  assert.equal(paidDateKey('2026-03-05'), 20260305);
+  assert.equal(paidDateKey(''), 0);
+  assert.match(src, /sort\.key==='joinedAt'\?paidDateKey\(a\.joinedAt\)-paidDateKey\(b\.joinedAt\)\|\|Number\(a\.no\|\|0\)-Number\(b\.no\|\|0\)/);
 });

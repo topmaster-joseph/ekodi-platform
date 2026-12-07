@@ -22,7 +22,9 @@ on:
         # /my = 통합 로그인 실증: 마이페이지 회원 화면 + 다시 로그인하지 않고 다른 사이트(경영동문회 회원공간)에서도 인식.
         # /cgma/admin/member (EKODI-AUTH-BROWSER-ADMIN-001, owner approval 2026-12-07 'A방식'): the verifier gets the
         # 청계면상인회 site-admin role only for this job and it is revoked in an always() step; every write is blocked.
-        options: ['/mnubiz/members', '/my', '/cgma/admin/member']
+        # /cgma/admin/accounting (EKODI-AUTH-BROWSER-ACCOUNTING-001, 2026-12-07): the 수입·지출 manager view must load
+        # for a site admin (role answered by the server = 총무 관리). Read-only: saving stays blocked in this lane.
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting']
       device_profile:
         required: true
         type: choice
@@ -133,8 +135,13 @@ jobs:
               actions='[{"type":"waitFor","selector":"#memberHero","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/mnubiz/members"},{"type":"waitFor","selector":"#mb-profile","timeoutMs":20000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"snapshot"}]';;
             /cgma/admin/member)
               # 상인회 명단관리: single screen (no tabs), pending approvals + roster, 가입연도 column, new-entry row.
+              # assertTable proves list order/format inside the page and records counts only — no member data (2026-12-07).
               # 상인회 정관 is asserted on its own page: on mobile the menu label sits in the collapsed menu (2026-12-07).
-              actions='[{"type":"waitFor","selector":".cgma-member-table","timeoutMs":25000},{"type":"waitFor","selector":"#cgmaMemberYear","timeoutMs":5000},{"type":"waitFor","selector":"#cgmaMemberYearFilter","timeoutMs":5000},{"type":"assertText","text":"상인회 명단관리"},{"type":"assertText","text":"가입연도"},{"type":"assertText","text":"납부일자"},{"type":"snapshot"},{"type":"goto","path":"/cgma/admin/bylaws"},{"type":"waitFor","selector":".cgma-bylaws","timeoutMs":20000},{"type":"assertText","text":"상인회 정관"},{"type":"assertText","text":"제1조"},{"type":"snapshot"}]';;
+              actions='[{"type":"waitFor","selector":".cgma-member-table","timeoutMs":25000},{"type":"waitFor","selector":"#cgmaMemberYear","timeoutMs":5000},{"type":"waitFor","selector":"#cgmaMemberYearFilter","timeoutMs":5000},{"type":"assertText","text":"상인회 명단관리"},{"type":"assertText","text":"가입연도"},{"type":"assertText","text":"납부일자"},{"type":"assertTable","selector":"#cgmaMemberBody tr[data-row]","column":1,"order":"desc","parse":"date","minRows":1},{"type":"assertTable","selector":"#cgmaMemberBody tr[data-row]","column":2,"cellPattern":"^\\d{4}년$","minRows":1},{"type":"snapshot"},{"type":"goto","path":"/cgma/admin/bylaws"},{"type":"waitFor","selector":".cgma-bylaws","timeoutMs":20000},{"type":"assertText","text":"상인회 정관"},{"type":"assertText","text":"제1조"},{"type":"snapshot"}]';;
+            /cgma/admin/accounting)
+              # 상인회 수입·지출: the server must answer role=manager for a site admin (화면 표시 '총무 관리'),
+              # and the ledger table must render. No save is attempted; every write is blocked by the worker.
+              actions='[{"type":"waitFor","selector":"#cgmaAccPanel","timeoutMs":25000},{"type":"waitFor","selector":"#cgmaAccRole","timeoutMs":10000},{"type":"assertText","text":"총무 관리"},{"type":"waitFor","selector":".cgma-acc-table","timeoutMs":15000},{"type":"assertText","text":"수입"},{"type":"snapshot"}]';;
             *) echo 'surface not allowlisted'; exit 1;;
           esac
           jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \

@@ -53,3 +53,35 @@ test('Christmas artwork presets match the verified source fingerprints; orders r
   assert.match(js,/원본 저장·다운로드·SHA-256 일치 확인 완료/);
   assert.doesNotMatch(js,/\/rest\/v1\/print_requests|\/payments\/charge/);
 });
+
+test('BBQ·PizzaMaru joint flyer preset is the pinned approved original, quantity left to the super admin',async()=>{
+  const {createHash}=await import('node:crypto');
+  const png=readFileSync(new URL('../print-studio/originals/bbq-pizzamaru-a4-4up-flyer.png',import.meta.url));
+  assert.equal(png.length,1986826);
+  assert.equal(createHash('sha256').update(png).digest('hex'),'4250b447abcc085a05ed9a8cb56e7fbd19209227c46802cee8c0ce44b097e840');
+  assert.equal(png.readUInt32BE(16),2481);assert.equal(png.readUInt32BE(20),3508);
+  assert.match(html,/<option value="cmpmyi-joint-flyer">/);
+  assert.match(js,/'cmpmyi-joint-flyer':\{kind:'flyers'[^}]*quantity:null[^}]*bytes:1986826,hash:'4250b447abcc085a05ed9a8cb56e7fbd19209227c46802cee8c0ce44b097e840'/);
+  assert.match(js,/source:'\/print\/originals\/bbq-pizzamaru-a4-4up-flyer\.png'/);
+  assert.match(js,/b.size!==p.bytes\|\|await sha\(b\)!==p.hash/);
+  assert.match(js,/credentials:'omit'/);
+  assert.match(js,/if\(p\.quantity\)\{/);
+  assert.match(js,/if\(registeredPreset\.quantity\)\{/);
+});
+
+test('prepared originals (assembly banner, Christmas banner, joint flyer PDF) are pinned and batch-registered only through the private path',async()=>{
+  const {createHash}=await import('node:crypto');
+  const pinned={'cgma-assembly-2026-banner.png':[1774273,'b9b4121487468856b2a0e0072bb1158590a40e340631c83b7519352af274fbd9'],
+    'ekodi-christmas-2026-banner.png':[1906665,'e0028026d01337df93b1ee0fa46bc443dc8e6276497a899e654d686bd3eed195'],
+    'bbq-pizzamaru-a4-4up-flyer.pdf':[2829041,'cc53e6f5e2d6336729e514540355d59e32a8d9aa25e84b3bf4579c02d62e9ec6']};
+  for(const [name,[bytes,hash]] of Object.entries(pinned)){
+    const b=readFileSync(new URL('../print-studio/originals/'+name,import.meta.url));
+    assert.equal(b.length,bytes,name);assert.equal(createHash('sha256').update(b).digest('hex'),hash,name);
+    assert.match(js,new RegExp("bytes:"+bytes+",hash:'"+hash+"'[^}]*source:'/print/originals/"+name.replace(/\./g,'\\.')+"'"));
+  }
+  assert.match(html,/id="printDesignBatch"/);
+  assert.match(js,/async function storeOriginal\(a,g,\{file,kind,title,format,preset\}\)/);
+  assert.match(js,/if\(!adminView\)throw Error\('forbidden'\)/);
+  assert.match(js,/rows\.some\(r=>presetFor\(r\)===p\)/);
+  assert.doesNotMatch(js,/\/rest\/v1\/print_requests|\/payments\/charge/);
+});

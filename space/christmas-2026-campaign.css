@@ -97,3 +97,29 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
 .christmas-page .christmas-invitation-caption{font-size:.82rem;color:#555;text-align:center;margin:.4rem 0 0}
 @media(max-width:650px){.christmas-page .christmas-invitation-gallery{grid-template-columns:minmax(0,1fr);gap:1rem}.christmas-page .christmas-invitation-media{max-width:320px}.christmas-page .christmas-invitation-copy{text-align:center}}
 .christmas-print-admin{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:12px 14px;border:1px dashed #bd8a21;border-radius:14px;background:#fffaf0}.christmas-print-admin[hidden]{display:none}.christmas-print-admin strong{flex:1 0 100%;font-size:14px;color:#6b4a0e}.christmas-print-admin .button{font-size:14px;padding:8px 12px}
+
+/* Isolate campaign cards from the legacy .christmas-overview layout. */
+.christmas-campaign .christmas-campaign-overview{
+ grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;align-items:start;gap:.75rem
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card{
+ display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);grid-template-rows:auto;
+ align-items:center;align-content:start;gap:.75rem;min-height:0;height:auto;padding:.75rem
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card>img{
+ grid-column:1;grid-row:1;width:100%;max-width:100%;height:auto;aspect-ratio:1;object-fit:cover
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card>div{
+ grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:.25rem;
+ width:100%;min-width:0;min-height:0;height:auto;text-align:left
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card>div>*{
+ display:block;width:auto;min-width:0;max-width:100%;margin:0;white-space:normal;word-break:keep-all;overflow-wrap:break-word;writing-mode:horizontal-tb
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card strong{font-size:1rem;line-height:1.35}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card span,
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card small{font-size:.85rem;line-height:1.5}
+@media(max-width:760px){
+ .christmas-campaign .christmas-campaign-overview{grid-template-columns:minmax(0,1fr);gap:.55rem}
+ .christmas-campaign .christmas-campaign-overview>.christmas-campaign-card{grid-template-columns:clamp(76px,24vw,112px) minmax(0,1fr);gap:.7rem;padding:.6rem}
+}

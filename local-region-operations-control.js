@@ -2,6 +2,7 @@ import { cheonggyePublicApiHoldResponse } from './region-publication-hold.js';
 import { localRegionBySlug } from './local-region-registry.js';
 import { resolveRegionalAccess } from './regional-access-control.js';
 import { TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
+import { SEED_PARCELS, parcelFromRow, publicParcel, sanitizeParcelInput, summarizeParcels, normalizeWeights, evaluateParcel, EVALUATION_CRITERIA, OWNERSHIP_CLASSES, SURVEY_ANCHOR, SURVEY_RADII_M, RESTRICTED_ZONE, PILOT_TARGET_SQM, FOREST_NOTICE, CADASTRE_DISCLAIMER, validBoundary } from './local-region-forest-parcels.js';
 
 const clean=value=>String(value||'').trim().toLowerCase();
 const OPERATOR_ID=/^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -656,6 +657,103 @@ function projectWriteFields(body){
     visibility:PROJECT_VISIBILITIES.has(clean(body.visibility))?clean(body.visibility):'public',
   };
 }
+const FOREST_PARCEL_VISIBILITIES=new Set(['public','private','archived']);
+export async function loadForestParcels(env,regionId,projectId,{admin=false}={}){
+  const byId=new Map(SEED_PARCELS.map(item=>[item.id,{...item}]));
+  let storage='seed';
+  try{
+    const rows=await env.DB.prepare(`
+      SELECT parcel_id,lot,data_json,visibility,updated_by,updated_at FROM local_region_forest_parcels
+      WHERE region_id=? AND project_id=? LIMIT 500
+    `).bind(regionId,projectId).all();
+    for(const row of rows.results||[]){
+      const parcel=parcelFromRow(row);
+      if(admin){parcel.updatedBy=row.updated_by||'';parcel.updatedAt=row.updated_at||''}
+      byId.set(parcel.id,parcel);
+    }
+    storage='database';
+  }catch(error){
+    // 마이그레이션 적용 전에는 코드 기준값(SEED)으로 안전하게 동작한다.
+    if(!/no such table/i.test(String(error?.message||error)))throw error;
+  }
+  let parcels=[...byId.values()];
+  if(!admin)parcels=parcels.filter(item=>item.visibility==='public').map(publicParcel);
+  return {parcels,storage};
+}
+async function loadForestWeights(env,regionId,projectId){
+  try{
+    const row=await env.DB.prepare(`SELECT value_json FROM local_region_forest_settings WHERE region_id=? AND project_id=? AND setting_key='evaluation_weights' LIMIT 1`).bind(regionId,projectId).first();
+    if(row){const parsed=normalizeWeights(JSON.parse(row.value_json||'{}'));if(parsed.valid)return parsed.weights}
+  }catch(error){if(!/no such table|JSON/i.test(String(error?.message||error)))throw error}
+  return normalizeWeights({}).weights;
+}
+function forestParcelPayload(parcels,weights,storage){
+  return {
+    notice:FOREST_NOTICE,anchor:SURVEY_ANCHOR,radii:SURVEY_RADII_M,pilotTarget:PILOT_TARGET_SQM,restrictedZone:RESTRICTED_ZONE,
+    ownershipClasses:OWNERSHIP_CLASSES,criteria:EVALUATION_CRITERIA,weights,disclaimer:CADASTRE_DISCLAIMER,storage,
+    summary:summarizeParcels(parcels),
+    parcels:parcels.map(item=>({...item,evaluation:evaluateParcel(item,weights)})),
+  };
+}
+async function handleForestParcels(request,env,region,projectId,subroute){
+  if(projectId!=='forest')return json(request,{error:'필지 관리를 지원하지 않는 프로젝트입니다.',code:'LOCAL_REGION_PARCELS_UNSUPPORTED'},404);
+  if(request.method==='GET'&&subroute==='parcels'){
+    const {parcels,storage}=await loadForestParcels(env,region.id,projectId);
+    return json(request,forestParcelPayload(parcels,await loadForestWeights(env,region.id,projectId),storage));
+  }
+  const access=await resolveRegionalAccess(request,env,region.id==='local:cheonggye'?'cheonggye-local':'');
+  if(!access.ok)return json(request,{authenticated:false,error:'후보지 관리 권한이 없습니다.',code:access.code||'LOCAL_REGION_PARCELS_FORBIDDEN'},access.status||403);
+  if(!canReadOperations(access))return json(request,{authenticated:true,error:'후보지 관리 권한이 없습니다.',code:'LOCAL_REGION_PARCELS_FORBIDDEN'},403);
+  if(request.method==='GET'&&subroute==='parcels/admin'){
+    const {parcels,storage}=await loadForestParcels(env,region.id,projectId,{admin:true});
+    return json(request,{...forestParcelPayload(parcels,await loadForestWeights(env,region.id,projectId),storage),access:{email:access.email||'',role:access.role||''}});
+  }
+  if(request.method!=='POST'||subroute!=='parcels/actions')return json(request,{error:'method_not_allowed'},405);
+  if(!sameOriginForWrite(request))return json(request,{error:'허용되지 않은 요청 출처입니다.',code:'LOCAL_REGION_ORIGIN_FORBIDDEN'},403);
+  const body=await request.json().catch(()=>null);
+  if(!body||typeof body!=='object')return json(request,{error:'요청 본문이 올바르지 않습니다.',code:'LOCAL_REGION_PARCELS_BODY_INVALID'},400);
+  const action=clean(body.action);
+  const now=new Date().toISOString();
+  const actor=access.email||'';
+  try{
+    if(action==='update_weights'){
+      const parsed=normalizeWeights(body.weights);
+      if(!parsed.valid)return json(request,{error:'가중치 합계는 100점이어야 합니다.',code:'LOCAL_REGION_PARCELS_WEIGHTS_INVALID',total:parsed.total},400);
+      await env.DB.prepare(`
+        INSERT INTO local_region_forest_settings(region_id,project_id,setting_key,value_json,updated_by,updated_at) VALUES(?,?,'evaluation_weights',?,?,?)
+        ON CONFLICT(region_id,project_id,setting_key) DO UPDATE SET value_json=excluded.value_json,updated_by=excluded.updated_by,updated_at=excluded.updated_at
+      `).bind(region.id,projectId,JSON.stringify(parsed.weights),actor,now).run();
+      await insertProjectEvent(env,{regionId:region.id,projectId,eventType:'evaluation_weights_updated',actorEmail:actor,payload:{weights:parsed.weights}});
+      return json(request,{ok:true,action,weights:parsed.weights,updatedAt:now});
+    }
+    if(action==='upsert_parcel'||action==='set_parcel_visibility'){
+      const parcelIdValue=String(body.parcelId||'').trim().slice(0,80);
+      if(!/^[a-z0-9가-힣-]{3,80}$/i.test(parcelIdValue))return json(request,{error:'필지 식별자가 올바르지 않습니다.',code:'LOCAL_REGION_PARCEL_ID_INVALID'},400);
+      const {parcels}=await loadForestParcels(env,region.id,projectId,{admin:true});
+      const current=parcels.find(item=>item.id===parcelIdValue);
+      const lot=String(body.lot||current?.lot||'').trim().slice(0,60);
+      if(!lot)return json(request,{error:'지번을 입력해야 합니다.',code:'LOCAL_REGION_PARCEL_LOT_REQUIRED'},400);
+      const before=current?{...current}:null;
+      const changes=action==='upsert_parcel'?sanitizeParcelInput(body.parcel||{}):{};
+      if(changes.geometry&&!(Array.isArray(changes.evidence)?changes.evidence:current?.evidence||[]).length)return json(request,{error:'공식 경계는 근거자료와 함께 등록해야 합니다.',code:'LOCAL_REGION_PARCEL_BOUNDARY_EVIDENCE_REQUIRED'},400);
+      const visibility=action==='set_parcel_visibility'?(FOREST_PARCEL_VISIBILITIES.has(clean(body.visibility))?clean(body.visibility):null):(current?.visibility||'private');
+      if(!visibility)return json(request,{error:'공개 상태가 올바르지 않습니다.',code:'LOCAL_REGION_PARCEL_VISIBILITY_INVALID'},400);
+      const {id,visibility:_v,evaluation:_e,updatedBy:_u,updatedAt:_a,...rest}=current||{};
+      const data={...rest,...changes,lot};
+      if(data.geometry&&!validBoundary(data.geometry))data.geometry=null;
+      await env.DB.prepare(`
+        INSERT INTO local_region_forest_parcels(region_id,project_id,parcel_id,lot,data_json,visibility,updated_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(region_id,project_id,parcel_id) DO UPDATE SET lot=excluded.lot,data_json=excluded.data_json,visibility=excluded.visibility,updated_by=excluded.updated_by,updated_at=excluded.updated_at
+      `).bind(region.id,projectId,parcelIdValue,lot,JSON.stringify(data),visibility,actor,now,now).run();
+      await insertProjectEvent(env,{regionId:region.id,projectId,eventType:action==='upsert_parcel'?'parcel_upserted':'parcel_visibility_changed',actorEmail:actor,payload:{parcelId:parcelIdValue,lot,changedFields:Object.keys(changes),visibility,previousVisibility:before?.visibility||null}});
+      return json(request,{ok:true,action,parcelId:parcelIdValue,visibility,updatedAt:now},current?200:201);
+    }
+  }catch(error){
+    if(/no such table/i.test(String(error?.message||error)))return json(request,{error:'필지 저장소 마이그레이션이 아직 적용되지 않았습니다.',code:'LOCAL_REGION_PARCELS_MIGRATION_PENDING'},503);
+    throw error;
+  }
+  return json(request,{error:'지원하지 않는 후보지 작업입니다.',code:'LOCAL_REGION_PARCELS_ACTION_UNKNOWN'},400);
+}
 async function handleLocalRegionProject(request,env,match){
   if(!env?.DB)return json(request,{error:'프로젝트 데이터베이스를 사용할 수 없습니다.',code:'LOCAL_REGION_PROJECT_DB_UNAVAILABLE'},503);
   const slug=clean(match[1]);
@@ -665,6 +763,7 @@ async function handleLocalRegionProject(request,env,match){
   if(!region||!PROJECT_ID.test(projectId))return json(request,{error:'등록되지 않은 지역 프로젝트입니다.',code:'LOCAL_REGION_PROJECT_NOT_FOUND'},404);
   const project=await loadProject(env,region.id,projectId);
   if(!project)return json(request,{error:'등록되지 않은 지역 프로젝트입니다.',code:'LOCAL_REGION_PROJECT_NOT_FOUND'},404);
+  if(subroute.startsWith('parcels'))return handleForestParcels(request,env,region,projectId,subroute);
 
   if(request.method==='GET'&&!subroute){
     const records=await loadProjectRecords(env,region.id,projectId,{admin:false});
@@ -761,7 +860,7 @@ export async function handleLocalRegionOperations(request,env){
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':'https://ekodi.kr','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'}});
     return handleLocalRegionModuleContent(request,env,moduleMatch);
   }
-  const projectMatch=url.pathname.match(/^\/api\/local-operations\/([a-z0-9-]+)\/projects\/([a-z0-9-]+)(?:\/(admin|actions))?$/);
+  const projectMatch=url.pathname.match(/^\/api\/local-operations\/([a-z0-9-]+)\/projects\/([a-z0-9-]+)(?:\/(admin|actions|parcels|parcels\/admin|parcels\/actions))?$/);
   if(projectMatch){
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':'https://ekodi.kr','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'}});
     return handleLocalRegionProject(request,env,projectMatch);

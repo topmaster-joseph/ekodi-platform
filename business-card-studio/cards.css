@@ -29,3 +29,9 @@ html,body{max-width:100%;overflow-x:clip}
 .vendorinfo{margin-top:16px;border:1px solid var(--edge);border-radius:14px;padding:14px 16px;background:#fbfdfb;font-size:13px;line-height:1.7;color:#33473a}.vendorinfo dl{display:grid;grid-template-columns:90px 1fr;gap:2px 10px;margin:0}.vendorinfo dt{color:#6b7c70;font-weight:700}.vendorinfo dd{margin:0}.vendorinfo a{color:#1f5a3d;font-weight:800}
 @media(max-width:700px){.tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px 0}.tabs button{flex-direction:column;gap:2px;min-height:54px;font-size:11px;white-space:normal;line-height:1.2;padding:4px 2px;border-radius:10px}.tabs button b{width:20px;height:20px;font-size:11px}.tabnav .next{width:100%}}
 .tabs button i{font-style:normal}@media(max-width:700px){.tabs .mhide{display:none}}
+
+/* 명함 선택 단계에서도 선택한 양면 시안을 바로 보여 준다 */
+.pick-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 4px}
+.pick-face{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5d6f6c}
+.pick-face svg{display:block;width:100%;height:auto;border-radius:6px;background:#fff;box-shadow:0 2px 10px rgba(20,59,57,.12)}
+@media (max-width:420px){.pick-preview{grid-template-columns:1fr}}

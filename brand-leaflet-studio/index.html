@@ -99,12 +99,14 @@
   <label>웹 · 이메일<input type="text" data-k="web" value="hello@yeobaek.museum" maxlength="80"></label>
 
   <h2>7. 저장 · 주문</h2>
-  <div class="row"><button type="button" class="main" id="print">🖨 인쇄 / PDF 저장</button></div>
-  <div class="row"><a class="btn" href="/print/orders/" id="orderLink">📦 인쇄 주문센터로</a></div>
+  <label>인쇄 수량 (부)<input type="number" id="qty" min="1" max="100000" step="1" value="100" inputmode="numeric"></label>
+  <div class="row"><button type="button" class="main" id="order">📦 이 리플릿으로 인쇄 주문</button></div>
+  <div class="row" id="saveRow" hidden><button type="button" id="saveDesign">🗂 내 시안에 저장</button><a class="btn" href="/print/designs/">보관함 열기</a></div>
+  <div class="row"><button type="button" id="pdf">📄 PDF 파일 만들기</button><button type="button" id="print">🖨 인쇄 창</button></div>
   <div class="row"><button type="button" id="exp">💾 설정 파일 저장</button><button type="button" id="imp">📂 불러오기</button></div>
   <div class="row"><button type="button" id="reset">↺ 처음 상태로</button></div>
   <input type="file" id="jf" accept=".json,application/json" hidden><input type="file" id="pf" accept="image/*" hidden>
-  <div class="hint">입력 내용과 참고 이미지는 이 브라우저에만 자동 저장되며 서버로 전송되지 않습니다. PDF 저장 시 인쇄 창에서 "대상: PDF로 저장", "여백: 없음", "배경 그래픽: 켜기"를 선택하세요. 저장한 PDF는 인쇄 주문센터에서 "리플릿·책자"로 첨부해 견적을 요청할 수 있습니다.</div>
+  <div class="hint">입력 내용과 참고 이미지는 이 브라우저에만 자동 저장되며 서버로 전송되지 않습니다. 로그인하면 완성 PDF를 본인만 보는 「내 시안」 보관함에 저장할 수 있습니다(회원 1인 30건·150MB). 「인쇄 주문」은 겉면·안쪽면 양면 인쇄용 PDF(A4 가로, 300 PPI)를 만들어 인쇄 주문센터 견적 창에 바로 첨부합니다. 견적 요청은 로그인 후 가능하며, 결제·발주는 견적 승인 이후 별도로 진행됩니다. 「PDF 파일 만들기」는 브랜드 가이드·무드보드까지 4쪽 전체를 내려받습니다.</div>
   </div>
 
   <div id="tabRef" hidden>
@@ -129,7 +131,7 @@
     <button type="button" data-p="2">③ 브랜드 가이드</button>
     <button type="button" data-p="3">④ 무드보드</button>
     <span class="sp"></span>
-    <button type="button" class="main" id="print2">🖨 PDF 저장</button>
+    <button type="button" id="pdf2">📄 PDF</button><button type="button" class="main" id="order2">📦 인쇄 주문</button>
   </div>
   <div id="stage"><div id="sheets"></div></div>
   <p class="lf-note" id="status" role="status" aria-live="polite"></p>

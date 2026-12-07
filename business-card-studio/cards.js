@@ -1,4 +1,4 @@
-/* EKODI Business Card Studio — local-only print production, no server writes */
+/* EKODI Business Card Studio — print production; '내 시안에 저장' writes only the signed-in member's own RLS-scoped library row */
 'use strict';
 (function(){
 const $=id=>document.getElementById(id);
@@ -180,7 +180,7 @@ $('vendorInfo').innerHTML='<dl><dt>업체</dt><dd>'+enc(v.name)+'</dd><dt>종류
 $('tabSummary').textContent='선택: '+(STORE[active].kind==='store'?STORE[active].title:STORE[active].title+' · '+STORE[active].name)+' · '+v.name+' · '+(Number($('quantity').value)||0).toLocaleString('ko-KR')+'매 · '+$('finish').value;$('vendorMeta').textContent=v.tags.join(' · ')+' · 출처: '+v.source;
 $('vendor').href=v.url;$('vendorLabel').textContent=v.name+' 주문 페이지 열기';}
 function updateActions(){const good=$('approve').checked&&!validated()&&Number($('quantity').value)>=vendor().minQty&&!!qrData&&qrSource===STORE[active].url&&(!backQrUrl()||(!!missionQrData&&missionQrSource===backQrUrl()))&&(!STORE[active].combo||(!!comboQrData&&comboQrSource===STORE[active].url2));
-$('download').disabled=!good;$('request').disabled=!good;
+$('download').disabled=!good;if($('saveDesign'))$('saveDesign').disabled=!good;$('request').disabled=!good;
 $('vendor').setAttribute('aria-disabled',String(!good||Number($('quantity').value)<vendor().minQty));liveReview();
 if(!good&&$('approve').checked)setStatus(validated()||'QR코드 생성이 완료되지 않았습니다.',true);
 }
@@ -197,6 +197,7 @@ let missionBox=null;async function generateMissionQr(url){if(missionQrSource===u
 async function render(){const sequence=++renderSerial;const c=STORE[active];$('qrText').textContent=c.url;
 await generateQr(c.url);if(c.combo)await generateComboQr(c.url2);if(backQrUrl())await generateMissionQr(backQrUrl());if(sequence!==renderSerial)return;
 $('frontPreview').innerHTML=makeArt('front',true);$('backPreview').innerHTML=makeArt('back',true);
+if($('pickPreview'))$('pickPreview').innerHTML='<div class="pick-face"><span>앞면</span>'+makeArt('front',false)+'</div><div class="pick-face"><span>뒷면</span>'+makeArt('back',false)+'</div>';
 updateActions();if(!validated())setStatus('양면 검토 후 PDF를 생성하세요.',false);else setStatus(validated(),true);}
 let scheduled=false;function scheduleRender(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;render();});}
 function urlToJpeg(svg){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{try{const canvas=document.createElement('canvas');const W=bleedMm()===1?1086:1110,H=bleedMm()===1?614:638;canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.drawImage(img,0,0,W,H);const data=canvas.toDataURL('image/jpeg',.96);resolve(Uint8Array.from(atob(data.split(',')[1]),c=>c.charCodeAt(0)));}catch(e){reject(e)}};img.onerror=()=>reject(Error('명함 인쇄 이미지로 변환하지 못했습니다.'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});}
@@ -214,10 +215,10 @@ if(i===5||i===6){const img=images[i-5];push('<< /Type /XObject /Subtype /Image /
 if(i===7||i===8){const command='q '+pageW+' 0 0 '+pageH+' 0 0 cm /Im'+(i===7?1:2)+' Do Q\n';push('<< /Length '+encoder.encode(command).length+' >>\nstream\n'+command+'endstream\n');}push('endobj\n');}
 const start=length;push('xref\n0 9\n0000000000 65535 f \n');for(let i=1;i<=8;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
 push('trailer\n<< /Size 9 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF');const merged=new Uint8Array(length);let p=0;for(const ch of chunks){merged.set(ch,p);p+=ch.length;}return merged;}
+async function cardPdfBlob(){const [a,b]=await Promise.all([urlToJpeg(makeArt('front',false)),urlToJpeg(makeArt('back',false))]);const bytes=pdfBytes([a,b],bleedMm()===1);
+  if(bytes.length<40000)throw Error('생성된 PDF 크기가 비정상적입니다.');return new Blob([bytes],{type:'application/pdf'});}
 async function download(){if($('download').disabled)return;const button=$('download');button.disabled=true;setStatus('인쇄용 PDF를 생성합니다.');try{
-  const [a,b]=await Promise.all([urlToJpeg(makeArt('front',false)),urlToJpeg(makeArt('back',false))]);const bytes=pdfBytes([a,b],bleedMm()===1);
-  if(bytes.length<40000)throw Error('생성된 PDF 크기가 비정상적입니다.');
-  const blob=new Blob([bytes],{type:'application/pdf'}),link=document.createElement('a'),objectUrl=URL.createObjectURL(blob);
+  const blob=await cardPdfBlob(),link=document.createElement('a'),objectUrl=URL.createObjectURL(blob);
   link.href=objectUrl;link.download='EKODI-'+active+'-'+vendor().id+'-'+(bleedMm()===1?'92x52':'94x54')+'mm-'+$('quantity').value+'ea-double-sided.pdf';document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(objectUrl),15000);setStatus('PDF 다운로드를 요청했습니다. 실제 파일을 열어 양면·글자·QR을 검토한 뒤 인쇄업체에 업로드하세요.');
 }catch(e){setStatus('인쇄 파일 생성 실패: '+e.message,true);}finally{updateActions();}}
@@ -238,6 +239,32 @@ $('approve').addEventListener('change',updateActions);
 $('printVendor').addEventListener('change',()=>{vendorId=$('printVendor').value;fillQty();$('approve').checked=false;updateActions();});
 ['quantity','finish','bleed'].forEach(id=>$(id).addEventListener('change',()=>{$('approve').checked=false;updateActions();}));
 $('guides').addEventListener('change',()=>{$('frontPreview').innerHTML=makeArt('front',true);$('backPreview').innerHTML=makeArt('back',true);});
+/* 내 시안 저장: 로그인 회원 본인 보관함(print_design_library, RLS)에 양면 PDF를 등록. 같은 원본(SHA-256)은 다시 올리지 않는다. */
+const SB={api:'https://renzehysxirjilvdxacv.supabase.co',key:'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',session:'sb-renzehysxirjilvdxacv-auth-token'};
+const isUuid=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'');
+function sbSession(){try{const raw=JSON.parse(localStorage.getItem(SB.session)||'null'),s=raw&&(raw.currentSession||raw.session||raw);if(!s||!isUuid(s.user&&s.user.id)||!s.access_token||Number(s.expires_at||0)*1000<Date.now()+30000)return null;return {id:s.user.id,token:s.access_token};}catch{return null;}}
+const sbReq=(a,path,o={})=>fetch(SB.api+path,{...o,cache:'no-store',headers:{apikey:SB.key,authorization:'Bearer '+a.token,...(o.headers||{})}});
+const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+function cardTitle(){return String($('cardHeading').textContent||STORE[active].title).replace(/\s+/g,' ').trim().slice(0,70)+' 명함';}
+async function saveDesign(){
+  if($('saveDesign').disabled)return;
+  const a=sbSession();
+  if(!a){setStatus('내 시안 저장은 에코디 통합 로그인 후 사용할 수 있습니다.',true);location.href='/auth/?site=print&return_to='+encodeURIComponent(location.href);return;}
+  const button=$('saveDesign');button.disabled=true;setStatus('내 시안 보관함에 저장하는 중입니다…');
+  try{
+    const blob=await cardPdfBlob(),hash=await sha256(blob),title=cardTitle();
+    const same=await sbReq(a,'/rest/v1/print_design_library?select=id&owner_id=eq.'+a.id+'&product_key=eq.cards&sha256=eq.'+hash);
+    if(same.ok&&(await same.json()).length){setStatus('「'+title+'」은(는) 이미 내 시안에 같은 원본으로 저장되어 있습니다.');return;}
+    const row={id:crypto.randomUUID(),owner_id:a.id,product_key:'cards',title,format_label:'명함 양면 90×50 mm',file_name:'EKODI-'+active+'-double-sided.pdf',file_extension:'pdf',sha256:hash,byte_size:blob.size};
+    const ins=await sbReq(a,'/rest/v1/print_design_library',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify(row)});
+    if(ins.status===403)throw Error('quota');if(!ins.ok)throw Error('insert');
+    const up=await sbReq(a,'/storage/v1/object/ekodi-print-designs/'+a.id+'/'+row.id+'/original.pdf',{method:'POST',headers:{'content-type':'application/pdf','x-upsert':'false'},body:blob});
+    if(!up.ok&&up.status!==409)throw Error('upload');
+    setStatus('「'+title+'」을(를) 내 시안에 저장했습니다. 내 시안 › 명함에서 최신본으로 볼 수 있습니다.');
+  }catch(e){setStatus(e&&e.message==='quota'?'보관함 한도(회원 1인 30건·150MB)에 도달해 저장하지 못했습니다.':'내 시안 저장을 완료하지 못했습니다. 로그인과 연결을 확인한 뒤 다시 시도하세요.',true);}
+  finally{updateActions();}
+}
+if($('saveDesign'))$('saveDesign').addEventListener('click',saveDesign);
 $('download').addEventListener('click',download);$('request').addEventListener('click',request);
 $('vendor').addEventListener('click',e=>{if($('vendor').getAttribute('aria-disabled')==='true'){e.preventDefault();setStatus('먼저 양면과 QR 정보를 검토·승인해 주세요.',true);}});
 const TABS=['design','vendor','type','info','proof'];

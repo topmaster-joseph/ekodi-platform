@@ -2954,24 +2954,22 @@
       {
         "url": "https://ekodi.kr/cheonggye/forest",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "data-forest-project-root",
+          "국민의숲(가칭)",
+          "forest-parcels-data",
+          "/cheonggye/local-region-forest-public.js"
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개",
+          "href=\"/cheonggye#proposal\""
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
+          "x-ekodi-route: local-region-forest-public",
+          "cache-control: no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false

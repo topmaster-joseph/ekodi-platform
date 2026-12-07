@@ -28,7 +28,7 @@ const V=()=>{const o={};FIELDS.forEach(f=>o[f.dataset.k]=f.value);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const br=s=>esc(s).replace(/\n/g,'<br>');
 const pairs=(s,n)=>s.split('\n').map(l=>l.split('|').map(p=>p.trim())).filter(a=>a[0]).slice(0,n);
-const say=t=>{const el=$('#status');if(el)el.textContent=t||''};
+const say=(t,err)=>{const el=$('#status');if(el){el.textContent=t||'';el.dataset.error=String(!!err)}};
 
 /* ----- 참고 이미지 저장소 (IndexedDB) ----- */
 const DB={
@@ -314,7 +314,154 @@ function extractColors(id,silent){
 
 /* ----- 저장 / 불러오기 ----- */
 const doPrint=()=>{say('인쇄 창에서 "PDF로 저장", 여백 "없음", "배경 그래픽" 켜기를 선택하세요.');window.print()};
-$('#print').onclick=doPrint;$('#print2').onclick=doPrint;
+$('#print').onclick=doPrint;
+
+/* ----- 인쇄용 PDF 생성 (브라우저 안에서만, 외부 라이브러리 없음) -----
+ * 각 지면을 SVG foreignObject로 300 PPI 캔버스에 그린 뒤 JPEG 페이지로 묶는다. */
+const PPI_SCALE=3.125;                                  // 1122 px(96dpi) → 3506 px ≈ 300 PPI on 297 mm
+const PRINT_FORMAT='A4 3단 접지 리플릿 · 297×210 mm';
+let cssCache='';
+async function sheetCanvas(index){
+  if(!cssCache){const r=await fetch('/print/leaflets/leaflet.css',{cache:'force-cache'});if(!r.ok)throw Error('css');cssCache=(await r.text()).replace(/@page[^}]*\}/g,'').replace(/@media screen\{[^{}]*\{[^}]*\}\}/g,'');} // no fold guides in the print file
+  const src=document.querySelectorAll('#sheets .sheet')[index];if(!src)throw Error('sheet');
+  const clone=src.cloneNode(true);clone.style.transform='none';
+  const rs=document.documentElement.style,vars=['--bg','--ink','--accent','--headf','--bodyf'].map(k=>k+':'+rs.getPropertyValue(k)).join(';');
+  const W=Math.round(1122*PPI_SCALE),H=Math.round(794*PPI_SCALE);
+  // Built as text (not setAttribute) so the page CSP never sees an inline style; the SVG image document is isolated.
+  const attr=v=>v.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const css=cssCache.replace(/<\//g,'<\\/').replace(/]]>/g,']]&gt;');
+  const xhtml='<div xmlns="http://www.w3.org/1999/xhtml" style="'+attr(vars+';width:1122px;height:794px;transform:scale('+PPI_SCALE+');transform-origin:0 0')+'"><style><![CDATA['+css+']]></style>'+new XMLSerializer().serializeToString(clone)+'</div>';
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'">'+xhtml+'</foreignObject></svg>';
+  // data: (not blob:) — Chromium taints canvases drawn from blob: SVG with foreignObject.
+  const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  {
+    const im=new Image();im.decoding='sync';im.src=url;
+    await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error('svg_image'))});
+    if(im.decode)await im.decode().catch(()=>{});
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(im,0,0,W,H);
+    await new Promise(r=>setTimeout(r,120));g.drawImage(im,0,0,W,H);   // Safari: embedded images decode on the 2nd paint
+    return cv;
+  }
+}
+const jpegOf=cv=>new Promise((ok,no)=>{try{cv.toBlob(b=>b?ok(b):no(Error('jpeg')),'image/jpeg',.9)}catch(e){no(e)}});
+function pdfOf(pages){ // pages: [{jpeg:Uint8Array,w,h}] → A4 landscape PDF, one full-bleed image per page
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const obj=(n,body,stream)=>{offs[n]=len;put(n+' 0 obj\n'+body);if(stream){put('\nstream\n');put(stream);put('\nendstream')}put('\nendobj\n')};
+  const A4W=841.89,A4H=595.28,n=pages.length,kids=[];
+  put('%PDF-1.4\n');put(new Uint8Array([37,226,227,207,211,10]));
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  pages.forEach((p,i)=>kids.push((4+i*3)+' 0 R'));
+  obj(2,'<< /Type /Pages /Count '+n+' /Kids ['+kids.join(' ')+'] >>');
+  obj(3,'<< /Producer (EKODI Print Brand Leaflet Studio) /Creator (ekodi.kr/print/leaflets) >>');
+  pages.forEach((p,i)=>{
+    const pg=4+i*3,ct=pg+1,im=pg+2,draw=enc.encode('q '+A4W+' 0 0 '+A4H+' 0 0 cm /Im0 Do Q');
+    obj(pg,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+A4W+' '+A4H+'] /Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+ct+' 0 R >>');
+    obj(ct,'<< /Length '+draw.length+' >>',draw);
+    obj(im,'<< /Type /XObject /Subtype /Image /Width '+p.w+' /Height '+p.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.jpeg.length+' >>',p.jpeg);
+  });
+  const total=4+n*3,xref=len;let x='xref\n0 '+total+'\n0000000000 65535 f \n';
+  for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  put(x+'trailer\n<< /Size '+total+' /Root 1 0 R /Info 3 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+let making=false;
+async function makePdf(indexes){
+  if(making)throw Error('busy');making=true;
+  const btns=['#order','#order2','#pdf','#pdf2','#saveDesign'].map(s=>$(s)).filter(Boolean);btns.forEach(b=>b.disabled=true);
+  const keep=st.page;
+  try{
+    render();await (document.fonts?document.fonts.ready:Promise.resolve());
+    const pages=[];
+    for(const i of indexes){
+      say('인쇄용 PDF를 만드는 중입니다… ('+(pages.length+1)+'/'+indexes.length+'쪽)');
+      const cv=await sheetCanvas(i);
+      pages.push({jpeg:new Uint8Array(await (await jpegOf(cv)).arrayBuffer()),w:cv.width,h:cv.height});
+      cv.width=cv.height=1;                                            // free mobile canvas memory early
+    }
+    const blob=pdfOf(pages);
+    if(blob.size>20*1024*1024)throw Error('too_large');
+    return blob;
+  }finally{making=false;st.page=keep;btns.forEach(b=>b.disabled=false)}
+}
+const pdfFail=e=>{
+  const m=e&&e.message==='too_large'?'PDF가 20MB를 넘었습니다. 참고 이미지 수를 줄여 다시 시도하세요.'
+    :e&&e.message==='busy'?'이미 PDF를 만드는 중입니다.'
+    :'이 브라우저에서는 PDF 자동 생성이 되지 않았습니다. 「인쇄 창」으로 PDF를 저장한 뒤 인쇄 주문센터에서 첨부해 주세요.';
+  say(m,true);
+};
+const fileStamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())};
+const printTitle=()=>{const v=V();return (v.name.trim()+' · '+v.title.trim()).replace(/^ · | · $/g,'').slice(0,80)||'브랜드 리플릿'};
+function quantity(){const n=Number($('#qty').value);return Number.isInteger(n)&&n>=1&&n<=100000?n:null}
+async function downloadPdf(){
+  try{const blob=await makePdf([0,1,2,3]);const a=document.createElement('a'),url=URL.createObjectURL(blob);
+    a.href=url;a.download='브랜드리플릿_'+fileStamp()+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+    say('PDF 4쪽(겉면·안쪽면·브랜드 가이드·무드보드)을 만들었습니다. '+Math.ceil(blob.size/1024).toLocaleString('ko-KR')+' KB');
+  }catch(e){pdfFail(e)}
+}
+$('#pdf').onclick=downloadPdf;$('#pdf2').onclick=downloadPdf;
+
+/* ----- 인쇄 주문으로 넘기기: 같은 출처 IndexedDB 1회 전달 (URL·서버에 파일을 싣지 않음) ----- */
+function handoffPut(rec){return new Promise((ok,no)=>{
+  if(!window.indexedDB)return no(Error('no_idb'));
+  const r=indexedDB.open('ekodi-print-handoff',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onerror=()=>no(r.error);
+  r.onsuccess=()=>{const t=r.result.transaction('files','readwrite');t.objectStore('files').put(rec,'leaflet');
+    t.oncomplete=()=>{r.result.close();ok()};t.onerror=t.onabort=()=>{r.result.close();no(t.error)}};
+})}
+async function startOrder(){
+  const q=quantity();if(!q){say('인쇄 수량은 1~100,000 사이의 정수로 입력하세요.',true);tab(1);$('#qty').focus();return}
+  let blob;try{blob=await makePdf([0,1])}catch(e){pdfFail(e);return}
+  try{await handoffPut({blob,at:Date.now(),name:'brand-leaflet-'+fileStamp()+'.pdf',title:printTitle(),format:PRINT_FORMAT,quantity:q})}
+  catch{say('이 브라우저에서는 파일을 주문센터로 넘길 수 없습니다. 「PDF 파일 만들기」로 저장한 뒤 주문센터에서 첨부해 주세요.',true);return}
+  say('인쇄용 PDF를 만들었습니다. 인쇄 주문센터로 이동합니다…');
+  location.assign('/print/orders/#leaflet-handoff');
+}
+$('#order').onclick=startOrder;$('#order2').onclick=startOrder;
+
+/* ----- '내 시안' 보관함 저장 (RLS: 로그인 회원 본인 소유만, 회원 한도 30건·150MB, 관리자 무제한) ----- */
+const SB={api:'https://renzehysxirjilvdxacv.supabase.co',key:'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',session:'sb-renzehysxirjilvdxacv-auth-token'};
+const isUuid=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'');
+function sbSession(){try{const raw=JSON.parse(localStorage.getItem(SB.session)||'null'),s=raw&&(raw.currentSession||raw.session||raw);
+  if(!s||!isUuid(s.user&&s.user.id)||!s.access_token||Number(s.expires_at||0)*1000<Date.now()+30000)return null;return{id:s.user.id,token:s.access_token}}catch{return null}}
+const sbReq=(a,path,o={})=>fetch(SB.api+path,{...o,cache:'no-store',headers:{apikey:SB.key,authorization:'Bearer '+a.token,...(o.headers||{})}});
+async function sbJson(a,path,o){const r=await sbReq(a,path,o);if(!r.ok)throw Error('http_'+r.status);return r.json()}
+const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+const memberCheck=()=>sbSession();
+async function verifyStored(a,row){
+  const r=await sbReq(a,'/storage/v1/object/authenticated/ekodi-print-designs/'+a.id+'/'+row.id+'/original.pdf');
+  if(!r.ok)return false;const b=await r.blob();return b.size===row.byte_size&&await sha256(b)===row.sha256;
+}
+async function saveDesign(){
+  const a=memberCheck();if(!a){$('#saveRow').hidden=true;say('내 시안 보관함은 에코디 통합 로그인 후 사용할 수 있습니다. 「인쇄 주문」을 누르면 로그인 안내로 이어집니다.',true);return}
+  let blob;try{blob=await makePdf([0,1])}catch(e){pdfFail(e);return}
+  const btn=$('#saveDesign');btn.disabled=true;
+  try{
+    say('내 시안 보관함에 저장하는 중입니다…');
+    const hash=await sha256(blob),title=printTitle();
+    const params=new URLSearchParams({select:'*',owner_id:'eq.'+a.id,product_key:'eq.booklets',sha256:'eq.'+hash});
+    let row=(await sbJson(a,'/rest/v1/print_design_library?'+params)).find(r=>r.title===title&&r.format_label===PRINT_FORMAT);
+    if(!row){
+      const body={id:crypto.randomUUID(),owner_id:a.id,product_key:'booklets',title,format_label:PRINT_FORMAT,file_name:'brand-leaflet-'+fileStamp()+'.pdf',file_extension:'pdf',sha256:hash,byte_size:blob.size};
+      const res=await sbReq(a,'/rest/v1/print_design_library?select=*',{method:'POST',headers:{'content-type':'application/json',prefer:'return=representation'},body:JSON.stringify(body)});
+      if(res.status===403)throw Error('quota');
+      if(res.ok)row=(await res.json())[0];
+      else if(res.status===409)row=(await sbJson(a,'/rest/v1/print_design_library?'+params)).find(r=>r.title===title&&r.format_label===PRINT_FORMAT);
+      if(!row)throw Error('catalog_write');
+    }
+    if(!(await verifyStored(a,row))){
+      const up=await sbReq(a,'/storage/v1/object/ekodi-print-designs/'+a.id+'/'+row.id+'/original.pdf',{method:'POST',headers:{'content-type':'application/pdf','x-upsert':'false'},body:blob});
+      if(!up.ok&&up.status!==409)throw Error('upload');
+      if(!(await verifyStored(a,row)))throw Error('integrity');
+    }
+    say('「'+title+'」을(를) 내 시안 보관함에 저장했습니다 · 원본 SHA-256 재검증 완료. 보관함에서 다시 선택해 견적을 요청할 수도 있습니다.');
+  }catch(e){say(e&&e.message==='quota'?'보관함 한도(회원 1인 30건·150MB)에 도달해 저장하지 못했습니다. 「인쇄 주문」으로 바로 견적을 요청할 수 있습니다.':'내 시안 저장을 완료하지 못했습니다. 로그인 상태와 연결을 확인한 뒤 다시 시도하세요. (같은 원본은 중복 저장되지 않습니다)',true)}
+  finally{btn.disabled=false}
+}
+$('#saveDesign').onclick=saveDesign;
+$('#saveRow').hidden=!memberCheck();
+window.addEventListener('storage',e=>{if(e.key===SB.session||e.key===null)$('#saveRow').hidden=!memberCheck()});
 $('#exp').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(V(),null,2)],{type:'application/json'}));
   a.href=url;a.download='브랜드리플릿_설정.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('#imp').onclick=()=>$('#jf').click();

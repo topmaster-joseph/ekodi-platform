@@ -551,6 +551,7 @@ const printIntakeSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261201124000_print_order_intake.sql'||
   file==='supabase/migrations/20261201183500_print_manager_activation.sql'||
   file==='supabase/migrations/20261207011000_print_design_library.sql'||
+  file==='supabase/migrations/20261207193000_print_design_library_members.sql'||
   file==='.github/workflows/deploy-print-intake-schema.yml'||
   file.startsWith('scripts/sql/print-intake-')||
   file.startsWith('scripts/sql/print-manager-')

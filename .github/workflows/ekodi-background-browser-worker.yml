@@ -293,6 +293,10 @@ jobs:
           trap 'echo "::error title=browser evidence::check failed at line $LINENO: $BASH_COMMAND"' ERR
           jq -e '.ok == true and .mode == "ekodi-owned-background-browser" and .canonicalOrigin == "https://ekodi.kr" and .headless == true and .ephemeralContext == true and .activeUserProfileReused == false and .hostInputInjection == false' "$result" >/dev/null
           jq -e '.allowMutation == false' "$result" >/dev/null
+          # P0-VERIFY-HONESTY-001: a 200 page that visibly says its data failed to load is not a pass.
+          jq -r '.visibleFailures[]? | "::error title=visible page failure::\(.url) markers=\(.markers|join(","))"' "$result" || true
+          jq -r '.blockedMutations[]? | "::notice title=read-only probe blocked request::\(.method) \(.url)"' "$result" || true
+          jq -e '(.visibleFailures // []) | length == 0' "$result" >/dev/null
           jq -e '[.results[] | select(.type == "snapshot" and .horizontalOverflow == true)] | length == 0' "$result" >/dev/null
           jq -e '[.results[] | select(.type == "snapshot" and (.url | test("/admin(?:/|$)"; "i")) and ((.userAiEntryCount // 0) > 0))] | length == 0' "$result" >/dev/null
           # Bottom AI command box is retired platform-wide (2026-10-21). PR smoke observes the

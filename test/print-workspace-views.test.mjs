@@ -10,10 +10,11 @@ const css=readFileSync(new URL('print-studio/studio.css',root),'utf8');
 const build=readFileSync(new URL('scripts/build.mjs',root),'utf8');
 const studio=readFileSync(new URL('print-studio/studio.js',root),'utf8');
 
-test('common print menu: 홈 | 디자인 제작 | 내 시안 | 인쇄 주문 | 진행 현황 with exact-return login',()=>{
+test('common print menu: 홈(디자인 제작) | 내 시안 | 인쇄 주문 | 진행 현황 with exact-return login',()=>{
   const nav=shell.match(/<nav class="print-tabs"[\s\S]*?<\/nav>/)[0];
   const labels=[...nav.matchAll(/data-print-tab="[^"]+">([^<]+)</g)].map(m=>m[1]);
-  assert.deepEqual(labels,['홈','디자인 제작','내 시안','인쇄 주문','진행 현황']);
+  assert.deepEqual(labels,['홈','내 시안','인쇄 주문','진행 현황']);
+  assert.match(nav,/href="\/print\/status\/" data-print-tab="status"/);
   assert.match(nav,/id="headerPrintLogin"/);
   assert.ok(!nav.includes('/ekodibiz/cards/'),'no separate card service in the menu');
   assert.match(shell,/class="workspace-links"[\s\S]*href="\/print\/designs\/"[\s\S]*href="\/print\/orders\/"/);
@@ -51,12 +52,12 @@ function run(path,view){
   return {tabs,nodes};
 }
 test('studio marks the active tab and does not start the proof editor on workspace pages',()=>{
-  for(const view of ['designs','orders']){
+  for(const view of ['designs','orders','status']){
     const {tabs,nodes}=run('/print/'+view+'/',view);
     assert.deepEqual(tabs.filter(t=>t.attributes['aria-current']).map(t=>t.dataset.printTab),[view]);
     assert.equal(nodes.previewSvg,undefined,view+' editor not initialised');
   }
-  assert.match(studio,/=== '\/print' \? 'home' : 'studio'/);
+  assert.match(studio,/const tab = view \|\| 'home'/);
 });
 
 test('workspace intro login button hides after sign-in so it cannot loop back to login',()=>{

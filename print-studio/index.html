@@ -11,13 +11,15 @@
 <script defer src="/print/orders.js"></script>
 <script defer src="/print/design-library.js"></script>
 <script defer src="/print/admin-order-tabs.js"></script>
+<script defer src="/print/hub.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="logo" href="/print/">EKODI <span>PRINT</span></a><nav class="print-tabs" aria-label="에코디인쇄 메뉴"><a href="/print/" data-print-tab="home">홈</a><a href="/print/#products" data-print-tab="studio">디자인 제작</a><a href="/print/designs/" data-print-tab="designs">내 시안</a><a href="/print/orders/" data-print-tab="orders">인쇄 주문</a><a href="/print/orders/#dashboardTitle" data-print-tab="status">진행 현황</a><a id="headerPrintLogin" class="tab-login" href="/auth/?site=print&amp;return_to=https%3A%2F%2Fekodi.kr%2Fprint%2F">통합 로그인</a></nav></header>
+<header class="topbar"><a class="logo" href="/print/">EKODI <span>PRINT</span></a><nav class="print-tabs" aria-label="에코디인쇄 메뉴"><a href="/print/" data-print-tab="home">홈</a><a href="/print/designs/" data-print-tab="designs">내 시안</a><a href="/print/orders/" data-print-tab="orders">인쇄 주문</a><a href="/print/status/" data-print-tab="status">진행 현황</a><a id="headerPrintLogin" class="tab-login" href="/auth/?site=print&amp;return_to=https%3A%2F%2Fekodi.kr%2Fprint%2F">통합 로그인</a></nav></header>
 <main class="container">
+<section class="print-hub" id="printHub" hidden aria-label="에코디인쇄 작업"><div id="hubBody"></div><p class="status" id="hubStatus" role="status" aria-live="polite"></p></section>
 <section class="admin-print-order" id="adminPrintOrder" hidden aria-labelledby="adminPrintTitle"><div class="admin-print-head"><h2 id="adminPrintTitle">인쇄주문</h2><span class="admin-print-badge">최고관리자</span><a class="button admin-print-create" id="adminPrintCreate" href="/print/banners/">＋ 신규 시안 제작</a></div><div class="admin-print-tabs" role="tablist" aria-label="인쇄주문 품목"><button type="button" role="tab" data-admin-print-tab="cards" aria-selected="false" tabindex="-1">명함</button><button type="button" role="tab" data-admin-print-tab="banners" aria-selected="false" tabindex="-1">현수막</button><button type="button" role="tab" data-admin-print-tab="flyers" aria-selected="false" tabindex="-1">전단지·초대장</button><button type="button" role="tab" data-admin-print-tab="posters" aria-selected="false" tabindex="-1">포스터</button><button type="button" role="tab" data-admin-print-tab="stickers" aria-selected="false" tabindex="-1">스티커</button><button type="button" role="tab" data-admin-print-tab="booklets" aria-selected="false" tabindex="-1">리플릿·책자</button><button type="button" role="tab" data-admin-print-tab="others" aria-selected="false" tabindex="-1">기타 인쇄물</button><button type="button" role="tab" data-admin-print-tab="status" aria-selected="false" tabindex="-1">주문 및 견적 현황</button></div><ol class="admin-print-flow" aria-label="주문 진행 단계"><li>시안 등록</li><li>파일 검수</li><li>견적 요청</li><li>견적 수신</li><li>견적 승인</li><li>결제 확인</li><li>업체 발주</li><li>제작</li><li>배송</li><li>수령 완료</li></ol><p class="admin-print-others disclaimer" id="adminPrintOthers" hidden>기타 인쇄물(봉투·상장·배지·전시물 등)은 전용 품목코드가 서버에 승인되기 전까지 가장 가까운 품목(포스터·스티커·리플릿)으로 등록하고, 제작 규격란에 실제 품목과 사양을 적어 주세요. 아래 목록은 전체 시안입니다.</p><div id="adminPrintDesignPane" data-admin-pane="design"></div><div id="adminPrintStatusPane" data-admin-pane="status"></div><div id="adminPrintShared"></div></section>
 <section class="hero"><div><p class="eyebrow">PRINT & DESIGN WORKSPACE</p><h1>필요한 홍보물, 시안부터 바로 시작하세요.</h1><p>품목을 선택하고 문구·색상·규격을 바꿔 시안을 만듭니다. 파일 확인 후 인쇄 견적을 요청할 수 있습니다.</p></div><div class="hero-badge"><b>한 곳에서</b><span>명함 · 현수막 · 전단지 · 포스터 · 스티커 · 책자</span></div></section>
-<section aria-labelledby="category-title"><div class="heading"><h2 id="category-title">무엇을 만들까요?</h2><p>상품별 화면은 독립적으로, 작업 방식은 동일하게 제공합니다.</p></div>
+<section aria-labelledby="category-title"><div class="heading"><h2 id="category-title">무엇을 만들까요?</h2></div>
 <nav class="products" id="products" aria-label="인쇄 상품 선택">
 <a href="/print/cards/" data-product="cards"><span class="symbol" aria-hidden="true">▭</span><strong>명함</strong><small>양면·QR·PDF</small></a>
 <a href="/print/banners/" data-product="banners"><span class="symbol" aria-hidden="true">▰</span><strong>현수막</strong><small>가로형·세로형</small></a>
@@ -102,9 +104,9 @@
   </form>
 </section>
 <section class="order-dashboard" id="printDesignLibrary" hidden aria-labelledby="printDesignLibraryTitle">
-<div class="heading"><h2 id="printDesignLibraryTitle">최고관리자 시안함 · 주문 전 등록</h2><p>인쇄 주문과 관계없이 원본을 비공개로 보관하고, 필요할 때 다시 선택해 견적을 요청하세요.</p></div>
+<div class="heading"><h2 id="printDesignLibraryTitle">내 시안 보관함 · 주문 전 등록</h2><p>로그인한 본인만 볼 수 있는 비공개 보관함입니다. 인쇄 주문과 관계없이 원본을 보관하고, 필요할 때 다시 선택해 견적을 요청하세요.</p></div>
 <form class="panel orderform" id="printDesignRegister">
-<label>준비된 행사 시안<select id="printDesignPreset"><option value="">직접 등록</option><option value="christmas-banner">2026 성탄행사 현수막</option><option value="christmas-invitations">2026 말씀 초대장 500종</option></select></label>
+<label id="printDesignPresetField" hidden>준비된 행사 시안 (최고관리자)<select id="printDesignPreset"><option value="">직접 등록</option><option value="christmas-banner">2026 성탄행사 현수막</option><option value="christmas-invitations">2026 말씀 초대장 500종</option><option value="cgma-assembly-banner">2026 청계면상인회 정기총회 현수막</option><option value="cmpmyi-joint-flyer">비비큐·피자마루 공동 전단지 (A4 4분할)</option><option value="cmpmyi-joint-flyer-pdf">비비큐·피자마루 공동 전단지 (인쇄용 PDF)</option></select><button type="button" id="printDesignBatch">준비된 원본 모두 등록</button></label>
 <p id="printDesignPresetStatus" class="disclaimer" aria-live="polite"></p>
 
 <div class="two"><label>인쇄 종류<select id="printDesignKind" required><option value="cards">명함</option><option value="banners">현수막</option><option value="flyers" selected>전단지</option><option value="posters">포스터</option><option value="stickers">스티커</option><option value="booklets">리플릿·책자</option></select></label><label>시안명<input id="printDesignName" maxlength="80" required placeholder="예: BBQ × 피자마루 공동 홍보전단지"></label></div>

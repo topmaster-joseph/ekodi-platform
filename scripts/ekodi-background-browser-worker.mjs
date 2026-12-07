@@ -47,12 +47,35 @@ export function isAllowedAuthenticatedPost(rawUrl){
   const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
   return Boolean(m&&AUTH_READ_RPCS.includes(m[1]));
 }
+// P0-VERIFY-HONESTY-001 (2026-12-07): logged-out checks blocked every Supabase RPC POST, so public
+// pages that read through a read-only RPC rendered "불러오지 못했습니다" while the run still reported
+// ok:true. Only anon-executable, write-free read RPCs (verified with pg_proc: no INSERT/UPDATE/DELETE)
+// may pass; every other non-GET request stays blocked.
+export const PUBLIC_READ_RPCS=Object.freeze(['cgma_assembly_2026_read','cgma_programs_public']);
+export function isAllowedPublicReadPost(rawUrl){
+  let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;
+  const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
+  return Boolean(m&&PUBLIC_READ_RPCS.includes(m[1]));
+}
+// Marker ids (never page text) for a page that visibly failed to load its data.
+export const VISIBLE_FAILURE_MARKERS=Object.freeze([
+  ['load_failed',/불러오지 못했습니다|연결을 확인할 수 없습니다/],
+  ['raw_undefined',/(^|[\s:>])undefined($|[\s<])/],
+  ['raw_object',/\[object Object\]/],
+  ['schema_missing',/PGRST20[0-9]|42P01/],
+  ['plain_gateway_error',/owner admin unavailable|Internal Server Error|Bad Gateway/i],
+]);
+export function visibleFailureMarkers(text){
+  const body=String(text||'');
+  return VISIBLE_FAILURE_MARKERS.filter(([,re])=>re.test(body)).map(([id])=>id);
+}
 function authHandoffHash(){
   const v=String(process.env.EKODI_BROWSER_AUTH_HANDOFF_HASH||'').trim();
   if(!/^[a-f0-9]{20,128}$/i.test(v)) fail('BROWSER_AUTH_HANDOFF_MISSING','Authenticated task requires a one-time handoff from the job environment');
   return v;
 }
-const ACTIONS = new Set(['goto','click','fill','press','waitFor','assertText','assertHidden','assertDisabled','snapshot','screenshot','layoutAudit']);
+const ACTIONS = new Set(['goto','click','fill','press','waitFor','assertText','assertHidden','assertDisabled','assertTable','snapshot','screenshot','layoutAudit']);
 // SITE-AI-SELF-INSPECTION-001 (2026-12-06): structure-only admin layout audit. Returns marker ids,
 // counts, offsets and short UI control labels; never page text, field values or personal data.
 export const LAYOUT_AUDIT_MARKERS=Object.freeze([
@@ -221,6 +244,56 @@ function selector(value){
 }
 function textValue(value,max=1000){ return String(value??'').slice(0,max); }
 
+// assertTable (2026-12-07): checks a member list's shape — row count, sort order, a column's format — INSIDE the
+// page and returns only counts and pass/fail. Cell values (names, phone numbers, amounts) never leave the browser
+// context: not into the worker, the receipt, the log or a failure message. That is what lets the authenticated
+// lane prove member-list behaviour without ever recording personal information.
+const TABLE_PARSERS = new Set(['date','number','text']);
+export function tableAssertion(item={}){
+  const column=Number(item.column);
+  if(!Number.isInteger(column)||column<0||column>30) fail('BROWSER_TABLE_COLUMN_INVALID','assertTable column must be 0..30');
+  const order=item.order==null?'':clean(item.order,8);
+  if(order&&order!=='asc'&&order!=='desc') fail('BROWSER_TABLE_ORDER_INVALID','assertTable order must be asc or desc');
+  const parse=clean(item.parse,10)||'text';
+  if(!TABLE_PARSERS.has(parse)) fail('BROWSER_TABLE_PARSE_INVALID','assertTable parse must be date, number or text');
+  const cellPattern=item.cellPattern==null?'':String(item.cellPattern);
+  if(cellPattern.length>120) fail('BROWSER_TABLE_PATTERN_INVALID','assertTable cellPattern is too long');
+  if(cellPattern){ try{ new RegExp(cellPattern,'u'); }catch{ fail('BROWSER_TABLE_PATTERN_INVALID','assertTable cellPattern is not a valid pattern'); } }
+  const minRows=item.minRows==null?1:Number(item.minRows), maxRows=item.maxRows==null?10000:Number(item.maxRows);
+  if(!Number.isInteger(minRows)||!Number.isInteger(maxRows)||minRows<0||maxRows<minRows||maxRows>10000) fail('BROWSER_TABLE_ROWS_INVALID','assertTable minRows/maxRows invalid');
+  return {type:'assertTable',selector:selector(item.selector),column,order,parse,cellPattern,minRows,maxRows};
+}
+// Runs in the page. Returns numbers only.
+export function tableAssertionInPage(rows,spec){
+  const key=(text)=>{
+    if(spec.parse==='date'){const m=String(text).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return null;const y=Number(m[1].length===2?'20'+m[1]:m[1]);return y*10000+Number(m[2])*100+Number(m[3]);}
+    if(spec.parse==='number'){const d=String(text).replace(/[^\d.-]/g,'');return d===''?null:Number(d);}
+    return String(text).trim();
+  };
+  const cells=rows.map(r=>{const c=(r.cells||r.children||[])[spec.column];return c?String(c.innerText??c.textContent??'').trim():null;});
+  const missingCells=cells.filter(c=>c==null).length;
+  const pattern=spec.cellPattern?new RegExp(spec.cellPattern,'u'):null;
+  const patternMismatches=pattern?cells.filter(c=>c!=null&&!pattern.test(c)).length:0;
+  let orderViolations=0,firstViolationRow=-1,unparsed=0;
+  if(spec.order){
+    const keys=cells.map(c=>c==null?null:key(c));unparsed=keys.filter(k=>k==null).length;
+    const collator=new Intl.Collator('ko-KR',{numeric:true});
+    for(let i=1;i<keys.length;i++){const a=keys[i-1],b=keys[i];if(a==null||b==null)continue;
+      const cmp=typeof a==='number'&&typeof b==='number'?a-b:collator.compare(String(a),String(b));
+      if(spec.order==='desc'?cmp<0:cmp>0){orderViolations++;if(firstViolationRow<0)firstViolationRow=i;}}
+  }
+  return {rows:rows.length,missingCells,patternMismatches,orderViolations,firstViolationRow,unparsed};
+}
+export function tableAssertionVerdict(spec,stats){
+  const problems=[];
+  if(stats.rows<spec.minRows||stats.rows>spec.maxRows) problems.push(`row count ${stats.rows} outside ${spec.minRows}..${spec.maxRows}`);
+  if(stats.missingCells) problems.push(`${stats.missingCells} rows lack column ${spec.column}`);
+  if(stats.patternMismatches) problems.push(`${stats.patternMismatches} cells do not match the expected format`);
+  if(stats.unparsed) problems.push(`${stats.unparsed} cells could not be read as ${spec.parse}`);
+  if(stats.orderViolations) problems.push(`${stats.orderViolations} rows out of ${spec.order} order (first at row ${stats.firstViolationRow})`);
+  return problems;
+}
+
 export function normalizeTask(raw={}){
   const deviceProfile=clean(raw.deviceProfile,40)||'desktop';
   if(!PROFILE[deviceProfile]) fail('BROWSER_DEVICE_PROFILE_INVALID','Unsupported device profile');
@@ -230,6 +303,7 @@ export function normalizeTask(raw={}){
     const type=clean(item?.type,40);
     if(!ACTIONS.has(type)) fail('BROWSER_ACTION_INVALID',`Unsupported browser action at ${index}`);
     if(type==='goto') return {type,path:safePath(item.path||item.url||'/')};
+    if(type==='assertTable') return tableAssertion(item);
     if(type==='click') return {type,selector:selector(item.selector)};
     if(type==='fill') return {type,selector:selector(item.selector),value:textValue(item.value)};
     if(type==='press'){
@@ -297,6 +371,7 @@ export async function runTask(rawTask, options={}){
   // Install prior to each document request: getEntriesByType() cannot retrieve LCP.
   await page.addInitScript(installSyntheticPaintObservers);
   const consoleErrors=[],pageErrors=[],requestFailures=[],httpErrorResponses=[],blockedMutations=[],blockedExternalNavigations=[];
+  const visibleFailures=[];
   const supabaseCalls=[],documentLoads=[];
   let quotaCircuit=null;
   page.on('console',msg=>{ if(msg.type()==='error') consoleErrors.push(clean(msg.text(),500)); });
@@ -344,7 +419,7 @@ export async function runTask(rawTask, options={}){
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
       // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
-      if(!(task.authenticated && method==='POST' && isAllowedAuthenticatedPost(req.url()))){
+      if(!(method==='POST' && ((task.authenticated && isAllowedAuthenticatedPost(req.url())) || isAllowedPublicReadPost(req.url())))){
         blockedMutations.push({method,url:clean(req.url(),500)});
         return route.abort('blockedbyclient');
       }
@@ -492,6 +567,14 @@ export async function runTask(rawTask, options={}){
         await page.locator(action.selector).first().waitFor({state:'visible',timeout:Math.min(action.timeoutMs,remaining())});
         results.push({type:'waitFor',selector:action.selector,visible:true}); continue;
       }
+      if(action.type==='assertTable'){
+        await page.locator(action.selector).first().waitFor({state:'attached',timeout:Math.min(10000,remaining())}).catch(()=>{});
+        const stats=await page.$$eval(action.selector,new Function('rows','spec','return ('+tableAssertionInPage.toString()+')(rows,spec)'),action);
+        const counts={rows:Number(stats.rows)||0,missingCells:Number(stats.missingCells)||0,patternMismatches:Number(stats.patternMismatches)||0,orderViolations:Number(stats.orderViolations)||0,firstViolationRow:Number(stats.firstViolationRow),unparsed:Number(stats.unparsed)||0};
+        const problems=tableAssertionVerdict(action,counts);
+        if(problems.length) fail('BROWSER_ASSERT_TABLE_FAILED',`Table ${action.selector} column ${action.column}: ${problems.join('; ')}`);
+        results.push({type:'assertTable',selector:action.selector,column:action.column,order:action.order||null,parse:action.parse,rows:counts.rows,passed:true});continue;
+      }
       if(action.type==='assertHidden'||action.type==='assertDisabled'){
         // No hidden-or-disabled assertion may silently pass for a missing
         // control. These checks read DOM state only and cannot click, mutate,
@@ -530,6 +613,8 @@ export async function runTask(rawTask, options={}){
             await page.waitForTimeout(250);
           }
         }
+        snap.visibleFailureMarkers=visibleFailureMarkers(snap.bodyText);
+        if(snap.visibleFailureMarkers.length) visibleFailures.push({url:snap.url,markers:snap.visibleFailureMarkers});
         if(task.authenticated) snap.bodyText='[authenticated-redacted]';
         results.push({type:'snapshot',...snap,horizontalOverflow:snap.scrollWidth>snap.clientWidth+1}); continue;
       }
@@ -607,6 +692,7 @@ export async function runTask(rawTask, options={}){
       allowMutation:task.allowMutation,
       authenticated:task.authenticated,
       blockedMutations,
+      visibleFailures,
       blockedExternalNavigationCount:blockedExternalNavigations.length,
       recoveredNavigations,
       performance:summarizeNativeNavigationPerformance(navigationTimings),
