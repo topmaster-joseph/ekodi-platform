@@ -3,7 +3,7 @@ name: EKODI Autonomous Discovery Cycle
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 */2 * * *'
   pull_request:
     paths:
       - 'ekodi-autonomous-discovery-engine.js'

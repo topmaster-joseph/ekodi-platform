@@ -9,7 +9,7 @@ pattern = "marketing-publish-api.ekodi.kr"
 custom_domain = true
 
 [triggers]
-crons = ["* * * * *"]
+crons = ["*/5 * * * *"]
 
 [vars]
 ENVIRONMENT = "production"
