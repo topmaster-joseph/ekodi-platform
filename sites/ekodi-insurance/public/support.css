@@ -74,3 +74,11 @@
   #supportPanels{scroll-margin-top:110px}
 }
 @media(max-width:720px){.task-tabs{flex-wrap:wrap;overflow:visible;margin-left:0;margin-right:0;padding:0}.task-tabs .sub-tab{white-space:normal;text-align:left}}
+/* Advisor header: show the support menu as a scrollable tab row instead of a lone CTA on mobile. */
+.advisor-topbar nav.ins-nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.advisor-topbar nav.ins-nav::-webkit-scrollbar{display:none}
+.advisor-topbar nav.ins-nav a{display:inline-flex!important;align-items:center;white-space:nowrap;padding:8px 12px;border-radius:999px;font-size:13px}
+.advisor-topbar nav.ins-nav a.cta-mini{background:#182231;color:#fff}
+@media(min-width:721px){.advisor-topbar nav.ins-nav{order:2;flex:0 1 auto;margin-left:auto;max-width:56vw}.advisor-topbar .ins-header-actions{order:3;margin-left:12px}}
+.topbar .brand-mark,.advisor-brand>span{flex:0 0 auto}
+@media(min-width:721px){.advisor-topbar{flex-wrap:nowrap}.advisor-topbar nav.ins-nav{flex:1 1 0;min-width:0;max-width:none;margin-left:24px}.advisor-topbar .ins-header-actions{flex:0 0 auto}}
