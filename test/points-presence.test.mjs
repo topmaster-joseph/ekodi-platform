@@ -92,3 +92,11 @@ test('legacy operating spaces boot presence for their own points site',async()=>
   for(const f of ['site-worker.js','scripts/build.mjs'])
     assert.match(readFileSync(new URL('../'+f,import.meta.url),'utf8'),/points-presence-boot\.js/);
 });
+
+test('legacy operating space responses always carry the presence boot (router)',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const src=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
+  const fn=src.slice(src.indexOf('async function ensureLegacyOperatingSpaceMarker'),src.indexOf('const LEGACY_ADMIN_HOSTS'));
+  assert.match(fn,/<script type="module" src="\/points-presence-boot\.js" data-ekodi-points-boot="router-v1"><\/script>/);
+  assert.match(fn,/new HTMLRewriter\(\)\.on\('head'/);
+});

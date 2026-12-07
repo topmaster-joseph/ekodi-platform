@@ -470,7 +470,13 @@ async function ensureLegacyOperatingSpaceMarker(response,includeBody=true){
   const headers=new Headers(response.headers);
   headers.set('x-ekodi-operating-space-label','v1');
   void includeBody;
-  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+  const marked=new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+  // Activity-time points (#6739): tenant readability returns early for pages
+  // that are already readable, so start presence here for every legacy space
+  // page. Module scripts are evaluated once even if also injected elsewhere.
+  if(typeof HTMLRewriter!=='function')return marked;
+  marked.headers.set('x-ekodi-points-boot','v1');
+  return new HTMLRewriter().on('head',{element(el){el.append('<script type="module" src="/points-presence-boot.js" data-ekodi-points-boot="router-v1"></script>',{html:true});}}).transform(marked);
 }
 
 const LEGACY_ADMIN_HOSTS=new Set(['admin.ekodi.kr','admin.biz.ekodi.kr','admin.church.ekodi.kr','admin.lab.ekodi.kr','admin.trade.ekodi.kr']);
