@@ -22,6 +22,7 @@
   let active = SOURCE;
   let applying = false;
   let observer = null;
+  let installing = false;
   const page = () => (location.pathname.replace(/^\/insurance/, '').replace(/\/$/, '') || '/');
 
   const ALIASES = { ko: 'ko-KR', 'ko-kr': 'ko-KR', en: 'en', 'en-us': 'en', 'en-gb': 'en' };
@@ -130,10 +131,18 @@
     persist(next); apply(next); return active;
   }
 
-  function header() { return document.querySelector('.advisor-topbar,.topbar,body > header'); }
+  // Prefer the insurance page's own header. The shared shell may prepend a temporary fallback
+  // <header> that it later removes; installing into it made the toggle disappear in production.
+  function header() {
+    for (const selector of ['.advisor-topbar', '.topbar', 'body > header:not([class*="ekodi-user-ui"]):not([data-ekodi-user-header-fallback])']) {
+      const node = document.querySelector(selector);
+      if (node) return node;
+    }
+    return null;
+  }
   function syncToggle() {
     const box = document.querySelector('.ins-lang-toggle');
-    if (!box) return;
+    if (!box || !box.isConnected || !header()?.contains(box)) { if (!installing) { installing = true; try { box?.remove(); installToggle(); } finally { installing = false; } } return; }
     const choices = selectable();
     box.hidden = choices.length < 2;
     for (const button of box.querySelectorAll('button')) {
@@ -143,7 +152,8 @@
   }
   function installToggle() {
     const host = header();
-    if (!host || host.querySelector('.ins-lang-toggle')) return syncToggle();
+    if (!host) return;
+    if (host.querySelector('.ins-lang-toggle')) return syncToggle();
     const box = document.createElement('div');
     box.className = 'ins-lang-toggle';
     box.setAttribute('role', 'group');
@@ -163,6 +173,7 @@
   function observe() {
     if (observer || !document.body) return;
     observer = new MutationObserver((records) => {
+      if (!document.querySelector('.ins-lang-toggle')?.isConnected) syncToggle();
       if (applying || active === SOURCE) return;
       for (const record of records) {
         if (record.type === 'characterData') { if (!textOriginals.has(record.target)) translateTree(record.target); continue; }
@@ -187,6 +198,9 @@
     observe();
     window.addEventListener('ekodi:locale-change', (event) => apply(normalize(event.detail?.locale) || SOURCE));
     window.addEventListener('ekodi:user-header-ready', syncToggle);
+    // The shared shell resolves published locales asynchronously and records them on <html>;
+    // re-sync whenever that readiness changes instead of relying on a fixed polling window.
+    try { new MutationObserver(() => { syncToggle(); const s = shell(); if (s?.getLocale && normalize(s.getLocale()) !== active) apply(normalize(s.getLocale()) || SOURCE); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ekodi-ready-locales'] }); } catch {}
     let checks = 0; const timer = setInterval(() => { syncToggle(); if (shell() && normalize(shell().getLocale?.()) !== active) apply(normalize(shell().getLocale())); if (++checks > 20) clearInterval(timer); }, 500);
   }
   window.EKODIInsuranceI18n = Object.freeze({

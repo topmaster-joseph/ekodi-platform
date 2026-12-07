@@ -104,6 +104,8 @@ test('support pages only link to official LOTTE roots and never collect credenti
 
 test('i18n engine follows the shared platform language preference', () => {
   const engine = read('i18n.js');
+  assert.match(engine, /'\.advisor-topbar', '\.topbar'/, 'toggle installs into the page header first');
+  assert.match(engine, /data-ekodi-ready-locales/, 'toggle re-syncs on shell readiness');
   for (const marker of ["'ekodi_user_locale'", "'ekodi_locale'", 'EKODIUserLanguage', 'ekodi:locale-change', '한국어', 'English', 'data-ekodi-auto-i18n-ignore']) assert.ok(engine.includes(marker), marker);
   assert.deepEqual([...publishedLocalesForService('insurance')], ['ko-KR', 'en']);
   const reg = loadWindow('i18n-catalog.js').EKODI_INSURANCE_I18N;
