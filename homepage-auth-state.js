@@ -39,5 +39,13 @@
   }
   eraseHandoffFragment();
   render();
+  // AUTH-HEADER-CONSISTENCY-001 (2026-12-08): the session can arrive or be refreshed after this page has
+  // loaded (same-tab writes fire no 'storage' event). The shared header then showed 전체관리·로그아웃 while
+  // this button still said 로그인. Re-check whenever the shared header repaints or the page becomes visible.
   window.addEventListener('storage', render);
+  window.addEventListener('ekodi:auth-state', render);
+  window.addEventListener('focus', render);
+  window.addEventListener('pageshow', render);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') render(); });
+  window.EKODIHomepageAuthState = Object.freeze({ refresh: render });
 })();
