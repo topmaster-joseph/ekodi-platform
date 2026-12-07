@@ -185,8 +185,10 @@
   });
   $('headerPrintLogin').href=loginUrl();
   function refreshHeader(auth){
-    $('headerPrintLogin').href=auth?'#dashboardTitle':loginUrl();
-    $('headerPrintLogin').textContent=auth?'내 인쇄 요청':'통합 로그인';
+    // 로그인 후에는 상단 탭(진행 현황)과 겹치므로 버튼을 숨긴다.
+    $('headerPrintLogin').href=loginUrl();
+    $('headerPrintLogin').textContent='로그인';
+    $('headerPrintLogin').hidden=!!auth;
     // Workspace intro login (/print/designs/, /print/orders/) disappears once signed in.
     const viewLogin=document.getElementById('printViewLogin');
     if(viewLogin)viewLogin.hidden=!!auth;
