@@ -33,6 +33,7 @@ const KINDS=[['cards','명함'],['banners','현수막'],['flyers','전단지·�
 const KIND=Object.fromEntries(KINDS);
 const FORMAT={cards:'명함 90×50 mm',banners:'3000×900 mm',flyers:'A4 210×297 mm',posters:'A3 297×420 mm',stickers:'업체 협의',booklets:'A5 148×210 mm'};
 const QTY={cards:[100,200,500],banners:[1,2,3],flyers:[500,1000,2000],posters:[10,50,100],stickers:[100,500,1000],booklets:[100,300,500]};
+const UNIT={cards:'매',banners:'개',flyers:'장',posters:'장',stickers:'장',booklets:'부'};
 const TYPES={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const STEPS=['접수','견적','승인','제작','배송','완료'];
 const uuid=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'');
@@ -142,7 +143,10 @@ function orderFields(row,compact=false){
     // 금액이 바뀔 때만 '견적 확인' 체크를 해제한다 (주문 버튼의 재계산으로는 해제하지 않음)
     if(est.dataset.amount!==String(v)){est.dataset.amount=String(v);est.dispatchEvent(new Event('estimate'));}return v;};
   qty.addEventListener('input',refresh);
-  const chips=el('span',{class:'hub-chips'},qs.map(q=>el('button',{type:'button',class:'chip',text:q.toLocaleString('ko-KR'),onclick:()=>{qty.value=q;refresh();}})));
+  const unit=UNIT[row.product_key]||'개';
+  const step=d=>{const n=Math.min(100000,Math.max(1,(Number(qty.value)||0)+d*(qs[0]>=100?qs[0]:1)));qty.value=n;refresh();};
+  const chips=el('span',{class:'hub-chips','aria-label':'빠른 수량 선택'},qs.map(q=>el('button',{type:'button',class:'chip',text:q.toLocaleString('ko-KR')+unit,'aria-label':q.toLocaleString('ko-KR')+unit+'로 설정',onclick:()=>{qty.value=q;refresh();}})));
+  const stepper=el('span',{class:'hub-stepper'},el('button',{type:'button',class:'chip',text:'−','aria-label':'수량 줄이기',onclick:()=>step(-1)}),qty,el('span',{class:'hub-unit',text:unit}),el('button',{type:'button',class:'chip',text:'+','aria-label':'수량 늘리기',onclick:()=>step(1)}));
   const sel=(label,opts)=>el('label',{},label,el('select',{},opts.map(o=>el('option',{text:o}))));
   const paper=el('label',{},'용지·재질',el('input',{maxlength:60,placeholder:row.product_key==='banners'?'현수막 천':'업체 추천'}));
   const sides=sel('면',row.product_key==='banners'?['단면','양면']:['양면','단면']);
@@ -150,11 +154,21 @@ function orderFields(row,compact=false){
   const finish=sel('후가공',row.product_key==='banners'?['열재단·아일렛','각목·끈','없음']:['없음','코팅','재단만']);
   const fields={qty,est,refresh,paper:paper.querySelector('input'),sides:sides.querySelector('select'),color:color.querySelector('select'),finish:finish.querySelector('select')};
   fields.sides.addEventListener('change',refresh);fields.color.addEventListener('change',refresh);
-  const grid=el('div',{class:'hub-grid'},el('label',{},'수량',el('span',{class:'hub-qtyrow'},qty,chips)),paper,sides,color,finish);
+  const qtyLabel=el('label',{},'수량',el('span',{class:'hub-qtyrow'},stepper,chips));
+  const grid=el('div',{class:'hub-grid'},qtyLabel,paper,sides,color,finish);
   if(!compact){
     fields.due=dueInput();fields.recv=el('select',{},[['discuss','협의'],['pickup','직접 수령'],['courier','택배']].map(([v,t])=>el('option',{value:v,text:t})));
     fields.note=el('textarea',{rows:2,maxlength:400,placeholder:'추가 요청 (선택)'});
-    grid.append(el('label',{},'희망 납기',fields.due,dueHint()),el('label',{},'수령',fields.recv),el('label',{class:'wide'},'요청사항',fields.note));
+    /* 내 시안 상세: 입력을 탭 3개로 나눠 한 화면에 보이게 한다 */
+    const panes=[['수량·사양',[qtyLabel,paper,sides,color,finish]],['납기·수령',[el('label',{},'희망 납기',fields.due,dueHint()),el('label',{},'수령',fields.recv)]],['요청사항',[el('label',{class:'wide'},'요청사항',fields.note)]]];
+    const tabs=el('div',{class:'hub-subtabs',role:'tablist'}),wrap=el('div',{class:'hub-tabbed'},tabs);
+    panes.forEach(([t,kids],i)=>{
+      const pane=el('div',{class:'hub-grid hub-pane',role:'tabpanel',hidden:i!==0},kids);
+      const b=el('button',{type:'button',role:'tab',class:'hub-subtab','aria-selected':String(i===0),text:t});
+      b.addEventListener('click',()=>{for(const x of tabs.children)x.setAttribute('aria-selected',String(x===b));for(const p of wrap.querySelectorAll('.hub-pane'))p.hidden=p!==pane;});
+      tabs.append(b);wrap.append(pane);
+    });
+    refresh();return {grid:wrap,fields};
   }
   grid.append(est);refresh();
   return {grid,fields};
@@ -202,7 +216,7 @@ async function showDesign(row,box){
   const seq=++previewSeq;
   const pv=el('div',{class:'hub-preview',text:'미리보기 불러오는 중…'});
   const {grid,fields}=orderFields(row);
-  const confirm=el('label',{class:'hub-confirm',hidden:true},el('input',{type:'checkbox'}),' 자동 견적 금액을 확인했습니다');
+  const confirm=el('label',{class:'hub-confirm',hidden:true},el('input',{type:'checkbox'}),' 견적 금액 확인');
   const ok=confirm.querySelector('input');
   const go=el('button',{type:'button',class:'button primary hub-go',text:'인쇄 주문하기'});
   const gate=()=>{const priced=fields.est.dataset.priced==='true';confirm.hidden=!priced;if(!priced)ok.checked=false;go.disabled=priced&&!ok.checked;go.textContent=priced?'견적 확인 후 주문하기':'인쇄 주문하기';};
@@ -216,7 +230,7 @@ async function showDesign(row,box){
     try{await deleteDesign(auth,row);await loadDesigns();renderDesigns();say('「'+row.title+'」 시안을 원본 파일과 함께 삭제했습니다.'+(row._versions>1?' 이전 판이 최신본으로 표시됩니다.':''));}
     catch{say('삭제를 끝내지 못했습니다. 잠시 뒤 다시 눌러 주세요. (원본이 먼저 지워졌다면 다시 눌러 목록에서도 정리됩니다)',true);remove.disabled=false;}
   });
-  box.replaceChildren(pv,el('p',{class:'hub-meta',text:row.format_label+' · '+row.file_extension.toUpperCase()+' · '+Math.ceil(row.byte_size/1024).toLocaleString('ko-KR')+'KB · '+day(row.created_at)+versions}),grid,confirm,go,remove);
+  box.replaceChildren(pv,el('p',{class:'hub-meta',text:row.format_label+' · '+row.file_extension.toUpperCase()+' · '+Math.ceil(row.byte_size/1024).toLocaleString('ko-KR')+'KB · '+day(row.created_at)+versions}),grid,remove,el('div',{class:'hub-orderbar'},fields.est,confirm,go));
   try{
     const b=await designBlob(auth,row);if(seq!==previewSeq)return;
     previewUrl=URL.createObjectURL(b);
@@ -235,13 +249,13 @@ function renderDesigns(){
   const target=want&&designs.find(r=>r.id===want);
   if(target){kind=target.product_key;history.replaceState(null,'',location.pathname);}
   if(!kind)kind=(KINDS.find(([k])=>designs.some(r=>r.product_key===k))||KINDS[1])[0];
-  const list=el('div',{class:'hub-list'}),detail=el('div',{class:'hub-detail'});
+  const list=el('div',{class:'hub-list hub-designtabs',role:'tablist','aria-label':'내 시안'}),detail=el('div',{class:'hub-detail'});
   const file=el('input',{type:'file',accept:'.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png',hidden:true});
   file.addEventListener('change',()=>file.files[0]&&upload(file.files[0]).finally(()=>{file.value='';}));
   const rows=designs.filter(r=>r.product_key===kind);
   for(const r of rows){
-    const item=el('button',{type:'button',class:'hub-item'},el('strong',{text:r.title}),el('small',{text:r.format_label+' · '+day(r.created_at)}));
-    item.addEventListener('click',()=>{for(const x of list.querySelectorAll('.hub-item'))x.setAttribute('aria-current','false');item.setAttribute('aria-current','true');showDesign(r,detail);detail.scrollIntoView({behavior:'smooth',block:'start'});});
+    const item=el('button',{type:'button',class:'hub-item',role:'tab',title:r.title},el('strong',{text:r.title}),el('small',{text:r.format_label+' · '+day(r.created_at)}));
+    item.addEventListener('click',()=>{for(const x of list.querySelectorAll('.hub-item'))x.setAttribute('aria-current','false');item.setAttribute('aria-current','true');item.scrollIntoView({block:'nearest',inline:'nearest'});showDesign(r,detail);});
     list.append(item);
   }
   if(!rows.length)list.append(el('p',{class:'hub-empty',text:'시안이 없습니다.'}));
