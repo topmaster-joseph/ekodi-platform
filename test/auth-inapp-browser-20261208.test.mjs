@@ -46,14 +46,17 @@ test('other Android in-app browsers get a Chrome intent; iOS ones get copy guida
 
 test('auto-redirect happens only once per tab and never on normal browsers', () => {
   assert.match(SRC, /const TRIED_KEY = 'ekodi-inapp-external-tried'/);
-  assert.match(SRC, /if \(!tried\) root\.location\.href = p\.auto;/);
+  // only after the page has loaded, so a WebView that does not handle the scheme still shows the login page
+  assert.match(SRC, /root\.addEventListener\('load', go, \{ once: true \}\)/);
+  assert.match(SRC, /root\.setTimeout\(\(\) => \{ try \{ root\.location\.href = p\.auto; \} catch \{\} \}, 600\)/);
+  assert.doesNotMatch(SRC, /if \(!tried\) root\.location\.href = p\.auto;/);
   // other login methods are not hidden
   assert.doesNotMatch(SRC, /googleButtonHost|federatedButtonHost|display\s*=\s*'none'/);
 });
 
 test('central login page loads the guard early and the router serves it uncached', () => {
   const html = readFileSync(new URL('../auth-site/index.html', import.meta.url), 'utf8');
-  const a = html.indexOf('/auth-bootstrap.js'), b = html.indexOf('/inapp-browser.js?v=20261208-inapp-1');
+  const a = html.indexOf('/auth-bootstrap.js'), b = html.indexOf('/inapp-browser.js?v=20261208-inapp-2');
   assert.ok(a > 0 && b > a && b < html.indexOf('</head>'));
   const router = readFileSync(new URL('../canonical-surface-router.js', import.meta.url), 'utf8');
   assert.match(router, /const AUTH_ASSETS=new Set\(\['\/auth\.js','\/auth-bootstrap\.js','\/inapp-browser\.js',/);
