@@ -9,7 +9,7 @@ test('accounting and member admin show a floating saving message during saves', 
   assert.match(acc, /saveToast\(doneText, 'ok'\)/);
   assert.match(acc, /saveToast\(`\$\{label\} 실패: \$\{error\.message\}`, 'error'\)/);
   const mem = readFileSync(new URL('../cgma-member-admin.js', import.meta.url), 'utf8');
-  assert.match(mem, /if\(\/ 중\$\/\.test\(m\)\)saveToast\(m\+'…','busy'\)/);
+  assert.match(mem, /if\(kind==='busy'\)saveToast\(m\+'…','busy'\)/); // save/delete progress only (2026-12-07: not list refresh)
   for (const src of [acc, mem]) {
     assert.match(src, /setAttribute\('aria-live','polite'\)/);
     assert.match(src, /position:fixed;left:50%;bottom:28px/);
