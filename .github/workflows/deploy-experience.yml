@@ -16,12 +16,15 @@ on:
       - 'experience/**'
       - 'experience-catalog.js'
       - 'developer-public-contract.js'
+      - 'gongbang-catalog.js'
+      - 'gongbang-surface.js'
       - 'experience-worker.js'
       - 'secure-projection.js'
       - 'wrangler.experience*.toml'
       - 'deploy/manifests/experience.worker.json'
       - 'test/experience-platform.test.mjs'
       - 'test/developer-portal.test.mjs'
+      - 'test/gongbang-platform.test.mjs'
       - 'platform-boundaries.json'
       - 'CONSTITUTION.md'
       - 'governance/constitution/**'
@@ -61,7 +64,10 @@ jobs:
           node --check developer-public-contract.js
           node --check experience/developer.js
           node --check experience/app.js
-          node --test test/experience-platform.test.mjs test/developer-portal.test.mjs
+          node --check gongbang-catalog.js
+          node --check gongbang-surface.js
+          node --check experience/gongbang/app.js
+          node --test test/experience-platform.test.mjs test/developer-portal.test.mjs test/gongbang-platform.test.mjs
           npm run validate:constitution
           npm run validate:boundaries
           npm run validate:security
@@ -131,6 +137,17 @@ jobs:
           admin_code=$(curl -sS --max-redirs 0 -D /tmp/experience-admin.headers -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 "$verify_base/admin" || true)
           dev_root_code=$(curl -sS -H 'x-ekodi-staging-host: dev.ekodi.kr' -D /tmp/developer-root.headers -o /tmp/developer-root.html -w '%{http_code}' "$verify_base/" || true)
           dev_contract_code=$(curl -sS -H 'x-ekodi-staging-host: dev.ekodi.kr' -o /tmp/developer-contract.json -w '%{http_code}' "$verify_base/api/contract" || true)
+          gb_code=$(curl -sS -H 'x-ekodi-staging-host: ekodi.kr' -D /tmp/gongbang-root.headers -o /tmp/gongbang-root.html -w '%{http_code}' "$verify_base/gongbang/" || true)
+          gb_health_code=$(curl -sS -o /tmp/gongbang-health.json -w '%{http_code}' "$verify_base/gongbang/health" || true)
+          gb_est_code=$(curl -sS -o /tmp/gongbang-est.json -w '%{http_code}' "$verify_base/gongbang/api/estimate?module=goods&quantity=40&level=standard" || true)
+          gb_req_code=$(curl -sS -X POST -o /dev/null -w '%{http_code}' "$verify_base/gongbang/api/requests" || true)
+          [[ "$gb_code" == '200' ]]
+          [[ "$gb_health_code" == '200' ]]
+          [[ "$gb_est_code" == '200' ]]
+          [[ "$gb_req_code" == '503' ]]
+          grep -Fq '에코디공방' /tmp/gongbang-root.html
+          grep -Fq '"confirmed":false' /tmp/gongbang-est.json
+          grep -Fq 'ekodi-gongbang' /tmp/gongbang-health.json
           [[ "$root_code" == '200' ]]
           [[ "$health_code" == '200' ]]
           [[ "$catalog_code" == '200' ]]
