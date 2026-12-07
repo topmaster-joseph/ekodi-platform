@@ -8,7 +8,7 @@ const ACCESS=`${SUPABASE_URL}/functions/v1/access-api`;
 const MEMBERSHIP=`${SUPABASE_URL}/functions/v1/membership-api`;
 const TENANT='cheonggye',SITE='cgma';
 const won=value=>value===''||value==null?'':Number(value).toLocaleString('ko-KR');
-const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261207-yearfilter';
+const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261207-newest';
 const POLL_MS=60_000;
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const text=value=>String(value??'').trim();
@@ -21,6 +21,8 @@ export function hideSaveToast(){if(typeof document==='undefined')return;const el
 // 2026-12-07: '동기화 중'(목록 새로고침)은 저장이 아니므로 하단 알림을 띄우지 않음 — 이전엔 띄운 뒤 끄지 않아 계속 남았음.
 export function toastKindForStatus(message){const m=String(message||'');if(/^(저장|삭제|승인|반려) 중$/.test(m))return'busy';if(/실패$/.test(m))return'error';if(/(저장|삭제|승인|반려)됨$/.test(m))return'ok';return''}
 // 가입연도 규칙(2026-12-07): 전년 12월 ~ 당해 11월 가입 = 당해 연도 회원. 예) 25.12.29 → 2026년, 26.11.30 → 2026년, 26.12.01 → 2027년.
+// 납부일자 정렬 키(YY.MM.DD·YYYY-MM-DD 등) → YYYYMMDD 숫자. 2026-12-07: 명단 기본 정렬을 최신 납부일자가 위로.
+export function paidDateKey(value){const m=String(value||'').match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return 0;const y=Number(m[1].length===2?'20'+m[1]:m[1]);return y*10000+Number(m[2])*100+Number(m[3])}
 export function membershipYear(value){
   const m=String(value||'').trim().match(/^(\d{2}|\d{4})[.\-/](\d{1,2})(?:[.\-/]\d{1,2})?$/);if(!m)return '';
   let year=Number(m[1]);if(year<100)year+=2000;const month=Number(m[2]);if(!(month>=1&&month<=12))return '';
@@ -29,7 +31,7 @@ export function membershipYear(value){
 export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,workspaceRole=''}){
   if(!root||!summaryRoot||typeof getToken!=='function')throw new Error('CGMA_MEMBER_ADMIN_CONTEXT_REQUIRED');
   installStyle();
-  let rows=[],query='',yearFilter='',sort={key:'no',dir:'asc'},editingNo=null,pollTimer=null,pending=[];
+  let rows=[],query='',yearFilter='',sort={key:'joinedAt',dir:'desc'},editingNo=null,pollTimer=null,pending=[];
   const request=async(path='',options={})=>{const token=await getToken();if(!token)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});const headers=new Headers(options.headers||{});headers.set('authorization',`Bearer ${token}`);if(options.body)headers.set('content-type','application/json');const response=await fetch(API+path,{cache:'no-store',...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error(data.error||`회원명단 API 오류 (${response.status})`),{status:response.status,code:data.code||''});return data};
   const review=async(base,path,options={})=>{const token=await getToken();if(!token)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});const headers={apikey:PUBLISHABLE_KEY,Authorization:`Bearer ${token}`};if(options.body)headers['content-type']='application/json';const response=await fetch(base+path,{cache:'no-store',...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error(data.error||`http_${response.status}`),{status:response.status});return data};
   const byId=id=>root.querySelector(`#${id}`);
@@ -39,7 +41,7 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
   const inYear=row=>!yearFilter||String(membershipYear(row.joinedAt)||'')===yearFilter;
   const yearRows=()=>rows.filter(inYear);
   const renderYearFilter=()=>{const sel=byId('cgmaMemberYearFilter');if(!sel)return;const years=[...new Set(rows.map(r=>membershipYear(r.joinedAt)).filter(Boolean).map(String))].sort((a,b)=>Number(b)-Number(a));if(yearFilter&&!years.includes(yearFilter))yearFilter='';sel.innerHTML=`<option value="">전체 연도</option>${years.map(y=>`<option value="${esc(y)}"${y===yearFilter?' selected':''}>${esc(y)}년 가입</option>`).join('')}`};
-  const filtered=()=>{const needle=query.toLocaleLowerCase('ko-KR');const base=yearRows();const list=needle?base.filter(row=>[row.no,row.joinedAt,row.category,row.store,row.name,row.amount,row.note].some(value=>String(value||'').toLocaleLowerCase('ko-KR').includes(needle))):base.slice();const collator=new Intl.Collator('ko-KR',{numeric:true,sensitivity:'base'});return list.sort((a,b)=>{const result=sort.key==='memberYear'?Number(membershipYear(a.joinedAt)||0)-Number(membershipYear(b.joinedAt)||0)||collator.compare(String(a.joinedAt||''),String(b.joinedAt||'')):sort.key==='no'||sort.key==='amount'?Number(a[sort.key]||0)-Number(b[sort.key]||0):collator.compare(String(a[sort.key]||''),String(b[sort.key]||''));return sort.dir==='asc'?result:-result})};
+  const filtered=()=>{const needle=query.toLocaleLowerCase('ko-KR');const base=yearRows();const list=needle?base.filter(row=>[row.no,row.joinedAt,row.category,row.store,row.name,row.amount,row.note].some(value=>String(value||'').toLocaleLowerCase('ko-KR').includes(needle))):base.slice();const collator=new Intl.Collator('ko-KR',{numeric:true,sensitivity:'base'});return list.sort((a,b)=>{const result=sort.key==='memberYear'?Number(membershipYear(a.joinedAt)||0)-Number(membershipYear(b.joinedAt)||0)||collator.compare(String(a.joinedAt||''),String(b.joinedAt||'')):sort.key==='joinedAt'?paidDateKey(a.joinedAt)-paidDateKey(b.joinedAt)||Number(a.no||0)-Number(b.no||0):sort.key==='no'||sort.key==='amount'?Number(a[sort.key]||0)-Number(b[sort.key]||0):collator.compare(String(a[sort.key]||''),String(b[sort.key]||''));return sort.dir==='asc'?result:-result})};
   const renderSummary=()=>{summaryRoot.innerHTML='';const count=byId('cgmaMemberCount');const list=yearRows();const total=list.reduce((sum,row)=>sum+Number(row.amount||0),0);if(count)count.textContent=`${yearFilter?yearFilter+'년 가입 ':''}${list.length}명 · 회비 ${total.toLocaleString('ko-KR')}원`};
   const renderRows=()=>{const body=byId('cgmaMemberBody');if(!body)return;const view=filtered();body.innerHTML=view.length?view.map(row=>`<tr data-row="${esc(row.no)}" title="눌러서 바로 수정"${editingNo===Number(row.no)?' class="is-editing"':''}><td>${esc(row.no)}</td><td>${esc(row.joinedAt)}</td><td class="year">${esc(membershipYear(row.joinedAt)?membershipYear(row.joinedAt)+'년':'')}</td><td>${esc(row.category)}</td><td class="strong">${esc(row.store)}</td><td class="strong">${esc(row.name)}</td><td class="num">${esc(won(row.amount))}</td><td class="note">${esc(row.note)}</td><td class="manage"><button type="button" data-edit="${esc(row.no)}">수정</button><button type="button" class="danger" data-delete="${esc(row.no)}">삭제</button></td></tr>`).join(''):'<tr><td colspan="9" class="empty">표시할 회원이 없습니다.</td></tr>';renderSummary();try{const yc=byId('cgmaMemberYear');if(yc){const y=membershipYear(field('joinedAt').value);yc.textContent=y?y+'년':''}}catch{}};
   // 승인 대기: 신규 정회원(access-api)과 기존 점포 연결(membership-api)을 한 줄씩.
