@@ -38,7 +38,7 @@ export function isCheonggyeUnreleasedPublicPath(pathname){
 export function isCheonggyeUnreleasedPublicApi(pathname,method='GET'){
   if(!CHEONGGYE_PUBLICATION_HOLD||String(method).toUpperCase()!=='GET')return false;
   const path=cleanPath(pathname);
-  return /^\/api\/local-operations\/cheonggye\/(?:modules|projects)\/[a-z0-9-]+$/.test(path);
+  return /^\/api\/local-operations\/cheonggye\/(?:modules|projects)\/[a-z0-9-]+(?:\/parcels)?$/.test(path);
 }
 
 function privateHeaders(contentType){
