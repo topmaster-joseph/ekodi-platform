@@ -11,10 +11,13 @@ test('상인회 수입·지출 메뉴는 재무 권한으로 열리고(최고관
   for (const key of ['mail', 'channels', 'design', 'languages', 'chrome']) assert.doesNotMatch(js.match(/CGMA_NAV_ORDER=\[[^\]]*\]/)[0], new RegExp(`'${key}'`));
 });
 
-test('휴대폰 세부내역은 카드로 보여 가로로 잘리지 않는다', () => {
+test('휴대폰 세부내역·예산표는 PC처럼 한 줄 표로 보이고 옆으로 밀어 본다(칸 겹침 없음)', () => {
   const css = readFileSync(new URL('../cgma-accounting.css', import.meta.url), 'utf8');
-  assert.match(css, /@media \(max-width:600px\)\{[\s\S]*table\.ledger thead\{display:none\}/);
-  assert.match(readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8'), /cgma-accounting-ui\.js\?v=accounting-20261208b/);
+  assert.doesNotMatch(css, /table\.ledger thead\{display:none\}/, '카드형 전환 없음');
+  assert.match(css, /\.cgma-acc-table table\.ledger\{min-width:720px\}/);
+  assert.match(css, /\.cgma-acc-table table\.budget\{min-width:640px\}/);
+  assert.match(css, /\.cgma-acc-table\{overflow-x:auto/);
+  assert.match(readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8'), /cgma-accounting-ui\.js\?v=accounting-20261208c/);
 });
 
 test('저장 후 안내는 문자열만 표시한다([object Object] 방지)', () => {
