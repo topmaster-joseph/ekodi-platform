@@ -25,6 +25,12 @@ if (policy.myEkodi?.canonicalUrl !== 'https://ekodi.kr/my/' || policy.myEkodi?.c
 if (policy.capabilityEntitlements?.sameCapabilitySameSubjectAcrossSurfaces !== true || policy.capabilityEntitlements?.duplicatePurchaseForSameCapabilityForbidden !== true) fail('same-subject capability sharing rule missing');
 if (policy.capabilityEntitlements?.siteAddonsRemainSiteScoped !== true || policy.capabilityEntitlements?.manager !== 'https://ekodi.kr/my/') fail('site add-on or manager boundary changed');
 if (policy.automaticInheritance?.enabledForFutureRegistryServices !== true) fail('future service inheritance must stay enabled');
+
+const constitutionalAffordable = JSON.parse(read('governance/constitution/constitution.json')).universalAffordableServicePolicy || {};
+const affordableBinding = policy.affordableServicePolicy || {};
+if (affordableBinding.policyId !== 'UNIVERSAL-AFFORDABLE-SERVICES-001' || affordableBinding.inherited !== true || constitutionalAffordable.id !== affordableBinding.policyId || affordableBinding.source !== 'governance/constitution/constitution.json#universalAffordableServicePolicy') fail('affordable service policy binding missing');
+for (const key of ["allVerifiedEkodiLoginMethodsEqual","allCurrentAndFuturePublicServicesInherit","meaningfulCoreFunctionsFree","guestPublicAccessPreserved","siteSpecificOptionalAffordableSubscriptions","duplicateCapabilityChargesForbidden","siteAiProposalRequired","centralAiReviewRequired","ownerApprovalForNewPaidPlansPriceIncreasesFreeReductionsAndSovereignChanges","explicitUserConsentBeforeCharge","cancelRetainsFreeAndOwnDataAccess","serverSideAuthorizationAndTenantIsolation","transparentFairUsageAndThirdPartyCosts","productionVerificationRequired"]) if (constitutionalAffordable.rules?.[key] !== true) fail('affordable service rule missing: ' + key);
+
 const forcedLogin=policy.enforcedLoginInheritance||{};
 if (forcedLogin.policyId !== 'UNIVERSAL-FREE-IDENTITY-001' || forcedLogin.status !== 'enforced') fail('universal FREE login inheritance must remain enforced');
 for (const key of [
