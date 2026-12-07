@@ -83,7 +83,7 @@ async function setMeta(db,key,value){await db.prepare('INSERT INTO language_auto
 export async function seedLanguageAutomation(env){
   if(!env.DB?.prepare)return false;
   const seedVersion=`${EKODI_LANGUAGE_REGISTRY.version}:${EKODI_SERVICE_MANIFEST.version}`;
-  if(await metaValue(env.DB,REGISTRY_SEED_KEY)===seedVersion)return false;
+  if(await metaValue(env.DB,REGISTRY_SEED_KEY)===seedVersion){await promoteRegistryPublications(env);return false;}
   const sites=[{id:'ekodi'},...EKODI_SERVICE_MANIFEST.services,...MANAGED_LANGUAGE_SITES];
   const timestamp=now();
   for(const site of sites){
@@ -98,6 +98,32 @@ export async function seedLanguageAutomation(env){
     }
   }
   await setMeta(env.DB,REGISTRY_SEED_KEY,seedVersion);
+  await promoteRegistryPublications(env);
+  return true;
+}
+
+// A locale added to the reviewed registry (config/language-registry.js PUBLISHED) after a site's
+// rows were first seeded would stay hidden forever because seeding is INSERT OR IGNORE.
+// Promote only rows still owned by the registry seed; any admin decision (publication_source other
+// than 'registry-seed') is left untouched, so this never overrides a human publish/hide choice.
+const REGISTRY_PROMOTION_KEY='registry-publication-promotion';
+export async function promoteRegistryPublications(env){
+  if(!env.DB?.prepare)return false;
+  const sites=[{id:'ekodi'},...EKODI_SERVICE_MANIFEST.services,...MANAGED_LANGUAGE_SITES];
+  const plan=[];
+  for(const site of sites)for(const locale of publishedLocalesForService(site.id))if(locale!==SOURCE_LOCALE)plan.push(`${site.id}:${locale}`);
+  let hash=5381;for(const ch of [...new Set(plan)].sort().join(','))hash=((hash*33)^ch.charCodeAt(0))>>>0;
+  const fingerprint=`v1:${plan.length}:${hash.toString(16)}`;
+  if(await metaValue(env.DB,REGISTRY_PROMOTION_KEY)===fingerprint)return false;
+  const timestamp=now();
+  for(const entry of new Set(plan)){
+    const [serviceId,locale]=entry.split(':');
+    await env.DB.prepare(`UPDATE language_publication_state SET publication_status='published',publication_updated_at=?
+      WHERE service_id=? AND locale=? AND publication_source='registry-seed' AND publication_status<>'published'`).bind(timestamp,serviceId,locale).run();
+    await env.DB.prepare(`UPDATE language_site_state SET stage='published',updated_at=?,published_at=COALESCE(published_at,?)
+      WHERE service_id=? AND locale=? AND stage='queued'`).bind(timestamp,timestamp,serviceId,locale).run();
+  }
+  await setMeta(env.DB,REGISTRY_PROMOTION_KEY,fingerprint);
   return true;
 }
 
