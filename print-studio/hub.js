@@ -56,13 +56,17 @@ const dueHint=()=>el('small',{class:'hub-hint',id:'hubDueHint',text:'오늘부�
 let PRICES=null;
 async function loadPrices(){try{const r=await fetch('/print/unit-prices.json',{cache:'no-store'});PRICES=r.ok?await r.json():null;}catch{PRICES=null;}}
 function areaM2(label){const m=String(label||'').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i);return m?(Number(m[1])*Number(m[2]))/1e6:0;}
-function estimate(row,qty){
+function estimate(row,qty,o={}){
   const p=PRICES&&PRICES.items&&PRICES.items[row.product_key];
   if(!p||p.confirmed!==true||!(Number(p.unit_krw)>0)||!(qty>0))return null;
-  let t;
-  if(p.basis==='per_m2'){const a=areaM2(row.format_label);if(!a)return null;t=a*p.unit_krw*qty;}
-  else if(p.basis==='per_100')t=Math.ceil(qty/100)*p.unit_krw;
-  else t=p.unit_krw*qty;
+  const label=String(row.format_label||'');
+  if(p.label_match&&!new RegExp(p.label_match).test(label))return null;   // 단가 기준과 다른 규격(예: 다쪽 책자)은 담당자 견적
+  const setup=Number(p.setup_krw)||0;let t;
+  if(p.basis==='per_m2'){const a=areaM2(label);if(!a)return null;t=setup+a*p.unit_krw*qty;}
+  else if(p.basis==='per_100')t=setup+Math.ceil(qty/100)*p.unit_krw;
+  else{const n=Number((label.match(/(\d+)\s*분할/)||[])[1])||1;t=setup+p.unit_krw*Math.ceil(qty/n);}   // N분할 재단은 원지 매수 기준
+  if(o.sides==='양면'&&Number(p.duplex_factor)>1)t*=Number(p.duplex_factor);
+  if(o.color==='흑백'&&Number(p.mono_factor)>0&&Number(p.mono_factor)<1)t*=Number(p.mono_factor);
   return Math.round(Math.max(t,Number(p.min_krw)||0)/100)*100;
 }
 const estimateText=v=>v?'자동 견적 '+won(v)+' (VAT '+(PRICES.vat||'별도')+' · 단가 기준 '+PRICES.version+')':'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
@@ -104,7 +108,7 @@ function orderFields(row,compact=false){
   const qs=QTY[row.product_key]||[1,10,100];
   const qty=el('input',{type:'number',min:1,max:100000,step:1,value:qs[0],class:'hub-qty','aria-label':'수량'});
   const est=el('p',{class:'hub-estimate','aria-live':'polite'});
-  const refresh=()=>{const v=estimate(row,Number(qty.value));est.textContent=estimateText(v);est.dataset.priced=String(!!v);
+  const refresh=()=>{const v=estimate(row,Number(qty.value),{sides:fields.sides.value,color:fields.color.value});est.textContent=estimateText(v);est.dataset.priced=String(!!v);
     // 금액이 바뀔 때만 '견적 확인' 체크를 해제한다 (주문 버튼의 재계산으로는 해제하지 않음)
     if(est.dataset.amount!==String(v)){est.dataset.amount=String(v);est.dispatchEvent(new Event('estimate'));}return v;};
   qty.addEventListener('input',refresh);
@@ -115,6 +119,7 @@ function orderFields(row,compact=false){
   const color=sel('색상',['컬러','흑백']);
   const finish=sel('후가공',row.product_key==='banners'?['열재단·아일렛','각목·끈','없음']:['없음','코팅','재단만']);
   const fields={qty,est,refresh,paper:paper.querySelector('input'),sides:sides.querySelector('select'),color:color.querySelector('select'),finish:finish.querySelector('select')};
+  fields.sides.addEventListener('change',refresh);fields.color.addEventListener('change',refresh);
   const grid=el('div',{class:'hub-grid'},el('label',{},'수량',el('span',{class:'hub-qtyrow'},qty,chips)),paper,sides,color,finish);
   if(!compact){
     fields.due=dueInput();fields.recv=el('select',{},[['discuss','협의'],['pickup','직접 수령'],['courier','택배']].map(([v,t])=>el('option',{value:v,text:t})));
