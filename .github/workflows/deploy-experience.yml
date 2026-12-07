@@ -67,6 +67,7 @@ jobs:
           node --check gongbang-catalog.js
           node --check gongbang-surface.js
           node --check experience/gongbang/app.js
+          node --check experience/gongbang/member.js
           node --test test/experience-platform.test.mjs test/developer-portal.test.mjs test/gongbang-platform.test.mjs
           npm run validate:constitution
           npm run validate:boundaries
@@ -145,6 +146,8 @@ jobs:
           [[ "$gb_health_code" == '200' ]]
           [[ "$gb_est_code" == '200' ]]
           [[ "$gb_req_code" == '503' ]]
+          gb_member_code=$(curl -sS -o /dev/null -w '%{http_code}' "$verify_base/gongbang/member.js" || true)
+          [[ "$gb_member_code" == '200' ]]
           grep -Fq '에코디공방' /tmp/gongbang-root.html
           grep -Fq '"confirmed":false' /tmp/gongbang-est.json
           grep -Fq 'ekodi-gongbang' /tmp/gongbang-health.json

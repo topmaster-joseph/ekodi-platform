@@ -13,6 +13,7 @@ const html = '<!doctype html><html><head><title>t</title></head><body>에코디�
 const env = { ASSETS: { fetch: async (req) => {
   const p = new URL(req.url).pathname;
   if(p === '/gongbang/') return new Response(html, { headers:{ 'content-type':'text/html; charset=utf-8' } });
+  if(p === '/gongbang/member.js') return new Response('1', { headers:{ 'content-type':'text/javascript' } });
   if(p === '/gongbang/app.js') return new Response('1', { headers:{ 'content-type':'text/javascript' } });
   if(p === '/gongbang/img/craft.webp') return new Response('w', { headers:{ 'content-type':'image/webp' } });
   if(p === '/gongbang/styles.css') return new Response('a{}', { headers:{ 'content-type':'text/css' } });
@@ -31,7 +32,7 @@ test('gongbang is registered as a reserved path on the shared Experience runtime
 test('catalog is honest: no payments, no intake, no personal data', () => {
   const c = getGongbangCatalog();
   assert.equal(c.meta.payments, 'disabled');
-  assert.equal(c.meta.intake, 'not-open');
+  assert.equal(c.meta.intake, 'signed-in-members');
   assert.equal(c.meta.dataPolicy, 'no-personal-data');
   assert.ok(GONGBANG_MODULES.length >= 10);
   for(const m of GONGBANG_MODULES){
@@ -54,11 +55,14 @@ test('estimate is always unconfirmed and rejects bad input', () => {
 });
 
 test('pages render through the shared shell', async () => {
-  for(const p of ['/gongbang/', '/gongbang/order/', '/gongbang/flow/', '/gongbang/craft/', '/gongbang/print/']){
+  for(const p of ['/gongbang/', '/gongbang/order/', '/gongbang/flow/', '/gongbang/craft/', '/gongbang/print/', '/gongbang/my/', '/gongbang/join/']){
     const r = await call(p);
     assert.equal(r.status, 200, p);
     assert.match(r.headers.get('content-type'), /text\/html/);
     assert.equal(r.headers.get('x-ekodi-shell'), 'v2');
+    const csp = r.headers.get('content-security-policy');
+    assert.match(csp, /connect-src [^;]*https:\/\/renzehysxirjilvdxacv\.supabase\.co/);
+    assert.doesNotMatch(csp, /script-src [^;]*supabase/);
   }
   const bare = await call('/gongbang');
   assert.equal(bare.status, 308); assert.equal(bare.headers.get('location'), '/gongbang/');
@@ -99,4 +103,17 @@ test('every module has an optimized real-photo image and the hero is present', (
     assert.ok(st.size > 5000 && st.size < 250000, `${id}.webp size ${st.size}`);
   }
   assert.match(read('experience/gongbang/index.html'), /AI로 생성한 연출 이미지/);
+});
+
+test('member client is owner-scoped, admin calls go through admin-only RPCs, no service key', () => {
+  const m = read('experience/gongbang/member.js');
+  assert.match(m, /sb_publishable_/);
+  assert.doesNotMatch(m, /service_role|sb_secret_|eyJhbGciOi/);
+  assert.match(m, /owner_id=eq\.' \+ a\.id/);
+  assert.match(m, /rpc\/' \+ fn/);
+  assert.match(m, /gongbang-request-2026-12/);
+  const app = read('experience/gongbang/app.js');
+  assert.match(app, /gb-consent/);
+  assert.match(app, /010-3501-8542/); // common rule: contact person on every form
+  assert.match(read('auth-site/client-auth.js'), /gongbang:\{name:'에코디공방',returnTo:'https:\/\/ekodi\.kr\/gongbang\/'/);
 });
