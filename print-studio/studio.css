@@ -68,3 +68,4 @@ body[data-print-admin="1"] .hero{display:none}
 @media (max-width:560px){.admin-print-order{padding:12px 10px;margin:6px 0 16px;border-radius:14px}.admin-print-head h2{font-size:19px}.admin-print-create{margin-left:0;width:100%;text-align:center}.admin-print-tabs button{padding:7px 10px;font-size:13px}}
 .admin-print-order #printDesignLibrary{display:flex;flex-direction:column}.admin-print-order #printDesignLibrary>.heading{order:-2}.admin-print-order #printDesignLibrary>.panel:not(form){order:-1}
 #printDesignPresetField[hidden]{display:none!important}
+.orderactions button.danger{border-color:#c0583f;color:#a3361f;background:#fff}.orderactions button.danger:hover{background:#fbeee9}
