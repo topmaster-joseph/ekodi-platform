@@ -32,3 +32,19 @@ if(!worker.includes("frame-ancestors 'none'"))throw new Error('CSP missing');
 for(const marker of ['insuranceAdminEnabled','INSURANCE_ADMIN_ENABLED','disabledInsuranceAdminResponse','INSURANCE_ADMIN_NOT_ENABLED'])if(!centralEntry.includes(marker))throw new Error(`central Insurance default-off gate missing: ${marker}`);
 if(!centralWrangler.includes('INSURANCE_ADMIN_ENABLED = "false"'))throw new Error('production central Insurance admin route must remain disabled by default');
 console.log('EKODI Insurance free-D1 single-source separate-consent consultation checks passed');
+
+
+const advisorHtml=fs.readFileSync(new URL('./public/advisor.html',import.meta.url),'utf8');
+const advisorCss=fs.readFileSync(new URL('./public/advisor.css',import.meta.url),'utf8');
+const guide=advisorHtml.match(/<section id="lotte-support"[\s\S]*?<\/section>/)?.[0]||'';
+if(!html.includes('https://ekodi.kr/insurance/advisor#lotte-support'))throw new Error('LOTTE support home link missing');
+for(const marker of ['Foreign','lang="en"','identity verification','electronic signatures','headquarters','does not guarantee approval','before coverage begins','tel:15883344','tel:16003434','href="#consult"','Do not send passwords','not LOTTE Insurance’s official website','2026-12-07']){
+  if(!guide.toLowerCase().includes(marker.toLowerCase()))throw new Error('LOTTE guide missing '+marker);
+}
+if((guide.match(/<article><h3>/g)||[]).length!==8)throw new Error('LOTTE service categories missing');
+for(const href of guide.matchAll(/href="(https:[^"]+)"/g)){
+  if(!['www.lotteins.co.kr','m.lotteins.co.kr','lotteins.co.kr'].includes(new URL(href[1]).hostname))throw new Error('Nonofficial insurance transaction link');
+}
+if(/<form|<input|<script/i.test(guide))throw new Error('LOTTE guide must not collect credentials or execute scripts');
+if(!advisorCss.includes('.lotte-support-cards article'))throw new Error('LOTTE guide layout missing');
+console.log('LOTTE bilingual self-service and special assistance guardrails passed');
