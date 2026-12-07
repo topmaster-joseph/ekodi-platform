@@ -1,3 +1,4 @@
+import { CHEONGGYE_PUBLICATION_HOLD } from './region-publication-hold.js';
 import { renderEkodiUserFooter } from './config/user-footer.js';
 import { SEED_PARCELS, OWNERSHIP_CLASSES, ownershipClass, FOREST_NOTICE, SURVEY_ANCHOR, SURVEY_RADII_M, PILOT_TARGET_SQM, RESTRICTED_ZONE, EVALUATION_CRITERIA, AGENCIES, OFFICIAL_SOURCES, CADASTRE_DISCLAIMER, summarizeParcels, publicParcel, normalizeWeights, evaluateParcel, pyeong } from './local-region-forest-parcels.js';
 
@@ -65,6 +66,7 @@ function candidateReview(){
   const extra='<div class="archive-card"><strong>별도 조사 대상 · '+others.length+'건</strong><ul class="plain">'+others.map(p=>'<li data-parcel-row="'+esc(p.id)+'"><b>도림리 '+esc(p.lot)+'</b> — '+esc(p.note)+'</li>').join('')+'<li><b>'+esc(RESTRICTED_ZONE.label)+'</b> — '+esc(RESTRICTED_ZONE.note)+'</li></ul></div>';
   return '<section class="section" id="candidates" data-forest-candidate-review><div class="section-head"><div><h2>후보지 필지 조사</h2><p class="note">2026년 1월 15일 무안군 고시 제2026-8호 토지 세목조서 중 임야 '+noticeParcels.length+'필지. 조사 대상이며 조성 승인이나 현재 소유권 확정이 아닙니다. 표의 값은 고시 기재값으로, 최신 등기·공식 원문과 재검증 전입니다.</p></div></div><div class="archive-card"><strong>공식 지적 경계 확인</strong><p>아래 필지별 지번 검색은 위치 확인용입니다. 이음지도·브이월드에서 실제 연속지적도를 조회할 수 있습니다. 현재 이 페이지에 검증된 경계 좌표는 수록되어 있지 않습니다. 산림청 소관 국유림·군유림은 아직 개별 필지 확인 전입니다.</p><div class="hero-actions"><a class="button secondary" href="https://www.eum.go.kr/" target="_blank" rel="noopener noreferrer">토지이음 지적도</a><a class="button secondary" href="https://www.vworld.kr/" target="_blank" rel="noopener noreferrer">브이월드</a><a class="button secondary" href="'+esc(FOREST_NOTICE.url)+'" target="_blank" rel="noopener noreferrer">고시 원문</a></div><p>차이 = 공부 면적 − 고시 편입 면적. 사용 가능 면적이 아니며, 소유자 개인 정보는 공개하지 않습니다. 현장조사·등기·관리기관 동의가 필요합니다.</p></div><div class="parcel-groups">'+body+extra+'</div></section>';
 }
+function proposalLink(label){return CHEONGGYE_PUBLICATION_HOLD?'<span class="note">청계 지역플랫폼 참여 채널은 공개 준비 중입니다.</span>':'<a class="button" href="/cheonggye#proposal">'+esc(label)+'</a>'}
 function tabPanel(key,active,html){return '<section class="tab-panel" id="tab-'+key+'" role="tabpanel" aria-labelledby="tabbtn-'+key+'" data-forest-tab-panel="'+key+'"'+(active?'':' hidden')+'>'+html+'</section>'}
 function publicBody(active='home'){
   const current=active==='home'?'overview':active;
@@ -82,8 +84,8 @@ function publicBody(active='home'){
     ['administration',agencies],
     ['history','<div class="timeline" data-forest-history><div class="loading">추진이력을 불러오고 있습니다.</div></div>'],
     ['council','<div class="archive-card"><strong>운영체계 원칙</strong><p>청계면상인회의 위임 운영권을 보존하면서 주민·대학·행정기관·지역단체가 함께 참여합니다. 운영주체 확정·변경은 적법한 의결·협약·승인에 근거합니다. 토지사용권과 운영권은 구분하며, 토지소유자의 운영협의회 참여를 강제하지 않습니다.</p></div>'],
-    ['opinions','<div class="participate"><div><strong>주민의견</strong><p>의견 열람은 누구나 가능하며, 작성은 에코디 통합로그인 후 할 수 있습니다.</p></div><a class="button" href="/cheonggye#proposal">의견 남기기</a></div>'],
-    ['participate','<div class="participate" id="participate"><div><strong>청계면 국민의숲에 함께하기</strong><p>주민·학생·상인·기관의 참여 제안은 청계 지역플랫폼의 참여 채널과 연결합니다.</p></div><a class="button" href="/cheonggye#proposal">참여·제안</a></div>'],
+    ['opinions','<div class="participate"><div><strong>주민의견</strong><p>의견 열람은 누구나 가능하며, 작성은 에코디 통합로그인 후 할 수 있습니다.</p></div>'+proposalLink('의견 남기기')+'</div>'],
+    ['participate','<div class="participate" id="participate"><div><strong>청계면 국민의숲에 함께하기</strong><p>주민·학생·상인·기관의 참여 제안은 청계 지역플랫폼의 참여 채널과 연결합니다.</p></div>'+proposalLink('참여·제안')+'</div>'],
     ['schedule','<div class="timeline" data-forest-schedule><div class="loading">예정된 활동은 추진이력의 “예정” 기록에서 표시합니다.</div></div>'],
     ['finance','<div class="archive-card"><strong>사업비·회계</strong><p>기간별 총수입·총지출·잔액만 공개하고 개인정보와 세부 내부내역은 관리자에게만 제공합니다. 현재 공개된 회계 기록은 없습니다. 후원금 모집·결제는 법적 요건과 운영주체 승인 확보 전까지 운영하지 않습니다.</p></div>'],
     ['archive','<div class="archive-grid">'+OFFICIAL_SOURCES.map(s=>'<a class="archive-card" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(s.label)+'</strong><p>공식 출처 · 필지별 확인일은 관리자 검증 시 기록</p></a>').join('')+'</div>'],

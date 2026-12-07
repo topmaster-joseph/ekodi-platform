@@ -55,3 +55,8 @@
 .cgma-member-table tbody tr[data-row]{cursor:pointer}
 .cgma-member-table tbody tr[data-row]:hover td{background:#f3f8f5}
 .cgma-member-table td.year{white-space:nowrap;color:#174837;font-weight:700}
+
+/* 지난 연도(원본 시트의 'NN년' 탭) — 보기 전용 */
+.cgma-member-table tr.is-archive{cursor:default;background:#fafaf7}
+.cgma-member-table tr.is-archive:hover{background:#fafaf7}
+.cgma-member-table tr.is-archive .readonly{font-size:12px;color:#6b6b6b;white-space:nowrap}

@@ -472,7 +472,22 @@ async function cheonggyeOriginalTab(access) {
   const years = (meta.sheets||[]).map(item => item.properties||{}).map(p => ({ ...p, year:Number((/^(\d{2})년$/.exec(String(p.title||'').trim())||[])[1]||0) })).filter(p => p.year);
   if (!years.length) throw new Error('CGMA_ORIGINAL_TAB_NOT_FOUND');
   years.sort((x,y) => y.year - x.year);
-  return { title:years[0].title, sheetId:years[0].sheetId };
+  return { title:years[0].title, sheetId:years[0].sheetId, previous:years.slice(1,4).map(p => ({ title:p.title, sheetId:p.sheetId, year:2000+p.year })) };
+}
+// 지난 연도 탭(예: '25년')은 관리자 화면에서 연도별로 '보기만' 한다(2026-12-07 회장 요청: 25년도 가입자 정리).
+// 수정·삭제는 원본 시트에서만. 그 탭의 금액은 만원 단위('5' = 50,000원)로 적혀 있어 원 단위로 맞추고,
+// 연번이 숫자인 줄만 회원으로 읽는다(제목·머리글·'소계' 줄 제외). 업종은 올해 웹관리 사본에서 같은 상호·성명으로 찾는다.
+export function cheonggyeArchiveMembers(values, tab, categoryByKey = new Map()) {
+  return (Array.isArray(values) ? values : []).map(row => Array.isArray(row) ? row : []).filter(row => /^\d+$/.test(String(row[0]||'').trim()) && (String(row[2]||'').trim() || String(row[3]||'').trim()))
+    .map(row => { const raw = cheonggyeAmount(row[4]); const store = String(row[2]||'').trim(), name = String(row[3]||'').trim();
+      return { no:Number(String(row[0]).trim()), joinedAt:cheonggyeDate(row[1]), category:categoryByKey.get(cheonggyeKey(store,name)) || '', store, name, amount: raw === '' ? '' : (raw < 1000 ? raw * 10000 : raw), note:String(row[5]||'').trim(), sheet:tab.title, archiveYear:tab.year, readonly:true }; });
+}
+async function cheonggyeArchive(snapshot) {
+  const tabs = snapshot.original.previous || [];
+  if (!tabs.length) return [];
+  const data = await sheetsFetch(snapshot.access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchGet?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE&${tabs.map(t => 'ranges='+encodeURIComponent(cheonggyeA1(t.title,'A3:F300'))).join('&')}`);
+  const categories = new Map(snapshot.mirror.map(row => [cheonggyeKey(row.store,row.name), row.category]).filter(([,c]) => c));
+  return tabs.map((tab,i) => ({ year:tab.year, sheet:tab.title, members:cheonggyeArchiveMembers(data.valueRanges?.[i]?.values, tab, categories) }));
 }
 async function cheonggyeSnapshot(env, injectedAccess = null) {
   const access = injectedAccess || (await cheonggyeAccess(env)).access;
@@ -529,6 +544,14 @@ async function cheonggyeList(env, access = null) {
   const snapshot = await cheonggyeSnapshot(env, access);
   if (cheonggyeMirrorStale(snapshot)) await cheonggyeWrite(snapshot).catch(error => console.error('Cheonggye mirror sync failed', error));
   return snapshot.members.map(({ sheetRow, ...member }) => ({ ...member, sheet:snapshot.original.title }));
+}
+async function cheonggyeListWithArchive(env) {
+  const snapshot = await cheonggyeSnapshot(env);
+  if (cheonggyeMirrorStale(snapshot)) await cheonggyeWrite(snapshot).catch(error => console.error('Cheonggye mirror sync failed', error));
+  const members = snapshot.members.map(({ sheetRow, ...member }) => ({ ...member, sheet:snapshot.original.title }));
+  // 지난 연도 탭을 못 읽어도 올해 명단은 그대로 보여 준다.
+  const archive = await cheonggyeArchive(snapshot).catch(error => { console.error('Cheonggye archive read failed', error); return []; });
+  return { members, archive };
 }
 async function cheonggyeAppend(env, member, access = null) {
   const snapshot = await cheonggyeSnapshot(env, access);
@@ -863,7 +886,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
   catch(error) { console.error('Storage admin session check failed',error); return json({error:'Storage admin authentication unavailable',code:'STORAGE_AUTH_UNAVAILABLE'},503); }
   if (!auth.session) return auth.response;
   if (url.pathname === `${BASE}/cheonggye-members` && request.method === 'GET') {
-    try { const members=await cheonggyeList(env); return json({ok:true,scope:CHEONGGYE_SCOPE,members,count:members.length,source:'google-sheets',sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,original:members[0]?.sheet||'',checkedAt:new Date().toISOString()},200,auth.response.headers); }
+    try { const {members,archive}=await cheonggyeListWithArchive(env); return json({ok:true,scope:CHEONGGYE_SCOPE,members,archive,count:members.length,source:'google-sheets',sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,original:members[0]?.sheet||'',checkedAt:new Date().toISOString()},200,auth.response.headers); }
     catch(error){console.error('Cheonggye member list failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'청계면상인회 Google Sheet를 읽을 수 없습니다.',code:'CHEONGGYE_SHEET_READ_FAILED'},502,auth.response.headers);}
   }
   if (url.pathname === `${BASE}/cheonggye-members` && request.method === 'POST') {
