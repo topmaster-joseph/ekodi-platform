@@ -225,6 +225,17 @@
       "decided": "확인필요"
     },
     {
+      "id": "gha:ekodi-credential-broker.yml:17 0 * * 1",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/ekodi-credential-broker.yml",
+      "name": "EKODI Credential Broker",
+      "cron": "17 0 * * 1",
+      "timezone": "UTC",
+      "purpose": "에코디 발급 키 만료 점검(읽기 전용) — 14일 이내 만료 시 회전 요청 PR 생성, 발급 장치 키 30일 전 갱신 안내",
+      "reason": "운영자 지시 '만료전 자동교체 해' — 예약 실행엔 영수증이 없어 직접 교체 대신 승인 PR 경로로 교체",
+      "decided": "2026-12-08"
+    },
+    {
       "id": "gha:ekodi-native-operations-watch.yml:37 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/ekodi-native-operations-watch.yml",
