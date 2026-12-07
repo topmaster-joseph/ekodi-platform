@@ -229,7 +229,7 @@ export function parcelFromRow(row){
   return merged;
 }
 
-const EDITABLE=['address','pnu','pnuStatus','areaSqm','areaStatus','schoolIncludedSqm','landCategory','landCategoryStatus','ownership','ownershipStatus','managingAgency','zoning','mountainClass','access','slope','elevation','vegetation','graves','negotiation','developableSqm','estimatedCost','surveyor','verifiedOn','priority','note','geometry','crs','boundarySource','boundaryUpdatedOn','evidence','photos','scores'];
+const EDITABLE=['address','legalDongCode','pnu','pnuStatus','areaSqm','areaStatus','schoolIncludedSqm','landCategory','landCategoryStatus','ownership','ownershipStatus','managingAgency','zoning','mountainClass','access','slope','elevation','vegetation','graves','negotiation','developableSqm','estimatedCost','surveyor','verifiedOn','priority','note','geometry','crs','boundarySource','boundaryUpdatedOn','evidence','photos','scores'];
 const STATUS_FIELDS=new Set(['pnuStatus','areaStatus','landCategoryStatus','ownershipStatus']);
 const NUMBER_FIELDS=new Set(['areaSqm','schoolIncludedSqm','developableSqm','estimatedCost','elevation']);
 export function sanitizeParcelInput(input){
@@ -241,6 +241,7 @@ export function sanitizeParcelInput(input){
     else if(key==='ownership'){if(!OWNERSHIP_IDS.has(value))continue}
     else if(NUMBER_FIELDS.has(key)){if(value===null||value===''){value=null}else{value=Number(value);if(!Number.isFinite(value)||value<0)continue}}
     else if(key==='pnu'){value=value?String(value).trim():null;if(value&&!/^\d{19}$/.test(value))continue}
+    else if(key==='legalDongCode'){value=value?String(value).trim():null;if(value&&(!/^\d{10}$/.test(value)||value===LEGAL_DONG_CODE.previous.code))continue}
     else if(key==='geometry'){if(value!==null&&!validBoundary(value))continue}
     else if(key==='priority'){value=Boolean(value)}
     else if(key==='verifiedOn'||key==='boundaryUpdatedOn'){value=value?String(value).slice(0,10):null;if(value&&!/^\d{4}-\d{2}-\d{2}$/.test(value))continue}

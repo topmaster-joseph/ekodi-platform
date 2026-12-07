@@ -882,6 +882,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       SEONAMMEDI_DISPATCH_TOKEN: ${{ secrets.SEONAMMEDI_DISPATCH_TOKEN }}
       POINTS_PRODUCTION_SERVICE_KEY: ${{ secrets.POINTS_PRODUCTION_SERVICE_KEY }}
+      VWORLD_API_KEY: ${{ secrets.VWORLD_API_KEY }}
       EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
       EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
     steps:
@@ -907,6 +908,13 @@ jobs:
             echo 'Mail Google OAuth client secret provisioned without printing its value.' >> "$GITHUB_STEP_SUMMARY"
           else
             echo 'Mail Google OAuth client secret is not present; Gmail accounts will remain pending_oauth.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # 청계 국민의숲 (#11367): owner-provisioned VWorld key (domain-bound browser key) for operator-only cadastre lookups.
+          if [ -n "${VWORLD_API_KEY:-}" ]; then
+            printf '%s' "$VWORLD_API_KEY" | npx --yes wrangler@${WRANGLER_VERSION} secret put VWORLD_API_KEY --config wrangler.api.toml >/dev/null
+            echo 'VWorld API key provisioned without printing its value.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::notice::VWORLD_API_KEY not provisioned; forest cadastre sync stays disabled'
           fi
           # Points governance (#6739): sync the owner-provisioned production key (sb_secret_*).
           if [ -n "${POINTS_PRODUCTION_SERVICE_KEY:-}" ]; then
