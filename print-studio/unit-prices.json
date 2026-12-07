@@ -1,26 +1,67 @@
 {
-  "version": "2026-12-07-draft",
+  "version": "2026-12-08",
   "currency": "KRW",
   "vat": "별도",
-  "note": "confirmed:true 인 품목만 고객 화면에 자동 견적을 표시합니다. 금액은 소유자 확인 후에만 확정합니다.",
+  "note": "소유자 지시(2026-12-08)로 부가세 별도·가격경쟁력 기준 확정. 시장 공개가(크몽·숨고·glasswallet, 2026-12-08 조회)보다 같거나 낮게 설정. 배송비·디자인비 별도, 후가공 특수 옵션은 담당자 견적.",
   "items": {
     "banners": {
-      "confirmed": false,
+      "confirmed": true,
       "basis": "per_m2",
-      "unit_krw": 17700,
-      "min_krw": 20000,
-      "source": "2026-12-07 운영자 제시 견적 53,000원 (3000×1000mm, 열재단·아일렛) 환산 — 확인필요"
+      "unit_krw": 13000,
+      "setup_krw": 0,
+      "min_krw": 15000,
+      "includes": "현수막 천 실사 출력 + 열재단·아일렛",
+      "source": "숨고 현수막 제작 평균 건당 45,000원 · 2026-12-07 운영자 견적 53,000원(3000×1000mm) 대비 3㎡ 39,000원"
     },
     "cards": {
-      "confirmed": false,
+      "confirmed": true,
       "basis": "per_100",
-      "unit_krw": 7600,
-      "min_krw": 7600,
-      "source": "레드프린팅 고급지 명함 100장 7,600원~ 공개가 (2026-12-03 확인) — 확인필요"
+      "unit_krw": 1600,
+      "setup_krw": 4000,
+      "min_krw": 5600,
+      "duplex_factor": 1.25,
+      "includes": "일반지(스노우 250g) 90×50mm, 단면 기준 · 양면 ×1.25",
+      "source": "크몽 공개가: 일반지 양면 200매 9,000원 · 일반지 양면 500매 16,000원 → 양면 200매 9,000원 · 500매 15,000원"
     },
-    "flyers": { "confirmed": false, "basis": "per_unit", "unit_krw": null, "min_krw": null, "source": "확인필요" },
-    "posters": { "confirmed": false, "basis": "per_unit", "unit_krw": null, "min_krw": null, "source": "확인필요" },
-    "stickers": { "confirmed": false, "basis": "per_unit", "unit_krw": null, "min_krw": null, "source": "확인필요" },
-    "booklets": { "confirmed": false, "basis": "per_unit", "unit_krw": null, "min_krw": null, "source": "확인필요" }
+    "flyers": {
+      "confirmed": true,
+      "basis": "per_unit",
+      "unit_krw": 9,
+      "setup_krw": 22000,
+      "min_krw": 30000,
+      "duplex_factor": 1.33,
+      "includes": "아트지 90~100g 원지(A4) 장당, N분할 재단은 원지 매수 기준 · 단면 기준 · 양면 ×1.33",
+      "source": "크몽 공개가(VAT 포함): A4 단면 4,000매 66,000원 · 2,000매 49,500원 · A4 양면 4,000매 88,000원 → 단면 4,000매 58,000원"
+    },
+    "posters": {
+      "confirmed": true,
+      "basis": "per_m2",
+      "unit_krw": 4400,
+      "setup_krw": 20000,
+      "min_krw": 25000,
+      "duplex_factor": 1.6,
+      "includes": "아트지 150g, 면적(㎡)×장수 · 단면 기준",
+      "source": "크몽 공개가: 아트 150g A2 단면 100매 135,000원 → A2 100매 130,000원"
+    },
+    "stickers": {
+      "confirmed": true,
+      "basis": "per_unit",
+      "unit_krw": 10,
+      "setup_krw": 8000,
+      "min_krw": 15000,
+      "label_match": "^(?!.*(홀로그램|PVC)).*$",
+      "includes": "아트지 유광코팅, 지름·변 60mm 이하 재단형",
+      "source": "크몽 공개가: 원형 55mm 1,000매 15,000~22,000원 · glasswallet 50mm 1,000장 24,000원 → 1,000매 18,000원"
+    },
+    "booklets": {
+      "confirmed": true,
+      "basis": "per_unit",
+      "unit_krw": 165,
+      "setup_krw": 55000,
+      "min_krw": 60000,
+      "label_match": "(2단|3단|접지|리플렛)",
+      "includes": "A4 2·3단 접지 리플렛, 아트지 100g 양면 · 다쪽 책자는 담당자 견적",
+      "source": "크몽 공개가: A4 3단 아트 100g 양면 400매 119,834원 · 1,000매 244,000원 → 400매 121,000원 · 1,000매 220,000원"
+    }
   }
 }
