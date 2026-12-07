@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 export const PRINT_PATHS=Object.freeze(['/print/','/print/cards/','/print/banners/','/print/flyers/','/print/posters/','/print/stickers/','/print/booklets/']);
-export const PRINT_VIEW_PATHS=Object.freeze(['/print/designs/','/print/orders/']);
+export const PRINT_VIEW_PATHS=Object.freeze(['/print/designs/','/print/orders/','/print/status/']);
 const ORIGIN='https://ekodi.kr';
 const HTML_MARKERS=['id="products"','id="editor"','id="cardHandoff"','/print/cards/','/print/studio.js','/print/studio.css'];
 function inspect(path,type,body,headers,{requireIntegrated=false}={}){
