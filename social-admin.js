@@ -122,7 +122,7 @@
     const copy = el('div');
     copy.append(el('p','MULTI-CHANNEL CONTROL CENTER','kicker'), el('h2','소셜 채널 통합관리'), el('p','모든 현재·미래 EKODI 사이트와 서비스는 중앙 Social Hub 정책을 자동 상속합니다. 사이트별 채널 현황과 계정 연결·게시 배정·기관 정책을 관리합니다. 외부 로그인은 공식 OAuth를 사용하며 OAuth 비밀값은 암호화 Vault에만 보관됩니다.','operations-copy'));
     const actions = el('div','','social-admin-actions');
-    const open = el('a','소셜 허브 열기 ↗','secondary'); open.href='https://social.ekodi.kr'; open.target='_blank'; open.rel='noopener';
+    const open = el('a','소셜 허브 열기 ↗','secondary'); open.href='https://ekodi.kr/social'; open.target='_blank'; open.rel='noopener';
     const refresh = el('button','전체 새로고침','secondary'); refresh.type='button';
     const save = el('button','정책 변경 저장','primary'); save.type='button'; save.disabled=true;
     actions.append(open, refresh); head.append(copy, actions);
