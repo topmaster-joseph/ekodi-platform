@@ -24,7 +24,9 @@ on:
         # 청계면상인회 site-admin role only for this job and it is revoked in an always() step; every write is blocked.
         # /cgma/admin/accounting (EKODI-AUTH-BROWSER-ACCOUNTING-001, 2026-12-07): the 수입·지출 manager view must load
         # for a site admin (role answered by the server = 총무 관리). Read-only: saving stays blocked in this lane.
-        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting']
+        # /cgma/admin/accounting?year=2000 (CGMA-ACCOUNTING-WRITE-CANARY-001, owner approval 2026-12-08): save one
+        # 1원 entry in the sandbox year 2000 ledger (no Google Sheet tab) and delete it again. Dispatch-only.
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000']
       device_profile:
         required: true
         type: choice
@@ -124,6 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
+          mutation_policy=''
           case "$SURFACE" in
             /mnubiz/members)
               # 준회원 verifier: own profile form must render; member directory must stay hidden.
@@ -138,14 +141,19 @@ jobs:
               # assertTable proves list order/format inside the page and records counts only — no member data (2026-12-07).
               # 상인회 정관 is asserted on its own page: on mobile the menu label sits in the collapsed menu (2026-12-07).
               actions='[{"type":"waitFor","selector":".cgma-member-table","timeoutMs":25000},{"type":"waitFor","selector":"#cgmaMemberYear","timeoutMs":5000},{"type":"waitFor","selector":"#cgmaMemberYearFilter","timeoutMs":5000},{"type":"assertText","text":"상인회 명단관리"},{"type":"assertText","text":"가입연도"},{"type":"assertText","text":"납부일자"},{"type":"assertTable","selector":"#cgmaMemberBody tr[data-row]","column":1,"order":"desc","parse":"date","minRows":1},{"type":"assertTable","selector":"#cgmaMemberBody tr[data-row]","column":2,"cellPattern":"^\\d{4}년$","minRows":1},{"type":"snapshot"},{"type":"goto","path":"/cgma/admin/bylaws"},{"type":"waitFor","selector":".cgma-bylaws","timeoutMs":20000},{"type":"assertText","text":"상인회 정관"},{"type":"assertText","text":"제1조"},{"type":"snapshot"}]';;
+            /cgma/admin/accounting\?year=2000)
+              # 저장 실증: 점검용 2000년 장부(구글시트 탭 없음)에 1원 거래를 '추가'로 저장 → 표에 나타남 →
+              # '삭제'를 두 번 눌러 확정 → 장부가 다시 비었는지 확인. 서버도 점검 계정을 2000년 입력·삭제로만 제한한다.
+              mutation_policy=cgma-accounting-canary-2000
+              actions='[{"type":"waitFor","selector":"#cgmaAccPanel","timeoutMs":25000},{"type":"assertText","text":"총무 관리"},{"type":"waitFor","selector":"input[name=\"description\"][form=\"cgmaAccNewForm\"]","timeoutMs":15000},{"type":"fill","selector":"input[name=\"date\"][form=\"cgmaAccNewForm\"]","value":"2000-12-31"},{"type":"fill","selector":"input[name=\"description\"][form=\"cgmaAccNewForm\"]","value":"[점검] 자동 저장 확인 — 즉시 삭제"},{"type":"fill","selector":"input[name=\"amount\"][form=\"cgmaAccNewForm\"]","value":"1"},{"type":"click","selector":"button[type=\"submit\"][form=\"cgmaAccNewForm\"]"},{"type":"waitFor","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]","timeoutMs":20000},{"type":"click","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]"},{"type":"click","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]"},{"type":"waitFor","selector":".cgma-acc-table td.empty","timeoutMs":20000},{"type":"snapshot"}]';;
             /cgma/admin/accounting)
               # 상인회 수입·지출: the server must answer role=manager for a site admin (화면 표시 '총무 관리'),
               # and the ledger table must render. No save is attempted; every write is blocked by the worker.
               actions='[{"type":"waitFor","selector":"#cgmaAccPanel","timeoutMs":25000},{"type":"waitFor","selector":"#cgmaAccRole","timeoutMs":10000},{"type":"assertText","text":"총무 관리"},{"type":"waitFor","selector":".cgma-acc-table","timeoutMs":15000},{"type":"assertText","text":"수입"},{"type":"snapshot"}]';;
             *) echo 'surface not allowlisted'; exit 1;;
           esac
-          jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \
-            '{taskId:$id,path:$p,deviceProfile:$d,allowMutation:false,authenticated:true,timeoutMs:90000,actions:$a}' > artifacts/auth-browser-task.json
+          jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" --arg mp "$mutation_policy" \
+            '{taskId:$id,path:$p,deviceProfile:$d,allowMutation:false,authenticated:true,mutationPolicy:$mp,timeoutMs:90000,actions:$a}' > artifacts/auth-browser-task.json
       - name: Run EKODI authenticated browser
         env:
           EKODI_BROWSER_TASK_FILE: artifacts/auth-browser-task.json
