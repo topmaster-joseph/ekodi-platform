@@ -116,4 +116,6 @@ test('member client is owner-scoped, admin calls go through admin-only RPCs, no 
   assert.match(app, /gb-consent/);
   assert.match(app, /010-3501-8542/); // common rule: contact person on every form
   assert.match(m, /'\/auth\/\?site=gongbang&return_to=' \+ encodeURIComponent\(target\)/);
+  // Login returns to the exact Gongbang page (common rule: back to the page before login).
+  assert.match(read('auth-site/client-auth.js'), /gongbang:\{name:'에코디공방',returnTo:'https:\/\/ekodi\.kr\/gongbang\/',origins:\['https:\/\/ekodi\.kr'\]/);
 });

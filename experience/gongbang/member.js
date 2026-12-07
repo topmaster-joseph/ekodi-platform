@@ -27,7 +27,7 @@
   }
   function loginUrl(returnPath){
     const target = 'https://ekodi.kr' + (String(returnPath || '/gongbang/').startsWith('/gongbang/') ? returnPath : '/gongbang/');
-    // Resolves to the EKODI portal realm until the 'gongbang' login realm is registered (follow-up).
+    // 'gongbang' login realm (auth-site/client-auth.js) returns to this exact page.
     return '/auth/?site=gongbang&return_to=' + encodeURIComponent(target);
   }
   async function req(path, options = {}){
