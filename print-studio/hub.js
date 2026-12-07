@@ -3,6 +3,27 @@
    print_design_library (본인 시안), print_requests (주문 접수), print_quotes / acceptances / fulfillment_events (진행).
    No payment or supplier order is created here; a request is the quote/production intake. */
 'use strict';
+/* 모든 인쇄 화면 공용: 편집기에서 만든 시안을 본인 '내 시안' 보관함(RLS)에 저장하고 행 id를 돌려준다. */
+(()=>{
+  const API='https://renzehysxirjilvdxacv.supabase.co',KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',SESSION='sb-renzehysxirjilvdxacv-auth-token';
+  const KINDS=['cards','banners','flyers','posters','stickers','booklets'],TYPES={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
+  const uuid=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'');
+  const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
+  function session(){try{const raw=JSON.parse(localStorage.getItem(SESSION)||'null'),s=raw?.currentSession||raw?.session||raw;if(!uuid(s?.user?.id)||!s?.access_token||Number(s.expires_at||0)*1000<Date.now()+30000)return null;return {id:s.user.id,token:s.access_token};}catch{return null}}
+  const req=(a,path,o={})=>fetch(API+path,{...o,headers:{apikey:KEY,authorization:'Bearer '+a.token,...(o.headers||{})},cache:'no-store'});
+  window.EKODIPrintSaveDesign=async function({blob,kind,title,format,fileName}){
+    const a=session();if(!a)throw Error('login');
+    const ext=TYPES[blob&&blob.type];if(!ext||!KINDS.includes(kind)||!blob.size||blob.size>20971520)throw Error('file');
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+    const row={id:crypto.randomUUID(),owner_id:a.id,product_key:kind,title:clean(title,80)||'새 시안',format_label:clean(format,120)||'업체 협의',file_name:clean(fileName,180)||('design.'+ext),file_extension:ext,sha256:sha,byte_size:blob.size};
+    const ins=await req(a,'/rest/v1/print_design_library',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify(row)});
+    if(ins.status===409){const r=await req(a,'/rest/v1/print_design_library?select=id&owner_id=eq.'+a.id+'&sha256=eq.'+sha+'&product_key=eq.'+kind+'&limit=1');const j=r.ok?await r.json():[];if(uuid(j[0]?.id))return j[0].id;throw Error('insert');}
+    if(!ins.ok)throw Error(ins.status===403?'quota':'insert');
+    const up=await req(a,'/storage/v1/object/ekodi-print-designs/'+a.id+'/'+row.id+'/original.'+ext,{method:'POST',headers:{'content-type':blob.type,'x-upsert':'false'},body:blob});
+    if(!up.ok&&up.status!==409)throw Error('upload');
+    return row.id;
+  };
+})();
 (()=>{
 const view=document.body&&document.body.dataset?document.body.dataset.printView:'';
 const root=document.getElementById('printHub');
@@ -174,6 +195,10 @@ async function showDesign(row,box){
   }catch{if(seq===previewSeq)pv.textContent='미리보기를 불러오지 못했습니다.';}
 }
 function renderDesigns(){
+  /* 편집기에서 막 저장한 시안(#d=<id>)이면 그 품목 탭과 시안을 바로 연다 */
+  const want=(location.hash.match(/^#d=([0-9a-f-]{36})$/i)||[])[1];
+  const target=want&&designs.find(r=>r.id===want);
+  if(target){kind=target.product_key;history.replaceState(null,'',location.pathname);}
   if(!kind)kind=(KINDS.find(([k])=>designs.some(r=>r.product_key===k))||KINDS[1])[0];
   const list=el('div',{class:'hub-list'}),detail=el('div',{class:'hub-detail'});
   const file=el('input',{type:'file',accept:'.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png',hidden:true});
@@ -186,7 +211,8 @@ function renderDesigns(){
   }
   if(!rows.length)list.append(el('p',{class:'hub-empty',text:'시안이 없습니다.'}));
   body.replaceChildren(kindTabs(renderDesigns),el('div',{class:'hub-bar'},el('a',{class:'button',href:'/print/'+(kind==='cards'?'cards':kind)+'/',text:'＋ 새로 만들기'}),el('button',{type:'button',class:'button',text:'＋ 파일 등록',onclick:()=>file.click()}),file),list,detail);
-  if(rows[0])list.querySelector('.hub-item').click();
+  const pick=target?[...list.querySelectorAll('.hub-item')][rows.indexOf(rows.find(r=>r.id===target.id||norm(r.title)===norm(target.title)))]:null;
+  (pick||list.querySelector('.hub-item'))?.click();
 }
 async function upload(f){
   const ext=TYPES[f.type];if(!ext||!f.size||f.size>20971520){say('PDF·PNG·JPG 20MB 이하만 등록됩니다.',true);return;}

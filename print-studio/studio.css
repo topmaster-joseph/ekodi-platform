@@ -119,3 +119,4 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .hub-grid .hub-estimate{grid-column:1/-1}
 .orderactions button.danger{border-color:#c0583f;color:#a3361f;background:#fff}.orderactions button.danger:hover{background:#fbeee9}
 .hub-delete{display:block;margin:14px 0 0 auto;border-color:#c0583f;color:#a3361f;background:#fff}.hub-delete:hover{background:#fbeee9}
+.actions [hidden],.check[hidden]{display:none!important}
