@@ -6,7 +6,7 @@ import { handleInsuranceNetwork, linkAdvisorConsultation, networkReady } from '.
 
 class Statement{constructor(stmt,args=[]){this.stmt=stmt;this.args=args}bind(...args){return new Statement(this.stmt,args)}async all(){return{results:this.stmt.all(...this.args)}}async first(){return this.stmt.get(...this.args)||null}async run(){return this.stmt.run(...this.args)}}
 class D1{constructor(db){this.db=db}prepare(sql){return new Statement(this.db.prepare(sql))}}
-function migrate(db){for(const name of ['0001_consultation_queue.sql','0002_revoke_minimization.sql','0003_partner_catalog_outcomes.sql','0004_advisor_profile.sql','0005_insurance_practice_affiliations.sql'])db.exec(fs.readFileSync(new URL(`../sites/ekodi-insurance/api/migrations/${name}`,import.meta.url),'utf8'))}
+function migrate(db){for(const name of fs.readdirSync(new URL('../sites/ekodi-insurance/api/migrations/',import.meta.url)).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort())db.exec(fs.readFileSync(new URL(`../sites/ekodi-insurance/api/migrations/${name}`,import.meta.url),'utf8'))}
 function req(path,method='GET',body){return new Request(`https://insurance.test${path}`,{method,headers:{'content-type':'application/json','x-ekodi-insurance-internal-token':'test-token'},body:body?JSON.stringify(body):undefined})}
 
 test('personal advisor profile stays draft until identity and advertising review gates pass',async()=>{
@@ -47,4 +47,18 @@ test('advisor public and admin surfaces preserve personal-site compliance bounda
   for(const asset of ['insurance-admin.js','insurance-network-admin.js','insurance-advisor-admin.js']){assert.ok(build.includes(asset));assert.ok(siteWorker.includes('/'+asset))}
   assert.ok(proxy.includes('/network/advisor-profile'));assert.ok(proxy.includes("['PATCH','PUT']"));
   for(const marker of ['본사 원더 업무','kr.co.lotteins.a2mars','고객등록 · 보장분석','본사 계약케어','COMPANION · READ ONLY'])assert.ok(advisorAdmin.includes(marker));
+});
+
+test('agent public phone is published only from the verified advisor profile (INS-SUPPORT-001)',async()=>{
+  const db=new DatabaseSync(':memory:');migrate(db);const env={DB:new D1(db),INSURANCE_INTERNAL_TOKEN:'test-token'};
+  const base={displayName:'Test Advisor',insurerName:'롯데손해보험',roleLabel:'보험설계사',registrationReference:'1234567',verificationUrl:'https://www.lotteins.co.kr/web/C/D/C/cdc033re.jsp',advertisingReviewRef:'review-2026-001',advertisingReviewExpiresAt:'2099-01-01'};
+  let result=await handleInsuranceNetwork(req('/api/internal/network/advisor-profile','PUT',{...base,publicPhone:'010-1234-5678',publicEnabled:false}),env);
+  assert.equal(result.status,200);assert.equal(result.body.profile.publicPhone,'010-1234-5678');
+  result=await handleInsuranceNetwork(new Request('https://insurance.test/api/advisor/profile'),env);
+  assert.equal(result.status,404,'draft profile (and its phone) must stay private');
+  await handleInsuranceNetwork(req('/api/internal/network/advisor-profile','PUT',{...base,publicPhone:'010-1234-5678',publicEnabled:true}),env);
+  result=await handleInsuranceNetwork(new Request('https://insurance.test/api/advisor/profile'),env);
+  assert.equal(result.status,200);assert.equal(result.body.profile.publicPhone,'010-1234-5678');
+  result=await handleInsuranceNetwork(req('/api/internal/network/advisor-profile','PUT',{...base,publicPhone:'call me <script>',publicEnabled:true}),env);
+  assert.equal(result.body.profile.publicPhone,'');
 });

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-ekodi-language-owner="service">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -7,6 +7,9 @@
   <title>EKODI Insurance</title>
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/privacy.css" />
+  <link rel="stylesheet" href="/i18n.css" />
+  <script src="/i18n-en.js" defer></script>
+  <script src="/i18n.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -22,7 +25,9 @@
       <button data-view="compare">비교 준비</button>
       <button data-view="advisor">상담</button>
       <button data-view="privacy">개인정보</button>
+      <a class="ins-nav-link" href="/advisor/support" data-ins-keep-lang>고객지원</a>
     </nav>
+    <div class="ins-lang" data-ins-lang-toggle></div>
   </header>
 
   <main id="app" class="shell">
@@ -58,7 +63,7 @@
         <button class="feature" data-view="advisor"><span>💬</span><strong>상담</strong><small>AI 정리 결과를 사람과 함께 확인</small></button>
       </div>
       <div class="home-links">
-        <a class="planner-link" href="https://ekodi.kr/insurance/advisor#lotte-support">롯데손해보험 외국인 고객 안내 / LOTTE Customer Support <span>→</span></a>
+        <a class="planner-link" href="https://ekodi.kr/insurance/advisor/support" data-ins-keep-lang>롯데손해보험 외국인 고객 안내 / LOTTE Customer Support <span>→</span></a>
         <button class="planner-link" data-view="privacy">🔐 개인정보 보호센터 <span>→</span></button>
         <button class="planner-link" data-view="planner">🌱 보험설계사 되어보기 <span>→</span></button>
       </div>

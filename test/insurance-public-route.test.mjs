@@ -84,3 +84,24 @@ test('standalone insurance Worker admin redirect uses canonical apex, not retire
   assert.match(source, /if\(production\)return Response\.redirect\('https:\/\/ekodi\.kr\/admin',302\)/);
   assert.ok(!source.includes('https://' + retired + '/'));
 });
+
+test('insurance customer support center and language assets use the canonical route (INS-SUPPORT-001)',async()=>{
+  assert.equal(insuranceAssetPath('/insurance/advisor/support'),'/insurance/support');
+  assert.equal(insuranceAssetPath('/insurance/advisor/support/'),'/insurance/support');
+  for(const asset of ['i18n.js','i18n-en.js','i18n.css','support.css','support.js','support-services.js'])assert.equal(insuranceAssetPath(`/insurance/${asset}`),`/insurance/${asset}`);
+  const html=await readFile(new URL('../sites/ekodi-insurance/public/support.html',import.meta.url),'utf8');
+  const seen=[];
+  const previous=globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter=class{on(){return this}onDocument(){return this}transform(response){return response}};
+  const response=await routeInsurancePublic(new Request('https://ekodi.kr/insurance/advisor/support?service=add-driver&lang=en'),{
+    ENVIRONMENT:'production',
+    ASSETS:{fetch:async request=>{seen.push(new URL(request.url).pathname);return new Response(html,{status:200,headers:{'content-type':'text/html; charset=utf-8'}});}}
+  });
+  assert.equal(response.status,200);
+  assert.deepEqual(seen,['/insurance/support']);
+  const body=await response.text();
+  for(const asset of ['/insurance/i18n-en.js','/insurance/i18n.js','/insurance/support-services.js','/insurance/support.js','/insurance/support.css','/insurance/i18n.css','href="/insurance/advisor"'])assert.ok(body.includes(asset),asset);
+  assert.ok(body.includes('data-ekodi-language-owner="service"'));
+  assert.ok(!/src="\/(i18n|support)/.test(body),'no unprefixed insurance asset may remain');
+  globalThis.HTMLRewriter=previous;
+});

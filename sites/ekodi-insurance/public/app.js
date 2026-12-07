@@ -134,10 +134,33 @@ function setupAdvisorChat(){
   renderAdvisorChat();
 }
 function addChatMessage(role,text,save=true){state.advisorChat.messages.push({id:uid(),role,text:String(text).slice(0,2400),createdAt:new Date().toISOString()});if(state.advisorChat.messages.length>60)state.advisorChat.messages=state.advisorChat.messages.slice(-60);if(save)saveState();}
-function renderAdvisorChat(){const host=document.getElementById('chatMessages');if(!host)return;host.innerHTML=state.advisorChat.messages.map(m=>`<article class="chat-message ${m.role==='user'?'user':'assistant'}"><span>${m.role==='user'?'나':'AI'}</span><p>${esc(m.text)}</p></article>`).join('');host.scrollTop=host.scrollHeight;}
+function renderAdvisorChat(){const host=document.getElementById('chatMessages');if(!host)return;host.innerHTML=state.advisorChat.messages.map(m=>`<article class="chat-message ${m.role==='user'?'user':'assistant'}"${m.role==='user'?' data-i18n-skip':''}><span>${m.role==='user'?'나':'AI'}</span><p>${esc(m.text)}</p></article>`).join('');host.scrollTop=host.scrollHeight;}
 function needsHuman(text){return /(설계사|전화|연락|상담원|사람과|사람 상담|가입 상담|직접 상담|콜백)/i.test(text);}
+const SUPPORT_PATH=location.pathname.startsWith('/insurance')?'/insurance/advisor/support':'/advisor/support';
+function prefersEnglish(text){
+  if(window.EKODIInsuranceI18n?.isEnglish?.())return true;
+  const latin=(String(text).match(/[A-Za-z]/g)||[]).length,hangul=(String(text).match(/[가-힣]/g)||[]).length;
+  return latin>=6&&latin>hangul*2;
+}
+// English free-guidance engine (INS-AI-EN-001): same boundaries as the Korean
+// engine — never confirms coverage, payment, approval or changes a policy.
+function aiReplyEn(q){
+  const s=q.toLowerCase();
+  const guide=id=>`${location.origin}${SUPPORT_PATH}?service=${id}&lang=en#svc-${id}`;
+  if(/(agent|planner|call me|phone|human|person|talk to)/.test(s))return 'Sure. If you need an explanation or a call from a real agent (보험설계사), you can leave a call-back request in “Request an agent call”. Only your name and contact are required; sharing this chat is optional.';
+  if(/(accident|crash|collision|roadside|tow|battery|flat tire|breakdown)/.test(s))return `If anyone is hurt, call 119 first. Once you are safe, report a car accident (자동차 사고접수) or request roadside assistance (긴급출동) by calling LOTTE Insurance at 1588-3344. Step-by-step guide: ${guide(/(roadside|tow|battery|tire|breakdown)/.test(s)?'roadside':'accident')}`;
+  if(/(driver|drive|age limit|temporary)/.test(s))return `Adding or changing a driver (운전자 추가·변경) must be done by the policyholder on LOTTE Insurance’s official website, mobile site or customer center (1588-3344), because it requires your own identity verification and consent. Your agent cannot do it for you. Guide: ${guide(/(temporary|short)/.test(s)?'temp-driver':'add-driver')}`;
+  if(/(verif|certificate|alien|registration card|arc|identity|authentic)/.test(s)&&!/insurance certificate/.test(s))return `Identity verification (본인인증) happens on LOTTE Insurance’s official channels. If it fails because of your foreign resident registration (외국인등록) details, contact customer service at 1588-3344 first; if that does not solve it, call your agent, who can consult headquarters about available options. Never send verification codes or your registration number to EKODI or your agent. Guide: ${location.origin}${SUPPORT_PATH}?lang=en#faq`;
+  if(/(claim|hospital|clinic|medical|surgery|receipt)/.test(s))return 'To prepare a claim (보험금 청구), check: ① which policy you have, ② what treatment or accident happened, and ③ which documents the insurer requires. I cannot confirm whether a claim will be paid — that is decided by your policy terms and the insurer’s review. The “Claim Help” tab gives a general checklist; submit the claim through the insurer’s official channel.';
+  if(/(recommend|which insurance|best|buy|product|sign up)/.test(s))return 'I don’t pick or recommend specific insurers or products. First list your current policies, monthly premiums, family situation and the risks you worry about; then check what is missing or overlapping. If you need a product explanation, you can request a call from an agent.';
+  if(/(premium|expensive|cost|cancel|refund|loan)/.test(s))return `Cutting or cancelling insurance based on the price alone can be risky. You have ${state.policies.length} policies registered here. Check overlapping coverage, renewals, how long you have paid and any loss on cancellation (해지) before deciding. Guide: ${guide(/(loan)/.test(s)?'policy-loan':'cancellation')}`;
+  if(/(coverage|review|check|organize|overlap)/.test(s))return `You have ${state.policies.length} policies registered here. Before looking for new products, check each policy’s main coverage, renewal terms and monthly premium against your situation. I can’t confirm coverage — the policy terms decide that.`;
+  if(/(hello|hi|help|start)/.test(s))return 'Hello! I can help you organize your policies, review premiums, plan coverage checks and prepare claims. I can’t recommend products, change your policy or confirm coverage or payment. Tell me your situation in one sentence.';
+  return 'Let’s start by organizing the facts: what insurance you have, roughly what you pay each month, and what you are worried about. Please don’t enter ID numbers or detailed diagnoses. For insurer procedures, see the Customer Support Center: '+location.origin+SUPPORT_PATH+'?lang=en';
+}
 function aiReply(text){
   const q=text.trim();
+  if(prefersEnglish(q))return aiReplyEn(q);
   if(needsHuman(q))return '네. 실제 설계사의 설명이나 전화상담이 꼭 필요하시면 연결 요청을 남길 수 있습니다. 오른쪽의 “설계사 전화상담 요청”에서 연락처를 입력해 주세요. AI 상담내용은 요약과 함께 상담 담당자에게 전달하도록 설계합니다.';
   if(/(청구|병원|진료|입원|수술|실손|사고)/i.test(q))return '보험청구는 먼저 ① 어떤 보험에 가입했는지 ② 어떤 진료·사고였는지 ③ 보험사에서 요구하는 기본 증빙이 무엇인지 순서로 확인하면 좋습니다. 제가 지급 가능성을 확정할 수는 없지만 준비서류와 확인순서는 정리해 드릴 수 있습니다. “청구도움” 화면에 상황과 금액을 간단히 입력하면 기본 체크리스트를 볼 수 있어요.';
   if(/(추천|어떤 보험|뭐가 좋|가입할|상품|보험사)/i.test(q))return '특정 보험사나 상품을 바로 골라 권하는 방식으로는 답하지 않겠습니다. 먼저 현재 가입내역, 월 보험료, 가족상황, 가장 걱정되는 위험을 정리한 뒤 부족하거나 겹칠 수 있는 부분을 확인하는 것이 순서입니다. 실제 상품 설명이나 가입 절차가 필요하면 그때 설계사 전화상담을 요청할 수 있습니다.';
@@ -152,7 +175,7 @@ function aiReply(text){
 function sendUserMessage(text){const clean=String(text||'').trim();if(!clean)return;addChatMessage('user',clean,false);addChatMessage('assistant',aiReply(clean),false);localStorage.setItem(KEY,JSON.stringify(state));renderAdvisorChat();renderDashboard();renderPrivacy();if(needsHuman(clean))showHumanRequest(true);}
 function handleChatSubmit(e){e.preventDefault();const input=e.currentTarget.querySelector('#aiChatInput');sendUserMessage(input.value);input.value='';input.focus();}
 function showHumanRequest(on=true){const form=document.getElementById('humanRequestForm');if(!form)return;form.classList.toggle('hidden',!on);if(on)form.querySelector('input')?.focus();}
-function summarizeConversation(messages){const userMessages=messages.filter(m=>m.role==='user').slice(-5).map(m=>m.text.trim()).filter(Boolean);if(!userMessages.length)return 'AI 상담 후 설계사 전화연락 요청';const text=userMessages.join(' / ');return text.length>260?text.slice(0,257)+'...':text;}
+function summarizeConversation(messages){const userMessages=messages.filter(m=>m.role==='user').slice(-5).map(m=>m.text.trim()).filter(Boolean);if(!userMessages.length)return 'AI 상담 후 설계사 전화연락 요청';const english=userMessages.some(prefersEnglish);const text=(english?'[EN 영어 상담] ':'')+userMessages.join(' / ');return text.length>260?text.slice(0,257)+'...':text;}
 function handleHumanRequest(e){
   e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));const transcript=state.advisorChat.messages.slice(-30).map(m=>({role:m.role,text:m.text,createdAt:m.createdAt}));
   const item={id:uid(),name:data.name.trim(),contact:data.contact.trim(),preferredTime:data.preferredTime,summary:summarizeConversation(transcript),transcript,createdAt:new Date().toISOString(),status:'신규',source:'AI_CHAT_HANDOFF',sharedScope:'conversation_summary_and_contact'};

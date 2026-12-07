@@ -1,6 +1,11 @@
 (()=>{
 'use strict';
 if(String(document.documentElement.dataset.ekodiShellSurface||'').toLowerCase()==='admin')return;
+// LANG-OWNER-001: a service that ships its own reviewed catalogs and language
+// toggle (e.g. /insurance) declares data-ekodi-language-owner="service". The
+// shared selector must not overwrite its locale, storage or cookie; both use the
+// same ekodi_user_locale / ekodi_locale keys so the choice still follows the user.
+if(String(document.documentElement.dataset.ekodiLanguageOwner||'').toLowerCase()==='service')return;
 if(window.__EKODI_USER_LANGUAGE_BOOTED)return;
 window.__EKODI_USER_LANGUAGE_BOOTED=true;
 
