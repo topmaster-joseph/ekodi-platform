@@ -129,6 +129,14 @@ test('cgma admin proof covers the 가입연도 selector and the 납부일자 col
   assert.match(line,/"text":"납부일자"/);
 });
 
+test('cgma admin proof checks newest-first order and the year column without recording member data (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
+  const actions=JSON.parse(line.trim().replace(/^actions='/,'').replace(/';*\s*$/,''));
+  const tables=actions.filter(a=>a.type==='assertTable');
+  assert.deepEqual(tables.map(t=>[t.column,t.order||null,t.parse||null,t.cellPattern||null]),[[1,'desc','date',null],[2,null,null,'^\\d{4}년$']]);
+});
+
 test('cgma 수입·지출 manager view is an allowlisted logged-in proof that never saves (2026-12-07)',()=>{
   const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
   assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting'\]/);
