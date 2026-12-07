@@ -108,3 +108,18 @@ button,input,select,textarea{font:inherit}
   .gb-nav a{padding:6px 8px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.gb-card:hover img{transform:none}}
+
+/* phase 2: member & staff */
+.gb-check{display:flex!important;align-items:flex-start;gap:10px;color:var(--ink)!important}
+.gb-check input{margin-top:5px;width:18px;height:18px;accent-color:var(--gold)}
+.gb-h3{font-family:var(--serif);font-size:18px;margin:22px 0 10px}
+.gb-list{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.gb-item{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:6px}
+.gb-item>div{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.gb-item small{color:var(--muted)}
+.gb-reply{margin:4px 0 0;background:var(--ivory);border-left:2px solid var(--gold);padding:8px 12px;border-radius:0 10px 10px 0;font-size:14px}
+.gb-small{min-height:36px;padding:0 14px;font-size:13px;justify-self:start}
+.gb-staff{margin-top:30px;padding-top:20px;border-top:1px dashed var(--gold-l)}
+.gb-staff-edit{display:grid;grid-template-columns:150px 1fr auto;gap:8px;align-items:start}
+.gb-staff-edit select,.gb-staff-edit textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font:inherit}
+@media (max-width:760px){.gb-staff-edit{grid-template-columns:1fr}}
