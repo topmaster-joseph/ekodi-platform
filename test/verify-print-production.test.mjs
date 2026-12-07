@@ -71,8 +71,8 @@ test('pre-release canary distinguishes healthy old card release from strict post
 
 test('design library and order center paths are checked once live and required in strict mode',async()=>{
   const live=await verifyPrintProduction({fetchImpl:url=>fixture(new URL(url).pathname,{views:true})});
-  assert.equal(live.workspaceViews,2);
-  assert.equal(live.checked.length,13);
+  assert.equal(live.workspaceViews,PRINT_VIEW_PATHS.length);
+  assert.equal(live.checked.length,11+PRINT_VIEW_PATHS.length);
   const pending=await verifyPrintProduction({fetchImpl:url=>fixture(new URL(url).pathname)});
   assert.equal(pending.workspaceViews,0);
   await assert.rejects(verifyPrintProduction({requireIntegrated:true,fetchImpl:url=>fixture(new URL(url).pathname)}),/print\/designs\/ unexpected status 404/);
