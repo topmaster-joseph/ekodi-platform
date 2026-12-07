@@ -1,0 +1,153 @@
+/* EKODI Print · Brand Leaflet Studio. CSP: no inline style; dynamic values are set through CSSOM in leaflet.js. */
+:root{--ui-ink:#1d3032;--ui-muted:#647475;--ui-line:#dfe9e7;--ui-teal:#1e6157;--ui-paper:#f6f8f6;
+  --bg:#f3efe8;--ink:#1a1a1a;--accent:#c8452d;
+  --headf:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;--bodyf:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:14px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--ui-paper);color:var(--ui-ink);display:flex;flex-direction:column;height:100vh;overflow:hidden}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit}
+:focus-visible{outline:3px solid #d09335;outline-offset:2px}
+/* ===== 상단 ===== */
+.lf-top{flex:none;padding:12px 22px;background:#fff;border-bottom:1px solid var(--ui-line);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.lf-logo{font-weight:900;letter-spacing:.13em;font-size:19px;color:#143b39}
+.lf-logo span{font-weight:500;letter-spacing:.05em;font-size:12px}
+.lf-top nav{display:flex;gap:16px;font-size:13px;color:#455e5d;flex-wrap:wrap}
+.lf-top nav a[aria-current="page"]{color:#143b39;font-weight:800;border-bottom:2px solid #184a48}
+.lf-foot{flex:none;padding:10px 22px;background:#fff;border-top:1px solid var(--ui-line);display:flex;justify-content:space-between;gap:12px;color:var(--ui-muted);font-size:12px}
+.lf-app{flex:1;display:flex;min-height:0}
+/* ===== 왼쪽 입력창 ===== */
+#panel{width:380px;flex:none;padding:18px 18px 40px;overflow-y:auto;background:#fff;border-right:1px solid var(--ui-line)}
+#panel h1{font-size:20px;letter-spacing:-.02em;margin:0 0 2px;color:#143b39}
+.sub{color:var(--ui-muted);font-size:12px;margin-bottom:10px}
+#panel h2{font-size:12px;letter-spacing:.08em;color:var(--ui-teal);margin:22px 0 4px;padding-top:14px;border-top:1px solid var(--ui-line)}
+#panel h2.first{border-top:0;margin-top:12px}
+#panel label{display:block;font-size:12px;font-weight:700;color:#455e5d;margin:9px 0 3px}
+#panel input[type=text],#panel textarea,#panel select{display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #b8c9c5;background:#fff;color:var(--ui-ink);border-radius:8px;font-size:13px;font-weight:400}
+#panel textarea{resize:vertical;min-height:64px}
+#panel textarea.tall{min-height:110px}
+#panel textarea.mid{min-height:90px}
+#panel label.sr{font-size:0;margin:6px 0 0}
+#panel label.check{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:400}
+.row{display:flex;gap:8px;margin-top:8px}
+.colors{display:flex;gap:8px;margin-top:8px}
+.colors label{flex:1;margin:0!important}
+.colors input[type=color]{display:block;width:100%;height:36px;margin-top:4px;padding:2px;border:1px solid #b8c9c5;border-radius:8px;background:#fff}
+button,.btn{padding:10px 12px;border:1px solid #b8ccca;border-radius:9px;background:#fff;color:#174b48;font-size:13px;font-weight:700;cursor:pointer;flex:1;text-align:center}
+button:hover,.btn:hover{border-color:#30746a}
+button.main,.btn.main{background:var(--ui-teal);border-color:var(--ui-teal);color:#fff}
+.hint{font-size:11.5px;color:var(--ui-muted);margin-top:6px;line-height:1.6}
+.hint b{color:var(--ui-teal)}
+.tabs{display:flex;gap:6px;margin:6px 0 4px}
+.tabs button{border-radius:8px 8px 0 0;border-width:0 0 3px;background:#eef3f1}
+.tabs button.on{background:#fff;border-bottom-color:var(--ui-teal);color:var(--ui-teal)}
+.drop{display:block;width:100%;border:2px dashed #9fb8b3;border-radius:10px;padding:18px;font-weight:400;color:var(--ui-muted);margin-top:10px}
+.drop.over,.drop:hover{border-color:var(--ui-teal);color:var(--ui-teal)}
+#refList{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ref{background:#f2f6f4;border:1px solid var(--ui-line);border-radius:8px;overflow:hidden}
+.ref img{width:100%;height:130px;object-fit:cover;display:block;cursor:zoom-in}
+.ref .rb{display:flex;flex-wrap:wrap;gap:4px;padding:6px}
+.ref .rb button{padding:5px 6px;font-size:11px;flex:1 1 40%}
+.ref .rb button.on{background:var(--ui-teal);color:#fff}
+#lb{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+#lb[hidden]{display:none!important}
+#lb img{max-width:92vw;max-height:92vh}
+/* ===== 오른쪽 미리보기 ===== */
+#preview{flex:1;display:flex;flex-direction:column;min-width:0;background:#e9efed}
+#toolbar{display:flex;gap:8px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--ui-line);background:#fff;flex-wrap:wrap}
+#toolbar button{flex:none;padding:8px 14px}
+#toolbar button.on{background:#e2efeb;border-color:var(--ui-teal);color:#143b39}
+#toolbar button.main{background:var(--ui-teal);color:#fff}
+#toolbar .sp{flex:1}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:16px;min-height:0}
+.lf-note{margin:0;padding:0 18px 8px;font-size:12px;color:var(--ui-muted);min-height:1em}
+.wrap{box-shadow:0 12px 40px #0004;overflow:hidden}
+.wrap.hide{display:none}
+/* ===== 리플릿 지면 (1122×794 = A4 가로 96dpi) ===== */
+.sheet{width:1122px;height:794px;display:flex;transform-origin:top left;background:#fff}
+.panel-p{width:374px;height:794px;padding:44px 38px;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--bodyf);font-size:14px;line-height:1.75;flex:none}
+@media screen{.panel-p+.panel-p{border-left:1px dashed rgba(128,128,128,.35)}}
+.hf{font-family:var(--headf)}
+.kicker{font-size:11px;letter-spacing:.28em;color:var(--accent);font-weight:700;text-transform:uppercase;margin:0 0 10px}
+.h1{font-family:var(--headf);font-weight:900;font-size:40px;line-height:1.2;margin:0 0 12px}
+.h2{font-family:var(--headf);font-weight:700;font-size:26px;line-height:1.3;margin:0 0 10px}
+.rule{width:44px;height:4px;background:var(--accent);margin:14px 0}
+.muted{opacity:.7}
+.brandrow{display:flex;align-items:center;gap:10px;font-family:var(--headf);font-weight:700;font-size:15px}
+.brandrow svg{width:34px;height:34px}
+.lf-logo-svg text{font-family:var(--headf)}
+.item{padding:12px 0;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent);overflow:hidden}
+.item .n{font-family:var(--headf);font-weight:900;color:var(--accent);font-size:22px;float:left;width:42px}
+.item b{font-family:var(--headf);font-size:18px;display:block}
+.item span{font-size:12px;opacity:.75;display:block}
+.item .thumb{float:right;width:64px;height:64px;object-fit:cover;margin-left:8px}
+.info{padding:10px 0;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+.info small{display:block;font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:700}
+.info b{font-family:var(--headf);font-size:20px}
+.foot{position:absolute;left:38px;right:38px;bottom:34px;font-size:11px;opacity:.7;display:flex;justify-content:space-between}
+.art{width:100%;display:block;object-fit:cover;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+.sw{display:flex;align-items:center;gap:12px;margin:8px 0}
+.sw i{width:56px;height:56px;border-radius:50%;border:1px solid rgba(128,128,128,.4);flex:none}
+.sw b{font-family:var(--headf);display:block}
+.sw span{font-size:12px;opacity:.7}
+.kw{display:inline-block;padding:4px 12px;margin:3px 4px 3px 0;border:1px solid var(--ink);border-radius:20px;font-size:13px}
+/* 지면별 레이아웃 (원본 인라인 스타일 이관) */
+.p-center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.p-left{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.p-flush{padding:0}
+.mt22{margin-top:22px}
+.logo120{width:120px;height:120px}
+.logo150{width:150px;height:150px;margin:10px 0 24px}
+.back-name{font-size:34px;margin-top:22px}
+.spaced{letter-spacing:.3em;font-size:11px}
+.spaced28{letter-spacing:.28em;font-size:11px}
+.rule.center{margin:20px auto}
+.tag17{font-size:17px}
+.tag18{font-size:18px}
+.back-contact{margin-top:46px;font-size:13px}
+.cover-art{height:470px;box-shadow:none}
+.cover-body{padding:26px 38px}
+.cover-title{font-size:46px}
+.cover-sub{font-size:14px}
+.greet-title{font-size:34px}
+.greet-body{font-size:14.5px}
+.work-art{height:410px;margin:14px 0 22px}
+.work-artist{color:var(--accent);font-weight:700;font-size:13px;margin-bottom:8px}
+.work-desc{font-size:13.5px;opacity:.85}
+.kicker.gap{margin-top:28px}
+.type-sample{font-size:54px;font-weight:900;line-height:1.1}
+.type-head{font-size:20px;margin:16px 0 4px}
+.type-body{font-size:14px}
+.tone{font-size:13.5px;opacity:.85}
+.mood{width:1122px;padding:44px 56px}
+.mood-head{display:flex;justify-content:space-between;align-items:flex-end}
+.mood-head .h1{margin:0}
+.mood-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,285px);gap:14px}
+.mood-grid div{overflow:hidden}
+.mood-grid img{width:100%;height:100%;object-fit:cover;display:block}
+.mood-empty{height:584px;display:flex;align-items:center;justify-content:center;border:2px dashed color-mix(in srgb,var(--ink) 30%,transparent);opacity:.6}
+.mood-chips{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:12px}
+.mood-chips i{width:26px;height:26px;border-radius:50%;border:1px solid rgba(128,128,128,.5)}
+/* ===== 인쇄 ===== */
+@page{size:A4 landscape;margin:0}
+@media print{
+  body{display:block;height:auto;overflow:visible;background:#fff}
+  .lf-top,.lf-foot,#panel,#toolbar,#lb,.lf-note{display:none!important}
+  .lf-app,#preview,#stage{display:block;padding:0;height:auto;overflow:visible;background:#fff}
+  .wrap,.wrap.hide{display:block!important;width:297mm!important;height:210mm!important;margin:0;box-shadow:none;page-break-after:always;break-after:page;overflow:hidden}
+  .sheet{transform:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* ===== 모바일: 미리보기 먼저, 입력은 아래로 ===== */
+@media(max-width:900px){
+  body{height:auto;overflow:auto}
+  .lf-app{flex-direction:column}
+  #preview{order:-1;position:sticky;top:0;z-index:2;box-shadow:0 4px 12px #0002}
+  #panel{width:100%;border-right:0;overflow:visible}
+  #stage{padding:8px;justify-content:flex-start}
+  #toolbar{padding:8px;gap:6px}
+  #toolbar button{padding:6px 9px;font-size:12px}
+  #toolbar .sp{display:none}
+  .lf-top{padding:10px 12px}.lf-top nav{gap:10px;font-size:12px}
+  .lf-foot{display:block}.lf-foot span{display:block}
+}
