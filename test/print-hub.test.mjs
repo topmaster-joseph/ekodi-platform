@@ -50,3 +50,16 @@ test('home editor saves the design straight into 내 시안 and opens it there f
   assert.match(hub,/'\/storage\/v1\/object\/ekodi-print-designs\/'\+a\.id\+'\/'\+row\.id\+'\/original\.'\+ext/);
   assert.match(hub,/location\.hash\.match\(\/\^#d=/);
 });
+
+test('super admin can register prepared originals (new 판 of the same title) from 내 시안, hash-checked',()=>{
+  assert.match(hub,/rpc\/is_platform_admin/);
+  assert.match(hub,/if\(admin!==true\)return;/);
+  assert.match(hub,/fetch\('\/print\/originals\/manifest\.json'/);
+  assert.match(hub,/b\.size!==p\.bytes\|\|await sha\(b\)!==p\.hash/);
+  assert.match(hub,/!ownHashes\.has\(p\.hash\)/);
+  const manifest=JSON.parse(readFileSync(new URL('print-studio/originals/manifest.json',root),'utf8'));
+  for(const p of manifest){
+    const b=readFileSync(new URL('print-studio'+p.source.replace(/^\/print/,''),root));
+    assert.equal(b.length,p.bytes,p.name);
+  }
+});

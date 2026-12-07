@@ -96,7 +96,7 @@ async function designBlob(a,row){if(blobs.has(row.id))return blobs.get(row.id);c
 const status=root.querySelector('#hubStatus');
 function say(t,error=false){status.textContent=t;status.dataset.error=String(error);}
 const body=root.querySelector('#hubBody');
-let auth=null,designs=[],kind='';
+let auth=null,designs=[],kind='',ownHashes=new Set(),prepared=[];
 
 function loginGate(){
   const back=encodeURIComponent('https://ekodi.kr/print/'+view+'/');
@@ -104,7 +104,33 @@ function loginGate(){
 }
 async function loadDesigns(){
   const rows=await json(auth,'/rest/v1/print_design_library?select=*&owner_id=eq.'+auth.id+'&order=created_at.desc&limit=500');
-  designs=latestOnly((Array.isArray(rows)?rows:[]).filter(r=>r.owner_id===auth.id&&uuid(r.id)&&KIND[r.product_key]));
+  const own=(Array.isArray(rows)?rows:[]).filter(r=>r.owner_id===auth.id&&uuid(r.id)&&KIND[r.product_key]);
+  ownHashes=new Set(own.map(r=>r.sha256));
+  designs=latestOnly(own);
+}
+/* 최고관리자 전용: 플랫폼이 준비한 승인 원본(/print/originals/manifest.json)을 지문 확인 후 본인 내 시안에 등록.
+   같은 제목이면 새 판(최신본)으로 표시되고 이전 판은 보관된다. */
+async function loadPrepared(){
+  prepared=[];
+  try{
+    const admin=await json(auth,'/rest/v1/rpc/is_platform_admin',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+    if(admin!==true)return;
+    const r=await fetch('/print/originals/manifest.json',{cache:'no-store',credentials:'omit'});if(!r.ok)return;
+    const list=await r.json();
+    prepared=(Array.isArray(list)?list:[]).filter(p=>KIND[p.kind]&&/^[a-f0-9]{64}$/.test(p.hash)&&Number.isInteger(p.bytes)&&/^\/print\/originals\/[a-z0-9-]+\.(?:png|jpg|pdf)$/.test(p.source)&&!ownHashes.has(p.hash));
+  }catch{prepared=[];}
+}
+async function importPrepared(btn){
+  btn.disabled=true;let ok=0;const bad=[];
+  for(const p of prepared){
+    try{
+      const r=await fetch(p.source,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('source');const b=await r.blob();
+      if(b.size!==p.bytes||await sha(b)!==p.hash)throw Error('integrity');
+      await window.EKODIPrintSaveDesign({blob:new Blob([b],{type:p.type}),kind:p.kind,title:p.title,format:p.format,fileName:p.name});ok++;
+    }catch{bad.push(p.title);}
+  }
+  await loadDesigns();await loadPrepared();renderDesigns();
+  say('준비된 시안 '+ok+'건 등록'+(bad.length?' · 실패 '+bad.length+'건 다시 시도하세요':''),bad.length>0);
 }
 
 /* ---------- 공통: 주문 세부 입력 ---------- */
@@ -219,7 +245,7 @@ function renderDesigns(){
     list.append(item);
   }
   if(!rows.length)list.append(el('p',{class:'hub-empty',text:'시안이 없습니다.'}));
-  body.replaceChildren(kindTabs(renderDesigns),el('div',{class:'hub-bar'},el('a',{class:'button',href:'/print/'+(kind==='cards'?'cards':kind)+'/',text:'＋ 새로 만들기'}),el('button',{type:'button',class:'button',text:'＋ 파일 등록',onclick:()=>file.click()}),file),list,detail);
+  body.replaceChildren(kindTabs(renderDesigns),el('div',{class:'hub-bar'},el('a',{class:'button',href:'/print/'+(kind==='cards'?'cards':kind)+'/',text:'＋ 새로 만들기'}),el('button',{type:'button',class:'button',text:'＋ 파일 등록',onclick:()=>file.click()}),file,prepared.length?el('button',{type:'button',class:'button primary',text:'준비된 시안 '+prepared.length+'건 등록',onclick:e=>importPrepared(e.currentTarget)}):null),list,detail);
   const pick=target?[...list.querySelectorAll('.hub-item')][rows.indexOf(rows.find(r=>r.id===target.id||norm(r.title)===norm(target.title)))]:null;
   (pick||list.querySelector('.hub-item'))?.click();
 }
@@ -311,6 +337,7 @@ async function start(){
   try{
     if(view==='status'){await renderStatus();return;}
     await Promise.all([loadDesigns(),loadPrices()]);
+    if(view==='designs')await loadPrepared();
     view==='designs'?renderDesigns():renderOrders();
   }catch{say('불러오지 못했습니다. 새로고침해 주세요.',true);}
 }
