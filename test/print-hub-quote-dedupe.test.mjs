@@ -61,22 +61,25 @@ test('card studio previews the picked card and saves it to 내 시안 (own RLS r
   assert.match(cards,/\$\('saveDesign'\)\.disabled=!good/);
 });
 
-test('confirmed unit prices give market-competitive quotes (VAT 별도, 2026-12-08)',()=>{
+test('sale price = outsourced cost (VAT incl.) / 1.1 x 1.1 margin, from 오프린트미 cost basis (2026-12-08)',()=>{
   const PRICES=prices;
-  const est=new Function('PRICES',[hub.match(/function areaM2\(.*\n/)[0],hub.slice(hub.indexOf('function estimate('),hub.indexOf('\n}\n',hub.indexOf('function estimate('))+2),'return estimate;'].join('\n'))(PRICES);
+  assert.deepEqual([prices.pricing.cost_vat_included,prices.pricing.vat_rate,prices.pricing.margin],[true,0.1,0.1]);
+  const fn=hub.slice(hub.indexOf('function estimate('),hub.indexOf('\n}\n',hub.indexOf('function estimate('))+2);
+  const sale=hub.slice(hub.indexOf('function saleFromCost('),hub.indexOf('}\n',hub.indexOf('function saleFromCost('))+2);
+  const est=new Function('PRICES',[hub.match(/function areaM2\(.*\n/)[0],fn,sale,'return estimate;'].join('\n'))(PRICES);
   const q=(product_key,format_label,qty,o)=>est({product_key,format_label},qty,o);
-  assert.equal(q('banners','3000×1000 mm',1),39000);
-  assert.equal(q('banners','3000×900 mm',2),70200);
-  assert.equal(q('cards','명함 양면 90×50 mm',200,{sides:'양면'}),9000);
-  assert.equal(q('cards','명함 양면 90×50 mm',500,{sides:'양면'}),15000);
-  assert.equal(q('cards','명함 90×50 mm',200,{sides:'단면'}),7200);
-  assert.equal(q('flyers','A4 210×297 mm',4000,{sides:'단면'}),58000);
-  assert.equal(q('flyers','A4 210×297 mm',4000,{sides:'양면'}),77100);
-  assert.equal(q('flyers','A4 세로 4분할 재단 · 원지 210×297 mm',4000,{sides:'단면'}),31000,'4분할 = 원지 1,000장');
-  assert.equal(q('posters','A2 420×594 mm',100,{sides:'단면'}),129800);
-  assert.equal(q('stickers','업체 협의',1000),18000);
-  assert.equal(q('booklets','A4 3단 접지 리플릿 · 297×210 mm',1000,{sides:'양면'}),220000);
+  assert.equal(q('cards','명함 양면 90×50 mm',500,{sides:'양면'}),7200,'소유자 결제 500매 7,200원 원가 → 판매가(부가세 별도) 7,200원');
+  assert.equal(q('cards','명함 양면 90×50 mm',1000,{sides:'양면'}),14400);
+  assert.equal(q('cards','명함 90×50 mm',100,{sides:'단면'}),3000,'최소 주문 금액');
+  assert.equal(q('flyers','A4 210×297 mm',500,{sides:'양면'}),39900);
+  assert.equal(q('flyers','A4 210×297 mm',2000,{sides:'양면'}),79800);
+  assert.equal(q('flyers','A4 세로 4분할 재단 · 원지 210×297 mm',4000,{sides:'단면'}),40000,'4분할 = 원지 1,000장');
+  assert.equal(q('booklets','A4 3단 접지 리플릿 · 297×210 mm',500,{sides:'양면'}),105000);
+  assert.equal(q('posters','A2 420×594 mm',100,{sides:'단면'}),134720);
+  assert.equal(q('stickers','업체 협의',1000),17000);
+  assert.equal(q('banners','3000×1000 mm',1),21000);
   assert.equal(q('booklets','A5 148×210 mm',100),null,'다쪽 책자는 담당자 견적');
   assert.equal(q('posters','업체 협의',10),null,'크기를 모르면 담당자 견적');
-  assert.match(hub,/estimate\(row,Number\(qty\.value\),\{sides:fields\.sides\.value,color:fields\.color\.value\}\)/);
+  for(const [k,v] of Object.entries(prices.items))assert.match(v.source,/오프린트미/,k+' cost basis cites 오프린트미');
+  assert.match(hub,/부가세 포함 '\+won\(withVat\(v\)\)/);
 });
