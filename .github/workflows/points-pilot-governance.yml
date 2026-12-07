@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       owner_approval:
-        description: 'Type OWNER_INSTRUCTED_PILOT_CHURCH'
+        description: 'Type OWNER_INSTRUCTED_PILOT_CHURCH or OWNER_INSTRUCTED_ALL_SITES'
         type: string
         required: true
 
@@ -34,5 +34,8 @@ jobs:
       - name: Activate pilot through governance
         run: |
           test "$GITHUB_REF" = refs/heads/main
-          test "$OWNER_APPROVAL" = OWNER_INSTRUCTED_PILOT_CHURCH
-          node scripts/points-pilot-governance.mjs
+          case "$OWNER_APPROVAL" in
+            OWNER_INSTRUCTED_PILOT_CHURCH) node scripts/points-pilot-governance.mjs ;;
+            OWNER_INSTRUCTED_ALL_SITES) node scripts/points-pilot-governance.mjs all ;;
+            *) echo '::error::OWNER_APPROVAL_REQUIRED'; exit 2 ;;
+          esac
