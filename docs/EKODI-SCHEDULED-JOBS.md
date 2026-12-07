@@ -4,7 +4,7 @@
 > 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
 
 - 기준일: 2026-12-06
-- 전체 예약작업: **71건** (GitHub Actions 56 · Cloudflare Worker 14 · Supabase 1)
+- 전체 예약작업: **72건** (GitHub Actions 57 · Cloudflare Worker 14 · Supabase 1)
 - 이유가 아직 확인되지 않은 항목: **38건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
 - 하루 실행 횟수(대략): GitHub Actions **729회**, Cloudflare Worker·Supabase **2262회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(1440회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
@@ -42,6 +42,7 @@
 | GitHub Actions | `.github/workflows/ecosystem-performance-watch.yml` | Ecosystem Performance Watch | `37 * * * *` | 매시 37분 | 24 | 에코디 전체 성능 감시 | 확인필요 |
 | GitHub Actions | `.github/workflows/education-release-continuity.yml` | EKODI Education Guarded Release Continuity | `27 * * * *` | 매시 27분 | 24 | 교육(ekodi.kr/edu) 배포 연속성 확인 | SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
 | GitHub Actions | `.github/workflows/ekodi-ai-orchestration-gate.yml` | EKODI AI Orchestration Gate | `17 3 * * *` | 매일 12:17 | 1 | AI 오케스트레이션 게이트 일일 점검 | 확인필요 |
+| GitHub Actions | `.github/workflows/ekodi-credential-broker.yml` | EKODI Credential Broker | `17 0 * * 1` | 매주 월요일 09:17 | 0.14 | 에코디 발급 키 만료 점검(읽기 전용) — 14일 이내 만료 시 회전 요청 PR 생성, 발급 장치 키 30일 전 갱신 안내 | 운영자 지시 '만료전 자동교체 해' — 예약 실행엔 영수증이 없어 직접 교체 대신 승인 PR 경로로 교체 |
 | GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `37 * * * *` | 매시 37분 | 24 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
 | GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `45 23 * * *` | 매일 08:45 | 1 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
 | GitHub Actions | `.github/workflows/ekodi-native-operations-watch.yml` | EKODI Native Operations Watch | `0 23 * * 0` | 매주 월요일 08:00 | 0.14 | 에코디 운영 감시 — 매시 점검·일일 요약·주간 작업 | 매시 37분은 DB 감시(+07)·오케스트레이터(+15)와 분산, 08:45 KST 일일 요약 (파일 주석) |
