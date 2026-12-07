@@ -31,7 +31,25 @@
   const available = () => [SOURCE, ...Object.keys(REG.catalogs || {})];
   const shell = () => window.EKODIUserLanguage;
   const shellReady = (locale) => { const s = shell(); return !s || typeof s.isLocaleReady !== 'function' ? true : s.isLocaleReady(locale); };
-  const selectable = () => available().filter((locale) => locale === SOURCE || shellReady(locale));
+  // Native locales ship a reviewed catalog in code and are published in config/language-registry.js.
+  // They must not disappear when the runtime readiness API is briefly unavailable (CF quota circuit, 404).
+  const NATIVE = () => [...(REG.nativeLocales || [SOURCE])].filter((locale) => available().includes(locale));
+  const PREF_KEY = 'ekodi_insurance_locale';
+  const readPref = () => { try { return normalize(localStorage.getItem(PREF_KEY)); } catch { return ''; } };
+  const writePref = (locale) => { try { localStorage.setItem(PREF_KEY, locale); } catch {} };
+  const selectable = () => available().filter((locale) => locale === SOURCE || NATIVE().includes(locale) || shellReady(locale));
+  let ensuring = false;
+  function ensureNativeReady() {
+    const s = shell();
+    if (ensuring || !s?.setReadyLocales || !s.getReadyLocales) return;
+    const current = [...s.getReadyLocales()];
+    const missing = NATIVE().filter((locale) => !current.includes(locale));
+    if (!missing.length) return;
+    ensuring = true;
+    try { s.setReadyLocales([...current, ...missing]); } finally { ensuring = false; }
+    const pref = readPref();
+    if (pref && pref !== normalize(s.getLocale?.())) s.setLocale(pref);
+  }
 
   function readCookie() { try { const hit = document.cookie.split(';').map((v) => v.trim()).find((v) => v.startsWith(`${COOKIE_KEY}=`)); return hit ? normalize(decodeURIComponent(hit.slice(COOKIE_KEY.length + 1))) : ''; } catch { return ''; } }
   function readStorage() { try { return normalize(localStorage.getItem(STORAGE_KEY)); } catch { return ''; } }
@@ -126,6 +144,8 @@
   }
   function setLocale(locale) {
     const next = normalize(locale) || SOURCE;
+    writePref(next);
+    ensureNativeReady();
     const s = shell();
     if (s?.setLocale) { s.setLocale(next); apply(normalize(s.getLocale?.()) || next); return active; }
     persist(next); apply(next); return active;
@@ -199,14 +219,20 @@
     // Native catalog owns these regions; keep the platform auto-catalog from rewriting them.
     for (const node of document.querySelectorAll('main,.topbar,.advisor-topbar,body > footer')) node.setAttribute('data-ekodi-auto-i18n-ignore', 'insurance-native');
     installToggle();
-    apply(initialLocale());
+    ensureNativeReady();
+    apply(normalize(readPref()) && !shell() ? readPref() : initialLocale());
     observe();
-    window.addEventListener('ekodi:locale-change', (event) => apply(normalize(event.detail?.locale) || SOURCE));
+    window.addEventListener('ekodi:locale-change', (event) => {
+      const locale = normalize(event.detail?.locale) || SOURCE;
+      // A readiness drop is not the visitor's choice; any other change (incl. other EKODI sites) is.
+      if (!['readiness-change', 'unsupported-locale-fallback', 'initial'].includes(event.detail?.source)) writePref(locale);
+      apply(locale);
+    });
     window.addEventListener('ekodi:user-header-ready', syncToggle);
     // The shared shell resolves published locales asynchronously and records them on <html>;
     // re-sync whenever that readiness changes instead of relying on a fixed polling window.
-    try { new MutationObserver(() => { syncToggle(); const s = shell(); if (s?.getLocale && normalize(s.getLocale()) !== active) apply(normalize(s.getLocale()) || SOURCE); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ekodi-ready-locales'] }); } catch {}
-    let checks = 0; const timer = setInterval(() => { syncToggle(); if (shell() && normalize(shell().getLocale?.()) !== active) apply(normalize(shell().getLocale())); if (++checks > 20) clearInterval(timer); }, 500);
+    try { new MutationObserver(() => { ensureNativeReady(); syncToggle(); const s = shell(); if (s?.getLocale && normalize(s.getLocale()) !== active) apply(normalize(s.getLocale()) || SOURCE); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ekodi-ready-locales'] }); } catch {}
+    let checks = 0; const timer = setInterval(() => { ensureNativeReady(); syncToggle(); if (shell() && normalize(shell().getLocale?.()) !== active) apply(normalize(shell().getLocale())); if (++checks > 20) clearInterval(timer); }, 500);
   }
   window.EKODIInsuranceI18n = Object.freeze({
     version: REG.version || 'unversioned',
