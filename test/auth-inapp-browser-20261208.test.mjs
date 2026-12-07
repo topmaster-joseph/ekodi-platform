@@ -60,3 +60,12 @@ test('central login page loads the guard early and the router serves it uncached
   assert.match(router, /const AUTH_CRITICAL_ASSETS=new Set\(\['\/auth\.js','\/auth-bootstrap\.js','\/inapp-browser\.js',/);
   assert.match(readFileSync(new URL('../scripts/build.mjs', import.meta.url), 'utf8'), /'auth-bootstrap\.js', 'inapp-browser\.js',/);
 });
+
+test('KakaoTalk profiles exist in the worker and can be dispatched', async () => {
+  const wf = readFileSync(new URL('../.github/workflows/ekodi-background-browser-worker.yml', import.meta.url), 'utf8');
+  assert.match(wf, /          - desktop\n          # AUTH-INAPP-BROWSER-001[^\n]*\n          - kakaotalk-android\n          - kakaotalk-ios\n/);
+  const worker = readFileSync(new URL('../scripts/ekodi-background-browser-worker.mjs', import.meta.url), 'utf8');
+  assert.match(worker, /'kakaotalk-android': \{[^}]*userAgent:'[^']*; wv\)[^']*KAKAOTALK/);
+  assert.match(worker, /'kakaotalk-ios': \{[^}]*userAgent:'[^']*iPhone[^']*KAKAOTALK/);
+  assert.match(worker, /\.\.\.\(device\.userAgent\?\{userAgent:device\.userAgent\}:\{\}\)/);
+});

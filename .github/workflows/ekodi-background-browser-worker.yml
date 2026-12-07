@@ -68,6 +68,9 @@ on:
           - mobile-landscape
           - tablet
           - desktop
+          # AUTH-INAPP-BROWSER-001: 카카오톡 내부 브라우저(실제 UA)로 호환 검증
+          - kakaotalk-android
+          - kakaotalk-ios
       verification_lane:
         description: Stable lane (e.g. site-core or research)
         required: false
