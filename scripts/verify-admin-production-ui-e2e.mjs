@@ -3,6 +3,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { verifySearchVisibilityInteractions } from './verify-search-visibility-interactions.mjs';
 import { auditAdminProductionUiCoverage } from './admin-production-ui-coverage.mjs';
+import { adminGovernanceSnapshot } from '../governance-policy-control.js';
 import { adminMenuOrder, getAdminMenuForSection, getAdminMenuGroupForSection, getAdminMenuItem } from '../admin-menu-registry.js';
 
 const ADMIN_URL = process.env.ADMIN_URL || 'https://ekodi.kr/admin/';
@@ -98,6 +99,12 @@ await page.route('**/api/control/infra-costs', async route => {
     ],
     budgets: [], renewals: [], usage: [],
   }));
+});
+// The 헌법·운영정책 menu appears only after its super-admin-only policy API answers 200.
+// Serve the bundled read-only snapshot for the synthetic super_admin session; never mutate.
+await page.route('**/api/control/governance-policy', async route => {
+  if (route.request().method() !== 'GET') throw new Error('Synthetic governance policy view is read-only');
+  await route.fulfill(syntheticJson(adminGovernanceSnapshot()));
 });
 await page.route('**/api/control/overview', async route => {
   if (route.request().method() === 'OPTIONS') return route.fulfill(syntheticJson({ ok:true }));
