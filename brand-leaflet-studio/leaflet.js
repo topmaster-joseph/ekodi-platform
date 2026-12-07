@@ -420,7 +420,7 @@ async function startOrder(){
 }
 $('#order').onclick=startOrder;$('#order2').onclick=startOrder;
 
-/* ----- 최고관리자 '내 시안' 보관함 저장 (기존 RLS: 본인 소유 + 플랫폼 관리자만) ----- */
+/* ----- '내 시안' 보관함 저장 (RLS: 로그인 회원 본인 소유만, 회원 한도 30건·150MB, 관리자 무제한) ----- */
 const SB={api:'https://renzehysxirjilvdxacv.supabase.co',key:'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',session:'sb-renzehysxirjilvdxacv-auth-token'};
 const isUuid=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'');
 function sbSession(){try{const raw=JSON.parse(localStorage.getItem(SB.session)||'null'),s=raw&&(raw.currentSession||raw.session||raw);
@@ -428,13 +428,13 @@ function sbSession(){try{const raw=JSON.parse(localStorage.getItem(SB.session)||
 const sbReq=(a,path,o={})=>fetch(SB.api+path,{...o,cache:'no-store',headers:{apikey:SB.key,authorization:'Bearer '+a.token,...(o.headers||{})}});
 async function sbJson(a,path,o){const r=await sbReq(a,path,o);if(!r.ok)throw Error('http_'+r.status);return r.json()}
 const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
-async function adminCheck(){const a=sbSession();if(!a)return null;try{return (await sbJson(a,'/rest/v1/rpc/is_platform_admin'))===true?a:null}catch{return null}}
+const memberCheck=()=>sbSession();
 async function verifyStored(a,row){
   const r=await sbReq(a,'/storage/v1/object/authenticated/ekodi-print-designs/'+a.id+'/'+row.id+'/original.pdf');
   if(!r.ok)return false;const b=await r.blob();return b.size===row.byte_size&&await sha256(b)===row.sha256;
 }
 async function saveDesign(){
-  const a=await adminCheck();if(!a){$('#saveRow').hidden=true;say('내 시안 보관함은 현재 최고관리자 전용입니다. 「인쇄 주문」으로 바로 견적을 요청할 수 있습니다.',true);return}
+  const a=memberCheck();if(!a){$('#saveRow').hidden=true;say('내 시안 보관함은 에코디 통합 로그인 후 사용할 수 있습니다. 「인쇄 주문」을 누르면 로그인 안내로 이어집니다.',true);return}
   let blob;try{blob=await makePdf([0,1])}catch(e){pdfFail(e);return}
   const btn=$('#saveDesign');btn.disabled=true;
   try{
@@ -445,6 +445,7 @@ async function saveDesign(){
     if(!row){
       const body={id:crypto.randomUUID(),owner_id:a.id,product_key:'booklets',title,format_label:PRINT_FORMAT,file_name:'brand-leaflet-'+fileStamp()+'.pdf',file_extension:'pdf',sha256:hash,byte_size:blob.size};
       const res=await sbReq(a,'/rest/v1/print_design_library?select=*',{method:'POST',headers:{'content-type':'application/json',prefer:'return=representation'},body:JSON.stringify(body)});
+      if(res.status===403)throw Error('quota');
       if(res.ok)row=(await res.json())[0];
       else if(res.status===409)row=(await sbJson(a,'/rest/v1/print_design_library?'+params)).find(r=>r.title===title&&r.format_label===PRINT_FORMAT);
       if(!row)throw Error('catalog_write');
@@ -455,12 +456,12 @@ async function saveDesign(){
       if(!(await verifyStored(a,row)))throw Error('integrity');
     }
     say('「'+title+'」을(를) 내 시안 보관함에 저장했습니다 · 원본 SHA-256 재검증 완료. 보관함에서 다시 선택해 견적을 요청할 수도 있습니다.');
-  }catch(e){say('내 시안 저장을 완료하지 못했습니다. 로그인 상태와 연결을 확인한 뒤 다시 시도하세요. (같은 원본은 중복 저장되지 않습니다)',true)}
+  }catch(e){say(e&&e.message==='quota'?'보관함 한도(회원 1인 30건·150MB)에 도달해 저장하지 못했습니다. 「인쇄 주문」으로 바로 견적을 요청할 수 있습니다.':'내 시안 저장을 완료하지 못했습니다. 로그인 상태와 연결을 확인한 뒤 다시 시도하세요. (같은 원본은 중복 저장되지 않습니다)',true)}
   finally{btn.disabled=false}
 }
 $('#saveDesign').onclick=saveDesign;
-adminCheck().then(a=>{if(a)$('#saveRow').hidden=false});
-window.addEventListener('storage',e=>{if(e.key===SB.session||e.key===null)adminCheck().then(a=>{$('#saveRow').hidden=!a})});
+$('#saveRow').hidden=!memberCheck();
+window.addEventListener('storage',e=>{if(e.key===SB.session||e.key===null)$('#saveRow').hidden=!memberCheck()});
 $('#exp').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(V(),null,2)],{type:'application/json'}));
   a.href=url;a.download='브랜드리플릿_설정.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('#imp').onclick=()=>$('#jf').click();

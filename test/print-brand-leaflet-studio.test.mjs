@@ -53,13 +53,15 @@ test('print PDF is built in the browser: A4 landscape, 300 PPI, two print pages 
   assert.match(js,/replace\(\/@media screen/,'fold guides stay out of the print file');
 });
 
-test('library save keeps existing admin-only RLS contract and verifies the stored original',()=>{
-  assert.match(js,/rpc\/is_platform_admin/);
+test('library save is open to signed-in members (RLS owner-only) and verifies the stored original',()=>{
+  assert.match(js,/const memberCheck=\(\)=>sbSession\(\);/);
+  assert.doesNotMatch(js,/rpc\/is_platform_admin/,'members are not gated on admin');
   assert.match(js,/product_key:'booklets',title,format_label:PRINT_FORMAT/);
   assert.match(js,/ekodi-print-designs\/'\+a\.id\+'\/'\+row\.id\+'\/original\.pdf'/);
   assert.match(js,/'x-upsert':'false'/);
   assert.match(js,/b\.size===row\.byte_size&&await sha256\(b\)===row\.sha256/);
-  assert.match(html,/<div class="row" id="saveRow" hidden>/,'save button hidden until admin is verified');
+  assert.match(js,/if\(res\.status===403\)throw Error\('quota'\)/);
+  assert.match(html,/<div class="row" id="saveRow" hidden>/,'save button hidden until a session exists');
 });
 
 test('order center imports the leaflet PDF once from same-origin IndexedDB, never from the URL',()=>{
