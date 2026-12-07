@@ -106,3 +106,14 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .hub-empty{text-align:center;color:var(--muted);padding:28px 0}
 #hubStatus[data-error="true"]{color:#a33}
 .tab-login[hidden]{display:none!important}
+
+/* 내 시안: 세부분류 탭은 스크롤해도 화면 위에 고정 */
+.hub-kinds{position:sticky;top:0;z-index:6;background:var(--paper);padding-top:8px;box-shadow:0 6px 10px -10px rgba(20,59,57,.35)}
+.hub-pdfpage{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:8px;background:#fff}
+.hub-preview .hub-open{margin-top:8px}
+.hub-estimate{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#eef5f3;color:#143b39;font-weight:700}
+.hub-estimate[data-priced="false"]{font-weight:500;color:var(--muted);background:#f3f6f5}
+.hub-total:empty{display:none}
+.hub-confirm{display:flex;gap:8px;align-items:center;margin:10px 0;font-weight:600}
+.hub-hint{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.hub-grid .hub-estimate{grid-column:1/-1}
