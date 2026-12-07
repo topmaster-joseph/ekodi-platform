@@ -108,9 +108,9 @@ test('parcel store falls back to code seed before migration and merges verified 
   assert.equal(admin.parcels.find(p=>p.id==='dorim-san63-1').ownershipStatus,'confirmed');
 });
 
-test('public page shows 13 tabs, only the selected panel, and a provisional project label',async()=>{
+test('public page shows 14 tabs, only the selected panel, and a provisional project label',async()=>{
   const html=await localRegionForestPublicPage(region,['map']).text();
-  assert.equal((html.match(/role="tab" /g)||[]).length,13);
+  assert.equal((html.match(/role="tab" /g)||[]).length,14);
   assert.match(html,/data-forest-tab-panel="map">/);
   assert.match(html,/data-forest-tab-panel="history" hidden>/);
   assert.match(html,/국민의숲\(가칭\)/);
@@ -152,4 +152,21 @@ test('addresses follow the 2026-07-01 Jeonnam-Gwangju merger while keeping the n
   assert.equal(p.noticeAddress,'전라남도 무안군 청계면 도림리 산60');
   assert.equal(LEGAL_DONG_CODE.current,null);
   assert.equal(LEGAL_DONG_CODE.previous.status,'reference_only');
+});
+
+test('linked programs tab separates sourced facts from AI suggestions and links every claim',async()=>{
+  const { LINKED_PROGRAMS, PROGRAMS_AS_OF } = await import('../local-region-forest-programs.js');
+  assert.ok(LINKED_PROGRAMS.length>=8);
+  assert.match(PROGRAMS_AS_OF,/^\d{4}-\d{2}-\d{2}$/);
+  for(const p of LINKED_PROGRAMS){
+    assert.ok(p.facts.length&&p.application&&p.nextStep,p.id);
+    assert.ok(p.sources.length&&p.sources.every(s=>/^https:\/\//.test(s.url)&&['official','press','secondary'].includes(s.type)),p.id);
+    assert.ok(['confirmed','unverified'].includes(p.status),p.id);
+  }
+  assert.ok(LINKED_PROGRAMS.some(p=>p.id==='forest-education-experts'&&/숲해설가/.test(p.name)));
+  const html=await localRegionForestPublicPage(region,['programs']).text();
+  assert.match(html,/data-forest-tab-panel="programs">/);
+  assert.match(html,/에코디 AI 제안/);
+  assert.match(html,/조사 기준일 \d{4}-\d{2}-\d{2}/);
+  assert.match(html,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cheonggye\/forest\/programs">/);
 });
