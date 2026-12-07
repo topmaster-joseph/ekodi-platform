@@ -8,17 +8,30 @@ const formats={cards:'명함 양면 90×50 mm',banners:'현수막 3000×900 mm',
 const types={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const presets=Object.freeze({
  'christmas-banner':{kind:'banners',title:'2026 에코디 성탄행사 현수막',format:'3000×1000 mm',quantity:1,name:'ekodi_christmas_banner_qr_verified.png',bytes:1906665,hash:'e0028026d01337df93b1ee0fa46bc443dc8e6276497a899e654d686bd3eed195',type:'image/png',notes:'실외용 · 사방 타공 및 끈 · 희망 수령일 12월 17일 · 규격 및 원본 해상도 업체 검수 필요'},
- 'christmas-invitations':{kind:'flyers',title:'2026 성탄 말씀 초대장 500종',format:'A4 세로 4분할 재단 · 완성 90×140 mm',quantity:500,name:'ekodi_christmas_2026_500_verses_A4.pdf',bytes:2145537,hash:'e9f38e46a4419b193d5b3e903d6d621a3e4adb1bd3f89f392395f62b67aed96a',type:'application/pdf',notes:'125페이지 전체 각 1매 · 500종 서로 다른 성구 각 1장 · 컬러 · 재단 후 90×140 mm · 원지 125매(여유분 별도)'}
+ 'christmas-invitations':{kind:'flyers',title:'2026 성탄 말씀 초대장 500종',format:'A4 세로 4분할 재단 · 완성 90×140 mm',quantity:500,name:'ekodi_christmas_2026_500_verses_A4.pdf',bytes:2145537,hash:'e9f38e46a4419b193d5b3e903d6d621a3e4adb1bd3f89f392395f62b67aed96a',type:'application/pdf',notes:'125페이지 전체 각 1매 · 500종 서로 다른 성구 각 1장 · 컬러 · 재단 후 90×140 mm · 원지 125매(여유분 별도)'},
+ 'cmpmyi-joint-flyer':{kind:'flyers',title:'비비큐 무안청계점·피자마루 목포대점 공동 홍보전단지',format:'A4 세로 4분할 재단 · 원지 210×297 mm',quantity:null,name:'bbq-pizzamaru-a4-4up-flyer.png',bytes:1986826,hash:'4250b447abcc085a05ed9a8cb56e7fbd19209227c46802cee8c0ce44b097e840',type:'image/png',source:'/print/originals/bbq-pizzamaru-a4-4up-flyer.png',notes:'기존 승인 시안 · A4 1장에 전단지 4개 · QR 8개 판독 확인(ekodi.kr/bbqcg, ekodi.kr/pizzamaru) · 요거트퍼플 제외 · 수량은 최고관리자 선택'}
 });
 function presetFor(row){return Object.values(presets).find(p=>row&&row.product_key===p.kind&&row.sha256===p.hash&&row.byte_size===p.bytes);}
 function presetStatus(message){$('printDesignPresetStatus').textContent=message;}
+let sourceGen=0;
+async function loadSource(p){
+ /* Same-origin approved original: accepted only if bytes and SHA-256 match the pinned fingerprint. */
+ const mine=++sourceGen;if(!p.source||!/^\/print\/originals\/[a-z0-9-]+\.(?:png|jpg|pdf)$/.test(p.source))return;
+ try{const r=await fetch(p.source,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('source');const b=await r.blob();
+  if(mine!==sourceGen||presets[$('printDesignPreset').value]!==p)return;
+  if(b.size!==p.bytes||await sha(b)!==p.hash)throw Error('source_integrity');
+  if(mine!==sourceGen)return;const dt=new DataTransfer();dt.items.add(new File([b],p.name,{type:p.type}));$('printDesignUpload').files=dt.files;
+  presetStatus('승인 원본 불러오기 완료 · 크기·SHA-256 일치 · 「시안 저장」을 누르면 비공개 보관함에 등록됩니다. '+p.notes);
+ }catch(e){if(mine===sourceGen)presetStatus('승인 원본을 불러오지 못했습니다. 원본 파일을 직접 선택해 주세요. '+p.notes);}
+}
 function applyPreset(){
- const p=presets[$('printDesignPreset').value];
+ const p=presets[$('printDesignPreset').value];sourceGen++;
  if(!p){presetStatus('');return;}
  $('printDesignKind').value=p.kind;$('printDesignName').value=p.title;$('printDesignFormat').value=p.format;$('printDesignUpload').value='';
  const registered=rows.find(r=>presetFor(r)===p);
- if(registered){$('printDesignFilter').value=p.kind;paint(registered.id);$('printDesignQty').value=p.quantity;$('printDesignQtyPreset').value=String(p.quantity);details();}
+ if(registered){$('printDesignFilter').value=p.kind;paint(registered.id);if(p.quantity){$('printDesignQty').value=p.quantity;$('printDesignQtyPreset').value=String(p.quantity);}details();}
  presetStatus((registered?'시안 메타데이터 확인 · 원본 다운로드 검증 후 사용 가능. ':'등록할 원본: ')+p.name+' · '+p.notes);
+ if(!registered&&p.source){presetStatus('승인 원본 확인 중… '+p.name);loadSource(p);}
 }
 $('printDesignPreset').addEventListener('change',applyPreset);
 
@@ -55,11 +68,11 @@ const params=new URLSearchParams({select:'*',owner_id:'eq.'+a.id,product_key:'eq
 let matches=await json(a,'/rest/v1/print_design_library?'+params.toString());let row=matches.find(r=>r.title===title&&r.format_label===format);
 if(!row){const body={id:crypto.randomUUID(),owner_id:a.id,product_key:kind,title,format_label:format,file_name:clean(file.name,180),file_extension:ext,sha256:hash,byte_size:file.size};const res=await req(a,'/rest/v1/print_design_library?select=*',{method:'POST',headers:{'content-type':'application/json',prefer:'return=representation'},body:JSON.stringify(body)});if(res.status===409){matches=await json(a,'/rest/v1/print_design_library?'+params.toString());row=matches.find(r=>r.title===title&&r.format_label===format);}else if(res.ok)row=(await res.json())[0];if(!row)throw Error('catalog_write');}
 check(a,g);try{await download(row,a);}catch(e){if(e.message!=='file_unavailable')throw e;const upload=await req(a,'/storage/v1/object/ekodi-print-designs/'+path(row,a),{method:'POST',headers:{'content-type':file.type,'x-upsert':'false'},body:file});if(!upload.ok&&upload.status!==409)throw Error('upload');await download(row,a);}
-check(a,g);await list(a,g);$('printDesignFilter').value=kind;paint(row.id);const registeredPreset=presetFor(row);if(registeredPreset){$('printDesignQty').value=registeredPreset.quantity;$('printDesignQtyPreset').value=String(registeredPreset.quantity);details();presetStatus('실제 원본 저장·다운로드·SHA-256 일치 확인 완료');}$('printDesignUpload').value='';msg('시안 원본 등록 완료 · SHA-256 재검증 완료 · 주문/결제 없음');
+check(a,g);await list(a,g);$('printDesignFilter').value=kind;paint(row.id);const registeredPreset=presetFor(row);if(registeredPreset){if(registeredPreset.quantity){$('printDesignQty').value=registeredPreset.quantity;$('printDesignQtyPreset').value=String(registeredPreset.quantity);}details();presetStatus('실제 원본 저장·다운로드·SHA-256 일치 확인 완료');}$('printDesignUpload').value='';msg('시안 원본 등록 완료 · SHA-256 재검증 완료 · 주문/결제 없음');
 });});
 $('printDesignKind').addEventListener('change',()=>{$('printDesignFormat').value=formats[$('printDesignKind').value]||'';});
 $('printDesignFilter').addEventListener('change',()=>paint());
-$('printDesignSelect').addEventListener('change',()=>{const row=selected(),p=presetFor(row);if(p||row?.product_key==='banners'){$('printDesignQty').value=p?.quantity||1;$('printDesignQtyPreset').value=String(p?.quantity||1);}details();preview();});
+$('printDesignSelect').addEventListener('change',()=>{const row=selected(),p=presetFor(row);if(p?.quantity||(!p&&row?.product_key==='banners')){$('printDesignQty').value=p?.quantity||1;$('printDesignQtyPreset').value=String(p?.quantity||1);}details();preview();});
 $('printDesignQty').addEventListener('input',()=>{$('printDesignQtyPreset').value='';details();});
 $('printDesignQtyPreset').addEventListener('change',()=>{if($('printDesignQtyPreset').value)$('printDesignQty').value=$('printDesignQtyPreset').value;details();});
 $('printDesignReload').addEventListener('click',()=>run(async(a,g)=>{await list(a,g);paint();msg('시안함을 새로고침했습니다.');}));
