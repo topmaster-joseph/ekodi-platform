@@ -69,3 +69,8 @@ test('KakaoTalk profiles exist in the worker and can be dispatched', async () =>
   assert.match(worker, /'kakaotalk-ios': \{[^}]*userAgent:'[^']*iPhone[^']*KAKAOTALK/);
   assert.match(worker, /\.\.\.\(device\.userAgent\?\{userAgent:device\.userAgent\}:\{\}\)/);
 });
+
+test('the dispatch input validator also accepts the KakaoTalk profiles', () => {
+  const wf = readFileSync(new URL('../.github/workflows/ekodi-background-browser-worker.yml', import.meta.url), 'utf8');
+  assert.match(wf, /const allowed=new Set\(\['compact-mobile','mobile-portrait','mobile-landscape','tablet','desktop','kakaotalk-android','kakaotalk-ios'\]\);/);
+});
