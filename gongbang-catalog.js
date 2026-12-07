@@ -14,7 +14,7 @@ export const GONGBANG_META = Object.freeze({
   dataPolicy: 'no-personal-data',
   sideEffects: 'none',
   commercialSubject: 'EKODIBIZ',
-  intake: 'not-open',
+  intake: 'signed-in-members',
   payments: 'disabled',
 });
 
@@ -30,14 +30,14 @@ export const GONGBANG_MODULES = Object.freeze([
   M({ id:'market', icon:'🛍️', status:'linked', link:'/mall/', name:'작품마켓', nameEn:'Maker Market', summary:'완성한 작품의 판매는 에코디몰 판매 채널과 연결합니다.', summaryEn:'Sell finished work through the EKODI Mall channel.', items:['작품 등록 준비','상세페이지 문구','사진 촬영 가이드'], itemsEn:['Listing prep','Product copy','Photo guide'], unit:[0, 0] }),
   M({ id:'ai', icon:'✨', status:'live', name:'AI 디자인 도우미', nameEn:'AI Design Helper', summary:'만들고 싶은 것을 말로 적으면 재료·공정·예상 범위를 정리해 드립니다.', summaryEn:'Describe what you want; get materials, process and an estimate range.', items:['아이디어 정리','재료 추천','공정 순서','예상 범위'], itemsEn:['Idea brief','Materials','Process steps','Estimate range'], unit:[0, 0] }),
   M({ id:'startup', icon:'🚀', status:'live', name:'공방창업', nameEn:'Studio Startup', summary:'작은 공방 창업을 위한 준비 순서와 체크리스트를 안내합니다.', summaryEn:'Step-by-step checklist for opening a small studio.', items:['사업 구상','장비·공간','판매 채널','지원사업 찾기'], itemsEn:['Concept','Tools & space','Sales channels','Support programs'], unit:[0, 0] }),
-  M({ id:'partner', icon:'🤝', status:'preparing', name:'제작 파트너', nameEn:'Maker Partners', summary:'지역 공방·작가·제작소와의 협업 등록은 2단계에서 엽니다.', summaryEn:'Registration for local studios, artists and fabricators opens in phase 2.', items:['공방 등록','작가 등록','장비 공유'], itemsEn:['Studio sign-up','Artist sign-up','Tool sharing'], unit:[0, 0] }),
+  M({ id:'partner', icon:'🤝', status:'live', link:'/gongbang/join/', name:'제작 파트너', nameEn:'Maker Partners', summary:'지역 공방·작가·제작소·강사로 함께하실 분은 파트너를 신청해 주세요. 담당자가 검토한 뒤 승인합니다.', summaryEn:'Local studios, artists, fabricators and instructors can apply; staff review every application.', items:['공방 등록','작가 등록','장비 공유'], itemsEn:['Studio sign-up','Artist sign-up','Tool sharing'], unit:[0, 0] }),
 ]);
 
 export const GONGBANG_FLOW = Object.freeze([
   { step:1, name:'상상하기', nameEn:'Imagine', text:'만들고 싶은 것을 적습니다.', textEn:'Write down what you want to make.' },
   { step:2, name:'계획하기', nameEn:'Plan', text:'분야·수량·완성도를 고르고 예상 범위를 봅니다.', textEn:'Pick field, quantity and finish; see the range.' },
   { step:3, name:'시안 만들기', nameEn:'Draft', text:'인쇄물은 에코디인쇄, 굿즈는 계획서로 시안을 남깁니다.', textEn:'Draft in EKODI Print or save your plan.' },
-  { step:4, name:'확정 견적', nameEn:'Confirmed quote', text:'2단계부터 담당자가 확인한 견적만 확정합니다.', textEn:'From phase 2, only staff-confirmed quotes are final.' },
+  { step:4, name:'의뢰·답변', nameEn:'Request & reply', text:'로그인 후 의뢰하면 담당자가 확인해 답변합니다. 금액은 답변으로만 확정됩니다.', textEn:'Signed-in members submit; staff reply. Only a staff reply confirms a price.' },
   { step:5, name:'제작·체험', nameEn:'Make', text:'직접 만들거나 제작 파트너가 만듭니다.', textEn:'Make it yourself or with a maker partner.' },
   { step:6, name:'나누고 팔기', nameEn:'Share & sell', text:'작품을 나누거나 에코디몰에서 판매합니다.', textEn:'Share your work or sell it on EKODI Mall.' },
 ]);
