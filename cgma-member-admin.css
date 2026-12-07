@@ -60,3 +60,11 @@
 .cgma-member-table tr.is-archive{cursor:default;background:#fafaf7}
 .cgma-member-table tr.is-archive:hover{background:#fafaf7}
 .cgma-member-table tr.is-archive .readonly{font-size:12px;color:#6b6b6b;white-space:nowrap}
+
+/* 2026-12-08 회장 요청: 정회원 명단 줄간격 최소화 — 다른 관리자 규칙이 덮지 못하게 명단 표에만 고정 */
+.cgma-member-table tbody td{padding:1px 6px!important;line-height:1.2!important;height:auto!important;vertical-align:middle}
+.cgma-member-table tbody tr{height:auto!important}
+.cgma-member-table thead th{padding:4px 6px!important;line-height:1.2!important}
+.cgma-member-table td.manage{padding-top:0!important;padding-bottom:0!important}
+.cgma-member-table td.manage button{min-height:20px!important;height:20px;padding:0 6px!important;line-height:18px!important}
+.cgma-member-add td{padding:2px 3px!important}
