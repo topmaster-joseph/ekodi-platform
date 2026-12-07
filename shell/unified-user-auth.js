@@ -120,6 +120,7 @@ function paint(){
   const session=canonicalSession();
   const id=String(session?.user?.id||'');
   if(!session){
+    for(const own of header.querySelectorAll('[data-ekodi-hidden-by-session="1"]')){own.hidden=false;delete own.dataset.ekodiHiddenBySession;}
     // A page that already shows its own login entry (e.g. the homepage's login
     // button) must not get a second "로그인" next to it.
     if(header.querySelector('[data-ekodi-home-login],[data-ekodi-page-login]')){
@@ -138,6 +139,10 @@ function paint(){
     return;
   }
   node.hidden=false;
+  // AUTH-HEADER-CONSISTENCY-001: never show a page's own '로그인' next to this signed-in 로그아웃.
+  // The homepage turns its button into My EKODI; any other page-owned login entry is hidden while signed in.
+  try{window.EKODIHomepageAuthState?.refresh?.();}catch{}
+  for(const own of header.querySelectorAll('[data-ekodi-page-login]')){if(!own.hidden){own.hidden=true;own.dataset.ekodiHiddenBySession='1';}}
   const cached=displayCache.get(id);
   if(cached&&cached.until<=Date.now())displayCache.delete(id);
   const display=displayCache.get(id)?.name||localName(session);
