@@ -47,6 +47,29 @@ export function isAllowedAuthenticatedPost(rawUrl){
   const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
   return Boolean(m&&AUTH_READ_RPCS.includes(m[1]));
 }
+// P0-VERIFY-HONESTY-001 (2026-12-07): logged-out checks blocked every Supabase RPC POST, so public
+// pages that read through a read-only RPC rendered "불러오지 못했습니다" while the run still reported
+// ok:true. Only anon-executable, write-free read RPCs (verified with pg_proc: no INSERT/UPDATE/DELETE)
+// may pass; every other non-GET request stays blocked.
+export const PUBLIC_READ_RPCS=Object.freeze(['cgma_assembly_2026_read','cgma_programs_public']);
+export function isAllowedPublicReadPost(rawUrl){
+  let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;
+  const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
+  return Boolean(m&&PUBLIC_READ_RPCS.includes(m[1]));
+}
+// Marker ids (never page text) for a page that visibly failed to load its data.
+export const VISIBLE_FAILURE_MARKERS=Object.freeze([
+  ['load_failed',/불러오지 못했습니다|연결을 확인할 수 없습니다/],
+  ['raw_undefined',/(^|[\s:>])undefined($|[\s<])/],
+  ['raw_object',/\[object Object\]/],
+  ['schema_missing',/PGRST20[0-9]|42P01/],
+  ['plain_gateway_error',/owner admin unavailable|Internal Server Error|Bad Gateway/i],
+]);
+export function visibleFailureMarkers(text){
+  const body=String(text||'');
+  return VISIBLE_FAILURE_MARKERS.filter(([,re])=>re.test(body)).map(([id])=>id);
+}
 function authHandoffHash(){
   const v=String(process.env.EKODI_BROWSER_AUTH_HANDOFF_HASH||'').trim();
   if(!/^[a-f0-9]{20,128}$/i.test(v)) fail('BROWSER_AUTH_HANDOFF_MISSING','Authenticated task requires a one-time handoff from the job environment');
@@ -297,6 +320,7 @@ export async function runTask(rawTask, options={}){
   // Install prior to each document request: getEntriesByType() cannot retrieve LCP.
   await page.addInitScript(installSyntheticPaintObservers);
   const consoleErrors=[],pageErrors=[],requestFailures=[],httpErrorResponses=[],blockedMutations=[],blockedExternalNavigations=[];
+  const visibleFailures=[];
   const supabaseCalls=[],documentLoads=[];
   let quotaCircuit=null;
   page.on('console',msg=>{ if(msg.type()==='error') consoleErrors.push(clean(msg.text(),500)); });
@@ -344,7 +368,7 @@ export async function runTask(rawTask, options={}){
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
       // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
-      if(!(task.authenticated && method==='POST' && isAllowedAuthenticatedPost(req.url()))){
+      if(!(method==='POST' && ((task.authenticated && isAllowedAuthenticatedPost(req.url())) || isAllowedPublicReadPost(req.url())))){
         blockedMutations.push({method,url:clean(req.url(),500)});
         return route.abort('blockedbyclient');
       }
@@ -530,6 +554,8 @@ export async function runTask(rawTask, options={}){
             await page.waitForTimeout(250);
           }
         }
+        snap.visibleFailureMarkers=visibleFailureMarkers(snap.bodyText);
+        if(snap.visibleFailureMarkers.length) visibleFailures.push({url:snap.url,markers:snap.visibleFailureMarkers});
         if(task.authenticated) snap.bodyText='[authenticated-redacted]';
         results.push({type:'snapshot',...snap,horizontalOverflow:snap.scrollWidth>snap.clientWidth+1}); continue;
       }
@@ -607,6 +633,7 @@ export async function runTask(rawTask, options={}){
       allowMutation:task.allowMutation,
       authenticated:task.authenticated,
       blockedMutations,
+      visibleFailures,
       blockedExternalNavigationCount:blockedExternalNavigations.length,
       recoveredNavigations,
       performance:summarizeNativeNavigationPerformance(navigationTimings),
