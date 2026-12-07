@@ -774,6 +774,17 @@
       "purpose": "에코디교회 사이트AI가 관리자 화면을 스스로 점검하고 문제를 수리작업으로 등록·해결 시 종료",
       "reason": "목사님 지시(2026-12-06): 소소한 화면 문제는 사이트AI가 자율로 처리. 새벽(05:47 KST)은 사용자·배포가 적고 정각 혼잡을 피한 시각",
       "decided": "2026-12-06"
+    },
+    {
+      "id": "gha:ekodi-trend-research-snapshot.yml:37 20 * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/ekodi-trend-research-snapshot.yml",
+      "name": "EKODI Trend Research Snapshot",
+      "cron": "37 20 * * *",
+      "timezone": "UTC",
+      "purpose": "에코디 트렌드 감시주제 24개의 GDELT 뉴스·arXiv·OpenAlex 연구 자료를 하루 한 번 수집해 R2(trend/research-snapshot.json)에 저장",
+      "reason": "세 출처가 Cloudflare Worker 공용 출구를 차단·제한(429·500·시간초과, 2026-12-07 운영 확인)해 GitHub 실행기에서 천천히 수집; 배포 시간대(09:17~14:17 KST)를 피해 새벽 05:37 KST",
+      "decided": "2026-12-07"
     }
   ]
 }

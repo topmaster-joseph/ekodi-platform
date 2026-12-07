@@ -1,0 +1,53 @@
+name: EKODI Trend Research Snapshot
+
+# 2026-12-07 owner instruction ("계속 직접해"): GDELT, arXiv and OpenAlex throttle or refuse
+# Cloudflare's shared Worker egress (observed 429/500/timeout on /trend deep analysis), so a
+# GitHub runner collects them once a day, politely paced, and publishes one JSON snapshot to
+# R2 (ekodi-storage/trend/research-snapshot.json). The Shared Site Worker reads it through the
+# TREND_SNAPSHOTS binding. Free sources only; no paid API is called.
+
+on:
+  schedule:
+    - cron: '37 20 * * *' # 05:37 KST, outside the 09:17~14:17 KST deploy window
+  workflow_dispatch:
+    inputs:
+      topics:
+        description: 'Optional comma-separated watchlist ids (default: all)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-trend-research-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      WRANGLER_VERSION: 4.119.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect GDELT, arXiv and OpenAlex for the EKODI watchlist
+        env:
+          TREND_SNAPSHOT_TOPICS: ${{ inputs.topics || '' }}
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+        run: node scripts/trend-research-snapshot.mjs trend-research-snapshot.json
+      - name: Publish snapshot to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "${{ inputs.topics || '' }}" ]; then echo "Partial run (topics filter): not publishing over the full snapshot." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          npx --yes wrangler@${WRANGLER_VERSION} r2 object put "ekodi-storage/trend/research-snapshot.json" \
+            --remote --force --content-type application/json --file=trend-research-snapshot.json
+          node -e "const s=require('./trend-research-snapshot.json');console.log(JSON.stringify(s.summary))" >> "$GITHUB_STEP_SUMMARY"
