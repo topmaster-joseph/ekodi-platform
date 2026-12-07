@@ -79,3 +79,16 @@ test('tenant space pages earn on the manifest site that owns the path (church, n
   assert.match(src,/m\.startPresence\(\{siteId\}\)/);
   assert.doesNotMatch(src,/^export /m);
 });
+
+test('legacy operating spaces boot presence for their own points site',async()=>{
+  const {spaceSiteFor}=await import('../points-presence-boot.js');
+  assert.equal(spaceSiteFor('/ekodichurch/board/notice'),'church');
+  assert.equal(spaceSiteFor('/EKODIMISSION'),'mission');
+  assert.equal(spaceSiteFor('/bible'),'');
+  assert.equal(spaceSiteFor('/'),'');
+  const {readFileSync}=await import('node:fs');
+  const inj=readFileSync(new URL('../ekodi-shell-injector.js',import.meta.url),'utf8');
+  assert.match(inj,/<script type="module" src="\/points-presence-boot\.js" data-ekodi-points-boot="v1"><\/script>/);
+  for(const f of ['site-worker.js','scripts/build.mjs'])
+    assert.match(readFileSync(new URL('../'+f,import.meta.url),'utf8'),/points-presence-boot\.js/);
+});
