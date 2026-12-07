@@ -120,3 +120,19 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .orderactions button.danger{border-color:#c0583f;color:#a3361f;background:#fff}.orderactions button.danger:hover{background:#fbeee9}
 .hub-delete{display:block;margin:14px 0 0 auto;border-color:#c0583f;color:#a3361f;background:#fff}.hub-delete:hover{background:#fbeee9}
 .actions [hidden],.check[hidden]{display:none!important}
+
+/* 오프린트미 참고: 품목 카드 시작가, 모바일 하단 탭 바 */
+.products a .from-price{display:block;margin-top:4px;font-style:normal;font-weight:800;font-size:13px;color:#184a48}
+@media (max-width:640px){
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .print-tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:space-around;align-items:stretch;gap:0;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(20,59,57,.08);font-size:11px}
+  .print-tabs a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;border-bottom:0;color:#5d6f6c;text-align:center;white-space:nowrap}
+  .print-tabs a::before{font-size:19px;line-height:1.1}
+  .print-tabs a[data-print-tab="home"]::before{content:"⌂"}
+  .print-tabs a[data-print-tab="designs"]::before{content:"▤"}
+  .print-tabs a[data-print-tab="orders"]::before{content:"▣"}
+  .print-tabs a[data-print-tab="status"]::before{content:"⟳"}
+  .print-tabs .tab-login::before{content:"◯"}
+  .print-tabs .tab-login{margin:0;padding:4px 0;border:0;border-radius:0}
+  .print-tabs a[aria-current="page"]{color:#143b39;font-weight:800;border-bottom:0}
+}
