@@ -105,6 +105,8 @@ for (const product of ['cards','banners','flyers','posters','stickers','booklets
     await cp(`${root}print-studio/index.html`, `${output}print/${product}/index.html`);
   }
 }
+// EKODI Print · Brand Leaflet Studio (web port of the MyMuseum desktop app): browser-local, CSP-safe.
+await cp(`${root}brand-leaflet-studio`, `${output}print/leaflets`, { recursive: true });
 // EKODI Print workspaces: one design library and one order center for every product.
 for (const view of Object.keys(PRINT_VIEWS)) {
   await mkdir(`${output}print/${view}/`, { recursive: true });
