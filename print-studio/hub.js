@@ -67,9 +67,13 @@ function estimate(row,qty,o={}){
   else{const n=Number((label.match(/(\d+)\s*분할/)||[])[1])||1;t=setup+p.unit_krw*Math.ceil(qty/n);}   // N분할 재단은 원지 매수 기준
   if(o.sides==='양면'&&Number(p.duplex_factor)>1)t*=Number(p.duplex_factor);
   if(o.color==='흑백'&&Number(p.mono_factor)>0&&Number(p.mono_factor)<1)t*=Number(p.mono_factor);
-  return Math.round(Math.max(t,Number(p.min_krw)||0)/100)*100;
+  return Math.round(saleFromCost(Math.max(t,Number(p.min_krw)||0))/10)*10;
 }
-const estimateText=v=>v?'자동 견적 '+won(v)+' (VAT '+(PRICES.vat||'별도')+' · 단가 기준 '+PRICES.version+')':'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
+/* 단가표 금액은 외주 원가(부가세 포함 소비자가). 판매가(부가세 별도) = 원가 ÷ (1+부가세율) × (1+마진율) */
+function saleFromCost(cost){const q=(PRICES&&PRICES.pricing)||{};const vat=Number(q.vat_rate),m=Number(q.margin);
+  return q.cost_vat_included?cost/(1+(vat>=0?vat:0.1))*(1+(m>=0?m:0.1)):cost;}
+const withVat=v=>Math.round(v*(1+Number((PRICES&&PRICES.pricing&&PRICES.pricing.vat_rate)??0.1))/10)*10;
+const estimateText=v=>v?'자동 견적 '+won(v)+' (부가세 별도) · 부가세 포함 '+won(withVat(v))+' · 단가 기준 '+PRICES.version:'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v===undefined||v===null||v===false)continue;if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,'');else e.setAttribute(k,String(v));}for(const c of kids.flat())if(c!==null&&c!==undefined&&c!==false)e.append(c);return e;}
 function session(){try{const raw=JSON.parse(localStorage.getItem(SESSION)||'null'),s=raw?.currentSession||raw?.session||raw;if(!uuid(s?.user?.id)||!s?.access_token||Number(s.expires_at||0)*1000<Date.now()+30000)return null;return {id:s.user.id,token:s.access_token};}catch{return null}}
 async function req(a,path,o={}){return fetch(API+path,{...o,headers:{apikey:KEY,authorization:'Bearer '+a.token,...(o.headers||{})},cache:'no-store'});}
@@ -243,7 +247,7 @@ function renderOrders(){
   const ok=confirm.querySelector('input');
   const gate=()=>{
     const items=[...picked.values()],priced=items.map(x=>x.fields.refresh()).filter(Boolean),sum=priced.reduce((a,b)=>a+b,0);
-    total.textContent=!items.length?'':priced.length?'자동 견적 합계 '+won(sum)+(priced.length<items.length?' · '+(items.length-priced.length)+'건은 접수 후 담당자 견적':'')+' (VAT '+(PRICES.vat||'별도')+')':'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
+    total.textContent=!items.length?'':priced.length?'자동 견적 합계 '+won(sum)+' (부가세 별도) · 부가세 포함 '+won(withVat(sum))+(priced.length<items.length?' · '+(items.length-priced.length)+'건은 접수 후 담당자 견적':''):'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
     confirm.hidden=!priced.length;if(!priced.length)ok.checked=false;
     submit.disabled=!items.length||(priced.length>0&&!ok.checked);
     submit.textContent=!items.length?'주문할 시안을 선택하세요':(priced.length?'견적 확인 후 ':'')+'선택 '+items.length+'건 주문 신청';

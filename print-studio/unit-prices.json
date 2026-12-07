@@ -1,67 +1,72 @@
 {
-  "version": "2026-12-08",
+  "version": "2026-12-08b",
   "currency": "KRW",
   "vat": "별도",
-  "note": "소유자 지시(2026-12-08)로 부가세 별도·가격경쟁력 기준 확정. 시장 공개가(크몽·숨고·glasswallet, 2026-12-08 조회)보다 같거나 낮게 설정. 배송비·디자인비 별도, 후가공 특수 옵션은 담당자 견적.",
+  "pricing": {
+    "cost_vat_included": true,
+    "vat_rate": 0.1,
+    "margin": 0.1,
+    "rule": "단가표 금액 = 외주 원가(오프린트미 소비자가, 부가세 포함). 판매가(부가세 별도) = 원가 ÷ 1.1 × 1.1(마진 10%)."
+  },
+  "note": "소유자 지시(2026-12-08 02:19): 외주 인쇄업체 계약 없음, 판매 마진 10%, 오프린트미 참고. 원가는 소유자 실제 결제 내역과 오프린트미 공개 가격(2026-12-08 조회) 기준. 결제·발주는 운영자 확인 후 진행.",
   "items": {
-    "banners": {
-      "confirmed": true,
-      "basis": "per_m2",
-      "unit_krw": 13000,
-      "setup_krw": 0,
-      "min_krw": 15000,
-      "includes": "현수막 천 실사 출력 + 열재단·아일렛",
-      "source": "숨고 현수막 제작 평균 건당 45,000원 · 2026-12-07 운영자 견적 53,000원(3000×1000mm) 대비 3㎡ 39,000원"
-    },
     "cards": {
       "confirmed": true,
       "basis": "per_100",
-      "unit_krw": 1600,
-      "setup_krw": 4000,
-      "min_krw": 5600,
-      "duplex_factor": 1.25,
-      "includes": "일반지(스노우 250g) 90×50mm, 단면 기준 · 양면 ×1.25",
-      "source": "크몽 공개가: 일반지 양면 200매 9,000원 · 일반지 양면 500매 16,000원 → 양면 200매 9,000원 · 500매 15,000원"
+      "unit_krw": 1440,
+      "setup_krw": 0,
+      "min_krw": 3000,
+      "includes": "베이직 명함 90×50mm 소프트 무코팅 250g 직각",
+      "source": "소유자 오프린트미 결제 내역(2026-12): 500매 7,200원 · 1,000매 14,400원 / 오프린트미 명함 50장부터 3,000원"
     },
     "flyers": {
       "confirmed": true,
       "basis": "per_unit",
-      "unit_krw": 9,
-      "setup_krw": 22000,
-      "min_krw": 30000,
-      "duplex_factor": 1.33,
-      "includes": "아트지 90~100g 원지(A4) 장당, N분할 재단은 원지 매수 기준 · 단면 기준 · 양면 ×1.33",
-      "source": "크몽 공개가(VAT 포함): A4 단면 4,000매 66,000원 · 2,000매 49,500원 · A4 양면 4,000매 88,000원 → 단면 4,000매 58,000원"
-    },
-    "posters": {
-      "confirmed": true,
-      "basis": "per_m2",
-      "unit_krw": 4400,
+      "unit_krw": 20,
       "setup_krw": 20000,
-      "min_krw": 25000,
-      "duplex_factor": 1.6,
-      "includes": "아트지 150g, 면적(㎡)×장수 · 단면 기준",
-      "source": "크몽 공개가: 아트 150g A2 단면 100매 135,000원 → A2 100매 130,000원"
-    },
-    "stickers": {
-      "confirmed": true,
-      "basis": "per_unit",
-      "unit_krw": 10,
-      "setup_krw": 8000,
-      "min_krw": 15000,
-      "label_match": "^(?!.*(홀로그램|PVC)).*$",
-      "includes": "아트지 유광코팅, 지름·변 60mm 이하 재단형",
-      "source": "크몽 공개가: 원형 55mm 1,000매 15,000~22,000원 · glasswallet 50mm 1,000장 24,000원 → 1,000매 18,000원"
+      "min_krw": 4767,
+      "duplex_factor": 1.33,
+      "includes": "A4 원지 장당, N분할 재단은 원지 매수 기준 · 단면 기준 · 양면 ×1.33",
+      "source": "오프린트미 블로그 단가 시뮬레이션: A4 양면 500장 약 3만~5만 원 · 2,000장 약 6만~10만 원(중간값) / 소량 전단 4,767원~"
     },
     "booklets": {
       "confirmed": true,
       "basis": "per_unit",
-      "unit_krw": 165,
-      "setup_krw": 55000,
-      "min_krw": 60000,
-      "label_match": "(2단|3단|접지|리플렛)",
-      "includes": "A4 2·3단 접지 리플렛, 아트지 100g 양면 · 다쪽 책자는 담당자 견적",
-      "source": "크몽 공개가: A4 3단 아트 100g 양면 400매 119,834원 · 1,000매 244,000원 → 400매 121,000원 · 1,000매 220,000원"
+      "unit_krw": 200,
+      "setup_krw": 5000,
+      "min_krw": 8900,
+      "label_match": "(2단|3단|접지|리플렛|리플릿)",
+      "includes": "A4 2·3단 접지 리플릿 · 다쪽 책자는 담당자 견적",
+      "source": "오프린트미 블로그: A4 3단 접지 브로슈어 500부 약 8만~13만 원(중간값) / 리플렛·브로슈어 8,900원~"
+    },
+    "posters": {
+      "confirmed": true,
+      "basis": "per_m2",
+      "unit_krw": 5400,
+      "setup_krw": 0,
+      "min_krw": 1400,
+      "duplex_factor": 1.6,
+      "includes": "면적(㎡)×장수 · 단면 기준",
+      "source": "오프린트미 포스터 1,400원~ / 크몽 공개가 A2 아트 150g 100매 135,000원 — 장당 원가 확인필요"
+    },
+    "stickers": {
+      "confirmed": true,
+      "basis": "per_unit",
+      "unit_krw": 17,
+      "setup_krw": 0,
+      "min_krw": 5000,
+      "label_match": "^(?!.*(홀로그램|투명|PVC)).*$",
+      "includes": "싱글(재단형) 원형·사각·타원",
+      "source": "오프린트미 원형·직사각 싱글 스티커 17원/개~ · 소유자 결제 와이드 시트 50장 18,000원 — 최소 주문액 확인필요"
+    },
+    "banners": {
+      "confirmed": true,
+      "basis": "per_m2",
+      "unit_krw": 7000,
+      "setup_krw": 0,
+      "min_krw": 4200,
+      "includes": "현수막 천 실사 출력 + 열재단·아일렛",
+      "source": "오프린트미 현수막 4,200원~ · 크몽 500×90cm 30,000원 — ㎡당 원가 확인필요"
     }
   }
 }
