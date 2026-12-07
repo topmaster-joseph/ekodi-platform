@@ -696,6 +696,8 @@ const sharedSiteTouched=changedFiles.some(file=>
   file==='workspace-admin-page.js'||
   // The Church pastor admin page is compiled into the shared Site Core route.
   file==='church-pastor-admin-page.js'||
+  // The Mission 모임준비실 route is compiled into the same router/Site Core workers.
+  file==='mission-prep-room.js'||
   // AI Provider administrator bundle and shared provider client are owned by the Site Core.
   file==='admin-provider-control.js'||
   // The AI operations center is compiled into the same admin bundle (scripts/build.mjs).
