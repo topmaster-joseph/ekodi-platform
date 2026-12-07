@@ -12,6 +12,8 @@ on:
       - 'scripts/sql/print-intake-postflight.sql'
       - 'supabase/migrations/20261207010500_platform_admin_helper.sql'
       - 'supabase/migrations/20261207011000_print_design_library.sql'
+      - 'supabase/migrations/20261207193000_print_design_library_members.sql'
+      - 'test/print-design-library-members.test.mjs'
       - 'test/print-platform-admin-helper.test.mjs'
       - 'scripts/sql/print-intake-design-library-*.sql'
       - 'test/print-design-library.test.mjs'
@@ -53,6 +55,11 @@ env:
   DESIGN_PREFLIGHT: scripts/sql/print-intake-design-library-preflight.sql
   DESIGN_POSTFLIGHT: scripts/sql/print-intake-design-library-postflight.sql
   PINNED_DESIGN_BLOB: 395db035697590fa20d2c120464585414e0d41b1
+  # Owner-approved 2026-12-07: '내 시안' open to all signed-in members, owner-only, member quota.
+  MEMBERS_MIGRATION: supabase/migrations/20261207193000_print_design_library_members.sql
+  MEMBERS_PREFLIGHT: scripts/sql/print-intake-design-library-members-preflight.sql
+  MEMBERS_POSTFLIGHT: scripts/sql/print-intake-design-library-members-postflight.sql
+  PINNED_MEMBERS_BLOB: 2ede6d7a14f9ac584b330108f8ea9a342763c96b
   DEV_PROJECT: lxcxwbdwwojjkgybbqii
   PROD_PROJECT: renzehysxirjilvdxacv
 
@@ -71,7 +78,10 @@ jobs:
           node --check print-studio/studio.js
           node --check print-studio/orders.js
           node --check print-studio/design-library.js
-          node --test test/print-design-library.test.mjs test/print-platform-admin-helper.test.mjs
+          node --test test/print-design-library.test.mjs test/print-platform-admin-helper.test.mjs test/print-design-library-members.test.mjs
+          test "$(git hash-object "$MEMBERS_MIGRATION")" = "$PINNED_MEMBERS_BLOB"
+          test -s "$MEMBERS_PREFLIGHT" && test -s "$MEMBERS_POSTFLIGHT"
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column|grant[[:space:]]+(all|update|delete))' "$MEMBERS_MIGRATION"
           test "$(git hash-object "$ADMIN_HELPER_MIGRATION")" = "$PINNED_ADMIN_HELPER_BLOB"
           test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
           test -s "$DESIGN_PREFLIGHT" && test -s "$DESIGN_POSTFLIGHT"
@@ -114,6 +124,7 @@ jobs:
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
           test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
           test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
+          test "$(git hash-object "$MEMBERS_MIGRATION")" = "$PINNED_MEMBERS_BLOB"
           [[ "$RELEASE_BRANCH" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]]
           [[ "$RELEASE_TASK" =~ ^orch_[a-zA-Z0-9_-]+$ ]]
           test "${RELEASE_BRANCH##*/}" = "$RELEASE_TASK"
@@ -284,3 +295,29 @@ jobs:
             jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-design-proof-result.json >/dev/null
           done
           echo 'Private order-independent design library verified in both environments.'
+
+      - name: Guarded member access for the design library (development then production)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$MEMBERS_MIGRATION")" = "$PINNED_MEMBERS_BLOB"
+          q() { # $1 project, $2 sql file, $3 read_only, $4 output
+            jq -Rs --argjson ro "$3" '{query:.,read_only:$ro}' "$2" > /tmp/ekodi-members-req.json
+            code=$(curl -sS --max-time 75 -o "$4" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$1/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-members-req.json)
+            test "$code" = 201
+          }
+          for project in "$DEV_PROJECT" "$PROD_PROJECT"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+            q "$project" "$MEMBERS_PREFLIGHT" true /tmp/ekodi-members-pre.json
+            jq -e 'length == 1 and (.[0].fresh == true or .[0].all_present == true)' /tmp/ekodi-members-pre.json >/dev/null
+            if jq -e '.[0].fresh == true' /tmp/ekodi-members-pre.json >/dev/null; then
+              q "$project" "$MEMBERS_MIGRATION" false /tmp/ekodi-members-write.json
+            fi
+            q "$project" "$MEMBERS_POSTFLIGHT" true /tmp/ekodi-members-proof.json
+            jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-members-proof.json >/dev/null
+            echo "member access verified on $project"
+          done
+          echo 'Design library: every signed-in member reads/writes only own originals; member quota enforced; bucket private.'

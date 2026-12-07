@@ -67,3 +67,4 @@ body[data-print-admin="1"] .hero{display:none}
 .design-preview{margin:8px 0 10px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:#fafcfb;font-size:13px;color:var(--muted)}.design-preview img{display:block;max-width:100%;max-height:340px;margin:0 auto;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
 @media (max-width:560px){.admin-print-order{padding:12px 10px;margin:6px 0 16px;border-radius:14px}.admin-print-head h2{font-size:19px}.admin-print-create{margin-left:0;width:100%;text-align:center}.admin-print-tabs button{padding:7px 10px;font-size:13px}}
 .admin-print-order #printDesignLibrary{display:flex;flex-direction:column}.admin-print-order #printDesignLibrary>.heading{order:-2}.admin-print-order #printDesignLibrary>.panel:not(form){order:-1}
+#printDesignPresetField[hidden]{display:none!important}
