@@ -53,3 +53,18 @@ test('Christmas artwork presets match the verified source fingerprints; orders r
   assert.match(js,/원본 저장·다운로드·SHA-256 일치 확인 완료/);
   assert.doesNotMatch(js,/\/rest\/v1\/print_requests|\/payments\/charge/);
 });
+
+test('BBQ·PizzaMaru joint flyer preset is the pinned approved original, quantity left to the super admin',async()=>{
+  const {createHash}=await import('node:crypto');
+  const png=readFileSync(new URL('../print-studio/originals/bbq-pizzamaru-a4-4up-flyer.png',import.meta.url));
+  assert.equal(png.length,1986826);
+  assert.equal(createHash('sha256').update(png).digest('hex'),'4250b447abcc085a05ed9a8cb56e7fbd19209227c46802cee8c0ce44b097e840');
+  assert.equal(png.readUInt32BE(16),2481);assert.equal(png.readUInt32BE(20),3508);
+  assert.match(html,/<option value="cmpmyi-joint-flyer">/);
+  assert.match(js,/'cmpmyi-joint-flyer':\{kind:'flyers'[^}]*quantity:null[^}]*bytes:1986826,hash:'4250b447abcc085a05ed9a8cb56e7fbd19209227c46802cee8c0ce44b097e840'/);
+  assert.match(js,/source:'\/print\/originals\/bbq-pizzamaru-a4-4up-flyer\.png'/);
+  assert.match(js,/b.size!==p.bytes\|\|await sha\(b\)!==p.hash/);
+  assert.match(js,/credentials:'omit'/);
+  assert.match(js,/if\(p\.quantity\)\{/);
+  assert.match(js,/if\(registeredPreset\.quantity\)\{/);
+});
