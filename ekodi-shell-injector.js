@@ -184,7 +184,7 @@ class TenantReadabilityHtmlInjector{
   element(element){element.setAttribute('data-ekodi-tenant-readability',TENANT_READABILITY_VERSION);}
 }
 class TenantReadabilityHeadInjector{
-  element(element){element.append(`<link rel="stylesheet" href="${SHELL_TENANT_READABILITY_STYLE}" data-ekodi-tenant-readability-style="${TENANT_READABILITY_VERSION}"><script src="${SHELL_MOBILE_HEADER_SCRIPT}" defer data-ekodi-tenant-mobile-header="${TENANT_READABILITY_VERSION}"></script>`,{html:true});}
+  element(element){element.append(`<link rel="stylesheet" href="${SHELL_TENANT_READABILITY_STYLE}" data-ekodi-tenant-readability-style="${TENANT_READABILITY_VERSION}"><script src="${SHELL_MOBILE_HEADER_SCRIPT}" defer data-ekodi-tenant-mobile-header="${TENANT_READABILITY_VERSION}"></script><script type="module" src="/points-presence-boot.js" data-ekodi-points-boot="v1"></script>`,{html:true});}
 }
 class TenantOperatingSpaceExistingMarkerRemover{
   element(element){element.remove();}

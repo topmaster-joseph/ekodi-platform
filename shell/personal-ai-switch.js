@@ -195,8 +195,10 @@ function paintChip(){
     chip.addEventListener('click',()=>{choose();});
   }
   if(chip.previousElementSibling!==auth)auth.after(chip);
-  chip.textContent='AI · '+(statusCache?currentLabel(statusCache):'내 AI');
-  if(!statusCache)status().then(st=>{chip.textContent='AI · '+currentLabel(st);}).catch(()=>{});
+  // Owner request 2026-12-07: show "AI 자동" instead of "AI · 에코디 자동".
+  const chipText=l=>l==='에코디 자동'?'AI 자동':'AI · '+l;
+  chip.textContent=chipText(statusCache?currentLabel(statusCache):'내 AI');
+  if(!statusCache)status().then(st=>{chip.textContent=chipText(currentLabel(st));}).catch(()=>{});
 }
 
 function handleReturn(){
