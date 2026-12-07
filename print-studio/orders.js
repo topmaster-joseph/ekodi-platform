@@ -187,6 +187,9 @@
   function refreshHeader(auth){
     $('headerPrintLogin').href=auth?'#dashboardTitle':loginUrl();
     $('headerPrintLogin').textContent=auth?'내 인쇄 요청':'통합 로그인';
+    // Workspace intro login (/print/designs/, /print/orders/) disappears once signed in.
+    const viewLogin=document.getElementById('printViewLogin');
+    if(viewLogin)viewLogin.hidden=!!auth;
   }
   window.addEventListener('storage',event=>{
     if(event.key===SESSION_KEY||event.key===null){

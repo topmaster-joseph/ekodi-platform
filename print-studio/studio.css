@@ -58,3 +58,4 @@
 body[data-print-view] .hero,body[data-print-view] section[aria-labelledby="category-title"],body[data-print-view] #cardHandoff,body[data-print-view] #editor{display:none!important}
 body[data-print-view="designs"] #ownerPrintWorkspace,body[data-print-view="designs"] #managerActivationPanel,body[data-print-view="designs"] #operatorPanel,body[data-print-view="designs"] section.info{display:none!important}
 @media (max-width:560px){.print-tabs{gap:10px;font-size:13px}.view-intro{padding:24px 20px}}
+.view-intro .view-login[hidden]{display:none!important}
