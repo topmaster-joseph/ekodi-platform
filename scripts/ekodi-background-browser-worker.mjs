@@ -31,6 +31,10 @@ const PROFILE = Object.freeze({
   'mobile-landscape': { width:844, height:390, isMobile:true, hasTouch:true },
   tablet: { width:768, height:1024, isMobile:false, hasTouch:true },
   desktop: { width:1440, height:900, isMobile:false, hasTouch:false },
+  // AUTH-INAPP-BROWSER-001 (2026-12-08): KakaoTalk in-app browsers, so 호환(카카오톡 내부 브라우저) is proven
+  // in production rather than assumed. The UA strings follow real KakaoTalk builds (Android WebView / iOS WKWebView).
+  'kakaotalk-android': { width:390, height:844, isMobile:true, hasTouch:true, userAgent:'Mozilla/5.0 (Linux; Android 14; SM-S921N Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36;KAKAOTALK 2410560' },
+  'kakaotalk-ios': { width:390, height:844, isMobile:true, hasTouch:true, userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.9.0' },
 });
 // EKODI-AUTH-BROWSER-001 (2026-12-03): opt-in authenticated verification for member pages.
 // The one-time login token comes only from the job environment (never the task file),
@@ -379,6 +383,7 @@ export async function runTask(rawTask, options={}){
     viewport:{width:device.width,height:device.height},
     isMobile:device.isMobile,
     hasTouch:device.hasTouch,
+    ...(device.userAgent?{userAgent:device.userAgent}:{}),
     acceptDownloads:false,
   });
   const page=await context.newPage();
