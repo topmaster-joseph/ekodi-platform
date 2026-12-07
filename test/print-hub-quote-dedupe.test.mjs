@@ -36,7 +36,8 @@ test('due date: today (KST) + 4 days is the earliest, enforced on input and on s
 });
 
 test('auto quote shows only owner-confirmed unit prices and must be acknowledged before ordering',()=>{
-  for(const [k,v] of Object.entries(prices.items))assert.equal(v.confirmed,false,k+' stays unconfirmed until the owner approves');
+  assert.equal(prices.vat,'별도');
+  for(const [k,v] of Object.entries(prices.items)){assert.equal(v.confirmed,true,k);assert.ok(v.unit_krw>0&&v.min_krw>0&&v.source,k);}
   assert.match(hub,/p\.confirmed!==true/);
   assert.match(hub,/if\(d\.estimate&&!ok\.checked\)throw Error\('quote'\)/);
   assert.match(hub,/estimate_krw:d\.estimate\|\|null,price_version:/);
@@ -58,4 +59,24 @@ test('card studio previews the picked card and saves it to 내 시안 (own RLS r
   assert.match(cards,/owner_id:a\.id,product_key:'cards'/);
   assert.match(cards,/ekodi-print-designs\/'\+a\.id\+'\/'\+row\.id\+'\/original\.pdf'/);
   assert.match(cards,/\$\('saveDesign'\)\.disabled=!good/);
+});
+
+test('confirmed unit prices give market-competitive quotes (VAT 별도, 2026-12-08)',()=>{
+  const PRICES=prices;
+  const est=new Function('PRICES',[hub.match(/function areaM2\(.*\n/)[0],hub.slice(hub.indexOf('function estimate('),hub.indexOf('\n}\n',hub.indexOf('function estimate('))+2),'return estimate;'].join('\n'))(PRICES);
+  const q=(product_key,format_label,qty,o)=>est({product_key,format_label},qty,o);
+  assert.equal(q('banners','3000×1000 mm',1),39000);
+  assert.equal(q('banners','3000×900 mm',2),70200);
+  assert.equal(q('cards','명함 양면 90×50 mm',200,{sides:'양면'}),9000);
+  assert.equal(q('cards','명함 양면 90×50 mm',500,{sides:'양면'}),15000);
+  assert.equal(q('cards','명함 90×50 mm',200,{sides:'단면'}),7200);
+  assert.equal(q('flyers','A4 210×297 mm',4000,{sides:'단면'}),58000);
+  assert.equal(q('flyers','A4 210×297 mm',4000,{sides:'양면'}),77100);
+  assert.equal(q('flyers','A4 세로 4분할 재단 · 원지 210×297 mm',4000,{sides:'단면'}),31000,'4분할 = 원지 1,000장');
+  assert.equal(q('posters','A2 420×594 mm',100,{sides:'단면'}),129800);
+  assert.equal(q('stickers','업체 협의',1000),18000);
+  assert.equal(q('booklets','A4 3단 접지 리플릿 · 297×210 mm',1000,{sides:'양면'}),220000);
+  assert.equal(q('booklets','A5 148×210 mm',100),null,'다쪽 책자는 담당자 견적');
+  assert.equal(q('posters','업체 협의',10),null,'크기를 모르면 담당자 견적');
+  assert.match(hub,/estimate\(row,Number\(qty\.value\),\{sides:fields\.sides\.value,color:fields\.color\.value\}\)/);
 });

@@ -3,6 +3,27 @@
    print_design_library (본인 시안), print_requests (주문 접수), print_quotes / acceptances / fulfillment_events (진행).
    No payment or supplier order is created here; a request is the quote/production intake. */
 'use strict';
+/* 모든 인쇄 화면 공용: 편집기에서 만든 시안을 본인 '내 시안' 보관함(RLS)에 저장하고 행 id를 돌려준다. */
+(()=>{
+  const API='https://renzehysxirjilvdxacv.supabase.co',KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',SESSION='sb-renzehysxirjilvdxacv-auth-token';
+  const KINDS=['cards','banners','flyers','posters','stickers','booklets'],TYPES={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
+  const uuid=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'');
+  const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
+  function session(){try{const raw=JSON.parse(localStorage.getItem(SESSION)||'null'),s=raw?.currentSession||raw?.session||raw;if(!uuid(s?.user?.id)||!s?.access_token||Number(s.expires_at||0)*1000<Date.now()+30000)return null;return {id:s.user.id,token:s.access_token};}catch{return null}}
+  const req=(a,path,o={})=>fetch(API+path,{...o,headers:{apikey:KEY,authorization:'Bearer '+a.token,...(o.headers||{})},cache:'no-store'});
+  window.EKODIPrintSaveDesign=async function({blob,kind,title,format,fileName}){
+    const a=session();if(!a)throw Error('login');
+    const ext=TYPES[blob&&blob.type];if(!ext||!KINDS.includes(kind)||!blob.size||blob.size>20971520)throw Error('file');
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+    const row={id:crypto.randomUUID(),owner_id:a.id,product_key:kind,title:clean(title,80)||'새 시안',format_label:clean(format,120)||'업체 협의',file_name:clean(fileName,180)||('design.'+ext),file_extension:ext,sha256:sha,byte_size:blob.size};
+    const ins=await req(a,'/rest/v1/print_design_library',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify(row)});
+    if(ins.status===409){const r=await req(a,'/rest/v1/print_design_library?select=id&owner_id=eq.'+a.id+'&sha256=eq.'+sha+'&product_key=eq.'+kind+'&limit=1');const j=r.ok?await r.json():[];if(uuid(j[0]?.id))return j[0].id;throw Error('insert');}
+    if(!ins.ok)throw Error(ins.status===403?'quota':'insert');
+    const up=await req(a,'/storage/v1/object/ekodi-print-designs/'+a.id+'/'+row.id+'/original.'+ext,{method:'POST',headers:{'content-type':blob.type,'x-upsert':'false'},body:blob});
+    if(!up.ok&&up.status!==409)throw Error('upload');
+    return row.id;
+  };
+})();
 (()=>{
 const view=document.body&&document.body.dataset?document.body.dataset.printView:'';
 const root=document.getElementById('printHub');
@@ -35,13 +56,17 @@ const dueHint=()=>el('small',{class:'hub-hint',id:'hubDueHint',text:'오늘부�
 let PRICES=null;
 async function loadPrices(){try{const r=await fetch('/print/unit-prices.json',{cache:'no-store'});PRICES=r.ok?await r.json():null;}catch{PRICES=null;}}
 function areaM2(label){const m=String(label||'').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i);return m?(Number(m[1])*Number(m[2]))/1e6:0;}
-function estimate(row,qty){
+function estimate(row,qty,o={}){
   const p=PRICES&&PRICES.items&&PRICES.items[row.product_key];
   if(!p||p.confirmed!==true||!(Number(p.unit_krw)>0)||!(qty>0))return null;
-  let t;
-  if(p.basis==='per_m2'){const a=areaM2(row.format_label);if(!a)return null;t=a*p.unit_krw*qty;}
-  else if(p.basis==='per_100')t=Math.ceil(qty/100)*p.unit_krw;
-  else t=p.unit_krw*qty;
+  const label=String(row.format_label||'');
+  if(p.label_match&&!new RegExp(p.label_match).test(label))return null;   // 단가 기준과 다른 규격(예: 다쪽 책자)은 담당자 견적
+  const setup=Number(p.setup_krw)||0;let t;
+  if(p.basis==='per_m2'){const a=areaM2(label);if(!a)return null;t=setup+a*p.unit_krw*qty;}
+  else if(p.basis==='per_100')t=setup+Math.ceil(qty/100)*p.unit_krw;
+  else{const n=Number((label.match(/(\d+)\s*분할/)||[])[1])||1;t=setup+p.unit_krw*Math.ceil(qty/n);}   // N분할 재단은 원지 매수 기준
+  if(o.sides==='양면'&&Number(p.duplex_factor)>1)t*=Number(p.duplex_factor);
+  if(o.color==='흑백'&&Number(p.mono_factor)>0&&Number(p.mono_factor)<1)t*=Number(p.mono_factor);
   return Math.round(Math.max(t,Number(p.min_krw)||0)/100)*100;
 }
 const estimateText=v=>v?'자동 견적 '+won(v)+' (VAT '+(PRICES.vat||'별도')+' · 단가 기준 '+PRICES.version+')':'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
@@ -83,7 +108,7 @@ function orderFields(row,compact=false){
   const qs=QTY[row.product_key]||[1,10,100];
   const qty=el('input',{type:'number',min:1,max:100000,step:1,value:qs[0],class:'hub-qty','aria-label':'수량'});
   const est=el('p',{class:'hub-estimate','aria-live':'polite'});
-  const refresh=()=>{const v=estimate(row,Number(qty.value));est.textContent=estimateText(v);est.dataset.priced=String(!!v);
+  const refresh=()=>{const v=estimate(row,Number(qty.value),{sides:fields.sides.value,color:fields.color.value});est.textContent=estimateText(v);est.dataset.priced=String(!!v);
     // 금액이 바뀔 때만 '견적 확인' 체크를 해제한다 (주문 버튼의 재계산으로는 해제하지 않음)
     if(est.dataset.amount!==String(v)){est.dataset.amount=String(v);est.dispatchEvent(new Event('estimate'));}return v;};
   qty.addEventListener('input',refresh);
@@ -94,6 +119,7 @@ function orderFields(row,compact=false){
   const color=sel('색상',['컬러','흑백']);
   const finish=sel('후가공',row.product_key==='banners'?['열재단·아일렛','각목·끈','없음']:['없음','코팅','재단만']);
   const fields={qty,est,refresh,paper:paper.querySelector('input'),sides:sides.querySelector('select'),color:color.querySelector('select'),finish:finish.querySelector('select')};
+  fields.sides.addEventListener('change',refresh);fields.color.addEventListener('change',refresh);
   const grid=el('div',{class:'hub-grid'},el('label',{},'수량',el('span',{class:'hub-qtyrow'},qty,chips)),paper,sides,color,finish);
   if(!compact){
     fields.due=dueInput();fields.recv=el('select',{},[['discuss','협의'],['pickup','직접 수령'],['courier','택배']].map(([v,t])=>el('option',{value:v,text:t})));
@@ -174,6 +200,10 @@ async function showDesign(row,box){
   }catch{if(seq===previewSeq)pv.textContent='미리보기를 불러오지 못했습니다.';}
 }
 function renderDesigns(){
+  /* 편집기에서 막 저장한 시안(#d=<id>)이면 그 품목 탭과 시안을 바로 연다 */
+  const want=(location.hash.match(/^#d=([0-9a-f-]{36})$/i)||[])[1];
+  const target=want&&designs.find(r=>r.id===want);
+  if(target){kind=target.product_key;history.replaceState(null,'',location.pathname);}
   if(!kind)kind=(KINDS.find(([k])=>designs.some(r=>r.product_key===k))||KINDS[1])[0];
   const list=el('div',{class:'hub-list'}),detail=el('div',{class:'hub-detail'});
   const file=el('input',{type:'file',accept:'.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png',hidden:true});
@@ -186,7 +216,8 @@ function renderDesigns(){
   }
   if(!rows.length)list.append(el('p',{class:'hub-empty',text:'시안이 없습니다.'}));
   body.replaceChildren(kindTabs(renderDesigns),el('div',{class:'hub-bar'},el('a',{class:'button',href:'/print/'+(kind==='cards'?'cards':kind)+'/',text:'＋ 새로 만들기'}),el('button',{type:'button',class:'button',text:'＋ 파일 등록',onclick:()=>file.click()}),file),list,detail);
-  if(rows[0])list.querySelector('.hub-item').click();
+  const pick=target?[...list.querySelectorAll('.hub-item')][rows.indexOf(rows.find(r=>r.id===target.id||norm(r.title)===norm(target.title)))]:null;
+  (pick||list.querySelector('.hub-item'))?.click();
 }
 async function upload(f){
   const ext=TYPES[f.type];if(!ext||!f.size||f.size>20971520){say('PDF·PNG·JPG 20MB 이하만 등록됩니다.',true);return;}

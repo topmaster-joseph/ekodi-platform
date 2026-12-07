@@ -70,6 +70,19 @@ export function visibleFailureMarkers(text){
   const body=String(text||'');
   return VISIBLE_FAILURE_MARKERS.filter(([,re])=>re.test(body)).map(([id])=>id);
 }
+// CGMA-ACCOUNTING-WRITE-CANARY-001 (owner approval 2026-12-08): a logged-in canary may save and delete
+// one entry in the sandbox year 2000 ledger (no Google Sheet tab) — nothing else. The accounting server
+// enforces the same rule for the verifier account, so a wrong click cannot reach a real year.
+export const CGMA_ACCOUNTING_CANARY_POLICY='cgma-accounting-canary-2000';
+const CGMA_ACCOUNTING_API='/storage/api/control/storage/google/cheonggye-accounting';
+export function isAllowedCanaryMutation(policy,method,rawUrl){
+  if(policy!==CGMA_ACCOUNTING_CANARY_POLICY) return false;
+  let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(u.origin!==ORIGIN||u.searchParams.get('year')!=='2000') return false;
+  if(method==='POST') return u.pathname===CGMA_ACCOUNTING_API+'/entries';
+  if(method==='DELETE') return new RegExp('^'+CGMA_ACCOUNTING_API.replace(/[/]/g,'\\/')+'\\/entries\\/[0-9a-f-]{36}$').test(u.pathname);
+  return false;
+}
 function authHandoffHash(){
   const v=String(process.env.EKODI_BROWSER_AUTH_HANDOFF_HASH||'').trim();
   if(!/^[a-f0-9]{20,128}$/i.test(v)) fail('BROWSER_AUTH_HANDOFF_MISSING','Authenticated task requires a one-time handoff from the job environment');
@@ -328,6 +341,7 @@ export function normalizeTask(raw={}){
     deviceProfile,
     allowMutation:raw.allowMutation===true,
     authenticated:raw.authenticated===true,
+    mutationPolicy:raw.authenticated===true&&raw.mutationPolicy===CGMA_ACCOUNTING_CANARY_POLICY?CGMA_ACCOUNTING_CANARY_POLICY:'',
     actions:normalized,
     timeoutMs:Math.min(Math.max(Number(raw.timeoutMs)||60000,5000),120000),
   };
@@ -419,7 +433,7 @@ export async function runTask(rawTask, options={}){
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
       // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
-      if(!(method==='POST' && ((task.authenticated && isAllowedAuthenticatedPost(req.url())) || isAllowedPublicReadPost(req.url())))){
+      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url()) || (method==='POST' && ((task.authenticated && isAllowedAuthenticatedPost(req.url())) || isAllowedPublicReadPost(req.url()))))){
         blockedMutations.push({method,url:clean(req.url(),500)});
         return route.abort('blockedbyclient');
       }
