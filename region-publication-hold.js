@@ -26,6 +26,8 @@ const ADMIN_CLIENT_ASSETS=new Set([
   '/cheonggye/local-region-operations-admin.js',
   '/cheonggye/local-region-module-admin.js',
   '/cheonggye/local-region-forest-admin.js',
+  '/cheonggye/local-region-forest-cadastre-frame',
+  '/cheonggye/local-region-forest-cadastre-frame.js',
   '/cheonggye/cheonggyepass-vendor-intake-ui.js',
 ]);
 

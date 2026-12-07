@@ -706,7 +706,9 @@ async function handleForestParcels(request,env,region,projectId,subroute){
   if(!canReadOperations(access))return json(request,{authenticated:true,error:'후보지 관리 권한이 없습니다.',code:'LOCAL_REGION_PARCELS_FORBIDDEN'},403);
   if(request.method==='GET'&&subroute==='parcels/admin'){
     const {parcels,storage}=await loadForestParcels(env,region.id,projectId,{admin:true});
-    return json(request,{...forestParcelPayload(parcels,await loadForestWeights(env,region.id,projectId),storage),access:{email:access.email||'',role:access.role||''}});
+    const vworldKey=String(env.VWORLD_API_KEY||'').trim();
+    // 브이월드 키는 도메인(ekodi.kr)에 묶인 브라우저용 키이며, 인증된 운영자에게만 내려준다(공개 API에는 없음).
+    return json(request,{...forestParcelPayload(parcels,await loadForestWeights(env,region.id,projectId),storage),access:{email:access.email||'',role:access.role||''},cadastre:{enabled:Boolean(vworldKey),vworldKey:vworldKey||null,source:'브이월드 연속지적도(LP_PA_CBND_BUBUN)'}});
   }
   if(request.method!=='POST'||subroute!=='parcels/actions')return json(request,{error:'method_not_allowed'},405);
   if(!sameOriginForWrite(request))return json(request,{error:'허용되지 않은 요청 출처입니다.',code:'LOCAL_REGION_ORIGIN_FORBIDDEN'},403);

@@ -78,6 +78,7 @@ import { localRegionBySlug, localRegionFromPath, localRegionModuleFromRoute } fr
 import { localRegionPublicPage, localRegionAdminPage, localRegionAccessAdminPage, localRegionModulePublicPage, localRegionModuleAdminPage, localRegionNotFoundPage } from './local-region-page.js';
 import { localRegionForestPublicPage, localRegionForestAdminPage } from './local-region-forest-page.js';
 import { localRegionForestPublicScript, localRegionForestLeafletAsset } from './local-region-forest-public.js';
+import { localRegionForestCadastreFrame, localRegionForestCadastreFrameScript, CADASTRE_FRAME_PATH, CADASTRE_FRAME_SCRIPT_PATH } from './local-region-forest-cadastre-frame.js';
 import { localRegionForestAdminScript } from './local-region-forest-admin.js';
 import { localRegionModulePublicScript } from './local-region-module-public.js';
 import { localRegionModuleAdminScript } from './local-region-module-admin.js';
@@ -734,6 +735,8 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/cheonggye/local-region-forest-public.js')return localRegionForestPublicScript();
         if(url.pathname==='/cheonggye/local-region-forest-leaflet.js'||url.pathname==='/cheonggye/local-region-forest-leaflet.css')return localRegionForestLeafletAsset(url.pathname.endsWith('.css')?'css':'js');
         if(url.pathname==='/cheonggye/local-region-forest-admin.js')return localRegionForestAdminScript();
+        if(url.pathname===CADASTRE_FRAME_PATH)return localRegionForestCadastreFrame();
+        if(url.pathname===CADASTRE_FRAME_SCRIPT_PATH)return localRegionForestCadastreFrameScript();
         if(url.pathname==='/cheonggye/local-region-module-public.js')return localRegionModulePublicScript();
         if(url.pathname==='/cheonggye/local-region-module-admin.js')return localRegionModuleAdminScript();
         if(url.pathname==='/cheonggye/cheonggyepass-vendor-intake-ui.js')return cheonggyePassVendorIntakeScript();
