@@ -24,7 +24,7 @@ test('member access migration: owner-only for everyone, admin keeps no cross-own
 test('pre/postflight are read-only and prove owner-only access, quota and private bucket',()=>{
   for(const q of [pre,post])assert.doesNotMatch(q.replace(/'[^']*'/g,"''").replace(/--.*$/gm,''),/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|GRANT|REVOKE)\b/i,'statements stay read-only (string literals ignored)');
   assert.match(pre,/AS fresh,/);assert.match(pre,/AS all_present;/);
-  for(const k of ['row_security','anon_denied','no_update_delete','owner_only_member_access','member_quota_enforced','quota_function_locked','private_bucket'])assert.match(post,new RegExp('AS '+k+'\\b'));
+  for(const k of ['row_security','anon_denied','no_update','owner_only_member_access','member_quota_enforced','quota_function_locked','private_bucket'])assert.match(post,new RegExp('AS '+k+'\\b'));
   assert.doesNotMatch(read('scripts/sql/print-intake-design-library-postflight.sql'),/is_platform_admin/,'legacy proof must accept member policies');
 });
 

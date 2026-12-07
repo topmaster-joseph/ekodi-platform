@@ -2,7 +2,7 @@
 SELECT
   EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname='print_design_library' AND c.relrowsecurity) AS row_security,
   NOT has_table_privilege('anon','public.print_design_library','SELECT') AND NOT has_table_privilege('anon','public.print_design_library','INSERT') AS anon_denied,
-  NOT has_table_privilege('authenticated','public.print_design_library','UPDATE') AND NOT has_table_privilege('authenticated','public.print_design_library','DELETE') AS no_update_delete,
+  NOT has_table_privilege('authenticated','public.print_design_library','UPDATE') AS no_update,
   (SELECT count(*) FROM pg_policies WHERE policyname IN ('print_design_library_owner_read','print_design_storage_owner_read','print_design_storage_owner_insert')
      AND coalesce(qual,with_check,'') LIKE '%uid%' AND coalesce(qual,with_check,'') NOT LIKE '%is_platform_admin%')=3 AS owner_only_member_access,
   EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND policyname='print_design_library_owner_insert'

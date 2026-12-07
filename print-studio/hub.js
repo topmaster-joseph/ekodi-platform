@@ -52,6 +52,16 @@ async function json(a,path,o={}){const r=await req(a,path,o);if(!r.ok){const t=a
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
 function designPath(a,row){if(!uuid(row.id)||row.owner_id!==a.id||!['pdf','png','jpg'].includes(row.file_extension))throw Error('invalid_row');return a.id+'/'+row.id+'/original.'+row.file_extension;}
 const blobs=new Map();
+// Owner delete (RLS 20261207223000: own row/file only). File first while the row still authorizes it, prove it is gone, then the row.
+async function deleteDesign(a,row){
+  const p=designPath(a,row);
+  const del=await req(a,'/storage/v1/object/ekodi-print-designs',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({prefixes:[p]})});
+  if(!del.ok)throw Error('delete_file');
+  if((await req(a,'/storage/v1/object/authenticated/ekodi-print-designs/'+p)).ok)throw Error('delete_file');
+  const r=await req(a,'/rest/v1/print_design_library?id=eq.'+encodeURIComponent(row.id)+'&owner_id=eq.'+encodeURIComponent(a.id),{method:'DELETE',headers:{prefer:'return=representation'}});
+  if(!r.ok||(await r.json()).length!==1)throw Error('delete_row');
+  blobs.delete(row.id);
+}
 async function designBlob(a,row){if(blobs.has(row.id))return blobs.get(row.id);const r=await req(a,'/storage/v1/object/authenticated/ekodi-print-designs/'+designPath(a,row));if(!r.ok)throw Error('file');const b=await r.blob();blobs.set(row.id,b);return b;}
 
 const status=root.querySelector('#hubStatus');
@@ -143,7 +153,14 @@ async function showDesign(row,box){
   fields.est.addEventListener('estimate',()=>{ok.checked=false;gate();});ok.addEventListener('change',gate);gate();
   go.addEventListener('click',async()=>{go.disabled=true;try{const d=readFields(fields);if(d.estimate&&!ok.checked)throw Error('quote');const attached=await placeOrder(row,d);say('주문 접수 · '+row.title+' '+d.quantity.toLocaleString('ko-KR')+'개'+(d.estimate?' · 견적 '+won(d.estimate):'')+(attached?'':' (파일 첨부 재확인 필요)'));go.replaceWith(el('a',{class:'button primary hub-go',href:'/print/status/',text:'접수됨 · 진행 현황 보기'}));}catch(e){say(orderError(e),true);gate();}});
   const versions=row._versions>1?' · 이전 판 '+(row._versions-1)+'건 보관':'';
-  box.replaceChildren(pv,el('p',{class:'hub-meta',text:row.format_label+' · '+row.file_extension.toUpperCase()+' · '+Math.ceil(row.byte_size/1024).toLocaleString('ko-KR')+'KB · '+day(row.created_at)+versions}),grid,confirm,go);
+  const remove=el('button',{type:'button',class:'button hub-delete',text:'이 시안 삭제'});
+  remove.addEventListener('click',async()=>{
+    if(!window.confirm('「'+row.title+'」 시안('+day(row.created_at)+' 판)을 삭제할까요?\n원본 파일도 함께 지워지며 되돌릴 수 없습니다.\n이미 접수한 인쇄 주문에는 영향이 없습니다.'))return;
+    remove.disabled=true;
+    try{await deleteDesign(auth,row);await loadDesigns();renderDesigns();say('「'+row.title+'」 시안을 원본 파일과 함께 삭제했습니다.'+(row._versions>1?' 이전 판이 최신본으로 표시됩니다.':''));}
+    catch{say('삭제를 끝내지 못했습니다. 잠시 뒤 다시 눌러 주세요. (원본이 먼저 지워졌다면 다시 눌러 목록에서도 정리됩니다)',true);remove.disabled=false;}
+  });
+  box.replaceChildren(pv,el('p',{class:'hub-meta',text:row.format_label+' · '+row.file_extension.toUpperCase()+' · '+Math.ceil(row.byte_size/1024).toLocaleString('ko-KR')+'KB · '+day(row.created_at)+versions}),grid,confirm,go,remove);
   try{
     const b=await designBlob(auth,row);if(seq!==previewSeq)return;
     previewUrl=URL.createObjectURL(b);
