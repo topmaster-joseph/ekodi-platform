@@ -158,16 +158,21 @@
     box.className = 'ins-lang-toggle';
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', 'Language / 언어');
+    const shortLabels = { 'ko-KR': 'KO', en: 'EN', vi: 'VI', 'zh-CN': '中', ne: 'NE', id: 'ID', th: 'TH' };
     const labels = { 'ko-KR': '한국어', en: 'English', vi: 'Tiếng Việt', 'zh-CN': '中文', ne: 'नेपाली', id: 'Bahasa', th: 'ไทย' };
     available().forEach((locale, index) => {
       if (index) { const sep = document.createElement('span'); sep.textContent = '|'; sep.setAttribute('aria-hidden', 'true'); box.append(sep); }
       const button = document.createElement('button');
       button.type = 'button'; button.dataset.locale = locale; button.lang = locale === SOURCE ? 'ko' : locale;
-      button.textContent = labels[locale] || locale;
+      const full = document.createElement('span'); full.className = 'lang-full'; full.textContent = labels[locale] || locale;
+      const short = document.createElement('span'); short.className = 'lang-short'; short.setAttribute('aria-hidden', 'true'); short.textContent = shortLabels[locale] || locale.slice(0, 2).toUpperCase();
+      button.setAttribute('aria-label', labels[locale] || locale);
+      button.append(full, short);
       button.addEventListener('click', () => setLocale(locale));
       box.append(button);
     });
-    host.append(box);
+    const slot = host.querySelector('.ins-header-actions');
+    if (slot) slot.prepend(box); else host.append(box);
     syncToggle();
   }
   function observe() {
