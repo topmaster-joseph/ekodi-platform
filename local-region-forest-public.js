@@ -1,3 +1,4 @@
+import { LEAFLET_JS, LEAFLET_CSS } from './local-region-forest-leaflet-vendor.js';
 function clientMain(){
   const root=document.querySelector('[data-forest-project-root]');
   if(!root)return;
@@ -150,8 +151,8 @@ function clientMain(){
     if(window.L)return Promise.resolve(window.L);
     if(loading)return loading;
     loading=new Promise((resolve,reject)=>{
-      const css=document.createElement('link');css.rel='stylesheet';css.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';css.integrity='sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w==';css.crossOrigin='anonymous';
-      const js=document.createElement('script');js.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';js.integrity='sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg==';js.crossOrigin='anonymous';
+      const css=document.createElement('link');css.rel='stylesheet';css.href='/cheonggye/local-region-forest-leaflet.css?v=1.9.4';
+      const js=document.createElement('script');js.src='/cheonggye/local-region-forest-leaflet.js?v=1.9.4';
       js.onload=()=>resolve(window.L);js.onerror=()=>reject(new Error('지도 라이브러리를 불러오지 못했습니다.'));
       document.head.append(css,js);
     });
@@ -203,6 +204,10 @@ function clientMain(){
   }
   fetch('/api/local-operations/cheonggye/projects/forest/parcels',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{if(data&&Array.isArray(data.parcels)){parcelData=data;applyFilter();renderCompare()}}).catch(()=>{});
   activate(root.dataset.forestActiveTab||'overview',false);
+}
+export function localRegionForestLeafletAsset(kind){
+  const css=kind==='css';
+  return new Response(css?LEAFLET_CSS:LEAFLET_JS,{headers:{'content-type':css?'text/css; charset=utf-8':'text/javascript; charset=utf-8','cache-control':'public, max-age=86400','x-content-type-options':'nosniff','x-ekodi-route':'local-region-forest-leaflet'}});
 }
 export function localRegionForestPublicScript(){
   return new Response('(()=>{const __name=(target,value)=>Object.defineProperty(target,"name",{value,configurable:true});\n('+clientMain.toString()+')();})();',{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});

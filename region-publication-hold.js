@@ -14,7 +14,7 @@ export const CHEONGGYE_PUBLICATION_HOLD=true;
  * Every other Cheonggye surface stays private.
  */
 export const CHEONGGYE_OWNER_RELEASED_PUBLIC_ROOTS=Object.freeze(['/cheonggye/forest']);
-const OWNER_RELEASED_PUBLIC_ASSETS=new Set(['/cheonggye/local-region-forest-public.js']);
+const OWNER_RELEASED_PUBLIC_ASSETS=new Set(['/cheonggye/local-region-forest-public.js','/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css']);
 const OWNER_RELEASED_PUBLIC_APIS=new Set([
   '/api/local-operations/cheonggye/projects/forest',
   '/api/local-operations/cheonggye/projects/forest/parcels',

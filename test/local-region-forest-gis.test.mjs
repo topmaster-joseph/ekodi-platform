@@ -7,6 +7,7 @@ import {
 import { localRegionForestPublicPage, localRegionForestAdminPage } from '../local-region-forest-page.js';
 import { isCheonggyeUnreleasedPublicApi, isCheonggyeUnreleasedPublicPath, CHEONGGYE_PUBLICATION_HOLD } from '../region-publication-hold.js';
 import { loadForestParcels } from '../local-region-operations-control.js';
+import { localRegionForestLeafletAsset, localRegionForestPublicScript } from '../local-region-forest-public.js';
 
 const region={id:'local:cheonggye',siteSubject:'cheonggye',brand:'청계잇다'};
 const square={type:'Polygon',coordinates:[[[126.43,34.91],[126.431,34.91],[126.431,34.911],[126.43,34.911],[126.43,34.91]]]};
@@ -130,4 +131,16 @@ test('admin page exposes 16 management tabs and parcel/weight forms without publ
   assert.match(html,/data-forest-record-form/);
   assert.doesNotMatch(html,/data-forest-candidate-review/);
   assert.doesNotMatch(html,/name="ownerName"/);
+});
+
+test('map library is served same-origin so the platform CSP (script-src self) allows it',async()=>{
+  const js=localRegionForestLeafletAsset('js');
+  assert.equal(js.status,200);assert.match(js.headers.get('content-type'),/javascript/);
+  assert.match(await js.text(),/Leaflet 1\.9\.4/);
+  const css=localRegionForestLeafletAsset('css');
+  assert.match(css.headers.get('content-type'),/text\/css/);assert.match(await css.text(),/\.leaflet-container/);
+  const client=await localRegionForestPublicScript().text();
+  assert.match(client,/\/cheonggye\/local-region-forest-leaflet\.js/);
+  assert.doesNotMatch(client,/cdnjs|unpkg|jsdelivr/);
+  for(const path of ['/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
 });
