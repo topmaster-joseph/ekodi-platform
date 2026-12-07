@@ -45,7 +45,7 @@ export async function handleGongbang(request, env, helpers){
   if(sub === '/admin' || sub === '/manage' || sub.startsWith('/manage/')){
     return withHeaders(new Response(null, { status:307, headers:{ location:'https://ekodi.kr/admin' } }), 'no-store');
   }
-  if(STATIC_FILES.has(sub)) return staticAsset(env, request, '/gongbang' + sub);
+  if(STATIC_FILES.has(sub) || /^\/img\/[a-z]{2,12}\.webp$/.test(sub)) return staticAsset(env, request, '/gongbang' + sub);
   if(PAGE_PATHS.has(sub)) return htmlAsset(env, request, '/gongbang/', 'gongbang');
   return json({ error:'not_found', service:'ekodi-gongbang' }, 404, PUBLIC_CACHE);
 }
