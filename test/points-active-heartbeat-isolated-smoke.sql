@@ -22,14 +22,26 @@ BEGIN
     (site_id,rule_id,points,daily_cap,daily_events,min_active_seconds,enabled)
     VALUES('qa-clock','active',5,15,3,60,false);
 
-  -- Even an owner-authorized policy change cannot enable browser-reported
-  -- time awards without an explicit, reviewed new migration.
+  -- Owner decision 2026-12-07 (20261207031500_ekodi_points_active_rule_bounded):
+  -- the active rule may be enabled only inside hard server ceilings
+  -- (<=5 P/award, <=50 P and <=10 awards/day, >=60 s). Out-of-bounds stays blocked.
   v_error := NULL;
   BEGIN
-    UPDATE public.ekodi_point_rules SET enabled=true
+    UPDATE public.ekodi_point_rules SET enabled=true, points=6
     WHERE site_id='qa-clock' AND rule_id='active';
   EXCEPTION WHEN check_violation THEN v_error := 'blocked'; END;
-  IF v_error IS NULL THEN RAISE EXCEPTION 'Unsafe active rule enabled'; END IF;
+  IF v_error IS NULL THEN RAISE EXCEPTION 'Unsafe active rule enabled beyond bounded ceiling'; END IF;
+  v_error := NULL;
+  BEGIN
+    UPDATE public.ekodi_point_rules SET enabled=true, daily_cap=51
+    WHERE site_id='qa-clock' AND rule_id='active';
+  EXCEPTION WHEN check_violation THEN v_error := 'blocked'; END;
+  IF v_error IS NULL THEN RAISE EXCEPTION 'Unsafe active rule enabled beyond daily cap'; END IF;
+  -- In-bounds enabling is the approved policy; restore the disabled fixture for the checks below.
+  UPDATE public.ekodi_point_rules SET enabled=true
+  WHERE site_id='qa-clock' AND rule_id='active';
+  UPDATE public.ekodi_point_rules SET enabled=false
+  WHERE site_id='qa-clock' AND rule_id='active';
 
   PERFORM set_config('request.jwt.claim.sub','',true);
   v_error := NULL;
