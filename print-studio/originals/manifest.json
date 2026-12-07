@@ -1,0 +1,24 @@
+[
+ {
+  "kind": "banners",
+  "title": "2026년 제3회 청계면상인회 정기총회 현수막",
+  "format": "3000×1000 mm",
+  "name": "cgma-assembly-2026-banner-hires.jpg",
+  "bytes": 3559578,
+  "hash": "32bc0a05933a39dddf979bc557c0932766a7b96bd41b560cd4aa074c1656bfd8",
+  "type": "image/jpeg",
+  "source": "/print/originals/cgma-assembly-2026-banner-hires.jpg",
+  "note": "인쇄용 2판 · 11811×3937 px(100 PPI) · 1판 디자인 그대로 AI 4배 확대(EDSR)"
+ },
+ {
+  "kind": "banners",
+  "title": "2026 에코디 성탄행사 현수막",
+  "format": "3000×1000 mm",
+  "name": "ekodi-christmas-2026-banner-hires.jpg",
+  "bytes": 4714901,
+  "hash": "46c45713a4222096cae2a121164ece8e3cafe24bee9e9f8f52f83c25952745f0",
+  "type": "image/jpeg",
+  "source": "/print/originals/ekodi-christmas-2026-banner-hires.jpg",
+  "note": "인쇄용 2판 · 11811×3937 px(100 PPI) · 1판 디자인 그대로 AI 4배 확대(EDSR)"
+ }
+]

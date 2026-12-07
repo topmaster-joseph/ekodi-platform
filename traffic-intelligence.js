@@ -73,7 +73,10 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   'ekodibiz/trade':'trade', 'ekodibiz/marketing-ai':'marketing',
   'ekodibiz/mall':'mall',
   // 2026-12-04: root-level EKODI public pages (국무회의 이력, 모두의 AI 대응 현황).
-  cabinet:'cabinet', 'modu-ai':'modu-ai', pillars:'pillars', stats:'stats', trend:'trend'
+  cabinet:'cabinet', 'modu-ai':'modu-ai', pillars:'pillars', stats:'stats', trend:'trend',
+  // 2026-12-08: public route-registry surfaces that were counted as root (footer showed 404):
+  // 에코디공방, 개발자 포털, 연구, 봉사, 영상서재.
+  gongbang:'gongbang', developer:'developer', research:'edu', volunteer:'volunteer', video:'video'
 });
 const KNOWN_SITE_IDS = new Set(Object.values(ROOT_PATH_SITE_IDS));
 
