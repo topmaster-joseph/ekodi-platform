@@ -76,10 +76,15 @@
     const mount = () => render(doc, p, href);
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', mount, { once: true }); else mount();
     // 카카오톡은 한 탭에서 한 번만 자동으로 넘긴다(되돌아와도 반복하지 않음).
+    // 화면을 다 그리고 안내를 띄운 뒤에 넘긴다: 넘기기가 처리되지 않는 환경에서도 로그인 화면은 남아 있어야 한다
+    // (문서 읽는 중에 넘기면 읽기가 멈춰 빈 화면이 될 수 있음 — 에코디 브라우저 kakaotalk 프로필에서 확인, 2026-12-08).
     if (p.auto) {
       let tried = false;
       try { tried = root.sessionStorage.getItem(TRIED_KEY) === '1'; root.sessionStorage.setItem(TRIED_KEY, '1'); } catch {}
-      if (!tried) root.location.href = p.auto;
+      if (!tried) {
+        const go = () => root.setTimeout(() => { try { root.location.href = p.auto; } catch {} }, 600);
+        if (doc.readyState === 'complete') go(); else root.addEventListener('load', go, { once: true });
+      }
     }
   }
   root.EkodiInAppBrowser = Object.freeze({ detect, plan, kakaoExternalUrl, androidChromeIntent });
