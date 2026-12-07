@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SEED_PARCELS, OWNERSHIP_CLASSES, ownershipClass, evaluateParcel, normalizeWeights, buildPnu, pyeong,
-  compareParcels, toCSV, toGeoJSON, sanitizeParcelInput, publicParcel, summarizeParcels, radiusStatus, validBoundary,
+  compareParcels, toCSV, LEGAL_DONG_CODE, toGeoJSON, sanitizeParcelInput, publicParcel, summarizeParcels, radiusStatus, validBoundary,
 } from '../local-region-forest-parcels.js';
 import { localRegionForestPublicPage, localRegionForestAdminPage } from '../local-region-forest-page.js';
 import { isCheonggyeUnreleasedPublicApi, isCheonggyeUnreleasedPublicPath, CHEONGGYE_PUBLICATION_HOLD } from '../region-publication-hold.js';
@@ -51,6 +51,7 @@ test('PNU, pyeong, radius and comparison helpers are conservative',()=>{
   assert.equal(buildPnu('4684000000','산63-1'),'4684000000200630001');
   assert.equal(buildPnu('4684000000','13-3'),'4684000000100130003');
   assert.equal(buildPnu(null,'산63-1'),null);
+  assert.equal(buildPnu('4684033023','산63-1'),null,'abolished pre-2026-07-01 code must not build a PNU');
   assert.equal(pyeong(3305.785),1000);
   assert.equal(radiusStatus(SEED_PARCELS[0],[126.43,34.91],500),'unknown');
   assert.equal(radiusStatus({geometry:square},null,500),'unknown');
@@ -143,4 +144,12 @@ test('map library is served same-origin so the platform CSP (script-src self) al
   assert.match(client,/\/cheonggye\/local-region-forest-leaflet\.js/);
   assert.doesNotMatch(client,/cdnjs|unpkg|jsdelivr/);
   for(const path of ['/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
+});
+
+test('addresses follow the 2026-07-01 Jeonnam-Gwangju merger while keeping the notice-era form',()=>{
+  const p=SEED_PARCELS.find(x=>x.lot==='산60');
+  assert.equal(p.address,'전남광주통합특별시 무안군 청계면 도림리 산60');
+  assert.equal(p.noticeAddress,'전라남도 무안군 청계면 도림리 산60');
+  assert.equal(LEGAL_DONG_CODE.current,null);
+  assert.equal(LEGAL_DONG_CODE.previous.status,'reference_only');
 });
