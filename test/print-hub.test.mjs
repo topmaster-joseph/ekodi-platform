@@ -38,3 +38,15 @@ test('designs list → preview → details → 인쇄 주문하기, and batch or
 test('hub renders text via textContent/DOM only (no innerHTML of user data)',()=>{
   assert.doesNotMatch(hub,/innerHTML/);
 });
+
+test('home editor saves the design straight into 내 시안 and opens it there for ordering',()=>{
+  const studio=readFileSync(new URL('print-studio/studio.js',root),'utf8');
+  assert.match(shell,/<button type="button" class="primary" id="saveToDesigns">내 시안에 저장<\/button>/);
+  assert.match(shell,/id="requestQuote" disabled hidden/,'legacy quote request is replaced by 내 시안 ordering');
+  assert.match(studio,/window\.EKODIPrintSaveDesign\(\{blob,kind:category,title:d\.headline,format:d\.label/);
+  assert.match(studio,/location\.href='\/print\/designs\/#d='\+id/);
+  assert.match(studio,/Math\.min\(300\/25\.4,6000\/Math\.max\(d\.width,d\.height\)\)/,'print PNG capped at 300 PPI / 6000 px');
+  assert.match(hub,/window\.EKODIPrintSaveDesign=async function/);
+  assert.match(hub,/'\/storage\/v1\/object\/ekodi-print-designs\/'\+a\.id\+'\/'\+row\.id\+'\/original\.'\+ext/);
+  assert.match(hub,/location\.hash\.match\(\/\^#d=/);
+});
