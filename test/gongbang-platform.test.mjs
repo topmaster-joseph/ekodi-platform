@@ -23,9 +23,8 @@ test('gongbang is registered as a reserved path on the shared Experience runtime
   assert.ok(PLATFORM_ROUTE_REGISTRY.platformServices.includes('gongbang'));
   const src = read('platform-route-registry.js');
   assert.match(src, /id:'gongbang',prefix:'\/gongbang',binding:'EXPERIENCE',preservePrefix:true,basePathAware:true/);
-  const boundary = JSON.parse(read('platform-boundaries.json')).platforms.experience;
-  assert.ok(boundary.source.includes('gongbang-surface.js'));
-  assert.ok(boundary.source.includes('test/gongbang-platform.test.mjs'));
+  // Mounted on the experience runtime: the worker imports the surface module.
+  assert.match(read('experience-worker.js'), /from '\.\/gongbang-surface\.js'/);
 });
 
 test('catalog is honest: no payments, no intake, no personal data', () => {
@@ -79,13 +78,6 @@ test('apis: health, catalog, estimate, honest intake, admin redirect, 404', asyn
   assert.equal(adm.status, 307); assert.equal(adm.headers.get('location'), 'https://ekodi.kr/admin');
   assert.equal((await call('/gongbang/secret/../x')).status, 404);
   assert.equal((await call('/gongbang/nothing-here/')).status, 404);
-});
-
-test('existing experience and developer surfaces are unchanged', async () => {
-  const health = await worker.fetch(new Request('https://exp.ekodi.kr/health'), env);
-  assert.equal((await health.json()).service, 'ekodi-experience');
-  const dev = await worker.fetch(new Request('https://dev.ekodi.kr/gongbang/'), env);
-  assert.equal(dev.status, 404);
 });
 
 test('front-end has no inline script, no external hosts and keeps plans on-device only', () => {

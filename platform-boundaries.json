@@ -176,20 +176,17 @@
     },
     "experience": {
       "kind": "common-service-platform",
-      "publicName": "EKODI Experience + Developer + Gongbang",
+      "publicName": "EKODI Experience + Developer",
       "source": [
         "experience/**",
         "experience-catalog.js",
         "experience-worker.js",
         "developer-public-contract.js",
-        "gongbang-catalog.js",
-        "gongbang-surface.js",
         "secure-projection.js",
         "wrangler.experience.toml",
         "wrangler.experience.staging.toml",
         "test/experience-platform.test.mjs",
         "test/developer-portal.test.mjs",
-        "test/gongbang-platform.test.mjs",
         "deploy/manifests/experience.worker.json"
       ],
       "domains": [
