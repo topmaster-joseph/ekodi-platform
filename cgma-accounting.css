@@ -203,3 +203,6 @@
 .cgma-acc-proofs figcaption span{color:var(--acc-muted);font-size:.75rem}
 .cgma-acc-proofs figcaption button{margin-left:auto;font-size:.75rem}
 @media print{.cgma-acc-proof-btn,.cgma-acc-proofs figcaption button{display:none!important}.cgma-acc-proofs figure{break-inside:avoid}.cgma-acc-proofs img{max-height:none}}
+
+.cgma-acc-proof-pub{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-weight:700;font-size:.8rem;cursor:pointer}.cgma-acc-proof-pub input{width:18px;height:18px;accent-color:#174e3b}.cgma-acc-proof-pub+button{margin-left:6px}
+@media print{.cgma-acc-proof-pub{display:none}}

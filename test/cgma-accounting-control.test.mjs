@@ -247,7 +247,9 @@ test('public summary is hidden until a manager publishes the year, then exposes 
   assert.equal(pub.body.balance, 3182412);
   assert.equal(pub.body.expense.items.find(i => i.name === '회의비').budget, 1000000);
   const text = JSON.stringify(pub.body);
-  for (const secret of ['상점가', '가게A', '333444', 'TESTSHEET', 'entries', 'accounts']) assert.ok(!text.includes(secret), `leaks ${secret}`);
+  // 2026-12-07: 결산 공개에는 통장현황(용도·은행·잔액)을 함께 내되, 계좌번호·거래 내역은 계속 내보내지 않는다.
+  for (const secret of ['상점가', '가게A', '333444', 'TESTSHEET', 'entries', '"number"']) assert.ok(!text.includes(secret), `leaks ${secret}`);
+  assert.ok(Array.isArray(pub.body.bankAccounts));
   assert.equal((await anon('20x6')).status, 400);
   assert.deepEqual((await h.call('GET')).body.settings.publicYears, ['2026']);
   assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET })).status, 200);
@@ -396,4 +398,54 @@ test('managers upload a passbook photo (final balance proof) per account and yea
   assert.equal((await jsonCall('DELETE', `/proofs/${proofId}`)).status, 200);
   assert.equal(store.size, 0);
   assert.equal((await jsonCall('GET', '')).body.accounts.find(a => a.id === id).proof, null);
+});
+
+test('passbook photo can be published to the assembly settlement; public image only while published and the year is public', async () => {
+  const store = new Map();
+  const R2_BUCKET = { put:async (k, v, o) => { store.set(k, { v:new Uint8Array(v), type:o?.httpMetadata?.contentType }); }, get:async k => store.has(k) ? { body:store.get(k).v } : null, delete:async k => { store.delete(k); } };
+  const db = d1();
+  let role = 'manager';
+  const deps = { base:BASE, json, adminSession:async () => ({ response:json({}, 403) }), supabaseJson:async path => path.startsWith('/auth') ? { id:'u', email:`${role}@cgma.kr` } : [{ tenant:'cheonggye', tenant_id:'x', authorization_role:role === 'manager' ? 'admin' : 'member' }], workspaceSlugs:new Set(['cheonggye', 'cgma']), adminRoles:new Set(['admin', 'manager', 'owner']), fetch:async () => new Response('') };
+  const env = { DB:db, R2_BUCKET };
+  const raw = (method, path, body, headers = {}, auth = true) => handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting${path}${path.includes('?') ? '' : '?year=2026'}`, { method, headers:{ ...(auth ? { authorization:'Bearer a.b.c' } : {}), ...headers }, body }), env, deps);
+  const jsonCall = async (method, path, body) => { const r = await raw(method, path, body ? JSON.stringify(body) : undefined, { 'content-type':'application/json' }); return { status:r.status, body:await r.json() }; };
+  await jsonCall('GET', '');
+  const id = (await jsonCall('POST', '/accounts', { purpose:'적립금 계좌', bank:'신협', number:'131 022 192472', balance:'12615' })).body.id;
+  await jsonCall('POST', '/budget', { year:'2026', direction:'in', name:'기존회비', basis:'', budget:'100' });
+  const proofId = (await (await raw('POST', `/accounts/${id}/proof`, new Uint8Array([255, 216, 255, 9]), { 'content-type':'image/jpeg' })).json()).id;
+  const pub = (await raw('GET', `/public-proofs/${proofId}`, undefined, {}, false));
+  assert.equal(pub.status, 404, 'not public before publish');
+  assert.equal((await jsonCall('PUT', `/proofs/${proofId}/publish`, { published:'yes' })).status, 400);
+  assert.equal((await jsonCall('PUT', `/proofs/${proofId}/publish`, { published:true })).status, 200);
+  assert.equal((await jsonCall('GET', '')).body.accounts.find(a => a.id === id).proof.published, true);
+  assert.equal((await raw('GET', `/public-proofs/${proofId}`, undefined, {}, false)).status, 404, 'year not published yet');
+  assert.equal((await jsonCall('PUT', '/settings', { publicYears:['2026'] })).status, 200);
+  const image = await raw('GET', `/public-proofs/${proofId}`, undefined, {}, false);
+  assert.equal(image.status, 200);
+  assert.deepEqual([...new Uint8Array(await image.arrayBuffer())], [255, 216, 255, 9]);
+  const summary = await (await raw('GET', '/public-summary?year=2026', undefined, {}, false)).json();
+  const reserve = summary.bankAccounts.find(a => a.purpose === '적립금 계좌');
+  assert.equal(reserve.balance, 12615);
+  assert.equal(reserve.proof.id, proofId);
+  assert.ok(!JSON.stringify(summary).includes('192472'), 'account number stays private');
+  role = 'member';
+  assert.equal((await jsonCall('PUT', `/proofs/${proofId}/publish`, { published:false })).status, 403);
+  role = 'manager';
+  assert.equal((await jsonCall('PUT', `/proofs/${proofId}/publish`, { published:false })).status, 200);
+  assert.equal((await raw('GET', `/public-proofs/${proofId}`, undefined, {}, false)).status, 404);
+  assert.equal((await (await raw('GET', '/public-summary?year=2026', undefined, {}, false)).json()).bankAccounts[0].proof, null);
+});
+
+test('2027 reserve budget moves from income to expense once (never touches years with entries)', async () => {
+  const db = d1();
+  const { ensureAccountingSchema } = await import('../cgma-accounting-control.js');
+  db.sqlite.exec(`CREATE TABLE cgma_acc_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+  db.sqlite.exec(`CREATE TABLE cgma_acc_budget (id TEXT PRIMARY KEY, year TEXT NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '', budget INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '')`);
+  db.sqlite.exec(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget) VALUES ('a','2027','in','적립금','기존 적립금(신협통장)',0),('b','2027','out','적립금','상인 역량강화 적립금',600000),('c','2026','in','적립금','기존',0)`);
+  await ensureAccountingSchema(db);
+  const rows = db.sqlite.prepare(`SELECT id,basis FROM cgma_acc_budget ORDER BY id`).all().map(r => ({ ...r }));
+  assert.deepEqual(rows, [{ id:'b', basis:'상인 역량강화 적립금 (신협 적립금 계좌로 이체)' }, { id:'c', basis:'기존' }]);
+  db.sqlite.exec(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget) VALUES ('d','2027','in','적립금','',0)`);
+  await ensureAccountingSchema(db);
+  assert.equal(db.sqlite.prepare(`SELECT count(*) n FROM cgma_acc_budget WHERE id='d'`).get().n, 1, 'runs once only');
 });
