@@ -53,7 +53,7 @@ test('authenticated workflow: main only, masked one-time login, least-privilege 
   assert.match(wf,/::add-mask::\$service/);
   assert.match(wf,/browser-verifier@ekodi\.kr/);
   assert.match(wf,/is_system,grade\) select '에코디 점검계정','\$VERIFIER_EMAIL',true,'associate'/);
-  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting'\]/);
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting', '\/cgma\/admin\/accounting\?year=2000'\]/);
   // EKODI-AUTH-BROWSER-ADMIN-001 (owner approval 2026-12-07, 'A방식'): admin role exists only for the job.
   assert.match(wf,/name: Grant job-scoped site-admin role \(admin surfaces only\)\n        if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\)/);
   assert.match(wf,/source='ekodi-auth-browser-ephemeral'/);
@@ -62,7 +62,11 @@ test('authenticated workflow: main only, masked one-time login, least-privilege 
   assert.doesNotMatch(wf,/allowMutation:true/);
   // 통합 로그인 실증(/my): 같은 에코디 ID가 다시 로그인하지 않고 다른 사이트에서도 인식된다. 쓰기는 하지 않는다.
   assert.match(wf,/"path":"\/mnubiz\/members"\},\{"type":"waitFor","selector":"#mb-profile"/);
-  assert.doesNotMatch(wf,/"type":"(click|fill|press)"/);
+  // Only the owner-approved 2000년 sandbox write canary (CGMA-ACCOUNTING-WRITE-CANARY-001) may click or fill.
+  const canaryAt=wf.indexOf('/cgma/admin/accounting\\?year=2000)');
+  const withoutCanary=wf.slice(0,canaryAt)+wf.slice(wf.indexOf(';;',canaryAt));
+  assert.ok(canaryAt>0,'canary case present');
+  assert.doesNotMatch(withoutCanary,/"type":"(click|fill|press)"/);
   assert.match(wf,/assertHidden","selector":"#mb-directory"/);
   assert.match(wf,/bodyText != "\[authenticated-redacted\]"/);
   assert.match(wf,/rm -rf artifacts/);
@@ -139,8 +143,8 @@ test('cgma admin proof checks newest-first order and the year column without rec
 
 test('cgma 수입·지출 manager view is an allowlisted logged-in proof that never saves (2026-12-07)',()=>{
   const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
-  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting'\]/);
-  const line=wf.split('\n').find(l=>l.includes('"selector":"#cgmaAccPanel"'));
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting', '\/cgma\/admin\/accounting\?year=2000'\]/);
+  const line=wf.split('\n').find(l=>l.includes('"selector":"#cgmaAccPanel"')&&l.includes('"selector":".cgma-acc-table"'));
   assert.ok(line,'accounting actions present');
   assert.match(line,/"text":"총무 관리"/);           // server answered role=manager for a site admin
   assert.match(line,/"selector":".cgma-acc-table"/);
