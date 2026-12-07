@@ -135,21 +135,28 @@ function setupAdvisorChat(){
 }
 function addChatMessage(role,text,save=true){state.advisorChat.messages.push({id:uid(),role,text:String(text).slice(0,2400),createdAt:new Date().toISOString()});if(state.advisorChat.messages.length>60)state.advisorChat.messages=state.advisorChat.messages.slice(-60);if(save)saveState();}
 function renderAdvisorChat(){const host=document.getElementById('chatMessages');if(!host)return;host.innerHTML=state.advisorChat.messages.map(m=>`<article class="chat-message ${m.role==='user'?'user':'assistant'}"><span>${m.role==='user'?'나':'AI'}</span><p>${esc(m.text)}</p></article>`).join('');host.scrollTop=host.scrollHeight;}
-function needsHuman(text){return /(설계사|전화|연락|상담원|사람과|사람 상담|가입 상담|직접 상담|콜백)/i.test(text);}
+function needsHuman(text){return /(설계사|전화|연락|상담원|사람과|사람 상담|가입 상담|직접 상담|콜백|\bagent\b|call me|phone|talk to (a )?(person|human)|callback)/i.test(text);}
+function replyInUserLanguage(question,reply){
+  // Answer in the language the customer wrote in (or the selected UI language), using the reviewed catalog.
+  const i18n=window.EKODIInsuranceI18n;if(!i18n?.translate)return reply;
+  const asksInEnglish=!/[\uac00-\ud7a3]/.test(question)&&/[a-z]{2,}/i.test(question);
+  if(!asksInEnglish&&i18n.lang()!=='en')return reply;
+  return i18n.translate(reply,'en')??reply;
+}
 function aiReply(text){
   const q=text.trim();
   if(needsHuman(q))return '네. 실제 설계사의 설명이나 전화상담이 꼭 필요하시면 연결 요청을 남길 수 있습니다. 오른쪽의 “설계사 전화상담 요청”에서 연락처를 입력해 주세요. AI 상담내용은 요약과 함께 상담 담당자에게 전달하도록 설계합니다.';
-  if(/(청구|병원|진료|입원|수술|실손|사고)/i.test(q))return '보험청구는 먼저 ① 어떤 보험에 가입했는지 ② 어떤 진료·사고였는지 ③ 보험사에서 요구하는 기본 증빙이 무엇인지 순서로 확인하면 좋습니다. 제가 지급 가능성을 확정할 수는 없지만 준비서류와 확인순서는 정리해 드릴 수 있습니다. “청구도움” 화면에 상황과 금액을 간단히 입력하면 기본 체크리스트를 볼 수 있어요.';
-  if(/(추천|어떤 보험|뭐가 좋|가입할|상품|보험사)/i.test(q))return '특정 보험사나 상품을 바로 골라 권하는 방식으로는 답하지 않겠습니다. 먼저 현재 가입내역, 월 보험료, 가족상황, 가장 걱정되는 위험을 정리한 뒤 부족하거나 겹칠 수 있는 부분을 확인하는 것이 순서입니다. 실제 상품 설명이나 가입 절차가 필요하면 그때 설계사 전화상담을 요청할 수 있습니다.';
-  if(/(보험료|비싸|부담|줄이|해지)/i.test(q))return `보험료는 금액만 보고 줄이거나 해지하면 위험합니다. 현재 등록된 보험은 ${state.policies.length}건이고${state.policies.length?` 월 보험료 합계는 ${money(state.policies.reduce((a,p)=>a+Number(p.premium||0),0))}입니다.`:' 아직 세부 보험료를 등록하지 않았습니다.'} 보장 중복, 갱신 여부, 유지기간, 해지 시 불이익을 순서대로 확인한 뒤 판단하는 편이 안전합니다.`;
-  if(/(보장|부족|중복|점검|정리)/i.test(q)){
+  if(/(청구|병원|진료|입원|수술|실손|사고|claim|hospital|clinic|doctor|surgery|medical|accident)/i.test(q))return '보험청구는 먼저 ① 어떤 보험에 가입했는지 ② 어떤 진료·사고였는지 ③ 보험사에서 요구하는 기본 증빙이 무엇인지 순서로 확인하면 좋습니다. 제가 지급 가능성을 확정할 수는 없지만 준비서류와 확인순서는 정리해 드릴 수 있습니다. “청구도움” 화면에 상황과 금액을 간단히 입력하면 기본 체크리스트를 볼 수 있어요.';
+  if(/(추천|어떤 보험|뭐가 좋|가입할|상품|보험사|recommend|which (insurance|policy)|best (insurance|policy)|buy|sign up)/i.test(q))return '특정 보험사나 상품을 바로 골라 권하는 방식으로는 답하지 않겠습니다. 먼저 현재 가입내역, 월 보험료, 가족상황, 가장 걱정되는 위험을 정리한 뒤 부족하거나 겹칠 수 있는 부분을 확인하는 것이 순서입니다. 실제 상품 설명이나 가입 절차가 필요하면 그때 설계사 전화상담을 요청할 수 있습니다.';
+  if(/(보험료|비싸|부담|줄이|해지|premium|expensive|afford|reduce|cancel)/i.test(q))return `보험료는 금액만 보고 줄이거나 해지하면 위험합니다. 현재 등록된 보험은 ${state.policies.length}건이고${state.policies.length?` 월 보험료 합계는 ${money(state.policies.reduce((a,p)=>a+Number(p.premium||0),0))}입니다.`:' 아직 세부 보험료를 등록하지 않았습니다.'} 보장 중복, 갱신 여부, 유지기간, 해지 시 불이익을 순서대로 확인한 뒤 판단하는 편이 안전합니다.`;
+  if(/(보장|부족|중복|점검|정리|coverage|overlap|review|check my)/i.test(q)){
     const priority=state.diagnosis?.priority?.level;
     return `현재 등록 보험은 ${state.policies.length}건입니다.${priority?` 최근 AI 점검은 “${priority}” 상태로 정리되어 있습니다.`:' 아직 AI 보험점검 결과는 없습니다.'} 새 상품을 찾기 전에 각 계약의 주요 보장, 갱신조건, 월 보험료, 가족상황과 맞지 않는 부분부터 하나씩 확인해 보세요. 원하시면 어떤 항목부터 볼지 질문을 이어가겠습니다.`;
   }
-  if(/(안녕|처음|무엇을|뭘 물어)/i.test(q))return '저는 기존 보험 정리, 보험료 점검, 보장 확인 순서, 보험금 청구 준비를 도와드릴 수 있습니다. 특정 상품을 확정적으로 추천하거나 보험금 지급을 보장하지는 않습니다. 궁금한 상황을 한 문장으로 적어 주세요.';
+  if(/(안녕|처음|무엇을|뭘 물어|^hi\b|hello|help|what can you)/i.test(q))return '저는 기존 보험 정리, 보험료 점검, 보장 확인 순서, 보험금 청구 준비를 도와드릴 수 있습니다. 특정 상품을 확정적으로 추천하거나 보험금 지급을 보장하지는 않습니다. 궁금한 상황을 한 문장으로 적어 주세요.';
   return '말씀하신 내용을 기준으로 먼저 사실관계를 정리하는 것이 좋겠습니다. 현재 가입한 보험이 무엇인지, 월 보험료가 어느 정도인지, 그리고 가장 걱정되는 위험이나 해결하고 싶은 문제가 무엇인지 알려주시면 확인 순서를 함께 정리해 드릴게요. 상세 병명이나 주민번호 같은 민감정보는 적지 않으셔도 됩니다.';
 }
-function sendUserMessage(text){const clean=String(text||'').trim();if(!clean)return;addChatMessage('user',clean,false);addChatMessage('assistant',aiReply(clean),false);localStorage.setItem(KEY,JSON.stringify(state));renderAdvisorChat();renderDashboard();renderPrivacy();if(needsHuman(clean))showHumanRequest(true);}
+function sendUserMessage(text){const clean=String(text||'').trim();if(!clean)return;addChatMessage('user',clean,false);addChatMessage('assistant',replyInUserLanguage(clean,aiReply(clean)),false);localStorage.setItem(KEY,JSON.stringify(state));renderAdvisorChat();renderDashboard();renderPrivacy();if(needsHuman(clean))showHumanRequest(true);}
 function handleChatSubmit(e){e.preventDefault();const input=e.currentTarget.querySelector('#aiChatInput');sendUserMessage(input.value);input.value='';input.focus();}
 function showHumanRequest(on=true){const form=document.getElementById('humanRequestForm');if(!form)return;form.classList.toggle('hidden',!on);if(on)form.querySelector('input')?.focus();}
 function summarizeConversation(messages){const userMessages=messages.filter(m=>m.role==='user').slice(-5).map(m=>m.text.trim()).filter(Boolean);if(!userMessages.length)return 'AI 상담 후 설계사 전화연락 요청';const text=userMessages.join(' / ');return text.length>260?text.slice(0,257)+'...':text;}

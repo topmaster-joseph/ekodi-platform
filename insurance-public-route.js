@@ -3,7 +3,8 @@ import { injectEkodiShell } from './ekodi-shell-injector.js';
 const PREFIX='/insurance';
 const STATIC_ASSETS=new Set([
   'styles.css','privacy.css','chat.css','app.js','server-bridge.js',
-  'advisor.css','advisor.js'
+  'advisor.css','advisor.js',
+  'i18n.js','i18n-catalog.js','support.css','support.js','support-tasks.js'
 ]);
 const SECURITY_HEADERS=Object.freeze({
   'x-content-type-options':'nosniff',
@@ -24,6 +25,7 @@ export function insuranceAssetPath(pathname){
   // actual HTML response instead of forwarding an asset-layer redirect.
   if(path===PREFIX||path===`${PREFIX}/`)return `${PREFIX}/`;
   if(path===`${PREFIX}/advisor`||path===`${PREFIX}/advisor/`)return `${PREFIX}/advisor`;
+  if(path===`${PREFIX}/support`||path===`${PREFIX}/support/`)return `${PREFIX}/support`;
   const match=new RegExp(`^${PREFIX}/([^/]+)$`).exec(path);
   return match&&STATIC_ASSETS.has(match[1])?path:null;
 }
@@ -35,6 +37,12 @@ function truthifyAndPrefix(html,production){
     .replaceAll('="/app.js"','="/insurance/app.js"')
     .replaceAll('="/advisor.css"','="/insurance/advisor.css"')
     .replaceAll('="/advisor.js"','="/insurance/advisor.js"')
+    .replaceAll('="/support.css"','="/insurance/support.css"')
+    .replaceAll('="/support.js"','="/insurance/support.js"')
+    .replaceAll('="/support-tasks.js"','="/insurance/support-tasks.js"')
+    .replaceAll('="/i18n.js"','="/insurance/i18n.js"')
+    .replaceAll('="/i18n-catalog.js"','="/insurance/i18n-catalog.js"')
+    .replaceAll('href="/support','href="/insurance/support')
     .replaceAll('href="/"','href="/insurance"')
     .replaceAll('href="/#privacy"','href="/insurance#privacy"')
     .replace('STAGING · LOCAL ONLY','STAGING · PRIVACY FIRST')
