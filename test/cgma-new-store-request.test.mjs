@@ -11,9 +11,9 @@ test('store registration is recorded even for an existing member; plain member r
   assert.match(api, /if\(storeRequest\)q=q\.eq\("requested_role",requestedRole\)\.eq\("business_name",businessName\);/, 'duplicates are checked per store, not per person');
 });
 
-test('approval creates the store unpublished in the tenant and links the applicant', () => {
+test('approval creates the store published in the tenant and links the applicant', () => {
   assert.match(api, /if\(tenant&&\(row\.requested_role==="store_owner"\|\|row\.requested_role==="store_staff"\)&&row\.business_name\)store=await createRegisteredStore\(row\);/);
-  assert.match(api, /insert\(\{tenant_id:row\.tenant_id,slug,name:clip\(row\.business_name,160\),public_phone:storeRegistrationPhone\(row\.applicant_note\),is_published:false,order_enabled:false\}\)/);
+  assert.match(api, /insert\(\{tenant_id:row\.tenant_id,slug,name:clip\(row\.business_name,160\),public_phone:storeRegistrationPhone\(row\.applicant_note\),is_published:true,order_enabled:false\}\)/);
   assert.match(api, /if\(store\?\.id\)\{\s*const \{error:storeMemberErr\}=await admin\.from\("store_members"\)\.upsert\(\{store_id:store\.id,user_id:row\.user_id,role:row\.requested_role\}/);
 });
 
