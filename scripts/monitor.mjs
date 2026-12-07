@@ -32,6 +32,11 @@ try {
   if (error.code !== 'ENOENT') console.warn(`Ignoring invalid previous status: ${error.message}`);
 }
 
+// Name what is not online so a log reader can act without the status file.
+for (const site of results.filter(item => item.status !== 'online')) {
+  console.log(JSON.stringify({ site: site.id, status: site.status, httpStatus: site.httpStatus, error: site.error }));
+}
+
 if (shouldPublish(previous, payload)) {
   await writeFile(outputPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   console.log(JSON.stringify({ published: true, concurrency, ...payload.summary }));
