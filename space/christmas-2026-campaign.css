@@ -96,3 +96,4 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
 .christmas-page [data-invitation-position]{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.9rem;color:#444}
 .christmas-page .christmas-invitation-caption{font-size:.82rem;color:#555;text-align:center;margin:.4rem 0 0}
 @media(max-width:650px){.christmas-page .christmas-invitation-gallery{grid-template-columns:minmax(0,1fr);gap:1rem}.christmas-page .christmas-invitation-media{max-width:320px}.christmas-page .christmas-invitation-copy{text-align:center}}
+.christmas-print-admin{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:12px 14px;border:1px dashed #bd8a21;border-radius:14px;background:#fffaf0}.christmas-print-admin[hidden]{display:none}.christmas-print-admin strong{flex:1 0 100%;font-size:14px;color:#6b4a0e}.christmas-print-admin .button{font-size:14px;padding:8px 12px}

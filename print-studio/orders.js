@@ -452,6 +452,9 @@
       if(milestones.length){const last=milestones[milestones.length-1];card.append(cell('제작 진행',EVENTS[last.event_key]||last.event_key));}
       if(accepted && item.fulfillment_mode==='courier')card.append(deliveryForm(item,delivery.find(x=>x.request_id===item.id)));
       card.append(artworkControls(item,true));
+      const again=el('button','같은 사양으로 재주문 요청','button');again.type='button';
+      again.addEventListener('click',()=>open({kind:item.product_key,format:item.format_label,quantity:item.quantity,design:{headline:item.headline||''}}));
+      card.append(again);
       history.append(card);
     }
   }

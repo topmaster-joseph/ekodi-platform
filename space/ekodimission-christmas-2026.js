@@ -147,3 +147,18 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  if(typeof IntersectionObserver==='function')new IntersectionObserver(entries=>{inView=entries.some(e=>e.isIntersecting);schedule();},{threshold:.1}).observe(gallery);else{inView=true;schedule();}
  if(panel)new MutationObserver(schedule).observe(panel,{attributes:true,attributeFilter:['hidden']});
 })();
+// Super-admin print shortcut: shown only after the central server confirms is_platform_admin().
+// The print workspace re-verifies the same server permission and RLS on every action.
+(()=>{
+ const box=document.querySelector('[data-christmas-print-admin]');if(!box)return;
+ const API='https://renzehysxirjilvdxacv.supabase.co',KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+ let seq=0;
+ async function check(){
+  const n=++seq,token=window.EKODIMissionAuth?.getToken?.()||'';box.hidden=true;if(!token)return;
+  try{const r=await fetch(API+'/rest/v1/rpc/is_platform_admin',{method:'POST',headers:{apikey:KEY,authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',credentials:'omit'});
+   const ok=r.ok&&(await r.json())===true;if(n!==seq||(window.EKODIMissionAuth?.getToken?.()||'')!==token)return;box.hidden=!ok;}catch{box.hidden=true;}
+ }
+ window.addEventListener('storage',e=>{if(!e.key||e.key==='sb-renzehysxirjilvdxacv-auth-token')check();});
+ window.addEventListener('ekodi:auth-changed',check);
+ setTimeout(check,400);check();
+})();
