@@ -1,0 +1,17 @@
+.vault-main{max-width:760px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:16px}
+.vault-hero h1{margin:4px 0 8px;font-size:1.8rem}
+.vault-hero .lead{line-height:1.6;opacity:.85}
+.vault-status{font-weight:600}
+.vault-card{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:16px;display:grid;gap:10px;background:rgba(127,127,127,.05)}
+.vault-card h2{margin:0;font-size:1.15rem}
+.vault-card label{display:grid;gap:4px;font-size:.95rem}
+.vault-card input{padding:10px;border-radius:8px;border:1px solid rgba(127,127,127,.4);font:inherit}
+.vault-card button{padding:10px 14px;border-radius:8px;font:inherit;cursor:pointer}
+.vault-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.vault-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.vault-item{border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:12px;display:grid;gap:6px}
+.vault-item strong{font-size:1.02rem}
+.vault-item .meta{font-size:.88rem;opacity:.8;word-break:break-all}
+.vault-item .actions{display:flex;gap:8px;flex-wrap:wrap}
+.vault-item code{font-size:1rem;padding:4px 8px;border-radius:6px;background:rgba(127,127,127,.15);word-break:break-all}
+.hint{font-size:.88rem;opacity:.8;margin:0}

@@ -16,6 +16,9 @@ DATA_MODE = "production"
 SUPABASE_URL = "https://renzehysxirjilvdxacv.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_"
 AUTH_URL = "https://ekodi.kr/auth/?site=my"
+# PERSONAL-CREDENTIAL-VAULT-001 owner canary (2026-12-09). Still fail-closed until the
+# PERSONAL_CREDENTIAL_VAULT_KEK and PERSONAL_VAULT_ALLOWED_SUBJECTS secrets exist.
+PERSONAL_VAULT_ENABLED = "true"
 
 [[ratelimits]]
 name = "CARD_EXCHANGE_RATE_LIMITER"
