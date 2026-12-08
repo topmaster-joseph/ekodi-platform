@@ -579,6 +579,7 @@ const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
 // GONGBANG-PHASE2-001: member requests and partner applications promote through their own guarded lane.
 const gongbangRequestsSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261208090000_gongbang_requests.sql'||
+  file==='supabase/migrations/20261208120000_gongbang_staff.sql'||
   file==='scripts/deploy-gongbang-requests-schema.sh'||
   file==='scripts/sql/gongbang-requests-postflight.sql'||
   file==='.github/workflows/deploy-gongbang-requests-schema.yml'

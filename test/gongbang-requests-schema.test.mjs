@@ -36,3 +36,17 @@ test('release lane pins the reviewed migration and runs dev before prod', () => 
   const converge = read('scripts/converge-orchestrated-pr-merge.mjs');
   assert.match(converge, /deploy-gongbang-requests-schema\.yml\/dispatches/);
 });
+
+test('gongbang staff role is narrow and appointed only by platform admins', () => {
+  const sql = read('supabase/migrations/20261208120000_gongbang_staff.sql');
+  assert.doesNotMatch(sql, /\b(drop\s+table|truncate|drop\s+column)\b/i);
+  assert.doesNotMatch(sql, /\bto\s+anon\b/i);
+  assert.match(sql, /ALTER TABLE public\.gongbang_staff ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /REVOKE ALL ON public\.gongbang_staff FROM anon, authenticated, service_role/);
+  assert.doesNotMatch(sql, /GRANT [A-Z, ]+ ON public\.gongbang_staff TO authenticated/);
+  assert.equal((sql.match(/EKODI_GONGBANG_PLATFORM_ADMIN_REQUIRED/g) || []).length, 2);
+  assert.match(sql, /email_confirmed_at IS NOT NULL/);
+  const wf = read('.github/workflows/deploy-gongbang-requests-schema.yml');
+  assert.ok(wf.includes(execFileSync('git', ['hash-object', 'supabase/migrations/20261208120000_gongbang_staff.sql'], { encoding:'utf8' }).trim()));
+  assert.match(read('scripts/deploy-gongbang-requests-schema.sh'), /20261208120000_gongbang_staff\.sql/);
+});
