@@ -70,7 +70,21 @@ export const CHURCH_REFERENCES = Object.freeze([
   ['jesusweb', '지저스웹', 'https://jesusweb.kr/', 'solution', 'KR'],
 ].map(([id, name, url, category, country]) => Object.freeze({
   id, name, url, category, country, addedAt: '2026-12-08', lastReviewedAt: null, review: 'unverified', findings: null,
-})));
+})).concat([
+  // Reviewed from the vendor's public pages only (2026-12-09). Facts, not ratings; nothing copied.
+  Object.freeze({
+    id: 'webchurch', name: '웹처치', url: 'https://webchurch.co.kr/', category: 'solution', country: 'KR',
+    addedAt: '2026-12-09', lastReviewedAt: '2026-12-09', review: 'reviewed',
+    findings: Object.freeze({
+      ko: '2000년부터 교회 홈페이지 제작·유지보수. 공개 요금: 원페이지형 월 9,900원(제작비 55,000원, 오픈 이벤트 0원), 템플릿형 제작비 198,000원·월 22,000/55,000원, 맞춤형 제작비 990,000원. 유지보수 범위를 배너·팝업 연 12회처럼 횟수로 밝히고, 11단계 제작 절차·누적 실적·유튜브 연동·영상상담·기존 게시물 이전을 안내함.',
+      en: 'Church website builder since 2000. Public prices: one-page KRW 9,900/month (setup 55,000, waived in a launch event); template setup 198,000 with 22,000/55,000 monthly; custom setup 990,000. States maintenance scope as counts (e.g. 12 banner changes a year) and publishes an 11-step process, track record, YouTube linking, video consultation and migration of existing posts.',
+      appliedKo: '에코디 홈페이지 구독에 진행 절차 공개, 교회용 유튜브 영상 연결·기존 자료 이전 상담 안내를 반영',
+      appliedEn: 'Applied to the EKODI homepage service: a published process, YouTube linking and migration consultation for churches',
+      sources: Object.freeze(['https://webchurch.co.kr/', 'https://webchurch.co.kr/sub/sub_repair.asp']),
+    }),
+  }),
+]));
+export const CHURCH_REFERENCES_REVIEWED = CHURCH_REFERENCES.filter((r) => r.review === 'reviewed').length;
 
 const REF_CATEGORY = { domestic: ['국내 교회', 'Churches in Korea'], overseas: ['해외 교회', 'Churches abroad'], solution: ['전문 솔루션', 'Church software'] };
 export const CHURCH_VALUES = Object.freeze([
@@ -123,10 +137,10 @@ export function churchesHomeHtml(lang = 'ko') {
 
 export function churchesReferencesHtml(lang = 'ko') {
   const groups = Object.entries(REF_CATEGORY).map(([cat, [ko, en]]) => {
-    const rows = CHURCH_REFERENCES.filter((r) => r.category === cat).map((r) => `<tr data-ref="${esc(r.id)}"><th scope="row">${esc(r.name)}</th><td><a href="${esc(r.url)}" rel="noopener nofollow external">${esc(r.url.replace(/^https:\/\//, '').replace(/\/$/, ''))}</a></td><td>${esc(r.country)}</td><td>${esc(r.addedAt)}</td><td><span class="ch-badge ch-planned">${t(lang, '조사 전(미검증)', 'Not yet reviewed')}</span></td></tr>`).join('');
+    const rows = CHURCH_REFERENCES.filter((r) => r.category === cat).map((r) => `<tr data-ref="${esc(r.id)}"><th scope="row">${esc(r.name)}</th><td><a href="${esc(r.url)}" rel="noopener nofollow external">${esc(r.url.replace(/^https:\/\//, '').replace(/\/$/, ''))}</a></td><td>${esc(r.country)}</td><td>${esc(r.addedAt)}</td><td>${r.review === 'reviewed' && r.findings ? `<span class="ch-badge">${t(lang, `검토 완료 (${esc(r.lastReviewedAt)})`, `Reviewed (${esc(r.lastReviewedAt)})`)}</span><p class="ch-note" data-ref-findings="${esc(r.id)}">${esc(t(lang, r.findings.ko, r.findings.en))}</p><p class="ch-note">${esc(t(lang, r.findings.appliedKo, r.findings.appliedEn))}</p>` : `<span class="ch-badge ch-planned">${t(lang, '조사 전(미검증)', 'Not yet reviewed')}</span>`}</td></tr>`).join('');
     return `<section aria-labelledby="ref-${cat}"><h2 id="ref-${cat}">${esc(t(lang, ko, en))}</h2><div class="ch-table"><table><thead><tr><th scope="col">${t(lang, '이름', 'Name')}</th><th scope="col">${t(lang, '공개 주소', 'Public URL')}</th><th scope="col">${t(lang, '국가', 'Country')}</th><th scope="col">${t(lang, '등록일', 'Added')}</th><th scope="col">${t(lang, '검토 상태', 'Review')}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }).join('');
-  const body = `<section class="ch-page-head"><h1>${t(lang, '참고자료', 'References')}</h1><p class="ch-lead">${t(lang, '국내외 교회 홈페이지와 전문 솔루션의 공개 정보를 비교 연구합니다. 아직 검토하지 않은 항목에는 평가·가격·성능을 적지 않습니다. 다른 사이트의 코드·이미지·디자인은 복제하지 않습니다.', 'We study publicly available church websites and church software. Items not yet reviewed carry no ratings, prices or performance figures. We never copy other sites’ code, images or designs.')}</p><p class="ch-note">${t(lang, `등록 ${CHURCH_REFERENCES.length}건 · 검토 완료 0건`, `${CHURCH_REFERENCES.length} registered · 0 reviewed`)}</p></section>${groups}`;
+  const body = `<section class="ch-page-head"><h1>${t(lang, '참고자료', 'References')}</h1><p class="ch-lead">${t(lang, '국내외 교회 홈페이지와 전문 솔루션의 공개 정보를 비교 연구합니다. 아직 검토하지 않은 항목에는 평가·가격·성능을 적지 않습니다. 다른 사이트의 코드·이미지·디자인은 복제하지 않습니다.', 'We study publicly available church websites and church software. Items not yet reviewed carry no ratings, prices or performance figures. We never copy other sites’ code, images or designs.')}</p><p class="ch-note">${t(lang, `등록 ${CHURCH_REFERENCES.length}건 · 검토 완료 ${CHURCH_REFERENCES_REVIEWED}건`, `${CHURCH_REFERENCES.length} registered · ${CHURCH_REFERENCES_REVIEWED} reviewed`)}</p></section>${groups}`;
   return page({ lang, path: `${PREFIX}/references`, title: t(lang, '참고자료 — 에코디 처치', 'References — EKODI Church'), description: t(lang, '에코디 처치가 비교 연구하는 국내외 교회 홈페이지와 전문 솔루션 목록과 검토 상태.', 'Church websites and software EKODI Church studies, with review status.'), body });
 }
 

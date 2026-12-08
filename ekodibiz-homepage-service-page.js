@@ -109,7 +109,7 @@ export const HOMEPAGE_TYPES = Object.freeze([
     features: ['상품·산지 이야기', '온라인 주문·결제', '택배·배송 안내', '회원·포인트', '에코디몰 연계 판매'],
     caution: '통신판매업 신고·결제 심사 필요', preset: { plan: 'S4' } },
   { id: 'nonprofit', name: '교회·단체·비영리형', summary: '단체 소식과 일정을 부담 없이 알립니다.',
-    features: ['단체 소개·연혁', '일정·행사 안내', '소식·자료실', '오시는 길', '비영리 30% 할인'],
+    features: ['단체 소개·연혁', '일정·행사 안내', '소식·자료실', '오시는 길', '예배·설교 유튜브 영상 연결', '기존 홈페이지 자료 이전 상담', '비영리 30% 할인'],
     caution: '후원금 결제 기능은 별도 검토', preset: { plan: 'S2', nonprofit: true } },
 ]);
 
@@ -270,7 +270,7 @@ export function ekodiBizHomepageServiceHtml() {
     @media(max-width:640px){.plan-grid{grid-template-columns:1fr 1fr}.topbar{position:static}.page-tabs{top:0}.page-tabs [role=tab]{padding:8px 12px;font-size:14px}.actions{grid-template-columns:1fr}}
     :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
     .value-line{font-weight:700}.value-points{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}.value-points li{font-size:15px;color:var(--muted,#555)}.value-points strong{color:var(--text);margin-right:6px}
-    .showcase{margin:18px 0}.showcase h2{font-size:18px;margin:0 0 8px}.showcase-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.showcase-list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.showcase-list a{font-weight:800;display:block}.showcase-list span{font-size:13px;color:var(--muted,#555)}
+    .process{margin:18px 0}.process h2{font-size:18px;margin:0 0 8px}.process-list{margin:0;padding-left:22px;display:grid;gap:6px}.process-list strong{margin-right:8px}.process-list span{font-size:14px;color:var(--muted,#555)}.showcase{margin:18px 0}.showcase h2{font-size:18px;margin:0 0 8px}.showcase-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.showcase-list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.showcase-list a{font-weight:800;display:block}.showcase-list span{font-size:13px;color:var(--muted,#555)}
     @media(max-width:640px){.showcase-list{grid-template-columns:1fr}}
     @media(max-width:640px){.row,.row3{grid-template-columns:1fr}.feat{columns:1}.topbar{flex-wrap:wrap}table{min-width:0}thead{display:none}tr{display:block;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:4px 0}th,td{display:block;border:0;padding:6px 12px}tbody th{white-space:normal;background:var(--soft);border-radius:12px 12px 0 0;margin-top:-4px}td[data-label]::before{content:attr(data-label);display:block;font-size:13px;font-weight:800;color:var(--text)}.num{text-align:left}}
   </style>
@@ -298,6 +298,18 @@ export function ekodiBizHomepageServiceHtml() {
       <li><strong>지역 대면 지원</strong> 무안 청계면에서 직접 찾아가 상담합니다</li>
       <li><strong>홍보까지 연결</strong> 소셜 자동게시·QR 주문·방문통계와 이어집니다</li>
     </ul>
+  </section>
+
+  <section class="process" id="process" aria-labelledby="processTitle" data-homepage-process>
+    <h2 id="processTitle">진행 절차</h2>
+    <ol class="process-list">
+      <li><strong>신청</strong><span>유형·요금제를 고르고 상담 또는 바로 구독</span></li>
+      <li><strong>주소 생성</strong><span>바로 구독 시 홈페이지 주소가 즉시 만들어집니다</span></li>
+      <li><strong>자료 전달</strong><span>사진·글·로고를 보내 주세요. 기존 홈페이지 자료 이전도 상담합니다</span></li>
+      <li><strong>결제·공개</strong><span>첫 결제가 확인되면 공개됩니다</span></li>
+      <li><strong>기능 설정</strong><span>공개 후 2영업일 안에 담당자가 설정을 돕습니다</span></li>
+      <li><strong>관리</strong><span>요금제별 정해진 횟수만큼 수정해 드립니다</span></li>
+    </ol>
   </section>
 
   <section class="showcase" id="showcase" aria-labelledby="showcaseTitle" data-homepage-showcase>
