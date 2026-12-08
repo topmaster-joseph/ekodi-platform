@@ -202,3 +202,12 @@ test('NAVER API HUB keys take precedence and use the HUB host and headers',async
   const cat=await (await routeTrend(req('/trend/api/catalog'),{NAVER_API_HUB_CLIENT_ID:'a',NAVER_API_HUB_CLIENT_SECRET:'b'})).json();
   assert.equal(cat.sources.find(s=>s.id==='naver-datalab').mode,'live_adapter');
 });
+
+test('catalog badge follows the last daily run: GDELT all-429 shows upstream_limited, OpenAlex shows success count',async()=>{
+  resetTrendSnapshotForTest();
+  const snap={schema:'ekodi-trend-research-snapshot/1',generatedAt:new Date(NOW-3600e3).toISOString(),topics:{a:{newsError:'http_429',research:{2025:1}},b:{newsError:'http_429',research:{2025:2}}}};
+  const c=await (await routeTrend(req('/trend/api/catalog'),{TREND_SNAPSHOTS:{get:async()=>({json:async()=>snap})}},null,{now:()=>NOW})).json();
+  const g=c.sources.find(s=>s.id==='gdelt-doc');assert.equal(g.mode,'upstream_limited');assert.match(g.note,/원출처가 응답하지 않음/);
+  const o=c.sources.find(s=>s.id==='openalex');assert.equal(o.mode,'live_adapter');assert.match(o.note,/2\/2개 주제 성공/);
+  assert.match(TREND_JS,/upstream_limited/);
+});
