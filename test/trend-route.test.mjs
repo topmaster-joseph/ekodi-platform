@@ -179,3 +179,15 @@ test('daily research snapshot (R2) supplies news/research/preprints for watchlis
   const old=await (await routeTrend(req('/trend/api/signal?topic=humanoid&deep=1'),{TREND_SNAPSHOTS:bucket(snap(NOW-80*3600e3))},null,{fetchImpl:fakeUpstream(c2),now:()=>NOW})).json();
   assert.ok(!old.signal.provenance.some(p=>p.cache==='snapshot'));assert.ok(c2.some(u=>u.includes('gdeltproject')));
 });
+
+test('daily brief: served from snapshot with default weights, hidden when admin weights or stale', async()=>{
+  const brief={schema:'ekodi-trend-brief/1',weights:'default',briefs:{humanoid:{eti:61.2,lifecycle:'growth',change28d:0.3}},evaluation:{status:'no_prior_forecast',checks:[]}};
+  const bucket=at=>({get:async()=>({json:async()=>({schema:'ekodi-trend-research-snapshot/1',generatedAt:new Date(at).toISOString(),topics:{},brief})})});
+  resetTrendSnapshotForTest();
+  const ok=await (await routeTrend(req('/trend/api/brief'),{TREND_SNAPSHOTS:bucket(NOW-3600e3)},null,{now:()=>NOW})).json();
+  assert.equal(ok.ok,true);assert.equal(ok.kind,'daily_brief');assert.equal(ok.briefs.humanoid.eti,61.2);
+  assert.equal((await routeTrend(req('/trend/api/brief'),{TREND_SNAPSHOTS:bucket(NOW-3600e3),TREND_ETI_WEIGHTS:'{}'},null,{now:()=>NOW})).status,409);
+  resetTrendSnapshotForTest();assert.equal((await routeTrend(req('/trend/api/brief'),{TREND_SNAPSHOTS:bucket(NOW-100*3600e3)},null,{now:()=>NOW})).status,503);
+  resetTrendSnapshotForTest();assert.equal((await routeTrend(req('/trend/api/brief'),{},null,{now:()=>NOW})).status,503);
+  assert.ok(TREND_TABS.some(t=>t.id==='report'));
+});

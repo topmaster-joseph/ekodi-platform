@@ -154,6 +154,13 @@ export async function routeTrend(request,env={},ctx,{fetchImpl=globalThis.fetch,
   if(path===PREFIX+'/app.js')return new Response(head?null:TREND_JS,{headers:headers('text/javascript; charset=utf-8')});
   if(path===PREFIX+'/api/catalog')return json({ok:true,...trendCatalog(env)},200,{'cache-control':'public, max-age=600'});
   if(path===PREFIX+'/api/health')return json({ok:true,...trendHealth(Date.now(),env)});
+  if(path===PREFIX+'/api/brief'){
+    // Daily brief computed by the runner with default weights; hidden when admin weights differ.
+    const t=(now||Date.now)();const snap=await readResearchSnapshot(env,t);
+    if(env.TREND_ETI_WEIGHTS)return json({ok:false,error:'admin_weights_active'},409);
+    if(!snap?.brief?.briefs||t-Date.parse(snap.generatedAt)>SNAPSHOT_MAX_AGE_MS)return json({ok:false,error:'brief_unavailable'},503,{'retry-after':'300'});
+    return json({ok:true,kind:'daily_brief',generatedAt:snap.generatedAt,weights:snap.brief.weights,briefs:snap.brief.briefs,evaluation:snap.brief.evaluation},200,{'cache-control':'public, max-age=900'});
+  }
   if(path===PREFIX+'/api/shopping'){
     const nc=naverCredentials(env);if(!nc)return json({ok:false,error:'credential_required',source:'naver-shopping-insight'},503);
     const t=(now||Date.now)();const out=[];const notes=[];
@@ -182,7 +189,7 @@ export async function routeTrend(request,env={},ctx,{fetchImpl=globalThis.fetch,
 }
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-export const TREND_TABS=Object.freeze([['today','오늘의 트렌드','Today'],['domains','분야별 변화','By field'],['radar','미래 변화 레이더','Future radar'],['opportunity','기회 발굴','Opportunities'],['mine','나의 관심','My trends'],['method','출처·방법론','Sources & method']].map(([id,ko,en])=>Object.freeze({id,ko,en})));
+export const TREND_TABS=Object.freeze([['today','오늘의 트렌드','Today'],['domains','분야별 변화','By field'],['radar','미래 변화 레이더','Future radar'],['opportunity','기회 발굴','Opportunities'],['report','일일 보고서','Daily report'],['mine','나의 관심','My trends'],['method','출처·방법론','Sources & method']].map(([id,ko,en])=>Object.freeze({id,ko,en})));
 export function trendHtml(){
   const tabs=TREND_TABS.map((m,i)=>`<button type="button" class="tr-tab" role="tab" data-tab="${m.id}" aria-selected="${i===0}"><span data-ko="${esc(m.ko)}" data-en="${esc(m.en)}">${esc(m.ko)}</span></button>`).join('');
   const rays=Array.from({length:36},(_,i)=>{const a=i*10*Math.PI/180,r=60+((i*37)%50);return `<line x1="160" y1="160" x2="${(160+Math.cos(a)*r).toFixed(1)}" y2="${(160+Math.sin(a)*r).toFixed(1)}"/>`}).join('');
@@ -221,7 +228,7 @@ export const TREND_CSS=`:root{--tr-ink:#0d1626;--tr-sub:#5b6678;--tr-line:#e4e8e
 .tr-tab[aria-selected="true"]{background:var(--tr-ink);color:#fff;border-color:var(--tr-ink)}
 .tr-panel,.tr-detail{background:#fff;border:1px solid var(--tr-line);border-radius:16px;padding:18px;min-height:200px}.tr-detail{margin:0 0 14px}
 .tr-rank{list-style:none;margin:0;padding:0}.tr-rank li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;border-bottom:1px solid var(--tr-line);padding:10px 2px}
-.tr-rank button.tr-name{border:0;background:none;font:inherit;font-weight:700;text-align:left;color:var(--tr-ink);cursor:pointer;padding:0}.tr-rank .tr-n{color:var(--tr-gold);font-weight:800;font-size:.85rem}
+button.tr-name{border:0;background:none;font:inherit;font-weight:700;text-align:left;color:var(--tr-ink);cursor:pointer;padding:0}button.tr-name:hover{color:var(--tr-accent);text-decoration:underline}.tr-rank .tr-n{color:var(--tr-gold);font-weight:800;font-size:.85rem}
 .tr-score{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.05rem;text-align:right}.tr-score small{display:block;font-weight:600;font-size:.74rem;color:var(--tr-sub)}
 .tr-up{color:var(--tr-up)}.tr-down{color:var(--tr-down)}.tr-meta{font-size:.8rem;color:var(--tr-sub)}
 .tr-sub{display:inline-flex;border:1px solid var(--tr-line);border-radius:10px;overflow:hidden;margin:0 0 10px}.tr-sub button{border:0;background:#fff;padding:7px 12px;font:inherit;font-size:.88rem;cursor:pointer}.tr-sub button[aria-pressed="true"]{background:var(--tr-ink);color:#fff}
@@ -239,7 +246,7 @@ export const TREND_CSS=`:root{--tr-ink:#0d1626;--tr-sub:#5b6678;--tr-line:#e4e8e
 .tr-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .tr-retry{margin-top:8px;padding:8px 14px;border:1px solid #d6dbe4;border-radius:10px;background:#fff;font:inherit;cursor:pointer}.tr-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.tr-muted{color:var(--tr-sub);font-size:.88rem}.tr-foot{color:var(--tr-sub);font-size:.8rem;margin:14px 2px}
 @media (max-width:720px){.tr-grid{grid-template-columns:1fr}.tr-hero{padding:22px 16px;border-radius:16px}.tr-art{width:220px;height:220px;right:-60px}.tr-panel,.tr-detail{padding:14px}}
-@media print{.tr-hero,.tr-tabs,.tr-panel,.tr-row{display:none!important}.tr-detail{border:0}}`;
+@media print{.tr-hero,.tr-tabs,.tr-panel,.tr-row{display:none!important}.tr-detail{border:0}body.tr-print-report .tr-panel{display:block!important;border:0}body.tr-print-report .tr-detail{display:none!important}}`;
 
 export const TREND_JS=`(()=>{'use strict';
 const $=id=>document.getElementById(id);let C=null,lang='ko',tab='today',scope='world',sub='top',domain='world',current=null;const S=new Map();
@@ -249,7 +256,9 @@ const L=(ko,en)=>lang==='en'?en:ko;const tName=t=>lang==='en'?t.en:t.ko;
 const lcName=id=>{const l=C.lifecycle.find(x=>x.id===id);return l?L(l.ko,l.en):id};
 function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-ko]').forEach(n=>{n.textContent=n.dataset[lang]});$('trLang').textContent=lang==='ko'?'EN':'한';$('trQuery').placeholder=L('예: 휴머노이드, 탄소 중립, 1인 가구','e.g. humanoid robot, carbon neutrality')}
 async function api(p){const r=await fetch(p,{headers:{accept:'application/json'}});const j=await r.json().catch(()=>({ok:false,error:'http_'+r.status}));if(!j.ok)throw Object.assign(new Error(j.error||'error'),{status:r.status});return j}
-async function signal(id){const k=id+'|'+scope;if(S.has(k))return S.get(k);const p=api('/trend/api/signal?'+new URLSearchParams({topic:id,scope:scope==='korea'?'korea':'world'})).then(j=>j.signal).catch(e=>({error:e.message}));S.set(k,p);return p}
+let BRIEF=null;
+function briefSignal(id){const b=BRIEF&&BRIEF.briefs[id];if(!b)return null;return {brief:true,interpretation:{eti:b.eti,lifecycle:b.lifecycle,dimensions:[{id:'velocity',basis:{change28dVsPrev28d:b.change28d}}]}}}
+async function signal(id){const k=id+'|'+scope;if(S.has(k))return S.get(k);if(scope!=='korea'){const b=briefSignal(id);if(b){const p=Promise.resolve(b);S.set(k,p);return p}}const p=api('/trend/api/signal?'+new URLSearchParams({topic:id,scope:scope==='korea'?'korea':'world'})).then(j=>j.signal).catch(e=>({error:e.message}));S.set(k,p);return p}
 const vel=s=>s&&s.interpretation?(s.interpretation.dimensions.find(d=>d.id==='velocity')||{}).basis:null;
 function row(t,s,i,mode){const it=s&&s.interpretation;const v=vel(s);const ch=v&&v.change28dVsPrev28d!=null?Math.round(v.change28dVsPrev28d*100):null;
  const score=!s?'<span class="tr-meta">…</span>':s.error?'<span class="tr-meta">'+L('조회 실패','unavailable')+'</span>':it&&it.eti!=null?it.eti.toFixed(1)+'<small>ETI</small>':'<span class="tr-meta">'+L('데이터 부족','insufficient')+'</span>';
@@ -276,6 +285,7 @@ function render(){const P=$('trPanel');document.querySelectorAll('.tr-tab').forE
   rankView(ids,byVel(1),s=>['signal','emerging','resurgence','growth'].includes(s.interpretation.lifecycle)&&s.interpretation.eti!=null,base);return}
  if(tab==='opportunity'){P.innerHTML='<p class="tr-muted">'+L('성장·출현 단계 주제를 대상별 실행 제안과 함께 봅니다(규칙 기반 제안, AI 해석 아님). 주제를 누르면 무엇을·왜·언제·어떻게를 확인할 수 있습니다.','Growth/emerging topics with rule-based action prompts per audience.')+'</p><div id="trRankWrap"></div>';
   rankView(ids,byEti,s=>['growth','emerging','signal'].includes(s.interpretation.lifecycle),base);return}
+ if(tab==='report'){report(P);return}
  if(tab==='mine'){const f=store.get('ekodiTrendMine',[]);P.innerHTML='<p class="tr-muted">'+L('이 브라우저에 저장한 관심 트렌드입니다. 로그인 계정 저장·알림은 다음 단계에서 제공합니다.','Saved in this browser. Account sync and alerts come next.')+'</p>'+(f.length?'<ol class="tr-rank">'+f.map((x,i)=>'<li><span class="tr-n">'+(i+1)+'</span><div><button type="button" class="tr-name" data-mine="'+i+'">'+esc(x.label)+'</button></div><div><button type="button" class="tr-btn alt" data-del="'+i+'">'+L('삭제','Remove')+'</button></div></li>').join('')+'</ol>':'<p>'+L('아직 저장한 트렌드가 없습니다. 주제 상세에서 ‘관심 저장’을 누르세요.','Nothing saved yet.')+'</p>');
   P.querySelectorAll('[data-mine]').forEach(b=>b.onclick=()=>{const x=f[+b.dataset.mine];x.topic?openTopic(x.topic):openQuery(x.q)});P.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{f.splice(+b.dataset.del,1);store.set('ekodiTrendMine',f);render()});return}
  if(tab==='method'){const badge=m=>m==='linked_service'?'<span class="tr-badge b-live">'+L('에코디 서비스 연계','linked EKODI service')+'</span>':m==='live_adapter'?'<span class="tr-badge b-live">'+L('실시간 연동','live')+'</span>':m==='credential_required'?'<span class="tr-badge b-key">'+L('인증키 필요 · 미연동','key required')+'</span>':m==='no_official_api'?'<span class="tr-badge b-no">'+L('공식 API 없음 · 미연동','no official API')+'</span>':'<span class="tr-badge b-cat">'+L('출처 안내 · 미연동','catalog only')+'</span>';
@@ -287,6 +297,23 @@ function shopping(P){const live=(C.sources.find(x=>x.id==='naver-shopping-insigh
  if(!live){box.innerHTML='<p class="tr-muted">'+L('네이버 쇼핑인사이트(쇼핑 분야별 클릭 추이)는 인증키 등록 후 표시됩니다 — 미연동.','Naver Shopping Insight appears once its key is registered (not connected).')+'</p>';return}
  box.innerHTML='<p class="tr-muted">'+L('쇼핑 분야별 클릭 변화 불러오는 중…','Loading shopping categories…')+'</p>';
  api('/trend/api/shopping').then(j=>{box.innerHTML='<h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('쇼핑 분야별 클릭 변화(최근 28일)','Shopping category clicks, 28-day change')+'</h3><ol class="tr-rank">'+j.categories.sort((a,b)=>(b.change28d??-9)-(a.change28d??-9)).map((c,i)=>{const ch=c.change28d==null?null:Math.round(c.change28d*100);return '<li><span class="tr-n">'+String(i+1).padStart(2,'0')+'</span><div><b>'+esc(c.name)+'</b></div><div class="tr-score '+(ch==null?'':ch>=0?'tr-up':'tr-down')+'">'+(ch==null?'—':(ch>=0?'+':'')+ch+'%')+'</div></li>'}).join('')+'</ol><p class="tr-meta">'+esc(j.note)+' · '+L('출처','Source')+': <a href="'+esc(j.sourceUrl)+'" target="_blank" rel="noopener">'+L('네이버 데이터랩 쇼핑인사이트','Naver DataLab Shopping Insight')+'</a> · '+esc(j.retrievedAt)+'</p>'}).catch(e=>{box.innerHTML='<p class="tr-alert">'+L('쇼핑인사이트 응답을 받지 못했습니다.','Shopping Insight did not respond.')+' ('+esc(e.message)+')</p>'})}
+function report(P){
+ if(!BRIEF){P.innerHTML='<p class="tr-muted">'+L('일일 보고서는 매일 새벽 수집·계산이 끝난 뒤 제공됩니다. 현재 사용할 수 있는 최신 계산본이 없습니다.','The daily report appears after the overnight run; none is available now.')+'</p>';return}
+ const rows=C.watchlist.map(t=>({t,b:BRIEF.briefs[t.id]})).filter(x=>x.b);const ok=rows.filter(x=>x.b.eti!=null);
+ const top=[...ok].sort((a,b)=>b.b.eti-a.b.eti).slice(0,5),up=[...ok].filter(x=>x.b.change28d>0.05).sort((a,b)=>b.b.change28d-a.b.change28d).slice(0,5),down=[...ok].filter(x=>x.b.change28d<-0.05).sort((a,b)=>a.b.change28d-b.b.change28d).slice(0,5);
+ const li=(x,v)=>'<li><button type="button" class="tr-name" data-topic="'+x.t.id+'">'+esc(tName(x.t))+'</button> <span class="tr-meta">'+v+'</span></li>';
+ const pct=v=>(v>=0?'+':'')+Math.round(v*100)+'%';const lc={};ok.forEach(x=>lc[x.b.lifecycle]=(lc[x.b.lifecycle]||0)+1);
+ const ev=BRIEF.evaluation||{};
+ const evH=ev.status==='ok'?L('4주 전 예측 ','4-week-old forecasts: ')+ev.topics+L('개 주제 평균 오차(MAPE) ',' topics, MAPE ')+Math.round(ev.mape*1000)/10+'% · '+L('80% 구간 적중률 ','80% interval hit rate ')+Math.round(ev.intervalHitRate*100)+'%':L('예측-실측 비교는 첫 계산 28일 뒤부터 자동으로 기록됩니다(현재 비교할 과거 예측 없음).','Forecast-vs-actual checks start 28 days after the first run.');
+ P.innerHTML='<h3>'+L('에코디 트렌드 일일 보고서','EKODI TREND daily report')+' · '+esc(BRIEF.generatedAt.slice(0,10))+'</h3><p class="tr-meta">'+L('감시주제 ','Watchlist ')+rows.length+L('개 중 지수 산출 ',' topics, index computed for ')+ok.length+L('개 · 가중치: 기본값 · 산출 시각 ',' · default weights · computed ')+esc(BRIEF.generatedAt)+'</p>'+
+  '<div class="tr-grid"><div><h3><span class="tr-kind k-int">'+L('해석','EKODI')+'</span>'+L('지수 상위 5','Top 5 by ETI')+'</h3><ol>'+top.map(x=>li(x,'ETI '+x.b.eti.toFixed(1)+' · '+esc(lcName(x.b.lifecycle)))).join('')+'</ol></div>'+
+  '<div><h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('급상승(28일)','Rising (28d)')+'</h3><ol>'+(up.map(x=>li(x,pct(x.b.change28d))).join('')||'<li class="tr-muted">—</li>')+'</ol><h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('급하락(28일)','Falling (28d)')+'</h3><ol>'+(down.map(x=>li(x,pct(x.b.change28d))).join('')||'<li class="tr-muted">—</li>')+'</ol></div></div>'+
+  '<div class="tr-block"><h3>'+L('생애주기 분포','Lifecycle mix')+'</h3><p>'+C.lifecycle.filter(l=>lc[l.id]).map(l=>esc(L(l.ko,l.en))+' '+lc[l.id]).join(' · ')+'</p></div>'+
+  '<div class="tr-block"><h3><span class="tr-kind k-fc">'+L('예측 검증','FORECAST CHECK')+'</span>'+L('예측과 실제 비교','Forecast vs actual')+'</h3><p class="tr-meta">'+evH+'</p></div>'+
+  '<div class="tr-row"><button type="button" class="tr-btn alt" id="trRepCsv">CSV</button><button type="button" class="tr-btn alt" id="trRepPrint">'+L('인쇄·PDF','Print / PDF')+'</button></div>';
+ bindRows(P);$('trRepPrint').onclick=()=>{document.body.classList.add('tr-print-report');window.print();setTimeout(()=>document.body.classList.remove('tr-print-report'),500)};
+ $('trRepCsv').onclick=()=>{const head=['topic_id','topic','eti','lifecycle','change28d','reliability','uncertainty','forecast4_mid','forecast4_lo80','forecast4_hi80','sources'];const lines=[head].concat(rows.map(x=>[x.t.id,tName(x.t),x.b.eti??'insufficient_data',x.b.lifecycle,x.b.change28d??'',x.b.reliability??'',x.b.uncertainty??'',x.b.forecast4?x.b.forecast4.mid:'',x.b.forecast4?x.b.forecast4.lo80:'',x.b.forecast4?x.b.forecast4.hi80:'',(x.b.sources||[]).join(' ')]));lines.push(['generated_at',BRIEF.generatedAt]);
+  const text='\\ufeff'+lines.map(r=>r.map(v=>{v=String(v);return /[",\\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\\r\\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download='ekodi-trend-daily-'+BRIEF.generatedAt.slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()}}
 // ---------- detail ----------
 function lineChart(series,labels){const all=series.flatMap(s=>s.data.filter(v=>v!=null));if(!all.length)return '';const W=520,H=200,Lm=48,R=10,T=10,B=24,n=Math.max(...series.map(s=>s.data.length));let hi=Math.max(...all),lo=0;if(hi===lo)hi=lo+1;
  const X=i=>Lm+(n<2?0:i/(n-1))*(W-Lm-R),Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);let g='';for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3,y=Y(v);g+='<line x1="'+Lm+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="#e4e8ef"/><text x="'+(Lm-5)+'" y="'+(y+4)+'" text-anchor="end">'+(v>=1000?Math.round(v/100)/10+'k':Math.round(v*10)/10)+'</text>'}
@@ -330,11 +357,12 @@ function openTopic(id){try{history.replaceState(null,'','#topic='+id)}catch{}loa
 function openQuery(q){try{history.replaceState(null,'','#q='+encodeURIComponent(q))}catch{}load({q},false)}
 async function init(){
  try{C=await api('/trend/api/catalog')}catch(e){$('trPanel').innerHTML='<p class="tr-alert">'+esc(e.message)+'</p>';return}
+ try{BRIEF=await api('/trend/api/brief')}catch(e){BRIEF=null}
  $('trLang').onclick=()=>{lang=lang==='ko'?'en':'ko';applyLang();render();if(current)showDetail(current.s,current.ref)};
  document.querySelectorAll('.tr-tab').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
  document.querySelectorAll('.tr-scope button').forEach(b=>b.onclick=()=>{scope=b.dataset.scope;document.querySelectorAll('.tr-scope button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()});
  $('trSearch').onsubmit=e=>{e.preventDefault();const q=$('trQuery').value.trim();if(!q)return;const hit=C.watchlist.find(t=>t.ko===q||t.en.toLowerCase()===q.toLowerCase());hit?openTopic(hit.id):openQuery(q)};
- $('trUpdated').textContent=L('목록 기준일 ','Catalog as of ')+C.asOf;
+ $('trUpdated').textContent=L('목록 기준일 ','Catalog as of ')+C.asOf+(BRIEF?L(' · 지수 일일 계산 ',' · daily index ')+BRIEF.generatedAt.slice(0,16).replace('T',' ')+' UTC':'');
  applyLang();render();
  const h=location.hash;if(h.startsWith('#topic='))openTopic(h.slice(7));else if(h.startsWith('#q='))openQuery(decodeURIComponent(h.slice(3)));
 }
