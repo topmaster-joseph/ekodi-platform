@@ -196,6 +196,14 @@
     titleEn: 'Important Notice for LOTTE Insurance Customers'
   });
 
+  // Notices (INS-NOTICE-001): bilingual, dated, newest first. Insurer-procedure
+  // or legal notices are published only after super-administrator review
+  // (and insurer review where required) — through a reviewed PR.
+  const NOTICES = Object.freeze([
+    Object.freeze({ id: 'weekly-link-check', date: '2026-12-08', title: t('공식 링크 주간 점검 시작', 'Weekly official-link check started'), body: t('매주 월요일 롯데손해보험 공식 홈페이지·모바일과 이 안내 페이지가 정상적으로 열리는지 자동으로 점검합니다. 바뀐 내용이 확인되면 검토 후 안내를 고칩니다.', 'Every Monday we automatically check that LOTTE Insurance’s official website, mobile site and this guide open correctly. If something has changed, the guide is updated after review.') }),
+    Object.freeze({ id: 'privacy-reminder', date: '2026-12-08', title: t('개인정보 보호 안내', 'Privacy reminder'), body: t('에코디와 설계사는 비밀번호·인증번호·주민등록번호·외국인등록번호·카드번호를 요청하지 않습니다. 이런 요청을 받으면 응하지 말고 공식 고객센터(1588-3344)에 확인하세요.', 'EKODI and your agent never ask for passwords, verification codes, resident or foreign registration numbers, or card numbers. If anyone asks, do not reply and check with the official customer center (1588-3344).') }),
+    Object.freeze({ id: 'support-center-open', date: '2026-12-07', title: t('한국어·영어 고객지원 안내 시작', 'Korean and English customer support guide launched'), body: t('롯데손해보험 고객을 위한 업무별 안내(직접 신청·설계사 상담·사고접수·긴급출동·자주 묻는 질문)를 한국어와 영어로 제공합니다. 에코디보험은 롯데손해보험 공식 홈페이지가 아닌 독립 안내 서비스입니다.', 'Service-by-service guides for LOTTE Insurance customers (self-service, agent support, accident reports, roadside assistance, FAQ) are now available in Korean and English. EKODI Insurance is an independent guide, not LOTTE Insurance’s official website.') })
+  ]);
   const FAQ = Object.freeze([
     { q: t('설계사가 운전자 추가를 대신 해 줄 수 있나요?', 'Can my agent add a driver for me?'), a: t('계약자 본인인증·동의·전자서명이 필요한 업무는 설계사가 대신할 수 없습니다. 공식 홈페이지·모바일·고객센터에서 직접 신청하고, 진행이 어려우면 담당 설계사에게 전화하세요.', 'No. Services that need the policyholder’s identity verification, consent or e-signature cannot be done by the agent. Apply yourself on the official website, mobile site or customer center, and call your agent if you get stuck.') },
     { q: t('외국인등록번호로 본인인증이 안 돼요.', 'Identity verification fails with my foreign resident registration number.'), a: t('인증 오류 화면을 메모하고(번호 자체는 보내지 마세요) 고객센터 또는 담당 설계사에게 전화하세요. 필요하면 설계사가 본사에 가능한 절차를 문의합니다.', 'Note the error message (do not send the number itself) and call the customer center or your agent. If needed, your agent can ask headquarters about available options.') },
@@ -216,5 +224,5 @@
     summaryService: '[업무 / Service: {list}]',
     summaryIdentity: '[본인인증 문제 / Identity verification issue]'
   });
-  window.EKODI_INSURANCE_SUPPORT = Object.freeze({ version: '2026-12-07.1', OFFICIAL, CATEGORIES, AUTH, AGENT, AI, TASKS, NOTICE, FAQ });
+  window.EKODI_INSURANCE_SUPPORT = Object.freeze({ version: '2026-12-07.1', OFFICIAL, CATEGORIES, AUTH, AGENT, AI, NOTICES, TASKS, NOTICE, FAQ });
 })();
