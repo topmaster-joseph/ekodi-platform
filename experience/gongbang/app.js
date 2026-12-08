@@ -34,7 +34,8 @@
       pType:'유형', 'pt.studio':'공방', 'pt.artist':'작가', 'pt.fabricator':'제작소', 'pt.instructor':'강사', pName:'공방·활동 이름', pRegion:'지역', pCrafts:'분야(예: 목공예, 도자기)',
       pIntro:'소개 (선택)', pUrl:'포트폴리오 주소 (선택, https://)', pConsent:'입력한 내용을 에코디공방 파트너 검토에 사용하는 데 동의합니다.', apply:'신청하기',
       applied:'파트너 신청이 정상 접수되었습니다. 검토 결과는 「내 공방」에서 확인할 수 있습니다.', dupApply:'이미 신청한 내역이 있습니다. 「내 공방」에서 확인해 주세요.', urlErr:'포트폴리오 주소는 https:// 로 시작해야 합니다.',
-      invalid:'필수 항목을 2자 이상 적어 주세요.', staff:'담당자 관리', staffSub:'최고관리자에게만 보입니다. 상태와 답변을 저장하면 회원의 「내 공방」에 바로 보입니다.', save2:'저장', saved2:'저장했습니다.',
+      invalid:'필수 항목을 2자 이상 적어 주세요.', staff:'담당자 관리', staffSub:'공방 담당자와 최고관리자에게만 보입니다. 상태와 답변을 저장하면 회원의 「내 공방」에 바로 보입니다.', save2:'저장', saved2:'저장했습니다.',
+      crew:'공방 담당자 지정', crewSub:'최고관리자만 보입니다. 에코디 계정 이메일로 지정하면 그 사람은 공방 의뢰·신청을 보고 답변할 수 있습니다(다른 권한 없음).', crewEmail:'담당자 에코디 계정 이메일', crewAdd:'지정', crewDel:'해제', crewNone:'지정된 담당자가 없습니다.', crewNotFound:'확인된 에코디 계정을 찾지 못했습니다.', crewEmailErr:'이메일 형식을 확인해 주세요.', crewTest:'점검용',
     },
     en: {
       skip:'Skip to content', brand:'EKODI Gongbang', 'nav.fields':'Fields', 'nav.plan':'Plan', 'nav.flow':'How it works',
@@ -66,7 +67,8 @@
       pType:'Type', 'pt.studio':'Studio', 'pt.artist':'Artist', 'pt.fabricator':'Fabricator', 'pt.instructor':'Instructor', pName:'Studio or maker name', pRegion:'Region', pCrafts:'Crafts (e.g. woodwork, ceramics)',
       pIntro:'Introduction (optional)', pUrl:'Portfolio URL (optional, https://)', pConsent:'I agree that this information is used to review my partner application.', apply:'Apply',
       applied:'Your partner application has been received. See the result under “My studio”.', dupApply:'You have already applied. See “My studio”.', urlErr:'Portfolio URL must start with https://.',
-      invalid:'Please fill required fields (2+ characters).', staff:'Staff desk', staffSub:'Visible to platform admins only. Saved status and replies appear in the member’s “My studio”.', save2:'Save', saved2:'Saved.',
+      invalid:'Please fill required fields (2+ characters).', staff:'Staff desk', staffSub:'Visible to Gongbang staff and platform admins. Saved status and replies appear in the member’s “My studio”.', save2:'Save', saved2:'Saved.',
+      crew:'Gongbang staff', crewSub:'Platform admins only. Appoint by EKODI account e-mail; staff can view and answer Gongbang requests and applications (no other rights).', crewEmail:'Staff EKODI account e-mail', crewAdd:'Appoint', crewDel:'Remove', crewNone:'No staff appointed.', crewNotFound:'No verified EKODI account found.', crewEmailErr:'Check the e-mail format.', crewTest:'test',
     },
   };
   const store = {
@@ -211,7 +213,7 @@
     const [reqs, partners] = await Promise.all([m.adminList('requests'), m.adminList('partners')]);
     if(!Array.isArray(reqs) && !Array.isArray(partners)) return; // not a platform admin
     const opt = (kind, cur) => m.STAFF_STATUS[kind].map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(stLabel(v))}</option>`).join('');
-    const row = (kind, r, title, sub) => `<li class="gb-item"><div><b>${title}</b><span class="gb-badge">${esc(stLabel(r.status))}</span></div><small>${sub}</small>
+    const row = (kind, r, title, sub) => `<li class="gb-item" data-staff-kind="${kind}" data-staff-id="${esc(r.id)}"${String(r.idea || '').startsWith('[EKODI 점검]') ? ' data-staff-test="1"' : ''}><div><b>${title}</b><span class="gb-badge">${esc(stLabel(r.status))}</span></div><small>${sub}</small>
       <div class="gb-staff-edit"><select data-k="${kind}" data-id="${esc(r.id)}">${opt(kind, r.status)}</select><textarea maxlength="1000" rows="2" data-note="${esc(r.id)}">${esc(r.staff_note || '')}</textarea>
       <button class="gb-btn gb-small gb-primary" type="button" data-save="${esc(r.id)}" data-kind="${kind}">${esc(t('save2'))}</button></div></li>`;
     const rq = (reqs || []).map((r) => row('requests', r, `${esc(modName(r.module_key))} · ${esc(r.item)} × ${esc(fmt(r.quantity))} · ${esc(t(r.finish_level))}`,
@@ -221,6 +223,7 @@
     box.innerHTML = `<div class="gb-staff"><p class="gb-kicker">STAFF</p><h3 class="gb-h3">${esc(t('staff'))}</h3><p class="sub">${esc(t('staffSub'))}</p>
       <h3 class="gb-h3">${esc(t('myReq'))} (${(reqs || []).length})</h3><ul class="gb-list">${rq || `<li class="gb-msg">${esc(t('noReq'))}</li>`}</ul>
       <h3 class="gb-h3">${esc(t('myPartner'))} (${(partners || []).length})</h3><ul class="gb-list">${pq || `<li class="gb-msg">${esc(t('noPartner'))}</li>`}</ul><p class="gb-msg" id="gb-staff-msg" role="status"></p></div>`;
+    renderCrew(m, box);
     box.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', async () => {
       const id = b.dataset.save, kind = b.dataset.kind;
       const st = box.querySelector(`select[data-id="${id}"]`).value, note = box.querySelector(`textarea[data-note="${id}"]`).value;
@@ -228,6 +231,25 @@
       try { await m.adminUpdate(kind, id, st, note); $('#gb-staff-msg').textContent = t('saved2'); } catch { $('#gb-staff-msg').textContent = t('failed'); }
       b.disabled = false;
     }));
+  }
+
+  async function renderCrew(m, box){
+    const list = await m.staffList();
+    if(!Array.isArray(list)) return; // not a platform admin
+    const wrap = document.createElement('div'); wrap.className = 'gb-staff'; box.appendChild(wrap);
+    const items = list.map((x) => `<li class="gb-item"><div><b>${esc(x.member_email)}</b>${x.source !== 'owner' ? `<span class="gb-badge">${esc(t('crewTest'))}</span>` : ''}</div>
+      <button class="gb-btn gb-small" type="button" data-crew-del="${esc(x.member_email)}">${esc(t('crewDel'))}</button></li>`).join('');
+    wrap.innerHTML = `<h3 class="gb-h3">${esc(t('crew'))}</h3><p class="sub">${esc(t('crewSub'))}</p>
+      <ul class="gb-list">${items || `<li class="gb-msg">${esc(t('crewNone'))}</li>`}</ul>
+      <form class="gb-form" id="gb-crew-form" novalidate><label>${esc(t('crewEmail'))}<input name="email" type="email" maxlength="254" autocomplete="off"></label>
+      <div class="row"><button class="gb-btn gb-primary" type="submit">${esc(t('crewAdd'))}</button></div></form><p class="gb-msg" id="gb-crew-msg" role="status"></p>`;
+    const out = wrap.querySelector('#gb-crew-msg');
+    const act = async (email, on) => {
+      try { await m.staffSet(email, on); out.textContent = t('saved2'); setTimeout(() => { wrap.remove(); renderCrew(m, box); }, 400); }
+      catch(e) { out.textContent = e.message === 'notfound' ? t('crewNotFound') : e.message === 'email' ? t('crewEmailErr') : t('failed'); }
+    };
+    wrap.querySelector('#gb-crew-form').addEventListener('submit', (e) => { e.preventDefault(); act(e.target.email.value, true); });
+    wrap.querySelectorAll('[data-crew-del]').forEach((b) => b.addEventListener('click', () => act(b.dataset.crewDel, false)));
   }
 
   function renderJoin(view){
