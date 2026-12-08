@@ -102,6 +102,13 @@ export async function routeNativeBrandHome(request,externalFetch=globalThis.fetc
         .replaceAll('href="/ekodichurch/schedule/"','href="/church/schedule/"');
     }
     if(spec.owner==='mall')html=rewritePilotMallOwnedLinks(html,spec.legacyRoot);
+    // A root promoted to its short canonical address serves that address as its
+    // own canonical even while the origin is still pinned to the legacy path:
+    // rewrite the origin's absolute legacy URLs (canonical, og:url/og:image,
+    // sitemap) to the short root. Scoped to the ekodi.kr legacy prefix only, so
+    // it never touches emails, relative assets, JS or another brand.
+    if(spec.indexable)
+      html=html.replaceAll('https://ekodi.kr'+spec.legacyRoot,'https://ekodi.kr/'+spec.owner);
     // Public Church notices/schedule documents already use root-absolute
     // /ekodichurch CSS/JS links. Injecting <base> there would turn #top
     // into navigation back to the legacy page; preserve short-document anchors.
