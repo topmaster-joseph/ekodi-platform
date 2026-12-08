@@ -89,6 +89,7 @@ async function audit(){
     ['insurance','https://ekodi.kr/insurance',true],
     ['lab','https://ekodi.kr/ekodilab',true],
     ['mall','https://ekodi.kr/ekodimall',true],
+    ['gongbang','https://ekodi.kr/gongbang/',true],
   ];
   for(const [id,url,publicBrandSurface] of canonicalUserSurfaces){
     const result=await get(url);

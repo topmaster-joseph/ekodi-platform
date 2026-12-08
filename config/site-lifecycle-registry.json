@@ -189,6 +189,18 @@
       "legacyAliases": [
         "https://cafe.ekodi.kr"
       ]
+    },
+    {
+      "id": "gongbang",
+      "name": "에코디공방",
+      "ownerKind": "business",
+      "class": "workspace_user_site",
+      "canonicalUrl": "https://ekodi.kr/gongbang",
+      "migrationState": "additive",
+      "runtime": "experience_shared_runtime",
+      "action": "retain_and_link",
+      "legacyAliases": [],
+      "siteAiNote": "Daily low-traffic site-AI improvement target (owner instruction 2026-12-08 '사이트관리 ai'). Staff/admin surface is /gongbang/my/; payments, prices and permissions stay outside site-AI scope."
     }
   ],
   "servicePolicy": {

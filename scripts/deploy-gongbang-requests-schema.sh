@@ -17,7 +17,7 @@ query() {
     return 1
   fi
 }
-migrations=(supabase/migrations/20261207010500_platform_admin_helper.sql supabase/migrations/20261208090000_gongbang_requests.sql)
+migrations=(supabase/migrations/20261207010500_platform_admin_helper.sql supabase/migrations/20261208090000_gongbang_requests.sql supabase/migrations/20261208120000_gongbang_staff.sql)
 { echo 'begin;'; cat "${migrations[@]}"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
 query scripts/sql/gongbang-requests-postflight.sql true "$tmp/post.json"

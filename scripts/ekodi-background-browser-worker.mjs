@@ -82,6 +82,7 @@ const CGMA_ACCOUNTING_API='/storage/api/control/storage/google/cheonggye-account
 export function isAllowedCanaryMutation(policy,method,rawUrl,body){
   let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
   if(policy===GONGBANG_REQUEST_CANARY_POLICY) return isAllowedGongbangCanary(method,u,body);
+  if(policy===GONGBANG_STAFF_CANARY_POLICY) return isAllowedGongbangStaffCanary(method,u,body);
   if(policy!==CGMA_ACCOUNTING_CANARY_POLICY) return false;
   if(u.origin!==ORIGIN||u.searchParams.get('year')!=='2000') return false;
   if(method==='POST') return u.pathname===CGMA_ACCOUNTING_API+'/entries';
@@ -94,7 +95,25 @@ export function isAllowedCanaryMutation(policy,method,rawUrl,body){
 // rows; the job deletes every verifier Gongbang row afterwards and proves zero remain.
 export const GONGBANG_REQUEST_CANARY_POLICY='gongbang-request-canary';
 export const GONGBANG_CANARY_MARKER='[EKODI 점검]';
-const MUTATION_POLICIES=new Set([CGMA_ACCOUNTING_CANARY_POLICY,GONGBANG_REQUEST_CANARY_POLICY]);
+// GONGBANG-STAFF-CANARY-001 (owner decision 2026-12-08 option 1): a job-scoped Gongbang staff verifier may read
+// the staff lists and save a reply on exactly ONE request — the one the job seeded, whose id the job passes in
+// EKODI_BROWSER_CANARY_TARGET — with a '[EKODI 점검]' note. Real member requests can never be written.
+export const GONGBANG_STAFF_CANARY_POLICY='gongbang-staff-canary';
+const STAFF_READ_RPCS=new Set(['/rest/v1/rpc/gongbang_admin_requests','/rest/v1/rpc/gongbang_admin_partners','/rest/v1/rpc/gongbang_staff_list']);
+const REQUEST_STATUSES=new Set(['received','reviewing','answered','closed','cancelled']);
+function canaryTarget(){ const v=String(process.env.EKODI_BROWSER_CANARY_TARGET||'').trim().toLowerCase(); return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)?v:''; }
+function isAllowedGongbangStaffCanary(method,u,body){
+  if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;
+  if(method==='POST'&&STAFF_READ_RPCS.has(u.pathname)){ const b=String(body||'').trim(); return b==='{}'||/^\{"p_limit":\d{1,3}\}$/.test(b); }
+  if(method!=='PATCH'||u.pathname!=='/rest/v1/gongbang_requests') return false;
+  const target=canaryTarget(); if(!target) return false;
+  const keys=[...u.searchParams.keys()];
+  if(keys.length!==1||u.searchParams.get('id')!=='eq.'+target) return false;
+  let data; try{data=JSON.parse(String(body||''));}catch{return false;}
+  return data&&!Array.isArray(data)&&Object.keys(data).sort().join(',')==='staff_note,status'&&REQUEST_STATUSES.has(data.status)
+    &&typeof data.staff_note==='string'&&data.staff_note.startsWith(GONGBANG_CANARY_MARKER)&&data.staff_note.length<=200;
+}
+const MUTATION_POLICIES=new Set([CGMA_ACCOUNTING_CANARY_POLICY,GONGBANG_REQUEST_CANARY_POLICY,GONGBANG_STAFF_CANARY_POLICY]);
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function isAllowedGongbangCanary(method,u,body){
   if(u.origin!==AUTH_SUPABASE_ORIGIN||u.pathname!=='/rest/v1/gongbang_requests') return false;
@@ -112,7 +131,7 @@ function authHandoffHash(){
   if(!/^[a-f0-9]{20,128}$/i.test(v)) fail('BROWSER_AUTH_HANDOFF_MISSING','Authenticated task requires a one-time handoff from the job environment');
   return v;
 }
-const ACTIONS = new Set(['goto','click','fill','press','waitFor','assertText','assertHidden','assertDisabled','assertTable','snapshot','screenshot','layoutAudit']);
+const ACTIONS = new Set(['goto','click','fill','select','press','waitFor','assertText','assertHidden','assertDisabled','assertTable','snapshot','screenshot','layoutAudit']);
 // SITE-AI-SELF-INSPECTION-001 (2026-12-06): structure-only admin layout audit. Returns marker ids,
 // counts, offsets and short UI control labels; never page text, field values or personal data.
 export const LAYOUT_AUDIT_MARKERS=Object.freeze([
@@ -343,6 +362,8 @@ export function normalizeTask(raw={}){
     if(type==='assertTable') return tableAssertion(item);
     if(type==='click') return {type,selector:selector(item.selector)};
     if(type==='fill') return {type,selector:selector(item.selector),value:textValue(item.value)};
+    // Dropdown choice by option value only (no labels/indices): short safe token.
+    if(type==='select'){ const v=String(item.value??''); if(!/^[a-z0-9_-]{1,40}$/i.test(v)) fail('BROWSER_ACTION_INVALID','select value must be a short option token'); return {type,selector:selector(item.selector),value:v}; }
     if(type==='press'){
       const key=clean(item.key,40);
       if(!SAFE_KEYS.has(key)) fail('BROWSER_KEY_INVALID','Unsupported key');
@@ -591,6 +612,10 @@ export async function runTask(rawTask, options={}){
         await page.waitForTimeout(200);
         if(new URL(page.url()).origin!==ORIGIN) fail('BROWSER_REDIRECT_ORIGIN_FORBIDDEN','Click navigation escaped canonical origin');
         results.push({type:'click',selector:action.selector,url:page.url()}); continue;
+      }
+      if(action.type==='select'){
+        await page.locator(action.selector).first().selectOption(action.value,{timeout:Math.min(10000,remaining())});
+        results.push({type:'select',selector:action.selector,value:action.value}); continue;
       }
       if(action.type==='fill'){
         await page.locator(action.selector).first().fill(action.value,{timeout:Math.min(10000,remaining())});
