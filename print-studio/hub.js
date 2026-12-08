@@ -41,10 +41,14 @@ const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/
 const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
 const day=v=>{const d=new Date(v);return isNaN(d)?'':(d.getMonth()+1)+'.'+d.getDate();};
 /* 같은 시안(품목 + 괄호·공백을 뺀 제목)은 최신 1건만 보여 준다. 이전 판은 서버에 그대로 남아 복구할 수 있다. */
+/* 표시 제목: 승인 원본은 지문(SHA-256)으로 manifest 의 짧은 제목(소속 · 이름)을 쓴다. 저장된 행은 바꾸지 않는다. */
+let LABELS=new Map();
+async function loadLabels(){try{const r=await fetch('/print/originals/manifest.json',{cache:'no-store',credentials:'omit'});const l=r.ok?await r.json():[];LABELS=new Map((Array.isArray(l)?l:[]).filter(p=>/^[a-f0-9]{64}$/.test(p.hash)&&p.title).map(p=>[p.hash,String(p.title)]));}catch{LABELS=new Map();}}
+const titleOf=r=>(r&&LABELS.get(r.sha256))||(r&&r.title)||'';
 const norm=t=>clean(t,200).replace(/\([^)]*\)|\[[^\]]*\]/g,'').replace(/\s+/g,'').toLowerCase();
 function latestOnly(rows){
   const groups=new Map();
-  for(const r of rows){const k=r.product_key+'|'+norm(r.title);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
+  for(const r of rows){const k=r.product_key+'|'+norm(titleOf(r));if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
   return [...groups.values()].map(g=>{g.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));const top=g[0];
     return Object.assign({},top,{_preview:top.file_extension==='pdf'?(g.find(x=>x.file_extension!=='pdf')||null):null,_versions:g.length,_ids:g.map(x=>x.id)});});
 }
@@ -194,7 +198,7 @@ async function placeOrder(row,d){
   const id=crypto.randomUUID();
   const notes=['용지 '+(d.paper||'업체 추천'),d.sides,d.color,'후가공 '+d.finish,d.due?'희망 납기 '+d.due:'',d.note].filter(Boolean).join(' · ').slice(0,1000);
   const payload={id,request_key:crypto.randomUUID(),owner_id:auth.id,product_key:row.product_key,service_mode:'ready_to_print',
-    format_label:clean(row.format_label,120)||FORMAT[row.product_key],quantity:d.quantity,finish:d.finish.slice(0,60),headline:clean(row.title,80),notes,
+    format_label:clean(row.format_label,120)||FORMAT[row.product_key],quantity:d.quantity,finish:d.finish.slice(0,60),headline:clean(titleOf(row),80),notes,
     design_snapshot:{source:'print_design_library',design_id:row.id,file_name:clean(row.file_name,180),sha256:row.sha256,byte_size:row.byte_size,paper:d.paper,sides:d.sides,color:d.color,due:d.due,estimate_krw:d.estimate||null,price_version:d.estimate?PRICES.version:null},
     fulfillment_mode:d.recv,terms_version:'print-request-2026-12'};
   const r=await req(auth,'/rest/v1/print_requests',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify(payload)});
@@ -212,14 +216,23 @@ function kindTabs(onPick){
 }
 /* PDF 첫 페이지 미리보기 */
 /* 플랫폼이 이미 제공하는 pdf.js 4.10.38 (church-pdf.min.mjs, 같은 출처) 재사용 */
-async function pdfCanvas(blob,maxW=1600){
+async function pdfDoc(blob){
   const pdfjs=await import('/church-pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc='/church-pdf.worker.min.mjs';
-  const doc=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;
-  const page=await doc.getPage(1),base=page.getViewport({scale:1}),vp=page.getViewport({scale:Math.min(2.5,maxW/base.width)});
-  const c=el('canvas',{class:'hub-pdfpage',width:Math.round(vp.width),height:Math.round(vp.height),role:'img','aria-label':'PDF 1쪽 미리보기'});
+  return pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;
+}
+async function pdfPage(doc,n,maxW){
+  const page=await doc.getPage(n),base=page.getViewport({scale:1}),vp=page.getViewport({scale:Math.min(2.5,maxW/base.width)});
+  const c=el('canvas',{class:'hub-pdfpage',width:Math.round(vp.width),height:Math.round(vp.height),role:'img','aria-label':'PDF '+n+'쪽 미리보기'});
   await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-  return {canvas:c,pages:doc.numPages};
+  return c;
+}
+async function pdfCanvas(blob,maxW=1600){const doc=await pdfDoc(blob);return {canvas:await pdfPage(doc,1,maxW),pages:doc.numPages};}
+/* 모든 쪽 미리보기(명함 앞·뒷면 등). 최대 8쪽 */
+async function pdfAllPages(blob,maxW=1600){
+  const doc=await pdfDoc(blob),n=Math.min(doc.numPages,8),out=[];
+  for(let i=1;i<=n;i++)out.push(el('figure',{class:'hub-pdffig'},await pdfPage(doc,i,maxW),el('figcaption',{class:'hub-meta',text:i+' / '+doc.numPages+'쪽'+(doc.numPages===2?(i===1?' · 앞면':' · 뒷면'):'')})));
+  return {figs:out,pages:doc.numPages};
 }
 let previewSeq=0;
 async function showDesign(row,box){
@@ -236,20 +249,20 @@ async function showDesign(row,box){
   const versions=row._versions>1?' · 이전 판 '+(row._versions-1)+'건 보관':'';
   const remove=el('button',{type:'button',class:'button hub-delete',text:'이 시안 삭제'});
   remove.addEventListener('click',async()=>{
-    if(!window.confirm('「'+row.title+'」 시안('+day(row.created_at)+' 판)을 삭제할까요?\n원본 파일도 함께 지워지며 되돌릴 수 없습니다.\n이미 접수한 인쇄 주문에는 영향이 없습니다.'))return;
+    if(!window.confirm('「'+titleOf(row)+'」 시안('+day(row.created_at)+' 판)을 삭제할까요?\n원본 파일도 함께 지워지며 되돌릴 수 없습니다.\n이미 접수한 인쇄 주문에는 영향이 없습니다.'))return;
     remove.disabled=true;
-    try{await deleteDesign(auth,row);await loadDesigns();renderDesigns();say('「'+row.title+'」 시안을 원본 파일과 함께 삭제했습니다.'+(row._versions>1?' 이전 판이 최신본으로 표시됩니다.':''));}
+    try{await deleteDesign(auth,row);await loadDesigns();renderDesigns();say('「'+titleOf(row)+'」 시안을 원본 파일과 함께 삭제했습니다.'+(row._versions>1?' 이전 판이 최신본으로 표시됩니다.':''));}
     catch{say('삭제를 끝내지 못했습니다. 잠시 뒤 다시 눌러 주세요. (원본이 먼저 지워졌다면 다시 눌러 목록에서도 정리됩니다)',true);remove.disabled=false;}
   });
   box.replaceChildren(pv,el('p',{class:'hub-meta',text:row.format_label+' · '+row.file_extension.toUpperCase()+' · '+Math.ceil(row.byte_size/1024).toLocaleString('ko-KR')+'KB · '+day(row.created_at)+versions}),grid,remove,el('div',{class:'hub-orderbar'},fields.est,confirm,go));
   try{
     const b=await designBlob(auth,row);if(seq!==previewSeq)return;
     previewUrl=URL.createObjectURL(b);
-    if(row.file_extension!=='pdf'){pv.replaceChildren(el('img',{src:previewUrl,alt:row.title,decoding:'async'}));return;}
+    if(row.file_extension!=='pdf'){pv.replaceChildren(el('img',{src:previewUrl,alt:titleOf(row),decoding:'async'}));return;}
     const open=el('a',{class:'button hub-open',href:previewUrl,target:'_blank',rel:'noopener',text:'PDF 원본 열기'});
-    try{const {canvas,pages}=await pdfCanvas(b);if(seq!==previewSeq)return;pv.replaceChildren(canvas,el('p',{class:'hub-meta',text:'1 / '+pages+'쪽'}),open);}
+    try{const {figs,pages}=await pdfAllPages(b);if(seq!==previewSeq)return;pv.replaceChildren(...figs,pages>8?el('p',{class:'hub-meta',text:'9쪽부터는 PDF 원본에서 확인하세요.'}):'',open);}
     catch{
-      if(row._preview){const img=await designBlob(auth,row._preview);if(seq!==previewSeq)return;pv.replaceChildren(el('img',{src:URL.createObjectURL(img),alt:row.title,decoding:'async'}),open);}
+      if(row._preview){const img=await designBlob(auth,row._preview);if(seq!==previewSeq)return;pv.replaceChildren(el('img',{src:URL.createObjectURL(img),alt:titleOf(row),decoding:'async'}),open);}
       else pv.replaceChildren(el('p',{text:'PDF 미리보기를 그리지 못했습니다.'}),open);
     }
   }catch{if(seq===previewSeq)pv.textContent='미리보기를 불러오지 못했습니다.';}
@@ -265,13 +278,13 @@ function renderDesigns(){
   file.addEventListener('change',()=>file.files[0]&&upload(file.files[0]).finally(()=>{file.value='';}));
   const rows=designs.filter(r=>r.product_key===kind);
   for(const r of rows){
-    const item=el('button',{type:'button',class:'hub-item',role:'tab',title:r.title},el('strong',{text:r.title}),el('small',{text:r.format_label+' · '+day(r.created_at)}));
+    const item=el('button',{type:'button',class:'hub-item',role:'tab',title:titleOf(r)},el('strong',{text:titleOf(r)}),el('small',{text:r.format_label+' · '+day(r.created_at)}));
     item.addEventListener('click',()=>{for(const x of list.querySelectorAll('.hub-item'))x.setAttribute('aria-current','false');item.setAttribute('aria-current','true');item.scrollIntoView({block:'nearest',inline:'nearest'});showDesign(r,detail);});
     list.append(item);
   }
   if(!rows.length)list.append(el('p',{class:'hub-empty',text:'시안이 없습니다.'}));
   body.replaceChildren(kindTabs(renderDesigns),el('div',{class:'hub-bar'},el('a',{class:'button',href:'/print/'+(kind==='cards'?'cards':kind)+'/',text:'＋ 새로 만들기'}),el('button',{type:'button',class:'button',text:'＋ 파일 등록',onclick:()=>file.click()}),file,prepared.length?el('button',{type:'button',class:'button primary',text:'준비된 시안 '+prepared.length+'건 등록',onclick:e=>importPrepared(e.currentTarget)}):null),list,detail);
-  const pick=target?[...list.querySelectorAll('.hub-item')][rows.indexOf(rows.find(r=>r.id===target.id||norm(r.title)===norm(target.title)))]:null;
+  const pick=target?[...list.querySelectorAll('.hub-item')][rows.indexOf(rows.find(r=>r.id===target.id||norm(titleOf(r))===norm(titleOf(target))))]:null;
   (pick||list.querySelector('.hub-item'))?.click();
 }
 async function upload(f){
@@ -315,7 +328,7 @@ function renderOrders(){
       const box=el('input',{type:'checkbox'});
       if(reorderId&&(r.id===reorderId||(r._ids||[]).includes(reorderId)))queueMicrotask(()=>{if(reorderQty>0){fields.qty.value=reorderQty;fields.refresh();}box.checked=true;box.dispatchEvent(new Event('change'));box.closest('.hub-orderrow').scrollIntoView({block:'center'});say('이전 주문 시안을 선택했습니다. 수량·납기를 확인하고 주문하세요.');});
       box.addEventListener('change',()=>{grid.hidden=!box.checked;if(box.checked)picked.set(r.id,{row:r,fields});else picked.delete(r.id);ok.checked=false;gate();});
-      list.append(el('div',{class:'hub-orderrow'},el('label',{class:'hub-pick'},box,el('span',{},el('strong',{text:r.title}),el('small',{text:r.format_label}))),grid));
+      list.append(el('div',{class:'hub-orderrow'},el('label',{class:'hub-pick'},box,el('span',{},el('strong',{text:titleOf(r)}),el('small',{text:r.format_label}))),grid));
     }
   }
   if(!designs.length){body.replaceChildren(el('p',{class:'hub-empty'},'시안이 없습니다. ',el('a',{href:'/print/designs/',text:'내 시안'}),'에서 등록하세요.'));return;}
@@ -385,6 +398,7 @@ async function start(){
   if(!auth){loginGate();return;}
   try{
     if(view==='status'){await renderStatus();return;}
+    await loadLabels();
     await Promise.all([loadDesigns(),loadPrices()]);
     await loadPrepared();
     if(prepared.length)await autoImportPrepared();
