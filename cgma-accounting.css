@@ -205,3 +205,10 @@
 /* 총괄표 맨 아래: 잔액을 진하게, 예산 차이는 빨강 */
 .cgma-acc-cash{font-weight:900;font-size:1.08em;color:#123d2e}.cgma-acc-gap{font-weight:900;color:#b42318}.cgma-acc-ok{font-weight:800;color:#174e3b}.cgma-acc-cash-note{font-size:.78rem;color:#5b6b63;text-align:left;white-space:normal;min-width:140px}
 .cgma-acc .cgma-acc-neg,.cgma-acc-cash.cgma-acc-neg{color:#c0392b;font-weight:800}
+
+/* 2026-12-08 회장 요청: 수입·지출 항목 줄 간격·여백 최소화 */
+.cgma-acc table.summary th,.cgma-acc table.summary td,.cgma-acc-table table.budget td,.cgma-acc-table table.budget th,.cgma-acc table.budget td,.cgma-acc table.budget th{padding:2px 6px!important;line-height:1.25}
+.cgma-acc table.summary td .link,.cgma-acc table.summary button.link{min-height:0;padding:0;line-height:1.25}
+.cgma-acc table.summary,.cgma-acc table.budget{border-spacing:0}
+.cgma-acc table.summary td.num,.cgma-acc table.budget td.num{padding-left:10px!important}
+.cgma-acc table.budget td.basis{padding-top:1px!important;padding-bottom:1px!important}
