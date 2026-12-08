@@ -4,7 +4,7 @@ const PREFIX='/insurance';
 const STATIC_ASSETS=new Set([
   'styles.css','privacy.css','chat.css','app.js','server-bridge.js',
   'advisor.css','advisor.js',
-  'i18n.js','i18n-catalog.js','support.css','support.js','support-tasks.js'
+  'i18n.js','i18n-catalog.js','support.css','support.js','support-tasks.js','qrcode.js'
 ]);
 const SECURITY_HEADERS=Object.freeze({
   'x-content-type-options':'nosniff',
@@ -40,6 +40,7 @@ function truthifyAndPrefix(html,production){
     .replaceAll('="/support.css"','="/insurance/support.css"')
     .replaceAll('="/support.js"','="/insurance/support.js"')
     .replaceAll('="/support-tasks.js"','="/insurance/support-tasks.js"')
+    .replaceAll('="/qrcode.js"','="/insurance/qrcode.js"')
     .replaceAll('="/i18n.js"','="/insurance/i18n.js"')
     .replaceAll('="/i18n-catalog.js"','="/insurance/i18n-catalog.js"')
     .replaceAll('href="/support','href="/insurance/support')

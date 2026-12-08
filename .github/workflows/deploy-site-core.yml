@@ -188,6 +188,8 @@ on:
       - 'insurance-admin.css'
       - 'insurance-advisor-admin.js'
       - 'insurance-advisor-admin.css'
+      - 'insurance-support-admin.js'
+      - 'insurance-support-admin.css'
       - 'insurance-network-admin.js'
       - 'insurance-network-admin.css'
       - 'insurance-practice-admin.js'

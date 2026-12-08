@@ -82,3 +82,7 @@
 @media(min-width:721px){.advisor-topbar nav.ins-nav{order:2;flex:0 1 auto;margin-left:auto;max-width:56vw}.advisor-topbar .ins-header-actions{order:3;margin-left:12px}}
 .topbar .brand-mark,.advisor-brand>span{flex:0 0 auto}
 @media(min-width:721px){.advisor-topbar{flex-wrap:nowrap}.advisor-topbar nav.ins-nav{flex:1 1 0;min-width:0;max-width:none;margin-left:24px}.advisor-topbar .ins-header-actions{flex:0 0 auto}}
+.share-qr-holder{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.share-qr-holder:empty{display:none}
+.share-qr{width:180px;height:180px;image-rendering:pixelated;border:1px solid var(--line,#dfe5ec);border-radius:12px;background:#fff;padding:6px}
+.share-qr-url{margin:0;font-size:12px;color:#677486;overflow-wrap:anywhere;max-width:420px}

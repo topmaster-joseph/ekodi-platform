@@ -204,5 +204,17 @@
     { q: t('어떤 정보를 보내면 안 되나요?', 'What should I never send?'), a: t('주민등록번호·외국인등록번호, 인증번호, 비밀번호, 카드번호·금융인증정보, 상세 의료기록은 에코디나 설계사에게 보내지 마세요.', 'Never send resident or foreign registration numbers, verification codes, passwords, card or banking credentials, or detailed medical records to EKODI or your agent.') }
   ]);
 
-  window.EKODI_INSURANCE_SUPPORT = Object.freeze({ version: '2026-12-07.1', OFFICIAL, CATEGORIES, AUTH, AGENT, TASKS, NOTICE, FAQ });
+  // AI assistant copy (INS-AI-ROUTE-001): bilingual templates used by /insurance
+  // to route a question to the matching task guide. {placeholders} are filled
+  // by app.js. The AI never changes a policy or confirms coverage/payment.
+  const AI = Object.freeze({
+    task: t('「{title}」 업무입니다. {summary} 본인인증: {auth} {agent} 공식 신청 경로와 단계별 안내: {link} — AI는 계약을 대신 변경하거나 승인·보장·지급을 확정하지 않습니다.', '{title} ({titleKo}): {summary} Identity verification: {auth} {agent} Step-by-step guide with the official LOTTE Insurance channels: {link} — I can’t change your policy or confirm approval, coverage or payment.'),
+    identity: t('본인인증은 롯데손해보험 공식 홈페이지·모바일·고객센터(1588-3344)에서 계약자 본인만 진행할 수 있습니다. 외국인등록정보 불일치나 언어 문제로 인증이 안 되면 먼저 고객센터에 문의하시고, 해결되지 않으면 담당 설계사에게 전화해 주세요. 필요하면 설계사가 본사와 가능한 절차를 협의합니다(승인·대리처리를 보장하지 않음). 인증번호·비밀번호·외국인등록번호는 에코디나 설계사에게 보내지 마세요. 안내: {link}', 'Identity verification (본인인증) can only be completed by you on LOTTE Insurance’s official website, mobile site or customer center (1588-3344). If it fails because of your foreign resident registration (외국인등록) details or a language barrier, call the customer center first; if it is still not resolved, call your agent, who can consult headquarters about possible procedures (this does not guarantee approval). Never send verification codes, passwords or your registration number to EKODI or the agent. More: {link}'),
+    // Hand-off summary labels are shown to the agent in both languages at once.
+    summaryEmpty: 'AI 상담 후 설계사 전화연락 요청 / Call-back requested after AI chat',
+    summaryEnglish: '[상담언어: 영어 / English]',
+    summaryService: '[업무 / Service: {list}]',
+    summaryIdentity: '[본인인증 문제 / Identity verification issue]'
+  });
+  window.EKODI_INSURANCE_SUPPORT = Object.freeze({ version: '2026-12-07.1', OFFICIAL, CATEGORIES, AUTH, AGENT, AI, TASKS, NOTICE, FAQ });
 })();
