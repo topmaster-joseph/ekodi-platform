@@ -25,6 +25,10 @@ OPERATOR_NOTIFY_SENDER = "ekodibiz@gmail.com"
 OPERATOR_NOTIFY_RECIPIENTS = "topmaster.joseph@gmail.com"
 # 2026-11-13 운영자 결정: 운영 알림은 휴대폰 푸시(링크 포함)만, 메일 발송 끔.
 OPERATOR_NOTIFY_MAIL_ENABLED = "false"
+# INVEST-TOSS-RELAY-004 (owner decision 2026-12-08): 토스증권 조회 전용 PC 중계 수신을 켬.
+# 대시보드 텍스트 변수는 배포 때 지워지므로 코드에 고정. 실제 잠금은 비밀값 TOSS_RELAY_SHARED_SECRET:
+# 비밀값이 없으면 수신 503, 주문 경로는 원래 없음.
+INVEST_TOSS_READONLY_ENABLED = "true"
 # EKODI-MAIL-PUSH-ALL-001: 연결된 모든 메일의 새 메일을 최고관리자 휴대폰으로 알림(끄려면 "false").
 OPERATOR_MAIL_PUSH_ENABLED = "true"
 MAIL_LINKED_PERSON_EMAILS = "topmaster.joseph@gmail.com,joseph@ekodi.kr"
