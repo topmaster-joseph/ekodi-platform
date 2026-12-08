@@ -208,3 +208,26 @@ test('service page publishes the process and church features benchmarked on 2026
   assert.match(html, /예배·설교 유튜브 영상 연결/);
   assert.match(html, /기존 홈페이지 자료 이전 상담/);
 });
+
+test('maintenance scope is published with fixed monthly edit counts', async () => {
+  const { HOMEPAGE_MAINTENANCE } = await import('../ekodibiz-homepage-service-page.js');
+  assert.deepEqual({ ...HOMEPAGE_MAINTENANCE.monthlyEdits }, { S1: 1, S2: 3, S3: 5, S4: 10 });
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-maintenance/);
+  assert.match(html, /월 10회/);
+  assert.match(html, /쓰지 않은 수정 횟수는 다음 달로 넘어가지 않습니다/);
+});
+
+test('2027 new-year event waives the logo only for annual sign-ups inside the window', () => {
+  const inWindow = Date.parse('2027-01-10T12:00:00+09:00');
+  const after = Date.parse('2027-03-01T00:00:01+09:00');
+  const a = est(P, { plan: 'S1', contract: 'annual', logo: true, now: inWindow });
+  assert.equal(a.setup, 0); assert.equal(a.events.length, 1);
+  const m = est(P, { plan: 'S1', contract: 'monthly', logo: true, now: inWindow });
+  assert.equal(m.setup, 50000); assert.equal(m.events.length, 0);
+  const late = est(P, { plan: 'S1', contract: 'annual', logo: true, now: after });
+  assert.equal(late.setup, 50000);
+  const noLogo = est(P, { plan: 'S1', contract: 'annual', now: inWindow });
+  assert.equal(noLogo.setup, 0); assert.equal(noLogo.events.length, 0);
+  assert.match(ekodiBizHomepageServiceHtml(), /data-homepage-event="newyear-2027"/);
+});
