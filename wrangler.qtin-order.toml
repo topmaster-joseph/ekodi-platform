@@ -20,16 +20,14 @@ ENVIRONMENT = "production"
 PUBLIC_BASE_URL = "https://ekodi.kr/qtin"
 OPERATOR_EMAILS = "topmaster.joseph@gmail.com,joseph@ekodibiz.kr"
 QTM_SEED_ITEM_IDS = "1719304225,1719305039,1719304141"
-# EKODI(MID q_ekodib62hb) Toss Payments — TEST key: only signed-in operators/staff can pay
-# (labelled test orders, excluded from totals). Public checkout opens only with a live_ key.
-# TOSS_SECRET_KEY is a Worker secret only (never in this file, the repo or D1);
-# readiness stays closed until that secret is registered.
+# EKODI(MID q_ekodib62hb) Toss Payments — 2026-12-09 소유자 확인: 상점 MID 실결제(live) 개통.
+# TOSS_CLIENT_KEY 와 TOSS_SECRET_KEY 는 둘 다 Worker secret 으로만 등록한다(이 파일·저장소·D1 금지).
+# live_ 키 한 쌍이 등록되면 공개 결제가 열리고, test_ 키면 운영자 테스트 결제만, 키가 없거나 짝이 틀리면 닫힌다(fail closed).
 PAYMENTS_ENABLED = "true"
 # Verified live paid orders only; test transactions remain silent.
 QTIN_OPERATOR_NOTIFY_ENABLED = "true"
 # 결제위젯 결제 UI variantKey: "qtin" UI → 큐티인 MID q_ekodib62hb (EKODIPAY는 단일 MID q_ekodib62hb만 사용)
 TOSS_WIDGET_VARIANT = "qtin"
-TOSS_CLIENT_KEY = "test_ck_oEjb0gm23P450e7wmE6o3pGwBJn5"
 
 # Private Control API RPC; not an internet-facing notification endpoint.
 [[services]]
