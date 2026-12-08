@@ -20,7 +20,7 @@ test('workspace pages show only the hub (operator panels only on 진행 현황);
 });
 test('order intake writes the existing RLS ledger only: own row, fixed terms, no payment or vendor call',()=>{
   assert.match(hub,/'\/rest\/v1\/print_requests',\{method:'POST'/);
-  assert.match(hub,/owner_id:auth\.id,product_key:row\.product_key,service_mode:'ready_to_print'/);
+  assert.match(hub,/owner_id:auth\.id,product_key:row\.product_key,service_mode:d\.designRequest\?'design_and_print':'ready_to_print'/);
   assert.match(hub,/terms_version:'print-request-2026-12'/);
   assert.match(hub,/design_snapshot:\{source:'print_design_library',design_id:row\.id/);
   assert.match(hub,/ekodi-print-artwork\/'\+auth\.id\+'\/'\+id\+'\/'\+crypto\.randomUUID\(\)/);
@@ -66,7 +66,7 @@ test('super admin can register prepared originals (new 판 of the same title) fr
 
 test('내 시안 detail is tabbed: design tabs, 3 input tabs, sticky order bar, quantity stepper with units',()=>{
   assert.match(hub,/class:'hub-list hub-designtabs',role:'tablist'/);
-  assert.match(hub,/\['수량·사양',\[qtyLabel,paper,sides,color,finish\]\],\['납기·수령'/);
+  assert.match(hub,/\['수량·사양',\[qtyLabel,paper,sides,color,finish,design\]\],\['납기·수령'/);
   assert.match(hub,/\['요청사항',\[el\('label'/);
   assert.match(hub,/const UNIT=\{cards:'매',banners:'개',flyers:'장'/);
   assert.match(hub,/text:q\.toLocaleString\('ko-KR'\)\+unit/,'quick quantity chips show the unit');

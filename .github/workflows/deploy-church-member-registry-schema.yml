@@ -4,6 +4,7 @@ on:
     paths:
       - 'supabase/migrations/20261206090000_church_member_registry.sql'
       - 'supabase/migrations/20261207010000_church_site_ai_auditor_role.sql'
+      - 'supabase/migrations/20261208150000_church_ministry_area_roles.sql'
       - 'scripts/sql/church-member-registry-*.sql'
       - 'scripts/deploy-church-member-registry-schema.sh'
       - '.github/workflows/deploy-church-member-registry-schema.yml'
@@ -43,6 +44,8 @@ jobs:
           test "$(git hash-object supabase/migrations/20261206090000_church_member_registry.sql)" = '03b9473679034ceee26854e818cf60ecf9336235'
           test "$(git hash-object supabase/migrations/20261207010000_church_site_ai_auditor_role.sql)" = '9388a1d039f85693520eeae6118ac0ffc58db10b'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261207010000_church_site_ai_auditor_role.sql
+          test "$(git hash-object supabase/migrations/20261208150000_church_ministry_area_roles.sql)" = '24c4677f1851f1b20a7e65c555c1b9d0b11b6438'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261208150000_church_ministry_area_roles.sql
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261206090000_church_member_registry.sql
           bash -n scripts/deploy-church-member-registry-schema.sh
           node scripts/validate-supabase-public-grants.mjs

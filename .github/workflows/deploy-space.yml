@@ -39,6 +39,8 @@ on:
       - 'homepage-subscription-site.js'
       - 'homepage-design-*.js'
       - 'supabase/migrations/20261201140000_homepage_design_library.sql'
+      - 'supabase/migrations/20261208160000_homepage_design_history.sql'
+      - 'test/church-design-themes.test.mjs'
       - 'test/homepage-design-library.test.mjs'
       - 'supabase/migrations/20261121160000_homepage_subscription_auto_provision.sql'
       - 'supabase/migrations/20261122010000_homepage_subscription_admin_check_lint.sql'
@@ -115,6 +117,8 @@ on:
       - 'homepage-subscription-site.js'
       - 'homepage-design-*.js'
       - 'supabase/migrations/20261201140000_homepage_design_library.sql'
+      - 'supabase/migrations/20261208160000_homepage_design_history.sql'
+      - 'test/church-design-themes.test.mjs'
       - 'test/homepage-design-library.test.mjs'
       - 'supabase/migrations/20261121160000_homepage_subscription_auto_provision.sql'
       - 'supabase/migrations/20261122010000_homepage_subscription_admin_check_lint.sql'
@@ -470,6 +474,13 @@ jobs:
           apply_migration "supabase/migrations/20261201140000_homepage_design_library.sql"
           query_sql "select to_regprocedure('public.homepage_design_read(text)') is not null and to_regprocedure('public.homepage_design_save(text,jsonb,integer,boolean)') is not null as design_ready" /tmp/homepage-design-prod-proof.json
           grep -Fq '"design_ready":true' /tmp/homepage-design-prod-proof.json
+          # EKODI-CHURCHES-004: design version history (restore any of the last 30, copy between managed sites), DEV before PROD.
+          apply_dev_migration "supabase/migrations/20261208160000_homepage_design_history.sql"
+          query_dev_sql "select to_regprocedure('public.homepage_design_history_list(text)') is not null and to_regprocedure('public.homepage_design_restore_revision(text,integer,integer)') is not null and to_regprocedure('public.homepage_design_copy(text,text,integer)') is not null and not has_table_privilege('authenticated','public.homepage_design_history','select') as history_ready" /tmp/homepage-design-history-dev-proof.json
+          grep -Fq '"history_ready":true' /tmp/homepage-design-history-dev-proof.json
+          apply_migration "supabase/migrations/20261208160000_homepage_design_history.sql"
+          query_sql "select to_regprocedure('public.homepage_design_history_list(text)') is not null and to_regprocedure('public.homepage_design_restore_revision(text,integer,integer)') is not null and to_regprocedure('public.homepage_design_copy(text,text,integer)') is not null and not has_table_privilege('authenticated','public.homepage_design_history','select') as history_ready" /tmp/homepage-design-history-prod-proof.json
+          grep -Fq '"history_ready":true' /tmp/homepage-design-history-prod-proof.json
           if ! grep -Fq '"homepage_sub":true' /tmp/space-schema-before.json; then
             apply_migration "$HOMEPAGE_SUB_MIGRATION"
           fi

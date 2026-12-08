@@ -38,6 +38,12 @@ export function allSites(services){
   return (services||[]).filter(s=>/^[a-z0-9][a-z0-9_-]{1,63}$/.test(String(s.id||''))&&s.id!=='my'&&s.id!=='space')
     .map(s=>({id:s.id,name:String(s.name||s.id).slice(0,80)}));
 }
+// Tenant spaces (owner 2026-12-08 22:17 KST): valid ids not already a manifest service.
+export function spaceSites(list,services){
+  const taken=new Set((services||[]).map(s=>String(s.id||'')));
+  return (list||[]).filter(s=>/^[a-z0-9][a-z0-9_-]{1,63}$/.test(String(s.id||''))&&!taken.has(s.id)&&s.id!=='my'&&s.id!=='space')
+    .map(s=>({id:s.id,name:String(s.name||s.id).slice(0,80)}));
+}
 export async function activateAll({fetchImpl=fetch,key,reason,sites}){
   const out=[];
   for(const site of sites){
@@ -73,6 +79,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
       const result=await activateAll({key:process.env.POINTS_PRODUCTION_SERVICE_KEY,sites:allSites(EKODI_SERVICE_MANIFEST.services),
         reason:'All EKODI sites, per-site activity-time points (50 P/day each). Owner instruction 2026-12-08 00:39 KST, executed by Claude.'});
       console.log(JSON.stringify({scope:'all',sites:result.length,result}));
+    }else if(process.argv[2]==='spaces'){
+      const {readFileSync}=await import('node:fs');
+      const cfg=JSON.parse(readFileSync(new URL('../config/points-space-sites.json',import.meta.url),'utf8'));
+      const {EKODI_SERVICE_MANIFEST}=await import('../ekodi-service-manifest.js');
+      const result=await activateAll({key:process.env.POINTS_PRODUCTION_SERVICE_KEY,sites:spaceSites(cfg.sites,EKODI_SERVICE_MANIFEST.services),
+        reason:'Every EKODI tenant space, per-site activity-time points (50 P/day each). Owner instruction 2026-12-08 22:17 KST, executed by Claude.'});
+      console.log(JSON.stringify({scope:'spaces',sites:result.length,result}));
     }else{
       const result=await activate({key:process.env.POINTS_PRODUCTION_SERVICE_KEY,
         reason:'Pilot 에코디교회 activity-time points. Owner instruction 2026-12-07 01:56 KST, executed by Claude.'});

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       owner_approval:
-        description: 'Type OWNER_INSTRUCTED_PILOT_CHURCH or OWNER_INSTRUCTED_ALL_SITES'
+        description: 'Type OWNER_INSTRUCTED_PILOT_CHURCH, OWNER_INSTRUCTED_ALL_SITES or OWNER_INSTRUCTED_ALL_SPACES'
         type: string
         required: true
 
@@ -37,5 +37,6 @@ jobs:
           case "$OWNER_APPROVAL" in
             OWNER_INSTRUCTED_PILOT_CHURCH) node scripts/points-pilot-governance.mjs ;;
             OWNER_INSTRUCTED_ALL_SITES) node scripts/points-pilot-governance.mjs all ;;
+            OWNER_INSTRUCTED_ALL_SPACES) node scripts/points-pilot-governance.mjs spaces ;;
             *) echo '::error::OWNER_APPROVAL_REQUIRED'; exit 2 ;;
           esac
