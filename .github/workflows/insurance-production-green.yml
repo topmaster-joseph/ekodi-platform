@@ -260,10 +260,13 @@ jobs:
         run: |
           set -euo pipefail
           ui='https://ekodi-insurance-green.topmaster-joseph.workers.dev'
-          health=$(curl -fsS "$ui/health")
-          root=$(curl -fsS "$ui/")
-          advisor=$(curl -fsS "$ui/advisor")
-          bridge=$(curl -fsS "$ui/server-bridge.js")
+          # A freshly deployed workers.dev script can answer 404 for a few seconds
+          # (2026-12-08 runs); retry before judging the deployment.
+          fetch_ok(){ curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "$1"; }
+          health=$(fetch_ok "$ui/health")
+          root=$(fetch_ok "$ui/")
+          advisor=$(fetch_ok "$ui/advisor")
+          bridge=$(fetch_ok "$ui/server-bridge.js")
           admin_headers=$(curl -sS -D - -o /dev/null "$ui/admin")
           printf '%s' "$health" | grep -Fq '"environment":"production"'
           printf '%s' "$health" | grep -Fq '"mode":"production-cloudflare-d1-free"'

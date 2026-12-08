@@ -407,8 +407,9 @@ test('worker contract: routes, cron and secrets stay out of config', async () =>
   assert.match(prod, /database_name = "ekodi-auth"/);
   assert.match(prod, /QTIN_OPERATOR_NOTIFY_ENABLED = "true"/);
   assert.match(prod, /binding = "OPERATOR_NOTIFY"\s*service = "ekodi-auth-api"\s*entrypoint = "OperatorNotifier"/);
-  // Test-key phase: the committed client key must never be a live key without an explicit release.
-  assert.match(prod, /TOSS_CLIENT_KEY = "(test_ck_[A-Za-z0-9]+)?"/);
+  // Live MID (2026-12-09): client and secret keys are Worker secrets only, never committed.
+  assert.ok(!/^\s*TOSS_CLIENT_KEY\s*=/m.test(prod));
+  assert.ok(!/(live|test)_g?(ck|sk)_/.test(prod));
   assert.ok(!/TOSS_SECRET_KEY\s*=/.test(prod));
   const staging = await readFile(new URL('../wrangler.qtin-order.staging.toml', import.meta.url), 'utf8');
   assert.match(staging, /DATA_MODE = "isolated-staging"/);

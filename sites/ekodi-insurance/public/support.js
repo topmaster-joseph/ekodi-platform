@@ -228,8 +228,27 @@
       contactButtons(), composer());
   }
   // INS-NOTICE-001: dated bilingual notices; each has its own share link (#notice-<id>).
+  // INS-CONTENT-001: notices/FAQ published by the admin (insurance API) are shown
+  // before the built-in ones; if the API is unreachable only the built-in copy shows.
+  const remote = { notices: [], faq: [] };
+  const IS_PROD = location.hostname === 'ekodi.kr';
+  const CONTENT_URL = IS_PROD ? `${location.origin}/api/insurance/public/api/support/content` : '';
+  const validItem = (i) => i && typeof i.id === 'string' && i.title?.ko && i.title?.en && i.body?.ko && i.body?.en && /^\d{4}-\d{2}-\d{2}$/.test(String(i.date || ''));
+  async function loadRemoteContent() {
+    if (!CONTENT_URL) return;
+    try {
+      const response = await fetch(CONTENT_URL, { cache: 'no-store', credentials: 'omit' });
+      if (!response.ok) return;
+      const data = await response.json();
+      remote.notices = (Array.isArray(data.notices) ? data.notices : []).filter(validItem).slice(0, 30);
+      remote.faq = (Array.isArray(data.faq) ? data.faq : []).filter(validItem).slice(0, 50);
+      if (remote.notices.length || remote.faq.length) render();
+    } catch {}
+  }
+  const allNotices = () => [...remote.notices, ...(DATA.NOTICES || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const allFaq = () => [...remote.faq.map((i) => ({ q: i.title, a: i.body })), ...(DATA.FAQ || [])];
   function noticeList(limit) {
-    const items = (DATA.NOTICES || []).slice(0, limit || undefined);
+    const items = allNotices().slice(0, limit || undefined);
     if (!items.length) return null;
     return el('section', { class: 'notice-list', 'aria-label': T('공지사항', 'Notices') },
       el('h3', {}, T('공지사항', 'Notices')),
@@ -241,7 +260,7 @@
     return el('div', { class: 'tab-panel', id: 'faq', role: 'tabpanel' },
       noticeList(),
       el('h3', { class: 'faq-heading' }, T('자주 묻는 질문', 'Frequently asked questions')),
-      DATA.FAQ.map((item) => el('details', { class: 'faq-item' }, el('summary', {}, L(item.q)), el('p', {}, L(item.a)))),
+      allFaq().map((item) => el('details', { class: 'faq-item' }, el('summary', {}, L(item.q)), el('p', {}, L(item.a)))),
       el('p', { class: 'boundary' }, T(`공식 연락처 확인 기준: ${DATA.OFFICIAL.checkedAt} · 출처: ${DATA.OFFICIAL.source}. 업무별 세부 화면 주소는 링크 검증 후 추가됩니다.`, `Official contacts checked: ${DATA.OFFICIAL.checkedAt} · Source: KIRI insurer contact table (2024); direct confirmation on the insurer’s site pending. Service-specific deep links are added after link verification.`)));
   }
   function syncNav() {
@@ -281,4 +300,5 @@
   window.EKODIInsuranceSupport = Object.freeze({ render, state: () => ({ ...state }), guideText: (id) => guideText(DATA.TASKS.find((task) => task.id === id) || null) });
   window.addEventListener('ekodi-insurance:locale', render);
   render();
+  loadRemoteContent();
 })();

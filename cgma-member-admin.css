@@ -68,3 +68,4 @@
 .cgma-member-table td.manage{padding-top:0!important;padding-bottom:0!important}
 .cgma-member-table td.manage button{min-height:20px!important;height:20px;padding:0 6px!important;line-height:18px!important}
 .cgma-member-add td{padding:2px 3px!important}
+.cgma-member-add td.year input{width:64px;min-width:56px;text-align:center}.cgma-member-table td.year sup{color:#b42318;font-weight:800}
