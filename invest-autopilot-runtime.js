@@ -647,7 +647,7 @@ const PROBE_SUBJECT={type:'system',key:'official-data-key-probe'};
 const PROBE_SYMBOL='069500';
 export async function runOfficialDataKeyProbe(env,{now=Date.now(),fetchImpl}={}){
  if(!env?.DB)return {skipped:'database_unavailable'};
- const day=kstDate(now),iso=new Date(now).toISOString(),retryBefore=new Date(now-3600e3).toISOString();
+ const day=kstDate(now),iso=new Date(now).toISOString(),retryBefore=new Date(now-20*60e3).toISOString();
  let claimed;
  try{
   claimed=await env.DB.prepare(`INSERT OR IGNORE INTO investment_official_sync_runs(subject_type,subject_key,sync_day,status,symbols,created_at,updated_at) VALUES(?,?,?,?,1,?,?)`).bind(PROBE_SUBJECT.type,PROBE_SUBJECT.key,day,'started',iso,iso).run();
@@ -657,9 +657,10 @@ export async function runOfficialDataKeyProbe(env,{now=Date.now(),fetchImpl}={})
  if(Number(claimed?.meta?.changes||0)!==1)return {skipped:'already_probed'};
  const r=officialDataKey(env)?await fetchOfficialDailyClose(env,PROBE_SYMBOL,{now,fetchImpl}):{ok:false,error:'OFFICIAL_DATA_NOT_CONFIGURED'};
  const status=r.ok?'ok':(r.error==='OFFICIAL_DATA_NOT_CONFIGURED'?'not_configured':'failed');
+ const diag=r.ok?`endpoint:${r.endpoint}`:`${r.error}|${JSON.stringify(r.diagnostics||[])}`.slice(0,400);
  await env.DB.prepare(`UPDATE investment_official_sync_runs SET status=?,marked=?,error_code=?,updated_at=? WHERE subject_type=? AND subject_key=? AND sync_day=?`)
-  .bind(status,r.ok?1:0,r.ok?null:r.error,new Date(now).toISOString(),PROBE_SUBJECT.type,PROBE_SUBJECT.key,day).run();
- return {status,errorCode:r.ok?null:r.error,tradeDay:r.ok?r.quote.tradeDay:null};
+  .bind(status,r.ok?1:0,diag,new Date(now).toISOString(),PROBE_SUBJECT.type,PROBE_SUBJECT.key,day).run();
+ return {status,errorCode:r.ok?null:r.error,diagnostics:r.ok?null:r.diagnostics,tradeDay:r.ok?r.quote.tradeDay:null};
 }
 
 export async function readOfficialDataProbe(env){

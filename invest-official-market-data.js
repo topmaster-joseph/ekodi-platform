@@ -5,7 +5,10 @@
 export const INVEST_OFFICIAL_DATA_SCHEMA='ekodi.invest.official-daily-close.v1';
 export const OFFICIAL_DATA_SOURCE='FSC_DATA_GO_KR_STOCK_PRICE';
 export const OFFICIAL_DATA_BASIS='official_daily_close_next_business_day';
+// The portal documents only the V2 base URL; the operation name is not published there, so both
+// spellings are tried before the legacy service. An empty answer moves on to the next endpoint.
 const ENDPOINTS=Object.freeze([
+  'https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo',
   'https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2',
   'https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo'
 ]);
@@ -92,6 +95,7 @@ export async function fetchOfficialDailyClose(env,symbol,options={}){
   if(!key)return {ok:false,error:'OFFICIAL_DATA_NOT_CONFIGURED'};
   const fetcher=options.fetchImpl??fetch;
   let lastError='OFFICIAL_DATA_UNAVAILABLE';
+  const diagnostics=[];
   for(const endpoint of ENDPOINTS){
     const url=new URL(endpoint);
     url.searchParams.set('serviceKey',key);
@@ -101,14 +105,16 @@ export async function fetchOfficialDailyClose(env,symbol,options={}){
     url.searchParams.set('likeSrtnCd',s);
     url.searchParams.set('beginBasDt',ymd(now-10*86400e3));
     const r=await fetchJson(fetcher,url.href);
-    if(r.error){lastError=r.error;if(r.error==='OFFICIAL_DATA_KEY_REJECTED')break;continue}
+    if(r.error){lastError=r.error;diagnostics.push({endpoint:ENDPOINTS.indexOf(endpoint)+1,error:r.error});if(r.error==='OFFICIAL_DATA_KEY_REJECTED')break;continue}
     const ex=extractItems(r.data);
-    if(ex.error){lastError=ex.error;continue}
+    if(ex.error){lastError=ex.error;diagnostics.push({endpoint:ENDPOINTS.indexOf(endpoint)+1,error:ex.error,providerCode:ex.providerCode});continue}
     const quote=latestOfficialClose(ex.items,s,now);
-    if(!quote)return {ok:false,error:'OFFICIAL_DATA_NO_RECENT_CLOSE',symbol:s};
-    return {ok:true,quote,fetchedAt:new Date(now).toISOString()};
+    if(quote)return {ok:true,quote,fetchedAt:new Date(now).toISOString(),endpoint:ENDPOINTS.indexOf(endpoint)+1};
+    lastError='OFFICIAL_DATA_NO_RECENT_CLOSE';
+    // Data-free diagnostics: how many rows came back and which fields they carried (names only).
+    diagnostics.push({endpoint:ENDPOINTS.indexOf(endpoint)+1,rows:ex.items.length,fields:Object.keys(ex.items[0]||{}).filter(k=>/^[A-Za-z]{2,20}$/.test(k)).slice(0,20)});
   }
-  return {ok:false,error:lastError,symbol:s};
+  return {ok:false,error:lastError,symbol:s,diagnostics};
 }
 
 // Pure: mark paper positions to the newest official close. Positions without a close keep their price.
