@@ -1,6 +1,8 @@
 import {programs,audiences,durations,levels} from '../catalog-data.js';
-// 상대 경로: ekodi.kr/edu/pro/request/ → /edu/pro/api/requests, Education 원본(/pro/request/) → /pro/api/requests
-export const apiUrl=(path='',base=typeof location!=='undefined'?location.href:'https://ekodi.kr/edu/pro/request/')=>new URL('../api/requests'+path,base).toString();
+// 상대 경로: ekodi.kr/edu/pro/request/ → /edu/pro/api/requests, Education 원본(/pro/request/) → /pro/api/requests.
+// 주의: /edu 마운트는 JS 안에서 슬래시로 시작하는 문자열 앞에 /edu를 붙이므로 그런 문자열을 쓰지 않는다.
+export const apiUrl=(path='',base=typeof location!=='undefined'?location.href:'https://ekodi.kr/edu/pro/request/')=>{
+  const root=new URL('../api/requests',base);return path?new URL(path,root.href+String.fromCharCode(47)).toString():root.toString();};
 export function collect(form){
   const f=new FormData(form),o={};
   for(const k of ['org','dept','contactName','contactEmail','contactPhone','audience','headcount','topic','duration','level','method','place','budget','dates','purpose','website'])o[k]=String(f.get(k)||'').trim();
@@ -33,7 +35,7 @@ function init(){
   $('lookup').addEventListener('submit',async e=>{
     e.preventDefault();const out=$('lookup-result'),f=e.target;
     const q=new URLSearchParams({no:f.no.value.trim().toUpperCase(),token:f.token.value.trim().toLowerCase()});
-    try{const r=await fetch(apiUrl('/status?'+q),{credentials:'same-origin'});const d=await r.json().catch(()=>({}));
+    try{const r=await fetch(apiUrl('status?'+q),{credentials:'same-origin'});const d=await r.json().catch(()=>({}));
       out.textContent=d.ok?`${d.no} · 현재 단계: ${d.stageLabel} (접수 ${d.createdAt.slice(0,10)}, 최근 변경 ${d.updatedAt.slice(0,10)})`:(d.message||'조회하지 못했습니다.');}
     catch{out.textContent='네트워크 오류로 조회하지 못했습니다.';}
   });
