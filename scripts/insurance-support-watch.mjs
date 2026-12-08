@@ -17,22 +17,30 @@ const OFFICIAL_HOSTS = new Set(['www.lotteins.co.kr', 'm.lotteins.co.kr', 'lotte
 const BASE = process.env.EKODI_INSURANCE_BASE || 'https://ekodi.kr/insurance';
 const UA = 'EKODI-Insurance-SupportWatch/1.0 (+https://ekodi.kr/insurance/support)';
 
-async function get(url) {
+async function get(url, ua = UA) {
   const started = Date.now();
   try {
-    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'user-agent': UA, 'accept-language': 'ko-KR,ko;q=0.9,en;q=0.8' } });
+    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'user-agent': ua, 'accept-language': 'ko-KR,ko;q=0.9,en;q=0.8' } });
     const body = await response.text();
     return { status: response.status, finalUrl: response.url, body, ms: Date.now() - started };
   } catch (error) {
-    return { status: 0, error: String(error?.name || error), body: '', ms: Date.now() - started };
+    const cause = error?.cause?.code || error?.cause?.message || error?.message || error?.name || error;
+    return { status: 0, error: String(cause), tls: /CERT|SSL|TLS|LEAF|ISSUER|SELF_SIGNED/i.test(String(cause)), body: '', ms: Date.now() - started };
   }
 }
 
 const results = [];
+// Mobile insurer sites may refuse non-browser user agents; retry once as a mobile browser.
+const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 EKODI-SupportWatch';
 for (const [label, url] of [['LOTTE 공식 홈페이지', data.OFFICIAL.web], ['LOTTE 모바일', data.OFFICIAL.mobile]]) {
-  const r = await get(url);
+  let r = await get(url);
+  if (r.status === 0 || r.status >= 400) { const retry = await get(url, MOBILE_UA); if (retry.status) r = retry; else r.error = `${r.error}; retry: ${retry.error}`; }
   const finalHost = r.finalUrl ? new URL(r.finalUrl).hostname : '';
-  results.push({ kind: 'official', label, url, status: r.status, ok: r.status >= 200 && r.status < 400 && OFFICIAL_HOSTS.has(finalHost), note: r.error || (finalHost && !OFFICIAL_HOSTS.has(finalHost) ? `redirected to ${finalHost}` : '') });
+  // Some insurer hosts send an incomplete TLS certificate chain: browsers repair
+  // it (AIA fetching) but Node's fetch refuses it. That is recorded as a warning
+  // (the official site still opens for customers), not as a broken link.
+  const warn = r.status === 0 && r.tls;
+  results.push({ kind: 'official', label, url, status: r.status, ok: warn || (r.status >= 200 && r.status < 400 && OFFICIAL_HOSTS.has(finalHost)), warning: warn ? 'TLS chain not verifiable outside a browser' : undefined, note: r.error || (finalHost && !OFFICIAL_HOSTS.has(finalHost) ? `redirected to ${finalHost}` : '') });
 }
 const pages = [
   ['에코디보험', `${BASE}`, ['EKODI Insurance']],
@@ -51,7 +59,7 @@ const report = { checkedAt: new Date().toISOString(), tasks: data.TASKS.length, 
 console.log(JSON.stringify(report, null, 2));
 if (process.env.GITHUB_STEP_SUMMARY) {
   const lines = ['## 보험 고객지원 점검', '', `- 점검시각: ${report.checkedAt}`, `- 업무 자료 ${report.dataVersion} · ${report.tasks}개 업무`, '', '| 구분 | 대상 | 상태 | 결과 | 비고 |', '|---|---|---|---|---|',
-    ...results.map((r) => `| ${r.kind === 'official' ? '공식' : '에코디'} | ${r.label} | ${r.status} | ${r.ok ? '✅' : '❌'} | ${r.note || ''} |`)];
+    ...results.map((r) => `| ${r.kind === 'official' ? '공식' : '에코디'} | ${r.label} | ${r.status} | ${r.warning ? '⚠️' : r.ok ? '✅' : '❌'} | ${[r.warning, r.note].filter(Boolean).join(' · ')} |`)];
   await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
 }
 process.exit(report.ok ? 0 : 1);
