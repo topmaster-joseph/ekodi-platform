@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261208a';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261208b';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const num = value => Number(value || 0).toLocaleString('ko-KR');
@@ -159,7 +159,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const rows = (section, kind) => section.items.map((group, index) => `<tr${group.unclassified ? ' data-unclassified="true"' : ''}${group.direction === 'out' && group.budget > 0 && group.actual > group.budget ? ' data-over="true"' : ''}>${index === 0 ? `<th scope="rowgroup" rowspan="${section.items.length + 1}" class="kind">${kind}</th>` : ''}<td><button type="button" class="link" data-jump-category="${esc(group.name)}" data-jump-kind="${kind}" title="${esc(group.name)} 세부내역 보기">${esc(group.name)}</button></td><td class="num">${won(group.budget)}</td><td class="num">${won(group.actual)}</td><td class="num">${won(group.remaining)}</td><td class="num">${group.rate == null ? '—' : `${group.rate}%`}</td></tr>`).join('');
     const subtotal = (section, kind) => `<tr class="subtotal">${section.items.length ? '' : `<th scope="row" class="kind">${kind}</th>`}<th scope="row">${kind} 소계</th><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${won(section.budget - section.actual)}</td><td class="num">${rate(section.actual, section.budget)}</td></tr>`;
     const diffBudget = s.income.budget - s.expense.budget, diffActual = s.income.actual - s.expense.actual;
-    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 예산 대비 집행 총괄표</h3></div><div class="cgma-acc-table"><table class="budget summary"><thead><tr><th>구분</th><th>항목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th colspan="2">수지 차액 (수입 − 지출)</th><td class="num">${won(diffBudget)}</td><td class="num">${won(diffActual)}</td><td></td><td></td></tr></tfoot></table></div></section>`;
+    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 예산 대비 집행 총괄표</h3></div><div class="cgma-acc-table"><table class="budget summary"><thead><tr><th>구분</th><th>항목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th colspan="2">수지 차액 (수입 − 지출)</th><td class="num">${diffBudget === 0 ? '<span class="cgma-acc-ok">예산 균형 0원</span>' : `<strong class="cgma-acc-gap">예산 차이 ${won(diffBudget)}</strong>`}</td><td class="num"><strong class="cgma-acc-cash">잔액 ${won(diffActual)}</strong></td><td colspan="2" class="cgma-acc-cash-note">실제 남은 돈(이월금 포함) · 수입금 통장 잔액과 같아야 함</td></tr></tfoot></table></div></section>`;
   }
 
   // ── 세부내역 ──
