@@ -4,7 +4,7 @@
 // engine result (ETI); unconnected sources are labelled 미연동 and never shown as connected.
 // Observed data, EKODI interpretation and statistical forecast are separate blocks on screen.
 import { TREND_SOURCES, TREND_DOMAINS, TREND_WATCHLIST, TREND_CATALOG_AS_OF, watchlistById } from './trend-foundry/sources.mjs';
-import { PROVIDERS, cleanQuery, isHangul, wikiResolveRequest, normalizeWikiResolve, pageviewsRequest, normalizePageviews, gdeltRequest, normalizeGdelt, openalexRequest, normalizeOpenalex, naverCredentials, naverSearchRequest, normalizeNaverSearch, naverShoppingRequest, normalizeNaverShopping, SHOPPING_CATEGORIES, arxivYearRequest, parseArxivTotal, githubYearRequest, normalizeGithubTotal } from './trend-foundry/adapters.mjs';
+import { PROVIDERS, cleanQuery, isHangul, wikiResolveRequest, normalizeWikiResolve, pageviewsRequest, normalizePageviews, gdeltRequest, normalizeGdelt, openalexRequest, normalizeOpenalex, naverCredentials, naverHeaders, naverSearchRequest, normalizeNaverSearch, naverShoppingRequest, normalizeNaverShopping, SHOPPING_CATEGORIES, arxivYearRequest, parseArxivTotal, githubYearRequest, normalizeGithubTotal } from './trend-foundry/adapters.mjs';
 import { computeEti, strategyFor, resolveWeights, weekly, ETI_VERSION, DIMENSIONS, LIFECYCLE, DEFAULT_WEIGHTS } from './trend-foundry/eti-engine.mjs';
 
 export const TREND_ROUTE='ekodi-trend';
@@ -106,7 +106,7 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
   }
   // 2b) Naver DataLab search interest (Korean) when the key is configured
   let search=null;const nc=naverCredentials(env),kw=base.ko||(isHangul(String(query||''))?query:null)||titles.ko;
-  if(nc&&kw){const nr=naverSearchRequest(kw,{now:new Date(t)});const nv=await providerFetch('naver',nr.url,j=>normalizeNaverSearch(j,nr),{...opt,method:'POST',body:nr.body,headers:{'x-naver-client-id':nc.id,'x-naver-client-secret':nc.secret}});
+  if(nc&&kw){const nr=naverSearchRequest(kw,{now:new Date(t),mode:nc.mode});const nv=await providerFetch('naver',nr.url,j=>normalizeNaverSearch(j,nr),{...opt,method:'POST',body:nr.body,headers:naverHeaders(nc)});
     if(nv.data?.length){search={naver:nv.data};provenance.push({source:'naver-datalab',label:'네이버 데이터랩 검색어트렌드 — '+kw,url:nr.sourceUrl,period:`${nr.start}~${nr.end}`,cache:nv.cache,stale:nv.cache==='stale'})}else notes.push('naver_'+nv.error)}
   // 3) deep sources (news, research) on demand only — protects free quotas
   let news=null,research=null,preprints=null,repos=null;const phrase=base.en||titles.en;
@@ -164,8 +164,8 @@ export async function routeTrend(request,env={},ctx,{fetchImpl=globalThis.fetch,
   if(path===PREFIX+'/api/shopping'){
     const nc=naverCredentials(env);if(!nc)return json({ok:false,error:'credential_required',source:'naver-shopping-insight'},503);
     const t=(now||Date.now)();const out=[];const notes=[];
-    for(let i=0;i<SHOPPING_CATEGORIES.length;i+=3){const rq=naverShoppingRequest(SHOPPING_CATEGORIES.slice(i,i+3),{now:new Date(t)});
-      const r=await providerFetch('naver',rq.url,j=>normalizeNaverShopping(j,rq),{fetchImpl,ctx,now:now||Date.now,method:'POST',body:rq.body,headers:{'x-naver-client-id':nc.id,'x-naver-client-secret':nc.secret}});
+    for(let i=0;i<SHOPPING_CATEGORIES.length;i+=3){const rq=naverShoppingRequest(SHOPPING_CATEGORIES.slice(i,i+3),{now:new Date(t),mode:nc.mode});
+      const r=await providerFetch('naver',rq.url,j=>normalizeNaverShopping(j,rq),{fetchImpl,ctx,now:now||Date.now,method:'POST',body:rq.body,headers:naverHeaders(nc)});
       if(!r.data){notes.push(r.error);continue}
       for(const c of r.data){const v=c.series.map(p=>p.value),n=v.length,m=(a,b)=>v.slice(n-b,n-a).reduce((x,y)=>x+y,0)/(b-a);const prev=m(28,56),rec=m(0,28);out.push({name:c.name,change28d:prev>0?Math.round((rec/prev-1)*1e4)/1e4:null,weekly:weekly(c.series).map(x=>Math.round(x*10)/10),period:`${rq.start}~${rq.end}`,stale:r.cache==='stale'})}}
     if(!out.length)return json({ok:false,error:'no_observed_data',notes},503,{'retry-after':'60'});

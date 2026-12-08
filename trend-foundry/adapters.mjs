@@ -74,15 +74,21 @@ export function normalizeOpenalex(json){
 
 // ---- 2026-12-07: keyed and additional keyless providers ----
 const isoDay=d=>d.toISOString().slice(0,10);
+// 2026-07-31부터 개발자센터는 데이터랩 신규 등록을 막았고 새 키는 NAVER API HUB에서 발급한다(2026-12-08 확인).
+// API HUB 키를 우선 쓰고, 예전 개발자센터 키(2027-06-30까지 유효)도 받는다.
 export function naverCredentials(env={}){
-  const id=env.NAVER_DATALAB_CLIENT_ID||env.NAVER_CLIENT_ID,secret=env.NAVER_DATALAB_CLIENT_SECRET||env.NAVER_CLIENT_SECRET;
-  return id&&secret?{id:String(id),secret:String(secret)}:null;
+  if(env.NAVER_API_HUB_CLIENT_ID&&env.NAVER_API_HUB_CLIENT_SECRET)return {id:String(env.NAVER_API_HUB_CLIENT_ID),secret:String(env.NAVER_API_HUB_CLIENT_SECRET),mode:'hub'};
+  if(env.NAVER_DATALAB_CLIENT_ID&&env.NAVER_DATALAB_CLIENT_SECRET)return {id:String(env.NAVER_DATALAB_CLIENT_ID),secret:String(env.NAVER_DATALAB_CLIENT_SECRET),mode:'legacy'};
+  return null;
 }
+export function naverHeaders(c){return c.mode==='hub'?{'x-ncp-apigw-api-key-id':c.id,'x-ncp-apigw-api-key':c.secret}:{'x-naver-client-id':c.id,'x-naver-client-secret':c.secret}}
+const NAVER_URLS={hub:{search:'https://naverapihub.apigw.ntruss.com/search-trend/v1/search',shopping:'https://naverapihub.apigw.ntruss.com/shopping/v1/categories'},
+  legacy:{search:'https://openapi.naver.com/v1/datalab/search',shopping:'https://openapi.naver.com/v1/datalab/shopping/categories'}};
 function naverWindow(now,days){const end=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-1));return {start:new Date(end.getTime()-(days-1)*86400000),end}}
 // Naver DataLab search trend: POST JSON, relative ratio (max=100 inside the request).
-export function naverSearchRequest(keyword,{now=new Date(),days=420}={}){
+export function naverSearchRequest(keyword,{now=new Date(),days=420,mode='hub'}={}){
   const {start,end}=naverWindow(now,days),k=String(keyword).slice(0,60);
-  return {url:'https://openapi.naver.com/v1/datalab/search',method:'POST',start:isoDay(start),end:isoDay(end),
+  return {url:NAVER_URLS[mode==='legacy'?'legacy':'hub'].search,method:'POST',start:isoDay(start),end:isoDay(end),
     body:JSON.stringify({startDate:isoDay(start),endDate:isoDay(end),timeUnit:'date',keywordGroups:[{groupName:k,keywords:[k]}]}),
     sourceUrl:'https://datalab.naver.com/keyword/trendSearch.naver'};
 }
@@ -94,9 +100,9 @@ export function normalizeNaverSearch(json,req){
 // Naver Shopping Insight top-level categories (max 3 per request; ratios compare only within a request,
 // so the UI shows each category's own 28-day change, never cross-request levels).
 export const SHOPPING_CATEGORIES=Object.freeze([['50000000','패션의류'],['50000001','패션잡화'],['50000002','화장품/미용'],['50000003','디지털/가전'],['50000004','가구/인테리어'],['50000005','출산/육아'],['50000006','식품'],['50000007','스포츠/레저'],['50000008','생활/건강'],['50000009','여가/생활편의']].map(([code,name])=>Object.freeze({code,name})));
-export function naverShoppingRequest(cats,{now=new Date(),days=120}={}){
+export function naverShoppingRequest(cats,{now=new Date(),days=120,mode='hub'}={}){
   const {start,end}=naverWindow(now,days);
-  return {url:'https://openapi.naver.com/v1/datalab/shopping/categories',method:'POST',start:isoDay(start),end:isoDay(end),
+  return {url:NAVER_URLS[mode==='legacy'?'legacy':'hub'].shopping,method:'POST',start:isoDay(start),end:isoDay(end),
     body:JSON.stringify({startDate:isoDay(start),endDate:isoDay(end),timeUnit:'date',category:cats.slice(0,3).map(c=>({name:c.name,param:[c.code]}))}),
     sourceUrl:'https://datalab.naver.com/shoppingInsight/sCategory.naver'};
 }

@@ -1031,6 +1031,8 @@ jobs:
         # 2026-12-07 owner approval: connect every possible trend data API. Keys live only in
         # repository secrets and the Worker; absent keys keep the source labelled 미연동.
         env:
+          NAVER_API_HUB_CLIENT_ID: ${{ secrets.NAVER_API_HUB_CLIENT_ID }}
+          NAVER_API_HUB_CLIENT_SECRET: ${{ secrets.NAVER_API_HUB_CLIENT_SECRET }}
           NAVER_DATALAB_CLIENT_ID: ${{ secrets.NAVER_DATALAB_CLIENT_ID }}
           NAVER_DATALAB_CLIENT_SECRET: ${{ secrets.NAVER_DATALAB_CLIENT_SECRET }}
           OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
@@ -1054,6 +1056,8 @@ jobs:
               echo "$key staged on a new version; promoted by the guarded release." >> "$GITHUB_STEP_SUMMARY"
             fi
           }
+          put_secret NAVER_API_HUB_CLIENT_ID "${NAVER_API_HUB_CLIENT_ID:-}"
+          put_secret NAVER_API_HUB_CLIENT_SECRET "${NAVER_API_HUB_CLIENT_SECRET:-}"
           put_secret NAVER_DATALAB_CLIENT_ID "${NAVER_DATALAB_CLIENT_ID:-}"
           put_secret NAVER_DATALAB_CLIENT_SECRET "${NAVER_DATALAB_CLIENT_SECRET:-}"
           put_secret OPENALEX_API_KEY "${OPENALEX_API_KEY:-}"

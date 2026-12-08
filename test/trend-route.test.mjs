@@ -22,8 +22,8 @@ function fakeUpstream(calls,{pvStatus=200,gdelt=true}={}){
     if(u.hostname==='api.gdeltproject.org'){if(!gdelt)return {ok:false,status:500,json:async()=>({})};const data=[];for(let i=0;i<92;i++){const d=new Date(NOW-(92-i)*86400000).toISOString().slice(0,10).replace(/-/g,'');data.push({date:d+'T000000Z',value:i>63?20:10,norm:100000})}return {ok:true,status:200,json:async()=>({timeline:[{series:'Article Count',data}]})}}
     if(u.hostname==='export.arxiv.org'){const yr=u.searchParams.get('search_query').match(/\[(\d{4})/)[1];return {ok:true,status:200,text:async()=>`<feed><opensearch:totalResults xmlns:opensearch="x">${yr==='2025'?120:60}</opensearch:totalResults></feed>`}}
     if(u.hostname==='api.github.com'){const yr=u.searchParams.get('q').match(/created:(\d{4})/)[1];return {ok:true,status:200,json:async()=>({total_count:yr==='2025'?500:300,incomplete_results:false})}}
-    if(u.hostname==='openapi.naver.com'){assert.equal(init.method,'POST');assert.equal(init.headers['x-naver-client-id'],'nid');const b=JSON.parse(init.body);
-      if(u.pathname==='/v1/datalab/search'){const data=[];for(let t=Date.parse(b.startDate),i=0;t<=Date.parse(b.endDate);t+=86400000,i++)if(i%9)data.push({period:new Date(t).toISOString().slice(0,10),ratio:(Date.parse(b.endDate)-t)<28*86400000?80:40});return {ok:true,status:200,json:async()=>({results:[{title:b.keywordGroups[0].groupName,data}]})}}
+    if(u.hostname==='openapi.naver.com'||u.hostname==='naverapihub.apigw.ntruss.com'){assert.equal(init.method,'POST');assert.equal(init.headers['x-naver-client-id']||init.headers['x-ncp-apigw-api-key-id'],'nid');const b=JSON.parse(init.body);
+      if(u.pathname==='/v1/datalab/search'||u.pathname==='/search-trend/v1/search'){const data=[];for(let t=Date.parse(b.startDate),i=0;t<=Date.parse(b.endDate);t+=86400000,i++)if(i%9)data.push({period:new Date(t).toISOString().slice(0,10),ratio:(Date.parse(b.endDate)-t)<28*86400000?80:40});return {ok:true,status:200,json:async()=>({results:[{title:b.keywordGroups[0].groupName,data}]})}}
       return {ok:true,status:200,json:async()=>({results:b.category.map((c,k)=>{const data=[];for(let t=Date.parse(b.startDate);t<=Date.parse(b.endDate);t+=86400000)data.push({period:new Date(t).toISOString().slice(0,10),ratio:(Date.parse(b.endDate)-t)<28*86400000?10+k:10});return {title:c.name,data}})})}}
     if(u.hostname==='api.openalex.org'){return {ok:true,status:200,json:async()=>({meta:{cost_usd:0.001},group_by:[{key:'2026',count:900},{key:'2025',count:800},{key:'2024',count:400}]})}}
     throw new Error('unexpected host '+u.hostname);
@@ -190,4 +190,15 @@ test('daily brief: served from snapshot with default weights, hidden when admin 
   resetTrendSnapshotForTest();assert.equal((await routeTrend(req('/trend/api/brief'),{TREND_SNAPSHOTS:bucket(NOW-100*3600e3)},null,{now:()=>NOW})).status,503);
   resetTrendSnapshotForTest();assert.equal((await routeTrend(req('/trend/api/brief'),{},null,{now:()=>NOW})).status,503);
   assert.ok(TREND_TABS.some(t=>t.id==='report'));
+});
+
+test('NAVER API HUB keys take precedence and use the HUB host and headers',async()=>{
+  resetTrendStateForTest();resetTrendSnapshotForTest();const calls=[];
+  const r=await (await routeTrend(req('/trend/api/signal?topic=aging&scope=korea'),{NAVER_API_HUB_CLIENT_ID:'nid',NAVER_API_HUB_CLIENT_SECRET:'s',NAVER_DATALAB_CLIENT_ID:'x',NAVER_DATALAB_CLIENT_SECRET:'y'},null,{fetchImpl:fakeUpstream(calls),now:()=>NOW})).json();
+  assert.ok(calls.includes('https://naverapihub.apigw.ntruss.com/search-trend/v1/search'));assert.ok(!calls.some(u=>u.includes('openapi.naver.com')));
+  assert.ok(r.signal.provenance.some(p=>p.source==='naver-datalab'));
+  const sh=await (await routeTrend(req('/trend/api/shopping'),{NAVER_API_HUB_CLIENT_ID:'nid',NAVER_API_HUB_CLIENT_SECRET:'s'},null,{fetchImpl:fakeUpstream(calls),now:()=>NOW})).json();
+  assert.equal(sh.ok,true);assert.ok(calls.includes('https://naverapihub.apigw.ntruss.com/shopping/v1/categories'));
+  const cat=await (await routeTrend(req('/trend/api/catalog'),{NAVER_API_HUB_CLIENT_ID:'a',NAVER_API_HUB_CLIENT_SECRET:'b'})).json();
+  assert.equal(cat.sources.find(s=>s.id==='naver-datalab').mode,'live_adapter');
 });
