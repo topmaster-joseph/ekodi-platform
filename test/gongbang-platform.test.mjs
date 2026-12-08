@@ -79,8 +79,10 @@ test('apis: health, catalog, estimate, honest intake, admin redirect, 404', asyn
   assert.equal(req.status, 503); const body = await req.json();
   assert.equal(body.confirmed, false); assert.ok(!('requestId' in body));
   assert.equal((await call('/gongbang/', { method:'POST' })).status, 405);
-  const adm = await call('/gongbang/manage');
-  assert.equal(adm.status, 307); assert.equal(adm.headers.get('location'), 'https://ekodi.kr/admin');
+  for(const p of ['/gongbang/manage', '/gongbang/admin', '/gongbang/admin/services']){
+    const adm = await call(p);
+    assert.equal(adm.status, 307, p); assert.equal(adm.headers.get('location'), '/gongbang/my/');
+  }
   assert.equal((await call('/gongbang/secret/../x')).status, 404);
   assert.equal((await call('/gongbang/nothing-here/')).status, 404);
   assert.equal((await call('/gongbang/img/craft.webp')).status, 200);

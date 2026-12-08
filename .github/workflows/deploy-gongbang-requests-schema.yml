@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261208090000_gongbang_requests.sql'
+      - 'supabase/migrations/20261208120000_gongbang_staff.sql'
       - 'scripts/sql/gongbang-requests-*.sql'
       - 'scripts/deploy-gongbang-requests-schema.sh'
       - '.github/workflows/deploy-gongbang-requests-schema.yml'
@@ -41,7 +42,8 @@ jobs:
           set -euo pipefail
           test "$(git hash-object supabase/migrations/20261208090000_gongbang_requests.sql)" = '7a6721e3c729051948126dc141eeaade74bfa85c'
           test "$(git hash-object supabase/migrations/20261207010500_platform_admin_helper.sql)" = '7840bba86723ad4c2f5ba8e5980177bfabe7a2c9'
-          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column|to[[:space:]]+anon)' supabase/migrations/20261208090000_gongbang_requests.sql
+          test "$(git hash-object supabase/migrations/20261208120000_gongbang_staff.sql)" = '25169f52fd1ba4a918c5c1e39bbac85990f50f52'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column|to[[:space:]]+anon)' supabase/migrations/20261208090000_gongbang_requests.sql supabase/migrations/20261208120000_gongbang_staff.sql
           bash -n scripts/deploy-gongbang-requests-schema.sh
           node scripts/validate-supabase-public-grants.mjs
           node --test test/gongbang-requests-schema.test.mjs

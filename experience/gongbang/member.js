@@ -135,5 +135,17 @@
     if(!r.ok) throw new Error('failed');
     return (await r.json()).length === 1;
   }
-  window.EKODIGongbangMember = Object.freeze({ ready, session, loginUrl, submitRequest, myRequests, cancelRequest, applyPartner, myPartner, withdrawPartner, adminList, adminUpdate, STAFF_STATUS });
+  // Staff appointment: platform admins only (the RPCs refuse everyone else).
+  async function staffList(){
+    try { const r = await req('/rest/v1/rpc/gongbang_staff_list', { method:'POST', headers:{ 'content-type':'application/json' }, body:'{}' }); return r.ok ? r.json() : null; }
+    catch { return null; }
+  }
+  async function staffSet(email, active){
+    const e = clean(email, 254).toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('email');
+    const r = await req('/rest/v1/rpc/gongbang_staff_set', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify({ p_email:e, p_active:!!active }) });
+    if(!r.ok){ const j = await r.json().catch(() => ({})); throw new Error(/NOT_FOUND/.test(String(j?.message || '')) ? 'notfound' : 'failed'); }
+    return true;
+  }
+  window.EKODIGongbangMember = Object.freeze({ staffList, staffSet, ready, session, loginUrl, submitRequest, myRequests, cancelRequest, applyPartner, myPartner, withdrawPartner, adminList, adminUpdate, STAFF_STATUS });
 })();
