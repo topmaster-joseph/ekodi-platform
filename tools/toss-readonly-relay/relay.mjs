@@ -8,6 +8,7 @@
 // Zero dependencies, Node.js 20+.
 import http from 'node:http';
 import crypto from 'node:crypto';
+import os from 'node:os';
 
 const TOSS_BASE = 'https://openapi.tossinvest.com';
 const PORT = Number(process.env.TOSS_RELAY_PORT || 8790);
@@ -110,9 +111,9 @@ export async function forward(plan, fetchImpl = fetch) {
 // snapshot to ekodi.kr. Works behind any home router; the PC's public IP is what Toss allow-lists.
 const EKODI_PUSH_URL = process.env.EKODI_TOSS_PUSH_URL || 'https://ekodi.kr/api/control/invest/toss-snapshot';
 const PUSH_PATH = '/api/control/invest/toss-snapshot';
-export function signPushBody(secret, timestamp, nonce, bodyText) {
+export function signPushBody(secret, timestamp, nonce, bodyText, path = PUSH_PATH) {
   const bodyHash = crypto.createHash('sha256').update(bodyText).digest('hex');
-  return crypto.createHmac('sha256', secret).update(`${timestamp}.${nonce}.POST.${PUSH_PATH}.${bodyHash}`).digest('hex');
+  return crypto.createHmac('sha256', secret).update(`${timestamp}.${nonce}.POST.${path}.${bodyHash}`).digest('hex');
 }
 const pickAccountSeq = a => String(a?.accountSeq ?? a?.accountId ?? a?.id ?? '');
 async function tossGet(path, account, fetchImpl) {
@@ -145,24 +146,74 @@ export async function pushSnapshot(snapshot, { fetchImpl = fetch, now = Date.now
 }
 // KST 08:00–20:00 on weekdays, every TOSS_PUSH_INTERVAL_MIN (default 30) minutes.
 export function pushDue(now, lastAt, intervalMin = 30) {
-  const k = new Date(now + 9 * 3600e3), h = k.getUTCHours(), d = k.getUTCDay();
-  if (d === 0 || d === 6 || h < 8 || h >= 20) return false;
+  if (!inWindow(now)) return false;
   return !lastAt || now - lastAt >= intervalMin * 60e3;
 }
+export function inWindow(now) {
+  const k = new Date(now + 9 * 3600e3), h = k.getUTCHours(), d = k.getUTCDay();
+  return !(d === 0 || d === 6 || h < 8 || h >= 20);
+}
+
+// ---- Several PCs, one active (INVEST-TOSS-RELAY-003) ----------------------------------------
+// Toss: one valid token per client; a new token revokes the previous one. So PCs take a lease from
+// ekodi.kr and only the holder talks to Toss. Standby PCs retry every 5 minutes and take over when
+// the holder's lease (45 min) lapses — e.g. that PC was switched off or its IP was refused.
+const LEASE_URL = (process.env.EKODI_TOSS_PUSH_URL || 'https://ekodi.kr/api/control/invest/toss-snapshot').replace(/toss-snapshot$/, 'toss-lease');
+const LEASE_PATH = '/api/control/invest/toss-lease';
+export const relayId = () => String(process.env.TOSS_RELAY_ID || os.hostname() || 'pc').replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 40) || 'pc';
+export async function requestLease({ publicIp = null, lastCode = null, release = false } = {}, { fetchImpl = fetch, now = Date.now(), secret = SECRET, url = LEASE_URL } = {}) {
+  const bodyText = JSON.stringify({ relayId: relayId(), publicIp, lastCode, release });
+  const ts = String(now), nonce = crypto.randomBytes(16).toString('hex');
+  const res = await fetchImpl(url, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-ekodi-timestamp': ts, 'x-ekodi-nonce': nonce, 'x-ekodi-signature': signPushBody(secret, ts, nonce, bodyText, LEASE_PATH) }, body: bodyText, signal: AbortSignal.timeout(15_000) });
+  const data = await res.json().catch(() => null);
+  return { status: res.status, granted: Boolean(data?.granted), leaseUntil: data?.leaseUntil ? Date.parse(data.leaseUntil) : 0 };
+}
+let ipCache = { ip: null, at: 0 };
+async function publicIp(fetchImpl = fetch, now = Date.now()) {
+  if (ipCache.ip && now - ipCache.at < 10 * 60e3) return ipCache.ip;
+  try { const ip = (await (await fetchImpl('https://api.ipify.org', { signal: AbortSignal.timeout(8000) })).text()).trim(); if (/^[0-9a-fA-F:.]{3,39}$/.test(ip)) ipCache = { ip, at: now }; } catch {}
+  return ipCache.ip;
+}
+
+// One scheduler step; state is kept by the caller. Exported for tests.
+export async function relayStep(state, { now = Date.now(), fetchImpl = fetch, interval = 30 } = {}) {
+  if (!inWindow(now)) return 'outside_window';
+  const leader = state.leaseUntil > now + 60e3;
+  if (!leader) {
+    if (state.blockedIp && state.blockedIp === await publicIp(fetchImpl, now) && now - state.blockedAt < 60 * 60e3) return 'blocked_ip_backoff';
+    if (state.lastLeaseTry && now - state.lastLeaseTry < 5 * 60e3) return 'standby';
+    state.lastLeaseTry = now;
+    const l = await requestLease({ publicIp: await publicIp(fetchImpl, now) }, { fetchImpl, now });
+    if (!l.granted) return 'standby';
+    state.leaseUntil = l.leaseUntil; state.lastPushAt = 0;
+  }
+  if (!pushDue(now, state.lastPushAt, interval)) return 'leader_idle';
+  state.lastPushAt = now;
+  const snap = await collectSnapshot(fetchImpl, now);
+  await pushSnapshot(snap, { fetchImpl, now }).catch(() => null);
+  const ip = await publicIp(fetchImpl, now);
+  if (snap.code === 'TOSS_IP_NOT_ALLOWED') {
+    // Hand over to another PC and let ekodi.kr alert the owner with this PC's new IP.
+    await requestLease({ publicIp: ip, lastCode: snap.code, release: true }, { fetchImpl, now }).catch(() => null);
+    state.leaseUntil = 0; state.blockedIp = ip; state.blockedAt = now;
+    return 'released_ip_not_allowed';
+  }
+  const l = await requestLease({ publicIp: ip, lastCode: snap.code }, { fetchImpl, now }).catch(() => null);
+  if (l?.granted) state.leaseUntil = l.leaseUntil;
+  return snap.status === 'ok' ? 'pushed' : 'pushed_failed';
+}
+
 async function runPushLoop() {
   if (!SECRET || SECRET.length < 32) { console.error('TOSS_RELAY_SHARED_SECRET 미설정'); process.exit(2); }
   const interval = Math.min(240, Math.max(10, Number(process.env.TOSS_PUSH_INTERVAL_MIN || 30)));
-  let lastAt = 0;
-  const tick = async () => {
-    const now = Date.now();
-    if (!pushDue(now, lastAt, interval) && !process.argv.includes('--once')) return;
-    lastAt = now;
+  if (process.argv.includes('--once')) {
     const snap = await collectSnapshot();
-    try { console.log(new Date().toISOString(), 'push', snap.status, snap.code || '', 'accounts', snap.accounts.length, 'http', await pushSnapshot(snap)); }
-    catch { console.log(new Date().toISOString(), 'push failed: ekodi unreachable'); }
-  };
+    console.log('once', snap.status, snap.code || '', 'accounts', snap.accounts.length, 'relay', relayId(), 'ip', await publicIp());
+    return;
+  }
+  const state = { leaseUntil: 0, lastPushAt: 0, lastLeaseTry: 0, blockedIp: null, blockedAt: 0 };
+  const tick = async () => { try { const r = await relayStep(state, { interval }); if (r !== 'outside_window' && r !== 'leader_idle' && r !== 'standby') console.log(new Date().toISOString(), relayId(), r); } catch { console.log(new Date().toISOString(), 'step failed'); } };
   await tick();
-  if (process.argv.includes('--once')) return;
   setInterval(tick, 60_000);
 }
 

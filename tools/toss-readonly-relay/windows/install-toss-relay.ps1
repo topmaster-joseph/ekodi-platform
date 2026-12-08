@@ -4,6 +4,8 @@
 # - 공유기 포트 개방·터널 없음: PC가 토스에서 '조회'만 한 뒤 서명해서 ekodi.kr 로 올려 보냅니다.
 # - 주문 기능 없음. 토스 키는 이 PC의 보호된 파일에만 저장됩니다(채팅·브라우저 입력 금지).
 # - 창이 뜨지 않는 예약 작업으로 평일 08~20시, 30분마다 실행됩니다.
+# - PC 여러 대(예: 집·교회·사무실)에 설치하면, 켜져 있는 한 대만 '당번'으로 일하고 꺼지면 다른 PC가 이어받습니다.
+#   첫 PC에서 만든 '설치파일'(비밀번호로 암호화)을 다른 PC에 가져가 같은 명령을 실행하면 됩니다.
 $ErrorActionPreference = 'Stop'
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Write-Host '관리자 권한 PowerShell에서 실행해 주세요.' -ForegroundColor Yellow; return }
@@ -35,14 +37,49 @@ function Read-Secret([string]$Prompt) {
   $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
   try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
 }
+function Get-BundleKey([string]$Pass, [byte[]]$Salt) {
+  $kdf = New-Object Security.Cryptography.Rfc2898DeriveBytes($Pass, $Salt, 200000, [Security.Cryptography.HashAlgorithmName]::SHA256)
+  $kdf.GetBytes(32)
+}
+function Export-Bundle([hashtable]$Values, [string]$Path) {
+  do { $pass = Read-Secret '다른 PC 설치용 설치파일 비밀번호(8자 이상)를 정해 입력' } while ($pass.Length -lt 8)
+  $salt = New-Object byte[] 16; $rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($salt)
+  $aes = [Security.Cryptography.Aes]::Create(); $aes.Key = Get-BundleKey $pass $salt; $aes.GenerateIV()
+  $plain = [Text.Encoding]::UTF8.GetBytes(($Values | ConvertTo-Json -Compress))
+  $cipher = $aes.CreateEncryptor().TransformFinalBlock($plain, 0, $plain.Length)
+  $mac = (New-Object Security.Cryptography.HMACSHA256(,$aes.Key)).ComputeHash([byte[]]($aes.IV + $cipher))
+  @{ v = 1; salt = [Convert]::ToBase64String($salt); iv = [Convert]::ToBase64String($aes.IV); data = [Convert]::ToBase64String($cipher); mac = [Convert]::ToBase64String($mac) } | ConvertTo-Json -Compress | Set-Content -Path $Path -Encoding ascii
+}
+function Import-Bundle([string]$Path) {
+  $b = Get-Content -Raw $Path | ConvertFrom-Json
+  $pass = Read-Secret '설치파일 비밀번호 입력'
+  $key = Get-BundleKey $pass ([Convert]::FromBase64String($b.salt))
+  $iv = [Convert]::FromBase64String($b.iv); $cipher = [Convert]::FromBase64String($b.data)
+  $mac = (New-Object Security.Cryptography.HMACSHA256(,$key)).ComputeHash([byte[]]($iv + $cipher))
+  if ([Convert]::ToBase64String($mac) -ne $b.mac) { throw '비밀번호가 틀렸거나 설치파일이 손상되었습니다.' }
+  $aes = [Security.Cryptography.Aes]::Create(); $aes.Key = $key; $aes.IV = $iv
+  $plain = $aes.CreateDecryptor().TransformFinalBlock($cipher, 0, $cipher.Length)
+  [Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json
+}
 $cid = $existing['TOSS_CLIENT_ID']; $csec = $existing['TOSS_CLIENT_SECRET']; $shared = $existing['TOSS_RELAY_SHARED_SECRET']
-if (-not $cid) { $cid = Read-Secret '토스증권 Open API client_id 를 붙여넣고 Enter (화면에 표시되지 않음)' }
-if (-not $csec) { $csec = Read-Secret '토스증권 Open API client_secret 을 붙여넣고 Enter (화면에 표시되지 않음)' }
-if (-not $shared) { $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); $shared = -join ($bytes | ForEach-Object { $_.ToString('x2') }) }
+$firstPc = $false
+if (-not ($cid -and $csec -and $shared)) {
+  $bundlePath = (Read-Host '다른 PC에서 만든 설치파일이 있으면 그 파일을 이 창에 끌어다 놓고 Enter (첫 PC면 그냥 Enter)').Trim('"', ' ')
+  if ($bundlePath -and (Test-Path $bundlePath)) {
+    $v = Import-Bundle $bundlePath
+    $cid = $v.cid; $csec = $v.csec; $shared = $v.shared
+  } else {
+    $firstPc = $true
+    $cid = Read-Secret '토스증권 Open API client_id 를 붙여넣고 Enter (화면에 표시되지 않음)'
+    $csec = Read-Secret '토스증권 Open API client_secret 을 붙여넣고 Enter (화면에 표시되지 않음)'
+    $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); $shared = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+  }
+}
 @(
   "TOSS_CLIENT_ID=$cid",
   "TOSS_CLIENT_SECRET=$csec",
   "TOSS_RELAY_SHARED_SECRET=$shared",
+  "TOSS_RELAY_ID=$($env:COMPUTERNAME -replace '[^A-Za-z0-9_-]','-')",
   'TOSS_PUSH_INTERVAL_MIN=30'
 ) | Set-Content -Path $EnvFile -Encoding ascii
 icacls $EnvFile /inheritance:r /grant:r '*S-1-5-32-544:(R,W)' '*S-1-5-18:(R)' | Out-Null
@@ -62,10 +99,19 @@ Write-Host '== 1회 시험 ==' -ForegroundColor Cyan
 & $node "--env-file=$EnvFile" (Join-Path $Dir 'relay.mjs') --once
 Start-ScheduledTask -TaskName $TaskName
 
+if ($firstPc) {
+  $bundleOut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'EKODI-toss-relay-install.txt'
+  Export-Bundle @{ cid = $cid; csec = $csec; shared = $shared } $bundleOut
+  Write-Host ''
+  Write-Host "다른 PC용 설치파일을 바탕화면에 만들었습니다: $bundleOut" -ForegroundColor Cyan
+  Write-Host 'USB·구글드라이브로 다른 PC에 옮긴 뒤 같은 명령을 실행하고, 파일을 끌어다 놓으면 됩니다. 설치가 끝나면 파일은 지워 주세요.'
+}
 Set-Clipboard -Value $shared
 Write-Host ''
 Write-Host '== 설치 완료 ==' -ForegroundColor Green
 Write-Host "1) 토스증권 PC웹 > 설정 > Open API > 허용 IP 에 등록할 이 PC의 공인 IP:  $ip"
+Write-Host '   (여러 PC를 쓰면 각 PC의 IP를 모두 등록. 집·교회가 같은 인터넷이면 IP가 같습니다)'
+if (-not $firstPc) { Write-Host '2) Cloudflare 등록은 첫 PC 때 이미 했다면 건너뛰세요.' }
 Write-Host '2) Cloudflare EKODI Production > ekodi-auth-api > 설정 > 변수 및 비밀 에 비밀 2개 등록:'
 Write-Host '     TOSS_RELAY_SHARED_SECRET = (방금 클립보드에 복사됨, 그대로 붙여넣기)'
 Write-Host '     INVEST_TOSS_READONLY_ENABLED = true'
