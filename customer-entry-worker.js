@@ -26,7 +26,7 @@ import { handleOfferRegistryRequest } from './offer-registry-control.js';
 import { handleMallAdminRequest } from './mall-admin-control.js';
 import { syncScheduledAffiliateAutomation, syncScheduledCoupangPartnerReports } from './coupang-partners-automation.js';
 import { handleSocialRegistry } from './social-registry-api.js';
-import { handleInsuranceAdminProxy } from './insurance-control-proxy.js';
+import { handleInsuranceAdminProxy, handleInsurancePublicProxy, INSURANCE_PUBLIC_PREFIX } from './insurance-control-proxy.js';
 
 const LEGACY_ADMIN_PASSWORD_PATHS = new Set([
   '/api/setup',
@@ -71,6 +71,11 @@ function disabledPasswordResponse(kind = 'admin') {
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+
+    if (path === INSURANCE_PUBLIC_PREFIX || path.startsWith(`${INSURANCE_PUBLIC_PREFIX}/`)) {
+      try { return await handleInsurancePublicProxy(request, env); }
+      catch (error) { console.error('Insurance public proxy error', error?.message || 'unknown'); return new Response(JSON.stringify({ error: 'insurance_public_proxy_error' }), { status: 502, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } }); }
+    }
 
     if (path.startsWith('/api/insurance/admin')) {
       if (!insuranceAdminEnabled(env)) return disabledInsuranceAdminResponse();
