@@ -104,9 +104,47 @@
       if(on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
   }
+  // 분야 탭: 탭을 누르면 해당 분야 하나만 사진·설명·바로가기와 함께 보여 준다(모바일 긴 목록 대신).
+  let activeField = '';
+  function fieldPanel(m){
+    const chips = (lang === 'en' ? m.itemsEn : m.items).map((x) => `<span>${esc(x)}</span>`).join('');
+    const go = m.link && m.status !== 'preparing' ? `<a class="gb-btn gb-primary" href="${esc(m.link)}">${esc(t('go'))} →</a>`
+      : m.status === 'live' && m.unit[1] > 0 ? `<a class="gb-btn gb-primary" href="${BASE}order/" data-plan="${esc(m.id)}">${esc(t('planThis'))}</a>` : '';
+    return `<figure><img src="${img(m.id)}" alt="${esc(L(m, 'name'))}" width="900" height="675"></figure>
+      <div class="body"><p class="gb-kicker">${esc(m.nameEn.toUpperCase())}</p><h3>${esc(L(m, 'name'))}</h3><p>${esc(L(m, 'summary'))}</p>
+      <div class="gb-chips">${chips}</div>
+      <div class="meta"><span class="gb-badge ${esc(m.status)}">${esc(t(m.status))}</span><a class="gb-more" href="${BASE}${esc(m.id)}/">${esc(t('more'))} →</a></div>
+      ${go ? `<div class="gb-actions" style="margin-top:14px">${go}</div>` : ''}</div>`;
+  }
+  function selectField(id, focus){
+    const mods = catalog.modules;
+    const m = mods.find((x) => x.id === id) || mods[0];
+    activeField = m.id;
+    document.querySelectorAll('#gb-grid [role=tab]').forEach((tab) => {
+      const on = tab.dataset.field === m.id;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false'); tab.tabIndex = on ? 0 : -1;
+      if(on){ if(focus) tab.focus(); tab.scrollIntoView({ block:'nearest', inline:'center' }); }
+    });
+    const panel = $('#gb-field-panel'); if(!panel) return;
+    panel.setAttribute('aria-labelledby', 'gb-tab-' + m.id);
+    panel.innerHTML = fieldPanel(m);
+    const plan = panel.querySelector('[data-plan]');
+    if(plan) plan.addEventListener('click', (e) => { e.preventDefault(); renderView(m.id); });
+  }
   function renderGrid(){
     const host = $('#gb-grid'); if(!host || !catalog) return;
-    host.innerHTML = catalog.modules.map((m) => `<a class="gb-card" href="${BASE}${esc(m.id)}/"><figure><img src="${img(m.id)}" alt="" loading="lazy" width="900" height="675"></figure><div class="body"><h3>${esc(L(m, 'name'))}</h3><p>${esc(L(m, 'summary'))}</p><div class="meta"><span class="gb-badge ${esc(m.status)}">${esc(t(m.status))}</span><span>${esc(t('more'))} →</span></div></div></a>`).join('');
+    const tabs = catalog.modules.map((m) => `<button type="button" role="tab" id="gb-tab-${esc(m.id)}" data-field="${esc(m.id)}" aria-controls="gb-field-panel" aria-selected="false" tabindex="-1"><span aria-hidden="true">${esc(m.icon)}</span> ${esc(L(m, 'name'))}</button>`).join('');
+    host.innerHTML = `<div class="gb-tabs" role="tablist" aria-label="${esc(t('fields.title'))}">${tabs}</div><div class="gb-card gb-field" id="gb-field-panel" role="tabpanel" tabindex="0"></div>`;
+    const list = host.querySelector('[role=tablist]');
+    list.addEventListener('click', (e) => { const b = e.target.closest('[role=tab]'); if(b) selectField(b.dataset.field); });
+    list.addEventListener('keydown', (e) => {
+      const ids = catalog.modules.map((m) => m.id); let i = ids.indexOf(activeField);
+      if(e.key === 'ArrowRight' || e.key === 'ArrowDown') i = (i + 1) % ids.length;
+      else if(e.key === 'ArrowLeft' || e.key === 'ArrowUp') i = (i - 1 + ids.length) % ids.length;
+      else if(e.key === 'Home') i = 0; else if(e.key === 'End') i = ids.length - 1; else return;
+      e.preventDefault(); selectField(ids[i], true);
+    });
+    selectField(activeField || catalog.modules[0].id);
   }
   function loadPlans(){ try { const v = JSON.parse(store.get(PLANS_KEY) || '[]'); return Array.isArray(v) ? v.slice(0, 10) : []; } catch { return []; } }
   function savedHtml(){

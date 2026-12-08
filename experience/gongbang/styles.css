@@ -123,3 +123,18 @@ button,input,select,textarea{font:inherit}
 .gb-staff-edit{display:grid;grid-template-columns:150px 1fr auto;gap:8px;align-items:start}
 .gb-staff-edit select,.gb-staff-edit textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font:inherit}
 @media (max-width:760px){.gb-staff-edit{grid-template-columns:1fr}}
+
+/* 분야 탭 */
+.gb-grid:has(.gb-tabs){display:block}
+.gb-tabs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 12px;margin:0 0 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.gb-tabs [role=tab]{flex:0 0 auto;scroll-snap-align:center;border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:999px;padding:10px 16px;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s,border-color .2s}
+.gb-tabs [role=tab]:hover{border-color:var(--gold);color:var(--ink)}
+.gb-tabs [role=tab][aria-selected=true]{background:var(--espresso);border-color:var(--espresso);color:#fbf6ee}
+.gb-tabs [role=tab]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.gb-field{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.gb-field:hover{transform:none}
+.gb-field figure{aspect-ratio:auto;min-height:320px}
+.gb-field .body{padding:clamp(20px,3vw,34px);justify-content:center}
+.gb-field h3{font-size:clamp(22px,3vw,30px)}
+.gb-field .gb-more{text-decoration:none;color:var(--gold)}
+@media (max-width:760px){.gb-field{grid-template-columns:1fr}.gb-field figure{aspect-ratio:4/3;min-height:0}}
