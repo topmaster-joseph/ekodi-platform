@@ -19,6 +19,11 @@ on:
       - 'qtin-order-worker.js'
       - 'qtin-order-entry.js'
       - 'ekodipay-gateway.js'
+      - 'print-pay-worker.js'
+      - 'print-pay-core.js'
+      - 'print-studio/unit-prices.json'
+      - 'migrations/202612090100_print_pay_orders.sql'
+      - 'test/print-pay.test.mjs'
       - 'migrations/0201_qtin_group_orders.sql'
       - 'migrations/0202_qtin_buyer_accounts.sql'
       - 'migrations/0203_qtin_product_intros.sql'
@@ -67,9 +72,12 @@ jobs:
           node --check qtin-order-entry.js
           node --check ekodipay-gateway.js
           node --check ekodipay-core.js
-          node --test test/qtin-order.test.mjs test/ekodipay-core.test.mjs
+          node --check print-pay-worker.js
+          node --check print-pay-core.js
+          node --test test/qtin-order.test.mjs test/ekodipay-core.test.mjs test/print-pay.test.mjs
           node scripts/validate-additive-migrations.mjs
           grep -Fq 'ekodi.kr/qtin*' wrangler.qtin-order.toml
+          grep -Fq 'ekodi.kr/print/pay*' wrangler.qtin-order.toml
           # Live MID (2026-12-09): both Toss keys are Worker secrets only; no key may be committed here.
           grep -Eq '^PAYMENTS_ENABLED = "(false|true)"$' wrangler.qtin-order.toml
           ! grep -Eq '^\s*TOSS_CLIENT_KEY\s*=' wrangler.qtin-order.toml
@@ -146,6 +154,7 @@ jobs:
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/0204_qtin_order_delivery.sql
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/0205_qtin_operator_notice_outbox.sql
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202611240210_qtin_order_approval.sql
+          npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612090100_print_pay_orders.sql
       - name: Deploy production worker
         shell: bash
         run: |
