@@ -6,13 +6,14 @@ const UUID_PATTERN=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 export function createEkodiActivityTracker({
   supabase,siteId,enabled=false,documentRef=globalThis.document,
   clock=()=>Date.now(),schedule=(fn,ms)=>setInterval(fn,ms),
-  cancel=id=>clearInterval(id),onAward=()=>{}
+  cancel=id=>clearInterval(id),onAward=()=>{},onProgress=()=>{}
 }={}){
   let started=false,busy=false,sessionId=null,timer=null,authSubscription=null;
   let lastInteraction=-1,lastMove=0,retryAfter=0,failures=0;
   // Owner policy (2026-12-04): reading, scrolling and moving between pages
-  // all count; only staying put with no activity for 1 minute stops the clock.
-  const IDLE_MS=60000;
+  // all count. Owner decision 2026-12-08: staying put with no activity for
+  // 2 minutes (was 1) stops the clock, so reading a bulletin on a phone counts.
+  const IDLE_MS=120000;
   const valid=enabled===true&&Boolean(supabase?.rpc&&supabase?.auth?.getSession)
     &&SITE_PATTERN.test(siteId||'')&&Boolean(documentRef?.addEventListener);
   function noteInteraction(){lastInteraction=clock();}
@@ -37,6 +38,7 @@ export function createEkodiActivityTracker({
       if(data?.session_id&&UUID_PATTERN.test(data.session_id))sessionId=data.session_id;
       failures=0;retryAfter=0;
       if(data?.awarded===true)onAward(data);
+      try{onProgress({observedSeconds:Number(data?.observed_seconds),reason:String(data?.reason||''),awarded:data?.awarded===true,active:foreground&&recent});}catch{}
     }catch(error){
       // A site without an enabled active rule, or an unlinked identity, will
       // not change during this page view: stop instead of polling forever.

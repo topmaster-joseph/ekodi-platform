@@ -56,6 +56,41 @@ export function restClient(cfg,{fetchImpl=globalThis.fetch,storage=globalThis.lo
   };
 }
 
+// Small, dismissible progress badge (owner request 2026-12-08): shows the time
+// to the next award and a short "+5P" note when the server credits points.
+// Text only via textContent; hidden for members who closed it.
+const BADGE_KEY='ekodi-points-badge';
+const STEP_SECONDS=60;
+export function progressText({observedSeconds,reason,active}={}){
+  if(reason==='DAILY_CAP')return '오늘 이 사이트 포인트를 모두 모았어요';
+  if(!active||reason==='PAUSED'||reason==='STALE_GAP')return '포인트 일시정지 · 화면을 움직이면 이어져요';
+  const seen=Number.isFinite(observedSeconds)&&observedSeconds>=0?observedSeconds:0;
+  const left=STEP_SECONDS-(seen%STEP_SECONDS);
+  return `다음 5P까지 ${left}초`;
+}
+export function createProgressBadge({documentRef=globalThis.document,storage=globalThis.localStorage}={}){
+  let el=null,text=null,timer=null;
+  const off=()=>{try{return storage?.getItem(BADGE_KEY)==='off';}catch{return false;}};
+  function ensure(){
+    if(el||off()||!documentRef?.body||!documentRef.createElement)return el;
+    el=documentRef.createElement('div');el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+    el.dataset.ekodiPointsBadge='v1';
+    el.style.cssText='position:fixed;left:12px;bottom:12px;z-index:2147483000;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;border-radius:999px;background:rgba(24,60,51,.92);color:#fff;font:600 12px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18);max-width:calc(100vw - 24px)';
+    text=documentRef.createElement('span');el.appendChild(text);
+    const close=documentRef.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','포인트 표시 닫기');
+    close.style.cssText='border:0;background:transparent;color:#fff;font-size:15px;line-height:1;padding:0 4px;cursor:pointer';
+    close.addEventListener('click',()=>{try{storage?.setItem(BADGE_KEY,'off');}catch{}el?.remove();el=null;});
+    el.appendChild(close);documentRef.body.appendChild(el);
+    return el;
+  }
+  return {
+    progress(p){if(!ensure()||timer)return;text.textContent=progressText(p);},
+    award(d){if(!ensure())return;const pts=Number(d?.points)||5;text.textContent=`+${pts}P 적립됐어요`;
+      if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=null;},4000);},
+    get element(){return el;}
+  };
+}
+
 export async function startPresence({siteId,fetchImpl=globalThis.fetch,storage=globalThis.localStorage,documentRef=globalThis.document}={}){
   if(tracker||!SITE_PATTERN.test(String(siteId||''))||siteId==='my')return false;
   if(presenceOptedOut(storage)||!readStoredSession(storage))return false;
@@ -63,7 +98,9 @@ export async function startPresence({siteId,fetchImpl=globalThis.fetch,storage=g
   const cfg=parseMyConfig(res&&res.ok?await res.text():'');
   // Same gates as My EKODI: platform data and points must both be enabled.
   if(!cfg||cfg.pointsEnabled!==true||cfg.dataEnabled!==true||!/^https:\/\//.test(String(cfg.supabaseUrl||'')))return false;
-  tracker=createEkodiActivityTracker({supabase:restClient(cfg,{fetchImpl,storage}),siteId,enabled:true,documentRef});
+  const badge=createProgressBadge({documentRef,storage});
+  tracker=createEkodiActivityTracker({supabase:restClient(cfg,{fetchImpl,storage}),siteId,enabled:true,documentRef,
+    onProgress:p=>badge.progress(p),onAward:d=>badge.award(d)});
   return tracker.start();
 }
 

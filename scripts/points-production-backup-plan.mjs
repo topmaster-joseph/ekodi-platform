@@ -10,7 +10,7 @@ const base=new URL('../supabase/migrations/',import.meta.url);
 const sha256=text=>createHash('sha256').update(text).digest('hex');
 // Security review 2026-11-08: add guard migration 20261108224500 (#7778).
 // Fail closed if any further migration is added without source review.
-const REQUIRED_SOURCE_COUNT=22; // +active_rule_bounded (owner decision 2026-12-07)
+const REQUIRED_SOURCE_COUNT=23; // +multi_site_active anomaly (owner approval 2026-12-08)
 const MAX_BACKUP_AGE_HOURS=48;
 
 export async function migrationManifest({directory=base,read=readFile,list=readdir}={}){

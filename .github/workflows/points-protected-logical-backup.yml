@@ -58,7 +58,10 @@ jobs:
           [[ "$EXPECTED_MAIN_SHA" =~ ^[a-f0-9]{40}$ ]]
           test "$GITHUB_SHA" = "$EXPECTED_MAIN_SHA"
           test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN_SHA"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_MAIN_SHA"
+          # The source must be protected main history. main itself keeps moving
+          # (other merges land during a run), so require ancestry, not equality.
+          main_status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$EXPECTED_MAIN_SHA...main" --jq '.status')"
+          [[ "$main_status" == identical || "$main_status" == ahead ]]
           test -n "$SUPABASE_PROD_DB_URL"
           test -n "$EKODI_STORAGE_GATEWAY_KEY"
           node --input-type=module -e '
@@ -140,7 +143,8 @@ jobs:
           export POINTS_BACKUP_ENCRYPTED_PATH="$dir/backup.tar.gz"
           export POINTS_BACKUP_EXPECTED_MAIN_SHA="$EXPECTED_MAIN_SHA"
           node scripts/points-protected-backup-transfer.mjs --encrypted-upload
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_MAIN_SHA"
+          main_status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$EXPECTED_MAIN_SHA...main" --jq '.status')"
+          [[ "$main_status" == identical || "$main_status" == ahead ]]
       - name: State no-restore and no-activation result
         if: always()
         shell: bash

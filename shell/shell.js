@@ -476,7 +476,9 @@ function pointsSiteIdFor(currentService,services,pathname){
 function startPointsPresence(){
   if(!service?.id||service.id==='my'||location.hostname.toLowerCase()!=='ekodi.kr'||!localMemberSession()||handoffPending())return;
   const siteId=pointsSiteIdFor(service,manifest?.services,location.pathname);
-  if(!siteId||siteId==='my')return;
+  // A tenant space with no owning points site (e.g. /mnubiz) has no points
+  // site row; do not send a heartbeat the server can only refuse.
+  if(!siteId||siteId==='my'||siteId==='space')return;
   import('/points-presence.js').then(m=>m.startPresence({siteId})).catch(()=>{});
 }
 async function boot(){
