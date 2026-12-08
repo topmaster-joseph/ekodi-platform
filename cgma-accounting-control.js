@@ -39,7 +39,33 @@ export async function ensureAccountingSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_acc_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, actor TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`),
   ]);
   await migrateReserveBudget(db);
+  await migrateBudget2027FromAdjusted2026(db);
   readySchemas.add(db);
+}
+
+// 2026-12-08 회장 요청: 2027년 예산안을 조정된 2026년 예산(원본 시트 예결산2026)과 같은 항목·금액으로 맞춘다.
+// 2027년 거래(이월 제외)가 하나도 없을 때 한 번만 실행. 이월금은 2026년 결산 후 실제 잔액으로 고친다.
+const BUDGET_2027_MIGRATION = 'migration_budget_2027_from_2026_20261208';
+const BUDGET_2027 = [
+  ['in','이월금','2026년 결산 잔액',2347412],['in','기존회비','기존회원 50명×연6만원',3000000],['in','신규회비','신규회원 20명×연11만원',2200000],['in','후원금','축제 및 행사 찬조',500000],['in','기타','예금 이자 등',0],
+  ['out','회장비','회장 활동비 월 50,000원 × 12개월',0],['out','국장비','국장 활동비 월 50,000원 × 12개월',600000],['out','총무비','총무 활동비 월 50,000원 × 12개월',600000],['out','운영비','홈페이지, 복사용지 등 소모품',1000000],
+  ['out','회의비','임원·운영위원 회의 식대 및 다과',500000],['out','정기모임','상반기 정기모임 식대 및 다과',800000],['out','정기총회','하반기 모임 및 정기총회 식대 및 다과',800000],['out','공과금','(사무실용 자담치킨 임차료 및 공과금 등 )',0],
+  ['out','홍보비','현수막, 전단지 등 제작',1000000],['out','기념품','상반기, 하반기 겸 정기총회 기념품(연2회)',1600000],['out','축제비','골목축제 운영 경비/인건비',500000],['out','적립금','상인 역량강화 적립금 (신협 적립금 계좌로 이체)',600000],['out','예비비','예비비',47412],
+];
+export async function migrateBudget2027FromAdjusted2026(db) {
+  const done = await db.prepare(`SELECT value FROM cgma_acc_settings WHERE key=?`).bind(BUDGET_2027_MIGRATION).first();
+  if (done) return;
+  const at = new Date().toISOString();
+  const used = await db.prepare(`SELECT count(*) AS n FROM cgma_acc_entries WHERE year='2027' AND kind<>'이월'`).first();
+  const hasYear = await db.prepare(`SELECT count(*) AS n FROM cgma_acc_budget WHERE year='2027'`).first();
+  const statements = [];
+  if (Number(used?.n || 0) === 0 && Number(hasYear?.n || 0) > 0) {
+    statements.push(db.prepare(`DELETE FROM cgma_acc_budget WHERE year='2027'`));
+    BUDGET_2027.forEach(([direction, name, basis, budget], index) => statements.push(db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,'',?,1,'system:budget-2027-migration',?)`).bind(crypto.randomUUID(), '2027', direction, name, basis, budget, index + 1, at)));
+    statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('budget-2027-from-2026','system',?,?)`).bind(JSON.stringify({ year:'2027', items:BUDGET_2027.length, income:8047412, expense:8047412 }), at));
+  }
+  statements.push(db.prepare(`INSERT OR IGNORE INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)`).bind(BUDGET_2027_MIGRATION, statements.length ? 'done' : 'skipped', 'system', at));
+  await db.batch(statements);
 }
 
 // 2026-12-07 회장 결정: 적립금은 수입 항목이 아니라 지출 '적립금'(신협 적립금 계좌로 이체)으로 처리한다.

@@ -443,8 +443,10 @@ test('2027 reserve budget moves from income to expense once (never touches years
   db.sqlite.exec(`CREATE TABLE cgma_acc_budget (id TEXT PRIMARY KEY, year TEXT NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '', budget INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '')`);
   db.sqlite.exec(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget) VALUES ('a','2027','in','적립금','기존 적립금(신협통장)',0),('b','2027','out','적립금','상인 역량강화 적립금',600000),('c','2026','in','적립금','기존',0)`);
   await ensureAccountingSchema(db);
-  const rows = db.sqlite.prepare(`SELECT id,basis FROM cgma_acc_budget ORDER BY id`).all().map(r => ({ ...r }));
-  assert.deepEqual(rows, [{ id:'b', basis:'상인 역량강화 적립금 (신협 적립금 계좌로 이체)' }, { id:'c', basis:'기존' }]);
+  // 2027은 이후 '조정된 2026 예산으로 교체'(2026-12-08)까지 적용된다: 수입 적립금 없음, 지출 적립금은 신협 이체.
+  assert.equal(db.sqlite.prepare(`SELECT count(*) n FROM cgma_acc_budget WHERE year='2027' AND direction='in' AND name='적립금'`).get().n, 0);
+  assert.equal(db.sqlite.prepare(`SELECT basis FROM cgma_acc_budget WHERE year='2027' AND direction='out' AND name='적립금'`).get().basis, '상인 역량강화 적립금 (신협 적립금 계좌로 이체)');
+  assert.equal(db.sqlite.prepare(`SELECT basis FROM cgma_acc_budget WHERE id='c'`).get().basis, '기존', '2026 untouched');
   db.sqlite.exec(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget) VALUES ('d','2027','in','적립금','',0)`);
   await ensureAccountingSchema(db);
   assert.equal(db.sqlite.prepare(`SELECT count(*) n FROM cgma_acc_budget WHERE id='d'`).get().n, 1, 'runs once only');
@@ -456,4 +458,22 @@ test('통장현황 수정은 목록 줄에서 바로(엔터 저장·Esc 취소),
   assert.match(ui, /cgmaAccAccountEditForm\(form\)/);
   assert.match(ui, /editingAccount && event\.target\.closest\?\.\('\[data-account-row\]'\)/);
   assert.doesNotMatch(ui, /✎ 통장 수정/);
+});
+
+test('2027 budget is replaced once with the adjusted 2026 budget (balanced), only while 2027 has no real entries', async () => {
+  const { ensureAccountingSchema } = await import('../cgma-accounting-control.js');
+  const fresh = async (withEntry) => {
+    const db = d1();
+    db.sqlite.exec(`CREATE TABLE cgma_acc_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+    db.sqlite.exec(`CREATE TABLE cgma_acc_budget (id TEXT PRIMARY KEY, year TEXT NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '', budget INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '')`);
+    db.sqlite.exec(`INSERT INTO cgma_acc_budget(id,year,direction,name,budget) VALUES ('x','2027','out','회의비',2000000),('y','2026','out','회의비',500000)`);
+    if (withEntry) { await ensureAccountingSchema(db).catch(() => {}); }
+    return db;
+  };
+  const db = await fresh(false);
+  await ensureAccountingSchema(db);
+  const rows = db.sqlite.prepare(`SELECT direction, sum(budget) AS total, count(*) AS n FROM cgma_acc_budget WHERE year='2027' GROUP BY direction ORDER BY direction`).all().map(r => ({ ...r }));
+  assert.deepEqual(rows, [{ direction:'in', total:8047412, n:5 }, { direction:'out', total:8047412, n:13 }]);
+  assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2027' AND name='정기모임'`).get().budget, 800000);
+  assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2026' AND name='회의비'`).get().budget, 500000, '2026 untouched');
 });
