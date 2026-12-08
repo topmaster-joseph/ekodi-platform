@@ -16,7 +16,7 @@ create table if not exists public.homepage_design_history (
   unique (slug, revision)
 );
 alter table public.homepage_design_history enable row level security;
-revoke all on table public.homepage_design_history from public, anon, authenticated;
+revoke all on table public.homepage_design_history from public, anon, authenticated, service_role;
 create index if not exists homepage_design_history_slug_idx on public.homepage_design_history (slug, revision desc);
 
 create or replace function public.homepage_design_history_capture()

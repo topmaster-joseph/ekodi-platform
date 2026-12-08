@@ -52,7 +52,7 @@ test('validator rejects what the database would reject', () => {
 test('design history migration: RLS on, no direct grants, every restore/copy goes through homepage_design_save', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261208160000_homepage_design_history.sql', import.meta.url), 'utf8');
   assert.match(sql, /enable row level security/);
-  assert.match(sql, /revoke all on table public\.homepage_design_history from public, anon, authenticated/);
+  assert.match(sql, /revoke all on table public\.homepage_design_history from public, anon, authenticated, service_role;/);
   assert.doesNotMatch(sql, /create policy/i);
   assert.equal((sql.match(/return public\.homepage_design_save\(/g) || []).length, 2);
   assert.equal((sql.match(/public\.homepage_can_manage\(/g) || []).length, 4);
