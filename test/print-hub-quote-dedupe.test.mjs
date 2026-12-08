@@ -11,7 +11,7 @@ const prices=JSON.parse(readFileSync(new URL('print-studio/unit-prices.json',roo
 const pick=(src,name)=>{const i=src.indexOf(name);assert.ok(i>=0,name);let d=0,j=src.indexOf('{',i);for(let k=j;k<src.length;k++){if(src[k]==='{')d++;else if(src[k]==='}'&&!--d)return src.slice(i,k+1);}};
 
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
-const helpers=new Function('clean',[hub.match(/const norm=.*\n/)[0],pick(hub,'function latestOnly('),'const DUE_DAYS=4;',pick(hub,'function minDue('),'return {latestOnly,minDue};'].join('\n'))(clean);
+const helpers=new Function('clean',['const titleOf=r=>r.title;',hub.match(/const norm=.*\n/)[0],pick(hub,'function latestOnly('),'const DUE_DAYS=4;',pick(hub,'function minDue('),'return {latestOnly,minDue};'].join('\n'))(clean);
 
 test('duplicate designs collapse to the newest one, PDF keeps an image sibling for preview',()=>{
   const rows=[
@@ -100,7 +100,7 @@ test('approved card originals (6) are offered as prepared originals with verifie
   for(const p of cardsM){
     const b=readFileSync(new URL('print-studio'+p.source.replace('/print',''),root));
     assert.equal(b.length,p.bytes,p.title);assert.equal(createHash('sha256').update(b).digest('hex'),p.hash,p.title);
-    assert.equal(b.subarray(0,5).toString(),'%PDF-');assert.match(p.title,/ 명함$/);assert.equal(p.format,'명함 양면 90×50 mm');
+    assert.equal(b.subarray(0,5).toString(),'%PDF-');assert.match(p.title,/^.+ · [가-힣]{2,4}$/,'소속 · 이름');assert.doesNotMatch(p.title,/명함|회장|팀장|목사/);assert.equal(p.format,'명함 양면 90×50 mm');
   }
 });
 
@@ -110,4 +110,13 @@ test('super-admin: approved originals register automatically (no button), once p
   assert.match(hub,/localStorage\.setItem\(AUTO_KEY/);
   assert.match(hub,/if\(admin!==true\)return;/,'only the server-verified platform admin');
   assert.match(hub,/if\(b\.size!==p\.bytes\|\|await sha\(b\)!==p\.hash\)throw Error\('integrity'\)/,'fingerprint check before saving');
+});
+
+test('card titles are 소속 · 이름 and PDF previews show every page (명함 앞·뒷면)',()=>{
+  assert.match(hub,/const titleOf=r=>\(r&&LABELS\.get\(r\.sha256\)\)\|\|\(r&&r\.title\)/);
+  assert.match(hub,/headline:clean\(titleOf\(row\),80\)/);
+  assert.match(hub,/await pdfAllPages\(b\)/);
+  assert.match(hub,/i===1\?' · 앞면':' · 뒷면'/);
+  assert.match(cards,/function cardTitle\(\)\{const c=STORE\[active\];return \(String\(c\.title\)/);
+  assert.doesNotMatch(cards,/\+' 명함';\}/);
 });
