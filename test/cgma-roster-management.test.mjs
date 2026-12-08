@@ -41,4 +41,8 @@ test('상인회 정관은 장·조 탭으로 보고, 공개 정관 주소로 공
   assert.match(s, /data-bylaw-share="doc"/);
   assert.match(s, /PUBLIC_URL='https:\/\/ekodi\.kr\/cgma\/resource\?id=bylaws'/);
   assert.match(s, /navigator\.share/);
+  // 첫 화면은 요약 탭, 옆에 정관 탭(장·조 하위 탭)
+  assert.match(s, /let current=all\.some\(a=>a\.id===fromHash\)\?fromHash:'summary'/);
+  assert.match(s, /data-bylaw-top="summary">요약<\/button>/);
+  assert.match(s, /data-bylaw-top="text">정관<\/button>/);
 });
