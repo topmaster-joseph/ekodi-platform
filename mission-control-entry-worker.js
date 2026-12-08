@@ -14,7 +14,7 @@ import { PERSONAL_AI_PROVIDER_REGISTRY } from './personal-ai-provider-registry.j
 import { handleMessengerOperatorControl } from './messenger-operator-control.js';
 import { handleMessengerOperatorPage } from './messenger-operator-page.js';
 import { drainMessengerOutbox } from './messenger-outbox.js';
-import { runInvestAutopilotSchedule } from './invest-autopilot-runtime.js';
+import { runInvestAutopilotSchedule, handleOfficialDataHealth } from './invest-autopilot-runtime.js';
 import { handleDeviceControl } from './device-control.js';
 import { handleDeviceWakeControl, runWakeOrchestration } from './device-wake-control.js';
 import { disableIneligibleWakeProfiles, enforceDesktopWakeRequest } from './device-wake-policy.js';
@@ -350,6 +350,10 @@ export default {
     if (path === JOURNAL_INBOX_PATH) {
       try { const response = await handleJournalInboxControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Journal inbox control error', error); return errorResponse('저널 새 소식 처리 중 오류가 발생했습니다.', 'JOURNAL_INBOX_CONTROL_ERROR'); }
+    }
+    if (path === '/api/control/invest/official-data/health') {
+      try { const response = await handleOfficialDataHealth(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest official data health error', error); return errorResponse('공식 시세 상태를 확인할 수 없습니다.', 'INVEST_OFFICIAL_DATA_HEALTH_ERROR'); }
     }
     if (path === '/api/control/search-visibility') {
       try { const response = await handleSearchVisibilityControl(request, env); if (response) return applyApiSecurityHeaders(response); }
