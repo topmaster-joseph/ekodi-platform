@@ -415,7 +415,7 @@ function managerPanel(r,quote,accepted,events,refresh,paid){
   const act=el('div',{class:'hub-cardact'}),snap=r.design_snapshot||{};
   const copy=el('button',{type:'button',class:'button',text:'발주 사양 복사'});
   copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(vendorSpec(r));say('발주 사양을 복사했습니다.');}catch{say(vendorSpec(r));}});
-  act.append(v?el('a',{class:'button',href:v.url,target:'_blank',rel:'noopener',text:(PRICES.vendor.name||'외주처')+'에서 주문'}):null,copy);
+  act.append(v?el('a',{class:'button',href:v.url,target:'_blank',rel:'noopener',text:(v.vendor||PRICES.vendor.name||'외주처')+'에서 주문'}):null,copy);
   const record=async(key,label,hint)=>{
     const t=clean(prompt(label+' — '+hint+'을(를) 입력하세요','')||'',200);if(!t)return;
     try{await json(auth,'/rest/v1/print_fulfillment_events',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({request_id:r.id,actor_id:auth.id,event_key:key,evidence_ref:(label+': '+t).slice(0,240)})});say(label+' 기록 완료');refresh();}

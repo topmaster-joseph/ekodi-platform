@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-09b",
+  "version": "2026-12-09c",
   "currency": "KRW",
   "vat": "별도",
   "pricing": {
@@ -79,10 +79,10 @@
     "rule": "제작비: 직접 제작 0원 · 제작 의뢰 30,000원(부가세 별도). 택배 배송비 3,000원(부가세 포함): 부가세 포함 상품금액 30,000원 이하일 때만, 초과 시 무료. 직접 수령·협의 0원. (소유자 지시 2026-12-08 22:50)"
   },
   "vendor": {
-    "name": "와우프레스",
+    "name": "외주처 비교",
     "site": "https://wowpress.co.kr",
     "as_of": "2026-12-09",
-    "note": "외주 예상 원가(부가세 별도 추정·확인필요). 와우프레스 공개 '부터' 가격 기준이며 실제 발주 금액으로 갱신한다.",
+    "note": "품목별 최저가 외주처의 예상 원가(부가세 별도). 부가세 포함 표시가는 ÷1.1. 실제 발주 금액으로 갱신한다(확인필요).",
     "items": {
       "cards": {
         "basis": "per_100",
@@ -90,7 +90,8 @@
         "min_krw": 2900,
         "duplex_factor": 1.2,
         "url": "https://wowpress.co.kr/ordr/prod/dets?ProdNo=40073",
-        "source": "일반명함 스노우 500매 2,900원부터 (2026-12-09 확인)"
+        "source": "일반명함 스노우 500매 2,900원부터 (2026-12-09 확인)",
+        "vendor": "와우프레스"
       },
       "flyers": {
         "basis": "per_unit",
@@ -98,26 +99,37 @@
         "min_krw": 10000,
         "duplex_factor": 1.5,
         "url": "https://wowpress.co.kr/ordr/prod/dets?ProdNo=40026",
-        "source": "합판전단 장당 약 5원대 (2026-12-09 확인, 규격별 확인필요)"
+        "source": "합판전단 장당 약 5원대 (2026-12-09 확인, 규격별 확인필요)",
+        "vendor": "와우프레스"
       },
       "banners": {
+        "vendor": "오프린트미",
         "basis": "per_m2",
-        "unit_krw": 3734,
-        "min_krw": 16800,
-        "url": "https://wowpress.co.kr/ordr/prod/dets?ProdNo=40589",
-        "source": "메쉬현수막 5000×900 1매 16,800원부터 (2026-12-09 확인)"
+        "unit_krw": 2909,
+        "min_krw": 13090,
+        "url": "https://m.ohprint.me/store/placard-banner/intro/defaults",
+        "source": "현수막 5000×900 현수막천 1개 14,400원(부가세 포함 표시가로 간주 → 13,090원) — 와우프레스 메쉬 16,800원, 인팟 15,000원보다 저렴 (2026-12-09 확인)"
       },
       "posters": {
-        "url": "https://wowpress.co.kr",
-        "source": "원가 확인필요"
+        "vendor": "인쇄소 최저가(7곳 비교)",
+        "basis": "per_m2",
+        "unit_krw": 2104,
+        "min_krw": 3000,
+        "url": "https://www.marketpilot.it/guide/store-assets/poster",
+        "source": "A2 100장 7곳 범위 57,750~103,400원(부가세 포함, 2026-10-11) 최저가 기준 → ㎡당 2,104원(부가세 별도). 실제 업체 확인필요"
       },
       "stickers": {
-        "url": "https://wowpress.co.kr",
-        "source": "원가 확인필요"
+        "vendor": "블루페이퍼",
+        "basis": "per_unit",
+        "unit_krw": 7.5,
+        "min_krw": 7500,
+        "url": "https://www.bluepaper.co.kr/sticker/sticker_01.php",
+        "source": "아트지스티커 1000매 기준 7,500원 (부가세 별도 여부 확인필요) — 프린팅24 강접 1000매 16,500원보다 저렴 (2026-12-09 확인)"
       },
       "booklets": {
+        "vendor": "와우프레스",
         "url": "https://wowpress.co.kr",
-        "source": "원가 확인필요"
+        "source": "원가 확인필요 (기존 시장 단가 유지)"
       }
     }
   }
