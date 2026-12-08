@@ -17,12 +17,24 @@ const OFFICIAL_HOSTS = new Set(['www.lotteins.co.kr', 'm.lotteins.co.kr', 'lotte
 const BASE = process.env.EKODI_INSURANCE_BASE || 'https://ekodi.kr/insurance';
 const UA = 'EKODI-Insurance-SupportWatch/1.0 (+https://ekodi.kr/insurance/support)';
 
+// Follows redirects by hand with a minimal cookie jar: m.lotteins.co.kr sets a
+// session cookie and redirects, which loops for a cookie-less client
+// ("redirect count exceeded" on 2026-12-08) although browsers open it fine.
 async function get(url, ua = UA) {
   const started = Date.now();
+  const jar = new Map();
+  let current = url;
   try {
-    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'user-agent': ua, 'accept-language': 'ko-KR,ko;q=0.9,en;q=0.8' } });
-    const body = await response.text();
-    return { status: response.status, finalUrl: response.url, body, ms: Date.now() - started };
+    for (let hop = 0; hop < 12; hop++) {
+      const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+      const response = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(20000), headers: { 'user-agent': ua, 'accept-language': 'ko-KR,ko;q=0.9,en;q=0.8', ...(cookie ? { cookie } : {}) } });
+      for (const line of response.headers.getSetCookie?.() || []) { const [pair] = line.split(';'); const i = pair.indexOf('='); if (i > 0) jar.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim()); }
+      const location = response.headers.get('location');
+      if (response.status >= 300 && response.status < 400 && location) { await response.body?.cancel(); current = new URL(location, current).toString(); continue; }
+      const body = await response.text();
+      return { status: response.status, finalUrl: current, body, ms: Date.now() - started, hops: hop };
+    }
+    return { status: 0, error: 'redirect loop (12 hops, cookies kept)', body: '', ms: Date.now() - started };
   } catch (error) {
     const cause = error?.cause?.code || error?.cause?.message || error?.message || error?.name || error;
     return { status: 0, error: String(cause), tls: /CERT|SSL|TLS|LEAF|ISSUER|SELF_SIGNED/i.test(String(cause)), body: '', ms: Date.now() - started };
