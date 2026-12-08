@@ -477,3 +477,10 @@ test('2027 budget is replaced once with the adjusted 2026 budget (balanced), onl
   assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2027' AND name='정기모임'`).get().budget, 800000);
   assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2026' AND name='회의비'`).get().budget, 500000, '2026 untouched');
 });
+
+test('통장사본은 목록의 [보기]나 사진을 눌러 크게 본다', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /data-proof-view="\$\{esc\(account\.proof\.id\)\}"/);
+  assert.match(ui, /function openProofViewer\(id\)/);
+  assert.match(ui, /event\.key === 'Escape'\) close\(\)/);
+});

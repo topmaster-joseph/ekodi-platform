@@ -212,3 +212,32 @@
 .cgma-acc table.summary,.cgma-acc table.budget{border-spacing:0}
 .cgma-acc table.summary td.num,.cgma-acc table.budget td.num{padding-left:10px!important}
 .cgma-acc table.budget td.basis{padding-top:1px!important;padding-bottom:1px!important}
+
+/* 2026-12-09 회장 요청: 항목·예산액·집행액 등 열 사이 여백 최소화 — 표를 내용 폭만큼만, 설명 문구는 줄바꿈 */
+.cgma-acc table.summary,.cgma-acc table.budget{width:auto!important;min-width:0!important;max-width:100%}
+.cgma-acc table.summary th,.cgma-acc table.summary td,.cgma-acc table.budget th,.cgma-acc table.budget td{padding-left:4px!important;padding-right:4px!important}
+.cgma-acc table.summary td.num,.cgma-acc table.budget td.num{padding-left:8px!important}
+.cgma-acc table.summary th.kind{width:auto!important;padding-left:2px!important;padding-right:2px!important}
+.cgma-acc table.summary tfoot .cgma-acc-cash-note{white-space:normal!important;min-width:0;max-width:150px;font-size:.7rem;line-height:1.2}
+.cgma-acc table.budget td.basis{white-space:normal!important;max-width:220px}
+.cgma-acc table.summary tfoot th,.cgma-acc table.summary tfoot td{white-space:normal!important}
+.cgma-acc table.summary tfoot .cgma-acc-foot-sub{display:block;font-size:.68rem;font-weight:600;color:#6b7a72}
+.cgma-acc table.summary tfoot .cgma-acc-gap,.cgma-acc table.summary tfoot .cgma-acc-ok,.cgma-acc table.summary tfoot .cgma-acc-cash{white-space:nowrap}
+.cgma-acc-split>div,.cgma-acc-split .cgma-acc-block{min-width:0}
+.cgma-acc-split .cgma-acc-table{overflow-x:auto!important}
+.cgma-acc-split.is-tabbed{grid-template-columns:minmax(0,1fr)}
+.cgma-acc-table table.summary td:nth-child(2),.cgma-acc-table table.summary th:nth-child(2){min-width:0!important}
+.cgma-acc table.summary tfoot th{min-width:0;font-size:.74rem;line-height:1.2}
+
+/* 통장사본 크게 보기 */
+.cgma-acc-proof-view{min-height:30px;padding:3px 8px;margin-right:4px;border:1px solid #9bb8a8;border-radius:8px;background:#fff;font-size:.8rem;font-weight:700;cursor:pointer}
+.cgma-acc-proofs img[data-proof-view]{cursor:zoom-in}
+.cgma-acc-viewer{position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,16,.86);display:flex;flex-direction:column}
+.cgma-acc-viewer-bar{display:flex;gap:10px;align-items:center;padding:10px 12px;color:#fff;font-size:.9rem}
+.cgma-acc-viewer-bar strong{flex:1 1 auto;min-width:0}
+.cgma-acc-viewer-bar span{opacity:.8;font-size:.8rem}
+.cgma-acc-viewer-bar a,.cgma-acc-viewer-bar button{min-height:38px;padding:6px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:700;text-decoration:none;cursor:pointer}
+.cgma-acc-viewer-body{flex:1 1 auto;display:flex;align-items:center;justify-content:center;overflow:auto;padding:8px}
+.cgma-acc-viewer-body img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:6px}
+.cgma-acc-viewer-body p{color:#fff}
+@media print{.cgma-acc-viewer,.cgma-acc-proof-view{display:none!important}}
