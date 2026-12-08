@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-08c",
+  "version": "2026-12-09a",
   "currency": "KRW",
   "vat": "별도",
   "pricing": {
@@ -75,5 +75,48 @@
     "shipping_krw": 3000,
     "free_shipping_over_krw": 30000,
     "rule": "제작비: 직접 제작 0원 · 제작 의뢰 30,000원(부가세 별도). 택배 배송비 3,000원(부가세 포함): 부가세 포함 상품금액 30,000원 이하일 때만, 초과 시 무료. 직접 수령·협의 0원. (소유자 지시 2026-12-08 22:50)"
+  },
+  "vendor": {
+    "name": "와우프레스",
+    "site": "https://wowpress.co.kr",
+    "as_of": "2026-12-09",
+    "note": "외주 예상 원가(부가세 별도 추정·확인필요). 와우프레스 공개 '부터' 가격 기준이며 실제 발주 금액으로 갱신한다.",
+    "items": {
+      "cards": {
+        "basis": "per_100",
+        "unit_krw": 580,
+        "min_krw": 2900,
+        "duplex_factor": 1.2,
+        "url": "https://wowpress.co.kr/ordr/prod/dets?ProdNo=40073",
+        "source": "일반명함 스노우 500매 2,900원부터 (2026-12-09 확인)"
+      },
+      "flyers": {
+        "basis": "per_unit",
+        "unit_krw": 5,
+        "min_krw": 10000,
+        "duplex_factor": 1.5,
+        "url": "https://wowpress.co.kr/ordr/prod/dets?ProdNo=40026",
+        "source": "합판전단 장당 약 5원대 (2026-12-09 확인, 규격별 확인필요)"
+      },
+      "banners": {
+        "basis": "per_m2",
+        "unit_krw": 3734,
+        "min_krw": 16800,
+        "url": "https://wowpress.co.kr/ordr/prod/dets?ProdNo=40589",
+        "source": "메쉬현수막 5000×900 1매 16,800원부터 (2026-12-09 확인)"
+      },
+      "posters": {
+        "url": "https://wowpress.co.kr",
+        "source": "원가 확인필요"
+      },
+      "stickers": {
+        "url": "https://wowpress.co.kr",
+        "source": "원가 확인필요"
+      },
+      "booklets": {
+        "url": "https://wowpress.co.kr",
+        "source": "원가 확인필요"
+      }
+    }
   }
 }

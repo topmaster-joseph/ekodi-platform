@@ -24,7 +24,9 @@ test('order intake writes the existing RLS ledger only: own row, fixed terms, no
   assert.match(hub,/terms_version:'print-request-2026-12'/);
   assert.match(hub,/design_snapshot:\{source:'print_design_library',design_id:row\.id/);
   assert.match(hub,/ekodi-print-artwork\/'\+auth\.id\+'\/'\+id\+'\/'\+crypto\.randomUUID\(\)/);
-  assert.doesNotMatch(hub,/payments|toss|vendor_ordered'\s*,\s*method|print_fulfillment_events',\{method/);
+  assert.doesNotMatch(hub,/payments|toss/);
+  const customer=hub.slice(0,hub.indexOf('function managerPanel('))+hub.slice(hub.indexOf('async function renderStatus('));
+  assert.doesNotMatch(customer,/print_fulfillment_events',\{method|print_quotes',\{method/,'only the RLS-gated manager panel records quotes/fulfillment');
   assert.match(hub,/daily_limit/);
 });
 test('designs list → preview → details → 인쇄 주문하기, and batch order from the full list',()=>{
