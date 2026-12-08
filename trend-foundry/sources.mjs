@@ -1,5 +1,5 @@
 // EKODI TREND source catalog and watchlist (2026-12-05). No credentials, no private data.
-// mode: live_adapter = 실제 조회 중, linked_service = 에코디 다른 서비스가 수집 중(링크 연계), credential_required = 인증키·승인 필요(미연동),
+// mode: upstream_limited = 연동했지만 최근 수집에서 원출처가 응답하지 않음, live_adapter = 실제 조회 중, linked_service = 에코디 다른 서비스가 수집 중(링크 연계), credential_required = 인증키·승인 필요(미연동),
 // catalog_only = 출처 안내만(미연동), no_official_api = 공식 공개 API 없음(미연동).
 // 미연동 기관을 연동 완료로 표시하지 않는다. 확인 기준일 2026-12-05.
 const src=(id,name,scope,url,mode,role,note='')=>Object.freeze({id,name,scope,url,mode,role,note});

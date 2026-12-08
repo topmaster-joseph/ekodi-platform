@@ -58,7 +58,7 @@ export async function providerFetch(providerId,url,normalize,{fetchImpl=globalTh
     return {data:null,error:'upstream_unavailable',detail:s.lastError};
   }
 }
-export function trendHealth(now=Date.now(),env={}){const TREND_SOURCES=sourcesWithStatus(env);
+export function trendHealth(now=Date.now(),env={},snapshot=null){const TREND_SOURCES=sourcesWithStatus(env,snapshot);
   return {service:'ekodi-trend',engine:ETI_VERSION,checkedAt:new Date(now).toISOString(),
     sources:{live:TREND_SOURCES.filter(s=>s.mode==='live_adapter').map(s=>s.id),credentialRequired:TREND_SOURCES.filter(s=>s.mode==='credential_required').map(s=>s.id),catalogOnly:TREND_SOURCES.filter(s=>s.mode==='catalog_only').map(s=>s.id),noOfficialApi:TREND_SOURCES.filter(s=>s.mode==='no_official_api').map(s=>s.id)},
     providers:Object.fromEntries(Object.entries(PROVIDERS).map(([id,p])=>{const s=state[id];return [id,{costPerCall:p.costPerCall,paidOverageAllowed:false,breakerOpen:now<s.openUntil,locked:now<s.lockedUntil,lockReason:now<s.lockedUntil?s.lockReason:null,lockedUntil:now<s.lockedUntil?new Date(s.lockedUntil).toISOString():null,usedToday:s.day===new Date(now).toISOString().slice(0,10)?s.dayUsed:0,dailyMax:p.dailyMax,consecutiveFailures:s.failures,lastSuccessAt:s.lastSuccessAt,lastFailureAt:s.lastFailureAt,lastError:s.lastError,scope:'per_worker_isolate'}]})),
@@ -66,10 +66,22 @@ export function trendHealth(now=Date.now(),env={}){const TREND_SOURCES=sourcesWi
 }
 // Keyed sources become live only when their credential is actually configured on the Worker.
 const KEYED={'naver-datalab':e=>!!naverCredentials(e),'naver-shopping-insight':e=>!!naverCredentials(e)};
-export function sourcesWithStatus(env={}){return TREND_SOURCES.map(s=>KEYED[s.id]?{...s,mode:KEYED[s.id](env)?'live_adapter':'credential_required'}:s)}
-export function trendCatalog(env={}){
+// Snapshot-fed sources show what the last daily run actually got (2026-12-09: GDELT was
+// labelled 실시간 연동 while every topic returned 429 — a connection badge must reflect data).
+const SNAPSHOT_FIELDS={'gdelt-doc':'news','openalex':'research','arxiv':'preprints'};
+export function sourcesWithStatus(env={},snapshot=null){
+  return TREND_SOURCES.map(s=>{
+    if(KEYED[s.id])return {...s,mode:KEYED[s.id](env)?'live_adapter':'credential_required'};
+    const f=SNAPSHOT_FIELDS[s.id];
+    if(f&&snapshot?.topics){const rows=Object.values(snapshot.topics),ok=rows.filter(r=>r[f]&&(!Array.isArray(r[f])||r[f].length)).length;
+      if(rows.length&&ok===0)return {...s,mode:'upstream_limited',note:s.note+` · 최근 수집(${snapshot.generatedAt.slice(0,10)})에서 원출처가 응답하지 않음(접속 제한) — 매일 자동 재시도`};
+      if(rows.length)return {...s,note:s.note+` · 최근 수집 ${ok}/${rows.length}개 주제 성공`};}
+    return s;
+  });
+}
+export function trendCatalog(env={},snapshot=null){
   const w=resolveWeights(env.TREND_ETI_WEIGHTS);
-  return {domains:TREND_DOMAINS,watchlist:TREND_WATCHLIST,sources:sourcesWithStatus(env),dimensions:DIMENSIONS,lifecycle:LIFECYCLE,
+  return {domains:TREND_DOMAINS,watchlist:TREND_WATCHLIST,sources:sourcesWithStatus(env,snapshot),dimensions:DIMENSIONS,lifecycle:LIFECYCLE,
     eti:{engine:ETI_VERSION,weights:w.weights,weightsSource:w.source,defaultWeights:DEFAULT_WEIGHTS,range:[0,100]},asOf:TREND_CATALOG_AS_OF};
 }
 
@@ -152,8 +164,8 @@ export async function routeTrend(request,env={},ctx,{fetchImpl=globalThis.fetch,
   const head=request.method==='HEAD';
   if(path===PREFIX+'/app.css')return new Response(head?null:TREND_CSS,{headers:headers('text/css; charset=utf-8')});
   if(path===PREFIX+'/app.js')return new Response(head?null:TREND_JS,{headers:headers('text/javascript; charset=utf-8')});
-  if(path===PREFIX+'/api/catalog')return json({ok:true,...trendCatalog(env)},200,{'cache-control':'public, max-age=600'});
-  if(path===PREFIX+'/api/health')return json({ok:true,...trendHealth(Date.now(),env)});
+  if(path===PREFIX+'/api/catalog')return json({ok:true,...trendCatalog(env,await readResearchSnapshot(env,(now||Date.now)()))},200,{'cache-control':'public, max-age=600'});
+  if(path===PREFIX+'/api/health')return json({ok:true,...trendHealth(Date.now(),env,await readResearchSnapshot(env,(now||Date.now)()))});
   if(path===PREFIX+'/api/brief'){
     // Daily brief computed by the runner with default weights; hidden when admin weights differ.
     const t=(now||Date.now)();const snap=await readResearchSnapshot(env,t);
@@ -288,7 +300,7 @@ function render(){const P=$('trPanel');document.querySelectorAll('.tr-tab').forE
  if(tab==='report'){report(P);return}
  if(tab==='mine'){const f=store.get('ekodiTrendMine',[]);P.innerHTML='<p class="tr-muted">'+L('이 브라우저에 저장한 관심 트렌드입니다. 로그인 계정 저장·알림은 다음 단계에서 제공합니다.','Saved in this browser. Account sync and alerts come next.')+'</p>'+(f.length?'<ol class="tr-rank">'+f.map((x,i)=>'<li><span class="tr-n">'+(i+1)+'</span><div><button type="button" class="tr-name" data-mine="'+i+'">'+esc(x.label)+'</button></div><div><button type="button" class="tr-btn alt" data-del="'+i+'">'+L('삭제','Remove')+'</button></div></li>').join('')+'</ol>':'<p>'+L('아직 저장한 트렌드가 없습니다. 주제 상세에서 ‘관심 저장’을 누르세요.','Nothing saved yet.')+'</p>');
   P.querySelectorAll('[data-mine]').forEach(b=>b.onclick=()=>{const x=f[+b.dataset.mine];x.topic?openTopic(x.topic):openQuery(x.q)});P.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{f.splice(+b.dataset.del,1);store.set('ekodiTrendMine',f);render()});return}
- if(tab==='method'){const badge=m=>m==='linked_service'?'<span class="tr-badge b-live">'+L('에코디 서비스 연계','linked EKODI service')+'</span>':m==='live_adapter'?'<span class="tr-badge b-live">'+L('실시간 연동','live')+'</span>':m==='credential_required'?'<span class="tr-badge b-key">'+L('인증키 필요 · 미연동','key required')+'</span>':m==='no_official_api'?'<span class="tr-badge b-no">'+L('공식 API 없음 · 미연동','no official API')+'</span>':'<span class="tr-badge b-cat">'+L('출처 안내 · 미연동','catalog only')+'</span>';
+ if(tab==='method'){const badge=m=>m==='upstream_limited'?'<span class="tr-badge b-no">'+L('원출처 제한 · 재시도 중','source limited · retrying')+'</span>':m==='linked_service'?'<span class="tr-badge b-live">'+L('에코디 서비스 연계','linked EKODI service')+'</span>':m==='live_adapter'?'<span class="tr-badge b-live">'+L('실시간 연동','live')+'</span>':m==='credential_required'?'<span class="tr-badge b-key">'+L('인증키 필요 · 미연동','key required')+'</span>':m==='no_official_api'?'<span class="tr-badge b-no">'+L('공식 API 없음 · 미연동','no official API')+'</span>':'<span class="tr-badge b-cat">'+L('출처 안내 · 미연동','catalog only')+'</span>';
   P.innerHTML='<h3>EKODI Trend Index (ETI) '+esc(C.eti.engine)+'</h3><p class="tr-muted">'+L('0~100 지수. 차원별 점수를 가중 평균하며, 산출에 필요한 가중치 합이 0.55 미만이거나 관심도·변화속도 자료가 없으면 지수를 만들지 않습니다. 데이터 신뢰도와 예측 불확실성은 별도 지표입니다. 가중치 출처: ','0–100 weighted index; withheld when data is insufficient. Reliability and uncertainty are separate. Weights: ')+esc(C.eti.weightsSource)+'</p><div class="tr-table"><table><thead><tr><th>'+L('차원','Dimension')+'</th><th>'+L('가중치','Weight')+'</th><th>'+L('근거 데이터','Basis')+'</th></tr></thead><tbody>'+
   C.dimensions.map(d=>'<tr><td>'+esc(L(d.ko,d.en))+'</td><td>'+C.eti.weights[d.id]+'</td><td>'+esc(({interest:L('최근 28일 일평균 위키백과 조회수(로그 척도)','28-day mean Wikipedia views (log)'),velocity:L('최근 28일 대비 직전 28일 변화율(위키백과, 연동 시 네이버 검색 평균)','28d vs prior 28d (Wikipedia; Naver search averaged when connected)'),acceleration:L('변화율의 변화','change of change'),persistence:L('최근 12주 중 52주 중앙값 이상인 주 비율','share of recent weeks above 52w median'),spread:L('상승 중인 독립 출처 비율(위키 ko·en·네이버·뉴스·연구·개발)','share of rising independent sources'),industrial:L('연구 논문(OpenAlex)·프리프린트(arXiv)·신규 저장소(GitHub) 전년 대비 증가율 평균','YoY growth of works, preprints and repositories'),social:L('GDELT 뉴스 언급 비중 변화','GDELT news share change')})[d.id])+'</td></tr>').join('')+'</tbody></table></div>'+
   '<p class="tr-muted">'+L('생애주기: ','Lifecycle: ')+C.lifecycle.map(l=>esc(L(l.ko,l.en))).join(' → ')+'</p><h3>'+L('데이터 출처와 연동 상태','Sources and connection status')+'</h3><ul class="tr-list">'+C.sources.map(s=>'<li><b>'+esc(s.name)+'</b> '+badge(s.mode)+'<br><span class="tr-meta">'+esc(s.note)+'</span><br><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.url)+'</a></li>').join('')+'</ul><p class="tr-muted">'+L('글로벌 트렌드 지도는 국가별 출처 연동 후 제공합니다(현재 미제공). 목록 기준일 ','Global map comes after country-level sources are connected. Catalog as of ')+esc(C.asOf)+'</p>';return}
