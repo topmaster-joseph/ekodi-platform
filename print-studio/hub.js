@@ -77,6 +77,17 @@ function estimate(row,qty,o={}){
 /* 단가표 금액은 외주 원가(부가세 포함 소비자가). 판매가(부가세 별도) = 원가 ÷ (1+부가세율) × (1+마진율) */
 function saleFromCost(cost){const q=(PRICES&&PRICES.pricing)||{};const vat=Number(q.vat_rate),m=Number(q.margin);
   return q.cost_vat_included?cost/(1+(vat>=0?vat:0.1))*(1+(m>=0?m:0.1)):cost;}
+/* 제작비·배송비 (소유자 지시 2026-12-08): 직접 제작 0원 · 제작 의뢰 30,000원(부가세 별도).
+   택배 배송비 3,000원(부가세 포함) — 부가세 포함 상품금액 30,000원 이하일 때만, 초과 시 무료. 직접 수령·협의는 0원. */
+const FEES=()=>Object.assign({design_request_krw:30000,shipping_krw:3000,free_shipping_over_krw:30000},(PRICES&&PRICES.fees)||{});
+function shippingFor(goodsVatIncl,recv){const f=FEES();return recv==='courier'&&goodsVatIncl>0&&goodsVatIncl<=f.free_shipping_over_krw?f.shipping_krw:0;}
+function quoteText(print,design,recv){
+  if(!print)return '자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다'+(design?' (제작 의뢰 '+won(design)+' 별도)':'');
+  const sub=print+design,inc=withVat(sub),ship=shippingFor(inc,recv);
+  return '인쇄 '+won(print)+(design?' + 제작 '+won(design):' · 직접 제작 0원')+' = '+won(sub)+' (부가세 별도) · 부가세 포함 '+won(inc)
+    +(recv==='courier'?' · 배송비 '+(ship?won(ship)+' (3만 원 이하 주문)':'무료'):' · 택배 시 3만 원 이하 배송비 3,000원')
+    +' · 결제 예정 '+won(inc+ship)+' · 단가 기준 '+PRICES.version;
+}
 const withVat=v=>Math.round(v*(1+Number((PRICES&&PRICES.pricing&&PRICES.pricing.vat_rate)??0.1))/10)*10;
 const estimateText=v=>v?'자동 견적 '+won(v)+' (부가세 별도) · 부가세 포함 '+won(withVat(v))+' · 단가 기준 '+PRICES.version:'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v===undefined||v===null||v===false)continue;if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,'');else e.setAttribute(k,String(v));}for(const c of kids.flat())if(c!==null&&c!==undefined&&c!==false)e.append(c);return e;}
@@ -154,9 +165,12 @@ function orderFields(row,compact=false){
   const qs=QTY[row.product_key]||[1,10,100];
   const qty=el('input',{type:'number',min:1,max:100000,step:1,value:qs[0],class:'hub-qty','aria-label':'수량'});
   const est=el('p',{class:'hub-estimate','aria-live':'polite'});
-  const refresh=()=>{const v=estimate(row,Number(qty.value),{sides:fields.sides.value,color:fields.color.value});est.textContent=estimateText(v);est.dataset.priced=String(!!v);
+  const refresh=()=>{const print=estimate(row,Number(qty.value),{sides:fields.sides.value,color:fields.color.value});
+    const design=fields.design.value==='request'?FEES().design_request_krw:0,v=print?print+design:null;
+    fields.print=print;fields.designFee=design;
+    est.textContent=quoteText(print,design,fields.recv?fields.recv.value:'');est.dataset.priced=String(!!v);
     // 금액이 바뀔 때만 '견적 확인' 체크를 해제한다 (주문 버튼의 재계산으로는 해제하지 않음)
-    if(est.dataset.amount!==String(v)){est.dataset.amount=String(v);est.dispatchEvent(new Event('estimate'));}return v;};
+    const key=String(v)+'|'+(v?shippingFor(withVat(v),fields.recv?fields.recv.value:''):0);if(est.dataset.amount!==key){est.dataset.amount=key;est.dispatchEvent(new Event('estimate'));}return v;};
   qty.addEventListener('input',refresh);
   const unit=UNIT[row.product_key]||'개';
   const step=d=>{const n=Math.min(100000,Math.max(1,(Number(qty.value)||0)+d*(qs[0]>=100?qs[0]:1)));qty.value=n;refresh();};
@@ -166,16 +180,18 @@ function orderFields(row,compact=false){
   const paper=el('label',{},'용지·재질',el('input',{maxlength:60,placeholder:row.product_key==='banners'?'현수막 천':'업체 추천'}));
   const sides=sel('면',row.product_key==='banners'?['단면','양면']:['양면','단면']);
   const color=sel('색상',['컬러','흑백']);
+  const design=el('label',{},'디자인',el('select',{},[['self','직접 제작 (0원)'],['request','제작 의뢰 (+30,000원)']].map(([v,t])=>el('option',{value:v,text:t}))));
   const finish=sel('후가공',row.product_key==='banners'?['열재단·아일렛','각목·끈','없음']:['없음','코팅','재단만']);
-  const fields={qty,est,refresh,paper:paper.querySelector('input'),sides:sides.querySelector('select'),color:color.querySelector('select'),finish:finish.querySelector('select')};
-  fields.sides.addEventListener('change',refresh);fields.color.addEventListener('change',refresh);
+  const fields={qty,est,refresh,paper:paper.querySelector('input'),sides:sides.querySelector('select'),color:color.querySelector('select'),finish:finish.querySelector('select'),design:design.querySelector('select')};
+  fields.sides.addEventListener('change',refresh);fields.design.addEventListener('change',refresh);fields.color.addEventListener('change',refresh);
   const qtyLabel=el('label',{},'수량',el('span',{class:'hub-qtyrow'},stepper,chips));
-  const grid=el('div',{class:'hub-grid'},qtyLabel,paper,sides,color,finish);
+  const grid=el('div',{class:'hub-grid'},qtyLabel,paper,sides,color,finish,design);
   if(!compact){
     fields.due=dueInput();fields.recv=el('select',{},[['discuss','협의'],['pickup','직접 수령'],['courier','택배']].map(([v,t])=>el('option',{value:v,text:t})));
+    fields.recv.addEventListener('change',refresh);
     fields.note=el('textarea',{rows:2,maxlength:400,placeholder:'추가 요청 (선택)'});
     /* 내 시안 상세: 입력을 탭 3개로 나눠 한 화면에 보이게 한다 */
-    const panes=[['수량·사양',[qtyLabel,paper,sides,color,finish]],['납기·수령',[el('label',{},'희망 납기',fields.due,dueHint()),el('label',{},'수령',fields.recv)]],['요청사항',[el('label',{class:'wide'},'요청사항',fields.note)]]];
+    const panes=[['수량·사양',[qtyLabel,paper,sides,color,finish,design]],['납기·수령',[el('label',{},'희망 납기',fields.due,dueHint()),el('label',{},'수령',fields.recv)]],['요청사항',[el('label',{class:'wide'},'요청사항',fields.note)]]];
     const tabs=el('div',{class:'hub-subtabs',role:'tablist'}),wrap=el('div',{class:'hub-tabbed'},tabs);
     panes.forEach(([t,kids],i)=>{
       const pane=el('div',{class:'hub-grid hub-pane',role:'tabpanel',hidden:i!==0},kids);
@@ -192,14 +208,15 @@ function readFields(f,common){
   const q=Number(f.qty.value);if(!Number.isInteger(q)||q<1||q>100000)throw Error('qty');
   const c=common||{due:f.due?.value||'',recv:f.recv?.value||'discuss',note:f.note?.value||''};
   if(c.due&&(!/^\d{4}-\d{2}-\d{2}$/.test(c.due)||c.due<minDue()))throw Error('due');
-  return {estimate:f.refresh?f.refresh():null,quantity:q,paper:clean(f.paper.value,60),sides:f.sides.value,color:f.color.value,finish:clean(f.finish.value,60)||'없음',due:/^\d{4}-\d{2}-\d{2}$/.test(c.due)?c.due:'',recv:['discuss','pickup','courier'].includes(c.recv)?c.recv:'discuss',note:clean(c.note,400)};
+  const est=f.refresh?f.refresh():null;
+  return {estimate:est,print:f.print||null,designFee:f.designFee||0,designRequest:f.design&&f.design.value==='request',quantity:q,paper:clean(f.paper.value,60),sides:f.sides.value,color:f.color.value,finish:clean(f.finish.value,60)||'없음',due:/^\d{4}-\d{2}-\d{2}$/.test(c.due)?c.due:'',recv:['discuss','pickup','courier'].includes(c.recv)?c.recv:'discuss',note:clean(c.note,400)};
 }
 async function placeOrder(row,d){
   const id=crypto.randomUUID();
-  const notes=['용지 '+(d.paper||'업체 추천'),d.sides,d.color,'후가공 '+d.finish,d.due?'희망 납기 '+d.due:'',d.note].filter(Boolean).join(' · ').slice(0,1000);
-  const payload={id,request_key:crypto.randomUUID(),owner_id:auth.id,product_key:row.product_key,service_mode:'ready_to_print',
+  const notes=[d.designRequest?'디자인 제작 의뢰(30,000원)':'',d.shipping?'택배 배송비 '+won(d.shipping):'','용지 '+(d.paper||'업체 추천'),d.sides,d.color,'후가공 '+d.finish,d.due?'희망 납기 '+d.due:'',d.note].filter(Boolean).join(' · ').slice(0,1000);
+  const payload={id,request_key:crypto.randomUUID(),owner_id:auth.id,product_key:row.product_key,service_mode:d.designRequest?'design_and_print':'ready_to_print',
     format_label:clean(row.format_label,120)||FORMAT[row.product_key],quantity:d.quantity,finish:d.finish.slice(0,60),headline:clean(titleOf(row),80),notes,
-    design_snapshot:{source:'print_design_library',design_id:row.id,file_name:clean(row.file_name,180),sha256:row.sha256,byte_size:row.byte_size,paper:d.paper,sides:d.sides,color:d.color,due:d.due,estimate_krw:d.estimate||null,price_version:d.estimate?PRICES.version:null},
+    design_snapshot:{source:'print_design_library',design_id:row.id,file_name:clean(row.file_name,180),sha256:row.sha256,byte_size:row.byte_size,paper:d.paper,sides:d.sides,color:d.color,due:d.due,estimate_krw:d.estimate||null,print_krw:d.print||null,design_fee_krw:d.designFee||0,shipping_krw:d.shipping||0,price_version:d.estimate?PRICES.version:null},
     fulfillment_mode:d.recv,terms_version:'print-request-2026-12'};
   const r=await req(auth,'/rest/v1/print_requests',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify(payload)});
   if(!r.ok){const t=await r.text().catch(()=>'');throw Error(/daily_limit/.test(t)?'daily_limit':'order');}
@@ -245,7 +262,7 @@ async function showDesign(row,box){
   const go=el('button',{type:'button',class:'button primary hub-go',text:'인쇄 주문하기'});
   const gate=()=>{const priced=fields.est.dataset.priced==='true';confirm.hidden=!priced;if(!priced)ok.checked=false;go.disabled=priced&&!ok.checked;go.textContent=priced?'견적 확인 후 주문하기':'인쇄 주문하기';};
   fields.est.addEventListener('estimate',()=>{ok.checked=false;gate();});ok.addEventListener('change',gate);gate();
-  go.addEventListener('click',async()=>{go.disabled=true;try{const d=readFields(fields);if(d.estimate&&!ok.checked)throw Error('quote');const attached=await placeOrder(row,d);say('주문 접수 · '+row.title+' '+d.quantity.toLocaleString('ko-KR')+'개'+(d.estimate?' · 견적 '+won(d.estimate):'')+(attached?'':' (파일 첨부 재확인 필요)'));go.replaceWith(el('a',{class:'button primary hub-go',href:'/print/status/',text:'접수됨 · 진행 현황 보기'}));}catch(e){say(orderError(e),true);gate();}});
+  go.addEventListener('click',async()=>{go.disabled=true;try{const d=readFields(fields);if(d.estimate&&!ok.checked)throw Error('quote');d.shipping=d.estimate?shippingFor(withVat(d.estimate),d.recv):0;const attached=await placeOrder(row,d);say('주문 접수 · '+row.title+' '+d.quantity.toLocaleString('ko-KR')+'개'+(d.estimate?' · 견적 '+won(d.estimate):'')+(attached?'':' (파일 첨부 재확인 필요)'));go.replaceWith(el('a',{class:'button primary hub-go',href:'/print/status/',text:'접수됨 · 진행 현황 보기'}));}catch(e){say(orderError(e),true);gate();}});
   const versions=row._versions>1?' · 이전 판 '+(row._versions-1)+'건 보관':'';
   const remove=el('button',{type:'button',class:'button hub-delete',text:'이 시안 삭제'});
   remove.addEventListener('click',async()=>{
@@ -307,13 +324,15 @@ const reorderId=(()=>{try{const v=new URLSearchParams(location.search).get('reor
 const reorderQty=(()=>{try{const n=Math.floor(Number(new URLSearchParams(location.search).get('qty')));return n>0&&n<=1000000?n:0;}catch{return 0;}})();
 function renderOrders(){
   const picked=new Map();
+  const recvSel=el('select',{},[['discuss','협의'],['pickup','직접 수령'],['courier','택배']].map(([v,t])=>el('option',{value:v,text:t})));
   const submit=el('button',{type:'button',class:'button primary hub-go',disabled:true,text:'주문할 시안을 선택하세요'});
   const total=el('p',{class:'hub-estimate hub-total','aria-live':'polite'});
   const confirm=el('label',{class:'hub-confirm',hidden:true},el('input',{type:'checkbox'}),' 자동 견적 금액을 확인했습니다');
   const ok=confirm.querySelector('input');
   const gate=()=>{
     const items=[...picked.values()],priced=items.map(x=>x.fields.refresh()).filter(Boolean),sum=priced.reduce((a,b)=>a+b,0);
-    total.textContent=!items.length?'':priced.length?'자동 견적 합계 '+won(sum)+' (부가세 별도) · 부가세 포함 '+won(withVat(sum))+(priced.length<items.length?' · '+(items.length-priced.length)+'건은 접수 후 담당자 견적':''):'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
+    const inc=withVat(sum),ship=shippingFor(inc,recvSel.value);
+    total.textContent=!items.length?'':priced.length?'자동 견적 합계 '+won(sum)+' (인쇄+제작, 부가세 별도) · 부가세 포함 '+won(inc)+(recvSel.value==='courier'?' · 배송비 '+(ship?won(ship):'무료'):' · 택배 시 3만 원 이하 배송비 3,000원')+' · 결제 예정 '+won(inc+ship)+(priced.length<items.length?' · '+(items.length-priced.length)+'건은 접수 후 담당자 견적':''):'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
     confirm.hidden=!priced.length;if(!priced.length)ok.checked=false;
     submit.disabled=!items.length||(priced.length>0&&!ok.checked);
     submit.textContent=!items.length?'주문할 시안을 선택하세요':(priced.length?'견적 확인 후 ':'')+'선택 '+items.length+'건 주문 신청';
@@ -332,14 +351,15 @@ function renderOrders(){
     }
   }
   if(!designs.length){body.replaceChildren(el('p',{class:'hub-empty'},'시안이 없습니다. ',el('a',{href:'/print/designs/',text:'내 시안'}),'에서 등록하세요.'));return;}
-  ok.addEventListener('change',gate);
-  const due=dueInput(),recv=el('select',{},[['discuss','협의'],['pickup','직접 수령'],['courier','택배']].map(([v,t])=>el('option',{value:v,text:t}))),note=el('textarea',{rows:2,maxlength:400,placeholder:'공통 요청 (선택)'});
+  ok.addEventListener('change',gate);recvSel.addEventListener('change',()=>{ok.checked=false;gate();});
+  const due=dueInput(),recv=recvSel,note=el('textarea',{rows:2,maxlength:400,placeholder:'공통 요청 (선택)'});
   const common=el('div',{class:'hub-grid hub-common'},el('label',{},'희망 납기',due,dueHint()),el('label',{},'수령',recv),el('label',{class:'wide'},'요청사항',note));
   submit.addEventListener('click',async()=>{
     if(due.value&&due.value<minDue()){say(orderError(Error('due')),true);return;}
     submit.disabled=true;let done=0,fail='',noFile=0;
+    const sumPriced=[...picked.values()].map(x=>x.fields.refresh()).filter(Boolean).reduce((a,b)=>a+b,0);let shipLeft=shippingFor(withVat(sumPriced),recv.value);
     for(const {row,fields} of [...picked.values()]){
-      try{const d=readFields(fields,{due:due.value,recv:recv.value,note:note.value});if(d.estimate&&!ok.checked)throw Error('quote');if(!(await placeOrder(row,d)))noFile++;done++;}
+      try{const d=readFields(fields,{due:due.value,recv:recv.value,note:note.value});if(d.estimate&&!ok.checked)throw Error('quote');d.shipping=d.estimate?shipLeft:0;if(!(await placeOrder(row,d)))noFile++;if(d.shipping)shipLeft=0;done++;}
       catch(e){fail=orderError(e);if(['daily_limit','due','quote'].includes(e.message))break;}
     }
     say(done?'주문 '+done+'건 접수'+(noFile?' · 파일 첨부 재확인 '+noFile+'건':'')+(fail?' · '+fail:''):fail,!!fail);
