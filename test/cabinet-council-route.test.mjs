@@ -168,7 +168,7 @@ test('next/previous labels and site suffixes are stripped from titles', ()=>{
 });
 
 const FEED=`<?xml version="1.0"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015">
-<entry><yt:videoId>AAAAAAAAAAA</yt:videoId><title>[LIVE] 이재명 대통령 주재 제52회 국무회의 생중계</title><published>2026-12-08T01:00:00+00:00</published></entry>
+<entry><yt:videoId>AAAAAAAAAAA</yt:videoId><title>[LIVE] 이재명 대통령 주재 제52회 국무회의 생중계</title><published>${new Date(Date.now()-3600*1000).toISOString()}</published></entry>
 <entry><yt:videoId>BBBBBBBBBBB</yt:videoId><title>정부 정책 브리핑</title><published>2026-12-07T01:00:00+00:00</published></entry>
 <entry><yt:videoId>CCCCCCCCCCC</yt:videoId><title>제51회 국무회의 &amp; 모두발언 다시보기</title><published>2026-12-01T02:00:00+00:00</published></entry>
 </feed>`;
