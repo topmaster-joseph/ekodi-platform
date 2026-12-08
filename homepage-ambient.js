@@ -189,11 +189,17 @@
         nav.append(link);
       }
       if (login) {
-        login.textContent = copy(locale, 'login');
-        login.setAttribute('aria-label', copy(locale, 'login'));
+        // AUTH-HEADER-CONSISTENCY-002 (2026-12-08, owner phone screenshot): this locale pass ran after the
+        // signed-in state was applied and overwrote 'My EKODI' with '로그인' next to the shared 로그아웃.
+        // Only a signed-out button gets the localized login label; the auth state script re-applies its own.
+        if (login.dataset.ekodiHomeLogin !== 'signed-in') {
+          login.textContent = copy(locale, 'login');
+          login.setAttribute('aria-label', copy(locale, 'login'));
+        }
         nav.append(login);
       }
       utilities.forEach(node => nav.append(node));
+      try { window.EKODIHomepageAuthState?.refresh?.(); } catch {}
     }
 
     const actions = document.querySelector('.hero-actions');
