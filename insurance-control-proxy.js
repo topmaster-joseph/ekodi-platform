@@ -20,6 +20,9 @@ async function centralSession(request,env,ctx,apiWorker){
 }
 function mapPath(pathname){
   if(pathname===`${PREFIX}/consultations`)return'/api/internal/consultations';
+  if(pathname==='/api/insurance/admin/support/content')return'/api/internal/support/content';
+  const supportStatus=pathname.match(/^\/api\/insurance\/admin\/support\/content\/(sc_[a-z0-9-]{3,60})\/status$/);if(supportStatus)return`/api/internal/support/content/${supportStatus[1]}/status`;
+  const supportItem=pathname.match(/^\/api\/insurance\/admin\/support\/content\/(sc_[a-z0-9-]{3,60})$/);if(supportItem)return`/api/internal/support/content/${supportItem[1]}`;
   const detail=pathname.match(/^\/api\/insurance\/admin\/consultations\/(con_[a-f0-9-]+)$/i);if(detail)return`/api/internal/consultations/${detail[1]}`;
   const status=pathname.match(/^\/api\/insurance\/admin\/consultations\/(con_[a-f0-9-]+)\/status$/i);if(status)return`/api/internal/consultations/${status[1]}/status`;
   if(pathname===`${PREFIX}/network/advisor-profile`)return'/api/internal/network/advisor-profile';
@@ -93,6 +96,7 @@ export const INSURANCE_PUBLIC_PREFIX='/api/insurance/public';
 const PUBLIC_ROUTES=[
   {method:'GET',re:/^\/api\/advisor\/profile$/},
   {method:'GET',re:/^\/api\/network\/catalog$/},
+  {method:'GET',re:/^\/api\/support\/content$/},
   {method:'POST',re:/^\/api\/consultations$/},
   {method:'POST',re:/^\/api\/consultations\/con_[a-f0-9-]+\/revoke$/i}
 ];
