@@ -137,3 +137,11 @@ test('instructor session cookie reaches the 전문교육 desk API on the apex',a
   // the desk API lives under that scope
   assert.ok('/edu/pro/api/requests'.startsWith('/edu/'));
 });
+
+test('every education-*.js module bundled by the Education Worker counts as an Education release path',async()=>{
+  const {EDUCATION_RELEASE_PATHS,educationReleaseChanged}=await import('../scripts/education-release-continuity.mjs');
+  const w=readFileSync(new URL('../education-worker.js',import.meta.url),'utf8');
+  const mods=[...w.matchAll(/from '\.\/(education-[a-z0-9-]+\.js)'/g)].map(m=>m[1]);
+  assert.ok(mods.length>=5);
+  for(const m of mods){assert.ok(EDUCATION_RELEASE_PATHS.has(m),m);assert.ok(educationReleaseChanged([m]),m);}
+});
