@@ -26,6 +26,23 @@ ekodi.kr Worker (ekodi-auth-api) --HMAC 서명 GET--> 중계기(고정 IP) --GET
 | 집·교회 PC + 통신사 | 0원~(고정 IP 부가서비스 별도) | 추가 서버 없음 | 유동 IP·정전·PC 꺼짐 시 중단 |
 | Cloudflare 전용 출구 IP | 엔터프라이즈 계약 | 구조 단순 | 엔터프라이즈 전용, 비용 과다 |
 
+## 집·교회 Windows PC 방식 (선택, 2026-12-08, 비용 0원)
+
+공유기 포트 개방·터널·도메인 없이 동작하는 **올려 보내기(push) 방식**입니다.
+
+```
+집·교회 PC(토스 허용 IP) --GET--> 토스  →  PC --서명된 POST--> ekodi.kr/api/control/invest/toss-snapshot
+```
+
+- PC가 평일 08~20시(한국시간) 30분마다 계좌·보유종목을 **조회만** 하고, HMAC 서명(본문 해시 포함)·시각·1회용 nonce로 에코디에 보냅니다.
+- 에코디는 서명 검증 → 공식 보유종목 정규화기 검사 → D1 `investment_toss_snapshots` 저장(계좌번호 원문 없음, 최근 800건).
+- 설치: 관리자 PowerShell에서 `irm https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/main/tools/toss-readonly-relay/windows/install-toss-relay.ps1 | iex`
+  - 토스 client_id/secret은 화면에 안 보이게 입력, `C:\ProgramData\EKODI\toss-relay\relay.env`(관리자·SYSTEM만 읽기)에 저장.
+  - 창 없는 예약 작업 `EKODI Toss Readonly Relay`(SYSTEM, 부팅 시 시작, 실패 시 자동 재시작).
+  - 공유 비밀은 클립보드로 복사 → Cloudflare `ekodi-auth-api`에 `TOSS_RELAY_SHARED_SECRET`, `INVEST_TOSS_READONLY_ENABLED=true` 등록.
+- 한계: 가정용 인터넷은 공인 IP가 바뀔 수 있습니다. 바뀌면 상태가 `TOSS_IP_NOT_ALLOWED`로 표시되며, 토스 PC웹에서 새 IP를 다시 등록하면 됩니다. PC가 꺼져 있으면 그동안은 갱신되지 않습니다.
+- 상태: `https://ekodi.kr/api/control/invest/toss-relay/health` 의 `lastSnapshot`(시각·상태·계좌 수·종목 수만, 금액·종목명 없음).
+
 ## 설치 (Ubuntu 서버에서 1회)
 
 ```bash

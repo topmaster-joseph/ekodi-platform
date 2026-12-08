@@ -3,6 +3,7 @@
 // fixed egress IP, and Toss requires an allow-listed IP). It sends HMAC-signed GETs to the relay,
 // which can only read accounts, holdings and prices. There is no order function here or in the relay.
 import { normalizeTossReadOnlyHoldings } from './invest-toss-holdings-normalizer.js';
+import { readTossSnapshotSummary } from './invest-toss-snapshot.js';
 
 export const TOSS_RELAY_SCHEMA = 'ekodi.invest.toss-readonly-relay.v1';
 const ACCOUNT_RE = /^[0-9A-Za-z_-]{1,40}$/;
@@ -72,7 +73,8 @@ export async function fetchTossPrices(env, symbols = [], opts) {
 // Public, data-free status for the Control API: no account, price, key or token values.
 export async function tossRelayHealth(env, { fetchImpl = fetch } = {}) {
   const cfg = tossRelayConfig(env);
-  const out = { ok: true, schema: TOSS_RELAY_SCHEMA, enabled: cfg.enabled, relayConfigured: cfg.configured, relayReachable: null, tossConfigured: null, orders: 'impossible' };
+  const pushSecretReady = String(env.TOSS_RELAY_SHARED_SECRET || '').length >= 32;
+  const out = { ok: true, schema: TOSS_RELAY_SCHEMA, enabled: cfg.enabled, mode: cfg.base ? 'pull' : 'push', pushReady: cfg.enabled && pushSecretReady, lastSnapshot: env.DB ? await readTossSnapshotSummary(env) : null, relayConfigured: cfg.configured, relayReachable: null, tossConfigured: null, orders: 'impossible' };
   if (!cfg.configured) return out;
   try {
     const res = await fetchImpl(cfg.base + '/health', { method: 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000) });
