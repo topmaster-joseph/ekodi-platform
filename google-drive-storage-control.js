@@ -492,28 +492,30 @@ async function cheonggyeArchive(snapshot) {
 async function cheonggyeSnapshot(env, injectedAccess = null) {
   const access = injectedAccess || (await cheonggyeAccess(env)).access;
   const original = await cheonggyeOriginalTab(access);
-  const ranges = [cheonggyeA1(original.title, `A${CHEONGGYE_ORIGINAL_FIRST_ROW}:F${CHEONGGYE_ORIGINAL_LAST_ROW}`), cheonggyeA1(CHEONGGYE_SHEET_NAME, 'A2:F')];
+  const ranges = [cheonggyeA1(original.title, `A${CHEONGGYE_ORIGINAL_FIRST_ROW}:F${CHEONGGYE_ORIGINAL_LAST_ROW}`), cheonggyeA1(CHEONGGYE_SHEET_NAME, 'A2:G')];
   const data = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchGet?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE&${ranges.map(r => 'ranges='+encodeURIComponent(r)).join('&')}`);
   const [orig=[], web=[]] = (data.valueRanges||[]).map(v => Array.isArray(v.values) ? v.values : []);
-  const mirror = web.map(row => ({ no:Number(row[0]||0), joinedAt:String(row[1]||''), category:String(row[2]||''), store:String(row[3]||''), name:String(row[4]||''), note:String(row[5]||'') }))
+  const mirror = web.map(row => ({ no:Number(row[0]||0), joinedAt:String(row[1]||''), category:String(row[2]||''), store:String(row[3]||''), name:String(row[4]||''), note:String(row[5]||''), year:cheonggyeYear(row[6]) }))
     .filter(row => row.no || row.store || row.name);
   const byKey = new Map(mirror.map(row => [cheonggyeKey(row.store,row.name), row]));
   const size = CHEONGGYE_ORIGINAL_LAST_ROW - CHEONGGYE_ORIGINAL_FIRST_ROW + 1;
   const slots = Array.from({ length:size }, (_,i) => { const row = orig[i] || [];
     return { sheetRow:CHEONGGYE_ORIGINAL_FIRST_ROW+i, no:Number(String(row[0]||'').replace(/[^\d]/g,''))||i+1, joinedAt:cheonggyeDate(row[1]), store:String(row[2]||'').trim(), name:String(row[3]||'').trim(), amount:cheonggyeAmount(row[4]), note:String(row[5]||'').trim() }; });
-  const members = slots.filter(slot => slot.store || slot.name).map(slot => ({ ...slot, category:byKey.get(cheonggyeKey(slot.store,slot.name))?.category || '' }));
+  const members = slots.filter(slot => slot.store || slot.name).map(slot => ({ ...slot, category:byKey.get(cheonggyeKey(slot.store,slot.name))?.category || '', year:byKey.get(cheonggyeKey(slot.store,slot.name))?.year || '' }));
   return { access, original, slots, members, mirror };
 }
-function cheonggyeMirrorRows(members) { return members.map(m => [m.no, m.joinedAt, m.category||'', m.store, m.name, m.note||'']); }
+// 가입연도(2026-12-09 회장 요청): 납부일자로 자동 계산하되(12월 납부=다음 연도), 관리자가 직접 고친 값은 '웹관리' 탭 G열에 둔다.
+export function cheonggyeYear(value) { const m = /^\s*(\d{4})\s*년?\s*$/.exec(String(value ?? '')); return m && Number(m[1]) >= 2000 && Number(m[1]) <= 2100 ? m[1] : ''; }
+function cheonggyeMirrorRows(members) { return members.map(m => [m.no, m.joinedAt, m.category||'', m.store, m.name, m.note||'', m.year||'']); }
 function cheonggyeMirrorStale(snapshot) {
   const want = JSON.stringify(cheonggyeMirrorRows(snapshot.members).map(r => r.map(String)));
-  const have = JSON.stringify(snapshot.mirror.map(m => [m.no, m.joinedAt, m.category, m.store, m.name, m.note].map(String)));
+  const have = JSON.stringify(snapshot.mirror.map(m => [m.no, m.joinedAt, m.category, m.store, m.name, m.note, m.year||''].map(String)));
   return want !== have;
 }
 async function cheonggyeWrite(snapshot, originalData = [], members = snapshot.members) {
   const rows = cheonggyeMirrorRows(members);
   const pad = Math.max(0, snapshot.mirror.length - rows.length);
-  const data = [...originalData, { range:cheonggyeA1(CHEONGGYE_SHEET_NAME, `A2:F${1+rows.length+pad}`), majorDimension:'ROWS', values:[...rows, ...Array.from({length:pad}, () => ['','','','','',''])] }]
+  const data = [...originalData, { range:cheonggyeA1(CHEONGGYE_SHEET_NAME, `A2:G${1+rows.length+pad}`), majorDimension:'ROWS', values:[...rows, ...Array.from({length:pad}, () => ['','','','','','',''])] }]
     .filter(item => item.values.length);
   if (!data.length) return;
   // RAW: 가입일 '25.12.26' 같은 문자열을 날짜로 바꾸지 않고, 금액은 숫자로 넣어 원본 소계(sum) 수식이 그대로 계산된다.
@@ -525,7 +527,7 @@ function parseCheonggye(values) {
     .filter(row => row.no || row.joinedAt || row.category || row.store || row.name || row.note);
 }
 function normalizeMember(body = {}) {
-  return { joinedAt:cheonggyeDate(body.joinedAt), category:String(body.category||'').trim(), store:String(body.store||'').trim(), name:String(body.name||'').trim(), amount:cheonggyeAmount(body.amount), note:String(body.note||'').trim() };
+  return { joinedAt:cheonggyeDate(body.joinedAt), category:String(body.category||'').trim(), store:String(body.store||'').trim(), name:String(body.name||'').trim(), amount:cheonggyeAmount(body.amount), note:String(body.note||'').trim(), year:cheonggyeYear(body.year) };
 }
 async function cheonggyeAudit(env, session, action, memberNo, detail = '') {
   const createdAt = new Date().toISOString();
