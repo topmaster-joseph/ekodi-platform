@@ -79,12 +79,32 @@ export function visibleFailureMarkers(text){
 // enforces the same rule for the verifier account, so a wrong click cannot reach a real year.
 export const CGMA_ACCOUNTING_CANARY_POLICY='cgma-accounting-canary-2000';
 const CGMA_ACCOUNTING_API='/storage/api/control/storage/google/cheonggye-accounting';
-export function isAllowedCanaryMutation(policy,method,rawUrl){
-  if(policy!==CGMA_ACCOUNTING_CANARY_POLICY) return false;
+export function isAllowedCanaryMutation(policy,method,rawUrl,body){
   let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(policy===GONGBANG_REQUEST_CANARY_POLICY) return isAllowedGongbangCanary(method,u,body);
+  if(policy!==CGMA_ACCOUNTING_CANARY_POLICY) return false;
   if(u.origin!==ORIGIN||u.searchParams.get('year')!=='2000') return false;
   if(method==='POST') return u.pathname===CGMA_ACCOUNTING_API+'/entries';
   if(method==='DELETE') return new RegExp('^'+CGMA_ACCOUNTING_API.replace(/[/]/g,'\\/')+'\\/entries\\/[0-9a-f-]{36}$').test(u.pathname);
+  return false;
+}
+// GONGBANG-REQUEST-CANARY-001 (owner instruction 2026-12-08 '에코디 브라우저로 직접해'): the logged-in
+// system verifier may submit ONE Gongbang production request whose idea carries the '[EKODI 점검]' marker,
+// and cancel its own still-'received' request — nothing else. RLS already limits the verifier to its own
+// rows; the job deletes every verifier Gongbang row afterwards and proves zero remain.
+export const GONGBANG_REQUEST_CANARY_POLICY='gongbang-request-canary';
+export const GONGBANG_CANARY_MARKER='[EKODI 점검]';
+const MUTATION_POLICIES=new Set([CGMA_ACCOUNTING_CANARY_POLICY,GONGBANG_REQUEST_CANARY_POLICY]);
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function isAllowedGongbangCanary(method,u,body){
+  if(u.origin!==AUTH_SUPABASE_ORIGIN||u.pathname!=='/rest/v1/gongbang_requests') return false;
+  let data; try{data=JSON.parse(String(body||''));}catch{return false;}
+  if(!data||typeof data!=='object'||Array.isArray(data)) return false;
+  if(method==='POST') return typeof data.idea==='string'&&data.idea.startsWith(GONGBANG_CANARY_MARKER)&&data.status===undefined&&data.staff_note===undefined&&Number(data.quantity)===1;
+  if(method==='PATCH'){
+    const id=String(u.searchParams.get('id')||'').replace(/^eq\./,'');
+    return u.searchParams.get('status')==='eq.received'&&UUID_RE.test(id)&&JSON.stringify(data)==='{"status":"cancelled"}';
+  }
   return false;
 }
 function authHandoffHash(){
@@ -345,7 +365,7 @@ export function normalizeTask(raw={}){
     deviceProfile,
     allowMutation:raw.allowMutation===true,
     authenticated:raw.authenticated===true,
-    mutationPolicy:raw.authenticated===true&&raw.mutationPolicy===CGMA_ACCOUNTING_CANARY_POLICY?CGMA_ACCOUNTING_CANARY_POLICY:'',
+    mutationPolicy:raw.authenticated===true&&MUTATION_POLICIES.has(raw.mutationPolicy)?raw.mutationPolicy:'',
     actions:normalized,
     timeoutMs:Math.min(Math.max(Number(raw.timeoutMs)||60000,5000),120000),
   };
@@ -438,7 +458,7 @@ export async function runTask(rawTask, options={}){
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
       // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
-      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url()) || (method==='POST' && ((task.authenticated && isAllowedAuthenticatedPost(req.url())) || isAllowedPublicReadPost(req.url()))))){
+      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url(),req.postData()) || (method==='POST' && ((task.authenticated && isAllowedAuthenticatedPost(req.url())) || isAllowedPublicReadPost(req.url()))))){
         blockedMutations.push({method,url:clean(req.url(),500)});
         return route.abort('blockedbyclient');
       }

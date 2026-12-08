@@ -26,7 +26,11 @@ on:
         # for a site admin (role answered by the server = 총무 관리). Read-only: saving stays blocked in this lane.
         # /cgma/admin/accounting?year=2000 (CGMA-ACCOUNTING-WRITE-CANARY-001, owner approval 2026-12-08): save one
         # 1원 entry in the sandbox year 2000 ledger (no Google Sheet tab) and delete it again. Dispatch-only.
-        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000']
+        # /gongbang/order/ (GONGBANG-REQUEST-CANARY-001, owner instruction 2026-12-08 '에코디 브라우저로 직접해',
+        # '필요하면 입력 제출도 가능하게'): submit one '[EKODI 점검]' production request, see a staff reply
+        # (seeded by the job through the database, admin UI itself is not exercised), cancel the request,
+        # then every verifier Gongbang row is deleted and zero remaining is proven. Dispatch-only.
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/']
       device_profile:
         required: true
         type: choice
@@ -119,6 +123,17 @@ jobs:
             -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'job-scoped role grant failed'; exit 1; }
           test "$(echo "$out" | jq 'length')" = 1 || { echo 'job-scoped role grant matched no cgma tenant'; exit 1; }
           echo 'Job-scoped cgma site-admin role granted to the system verifier (revoked at job end).'
+      - name: Seed Gongbang staff reply (gongbang canary only)
+        if: inputs.surface_path == '/gongbang/order/'
+        run: |
+          set -euo pipefail
+          # Start clean, then seed one already-answered request owned by the verifier so the member view
+          # proves that a staff reply reaches the member. Only verifier-owned rows are touched.
+          sql="delete from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); insert into public.gongbang_requests(request_key,owner_id,module_key,item,quantity,finish_level,idea,status,staff_note,terms_version) select gen_random_uuid(),u.id,'goods','점검',1,'basic','[EKODI 점검] 시드','answered','[EKODI 점검] 담당자 답변 확인','gongbang-request-2026-12' from auth.users u where lower(u.email)='$VERIFIER_EMAIL' returning 1;"
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'gongbang seed failed'; exit 1; }
+          test "$(echo "$out" | jq 'length')" = 1 || { echo 'gongbang seed matched no verifier'; exit 1; }
+          echo 'Gongbang verifier seed ready (one answered request).'
       - name: Build authenticated task
         env:
           SURFACE: ${{ inputs.surface_path || '/mnubiz/members' }}
@@ -146,6 +161,11 @@ jobs:
               # '삭제'를 두 번 눌러 확정 → 장부가 다시 비었는지 확인. 서버도 점검 계정을 2000년 입력·삭제로만 제한한다.
               mutation_policy=cgma-accounting-canary-2000
               actions='[{"type":"waitFor","selector":"#cgmaAccPanel","timeoutMs":25000},{"type":"assertText","text":"총무 관리"},{"type":"waitFor","selector":"input[name=\"description\"][form=\"cgmaAccNewForm\"]","timeoutMs":15000},{"type":"fill","selector":"input[name=\"date\"][form=\"cgmaAccNewForm\"]","value":"2000-12-31"},{"type":"fill","selector":"input[name=\"description\"][form=\"cgmaAccNewForm\"]","value":"[점검] 자동 저장 확인 — 즉시 삭제"},{"type":"fill","selector":"input[name=\"amount\"][form=\"cgmaAccNewForm\"]","value":"1"},{"type":"click","selector":"button[type=\"submit\"][form=\"cgmaAccNewForm\"]"},{"type":"waitFor","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]","timeoutMs":20000},{"type":"click","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]"},{"type":"click","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]"},{"type":"waitFor","selector":".cgma-acc-table td.empty","timeoutMs":20000},{"type":"snapshot"}]';;
+            /gongbang/order/)
+              # 제작 의뢰 실증: 동의 → 의뢰 접수(접수번호) → 내 공방에서 담당자 답변 확인 → 방금 의뢰 취소 → 취소 상태 확인.
+              mutation_policy=gongbang-request-canary
+              actions='[{"type":"waitFor","selector":"#gb-form","timeoutMs":25000},{"type":"fill","selector":"#gb-qty","value":"1"},{"type":"fill","selector":"#gb-form textarea[name=idea]","value":"[EKODI 점검] 자동 점검 의뢰"},{"type":"click","selector":"#gb-consent"},{"type":"click","selector":"#gb-request"},{"type":"waitFor","selector":"#gb-msg strong","timeoutMs":15000},{"type":"assertText","text":"의뢰가 정상 접수되었습니다"},{"type":"assertText","text":"GB-"},{"type":"goto","path":"/gongbang/my/"},{"type":"waitFor","selector":"li.gb-item[data-request-status=received]","timeoutMs":20000},{"type":"assertText","text":"[EKODI 점검] 담당자 답변 확인"},{"type":"snapshot"},{"type":"click","selector":"li.gb-item[data-request-status=received] button[data-cancel]"},{"type":"waitFor","selector":"li.gb-item[data-request-status=cancelled]","timeoutMs":15000},{"type":"assertText","text":"취소됨"},{"type":"snapshot"}]'
+              ;;
             /cgma/admin/accounting)
               # 상인회 수입·지출: the server must answer role=manager for a site admin (화면 표시 '총무 관리'),
               # and the ledger table must render. No save is attempted; every write is blocked by the worker.
@@ -176,6 +196,16 @@ jobs:
             echo "- result: $(jq -r '.ok' "$result"), page errors: $(jq '.pageErrors|length' "$result"), HTTP errors: $(jq '.httpErrorResponses|length' "$result")"
             echo '- evidence: page text and screenshots are not recorded (member data protection)'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove Gongbang verifier rows
+        if: always() && inputs.surface_path == '/gongbang/order/'
+        run: |
+          set -euo pipefail
+          test -n "${EKODI_VERIFIER_MGMT:-}" || exit 0
+          sql="delete from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); select count(*)::int as remaining from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL');"
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo '::error::gongbang cleanup failed'; exit 1; }
+          test "$(echo "$out" | jq -r '.[0].remaining')" = 0 || { echo '::error::gongbang verifier rows remain'; exit 1; }
+          echo 'Gongbang verifier rows removed; 0 remain.'
       - name: Revoke job-scoped site-admin role
         if: always()
         run: |

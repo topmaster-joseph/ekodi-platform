@@ -191,7 +191,7 @@
     const host = $('#gb-my');
     if(!m || !m.session()){ host.innerHTML = loginBlock(m); return; }
     const [reqs, partner] = await Promise.all([m.myRequests().catch(() => []), m.myPartner().catch(() => null)]);
-    const rows = (reqs || []).map((r) => `<li class="gb-item"><div><b>${esc(modName(r.module_key))} · ${esc(r.item)} × ${esc(fmt(r.quantity))}</b><span class="gb-badge">${esc(stLabel(r.status))}</span></div>
+    const rows = (reqs || []).map((r) => `<li class="gb-item" data-request-status="${esc(r.status)}"><div><b>${esc(modName(r.module_key))} · ${esc(r.item)} × ${esc(fmt(r.quantity))}</b><span class="gb-badge">${esc(stLabel(r.status))}</span></div>
       <small>${esc(String(r.created_at).slice(0, 10))} · GB-${esc(String(r.id).slice(0, 8).toUpperCase())}${range(r.reference_min_krw, r.reference_max_krw) ? ' · ' + esc(range(r.reference_min_krw, r.reference_max_krw)) : ''}</small>
       ${r.staff_note ? `<p class="gb-reply"><b>${esc(t('reply'))}</b> ${esc(r.staff_note)}</p>` : ''}
       ${r.status === 'received' ? `<button class="gb-btn gb-small" type="button" data-cancel="${esc(r.id)}">${esc(t('cancel'))}</button>` : ''}</li>`).join('');
