@@ -1,7 +1,18 @@
 name: EKODI Insurance · Production Green
 
 on:
+  # 운영 반영 게이트(AI-ORCHESTRATE-001)는 workflow_dispatch 에서 오케스트레이터 발급 브랜치를 요구한다.
+  # 입력이 없으면 main 으로 판단되어 항상 거부되므로, 발급 브랜치·작업 ID를 받아 게이트에 넘긴다.
   workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Orchestrator-issued ai/<agent>/orch_<task-id> branch
+        required: true
+        type: string
+      release_task_id:
+        description: Verified EKODI orchestrator task ID
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -52,7 +63,15 @@ jobs:
       DATA_KEY: ${{ secrets.INSURANCE_PROD_DATA_KEY }}
       INTERNAL_TOKEN: ${{ secrets.INSURANCE_PROD_INTERNAL_TOKEN }}
       RATE_SALT: ${{ secrets.INSURANCE_PROD_RATE_SALT }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
     steps:
+      - name: Validate orchestrator release inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EKODI_RELEASE_BRANCH_REF" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]] || { echo '::error::release_branch_ref must be ai/<agent>/orch_<task-id>'; exit 1; }
+          [[ "$EKODI_RELEASE_BRANCH_REF" == *"/$EKODI_RELEASE_TASK_ID" ]] || { echo '::error::release_task_id must match the branch'; exit 1; }
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
