@@ -9,6 +9,11 @@ preview_urls = false
 pattern = "ekodi.kr/qtin*"
 zone_name = "ekodi.kr"
 
+# EKODI-PRINT-PAY-001: 에코디인쇄 카드결제 (같은 실결제 상점 키·D1 사용)
+[[routes]]
+pattern = "ekodi.kr/print/pay*"
+zone_name = "ekodi.kr"
+
 # 00:00 KST(15:00 UTC) and 12:00 KST(03:00 UTC): prepare next issue on the 14th–25th,
 # sync QTM prices/covers, expire unpaid applications, anonymize old personal data.
 [triggers]
