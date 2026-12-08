@@ -1,7 +1,8 @@
 (() => {
   const STAGING_API = 'https://ekodi-insurance-api-staging.ekodi-development.workers.dev';
   const GREEN_API = 'https://ekodi-insurance-api-green.topmaster-joseph.workers.dev';
-  const PRODUCTION_API = 'https://insurance-api.ekodi.kr';
+  // Same-origin production entry (Control API → service binding → Green insurance API).
+  const PRODUCTION_API = `${location.origin}/api/insurance/public`;
   const GREEN_HOST = 'ekodi-insurance-green.topmaster-joseph.workers.dev';
   const IS_CANONICAL_PRODUCTION_UI = location.hostname === 'ekodi.kr' && location.pathname.startsWith('/insurance');
   const IS_PRODUCTION_UI = IS_CANONICAL_PRODUCTION_UI || location.hostname === GREEN_HOST;

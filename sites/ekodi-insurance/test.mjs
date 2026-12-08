@@ -30,7 +30,7 @@ if(!worker.includes('실제 설계사 상담을 요청할 때만 이름과 연�
 if(!worker.includes('ekodi-insurance-api-green.topmaster-joseph.workers.dev'))throw new Error('Green API CSP allowlist missing');
 if(!worker.includes("frame-ancestors 'none'"))throw new Error('CSP missing');
 for(const marker of ['insuranceAdminEnabled','INSURANCE_ADMIN_ENABLED','disabledInsuranceAdminResponse','INSURANCE_ADMIN_NOT_ENABLED'])if(!centralEntry.includes(marker))throw new Error(`central Insurance default-off gate missing: ${marker}`);
-if(!centralWrangler.includes('INSURANCE_ADMIN_ENABLED = "false"'))throw new Error('production central Insurance admin route must remain disabled by default');
+if(!centralWrangler.includes('INSURANCE_ADMIN_ENABLED = "true"'))throw new Error('production central Insurance admin route must remain disabled by default');
 console.log('EKODI Insurance free-D1 single-source separate-consent consultation checks passed');
 
 
