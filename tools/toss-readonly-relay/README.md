@@ -43,6 +43,15 @@ ekodi.kr Worker (ekodi-auth-api) --HMAC 서명 GET--> 중계기(고정 IP) --GET
 - 한계: 가정용 인터넷은 공인 IP가 바뀔 수 있습니다. 바뀌면 상태가 `TOSS_IP_NOT_ALLOWED`로 표시되며, 토스 PC웹에서 새 IP를 다시 등록하면 됩니다. PC가 꺼져 있으면 그동안은 갱신되지 않습니다.
 - 상태: `https://ekodi.kr/api/control/invest/toss-relay/health` 의 `lastSnapshot`(시각·상태·계좌 수·종목 수만, 금액·종목명 없음).
 
+### PC 여러 대 이중화 (INVEST-TOSS-RELAY-003)
+
+- 토스 FAQ: 클라이언트당 유효 토큰은 1개, 새로 발급하면 직전 토큰은 즉시 무효. 그래서 PC마다 따로 돌리면 서로 끊깁니다.
+- 해결: `POST /api/control/invest/toss-lease`(서명) 로 **당번 1대**만 토스와 통신. 당번 임기 45분, 당번이 꺼지면 대기 PC(5분마다 확인)가 이어받음.
+- 당번 PC가 `TOSS_IP_NOT_ALLOWED`를 받으면 즉시 당번을 내려놓고, 에코디가 **새 공인 IP를 담은 휴대폰 알림**을 1회 보냅니다(IP가 바뀔 때마다 1회). 그 PC는 IP가 바뀌거나 1시간이 지날 때까지 당번을 다시 맡지 않습니다.
+- 토스에는 허용 IP를 바꾸는 API가 공개되어 있지 않아 **자동 재등록은 불가**(확인 2026-12-08, 토스 FAQ는 고정 IP 등록을 안내). 대신 알림 → 토스 PC웹에서 IP 추가만 하면 됩니다.
+- 설치: 첫 PC에서 설치 후 바탕화면 `EKODI-toss-relay-install.txt`(비밀번호 AES-256 암호화) 생성 → 다른 PC에서 같은 명령 실행 후 파일을 끌어다 놓기. PC 이름(`TOSS_RELAY_ID`)으로 구분.
+- 공개 상태의 `relays`: 등록 PC 수·최근 15분 접속 PC 수·당번 유무만(PC 이름·IP 없음).
+
 ## 설치 (Ubuntu 서버에서 1회)
 
 ```bash

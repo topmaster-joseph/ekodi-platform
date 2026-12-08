@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ROUTES, planUpstream, signRelayRequest, signPushBody, collectSnapshot, pushSnapshot, pushDue, __resetTokenForTest } from '../tools/toss-readonly-relay/relay.mjs';
 import { DatabaseSync } from 'node:sqlite';
-import { handleTossSnapshotPush, signPushBodyWeb, reduceSnapshot } from '../invest-toss-snapshot.js';
+import { handleTossSnapshotPush, signPushBodyWeb, reduceSnapshot, handleTossLease, readTossRelaySummary, validPublicIp } from '../invest-toss-snapshot.js';
+import { relayStep, requestLease } from '../tools/toss-readonly-relay/relay.mjs';
 import { signRelayPath, fetchTossHoldings, fetchTossAccounts, tossRelayHealth, handleTossRelayHealth, tossRelayConfig } from '../invest-toss-readonly-client.js';
 
 const SECRET='s'.repeat(40);
@@ -14,8 +15,9 @@ test('relay exposes only three read routes and no order path',()=>{
  assert.deepEqual(Object.keys(ROUTES).sort(),['/v1/accounts','/v1/holdings','/v1/prices']);
  for(const r of Object.values(ROUTES))assert.doesNotMatch(r.toss,/order|withdraw|transfer/i);
  const src=fs.readFileSync(new URL('../tools/toss-readonly-relay/relay.mjs',import.meta.url),'utf8');
- // Only two POSTs exist: the OAuth token request to Toss and the signed snapshot push to ekodi.kr.
- assert.equal((src.match(/method: 'POST'/g)||[]).length,2);
+ // Only three POSTs exist: the OAuth token request to Toss, and two signed calls to ekodi.kr
+ // (snapshot push, multi-PC lease).
+ assert.equal((src.match(/method: 'POST'/g)||[]).length,3);
  assert.match(src,/oauth2\/token`, \{ method: 'POST'/);
  assert.match(src,/fetchImpl\(url, \{ method: 'POST'/);
  // Every Toss data call goes through forward(), which is GET-only.
@@ -105,7 +107,7 @@ test('push window is weekdays 08-20 KST at the configured interval',()=>{
 
 function db(){
  const sqlite=new DatabaseSync(':memory:');
- sqlite.exec(fs.readFileSync(new URL('../migrations/202612081800_invest_toss_push_snapshot.sql',import.meta.url),'utf8'));
+ for(const f of ['202612081800_invest_toss_push_snapshot.sql','202612082100_invest_toss_relay_lease.sql'])sqlite.exec(fs.readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
  const st=(sql,p=[])=>({bind(...v){return st(sql,v)},async first(){return sqlite.prepare(sql).get(...p)||null},async run(){const r=sqlite.prepare(sql).run(...p);return {meta:{changes:Number(r.changes)}}}});
  return {sqlite,prepare:sql=>st(sql)};
 }
@@ -144,4 +146,67 @@ test('receiver is off unless enabled and rejects bad snapshots',async()=>{
  assert.equal(reduceSnapshot({schema:'ekodi.invest.toss-push-snapshot.v1',collectedAt:'2026-12-08T00:00:00Z',accounts:[{accountSeq:'../x'}]}).code,'SNAPSHOT_ACCOUNT_INVALID');
  const r=reduceSnapshot({schema:'ekodi.invest.toss-push-snapshot.v1',collectedAt:'2026-12-08T00:00:00Z',status:'failed',code:'TOSS_IP_NOT_ALLOWED',accounts:[]});
  assert.equal(r.snapshot.code,'TOSS_IP_NOT_ALLOWED');assert.equal(r.snapshot.liveOrdersEnabled,false);
+});
+
+test('lease: one PC at a time, release on blocked IP alerts once, standby takes over',async()=>{
+ const DB=db();const env={DB,INVEST_TOSS_READONLY_ENABLED:'true',TOSS_RELAY_SHARED_SECRET:SECRET};
+ const alerts=[];const notify=async(e,n)=>{alerts.push(n);return {ok:true}};
+ let now=Date.UTC(2026,11,9,1,0);
+ const call=async(id,body)=>{process.env.TOSS_RELAY_ID=id;
+  return requestLease(body,{secret:SECRET,now,url:'https://ekodi.kr/api/control/invest/toss-lease',fetchImpl:async(url,init)=>handleTossLease(new Request(url,init),env,{now,notify})});};
+ assert.equal((await call('HOME-PC',{publicIp:'1.2.3.4'})).granted,true);
+ assert.equal((await call('CHURCH-PC',{publicIp:'5.6.7.8'})).granted,false);
+ // HOME is refused by Toss: releases and the owner is alerted once for this IP.
+ assert.equal((await call('HOME-PC',{publicIp:'1.2.3.9',lastCode:'TOSS_IP_NOT_ALLOWED',release:true})).granted,false);
+ await call('HOME-PC',{publicIp:'1.2.3.9',lastCode:'TOSS_IP_NOT_ALLOWED',release:true});
+ assert.equal(alerts.length,1);assert.match(alerts[0].lines[0],/1\.2\.3\.9/);assert.equal(alerts[0].source,'invest');
+ assert.equal((await call('CHURCH-PC',{publicIp:'5.6.7.8'})).granted,true);
+ // CHURCH holds; OFFICE must wait until the 45-minute lease lapses.
+ assert.equal((await call('OFFICE-PC',{})).granted,false);
+ now+=46*60e3;
+ assert.equal((await call('OFFICE-PC',{})).granted,true);
+ const sum=await readTossRelaySummary(env,now);
+ assert.equal(sum.relaysRegistered,3);assert.equal(sum.activeRelay,true);
+ assert.doesNotMatch(JSON.stringify(sum),/PC|\d+\.\d+\.\d+\.\d+/);
+ delete process.env.TOSS_RELAY_ID;
+});
+
+test('lease rejects bad relay ids and only stores valid IPs',async()=>{
+ assert.equal(validPublicIp('1.2.3.4'),true);assert.equal(validPublicIp('999.1.1.1'),false);assert.equal(validPublicIp('<script>'),false);
+ const DB=db();const env={DB,INVEST_TOSS_READONLY_ENABLED:'true',TOSS_RELAY_SHARED_SECRET:SECRET};
+ const now=Date.now();const text=JSON.stringify({relayId:'../x'});const nonce='ab'.repeat(16);
+ const req=new Request('https://ekodi.kr/api/control/invest/toss-lease',{method:'POST',headers:{'x-ekodi-timestamp':String(now),'x-ekodi-nonce':nonce,'x-ekodi-signature':signPushBody(SECRET,String(now),nonce,text,'/api/control/invest/toss-lease')},body:text});
+ assert.equal((await handleTossLease(req,env,{now})).status,400);
+ // A push signature cannot be replayed against the lease path.
+ const t2=JSON.stringify({relayId:'A'});const n2='cd'.repeat(16);
+ const cross=new Request('https://ekodi.kr/api/control/invest/toss-lease',{method:'POST',headers:{'x-ekodi-timestamp':String(now),'x-ekodi-nonce':n2,'x-ekodi-signature':signPushBody(SECRET,String(now),n2,t2)},body:t2});
+ assert.equal((await handleTossLease(cross,env,{now})).status,401);
+});
+
+test('relayStep: standby PC stays quiet, leader pushes, blocked IP hands over',async()=>{
+ process.env.TOSS_CLIENT_ID='id';process.env.TOSS_CLIENT_SECRET='sec';process.env.TOSS_RELAY_ID='HOME-PC';
+ __resetTokenForTest();
+ const now=Date.UTC(2026,11,9,1,0);
+ let granted=true,blocked=false;const leaseBodies=[];let pushes=0;
+ const fetchImpl=async(url,init={})=>{
+  const u=String(url);
+  if(u.includes('ipify'))return new Response('1.2.3.4');
+  if(u.endsWith('/toss-lease')){const b=JSON.parse(init.body);leaseBodies.push(b);return new Response(JSON.stringify({ok:true,granted:granted&&!b.release,leaseUntil:new Date(now+45*60e3).toISOString()}));}
+  if(u.endsWith('/toss-snapshot')){pushes++;return new Response('{"ok":true}');}
+  if(u.endsWith('/oauth2/token'))return new Response(JSON.stringify({access_token:'T',expires_in:3600}));
+  if(u.endsWith('/api/v1/accounts'))return blocked?new Response('{}',{status:403}):new Response(JSON.stringify({result:[{accountSeq:'AB12'}]}));
+  return new Response(JSON.stringify(HOLD));
+ };
+ granted=false;
+ const st={leaseUntil:0,lastPushAt:0,lastLeaseTry:0};
+ assert.equal(await relayStep(st,{now,fetchImpl}),'standby');assert.equal(pushes,0);
+ assert.equal(await relayStep(st,{now:now+60e3,fetchImpl}),'standby');assert.equal(leaseBodies.length,1,'retry only every 5 min');
+ granted=true;
+ assert.equal(await relayStep(st,{now:now+6*60e3,fetchImpl}),'pushed');assert.equal(pushes,1);
+ assert.equal(await relayStep(st,{now:now+7*60e3,fetchImpl}),'leader_idle');
+ blocked=true;
+ assert.equal(await relayStep(st,{now:now+40*60e3,fetchImpl}),'released_ip_not_allowed');
+ assert.equal(leaseBodies.at(-1).release,true);assert.equal(leaseBodies.at(-1).lastCode,'TOSS_IP_NOT_ALLOWED');
+ assert.equal(await relayStep(st,{now:now+50*60e3,fetchImpl}),'blocked_ip_backoff');
+ delete process.env.TOSS_RELAY_ID;
 });

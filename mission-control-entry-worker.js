@@ -16,7 +16,7 @@ import { handleMessengerOperatorPage } from './messenger-operator-page.js';
 import { drainMessengerOutbox } from './messenger-outbox.js';
 import { runInvestAutopilotSchedule, handleOfficialDataHealth } from './invest-autopilot-runtime.js';
 import { handleTossRelayHealth } from './invest-toss-readonly-client.js';
-import { handleTossSnapshotPush } from './invest-toss-snapshot.js';
+import { handleTossSnapshotPush, handleTossLease } from './invest-toss-snapshot.js';
 import { handleDeviceControl } from './device-control.js';
 import { handleDeviceWakeControl, runWakeOrchestration } from './device-wake-control.js';
 import { disableIneligibleWakeProfiles, enforceDesktopWakeRequest } from './device-wake-policy.js';
@@ -352,6 +352,10 @@ export default {
     if (path === JOURNAL_INBOX_PATH) {
       try { const response = await handleJournalInboxControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Journal inbox control error', error); return errorResponse('저널 새 소식 처리 중 오류가 발생했습니다.', 'JOURNAL_INBOX_CONTROL_ERROR'); }
+    }
+    if (path === '/api/control/invest/toss-lease') {
+      try { const response = await handleTossLease(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest toss lease error', error); return errorResponse('토스 중계 당번을 확인할 수 없습니다.', 'INVEST_TOSS_LEASE_ERROR'); }
     }
     if (path === '/api/control/invest/toss-snapshot') {
       try { const response = await handleTossSnapshotPush(request, env); if (response) return applyApiSecurityHeaders(response); }
