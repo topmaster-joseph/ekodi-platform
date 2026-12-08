@@ -611,7 +611,8 @@ async function syncOfficialDailyClose(env,ctx,account,now,options={}){
 }
 
 async function officialDataStatus(env,ctx){
- const out={source:OFFICIAL_DATA_SOURCE,basis:OFFICIAL_DATA_BASIS,configured:Boolean(officialDataKey(env)),realtime:false,usableForOrders:false,lastRun:null};
+ const probe=await readOfficialDataProbe(env);
+ const out={source:OFFICIAL_DATA_SOURCE,basis:OFFICIAL_DATA_BASIS,configured:Boolean(officialDataKey(env))||probe?.status==='ok',probe,realtime:false,usableForOrders:false,lastRun:null};
  try{out.lastRun=await env.DB.prepare(`SELECT sync_day,status,symbols,marked,error_code,updated_at FROM investment_official_sync_runs WHERE subject_type=? AND subject_key=? ORDER BY sync_day DESC LIMIT 1`).bind(ctx.subject.type,ctx.subject.key).first()||null}catch{out.schemaReady=false}
  return out;
 }
@@ -639,9 +640,48 @@ async function runScheduleForSubject(env,ctx,now){
  return out;
 }
 
+
+// INVEST-OFFICIAL-DATA-002: daily key/provider health probe (any hour, not tied to holdings).
+// Uses one well-known ETF code; stores only a status code. Retries hourly until it succeeds that day.
+const PROBE_SUBJECT={type:'system',key:'official-data-key-probe'};
+const PROBE_SYMBOL='069500';
+export async function runOfficialDataKeyProbe(env,{now=Date.now(),fetchImpl}={}){
+ if(!env?.DB)return {skipped:'database_unavailable'};
+ const day=kstDate(now),iso=new Date(now).toISOString(),retryBefore=new Date(now-3600e3).toISOString();
+ let claimed;
+ try{
+  claimed=await env.DB.prepare(`INSERT OR IGNORE INTO investment_official_sync_runs(subject_type,subject_key,sync_day,status,symbols,created_at,updated_at) VALUES(?,?,?,?,1,?,?)`).bind(PROBE_SUBJECT.type,PROBE_SUBJECT.key,day,'started',iso,iso).run();
+  if(Number(claimed?.meta?.changes||0)!==1)
+   claimed=await env.DB.prepare(`UPDATE investment_official_sync_runs SET status='started',updated_at=? WHERE subject_type=? AND subject_key=? AND sync_day=? AND status NOT IN ('ok','started') AND updated_at<?`).bind(iso,PROBE_SUBJECT.type,PROBE_SUBJECT.key,day,retryBefore).run();
+ }catch{return {skipped:'schema_not_ready'}}
+ if(Number(claimed?.meta?.changes||0)!==1)return {skipped:'already_probed'};
+ const r=officialDataKey(env)?await fetchOfficialDailyClose(env,PROBE_SYMBOL,{now,fetchImpl}):{ok:false,error:'OFFICIAL_DATA_NOT_CONFIGURED'};
+ const status=r.ok?'ok':(r.error==='OFFICIAL_DATA_NOT_CONFIGURED'?'not_configured':'failed');
+ await env.DB.prepare(`UPDATE investment_official_sync_runs SET status=?,marked=?,error_code=?,updated_at=? WHERE subject_type=? AND subject_key=? AND sync_day=?`)
+  .bind(status,r.ok?1:0,r.ok?null:r.error,new Date(now).toISOString(),PROBE_SUBJECT.type,PROBE_SUBJECT.key,day).run();
+ return {status,errorCode:r.ok?null:r.error,tradeDay:r.ok?r.quote.tradeDay:null};
+}
+
+export async function readOfficialDataProbe(env){
+ try{
+  const row=await env.DB.prepare(`SELECT sync_day,status,error_code,updated_at FROM investment_official_sync_runs WHERE subject_type=? AND subject_key=? ORDER BY sync_day DESC LIMIT 1`).bind(PROBE_SUBJECT.type,PROBE_SUBJECT.key).first();
+  return row?{day:row.sync_day,status:row.status,errorCode:row.error_code||null,checkedAt:row.updated_at}:null;
+ }catch{return null}
+}
+
+// Public, anonymous, data-free health answer for the Control API (no prices, no keys, no subjects).
+export async function handleOfficialDataHealth(request,env){
+ const path=new URL(request.url).pathname.replace(/\/+$/,'');
+ if(path!=='/api/control/invest/official-data/health')return null;
+ const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store'};
+ if(request.method!=='GET')return new Response(JSON.stringify({ok:false,error:'METHOD_NOT_ALLOWED'}),{status:405,headers});
+ const probe=await readOfficialDataProbe(env);
+ return new Response(JSON.stringify({ok:true,schema:'ekodi.invest.official-data-health.v1',source:OFFICIAL_DATA_SOURCE,basis:OFFICIAL_DATA_BASIS,keyPresent:Boolean(officialDataKey(env)),probe}),{status:200,headers});
+}
 export { syncOfficialDailyClose as __syncOfficialDailyCloseForTest };
 export async function runInvestAutopilotSchedule(env,{now=Date.now(),limit=10}={}){
  if(!env?.DB)return {ran:false,reason:'DATABASE_UNAVAILABLE'};
+ const officialProbe=await runOfficialDataKeyProbe(env,{now}).catch(()=>({skipped:'probe_error'}));
  let rows;
  try{rows=await env.DB.prepare(`SELECT subject_type,subject_key FROM investment_autopilot_accounts WHERE subject_type='person' ORDER BY updated_at DESC LIMIT ?`).bind(limit).all()}
  catch{return {ran:false,reason:'SCHEMA_NOT_READY'}}
@@ -654,7 +694,7 @@ export async function runInvestAutopilotSchedule(env,{now=Date.now(),limit=10}={
    try{await recordEvent(env,ctx,'scheduler:error','warning',{error:clean(error?.message||error,200)})}catch{}
   }
  }
- return {ran:true,subjects:results.length,results};
+ return {ran:true,subjects:results.length,officialProbe,results};
 }
 
 async function listNotices(request,env,ctx){

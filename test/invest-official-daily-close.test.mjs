@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeOfficialRow, latestOfficialClose, markLedgerToOfficialClose, officialSyncDue, fetchOfficialDailyClose, normalizeSymbols, OFFICIAL_DATA_SOURCE } from '../invest-official-market-data.js';
-import { runInvestAutopilotSchedule } from '../invest-autopilot-runtime.js';
+import { runInvestAutopilotSchedule, runOfficialDataKeyProbe, handleOfficialDataHealth } from '../invest-autopilot-runtime.js';
 
 const kst=(y,m,d,hh=0,mm=0)=>Date.UTC(y,m-1,d,hh,mm)-9*3600e3;
 const row=(o={})=>({basDt:'20261207',srtnCd:'069500',itmsNm:'KODEX 200',mrktCtg:'KOSPI',clpr:'41,250',vs:'-150',mkp:'41300',hipr:'41500',lopr:'41000',trqu:'1234567',...o});
@@ -82,7 +82,8 @@ test('daily schedule marks paper holdings to the official close once, with no or
   assert.equal(first.results[0].officialData.status,'ok');assert.equal(first.results[0].officialData.marked,1);
   const again=await runInvestAutopilotSchedule(env,{now:kst(2026,12,8,14,20)});
   assert.equal(again.results[0].officialData.skipped,'already_synced_today');
-  assert.equal(calls,1);
+  assert.equal(before.officialProbe.status,'ok');
+  assert.equal(calls,2); // one daily key probe + one holdings sync
  }finally{globalThis.fetch=original}
  const saved=JSON.parse(DB.sqlite.prepare('SELECT paper_ledger_json FROM investment_autopilot_accounts').get().paper_ledger_json);
  assert.equal(saved.positions[0].price,41250);assert.equal(saved.positions[0].priceSource,OFFICIAL_DATA_SOURCE);
@@ -97,4 +98,29 @@ test('missing key is recorded as not configured without touching the ledger',asy
  const r=await runInvestAutopilotSchedule({DB},{now:kst(2026,12,8,14,10)});
  assert.equal(r.results[0].officialData.status,'not_configured');
  assert.equal(DB.sqlite.prepare('SELECT status FROM investment_official_sync_runs').get().status,'not_configured');
+});
+
+test('key probe runs at any hour, retries hourly after failure, and stops after success',async()=>{
+ const DB=d1();let calls=0,good=false;
+ const fetchImpl=async()=>{calls++;return good?new Response(body([row({basDt:'20261205'})]),{status:200}):new Response('<x>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</x>',{status:200})};
+ const env={DB,DATA_GO_KR_SERVICE_KEY:'k'};
+ const a=await runOfficialDataKeyProbe(env,{now:kst(2026,12,8,11,40),fetchImpl});
+ assert.equal(a.status,'failed');assert.equal(a.errorCode,'OFFICIAL_DATA_KEY_REJECTED');
+ assert.equal((await runOfficialDataKeyProbe(env,{now:kst(2026,12,8,12,0),fetchImpl})).skipped,'already_probed');
+ good=true;
+ const b=await runOfficialDataKeyProbe(env,{now:kst(2026,12,8,12,50),fetchImpl});
+ assert.equal(b.status,'ok');assert.equal(b.tradeDay,'2026-12-05');
+ assert.equal((await runOfficialDataKeyProbe(env,{now:kst(2026,12,8,14,50),fetchImpl})).skipped,'already_probed');
+ assert.equal(calls,2);
+ const res=await handleOfficialDataHealth(new Request('https://ekodi.kr/api/control/invest/official-data/health'),env);
+ const json=await res.json();
+ assert.equal(res.status,200);assert.equal(json.probe.status,'ok');assert.equal(json.keyPresent,true);
+ assert.doesNotMatch(JSON.stringify(json),/"k"|41250|069500/);
+ assert.equal(await handleOfficialDataHealth(new Request('https://ekodi.kr/api/control/other'),env),null);
+ assert.equal((await handleOfficialDataHealth(new Request('https://ekodi.kr/api/control/invest/official-data/health',{method:'POST'}),env)).status,405);
+});
+
+test('probe without a key records not_configured',async()=>{
+ const DB=d1();
+ assert.equal((await runOfficialDataKeyProbe({DB},{now:kst(2026,12,8,9)})).status,'not_configured');
 });
