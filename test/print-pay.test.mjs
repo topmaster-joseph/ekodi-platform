@@ -17,7 +17,7 @@ test('pricing 2026-12-09b: vendor cost × 1.2 with 3,000원 minimum margin (VAT 
   assert.equal(printSale(prices, card()), 5900);                                   // 2,900 + 3,000
   assert.equal(printSale(prices, { ...card(), quantity: 1000 }), 8800);             // 5,800 + 3,000
   assert.equal(printSale(prices, { product_key: 'flyers', format_label: 'A4 210×297 mm', quantity: 4000, design_snapshot: {} }), 24000); // 20,000 × 1.2
-  assert.equal(printSale(prices, { product_key: 'banners', format_label: '5000×900 mm', quantity: 1, design_snapshot: {} }), 20160);   // 16,800 × 1.2
+  assert.equal(printSale(prices, { product_key: 'banners', format_label: '5000×900 mm', quantity: 1, design_snapshot: {} }), 16090);   // 오프린트미 13,090 + 3,000
   assert.ok(printSale(prices, { product_key: 'posters', format_label: 'A3 297×420 mm', quantity: 100, design_snapshot: {} }) > 0, 'non-vendor items keep market price');
 });
 
