@@ -110,3 +110,10 @@ test('CGMA board gate waits for Shared Site readiness before blocking production
   assert.match(cgmaWorkflow,/bounded Shared Site wait/);
   assert.doesNotMatch(cgmaWorkflow,/name: Dispatch current EKODI Shared Site guarded release/);
 });
+
+test('edge release proves the admin home is the EKODI site admin and the old console stays at /operations-admin (2026-12-09)', async () => {
+  const wf = await readFile(new URL('../.github/workflows/deploy-cgma-apex-edge.yml', import.meta.url), 'utf8');
+  assert.match(wf, /check_cgma '\/cgma\/admin' 'data-ekodi-workspace-admin-runtime' 'workspace-admin'/);
+  assert.match(wf, /check_cgma '\/cgma\/operations-admin\/' 'id="adminApp"' 'cgma-root-gateway'/);
+  assert.doesNotMatch(wf, /check_cgma '\/cgma\/admin' 'id="adminApp"'/);
+});
