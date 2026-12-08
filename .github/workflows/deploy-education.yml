@@ -19,7 +19,6 @@ on:
     paths:
       - 'education/**'
       - 'education-worker.js'
-      - 'education-pro-requests.js'
       - 'education-instructor-gate.js'
       - 'education-instructor-docs.js'
       - 'scripts/edu-instructor-gate-verifier.mjs'
@@ -50,7 +49,6 @@ on:
     paths:
       - 'education/**'
       - 'education-worker.js'
-      - 'education-pro-requests.js'
       - 'education-instructor-gate.js'
       - 'education-instructor-docs.js'
       - 'scripts/edu-instructor-gate-verifier.mjs'

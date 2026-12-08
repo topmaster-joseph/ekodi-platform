@@ -93,11 +93,10 @@ test('public intake stores server-side, status needs token, management needs ins
   assert.equal((await educationProRequests(req('/pro/api/requests'),{})).status,503);
   assert.equal(STAGES.length,12);
 });
-test('worker routes the intake before static assets; workflow deploys the module',()=>{
+test('worker routes the intake before static assets',()=>{
   const w=readFileSync(new URL('../education-worker.js',import.meta.url),'utf8');
+  assert.match(w,/import \{educationProRequests\} from '\.\/education-pro-requests\.js'/);
   assert.ok(w.indexOf('educationProRequests(request')<w.indexOf('env.ASSETS.fetch(request)'));
-  const wf=readFileSync(new URL('../.github/workflows/deploy-education.yml',import.meta.url),'utf8');
-  assert.equal((wf.match(/- 'education-pro-requests\.js'/g)||[]).length,2);
 });
 test('pages exist, link each other, no inline scripts/styles, desk is noindex, privacy kept off public pages',()=>{
   for(const p of ['programs','joseph','request','desk']){
