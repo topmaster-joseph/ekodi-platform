@@ -13,8 +13,8 @@ const TOSS_BASE = 'https://openapi.tossinvest.com';
 const PORT = Number(process.env.TOSS_RELAY_PORT || 8790);
 const HOST = process.env.TOSS_RELAY_HOST || '127.0.0.1';
 const SECRET = String(process.env.TOSS_RELAY_SHARED_SECRET || '');
-const CLIENT_ID = String(process.env.TOSS_CLIENT_ID || '');
-const CLIENT_SECRET = String(process.env.TOSS_CLIENT_SECRET || '');
+const clientId = () => String(process.env.TOSS_CLIENT_ID || '');
+const clientSecret = () => String(process.env.TOSS_CLIENT_SECRET || '');
 const MAX_SKEW_MS = 60_000;
 const RATE_PER_MIN = 30;
 
@@ -79,8 +79,8 @@ export async function getToken(fetchImpl = fetch, now = Date.now()) {
   if (tokenCache && tokenCache.expiresAt - 300_000 > now) return tokenCache.token;
   if (tokenInFlight) return tokenInFlight;
   tokenInFlight = (async () => {
-    if (!CLIENT_ID || !CLIENT_SECRET) throw Object.assign(new Error('TOSS_NOT_CONFIGURED'), { status: 503, code: 'TOSS_NOT_CONFIGURED' });
-    const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: CLIENT_ID, client_secret: CLIENT_SECRET });
+    if (!clientId() || !clientSecret()) throw Object.assign(new Error('TOSS_NOT_CONFIGURED'), { status: 503, code: 'TOSS_NOT_CONFIGURED' });
+    const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId(), client_secret: clientSecret() });
     const res = await fetchImpl(`${TOSS_BASE}/oauth2/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body, redirect: 'error', signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw Object.assign(new Error('TOSS_TOKEN_FAILED'), { status: 502, code: res.status === 403 ? 'TOSS_IP_NOT_ALLOWED' : 'TOSS_TOKEN_FAILED' });
     const data = await res.json();
@@ -104,13 +104,75 @@ export async function forward(plan, fetchImpl = fetch) {
   return { status: res.status === 403 ? 502 : res.status, body: res.status === 403 ? JSON.stringify({ ok: false, code: 'TOSS_IP_NOT_ALLOWED' }) : text };
 }
 
+
+// ---- Push mode (home/church PC, INVEST-TOSS-RELAY-002) ---------------------------------------
+// No inbound port, tunnel or hostname: the PC reads Toss (GET only) and POSTs a signed, read-only
+// snapshot to ekodi.kr. Works behind any home router; the PC's public IP is what Toss allow-lists.
+const EKODI_PUSH_URL = process.env.EKODI_TOSS_PUSH_URL || 'https://ekodi.kr/api/control/invest/toss-snapshot';
+const PUSH_PATH = '/api/control/invest/toss-snapshot';
+export function signPushBody(secret, timestamp, nonce, bodyText) {
+  const bodyHash = crypto.createHash('sha256').update(bodyText).digest('hex');
+  return crypto.createHmac('sha256', secret).update(`${timestamp}.${nonce}.POST.${PUSH_PATH}.${bodyHash}`).digest('hex');
+}
+const pickAccountSeq = a => String(a?.accountSeq ?? a?.accountId ?? a?.id ?? '');
+async function tossGet(path, account, fetchImpl) {
+  return forward({ url: new URL(path, TOSS_BASE).href, account }, fetchImpl);
+}
+// Pure-ish: builds the snapshot body. Account numbers are never included, only accountSeq.
+export async function collectSnapshot(fetchImpl = fetch, now = Date.now()) {
+  const out = { schema: 'ekodi.invest.toss-push-snapshot.v1', collectedAt: new Date(now).toISOString(), status: 'ok', code: null, accounts: [] };
+  try {
+    const acc = await tossGet('/api/v1/accounts', null, fetchImpl);
+    if (acc.status !== 200) { out.status = 'failed'; out.code = acc.status === 502 && /IP_NOT_ALLOWED/.test(acc.body) ? 'TOSS_IP_NOT_ALLOWED' : `TOSS_HTTP_${acc.status}`; return out; }
+    const data = JSON.parse(acc.body);
+    const list = Array.isArray(data?.result) ? data.result : Array.isArray(data?.result?.items) ? data.result.items : [];
+    for (const a of list.slice(0, 3)) {
+      const seq = pickAccountSeq(a);
+      if (!ACCOUNT_RE.test(seq)) continue;
+      const h = await tossGet('/api/v1/holdings', seq, fetchImpl);
+      out.accounts.push({ accountSeq: seq, type: String(a?.accountType ?? a?.type ?? '').slice(0, 20) || null, holdingsStatus: h.status, holdings: h.status === 200 ? JSON.parse(h.body) : null });
+    }
+  } catch (error) {
+    out.status = 'failed'; out.code = error.code || 'RELAY_COLLECT_FAILED';
+  }
+  return out;
+}
+export async function pushSnapshot(snapshot, { fetchImpl = fetch, now = Date.now(), secret = SECRET, url = EKODI_PUSH_URL } = {}) {
+  const bodyText = JSON.stringify(snapshot);
+  const ts = String(now), nonce = crypto.randomBytes(16).toString('hex');
+  const res = await fetchImpl(url, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-ekodi-timestamp': ts, 'x-ekodi-nonce': nonce, 'x-ekodi-signature': signPushBody(secret, ts, nonce, bodyText) }, body: bodyText, signal: AbortSignal.timeout(15_000) });
+  return res.status;
+}
+// KST 08:00–20:00 on weekdays, every TOSS_PUSH_INTERVAL_MIN (default 30) minutes.
+export function pushDue(now, lastAt, intervalMin = 30) {
+  const k = new Date(now + 9 * 3600e3), h = k.getUTCHours(), d = k.getUTCDay();
+  if (d === 0 || d === 6 || h < 8 || h >= 20) return false;
+  return !lastAt || now - lastAt >= intervalMin * 60e3;
+}
+async function runPushLoop() {
+  if (!SECRET || SECRET.length < 32) { console.error('TOSS_RELAY_SHARED_SECRET 미설정'); process.exit(2); }
+  const interval = Math.min(240, Math.max(10, Number(process.env.TOSS_PUSH_INTERVAL_MIN || 30)));
+  let lastAt = 0;
+  const tick = async () => {
+    const now = Date.now();
+    if (!pushDue(now, lastAt, interval) && !process.argv.includes('--once')) return;
+    lastAt = now;
+    const snap = await collectSnapshot();
+    try { console.log(new Date().toISOString(), 'push', snap.status, snap.code || '', 'accounts', snap.accounts.length, 'http', await pushSnapshot(snap)); }
+    catch { console.log(new Date().toISOString(), 'push failed: ekodi unreachable'); }
+  };
+  await tick();
+  if (process.argv.includes('--once')) return;
+  setInterval(tick, 60_000);
+}
+
 function startServer() {
   const seenNonces = new Map();
   const hits = [];
   const server = http.createServer(async (req, res) => {
     const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); };
     try {
-      if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true, service: 'ekodi-toss-readonly-relay', configured: Boolean(SECRET && CLIENT_ID && CLIENT_SECRET), orders: 'impossible' });
+      if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true, service: 'ekodi-toss-readonly-relay', configured: Boolean(SECRET && clientId() && clientSecret()), orders: 'impossible' });
       const now = Date.now();
       for (const [n, t] of seenNonces) if (now - t > MAX_SKEW_MS * 2) seenNonces.delete(n);
       while (hits.length && now - hits[0] > 60_000) hits.shift();
@@ -127,4 +189,5 @@ function startServer() {
   server.listen(PORT, HOST, () => console.log(`ekodi toss read-only relay listening on ${HOST}:${PORT}`));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) startServer();
+const isMain = (() => { try { return import.meta.url === new URL(`file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]:)/, '/$1')}`).href; } catch { return false; } })();
+if (isMain) (process.argv.includes('--push') || process.argv.includes('--once')) ? runPushLoop() : startServer();

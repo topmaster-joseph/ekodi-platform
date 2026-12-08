@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ROUTES, planUpstream, signRelayRequest } from '../tools/toss-readonly-relay/relay.mjs';
+import { ROUTES, planUpstream, signRelayRequest, signPushBody, collectSnapshot, pushSnapshot, pushDue, __resetTokenForTest } from '../tools/toss-readonly-relay/relay.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { handleTossSnapshotPush, signPushBodyWeb, reduceSnapshot } from '../invest-toss-snapshot.js';
 import { signRelayPath, fetchTossHoldings, fetchTossAccounts, tossRelayHealth, handleTossRelayHealth, tossRelayConfig } from '../invest-toss-readonly-client.js';
 
 const SECRET='s'.repeat(40);
@@ -12,9 +14,12 @@ test('relay exposes only three read routes and no order path',()=>{
  assert.deepEqual(Object.keys(ROUTES).sort(),['/v1/accounts','/v1/holdings','/v1/prices']);
  for(const r of Object.values(ROUTES))assert.doesNotMatch(r.toss,/order|withdraw|transfer/i);
  const src=fs.readFileSync(new URL('../tools/toss-readonly-relay/relay.mjs',import.meta.url),'utf8');
- // The only non-GET upstream call is the OAuth token request.
- assert.equal((src.match(/method: 'POST'/g)||[]).length,1);
+ // Only two POSTs exist: the OAuth token request to Toss and the signed snapshot push to ekodi.kr.
+ assert.equal((src.match(/method: 'POST'/g)||[]).length,2);
  assert.match(src,/oauth2\/token`, \{ method: 'POST'/);
+ assert.match(src,/fetchImpl\(url, \{ method: 'POST'/);
+ // Every Toss data call goes through forward(), which is GET-only.
+ assert.match(src,/fetchImpl\(plan\.url, \{ method: 'GET'/);
 });
 
 test('relay refuses every non-GET method and unknown route',()=>{
@@ -83,4 +88,60 @@ test('public health is data-free',async()=>{
  const res=await handleTossRelayHealth(new Request('https://ekodi.kr/api/control/invest/toss-relay/health'),{});
  assert.equal(res.status,200);
  assert.equal(await handleTossRelayHealth(new Request('https://ekodi.kr/api/control/x'),{}),null);
+});
+
+const HOLD={result:{marketValue:{amount:{krw:'820000',usd:null}},items:[{symbol:'005930',name:'삼성전자',marketCountry:'KR',currency:'KRW',quantity:'10',marketValue:{amount:'820000'}}]}};
+
+test('push signatures match between PC relay and Worker',async()=>{
+ assert.equal(await signPushBodyWeb(SECRET,'1765000000000',NONCE,'{"a":1}'),signPushBody(SECRET,'1765000000000',NONCE,'{"a":1}'));
+});
+
+test('push window is weekdays 08-20 KST at the configured interval',()=>{
+ const kst=(d,h,m=0)=>Date.UTC(2026,11,d,h,m)-9*3600e3;
+ assert.equal(pushDue(kst(8,7,59),0),false);assert.equal(pushDue(kst(8,8),0),true);
+ assert.equal(pushDue(kst(8,9),kst(8,8,40)),false);assert.equal(pushDue(kst(8,9,10),kst(8,8,40)),true);
+ assert.equal(pushDue(kst(13,10),0),false,'Sunday');
+});
+
+function db(){
+ const sqlite=new DatabaseSync(':memory:');
+ sqlite.exec(fs.readFileSync(new URL('../migrations/202612081800_invest_toss_push_snapshot.sql',import.meta.url),'utf8'));
+ const st=(sql,p=[])=>({bind(...v){return st(sql,v)},async first(){return sqlite.prepare(sql).get(...p)||null},async run(){const r=sqlite.prepare(sql).run(...p);return {meta:{changes:Number(r.changes)}}}});
+ return {sqlite,prepare:sql=>st(sql)};
+}
+
+test('PC collects GET-only, pushes signed snapshot, Worker verifies and stores without account numbers',async()=>{
+ process.env.TOSS_CLIENT_ID='id';process.env.TOSS_CLIENT_SECRET='sec';
+ __resetTokenForTest();
+ const calls=[];
+ const toss=async(url,init)=>{calls.push([init.method,String(url)]);
+  if(String(url).endsWith('/oauth2/token'))return new Response(JSON.stringify({access_token:'T',expires_in:3600}),{status:200});
+  if(String(url).endsWith('/api/v1/accounts'))return new Response(JSON.stringify({result:[{accountSeq:'AB12',accountType:'BROKERAGE',accountNo:'123-45-678'}]}),{status:200});
+  return new Response(JSON.stringify(HOLD),{status:200});};
+ const body=await collectSnapshot(toss);
+ assert.equal(body.status,'ok');assert.equal(body.accounts.length,1);assert.equal(body.accounts[0].accountSeq,'AB12');
+ assert.deepEqual(calls.map(c=>c[0]),['POST','GET','GET']);
+ assert.equal(calls.find(c=>c[1].includes('holdings'))[0],'GET');
+ for(const [m] of calls)assert.ok(m==='GET'||m==='POST');
+ for(const [m,u] of calls)if(m==='POST')assert.match(u,/oauth2\/token$/);
+ const DB=db();const env={DB,INVEST_TOSS_READONLY_ENABLED:'true',TOSS_RELAY_SHARED_SECRET:SECRET};
+ let captured;
+ const status=await pushSnapshot(body,{secret:SECRET,url:'https://ekodi.kr/api/control/invest/toss-snapshot',fetchImpl:async(url,init)=>{captured=new Request(url,init);return handleTossSnapshotPush(captured.clone(),env)}});
+ assert.equal(status,200);
+ const row=DB.sqlite.prepare('SELECT status,accounts,positions,snapshot_json FROM investment_toss_snapshots').get();
+ assert.equal(row.positions,1);assert.doesNotMatch(row.snapshot_json,/123-45-678/);
+ // Replay of the exact same signed request is refused.
+ assert.equal((await handleTossSnapshotPush(captured.clone(),env)).status,401);
+ // Tampered body is refused.
+ const bad=new Request(captured.url,{method:'POST',headers:captured.headers,body:JSON.stringify({...body,status:'failed'})});
+ assert.equal((await handleTossSnapshotPush(bad,env)).status,401);
+});
+
+test('receiver is off unless enabled and rejects bad snapshots',async()=>{
+ assert.equal((await handleTossSnapshotPush(new Request('https://ekodi.kr/api/control/invest/toss-snapshot',{method:'POST',body:'{}'}),{})).status,503);
+ assert.equal((await handleTossSnapshotPush(new Request('https://ekodi.kr/api/control/invest/toss-snapshot'),{})).status,405);
+ assert.equal(reduceSnapshot({schema:'x'}).ok,false);
+ assert.equal(reduceSnapshot({schema:'ekodi.invest.toss-push-snapshot.v1',collectedAt:'2026-12-08T00:00:00Z',accounts:[{accountSeq:'../x'}]}).code,'SNAPSHOT_ACCOUNT_INVALID');
+ const r=reduceSnapshot({schema:'ekodi.invest.toss-push-snapshot.v1',collectedAt:'2026-12-08T00:00:00Z',status:'failed',code:'TOSS_IP_NOT_ALLOWED',accounts:[]});
+ assert.equal(r.snapshot.code,'TOSS_IP_NOT_ALLOWED');assert.equal(r.snapshot.liveOrdersEnabled,false);
 });
