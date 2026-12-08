@@ -14,8 +14,9 @@ const TOSS_BASE = 'https://openapi.tossinvest.com';
 const PORT = Number(process.env.TOSS_RELAY_PORT || 8790);
 const HOST = process.env.TOSS_RELAY_HOST || '127.0.0.1';
 const SECRET = String(process.env.TOSS_RELAY_SHARED_SECRET || '');
-const clientId = () => String(process.env.TOSS_CLIENT_ID || '');
-const clientSecret = () => String(process.env.TOSS_CLIENT_SECRET || '');
+// Trim: pasted keys often carry a trailing space or newline, which Toss rejects as invalid_client.
+const clientId = () => String(process.env.TOSS_CLIENT_ID || '').trim();
+const clientSecret = () => String(process.env.TOSS_CLIENT_SECRET || '').trim();
 const MAX_SKEW_MS = 60_000;
 const RATE_PER_MIN = 30;
 
@@ -72,6 +73,22 @@ export function planUpstream({ method, url, headers, now = Date.now(), secret = 
   return out;
 }
 
+
+// Map documented Toss token errors (openapi.json /oauth2/token, FAQ) to safe, actionable codes.
+// Never echoes descriptions verbatim; only the failing field name (client_id / client_secret).
+export function tokenErrorCode(status, body) {
+  const err = String(body?.error || body?.code || '').toLowerCase();
+  const desc = String(body?.error_description || body?.message || '');
+  if (status === 401 || err === 'invalid_client') {
+    const field = /client_secret/.test(desc) ? '_SECRET' : /client_id/.test(desc) ? '_ID' : '';
+    return `TOSS_INVALID_CLIENT${field}`;
+  }
+  if (status === 403) return err === 'access_denied' || /ip/i.test(desc) ? 'TOSS_IP_NOT_ALLOWED' : (/edge/.test(err) ? 'TOSS_EDGE_BLOCKED' : 'TOSS_IP_NOT_ALLOWED');
+  if (status === 400) return err === 'unsupported_grant_type' ? 'TOSS_UNSUPPORTED_GRANT' : 'TOSS_INVALID_REQUEST';
+  if (status === 429) return 'TOSS_RATE_LIMITED';
+  return `TOSS_TOKEN_FAILED_${Number(status) || 0}`;
+}
+
 // Toss invalidates the previous token whenever a new one is issued, so exactly one token is
 // cached here and concurrent callers share one in-flight request.
 let tokenCache = null;
@@ -83,7 +100,7 @@ export async function getToken(fetchImpl = fetch, now = Date.now()) {
     if (!clientId() || !clientSecret()) throw Object.assign(new Error('TOSS_NOT_CONFIGURED'), { status: 503, code: 'TOSS_NOT_CONFIGURED' });
     const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId(), client_secret: clientSecret() });
     const res = await fetchImpl(`${TOSS_BASE}/oauth2/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body, redirect: 'error', signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) throw Object.assign(new Error('TOSS_TOKEN_FAILED'), { status: 502, code: res.status === 403 ? 'TOSS_IP_NOT_ALLOWED' : 'TOSS_TOKEN_FAILED' });
+    if (!res.ok) throw Object.assign(new Error('TOSS_TOKEN_FAILED'), { status: 502, code: tokenErrorCode(res.status, await res.json().catch(() => null)) });
     const data = await res.json();
     if (!data?.access_token) throw Object.assign(new Error('TOSS_TOKEN_FAILED'), { status: 502, code: 'TOSS_TOKEN_FAILED' });
     tokenCache = { token: data.access_token, expiresAt: now + Math.max(60, Number(data.expires_in) || 3600) * 1000 };
@@ -124,7 +141,7 @@ export async function collectSnapshot(fetchImpl = fetch, now = Date.now()) {
   const out = { schema: 'ekodi.invest.toss-push-snapshot.v1', collectedAt: new Date(now).toISOString(), status: 'ok', code: null, accounts: [] };
   try {
     const acc = await tossGet('/api/v1/accounts', null, fetchImpl);
-    if (acc.status !== 200) { out.status = 'failed'; out.code = acc.status === 502 && /IP_NOT_ALLOWED/.test(acc.body) ? 'TOSS_IP_NOT_ALLOWED' : `TOSS_HTTP_${acc.status}`; return out; }
+    if (acc.status !== 200) { out.status = 'failed'; out.code = acc.status === 502 && /IP_NOT_ALLOWED/.test(acc.body) ? 'TOSS_IP_NOT_ALLOWED' : acc.status === 401 ? 'TOSS_TOKEN_REVOKED' : `TOSS_HTTP_${acc.status}`; return out; }
     const data = JSON.parse(acc.body);
     const list = Array.isArray(data?.result) ? data.result : Array.isArray(data?.result?.items) ? data.result.items : [];
     for (const a of list.slice(0, 3)) {
@@ -209,6 +226,8 @@ async function runPushLoop() {
   if (process.argv.includes('--once')) {
     const snap = await collectSnapshot();
     console.log('once', snap.status, snap.code || '', 'accounts', snap.accounts.length, 'relay', relayId(), 'ip', await publicIp());
+    const hint = { TOSS_INVALID_CLIENT: 'client_id/secret 오입력(토스 FAQ: 허용 IP와 무관)', TOSS_INVALID_CLIENT_ID: 'client_id 오입력', TOSS_INVALID_CLIENT_SECRET: 'client_secret 오입력', TOSS_IP_NOT_ALLOWED: '이 PC의 공인 IP를 토스 허용 IP에 등록하세요', TOSS_INVALID_REQUEST: '요청 형식 오류(빈 값)', TOSS_RATE_LIMITED: '잠시 후 다시 시도' }[snap.code];
+    if (hint) console.log('hint', hint);
     return;
   }
   const state = { leaseUntil: 0, lastPushAt: 0, lastLeaseTry: 0, blockedIp: null, blockedAt: 0 };
