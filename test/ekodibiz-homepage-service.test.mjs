@@ -200,3 +200,11 @@ test('service page states the done-for-you value and links live EKODI showcase s
   for (const href of ['/bbqcg', '/church', '/mnubiz']) assert.ok(html.includes(`href="${href}"`), href);
   assert.match(html, /예약\/견적 신청 \(월 5,000원 · S3·S4는 기본 포함\)/);
 });
+
+test('service page publishes the process and church features benchmarked on 2026-12-09', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-process/);
+  assert.equal((html.match(/<li><strong>/g) || []).length >= 6, true);
+  assert.match(html, /예배·설교 유튜브 영상 연결/);
+  assert.match(html, /기존 홈페이지 자료 이전 상담/);
+});
