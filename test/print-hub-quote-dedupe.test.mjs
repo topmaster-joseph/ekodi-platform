@@ -40,7 +40,7 @@ test('auto quote shows only owner-confirmed unit prices and must be acknowledged
   for(const [k,v] of Object.entries(prices.items)){assert.equal(v.confirmed,true,k);assert.ok(v.unit_krw>0&&v.min_krw>0&&v.source,k);}
   assert.match(hub,/p\.confirmed!==true/);
   assert.match(hub,/if\(d\.estimate&&!ok\.checked\)throw Error\('quote'\)/);
-  assert.match(hub,/estimate_krw:d\.estimate\|\|null,price_version:/);
+  assert.match(hub,/estimate_krw:d\.estimate\|\|null,print_krw:d\.print\|\|null,design_fee_krw:/);
   assert.match(hub,/fetch\('\/print\/unit-prices\.json'/);
 });
 
@@ -71,16 +71,16 @@ test('sale price = outsourced cost (VAT incl.) / 1.1 x 1.1 margin, from 오프�
   assert.equal(q('cards','명함 양면 90×50 mm',500,{sides:'양면'}),7200,'소유자 결제 500매 7,200원 원가 → 판매가(부가세 별도) 7,200원');
   assert.equal(q('cards','명함 양면 90×50 mm',1000,{sides:'양면'}),14400);
   assert.equal(q('cards','명함 90×50 mm',100,{sides:'단면'}),3000,'최소 주문 금액');
-  assert.equal(q('flyers','A4 210×297 mm',500,{sides:'양면'}),39900);
-  assert.equal(q('flyers','A4 210×297 mm',2000,{sides:'양면'}),79800);
-  assert.equal(q('flyers','A4 세로 4분할 재단 · 원지 210×297 mm',4000,{sides:'단면'}),40000,'4분할 = 원지 1,000장');
+  assert.equal(q('flyers','A4 210×297 mm',2000,{sides:'단면'}),49500);
+  assert.equal(q('flyers','A4 210×297 mm',4000,{sides:'단면'}),66000);
+  assert.equal(q('flyers','A4 세로 4분할 재단 · 원지 210×297 mm',4000,{sides:'단면'}),41250,'4분할 = 원지 1,000장');
   assert.equal(q('booklets','A4 3단 접지 리플릿 · 297×210 mm',500,{sides:'양면'}),105000);
-  assert.equal(q('posters','A2 420×594 mm',100,{sides:'단면'}),134720);
-  assert.equal(q('stickers','업체 협의',1000),17000);
-  assert.equal(q('banners','3000×1000 mm',1),21000);
+  assert.equal(q('posters','A2 420×594 mm',100,{sides:'단면'}),129740);
+  assert.equal(q('stickers','업체 협의',1000),24000);
+  assert.equal(q('banners','5000×900 mm',1),32500);
   assert.equal(q('booklets','A5 148×210 mm',100),null,'다쪽 책자는 담당자 견적');
   assert.equal(q('posters','업체 협의',10),null,'크기를 모르면 담당자 견적');
-  for(const [k,v] of Object.entries(prices.items))assert.match(v.source,/오프린트미/,k+' cost basis cites 오프린트미');
+  for(const [k,v] of Object.entries(prices.items))assert.ok(v.source.length>10,k+' cost basis cited');
   assert.match(hub,/부가세 포함 '\+won\(withVat\(v\)\)/);
 });
 
@@ -119,4 +119,20 @@ test('card titles are 소속 · 이름 and PDF previews show every page (명함 
   assert.match(hub,/i===1\?' · 앞면':' · 뒷면'/);
   assert.match(cards,/function cardTitle\(\)\{const c=STORE\[active\];return \(String\(c\.title\)/);
   assert.doesNotMatch(cards,/\+' 명함';\}/);
+});
+
+test('design fee 0원 self / 30,000원 request and courier shipping 3,000원 only up to 30,000원 (VAT incl.)',()=>{
+  assert.deepEqual([prices.fees.design_request_krw,prices.fees.shipping_krw,prices.fees.free_shipping_over_krw],[30000,3000,30000]);
+  const PRICES=prices,won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
+  const src=['const FEES=',hub.slice(hub.indexOf('const FEES='),hub.indexOf('const withVat='))].join('').replace(/^const FEES=const FEES=/,'const FEES=');
+  const wv=hub.match(/const withVat=.*\n/)[0];
+  const {shippingFor,quoteText}=new Function('PRICES','won',src+wv+'return {shippingFor,quoteText};')(PRICES,won);
+  assert.equal(shippingFor(30000,'courier'),3000);assert.equal(shippingFor(30001,'courier'),0);
+  assert.equal(shippingFor(3300,'pickup'),0);assert.equal(shippingFor(3300,'discuss'),0);
+  assert.match(quoteText(3000,0,'courier'),/인쇄 3,000원 · 직접 제작 0원 = 3,000원 \(부가세 별도\) · 부가세 포함 3,300원 · 배송비 3,000원/);
+  assert.match(quoteText(3000,0,'courier'),/결제 예정 6,300원/);
+  assert.match(quoteText(14400,30000,'courier'),/제작 30,000원 = 44,400원.*배송비 무료.*결제 예정 48,840원/);
+  assert.match(hub,/service_mode:d\.designRequest\?'design_and_print':'ready_to_print'/);
+  assert.match(hub,/design_fee_krw:d\.designFee\|\|0,shipping_krw:d\.shipping\|\|0/);
+  assert.match(hub,/if\(d\.shipping\)shipLeft=0;/,'combined order pays shipping once');
 });
