@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "policyId": "EKODI-LOCAL-SITE-VAULT-001",
+  "presetId": "missionfund-2026-12",
+  "purpose": "Two isolated Mission Fund logins on one origin: one per organisation. Labels and project IDs only; no e-mail, password, cookie or bank data.",
+  "site": "https://on.missionfund.org/account",
+  "newsSubmissionPage": "https://missionfund.myeverychurch.com/?c=mfchris",
+  "accounts": [
+    {"account": "에코디선교회", "organisation": "한국외국인선교회 무안지부", "projectIds": ["fmd01", "fmd02"]},
+    {"account": "에코디교회", "organisation": "에코디교회", "projectIds": ["ekodilifecare", "ekodischolarship"]}
+  ],
+  "humanGates": {
+    "login": "owner-types-password-on-provider-page",
+    "bankAccountOrPayoutChange": "separate-human-gate",
+    "bankbookCopyUpload": "separate-human-gate",
+    "kakaoApprovalNotice": "planned-not-enabled"
+  },
+  "productionEnabled": false
+}
