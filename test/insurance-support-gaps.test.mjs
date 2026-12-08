@@ -82,3 +82,22 @@ test('weekly insurance support watch is registered with the central schedule reg
   assert.doesNotMatch(script, /method:\s*'(POST|PUT|PATCH|DELETE)'/);
   assert.match(script, /OFFICIAL_HOSTS/);
 });
+
+test('bilingual dated notices are shown on the support center and listed for admins (INS-NOTICE-001)', () => {
+  const support = loadSupport();
+  assert.ok(support.NOTICES.length >= 1);
+  const ids = new Set();
+  for (const n of support.NOTICES) {
+    assert.match(n.date, /^\d{4}-\d{2}-\d{2}$/);
+    for (const k of ['title', 'body']) { assert.ok(n[k].ko && n[k].en, `${n.id}.${k}`); }
+    assert.match(n.id, /^[a-z0-9-]+$/); assert.ok(!ids.has(n.id)); ids.add(n.id);
+    assert.doesNotMatch(n.body.en + n.body.ko, /보장됩니다|지급됩니다|guaranteed/i);
+  }
+  const dates = [...support.NOTICES].map((n) => String(n.date));
+  assert.deepEqual(dates, [...dates].sort().reverse(), 'newest first');
+  const js = read('sites/ekodi-insurance/public/support.js');
+  assert.match(js, /function noticeList\(limit\)/);
+  assert.match(js, /notice-\$\{item\.id\}/);
+  assert.match(js, /id\.startsWith\('notice-'\)/);
+  assert.match(read('insurance-support-admin.js'), /\['notices', '공지사항'\]/);
+});

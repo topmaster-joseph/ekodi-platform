@@ -86,3 +86,11 @@
 .share-qr-holder:empty{display:none}
 .share-qr{width:180px;height:180px;image-rendering:pixelated;border:1px solid var(--line,#dfe5ec);border-radius:12px;background:#fff;padding:6px}
 .share-qr-url{margin:0;font-size:12px;color:#677486;overflow-wrap:anywhere;max-width:420px}
+.notice-list{margin:0 0 18px;padding:14px 16px;border:1px solid var(--line,#dfe5ec);border-radius:14px;background:#f8fafc}
+.notice-list h3{margin:0 0 8px;font-size:16px}
+.notice-item{border-top:1px solid var(--line,#dfe5ec);padding:6px 0}
+.notice-item:first-of-type{border-top:0}
+.notice-item summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.notice-item time{font-size:12px;color:#677486;font-weight:600}
+.notice-item p{margin:6px 0 4px;font-size:14px;color:#3b4654}
+.faq-heading{margin:8px 0}
