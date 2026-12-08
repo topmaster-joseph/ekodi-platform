@@ -50,7 +50,7 @@ test('search filter and word export',()=>{
   assert.ok(searchPrograms('소상공인').length>=2);assert.equal(searchPrograms('','biz').length,8);assert.equal(searchPrograms('존재하지않는키워드').length,0);
   const h=wordHtml('제안서','<script>x</script>\n둘째 줄');assert.doesNotMatch(h,/<script>/);assert.match(h,/&lt;script&gt;/);
   assert.equal(apiUrl('','https://ekodi.kr/edu/pro/request/'),'https://ekodi.kr/edu/pro/api/requests');
-  assert.equal(apiUrl('/status?no=1','https://edu.ekodi.kr/pro/request/'),'https://edu.ekodi.kr/pro/api/requests/status?no=1');
+  assert.equal(apiUrl('/status?no=1','https://education.example/pro/request/'),'https://education.example/pro/api/requests/status?no=1');
 });
 test('opportunities: closed vs open, dedupe key, sources registry',()=>{
   assert.equal(noticeStatus({deadline:'2026-11-20'},'2026-12-08'),'마감');assert.equal(noticeStatus({deadline:'2027-01-10'},'2026-12-08'),'모집 중');assert.equal(noticeStatus({deadline:'확인필요'}),'확인필요');
@@ -62,7 +62,7 @@ test('opportunities: closed vs open, dedupe key, sources registry',()=>{
 // ---- request intake API ----
 function memoryBucket(){const m=new Map();return {m,async put(k,v){m.set(k,String(v));},async get(k){return m.has(k)?{json:async()=>JSON.parse(m.get(k))}:null;},async delete(k){m.delete(k);},async list({prefix}){return {objects:[...m.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key})),truncated:false};}};}
 const valid={org:'무안군청',dept:'평생학습팀',contactName:'홍길동',contactEmail:'edu@example.go.kr',purpose:'직원 대상 생성형 AI 실무교육',headcount:'25',consent:true};
-const req=(path,init={})=>new Request('https://edu.ekodi.kr'+path,init);
+const req=(path,init={})=>new Request('https://education.example'+path,init);
 test('validateRequest requires consent, contact and core fields; honeypot rejects',()=>{
   assert.equal(validateRequest({...valid,consent:false}).code,'consent_required');
   assert.equal(validateRequest({...valid,contactEmail:''}).code,'contact_required');

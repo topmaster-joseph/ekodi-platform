@@ -1,5 +1,5 @@
 import {programs,audiences,durations,levels} from '../catalog-data.js';
-// 상대 경로: ekodi.kr/edu/pro/request/ → /edu/pro/api/requests, edu.ekodi.kr/pro/request/ → /pro/api/requests
+// 상대 경로: ekodi.kr/edu/pro/request/ → /edu/pro/api/requests, Education 원본(/pro/request/) → /pro/api/requests
 export const apiUrl=(path='',base=typeof location!=='undefined'?location.href:'https://ekodi.kr/edu/pro/request/')=>new URL('../api/requests'+path,base).toString();
 export function collect(form){
   const f=new FormData(form),o={};
