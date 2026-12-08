@@ -734,6 +734,16 @@ export async function runTask(rawTask, options={}){
     }
     const finalUrl=page.url();
     if(new URL(finalUrl).origin!==ORIGIN) fail('BROWSER_FINAL_ORIGIN_FORBIDDEN','Final browser origin is not canonical');
+    // P0-VERIFY-HONESTY-002 (2026-12-08): a page that answered 200 but visibly says its data failed to load
+    // (불러오지 못했습니다·undefined·게이트웨이 평문 …) is not a pass in ANY lane. Decided once here, so every
+    // workflow that runs this worker (deploy lanes, native smokes, logged-in checks) gets the same verdict.
+    // Only marker ids and paths leave the browser — never page text.
+    if(visibleFailures.length){
+      const e=new Error('Page visibly failed: '+visibleFailures.map(v=>{try{return new URL(v.url).pathname+' ['+v.markers.join(',')+']';}catch{return '['+v.markers.join(',')+']';}}).join('; ').slice(0,400));
+      e.code='BROWSER_VISIBLE_FAILURE';
+      e.diagnostics={visibleFailures:visibleFailures.slice(0,10)};
+      throw e;
+    }
     const report={
       ok:true,
       policyId:'EKODI-BROWSER-WORKER-001',
@@ -775,7 +785,7 @@ export async function runTask(rawTask, options={}){
     return safeReport;
   } catch(error) {
     // Failure diagnostics without page text: where the browser ended, after which step, and which requests failed.
-    try{ error.diagnostics={finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length,requestFailures:requestFailures.slice(0,10),supabaseCalls:supabaseCalls.slice(0,20),
+    try{ error.diagnostics={...(error.diagnostics&&typeof error.diagnostics==='object'?error.diagnostics:{}),finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length,requestFailures:requestFailures.slice(0,10),supabaseCalls:supabaseCalls.slice(0,20),
       // #pageState is the admin shell's own one-line status (code-generated, not member data) — tells "권한 없음" from "불러오는 중".
       pageState:clean(await page.locator('#pageState').first().textContent({timeout:1000}).catch(()=>''),160)}; }catch{}
     throw error;

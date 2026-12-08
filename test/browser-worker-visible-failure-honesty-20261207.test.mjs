@@ -51,3 +51,18 @@ test('dispatch workflow fails a run whose page visibly failed', () => {
   const wf = fs.readFileSync(new URL('../.github/workflows/ekodi-background-browser-worker.yml', import.meta.url), 'utf8');
   assert.match(wf, /\(\.visibleFailures \/\/ \[\]\) \| length == 0/);
 });
+
+test('every lane fails on a visible page failure, decided once inside the worker (2026-12-08)', () => {
+  const src = fs.readFileSync(new URL('../scripts/ekodi-background-browser-worker.mjs', import.meta.url), 'utf8');
+  const at = src.indexOf('P0-VERIFY-HONESTY-002');
+  assert.ok(at > 0);
+  const block = src.slice(at, src.indexOf('const report={', at));
+  assert.match(block, /if\(visibleFailures\.length\)\{/);
+  assert.match(block, /e\.code='BROWSER_VISIBLE_FAILURE';/);
+  assert.match(block, /e\.diagnostics=\{visibleFailures:visibleFailures\.slice\(0,10\)\};/);
+  assert.doesNotMatch(block, /bodyText/); // no page text in the failure
+  // the verdict comes before the success report is built
+  assert.ok(at < src.indexOf('const report={', at));
+  // the generic failure diagnostics keep the visibleFailures list instead of replacing it
+  assert.match(src, /error\.diagnostics=\{\.\.\.\(error\.diagnostics&&typeof error\.diagnostics==='object'\?error\.diagnostics:\{\}\),finalUrl:page\.url\(\),/);
+});
