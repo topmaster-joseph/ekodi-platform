@@ -125,3 +125,12 @@ test('member client is owner-scoped, admin calls go through admin-only RPCs, no 
   // Login returns to the exact Gongbang page (common rule: back to the page before login).
   assert.match(read('auth-site/client-auth.js'), /gongbang:\{name:'에코디공방',returnTo:'https:\/\/ekodi\.kr\/gongbang\/',origins:\['https:\/\/ekodi\.kr'\]/);
 });
+
+test('fields are shown as an accessible tab menu with one panel', () => {
+  const app = read('experience/gongbang/app.js');
+  assert.match(app, /role="tablist"/);
+  assert.match(app, /role=tab/);
+  assert.match(app, /role="tabpanel"/);
+  assert.match(app, /aria-selected/);
+  assert.match(app, /ArrowRight/);
+});
