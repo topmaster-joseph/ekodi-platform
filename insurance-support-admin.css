@@ -16,3 +16,6 @@
 .ins-support-admin-qr img{border:1px solid var(--ekodi-admin-border,#d7e1eb);border-radius:8px;background:#fff;padding:4px;image-rendering:pixelated}
 .ins-support-admin-checks{margin:8px 0;padding-left:18px;font-size:13px;line-height:1.7}
 .ins-support-admin-status{font-size:12px;color:#1f6b52}
+.ins-content-form{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid var(--ekodi-admin-border,#d7e1eb);border-radius:10px;background:var(--ekodi-admin-surface,#fff)}
+.ins-content-form input:not([type=checkbox]),.ins-content-form textarea,.ins-content-form select{padding:8px;border:1px solid var(--ekodi-admin-border,#d7e1eb);border-radius:8px;font:inherit;font-size:13px;width:100%;box-sizing:border-box}
+.ins-content-form .ins-support-admin-row select,.ins-content-form .ins-support-admin-row input[type=date]{width:auto}
