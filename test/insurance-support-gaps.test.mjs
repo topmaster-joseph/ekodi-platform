@@ -62,7 +62,8 @@ test('support admin view is read-only and wired into the insurance admin', () =>
   const admin = read('insurance-support-admin.js');
   for (const label of ['업무별 공식 링크', '안내문 공유', '다국어 현황', '지원센터 점검']) assert.ok(admin.includes(label), label);
   for (const src of ['/insurance/support-tasks.js', '/insurance/i18n-catalog.js', '/insurance/qrcode.js']) assert.ok(admin.includes(src), src);
-  assert.doesNotMatch(admin, /method:\s*'(POST|PUT|PATCH|DELETE)'|innerHTML/, 'no writes, no innerHTML');
+  assert.doesNotMatch(admin, /innerHTML|method: '(POST|DELETE)'/, 'no innerHTML; writes only via PUT through the central admin proxy');
+  assert.match(admin, /\/api\/insurance\/admin\/support\/content/);
   assert.match(read('insurance-admin.js'), /import\('\.\/insurance-support-admin\.js'\)/);
   assert.match(read('scripts/build.mjs'), /'insurance-support-admin\.js','insurance-support-admin\.css'/);
   assert.match(read('.github/workflows/deploy-site-core.yml'), /- 'insurance-support-admin\.js'/);

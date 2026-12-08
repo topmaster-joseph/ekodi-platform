@@ -83,15 +83,85 @@
       el('div', { class: 'ins-support-admin-row' }, url, el('button', { type: 'button', class: 'secondary', onclick: () => copy(url.value, status) }, '주소 복사'), el('a', { class: 'secondary', href: `${BASE}/support#agent-support`, target: '_blank', rel: 'noopener' }, '안내문 만들기 열기 ↗'), status),
       qr);
   }
+  // INS-CONTENT-001: notices/FAQ editor backed by the insurance API (central admin session).
+  const token = () => { try { return sessionStorage.getItem('ekodi-auth-token') || ''; } catch { return ''; } };
+  async function api(path, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (token()) headers.set('authorization', `Bearer ${token()}`);
+    if (options.body) headers.set('content-type', 'application/json');
+    const response = await fetch(`${location.origin}/api/insurance/admin/support/content${path}`, { ...options, headers, cache: 'no-store' });
+    let data = {}; try { data = await response.json(); } catch {}
+    if (!response.ok) throw new Error(data.message || data.error || `보험 운영 API ${response.status}`);
+    return data;
+  }
+  const STATUS_LABEL = { draft: '초안', review: '검토 대기', published: '공개', archived: '보관' };
+  const ERRORS = { english_required_before_publish: '영어 제목·본문을 채워야 공개할 수 있습니다.', sensitive_content_requires_approval: '보험업무 절차·법적 문구는 「검토 확인」을 체크한 뒤 공개할 수 있습니다.', korean_title_and_body_required: '한국어 제목과 본문은 필수입니다.', personal_identifier_not_allowed: '주민·외국인등록번호나 카드번호 형식은 넣을 수 없습니다.', support_content_migration_pending: '보험 API 데이터베이스 업데이트(0007) 적용 전입니다.', admin_session_required: '관리자 로그인 후 사용할 수 있습니다.' };
+  const friendly = (error) => ERRORS[error?.message] || error?.message || '처리하지 못했습니다.';
+  function editor(status, refresh, item = null) {
+    const form = el('form', { class: 'ins-content-form' },
+      el('div', { class: 'ins-support-admin-row' },
+        el('select', { name: 'kind', 'aria-label': '종류' }, el('option', { value: 'notice' }, '공지사항'), el('option', { value: 'faq' }, '자주 묻는 질문')),
+        el('input', { name: 'date', type: 'date', 'aria-label': '게시일', value: item?.date || new Date().toISOString().slice(0, 10) }),
+        el('label', {}, el('input', { type: 'checkbox', name: 'sensitive' }), ' 보험업무 절차·법적 문구 포함(공개 전 검토 확인 필요)')),
+      el('input', { name: 'titleKo', maxlength: '160', placeholder: '한국어 제목 (FAQ는 질문)', required: true, value: item?.title?.ko || '' }),
+      el('textarea', { name: 'bodyKo', rows: '3', maxlength: '2000', placeholder: '한국어 본문 (FAQ는 답변)', required: true }, item?.body?.ko || ''),
+      el('input', { name: 'titleEn', maxlength: '200', placeholder: 'English title', value: item?.title?.en || '' }),
+      el('textarea', { name: 'bodyEn', rows: '3', maxlength: '2400', placeholder: 'English body' }, item?.body?.en || ''),
+      el('p', { class: 'ins-support-admin-note' }, '저장하면 초안(또는 검토 대기)이 되고, 목록에서 「공개」를 눌러야 고객지원센터에 나타납니다. 개인정보는 넣지 마세요.'),
+      el('div', { class: 'ins-support-admin-row' }, el('button', { type: 'submit', class: 'primary' }, item ? '수정 저장' : '초안 저장')));
+    if (item) { form.elements.kind.value = item.kind; form.elements.sensitive.checked = Boolean(item.sensitive); }
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const f = form.elements;
+      const id = item?.id || `sc_${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      try {
+        await api(`/${id}`, { method: 'PUT', body: JSON.stringify({ kind: f.kind.value, date: f.date.value, sensitive: f.sensitive.checked, title: { ko: f.titleKo.value, en: f.titleEn.value }, body: { ko: f.bodyKo.value, en: f.bodyEn.value } }) });
+        status.textContent = '저장했습니다. 공개하려면 목록에서 「공개」를 누르세요.'; refresh();
+      } catch (error) { status.textContent = friendly(error); }
+    });
+    return form;
+  }
   function noticesPanel() {
     const d = data();
-    const items = d?.NOTICES || [];
-    if (!items.length) return el('p', { class: 'insurance-admin-empty' }, '등록된 공지사항이 없습니다.');
+    const status = el('p', { class: 'ins-support-admin-status', role: 'status', 'aria-live': 'polite' });
+    const listHost = el('div', {}, el('p', { class: 'insurance-admin-empty' }, '관리자 공지·FAQ를 불러오는 중입니다.'));
+    const formHost = el('div', {});
+    const logHost = el('div', {});
+    async function setStatus(item, next) {
+      let approve = false;
+      if (next === 'published' && item.sensitive) {
+        approve = window.confirm('보험업무 절차·법적 문구가 포함된 항목입니다. 내용을 검토했고 공개를 승인합니까? (승인자로 기록됩니다)');
+        if (!approve) return;
+      }
+      try { await api(`/${item.id}/status`, { method: 'PUT', body: JSON.stringify({ status: next, approve }) }); status.textContent = `${STATUS_LABEL[next]} 처리했습니다.`; refresh(); }
+      catch (error) { status.textContent = friendly(error); }
+    }
+    async function refresh() {
+      try {
+        const result = await api('');
+        const items = result.items || [];
+        listHost.replaceChildren(items.length ? el('div', { class: 'ins-support-admin-table' }, el('table', {},
+          el('thead', {}, el('tr', {}, el('th', {}, '종류'), el('th', {}, '게시일'), el('th', {}, '제목'), el('th', {}, '상태'), el('th', {}, '작업'))),
+          el('tbody', {}, items.map((item) => el('tr', {},
+            el('td', {}, item.kind === 'faq' ? 'FAQ' : '공지'), el('td', {}, item.date),
+            el('td', {}, el('strong', {}, item.title.ko), el('br'), el('small', {}, item.title.en || '(영어 미입력)')),
+            el('td', {}, STATUS_LABEL[item.status] || item.status, item.sensitive ? ' · 검토필요 문구' : '', item.approvedBy ? el('br') : null, item.approvedBy ? el('small', {}, `승인 ${item.approvedBy}`) : null),
+            el('td', {},
+              el('button', { type: 'button', class: 'secondary', onclick: () => formHost.replaceChildren(editor(status, refresh, item)) }, '수정'), ' ',
+              item.status !== 'published' ? el('button', { type: 'button', class: 'secondary', onclick: () => setStatus(item, 'published') }, '공개') : el('button', { type: 'button', class: 'secondary', onclick: () => setStatus(item, 'archived') }, '내리기')))))))
+          : el('p', { class: 'insurance-admin-empty' }, '관리자가 등록한 공지·FAQ가 아직 없습니다.'));
+        logHost.replaceChildren(el('details', {}, el('summary', {}, `변경이력 (최근 ${Math.min((result.audit || []).length, 100)}건)`),
+          el('ul', { class: 'ins-support-admin-checks' }, (result.audit || []).map((a) => el('li', {}, `${a.at.replace('T', ' ').slice(0, 16)} · ${a.actor} · ${a.action} · ${a.content_id}`)))));
+      } catch (error) { listHost.replaceChildren(el('p', { class: 'insurance-admin-empty' }, friendly(error))); }
+    }
+    refresh();
+    const builtIn = d?.NOTICES || [];
     return el('div', {},
-      el('p', { class: 'ins-support-admin-note' }, '고객지원센터 「자주 묻는 질문」 탭 위에 한·영으로 표시됩니다. 보험업무 절차·법적 문구가 들어간 공지는 최고관리자 검토 후 PR로 등록합니다.'),
-      el('div', { class: 'ins-support-admin-table' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '게시일'), el('th', {}, '제목'), el('th', {}, '공유 주소'))),
-        el('tbody', {}, items.map((n) => el('tr', {}, el('td', {}, n.date), el('td', {}, el('strong', {}, n.title.ko), el('br'), el('small', {}, n.title.en)),
-          el('td', {}, el('a', { href: `${BASE}/support#notice-${n.id}`, target: '_blank', rel: 'noopener' }, '한국어'), ' · ', el('a', { href: `${BASE}/support?lang=en#notice-${n.id}`, target: '_blank', rel: 'noopener' }, 'English'))))))));
+      el('p', { class: 'ins-support-admin-note' }, '여기서 등록·공개한 공지와 FAQ는 고객지원센터 「자주 묻는 질문」 탭과 첫 화면에 한·영으로 바로 나타납니다. 모든 저장·공개·내리기는 변경이력에 남습니다.'),
+      el('div', { class: 'ins-support-admin-row' }, el('button', { type: 'button', class: 'primary', onclick: () => formHost.replaceChildren(editor(status, refresh)) }, '새 공지·FAQ 쓰기')),
+      formHost, status, listHost, logHost,
+      el('details', {}, el('summary', {}, `기본 공지 ${builtIn.length}건 (코드에 포함, 수정은 PR)`),
+        el('ul', { class: 'ins-support-admin-checks' }, builtIn.map((n) => el('li', {}, `${n.date} · ${n.title.ko}`, ' — ', el('a', { href: `${BASE}/support#notice-${n.id}`, target: '_blank', rel: 'noopener' }, '열기'))))));
   }
   function i18nPanel() {
     const c = catalog();
