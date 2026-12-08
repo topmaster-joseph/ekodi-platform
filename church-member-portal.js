@@ -71,6 +71,32 @@ export function churchMySections({ membership = null } = {}) {
   return Object.freeze({ role, workspaceId: membership.workspaceId, sections, shortcuts, hasOperating: sections.some((s) => s.group === 'operating') });
 }
 
+// EKODI-CHURCHES-003 (owner decision 2026-12-08): how the platform super administrator works inside a
+// subscribing church. Platform authority is never church authority. The super administrator acts in a
+// church only through (a) a real membership role of that church, or (b) an explicit delegation the church
+// granted: named scopes, a reason, an expiry and an audit reference. Delegation can never reach
+// 교적·헌금·상담·심방·미성년자 — those require a real church role. 에코디교회 keeps its existing
+// arrangement because the platform owner is that congregation's actual senior pastor.
+export const PLATFORM_DELEGABLE_SECTIONS = Object.freeze(['operations', 'design', 'features', 'content', 'studios', 'ai', 'subscription']);
+const DELEGATION_GRANTORS = new Set(['senior_pastor', 'owner', 'tenant_admin']);
+
+export function churchPlatformDelegation({ platformRole = '', delegation = null, workspaceId = '', now = Date.now() } = {}) {
+  const deny = (code) => Object.freeze({ ok: false, code, sections: [], shortcuts: [] });
+  if (!PLATFORM_ONLY_ROLES.has(normalizeTenantAdminRole(platformRole))) return deny('NOT_PLATFORM_ROLE');
+  if (!delegation || typeof delegation !== 'object') return deny('DELEGATION_REQUIRED');
+  if (!workspaceId || delegation.workspaceId !== workspaceId) return deny('DELEGATION_WORKSPACE_MISMATCH');
+  if (!DELEGATION_GRANTORS.has(normalizeTenantAdminRole(delegation.grantedByRole))) return deny('DELEGATION_GRANTOR_INVALID');
+  if (!String(delegation.reason || '').trim()) return deny('DELEGATION_REASON_REQUIRED');
+  if (!String(delegation.auditRef || '').trim()) return deny('DELEGATION_AUDIT_REQUIRED');
+  const expires = Date.parse(delegation.expiresAt || '');
+  if (!Number.isFinite(expires) || expires <= now) return deny('DELEGATION_EXPIRED');
+  if (expires - now > 90 * 24 * 60 * 60 * 1000) return deny('DELEGATION_TOO_LONG');
+  const scopes = new Set((Array.isArray(delegation.scopes) ? delegation.scopes : []).filter((s) => PLATFORM_DELEGABLE_SECTIONS.includes(s)));
+  if (!scopes.size) return deny('DELEGATION_SCOPE_EMPTY');
+  const sections = CHURCH_MY_SECTIONS.filter((s) => s.group === 'personal' || scopes.has(s.id)).map((s) => ({ ...s, delegated: s.group !== 'personal' }));
+  return Object.freeze({ ok: true, role: 'platform_delegate', workspaceId, sections, shortcuts: [], auditRef: delegation.auditRef, expiresAt: new Date(expires).toISOString() });
+}
+
 // Builds the sign-in link that returns to the exact church page. Anything that is not an ekodi.kr
 // page of the same church falls back to that church's My page (no open redirect, no central My EKODI).
 export function churchLoginUrl(currentHref, slug) {

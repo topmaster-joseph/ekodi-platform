@@ -469,15 +469,18 @@ async function fetchJson(url){const response=await fetch(url,{mode:'cors'});if(!
 // site is the manifest service whose canonical path owns the current page
 // (owner report 2026-12-07: 에코디교회 earned 0 P because siteId was "space").
 function pointsSiteIdFor(currentService,services,pathname){
-  const root='/'+String(pathname||'/').split('/').filter(Boolean)[0];
+  const root='/'+(String(pathname||'/').split('/').filter(Boolean)[0]||'');
   const owner=(services||[]).find(item=>{try{const p=new URL(item.url).pathname.replace(/\/+$/,'');return p.length>1&&p===root;}catch{return false;}});
-  return owner?.id||currentService?.id||'';
+  if(owner?.id)return owner.id;
+  // Owner 2026-12-08 22:17 KST "포인트 대상은 전체로": a tenant space without a
+  // manifest service earns on its own points site, named by its path root.
+  const slug=root.slice(1).toLowerCase();
+  if(currentService?.id==='space')return /^[a-z0-9][a-z0-9_-]{1,63}$/.test(slug)?slug:'';
+  return currentService?.id||'';
 }
 function startPointsPresence(){
   if(!service?.id||service.id==='my'||location.hostname.toLowerCase()!=='ekodi.kr'||!localMemberSession()||handoffPending())return;
   const siteId=pointsSiteIdFor(service,manifest?.services,location.pathname);
-  // A tenant space with no owning points site (e.g. /mnubiz) has no points
-  // site row; do not send a heartbeat the server can only refuse.
   if(!siteId||siteId==='my'||siteId==='space')return;
   import('/points-presence.js').then(m=>m.startPresence({siteId})).catch(()=>{});
 }

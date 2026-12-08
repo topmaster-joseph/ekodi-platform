@@ -83,6 +83,8 @@ test('tenant space pages earn on the manifest site that owns the path (church, n
   const pointsSiteIdFor=new Function(fnSrc+';return pointsSiteIdFor;')();
   const services=[{id:'hub',url:'https://ekodi.kr/'},{id:'church',url:'https://ekodi.kr/ekodichurch'},{id:'mission',url:'https://ekodi.kr/ekodimission/'}];
   assert.equal(pointsSiteIdFor({id:'space'},services,'/ekodichurch/board/notice'),'church');
+  assert.equal(pointsSiteIdFor({id:'space'},services,'/mnubiz/members'),'mnubiz'); // owner 2026-12-08: every site
+  assert.equal(pointsSiteIdFor({id:'space'},services,'/'),'');
   assert.equal(pointsSiteIdFor({id:'space'},services,'/ekodimission'),'mission');
   assert.equal(pointsSiteIdFor({id:'bible'},services,'/bible/john'),'bible');
   assert.equal(pointsSiteIdFor({id:'hub'},services,'/'),'hub');
