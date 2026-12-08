@@ -129,3 +129,15 @@ test('platform super administrator works in a church only by explicit, expiring,
   assert.equal(deny({ scopes: ['registry', 'giving', 'care'] }), 'DELEGATION_SCOPE_EMPTY');
   assert.equal(churchPlatformDelegation({ platformRole: 'pastor', delegation: good, workspaceId: 'ws-church-a', now }).code, 'NOT_PLATFORM_ROLE');
 });
+
+test('ministry roles migration is promoted by the church schema lane with a pinned blob and postflight proof', () => {
+  const wf = readSrc(new URL('../.github/workflows/deploy-church-member-registry-schema.yml', import.meta.url), 'utf8');
+  const sh = readSrc(new URL('../scripts/deploy-church-member-registry-schema.sh', import.meta.url), 'utf8');
+  const post = readSrc(new URL('../scripts/sql/church-member-registry-postflight.sql', import.meta.url), 'utf8');
+  const conv = readSrc(new URL('../scripts/converge-orchestrated-pr-merge.mjs', import.meta.url), 'utf8');
+  assert.ok(wf.includes("- 'supabase/migrations/20261208150000_church_ministry_area_roles.sql'"));
+  assert.match(wf, /git hash-object supabase\/migrations\/20261208150000_church_ministry_area_roles\.sql\)" = '[0-9a-f]{40}'/);
+  assert.match(sh, /20261207010000_church_site_ai_auditor_role\.sql supabase\/migrations\/20261208150000_church_ministry_area_roles\.sql\)/);
+  assert.match(post, /'ministry_roles'/);
+  assert.ok(conv.includes("file==='supabase/migrations/20261208150000_church_ministry_area_roles.sql'"));
+});
