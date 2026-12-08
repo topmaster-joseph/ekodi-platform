@@ -25,6 +25,37 @@
       return { id:s.user.id, token:s.access_token, email:String(s.user.email || '') };
     } catch { return null; }
   }
+  // Login handoff: EKODI login returns with a one-time '#ekodi_token' fragment (also used by the
+  // EKODI authenticated browser). Exchange it once for a session, store it in the shared EKODI key,
+  // and remove it from the address bar. Expired sessions are refreshed with their refresh token.
+  async function exchange(path, body){
+    const r = await fetch(API + path, { method:'POST', cache:'no-store', headers:{ apikey:KEY, 'content-type':'application/json' }, body:JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if(!r.ok || !d.access_token || !uuid(d.user?.id)) return null;
+    const next = { ...d, expires_at:Number(d.expires_at) || Math.floor(Date.now() / 1000) + Number(d.expires_in || 3600) };
+    try { localStorage.setItem(SESSION, JSON.stringify(next)); } catch {}
+    return next;
+  }
+  async function prepare(){
+    try {
+      const params = new URLSearchParams(location.hash.startsWith('#') ? location.hash.slice(1) : '');
+      const hash = params.get('ekodi_token');
+      if(hash){
+        history.replaceState(null, '', location.pathname + location.search);
+        if(/^[A-Za-z0-9_-]{20,256}$/.test(hash)){
+          const type = /^(magiclink|email|signup|recovery|invite)$/.test(params.get('ekodi_type') || '') ? params.get('ekodi_type') : 'email';
+          await exchange('/auth/v1/verify', { token_hash:hash, type });
+        }
+        return;
+      }
+      if(session()) return;
+      const raw = JSON.parse(localStorage.getItem(SESSION) || 'null');
+      const s = raw?.currentSession || raw?.session || raw;
+      if(s?.refresh_token) await exchange('/auth/v1/token?grant_type=refresh_token', { refresh_token:s.refresh_token });
+    } catch {}
+  }
+  const ready = prepare();
+
   function loginUrl(returnPath){
     const target = 'https://ekodi.kr' + (String(returnPath || '/gongbang/').startsWith('/gongbang/') ? returnPath : '/gongbang/');
     // 'gongbang' login realm (auth-site/client-auth.js) returns to this exact page.
@@ -104,5 +135,5 @@
     if(!r.ok) throw new Error('failed');
     return (await r.json()).length === 1;
   }
-  window.EKODIGongbangMember = Object.freeze({ session, loginUrl, submitRequest, myRequests, cancelRequest, applyPartner, myPartner, withdrawPartner, adminList, adminUpdate, STAFF_STATUS });
+  window.EKODIGongbangMember = Object.freeze({ ready, session, loginUrl, submitRequest, myRequests, cancelRequest, applyPartner, myPartner, withdrawPartner, adminList, adminUpdate, STAFF_STATUS });
 })();

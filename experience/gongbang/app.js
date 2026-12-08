@@ -286,6 +286,7 @@
     applyStatic();
     const b = $('#gb-lang');
     if(b) b.addEventListener('click', () => { lang = lang === 'en' ? 'ko' : 'en'; store.set(LANG_KEY, lang); renderAll(); });
+    try { if(MB() && MB().ready) await MB().ready; } catch {}
     try {
       const r = await fetch(`${BASE}api/catalog`, { headers:{ accept:'application/json' } });
       if(!r.ok) throw new Error('HTTP ' + r.status);
