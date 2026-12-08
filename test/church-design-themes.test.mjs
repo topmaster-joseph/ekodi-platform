@@ -59,3 +59,12 @@ test('design history migration: RLS on, no direct grants, every restore/copy goe
   assert.match(sql, /limit 30/);
   assert.doesNotMatch(sql, /grant execute[^;]*to anon/);
 });
+
+test('design history migration is promoted by the space lane, DEV before PROD, with a proof query', () => {
+  const wf = readFileSync(new URL('../.github/workflows/deploy-space.yml', import.meta.url), 'utf8');
+  const dev = wf.indexOf('apply_dev_migration "supabase/migrations/20261208160000_homepage_design_history.sql"');
+  const prod = wf.indexOf('apply_migration "supabase/migrations/20261208160000_homepage_design_history.sql"');
+  assert.ok(dev > 0 && prod > dev);
+  assert.equal((wf.match(/'supabase\/migrations\/20261208160000_homepage_design_history\.sql'/g) || []).length, 2);
+  assert.equal((wf.match(/"history_ready":true/g) || []).length, 2);
+});
