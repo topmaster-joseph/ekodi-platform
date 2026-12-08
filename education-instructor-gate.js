@@ -149,6 +149,8 @@ export function unlockReturn(url){
   const up=url.pathname.endsWith('/')?'../':'./';
   const c=courseOf(url),q=c?'?c='+encodeURIComponent(c):'';
   const back=url.searchParams.get('back');
+  // back=desk → 전문교육 운영 데스크(/edu/pro/desk/), fixed relative target (no open redirect).
+  if(back==='desk')return up+'../../pro/desk/';
   return up+(back==='present'?'present/':back==='handout'?'handout/':back==='docs'?'docs/':'')+q;
 }
 
