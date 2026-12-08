@@ -106,6 +106,12 @@ export async function loadKosisPopulation(env,{regions=DEFAULT_KOSIS_REGIONS,mon
   const out=normalizeKosisSeries(ser.rows,spec,found,new Date(now()).toISOString());
   return {...out,missing,ambiguous,cache:ser.cache,stale:ser.stale||snap.stale,staleReason:ser.staleReason||snap.staleReason||null};
 }
+export async function listKosisRegions(env,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+  if(!kosisConnected(env))throw Object.assign(new Error('kosis_not_connected'),{status:503});
+  const snap=await kosisFetchRows(kosisUrl(env.KOSIS_API_KEY.trim(),{objL1:'ALL',itmId:'ALL',newEstPrdCnt:1},KOSIS_POPULATION),KOSIS_POLICY.snapshotTtl,{fetchImpl,ctx,now});
+  const idx=regionIndex(snap.rows,KOSIS_POPULATION);
+  return {regions:[...idx.entries()].map(([name,codes])=>({name,ambiguous:codes.length>1})),count:idx.size,stale:snap.stale};
+}
 function parseKosisQuery(url){
   const raw=url.searchParams.get('regions');const regions=raw?String(raw).split(',').map(x=>x.trim()).filter(Boolean):[...DEFAULT_KOSIS_REGIONS];
   if(regions.length<1||regions.length>8||regions.some(r=>r.length>20||!/^[가-힣0-9·()]+$/.test(r)))throw new TypeError('invalid_regions');
@@ -144,6 +150,10 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
   if(path===PREFIX+'/app.js')return new Response(head?null:STATS_JS,{headers:headers('text/javascript; charset=utf-8')});
   if(path===PREFIX+'/api/catalog')return json(statsCatalog(env),200,{'cache-control':'public, max-age=600'});
   if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError}});
+  if(path===PREFIX+'/api/kosis/regions'){
+    try{return json({ok:true,...await listKosisRegions(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600'})}
+    catch(error){return json({ok:false,error:String(error?.message||'kosis_failed').slice(0,60)},error.status||502,{'retry-after':'60'})}
+  }
   if(path===PREFIX+'/api/kosis/population'){
     let q;try{q=parseKosisQuery(url)}catch(error){return json({ok:false,error:String(error?.message||'invalid_query')},400)}
     try{const data=await loadKosisPopulation(env,{...q,fetchImpl,ctx});return json({ok:true,...data},200,{'cache-control':'public, max-age=900'})}
@@ -316,7 +326,7 @@ const ym=p=>p.slice(0,4)+'.'+p.slice(4);
 async function loadKosis(){const box=$('stKosis');if(!box)return;
  for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('/stats/api/kosis/population?months=24',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});
    const rows=j.series.map(s=>{const pts=s.points,lastP=pts[pts.length-1],prev=pts.length>12?pts[pts.length-13]:null;const ch=lastP&&prev&&lastP.value!=null&&prev.value?((lastP.value-prev.value)/prev.value*100):null;
-     return '<tr><th scope="row">'+esc(s.name)+'</th><td>'+(lastP?esc(ym(lastP.period)):'-')+'</td><td class="st-num">'+(lastP&&lastP.value!=null?Number(lastP.value).toLocaleString('ko-KR'):'-')+'</td><td class="st-num">'+(ch==null?'-':(ch>0?'+':'')+ch.toFixed(2)+'%')+'</td><td>'+spark(pts)+'</td></tr>'}).join('');
+     return '<tr><th scope="row">'+esc(s.name)+'</th><td>'+(lastP?esc(ym(lastP.period)):'-')+'</td><td class="st-num">'+(lastP&&lastP.value!=null?Number(lastP.value).toLocaleString('ko-KR'):'-')+'</td><td class="st-num">'+(ch==null?'-':(ch>0?'+':'')+ch.toFixed(2)+'%')+'</td><td>'+spark(pts)+(pts.length&&pts.length<24?'<small class="st-muted"> '+esc(ym(pts[0].period))+(lang==='en'?'~ (new region code)':'~ (행정구역 코드 변경 이후)')+'</small>':'')+'</td></tr>'}).join('');
    box.innerHTML='<h3>'+(lang==='en'?'Resident population by region (KOSIS)':'지역별 주민등록인구 (KOSIS)')+'</h3><div class="st-tablewrap"><table class="st-table"><thead><tr><th>'+(lang==='en'?'Region':'지역')+'</th><th>'+(lang==='en'?'Month':'기준월')+'</th><th>'+(lang==='en'?'Population':'총인구수(명)')+'</th><th>'+(lang==='en'?'12-mo change':'1년 전 대비')+'</th><th>'+(lang==='en'?'24 months':'최근 24개월')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<p class="st-src">'+(lang==='en'?'Source':'출처')+' · '+esc(j.table.publisher)+' — '+esc(j.table.label)+' ('+esc(j.table.tblId)+') · '+(lang==='en'?'retrieved':'조회 시각')+' '+esc(j.retrievedAt)+(j.stale?' · '+(lang==='en'?'last verified copy (source temporarily unavailable)':'원출처 일시 장애로 마지막 검증값 표시'):'')+'<br><a href="'+esc(j.sourceUrl)+'" rel="noopener" target="_blank">'+esc(j.sourceUrl)+'</a></p>';return}
   catch(e){if((!e.status||e.status>=500||e.status===429)&&attempt<2){await new Promise(f=>setTimeout(f,attempt?12000:4000));continue}
