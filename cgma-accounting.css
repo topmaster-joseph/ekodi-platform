@@ -204,3 +204,4 @@
 
 /* 총괄표 맨 아래: 잔액을 진하게, 예산 차이는 빨강 */
 .cgma-acc-cash{font-weight:900;font-size:1.08em;color:#123d2e}.cgma-acc-gap{font-weight:900;color:#b42318}.cgma-acc-ok{font-weight:800;color:#174e3b}.cgma-acc-cash-note{font-size:.78rem;color:#5b6b63;text-align:left;white-space:normal;min-width:140px}
+.cgma-acc .cgma-acc-neg,.cgma-acc-cash.cgma-acc-neg{color:#c0392b;font-weight:800}
