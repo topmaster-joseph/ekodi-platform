@@ -38,7 +38,7 @@ test('관리자 명단은 최신 연도 원본 탭을 읽고, 웹관리 사본�
   const list = await ops.list({}, 'token');
   assert.deepEqual(list.map(m => [m.no, m.store, m.name, m.amount, m.category, m.sheet]), [[1,'일오삼','김영준',60000,'음식점','26년'],[2,'자담치킨','박은희',60000,'음식점','26년'],[3,'BHC치킨','서양숙',110000,'','26년']]);
   assert.equal(list[2].joinedAt, '26.08.12', '공백 정리');
-  assert.deepEqual(tabs['웹관리'][3], ['3','26.08.12','','BHC치킨','서양숙','가입비포함'], '원본에만 있던 회원이 사본에 추가');
+  assert.deepEqual(tabs['웹관리'][3], ['3','26.08.12','','BHC치킨','서양숙','가입비포함',''], '원본에만 있던 회원이 사본에 추가');
 });
 
 test('등록은 원본의 첫 빈 연번 줄에, 업종은 사본에 함께 저장하고 연번·소계 수식은 건드리지 않는다', async () => {
@@ -48,7 +48,7 @@ test('등록은 원본의 첫 빈 연번 줄에, 업종은 사본에 함께 저�
   assert.deepEqual(tabs['26년'][7], ['4','26.12.04','새가게','홍길동','110000','가입비포함']);
   assert.ok(writes.at(-1).data.every(d => !/!A[1-4]:|!A\d+:A/.test(d.range) || d.range.startsWith("'웹관리'")), '원본 A열·소계 행 미변경');
   assert.equal(typeof writes.at(-1).data[0].values[0][3], 'number', '금액은 숫자로 기록(소계 sum 유지)');
-  assert.deepEqual(tabs['웹관리'][4], ['4','26.12.04','카페','새가게','홍길동','가입비포함']);
+  assert.deepEqual(tabs['웹관리'][4], ['4','26.12.04','카페','새가게','홍길동','가입비포함','']);
 });
 
 test('수정은 해당 연번 줄만 바꾸고, 삭제는 아래 회원을 한 칸씩 올린다', async () => {
@@ -62,4 +62,15 @@ test('수정은 해당 연번 줄만 바꾸고, 삭제는 아래 회원을 한 �
   assert.deepEqual(list.map(m => [m.no, m.store, m.category]), [[1,'자담치킨','치킨'],[2,'BHC치킨','']]);
   assert.equal(tabs['웹관리'][3].join(''), '', '사본의 남는 줄은 비움');
   assert.equal(await ops.update({}, 9, { store:'x', name:'y' }, 'token'), false);
+});
+
+test('가입연도는 직접 입력하면 웹관리 G열에 저장되고, 비우면 납부일자로 자동', async () => {
+  const { cheonggyeYear } = await import('../google-drive-storage-control.js');
+  assert.equal(cheonggyeYear('2026'), '2026');
+  assert.equal(cheonggyeYear('2026년'), '2026');
+  assert.equal(cheonggyeYear(''), '');
+  assert.equal(cheonggyeYear('26'), '');
+  const { effectiveYear } = await import('../cgma-member-admin.js');
+  assert.equal(effectiveYear({ joinedAt:'26.12.09' }), '2027');
+  assert.equal(effectiveYear({ joinedAt:'26.12.09', year:'2026' }), '2026');
 });
