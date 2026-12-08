@@ -8,7 +8,8 @@ test('CGMA apex edge release asserts the redesigned admin console shell, not rem
   const workflow = await read('.github/workflows/deploy-cgma-apex-edge.yml');
   assert.doesNotMatch(workflow, /data-admin-tab="today"/);
   assert.match(workflow, /check_upstream 'https:\/\/cheonggye-market\.pages\.dev\/admin' 'id="adminApp"'/);
-  assert.match(workflow, /check_cgma '\/cgma\/admin' 'id="adminApp"' 'cgma-root-gateway'/);
+  // 2026-12-09: the old console moved to /operations-admin/; /cgma/admin is the EKODI site admin.
+  assert.match(workflow, /check_cgma '\/cgma\/operations-admin\/' 'id="adminApp"' 'cgma-root-gateway'/);
 });
 
 test('authenticated admin E2E exposes failure causes as GitHub annotations', async () => {
