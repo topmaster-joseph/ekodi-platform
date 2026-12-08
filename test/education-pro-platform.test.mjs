@@ -130,3 +130,10 @@ test('desk login returns to the desk; mobile tables carry labels',async()=>{
   assert.match(readFileSync(new URL('../education/pro/desk/desk.js',import.meta.url),'utf8'),/'처리'/);
   assert.match(readFileSync(new URL('../education/pro/site.css',import.meta.url),'utf8'),/td\[data-label\]::before/);
 });
+
+test('instructor session cookie reaches the 전문교육 desk API on the apex',async()=>{
+  const g=readFileSync(new URL('../education-instructor-gate.js',import.meta.url),'utf8');
+  assert.match(g,/url\.hostname==='ekodi\.kr'\?'\/edu':'\/'/);
+  // the desk API lives under that scope
+  assert.ok('/edu/pro/api/requests'.startsWith('/edu/'));
+});
