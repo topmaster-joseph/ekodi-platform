@@ -10,7 +10,7 @@
   const ADAPTERS=[['attendance_checkin','출석 체크인(시스템)'],['lecture_completion','강의 완료(강사 확인)'],
     ['content_approval','콘텐츠 승인'],['meeting_participation','모임 참여 확인'],
     ['devotion_self_report','말씀 묵상 자기신고(저신뢰)'],['operator_confirmed','운영자 확인']];
-  const ANOMALY={burst:'1시간 내 적립 급증',cap_streak:'3일 연속 일일 상한',referral_cluster:'초대 보상 집중',
+  const ANOMALY={burst:'1시간 내 적립 급증',multi_site_active:'하루 여러 사이트 활동시간 적립',cap_streak:'3일 연속 일일 상한',referral_cluster:'초대 보상 집중',
     shared_evidence:'같은 증빙 다중 사용',claim_rejections:'증빙 반복 반려',ledger_drift:'원장·지갑 불일치',audit_chain:'감사 체인 손상'};
   const SEVERITY={info:'참고',warning:'주의',critical:'긴급'};
   const KINDS={
