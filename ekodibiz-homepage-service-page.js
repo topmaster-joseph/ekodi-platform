@@ -269,6 +269,9 @@ export function ekodiBizHomepageServiceHtml() {
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
     @media(max-width:640px){.plan-grid{grid-template-columns:1fr 1fr}.topbar{position:static}.page-tabs{top:0}.page-tabs [role=tab]{padding:8px 12px;font-size:14px}.actions{grid-template-columns:1fr}}
     :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    .value-line{font-weight:700}.value-points{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}.value-points li{font-size:15px;color:var(--muted,#555)}.value-points strong{color:var(--text);margin-right:6px}
+    .showcase{margin:18px 0}.showcase h2{font-size:18px;margin:0 0 8px}.showcase-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.showcase-list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.showcase-list a{font-weight:800;display:block}.showcase-list span{font-size:13px;color:var(--muted,#555)}
+    @media(max-width:640px){.showcase-list{grid-template-columns:1fr}}
     @media(max-width:640px){.row,.row3{grid-template-columns:1fr}.feat{columns:1}.topbar{flex-wrap:wrap}table{min-width:0}thead{display:none}tr{display:block;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:4px 0}th,td{display:block;border:0;padding:6px 12px}tbody th{white-space:normal;background:var(--soft);border-radius:12px 12px 0 0;margin-top:-4px}td[data-label]::before{content:attr(data-label);display:block;font-size:13px;font-weight:800;color:var(--text)}.num{text-align:left}}
   </style>
 </head>
@@ -289,6 +292,21 @@ export function ekodiBizHomepageServiceHtml() {
     <h1>홈페이지, 월 9,900원으로 시작하세요</h1>
     <p class="lead">개인과 매장, 기관과 단체의 소개·사진·연락처를 담은 모바일 홈페이지를 만듭니다. 기본 주소·호스팅·보안 연결과 월 1회 기본 수정까지 9,900원에 포함합니다.</p>
     <p class="lead"><strong>처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</strong></p>
+    <p class="lead value-line" data-homepage-value-line>직접 만들지 않으셔도 됩니다. 자료만 주시면 에코디가 만들고, 고치고, 지켜 드립니다.</p>
+    <ul class="value-points" aria-label="에코디 홈페이지 구독의 차이">
+      <li><strong>대신 제작·관리</strong> 사진·글만 보내 주시면 담당자가 꾸며 드립니다</li>
+      <li><strong>지역 대면 지원</strong> 무안 청계면에서 직접 찾아가 상담합니다</li>
+      <li><strong>홍보까지 연결</strong> 소셜 자동게시·QR 주문·방문통계와 이어집니다</li>
+    </ul>
+  </section>
+
+  <section class="showcase" id="showcase" aria-labelledby="showcaseTitle" data-homepage-showcase>
+    <h2 id="showcaseTitle">에코디로 운영 중인 홈페이지</h2>
+    <ul class="showcase-list">
+      <li><a href="/bbqcg">BBQ 무안청계점</a><span>매장 · 메뉴 안내와 QR 주문</span></li>
+      <li><a href="/church">에코디교회</a><span>교회 · 예배·소식·연혁</span></li>
+      <li><a href="/mnubiz">국립목포대 경영동문회</a><span>단체 · 회원공간과 소식</span></li>
+    </ul>
   </section>
 
   <div class="page-tabs" role="tablist" aria-label="홈페이지 구독 안내" id="pageTabs">
@@ -326,7 +344,7 @@ export function ekodiBizHomepageServiceHtml() {
             <label>다국어 수 <input id="lang" type="number" min="0" max="10" value="0" inputmode="numeric"></label>
           </div>
           <div class="checks">
-            <label class="chk"><input id="booking" type="checkbox"> 예약/견적 신청 (월 5,000원)</label>
+            <label class="chk"><input id="booking" type="checkbox"> 예약/견적 신청 (월 5,000원 · S3·S4는 기본 포함)</label>
             <label class="chk"><input id="payment" type="checkbox"> 온라인 결제 (월 10,000원)</label>
             <label class="chk"><input id="logo" type="checkbox"> 로고 디자인 (1회 50,000원)</label>
             <label class="chk"><input id="photo" type="checkbox"> 사진 촬영 (1회 50,000원)</label>

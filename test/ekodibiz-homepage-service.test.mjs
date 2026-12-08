@@ -191,3 +191,12 @@ test('form submission contract matches the shared contact API', async () => {
 });
 
 
+
+test('service page states the done-for-you value and links live EKODI showcase sites', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-value-line/);
+  assert.match(html, /직접 만들지 않으셔도 됩니다/);
+  assert.match(html, /data-homepage-showcase/);
+  for (const href of ['/bbqcg', '/church', '/mnubiz']) assert.ok(html.includes(`href="${href}"`), href);
+  assert.match(html, /예약\/견적 신청 \(월 5,000원 · S3·S4는 기본 포함\)/);
+});
