@@ -6,7 +6,7 @@
 // are not connected are labelled as such, never shown as connected.
 import { sources, indicators, countries, regionPath, worldBankRequest, normalizeWorldBank, comparability } from './stats-foundry/public-statistics.mjs';
 import { analyze, ENGINE_VERSION, LIMITS } from './stats-foundry/analysis-engine.mjs';
-import { KOSIS_POPULATION, DEFAULT_KOSIS_REGIONS, kosisUrl, kosisCacheId, parseKosisRows, regionIndex, resolveRegions, normalizeKosisSeries } from './stats-foundry/kosis.mjs';
+import { KOSIS_POPULATION, DEFAULT_KOSIS_REGIONS, kosisUrl, kosisCacheId, parseKosisRows, regionIndex, resolveRegions, normalizeKosisSeries, predecessorNames, shiftMonth, stitchSeries } from './stats-foundry/kosis.mjs';
 
 export const STATS_ROUTE='ekodi-stats';
 const PREFIX='/stats';
@@ -104,7 +104,23 @@ export async function loadKosisPopulation(env,{regions=DEFAULT_KOSIS_REGIONS,mon
   if(!found.length)throw Object.assign(new Error('regions_not_found'),{status:404,missing,ambiguous});
   const ser=await kosisFetchRows(kosisUrl(apiKey,{objL1:found.map(r=>r.code).join('+'),itmId:'ALL',newEstPrdCnt:months},spec),KOSIS_POLICY.seriesTtl,opt);
   const out=normalizeKosisSeries(ser.rows,spec,found,new Date(now()).toISOString());
-  return {...out,missing,ambiguous,cache:ser.cache,stale:ser.stale||snap.stale,staleReason:ser.staleReason||snap.staleReason||null};
+  // Fill the months before a region-code change from the previous codes (official values only).
+  let lineageNote=null;
+  try{
+    const short=out.series.filter(x=>x.points.length&&x.points.length<months);
+    if(short.length){
+      const firstNew=short.map(x=>x.points[0].period).sort()[0],prev=shiftMonth(firstNew,-1);
+      const oldSnap=await kosisFetchRows(kosisUrl(apiKey,{objL1:'ALL',itmId:'ALL',startPrdDe:prev,endPrdDe:prev},spec),KOSIS_POLICY.lastGoodTtlSec,opt);
+      const oldIdx=regionIndex(oldSnap.rows,spec),oldCodes=new Map();
+      for(const x of short){const names=predecessorNames(x.name);const r=resolveRegions(names,oldIdx);if(r.found.length===names.length)oldCodes.set(x.name,r.found)}
+      const codes=[...new Set([...oldCodes.values()].flat().map(x=>x.code))];
+      if(codes.length&&codes.length<=8){
+        const oldSer=await kosisFetchRows(kosisUrl(apiKey,{objL1:codes.join('+'),itmId:'ALL',startPrdDe:shiftMonth(firstNew,-months),endPrdDe:prev},spec),KOSIS_POLICY.lastGoodTtlSec,opt);
+        out.series=stitchSeries(out.series,oldSer.rows,oldCodes,spec,months);
+      }
+    }
+  }catch(error){lineageNote=String(error?.message||error).slice(0,60)}
+  return {...out,lineageError:lineageNote,missing,ambiguous,cache:ser.cache,stale:ser.stale||snap.stale,staleReason:ser.staleReason||snap.staleReason||null};
 }
 export async function listKosisRegions(env,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   if(!kosisConnected(env))throw Object.assign(new Error('kosis_not_connected'),{status:503});
@@ -326,7 +342,7 @@ const ym=p=>p.slice(0,4)+'.'+p.slice(4);
 async function loadKosis(){const box=$('stKosis');if(!box)return;
  for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('/stats/api/kosis/population?months=24',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});
    const rows=j.series.map(s=>{const pts=s.points,lastP=pts[pts.length-1],prev=pts.length>12?pts[pts.length-13]:null;const ch=lastP&&prev&&lastP.value!=null&&prev.value?((lastP.value-prev.value)/prev.value*100):null;
-     return '<tr><th scope="row">'+esc(s.name)+'</th><td>'+(lastP?esc(ym(lastP.period)):'-')+'</td><td class="st-num">'+(lastP&&lastP.value!=null?Number(lastP.value).toLocaleString('ko-KR'):'-')+'</td><td class="st-num">'+(ch==null?'-':(ch>0?'+':'')+ch.toFixed(2)+'%')+'</td><td>'+spark(pts)+(pts.length&&pts.length<24?'<small class="st-muted"> '+esc(ym(pts[0].period))+(lang==='en'?'~ (new region code)':'~ (행정구역 코드 변경 이후)')+'</small>':'')+'</td></tr>'}).join('');
+     return '<tr><th scope="row">'+esc(s.name)+'</th><td>'+(lastP?esc(ym(lastP.period)):'-')+'</td><td class="st-num">'+(lastP&&lastP.value!=null?Number(lastP.value).toLocaleString('ko-KR'):'-')+'</td><td class="st-num">'+(ch==null?'-':(ch>0?'+':'')+ch.toFixed(2)+'%')+'</td><td>'+spark(pts)+(s.lineage?'<small class="st-muted"> '+esc(ym(s.lineage.changedAt))+(lang==='en'?' code change; earlier: ':' 코드 변경, 이전: ')+esc(s.lineage.predecessors.join('+'))+(s.lineage.method==='sum_of_official_values'?(lang==='en'?' (sum, computed)':' 합산(계산값)'):'')+'</small>':pts.length&&pts.length<24?'<small class="st-muted"> '+esc(ym(pts[0].period))+(lang==='en'?'~ (new region code)':'~ (행정구역 코드 변경 이후)')+'</small>':'')+'</td></tr>'}).join('');
    box.innerHTML='<h3>'+(lang==='en'?'Resident population by region (KOSIS)':'지역별 주민등록인구 (KOSIS)')+'</h3><div class="st-tablewrap"><table class="st-table"><thead><tr><th>'+(lang==='en'?'Region':'지역')+'</th><th>'+(lang==='en'?'Month':'기준월')+'</th><th>'+(lang==='en'?'Population':'총인구수(명)')+'</th><th>'+(lang==='en'?'12-mo change':'1년 전 대비')+'</th><th>'+(lang==='en'?'24 months':'최근 24개월')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<p class="st-src">'+(lang==='en'?'Source':'출처')+' · '+esc(j.table.publisher)+' — '+esc(j.table.label)+' ('+esc(j.table.tblId)+') · '+(lang==='en'?'retrieved':'조회 시각')+' '+esc(j.retrievedAt)+(j.stale?' · '+(lang==='en'?'last verified copy (source temporarily unavailable)':'원출처 일시 장애로 마지막 검증값 표시'):'')+'<br><a href="'+esc(j.sourceUrl)+'" rel="noopener" target="_blank">'+esc(j.sourceUrl)+'</a></p>';return}
   catch(e){if((!e.status||e.status>=500||e.status===429)&&attempt<2){await new Promise(f=>setTimeout(f,attempt?12000:4000));continue}
