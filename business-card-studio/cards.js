@@ -245,7 +245,8 @@ const isUuid=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
 function sbSession(){try{const raw=JSON.parse(localStorage.getItem(SB.session)||'null'),s=raw&&(raw.currentSession||raw.session||raw);if(!s||!isUuid(s.user&&s.user.id)||!s.access_token||Number(s.expires_at||0)*1000<Date.now()+30000)return null;return {id:s.user.id,token:s.access_token};}catch{return null;}}
 const sbReq=(a,path,o={})=>fetch(SB.api+path,{...o,cache:'no-store',headers:{apikey:SB.key,authorization:'Bearer '+a.token,...(o.headers||{})}});
 const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
-function cardTitle(){return String($('cardHeading').textContent||STORE[active].title).replace(/\s+/g,' ').trim().slice(0,70)+' 명함';}
+/* 시안 제목: 소속 · 이름 */
+function cardTitle(){const c=STORE[active];return (String(c.title).replace(/\s+/g,' ').trim()+(c.name?' · '+String(c.name).trim():'')).slice(0,80);}
 async function saveDesign(){
   if($('saveDesign').disabled)return;
   const a=sbSession();

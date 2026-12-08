@@ -49,6 +49,6 @@ test('hub (/print/designs/) detail offers owner delete with the same safe order'
   assert.ok(fileAt>0&&fileAt<probeAt&&probeAt<rowAt);
   assert.match(fn,/const p=designPath\(a,row\)/);
   assert.match(fn,/&owner_id=eq\.'\+encodeURIComponent\(a\.id\)/);
-  assert.match(hub,/if\(!window\.confirm\('「'\+row\.title/);
+  assert.match(hub,/if\(!window\.confirm\('「'\+titleOf\(row\)/);
   assert.match(hub,/grid,remove,el\('div',\{class:'hub-orderbar'\},fields\.est,confirm,go\)\);/);
 });
