@@ -12,6 +12,7 @@
   const TABS = [
     ['links', '업무별 공식 링크'],
     ['share', '안내문 공유'],
+    ['notices', '공지사항'],
     ['i18n', '다국어 현황'],
     ['checks', '지원센터 점검']
   ];
@@ -82,6 +83,16 @@
       el('div', { class: 'ins-support-admin-row' }, url, el('button', { type: 'button', class: 'secondary', onclick: () => copy(url.value, status) }, '주소 복사'), el('a', { class: 'secondary', href: `${BASE}/support#agent-support`, target: '_blank', rel: 'noopener' }, '안내문 만들기 열기 ↗'), status),
       qr);
   }
+  function noticesPanel() {
+    const d = data();
+    const items = d?.NOTICES || [];
+    if (!items.length) return el('p', { class: 'insurance-admin-empty' }, '등록된 공지사항이 없습니다.');
+    return el('div', {},
+      el('p', { class: 'ins-support-admin-note' }, '고객지원센터 「자주 묻는 질문」 탭 위에 한·영으로 표시됩니다. 보험업무 절차·법적 문구가 들어간 공지는 최고관리자 검토 후 PR로 등록합니다.'),
+      el('div', { class: 'ins-support-admin-table' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '게시일'), el('th', {}, '제목'), el('th', {}, '공유 주소'))),
+        el('tbody', {}, items.map((n) => el('tr', {}, el('td', {}, n.date), el('td', {}, el('strong', {}, n.title.ko), el('br'), el('small', {}, n.title.en)),
+          el('td', {}, el('a', { href: `${BASE}/support#notice-${n.id}`, target: '_blank', rel: 'noopener' }, '한국어'), ' · ', el('a', { href: `${BASE}/support?lang=en#notice-${n.id}`, target: '_blank', rel: 'noopener' }, 'English'))))))));
+  }
   function i18nPanel() {
     const c = catalog();
     if (!c) return el('p', { class: 'insurance-admin-empty' }, '다국어 카탈로그를 불러오지 못했습니다.');
@@ -112,7 +123,7 @@
   function render(card) {
     const body = card.querySelector('[data-ins-support-body]');
     for (const button of card.querySelectorAll('[data-ins-support-tab]')) button.setAttribute('aria-selected', String(button.dataset.insSupportTab === active));
-    const panel = { links: linksPanel, share: sharePanel, i18n: i18nPanel, checks: checksPanel }[active];
+    const panel = { links: linksPanel, share: sharePanel, notices: noticesPanel, i18n: i18nPanel, checks: checksPanel }[active];
     body.replaceChildren(panel());
   }
   function install() {

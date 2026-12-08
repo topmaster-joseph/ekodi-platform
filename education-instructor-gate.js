@@ -130,7 +130,11 @@ function readCookie(request,name){
   return '';
 }
 // The canonical apex serves this Worker under /edu (router strips the prefix and sets host ekodi.kr).
-function cookiePath(url){return url.hostname==='ekodi.kr'?'/edu/study/live':'/';}
+// EDU-PRO-DESK-COOKIE-20261208: the session must also reach the 전문교육 운영 데스크 API (/edu/pro/api/requests),
+// so the apex cookie covers the whole /edu mount (still HttpOnly, Secure, SameSite=Lax). The former
+// /edu/study/live scope is cleared on sign-out as well.
+const LEGACY_COOKIE_PATH='/edu/study/live';
+function cookiePath(url){return url.hostname==='ekodi.kr'?'/edu':'/';}
 function cookieHeader(url,value,maxAge){
   return GATE_COOKIE+'='+value+'; Path='+cookiePath(url)+'; Max-Age='+maxAge+'; HttpOnly; Secure; SameSite=Lax';
 }
@@ -236,7 +240,10 @@ export async function instructorGate(request,env,{url=new URL(request.url)}={}){
 
   if(doc&&method==='GET'&&url.searchParams.get('gate')==='logout'){
     const clean=new URL(url);clean.searchParams.delete('gate');
-    return new Response(null,{status:303,headers:{location:unlock?unlockReturn(clean):backTo(clean),'set-cookie':cookieHeader(url,'',0),'cache-control':'no-store'}});
+    const out=new Headers({location:unlock?unlockReturn(clean):backTo(clean),'cache-control':'no-store'});
+    out.append('set-cookie',cookieHeader(url,'',0));
+    if(url.hostname==='ekodi.kr')out.append('set-cookie',GATE_COOKIE+'=; Path='+LEGACY_COOKIE_PATH+'; Max-Age=0; HttpOnly; Secure; SameSite=Lax');
+    return new Response(null,{status:303,headers:out});
   }
   if(!configured)return doc?htmlResponse(lockPage({guide:strict,configured:false,course,backHref:unlock?unlockReturn(url):''}),503):new Response('locked',{status:503,headers:{'cache-control':'no-store','content-type':'text/plain; charset=utf-8'}});
 
