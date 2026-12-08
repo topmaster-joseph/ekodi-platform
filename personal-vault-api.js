@@ -2,7 +2,8 @@
 // - The Worker holds the KEK (PERSONAL_CREDENTIAL_VAULT_KEK secret); Supabase stores ciphertext only.
 // - Every call is authenticated with the caller's own Supabase session and RLS keeps rows owner-scoped.
 // - The list never decrypts. Reveal and delete require a sign-in made within the last 5 minutes.
-// - Fail-closed: without PERSONAL_VAULT_ENABLED=true, the KEK and an allow-listed subject, nothing runs.
+// - Fail-closed: without PERSONAL_VAULT_ENABLED=true, the KEK and an allow-listed owner
+//   (PERSONAL_VAULT_ALLOWED_SUBJECTS uuid or PERSONAL_VAULT_ALLOWED_EMAILS verified e-mail), nothing runs.
 // - Secrets never reach logs, analytics, AI/MCP context or error bodies.
 import {
   generatePersonalVaultKey,wrapPersonalVaultKey,unwrapPersonalVaultKey,
@@ -22,10 +23,19 @@ const fail=(error,status)=>reply({ok:false,error},status);
 function allowedSubjects(env){
   return new Set(String(env?.PERSONAL_VAULT_ALLOWED_SUBJECTS||'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>UUID_RE.test(s)));
 }
+const EMAIL_RE=/^[^\s@,]{1,64}@[^\s@,]{1,190}\.[a-z]{2,}$/i;
+function allowedEmails(env){
+  return new Set(String(env?.PERSONAL_VAULT_ALLOWED_EMAILS||'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>EMAIL_RE.test(s)));
+}
+export function vaultActorAllowed(env,actor){
+  if(!actor)return false;
+  if(allowedSubjects(env).has(actor.id))return true;
+  return Boolean(actor.emailVerified&&actor.email&&allowedEmails(env).has(actor.email));
+}
 export function vaultActivation(env){
   if(String(env?.PERSONAL_VAULT_ENABLED||'')!=='true')return {ok:false,reason:'vault_not_enabled'};
   if(!personalCredentialVaultReady(env))return {ok:false,reason:'vault_key_missing'};
-  if(!allowedSubjects(env).size)return {ok:false,reason:'vault_owner_not_configured'};
+  if(!allowedSubjects(env).size&&!allowedEmails(env).size)return {ok:false,reason:'vault_owner_not_configured'};
   if(!env?.SUPABASE_URL||!env?.SUPABASE_PUBLISHABLE_KEY)return {ok:false,reason:'vault_data_unavailable'};
   return {ok:true};
 }
@@ -96,7 +106,9 @@ async function authenticate(request,env){
   const payload=decodeJwtPayload(token);
   const id=String(user?.id||'').toLowerCase();
   if(!UUID_RE.test(id)||String(payload?.sub||'').toLowerCase()!==id)return null;
-  return {id,token,payload};
+  const email=String(user?.email||'').trim().toLowerCase();
+  const emailVerified=Boolean(user?.email_confirmed_at||user?.confirmed_at);
+  return {id,token,payload,email,emailVerified};
 }
 
 async function vaultKey(env,actor,{create=false}={}){
@@ -135,7 +147,7 @@ export async function handlePersonalVaultApi(request,env){
   let actor;
   try{actor=await authenticate(request,env)}catch{return fail('auth_unavailable',502)}
   if(!actor)return fail('auth_required',401);
-  if(!allowedSubjects(env).has(actor.id))return fail('vault_not_enabled_for_account',403);
+  if(!vaultActorAllowed(env,actor))return fail('vault_not_enabled_for_account',403);
   try{
     if(sub==='/items'&&request.method==='GET'){
       const raw=await rows(await rest(env,actor.token,`personal_vault_items?select=${LIST_FIELDS}&order=created_at.desc&limit=200`));

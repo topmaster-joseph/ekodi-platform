@@ -24,7 +24,7 @@ function fakeSupabase(){
     const payload=JSON.parse(Buffer.from(auth.split('.')[1]||'','base64url').toString()||'{}');
     calls.push({url:url.pathname+url.search,method:init.method||'GET',body:init.body});
     if(url.pathname==='/auth/v1/user'){
-      return payload.sub?new Response(JSON.stringify({id:payload.sub})):new Response('{}',{status:401});
+      return payload.sub?new Response(JSON.stringify({id:payload.sub,email:payload.email||'',email_confirmed_at:payload.verified===false?null:'2026-01-01T00:00:00Z'})):new Response('{}',{status:401});
     }
     const table=url.pathname.replace('/rest/v1/','');
     const owner=payload.sub;
@@ -57,6 +57,16 @@ test('vault is fail-closed until flag, KEK, owner allowlist and data are all pre
   assert.equal(status.enabled,false);
   assert.equal(status.aiAccess,false);
   assert.equal(await handlePersonalVaultApi(new Request('https://ekodi.kr/other'),env),null);
+});
+
+test('owner may be allow-listed by verified e-mail held only in a Worker secret',async(t)=>{
+  const sb=fakeSupabase();
+  t.mock.method(globalThis,'fetch',sb.fetchImpl);
+  const byEmail={...env,PERSONAL_VAULT_ALLOWED_SUBJECTS:'',PERSONAL_VAULT_ALLOWED_EMAILS:'owner@example.org'};
+  assert.equal(vaultActivation(byEmail).ok,true);
+  assert.equal((await handlePersonalVaultApi(req('/items',{token:jwt({sub:OTHER,email:'owner@example.org'})}),byEmail)).status,200);
+  assert.equal((await handlePersonalVaultApi(req('/items',{token:jwt({sub:OTHER,email:'owner@example.org',verified:false})}),byEmail)).status,403,'unverified e-mail refused');
+  assert.equal((await handlePersonalVaultApi(req('/items',{token:jwt({sub:OTHER,email:'someone@example.org'})}),byEmail)).status,403);
 });
 
 test('fresh sign-in window uses the newest amr timestamp',()=>{
