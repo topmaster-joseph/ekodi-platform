@@ -112,6 +112,10 @@ test('member client is owner-scoped, admin calls go through admin-only RPCs, no 
   assert.match(m, /owner_id=eq\.' \+ a\.id/);
   assert.match(m, /rpc\/' \+ fn/);
   assert.match(m, /gongbang-request-2026-12/);
+  // Login handoff (#ekodi_token) is consumed once, removed from the address bar, then verified.
+  assert.match(m, /history\.replaceState\(null, '', location\.pathname \+ location\.search\);\n\s+if\(\/\^\[A-Za-z0-9_-\]/);
+  assert.match(m, /'\/auth\/v1\/verify'/);
+  assert.match(read('experience/gongbang/app.js'), /await MB\(\)\.ready/);
   const app = read('experience/gongbang/app.js');
   assert.match(app, /gb-consent/);
   assert.match(app, /010-3501-8542/); // common rule: contact person on every form
