@@ -227,3 +227,20 @@ test('pasted keys are trimmed before the token request',async()=>{
  await collectSnapshot(async(url,init)=>{if(String(url).endsWith('/oauth2/token')){sent=String(init.body);return new Response(JSON.stringify({error:'invalid_client'}),{status:401});}return new Response('{}');});
  assert.match(sent,/client_id=abc&/);assert.match(sent,/client_secret=xyz$/);
 });
+
+test('heartbeat records presence outside market hours without taking the lease',async()=>{
+ const DB=db();const env={DB,INVEST_TOSS_READONLY_ENABLED:'true',TOSS_RELAY_SHARED_SECRET:SECRET};
+ const now=Date.UTC(2026,11,8,16,30); // 01:30 KST
+ process.env.TOSS_RELAY_ID='HOME-PC';process.env.TOSS_RELAY_SHARED_SECRET=SECRET;
+ const fetchImpl=async(url,init={})=>{const u=String(url);
+  if(u.includes('ipify'))return new Response('1.2.3.4');
+  if(u.endsWith('/toss-lease'))return handleTossLease(new Request(u,init),env,{now});
+  throw new Error('no toss call expected at night');};
+ const st={leaseUntil:0,lastPushAt:0,lastLeaseTry:0};
+ assert.equal(await relayStep(st,{now,fetchImpl}),'heartbeat');
+ assert.equal(await relayStep(st,{now:now+60e3,fetchImpl}),'outside_window');
+ const sum=await readTossRelaySummary(env,now);
+ assert.equal(sum.relaysRegistered,1);assert.equal(sum.relaysOnline,1);assert.equal(sum.activeRelay,false);
+ assert.equal(DB.sqlite.prepare('SELECT COUNT(*) n FROM investment_toss_relay_lease').get().n,0);
+ delete process.env.TOSS_RELAY_ID;delete process.env.TOSS_RELAY_SHARED_SECRET;
+});

@@ -13,7 +13,8 @@ import os from 'node:os';
 const TOSS_BASE = 'https://openapi.tossinvest.com';
 const PORT = Number(process.env.TOSS_RELAY_PORT || 8790);
 const HOST = process.env.TOSS_RELAY_HOST || '127.0.0.1';
-const SECRET = String(process.env.TOSS_RELAY_SHARED_SECRET || '');
+// Read lazily so tests and restarts pick up the current value.
+const relaySecret = () => String(process.env.TOSS_RELAY_SHARED_SECRET || '');
 // Trim: pasted keys often carry a trailing space or newline, which Toss rejects as invalid_client.
 const clientId = () => String(process.env.TOSS_CLIENT_ID || '').trim();
 const clientSecret = () => String(process.env.TOSS_CLIENT_SECRET || '').trim();
@@ -39,7 +40,7 @@ function safeEqualHex(a, b) {
 }
 
 // Pure: validate the signed request and build the exact upstream request. Throws {status,code}.
-export function planUpstream({ method, url, headers, now = Date.now(), secret = SECRET, seenNonces }) {
+export function planUpstream({ method, url, headers, now = Date.now(), secret = relaySecret(), seenNonces }) {
   const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
   if (method !== 'GET') fail(405, 'METHOD_NOT_ALLOWED');
   if (!secret || secret.length < 32) fail(503, 'RELAY_NOT_CONFIGURED');
@@ -155,7 +156,7 @@ export async function collectSnapshot(fetchImpl = fetch, now = Date.now()) {
   }
   return out;
 }
-export async function pushSnapshot(snapshot, { fetchImpl = fetch, now = Date.now(), secret = SECRET, url = EKODI_PUSH_URL } = {}) {
+export async function pushSnapshot(snapshot, { fetchImpl = fetch, now = Date.now(), secret = relaySecret(), url = EKODI_PUSH_URL } = {}) {
   const bodyText = JSON.stringify(snapshot);
   const ts = String(now), nonce = crypto.randomBytes(16).toString('hex');
   const res = await fetchImpl(url, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-ekodi-timestamp': ts, 'x-ekodi-nonce': nonce, 'x-ekodi-signature': signPushBody(secret, ts, nonce, bodyText) }, body: bodyText, signal: AbortSignal.timeout(15_000) });
@@ -178,8 +179,8 @@ export function inWindow(now) {
 const LEASE_URL = (process.env.EKODI_TOSS_PUSH_URL || 'https://ekodi.kr/api/control/invest/toss-snapshot').replace(/toss-snapshot$/, 'toss-lease');
 const LEASE_PATH = '/api/control/invest/toss-lease';
 export const relayId = () => String(process.env.TOSS_RELAY_ID || os.hostname() || 'pc').replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 40) || 'pc';
-export async function requestLease({ publicIp = null, lastCode = null, release = false } = {}, { fetchImpl = fetch, now = Date.now(), secret = SECRET, url = LEASE_URL } = {}) {
-  const bodyText = JSON.stringify({ relayId: relayId(), publicIp, lastCode, release });
+export async function requestLease({ publicIp = null, lastCode = null, release = false, heartbeat = false } = {}, { fetchImpl = fetch, now = Date.now(), secret = relaySecret(), url = LEASE_URL } = {}) {
+  const bodyText = JSON.stringify({ relayId: relayId(), publicIp, lastCode, release, heartbeat });
   const ts = String(now), nonce = crypto.randomBytes(16).toString('hex');
   const res = await fetchImpl(url, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-ekodi-timestamp': ts, 'x-ekodi-nonce': nonce, 'x-ekodi-signature': signPushBody(secret, ts, nonce, bodyText, LEASE_PATH) }, body: bodyText, signal: AbortSignal.timeout(15_000) });
   const data = await res.json().catch(() => null);
@@ -194,7 +195,13 @@ async function publicIp(fetchImpl = fetch, now = Date.now()) {
 
 // One scheduler step; state is kept by the caller. Exported for tests.
 export async function relayStep(state, { now = Date.now(), fetchImpl = fetch, interval = 30 } = {}) {
-  if (!inWindow(now)) return 'outside_window';
+  if (!inWindow(now)) {
+    // Presence only (no Toss call, no lease), every 30 minutes, so the owner can see the PC is alive.
+    if (state.lastHeartbeat && now - state.lastHeartbeat < 30 * 60e3) return 'outside_window';
+    state.lastHeartbeat = now;
+    await requestLease({ publicIp: await publicIp(fetchImpl, now), heartbeat: true }, { fetchImpl, now }).catch(() => null);
+    return 'heartbeat';
+  }
   const leader = state.leaseUntil > now + 60e3;
   if (!leader) {
     if (state.blockedIp && state.blockedIp === await publicIp(fetchImpl, now) && now - state.blockedAt < 60 * 60e3) return 'blocked_ip_backoff';
@@ -221,12 +228,18 @@ export async function relayStep(state, { now = Date.now(), fetchImpl = fetch, in
 }
 
 async function runPushLoop() {
-  if (!SECRET || SECRET.length < 32) { console.error('TOSS_RELAY_SHARED_SECRET 미설정'); process.exit(2); }
+  if (relaySecret().length < 32) { console.error('TOSS_RELAY_SHARED_SECRET 미설정'); process.exit(2); }
   const interval = Math.min(240, Math.max(10, Number(process.env.TOSS_PUSH_INTERVAL_MIN || 30)));
   if (process.argv.includes('--once')) {
     const snap = await collectSnapshot();
-    console.log('once', snap.status, snap.code || '', 'accounts', snap.accounts.length, 'relay', relayId(), 'ip', await publicIp());
+    const ip = await publicIp();
+    console.log('once', snap.status, snap.code || '', 'accounts', snap.accounts.length, 'relay', relayId(), 'ip', ip);
+    // Install-time proof: record this PC and the test result on ekodi.kr (presence + snapshot, no lease).
+    const hb = await requestLease({ publicIp: ip, lastCode: snap.code, heartbeat: true }).catch(() => ({ status: 0 }));
+    const pushed = snap.status === 'ok' ? await pushSnapshot(snap).catch(() => 0) : null;
+    console.log('ekodi', hb.status === 200 ? 'connected' : `not_connected(${hb.status})`, pushed == null ? '' : `snapshot_http ${pushed}`);
     const hint = { TOSS_INVALID_CLIENT: 'client_id/secret 오입력(토스 FAQ: 허용 IP와 무관)', TOSS_INVALID_CLIENT_ID: 'client_id 오입력', TOSS_INVALID_CLIENT_SECRET: 'client_secret 오입력', TOSS_IP_NOT_ALLOWED: '이 PC의 공인 IP를 토스 허용 IP에 등록하세요', TOSS_INVALID_REQUEST: '요청 형식 오류(빈 값)', TOSS_RATE_LIMITED: '잠시 후 다시 시도' }[snap.code];
+    if (!hint && snap.status === 'ok') console.log('hint', '토스 조회 성공');
     if (hint) console.log('hint', hint);
     return;
   }
@@ -242,7 +255,7 @@ function startServer() {
   const server = http.createServer(async (req, res) => {
     const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); };
     try {
-      if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true, service: 'ekodi-toss-readonly-relay', configured: Boolean(SECRET && clientId() && clientSecret()), orders: 'impossible' });
+      if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true, service: 'ekodi-toss-readonly-relay', configured: Boolean(relaySecret() && clientId() && clientSecret()), orders: 'impossible' });
       const now = Date.now();
       for (const [n, t] of seenNonces) if (now - t > MAX_SKEW_MS * 2) seenNonces.delete(n);
       while (hits.length && now - hits[0] > 60_000) hits.shift();

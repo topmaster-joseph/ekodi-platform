@@ -121,6 +121,8 @@ export async function handleTossLease(request, env, { now = Date.now(), notify =
     alerted = Boolean(sent?.ok);
     if (alerted) await env.DB.prepare(`UPDATE investment_toss_relays SET alerted_ip=?,alerted_at=? WHERE relay_id=?`).bind(publicIp, iso, relayId).run();
   }
+  // Heartbeat (outside market hours / install test): record presence only, never touch the lease.
+  if (body?.heartbeat === true) return json(200, { ok: true, granted: false, heartbeat: true, alerted });
   await env.DB.prepare(`INSERT OR IGNORE INTO investment_toss_relay_lease(id,holder,expires_at,updated_at) VALUES(1,NULL,?,?)`).bind(iso, iso).run();
   if (body?.release === true) {
     await env.DB.prepare(`UPDATE investment_toss_relay_lease SET holder=NULL,expires_at=?,updated_at=? WHERE id=1 AND holder=?`).bind(iso, iso, relayId).run();
@@ -139,7 +141,8 @@ export async function readTossRelaySummary(env, now = Date.now()) {
     const online = await env.DB.prepare(`SELECT COUNT(*) AS n FROM investment_toss_relays WHERE last_seen_at>=?`).bind(since).first();
     const total = await env.DB.prepare(`SELECT COUNT(*) AS n FROM investment_toss_relays`).first();
     const lease = await env.DB.prepare(`SELECT holder,expires_at FROM investment_toss_relay_lease WHERE id=1`).first();
-    return { relaysRegistered: Number(total?.n || 0), relaysOnline: Number(online?.n || 0), activeRelay: Boolean(lease?.holder && lease.expires_at > new Date(now).toISOString()) };
+    const last = await env.DB.prepare(`SELECT last_seen_at,last_code FROM investment_toss_relays ORDER BY last_seen_at DESC LIMIT 1`).first();
+    return { relaysRegistered: Number(total?.n || 0), relaysOnline: Number(online?.n || 0), activeRelay: Boolean(lease?.holder && lease.expires_at > new Date(now).toISOString()), lastSeenAt: last?.last_seen_at || null, lastCode: last?.last_code || null };
   } catch { return null; }
 }
 
