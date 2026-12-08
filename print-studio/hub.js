@@ -121,17 +121,28 @@ async function loadPrepared(){
     prepared=(Array.isArray(list)?list:[]).filter(p=>KIND[p.kind]&&/^[a-f0-9]{64}$/.test(p.hash)&&Number.isInteger(p.bytes)&&/^\/print\/originals\/[a-z0-9-]+\.(?:png|jpg|pdf)$/.test(p.source)&&!ownHashes.has(p.hash));
   }catch{prepared=[];}
 }
-async function importPrepared(btn){
-  btn.disabled=true;let ok=0;const bad=[];
-  for(const p of prepared){
+/* 자동 등록: 최고관리자가 내 시안·인쇄 주문을 열면 아직 없는 승인 원본을 버튼 없이 등록한다.
+   한 번 자동 등록한 원본(지문)은 이 브라우저에서 다시 자동 등록하지 않는다 → 직접 삭제한 시안이 되살아나지 않음. */
+const AUTO_KEY='ekodi-print-auto-imported';
+function autoDone(){try{return new Set(JSON.parse(localStorage.getItem(AUTO_KEY)||'[]'));}catch{return new Set();}}
+async function autoImportPrepared(){
+  const done=autoDone(),todo=prepared.filter(p=>!done.has(p.hash));
+  if(!todo.length)return;
+  say('승인 원본 '+todo.length+'건을 내 시안에 자동 등록하는 중…');
+  await importPrepared(null,todo);
+  try{for(const p of todo)done.add(p.hash);localStorage.setItem(AUTO_KEY,JSON.stringify([...done].slice(-200)));}catch{}
+}
+async function importPrepared(btn,items=prepared){
+  if(btn)btn.disabled=true;let ok=0;const bad=[];
+  for(const p of items){
     try{
       const r=await fetch(p.source,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('source');const b=await r.blob();
       if(b.size!==p.bytes||await sha(b)!==p.hash)throw Error('integrity');
       await window.EKODIPrintSaveDesign({blob:new Blob([b],{type:p.type}),kind:p.kind,title:p.title,format:p.format,fileName:p.name});ok++;
     }catch{bad.push(p.title);}
   }
-  await loadDesigns();await loadPrepared();renderDesigns();
-  say('준비된 시안 '+ok+'건 등록'+(bad.length?' · 실패 '+bad.length+'건 다시 시도하세요':''),bad.length>0);
+  await loadDesigns();await loadPrepared();if(view==='designs')renderDesigns();
+  say('승인 원본 '+ok+'건 등록'+(bad.length?' · 실패 '+bad.length+'건 다시 시도하세요':''),bad.length>0);
 }
 
 /* ---------- 공통: 주문 세부 입력 ---------- */
@@ -375,7 +386,8 @@ async function start(){
   try{
     if(view==='status'){await renderStatus();return;}
     await Promise.all([loadDesigns(),loadPrices()]);
-    if(view==='designs')await loadPrepared();
+    await loadPrepared();
+    if(prepared.length)await autoImportPrepared();
     view==='designs'?renderDesigns():renderOrders();
   }catch{say('불러오지 못했습니다. 새로고침해 주세요.',true);}
 }
