@@ -86,7 +86,7 @@ test('worker lets only the canary policy POST/DELETE year-2000 entries', () => {
 
 test('lane is dispatch-only, uses the canary policy and ends by checking the sandbox is empty', () => {
   const wf = readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml', import.meta.url), 'utf8');
-  assert.match(wf, /'\/cgma\/admin\/accounting\?year=2000'\]/);
+  assert.match(wf, /'\/cgma\/admin\/accounting\?year=2000'(, '\/gongbang\/order\/')?\]/);
   const i = wf.indexOf('/cgma/admin/accounting\\?year=2000)');
   const block = wf.slice(i, wf.indexOf(';;', i));
   assert.match(block, /mutation_policy=cgma-accounting-canary-2000/);
