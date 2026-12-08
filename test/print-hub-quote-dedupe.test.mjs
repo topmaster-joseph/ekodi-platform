@@ -75,9 +75,9 @@ test('sale price: 와우프레스 원가 × 1.2, 최소 마진 3,000원 (2026-12
   assert.equal(q('flyers','A4 210×297 mm',4000,{sides:'단면'}),24000);
   assert.equal(q('flyers','A4 세로 4분할 재단 · 원지 210×297 mm',4000,{sides:'단면'}),13000,'4분할 = 원지 1,000장 → 최소 원가 10,000원');
   assert.equal(q('booklets','A4 3단 접지 리플릿 · 297×210 mm',500,{sides:'양면'}),105000);
-  assert.equal(q('posters','A2 420×594 mm',100,{sides:'단면'}),129740);
-  assert.equal(q('stickers','업체 협의',1000),24000);
-  assert.equal(q('banners','5000×900 mm',1),20160);
+  assert.equal(q('posters','A2 420×594 mm',100,{sides:'단면'}),62990);
+  assert.equal(q('stickers','업체 협의',1000),10500);
+  assert.equal(q('banners','5000×900 mm',1),16090);
   assert.equal(q('booklets','A5 148×210 mm',100),null,'다쪽 책자는 담당자 견적');
   assert.equal(q('posters','업체 협의',10),null,'크기를 모르면 담당자 견적');
   for(const [k,v] of Object.entries(prices.items))assert.ok(v.source.length>10,k+' cost basis cited');
@@ -139,8 +139,8 @@ test('design fee 0원 self / 30,000원 request and courier shipping 3,000원 onl
 
 test('manager 발주 관리: VAT-excluded sale / vendor cost / margin, existing RLS ledger only, no auto payment or vendor call',()=>{
   const v=prices.vendor;
-  assert.equal(v.name,'와우프레스');
-  for(const k of ['cards','flyers','banners','posters','stickers','booklets'])assert.match(v.items[k].url,/^https:\/\/wowpress\.co\.kr/);
+  assert.deepEqual(['cards','flyers','banners','stickers','posters'].map(k=>v.items[k].vendor),['와우프레스','와우프레스','오프린트미','블루페이퍼','인쇄소 최저가(7곳 비교)']);
+  for(const k of ['cards','flyers','banners','posters','stickers','booklets'])assert.match(v.items[k].url,/^https:\/\//);
   const PRICES=prices,won=n=>Number(n||0).toLocaleString('ko-KR')+'원',KIND={cards:'명함',banners:'현수막',flyers:'전단지'};
   const areaM2=label=>{const m=String(label||'').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i);return m?(Number(m[1])*Number(m[2]))/1e6:0;};
   const src=hub.slice(hub.indexOf('function vendorCostOf('),hub.indexOf('function saleFromVendor('))+hub.slice(hub.indexOf('function vendorCost('),hub.indexOf('function vendorSpec('));
@@ -148,8 +148,8 @@ test('manager 발주 관리: VAT-excluded sale / vendor cost / margin, existing 
   const card={product_key:'cards',format_label:'명함 90×50 mm',quantity:500,design_snapshot:{estimate_krw:7200,print_krw:7200}};
   assert.equal(vendorCost(card),2900);
   assert.equal(marginText(card),'판매가 7,200원 · 외주 원가 약 2,900원 · 마진 4,300원 (60%) · 모두 부가세 별도');
-  assert.equal(vendorCost({product_key:'banners',format_label:'5000×900 mm',quantity:1,design_snapshot:{}}),16800);
-  assert.match(marginText({product_key:'posters',format_label:'A3 297×420 mm',quantity:10,design_snapshot:{estimate_krw:11240}}),/외주 원가 확인필요/);
+  assert.equal(vendorCost({product_key:'banners',format_label:'5000×900 mm',quantity:1,design_snapshot:{}}),13090);
+  assert.match(marginText({product_key:'booklets',format_label:'A5 148×210 mm',quantity:100,design_snapshot:{estimate_krw:11240}}),/외주 원가 확인필요/);
   assert.match(hub,/print_service_operators\?select=role,active&user_id=eq\./);
   assert.match(hub,/\/rest\/v1\/print_quotes',\{method:'POST'/);
   assert.match(hub,/\/rest\/v1\/print_fulfillment_events',\{method:'POST'/);
