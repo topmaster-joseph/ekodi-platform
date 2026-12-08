@@ -45,14 +45,14 @@ test('fails closed without a key and never leaks the key',async()=>{
  assert.equal((await fetchOfficialDailyClose({},'069500')).error,'OFFICIAL_DATA_NOT_CONFIGURED');
  let seen;
  const r=await fetchOfficialDailyClose({DATA_GO_KR_SERVICE_KEY:'SECRET-KEY'},'069500',{now:kst(2026,12,8,14),fetchImpl:async url=>{seen=url;return new Response(body([row()]),{status:200})}});
- assert.equal(r.ok,true);assert.match(seen,/GetStockSecuritiesInfoService_V2\/getStockPriceInfo\?/);assert.match(seen,/likeSrtnCd=069500/);
+ assert.equal(r.ok,true);assert.match(seen,/getStockPriceInfo_V2/);assert.match(seen,/likeSrtnCd=069500/);
  assert.doesNotMatch(JSON.stringify(r),/SECRET-KEY/);
 });
 
 test('falls back to the legacy endpoint and stops on a rejected key',async()=>{
  const urls=[];
  const r=await fetchOfficialDailyClose({DATA_GO_KR_SERVICE_KEY:'k'},'069500',{now:kst(2026,12,8,14),fetchImpl:async url=>{urls.push(url);return urls.length===1?new Response('x',{status:500}):new Response(body(row()),{status:200})}});
- assert.equal(r.ok,true);assert.equal(urls.length,2);assert.match(urls[1],/getStockPriceInfo_V2/);
+ assert.equal(r.ok,true);assert.equal(urls.length,2);assert.match(urls[1],/service\/GetStockSecuritiesInfoService/);
  const calls=[];
  const k=await fetchOfficialDailyClose({DATA_GO_KR_SERVICE_KEY:'k'},'069500',{fetchImpl:async url=>{calls.push(url);return new Response('<OpenAPI_ServiceResponse><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></OpenAPI_ServiceResponse>',{status:200})}});
  assert.equal(k.error,'OFFICIAL_DATA_KEY_REJECTED');assert.equal(calls.length,1);
@@ -74,7 +74,7 @@ test('daily schedule marks paper holdings to the official close once, with no or
   .run(JSON.stringify(ledger),'2026-12-01T00:00:00.000Z','2026-12-01T00:00:00.000Z','2026-12-01T00:00:00.000Z','owner');
  const env={DB,DATA_GO_KR_SERVICE_KEY:'k'};
  const original=globalThis.fetch;let calls=0;
- globalThis.fetch=async()=>{calls++;return new Response(body([row()]),{status:200})};
+ globalThis.fetch=async url=>{calls++;return new Response(body([row({srtnCd:String(url).includes('005930')?'005930':'069500'})]),{status:200})};
  try{
   const before=await runInvestAutopilotSchedule(env,{now:kst(2026,12,8,13,0)});
   assert.equal(before.results[0].officialData.skipped,'before_release_window');
@@ -102,7 +102,7 @@ test('missing key is recorded as not configured without touching the ledger',asy
 
 test('key probe runs at any hour, retries after 20 minutes on failure, and stops after success',async()=>{
  const DB=d1();let calls=0,good=false;
- const fetchImpl=async()=>{calls++;return good?new Response(body([row({basDt:'20261205'})]),{status:200}):new Response('<x>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</x>',{status:200})};
+ const fetchImpl=async()=>{calls++;return good?new Response(body([row({basDt:'20261205',srtnCd:'005930'})]),{status:200}):new Response('<x>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</x>',{status:200})};
  const env={DB,DATA_GO_KR_SERVICE_KEY:'k'};
  const a=await runOfficialDataKeyProbe(env,{now:kst(2026,12,8,11,40),fetchImpl});
  assert.equal(a.status,'failed');assert.equal(a.errorCode,'OFFICIAL_DATA_KEY_REJECTED');
@@ -115,7 +115,7 @@ test('key probe runs at any hour, retries after 20 minutes on failure, and stops
  const res=await handleOfficialDataHealth(new Request('https://ekodi.kr/api/control/invest/official-data/health'),env);
  const json=await res.json();
  assert.equal(res.status,200);assert.equal(json.probe.status,'ok');assert.equal(json.keyPresent,true);
- assert.doesNotMatch(JSON.stringify(json),/"k"|41250|069500/);
+ assert.doesNotMatch(JSON.stringify(json),/"k"|41250|005930/);
  assert.equal(await handleOfficialDataHealth(new Request('https://ekodi.kr/api/control/other'),env),null);
  assert.equal((await handleOfficialDataHealth(new Request('https://ekodi.kr/api/control/invest/official-data/health',{method:'POST'}),env)).status,405);
 });
@@ -127,9 +127,9 @@ test('probe without a key records not_configured',async()=>{
 
 test('an empty answer moves on to the next endpoint and diagnostics carry field names only',async()=>{
  const urls=[];
- const r=await fetchOfficialDailyClose({DATA_GO_KR_SERVICE_KEY:'k'},'069500',{now:kst(2026,12,8,12),fetchImpl:async url=>{urls.push(url);return urls.length<3?new Response(body([{basDt:'20261205',srtnCd:'069500',closePrice:'41250'}]),{status:200}):new Response(body(row({basDt:'20261205'})),{status:200})}});
- assert.equal(r.ok,true);assert.equal(r.endpoint,3);assert.equal(urls.length,3);
+ const r=await fetchOfficialDailyClose({DATA_GO_KR_SERVICE_KEY:'k'},'069500',{now:kst(2026,12,8,12),fetchImpl:async url=>{urls.push(url);return urls.length<2?new Response(body([{basDt:'20261205',srtnCd:'069500',closePrice:'41250'}]),{status:200}):new Response(body(row({basDt:'20261205'})),{status:200})}});
+ assert.equal(r.ok,true);assert.equal(r.endpoint,2);assert.equal(urls.length,2);
  const miss=await fetchOfficialDailyClose({DATA_GO_KR_SERVICE_KEY:'k'},'069500',{now:kst(2026,12,8,12),fetchImpl:async()=>new Response(body([{basDt:'20261205',srtnCd:'069500',closePrice:'41250'}]),{status:200})});
- assert.equal(miss.error,'OFFICIAL_DATA_NO_RECENT_CLOSE');assert.equal(miss.diagnostics.length,3);
+ assert.equal(miss.error,'OFFICIAL_DATA_NO_RECENT_CLOSE');assert.equal(miss.diagnostics.length,2);
  assert.deepEqual(miss.diagnostics[0].fields,['basDt','srtnCd','closePrice']);assert.doesNotMatch(JSON.stringify(miss.diagnostics),/41250/);
 });

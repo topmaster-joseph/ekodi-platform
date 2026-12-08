@@ -5,10 +5,10 @@
 export const INVEST_OFFICIAL_DATA_SCHEMA='ekodi.invest.official-daily-close.v1';
 export const OFFICIAL_DATA_SOURCE='FSC_DATA_GO_KR_STOCK_PRICE';
 export const OFFICIAL_DATA_BASIS='official_daily_close_next_business_day';
-// The portal documents only the V2 base URL; the operation name is not published there, so both
-// spellings are tried before the legacy service. An empty answer moves on to the next endpoint.
+// Production probe 2026-12-08: V2/getStockPriceInfo_V2 answers; V2/getStockPriceInfo and the legacy
+// path return HTTP errors. The legacy path stays as a last resort. This service covers listed stocks
+// only: ETFs/ETNs live in 금융위원회_증권상품시세정보 and are not returned here.
 const ENDPOINTS=Object.freeze([
-  'https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo',
   'https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2',
   'https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo'
 ]);

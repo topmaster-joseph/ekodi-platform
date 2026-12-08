@@ -642,9 +642,9 @@ async function runScheduleForSubject(env,ctx,now){
 
 
 // INVEST-OFFICIAL-DATA-002: daily key/provider health probe (any hour, not tied to holdings).
-// Uses one well-known ETF code; stores only a status code. Retries hourly until it succeeds that day.
+// Uses one large listed stock (삼성전자; ETFs are not in this service); stores only a status code. Retries hourly until it succeeds that day.
 const PROBE_SUBJECT={type:'system',key:'official-data-key-probe'};
-const PROBE_SYMBOL='069500';
+const PROBE_SYMBOL='005930';
 export async function runOfficialDataKeyProbe(env,{now=Date.now(),fetchImpl}={}){
  if(!env?.DB)return {skipped:'database_unavailable'};
  const day=kstDate(now),iso=new Date(now).toISOString(),retryBefore=new Date(now-20*60e3).toISOString();
