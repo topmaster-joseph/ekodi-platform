@@ -8,12 +8,15 @@ const ALLOWED_ORIGINS=new Set(['https://ekodi.kr','https://www.ekodi.kr']);
 // structure-only self inspection covers them. It is deliberately absent from WRITE_ROLES,
 // and the inspector browser blocks every mutation request as a second line of defense.
 const SITE_AI_AUDITOR='site_ai_auditor';
+// EKODI-CHURCHES-003: ministry-area roles (미디어·교육·선교봉사) reach church events only — never
+// members, registry, care, attendance, groups or finance.
+const MINISTRY_ROLES=['church_media','church_education','church_mission'];
 const READ_ROLES={
   church_staff:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
   church_members:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
   church_services:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
   church_care_tasks:['senior_pastor','pastor','care_staff',SITE_AI_AUDITOR],
-  church_events:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
+  church_events:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR,...MINISTRY_ROLES],
   church_attendance:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
   church_attendance_summary:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
   church_groups:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
@@ -35,7 +38,7 @@ const WRITE_ROLES={
   church_members:['senior_pastor','pastor','staff'],
   church_services:['senior_pastor','pastor','staff'],
   church_care_tasks:['senior_pastor','pastor','care_staff'],
-  church_events:['senior_pastor','pastor','care_staff','staff'],
+  church_events:['senior_pastor','pastor','care_staff','staff',...MINISTRY_ROLES],
   church_attendance:['senior_pastor','pastor','staff'],
   church_groups:['senior_pastor','pastor','staff'],
   church_group_members:['senior_pastor','pastor','staff'],

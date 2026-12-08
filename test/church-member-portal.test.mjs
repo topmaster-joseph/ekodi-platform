@@ -76,3 +76,56 @@ test('multi-church switching is explicit and only to an active membership', () =
   assert.equal(churchSwitchTarget(list, 'church-c'), null, 'not a member');
   assert.equal(churchSwitchTarget(null, 'church-a'), null);
 });
+
+import { churchPlatformDelegation } from '../church-member-portal.js';
+import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES as C, tenantAdminNavigationProfile } from '../tenant-admin-policy.js';
+import { SITE_ASSIGNABLE_ROLES } from '../tenant-access-authority.js';
+import { readFileSync as readSrc } from 'node:fs';
+
+const MINISTRY = ['church_media', 'church_education', 'church_mission'];
+
+test('ministry-area roles never reach 교적·헌금·상담·재정·사이트·권한 and are assignable by a church', () => {
+  for (const role of MINISTRY) {
+    for (const closed of [C.people, C.care, C.offerings, C.finance, C.financeManage, C.receipts, C.attendance, C.site, C.access, C.memberRoster]) {
+      assert.equal(tenantAdminCan(role, closed), false, `${role} must not have ${closed}`);
+    }
+    assert.equal(tenantAdminCan(role, C.calendar), true, role);
+    assert.equal(tenantAdminNavigationProfile(role), 'local-operator');
+    assert.ok(SITE_ASSIGNABLE_ROLES.includes(role), role);
+    const r = churchMySections({ membership: m(role) });
+    assert.equal(r.shortcuts.length, 0, `${role}: no sensitive shortcuts`);
+    assert.ok(!r.sections.some((s) => ['design', 'features', 'subscription'].includes(s.id)), role);
+  }
+  assert.equal(tenantAdminCan('church_media', C.worship), true);
+  assert.equal(tenantAdminCan('church_education', C.ministry), true);
+  assert.equal(tenantAdminCan('church_mission', C.ministry), true);
+});
+
+test('church-pastor-api and the DB constraint admit ministry roles for events only', () => {
+  const api = readSrc(new URL('../supabase/functions/church-pastor-api/index.ts', import.meta.url), 'utf8');
+  assert.match(api, /const MINISTRY_ROLES=\['church_media','church_education','church_mission'\];/);
+  const uses = api.split('\n').filter((l) => l.includes('...MINISTRY_ROLES'));
+  assert.equal(uses.length, 2);
+  assert.ok(uses.every((l) => l.trim().startsWith('church_events:')), 'events only');
+  const sql = readSrc(new URL('../supabase/migrations/20261208150000_church_ministry_area_roles.sql', import.meta.url), 'utf8');
+  for (const role of [...MINISTRY, 'site_ai_auditor', 'senior_pastor', 'church_treasurer']) assert.ok(sql.includes(`'${role}'`), role);
+});
+
+test('platform super administrator works in a church only by explicit, expiring, audited delegation', () => {
+  const now = Date.parse('2026-12-08T00:00:00Z');
+  const good = { workspaceId: 'ws-church-a', grantedByRole: 'senior_pastor', reason: '디자인 개편 지원', auditRef: 'aud-1', expiresAt: '2027-01-07T00:00:00Z', scopes: ['design', 'content', 'registry', 'giving'] };
+  const ok = churchPlatformDelegation({ platformRole: 'super_admin', delegation: good, workspaceId: 'ws-church-a', now });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.sections.filter((s) => s.delegated).map((s) => s.id), ['design', 'content']);
+  assert.equal(ok.shortcuts.length, 0, 'sensitive data is never delegable');
+  const deny = (patch, extra = {}) => churchPlatformDelegation({ platformRole: 'super_admin', delegation: { ...good, ...patch }, workspaceId: 'ws-church-a', now, ...extra }).code;
+  assert.equal(churchPlatformDelegation({ platformRole: 'super_admin', workspaceId: 'ws-church-a', now }).code, 'DELEGATION_REQUIRED');
+  assert.equal(deny({ workspaceId: 'ws-other' }), 'DELEGATION_WORKSPACE_MISMATCH');
+  assert.equal(deny({ grantedByRole: 'church_media' }), 'DELEGATION_GRANTOR_INVALID');
+  assert.equal(deny({ reason: ' ' }), 'DELEGATION_REASON_REQUIRED');
+  assert.equal(deny({ auditRef: '' }), 'DELEGATION_AUDIT_REQUIRED');
+  assert.equal(deny({ expiresAt: '2026-12-01T00:00:00Z' }), 'DELEGATION_EXPIRED');
+  assert.equal(deny({ expiresAt: '2027-06-01T00:00:00Z' }), 'DELEGATION_TOO_LONG');
+  assert.equal(deny({ scopes: ['registry', 'giving', 'care'] }), 'DELEGATION_SCOPE_EMPTY');
+  assert.equal(churchPlatformDelegation({ platformRole: 'pastor', delegation: good, workspaceId: 'ws-church-a', now }).code, 'NOT_PLATFORM_ROLE');
+});

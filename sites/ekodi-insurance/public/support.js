@@ -178,6 +178,7 @@
       state.task[task.category] = task.id;
       return;
     }
+    if (id.startsWith('notice-')) { state.tab = 'faq'; queueMicrotask(() => { const n = document.getElementById(id); if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); } }); return; }
     if (DATA.CATEGORIES.some((cat) => cat.id === id && id !== 'emergency')) { state.tab = 'self-service'; state.category = id; return; }
     const tab = ALIASES[id] || id;
     if (PRIMARY.includes(tab)) state.tab = tab;
@@ -201,7 +202,7 @@
   function panelSupport() {
     return el('div', { class: 'tab-panel', id: 'support', role: 'tabpanel' },
       el('p', { class: 'lead' }, T('필요한 업무를 고르면 누가, 어디서, 어떻게 신청하는지 바로 보입니다. 업무별 링크를 그대로 공유할 수 있습니다.', 'Pick a service to see who can apply, where, and how. Every service has its own link you can share.')),
-      contactButtons(), notice(),
+      contactButtons(), notice(), noticeList(1),
       el('div', { class: 'quick-grid' }, [...SELF_CATEGORIES(), DATA.CATEGORIES.find((cat) => cat.id === 'emergency')].map((cat) =>
         el('button', { type: 'button', class: `quick-card${cat.id === 'emergency' ? ' is-emergency' : ''}`, onclick: () => go(cat.id === 'emergency' ? 'emergency' : cat.id) },
           el('strong', {}, L(cat)), el('small', {}, DATA.TASKS.filter((task) => task.category === cat.id).map((task) => L(task.title)).join(' · '))))),
@@ -226,8 +227,20 @@
       el('p', { class: 'privacy-warning' }, T('비밀번호, 인증번호, 주민등록번호·외국인등록번호, 카드번호·금융인증정보, 상세 의료정보는 에코디나 설계사에게 보내지 마세요.', 'Never send passwords, verification codes, resident or foreign registration numbers, card or banking credentials, or detailed medical information to EKODI or your agent.')),
       contactButtons(), composer());
   }
+  // INS-NOTICE-001: dated bilingual notices; each has its own share link (#notice-<id>).
+  function noticeList(limit) {
+    const items = (DATA.NOTICES || []).slice(0, limit || undefined);
+    if (!items.length) return null;
+    return el('section', { class: 'notice-list', 'aria-label': T('공지사항', 'Notices') },
+      el('h3', {}, T('공지사항', 'Notices')),
+      items.map((item) => el('details', { class: 'notice-item', id: `notice-${item.id}` },
+        el('summary', {}, el('time', { datetime: item.date }, item.date), ' ', L(item.title)),
+        el('p', {}, L(item.body)))));
+  }
   function panelFaq() {
     return el('div', { class: 'tab-panel', id: 'faq', role: 'tabpanel' },
+      noticeList(),
+      el('h3', { class: 'faq-heading' }, T('자주 묻는 질문', 'Frequently asked questions')),
       DATA.FAQ.map((item) => el('details', { class: 'faq-item' }, el('summary', {}, L(item.q)), el('p', {}, L(item.a)))),
       el('p', { class: 'boundary' }, T(`공식 연락처 확인 기준: ${DATA.OFFICIAL.checkedAt} · 출처: ${DATA.OFFICIAL.source}. 업무별 세부 화면 주소는 링크 검증 후 추가됩니다.`, `Official contacts checked: ${DATA.OFFICIAL.checkedAt} · Source: KIRI insurer contact table (2024); direct confirmation on the insurer’s site pending. Service-specific deep links are added after link verification.`)));
   }
