@@ -13,8 +13,8 @@ export const KOSIS_POPULATION=Object.freeze({
   publisher:'행정안전부 · KOSIS',itemName:'총인구수',unit:'명',
   sourceUrl:'https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1B040A3'
 });
-// 2026: 광주·전남 통합으로 시도 명칭이 바뀌었을 수 있어 신·구 명칭을 함께 요청하고, 통계표에 없는 이름은 missing으로만 보고한다.
-export const DEFAULT_KOSIS_REGIONS=Object.freeze(['전국','전남광주특별시','전라남도','목포시','무안군']);
+// 2026-12-09 운영 확인: KOSIS DT_1B040A3의 시도 명칭은 '전남광주통합특별시'(광주·전남 통합). 통계표에 없는 이름은 missing으로만 보고한다.
+export const DEFAULT_KOSIS_REGIONS=Object.freeze(['전국','전남광주통합특별시','목포시','무안군']);
 
 export function kosisUrl(apiKey,{objL1='ALL',itmId='ALL',newEstPrdCnt=1}={},spec=KOSIS_POPULATION){
   if(!apiKey||typeof apiKey!=='string')throw new TypeError('kosis_key_missing');
