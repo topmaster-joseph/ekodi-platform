@@ -50,7 +50,8 @@ test('search filter and word export',()=>{
   assert.ok(searchPrograms('소상공인').length>=2);assert.equal(searchPrograms('','biz').length,8);assert.equal(searchPrograms('존재하지않는키워드').length,0);
   const h=wordHtml('제안서','<script>x</script>\n둘째 줄');assert.doesNotMatch(h,/<script>/);assert.match(h,/&lt;script&gt;/);
   assert.equal(apiUrl('','https://ekodi.kr/edu/pro/request/'),'https://ekodi.kr/edu/pro/api/requests');
-  assert.equal(apiUrl('/status?no=1','https://education.example/pro/request/'),'https://education.example/pro/api/requests/status?no=1');
+  assert.equal(apiUrl('status?no=1','https://education.example/pro/request/'),'https://education.example/pro/api/requests/status?no=1');
+  assert.equal(apiUrl('status?no=1','https://ekodi.kr/edu/pro/request/'),'https://ekodi.kr/edu/pro/api/requests/status?no=1');
 });
 test('opportunities: closed vs open, dedupe key, sources registry',()=>{
   assert.equal(noticeStatus({deadline:'2026-11-20'},'2026-12-08'),'마감');assert.equal(noticeStatus({deadline:'2027-01-10'},'2026-12-08'),'모집 중');assert.equal(noticeStatus({deadline:'확인필요'}),'확인필요');
@@ -107,4 +108,25 @@ test('pages exist, link each other, no inline scripts/styles, desk is noindex, p
   const j=readFileSync(new URL('../education/pro/joseph/index.html',import.meta.url),'utf8')+readFileSync(new URL('../education/pro/joseph/profile-data.js',import.meta.url),'utf8');
   assert.doesNotMatch(j,/010-\d|백련동|주민등록|계좌/);assert.match(j,/증빙 확인 중/);
   const r=readFileSync(new URL('../education/pro/request/index.html',import.meta.url),'utf8');assert.match(r,/개인정보 수집·이용 동의/);assert.match(r,/보유 기간/);
+});
+
+test('client code has no leading-slash string literals that the /edu mount would rewrite',()=>{
+  // canonical-surface-router prefixRootLiterals turns '/x' into '/edu/x' inside served JS: that broke
+  // the status lookup ('/status') and the desk stage save ('/stage') on 2026-12-08.
+  for(const f of ['request/request.js','desk/desk.js','programs/programs.js','joseph/joseph.js','package-docs.js','catalog-data.js','opportunities.js','joseph/profile-data.js']){
+    const s=readFileSync(new URL('../education/pro/'+f,import.meta.url),'utf8');
+    const bad=[...s.matchAll(/(["'`])\/(?!\/)([^"'`\r\n]*)\1/g)].map(m=>m[0]).filter(x=>!x.slice(1).startsWith('/edu/'));
+    assert.deepEqual(bad,[],f);
+  }
+});
+test('desk login returns to the desk; mobile tables carry labels',async()=>{
+  const {unlockReturn}=await import('../education-instructor-gate.js');
+  const u=new URL('https://ekodi.kr/edu/study/live/unlock/?back=desk');
+  assert.equal(new URL(unlockReturn(u),u).pathname,'/edu/pro/desk/');
+  const v=new URL('https://education.example/study/live/unlock?back=desk');
+  assert.equal(new URL(unlockReturn(v),v).pathname,'/pro/desk/');
+  assert.equal(unlockReturn(new URL('https://ekodi.kr/edu/study/live/unlock/?back=https://evil.example')),'../');
+  assert.match(readFileSync(new URL('../education/pro/desk/index.html',import.meta.url),'utf8'),/unlock\/\?back=desk/);
+  assert.match(readFileSync(new URL('../education/pro/desk/desk.js',import.meta.url),'utf8'),/'처리'/);
+  assert.match(readFileSync(new URL('../education/pro/site.css',import.meta.url),'utf8'),/td\[data-label\]::before/);
 });

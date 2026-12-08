@@ -19,6 +19,6 @@ function init(){
     const l=a.querySelector('a');l.href='../programs/?program='+p.id+'#designer';l.textContent='맞춤 설계';return a;}));
   $('gallery').replaceChildren(...INSTRUCTOR.gallery.map(g=>{const f=document.createElement('figure');f.className='card';const a=document.createElement('a');a.href=g.href;a.rel='noopener';
     const img=document.createElement('img');img.src=g.src;img.alt=g.alt;img.loading='lazy';img.width=480;img.height=360;a.append(img);const c=document.createElement('figcaption');c.className='note';c.textContent=g.caption+' (공식 영상 썸네일)';f.append(a,c);return f;}));
-  $('growth-body').replaceChildren(...PROFILE.growth.map(g=>{const tr=document.createElement('tr');for(const v of [g.term,g.goal,g.measure]){const td=document.createElement('td');td.textContent=v;tr.append(td);}return tr;}));
+  $('growth-body').replaceChildren(...PROFILE.growth.map(g=>{const tr=document.createElement('tr');for(const [v,l] of [[g.term,'기간'],[g.goal,'목표'],[g.measure,'측정 지표']]){const td=document.createElement('td');td.textContent=v;td.dataset.label=l;tr.append(td);}return tr;}));
 }
 if(typeof document!=='undefined')document.readyState==='loading'?document.addEventListener('DOMContentLoaded',init):init();

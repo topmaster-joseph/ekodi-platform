@@ -883,6 +883,7 @@ jobs:
       SEONAMMEDI_DISPATCH_TOKEN: ${{ secrets.SEONAMMEDI_DISPATCH_TOKEN }}
       POINTS_PRODUCTION_SERVICE_KEY: ${{ secrets.POINTS_PRODUCTION_SERVICE_KEY }}
       VWORLD_API_KEY: ${{ secrets.VWORLD_API_KEY }}
+      INSURANCE_PROD_INTERNAL_TOKEN: ${{ secrets.INSURANCE_PROD_INTERNAL_TOKEN }}
       EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
       EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
     steps:
@@ -915,6 +916,14 @@ jobs:
             echo 'VWorld API key provisioned without printing its value.' >> "$GITHUB_STEP_SUMMARY"
           else
             echo '::notice::VWORLD_API_KEY not provisioned; forest cadastre sync stays disabled'
+          fi
+          # EKODI Insurance cutover: the admin proxy authenticates to the Green insurance API (service binding
+          # INSURANCE_API) with the same internal token the Green API was provisioned with.
+          if [ -n "${INSURANCE_PROD_INTERNAL_TOKEN:-}" ]; then
+            printf '%s' "$INSURANCE_PROD_INTERNAL_TOKEN" | npx --yes wrangler@${WRANGLER_VERSION} secret put INSURANCE_INTERNAL_TOKEN --config wrangler.api.toml >/dev/null
+            echo 'Insurance internal token provisioned without printing its value.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::notice::INSURANCE_PROD_INTERNAL_TOKEN not provisioned; insurance admin proxy stays 503'
           fi
           # Points governance (#6739): sync the owner-provisioned production key (sb_secret_*).
           if [ -n "${POINTS_PRODUCTION_SERVICE_KEY:-}" ]; then
