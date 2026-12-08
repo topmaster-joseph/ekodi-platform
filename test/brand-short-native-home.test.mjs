@@ -83,7 +83,10 @@ test('Lab pilot publicly serves the privacy policy directly under /lab/privacy w
   }),async(url,options)=>{
     assert.equal(url,spec.origin);
     upstream=options;
-    return new Response('<!doctype html><html><head><title>개인정보처리방침 | 에코디연구소</title></head>'+
+    return new Response('<!doctype html><html><head><title>개인정보처리방침 | 에코디연구소</title>'+
+      '<link rel="canonical" href="https://ekodi.kr/ekodilab/privacy.html">'+
+      '<meta property="og:url" content="https://ekodi.kr/ekodilab">'+
+      '<a href="mailto:ekodilab@gmail.com">메일</a></head>'+
       '<body>에코디연구소 개인정보처리방침</body></html>',
       {status:200,headers:{'content-type':'text/html; charset=utf-8','set-cookie':'leak=1'}});
   });
@@ -94,7 +97,13 @@ test('Lab pilot publicly serves the privacy policy directly under /lab/privacy w
   assert.equal(response.headers.get('set-cookie'),null);
   assert.deepEqual(Object.keys(upstream.headers),['accept']);
   assert.equal(upstream.redirect,'manual');
-  assert.ok((await response.text()).includes('에코디연구소'));
+  const body=await response.text();
+  assert.ok(body.includes('에코디연구소'));
+  // Promoted root serves its short address as canonical; email is untouched.
+  assert.match(body,/href="https:\/\/ekodi\.kr\/lab\/privacy\.html"/);
+  assert.match(body,/content="https:\/\/ekodi\.kr\/lab"/);
+  assert.ok(!body.includes('ekodi.kr/ekodilab'));
+  assert.ok(body.includes('ekodilab@gmail.com'));
   const head=await routeNativeBrandHome(new Request('https://ekodi.kr/lab/privacy',{method:'HEAD'}),
     async()=>new Response(null,{status:200,headers:{'content-type':'text/html'}}));
   assert.equal(head.status,200);
