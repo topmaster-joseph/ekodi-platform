@@ -173,3 +173,5 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .hub-price{font-size:17px}.hub-state{margin:0;color:#2b6cb0;font-weight:700}.hub-state.done{color:#184a48}
 .hub-cardact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.hub-cardact:empty{display:none}.hub-reorder{border:1px solid var(--line);background:#fff}
 .hub-pdffig{margin:0 0 12px}.hub-pdffig figcaption{text-align:center;margin-top:4px}
+.hub-ordercard .hub-manager{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:10px;display:grid;gap:8px}
+.hub-margin{margin:0;font-size:.88rem;color:#334;background:#f4f7fb;border-radius:8px;padding:8px 10px}

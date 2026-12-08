@@ -377,8 +377,53 @@ async function statusThumb(row,box){
     const {canvas}=await pdfCanvas(b,360);box.replaceChildren(canvas);
   }catch{box.textContent=KIND[row.product_key]||'시안';}
 }
+/* ---------- 발주 관리 (print_service_operators 관리자 전용, 2026-12-09) ----------
+   판매가·외주 예상원가·마진을 모두 부가세 별도로 보여 주고, 견적 발행 → (고객 승인) → 입금 확인 → 외주 발주 → 제작 → 발송 → 완료를
+   기존 RLS 원장(print_quotes / print_fulfillment_events)에 기록한다. 외주 주문·결제 자체는 관리자가 직접 한다(자동 결제·자동 발주 없음). */
+function vendorCost(r){
+  const v=PRICES&&PRICES.vendor&&PRICES.vendor.items&&PRICES.vendor.items[r.product_key];
+  if(!v||!(Number(v.unit_krw)>0))return null;
+  const qty=Number(r.quantity)||0,label=String(r.format_label||'');let t;
+  if(v.basis==='per_m2'){const a=areaM2(label);if(!a)return null;t=a*v.unit_krw*qty;}
+  else if(v.basis==='per_100')t=Math.ceil(qty/100)*v.unit_krw;
+  else{const n=Number((label.match(/(\d+)\s*분할/)||[])[1])||1;t=v.unit_krw*Math.ceil(qty/n);}
+  if((r.design_snapshot||{}).sides==='양면'&&Number(v.duplex_factor)>1)t*=Number(v.duplex_factor);
+  return Math.round(Math.max(t,Number(v.min_krw)||0)/10)*10;
+}
+function marginText(r){
+  const s=r.design_snapshot||{},sale=Number(s.estimate_krw)||0,print=Number(s.print_krw)||sale,design=Number(s.design_fee_krw)||0,cost=vendorCost(r);
+  if(!sale)return '판매가 견적 전 · 마진 계산 불가';
+  if(cost===null)return '판매가 '+won(sale)+' (부가세 별도) · 외주 원가 확인필요';
+  const m=sale-cost;
+  return '판매가 '+won(sale)+(design?' (인쇄 '+won(print)+' + 제작 '+won(design)+')':'')+' · 외주 원가 약 '+won(cost)+' · 마진 '+won(m)+' ('+Math.round(m/sale*100)+'%) · 모두 부가세 별도';
+}
+function vendorSpec(r){const s=r.design_snapshot||{};return [KIND[r.product_key],r.format_label,s.paper,s.sides,s.color,s.finish,Number(r.quantity).toLocaleString('ko-KR')+(UNIT[r.product_key]||'개'),s.due?'희망 납기 '+s.due:'',r.fulfillment_mode==='courier'?'택배':r.fulfillment_mode==='pickup'?'직접 수령':'수령 협의',r.headline].filter(Boolean).join(' / ');}
+const NEXT=[['payment_verified','입금 확인','입금자명·거래번호'],['vendor_ordered','외주 발주 완료','와우프레스 주문번호'],['production_started','제작 시작','메모'],['shipped','발송','송장번호'],['completed','완료','메모']];
+function managerPanel(r,quote,accepted,events,refresh){
+  const v=PRICES&&PRICES.vendor&&PRICES.vendor.items&&PRICES.vendor.items[r.product_key];
+  const act=el('div',{class:'hub-cardact'}),snap=r.design_snapshot||{};
+  const copy=el('button',{type:'button',class:'button',text:'발주 사양 복사'});
+  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(vendorSpec(r));say('발주 사양을 복사했습니다.');}catch{say(vendorSpec(r));}});
+  act.append(v?el('a',{class:'button',href:v.url,target:'_blank',rel:'noopener',text:(PRICES.vendor.name||'외주처')+'에서 주문'}):null,copy);
+  const record=async(key,label,hint)=>{
+    const t=clean(prompt(label+' — '+hint+'을(를) 입력하세요','')||'',200);if(!t)return;
+    try{await json(auth,'/rest/v1/print_fulfillment_events',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({request_id:r.id,actor_id:auth.id,event_key:key,evidence_ref:(label+': '+t).slice(0,240)})});say(label+' 기록 완료');refresh();}
+    catch{say(label+'을(를) 기록하지 못했습니다. 앞 단계를 먼저 기록하세요.',true);}
+  };
+  if(!quote){
+    const sale=Number(snap.estimate_krw)||0;
+    if(sale){const inc=withVat(sale),ship=Number(snap.shipping_krw)||0,b=el('button',{type:'button',class:'button primary',text:'견적 발행 '+won(inc+ship)+' (부가세 포함)'});
+      b.addEventListener('click',async()=>{b.disabled=true;try{await json(auth,'/rest/v1/print_quotes',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({request_id:r.id,operator_id:auth.id,printing_krw:inc,shipping_krw:ship,quote_notes:'자동 견적 · 단가 기준 '+(PRICES.version||''),valid_until:new Date(Date.now()+7*864e5).toISOString()})});say('견적을 발행했습니다. 고객 승인 후 입금을 확인하세요.');refresh();}catch{say('견적을 발행하지 못했습니다.',true);b.disabled=false;}});
+      act.append(b);}
+  }else if(!accepted)act.append(el('small',{text:'견적 '+won(quote.total_krw)+' · 고객 승인 대기'}));
+  else{const n=NEXT.find(([k])=>!events.has(k)&&!(k==='shipped'&&r.fulfillment_mode!=='courier'));
+    if(n){const b=el('button',{type:'button',class:'button primary',text:n[1]+' 기록'});b.addEventListener('click',()=>record(...n));act.append(b);}}
+  return el('div',{class:'hub-manager'},el('p',{class:'hub-margin',text:marginText(r)}),act);
+}
 async function renderStatus(){
   const rows=await json(auth,'/rest/v1/print_requests?select=id,owner_id,product_key,format_label,quantity,headline,notes,fulfillment_mode,design_snapshot,created_at&order=created_at.desc&limit=100');
+  const ops=await json(auth,'/rest/v1/print_service_operators?select=role,active&user_id=eq.'+auth.id).catch(()=>[]);
+  const manager=Array.isArray(ops)&&ops.some(o=>o.active);
   if(!rows.length){body.replaceChildren(el('p',{class:'hub-empty'},'주문이 없습니다. ',el('a',{href:'/print/orders/',text:'인쇄 주문'}),'에서 신청하세요.'));return;}
   const ids=rows.map(r=>r.id).filter(uuid).join(',');const f='request_id=in.('+ids+')';
   const designIds=[...new Set(rows.map(r=>r.design_snapshot&&r.design_snapshot.design_id).filter(uuid))];
@@ -407,7 +452,7 @@ async function renderStatus(){
         el('small',{text:[KIND[r.product_key],r.format_label,snap.paper,snap.sides,Number(r.quantity).toLocaleString('ko-KR')+'개'].filter(Boolean).join(' / ')}),
         el('b',{class:'hub-price',text:price}),el('p',{class:'hub-state'+(step>=5?' done':''),text:state}),
         e.has('issue_opened')?el('p',{class:'hub-issue',text:'확인 필요 사항이 있습니다. 담당자가 연락드립니다.'}):null),
-      bar,el('div',{class:'hub-cardact'},action,reorder)));
+      bar,el('div',{class:'hub-cardact'},action,reorder),manager?managerPanel(r,quote,acc.has(r.id),e,renderStatus):null));
   }
   body.replaceChildren(list);
   for(const [d,t] of thumbs.slice(0,20))await statusThumb(d,t);
@@ -417,7 +462,7 @@ async function start(){
   auth=session();
   if(!auth){loginGate();return;}
   try{
-    if(view==='status'){await renderStatus();return;}
+    if(view==='status'){await loadPrices();await renderStatus();return;}
     await loadLabels();
     await Promise.all([loadDesigns(),loadPrices()]);
     await loadPrepared();

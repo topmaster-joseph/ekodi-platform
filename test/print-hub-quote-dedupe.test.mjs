@@ -136,3 +136,22 @@ test('design fee 0원 self / 30,000원 request and courier shipping 3,000원 onl
   assert.match(hub,/design_fee_krw:d\.designFee\|\|0,shipping_krw:d\.shipping\|\|0/);
   assert.match(hub,/if\(d\.shipping\)shipLeft=0;/,'combined order pays shipping once');
 });
+
+test('manager 발주 관리: VAT-excluded sale / vendor cost / margin, existing RLS ledger only, no auto payment or vendor call',()=>{
+  const v=prices.vendor;
+  assert.equal(v.name,'와우프레스');
+  for(const k of ['cards','flyers','banners','posters','stickers','booklets'])assert.match(v.items[k].url,/^https:\/\/wowpress\.co\.kr/);
+  const PRICES=prices,won=n=>Number(n||0).toLocaleString('ko-KR')+'원',KIND={cards:'명함',banners:'현수막',flyers:'전단지'};
+  const areaM2=label=>{const m=String(label||'').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i);return m?(Number(m[1])*Number(m[2]))/1e6:0;};
+  const src=hub.slice(hub.indexOf('function vendorCost('),hub.indexOf('function vendorSpec('));
+  const {vendorCost,marginText}=new Function('PRICES','won','areaM2','KIND',src+'return {vendorCost,marginText};')(PRICES,won,areaM2,KIND);
+  const card={product_key:'cards',format_label:'명함 90×50 mm',quantity:500,design_snapshot:{estimate_krw:7200,print_krw:7200}};
+  assert.equal(vendorCost(card),2900);
+  assert.equal(marginText(card),'판매가 7,200원 · 외주 원가 약 2,900원 · 마진 4,300원 (60%) · 모두 부가세 별도');
+  assert.equal(vendorCost({product_key:'banners',format_label:'5000×900 mm',quantity:1,design_snapshot:{}}),16800);
+  assert.match(marginText({product_key:'posters',format_label:'A3 297×420 mm',quantity:10,design_snapshot:{estimate_krw:11240}}),/외주 원가 확인필요/);
+  assert.match(hub,/print_service_operators\?select=role,active&user_id=eq\./);
+  assert.match(hub,/\/rest\/v1\/print_quotes',\{method:'POST'/);
+  assert.match(hub,/\/rest\/v1\/print_fulfillment_events',\{method:'POST'/);
+  assert.doesNotMatch(hub,/tosspayments|wowpress\.co\.kr\/api|fetch\([^)]*wowpress/i,'no automatic payment or vendor API call from the browser');
+});
