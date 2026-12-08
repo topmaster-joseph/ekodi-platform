@@ -51,7 +51,8 @@ test('interest scale and lifecycle rules',()=>{
   assert.equal(classifyLifecycle({interest:40,velocity:80,acceleration:70}),'emerging');
   assert.equal(classifyLifecycle({interest:70,velocity:80}),'growth');
   assert.equal(classifyLifecycle({interest:70,velocity:20}),'decline');
-  assert.equal(classifyLifecycle({interest:70,velocity:80},{longTrend:-0.5}),'resurgence');
+  assert.equal(classifyLifecycle({interest:70,velocity:80},{slump:{first:100,trough:50,recent:90}}),'resurgence');
+  assert.equal(classifyLifecycle({interest:70,velocity:80},{slump:{first:100,trough:75,recent:110}}),'growth'); // seasonal dip is not a resurgence
   assert.equal(classifyLifecycle({interest:null,velocity:80}),'unknown');
 });
 
@@ -74,4 +75,11 @@ test('eti-0.2: Naver relative search averages into velocity; research sources av
   const v=r.dimensions.find(d=>d.id==='velocity');assert.ok(v.score>50&&v.score<100);assert.equal(v.basis.change28dVsPrev28d,0);
   const ind=r.dimensions.find(d=>d.id==='industrial');assert.equal(ind.basis.sources.length,3);assert.ok(ind.score>40&&ind.score<70);
   assert.equal(computeEti({search:{naver}},{now:NOW}).eti,null);
+});
+
+test('eti-0.2.1: a seasonal 25% dip and recovery stays growth; a deep slump and recovery is resurgence',()=>{
+  const seasonal=series(420,(i,n)=>i>=n-28?1500:(i%365>180&&i%365<270?750:1000));
+  assert.notEqual(computeEti({attention:{ko:seasonal}},{now:NOW}).lifecycle,'resurgence');
+  const slump=series(420,(i,n)=>i<90?2000:i<n-28?600:1500);
+  assert.equal(computeEti({attention:{ko:slump}},{now:NOW}).lifecycle,'resurgence');
 });

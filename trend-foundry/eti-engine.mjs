@@ -2,7 +2,7 @@
 // Inputs are observed daily series only. The engine never invents a score: when the data
 // is not enough it returns eti:null with status 'insufficient_data'. Reliability and
 // uncertainty are separate indicators, never folded into ETI.
-export const ETI_VERSION='eti-0.2.0';
+export const ETI_VERSION='eti-0.2.1';
 export const DEFAULT_WEIGHTS=Object.freeze({interest:0.20,velocity:0.20,acceleration:0.10,persistence:0.15,spread:0.10,industrial:0.125,social:0.125});
 export const DIMENSIONS=Object.freeze([
   ['interest','관심도','Interest'],['velocity','변화 속도','Velocity'],['acceleration','변화 가속도','Acceleration'],['persistence','지속성','Persistence'],
@@ -87,10 +87,13 @@ export function forecast(points,{horizons=[4,12],fitWeeks=26}={}){
     backtest:{holdoutWeeks:4,mape:errs.length?r4(mean(errs)):null}};
 }
 
-export function classifyLifecycle(s,{longTrend=null}={}){
+// Resurgence needs a real slump, not a seasonal dip (eti-0.2.1, 2026-12-08: the 0.2.0 rule —
+// 20% below the first 120 days — tagged 5 of 24 watchlist topics, mostly holiday/summer dips):
+// the lowest 90-day mean is ≥40% under the first 90 days and the last 28 days are ≥1.5× that trough.
+export function classifyLifecycle(s,{slump=null}={}){
   const {interest,velocity,acceleration,persistence}=s;
   if(interest==null||velocity==null)return 'unknown';
-  if(velocity>=60&&longTrend!=null&&longTrend<-0.2)return 'resurgence';
+  if(velocity>=60&&slump&&slump.trough<=0.6*slump.first&&slump.recent>=1.5*slump.trough)return 'resurgence';
   if(velocity>=60&&interest<35)return 'signal';
   if(velocity>=60&&interest<50&&(acceleration??50)>=55)return 'emerging';
   if(velocity>=60)return 'growth';
@@ -145,9 +148,11 @@ export function computeEti(input={},{weights=DEFAULT_WEIGHTS,now=new Date()}={})
   const vels=perSource.map(p=>Math.max(-1,Math.min(1,p.velocity)));
   const disagree=vels.length>=2?Math.sqrt(vels.reduce((s,v)=>s+(v-mean(vels))**2,0)/(vels.length-1)):null;
   const uncertainty=(cv==null&&disagree==null)?null:r1(clamp(100*(0.6*Math.min(cv??0.5,1)+0.4*Math.min(disagree??0.5,1))));
-  const longTrend=att&&att.length>=300?(mean(att.slice(-120,-28).map(p=>p.value))/(mean(att.slice(0,120).map(p=>p.value))||1))-1:null;
+  let slump=null;
+  if(att&&att.length>=300){const v=att.map(p=>p.value),body=v.slice(0,-28),means=[];for(let i=0;i+90<=body.length;i+=30)means.push(mean(body.slice(i,i+90)));
+    if(means.length>=3&&means[0]>0)slump={first:means[0],trough:Math.min(...means.slice(1)),recent:mean(v.slice(-28))}}
   const scores=Object.fromEntries(DIMENSIONS.map(d=>[d.id,dims[d.id].score]));
-  const lifecycle=classifyLifecycle(scores,{longTrend});
+  const lifecycle=classifyLifecycle(scores,{slump});
   return {
     engine:ETI_VERSION,status:enough?'ok':'insufficient_data',eti,availableWeight:r4(wsum),weights,
     dimensions:DIMENSIONS.map(d=>({...d,score:dims[d.id].score,weight:weights[d.id],contribution:enough&&dims[d.id].score!=null?r1(weights[d.id]*dims[d.id].score/wsum):null,basis:dims[d.id].basis})),
