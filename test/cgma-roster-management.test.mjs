@@ -33,3 +33,12 @@ test('member table shows 가입연도 between 납부일자 and 업종 and edits 
   assert.match(src, /tr\[data-row\]/);
   assert.match(src, /return startEdit\(Number\(rowHit\.dataset\.row\)\)/);
 });
+
+test('상인회 정관은 장·조 탭으로 보고, 공개 정관 주소로 공유한다', () => {
+  const s = readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8');
+  assert.match(s, /data-bylaw-chapter=/);
+  assert.match(s, /data-bylaw-article=/);
+  assert.match(s, /data-bylaw-share="doc"/);
+  assert.match(s, /PUBLIC_URL='https:\/\/ekodi\.kr\/cgma\/resource\?id=bylaws'/);
+  assert.match(s, /navigator\.share/);
+});
