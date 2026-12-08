@@ -297,7 +297,7 @@ async function session(request) {
 }
 
 function roleLabel(role) {
-  return ({ senior_pastor:'담임목회자', pastor:'목회자', care_staff:'돌봄 담당', staff:'운영 담당', viewer:'조회 담당' })[role] || role || '교회 담당자';
+  return ({ senior_pastor:'담임목회자', pastor:'목회자', care_staff:'돌봄 담당', church_media:'미디어 담당', church_education:'교육 담당', church_mission:'선교·봉사 담당', staff:'운영 담당', viewer:'조회 담당' })[role] || role || '교회 담당자';
 }
 
 function rowToEntry(row, includePrivate = false) {
