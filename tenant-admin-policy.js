@@ -19,6 +19,12 @@ export const TENANT_ADMIN_ROLE_CAPABILITIES=Object.freeze({
   marketer:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.customers,TENANT_ADMIN_CAPABILITIES.reviews,TENANT_ADMIN_CAPABILITIES.sales,TENANT_ADMIN_CAPABILITIES.marketing]),client_editor:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.customers,TENANT_ADMIN_CAPABILITIES.reviews,TENANT_ADMIN_CAPABILITIES.sales,TENANT_ADMIN_CAPABILITIES.marketing]),
   accounting_manager:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.sales,TENANT_ADMIN_CAPABILITIES.finance,TENANT_ADMIN_CAPABILITIES.confirmations]),accountant:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.sales,TENANT_ADMIN_CAPABILITIES.finance,TENANT_ADMIN_CAPABILITIES.confirmations]),
   store_staff:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.catalog,TENANT_ADMIN_CAPABILITIES.orders,TENANT_ADMIN_CAPABILITIES.customers,TENANT_ADMIN_CAPABILITIES.reviews,TENANT_ADMIN_CAPABILITIES.sales,TENANT_ADMIN_CAPABILITIES.inventory,TENANT_ADMIN_CAPABILITIES.operations]),staff:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.operations,TENANT_ADMIN_CAPABILITIES.people,TENANT_ADMIN_CAPABILITIES.attendance,TENANT_ADMIN_CAPABILITIES.activities,TENANT_ADMIN_CAPABILITIES.worship,TENANT_ADMIN_CAPABILITIES.calendar,TENANT_ADMIN_CAPABILITIES.ministry,TENANT_ADMIN_CAPABILITIES.reports]),
+  // EKODI-CHURCHES-003 (2026-12-08, owner-approved): ministry-area church roles. Each works only in its own
+  // ministry (content, broadcast, events, classes, mission news). None holds people/care/offerings/finance/
+  // site/access, so 교적·헌금·상담·심방 stay closed; church-pastor-api grants them events only.
+  church_media:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.worship,TENANT_ADMIN_CAPABILITIES.calendar,TENANT_ADMIN_CAPABILITIES.marketing,TENANT_ADMIN_CAPABILITIES.ai]),
+  church_education:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.activities,TENANT_ADMIN_CAPABILITIES.calendar,TENANT_ADMIN_CAPABILITIES.ministry,TENANT_ADMIN_CAPABILITIES.ai]),
+  church_mission:Object.freeze([TENANT_ADMIN_CAPABILITIES.dashboard,TENANT_ADMIN_CAPABILITIES.activities,TENANT_ADMIN_CAPABILITIES.calendar,TENANT_ADMIN_CAPABILITIES.ministry,TENANT_ADMIN_CAPABILITIES.ai]),
   // SITE-AI-AUDITOR-001 (2026-12-07): church site AI system inspector. Read/view capabilities only —
   // never financeManage/site/access/language, so banking·ledger writes and settings stay out of reach;
   // church data writes are server-gated by church-pastor-api WRITE_ROLES, which exclude this role.
@@ -31,7 +37,7 @@ const TENANT_ADMIN_NAVIGATION_PROFILE_BY_ROLE=Object.freeze({
   super_admin:'delegated-manager',platform_admin:'delegated-manager',tenant_admin:'delegated-manager',store_owner:'delegated-manager',owner:'delegated-manager',admin:'delegated-manager',client_admin:'delegated-manager',senior_pastor:'delegated-manager',workspace_admin:'delegated-manager',
   hq_manager:'delegated-manager',manager:'delegated-manager',pastor:'delegated-manager',church_treasurer:'delegated-manager',church_finance:'delegated-manager',marketing_manager:'delegated-manager',accounting_manager:'delegated-manager',
   care_staff:'local-operator',marketer:'local-operator',client_editor:'local-operator',accountant:'local-operator',store_staff:'local-operator',staff:'local-operator',
-  client_viewer:'viewer',viewer:'viewer',site_ai_auditor:'local-operator',member:'viewer',
+  client_viewer:'viewer',viewer:'viewer',site_ai_auditor:'local-operator',church_media:'local-operator',church_education:'local-operator',church_mission:'local-operator',member:'viewer',
   external_vendor:'external-specialist',external_developer:'external-specialist',
 });
 export function normalizeTenantAdminRole(role){return String(role||'').trim().toLowerCase();}
