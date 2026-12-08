@@ -61,23 +61,23 @@ test('card studio previews the picked card and saves it to 내 시안 (own RLS r
   assert.match(cards,/\$\('saveDesign'\)\.disabled=!good/);
 });
 
-test('sale price = outsourced cost (VAT incl.) / 1.1 x 1.1 margin, from 오프린트미 cost basis (2026-12-08)',()=>{
+test('sale price: 와우프레스 원가 × 1.2, 최소 마진 3,000원 (2026-12-09); 원가 미확인 품목은 시장 단가',()=>{
   const PRICES=prices;
   assert.deepEqual([prices.pricing.cost_vat_included,prices.pricing.vat_rate,prices.pricing.margin],[true,0.1,0.1]);
-  const fn=hub.slice(hub.indexOf('function estimate('),hub.indexOf('\n}\n',hub.indexOf('function estimate('))+2);
+  const fn=hub.slice(hub.indexOf('function vendorCostOf('),hub.indexOf('\n}\n',hub.indexOf('function estimate('))+2);
   const sale=hub.slice(hub.indexOf('function saleFromCost('),hub.indexOf('}\n',hub.indexOf('function saleFromCost('))+2);
   const est=new Function('PRICES',[hub.match(/function areaM2\(.*\n/)[0],fn,sale,'return estimate;'].join('\n'))(PRICES);
   const q=(product_key,format_label,qty,o)=>est({product_key,format_label},qty,o);
-  assert.equal(q('cards','명함 양면 90×50 mm',500,{sides:'양면'}),7200,'소유자 결제 500매 7,200원 원가 → 판매가(부가세 별도) 7,200원');
-  assert.equal(q('cards','명함 양면 90×50 mm',1000,{sides:'양면'}),14400);
-  assert.equal(q('cards','명함 90×50 mm',100,{sides:'단면'}),3000,'최소 주문 금액');
-  assert.equal(q('flyers','A4 210×297 mm',2000,{sides:'단면'}),49500);
-  assert.equal(q('flyers','A4 210×297 mm',4000,{sides:'단면'}),66000);
-  assert.equal(q('flyers','A4 세로 4분할 재단 · 원지 210×297 mm',4000,{sides:'단면'}),41250,'4분할 = 원지 1,000장');
+  assert.equal(q('cards','명함 양면 90×50 mm',500,{sides:'양면'}),6480,'원가 3,480원 + 최소 마진 3,000원');
+  assert.equal(q('cards','명함 양면 90×50 mm',1000,{sides:'양면'}),9960);
+  assert.equal(q('cards','명함 90×50 mm',100,{sides:'단면'}),5900,'와우프레스 최소 2,900원 + 3,000원');
+  assert.equal(q('flyers','A4 210×297 mm',2000,{sides:'단면'}),13000);
+  assert.equal(q('flyers','A4 210×297 mm',4000,{sides:'단면'}),24000);
+  assert.equal(q('flyers','A4 세로 4분할 재단 · 원지 210×297 mm',4000,{sides:'단면'}),13000,'4분할 = 원지 1,000장 → 최소 원가 10,000원');
   assert.equal(q('booklets','A4 3단 접지 리플릿 · 297×210 mm',500,{sides:'양면'}),105000);
   assert.equal(q('posters','A2 420×594 mm',100,{sides:'단면'}),129740);
   assert.equal(q('stickers','업체 협의',1000),24000);
-  assert.equal(q('banners','5000×900 mm',1),32500);
+  assert.equal(q('banners','5000×900 mm',1),20160);
   assert.equal(q('booklets','A5 148×210 mm',100),null,'다쪽 책자는 담당자 견적');
   assert.equal(q('posters','업체 협의',10),null,'크기를 모르면 담당자 견적');
   for(const [k,v] of Object.entries(prices.items))assert.ok(v.source.length>10,k+' cost basis cited');
@@ -143,7 +143,7 @@ test('manager 발주 관리: VAT-excluded sale / vendor cost / margin, existing 
   for(const k of ['cards','flyers','banners','posters','stickers','booklets'])assert.match(v.items[k].url,/^https:\/\/wowpress\.co\.kr/);
   const PRICES=prices,won=n=>Number(n||0).toLocaleString('ko-KR')+'원',KIND={cards:'명함',banners:'현수막',flyers:'전단지'};
   const areaM2=label=>{const m=String(label||'').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i);return m?(Number(m[1])*Number(m[2]))/1e6:0;};
-  const src=hub.slice(hub.indexOf('function vendorCost('),hub.indexOf('function vendorSpec('));
+  const src=hub.slice(hub.indexOf('function vendorCostOf('),hub.indexOf('function saleFromVendor('))+hub.slice(hub.indexOf('function vendorCost('),hub.indexOf('function vendorSpec('));
   const {vendorCost,marginText}=new Function('PRICES','won','areaM2','KIND',src+'return {vendorCost,marginText};')(PRICES,won,areaM2,KIND);
   const card={product_key:'cards',format_label:'명함 90×50 mm',quantity:500,design_snapshot:{estimate_krw:7200,print_krw:7200}};
   assert.equal(vendorCost(card),2900);

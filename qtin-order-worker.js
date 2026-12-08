@@ -12,6 +12,7 @@ import {
   assessConfirmation, maskName, csvEscape, absoluteQtmUrl, SHIPPING_FEE, DELIVERY_METHODS, CHURCH_PICKUP_ADDRESS,
 } from './qtin-order-core.js';
 import * as ekodipay from './ekodipay-core.js';
+import { handlePrintPay, PRINT_PAY_BASE } from './print-pay-worker.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
 
 const BASE = '/qtin';
@@ -1622,6 +1623,8 @@ export async function handleRequest(request, env, now = new Date()) {
   const url = new URL(request.url);
   const path = cleanPath(url.pathname);
   const method = request.method;
+  // EKODI-PRINT-PAY-001: ekodi.kr/print/pay* (에코디인쇄 카드결제) shares this Worker's live Toss keys and D1.
+  if (path === PRINT_PAY_BASE || path.startsWith(`${PRINT_PAY_BASE}/`)) return handlePrintPay(request, env);
 
   if (path === `${API}/health`) {
     const readiness = paymentReadiness(env);

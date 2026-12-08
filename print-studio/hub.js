@@ -61,8 +61,24 @@ const dueHint=()=>el('small',{class:'hub-hint',id:'hubDueHint',text:'오늘부�
 let PRICES=null;
 async function loadPrices(){try{const r=await fetch('/print/unit-prices.json',{cache:'no-store'});PRICES=r.ok?await r.json():null;}catch{PRICES=null;}}
 function areaM2(label){const m=String(label||'').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i);return m?(Number(m[1])*Number(m[2]))/1e6:0;}
+/* 2026-12-09 소유자 지시: 와우프레스 원가가 있는 품목은 판매가 = max(원가×1.2, 원가+3,000원) (부가세 별도).
+   원가 미확인 품목(포스터·스티커·책자)은 기존 시장 단가(items, confirmed)로 계산한다. 서버(print-pay-core.js)와 같은 식. */
+function vendorCostOf(key,label,qty,sides){
+  const v=PRICES&&PRICES.vendor&&PRICES.vendor.items&&PRICES.vendor.items[key];
+  if(!v||!(Number(v.unit_krw)>0)||!(qty>0))return null;
+  let t;label=String(label||'');
+  if(v.basis==='per_m2'){const a=areaM2(label);if(!a)return null;t=a*v.unit_krw*qty;}
+  else if(v.basis==='per_100')t=Math.ceil(qty/100)*v.unit_krw;
+  else{const n=Number((label.match(/(\d+)\s*분할/)||[])[1])||1;t=v.unit_krw*Math.ceil(qty/n);}
+  if(sides==='양면'&&Number(v.duplex_factor)>1)t*=Number(v.duplex_factor);
+  return Math.round(Math.max(t,Number(v.min_krw)||0)/10)*10;
+}
+function saleFromVendor(cost){const q=(PRICES&&PRICES.pricing)||{};const k=Number(q.vendor_markup)||1.2,m=Number(q.min_margin_krw)||3000;return Math.round(Math.max(cost*k,cost+m)/10)*10;}
 function estimate(row,qty,o={}){
+  const vc=vendorCostOf(row.product_key,row.format_label,qty,o.sides);
+  if(vc!==null)return saleFromVendor(vc);
   const p=PRICES&&PRICES.items&&PRICES.items[row.product_key];
+  if(PRICES&&PRICES.vendor&&PRICES.vendor.items&&Number((PRICES.vendor.items[row.product_key]||{}).unit_krw)>0)return null;   // 원가 품목인데 규격을 못 읽으면 담당자 견적
   if(!p||p.confirmed!==true||!(Number(p.unit_krw)>0)||!(qty>0))return null;
   const label=String(row.format_label||'');
   if(p.label_match&&!new RegExp(p.label_match).test(label))return null;   // 단가 기준과 다른 규격(예: 다쪽 책자)은 담당자 견적
@@ -112,7 +128,10 @@ async function designBlob(a,row){if(blobs.has(row.id))return blobs.get(row.id);c
 const status=root.querySelector('#hubStatus');
 function say(t,error=false){status.textContent=t;status.dataset.error=String(error);}
 const body=root.querySelector('#hubBody');
-let auth=null,designs=[],kind='',ownHashes=new Set(),prepared=[];
+let auth=null,designs=[],kind='',ownHashes=new Set(),prepared=[],placed=[];
+/* 카드 결제(토스, /print/pay — 서버가 단가표로 금액을 다시 계산) */
+const payHref=ids=>'/print/pay/?ids='+ids.filter(uuid).join(',');
+const payButton=ids=>el('a',{class:'button primary hub-go hub-pay',href:payHref(ids),text:'카드 결제하기'});
 
 function loginGate(){
   const back=encodeURIComponent('https://ekodi.kr/print/'+view+'/');
@@ -220,6 +239,7 @@ async function placeOrder(row,d){
     fulfillment_mode:d.recv,terms_version:'print-request-2026-12'};
   const r=await req(auth,'/rest/v1/print_requests',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify(payload)});
   if(!r.ok){const t=await r.text().catch(()=>'');throw Error(/daily_limit/.test(t)?'daily_limit':'order');}
+  if(d.estimate)placed.push(id);   // 자동 견적 주문은 바로 카드 결제로 이어진다
   // 인쇄 담당자가 받을 수 있게 시안 원본을 주문 파일함에 복사 (실패해도 주문은 유지, 진행 현황에서 표시)
   try{const b=await designBlob(auth,row);const up=await req(auth,'/storage/v1/object/ekodi-print-artwork/'+auth.id+'/'+id+'/'+crypto.randomUUID()+'.'+row.file_extension,{method:'POST',headers:{'content-type':b.type||Object.keys(TYPES).find(k=>TYPES[k]===row.file_extension),'x-upsert':'false'},body:b});return up.ok;}catch{return false;}
 }
@@ -262,7 +282,7 @@ async function showDesign(row,box){
   const go=el('button',{type:'button',class:'button primary hub-go',text:'인쇄 주문하기'});
   const gate=()=>{const priced=fields.est.dataset.priced==='true';confirm.hidden=!priced;if(!priced)ok.checked=false;go.disabled=priced&&!ok.checked;go.textContent=priced?'견적 확인 후 주문하기':'인쇄 주문하기';};
   fields.est.addEventListener('estimate',()=>{ok.checked=false;gate();});ok.addEventListener('change',gate);gate();
-  go.addEventListener('click',async()=>{go.disabled=true;try{const d=readFields(fields);if(d.estimate&&!ok.checked)throw Error('quote');d.shipping=d.estimate?shippingFor(withVat(d.estimate),d.recv):0;const attached=await placeOrder(row,d);say('주문 접수 · '+row.title+' '+d.quantity.toLocaleString('ko-KR')+'개'+(d.estimate?' · 견적 '+won(d.estimate):'')+(attached?'':' (파일 첨부 재확인 필요)'));go.replaceWith(el('a',{class:'button primary hub-go',href:'/print/status/',text:'접수됨 · 진행 현황 보기'}));}catch(e){say(orderError(e),true);gate();}});
+  go.addEventListener('click',async()=>{go.disabled=true;placed.length=0;try{const d=readFields(fields);if(d.estimate&&!ok.checked)throw Error('quote');d.shipping=d.estimate?shippingFor(withVat(d.estimate),d.recv):0;const attached=await placeOrder(row,d);say('주문 접수 · '+row.title+' '+d.quantity.toLocaleString('ko-KR')+'개'+(d.estimate?' · 견적 '+won(d.estimate):'')+(attached?'':' (파일 첨부 재확인 필요)'));const ids=placed.splice(0);go.replaceWith(ids.length?payButton(ids):el('a',{class:'button primary hub-go',href:'/print/status/',text:'접수됨 · 진행 현황 보기'}));}catch(e){say(orderError(e),true);gate();}});
   const versions=row._versions>1?' · 이전 판 '+(row._versions-1)+'건 보관':'';
   const remove=el('button',{type:'button',class:'button hub-delete',text:'이 시안 삭제'});
   remove.addEventListener('click',async()=>{
@@ -356,14 +376,14 @@ function renderOrders(){
   const common=el('div',{class:'hub-grid hub-common'},el('label',{},'희망 납기',due,dueHint()),el('label',{},'수령',recv),el('label',{class:'wide'},'요청사항',note));
   submit.addEventListener('click',async()=>{
     if(due.value&&due.value<minDue()){say(orderError(Error('due')),true);return;}
-    submit.disabled=true;let done=0,fail='',noFile=0;
+    submit.disabled=true;placed.length=0;let done=0,fail='',noFile=0;
     const sumPriced=[...picked.values()].map(x=>x.fields.refresh()).filter(Boolean).reduce((a,b)=>a+b,0);let shipLeft=shippingFor(withVat(sumPriced),recv.value);
     for(const {row,fields} of [...picked.values()]){
       try{const d=readFields(fields,{due:due.value,recv:recv.value,note:note.value});if(d.estimate&&!ok.checked)throw Error('quote');d.shipping=d.estimate?shipLeft:0;if(!(await placeOrder(row,d)))noFile++;if(d.shipping)shipLeft=0;done++;}
       catch(e){fail=orderError(e);if(['daily_limit','due','quote'].includes(e.message))break;}
     }
     say(done?'주문 '+done+'건 접수'+(noFile?' · 파일 첨부 재확인 '+noFile+'건':'')+(fail?' · '+fail:''):fail,!!fail);
-    if(done){submit.replaceWith(el('a',{class:'button primary hub-go',href:'/print/status/',text:'진행 현황 보기'}));}else gate();
+    if(done){const ids=placed.splice(0);submit.replaceWith(ids.length?payButton(ids):el('a',{class:'button primary hub-go',href:'/print/status/',text:'진행 현황 보기'}));}else gate();
   });
   body.replaceChildren(list,common,total,confirm,submit);
 }
@@ -380,16 +400,7 @@ async function statusThumb(row,box){
 /* ---------- 발주 관리 (print_service_operators 관리자 전용, 2026-12-09) ----------
    판매가·외주 예상원가·마진을 모두 부가세 별도로 보여 주고, 견적 발행 → (고객 승인) → 입금 확인 → 외주 발주 → 제작 → 발송 → 완료를
    기존 RLS 원장(print_quotes / print_fulfillment_events)에 기록한다. 외주 주문·결제 자체는 관리자가 직접 한다(자동 결제·자동 발주 없음). */
-function vendorCost(r){
-  const v=PRICES&&PRICES.vendor&&PRICES.vendor.items&&PRICES.vendor.items[r.product_key];
-  if(!v||!(Number(v.unit_krw)>0))return null;
-  const qty=Number(r.quantity)||0,label=String(r.format_label||'');let t;
-  if(v.basis==='per_m2'){const a=areaM2(label);if(!a)return null;t=a*v.unit_krw*qty;}
-  else if(v.basis==='per_100')t=Math.ceil(qty/100)*v.unit_krw;
-  else{const n=Number((label.match(/(\d+)\s*분할/)||[])[1])||1;t=v.unit_krw*Math.ceil(qty/n);}
-  if((r.design_snapshot||{}).sides==='양면'&&Number(v.duplex_factor)>1)t*=Number(v.duplex_factor);
-  return Math.round(Math.max(t,Number(v.min_krw)||0)/10)*10;
-}
+function vendorCost(r){return vendorCostOf(r.product_key,r.format_label,Number(r.quantity)||0,(r.design_snapshot||{}).sides);}
 function marginText(r){
   const s=r.design_snapshot||{},sale=Number(s.estimate_krw)||0,print=Number(s.print_krw)||sale,design=Number(s.design_fee_krw)||0,cost=vendorCost(r);
   if(!sale)return '판매가 견적 전 · 마진 계산 불가';
@@ -399,7 +410,7 @@ function marginText(r){
 }
 function vendorSpec(r){const s=r.design_snapshot||{};return [KIND[r.product_key],r.format_label,s.paper,s.sides,s.color,s.finish,Number(r.quantity).toLocaleString('ko-KR')+(UNIT[r.product_key]||'개'),s.due?'희망 납기 '+s.due:'',r.fulfillment_mode==='courier'?'택배':r.fulfillment_mode==='pickup'?'직접 수령':'수령 협의',r.headline].filter(Boolean).join(' / ');}
 const NEXT=[['payment_verified','입금 확인','입금자명·거래번호'],['vendor_ordered','외주 발주 완료','와우프레스 주문번호'],['production_started','제작 시작','메모'],['shipped','발송','송장번호'],['completed','완료','메모']];
-function managerPanel(r,quote,accepted,events,refresh){
+function managerPanel(r,quote,accepted,events,refresh,paid){
   const v=PRICES&&PRICES.vendor&&PRICES.vendor.items&&PRICES.vendor.items[r.product_key];
   const act=el('div',{class:'hub-cardact'}),snap=r.design_snapshot||{};
   const copy=el('button',{type:'button',class:'button',text:'발주 사양 복사'});
@@ -410,7 +421,14 @@ function managerPanel(r,quote,accepted,events,refresh){
     try{await json(auth,'/rest/v1/print_fulfillment_events',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({request_id:r.id,actor_id:auth.id,event_key:key,evidence_ref:(label+': '+t).slice(0,240)})});say(label+' 기록 완료');refresh();}
     catch{say(label+'을(를) 기록하지 못했습니다. 앞 단계를 먼저 기록하세요.',true);}
   };
-  if(!quote){
+  if(paid){
+    act.append(el('small',{text:'카드 결제 완료 '+won(paid.amount)+(paid.paidAt?' · '+String(paid.paidAt).slice(0,16).replace('T',' '):'')}));
+    const step=!paid.vendor?['vendor','외주 발주 완료','와우프레스 주문번호']:(!paid.shipped&&r.fulfillment_mode==='courier')?['shipped','발송','송장번호']:!paid.completed?['completed','완료','']:null;
+    if(step){const b=el('button',{type:'button',class:'button primary',text:step[1]+' 기록'});
+      b.addEventListener('click',async()=>{const ref=step[0]==='completed'?'완료':clean(prompt(step[1]+' — '+step[2]+'을(를) 입력하세요','')||'',200);if(!ref)return;b.disabled=true;
+        try{const x=await fetch('/print/pay/api/admin/progress',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+auth.token},body:JSON.stringify({orderId:paid.orderId,step:step[0],ref})});if(!x.ok)throw Error();say(step[1]+' 기록 완료');refresh();}
+        catch{say(step[1]+'을(를) 기록하지 못했습니다.',true);b.disabled=false;}});act.append(b);}
+  }else if(!quote){
     const sale=Number(snap.estimate_krw)||0;
     if(sale){const inc=withVat(sale),ship=Number(snap.shipping_krw)||0,b=el('button',{type:'button',class:'button primary',text:'견적 발행 '+won(inc+ship)+' (부가세 포함)'});
       b.addEventListener('click',async()=>{b.disabled=true;try{await json(auth,'/rest/v1/print_quotes',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({request_id:r.id,operator_id:auth.id,printing_krw:inc,shipping_krw:ship,quote_notes:'자동 견적 · 단가 기준 '+(PRICES.version||''),valid_until:new Date(Date.now()+7*864e5).toISOString()})});say('견적을 발행했습니다. 고객 승인 후 입금을 확인하세요.');refresh();}catch{say('견적을 발행하지 못했습니다.',true);b.disabled=false;}});
@@ -424,6 +442,8 @@ async function renderStatus(){
   const rows=await json(auth,'/rest/v1/print_requests?select=id,owner_id,product_key,format_label,quantity,headline,notes,fulfillment_mode,design_snapshot,created_at&order=created_at.desc&limit=100');
   const ops=await json(auth,'/rest/v1/print_service_operators?select=role,active&user_id=eq.'+auth.id).catch(()=>[]);
   const manager=Array.isArray(ops)&&ops.some(o=>o.active);
+  let pay={items:{}};try{const pr=await fetch('/print/pay/api/status?ids='+rows.map(r=>r.id).filter(uuid).slice(0,100).join(','),{headers:{authorization:'Bearer '+auth.token},cache:'no-store'});if(pr.ok)pay=await pr.json();}catch{}
+  const paidOf=id=>(pay.items||{})[id]||null;
   if(!rows.length){body.replaceChildren(el('p',{class:'hub-empty'},'주문이 없습니다. ',el('a',{href:'/print/orders/',text:'인쇄 주문'}),'에서 신청하세요.'));return;}
   const ids=rows.map(r=>r.id).filter(uuid).join(',');const f='request_id=in.('+ids+')';
   const designIds=[...new Set(rows.map(r=>r.design_snapshot&&r.design_snapshot.design_id).filter(uuid))];
@@ -434,7 +454,8 @@ async function renderStatus(){
   const list=el('div',{class:'hub-statuslist'}),thumbs=[];
   for(const r of rows){
     const e=ev.get(r.id)||new Set(),snap=r.design_snapshot||{};
-    const step=e.has('completed')?5:e.has('shipped')?4:(e.has('production_started')||e.has('vendor_ordered')||e.has('payment_verified'))?3:acc.has(r.id)?2:q.has(r.id)?1:0;
+    const paid=paidOf(r.id);
+    const step=paid?(paid.completed?5:paid.shipped?4:paid.vendor?3:2):e.has('completed')?5:e.has('shipped')?4:(e.has('production_started')||e.has('vendor_ordered')||e.has('payment_verified'))?3:acc.has(r.id)?2:q.has(r.id)?1:0;
     const bar=el('ol',{class:'hub-steps'},STEPS.map((s,i)=>el('li',{class:i<=step?'on':'',text:s})));
     const quote=q.get(r.id);let action=null;
     if(quote&&!acc.has(r.id)&&r.owner_id===auth.id){
@@ -442,8 +463,9 @@ async function renderStatus(){
       action=live?el('button',{type:'button',class:'button primary',text:'견적 '+won(quote.total_krw)+' 승인'}):el('small',{text:'견적 기한 만료 · 재견적 요청 필요'});
       if(live)action.addEventListener('click',async()=>{action.disabled=true;try{await json(auth,'/rest/v1/print_quote_acceptances',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({request_id:r.id,quote_id:quote.id,owner_id:auth.id,agreed_total_krw:quote.total_krw,terms_version:'print-quote-accept-2026-12'})});say('견적 승인 완료');renderStatus();}catch{say('승인하지 못했습니다. 다시 시도하세요.',true);action.disabled=false;}});
     }
-    const price=quote?won(quote.total_krw):snap.estimate_krw?'자동 견적 '+won(snap.estimate_krw)+' (부가세 별도)':'견적 준비 중';
-    const state=STATUS_TEXT[step]+(snap.due&&step<4?' (희망 납기 '+snap.due.replace(/-/g,'.')+')':'');
+    const price=paid?'카드 결제 완료 '+won(paid.amount)+' (부가세 포함)':quote?won(quote.total_krw):snap.estimate_krw?'자동 견적 '+won(snap.estimate_krw)+' (부가세 별도)':'견적 준비 중';
+    if(!paid&&!quote&&snap.estimate_krw&&r.owner_id===auth.id&&pay.payReady!==false)action=el('a',{class:'button primary hub-pay',href:payHref([r.id]),text:'카드 결제'});
+    const state=(paid&&step===2?'결제 완료 · 외주 발주 준비 중':STATUS_TEXT[step])+(snap.due&&step<4?' (희망 납기 '+snap.due.replace(/-/g,'.')+')':'');
     const design=designOf.get(snap.design_id),thumb=el('div',{class:'hub-thumb','aria-hidden':'true',text:KIND[r.product_key]||'시안'});
     if(design)thumbs.push([design,thumb]);
     const reorder=uuid(snap.design_id)&&r.owner_id===auth.id?el('a',{class:'button hub-reorder',href:'/print/orders/?reorder='+snap.design_id+'&qty='+Number(r.quantity),text:'재주문'}):null;
@@ -452,7 +474,7 @@ async function renderStatus(){
         el('small',{text:[KIND[r.product_key],r.format_label,snap.paper,snap.sides,Number(r.quantity).toLocaleString('ko-KR')+'개'].filter(Boolean).join(' / ')}),
         el('b',{class:'hub-price',text:price}),el('p',{class:'hub-state'+(step>=5?' done':''),text:state}),
         e.has('issue_opened')?el('p',{class:'hub-issue',text:'확인 필요 사항이 있습니다. 담당자가 연락드립니다.'}):null),
-      bar,el('div',{class:'hub-cardact'},action,reorder),manager?managerPanel(r,quote,acc.has(r.id),e,renderStatus):null));
+      bar,el('div',{class:'hub-cardact'},action,reorder),manager?managerPanel(r,quote,acc.has(r.id),e,renderStatus,paid):null));
   }
   body.replaceChildren(list);
   for(const [d,t] of thumbs.slice(0,20))await statusThumb(d,t);
