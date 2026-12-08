@@ -12,5 +12,10 @@ select jsonb_build_object(
   'admin_rpc', to_regprocedure('public.gongbang_admin_requests(integer)') is not null,
   'admin_rpc_anon_denied', not has_function_privilege('anon', 'public.gongbang_admin_requests(integer)', 'execute'),
   'partner_rpc_anon_denied', not has_function_privilege('anon', 'public.gongbang_admin_partners(integer)', 'execute'),
-  'admin_helper', to_regprocedure('public.is_platform_admin()') is not null
+  'admin_helper', to_regprocedure('public.is_platform_admin()') is not null,
+  'staff_table_rls', coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.gongbang_staff')), false),
+  'staff_table_closed', not has_table_privilege('authenticated', 'public.gongbang_staff', 'insert') and not has_table_privilege('anon', 'public.gongbang_staff', 'select'),
+  'staff_helper', to_regprocedure('public.is_gongbang_staff()') is not null,
+  'staff_set_anon_denied', not has_function_privilege('anon', 'public.gongbang_staff_set(text,boolean)', 'execute'),
+  'review_uses_staff', exists(select 1 from pg_policies where schemaname='public' and tablename='gongbang_requests' and qual like '%is_gongbang_staff%')
 ) as result;

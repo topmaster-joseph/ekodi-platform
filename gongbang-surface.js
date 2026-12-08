@@ -53,8 +53,9 @@ export async function handleGongbang(request, env, helpers){
     const result = estimateGongbang({ module:p.get('module'), quantity:p.get('quantity'), level:p.get('level') || 'standard' });
     return json(result, result.ok ? 200 : 400, 'no-store');
   }
-  if(sub === '/admin' || sub === '/manage' || sub.startsWith('/manage/')){
-    return withHeaders(new Response(null, { status:307, headers:{ location:'https://ekodi.kr/admin' } }), 'no-store');
+  // Site admin entry (site-AI hub links /gongbang/admin/services): the Gongbang staff desk lives in /gongbang/my/.
+  if(sub === '/admin' || sub.startsWith('/admin/') || sub === '/manage' || sub.startsWith('/manage/')){
+    return withHeaders(new Response(null, { status:307, headers:{ location:'/gongbang/my/' } }), 'no-store');
   }
   if(STATIC_FILES.has(sub) || /^\/img\/[a-z]{2,12}\.webp$/.test(sub)) return staticAsset(env, request, '/gongbang' + sub);
   if(PAGE_PATHS.has(sub)) return allowDataOrigin(await htmlAsset(env, request, '/gongbang/', 'gongbang'));

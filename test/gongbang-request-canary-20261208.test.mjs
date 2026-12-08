@@ -34,10 +34,34 @@ test('gongbang canary refuses everything else', () => {
 
 test('authenticated lane seeds, runs and always cleans up verifier rows', () => {
   const wf = fs.readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml', import.meta.url), 'utf8');
-  assert.match(wf, /'\/gongbang\/order\/'\]/);
+  assert.match(wf, /'\/gongbang\/order\/', '\/gongbang\/my\/'\]/);
   assert.match(wf, /mutation_policy=gongbang-request-canary/);
-  assert.match(wf, /- name: Remove Gongbang verifier rows\n\s+if: always\(\) && inputs\.surface_path == '\/gongbang\/order\/'/);
+  assert.match(wf, /- name: Remove Gongbang verifier rows\n\s+if: always\(\) && startsWith\(inputs\.surface_path, '\/gongbang\/'\)/);
+  assert.match(wf, /delete from public\.gongbang_staff where user_id=\(select id from auth\.users where lower\(email\)='\$VERIFIER_EMAIL'\)/);
   assert.match(wf, /remaining'\)" = 0/);
   // Cleanup touches only the verifier's own rows.
   for (const m of wf.matchAll(/delete from public\.gongbang_requests where ([^;]+);/g)) assert.match(m[1], /owner_id=\(select id from auth\.users where lower\(email\)='\$VERIFIER_EMAIL'\)/);
+});
+
+import { GONGBANG_STAFF_CANARY_POLICY as S } from '../scripts/ekodi-background-browser-worker.mjs';
+test('staff canary writes only the seeded target with a marked reply', () => {
+  const T = 'abcdef12-0000-4000-8000-0000000000aa', OTHER = 'abcdef12-0000-4000-8000-0000000000bb';
+  const reply = JSON.stringify({ status:'answered', staff_note:'[EKODI 점검] 담당자 답변 저장 시험' });
+  process.env.EKODI_BROWSER_CANARY_TARGET = T;
+  try {
+    assert.equal(isAllowedCanaryMutation(S, 'PATCH', `${API}?id=eq.${T}`, reply), true);
+    assert.equal(isAllowedCanaryMutation(S, 'POST', 'https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/gongbang_admin_requests', '{"p_limit":200}'), true);
+    assert.equal(isAllowedCanaryMutation(S, 'POST', 'https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/gongbang_staff_list', '{}'), true);
+    const bad = (m, u, b) => assert.equal(isAllowedCanaryMutation(S, m, u, b), false, `${m} ${u} ${b}`);
+    bad('PATCH', `${API}?id=eq.${OTHER}`, reply);                                   // a real member's request
+    bad('PATCH', `${API}?id=eq.${T}&status=eq.received`, reply);                    // extra filters
+    bad('PATCH', `${API}?status=eq.received`, reply);                               // bulk
+    bad('PATCH', `${API}?id=eq.${T}`, JSON.stringify({ status:'answered', staff_note:'실제 답변' }));
+    bad('PATCH', `${API}?id=eq.${T}`, JSON.stringify({ status:'answered', staff_note:'[EKODI 점검]', item:'x' }));
+    bad('PATCH', `${API}?id=eq.${T}`, JSON.stringify({ status:'approved', staff_note:'[EKODI 점검]' }));
+    bad('POST', 'https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/gongbang_staff_set', '{"p_email":"x@y.z","p_active":true}');
+    bad('PATCH', API.replace('gongbang_requests', 'gongbang_partner_applications') + `?id=eq.${T}`, reply);
+    delete process.env.EKODI_BROWSER_CANARY_TARGET;
+    bad('PATCH', `${API}?id=eq.${T}`, reply);                                       // no pinned target → nothing
+  } finally { delete process.env.EKODI_BROWSER_CANARY_TARGET; }
 });

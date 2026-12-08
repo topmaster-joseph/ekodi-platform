@@ -30,7 +30,10 @@ on:
         # '필요하면 입력 제출도 가능하게'): submit one '[EKODI 점검]' production request, see a staff reply
         # (seeded by the job through the database, admin UI itself is not exercised), cancel the request,
         # then every verifier Gongbang row is deleted and zero remaining is proven. Dispatch-only.
-        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/']
+        # /gongbang/my/ (GONGBANG-STAFF-CANARY-001, owner decision 2026-12-08 option 1): the verifier is made a
+        # job-scoped Gongbang staff member, saves a '[EKODI 점검]' reply on the one request the job seeded (id pinned
+        # via EKODI_BROWSER_CANARY_TARGET), sees it as the member, then staff role and rows are removed (0 proven).
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/', '/gongbang/my/']
       device_profile:
         required: true
         type: choice
@@ -134,6 +137,17 @@ jobs:
             -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'gongbang seed failed'; exit 1; }
           test "$(echo "$out" | jq 'length')" = 1 || { echo 'gongbang seed matched no verifier'; exit 1; }
           echo 'Gongbang verifier seed ready (one answered request).'
+      - name: Grant job-scoped Gongbang staff and seed target (gongbang staff canary only)
+        if: inputs.surface_path == '/gongbang/my/'
+        run: |
+          set -euo pipefail
+          sql="delete from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); insert into public.gongbang_staff(user_id,source) select id,'ekodi-auth-browser-ephemeral' from auth.users where lower(email)='$VERIFIER_EMAIL' on conflict (user_id) do nothing; insert into public.gongbang_requests(request_key,owner_id,module_key,item,quantity,finish_level,idea,terms_version) select gen_random_uuid(),u.id,'goods','점검',1,'basic','[EKODI 점검] 담당자 시험','gongbang-request-2026-12' from auth.users u where lower(u.email)='$VERIFIER_EMAIL' returning id;"
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'gongbang staff seed failed'; exit 1; }
+          target="$(echo "$out" | jq -r 'if length==1 then .[0].id else "" end')"
+          [[ "$target" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo 'gongbang staff seed returned no target'; exit 1; }
+          echo "EKODI_BROWSER_CANARY_TARGET=$target" >> "$GITHUB_ENV"
+          echo 'Gongbang job-scoped staff ready; one seeded target request.'
       - name: Build authenticated task
         env:
           SURFACE: ${{ inputs.surface_path || '/mnubiz/members' }}
@@ -166,6 +180,11 @@ jobs:
               mutation_policy=gongbang-request-canary
               actions='[{"type":"waitFor","selector":"#gb-form","timeoutMs":25000},{"type":"fill","selector":"#gb-qty","value":"1"},{"type":"fill","selector":"#gb-form textarea[name=idea]","value":"[EKODI 점검] 자동 점검 의뢰"},{"type":"click","selector":"#gb-consent"},{"type":"click","selector":"#gb-request"},{"type":"waitFor","selector":"#gb-msg strong","timeoutMs":15000},{"type":"assertText","text":"의뢰가 정상 접수되었습니다"},{"type":"assertText","text":"GB-"},{"type":"goto","path":"/gongbang/my/"},{"type":"waitFor","selector":"li.gb-item[data-request-status=received]","timeoutMs":20000},{"type":"assertText","text":"[EKODI 점검] 담당자 답변 확인"},{"type":"snapshot"},{"type":"click","selector":"li.gb-item[data-request-status=received] button[data-cancel]"},{"type":"waitFor","selector":"li.gb-item[data-request-status=cancelled]","timeoutMs":15000},{"type":"assertText","text":"취소됨"},{"type":"snapshot"}]'
               ;;
+            /gongbang/my/)
+              # 담당자 답변 실증: 담당자 화면 → 시드 의뢰(테스트 표시) 상태 '답변 완료'·답변 저장 → 회원 화면에서 답변 확인. 담당자 지정 칸은 안 보여야 함.
+              mutation_policy=gongbang-staff-canary
+              actions='[{"type":"waitFor","selector":"li[data-staff-test][data-staff-kind=requests]","timeoutMs":25000},{"type":"assertHidden","selector":"#gb-crew-form"},{"type":"select","selector":"li[data-staff-test][data-staff-kind=requests] select","value":"answered"},{"type":"fill","selector":"li[data-staff-test][data-staff-kind=requests] textarea","value":"[EKODI 점검] 담당자 답변 저장 시험"},{"type":"click","selector":"li[data-staff-test][data-staff-kind=requests] button[data-save]"},{"type":"waitFor","selector":"#gb-staff-msg","timeoutMs":15000},{"type":"assertText","text":"저장했습니다"},{"type":"goto","path":"/gongbang/my/"},{"type":"waitFor","selector":"li.gb-item[data-request-status=answered]","timeoutMs":20000},{"type":"assertText","text":"[EKODI 점검] 담당자 답변 저장 시험"},{"type":"snapshot"}]'
+              ;;
             /cgma/admin/accounting)
               # 상인회 수입·지출: the server must answer role=manager for a site admin (화면 표시 '총무 관리'),
               # and the ledger table must render. No save is attempted; every write is blocked by the worker.
@@ -197,15 +216,15 @@ jobs:
             echo '- evidence: page text and screenshots are not recorded (member data protection)'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Remove Gongbang verifier rows
-        if: always() && inputs.surface_path == '/gongbang/order/'
+        if: always() && startsWith(inputs.surface_path, '/gongbang/')
         run: |
           set -euo pipefail
           test -n "${EKODI_VERIFIER_MGMT:-}" || exit 0
-          sql="delete from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); select count(*)::int as remaining from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL');"
+          sql="delete from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); delete from public.gongbang_staff where user_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); select (select count(*) from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'))::int + (select count(*) from public.gongbang_staff where user_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'))::int as remaining;"
           out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo '::error::gongbang cleanup failed'; exit 1; }
           test "$(echo "$out" | jq -r '.[0].remaining')" = 0 || { echo '::error::gongbang verifier rows remain'; exit 1; }
-          echo 'Gongbang verifier rows removed; 0 remain.'
+          echo 'Gongbang verifier rows and job-scoped staff role removed; 0 remain.'
       - name: Revoke job-scoped site-admin role
         if: always()
         run: |
