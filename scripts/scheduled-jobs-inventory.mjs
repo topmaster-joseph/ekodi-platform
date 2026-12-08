@@ -91,6 +91,48 @@ export function runsPerDay(cron) {
   if (dom !== '*') n = n / 30;
   return n;
 }
+// SCHED-PHASE-001 (2026-12-06): 거버너(schedule-governor)는 '빈도'를 관리한다 —
+// 사다리의 모든 단계가 분은 그대로 두고 시간 간격만 늘린다('17 * * * *' ->
+// '17 */2 * * *'). 그래서 같은 분에 여러 작업이 몰리는 '위상' 은 어느 단계에서도
+// 그대로 남는다. 2026-12-06 측정: :17 에 6개가 동시에 깨어나 API 할당량을 한꺼번에
+// 소진했고, 그날 세 번 바닥났다. 아래 두 함수는 그 위상을 잰다. 순수 함수라
+// 경계를 단위 시험으로 고정할 수 있다.
+
+/** 크론이 '한 시간 안에서' 깨어나는 분들. 매시 도는 작업만 뜻이 있다. */
+export function minutesFired(cron) {
+  const parts = String(cron || '').trim().split(/\s+/);
+  if (parts.length < 5) return [];
+  const [mi, hr] = parts;
+  if (hr !== '*') return []; // 매시가 아니면 시간당 부하가 아니다
+  if (mi === '*') return Array.from({ length: 60 }, (_, i) => i);
+  if (/^\*\/\d+$/.test(mi)) {
+    const step = Number(mi.slice(2));
+    if (!Number.isFinite(step) || step <= 0) return [];
+    const out = []; for (let m = 0; m < 60; m += step) out.push(m); return out;
+  }
+  if (!/^[\d,]+$/.test(mi)) return [];
+  const out = [];
+  for (const part of mi.split(',')) {
+    const n = Number(part);
+    if (Number.isInteger(n) && n >= 0 && n < 60 && !out.includes(n)) out.push(n);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/** 분마다 몇 개의 매시 작업이 깨어나는지. 많이 몰린 순으로 돌려준다. */
+export function hourlyMinuteLoad(jobs = []) {
+  const byMinute = new Map();
+  for (const job of Array.isArray(jobs) ? jobs : []) {
+    for (const minute of minutesFired(job?.cron)) {
+      if (!byMinute.has(minute)) byMinute.set(minute, []);
+      byMinute.get(minute).push(job.source || job.id || String(job?.name || '?'));
+    }
+  }
+  return [...byMinute.entries()]
+    .map(([minute, sources]) => ({ minute, count: sources.length, sources: sources.sort() }))
+    .sort((a, b) => b.count - a.count || a.minute - b.minute);
+}
+
 export function readRegistry() { return existsSync(REGISTRY) ? JSON.parse(readFileSync(REGISTRY, 'utf8')) : { jobs: [] }; }
 
 export function renderDoc(registry) {
