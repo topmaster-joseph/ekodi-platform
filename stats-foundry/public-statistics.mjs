@@ -27,12 +27,12 @@ export const sources = Object.freeze([
   src('wto','WTO Stats','world','https://stats.wto.org/','catalog_only'),
   src('eurostat','Eurostat','world','https://ec.europa.eu/eurostat/','catalog_only')
 ].map(Object.freeze));
-// 세계 → 대한민국 → 전라남도 → 목포시·무안군 → 청계면 → 목포대 후문 상권.
+// 세계 → 대한민국 → 전남광주통합특별시(KOSIS 명칭, 2026) → 목포시·무안군 → 청계면 → 목포대 후문 상권.
 // 지역 단계는 KOSIS·SGIS 키 연결 또는 자체 설문 전까지 '미연동'으로만 표시한다.
 export const regionPath = Object.freeze([
   {id:'world',ko:'세계',en:'World',geo:'WLD',status:'live'},
   {id:'korea',ko:'대한민국',en:'Republic of Korea',geo:'KOR',status:'live'},
-  {id:'jeonnam',ko:'전라남도',en:'Jeollanam-do',geo:null,status:'needs_kosis_key'},
+  {id:'jeonnam',ko:'전남광주통합특별시',en:'Jeonnam-Gwangju Special City',geo:null,status:'needs_kosis_key'},
   {id:'mokpo-muan',ko:'목포시·무안군',en:'Mokpo-si · Muan-gun',geo:null,status:'needs_kosis_key'},
   {id:'cheonggye',ko:'청계면',en:'Cheonggye-myeon',geo:null,status:'needs_sgis_key'},
   {id:'mnu-backgate',ko:'목포대 후문 상권',en:'MNU back-gate district',geo:null,status:'needs_local_survey'}
