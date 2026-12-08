@@ -25,15 +25,20 @@ test('/churches is a reserved platform service and never resolves as a tenant wo
 test('catalogue sizes match the brief and nothing is claimed as built yet', () => {
   assert.equal(CHURCH_STUDIOS.length, 12);
   assert.equal(CHURCH_THEMES.length, 12);
-  assert.equal(CHURCH_REFERENCES.length, 11);
+  assert.equal(CHURCH_REFERENCES.length, 12);
   for (const s of [...CHURCH_STUDIOS, ...CHURCH_THEMES]) assert.notEqual(s.status, 'available', s.id);
   for (const p of CHURCH_PLAN_PROPOSALS) assert.equal(p.status, 'proposal');
   for (const r of CHURCH_REFERENCES) {
     assert.match(r.url, /^https:\/\//);
-    assert.equal(r.review, 'unverified');
-    assert.equal(r.findings, null, 'no unverified findings recorded');
+    if (r.review === 'reviewed') {
+      assert.match(r.lastReviewedAt, /^\d{4}-\d{2}-\d{2}$/, `${r.id} has a review date`);
+      assert.ok(r.findings?.ko && r.findings?.en && r.findings.sources?.length, `${r.id} cites sources`);
+    } else {
+      assert.equal(r.review, 'unverified');
+      assert.equal(r.findings, null, 'no unverified findings recorded');
+    }
   }
-  assert.equal(new Set(CHURCH_REFERENCES.map((r) => r.url)).size, 11, 'no duplicate references');
+  assert.equal(new Set(CHURCH_REFERENCES.map((r) => r.url)).size, 12, 'no duplicate references');
   for (const s of CHURCH_STUDIOS) assert.ok(s.reuse, `${s.id} names the existing service it reuses`);
   assert.ok(CHURCH_STATUS.available && CHURCH_STATUS.proposal);
 });
@@ -49,7 +54,8 @@ test('pages render honest status, KO/EN and no payment entry', () => {
   const refs = churchesReferencesHtml('ko');
   for (const r of CHURCH_REFERENCES) assert.ok(refs.includes(r.name), r.name);
   assert.ok(refs.includes('rel="noopener nofollow external"'));
-  assert.ok(refs.includes('검토 완료 0건'));
+  assert.ok(refs.includes('검토 완료 1건'));
+  assert.ok(refs.includes('data-ref-findings="webchurch"'));
   const sub = churchesSubscribeHtml('ko');
   assert.ok(sub.includes('검토안'));
   assert.ok(sub.includes('결제와 유료 개통을 받지 않습니다'));
