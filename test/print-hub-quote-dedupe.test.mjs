@@ -106,7 +106,7 @@ test('approved card originals (6) are offered as prepared originals with verifie
 
 test('super-admin: approved originals register automatically (no button), once per original so deleted ones stay deleted',()=>{
   assert.match(hub,/await loadPrepared\(\);\n    if\(prepared\.length\)await autoImportPrepared\(\);/);
-  assert.match(hub,/const todo=prepared\.filter\(p=>!done\.has\(p\.hash\)\)/);
+  assert.match(hub,/todo=prepared\.filter\(p=>!done\.has\(p\.hash\)\)/);
   assert.match(hub,/localStorage\.setItem\(AUTO_KEY/);
   assert.match(hub,/if\(admin!==true\)return;/,'only the server-verified platform admin');
   assert.match(hub,/if\(b\.size!==p\.bytes\|\|await sha\(b\)!==p\.hash\)throw Error\('integrity'\)/,'fingerprint check before saving');
