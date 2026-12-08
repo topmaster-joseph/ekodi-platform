@@ -12,7 +12,7 @@ const paragraph=(h,value)=>h.append(text('p',value,'muted'));
 const notice=(h,value)=>h.append(text('p',value,'notice'));
 function showGuest(){
  $('sectionTitle').textContent=labels[page]||'처음';
- $('serviceStage').textContent='소개 공개 · 회원서비스 준비';
+ $('serviceStage').textContent='공개 운영 · 로그인 후 이용';
  document.querySelectorAll('[data-guest-nav]').forEach(link=>{link.href=loginUrl();link.hidden=false});
  $('contentDescription').textContent=page===''?'서로를 존중하며 천천히 알아가는 동행입니다.':'로그인 후 이용 가능한 기능은 개통 상태에 따라 달라집니다.';
  if(page!==''){
