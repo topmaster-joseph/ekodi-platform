@@ -6,6 +6,7 @@
 param(
   [ValidateSet('manage','list','register','open','delete')][string]$Action='manage',
   [string]$Site='',
+  [string]$Account='',
   [switch]$RememberPasswords
 )
 $ErrorActionPreference='Stop'
@@ -22,7 +23,19 @@ function Assert-EkodiLocalHuman {
   if((Get-Process -Id $PID).SessionId -le 0){throw 'SITE_VAULT_SESSION_ZERO_FORBIDDEN'}
   if(-not [Environment]::GetFolderPath('LocalApplicationData')){throw 'SITE_VAULT_USER_PROFILE_REQUIRED'}
 }
-function Get-EkodiSite($InputSite){
+function Get-EkodiAccountLabel($InputAccount){
+  # Optional local display label (e.g. '에코디교회') so one origin can keep
+  # several isolated logins. Never a password, token or e-mail address.
+  $value=[string]$InputAccount
+  if(-not $value){return ''}
+  if($value -cne $value.Trim() -or $value.Contains('@') -or $value -match ' {2}' -or
+     $value -notmatch '^[0-9A-Za-z\u3131-\u318E\uAC00-\uD7A3](?:[0-9A-Za-z\u3131-\u318E\uAC00-\uD7A3 ._-]{0,38}[0-9A-Za-z\u3131-\u318E\uAC00-\uD7A3])?$'){
+    throw 'SITE_VAULT_ACCOUNT_LABEL_INVALID'
+  }
+  return $value.Normalize([Text.NormalizationForm]::FormC)
+}
+function Get-EkodiSite($InputSite,$InputAccount=''){
+  $accountLabel=Get-EkodiAccountLabel $InputAccount
   $value=([string]$InputSite).Trim()
   if(-not $value -or $value.Length -gt 2048 -or $value -notmatch '^https://' -or $value -match '[\x00-\x20\x7f]'){
     throw 'SITE_VAULT_PUBLIC_HTTPS_REQUIRED'
@@ -44,10 +57,15 @@ function Get-EkodiSite($InputSite){
   $startUrl=$origin+$uri.AbsolutePath
   $sha=[Security.Cryptography.SHA256]::Create()
   try {
-    $bytes=[Text.Encoding]::UTF8.GetBytes($origin)
+    # Unlabelled vaults keep the original sha256(origin) identifier.
+    $idSource=$origin
+    if($accountLabel){$idSource=$origin+"`naccount:"+$accountLabel}
+    $bytes=[Text.Encoding]::UTF8.GetBytes($idSource)
     $id=([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant()
   } finally {$sha.Dispose()}
-  return @{Origin=$origin;StartUrl=$startUrl;Id=$id;Host=$hostName}
+  $display=$origin
+  if($accountLabel){$display=$origin+' · '+$accountLabel}
+  return @{Origin=$origin;StartUrl=$startUrl;Id=$id;Host=$hostName;Account=$accountLabel;Display=$display}
 }
 function Confirm-EkodiVaultConsent([string]$Message){
   try{
@@ -99,7 +117,7 @@ function Protect-EkodiSiteState($Root,$Site,[string]$ProfileDir,[bool]$PasswordM
     $zipBytes=$archiveMemory.ToArray()
     if($zipBytes.Length -gt $MaxArchiveBytes){throw 'SITE_VAULT_ARCHIVE_TOO_LARGE'}
     $payload=@{
-      version=1;policy=$PolicyId;origin=$Site.Origin;startUrl=$Site.StartUrl
+      version=1;policy=$PolicyId;origin=$Site.Origin;startUrl=$Site.StartUrl;account=$Site.Account
       passwordManagerAllowed=$PasswordManagerAllowed
       sealedAt=[DateTime]::UtcNow.ToString('o')
       profileZip=[Convert]::ToBase64String($zipBytes)
@@ -127,7 +145,7 @@ function Unprotect-EkodiSiteState($Root,$Site,[string]$ProfileDir){
   $plain=[Security.Cryptography.ProtectedData]::Unprotect($cipher,(Get-EkodiEntropy $Site.Id),[Security.Cryptography.DataProtectionScope]::CurrentUser)
   try{
     $record=([Text.Encoding]::UTF8.GetString($plain)|ConvertFrom-Json)
-    if($record.policy -cne $PolicyId -or $record.version -ne 1 -or $record.origin -cne $Site.Origin){
+    if($record.policy -cne $PolicyId -or $record.version -ne 1 -or $record.origin -cne $Site.Origin -or ([string]$record.account) -cne $Site.Account){
       throw 'SITE_VAULT_ORIGIN_MISMATCH'
     }
     $zipBytes=[Convert]::FromBase64String([string]$record.profileZip)
@@ -266,8 +284,8 @@ function Get-EkodiLocalSiteLabels($Root){
       $plain=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($entry.FullName),(Get-EkodiEntropy $id),[Security.Cryptography.DataProtectionScope]::CurrentUser)
       try{
         $record=([Text.Encoding]::UTF8.GetString($plain)|ConvertFrom-Json)
-        $origin=Get-EkodiSite $record.origin
-        if($origin.Id -ceq $id){$labels.Add($origin.Origin)}
+        $origin=Get-EkodiSite $record.origin ([string]$record.account)
+        if($origin.Id -ceq $id){$labels.Add($origin.Display)}
       }finally{[Array]::Clear($plain,0,$plain.Length)}
     }catch{}
   }
@@ -302,21 +320,35 @@ function Show-EkodiLocalSiteManager($Root){
   $siteInput.Text='https://'
   $form.Controls.Add($siteInput)
 
+  $accountCaption=New-Object Windows.Forms.Label
+  $accountCaption.SetBounds(20,124,150,24)
+  $accountCaption.Text='계정 이름(선택)'
+  $form.Controls.Add($accountCaption)
+
+  $accountInput=New-Object Windows.Forms.TextBox
+  $accountInput.SetBounds(174,122,440,28)
+  $accountInput.Text=''
+  $form.Controls.Add($accountInput)
+
   $remember=New-Object Windows.Forms.CheckBox
-  $remember.SetBounds(20,126,590,28)
+  $remember.SetBounds(20,154,590,26)
   $remember.Text='브라우저 자체 비밀번호 저장 허용 (현장 추가 승인 필수)'
   $remember.Checked=$false
   $form.Controls.Add($remember)
 
   $listLabel=New-Object Windows.Forms.Label
-  $listLabel.SetBounds(20,169,400,22)
+  $listLabel.SetBounds(20,186,400,22)
   $listLabel.Text='이 Windows 계정에 암호화되어 저장된 사이트'
   $form.Controls.Add($listLabel)
 
   $sites=New-Object Windows.Forms.ListBox
-  $sites.SetBounds(20,197,594,168)
+  $sites.SetBounds(20,210,594,160)
   foreach($label in @(Get-EkodiLocalSiteLabels $Root)){[void]$sites.Items.Add($label)}
-  $sites.Add_SelectedIndexChanged({if($sites.SelectedItem){$siteInput.Text=[string]$sites.SelectedItem}})
+  $sites.Add_SelectedIndexChanged({if($sites.SelectedItem){
+    $parts=([string]$sites.SelectedItem) -split ' · ',2
+    $siteInput.Text=$parts[0]
+    if($parts.Count -gt 1){$accountInput.Text=$parts[1]}else{$accountInput.Text=''}
+  }})
   $form.Controls.Add($sites)
 
   $buttons=@(
@@ -333,8 +365,8 @@ function Show-EkodiLocalSiteManager($Root){
     switch($selectedAction){
       'register' {$btn.Add_Click({
         try{
-          $site=Get-EkodiSite $siteInput.Text
-          $args=@('-NoProfile','-File',('"'+$PSCommandPath+'"'),'-Action','register','-Site',('"'+$site.StartUrl+'"'))
+          $site=Get-EkodiSite $siteInput.Text $accountInput.Text
+          $args=@('-NoProfile','-File',('"'+$PSCommandPath+'"'),'-Action','register','-Site',('"'+$site.StartUrl+'"'))+$(if($site.Account){@('-Account',('"'+$site.Account+'"'))}else{@()})
           if($remember.Checked){$args+='-RememberPasswords'}
           Start-Process -FilePath 'powershell.exe' -ArgumentList ($args -join ' ')
           $form.Close()
@@ -342,15 +374,15 @@ function Show-EkodiLocalSiteManager($Root){
       })}
       'open' {$btn.Add_Click({
         try{
-          $site=Get-EkodiSite $siteInput.Text
-          Start-Process -FilePath 'powershell.exe' -ArgumentList (@('-NoProfile','-File',('"'+$PSCommandPath+'"'),'-Action','open','-Site',('"'+$site.StartUrl+'"')) -join ' ')
+          $site=Get-EkodiSite $siteInput.Text $accountInput.Text
+          Start-Process -FilePath 'powershell.exe' -ArgumentList (@('-NoProfile','-File',('"'+$PSCommandPath+'"'),'-Action','open','-Site',('"'+$site.StartUrl+'"'))+$(if($site.Account){@('-Account',('"'+$site.Account+'"'))}else{@()}) -join ' ')
           $form.Close()
         }catch{[Windows.Forms.MessageBox]::Show('저장된 사이트의 올바른 HTTPS 주소를 선택하세요.','열 수 없음')|Out-Null}
       })}
       'delete' {$btn.Add_Click({
         try{
-          $site=Get-EkodiSite $siteInput.Text
-          Start-Process -FilePath 'powershell.exe' -ArgumentList (@('-NoProfile','-File',('"'+$PSCommandPath+'"'),'-Action','delete','-Site',('"'+$site.StartUrl+'"')) -join ' ')
+          $site=Get-EkodiSite $siteInput.Text $accountInput.Text
+          Start-Process -FilePath 'powershell.exe' -ArgumentList (@('-NoProfile','-File',('"'+$PSCommandPath+'"'),'-Action','delete','-Site',('"'+$site.StartUrl+'"'))+$(if($site.Account){@('-Account',('"'+$site.Account+'"'))}else{@()}) -join ' ')
           $form.Close()
         }catch{[Windows.Forms.MessageBox]::Show('삭제할 사이트를 선택하세요.','삭제할 수 없음')|Out-Null}
       })}
@@ -377,25 +409,25 @@ function Invoke-EkodiSiteVault {
         $plain=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($entry.FullName),(Get-EkodiEntropy $id),[Security.Cryptography.DataProtectionScope]::CurrentUser)
         try{
           $item=([Text.Encoding]::UTF8.GetString($plain)|ConvertFrom-Json)
-          $origin=Get-EkodiSite $item.origin
-          if($origin.Id -ceq $id){Write-Output $origin.Origin}
+          $origin=Get-EkodiSite $item.origin ([string]$item.account)
+          if($origin.Id -ceq $id){Write-Output $origin.Display}
         }finally{[Array]::Clear($plain,0,$plain.Length)}
       }catch{Write-Output '[잠금/손상된 사이트 기록]'}
     }
     return
   }
-  $site=Get-EkodiSite $Site
+  $site=Get-EkodiSite $Site $Account
   $file=Get-EkodiVaultPath $root $site
   $leaseFile=$file+'.lock'
   $lease=[IO.File]::Open($leaseFile,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
   try{
   if($Action -eq 'delete'){
     if(-not (Test-Path -LiteralPath $file)){throw 'SITE_VAULT_SITE_NOT_REGISTERED'}
-    if(-not (Confirm-EkodiVaultConsent ('사이트 로그인 보관함을 영구 삭제합니까?'+[Environment]::NewLine+$site.Origin))){
+    if(-not (Confirm-EkodiVaultConsent ('사이트 로그인 보관함을 영구 삭제합니까?'+[Environment]::NewLine+$site.Display))){
       throw 'SITE_VAULT_LOCAL_CONSENT_DECLINED'
     }
     Remove-Item -LiteralPath $file -Force
-    Write-Output ('삭제 완료: '+$site.Origin)
+    Write-Output ('삭제 완료: '+$site.Display)
     return
   }
   if($Action -eq 'register'){
@@ -404,7 +436,7 @@ function Invoke-EkodiSiteVault {
       throw 'SITE_VAULT_SITE_LIMIT_REACHED'
     }
   }elseif(-not (Test-Path -LiteralPath $file)){throw 'SITE_VAULT_SITE_NOT_REGISTERED'}
-  $message='대상 공식 주소를 직접 확인하세요.'+[Environment]::NewLine+$site.Origin+
+  $message='대상 공식 주소를 직접 확인하세요.'+[Environment]::NewLine+$site.Display+
     [Environment]::NewLine+[Environment]::NewLine+
     '로그인은 열린 브라우저에서 직접 수행합니다. 프로필은 사이트별로 분리하여 Windows 계정의 DPAPI로 암호화합니다.'+
     [Environment]::NewLine+'클라우드·AI로 비밀번호, 세션 또는 쿠키를 보내지 않습니다.'+

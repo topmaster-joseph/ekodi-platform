@@ -111,3 +111,53 @@ test('local launcher never bypasses PowerShell execution policy or starts as SYS
   assert.match(launcher,/ekodi-site-vault\.ps1/);
   assert.doesNotMatch(launcher,/ExecutionPolicy\s+Bypass|RunAs|SCHTASKS/i);
 });
+
+test('account labels keep several isolated logins on one origin without breaking existing vault ids',async()=>{
+  const {normalizeSiteAccountLabel}=await import('../browser-site-vault.js');
+  const plain=normalizePublicHttpsSite('https://on.missionfund.org/account');
+  const church=normalizePublicHttpsSite('https://on.missionfund.org/account',{account:'에코디교회'});
+  const mission=normalizePublicHttpsSite('https://on.missionfund.org/',{account:'에코디선교회'});
+  assert.equal(plain.account,'');
+  assert.equal(plain.siteId,normalizePublicHttpsSite('https://on.missionfund.org/').siteId,'unlabelled ids unchanged');
+  assert.notEqual(church.siteId,plain.siteId);
+  assert.notEqual(church.siteId,mission.siteId);
+  assert.equal(church.origin,mission.origin);
+  assert.equal(church.siteId,normalizePublicHttpsSite('https://on.missionfund.org/other',{account:'에코디교회'}).siteId);
+  for(const bad of ['ekodichurch@gmail.com',' 에코디',  '에코디 ','a  b','x'.repeat(41),'pass/word','<script>',7]){
+    assert.equal(normalizeSiteAccountLabel(bad).ok,false,String(bad));
+    assert.equal(normalizePublicHttpsSite('https://on.missionfund.org/',{account:bad}).code,'SITE_VAULT_ACCOUNT_LABEL_INVALID');
+  }
+  const local={windowsInteractiveUser:true,localDpapiAvailable:true,userPresentConsent:true};
+  const planned=planLocalSiteVaultIntent({action:'open',site:'https://on.missionfund.org/',account:'에코디선교회'},local);
+  assert.equal(planned.ok,true);
+  assert.equal(planned.account,'에코디선교회');
+  assert.equal(planned.siteId,mission.siteId);
+  assert.equal(planLocalSiteVaultIntent({action:'open',site:'https://on.missionfund.org/',account:'에코디선교회',source:'mcp'},local).ok,false);
+});
+
+test('Windows script binds the account label into id, sealed record and origin check',()=>{
+  assert.match(script,/\[string\]\$Account=''/);
+  assert.match(script,/SITE_VAULT_ACCOUNT_LABEL_INVALID/);
+  assert.match(script,/`naccount:/);
+  assert.match(script,/account=\$Site\.Account/);
+  assert.match(script,/\$record\.account\) -cne \$Site\.Account/);
+});
+
+test('Mission Fund preset holds labels and project ids only, never contact or secret data',()=>{
+  const raw=read('config/site-vault-missionfund-preset.json');
+  const preset=JSON.parse(raw);
+  assert.equal(preset.policyId,policy.policyId);
+  assert.equal(preset.productionEnabled,false);
+  assert.doesNotMatch(raw,/@|password"\s*:|token|cookie"\s*:|\d{10,}/i);
+  const site=normalizePublicHttpsSite(preset.site);
+  assert.equal(site.ok,true);
+  const ids=new Set();
+  for(const entry of preset.accounts){
+    const labelled=normalizePublicHttpsSite(preset.site,{account:entry.account});
+    assert.equal(labelled.ok,true);
+    ids.add(labelled.siteId);
+  }
+  assert.equal(ids.size,preset.accounts.length);
+  assert.deepEqual(preset.accounts.flatMap(a=>a.projectIds).sort(),['ekodilifecare','ekodischolarship','fmd01','fmd02']);
+  assert.equal(preset.humanGates.bankAccountOrPayoutChange,'separate-human-gate');
+});

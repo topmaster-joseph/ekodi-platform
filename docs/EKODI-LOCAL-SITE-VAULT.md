@@ -48,3 +48,23 @@ Windows에서 `powershell -NoProfile -File ekodi-site-vault.ps1`를 실행하면
 
 ## Windows 실행 파일 구성
 로컬 관리용 파일은 `tools/ekodi-device-agent/windows/ekodi-site-vault.ps1`과 동일 폴더의 `ekodi-site-vault.cmd`다. 배포가 승인되어 설치된 뒤에는 `ekodi-site-vault.cmd`를 더블클릭하여 사이트 등록·열기·삭제 화면을 띄운다. 런처는 Windows 실행정책을 우회하거나 관리자 권한을 요청하지 않는다. 공식 서명·배포 패키징이 완료되지 않은 현 단계에서는 사용자 PC에 설치되었다고 주장하지 않는다.
+
+## 한 사이트, 여러 계정 (계정 이름 라벨) — 2026-12-09
+
+미션펀드처럼 **같은 사이트에 기관별 계정이 둘 이상**인 경우, 등록할 때 `계정 이름(선택)`을 붙이면 계정마다 별도의 봉인 프로필이 만들어진다.
+
+- 라벨은 화면 표시용 이름일 뿐이다(예: `에코디교회`, `에코디선교회`). 이메일·비밀번호·토큰은 라벨로 쓸 수 없다(`@` 포함 거부, 최대 40자).
+- 라벨이 없으면 기존과 같은 `sha256(origin)` 식별자를 써서 이미 저장된 보관함은 그대로 열린다.
+- 라벨이 있으면 `sha256(origin + "\naccount:" + 라벨)`로 식별하고, 봉인 기록에도 라벨을 넣어 복원 시 일치를 검사한다.
+- 명령줄: `ekodi-site-vault.ps1 -Action register -Site "https://on.missionfund.org/account" -Account "에코디교회"`
+
+### 1차 대상: 미션펀드 4개 프로젝트
+
+`config/site-vault-missionfund-preset.json`에 기관 라벨과 프로젝트 ID만 기록한다(연락처·비밀번호·계좌 없음).
+
+| 계정 라벨 | 기관 | 프로젝트 ID |
+|---|---|---|
+| 에코디선교회 | 한국외국인선교회 무안지부 | fmd01, fmd02 |
+| 에코디교회 | 에코디교회 | ekodilifecare, ekodischolarship |
+
+계좌·지급정보 변경과 통장 사본 제출은 별도 Human Gate다. 카카오톡 승인 알림은 계획 단계이며 아직 켜지 않았다.
