@@ -133,8 +133,10 @@ function setupAdvisorChat(){
   if(!state.advisorChat.messages.length)addChatMessage('assistant','안녕하세요. EKODI Insurance AI입니다. 가입을 권유하기보다 현재 보험을 이해하고 정리하는 것부터 도와드릴게요. 기존 보험, 보험료, 보장 점검, 보험금 청구 중 무엇이 가장 궁금하신가요?',false);
   renderAdvisorChat();
 }
-function addChatMessage(role,text,save=true){state.advisorChat.messages.push({id:uid(),role,text:String(text).slice(0,2400),createdAt:new Date().toISOString()});if(state.advisorChat.messages.length>60)state.advisorChat.messages=state.advisorChat.messages.slice(-60);if(save)saveState();}
-function renderAdvisorChat(){const host=document.getElementById('chatMessages');if(!host)return;host.innerHTML=state.advisorChat.messages.map(m=>`<article class="chat-message ${m.role==='user'?'user':'assistant'}"><span>${m.role==='user'?'나':'AI'}</span><p>${esc(m.text)}</p></article>`).join('');host.scrollTop=host.scrollHeight;}
+function addChatMessage(role,text,save=true,alt=null){const item={id:uid(),role,text:String(text).slice(0,2400),createdAt:new Date().toISOString()};if(alt&&alt.ko&&alt.en)item.alt={ko:String(alt.ko).slice(0,2400),en:String(alt.en).slice(0,2400),lang:alt.lang==='en'?'en':'ko'};state.advisorChat.messages.push(item);if(state.advisorChat.messages.length>60)state.advisorChat.messages=state.advisorChat.messages.slice(-60);if(save)saveState();}
+// Bilingual AI replies follow the UI language; otherwise the language the customer wrote in.
+function chatText(m){if(!m.alt)return m.text;return window.EKODIInsuranceI18n?.lang?.()==='en'?m.alt.en:m.alt[m.alt.lang]||m.text;}
+function renderAdvisorChat(){const host=document.getElementById('chatMessages');if(!host)return;host.innerHTML=state.advisorChat.messages.map(m=>`<article class="chat-message ${m.role==='user'?'user':'assistant'}"><span>${m.role==='user'?'나':'AI'}</span><p>${esc(chatText(m))}</p></article>`).join('');host.scrollTop=host.scrollHeight;}
 function needsHuman(text){return /(설계사|전화|연락|상담원|사람과|사람 상담|가입 상담|직접 상담|콜백|\bagent\b|call me|phone|talk to (a )?(person|human)|callback)/i.test(text);}
 function replyInUserLanguage(question,reply){
   // Answer in the language the customer wrote in (or the selected UI language), using the reviewed catalog.
@@ -143,8 +145,49 @@ function replyInUserLanguage(question,reply){
   if(!asksInEnglish&&i18n.lang()!=='en')return reply;
   return i18n.translate(reply,'en')??reply;
 }
+// INS-AI-ROUTE-001: route a question to the matching official task guide in
+// /insurance/support (single source: support-tasks.js). The reply states the
+// verification rule and what the agent may do; it never changes a policy or
+// confirms coverage, payment or approval.
+const TASK_INTENTS=[
+  ['car-accident',/(사고\s*접수|교통사고|접촉사고|차\s*사고|car accident|crash|collision|report an accident)/i],
+  ['roadside-assistance',/(긴급\s*출동|견인|배터리|타이어|펑크|방전|roadside|tow|flat tire|battery|breakdown)/i],
+  ['temporary-driver',/(단기\s*운전|임시\s*운전|하루\s*운전|temporary driver|short[- ]term driver|one[- ]day driver)/i],
+  ['driver-age',/(연령|나이\s*제한|운전자\s*범위|age limit|driver age|who can drive)/i],
+  ['add-driver',/(운전자\s*(추가|변경)|운전자를?\s*(추가|바꾸)|add (a )?driver|change (the )?driver|named driver)/i],
+  ['change-vehicle',/(차량\s*(변경|교체|대체)|차를?\s*바꾸|새\s*차|change (my )?(car|vehicle)|new car|replace (my )?(car|vehicle))/i],
+  ['track-claim',/(청구\s*(진행|조회|결과|상태)|track (a |my )?claim|claim status)/i],
+  ['insurance-certificate',/(가입\s*증명|가입증명서|certificate of insurance|insurance certificate|proof of insurance)/i],
+  ['policy-documents',/(증권\s*(발급|재발급)|보험증권|policy document)/i],
+  ['payment-info',/(자동\s*이체|납부\s*(정보|계좌|카드)\s*변경|auto[- ]?pay|payment (method|information|account))/i],
+  ['premium-payment',/(보험료\s*(납부|내기|미납|연체)|pay (my |the )?premium|overdue premium|missed payment)/i],
+  ['contact-info',/(주소\s*변경|연락처\s*변경|전화번호\s*변경|update (my )?(address|contact|phone))/i],
+  ['policy-loan',/(약관\s*대출|계약\s*대출|보험\s*대출|policy loan|borrow)/i],
+  ['cancellation-refund',/(해지|환급|해약|cancel (my )?policy|cancellation|surrender|refund)/i],
+  ['view-policies',/(계약\s*조회|가입\s*내역|내 보험\s*조회|view (my )?polic|my policies)/i],
+  ['policy-changes',/(계약\s*(내용\s*)?변경|특약\s*(추가|삭제)|policy change|change (my )?coverage)/i],
+  ['submit-claim',/(보험금\s*청구|청구\s*방법|submit (a )?claim|file (a )?claim|make a claim)/i]
+];
+const IDENTITY_RE=/(본인\s*인증|외국인\s*등록|인증\s*(오류|실패|안\s*돼|안됨)|identity verification|verify (my )?identity|alien registration|foreign(er)? registration|\bARC\b|verification (fail|error|problem))/i;
+function supportBase(){return location.pathname.startsWith('/insurance')?'/insurance':'';}
+function supportLink(id,en){const url=new URL(`${location.origin}${supportBase()}/support`);if(en)url.searchParams.set('lang','en');if(id)url.hash=id;return url.toString();}
+function matchedTask(q){const data=window.EKODI_INSURANCE_SUPPORT;if(!data?.TASKS)return null;for(const [id,re] of TASK_INTENTS)if(re.test(q))return data.TASKS.find(t=>t.id===id)||null;return null;}
+function asksEnglish(q){return(!/[가-힣]/.test(q)&&/[a-z]{2,}/i.test(q))||window.EKODIInsuranceI18n?.lang?.()==='en';}
+function fill(template,values){return String(template||'').replace(/\{(\w+)\}/g,(_,k)=>values[k]??'');}
+function taskReply(task,q){
+  const data=window.EKODI_INSURANCE_SUPPORT,pick=(v,l)=>v&&typeof v==='object'?v[l]:String(v||'');
+  const make=l=>fill(data.AI.task[l],{title:task.title[l],titleKo:task.title.ko,summary:pick(task.summary,l),auth:pick(data.AUTH?.[task.auth],l),agent:pick(data.AGENT?.[task.agent],l),link:supportLink(task.id,l==='en')});
+  return {ko:make('ko'),en:make('en'),lang:asksEnglish(q)?'en':'ko'};
+}
+function identityReply(q){
+  const data=window.EKODI_INSURANCE_SUPPORT;
+  return {ko:fill(data.AI.identity.ko,{link:supportLink('',false)+'#faq'}),en:fill(data.AI.identity.en,{link:supportLink('',true)+'#faq'}),lang:asksEnglish(q)?'en':'ko'};
+}
 function aiReply(text){
   const q=text.trim();
+  if(IDENTITY_RE.test(q)&&window.EKODI_INSURANCE_SUPPORT?.AI)return identityReply(q);
+  const task=matchedTask(q);
+  if(task&&!needsHuman(q)&&window.EKODI_INSURANCE_SUPPORT?.AI)return taskReply(task,q);
   if(needsHuman(q))return '네. 실제 설계사의 설명이나 전화상담이 꼭 필요하시면 연결 요청을 남길 수 있습니다. 오른쪽의 “설계사 전화상담 요청”에서 연락처를 입력해 주세요. AI 상담내용은 요약과 함께 상담 담당자에게 전달하도록 설계합니다.';
   if(/(청구|병원|진료|입원|수술|실손|사고|claim|hospital|clinic|doctor|surgery|medical|accident)/i.test(q))return '보험청구는 먼저 ① 어떤 보험에 가입했는지 ② 어떤 진료·사고였는지 ③ 보험사에서 요구하는 기본 증빙이 무엇인지 순서로 확인하면 좋습니다. 제가 지급 가능성을 확정할 수는 없지만 준비서류와 확인순서는 정리해 드릴 수 있습니다. “청구도움” 화면에 상황과 금액을 간단히 입력하면 기본 체크리스트를 볼 수 있어요.';
   if(/(추천|어떤 보험|뭐가 좋|가입할|상품|보험사|recommend|which (insurance|policy)|best (insurance|policy)|buy|sign up)/i.test(q))return '특정 보험사나 상품을 바로 골라 권하는 방식으로는 답하지 않겠습니다. 먼저 현재 가입내역, 월 보험료, 가족상황, 가장 걱정되는 위험을 정리한 뒤 부족하거나 겹칠 수 있는 부분을 확인하는 것이 순서입니다. 실제 상품 설명이나 가입 절차가 필요하면 그때 설계사 전화상담을 요청할 수 있습니다.';
@@ -156,10 +199,10 @@ function aiReply(text){
   if(/(안녕|처음|무엇을|뭘 물어|^hi\b|hello|help|what can you)/i.test(q))return '저는 기존 보험 정리, 보험료 점검, 보장 확인 순서, 보험금 청구 준비를 도와드릴 수 있습니다. 특정 상품을 확정적으로 추천하거나 보험금 지급을 보장하지는 않습니다. 궁금한 상황을 한 문장으로 적어 주세요.';
   return '말씀하신 내용을 기준으로 먼저 사실관계를 정리하는 것이 좋겠습니다. 현재 가입한 보험이 무엇인지, 월 보험료가 어느 정도인지, 그리고 가장 걱정되는 위험이나 해결하고 싶은 문제가 무엇인지 알려주시면 확인 순서를 함께 정리해 드릴게요. 상세 병명이나 주민번호 같은 민감정보는 적지 않으셔도 됩니다.';
 }
-function sendUserMessage(text){const clean=String(text||'').trim();if(!clean)return;addChatMessage('user',clean,false);addChatMessage('assistant',replyInUserLanguage(clean,aiReply(clean)),false);localStorage.setItem(KEY,JSON.stringify(state));renderAdvisorChat();renderDashboard();renderPrivacy();if(needsHuman(clean))showHumanRequest(true);}
+function sendUserMessage(text){const clean=String(text||'').trim();if(!clean)return;addChatMessage('user',clean,false);const answer=aiReply(clean);if(answer&&typeof answer==='object')addChatMessage('assistant',answer[answer.lang],false,answer);else addChatMessage('assistant',replyInUserLanguage(clean,answer),false);localStorage.setItem(KEY,JSON.stringify(state));renderAdvisorChat();renderDashboard();renderPrivacy();if(needsHuman(clean))showHumanRequest(true);}
 function handleChatSubmit(e){e.preventDefault();const input=e.currentTarget.querySelector('#aiChatInput');sendUserMessage(input.value);input.value='';input.focus();}
 function showHumanRequest(on=true){const form=document.getElementById('humanRequestForm');if(!form)return;form.classList.toggle('hidden',!on);if(on)form.querySelector('input')?.focus();}
-function summarizeConversation(messages){const userMessages=messages.filter(m=>m.role==='user').slice(-5).map(m=>m.text.trim()).filter(Boolean);if(!userMessages.length)return 'AI 상담 후 설계사 전화연락 요청';const text=userMessages.join(' / ');return text.length>260?text.slice(0,257)+'...':text;}
+function summarizeConversation(messages){const ai=window.EKODI_INSURANCE_SUPPORT?.AI||{};const userMessages=messages.filter(m=>m.role==='user').slice(-5).map(m=>m.text.trim()).filter(Boolean);if(!userMessages.length)return ai.summaryEmpty||'AI 상담 후 설계사 전화연락 요청';const english=userMessages.some(m=>!/[\uac00-\ud7a3]/.test(m)&&/[a-z]{2,}/i.test(m));const tasks=[...new Set(userMessages.map(m=>matchedTask(m)).filter(Boolean).map(t=>`${t.title.ko} / ${t.title.en}`))];const head=[english?ai.summaryEnglish:'',tasks.length&&ai.summaryService?fill(ai.summaryService,{list:tasks.join(', ')}):'',IDENTITY_RE.test(userMessages.join(' '))?ai.summaryIdentity:''].filter(Boolean).join(' ');const text=(head?head+' ':'')+userMessages.join(' / ');return text.length>360?text.slice(0,357)+'...':text;}
 function handleHumanRequest(e){
   e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));const transcript=state.advisorChat.messages.slice(-30).map(m=>({role:m.role,text:m.text,createdAt:m.createdAt}));
   const item={id:uid(),name:data.name.trim(),contact:data.contact.trim(),preferredTime:data.preferredTime,summary:summarizeConversation(transcript),transcript,createdAt:new Date().toISOString(),status:'신규',source:'AI_CHAT_HANDOFF',sharedScope:'conversation_summary_and_contact'};
@@ -197,3 +240,4 @@ document.getElementById('confirmDeleteBtn').addEventListener('click',()=>{
 });
 
 setupAdvisorChat();renderDashboard();renderPolicies();renderClaimPolicies();renderPrivacy();show((location.hash||'#home').slice(1));
+window.addEventListener('ekodi-insurance:locale',()=>{try{renderAdvisorChat();}catch{}});

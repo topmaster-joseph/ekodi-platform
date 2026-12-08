@@ -796,6 +796,17 @@
       "purpose": "에코디 트렌드 감시주제 24개의 GDELT 뉴스·arXiv·OpenAlex 연구 자료를 하루 한 번 수집해 R2(trend/research-snapshot.json)에 저장",
       "reason": "세 출처가 Cloudflare Worker 공용 출구를 차단·제한(429·500·시간초과, 2026-12-07 운영 확인)해 GitHub 실행기에서 천천히 수집; 배포 시간대(09:17~14:17 KST)를 피해 새벽 05:37 KST",
       "decided": "2026-12-07"
+    },
+    {
+      "id": "gha:insurance-support-watch.yml:41 1 * * 1",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/insurance-support-watch.yml",
+      "name": "Insurance Support Watch",
+      "cron": "41 1 * * 1",
+      "timezone": "UTC",
+      "purpose": "에코디보험 고객지원센터 주간 점검 — 롯데손해보험 공식 채널, 한·영 운영 주소, 번역 커버리지·가드레일; 실패 시 이슈 1건 생성/갱신",
+      "reason": "공식 링크·절차 변경과 번역 누락을 주 1회 감지(지시서 10항). 월요일 KST 10:41은 정각 작업과 겹치지 않으며, 링크 변화 빈도에 비해 매일 점검은 과함",
+      "decided": "2026-12-08"
     }
   ]
 }

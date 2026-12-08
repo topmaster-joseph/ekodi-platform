@@ -61,12 +61,36 @@
     }
     await copyText(`${data.text}`, statusNode);
   }
+  // INS-QR-001: QR code for a guide link, drawn locally (qrcode.js, MIT, Kazuhiko Arase, qrcode-generator 2.0.4).
+  // Nothing is sent to a third-party QR service; the image is a data: URL.
+  function qrImage(url) {
+    if (typeof window.qrcode !== 'function') return null;
+    try {
+      const code = window.qrcode(0, 'M');
+      code.addData(url);
+      code.make();
+      return el('img', { class: 'share-qr', src: code.createDataURL(5, 2), width: '180', height: '180', alt: T('안내 링크 QR 코드', 'QR code for this guide link') });
+    } catch { return null; }
+  }
+  function qrToggle(getUrl, holder) {
+    return el('button', { type: 'button', class: 'secondary', 'aria-expanded': 'false', onclick: (event) => {
+      const button = event.currentTarget;
+      if (holder.childElementCount) { holder.replaceChildren(); button.setAttribute('aria-expanded', 'false'); return; }
+      const url = getUrl();
+      const image = qrImage(url);
+      if (!image) { holder.textContent = T('QR 코드를 만들 수 없습니다. 링크 복사를 이용해 주세요.', 'Could not create a QR code. Please use Copy Link.'); return; }
+      holder.replaceChildren(image, el('p', { class: 'share-qr-url' }, url));
+      button.setAttribute('aria-expanded', 'true');
+    } }, T('QR 코드', 'QR Code'));
+  }
   function shareBar(task) {
     const status = el('span', { class: 'share-status', role: 'status', 'aria-live': 'polite' });
+    const qrHolder = el('div', { class: 'share-qr-holder' });
     return el('div', { class: 'share-bar' },
       el('button', { type: 'button', class: 'secondary', onclick: () => shareGuide(task, status) }, T('안내 공유', 'Share This Guide')),
       el('button', { type: 'button', class: 'secondary', onclick: () => copyText(shareUrl(task?.id), status) }, T('링크 복사', 'Copy Link')),
-      status);
+      qrToggle(() => shareUrl(task?.id), qrHolder),
+      status, qrHolder);
   }
   function contactButtons() {
     const agent = agentPhone
@@ -122,9 +146,10 @@
       sms.href = `sms:?&body=${encodeURIComponent(output.value)}`;
       mail.href = `mailto:?subject=${encodeURIComponent(current() ? L(current().title) : 'LOTTE Insurance')}&body=${encodeURIComponent(output.value)}`;
     };
+    const composerQr = el('div', { class: 'share-qr-holder' });
     const sms = el('a', { class: 'secondary', href: 'sms:' }, T('문자로 보내기', 'Send by SMS'));
     const mail = el('a', { class: 'secondary', href: 'mailto:' }, T('이메일', 'Email'));
-    select.addEventListener('change', refresh); langSelect.addEventListener('change', refresh);
+    select.addEventListener('change', () => { composerQr.replaceChildren(); refresh(); }); langSelect.addEventListener('change', () => { composerQr.replaceChildren(); refresh(); });
     const section = el('section', { class: 'section composer', id: 'agent-tool', 'aria-labelledby': 'composerTitle' },
       el('div', { class: 'section-head' }, el('p', { class: 'eyebrow' }, 'AGENT SHARE TOOL'), el('h2', { id: 'composerTitle' }, T('고객 안내문 만들기', 'Create a customer message'))),
       el('p', { class: 'muted' }, T('업무와 언어를 고르면 공식 주소와 에코디 안내 주소가 들어간 안내문이 만들어집니다. 개인정보는 넣지 않으며, 보내는 사람의 휴대폰·메일에서 직접 발송됩니다.', 'Pick a service and language to generate a message with the official and EKODI guide links. No personal data is included; it is sent from your own phone or email app.')),
@@ -132,7 +157,7 @@
       el('div', { class: 'share-bar' },
         el('button', { type: 'button', class: 'primary', onclick: () => copyText(output.value, status) }, T('안내문 복사', 'Copy message')),
         el('button', { type: 'button', class: 'secondary', onclick: async () => { if (navigator.share) { try { await navigator.share({ text: output.value }); } catch {} } else copyText(output.value, status); } }, T('카카오톡 등으로 공유', 'Share via KakaoTalk, etc.')),
-        sms, mail, status));
+        sms, mail, qrToggle(() => { const wanted = langSelect.value; const restore = window.__EKODI_INSURANCE_FORCE_LANG; window.__EKODI_INSURANCE_FORCE_LANG = wanted; const url = shareUrl(current()?.id); window.__EKODI_INSURANCE_FORCE_LANG = restore; return url; }, composerQr), status), composerQr);
     queueMicrotask(refresh);
     return section;
   }
