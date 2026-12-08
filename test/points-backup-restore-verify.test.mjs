@@ -75,3 +75,10 @@ test('managed Supabase schemas are left out of the restore check, application da
   assert.match(wf,/--filter-app "\$dir\/data\.sql" >"\$dir\/data\.app\.sql"/);
   assert.match(wf,/tar -C "\$dir" -czf "\$dir\/backup\.tar\.gz" roles\.sql schema\.sql data\.sql/);
 });
+
+test('backup source check tolerates main moving during the run (ancestry, not equality)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/points-protected-logical-backup.yml',import.meta.url),'utf8');
+  assert.doesNotMatch(wf,/git\/ref\/heads\/main" --jq '\.object\.sha'\)" = "\$EXPECTED_MAIN_SHA"/);
+  assert.equal((wf.match(/compare\/\$EXPECTED_MAIN_SHA\.\.\.main" --jq '\.status'/g)||[]).length,2);
+  assert.match(wf,/test "\$GITHUB_SHA" = "\$EXPECTED_MAIN_SHA"/);
+});
