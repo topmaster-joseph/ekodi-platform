@@ -17,7 +17,7 @@ query() {
     return 1
   fi
 }
-migrations=(supabase/migrations/20261206090000_church_member_registry.sql supabase/migrations/20261207010000_church_site_ai_auditor_role.sql)
+migrations=(supabase/migrations/20261206090000_church_member_registry.sql supabase/migrations/20261207010000_church_site_ai_auditor_role.sql supabase/migrations/20261208150000_church_ministry_area_roles.sql)
 { echo 'begin;'; cat "${migrations[@]}"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
 query scripts/sql/church-member-registry-postflight.sql true "$tmp/post.json"
