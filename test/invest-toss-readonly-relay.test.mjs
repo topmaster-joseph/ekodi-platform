@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { ROUTES, planUpstream, signRelayRequest } from '../tools/toss-readonly-relay/relay.mjs';
+import { signRelayPath, fetchTossHoldings, fetchTossAccounts, tossRelayHealth, handleTossRelayHealth, tossRelayConfig } from '../invest-toss-readonly-client.js';
+
+const SECRET='s'.repeat(40);
+const NONCE='0123456789abcdef0123456789abcdef';
+const signed=(path,now=Date.now(),nonce=NONCE)=>({'x-ekodi-timestamp':String(now),'x-ekodi-nonce':nonce,'x-ekodi-signature':signRelayRequest(SECRET,String(now),nonce,path)});
+
+test('relay exposes only three read routes and no order path',()=>{
+ assert.deepEqual(Object.keys(ROUTES).sort(),['/v1/accounts','/v1/holdings','/v1/prices']);
+ for(const r of Object.values(ROUTES))assert.doesNotMatch(r.toss,/order|withdraw|transfer/i);
+ const src=fs.readFileSync(new URL('../tools/toss-readonly-relay/relay.mjs',import.meta.url),'utf8');
+ // The only non-GET upstream call is the OAuth token request.
+ assert.equal((src.match(/method: 'POST'/g)||[]).length,1);
+ assert.match(src,/oauth2\/token`, \{ method: 'POST'/);
+});
+
+test('relay refuses every non-GET method and unknown route',()=>{
+ for(const method of ['POST','PUT','PATCH','DELETE'])
+  assert.throws(()=>planUpstream({method,url:'/v1/accounts',headers:signed('/v1/accounts'),secret:SECRET}),e=>e.status===405);
+ assert.throws(()=>planUpstream({method:'GET',url:'/v1/orders',headers:signed('/v1/orders'),secret:SECRET}),e=>e.code==='ROUTE_NOT_ALLOWED');
+ assert.throws(()=>planUpstream({method:'GET',url:'/api/v1/orders',headers:signed('/api/v1/orders'),secret:SECRET}),e=>e.code==='ROUTE_NOT_ALLOWED');
+});
+
+test('relay verifies signature, freshness and replay',()=>{
+ const now=Date.now();const seen=new Map();
+ const ok=planUpstream({method:'GET',url:'/v1/holdings?account=AB12',headers:signed('/v1/holdings?account=AB12',now),secret:SECRET,now,seenNonces:seen});
+ assert.equal(ok.url,'https://openapi.tossinvest.com/api/v1/holdings');assert.equal(ok.account,'AB12');
+ assert.throws(()=>planUpstream({method:'GET',url:'/v1/holdings?account=AB12',headers:signed('/v1/holdings?account=AB12',now),secret:SECRET,now,seenNonces:seen}),e=>e.code==='REPLAYED_NONCE');
+ assert.throws(()=>planUpstream({method:'GET',url:'/v1/holdings?account=ZZ99',headers:signed('/v1/holdings?account=AB12',now),secret:SECRET,now}),e=>e.code==='INVALID_SIGNATURE');
+ assert.throws(()=>planUpstream({method:'GET',url:'/v1/accounts',headers:signed('/v1/accounts',now-120000),secret:SECRET,now}),e=>e.code==='STALE_OR_INVALID_TIMESTAMP');
+ assert.throws(()=>planUpstream({method:'GET',url:'/v1/accounts',headers:signed('/v1/accounts'),secret:'short'}),e=>e.code==='RELAY_NOT_CONFIGURED');
+});
+
+test('relay rejects injected queries and bad symbols',()=>{
+ const p='/v1/prices?symbols=005930,AAPL';
+ assert.equal(planUpstream({method:'GET',url:p,headers:signed(p),secret:SECRET}).url,'https://openapi.tossinvest.com/api/v1/prices?symbols=005930%2CAAPL');
+ for(const bad of ['/v1/prices?symbols=..%2Forders','/v1/accounts?account=x','/v1/holdings?account=AB12&side=BUY','/v1/holdings'])
+  assert.throws(()=>planUpstream({method:'GET',url:bad,headers:signed(bad),secret:SECRET}));
+});
+
+test('worker signature matches the relay signature',async()=>{
+ assert.equal(await signRelayPath(SECRET,'1765000000000',NONCE,'/v1/accounts'),signRelayRequest(SECRET,'1765000000000',NONCE,'/v1/accounts'));
+});
+
+const env={INVEST_TOSS_READONLY_ENABLED:'true',TOSS_RELAY_URL:'https://relay.example.test',TOSS_RELAY_SHARED_SECRET:SECRET};
+
+test('client is off by default and refuses non-https relay urls',async()=>{
+ assert.equal((await fetchTossAccounts({})).code,'TOSS_READONLY_DISABLED');
+ assert.equal(tossRelayConfig({...env,TOSS_RELAY_URL:'http://1.2.3.4'}).configured,false);
+ assert.equal((await fetchTossAccounts({...env,TOSS_RELAY_URL:''})).code,'TOSS_RELAY_NOT_CONFIGURED');
+});
+
+test('client signs GETs that the relay accepts and normalizes holdings',async()=>{
+ const holdings={result:{marketValue:{amount:{krw:'820000',usd:null}},items:[{symbol:'005930',name:'삼성전자',marketCountry:'KR',currency:'KRW',quantity:'10',marketValue:{amount:'820000'}}]}};
+ let seenPlan;
+ const fetchImpl=async(url,init)=>{
+  assert.equal(init.method,'GET');
+  const u=new URL(url);
+  seenPlan=planUpstream({method:'GET',url:u.pathname+u.search,headers:init.headers,secret:SECRET});
+  return new Response(JSON.stringify(holdings),{status:200});
+ };
+ const r=await fetchTossHoldings(env,'AB12',{fetchImpl});
+ assert.equal(r.ok,true);assert.equal(r.holdings.positions[0].symbol,'005930');assert.equal(seenPlan.account,'AB12');
+ assert.equal((await fetchTossHoldings(env,'../x',{fetchImpl})).code,'ACCOUNT_REQUIRED');
+ const acc=await fetchTossAccounts(env,{fetchImpl:async()=>new Response(JSON.stringify({result:[{accountSeq:'AB12',accountType:'BROKERAGE',accountNo:'123-45-678'}]}),{status:200})});
+ assert.deepEqual(acc.accounts,[{accountSeq:'AB12',type:'BROKERAGE'}]);
+ assert.doesNotMatch(JSON.stringify(acc),/123-45-678/);
+});
+
+test('relay error codes pass through without upstream bodies',async()=>{
+ const r=await fetchTossAccounts(env,{fetchImpl:async()=>new Response(JSON.stringify({ok:false,code:'TOSS_IP_NOT_ALLOWED',detail:'secret stuff'}),{status:502})});
+ assert.equal(r.code,'TOSS_IP_NOT_ALLOWED');assert.doesNotMatch(JSON.stringify(r),/secret stuff/);
+});
+
+test('public health is data-free',async()=>{
+ assert.equal((await tossRelayHealth({})).relayConfigured,false);
+ const h=await tossRelayHealth(env,{fetchImpl:async()=>new Response(JSON.stringify({ok:true,service:'ekodi-toss-readonly-relay',configured:true}),{status:200})});
+ assert.equal(h.relayReachable,true);assert.equal(h.tossConfigured,true);assert.equal(h.orders,'impossible');
+ assert.doesNotMatch(JSON.stringify(h),/relay\.example|ssss/);
+ const res=await handleTossRelayHealth(new Request('https://ekodi.kr/api/control/invest/toss-relay/health'),{});
+ assert.equal(res.status,200);
+ assert.equal(await handleTossRelayHealth(new Request('https://ekodi.kr/api/control/x'),{}),null);
+});

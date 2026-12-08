@@ -184,7 +184,10 @@ test('KTV feed keeps only cabinet-meeting videos, marks fresh live streams, and 
   assert.equal(mergeVideos(vids,[],Date.parse('2026-12-09T02:00:00Z'))[0].live,false,'live badge expires');
 });
 
-test('page leads with the newest video player, tabs and a year select box', async ()=>{
+test('page leads with the newest video player, tabs and a year select box', async (t)=>{
+  // The LIVE badge lasts 6h after publication; pin the clock to the fixture's meeting morning so the
+  // assertion does not depend on when CI runs (it failed every afternoon of 2026-12-08).
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-08T02:00:00Z')});
   resetCabinetStateForTest();
   const res=await routeCabinetCouncil(new Request('https://ekodi.kr/cabinet'),{},null,{fetcher:async url=>url.includes('feeds/videos.xml')?FEED:url.includes('pageIndex=1')?LIST_PAGE:''});
   const html=await res.text();

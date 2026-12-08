@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+// EKODI Toss Securities READ-ONLY relay (INVEST-TOSS-RELAY-001).
+// Runs on ONE small server whose fixed public IP is registered in Toss WTS "허용 IP".
+// - Holds the Toss client credentials; the Cloudflare Worker never sees them.
+// - Accepts only HMAC-signed GET requests from the EKODI Worker, for three fixed read paths.
+// - Has NO code path that sends POST/PUT/PATCH/DELETE to Toss except the OAuth token request.
+//   Orders are structurally impossible through this relay.
+// Zero dependencies, Node.js 20+.
+import http from 'node:http';
+import crypto from 'node:crypto';
+
+const TOSS_BASE = 'https://openapi.tossinvest.com';
+const PORT = Number(process.env.TOSS_RELAY_PORT || 8790);
+const HOST = process.env.TOSS_RELAY_HOST || '127.0.0.1';
+const SECRET = String(process.env.TOSS_RELAY_SHARED_SECRET || '');
+const CLIENT_ID = String(process.env.TOSS_CLIENT_ID || '');
+const CLIENT_SECRET = String(process.env.TOSS_CLIENT_SECRET || '');
+const MAX_SKEW_MS = 60_000;
+const RATE_PER_MIN = 30;
+
+// Fixed relay route -> fixed Toss GET path. Nothing else is reachable.
+export const ROUTES = Object.freeze({
+  '/v1/accounts': { toss: '/api/v1/accounts', account: false, query: [] },
+  '/v1/holdings': { toss: '/api/v1/holdings', account: true, query: ['symbol'] },
+  '/v1/prices': { toss: '/api/v1/prices', account: false, query: ['symbols'] }
+});
+const ACCOUNT_RE = /^[0-9A-Za-z_-]{1,40}$/;
+const SYMBOL_RE = /^[0-9A-Z.]{1,12}$/;
+
+export function signRelayRequest(secret, timestamp, nonce, pathWithQuery) {
+  return crypto.createHmac('sha256', secret).update(`${timestamp}.${nonce}.GET.${pathWithQuery}`).digest('hex');
+}
+
+function safeEqualHex(a, b) {
+  if (!/^[0-9a-f]{64}$/.test(a) || !/^[0-9a-f]{64}$/.test(b)) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+}
+
+// Pure: validate the signed request and build the exact upstream request. Throws {status,code}.
+export function planUpstream({ method, url, headers, now = Date.now(), secret = SECRET, seenNonces }) {
+  const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
+  if (method !== 'GET') fail(405, 'METHOD_NOT_ALLOWED');
+  if (!secret || secret.length < 32) fail(503, 'RELAY_NOT_CONFIGURED');
+  const u = new URL(url, 'http://relay.local');
+  const route = ROUTES[u.pathname];
+  if (!route) fail(404, 'ROUTE_NOT_ALLOWED');
+  const ts = String(headers['x-ekodi-timestamp'] || '');
+  const nonce = String(headers['x-ekodi-nonce'] || '');
+  const sig = String(headers['x-ekodi-signature'] || '');
+  if (!/^[0-9]{13}$/.test(ts) || Math.abs(now - Number(ts)) > MAX_SKEW_MS) fail(401, 'STALE_OR_INVALID_TIMESTAMP');
+  if (!/^[0-9a-f]{32}$/.test(nonce)) fail(401, 'INVALID_NONCE');
+  if (!safeEqualHex(signRelayRequest(secret, ts, nonce, u.pathname + u.search), sig)) fail(401, 'INVALID_SIGNATURE');
+  if (seenNonces) {
+    if (seenNonces.has(nonce)) fail(401, 'REPLAYED_NONCE');
+    seenNonces.set(nonce, now);
+  }
+  const upstream = new URL(route.toss, TOSS_BASE);
+  for (const [k, v] of u.searchParams) {
+    if (k === 'account') continue;
+    if (!route.query.includes(k)) fail(400, 'QUERY_NOT_ALLOWED');
+    const values = k === 'symbols' ? v.split(',') : [v];
+    if (!values.length || values.length > 50 || !values.every(x => SYMBOL_RE.test(x))) fail(400, 'INVALID_SYMBOL');
+    upstream.searchParams.set(k, values.join(','));
+  }
+  const out = { url: upstream.href, account: null };
+  if (route.account) {
+    const account = u.searchParams.get('account') || '';
+    if (!ACCOUNT_RE.test(account)) fail(400, 'ACCOUNT_REQUIRED');
+    out.account = account;
+  } else if (u.searchParams.has('account')) fail(400, 'QUERY_NOT_ALLOWED');
+  return out;
+}
+
+// Toss invalidates the previous token whenever a new one is issued, so exactly one token is
+// cached here and concurrent callers share one in-flight request.
+let tokenCache = null;
+let tokenInFlight = null;
+export async function getToken(fetchImpl = fetch, now = Date.now()) {
+  if (tokenCache && tokenCache.expiresAt - 300_000 > now) return tokenCache.token;
+  if (tokenInFlight) return tokenInFlight;
+  tokenInFlight = (async () => {
+    if (!CLIENT_ID || !CLIENT_SECRET) throw Object.assign(new Error('TOSS_NOT_CONFIGURED'), { status: 503, code: 'TOSS_NOT_CONFIGURED' });
+    const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: CLIENT_ID, client_secret: CLIENT_SECRET });
+    const res = await fetchImpl(`${TOSS_BASE}/oauth2/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body, redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw Object.assign(new Error('TOSS_TOKEN_FAILED'), { status: 502, code: res.status === 403 ? 'TOSS_IP_NOT_ALLOWED' : 'TOSS_TOKEN_FAILED' });
+    const data = await res.json();
+    if (!data?.access_token) throw Object.assign(new Error('TOSS_TOKEN_FAILED'), { status: 502, code: 'TOSS_TOKEN_FAILED' });
+    tokenCache = { token: data.access_token, expiresAt: now + Math.max(60, Number(data.expires_in) || 3600) * 1000 };
+    return tokenCache.token;
+  })().finally(() => { tokenInFlight = null; });
+  return tokenInFlight;
+}
+export function __resetTokenForTest() { tokenCache = null; tokenInFlight = null; }
+
+export async function forward(plan, fetchImpl = fetch) {
+  const token = await getToken(fetchImpl);
+  const headers = { authorization: `Bearer ${token}`, accept: 'application/json' };
+  if (plan.account) headers['X-Tossinvest-Account'] = plan.account;
+  // The only upstream data call: always GET.
+  const res = await fetchImpl(plan.url, { method: 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(10_000) });
+  if (res.status === 401) tokenCache = null;
+  const text = await res.text();
+  if (text.length > 2_000_000) return { status: 502, body: JSON.stringify({ ok: false, code: 'UPSTREAM_TOO_LARGE' }) };
+  return { status: res.status === 403 ? 502 : res.status, body: res.status === 403 ? JSON.stringify({ ok: false, code: 'TOSS_IP_NOT_ALLOWED' }) : text };
+}
+
+function startServer() {
+  const seenNonces = new Map();
+  const hits = [];
+  const server = http.createServer(async (req, res) => {
+    const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); };
+    try {
+      if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true, service: 'ekodi-toss-readonly-relay', configured: Boolean(SECRET && CLIENT_ID && CLIENT_SECRET), orders: 'impossible' });
+      const now = Date.now();
+      for (const [n, t] of seenNonces) if (now - t > MAX_SKEW_MS * 2) seenNonces.delete(n);
+      while (hits.length && now - hits[0] > 60_000) hits.shift();
+      if (hits.length >= RATE_PER_MIN) return send(429, { ok: false, code: 'RELAY_RATE_LIMITED' });
+      hits.push(now);
+      const plan = planUpstream({ method: req.method, url: req.url, headers: req.headers, now, seenNonces });
+      const out = await forward(plan);
+      return send(out.status, out.body);
+    } catch (error) {
+      // Never echo upstream bodies, tokens or credentials in errors.
+      return send(error.status || 500, { ok: false, code: error.code || 'RELAY_ERROR' });
+    }
+  });
+  server.listen(PORT, HOST, () => console.log(`ekodi toss read-only relay listening on ${HOST}:${PORT}`));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) startServer();
