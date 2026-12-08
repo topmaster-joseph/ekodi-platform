@@ -13,6 +13,7 @@ export const SITE_ASSIGNABLE_ROLES=Object.freeze([
   'admin','manager','marketer','accountant','staff','member','viewer',
   'marketing_manager','accounting_manager','hq_manager','client_editor','client_viewer',
   'external_vendor','external_developer','pastor','care_staff',
+  'church_media','church_education','church_mission',
 ]);
 
 const HIERARCHICAL_ADMIN_TENANTS=new Set(['cgma','cheonggye-local','cheonggye-pass']);
@@ -23,6 +24,7 @@ const ROLE_MANAGEMENT_RANK=Object.freeze({
   hq_manager:700,manager:700,
   marketing_manager:600,accounting_manager:600,pastor:600,
   marketer:500,accountant:500,staff:500,care_staff:500,client_editor:500,
+  church_media:500,church_education:500,church_mission:500,
   external_vendor:400,external_developer:400,
   viewer:300,client_viewer:300,
   member:200,

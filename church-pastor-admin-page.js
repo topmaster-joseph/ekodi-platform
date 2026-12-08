@@ -68,7 +68,7 @@ function pastorClient(POLICY){
   const VIEWER_GROUPS=[{id:'today',label:'조회',items:[['overview','교회 현황'],['worship','예배 · 말씀'],['calendar','일정']]}];
   // publishing is served by the shared tenant channel center at /ekodichurch/admin/publishing.
   const SECTION_CAPABILITY={publishing:POLICY.capabilities.marketing,overview:POLICY.capabilities.dashboard,people:POLICY.capabilities.people,attendance:POLICY.capabilities.attendance,worship:POLICY.capabilities.worship,care:POLICY.capabilities.care,calendar:POLICY.capabilities.calendar,ministry:POLICY.capabilities.ministry,offerings:POLICY.capabilities.offerings,banking:POLICY.capabilities.financeManage,accounting:POLICY.capabilities.financeManage,receipts:POLICY.capabilities.receipts,reports:POLICY.capabilities.reports,documents:POLICY.capabilities.reports,ai:POLICY.capabilities.ai,chrome:POLICY.capabilities.site,access:POLICY.capabilities.access};
-  const roleLabel={worship_admin:'주일모임 관리자',senior_pastor:'담임목회자',pastor:'목회자',church_treasurer:'재정책임자',church_finance:'재정담당',care_staff:'돌봄 담당',staff:'운영 담당',viewer:'조회 담당',site_ai_auditor:'사이트AI 점검자(읽기 전용)'};
+  const roleLabel={worship_admin:'주일모임 관리자',senior_pastor:'담임목회자',pastor:'목회자',church_treasurer:'재정책임자',church_finance:'재정담당',care_staff:'돌봄 담당',staff:'운영 담당',viewer:'조회 담당',site_ai_auditor:'사이트AI 점검자(읽기 전용)',church_media:'미디어 담당',church_education:'교육 담당',church_mission:'선교·봉사 담당'};
   const canWrite=()=>['senior_pastor','pastor','care_staff','staff','worship_admin'].includes(staff?.role);
   const canCare=()=>['senior_pastor','pastor','care_staff'].includes(staff?.role);
   const roleCapabilities=role=>POLICY.roleCapabilities[String(role||'').trim().toLowerCase()]||[];
