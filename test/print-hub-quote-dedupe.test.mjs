@@ -103,3 +103,11 @@ test('approved card originals (6) are offered as prepared originals with verifie
     assert.equal(b.subarray(0,5).toString(),'%PDF-');assert.match(p.title,/ 명함$/);assert.equal(p.format,'명함 양면 90×50 mm');
   }
 });
+
+test('super-admin: approved originals register automatically (no button), once per original so deleted ones stay deleted',()=>{
+  assert.match(hub,/await loadPrepared\(\);\n    if\(prepared\.length\)await autoImportPrepared\(\);/);
+  assert.match(hub,/const todo=prepared\.filter\(p=>!done\.has\(p\.hash\)\)/);
+  assert.match(hub,/localStorage\.setItem\(AUTO_KEY/);
+  assert.match(hub,/if\(admin!==true\)return;/,'only the server-verified platform admin');
+  assert.match(hub,/if\(b\.size!==p\.bytes\|\|await sha\(b\)!==p\.hash\)throw Error\('integrity'\)/,'fingerprint check before saving');
+});
