@@ -66,3 +66,12 @@ test('KOSIS error payload (e.g. wrong key) is reported, does not trip the breake
 test('client renders the KOSIS panel only when connected, with retry',()=>{
   assert.match(STATS_JS,/function kosisBox\(\)\{return C\.kosis&&C\.kosis\.connected/);assert.match(STATS_JS,/stKosisRetry/);assert.doesNotThrow(()=>new Function(STATS_JS));
 });
+
+test('regions endpoint lists names from the live snapshot; defaults tolerate renamed provinces',async()=>{
+  resetKosisStateForTest();
+  const r=await routeStats(req('/stats/api/kosis/regions'),env,null,{fetchImpl:fake([])});
+  const j=await r.json();assert.equal(j.ok,true);assert.ok(j.regions.some(x=>x.name==='무안군'));assert.equal(j.regions.find(x=>x.name==='동구').ambiguous,true);
+  const p=await (await routeStats(req('/stats/api/kosis/population'),env,null,{fetchImpl:fake([])})).json();
+  assert.equal(p.ok,true);assert.ok(p.missing.includes('전남광주특별시'));assert.ok(p.series.some(s=>s.name==='전라남도'));
+  assert.equal((await routeStats(req('/stats/api/kosis/regions'),{})).status,503);
+});
