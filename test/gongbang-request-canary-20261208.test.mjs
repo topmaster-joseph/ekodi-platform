@@ -34,7 +34,7 @@ test('gongbang canary refuses everything else', () => {
 
 test('authenticated lane seeds, runs and always cleans up verifier rows', () => {
   const wf = fs.readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml', import.meta.url), 'utf8');
-  assert.match(wf, /'\/gongbang\/order\/', '\/gongbang\/my\/'\]/);
+  assert.match(wf, /'\/gongbang\/order\/', '\/gongbang\/my\/'(, '\/[a-z\/]+')*\]/);
   assert.match(wf, /mutation_policy=gongbang-request-canary/);
   assert.match(wf, /- name: Remove Gongbang verifier rows\n\s+if: always\(\) && startsWith\(inputs\.surface_path, '\/gongbang\/'\)/);
   assert.match(wf, /delete from public\.gongbang_staff where user_id=\(select id from auth\.users where lower\(email\)='\$VERIFIER_EMAIL'\)/);
