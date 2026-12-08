@@ -75,3 +75,28 @@ test('regions endpoint lists names from the live snapshot; defaults tolerate ren
   assert.equal(p.ok,true);assert.ok(Array.isArray(p.missing));assert.ok(p.series.some(s=>s.name==='무안군'));
   assert.equal((await routeStats(req('/stats/api/kosis/regions'),{})).status,503);
 });
+
+test('region-code change: earlier months come from previous codes; merged province is a labelled sum, gaps are not filled',async()=>{
+  resetKosisStateForTest();
+  const NEW={'00':'전국','5200000000':'전남광주통합특별시','5211000000':'목포시','5284000000':'무안군'};
+  const OLD={'4600000000':'전라남도','2900000000':'광주광역시','4611000000':'목포시','4684000000':'무안군'};
+  const snapNew=Object.entries(NEW).map(([c,n])=>R(c,n,'총인구수','202611','1'));
+  const snapOld=[...Object.entries(OLD).map(([c,n])=>R(c,n,'총인구수','202606','1')),R('00','전국','총인구수','202606','1')];
+  const all=(a,b)=>{const out=[];let p=a;while(p<=b){out.push(p);let y=+p.slice(0,4),m=+p.slice(4)+1;if(m>12){m=1;y++}p=String(y)+String(m).padStart(2,'0')}return out};
+  const calls=[];
+  const f=async(url)=>{calls.push(url);const u=new URL(url),q=k=>u.searchParams.get(k);
+    if(q('objL1')==='ALL')return {ok:true,status:200,json:async()=>q('startPrdDe')?snapOld:snapNew};
+    const codes=q('objL1').split('+');
+    if(q('startPrdDe')){const ps=all(q('startPrdDe'),q('endPrdDe'));return {ok:true,status:200,json:async()=>codes.flatMap(c=>ps.filter(p=>!(c==='2900000000'&&p==='202601')).map(p=>R(c,OLD[c],'총인구수',p,c==='2900000000'?'1000':'2000')))}}
+    const n=Number(q('newEstPrdCnt'));const ps=all('202412','202611').slice(-n);
+    return {ok:true,status:200,json:async()=>codes.flatMap(c=>ps.filter(p=>c==='00'||p>='202607').map(p=>R(c,NEW[c],'총인구수',p,'3000')))}};
+  const j=await (await routeStats(req('/stats/api/kosis/population?months=24'),env,null,{fetchImpl:f})).json();
+  assert.equal(j.ok,true,JSON.stringify(j));assert.equal(j.lineageError,null);
+  const prov=j.series.find(s=>s.name==='전남광주통합특별시'),muan=j.series.find(s=>s.name==='무안군'),nat=j.series.find(s=>s.name==='전국');
+  assert.equal(nat.lineage,undefined);assert.equal(nat.points.length,24);
+  assert.equal(muan.lineage.method,'same_name_previous_code');assert.equal(muan.points.length,24);assert.equal(muan.points[0].kind,'predecessor');assert.equal(muan.points[0].value,2000);
+  assert.equal(prov.lineage.method,'sum_of_official_values');assert.deepEqual(prov.lineage.predecessors,['전라남도','광주광역시']);
+  assert.equal(prov.points.length,23,'202601 has no 광주광역시 value, so no sum is invented');assert.equal(prov.points[0].value,3000);assert.equal(prov.points[0].kind,'predecessor_sum');
+  assert.ok(calls.every(u=>new URL(u).origin==='https://kosis.kr'));
+  resetKosisStateForTest();
+});

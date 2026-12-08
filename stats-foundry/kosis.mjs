@@ -16,12 +16,14 @@ export const KOSIS_POPULATION=Object.freeze({
 // 2026-12-09 운영 확인: KOSIS DT_1B040A3의 시도 명칭은 '전남광주통합특별시'(광주·전남 통합). 통계표에 없는 이름은 missing으로만 보고한다.
 export const DEFAULT_KOSIS_REGIONS=Object.freeze(['전국','전남광주통합특별시','목포시','무안군']);
 
-export function kosisUrl(apiKey,{objL1='ALL',itmId='ALL',newEstPrdCnt=1}={},spec=KOSIS_POPULATION){
+export function kosisUrl(apiKey,{objL1='ALL',itmId='ALL',newEstPrdCnt=1,startPrdDe,endPrdDe}={},spec=KOSIS_POPULATION){
   if(!apiKey||typeof apiKey!=='string')throw new TypeError('kosis_key_missing');
   if(!/^(ALL|[0-9A-Za-z]{1,12}(\+[0-9A-Za-z]{1,12}){0,7})$/.test(objL1))throw new TypeError('invalid_region_code');
   const n=Number(newEstPrdCnt);if(!Number.isInteger(n)||n<1||n>60)throw new TypeError('invalid_period');
   const u=new URL(KOSIS_HOST+'/openapi/Param/statisticsParameterData.do');
-  const q={method:'getList',apiKey,orgId:spec.orgId,tblId:spec.tblId,objL1,itmId,prdSe:spec.prdSe,newEstPrdCnt:String(n),format:'json',jsonVD:'Y'};
+  const range=startPrdDe!==undefined||endPrdDe!==undefined;
+  if(range&&(!/^\d{6}$/.test(String(startPrdDe))||!/^\d{6}$/.test(String(endPrdDe))||String(startPrdDe)>String(endPrdDe)))throw new TypeError('invalid_period');
+  const q={method:'getList',apiKey,orgId:spec.orgId,tblId:spec.tblId,objL1,itmId,prdSe:spec.prdSe,...(range?{startPrdDe:String(startPrdDe),endPrdDe:String(endPrdDe)}:{newEstPrdCnt:String(n)}),format:'json',jsonVD:'Y'};
   for(const [k,v] of Object.entries(q))u.searchParams.set(k,v);
   return u.toString();
 }
@@ -61,4 +63,28 @@ export function normalizeKosisSeries(rows,spec,regions,retrievedAt){
   const out=regions.filter(r=>series.has(r.code)).map(r=>{const s=series.get(r.code);s.points.sort((a,b)=>a.period.localeCompare(b.period));return s});
   return {source:'kosis',table:{orgId:spec.orgId,tblId:spec.tblId,label:spec.label,labelEn:spec.labelEn,publisher:spec.publisher,item:spec.itemName,unit:spec.unit},
     sourceUrl:spec.sourceUrl,retrievedAt,license:'KOSIS 공유서비스 이용약관(출처 표시)',series:out};
+}
+
+// ---------- 행정구역 개편 이전 자료 잇기 (2026-12-09) ----------
+// 2026.07 광주·전남 통합으로 코드가 바뀐 지역은 새 코드에 2026.07 이후 자료만 있다.
+// 같은 이름의 옛 지역은 그대로 잇고(kind:'predecessor'), 통합특별시는 옛 시도들의 공식값을
+// 같은 달에 모두 있을 때만 더한다(kind:'predecessor_sum', 계산값으로 표시). 추정·보간은 하지 않는다.
+export const KOSIS_PREDECESSORS=Object.freeze({'전남광주통합특별시':Object.freeze(['전라남도','광주광역시'])});
+export function shiftMonth(period,delta){let y=Number(period.slice(0,4)),m=Number(period.slice(4))+delta;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return String(y)+String(m).padStart(2,'0')}
+export function predecessorNames(name){return KOSIS_PREDECESSORS[name]||[name]}
+export function stitchSeries(series,oldRows,oldCodes,spec,months){
+  // oldCodes: Map(regionName -> [{name,code}]) resolved from the pre-change snapshot.
+  const byCode=new Map();
+  for(const r of oldRows){if(String(r.ITM_NM||'').replace(/\s/g,'')!==spec.itemName)continue;const code=String(r.C1||''),period=String(r.PRD_DE||'');if(!/^\d{6}$/.test(period))continue;
+    const v=r.DT===null||r.DT===undefined?null:Number(String(r.DT).replace(/,/g,''));if(!byCode.has(code))byCode.set(code,new Map());byCode.get(code).set(period,Number.isFinite(v)?v:null)}
+  return series.map(s=>{
+    const preds=oldCodes.get(s.name);if(!preds||!preds.length||!s.points.length)return s;
+    const first=s.points[0].period,need=months-s.points.length;if(need<=0)return s;
+    const add=[];
+    for(let i=need;i>=1;i--){const p=shiftMonth(first,-i);const vals=preds.map(x=>byCode.get(x.code)?.get(p));
+      if(vals.some(v=>v===undefined||v===null))continue;
+      add.push({period:p,value:vals.reduce((a,b)=>a+b,0),kind:preds.length>1?'predecessor_sum':'predecessor'})}
+    if(!add.length)return s;
+    return {...s,points:[...add,...s.points],lineage:{changedAt:first,predecessors:preds.map(x=>x.name),method:preds.length>1?'sum_of_official_values':'same_name_previous_code'}};
+  });
 }
