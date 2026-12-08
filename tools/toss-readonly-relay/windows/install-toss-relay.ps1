@@ -63,6 +63,14 @@ function Import-Bundle([string]$Path) {
 }
 $cid = $existing['TOSS_CLIENT_ID']; $csec = $existing['TOSS_CLIENT_SECRET']; $shared = $existing['TOSS_RELAY_SHARED_SECRET']
 $firstPc = $false
+if ($cid -and $csec -and $shared) {
+  $again = Read-Host '이미 저장된 토스 키가 있습니다. 키를 다시 입력할까요? (y/N)'
+  if ($again -match '^[yY]') {
+    $cid = (Read-Secret '토스증권 Open API client_id 를 붙여넣고 Enter (화면에 표시되지 않음)').Trim()
+    $csec = (Read-Secret '토스증권 Open API client_secret 을 붙여넣고 Enter (화면에 표시되지 않음)').Trim()
+    $firstPc = $true
+  }
+}
 if (-not ($cid -and $csec -and $shared)) {
   $bundlePath = (Read-Host '다른 PC에서 만든 설치파일이 있으면 그 파일을 이 창에 끌어다 놓고 Enter (첫 PC면 그냥 Enter)').Trim('"', ' ')
   if ($bundlePath -and (Test-Path $bundlePath)) {
@@ -70,8 +78,8 @@ if (-not ($cid -and $csec -and $shared)) {
     $cid = $v.cid; $csec = $v.csec; $shared = $v.shared
   } else {
     $firstPc = $true
-    $cid = Read-Secret '토스증권 Open API client_id 를 붙여넣고 Enter (화면에 표시되지 않음)'
-    $csec = Read-Secret '토스증권 Open API client_secret 을 붙여넣고 Enter (화면에 표시되지 않음)'
+    $cid = (Read-Secret '토스증권 Open API client_id 를 붙여넣고 Enter (화면에 표시되지 않음)').Trim()
+    $csec = (Read-Secret '토스증권 Open API client_secret 을 붙여넣고 Enter (화면에 표시되지 않음)').Trim()
     $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); $shared = -join ($bytes | ForEach-Object { $_.ToString('x2') })
   }
 }
@@ -96,7 +104,18 @@ Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -S
 $ip = (Invoke-RestMethod -UseBasicParsing 'https://api.ipify.org')
 Write-Host ''
 Write-Host '== 1회 시험 ==' -ForegroundColor Cyan
-& $node "--env-file=$EnvFile" (Join-Path $Dir 'relay.mjs') --once
+for ($try = 1; $try -le 3; $try++) {
+  $out = & $node "--env-file=$EnvFile" (Join-Path $Dir 'relay.mjs') --once 2>&1 | Out-String
+  Write-Host $out
+  if ($out -notmatch 'TOSS_INVALID_CLIENT') { break }
+  Write-Host '토스가 client_id/secret 이 맞지 않는다고 응답했습니다(허용 IP와 무관). 토스 PC웹 > 설정 > Open API 에서 값을 다시 복사해 입력해 주세요.' -ForegroundColor Yellow
+  if ($try -eq 3) { break }
+  $cid = (Read-Secret 'client_id 다시 붙여넣기').Trim()
+  $csec = (Read-Secret 'client_secret 다시 붙여넣기').Trim()
+  (Get-Content $EnvFile) -replace '^TOSS_CLIENT_ID=.*', "TOSS_CLIENT_ID=$cid" -replace '^TOSS_CLIENT_SECRET=.*', "TOSS_CLIENT_SECRET=$csec" | Set-Content -Path $EnvFile -Encoding ascii
+  $firstPc = $true
+}
+Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 Start-ScheduledTask -TaskName $TaskName
 
 if ($firstPc) {

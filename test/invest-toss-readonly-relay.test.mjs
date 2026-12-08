@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { ROUTES, planUpstream, signRelayRequest, signPushBody, collectSnapshot, pushSnapshot, pushDue, __resetTokenForTest } from '../tools/toss-readonly-relay/relay.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { handleTossSnapshotPush, signPushBodyWeb, reduceSnapshot, handleTossLease, readTossRelaySummary, validPublicIp } from '../invest-toss-snapshot.js';
-import { relayStep, requestLease } from '../tools/toss-readonly-relay/relay.mjs';
+import { relayStep, requestLease, tokenErrorCode } from '../tools/toss-readonly-relay/relay.mjs';
 import { signRelayPath, fetchTossHoldings, fetchTossAccounts, tossRelayHealth, handleTossRelayHealth, tossRelayConfig } from '../invest-toss-readonly-client.js';
 
 const SECRET='s'.repeat(40);
@@ -209,4 +209,21 @@ test('relayStep: standby PC stays quiet, leader pushes, blocked IP hands over',a
  assert.equal(leaseBodies.at(-1).release,true);assert.equal(leaseBodies.at(-1).lastCode,'TOSS_IP_NOT_ALLOWED');
  assert.equal(await relayStep(st,{now:now+50*60e3,fetchImpl}),'blocked_ip_backoff');
  delete process.env.TOSS_RELAY_ID;
+});
+
+test('token errors map to documented Toss causes without echoing descriptions',()=>{
+ assert.equal(tokenErrorCode(401,{error:'invalid_client',error_description:'Client authentication failed: client_secret'}),'TOSS_INVALID_CLIENT_SECRET');
+ assert.equal(tokenErrorCode(401,{error:'invalid_client',error_description:'Client authentication failed.'}),'TOSS_INVALID_CLIENT');
+ assert.equal(tokenErrorCode(403,{error:'access_denied',error_description:'IP address not allowed'}),'TOSS_IP_NOT_ALLOWED');
+ assert.equal(tokenErrorCode(403,{code:'edge-blocked'}),'TOSS_EDGE_BLOCKED');
+ assert.equal(tokenErrorCode(400,{error:'invalid_request'}),'TOSS_INVALID_REQUEST');
+ assert.equal(tokenErrorCode(429,null),'TOSS_RATE_LIMITED');
+ assert.equal(tokenErrorCode(500,null),'TOSS_TOKEN_FAILED_500');
+});
+
+test('pasted keys are trimmed before the token request',async()=>{
+ process.env.TOSS_CLIENT_ID='  abc \n';process.env.TOSS_CLIENT_SECRET='xyz\r\n';__resetTokenForTest();
+ let sent;
+ await collectSnapshot(async(url,init)=>{if(String(url).endsWith('/oauth2/token')){sent=String(init.body);return new Response(JSON.stringify({error:'invalid_client'}),{status:401});}return new Response('{}');});
+ assert.match(sent,/client_id=abc&/);assert.match(sent,/client_secret=xyz$/);
 });
