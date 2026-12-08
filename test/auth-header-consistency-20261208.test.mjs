@@ -44,3 +44,13 @@ test('a session written after load turns the homepage 로그인 into My EKODI', 
   assert.equal(login.dataset.ekodiHomeLogin, 'signed-in');
   assert.ok(listeners['ekodi:auth-state'] && listeners.focus && listeners.pageshow);
 });
+
+test('homepage locale pass never turns a signed-in My EKODI button back into 로그인', () => {
+  const s = read('homepage-ambient.js');
+  const at = s.indexOf("const login = nav?.querySelector('.login');");
+  const block = s.slice(at, s.indexOf("const actions = document.querySelector('.hero-actions');", at));
+  assert.match(block, /if \(login\.dataset\.ekodiHomeLogin !== 'signed-in'\) \{\n\s+login\.textContent = copy\(locale, 'login'\);/);
+  assert.match(block, /window\.EKODIHomepageAuthState\?\.refresh\?\.\(\)/);
+  // the only unconditional label write in this block is gone
+  assert.equal((block.match(/login\.textContent = /g) || []).length, 1);
+});
