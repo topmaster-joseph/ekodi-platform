@@ -112,12 +112,13 @@ function quoteLines(node,main,sub,note,full){
   node.replaceChildren(...[el('strong',{class:'q-main',text:main}),sub?el('span',{class:'q-sub',text:sub}):null,note?el('small',{class:'q-note',text:note}):null].filter(Boolean));
   node.setAttribute('aria-label',full);node.title=full;
 }
-function paintQuote(node,print,design,recv){
+function unitPrice(total,qty,unit){if(!(qty>0)||!(total>0))return '';const u=total/qty;return (unit==='개'?'1개':unit==='부'?'1부':unit==='매'?'1매':'1장')+'당 '+(u>=100?won(Math.round(u/10)*10):(Math.round(u*10)/10).toLocaleString('ko-KR')+'원');}
+function paintQuote(node,print,design,recv,qty,unit){
   const full=quoteText(print,design,recv);
   if(!print){node.textContent=full;node.removeAttribute('aria-label');return;}
   const sub=print+design,inc=withVat(sub),ship=shippingFor(inc,recv);
   quoteLines(node,'결제 예정 '+won(inc+ship),'인쇄 '+won(print)+' · 제작 '+won(design)+' · 부가세 포함',
-    (recv==='courier'?(ship?'배송비 '+won(ship)+' 포함 · ':'배송비 무료 · '):'')+'단가 '+PRICES.version,full);
+    (recv==='courier'?(ship?'배송비 '+won(ship)+' 포함 · ':'배송비 무료 · '):'')+(qty?unitPrice(inc,qty,unit)+' (부가세 포함)':''),full);
 }
 const withVat=v=>Math.round(v*(1+Number((PRICES&&PRICES.pricing&&PRICES.pricing.vat_rate)??0.1))/10)*10;
 const estimateText=v=>v?'자동 견적 '+won(v)+' (부가세 별도) · 부가세 포함 '+won(withVat(v))+' · 단가 기준 '+PRICES.version:'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
@@ -203,7 +204,7 @@ function orderFields(row,compact=false){
     if(print===undefined){fetchQuote(row.product_key,row.format_label,n,o.sides).then(()=>{if(Number(qty.value)===n&&fields.sides.value===o.sides)refresh();});est.textContent='견적 계산 중…';est.dataset.priced='false';fields.print=null;return null;}
     const design=fields.design.value==='request'?FEES().design_request_krw:0,v=print?print+design:null;
     fields.print=print;fields.designFee=design;
-    paintQuote(est,print,design,fields.recv?fields.recv.value:'');est.dataset.priced=String(!!v);
+    paintQuote(est,print,design,fields.recv?fields.recv.value:'',n,UNIT[row.product_key]||'개');est.dataset.priced=String(!!v);
     // 금액이 바뀔 때만 '견적 확인' 체크를 해제한다 (주문 버튼의 재계산으로는 해제하지 않음)
     const key=String(v)+'|'+(v?shippingFor(withVat(v),fields.recv?fields.recv.value:''):0);if(est.dataset.amount!==key){est.dataset.amount=key;est.dispatchEvent(new Event('estimate'));}return v;};
   qty.addEventListener('input',refresh);
@@ -258,9 +259,17 @@ const orderError=e=>e.message==='due'?'희망 납기는 '+minDue()+' 이후 날�
 
 /* ---------- 내 시안 ---------- */
 let previewUrl='';
+/* 2026-12-09 소유자 지시: 상단 품목은 홈 '무엇을 만들까요?'와 같은 실사형 카드 디자인 */
+const KIND_SUB={cards:'양면·QR·PDF',banners:'가로형·세로형',flyers:'A4·A5·3단',posters:'A2·A3',stickers:'라벨·원형',booklets:'표지 시안',all:'모든 품목'};
+function kindCard(k,label,selected,onPick,badge){
+  const a=el('a',{href:'#'+k,role:'tab','aria-selected':String(selected),class:'hub-kindcard','data-kind':k},
+    el('span',{class:'mock mock-'+k,'aria-hidden':'true'},el('i'),el('i'),el('i')),el('strong',{text:label}),el('small',{text:KIND_SUB[k]||''}),el('em',{class:'from-price hub-kindcount',text:badge||''}));
+  a.addEventListener('click',e=>{e.preventDefault();onPick();});
+  return a;
+}
 function kindTabs(onPick){
   const counts=Object.fromEntries(KINDS.map(([k])=>[k,designs.filter(r=>r.product_key===k).length]));
-  return el('div',{class:'hub-kinds',role:'tablist'},KINDS.map(([k,n])=>el('button',{type:'button',role:'tab','aria-selected':String(k===kind),class:'hub-kind',onclick:()=>{kind=k;onPick();}},n,counts[k]?el('b',{text:String(counts[k])}):null)));
+  return el('nav',{class:'products hub-products',role:'tablist','aria-label':'품목'},KINDS.map(([k,n])=>kindCard(k,n,k===kind,()=>{kind=k;onPick();},counts[k]?'시안 '+counts[k]:'시안 없음')));
 }
 /* PDF 첫 페이지 미리보기 */
 /* 플랫폼이 이미 제공하는 pdf.js 4.10.38 (church-pdf.min.mjs, 같은 출처) 재사용 */
@@ -388,14 +397,15 @@ function renderOrders(){
   /* 내 시안과 같은 탭 구조: 품목 탭(선택 수 표시) → 시안 목록 → 공통 입력 탭 → 하단 고정 주문 바 */
   const groups=[...list.querySelectorAll('.hub-ordergroup')];
   const kinds=[['all','전체',designs.length],...KINDS.filter(([k])=>groups.some(g=>g.dataset.kind===k)).map(([k,n])=>[k,n,designs.filter(r=>r.product_key===k).length])];
-  const ktabs=el('div',{class:'hub-kinds',role:'tablist','aria-label':'품목'});
+  const ktabs=el('nav',{class:'products hub-products',role:'tablist','aria-label':'품목'});
   const pickCount=k=>[...picked.values()].filter(x=>k==='all'||x.row.product_key===k).length;
-  const paintTabs=()=>{for(const b of ktabs.children){const c=pickCount(b.dataset.kind);b.querySelector('i').textContent=c?'선택 '+c:'';}};
-  for(const [k,n,c] of kinds){
-    const b=el('button',{type:'button',role:'tab',class:'hub-kind','data-kind':k,'aria-selected':String(k==='all')},n,el('b',{text:String(c)}),el('i',{class:'hub-picked'}));
-    b.addEventListener('click',()=>{for(const x of ktabs.children)x.setAttribute('aria-selected',String(x===b));for(const g of groups){g.hidden=k!=='all'&&g.dataset.kind!==k;g.querySelector('.hub-group').hidden=k!=='all';}});
+  const counts=Object.fromEntries(kinds.map(([k,,c])=>[k,c]));
+  const paintTabs=()=>{for(const b of ktabs.children){const k=b.dataset.kind,c=pickCount(k);b.querySelector('.hub-kindcount').textContent='시안 '+counts[k]+(c?' · 선택 '+c:'');b.classList.toggle('has-pick',c>0);}};
+  for(const [k,n] of kinds){
+    const b=kindCard(k,n,k==='all',()=>{for(const x of ktabs.children)x.setAttribute('aria-selected',String(x===b));for(const g of groups){g.hidden=k!=='all'&&g.dataset.kind!==k;g.querySelector('.hub-group').hidden=k!=='all';}});
     ktabs.append(b);
   }
+  paintTabs();
   list.addEventListener('change',paintTabs);
   submit.addEventListener('click',async()=>{
     if(due.value&&due.value<minDue()){say(orderError(Error('due')),true);return;}
