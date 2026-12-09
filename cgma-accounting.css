@@ -248,3 +248,17 @@
 .cgma-acc table.ledger td.desc{min-width:120px}
 .cgma-acc table.ledger td.date{font-variant-numeric:tabular-nums}
 .cgma-acc table.ledger tr.cgma-acc-rowedit td{padding:2px 3px!important}
+
+/* 2026-12-09 회장 요청: 세부내역도 총괄표처럼 촘촘하게 — 좌우 여백도 줄임.
+   표를 화면 폭(720px 고정 해제)에 맞추고, 짧은 열(일자·구분·항목·금액·잔액)은 내용 폭만큼만,
+   남는 폭은 내역 열에. 새 거래 입력 줄의 날짜·선택칸도 작게 해 열 폭을 키우지 않게 한다. */
+.cgma-acc-table table.ledger{min-width:0!important;width:100%}
+.cgma-acc table.ledger tbody td,.cgma-acc table.ledger thead th{padding:2px 5px!important;font-size:.8rem!important;line-height:1.25!important}
+.cgma-acc table.ledger td:not(.desc),.cgma-acc table.ledger th{width:1%;white-space:nowrap}
+.cgma-acc table.ledger td.desc{min-width:0!important;max-width:none!important;white-space:normal}
+.cgma-acc table.ledger tr.cgma-acc-rowedit input,.cgma-acc table.ledger tr.cgma-acc-rowedit select{min-height:28px!important;padding:1px 4px!important;font-size:.78rem!important}
+.cgma-acc table.ledger tr.cgma-acc-rowedit input[type="date"]{min-width:0!important;width:8.6em!important}
+.cgma-acc table.ledger tr.cgma-acc-rowedit select[name="kind"]{min-width:0!important;width:auto!important}
+.cgma-acc table.ledger tr.cgma-acc-rowedit select[name="category"]{min-width:0!important;width:6.5em!important}
+.cgma-acc table.ledger tr.cgma-acc-rowedit td.desc{min-width:8em!important}
+.cgma-acc table.ledger tr.cgma-acc-rowedit input[name="amount"]{min-width:0!important;width:6.5em!important}
