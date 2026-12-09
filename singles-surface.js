@@ -158,7 +158,33 @@ async function api(req,env,sub){
   }
   return new Response(text,{status:result.status,headers:responseHeaders});
  }
+ // 행사·모임 신청이 새로 접수되면 소유자에게 메일로 알린다(신청자 이름·연락처는 넣지 않는다). 알림 실패는 회원 응답에 영향이 없다.
+ const rsvpEvent=req.method==='POST'&&result.ok?sub.match(/^\/api\/events\/([0-9a-f-]{36})\/rsvp$/i):null;
+ if(rsvpEvent){
+  const text=await result.text();let data=null;try{data=JSON.parse(text)}catch{}
+  if(data&&data.already!==true&&['requested','pending_payment'].includes(data.status)){
+   let ev=null;
+   try{const eu=new URL(env.SINGLES_API_URL);eu.pathname=eu.pathname.replace(/\/+$/,'')+'/events/'+rsvpEvent[1];eu.search='';
+    const r=await fetch(new Request(eu,{method:'GET',headers:{authorization:bearer,apikey:env.SUPABASE_PUBLISHABLE_KEY,'x-ekodi-service':'singles'},redirect:'manual'}));
+    if(r.ok){const j=await r.json();ev=j?.event||j}}catch{}
+   await ownerAlert(env,...singlesRsvpAlert(ev,data,new Date()));
+  }
+  return new Response(text,{status:result.status,headers:responseHeaders});
+ }
  return new Response(result.body,{status:result.status,headers:responseHeaders});
+}
+// 행사 신청 알림 문안. 회원 개인정보(이름·이메일·연락처)는 넣지 않는다.
+export function singlesRsvpAlert(ev,data,now){
+ const title=String(ev?.title||'동행 행사').replace(/[\r\n]+/g,' ').slice(0,120);
+ const at=now.toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
+ const when=ev?.starts_at?new Date(ev.starts_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';
+ const seats=Number.isInteger(data?.taken)?(data.taken+(Number.isInteger(data?.capacity)?'/'+data.capacity:'')+'명'):'';
+ const lines=['동행 '+(ev?.kind==='group'?'모임':'행사')+'에 새 신청이 접수되었습니다('+at+').','','· '+title];
+ if(when)lines.push('· 일시: '+when);
+ if(seats)lines.push('· 현재 신청: '+seats);
+ if(data?.status==='pending_payment')lines.push('· 상태: 참가비 입금 대기');
+ lines.push('','신청자 확인: https://ekodi.kr/singles/admin → 행사·모임 관리 → "신청자 보기"');
+ return ['[에코디 동행] 행사 신청 1건 · '+title.slice(0,40),lines.join('\n')];
 }
 // 소유자 알림 메일(문의 메일과 같은 EKODI Workspace 발송 경로). 설정이 없거나 실패하면 sent:false로 끝난다.
 export const SINGLES_OWNER_ALERT_TO='joseph@ekodi.kr';
