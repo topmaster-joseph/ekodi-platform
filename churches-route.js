@@ -195,10 +195,15 @@ export async function routeChurches(request) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   if (path === `${PREFIX}/app.css`) return new Response(head ? null : CHURCHES_CSS, { status: 200, headers: headers('text/css; charset=utf-8', { 'cache-control': 'public, max-age=86400' }) });
   const lang = langOf(url);
+  // 2026-12-10 결정: 교회 서비스는 별도 플랫폼 없이 홈페이지 구독의 '교회' 유형으로 통합한다.
+  // 참고자료(벤치마킹 기록)만 남기고, 안내·구독 화면은 홈페이지 구독 교회 유형으로 영구 이동한다.
+  if (path === PREFIX || path === `${PREFIX}/subscribe`) {
+    return new Response(null, { status: 308, headers: headers('text/plain; charset=utf-8', { location: '/homepage?audience=church#church', 'cache-control': 'public, max-age=3600' }) });
+  }
   const render = { [PREFIX]: churchesHomeHtml, [`${PREFIX}/references`]: churchesReferencesHtml, [`${PREFIX}/subscribe`]: churchesSubscribeHtml }[path];
   if (!render) {
     // Studio, admin and per-church paths are later phases; never fall through to a tenant resolver.
-    const to = new URL(PREFIX, url); if (lang === 'en') to.searchParams.set('lang', 'en');
+    const to = new URL('/homepage?audience=church', url);
     return new Response(null, { status: 302, headers: headers('text/plain; charset=utf-8', { location: to.pathname + to.search, 'cache-control': 'no-store' }) });
   }
   return new Response(head ? null : render(lang), { status: 200, headers: headers('text/html; charset=utf-8', { 'content-security-policy': CSP, 'content-language': lang, vary: 'accept-encoding' }) });
