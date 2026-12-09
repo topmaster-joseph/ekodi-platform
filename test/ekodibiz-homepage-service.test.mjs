@@ -231,3 +231,12 @@ test('2027 new-year event waives the logo only for annual sign-ups inside the wi
   assert.equal(noLogo.setup, 0); assert.equal(noLogo.events.length, 0);
   assert.match(ekodiBizHomepageServiceHtml(), /data-homepage-event="newyear-2027"/);
 });
+
+test('warm redesign shows a phone preview with same-origin example photos and keeps visited links calm', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /class="hero hp-hero"/);
+  for (const img of ['/gongbang/img/food.webp', '/gongbang/img/market.webp', '/gongbang/img/class.webp']) assert.ok(html.includes(`src="${img}"`), img);
+  assert.match(html, /사진은 AI 연출 이미지/);
+  assert.match(html, /\.showcase-list a:visited\{color:var\(--text\)!important/);
+  assert.match(html, /data-hp-cta="apply"/);
+});
