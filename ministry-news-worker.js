@@ -3,6 +3,7 @@
 // Mail: each organisation sends from its own account connected in EKODI Mail (교회 ekodichurch@, 선교회 ekodimission@).
 import { createApp, clean, PUBLIC_PATH } from './ministry-news-core.js';
 import { createD1Store } from './ministry-news-d1-store.js';
+import { createKfmDraft, KFM_DRAFT_DAY } from './ministry-news-core.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withEdgeTrafficShield } from './edge-traffic-shield.js';
 
@@ -115,13 +116,31 @@ export function createConnectedMailer(env, call = env.CONTROL_API ? (url, init) 
   };
 }
 
+// 에코디교회 격월 사역보고(church_ministry_reports)의 같은 기간 활동·성과를 본부 보고 초안에 함께 싣는다.
+export async function churchReportsFor(env, period) {
+  if (!env?.DB?.prepare) return [];
+  try {
+    const rows = await env.DB.prepare('SELECT activities_text, outcomes_text FROM church_ministry_reports WHERE report_year=? AND report_month=? LIMIT 1').bind(period.year, period.toMonth).all();
+    return (rows.results || []).map(r => ({ activities: r.activities_text || '', outcomes: r.outcomes_text || '' }));
+  } catch { return []; }
+}
+
 const ekodiWorkerEntry={
+  // 짝수 달 20일(KST)에 한국외국인선교회 본부 보고 초안을 미리 만든다. 발송은 사람이 검토·승인한 뒤에만.
+  async scheduled(controller, env, ctx) {
+    const now = new Date(controller?.scheduledTime || Date.now());
+    const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+    if ((kst.getUTCMonth() + 1) % 2 !== 0 || kst.getUTCDate() !== KFM_DRAFT_DAY) return;
+    ctx?.waitUntil?.(createKfmDraft({ store: createD1Store(env.DB), now, churchReports: period => churchReportsFor(env, period) }).catch(error => console.error('kfm-draft', error?.message || error)));
+  },
   async fetch(request, env) {
     const app = createApp({
       store: createD1Store(env.DB),
       authenticate: req => authenticate(req, env),
       mailer: createConnectedMailer(env),
       extraHeaders: { 'x-ekodi-route': 'ministry-news' },
+      churchReports: period => churchReportsFor(env, period),
+      files: env.SOSIK_FILES || null,
     });
     try {
       return await app(request);
