@@ -76,3 +76,10 @@ test('내 시안 detail is tabbed: design tabs, 3 input tabs, sticky order bar, 
   assert.match(css,/\.hub-orderbar\{position:sticky;bottom:0/);
   assert.match(css,/@media \(max-width:760px\)\{\.hub-orderbar\{bottom:calc\(64px/);
 });
+
+test('인쇄 주문 uses the same tab layout: 품목 탭 with picked count, 공통 입력 탭, sticky order bar',()=>{
+  assert.match(hub,/const kinds=\[\['all','전체',designs\.length\]/);
+  assert.match(hub,/'선택 '\+c:''/);
+  assert.match(hub,/\['납기·수령',\[el\('label',\{\},'희망 납기',due,dueHint\(\)\),el\('label',\{\},'수령',recv\)\]\],\['요청사항'/);
+  assert.match(hub,/body\.replaceChildren\(ktabs,list,common,el\('div',\{class:'hub-orderbar'\},total,confirm,submit\)\)/);
+});
