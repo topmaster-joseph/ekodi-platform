@@ -595,6 +595,13 @@ const mnubizAlumniSchemaTouched=changedFiles.some(file=>
   file==='.github/workflows/deploy-mnubiz-alumni-members-schema.yml'||
   file.startsWith('scripts/sql/mnubiz-alumni-members-')
 );
+// MY-SMS-BRIDGE-001: personal SMS bridge schema is promoted through its own guarded lane.
+const mySmsBridgeSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261209120000_my_sms_bridge.sql'||
+  file==='scripts/deploy-my-sms-bridge-schema.sh'||
+  file==='.github/workflows/deploy-my-sms-bridge-schema.yml'||
+  file.startsWith('scripts/sql/my-sms-bridge-')
+);
 const humanAuthorSchemaTouched=requiresHumanAuthorSchemaRelease(changedFiles);
 const creatorAuthorTouched=requiresCreatorAuthorRelease(changedFiles);
 // Publishing static pages (ekodi.kr/publishing) are served by the Publishing Worker's assets.
@@ -993,6 +1000,19 @@ async function dispatchPostMergeDeploys(){
     });
     if(dispatched.r.status!==204)fail('mnubiz-alumni-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-mnubiz-alumni-members-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(mySmsBridgeSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('my-sms-bridge-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('my-sms-bridge-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('my-sms-bridge-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-my-sms-bridge-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('my-sms-bridge-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-my-sms-bridge-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(humanAuthorSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
