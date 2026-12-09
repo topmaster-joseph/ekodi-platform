@@ -38,7 +38,7 @@ INSERT OR IGNORE INTO ministry_news_groups (id, org, name, channel, description,
   ('church-supporters', 'church', '교회 후원자', 'email', '에코디교회 후원자에게 보내는 선교편지', '', 1, 10),
   ('mission-supporters', 'mission', '선교회 후원자', 'email', '에코디선교회 후원자에게 보내는 선교편지', '', 1, 20),
   ('prayer-partners', 'shared', '기도동역자', 'email', '교회·선교회 공동 기도편지', '', 1, 30),
-  ('kfm', 'mission', '한국외국인선교회', 'web_submit', '사역보고·기도요청 웹 제출 (제출 주소는 관리화면에서 등록)', '', 0, 40),
+  ('kfm', 'shared', '한국외국인선교회', 'web_submit', '사역보고·기도요청 웹 제출 (제출 주소는 관리화면에서 등록)', '', 0, 40),
   ('missionfund', 'mission', '미션펀드', 'web_submit', '미션펀드 소식지용 사진·기도편지 제출', 'https://missionfund-update.onrender.com/?c=mfchris', 0, 50),
   ('public-site', 'shared', '사이트 공개', 'site', '교회·선교회 사이트와 /sosik 공개 소식', '', 0, 60);
 
@@ -107,3 +107,6 @@ CREATE TABLE IF NOT EXISTS ministry_news_audit_logs (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_ministry_news_audit_created ON ministry_news_audit_logs (created_at DESC);
+
+-- 2026-12-09 (owner): 한국외국인선교회 본부 보고는 교회 이름으로도 보낼 수 있게 공동 대상으로 둔다.
+UPDATE ministry_news_groups SET org = 'shared' WHERE id = 'kfm' AND org = 'mission';
