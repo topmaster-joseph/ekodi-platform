@@ -302,7 +302,8 @@ test('institution report (한국외국인선교회 본부) goes by mail to regis
   const r = await call(`/api/sosik/admin/dispatches/${id}/send`, { method: 'POST', as: 'op' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.deepEqual(sent.map(m => m.to).sort(), ['hq@example.org', 'second@example.org']);
-  assert.ok(sent.every(m => m.org === 'mission' && !m.body.includes('/sosik/unsubscribe') && !m.body.includes('님께')));
+  // Institutional mail: a short cover note with the archived letter link, never a subscriber footer.
+  assert.ok(sent.every(m => m.org === 'mission' && !m.body.includes('/sosik/unsubscribe') && m.body.includes(`/sosik/l/${id}`) && m.body.includes('본부 담당자님께')));
   assert.equal(r.data.dispatch.status, 'SENT');
   assert.deepEqual(r.data.dispatch.submissions, ['kfm']);
   assert.match(r.data.message, /ekodimission@gmail\.com/);
@@ -381,4 +382,25 @@ test('production config: org senders, CONTROL_API binding, and no mail secrets i
   assert.match(toml, /binding = "CONTROL_API"\nservice = "ekodi-auth-api"/);
   const worker = readFileSync(new URL('../ministry-news-worker.js', import.meta.url), 'utf8');
   assert.doesNotMatch(worker, /GMAIL_REFRESH_TOKEN|GMAIL_CLIENT_SECRET/);
+});
+
+test('church-name report to 한국외국인선교회 본부: archived letter link opens only after approval', async () => {
+  const { call, sent } = harness();
+  await call('/api/sosik/admin/groups/kfm', { method: 'PUT', as: 'op', body: { contactEmail: 'hq@example.org' } });
+  const item = await addItem(call, 'op', { org: 'church', kind: 'activity', title: '이주민 한국어 교실', visibility: 'report' });
+  const created = await call('/api/sosik/admin/dispatches', { method: 'POST', as: 'op', body: { org: 'church', kind: 'report', itemIds: [item.id], groupIds: ['kfm'] } });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.match(created.data.dispatch.body, /보고 기관: 에코디교회 \(한국외국인선교회 무안지부 협력\)/);
+  const id = created.data.dispatch.id;
+  assert.equal((await call(`/sosik/l/${id}`)).status, 404, 'a draft is not readable by link');
+  await call(`/api/sosik/admin/dispatches/${id}/approve`, { method: 'POST', as: 'op' });
+  const page = await call(`/sosik/l/${id}`);
+  assert.equal(page.status, 200);
+  assert.match(page.data, /noindex,nofollow,noarchive/);
+  assert.match(page.data, /이주민 한국어 교실/);
+  assert.equal((await call('/sosik/l/send-not-a-real-id')).status, 404);
+  const r = await call(`/api/sosik/admin/dispatches/${id}/send`, { method: 'POST', as: 'op' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(sent.map(m => [m.to, m.org]), [['hq@example.org', 'church']]);
+  assert.match(sent[0].body, new RegExp(`https://ekodi\\.kr/sosik/l/${id}`));
 });
