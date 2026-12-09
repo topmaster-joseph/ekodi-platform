@@ -136,5 +136,9 @@ test('production route serves the support center and new assets under /insurance
   assert.deepEqual(seen, ['/insurance/support.css']);
   const route = fs.readFileSync(new URL('../insurance-public-route.js', import.meta.url), 'utf8');
   for (const marker of ['="/insurance/support.js"', '="/insurance/i18n.js"', '="/insurance/i18n-catalog.js"', '="/insurance/support.css"', '="/insurance/support-tasks.js"', 'href="/insurance/support']) assert.ok(route.includes(marker), marker);
-  assert.match(fs.readFileSync(new URL('../sites/ekodi-insurance/worker.js', import.meta.url), 'utf8'), /'\/support\.html'/);
+  const stagingWorker = fs.readFileSync(new URL('../sites/ekodi-insurance/worker.js', import.meta.url), 'utf8');
+  assert.match(stagingWorker, /fetchAsset\(request,env,'\/support'\)/);
+  // Cloudflare assets redirect /x.html to /x (auto-trailing-slash): asking for the
+  // .html path returns an empty 307 and loops in browsers (Green UI, 2026-12-09).
+  assert.doesNotMatch(stagingWorker, /fetchAsset\(request,env,'\/[a-z-]+\.html'\)/);
 });
