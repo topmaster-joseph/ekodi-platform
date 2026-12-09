@@ -20,3 +20,11 @@ test('ledger rows are compact and pinned after the mobile rules', () => {
   assert.ok(css.includes(rule));
   assert.ok(css.lastIndexOf(rule) > css.lastIndexOf('@media'), 'comes after every media block');
 });
+
+test('ledger fits the screen like the summary: no 720px floor, short columns shrink, entry inputs stay small (2026-12-09)', () => {
+  const tail = css.slice(css.lastIndexOf('세부내역도 총괄표처럼'));
+  assert.match(tail, /\.cgma-acc-table table\.ledger\{min-width:0!important;width:100%\}/);
+  assert.match(tail, /\.cgma-acc table\.ledger td:not\(\.desc\),\.cgma-acc table\.ledger th\{width:1%;white-space:nowrap\}/);
+  assert.match(tail, /input\[type="date"\]\{min-width:0!important;width:8\.6em!important\}/);
+  assert.ok(css.lastIndexOf('세부내역도 총괄표처럼') > css.lastIndexOf('@media'));
+});
