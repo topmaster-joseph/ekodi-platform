@@ -17,6 +17,8 @@ on:
       - 'points-active-client.js'
       - 'test/points-active-client.test.mjs'
       - 'my-worker.js'
+      - 'my-sms-bridge.js'
+      - 'test/my-sms-bridge.test.mjs'
       - 'invest-my-workspace.js'
       - 'invest-autopilot-core.js'
       - 'invest-market-core.js'
@@ -66,6 +68,8 @@ on:
       - 'points-active-client.js'
       - 'test/points-active-client.test.mjs'
       - 'my-worker.js'
+      - 'my-sms-bridge.js'
+      - 'test/my-sms-bridge.test.mjs'
       - 'invest-my-workspace.js'
       - 'invest-autopilot-core.js'
       - 'invest-market-core.js'
@@ -148,6 +152,8 @@ jobs:
         run: |
           set -euo pipefail
           node --check my-worker.js
+          node --check my-sms-bridge.js
+          node --check my/sms/app.js
           node --check invest-my-workspace.js
           node --check invest-autopilot-core.js
           node --check my/app.js
@@ -190,7 +196,7 @@ jobs:
           grep -Fq 'private.person_messenger_contacts' "$MESSENGER_MIGRATION"
           grep -Fq 'person_identity_share_capabilities' "$MESSENGER_MIGRATION"
           grep -Fq 'set_my_identity_share_config_v2' "$MESSENGER_MIGRATION"
-          node --test test/universal-membership-contract.test.mjs test/my-ekodi-contract.test.mjs test/my-private-workspace-routing.test.mjs test/my-manifest-services.test.mjs test/my-life-journey.test.mjs test/my-life-communication.test.mjs test/my-progressive-personalization.test.mjs test/my-docs-ai.test.mjs test/my-intent-os.test.mjs test/my-intent-execution-bridge.test.mjs test/person-public-profile.test.mjs test/person-messenger-sharing.test.mjs test/person-digital-card-qr-ui.test.mjs test/invest-access-boundaries.test.mjs test/invest-my-autopilot-ui.test.mjs test/my-points-link-contract.test.mjs test/my-points-referral-flow.test.mjs test/my-points-worker-runtime.test.mjs test/points-active-client.test.mjs test/points-active-heartbeat-contract.test.mjs
+          node --test test/my-sms-bridge.test.mjs test/universal-membership-contract.test.mjs test/my-ekodi-contract.test.mjs test/my-private-workspace-routing.test.mjs test/my-manifest-services.test.mjs test/my-life-journey.test.mjs test/my-life-communication.test.mjs test/my-progressive-personalization.test.mjs test/my-docs-ai.test.mjs test/my-intent-os.test.mjs test/my-intent-execution-bridge.test.mjs test/person-public-profile.test.mjs test/person-messenger-sharing.test.mjs test/person-digital-card-qr-ui.test.mjs test/invest-access-boundaries.test.mjs test/invest-my-autopilot-ui.test.mjs test/my-points-link-contract.test.mjs test/my-points-referral-flow.test.mjs test/my-points-worker-runtime.test.mjs test/points-active-client.test.mjs test/points-active-heartbeat-contract.test.mjs
           test -f deploy/manifests/my.worker.json
 
   staging:
