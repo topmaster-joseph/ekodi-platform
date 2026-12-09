@@ -109,7 +109,7 @@ function quoteText(print,design,recv){
 }
 /* 견적을 한눈에: 1줄 결제 예정(큰 글씨) · 2줄 내역 · 3줄 배송·단가 기준 (전체 문장은 aria-label/title) */
 function quoteLines(node,main,sub,note,full){
-  node.replaceChildren(el('strong',{class:'q-main',text:main}),sub?el('span',{class:'q-sub',text:sub}):null,note?el('small',{class:'q-note',text:note}):null);
+  node.replaceChildren(...[el('strong',{class:'q-main',text:main}),sub?el('span',{class:'q-sub',text:sub}):null,note?el('small',{class:'q-note',text:note}):null].filter(Boolean));
   node.setAttribute('aria-label',full);node.title=full;
 }
 function paintQuote(node,print,design,recv){
@@ -117,7 +117,7 @@ function paintQuote(node,print,design,recv){
   if(!print){node.textContent=full;node.removeAttribute('aria-label');return;}
   const sub=print+design,inc=withVat(sub),ship=shippingFor(inc,recv);
   quoteLines(node,'결제 예정 '+won(inc+ship),'인쇄 '+won(print)+' · 제작 '+won(design)+' · 부가세 포함',
-    (recv==='courier'?(ship?'배송비 '+won(ship)+' 포함':'배송비 무료'):'택배 시 3만 원 이하 배송비 3,000원')+' · 단가 '+PRICES.version,full);
+    (recv==='courier'?(ship?'배송비 '+won(ship)+' 포함 · ':'배송비 무료 · '):'')+'단가 '+PRICES.version,full);
 }
 const withVat=v=>Math.round(v*(1+Number((PRICES&&PRICES.pricing&&PRICES.pricing.vat_rate)??0.1))/10)*10;
 const estimateText=v=>v?'자동 견적 '+won(v)+' (부가세 별도) · 부가세 포함 '+won(withVat(v))+' · 단가 기준 '+PRICES.version:'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
@@ -226,16 +226,9 @@ function orderFields(row,compact=false){
   if(!compact){
     fields.due=dueInput();fields.recv=el('select',{},[['discuss','협의'],['pickup','직접 수령'],['courier','택배']].map(([v,t])=>el('option',{value:v,text:t})));
     fields.recv.addEventListener('change',refresh);
-    fields.note=el('textarea',{rows:2,maxlength:400,placeholder:'추가 요청 (선택)'});
-    /* 내 시안 상세: 입력을 탭 3개로 나눠 한 화면에 보이게 한다 */
-    const panes=[['수량·사양',[qtyLabel,paper,sides,color,finish,design]],['납기·수령',[el('label',{},'희망 납기',fields.due,dueHint()),el('label',{},'수령',fields.recv)]],['요청사항',[el('label',{class:'wide'},'요청사항',fields.note)]]];
-    const tabs=el('div',{class:'hub-subtabs',role:'tablist'}),wrap=el('div',{class:'hub-tabbed'},tabs);
-    panes.forEach(([t,kids],i)=>{
-      const pane=el('div',{class:'hub-grid hub-pane',role:'tabpanel',hidden:i!==0},kids);
-      const b=el('button',{type:'button',role:'tab',class:'hub-subtab','aria-selected':String(i===0),text:t});
-      b.addEventListener('click',()=>{for(const x of tabs.children)x.setAttribute('aria-selected',String(x===b));for(const p of wrap.querySelectorAll('.hub-pane'))p.hidden=p!==pane;});
-      tabs.append(b);wrap.append(pane);
-    });
+    fields.note=el('input',{type:'text',class:'hub-cartnote',maxlength:400,placeholder:'요청사항 (선택)','aria-label':'요청사항'});
+    /* 2026-12-09 소유자 지시: 납기·수령 입력 삭제(협의 기본), 요청사항은 하단 주문 바(장바구니)로 */
+    const wrap=el('div',{class:'hub-tabbed hub-specs'},el('div',{class:'hub-grid hub-pane'},qtyLabel,paper,sides,color,finish,design));
     refresh();return {grid:wrap,fields};
   }
   grid.append(est);refresh();
@@ -309,7 +302,7 @@ async function showDesign(row,box){
     try{await deleteDesign(auth,row);await loadDesigns();renderDesigns();say('「'+titleOf(row)+'」 시안을 원본 파일과 함께 삭제했습니다.'+(row._versions>1?' 이전 판이 최신본으로 표시됩니다.':''));}
     catch{say('삭제를 끝내지 못했습니다. 잠시 뒤 다시 눌러 주세요. (원본이 먼저 지워졌다면 다시 눌러 목록에서도 정리됩니다)',true);remove.disabled=false;}
   });
-  box.replaceChildren(pv,el('p',{class:'hub-meta',text:row.format_label+' · '+row.file_extension.toUpperCase()+' · '+Math.ceil(row.byte_size/1024).toLocaleString('ko-KR')+'KB · '+day(row.created_at)+versions}),grid,remove,el('div',{class:'hub-orderbar'},fields.est,confirm,go));
+  box.replaceChildren(pv,el('p',{class:'hub-meta',text:row.format_label+' · '+row.file_extension.toUpperCase()+' · '+Math.ceil(row.byte_size/1024).toLocaleString('ko-KR')+'KB · '+day(row.created_at)+versions}),grid,remove,el('div',{class:'hub-orderbar'},fields.est,fields.note,confirm,go));
   try{
     const b=await designBlob(auth,row);if(seq!==previewSeq)return;
     previewUrl=URL.createObjectURL(b);
@@ -373,7 +366,7 @@ function renderOrders(){
     const totalFull=!items.length?'':priced.length?'자동 견적 합계 '+won(sum)+' (인쇄+제작, 부가세 별도) · 부가세 포함 '+won(inc)+(recvSel.value==='courier'?' · 배송비 '+(ship?won(ship):'무료'):' · 택배 시 3만 원 이하 배송비 3,000원')+' · 결제 예정 '+won(inc+ship)+(priced.length<items.length?' · '+(items.length-priced.length)+'건은 접수 후 담당자 견적':''):'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
     confirm.hidden=!priced.length;if(!priced.length)ok.checked=false;
     submit.disabled=!items.length||(priced.length>0&&!ok.checked);
-    if(items.length&&priced.length)quoteLines(total,'결제 예정 '+won(inc+ship)+' · '+items.length+'건','인쇄+제작 '+won(sum)+' · 부가세 포함'+(priced.length<items.length?' · '+(items.length-priced.length)+'건 담당자 견적':''),recvSel.value==='courier'?(ship?'배송비 '+won(ship)+' 포함':'배송비 무료'):'택배 시 3만 원 이하 배송비 3,000원',totalFull);else{total.textContent=totalFull;total.removeAttribute('aria-label');}
+    if(items.length&&priced.length)quoteLines(total,'결제 예정 '+won(inc+ship)+' · '+items.length+'건','인쇄+제작 '+won(sum)+' · 부가세 포함'+(priced.length<items.length?' · '+(items.length-priced.length)+'건 담당자 견적':''),recvSel.value==='courier'?(ship?'배송비 '+won(ship)+' 포함':'배송비 무료'):'',totalFull);else{total.textContent=totalFull;total.removeAttribute('aria-label');}
     submit.textContent=!items.length?'주문할 시안을 선택하세요':priced.length&&!ok.checked?'금액 확인 후 주문':items.length+'건 주문 신청';
   };
   const list=el('div',{class:'hub-orderlist'});
@@ -391,7 +384,7 @@ function renderOrders(){
   }
   if(!designs.length){body.replaceChildren(el('p',{class:'hub-empty'},'시안이 없습니다. ',el('a',{href:'/print/designs/',text:'내 시안'}),'에서 등록하세요.'));return;}
   ok.addEventListener('change',gate);recvSel.addEventListener('change',()=>{ok.checked=false;gate();});
-  const due=dueInput(),recv=recvSel,note=el('textarea',{rows:2,maxlength:400,placeholder:'공통 요청 (선택)'});
+  const due=dueInput(),recv=recvSel,note=el('input',{type:'text',class:'hub-cartnote',maxlength:400,placeholder:'요청사항 (선택, 모든 시안 공통)','aria-label':'요청사항'});
   /* 내 시안과 같은 탭 구조: 품목 탭(선택 수 표시) → 시안 목록 → 공통 입력 탭 → 하단 고정 주문 바 */
   const groups=[...list.querySelectorAll('.hub-ordergroup')];
   const kinds=[['all','전체',designs.length],...KINDS.filter(([k])=>groups.some(g=>g.dataset.kind===k)).map(([k,n])=>[k,n,designs.filter(r=>r.product_key===k).length])];
@@ -404,14 +397,6 @@ function renderOrders(){
     ktabs.append(b);
   }
   list.addEventListener('change',paintTabs);
-  const cpanes=[['납기·수령',[el('label',{},'희망 납기',due,dueHint()),el('label',{},'수령',recv)]],['요청사항',[el('label',{class:'wide'},'공통 요청사항',note)]]];
-  const ctabs=el('div',{class:'hub-subtabs',role:'tablist'}),common=el('div',{class:'hub-tabbed hub-common'},ctabs);
-  cpanes.forEach(([t,kids],i)=>{
-    const pane=el('div',{class:'hub-grid hub-pane',role:'tabpanel',hidden:i!==0},kids);
-    const b=el('button',{type:'button',role:'tab',class:'hub-subtab','aria-selected':String(i===0),text:t});
-    b.addEventListener('click',()=>{for(const x of ctabs.children)x.setAttribute('aria-selected',String(x===b));for(const p of common.querySelectorAll('.hub-pane'))p.hidden=p!==pane;});
-    ctabs.append(b);common.append(pane);
-  });
   submit.addEventListener('click',async()=>{
     if(due.value&&due.value<minDue()){say(orderError(Error('due')),true);return;}
     submit.disabled=true;placed.length=0;let done=0,fail='',noFile=0;
@@ -423,7 +408,7 @@ function renderOrders(){
     say(done?'주문 '+done+'건 접수'+(noFile?' · 파일 첨부 재확인 '+noFile+'건':'')+(fail?' · '+fail:''):fail,!!fail);
     if(done){const ids=placed.splice(0);submit.replaceWith(ids.length?payButton(ids):el('a',{class:'button primary hub-go',href:'/print/status/',text:'진행 현황 보기'}));}else gate();
   });
-  body.replaceChildren(ktabs,list,common,el('div',{class:'hub-orderbar'},total,confirm,submit));
+  body.replaceChildren(ktabs,list,el('div',{class:'hub-orderbar'},total,note,confirm,submit));
 }
 
 /* ---------- 진행 현황 ---------- */
