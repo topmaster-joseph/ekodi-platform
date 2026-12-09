@@ -31,7 +31,7 @@ test('order intake writes the existing RLS ledger only: own row, fixed terms, no
 });
 test('designs list → preview → details → 인쇄 주문하기, and batch order from the full list',()=>{
   assert.match(hub,/text:'인쇄 주문하기'/);
-  for(const f of ['용지·재질','면','색상','후가공','희망 납기','수령','요청사항'])assert.ok(hub.includes("'"+f+"'"),f);
+  for(const f of ['용지·재질','면','색상','후가공','요청사항'])assert.ok(hub.includes("'"+f+"'"),f);
   assert.match(hub,/items\.length\+'건 주문 신청'/);
   assert.match(hub,/const STEPS=\['접수','견적','승인','제작','배송','완료'\]/);
   assert.match(hub,/r\.owner_id===auth\.id\)\{/,'quote approval only on own request');
@@ -68,8 +68,8 @@ test('super admin can register prepared originals (new 판 of the same title) fr
 
 test('내 시안 detail is tabbed: design tabs, 3 input tabs, sticky order bar, quantity stepper with units',()=>{
   assert.match(hub,/class:'hub-list hub-designtabs',role:'tablist'/);
-  assert.match(hub,/\['수량·사양',\[qtyLabel,paper,sides,color,finish,design\]\],\['납기·수령'/);
-  assert.match(hub,/\['요청사항',\[el\('label'/);
+  assert.match(hub,/el\('div',\{class:'hub-grid hub-pane'\},qtyLabel,paper,sides,color,finish,design\)/);
+  assert.doesNotMatch(hub,/'납기·수령'/,'납기·수령 입력은 삭제(소유자 지시 2026-12-09)');
   assert.match(hub,/const UNIT=\{cards:'매',banners:'개',flyers:'장'/);
   assert.match(hub,/text:q\.toLocaleString\('ko-KR'\)\+unit/,'quick quantity chips show the unit');
   assert.match(hub,/'aria-label':'수량 줄이기'/);
@@ -80,8 +80,7 @@ test('내 시안 detail is tabbed: design tabs, 3 input tabs, sticky order bar, 
 test('인쇄 주문 uses the same tab layout: 품목 탭 with picked count, 공통 입력 탭, sticky order bar',()=>{
   assert.match(hub,/const kinds=\[\['all','전체',designs\.length\]/);
   assert.match(hub,/'선택 '\+c:''/);
-  assert.match(hub,/\['납기·수령',\[el\('label',\{\},'희망 납기',due,dueHint\(\)\),el\('label',\{\},'수령',recv\)\]\],\['요청사항'/);
-  assert.match(hub,/body\.replaceChildren\(ktabs,list,common,el\('div',\{class:'hub-orderbar'\},total,confirm,submit\)\)/);
+  assert.match(hub,/body\.replaceChildren\(ktabs,list,el\('div',\{class:'hub-orderbar'\},total,note,confirm,submit\)\)/,'요청사항은 하단 주문 바(장바구니)');
 });
 
 test('estimates render as lines (결제 예정 first) with word-unit wrapping; full sentence kept as aria-label',()=>{
@@ -90,4 +89,8 @@ test('estimates render as lines (결제 예정 first) with word-unit wrapping; f
   assert.match(hub,/node\.setAttribute\('aria-label',full\)/);
   assert.match(css,/\.print-hub\{word-break:keep-all/);
   assert.match(hub,/'금액 확인 후 주문'/);
+});
+
+test('empty estimate lines are skipped (never rendered as "null")',()=>{
+  assert.match(hub,/note\?el\('small',\{class:'q-note',text:note\}\):null\]\.filter\(Boolean\)\)/);
 });
