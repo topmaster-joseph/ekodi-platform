@@ -13,6 +13,7 @@ const ERROR_LABEL={
   vault_not_enabled:'계정금고가 아직 켜지지 않았습니다.',vault_key_missing:'계정금고 암호 키가 아직 등록되지 않았습니다.',
   vault_owner_not_configured:'계정금고 사용자가 아직 지정되지 않았습니다.',vault_not_enabled_for_account:'이 계정은 아직 계정금고를 쓸 수 없습니다.',
   auth_required:'로그인이 필요합니다.',not_found:'항목을 찾지 못했습니다.',
+  invalid_email:'이메일 주소를 확인해 주세요.',owner_only:'금고 주인만 공유를 관리할 수 있습니다.',
 };
 let session=null;
 
@@ -61,33 +62,52 @@ function renderItems(items){
   if(!items.length){list.append(el('li',{class:'hint'},'아직 저장된 계정이 없습니다.'));return}
   for(const item of items){
     const secretSlot=el('div',{class:'secret-slot'});
-    const reveal=el('button',{type:'button'},`${KIND_LABEL[item.secret_kind]||'비밀값'} 보기`);
+    const reveal=el('button',{type:'button'},'보기');
     const remove=el('button',{type:'button',class:'ghost'},'삭제');
     reveal.addEventListener('click',async()=>{
       reveal.disabled=true;
       const out=await api(`/items/${item.id}/reveal`,{method:'POST',body:'{}'});
       reveal.disabled=false;
       secretSlot.replaceChildren();
-      if(!out.ok){secretSlot.append(el('p',{class:'hint'},message(out.error)));return}
-      const code=el('code',{},out.secret);
+      if(!out.ok){secretSlot.append(el('span',{class:'hint'},message(out.error)));return}
       const copy=el('button',{type:'button',class:'ghost'},'복사');
       copy.addEventListener('click',()=>navigator.clipboard?.writeText(out.secret).then(()=>{copy.textContent='복사됨'}).catch(()=>{}));
-      secretSlot.append(code,copy,el('p',{class:'hint'},'30초 뒤 자동으로 가려집니다.'));
+      secretSlot.append(el('code',{},out.secret),copy,el('span',{class:'hint'},'30초 뒤 가려짐'));
       setTimeout(()=>secretSlot.replaceChildren(),(out.maskAfterSeconds||30)*1000);
     });
     remove.addEventListener('click',async()=>{
       if(!confirm(`"${item.display_name}" 항목을 영구 삭제할까요?`))return;
       const out=await api(`/items/${item.id}`,{method:'DELETE'});
-      if(!out.ok){secretSlot.replaceChildren(el('p',{class:'hint'},message(out.error)));return}
+      if(!out.ok){secretSlot.replaceChildren(el('span',{class:'hint'},message(out.error)));return}
       await load();
     });
-    const meta=[item.account_label,item.login_hint&&`아이디 ${item.login_hint}`,item.site_url].filter(Boolean).join(' · ');
-    list.append(el('li',{class:'vault-item'},
-      el('strong',{},item.display_name),
-      el('span',{class:'meta'},meta||'—'),
-      item.note?el('span',{class:'meta'},item.note):'',
-      el('div',{class:'actions'},reveal,remove),
-      secretSlot));
+    let host='';
+    try{host=item.site_url?new URL(item.site_url).hostname:''}catch{}
+    const details=[item.account_label,item.login_hint,host].filter(Boolean).join(' · ');
+    const line=el('div',{class:'line',title:[item.display_name,details,item.note].filter(Boolean).join(' · ')},el('strong',{},item.display_name),details?el('span',{},' · '+details):'');
+    const row=el('li',{class:'vault-item'},line,el('div',{class:'actions'},reveal,remove));
+    list.append(row);
+    list.append(el('li',{},secretSlot));
+  }
+}
+
+async function loadMembers(){
+  const out=await api('/members');
+  const card=$('#shareCard');
+  card.hidden=!(out.ok&&out.canManage);
+  if(card.hidden)return;
+  const list=$('#memberList');
+  list.replaceChildren();
+  if(!out.members.length){list.append(el('li',{class:'hint'},'아직 함께 쓰는 사람이 없습니다.'));return}
+  for(const member of out.members){
+    const remove=el('button',{type:'button',class:'ghost'},'해제');
+    remove.addEventListener('click',async()=>{
+      if(!confirm(`${member.email} 의 공유를 해제할까요?`))return;
+      const res=await api('/members',{method:'DELETE',body:JSON.stringify({email:member.email})});
+      $('#memberStatus').textContent=res.ok?'공유를 해제했습니다.':message(res.error);
+      await loadMembers();
+    });
+    list.append(el('li',{class:'vault-item'},el('div',{class:'line'},member.email),el('div',{class:'actions'},remove)));
   }
 }
 
@@ -97,6 +117,8 @@ async function load(){
   $('#vaultStatus').textContent=`저장된 계정 ${out.items.length}개`;
   $('#freshNote').textContent=out.freshSignIn?'방금 본인 확인을 마쳤습니다. 5분 동안 보기·삭제가 가능합니다.':'보기·삭제 전에 "본인 다시 확인"이 필요할 수 있습니다.';
   renderItems(out.items);
+  if(out.role==='member')$('#vaultStatus').textContent+=' · 공유받은 금고';
+  await loadMembers();
 }
 
 async function bootstrap(){
@@ -130,5 +152,12 @@ $('#addForm').addEventListener('submit',async(event)=>{
   form.reset();
   $('#formStatus').textContent='저장했습니다.';
   await load();
+});
+$('#memberForm').addEventListener('submit',async(event)=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const out=await api('/members',{method:'POST',body:JSON.stringify({email:form.elements.email.value})});
+  $('#memberStatus').textContent=out.ok?'공유했습니다. 그 사람이 이메일로 로그인하면 같은 금고가 보입니다.':message(out.error);
+  if(out.ok){form.reset();await loadMembers()}
 });
 bootstrap();

@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261209033000_personal_credential_vault.sql'
+      - 'supabase/migrations/20261209110000_personal_vault_shared_members.sql'
       - 'scripts/sql/personal-vault-postflight.sql'
       - 'scripts/deploy-personal-vault-schema.sh'
       - 'personal-vault-api.js'
@@ -56,10 +57,11 @@ jobs:
       - name: Verify additive, owner-scoped migration and tests
         run: |
           set -euo pipefail
-          m=supabase/migrations/20261209033000_personal_credential_vault.sql
-          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$m"
-          ! grep -Eiq 'grant[^;]*(update|delete)[^;]*personal_vault_(keys|audit)' "$m"
-          ! grep -Eiq 'grant[^;]*to[[:space:]]+anon' "$m"
+          for m in supabase/migrations/20261209033000_personal_credential_vault.sql supabase/migrations/20261209110000_personal_vault_shared_members.sql; do
+            ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$m"
+            ! grep -Eiq 'grant[^;]*(update|delete)[^;]*personal_vault_(keys|audit)' "$m"
+            ! grep -Eiq 'grant[^;]*to[[:space:]]+anon' "$m"
+          done
           bash -n scripts/deploy-personal-vault-schema.sh
           node scripts/validate-supabase-public-grants.mjs
           node --test test/personal-vault-api.test.mjs
