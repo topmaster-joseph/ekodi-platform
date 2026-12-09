@@ -33,3 +33,9 @@ test('사용자 화면 on a customer domain goes to that domain, not the ekodi.k
   assert.equal(make('', '/cgma', '', 'https://ekodi.kr'), 'https://ekodi.kr/cgma');
   assert.equal(make('', '/mnubiz', 'trade', 'https://ekodi.kr'), 'https://ekodi.kr/mnubiz/trade');
 });
+
+test('logged-in proof waits for the role beside the page title, not the removed badge', () => {
+  const wf = readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml', import.meta.url), 'utf8');
+  assert.match(wf, /\{"type":"waitFor","selector":"#pageTitle \.cgma-acc-role","timeoutMs":10000\}/);
+  assert.doesNotMatch(wf, /"selector":"#cgmaAccRole"/);
+});
