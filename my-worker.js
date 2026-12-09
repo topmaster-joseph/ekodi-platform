@@ -6,7 +6,7 @@ import workspacePacks from './config/workspace-packs.json' with { type: 'json' }
 import { routePersonDigitalCard } from './my/person-digital-card.js';
 import { investMyRoute } from './invest-my-workspace.js';
 import { handlePersonalVaultApi } from './personal-vault-api.js';
-import { handleSmsBridgeIngest, SMS_BRIDGE_INGEST_PATH } from './my-sms-bridge.js';
+import { handleSmsBridgeIngest, isSmsBridgePath } from './my-sms-bridge.js';
 
 const WORKSPACE_KEY_RE=/^[a-z]+:[a-zA-Z0-9:_-]+$/;
 const SERVICE_ID_RE=/^[a-z][a-z0-9-]*$/;
@@ -311,7 +311,7 @@ export default{
     }
     const url=new URL(request.url);
     // MY-SMS-BRIDGE-001: phone forwarders post here; answered before any asset or person route.
-    if(url.pathname===SMS_BRIDGE_INGEST_PATH)return handleSmsBridgeIngest(request,env);
+    if(isSmsBridgePath(url.pathname))return handleSmsBridgeIngest(request,env);
     // Legacy My EKODI investment URLs remain redirects, not second private sites.
     // The canonical investment mount is /invest/my/* on the Shared Site route.
     // The /my prefix is stripped above. Redirect every known legacy owner

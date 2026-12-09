@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   maskOtp, maskSender, classifySms, normalizeSmsPayload, normalizeReceivedAt, prepareSmsForStorage,
-  extractBridgeToken, handleSmsBridgeIngest, SMS_BRIDGE_TOKEN_RE, SMS_BRIDGE_INGEST_PATH,
+  extractBridgeToken, handleSmsBridgeIngest, SMS_BRIDGE_TOKEN_RE, SMS_BRIDGE_INGEST_PATH, isSmsBridgePath,
 } from '../my-sms-bridge.js';
 import { auditMigrationText } from '../scripts/validate-supabase-public-grants.mjs';
 
@@ -111,11 +111,38 @@ test('ingest: failure and exception paths',async()=>{
 test('worker routes the ingest path before assets and marks the sms channel ready',()=>{
   const worker=read('my-worker.js');
   assert.equal(SMS_BRIDGE_INGEST_PATH,'/api/sms-bridge/ingest');
-  assert.match(worker,/if\(url\.pathname===SMS_BRIDGE_INGEST_PATH\)return handleSmsBridgeIngest\(request,env\);/);
-  assert.ok(worker.indexOf('SMS_BRIDGE_INGEST_PATH)return')<worker.indexOf('routePersonDigitalCard(request,env)'),'answered before person routes');
+  assert.match(worker,/if\(isSmsBridgePath\(url\.pathname\)\)return handleSmsBridgeIngest\(request,env\);/);
+  assert.ok(worker.indexOf('isSmsBridgePath(url.pathname))return')<worker.indexOf('routePersonDigitalCard(request,env)'),'answered before person routes');
+  assert.ok(isSmsBridgePath('/api/sms-bridge/ingest'));
+  assert.ok(isSmsBridgePath('/api/sms-bridge/in/'+TOKEN));
+  assert.ok(!isSmsBridgePath('/api/sms-bridge'));
   assert.match(worker,/id:'sms',availability:'mobile-bridge-ready'/);
   assert.match(worker,/humanGatedOutbound:true/);
   assert.match(worker,/smsBridge:true/);
+});
+
+test('one-address form: key in the URL path is enough for a forwarder app',async()=>{
+  const sb=fakeSupabase();
+  const r=new Request('https://ekodi.kr/my/api/sms-bridge/in/'+TOKEN,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({from:'1588-0000',text:'택배 도착'})});
+  assert.equal(extractBridgeToken(r,{}),TOKEN);
+  const res=await handleSmsBridgeIngest(r,ENV,{fetchImpl:sb.fetchImpl,now:NOW});
+  assert.equal(res.status,200);assert.equal(sb.calls[0].body.p_token,TOKEN);
+  const bad=new Request('https://ekodi.kr/my/api/sms-bridge/in/not-a-key',{method:'POST',body:'{"text":"x"}'});
+  assert.equal((await handleSmsBridgeIngest(bad,ENV,{fetchImpl:sb.fetchImpl})).status,401);
+  const probe=await handleSmsBridgeIngest(new Request('https://ekodi.kr/my/api/sms-bridge/in/'+TOKEN),ENV);
+  assert.doesNotMatch(await probe.text(),new RegExp(TOKEN),'GET never echoes the key');
+});
+
+test('page assets resolve under the canonical /my mount (regression: root paths broke login)',()=>{
+  const html=read('my/sms/index.html');
+  const local=[...html.matchAll(/(?:src|href)="(\/[^"]*)"/g)].map(m=>m[1]);
+  assert.ok(local.length>=6);
+  for(const path of local)assert.ok(path.startsWith('/my/'),'asset or link outside /my mount: '+path);
+  assert.match(html,/src="\/my\/config\.js"/);
+  assert.match(html,/src="\/my\/sms\/app\.js/);
+  const js=read('my/sms/app.js');
+  assert.match(js,/https:\/\/ekodi\.kr\/my\/api\/sms-bridge\/in\//);
+  assert.match(js,/verifyOtp/,'uses the canonical My auth handoff');
 });
 
 test('management page is private, CSP-safe and never sends messages',()=>{

@@ -1,40 +1,39 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 // MY-SMS-BRIDGE-001 · 문자 트리거 관리 화면. 모든 읽기·쓰기는 본인 세션의 RPC로만 한다.
-const cfg=window.EKODI_MY_CONFIG||{};
-const $=selector=>document.querySelector(selector);
-const enabled=Boolean(cfg.dataEnabled&&cfg.supabaseUrl&&cfg.supabasePublishableKey);
-const sb=enabled?createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}}):null;
-const INGEST_URL='https://ekodi.kr/my/api/sms-bridge/ingest';
+// 연결은 "주소 하나"로 끝낸다: 전달 앱에는 /my/api/sms-bridge/in/<키> 주소만 넣으면 된다.
+const config=window.EKODI_MY_CONFIG||{};
+const $=id=>document.getElementById(id);
+const enabled=Boolean(config.dataEnabled&&config.supabaseUrl&&config.supabasePublishableKey);
+const sb=enabled?createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}}):null;
+export const INGEST_BASE='https://ekodi.kr/my/api/sms-bridge/in/';
 const CATEGORY_LABEL={otp:'인증(가림)',smishing_suspect:'⚠ 스미싱 의심',payment:'결제',delivery:'택배',schedule:'일정',ad:'광고',other:'기타'};
-let session=null;
 let category='';
+let issuedUrl='';
+
+const returnTo=new URL(location.href);returnTo.hash='';
+const authUrl=new URL('https://ekodi.kr/auth/?site=my');
+authUrl.searchParams.set('return_to',returnTo.href);
+$('loginLink').href=authUrl.toString();
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const when=value=>value?new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'아직 없음';
+function status(id,text,kind=''){const el=$(id);el.textContent=text;el.className='sms-status'+(kind?' '+kind:'')}
 
-function authTarget(){
-  const target=new URL(cfg.authUrl||'https://ekodi.kr/auth/?site=my');
-  target.searchParams.set('site','my');
-  target.searchParams.set('return_to',location.href.split('#')[0]);
-  return target.href;
-}
-async function handoff(){
+// Same one-time My EKODI auth handoff as /my/app.js and /my/points/app.js.
+let handoffOnce=null;
+function handoff(){return handoffOnce||=redeemHandoff()}
+async function redeemHandoff(){
   if(!sb||!location.hash.startsWith('#'))return;
   const params=new URLSearchParams(location.hash.slice(1));
   const token=params.get('ekodi_token');
   if(!token)return;
-  const {error}=await sb.auth.verifyOtp({token_hash:token,type:params.get('ekodi_type')||'email'});
-  history.replaceState({},document.title,`${location.pathname}${location.search}`);
-  if(error)throw error;
+  try{
+    const {error}=await sb.auth.verifyOtp({token_hash:token,type:params.get('ekodi_type')||'email'});
+    if(error){const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw error}
+  }finally{history.replaceState({},document.title,location.pathname+location.search)}
 }
-function setAuthUi(){
-  $('#authButton').textContent=enabled?(session?'로그아웃':'Google로 시작'):'운영 데이터 미연결';
-  $('#authButton').disabled=!enabled;
-  $('#gateLoginButton').disabled=!enabled;
-  $('#loginGate').hidden=Boolean(session);
-  $('#smsWorkspace').hidden=!session;
-}
+
 async function rpc(name,args={}){
   const {data,error}=await sb.rpc(name,args);
   if(error)throw new Error(error.message||'요청 실패');
@@ -42,66 +41,80 @@ async function rpc(name,args={}){
 }
 
 function renderDevices(devices=[]){
-  const list=$('#deviceList');
-  if(!devices.length){list.innerHTML='<li>연결된 휴대폰이 없습니다.</li>';return}
-  list.innerHTML=devices.map(d=>`<li><span><strong>${esc(d.label)}</strong> · ${d.active?'연결됨':'해제됨'} · 마지막 수신 ${esc(when(d.last_seen_at))}</span>${d.active?`<button class="ghost danger" type="button" data-revoke="${esc(d.id)}">연결 해제</button>`:''}</li>`).join('');
+  const active=devices.filter(d=>d.active);
+  $('connectState').textContent=active.length?`· 연결 ${active.length}대`:'';
+  $('deviceList').innerHTML=active.map(d=>`<li><span><strong>${esc(d.label)}</strong> · 마지막 수신 ${esc(when(d.last_seen_at))}</span><button class="ghost danger" type="button" data-revoke="${esc(d.id)}">연결 해제</button></li>`).join('');
+  if(active.length&&!issuedUrl)$('connectStart').querySelector('p').textContent='이미 연결된 휴대폰이 있습니다. 다른 휴대폰을 추가하거나 주소를 잃어버렸다면 새로 만드세요(최대 3대).';
 }
 function renderInbox(messages=[]){
-  $('#inboxStatus').textContent=messages.length?'':'아직 받은 문자가 없습니다. 휴대폰 전달 앱에서 테스트 문자를 보내 보세요.';
-  $('#inboxList').innerHTML=messages.map(m=>`<li class="${esc(m.category)}"><div class="sms-meta"><span class="sms-tag">${esc(CATEGORY_LABEL[m.category]||'기타')}</span><span>${esc(m.sender)}</span><time datetime="${esc(m.received_at)}">${esc(when(m.received_at))}</time></div><p class="sms-body">${esc(m.body)}</p></li>`).join('');
+  status('inboxStatus',messages.length?'':'아직 받은 문자가 없습니다.');
+  $('inboxList').innerHTML=messages.map(m=>`<li class="${esc(m.category)}"><div class="sms-meta"><span class="sms-tag">${esc(CATEGORY_LABEL[m.category]||'기타')}</span><span>${esc(m.sender)}</span><time datetime="${esc(m.received_at)}">${esc(when(m.received_at))}</time></div><p class="sms-body">${esc(m.body)}</p></li>`).join('');
 }
 async function load(){
   try{
-    const status=await rpc('my_sms_bridge_status');
-    renderDevices(status.devices||[]);
-    $('#inboxCount').textContent=`최근 30일 ${Number(status.message_count||0)}건`;
+    const state=await rpc('my_sms_bridge_status');
+    renderDevices(state.devices||[]);
+    $('inboxCount').textContent=`· 최근 30일 ${Number(state.message_count||0)}건`;
     const inbox=await rpc('my_sms_bridge_inbox',{p_limit:100,p_category:category||null});
     renderInbox(inbox.messages||[]);
-  }catch(error){
-    $('#inboxStatus').textContent=`문자 트리거를 불러오지 못했습니다: ${error.message}`;
-  }
+  }catch(error){status('inboxStatus',`문자함을 불러오지 못했습니다: ${error.message}`,'err')}
 }
 
-async function issue(event){
-  event.preventDefault();
+async function issue(){
+  $('issueButton').disabled=true;
   try{
-    const result=await rpc('my_sms_bridge_issue_device',{p_label:$('#deviceLabel').value.trim()||null});
-    if(result.ok!==true){alert(result.error==='device_limit'?'휴대폰은 최대 3대까지 연결할 수 있습니다. 쓰지 않는 연결을 먼저 해제하세요.':'연결 키를 만들지 못했습니다.');return}
-    $('#issuedToken').textContent=result.token;
-    $('#ingestUrl').textContent=INGEST_URL;
-    $('#examplePayload').textContent=JSON.stringify({token:result.token,from:'{{FromNumber}}',text:'{{Text}}',received_at:'{{OccurredAt}}'},null,2);
-    $('#issued').hidden=false;
-    $('#deviceLabel').value='';
+    const result=await rpc('my_sms_bridge_issue_device',{p_label:'내 휴대폰'});
+    if(result.ok!==true){alert(result.error==='device_limit'?'휴대폰은 최대 3대까지 연결됩니다. 아래에서 쓰지 않는 연결을 먼저 해제하세요.':'주소를 만들지 못했습니다.');return}
+    issuedUrl=INGEST_BASE+result.token;
+    $('ingestUrl').textContent=issuedUrl;
+    $('connectStart').hidden=true;$('connectDone').hidden=false;
     await load();
   }catch(error){alert(error.message)}
+  finally{$('issueButton').disabled=false}
 }
 
-async function boot(){
-  $('#authButton').addEventListener('click',async()=>{if(!enabled)return;if(!session){location.assign(authTarget());return}await sb.auth.signOut()});
-  $('#gateLoginButton').addEventListener('click',()=>enabled&&location.assign(authTarget()));
-  $('#issueForm').addEventListener('submit',issue);
-  $('#copyToken').addEventListener('click',()=>navigator.clipboard?.writeText($('#issuedToken').textContent||''));
-  $('#deviceList').addEventListener('click',async event=>{
-    const id=event.target?.dataset?.revoke;if(!id)return;
-    if(!confirm('이 휴대폰 연결을 해제할까요? 해제 후에는 이 키로 문자가 들어오지 않습니다.'))return;
-    await rpc('my_sms_bridge_revoke_device',{p_device_id:id});await load();
-  });
-  document.querySelector('.sms-filters').addEventListener('click',event=>{
-    const button=event.target.closest('[data-category]');if(!button)return;
-    category=button.dataset.category||'';
-    document.querySelectorAll('.sms-filters .chip').forEach(chip=>chip.classList.toggle('current',chip===button));
-    load();
-  });
-  $('#purgeButton').addEventListener('click',async()=>{
-    if(!confirm('저장된 문자를 모두 지울까요? 되돌릴 수 없습니다.'))return;
-    const result=await rpc('my_sms_bridge_purge');$('#inboxStatus').textContent=`${Number(result.deleted||0)}건을 지웠습니다.`;await load();
-  });
-  if(sb){
-    try{await handoff()}catch{}
-    session=(await sb.auth.getSession()).data.session;
-    sb.auth.onAuthStateChange((_event,next)=>{const was=Boolean(session);session=next;setAuthUi();if(session&&!was)load()});
-  }
-  setAuthUi();
-  if(session)await load();
+async function sendTest(){
+  if(!issuedUrl)return;
+  status('testResult','테스트 문자를 보내는 중입니다…');
+  try{
+    const response=await fetch(issuedUrl,{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({from:'EKODI',text:'[에코디 테스트] 문자 트리거 연결이 정상입니다.'})});
+    const data=await response.json().catch(()=>({}));
+    if(response.ok&&data.ok){status('testResult','✅ 연결 정상! 문자함에 테스트 문자가 들어왔습니다.','ok');await load()}
+    else status('testResult',`연결 확인 실패 (${data.error||response.status}). 잠시 뒤 다시 시도해 주세요.`,'err');
+  }catch{status('testResult','네트워크 오류로 테스트하지 못했습니다.','err')}
 }
-boot();
+
+async function start(){
+  if(!sb){status('notice','지금은 운영 데이터가 연결되지 않은 환경입니다.','err');return}
+  try{await handoff()}catch{}
+  const {data:{session}}=await sb.auth.getSession();
+  const signedIn=Boolean(session?.access_token);
+  $('loginLink').hidden=signedIn;
+  $('smsWorkspace').hidden=!signedIn;
+  $('smsInbox').hidden=!signedIn;
+  if(!signedIn){status('notice','로그인하면 내 문자함과 연결 주소가 열립니다. 문자는 본인만 볼 수 있습니다.');return}
+  status('notice','');
+  await load();
+}
+
+$('issueButton').addEventListener('click',issue);
+$('copyUrl').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(issuedUrl);status('testResult','주소를 복사했습니다. 전달 앱의 웹훅 주소 칸에 붙여넣으세요.','ok')}catch{status('testResult','복사가 막혔습니다. 주소를 길게 눌러 직접 복사하세요.','err')}});
+$('testButton').addEventListener('click',sendTest);
+$('deviceList').addEventListener('click',async event=>{
+  const id=event.target?.dataset?.revoke;if(!id)return;
+  if(!confirm('이 휴대폰 연결을 해제할까요? 해제하면 그 주소로는 문자가 더 들어오지 않습니다.'))return;
+  await rpc('my_sms_bridge_revoke_device',{p_device_id:id});await load();
+});
+document.querySelector('.sms-filters').addEventListener('click',event=>{
+  const button=event.target.closest('[data-category]');if(!button)return;
+  category=button.dataset.category||'';
+  document.querySelectorAll('.sms-filters .chip').forEach(chip=>chip.classList.toggle('current',chip===button));
+  load();
+});
+$('purgeButton').addEventListener('click',async()=>{
+  if(!confirm('저장된 문자를 모두 지울까요? 되돌릴 수 없습니다.'))return;
+  const result=await rpc('my_sms_bridge_purge');status('inboxStatus',`${Number(result.deleted||0)}건을 지웠습니다.`,'ok');await load();
+});
+if(sb)sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_IN'||event==='SIGNED_OUT')start()});
+start();
