@@ -270,3 +270,10 @@ test('plan cards describe each plan for the selected audience; no generic 9,900 
   assert.match(html, /planForAudience\(\);update\(\);/);
   assert.match(html, /주보·설교 영상·교회 소식/);
 });
+
+test('plan card prices stay on one line without forcing the page wider on phones', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /<b class="pc-price">9,900원<span class="per">\/월<\/span><\/b>/);
+  assert.match(html, /\.plan-grid \.plan-choice b\.pc-price\{white-space:nowrap\}/);
+  assert.match(html, /@media\(max-width:420px\)\{\.plan-grid \.plan-choice\{padding:10px 9px;gap:6px\}/);
+});
