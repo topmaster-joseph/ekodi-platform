@@ -45,12 +45,27 @@ export const HOMEPAGE_PRICING = Object.freeze({
     S3: { id: 'S3', name: 'S3 운영형', setup: 0, monthly: 29900, includes: { booking: true, social: 1, lang: 0, payment: false },
       scope: 'S2 + 사진 50장, 예약/견적 신청·휴대폰 알림, 리뷰 모음, 소식글 AI 초안 월 4건, 소셜 자동게시 1채널, 월간 성과 리포트, 월 5회 기본 수정' },
     S4: { id: 'S4', name: 'S4 확장형', setup: 0, monthly: 49900, includes: { booking: true, social: 1, lang: 1, payment: true },
-      scope: 'S3 + 사진 100장, 온라인 주문·결제, 회원·포인트, POS·예약 시스템 연동, 다국어 1개, 전담 관리' },
+      scope: 'S3 + 사진 100장, 온라인 주문·결제, 회원·포인트, POS·예약 시스템 연동, 다국어 1개, 전담 관리, 월 10회 수정' },
   },
   addons: { page: 2000, booking: 5000, social: 5000, lang: 5000, payment: 10000 },
   oneTime: { logo: 50000, photo: 50000 },
   discounts: { member: 0.2, nonprofit: 0.3 },
   contract: { '12': 1, monthly: 1, annual: 10 / 12 },
+  // 2027 새해 이벤트(2026-12-09 결정): 기간 안에 연납으로 신규 신청하면 로고 디자인 1회 무료.
+  events: [{ id: 'newyear-2027', label: '2027 새해 이벤트 · 연납 신청 로고 디자인 무료', start: '2026-12-09T00:00:00+09:00', end: '2027-02-28T23:59:59+09:00', contract: 'annual', waive: 'logo' }],
+});
+
+// 유지보수(수정) 기준 (2026-12-09 결정) — 화면·테스트가 같은 값을 쓴다.
+export const HOMEPAGE_MAINTENANCE = Object.freeze({
+  monthlyEdits: Object.freeze({ S1: 1, S2: 3, S3: 5, S4: 10 }),
+  rules: Object.freeze([
+    '수정 1회 = 한 번의 요청에 담긴 글·사진·연락처 등 바꿀 곳 5군데 이내',
+    '요청 후 2영업일 안에 반영하고 완료를 알려 드립니다',
+    '쓰지 않은 수정 횟수는 다음 달로 넘어가지 않습니다',
+    'S2 이상은 디자인 테마 교체 연 1회 포함 (자료는 그대로 유지)',
+    '새 기능 개발·전면 재디자인·대량 자료 입력은 횟수와 별도로 미리 견적을 안내합니다',
+    '장애·보안 문제 조치는 횟수에 넣지 않고 무료로 처리합니다',
+  ]),
 });
 
 /**
@@ -81,11 +96,20 @@ export function estimateHomepageSubscription(pricing, sel) {
   var discountRate = Math.max(s.member ? P.discounts.member : 0, s.nonprofit ? P.discounts.nonprofit : 0);
   var contract = Object.prototype.hasOwnProperty.call(P.contract, s.contract) ? s.contract : 'monthly';
   var monthly = Math.round(subtotal * (1 - discountRate) * P.contract[contract] / 100) * 100;
-  var setup = plan.setup + (s.logo ? P.oneTime.logo : 0) + (s.photo ? P.oneTime.photo : 0);
+  var now = typeof s.now === 'number' ? s.now : Date.now();
+  var events = [];
+  var evs = P.events || [];
+  for (var ei = 0; ei < evs.length; ei++) {
+    var ev = evs[ei];
+    if (now >= Date.parse(ev.start) && now <= Date.parse(ev.end) && (!ev.contract || ev.contract === contract) && s[ev.waive]) events.push({ id: ev.id, label: ev.label, amount: -P.oneTime[ev.waive] });
+  }
+  var waived = 0;
+  for (var wi = 0; wi < events.length; wi++) waived += -events[wi].amount;
+  var setup = plan.setup + (s.logo ? P.oneTime.logo : 0) + (s.photo ? P.oneTime.photo : 0) - waived;
   var yearly = contract === 'annual' ? Math.round(subtotal * (1 - discountRate) * 10 / 100) * 100 : monthly * 12;
   if (contract === 'annual') monthly = Math.round(yearly / 12);
   var firstPayment = setup + (contract === 'annual' ? yearly : monthly);
-  return { plan: plan.id, lines: lines, subtotal: subtotal, discountRate: discountRate, contract: contract, monthly: monthly, setup: setup, yearly: yearly, firstPayment: firstPayment };
+  return { plan: plan.id, lines: lines, subtotal: subtotal, discountRate: discountRate, contract: contract, monthly: monthly, setup: setup, yearly: yearly, firstPayment: firstPayment, events: events };
 }
 
 // 유형별 안내 (탭) — preset 은 계산기 기본 선택값
@@ -109,7 +133,7 @@ export const HOMEPAGE_TYPES = Object.freeze([
     features: ['상품·산지 이야기', '온라인 주문·결제', '택배·배송 안내', '회원·포인트', '에코디몰 연계 판매'],
     caution: '통신판매업 신고·결제 심사 필요', preset: { plan: 'S4' } },
   { id: 'nonprofit', name: '교회·단체·비영리형', summary: '단체 소식과 일정을 부담 없이 알립니다.',
-    features: ['단체 소개·연혁', '일정·행사 안내', '소식·자료실', '오시는 길', '비영리 30% 할인'],
+    features: ['단체 소개·연혁', '일정·행사 안내', '소식·자료실', '오시는 길', '예배·설교 유튜브 영상 연결', '기존 홈페이지 자료 이전 상담', '비영리 30% 할인'],
     caution: '후원금 결제 기능은 별도 검토', preset: { plan: 'S2', nonprofit: true } },
 ]);
 
@@ -269,7 +293,42 @@ export function ekodiBizHomepageServiceHtml() {
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
     @media(max-width:640px){.plan-grid{grid-template-columns:1fr 1fr}.topbar{position:static}.page-tabs{top:0}.page-tabs [role=tab]{padding:8px 12px;font-size:14px}.actions{grid-template-columns:1fr}}
     :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    .value-line{font-weight:700}.value-points{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}.value-points li{font-size:15px;color:var(--muted,#555)}.value-points strong{color:var(--text);margin-right:6px}
+    .process{margin:18px 0}.process h2{font-size:18px;margin:0 0 8px}.process-list{margin:0;padding-left:22px;display:grid;gap:6px}.process-list strong{margin-right:8px}.process-list span{font-size:14px;color:var(--muted,#555)}.event-banner{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--soft,#f4efe6);font-size:15px}.event-banner strong{margin-right:6px}.maint{margin:6px 0 10px}.showcase{margin:18px 0}.showcase h2{font-size:18px;margin:0 0 8px}.showcase-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.showcase-list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.showcase-list a{font-weight:800;display:block}.showcase-list span{font-size:13px;color:var(--muted,#555)}
+    @media(max-width:640px){.showcase-list{grid-template-columns:1fr}}
     @media(max-width:640px){.row,.row3{grid-template-columns:1fr}.feat{columns:1}.topbar{flex-wrap:wrap}table{min-width:0}thead{display:none}tr{display:block;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:4px 0}th,td{display:block;border:0;padding:6px 12px}tbody th{white-space:normal;background:var(--soft);border-radius:12px 12px 0 0;margin-top:-4px}td[data-label]::before{content:attr(data-label);display:block;font-size:13px;font-weight:800;color:var(--text)}.num{text-align:left}}
+
+    /* 2026-12-09 호감형 디자인: 따뜻한 크림·딥그린·앰버, 휴대폰 완성 예시, 아이콘 카드, 단계 카드 */
+    :root{--bg:#faf7f0;--warm:#f3ead8;--amber:#c9822b}
+    @media(prefers-color-scheme:dark){:root{--bg:#0f1411;--warm:#1d2620;--amber:#e3a95a}}
+    .hp-hero{display:grid;grid-template-columns:1.25fr .9fr;gap:clamp(18px,4vw,40px);align-items:center;background:linear-gradient(135deg,var(--card) 0%,var(--soft) 58%,var(--warm) 100%);border:0;box-shadow:0 18px 50px rgba(23,33,28,.10);overflow:hidden;position:relative}
+    .hp-hero::after{content:"";position:absolute;right:-90px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(201,130,43,.22),transparent 70%);pointer-events:none}
+    .hp-hero,.value-points,.process-list,.event-banner{word-break:keep-all}.hp-hero h1{font-size:clamp(1.75rem,5.4vw,2.7rem);line-height:1.25;margin:.6rem 0 .7rem}.hp-hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 62%,rgba(201,130,43,.28) 62%)}
+    .hp-cta-row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}.hp-cta-row .cta{margin:0;box-shadow:0 8px 20px rgba(31,107,79,.25)}.ghost-link{background:transparent!important;color:var(--accent)!important;border:2px solid var(--accent);box-shadow:none!important}
+    .hp-price-note{font-size:14px;margin:.4rem 0 0}
+    .hp-phone{margin:0;justify-self:center;width:min(270px,100%)}.hp-phone figcaption{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+    .hp-phone-screen{border:9px solid #1b221e;border-radius:34px;overflow:hidden;background:var(--card);box-shadow:0 24px 50px rgba(0,0,0,.22);transform:rotate(2deg)}
+    .hp-phone-screen>img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+    .hp-phone-body{padding:12px 14px 14px;display:grid;gap:4px}.hp-phone-body small{color:var(--accent);font-weight:800;font-size:11px}.hp-phone-body strong{font-size:17px;color:var(--text)}.hp-phone-body span{font-size:12px;color:var(--muted)}
+    .hp-phone-btns{display:flex;gap:6px;margin:6px 0}.hp-phone-btns i{font-style:normal;flex:1;text-align:center;padding:6px 0;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;font-weight:800}.hp-phone-btns i+i{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+    .hp-phone-gal{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hp-phone-gal img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+    .event-banner{display:flex!important;gap:10px;align-items:center;margin:0 0 18px!important;padding:12px 16px!important;border-radius:14px!important;background:linear-gradient(90deg,rgba(201,130,43,.16),rgba(201,130,43,.06))!important;border:1px solid rgba(201,130,43,.35);color:var(--text);font-size:14.5px!important}
+    .event-banner strong{flex:0 0 auto;padding:3px 10px;border-radius:999px;background:var(--amber);color:#fff}
+    .value-points{list-style:none!important;padding:0!important;margin:0 0 18px!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px!important}
+    .value-points li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:4px;align-content:start;font-size:14px!important;line-height:1.55;transition:transform .2s,box-shadow .2s}
+    .value-points li:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(23,33,28,.10)}
+    .value-points strong{font-size:16px;margin:0!important}.hp-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--accent);margin-bottom:6px}.hp-ico svg{width:22px;height:22px}
+    .process-list{list-style:none!important;padding:0!important;counter-reset:step;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px!important}
+    .process-list li{counter-increment:step;position:relative;border:1px solid var(--line);border-radius:14px;padding:14px 14px 14px 56px;background:var(--bg);display:grid;gap:2px}
+    .process-list li::before{content:counter(step);position:absolute;left:14px;top:14px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font-weight:900;font-size:14px}
+    .process-list strong{color:var(--text)}
+    .showcase-list li{position:relative;overflow:hidden;padding:16px 16px 14px!important;border-radius:14px!important;transition:transform .2s}.showcase-list li:hover{transform:translateY(-2px)}
+    .showcase-list li::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--accent)}.showcase-list li.sc-store::before{background:#d2572b}.showcase-list li.sc-church::before{background:var(--amber)}
+    .showcase-list a,.showcase-list a:visited{color:var(--text)!important;text-decoration:none}.showcase-list a::after{content:" →";color:var(--accent)}
+    @media(prefers-color-scheme:dark){.hp-phone-btns i{color:#0d1a14}.process-list li::before{color:#0d1a14}}
+    @media(max-width:860px){.value-points{grid-template-columns:1fr 1fr}.process-list{grid-template-columns:1fr 1fr}}
+    @media(max-width:640px){.hp-hero{grid-template-columns:1fr}.hp-phone{width:min(230px,78%)}.value-points{grid-template-columns:1fr 1fr}.value-points li{padding:13px}.process-list{grid-template-columns:1fr}.event-banner{flex-direction:column;align-items:flex-start}}
+    @media(prefers-reduced-motion:reduce){.value-points li,.showcase-list li{transition:none}.hp-phone-screen{transform:none}}
   </style>
 </head>
 <body>
@@ -284,11 +343,58 @@ export function ekodiBizHomepageServiceHtml() {
   </nav>
 </header>
 <main data-ekodibiz-homepage-service="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-homepage-owner-editor-version="${HOMEPAGE_OWNER_EDITOR_VERSION}">
-  <section class="hero">
-    <span class="badge">제작비 0원 · 부가세 포함 · 월납 9,900원부터</span>
-    <h1>홈페이지, 월 9,900원으로 시작하세요</h1>
-    <p class="lead">개인과 매장, 기관과 단체의 소개·사진·연락처를 담은 모바일 홈페이지를 만듭니다. 기본 주소·호스팅·보안 연결과 월 1회 기본 수정까지 9,900원에 포함합니다.</p>
-    <p class="lead"><strong>처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</strong></p>
+  <section class="hero hp-hero">
+    <div class="hp-hero-copy">
+      <span class="badge">제작비 0원 · 부가세 포함 · 월납 9,900원부터</span>
+      <h1>우리 가게, 우리 교회의 첫인상을<br><em>월 9,900원</em>으로</h1>
+      <p class="lead">개인과 매장, 기관과 단체의 소개·사진·연락처를 담은 모바일 홈페이지를 만듭니다. 기본 주소·호스팅·보안 연결과 월 1회 기본 수정까지 9,900원에 포함합니다.</p>
+      <p class="lead value-line" data-homepage-value-line>직접 만들지 않으셔도 됩니다. 자료만 주시면 에코디가 만들고, 고치고, 지켜 드립니다.</p>
+      <div class="hp-cta-row"><a class="cta" href="#apply" data-hp-cta="apply">바로 시작하기</a><a class="cta ghost-link" href="#process">어떻게 만드나요?</a></div>
+      <p class="hp-price-note"><strong>처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</strong></p>
+    </div>
+    <figure class="hp-phone" aria-label="완성 홈페이지 예시 화면">
+      <div class="hp-phone-screen">
+        <img src="/gongbang/img/food.webp" alt="수제청 공방 홈페이지 예시 대표 사진" width="900" height="675" loading="eager" decoding="async">
+        <div class="hp-phone-body">
+          <small>공방·매장 · 무안 청계면</small>
+          <strong>청계 수제청 공방</strong>
+          <span>제철 과일로 한 병씩 정성껏 담급니다</span>
+          <div class="hp-phone-btns"><i>전화하기</i><i>지도 보기</i></div>
+          <div class="hp-phone-gal"><img src="/gongbang/img/market.webp" alt="" width="900" height="675" loading="lazy" decoding="async"><img src="/gongbang/img/class.webp" alt="" width="900" height="675" loading="lazy" decoding="async"></div>
+        </div>
+      </div>
+      <figcaption>완성 예시 화면 · 사진은 AI 연출 이미지</figcaption>
+    </figure>
+  </section>
+
+  <p class="event-banner" data-homepage-event="newyear-2027"><strong>2027 새해 이벤트</strong> 2027년 2월 28일까지 연납으로 신청하시면 로고 디자인(50,000원)을 무료로 만들어 드립니다. 연납은 원래 2개월 할인이 적용됩니다.</p>
+
+  <ul class="value-points" aria-label="에코디 홈페이지 구독의 차이">
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span><strong>대신 제작·관리</strong> 사진·글만 보내 주시면 담당자가 꾸며 드립니다</li>
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><strong>지역 대면 지원</strong> 무안 청계면에서 직접 찾아가 상담합니다</li>
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-5 3 3 7-7"/><path d="M14 9h5v5"/></svg></span><strong>홍보까지 연결</strong> 소셜 자동게시·QR 주문·방문통계와 이어집니다</li>
+    <li data-homepage-photo-promise><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></span><strong>사진 없이도 완성</strong> 우리 분야에 맞춘 실사 연출 사진을 자동으로 넣고, 실제 사진으로 언제든 바꿀 수 있습니다</li>
+  </ul>
+
+  <section class="process" id="process" aria-labelledby="processTitle" data-homepage-process>
+    <h2 id="processTitle">진행 절차</h2>
+    <ol class="process-list">
+      <li><strong>신청</strong><span>유형·요금제를 고르고 상담 또는 바로 구독</span></li>
+      <li><strong>주소 생성</strong><span>바로 구독 시 홈페이지 주소가 즉시 만들어집니다</span></li>
+      <li><strong>자료 전달</strong><span>사진·글·로고를 보내 주세요. 기존 홈페이지 자료 이전도 상담합니다</span></li>
+      <li><strong>결제·공개</strong><span>첫 결제가 확인되면 공개됩니다</span></li>
+      <li><strong>기능 설정</strong><span>공개 후 2영업일 안에 담당자가 설정을 돕습니다</span></li>
+      <li><strong>관리</strong><span>요금제별 정해진 횟수만큼 수정해 드립니다</span></li>
+    </ol>
+  </section>
+
+  <section class="showcase" id="showcase" aria-labelledby="showcaseTitle" data-homepage-showcase>
+    <h2 id="showcaseTitle">에코디로 운영 중인 홈페이지</h2>
+    <ul class="showcase-list">
+      <li class="sc-store"><a href="/bbqcg">BBQ 무안청계점</a><span>매장 · 메뉴 안내와 QR 주문</span></li>
+      <li class="sc-church"><a href="/church">에코디교회</a><span>교회 · 예배·소식·연혁</span></li>
+      <li class="sc-group"><a href="/mnubiz">국립목포대 경영동문회</a><span>단체 · 회원공간과 소식</span></li>
+    </ul>
   </section>
 
   <div class="page-tabs" role="tablist" aria-label="홈페이지 구독 안내" id="pageTabs">
@@ -326,7 +432,7 @@ export function ekodiBizHomepageServiceHtml() {
             <label>다국어 수 <input id="lang" type="number" min="0" max="10" value="0" inputmode="numeric"></label>
           </div>
           <div class="checks">
-            <label class="chk"><input id="booking" type="checkbox"> 예약/견적 신청 (월 5,000원)</label>
+            <label class="chk"><input id="booking" type="checkbox"> 예약/견적 신청 (월 5,000원 · S3·S4는 기본 포함)</label>
             <label class="chk"><input id="payment" type="checkbox"> 온라인 결제 (월 10,000원)</label>
             <label class="chk"><input id="logo" type="checkbox"> 로고 디자인 (1회 50,000원)</label>
             <label class="chk"><input id="photo" type="checkbox"> 사진 촬영 (1회 50,000원)</label>
@@ -386,6 +492,9 @@ export function ekodiBizHomepageServiceHtml() {
   </section>
 
   <section id="rulesPanel" class="page-panel" role="tabpanel" aria-labelledby="ptab-rules" hidden>
+    <h2 id="maintenance">유지보수(수정) 기준</h2>
+    <table class="maint" data-homepage-maintenance><thead><tr><th scope="col">요금제</th><th scope="col">월 수정 횟수</th></tr></thead><tbody>${Object.entries(HOMEPAGE_MAINTENANCE.monthlyEdits).map(([k, v]) => `<tr><th scope="row">${esc(HOMEPAGE_PRICING.plans[k].name)}</th><td data-label="월 수정 횟수">월 ${v}회</td></tr>`).join('')}</tbody></table>
+    <ul>${HOMEPAGE_MAINTENANCE.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
     <h2 id="discount">할인 · 서비스 기준</h2>
     <ul>
       <li>청계면상인회 회원 월 구독료 20% 할인, 비영리·종교단체 30% 할인 (중복 시 큰 할인 1개만 적용)</li>
@@ -444,7 +553,7 @@ export function ekodiBizHomepageServiceHtml() {
     $('calcMonthly').textContent=won(e.monthly);
     $('calcSub').textContent=PRICING.plans[e.plan].name+' · '+(e.contract==='annual'?'연납 '+won(e.yearly):'연간 '+won(e.yearly))+' · 제작비 '+won(e.setup)+' · 첫 결제 예상 '+won(e.firstPayment);
     $('calcLines').innerHTML=e.lines.map(function(l){return '<li>'+l.label+': 월 '+won(l.amount)+'</li>';}).join('');
-    $('calcNote').textContent=(e.discountRate?'할인 '+Math.round(e.discountRate*100)+'% 적용 · ':'')+(e.contract==='annual'?'연납 12개월 선납 · 2개월 할인 · ':'월 단위 이용 · ')+'부가세 포함 · 할인 금액은 100원 단위 반올림 · 연납 월 환산은 1원 단위 반올림';
+    $('calcNote').textContent=(e.events&&e.events.length?e.events.map(function(x){return x.label;}).join(' · ')+' · ':'')+(e.discountRate?'할인 '+Math.round(e.discountRate*100)+'% 적용 · ':'')+(e.contract==='annual'?'연납 12개월 선납 · 2개월 할인 · ':'월 단위 이용 · ')+'부가세 포함 · 할인 금액은 100원 단위 반올림 · 연납 월 환산은 1원 단위 반올림';
   }
   ['business','pages','social','lang','booking','payment','logo','photo','member','nonprofit','contract'].forEach(function(id){$(id).addEventListener('input',update);$(id).addEventListener('change',update);});
   [].slice.call(document.querySelectorAll('[data-preset]')).forEach(function(b){b.addEventListener('click',function(){var p=JSON.parse(b.getAttribute('data-preset'));
@@ -464,7 +573,7 @@ export function ekodiBizHomepageServiceHtml() {
     var cm={'12':'월납 (기존 선택값)',annual:'연납 · 12개월 선납',monthly:'월납 · 최소 약정기간 없음'}[c.contract];
     var head=sub?'[홈페이지 바로 구독 신청]':'[홈페이지 구독 상담 신청]';
     var msg=[head,'신청 방식: '+(sub?'바로 구독 신청 (요금·이용기준 확인 동의)':'상담 신청'),'이용 유형: '+audience().name,'이름·기관·단체명: '+v('business'),'담당자: '+v('name'),'연락처: '+v('phone'),'이메일: '+v('email'),'디자인 요청: '+(v('designChoice')||'자동 추천'),'업종·유형: '+(v('type')||'-'),'현재 홈페이지·SNS: '+(v('current')||'-'),'상인회 회원: '+$('member').options[$('member').selectedIndex].text,'비영리: '+($('nonprofit').checked?'예':'아니오'),'-',
-      '[선택 구성 · 예상 금액(부가세 포함)]'].concat(c.lines.map(function(l){return '- '+l.label+': 월 '+won(l.amount);}),[$('logo').checked?'- 로고 디자인(1회)':'',$('photo').checked?'- 사진 촬영(1회)':'','납부 방식: '+cm+(c.discountRate?' · 할인 '+Math.round(c.discountRate*100)+'%':''),'월 예상 구독료: '+won(c.monthly),'제작비: '+won(c.setup),'첫 결제 예상: '+won(c.firstPayment),'-','개인정보 동의: 예','요청사항: '+(v('message')||'-')]).filter(function(x){return x!=='';}).join('\\n');
+      '[선택 구성 · 예상 금액(부가세 포함)]'].concat(c.lines.map(function(l){return '- '+l.label+': 월 '+won(l.amount);}),[$('logo').checked?'- 로고 디자인(1회)':'',$('photo').checked?'- 사진 촬영(1회)':'','납부 방식: '+cm+(c.discountRate?' · 할인 '+Math.round(c.discountRate*100)+'%':''),'월 예상 구독료: '+won(c.monthly),'제작비: '+won(c.setup)+(c.events&&c.events.length?' ('+c.events.map(function(x){return x.label;}).join(', ')+')':''),'첫 결제 예상: '+won(c.firstPayment),'-','개인정보 동의: 예','요청사항: '+(v('message')||'-')]).filter(function(x){return x!=='';}).join('\\n');
     var prov=null;
     try{var pr=await fetch('${EKODIBIZ_HOMEPAGE_SUPABASE_URL}/rest/v1/rpc/homepage_subscription_submit',{method:'POST',headers:{apikey:'${EKODIBIZ_HOMEPAGE_SUPABASE_KEY}','content-type':'application/json'},cache:'no-store',body:JSON.stringify({p:{mode:mode,audience:audience().id,plan:c.plan,contract:c.contract,monthly_estimate:c.monthly,display_name:v('business'),email:v('email'),phone:v('phone'),contact_name:v('name'),message:v('message'),consent:$('consent').checked,terms:$('terms').checked,website:v('website'),options:{design:designPreference()||{},pages:v('pages'),social:v('social'),lang:v('lang'),booking:$('booking').checked,payment:$('payment').checked,logo:$('logo').checked,photo:$('photo').checked,member:v('member'),nonprofit:$('nonprofit').checked,type:v('type'),current:v('current')}}})});
       prov=await pr.json().catch(function(){return null;});

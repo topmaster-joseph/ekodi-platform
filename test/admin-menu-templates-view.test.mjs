@@ -46,7 +46,7 @@ test('menu templates is a super-admin-only platform screen under 사이트관리
   assert.equal(policy.classification.entries['menu-templates'].audience, 'platform-super-admin');
   const [routes, postbuild, build, module] = await Promise.all([read('admin-canonical-routes.js'), read('scripts/admin-performance-postbuild.mjs'), read('scripts/build.mjs'), read('admin-menu-templates.js')]);
   assert.match(routes, /'menu-templates':'sites'/);
-  assert.match(postbuild, /'platform-maturity-admin\.js', 'admin-menu-templates\.js'\]/);
+  assert.match(postbuild, /'platform-maturity-admin\.js', 'admin-menu-templates\.js', 'admin-governance-policy\.js'\]/);
   assert.match(build, /'admin-menu-templates\.js'/);
   assert.match(module, /if \(session\?\.role !== 'super_admin'\) return deny\(\);/);
 });

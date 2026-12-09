@@ -59,3 +59,12 @@ namespace_id = "3914"
 [ratelimits.simple]
 limit = 2000
 period = 10
+
+# 사역소식 사진 (관리화면 업로드) — 에코디 공용 R2
+[[r2_buckets]]
+binding = "SOSIK_FILES"
+bucket_name = "ekodi-storage"
+
+# 짝수 달 20일 09:00 KST(00:00 UTC) — 한국외국인선교회 본부 보고 초안 자동 준비
+[triggers]
+crons = ["0 0 20 2,4,6,8,10,12 *"]

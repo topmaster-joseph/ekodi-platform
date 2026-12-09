@@ -1,0 +1,75 @@
+name: D1 Read Consumption Diagnose (read only)
+
+# Follow-up to CF-QUOTA-001 survive (d1_rows_read_month burn rate, 2026-12-04).
+on:
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: 'EKODI Orchestrator approved branch ref'
+        required: false
+        type: string
+      release_task_id:
+        description: 'EKODI Orchestrator task receipt ID'
+        required: false
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/diagnose-d1-read-consumption.mjs'
+      - '.github/workflows/d1-read-consumption-diagnose.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d1-read-consumption-diagnose
+  cancel-in-progress: true
+
+# Release receipt for every job (the gate runs in validate and diagnose).
+env:
+  EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
+  EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Read-only contract
+        run: |
+          set -euo pipefail
+          node --check scripts/diagnose-d1-read-consumption.mjs
+          node scripts/diagnose-d1-read-consumption.mjs --self-test
+          ! grep -Eq "method: *'(PUT|PATCH|DELETE)'|d1', *'execute'|wrangler[^\n]*(deploy|delete)" scripts/diagnose-d1-read-consumption.mjs
+
+  diagnose:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Diagnose D1 rows read by database and query
+        run: node scripts/diagnose-d1-read-consumption.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d1-read-consumption
+          path: artifacts/d1-read-consumption.json
+          if-no-files-found: ignore
+          retention-days: 30

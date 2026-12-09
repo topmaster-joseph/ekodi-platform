@@ -1,0 +1,162 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { handleWorkspaceEdocs, edocRoute, isEdocApiPath, sha256Hex } from '../cgma-edoc-api.js';
+import { edocProfile, edocDocCode, edocKeyPrefix, edocSignPage, canonicalEdocTenant, EDOC_PROFILES } from '../workspace-edoc-profiles.js';
+
+const MIGRATIONS = ['202610250500_cgma_edocs.sql', '202610280400_cgma_edocs_archive.sql', '202610280600_cgma_edocs_source_url.sql']
+  .map(name => fs.readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
+const ORIGIN = 'https://ekodi.kr';
+const T0 = Date.parse('2026-12-07T05:00:00Z');
+
+function d1() {
+  const sqlite = new DatabaseSync(':memory:');
+  for (const sql of MIGRATIONS) sqlite.exec(sql);
+  const statement = (sql, params = []) => ({
+    bind(...values) { return statement(sql, values); },
+    async first() { return sqlite.prepare(sql).get(...params) || null; },
+    async all() { return { results: sqlite.prepare(sql).all(...params) }; },
+    async run() { const r = sqlite.prepare(sql).run(...params); return { meta: { changes: Number(r.changes) } }; },
+  });
+  let chain = Promise.resolve();
+  return {
+    prepare: sql => statement(sql),
+    batch(statements) {
+      const run = chain.then(async () => {
+        sqlite.exec('BEGIN');
+        try { const out = []; for (const s of statements) out.push(await s.run()); sqlite.exec('COMMIT'); return out; }
+        catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+      });
+      chain = run.catch(() => {});
+      return run;
+    },
+  };
+}
+function r2() {
+  const store = new Map();
+  return { store, async put(key, bytes, opts) { store.set(key, { bytes: new Uint8Array(bytes), opts }); },
+    async get(key) { const v = store.get(key); return v ? { body: v.bytes } : null; } };
+}
+// Authority is per site: the "church" token administers only ekodi-church, the "super" token every site.
+function setup() {
+  const env = { DB: d1(), CGMA_EDOC_FILES: r2() };
+  const seen = [];
+  const options = {
+    now: () => T0,
+    fetch: async () => { throw new Error('network disabled'); },
+    resolveAuthority: async (request, _env, { tenantSlug }) => {
+      seen.push(tenantSlug);
+      const auth = request.headers.get('authorization');
+      if (!auth) return { ok: false, status: 401 };
+      if (auth === 'Bearer super') return { ok: true, scope: 'platform', email: 'joseph@ekodi.kr' };
+      if (auth === 'Bearer church' && tenantSlug === 'ekodi-church') return { ok: true, scope: 'tenant', email: 'clerk@ekodi.kr' };
+      return { ok: false, status: 403 };
+    },
+  };
+  const call = (path, { method = 'GET', body, as = 'super', token, headers = {} } = {}) => {
+    const h = new Headers(headers);
+    if (as) h.set('authorization', 'Bearer ' + as);
+    if (token) h.set('x-ekodi-sign-token', token);
+    if (method !== 'GET') { h.set('x-ekodi-edoc-request', '1'); h.set('origin', ORIGIN); }
+    let payload = body;
+    if (body !== undefined && !(body instanceof Uint8Array)) { payload = JSON.stringify(body); h.set('content-type', 'application/json'); }
+    return handleWorkspaceEdocs(new Request(ORIGIN + path, { method, headers: h, body: payload }), env, options);
+  };
+  return { env, call, seen };
+}
+const PDF = new Uint8Array([...new TextEncoder().encode('%PDF-1.7\n'), ...new Array(120).fill(66), ...new TextEncoder().encode('\n%%EOF')]);
+const sig = () => [Array.from({ length: 12 }, (_, i) => [100 + i * 20, 200 + (i % 3) * 10])];
+const tokenOf = link => link.split('#')[1];
+
+test('every site resolves to its own profile; cgma keeps its numbers and keys', () => {
+  assert.equal(canonicalEdocTenant('ekodichurch'), 'ekodi-church');
+  assert.equal(canonicalEdocTenant('EKODIBIZ'), 'ekodi-biz');
+  assert.equal(edocDocCode('cgma'), 'CGMA');
+  assert.equal(edocDocCode('ekodichurch'), 'EKODICHURCH');
+  assert.equal(edocKeyPrefix('cgma'), 'cgma/edocs/');
+  assert.equal(edocKeyPrefix('ekodimission'), 'workspace/ekodimission/edocs/');
+  assert.equal(edocSignPage('cgma'), 'https://ekodi.kr/edocs/sign/', 'ekodi.kr/cgma/* belongs to the CGMA gateway; links use the platform page');
+  assert.equal(edocSignPage('ekodi-church'), 'https://ekodi.kr/edocs/sign/');
+  assert.deepEqual(edocProfile('cgma').roles, ['총무', '사무국장', '상인회장']);
+  assert.deepEqual(edocProfile('ekodichurch').roles, ['서기', '재정부장', '담임목사']);
+  const fallback = edocProfile('some-new-site');
+  assert.ok(fallback.categories.includes('회의록') && fallback.roles.length >= 1 && fallback.required.length >= 1);
+  for (const [slug, profile] of Object.entries(EDOC_PROFILES)) {
+    assert.ok(profile.roles.length >= 1 && profile.roles.length <= 10, slug);
+    for (const [category] of profile.required) assert.ok(profile.categories.includes(category), `${slug}: required ${category} must be a category`);
+  }
+});
+
+test('routing: legacy cgma path, per-site path, shared signer path; reserved or malformed sites are refused', () => {
+  assert.deepEqual(edocRoute('/api/cgma/edocs'), { tenant: 'cgma', sub: '/', legacy: true });
+  assert.deepEqual(edocRoute('/api/workspace-edocs/ekodichurch/'), { tenant: 'ekodi-church', sub: '/' });
+  assert.equal(edocRoute('/api/workspace-edocs/sign').signer, true);
+  assert.equal(edocRoute('/api/workspace-edocs/sign/file').sub, '/sign/file');
+  assert.equal(edocRoute('/api/workspace-edocs/'), null);
+  assert.equal(edocRoute('/api/workspace-edocs/overview'), null);
+  assert.equal(edocRoute('/api/workspace-edocs/Bad_Slug'), null);
+  assert.equal(isEdocApiPath('/api/workspace-edocsx'), false);
+});
+
+test('a church document gets its own number, profile, R2 prefix and /edocs/sign/ links; signing completes in order', async () => {
+  const { env, call } = setup();
+  const list0 = await (await call('/api/workspace-edocs/ekodichurch')).json();
+  assert.equal(list0.workspace.label, '에코디교회');
+  assert.deepEqual(list0.default_roles, ['서기', '재정부장', '담임목사']);
+  assert.ok(list0.required.every(r => r.completed === 0 && r.year === 2026));
+  // A cgma-only category is refused for the church.
+  const wrong = await call('/api/workspace-edocs/ekodichurch', { method: 'POST', body: { title: '견적', category: '제안서·견적서', signers: [{ role_title: '서기', signer_name: '김서기' }] } });
+  assert.equal((await wrong.json()).code, 'CATEGORY_INVALID');
+  const created = await (await call('/api/workspace-edocs/ekodichurch', { method: 'POST', body: { title: '2026년 12월 제직회 회의록', category: '당회·제직회 회의록',
+    signers: [{ role_title: '서기', signer_name: '김서기' }, { role_title: '담임목사', signer_name: '정찬균' }] } })).json();
+  assert.equal(created.doc_no, 'EKODICHURCH-2026-0001');
+  const up = await call(`/api/workspace-edocs/ekodichurch/${created.id}/file`, { method: 'PUT', body: PDF, headers: { 'content-type': 'application/pdf', 'x-ekodi-file-name': encodeURIComponent('회의록.pdf') } });
+  assert.equal(up.status, 200);
+  assert.ok([...env.CGMA_EDOC_FILES.store.keys()].every(k => k.startsWith(`workspace/ekodi-church/edocs/${created.id}/`)));
+  const started = await (await call(`/api/workspace-edocs/ekodichurch/${created.id}/start`, { method: 'POST', body: {} })).json();
+  assert.ok(started.links.every(l => l.link.startsWith('https://ekodi.kr/edocs/sign/#')));
+  const sha = await sha256Hex(PDF);
+
+  // The cgma signer address never opens another site's document.
+  const viaCgma = await call('/api/cgma/edocs/sign', { as: '', token: tokenOf(started.links[0].link) });
+  assert.equal(viaCgma.status, 401);
+
+  const view = await (await call('/api/workspace-edocs/sign', { as: '', token: tokenOf(started.links[0].link) })).json();
+  assert.equal(view.workspace.label, '에코디교회');
+  assert.equal(view.can_sign, true);
+  const early = await call('/api/workspace-edocs/sign', { as: '', method: 'POST', token: tokenOf(started.links[1].link), body: { agree: true, signed_name: '정찬균', signature: sig(), content_sha256: sha } });
+  assert.equal((await early.json()).code, 'SIGN_NOT_YOUR_TURN');
+  for (const [i, name] of [[0, '김서기'], [1, '정찬균']]) {
+    const res = await call('/api/workspace-edocs/sign', { as: '', method: 'POST', token: tokenOf(started.links[i].link), body: { agree: true, signed_name: name, signature: sig(), content_sha256: sha } });
+    assert.equal(res.status, 200, name);
+  }
+  const detail = await (await call(`/api/workspace-edocs/ekodichurch/${created.id}`)).json();
+  assert.equal(detail.document.status, 'completed');
+  assert.equal(detail.chain_valid, true);
+  assert.equal(detail.sign_page, 'https://ekodi.kr/edocs/sign/');
+  const list1 = await (await call('/api/workspace-edocs/ekodi-church')).json();
+  assert.equal(list1.required.find(r => r.category === '당회·제직회 회의록').completed, 1);
+});
+
+test('sites are isolated: lists, details and authority never cross sites', async () => {
+  const { call, seen } = setup();
+  const church = await (await call('/api/workspace-edocs/ekodichurch', { method: 'POST', body: { title: '공동의회 결의', category: '공동의회 결의', mode: 'archive', signers: [] } })).json();
+  const mission = await (await call('/api/workspace-edocs/ekodimission', { method: 'POST', body: { title: '임원회 회의록', category: '임원회 회의록', signers: [{ role_title: '총무', signer_name: '' }] } })).json();
+  assert.equal(mission.doc_no, 'EKODIMISSION-2026-0001');
+  const cgmaList = await (await call('/api/cgma/edocs')).json();
+  assert.equal(cgmaList.documents.length, 0);
+  const missionList = await (await call('/api/workspace-edocs/ekodimission')).json();
+  assert.deepEqual(missionList.documents.map(d => d.id), [mission.id]);
+  assert.equal((await call(`/api/workspace-edocs/ekodimission/${church.id}`)).status, 404, 'another site\'s id is not found');
+  assert.equal((await call(`/api/cgma/edocs/${church.id}`)).status, 404);
+  // A church administrator administers the church only.
+  assert.equal((await call('/api/workspace-edocs/ekodichurch', { as: 'church' })).status, 200);
+  assert.equal((await call('/api/workspace-edocs/ekodimission', { as: 'church' })).status, 403);
+  assert.equal((await call('/api/workspace-edocs/ekodichurch', { as: '' })).status, 401);
+  assert.ok(seen.includes('ekodi-church') && seen.includes('ekodimission') && seen.includes('cgma'), 'authority is asked for the canonical site');
+  // Cross-site writes are refused before authority.
+  const cross = await handleWorkspaceEdocs(new Request(ORIGIN + '/api/workspace-edocs/ekodichurch', { method: 'POST', headers: { origin: 'https://evil.example', 'x-ekodi-edoc-request': '1', 'content-type': 'application/json' }, body: '{}' }), { DB: d1() }, {});
+  assert.equal(cross.status, 403);
+  assert.equal((await call('/api/workspace-edocs/overview')).status, 404);
+});

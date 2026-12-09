@@ -34,7 +34,9 @@
     "defaultPasswordManagerEnabled": false,
     "optionalNativeBrowserPasswordManager": true,
     "readableWhileBrowserOpen": true,
-    "localFullDiskEncryptionRecommended": true
+    "localFullDiskEncryptionRecommended": true,
+    "accountLabelsPerOrigin": true,
+    "accountLabelIsDisplayOnlyNeverSecret": true
   },
   "authority": {
     "newSiteRequiresInteractiveWindowsUser": true,

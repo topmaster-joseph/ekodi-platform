@@ -31,13 +31,19 @@ const PROFILE = Object.freeze({
   'mobile-landscape': { width:844, height:390, isMobile:true, hasTouch:true },
   tablet: { width:768, height:1024, isMobile:false, hasTouch:true },
   desktop: { width:1440, height:900, isMobile:false, hasTouch:false },
+  // AUTH-INAPP-BROWSER-001 (2026-12-08): KakaoTalk in-app browsers, so 호환(카카오톡 내부 브라우저) is proven
+  // in production rather than assumed. The UA strings follow real KakaoTalk builds (Android WebView / iOS WKWebView).
+  'kakaotalk-android': { width:390, height:844, isMobile:true, hasTouch:true, userAgent:'Mozilla/5.0 (Linux; Android 14; SM-S921N Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36;KAKAOTALK 2410560' },
+  'kakaotalk-ios': { width:390, height:844, isMobile:true, hasTouch:true, userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.9.0' },
 });
 // EKODI-AUTH-BROWSER-001 (2026-12-03): opt-in authenticated verification for member pages.
 // The one-time login token comes only from the job environment (never the task file),
 // only a dedicated system verifier account is used, page text and screenshots are never
 // recorded, and only the Supabase auth calls plus an explicit read RPC allowlist may POST.
 const AUTH_SUPABASE_ORIGIN='https://renzehysxirjilvdxacv.supabase.co';
-export const AUTH_READ_RPCS=Object.freeze(['mnubiz_alumni_me','mnubiz_alumni_directory']);
+// current_site_activity_contexts: STABLE, no writes — the site admin's role lookup (2026-12-07, /cgma/admin/member proof).
+// tenant_*_catalog_snapshot: STABLE snapshots the site admin shell reads to build its menu (2026-12-07).
+export const AUTH_READ_RPCS=Object.freeze(['mnubiz_alumni_me','mnubiz_alumni_directory','current_site_activity_contexts','tenant_site_service_catalog_snapshot','tenant_ai_tool_catalog_snapshot']);
 export function isAllowedAuthenticatedPost(rawUrl){
   let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
   if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;
@@ -45,12 +51,101 @@ export function isAllowedAuthenticatedPost(rawUrl){
   const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
   return Boolean(m&&AUTH_READ_RPCS.includes(m[1]));
 }
+// P0-VERIFY-HONESTY-001 (2026-12-07): logged-out checks blocked every Supabase RPC POST, so public
+// pages that read through a read-only RPC rendered "불러오지 못했습니다" while the run still reported
+// ok:true. Only anon-executable, write-free read RPCs (verified with pg_proc: no INSERT/UPDATE/DELETE)
+// may pass; every other non-GET request stays blocked.
+// print_price_from / print_price_quote: STABLE 판매가 조회 함수(쓰기 없음, 원가 비공개) — 소유자 요청 2026-12-09로 에코디 브라우저 검증 허용.
+export const PUBLIC_READ_RPCS=Object.freeze(['cgma_assembly_2026_read','cgma_programs_public','print_price_from','print_price_quote']);
+export function isAllowedPublicReadPost(rawUrl){
+  let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;
+  const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
+  return Boolean(m&&PUBLIC_READ_RPCS.includes(m[1]));
+}
+// Marker ids (never page text) for a page that visibly failed to load its data.
+export const VISIBLE_FAILURE_MARKERS=Object.freeze([
+  ['load_failed',/불러오지 못했습니다|연결을 확인할 수 없습니다/],
+  ['raw_undefined',/(^|[\s:>])undefined($|[\s<])/],
+  ['raw_object',/\[object Object\]/],
+  ['schema_missing',/PGRST20[0-9]|42P01/],
+  ['plain_gateway_error',/owner admin unavailable|Internal Server Error|Bad Gateway/i],
+]);
+export function visibleFailureMarkers(text){
+  const body=String(text||'');
+  return VISIBLE_FAILURE_MARKERS.filter(([,re])=>re.test(body)).map(([id])=>id);
+}
+// CGMA-ACCOUNTING-WRITE-CANARY-001 (owner approval 2026-12-08): a logged-in canary may save and delete
+// one entry in the sandbox year 2000 ledger (no Google Sheet tab) — nothing else. The accounting server
+// enforces the same rule for the verifier account, so a wrong click cannot reach a real year.
+export const CGMA_ACCOUNTING_CANARY_POLICY='cgma-accounting-canary-2000';
+const CGMA_ACCOUNTING_API='/storage/api/control/storage/google/cheonggye-accounting';
+export function isAllowedCanaryMutation(policy,method,rawUrl,body){
+  let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(policy===GONGBANG_REQUEST_CANARY_POLICY) return isAllowedGongbangCanary(method,u,body);
+  if(policy===GONGBANG_STAFF_CANARY_POLICY) return isAllowedGongbangStaffCanary(method,u,body);
+  if(policy!==CGMA_ACCOUNTING_CANARY_POLICY) return false;
+  if(u.origin!==ORIGIN||u.searchParams.get('year')!=='2000') return false;
+  if(method==='POST') return u.pathname===CGMA_ACCOUNTING_API+'/entries';
+  if(method==='DELETE') return new RegExp('^'+CGMA_ACCOUNTING_API.replace(/[/]/g,'\\/')+'\\/entries\\/[0-9a-f-]{36}$').test(u.pathname);
+  return false;
+}
+// GONGBANG-REQUEST-CANARY-001 (owner instruction 2026-12-08 '에코디 브라우저로 직접해'): the logged-in
+// system verifier may submit ONE Gongbang production request whose idea carries the '[EKODI 점검]' marker,
+// and cancel its own still-'received' request — nothing else. RLS already limits the verifier to its own
+// rows; the job deletes every verifier Gongbang row afterwards and proves zero remain.
+export const GONGBANG_REQUEST_CANARY_POLICY='gongbang-request-canary';
+export const GONGBANG_CANARY_MARKER='[EKODI 점검]';
+// GONGBANG-STAFF-CANARY-001 (owner decision 2026-12-08 option 1): a job-scoped Gongbang staff verifier may read
+// the staff lists and save a reply on exactly ONE request — the one the job seeded, whose id the job passes in
+// EKODI_BROWSER_CANARY_TARGET — with a '[EKODI 점검]' note. Real member requests can never be written.
+export const GONGBANG_STAFF_CANARY_POLICY='gongbang-staff-canary';
+const STAFF_READ_RPCS=new Set(['/rest/v1/rpc/gongbang_admin_requests','/rest/v1/rpc/gongbang_admin_partners','/rest/v1/rpc/gongbang_staff_list']);
+const REQUEST_STATUSES=new Set(['received','reviewing','answered','closed','cancelled']);
+function canaryTarget(){ const v=String(process.env.EKODI_BROWSER_CANARY_TARGET||'').trim().toLowerCase(); return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)?v:''; }
+function isAllowedGongbangStaffCanary(method,u,body){
+  if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;
+  if(method==='POST'&&STAFF_READ_RPCS.has(u.pathname)){ const b=String(body||'').trim(); return b==='{}'||/^\{"p_limit":\d{1,3}\}$/.test(b); }
+  if(method!=='PATCH'||u.pathname!=='/rest/v1/gongbang_requests') return false;
+  const target=canaryTarget(); if(!target) return false;
+  const keys=[...u.searchParams.keys()];
+  if(keys.length!==1||u.searchParams.get('id')!=='eq.'+target) return false;
+  let data; try{data=JSON.parse(String(body||''));}catch{return false;}
+  return data&&!Array.isArray(data)&&Object.keys(data).sort().join(',')==='staff_note,status'&&REQUEST_STATUSES.has(data.status)
+    &&typeof data.staff_note==='string'&&data.staff_note.startsWith(GONGBANG_CANARY_MARKER)&&data.staff_note.length<=200;
+}
+const MUTATION_POLICIES=new Set([CGMA_ACCOUNTING_CANARY_POLICY,GONGBANG_REQUEST_CANARY_POLICY,GONGBANG_STAFF_CANARY_POLICY]);
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function isAllowedGongbangCanary(method,u,body){
+  if(u.origin!==AUTH_SUPABASE_ORIGIN||u.pathname!=='/rest/v1/gongbang_requests') return false;
+  let data; try{data=JSON.parse(String(body||''));}catch{return false;}
+  if(!data||typeof data!=='object'||Array.isArray(data)) return false;
+  if(method==='POST') return typeof data.idea==='string'&&data.idea.startsWith(GONGBANG_CANARY_MARKER)&&data.status===undefined&&data.staff_note===undefined&&Number(data.quantity)===1;
+  if(method==='PATCH'){
+    const id=String(u.searchParams.get('id')||'').replace(/^eq\./,'');
+    return u.searchParams.get('status')==='eq.received'&&UUID_RE.test(id)&&JSON.stringify(data)==='{"status":"cancelled"}';
+  }
+  return false;
+}
 function authHandoffHash(){
   const v=String(process.env.EKODI_BROWSER_AUTH_HANDOFF_HASH||'').trim();
   if(!/^[a-f0-9]{20,128}$/i.test(v)) fail('BROWSER_AUTH_HANDOFF_MISSING','Authenticated task requires a one-time handoff from the job environment');
   return v;
 }
-const ACTIONS = new Set(['goto','click','fill','press','waitFor','assertText','assertHidden','assertDisabled','snapshot','screenshot']);
+const ACTIONS = new Set(['goto','click','fill','select','press','waitFor','assertText','assertHidden','assertDisabled','assertTable','snapshot','screenshot','layoutAudit']);
+// SITE-AI-SELF-INSPECTION-001 (2026-12-06): structure-only admin layout audit. Returns marker ids,
+// counts, offsets and short UI control labels; never page text, field values or personal data.
+export const LAYOUT_AUDIT_MARKERS=Object.freeze([
+  ['managed_site_not_found',/managed_site_not_found/],
+  ['frame_blocked',/ERR_BLOCKED_BY_RESPONSE|이\(가\) 차단됨|refused to connect/],
+  ['raw_undefined',/(^|[\s:>])undefined($|[\s<])/],
+  ['raw_object',/\[object Object\]/],
+  ['raw_nan',/(^|\s)NaN(원|$|\s)/],
+  ['load_failed',/데이터를 불러오지 못했습니다|불러오지 못했습니다/],
+  ['schema_missing',/목회 데이터 기반 준비 필요|PGRST20[0-9]|42P01/],
+  ['auth_wall',/ROLE_NOT_ALLOWED|CHURCH_STAFF_REQUIRED|권한이 없습니다|로그인이 필요합니다|교적부 보호/],
+  ['still_loading',/확인하고 있습니다\.?$|불러오는 중입니다\.?$/],
+]);
 const SAFE_KEYS = new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Space']);
 
 const clean=(value,max=300)=>String(value??'').trim().slice(0,max);
@@ -170,7 +265,7 @@ function redactNativeDiagnostic(value) {
 }
 export function sanitizeNativeBrowserFailure(error) {
   const code=/^[A-Z][A-Z0-9_]{2,64}$/.test(String(error?.code||''))?error.code:'BROWSER_WORKER_FAILED';
-  return sanitizeNativeBrowserReceipt({ok:false,code,message:clean(error?.message||'Browser task failed',500),completedAt:now()});
+  return sanitizeNativeBrowserReceipt({ok:false,code,message:clean(error?.message||'Browser task failed',500),completedAt:now(),...(error?.diagnostics&&typeof error.diagnostics==='object'?{diagnostics:error.diagnostics}:{})});
 }
 
 export function sanitizeNativeBrowserReceipt(report) {
@@ -206,6 +301,56 @@ function selector(value){
 }
 function textValue(value,max=1000){ return String(value??'').slice(0,max); }
 
+// assertTable (2026-12-07): checks a member list's shape — row count, sort order, a column's format — INSIDE the
+// page and returns only counts and pass/fail. Cell values (names, phone numbers, amounts) never leave the browser
+// context: not into the worker, the receipt, the log or a failure message. That is what lets the authenticated
+// lane prove member-list behaviour without ever recording personal information.
+const TABLE_PARSERS = new Set(['date','number','text']);
+export function tableAssertion(item={}){
+  const column=Number(item.column);
+  if(!Number.isInteger(column)||column<0||column>30) fail('BROWSER_TABLE_COLUMN_INVALID','assertTable column must be 0..30');
+  const order=item.order==null?'':clean(item.order,8);
+  if(order&&order!=='asc'&&order!=='desc') fail('BROWSER_TABLE_ORDER_INVALID','assertTable order must be asc or desc');
+  const parse=clean(item.parse,10)||'text';
+  if(!TABLE_PARSERS.has(parse)) fail('BROWSER_TABLE_PARSE_INVALID','assertTable parse must be date, number or text');
+  const cellPattern=item.cellPattern==null?'':String(item.cellPattern);
+  if(cellPattern.length>120) fail('BROWSER_TABLE_PATTERN_INVALID','assertTable cellPattern is too long');
+  if(cellPattern){ try{ new RegExp(cellPattern,'u'); }catch{ fail('BROWSER_TABLE_PATTERN_INVALID','assertTable cellPattern is not a valid pattern'); } }
+  const minRows=item.minRows==null?1:Number(item.minRows), maxRows=item.maxRows==null?10000:Number(item.maxRows);
+  if(!Number.isInteger(minRows)||!Number.isInteger(maxRows)||minRows<0||maxRows<minRows||maxRows>10000) fail('BROWSER_TABLE_ROWS_INVALID','assertTable minRows/maxRows invalid');
+  return {type:'assertTable',selector:selector(item.selector),column,order,parse,cellPattern,minRows,maxRows};
+}
+// Runs in the page. Returns numbers only.
+export function tableAssertionInPage(rows,spec){
+  const key=(text)=>{
+    if(spec.parse==='date'){const m=String(text).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return null;const y=Number(m[1].length===2?'20'+m[1]:m[1]);return y*10000+Number(m[2])*100+Number(m[3]);}
+    if(spec.parse==='number'){const d=String(text).replace(/[^\d.-]/g,'');return d===''?null:Number(d);}
+    return String(text).trim();
+  };
+  const cells=rows.map(r=>{const c=(r.cells||r.children||[])[spec.column];return c?String(c.innerText??c.textContent??'').trim():null;});
+  const missingCells=cells.filter(c=>c==null).length;
+  const pattern=spec.cellPattern?new RegExp(spec.cellPattern,'u'):null;
+  const patternMismatches=pattern?cells.filter(c=>c!=null&&!pattern.test(c)).length:0;
+  let orderViolations=0,firstViolationRow=-1,unparsed=0;
+  if(spec.order){
+    const keys=cells.map(c=>c==null?null:key(c));unparsed=keys.filter(k=>k==null).length;
+    const collator=new Intl.Collator('ko-KR',{numeric:true});
+    for(let i=1;i<keys.length;i++){const a=keys[i-1],b=keys[i];if(a==null||b==null)continue;
+      const cmp=typeof a==='number'&&typeof b==='number'?a-b:collator.compare(String(a),String(b));
+      if(spec.order==='desc'?cmp<0:cmp>0){orderViolations++;if(firstViolationRow<0)firstViolationRow=i;}}
+  }
+  return {rows:rows.length,missingCells,patternMismatches,orderViolations,firstViolationRow,unparsed};
+}
+export function tableAssertionVerdict(spec,stats){
+  const problems=[];
+  if(stats.rows<spec.minRows||stats.rows>spec.maxRows) problems.push(`row count ${stats.rows} outside ${spec.minRows}..${spec.maxRows}`);
+  if(stats.missingCells) problems.push(`${stats.missingCells} rows lack column ${spec.column}`);
+  if(stats.patternMismatches) problems.push(`${stats.patternMismatches} cells do not match the expected format`);
+  if(stats.unparsed) problems.push(`${stats.unparsed} cells could not be read as ${spec.parse}`);
+  if(stats.orderViolations) problems.push(`${stats.orderViolations} rows out of ${spec.order} order (first at row ${stats.firstViolationRow})`);
+  return problems;
+}
+
 export function normalizeTask(raw={}){
   const deviceProfile=clean(raw.deviceProfile,40)||'desktop';
   if(!PROFILE[deviceProfile]) fail('BROWSER_DEVICE_PROFILE_INVALID','Unsupported device profile');
@@ -215,8 +360,11 @@ export function normalizeTask(raw={}){
     const type=clean(item?.type,40);
     if(!ACTIONS.has(type)) fail('BROWSER_ACTION_INVALID',`Unsupported browser action at ${index}`);
     if(type==='goto') return {type,path:safePath(item.path||item.url||'/')};
+    if(type==='assertTable') return tableAssertion(item);
     if(type==='click') return {type,selector:selector(item.selector)};
     if(type==='fill') return {type,selector:selector(item.selector),value:textValue(item.value)};
+    // Dropdown choice by option value only (no labels/indices): short safe token.
+    if(type==='select'){ const v=String(item.value??''); if(!/^[a-z0-9_-]{1,40}$/i.test(v)) fail('BROWSER_ACTION_INVALID','select value must be a short option token'); return {type,selector:selector(item.selector),value:v}; }
     if(type==='press'){
       const key=clean(item.key,40);
       if(!SAFE_KEYS.has(key)) fail('BROWSER_KEY_INVALID','Unsupported key');
@@ -230,6 +378,7 @@ export function normalizeTask(raw={}){
       return {type,text:value};
     }
     if(type==='screenshot') return {type,name:clean(item.name,80)||`shot-${index+1}`,fullPage:item.fullPage!==false};
+    if(type==='layoutAudit') return {type,label:clean(item.label,60)||`audit-${index+1}`};
     return {type};
   });
   return {
@@ -238,6 +387,7 @@ export function normalizeTask(raw={}){
     deviceProfile,
     allowMutation:raw.allowMutation===true,
     authenticated:raw.authenticated===true,
+    mutationPolicy:raw.authenticated===true&&MUTATION_POLICIES.has(raw.mutationPolicy)?raw.mutationPolicy:'',
     actions:normalized,
     timeoutMs:Math.min(Math.max(Number(raw.timeoutMs)||60000,5000),120000),
   };
@@ -275,12 +425,14 @@ export async function runTask(rawTask, options={}){
     viewport:{width:device.width,height:device.height},
     isMobile:device.isMobile,
     hasTouch:device.hasTouch,
+    ...(device.userAgent?{userAgent:device.userAgent}:{}),
     acceptDownloads:false,
   });
   const page=await context.newPage();
   // Install prior to each document request: getEntriesByType() cannot retrieve LCP.
   await page.addInitScript(installSyntheticPaintObservers);
   const consoleErrors=[],pageErrors=[],requestFailures=[],httpErrorResponses=[],blockedMutations=[],blockedExternalNavigations=[];
+  const visibleFailures=[];
   const supabaseCalls=[],documentLoads=[];
   let quotaCircuit=null;
   page.on('console',msg=>{ if(msg.type()==='error') consoleErrors.push(clean(msg.text(),500)); });
@@ -328,7 +480,7 @@ export async function runTask(rawTask, options={}){
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
       // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
-      if(!(task.authenticated && method==='POST' && isAllowedAuthenticatedPost(req.url()))){
+      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url(),req.postData()) || (method==='POST' && ((task.authenticated && isAllowedAuthenticatedPost(req.url())) || isAllowedPublicReadPost(req.url()))))){
         blockedMutations.push({method,url:clean(req.url(),500)});
         return route.abort('blockedbyclient');
       }
@@ -462,6 +614,10 @@ export async function runTask(rawTask, options={}){
         if(new URL(page.url()).origin!==ORIGIN) fail('BROWSER_REDIRECT_ORIGIN_FORBIDDEN','Click navigation escaped canonical origin');
         results.push({type:'click',selector:action.selector,url:page.url()}); continue;
       }
+      if(action.type==='select'){
+        await page.locator(action.selector).first().selectOption(action.value,{timeout:Math.min(10000,remaining())});
+        results.push({type:'select',selector:action.selector,value:action.value}); continue;
+      }
       if(action.type==='fill'){
         await page.locator(action.selector).first().fill(action.value,{timeout:Math.min(10000,remaining())});
         results.push({type:'fill',selector:action.selector,valueLength:action.value.length}); continue;
@@ -475,6 +631,14 @@ export async function runTask(rawTask, options={}){
       if(action.type==='waitFor'){
         await page.locator(action.selector).first().waitFor({state:'visible',timeout:Math.min(action.timeoutMs,remaining())});
         results.push({type:'waitFor',selector:action.selector,visible:true}); continue;
+      }
+      if(action.type==='assertTable'){
+        await page.locator(action.selector).first().waitFor({state:'attached',timeout:Math.min(10000,remaining())}).catch(()=>{});
+        const stats=await page.$$eval(action.selector,new Function('rows','spec','return ('+tableAssertionInPage.toString()+')(rows,spec)'),action);
+        const counts={rows:Number(stats.rows)||0,missingCells:Number(stats.missingCells)||0,patternMismatches:Number(stats.patternMismatches)||0,orderViolations:Number(stats.orderViolations)||0,firstViolationRow:Number(stats.firstViolationRow),unparsed:Number(stats.unparsed)||0};
+        const problems=tableAssertionVerdict(action,counts);
+        if(problems.length) fail('BROWSER_ASSERT_TABLE_FAILED',`Table ${action.selector} column ${action.column}: ${problems.join('; ')}`);
+        results.push({type:'assertTable',selector:action.selector,column:action.column,order:action.order||null,parse:action.parse,rows:counts.rows,passed:true});continue;
       }
       if(action.type==='assertHidden'||action.type==='assertDisabled'){
         // No hidden-or-disabled assertion may silently pass for a missing
@@ -514,8 +678,37 @@ export async function runTask(rawTask, options={}){
             await page.waitForTimeout(250);
           }
         }
+        snap.visibleFailureMarkers=visibleFailureMarkers(snap.bodyText);
+        if(snap.visibleFailureMarkers.length) visibleFailures.push({url:snap.url,markers:snap.visibleFailureMarkers});
         if(task.authenticated) snap.bodyText='[authenticated-redacted]';
         results.push({type:'snapshot',...snap,horizontalOverflow:snap.scrollWidth>snap.clientWidth+1}); continue;
+      }
+      if(action.type==='layoutAudit'){
+        await page.waitForTimeout(400);
+        const markerSources=LAYOUT_AUDIT_MARKERS.map(([id,re])=>[id,re.source,re.flags]);
+        const audit=await page.evaluate(markerSources=>{
+          const norm=t=>String(t||'').replace(/\s+/g,' ').trim();
+          const body=(document.body?.innerText||'').slice(0,200000);
+          const markers=markerSources.filter(([,src,flags])=>new RegExp(src,flags).test(body)).map(([id])=>id);
+          const main=document.querySelector('main');const panel=document.getElementById('mainPanel');
+          let offsetLeft=null,offsetRight=null,centered=false;
+          if(main&&panel&&panel.offsetParent!==null){
+            const m=main.getBoundingClientRect(),p=panel.getBoundingClientRect(),cs=getComputedStyle(main);
+            offsetLeft=Math.round(p.left-(m.left+parseFloat(cs.paddingLeft||'0')));
+            offsetRight=Math.round((m.right-parseFloat(cs.paddingRight||'0'))-p.right);
+            centered=offsetLeft>48&&Math.abs(offsetLeft-offsetRight)<=24;
+          }
+          const navEls=[...document.querySelectorAll('[data-ekodi-admin-nav] a,[data-ekodi-admin-nav] span[data-admin-nav-group]')];
+          const navLabels=navEls.map(el=>norm(el.textContent)).filter(Boolean);
+          const navSeen=new Set();const duplicateNavKeys=[];
+          for(const el of navEls){const label=norm(el.textContent);if(!label)continue;const key=(String(el.getAttribute('href')||'').match(/\/admin\/([a-z][a-z0-9-]*)/)||[])[1]||'';if(navSeen.has(label)){if(key)duplicateNavKeys.push(key);}else navSeen.add(label);}
+          const dup=list=>{const c=new Map();for(const x of list)c.set(x,(c.get(x)||0)+1);return [...c].filter(([,n])=>n>1).map(([k])=>k.slice(0,24)).slice(0,10);};
+          const controls=panel?[...panel.querySelectorAll('button,a.button')].filter(el=>!el.closest('table,tr,li,datalist')&&el.offsetParent!==null).map(el=>norm(el.textContent)).filter(t=>t&&t.length<=24):[];
+          const frames=panel?panel.querySelectorAll('iframe').length:0;
+          const panelTextLength=panel?norm(panel.innerText).length:0;
+          return {markers,offsetLeft,offsetRight,centered,duplicateNavLabels:dup(navLabels),duplicateNavKeys:duplicateNavKeys.slice(0,10),duplicateControlLabels:dup(controls),iframes:frames,panelVisible:Boolean(panel&&panel.offsetParent!==null),panelTextLength,horizontalOverflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1,path:location.pathname};
+        },markerSources);
+        results.push({type:'layoutAudit',label:action.label,...audit}); continue;
       }
       if(action.type==='screenshot'){
         if(task.authenticated) fail('BROWSER_AUTH_SCREENSHOT_FORBIDDEN','Authenticated checks never record screenshots');
@@ -542,6 +735,16 @@ export async function runTask(rawTask, options={}){
     }
     const finalUrl=page.url();
     if(new URL(finalUrl).origin!==ORIGIN) fail('BROWSER_FINAL_ORIGIN_FORBIDDEN','Final browser origin is not canonical');
+    // P0-VERIFY-HONESTY-002 (2026-12-08): a page that answered 200 but visibly says its data failed to load
+    // (불러오지 못했습니다·undefined·게이트웨이 평문 …) is not a pass in ANY lane. Decided once here, so every
+    // workflow that runs this worker (deploy lanes, native smokes, logged-in checks) gets the same verdict.
+    // Only marker ids and paths leave the browser — never page text.
+    if(visibleFailures.length){
+      const e=new Error('Page visibly failed: '+visibleFailures.map(v=>{try{return new URL(v.url).pathname+' ['+v.markers.join(',')+']';}catch{return '['+v.markers.join(',')+']';}}).join('; ').slice(0,400));
+      e.code='BROWSER_VISIBLE_FAILURE';
+      e.diagnostics={visibleFailures:visibleFailures.slice(0,10)};
+      throw e;
+    }
     const report={
       ok:true,
       policyId:'EKODI-BROWSER-WORKER-001',
@@ -564,6 +767,7 @@ export async function runTask(rawTask, options={}){
       allowMutation:task.allowMutation,
       authenticated:task.authenticated,
       blockedMutations,
+      visibleFailures,
       blockedExternalNavigationCount:blockedExternalNavigations.length,
       recoveredNavigations,
       performance:summarizeNativeNavigationPerformance(navigationTimings),
@@ -580,6 +784,12 @@ export async function runTask(rawTask, options={}){
     const safeReport=sanitizeNativeBrowserReceipt(report);
     await fs.writeFile(path.join(taskDir,'result.json'),JSON.stringify(safeReport,null,2));
     return safeReport;
+  } catch(error) {
+    // Failure diagnostics without page text: where the browser ended, after which step, and which requests failed.
+    try{ error.diagnostics={...(error.diagnostics&&typeof error.diagnostics==='object'?error.diagnostics:{}),finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length,requestFailures:requestFailures.slice(0,10),supabaseCalls:supabaseCalls.slice(0,20),
+      // #pageState is the admin shell's own one-line status (code-generated, not member data) — tells "권한 없음" from "불러오는 중".
+      pageState:clean(await page.locator('#pageState').first().textContent({timeout:1000}).catch(()=>''),160)}; }catch{}
+    throw error;
   } finally {
     await context.close().catch(()=>{});
     await browser.close().catch(()=>{});

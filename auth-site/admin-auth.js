@@ -128,7 +128,14 @@ function showNavigationFallback(targetHref){
   const host=$('googleButtonHost');host.replaceChildren();const link=document.createElement('a');link.className='google-btn';link.href=targetHref;link.textContent='인증 완료 · 관리자 화면 열기';link.rel='noreferrer';host.append(link);
   notice('Google 인증은 완료됐지만 자동 화면 이동이 지연되고 있습니다. 아래 버튼을 한 번 누르면 관리자 화면으로 이어집니다.','error');
 }
+// Owner report 2026-12-07: when the admin session is completed without the
+// pre-opened Google bridge (existing session), tell that popup to close itself.
+function dismissPreopenedBridge(){
+  const popup=preopenedBridgeWindow;if(!popup)return;
+  try{if(!popup.closed)popup.postMessage({type:'ekodi-google-origin-bridge-dismiss'},GOOGLE_BRIDGE_ORIGIN)}catch{}
+}
 function navigateToAdmin(result){
+  dismissPreopenedBridge();
   const target=new URL(safeReturn);target.hash=new URLSearchParams({ekodi_admin_token:result.token}).toString();const targetHref=target.href;
   notice('관리자 인증이 완료되었습니다. 관리자 화면으로 이동합니다.');
   const authHref=location.href;window.setTimeout(()=>{if(location.href===authHref)showNavigationFallback(targetHref)},1200);
@@ -189,7 +196,7 @@ function alternativeLoginUrl(){
   return login.href;
 }
 async function completeEkodiAdminLogin(){
-  const sdk=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  const sdk=await import('./auth-supabase.js?v=2.120.0');
   const client=sdk.createClient(EKODI_SUPABASE_URL,EKODI_SUPABASE_PUBLISHABLE_KEY,{
     auth:{persistSession:true,detectSessionInUrl:false}
   });
@@ -209,6 +216,40 @@ async function completeEkodiAdminLogin(){
   if(verified.authenticated!==true)throw new Error('ekodi_admin_session_not_ready');
   try{sessionStorage.setItem('ekodi-auth-token',result.token)}catch{}
   navigateToAdmin(result);
+}
+// No duplicate login (owner decision 2026-12-04): when this browser already holds a
+// central EKODI session, the admin console continues with it directly (no new Google
+// prompt); ?switch=1 still offers 「다른 계정으로 로그인」. The server
+// accepts it only when EKODI's registry shows the current session was made by the
+// registered Google account, and re-checks super-admin platform authority; sensitive
+// actions keep the fresh Google step-up.
+const ADMIN_CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token';
+// The browser cannot tell which login path made the central session (EKODI's Google
+// login issues an email session); the server checks EKODI's login_identities registry
+// and refuses anything that is not the registered Google account.
+function centralGoogleAccount(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(ADMIN_CENTRAL_SESSION_KEY)||'null');const d=raw?.currentSession||raw;
+    if(!d?.access_token&&!d?.refresh_token)return null;
+    const email=String(d.user?.email||'').trim().toLowerCase();
+    return email?{email}:null;
+  }catch{return null}
+}
+async function continueWithCentralGoogle(){
+  try{await completeEkodiAdminLogin();return true}catch(error){
+    notice(error?.data?.error||'중앙 로그인 계정으로 관리자 확인을 하지 못했습니다. 아래 Google 로그인으로 진행해 주세요.','error');
+    return false;
+  }
+}
+async function offerCentralGoogleContinue(){
+  // Owner decision 2026-12-04: already logged in → go straight to the admin console.
+  // ?switch=1 keeps the "다른 계정으로 로그인" path (the Google button below).
+  if(!centralAdminConsoleTarget(safeReturn)||params.get('switch')==='1'||params.get('via')==='ekodi')return false;
+  const central=centralGoogleAccount();if(!central)return false;
+  let config=null;try{config=await request('/api/ekodi/admin/config')}catch{}
+  if(!config?.enabled||config.identityOrigin!==CANONICAL_AUTH_ORIGIN)return false;
+  notice(`${central.email} 계정으로 이미 로그인되어 있어 관리자 화면으로 바로 이동합니다.`);
+  return continueWithCentralGoogle();
 }
 // The central EKODI admin console stays Google-only; operator screens that borrow the
 // admin realm (education instructor, cooperative, tax, live …) also accept every login
@@ -251,5 +292,5 @@ async function showEkodiAlternative(){
     if(pending)button.click();
   }
 }
-show('signedOut',true);show('signedIn',false);await prepare();
-await showEkodiAlternative();
+show('signedOut',true);show('signedIn',false);
+if(!await offerCentralGoogleContinue()){await prepare();await showEkodiAlternative();}

@@ -14,7 +14,9 @@ import { PERSONAL_AI_PROVIDER_REGISTRY } from './personal-ai-provider-registry.j
 import { handleMessengerOperatorControl } from './messenger-operator-control.js';
 import { handleMessengerOperatorPage } from './messenger-operator-page.js';
 import { drainMessengerOutbox } from './messenger-outbox.js';
-import { runInvestAutopilotSchedule } from './invest-autopilot-runtime.js';
+import { runInvestAutopilotSchedule, handleOfficialDataHealth } from './invest-autopilot-runtime.js';
+import { handleTossRelayHealth } from './invest-toss-readonly-client.js';
+import { handleTossSnapshotPush, handleTossLease } from './invest-toss-snapshot.js';
 import { handleDeviceControl } from './device-control.js';
 import { handleDeviceWakeControl, runWakeOrchestration } from './device-wake-control.js';
 import { disableIneligibleWakeProfiles, enforceDesktopWakeRequest } from './device-wake-policy.js';
@@ -26,6 +28,7 @@ import { runScheduledIndexNow } from './marketing-indexnow-scheduler.js';
 import { handleMarketingLedgerControl } from './marketing-ledger-control.js';
 import { handleMarketingOrderConnectors } from './marketing-order-connectors.js';
 import { handleAuthorBillingControl, runAuthorBillingSchedule } from './author-billing-control.js';
+import { handleGovernancePolicy } from './governance-policy-control.js';
 import { handleSystemHealthControl } from './system-health-control.js';
 import { handleSearchVisibilityControl } from './search-visibility-control.js';
 import { handleJournalInboxControl, JOURNAL_INBOX_PATH } from './journal-editor-inbox-control.js';
@@ -350,11 +353,31 @@ export default {
       try { const response = await handleJournalInboxControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Journal inbox control error', error); return errorResponse('저널 새 소식 처리 중 오류가 발생했습니다.', 'JOURNAL_INBOX_CONTROL_ERROR'); }
     }
+    if (path === '/api/control/invest/toss-lease') {
+      try { const response = await handleTossLease(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest toss lease error', error); return errorResponse('토스 중계 당번을 확인할 수 없습니다.', 'INVEST_TOSS_LEASE_ERROR'); }
+    }
+    if (path === '/api/control/invest/toss-snapshot') {
+      try { const response = await handleTossSnapshotPush(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest toss snapshot push error', error); return errorResponse('토스 조회 스냅샷을 저장할 수 없습니다.', 'INVEST_TOSS_SNAPSHOT_ERROR'); }
+    }
+    if (path === '/api/control/invest/toss-relay/health') {
+      try { const response = await handleTossRelayHealth(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest toss relay health error', error); return errorResponse('토스 조회 중계 상태를 확인할 수 없습니다.', 'INVEST_TOSS_RELAY_HEALTH_ERROR'); }
+    }
+    if (path === '/api/control/invest/official-data/health') {
+      try { const response = await handleOfficialDataHealth(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest official data health error', error); return errorResponse('공식 시세 상태를 확인할 수 없습니다.', 'INVEST_OFFICIAL_DATA_HEALTH_ERROR'); }
+    }
     if (path === '/api/control/search-visibility') {
       try { const response = await handleSearchVisibilityControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Search Visibility control error', error); return errorResponse('검색노출 통합관리 처리 중 오류가 발생했습니다.', 'SEARCH_VISIBILITY_CONTROL_ERROR'); }
     }
 
+    if (path === '/api/control/governance-policy') {
+      try { const response = await handleGovernancePolicy(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Governance policy control error', error); return errorResponse('운영정책 조회 오류', 'GOVERNANCE_POLICY_UNAVAILABLE'); }
+    }
     if (path.startsWith('/api/control/system-health')) {
       try { const response = await handleSystemHealthControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('System Health control error', error); return errorResponse('System Health 처리 중 오류가 발생했습니다.', 'SYSTEM_HEALTH_CONTROL_ERROR'); }

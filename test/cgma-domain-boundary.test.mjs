@@ -38,7 +38,7 @@ test('Shared Site candidate smoke excludes the independently routed CGMA public 
 test('CGMA edge workflow pins board delegation source and verifies independent board', async () => {
   const cgmaWorkflow=await readFile(new URL('../.github/workflows/deploy-cgma-apex-edge.yml',import.meta.url),'utf8');
   // Pin bumped 2026-10-20: motor festival delegation (cheonggye-market #181), on top of cgma.or.kr (#180).
-  assert.match(cgmaWorkflow, /CGMA_SOURCE_REF: '88ecfcaf2f5d5e74d83b53d0210461977c1482aa'/);
+  assert.match(cgmaWorkflow, /CGMA_SOURCE_REF: '1b88f3f9c19417cc5fc0b3cc96da383df850a258'/);
   assert.match(cgmaWorkflow, /grep -Fq 'isMotorFestivalPath' cgma-root-gateway\.js/);
   assert.match(cgmaWorkflow, /grep -Fq 'delegatedMotorFestivalResponse' cgma-root-gateway\.js/);
   assert.match(cgmaWorkflow, /check_cgma '\/cgma\/motor-festival-2026\/' 'id="apply"' 'cgma-motor-festival-2026'/);
@@ -109,4 +109,11 @@ test('CGMA board gate waits for Shared Site readiness before blocking production
   assert.match(cgmaWorkflow,/sleep 5/);
   assert.match(cgmaWorkflow,/bounded Shared Site wait/);
   assert.doesNotMatch(cgmaWorkflow,/name: Dispatch current EKODI Shared Site guarded release/);
+});
+
+test('edge release proves the admin home is the EKODI site admin and the old console stays at /operations-admin (2026-12-09)', async () => {
+  const wf = await readFile(new URL('../.github/workflows/deploy-cgma-apex-edge.yml', import.meta.url), 'utf8');
+  assert.match(wf, /check_cgma '\/cgma\/admin' 'data-ekodi-workspace-admin-runtime' 'workspace-admin'/);
+  assert.match(wf, /check_cgma '\/cgma\/operations-admin\/' 'id="adminApp"' 'cgma-root-gateway'/);
+  assert.doesNotMatch(wf, /check_cgma '\/cgma\/admin' 'id="adminApp"'/);
 });

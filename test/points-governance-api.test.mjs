@@ -121,3 +121,16 @@ test('Workers-compatible redirect handling: never redirect:error, refuse 3xx',as
   const r2=await handlePointsControl(new Request('https://ekodi-admin-staging.ekodi-development.workers.dev/api/control/points/governance'),dev,admin,new Headers(),redirecting);
   assert.equal((await r2.json()).detail,'points_rpc_redirect_refused');
 });
+
+test('production Control API targets the production points project with an owner-provisioned key',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const toml=readFileSync(new URL('../wrangler.api.toml',import.meta.url),'utf8');
+  const wf=readFileSync(new URL('../.github/workflows/deploy-control-api.yml',import.meta.url),'utf8');
+  assert.match(toml,/POINTS_SOURCE_ENV = "production"/);
+  assert.match(toml,/POINTS_SUPABASE_URL = "https:\/\/renzehysxirjilvdxacv\.supabase\.co\/"/);
+  assert.doesNotMatch(toml,/lxcxwbdwwojjkgybbqii|POINTS_SERVICE_ROLE_KEY *=/);
+  assert.match(wf,/POINTS_PRODUCTION_SERVICE_KEY: \$\{\{ secrets\.POINTS_PRODUCTION_SERVICE_KEY \}\}/);
+  assert.match(wf,/sb_secret_\*\) ;; \*\) echo '::error::POINTS_PRODUCTION_SERVICE_KEY_NOT_SB_SECRET'/);
+  // Gradual Worker versions: a plain secret put is refused when the latest version is not deployed.
+  assert.match(wf,/versions secret put POINTS_SERVICE_ROLE_KEY --config wrangler\.api\.toml/);
+});

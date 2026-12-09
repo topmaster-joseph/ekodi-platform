@@ -52,6 +52,8 @@ on:
       - 'test/motor-festival-registration.test.mjs'
       - 'cgma-edoc-api.js'
       - 'test/cgma-edoc-api.test.mjs'
+      - 'workspace-edoc-profiles.js'
+      - 'test/workspace-edoc-api.test.mjs'
       - 'regional-access-control.js'
       - 'local-region-operations-control.js'
       - 'test/local-region-operations.test.mjs'
@@ -188,6 +190,16 @@ on:
       - 'ai-agent-control.js'
       - 'admin-assist-retention.js'
       - 'ai-command-control.js'
+      - 'site-ai-desk.js'
+      - 'governance-policy-control.js'
+      - 'governance/constitution/**'
+      - 'governance/registry/**'
+      - 'site-ai-change-governance.js'
+      - 'ekodi-site-ai-fleet-readonly.js'
+      - 'site-chrome-runtime.js'
+      - 'site-ai-desk-ui.js'
+      - 'ekodi-site-ai-authority.js'
+      - 'ekodi-covenant-objectives.js'
       - 'ekodi-command-ledger.js'
       - 'ekodi-pulse-runtime.js'
       - 'ekodi-command-plane.js'
@@ -307,6 +319,8 @@ on:
       - 'test/motor-festival-registration.test.mjs'
       - 'cgma-edoc-api.js'
       - 'test/cgma-edoc-api.test.mjs'
+      - 'workspace-edoc-profiles.js'
+      - 'test/workspace-edoc-api.test.mjs'
       - 'regional-access-control.js'
       - 'local-region-operations-control.js'
       - 'test/local-region-operations.test.mjs'
@@ -441,6 +455,16 @@ on:
       - 'ai-agent-control.js'
       - 'admin-assist-retention.js'
       - 'ai-command-control.js'
+      - 'site-ai-desk.js'
+      - 'governance-policy-control.js'
+      - 'governance/constitution/**'
+      - 'governance/registry/**'
+      - 'site-ai-change-governance.js'
+      - 'ekodi-site-ai-fleet-readonly.js'
+      - 'site-chrome-runtime.js'
+      - 'site-ai-desk-ui.js'
+      - 'ekodi-site-ai-authority.js'
+      - 'ekodi-covenant-objectives.js'
       - 'ekodi-command-ledger.js'
       - 'ekodi-pulse-runtime.js'
       - 'ekodi-command-plane.js'
@@ -591,6 +615,7 @@ jobs:
           node --check homepage-followup-alert.js
           node --test test/operator-notify-entrypoint.test.mjs test/operator-push.test.mjs
           node --test test/cooperative-admin-grants.test.mjs
+          node --test test/site-ai-desk.test.mjs test/site-ai-change-governance.test.mjs test/ekodi-site-ai-authority.test.mjs test/ekodi-site-ai-fleet-readonly.test.mjs test/ekodi-site-ai-fleet-verification.test.mjs test/ekodi-site-ai-fleet-wiring.test.mjs
           bash -n scripts/apply-d1-migrations-with-retry.sh
           grep -Fq 'main = "mission-control-entry-worker.js"' wrangler.api.toml
           grep -Fq 'binding = "LIVE_RECORDINGS_BUCKET"' wrangler.api.toml
@@ -856,6 +881,9 @@ jobs:
       MAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.MAIL_GOOGLE_CLIENT_SECRET }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       SEONAMMEDI_DISPATCH_TOKEN: ${{ secrets.SEONAMMEDI_DISPATCH_TOKEN }}
+      POINTS_PRODUCTION_SERVICE_KEY: ${{ secrets.POINTS_PRODUCTION_SERVICE_KEY }}
+      VWORLD_API_KEY: ${{ secrets.VWORLD_API_KEY }}
+      INSURANCE_PROD_INTERNAL_TOKEN: ${{ secrets.INSURANCE_PROD_INTERNAL_TOKEN }}
       EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
       EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
     steps:
@@ -881,6 +909,28 @@ jobs:
             echo 'Mail Google OAuth client secret provisioned without printing its value.' >> "$GITHUB_STEP_SUMMARY"
           else
             echo 'Mail Google OAuth client secret is not present; Gmail accounts will remain pending_oauth.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # 청계 국민의숲 (#11367): owner-provisioned VWorld key (domain-bound browser key) for operator-only cadastre lookups.
+          if [ -n "${VWORLD_API_KEY:-}" ]; then
+            printf '%s' "$VWORLD_API_KEY" | npx --yes wrangler@${WRANGLER_VERSION} secret put VWORLD_API_KEY --config wrangler.api.toml >/dev/null
+            echo 'VWorld API key provisioned without printing its value.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::notice::VWORLD_API_KEY not provisioned; forest cadastre sync stays disabled'
+          fi
+          # EKODI Insurance cutover: the admin proxy authenticates to the Green insurance API (service binding
+          # INSURANCE_API) with the same internal token the Green API was provisioned with.
+          if [ -n "${INSURANCE_PROD_INTERNAL_TOKEN:-}" ]; then
+            printf '%s' "$INSURANCE_PROD_INTERNAL_TOKEN" | npx --yes wrangler@${WRANGLER_VERSION} secret put INSURANCE_INTERNAL_TOKEN --config wrangler.api.toml >/dev/null
+            echo 'Insurance internal token provisioned without printing its value.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::notice::INSURANCE_PROD_INTERNAL_TOKEN not provisioned; insurance admin proxy stays 503'
+          fi
+          # Points governance (#6739): sync the owner-provisioned production key (sb_secret_*).
+          if [ -n "${POINTS_PRODUCTION_SERVICE_KEY:-}" ]; then
+            case "$POINTS_PRODUCTION_SERVICE_KEY" in sb_secret_*) ;; *) echo '::error::POINTS_PRODUCTION_SERVICE_KEY_NOT_SB_SECRET'; exit 1;; esac
+            printf '%s' "$POINTS_PRODUCTION_SERVICE_KEY" | npx --yes wrangler@${WRANGLER_VERSION} versions secret put POINTS_SERVICE_ROLE_KEY --config wrangler.api.toml >/dev/null
+          else
+            echo '::notice::POINTS_PRODUCTION_SERVICE_KEY not provisioned; points governance stays 503'
           fi
           names=$(npx --yes wrangler@${WRANGLER_VERSION} secret list --config wrangler.api.toml 2>/dev/null || true)
           if ! printf '%s' "$names" | grep -Fq 'MAIL_CREDENTIAL_KEY'; then
@@ -1130,6 +1180,20 @@ jobs:
           test "$cross" = '403'
           grep -Fq '"code":"ORIGIN_FORBIDDEN"' /tmp/edoc-cross.json
           echo 'CGMA e-documents API: anonymous admin 401, unknown signing link 401, cross-origin write 403 (no records written).' >> "$GITHUB_STEP_SUMMARY"
+          # Every other site uses the same engine at /api/workspace-edocs/{site}; prove each boundary read-only.
+          ws='https://ekodi.kr/api/workspace-edocs'
+          for site in ekodichurch ekodimission ekodibiz; do
+            code=$(curl -sS "${curl_retry[@]}" -o /tmp/wedoc-anon.json -w '%{http_code}' "$ws/$site")
+            test "$code" = '401' || { echo "workspace e-documents $site anonymous answered $code"; cat /tmp/wedoc-anon.json; exit 1; }
+            grep -Fq '"code":"ADMIN_LOGIN_REQUIRED"' /tmp/wedoc-anon.json
+          done
+          wsign=$(curl -sS "${curl_retry[@]}" -o /tmp/wedoc-sign.json -w '%{http_code}' -H 'x-ekodi-sign-token: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' "$ws/sign")
+          test "$wsign" = '401'
+          grep -Fq '"code":"SIGN_LINK_INVALID"' /tmp/wedoc-sign.json
+          wcross=$(curl -sS "${curl_retry[@]}" -o /tmp/wedoc-cross.json -w '%{http_code}' -X POST -H 'origin: https://evil.example' -H 'content-type: application/json' --data-binary '{}' "$ws/ekodichurch")
+          test "$wcross" = '403'
+          grep -Fq '"code":"ORIGIN_FORBIDDEN"' /tmp/wedoc-cross.json
+          echo 'Workspace e-documents API (교회·선교회·비즈): anonymous admin 401, unknown signing link 401, cross-origin write 403 (no records written).' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify CGMA motor festival API boundary without writing applicant data
         shell: bash
         run: |

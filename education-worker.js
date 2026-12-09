@@ -4,6 +4,7 @@ import { instructorGate, isGatedPath, adminUnlock, sessionStatus } from './educa
 import { instructorDocs } from './education-instructor-docs.js';
 import {educationScreenApi} from './education-screen-share-api.js';
 import {educationFeedback} from './education-feedback.js';
+import {educationProRequests} from './education-pro-requests.js';
 import {courseHubRouter} from './education/course-hub/router.js';
 export {EducationScreenRoom} from './education-screen-room.js';
 
@@ -32,6 +33,9 @@ export default{
     // Lecture feedback survey (anonymous QR answers; instructor-only summary).
     const feedback=await educationFeedback(request,env,{url});
     if(feedback)return feedback;
+    // 전문교육 교육·출강 요청 (consented public intake; instructor-only management).
+    const proRequests=await educationProRequests(request,env,{url});
+    if(proRequests)return proRequests;
     // EKODI super admin → instructor session (central admin token verified server-side, super_admin only).
     const admin=await adminUnlock(request,env,{url});
     if(admin)return admin;

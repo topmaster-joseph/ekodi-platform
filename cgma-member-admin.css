@@ -1,5 +1,71 @@
-.cgma-member-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}.cgma-member-head h2{margin:0 0 6px}.cgma-member-head p{margin:0;max-width:820px;color:#6b7280;font-size:12px;line-height:1.6}.cgma-member-message{min-height:20px;margin:8px 0 12px;font-size:12px;color:#287347}.cgma-member-message[data-error="true"]{color:#b42318}.cgma-member-form{display:grid;grid-template-columns:repeat(5,minmax(110px,1fr));gap:8px;align-items:end;padding:12px;border:1px solid #e6eaf1;border-radius:10px;background:#fafbfc}.cgma-member-form label,.cgma-member-toolbar label{display:grid;gap:5px;font-size:11px;color:#667085}.cgma-member-form input,.cgma-member-toolbar input{min-height:38px;border:1px solid #dce3ee;border-radius:8px;padding:8px 9px;background:#fff;font:inherit}.cgma-member-form .actions{grid-column:1/-1;margin-top:2px}.cgma-member-toolbar{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:14px 0 9px}.cgma-member-toolbar label{min-width:280px}.cgma-member-toolbar span{font-size:11px;color:#7d8796}.cgma-member-table button{border:0;background:transparent;color:#315d8a;font:inherit;cursor:pointer;padding:2px}.cgma-member-table tbody button{border:1px solid #dce3ee;border-radius:7px;background:#fff;padding:5px 7px;color:#334155}.cgma-member-table td:nth-child(4),.cgma-member-table td:nth-child(5){font-weight:650}@media(max-width:900px){.cgma-member-form{grid-template-columns:repeat(2,minmax(0,1fr))}.cgma-member-toolbar{align-items:stretch;flex-direction:column}.cgma-member-toolbar label{min-width:0}}@media(max-width:560px){.cgma-member-head{flex-direction:column}.cgma-member-form{grid-template-columns:1fr}}/* 정회원: 목록 우선, 등록 양식은 접이식, 원본 보기 링크 */
-.cgma-member-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.cgma-member-head h2 small{font-size:14px;font-weight:600;color:#6b7280;margin-left:6px}
-.cgma-member-new{border:1px solid #e6eaf1;border-radius:10px;padding:8px 12px;margin:8px 0;background:#fff}
-.cgma-member-new>summary{cursor:pointer;font-weight:700;padding:4px 0}
+/* 정회원 · 신청 승인: 승인 대기 위, 명단 아래, 줄간격을 줄인 촘촘한 표 */
+.cgma-member{--m-line:#e3e8ef;--m-teal:#174837;--m-muted:#667085;font-size:13px}
+.cgma-member-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.cgma-member-head h2{margin:0;font-size:18px}
+.cgma-member-head h2 small{font-size:13px;font-weight:600;color:var(--m-muted);margin-left:6px}
+.cgma-member-head .actions{display:flex;gap:6px}
+.cgma-member-message{margin:4px 0 8px;padding:6px 10px;border-radius:8px;background:#eef7f2;color:#287347;font-size:12px}
+.cgma-member-message[data-error="true"]{background:#fef3f2;color:#b42318}
+.cgma-member-message[hidden]{display:none}
+.cgma-member-pending-wrap{border:1px solid #f1d58a;background:#fffbeb;border-radius:10px;padding:6px 10px;margin:6px 0 10px}
+.cgma-member-pending-wrap h3{margin:0 0 4px;font-size:13px}
+.cgma-member-pending-wrap h3 b{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#b54708;color:#fff;font-size:11px;text-align:center}
+.cgma-member-pending{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.cgma-member-pending li{display:flex;align-items:center;gap:8px;min-height:32px;padding:2px 0;border-top:1px dashed #f1d58a}
+.cgma-member-pending li:first-child{border-top:0}
+.cgma-member-pending li.empty{color:var(--m-muted);font-size:12px}
+.cgma-member-pending .badge{flex:0 0 auto;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#dcfae6;color:#067647}
+.cgma-member-pending .badge.claim{background:#e0eaff;color:#3538cd}
+.cgma-member-pending strong{flex:0 0 auto;white-space:nowrap}
+.cgma-member-pending .who,.cgma-member-pending .meta{color:var(--m-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cgma-member-pending .meta{flex:1}
+.cgma-member-pending .memo{flex:0 1 160px;min-height:28px;padding:3px 8px;border:1px solid var(--m-line);border-radius:6px;font:inherit;font-size:12px}
+.cgma-member-pending button{flex:0 0 auto;min-height:28px;padding:2px 10px;border-radius:6px;border:1px solid var(--m-line);background:#fff;font:inherit;font-size:12px;cursor:pointer}
+.cgma-member-pending button.ok{background:var(--m-teal);border-color:var(--m-teal);color:#fff;font-weight:700}
+.cgma-member-pending button.no{color:#b42318}
+.cgma-member-toolbar{margin:4px 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cgma-member-toolbar select{min-height:32px;border:1px solid var(--m-line);border-radius:8px;padding:4px 10px;font:inherit;background:#fff}
+.cgma-member-toolbar input{flex:1 1 220px}
+.cgma-member-toolbar input{width:min(360px,100%);min-height:32px;border:1px solid var(--m-line);border-radius:8px;padding:4px 10px;font:inherit}
+.cgma-member .table-wrap{position:relative;overflow-x:auto}
+.cgma-member-table{width:100%;border-collapse:collapse}
+.cgma-member-table th,.cgma-member-table td{padding:3px 8px;border-bottom:1px solid var(--m-line);line-height:1.35;text-align:left;white-space:nowrap}
+.cgma-member-table thead tr:first-child th{background:#f4f7f5;font-size:11px;color:var(--m-muted)}
+.cgma-member-table thead button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:0}
+.cgma-member-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.cgma-member-table td.strong{font-weight:650}
+.cgma-member-table td.note{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.cgma-member-table td.manage{display:flex;gap:4px}
+.cgma-member-table td.manage button,.cgma-member-add button{min-height:26px;padding:1px 8px;border:1px solid var(--m-line);border-radius:6px;background:#fff;font:inherit;font-size:12px;cursor:pointer;color:#334155}
+.cgma-member-table td.manage button.danger{color:#b42318}
+.cgma-member-add td{background:#fffdf3;padding:4px 4px}
+.cgma-member-add td.tag{font-size:11px;font-weight:700;color:var(--m-teal);text-align:center}
+.cgma-member-add input{width:100%;min-width:60px;min-height:28px;padding:2px 6px;border:1px solid var(--m-line);border-radius:6px;font:inherit;font-size:12px;background:#fff}
+.cgma-member-add button.primary{background:var(--m-teal);border-color:var(--m-teal);color:#fff;font-weight:700}
+.cgma-member-table tr.is-editing td{background:#eef7f2}
+.cgma-member-table td.empty{text-align:center;color:var(--m-muted);padding:12px}
+.cgma-member-hint{margin:6px 0 0;font-size:11px;color:var(--m-muted)}
+.cgma-member-loading{position:absolute;inset:0;z-index:2;display:flex;justify-content:center;align-items:flex-start;gap:8px;padding-top:40px;background:rgba(255,255,255,.8);font-weight:700;color:var(--m-teal)}
+.cgma-member-loading[hidden]{display:none}
+.cgma-member-loading .spinner{width:18px;height:18px;border:3px solid #cfe5dd;border-top-color:var(--m-teal);border-radius:50%;animation:cgma-m-spin .8s linear infinite}
+@keyframes cgma-m-spin{to{transform:rotate(360deg)}}
+@media(max-width:720px){.cgma-member-pending li{flex-wrap:wrap}.cgma-member-pending .meta{flex:1 1 100%}}
+
+/* 2026-12-07: 줄을 누르면 바로 수정, 가입연도 열 */
+.cgma-member-table tbody tr[data-row]{cursor:pointer}
+.cgma-member-table tbody tr[data-row]:hover td{background:#f3f8f5}
+.cgma-member-table td.year{white-space:nowrap;color:#174837;font-weight:700}
+
+/* 지난 연도(원본 시트의 'NN년' 탭) — 보기 전용 */
+.cgma-member-table tr.is-archive{cursor:default;background:#fafaf7}
+.cgma-member-table tr.is-archive:hover{background:#fafaf7}
+.cgma-member-table tr.is-archive .readonly{font-size:12px;color:#6b6b6b;white-space:nowrap}
+
+/* 2026-12-08 회장 요청: 정회원 명단 줄간격 최소화 — 다른 관리자 규칙이 덮지 못하게 명단 표에만 고정 */
+.cgma-member-table tbody td{padding:1px 6px!important;line-height:1.2!important;height:auto!important;vertical-align:middle}
+.cgma-member-table tbody tr{height:auto!important}
+.cgma-member-table thead th{padding:4px 6px!important;line-height:1.2!important}
+.cgma-member-table td.manage{padding-top:0!important;padding-bottom:0!important}
+.cgma-member-table td.manage button{min-height:20px!important;height:20px;padding:0 6px!important;line-height:18px!important}
+.cgma-member-add td{padding:2px 3px!important}
+.cgma-member-add td.year input{width:64px;min-width:56px;text-align:center}.cgma-member-table td.year sup{color:#b42318;font-weight:800}

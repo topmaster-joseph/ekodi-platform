@@ -183,7 +183,7 @@
           "20261114-unified-content-width-v1",
           "미션·레벨",
           "회원 초대",
-          "20261112-csv-owner-binding-v2"
+          "20261204-presence-v1"
         ],
         "rollbackExpect": [
           "내 활동포인트",
@@ -233,7 +233,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "\"pointsEnabled\":false",
+          "\"pointsEnabled\":true",
           "\"dataMode\":\"production\""
         ],
         "rollbackExpect": [
@@ -254,7 +254,7 @@
           "20261114-unified-content-width-v1",
           "미션·레벨",
           "회원 초대",
-          "20261112-csv-owner-binding-v2"
+          "20261204-presence-v1"
         ],
         "rollbackExpect": [
           "내 활동포인트",
@@ -310,7 +310,7 @@
         "candidateVerify": false,
         "candidateVerifyReason": "Canonical /my runtime config is checked after guarded promotion; internal /config.js is checked in the candidate.",
         "expect": [
-          "\"pointsEnabled\":false",
+          "\"pointsEnabled\":true",
           "\"dataMode\":\"production\""
         ],
         "rollbackExpect": [

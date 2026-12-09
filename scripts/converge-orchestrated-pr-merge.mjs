@@ -1,9 +1,16 @@
-import { CONVERGE_MAX_RUNS_PER_HEAD, CONVERGE_RUN_BUDGET_MS, mayHandOff, requiredChecksToHeal, workflowsToRedispatch } from './lib/converge-stuck-check.mjs';
+import { CONVERGE_MAX_RUNS_PER_HEAD, CONVERGE_RUN_BUDGET_MS, mayHandOff, pendingPollDelayMs, requiredChecksToHeal, workflowsToRedispatch } from './lib/converge-stuck-check.mjs';
+import { isGetRequest, mintReadToken } from './lib/github-app-token.mjs';
+import { TURN_MAX_HOLDER_CHECKS, TURN_WAKE_COUNT, holdsTurn, olderThan, orchestratorQueue, requiredState } from './lib/converge-merge-turn.mjs';
 import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
 import { fileURLToPath } from 'node:url';
+import { readFileSync as readConstitutionFile } from 'node:fs';
+import { protectedConstitutionFiles, CONSTITUTION_APPROVAL_LABEL } from './lib/constitution-release-gate.mjs';
 import { safeGitHubHttpDiagnostic } from './github-http-diagnostic.mjs';
+// CONVERGE-RATE-DEFER-001 (2026-12-06): a quota refusal is not a PR defect.
+import { inspectGitHubBudget } from './github-api-budget-guard.mjs';
+import { decidePreflight, decideRateLimitAction, deferralNotice, RATE_ACTIONS } from './lib/converge-rate-limit.mjs';
 const repo=String(process.env.GITHUB_REPOSITORY||'').trim();
 const token=String(process.env.GH_TOKEN||'').trim();
 // EKODI-RELEASE-WORKFLOWS-TOKEN-002 (owner approval 2026-11-22): GITHUB_TOKEN can never merge a
@@ -11,6 +18,9 @@ const token=String(process.env.GH_TOKEN||'').trim();
 // exact-SHA merge retried once with the owner-issued, repo-scoped workflows token. Every other
 // call — and every ordinary merge — keeps using GITHUB_TOKEN.
 const workflowsToken=String(process.env.GH_WORKFLOWS_TOKEN||'').trim();
+// EKODI-AUTOMATION-APP-001: polling reads use the read-only EKODI app budget when configured.
+let readToken=await mintReadToken({appId:process.env.EKODI_AUTOMATION_APP_ID,privateKey:process.env.EKODI_AUTOMATION_APP_PRIVATE_KEY,repo:String(process.env.GITHUB_REPOSITORY||'')});
+console.log(JSON.stringify({ok:true,action:'read-budget',source:readToken?'ekodi-automation-app':'github-token'}));
 function integrationScopeRefusal(response,data){return response?.status===403&&/Resource not accessible by integration/i.test(String(data?.message||''));}
 // Post-merge reconcile (RECOVERY-POST-MERGE-LANES-001): dispatched on main by the release
 // provenance recovery after an immediate merge, naming the merged orchestrator branch.
@@ -25,6 +35,36 @@ const required=['test','EKODI AI Orchestration Gate'];
 // User-authored reconciliation touch: retrigger protected PR checks after GitHub update-branch.
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function fail(m){throw new Error('[EKODI][ORCH-AUTO-MERGE] '+m)}
+// CONVERGE-RATE-DEFER-001: quota refusals get their own exit, separate from a PR defect.
+class ConvergeRateDeferred extends Error{
+  constructor(reason,resetAt){super('[EKODI][ORCH-AUTO-MERGE] rate deferred: '+reason);this.reason=reason;this.resetAt=resetAt??null}
+}
+let rateWaitSpent=false;
+// GET /rate_limit does not consume the core budget (measured 2026-12-06: three
+// consecutive calls, remaining 14801 -> 14801). So ask before spending anything.
+async function readCoreBudget(){
+  try{
+    const r=await fetch('https://api.github.com/rate_limit',
+      {headers:{authorization:`Bearer ${token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}});
+    if(!r.ok)return null;
+    const data=await r.json().catch(()=>null);
+    const core=data?.resources?.core;
+    if(!core)return null;
+    return {remaining:core.remaining,resetAt:Number(core.reset)*1000};
+  }catch{return null}
+}
+async function preflightBudget(){
+  const core=await readCoreBudget();
+  const decision=decidePreflight({remaining:core?.remaining,resetAt:core?.resetAt,nowMs:Date.now()});
+  if(decision.action===RATE_ACTIONS.proceed)return;
+  if(decision.action===RATE_ACTIONS.wait){
+    console.log(JSON.stringify({ok:true,action:'convergence-rate-wait',reason:decision.reason,waitMs:decision.waitMs}));
+    rateWaitSpent=true;
+    await sleep(decision.waitMs);
+    return;
+  }
+  throw new ConvergeRateDeferred(decision.reason,core?.resetAt);
+}
 // RECONCILE-VERIFIED-SKIP-001 (2026-12-01): the recovery's own lane predicates are narrower than
 // this converger's (e.g. site-board-control.js reaches Site Core only here). Observed: release
 // orch_recovery_bbd656e4… merged immediately, both sides assumed the other dispatched Site Core,
@@ -53,10 +93,29 @@ async function api(path,init={}){
   }
   const {token:overrideToken,...rest}=init;
   init=rest;
-  const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
-  const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={raw:text}};
-  if(!r.ok && [401,403,429].includes(r.status)) console.error(safeGitHubHttpDiagnostic({status:r.status,headers:r.headers,data}));
-  return {r,data};
+  for(let attempt=0;;attempt++){
+    const useRead=!overrideToken&&readToken&&isGetRequest(init);
+    const r=await fetch('https://api.github.com/repos/'+repo+path,{...init,headers:{authorization:`Bearer ${overrideToken||(useRead?readToken:token)}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','content-type':'application/json',...(init.headers||{})}});
+    const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={raw:text}};
+    // A refused or exhausted app read falls back to GITHUB_TOKEN for the rest of this run.
+    if(useRead&&!r.ok&&[401,403,404,429].includes(r.status)){console.log(JSON.stringify({ok:true,action:'read-budget-fallback',status:r.status}));readToken='';attempt--;continue}
+    if(!r.ok && [401,403,429].includes(r.status)) console.error(safeGitHubHttpDiagnostic({status:r.status,headers:r.headers,data}));
+    // CONVERGE-RATE-DEFER-001: a quota refusal is not this PR's defect. Wait once when the
+    // response itself states when to return, and otherwise step back without spending more.
+    // A permission 403 is never a quota refusal and falls straight through to the caller.
+    if(!r.ok){
+      const budget=inspectGitHubBudget({status:r.status,headers:r.headers,body:data,nowMs:Date.now()});
+      const decision=decideRateLimitAction({budget,nowMs:Date.now(),alreadyWaited:rateWaitSpent});
+      if(decision.action===RATE_ACTIONS.defer)throw new ConvergeRateDeferred(decision.reason,budget.resetAt);
+      if(decision.action===RATE_ACTIONS.wait&&attempt===0){
+        console.log(JSON.stringify({ok:true,action:'convergence-rate-wait',reason:decision.reason,waitMs:decision.waitMs,path}));
+        rateWaitSpent=true;
+        await sleep(decision.waitMs);
+        continue;
+      }
+    }
+    return {r,data};
+  }
 }
 async function statusMap(sha){
   const {r,data}=await api('/commits/'+sha+'/status');
@@ -122,6 +181,29 @@ async function convergeRunsForHead(){
   if(!r.ok)return CONVERGE_MAX_RUNS_PER_HEAD;
   return (Array.isArray(data.workflow_runs)?data.workflow_runs:[]).filter(run=>run?.head_sha===headSha).length;
 }
+// CONVERGE-MERGE-TURN-001: who holds the update+merge turn ahead of this PR, if anyone.
+async function mergeTurnHolder(self){
+  const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=asc');
+  if(!r.ok||!Array.isArray(data))return null; // unknown queue: never block a release on it
+  const older=olderThan(orchestratorQueue(data,self.number),self).slice(0,TURN_MAX_HOLDER_CHECKS);
+  for(const other of older){
+    const st=await api('/commits/'+other.head.sha+'/status');
+    if(!st.r.ok)continue;
+    const state=requiredState(required,new Map((st.data.statuses||[]).map(s=>[s.context,s])));
+    if(holdsTurn({state,updatedAt:other.updated_at,nowMs:Date.now()}))return {pr:other.number,state};
+  }
+  return null;
+}
+async function wakeNextInLine(){
+  try{
+    const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=asc');
+    if(!r.ok||!Array.isArray(data))return;
+    for(const next of orchestratorQueue(data,pr?.number).slice(0,TURN_WAKE_COUNT)){
+      const d=await api('/actions/workflows/converge-orchestrated-pr-merge.yml/dispatches',{method:'POST',body:JSON.stringify({ref:next.head.ref})});
+      console.log(JSON.stringify({ok:true,action:'merge-turn-wake',pr:next.number,status:d.r.status}));
+    }
+  }catch(error){console.log(JSON.stringify({ok:true,action:'merge-turn-wake-skipped',reason:String(error?.message||error).slice(0,200)}))}
+}
 async function handOffConvergence(reason){
   const runs=await convergeRunsForHead();
   if(!mayHandOff(runs))fail('convergence hand-off limit reached on head '+headSha.slice(0,12)+' ('+runs+' runs): '+reason);
@@ -154,6 +236,22 @@ if(!repo||!token||!branch||!headSha)fail('missing runtime input');
 const match=branch.match(/^ai\/([a-z0-9][a-z0-9._-]{0,31})\/(orch_[a-z0-9][a-z0-9_-]{15,120})$/i);
 if(!match){console.log('[EKODI][ORCH-AUTO-MERGE] non-orchestrator branch; noop');process.exit(0)}
 const taskId=match[2];
+// CONVERGE-RATE-DEFER-001: a quota refusal reported after ~250 spent calls keeps the
+// exhaustion going. Ask the free endpoint first and step back having spent nothing.
+function reportRateDeferral(err){
+  console.log(JSON.stringify(deferralNotice({reason:err.reason,pr:globalThis.__ekodiConvergePrNumber??null,branch,headSha,resetAt:err.resetAt})));
+  console.error('[EKODI][ORCH-AUTO-MERGE] '+err.reason+'; no merge attempted, PR content not implicated');
+  process.exit(1);
+}
+process.on('uncaughtException',err=>{
+  if(err instanceof ConvergeRateDeferred)return reportRateDeferral(err);
+  console.error(err?.stack||String(err));process.exit(1);
+});
+process.on('unhandledRejection',err=>{
+  if(err instanceof ConvergeRateDeferred)return reportRateDeferral(err);
+  console.error(err?.stack||String(err));process.exit(1);
+});
+await preflightBudget();
 // Re-dispatched runs for a branch whose PR is already merged/closed, or whose
 // PR has moved to a newer head, have nothing to converge. They never merge, so
 // they exit as a logged no-op before the receipt check instead of failing.
@@ -193,11 +291,16 @@ for(let i=0;i<20&&!pr;i++){
 }
 if(!pr&&postMergeReconcile)fail('merged PR not found');
 if(!pr)fail('open PR not found');
+globalThis.__ekodiConvergePrNumber=pr.number;
 // Draft PRs remain unpublished and must not be merged or deployed.
 if(pr.draft===true){console.log('[EKODI][ORCH-AUTO-MERGE] draft PR; unpublished hold, no merge');process.exit(0)}
 const filesLookup=await api('/pulls/'+pr.number+'/files?per_page=100');
 if(!filesLookup.r.ok)fail('PR file lookup failed '+filesLookup.r.status);
 const changedFiles=(Array.isArray(filesLookup.data)?filesLookup.data:[]).map(file=>String(file.filename||''));
+// CONSTITUTION-RELEASE-GATE-001: protected constitution/policy changes converge only
+// when release provenance recovery verified the source PR's exact-SHA `constitution`
+// check and carried the owner approval label onto this orchestrator PR.
+const constitutionProtectedFiles=protectedConstitutionFiles(changedFiles,JSON.parse(readConstitutionFile('governance/constitution/constitution.json','utf8').replace(/^\uFEFF/,'')).changeControl?.protectedPaths);
 // GitHub token-mediated merges do not emit regular main push events.
 // Dispatch CGMA's guarded edge workflow through the verified orchestrator.
 const cgmaApexTouched=changedFiles.some(file=>[
@@ -218,6 +321,11 @@ const accessApiTouched=changedFiles.some(file=>
 const identityApiTouched=changedFiles.some(file=>
   file.startsWith('supabase/functions/identity-api/')||
   file==='.github/workflows/deploy-identity-api.yml'
+);
+// Central Profile API (My EKODI 기본정보·로그인 기기): same reason as the Access API above.
+const profileApiTouched=changedFiles.some(file=>
+  file.startsWith('supabase/functions/profile-api/')||
+  file==='.github/workflows/deploy-profile-api.yml'
 );
 // EKODI 동행 singles-api Edge Function: same reason as the Access API above.
 const singlesApiTouched=changedFiles.some(file=>
@@ -285,6 +393,9 @@ const controlApiTouched=changedFiles.some(file=>
   'notification-control.js',
   'notification-webpush.js',
   'operator-notify.js',
+  // SEARCH-EXPOSURE-FIX-20261128: 홈페이지 후속 기한 알림은 Mission Control cron 에 묶인다.
+  'homepage-followup-alert.js',
+  'homepage-sales-automation.js',
   // Search Visibility evidence D1 API is part of Control API deployment ownership.
   'search-visibility-control.js',
   // JOURNAL-EDITOR-ALERTS-20261113: 저널 편집부 알림 API(최고관리자 전용)는 Control API에 묶인다.
@@ -370,6 +481,21 @@ const marketingPublishingTouched=changedFiles.some(file=>
   file==='deploy/manifests/marketing-publishing.worker.json'||
   file==='.github/workflows/deploy-marketing-publishing.yml'
 );
+// CF-DISCOVERY-DISPATCH-20261205: 검색·AI 크롤러 정책(robots 계약·Cloudflare ai_* 설정)이 바뀌면
+// 토큰 병합 뒤에도 Cloudflare 존 정책을 같은 발급 영수증으로 반영한다(main push 가 없으므로).
+const cloudflareDiscoveryTouched=changedFiles.some(file=>[
+  'discovery-layer.js',
+  'scripts/enforce-cloudflare-discovery-policy.mjs',
+  'DISCOVERY_LAYER.md',
+  'governance/security/discovery-secure-projection.md',
+  '.github/workflows/cloudflare-discovery-policy.yml',
+].includes(file));
+// EKODI-CREDENTIAL-BROKER-20261206: 승인 프로필·발급 장치가 바뀌면 같은 영수증으로 키 발급을 실행한다.
+const credentialBrokerTouched=changedFiles.some(file=>[
+  'governance/security/credential-broker-profiles.json',
+  'scripts/ekodi-credential-broker.mjs',
+  '.github/workflows/ekodi-credential-broker.yml',
+].includes(file));
 const spaceTouched=changedFiles.some(file=>
   file.startsWith('space/')||
   file==='space-worker.js'||
@@ -424,6 +550,10 @@ const booksTouched=changedFiles.some(file=>
 const printIntakeSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261201124000_print_order_intake.sql'||
   file==='supabase/migrations/20261201183500_print_manager_activation.sql'||
+  file==='supabase/migrations/20261207011000_print_design_library.sql'||
+  file==='supabase/migrations/20261207193000_print_design_library_members.sql'||
+  file==='supabase/migrations/20261207223000_print_design_library_owner_delete.sql'||
+  file==='supabase/migrations/20261209153000_print_private_vendor_pricing.sql'||
   file==='.github/workflows/deploy-print-intake-schema.yml'||
   file.startsWith('scripts/sql/print-intake-')||
   file.startsWith('scripts/sql/print-manager-')
@@ -431,12 +561,36 @@ const printIntakeSchemaTouched=changedFiles.some(file=>
 const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261102162000_tenant_site_service_catalog.sql'||
   file==='supabase/migrations/20261103004500_tenant_ai_tool_selection.sql'||
+  file==='supabase/migrations/20261209200000_site_admin_registry_cgmurrc_coops.sql'||
   file==='.github/workflows/deploy-tenant-site-service-schema.yml'
 );
 // MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
+const platformAdminContextsSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261206010000_platform_admin_single_rule.sql'||
+  file==='scripts/deploy-platform-admin-site-contexts-schema.sh'||
+  file==='scripts/sql/platform-admin-site-contexts-postflight.sql'||
+  file==='.github/workflows/deploy-platform-admin-site-contexts-schema.yml'
+);
+const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261206090000_church_member_registry.sql'||
+  file==='supabase/migrations/20261207010000_church_site_ai_auditor_role.sql'||
+  file==='supabase/migrations/20261208150000_church_ministry_area_roles.sql'||
+  file==='scripts/deploy-church-member-registry-schema.sh'||
+  file==='scripts/sql/church-member-registry-postflight.sql'||
+  file==='.github/workflows/deploy-church-member-registry-schema.yml'
+);
+// GONGBANG-PHASE2-001: member requests and partner applications promote through their own guarded lane.
+const gongbangRequestsSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261208090000_gongbang_requests.sql'||
+  file==='supabase/migrations/20261208120000_gongbang_staff.sql'||
+  file==='scripts/deploy-gongbang-requests-schema.sh'||
+  file==='scripts/sql/gongbang-requests-postflight.sql'||
+  file==='.github/workflows/deploy-gongbang-requests-schema.yml'
+);
 const mnubizAlumniSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261203100000_mnubiz_alumni_members.sql'||
   file==='supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql'||
+  file==='supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql'||
   file==='scripts/deploy-mnubiz-alumni-members-schema.sh'||
   file==='.github/workflows/deploy-mnubiz-alumni-members-schema.yml'||
   file.startsWith('scripts/sql/mnubiz-alumni-members-')
@@ -558,10 +712,12 @@ const sharedSiteTouched=changedFiles.some(file=>
   // Growth OS summary and site-local automation tabs are Site Core assets.
   // A token-mediated orchestrator merge must dispatch their guarded release.
   ['growth-os-admin.js','growth-os-admin.css','tenant-automation-overview-ui.js','scripts/validate-admin-source.mjs'].includes(file)||
-  ['admin-menu-registry.js','admin-sidebar.js','admin-canonical-routes.js','admin-menu-layout.js','admin-menu-layout.compact.js','admin-menu-runtime.js','admin-demand-loader.js','release-control-admin.js','system-health-admin.js','admin-design-engine.js','config/design-engine.json','config/admin-role-navigation.json'].includes(file)||
+  ['admin-governance-policy.js','admin-menu-registry.js','admin-sidebar.js','admin-canonical-routes.js','admin-menu-layout.js','admin-menu-layout.compact.js','admin-menu-runtime.js','admin-demand-loader.js','release-control-admin.js','system-health-admin.js','admin-design-engine.js','config/design-engine.json','config/admin-role-navigation.json'].includes(file)||
   file==='workspace-admin-page.js'||
   // The Church pastor admin page is compiled into the shared Site Core route.
   file==='church-pastor-admin-page.js'||
+  // The Mission 모임준비실 route is compiled into the same router/Site Core workers.
+  file==='mission-prep-room.js'||
   // AI Provider administrator bundle and shared provider client are owned by the Site Core.
   file==='admin-provider-control.js'||
   // The AI operations center is compiled into the same admin bundle (scripts/build.mjs).
@@ -719,7 +875,7 @@ const handDispatchedLanes=new Set([
   [cgmaApexTouched,'deploy-cgma-apex-edge.yml'],[spaceTouched,'deploy-space.yml'],[qtinOrderTouched,'deploy-qtin-order.yml'],
   [mallSiteTouched,'deploy-ekodi-mall.yml'],[booksTouched,'deploy-books.yml'],[publishingSiteTouched,'deploy-publishing.yml'],[labHomepageTouched,'deploy-ekodi-lab-homepage.yml'],[controlApiTouched,'deploy-control-api.yml'],
   [marketingPublishingTouched,'deploy-marketing-publishing.yml'],[marketingGrowthTouched,'deploy-marketing-growth.yml'],[myTouched,'deploy-my.yml'],
-  [accessApiTouched,'deploy-access-api.yml'],[identityApiTouched,'deploy-identity-api.yml'],[singlesApiTouched,'deploy-singles-api.yml'],[independentBoardTouched,'deploy-independent-board.yml'],[aiControlTouched,'deploy-ai-control.yml'],
+  [accessApiTouched,'deploy-access-api.yml'],[identityApiTouched,'deploy-identity-api.yml'],[profileApiTouched,'deploy-profile-api.yml'],[singlesApiTouched,'deploy-singles-api.yml'],[independentBoardTouched,'deploy-independent-board.yml'],[aiControlTouched,'deploy-ai-control.yml'],
   [shellRuntimeTouched,'deploy-ekodi-shell.yml'],[churchApiTouched,'deploy-church-pastor-api.yml'],[churchPagesTouched,'deploy-ekodi-church-homepage.yml'],
   [sharedSiteTouched,'deploy-site-core.yml'],
 ].filter(([touched])=>touched).map(([,workflow])=>workflow));
@@ -792,6 +948,45 @@ async function dispatchPostMergeDeploys(){
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',
       workflow:'deploy-tenant-site-service-schema.yml',pr:pr.number,mergeSha,taskId,branch,
       authority:'ekodi-orchestrator'}));
+  }
+  if(platformAdminContextsSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('platform-admin-contexts-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('platform-admin-contexts-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('platform-admin-contexts-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-platform-admin-site-contexts-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('platform-admin-contexts-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-platform-admin-site-contexts-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(churchMemberRegistrySchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('church-member-registry-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('church-member-registry-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('church-member-registry-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-church-member-registry-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('church-member-registry-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-church-member-registry-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(gongbangRequestsSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('gongbang-requests-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('gongbang-requests-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('gongbang-requests-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-gongbang-requests-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('gongbang-requests-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-gongbang-requests-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(mnubizAlumniSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
@@ -979,6 +1174,23 @@ async function dispatchPostMergeDeploys(){
     if(!dispatch.r.ok)fail('CGMA Apex Edge deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-cgma-apex-edge.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
+  if(credentialBrokerTouched){
+    const dispatch=await api('/actions/workflows/ekodi-credential-broker.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('EKODI Credential Broker dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'ekodi-credential-broker.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  // 발급 장치가 함께 바뀌면 정책 반영은 발급 장치가 새 키를 저장한 뒤 직접 이어서 실행한다(동시 실행 경합 방지, run 47666491880).
+  if(cloudflareDiscoveryTouched&&!credentialBrokerTouched){
+    const dispatch=await api('/actions/workflows/cloudflare-discovery-policy.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('Cloudflare Discovery Policy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'cloudflare-discovery-policy.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
   // Only the guarded operating-space workflow can mutate production.
   // The originating orchestrator release receipt is mandatory.
   if(spaceTouched){
@@ -1087,6 +1299,14 @@ async function dispatchPostMergeDeploys(){
     });
     if(!dispatch.r.ok)fail('Identity API deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-identity-api.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(profileApiTouched){
+    const dispatch=await api('/actions/workflows/deploy-profile-api.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('Profile API deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-profile-api.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(singlesApiTouched){
     const dispatch=await api('/actions/workflows/deploy-singles-api.yml/dispatches',{
@@ -1218,11 +1438,18 @@ for(let cycle=0;cycle<180;cycle++){
   const failed=required.filter(k=>['failure','error'].includes(headStatuses.get(k)?.state));
   if(failed.length&&!await requiredChecksStillRunning(headSha))fail('required check failed on head '+headSha.slice(0,12)+': '+failed.join(', ')+'; fix and push to restart convergence');
   const pending=required.filter(k=>headStatuses.get(k)?.state!=='success');
-  if(pending.length){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(3000);continue}
+  if(pending.length){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
   // Commit statuses are compatibility signals. Before any protected merge
   // reconciliation, require the real GitHub Actions jobs on this exact head.
-  if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(3000);continue}
+  if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
+  if(constitutionProtectedFiles.length&&!(Array.isArray(p?.labels)?p.labels:[]).some(label=>label?.name===CONSTITUTION_APPROVAL_LABEL))fail('constitution owner approval required: protected files '+constitutionProtectedFiles.slice(0,8).join(', ')+' changed; the source PR needs the '+CONSTITUTION_APPROVAL_LABEL+' label and a passing constitution check before recovery carries it here');
 
+  // CONVERGE-MERGE-TURN-001: a behind PR waits (without re-running CI) while an older
+  // orchestrator PR holds the turn; that PR's merge wakes this one. Watchdog remains the net.
+  if(p?.mergeable_state==='behind'){
+    const holder=await mergeTurnHolder(p);
+    if(holder){console.log(JSON.stringify({ok:true,action:'merge-turn-wait',pr:pr.number,holder:holder.pr,holderState:holder.state,branch}));process.exit(0)}
+  }
   // First converge the real PR head with the current protected base. This avoids
   // chasing GitHub's ephemeral test-merge SHA while main is actively changing.
   const update=await api('/pulls/'+pr.number+'/update-branch',{method:'PUT',body:JSON.stringify({expected_head_sha:headSha})});
@@ -1259,7 +1486,23 @@ for(let cycle=0;cycle<180;cycle++){
   if(merged.r.ok&&merged.data?.merged===true){
     await dispatchPostMergeDeploys();
     console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:merged.data.sha,taskId,branch,authority:'ekodi-orchestrator'}));
+    await wakeNextInLine();
     process.exit(0);
+  }
+  // MERGE-5XX-RECONCILE-20261203: GitHub can answer 5xx after the merge actually landed
+  // (#10822: HTTP 502, merged). Re-read the PR; when it merged at our exact head, run the
+  // post-merge lanes instead of failing, or the guarded lanes are silently skipped.
+  if(merged.r.status>=500){
+    await sleep(3000);
+    const after=(await api('/pulls/'+pr.number)).data;
+    if(after?.merged===true&&String(after?.head?.sha||'')===headSha){
+      console.log(JSON.stringify({ok:true,action:'merge-5xx-but-merged',status:merged.r.status,pr:pr.number,mergeSha:after.merge_commit_sha}));
+      await dispatchPostMergeDeploys();
+      console.log(JSON.stringify({ok:true,action:'merged',pr:pr.number,mergeSha:after.merge_commit_sha,taskId,branch,authority:'ekodi-orchestrator'}));
+      await wakeNextInLine();
+      process.exit(0);
+    }
+    await sleep(2000);continue;
   }
   if([405,409,422].includes(merged.r.status)){await sleep(1000);continue}
   fail('merge failed '+merged.r.status+' '+JSON.stringify(merged.data).slice(0,500));

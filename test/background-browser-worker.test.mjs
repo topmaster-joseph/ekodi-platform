@@ -246,3 +246,21 @@ test('EKODI Chromium install cache is pinned and independent of paid browser ser
   assert.match(workerWorkflow,/CHROMIUM_CACHE_HIT: \$\{\{ steps\.chromium-cache\.outputs\.cache-hit \}\}/);
   assert.doesNotMatch(workerWorkflow,/tinyfish|Browserstack|saucelabs/i);
 });
+
+test('failure envelope carries page-text-free diagnostics (2026-12-07)', async () => {
+  const { sanitizeNativeBrowserFailure } = await import('../scripts/ekodi-background-browser-worker.mjs');
+  const error = Object.assign(new Error('locator.waitFor: Timeout'), { diagnostics: { finalUrl: 'https://ekodi.kr/cgma/admin/member?x=1#ekodi_token=abc', title: '상인회 명단관리', completedSteps: 1, lastStep: 'initial-goto', httpErrorResponses: [{ status: 403, url: 'https://ekodi.kr/storage/api/x?token=secret' }] } });
+  const out = sanitizeNativeBrowserFailure(error);
+  assert.equal(out.ok, false);
+  assert.equal(out.diagnostics.completedSteps, 1);
+  assert.equal(out.diagnostics.httpErrorResponses[0].status, 403);
+  assert.doesNotMatch(JSON.stringify(out), /ekodi_token=abc|token=secret/);
+});
+
+test('failure diagnostics carry the admin status line and Supabase call paths, not page text (2026-12-07)', () => {
+  const src = source;
+  const diag = src.slice(src.indexOf('try{ error.diagnostics='), src.indexOf('throw error;', src.indexOf('try{ error.diagnostics=')));
+  assert.match(diag, /#pageState/);
+  assert.match(diag, /supabaseCalls\.slice/);
+  assert.doesNotMatch(diag, /innerText|bodyText|#mainPanel/);
+});

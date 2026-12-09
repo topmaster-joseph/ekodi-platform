@@ -43,9 +43,11 @@ test('points canaries reflect real safe assets, not member or economic mutations
     assert.ok(!('method' in request), 'read-only GET check only');
     assert.ok(!('body' in request), 'no POST body or synthetic member data');
   }
-  assert.match(production,/POINTS_ENABLED = "false"/);
+  // Owner approval 2026-12-06: production points on; rollback target is the prior (off) release.
+  assert.match(production,/POINTS_ENABLED = "true"/);
   for(const host of [internal,canonical]){
-    assert.ok(byUrl(host+'/config.js').expect.includes('"pointsEnabled":false'));
+    assert.ok(byUrl(host+'/config.js').expect.includes('"pointsEnabled":true'));
+    assert.ok(byUrl(host+'/config.js').rollbackExpect.includes('"pointsEnabled":false'));
     assert.ok(byUrl(host+'/config.js').expect.includes('"dataMode":"production"'));
   }
 });
@@ -55,7 +57,7 @@ test('rollback guard accepts only pre-existing safe points experience, never dem
       s.includes('POINTS_MEMBER_EXPORT_BEGIN')||s.includes('20261111-site-ledger-csv-v1')));
   }
   assert.ok(byUrl(canonical+'/points/').expect.includes('id="exportPointsHistory"'));
-  assert.ok(byUrl(canonical+'/points/').expect.includes('20261112-csv-owner-binding-v2'));
+  assert.ok(byUrl(canonical+'/points/').expect.includes('20261204-presence-v1'));
   assert.ok(byUrl(internal+'/points/app.js').expect.includes('function isCurrentHistoryOwner(snapshot,session)'));
   assert.ok(byUrl(canonical+'/points/app.js').expect.includes('session?.user?.id===snapshot.ownerId'));
   assert.match(app,/snapshot\.site!==select\.value/);

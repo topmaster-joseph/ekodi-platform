@@ -12,6 +12,9 @@ export function fixtureRouteKind(url,method='GET',isNavigation=false){
   return 'block-provider';
  }
  if(u.origin==='https://ekodi.kr'&&u.pathname==='/api/session'&&method==='GET')return 'session-fixture';
+ // Cloudflare's own bot-challenge beacons (since 2026-12-04 12:28Z) are edge traffic, not EKODI writes:
+ // abort them without forwarding, but never treat them as an application mutation.
+ if(u.origin==='https://ekodi.kr'&&u.pathname.startsWith('/cdn-cgi/challenge-platform/'))return 'edge-challenge';
  if(!['GET','HEAD'].includes(method))return 'block-write';
  if(isNavigation&&u.origin!=='https://ekodi.kr')return 'block-navigation';
  return 'public-asset';

@@ -8,7 +8,7 @@ const ACCOUNTING_NOTICE_SITES=new Set(['ekodibiz','ekodichurch','ekodimission','
 const SITE_CHROME_URL='https://ekodi.kr/workspace-api/v1/site-chrome/public';
 // Education and the independent BBQ storefront do not have customer-tenant chrome
 // configuration. Their native Shell / service-owned fallback remains authoritative.
-const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg']);
+const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend']);
 const STYLE_ID='ekodi-user-ui-header-style';
 const USER_SURFACES=new Set(['public','workspace']);
 const DISABLED_MODES=new Set(['off','hidden','immersive']);
@@ -118,7 +118,8 @@ function isGlobalPlatformHeaderLink(anchor){
 }
 function pruneIndividualSiteGlobalLinks(header){
   if(!header||!isIndividualSite())return;
-  for(const anchor of header.querySelectorAll('a[href]'))if(isGlobalPlatformHeaderLink(anchor))anchor.remove();
+  // 공통 로그인 표시(이름→마이페이지)는 사이트 메뉴가 아니므로 지우지 않는다.
+  for(const anchor of header.querySelectorAll('a[href]'))if(isGlobalPlatformHeaderLink(anchor)&&!anchor.closest('[data-ekodi-unified-auth]'))anchor.remove();
   header.dataset.ekodiHeaderScope='service-local';
 }
 // 회계공지 메뉴는 site-chrome 의 accountingNotice 를 따른다. 원칙은 모든 사용자

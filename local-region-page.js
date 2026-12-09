@@ -243,9 +243,14 @@ export function localRegionNotFoundPage(region,{admin=false,path=''}={}){
   return new Response(document(region||{brand,siteSubject:'local-cheonggye',id:'local:cheonggye'},`페이지 없음 | ${brand}`,body,admin,''),{status:404,headers:headers('local-region-not-found',{userChrome:!admin})});
 }
 
+export const REGION_ADMIN_CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; img-src 'self' data: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 function headers(route,{userChrome=false}={}){
   const result={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','x-ekodi-route':route,'x-ekodi-site-experience':'local-conversational-adaptive-v1'};
   if(userChrome)result['x-ekodi-user-chrome']='v1';
+  // Regional admin pages exchange the EKODI login handoff with Supabase Auth in the browser
+  // (local-region-admin-auth.js). Without this origin the shell's default connect-src 'self'
+  // blocks the exchange and every login ends in "인증 확인 실패" (owner report 2026-12-09).
+  if(/admin/.test(route))result['content-security-policy']=REGION_ADMIN_CSP;
   return result;
 }
 

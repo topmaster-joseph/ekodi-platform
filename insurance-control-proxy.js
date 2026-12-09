@@ -20,6 +20,9 @@ async function centralSession(request,env,ctx,apiWorker){
 }
 function mapPath(pathname){
   if(pathname===`${PREFIX}/consultations`)return'/api/internal/consultations';
+  if(pathname==='/api/insurance/admin/support/content')return'/api/internal/support/content';
+  const supportStatus=pathname.match(/^\/api\/insurance\/admin\/support\/content\/(sc_[a-z0-9-]{3,60})\/status$/);if(supportStatus)return`/api/internal/support/content/${supportStatus[1]}/status`;
+  const supportItem=pathname.match(/^\/api\/insurance\/admin\/support\/content\/(sc_[a-z0-9-]{3,60})$/);if(supportItem)return`/api/internal/support/content/${supportItem[1]}`;
   const detail=pathname.match(/^\/api\/insurance\/admin\/consultations\/(con_[a-f0-9-]+)$/i);if(detail)return`/api/internal/consultations/${detail[1]}`;
   const status=pathname.match(/^\/api\/insurance\/admin\/consultations\/(con_[a-f0-9-]+)\/status$/i);if(status)return`/api/internal/consultations/${status[1]}/status`;
   if(pathname===`${PREFIX}/network/advisor-profile`)return'/api/internal/network/advisor-profile';
@@ -46,6 +49,14 @@ function normalizeResponse(data){
   if(data?.status)data.status=apiStatusToAdmin(data.status);
   return data;
 }
+// Production cutover: the Green insurance API is reached through a Cloudflare service binding
+// (env.INSURANCE_API → ekodi-insurance-api-green), so no new ekodi.kr subdomain is needed.
+function bindingUpstream(env){return env?.INSURANCE_API&&typeof env.INSURANCE_API.fetch==='function'?env.INSURANCE_API:null}
+async function upstreamFetch(env,base,path,init){
+  const binding=bindingUpstream(env);
+  if(binding)return binding.fetch(new Request(`https://insurance-api.internal${path}`,init));
+  return fetchInternal(base,path,init);
+}
 async function fetchInternal(base,path,init){
   const attempts=base==='https://ekodi-insurance-api-staging.ekodi-development.workers.dev'?8:1;
   let response;
@@ -64,17 +75,46 @@ export async function handleInsuranceAdminProxy(request,env,ctx,apiWorker){
   if(!['GET','PATCH','PUT'].includes(request.method))return json({error:'method_not_allowed'},405,auth.response.headers);
   const base=String(env.INSURANCE_API_BASE||'').replace(/\/$/,'');
   const internalToken=String(env.INSURANCE_INTERNAL_TOKEN||'');
-  if(!base||!internalToken)return json({error:'insurance_admin_proxy_not_configured'},503,auth.response.headers);
-  if(!APPROVED_BACKENDS.has(base))return json({error:'unapproved_insurance_backend'},503,auth.response.headers);
+  if((!base&&!bindingUpstream(env))||!internalToken)return json({error:'insurance_admin_proxy_not_configured'},503,auth.response.headers);
+  if(!bindingUpstream(env)&&!APPROVED_BACKENDS.has(base))return json({error:'unapproved_insurance_backend'},503,auth.response.headers);
   const headers=new Headers({'content-type':'application/json','x-ekodi-insurance-internal-token':internalToken,'x-ekodi-actor':String(auth.session.email).toLowerCase()});
   let body;
   if(['PATCH','PUT'].includes(request.method)){
     const input=await request.json().catch(()=>({}));
     body=JSON.stringify(request.method==='PATCH'&&upstreamPath.endsWith('/status')?{...input,status:adminStatusToApi(input.status)}:input);
   }
-  const upstream=await fetchInternal(base,`${upstreamPath}${incomingUrl.search}`,{method:request.method,headers,body,cache:'no-store'});
+  const upstream=await upstreamFetch(env,base,`${upstreamPath}${incomingUrl.search}`,{method:request.method,headers,body});
   const text=await upstream.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={error:'insurance_backend_invalid_response'}};
   return json(normalizeResponse(data),upstream.status,auth.response.headers);
 }
 
 export const INSURANCE_ADMIN_PREFIX=PREFIX;
+
+// Public, same-origin entry for the insurance pages (ekodi.kr/insurance*). Only the endpoints the
+// public pages use are forwarded; everything else is 404. Personal data is never logged here.
+export const INSURANCE_PUBLIC_PREFIX='/api/insurance/public';
+const PUBLIC_ROUTES=[
+  {method:'GET',re:/^\/api\/advisor\/profile$/},
+  {method:'GET',re:/^\/api\/network\/catalog$/},
+  {method:'GET',re:/^\/api\/support\/content$/},
+  {method:'POST',re:/^\/api\/consultations$/},
+  {method:'POST',re:/^\/api\/consultations\/con_[a-f0-9-]+\/revoke$/i}
+];
+const PUBLIC_ORIGINS=new Set(['https://ekodi.kr']);
+export async function handleInsurancePublicProxy(request,env){
+  const url=new URL(request.url);
+  const path=url.pathname.slice(INSURANCE_PUBLIC_PREFIX.length);
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'cache-control':'no-store'}});
+  if(!PUBLIC_ROUTES.some(route=>route.method===request.method&&route.re.test(path)))return json({error:'insurance_public_endpoint_not_found'},404);
+  const origin=request.headers.get('origin');
+  if(request.method!=='GET'&&origin&&!PUBLIC_ORIGINS.has(origin))return json({error:'origin_not_allowed'},403);
+  const binding=bindingUpstream(env);
+  if(!binding)return json({error:'insurance_service_unavailable'},503);
+  const headers=new Headers({'accept':'application/json'});
+  for(const name of ['content-type','cf-connecting-ip','user-agent','accept-language'])if(request.headers.get(name))headers.set(name,request.headers.get(name));
+  const body=request.method==='POST'?await request.text():undefined;
+  if(body&&body.length>16384)return json({error:'payload_too_large'},413);
+  const upstream=await binding.fetch(new Request(`https://insurance-api.internal${path}${url.search}`,{method:request.method,headers,body}));
+  const out=new Headers({'content-type':upstream.headers.get('content-type')||'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
+  return new Response(upstream.body,{status:upstream.status,headers:out});
+}

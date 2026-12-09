@@ -11,7 +11,7 @@ test('home and activity navigation retain keyboard-accessible tabs with URL rest
     read('space/ekodimission.js')
   ]);
   const homeTabs=['saturday','notices','schedule'];
-  const activityTabs=['saturday','join','partners','news','qtin'];
+  const activityTabs=['events','saturday','join','partners','news','qtin'];
   for(const tab of homeTabs){
     assert.match(home,new RegExp('data-mission-tab="'+tab+'"'));
     assert.match(home,new RegExp('data-mission-tab-panel="'+tab+'"'));
@@ -79,4 +79,17 @@ test('mobile/desktop design bounds headline, date and tabs without clipping',asy
   assert.match(css,/mission-activity-hub \.mission-content-tabs\{flex-wrap:wrap/);
   assert.match(css,/\[data-mission-tab-panel\]\[hidden\]/);
   assert.match(shell,/grid-template-columns:minmax\(0,1fr\) auto auto/);
+});
+
+test('activity menu opens on volunteer and event list with Christmas 2026 visible first',async()=>{
+  const [activities,site]=await Promise.all([read('space/ekodimission-activities.page'),read('space/ekodimission.js')]);
+  assert.match(activities,/data-mission-tabs="activities" data-mission-tab-default="events"/);
+  assert.ok(activities.indexOf('data-mission-tab="events"')<activities.indexOf('data-mission-tab="saturday"'));
+  assert.match(activities,/data-mission-tab="events">봉사·행사</);
+  assert.match(activities,/data-mission-tab-panel="saturday" hidden>/);
+  for(const k of ['261218-christmas-outreach','261225-christmas-worship','261225-christmas-open-table','261205-coal-delivery'])assert.match(activities,new RegExp('data-event-item data-activity-key="'+k+'"'));
+  assert.match(activities,/href="\/ekodimission\/christmas\/2026#outreach"/);
+  assert.match(activities,/data-activity-key="261225-christmas-2026"/);
+  assert.match(activities,/href="\/volunteer"/);
+  assert.match(site,/group\.dataset\.missionTabDefault/);
 });

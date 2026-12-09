@@ -25,8 +25,14 @@ function syncAuthLink(){
   if(state.session?.accessToken){link.href='#logout';link.textContent=state.session?.user?.email?'Sign out':'Sign out'}
   else{link.href=businessAuthUrl();link.textContent='Sign in'}
 }
-function storedSession(){try{const value=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');return value?.accessToken&&value?.refreshToken?value:null}catch{return null}}
-function saveSession(value){state.session=value;sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));syncAuthLink()}
+const CENTRAL_SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token',SSO_SUPPRESS_KEY='ekodi-business-sso-suppress-v1';
+// 중앙 EKODI 로그인(같은 ekodi.kr 출처의 Supabase 세션)을 이어받아 다시 로그인하지 않는다. 이 탭에서 로그아웃한 경우에만 이어받지 않는다.
+function centralSession(){try{if(sessionStorage.getItem(SSO_SUPPRESS_KEY)==='1')return null}catch{}try{const raw=JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY)||'null');const d=raw?.currentSession||raw;if(!d?.access_token||!d?.refresh_token||!d?.user?.id)return null;const expiresIn=Number(d.expires_in||3600);return{accessToken:d.access_token,refreshToken:d.refresh_token,expiresIn,expiresAt:Number(d.expires_at||0)||Math.floor(Date.now()/1000)+expiresIn,user:{id:d.user.id,email:d.user.email||''},source:'central'}}catch{return null}}
+function writeCentralSession(v){if(v?.source!=='central')return;try{const prev=JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY)||'null')||{};localStorage.setItem(CENTRAL_SESSION_KEY,JSON.stringify({...prev,access_token:v.accessToken,refresh_token:v.refreshToken,expires_at:v.expiresAt,expires_in:v.expiresIn,token_type:'bearer',user:prev.user||v.user}))}catch{}}
+function suppressCentralSession(){try{sessionStorage.setItem(SSO_SUPPRESS_KEY,'1')}catch{}}
+function allowCentralSession(){try{sessionStorage.removeItem(SSO_SUPPRESS_KEY)}catch{}}
+function storedSession(){let own=null;try{const value=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');own=value?.accessToken&&value?.refreshToken?value:null}catch{}const central=centralSession();if(central&&(!own||own.source==='central'))return central;return own}
+function saveSession(value){state.session=value;sessionStorage.setItem(SESSION_KEY,JSON.stringify(value));writeCentralSession(value);syncAuthLink()}
 function clearSession(){state.session=null;sessionStorage.removeItem(SESSION_KEY);syncAuthLink()}
 function sessionExpiry(value){const explicit=Number(value?.expiresAt||0);if(explicit>0)return explicit;return Math.floor(Date.now()/1000)+Number(value?.expiresIn||3600)}
 async function exchangeCentralToken(){
@@ -35,14 +41,14 @@ async function exchangeCentralToken(){
   const response=await fetch('/api/auth/exchange',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tokenHash,type})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'auth_exchange_failed');
   if(handoffWorkspace)data.handoffWorkspace=handoffWorkspace;
-  data.expiresAt=sessionExpiry(data);saveSession(data);history.replaceState(null,'',location.pathname+location.search);
+  data.expiresAt=sessionExpiry(data);allowCentralSession();saveSession(data);history.replaceState(null,'',location.pathname+location.search);
 }
 async function ensureAccessToken(){
   if(!state.session?.accessToken)return'';
   const now=Math.floor(Date.now()/1000);if(Number(state.session.expiresAt||0)>now+60)return state.session.accessToken;
   const response=await fetch('/api/auth/refresh',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({refreshToken:state.session.refreshToken})});
   const data=await response.json();if(!response.ok){clearSession();return''}
-  data.expiresAt=sessionExpiry(data);saveSession(data);return data.accessToken;
+  data.expiresAt=sessionExpiry(data);if(state.session?.source)data.source=state.session.source;saveSession(data);return data.accessToken;
 }
 async function authedPost(path,body){
   const token=await ensureAccessToken();if(!token)throw Object.assign(new Error('authentication_required'),{status:401});
@@ -166,7 +172,7 @@ async function selectWorkspace(id,{push=true}={}){
   const response=await fetch(`/api/workspace/${encodeURIComponent(workspace.id)}`,{headers:{accept:'application/json'}});if(!response.ok)throw new Error(`workspace_${response.status}`);
   const payload=await response.json();const live=await loadLiveSnapshot(workspace.id);renderWorkspace(payload,live.snapshot,live.error);
 }
-async function logout(){clearSession();await selectWorkspace(state.current?.id||cfg.defaultWorkspace||'ekodibiz',{push:false})}
+async function logout(){suppressCentralSession();clearSession();await selectWorkspace(state.current?.id||cfg.defaultWorkspace||'ekodibiz',{push:false})}
 async function boot(){
   normalizeLegacyUiQuery();state.session=storedSession();applyConfig();
   try{await exchangeCentralToken()}catch(error){console.error(error);clearSession();$('dataNotice').textContent='통합인증 token을 Business OS 세션으로 바꾸지 못했습니다. 다시 로그인해 주세요.'}

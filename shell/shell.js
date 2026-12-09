@@ -135,7 +135,7 @@ function sendTrafficBeacon(){
   const route=location.pathname.split('/').filter(Boolean);
   // A user-controlled top-level slug may contain a name or private identifier.
   // Report only canonical EKODI service roots; never transmit arbitrary paths.
-  const trafficKnownRoots=new Set('ai bible books ekodibooks community ekodichurch ekodimission mission ekodibiz ekodimall ekodilab cgma cheonggye seonammedi pgm jadam bbqcg pizzamaru yogurt cmpmyi joseph live trade journal publishing invest money social author business delivery edu education energy support life management cafe messenger insurance work space experience lab pay stores ekodipay mall ekodi-church cgmurrc jubilee open business-coop sosik qtin pyeonggongmok mokpo-presbytery proposal office promotion print notifications singles learn history local-commerce org hub funding'.split(' '));
+  const trafficKnownRoots=new Set('ai bible books ekodibooks community ekodichurch ekodimission mission ekodibiz ekodimall ekodilab cgma cheonggye seonammedi pgm jadam bbqcg pizzamaru yogurt cmpmyi joseph live trade journal publishing invest money social author business delivery edu education energy support life management cafe messenger insurance work space experience lab pay stores ekodipay mall ekodi-church cgmurrc jubilee open business-coop sosik qtin pyeonggongmok mokpo-presbytery proposal office promotion print notifications singles learn history local-commerce org hub funding cabinet modu-ai pillars stats trend gongbang developer research volunteer video'.split(' '));
   const routeRoot=String(route[0]||'').toLowerCase();
   const first=trafficKnownRoots.has(routeRoot)?routeRoot:'';
   const child=first==='ekodibiz'&&['trade','marketing-ai','mall'].includes(String(route[1]||'').toLowerCase())
@@ -462,6 +462,28 @@ function startCycleRefresh(){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshThemeCycle();});
 }
 async function fetchJson(url){const response=await fetch(url,{mode:'cors'});if(!response.ok)throw new Error(`${new URL(url).pathname}_${response.status}`);return response.json();}
+// Site-wide activity-time points for signed-in members (owner policy
+// 2026-12-04). Server-measured and server-gated; a site without an enabled
+// active rule stops the clock on the first reply. Never blocks the page.
+// Tenant spaces (e.g. /ekodichurch) are injected as service "space"; the points
+// site is the manifest service whose canonical path owns the current page
+// (owner report 2026-12-07: 에코디교회 earned 0 P because siteId was "space").
+function pointsSiteIdFor(currentService,services,pathname){
+  const root='/'+(String(pathname||'/').split('/').filter(Boolean)[0]||'');
+  const owner=(services||[]).find(item=>{try{const p=new URL(item.url).pathname.replace(/\/+$/,'');return p.length>1&&p===root;}catch{return false;}});
+  if(owner?.id)return owner.id;
+  // Owner 2026-12-08 22:17 KST "포인트 대상은 전체로": a tenant space without a
+  // manifest service earns on its own points site, named by its path root.
+  const slug=root.slice(1).toLowerCase();
+  if(currentService?.id==='space')return /^[a-z0-9][a-z0-9_-]{1,63}$/.test(slug)?slug:'';
+  return currentService?.id||'';
+}
+function startPointsPresence(){
+  if(!service?.id||service.id==='my'||location.hostname.toLowerCase()!=='ekodi.kr'||!localMemberSession()||handoffPending())return;
+  const siteId=pointsSiteIdFor(service,manifest?.services,location.pathname);
+  if(!siteId||siteId==='my'||siteId==='space')return;
+  import('/points-presence.js').then(m=>m.startPresence({siteId})).catch(()=>{});
+}
 async function boot(){
   // Both files are public and independent. Start together so the first render
   // does not wait for one network round-trip before requesting the other.
@@ -489,7 +511,7 @@ async function boot(){
   if(handedTenant)state.tenantId=handedTenant.slice(0,120);
   if(handedStore)state.storeId=handedStore.slice(0,120);
   if(!state.workspaceName&&state.workspaceKey)state.workspaceName=inferredWorkspaceName(state.workspaceKey);
-  writeStored();applyHostTokens();buildUi();applyProgressiveHomeFocus();startCycleRefresh();queueMicrotask(sendTrafficBeacon);
+  writeStored();applyHostTokens();buildUi();applyProgressiveHomeFocus();startCycleRefresh();queueMicrotask(sendTrafficBeacon);queueMicrotask(startPointsPresence);
 }
 window.EKODIShell={
   setContext:mergeContext,

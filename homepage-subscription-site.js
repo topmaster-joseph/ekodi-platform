@@ -1,5 +1,6 @@
 import {resolveHomepageDesign} from './homepage-design-catalog.js';
 import {HOMEPAGE_DESIGN_CSS,designVariables,renderDesignModule} from './homepage-design-view.js';
+import {homepagePhotoPath,homepagePhotosEnabled,HOMEPAGE_PHOTO_NOTE} from './homepage-photo.js';
 // EKODIBIZ 홈페이지 구독으로 자동 개설되는 사이트(https://ekodi.kr/hp-xxxxxxxx) 공개 화면.
 // 데이터: public.homepage_site_public(p_slug) — 공개 전(준비 중)에는 이름·연락처를 노출하지 않는다.
 // 개인·매장·기관·단체·조직·행사 공용 한 페이지 템플릿 + 검색엔진용 구조화 데이터(JSON-LD).
@@ -71,12 +72,12 @@ footer{width:min(880px,calc(100% - 32px));margin:0 auto 24px;padding:18px 0;bord
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.gallery figure{margin:0}.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}.gallery figcaption{font-size:12px;color:var(--muted)}
 .events{list-style:none;padding:0;margin:0}.events li{padding:8px 0;border-bottom:1px solid var(--line)}.events p{margin:.2rem 0 0}.post{padding:10px 0;border-bottom:1px solid var(--line)}.post h3{margin:0}.post .date{margin:0;font-size:12px}`;
 
-function shell({ title, description, canonical, robots, jsonLd = '', body, design = null }) {
+function shell({ title, description, canonical, robots, jsonLd = '', body, design = null, note = '' }) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:type" content="website">
 <style>${CSS}${HOMEPAGE_DESIGN_CSS}</style>${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}</head><body${design ? ` class="design-site" data-font="${design.font}" data-density="${design.density}" data-radius="${design.radius}" style="${designVariables(design)}"` : ''}>${body}
-<footer data-site-shell="footer">이 홈페이지는 <a href="https://ekodi.kr/homepage">에코디비즈 홈페이지 구독</a>으로 운영됩니다.</footer></body></html>`;
+<footer data-site-shell="footer">${note ? `<p data-homepage-photo-note>${esc(note)}</p>` : ''}이 홈페이지는 <a href="https://ekodi.kr/homepage">에코디비즈 홈페이지 구독</a>으로 운영됩니다.</footer></body></html>`;
 }
 
 const MEDIA_PATH = /^hp-[a-z0-9]{8}\/[A-Za-z0-9._-]{1,120}$/;
@@ -87,7 +88,7 @@ export function homepageMediaUrl(base, path) {
 const nl2br = (v) => esc(v).replace(/\n/g, '<br>');
 const kdate = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${Number(m[2])}월 ${Number(m[3])}일` : ''; };
 
-export function renderHomepageSiteHtml(site, slug, mediaBase = '') {
+export function renderHomepageSiteHtml(site, slug, mediaBase = '', { aiPhotos = false } = {}) {
   const canonical = `https://ekodi.kr/${String(slug).toLowerCase()}`;
   if (!site) return { status: 404, html: shell({ title: '페이지를 찾을 수 없습니다 · EKODI', description: '요청한 홈페이지가 없습니다.', canonical, robots: 'noindex,nofollow', body: `<main><section><h1>페이지를 찾을 수 없습니다</h1><p>주소를 다시 확인해 주세요.</p></section></main>` }) };
   if (!site.published) return { status: 200, html: shell({ title: '홈페이지 준비 중 · EKODI', description: '홈페이지를 준비하고 있습니다.', canonical, robots: 'noindex,nofollow', body: `<main data-homepage-site="preparing"><section><span class="kicker">준비 중</span><h1>홈페이지를 준비하고 있습니다</h1><p>신청이 접수되어 개설 준비가 진행 중입니다. 공개되면 이 주소에서 바로 볼 수 있습니다.</p></section></main>` }) };
@@ -99,8 +100,12 @@ export function renderHomepageSiteHtml(site, slug, mediaBase = '') {
   const links = (Array.isArray(site.links) ? site.links : []).map((l) => ({ label: String(l?.label || '').slice(0, 40), url: safeHttps(l?.url) })).filter((l) => l.label && l.url).slice(0, 8);
   const map = address ? `https://map.naver.com/p/search/${encodeURIComponent(address)}` : '';
   const info = [phone && `<dt>전화</dt><dd><a href="tel:${esc(tel(phone))}">${esc(phone)}</a></dd>`, address && `<dt>${a.schema === 'Event' ? '장소' : '주소'}</dt><dd>${esc(address)}</dd>`, hours && `<dt>${a.schema === 'Event' ? '일정' : '운영시간'}</dt><dd>${esc(hours)}</dd>`].filter(Boolean).join('');
-  const hero = homepageMediaUrl(mediaBase, site.hero);
-  const gallery = (Array.isArray(site.gallery) ? site.gallery : []).map((g) => ({ url: homepageMediaUrl(mediaBase, g?.path), caption: String(g?.caption || '') })).filter((g) => g.url);
+  const ownHero = homepageMediaUrl(mediaBase, site.hero);
+  const ownGallery = (Array.isArray(site.gallery) ? site.gallery : []).map((g) => ({ url: homepageMediaUrl(mediaBase, g?.path), caption: String(g?.caption || '') })).filter((g) => g.url);
+  // 고객 사진이 없으면 사이트 맞춤 실사 연출 사진으로 채운다(고객 사진이 올라오면 그 사진이 항상 우선).
+  const hero = ownHero || (aiPhotos ? 'https://ekodi.kr' + homepagePhotoPath(slug, 'hero') : '');
+  const gallery = ownGallery.length ? ownGallery : (aiPhotos ? ['g1', 'g2'].map((r) => ({ url: 'https://ekodi.kr' + homepagePhotoPath(slug, r), caption: '' })) : []);
+  const usesAiPhotos = aiPhotos && (!ownHero || !ownGallery.length);
   const posts = Array.isArray(site.posts) ? site.posts : [];
   const events = Array.isArray(site.events) ? site.events : [];
   const design=resolveHomepageDesign(site,slug);
@@ -117,12 +122,12 @@ export function renderHomepageSiteHtml(site, slug, mediaBase = '') {
 ${renderDesignModule(moduleId('hero'),{kicker:a.label,title:site.headline||name,body:site.intro,image:hero,imageAlt:name,artwork:!hero,actions},design)}
 ${ordered.map(role=>sections[role]).join('')}
 </main>`;
-  return { status: 200, html: shell({ title: `${name} · EKODI`, description: site.intro || name, canonical, robots: 'index,follow', jsonLd: homepageSiteJsonLd(site, canonical), body, design }) };
+  return { status: 200, html: shell({ title: `${name} · EKODI`, description: site.intro || name, canonical, robots: 'index,follow', jsonLd: homepageSiteJsonLd(site, canonical), body, design, note: usesAiPhotos ? HOMEPAGE_PHOTO_NOTE : '' }) };
 }
 
 export async function renderHomepageSubscriptionSite(request, env, slug, fetchImpl = fetch) {
   const site = await fetchHomepageSite(slug, env, fetchImpl);
-  const { status, html } = renderHomepageSiteHtml(site, slug, env?.SUPABASE_URL ? `${env.SUPABASE_URL}/storage/v1/object/public/homepage-media/` : '');
+  const { status, html } = renderHomepageSiteHtml(site, slug, env?.SUPABASE_URL ? `${env.SUPABASE_URL}/storage/v1/object/public/homepage-media/` : '', { aiPhotos: homepagePhotosEnabled(env) });
   return new Response(request.method === 'HEAD' ? null : html, {
     status,
     headers: {

@@ -1,0 +1,154 @@
+name: Deploy EKODI Personal Vault (schema + Worker secrets)
+
+# PERSONAL-CREDENTIAL-VAULT-001 stage 1 (owner canary, approved 2026-12-09).
+# Production: applies the additive vault schema (development first, then production) and
+# provisions the ekodi-my Worker secrets. The KEK is generated inside the runner and is
+# CREATE-ONLY: an existing PERSONAL_CREDENTIAL_VAULT_KEK is never replaced, because rotating
+# it without re-wrapping would make every stored secret unreadable. The owner allowlist is
+# copied from the PERSONAL_VAULT_ALLOWED_EMAILS repository secret when present.
+# Values are never printed, committed or uploaded as artifacts.
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261209033000_personal_credential_vault.sql'
+      - 'supabase/migrations/20261209110000_personal_vault_shared_members.sql'
+      - 'scripts/sql/personal-vault-postflight.sql'
+      - 'scripts/deploy-personal-vault-schema.sh'
+      - 'personal-vault-api.js'
+      - 'test/personal-vault-api.test.mjs'
+      - '.github/workflows/deploy-personal-vault.yml'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Exact orchestrator-issued release branch
+        required: true
+        type: string
+      release_task_id:
+        description: Matching orchestrator release task
+        required: true
+        type: string
+      expected_main_sha:
+        description: Exact protected merge SHA
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ekodi-personal-vault-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+
+env:
+  WRANGLER_VERSION: '4.119.0'
+  MY_WORKER: 'ekodi-my'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify additive, owner-scoped migration and tests
+        run: |
+          set -euo pipefail
+          for m in supabase/migrations/20261209033000_personal_credential_vault.sql supabase/migrations/20261209110000_personal_vault_shared_members.sql; do
+            ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$m"
+            ! grep -Eiq 'grant[^;]*(update|delete)[^;]*personal_vault_(keys|audit)' "$m"
+            ! grep -Eiq 'grant[^;]*to[[:space:]]+anon' "$m"
+          done
+          bash -n scripts/deploy-personal-vault-schema.sh
+          node scripts/validate-supabase-public-grants.mjs
+          node --test test/personal-vault-api.test.mjs
+
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+      EXPECTED_SHA: ${{ inputs.expected_main_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify protected merge and exact release provenance
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Apply and verify schema (development, then production)
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          token="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          test -n "$token" || { echo 'Protected Supabase credential unavailable; no writes'; exit 1; }
+          echo "::add-mask::$token"
+          export SUPABASE_ACCESS_TOKEN="$token"
+          bash scripts/deploy-personal-vault-schema.sh lxcxwbdwwojjkgybbqii
+          bash scripts/deploy-personal-vault-schema.sh renzehysxirjilvdxacv
+      - name: Provision ekodi-my vault secrets (KEK create-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALLOWED_EMAILS: ${{ secrets.PERSONAL_VAULT_ALLOWED_EMAILS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "${CLOUDFLARE_API_TOKEN:-}" && test -n "${CLOUDFLARE_ACCOUNT_ID:-}"
+          npx --yes wrangler@${WRANGLER_VERSION} secret list --name "$MY_WORKER" --format json > /tmp/pv-existing.json
+          node --input-type=module - <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { randomBytes } from 'node:crypto';
+          const existing = new Set(JSON.parse(readFileSync('/tmp/pv-existing.json', 'utf8')).map(e => e.name));
+          const create = {};
+          const lines = [];
+          if (existing.has('PERSONAL_CREDENTIAL_VAULT_KEK')) lines.push('- PERSONAL_CREDENTIAL_VAULT_KEK: already configured (kept, never rotated here)');
+          else { create.PERSONAL_CREDENTIAL_VAULT_KEK = randomBytes(48).toString('base64url'); lines.push('- PERSONAL_CREDENTIAL_VAULT_KEK: created'); }
+          const emails = String(process.env.ALLOWED_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(s => /^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/.test(s));
+          if (emails.length) { create.PERSONAL_VAULT_ALLOWED_EMAILS = emails.join(','); lines.push(`- PERSONAL_VAULT_ALLOWED_EMAILS: set (${emails.length} address(es))`); }
+          else lines.push('- PERSONAL_VAULT_ALLOWED_EMAILS: repository secret missing — vault stays closed (503) until the owner adds it and this workflow is re-run');
+          writeFileSync('/tmp/pv-create.json', JSON.stringify(create));
+          writeFileSync('/tmp/pv-summary.md', `### EKODI personal vault secrets\n${lines.join('\n')}\n`);
+          NODE
+          status=0
+          if [ "$(cat /tmp/pv-create.json)" != '{}' ]; then
+            npx --yes wrangler@${WRANGLER_VERSION} secret bulk /tmp/pv-create.json --name "$MY_WORKER" > /tmp/pv-bulk.log 2>&1 || status=$?
+            grep -v -F -f <(node -e 'const o=require("/tmp/pv-create.json");console.log(Object.values(o).join("\n"))') /tmp/pv-bulk.log | sed 's/^/wrangler: /' || true
+            rm -f /tmp/pv-bulk.log
+          fi
+          shred -u /tmp/pv-create.json 2>/dev/null || rm -f /tmp/pv-create.json
+          rm -f /tmp/pv-existing.json
+          echo "wrangler secret bulk exit=$status"
+          test "$status" -eq 0
+          cat /tmp/pv-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Read back status (no secrets)
+        run: |
+          set -euo pipefail
+          sleep 10
+          curl -fsS --max-time 20 https://ekodi.kr/my/api/vault/status | tee /tmp/pv-status.json
+          echo >> "$GITHUB_STEP_SUMMARY"; echo "status: $(cat /tmp/pv-status.json)" >> "$GITHUB_STEP_SUMMARY"

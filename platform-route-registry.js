@@ -1,7 +1,7 @@
 export const PLATFORM_ROUTE_REGISTRY=Object.freeze({
   canonical:Object.freeze(['admin','my','auth','api','mcp','webhooks','health','connect']),
   platformServices:Object.freeze([
-    'ai','author','bible','biz','books','business','cafe','church','cloud','community','cmpmyi','delivery','dev','developer','edu','education','energy','ekodilab','ekodimall','ekodimission','ekodipay','event','experience','finance-api','give','history','homepage','insurance','invest','journal','lab','life','live','local-commerce','login','logout','mail','mall','management','marketing','marketing-api','marketing-connect-api','marketing-publish-api','media','merit','messenger','mission','money','o2o','office','pay','personal-finance-api','preview','print','promotion','privacy','publish','publishing','research','shell','singles','social','status','storage','stores','support','tax','terms','trade','try','video','volunteer','work','workspace-api','www'
+    'ai','author','bible','biz','books','business','cabinet','cafe','church','churches','cloud','community','cmpmyi','delivery','dev','developer','edu','education','energy','ekodilab','ekodimall','ekodimission','ekodipay','event','experience','finance-api','give','gongbang','history','homepage','insurance','invest','journal','lab','life','live','local-commerce','login','logout','mail','mall','management','marketing','marketing-api','marketing-connect-api','marketing-publish-api','media','merit','messenger','mission','modu-ai','money','o2o','office','pay','personal-finance-api','pillars','preview','print','promotion','privacy','publish','publishing','research','shell','singles','social','stats','status','storage','stores','support','tax','terms','trade','trend','try','video','volunteer','work','workspace-api','www'
   ]),
   retiredIdentityPrefixes:Object.freeze(['group','org','personal','project','space','user']),
 });
@@ -28,6 +28,8 @@ export const PLATFORM_EXECUTION_SURFACES=Object.freeze([
   Object.freeze({id:'energy',prefix:'/energy',binding:'ENERGY',virtualHost:platformHost('energy')}),
   Object.freeze({id:'experience',prefix:'/experience',binding:'EXPERIENCE',virtualHost:platformHost('exp')}),
   Object.freeze({id:'developer',prefix:'/developer',binding:'EXPERIENCE',virtualHost:platformHost('dev')}),
+  // 에코디공방: logical surface on the shared Experience runtime (no new Worker or subdomain).
+  Object.freeze({id:'gongbang',prefix:'/gongbang',binding:'EXPERIENCE',preservePrefix:true,basePathAware:true}),
   Object.freeze({id:'finance-api',prefix:'/finance-api',binding:'FINANCE',virtualHost:platformHost('finance-api'),basePathAware:true}),
   Object.freeze({id:'journal',prefix:'/journal',binding:'JOURNAL',virtualHost:platformHost('journal'),basePathAware:true}),
   Object.freeze({id:'life',prefix:'/life',binding:'LIFE',virtualHost:platformHost('life')}),

@@ -5,6 +5,7 @@ import authCore from './auth-worker-core.js';
 import { verifyGitHubActionsOidc } from './github-actions-oidc.js';
 import { accessGrantIsActive, accessRolePreset, effectiveAccessCapabilities, parseCapabilityList } from './access-governance.js';
 import { tenantAdminCapabilitiesForRole } from './tenant-admin-policy.js';
+import { classifyOwnerFastLane, ownerFastLaneApproval } from './owner-fast-lane-policy.js';
 
 const TERMINAL_STATES=new Set(['completed','blocked','failed','cancelled']);
 const CANCELLABLE_STATES=new Set(['received','triaged','assigned']);
@@ -549,11 +550,15 @@ export async function submitOrchestratorTask(env,identity,args={}){
   ]);
   try{
     const authority=await resolveCommandAuthority(db,identity,target);
+    // Constitution 8D: a DB-verified super administrator skips only the human-approval wait.
+    const fastLane=classifyOwnerFastLane({authority,intent,target,risk,agent});
+    const humanApproval=ownerFastLaneApproval({taskId:id,authority,decision:fastLane,approvedAt:created});
+    await appendEvent(db,id,'received','received',humanApproval?`super-admin:${authority.personId}`:'ekodi-orchestrator',`release_lane_${fastLane.lane}`,{policyId:fastLane.policyId,lane:fastLane.lane,reason:fastLane.reason,categories:fastLane.categories});
     await ingestEkodiPulse(env,{
       taskId:id,goal:intent,risk,target,
       delegation:{allowed:true,reversible:true,audited:true,preflightVerified:true,verificationDefined:true},
-      context:{source:'mcp',orchestratorTaskId:id,requesterBound:true,authorityTransfer:false,branchRef,deploymentRequested,authority},
-      event:{id:`pulse_${id}`.slice(0,120),kind:'external_ai_request',source:'mcp',summary:intent,changeClass:deploymentRequested?'yellow':'green',actionable:true,requiresHumanDecision:risk==='high'||risk==='critical'},
+      context:{source:'mcp',orchestratorTaskId:id,requesterBound:true,authorityTransfer:false,branchRef,deploymentRequested,releaseLane:fastLane.lane,...(humanApproval?{humanApproval}:{}),authority},
+      event:{id:`pulse_${id}`.slice(0,120),kind:'external_ai_request',source:'mcp',summary:intent,changeClass:deploymentRequested?'yellow':'green',actionable:true,requiresHumanDecision:!humanApproval&&(risk==='high'||risk==='critical'||fastLane.confirmRequired)},
     });
     const assigned=now();
     await db.prepare("UPDATE ekodi_orchestrator_tasks SET state='assigned',state_version=state_version+1,assigned_worker='ekodi-command-plane',updated_at=? WHERE task_id=? AND requester_id=? AND state='received'").bind(assigned,id,requester).run();

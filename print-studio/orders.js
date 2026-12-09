@@ -15,7 +15,7 @@
   const ownId=id=>/^[a-f0-9-]{36}$/i.test(String(id||''));
   const statusText=(node,value,isError=false)=>{node.textContent=value;node.dataset.error=String(Boolean(isError))};
   const loginUrl=()=>{
-    const target=location.origin+location.pathname+location.search; // exact previous page, not /my
+    const target=location.origin+location.pathname+location.search+location.hash; // exact previous page, not /my
     return '/auth/?site=print&return_to='+encodeURIComponent(target);
   };
   $('printLogin').href=loginUrl();
@@ -86,6 +86,118 @@
     if(code.startsWith('request_failed_'))return '접수 또는 조회를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.';
     return '처리에 실패했습니다. 입력 내용과 연결 상태를 확인해 주세요.';
   }
+  // Reuse the authenticated customer's private order artwork, never operator-visible
+  // artwork belonging to another user. Role is rechecked on every preparation.
+  let ownerWorkspaceRows=[], ownerWorkspaceId='', ownerFileRevision=0;
+  const ownerFormats={cards:'명함 양면 90×50 mm',banners:'현수막 3000×900 mm',flyers:'A4 세로 4분할 재단',posters:'A3',stickers:'스티커 규격 업체 협의',booklets:'A5 리플릿·책자'};
+  function ownerCount(){
+    const n=Number($('ownerPrintQuantity').value),kind=$('ownerPrintKind').value,format=$('ownerPrintFormat').value;
+    const four=kind==='flyers'&&/A4/i.test(format)&&/4\s*(?:분할|장|up)/i.test(format);
+    $('ownerPrintCount').textContent=Number.isInteger(n)&&n>=1&&n<=100000
+      ?'완성품 '+n.toLocaleString('ko-KR')+'개'+(four?' · A4 원지 '+Math.ceil(n/4).toLocaleString('ko-KR')+'매 이상 (4분할, 여유분 별도)':''):'수량은 1~100,000 사이의 정수로 입력하세요.';
+    return four;
+  }
+  function resetOwnerFiles(){
+    ++ownerFileRevision;
+    const files=$('ownerPrintFile');files.replaceChildren(new Option('시안을 먼저 선택하세요',''));files.disabled=true;
+  }
+  function renderOwnerDesigns(){
+    const design=$('ownerPrintDesign');
+    design.replaceChildren(new Option('새 원본 첨부',''));
+    const kind=$('ownerPrintKind').value;
+    for(const row of ownerWorkspaceRows.filter(x=>x.product_key===kind))
+      design.append(new Option((row.headline||row.format_label||PRODUCTS[kind])+' · '+formatDate(row.created_at),row.id));
+    resetOwnerFiles();
+  }
+  function hideOwnerWorkspace(){
+    ownerWorkspaceRows=[];ownerWorkspaceId='';$('ownerPrintWorkspace').hidden=true;renderOwnerDesigns();
+  }
+  async function showOwnerWorkspace(rows,auth,allowed){
+    if(!allowed||session()?.userId!==auth.userId)return;
+    ownerWorkspaceRows=rows.filter(x=>x.owner_id===auth.userId&&ownId(x.id)&&PRODUCTS[x.product_key]);
+    ownerWorkspaceId=auth.userId;
+    renderOwnerDesigns();ownerCount();$('ownerPrintWorkspace').hidden=false;
+  }
+  $('ownerPrintKind').addEventListener('change',()=>{
+    $('ownerPrintFormat').value=ownerFormats[$('ownerPrintKind').value]||'';
+    $('ownerPrintName').value='';renderOwnerDesigns();ownerCount();
+  });
+  $('ownerPrintPreset').addEventListener('change',()=>{
+    if($('ownerPrintPreset').value)$('ownerPrintQuantity').value=$('ownerPrintPreset').value;
+    ownerCount();
+  });
+  $('ownerPrintQuantity').addEventListener('input',()=>{
+    $('ownerPrintPreset').value='';ownerCount();
+  });
+  $('ownerPrintFormat').addEventListener('input',ownerCount);
+  $('ownerPrintDesign').addEventListener('change',async()=>{
+    resetOwnerFiles();
+    const revision=ownerFileRevision,auth=session();
+    const row=ownerWorkspaceRows.find(x=>x.id===$('ownerPrintDesign').value&&x.owner_id===auth?.userId);
+    if(!row)return;
+    $('ownerPrintName').value=row.headline||PRODUCTS[row.product_key]+' 제작';
+    $('ownerPrintFormat').value=row.format_label;ownerCount();
+    try{
+      const items=await storageList(auth.userId,row.id);
+      if(revision!==ownerFileRevision||session()?.userId!==auth.userId||ownerWorkspaceId!==auth.userId)return;
+      const select=$('ownerPrintFile');select.replaceChildren(new Option('새 파일 첨부',''));
+      for(const item of items)select.append(new Option(item.name.split('.').pop().toUpperCase()+' 원본 · '+formatDate(item.created_at),item.name));
+      select.disabled=false;
+      if(items.length===1)select.value=items[0].name;
+      statusText($('ownerPrintStatus'),items.length?'기존 인쇄 원본을 선택할 수 있습니다.':'첨부된 원본이 없어 새 파일을 첨부해야 합니다.');
+    }catch{if(revision===ownerFileRevision)statusText($('ownerPrintStatus'),'기존 파일 조회 실패. 새 원본을 첨부할 수 있습니다.',true);}
+  });
+  $('ownerPrintPrepare').addEventListener('click',async()=>{
+    const auth=session(),button=$('ownerPrintPrepare'),msg=$('ownerPrintStatus');
+    if(!auth||auth.userId!==ownerWorkspaceId)return statusText(msg,'통합 로그인 후 권한을 다시 확인하세요.',true);
+    const kind=$('ownerPrintKind').value,format=clean($('ownerPrintFormat').value,120),name=clean($('ownerPrintName').value,80),quantity=Number($('ownerPrintQuantity').value);
+    if(!PRODUCTS[kind]||!format||!Number.isInteger(quantity)||quantity<1||quantity>100000)return statusText(msg,'종류·규격·수량을 확인하세요.',true);
+    const four=ownerCount(),revision=ownerFileRevision;
+    const row=ownerWorkspaceRows.find(x=>x.id===$('ownerPrintDesign').value&&x.owner_id===auth.userId&&x.product_key===kind);
+    const filename=$('ownerPrintFile').value;
+    button.disabled=true;
+    try{
+      if((await rest('/rest/v1/rpc/is_platform_admin'))!==true)throw Error('authorization_required');
+      let file=null;
+      if(filename){
+        if(!row||!/^[a-f0-9-]{36}\.(pdf|png|jpe?g)$/i.test(filename))throw Error('invalid_file');
+        const response=await fetch(API+'/storage/v1/object/authenticated/ekodi-print-artwork/'+auth.userId+'/'+row.id+'/'+filename,{
+          headers:{apikey:KEY,authorization:'Bearer '+auth.token},cache:'no-store'
+        });
+        if(!response.ok)throw Error('files_unavailable');
+        const blob=await response.blob();
+        const ext=filename.split('.').pop().toLowerCase(),type=ext==='pdf'?'application/pdf':ext==='png'?'image/png':'image/jpeg';
+        if(blob.size<=0||blob.size>20*1024*1024)throw Error('invalid_file');
+        file=new File([blob],filename,{type});
+      }
+      if(session()?.userId!==auth.userId||ownerWorkspaceId!==auth.userId||revision!==ownerFileRevision)throw Error('authorization_required');
+      form.reset();
+      open({kind,format,quantity,design:{headline:name||PRODUCTS[kind]+' 제작',finish:four?'4분할 재단':'업체 협의'}});
+      $('serviceMode').value='ready_to_print';
+      if(four)$('orderNotes').value='완성 전단지 '+quantity+'장 / A4 원지 '+Math.ceil(quantity/4)+'매 이상 / 4분할 재단 / 여유분 별도. 실제 원지 매수 및 재단비는 견적 시 확인.';
+      if(file){
+        const transfer=new DataTransfer();transfer.items.add(file);$('artworkFile').files=transfer.files;
+        await updatePreflight();
+      }
+      statusText(msg,'견적 요청 창을 준비했습니다. '+(file?'기존 원본을 불러왔습니다.':'인쇄 원본을 첨부하세요.')+' 최종 확인 후 접수하세요.');
+    }catch(error){statusText(msg,friendlyError(error),true);}
+    finally{button.disabled=false;}
+  });
+  $('headerPrintLogin').href=loginUrl();
+  function refreshHeader(auth){
+    // 로그인 후에는 상단 탭(진행 현황)과 겹치므로 버튼을 숨긴다.
+    $('headerPrintLogin').href=loginUrl();
+    $('headerPrintLogin').textContent='로그인';
+    $('headerPrintLogin').hidden=!!auth;
+    // Workspace intro login (/print/designs/, /print/orders/) disappears once signed in.
+    const viewLogin=document.getElementById('printViewLogin');
+    if(viewLogin)viewLogin.hidden=!!auth;
+  }
+  window.addEventListener('storage',event=>{
+    if(event.key===SESSION_KEY||event.key===null){
+      hideOwnerWorkspace();form.reset();panel.hidden=true;loadOrders().catch(()=>{});
+    }
+  });
   function promptLogin(){
     const url=loginUrl();
     $('printLogin').href=url;
@@ -139,7 +251,7 @@
     statusText(status,PRODUCTS[currentKind]+' · '+currentSpec+' · '+currentQuantity+'개 견적을 요청할 수 있습니다. 실제 제작은 견적 승인과 별도 결제 확인 이후 진행됩니다.');
   }
   window.EKODIPrintOrders={open};
-  $('cardOrderButton').addEventListener('click',()=>open({kind:'cards',format:'명함 양면 90×50 mm',quantity:200,design:{}}));
+  $('cardOrderButton')?.addEventListener('click',()=>open({kind:'cards',format:'명함 양면 90×50 mm',quantity:200,design:{}}));
   $('closePrintOrder').addEventListener('click',()=>{panel.hidden=true;});
   async function uploadArtwork(file,auth,requestId){
     const type=String(file?.type||'').toLowerCase();
@@ -342,6 +454,9 @@
       if(milestones.length){const last=milestones[milestones.length-1];card.append(cell('제작 진행',EVENTS[last.event_key]||last.event_key));}
       if(accepted && item.fulfillment_mode==='courier')card.append(deliveryForm(item,delivery.find(x=>x.request_id===item.id)));
       card.append(artworkControls(item,true));
+      const again=el('button','같은 사양으로 재주문 요청','button');again.type='button';
+      again.addEventListener('click',()=>open({kind:item.product_key,format:item.format_label,quantity:item.quantity,design:{headline:item.headline||''}}));
+      card.append(again);
       history.append(card);
     }
   }
@@ -420,19 +535,21 @@
   async function loadOrders(){
     const auth=session();
     $('managerActivationPanel').hidden=true;
+    $('operatorPanel').hidden=true;
+    hideOwnerWorkspace();refreshHeader(auth);
     $('printLogin').hidden=!!auth;
     history.replaceChildren();
     if(!auth)return promptLogin();
     statusText($('memberStatus'),'내 인쇄 요청과 견적을 확인하고 있습니다.');
     try{
-      const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
+      const ownerRows=await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,headline,notes,fulfillment_mode,created_at&owner_id=eq.'+auth.userId+'&order=created_at.desc&limit=30');
       const perms=await list('print_service_operators?select=role,active&user_id=eq.'+auth.userId+'&limit=1');
       const operator=perms.some(p=>p.active===true);
-      if(!operator){
-        let centralAdmin=false;
-        try{centralAdmin=(await rest('/rest/v1/rpc/is_platform_admin'))===true;}catch{}
-        $('managerActivationPanel').hidden=!centralAdmin;
-      }
+      let centralAdmin=false;
+      try{centralAdmin=(await rest('/rest/v1/rpc/is_platform_admin'))===true;}catch{}
+      if(session()?.userId!==auth.userId)return;
+      $('managerActivationPanel').hidden=operator||!centralAdmin;
+      await showOwnerWorkspace(ownerRows,auth,centralAdmin);
       const operatorRows=operator?await list('print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,notes,fulfillment_mode,created_at&order=created_at.desc&limit=30'):ownerRows;
       // All results remain row-level filtered by the identity provider.
       const allIds=[...new Set([...ownerRows,...operatorRows].map(r=>r.id))].filter(ownId);
@@ -443,6 +560,7 @@
         list('print_fulfillment_events?select=request_id,event_key,created_at&'+filter+'&order=created_at.asc'),
         list('print_delivery_details?select=request_id&'+filter)
       ]);
+      if(session()?.userId!==auth.userId)return;
       renderCustomer(ownerRows,quotes,acceptances,events,delivery);
       $('operatorPanel').hidden=!operator;
       if(operator)renderOperator(operatorRows,quotes,acceptances,perms[0]?.role);
@@ -467,6 +585,40 @@
     finally{button.disabled=!$('managerActivateConsent').checked;}
   });
   $('loadPrintOrders').addEventListener('click',loadOrders);
+  // Brand Leaflet Studio (/print/leaflets/) hands its generated print PDF over through
+  // same-origin IndexedDB, never the URL. One-time, owner's browser only, 2-hour expiry.
+  const HANDOFF_DB='ekodi-print-handoff',HANDOFF_STORE='files',HANDOFF_KEY='leaflet',HANDOFF_HASH='#leaflet-handoff';
+  function handoffTx(mode,fn){
+    return new Promise((ok,no)=>{
+      if(!window.indexedDB)return no(Error('no_idb'));
+      const r=indexedDB.open(HANDOFF_DB,1);
+      r.onupgradeneeded=()=>r.result.createObjectStore(HANDOFF_STORE);
+      r.onerror=()=>no(r.error);
+      r.onsuccess=()=>{const t=r.result.transaction(HANDOFF_STORE,mode),q=fn(t.objectStore(HANDOFF_STORE));
+        t.oncomplete=()=>{r.result.close();ok(q&&q.result)};t.onerror=t.onabort=()=>{r.result.close();no(t.error)}};
+    });
+  }
+  async function importLeafletHandoff(){
+    if(location.hash!==HANDOFF_HASH)return;
+    let rec=null;
+    try{rec=await handoffTx('readonly',s=>s.get(HANDOFF_KEY));}catch{return;}
+    const blob=rec&&rec.blob;
+    if(!rec||!(blob instanceof Blob)||blob.type!=='application/pdf'||blob.size<=0||blob.size>20*1024*1024||Date.now()-Number(rec.at)>7200000){
+      statusText($('memberStatus'),'리플릿 스튜디오에서 넘어온 파일이 없거나 만료됐습니다. 스튜디오에서 다시 「인쇄 주문」을 눌러 주세요.',true);return;
+    }
+    const spec={kind:'booklets',format:clean(rec.format||'A4 3단 접지 리플릿 · 297×210 mm',120),quantity:Number.isInteger(+rec.quantity)&&+rec.quantity>0&&+rec.quantity<=100000?+rec.quantity:100,design:{headline:clean(rec.title||'브랜드 리플릿',80),finish:'3단 접지'}};
+    if(!session()){open(spec);promptLogin();statusText(status,'로그인하면 리플릿 스튜디오에서 만든 인쇄 파일이 자동으로 첨부됩니다.');return;}
+    form.reset();open(spec);
+    $('serviceMode').value='ready_to_print';
+    const file=new File([blob],clean(rec.name||'brand-leaflet.pdf',180),{type:'application/pdf'});
+    const transfer=new DataTransfer();transfer.items.add(file);$('artworkFile').files=transfer.files;
+    await updatePreflight().catch(()=>{});
+    $('orderNotes').value=clean('브랜드 리플릿 스튜디오 제작 · A4(297×210 mm) 3단 접지 리플릿 양면 2쪽(1쪽 겉면, 2쪽 안쪽면) · 접지 방식·용지·수량은 견적 시 확인',1000);
+    try{await handoffTx('readwrite',s=>s.delete(HANDOFF_KEY));}catch{}
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    statusText(status,'리플릿 스튜디오에서 만든 인쇄 파일을 첨부했습니다. 수량·연락처를 확인하고 견적을 요청하세요. 결제·발주는 견적 승인 이후 별도로 진행됩니다.');
+  }
   if(session())restorePending();
+  importLeafletHandoff().catch(()=>{});
   loadOrders().catch(()=>{});
 })();

@@ -19,6 +19,14 @@ on:
       - 'qtin-order-worker.js'
       - 'qtin-order-entry.js'
       - 'ekodipay-gateway.js'
+      - 'print-pay-worker.js'
+      - 'print-pay-core.js'
+      - 'print-studio/unit-prices.json'
+      - 'migrations/202612090100_print_pay_orders.sql'
+      - 'test/print-pay.test.mjs'
+      - 'ekodipay-link.js'
+      - 'migrations/202612091800_ekodipay_links.sql'
+      - 'test/ekodipay-link.test.mjs'
       - 'migrations/0201_qtin_group_orders.sql'
       - 'migrations/0202_qtin_buyer_accounts.sql'
       - 'migrations/0203_qtin_product_intros.sql'
@@ -67,13 +75,17 @@ jobs:
           node --check qtin-order-entry.js
           node --check ekodipay-gateway.js
           node --check ekodipay-core.js
-          node --test test/qtin-order.test.mjs test/ekodipay-core.test.mjs
+          node --check print-pay-worker.js
+          node --check print-pay-core.js
+          node --check ekodipay-link.js
+          node --test test/qtin-order.test.mjs test/ekodipay-core.test.mjs test/print-pay.test.mjs test/ekodipay-link.test.mjs
           node scripts/validate-additive-migrations.mjs
           grep -Fq 'ekodi.kr/qtin*' wrangler.qtin-order.toml
-          # Payments may be enabled only with a test_ client key (operator-only test orders);
-          # a live_ key must never be committed here without a separate, explicit release.
+          grep -Fq 'ekodi.kr/print/pay*' wrangler.qtin-order.toml
+          grep -Fq 'ekodi.kr/ekodipay/link*' wrangler.qtin-order.toml
+          # Live MID (2026-12-09): both Toss keys are Worker secrets only; no key may be committed here.
           grep -Eq '^PAYMENTS_ENABLED = "(false|true)"$' wrangler.qtin-order.toml
-          grep -Eq '^TOSS_CLIENT_KEY = "(test_ck_[A-Za-z0-9]+)?"$' wrangler.qtin-order.toml
+          ! grep -Eq '^\s*TOSS_CLIENT_KEY\s*=' wrangler.qtin-order.toml
           ! grep -Eq 'live_(g?ck|g?sk)_' wrangler.qtin-order.toml
           ! grep -Eq '^\s*TOSS_SECRET_KEY\s*=' wrangler.qtin-order.toml
           grep -Fq 'DATA_MODE = "isolated-staging"' wrangler.qtin-order.staging.toml
@@ -147,6 +159,8 @@ jobs:
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/0204_qtin_order_delivery.sql
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/0205_qtin_operator_notice_outbox.sql
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202611240210_qtin_order_approval.sql
+          npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612090100_print_pay_orders.sql
+          npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612091800_ekodipay_links.sql
       - name: Deploy production worker
         shell: bash
         run: |
@@ -194,4 +208,26 @@ jobs:
           done
           echo "Production verification failed: page=$page_code church=$church_code health=$health_code admin_api=$admin_code admin_page=$admin_page"
           head -c 600 /tmp/qtin-health.json || true
+          exit 1
+      - name: Verify production EKODI Pay payment link boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 18); do
+            health=$(curl -sS -o /tmp/paylink-health.json -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/ekodipay/link/api/health' || true)
+            admin=$(curl -sS -o /tmp/paylink-admin.html -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/ekodipay/link/admin' || true)
+            list=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/ekodipay/link/api/links' || true)
+            missing=$(curl -sS -o /tmp/paylink-missing.html -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/ekodipay/link/AAAAAAAAAAAAAAAAAAAAAA' || true)
+            home=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/ekodipay/' || true)
+            if [[ "$health" == 200 && "$admin" == 200 && "$list" == 401 && "$missing" == 404 && "$home" == 200 ]] \
+              && grep -Fq '"service":"ekodipay-link"' /tmp/paylink-health.json \
+              && grep -Fq '결제링크 만들기' /tmp/paylink-admin.html \
+              && ! grep -Eq '(live|test)_g?sk_' /tmp/paylink-admin.html /tmp/paylink-missing.html; then
+              echo "EKODI Pay link verified: health=$health admin=$admin list=$list missing=$missing ekodipay_home=$home"
+              cat /tmp/paylink-health.json
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "EKODI Pay link verification failed: health=$health admin=$admin list=$list missing=$missing home=$home"
           exit 1

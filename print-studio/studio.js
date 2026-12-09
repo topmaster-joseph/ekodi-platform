@@ -18,6 +18,13 @@
     booklets:['우리의 이야기','작은 실천이 만드는 변화','책자 표지에 들어갈 문구를 입력하세요']
   };
   const part = location.pathname.replace(/\/+$/,'').split('/')[2] || 'banners';
+  const view = document.body && document.body.dataset ? document.body.dataset.printView : '';
+  const tab = view || 'home'; // 상품별 제작 화면은 모두 '홈(디자인 제작)' 탭
+  document.querySelectorAll('[data-print-tab]').forEach((a) => {
+    if (a.dataset && a.dataset.printTab === tab) a.setAttribute('aria-current','page');
+  });
+  // /print/designs/ and /print/orders/ reuse the library/order scripts; no proof editor there.
+  if (view === 'designs' || view === 'orders' || view === 'status') return;
   const category = items[part] ? part : 'banners';
   const product = items[category];
   document.querySelectorAll('[data-product]').forEach((a) => {
@@ -129,6 +136,36 @@
   $('designForm').addEventListener('input',(event)=>{if(event.target.id!=='approve')changed();});
   $('designForm').addEventListener('change',(event)=>{if(event.target.id!=='approve')changed();});
   $('approve').addEventListener('change',refresh);
+  /* 홈 편집기 → 내 시안: SVG 시안을 인쇄용 PNG(최대 300 PPI, 긴 변 6000 px)로 바꿔 본인 보관함에 저장하고 내 시안으로 이동 */
+  async function pngFor(d) {
+    const ppm=Math.min(300/25.4,6000/Math.max(d.width,d.height));
+    const w=Math.max(1,Math.round(d.width*ppm)),h=Math.max(1,Math.round(d.height*ppm));
+    const svg=svgFor(d).replace(' width="'+d.width+'mm" height="'+d.height+'mm"',' width="'+w+'" height="'+h+'"');
+    const img=new Image();img.decoding='sync';
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    await img.decode();
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const g=c.getContext('2d');g.fillStyle=d.background;g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+    return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('render')),'image/png'));
+  }
+  let saving=false;
+  async function saveToDesigns() {
+    const d=info();
+    if(!d.headline){$('designForm').reportValidity();return status('제목을 입력해 주세요.',true);}
+    if(saving)return;
+    if(!window.EKODIPrintSaveDesign)return status('저장 기능을 불러오지 못했습니다. 새로고침해 주세요.',true);
+    saving=true;$('saveToDesigns').disabled=true;status('내 시안에 저장하는 중…');
+    try{
+      const blob=await pngFor(d);
+      const id=await window.EKODIPrintSaveDesign({blob,kind:category,title:d.headline,format:d.label,fileName:'EKODI-'+category+'-'+Date.now()+'.png'});
+      status('저장했습니다. 내 시안으로 이동합니다.');
+      location.href='/print/designs/#d='+id;
+    }catch(e){
+      const m=e&&e.message;
+      status(m==='login'?'상단 「로그인」 후 다시 저장해 주세요. (편집 내용은 이 화면에 그대로 있습니다)':m==='quota'?'내 시안 보관함 한도(30건·150MB)에 도달했습니다. 내 시안에서 지난 시안을 정리해 주세요.':'저장하지 못했습니다. 다시 시도해 주세요.',true);
+    }finally{saving=false;$('saveToDesigns').disabled=false;}
+  }
+  $('saveToDesigns').addEventListener('click',saveToDesigns);
   $('exportSvg').addEventListener('click',saveSvg);
   $('printPdf').addEventListener('click',()=>window.print());
   $('requestQuote').addEventListener('click',emailRequest);

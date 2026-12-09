@@ -16,6 +16,7 @@ import { buildBrokerReadOnlyView, kisReadOnlyConfig } from './invest-broker-read
 import { buildStrategyLab } from './invest-strategy-lab.js';
 import { screenShortTermValue } from './invest-short-term-value-engine.js';
 import { fetchInvestOpenDart } from './invest-opendart-readonly.js';
+import { fetchOfficialDailyClose, markLedgerToOfficialClose, normalizeSymbols, officialDataKey, officialSyncDue, kstDate, OFFICIAL_DATA_SOURCE, OFFICIAL_DATA_BASIS } from './invest-official-market-data.js';
 import { STAGE2_PAPER_PRESET_ID,STAGE2_PAPER_AUTOMATION,validatedStage2PaperPreset,stage2PaperPresetEligibility } from './invest-stage2-paper-preset.js';
 
 const clean=(value,max=240)=>String(value??'').trim().slice(0,max);
@@ -133,7 +134,8 @@ async function status(request,env,ctx){
   policy:account.policy,policyMissing:missingPolicyFields(account.policy),policyFingerprint:policyFingerprint(account.policy),
   policyFields:Object.fromEntries(Object.entries(AUTOPILOT_POLICY_FIELDS).map(([k,v])=>[k,{label:v.label,type:v.type,values:v.values||null,min:v.min??null,max:v.max??null}])),
   hardLimits:AUTOPILOT_HARD_LIMITS,allocationExample:ALLOCATION_EXAMPLE,
-  paper:{...view,startedAt:account.paperStartedAt,returnPct:view.startEquity>0?view.equity/view.startEquity-1:null,validation,dataBasis:'paper_owner_supplied_quotes'},
+  paper:{...view,startedAt:account.paperStartedAt,returnPct:view.startEquity>0?view.equity/view.startEquity-1:null,validation,dataBasis:view.positions.length&&view.positions.every(p=>p?.priceSource===OFFICIAL_DATA_SOURCE)?'paper_official_daily_close':'paper_owner_supplied_quotes'},
+  officialData:await officialDataStatus(env,ctx),
   sentinel,liveActivation:{eligible:live.eligible,blockers:live.blockers},disclosureAcknowledgedAt:account.disclosureAckAt,
   broker:AUTOPILOT_BROKER_STATUS,
   orders:(orders.results||[]).map(o=>({...o,risk_reasons:parse(o.risk_reasons_json,[]),risk_reasons_json:undefined})),
@@ -570,10 +572,56 @@ async function snapshotEquity(env,ctx,account,now){
   .bind(ctx.subject.type,ctx.subject.key,tradeDay(now),view.equity,view.startEquity,nowIso()).run();
 }
 
+// INVEST-OFFICIAL-DATA-001: once per KST day after 14:00, mark paper holdings to the official
+// daily close (공공데이터포털). Valuation only: never creates orders, never touches live trading.
+async function syncOfficialDailyClose(env,ctx,account,now,options={}){
+ if(!account.paperStartedAt)return {skipped:'paper_not_started'};
+ const symbols=normalizeSymbols((account.ledger.positions||[]).map(p=>p?.symbol));
+ if(!symbols.length)return {skipped:'no_positions'};
+ const day=kstDate(now);
+ if(!officialSyncDue(now,null))return {skipped:'before_release_window'};
+ let claimed;
+ try{claimed=await env.DB.prepare(`INSERT OR IGNORE INTO investment_official_sync_runs(subject_type,subject_key,sync_day,status,symbols,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`).bind(ctx.subject.type,ctx.subject.key,day,'started',symbols.length,nowIso(),nowIso()).run()}
+ catch{return {skipped:'schema_not_ready'}}
+ if(Number(claimed?.meta?.changes||0)!==1)return {skipped:'already_synced_today'};
+ const finish=(status,marked,error)=>env.DB.prepare(`UPDATE investment_official_sync_runs SET status=?,marked=?,error_code=?,updated_at=? WHERE subject_type=? AND subject_key=? AND sync_day=?`).bind(status,marked,error||null,nowIso(),ctx.subject.type,ctx.subject.key,day).run();
+ if(!officialDataKey(env)){await finish('not_configured',0,'OFFICIAL_DATA_NOT_CONFIGURED');return {status:'not_configured'}}
+ const quotes={},errors=[];
+ for(const symbol of symbols){
+  const r=await fetchOfficialDailyClose(env,symbol,{now,fetchImpl:options.fetchImpl});
+  if(!r.ok){errors.push(`${symbol}:${r.error}`);if(r.error==='OFFICIAL_DATA_KEY_REJECTED')break;continue}
+  quotes[symbol]=r.quote;
+  const q=r.quote;
+  await env.DB.prepare(`INSERT INTO investment_official_daily_quotes(symbol,trade_day,name,market,close_price,prev_close,open_price,high_price,low_price,volume,source,fetched_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+   ON CONFLICT(symbol,trade_day) DO UPDATE SET close_price=excluded.close_price,prev_close=excluded.prev_close,fetched_at=excluded.fetched_at`)
+   .bind(q.symbol,q.tradeDay,q.name,q.market,q.close,q.prevClose,q.open,q.high,q.low,q.volume,q.source,r.fetchedAt).run();
+ }
+ const {ledger,marked}=markLedgerToOfficialClose(account.ledger,quotes);
+ if(marked){
+  // Compare-and-swap: a concurrent paper order wins; the next day's sync re-marks.
+  const swapped=await env.DB.prepare(`UPDATE investment_autopilot_accounts SET paper_ledger_json=?,updated_at=? WHERE subject_type=? AND subject_key=? AND paper_ledger_json=?`)
+   .bind(JSON.stringify(ledger),nowIso(),ctx.subject.type,ctx.subject.key,String(account.row?.paper_ledger_json??'{}')).run();
+  if(Number(swapped?.meta?.changes||0)===1)account.ledger=ledger;
+  else{await finish('ledger_changed',0,'LEDGER_CONCURRENT_UPDATE');return {status:'ledger_changed'}}
+ }
+ const status=errors.length?(marked?'partial':'failed'):'ok';
+ await finish(status,marked,errors[0]?.split(':')[1]||null);
+ await recordEvent(env,ctx,'official_data:sync',status==='failed'?'warning':'info',{day,symbols:symbols.length,marked,errors:errors.slice(0,5)});
+ return {status,marked,errors:errors.length};
+}
+
+async function officialDataStatus(env,ctx){
+ const probe=await readOfficialDataProbe(env);
+ const out={source:OFFICIAL_DATA_SOURCE,basis:OFFICIAL_DATA_BASIS,configured:Boolean(officialDataKey(env))||probe?.status==='ok',probe,realtime:false,usableForOrders:false,lastRun:null};
+ try{out.lastRun=await env.DB.prepare(`SELECT sync_day,status,symbols,marked,error_code,updated_at FROM investment_official_sync_runs WHERE subject_type=? AND subject_key=? ORDER BY sync_day DESC LIMIT 1`).bind(ctx.subject.type,ctx.subject.key).first()||null}catch{out.schemaReady=false}
+ return out;
+}
+
 async function runScheduleForSubject(env,ctx,now){
  const account=await loadAccount(env,ctx);
+ const officialData=await syncOfficialDailyClose(env,ctx,account,now).catch(error=>({status:'error',error:clean(error?.message||error,120)}));
  const sentinel=await runSentinel(env,ctx,account,now);
- const out={subject:ctx.subject.key.slice(0,8),state:account.state,alerts:[],reports:[]};
+ const out={subject:ctx.subject.key.slice(0,8),state:account.state,officialData,alerts:[],reports:[]};
  if(!account.paperStartedAt)return {...out,skipped:'paper_not_started'};
  await snapshotEquity(env,ctx,account,now);
  for(const alert of sentinel.alerts.filter(a=>a.severity==='critical')){
@@ -592,8 +640,49 @@ async function runScheduleForSubject(env,ctx,now){
  return out;
 }
 
+
+// INVEST-OFFICIAL-DATA-002: daily key/provider health probe (any hour, not tied to holdings).
+// Uses one large listed stock (삼성전자; ETFs are not in this service); stores only a status code. Retries hourly until it succeeds that day.
+const PROBE_SUBJECT={type:'system',key:'official-data-key-probe'};
+const PROBE_SYMBOL='005930';
+export async function runOfficialDataKeyProbe(env,{now=Date.now(),fetchImpl}={}){
+ if(!env?.DB)return {skipped:'database_unavailable'};
+ const day=kstDate(now),iso=new Date(now).toISOString(),retryBefore=new Date(now-20*60e3).toISOString();
+ let claimed;
+ try{
+  claimed=await env.DB.prepare(`INSERT OR IGNORE INTO investment_official_sync_runs(subject_type,subject_key,sync_day,status,symbols,created_at,updated_at) VALUES(?,?,?,?,1,?,?)`).bind(PROBE_SUBJECT.type,PROBE_SUBJECT.key,day,'started',iso,iso).run();
+  if(Number(claimed?.meta?.changes||0)!==1)
+   claimed=await env.DB.prepare(`UPDATE investment_official_sync_runs SET status='started',updated_at=? WHERE subject_type=? AND subject_key=? AND sync_day=? AND status NOT IN ('ok','started') AND updated_at<?`).bind(iso,PROBE_SUBJECT.type,PROBE_SUBJECT.key,day,retryBefore).run();
+ }catch{return {skipped:'schema_not_ready'}}
+ if(Number(claimed?.meta?.changes||0)!==1)return {skipped:'already_probed'};
+ const r=officialDataKey(env)?await fetchOfficialDailyClose(env,PROBE_SYMBOL,{now,fetchImpl}):{ok:false,error:'OFFICIAL_DATA_NOT_CONFIGURED'};
+ const status=r.ok?'ok':(r.error==='OFFICIAL_DATA_NOT_CONFIGURED'?'not_configured':'failed');
+ const diag=r.ok?`endpoint:${r.endpoint}`:`${r.error}|${JSON.stringify(r.diagnostics||[])}`.slice(0,400);
+ await env.DB.prepare(`UPDATE investment_official_sync_runs SET status=?,marked=?,error_code=?,updated_at=? WHERE subject_type=? AND subject_key=? AND sync_day=?`)
+  .bind(status,r.ok?1:0,diag,new Date(now).toISOString(),PROBE_SUBJECT.type,PROBE_SUBJECT.key,day).run();
+ return {status,errorCode:r.ok?null:r.error,diagnostics:r.ok?null:r.diagnostics,tradeDay:r.ok?r.quote.tradeDay:null};
+}
+
+export async function readOfficialDataProbe(env){
+ try{
+  const row=await env.DB.prepare(`SELECT sync_day,status,error_code,updated_at FROM investment_official_sync_runs WHERE subject_type=? AND subject_key=? ORDER BY sync_day DESC LIMIT 1`).bind(PROBE_SUBJECT.type,PROBE_SUBJECT.key).first();
+  return row?{day:row.sync_day,status:row.status,errorCode:row.error_code||null,checkedAt:row.updated_at}:null;
+ }catch{return null}
+}
+
+// Public, anonymous, data-free health answer for the Control API (no prices, no keys, no subjects).
+export async function handleOfficialDataHealth(request,env){
+ const path=new URL(request.url).pathname.replace(/\/+$/,'');
+ if(path!=='/api/control/invest/official-data/health')return null;
+ const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store'};
+ if(request.method!=='GET')return new Response(JSON.stringify({ok:false,error:'METHOD_NOT_ALLOWED'}),{status:405,headers});
+ const probe=await readOfficialDataProbe(env);
+ return new Response(JSON.stringify({ok:true,schema:'ekodi.invest.official-data-health.v1',source:OFFICIAL_DATA_SOURCE,basis:OFFICIAL_DATA_BASIS,keyPresent:Boolean(officialDataKey(env)),probe}),{status:200,headers});
+}
+export { syncOfficialDailyClose as __syncOfficialDailyCloseForTest };
 export async function runInvestAutopilotSchedule(env,{now=Date.now(),limit=10}={}){
  if(!env?.DB)return {ran:false,reason:'DATABASE_UNAVAILABLE'};
+ const officialProbe=await runOfficialDataKeyProbe(env,{now}).catch(()=>({skipped:'probe_error'}));
  let rows;
  try{rows=await env.DB.prepare(`SELECT subject_type,subject_key FROM investment_autopilot_accounts WHERE subject_type='person' ORDER BY updated_at DESC LIMIT ?`).bind(limit).all()}
  catch{return {ran:false,reason:'SCHEMA_NOT_READY'}}
@@ -606,7 +695,7 @@ export async function runInvestAutopilotSchedule(env,{now=Date.now(),limit=10}={
    try{await recordEvent(env,ctx,'scheduler:error','warning',{error:clean(error?.message||error,200)})}catch{}
   }
  }
- return {ran:true,subjects:results.length,results};
+ return {ran:true,subjects:results.length,officialProbe,results};
 }
 
 async function listNotices(request,env,ctx){

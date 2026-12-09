@@ -78,7 +78,7 @@ export async function mountEmailPassword({resetOnly=false}={}){
   const readiness=await response.json().catch(()=>({}));
   if(readiness.enabled!==true)return false;
   let createClient;
-  try{({createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));}
+  try{({createClient}=await import('./auth-supabase.js?v=2.120.0'));}
   catch{return false}
   const supabase=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{
     auth:{detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}
@@ -111,9 +111,18 @@ export async function mountEmailPassword({resetOnly=false}={}){
   const status=node('p','','ekodi-email-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   form.append(emailField,passwordField,codeField,submit,secondary,hint,status);
   panel.append(tabs,form);
+  // READABILITY-20261205: the card opens with the login buttons only; the email form sits
+  // behind one toggle and opens by itself for reset, verification and explicit email links.
+  const toggle=node('button','✉ 이메일로 로그인 · 가입','ekodi-email-toggle');
+  toggle.type='button';toggle.id='ekodiEmailToggle';toggle.setAttribute('aria-controls','ekodiEmailPassword');
+  const searchNow=new URLSearchParams(location.search);
+  const openByDefault=resetOnly||searchNow.has('ekodi_email_mode')||searchNow.has('ekodi_email_action');
+  const setOpen=open=>{panel.hidden=!open;toggle.hidden=open;toggle.setAttribute('aria-expanded',String(open));};
+  toggle.addEventListener('click',()=>{setOpen(true);panel.querySelector('input')?.focus?.();});
+  setOpen(openByDefault);
   const anchor=document.getElementById('federatedButtonHost');
-  if(anchor?.parentElement===host)anchor.after(panel);
-  else host.append(panel);
+  if(anchor?.parentElement===host)anchor.after(toggle,panel);
+  else host.append(toggle,panel);
   let mode=resetOnly?'reset':emailPasswordMode(new URLSearchParams(location.search).get('ekodi_email_mode'));
   let busy=false;
   function setMode(next){

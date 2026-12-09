@@ -44,3 +44,4 @@
 .welcome-copy .ekodi-mission-label{display:block;color:var(--green2);font-size:11px;font-weight:820;letter-spacing:.08em;margin-bottom:7px}
 .welcome-copy .ekodi-mission-statement p{margin:0;color:var(--ink);font-size:clamp(13px,1.4vw,15px);line-height:1.85;word-break:keep-all}
 @media(max-width:390px){.welcome-copy .ekodi-mission-statement{padding:12px 14px;margin-top:14px}}
+.login-devices{margin-top:6px}.device-alert{background:#fff6e5;border:1px solid #f0d9a8;border-radius:10px;padding:8px 10px;color:#6b4e12}.identity-row b.device-new{background:#fde8c8;color:#7a4b06}

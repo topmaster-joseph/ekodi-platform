@@ -6,6 +6,19 @@ export const PUBLIC_PATH = '/sosik';
 export const SUBSCRIBE_PATH = '/sosik/subscribe';
 export const UNSUBSCRIBE_PATH = '/sosik/unsubscribe';
 export const ADMIN_PATH = '/sosik/admin';
+// Approved letters/reports are kept as a record and readable by link holders (unlisted, noindex).
+export const LETTER_PATH = '/sosik/l';
+// Photos uploaded from the admin page live in R2 and are served from ekodi.kr itself.
+export const PHOTO_PATH = '/sosik/photo';
+export const PHOTO_PREFIX = 'sosik/photos/';
+export const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+const PHOTO_TYPES = Object.freeze({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' });
+export function photoMagicOk(b, type) {
+  if (type === 'image/jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  if (type === 'image/png') return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+  if (type === 'image/webp') return b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
+  return false;
+}
 export const PUBLIC_API = '/api/sosik';
 export const ADMIN_API = '/api/sosik/admin';
 export const SEND_BATCH = 40;
@@ -42,7 +55,7 @@ export const SEED_GROUPS = Object.freeze([
   { id: 'church-supporters', org: 'church', name: '교회 후원자', channel: 'email', publicSubscribe: 1, sortOrder: 10, description: '에코디교회 후원자에게 보내는 선교편지' },
   { id: 'mission-supporters', org: 'mission', name: '선교회 후원자', channel: 'email', publicSubscribe: 1, sortOrder: 20, description: '에코디선교회 후원자에게 보내는 선교편지' },
   { id: 'prayer-partners', org: 'shared', name: '기도동역자', channel: 'email', publicSubscribe: 1, sortOrder: 30, description: '교회·선교회 공동 기도편지' },
-  { id: 'kfm', org: 'mission', name: '한국외국인선교회', channel: 'web_submit', publicSubscribe: 0, sortOrder: 40, description: '사역보고·기도요청 웹 제출 (제출 주소는 관리화면에서 등록)', submitUrl: '' },
+  { id: 'kfm', org: 'shared', name: '한국외국인선교회', channel: 'web_submit', publicSubscribe: 0, sortOrder: 40, description: '사역보고·기도요청 웹 제출 (제출 주소는 관리화면에서 등록)', submitUrl: '' },
   { id: 'missionfund', org: 'mission', name: '미션펀드', channel: 'web_submit', publicSubscribe: 0, sortOrder: 50, description: '미션펀드 소식지용 사진·기도편지 제출', submitUrl: 'https://missionfund-update.onrender.com/?c=mfchris' },
   { id: 'public-site', org: 'shared', name: '사이트 공개', channel: 'site', publicSubscribe: 0, sortOrder: 60, description: '교회·선교회 사이트와 /sosik 공개 소식' },
 ]);
@@ -154,7 +167,7 @@ export function composeDraft({ org, kind, items, periodLabel = '' }) {
   const subject = `[${orgInfo.name}] ${period ? `${period} ` : ''}${kind === 'report' ? '사역보고 및 기도요청' : label}`;
   const lines = [];
   if (kind === 'report') {
-    lines.push(`보고 기관: ${org === 'mission' ? `${orgInfo.name} (한국외국인선교회 무안지부)` : orgInfo.name}`, `보고 기간: ${period || '(기간 입력)'}`, `보고자: ${CONTACT.name} (${CONTACT.email}, ${CONTACT.phone})`, '');
+    lines.push(`보고 기관: ${org === 'mission' ? `${orgInfo.name} (한국외국인선교회 무안지부)` : `${orgInfo.name} (한국외국인선교회 무안지부 협력)`}`, `보고 기간: ${period || '(기간 입력)'}`, `보고자: ${CONTACT.name} (${CONTACT.email}, ${CONTACT.phone})`, '');
     lines.push('1. 주요 사역 활동');
     lines.push(...(stories.length ? stories.map(itemLine) : ['• (활동 없음)']));
     lines.push('', '2. 기도요청');
@@ -170,9 +183,113 @@ export function composeDraft({ org, kind, items, periodLabel = '' }) {
   return { subject, body: lines.join('\n'), periodLabel: period };
 }
 
+/* ---------------------------------------------- 한국외국인선교회 본부 격월 보고 ---- */
+// 2026-12-09 (owner): 짝수 달 말(25~27일)에 직전 두 달 소식·기도편지를 에코디교회 이름으로 본부에 보낸다.
+// 초안은 에코디선교회·에코디교회·에코디 플랫폼 기록을 모아 자동으로 만들고, 검토·승인 후에만 나간다.
+export const KFM_CONTACT = Object.freeze({ name: '이배영 사무총장', email: 'lby3131@naver.com', org: '한국외국인선교회 본부' });
+export const KFM_DRAFT_DAY = 20;
+
+export function kfmReportPeriod(date = new Date()) {
+  const d = new Date(date);
+  const kst = new Date(d.getTime() + 9 * 3600 * 1000);
+  const year = kst.getUTCFullYear();
+  const month = kst.getUTCMonth() + 1;
+  const toMonth = month % 2 === 0 ? month : month + 1;
+  const fromMonth = toMonth - 1;
+  const pad = n => String(n).padStart(2, '0');
+  const lastDay = new Date(Date.UTC(year, toMonth, 0)).getUTCDate();
+  return {
+    year, fromMonth, toMonth,
+    from: `${year}-${pad(fromMonth)}-01`, to: `${year}-${pad(toMonth)}-${pad(lastDay)}`,
+    label: `${year}년 ${fromMonth}~${toMonth}월`,
+    sendWindow: `${year}년 ${toMonth}월 25~27일`,
+  };
+}
+
+function bullet(item) {
+  const head = `• ${item.eventDate ? `${item.eventDate.slice(5).replace('-', '/')} ` : ''}${item.title}`;
+  const text = clean(item.summary || item.body, 400).replace(/\s+/g, ' ');
+  return text ? `${head} — ${text}` : head;
+}
+
+export function composeKfmReport({ period, items = [], churchReports = [] }) {
+  const inPeriod = items.filter(i => i.status !== 'archived' && i.visibility !== 'private' && i.eventDate >= period.from && i.eventDate <= period.to)
+    .sort((a, b) => String(a.eventDate).localeCompare(String(b.eventDate)));
+  const stories = org => inPeriod.filter(i => i.org === org && i.kind !== 'prayer');
+  const prayers = inPeriod.filter(i => i.kind === 'prayer');
+  const need = text => `• [확인필요: ${text}]`;
+  const lines = [
+    `받는 분: ${KFM_CONTACT.org} ${KFM_CONTACT.name}님`,
+    `보고 기관: 에코디교회 (한국외국인선교회 무안지부 협력 · 에코디선교회)`,
+    `보고 기간: ${period.label}`,
+    `보고자: ${CONTACT.name} (${CONTACT.email}, ${CONTACT.phone})`,
+    '',
+    `존경하는 ${KFM_CONTACT.name}님, 주님의 은혜와 평강을 전합니다.`,
+    `${period.label} 무안 지역에서 감당한 사역을 보고드리며 기도를 부탁드립니다.`,
+    '',
+    '1. 에코디선교회 (한국외국인선교회 무안지부) — 외국인 이웃 사역',
+    ...(stories('mission').length ? stories('mission').map(bullet) : [need('이 기간 외국인 이웃 모임·방문·지원 내용과 인원')]),
+    '',
+    '2. 에코디교회 — 지역교회 사역',
+    ...(stories('church').map(bullet)),
+    ...churchReports.flatMap(r => [r.activities, r.outcomes].map(t => clean(t, 600).replace(/\s+/g, ' ')).filter(Boolean).map(t => `• ${t}`)),
+  ];
+  if (!stories('church').length && !churchReports.length) lines.push(need('주일모임·토요모임·심야기도회·매일묵상 등 이 기간 교회 사역'));
+  lines.push('', '3. 에코디 플랫폼 — 사역을 돕는 디지털 섬김');
+  lines.push(...(stories('shared').length ? stories('shared').map(bullet) : [need('이 기간 에코디 플랫폼으로 섬긴 일(예: 소식·기도편지 발송, 교회·선교 사이트 운영)')]));
+  lines.push('', '4. 기도제목');
+  lines.push(...(prayers.length ? prayers.map(bullet) : [need('외국인 이웃·교회·사역자 가정을 위한 기도제목 2~3가지')]));
+  const photos = [...new Set(inPeriod.flatMap(i => i.photos || []))].slice(0, 12);
+  if (photos.length) lines.push('', '5. 사역 사진', ...photos.map(src => `사진: ${src}`));
+  lines.push('', '늘 기도와 협력으로 함께해 주셔서 감사드립니다.', '', `에코디교회 · 한국외국인선교회 무안지부 ${CONTACT.name} 드림`);
+  lines.push('', '—', ORGS.church.footer, `문의: ${CONTACT.name} · ${CONTACT.email} · ${CONTACT.phone}`);
+  return {
+    subject: `[에코디교회] ${period.label} 사역 소식 및 기도편지 (한국외국인선교회 무안지부)`,
+    body: lines.join('\n'),
+    itemIds: inPeriod.filter(i => orgCompatible(i.org, 'church')).map(i => i.id),
+    needsReview: lines.some(l => l.includes('[확인필요')),
+  };
+}
+
+// Idempotent per period: returns the existing draft for the period when there is one.
+export async function createKfmDraft({ store, now = new Date(), actor = 'system:kfm-schedule', churchReports = async () => [] }) {
+  const period = kfmReportPeriod(now);
+  const existing = (await store.listDispatches(500)).find(d => d.kind === 'report' && d.groupIds.includes('kfm') && d.periodLabel === period.label);
+  if (existing) return { created: false, dispatch: existing, period };
+  let reports = [];
+  try { reports = await churchReports(period); } catch { reports = []; }
+  const draft = composeKfmReport({ period, items: await store.listItems(), churchReports: reports });
+  const stamp = new Date(now).toISOString();
+  const dispatch = await store.createDispatch({ id: newId('send'), org: 'church', kind: 'report', subject: draft.subject, body: draft.body, periodLabel: period.label, itemIds: draft.itemIds, groupIds: ['kfm'], status: 'DRAFT', sentCount: 0, failedCount: 0, createdAt: stamp, updatedAt: stamp, createdBy: actor });
+  return { created: true, dispatch, period };
+}
+
+export function letterUrl(dispatch, origin = 'https://ekodi.kr') {
+  return `${origin}${LETTER_PATH}/${encodeURIComponent(dispatch.id)}`;
+}
+
+export function renderLetter(dispatch) {
+  const org = ORGS[dispatch.org] || ORGS.shared;
+  const photoLine = /^사진: (https:\/\/[^\s]+)$/;
+  const photos = []; const textLines = [];
+  for (const line of String(dispatch.body || '').split('\n')) { const m = line.match(photoLine); if (m && safeUrl(m[1])) photos.push(m[1]); else textLines.push(line); }
+  const gallery = photos.length ? `<div class="letter-photos">${photos.map(src => `<a href="${escapeHtml(src)}" target="_blank" rel="noopener"><img src="${escapeHtml(src)}" alt="사역 사진" loading="lazy"></a>`).join('')}</div>` : '';
+  const paragraphs = textLines.join('\n').split(/\n{2,}/).map(block => `<p>${escapeHtml(block).replace(/\n/g, '<br>')}</p>`).join('') + gallery;
+  const date = String(dispatch.approvedAt || dispatch.createdAt || '').slice(0, 10);
+  return page({
+    title: `${dispatch.subject} | ${org.name}`, description: `${org.name} ${DISPATCH_KINDS[dispatch.kind] || ''}`, robots: 'noindex,nofollow,noarchive',
+    body: `<main class="wrap"><section class="hero"><p class="muted">${escapeHtml(org.name)} · ${escapeHtml(DISPATCH_KINDS[dispatch.kind] || '')}${date ? ` · ${escapeHtml(date)}` : ''}</p><h1>${escapeHtml(dispatch.subject)}</h1></section><article class="card letter">${paragraphs}</article><p class="muted">이 문서는 링크를 받은 분만 볼 수 있도록 공개 목록에 올리지 않은 기록입니다. 문의: ${escapeHtml(CONTACT.name)} · ${escapeHtml(CONTACT.email)}</p></main>`,
+  });
+}
+
 export function letterForRecipient(dispatch, recipient, origin = 'https://ekodi.kr') {
   // Reports to an institution are correspondence, not a subscription: no greeting, no unsubscribe footer.
-  if (recipient.institutional) return dispatch.body;
+  if (recipient.institutional) {
+    const link = letterUrl(dispatch, origin);
+    const org = ORGS[dispatch.org]?.name || '';
+    return [`한국외국인선교회 본부 담당자님께,`, '', `${org}에서 ${dispatch.periodLabel ? `${dispatch.periodLabel} ` : ''}사역 소식과 기도편지를 보내드립니다.`,
+      '아래 링크에서 정리된 내용을 보실 수 있고, 같은 내용을 이 메일 아래에도 붙여 드립니다.', '', `▶ 소식·기도편지 보기: ${link}`, '', '늘 기도와 협력에 감사드립니다.', `${org} ${CONTACT.name} 드림`, '', '────────────', '', dispatch.body].join('\n');
+  }
   const link = `${origin}${UNSUBSCRIBE_PATH}?t=${encodeURIComponent(recipient.unsubToken)}`;
   const greeting = recipient.name ? `${recipient.name} 님께\n\n` : '';
   return `${greeting}${dispatch.body}\n\n이 메일은 ${recipient.groupName || '소식'} 수신에 동의하신 분께 보내드립니다.\n더 받지 않으시려면: ${link}`;
@@ -225,6 +342,7 @@ ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : ''}
 .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px}.card h2{font-size:19px;margin:6px 0;letter-spacing:-.03em}.card p{margin:6px 0;color:#34433b}
 .meta{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.tag{background:var(--soft);color:var(--green);border-radius:999px;padding:2px 8px;font-weight:700}
 .photos{display:flex;gap:8px;overflow-x:auto;margin-top:10px}.photos img{height:120px;border-radius:12px;object-fit:cover}
+.letter p{line-height:1.8}.letter-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}.letter-photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .empty{padding:36px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:18px;background:#fff}
 form.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:12px;max-width:560px}
 label.f{display:grid;gap:4px;font-size:13px;font-weight:700}label.f input{border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
@@ -353,16 +471,39 @@ function adminClient() {
     const rows = state.items.filter(i => (!fo || i.org === fo) && (!fk || i.kind === fk) && (!q || (i.title + ' ' + i.summary).toLowerCase().includes(q)));
     $('itemList').innerHTML = rows.map(i => `<article class="row${state.selected.has(i.id) ? ' sel' : ''}"><label class="pick"><input type="checkbox" data-pick="${esc(i.id)}"${state.selected.has(i.id) ? ' checked' : ''}${i.visibility === 'private' ? ' disabled title="내부 메모는 보낼 수 없습니다"' : ''}></label>
 <div class="grow"><div class="meta"><b>${esc(i.eventDate)}</b> <span class="b">${L.org[i.org]}</span> <span class="b">${L.kind[i.kind]}</span> <span class="b v-${esc(i.visibility)}">${L.vis[i.visibility]}</span>${i.sentCount ? ` <span class="b warn">${i.sentCount}회 발송됨</span>` : ''}</div>
-<h3>${esc(i.title)}</h3><p>${esc(i.summary)}</p></div><div class="acts"><button type="button" data-edit="${esc(i.id)}">수정</button><button type="button" class="danger" data-arch="${esc(i.id)}">보관</button></div></article>`).join('') || '<div class="empty">기록이 없습니다. 오른쪽에서 첫 소식을 기록해 보세요.</div>';
+<h3>${esc(i.title)}</h3><p>${esc(i.summary)}</p>${(i.photos || []).length ? `<div class="thumbs">${i.photos.slice(0, 4).map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}</div>` : ''}</div><div class="acts"><button type="button" data-edit="${esc(i.id)}">수정</button><button type="button" class="danger" data-arch="${esc(i.id)}">보관</button></div></article>`).join('') || '<div class="empty">기록이 없습니다. 오른쪽에서 첫 소식을 기록해 보세요.</div>';
     $('pickCount').textContent = state.selected.size ? `${state.selected.size}개 선택됨 → 「보내기」 탭에서 대상 선택` : '보낼 소식을 체크해 고르세요';
     document.querySelectorAll('[data-pick]').forEach(n => n.onchange = () => { n.checked ? state.selected.add(n.dataset.pick) : state.selected.delete(n.dataset.pick); renderItems(); });
     document.querySelectorAll('[data-edit]').forEach(n => n.onclick = () => editItem(n.dataset.edit));
     document.querySelectorAll('[data-arch]').forEach(n => n.onclick = () => archiveItem(n.dataset.arch));
   }
-  function resetItemForm() { state.editing = ''; $('itemForm').reset(); $('iOrg').innerHTML = orgOptions(); $('iDate').value = new Date().toISOString().slice(0, 10); $('iVis').value = 'partners'; $('itemTitle').textContent = '새 기록'; }
+  function photoList() { return $('iPhotos').value.split('\n').map(v => v.trim()).filter(Boolean); }
+  function renderPhotoGrid() {
+    $('iPhotoGrid').innerHTML = photoList().map((src, n) => `<figure><img src="${esc(src)}" alt=""><button type="button" data-unphoto="${n}" aria-label="사진 빼기">✕</button></figure>`).join('');
+    document.querySelectorAll('[data-unphoto]').forEach(b => b.onclick = () => { const list = photoList(); list.splice(Number(b.dataset.unphoto), 1); $('iPhotos').value = list.join('\n'); renderPhotoGrid(); });
+  }
+  async function uploadPhotos(files) {
+    for (const file of [...files].slice(0, 20)) {
+      if (photoList().length >= 20) { say('사진은 20장까지 넣을 수 있습니다.', 'error'); break; }
+      say(`사진 올리는 중… ${file.name}`);
+      const r = await fetch(API + '/photos', { method: 'POST', cache: 'no-store', headers: { authorization: 'Bearer ' + token, 'content-type': file.type || 'application/octet-stream' }, body: file });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.url) { say(d.error || '사진을 올리지 못했습니다.', 'error'); continue; }
+      $('iPhotos').value = [...photoList(), d.url].join('\n'); renderPhotoGrid();
+    }
+    say('사진을 올렸습니다. 저장을 눌러 기록에 넣어 주세요.', 'ok');
+  }
+  async function kfmDraft() {
+    try {
+      const d = await api('/kfm-draft', { method: 'POST', body: '{}' });
+      state.current = d.dispatch; await loadLog(); tab('send'); renderDispatch();
+      say(d.created ? `${d.period.label} 본부 보고 초안을 만들었습니다. 내용을 검토·수정한 뒤 승인해 주세요.` : `${d.period.label} 본부 보고 초안이 이미 있어 그 초안을 열었습니다.`, 'ok');
+    } catch (e) { say(e.message, 'error'); }
+  }
+  function resetItemForm() { state.editing = ''; $('itemForm').reset(); setTimeout(renderPhotoGrid); $('iOrg').innerHTML = orgOptions(); $('iDate').value = new Date().toISOString().slice(0, 10); $('iVis').value = 'partners'; $('itemTitle').textContent = '새 기록'; }
   function editItem(id) {
     const i = state.items.find(x => x.id === id); if (!i) return; state.editing = id;
-    $('iOrg').innerHTML = orgOptions(); $('iOrg').value = i.org; $('iKind').value = i.kind; $('iDate').value = i.eventDate; $('iTitle').value = i.title; $('iSummary').value = i.summary; $('iBody').value = i.body; $('iPhotos').value = (i.photos || []).join('\n'); $('iVis').value = i.visibility;
+    $('iOrg').innerHTML = orgOptions(); $('iOrg').value = i.org; $('iKind').value = i.kind; $('iDate').value = i.eventDate; $('iTitle').value = i.title; $('iSummary').value = i.summary; $('iBody').value = i.body; $('iPhotos').value = (i.photos || []).join('\n'); $('iVis').value = i.visibility; renderPhotoGrid();
     $('itemTitle').textContent = '기록 수정'; $('itemForm').scrollIntoView({ behavior: 'smooth' });
   }
   async function archiveItem(id) { const i = state.items.find(x => x.id === id); if (!i || !confirm(`「${i.title}」을(를) 보관할까요? 공개·발송 목록에서 빠집니다.`)) return; await api('/items/' + encodeURIComponent(id), { method: 'DELETE' }); state.selected.delete(id); await loadItems(); say('보관했습니다.', 'ok'); }
@@ -384,6 +525,8 @@ function adminClient() {
     const d = state.current; $('draftBox').hidden = !d; if (!d) return;
     $('dSubject').value = d.subject; $('dBody').value = d.body; $('dStatus').textContent = L.status[d.status] + (d.sentCount ? ` · ${d.sentCount}명 발송` : '') + (d.failedCount ? ` · 실패 ${d.failedCount}` : '');
     const editable = d.status === 'DRAFT'; $('dSubject').disabled = !editable; $('dBody').disabled = !editable;
+    const link = location.origin + '/sosik/l/' + encodeURIComponent(d.id);
+    $('dLink').hidden = editable; $('dLink').innerHTML = editable ? '' : `보관 기록·공유 링크: <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>`;
     $('btnSaveDraft').hidden = !editable; $('btnApprove').hidden = !editable || !state.me.canApprove;
     const mailable = d.groups.some(g => g.channel === 'email' || (g.channel === 'web_submit' && (state.groups.find(x => x.id === g.id)?.activeCount || 0) > 0));
     const sender = state.me.senders?.[d.org] || {};
@@ -449,7 +592,8 @@ function adminClient() {
       $('who').textContent = `${state.me.email} · ${state.me.roleLabel}`;
       $('mailBadge').textContent = (state.me.orgs || []).map(o => `${L.org[o]} ${state.me.senders?.[o]?.address || '미지정'} ${state.me.senders?.[o]?.ready ? '✓' : '(발송 미연결)'}`).join(' · ');
       document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
-      $('itemForm').onsubmit = saveItem; $('btnNew').onclick = resetItemForm; ['q', 'fOrg', 'fKind'].forEach(id => $(id).oninput = renderItems);
+      $('itemForm').onsubmit = saveItem; $('btnNew').onclick = resetItemForm;
+      $('iPhotoFiles').onchange = e => { uploadPhotos(e.target.files).finally(() => { e.target.value = ''; }); }; $('iPhotos').oninput = renderPhotoGrid; $('btnKfmDraft').onclick = kfmDraft; ['q', 'fOrg', 'fKind'].forEach(id => $(id).oninput = renderItems);
       $('sOrg').onchange = renderSend; $('btnCompose').onclick = compose; $('btnSaveDraft').onclick = saveDraft;
       $('btnApprove').onclick = () => confirm('이 내용으로 승인할까요? 승인 후에는 수정할 수 없습니다.') && act('/approve');
       $('btnTest').onclick = () => act('/test'); $('btnSend').onclick = () => confirm('동의한 수신자에게 실제로 발송합니다. 계속할까요?') && act('/send');
@@ -466,25 +610,30 @@ export function renderAdmin() {
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>사역소식 발행관리 · 에코디</title>
-<style>
-:root{--ink:#17221d;--muted:#667168;--line:#dfe5e1;--bg:#f4f6f4;--green:#1f6a4b;--red:#a43636;--amber:#7a5310;--w:min(1180px,calc(100% - 24px))}*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;font-size:14px}
-.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}.top>div,.wrap{width:var(--w);margin:auto}.top>div{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;flex-wrap:wrap}
-.top h1{font-size:17px;margin:0}.top small{color:var(--muted)}.tabs{display:flex;gap:6px;flex-wrap:wrap}
-button,.btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}
-button.primary,.btn.primary{background:var(--green);color:#fff;border-color:var(--green)}button.danger{color:var(--red)}button:disabled{opacity:.45;cursor:not-allowed}
+<style>:root{--ink:#14211b;--muted:#5f6d65;--line:#e2e8e4;--bg:#eef2ef;--green:#1d5c42;--green2:#2f7d5a;--gold:#c9a45c;--red:#a43636;--amber:#7a5310;--w:min(1180px,calc(100% - 20px));--shadow:0 1px 2px rgba(20,33,27,.05),0 8px 24px rgba(20,33,27,.07)}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 400px at 10% -10%,#dfeee5 0,transparent 60%),radial-gradient(900px 380px at 110% -5%,#f3ead6 0,transparent 55%),var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.86);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid rgba(20,33,27,.06)}.top>div,.wrap{width:var(--w);margin:auto}.top>div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;flex-wrap:wrap}
+.top h1{font-size:18px;margin:0;letter-spacing:-.03em}.top h1::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:linear-gradient(135deg,var(--green2),var(--gold));margin-right:8px;vertical-align:1px}.top small{color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;background:#f1f4f2;border-radius:14px;padding:4px}.tabs button,.tabs .btn{border:0;background:transparent;border-radius:10px;padding:8px 11px}.tabs button.primary{background:#fff;color:var(--green);box-shadow:0 1px 3px rgba(20,33,27,.12)}
+button,.btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:11px;padding:9px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;transition:transform .08s ease,box-shadow .15s ease}
+button:active{transform:translateY(1px)}button.primary,.btn.primary{background:linear-gradient(180deg,var(--green2),var(--green));color:#fff;border-color:var(--green);box-shadow:0 4px 12px rgba(29,92,66,.25)}button.danger{color:var(--red)}button:disabled{opacity:.45;cursor:not-allowed}
 .state{width:var(--w);margin:10px auto;min-height:20px;color:var(--muted);font-size:13px}.state[data-type=ok]{color:var(--green)}.state[data-type=error]{color:var(--red)}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bar input,.bar select{border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit}.bar input{flex:1;min-width:140px}
-.row{display:flex;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}.row.sel{border-color:var(--green);background:#f3faf5}.grow{flex:1;min-width:0}
-.row h3{margin:4px 0 2px;font-size:15px}.row p{margin:0;color:#465149;font-size:13px}.acts{display:flex;flex-direction:column;gap:6px}.pick input{width:20px;height:20px;margin-top:4px}
-.meta{font-size:12px;color:var(--muted)}.b{display:inline-block;border-radius:999px;background:#edf2ef;padding:1px 7px;font-size:11px;font-weight:700;color:#456}.b.v-public{background:#e6f4ec;color:#1f6a4b}.b.v-report{background:#eef1fa;color:#3b4f8a}.b.v-private{background:#eee;color:#666}.b.warn{background:#fff3d5;color:var(--amber)}.b.ok{background:#e6f4ec;color:var(--green)}
-.f{display:grid;gap:4px;margin-bottom:10px;font-size:12px;font-weight:700;color:var(--muted)}.f input,.f select,.f textarea{border:1px solid var(--line);border-radius:9px;padding:9px;font:inherit;font-size:13px;color:var(--ink);background:#fff}.f textarea{min-height:80px;resize:vertical}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.check{display:flex;gap:8px;align-items:flex-start;margin:6px 0}.empty{padding:24px;text-align:center;color:var(--muted)}
-.pick-note{font-weight:700;color:var(--green);margin:0 0 10px}ol,ul{padding-left:20px}.sub{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;font-size:13px}.note{font-size:12px;color:var(--muted);background:#f7f8f7;border-radius:10px;padding:10px;margin-top:10px}
-#dBody{min-height:320px;font-family:inherit;line-height:1.6}.warnlist{color:var(--amber);font-size:13px}
-@media(max-width:900px){.layout{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;align-items:start}.panel{background:#fff;border:1px solid rgba(20,33,27,.06);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bar input,.bar select{border:1px solid var(--line);border-radius:11px;padding:9px;font:inherit;background:#fbfcfb}.bar input{flex:1;min-width:140px}
+.row{display:flex;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;background:#fff;transition:box-shadow .15s ease,border-color .15s ease}.row:hover{box-shadow:var(--shadow)}.row.sel{border-color:var(--green2);background:linear-gradient(0deg,#f4faf6,#fff)}.grow{flex:1;min-width:0}
+.row h3{margin:4px 0 2px;font-size:15px;letter-spacing:-.02em}.row p{margin:0;color:#465149;font-size:13px}.acts{display:flex;flex-direction:column;gap:6px}.pick input{width:20px;height:20px;margin-top:4px;accent-color:var(--green)}
+.row .thumbs{display:flex;gap:6px;margin-top:8px}.row .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.meta{font-size:12px;color:var(--muted)}.b{display:inline-block;border-radius:999px;background:#edf2ef;padding:2px 8px;font-size:11px;font-weight:700;color:#456}.b.v-public{background:#e3f3ea;color:#1d5c42}.b.v-report{background:#eceffa;color:#3b4f8a}.b.v-private{background:#eee;color:#666}.b.warn{background:#fff3d5;color:var(--amber)}.b.ok{background:#e3f3ea;color:var(--green)}
+.f{display:grid;gap:5px;margin-bottom:10px;font-size:12px;font-weight:700;color:var(--muted)}.f input,.f select,.f textarea{border:1px solid var(--line);border-radius:11px;padding:10px;font:inherit;font-size:14px;color:var(--ink);background:#fbfcfb;transition:border-color .15s,box-shadow .15s}.f input:focus,.f select:focus,.f textarea:focus{outline:0;border-color:var(--green2);box-shadow:0 0 0 3px rgba(47,125,90,.15);background:#fff}.f textarea{min-height:80px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.check{display:flex;gap:8px;align-items:flex-start;margin:6px 0}.empty{padding:28px 16px;text-align:center;color:var(--muted);background:repeating-linear-gradient(135deg,#fafbfa 0 12px,#f4f7f5 12px 24px);border-radius:14px}
+.pick-note{font-weight:800;color:var(--green);margin:0 0 10px;letter-spacing:-.02em}ol,ul{padding-left:20px}.sub{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:9px 6px;text-align:left;font-size:13px}.note{font-size:12px;color:var(--muted);background:#f6f8f6;border-radius:12px;padding:10px;margin-top:10px}
+#dBody{min-height:320px;font-family:inherit;line-height:1.7}.warnlist{color:var(--amber);font-size:13px}
+.drop{position:relative;display:grid;place-items:center;gap:4px;border:1.5px dashed #b9cbbf;border-radius:14px;padding:16px;text-align:center;background:#f7faf8;color:var(--muted);cursor:pointer}.drop b{color:var(--green)}.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin:8px 0}.photo-grid figure{position:relative;margin:0;aspect-ratio:1;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.12)}.photo-grid img{width:100%;height:100%;object-fit:cover}.photo-grid button{position:absolute;top:4px;right:4px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:12px}
+.kfm{border-radius:18px;padding:16px;margin-bottom:12px;color:#fff;background:linear-gradient(135deg,#1d5c42 0%,#2f7d5a 55%,#7a6a3a 100%);box-shadow:0 10px 30px rgba(29,92,66,.25)}.kfm h2{margin:0 0 4px;font-size:17px}.kfm p{margin:2px 0;color:#e6f1ea;font-size:13px}.kfm button{margin-top:10px;background:#fff;color:var(--green);border:0}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.grid2{grid-template-columns:1fr 1fr}.top>div{padding:8px 0}}
+@media(max-width:480px){.grid2{grid-template-columns:1fr}.panel{padding:12px;border-radius:16px}}
 </style></head><body>
 <header class="top"><div><div><h1>사역소식 발행관리</h1><small id="who">권한 확인 중</small> · <small id="mailBadge"></small></div>
 <nav class="tabs"><button data-tab="items" class="primary">① 기록·선택</button><button data-tab="send">② 보내기</button><button data-tab="people">③ 대상·수신자</button><button data-tab="log">④ 발송이력</button><a class="btn" href="/sosik" target="_blank" rel="noopener">공개 화면</a><button id="logout">로그아웃</button></nav></div></header>
@@ -497,17 +646,17 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <div class="grid2"><label class="f">소속<select id="iOrg"></select></label><label class="f">종류<select id="iKind"><option value="news">사역소식</option><option value="activity">활동</option><option value="history">이력</option><option value="prayer">기도제목</option></select></label></div>
 <div class="grid2"><label class="f">날짜<input id="iDate" type="date" required></label><label class="f">공개 범위<select id="iVis"><option value="public">사이트 공개</option><option value="partners" selected>후원자·동역자만</option><option value="report">기관 보고 전용</option><option value="private">내부 메모</option></select></label></div>
 <label class="f">제목<input id="iTitle" required maxlength="200"></label><label class="f">한 줄 요약<textarea id="iSummary" maxlength="2000" style="min-height:56px"></textarea></label>
-<label class="f">자세한 내용<textarea id="iBody"></textarea></label><label class="f">사진 주소 (한 줄에 하나)<textarea id="iPhotos" style="min-height:56px" placeholder="https://..."></textarea></label>
+<label class="f">자세한 내용<textarea id="iBody"></textarea></label><div class="f">사진<label class="drop"><input id="iPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><span><b>사진 올리기</b> · 휴대폰 사진을 바로 고르세요 (장당 8MB, 최대 20장)</span></label><div class="photo-grid" id="iPhotoGrid"></div></div><label class="f">사진 주소 (자동 입력 · 직접 붙여넣기 가능)<textarea id="iPhotos" style="min-height:48px" placeholder="https://..."></textarea></label>
 <div class="bar"><button class="primary" type="submit">저장</button><button type="button" id="btnNew">새로 쓰기</button></div>
 <div class="note">외국인 사역 사진·이름·체류 관련 정보는 기본 「후원자·동역자만」으로 두고, 본인 동의가 있을 때만 「사이트 공개」로 바꿔 주세요.</div></form></aside></div></section>
 
-<section class="pane" id="pane-send" hidden><div class="layout"><div class="panel">
+<section class="pane" id="pane-send" hidden><div class="kfm"><h2>한국외국인선교회 본부 격월 보고</h2><p>짝수 달 25~27일에 직전 두 달 소식·기도편지를 에코디교회 이름으로 보냅니다 · 받는 분: 이배영 사무총장</p><p>에코디선교회·에코디교회·에코디 플랫폼 기록과 사진을 모아 초안을 자동으로 만들고, 검토·승인한 뒤에만 보냅니다. 매 짝수 달 20일에 자동으로도 준비됩니다.</p><button type="button" id="btnKfmDraft">이번 보고 초안 자동 작성</button></div><div class="layout"><div class="panel">
 <h2 style="font-size:16px;margin:0 0 8px">체크한 소식</h2><ul id="sendPicked"></ul>
 <div class="grid2"><label class="f">보내는 곳<select id="sOrg"></select></label><label class="f">종류<select id="sKind"><option value="letter">선교편지</option><option value="report">사역보고</option><option value="prayer">기도요청</option></select></label></div>
 <label class="f">기간 표시 (비우면 자동)<input id="sPeriod" placeholder="예: 2026년 11월"></label>
 <div class="f">받는 대상</div><div id="sendGroups"></div>
 <div class="bar" style="margin-top:10px"><button class="primary" id="btnCompose" type="button">초안 만들기</button><button id="btnNewDraft" type="button">새 발송</button></div></div>
-<aside class="panel" id="draftBox" hidden><h2 style="font-size:16px;margin:0 0 6px">발송 초안 <small id="dStatus"></small></h2><ul class="warnlist" id="dWarn"></ul>
+<aside class="panel" id="draftBox" hidden><h2 style="font-size:16px;margin:0 0 6px">발송 초안 <small id="dStatus"></small></h2><p id="dLink" hidden></p><ul class="warnlist" id="dWarn"></ul>
 <label class="f">제목<input id="dSubject"></label><label class="f">본문<textarea id="dBody"></textarea></label>
 <div class="bar"><button id="btnSaveDraft" type="button">초안 저장</button><button id="btnApprove" class="primary" type="button">승인</button><button id="btnTest" type="button">나에게 테스트 발송</button><button id="btnSend" class="primary" type="button">메일 발송</button><button id="btnExport" type="button">워드 파일 받기</button></div>
 <p class="note" id="mailNote" hidden></p>
@@ -522,7 +671,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 
 <section class="pane" id="pane-log" hidden><div class="panel"><table><thead><tr><th>날짜</th><th>소속</th><th>제목</th><th>대상</th><th>상태</th></tr></thead><tbody id="logList"></tbody></table></div></section>
 </main>
-<script>(${adminClient.toString()})()</script>
+<script>var __name=function(f){return f};(${adminClient.toString()})()</script>
 </body></html>`;
 }
 
@@ -551,7 +700,7 @@ const APPROVE_ROLES = new Set(['operator', 'senior_pastor', 'pastor', 'tenant_ad
  *             send(session, org, { to, subject, body }) → messageId }
  *    Letters always leave from the dispatch's own organisation account (교회 → 교회 계정, 선교회 → 선교회 계정).
  */
-export function createApp({ store, authenticate, mailer = { configured: false }, extraHeaders = {} }) {
+export function createApp({ store, authenticate, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null }) {
   const J = (data, status = 200, method = 'GET') => json(data, status, method, extraHeaders);
   const H = (body, status = 200, method = 'GET') => html(body, status, method, extraHeaders);
 
@@ -628,6 +777,25 @@ export function createApp({ store, authenticate, mailer = { configured: false },
     if (auth.response) return auth.response;
     const s = auth.data;
     const path = url.pathname.slice(ADMIN_API.length).replace(/^\/+/, '').split('/').filter(Boolean).map(decodeURIComponent);
+    if (path[0] === 'photos' && method === 'POST') {
+      if (!files) return J({ error: '사진 저장소가 아직 연결되지 않았습니다.' }, 503);
+      const type = clean(request.headers.get('content-type'), 60).split(';')[0].trim().toLowerCase();
+      const ext = PHOTO_TYPES[type];
+      if (!ext) return J({ error: 'JPG·PNG·WEBP 사진만 올릴 수 있습니다.' }, 415);
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (!bytes.byteLength || bytes.byteLength > PHOTO_MAX_BYTES) return J({ error: '사진은 8MB 이하만 올릴 수 있습니다.' }, 413);
+      if (!photoMagicOk(bytes, type)) return J({ error: '사진 파일 형식을 확인해 주세요.' }, 415);
+      const name = `${crypto.randomUUID()}.${ext}`;
+      await files.put(`${PHOTO_PREFIX}${name}`, bytes, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' }, customMetadata: { uploadedBy: s.email } });
+      await audit(s, 'sosik.photo.upload', name, { type, bytes: bytes.byteLength });
+      return J({ ok: true, url: `${new URL(request.url).origin}${PHOTO_PATH}/${name}` }, 201);
+    }
+    if (path[0] === 'kfm-draft' && method === 'POST') {
+      if (!s.orgs.includes('church')) return J({ error: '에코디교회 권한이 필요합니다.' }, 403);
+      const out = await createKfmDraft({ store, actor: s.email, churchReports });
+      await audit(s, 'sosik.kfm.draft', out.dispatch.id, { created: out.created, period: out.period.label });
+      return J({ ok: true, created: out.created, period: out.period, dispatch: await decorateDispatch(out.dispatch) }, out.created ? 201 : 200);
+    }
     const [res, id, action] = path;
 
     if (res === 'me' && method === 'GET') {
@@ -866,6 +1034,20 @@ export function createApp({ store, authenticate, mailer = { configured: false },
       const recipient = token ? await store.getRecipientByToken(token) : null;
       const group = recipient ? await store.getGroup(recipient.groupId) : null;
       return H(renderUnsubscribe(token, recipient && !recipient.unsubscribedAt ? { ...recipient, groupName: group?.name } : null), 200, method);
+    }
+    if (url.pathname.startsWith(`${PHOTO_PATH}/`) && (method === 'GET' || method === 'HEAD')) {
+      const name = url.pathname.slice(PHOTO_PATH.length + 1);
+      if (!files || !/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(name)) return J({ error: 'not_found' }, 404, method);
+      const object = await files.get(`${PHOTO_PREFIX}${name}`);
+      if (!object) return J({ error: 'not_found' }, 404, method);
+      const type = object.httpMetadata?.contentType || 'image/jpeg';
+      return new Response(method === 'HEAD' ? null : object.body, { status: 200, headers: { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'", ...extraHeaders } });
+    }
+    if (url.pathname.startsWith(`${LETTER_PATH}/`)) {
+      const id = decodeURIComponent(url.pathname.slice(LETTER_PATH.length + 1).replace(/\/+$/, ''));
+      const dispatch = /^send-[0-9a-f-]{36}$/.test(id) ? await store.getDispatch(id) : null;
+      if (!dispatch || dispatch.status === 'DRAFT') return J({ error: 'not_found' }, 404, method);
+      return H(renderLetter(dispatch), 200, method);
     }
     if (same(url.pathname, PUBLIC_PATH)) {
       const org = ['church', 'mission'].includes(url.searchParams.get('org')) ? url.searchParams.get('org') : '';

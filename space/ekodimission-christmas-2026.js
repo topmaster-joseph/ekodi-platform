@@ -105,3 +105,60 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  if(claim)claim.addEventListener('submit',async e=>{e.preventDefault();const bearer=token();if(!bearer){sync();return}if(!claim.reportValidity())return;const status=claim.querySelector('[data-claim-status]'),button=claim.querySelector('button');button.disabled=true;status.textContent=christmasT("연결 중입니다.","Linking…");try{await send('claim',{receipt:claim.elements.receipt.value.trim()},bearer);if(token()!==bearer)return;claim.reset();status.textContent=christmasT("내 신청내역 연결 완료","Your registration has been linked.");window.dispatchEvent(new Event('ekodi:mission-auth-changed'));}catch(err){status.textContent=err.message;}finally{button.disabled=false}});
  window.addEventListener('ekodi:mission-auth-changed',sync);window.addEventListener('ekodi:auth-logout',sync);sync();
 })();
+
+
+
+// Christmas outreach: one current image, at most one image request at a time.
+// A visible-tab/viewport guard and reduced-motion preference preserve reader agency.
+(()=>{
+ const gallery=document.querySelector('[data-christmas-invitation-gallery]');if(!gallery)return;
+ const img=gallery.querySelector('[data-invitation-image]'),link=gallery.querySelector('[data-invitation-open]'),controls=gallery.querySelector('[data-invitation-controls]'),position=gallery.querySelector('[data-invitation-position]'),prev=gallery.querySelector('[data-invitation-prev]'),next=gallery.querySelector('[data-invitation-next]'),toggle=gallery.querySelector('[data-invitation-toggle]');
+ const count=Number(gallery.dataset.count),panel=gallery.closest('[data-christmas-panel]');
+ if(!img||!link||!controls||!position||!prev||!next||!toggle||count!==500)return;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let index=1,paused=reduced.matches,inView=false,hover=false,focus=false,busy=false,timer=null;
+ const refs=JSON.parse(gallery.dataset.refs||'[]');
+ const url=i=>'/mission/assets/christmas-2026-invitations/'+String(i).padStart(3,'0')+'.svg';
+ function clear(){if(timer!==null)clearTimeout(timer);timer=null;}
+ function allowed(){return !paused&&!document.hidden&&inView&&!hover&&!focus&&!panel?.hidden&&!busy;}
+ function schedule(){clear();if(allowed())timer=setTimeout(()=>step(1,false),10000);}
+ function label(){toggle.textContent=paused?christmasT('재생','Play'):christmasT('일시정지','Pause');toggle.setAttribute('aria-label',paused?christmasT('자동 전환 재생','Play slideshow'):christmasT('자동 전환 일시정지','Pause slideshow'));toggle.setAttribute('aria-pressed',String(paused));}
+ function step(delta,manual){
+  clear();if(busy||(!manual&&!allowed())){schedule();return;}
+  const target=((index-1+delta+count)%count)+1;busy=true;
+  const image=new Image();let finished=false;const timeout=setTimeout(()=>finish(false),12000);
+  function finish(ok){
+   if(finished)return;finished=true;clearTimeout(timeout);busy=false;
+   if(ok){index=target;img.src=image.src;link.href=url(index);position.textContent=index+' / '+count;
+    img.alt=christmasT('성탄 초대장 ','Christmas invitation ')+index+' / '+count+(refs[index-1]?' · '+refs[index-1]:'');
+    if(!reduced.matches&&typeof img.animate==='function')img.animate([{opacity:.35},{opacity:1}],{duration:500,easing:'ease-out'});
+   }
+   schedule();
+  }
+  image.onload=()=>finish(true);image.onerror=()=>finish(false);image.src=url(target);
+ }
+ controls.hidden=false;label();
+ prev.addEventListener('click',()=>step(-1,true));next.addEventListener('click',()=>step(1,true));
+ toggle.addEventListener('click',()=>{paused=!paused;label();schedule();});
+ gallery.addEventListener('mouseenter',()=>{hover=true;clear();});gallery.addEventListener('mouseleave',()=>{hover=false;schedule();});
+ gallery.addEventListener('focusin',()=>{focus=true;clear();});gallery.addEventListener('focusout',e=>{if(!gallery.contains(e.relatedTarget)){focus=false;schedule();}});
+ document.addEventListener('visibilitychange',schedule);
+ if(typeof reduced.addEventListener==='function')reduced.addEventListener('change',()=>{if(reduced.matches)paused=true;label();schedule();});
+ if(typeof IntersectionObserver==='function')new IntersectionObserver(entries=>{inView=entries.some(e=>e.isIntersecting);schedule();},{threshold:.1}).observe(gallery);else{inView=true;schedule();}
+ if(panel)new MutationObserver(schedule).observe(panel,{attributes:true,attributeFilter:['hidden']});
+})();
+// Super-admin print shortcut: shown only after the central server confirms is_platform_admin().
+// The print workspace re-verifies the same server permission and RLS on every action.
+(()=>{
+ const box=document.querySelector('[data-christmas-print-admin]');if(!box)return;
+ const API='https://renzehysxirjilvdxacv.supabase.co',KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+ let seq=0;
+ async function check(){
+  const n=++seq,token=window.EKODIMissionAuth?.getToken?.()||'';box.hidden=true;if(!token)return;
+  try{const r=await fetch(API+'/rest/v1/rpc/is_platform_admin',{method:'POST',headers:{apikey:KEY,authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',credentials:'omit'});
+   const ok=r.ok&&(await r.json())===true;if(n!==seq||(window.EKODIMissionAuth?.getToken?.()||'')!==token)return;box.hidden=!ok;}catch{box.hidden=true;}
+ }
+ window.addEventListener('storage',e=>{if(!e.key||e.key==='sb-renzehysxirjilvdxacv-auth-token')check();});
+ window.addEventListener('ekodi:auth-changed',check);
+ setTimeout(check,400);check();
+})();

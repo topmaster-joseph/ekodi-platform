@@ -9,21 +9,40 @@
 <script defer src="/print/studio.js"></script>
 <script defer src="/print/preflight.js"></script>
 <script defer src="/print/orders.js"></script>
+<script defer src="/print/design-library.js"></script>
+<script defer src="/print/admin-order-tabs.js"></script>
+<script defer src="/print/hub.js"></script>
+<script defer src="/print/from-price.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="logo" href="/print/">EKODI <span>PRINT</span></a><nav aria-label="상단 이동"><a href="/ekodibiz/">에코디비즈</a><a href="/ekodibiz/cards/">기존 명함 편집기</a></nav></header>
+<header class="topbar"><a class="logo" href="/print/">EKODI <span>PRINT</span></a><nav class="print-tabs" aria-label="에코디인쇄 메뉴"><a href="/print/" data-print-tab="home">홈</a><a href="/print/designs/" data-print-tab="designs">내 시안</a><a href="/print/orders/" data-print-tab="orders">인쇄 주문</a><a href="/print/status/" data-print-tab="status">진행 현황</a><a id="headerPrintLogin" class="tab-login" href="/auth/?site=print&amp;return_to=https%3A%2F%2Fekodi.kr%2Fprint%2F">통합 로그인</a></nav></header>
 <main class="container">
-<section class="hero"><div><p class="eyebrow">PRINT & DESIGN WORKSPACE</p><h1>필요한 홍보물, 시안부터 바로 시작하세요.</h1><p>품목을 선택하고 문구·색상·규격을 바꿔 시안을 만듭니다. 파일 확인 후 인쇄 견적을 요청할 수 있습니다.</p></div><div class="hero-badge"><b>한 곳에서</b><span>명함 · 현수막 · 전단지 · 포스터 · 스티커 · 책자</span></div></section>
-<section aria-labelledby="category-title"><div class="heading"><h2 id="category-title">무엇을 만들까요?</h2><p>상품별 화면은 독립적으로, 작업 방식은 동일하게 제공합니다.</p></div>
+<section class="print-hub" id="printHub" hidden aria-label="에코디인쇄 작업"><div id="hubBody"></div><p class="status" id="hubStatus" role="status" aria-live="polite"></p></section>
+<section class="admin-print-order" id="adminPrintOrder" hidden aria-labelledby="adminPrintTitle"><div class="admin-print-head"><h2 id="adminPrintTitle">인쇄주문</h2><span class="admin-print-badge">최고관리자</span><a class="button admin-print-create" id="adminPrintCreate" href="/print/banners/">＋ 신규 시안 제작</a></div><div class="admin-print-tabs" role="tablist" aria-label="인쇄주문 품목"><button type="button" role="tab" data-admin-print-tab="cards" aria-selected="false" tabindex="-1">명함</button><button type="button" role="tab" data-admin-print-tab="banners" aria-selected="false" tabindex="-1">현수막</button><button type="button" role="tab" data-admin-print-tab="flyers" aria-selected="false" tabindex="-1">전단지·초대장</button><button type="button" role="tab" data-admin-print-tab="posters" aria-selected="false" tabindex="-1">포스터</button><button type="button" role="tab" data-admin-print-tab="stickers" aria-selected="false" tabindex="-1">스티커</button><button type="button" role="tab" data-admin-print-tab="booklets" aria-selected="false" tabindex="-1">리플릿·책자</button><button type="button" role="tab" data-admin-print-tab="others" aria-selected="false" tabindex="-1">기타 인쇄물</button><button type="button" role="tab" data-admin-print-tab="status" aria-selected="false" tabindex="-1">주문 및 견적 현황</button></div><ol class="admin-print-flow" aria-label="주문 진행 단계"><li>시안 등록</li><li>파일 검수</li><li>견적 요청</li><li>견적 수신</li><li>견적 승인</li><li>결제 확인</li><li>업체 발주</li><li>제작</li><li>배송</li><li>수령 완료</li></ol><p class="admin-print-others disclaimer" id="adminPrintOthers" hidden>기타 인쇄물(봉투·상장·배지·전시물 등)은 전용 품목코드가 서버에 승인되기 전까지 가장 가까운 품목(포스터·스티커·리플릿)으로 등록하고, 제작 규격란에 실제 품목과 사양을 적어 주세요. 아래 목록은 전체 시안입니다.</p><div id="adminPrintDesignPane" data-admin-pane="design"></div><div id="adminPrintStatusPane" data-admin-pane="status"></div><div id="adminPrintShared"></div></section>
+<section class="hero" data-luxe><div><p class="eyebrow">EKODI PRINT · PREMIUM</p><h1>필요한 홍보물, 시안부터 바로 시작하세요.</h1><p>품목을 선택하고 문구·색상·규격을 바꿔 시안을 만듭니다. 파일 확인 후 인쇄 견적을 요청할 수 있습니다.</p></div><div class="hero-stage" aria-hidden="true"><span class="mock mock-cards"><i></i><i></i><i></i></span><span class="mock mock-flyers"><i></i><i></i><i></i></span></div></section>
+<section aria-labelledby="category-title"><div class="heading"><h2 id="category-title">무엇을 만들까요?</h2></div>
 <nav class="products" id="products" aria-label="인쇄 상품 선택">
-<a href="/print/cards/" data-product="cards"><span class="symbol" aria-hidden="true">▭</span><strong>명함</strong><small>양면·QR·PDF</small></a>
-<a href="/print/banners/" data-product="banners"><span class="symbol" aria-hidden="true">▰</span><strong>현수막</strong><small>가로형·세로형</small></a>
-<a href="/print/flyers/" data-product="flyers"><span class="symbol" aria-hidden="true">▤</span><strong>전단지</strong><small>A4·A5·3단</small></a>
-<a href="/print/posters/" data-product="posters"><span class="symbol" aria-hidden="true">▥</span><strong>포스터</strong><small>A2·A3</small></a>
-<a href="/print/stickers/" data-product="stickers"><span class="symbol" aria-hidden="true">◈</span><strong>스티커</strong><small>라벨·원형</small></a>
-<a href="/print/booklets/" data-product="booklets"><span class="symbol" aria-hidden="true">▧</span><strong>리플릿·책자</strong><small>표지 시안</small></a>
-</nav></section>
-<section class="card-handoff" id="cardHandoff" hidden aria-labelledby="card-title"><p class="eyebrow">CARD STUDIO</p><h2 id="card-title">명함은 기존 양면 편집기를 이용하세요.</h2><p>비비큐 무안청계점, 피자마루 목포대점, 청계면상인회의 기존 양면 명함 시안과 QR 검토·PDF 내보내기를 이용할 수 있습니다.</p><a class="button" href="/ekodibiz/cards/">명함 디자인 편집</a> <button class="button primary" type="button" id="cardOrderButton">명함 견적·제작 접수</button><p class="disclaimer">기존 명함 편집기 경로는 변경하지 않습니다. 인쇄업체 최종 발주는 별도 사업자 확인과 계약 후 진행되며, 현재는 원스톱 견적·제작 요청을 접수합니다.</p></section>
+<a href="/print/cards/" data-product="cards"><span class="mock mock-cards" aria-hidden="true"><i></i><i></i><i></i></span><strong>명함</strong><small>양면·QR·PDF</small></a>
+<a href="/print/banners/" data-product="banners"><span class="mock mock-banners" aria-hidden="true"><i></i><i></i><i></i></span><strong>현수막</strong><small>가로형·세로형</small></a>
+<a href="/print/flyers/" data-product="flyers"><span class="mock mock-flyers" aria-hidden="true"><i></i><i></i><i></i></span><strong>전단지</strong><small>A4·A5·3단</small></a>
+<a href="/print/posters/" data-product="posters"><span class="mock mock-posters" aria-hidden="true"><i></i><i></i><i></i></span><strong>포스터</strong><small>A2·A3</small></a>
+<a href="/print/stickers/" data-product="stickers"><span class="mock mock-stickers" aria-hidden="true"><i></i><i></i><i></i></span><strong>스티커</strong><small>라벨·원형</small></a>
+<a href="/print/booklets/" data-product="booklets"><span class="mock mock-booklets" aria-hidden="true"><i></i><i></i><i></i></span><strong>리플릿·책자</strong><small>표지 시안</small></a>
+</nav>
+<nav class="workspace-links" aria-label="보관함과 주문센터"><a href="/print/designs/"><strong>내 디자인 보관함</strong><small>모든 품목의 기존 시안과 신규 시안 통합 관리</small></a><a href="/print/orders/"><strong>인쇄 주문센터</strong><small>시안 선택·수량 설정·견적 요청·제작 관리</small></a><a href="/print/leaflets/"><strong>브랜드 리플릿 스튜디오</strong><small>A4 3단 접지 리플릿·브랜드 가이드·무드보드 · PDF 저장</small></a></nav></section>
+<section class="order-dashboard" id="ownerPrintWorkspace" hidden aria-labelledby="ownerPrintTitle">
+<div class="heading"><h2 id="ownerPrintTitle">최고관리자 인쇄 주문 작업실</h2><p>내 기존 인쇄 원본을 재사용하거나 새 인쇄파일을 첨부해 품목별 견적을 요청하세요.</p></div>
+<div class="panel orderform">
+<div class="two"><label>인쇄 종류<select id="ownerPrintKind"><option value="cards">명함</option><option value="banners">현수막</option><option value="flyers" selected>전단지</option><option value="posters">포스터</option><option value="stickers">스티커</option><option value="booklets">리플릿·책자</option></select></label><label>시안 선택<select id="ownerPrintDesign"><option value="">새 원본 첨부</option></select></label></div>
+<label>기존 인쇄파일<select id="ownerPrintFile" disabled><option value="">시안을 먼저 선택하세요</option></select></label>
+<div class="two"><label>시안명<input id="ownerPrintName" maxlength="80" placeholder="예: BBQ × 피자마루 공동 홍보전단지"></label><label>제작 규격<input id="ownerPrintFormat" maxlength="120" value="A4 세로 4분할 재단"></label></div>
+<div class="two"><label>완성품 수량<input id="ownerPrintQuantity" type="number" min="1" max="100000" step="1" value="500"></label><label>수량 선택<select id="ownerPrintPreset"><option value="">직접 입력</option><option value="100">100개</option><option value="200">200개</option><option value="500" selected>500개</option><option value="1000">1,000개</option><option value="2000">2,000개</option><option value="4000">4,000개</option></select></label></div>
+<p id="ownerPrintCount" class="status" aria-live="polite"></p>
+<button type="button" class="button primary" id="ownerPrintPrepare">선택 시안으로 견적 요청 준비</button>
+<p id="ownerPrintStatus" class="status" role="status" aria-live="polite"></p>
+<p class="disclaimer">기존 파일은 본인 접수 기록의 비공개 파일만 선택됩니다. 새 파일은 다음 단계에서 첨부합니다. 견적 요청은 실제 발주나 결제가 아닙니다.</p>
+</div></section>
+<section class="card-handoff" id="cardHandoff" hidden aria-labelledby="card-title"><p class="eyebrow">CARD STUDIO</p><h2 id="card-title">명함 스튜디오</h2><p>비비큐 무안청계점, 피자마루 목포대점, 청계면상인회의 기존 양면 명함 시안과 QR 검토·PDF 내보내기를 이용할 수 있습니다.</p><a class="button" href="/print/cards/">명함 디자인 편집</a> <button class="button primary" type="button" id="cardOrderButton">명함 견적·제작 접수</button><p class="disclaimer">인쇄업체 최종 발주는 별도 사업자 확인과 계약 후 진행되며, 현재는 원스톱 견적·제작 요청을 접수합니다.</p></section>
 <section class="editor" id="editor" aria-labelledby="editor-title"><div class="heading"><h2 id="editor-title">온라인 시안 작업</h2><p id="editorHelp">문구와 규격을 입력하면 오른쪽 시안에 즉시 반영됩니다.</p></div>
 <div class="workgrid"><form class="panel controls" id="designForm" autocomplete="off">
 <h3>1. 디자인 설정</h3>
@@ -36,12 +55,12 @@
 <label for="photo">배경 사진 (선택 · 5MB 이하, JPG/PNG)</label><input id="photo" type="file" accept="image/jpeg,image/png"><button type="button" class="small" id="removePhoto" hidden>사진 제거</button>
 <h3>2. 제작 요청 정보</h3>
 <div class="two"><label for="quantity">수량<input id="quantity" type="number" min="1" max="100000" step="1" value="100" required></label><label for="finish">후가공<select id="finish"><option>일반</option><option>무광</option><option>유광</option><option>업체 협의</option></select></label></div>
-<div class="check"><label><input type="checkbox" id="approve"> <span>시안의 글자·규격을 확인했고, 업체 최종 인쇄 가이드에 따라 재검수하겠습니다.</span></label></div>
+<div class="check" hidden><label><input type="checkbox" id="approve"> <span>시안의 글자·규격을 확인했고, 업체 최종 인쇄 가이드에 따라 재검수하겠습니다.</span></label></div>
 </form>
 <div class="panel previewpanel"><div class="previewtop"><div><p class="eyebrow">LIVE PREVIEW</p><h3 id="previewTitle">시안 미리보기</h3><small id="dimensions"></small></div><span class="state">실시간 초안</span></div>
 <div id="previewFrame" class="previewframe"><div id="previewSvg" role="img" aria-label="인쇄물 시안 미리보기"></div></div>
 <p class="previewcaption">여기 보이는 것은 디자인 검토용 시안입니다. 실제 인쇄용 CMYK·도련·재단·글꼴·해상도 기준은 인쇄소에서 최종 확인해야 합니다.</p>
-<div class="actions"><button type="button" id="exportSvg">SVG 시안 저장</button><button type="button" id="printPdf">PDF로 저장 / 인쇄</button><button type="button" class="primary" id="requestQuote" disabled>시안으로 견적·제작 요청</button></div>
+<div class="actions"><button type="button" class="primary" id="saveToDesigns">내 시안에 저장</button><button type="button" id="printPdf">PDF로 저장 / 인쇄</button><button type="button" id="exportSvg" hidden>SVG 시안 저장</button><button type="button" class="primary" id="requestQuote" disabled hidden>시안으로 견적·제작 요청</button></div>
 <p class="status" id="status" role="status" aria-live="polite">시안을 검토하고 요청을 접수하세요. 로그인한 회원은 진행상황을 이 화면에서 확인할 수 있습니다.</p>
 </div></div></section>
 <section class="order-intake" id="orderPanel" hidden aria-labelledby="orderTitle">
@@ -85,6 +104,21 @@
     <p id="orderStatus" class="status" role="status" aria-live="polite"></p>
   </form>
 </section>
+<section class="order-dashboard" id="printDesignLibrary" hidden aria-labelledby="printDesignLibraryTitle">
+<div class="heading"><h2 id="printDesignLibraryTitle">내 시안 보관함 · 주문 전 등록</h2><p>로그인한 본인만 볼 수 있는 비공개 보관함입니다. 인쇄 주문과 관계없이 원본을 보관하고, 필요할 때 다시 선택해 견적을 요청하세요.</p></div>
+<form class="panel orderform" id="printDesignRegister">
+<label id="printDesignPresetField" hidden>준비된 행사 시안 (최고관리자)<select id="printDesignPreset"><option value="">직접 등록</option><option value="christmas-banner">2026 성탄행사 현수막</option><option value="christmas-invitations">2026 말씀 초대장 500종</option><option value="cgma-assembly-banner">2026 청계면상인회 정기총회 현수막</option><option value="cmpmyi-joint-flyer">비비큐·피자마루 공동 전단지 (A4 4분할)</option><option value="cmpmyi-joint-flyer-pdf">비비큐·피자마루 공동 전단지 (인쇄용 PDF)</option></select><button type="button" id="printDesignBatch">준비된 원본 모두 등록</button></label>
+<p id="printDesignPresetStatus" class="disclaimer" aria-live="polite"></p>
+
+<div class="two"><label>인쇄 종류<select id="printDesignKind" required><option value="cards">명함</option><option value="banners">현수막</option><option value="flyers" selected>전단지</option><option value="posters">포스터</option><option value="stickers">스티커</option><option value="booklets">리플릿·책자</option></select></label><label>시안명<input id="printDesignName" maxlength="80" required placeholder="예: BBQ × 피자마루 공동 홍보전단지"></label></div>
+<label>제작 규격<input id="printDesignFormat" maxlength="120" required value="A4 세로 4분할 재단"></label>
+<label>최종 원본 파일 (PDF/JPG/PNG, 20MB 이하)<input id="printDesignUpload" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
+<button class="primary" type="submit" id="printDesignSave">시안 등록 · 주문 없음</button>
+</form>
+<div class="panel orderform"><div class="two"><label>종류별 저장 시안<select id="printDesignFilter"><option value="">전체</option><option value="cards">명함</option><option value="banners">현수막</option><option value="flyers">전단지</option><option value="posters">포스터</option><option value="stickers">스티커</option><option value="booklets">리플릿·책자</option></select></label><label>저장 시안<select id="printDesignSelect"><option value="">시안 선택</option></select></label></div>
+<p id="printDesignDetail"></p><div class="design-preview" id="printDesignPreview" hidden aria-live="polite"></div><div class="two"><label>주문 수량 (완성품)<input id="printDesignQty" type="number" min="1" max="100000" step="1" value="500"></label><label>수량 선택<select id="printDesignQtyPreset"><option value="">직접 입력</option><option value="100">100개</option><option value="500" selected>500개</option><option value="1000">1,000개</option><option value="2000">2,000개</option><option value="4000">4,000개</option></select></label></div>
+<p id="printDesignSheets"></p><div class="orderactions"><button type="button" id="printDesignDownload">원본 확인·저장</button><button type="button" id="printDesignQuote" class="primary">선택 시안 견적 요청 준비</button><button type="button" id="printDesignReload">시안함 새로고침</button><button type="button" id="printDesignDelete" class="danger">선택 시안 삭제</button></div>
+<p id="printDesignLibraryStatus" class="status" role="status" aria-live="polite"></p></div></section>
 <section class="order-dashboard" aria-labelledby="dashboardTitle">
   <div class="heading"><h2 id="dashboardTitle">내 인쇄 요청 및 진행 현황</h2><p>견적 승인과 제작 진행 기록은 로그인한 본인에게만 표시됩니다.</p></div>
   <div class="panel">

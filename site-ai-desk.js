@@ -12,26 +12,39 @@
 // - 모든 적용은 직전 상태를 저장해 한 번에 되돌릴 수 있다. 다른 변경이 끼어들면 덮어쓰지 않는다.
 // - 다른 사이트를 수정할 수 없다(사이트 키는 권한 확인 대상일 뿐, 요청 본문으로 바꿀 수 없다).
 
+import { sharedGovernancePolicy } from './governance-policy-control.js';
 import { isAllowedOrigin } from './auth-worker.js';
 import {
   canonicalSiteSubject,
   canManageSiteSubject,
   putSiteChromeSettings,
   readSiteChromeSettings,
+  isPlatformAdminIdentity,
 } from './site-chrome-runtime.js';
 import { invokePersonalAiForIdentity, personalAiConnectionSummary, resolveUserAiIdentity } from './user-ai-control.js';
 import { ingestEkodiPulse } from './ekodi-command-ledger.js';
 import { sendOperatorPush } from './operator-push.js';
+import {
+  SITE_AI_CHANGE_GOVERNANCE_ID,
+  centralReviewSiteAiChange,
+  classifySiteAiChange,
+  countOpenSiteAiChangeRequests,
+  describeSiteAiChangeGovernance,
+  ensureSiteAiGovernanceSchema,
+  insertSiteAiChangeRequest,
+  readSiteAiOperationsJournal,
+  recordSiteAiActivity,
+} from './site-ai-change-governance.js';
 
 export const SITE_AI_DESK_POLICY_ID = 'EKODI-SITE-AI-DESK-001';
-export const SITE_AI_DESK_VERSION = '2026-12-01.1';
+export const SITE_AI_DESK_VERSION = '2026-12-06.1';
 const API_PREFIX = '/api/site-ai';
 const PROPOSAL_TTL_MS = 24 * 60 * 60 * 1000;
 const DAILY_SITE_LIMIT = 40;
 const DAILY_ACTOR_LIMIT = 20;
 const MAX_INSTRUCTION = 800;
 const MAX_CHANGES = 10;
-const STATUSES = Object.freeze(['proposed', 'applying', 'applied', 'rejected', 'rolled_back', 'escalated', 'expired', 'failed']);
+const STATUSES = Object.freeze(['proposed', 'applying', 'applied', 'rejected', 'rolled_back', 'escalated', 'central_approved', 'central_rejected', 'expired', 'failed']);
 
 // 사이트 AI가 바꿀 수 있는 항목(사이트 머리글·바닥글 문구). 링크·사업자번호·저작권은 제외.
 export const SITE_AI_EDITABLE_FIELDS = Object.freeze([
@@ -196,6 +209,7 @@ async function ensureSchema(db) {
       updated_at TEXT NOT NULL
     )`),
   ]);
+  await ensureSiteAiGovernanceSchema(db);
 }
 
 function globalEnabled(env = {}) {
@@ -274,6 +288,66 @@ async function escalateToCentral(env, { id, siteKey, siteName, actorEmail, categ
   return taskId;
 }
 
+// 중앙 AI 검토를 통과한 코드·메뉴·스타일 요청을 표준 개발 과제로 올린다.
+// 사람 대기는 없지만(human gate 아님) CI·스테이징·보호 배포·실서비스 확인·자동 되돌림은 그대로다.
+async function submitBuildToCentral(env, { id, siteKey, siteName, canonicalPath, actorEmail, kinds = [], instruction = '', review }) {
+  const labels = kinds.map(kind => kind.label).join('·') || '사이트 개선';
+  const summary = clean(`[사이트 AI 개발 요청] ${siteName || siteKey}: ${labels}`, 400);
+  try {
+    const task = await ingestEkodiPulse(env, {
+      taskId:`task_siteai_build_${id}`,
+      goal:clean(`${summary}\n범위: ${canonicalPath || siteKey} 안에서만\n요청: ${instruction}`, 1200),
+      risk:'normal',
+      target:{ surface:'site-ai-build', siteKey, canonicalPath:canonicalPath || null, kinds:kinds.map(kind => kind.id) },
+      delegation:{ requestedBy:`site-ai:${siteKey}`, lane:'standard', releaseRequired:true, centralReview:review?.verdict || 'approved',
+        siteAiMayMerge:false, siteAiMayDeploy:false },
+      context:{ requestId:id, requestedBy:actorEmail, policyId:SITE_AI_CHANGE_GOVERNANCE_ID, checks:review?.checks || [] },
+      event:{
+        id:`siteai_build_${id}`,
+        kind:'site_ai_build_request',
+        source:'site-ai-desk',
+        summary,
+        changeClass:'yellow',
+        actionable:true,
+        requiresHumanDecision:false,
+      },
+    });
+    return task?.id || `task_siteai_build_${id}`;
+  } catch (error) {
+    console.error('Site AI build submission failed', String(error?.message || error).slice(0, 120));
+    return null;
+  }
+}
+
+// 코드·메뉴·스타일(중앙 검토) 또는 핵심 문제(최고관리자) 요청 한 건을 처리하고 기록한다.
+async function routeGovernedChange(env, deps, { id, siteKey, auth, instruction, classification, source = 'instruction' }) {
+  const siteName = auth.chrome.siteName;
+  const canonicalPath = auth.chrome.canonicalPath || '';
+  const log = entry => recordSiteAiActivity(env.DB, { siteKey, actor:auth.actor, refId:id, ...entry });
+  await log({ event:'build_requested', actorRole:'site_ai', tier:classification.tier,
+    summary:clean(`${classification.kinds.map(k => k.label).concat(classification.ownerCategories.map(c => c.label)).join('·') || '요청'}: ${instruction}`, 400),
+    detail:{ source, reason:classification.reason } });
+  if (classification.tier === 'owner') {
+    const taskId = await deps.escalate(env, { id, siteKey, siteName, actorEmail:auth.actor, categories:classification.ownerCategories,
+      items:classification.ownerCategories.length ? [] : ['금전 사이트 구조 변경'], instruction });
+    await insertSiteAiChangeRequest(env.DB, { siteKey, actor:auth.actor, instruction, kinds:classification.kinds, tier:'owner',
+      verdict:'needs_owner', reason:classification.reason, checks:[], taskId, proposalId:id });
+    await log({ event:'owner_requested', actorRole:'central_ai', tier:'owner', taskId });
+    return { status:'escalated', taskId, verdict:'needs_owner' };
+  }
+  const openRequests = await countOpenSiteAiChangeRequests(env.DB, siteKey);
+  const review = centralReviewSiteAiChange({ classification, instruction, siteKey, canonicalPath, openRequests, scorecard:await deps.scorecard(env, siteKey) });
+  let taskId = null;
+  if (review.verdict === 'approved') taskId = await deps.submitBuild(env, { id, siteKey, siteName, canonicalPath, actorEmail:auth.actor, kinds:classification.kinds, instruction, review });
+  else if (review.verdict === 'needs_owner') taskId = await deps.escalate(env, { id, siteKey, siteName, actorEmail:auth.actor, categories:[], items:[review.reason], instruction });
+  const verdict = review.verdict === 'approved' && !taskId ? 'needs_owner' : review.verdict;
+  await insertSiteAiChangeRequest(env.DB, { siteKey, actor:auth.actor, instruction, kinds:classification.kinds, tier:'central_review',
+    verdict, reason:taskId || review.verdict !== 'approved' ? review.reason : 'ledger_unavailable', checks:review.checks, taskId, proposalId:id });
+  await log({ event:verdict === 'approved' ? 'central_approved' : verdict === 'needs_owner' ? 'owner_requested' : 'central_rejected',
+    actorRole:'central_ai', tier:'central_review', taskId, summary:clean(`${review.reason}: ${review.checks.filter(c => !c.ok).map(c => c.note).join(' / ') || '검토 통과'}`, 400) });
+  return { status:verdict === 'approved' ? 'central_approved' : verdict === 'rejected' ? 'central_rejected' : 'escalated', taskId, verdict, review };
+}
+
 // ---------------------------------------------------------------------------
 // HTTP
 
@@ -321,6 +395,9 @@ async function statusResponse(request, env, siteKey, auth, deps) {
     editableFields:editableSnapshot(auth.chrome),
     proposals:await recentProposals(env, siteKey),
     rules:{ ekodiPaidApi:false, approvalRequired:true, rollback:true, centralCategories:SITE_AI_CENTRAL_RULES.map(r => r.label) },
+    governance:describeSiteAiChangeGovernance(),
+    sharedGovernancePolicy:sharedGovernancePolicy(),
+    changeRequests:(await readSiteAiOperationsJournal(env.DB, { siteKey, limit:1 })).changeRequests.slice(0, 8),
   });
 }
 
@@ -346,13 +423,23 @@ async function proposeResponse(request, env, siteKey, auth, deps) {
     fields.provider || '', fields.model || '', fields.status, fields.summary || '', JSON.stringify(fields.changes || []),
     JSON.stringify(fields.rejected || []), JSON.stringify(fields.outOfScope || []), fields.taskId || null, base.baseToken, base.before, base.createdAt).run();
 
-  // 1) 중앙 사전판정: 범위 밖이면 AI를 부르지 않고(비용 0) 중앙으로 협업 요청.
-  if (screen.escalate) {
-    const taskId = await deps.escalate(env, { id, siteKey, siteName:auth.chrome.siteName, actorEmail:auth.actor, categories:screen.categories, instruction });
-    const summary = `중앙 에코디 협업 필요: ${screen.categories.map(c => c.label).join(', ')}`;
-    await insert({ status:'escalated', summary, outOfScope:screen.categories.map(c => c.label), taskId });
-    return json(request, env, { ok:true, proposal:publicProposal(await env.DB.prepare('SELECT * FROM site_ai_proposals WHERE id=?').bind(id).first()),
-      message:'이 요청은 사이트 AI 범위를 넘어 중앙 에코디에 협업 요청으로 넘겼습니다.' }, 202);
+  // 1) 중앙 사전판정(비용 0): 코드·메뉴·스타일은 중앙 AI 검토, 핵심 문제는 최고관리자.
+  //    이 경로에서는 AI를 부르지 않는다. 문구만 사이트 AI(본인 계정)가 다룬다.
+  const classification = classifySiteAiChange({ instruction, siteKey });
+  if (classification.tier !== 'site_self') {
+    const routed = await routeGovernedChange(env, deps, { id, siteKey, auth, instruction, classification });
+    const summary = routed.status === 'central_approved'
+      ? `중앙 AI 검토 승인: ${classification.kinds.map(k => k.label).join('·')} 수정이 개발 과제로 등록되었습니다.`
+      : routed.status === 'central_rejected'
+        ? `중앙 AI 검토 반려: ${(routed.review?.checks || []).filter(c => !c.ok).map(c => c.note).join(' / ')}`
+        : `최고관리자 결정 필요: ${classification.ownerCategories.map(c => c.label).join(', ') || routed.review?.reason || classification.reason}`;
+    await insert({ status:routed.status, summary, outOfScope:classification.ownerCategories.map(c => c.label), taskId:routed.taskId });
+    const message = routed.status === 'central_approved'
+      ? '중앙 AI가 검토·승인했습니다. 표준 절차(검사·스테이징·보호 배포·실서비스 확인·자동 되돌림)로 반영됩니다.'
+      : routed.status === 'central_rejected' ? '중앙 AI 검토에서 반려되었습니다. 사유를 확인해 주세요.'
+        : '핵심 사항이라 최고관리자 결정으로 넘겼습니다.';
+    return json(request, env, { ok:routed.status !== 'central_rejected', proposal:publicProposal(await env.DB.prepare('SELECT * FROM site_ai_proposals WHERE id=?').bind(id).first()),
+      tier:classification.tier, verdict:routed.verdict, message }, routed.status === 'central_rejected' ? 422 : 202);
   }
 
   // 2) 사이트 AI 실행: 관리자 본인 개인 AI 계정으로만.
@@ -373,11 +460,20 @@ async function proposeResponse(request, env, siteKey, auth, deps) {
   const checked = validateSiteAiChanges(output || {}, auth.chrome);
   let taskId = null;
   if (checked.outOfScope.length) {
-    taskId = await deps.escalate(env, { id, siteKey, siteName:auth.chrome.siteName, actorEmail:auth.actor, items:checked.outOfScope, instruction });
+    const extra = checked.outOfScope.join(', ');
+    const outClass = classifySiteAiChange({ instruction:extra, siteKey });
+    if (outClass.tier === 'central_review' || (outClass.tier === 'owner' && outClass.reason === 'money_site_structure')) {
+      taskId = (await routeGovernedChange(env, deps, { id, siteKey, auth, instruction:clean(`${extra} (원 요청: ${instruction})`, MAX_INSTRUCTION), classification:outClass, source:'site_ai_out_of_scope' })).taskId;
+    } else {
+      taskId = await deps.escalate(env, { id, siteKey, siteName:auth.chrome.siteName, actorEmail:auth.actor, items:checked.outOfScope, instruction });
+      await recordSiteAiActivity(env.DB, { siteKey, actor:auth.actor, refId:id, event:'owner_requested', actorRole:'central_ai', tier:'owner', taskId, summary:clean(extra, 400) });
+    }
   }
   const status = checked.accepted.length ? 'proposed' : checked.outOfScope.length ? 'escalated' : 'failed';
   const summary = checked.summary || (checked.accepted.length ? '문구 수정안' : output ? '바꿀 수 있는 항목이 없었습니다.' : 'AI 응답을 해석하지 못했습니다.');
   await insert({ status, summary, provider:result.provider, model:result.model, changes:checked.accepted, rejected:checked.rejected, outOfScope:checked.outOfScope, taskId });
+  if (checked.accepted.length) await recordSiteAiActivity(env.DB, { siteKey, actor:auth.actor, refId:id, event:'text_proposed', actorRole:'site_ai', tier:'site_self',
+    summary:clean(`${summary} (${checked.accepted.map(c => c.label).join(', ')})`, 400), detail:{ provider:result.provider || null } });
   const proposal = publicProposal(await env.DB.prepare('SELECT * FROM site_ai_proposals WHERE id=?').bind(id).first());
   return json(request, env, { ok:status !== 'failed', proposal, providerLabel:result.providerLabel || result.provider }, status === 'failed' ? 422 : 200);
 }
@@ -413,6 +509,8 @@ async function applyResponse(request, env, siteKey, auth, id, deps) {
     if (!saved) throw new Error('SITE_CHROME_SAVE_FAILED');
     const verified = recheck.accepted.map(change => ({ field:change.field, verified:clean(getPath(saved, change.field), 400) === change.after }));
     await env.DB.prepare("UPDATE site_ai_proposals SET status='applied',applied_token=? WHERE id=?").bind(chromeToken(saved), row.id).run();
+    await recordSiteAiActivity(env.DB, { siteKey, actor:auth.actor, actorRole:'site_admin', refId:row.id, event:'text_applied', tier:'site_self',
+      summary:clean(`${row.summary || '문구 적용'} (${recheck.accepted.map(c => c.label).join(', ')})`, 400), detail:{ allVerified:verified.every(v => v.verified) } });
     return json(request, env, { ok:true, status:'applied', verified, allVerified:verified.every(v => v.verified),
       note:'공개 화면에는 최대 1~5분 안에 반영됩니다.' });
   } catch (error) {
@@ -433,6 +531,7 @@ async function rollbackResponse(request, env, siteKey, auth, id, deps) {
   const saved = await deps.putChrome(env, siteKey, before, `site-ai-rollback:${auth.actor}`);
   if (!saved) return json(request, env, { ok:false, code:'SITE_AI_ROLLBACK_FAILED', error:'되돌리지 못했습니다.' }, 500);
   await env.DB.prepare("UPDATE site_ai_proposals SET status='rolled_back',decided_at=?,decided_by=? WHERE id=?").bind(nowIso(), auth.actor, row.id).run();
+  await recordSiteAiActivity(env.DB, { siteKey, actor:auth.actor, actorRole:'site_admin', refId:row.id, event:'text_rolled_back', tier:'site_self', summary:clean(row.summary || '문구 되돌림', 400) });
   return json(request, env, { ok:true, status:'rolled_back' });
 }
 
@@ -440,6 +539,7 @@ async function rejectResponse(request, env, siteKey, auth, id) {
   const result = await env.DB.prepare("UPDATE site_ai_proposals SET status='rejected',decided_at=?,decided_by=? WHERE id=? AND site_key=? AND status='proposed'")
     .bind(nowIso(), auth.actor, clean(id, 60), siteKey).run();
   if (Number(result?.meta?.changes ?? 1) === 0) return json(request, env, { ok:false, code:'SITE_AI_PROPOSAL_NOT_PENDING' }, 409);
+  await recordSiteAiActivity(env.DB, { siteKey, actor:auth.actor, actorRole:'site_admin', refId:clean(id, 60), event:'text_rejected', tier:'site_self' });
   return json(request, env, { ok:true, status:'rejected' });
 }
 
@@ -447,10 +547,14 @@ const DEFAULT_DEPS = Object.freeze({
   resolveIdentity:resolveUserAiIdentity,
   readChrome:readSiteChromeSettings,
   putChrome:putSiteChromeSettings,
-  canManage:canManageSiteSubject,
+  // 사이트 관리자 또는 최고관리자(2026-12-06 승인: 최고관리자는 모든 사이트의 사이트 AI를 쓸 수 있다).
+  canManage:async (env, who, siteKey) => await canManageSiteSubject(env, who, siteKey) || await isPlatformAdminIdentity(who),
   connection:personalAiConnectionSummary,
   invokeAi:invokePersonalAiForIdentity,
   escalate:escalateToCentral,
+  submitBuild:submitBuildToCentral,
+  // 언약 성적표 공급자. 아직 런타임 성적표가 없으면 null(중앙 검토는 '미측정'으로 기록만 한다).
+  scorecard:async () => null,
 });
 
 export async function handleSiteAiDesk(request, env = {}, overrides = {}) {
@@ -472,6 +576,7 @@ export async function handleSiteAiDesk(request, env = {}, overrides = {}) {
   if (!auth.ok) return json(request, env, { ok:false, code:auth.code }, auth.status);
 
   const sub = url.pathname.slice(API_PREFIX.length) || '/';
+  if (request.method === 'GET' && sub === '/governance-policy') return json(request, env, {ok:true, policy:sharedGovernancePolicy()});
   if (request.method === 'GET' && sub === '/status') return statusResponse(request, env, siteKey, auth, deps);
   if (request.method === 'POST' && sub === '/proposals') return proposeResponse(request, env, siteKey, auth, deps);
   const action = sub.match(/^\/proposals\/(sai_[a-z0-9]{6,40})\/(apply|reject|rollback)$/);
@@ -511,9 +616,13 @@ export async function readSiteAiDeskOverview(env = {}) {
     }
     const escalations = await env.DB.prepare(`SELECT id,site_key,summary,out_of_scope_json,escalation_task_id,created_at FROM site_ai_proposals
       WHERE escalation_task_id IS NOT NULL ORDER BY created_at DESC LIMIT 20`).all();
+    const journal = await readSiteAiOperationsJournal(env.DB, { limit:60 });
     return {
       ok:true,
       available:true,
+      governance:describeSiteAiChangeGovernance(),
+    sharedGovernancePolicy:sharedGovernancePolicy(),
+      journal,
       policyId:SITE_AI_DESK_POLICY_ID,
       version:SITE_AI_DESK_VERSION,
       globalEnabled:globalEnabled(env),
@@ -536,13 +645,18 @@ export async function setSiteAiSitePolicy(env = {}, input = {}, actor = '') {
   await env.DB.prepare(`INSERT INTO site_ai_site_policy(site_key,enabled,reason,updated_by,updated_at) VALUES(?,?,?,?,?)
     ON CONFLICT(site_key) DO UPDATE SET enabled=excluded.enabled,reason=excluded.reason,updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
     .bind(siteKey, input.enabled ? 1 : 0, clean(input.reason, 200), clean(actor, 240), now).run();
+  await recordSiteAiActivity(env.DB, { siteKey, actor:clean(actor, 240), actorRole:'super_admin', event:input.enabled ? 'site_resumed' : 'site_paused',
+    summary:clean(input.reason, 200) || (input.enabled ? '사이트 AI 재가동' : '사이트 AI 일시정지') });
   return { ok:true, siteKey, enabled:input.enabled, updatedAt:now };
 }
 
 export const SITE_AI_DESK_CONTRACT = Object.freeze({
   policyId:SITE_AI_DESK_POLICY_ID,
   version:SITE_AI_DESK_VERSION,
-  siteAi:'proposes text edits with the site admin\'s own AI account',
+  siteAi:'proposes text edits with the site admin\'s own AI account; requests own-site code/menu/style changes',
+  centralReview:'deterministic central AI review; approved build requests become standard-lane ledger tasks (no human wait, CI/staging/rollback kept)',
+  ownerDecision:'money, permission, domain, secrets, legal, site lifecycle, cross-site/platform, money-site structure',
+  journal:'append-only D1 site_ai_activity_log + site_ai_change_requests, shown at ekodi.kr/admin/control',
   centralAi:'deterministic charter screen + post-validation + escalation ledger + per-site pause',
   approval:'same-site administrator preview and approval required',
   rollback:'single-step restore when no later edit intervened',

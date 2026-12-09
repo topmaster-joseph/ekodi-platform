@@ -1,0 +1,82 @@
+name: EKODI Schedule Governor
+# EKODI-SCHED-GOVERNOR-001: Cloudflare 운영 사용량(CF-QUOTA-001)과 감시 작업 실패를 보고
+# config/schedule-governor-policy.json 범위 안에서 예약 주기를 자동 조절하고 기록한다.
+# 변경이 있으면 ai/ekodi/schedule-governor-<날짜> PR을 열어 일반 검증·배포 절차를 거친다.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 한국시간 매일 09:53 — Cloudflare 일일 한도 초기화(09:00)·Free Tier Governor(09:45) 이후
+    - cron: '53 0 * * *'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ekodi-schedule-governor
+  cancel-in-progress: false
+
+jobs:
+  govern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ secrets.EKODI_RELEASE_WORKFLOWS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ secrets.EKODI_RELEASE_WORKFLOWS_TOKEN }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Read Production Cloudflare quota Source of Truth
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/cloudflare-production-quota.json"
+          if node scripts/cloudflare-production-budget.mjs --output="$report" >/dev/null; then
+            echo "QUOTA_REPORT=$report" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Cloudflare 사용량을 읽지 못해 이번 회차는 모든 주기를 유지합니다."
+            echo '{}' > "$report"; echo "QUOTA_REPORT=$report" >> "$GITHUB_ENV"
+          fi
+      - name: Count recent watcher failures
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/failures.json"
+          node -e "
+            const {execFileSync}=require('node:child_process');
+            const p=require('./config/schedule-governor-policy.json');const r={};
+            for(const l of p.ladders.filter(l=>l.kind==='github')){
+              try{const runs=JSON.parse(execFileSync('gh',['run','list','-R',process.env.GITHUB_REPOSITORY,'--workflow',l.source.split('/').pop(),'--branch','main','--limit','3','--json','conclusion'],{encoding:'utf8'}));
+                r[l.source]=runs.filter(x=>x.conclusion==='failure').length;}catch{r[l.source]=0}}
+            require('node:fs').writeFileSync(process.argv[1],JSON.stringify(r));" "$out"
+          echo "FAILURES=$out" >> "$GITHUB_ENV"
+      - name: Decide and apply within policy
+        id: govern
+        run: node scripts/schedule-governor.mjs --quota="$QUOTA_REPORT" --failures="$FAILURES" --apply
+      - name: Validate records
+        if: steps.govern.outputs.changed == 'true'
+        run: node --test test/scheduled-jobs-registry.test.mjs test/schedule-governor.test.mjs test/deploy-schedule-record.test.mjs
+      - name: Open governed PR
+        if: steps.govern.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="ai/ekodi/schedule-governor-$(date -u +%Y%m%d%H%M)"
+          git config user.name "EKODI Schedule Governor"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A config/ docs/ .github/workflows/ wrangler.*.toml
+          git commit -m "chore(schedule): EKODI 예약주기 자동 조절 (EKODI-SCHED-GOVERNOR-001)" -m "$(tail -n 12 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md)"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "chore(schedule): EKODI 예약주기 자동 조절 $(date -u +%Y-%m-%d)" \
+            --body "EKODI-SCHED-GOVERNOR-001 자동 조절. 판단 근거와 변경 내용은 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md 에 기록되었습니다.
+
+          $(tail -n 12 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md)"

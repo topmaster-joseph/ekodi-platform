@@ -63,7 +63,7 @@ test('Google origin bridge keeps strict origin and account-selection safety', ()
 });
 
 test('single-handoff keeps the existing no-store auth asset contract', () => {
-  assert.match(authRouter, /admin-auth\.js\?v=20261101-operator-linked-login-1/);
+  assert.match(authRouter, /admin-auth\.js\?v=20261204-direct-continue-1/);
   assert.match(authHtml, /auth-entry\.js\?v=20261107-login-lock-1/);
   assert.match(authEntry, /\.\/auth-router\.js\?v=20261107-login-lock-1/);
   assert.match(bridgeHtml, /google-origin-bridge\.js/);

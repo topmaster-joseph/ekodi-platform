@@ -6,6 +6,12 @@ import { isFactChatPortalPath, routeFactChatPortal } from './factchat-portal-rou
 import { isMeritPath, routeMerit } from './merit-route.js';
 import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-festival-route.js';
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
+import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
+import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
+import { isPillarsPath, routePillars } from './pillars-route.js';
+import { isChurchesPath, routeChurches } from './churches-route.js';
+import { isStatsPath, routeStats } from './stats-route.js';
+import { isTrendPath, routeTrend } from './trend-route.js';
 import legacyPlatformRouter from './platform-router-worker.js';
 import { canonicalTrackingQueryRedirect } from './canonical-query-policy.js';
 import { captureTrackedLanding, observeAttributedResponse } from './marketing-attribution-capture.js';
@@ -32,7 +38,8 @@ import { businessCenterCss, businessCenterScript } from './ekodibiz-business-cen
 import { isOrganizationAdminPath, organizationAdminPage, organizationAdminCss, organizationAdminScript } from './organization-admin-page.js';
 import { legacyAdminAliasTarget } from './admin-address-policy.js';
 import { isStoreAdminPathShape, resolveStoreAdminRoute, storeAdminPage, storeAdminCss, storeAdminScript } from './store-admin-engine.js';
-import { churchPastorAdminPage, churchPastorAdminScript, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
+import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom } from './mission-prep-room.js';
+import { churchPastorAdminPage, churchPastorAdminScript, churchWorshipEditorRedirect, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
 import { siteAdminBootstrapPage, siteAdminBootstrapScript } from './site-admin-bootstrap-page.js';
 import { personAuthorityPage, personAuthorityScript } from './person-authority-page.js';
 import { churchMemberHomePage, isChurchMemberHomePath } from './church-member-home-page.js';
@@ -42,12 +49,14 @@ import { tradeProductPublicRoute, tradeProductPublicPage } from './trade-product
 import { isEkodiBizRefundPolicyPath, ekodiBizRefundPolicyResponse } from './ekodibiz-refund-policy-page.js';
 import { ekodiBizHomepageRoute } from './ekodibiz-homepage-service-page.js';
 import { isPublicWorkspacePath } from './workspace-route-policy.js';
+import { routeGuroApex } from './guro-petition-apex-gateway.js';
 import { workspaceRouteFromPublicPath } from './workspace-route-policy.js';
 import { isInsurancePublicPath, routeInsurancePublic } from './insurance-public-route.js';
 import { marketingProjectionForPath, proxyCanonicalMarketing } from './marketing-canonical-projection.js';
 import { routeCanonicalSurface } from './canonical-surface-router.js';
 import { isMissionCanonicalPath, missionPublicReferences } from './mission-public-path.js';
 import { routeNativeBrandHome } from './brand-short-native-home.js';
+import {projectChristmasHomepage} from './christmas-2026-campaign.js';
 import { handlePreviewRequest } from './preview-page.js';
 import { storeGatewayPage } from './store-gateway-page.js';
 import { isEkodiIndexNowKeyPath, ekodiIndexNowKeyResponse } from './platform-indexnow.js';
@@ -69,7 +78,8 @@ import { liveServiceAdminPage, liveServiceMaintenancePage, liveServicePage } fro
 import { localRegionBySlug, localRegionFromPath, localRegionModuleFromRoute } from './local-region-registry.js';
 import { localRegionPublicPage, localRegionAdminPage, localRegionAccessAdminPage, localRegionModulePublicPage, localRegionModuleAdminPage, localRegionNotFoundPage } from './local-region-page.js';
 import { localRegionForestPublicPage, localRegionForestAdminPage } from './local-region-forest-page.js';
-import { localRegionForestPublicScript } from './local-region-forest-public.js';
+import { localRegionForestPublicScript, localRegionForestLeafletAsset } from './local-region-forest-public.js';
+import { localRegionForestCadastreFrame, localRegionForestCadastreFrameScript, CADASTRE_FRAME_PATH, CADASTRE_FRAME_SCRIPT_PATH } from './local-region-forest-cadastre-frame.js';
 import { localRegionForestAdminScript } from './local-region-forest-admin.js';
 import { localRegionModulePublicScript } from './local-region-module-public.js';
 import { localRegionModuleAdminScript } from './local-region-module-admin.js';
@@ -379,7 +389,7 @@ async function routeEkodiMissionSpace(request,env){
   routed.headers.set('x-ekodi-workspace-gateway','space-service-binding');
   if(routed.headers.get('x-ekodi-independent-site')==='true'){
     routed.headers.set('x-ekodi-public-surface','independent-workspace-site');
-    return injectEkodiTenantReadability(routed,{operatingSpace:false});
+    return projectChristmasHomepage(injectEkodiTenantReadability(routed,{operatingSpace:false}),request,'mission');
   }
   return routed;
 }
@@ -462,7 +472,13 @@ async function ensureLegacyOperatingSpaceMarker(response,includeBody=true){
   const headers=new Headers(response.headers);
   headers.set('x-ekodi-operating-space-label','v1');
   void includeBody;
-  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+  const marked=new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+  // Activity-time points (#6739): tenant readability returns early for pages
+  // that are already readable, so start presence here for every legacy space
+  // page. Module scripts are evaluated once even if also injected elsewhere.
+  if(typeof HTMLRewriter!=='function')return marked;
+  marked.headers.set('x-ekodi-points-boot','v1');
+  return new HTMLRewriter().on('head',{element(el){el.append('<script type="module" src="/points-presence-boot.js" data-ekodi-points-boot="router-v1"></script>',{html:true});}}).transform(marked);
 }
 
 const LEGACY_ADMIN_HOSTS=new Set(['admin.ekodi.kr','admin.biz.ekodi.kr','admin.church.ekodi.kr','admin.lab.ekodi.kr','admin.trade.ekodi.kr']);
@@ -566,6 +582,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isSinglesRoute(url.pathname))return routeSinglesSurface(request,env);
     const siteBoard=await handleSiteBoardRequest(request,env);
     if(siteBoard){
+      // Public greetings are user-authored plain text, not site URL markup.
+      if(/^\/(?:mission|church|ekodimission|ekodichurch)\/board\/api\/christmas-2026\/messages(?:\/moderate)?\/?$/.test(url.pathname))return siteBoard;
       if(!/^\/mission\/board(?:\/|$)/.test(url.pathname)||!['GET','HEAD'].includes(request.method)||!siteBoard.ok)return siteBoard;
       const type=String(siteBoard.headers.get('content-type')||'').toLowerCase();
       if(!/(?:text\/html|application\/json)/.test(type))return siteBoard;
@@ -575,6 +593,17 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCgmaAiEducationPath(url.pathname))return routeCgmaAiEducation(request,env);
     if(host===PUBLIC_HOST&&isCgmaMotorFestivalPath(url.pathname))return routeCgmaMotorFestival(request,env);
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
+    // 국무회의 이력·실시간(공개): 페이지는 공통 헤더·푸터(방문통계 포함)를 입히고, API·자산은 그대로 돌려준다.
+    if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
+    // 모두의 AI 대응 진행현황·지역교육(공개, 읽기 전용): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isModuAiStatusPath(url.pathname)){const moduAi=await routeModuAiStatus(request);return injectEkodiShell(moduAi,'ekodi','public');}
+    // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
+    if(host===PUBLIC_HOST&&isChurchesPath(url.pathname)){const churches=await routeChurches(request);return injectEkodiShell(churches,'ekodi','public');}
+    // 에코디통계(공개 통계는 비로그인, 업로드 분석은 저장하지 않음): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isStatsPath(url.pathname)){const stats=await routeStats(request,env,ctx);return injectEkodiShell(stats,'ekodi','public');}
+    // 에코디 트렌드(공개 트렌드는 비로그인, 관측·해석·예측 분리, 미연동 출처는 미연동 표시): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isTrendPath(url.pathname)){const trend=await routeTrend(request,env,ctx);return injectEkodiShell(trend,'ekodi','public');}
     if(host===PUBLIC_HOST&&url.pathname.startsWith(MALL_API_APEX_PREFIX)){const mallApi=await routeMallApiApex(request,env);if(mallApi)return mallApi;}
     if((host===PUBLIC_HOST||SEONAMMEDI_HOSTS.has(host))&&url.pathname.startsWith('/api/seonammedi/')){const seonamApi=await routeSeonamMediApi(request,env,ctx);if(seonamApi)return seonamApi;}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isDeletedSeonamPath(url.pathname))return deletedSeonamResponse();
@@ -613,12 +642,19 @@ async function routePlatform(request,env,ctx){
       }
     }
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isChurchMemberHomePath(url.pathname))return churchMemberHomePage(request);
+    // One exact shared campaign document; no new Church-wide route ownership or redirect.
+    if(host===PUBLIC_HOST&&url.pathname==='/church/christmas/2026')return routeEkodiMissionSpace(request,env);
+    if(host===PUBLIC_HOST){const guro=await routeGuroApex(request,env);if(guro)return guro;}
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
+      const moved=missionPrepRedirect(url.pathname);if(moved)return moved;
+      if(isMissionPrepPath(url.pathname))return missionPrepRoom(request);
+    }
     if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))return routeEkodiMissionSpace(request,env);
     // BRAND-SHORT-PHASE1: pilot is a direct response, never a client redirect.
     // Legacy URLs own every asset, admin form and data write until per-service E2E.
     if(host===PUBLIC_HOST){
       const brandHome=await routeNativeBrandHome(request);
-      if(brandHome)return brandHome;
+      if(brandHome)return projectChristmasHomepage(brandHome,request,'church');
     }
     if(host===PUBLIC_HOST&&/^\/biz\/?$/.test(url.pathname)){
       if(!['GET','HEAD'].includes(request.method))
@@ -699,7 +735,10 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/cheonggye/local-region-access-admin.js')return localRegionAccessAdminScript();
         if(url.pathname==='/cheonggye/local-region-operations-admin.js')return localRegionOperationsAdminScript();
         if(url.pathname==='/cheonggye/local-region-forest-public.js')return localRegionForestPublicScript();
+        if(url.pathname==='/cheonggye/local-region-forest-leaflet.js'||url.pathname==='/cheonggye/local-region-forest-leaflet.css')return localRegionForestLeafletAsset(url.pathname.endsWith('.css')?'css':'js');
         if(url.pathname==='/cheonggye/local-region-forest-admin.js')return localRegionForestAdminScript();
+        if(url.pathname===CADASTRE_FRAME_PATH)return localRegionForestCadastreFrame();
+        if(url.pathname===CADASTRE_FRAME_SCRIPT_PATH)return localRegionForestCadastreFrameScript();
         if(url.pathname==='/cheonggye/local-region-module-public.js')return localRegionModulePublicScript();
         if(url.pathname==='/cheonggye/local-region-module-admin.js')return localRegionModuleAdminScript();
         if(url.pathname==='/cheonggye/cheonggyepass-vendor-intake-ui.js')return cheonggyePassVendorIntakeScript();
@@ -744,6 +783,7 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/admin/people/script')return personAuthorityScript();
         if(url.pathname==='/admin/people'||url.pathname==='/admin/people/')return personAuthorityPage();
         if(url.pathname==='/admin/site-admins'||url.pathname==='/admin/site-admins/')return siteAdminBootstrapPage();
+        {const moved=churchWorshipEditorRedirect(url.pathname);if(moved)return moved;}
         if(isChurchPastorAdminPath(url.pathname))return injectEkodiShell(churchPastorAdminPage(),'church','admin');
         // Canonical public/admin address migration: preserve query parameters,
         // use GET/HEAD only and never redirect vendor intake or credential APIs.

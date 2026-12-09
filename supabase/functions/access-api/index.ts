@@ -412,6 +412,23 @@ async function ensurePrimaryStore(tenant:any,row:any){
   if(error)throw error;
   return data;
 }
+// Approving a non-marketing store registration creates that store in the site's tenant — published at once, the
+// owner's 2026-12-08 decision (approval is the review) — and links
+// the applicant to it. Store phone comes from the application note ('매장 전화: …'). (2026-12-08)
+export function storeRegistrationPhone(note:unknown){
+  const m=String(note??"").match(/^매장 전화:\s*(.+)$/m);
+  const v=m?m[1].trim():"";
+  return /^[0-9+\-() ]{6,20}$/.test(v)?v:null;
+}
+async function createRegisteredStore(row:any){
+  if(!row?.tenant_id||!row?.business_name)return null;
+  const slug=`s-${String(row.id).replace(/[^a-z0-9]/gi,"").slice(0,10).toLowerCase()}`;
+  const {data:existing}=await admin.from("stores").select("id,slug,name").eq("tenant_id",row.tenant_id).eq("slug",slug).maybeSingle();
+  if(existing)return existing;
+  const {data,error}=await admin.from("stores").insert({tenant_id:row.tenant_id,slug,name:clip(row.business_name,160),public_phone:storeRegistrationPhone(row.applicant_note),is_published:true,order_enabled:false}).select("id,slug,name").single();
+  if(error)throw error;
+  return data;
+}
 async function syncPersonAccess(userId:string){
   const {error}=await admin.rpc("sync_person_access",{p_auth_user_id:userId});
   if(error&&!/initiator_person_required/i.test(error.message||""))throw error;
@@ -582,7 +599,10 @@ Deno.serve(async(req)=>{
       const businessNumber=clip(body?.business_number,40)||null;
       if(!site)return json(req,{error:"site_required"},400);
       const {data:access}=await auth.db.rpc("current_site_access",{p_site_key:site});
-      if(site!=="marketing"&&(access?.status==="active"||access?.status==="pre_registered"))return json(req,{ok:true,already_authorized:true,access});
+      // A store registration (role store_owner/store_staff + 상호) is a separate request even for someone who is
+      // already a member: "목록에 없는 점포 → 신규 점포 가입신청" (2026-12-08). Plain member requests keep the old rule.
+      const storeRequest=site!=="marketing"&&requestedRole!=="member"&&!!businessName;
+      if(site!=="marketing"&&!storeRequest&&(access?.status==="active"||access?.status==="pre_registered"))return json(req,{ok:true,already_authorized:true,access});
       const tenant=tenantSlug?await tenantBySlug(tenantSlug):null;
       if(tenantSlug&&!tenant)return json(req,{error:"tenant_not_found"},404);
       // Record the EKODI account's verified email so reviewers see the real person,
@@ -593,6 +613,7 @@ Deno.serve(async(req)=>{
       const relatedUserIds=await personAuthUserIds(auth.user.id);
       let q=admin.from("site_access_requests").select("id,status,requested_at,requested_plan,business_name").in("user_id",relatedUserIds).eq("site_key",site).eq("status","pending");
       q=tenant?.id?q.eq("tenant_id",tenant.id):q.is("tenant_id",null);
+      if(storeRequest)q=q.eq("requested_role",requestedRole).eq("business_name",businessName);
       const {data:pendingRows,error:pendingError}=await q.limit(1);
       if(pendingError)throw pendingError;
       const pending=pendingRows?.[0]??null;
@@ -679,6 +700,7 @@ Deno.serve(async(req)=>{
         }else if(row.tenant_id){
           const {data}=await admin.from("tenants").select("id,slug,name").eq("id",row.tenant_id).maybeSingle();
           tenant=data??null;
+          if(tenant&&(row.requested_role==="store_owner"||row.requested_role==="store_staff")&&row.business_name)store=await createRegisteredStore(row);
         }
         const targetTenantId=tenant?.id??row.tenant_id??null;
         const plan=plans.has(row.requested_plan)?row.requested_plan:"standard";

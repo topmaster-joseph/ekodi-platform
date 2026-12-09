@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {isAllowedAuthenticatedPost,AUTH_READ_RPCS,normalizeTask,sanitizeNativeBrowserReceipt,redactNativeBrowserUrl} from '../scripts/ekodi-background-browser-worker.mjs';
 
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
@@ -40,15 +41,36 @@ test('receipts drop the one-time token carried in the URL fragment',()=>{
 
 test('authenticated workflow: main only, masked one-time login, least-privilege verifier, no artifacts',async()=>{
   const wf=await read('.github/workflows/ekodi-authenticated-browser-check.yml');
-  assert.match(wf,/^on:\n  workflow_dispatch:/m);
-  assert.doesNotMatch(wf,/pull_request|upload-artifact/);
-  assert.match(wf,/if: github\.ref == 'refs\/heads\/main'/);
+  assert.match(wf,/workflow_run:\n    workflows: \["Deploy EKODI Operating Space", "Deploy EKODI MNU Alumni Members Schema"\]/);
+  assert.match(wf,/github\.event\.workflow_run\.conclusion == 'success' && github\.event\.workflow_run\.head_branch == 'main'/);
+  assert.match(wf,/'\["desktop","mobile-portrait"\]'/);
+  assert.match(wf,/^  workflow_dispatch:/m);
+  assert.doesNotMatch(wf,/^\s*pull_request(_target)?:/m,'never runs on PR code');
+  assert.doesNotMatch(wf,/upload-artifact/);
+  assert.match(wf,/github\.ref == 'refs\/heads\/main' &&/);
   assert.match(wf,/environment: production/);
   assert.match(wf,/::add-mask::\$hash/);
   assert.match(wf,/::add-mask::\$service/);
   assert.match(wf,/browser-verifier@ekodi\.kr/);
   assert.match(wf,/is_system,grade\) select '에코디 점검계정','\$VERIFIER_EMAIL',true,'associate'/);
-  assert.match(wf,/options: \['\/mnubiz\/members'\]/);
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting', '\/cgma\/admin\/accounting\?year=2000', '\/gongbang\/order\/', '\/gongbang\/my\/', '\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'(, '\/[a-z\/]+')*\]/);
+  // EKODI-AUTH-BROWSER-ADMIN-001 (owner approval 2026-12-07, 'A방식'): admin role exists only for the job.
+  assert.match(wf,/name: Grant job-scoped site-admin role \(admin surfaces only\)\n        if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\) \|\| /);
+  assert.match(wf,/source='ekodi-auth-browser-ephemeral'/);
+  assert.match(wf,/name: Revoke job-scoped site-admin role\n        if: always\(\)/);
+  assert.ok(wf.indexOf('Revoke job-scoped site-admin role')>wf.indexOf('Run EKODI authenticated browser'),'revoke runs after the browser');
+  assert.doesNotMatch(wf,/allowMutation:true/);
+  // 통합 로그인 실증(/my): 같은 에코디 ID가 다시 로그인하지 않고 다른 사이트에서도 인식된다. 쓰기는 하지 않는다.
+  assert.match(wf,/"path":"\/mnubiz\/members"\},\{"type":"waitFor","selector":"#mb-profile"/);
+  // Only owner-approved write canaries may click or fill: the 2000년 sandbox ledger
+  // (CGMA-ACCOUNTING-WRITE-CANARY-001) and the marked Gongbang request (GONGBANG-REQUEST-CANARY-001).
+  let withoutCanary=wf;
+  for(const marker of ['/cgma/admin/accounting\\?year=2000)','            /gongbang/order/)','            /gongbang/my/)']){
+    const at=withoutCanary.indexOf(marker);
+    assert.ok(at>0,'canary case present: '+marker);
+    withoutCanary=withoutCanary.slice(0,at)+withoutCanary.slice(withoutCanary.indexOf(';;',at));
+  }
+  assert.doesNotMatch(withoutCanary,/"type":"(click|fill|press)"/);
   assert.match(wf,/assertHidden","selector":"#mb-directory"/);
   assert.match(wf,/bodyText != "\[authenticated-redacted\]"/);
   assert.match(wf,/rm -rf artifacts/);
@@ -59,4 +81,95 @@ test('system verifier is hidden from member lists and can never be an officer or
   assert.match(sql,/add column if not exists is_system boolean not null default false/);
   assert.match(sql,/check \(not is_system or \(officer_role is null and grade='associate'\)\)/);
   assert.equal((sql.match(/where not m\.is_system/g)||[]).length,2);
+});
+
+test('converger runs post-merge lanes when GitHub answers 5xx after the merge landed',async()=>{
+  const c=await read('scripts/converge-orchestrated-pr-merge.mjs');
+  assert.match(c,/MERGE-5XX-RECONCILE-20261203/);
+  assert.match(c,/if\(after\?\.merged===true&&String\(after\?\.head\?\.sha\|\|''\)===headSha\)\{[\s\S]{0,200}await dispatchPostMergeDeploys\(\);/);
+});
+
+test('production lanes dispatch the logged-in check themselves after success',async()=>{
+  for(const f of ['.github/workflows/deploy-space.yml','.github/workflows/deploy-mnubiz-alumni-members-schema.yml']){
+    const wf=await read(f);
+    assert.match(wf,/authenticated-check:\n    needs: production\n    if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request' && needs\.production\.result == 'success'/,f);
+    assert.match(wf,/actions\/workflows\/ekodi-authenticated-browser-check\.yml\/dispatches/,f);
+  }
+});
+
+test('site-admin role lookup RPC is allowlisted as a read; other RPCs stay blocked (2026-12-07)',()=>{
+  assert.ok(isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/current_site_activity_contexts'));
+  assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/set_site_access'));
+  assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/site_access_registry'));
+});
+
+test('job-scoped grant targets the cgma tenant by site_key and fails closed on zero rows (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const grant=wf.slice(wf.indexOf('Grant job-scoped site-admin role'),wf.indexOf('Build authenticated task'));
+  assert.match(grant,/\/cgma\/admin\*\) site_key=cgma;;/);
+  assert.match(grant,/settings->>'site_key'='\$site_key'/);
+  assert.doesNotMatch(grant,/t\.slug='cgma'/);
+  assert.match(grant,/returning 1 as granted/);
+  assert.match(grant,/jq 'length'\)" = 1/);
+});
+
+test('admin shell catalog snapshots are allowlisted reads (2026-12-07)',()=>{
+  for(const rpc of ['tenant_site_service_catalog_snapshot','tenant_ai_tool_catalog_snapshot'])
+    assert.ok(isAllowedAuthenticatedPost(`https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/${rpc}`),rpc);
+  assert.ok(!isAllowedAuthenticatedPost('https://renzehysxirjilvdxacv.supabase.co/rest/v1/rpc/tenant_site_service_catalog_update'));
+});
+
+test('cgma admin proof asserts 상인회 정관 on the bylaws page so mobile (collapsed menu) proves it too (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
+  assert.ok(line.indexOf('"상인회 정관"')>line.indexOf('"path":"/cgma/admin/bylaws"'));
+});
+
+test('authenticated checks are serialized: one verifier, one login and one role grant at a time (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  assert.match(wf,/concurrency:\n  group: ekodi-authenticated-browser-check-verifier\n  cancel-in-progress: false/);
+  assert.match(wf,/max-parallel: 1/);
+});
+
+test('cgma admin proof covers the 가입연도 selector and the 납부일자 column (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
+  assert.match(line,/"selector":"#cgmaMemberYearFilter"/);
+  assert.match(line,/"text":"납부일자"/);
+});
+
+test('cgma admin proof checks newest-first order and the year column without recording member data (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  const line=wf.split('\n').find(l=>l.includes('"selector":".cgma-member-table"'));
+  const actions=JSON.parse(line.trim().replace(/^actions='/,'').replace(/';*\s*$/,''));
+  const tables=actions.filter(a=>a.type==='assertTable');
+  assert.deepEqual(tables.map(t=>[t.column,t.order||null,t.parse||null,t.cellPattern||null]),[[1,'desc','date',null],[2,null,null,'^\\d{4}년$']]);
+});
+
+test('cgma 수입·지출 manager view is an allowlisted logged-in proof that never saves (2026-12-07)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting', '\/cgma\/admin\/accounting\?year=2000', '\/gongbang\/order\/', '\/gongbang\/my\/', '\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'(, '\/[a-z\/]+')*\]/);
+  const line=wf.split('\n').find(l=>l.includes('"selector":"#cgmaAccPanel"')&&l.includes('"selector":".cgma-acc-table"'));
+  assert.ok(line,'accounting actions present');
+  assert.match(line,/"text":"총무 관리"/);           // server answered role=manager for a site admin
+  assert.match(line,/"selector":".cgma-acc-table"/);
+  assert.doesNotMatch(line,/"type":"(click|fill|press)"/); // no save attempt in this lane
+  // the job-scoped site-admin grant covers every /cgma/admin surface, including accounting
+  assert.match(wf,/if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\)/);
+});
+
+test('SITE-VERIFY-MATRIX-001: 선교회·교회 관리자도 같은 작업 한정 권한으로 로그인→권한을 증명한다 (2026-12-09)',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
+  assert.match(wf,/'\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'(, '\/[a-z\/]+')*\]/);
+  assert.match(wf,/if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\) \|\| startsWith\(inputs\.surface_path, '\/ekodimission\/admin'\) \|\| startsWith\(inputs\.surface_path, '\/ekodichurch\/admin'\)( \|\| startsWith\(inputs\.surface_path, '\/[a-z]+\/admin'\))*\n\s+env:\n\s+SURFACE: \$\{\{ inputs\.surface_path \}\}/);
+  // fixed map only; an unmapped surface stops the job
+  assert.match(wf,/\/cgma\/admin\*\) site_key=cgma;;\n\s+\/ekodimission\/admin\*\) site_key=mission;;\n\s+\/ekodichurch\/admin\*\) site_key=church;;\n(\s+\/[a-z]+\/admin\*\) site_key=[a-z]+;;\n)*\s+\*\) echo 'surface has no site-admin mapping'; exit 1;;/);
+  assert.match(wf,/where t\.settings->>'site_key'='\$site_key' and/);
+  // read-only lanes: no click/fill in the new cases
+  for(const c of ['/ekodimission/admin/documents)','/ekodichurch/admin/documents)']){
+    const at=wf.indexOf(c); const block=wf.slice(at,wf.indexOf(';;',at));
+    assert.ok(at>0,c); assert.doesNotMatch(block,/"type":"(click|fill|press)"/);
+  }
+  // the revoke step still removes every ephemeral row regardless of site
+  assert.match(wf,/delete from public\.site_access_registry where lower\(email\)='\$VERIFIER_EMAIL' and source='ekodi-auth-browser-ephemeral';/);
 });

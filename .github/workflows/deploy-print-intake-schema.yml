@@ -10,6 +10,16 @@ on:
       - 'scripts/sql/print-manager-activation-postflight.sql'
       - 'scripts/sql/print-intake-preflight.sql'
       - 'scripts/sql/print-intake-postflight.sql'
+      - 'supabase/migrations/20261207010500_platform_admin_helper.sql'
+      - 'supabase/migrations/20261207011000_print_design_library.sql'
+      - 'supabase/migrations/20261207193000_print_design_library_members.sql'
+      - 'supabase/migrations/20261207223000_print_design_library_owner_delete.sql'
+      - 'supabase/migrations/20261209153000_print_private_vendor_pricing.sql'
+      - 'test/print-design-library-delete.test.mjs'
+      - 'test/print-design-library-members.test.mjs'
+      - 'test/print-platform-admin-helper.test.mjs'
+      - 'scripts/sql/print-intake-design-library-*.sql'
+      - 'test/print-design-library.test.mjs'
       - 'test/print-order-intake.test.mjs'
   workflow_dispatch:
     inputs:
@@ -42,6 +52,27 @@ env:
   PREFLIGHT: scripts/sql/print-intake-preflight.sql
   POSTFLIGHT: scripts/sql/print-intake-postflight.sql
   PINNED_BLOB: f915456085298f32f1875493fdae3c75b781463f
+  ADMIN_HELPER_MIGRATION: supabase/migrations/20261207010500_platform_admin_helper.sql
+  PINNED_ADMIN_HELPER_BLOB: 7840bba86723ad4c2f5ba8e5980177bfabe7a2c9
+  DESIGN_MIGRATION: supabase/migrations/20261207011000_print_design_library.sql
+  DESIGN_PREFLIGHT: scripts/sql/print-intake-design-library-preflight.sql
+  DESIGN_POSTFLIGHT: scripts/sql/print-intake-design-library-postflight.sql
+  PINNED_DESIGN_BLOB: 395db035697590fa20d2c120464585414e0d41b1
+  # Owner-approved 2026-12-07: '내 시안' open to all signed-in members, owner-only, member quota.
+  MEMBERS_MIGRATION: supabase/migrations/20261207193000_print_design_library_members.sql
+  MEMBERS_PREFLIGHT: scripts/sql/print-intake-design-library-members-preflight.sql
+  MEMBERS_POSTFLIGHT: scripts/sql/print-intake-design-library-members-postflight.sql
+  PINNED_MEMBERS_BLOB: 2ede6d7a14f9ac584b330108f8ea9a342763c96b
+  # Owner request 2026-12-07: members delete their own designs (row + file), owner-only.
+  DELETE_MIGRATION: supabase/migrations/20261207223000_print_design_library_owner_delete.sql
+  DELETE_PREFLIGHT: scripts/sql/print-intake-design-library-delete-preflight.sql
+  DELETE_POSTFLIGHT: scripts/sql/print-intake-design-library-delete-postflight.sql
+  PINNED_DELETE_BLOB: e61f344aa0f44cd6966926e03213805d991f0785
+  # Owner request 2026-12-09: vendor names and costs are internal; customers get sale prices only.
+  PRICING_MIGRATION: supabase/migrations/20261209153000_print_private_vendor_pricing.sql
+  PRICING_PREFLIGHT: scripts/sql/print-intake-private-pricing-preflight.sql
+  PRICING_POSTFLIGHT: scripts/sql/print-intake-private-pricing-postflight.sql
+  PINNED_PRICING_BLOB: 5f8dd83be88b85728bfc4d1f42aa80835c0025a1
   DEV_PROJECT: lxcxwbdwwojjkgybbqii
   PROD_PROJECT: renzehysxirjilvdxacv
 
@@ -59,6 +90,21 @@ jobs:
           set -euo pipefail
           node --check print-studio/studio.js
           node --check print-studio/orders.js
+          node --check print-studio/design-library.js
+          node --test test/print-design-library.test.mjs test/print-platform-admin-helper.test.mjs test/print-design-library-members.test.mjs test/print-design-library-delete.test.mjs test/print-pay.test.mjs
+          test "$(git hash-object "$MEMBERS_MIGRATION")" = "$PINNED_MEMBERS_BLOB"
+          test "$(git hash-object "$DELETE_MIGRATION")" = "$PINNED_DELETE_BLOB"
+          test -s "$DELETE_PREFLIGHT" && test -s "$DELETE_POSTFLIGHT"
+          test "$(git hash-object "$PRICING_MIGRATION")" = "$PINNED_PRICING_BLOB"
+          test -s "$PRICING_PREFLIGHT" && test -s "$PRICING_POSTFLIGHT"
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column|grant[[:space:]]+(all|delete)|insert[[:space:]]+into[[:space:]]+public\.print_vendor_costs)' "$PRICING_MIGRATION"
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column|grant[[:space:]]+(all|update)|to[[:space:]]+anon)' "$DELETE_MIGRATION"
+          test -s "$MEMBERS_PREFLIGHT" && test -s "$MEMBERS_POSTFLIGHT"
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column|grant[[:space:]]+(all|update|delete))' "$MEMBERS_MIGRATION"
+          test "$(git hash-object "$ADMIN_HELPER_MIGRATION")" = "$PINNED_ADMIN_HELPER_BLOB"
+          test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
+          test -s "$DESIGN_PREFLIGHT" && test -s "$DESIGN_POSTFLIGHT"
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$DESIGN_MIGRATION"
           node --test test/print-order-intake.test.mjs test/print-studio.test.mjs test/print-csp-policy.test.mjs
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
           test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
@@ -96,6 +142,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
           test "$(git hash-object "$MANAGER_MIGRATION")" = "$PINNED_MANAGER_BLOB"
+          test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
+          test "$(git hash-object "$MEMBERS_MIGRATION")" = "$PINNED_MEMBERS_BLOB"
+          test "$(git hash-object "$DELETE_MIGRATION")" = "$PINNED_DELETE_BLOB"
           [[ "$RELEASE_BRANCH" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]]
           [[ "$RELEASE_TASK" =~ ^orch_[a-zA-Z0-9_-]+$ ]]
           test "${RELEASE_BRANCH##*/}" = "$RELEASE_TASK"
@@ -219,3 +268,127 @@ jobs:
           test "$code" = 201
           jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-print-proof.json >/dev/null
           echo 'EKODI PRINT RLS, signed quote approvals and private artwork verified. No printer/payment dispatch.'
+
+      - name: Guarded design library migration and verification (development then production)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$DESIGN_MIGRATION")" = "$PINNED_DESIGN_BLOB"
+          test "$(git hash-object "$ADMIN_HELPER_MIGRATION")" = "$PINNED_ADMIN_HELPER_BLOB"
+          for project in "$DEV_PROJECT" "$PROD_PROJECT"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+            # Create-if-absent helper: a no-op where is_platform_admin() already exists (production).
+            jq -Rs '{query:.,read_only:false}' "$ADMIN_HELPER_MIGRATION" > /tmp/ekodi-admin-helper.json
+            code=$(curl -sS --max-time 35 -o /tmp/ekodi-admin-helper-result.json -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-admin-helper.json)
+            test "$code" = 201
+            jq -Rs '{query:.,read_only:true}' <<<"select to_regprocedure('public.is_platform_admin()') is not null as helper, not has_function_privilege('anon','public.is_platform_admin()','execute') as anon_denied" > /tmp/ekodi-admin-helper-proof.json
+            code=$(curl -sS --max-time 35 -o /tmp/ekodi-admin-helper-proof-result.json -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-admin-helper-proof.json)
+            test "$code" = 201
+            jq -e 'length == 1 and .[0].helper == true and .[0].anon_denied == true' /tmp/ekodi-admin-helper-proof-result.json >/dev/null
+            jq -Rs '{query:.,read_only:true}' "$DESIGN_PREFLIGHT" > /tmp/ekodi-design-pre.json
+            code=$(curl -sS --max-time 35 -o /tmp/ekodi-design-pre-result.json -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-design-pre.json)
+            test "$code" = 201
+            jq -e 'length == 1 and (.[0].fresh == true or .[0].all_present == true)' /tmp/ekodi-design-pre-result.json >/dev/null
+            if jq -e '.[0].fresh == true' /tmp/ekodi-design-pre-result.json >/dev/null; then
+              jq -Rs '{query:.,read_only:false}' "$DESIGN_MIGRATION" > /tmp/ekodi-design-write.json
+              code=$(curl -sS --max-time 75 -o /tmp/ekodi-design-write-result.json -w '%{http_code}' \
+                -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+                -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-design-write.json)
+              test "$code" = 201
+            fi
+            jq -Rs '{query:.,read_only:true}' "$DESIGN_POSTFLIGHT" > /tmp/ekodi-design-proof.json
+            code=$(curl -sS --max-time 35 -o /tmp/ekodi-design-proof-result.json -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$project/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-design-proof.json)
+            test "$code" = 201
+            jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-design-proof-result.json >/dev/null
+          done
+          echo 'Private order-independent design library verified in both environments.'
+
+      - name: Guarded member access for the design library (development then production)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$MEMBERS_MIGRATION")" = "$PINNED_MEMBERS_BLOB"
+          q() { # $1 project, $2 sql file, $3 read_only, $4 output
+            jq -Rs --argjson ro "$3" '{query:.,read_only:$ro}' "$2" > /tmp/ekodi-members-req.json
+            code=$(curl -sS --max-time 75 -o "$4" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$1/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-members-req.json)
+            test "$code" = 201
+          }
+          for project in "$DEV_PROJECT" "$PROD_PROJECT"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+            q "$project" "$MEMBERS_PREFLIGHT" true /tmp/ekodi-members-pre.json
+            jq -e 'length == 1 and (.[0].fresh == true or .[0].all_present == true)' /tmp/ekodi-members-pre.json >/dev/null
+            if jq -e '.[0].fresh == true' /tmp/ekodi-members-pre.json >/dev/null; then
+              q "$project" "$MEMBERS_MIGRATION" false /tmp/ekodi-members-write.json
+            fi
+            q "$project" "$MEMBERS_POSTFLIGHT" true /tmp/ekodi-members-proof.json
+            jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-members-proof.json >/dev/null
+            echo "member access verified on $project"
+          done
+          echo 'Design library: every signed-in member reads/writes only own originals; member quota enforced; bucket private.'
+
+      - name: Guarded owner delete for the design library (development then production)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$DELETE_MIGRATION")" = "$PINNED_DELETE_BLOB"
+          q() { # $1 project, $2 sql file, $3 read_only, $4 output
+            jq -Rs --argjson ro "$3" '{query:.,read_only:$ro}' "$2" > /tmp/ekodi-delete-req.json
+            code=$(curl -sS --max-time 75 -o "$4" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$1/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-delete-req.json)
+            test "$code" = 201
+          }
+          for project in "$DEV_PROJECT" "$PROD_PROJECT"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+            q "$project" "$DELETE_PREFLIGHT" true /tmp/ekodi-delete-pre.json
+            jq -e 'length == 1 and (.[0].fresh == true or .[0].all_present == true)' /tmp/ekodi-delete-pre.json >/dev/null
+            if jq -e '.[0].fresh == true' /tmp/ekodi-delete-pre.json >/dev/null; then
+              q "$project" "$DELETE_MIGRATION" false /tmp/ekodi-delete-write.json
+            fi
+            q "$project" "$DELETE_POSTFLIGHT" true /tmp/ekodi-delete-proof.json
+            jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-delete-proof.json >/dev/null
+            echo "owner delete verified on $project"
+          done
+          echo 'Design library: owners delete only their own rows and files; anon denied; bucket private.'
+
+      - name: Guarded private vendor pricing (development then production)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$PRICING_MIGRATION")" = "$PINNED_PRICING_BLOB"
+          q() { # $1 project, $2 sql file, $3 read_only, $4 output
+            jq -Rs --argjson ro "$3" '{query:.,read_only:$ro}' "$2" > /tmp/ekodi-pricing-req.json
+            code=$(curl -sS --max-time 75 -o "$4" -w '%{http_code}' \
+              -X POST "https://api.supabase.com/v1/projects/$1/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data-binary @/tmp/ekodi-pricing-req.json)
+            test "$code" = 201
+          }
+          for project in "$DEV_PROJECT" "$PROD_PROJECT"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+            q "$project" "$PRICING_PREFLIGHT" true /tmp/ekodi-pricing-pre.json
+            jq -e 'length == 1 and (.[0].fresh == true or .[0].all_present == true)' /tmp/ekodi-pricing-pre.json >/dev/null
+            # Idempotent (create if not exists / create or replace): also re-applied when already present.
+            q "$project" "$PRICING_MIGRATION" false /tmp/ekodi-pricing-write.json
+            q "$project" "$PRICING_POSTFLIGHT" true /tmp/ekodi-pricing-proof.json
+            jq -e 'length == 1 and (.[0] | all(.[]; . == true))' /tmp/ekodi-pricing-proof.json >/dev/null
+            echo "private vendor pricing verified on $project"
+          done
+          echo 'Print pricing: vendor costs manager-only (RLS); public gets sale prices from print_price_quote().'

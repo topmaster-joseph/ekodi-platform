@@ -52,6 +52,7 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
      if(kind==='session-fixture')return route.fulfill({status:200,headers,body:JSON.stringify({authenticated:true,email:EMAIL,role:'member',user:{id:'00000000-0000-4000-8000-000000000001',email:EMAIL}})});
      if(source==='repo'&&new URL(url).origin===ORIGIN&&new URL(url).pathname==='/favicon.ico')return route.fulfill({status:204,body:''});
      if(source==='repo'&&new URL(url).origin===ORIGIN&&new URL(url).pathname==='/homepage')return route.fulfill({contentType:'text/html',body:ekodiBizHomepageServiceHtml()});
+     if(kind==='edge-challenge'){if(Object.values(request.headers()).some(value=>value.includes(TOKEN)))unexpected.push({kind:'fixture-token-forward-attempt'});blocked.push({kind,method,path:'/cdn-cgi/challenge-platform/'});return route.abort('blockedbyclient');}
      if(kind.startsWith('block-')){blocked.push({kind,method,path:new URL(url).pathname});if(!classifyMutationSecurityBlock(method,url))unexpected.push({kind,method,path:new URL(url).pathname});return route.abort('blockedbyclient');}
      if(Object.values(request.headers()).some(value=>value.includes(TOKEN))){unexpected.push({kind:'fixture-token-forward-attempt'});return route.abort('blockedbyclient');}
      if(source==='repo'){unexpected.push({kind:'offline-network-attempt',path:new URL(url).pathname});return route.abort('blockedbyclient');}

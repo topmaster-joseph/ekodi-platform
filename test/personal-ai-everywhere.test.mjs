@@ -113,11 +113,28 @@ test('connection UI is login-first when ChatGPT sign-in is open, API-key-first u
   assert.match(ui, /data-login-first/);
   assert.match(ui, /signInOpen \? '' : ' open'/);
   assert.match(ui, /signInOpen \? '고급: API 키로 연결 \(선택\)' : 'API 키로 연결 \(지금 사용 가능\)'/);
-  assert.match(ui, /signInOpen \? oauthGrid \+ apiSection : apiSection \+ oauthGrid/);
+  assert.match(ui, /signInOpen \? oauthBlock \+ apiSection : apiSection \+ oauthBlock/);
+  // 승인 전 비활성 ChatGPT 로그인 카드는 숨기고, 웹 AI는 한 줄 바로가기로 보여 준다.
+  assert.match(ui, /provider\.connected \|\| provider\.signInAvailable/);
+  assert.match(ui, /data-personal-ai-weblinks/);
+  assert.doesNotMatch(ui, /function webProviderCard/);
   assert.equal(firstConnectionGuide([]).recommendedProvider, 'chatgpt-plan');
   assert.match(firstConnectionGuide([]).steps[0], /ChatGPT로 로그인/);
   const closed = firstConnectionGuide([], { chatgptSignInEnabled:false });
   assert.equal(closed.recommendedProvider, 'openai-api');
   assert.match(closed.steps[1], /API 키로 연결/);
   assert.equal(firstConnectionGuide(['openai-api'], { chatgptSignInEnabled:false }), null);
+});
+
+test('personal AI picker styles survive style-src self CSP and render as a mobile sheet', () => {
+  const sw = read('shell/personal-ai-switch.js');
+  assert.match(sw, /new CSSStyleSheet\(\)/);
+  assert.match(sw, /styleSheet\.replaceSync\(STYLE\)/);
+  assert.match(sw, /document\.adoptedStyleSheets=\[\.\.\.document\.adoptedStyleSheets,styleSheet\]/);
+  assert.ok(sw.indexOf('adoptedStyleSheets') < sw.indexOf("document.createElement('style')"), 'CSSOM sheet must be tried before the inline <style> fallback');
+  assert.match(sw, /@media \(max-width:600px\)\{\s*\.ekodi-pai-backdrop\{align-items:flex-end;padding:0\}/);
+  assert.match(sw, /env\(safe-area-inset-bottom/);
+  assert.match(sw, /className:'ekodi-pai-x'/);
+  assert.match(sw, /className:'ekodi-pai-badge',textContent:'사용 중'/);
+  assert.doesNotMatch(sw, /textContent:id===current\?'●':'○'/);
 });

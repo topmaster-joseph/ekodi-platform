@@ -579,15 +579,64 @@ async function removeAccount(request, env, id) {
 // Alternate EKODI provider credentials are verified against Supabase Auth,
 // then resolved to one signed-in Person. Nothing from the browser determines
 // an administrator role or a payment/member plan.
+// EKODI verifies Google ID tokens in identity-api and then issues a Supabase email
+// session, so Supabase provider metadata never says "google". The canonical proof is
+// EKODI's login_identities registry, read through identity-api /identities.
+const EKODI_IDENTITY_API = `${SUPABASE_URL}/functions/v1/identity-api`;
+
+// Google identities of the EKODI Person that authenticated the CURRENT session.
+export function googleIdentitiesOf(payload = {}) {
+  const out = [];
+  for (const identity of Array.isArray(payload?.identities) ? payload.identities : []) {
+    if (String(identity?.provider || '').toLowerCase() !== 'google') continue;
+    if (identity?.status !== 'active' || identity?.is_current !== true) continue;
+    const email = normalizeEmail(identity.email);
+    if (validEmail(email)) out.push(Object.freeze({ email }));
+  }
+  return out;
+}
+
+// Same allowlist the console's own Google login enforces. Workspace-domain-locked
+// accounts still need the direct Google proof (hd is not in the registry).
+export function googleIdentityMatchesAccount(google = {}, account = {}) {
+  if (!google?.email || !account?.email) return false;
+  if (normalizeEmail(account.email) !== google.email) return false;
+  if (account.required_hd) return false;
+  return true;
+}
+
+async function serverConfirmsPlatformAdmin(token) {
+  try {
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/access-api/platform-authority`,{
+      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,authorization:`Bearer ${token}`},
+      cache:'no-store',
+    });
+    if (!response.ok) return false;
+    return (await response.json().catch(()=>null))?.platformAdmin === true;
+  } catch { return false; }
+}
+
+async function currentGoogleIdentities(token) {
+  try {
+    const response = await fetch(`${EKODI_IDENTITY_API}/identities`, {
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token}`, origin: 'https://ekodi.kr', 'cache-control': 'no-store' },
+      cache: 'no-store',
+    });
+    if (!response.ok) return [];
+    return googleIdentitiesOf(await response.json().catch(() => null));
+  } catch { return []; }
+}
+
 async function handleEkodiAdminLogin(request, env) {
   const body = await readJson(request);
   const nonce = String(body?.nonce || '');
   if (!/^[a-f0-9]{48}$/i.test(nonce)) return json({error:'로그인 확인 요청이 올바르지 않습니다.'},400,request,env);
   // Owner decision 2026-11-01: the central EKODI admin console stays Google-only.
-  // Linked logins are accepted only for operator screens that borrow the admin realm.
-  if (ekodiBridgeTargetsAdminConsole(body?.returnTo)) return json({
-    error:'EKODI 통합 관리자 화면은 등록된 Google 계정으로만 로그인할 수 있습니다.',code:'ADMIN_CONSOLE_GOOGLE_ONLY'
-  },403,request,env);
+  // Owner decision 2026-12-04 (no duplicate login): a central EKODI session that was
+  // itself proven by the SAME registered Google account (email + Google sub + hd) is
+  // accepted for the console, so an administrator is not asked to log in twice.
+  // Kakao/Naver/email sessions remain refused for the console.
+  const consoleTarget = ekodiBridgeTargetsAdminConsole(body?.returnTo);
   const bearer = String(request.headers.get('authorization') || '');
   const token = bearer.startsWith('Bearer ') ? bearer.slice(7).trim() : '';
   if (!token || token.length > 8192) return json({error:'EKODI 인증 세션이 필요합니다.'},401,request,env);
@@ -616,7 +665,29 @@ async function handleEkodiAdminLogin(request, env) {
     return json({error:'유효한 EKODI 회원 신원을 확인할 수 없습니다.'},403,request,env);
 
   let account=null;
-  for (const email of identity.verifiedEmails) {
+  if (consoleTarget) {
+    for (const google of await currentGoogleIdentities(token)) {
+      const row = await env.DB.prepare(`SELECT * FROM admin_google_accounts
+        WHERE email=? AND status='active'`).bind(google.email).first();
+      if (row && googleIdentityMatchesAccount(google,row)) { account=row; break; }
+    }
+    // Owner decision 2026-12-06: the header already showed 「전체관리」 because the server
+    // confirmed this account as super admin (access-api platformAdmin: a verified Google
+    // identity on the same Person + platform role). The console honours that same server
+    // check instead of asking the super admin to authenticate again, whatever login path
+    // opened the current session. Operator/viewer accounts still need a Google session.
+    if (!account && await serverConfirmsPlatformAdmin(token)) {
+      for (const email of identity.verifiedEmails) {
+        const row = await env.DB.prepare(`SELECT * FROM admin_google_accounts
+          WHERE email=? AND status='active'`).bind(email).first();
+        if (row && row.role === 'super_admin' && !row.required_hd) { account=row; break; }
+      }
+    }
+    if (!account) return json({
+      error:'EKODI 통합 관리자 화면은 등록된 Google 계정으로만 로그인할 수 있습니다.',code:'ADMIN_CONSOLE_GOOGLE_ONLY'
+    },403,request,env);
+  }
+  if (!account) for (const email of identity.verifiedEmails) {
     const row = await env.DB.prepare(`SELECT * FROM admin_google_accounts
       WHERE email=? AND status='active'`).bind(email).first();
     // Workspace domain-locked accounts still require the original Google
@@ -643,7 +714,7 @@ async function handleEkodiAdminLogin(request, env) {
   // The alternative login never creates privileged (elevated) sessions.
   const admin = await ensureAdminRow(env.DB,account);
   const session = await issueSession(env.DB,admin.id);
-  await writeAudit(env.DB,admin.id,'session.ekodi_login','platform',
+  await writeAudit(env.DB,admin.id,consoleTarget?'session.ekodi_google_sso':'session.ekodi_login','platform',
     `ekodi_person:${identity.personId};admin:${account.id}`);
   return json({
     ok:true, email:account.email,role:account.role,provider:'ekodi',

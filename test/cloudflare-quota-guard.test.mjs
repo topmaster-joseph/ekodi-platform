@@ -123,7 +123,7 @@ test('Shared Site release and Mission E2E obey the same production quota budget 
   assert.match(shared, /steps\.continuity\.outputs\.release_action == 'prepare-and-hold'/);
   assert.match(shared, /Cloudflare Workers runtime quota is exhausted/);
   assert.match(shared, /steps\.quota\.outputs\.skip_nonessential != 'true'/);
-  assert.match(shared, /schedule:\s*\n\s*- cron: '17 0-5 \* \* \*'/);
+  assert.match(shared, /schedule:\s*\n(?:\s*#[^\n]*\n)*\s*- cron: '17 0-5 \* \* \*'/);
   assert.match(shared, /scheduled_release_gate:/);
   assert.match(shared, /gh run list -R "\$GITHUB_REPOSITORY" --workflow deploy-site-core\.yml --branch main/);
   assert.match(shared, /gh run view "\$candidate_id" -R "\$GITHUB_REPOSITORY" --json jobs/);

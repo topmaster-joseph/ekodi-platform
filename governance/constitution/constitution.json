@@ -1,6 +1,6 @@
 {
-  "version": "1.27.10",
-  "effectiveDate": "2026-11-11",
+  "version": "1.27.12",
+  "effectiveDate": "2026-12-07",
   "status": "active",
   "title": "EKODI Platform Constitution",
   "principles": [
@@ -1521,5 +1521,114 @@
       "governance/amendments/2026-11-11-attended-operator-browser-v1.27.9.json",
       "governance/amendments/2026-11-11-attended-browser-run-level-v1.27.10.json"
     ]
+  },
+  "superAdminFastLanePolicy": {
+    "section": "8D",
+    "version": "1.27.11",
+    "status": "approved",
+    "approvedAt": "2026-12-04",
+    "approvedBy": "topmaster-joseph",
+    "policyId": "EKODI-OWNER-FAST-LANE-20261204",
+    "implementation": "owner-fast-lane-policy.js",
+    "eligibleAuthority": "server-verified platform admins.role=super_admin only",
+    "standardProcedureActors": [
+      "site_ai",
+      "site_administrator",
+      "workspace_role",
+      "member",
+      "external_agent_without_super_admin_identity"
+    ],
+    "removed": [
+      "human_approval_wait"
+    ],
+    "retained": [
+      "required_ci",
+      "guarded_staging_and_production_lane",
+      "pre_release_backup",
+      "cloudflare_quota_guard",
+      "production_verification",
+      "automatic_rollback",
+      "audit_event"
+    ],
+    "confirmOnceCategories": [
+      "money",
+      "permission",
+      "destructive",
+      "secrets",
+      "constitution"
+    ],
+    "bodyProvidedAuthorityAccepted": false,
+    "rollback": "Remove the lane wiring in ekodi-orchestrator-task-adapter.js and restore constitution v1.27.10"
+  },
+  "universalAffordableServicePolicy": {
+    "id": "UNIVERSAL-AFFORDABLE-SERVICES-001",
+    "section": "3A-2",
+    "version": "1.27.12",
+    "scope": "all-current-and-future-first-party-public-user-services-and-feature-sites",
+    "status": "mandatory",
+    "rules": {
+      "allVerifiedEkodiLoginMethodsEqual": true,
+      "allCurrentAndFuturePublicServicesInherit": true,
+      "meaningfulCoreFunctionsFree": true,
+      "guestPublicAccessPreserved": true,
+      "siteSpecificOptionalAffordableSubscriptions": true,
+      "duplicateCapabilityChargesForbidden": true,
+      "siteAiProposalRequired": true,
+      "centralAiReviewRequired": true,
+      "ownerApprovalForNewPaidPlansPriceIncreasesFreeReductionsAndSovereignChanges": true,
+      "explicitUserConsentBeforeCharge": true,
+      "cancelRetainsFreeAndOwnDataAccess": true,
+      "serverSideAuthorizationAndTenantIsolation": true,
+      "transparentFairUsageAndThirdPartyCosts": true,
+      "productionVerificationRequired": true
+    },
+    "proposalRequiredFields": [
+      "service_id",
+      "free_core_capabilities",
+      "paid_advanced_capabilities",
+      "actual_cost_and_usage",
+      "affordable_monthly_price_proposal",
+      "fair_use_limits_and_rationale",
+      "user_impact",
+      "consent_and_cancellation",
+      "tests_and_rollback",
+      "selected_subscription_kinds_and_periods"
+    ],
+    "proposalOwner": "site_ai",
+    "reviewOwner": "ekodi_ai_orchestrator",
+    "finalAuthority": "ekodi_platform_super_administrator",
+    "implementationTrackingIssue": 11290,
+    "enforcement": [
+      "config/universal-membership.json",
+      "scripts/validate-constitution.mjs",
+      "scripts/validate-universal-membership.mjs"
+    ],
+    "implementationStatus": "tracked-per-service-until-production-evidence",
+    "subscriptionPortfolio": {
+      "allowedKinds": [
+        "free",
+        "feature_addon",
+        "light",
+        "standard",
+        "pro",
+        "automation",
+        "time_pass",
+        "usage_pass",
+        "optional_bundle",
+        "organization",
+        "public_interest_support"
+      ],
+      "periodOptions": [
+        "day",
+        "week",
+        "month",
+        "year"
+      ],
+      "siteAiSelectsRelevantKinds": true,
+      "mandatoryBundlesForbidden": true,
+      "oneTimePassAutoRenewalForbidden": true,
+      "priceAndActivationApprovalRequired": true,
+      "freeAlwaysAvailable": true
+    }
   }
 }

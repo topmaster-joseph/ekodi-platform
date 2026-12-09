@@ -82,3 +82,61 @@ test('member guide explains grades and the legacy /mnubiz/network address still 
   const site=await read('mnubiz-public-page.js');
   assert.doesNotMatch(site,/인증코드/);
 });
+
+test('self registration: login email only, name+phone match keeps grade, no takeover',async()=>{
+  const sql=await read('supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql');
+  assert.match(sql,/select lower\(u\.email\) into mail from auth\.users u where u\.id=uid and u\.email_confirmed_at is not null/);
+  assert.match(sql,/raise exception 'ALREADY_LINKED'/);
+  assert.match(sql,/raise exception 'PHONE_INVALID'/);
+  assert.match(sql,/'associate','자가 등록 '/);
+  assert.doesNotMatch(sql,/p_email/,'email is never typed by the caller');
+  assert.match(sql,/grant execute on function public\.mnubiz_alumni_self_register\(text,text\) to authenticated/);
+  const html=await renderMnuBizMembersPage().text();
+  assert.match(html,/id="mb-register" class="mb-block" hidden/);
+  assert.match(html,/name="email" type="email" readonly title="로그인한 이메일로 등록됩니다"/);
+  const js=await read('space/mnubiz/members/client.js');
+  assert.match(js,/rpc\('mnubiz_alumni_self_register',\{p_name:/);
+  const lane=await read('scripts/deploy-mnubiz-alumni-members-schema.sh');
+  assert.match(lane,/20261203203000_mnubiz_alumni_self_register\.sql/);
+});
+
+test('birth date and address are member-editable, private by default; name and phone are mandatory-public',async()=>{
+  const sql=await read('supabase/migrations/20261203213000_mnubiz_alumni_birth_address.sql');
+  assert.match(sql,/add column if not exists birth_date date/);
+  assert.match(sql,/add column if not exists show_birth_date boolean not null default false/);
+  assert.match(sql,/add column if not exists show_address boolean not null default false/);
+  assert.match(sql,/alter column show_phone set default true/);
+  const self=sql.slice(sql.indexOf('function public.mnubiz_alumni_update_me'),sql.indexOf('function public.mnubiz_alumni_directory'));
+  assert.match(self,/show_phone=true/);
+  assert.match(self,/where user_id=uid/);
+  assert.doesNotMatch(self,/(^|[\s,(])(grade|officer_role|email)=/m);
+  const dir=sql.slice(sql.indexOf('function public.mnubiz_alumni_directory'));
+  assert.match(dir,/'birth_date',case when m\.show_birth_date/);
+  assert.match(dir,/'address',case when m\.show_address then m\.address end/);
+  assert.match(dir,/'phone',m\.phone,/);
+  assert.match(dir,/where not m\.is_system/);
+  assert.doesNotMatch(sql,/drop (table|column)|truncate/i);
+  const html=await renderMnuBizMembersPage().text();
+  assert.match(html,/name="birth_date" type="date"/);
+  assert.match(html,/name="address"/);
+  assert.match(html,/name="show_birth_date"/);
+  assert.match(html,/name="show_address"/);
+  assert.match(html,/name="show_phone" checked disabled> 필수 공개/);
+  const js=await read('space/mnubiz/members/client.js');
+  assert.match(js,/'birth_date','address'/);
+  assert.match(js,/if\(k!=='phone'\)p\['show_'\+k\]/);
+  const deploy=await read('scripts/deploy-mnubiz-alumni-members-schema.sh');
+  assert.match(deploy,/20261203213000_mnubiz_alumni_birth_address\.sql/);
+});
+
+test('member tables collapse into labelled cards on mobile', async () => {
+  const html = await renderMnuBizMembersPage().text();
+  assert.equal((html.match(/<table class="mb-cards">/g) || []).length, 2);
+  const css = await read('space/mnubiz/members/style.css');
+  assert.match(css, /@media\(max-width:760px\)\{\s*\.mb-table\{overflow:visible\}/);
+  assert.match(css, /\.mb-cards td::before\{content:attr\(data-label\)/);
+  const js = await read('space/mnubiz/members/client.js');
+  assert.match(js, /data-label="연락처"/);
+  assert.match(js, /data-label="'\+DIR_LABEL\[k\]\+'"/);
+  assert.match(js, /href="tel:/);
+});

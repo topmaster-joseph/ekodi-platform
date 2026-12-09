@@ -74,7 +74,7 @@ test('My EKODI is not a cross-service token landing page',()=>{
 });
 
 test('auth and store releases are cache-busted for return continuity',()=>{
-  assert.match(router,/client-auth\.js\?v=20261107-login-lock-1/);
+  assert.match(router,/client-auth\.js\?v=20261208-region-admin-return-1/);
   assert.match(entry,/auth-router\.js\?v=20261107-login-lock-1/);
   assert.match(store,/store-admin\.css\?v=20261028-today-board-v1/);
   assert.match(store,/20261028-today-board-v1/);

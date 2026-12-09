@@ -7,14 +7,33 @@ name: EKODI Authenticated Browser Check
 #  * the verifier holds the least privilege needed (alumni: 준회원 system row, hidden from lists);
 #  * page text and screenshots are never recorded; no artifacts are uploaded (public repo logs);
 #  * the browser revokes the verifier's sessions (global logout) before finishing.
+# EKODI-AUTH-BROWSER-AUTO-001 (2026-12-03): also runs automatically, desktop + mobile,
+# after a successful main deploy of the Operating Space or the alumni member schema.
 on:
+  workflow_run:
+    workflows: ["Deploy EKODI Operating Space", "Deploy EKODI MNU Alumni Members Schema"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       surface_path:
         description: Allowlisted member surface
         required: true
         type: choice
-        options: ['/mnubiz/members']
+        # /my = 통합 로그인 실증: 마이페이지 회원 화면 + 다시 로그인하지 않고 다른 사이트(경영동문회 회원공간)에서도 인식.
+        # /cgma/admin/member (EKODI-AUTH-BROWSER-ADMIN-001, owner approval 2026-12-07 'A방식'): the verifier gets the
+        # 청계면상인회 site-admin role only for this job and it is revoked in an always() step; every write is blocked.
+        # /cgma/admin/accounting (EKODI-AUTH-BROWSER-ACCOUNTING-001, 2026-12-07): the 수입·지출 manager view must load
+        # for a site admin (role answered by the server = 총무 관리). Read-only: saving stays blocked in this lane.
+        # /cgma/admin/accounting?year=2000 (CGMA-ACCOUNTING-WRITE-CANARY-001, owner approval 2026-12-08): save one
+        # 1원 entry in the sandbox year 2000 ledger (no Google Sheet tab) and delete it again. Dispatch-only.
+        # /gongbang/order/ (GONGBANG-REQUEST-CANARY-001, owner instruction 2026-12-08 '에코디 브라우저로 직접해',
+        # '필요하면 입력 제출도 가능하게'): submit one '[EKODI 점검]' production request, see a staff reply
+        # (seeded by the job through the database, admin UI itself is not exercised), cancel the request,
+        # then every verifier Gongbang row is deleted and zero remaining is proven. Dispatch-only.
+        # /gongbang/my/ (GONGBANG-STAFF-CANARY-001, owner decision 2026-12-08 option 1): the verifier is made a
+        # job-scoped Gongbang staff member, saves a '[EKODI 점검]' reply on the one request the job seeded (id pinned
+        # via EKODI_BROWSER_CANARY_TARGET), sees it as the member, then staff role and rows are removed (0 proven).
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/', '/gongbang/my/', '/ekodimission/admin/documents', '/ekodichurch/admin/documents', '/cgmurrc/admin/documents']
       device_profile:
         required: true
         type: choice
@@ -28,13 +47,23 @@ on:
 permissions:
   contents: read
 
+# One system verifier account: a second run's one-time login expires the first's (otp_expired) and its
+# always() revoke would drop the other run's job-scoped role. Serialize every run (2026-12-07).
 concurrency:
-  group: ekodi-authenticated-browser-check-${{ inputs.verification_lane }}-${{ inputs.device_profile }}
+  group: ekodi-authenticated-browser-check-verifier
   cancel-in-progress: false
 
 jobs:
   check:
-    if: github.ref == 'refs/heads/main'
+    if: >
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event != 'pull_request'))
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        device: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.device_profile) || '["desktop","mobile-portrait"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     environment: production
@@ -84,22 +113,106 @@ jobs:
           [[ "$hash" =~ ^[a-fA-F0-9]{20,128}$ ]] || { echo 'one-time login was not issued'; exit 1; }
           echo "::add-mask::$hash"
           echo "EKODI_BROWSER_AUTH_HANDOFF_HASH=$hash" >> "$GITHUB_ENV"
+          echo "EKODI_VERIFIER_MGMT=$mgmt" >> "$GITHUB_ENV"
           echo 'Verifier ready; one-time login minted (masked).'
-      - name: Build authenticated task
+      # SITE-VERIFY-MATRIX-001 (2026-12-09): the same job-scoped tenant_admin grant proves 로그인 → 권한 for every
+      # customer-site tenant, not only 상인회. The site key comes from a fixed map, never from free input.
+      - name: Grant job-scoped site-admin role (admin surfaces only)
+        if: startsWith(inputs.surface_path, '/cgma/admin') || startsWith(inputs.surface_path, '/ekodimission/admin') || startsWith(inputs.surface_path, '/ekodichurch/admin') || startsWith(inputs.surface_path, '/cgmurrc/admin')
         env:
           SURFACE: ${{ inputs.surface_path }}
-          DEVICE: ${{ inputs.device_profile }}
+        run: |
+          set -euo pipefail
+          case "$SURFACE" in
+            /cgma/admin*) site_key=cgma;;
+            /ekodimission/admin*) site_key=mission;;
+            /ekodichurch/admin*) site_key=church;;
+            /cgmurrc/admin*) site_key=cgmurrc;;
+            *) echo 'surface has no site-admin mapping'; exit 1;;
+          esac
+          sql="insert into public.site_access_registry(email,site_key,tenant_id,role,status,source,note) select '$VERIFIER_EMAIL','$site_key',t.id,'tenant_admin','active','ekodi-auth-browser-ephemeral','run $GITHUB_RUN_ID read-only browser proof; auto-revoked' from public.tenants t where t.settings->>'site_key'='$site_key' and t.settings->>'operating_model'='customer-site' on conflict (email,site_key,tenant_id,role) do update set status='active',source=excluded.source,note=excluded.note,updated_at=now() returning 1 as granted;"
+          # The cgma tenant's slug is 'cheonggye'; match by site_key and require exactly one granted row
+          # (a 0-row insert still answers 201 and silently proved nothing — 2026-12-07).
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'job-scoped role grant failed'; exit 1; }
+          test "$(echo "$out" | jq 'length')" = 1 || { echo "job-scoped role grant matched no $site_key tenant"; exit 1; }
+          echo "Job-scoped $site_key site-admin role granted to the system verifier (revoked at job end)."
+      - name: Seed Gongbang staff reply (gongbang canary only)
+        if: inputs.surface_path == '/gongbang/order/'
+        run: |
+          set -euo pipefail
+          # Start clean, then seed one already-answered request owned by the verifier so the member view
+          # proves that a staff reply reaches the member. Only verifier-owned rows are touched.
+          sql="delete from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); insert into public.gongbang_requests(request_key,owner_id,module_key,item,quantity,finish_level,idea,status,staff_note,terms_version) select gen_random_uuid(),u.id,'goods','점검',1,'basic','[EKODI 점검] 시드','answered','[EKODI 점검] 담당자 답변 확인','gongbang-request-2026-12' from auth.users u where lower(u.email)='$VERIFIER_EMAIL' returning 1;"
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'gongbang seed failed'; exit 1; }
+          test "$(echo "$out" | jq 'length')" = 1 || { echo 'gongbang seed matched no verifier'; exit 1; }
+          echo 'Gongbang verifier seed ready (one answered request).'
+      - name: Grant job-scoped Gongbang staff and seed target (gongbang staff canary only)
+        if: inputs.surface_path == '/gongbang/my/'
+        run: |
+          set -euo pipefail
+          sql="delete from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); insert into public.gongbang_staff(user_id,source) select id,'ekodi-auth-browser-ephemeral' from auth.users where lower(email)='$VERIFIER_EMAIL' on conflict (user_id) do nothing; insert into public.gongbang_requests(request_key,owner_id,module_key,item,quantity,finish_level,idea,terms_version) select gen_random_uuid(),u.id,'goods','점검',1,'basic','[EKODI 점검] 담당자 시험','gongbang-request-2026-12' from auth.users u where lower(u.email)='$VERIFIER_EMAIL' returning id;"
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'gongbang staff seed failed'; exit 1; }
+          target="$(echo "$out" | jq -r 'if length==1 then .[0].id else "" end')"
+          [[ "$target" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo 'gongbang staff seed returned no target'; exit 1; }
+          echo "EKODI_BROWSER_CANARY_TARGET=$target" >> "$GITHUB_ENV"
+          echo 'Gongbang job-scoped staff ready; one seeded target request.'
+      - name: Build authenticated task
+        env:
+          SURFACE: ${{ inputs.surface_path || '/mnubiz/members' }}
+          DEVICE: ${{ matrix.device }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
+          mutation_policy=''
           case "$SURFACE" in
             /mnubiz/members)
               # 준회원 verifier: own profile form must render; member directory must stay hidden.
               actions='[{"type":"waitFor","selector":"#mb-profile","timeoutMs":15000},{"type":"waitFor","selector":"#mb-form input[name=show_company]","timeoutMs":5000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"assertHidden","selector":"#mb-admin"},{"type":"assertText","text":"준회원"},{"type":"snapshot"}]';;
+            /my)
+              # EKODI-AUTH-BROWSER-SSO-001 (2026-12-06): one EKODI ID logs in once (on /my) and is recognised on
+              # another site without logging in again (/mnubiz/members as 준회원: own profile only, directory hidden).
+              # Church/mission headers own their login UI, so they are not a stable cross-site marker.
+              actions='[{"type":"waitFor","selector":"#memberHero","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/mnubiz/members"},{"type":"waitFor","selector":"#mb-profile","timeoutMs":20000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"snapshot"}]';;
+            /ekodimission/admin/documents)
+              # SITE-VERIFY-MATRIX-001: 선교회 관리자 — 로그인 → 사이트 관리자 권한 → 문서함 목록 화면(검색 양식)까지. 읽기만.
+              actions='[{"type":"waitFor","selector":"#docSearch","timeoutMs":25000},{"type":"assertText","text":"문서함"},{"type":"snapshot"}]';;
+            /cgmurrc/admin/documents)
+              # SITE-ADMIN-REGISTRY-001: 주민협의체 관리자 — 로그인 → 사이트 관리자 권한 → 문서함 목록까지. 읽기만.
+              actions='[{"type":"waitFor","selector":"#docSearch","timeoutMs":25000},{"type":"assertText","text":"문서함"},{"type":"snapshot"}]';;
+            /ekodichurch/admin/documents)
+              # SITE-VERIFY-MATRIX-001: 교회 관리자 — 로그인 → 교회 관리자 권한(세부 메뉴가 열림) 확인. 읽기만.
+              actions='[{"type":"waitFor","selector":"#sectionNav:not([hidden])","timeoutMs":25000},{"type":"snapshot"}]';;
+            /cgma/admin/member)
+              # 상인회 명단관리: single screen (no tabs), pending approvals + roster, 가입연도 column, new-entry row.
+              # assertTable proves list order/format inside the page and records counts only — no member data (2026-12-07).
+              # 상인회 정관 is asserted on its own page: on mobile the menu label sits in the collapsed menu (2026-12-07).
+              actions='[{"type":"waitFor","selector":".cgma-member-table","timeoutMs":25000},{"type":"waitFor","selector":"#cgmaMemberYear","timeoutMs":5000},{"type":"waitFor","selector":"#cgmaMemberYearFilter","timeoutMs":5000},{"type":"assertText","text":"상인회 명단관리"},{"type":"assertText","text":"가입연도"},{"type":"assertText","text":"납부일자"},{"type":"assertTable","selector":"#cgmaMemberBody tr[data-row]","column":1,"order":"desc","parse":"date","minRows":1},{"type":"assertTable","selector":"#cgmaMemberBody tr[data-row]","column":2,"cellPattern":"^\\d{4}년$","minRows":1},{"type":"snapshot"},{"type":"goto","path":"/cgma/admin/bylaws"},{"type":"waitFor","selector":".cgma-bylaws","timeoutMs":20000},{"type":"assertText","text":"상인회 정관"},{"type":"assertText","text":"제1조"},{"type":"snapshot"}]';;
+            /cgma/admin/accounting\?year=2000)
+              # 저장 실증: 점검용 2000년 장부(구글시트 탭 없음)에 1원 거래를 '추가'로 저장 → 표에 나타남 →
+              # '삭제'를 두 번 눌러 확정 → 장부가 다시 비었는지 확인. 서버도 점검 계정을 2000년 입력·삭제로만 제한한다.
+              mutation_policy=cgma-accounting-canary-2000
+              actions='[{"type":"waitFor","selector":"#cgmaAccPanel","timeoutMs":25000},{"type":"assertText","text":"총무 관리"},{"type":"waitFor","selector":"input[name=\"description\"][form=\"cgmaAccNewForm\"]","timeoutMs":15000},{"type":"fill","selector":"input[name=\"date\"][form=\"cgmaAccNewForm\"]","value":"2000-12-31"},{"type":"fill","selector":"input[name=\"description\"][form=\"cgmaAccNewForm\"]","value":"[점검] 자동 저장 확인 — 즉시 삭제"},{"type":"fill","selector":"input[name=\"amount\"][form=\"cgmaAccNewForm\"]","value":"1"},{"type":"click","selector":"button[type=\"submit\"][form=\"cgmaAccNewForm\"]"},{"type":"waitFor","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]","timeoutMs":20000},{"type":"click","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]"},{"type":"click","selector":"tr:has-text(\"[점검] 자동 저장 확인\") button[data-delete]"},{"type":"waitFor","selector":".cgma-acc-table td.empty","timeoutMs":20000},{"type":"snapshot"}]';;
+            /gongbang/order/)
+              # 제작 의뢰 실증: 동의 → 의뢰 접수(접수번호) → 내 공방에서 담당자 답변 확인 → 방금 의뢰 취소 → 취소 상태 확인.
+              mutation_policy=gongbang-request-canary
+              actions='[{"type":"waitFor","selector":"#gb-form","timeoutMs":25000},{"type":"fill","selector":"#gb-qty","value":"1"},{"type":"fill","selector":"#gb-form textarea[name=idea]","value":"[EKODI 점검] 자동 점검 의뢰"},{"type":"click","selector":"#gb-consent"},{"type":"click","selector":"#gb-request"},{"type":"waitFor","selector":"#gb-msg strong","timeoutMs":15000},{"type":"assertText","text":"의뢰가 정상 접수되었습니다"},{"type":"assertText","text":"GB-"},{"type":"goto","path":"/gongbang/my/"},{"type":"waitFor","selector":"li.gb-item[data-request-status=received]","timeoutMs":20000},{"type":"assertText","text":"[EKODI 점검] 담당자 답변 확인"},{"type":"snapshot"},{"type":"click","selector":"li.gb-item[data-request-status=received] button[data-cancel]"},{"type":"waitFor","selector":"li.gb-item[data-request-status=cancelled]","timeoutMs":15000},{"type":"assertText","text":"취소됨"},{"type":"snapshot"}]'
+              ;;
+            /gongbang/my/)
+              # 담당자 답변 실증: 담당자 화면 → 시드 의뢰(테스트 표시) 상태 '답변 완료'·답변 저장 → 회원 화면에서 답변 확인. (담당자 지정 칸은 렌더되지 않으며, 지정 함수 호출은 정책상 차단)
+              mutation_policy=gongbang-staff-canary
+              actions='[{"type":"waitFor","selector":"li[data-staff-test][data-staff-kind=requests]","timeoutMs":25000},{"type":"select","selector":"li[data-staff-test][data-staff-kind=requests] select","value":"answered"},{"type":"fill","selector":"li[data-staff-test][data-staff-kind=requests] textarea","value":"[EKODI 점검] 담당자 답변 저장 시험"},{"type":"click","selector":"li[data-staff-test][data-staff-kind=requests] button[data-save]"},{"type":"waitFor","selector":"#gb-staff-msg","timeoutMs":15000},{"type":"assertText","text":"저장했습니다"},{"type":"goto","path":"/gongbang/my/"},{"type":"waitFor","selector":"li.gb-item[data-request-status=answered]","timeoutMs":20000},{"type":"assertText","text":"[EKODI 점검] 담당자 답변 저장 시험"},{"type":"snapshot"}]'
+              ;;
+            /cgma/admin/accounting)
+              # 상인회 수입·지출: the server must answer role=manager for a site admin (화면 표시 '총무 관리'),
+              # and the ledger table must render. No save is attempted; every write is blocked by the worker.
+              actions='[{"type":"waitFor","selector":"#cgmaAccPanel","timeoutMs":25000},{"type":"waitFor","selector":"#pageTitle .cgma-acc-role","timeoutMs":10000},{"type":"assertText","text":"총무 관리"},{"type":"waitFor","selector":".cgma-acc-table","timeoutMs":15000},{"type":"assertText","text":"수입"},{"type":"snapshot"}]';;
             *) echo 'surface not allowlisted'; exit 1;;
           esac
-          jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \
-            '{taskId:$id,path:$p,deviceProfile:$d,allowMutation:false,authenticated:true,timeoutMs:90000,actions:$a}' > artifacts/auth-browser-task.json
+          jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" --arg mp "$mutation_policy" \
+            '{taskId:$id,path:$p,deviceProfile:$d,allowMutation:false,authenticated:true,mutationPolicy:$mp,timeoutMs:90000,actions:$a}' > artifacts/auth-browser-task.json
       - name: Run EKODI authenticated browser
         env:
           EKODI_BROWSER_TASK_FILE: artifacts/auth-browser-task.json
@@ -118,10 +231,30 @@ jobs:
           jq -c '{ok,authenticated,finalUrl,deviceProfile,steps:[.results[]|{type,selector,visible,passed,matched,horizontalOverflow,status}],pageErrors:(.pageErrors|length),httpErrors:(.httpErrorResponses|length),blockedMutations:(.blockedMutations|length)}' "$result"
           {
             echo '### EKODI Authenticated Browser Check'
-            echo "- surface: ${{ inputs.surface_path }} (${{ inputs.device_profile }})"
+            echo "- surface: ${{ inputs.surface_path || '/mnubiz/members' }} (${{ matrix.device }}, trigger: ${{ github.event_name }})"
             echo "- result: $(jq -r '.ok' "$result"), page errors: $(jq '.pageErrors|length' "$result"), HTTP errors: $(jq '.httpErrorResponses|length' "$result")"
             echo '- evidence: page text and screenshots are not recorded (member data protection)'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove Gongbang verifier rows
+        if: always() && startsWith(inputs.surface_path, '/gongbang/')
+        run: |
+          set -euo pipefail
+          test -n "${EKODI_VERIFIER_MGMT:-}" || exit 0
+          sql="delete from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); delete from public.gongbang_staff where user_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'); select (select count(*) from public.gongbang_requests where owner_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'))::int + (select count(*) from public.gongbang_staff where user_id=(select id from auth.users where lower(email)='$VERIFIER_EMAIL'))::int as remaining;"
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo '::error::gongbang cleanup failed'; exit 1; }
+          test "$(echo "$out" | jq -r '.[0].remaining')" = 0 || { echo '::error::gongbang verifier rows remain'; exit 1; }
+          echo 'Gongbang verifier rows and job-scoped staff role removed; 0 remain.'
+      - name: Revoke job-scoped site-admin role
+        if: always()
+        run: |
+          set -euo pipefail
+          test -n "${EKODI_VERIFIER_MGMT:-}" || exit 0
+          sql="delete from public.site_access_registry where lower(email)='$VERIFIER_EMAIL' and source='ekodi-auth-browser-ephemeral';"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")"
+          test "$code" = 201 || { echo "::error::job-scoped role revoke failed HTTP $code"; exit 1; }
+          echo 'Job-scoped role revoked.'
       - name: Discard local evidence
         if: always()
         run: rm -rf artifacts

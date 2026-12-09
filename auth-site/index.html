@@ -6,10 +6,13 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="description" content="EKODI 서비스 공통 통합 인증 및 고유 EKODI ID" />
   <title>EKODI 로그인</title>
+  <link rel="modulepreload" href="/auth-supabase.js?v=2.120.0">
+  <link rel="modulepreload" href="/auth-router.js?v=20261107-login-lock-1">
   <link rel="preconnect" href="https://renzehysxirjilvdxacv.supabase.co" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://accounts.google.com" />
   <script src="/auth-bootstrap.js?v=20260923-return-continuity-1"></script>
+  <script src="/inapp-browser.js?v=20261208-inapp-2"></script>
   <link rel="stylesheet" href="/auth.css?v=20261107-login-lock-1" />
   <link rel="stylesheet" href="/auth-workspaces.css?v=20260817-workspace-label-1" />
   <style>
@@ -33,21 +36,45 @@
     html[data-seamless-sso="1"] #accessStatus{text-align:center}
     .account-choice{display:grid;gap:10px;margin-top:14px}.account-choice.hide{display:none}
     html[data-ekodi-login-routing] body::after{content:'로그인 중입니다… 잠시만 기다려 주세요';position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(246,247,244,.88);color:#1d4d3a;font-weight:700;font-size:1.05rem;cursor:progress}
+    /* READABILITY-20261205: minimum text — a 3-step icon flow replaces the explanatory copy. */
+    .login-flow{list-style:none;margin:22px 0 0;padding:0;display:flex;align-items:stretch;gap:0;max-width:520px}
+    .login-flow li{flex:1;display:grid;justify-items:center;gap:8px;text-align:center;position:relative;padding:0 4px}
+    .login-flow li+li::before{content:'';position:absolute;top:27px;left:-18%;width:36%;height:2px;background:repeating-linear-gradient(90deg,#9fb8a8 0 6px,transparent 6px 11px)}
+    .login-flow b{font-size:14px;line-height:1.3;color:#24352b}
+    .flow-icon{width:56px;height:56px;border-radius:18px;background:#fff;border:1px solid #d6e0d8;display:grid;place-items:center;color:#174f38;box-shadow:0 8px 20px rgba(31,50,38,.06);position:relative;z-index:1}
+    .flow-methods{grid-template-columns:1fr 1fr;gap:3px;padding:9px}
+    .flow-methods i{font-style:normal;font-weight:900;font-size:10px;width:16px;height:16px;border-radius:5px;display:grid;place-items:center;font-family:Arial,sans-serif}
+    .m-g{background:#fff;color:#4285f4;border:1px solid #dadce0}.m-k{background:#fee500;color:#191919}.m-n{background:#03c75a;color:#fff}.m-e{background:#edf3ee;color:#174f38}
+    .principles,#signedOutCopy{display:none!important}
+    .card-flow{list-style:none;margin:0 0 14px;padding:0;display:flex;gap:6px}
+    .card-flow li{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border-radius:10px;background:#f1f5f1;color:#24352b;font-size:12px;font-weight:700;white-space:nowrap}
+    .card-flow li span{color:#174f38;font-size:14px}
+    html:not([data-seamless-sso="1"]) .card-flow{display:none}
+    .ekodi-email-toggle{width:100%;margin-top:10px;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#24352b;border:1px solid #ccd2cd;border-radius:12px;font-weight:700}
+    .ekodi-email-toggle[aria-expanded="true"]{background:#eef3ef}
+    .ekodi-email-password[hidden],.ekodi-email-toggle[hidden]{display:none!important}
+    footer a{color:inherit}
+    @media(max-width:780px){.shell{padding-top:26px!important;gap:20px!important}.intro h1{font-size:clamp(32px,9vw,44px);margin:8px 0 0}.login-flow{margin-top:16px}.flow-icon{width:50px;height:50px;border-radius:16px}.login-flow li+li::before{top:24px}.login-flow b{font-size:13px}}
   </style>
 </head>
 <body>
   <header class="topbar"><a href="https://ekodi.kr" class="brand" data-site-ci="identity-open-loop"><span class="identity-ci" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 64 64" fill="none" focusable="false"><circle cx="32" cy="32" r="20" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-dasharray="103 23" transform="rotate(-42 32 32)"/></svg></span><span>EKODI</span></a><span>통합 인증센터</span></header>
   <main class="shell">
     <section class="intro">
-      <span class="eyebrow">EKODI IDENTITY</span>
-      <h1>한 번 로그인하고,<br>내 공간으로 이동합니다.</h1>
-      <p>외부 로그인 수단은 본인확인용 모듈로 사용하고, 서비스 안에서는 하나의 고유 EKODI ID로 연결됩니다. 현재 사용 가능한 로그인 수단만 표시되며, 새 공급자는 기존 서비스 수정 없이 인증 허브에서 추가할 수 있습니다.</p>
+      <span class="eyebrow">EKODI LOGIN</span>
+      <h1>한 번 로그인,<br>에코디 어디서나.</h1>
+      <ol class="login-flow" aria-label="로그인 3단계">
+        <li><span class="flow-icon flow-methods" aria-hidden="true"><i class="m-g">G</i><i class="m-k">K</i><i class="m-n">N</i><i class="m-e">@</i></span><b>로그인 수단 선택</b></li>
+        <li><span class="flow-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h4M14.5 13.5h3"/></svg></span><b>하나의 에코디 ID</b></li>
+        <li><span class="flow-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span><b>보던 화면으로</b></li>
+      </ol>
     </section>
 
     <section class="auth-card">
       <div class="service-line"><div><small>접속 서비스</small><strong id="serviceName">EKODI</strong></div><span id="serviceBadge">인증 필요</span></div>
 
       <div id="signedOut">
+        <ol class="card-flow" aria-label="로그인 3단계"><li><span aria-hidden="true">①</span>수단 선택</li><li><span aria-hidden="true">②</span>에코디 ID 하나</li><li><span aria-hidden="true">③</span>보던 화면</li></ol>
         <div id="googleButtonHost" class="google-button-host" aria-label="현재 사용 가능한 로그인 수단"><div class="login-skeleton" data-login-skeleton aria-hidden="true"><span></span><span></span><span></span></div></div>
         <div id="federatedButtonHost" class="federated-button-host hide" aria-label="추가 로그인 수단"></div>
         <button id="googleRetry" class="google-btn hide" type="button"><span class="gmark">G</span><span>다시 시도</span></button>
@@ -114,7 +141,7 @@
       <div><b>Permission</b><span>공간별 권한 자동 적용</span></div>
     </section>
   </main>
-  <footer>EKODI Platform · 로그인 수단은 바뀌어도, 내 EKODI ID와 공간·권한은 그대로 유지됩니다.</footer>
+  <footer>© EKODI · <a href="https://ekodi.kr/terms">이용약관</a> · <a href="https://ekodi.kr/privacy">개인정보처리방침</a></footer>
   <script type="module" src="/auth-entry.js?v=20261107-login-lock-1"></script>
 </body>
 </html>

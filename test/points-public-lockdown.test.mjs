@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PUBLIC_URLS,verify,check} from '../scripts/verify-points-public-lockdown.mjs';
-const config='window.EKODI_MY_CONFIG={"pointsEnabled":false,"dataMode":"production"};';
+// Owner approval 2026-12-06: the released production state is pointsEnabled:true.
+const config='window.EKODI_MY_CONFIG={"pointsEnabled":true,"dataMode":"production"};';
 const app=[
  'function isCurrentHistoryOwner(snapshot,session)',
  'session?.user?.id===snapshot.ownerId',
@@ -10,12 +11,12 @@ const app=[
  'snapshot.revision!==viewRevision',
  'await sb.auth.getSession()'].join('\n');
 test('the live public contract is safe only when disabled and owner-scoped',()=>{
- const x=verify({config,app});assert.equal(x.points_enabled,false);
+ const x=verify({config,app});assert.equal(x.points_enabled,true);
  assert.equal(x.checked_guards,5);assert.equal(x.signed_in_e2e_verified,false);
  assert.equal(x.backup_verified,false);
 });
 test('fail closed on activation, wrong environment, malformed JSON, empty source',()=>{
- for(const c of [config.replace('false','true'),config.replace('production','development'),
+ for(const c of [config.replace('true','false'),config.replace('production','development'),
   'window.EKODI_MY_CONFIG={pointsEnabled:false};','',config+'\nalert(1);']){
   assert.throws(()=>verify({config:c,app}),/points_live_/);
  }
@@ -27,7 +28,7 @@ test('external URLs use anonymous GET only; reject redirects, Access login and c
  const calls=[];
  const ok=async(url,opts)=>{calls.push({url,opts});return {
   status:200,url,redirected:false,text:async()=>url===PUBLIC_URLS.config?config:app};};
- assert.equal((await check({fetchImpl:ok})).outcome,'public_points_lockdown_verified');
+ assert.equal((await check({fetchImpl:ok})).outcome,'public_points_release_state_verified');
  assert.deepEqual(calls.map(x=>x.url),Object.values(PUBLIC_URLS));
  for(const c of calls){assert.equal(c.opts.method,'GET');assert.equal(c.opts.redirect,'error');
   assert.equal(c.opts.credentials,'omit');assert.equal(c.opts.headers.authorization,undefined);}

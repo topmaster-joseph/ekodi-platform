@@ -1,4 +1,5 @@
 import { handleInsuranceNetwork, linkAdvisorConsultation, networkReady } from './network.js';
+import { handleSupportContent } from './support-content.js';
 import { linkConsultationAffiliation } from './practice.js';
 const DEFAULT_ORIGINS = [
   'https://ins.ekodi.kr',
@@ -291,6 +292,9 @@ export default {
       }, ok ? 200 : 503, origin, env);
     }
     if (!env.DB) return json({ error: 'Insurance D1 데이터베이스 연결이 없습니다.' }, 503, origin, env);
+
+    const supportResult = await handleSupportContent(request, env);
+    if (supportResult) return json(supportResult.body, supportResult.status, origin, env);
 
     const networkResult = await handleInsuranceNetwork(request, env);
     if (networkResult) return json(networkResult.body, networkResult.status, origin, env);

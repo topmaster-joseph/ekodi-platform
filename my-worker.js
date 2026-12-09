@@ -5,6 +5,7 @@ import capabilityRegistry from './config/capability-registry.json' with { type: 
 import workspacePacks from './config/workspace-packs.json' with { type: 'json' };
 import { routePersonDigitalCard } from './my/person-digital-card.js';
 import { investMyRoute } from './invest-my-workspace.js';
+import { handlePersonalVaultApi } from './personal-vault-api.js';
 import { handleSmsBridgeIngest, SMS_BRIDGE_INGEST_PATH } from './my-sms-bridge.js';
 
 const WORKSPACE_KEY_RE=/^[a-z]+:[a-zA-Z0-9:_-]+$/;
@@ -323,6 +324,9 @@ export default{
       target.pathname='/invest/my'+suffix;
       return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'private, no-store'}});
     }
+    const vaultResponse=await handlePersonalVaultApi(request,env);
+    if(vaultResponse)return vaultResponse;
+    if(url.pathname==='/security/vault')return Response.redirect(new URL('/my/security/vault/',request.url).toString(),308);
     const investMyResponse=await investMyRoute(request,env);
     if(investMyResponse)return withHeaders(env,investMyResponse);
     const digitalCardResponse=await routePersonDigitalCard(request,env);

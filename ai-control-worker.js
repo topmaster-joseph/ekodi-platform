@@ -504,6 +504,14 @@ async function commonsBrowserAsset(request,env,assetName,contentType){
   out.headers.set('content-type',contentType);out.headers.set('cache-control','no-store');out.headers.set('x-ekodi-ai-asset','worker-owned-v1');return out;
 }
 
+// EKODI-AI-STATS-001 (2026-12-05): AI 통계분석 도우미 (/ai/stats/). Browser-only computation; no data leaves the device.
+async function statsAsset(request,env,assetName,contentType,surface){
+  const target=new URL(request.url);target.pathname='/'+assetName;target.search='';
+  const asset=await env.ASSETS.fetch(new Request(target.toString(),{method:'GET',headers:request.headers}));if(!asset.ok)return json({error:'stats_unavailable'},503);
+  const out=new Response(request.method==='HEAD'?null:asset.body,asset);
+  for(const [key,value] of Object.entries(headers()))out.headers.set(key,value);
+  if(contentType)out.headers.set('content-type',contentType);out.headers.set('cache-control','no-store');out.headers.set('x-ekodi-ai-surface',surface);return out;
+}
 async function interpreterPage(request,env){
   const target=new URL(request.url);target.pathname='/interpreter';target.search='';
   const asset=await env.ASSETS.fetch(new Request(target.toString(),request));if(!asset.ok)return json({error:'interpreter_unavailable'},503);
@@ -768,6 +776,19 @@ export default{async fetch(request,env,ctx){
   if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||url.pathname==='/index.html'))return commonsPage(request,env);
   if(['GET','HEAD'].includes(request.method)){const entry=aiServiceEntry(request);if(entry)return entry;}
   if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/interpreter'||url.pathname==='/interpreter/'))return interpreterPage(request,env);
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/stats')return new Response(null,{status:301,headers:{location:'stats/','cache-control':'no-store',...headers()}});
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/stats/')return statsAsset(request,env,'stats','text/html; charset=utf-8','stats');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/client')return statsAsset(request,env,'stats.js','text/javascript; charset=utf-8','stats-client');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/engine')return statsAsset(request,env,'stats-engine.js','text/javascript; charset=utf-8','stats-engine');
+  // EKODI-AUTOMATION-APP-001: one-click GitHub App manifest page; its form alone may post to github.com.
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/automation-app')return Response.redirect(new URL('/ai/automation-app/'+url.search,request.url).toString(),301);
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/automation-app/'){const r=await statsAsset(request,env,'automation-app','text/html; charset=utf-8','automation-app');r.headers.set('content-security-policy',r.headers.get('content-security-policy').replace("form-action 'self'","form-action 'self' https://github.com"));r.headers.set('x-robots-tag','noindex, nofollow');return r;}
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/automation-app/style')return statsAsset(request,env,'automation-app.css','text/css; charset=utf-8','automation-app-style');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/automation-app/client')return statsAsset(request,env,'automation-app.js','text/javascript; charset=utf-8','automation-app-client');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/ui/account.js')return statsAsset(request,env,'account.js','text/javascript; charset=utf-8','ui-account');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/ui/account.css')return statsAsset(request,env,'account.css','text/css; charset=utf-8','ui-account-style');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/stats-core.mjs')return statsAsset(request,env,'stats-core.mjs','text/javascript; charset=utf-8','stats-core');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/style')return statsAsset(request,env,'stats.css','text/css; charset=utf-8','stats-style');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/interpreter/client')return interpreterBrowserAsset(request,env,'interpreter.js','text/javascript; charset=utf-8');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/interpreter/style')return interpreterBrowserAsset(request,env,'interpreter.css','text/css; charset=utf-8');
   if(url.pathname==='/config.js')return json({error:'operator_surface_moved',adminUrl:config(env).adminUrl},410);

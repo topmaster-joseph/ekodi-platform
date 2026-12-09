@@ -1623,9 +1623,9 @@
         ],
         "redirect": "manual",
         "expect": [
-          "admin-auth.js?v=20261101-operator-linked-login-1",
+          "admin-auth.js?v=20261204-direct-continue-1",
           "business-auth.js?v=20260826-free-fallback-1",
-          "client-auth.js?v=20261107-login-lock-1",
+          "client-auth.js?v=20261208-region-admin-return-1",
           "isRegistryUserService",
           "manifestService"
         ],
@@ -2954,24 +2954,22 @@
       {
         "url": "https://ekodi.kr/cheonggye/forest",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "data-forest-project-root",
+          "국민의숲(가칭)",
+          "forest-parcels-data",
+          "/cheonggye/local-region-forest-public.js"
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개",
+          "href=\"/cheonggye#proposal\""
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
+          "x-ekodi-route: local-region-forest-public",
+          "cache-control: no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false

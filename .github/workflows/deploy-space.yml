@@ -39,6 +39,8 @@ on:
       - 'homepage-subscription-site.js'
       - 'homepage-design-*.js'
       - 'supabase/migrations/20261201140000_homepage_design_library.sql'
+      - 'supabase/migrations/20261208160000_homepage_design_history.sql'
+      - 'test/church-design-themes.test.mjs'
       - 'test/homepage-design-library.test.mjs'
       - 'supabase/migrations/20261121160000_homepage_subscription_auto_provision.sql'
       - 'supabase/migrations/20261122010000_homepage_subscription_admin_check_lint.sql'
@@ -71,6 +73,8 @@ on:
       - 'supabase/migrations/20261106120000_mokpo_mission_name_login.sql'
       - 'supabase/migrations/20261109090000_mokpo_mission_department_roster.sql'
       - 'supabase/migrations/20261031210000_organization_budget_lines.sql'
+      - 'supabase/migrations/20261209120000_hammu_2027_budget_meeting.sql'
+      - 'supabase/migrations/20261209170000_hammu_2027_budget_approve.sql'
       - 'supabase/migrations/20260909001000_public_storefront.sql'
       - 'supabase/migrations/20260913013000_ekodimall_canonical_path.sql'
       - 'supabase/tests/store_operating_spaces.test.sql'
@@ -115,6 +119,8 @@ on:
       - 'homepage-subscription-site.js'
       - 'homepage-design-*.js'
       - 'supabase/migrations/20261201140000_homepage_design_library.sql'
+      - 'supabase/migrations/20261208160000_homepage_design_history.sql'
+      - 'test/church-design-themes.test.mjs'
       - 'test/homepage-design-library.test.mjs'
       - 'supabase/migrations/20261121160000_homepage_subscription_auto_provision.sql'
       - 'supabase/migrations/20261122010000_homepage_subscription_admin_check_lint.sql'
@@ -147,6 +153,8 @@ on:
       - 'supabase/migrations/20261106120000_mokpo_mission_name_login.sql'
       - 'supabase/migrations/20261109090000_mokpo_mission_department_roster.sql'
       - 'supabase/migrations/20261031210000_organization_budget_lines.sql'
+      - 'supabase/migrations/20261209120000_hammu_2027_budget_meeting.sql'
+      - 'supabase/migrations/20261209170000_hammu_2027_budget_approve.sql'
       - 'supabase/migrations/20260909001000_public_storefront.sql'
       - 'supabase/migrations/20260913013000_ekodimall_canonical_path.sql'
       - 'supabase/tests/store_operating_spaces.test.sql'
@@ -180,6 +188,8 @@ env:
   ORGANIZATION_MIGRATION: supabase/migrations/20260914095000_organization_subsite_operations.sql
   MOKPO_ORGANIZATION_MIGRATION: supabase/migrations/20261031123000_mokpo_presbytery_organization_tenants.sql
   ORGANIZATION_BUDGET_MIGRATION: supabase/migrations/20261031210000_organization_budget_lines.sql
+  HAMMU_2027_BUDGET_MIGRATION: supabase/migrations/20261209120000_hammu_2027_budget_meeting.sql
+  HAMMU_2027_BUDGET_APPROVE_MIGRATION: supabase/migrations/20261209170000_hammu_2027_budget_approve.sql
   MOKPO_ROSTER_VIEWER_MIGRATION: supabase/migrations/20261105210000_mokpo_mission_roster_pin_viewer.sql
   MOKPO_INLINE_ROLES_MIGRATION: supabase/migrations/20261106090000_mokpo_mission_inline_roles.sql
   MOKPO_NAME_LOGIN_MIGRATION: supabase/migrations/20261106120000_mokpo_mission_name_login.sql
@@ -404,6 +414,8 @@ jobs:
             to_regprocedure('public.bbqcg_qr_menu_owner_submit(text,text,text,text,integer,text,boolean)') is not null and to_regclass('public.bbqcg_qr_menu_approvals') is not null as bbq_qr_owner,
             exists(select 1 from public.tenants where slug='mokpo-mission' and settings->>'organization_engine'='v1') and exists(select 1 from public.tenants where slug='mokpo-presbytery' and settings->>'organization_engine'='v1') as mokpo_organizations,
             to_regprocedure('public.organization_budget_command(text,text,jsonb)') is not null as organization_budget,
+            exists(select 1 from public.tenants where slug='hammu' and settings #> '{dues_allocations,2027}' is not null and settings #> '{budget_targets,2027}' is not null) as hammu_2027_budget,
+            exists(select 1 from public.tenants where slug='hammu' and settings #> '{budget_approvals,2027}' is not null) as hammu_2027_budget_approved,
             to_regclass('public.mission_activity_page_edits') is not null as mission_editor_table,
             to_regprocedure('public.mission_activity_page_public_snapshot(text)') is not null as mission_editor_public,
             to_regprocedure('public.mission_activity_page_update(text,text,text,text,text,date,time without time zone,bigint)') is not null as mission_editor_update,
@@ -470,6 +482,13 @@ jobs:
           apply_migration "supabase/migrations/20261201140000_homepage_design_library.sql"
           query_sql "select to_regprocedure('public.homepage_design_read(text)') is not null and to_regprocedure('public.homepage_design_save(text,jsonb,integer,boolean)') is not null as design_ready" /tmp/homepage-design-prod-proof.json
           grep -Fq '"design_ready":true' /tmp/homepage-design-prod-proof.json
+          # EKODI-CHURCHES-004: design version history (restore any of the last 30, copy between managed sites), DEV before PROD.
+          apply_dev_migration "supabase/migrations/20261208160000_homepage_design_history.sql"
+          query_dev_sql "select to_regprocedure('public.homepage_design_history_list(text)') is not null and to_regprocedure('public.homepage_design_restore_revision(text,integer,integer)') is not null and to_regprocedure('public.homepage_design_copy(text,text,integer)') is not null and not has_table_privilege('authenticated','public.homepage_design_history','select') as history_ready" /tmp/homepage-design-history-dev-proof.json
+          grep -Fq '"history_ready":true' /tmp/homepage-design-history-dev-proof.json
+          apply_migration "supabase/migrations/20261208160000_homepage_design_history.sql"
+          query_sql "select to_regprocedure('public.homepage_design_history_list(text)') is not null and to_regprocedure('public.homepage_design_restore_revision(text,integer,integer)') is not null and to_regprocedure('public.homepage_design_copy(text,text,integer)') is not null and not has_table_privilege('authenticated','public.homepage_design_history','select') as history_ready" /tmp/homepage-design-history-prod-proof.json
+          grep -Fq '"history_ready":true' /tmp/homepage-design-history-prod-proof.json
           if ! grep -Fq '"homepage_sub":true' /tmp/space-schema-before.json; then
             apply_migration "$HOMEPAGE_SUB_MIGRATION"
           fi
@@ -484,6 +503,14 @@ jobs:
           fi
           if ! grep -Fq '"organization_budget":true' /tmp/space-schema-before.json; then
             apply_migration "$ORGANIZATION_BUDGET_MIGRATION"
+          fi
+          if ! grep -Fq '"hammu_2027_budget":true' /tmp/space-schema-before.json; then
+            ! grep -Eiq 'drop[[:space:]]+(table|function)|delete[[:space:]]+from|truncate' "$HAMMU_2027_BUDGET_MIGRATION"
+            apply_migration "$HAMMU_2027_BUDGET_MIGRATION"
+          fi
+          if ! grep -Fq '"hammu_2027_budget_approved":true' /tmp/space-schema-before.json; then
+            ! grep -Eiq 'drop[[:space:]]+(table|function)|delete[[:space:]]+from|truncate' "$HAMMU_2027_BUDGET_APPROVE_MIGRATION"
+            apply_migration "$HAMMU_2027_BUDGET_APPROVE_MIGRATION"
           fi
           if ! grep -Fq '"mission_editor_public":true' /tmp/space-schema-before.json || ! grep -Fq '"mission_editor_update":true' /tmp/space-schema-before.json || ! grep -Fq '"mission_editor_table":true' /tmp/space-schema-before.json; then
             apply_migration 'supabase/migrations/20261103090000_mission_activity_inline_editor.sql'
@@ -502,7 +529,7 @@ jobs:
           fi
 
           query_sql "$proof_sql" /tmp/space-schema-after.json
-          for marker in '"homepage_sub":true' '"store_route":true' '"organization_public":true' '"storefront_public":true' '"user_site_profile":true' '"user_site_snapshot":true' '"bbq_qr_public":true' '"bbq_qr_owner":true' '"mokpo_organizations":true' '"organization_budget":true' '"mission_editor_table":true' '"mission_editor_public":true' '"mission_editor_update":true' '"mokpo_roster_viewer":true' '"mokpo_inline_roles":true' '"mokpo_name_login":true' '"mokpo_dept_roster":true'; do
+          for marker in '"homepage_sub":true' '"store_route":true' '"organization_public":true' '"storefront_public":true' '"user_site_profile":true' '"user_site_snapshot":true' '"bbq_qr_public":true' '"bbq_qr_owner":true' '"mokpo_organizations":true' '"organization_budget":true' '"hammu_2027_budget":true' '"hammu_2027_budget_approved":true' '"mission_editor_table":true' '"mission_editor_public":true' '"mission_editor_update":true' '"mokpo_roster_viewer":true' '"mokpo_inline_roles":true' '"mokpo_name_login":true' '"mokpo_dept_roster":true'; do
             grep -Fq "$marker" /tmp/space-schema-after.json || { echo "Missing required Space Supabase contract: $marker"; cat /tmp/space-schema-after.json; exit 1; }
           done
 
@@ -1302,3 +1329,25 @@ jobs:
           grep -Eiq '^x-ekodi-shell:[[:space:]]*v2' /tmp/mnubiz.headers
           grep -Eiq '^x-ekodi-user-footer:[[:space:]]*shared' /tmp/mnubiz.headers
           echo 'mnubiz public UI verified with CSP-safe CSS and shared user chrome.'
+
+  # EKODI-AUTH-BROWSER-AUTO-002: runs started by the release bot emit no workflow_run
+  # events, so the production lane dispatches the logged-in check itself (PC + mobile).
+  authenticated-check:
+    needs: production
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.production.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch EKODI authenticated browser check
+        run: |
+          set -euo pipefail
+          for device in desktop mobile-portrait; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ekodi-authenticated-browser-check.yml/dispatches" \
+              -f ref=main -f "inputs[surface_path]=/mnubiz/members" -f "inputs[device_profile]=$device" \
+              -f "inputs[verification_lane]=post-deploy-${GITHUB_RUN_ID}"
+          done
+          echo 'Authenticated checks dispatched (desktop, mobile-portrait).'

@@ -6,7 +6,7 @@
 //   1) the provider's secrets are set on the identity-api edge function, and
 //   2) public.identity_providers.enabled = true for that provider.
 // With either gate closed this module renders nothing and changes nothing.
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './auth-supabase.js?v=2.120.0';
 import { isLoginBusy, lockLogin, unlockLogin } from './login-lock.js?v=20261107-login-lock-1';
 
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';

@@ -1,4 +1,6 @@
-﻿import { siteChromeDefaults } from './config/site-chrome-defaults.js';
+﻿import { handleSiteAdminLayout } from './site-admin-layout.js';
+import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
+import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -152,7 +154,7 @@ async function identity(request){
   const token=bearer(request);if(!token)return null;
   const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${token}`},signal:AbortSignal.timeout(10000)}).catch(()=>null);
   if(!response?.ok)return null;const user=await response.json().catch(()=>null);
-  return user?.id&&user?.email_confirmed_at?{id:String(user.id),email:clean(user.email,240).toLowerCase(),token}:null;
+  return user?.id&&user?.email_confirmed_at?{id:String(user.id),email:clean(user.email,240).toLowerCase(),token,system:clean(user.app_metadata?.ekodi_system||user.user_metadata?.ekodi_system||'',60)}:null;
 }
 async function canManageViaD1(env,who,tenant){
   const grant=await env.DB.prepare('SELECT role,enabled FROM customer_access_grants WHERE tenant_id=? AND email=?').bind(tenant.id,who.email).first();
@@ -171,7 +173,14 @@ async function canManageStoreViaSupabase(who,tenant){
   }
   return false;
 }
+async function isPlatformAdmin(who){
+  const response=await fetch(`${SUPABASE_URL}/functions/v1/access-api/platform-authority`,{headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${who.token}`,origin:'https://ekodi.kr','cache-control':'no-store'},signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  if(!response?.ok)return false;const data=await response.json().catch(()=>null);return data?.platformAdmin===true;
+}
 async function canManage(env,who,tenant){return await canManageViaD1(env,who,tenant)||await canManageViaContexts(who,tenant)||await canManageStoreViaSupabase(who,tenant)}
+// 최고관리자(플랫폼 관리자) 여부. 사이트 AI처럼 '최고관리자는 모든 사이트에서 모든 권한'(2026-11-29 원칙)을
+// 따르는 기능이 명시적으로 쓰도록 공개한다. 판정은 Supabase access-api가 한다(fail-closed).
+export async function isPlatformAdminIdentity(who){if(!who?.token)return false;try{return await isPlatformAdmin(who)}catch{return false}}
 // 디자인 프로필 등 다른 사이트 설정 API가 같은 판정을 쓰도록 공개합니다(who: {email, token}).
 export async function canManageSiteSubject(env,who,subjectKey){
   const tenant=await tenantForSubject(env,subjectKey);
@@ -191,7 +200,23 @@ export async function handleSiteChromeApi(request,env){
     const {updatedBy,publicDomain,...publicCurrent}=current;
     return json(publicCurrent,200,'public, max-age=60, stale-while-revalidate=300');
   }
+  // SITE-AI-LAYOUT-REPAIR-001: site-local admin layout (menu hide/label/align) — public read, site AI repair.
+  if(path==='/v1/site-chrome/admin-layout'||path.startsWith('/v1/site-chrome/admin-layout/')){
+    const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
+    return handleSiteAdminLayout(request,env,{path,subjectKey:canonicalSiteSubject(tenant.slug),identity,
+      canManage:who=>canManage(env,who,tenant),isPlatformAdmin:who=>isPlatformAdminIdentity(who),
+      recordActivity:async entry=>{try{await ensureSiteAiGovernanceSchema(env.DB);}catch{}return recordSiteAiActivity(env.DB,entry);}});
+  }
   const who=await identity(request);if(!who)return json({error:'AUTH_REQUIRED'},401);
+  // 공통 헤더가 '관리' 메뉴를 권한 있는 계정에게만 보이도록 묻는 읽기 전용 확인.
+  // 최고관리자(플랫폼 관리자)는 모든 사이트를 관리할 수 있다. 실제 관리 화면·API는 각자 다시 서버에서 확인한다.
+  if(path==='/v1/site-chrome/access'&&request.method==='GET'){
+    const tenant=await tenantForSubject(env,subjectKey);
+    const platformAdmin=await isPlatformAdmin(who);
+    const active=Boolean(tenant&&tenant.status==='active');
+    const manage=active&&(platformAdmin||await canManage(env,who,tenant));
+    return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?`${canonicalPath(tenant.slug)}/admin`:null},200,'private, no-store');
+  }
   const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
   if(!(await canManage(env,who,tenant)))return json({error:'SUBJECT_FORBIDDEN'},403);
   if(path==='/v1/site-chrome'&&request.method==='GET')return json(await readSiteChromeSettings(env,subjectKey));

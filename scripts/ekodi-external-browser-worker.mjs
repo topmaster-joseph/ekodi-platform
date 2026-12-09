@@ -24,7 +24,10 @@ import { fileURLToPath } from 'node:url';
 import { sanitizeNativeBrowserReceipt, sanitizeNativeBrowserFailure } from './ekodi-background-browser-worker.mjs';
 
 export const POLICY_ID='EKODI-BROWSER-WORKER-EXTERNAL-001';
-const ACTIONS=new Set(['goto','click','press','waitFor','assertText','snapshot','screenshot']);
+const ACTIONS=new Set(['goto','click','press','waitFor','assertText','snapshot','screenshot','probe','assertRedirect','assertGone']);
+// probe/assertRedirect/assertGone: read-only address lifecycle evidence (legacy-address retirement proof).
+const REDIRECT_STATUSES=new Set([301,308]);
+const GONE_CODES=new Set(['BROWSER_DNS_FAILED','BROWSER_NAVIGATION_FAILED']);
 const SAFE_KEYS=new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Space']);
 const DENIED_SUFFIXES=['localhost','local','internal','intranet','lan','home.arpa','corp'];
 const READ_METHODS=new Set(['GET','HEAD','OPTIONS']);
@@ -118,6 +121,18 @@ export function normalizeExternalTask(raw={}){
       if(++navigations>LIMITS.maxNavigations) fail('BROWSER_TOO_MANY_NAVIGATIONS','Too many navigations');
       return {type,url:target};
     }
+    if(type==='probe'||type==='assertGone'||type==='assertRedirect'){
+      const target=clean(item.url,1200);
+      const code=externalUrlViolation(target);
+      if(code) fail(code,`${type} URL rejected at ${i}`);
+      if(++navigations>LIMITS.maxNavigations) fail('BROWSER_TOO_MANY_NAVIGATIONS','Too many navigations');
+      if(type!=='assertRedirect') return {type,url:target};
+      const to=clean(item.to,1200);
+      if(!to) fail('BROWSER_REDIRECT_TARGET_REQUIRED',`assertRedirect needs a canonical target at ${i}`);
+      const toCode=externalUrlViolation(to);
+      if(toCode) fail(toCode,`assertRedirect target rejected at ${i}`);
+      return {type,url:target,to};
+    }
     if(type==='click') return {type,selector:sel(),optional:item.optional===true};
     if(type==='press'){
       const key=clean(item.key,40);
@@ -134,6 +149,14 @@ export function normalizeExternalTask(raw={}){
     url,deviceProfile,actions:normalized,
     timeoutMs:Math.min(Math.max(Number(raw.timeoutMs)||60000,5000),LIMITS.maxTaskMs),
   };
+}
+
+/** Failure receipt that keeps the evidence gathered before the failing step (sanitized). */
+export function sanitizeExternalFailure(error){
+  const base=sanitizeNativeBrowserFailure(error);
+  if(!Array.isArray(error?.partialResults)) return base;
+  return sanitizeNativeBrowserReceipt({...base,policyId:POLICY_ID,results:error.partialResults,
+    screenshots:error.partialScreenshots||[],blocked:error.blocked||[]});
 }
 
 export async function runExternalTask(rawTask,options={}){
@@ -191,8 +214,9 @@ export async function runExternalTask(rawTask,options={}){
   const guard=()=>{
     if(violation) fail(violation,'External browser policy violation; task stopped');
     if(Date.now()>=deadline) fail('BROWSER_TASK_TIMEOUT','Browser task timed out');
-    const code=externalUrlViolation(page.url());
-    if(page.url()!=='about:blank'&&code) fail(code,'Page left the allowed public HTTPS space');
+    const current=page.url();
+    const code=externalUrlViolation(current);
+    if(current!=='about:blank'&&!current.startsWith('chrome-error://')&&code) fail(code,'Page left the allowed public HTTPS space');
   };
   const results=[],screenshots=[];
   const goto=async url=>{
@@ -201,6 +225,36 @@ export async function runExternalTask(rawTask,options={}){
     guard();
     return {url:page.url(),status:res?.status()??null};
   };
+  // Read-only address probe: DNS verdict, HTTP status, final URL and the redirect hops.
+  // Never throws for an unreachable address, so retired addresses can be proven gone.
+  const probe=async url=>{
+    const host=new URL(url).hostname.toLowerCase();
+    const verdict=await resolvePublicHost(host,lookup);
+    if(!verdict.ok) return {url,reachable:false,code:verdict.code};
+    const blockedBefore=blocked.length;
+    const blockedHop=()=>blocked.slice(blockedBefore).map(b=>b.code).find(Boolean);
+    try{
+      const res=await page.goto(url,{waitUntil:'domcontentloaded',timeout:Math.min(30000,remaining())});
+      await page.waitForLoadState('networkidle',{timeout:Math.min(3000,remaining())}).catch(()=>{});
+      const redirectChain=[];
+      for(let req=res?.request()?.redirectedFrom();req;req=req.redirectedFrom()){
+        const hop=await req.response().catch(()=>null);
+        redirectChain.unshift({url:req.url(),status:hop?.status()??null});
+      }
+      const finalUrl=page.url();
+      if(externalUrlViolation(finalUrl)){
+        await page.goto('about:blank').catch(()=>{});
+        return {url,reachable:false,code:'BROWSER_REDIRECT_LEFT_HTTPS',blockedHop:blockedHop()||null,status:res?.status()??null,redirectChain};
+      }
+      return {url,reachable:true,status:res?.status()??null,finalUrl,redirectChain};
+    }catch(e){
+      if(violation) throw e;
+      const hop=blockedHop();
+      await page.goto('about:blank').catch(()=>{});
+      if(hop) return {url,reachable:false,code:'BROWSER_REDIRECT_BLOCKED',blockedHop:hop,error:clean(e?.message,160)};
+      return {url,reachable:false,code:'BROWSER_NAVIGATION_FAILED',error:clean(e?.message,160)};
+    }
+  };
   const startedAt=now();
   try{
     results.push({type:'initial-goto',...(await goto(task.url))});
@@ -208,6 +262,22 @@ export async function runExternalTask(rawTask,options={}){
       guard();
       const a=task.actions[i];
       if(a.type==='goto'){results.push({type:'goto',...(await goto(a.url))});continue;}
+      if(a.type==='probe'){results.push({type:'probe',...(await probe(a.url))});guard();continue;}
+      if(a.type==='assertRedirect'){
+        const p=await probe(a.url);guard();
+        const first=p.redirectChain?.[0];
+        const ok=p.reachable&&p.status===200&&String(p.finalUrl||'').startsWith(a.to)&&first&&REDIRECT_STATUSES.has(first.status);
+        results.push({type:'assertRedirect',to:a.to,matched:Boolean(ok),...p});
+        if(!ok) fail('BROWSER_ASSERT_REDIRECT_FAILED',`Expected permanent redirect to canonical; got ${p.reachable?`HTTP ${p.status} first-hop ${first?.status??'none'}`:p.code}`);
+        continue;
+      }
+      if(a.type==='assertGone'){
+        const p=await probe(a.url);guard();
+        const gone=p.reachable?Number(p.status)>=400:GONE_CODES.has(p.code);
+        results.push({type:'assertGone',gone,...p});
+        if(!gone) fail('BROWSER_ASSERT_GONE_FAILED',`Retired address still answers ${p.reachable?`HTTP ${p.status}`:p.code}`);
+        continue;
+      }
       if(a.type==='click'){
         try{await page.locator(a.selector).first().click({timeout:Math.min(10000,remaining())});}
         catch(e){if(!a.optional)throw e;results.push({type:'click',selector:a.selector,skipped:true});continue;}
@@ -254,6 +324,9 @@ export async function runExternalTask(rawTask,options={}){
     });
     await fs.writeFile(path.join(taskDir,'result.json'),JSON.stringify(report,null,2));
     return report;
+  }catch(e){
+    if(e&&typeof e==='object'){e.partialResults=results;e.partialScreenshots=screenshots;e.blocked=blocked.slice(0,40);}
+    throw e;
   }finally{
     await context.close().catch(()=>{});
     await browser.close().catch(()=>{});
@@ -273,5 +346,5 @@ const invoked=process.argv[1]&&path.resolve(process.argv[1])===path.resolve(file
 if(invoked){
   Promise.resolve().then(readTask).then(t=>runExternalTask(t))
     .then(r=>console.log(JSON.stringify(r)))
-    .catch(e=>{console.error(JSON.stringify(sanitizeNativeBrowserFailure(e)));process.exitCode=1;});
+    .catch(e=>{console.error(JSON.stringify(sanitizeExternalFailure(e)));process.exitCode=1;});
 }

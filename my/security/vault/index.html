@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="ekodi-ui-type" content="USER">
+  <title>계정금고 | My EKODI</title>
+  <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
+  <link rel="stylesheet" href="/my/security/vault/vault.css?v=20261209-vault-5">
+</head>
+<body data-ekodi-ui="USER">
+  <header class="topbar">
+    <a class="brand" href="/my/" aria-label="My EKODI 홈"><span class="mark">M</span><span><strong>My EKODI</strong><small>나의 에코디</small></span></a>
+    <nav aria-label="계정금고 메뉴"><a href="/my/">홈</a><a class="current" href="/my/security/vault/">계정금고</a></nav>
+    <button id="authButton" class="ghost" type="button">Google로 시작</button>
+  </header>
+  <main class="vault-main" id="vault">
+    <section class="vault-hero">
+      <div>
+        <p class="eyebrow">MY EKODI · 계정금고</p>
+        <h1>계정금고</h1>
+      </div>
+      <p id="vaultStatus" class="vault-pill" role="status">확인 중…</p>
+      <p class="lead">아이디·비밀번호를 암호화해 보관합니다. <b>열기</b>를 누르면 비밀번호가 복사되고 사이트가 새 탭에 열려요. 아이디는 줄을 누르면 복사됩니다. AI는 원문을 볼 수 없습니다.</p>
+    </section>
+
+    <section id="loginGate" class="vault-card" hidden>
+      <h2>로그인이 필요합니다</h2>
+      <button id="gateLoginButton" type="button">Google로 시작</button>
+    </section>
+
+    <section id="vaultWorkspace" hidden>
+      <div class="vault-card">
+        <div class="vault-row-head">
+          <h2>저장된 계정</h2>
+          <button id="reauthButton" class="ghost" type="button">본인 확인</button>
+        </div>
+        <p id="freshNote" class="hint"></p>
+        <ul id="itemList" class="vault-list"></ul>
+      </div>
+
+      <details class="vault-card vault-fold" id="addFold">
+        <summary>＋ 새 계정 추가</summary>
+        <form id="addForm" class="vault-form" autocomplete="off">
+          <label>이름<input name="display_name" required maxlength="80" placeholder="예: 미션펀드 fmd01·fmd02"></label>
+          <label>기관·계정 구분<input name="account_label" maxlength="80" placeholder="예: 에코디선교회"></label>
+          <label class="wide">사이트 주소<input name="site_url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="예: missionfund.org (http·www 생략 가능)"></label>
+          <label>로그인 아이디<input name="login_hint" maxlength="160" autocomplete="off" autocapitalize="off"></label>
+          <label>비밀번호<input name="secret" type="password" required maxlength="4000" autocomplete="new-password"></label>
+          <label class="wide">메모<input name="note" maxlength="500" placeholder="예: 프로젝트 fmd01, fmd02"></label>
+          <button type="submit" class="wide">암호화해서 저장</button>
+          <p id="formStatus" class="hint wide" role="status"></p>
+        </form>
+      </details>
+
+      <details class="vault-card vault-fold" id="shareCard" hidden>
+        <summary>함께 쓰는 사람</summary>
+        <p class="hint">추가한 이메일로 로그인하면 이 금고를 똑같이 보고 씁니다. 추가·해제는 금고 주인만 할 수 있어요.</p>
+        <ul id="memberList" class="vault-list"></ul>
+        <form id="memberForm" class="vault-inline" autocomplete="off">
+          <input name="email" type="email" required maxlength="254" placeholder="공유할 관리자 이메일">
+          <button type="submit">공유 추가</button>
+        </form>
+        <p id="memberStatus" class="hint" role="status"></p>
+      </details>
+    </section>
+  </main>
+  <script src="/my/config.js"></script>
+  <script type="module" src="/my/security/vault/app.js?v=20261209-vault-5"></script>
+</body>
+</html>

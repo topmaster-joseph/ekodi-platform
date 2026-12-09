@@ -1,0 +1,42 @@
+name: EKODI Points Pilot Activation (Manual, owner-instructed)
+
+# Owner instruction 2026-12-07 01:56 KST: enable the 에코디교회 pilot (site +
+# activity-time rule) using the governance propose/decide RPCs, proposed by one
+# owner super-admin account and approved by the other. No table writes.
+on:
+  workflow_dispatch:
+    inputs:
+      owner_approval:
+        description: 'Type OWNER_INSTRUCTED_PILOT_CHURCH, OWNER_INSTRUCTED_ALL_SITES or OWNER_INSTRUCTED_ALL_SPACES'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-points-pilot-governance
+  cancel-in-progress: false
+
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      POINTS_PRODUCTION_SERVICE_KEY: ${{ secrets.POINTS_PRODUCTION_SERVICE_KEY }}
+      OWNER_APPROVAL: ${{ inputs.owner_approval }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: node --test test/points-pilot-governance.test.mjs
+      - name: Activate pilot through governance
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          case "$OWNER_APPROVAL" in
+            OWNER_INSTRUCTED_PILOT_CHURCH) node scripts/points-pilot-governance.mjs ;;
+            OWNER_INSTRUCTED_ALL_SITES) node scripts/points-pilot-governance.mjs all ;;
+            OWNER_INSTRUCTED_ALL_SPACES) node scripts/points-pilot-governance.mjs spaces ;;
+            *) echo '::error::OWNER_APPROVAL_REQUIRED'; exit 2 ;;
+          esac

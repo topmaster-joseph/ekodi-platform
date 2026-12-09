@@ -1,0 +1,113 @@
+name: EKODI Points Production Schema Release (Manual, owner-approved)
+
+# Owner decision 2026-12-04/06: after a verified automated-restore backup, the
+# points schema is promoted to production with the owner's single approval.
+# Applies the version-controlled points migrations in source order inside ONE
+# transaction (all or nothing) and records them in the Supabase migration
+# ledger. Does NOT deploy points-api, enable sites, rules or earning.
+on:
+  workflow_dispatch:
+    inputs:
+      expected_main_sha:
+        description: 'Exact currently protected main commit SHA'
+        type: string
+        required: true
+      backup_run_id:
+        description: 'Successful points-protected-logical-backup run id (within 72h)'
+        type: string
+        required: true
+      owner_approval:
+        description: 'Type OWNER_APPROVED_SINGLE (owner approval recorded in chat)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ekodi-points-production-schema-release
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: node --test test/points-production-schema-release.test.mjs test/points-release-readiness.test.mjs
+
+  release:
+    needs: contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
+      BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+      OWNER_APPROVAL: ${{ inputs.owner_approval }}
+      SUPABASE_PROD_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify exact source, owner approval and recent verified backup
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_MAIN_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_MAIN_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN_SHA"
+          test "$OWNER_APPROVAL" = OWNER_APPROVED_SINGLE || { echo '::error::OWNER_APPROVAL_REQUIRED'; exit 2; }
+          [[ "$BACKUP_RUN_ID" =~ ^[0-9]{6,20}$ ]] || { echo '::error::BACKUP_RUN_ID_INVALID'; exit 2; }
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BACKUP_RUN_ID")"
+          node -e '
+            const r=JSON.parse(process.argv[1]);
+            const ageH=(Date.now()-Date.parse(r.updated_at))/36e5;
+            if(!/points-protected-logical-backup\.yml$/.test(String(r.path||"").replace(/@.*/,"")))throw new Error("BACKUP_RUN_WRONG_WORKFLOW");
+            if(r.conclusion!=="success")throw new Error("BACKUP_RUN_NOT_SUCCESSFUL");
+            if(r.head_branch!=="main")throw new Error("BACKUP_RUN_NOT_MAIN");
+            if(!(ageH>=0&&ageH<=72))throw new Error("BACKUP_RUN_TOO_OLD");
+            console.log(JSON.stringify({backup_run:r.id,backup_age_hours:Math.round(ageH*10)/10}));
+          ' "$run"
+          # Read the whole log first: grep -q on a pipe would SIGPIPE gh under pipefail.
+          gh run view "$BACKUP_RUN_ID" --repo "$GITHUB_REPOSITORY" --log > /tmp/backup-run.log
+          grep -q '"automated_restore_verified":true' /tmp/backup-run.log || { echo '::error::BACKUP_RESTORE_EVIDENCE_MISSING'; exit 2; }
+          rm -f /tmp/backup-run.log
+          [[ "$SUPABASE_PROD_DB_URL" =~ ^postgres(ql)?://[^[:space:]]+$ ]] || { echo '::error::PRODUCTION_DB_URL_MISSING'; exit 2; }
+
+
+      - name: Require points_not_installed, apply in one transaction, verify
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          count() { psql "$SUPABASE_PROD_DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -At -c "$(node scripts/points-production-schema-release.mjs ledger-count-sql)"; }
+          expected="$(node scripts/points-production-schema-release.mjs expected-count supabase/migrations)"
+          before="$(count)"
+          echo "::notice title=before::points migrations recorded in production: $before of $expected"
+          # Initial install (0) or a follow-up release of pending migrations only
+          # (owner decision 2026-12-07 for the bounded active rule).
+          test "$before" -lt "$expected" || { echo '::error::NO_PENDING_POINTS_MIGRATIONS'; exit 2; }
+          psql "$SUPABASE_PROD_DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -At \
+            -c "$(node scripts/points-production-schema-release.mjs ledger-versions-sql)" > /tmp/applied-versions.txt
+          node scripts/points-production-schema-release.mjs plan supabase/migrations /tmp/applied-versions.txt > /tmp/points-release-plan.sql
+          pending="$(grep -c '^INSERT INTO supabase_migrations.schema_migrations' /tmp/points-release-plan.sql || true)"
+          test "$((before + pending))" = "$expected" || { echo '::error::LEDGER_DOES_NOT_MATCH_SOURCE_PREFIX'; exit 2; }
+          echo "::notice title=plan::applying $pending pending points migration(s)"
+          if ! psql "$SUPABASE_PROD_DB_URL" --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -q \
+               -f /tmp/points-release-plan.sql >/tmp/release.log 2>&1; then
+            err="$(grep -m1 -E 'ERROR:' /tmp/release.log | sed -E "s#postgres(ql)?://[^ ]+#[db]#g; s/'[^']*'/'…'/g" | cut -c1-300)"
+            echo "::error::POINTS_SCHEMA_RELEASE_ROLLED_BACK ${err:-no ERROR line}"; exit 2
+          fi
+          after="$(count)"
+          echo "::notice title=after::points migrations recorded in production: $after of $expected"
+          test "$after" = "$expected" || { echo '::error::POINTS_SCHEMA_RELEASE_LEDGER_MISMATCH'; exit 2; }
+          echo '{"status":"points_schema_released","points_api_deployed":false,"earning_enabled":false}'

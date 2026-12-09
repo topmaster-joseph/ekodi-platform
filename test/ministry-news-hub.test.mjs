@@ -302,7 +302,8 @@ test('institution report (한국외국인선교회 본부) goes by mail to regis
   const r = await call(`/api/sosik/admin/dispatches/${id}/send`, { method: 'POST', as: 'op' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.deepEqual(sent.map(m => m.to).sort(), ['hq@example.org', 'second@example.org']);
-  assert.ok(sent.every(m => m.org === 'mission' && !m.body.includes('/sosik/unsubscribe') && !m.body.includes('님께')));
+  // Institutional mail: a short cover note with the archived letter link, never a subscriber footer.
+  assert.ok(sent.every(m => m.org === 'mission' && !m.body.includes('/sosik/unsubscribe') && m.body.includes(`/sosik/l/${id}`) && m.body.includes('본부 담당자님께')));
   assert.equal(r.data.dispatch.status, 'SENT');
   assert.deepEqual(r.data.dispatch.submissions, ['kfm']);
   assert.match(r.data.message, /ekodimission@gmail\.com/);
@@ -381,4 +382,134 @@ test('production config: org senders, CONTROL_API binding, and no mail secrets i
   assert.match(toml, /binding = "CONTROL_API"\nservice = "ekodi-auth-api"/);
   const worker = readFileSync(new URL('../ministry-news-worker.js', import.meta.url), 'utf8');
   assert.doesNotMatch(worker, /GMAIL_REFRESH_TOKEN|GMAIL_CLIENT_SECRET/);
+});
+
+test('church-name report to 한국외국인선교회 본부: archived letter link opens only after approval', async () => {
+  const { call, sent } = harness();
+  await call('/api/sosik/admin/groups/kfm', { method: 'PUT', as: 'op', body: { contactEmail: 'hq@example.org' } });
+  const item = await addItem(call, 'op', { org: 'church', kind: 'activity', title: '이주민 한국어 교실', visibility: 'report' });
+  const created = await call('/api/sosik/admin/dispatches', { method: 'POST', as: 'op', body: { org: 'church', kind: 'report', itemIds: [item.id], groupIds: ['kfm'] } });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.match(created.data.dispatch.body, /보고 기관: 에코디교회 \(한국외국인선교회 무안지부 협력\)/);
+  const id = created.data.dispatch.id;
+  assert.equal((await call(`/sosik/l/${id}`)).status, 404, 'a draft is not readable by link');
+  await call(`/api/sosik/admin/dispatches/${id}/approve`, { method: 'POST', as: 'op' });
+  const page = await call(`/sosik/l/${id}`);
+  assert.equal(page.status, 200);
+  assert.match(page.data, /noindex,nofollow,noarchive/);
+  assert.match(page.data, /이주민 한국어 교실/);
+  assert.equal((await call('/sosik/l/send-not-a-real-id')).status, 404);
+  const r = await call(`/api/sosik/admin/dispatches/${id}/send`, { method: 'POST', as: 'op' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(sent.map(m => [m.to, m.org]), [['hq@example.org', 'church']]);
+  assert.match(sent[0].body, new RegExp(`https://ekodi\\.kr/sosik/l/${id}`));
+});
+
+test('admin page survives the bundler keepNames helper (__name) in the serialized client', () => {
+  const page = renderAdmin();
+  assert.match(page, /var __name=function\(f\)\{return f\};\(function adminClient/);
+});
+
+// ---- 2026-12-09: 한국외국인선교회 본부 격월 보고 자동 초안 · 사진 업로드 ----
+import { kfmReportPeriod, composeKfmReport, createKfmDraft, KFM_CONTACT, PHOTO_PATH } from '../ministry-news-core.js';
+
+function fileStore() {
+  const objects = new Map();
+  return {
+    objects,
+    async put(key, bytes, opts) { objects.set(key, { bytes, httpMetadata: opts?.httpMetadata || {} }); },
+    async get(key) { const o = objects.get(key); return o ? { body: o.bytes, httpMetadata: o.httpMetadata } : null; },
+  };
+}
+function photoHarness() {
+  const store = createMemoryStore();
+  const files = fileStore();
+  const app = createApp({ store, files, authenticate: async r => {
+    const who = String(r.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    return SESSIONS[who] ? { data: SESSIONS[who] } : { response: new Response('{}', { status: 401 }) };
+  } });
+  return { store, files, app };
+}
+
+test('bimonthly period: odd and even months map to the same two-month window, sent on the 25th–27th', () => {
+  assert.deepEqual(
+    [kfmReportPeriod(new Date('2026-12-09T03:00:00Z')).label, kfmReportPeriod(new Date('2027-01-15T03:00:00Z')).label, kfmReportPeriod(new Date('2027-02-20T00:00:00Z')).label],
+    ['2026년 11~12월', '2027년 1~2월', '2027년 1~2월']);
+  const p = kfmReportPeriod(new Date('2027-02-01T00:00:00Z'));
+  assert.equal(p.from, '2027-01-01'); assert.equal(p.to, '2027-02-28'); assert.equal(p.sendWindow, '2027년 2월 25~27일');
+  assert.equal(KFM_CONTACT.email, 'lby3131@naver.com');
+});
+
+test('report draft gathers mission, church and platform records plus photos, and flags gaps for review', () => {
+  const period = kfmReportPeriod(new Date('2026-12-09T03:00:00Z'));
+  const items = [
+    { id: 'a', org: 'mission', kind: 'activity', eventDate: '2026-11-08', title: '유학생 토요모임', summary: '12명 참석', visibility: 'report', status: 'active', photos: ['https://ekodi.kr/sosik/photo/x.jpg'] },
+    { id: 'b', org: 'church', kind: 'news', eventDate: '2026-12-06', title: '성탄 준비 주일모임', summary: '', visibility: 'partners', status: 'active', photos: [] },
+    { id: 'c', org: 'shared', kind: 'activity', eventDate: '2026-12-01', title: '계정금고·소식 발송 구축', summary: '사역 행정 디지털화', visibility: 'partners', status: 'active', photos: [] },
+    { id: 'd', org: 'shared', kind: 'prayer', eventDate: '2026-12-02', title: '겨울 사역 건강', summary: '', visibility: 'partners', status: 'active', photos: [] },
+    { id: 'old', org: 'church', kind: 'news', eventDate: '2026-09-01', title: '지난 기간', visibility: 'partners', status: 'active', photos: [] },
+    { id: 'p', org: 'church', kind: 'news', eventDate: '2026-11-20', title: '내부 메모', visibility: 'private', status: 'active', photos: [] },
+  ];
+  const d = composeKfmReport({ period, items, churchReports: [{ activities: '주일모임 8회, 심야기도회 4회', outcomes: '' }] });
+  assert.match(d.subject, /\[에코디교회\] 2026년 11~12월 사역 소식 및 기도편지/);
+  for (const text of ['이배영 사무총장', '1. 에코디선교회', '유학생 토요모임', '2. 에코디교회', '성탄 준비 주일모임', '주일모임 8회', '3. 에코디 플랫폼', '계정금고·소식 발송 구축', '4. 기도제목', '겨울 사역 건강', '사진: https://ekodi.kr/sosik/photo/x.jpg'])
+    assert.ok(d.body.includes(text), text);
+  assert.ok(!d.body.includes('지난 기간') && !d.body.includes('내부 메모'));
+  assert.deepEqual(d.itemIds.sort(), ['b', 'c', 'd'], 'church dispatch links church and shared items only');
+  assert.equal(d.needsReview, false);
+  const empty = composeKfmReport({ period, items: [] });
+  assert.equal(empty.needsReview, true);
+  assert.equal((empty.body.match(/\[확인필요/g) || []).length, 4);
+});
+
+test('admin: one draft per period to 본부, idempotent; photos upload to R2 and appear on the approved letter page', async () => {
+  const { store, files, app } = photoHarness();
+  const call = async (path, { method = 'GET', body, as, type = 'application/json' } = {}) => {
+    const headers = { 'content-type': type }; if (as) headers.authorization = `Bearer ${as}`;
+    const res = await app(new Request(ORIGIN + path, { method, headers, body }));
+    const text = await res.text(); let data = text; try { data = JSON.parse(text); } catch {}
+    return { status: res.status, data, headers: res.headers };
+  };
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal((await call('/api/sosik/admin/photos', { method: 'POST', as: 'op', type: 'image/gif', body: jpeg })).status, 415);
+  assert.equal((await call('/api/sosik/admin/photos', { method: 'POST', as: 'op', type: 'image/png', body: jpeg })).status, 415, 'magic bytes must match');
+  assert.equal((await call('/api/sosik/admin/photos', { method: 'POST', type: 'image/jpeg', body: jpeg })).status, 401);
+  const up = await call('/api/sosik/admin/photos', { method: 'POST', as: 'op', type: 'image/jpeg', body: jpeg });
+  assert.equal(up.status, 201);
+  assert.match(up.data.url, new RegExp(`^https://ekodi\\.kr${PHOTO_PATH}/[0-9a-f-]{36}\\.jpg$`));
+  const served = await call(new URL(up.data.url).pathname);
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await call(`${PHOTO_PATH}/../secret.jpg`)).status, 404);
+
+  const today = new Date().toISOString().slice(0, 10);
+  await call('/api/sosik/admin/items', { method: 'POST', as: 'op', body: JSON.stringify({ org: 'mission', kind: 'activity', title: '외국인 이웃 방문', eventDate: today, visibility: 'report', photos: [up.data.url] }) });
+  assert.equal((await call('/api/sosik/admin/kfm-draft', { method: 'POST', as: 'mission', body: '{}' })).status, 403, 'church name report needs church rights');
+  const first = await call('/api/sosik/admin/kfm-draft', { method: 'POST', as: 'op', body: '{}' });
+  assert.equal(first.status, 201, JSON.stringify(first.data));
+  assert.equal(first.data.dispatch.org, 'church');
+  assert.deepEqual(first.data.dispatch.groupIds, ['kfm']);
+  assert.match(first.data.dispatch.body, /외국인 이웃 방문/);
+  const again = await call('/api/sosik/admin/kfm-draft', { method: 'POST', as: 'op', body: '{}' });
+  assert.equal(again.status, 200); assert.equal(again.data.created, false); assert.equal(again.data.dispatch.id, first.data.dispatch.id);
+  const id = first.data.dispatch.id;
+  await call(`/api/sosik/admin/dispatches/${id}/approve`, { method: 'POST', as: 'op', body: '{}' });
+  const page = await call(`/sosik/l/${id}`);
+  assert.equal(page.status, 200);
+  assert.match(page.data, new RegExp(`<img src="${up.data.url.replace(/[.]/g, '\\.')}"`));
+  assert.ok(!page.data.includes('사진: https://'), 'photo lines render as images, not text');
+  const scheduled = await createKfmDraft({ store });
+  assert.equal(scheduled.created, false, 'the schedule reuses the same period draft');
+});
+
+test('admin page offers photo upload and the 본부 report button; worker schedules even-month drafts and binds R2', () => {
+  const page = renderAdmin();
+  assert.match(page, /id="iPhotoFiles" type="file" accept="image\/jpeg,image\/png,image\/webp" multiple/);
+  assert.match(page, /id="btnKfmDraft"/);
+  assert.match(page, /이배영 사무총장/);
+  const toml = readFileSync(new URL('../wrangler.ministry-news.toml', import.meta.url), 'utf8');
+  assert.match(toml, /binding = "SOSIK_FILES"/);
+  assert.match(toml, /crons = \["0 0 20 2,4,6,8,10,12 \*"\]/);
+  const sql = readFileSync(new URL('../migrations/202611071600_ministry_news_hub.sql', import.meta.url), 'utf8');
+  assert.match(sql, /contact_email = 'lby3131@naver\.com' WHERE id = 'kfm' AND contact_email = ''/);
 });

@@ -35,8 +35,11 @@ const AUTH_CSP=[
   "form-action 'self' https://renzehysxirjilvdxacv.supabase.co https://*.tosspayments.com https://seonammedi.kr https://www.seonammedi.kr https://xn--3e0b8b58jw4co4mnpll3k.kr https://www.xn--3e0b8b58jw4co4mnpll3k.kr",
   "object-src 'none'",
 ].join('; ');
-const AUTH_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/auth-entry.js','/auth.css','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/email-password.js','/member-consent.js']);
-const AUTH_CRITICAL_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/auth-entry.js','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/email-password.js','/member-consent.js']);
+const AUTH_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth.css','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/email-password.js','/member-consent.js','/auth-supabase.js']);
+// /auth-supabase.js: supabase-js pinned and served from ekodi.kr (was an on-demand jsDelivr build on every login — the
+// slow-login cause seen on mobile 2026-12-09). Its URL carries the version, so it may be cached for a year.
+const AUTH_IMMUTABLE_ASSETS=new Set(['/auth-supabase.js']);
+const AUTH_CRITICAL_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/email-password.js','/member-consent.js']);
 
 function cloneRequest(request,url){
   return new Request(url.toString(),{
@@ -224,7 +227,7 @@ async function serveCanonicalAuth(request,env){
   }else if(stripped==='/oauth/consent'||stripped==='/oauth/consent/'){
     assetPath='/oauth-consent';routeName='oauth-consent';
   }else if(AUTH_ASSETS.has(stripped)){
-    assetPath=stripped;cacheControl=AUTH_CRITICAL_ASSETS.has(stripped)?'no-store':'public, max-age=300';
+    assetPath=stripped;cacheControl=AUTH_IMMUTABLE_ASSETS.has(stripped)?'public, max-age=31536000, immutable':AUTH_CRITICAL_ASSETS.has(stripped)?'no-store':'public, max-age=300';
   }else return null;
   const assetUrl=new URL(request.url);assetUrl.pathname=assetPath;
   let response=await env.ASSETS.fetch(cloneRequest(request,assetUrl));

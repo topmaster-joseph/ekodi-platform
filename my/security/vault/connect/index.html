@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="ekodi-ui-type" content="USER">
+  <title>자동 로그인 연결 | 계정금고</title>
+  <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
+  <link rel="stylesheet" href="/my/security/vault/vault.css?v=20261209-vault-3">
+</head>
+<body data-ekodi-ui="USER">
+  <main class="vault-main">
+    <section class="vault-card">
+      <h1>자동 로그인 연결</h1>
+      <p id="connectStatus" class="vault-status" role="status">연결 준비 중…</p>
+      <p class="hint">EKODI 계정금고 확장 프로그램에 지금 로그인 상태(1시간 이내 만료)만 전달합니다. 비밀번호는 전달하지 않습니다.</p>
+    </section>
+  </main>
+  <script src="/my/config.js"></script>
+  <script type="module" src="/my/security/vault/connect/connect.js?v=20261209-vault-3"></script>
+</body>
+</html>

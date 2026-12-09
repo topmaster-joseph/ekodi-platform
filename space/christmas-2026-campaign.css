@@ -1,0 +1,125 @@
+/* One event-scoped style for both independent public homepages and detail pages. */
+.christmas-campaign,.christmas-message-board{box-sizing:border-box;max-width:1180px;width:100%;margin:1.1rem auto;min-width:0;font-family:inherit;line-height:1.55}
+.christmas-campaign *, .christmas-message-board *{box-sizing:border-box}
+.christmas-campaign-language{display:flex;gap:.5rem;justify-content:flex-end;margin:.5rem 0}
+.christmas-campaign-language a{display:inline-flex;padding:.4rem .8rem;border:1px solid #d1c5ad;border-radius:100px;color:#223c2c;background:#fff;font-size:.83rem;text-decoration:none}
+.christmas-campaign-language [aria-current]{background:#264b39;color:#fff}
+.christmas-campaign-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:20px;min-height:340px;display:flex;align-items:center;background:#142f26;color:#fff;box-shadow:0 12px 36px #24382926}
+.christmas-campaign-hero .christmas-hero-art{position:absolute;inset:0 0 0 auto;width:76%;height:100%;max-width:none;object-fit:cover;object-position:center;z-index:-2}
+.christmas-campaign-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#10281ffc 0%,#142f26ed 25%,#172f26ac 45%,#172f2600 78%)}
+.christmas-hero-copy{padding:clamp(1.25rem,4vw,3rem);width:min(100%,56%);min-width:0;color:#fff}
+.christmas-kicker{font-size:.76rem;letter-spacing:.14em;font-weight:700;color:#f6dd9c;margin:0 0 .8rem}
+.christmas-hero-copy h1,.christmas-hero-copy h2{font-family:inherit;font-weight:750;line-height:1.18;letter-spacing:-.035em;font-size:clamp(1.75rem,3.4vw,3rem);margin:0 0 .8rem;color:#fff;word-break:keep-all}
+.christmas-hero-copy>p:not(.christmas-kicker){font-size:1rem;color:#fff8e7;margin:.65rem 0 1.2rem}
+.christmas-hero-actions{display:flex;flex-wrap:wrap;gap:.55rem}
+.christmas-cta{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:.65rem 1rem;border-radius:100px;text-decoration:none;font-weight:700;font-size:.9rem;text-align:center}
+.christmas-cta.primary{background:#962a2e;color:#fff;border:1px solid #e2b98d}
+.christmas-cta.secondary{background:#fff9eb;color:#254434;border:1px solid #f1dfbe}
+.christmas-campaign .christmas-campaign-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:.8rem 0}
+.christmas-campaign-card{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);align-items:center;gap:.7rem;background:#fffaf1;border:1px solid #e5d9c4;border-radius:15px;padding:.7rem;color:#213c2e;text-decoration:none;min-width:0;overflow:hidden}
+.christmas-campaign-card>img.christmas-character-art{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;max-width:198px;border-radius:11px;margin:0}
+.christmas-campaign-card>div{display:grid;gap:.25rem;min-width:0}
+.christmas-campaign-card strong{font-size:1rem;line-height:1.3;color:#213c2e;word-break:keep-all}
+.christmas-campaign-card span,.christmas-campaign-card small{font-size:.8rem;line-height:1.4;overflow-wrap:anywhere;color:#536459}
+.christmas-message-board{padding:clamp(1rem,3vw,2.25rem);background:linear-gradient(135deg,#fffaf0,#f4ede1);border:1px solid #e1d5c0;border-radius:18px;color:#264736}
+.christmas-message-board h2{font-family:inherit;font-size:clamp(1.35rem,3vw,1.95rem);color:#264736;margin:.4rem 0;text-align:center;word-break:keep-all}
+.christmas-message-board>.eyebrow,.christmas-message-intro{text-align:center;color:#735d40;margin:.3rem 0 1rem}
+.christmas-message-form{display:grid;gap:.7rem;margin:1.1rem 0}
+.christmas-message-form label{display:grid;gap:.35rem;min-width:0;font-size:.9rem}
+.christmas-message-form label.check-row{display:flex;align-items:flex-start;gap:.55rem}
+.christmas-message-form input:not([type=checkbox]),.christmas-message-form textarea{width:100%;min-width:0;border:1px solid #c9bfaa;border-radius:10px;background:#fff;padding:12px;font:inherit;font-size:16px;color:#213c2e}
+.christmas-message-form input[type=checkbox]{width:1.15rem;height:1.15rem;flex-shrink:0}
+.christmas-message-form button,.christmas-message-card button{min-height:44px;padding:.6rem .9rem;border:1px solid #254b36;border-radius:10px;color:#fff;background:#254b36;font:inherit;cursor:pointer}
+.christmas-message-form button{justify-self:end}.christmas-message-form button:disabled{opacity:.55;cursor:wait}
+.christmas-message-board [hidden]{display:none!important}
+.christmas-message-board .christmas-honeypot{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important}
+.christmas-message-board .christmas-privacy-note{font-size:.85rem;color:#566257}
+.christmas-message-list,[data-message-queue]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.8rem}
+.christmas-message-card{background:#fff;padding:1rem;border-radius:14px;border:1px solid #e6dbca;min-width:0;overflow-wrap:anywhere}
+.christmas-message-card p{white-space:pre-wrap;margin:.6rem 0;line-height:1.6}.christmas-message-card time{font-size:.8rem;color:#6b7065}
+.christmas-message-card button{margin:.5rem .25rem 0 0}.christmas-message-empty{color:#637064;text-align:center;grid-column:1/-1}
+@media(max-width:760px){.christmas-campaign-hero{display:flex;flex-direction:column;min-height:0;align-items:stretch}.christmas-campaign-hero .christmas-hero-art{position:relative;inset:auto;width:100%;height:auto;aspect-ratio:878/332;object-fit:cover;z-index:auto}.christmas-campaign-hero::after{display:none}.christmas-hero-copy{width:100%;padding:1.15rem}.christmas-hero-copy h1,.christmas-hero-copy h2{font-size:clamp(1.5rem,6.2vw,2.2rem)}.christmas-campaign .christmas-campaign-overview{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}.christmas-campaign-card{grid-template-columns:1fr;gap:.45rem;padding:.4rem;align-items:start}.christmas-campaign-card strong{font-size:.83rem;word-break:normal}.christmas-campaign-card span,.christmas-campaign-card small{font-size:.72rem}.christmas-campaign-card img.christmas-character-art{max-width:100%}.christmas-hero-actions a{flex:1;min-width:0;padding:.6rem .4rem}}
+@media(max-width:390px){.christmas-hero-copy{padding:.85rem}.christmas-hero-actions{flex-direction:column}.christmas-campaign-card{padding:.35rem}.christmas-campaign-card span,.christmas-campaign-card small{font-size:.69rem}}
+
+/* Homepage entry link: native hero stays the main image; the full campaign opens on click. */
+.christmas-campaign-link{box-sizing:border-box;max-width:1180px;width:100%;margin:.9rem auto;min-width:0;font-family:inherit}
+.christmas-campaign-link a,a.christmas-campaign-link{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .9rem;padding:.8rem 1.1rem;border-radius:14px;background:linear-gradient(90deg,#142f26,#264b39);color:#fff;text-decoration:none;box-shadow:0 6px 18px #24382922}
+.christmas-campaign-link a:hover,.christmas-campaign-link a:focus-visible,a.christmas-campaign-link:hover,a.christmas-campaign-link:focus-visible{background:linear-gradient(90deg,#10281f,#1f3f30);outline:2px solid #f6dd9c;outline-offset:2px}
+.christmas-link-kicker{font-size:.72rem;letter-spacing:.14em;font-weight:700;color:#f6dd9c}
+.christmas-campaign-link strong{font-size:1rem;font-weight:700}
+.christmas-link-meta{font-size:.85rem;opacity:.88;min-width:0}
+.christmas-link-go{margin-left:auto;font-size:1.15rem;color:#f6dd9c}
+a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizing:border-box}
+
+/* Registration panel: form in a wide main column, account/status in a side column (stacks on narrow screens). */
+.christmas-page #apply.apply-section{display:block}
+.christmas-page .christmas-apply-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:1.25rem;align-items:start}
+.christmas-page .christmas-apply-main,.christmas-page .christmas-apply-side{min-width:0;display:grid;gap:1rem;align-content:start}
+.christmas-page .christmas-apply-side{position:sticky;top:5.5rem}
+.christmas-page .christmas-apply-side .christmas-account{margin:0}
+.christmas-page .christmas-apply-side [data-christmas-status]:empty{display:none}
+.christmas-page .christmas-apply-side [data-christmas-status]{margin:0;padding:.75rem .9rem;border-radius:10px;background:#f4efe3;font-size:.93rem;line-height:1.5}
+.christmas-page .christmas-apply-side [data-christmas-my]:not(:empty){padding:1rem;background:#fff;border:1px solid var(--line);border-radius:12px}
+.christmas-page .christmas-apply-side [data-christmas-my] h3{margin:0 0 .5rem;font-size:1.05rem}
+.christmas-page .christmas-apply-main .apply-form{margin:0;padding:1.4rem}
+.christmas-page .christmas-apply-main .christmas-schedule-choices legend{font-size:1.02rem}
+.christmas-page .christmas-apply-main .christmas-schedule-choices>.christmas-choice{display:inline-flex;align-items:center;width:calc(50% - 4px);box-sizing:border-box;font-size:.98rem;vertical-align:top}
+.christmas-page .christmas-apply-main .christmas-schedule-choices>.christmas-choice:nth-of-type(odd){margin-right:8px}
+.christmas-page .christmas-apply-main .christmas-schedule-choices>.christmas-choice span{font-weight:650}
+.christmas-page .christmas-apply-main .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.christmas-page .christmas-apply-main .field-grid .field-wide{grid-column:1/-1}
+.christmas-page .christmas-apply-main .apply-submit{min-height:48px;font-size:1rem}
+@media(max-width:860px){
+ .christmas-page .christmas-apply-layout{grid-template-columns:1fr}
+ .christmas-page .christmas-apply-side{position:static}
+}
+@media(max-width:560px){
+ .christmas-page .christmas-apply-main .christmas-schedule-choices>.christmas-choice{display:flex;width:100%;margin-right:0}
+ .christmas-page .christmas-apply-main .field-grid{grid-template-columns:1fr}
+ .christmas-page .christmas-apply-main .apply-form{padding:1.05rem}
+}
+.christmas-page .christmas-apply-main .christmas-guest-form .christmas-schedule-choices{margin-top:.9rem}
+.christmas-page .christmas-apply-main .check-row{align-items:center}
+
+
+/* Shared 2026 outreach invitation gallery */
+.christmas-page .christmas-invitation-gallery{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:center;gap:clamp(1rem,4vw,3rem);padding:clamp(1rem,3vw,2rem);margin:1.5rem 0;border:1px solid #ddd9ce;border-radius:18px;background:#faf9f5}
+.christmas-page .christmas-invitation-copy h3{margin:.5rem 0 .75rem;line-height:1.35;font-size:clamp(1.25rem,2.2vw,1.75rem)}
+.christmas-page .christmas-invitation-kicker{font-size:.75rem;letter-spacing:.15em;font-weight:700;color:#27513c}
+.christmas-page .christmas-invitation-media{width:100%;min-width:0;max-width:340px;justify-self:center}
+.christmas-page .christmas-invitation-frame{display:block;width:100%;overflow:hidden;border:1px solid #e0ded5;border-radius:9px;background:#fff;box-shadow:0 6px 24px #00000012}
+.christmas-page .christmas-invitation-frame img{display:block;width:100%;height:auto;aspect-ratio:9/14;object-fit:contain;margin:0}
+.christmas-page .christmas-invitation-controls{display:flex;align-items:center;justify-content:center;gap:.5rem;flex-wrap:wrap;margin:.75rem 0 .25rem}
+.christmas-page .christmas-invitation-controls[hidden]{display:none}
+.christmas-page .christmas-invitation-controls button{min-height:44px;min-width:44px;padding:.35rem .7rem;border:1px solid #cbcbbf;border-radius:8px;background:#fff;color:#223b30;font:inherit;cursor:pointer}
+.christmas-page .christmas-invitation-controls button:focus-visible,.christmas-page .christmas-invitation-frame:focus-visible{outline:3px solid #28664a;outline-offset:3px}
+.christmas-page [data-invitation-position]{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.9rem;color:#444}
+.christmas-page .christmas-invitation-caption{font-size:.82rem;color:#555;text-align:center;margin:.4rem 0 0}
+@media(max-width:650px){.christmas-page .christmas-invitation-gallery{grid-template-columns:minmax(0,1fr);gap:1rem}.christmas-page .christmas-invitation-media{max-width:320px}.christmas-page .christmas-invitation-copy{text-align:center}}
+.christmas-print-admin{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:12px 14px;border:1px dashed #bd8a21;border-radius:14px;background:#fffaf0}.christmas-print-admin[hidden]{display:none}.christmas-print-admin strong{flex:1 0 100%;font-size:14px;color:#6b4a0e}.christmas-print-admin .button{font-size:14px;padding:8px 12px}
+
+/* Isolate campaign cards from the legacy .christmas-overview layout. */
+.christmas-campaign .christmas-campaign-overview{
+ grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;align-items:start;gap:.75rem
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card{
+ display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);grid-template-rows:auto;
+ align-items:center;align-content:start;gap:.75rem;min-height:0;height:auto;padding:.75rem
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card>img{
+ grid-column:1;grid-row:1;width:100%;max-width:100%;height:auto;aspect-ratio:1;object-fit:cover
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card>div{
+ grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:.25rem;
+ width:100%;min-width:0;min-height:0;height:auto;text-align:left
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card>div>*{
+ display:block;width:auto;min-width:0;max-width:100%;margin:0;white-space:normal;word-break:keep-all;overflow-wrap:break-word;writing-mode:horizontal-tb
+}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card strong{font-size:1rem;line-height:1.35}
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card span,
+.christmas-campaign .christmas-campaign-overview>.christmas-campaign-card small{font-size:.85rem;line-height:1.5}
+@media(max-width:760px){
+ .christmas-campaign .christmas-campaign-overview{grid-template-columns:minmax(0,1fr);gap:.55rem}
+ .christmas-campaign .christmas-campaign-overview>.christmas-campaign-card{grid-template-columns:clamp(76px,24vw,112px) minmax(0,1fr);gap:.7rem;padding:.6rem}
+}

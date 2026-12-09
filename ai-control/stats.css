@@ -1,0 +1,22 @@
+*{box-sizing:border-box}body{margin:0;background:#f5f8f6;color:#14231a;font-family:system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;line-height:1.6}
+.st-shell{max-width:980px;margin:0 auto;padding:14px 14px 48px;text-align:left}
+.st-top{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.st-back{color:#167247;text-decoration:none;font-weight:600}.st-brand span{display:block;font-size:.72rem;letter-spacing:.12em;color:#67746c}.st-brand strong{font-size:1rem}
+.st-hero{padding:14px 0 6px}.st-eyebrow{margin:0;color:#167247;font-weight:700;font-size:.8rem;letter-spacing:.04em}
+.st-hero h1{margin:.2em 0;font-size:1.6rem;line-height:1.3}.st-privacy{background:#ecfdf5;color:#065f46;border-radius:10px;padding:8px 12px;font-size:.9rem}
+.st-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.st-tab-out{background:#ecfdf5!important;color:#065f46!important}
+.st-tab{padding:6px 12px;border-radius:999px;background:#e9f6ee;color:#0f5a37;text-decoration:none;font-weight:600;font-size:.9rem}
+.st-card{background:#fff;border:1px solid #dfe8e2;border-radius:14px;padding:16px;margin:12px 0;scroll-margin-top:12px}
+.st-card h2{margin:0 0 .5em;font-size:1.2rem}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:8px 0}
+.st-field{display:flex;flex-direction:column;gap:4px;font-size:.9rem;font-weight:600}
+.st-field input,.st-field select,.st-field textarea{font:inherit;font-weight:400;padding:8px;border:1px solid #cfdcd3;border-radius:8px;background:#fff;width:100%}
+.st-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+button{font:inherit;font-weight:700;padding:9px 16px;border:0;border-radius:10px;background:#167247;color:#fff;cursor:pointer}
+button.st-ghost{background:#e9f6ee;color:#0f5a37}
+.st-note{color:#67746c;font-size:.88rem}.st-warn{color:#b45309;background:#fffbeb;border-radius:8px;padding:8px 12px}
+.st-result{margin-top:8px}.st-interpret{background:#f1f8f3;border-left:4px solid #167247;padding:10px 12px;border-radius:6px}
+.st-table{overflow-x:auto;margin:8px 0}.st-table table{border-collapse:collapse;width:100%;font-size:.9rem}
+.st-table th,.st-table td{border:1px solid #dfe8e2;padding:6px 8px;text-align:left;white-space:nowrap}.st-table thead th{background:#f1f8f3}
+.st-foot{color:#67746c;font-size:.82rem}
+@media (max-width:600px){.st-hero h1{font-size:1.35rem}}

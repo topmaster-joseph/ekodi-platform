@@ -14,7 +14,10 @@ const FIELDS=Object.freeze([
   {path:'/ekodichurch/church-public-updates.js',key:'editor'},
   {path:'/ekodichurch/church-public-updates.css',key:'style'},
   {path:'/ekodichurch/church-homepage-layout.css',key:'layout'},
-  {path:'/ekodichurch/church-shared-schedules.js',key:'shared'}
+  {path:'/ekodichurch/church-shared-schedules.js',key:'shared'},
+  // 2026-12-07 사이트 AI 시범(에코디교회 → 중앙 AI 승인): 머리글 '주보' 탭과 최신 주보 이동 화면.
+  {path:'/ekodichurch/worship/',key:'bulletin'},
+  {path:'/ekodichurch/worship/latest.js',key:'bulletinLatest'}
 ]);
 const SHA=/^[0-9a-f]{40}$/;
 const fail=message=>{throw new Error('church_inline_production_verification_failed: '+message);};
@@ -57,6 +60,10 @@ export async function verifyChurchInlineProduction({
   requireMarkup(sources.home,/data-church-shared-schedules\b/,'shared Church/Mission calendar');
   requireMarkup(sources.home,/href="\/ekodichurch\/notices\/"/,'canonical notices link');
   requireMarkup(sources.home,/href="\/ekodichurch\/schedule\/"/,'canonical schedule link');
+  requireMarkup(sources.home,/예배·방송<\/a>\s*<a href="\/ekodichurch\/worship\/">주보<\/a>/,'header bulletin tab after worship');
+  requireMarkup(sources.notices,/<a href="\/ekodichurch\/worship\/">주보<\/a>/,'bulletin tab on sub pages');
+  requireMarkup(sources.bulletin,/src="\.\/latest\.js\?v=\d+"/,'latest bulletin page runtime');
+  requireMarkup(sources.bulletinLatest,/item\.date <= todayKst/,'latest bulletin picks a Sunday on or before today (KST)');
   requireMarkup(sources.notices,/data-church-public-page="notices"/,'notices direct route');
   requireMarkup(sources.schedule,/data-church-public-page="schedule"/,'schedule direct route');
   requireMarkup(sources.editor,/result\.authenticated!==true/,'server verified authentication');
@@ -75,7 +82,7 @@ export async function verifyChurchInlineProduction({
     ok:true,mode:'production-read-only-source-and-guest-markup',
     origin,sourceRepository:marker.sourceRepository,
     verifiedSourceSha:marker.sourceSha,releaseContract:marker.contract,
-    checks:['exact-release-source','homepage-manager-default-hidden','self-role-diagnostic-default-hidden','official-routes','mobile-320-greeting-clearance','server-role-allowlist',
+    checks:['exact-release-source','homepage-manager-default-hidden','self-role-diagnostic-default-hidden','official-routes','header-bulletin-tab','mobile-320-greeting-clearance','server-role-allowlist',
       'church-owned-edit-scope','cross-institution-read-only-federation','public-refresh-signal'],
     realUserAuthenticated:false,dataMutations:false,loggedInCrudVerified:false,
     inspectedAt:now(),reads

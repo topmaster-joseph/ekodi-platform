@@ -7,6 +7,7 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
   ]},
   {id:'office',scope:'common',label:'운영 · 문서',tabs:[
     {key:'confirmations',label:'지급 · 수령 확인',owner:'workspace',capability:'confirmations'},
+    {key:'edocs',label:'전자문서 · 서명',owner:'workspace',capability:'access'},
     {key:'mail',label:'메일',owner:'workspace',capability:'connections'},
     {key:'work',label:'업무',owner:'workspace',capability:'operations'}
   ]},
@@ -18,24 +19,21 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
   {id:'services',scope:'common',label:'서비스설정',tabs:[
     {key:'services',label:'서비스설정',owner:'workspace',capability:'site'}
   ]},
+  // 사용자·권한은 한 화면(교회 담당자 원장)으로 합친다. 운영메뉴 권한(members)은 그 화면 안에서 연결한다.
+  // 운영 상태·기록(링크 모음)과 AI 목회비서(미연결 안내)는 기능이 없어 메뉴에서 뺀다.
   {id:'authority',scope:'common',label:'사용자 · 권한',tabs:[
-    {key:'members',label:'사용자 · 권한',owner:'workspace',capability:'access'},
-    {key:'access',label:'목회자 · 권한',owner:'church',capability:'access'}
-  ]},
-  {id:'operations',scope:'common',label:'운영 상태 · 기록',tabs:[
-    {key:'status',label:'운영 상태',owner:'workspace',capability:'logs'},
-    {key:'records',label:'변경 · 감사 기록',owner:'workspace',capability:'reports'}
-  ]},
-  {id:'home',scope:'dedicated',label:'오늘의 교회',tabs:[
-    {key:'overview',label:'오늘의 교회',owner:'church',capability:'dashboard'}
+    {key:'access',label:'사용자 · 권한',owner:'church',capability:'access'}
+  ],aliases:['members']},
+  {id:'home',scope:'dedicated',label:'교회 현황',tabs:[
+    {key:'overview',label:'교회 현황',owner:'church',capability:'dashboard'}
   ]},
   {id:'people',scope:'dedicated',label:'교인 · 돌봄',tabs:[
-    {key:'people',label:'교인 · 가정',owner:'church',capability:'people'},
+    {key:'people',label:'교적 · 가정',owner:'church',capability:'people'},
     {key:'attendance',label:'개인별 출결',owner:'church',capability:'attendance'},
     {key:'care',label:'돌봄 · 후속',owner:'church',capability:'care'}
   ]},
   {id:'ministry',scope:'dedicated',label:'예배 · 사역',tabs:[
-    {key:'worship',label:'예배 · 말씀',owner:'church',capability:'worship'},
+    {key:'worship',label:'예배 · 말씀',owner:'church',capability:'worship',href:'/ekodichurch/my/?tab=prep'},
     {key:'calendar',label:'일정',owner:'church',capability:'calendar'},
     {key:'ministry',label:'사역 · 팀',owner:'church',capability:'ministry'},
     {key:'reports',label:'사역보고',owner:'church',capability:'reports'},
@@ -46,25 +44,42 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
     {key:'banking',label:'통장 · 이체',owner:'church',capability:'financeManage'},
     {key:'accounting',label:'회계관리',owner:'church',capability:'financeManage'},
     {key:'receipts',label:'기부금영수증',owner:'church',capability:'receipts'}
-  ]},
-  {id:'pastoral-ai',scope:'dedicated',label:'AI 목회비서',tabs:[
-    {key:'ai',label:'AI 목회비서',owner:'church',capability:'ai'}
   ]}
 ]);
 
 // The same menu builder is serialized into both generated client scripts.
 // Authorization is still enforced by each destination's own server-side gate.
-export function mountChurchAdminNavigation({root,tabsRoot,groups,activeKey,activeOwner,canView,base='/ekodichurch/admin',showUnavailable=false}){
+export function mountChurchAdminNavigation(options){
+  const {root,tabsRoot,groups,activeKey,activeOwner,canView,base='/ekodichurch/admin',showUnavailable=false}=options||{};
   if(!root||!tabsRoot)return;
+  // SITE-AI-LAYOUT-REPAIR-001: the site AI's site-local layout (hidden menus, labels, alignment).
+  // Self-contained because this function is serialized into the admin client scripts.
+  const cache=globalThis.__ekodiAdminLayout||(globalThis.__ekodiAdminLayout={});
+  const layout=options.layout||cache.value||null;
+  if(!options.layout&&!cache.requested&&typeof fetch==='function'){
+    cache.requested=true;
+    const subject=String(base).split('/').filter(Boolean)[0]||'';
+    fetch('/workspace-api/v1/site-chrome/admin-layout?subject_key='+encodeURIComponent(subject),{credentials:'omit',cache:'no-store'})
+      .then(r=>r.ok?r.json():null)
+      .then(data=>{
+        const value=data&&data.layout?data.layout:null;cache.value=value;
+        if(value&&((value.hidden||[]).length||Object.keys(value.labels||{}).length||value.align==='left'))mountChurchAdminNavigation({...options,layout:value});
+      }).catch(()=>{cache.value=null;});
+  }
+  const hiddenKeys=new Set(layout&&Array.isArray(layout.hidden)?layout.hidden:[]);
+  const labelOf=(key,fallback)=>(layout&&layout.labels&&typeof layout.labels[key]==='string'&&layout.labels[key])||fallback;
+  if(layout&&layout.align==='left')document.documentElement.dataset.ekodiAdminAlign='left';
   root.replaceChildren();
   tabsRoot.replaceChildren();
   // One stable, deterministic menu outline across all Church admin routes.
   // The site's current server-authorized capability still determines clickability:
   // an unavailable row is inert text, never a link into a forbidden route.
-  const visible = groups.map(group=>({...group,tabs:group.tabs.filter(canView)}))
+  // A hidden menu stays reachable while it is the page being viewed, so the site AI can never strand a user.
+  const visible = groups.map(group=>({...group,label:labelOf(group.id,group.label),tabs:group.tabs.filter(tab=>canView(tab)&&(!hiddenKeys.has(tab.key)||tab.key===activeKey)).map(tab=>({...tab,label:labelOf(tab.key,tab.label)}))}))
     .filter(group=>showUnavailable||group.tabs.length);
-  const href = tab=>base+'/'+tab.key;
-  const activeGroup=visible.find(group=>group.tabs.some(tab=>tab.key===activeKey&&tab.owner===activeOwner));
+  // A tab may name its single owning surface (e.g. 예배준비실 in the church member page).
+  const href = tab=>tab.href||base+'/'+tab.key;
+  const activeGroup=visible.find(group=>group.tabs.some(tab=>tab.key===activeKey&&tab.owner===activeOwner))||visible.find(group=>(group.aliases||[]).includes(activeKey));
   // Project the same authorized routes under two clear, non-clickable sections.
   // Keep Service Settings within Common Menu without duplicating its destination.
   const settings=visible.find(group=>group.id==='services'&&group.scope==='common');
@@ -123,7 +138,11 @@ html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav a.active{font-we
 html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav .church-admin-nav-unavailable{display:flex;align-items:center;min-height:37px;padding:8px 10px;color:#8b95a6;font-size:13px;line-height:1.4;opacity:.7;cursor:not-allowed;user-select:none}
 html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav .church-admin-nav-unavailable[aria-disabled="true"]{pointer-events:none}
 html[data-ekodi-church-unified-admin="true"] main{position:relative;min-width:0;padding:10px clamp(12px,2.2vw,28px) 22px}
-html[data-ekodi-church-unified-admin="true"] main > *{max-width:1240px;margin-left:auto;margin-right:auto}
+html[data-ekodi-church-unified-admin="true"] main > *,html[data-ekodi-church-unified-admin="true"] main[data-ekodi-admin-main] > *{max-width:none!important;margin-left:0!important;margin-right:auto!important}
+html[data-ekodi-church-unified-admin="true"] main #mainPanel{max-width:none!important;margin-left:0!important;margin-right:0!important;justify-content:start;text-align:left}
+/* 교회 관리자에서는 '업무/운영 지표' 줄이 세부 탭과 중복되므로 숨기고 업무 화면만 보인다. */
+html[data-ekodi-church-unified-admin="true"] .admin-view-tabs{display:none!important}
+html[data-ekodi-admin-align="left"] main > *,html[data-ekodi-admin-align="left"] main #mainPanel{margin-left:0!important;margin-right:auto!important;max-width:none!important}
 html[data-ekodi-church-unified-admin="true"] main .heading{margin-bottom:8px}
 html[data-ekodi-church-unified-admin="true"] .church-admin-detail-tabs{display:flex!important;flex-wrap:wrap;justify-content:flex-start!important;align-items:center;gap:6px;margin:0 0 8px!important;padding:0 0 8px;border-bottom:1px solid #e1e7ef;min-height:0;width:100%;box-sizing:border-box}
 html[data-ekodi-church-unified-admin="true"] .church-admin-detail-tabs[hidden]{display:none!important}

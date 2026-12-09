@@ -17,9 +17,13 @@ on:
   pull_request:
     paths:
       - 'ai-control/**'
+      - 'stats-foundry/analysis-engine.mjs'
       - 'ai-control-*.js'
       - 'ai-provider-control.js'
       - 'factchat-gateway-provider-adapter.js'
+      - 'sovereign-ai-provider-adapters.js'
+      - 'data-contribution-consent.js'
+      - 'modu-ai-public-services.js'
       - 'ekodi-site-improvement-scheduler.js'
       - 'ekodi-site-improvement-oidc-broker.js'
       - '.github/workflows/site-improvement-cloud.yml'
@@ -93,6 +97,8 @@ on:
       - 'migrations/0096_activate_ai_provider_pool.sql'
       - 'migrations/0121_extended_free_ai_provider_chain.sql'
       - 'migrations/0200_factchat_dual_account_providers.sql'
+      - 'migrations/202612031030_sovereign_ai_provider_lane.sql'
+      - 'migrations/202612040030_data_contribution_consents.sql'
       - 'migrations/0122_ai_provider_routing_evidence.sql'
       - 'migrations/0120_common_ai_provider_chain.sql'
       - 'migrations/0109_low_traffic_site_improvement.sql'
@@ -108,9 +114,13 @@ on:
     branches: [main]
     paths:
       - 'ai-control/**'
+      - 'stats-foundry/analysis-engine.mjs'
       - 'ai-control-*.js'
       - 'ai-provider-control.js'
       - 'factchat-gateway-provider-adapter.js'
+      - 'sovereign-ai-provider-adapters.js'
+      - 'data-contribution-consent.js'
+      - 'modu-ai-public-services.js'
       - 'ekodi-site-improvement-scheduler.js'
       - 'ekodi-site-improvement-oidc-broker.js'
       - '.github/workflows/site-improvement-cloud.yml'
@@ -183,6 +193,8 @@ on:
       - 'migrations/0096_activate_ai_provider_pool.sql'
       - 'migrations/0121_extended_free_ai_provider_chain.sql'
       - 'migrations/0200_factchat_dual_account_providers.sql'
+      - 'migrations/202612031030_sovereign_ai_provider_lane.sql'
+      - 'migrations/202612040030_data_contribution_consents.sql'
       - 'migrations/0122_ai_provider_routing_evidence.sql'
       - 'migrations/0120_common_ai_provider_chain.sql'
       - 'migrations/0109_low_traffic_site_improvement.sql'
@@ -241,6 +253,9 @@ jobs:
           node --check groq-free-provider-adapter.js
           node --check extended-free-provider-adapters.js
           node --check factchat-gateway-provider-adapter.js
+          node --check sovereign-ai-provider-adapters.js
+          node --check data-contribution-consent.js
+          node --check modu-ai-public-services.js
           node --check huggingface-provider-adapter.js
           node --check openrouter-free-provider-adapter.js
           node --check ai-control-worker.js
@@ -268,6 +283,7 @@ jobs:
           node scripts/validate-constitution.mjs
           node scripts/validate-ai-mission-governance.mjs
           node scripts/validate-additive-migrations.mjs migrations
+          node --test test/stats-engine-unified.test.mjs test/ai-stats-engine.test.mjs test/ai-stats-surface.test.mjs
           node --test test/ai-knowledge-claim.test.mjs test/ai-control-platform.test.mjs test/ai-control-provider-router.test.mjs test/ai-free-quota.test.mjs test/free-provider-adapters.test.mjs test/ai-router-score.test.mjs test/ai-collaboration-settings.test.mjs test/local-execution-policy.test.mjs test/ai-account-node-scheduler.test.mjs test/cognitive-control-plane.test.mjs test/ekodi-site-improvement-scheduler.test.mjs test/site-improvement-oidc-broker.test.mjs test/common-service-operator-control.test.mjs test/ai-commons.test.mjs test/ai-commons-subservice.test.mjs test/ai-commons-conversation.test.mjs test/ai-interpreter.test.mjs
           node --check ai-commons.js
           node --check ai-commons-admin.js
