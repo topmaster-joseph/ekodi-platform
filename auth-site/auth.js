@@ -1,5 +1,5 @@
 import { lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './auth-supabase.js?v=2.120.0';
 import { ensureMemberConsent } from './member-consent.js?v=20261203-member-consent-1';
 import { identityLabel, renderLinkButtons, policyBox, MERGE_POLICY_VERSION } from './federated-login.js?v=20261107-login-lock-1';
 
