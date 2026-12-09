@@ -54,7 +54,7 @@
         <h2>새 계정 추가</h2>
         <label>이름<input name="display_name" required maxlength="80" placeholder="예: 미션펀드 fmd01·fmd02"></label>
         <label>기관·계정 구분<input name="account_label" maxlength="80" placeholder="예: 에코디선교회"></label>
-        <label>사이트 주소<input name="site_url" type="url" maxlength="300" placeholder="https://on.missionfund.org/account"></label>
+        <label>사이트 주소<input name="site_url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="예: missionfund.org (http·www 생략 가능)"></label>
         <label>로그인 아이디<input name="login_hint" maxlength="160" autocomplete="off"></label>
         <label>비밀번호<input name="secret" type="password" required maxlength="4000" autocomplete="new-password"></label>
         <label>메모<input name="note" maxlength="500" placeholder="예: 프로젝트 fmd01, fmd02"></label>
@@ -64,6 +64,6 @@
     </section>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/security/vault/app.js?v=20261209-vault-2"></script>
+  <script type="module" src="/my/security/vault/app.js?v=20261209-vault-3"></script>
 </body>
 </html>

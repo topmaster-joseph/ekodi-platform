@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {handlePersonalVaultApi,vaultActivation,isFreshSignIn,lastSignInSeconds,validateNewItem,VAULT_FRESH_AUTH_SECONDS} from '../personal-vault-api.js';
+import {normalizeSiteUrl,handlePersonalVaultApi,vaultActivation,isFreshSignIn,lastSignInSeconds,validateNewItem,VAULT_FRESH_AUTH_SECONDS} from '../personal-vault-api.js';
 
 const read=(path)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const OWNER='11111111-2222-4333-8444-555555555555';
@@ -98,10 +98,27 @@ test('fresh sign-in window uses the newest amr timestamp',()=>{
   assert.equal(isFreshSignIn({}),false);
 });
 
+test('site address works without http(s):// or www',()=>{
+  const cases={
+    'missionfund.org':'https://missionfund.org/',
+    'www.missionfund.org':'https://www.missionfund.org/',
+    'on.missionfund.org/account':'https://on.missionfund.org/account',
+    'http://www.example.org':'https://www.example.org/',
+    'HTTPS://On.MissionFund.org/account?x=1#y':'https://on.missionfund.org/account',
+    'https:/example.org/my':'https://example.org/my',
+    'example.org:8443/a':'https://example.org:8443/a',
+    '':'',
+  };
+  for(const [input,expected] of Object.entries(cases))assert.equal(normalizeSiteUrl(input),expected,input);
+  for(const bad of ['localhost','javascript:alert(1)','ftp://x.kr','https://u:p@x.kr','x.kr.','data:text/html,1'])assert.equal(normalizeSiteUrl(bad),null,bad);
+});
+
 test('item validation rejects bad input and non-https sites',()=>{
   assert.equal(validateNewItem({display_name:'x',secret:''}).ok,false);
   assert.equal(validateNewItem({display_name:'',secret:'s'}).error,'invalid_display_name');
-  assert.equal(validateNewItem({display_name:'x',secret:'s',site_url:'http://a.kr'}).error,'invalid_site_url');
+  assert.equal(validateNewItem({display_name:'x',secret:'s',site_url:'http://a.kr'}).item.site_url,'https://a.kr/','http is upgraded');
+  assert.equal(validateNewItem({display_name:'x',secret:'s',site_url:'javascript:alert(1)'}).error,'invalid_site_url');
+  assert.equal(validateNewItem({display_name:'x',secret:'s',site_url:'ftp://a.kr'}).error,'invalid_site_url');
   assert.equal(validateNewItem({display_name:'x',secret:'s',site_url:'https://u:p@a.kr/'}).error,'invalid_site_url');
   assert.equal(validateNewItem({display_name:'x',secret:'s',secret_kind:'cvv'}).error,'invalid_secret_kind');
   assert.equal(validateNewItem({display_name:'x',secret:'s'.repeat(4001)}).error,'invalid_secret');

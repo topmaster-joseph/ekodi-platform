@@ -61,12 +61,24 @@ function clean(value,max){
   const text=String(value??'').normalize('NFC').replace(/[\u0000-\u001f\u007f]/g,'').trim();
   return text.length>max?null:text;
 }
-function cleanSite(value){
+// Accepts 'missionfund.org', 'www.x.kr', 'http://…' or 'https://…' and stores https://host/path.
+export function normalizeSiteUrl(value){
   const text=clean(value,LIMITS.site_url);
   if(text===null)return null;
   if(!text)return '';
-  try{const u=new URL(text);if(u.protocol!=='https:'||u.username||u.password)return null;return u.origin+u.pathname}catch{return null}
+  let candidate=text.replace(/^(https?):\/\/?/i,(m,scheme)=>scheme.toLowerCase()+'://');
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(candidate)||/^[a-z0-9-]+(\.[a-z0-9-]+)*:\d+/i.test(candidate))candidate='https://'+candidate.replace(/^\/+/,'');
+  try{
+    const u=new URL(candidate);
+    if(!/^https?:$/.test(u.protocol)||u.username||u.password)return null;
+    const host=u.hostname.toLowerCase();
+    if(!host.includes('.')||host.endsWith('.'))return null;
+    u.protocol='https:';
+    const path=u.pathname==='/'?'/':u.pathname;
+    return (`https://${u.host}${path}`).slice(0,LIMITS.site_url);
+  }catch{return null}
 }
+const cleanSite=normalizeSiteUrl;
 export function validateNewItem(body){
   if(!body||typeof body!=='object')return {ok:false,error:'invalid_body'};
   const kind=String(body.secret_kind||'password');
