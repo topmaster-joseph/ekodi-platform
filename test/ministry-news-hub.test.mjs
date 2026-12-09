@@ -404,3 +404,8 @@ test('church-name report to 한국외국인선교회 본부: archived letter lin
   assert.deepEqual(sent.map(m => [m.to, m.org]), [['hq@example.org', 'church']]);
   assert.match(sent[0].body, new RegExp(`https://ekodi\\.kr/sosik/l/${id}`));
 });
+
+test('admin page survives the bundler keepNames helper (__name) in the serialized client', () => {
+  const page = renderAdmin();
+  assert.match(page, /var __name=function\(f\)\{return f\};\(function adminClient/);
+});
