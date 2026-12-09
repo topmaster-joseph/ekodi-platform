@@ -6,6 +6,8 @@ export const PUBLIC_PATH = '/sosik';
 export const SUBSCRIBE_PATH = '/sosik/subscribe';
 export const UNSUBSCRIBE_PATH = '/sosik/unsubscribe';
 export const ADMIN_PATH = '/sosik/admin';
+// Approved letters/reports are kept as a record and readable by link holders (unlisted, noindex).
+export const LETTER_PATH = '/sosik/l';
 export const PUBLIC_API = '/api/sosik';
 export const ADMIN_API = '/api/sosik/admin';
 export const SEND_BATCH = 40;
@@ -42,7 +44,7 @@ export const SEED_GROUPS = Object.freeze([
   { id: 'church-supporters', org: 'church', name: '교회 후원자', channel: 'email', publicSubscribe: 1, sortOrder: 10, description: '에코디교회 후원자에게 보내는 선교편지' },
   { id: 'mission-supporters', org: 'mission', name: '선교회 후원자', channel: 'email', publicSubscribe: 1, sortOrder: 20, description: '에코디선교회 후원자에게 보내는 선교편지' },
   { id: 'prayer-partners', org: 'shared', name: '기도동역자', channel: 'email', publicSubscribe: 1, sortOrder: 30, description: '교회·선교회 공동 기도편지' },
-  { id: 'kfm', org: 'mission', name: '한국외국인선교회', channel: 'web_submit', publicSubscribe: 0, sortOrder: 40, description: '사역보고·기도요청 웹 제출 (제출 주소는 관리화면에서 등록)', submitUrl: '' },
+  { id: 'kfm', org: 'shared', name: '한국외국인선교회', channel: 'web_submit', publicSubscribe: 0, sortOrder: 40, description: '사역보고·기도요청 웹 제출 (제출 주소는 관리화면에서 등록)', submitUrl: '' },
   { id: 'missionfund', org: 'mission', name: '미션펀드', channel: 'web_submit', publicSubscribe: 0, sortOrder: 50, description: '미션펀드 소식지용 사진·기도편지 제출', submitUrl: 'https://missionfund-update.onrender.com/?c=mfchris' },
   { id: 'public-site', org: 'shared', name: '사이트 공개', channel: 'site', publicSubscribe: 0, sortOrder: 60, description: '교회·선교회 사이트와 /sosik 공개 소식' },
 ]);
@@ -154,7 +156,7 @@ export function composeDraft({ org, kind, items, periodLabel = '' }) {
   const subject = `[${orgInfo.name}] ${period ? `${period} ` : ''}${kind === 'report' ? '사역보고 및 기도요청' : label}`;
   const lines = [];
   if (kind === 'report') {
-    lines.push(`보고 기관: ${org === 'mission' ? `${orgInfo.name} (한국외국인선교회 무안지부)` : orgInfo.name}`, `보고 기간: ${period || '(기간 입력)'}`, `보고자: ${CONTACT.name} (${CONTACT.email}, ${CONTACT.phone})`, '');
+    lines.push(`보고 기관: ${org === 'mission' ? `${orgInfo.name} (한국외국인선교회 무안지부)` : `${orgInfo.name} (한국외국인선교회 무안지부 협력)`}`, `보고 기간: ${period || '(기간 입력)'}`, `보고자: ${CONTACT.name} (${CONTACT.email}, ${CONTACT.phone})`, '');
     lines.push('1. 주요 사역 활동');
     lines.push(...(stories.length ? stories.map(itemLine) : ['• (활동 없음)']));
     lines.push('', '2. 기도요청');
@@ -170,9 +172,28 @@ export function composeDraft({ org, kind, items, periodLabel = '' }) {
   return { subject, body: lines.join('\n'), periodLabel: period };
 }
 
+export function letterUrl(dispatch, origin = 'https://ekodi.kr') {
+  return `${origin}${LETTER_PATH}/${encodeURIComponent(dispatch.id)}`;
+}
+
+export function renderLetter(dispatch) {
+  const org = ORGS[dispatch.org] || ORGS.shared;
+  const paragraphs = String(dispatch.body || '').split(/\n{2,}/).map(block => `<p>${escapeHtml(block).replace(/\n/g, '<br>')}</p>`).join('');
+  const date = String(dispatch.approvedAt || dispatch.createdAt || '').slice(0, 10);
+  return page({
+    title: `${dispatch.subject} | ${org.name}`, description: `${org.name} ${DISPATCH_KINDS[dispatch.kind] || ''}`, robots: 'noindex,nofollow,noarchive',
+    body: `<main class="wrap"><section class="hero"><p class="muted">${escapeHtml(org.name)} · ${escapeHtml(DISPATCH_KINDS[dispatch.kind] || '')}${date ? ` · ${escapeHtml(date)}` : ''}</p><h1>${escapeHtml(dispatch.subject)}</h1></section><article class="card letter">${paragraphs}</article><p class="muted">이 문서는 링크를 받은 분만 볼 수 있도록 공개 목록에 올리지 않은 기록입니다. 문의: ${escapeHtml(CONTACT.name)} · ${escapeHtml(CONTACT.email)}</p></main>`,
+  });
+}
+
 export function letterForRecipient(dispatch, recipient, origin = 'https://ekodi.kr') {
   // Reports to an institution are correspondence, not a subscription: no greeting, no unsubscribe footer.
-  if (recipient.institutional) return dispatch.body;
+  if (recipient.institutional) {
+    const link = letterUrl(dispatch, origin);
+    const org = ORGS[dispatch.org]?.name || '';
+    return [`한국외국인선교회 본부 담당자님께,`, '', `${org}에서 ${dispatch.periodLabel ? `${dispatch.periodLabel} ` : ''}사역 소식과 기도편지를 보내드립니다.`,
+      '아래 링크에서 정리된 내용을 보실 수 있고, 같은 내용을 이 메일 아래에도 붙여 드립니다.', '', `▶ 소식·기도편지 보기: ${link}`, '', '늘 기도와 협력에 감사드립니다.', `${org} ${CONTACT.name} 드림`, '', '────────────', '', dispatch.body].join('\n');
+  }
   const link = `${origin}${UNSUBSCRIBE_PATH}?t=${encodeURIComponent(recipient.unsubToken)}`;
   const greeting = recipient.name ? `${recipient.name} 님께\n\n` : '';
   return `${greeting}${dispatch.body}\n\n이 메일은 ${recipient.groupName || '소식'} 수신에 동의하신 분께 보내드립니다.\n더 받지 않으시려면: ${link}`;
@@ -384,6 +405,8 @@ function adminClient() {
     const d = state.current; $('draftBox').hidden = !d; if (!d) return;
     $('dSubject').value = d.subject; $('dBody').value = d.body; $('dStatus').textContent = L.status[d.status] + (d.sentCount ? ` · ${d.sentCount}명 발송` : '') + (d.failedCount ? ` · 실패 ${d.failedCount}` : '');
     const editable = d.status === 'DRAFT'; $('dSubject').disabled = !editable; $('dBody').disabled = !editable;
+    const link = location.origin + '/sosik/l/' + encodeURIComponent(d.id);
+    $('dLink').hidden = editable; $('dLink').innerHTML = editable ? '' : `보관 기록·공유 링크: <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>`;
     $('btnSaveDraft').hidden = !editable; $('btnApprove').hidden = !editable || !state.me.canApprove;
     const mailable = d.groups.some(g => g.channel === 'email' || (g.channel === 'web_submit' && (state.groups.find(x => x.id === g.id)?.activeCount || 0) > 0));
     const sender = state.me.senders?.[d.org] || {};
@@ -507,7 +530,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <label class="f">기간 표시 (비우면 자동)<input id="sPeriod" placeholder="예: 2026년 11월"></label>
 <div class="f">받는 대상</div><div id="sendGroups"></div>
 <div class="bar" style="margin-top:10px"><button class="primary" id="btnCompose" type="button">초안 만들기</button><button id="btnNewDraft" type="button">새 발송</button></div></div>
-<aside class="panel" id="draftBox" hidden><h2 style="font-size:16px;margin:0 0 6px">발송 초안 <small id="dStatus"></small></h2><ul class="warnlist" id="dWarn"></ul>
+<aside class="panel" id="draftBox" hidden><h2 style="font-size:16px;margin:0 0 6px">발송 초안 <small id="dStatus"></small></h2><p id="dLink" hidden></p><ul class="warnlist" id="dWarn"></ul>
 <label class="f">제목<input id="dSubject"></label><label class="f">본문<textarea id="dBody"></textarea></label>
 <div class="bar"><button id="btnSaveDraft" type="button">초안 저장</button><button id="btnApprove" class="primary" type="button">승인</button><button id="btnTest" type="button">나에게 테스트 발송</button><button id="btnSend" class="primary" type="button">메일 발송</button><button id="btnExport" type="button">워드 파일 받기</button></div>
 <p class="note" id="mailNote" hidden></p>
@@ -866,6 +889,12 @@ export function createApp({ store, authenticate, mailer = { configured: false },
       const recipient = token ? await store.getRecipientByToken(token) : null;
       const group = recipient ? await store.getGroup(recipient.groupId) : null;
       return H(renderUnsubscribe(token, recipient && !recipient.unsubscribedAt ? { ...recipient, groupName: group?.name } : null), 200, method);
+    }
+    if (url.pathname.startsWith(`${LETTER_PATH}/`)) {
+      const id = decodeURIComponent(url.pathname.slice(LETTER_PATH.length + 1).replace(/\/+$/, ''));
+      const dispatch = /^send-[0-9a-f-]{36}$/.test(id) ? await store.getDispatch(id) : null;
+      if (!dispatch || dispatch.status === 'DRAFT') return J({ error: 'not_found' }, 404, method);
+      return H(renderLetter(dispatch), 200, method);
     }
     if (same(url.pathname, PUBLIC_PATH)) {
       const org = ['church', 'mission'].includes(url.searchParams.get('org')) ? url.searchParams.get('org') : '';
