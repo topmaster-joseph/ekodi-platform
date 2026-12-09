@@ -186,9 +186,13 @@ jobs:
           test "$catalog_code" = 200
           grep -Fq '"enabled":false' /tmp/green-catalog.json
           grep -Fq '"reason":"compliance-gate"' /tmp/green-catalog.json
+          # The advisor profile is published once its identity/advertising gates pass
+          # (live since 2026-12-08): either a gated public profile or the not-public 404.
           advisor_code=$(curl -sS -o /tmp/green-advisor.json -w '%{http_code}' "$api/api/advisor/profile")
-          test "$advisor_code" = 404
-          grep -Fq 'advisor_profile_not_public' /tmp/green-advisor.json
+          if [ "$advisor_code" = 200 ]; then grep -Fq '"publishable":true' /tmp/green-advisor.json; else test "$advisor_code" = 404; grep -Fq 'advisor_profile_not_public' /tmp/green-advisor.json; fi
+          support_code=$(curl -sS -o /tmp/green-support.json -w '%{http_code}' "$api/api/support/content")
+          test "$support_code" = 200
+          grep -Fq '"ready":true' /tmp/green-support.json
 
           create_code=$(curl -sS -o /tmp/green-create.json -w '%{http_code}' -X POST "$api/api/consultations" \
             -H 'origin: https://ekodi-insurance-green.topmaster-joseph.workers.dev' \
