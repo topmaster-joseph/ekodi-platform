@@ -33,7 +33,7 @@ on:
         # /gongbang/my/ (GONGBANG-STAFF-CANARY-001, owner decision 2026-12-08 option 1): the verifier is made a
         # job-scoped Gongbang staff member, saves a '[EKODI 점검]' reply on the one request the job seeded (id pinned
         # via EKODI_BROWSER_CANARY_TARGET), sees it as the member, then staff role and rows are removed (0 proven).
-        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/', '/gongbang/my/', '/ekodimission/admin/documents', '/ekodichurch/admin/documents']
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/', '/gongbang/my/', '/ekodimission/admin/documents', '/ekodichurch/admin/documents', '/cgmurrc/admin/documents']
       device_profile:
         required: true
         type: choice
@@ -118,7 +118,7 @@ jobs:
       # SITE-VERIFY-MATRIX-001 (2026-12-09): the same job-scoped tenant_admin grant proves 로그인 → 권한 for every
       # customer-site tenant, not only 상인회. The site key comes from a fixed map, never from free input.
       - name: Grant job-scoped site-admin role (admin surfaces only)
-        if: startsWith(inputs.surface_path, '/cgma/admin') || startsWith(inputs.surface_path, '/ekodimission/admin') || startsWith(inputs.surface_path, '/ekodichurch/admin')
+        if: startsWith(inputs.surface_path, '/cgma/admin') || startsWith(inputs.surface_path, '/ekodimission/admin') || startsWith(inputs.surface_path, '/ekodichurch/admin') || startsWith(inputs.surface_path, '/cgmurrc/admin')
         env:
           SURFACE: ${{ inputs.surface_path }}
         run: |
@@ -127,6 +127,7 @@ jobs:
             /cgma/admin*) site_key=cgma;;
             /ekodimission/admin*) site_key=mission;;
             /ekodichurch/admin*) site_key=church;;
+            /cgmurrc/admin*) site_key=cgmurrc;;
             *) echo 'surface has no site-admin mapping'; exit 1;;
           esac
           sql="insert into public.site_access_registry(email,site_key,tenant_id,role,status,source,note) select '$VERIFIER_EMAIL','$site_key',t.id,'tenant_admin','active','ekodi-auth-browser-ephemeral','run $GITHUB_RUN_ID read-only browser proof; auto-revoked' from public.tenants t where t.settings->>'site_key'='$site_key' and t.settings->>'operating_model'='customer-site' on conflict (email,site_key,tenant_id,role) do update set status='active',source=excluded.source,note=excluded.note,updated_at=now() returning 1 as granted;"
@@ -177,6 +178,9 @@ jobs:
               actions='[{"type":"waitFor","selector":"#memberHero","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/mnubiz/members"},{"type":"waitFor","selector":"#mb-profile","timeoutMs":20000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"snapshot"}]';;
             /ekodimission/admin/documents)
               # SITE-VERIFY-MATRIX-001: 선교회 관리자 — 로그인 → 사이트 관리자 권한 → 문서함 목록 화면(검색 양식)까지. 읽기만.
+              actions='[{"type":"waitFor","selector":"#docSearch","timeoutMs":25000},{"type":"assertText","text":"문서함"},{"type":"snapshot"}]';;
+            /cgmurrc/admin/documents)
+              # SITE-ADMIN-REGISTRY-001: 주민협의체 관리자 — 로그인 → 사이트 관리자 권한 → 문서함 목록까지. 읽기만.
               actions='[{"type":"waitFor","selector":"#docSearch","timeoutMs":25000},{"type":"assertText","text":"문서함"},{"type":"snapshot"}]';;
             /ekodichurch/admin/documents)
               # SITE-VERIFY-MATRIX-001: 교회 관리자 — 로그인 → 교회 관리자 권한(세부 메뉴가 열림) 확인. 읽기만.

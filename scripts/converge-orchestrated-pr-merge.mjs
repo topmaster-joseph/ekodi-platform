@@ -561,6 +561,7 @@ const printIntakeSchemaTouched=changedFiles.some(file=>
 const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261102162000_tenant_site_service_catalog.sql'||
   file==='supabase/migrations/20261103004500_tenant_ai_tool_selection.sql'||
+  file==='supabase/migrations/20261209200000_site_admin_registry_cgmurrc_coops.sql'||
   file==='.github/workflows/deploy-tenant-site-service-schema.yml'
 );
 // MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
