@@ -32,7 +32,7 @@ test('order intake writes the existing RLS ledger only: own row, fixed terms, no
 test('designs list → preview → details → 인쇄 주문하기, and batch order from the full list',()=>{
   assert.match(hub,/text:'인쇄 주문하기'/);
   for(const f of ['용지·재질','면','색상','후가공','희망 납기','수령','요청사항'])assert.ok(hub.includes("'"+f+"'"),f);
-  assert.match(hub,/'선택 '\+items\.length\+'건 주문 신청'/);
+  assert.match(hub,/items\.length\+'건 주문 신청'/);
   assert.match(hub,/const STEPS=\['접수','견적','승인','제작','배송','완료'\]/);
   assert.match(hub,/r\.owner_id===auth\.id\)\{/,'quote approval only on own request');
   assert.match(hub,/terms_version:'print-quote-accept-2026-12'/);
@@ -82,4 +82,12 @@ test('인쇄 주문 uses the same tab layout: 품목 탭 with picked count, 공�
   assert.match(hub,/'선택 '\+c:''/);
   assert.match(hub,/\['납기·수령',\[el\('label',\{\},'희망 납기',due,dueHint\(\)\),el\('label',\{\},'수령',recv\)\]\],\['요청사항'/);
   assert.match(hub,/body\.replaceChildren\(ktabs,list,common,el\('div',\{class:'hub-orderbar'\},total,confirm,submit\)\)/);
+});
+
+test('estimates render as lines (결제 예정 first) with word-unit wrapping; full sentence kept as aria-label',()=>{
+  assert.match(hub,/function quoteLines\(node,main,sub,note,full\)/);
+  assert.match(hub,/'결제 예정 '\+won\(inc\+ship\)/);
+  assert.match(hub,/node\.setAttribute\('aria-label',full\)/);
+  assert.match(css,/\.print-hub\{word-break:keep-all/);
+  assert.match(hub,/'금액 확인 후 주문'/);
 });

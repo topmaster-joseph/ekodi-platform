@@ -238,3 +238,13 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .hub-orderlist .hub-orderrow:has(input:checked){border-color:var(--teal);box-shadow:0 0 0 2px rgba(24,74,72,.12)}
 .hub-orderbar .hub-total:empty{display:none}
 .hub-orderrow .hub-estimate{font-size:13px;padding:6px 10px;margin:4px 0 0}
+
+/* 2026-12-09 견적 문구 배치·줄바꿈: 낱말 단위 줄바꿈, 결제 예정 금액 강조 */
+.print-hub{word-break:keep-all;overflow-wrap:break-word}
+.hub-estimate{display:flex;flex-direction:column;gap:2px;line-height:1.4}
+.hub-estimate .q-main{font-size:17px;font-weight:800;color:var(--teal)}
+.hub-estimate .q-sub{font-size:13px;font-weight:600;color:var(--ink)}
+.hub-estimate .q-note{font-size:12px;font-weight:500;color:var(--muted)}
+.hub-orderbar .hub-estimate .q-main{font-size:16px}
+.hub-orderrow .hub-estimate .q-main{font-size:15px}
+.hub-orderbar .hub-go{min-width:8.5em}
