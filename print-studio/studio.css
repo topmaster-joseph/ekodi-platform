@@ -231,3 +231,10 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .products a .from-price{margin-top:2px;font-size:12.5px;color:var(--forest)}
 @media(max-width:900px){.hero-stage{display:none}.hero[data-luxe]{padding:22px 20px}}
 @media(max-width:480px){.products{gap:7px}.products a{padding:0 0 9px}.mock{height:70px}.mock>i{scale:.8}.products a strong{margin-top:5px;font-size:13px}.hero[data-luxe]{padding:18px 16px;margin:4px 0 18px}.hero[data-luxe] h1{font-size:20px}}
+
+/* 2026-12-09 인쇄 주문: 내 시안과 같은 탭 구조 */
+.hub-kind .hub-picked{font-style:normal;font-size:12px;font-weight:800;color:#b45309}.hub-kind[aria-selected="true"] .hub-picked{color:#fde68a}.hub-kind .hub-picked:empty{display:none}
+.hub-ordergroup[hidden],.hub-group[hidden]{display:none}
+.hub-orderlist .hub-orderrow:has(input:checked){border-color:var(--teal);box-shadow:0 0 0 2px rgba(24,74,72,.12)}
+.hub-orderbar .hub-total:empty{display:none}
+.hub-orderrow .hub-estimate{font-size:13px;padding:6px 10px;margin:4px 0 0}
