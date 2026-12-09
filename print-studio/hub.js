@@ -61,24 +61,23 @@ const dueHint=()=>el('small',{class:'hub-hint',id:'hubDueHint',text:'오늘부�
 let PRICES=null;
 async function loadPrices(){try{const r=await fetch('/print/unit-prices.json',{cache:'no-store'});PRICES=r.ok?await r.json():null;}catch{PRICES=null;}}
 function areaM2(label){const m=String(label||'').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i);return m?(Number(m[1])*Number(m[2]))/1e6:0;}
-/* 2026-12-09 소유자 지시: 와우프레스 원가가 있는 품목은 판매가 = max(원가×1.2, 원가+3,000원) (부가세 별도).
-   원가 미확인 품목(포스터·스티커·책자)은 기존 시장 단가(items, confirmed)로 계산한다. 서버(print-pay-core.js)와 같은 식. */
-function vendorCostOf(key,label,qty,sides){
-  const v=PRICES&&PRICES.vendor&&PRICES.vendor.items&&PRICES.vendor.items[key];
-  if(!v||!(Number(v.unit_krw)>0)||!(qty>0))return null;
-  let t;label=String(label||'');
-  if(v.basis==='per_m2'){const a=areaM2(label);if(!a)return null;t=a*v.unit_krw*qty;}
-  else if(v.basis==='per_100')t=Math.ceil(qty/100)*v.unit_krw;
-  else{const n=Number((label.match(/(\d+)\s*분할/)||[])[1])||1;t=v.unit_krw*Math.ceil(qty/n);}
-  if(sides==='양면'&&Number(v.duplex_factor)>1)t*=Number(v.duplex_factor);
-  return Math.round(Math.max(t,Number(v.min_krw)||0)/10)*10;
+/* 2026-12-09 소유자 지시: 외주처·원가는 내부 정보. 원가 품목의 판매가는 Supabase print_price_quote()가 계산해
+   판매가만 돌려준다(관리자에게만 원가·업체 포함). 원가표가 없는 품목만 공개 단가표(items)로 계산한다. 서버 결제 금액도 같은 함수. */
+const QUOTES=new Map();
+const quoteKey=(k,l,q,s)=>[k,l,q,s||'단면'].join('|');
+async function fetchQuote(k,l,q,s){
+  const key=quoteKey(k,l,q,s),c=QUOTES.get(key);if(c)return c.p;
+  const p=(async()=>{try{const r=await fetch(API+'/rest/v1/rpc/print_price_quote',{method:'POST',cache:'no-store',headers:{apikey:KEY,authorization:'Bearer '+(auth&&auth.token||KEY),'content-type':'application/json'},body:JSON.stringify({p_product:k,p_label:String(l||''),p_qty:Math.trunc(q)||0,p_sides:s||'단면'})});
+    return r.ok?await r.json():undefined;}catch{return undefined;}})();
+  const entry={p};QUOTES.set(key,entry);entry.v=await p;entry.done=true;return entry.v;
 }
-function saleFromVendor(cost){const q=(PRICES&&PRICES.pricing)||{};const k=Number(q.vendor_markup)||1.2,m=Number(q.min_margin_krw)||3000;return Math.round(Math.max(cost*k,cost+m)/10)*10;}
 function estimate(row,qty,o={}){
-  const vc=vendorCostOf(row.product_key,row.format_label,qty,o.sides);
-  if(vc!==null)return saleFromVendor(vc);
+  if(!(qty>0))return null;
+  const c=QUOTES.get(quoteKey(row.product_key,row.format_label,qty,o.sides));
+  if(!c||!c.done)return undefined;                 // 계산 중 — fetchQuote 후 다시 그린다
+  if(c.v&&Number(c.v.sale)>0)return Number(c.v.sale);
+  if(c.v===undefined)return null;                  // 조회 실패: 담당자 견적
   const p=PRICES&&PRICES.items&&PRICES.items[row.product_key];
-  if(PRICES&&PRICES.vendor&&PRICES.vendor.items&&Number((PRICES.vendor.items[row.product_key]||{}).unit_krw)>0)return null;   // 원가 품목인데 규격을 못 읽으면 담당자 견적
   if(!p||p.confirmed!==true||!(Number(p.unit_krw)>0)||!(qty>0))return null;
   const label=String(row.format_label||'');
   if(p.label_match&&!new RegExp(p.label_match).test(label))return null;   // 단가 기준과 다른 규격(예: 다쪽 책자)은 담당자 견적
@@ -184,7 +183,8 @@ function orderFields(row,compact=false){
   const qs=QTY[row.product_key]||[1,10,100];
   const qty=el('input',{type:'number',min:1,max:100000,step:1,value:qs[0],class:'hub-qty','aria-label':'수량'});
   const est=el('p',{class:'hub-estimate','aria-live':'polite'});
-  const refresh=()=>{const print=estimate(row,Number(qty.value),{sides:fields.sides.value,color:fields.color.value});
+  const refresh=()=>{const n=Number(qty.value),o={sides:fields.sides.value,color:fields.color.value};let print=estimate(row,n,o);
+    if(print===undefined){fetchQuote(row.product_key,row.format_label,n,o.sides).then(()=>{if(Number(qty.value)===n&&fields.sides.value===o.sides)refresh();});est.textContent='견적 계산 중…';est.dataset.priced='false';fields.print=null;return null;}
     const design=fields.design.value==='request'?FEES().design_request_krw:0,v=print?print+design:null;
     fields.print=print;fields.designFee=design;
     est.textContent=quoteText(print,design,fields.recv?fields.recv.value:'');est.dataset.priced=String(!!v);
@@ -400,22 +400,23 @@ async function statusThumb(row,box){
 /* ---------- 발주 관리 (print_service_operators 관리자 전용, 2026-12-09) ----------
    판매가·외주 예상원가·마진을 모두 부가세 별도로 보여 주고, 견적 발행 → (고객 승인) → 입금 확인 → 외주 발주 → 제작 → 발송 → 완료를
    기존 RLS 원장(print_quotes / print_fulfillment_events)에 기록한다. 외주 주문·결제 자체는 관리자가 직접 한다(자동 결제·자동 발주 없음). */
-function vendorCost(r){return vendorCostOf(r.product_key,r.format_label,Number(r.quantity)||0,(r.design_snapshot||{}).sides);}
-function marginText(r){
-  const s=r.design_snapshot||{},sale=Number(s.estimate_krw)||0,print=Number(s.print_krw)||sale,design=Number(s.design_fee_krw)||0,cost=vendorCost(r);
+function marginText(r,q){
+  const s=r.design_snapshot||{},sale=Number(s.estimate_krw)||0,print=Number(s.print_krw)||sale,design=Number(s.design_fee_krw)||0,cost=q&&Number(q.cost)>0?Number(q.cost):null;
   if(!sale)return '판매가 견적 전 · 마진 계산 불가';
   if(cost===null)return '판매가 '+won(sale)+' (부가세 별도) · 외주 원가 확인필요';
-  const m=sale-cost;
-  return '판매가 '+won(sale)+(design?' (인쇄 '+won(print)+' + 제작 '+won(design)+')':'')+' · 외주 원가 약 '+won(cost)+' · 마진 '+won(m)+' ('+Math.round(m/sale*100)+'%) · 모두 부가세 별도';
+  const m=print-cost;
+  return '판매가 '+won(sale)+(design?' (인쇄 '+won(print)+' + 제작 '+won(design)+')':'')+' · 외주 원가 약 '+won(cost)+' · 인쇄 마진 '+won(m)+' ('+Math.round(m/print*100)+'%) · 모두 부가세 별도 · 내부 정보';
 }
 function vendorSpec(r){const s=r.design_snapshot||{};return [KIND[r.product_key],r.format_label,s.paper,s.sides,s.color,s.finish,Number(r.quantity).toLocaleString('ko-KR')+(UNIT[r.product_key]||'개'),s.due?'희망 납기 '+s.due:'',r.fulfillment_mode==='courier'?'택배':r.fulfillment_mode==='pickup'?'직접 수령':'수령 협의',r.headline].filter(Boolean).join(' / ');}
-const NEXT=[['payment_verified','입금 확인','입금자명·거래번호'],['vendor_ordered','외주 발주 완료','와우프레스 주문번호'],['production_started','제작 시작','메모'],['shipped','발송','송장번호'],['completed','완료','메모']];
+const NEXT=[['payment_verified','입금 확인','입금자명·거래번호'],['vendor_ordered','외주 발주 완료','외주처 주문번호'],['production_started','제작 시작','메모'],['shipped','발송','송장번호'],['completed','완료','메모']];
 function managerPanel(r,quote,accepted,events,refresh,paid){
-  const v=PRICES&&PRICES.vendor&&PRICES.vendor.items&&PRICES.vendor.items[r.product_key];
   const act=el('div',{class:'hub-cardact'}),snap=r.design_snapshot||{};
+  const margin=el('p',{class:'hub-margin',text:'외주 원가 확인 중… (내부 정보)'}),vendorLink=el('span');
   const copy=el('button',{type:'button',class:'button',text:'발주 사양 복사'});
   copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(vendorSpec(r));say('발주 사양을 복사했습니다.');}catch{say(vendorSpec(r));}});
-  act.append(v?el('a',{class:'button',href:v.url,target:'_blank',rel:'noopener',text:(v.vendor||PRICES.vendor.name||'외주처')+'에서 주문'}):null,copy);
+  act.append(vendorLink,copy);
+  fetchQuote(r.product_key,r.format_label,Number(r.quantity)||0,snap.sides).then(q=>{margin.textContent=marginText(r,q);
+    if(q&&q.url)vendorLink.replaceWith(el('a',{class:'button',href:q.url,target:'_blank',rel:'noopener',text:(q.vendor||'외주처')+'에서 주문'}));});
   const record=async(key,label,hint)=>{
     const t=clean(prompt(label+' — '+hint+'을(를) 입력하세요','')||'',200);if(!t)return;
     try{await json(auth,'/rest/v1/print_fulfillment_events',{method:'POST',headers:{'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({request_id:r.id,actor_id:auth.id,event_key:key,evidence_ref:(label+': '+t).slice(0,240)})});say(label+' 기록 완료');refresh();}
@@ -423,7 +424,7 @@ function managerPanel(r,quote,accepted,events,refresh,paid){
   };
   if(paid){
     act.append(el('small',{text:'카드 결제 완료 '+won(paid.amount)+(paid.paidAt?' · '+String(paid.paidAt).slice(0,16).replace('T',' '):'')}));
-    const step=!paid.vendor?['vendor','외주 발주 완료','와우프레스 주문번호']:(!paid.shipped&&r.fulfillment_mode==='courier')?['shipped','발송','송장번호']:!paid.completed?['completed','완료','']:null;
+    const step=!paid.vendor?['vendor','외주 발주 완료','외주처 주문번호']:(!paid.shipped&&r.fulfillment_mode==='courier')?['shipped','발송','송장번호']:!paid.completed?['completed','완료','']:null;
     if(step){const b=el('button',{type:'button',class:'button primary',text:step[1]+' 기록'});
       b.addEventListener('click',async()=>{const ref=step[0]==='completed'?'완료':clean(prompt(step[1]+' — '+step[2]+'을(를) 입력하세요','')||'',200);if(!ref)return;b.disabled=true;
         try{const x=await fetch('/print/pay/api/admin/progress',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+auth.token},body:JSON.stringify({orderId:paid.orderId,step:step[0],ref})});if(!x.ok)throw Error();say(step[1]+' 기록 완료');refresh();}
@@ -436,7 +437,7 @@ function managerPanel(r,quote,accepted,events,refresh,paid){
   }else if(!accepted)act.append(el('small',{text:'견적 '+won(quote.total_krw)+' · 고객 승인 대기'}));
   else{const n=NEXT.find(([k])=>!events.has(k)&&!(k==='shipped'&&r.fulfillment_mode!=='courier'));
     if(n){const b=el('button',{type:'button',class:'button primary',text:n[1]+' 기록'});b.addEventListener('click',()=>record(...n));act.append(b);}}
-  return el('div',{class:'hub-manager'},el('p',{class:'hub-margin',text:marginText(r)}),act);
+  return el('div',{class:'hub-manager'},margin,act);
 }
 async function renderStatus(){
   const rows=await json(auth,'/rest/v1/print_requests?select=id,owner_id,product_key,format_label,quantity,headline,notes,fulfillment_mode,design_snapshot,created_at&order=created_at.desc&limit=100');

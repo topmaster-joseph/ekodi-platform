@@ -11,34 +11,42 @@ const UID = '11111111-1111-4111-8111-111111111111', OTHER = '22222222-2222-4222-
 const R1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', R2 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
 const card = (id = R1, extra = {}) => ({ id, owner_id: UID, product_key: 'cards', service_mode: 'ready_to_print', format_label: '명함 90×50 mm', quantity: 500, headline: '정찬균', fulfillment_mode: 'courier', design_snapshot: { sides: '단면' }, ...extra });
 
-test('pricing 2026-12-09b: vendor cost × 1.2 with 3,000원 minimum margin (VAT excluded)', () => {
-  assert.equal(prices.pricing.vendor_markup, 1.2);
-  assert.equal(prices.pricing.min_margin_krw, 3000);
-  assert.equal(printSale(prices, card()), 5900);                                   // 2,900 + 3,000
-  assert.equal(printSale(prices, { ...card(), quantity: 1000 }), 8800);             // 5,800 + 3,000
-  assert.equal(printSale(prices, { product_key: 'flyers', format_label: 'A4 210×297 mm', quantity: 4000, design_snapshot: {} }), 24000); // 20,000 × 1.2
-  assert.equal(printSale(prices, { product_key: 'banners', format_label: '5000×900 mm', quantity: 1, design_snapshot: {} }), 16090);   // 오프린트미 13,090 + 3,000
-  assert.ok(printSale(prices, { product_key: 'posters', format_label: 'A3 297×420 mm', quantity: 100, design_snapshot: {} }) > 0, 'non-vendor items keep market price');
+const QUOTE = { cards: { '500|단면': 6010, '500|양면': 6730 }, banners: { '1|단면': 16560 } };
+const quote = async (k, label, qty, sides) => { const v = QUOTE[k]?.[`${qty}|${sides}`]; return k === 'booklets' ? null : v ? { sale: v } : null; };
+
+test('vendor names and costs are internal: not in the public price table, page or repo migration data', () => {
+  const pub = readFileSync(new URL('../print-studio/unit-prices.json', import.meta.url), 'utf8');
+  assert.ok(!('vendor' in prices));
+  assert.doesNotMatch(pub, /와우프레스|오프린트미|블루페이퍼|wowpress|ohprint|bluepaper|원가|vendor_markup|min_margin/i);
+  assert.deepEqual(Object.keys(prices.items), ['booklets']);
+  for (const f of ['../print-studio/hub.js', '../print-studio/from-price.js', '../print-pay-worker.js', '../print-pay-core.js'])
+    assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /wowpress\.co\.kr|ohprint\.me|bluepaper\.co\.kr|unit_krw:\s*(580|2909|7\.5|2104)/, f);
+  const mig = readFileSync(new URL('../supabase/migrations/20261209153000_print_private_vendor_pricing.sql', import.meta.url), 'utf8');
+  assert.match(mig, /alter table public\.print_vendor_costs enable row level security/);
+  assert.match(mig, /revoke all on table public\.print_vendor_costs from anon, authenticated/);
+  assert.match(mig, /using \(public\.print_is_manager\(\)\) with check \(public\.print_is_manager\(\)\)/);
+  assert.match(mig, /if public\.print_is_manager\(\) then\s+return jsonb_build_object\('sale', sale, 'cost'/);
+  assert.match(mig, /return jsonb_build_object\('sale', sale\);/);
+  assert.match(mig, /total := cost \/ \(1 - r\.card_fee_rate\);/);
+  assert.match(mig, /greatest\(total \* r\.markup, total \+ r\.min_margin_krw\)/);
+  assert.doesNotMatch(mig, /insert into public\.print_vendor_costs/i, 'vendor data is entered in the operating DB only');
 });
 
-test('browser estimate (hub.js) and server printSale give the same amount', () => {
-  const PRICES = prices, areaM2 = l => { const m = String(l || '').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i); return m ? (Number(m[1]) * Number(m[2])) / 1e6 : 0; };
-  const src = hub.slice(hub.indexOf('function vendorCostOf('), hub.indexOf('/* 제작비·배송비'));
-  const { estimate } = new Function('PRICES', 'areaM2', src + 'return {estimate};')(PRICES, areaM2);
-  const cases = [['cards', '명함 90×50 mm', [100, 200, 500, 1000, 5000]], ['flyers', 'A4 210×297 mm', [500, 2000, 4000]], ['flyers', 'A4 세로 4분할 재단 · 원지 210×297 mm', [4000]],
-    ['banners', '3000×900 mm', [1, 2]], ['posters', 'A2 420×594 mm', [10, 100]], ['stickers', '업체 협의', [100, 1000]], ['booklets', 'A5 148×210 mm', [100]]];
-  for (const [k, label, qs] of cases) for (const qty of qs) for (const sides of ['단면', '양면']) {
-    const row = { product_key: k, format_label: label, quantity: qty, design_snapshot: { sides } };
-    assert.equal(estimate({ product_key: k, format_label: label }, qty, { sides }), printSale(prices, row), `${k} ${label} ${qty} ${sides}`);
-  }
+test('browser and server both price vendor items only through print_price_quote', () => {
+  assert.match(hub, /\/rest\/v1\/rpc\/print_price_quote/);
+  assert.match(readFileSync(new URL('../print-pay-worker.js', import.meta.url), 'utf8'), /\/rest\/v1\/rpc\/print_price_quote/);
+  assert.match(readFileSync(new URL('../print-studio/from-price.js', import.meta.url), 'utf8'), /\/rest\/v1\/rpc\/print_price_from/);
+  assert.match(hub, /if\(!c\|\|!c\.done\)return undefined;/);
 });
 
-test('checkout amount: print + design fee, VAT, courier shipping 3,000원 once up to 30,000원', () => {
-  assert.deepEqual(checkoutAmount(prices, [card()]), { items: [{ id: R1, print: 5900, design: 0, subtotal: 5900 }], subtotal: 5900, vat: 590, goods: 6490, shipping: 3000, amount: 9490, version: prices.version });
-  const two = checkoutAmount(prices, [card(), card(R2, { service_mode: 'design_and_print' })]);
-  assert.equal(two.subtotal, 5900 + 5900 + 30000); assert.equal(two.shipping, 0); assert.equal(two.amount, 45980);
-  assert.equal(checkoutAmount(prices, [card(R1, { fulfillment_mode: 'pickup' })]).shipping, 0);
-  assert.equal(checkoutAmount(prices, [{ ...card(), product_key: 'cards', format_label: '규격 없음', quantity: 0 }]), null);
+test('checkout amount: server quote + design fee, VAT, courier shipping 3,000원 once up to 30,000원', async () => {
+  assert.deepEqual(await checkoutAmount(prices, [card()], quote), { items: [{ id: R1, print: 6010, design: 0, subtotal: 6010 }], subtotal: 6010, vat: 600, goods: 6610, shipping: 3000, amount: 9610, version: prices.version });
+  const two = await checkoutAmount(prices, [card(), card(R2, { service_mode: 'design_and_print' })], quote);
+  assert.equal(two.subtotal, 6010 + 6010 + 30000); assert.equal(two.shipping, 0); assert.equal(two.amount, 46220);
+  assert.equal((await checkoutAmount(prices, [card(R1, { fulfillment_mode: 'pickup' })], quote)).shipping, 0);
+  assert.equal(await checkoutAmount(prices, [{ ...card(), quantity: 0 }], quote), null);
+  assert.equal(await checkoutAmount(prices, [card()], async () => undefined), null, 'quote outage → no card payment');
+  assert.equal(await printSale(prices, { product_key: 'booklets', format_label: 'A4 3단 접지 리플릿 · 297×210 mm', quantity: 500, design_snapshot: { sides: '양면' } }, quote) > 0, true, 'non-vendor item uses public table');
 });
 
 function fakeDb(seed = {}) {
@@ -63,12 +71,13 @@ const live = db => ({ PAYMENTS_ENABLED: 'true', TOSS_CLIENT_KEY: 'live_gck_abc12
 const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.payload.signature';
 function supabase({ user = UID, rows = [card()], ops = [] } = {}) {
   return async (url, init) => {
-    assert.equal(init.headers.authorization, `Bearer ${TOKEN}`);
     const u = String(url);
+    if (!u.includes('/rpc/')) assert.equal(init.headers.authorization, `Bearer ${TOKEN}`);
     const ok = body => new Response(JSON.stringify(body), { status: 200 });
     if (u.endsWith('/auth/v1/user')) return user ? ok({ id: user, email: 'a@ekodi.kr' }) : new Response('{}', { status: 401 });
     if (u.includes('/rest/v1/print_service_operators')) return ok(ops);
     if (u.includes('/rest/v1/print_requests')) return ok(rows);
+    if (u.includes('/rest/v1/rpc/print_price_quote')) { const b = JSON.parse(init.body); return ok(QUOTE[b.p_product]?.[`${b.p_qty}|${b.p_sides}`] ? { sale: QUOTE[b.p_product][`${b.p_qty}|${b.p_sides}`] } : null); }
     return new Response('[]', { status: 404 });
   };
 }
@@ -83,11 +92,11 @@ test('createOrder: login required, live keys required, own orders only, amount c
   const res = await createOrder(live(db), post('/print/pay/api/orders', { ids: [R1], amount: 10 }), { fetcher: supabase() });
   assert.equal(res.status, 201);
   const data = await res.json();
-  assert.equal(data.amount, 9490, 'browser-sent amount is ignored');
+  assert.equal(data.amount, 9610, 'browser-sent amount is ignored');
   assert.match(data.orderId, /^PRINT-\d{8}-[a-f0-9]{20}$/);
   assert.equal(data.clientKey, 'live_gck_abc123'); assert.ok(!JSON.stringify(data).includes('live_gsk'), 'secret key never leaves the server');
   assert.equal(data.successUrl, 'https://ekodi.kr/print/pay/success');
-  assert.equal(db.orders.get(data.orderId).amount, 9490);
+  assert.equal(db.orders.get(data.orderId).amount, 9610);
   assert.deepEqual(db.items.map(i => i.request_id), [R1]);
 });
 
@@ -95,26 +104,26 @@ test('confirm: amount and Toss result must match the ledger; double payment refu
   const db = fakeDb(), env = live(db);
   const data = await (await createOrder(env, post('/print/pay/api/orders', { ids: [R1] }), { fetcher: supabase() })).json();
   let calls = 0;
-  const toss = async (_env, profile, path, opts) => { calls++; assert.equal(profile, 'ekodi'); assert.equal(path, '/v1/payments/confirm'); assert.equal(opts.body.amount, 9490); return { orderId: data.orderId, totalAmount: 9490, status: 'DONE', method: '카드', approvedAt: '2026-12-09T03:00:00+09:00', receipt: { url: 'https://dashboard.tosspayments.com/receipt/x' } }; };
+  const toss = async (_env, profile, path, opts) => { calls++; assert.equal(profile, 'ekodi'); assert.equal(path, '/v1/payments/confirm'); assert.equal(opts.body.amount, 9610); return { orderId: data.orderId, totalAmount: 9610, status: 'DONE', method: '카드', approvedAt: '2026-12-09T03:00:00+09:00', receipt: { url: 'https://dashboard.tosspayments.com/receipt/x' } }; };
   assert.equal((await confirm(env, { paymentKey: 'pk_test_123456', orderId: data.orderId, amount: 100 }, { toss })).ok, false, 'tampered amount');
   assert.equal(calls, 0);
-  const ok = await confirm(env, { paymentKey: 'pk_test_123456', orderId: data.orderId, amount: 9490 }, { toss });
+  const ok = await confirm(env, { paymentKey: 'pk_test_123456', orderId: data.orderId, amount: 9610 }, { toss });
   assert.equal(ok.ok, true); assert.equal(db.orders.get(data.orderId).status, 'paid');
-  assert.equal((await confirm(env, { paymentKey: 'pk_other_99999', orderId: data.orderId, amount: 9490 }, { toss })).ok, false);
+  assert.equal((await confirm(env, { paymentKey: 'pk_other_99999', orderId: data.orderId, amount: 9610 }, { toss })).ok, false);
   assert.equal((await createOrder(env, post('/print/pay/api/orders', { ids: [R1] }), { fetcher: supabase() })).status, 409, 'already paid request cannot be paid again');
   const mismatch = fakeDb(), env2 = live(mismatch);
   const d2 = await (await createOrder(env2, post('/print/pay/api/orders', { ids: [R1] }), { fetcher: supabase() })).json();
-  const bad = await confirm(env2, { paymentKey: 'pk_test_123456', orderId: d2.orderId, amount: 9490 }, { toss: async () => ({ orderId: d2.orderId, totalAmount: 1000, status: 'DONE' }) });
+  const bad = await confirm(env2, { paymentKey: 'pk_test_123456', orderId: d2.orderId, amount: 9610 }, { toss: async () => ({ orderId: d2.orderId, totalAmount: 1000, status: 'DONE' }) });
   assert.equal(bad.ok, false); assert.equal(mismatch.orders.get(d2.orderId).status, 'payment_pending');
 });
 
 test('status + manager progress: paid state visible to owner, progress writable only by print managers', async () => {
   const db = fakeDb(), env = live(db);
   const data = await (await createOrder(env, post('/print/pay/api/orders', { ids: [R1] }), { fetcher: supabase() })).json();
-  await confirm(env, { paymentKey: 'pk_test_123456', orderId: data.orderId, amount: 9490 }, { toss: async () => ({ orderId: data.orderId, totalAmount: 9490, status: 'DONE', method: '카드' }) });
+  await confirm(env, { paymentKey: 'pk_test_123456', orderId: data.orderId, amount: 9610 }, { toss: async () => ({ orderId: data.orderId, totalAmount: 9610, status: 'DONE', method: '카드' }) });
   const get = new Request(`https://ekodi.kr/print/pay/api/status?ids=${R1}`, { headers: { authorization: `Bearer ${TOKEN}` } });
   const st = await (await status(env, get, new URL(get.url), { fetcher: supabase() })).json();
-  assert.equal(st.items[R1].amount, 9490); assert.equal(st.manager, false); assert.equal(st.payReady, true);
+  assert.equal(st.items[R1].amount, 9610); assert.equal(st.manager, false); assert.equal(st.payReady, true);
   assert.equal((await progress(env, post('/print/pay/api/admin/progress', { orderId: data.orderId, step: 'vendor', ref: 'W123' }), { fetcher: supabase() })).status, 403);
   const mgr = supabase({ ops: [{ role: 'manager', active: true }] });
   assert.equal((await progress(env, post('/print/pay/api/admin/progress', { orderId: data.orderId, step: 'shipped', ref: 'T1' }), { fetcher: mgr })).status, 409, 'vendor order first');
