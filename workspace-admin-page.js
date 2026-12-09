@@ -1568,7 +1568,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   }
   async function cgmaEdocAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-edoc-admin.js?v=edocs-3965aa403b',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaEdocAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state,workspace,orgLabel:workspaceLabel()})}
   async function cgmaFestivalAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-motor-festival-admin.js?v=20261019-festival-1',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaMotorFestivalAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
-  async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261209a',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
+  async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261209-compact',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
   // Owner decision 2026-12-07: no tabs — 상인회 명단관리 shows 승인 대기(가입신청) and the roster together.
   // 2026-12-08 회장 요청: 정관을 조별 탭으로(장 → 조 버튼, 누르면 그 조 내용), 공유 버튼(공개 정관 주소·조항 문구).
   async function cgmaBylaws(){
