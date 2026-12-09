@@ -252,3 +252,21 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 /* 2026-12-09 장바구니(하단 주문 바)에 요청사항 */
 .hub-orderbar .hub-cartnote{grid-column:1/-1;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;width:100%;min-width:0}
 .hub-specs{padding-top:0}
+
+/* 2026-12-09 내 시안·인쇄 주문 품목 = 홈과 같은 실사형 카드, 미리보기 왼쪽 정렬 */
+.hub-products{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0 0 14px}
+.hub-products .hub-kindcard{cursor:pointer}
+.hub-products .hub-kindcard[aria-selected="true"]{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset,0 10px 24px -16px #0f2a2555}
+.hub-products .hub-kindcard.has-pick .hub-kindcount{color:#b45309}
+.hub-products .hub-kindcount{font-size:12px}
+.hub-orders-all .hub-products,.hub-products:has(.mock-all){grid-template-columns:repeat(7,minmax(0,1fr))}
+.mock-all i{top:24px;width:30px;height:40px;border-radius:2px;box-shadow:0 8px 12px -8px #0006}
+.mock-all i:nth-child(1){left:calc(50% - 42px);background:linear-gradient(180deg,#1d5249 0 60%,#c9a45c 60% 64%,#1d5249 64%);transform:rotate(-8deg)}
+.mock-all i:nth-child(2){left:calc(50% - 15px);top:18px;background:linear-gradient(180deg,#fffefb,#ece7da)}
+.mock-all i:nth-child(3){left:calc(50% + 12px);background:radial-gradient(circle at 50% 45%,#c9a45c 0 26%,#fffdf7 27%);transform:rotate(8deg)}
+@media(max-width:760px){.hub-products,.hub-products:has(.mock-all){grid-template-columns:repeat(3,minmax(0,1fr))}}
+.hub-preview{text-align:left}
+.hub-preview img,.hub-preview canvas,.hub-pdfpage{margin:0;object-position:left top}
+.hub-pdffig figcaption{text-align:left}
+.hub-preview .hub-open{display:inline-block}
+@media(max-width:480px){.hub-products .mock{height:56px}.hub-products .hub-kindcard strong{margin-top:3px}.hub-products .hub-kindcard small{display:none}}

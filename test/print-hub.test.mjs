@@ -79,7 +79,7 @@ test('내 시안 detail is tabbed: design tabs, 3 input tabs, sticky order bar, 
 
 test('인쇄 주문 uses the same tab layout: 품목 탭 with picked count, 공통 입력 탭, sticky order bar',()=>{
   assert.match(hub,/const kinds=\[\['all','전체',designs\.length\]/);
-  assert.match(hub,/'선택 '\+c:''/);
+  assert.match(hub,/'시안 '\+counts\[k\]\+\(c\?' · 선택 '\+c:''\)/);
   assert.match(hub,/body\.replaceChildren\(ktabs,list,el\('div',\{class:'hub-orderbar'\},total,note,confirm,submit\)\)/,'요청사항은 하단 주문 바(장바구니)');
 });
 
@@ -93,4 +93,12 @@ test('estimates render as lines (결제 예정 first) with word-unit wrapping; f
 
 test('empty estimate lines are skipped (never rendered as "null")',()=>{
   assert.match(hub,/note\?el\('small',\{class:'q-note',text:note\}\):null\]\.filter\(Boolean\)\)/);
+});
+
+test('품목 카드는 홈과 같은 실사형 mock 카드, 단가는 버전 코드 대신 1개·1장당 금액, 미리보기 왼쪽 정렬',()=>{
+  assert.match(hub,/el\('span',\{class:'mock mock-'\+k,'aria-hidden':'true'\},el\('i'\),el\('i'\),el\('i'\)\)/);
+  assert.match(hub,/el\('nav',\{class:'products hub-products',role:'tablist'/);
+  assert.match(hub,/function unitPrice\(total,qty,unit\)/);
+  assert.doesNotMatch(hub,/'단가 '\+PRICES\.version/);
+  assert.match(css,/\.hub-preview\{text-align:left\}/);
 });
