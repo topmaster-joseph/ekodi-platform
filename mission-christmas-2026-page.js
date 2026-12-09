@@ -3,6 +3,7 @@
 import {christmasEnglish,christmasRowText,localizeChristmasMarkup} from './mission-christmas-2026-locale.js';
 import {christmasScene} from './mission-christmas-2026-scenes.js';
 import {renderInvitationGallery} from './christmas-2026-invitation-gallery.js';
+import {renderPrepPhotos} from './christmas-2026-prep-photos.js';
 import {renderChristmasCampaign,christmasMessageBoard,christmasDetailPath,christmasLoginPath,CHRISTMAS_CAMPAIGN_CSS,CHRISTMAS_MESSAGE_JS} from './christmas-2026-campaign.js';
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const keyPattern=/^(?:261225-christmas-(?:worship|open-table|cooperation)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/;
@@ -77,7 +78,9 @@ export function renderMissionChristmas2026(catalog,{lang='ko',site='mission'}={}
     '<section class="services" id="cooperation" data-christmas-panel><div class="section-heading"><h2>기관·단체 협력</h2></div><div class="christmas-partnership-visual">'+christmasScene('partnership')+'<div><strong>'+(english?'Food · Supplies · Volunteering · Interpretation':'음식 · 물품 · 봉사 · 통역')+'</strong><p>'+(english?'Churches, organizations and neighbors welcome.':'교회·기관·단체·지역 공동체를 환영합니다.')+'</p></div></div>'+guestPartner+partnerForm+'</section>'+
     '<section class="apply-section" id="apply" data-christmas-panel aria-label="접수 안내"><h2>온라인 참여 신청</h2><div class="christmas-apply-layout"><div class="christmas-apply-main">'+guestForm+form+'</div><aside class="christmas-apply-side" aria-label="내 신청현황">'+claimForm+'<p role="status" data-christmas-status aria-live="polite"></p><div data-christmas-my></div></aside></div></section>'+christmasMessageBoard(english)+'</main>'+
     '<footer class="site-footer"><div><strong>에코디선교회</strong><p>말씀대로 살아내고, 곁을 내어주며, 사람과 공동체를 살려내는 선교.</p></div><p class="footnote">EKODI MISSION · ekodi.kr/mission</p></footer></body></html>';
-  const localized=localizeChristmasMarkup(html,english).replace('<!-- invitation-gallery-slot -->',renderInvitationGallery(english));
+  const localized=localizeChristmasMarkup(html,english).replace('<!-- invitation-gallery-slot -->',renderInvitationGallery(english))
+    .replace('<a href="#apply" data-christmas-tab="apply">','<a href="#photos" data-christmas-tab="photos">'+(english?'Photos':'관련사진')+'</a><a href="#apply" data-christmas-tab="apply">')
+    .replace('<section class="apply-section" id="apply"',renderPrepPhotos(english)+'<section class="apply-section" id="apply"');
   let result=localized.replaceAll('/auth/?site=mission&amp;return_to=https%3A%2F%2Fekodi.kr%2Fmission%2Fchristmas%2F2026%23apply',escapeHtml(christmasLoginPath(site,english)));
   if(church){
     result=result.replace('<link rel="canonical" href="https://ekodi.kr/mission/christmas/2026">','<link rel="canonical" href="https://ekodi.kr/church/christmas/2026">')
