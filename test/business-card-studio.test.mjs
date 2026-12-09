@@ -38,7 +38,7 @@ test('worker asset path, print geometry and explicit handoff keep printing separ
  assert.match(source,/54\*72\/25\.4/);
  assert.match(source,/new Blob\(\[bytes\],\{type:'application\/pdf'\}\)/);
  assert.match(source,/mailto:ekodibiz@gmail\.com/);
- assert.match(html,/주문 접수·결제·제작은 외부 인쇄업체/);
+ assert.match(html,/에코디인쇄 주문<\/strong>에서 자동 견적·카드결제로 주문/);
  // Never store PII or submit orders as a hidden request: the only network write is the member's explicit
  // '내 시안에 저장' click into their own RLS-scoped library row and private storage object.
  assert.equal(source.match(/fetch\(/g).length,1,'single fetch, inside sbReq');
@@ -65,8 +65,10 @@ test('PDF assembler builds a valid two-page xref structure',()=>{
  const small=new TextDecoder('latin1').decode(assemble([jpg,jpg],true));
  assert.match(small,/\/MediaBox \[0 0 260\.78740 147\.40157\]/); // 사방 1mm 업체 규격
 });
-test('print vendor selection drives live review and enforces vendor minimum quantity',()=>{
- for(const v of ['애즈랜드','성원애드피아','레드프린팅','오프린트미','minQty','liveReview'])assert.ok(source.includes(v),v);
+test('print spec is EKODI Print basic only (no outside printers shown), live review enforces minimum quantity',()=>{
+ for(const v of ['에코디인쇄','스노우 250g 무코팅','minQty','liveReview'])assert.ok(source.includes(v),v);
+ for(const v of ['애즈랜드','성원애드피아','레드프린팅','오프린트미','adsland','swadpia','redprinting','ohprint'])assert.ok(!source.includes(v)&&!html.includes(v),v);
+ assert.match(html,/<a id="vendor" href="\/print\/orders\/"/);
  assert.match(html,/id="printVendor"/);assert.match(html,/id="liveReview"/);assert.match(html,/id="bleed"/);
  assert.match(source,/Number\(\$\('quantity'\)\.value\)>=vendor\(\)\.minQty/);
 });
@@ -78,7 +80,7 @@ test('combined BBQ + Pizzamaru card keeps both stores and the mission back',()=>
 
 test('studio is organised as five tabs: card, vendor, print type, info review, proof',()=>{
  for(const t of ['design','vendor','type','info','proof']){assert.match(html,new RegExp('id="t-'+t+'"'));assert.match(html,new RegExp('id="tab-'+t+'"'));}
- for(const l of ['명함 선택','인쇄 업체','인쇄 종류','정보 검토','시안'])assert.ok(html.includes(l),l);
+ for(const l of ['명함 선택','인쇄 사양','인쇄 종류','정보 검토','시안'])assert.ok(html.includes(l),l);
  assert.match(html,/role="tablist"/);assert.match(source,/function showTab\(/);
 });
 

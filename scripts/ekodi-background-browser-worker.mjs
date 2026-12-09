@@ -55,7 +55,8 @@ export function isAllowedAuthenticatedPost(rawUrl){
 // pages that read through a read-only RPC rendered "불러오지 못했습니다" while the run still reported
 // ok:true. Only anon-executable, write-free read RPCs (verified with pg_proc: no INSERT/UPDATE/DELETE)
 // may pass; every other non-GET request stays blocked.
-export const PUBLIC_READ_RPCS=Object.freeze(['cgma_assembly_2026_read','cgma_programs_public']);
+// print_price_from / print_price_quote: STABLE 판매가 조회 함수(쓰기 없음, 원가 비공개) — 소유자 요청 2026-12-09로 에코디 브라우저 검증 허용.
+export const PUBLIC_READ_RPCS=Object.freeze(['cgma_assembly_2026_read','cgma_programs_public','print_price_from','print_price_quote']);
 export function isAllowedPublicReadPost(rawUrl){
   let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
   if(u.origin!==AUTH_SUPABASE_ORIGIN) return false;

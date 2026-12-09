@@ -121,7 +121,7 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .hub-delete{display:block;margin:14px 0 0 auto;border-color:#c0583f;color:#a3361f;background:#fff}.hub-delete:hover{background:#fbeee9}
 .actions [hidden],.check[hidden]{display:none!important}
 
-/* 오프린트미 참고: 품목 카드 시작가, 모바일 하단 탭 바 */
+/* 품목 카드 시작가, 모바일 하단 탭 바 */
 .products a .from-price{display:block;margin-top:4px;font-style:normal;font-weight:800;font-size:13px;color:#184a48}
 @media (max-width:640px){
   body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
@@ -164,7 +164,7 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .hub-orderbar .hub-go{width:auto;min-width:9.5em;padding:11px 16px;font-size:15px;grid-column:2}
 .hub-orderbar .hub-confirm[hidden]+.hub-go{grid-column:1/-1;width:100%}
 
-/* 진행 현황: 오프린트미 주문/배송조회 참고 카드 */
+/* 진행 현황 카드 */
 .hub-ordercard{display:grid;grid-template-columns:96px 1fr;gap:10px 14px;align-items:start}
 .hub-ordercard .hub-steps,.hub-ordercard .hub-cardact{grid-column:1/-1}
 .hub-thumb{width:96px;height:96px;border-radius:12px;background:#eef2f1;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#647475;font-size:12px}

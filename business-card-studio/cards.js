@@ -14,14 +14,11 @@ const STORE={
     backTitle:'무안하다 미술관',backLine:'전시기획자',backRole:'대표',backEmail:'',backUrl:''}
 };
 const MISSION={title:'에코디선교회',name:'정찬균',phone:'010 3501 8542',bank:'국민 782301-01-666597',url:'https://ekodi.kr/mission'};
+// 2026-12-09 소유자 지시: 외부 인쇄처 정보는 내부 정보. 고객에게는 에코디인쇄 기본 사양(최저가 기준) 한 가지만 안내한다.
 const VENDORS=[
-  {id:'adsland',name:'애즈랜드',product:'일반명함 (무광코팅 아트지 250g)',url:'https://www.adsland.com/',minQty:500,qtys:[500,1000],price:'장당 18원~',lead:'당일 출고 상품 운영',method:'옵셋',tags:['최저 단가','대량'],source:'adsland.com 메인 표기'},
-  {id:'swadpia',name:'성원애드피아',product:'일반지명함 (스노우 250·300g, 양면 컬러)',url:'https://www.swadpia.co.kr/goods/goods_intro_new/GNC',minQty:500,qtys:[500,1000],price:'2,970원~',lead:'결제·교정 후 1~2일',method:'옵셋',tags:['대량','후가공 다양'],source:'swadpia.co.kr 일반지명함 안내'},
-  {id:'swadpiaPremium',name:'성원애드피아',product:'고급지명함 (반누보 등 수입지 12종)',url:'https://www.swadpia.co.kr/goods/goods_intro_new/GNC',minQty:100,qtys:[100,200,500],price:'11,000원~',lead:'결제·교정 후 1~2일 (후가공 시 추가)',method:'옵셋·UV',tags:['고급 용지'],source:'swadpia.co.kr 고급지명함 안내'},
-  {id:'redprinting',name:'레드프린팅',product:'고급지 명함 (디지털 인쇄)',url:'https://www.redprinting.co.kr/ko/product/item/BC/BCSPDFT',minQty:100,qtys:[100,200,300,500],price:'100장 7,600원~',lead:'주문 다음 영업일 출고 예정',method:'디지털',tags:['소량','빠른 출고'],source:'redprinting.co.kr 상품 페이지'},
-  {id:'ohprintme',name:'오프린트미',product:'베이직 명함',url:'https://www.ohprint.me/',minQty:50,qtys:[50,100,200],price:'10,300원~',lead:'주문 즉시 제작 (확인필요)',method:'디지털',tags:['초소량','앱 주문'],source:'ohprint.me 메인 표기'}
+  {id:'ekodi',name:'에코디인쇄',product:'기본 명함 (스노우 250g 무코팅 · 양면 컬러)',url:'/print/orders/',minQty:100,qtys:[100,200,500,1000],price:'자동 견적 (부가세 별도)',lead:'결제 후 외주 제작·택배 (영업일 기준 3~5일, 확인필요)',method:'옵셋·디지털',tags:['기본 사양','카드결제'],source:'에코디인쇄 단가 기준'}
 ];
-let vendorId='adsland', comboQrData='', comboQrSource='';
+let vendorId='ekodi', comboQrData='', comboQrSource='';
 let active='bbq', qrData='', qrSource='', missionQrData='', missionQrSource='', renderSerial=0;
 const isStore=()=>STORE[active].kind==='store';
 const backQrUrl=()=>isStore()?MISSION.url:(STORE[active].back==='ekodibiz'?STORE[active].backUrl:'');
@@ -176,9 +173,9 @@ const qrs=[c.url].concat(backQrUrl()?[backQrUrl()]:[]);add(qrData&&(!backQrUrl()
 add($('finish').value.includes('무광')?'info':'info','후가공 '+$('finish').value+' — 업체 옵션에서 같은 항목 선택');
 add('info','예상 가격 '+v.price+' · '+v.lead+' (최종 금액은 업체에서 확정)');
 $('liveReview').innerHTML=items.join('');
-$('vendorInfo').innerHTML='<dl><dt>업체</dt><dd>'+enc(v.name)+'</dd><dt>종류</dt><dd>'+enc(v.product)+'</dd><dt>가격</dt><dd>'+enc(v.price)+' (공개 페이지 기준)</dd><dt>최소 수량</dt><dd>'+v.minQty.toLocaleString('ko-KR')+'매</dd><dt>출고</dt><dd>'+enc(v.lead)+'</dd><dt>인쇄 방식</dt><dd>'+enc(v.method)+'</dd><dt>특징</dt><dd>'+enc(v.tags.join(' · '))+'</dd></dl><p style="margin:10px 0 0"><a href="'+enc(v.url)+'" target="_blank" rel="noopener noreferrer">'+enc(v.name)+' 상품 페이지 보기 ↗</a></p>';
+$('vendorInfo').innerHTML='<dl><dt>업체</dt><dd>'+enc(v.name)+'</dd><dt>종류</dt><dd>'+enc(v.product)+'</dd><dt>가격</dt><dd>'+enc(v.price)+'</dd><dt>최소 수량</dt><dd>'+v.minQty.toLocaleString('ko-KR')+'매</dd><dt>출고</dt><dd>'+enc(v.lead)+'</dd><dt>인쇄 방식</dt><dd>'+enc(v.method)+'</dd><dt>특징</dt><dd>'+enc(v.tags.join(' · '))+'</dd></dl><p style="margin:10px 0 0"><a href="'+enc(v.url)+'" target="_blank" rel="noopener noreferrer">'+enc(v.name)+' 상품 페이지 보기 ↗</a></p>';
 $('tabSummary').textContent='선택: '+(STORE[active].kind==='store'?STORE[active].title:STORE[active].title+' · '+STORE[active].name)+' · '+v.name+' · '+(Number($('quantity').value)||0).toLocaleString('ko-KR')+'매 · '+$('finish').value;$('vendorMeta').textContent=v.tags.join(' · ')+' · 출처: '+v.source;
-$('vendor').href=v.url;$('vendorLabel').textContent=v.name+' 주문 페이지 열기';}
+$('vendor').href=v.url;$('vendorLabel').textContent=v.name+' 주문하기';}
 function updateActions(){const good=$('approve').checked&&!validated()&&Number($('quantity').value)>=vendor().minQty&&!!qrData&&qrSource===STORE[active].url&&(!backQrUrl()||(!!missionQrData&&missionQrSource===backQrUrl()))&&(!STORE[active].combo||(!!comboQrData&&comboQrSource===STORE[active].url2));
 $('download').disabled=!good;if($('saveDesign'))$('saveDesign').disabled=!good;$('request').disabled=!good;
 $('vendor').setAttribute('aria-disabled',String(!good||Number($('quantity').value)<vendor().minQty));liveReview();
@@ -220,7 +217,7 @@ async function cardPdfBlob(){const [a,b]=await Promise.all([urlToJpeg(makeArt('f
 async function download(){if($('download').disabled)return;const button=$('download');button.disabled=true;setStatus('인쇄용 PDF를 생성합니다.');try{
   const blob=await cardPdfBlob(),link=document.createElement('a'),objectUrl=URL.createObjectURL(blob);
   link.href=objectUrl;link.download='EKODI-'+active+'-'+vendor().id+'-'+(bleedMm()===1?'92x52':'94x54')+'mm-'+$('quantity').value+'ea-double-sided.pdf';document.body.append(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(objectUrl),15000);setStatus('PDF 다운로드를 요청했습니다. 실제 파일을 열어 양면·글자·QR을 검토한 뒤 인쇄업체에 업로드하세요.');
+  setTimeout(()=>URL.revokeObjectURL(objectUrl),15000);setStatus('PDF 다운로드를 요청했습니다. 실제 파일을 열어 양면·글자·QR을 검토한 뒤 에코디인쇄 주문에서 주문하세요.');
 }catch(e){setStatus('인쇄 파일 생성 실패: '+e.message,true);}finally{updateActions();}}
 function request(){if($('request').disabled)return;
 if(document.querySelector('[data-integrated-card-studio]')){
@@ -230,7 +227,7 @@ if(document.querySelector('[data-integrated-card-studio]')){
 }
 const c=STORE[active],subject='[에코디 명함 인쇄 요청] '+c.title,body=[
 '인쇄 요청 초안 (메일 발송 전에는 접수되지 않습니다.)','명함: '+c.title,'수량: '+$('quantity').value+'매','명의: '+(isStore()?c.name:(c.role+' '+c.name)),'양면: '+(isStore()?'매장 / 에코디선교회':'청계면상인회 / '+c.backTitle),
-'인쇄 업체: '+vendor().name+' · '+vendor().product,'사이즈: 90×50mm 완성 / '+(bleedMm()===1?'92×52':'94×54')+'mm 작업','후가공: '+$('finish').value,'QR 목적지: '+c.url+(backQrUrl()?' · 뒷면 '+backQrUrl():''),'',
+'인쇄: '+vendor().name+' · '+vendor().product,'사이즈: 90×50mm 완성 / '+(bleedMm()===1?'92×52':'94×54')+'mm 작업','후가공: '+$('finish').value,'QR 목적지: '+c.url+(backQrUrl()?' · 뒷면 '+backQrUrl():''),'',
 '※ 다운로드한 인쇄용 PDF 파일을 메일에 직접 첨부하고 검토 후 발송해 주세요.','※ 견적·배송·결제는 별도 확정입니다.'].join('\n');
 const href='mailto:ekodibiz@gmail.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 setStatus('메일 작성 창을 열었습니다. PDF를 첨부하고 발송해야 인쇄 요청이 전달됩니다.');window.location.href=href;}

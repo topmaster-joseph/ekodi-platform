@@ -23,6 +23,14 @@ export async function printSale(prices, row, quote) {
   const c = Math.max(t, Number(p.min_krw) || 0), vat = Number(r.vat_rate), m = Number(r.margin);
   return round10(r.cost_vat_included ? c / (1 + (vat >= 0 ? vat : 0.1)) * (1 + (m >= 0 ? m : 0.1)) : c);
 }
+/** 자동 견적·카드결제는 기본 사양(외주처 최저가 기준)만 허용한다. print-studio/hub.js BASIC 과 같은 값. */
+export const BASIC = Object.freeze({ cards: { paper: '스노우 250g 무코팅', sides: ['단면', '양면'], finish: '재단만 (90×50)' }, flyers: { paper: '아트지 100g', sides: ['단면', '양면'], finish: '재단만' },
+  banners: { paper: '현수막천', sides: ['단면'], finish: '열재단' }, posters: { paper: '스노우 200g', sides: ['단면'], finish: '재단만' },
+  stickers: { paper: '아트지 스티커', sides: ['단면'], finish: '사각 재단' }, booklets: { paper: '스노우 150g', sides: ['양면'], finish: '접지' } });
+export function isBasicSpec(row) {
+  const b = BASIC[row?.product_key], s = row?.design_snapshot || {};
+  return !!b && s.paper === b.paper && b.sides.includes(s.sides) && (s.color === undefined || s.color === '컬러') && String(row?.finish || b.finish) === b.finish;
+}
 export function fees(prices) { return { design_request_krw: 30000, shipping_krw: 3000, free_shipping_over_krw: 30000, ...(prices?.fees || {}) }; }
 /** 결제 금액: Σ(인쇄 + 제작비) 부가세 포함 + 택배비(부가세 포함 상품금액 3만 원 이하, 묶음 1회). 하나라도 단가 계산 불가면 null. */
 export async function checkoutAmount(prices, rows, quote) {
@@ -30,6 +38,7 @@ export async function checkoutAmount(prices, rows, quote) {
   const f = fees(prices), vat = Number(prices?.pricing?.vat_rate ?? 0.1);
   const items = [];
   for (const r of rows) {
+    if (!isBasicSpec(r)) return null;
     const print = await printSale(prices, r, quote);
     if (!print) return null;
     const design = r.service_mode === 'design_and_print' ? Number(f.design_request_krw) || 0 : 0;

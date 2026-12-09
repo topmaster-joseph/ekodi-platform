@@ -28,7 +28,11 @@ test('public read RPCs pass in logged-out checks; everything else stays blocked'
 });
 
 test('allowlisted public RPCs carry no write verbs (names stay read-shaped)', () => {
-  for (const name of PUBLIC_READ_RPCS) assert.match(name, /_(read|public)$/);
+  // print_price_from / print_price_quote: reviewed exceptions — STABLE functions that only return sale prices
+  // (test/print-pay.test.mjs proves 'stable security definer' in their migration).
+  const REVIEWED_STABLE = new Set(['print_price_from', 'print_price_quote']);
+  for (const name of PUBLIC_READ_RPCS) if (!REVIEWED_STABLE.has(name)) assert.match(name, /_(read|public)$/);
+  for (const name of PUBLIC_READ_RPCS) assert.doesNotMatch(name, /(apply|insert|update|delete|create|submit|pay|order|write|set)/);
 });
 
 test('visible failure text is reported as marker ids, not page text', () => {
