@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko" data-ekodi-language-owner="service">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>에코디보험 관리자 | EKODI Insurance</title>
+  <link rel="stylesheet" href="/insurance/admin-console.css">
+  <script src="/insurance/admin-console.js" defer></script>
+</head>
+<body class="ins-admin-body">
+  <header class="ins-admin-top">
+    <a class="ins-admin-brand" href="/insurance/admin"><span>E</span><strong>에코디보험 관리자</strong></a>
+    <nav aria-label="바로가기"><a href="/insurance">고객화면</a><a href="/insurance/advisor">설계사 안내</a><a href="/insurance/support">고객지원센터</a></nav>
+    <button type="button" class="ins-admin-logout" id="insAdminLogout" hidden>로그아웃</button>
+  </header>
+  <section class="ins-admin-gate" id="insAdminGate" aria-live="polite">
+    <h1>에코디보험 관리자</h1>
+    <p id="insAdminGateText">관리자 인증을 확인하는 중입니다.</p>
+    <a class="ins-admin-login" id="insAdminLogin" href="https://ekodi.kr/auth/?site=admin&amp;direct=1&amp;return_to=https%3A%2F%2Fekodi.kr%2Finsurance%2Fadmin" hidden>관리자 로그인</a>
+  </section>
+  <div class="ins-admin-app" id="insAdminApp" hidden>
+    <aside class="sidebar"><nav aria-label="보험 관리 메뉴"></nav></aside>
+    <main class="content"><h2 id="pageTitle" class="ins-admin-title">Insurance</h2></main>
+  </div>
+</body>
+</html>

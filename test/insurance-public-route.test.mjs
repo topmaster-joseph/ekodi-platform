@@ -18,11 +18,28 @@ test('insurance is a canonical public service path, not a workspace slug',()=>{
   assert.equal(insuranceAssetPath('/insurance/unknown.js'),null);
 });
 
-test('insurance admin handoff follows the canonical apex admin path',async()=>{
-  const response=await routeInsurancePublic(new Request('https://ekodi.kr/insurance/admin'),{});
-  assert.equal(response.status,302);
-  assert.equal(response.headers.get('location'),'https://ekodi.kr/admin/services/insurance');
-  assert.equal(response.headers.get('x-ekodi-route'),'insurance-admin-handoff');
+test('insurance admin is served at ekodi.kr/insurance/admin with central-admin authority (INS-ADMIN-PATH-001)',async()=>{
+  const seen=[];
+  const env={ASSETS:{fetch:async request=>{seen.push(new URL(request.url).pathname);return new Response('<!doctype html><title>에코디보험 관리자</title>',{status:200,headers:{'content-type':'text/html; charset=utf-8'}})}}};
+  for(const path of ['/insurance/admin','/insurance/admin/','/insurance/admin/support']){
+    const response=await routeInsurancePublic(new Request(`https://ekodi.kr${path}`),env);
+    assert.equal(response.status,200,path);
+    assert.equal(response.headers.get('x-ekodi-route'),'insurance-admin');
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.match(response.headers.get('x-robots-tag'),/noindex/);
+    assert.match(response.headers.get('content-security-policy')||'',/script-src 'self'/);
+  }
+  assert.deepEqual([...new Set(seen)],['/insurance/admin-console']);
+  assert.equal(insuranceAssetPath('/insurance/admin-console.js'),'/insurance/admin-console.js');
+  const page=await readFile(new URL('../sites/ekodi-insurance/public/admin-console.html',import.meta.url),'utf8');
+  const script=await readFile(new URL('../sites/ekodi-insurance/public/admin-console.js',import.meta.url),'utf8');
+  assert.match(page,/return_to=https%3A%2F%2Fekodi\.kr%2Finsurance%2Fadmin/);
+  assert.match(page,/noindex/);
+  assert.match(script,/ekodi_admin_token/);
+  assert.match(script,/'\/api\/session'/);
+  assert.match(script,/import\('\/admin\/insurance-admin\.js'\)/);
+  const auth=await readFile(new URL('../auth-site/admin-auth.js',import.meta.url),'utf8');
+  assert.match(auth,/u\.pathname==='\/insurance\/admin'/,'central auth may return the admin token only to this exact page');
 });
 
 test('insurance chat stylesheet is served through the canonical route',async()=>{
@@ -50,7 +67,7 @@ test('shared-site router owns insurance before workspace routing',async()=>{
   assert.ok(wrangler.includes('"/insurance*"'));
   assert.ok(build.includes("sites/ekodi-insurance/public"));
   assert.ok(insuranceApp.includes("'/insurance/chat.css'"));
-  assert.ok(bridge.includes('https://ekodi.kr/admin/services/insurance'));
+  assert.ok(bridge.includes('https://ekodi.kr/insurance/admin'));
   assert.doesNotMatch(index,/현재 스테이징|스테이징 테스트|통합회원 준비중/);
   assert.ok(manifest.includes("url:'https://ekodi.kr/insurance'"));
   assert.ok(manifest.includes("state:'live'"));
