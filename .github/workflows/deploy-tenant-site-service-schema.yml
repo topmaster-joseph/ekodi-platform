@@ -61,7 +61,8 @@ jobs:
           test "$(git hash-object "$SITE_REGISTRY_MIGRATION")" = "$SITE_REGISTRY_PINNED_BLOB"
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$MIGRATION"
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$AI_TOOL_MIGRATION"
-          ! grep -Eiq '(^|[[:space:]])(drop|truncate|delete|update|grant|site_access_registry)' "$SITE_REGISTRY_MIGRATION"
+          # comments may name tables; only executable SQL is checked
+          ! grep -v '^[[:space:]]*--' "$SITE_REGISTRY_MIGRATION" | grep -Eiq '(^|[[:space:]])(drop|truncate|delete|update|grant|site_access_registry)'
 
   promote:
     if: github.event_name == 'workflow_dispatch'
