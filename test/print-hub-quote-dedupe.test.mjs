@@ -144,3 +144,12 @@ test('manager 발주 관리: margin and vendor come only from the server quote f
   assert.doesNotMatch(hub,/tosspayments|wowpress|ohprint|bluepaper/i,'no vendor names or payment SDK in the public bundle');
 });
 
+
+test('premium compact home: photoreal CSS mockups (no stock photos) for all six products',()=>{
+  const html=readFileSync(new URL('../print-studio/index.html',import.meta.url),'utf8');
+  for(const k of ['cards','banners','flyers','posters','stickers','booklets'])assert.match(html,new RegExp(`data-product="${k}"><span class="mock mock-${k}" aria-hidden="true"><i></i><i></i><i></i></span>`));
+  assert.doesNotMatch(html,/class="symbol"/);
+  assert.match(css,/\.mock\{position:relative;display:block;width:100%;height:92px;/);
+  assert.match(css,/\.hero\[data-luxe\]\{/);
+  assert.doesNotMatch(css,/url\(https?:/,'no external images');
+});
