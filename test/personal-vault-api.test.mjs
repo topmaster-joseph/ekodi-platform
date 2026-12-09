@@ -272,6 +272,8 @@ test('migration is owner-scoped ciphertext only, and the page keeps no secret in
   const page=read('my/security/vault/app.js');
   assert.doesNotMatch(page,/localStorage|sessionStorage|indexedDB/);
   assert.doesNotMatch(page,/innerHTML/,'secrets and labels are rendered as text nodes');
+  // Every row button that gets a listener must be declared in the same render scope (regression: 2026-12-09).
+  for(const name of ['open','reveal','remove'])assert.match(page,new RegExp(`const ${name}=el\\('button'`),name);
   const worker=read('my-worker.js');
   assert.match(worker,/handlePersonalVaultApi\(request,env\)/);
   const policy=JSON.parse(read('config/personal-credential-vault-policy.json'));
