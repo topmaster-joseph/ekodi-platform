@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261209-tight';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261209-header';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
   // 잔액 부호: 수입은 '들어온 돈 − 예산'(더 걷히면 +), 지출은 '예산 − 쓴 돈'(더 쓰면 −). 음수는 빨간색.
@@ -77,8 +77,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   function renderShell() {
     root.innerHTML = `<section class="cgma-acc" aria-live="polite">
       <header class="cgma-acc-top">
-        <div class="cgma-acc-title"><label class="cgma-acc-year"><span>조회 연도</span><select id="cgmaAccYear" aria-label="조회 연도"></select></label><span class="cgma-acc-badge" id="cgmaAccRole"></span></div>
-        <div class="cgma-acc-actions">
+        <!-- 2026-12-09 회장 요청: 조회 연도·원본 문서·새로고침·인쇄를 한 줄로 -->
+        <div class="cgma-acc-toolbar"><label class="cgma-acc-year"><span>조회 연도</span><select id="cgmaAccYear" aria-label="조회 연도"></select></label>
           <a id="cgmaAccSource" class="button" target="_blank" rel="noopener noreferrer" hidden>원본 문서 ↗</a>
           <button type="button" id="cgmaAccRefresh" title="새로고침">↻</button>
           <button type="button" id="cgmaAccPrint">인쇄</button>
@@ -96,14 +96,14 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   function renderCards() {
     const s = data.summary;
     const unclassified = s.unclassified.length;
-    const rate = section => section.budget ? ` · ${Math.round(section.actual / section.budget * 100)}%` : '';
     const cards = [
-      ['총수입', won(s.income.actual), `예산 ${won(s.income.budget)}${rate(s.income)}`, 'in'],
-      ['총지출', won(s.expense.actual), `예산 ${won(s.expense.budget)}${rate(s.expense)}`, 'out'],
-      ['현재 잔액', won(s.balance), '세부내역 기준', 'balance'],
-      ['미분류', `${unclassified}건`, unclassified ? '세부내역에서 항목 지정' : '모두 분류됨', unclassified ? 'warn' : ''],
+      // 2026-12-09 회장 요청: 총수입·총지출·현재 잔액 세 칸을 한 줄로, 아래 작은 글씨 없이. 미분류는 있을 때만 경고로.
+      ['총수입', won(s.income.actual), 'in'],
+      ['총지출', won(s.expense.actual), 'out'],
+      ['현재 잔액', won(s.balance), 'balance'],
     ];
-    $('#cgmaAccCards').innerHTML = cards.map(([label, value, hint, tone]) => `<article data-tone="${tone}"${label === '미분류' && unclassified ? ' data-jump="unclassified" role="button" tabindex="0"' : ''}><span>${label}</span><strong>${esc(value)}</strong><small>${esc(hint)}</small></article>`).join('');
+    $('#cgmaAccCards').innerHTML = cards.map(([label, value, tone]) => `<article data-tone="${tone}"><span>${label}</span><strong>${esc(value)}</strong></article>`).join('')
+      + (unclassified ? `<article class="cgma-acc-unclassified" data-tone="warn" data-jump="unclassified" role="button" tabindex="0"><span>미분류</span><strong>${unclassified}건</strong></article>` : '');
     if (summaryRoot) summaryRoot.innerHTML = '';
     const checks = $('#cgmaAccChecks');
     const list = s.checks.filter(check => check.code !== 'UNCLASSIFIED');
@@ -301,7 +301,10 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       if (editing) editing = data.entries.find(entry => entry.id === editing.id) || null;
       if (!editing) editDraft = {};
       $('#cgmaAccYear').innerHTML = data.years.map(y => `<option value="${esc(y)}"${y === year ? ' selected' : ''}>${esc(y)}년</option>`).join('');
-      $('#cgmaAccRole').textContent = isManager() ? '총무 관리' : '회원 열람';
+      // 2026-12-09 회장 요청: 역할 표시는 페이지 제목 옆 괄호로 — "수입·지출 관리 (총무 관리)".
+      { const roleText = isManager() ? '총무 관리' : '회원 열람'; const title = document.getElementById('pageTitle');
+        if (title) { let tag = title.querySelector('.cgma-acc-role'); if (!tag) { tag = document.createElement('span'); tag.className = 'cgma-acc-role'; title.append(' ', tag); } tag.textContent = `(${roleText})`; }
+        else { const fallback = $('#cgmaAccRoleInline'); if (fallback) fallback.textContent = `(${roleText})`; } }
       const source = $('#cgmaAccSource');
       source.hidden = !data.sourceUrl; if (data.sourceUrl) source.href = data.sourceUrl;
       root.querySelectorAll('[data-manager-only]').forEach(el => { el.hidden = !isManager(); });

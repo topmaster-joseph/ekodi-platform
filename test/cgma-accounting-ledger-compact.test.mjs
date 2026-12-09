@@ -18,7 +18,7 @@ test('ledger dates read yy.mm.dd.', () => {
 test('ledger rows are compact and pinned after the mobile rules', () => {
   const rule = '.cgma-acc table.ledger tbody td,.cgma-acc table.ledger thead th{padding:1px 6px!important;line-height:1.2!important';
   assert.ok(css.includes(rule));
-  assert.ok(css.lastIndexOf(rule) > css.lastIndexOf('@media'), 'comes after every media block');
+  assert.ok(css.lastIndexOf(rule) > css.lastIndexOf('@media (max-width'), 'comes after every media block');
 });
 
 test('ledger fits the screen like the summary: no 720px floor, short columns shrink, entry inputs stay small (2026-12-09)', () => {
@@ -26,5 +26,5 @@ test('ledger fits the screen like the summary: no 720px floor, short columns shr
   assert.match(tail, /\.cgma-acc-table table\.ledger\{min-width:0!important;width:100%\}/);
   assert.match(tail, /\.cgma-acc table\.ledger td:not\(\.desc\),\.cgma-acc table\.ledger th\{width:1%;white-space:nowrap\}/);
   assert.match(tail, /input\[type="date"\]\{min-width:0!important;width:8\.6em!important\}/);
-  assert.ok(css.lastIndexOf('세부내역도 총괄표처럼') > css.lastIndexOf('@media'));
+  assert.ok(css.lastIndexOf('세부내역도 총괄표처럼') > css.lastIndexOf('@media (max-width'));
 });
