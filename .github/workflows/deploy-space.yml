@@ -40,6 +40,8 @@ on:
       - 'homepage-design-*.js'
       - 'supabase/migrations/20261201140000_homepage_design_library.sql'
       - 'supabase/migrations/20261208160000_homepage_design_history.sql'
+      - 'supabase/migrations/20261210010000_church_service_registry.sql'
+      - 'test/church-service-registry.test.mjs'
       - 'test/church-design-themes.test.mjs'
       - 'test/homepage-design-library.test.mjs'
       - 'supabase/migrations/20261121160000_homepage_subscription_auto_provision.sql'
@@ -120,6 +122,8 @@ on:
       - 'homepage-design-*.js'
       - 'supabase/migrations/20261201140000_homepage_design_library.sql'
       - 'supabase/migrations/20261208160000_homepage_design_history.sql'
+      - 'supabase/migrations/20261210010000_church_service_registry.sql'
+      - 'test/church-service-registry.test.mjs'
       - 'test/church-design-themes.test.mjs'
       - 'test/homepage-design-library.test.mjs'
       - 'supabase/migrations/20261121160000_homepage_subscription_auto_provision.sql'
@@ -489,6 +493,13 @@ jobs:
           apply_migration "supabase/migrations/20261208160000_homepage_design_history.sql"
           query_sql "select to_regprocedure('public.homepage_design_history_list(text)') is not null and to_regprocedure('public.homepage_design_restore_revision(text,integer,integer)') is not null and to_regprocedure('public.homepage_design_copy(text,text,integer)') is not null and not has_table_privilege('authenticated','public.homepage_design_history','select') as history_ready" /tmp/homepage-design-history-prod-proof.json
           grep -Fq '"history_ready":true' /tmp/homepage-design-history-prod-proof.json
+          # EKODI-CHURCHES-006: private church registry (함무시찰 pilot), DEV before PROD.
+          apply_dev_migration "supabase/migrations/20261210010000_church_service_registry.sql"
+          query_dev_sql "select to_regclass('church_service.registry') is not null and to_regprocedure('public.church_service_registry_list()') is not null and (select count(*) from church_service.registry where district='함무시찰') = 24 and not has_schema_privilege('authenticated','church_service','usage') as registry_ready" /tmp/church-registry-dev-proof.json
+          grep -Fq '"registry_ready":true' /tmp/church-registry-dev-proof.json
+          apply_migration "supabase/migrations/20261210010000_church_service_registry.sql"
+          query_sql "select to_regclass('church_service.registry') is not null and to_regprocedure('public.church_service_registry_list()') is not null and (select count(*) from church_service.registry where district='함무시찰') = 24 and not has_schema_privilege('authenticated','church_service','usage') as registry_ready" /tmp/church-registry-prod-proof.json
+          grep -Fq '"registry_ready":true' /tmp/church-registry-prod-proof.json
           if ! grep -Fq '"homepage_sub":true' /tmp/space-schema-before.json; then
             apply_migration "$HOMEPAGE_SUB_MIGRATION"
           fi
