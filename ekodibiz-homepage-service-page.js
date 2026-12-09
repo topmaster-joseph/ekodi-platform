@@ -159,6 +159,17 @@ export const HOMEPAGE_CHURCH_PLAN_FEATURES = Object.freeze({
   S4: Object.freeze([['S3 전체', 'auto'], ['다국어 예배 안내 1개 언어', 'setup'], ['헌금 안내(교회 계좌·QR 표시, 대행 없음)', 'setup'], ['교인 전용 공간(로그인)', 'planned'], ['월 10회 수정', 'auto']]),
 });
 
+// 유형별 요금제 설명(2026-12-10): 같은 S1~S4라도 유형에 맞는 쓰임새로 안내한다.
+export const HOMEPAGE_PLAN_FOR_AUDIENCE = Object.freeze({
+  personal: { S1: '나를 소개하는 명함 한 장', S2: '활동·작품 소식을 꾸준히', S3: '강의·의뢰 문의를 받는 곳', S4: '수강·회원까지 관리' },
+  business: { S1: '가게 소개·위치·연락처', S2: '메뉴·소식·사진 + 검색 노출', S3: '예약·견적 접수와 홍보', S4: '온라인 주문·결제·단골 관리' },
+  institution: { S1: '기관 소개·찾아오는 길', S2: '공지·행사 소식 게시', S3: '신청·문의 접수와 알림', S4: '회원·참여자 관리와 다국어' },
+  church: { S1: '예배 시간·오시는 길', S2: '주보·설교 영상·교회 소식', S3: '새가족 등록·심방 신청', S4: '다국어 예배 안내·헌금 안내' },
+  community: { S1: '단체 소개·연락처', S2: '모임 소식·활동 사진', S3: '참여 신청·문의 접수', S4: '회원 공간·회비 안내' },
+  organization: { S1: '조직 소개·연락처', S2: '공지·소식·자료 게시', S3: '참가 신청·문의 접수', S4: '회원 관리·다국어 안내' },
+  event: { S1: '행사 한 페이지 안내', S2: '일정·소식·현장 사진', S3: '참가 신청 접수와 알림', S4: '유료 참가 결제·명단 관리' },
+});
+
 export const HOMEPAGE_ADDON_TEXT = Object.freeze([
   ['추가 페이지', '페이지당 월 2,000원'],
   ['예약/견적 신청', '월 5,000원 (S3·S4 포함)'],
@@ -240,9 +251,8 @@ export function ekodiBizHomepageServiceHtml() {
   }).join('');
   const planOptions = plans.map((p) => `<option value="${p.id}">${esc(p.name)} (월 ${won(p.monthly)})</option>`).join('');
   const audienceCards = HOMEPAGE_AUDIENCES.map((a, i) => `<label class="audience-choice"><input type="radio" name="audience" value="${a.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(a.name)}</strong><small>${esc(a.examples)}</small></span></label>`).join('');
-  const planFor = { S1: '개인·소개 한 페이지로 충분한 분', S2: '소식·사진을 꾸준히 올리고 검색에 노출하려는 곳', S3: '예약·견적을 받고 홍보까지 맡기려는 곳', S4: '온라인 주문·결제와 회원 관리가 필요한 곳' };
-  const planCards = plans.map((p, i) => `<label class="plan-choice"><input type="radio" name="planChoice" value="${p.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(p.name)}</strong><b>월 ${won(p.monthly)}</b><small>${esc(planFor[p.id])}</small></span></label>`).join('');
-  const planDetails = plans.map((p, i) => `<div class="plan-info" data-plan="${p.id}"${i === 0 ? '' : ' hidden'}><h4>${esc(p.name)} · 월 ${won(p.monthly)} <small>(제작비 ${won(p.setup)} · 부가세 포함)</small></h4><p>${esc(planFor[p.id])}에게 맞습니다.</p><ul class="feat status-list">${p.scope.split(/,\s*/).map((f) => { const k = featureStatus(f); return `<li><span class="st st-${k}">${FEATURE_STATUS[k].label}</span> ${esc(f)}</li>`; }).join('')}</ul></div>`).join('');
+  const planCards = plans.map((p, i) => `<label class="plan-choice"><input type="radio" name="planChoice" value="${p.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(p.name)}</strong><b>월 ${won(p.monthly)}</b><small data-plan-for="${p.id}">${esc(HOMEPAGE_PLAN_FOR_AUDIENCE[HOMEPAGE_AUDIENCES[0].id][p.id])}</small></span></label>`).join('');
+  const planDetails = plans.map((p, i) => `<div class="plan-info" data-plan="${p.id}"${i === 0 ? '' : ' hidden'}><h4>${esc(p.name)} · 월 ${won(p.monthly)} <small>(제작비 ${won(p.setup)} · 부가세 포함)</small></h4><p data-plan-info-for="${p.id}">${esc(HOMEPAGE_PLAN_FOR_AUDIENCE[HOMEPAGE_AUDIENCES[0].id][p.id])}에 맞습니다.</p><ul class="feat status-list">${p.scope.split(/,\s*/).map((f) => { const k = featureStatus(f); return `<li><span class="st st-${k}">${FEATURE_STATUS[k].label}</span> ${esc(f)}</li>`; }).join('')}</ul></div>`).join('');
   const typeOptions = HOMEPAGE_TYPES.map((t) => `<option>${esc(t.name)}</option>`).join('');
   return `<!doctype html>
 <html lang="ko">
@@ -297,6 +307,7 @@ export function ekodiBizHomepageServiceHtml() {
     .page-tabs [role=tab]{font-size:15px;padding:10px 18px}
     .hero{padding:clamp(16px,3vw,26px)}.hero .lead{margin:.3rem 0}
     .step{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px;background:var(--card)}.step h3{display:flex;align-items:center;gap:8px;margin:0}.step .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px}
+    .plan-choice b{white-space:nowrap}.plan-choice,.audience-choice{word-break:keep-all}
     .plan-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.plan-choice{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);cursor:pointer}.plan-choice:has(input:checked){border:2px solid var(--accent);padding:11px;background:var(--soft)}.plan-choice input{width:18px;min-height:18px;height:18px;margin-top:4px;accent-color:var(--accent);flex:none}.plan-choice strong,.plan-choice b{display:block}.plan-choice b{color:var(--accent);font-size:16px}.plan-choice small{display:block;color:var(--muted);font-weight:400;font-size:13px;line-height:1.5;margin-top:4px}
     .plan-detail{border-left:4px solid var(--accent);background:var(--soft);border-radius:10px;padding:12px 16px}.plan-detail h4{margin:0 0 .2rem;font-size:1.02rem}.plan-detail p{margin:0 0 .3rem;color:var(--text)}.plan-detail ul{margin:.2rem 0}
     .addons{display:grid;gap:10px}.addons[open]{padding-bottom:4px}
@@ -423,7 +434,7 @@ export function ekodiBizHomepageServiceHtml() {
     <form id="hpForm" novalidate>
       <div class="step"><h3><span class="num">1</span>유형 선택</h3>
         <div class="audience-grid" role="group" aria-label="홈페이지 이용 유형">${audienceCards}</div>
-        <p class="audience-guide" id="audienceGuide" aria-live="polite">${esc(HOMEPAGE_AUDIENCES[0].guide)} 모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다.</p>
+        <p class="audience-guide" id="audienceGuide" aria-live="polite">${esc(HOMEPAGE_AUDIENCES[0].guide)}</p>
       </div>
       <div class="step"><h3><span class="num">2</span>요금제 선택</h3>
         <input type="hidden" id="plan" value="S1">
@@ -540,13 +551,15 @@ export function ekodiBizHomepageServiceHtml() {
   function designPreference(){var m=v('designChoice').match(/^([a-z]+)-([0-9]{3})$/);return m&&DESIGN_FIELDS.some(function(f){return f.id===m[1];})&&Number(m[2])>=1&&Number(m[2])<=500?{field:m[1],index:Number(m[2])}:null;}
   var PRICING=${JSON.stringify(P)};
   var AUDIENCES=${JSON.stringify(HOMEPAGE_AUDIENCES)};
+  var PLAN_FOR=${JSON.stringify(HOMEPAGE_PLAN_FOR_AUDIENCE)};
+  function planForAudience(){var m=PLAN_FOR[audience().id]||PLAN_FOR.personal;[].slice.call(document.querySelectorAll('[data-plan-for]')).forEach(function(el){el.textContent=m[el.getAttribute('data-plan-for')]||'';});[].slice.call(document.querySelectorAll('[data-plan-info-for]')).forEach(function(el){el.textContent=(m[el.getAttribute('data-plan-info-for')]||'')+'에 맞습니다.';});}
   var estimate=${estimateHomepageSubscription.toString()};
   var salesBuild=${buildHomepageSalesPlan.toString()};
   function $(id){return document.getElementById(id);}
   function v(id){return ($(id).value||'').trim();}
   function won(n){return Number(n).toLocaleString('ko-KR')+'원';}
   function audience(){var selected=document.querySelector('[name=audience]:checked');return AUDIENCES.find(function(a){return a.id===(selected&&selected.value);})||AUDIENCES[0];}
-  [].slice.call(document.querySelectorAll('[name=audience]')).forEach(function(input){input.addEventListener('change',function(){if(audience().id==='church'&&$('nonprofit')){$('nonprofit').checked=true;}$('audienceGuide').textContent=audience().guide+' 모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다.';update();});});
+  [].slice.call(document.querySelectorAll('[name=audience]')).forEach(function(input){input.addEventListener('change',function(){if(audience().id==='church'&&$('nonprofit')){$('nonprofit').checked=true;}$('audienceGuide').textContent=audience().guide;planForAudience();update();});});
   function tabset(list){list.forEach(function(t,i){t.addEventListener('click',function(){pick(list,t);});t.addEventListener('keydown',function(e){var k=e.key,j=k==='ArrowRight'?i+1:k==='ArrowLeft'?i-1:k==='Home'?0:k==='End'?list.length-1:null;if(j===null)return;e.preventDefault();var n=list[(j+list.length)%list.length];pick(list,n);n.focus();});});}
   function pick(list,t){list.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$(x.getAttribute('aria-controls')).hidden=!on;});}
   var pageTabs=[].slice.call(document.querySelectorAll('#pageTabs [role=tab]'));
@@ -576,7 +589,7 @@ export function ekodiBizHomepageServiceHtml() {
   [].slice.call(document.querySelectorAll('[data-preset]')).forEach(function(b){b.addEventListener('click',function(){var p=JSON.parse(b.getAttribute('data-preset'));
     $('type').value=p.type;setPlan(p.plan);$('pages').value=0;$('social').value=p.social||0;$('lang').value=0;
     ['booking','payment','logo','photo'].forEach(function(k){$(k).disabled=false;$(k).checked=!!p[k];});$('nonprofit').checked=!!p.nonprofit;update();openPage('apply');});});
-  var dq=new URLSearchParams(location.search),requestedPlan=dq.get('plan');$('designChoice').value=dq.get('design')||'';var initialDesign=designPreference(),initialField=DESIGN_FIELDS.find(function(f){return f.id===(initialDesign&&initialDesign.field);});if(initialField){var ar=document.querySelector('[name=audience][value='+initialField.audience+']');if(ar)ar.checked=true;}var qa=dq.get('audience');if(qa&&/^[a-z]+$/.test(qa)){var qr=document.querySelector('[name=audience][value='+qa+']');if(qr){qr.checked=true;qr.dispatchEvent(new Event('change'));}}setPlan(Object.prototype.hasOwnProperty.call(PRICING.plans,requestedPlan)?requestedPlan:'S1');update();
+  var dq=new URLSearchParams(location.search),requestedPlan=dq.get('plan');$('designChoice').value=dq.get('design')||'';var initialDesign=designPreference(),initialField=DESIGN_FIELDS.find(function(f){return f.id===(initialDesign&&initialDesign.field);});if(initialField){var ar=document.querySelector('[name=audience][value='+initialField.audience+']');if(ar)ar.checked=true;}var qa=dq.get('audience');if(qa&&/^[a-z]+$/.test(qa)){var qr=document.querySelector('[name=audience][value='+qa+']');if(qr){qr.checked=true;qr.dispatchEvent(new Event('change'));}}planForAudience();setPlan(Object.prototype.hasOwnProperty.call(PRICING.plans,requestedPlan)?requestedPlan:'S1');update();
   var f=$('hpForm'),s=$('status'),d=$('done'),btns=[$('send'),$('subscribe')];
   f.addEventListener('submit',async function(e){e.preventDefault();s.className='status';
     var mode=(e.submitter&&e.submitter.getAttribute('data-mode'))||'consult',sub=mode==='subscribe';
