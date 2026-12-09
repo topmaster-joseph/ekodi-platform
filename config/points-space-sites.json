@@ -1,26 +1,113 @@
 {
-  "policy": "Owner instruction 2026-12-08 22:17 KST: points for every site. Tenant spaces earn on their own points site (site id = path root), 50 P/day each.",
+  "policy": "Owner instruction 2026-12-08 22:17 KST: points for every site. Tenant spaces earn on their own points site (site id = path root), 50 P/day each. 2026-12-09: added EKODI home (shell service ekodi) and remaining tenant spaces found in the tenants table.",
   "sites": [
-    {"id":"jadam","name":"자담치킨 목포대점"},
-    {"id":"bbqcg","name":"BBQ 무안청계점"},
-    {"id":"pizzamaru","name":"피자마루"},
-    {"id":"yogurt","name":"요거트"},
-    {"id":"cheonggye","name":"청계면"},
-    {"id":"cgma","name":"청계면상인회"},
-    {"id":"mnubiz","name":"목포대 경영동문회"},
-    {"id":"ekoditrade","name":"에코디무역"},
-    {"id":"ekodicafe","name":"에코디카페"},
-    {"id":"gongbang","name":"공방"},
-    {"id":"guro","name":"구로마을"},
-    {"id":"seonammedi","name":"서남권국립의대"},
-    {"id":"jubilee","name":"희년세상협동조합"},
-    {"id":"open","name":"열린유통협동조합"},
-    {"id":"business-coop","name":"사업자 협동조합"},
-    {"id":"singles","name":"싱글즈"},
-    {"id":"cg","name":"청계"},
-    {"id":"print","name":"에코디인쇄"},
-    {"id":"homepage","name":"에코디 홈페이지"},
-    {"id":"promotion","name":"에코디 홍보"},
-    {"id":"history","name":"에코디 역사"}
+    {
+      "id": "jadam",
+      "name": "자담치킨 목포대점"
+    },
+    {
+      "id": "bbqcg",
+      "name": "BBQ 무안청계점"
+    },
+    {
+      "id": "pizzamaru",
+      "name": "피자마루"
+    },
+    {
+      "id": "yogurt",
+      "name": "요거트"
+    },
+    {
+      "id": "cheonggye",
+      "name": "청계면"
+    },
+    {
+      "id": "cgma",
+      "name": "청계면상인회"
+    },
+    {
+      "id": "mnubiz",
+      "name": "목포대 경영동문회"
+    },
+    {
+      "id": "ekoditrade",
+      "name": "에코디무역"
+    },
+    {
+      "id": "ekodicafe",
+      "name": "에코디카페"
+    },
+    {
+      "id": "gongbang",
+      "name": "공방"
+    },
+    {
+      "id": "guro",
+      "name": "구로마을"
+    },
+    {
+      "id": "seonammedi",
+      "name": "서남권국립의대"
+    },
+    {
+      "id": "jubilee",
+      "name": "희년세상협동조합"
+    },
+    {
+      "id": "open",
+      "name": "열린유통협동조합"
+    },
+    {
+      "id": "business-coop",
+      "name": "사업자 협동조합"
+    },
+    {
+      "id": "singles",
+      "name": "싱글즈"
+    },
+    {
+      "id": "cg",
+      "name": "청계"
+    },
+    {
+      "id": "print",
+      "name": "에코디인쇄"
+    },
+    {
+      "id": "homepage",
+      "name": "에코디 홈페이지"
+    },
+    {
+      "id": "promotion",
+      "name": "에코디 홍보"
+    },
+    {
+      "id": "history",
+      "name": "에코디 역사"
+    },
+    {
+      "id": "ekodi",
+      "name": "에코디 홈"
+    },
+    {
+      "id": "bnslove",
+      "name": "bnslove"
+    },
+    {
+      "id": "cgmurrc",
+      "name": "청계면 도시재생"
+    },
+    {
+      "id": "hammu",
+      "name": "함무"
+    },
+    {
+      "id": "mokpo-mission",
+      "name": "목포노회 선교부"
+    },
+    {
+      "id": "mokpo-presbytery",
+      "name": "목포노회"
+    }
   ]
 }

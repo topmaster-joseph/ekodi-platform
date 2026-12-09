@@ -56,7 +56,7 @@ test('all spaces: every configured tenant space gets its own bounded site, never
   const cfg=JSON.parse(readFileSync(new URL('../config/points-space-sites.json',import.meta.url),'utf8'));
   const {EKODI_SERVICE_MANIFEST}=await import('../ekodi-service-manifest.js');
   const sites=spaceSites(cfg.sites,EKODI_SERVICE_MANIFEST.services);
-  assert.ok(sites.some(s=>s.id==='mnubiz')&&sites.some(s=>s.id==='guro'));
+  assert.ok(sites.some(s=>s.id==='mnubiz')&&sites.some(s=>s.id==='guro')&&sites.some(s=>s.id==='ekodi')&&sites.some(s=>s.id==='mokpo-presbytery'));
   const manifestIds=new Set(EKODI_SERVICE_MANIFEST.services.map(s=>s.id));
   assert.ok(sites.every(s=>!manifestIds.has(s.id)));
   assert.deepEqual(spaceSites([{id:'church'},{id:'Bad Id'},{id:'space'},{id:'ok-1',name:'x'}],[{id:'church'}]),[{id:'ok-1',name:'x'}]);
