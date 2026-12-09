@@ -132,8 +132,11 @@ export const HOMEPAGE_TYPES = Object.freeze([
   { id: 'farm', name: '농수산 직판형', summary: '무안 특산물을 소비자에게 직접 팝니다.',
     features: ['상품·산지 이야기', '온라인 주문·결제', '택배·배송 안내', '회원·포인트', '에코디몰 연계 판매'],
     caution: '통신판매업 신고·결제 심사 필요', preset: { plan: 'S4' } },
-  { id: 'nonprofit', name: '교회·단체·비영리형', summary: '단체 소식과 일정을 부담 없이 알립니다.',
-    features: ['단체 소개·연혁', '일정·행사 안내', '소식·자료실', '오시는 길', '예배·설교 유튜브 영상 연결', '기존 홈페이지 자료 이전 상담', '비영리 30% 할인'],
+  { id: 'church', name: '교회형', summary: '예배 안내부터 주보·설교·새가족까지, 요금제별로 필요한 만큼 갖춥니다.',
+    features: ['예배 시간·오시는 길·주차 안내', '담임목사 인사·교회 소개·연혁', '주보 게시(S2부터)', '설교 영상 유튜브 연결(S2부터)', '새가족 등록·상담/심방 신청(S3부터)', '기존 홈페이지 자료 이전 상담', '비영리·종교단체 30% 할인'],
+    caution: '헌금은 교회 계좌·QR 안내만 표시하며 에코디가 대신 받지 않습니다. 교인 개인정보는 교회 관리자만 봅니다.', preset: { plan: 'S2', nonprofit: true } },
+  { id: 'nonprofit', name: '단체·비영리형', summary: '단체 소식과 일정을 부담 없이 알립니다.',
+    features: ['단체 소개·연혁', '일정·행사 안내', '소식·자료실', '오시는 길', '활동 영상 유튜브 연결', '기존 홈페이지 자료 이전 상담', '비영리 30% 할인'],
     caution: '후원금 결제 기능은 별도 검토', preset: { plan: 'S2', nonprofit: true } },
 ]);
 
@@ -141,10 +144,20 @@ export const HOMEPAGE_AUDIENCES = Object.freeze([
   { id: 'personal', name: '개인', examples: '프리랜서 · 강사 · 작가 · 구직자', guide: '프로필과 활동·작품, 연락처를 담은 소개 페이지로 시작하세요.' },
   { id: 'business', name: '매장·기업', examples: '동네 가게 · 소상공인 · 소기업', guide: '상품·서비스 소개, 영업시간과 전화·지도를 한 페이지에 담아보세요.' },
   { id: 'institution', name: '기관·학교', examples: '교육기관 · 연구소 · 공공기관', guide: '기관 소개와 사업·교육 안내, 담당 연락처를 한 페이지에서 안내하세요.' },
-  { id: 'community', name: '단체', examples: '교회 · 선교회 · 동호회 · 비영리', guide: '단체의 사명과 모임·활동, 참여 문의를 한 페이지에서 알려보세요.' },
+  // 교회는 별도 플랫폼 없이 홈페이지 구독 안의 독립 유형으로 제공한다(2026-12-10 결정). 저장은 기존 단체(community) 유형 + segment=church.
+  { id: 'church', name: '교회', examples: '지역 교회 · 개척교회 · 선교회', guide: '예배 시간과 오시는 길부터 주보·설교 영상·새가족 안내까지, 요금제에 맞춰 교회 홈페이지를 갖추세요. 비영리·종교단체 30% 할인이 적용됩니다.', submitAs: 'community' },
+  { id: 'community', name: '단체', examples: '동호회 · 비영리 · 시민단체', guide: '단체의 사명과 모임·활동, 참여 문의를 한 페이지에서 알려보세요.' },
   { id: 'organization', name: '조직', examples: '상인회 · 협회 · 협동조합 · 부서', guide: '조직 소개와 주요 활동, 담당자 연락처를 한 페이지에서 시작하세요.' },
   { id: 'event', name: '행사·프로젝트', examples: '세미나 · 캠페인 · 기간별 사업', guide: '목적과 일정·장소, 참여 안내 링크를 담은 한 페이지로 시작하세요.' },
 ]);
+
+// 교회 유형 요금제별 기능(2026-12-10, 최고관리자 위임으로 확정). status: auto=자동 개설, setup=개설 후 설정, planned=준비 중(제공 전 미청구).
+export const HOMEPAGE_CHURCH_PLAN_FEATURES = Object.freeze({
+  S1: Object.freeze([['교회 소개·담임목사 인사', 'auto'], ['예배 시간 안내', 'auto'], ['오시는 길·주차 안내', 'auto'], ['예배당·모임 사진 6장', 'auto'], ['월 1회 수정', 'auto']]),
+  S2: Object.freeze([['S1 전체', 'auto'], ['주보 게시(사진·PDF)', 'setup'], ['설교 영상 유튜브 연결', 'setup'], ['교회 소식·행사 일정', 'auto'], ['네이버·구글 검색 등록', 'auto'], ['월 3회 수정', 'auto']]),
+  S3: Object.freeze([['S2 전체', 'auto'], ['새가족 등록·상담/심방 신청 접수와 휴대폰 알림', 'setup'], ['교회 소식 AI 초안 월 4건', 'setup'], ['소셜 자동게시 1채널(게시 전 승인)', 'setup'], ['월 5회 수정', 'auto']]),
+  S4: Object.freeze([['S3 전체', 'auto'], ['다국어 예배 안내 1개 언어', 'setup'], ['헌금 안내(교회 계좌·QR 표시, 대행 없음)', 'setup'], ['교인 전용 공간(로그인)', 'planned'], ['월 10회 수정', 'auto']]),
+});
 
 export const HOMEPAGE_ADDON_TEXT = Object.freeze([
   ['추가 페이지', '페이지당 월 2,000원'],
@@ -489,6 +502,9 @@ export function ekodiBizHomepageServiceHtml() {
     <p>기본형부터 시작할 수 있습니다. 아래 구성과 추가 기능은 필요에 따라 선택합니다.</p>
     <div role="tablist" aria-label="업종·유형 선택" class="type-tabs">${tabs}</div>
     ${panels}
+    <h3 id="church">교회 요금제별 기능</h3>
+    <div class="table-wrap"><table data-homepage-church-plans><thead><tr><th scope="col">요금제</th><th scope="col">교회에 제공하는 기능</th></tr></thead><tbody>${Object.entries(HOMEPAGE_CHURCH_PLAN_FEATURES).map(([k, rows]) => `<tr><th scope="row">${esc(HOMEPAGE_PRICING.plans[k].name)}<br><small>월 ${won(HOMEPAGE_PRICING.plans[k].monthly)}</small></th><td data-label="교회 기능"><ul class="feat status-list">${rows.map(([f, st]) => `<li><span class="st st-${st}">${FEATURE_STATUS[st].label}</span> ${esc(f)}</li>`).join('')}</ul></td></tr>`).join('')}</tbody></table></div>
+    <p class="note">교회는 비영리·종교단체 30% 할인이 적용됩니다. 준비 중인 기능은 제공 전까지 요금을 청구하지 않습니다.</p>
   </section>
 
   <section id="rulesPanel" class="page-panel" role="tabpanel" aria-labelledby="ptab-rules" hidden>
@@ -529,7 +545,7 @@ export function ekodiBizHomepageServiceHtml() {
   function v(id){return ($(id).value||'').trim();}
   function won(n){return Number(n).toLocaleString('ko-KR')+'원';}
   function audience(){var selected=document.querySelector('[name=audience]:checked');return AUDIENCES.find(function(a){return a.id===(selected&&selected.value);})||AUDIENCES[0];}
-  [].slice.call(document.querySelectorAll('[name=audience]')).forEach(function(input){input.addEventListener('change',function(){$('audienceGuide').textContent=audience().guide+' 모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다.';update();});});
+  [].slice.call(document.querySelectorAll('[name=audience]')).forEach(function(input){input.addEventListener('change',function(){if(audience().id==='church'&&$('nonprofit')){$('nonprofit').checked=true;}$('audienceGuide').textContent=audience().guide+' 모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다.';update();});});
   function tabset(list){list.forEach(function(t,i){t.addEventListener('click',function(){pick(list,t);});t.addEventListener('keydown',function(e){var k=e.key,j=k==='ArrowRight'?i+1:k==='ArrowLeft'?i-1:k==='Home'?0:k==='End'?list.length-1:null;if(j===null)return;e.preventDefault();var n=list[(j+list.length)%list.length];pick(list,n);n.focus();});});}
   function pick(list,t){list.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$(x.getAttribute('aria-controls')).hidden=!on;});}
   var pageTabs=[].slice.call(document.querySelectorAll('#pageTabs [role=tab]'));
@@ -559,7 +575,7 @@ export function ekodiBizHomepageServiceHtml() {
   [].slice.call(document.querySelectorAll('[data-preset]')).forEach(function(b){b.addEventListener('click',function(){var p=JSON.parse(b.getAttribute('data-preset'));
     $('type').value=p.type;setPlan(p.plan);$('pages').value=0;$('social').value=p.social||0;$('lang').value=0;
     ['booking','payment','logo','photo'].forEach(function(k){$(k).disabled=false;$(k).checked=!!p[k];});$('nonprofit').checked=!!p.nonprofit;update();openPage('apply');});});
-  var dq=new URLSearchParams(location.search),requestedPlan=dq.get('plan');$('designChoice').value=dq.get('design')||'';var initialDesign=designPreference(),initialField=DESIGN_FIELDS.find(function(f){return f.id===(initialDesign&&initialDesign.field);});if(initialField){var ar=document.querySelector('[name=audience][value='+initialField.audience+']');if(ar)ar.checked=true;}setPlan(Object.prototype.hasOwnProperty.call(PRICING.plans,requestedPlan)?requestedPlan:'S1');update();
+  var dq=new URLSearchParams(location.search),requestedPlan=dq.get('plan');$('designChoice').value=dq.get('design')||'';var initialDesign=designPreference(),initialField=DESIGN_FIELDS.find(function(f){return f.id===(initialDesign&&initialDesign.field);});if(initialField){var ar=document.querySelector('[name=audience][value='+initialField.audience+']');if(ar)ar.checked=true;}var qa=dq.get('audience');if(qa&&/^[a-z]+$/.test(qa)){var qr=document.querySelector('[name=audience][value='+qa+']');if(qr){qr.checked=true;qr.dispatchEvent(new Event('change'));}}setPlan(Object.prototype.hasOwnProperty.call(PRICING.plans,requestedPlan)?requestedPlan:'S1');update();
   var f=$('hpForm'),s=$('status'),d=$('done'),btns=[$('send'),$('subscribe')];
   f.addEventListener('submit',async function(e){e.preventDefault();s.className='status';
     var mode=(e.submitter&&e.submitter.getAttribute('data-mode'))||'consult',sub=mode==='subscribe';
@@ -575,7 +591,7 @@ export function ekodiBizHomepageServiceHtml() {
     var msg=[head,'신청 방식: '+(sub?'바로 구독 신청 (요금·이용기준 확인 동의)':'상담 신청'),'이용 유형: '+audience().name,'이름·기관·단체명: '+v('business'),'담당자: '+v('name'),'연락처: '+v('phone'),'이메일: '+v('email'),'디자인 요청: '+(v('designChoice')||'자동 추천'),'업종·유형: '+(v('type')||'-'),'현재 홈페이지·SNS: '+(v('current')||'-'),'상인회 회원: '+$('member').options[$('member').selectedIndex].text,'비영리: '+($('nonprofit').checked?'예':'아니오'),'-',
       '[선택 구성 · 예상 금액(부가세 포함)]'].concat(c.lines.map(function(l){return '- '+l.label+': 월 '+won(l.amount);}),[$('logo').checked?'- 로고 디자인(1회)':'',$('photo').checked?'- 사진 촬영(1회)':'','납부 방식: '+cm+(c.discountRate?' · 할인 '+Math.round(c.discountRate*100)+'%':''),'월 예상 구독료: '+won(c.monthly),'제작비: '+won(c.setup)+(c.events&&c.events.length?' ('+c.events.map(function(x){return x.label;}).join(', ')+')':''),'첫 결제 예상: '+won(c.firstPayment),'-','개인정보 동의: 예','요청사항: '+(v('message')||'-')]).filter(function(x){return x!=='';}).join('\\n');
     var prov=null;
-    try{var pr=await fetch('${EKODIBIZ_HOMEPAGE_SUPABASE_URL}/rest/v1/rpc/homepage_subscription_submit',{method:'POST',headers:{apikey:'${EKODIBIZ_HOMEPAGE_SUPABASE_KEY}','content-type':'application/json'},cache:'no-store',body:JSON.stringify({p:{mode:mode,audience:audience().id,plan:c.plan,contract:c.contract,monthly_estimate:c.monthly,display_name:v('business'),email:v('email'),phone:v('phone'),contact_name:v('name'),message:v('message'),consent:$('consent').checked,terms:$('terms').checked,website:v('website'),options:{design:designPreference()||{},pages:v('pages'),social:v('social'),lang:v('lang'),booking:$('booking').checked,payment:$('payment').checked,logo:$('logo').checked,photo:$('photo').checked,member:v('member'),nonprofit:$('nonprofit').checked,type:v('type'),current:v('current')}}})});
+    try{var pr=await fetch('${EKODIBIZ_HOMEPAGE_SUPABASE_URL}/rest/v1/rpc/homepage_subscription_submit',{method:'POST',headers:{apikey:'${EKODIBIZ_HOMEPAGE_SUPABASE_KEY}','content-type':'application/json'},cache:'no-store',body:JSON.stringify({p:{mode:mode,audience:audience().submitAs||audience().id,plan:c.plan,contract:c.contract,monthly_estimate:c.monthly,display_name:v('business'),email:v('email'),phone:v('phone'),contact_name:v('name'),message:v('message'),consent:$('consent').checked,terms:$('terms').checked,website:v('website'),options:{segment:audience().id,design:designPreference()||(audience().id==='church'?{field:'nonprofit'}:{}),pages:v('pages'),social:v('social'),lang:v('lang'),booking:$('booking').checked,payment:$('payment').checked,logo:$('logo').checked,photo:$('photo').checked,member:v('member'),nonprofit:$('nonprofit').checked,type:v('type'),current:v('current')}}})});
       prov=await pr.json().catch(function(){return null;});
     }catch(err){prov=null;}
     if(prov&&prov.ok===false){var em={rate_limited:'같은 이메일로 오늘 신청이 많습니다. 내일 다시 시도하거나 전화로 문의해 주세요.',busy:'신청이 많아 잠시 후 다시 시도해 주세요.',phone_required:'바로 구독 신청은 전화번호가 필요합니다.',terms_required:'요금제·이용 기준 확인에 체크해 주세요.',consent_required:'개인정보 수집·이용에 동의해 주세요.',invalid_email:'이메일 주소를 확인해 주세요.',invalid_phone:'연락처를 확인해 주세요.'};s.className='status error';s.textContent=em[prov.error]||'신청 처리에 실패했습니다. ${o.phone} 로 연락 주세요.';btns.forEach(function(x){x.disabled=false;});return;}

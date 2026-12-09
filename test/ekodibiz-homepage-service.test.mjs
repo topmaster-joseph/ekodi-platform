@@ -55,7 +55,7 @@ test('9900 is the actual tax-inclusive monthly entry cost without any commitment
 
 
 test('audience choices make the entry plan available to people, institutions and groups with two required fields', () => {
-  assert.deepEqual(HOMEPAGE_AUDIENCES.map(a => a.id), ['personal', 'business', 'institution', 'community', 'organization', 'event']);
+  assert.deepEqual(HOMEPAGE_AUDIENCES.map(a => a.id), ['personal', 'business', 'institution', 'church', 'community', 'organization', 'event']);
   const html = ekodiBizHomepageServiceHtml();
   for (const a of HOMEPAGE_AUDIENCES) {
     assert.ok(html.includes(a.name));
@@ -138,7 +138,7 @@ test('page shows type tabs with features and the live calculator', () => {
 
 test('tab recommended prices come from the same estimator', () => {
   const html = ekodiBizHomepageServiceHtml();
-  const expect = { franchise: 24900, brand: 29900, food: 24900, build: 29900, service: 24900, farm: 49900, nonprofit: 13900 };
+  const expect = { franchise: 24900, brand: 29900, food: 24900, build: 29900, service: 24900, farm: 49900, church: 13900, nonprofit: 13900 };
   for (const t of HOMEPAGE_TYPES) {
     const m = est(P, { contract: '12', ...t.preset }).monthly;
     assert.equal(m, expect[t.id], t.id);
@@ -205,7 +205,7 @@ test('service page publishes the process and church features benchmarked on 2026
   const html = ekodiBizHomepageServiceHtml();
   assert.match(html, /data-homepage-process/);
   assert.equal((html.match(/<li><strong>/g) || []).length >= 6, true);
-  assert.match(html, /예배·설교 유튜브 영상 연결/);
+  assert.match(html, /설교 영상 유튜브 연결/);
   assert.match(html, /기존 홈페이지 자료 이전 상담/);
 });
 
@@ -239,4 +239,17 @@ test('warm redesign shows a phone preview with same-origin example photos and ke
   assert.match(html, /사진은 AI 연출 이미지/);
   assert.match(html, /\.showcase-list a:visited\{color:var\(--text\)!important/);
   assert.match(html, /data-hp-cta="apply"/);
+});
+
+test('church is a first-class homepage audience with per-plan church features (2026-12-10)', async () => {
+  const { HOMEPAGE_CHURCH_PLAN_FEATURES } = await import('../ekodibiz-homepage-service-page.js');
+  const church = HOMEPAGE_AUDIENCES.find((a) => a.id === 'church');
+  assert.equal(church.submitAs, 'community', 'stored under the existing DB audience');
+  assert.deepEqual(Object.keys(HOMEPAGE_CHURCH_PLAN_FEATURES), ['S1', 'S2', 'S3', 'S4']);
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-church-plans/);
+  assert.match(html, /audience:audience\(\)\.submitAs\|\|audience\(\)\.id/);
+  assert.match(html, /segment:audience\(\)\.id/);
+  assert.match(html, /대행 없음/);
+  for (const rows of Object.values(HOMEPAGE_CHURCH_PLAN_FEATURES)) for (const [, st] of rows) assert.ok(['auto', 'setup', 'planned'].includes(st));
 });

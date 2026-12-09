@@ -67,25 +67,28 @@ test('pages render honest status, KO/EN and no payment entry', () => {
   }
 });
 
-test('routing: pages, css, HEAD, unknown subpaths and methods', async () => {
-  for (const p of ['/churches', '/churches/', '/churches/references', '/churches/subscribe', '/churches/subscribe?lang=en']) {
+test('routing: church service merged into homepage subscription (2026-12-10)', async () => {
+  for (const p of ['/churches', '/churches/', '/churches/subscribe', '/churches/subscribe?lang=en']) {
     const res = await routeChurches(req(p));
-    assert.equal(res.status, 200, p);
-    assert.match(res.headers.get('content-type'), /text\/html/);
-    assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
-    assert.equal(res.headers.get('x-ekodi-route'), 'churches');
+    assert.equal(res.status, 308, p);
+    assert.equal(res.headers.get('location'), '/homepage?audience=church#church');
   }
-  assert.equal((await routeChurches(req('/churches?lang=en'))).headers.get('content-language'), 'en');
+  const refs = await routeChurches(req('/churches/references'));
+  assert.equal(refs.status, 200);
+  assert.match(refs.headers.get('content-type'), /text\/html/);
+  assert.match(refs.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(refs.headers.get('x-ekodi-route'), 'churches');
+  assert.equal((await routeChurches(req('/churches/references?lang=en'))).headers.get('content-language'), 'en');
   const css = await routeChurches(req('/churches/app.css'));
   assert.match(css.headers.get('content-type'), /text\/css/);
   assert.ok((await css.text()).includes('.ch-hero'));
-  assert.equal(await (await routeChurches(req('/churches', 'HEAD'))).text(), '');
+  assert.equal(await (await routeChurches(req('/churches/references', 'HEAD'))).text(), '');
   for (const later of ['/churches/studio', '/churches/admin', '/churches/x/y']) {
     const res = await routeChurches(req(later));
     assert.equal(res.status, 302, later);
-    assert.equal(res.headers.get('location'), '/churches');
+    assert.equal(res.headers.get('location'), '/homepage?audience=church');
     assert.equal(res.headers.get('cache-control'), 'no-store');
   }
-  assert.equal((await routeChurches(req('/churches/studio?lang=en'))).headers.get('location'), '/churches?lang=en');
+  assert.equal((await routeChurches(req('/churches/studio?lang=en'))).headers.get('location'), '/homepage?audience=church');
   assert.equal((await routeChurches(req('/churches', 'POST'))).status, 405);
 });
