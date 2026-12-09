@@ -172,7 +172,9 @@ async function loadYear(db, year) {
   const items = (budget.results || []).map(row => ({ ...row, budget:Number(row.budget) || 0 }));
   // 연도별 최신 통장사본(총회 결산 보고용 잔액 증빙) — 이미지는 총무만 /proofs/{id}로 본다.
   const latestProof = new Map((proofs?.results || []).map(row => [row.account_id, { id:row.id, uploadedAt:row.uploaded_at, published:Number(row.published) === 1 }]));
-  return { entries:buildEntries(entries.results || []), budget:{ items, accounts:(accounts.results || []).map(row => ({ ...row, balance:row.balance == null ? null : Number(row.balance), proof:latestProof.get(row.id) || null })) } };
+  // 이전에 찍은 사진까지 모두(최신순) — 총무가 다시 꺼내 볼 수 있게.
+  const proofHistory = [...(proofs?.results || [])].reverse().map(row => ({ id:row.id, accountId:row.account_id, uploadedAt:row.uploaded_at, published:Number(row.published) === 1 }));
+  return { entries:buildEntries(entries.results || []), budget:{ items, proofHistory, accounts:(accounts.results || []).map(row => ({ ...row, balance:row.balance == null ? null : Number(row.balance), proof:latestProof.get(row.id) || null })) } };
 }
 const categoriesOf = items => ({ in:[...new Set(items.filter(i => i.direction === 'in').map(i => i.name))], out:[...new Set(items.filter(i => i.direction === 'out').map(i => i.name))] });
 async function nextSeq(db, year, date) {
