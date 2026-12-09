@@ -1,4 +1,4 @@
-/* EKODI Print — 품목 카드에 판매가 "○○원~" 표시 (오프린트미식 상품 목록).
+/* EKODI Print — 품목 카드에 판매가 "○○원~" 표시 (상품 목록).
    외주 원가 품목은 Supabase print_price_from()가 계산한 판매가만 받는다(외주처·원가는 내부 정보, 2026-12-09).
    원가표가 없는 품목만 공개 단가표(unit-prices.json)로 계산한다. */
 'use strict';

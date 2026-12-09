@@ -141,7 +141,7 @@ test('manager 발주 관리: margin and vendor come only from the server quote f
   assert.match(hub,/print_service_operators\?select=role,active&user_id=eq\./);
   assert.match(hub,/\/rest\/v1\/print_quotes',\{method:'POST'/);
   assert.match(hub,/\/rest\/v1\/print_fulfillment_events',\{method:'POST'/);
-  assert.doesNotMatch(hub,/tosspayments|wowpress|ohprint|bluepaper/i,'no vendor names or payment SDK in the public bundle');
+  assert.doesNotMatch(hub,/tosspayments|https:\/\/(?!renzehysxirjilvdxacv)[a-z0-9.-]+\.(co\.kr|me|it)/i,'no outside vendor links or payment SDK in the public bundle');
 });
 
 

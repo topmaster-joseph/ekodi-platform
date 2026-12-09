@@ -2,7 +2,7 @@
 // 큐티인 Worker(ekodi-qtin-order)에 함께 배포되어 같은 실결제 상점(MID q_ekodib62hb) 키를 쓴다. 키는 Worker secret 에만 있다.
 //  • 금액은 서버가 Supabase 의 본인 주문(RLS, 고객 토큰)과 단가표로 다시 계산한다. 브라우저 금액은 쓰지 않는다.
 //  • 결제 승인 후 토스 결제 조회 결과(주문번호·금액·DONE)가 원장과 같을 때만 '결제 완료'로 기록한다.
-//  • 외주(와우프레스) 주문은 관리자가 직접 하고, 진행 단계(발주·발송·완료)만 관리자 토큰으로 기록한다.
+//  • 외주 주문은 관리자가 직접 하고, 진행 단계(발주·발송·완료)만 관리자 토큰으로 기록한다.
 import PRICES from './print-studio/unit-prices.json' with { type: 'json' };
 import * as ekodipay from './ekodipay-core.js';
 import { checkoutAmount } from './print-pay-core.js';
@@ -49,7 +49,7 @@ async function isManager(who, fetcher) {
   catch { return false; }
 }
 async function ownRows(who, ids, fetcher) {
-  const rows = await sb(who.token, `/rest/v1/print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,headline,fulfillment_mode,design_snapshot&id=in.(${ids.join(',')})`, fetcher);
+  const rows = await sb(who.token, `/rest/v1/print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,finish,headline,fulfillment_mode,design_snapshot&id=in.(${ids.join(',')})`, fetcher);
   return (Array.isArray(rows) ? rows : []).filter(r => r.owner_id === who.id);
 }
 /** 판매가 조회(공개 함수, 원가는 돌려주지 않는 anon 키로 호출). */

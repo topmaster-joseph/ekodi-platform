@@ -9,7 +9,7 @@ const prices = JSON.parse(readFileSync(new URL('../print-studio/unit-prices.json
 const hub = readFileSync(new URL('../print-studio/hub.js', import.meta.url), 'utf8');
 const UID = '11111111-1111-4111-8111-111111111111', OTHER = '22222222-2222-4222-8222-222222222222';
 const R1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', R2 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
-const card = (id = R1, extra = {}) => ({ id, owner_id: UID, product_key: 'cards', service_mode: 'ready_to_print', format_label: '명함 90×50 mm', quantity: 500, headline: '정찬균', fulfillment_mode: 'courier', design_snapshot: { sides: '단면' }, ...extra });
+const card = (id = R1, extra = {}) => ({ id, owner_id: UID, product_key: 'cards', service_mode: 'ready_to_print', format_label: '명함 90×50 mm', quantity: 500, headline: '정찬균', fulfillment_mode: 'courier', finish: '재단만 (90×50)', design_snapshot: { sides: '단면', paper: '스노우 250g 무코팅', color: '컬러' }, ...extra });
 
 const QUOTE = { cards: { '500|단면': 6010, '500|양면': 6730 }, banners: { '1|단면': 16560 } };
 const quote = async (k, label, qty, sides) => { const v = QUOTE[k]?.[`${qty}|${sides}`]; return k === 'booklets' ? null : v ? { sale: v } : null; };
@@ -17,10 +17,10 @@ const quote = async (k, label, qty, sides) => { const v = QUOTE[k]?.[`${qty}|${s
 test('vendor names and costs are internal: not in the public price table, page or repo migration data', () => {
   const pub = readFileSync(new URL('../print-studio/unit-prices.json', import.meta.url), 'utf8');
   assert.ok(!('vendor' in prices));
-  assert.doesNotMatch(pub, /와우프레스|오프린트미|블루페이퍼|wowpress|ohprint|bluepaper|원가|vendor_markup|min_margin/i);
+  assert.doesNotMatch(pub, /https?:\/\/|원가|vendor|min_margin/i);
   assert.deepEqual(Object.keys(prices.items), ['booklets']);
   for (const f of ['../print-studio/hub.js', '../print-studio/from-price.js', '../print-pay-worker.js', '../print-pay-core.js'])
-    assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /wowpress\.co\.kr|ohprint\.me|bluepaper\.co\.kr|unit_krw:\s*(580|2909|7\.5|2104)/, f);
+    assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /https:\/\/(?!renzehysxirjilvdxacv\.supabase\.co|js\.tosspayments\.com|ekodi\.kr)[a-z0-9.-]+\.(co\.kr|me|com|kr|it)/i, f);
   const mig = readFileSync(new URL('../supabase/migrations/20261209153000_print_private_vendor_pricing.sql', import.meta.url), 'utf8');
   assert.match(mig, /alter table public\.print_vendor_costs enable row level security/);
   assert.match(mig, /revoke all on table public\.print_vendor_costs from anon, authenticated/);
@@ -30,6 +30,28 @@ test('vendor names and costs are internal: not in the public price table, page o
   assert.match(mig, /total := cost \/ \(1 - r\.card_fee_rate\);/);
   assert.match(mig, /greatest\(total \* r\.markup, total \+ r\.min_margin_krw\)/);
   assert.doesNotMatch(mig, /insert into public\.print_vendor_costs/i, 'vendor data is entered in the operating DB only');
+});
+
+test('EKODI browser may POST only the read-only price RPCs (no order or payment writes)', async () => {
+  const w = await import('../scripts/ekodi-background-browser-worker.mjs');
+  const SB = 'https://renzehysxirjilvdxacv.supabase.co';
+  assert.equal(w.isAllowedPublicReadPost(SB + '/rest/v1/rpc/print_price_from'), true);
+  assert.equal(w.isAllowedPublicReadPost(SB + '/rest/v1/rpc/print_price_quote'), true);
+  assert.equal(w.isAllowedPublicReadPost(SB + '/rest/v1/print_requests'), false);
+  assert.equal(w.isAllowedPublicReadPost('https://ekodi.kr/print/pay/api/orders'), false);
+  const mig = readFileSync(new URL('../supabase/migrations/20261209153000_print_private_vendor_pricing.sql', import.meta.url), 'utf8');
+  assert.match(mig, /function public\.print_price_quote[\s\S]*?returns jsonb language plpgsql stable security definer/);
+  assert.match(mig, /function public\.print_price_from\(\) returns jsonb\nlanguage sql stable security definer/);
+});
+
+test('order form offers only the basic (lowest-price) spec per product, same as the server', async () => {
+  const { BASIC } = await import('../print-pay-core.js');
+  const src = hub.slice(hub.indexOf('const BASIC='), hub.indexOf('/* 2026-12-09 소유자 지시: 외주처·원가는 내부 정보.'));
+  const HB = new Function(src + 'return BASIC;')();
+  assert.deepEqual(HB, JSON.parse(JSON.stringify(BASIC)));
+  assert.match(hub, /const paper=el\('label',\{\},'용지·재질',el\('input',\{value:B\.paper,readonly:true/);
+  assert.match(hub, /const color=sel\('색상',\['컬러'\]\);/);
+  assert.match(hub, /const finish=sel\('후가공',\[B\.finish\]\);/);
 });
 
 test('browser and server both price vendor items only through print_price_quote', () => {
@@ -46,6 +68,9 @@ test('checkout amount: server quote + design fee, VAT, courier shipping 3,000원
   assert.equal((await checkoutAmount(prices, [card(R1, { fulfillment_mode: 'pickup' })], quote)).shipping, 0);
   assert.equal(await checkoutAmount(prices, [{ ...card(), quantity: 0 }], quote), null);
   assert.equal(await checkoutAmount(prices, [card()], async () => undefined), null, 'quote outage → no card payment');
+  assert.equal(await checkoutAmount(prices, [card(R1, { design_snapshot: { sides: '단면', paper: '반누보 250g', color: '컬러' } })], quote), null, 'non-basic paper → 담당자 견적');
+  assert.equal(await checkoutAmount(prices, [card(R1, { finish: '코팅' })], quote), null, 'non-basic finish → 담당자 견적');
+  assert.equal(await checkoutAmount(prices, [card(R1, { product_key: 'banners', format_label: '5000×900 mm', quantity: 1, finish: '열재단', design_snapshot: { sides: '양면', paper: '현수막천' } })], quote), null, 'banner is 단면 only');
   assert.equal(await printSale(prices, { product_key: 'booklets', format_label: 'A4 3단 접지 리플릿 · 297×210 mm', quantity: 500, design_snapshot: { sides: '양면' } }, quote) > 0, true, 'non-vendor item uses public table');
 });
 
@@ -127,8 +152,8 @@ test('status + manager progress: paid state visible to owner, progress writable 
   assert.equal((await progress(env, post('/print/pay/api/admin/progress', { orderId: data.orderId, step: 'vendor', ref: 'W123' }), { fetcher: supabase() })).status, 403);
   const mgr = supabase({ ops: [{ role: 'manager', active: true }] });
   assert.equal((await progress(env, post('/print/pay/api/admin/progress', { orderId: data.orderId, step: 'shipped', ref: 'T1' }), { fetcher: mgr })).status, 409, 'vendor order first');
-  assert.equal((await progress(env, post('/print/pay/api/admin/progress', { orderId: data.orderId, step: 'vendor', ref: '와우프레스 W123' }), { fetcher: mgr })).status, 200);
-  assert.equal(db.orders.get(data.orderId).vendor_ref, '와우프레스 W123');
+  assert.equal((await progress(env, post('/print/pay/api/admin/progress', { orderId: data.orderId, step: 'vendor', ref: '외주 W123' }), { fetcher: mgr })).status, 200);
+  assert.equal(db.orders.get(data.orderId).vendor_ref, '외주 W123');
 });
 
 test('checkout page: Toss SDK with nonce CSP, no secret, routed under /print/pay', async () => {

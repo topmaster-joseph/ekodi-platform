@@ -61,6 +61,10 @@ const dueHint=()=>el('small',{class:'hub-hint',id:'hubDueHint',text:'오늘부�
 let PRICES=null;
 async function loadPrices(){try{const r=await fetch('/print/unit-prices.json',{cache:'no-store'});PRICES=r.ok?await r.json():null;}catch{PRICES=null;}}
 function areaM2(label){const m=String(label||'').match(/(\d{2,5})\s*[×x*]\s*(\d{2,5})\s*mm/i);return m?(Number(m[1])*Number(m[2]))/1e6:0;}
+/* 기본 사양(최저가 기준): 이 사양만 자동 견적·결제. 다른 용지·코팅·후가공은 담당자 문의. */
+const BASIC={cards:{paper:'스노우 250g 무코팅',sides:['단면','양면'],finish:'재단만 (90×50)'},flyers:{paper:'아트지 100g',sides:['단면','양면'],finish:'재단만'},
+  banners:{paper:'현수막천',sides:['단면'],finish:'열재단'},posters:{paper:'스노우 200g',sides:['단면'],finish:'재단만'},
+  stickers:{paper:'아트지 스티커',sides:['단면'],finish:'사각 재단'},booklets:{paper:'스노우 150g',sides:['양면'],finish:'접지'}};
 /* 2026-12-09 소유자 지시: 외주처·원가는 내부 정보. 원가 품목의 판매가는 Supabase print_price_quote()가 계산해
    판매가만 돌려준다(관리자에게만 원가·업체 포함). 원가표가 없는 품목만 공개 단가표(items)로 계산한다. 서버 결제 금액도 같은 함수. */
 const QUOTES=new Map();
@@ -196,11 +200,13 @@ function orderFields(row,compact=false){
   const chips=el('span',{class:'hub-chips','aria-label':'빠른 수량 선택'},qs.map(q=>el('button',{type:'button',class:'chip',text:q.toLocaleString('ko-KR')+unit,'aria-label':q.toLocaleString('ko-KR')+unit+'로 설정',onclick:()=>{qty.value=q;refresh();}})));
   const stepper=el('span',{class:'hub-stepper'},el('button',{type:'button',class:'chip',text:'−','aria-label':'수량 줄이기',onclick:()=>step(-1)}),qty,el('span',{class:'hub-unit',text:unit}),el('button',{type:'button',class:'chip',text:'+','aria-label':'수량 늘리기',onclick:()=>step(1)}));
   const sel=(label,opts)=>el('label',{},label,el('select',{},opts.map(o=>el('option',{text:o}))));
-  const paper=el('label',{},'용지·재질',el('input',{maxlength:60,placeholder:row.product_key==='banners'?'현수막 천':'업체 추천'}));
-  const sides=sel('면',row.product_key==='banners'?['단면','양면']:['양면','단면']);
-  const color=sel('색상',['컬러','흑백']);
+  /* 2026-12-09 소유자 지시: 외주처 최저가 기준의 기본 사양으로만 판매한다(다른 용지·후가공은 문의). */
+  const B=BASIC[row.product_key]||BASIC.booklets;
+  const paper=el('label',{},'용지·재질',el('input',{value:B.paper,readonly:true,'aria-readonly':'true',class:'hub-fixed'}),el('small',{class:'hub-hint',text:'최저가 기본 사양 · 다른 용지·코팅·후가공은 문의'}));
+  const sides=sel('면',B.sides);
+  const color=sel('색상',['컬러']);
   const design=el('label',{},'디자인',el('select',{},[['self','직접 제작 (0원)'],['request','제작 의뢰 (+30,000원)']].map(([v,t])=>el('option',{value:v,text:t}))));
-  const finish=sel('후가공',row.product_key==='banners'?['열재단·아일렛','각목·끈','없음']:['없음','코팅','재단만']);
+  const finish=sel('후가공',[B.finish]);
   const fields={qty,est,refresh,paper:paper.querySelector('input'),sides:sides.querySelector('select'),color:color.querySelector('select'),finish:finish.querySelector('select'),design:design.querySelector('select')};
   fields.sides.addEventListener('change',refresh);fields.design.addEventListener('change',refresh);fields.color.addEventListener('change',refresh);
   const qtyLabel=el('label',{},'수량',el('span',{class:'hub-qtyrow'},stepper,chips));
@@ -408,7 +414,7 @@ function renderOrders(){
 }
 
 /* ---------- 진행 현황 ---------- */
-/* 오프린트미 주문/배송조회 참고: 썸네일 · 상태(희망 납기) · 견적 · 재주문 */
+/* 주문/배송조회: 썸네일 · 상태(희망 납기) · 견적 · 재주문 */
 const STATUS_TEXT=['접수 완료 · 견적 준비 중','견적 도착 · 승인 대기','견적 승인 · 결제 확인 대기','제작 진행 중','배송 중','제작·배송 완료'];
 async function statusThumb(row,box){
   try{const b=await designBlob(auth,row);
