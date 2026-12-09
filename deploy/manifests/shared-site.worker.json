@@ -2107,12 +2107,16 @@
       {
         "url": "https://ekodi.kr/insurance/admin",
         "statuses": [
-          302
+          200
         ],
         "redirect": "manual",
+        "expect": [
+          "에코디보험 관리자",
+          "return_to=https%3A%2F%2Fekodi.kr%2Finsurance%2Fadmin"
+        ],
         "headerExpect": [
-          "location: https://ekodi.kr/admin/services/insurance",
-          "x-ekodi-route: insurance-admin-handoff",
+          "x-ekodi-route: insurance-admin",
+          "x-robots-tag: noindex, nofollow, noarchive",
           "cache-control: no-store"
         ],
         "rollbackVerify": false
