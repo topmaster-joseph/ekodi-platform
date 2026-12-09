@@ -219,6 +219,7 @@ export function accountingView({ year, years, entries, budget, role }) {
     years,
     role,
     accounts: budget.accounts.map(account => ({ ...account, number: manager ? account.number : maskAccountNumber(account.number) })),
+    proofHistory: manager ? (budget.proofHistory || []) : [],
     budgetItems: budget.items,
     entries,
     summary: summarize(entries, budget),
