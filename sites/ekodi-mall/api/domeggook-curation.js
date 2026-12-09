@@ -32,8 +32,61 @@ export const CURATION_KEYWORDS = [
   // 반려동물
   ['반려동물 장난감', 1.1], ['고양이 스크래쳐', 1.1], ['강아지 방석', 1.15], ['강아지 옷', 1.15], ['반려동물 식기', 1.05], ['고양이 숨숨집', 1.1], ['배변봉투', 1.05],
   // 생활·잡화·문구
-  ['실내화', 1.1], ['우산', 1.0], ['에코백', 1.0], ['파우치', 1.0], ['여행용 파우치', 1.05], ['필통', 1.0], ['메모지', 0.95], ['쿠션 커버', 1.05], ['러그', 1.05], ['암막 커튼', 1.1]
+  ['실내화', 1.1], ['우산', 1.0], ['에코백', 1.0], ['파우치', 1.0], ['여행용 파우치', 1.05], ['필통', 1.0], ['메모지', 0.95], ['쿠션 커버', 1.05], ['러그', 1.05], ['암막 커튼', 1.1],
+  // 봄(새학기·이사·나들이)
+  ['피크닉 매트', 1.15], ['돗자리', 1.1], ['화분', 1.1], ['원예 용품', 1.05], ['이사 정리함', 1.05],
+  // 여름
+  ['냉감 이불', 1.2], ['쿨매트', 1.15], ['아쿠아슈즈', 1.15], ['비치타월', 1.1], ['모기장', 1.15], ['레인부츠', 1.05],
+  // 가을(추석·캠핑)
+  ['보자기', 1.1], ['캠핑 의자', 1.1]
 ];
+
+// EKODI-MALL-DOMEGGOOK-SEASON-001 (2026-12-10): 계절 키워드는 해당 기간(한국시간 월-일, 연말→연초 걸침 허용)에만
+// 새로 탐색·등록한다. 기간 밖 키워드는 탐색과 신규 등록에서 빠지고, 이미 등록된 상품은 그대로 두며
+// hourlyRatchet 의 판매성과 가중치로 자연스럽게 밀려난다. 표에 없는 키워드는 연중 키워드다.
+// 배송 리드타임을 고려해 크리스마스 상품은 12월 20일에 신규 등록을 멈춘다.
+const SEASON_WINDOWS = {
+  xmas: ['11-01', '12-20'],
+  newyear: ['11-15', '01-31'],
+  winter: ['10-15', '02-15'],
+  spring: ['02-01', '04-30'],
+  summer: ['05-01', '08-31'],
+  fall: ['09-01', '10-31']
+};
+export const KEYWORD_SEASONS = {
+  '크리스마스 장식': 'xmas', '크리스마스 트리': 'xmas', '선물 포장': 'xmas',
+  '다이어리': 'newyear', '캘린더': 'newyear',
+  '극세사 담요': 'winter', '무릎담요': 'winter', '수면양말': 'winter', '문풍지': 'winter', '단열 뽁뽁이': 'winter', '방한 장갑': 'winter',
+  '넥워머': 'winter', '귀마개': 'winter', '방한 모자': 'winter', '수면바지': 'winter', '털슬리퍼': 'winter', '방풍비닐': 'winter',
+  '극세사 이불': 'winter', '보온 도시락': 'winter', '차량 성에제거': 'winter',
+  '피크닉 매트': 'spring', '돗자리': 'spring', '화분': 'spring', '원예 용품': 'spring', '이사 정리함': 'spring',
+  '냉감 이불': 'summer', '쿨매트': 'summer', '아쿠아슈즈': 'summer', '비치타월': 'summer', '모기장': 'summer', '레인부츠': 'summer',
+  '보자기': 'fall', '캠핑 의자': 'fall'
+};
+
+/** 한국시간 기준 'MM-DD'. */
+export function kstMonthDay(date = new Date()) {
+  return new Date(date.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(5, 10);
+}
+
+export function seasonActive(season, date = new Date()) {
+  const win = SEASON_WINDOWS[season];
+  if (!win) return true;
+  const md = kstMonthDay(date);
+  const [from, to] = win;
+  return from <= to ? md >= from && md <= to : md >= from || md <= to;
+}
+
+export function keywordInSeason(keyword, date = new Date()) {
+  const season = KEYWORD_SEASONS[keyword];
+  return !season || seasonActive(season, date);
+}
+
+/** 지금 시즌이 아닌 키워드 목록(D1 바인딩 100개 제한 때문에 '포함'이 아니라 '제외' 목록으로 쓴다). */
+export function offSeasonKeywords(date = new Date()) {
+  return CURATION_KEYWORDS.map(([k]) => k).filter((k) => !keywordInSeason(k, date));
+}
+const notInSql = (column, list) => (list.length ? ` AND ${column} NOT IN (${list.map(() => '?').join(',')})` : '');
 const EXCLUDE = /(식품|간식|음료|커피|차\s?티백|건강|영양|비타민|화장품|크림|로션|세럼|샴푸|유아|아기|아동|어린이|키즈|베이비|충전|전기|배터리|USB|LED|전자|블루투스|무선|의료|마스크|핫팩|방향제|탈취제|세제|살균|소독|라이터|성인|식칼|과도|담배|전자담배|의약|렌즈|중고|리퍼)/i;
 const MIN_PRICE = 1500, MAX_PRICE = 40000;
 // 키워드별 imported 수가 상한(?) 이상인 키워드 — idx_supply_candidates_status_keyword로 imported 행만 읽는다.
@@ -73,17 +126,19 @@ export async function resolveCurationSeller(env) {
   return row ? { id: row.user_id, email: row.email, email_confirmed_at: 'seller-profile-verified' } : null;
 }
 
-async function nextKeyword(env) {
+async function nextKeyword(env, now = new Date()) {
   for (const [keyword] of CURATION_KEYWORDS) {
     await env.DB.prepare('INSERT INTO supply_curation_keywords (keyword) VALUES (?) ON CONFLICT(keyword) DO NOTHING').bind(keyword).run();
   }
-  const cutoff = new Date(Date.now() - RESCAN_MS).toISOString();
-  const row = await env.DB.prepare('SELECT keyword FROM supply_curation_keywords WHERE scanned_at IS NULL OR scanned_at<? ORDER BY scanned_at IS NOT NULL, scanned_at LIMIT 1').bind(cutoff).first();
+  const cutoff = new Date(now.getTime() - RESCAN_MS).toISOString();
+  const off = offSeasonKeywords(now);
+  const row = await env.DB.prepare(`SELECT keyword FROM supply_curation_keywords WHERE (scanned_at IS NULL OR scanned_at<?)${notInSql('keyword', off)}
+    ORDER BY scanned_at IS NOT NULL, scanned_at LIMIT 1`).bind(cutoff, ...off).first();
   return row?.keyword || '';
 }
 
-export async function discover(env, fetchImpl = fetch) {
-  const keyword = await nextKeyword(env);
+export async function discover(env, fetchImpl = fetch, { at = new Date() } = {}) {
+  const keyword = await nextKeyword(env, at);
   if (!keyword) return { scanned: '', added: 0 };
   const weight = (CURATION_KEYWORDS.find(([k]) => k === keyword) || [])[1] || 1;
   const params = new URLSearchParams({ ver: '4.1', mode: 'getItemList', aid: env.DOMEMAE_API_KEY, market: 'supply', om: 'json', kw: keyword, sz: '100', pg: '1', so: 'rd' });
@@ -116,7 +171,7 @@ export async function activeCuratedCount(env, sellerId) {
  *  - 대기 후보가 적으면 키워드 1개 탐색
  *  - 목표 미달이면 최고 점수 후보 최대 `perRun`개 가져와 게시
  */
-export async function runCuration(env, deps, { fetchImpl = fetch, perRun = 3 } = {}) {
+export async function runCuration(env, deps, { fetchImpl = fetch, perRun = 3, now = new Date() } = {}) {
   if (!env?.DB || !env.DOMEMAE_API_KEY) return { skipped: 'no-key' };
   if (String(env.DOMEGGOOK_CURATION_ENABLED || '').toLowerCase() !== 'true') return { skipped: 'disabled' };
   const target = Math.max(0, Math.min(2000, Number(env.DOMEGGOOK_CURATION_TARGET) || 100));
@@ -125,23 +180,24 @@ export async function runCuration(env, deps, { fetchImpl = fetch, perRun = 3 } =
   if (!seller) return { skipped: 'no-seller' };
   const active = await activeCuratedCount(env, seller.id);
   if (active >= target) return { active, target, done: true };
-  const summary = { active, target, imported: 0, rejected: 0 };
+  const off = offSeasonKeywords(now);
+  const summary = { active, target, imported: 0, rejected: 0, offSeason: off.length };
   // 키워드 상한에 걸리지 않은 대기 후보만 센다(상한에 막힌 후보가 쌓여 탐색이 멈추지 않도록).
   // D1 읽기 절감(2026-12-06): 후보마다 상관 부분질의로 imported를 다시 세던 방식이 실행당 약 950만 행을 읽어
   // 월 D1 읽기의 94%를 차지했다. 상한에 도달한 키워드를 한 번만 집계해 제외한다(결과 동일).
   const queued = await env.DB.prepare(`SELECT COUNT(*) n FROM supply_candidates c WHERE c.status='new'
-    AND c.keyword NOT IN (${SATURATED_KEYWORDS_SQL})`).bind(perKeyword).first();
+    AND c.keyword NOT IN (${SATURATED_KEYWORDS_SQL})${notInSql('c.keyword', off)}`).bind(perKeyword, ...off).first();
   const intervalMin = Math.max(10, Number(env.DOMEGGOOK_DISCOVERY_INTERVAL_MIN) || DEFAULT_DISCOVERY_INTERVAL_MIN);
   const lastScan = await env.DB.prepare('SELECT MAX(scanned_at) t FROM supply_curation_keywords').first();
   const hourlyDue = !lastScan?.t || Date.now() - Date.parse(lastScan.t) >= intervalMin * 60 * 1000;
-  if (hourlyDue || Number(queued?.n || 0) < 5) summary.discovery = await discover(env, fetchImpl);
+  if (hourlyDue || Number(queued?.n || 0) < 5) summary.discovery = await discover(env, fetchImpl, { at: now });
   // 시간별로 올라가는 최소점수와 키워드 성과 가중치를 반영해 선정한다.
   const minScore = Number(await getState(env, 'min_score', '0')) || 0;
   const picks = await env.DB.prepare(`SELECT c.item_no,c.keyword,c.title FROM supply_candidates c
     LEFT JOIN supply_curation_keywords k ON k.keyword=c.keyword
     WHERE c.status='new' AND c.score * COALESCE(k.weight_adj,1) >= ?
-      AND c.keyword NOT IN (${SATURATED_KEYWORDS_SQL})
-    ORDER BY c.score * COALESCE(k.weight_adj,1) DESC LIMIT ?`).bind(minScore, perKeyword, Math.min(perRun, target - active)).all();
+      AND c.keyword NOT IN (${SATURATED_KEYWORDS_SQL})${notInSql('c.keyword', off)}
+    ORDER BY c.score * COALESCE(k.weight_adj,1) DESC LIMIT ?`).bind(minScore, perKeyword, ...off, Math.min(perRun, target - active)).all();
   const approved = await supplyApproved(env);
   summary.approved = approved;
   summary.minScore = minScore;

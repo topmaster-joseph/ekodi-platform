@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { runSupplyCuration } from './worker.js';
-import { scoreListItem } from './domeggook-curation.js';
+import { scoreListItem, keywordInSeason, offSeasonKeywords, kstMonthDay, CURATION_KEYWORDS, KEYWORD_SEASONS } from './domeggook-curation.js';
 
 function d1(db) {
   const wrap = (sql) => { const stmt = db.prepare(sql); let args = []; const api = {
@@ -90,4 +90,42 @@ test('a new keyword is sourced every hour even when the queue is full', async ()
 test('curation is off unless enabled and needs a verified EKODIan seller', async () => {
   assert.equal((await runSupplyCuration(setup({ DOMEGGOOK_CURATION_ENABLED: 'false' }).env)).skipped, 'disabled');
   assert.equal((await runSupplyCuration(setup({ MALL_CURATION_SELLER_EMAIL: 'none@x.kr' }).env)).skipped, 'no-seller');
+});
+
+// EKODI-MALL-DOMEGGOOK-SEASON-001
+test('seasonal keywords follow KST windows, including year-end wrap', () => {
+  const at = (iso) => new Date(iso);
+  assert.equal(kstMonthDay(at('2026-12-20T14:59:00Z')), '12-20');
+  assert.equal(kstMonthDay(at('2026-12-20T15:00:00Z')), '12-21', 'KST midnight boundary');
+  assert.equal(keywordInSeason('크리스마스 트리', at('2026-12-10T00:00:00Z')), true);
+  assert.equal(keywordInSeason('크리스마스 트리', at('2026-12-21T00:00:00Z')), false);
+  assert.equal(keywordInSeason('다이어리', at('2027-01-15T00:00:00Z')), true, 'newyear wraps into January');
+  assert.equal(keywordInSeason('수면양말', at('2027-02-20T00:00:00Z')), false);
+  assert.equal(keywordInSeason('피크닉 매트', at('2027-03-10T00:00:00Z')), true);
+  assert.equal(keywordInSeason('냉감 이불', at('2026-12-10T00:00:00Z')), false);
+  assert.equal(keywordInSeason('차량용 수납', at('2026-07-01T00:00:00Z')), true, 'untagged keywords are year-round');
+});
+
+test('every seasonal tag points at a real keyword and off-season lists stay under the D1 bind limit', () => {
+  const all = new Set(CURATION_KEYWORDS.map(([k]) => k));
+  for (const k of Object.keys(KEYWORD_SEASONS)) assert.ok(all.has(k), k);
+  assert.equal(all.size, CURATION_KEYWORDS.length, 'no duplicate keywords');
+  for (let m = 0; m < 12; m += 1) {
+    const off = offSeasonKeywords(new Date(Date.UTC(2027, m, 15)));
+    assert.ok(off.length + 4 < 100, `month ${m + 1}: ${off.length}`);
+  }
+  for (const [k] of CURATION_KEYWORDS) assert.doesNotMatch(k, /(충전|전기|USB|LED|핫팩|식품|화장품)/, `regulated keyword ${k}`);
+});
+
+test('off-season candidates are neither discovered nor imported', async () => {
+  const { db, env } = setup();
+  const now = new Date('2027-03-10T03:00:00Z');
+  const scannedRecently = new Date(now.getTime() - 60 * 1000).toISOString();
+  for (const [k] of CURATION_KEYWORDS) db.prepare('INSERT INTO supply_curation_keywords (keyword,scanned_at) VALUES (?,?)').run(k, KEYWORD_SEASONS[k] === 'spring' ? null : scannedRecently);
+  db.prepare("INSERT INTO supply_candidates (item_no,keyword,title,price,rank_pos,score,status,reason,created_at,updated_at) VALUES ('9001','크리스마스 트리','트리 세트',9000,1,0.99,'new','',?,?)").run(scannedRecently, scannedRecently);
+  const calls = [];
+  const r = await runSupplyCuration(env, { fetchImpl: fakeFetch(calls), now });
+  assert.equal(r.discovery?.scanned && KEYWORD_SEASONS[r.discovery.scanned], 'spring');
+  const xmas = db.prepare("SELECT status FROM supply_candidates WHERE item_no='9001'").get();
+  assert.equal(xmas.status, 'new', 'off-season candidate left untouched');
 });
