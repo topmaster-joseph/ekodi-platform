@@ -14,3 +14,20 @@ test('registration panel keeps forms in a main column and account status in a si
   assert.match(css,/\.christmas-apply-layout\{display:grid;grid-template-columns:minmax\(0,1\.6fr\) minmax\(260px,1fr\)/);
   assert.match(css,/@media\(max-width:860px\)\{\s*\.christmas-page \.christmas-apply-layout\{grid-template-columns:1fr\}/);
 });
+
+test('Christmas detail page has a 관련사진 tab with the seven preparation photos served as mission assets',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {renderMissionChristmas2026}=await import('../mission-christmas-2026-page.js');
+  const {PREP_PHOTOS}=await import('../christmas-2026-prep-photos.js');
+  const act=[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}];
+  const r=renderMissionChristmas2026({activities:act});const html=typeof r==='string'?r:await r.text();
+  assert.ok(html.indexOf('data-christmas-tab="photos"')<html.indexOf('data-christmas-tab="apply"'));
+  assert.ok(html.indexOf('id="photos" data-christmas-panel')<html.indexOf('id="apply" data-christmas-panel'));
+  assert.equal(PREP_PHOTOS.length,7);
+  const worker=await readFile(new URL('../space-worker.js',import.meta.url),'utf8');
+  for(const [file] of PREP_PHOTOS){
+    assert.ok(html.includes('src="/mission/assets/'+file+'"'));
+    assert.ok(worker.includes("['/ekodimission/assets/"+file+"','/"+file+"']"));
+    const jpg=await readFile(new URL('../space/'+file,import.meta.url));assert.equal(jpg[0],0xff);assert.ok(jpg.length<300*1024);
+  }
+});
