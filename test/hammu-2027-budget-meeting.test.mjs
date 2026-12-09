@@ -58,3 +58,13 @@ test('admin budget screen renders the church dues table', async () => {
   assert.match(js, /교회별 상회비 배정/);
   assert.match(js, /duesAllocations/);
 });
+
+test('2027 approval follow-up: owner-confirmed 12/8 date, draft-only approval, applied once', () => {
+  const ap = fs.readFileSync(new URL('../supabase/migrations/20261209170000_hammu_2027_budget_approve.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(ap, /\b(drop|truncate)\b|delete\s+from/i);
+  assert.match(ap, /fiscal_year = 2027 and status = 'draft'/);
+  assert.match(ap, /set held_at = '2026-12-08 00:00:00\+09'/);
+  assert.match(ap, /budget_over_target/);
+  assert.match(wf, /'"hammu_2027_budget_approved":true'/);
+  assert.match(wf, /apply_migration "\$HAMMU_2027_BUDGET_APPROVE_MIGRATION"/);
+});
