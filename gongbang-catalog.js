@@ -1,6 +1,8 @@
 // EKODI GONGBANG (에코디공방) — public catalog and AI estimate rules.
-// Phase 1: public, read-only surface. No payments, no server writes, no
-// partner or price claims. Every estimate is labelled as unconfirmed.
+// Public catalog. AI estimates stay labelled as unconfirmed; only the goods
+// list prices below are published (basic spec, VAT excluded). Payment is a
+// staff-issued EKODIPAY payment link (EKODIBIZ, Toss MID q_ekodib62hb) sent
+// after staff check the design file — no card form or charge on this surface.
 
 export const GONGBANG_META = Object.freeze({
   serviceId: 'gongbang',
@@ -15,7 +17,8 @@ export const GONGBANG_META = Object.freeze({
   sideEffects: 'none',
   commercialSubject: 'EKODIBIZ',
   intake: 'signed-in-members',
-  payments: 'disabled',
+  payments: 'staff-issued-link',
+  paymentMerchant: 'EKODIBIZ',
 });
 
 // status: live = 안내·계획·예상 범위를 이 화면에서 바로 사용 / linked = 운영 중인 에코디 서비스로 연결
@@ -45,8 +48,52 @@ export const GONGBANG_FLOW = Object.freeze([
 const LEVELS = Object.freeze({ basic:0.8, standard:1, premium:1.6 });
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
+// GONGBANG-PRICE-001 (2026-12-09, owner delegated pricing): goods list prices.
+// Same rule family as EKODI Print — supplier cost (internal, never published)
+// with card fee, ×1.2 markup or +3,000원 minimum margin, competitive with the
+// market. Unit prices are per piece, VAT excluded; basic spec only.
+export const GONGBANG_PRICING = Object.freeze({
+  version: '2026-12-09', currency: 'KRW', vatRate: 0.1, vatIncluded: false,
+  designFeeKrw: 30000, shippingKrw: 3000, freeShippingOverKrw: 30000,
+  merchant: 'EKODIBIZ', payment: 'ekodipay-link',
+});
+const P = (o) => Object.freeze({ ...o, tiers: Object.freeze(o.tiers.map((t) => Object.freeze(t))) });
+export const GONGBANG_PRICE_LIST = Object.freeze([
+  P({ id:'mug', module:'goods', item:'머그컵', itemEn:'Mugs', spec:'화이트 머그 11oz · 한 면 컬러 인쇄', specEn:'White 11oz mug · one-side colour print', minQty:10, maxQty:1000, tiers:[[10,4900],[50,3900],[100,3200]] }),
+  P({ id:'ecobag', module:'goods', item:'에코백', itemEn:'Tote bags', spec:'캔버스 에코백 M · 한 면 1도 인쇄', specEn:'Canvas tote M · one-side 1-colour print', minQty:10, maxQty:1000, tiers:[[10,5900],[50,4500],[100,3600]] }),
+  P({ id:'tshirt', module:'goods', item:'티셔츠', itemEn:'T-shirts', spec:'면 반팔 티셔츠 · 앞면 1도 인쇄', specEn:'Cotton tee · front 1-colour print', minQty:10, maxQty:1000, tiers:[[10,9900],[50,8500],[100,7500]] }),
+  P({ id:'keyring', module:'goods', item:'키링', itemEn:'Key rings', spec:'투명 아크릴 키링 50mm · 양면 인쇄', specEn:'Clear acrylic 50mm · two-side print', minQty:30, maxQty:2000, tiers:[[30,2500],[100,1900],[300,1500]] }),
+]);
+const won10 = (n) => Math.round(n / 10) * 10;
+
+/** Goods list-price quote. Server-side numbers; payment is a staff-issued link for this total. */
+export function quoteGongbang(input = {}){
+  const id = String(input.item ?? '').trim();
+  const p = GONGBANG_PRICE_LIST.find((x) => x.id === id || x.item === id || x.itemEn === id);
+  if(!p) return { ok:false, error:'no_list_price', confirmed:false };
+  const raw = String(input.quantity ?? '').trim();
+  if(!/^\d{1,5}$/.test(raw)) return { ok:false, error:'invalid_quantity', confirmed:false };
+  const quantity = Number(raw);
+  if(quantity < p.minQty) return { ok:false, error:'below_minimum', minQty:p.minQty, item:p.id, confirmed:false };
+  if(quantity > p.maxQty) return { ok:false, error:'consult', maxQty:p.maxQty, item:p.id, confirmed:false };
+  const design = input.design === true || input.design === '1' || input.design === 'true';
+  let unit = p.tiers[0][1];
+  for(const [q, u] of p.tiers) if(quantity >= q) unit = u;
+  const goods = unit * quantity, designFee = design ? GONGBANG_PRICING.designFeeKrw : 0;
+  const supply = goods + designFee, vat = won10(supply * GONGBANG_PRICING.vatRate);
+  const withVat = supply + vat;
+  const shipping = withVat <= GONGBANG_PRICING.freeShippingOverKrw ? GONGBANG_PRICING.shippingKrw : 0;
+  return {
+    ok:true, kind:'list-price', item:p.id, itemName:p.item, itemNameEn:p.itemEn, spec:p.spec, specEn:p.specEn,
+    quantity, unit, goods, design:designFee, supply, vat, shipping, total: withVat + shipping, currency:'KRW',
+    version:GONGBANG_PRICING.version, confirmed:false, payment:'ekodipay-link',
+    notice:'기본 사양 정가(부가세 별도 단가)입니다. 의뢰 후 담당자가 파일·시안을 확인하고 이 금액의 결제링크(토스·에코디비즈)를 보내 드립니다. 사양이 바뀌면 다시 안내합니다.',
+    noticeEn:'Basic-spec list price (unit prices exclude VAT). After you request, staff check your file and send a payment link (Toss, EKODIBIZ) for this total. Spec changes are re-quoted.',
+  };
+}
+
 export function getGongbangCatalog(){
-  return { meta: GONGBANG_META, modules: GONGBANG_MODULES, flow: GONGBANG_FLOW, levels: Object.keys(LEVELS) };
+  return { meta: GONGBANG_META, modules: GONGBANG_MODULES, flow: GONGBANG_FLOW, levels: Object.keys(LEVELS), pricing: GONGBANG_PRICING, prices: GONGBANG_PRICE_LIST };
 }
 
 // Rough, unconfirmed range. Quantity discount: 10+ → 0.9, 50+ → 0.8, 200+ → 0.7.
