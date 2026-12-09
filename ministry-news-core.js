@@ -545,7 +545,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 
 <section class="pane" id="pane-log" hidden><div class="panel"><table><thead><tr><th>날짜</th><th>소속</th><th>제목</th><th>대상</th><th>상태</th></tr></thead><tbody id="logList"></tbody></table></div></section>
 </main>
-<script>(${adminClient.toString()})()</script>
+<script>var __name=function(f){return f};(${adminClient.toString()})()</script>
 </body></html>`;
 }
 
