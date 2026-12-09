@@ -107,6 +107,18 @@ function quoteText(print,design,recv){
     +(recv==='courier'?' · 배송비 '+(ship?won(ship)+' (3만 원 이하 주문)':'무료'):' · 택배 시 3만 원 이하 배송비 3,000원')
     +' · 결제 예정 '+won(inc+ship)+' · 단가 기준 '+PRICES.version;
 }
+/* 견적을 한눈에: 1줄 결제 예정(큰 글씨) · 2줄 내역 · 3줄 배송·단가 기준 (전체 문장은 aria-label/title) */
+function quoteLines(node,main,sub,note,full){
+  node.replaceChildren(el('strong',{class:'q-main',text:main}),sub?el('span',{class:'q-sub',text:sub}):null,note?el('small',{class:'q-note',text:note}):null);
+  node.setAttribute('aria-label',full);node.title=full;
+}
+function paintQuote(node,print,design,recv){
+  const full=quoteText(print,design,recv);
+  if(!print){node.textContent=full;node.removeAttribute('aria-label');return;}
+  const sub=print+design,inc=withVat(sub),ship=shippingFor(inc,recv);
+  quoteLines(node,'결제 예정 '+won(inc+ship),'인쇄 '+won(print)+' · 제작 '+won(design)+' · 부가세 포함',
+    (recv==='courier'?(ship?'배송비 '+won(ship)+' 포함':'배송비 무료'):'택배 시 3만 원 이하 배송비 3,000원')+' · 단가 '+PRICES.version,full);
+}
 const withVat=v=>Math.round(v*(1+Number((PRICES&&PRICES.pricing&&PRICES.pricing.vat_rate)??0.1))/10)*10;
 const estimateText=v=>v?'자동 견적 '+won(v)+' (부가세 별도) · 부가세 포함 '+won(withVat(v))+' · 단가 기준 '+PRICES.version:'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v===undefined||v===null||v===false)continue;if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,'');else e.setAttribute(k,String(v));}for(const c of kids.flat())if(c!==null&&c!==undefined&&c!==false)e.append(c);return e;}
@@ -191,7 +203,7 @@ function orderFields(row,compact=false){
     if(print===undefined){fetchQuote(row.product_key,row.format_label,n,o.sides).then(()=>{if(Number(qty.value)===n&&fields.sides.value===o.sides)refresh();});est.textContent='견적 계산 중…';est.dataset.priced='false';fields.print=null;return null;}
     const design=fields.design.value==='request'?FEES().design_request_krw:0,v=print?print+design:null;
     fields.print=print;fields.designFee=design;
-    est.textContent=quoteText(print,design,fields.recv?fields.recv.value:'');est.dataset.priced=String(!!v);
+    paintQuote(est,print,design,fields.recv?fields.recv.value:'');est.dataset.priced=String(!!v);
     // 금액이 바뀔 때만 '견적 확인' 체크를 해제한다 (주문 버튼의 재계산으로는 해제하지 않음)
     const key=String(v)+'|'+(v?shippingFor(withVat(v),fields.recv?fields.recv.value:''):0);if(est.dataset.amount!==key){est.dataset.amount=key;est.dispatchEvent(new Event('estimate'));}return v;};
   qty.addEventListener('input',refresh);
@@ -283,10 +295,10 @@ async function showDesign(row,box){
   const seq=++previewSeq;
   const pv=el('div',{class:'hub-preview',text:'미리보기 불러오는 중…'});
   const {grid,fields}=orderFields(row);
-  const confirm=el('label',{class:'hub-confirm',hidden:true},el('input',{type:'checkbox'}),' 견적 금액 확인');
+  const confirm=el('label',{class:'hub-confirm',hidden:true},el('input',{type:'checkbox'}),' 금액 확인');
   const ok=confirm.querySelector('input');
   const go=el('button',{type:'button',class:'button primary hub-go',text:'인쇄 주문하기'});
-  const gate=()=>{const priced=fields.est.dataset.priced==='true';confirm.hidden=!priced;if(!priced)ok.checked=false;go.disabled=priced&&!ok.checked;go.textContent=priced?'견적 확인 후 주문하기':'인쇄 주문하기';};
+  const gate=()=>{const priced=fields.est.dataset.priced==='true';confirm.hidden=!priced;if(!priced)ok.checked=false;go.disabled=priced&&!ok.checked;go.textContent=priced&&!ok.checked?'금액 확인 후 주문':'인쇄 주문하기';};
   fields.est.addEventListener('estimate',()=>{ok.checked=false;gate();});ok.addEventListener('change',gate);gate();
   go.addEventListener('click',async()=>{go.disabled=true;placed.length=0;try{const d=readFields(fields);if(d.estimate&&!ok.checked)throw Error('quote');d.shipping=d.estimate?shippingFor(withVat(d.estimate),d.recv):0;const attached=await placeOrder(row,d);say('주문 접수 · '+row.title+' '+d.quantity.toLocaleString('ko-KR')+'개'+(d.estimate?' · 견적 '+won(d.estimate):'')+(attached?'':' (파일 첨부 재확인 필요)'));const ids=placed.splice(0);go.replaceWith(ids.length?payButton(ids):el('a',{class:'button primary hub-go',href:'/print/status/',text:'접수됨 · 진행 현황 보기'}));}catch(e){say(orderError(e),true);gate();}});
   const versions=row._versions>1?' · 이전 판 '+(row._versions-1)+'건 보관':'';
@@ -353,15 +365,16 @@ function renderOrders(){
   const recvSel=el('select',{},[['discuss','협의'],['pickup','직접 수령'],['courier','택배']].map(([v,t])=>el('option',{value:v,text:t})));
   const submit=el('button',{type:'button',class:'button primary hub-go',disabled:true,text:'주문할 시안을 선택하세요'});
   const total=el('p',{class:'hub-estimate hub-total','aria-live':'polite'});
-  const confirm=el('label',{class:'hub-confirm',hidden:true},el('input',{type:'checkbox'}),' 견적 금액 확인');
+  const confirm=el('label',{class:'hub-confirm',hidden:true},el('input',{type:'checkbox'}),' 금액 확인');
   const ok=confirm.querySelector('input');
   const gate=()=>{
     const items=[...picked.values()],priced=items.map(x=>x.fields.refresh()).filter(Boolean),sum=priced.reduce((a,b)=>a+b,0);
     const inc=withVat(sum),ship=shippingFor(inc,recvSel.value);
-    total.textContent=!items.length?'':priced.length?'자동 견적 합계 '+won(sum)+' (인쇄+제작, 부가세 별도) · 부가세 포함 '+won(inc)+(recvSel.value==='courier'?' · 배송비 '+(ship?won(ship):'무료'):' · 택배 시 3만 원 이하 배송비 3,000원')+' · 결제 예정 '+won(inc+ship)+(priced.length<items.length?' · '+(items.length-priced.length)+'건은 접수 후 담당자 견적':''):'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
+    const totalFull=!items.length?'':priced.length?'자동 견적 합계 '+won(sum)+' (인쇄+제작, 부가세 별도) · 부가세 포함 '+won(inc)+(recvSel.value==='courier'?' · 배송비 '+(ship?won(ship):'무료'):' · 택배 시 3만 원 이하 배송비 3,000원')+' · 결제 예정 '+won(inc+ship)+(priced.length<items.length?' · '+(items.length-priced.length)+'건은 접수 후 담당자 견적':''):'자동 견적 준비 중 · 접수 후 담당자가 견적을 드립니다';
     confirm.hidden=!priced.length;if(!priced.length)ok.checked=false;
     submit.disabled=!items.length||(priced.length>0&&!ok.checked);
-    submit.textContent=!items.length?'주문할 시안을 선택하세요':(priced.length?'견적 확인 후 ':'')+'선택 '+items.length+'건 주문 신청';
+    if(items.length&&priced.length)quoteLines(total,'결제 예정 '+won(inc+ship)+' · '+items.length+'건','인쇄+제작 '+won(sum)+' · 부가세 포함'+(priced.length<items.length?' · '+(items.length-priced.length)+'건 담당자 견적':''),recvSel.value==='courier'?(ship?'배송비 '+won(ship)+' 포함':'배송비 무료'):'택배 시 3만 원 이하 배송비 3,000원',totalFull);else{total.textContent=totalFull;total.removeAttribute('aria-label');}
+    submit.textContent=!items.length?'주문할 시안을 선택하세요':priced.length&&!ok.checked?'금액 확인 후 주문':items.length+'건 주문 신청';
   };
   const list=el('div',{class:'hub-orderlist'});
   for(const [k,n] of KINDS){
