@@ -29,9 +29,10 @@ test('gongbang is registered as a reserved path on the shared Experience runtime
   assert.match(read('experience-worker.js'), /from '\.\/gongbang-surface\.js'/);
 });
 
-test('catalog is honest: no payments, no intake, no personal data', () => {
+test('catalog is honest: no charge on this surface, staff-issued pay links, no personal data', () => {
   const c = getGongbangCatalog();
-  assert.equal(c.meta.payments, 'disabled');
+  assert.equal(c.meta.payments, 'staff-issued-link');
+  assert.equal(c.meta.paymentMerchant, 'EKODIBIZ');
   assert.equal(c.meta.intake, 'signed-in-members');
   assert.equal(c.meta.dataPolicy, 'no-personal-data');
   assert.ok(GONGBANG_MODULES.length >= 10);
