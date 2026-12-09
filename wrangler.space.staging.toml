@@ -5,11 +5,15 @@ workers_dev = true
 preview_urls = false
 
 [vars]
+HOMEPAGE_AI_PHOTOS = "on"
 DATA_ENABLED = "false"
 DATA_MODE = "isolated-staging"
 SUPABASE_URL = ""
 SUPABASE_PUBLISHABLE_KEY = ""
 AUTH_URL = "https://ekodi.kr/auth/?site=space"
+
+[ai]
+binding = "AI"
 
 [assets]
 directory = "./space"
