@@ -1,23 +1,25 @@
-.sms-main{max-width:960px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:16px}
-.sms-hero h1{margin:4px 0 8px;font-size:clamp(1.6rem,4vw,2.3rem)}
-.sms-hero .lead{max-width:62ch;line-height:1.6}
-.sms-card{background:var(--surface,#fff);border:1px solid var(--line,#e3e6ea);border-radius:16px;padding:18px;display:grid;gap:12px;min-width:0}
+.sms-main{display:grid;gap:16px;min-width:0}
+.sms-card{border:1px solid rgba(127,127,127,.28);border-radius:16px;padding:18px;display:grid;gap:12px;min-width:0}
 .sms-card h2{margin:0;font-size:1.15rem}
+.sms-card h2 small{font-weight:400;opacity:.75;font-size:.85rem}
+.sms-big{font-size:1.05rem;padding:14px 18px}
+.sms-login{justify-self:start}
 .sms-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sms-row input{flex:1 1 180px;min-width:0;padding:10px;border:1px solid var(--line,#d5d9de);border-radius:10px}
-.sms-issued{border:1px dashed #c58b00;background:#fff9e8;border-radius:12px;padding:12px;display:grid;gap:6px;min-width:0}
-.sms-code{display:block;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;background:#f4f5f7;border-radius:8px;padding:8px;font-size:.85rem;margin:0}
+.sms-code{display:block;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;background:rgba(127,127,127,.14);border-radius:8px;padding:10px;font-size:.9rem;margin:0;user-select:all}
+.sms-steps{margin:0;padding-left:1.2em;display:grid;gap:6px;line-height:1.55}
 .sms-devices{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.sms-devices li{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;border:1px solid var(--line,#e3e6ea);border-radius:10px;padding:10px}
+.sms-devices li{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;border:1px solid rgba(127,127,127,.28);border-radius:10px;padding:10px;min-width:0}
 .sms-head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
 .sms-filters{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line,#d5d9de);background:#fff;border-radius:999px;padding:6px 10px;cursor:pointer}
-.chip.current{background:#1f3b5b;color:#fff;border-color:#1f3b5b}
+.chip{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:999px;padding:6px 10px;cursor:pointer}
+.chip.current{background:#1f6feb;color:#fff;border-color:#1f6feb}
 .sms-inbox{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.sms-inbox li{border:1px solid var(--line,#e3e6ea);border-radius:12px;padding:10px 12px;display:grid;gap:4px;min-width:0}
-.sms-inbox li.smishing_suspect{border-color:#d33;background:#fff3f3}
-.sms-meta{display:flex;flex-wrap:wrap;gap:8px;font-size:.82rem;color:#5b6570}
+.sms-inbox li{border:1px solid rgba(127,127,127,.28);border-radius:12px;padding:10px 12px;display:grid;gap:4px;min-width:0}
+.sms-inbox li.smishing_suspect{border-color:#e5484d;background:rgba(229,72,77,.1)}
+.sms-meta{display:flex;flex-wrap:wrap;gap:8px;font-size:.82rem;opacity:.8}
 .sms-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .sms-tag{font-weight:700}
-.sms-status{margin:0;color:#5b6570}
-.danger{color:#b42318}
+.sms-status{margin:0}
+.sms-status.ok{color:#2da44e}
+.sms-status.err{color:#e5484d}
+.danger{color:#e5484d}

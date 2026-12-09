@@ -8,6 +8,9 @@ export const SMS_BRIDGE_CATEGORIES=Object.freeze(['otp','smishing_suspect','paym
 export const SMS_BRIDGE_MAX_REQUEST_BYTES=16*1024;
 export const SMS_BRIDGE_MAX_BODY=2000;
 export const SMS_BRIDGE_INGEST_PATH='/api/sms-bridge/ingest';
+// 한 주소 방식: 전달 앱에는 이 주소 하나만 넣는다. 키는 '내 문자함에 쓰기'만 가능하고 언제든 해제할 수 있다.
+export const SMS_BRIDGE_KEY_PATH_PREFIX='/api/sms-bridge/in/';
+export function isSmsBridgePath(pathname=''){return pathname===SMS_BRIDGE_INGEST_PATH||String(pathname).startsWith(SMS_BRIDGE_KEY_PATH_PREFIX)}
 
 const OTP_RE=/(인증\s*번호|인증\s*코드|인증|본인\s*확인|승인\s*번호|보안\s*코드|비밀\s*번호|OTP|verification|passcode|\bcode\b)/i;
 const URL_RE=/(https?:\/\/|www\.|\b[a-z0-9-]+\.(?:kr|com|net|me|ly|io|xyz|top|shop|site|link|click|cc|co)\b(?:\/|$))/i;
@@ -108,7 +111,9 @@ export function extractBridgeToken(request,parsed={}){
   const auth=clean(request.headers.get('authorization'),300);
   const header=auth.toLowerCase().startsWith('bearer ')?auth.slice(7).trim():'';
   const fromBody=parsed&&typeof parsed==='object'?clean(parsed.token||parsed.ekodi_token,120):'';
-  const token=header||fromBody;
+  let fromPath='';
+  try{const path=new URL(request.url).pathname,at=path.indexOf(SMS_BRIDGE_KEY_PATH_PREFIX);if(at>=0)fromPath=decodeURIComponent(path.slice(at+SMS_BRIDGE_KEY_PATH_PREFIX.length)).replace(/\/+$/,'')}catch{}
+  const token=header||fromPath||fromBody;
   return SMS_BRIDGE_TOKEN_RE.test(token)?token:'';
 }
 
