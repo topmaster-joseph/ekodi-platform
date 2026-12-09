@@ -272,16 +272,21 @@ jobs:
           advisor=$(fetch_ok "$ui/advisor")
           bridge=$(fetch_ok "$ui/server-bridge.js")
           admin_headers=$(curl -sS -D - -o /dev/null "$ui/admin")
-          printf '%s' "$health" | grep -Fq '"environment":"production"'
-          printf '%s' "$health" | grep -Fq '"mode":"production-cloudflare-d1-free"'
-          printf '%s' "$root" | grep -Fq 'EKODI Insurance'
-          printf '%s' "$advisor" | grep -Fq '보험설계사 개인 안내·상담 페이지'
-          if printf '%s' "$root" | grep -Fq 'STAGING'; then echo 'Staging label leaked into production Green HTML'; exit 1; fi
-          printf '%s' "$bridge" | grep -Fq 'ekodi-insurance-api-green.topmaster-joseph.workers.dev'
-          printf '%s' "$bridge" | grep -Fq 'serverConsultationPanel'
-          printf '%s' "$admin_headers" | grep -Eqi '^HTTP/.* 302'
-          # Central admin lives at https://ekodi.kr/admin (the retired admin subdomain is no longer used; worker.js redirects there).
-          printf '%s' "$admin_headers" | grep -Eqi '^location: https://ekodi\.kr/admin'
+          # Name every failed check instead of exiting on the first silent grep.
+          failed=0
+          # Here-strings, not printf|grep -q: with pipefail, grep -q exits on the first
+          # match and printf dies of SIGPIPE on large pages, failing a check that matched.
+          need(){ if grep -Eqi -- "$3" <<<"$2"; then echo "ok   - $1"; else echo "::error::Green UI check failed: $1"; failed=1; fi; }
+          need 'health environment=production' "$health" '"environment":"production"'
+          need 'health mode=production-cloudflare-d1-free' "$health" '"mode":"production-cloudflare-d1-free"'
+          need 'root page brand' "$root" 'EKODI Insurance'
+          need 'advisor page marker' "$advisor" '보험설계사 개인 안내·상담 페이지'
+          need 'bridge points at Green API' "$bridge" 'ekodi-insurance-api-green\.topmaster-joseph\.workers\.dev'
+          need 'bridge has consultation panel' "$bridge" 'serverConsultationPanel'
+          need 'admin answers 302' "$admin_headers" '^HTTP/.* 302'
+          need 'admin redirects to the central admin' "$admin_headers" '^location: https://ekodi\.kr/admin'
+          if grep -Fq 'STAGING' <<<"$root"; then echo '::error::Green UI check failed: staging label leaked into production HTML'; failed=1; fi
+          if [ "$failed" != 0 ]; then printf '%s\n' "$health" | head -c 600; echo; printf '%s\n' "$admin_headers" | head -5; exit 1; fi
           echo 'Production Green UI verified. No production custom domain was changed.'
 
       - name: Green readiness summary
