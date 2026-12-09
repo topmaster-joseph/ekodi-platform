@@ -10,7 +10,7 @@ on:
       - Deploy Independent Board
     types: [completed]
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
