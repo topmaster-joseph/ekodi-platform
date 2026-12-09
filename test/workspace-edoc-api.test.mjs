@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { handleWorkspaceEdocs, edocRoute, isEdocApiPath, sha256Hex } from '../cgma-edoc-api.js';
 import { edocProfile, edocDocCode, edocKeyPrefix, edocSignPage, canonicalEdocTenant, EDOC_PROFILES } from '../workspace-edoc-profiles.js';
 
-const MIGRATIONS = ['202610250500_cgma_edocs.sql', '202610280400_cgma_edocs_archive.sql', '202610280600_cgma_edocs_source_url.sql']
+const MIGRATIONS = ['202610250500_cgma_edocs.sql', '202610280400_cgma_edocs_archive.sql', '202610280600_cgma_edocs_source_url.sql', '202612100100_site_subscription_plans.sql']
   .map(name => fs.readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
 const ORIGIN = 'https://ekodi.kr';
 const T0 = Date.parse('2026-12-07T05:00:00Z');
@@ -51,6 +51,7 @@ function setup() {
       if (!auth) return { ok: false, status: 401 };
       if (auth === 'Bearer super') return { ok: true, scope: 'platform', email: 'joseph@ekodi.kr' };
       if (auth === 'Bearer church' && tenantSlug === 'ekodi-church') return { ok: true, scope: 'tenant', email: 'clerk@ekodi.kr' };
+      if (auth === 'Bearer store' && tenantSlug === 'pizzamaru') return { ok: true, scope: 'tenant', email: 'owner@store.example' };
       return { ok: false, status: 403 };
     },
   };
@@ -159,4 +160,51 @@ test('sites are isolated: lists, details and authority never cross sites', async
   const cross = await handleWorkspaceEdocs(new Request(ORIGIN + '/api/workspace-edocs/ekodichurch', { method: 'POST', headers: { origin: 'https://evil.example', 'x-ekodi-edoc-request': '1', 'content-type': 'application/json' }, body: '{}' }), { DB: d1() }, {});
   assert.equal(cross.status, 403);
   assert.equal((await call('/api/workspace-edocs/overview')).status, 404);
+});
+
+test('고급 구독: a free site archives only; signing needs premium; only the super admin changes the plan', async () => {
+  const { env, call } = setup();
+  const list = await (await call('/api/workspace-edocs/pizzamaru', { as: 'store' })).json();
+  assert.deepEqual({ id: list.plan.id, can_sign: list.plan.can_sign, can_change: list.plan.can_change, billing: list.plan.billing_enabled }, { id: 'free', can_sign: false, can_change: false, billing: false });
+  // 보관 문서는 무료.
+  const archived = await call('/api/workspace-edocs/pizzamaru', { as: 'store', method: 'POST', body: { title: '임대차 계약서 사본', category: '계약·협약', mode: 'archive', signers: [] } });
+  assert.equal(archived.status, 201);
+  // 서명 문서는 고급.
+  const refused = await call('/api/workspace-edocs/pizzamaru', { as: 'store', method: 'POST', body: { title: '회의록', category: '회의록', signers: [{ role_title: '대표', signer_name: '김대표' }] } });
+  assert.equal(refused.status, 402);
+  assert.equal((await refused.json()).code, 'PREMIUM_REQUIRED');
+  // 사이트 관리자는 등급을 못 바꾸고, 최고관리자만 바꿉니다.
+  const selfUpgrade = await call('/api/workspace-edocs/pizzamaru/plan', { as: 'store', method: 'PUT', body: { plan: 'premium' } });
+  assert.equal(selfUpgrade.status, 403);
+  assert.equal((await call('/api/workspace-edocs/pizzamaru/plan', { method: 'PUT', body: { plan: 'gold' } })).status, 400);
+  const up = await (await call('/api/workspace-edocs/pizzamaru/plan', { method: 'PUT', body: { plan: 'premium', note: '시범 제공' } })).json();
+  assert.deepEqual([up.previous, up.plan], ['free', 'premium']);
+  const created = await (await call('/api/workspace-edocs/pizzamaru', { as: 'store', method: 'POST', body: { title: '12월 회의록', category: '회의록', content_kind: 'text', body_text: '회의 내용', signers: [{ role_title: '대표', signer_name: '김대표' }] } })).json();
+  assert.ok(created.id, JSON.stringify(created));
+  const started = await (await call(`/api/workspace-edocs/pizzamaru/${created.id}/start`, { as: 'store', method: 'POST', body: {} })).json();
+  assert.equal(started.ok, true);
+  // 무료로 내려도 이미 보낸 문서의 서명은 끝까지 진행됩니다(새 서명 요청만 막힘).
+  await call('/api/workspace-edocs/pizzamaru/plan', { method: 'PUT', body: { plan: 'free' } });
+  const view = await (await call('/api/workspace-edocs/sign', { as: '', token: tokenOf(started.links[0].link) })).json();
+  assert.equal(view.can_sign, true);
+  const reissue = await call(`/api/workspace-edocs/pizzamaru/${created.id}/signers/1/reissue`, { as: 'store', method: 'POST', body: {} });
+  assert.equal(reissue.status, 200, 'reissuing a link for an already-sent document stays allowed');
+  const draft = await (await call('/api/workspace-edocs/pizzamaru', { method: 'POST', body: { title: '초안', category: '회의록', mode: 'archive', signers: [] } })).json();
+  assert.ok(draft.id);
+  const events = await env.DB.prepare('SELECT from_plan,to_plan FROM site_subscription_plan_events WHERE workspace_id=? ORDER BY created_at, rowid').bind('pizzamaru').all();
+  assert.deepEqual(events.results.map(e => `${e.from_plan}>${e.to_plan}`), ['free>premium', 'premium>free'], '변경 이력이 남습니다');
+});
+
+test('에코디 직영 사이트는 기본 고급, 외부·새 사이트는 기본 무료; 표가 없어도 기본값으로 동작', async () => {
+  const { defaultSitePlan, resolveSitePlan, planAllows } = await import('../site-subscription-plans.js');
+  for (const slug of ['cgma', 'ekodichurch', 'ekodimission', 'ekodibiz', 'jubilee-distribution', 'mnubiz']) assert.equal(defaultSitePlan(slug), 'premium', slug);
+  for (const slug of ['pizzamaru', 'jadam', 'some-new-church']) assert.equal(defaultSitePlan(slug), 'free', slug);
+  assert.equal(planAllows('free', 'edocs.archive'), true);
+  assert.equal(planAllows('free', 'edocs.sign'), false);
+  assert.equal(planAllows('premium', 'edocs.sign'), true);
+  assert.equal(planAllows('premium', 'unknown.feature'), true);
+  assert.equal(planAllows('free', 'unknown.feature'), false, 'an unlisted feature is premium');
+  const broken = { DB: { prepare() { throw new Error('no such table'); } } };
+  assert.equal((await resolveSitePlan(broken, 'ekodichurch')).plan, 'premium');
+  assert.equal((await resolveSitePlan(broken, 'pizzamaru')).plan, 'free');
 });

@@ -35,6 +35,7 @@
 // - Signatures are vector strokes (no images), rendered as inline SVG under strict CSP.
 // - Signer IP addresses are stored only as a document-scoped SHA-256 hash.
 import { resolveTenantAccessAuthority } from './tenant-access-authority.js';
+import { BILLING_ENABLED, SITE_PLANS, planAllows, resolveSitePlan, setSitePlan } from './site-subscription-plans.js';
 import { canonicalEdocTenant, edocDocCode, edocKeyPrefix, edocProfile, edocSignPage, isEdocTenant } from './workspace-edoc-profiles.js';
 
 export const EDOC_API_PREFIX='/api/cgma/edocs';
@@ -389,7 +390,7 @@ async function listDocuments(request,env,ws,now){
   const done=await env.DB.prepare("SELECT category,COUNT(*) AS n FROM cgma_edoc_documents WHERE workspace_id=? AND status='completed' AND doc_no LIKE ? GROUP BY category").bind(ws.tenant,`${ws.code}-${thisYear}-%`).all();
   const doneBy=new Map((done?.results||[]).map(row=>[row.category,Number(row.n||0)]));
   const required=ws.required.map(item=>({...item,year:thisYear,completed:doneBy.get(item.category)||0}));
-  return json({ok:true,documents:docs,summary,categories:ws.categories,default_roles:ws.roles,required,
+  return json({ok:true,documents:docs,summary,categories:ws.categories,default_roles:ws.roles,required,plan:ws.planView,
     workspace:{tenant:ws.tenant,label:ws.label,code:ws.code,sign_page:ws.signPage}});
 }
 
@@ -399,6 +400,7 @@ async function createDocument(request,env,{actor,now,ws}){
   if(parsed.tooLarge)return fail('TOO_LARGE','요청 크기가 너무 큽니다.',413);
   const v=validateDraft(parsed.value,ws.categories);
   if(!v.ok)return fail(v.code,'입력 내용을 확인해 주세요.');
+  if(v.value.mode==='sign'&&!ws.canSign)return premiumRequired(ws);
   const d=v.value,id=crypto.randomUUID(),stamp=new Date(now).toISOString();
   const contentSha=d.contentKind==='text'?await sha256Hex(d.bodyText):'';
   for(let attempt=0;attempt<3;attempt++){
@@ -718,6 +720,21 @@ async function submitSignature(request,env,{signer,doc,tokenHash,expired,now}){
   return json({ok:true,signed_at:stamp,completed:isLast,next:isLast?null:{seq:seq+1}});
 }
 
+// ---------- subscription plan (고급 구독) ----------
+// 무료 사이트: 서명 없는 '보관' 문서만. 고급 구독 사이트: 순차 전자서명까지. Signers of a document that was
+// already sent keep their links working even if the site later changes to free.
+function premiumRequired(ws){
+  return fail('PREMIUM_REQUIRED',`전자서명은 고급 구독 기능입니다. ${ws.label}은(는) 현재 무료 등급이라 서명 없이 보관만 할 수 있습니다.`,402);
+}
+async function changePlan(request,env,{ws,authority,actor,now}){
+  if(authority.scope!=='platform')return fail('PLAN_CHANGE_FORBIDDEN','구독 등급은 에코디 최고관리자만 바꿀 수 있습니다.',403);
+  const parsed=await readJson(request);
+  if(parsed.invalidType||parsed.tooLarge||!parsed.value||typeof parsed.value!=='object')return fail('INVALID_BODY','요청 형식을 확인해 주세요.');
+  const result=await setSitePlan(env,{tenant:ws.tenant,plan:String(parsed.value?.plan||''),note:parsed.value?.note,actor,now});
+  if(!result.ok)return fail(result.code,'등급을 확인해 주세요.');
+  return json({ok:true,tenant:result.tenant,plan:result.plan,previous:result.previous});
+}
+
 // ---------- entry ----------
 export function isEdocApiPath(pathname){
   return pathname===EDOC_API_PREFIX||pathname.startsWith(EDOC_API_PREFIX+'/')
@@ -763,7 +780,16 @@ export async function handleWorkspaceEdocs(request,env,options={}){
     // Administrator surface.
     const admin=await requireAdmin(request,env,resolveAuthority,ws);
     if(admin.response)return admin.response;
-    const {actor}=admin;
+    const {actor,authority}=admin;
+    const plan=await resolveSitePlan(env,ws.tenant);
+    ws.canSign=planAllows(plan.plan,'edocs.sign');
+    ws.planView={id:plan.plan,label:SITE_PLANS[plan.plan].label,source:plan.source,can_sign:ws.canSign,
+      can_change:authority.scope==='platform',billing_enabled:BILLING_ENABLED};
+    if(sub==='/plan'){
+      if(method==='GET')return json({ok:true,plan:ws.planView});
+      if(method==='PUT')return changePlan(request,env,{ws,authority,actor,now});
+      return fail('METHOD_NOT_ALLOWED','허용되지 않은 요청입니다.',405);
+    }
     if(sub==='/'){
       if(method==='GET')return listDocuments(request,env,ws,now);
       if(method==='POST')return createDocument(request,env,{actor,now,ws});
@@ -778,6 +804,9 @@ export async function handleWorkspaceEdocs(request,env,options={}){
     if(action==='/file'&&method==='GET')return streamFile(env,doc);
     if(action==='/file'&&method==='PUT')return uploadFile(request,env,{doc,actor,now});
     if(action==='/import'&&method==='POST')return importFromLink(request,env,{doc,actor,now,fetchImpl:options.fetch||fetch});
+    // 새 서명 요청을 여는 동작만 막습니다. 이미 보낸 문서의 링크 재발급·서명은 등급이 바뀌어도 끝까지 진행됩니다.
+    const signAction=action==='/start'||action==='/signers';
+    if(signAction&&write&&(doc.mode||'sign')==='sign'&&!ws.canSign)return premiumRequired(ws);
     if(action==='/start'&&method==='POST')return startDocument(env,{doc,actor,now});
     if(action==='/cancel'&&method==='POST')return cancelDocument(request,env,{doc,actor,now});
     if(action==='/archive'&&method==='POST')return archiveDocument(env,{doc,actor,now});

@@ -11,7 +11,7 @@ export function edocApiBase(workspace){
   if(!slug||slug==='cgma')return API;
   return /^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)?WORKSPACE_API+slug:API;
 }
-const STYLE='/cgma/admin/assets/cgma-edoc-admin.css?v=css-4d73167e9d';
+const STYLE='/cgma/admin/assets/cgma-edoc-admin.css?v=css-21e6c7e9a3';
 const SVG_NS='http://www.w3.org/2000/svg';
 const STATUS=Object.freeze({draft:'초안',in_progress:'서명 진행 중',completed:'서명 완료',archived:'보관',cancelled:'취소'});
 const statusOf=doc=>doc.archived?'archived':doc.status;
@@ -93,6 +93,8 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
   installStyle();
   const apiBase=edocApiBase(workspace);
   let org=orgLabel||(apiBase===API?'청계면상인회':'');
+  // 고급 구독: 무료 등급 사이트는 서명 없는 '보관'만. 서버가 같은 규칙을 강제합니다(402 PREMIUM_REQUIRED).
+  let plan={id:'premium',label:'고급 구독',can_sign:true,can_change:false,billing_enabled:false};
   let filters={status:'',q:'',year:''};
   const status=el('p',{className:'cgma-edoc-status',attrs:{role:'status','aria-live':'polite'}});
   const body=el('div',{className:'cgma-edoc-body'});
@@ -134,6 +136,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
     const params=new URLSearchParams(Object.entries(filters).filter(([,v])=>v));
     const data=await request(params.toString()?`?${params}`:'');
     if(data.workspace?.label)org=data.workspace.label;
+    if(data.plan)plan=data.plan;
     const sum=data.summary||{};
     const total=['draft','in_progress','completed','archived','cancelled'].reduce((n,k)=>n+Number(sum[k]||0),0);
     const statusBar=el('div',{className:'cgma-edoc-statusbar',attrs:{role:'group','aria-label':'상태별 보기'}},STATUS_BAR.map(([value,label])=>{
@@ -172,7 +175,9 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
         b.append(el('span',{text:item.label}),el('strong',{text:item.completed>0?`완료 ${item.completed}건`:'필요'}));
         return b;
       })]):null;
+    const planBar=planBarFor();
     body.replaceChildren(
+      planBar,
       el('div',{className:'cgma-edoc-toolbar'},[button('+ 새 전자문서',()=>showForm(data),'cgma-edoc-btn primary'),button('일괄 등록',()=>showBulk(data)),el('span',{className:'cgma-edoc-spacer'}),yearSelect,search,button('검색',apply)]),
       statusBar,
       requiredBar,
@@ -184,6 +189,22 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
   }
 
   // ---------- new document ----------
+  function planBarFor(){
+    const children=[el('span',{className:'cgma-edoc-plan-badge',text:plan.label||(plan.can_sign?'고급 구독':'무료')})];
+    children.push(el('span',{text:plan.can_sign?'순차 전자서명과 보관을 모두 쓸 수 있습니다.':'무료 등급: 서명 없이 문서를 보관할 수 있습니다. 순차 전자서명은 고급 구독 기능입니다.'}));
+    if(plan.can_change){
+      const target=plan.id==='premium'?'free':'premium';
+      children.push(button(target==='premium'?'고급 구독으로 지정':'무료로 변경',async()=>{
+        const note=prompt(`${org||'이 사이트'}의 구독 등급을 '${target==='premium'?'고급 구독':'무료'}'(으)로 바꿉니다. 메모(선택):`,'');
+        if(note===null)return;
+        try{await request('/plan',{method:'PUT',body:JSON.stringify({plan:target,note})});await showList();}
+        catch(error){alert(error.message||'등급을 바꾸지 못했습니다.');}
+      },'cgma-edoc-plan-change'));
+    }
+    const bar=el('div',{className:'cgma-edoc-plan',attrs:{role:'note'}},children);
+    bar.dataset.plan=plan.id;
+    return bar;
+  }
   function showForm(listData,presetCategory=''){
     view('form');
     const categories=listData?.categories||['회의록','제안서·견적서','결의서','계약·협약','공문','회계·정산','기타'];
@@ -265,6 +286,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
     submit=button('서명 요청 시작',()=>register(true),'cgma-edoc-btn primary');
     saveDraft=button('초안으로 저장',()=>register(false));
     modeSign.addEventListener('change',syncMode);modeArchive.addEventListener('change',syncMode);
+    if(!plan.can_sign){modeSign.disabled=true;modeSign.checked=false;modeArchive.checked=true;}
     body.replaceChildren(el('div',{className:'cgma-edoc-form'},[
       el('h3',{text:'새 전자문서'}),
       el('label',{className:'cgma-edoc-field'},[el('span',{text:'제목'}),title]),
@@ -272,7 +294,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
       el('label',{className:'cgma-edoc-field'},[el('span',{text:'요약'}),summary]),
       el('label',{className:'cgma-edoc-field'},[el('span',{text:'문서일자 (원문서 작성·의결일, 선택)'}),docDate]),
       el('fieldset',{className:'cgma-edoc-kind'},[el('legend',{text:'등록 목적'}),
-        el('label',{},[modeSign,el('span',{text:' 서명 받기 (순차 전자서명)'})]),el('label',{},[modeArchive,el('span',{text:' 보관만 하기 (서명 없이 기록)'})])]),
+        el('label',{},[modeSign,el('span',{text:plan.can_sign?' 서명 받기 (순차 전자서명)':' 서명 받기 (고급 구독 기능)'})]),el('label',{},[modeArchive,el('span',{text:' 보관만 하기 (서명 없이 기록)'})])]),
       el('fieldset',{className:'cgma-edoc-kind'},[el('legend',{text:'문서 방식'}),
         el('label',{},[kindFile,el('span',{text:' 파일 올리기'})]),el('label',{},[kindLink,el('span',{text:' 링크로 등록'})]),el('label',{},[kindText,el('span',{text:' 본문 직접 입력'})])]),
       fileBox,linkBox,textBox,
