@@ -7,7 +7,9 @@ import { invitationImageResponse } from './christmas-2026-invitation-gallery.js'
 import { tenantLivePage } from './tenant-live-page.js';
 import { isPublicWorkspacePath, workspaceRouteFromPublicPath, workspaceSlugFromPublicPath } from './workspace-route-policy.js';
 import { renderStorefrontPage, storefrontCss } from './storefront-page.js';
-import { isHomepageSubscriptionSlug, renderHomepageSubscriptionSite } from './homepage-subscription-site.js';
+import { isHomepageSubscriptionSlug, renderHomepageSubscriptionSite, fetchHomepageSite } from './homepage-subscription-site.js';
+import { serveHomepagePhoto } from './homepage-photo.js';
+const HOMEPAGE_PHOTO_ROUTE=/^\/(hp-[a-z0-9]{8})\/photo\/(hero|g1|g2)$/;
 import { renderBbqCheonggyePage, bbqCheonggyeCss, bbqCheonggyeQrScript } from './bbq-cheonggye-site.js';
 import { renderBbqcgOrderPortal, bbqcgOrderPortalCss, bbqcgOrderClientScript } from './bbqcg-order-portal.js';
 import { renderBbqcgServiceStandards, bbqcgServiceStandardsCss, bbqcgPublicResourceDownload, bbqcgHomeWithResources } from './bbqcg-service-standards.js';
@@ -622,6 +624,9 @@ async function appShell(request,env,route='space-home',profile=DEFAULT_PAGE_PROF
 export default{
   async fetch(request,env){
     const url=new URL(request.url);
+    // 홈페이지 구독 사이트의 맞춤 실사 연출 사진(공개 사이트·3자리만, 엣지 캐시 1년).
+    const hpPhoto=url.pathname.match(HOMEPAGE_PHOTO_ROUTE);
+    if(hpPhoto)return serveHomepagePhoto(request,env,hpPhoto[1],hpPhoto[2],{fetchSite:fetchHomepageSite});
     // Public cartoon cuts for the Guro petition overview (owner-approved material, no personal data).
     if(GURO_CARTOON.test(url.pathname)&&['GET','HEAD'].includes(request.method)){
       const asset=await env.ASSETS.fetch(new Request(new URL(url.pathname,url.origin),{method:request.method}));
