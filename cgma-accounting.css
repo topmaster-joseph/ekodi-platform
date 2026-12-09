@@ -262,3 +262,17 @@
 .cgma-acc table.ledger tr.cgma-acc-rowedit select[name="category"]{min-width:0!important;width:6.5em!important}
 .cgma-acc table.ledger tr.cgma-acc-rowedit td.desc{min-width:8em!important}
 .cgma-acc table.ledger tr.cgma-acc-rowedit input[name="amount"]{min-width:0!important;width:6.5em!important}
+
+/* 2026-12-09 회장 요청: 도구줄(조회 연도·원본 문서·↻·인쇄) 한 줄, 총수입·총지출·현재 잔액 한 줄(작은 글씨 없음) */
+.cgma-acc-toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;width:100%}
+.cgma-acc-toolbar .cgma-acc-year{flex:0 1 auto;min-width:0;padding:3px 6px!important;gap:6px!important;border-width:1px!important}
+.cgma-acc-toolbar .cgma-acc-year span{white-space:nowrap;font-size:.8rem}
+.cgma-acc-toolbar .cgma-acc-year select{min-width:0!important;width:auto!important;padding:4px 6px!important}
+.cgma-acc-toolbar .button,.cgma-acc-toolbar button{flex:0 0 auto;white-space:nowrap;min-height:34px!important;padding:4px 10px!important}
+.cgma-acc-cards{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+.cgma-acc-cards article{padding:7px 8px!important;min-width:0}
+.cgma-acc-cards article strong{font-size:clamp(.82rem,3.6vw,1.12rem)!important;margin:2px 0 0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cgma-acc-cards article span{font-size:.72rem!important}
+.cgma-acc-cards article.cgma-acc-unclassified{grid-column:1/-1}
+.cgma-acc-role{font-size:.6em;font-weight:700;color:var(--acc-muted,#5f6b66);margin-left:4px;vertical-align:middle}
+@media print{.cgma-acc-toolbar .button,.cgma-acc-toolbar button,.cgma-acc-role{display:none!important}}
