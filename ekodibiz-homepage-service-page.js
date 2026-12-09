@@ -322,6 +322,7 @@ export function ekodiBizHomepageServiceHtml() {
       <li><strong>대신 제작·관리</strong> 사진·글만 보내 주시면 담당자가 꾸며 드립니다</li>
       <li><strong>지역 대면 지원</strong> 무안 청계면에서 직접 찾아가 상담합니다</li>
       <li><strong>홍보까지 연결</strong> 소셜 자동게시·QR 주문·방문통계와 이어집니다</li>
+      <li data-homepage-photo-promise><strong>사진 없이도 완성</strong> 우리 분야에 맞춘 실사 연출 사진을 자동으로 넣고, 실제 사진으로 언제든 바꿀 수 있습니다</li>
     </ul>
   </section>
 
