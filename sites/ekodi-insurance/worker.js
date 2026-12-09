@@ -67,11 +67,11 @@ export default {
       adminQueue:true,
       externalAiProvider:false
     }),{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...SECURITY_HEADERS}});
-    if(url.pathname==='/advisor'||url.pathname==='/advisor/')return secureAsset(await fetchAsset(request,env,'/advisor.html'),production);
-    if(url.pathname==='/support'||url.pathname==='/support/')return secureAsset(await fetchAsset(request,env,'/support.html'),production);
+    if(url.pathname==='/advisor'||url.pathname==='/advisor/')return secureAsset(await fetchAsset(request,env,'/advisor'),production);
+    if(url.pathname==='/support'||url.pathname==='/support/')return secureAsset(await fetchAsset(request,env,'/support'),production);
     if(url.pathname==='/admin'||url.pathname==='/admin/'){
       if(production)return Response.redirect('https://ekodi.kr/admin',302);
-      return secureAsset(await fetchAsset(request,env,'/admin.html'),false);
+      return secureAsset(await fetchAsset(request,env,'/admin'),false);
     }
     return secureAsset(await fetchAsset(request,env),production);
   }
