@@ -4,7 +4,7 @@
 > 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
 
 - 기준일: 2026-12-06
-- 전체 예약작업: **73건** (GitHub Actions 58 · Cloudflare Worker 14 · Supabase 1)
+- 전체 예약작업: **74건** (GitHub Actions 58 · Cloudflare Worker 15 · Supabase 1)
 - 이유가 아직 확인되지 않은 항목: **38건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
 - 하루 실행 횟수(대략): GitHub Actions **729회**, Cloudflare Worker·Supabase **2262회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(1440회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
@@ -95,3 +95,4 @@
 | GitHub Actions | `.github/workflows/ekodi-site-ai-self-inspection.yml` | EKODI Site AI Self Inspection | `47 20 * * *` | 매일 05:47 | 1 | 에코디교회 사이트AI가 관리자 화면을 스스로 점검하고 문제를 수리작업으로 등록·해결 시 종료 | 목사님 지시(2026-12-06): 소소한 화면 문제는 사이트AI가 자율로 처리. 새벽(05:47 KST)은 사용자·배포가 적고 정각 혼잡을 피한 시각 |
 | GitHub Actions | `.github/workflows/ekodi-trend-research-snapshot.yml` | EKODI Trend Research Snapshot | `37 20 * * *` | 매일 05:37 | 1 | 에코디 트렌드 감시주제 24개의 GDELT 뉴스·arXiv·OpenAlex 연구 자료를 하루 한 번 수집해 R2(trend/research-snapshot.json)에 저장 | 세 출처가 Cloudflare Worker 공용 출구를 차단·제한(429·500·시간초과, 2026-12-07 운영 확인)해 GitHub 실행기에서 천천히 수집; 배포 시간대(09:17~14:17 KST)를 피해 새벽 05:37 KST |
 | GitHub Actions | `.github/workflows/insurance-support-watch.yml` | Insurance Support Watch | `41 1 * * 1` | 매주 월요일 10:41 | 0.14 | 에코디보험 고객지원센터 주간 점검 — 롯데손해보험 공식 채널, 한·영 운영 주소, 번역 커버리지·가드레일; 실패 시 이슈 1건 생성/갱신 | 공식 링크·절차 변경과 번역 누락을 주 1회 감지(지시서 10항). 월요일 KST 10:41은 정각 작업과 겹치지 않으며, 링크 변화 빈도에 비해 매일 점검은 과함 |
+| Cloudflare Worker | `wrangler.ministry-news.toml` | ekodi-ministry-news | `0 0 20 2,4,6,8,10,12 *` | 일 20 · 월 2,4,6,8,10,12 · 요일 * 09:00 | 0.03 | 한국외국인선교회 본부 격월 소식·기도편지 초안 자동 준비(짝수 달 20일) | 짝수 달 25~27일 본부 발송 전에 검토할 초안을 미리 만들기 위함(발송은 승인 후 사람이) |

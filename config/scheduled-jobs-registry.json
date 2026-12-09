@@ -807,6 +807,17 @@
       "purpose": "에코디보험 고객지원센터 주간 점검 — 롯데손해보험 공식 채널, 한·영 운영 주소, 번역 커버리지·가드레일; 실패 시 이슈 1건 생성/갱신",
       "reason": "공식 링크·절차 변경과 번역 누락을 주 1회 감지(지시서 10항). 월요일 KST 10:41은 정각 작업과 겹치지 않으며, 링크 변화 빈도에 비해 매일 점검은 과함",
       "decided": "2026-12-08"
+    },
+    {
+      "id": "cf:wrangler.ministry-news.toml:0 0 20 2,4,6,8,10,12 *",
+      "platform": "Cloudflare Worker",
+      "source": "wrangler.ministry-news.toml",
+      "name": "ekodi-ministry-news",
+      "cron": "0 0 20 2,4,6,8,10,12 *",
+      "timezone": "UTC",
+      "purpose": "한국외국인선교회 본부 격월 소식·기도편지 초안 자동 준비(짝수 달 20일)",
+      "reason": "짝수 달 25~27일 본부 발송 전에 검토할 초안을 미리 만들기 위함(발송은 승인 후 사람이)",
+      "decided": "2026-12-09"
     }
   ]
 }
