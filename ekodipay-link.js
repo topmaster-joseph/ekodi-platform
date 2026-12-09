@@ -24,7 +24,7 @@ const PENDING_MS = 30 * 60e3;
 const MIN_AMOUNT = 100, MAX_AMOUNT = 10_000_000;
 export const LINK_SITES = Object.freeze({
   ekodibiz: '에코디비즈', mall: '에코디몰', print: '에코디인쇄', homepage: '홈페이지 제작',
-  edu: '에코디교육', books: '에코디서점', other: '기타',
+  edu: '에코디교육', books: '에코디서점', gongbang: '에코디공방', other: '기타',
 });
 export const SELLER = Object.freeze({
   name: '에코디비즈(EKODIBIZ)', bizNo: '213-13-01959', mailOrderNo: '2023-전남무안-0153',
@@ -390,11 +390,20 @@ function adminClient() {
     c.append(acts, qr);
     return c;
   }
+  // 에코디공방 담당자 화면 등에서 ?site=&amount=&title= 로 열면 입력칸을 미리 채운다(로그인 왕복 동안 이 탭에만 보관). 금액은 관리자가 확인 후 만든다.
+  const PREFILL = 'ekodipay.link.prefill.v1';
+  try { const q = new URLSearchParams(location.search); if (q.has('amount') || q.has('title')) { sessionStorage.setItem(PREFILL, JSON.stringify({ site: q.get('site') || '', amount: q.get('amount') || '', title: q.get('title') || '' })); history.replaceState(null, '', location.pathname); } } catch { /* 저장소 없음 */ }
+  function prefill() {
+    try { const p = JSON.parse(sessionStorage.getItem(PREFILL) || 'null'); if (!p) return; sessionStorage.removeItem(PREFILL);
+      if (/^\d{3,8}$/.test(p.amount)) $('amount').value = p.amount;
+      if (p.title) $('title').value = String(p.title).slice(0, 80);
+      if (p.site && [...$('site').options].some(o => o.value === p.site)) $('site').value = p.site; } catch { /* 무시 */ }
+  }
   async function load() {
     if (!token()) { $('gate').hidden = false; $('app').hidden = true; return; }
     const r = await api('/links'); const d = await r.json().catch(() => ({}));
     if (!r.ok) { $('gate').hidden = false; $('app').hidden = true; $('gateMsg').textContent = d.error || '권한을 확인하지 못했습니다.'; return; }
-    $('gate').hidden = true; $('app').hidden = false;
+    $('gate').hidden = true; $('app').hidden = false; prefill();
     $('ready').textContent = d.payReady ? '실결제 준비 완료 · 상점 에코디비즈' : '결제 준비 중(실결제 키 확인 필요)';
     const list = $('list'); list.replaceChildren(...d.links.map(card));
     if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));

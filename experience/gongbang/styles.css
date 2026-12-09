@@ -138,3 +138,17 @@ button,input,select,textarea{font:inherit}
 .gb-field h3{font-size:clamp(22px,3vw,30px)}
 .gb-field .gb-more{text-decoration:none;color:var(--gold)}
 @media (max-width:760px){.gb-field{grid-template-columns:1fr}.gb-field figure{aspect-ratio:4/3;min-height:0}}
+/* GONGBANG-PRICE-001 goods list prices */
+.gb-prices{margin-top:22px;border-top:1px solid var(--line);padding-top:18px}
+.gb-tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.gb-table{width:100%;border-collapse:collapse;font-size:14px}
+.gb-detail>.txt{min-width:0}
+@media (max-width:560px){.gb-table{font-size:13px}.gb-table th,.gb-table td{padding:9px 5px}.gb-prices .gb-table th{min-width:96px}}
+.gb-table th,.gb-table td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.gb-table th small,.gb-table td small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:2px}
+.gb-table td b{color:var(--espresso);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gb-table td small{white-space:nowrap}
+.gb-result .gb-qt{min-width:0;margin-top:12px;color:#fbf6ee}
+.gb-result .gb-qt th,.gb-result .gb-qt td{border-bottom:1px solid rgba(251,246,238,.15);padding:6px 4px;font-weight:400}
+.gb-result .gb-qt td{text-align:right;font-variant-numeric:tabular-nums}
+.gb-result .gb-qt tr:last-child th,.gb-result .gb-qt tr:last-child td{font-weight:700;color:var(--gold-l)}

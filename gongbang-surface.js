@@ -1,6 +1,6 @@
 // EKODI GONGBANG public surface, mounted on the shared Experience runtime at
-// ekodi.kr/gongbang (preservePrefix). Read-only: no writes, no payments.
-import { GONGBANG_META, GONGBANG_MODULES, getGongbangCatalog, estimateGongbang } from './gongbang-catalog.js';
+// ekodi.kr/gongbang (preservePrefix). Read-only: no writes, no charges (payment is a staff-issued EKODIPAY link).
+import { GONGBANG_META, GONGBANG_MODULES, getGongbangCatalog, estimateGongbang, quoteGongbang } from './gongbang-catalog.js';
 
 export const GONGBANG_PREFIX = '/gongbang';
 const PAGE_PATHS = new Set(['/', '/order', '/flow', '/my', '/join', ...GONGBANG_MODULES.map((m) => '/' + m.id)]);
@@ -51,6 +51,11 @@ export async function handleGongbang(request, env, helpers){
   if(sub === '/api/estimate'){
     const p = url.searchParams;
     const result = estimateGongbang({ module:p.get('module'), quantity:p.get('quantity'), level:p.get('level') || 'standard' });
+    return json(result, result.ok ? 200 : 400, 'no-store');
+  }
+  if(sub === '/api/quote'){
+    const p = url.searchParams;
+    const result = quoteGongbang({ item:p.get('item'), quantity:p.get('quantity'), design:p.get('design') });
     return json(result, result.ok ? 200 : 400, 'no-store');
   }
   // Site admin entry (site-AI hub links /gongbang/admin/services): the Gongbang staff desk lives in /gongbang/my/.

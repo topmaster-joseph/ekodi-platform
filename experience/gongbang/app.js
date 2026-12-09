@@ -22,6 +22,7 @@
       noEst:'이 분야는 금액 대신 안내와 연결을 제공합니다.', go:'바로 가기', back:'← 공방 홈', planThis:'이 분야로 계획하기',
       flowTitle:'이용 흐름', flowSub:'상상에서 나눔까지, 에코디공방은 여섯 걸음으로 함께합니다.', loadErr:'목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
       qtyErr:'수량은 1에서 10,000 사이의 숫자로 적어 주세요.', won:'원',
+      priceTitle:'굿즈 기본 사양 정가', priceSub:'개당 단가 · 부가세 별도 · 수량이 많을수록 내려갑니다. 디자인 의뢰 3만 원, 합계 3만 원 이하 택배비 3,000원.', priceQty:'수량', priceSpec:'기본 사양', priceFrom:'개 이상', listPrice:'정가 견적 (부가세 포함)', unitP:'단가', goodsP:'상품', designP:'디자인 의뢰', vatP:'부가세', shipP:'택배비', totalP:'결제 예정 금액', designAsk:'디자인을 맡길게요 (+30,000원, 부가세 별도)', belowMin:'이 품목은 최소 {n}개부터 주문할 수 있습니다.', consult:'{n}개를 넘는 수량은 담당자가 따로 견적을 드립니다. 의뢰해 주세요.', payInfo:'결제: 의뢰 → 담당자 파일 확인 → 결제링크(토스·에코디비즈) 발송. 회원가입·앱 설치 없이 카드·간편결제·계좌이체로 결제합니다.', payLink:'결제링크 만들기',
       'nav.my':'내 공방', consent:'확정 견적이 아니며, 담당자가 에코디 계정으로 연락하는 데 동의합니다.', needConsent:'동의 항목을 확인해 주세요.',
       needLogin:'제작 의뢰는 에코디 로그인 후 접수할 수 있습니다.', login:'로그인하고 의뢰하기', sending:'접수하는 중입니다…',
       done:'의뢰가 정상 접수되었습니다.', doneNo:'접수번호', doneNext:'진행 상황은 「내 공방」에서 확인하세요.', limit:'오늘은 더 접수할 수 없습니다(하루 20건). 내일 다시 시도해 주세요.',
@@ -55,6 +56,7 @@
       noEst:'This field offers guidance and links instead of prices.', go:'Open', back:'← Gongbang home', planThis:'Plan in this field',
       flowTitle:'How it works', flowSub:'From imagination to sharing, in six steps.', loadErr:'Could not load the catalog. Please try again shortly.',
       qtyErr:'Enter a quantity between 1 and 10,000.', won:'KRW',
+      priceTitle:'Goods list prices (basic spec)', priceSub:'Per piece · VAT excluded · lower with quantity. Design service 30,000 KRW; shipping 3,000 KRW for totals up to 30,000 KRW.', priceQty:'Qty', priceSpec:'Basic spec', priceFrom:'+ pcs', listPrice:'List-price quote (VAT incl.)', unitP:'Unit', goodsP:'Goods', designP:'Design', vatP:'VAT', shipP:'Shipping', totalP:'Amount to pay', designAsk:'Please design it for me (+30,000 KRW excl. VAT)', belowMin:'This item starts at {n} pieces.', consult:'Over {n} pieces, staff will quote separately. Please send a request.', payInfo:'Payment: request → staff check your file → payment link (Toss, EKODIBIZ). Card, easy pay or transfer, no sign-up or app.', payLink:'Create payment link',
       'nav.my':'My studio', consent:'I understand this is not a confirmed quote and agree to be contacted through my EKODI account.', needConsent:'Please tick the agreement.',
       needLogin:'Sign in to EKODI to submit a production request.', login:'Sign in to request', sending:'Submitting…',
       done:'Your request has been received.', doneNo:'Request no.', doneNext:'Track it under “My studio”.', limit:'Daily limit reached (20 per day). Please try tomorrow.',
@@ -152,6 +154,12 @@
     const items = plans.map((p) => `<li>${esc(p.date)} · ${esc(p.moduleName)} · ${esc(p.item)} × ${esc(fmt(p.quantity))}${p.range ? ' · ' + esc(p.range) : ''}${p.idea ? ' — ' + esc(p.idea) : ''}</li>`).join('');
     return `<div class="gb-saved"><h3>${esc(t('saved'))}</h3>${items ? `<ul>${items}</ul>` : `<p class="gb-msg">${esc(t('none'))}</p>`}</div>`;
   }
+  const priceOf = (modId, item) => ((catalog && catalog.prices) || []).find((p) => p.module === modId && (p.item === item || p.itemEn === item));
+  function priceTableHtml(){
+    const ps = (catalog && catalog.prices) || []; if(!ps.length) return '';
+    const rows = ps.map((p) => `<tr data-price-item="${esc(p.id)}"><th scope="row">${esc(L(p, 'item'))}<small>${esc(lang === 'en' ? p.specEn : p.spec)}</small></th>${p.tiers.map(([q, u]) => `<td><b>${esc(fmt(u))}${esc(t('won'))}</b><small>${esc(fmt(q))}${esc(t('priceFrom'))}</small></td>`).join('')}</tr>`).join('');
+    return `<div class="gb-prices" id="gb-prices"><h3 class="gb-h3">${esc(t('priceTitle'))}</h3><p class="sub">${esc(t('priceSub'))}</p><div class="gb-tablewrap"><table class="gb-table"><tbody>${rows}</tbody></table></div><p class="gb-msg">${esc(t('payInfo'))}</p></div>`;
+  }
   function plannerHtml(selected){
     // Requestable fields only (print/market/partner have their own screens).
     const mods = catalog.modules.filter((m) => m.status === 'live' && !m.link);
@@ -164,12 +172,13 @@
         <label>${esc(t('item'))}<select name="item" id="gb-item">${items}</select></label>
         <label>${esc(t('qty'))}<input name="quantity" id="gb-qty" inputmode="numeric" pattern="[0-9]*" value="10" maxlength="5" required></label>
         <label>${esc(t('level'))}<select name="level"><option value="basic">${esc(t('basic'))}</option><option value="standard" selected>${esc(t('standard'))}</option><option value="premium">${esc(t('premium'))}</option></select></label>
+        ${cur.id === 'goods' ? `<label class="wide gb-check"><input type="checkbox" name="design" id="gb-design"> <span>${esc(t('designAsk'))}</span></label>` : ''}
         <label class="wide">${esc(t('idea'))}<textarea name="idea" maxlength="500" placeholder="${esc(t('ideaPh'))}"></textarea></label>
         <label class="wide gb-check"><input type="checkbox" id="gb-consent"> <span>${esc(t('consent'))}</span></label>
         <div class="row"><button class="gb-btn gb-primary" type="submit">${esc(t('estimate'))}</button><button class="gb-btn" type="button" id="gb-save">${esc(t('save'))}</button><button class="gb-btn" type="button" id="gb-request">${esc(t('request'))}</button></div>
       </form>
       <div id="gb-out"></div><div id="gb-msg" class="gb-msg" role="status"></div><p class="gb-msg">${esc(t('contact'))}</p>
-      <div id="gb-saved">${savedHtml()}</div></div>`;
+      ${cur.id === 'goods' ? priceTableHtml() : ''}<div id="gb-saved">${savedHtml()}</div></div>`;
   }
   let lastRange = '';
   let lastEst = null;
@@ -181,6 +190,22 @@
       e.preventDefault(); msg('');
       const q = String(form.quantity.value || '').trim();
       if(!/^\d{1,5}$/.test(q) || Number(q) < 1 || Number(q) > 10000){ msg(t('qtyErr'), true); return; }
+      const lp = priceOf(form.module.value, form.item.value);
+      if(lp){
+        try {
+          const qp = new URLSearchParams({ item:lp.id, quantity:q, design: form.design && form.design.checked ? '1' : '0' });
+          const r = await fetch(`${BASE}api/quote?${qp}`, { headers:{ accept:'application/json' } });
+          const d = await r.json();
+          if(!d.ok){ lastRange = ''; lastEst = null; $('#gb-out').innerHTML = `<div class="gb-result"><p>${esc(d.error === 'below_minimum' ? t('belowMin').replace('{n}', fmt(d.minQty)) : d.error === 'consult' ? t('consult').replace('{n}', fmt(d.maxQty)) : t('qtyErr'))}</p></div>`; return; }
+          const W = (n) => `${fmt(n)}${t('won')}`;
+          lastRange = W(d.total); lastEst = { module:form.module.value, quantity:d.quantity, level:form.level.value, min:d.total, max:d.total, design:!!d.design };
+          const line = (k, v) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`;
+          $('#gb-out').innerHTML = `<div class="gb-result gb-quote" data-quote-total="${esc(d.total)}"><span>${esc(t('listPrice'))} · ${esc(L(d, 'itemName'))}</span><br><strong>${esc(W(d.total))}</strong>
+            <table class="gb-table gb-qt"><tbody>${line(t('unitP'), W(d.unit) + ' × ' + fmt(d.quantity))}${line(t('goodsP'), W(d.goods))}${d.design ? line(t('designP'), W(d.design)) : ''}${line(t('vatP'), W(d.vat))}${line(t('shipP'), W(d.shipping))}${line(t('totalP'), W(d.total))}</tbody></table>
+            <small>${esc(lang === 'en' ? d.noticeEn : d.notice)}</small></div>`;
+        } catch { msg(t('loadErr'), true); }
+        return;
+      }
       const params = new URLSearchParams({ module:form.module.value, quantity:q, level:form.level.value });
       try {
         const r = await fetch(`${BASE}api/estimate?${params}`, { headers:{ accept:'application/json' } });
@@ -206,10 +231,10 @@
       if(!$('#gb-consent').checked){ msg(t('needConsent'), true); return; }
       const q = String(form.quantity.value || '').trim();
       if(!/^\d{1,5}$/.test(q) || Number(q) < 1 || Number(q) > 10000){ msg(t('qtyErr'), true); return; }
-      const same = lastEst && lastEst.module === form.module.value && String(lastEst.quantity) === q && lastEst.level === form.level.value;
+      const same = lastEst && lastEst.module === form.module.value && String(lastEst.quantity) === q && lastEst.level === form.level.value && (lastEst.design === undefined || lastEst.design === !!(form.design && form.design.checked));
       const btn = $('#gb-request'); btn.disabled = true; msg(t('sending'));
       try {
-        const saved = await m.submitRequest({ module:form.module.value, item:form.item.value, quantity:Number(q), level:form.level.value, idea:form.idea.value, min:same ? lastEst.min : null, max:same ? lastEst.max : null });
+        const saved = await m.submitRequest({ module:form.module.value, item:form.item.value, quantity:Number(q), level:form.level.value, idea:(form.design && form.design.checked ? '[디자인 의뢰] ' : '') + form.idea.value, min:same ? lastEst.min : null, max:same ? lastEst.max : null });
         const no = 'GB-' + String(saved.id).slice(0, 8).toUpperCase();
         $('#gb-msg').innerHTML = `<strong>${esc(t('done'))}</strong> ${esc(t('doneNo'))} ${esc(no)}. ${esc(t('doneNext'))} <a href="${BASE}my/">${esc(t('nav.my'))} →</a>`;
       } catch(e) {
@@ -246,6 +271,13 @@
     renderStaff(m);
   }
 
+  function payBtn(kind, r){
+    const amt = Number(r.reference_min_krw);
+    if(kind !== 'requests' || !(amt >= 100) || amt !== Number(r.reference_max_krw)) return '';
+    const no = 'GB-' + String(r.id).slice(0, 8).toUpperCase();
+    const q = new URLSearchParams({ site:'gongbang', amount:String(amt), title:`에코디공방 ${String(r.item || '').slice(0, 30)} ${r.quantity}개 (${no})` });
+    return ` <a class="gb-btn gb-small" data-pay-link="${esc(r.id)}" href="/ekodipay/link/admin?${esc(q.toString())}">${esc(t('payLink'))} · ${esc(fmt(amt))}${esc(t('won'))}</a>`;
+  }
   async function renderStaff(m){
     const box = $('#gb-staff'); if(!box) return;
     const [reqs, partners] = await Promise.all([m.adminList('requests'), m.adminList('partners')]);
@@ -253,7 +285,7 @@
     const opt = (kind, cur) => m.STAFF_STATUS[kind].map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(stLabel(v))}</option>`).join('');
     const row = (kind, r, title, sub) => `<li class="gb-item" data-staff-kind="${kind}" data-staff-id="${esc(r.id)}"${String(r.idea || '').startsWith('[EKODI 점검]') ? ' data-staff-test="1"' : ''}><div><b>${title}</b><span class="gb-badge">${esc(stLabel(r.status))}</span></div><small>${sub}</small>
       <div class="gb-staff-edit"><select data-k="${kind}" data-id="${esc(r.id)}">${opt(kind, r.status)}</select><textarea maxlength="1000" rows="2" data-note="${esc(r.id)}">${esc(r.staff_note || '')}</textarea>
-      <button class="gb-btn gb-small gb-primary" type="button" data-save="${esc(r.id)}" data-kind="${kind}">${esc(t('save2'))}</button></div></li>`;
+      <button class="gb-btn gb-small gb-primary" type="button" data-save="${esc(r.id)}" data-kind="${kind}">${esc(t('save2'))}</button>${payBtn(kind, r)}</div></li>`;
     const rq = (reqs || []).map((r) => row('requests', r, `${esc(modName(r.module_key))} · ${esc(r.item)} × ${esc(fmt(r.quantity))} · ${esc(t(r.finish_level))}`,
       `${esc(String(r.created_at).slice(0, 16).replace('T', ' '))} · ${esc(r.member_email || '')}${range(r.reference_min_krw, r.reference_max_krw) ? ' · ' + esc(range(r.reference_min_krw, r.reference_max_krw)) : ''}${r.idea ? ' · ' + esc(r.idea) : ''}`)).join('');
     const pq = (partners || []).map((r) => row('partners', r, `${esc(r.display_name)} · ${esc(t('pt.' + r.partner_type))} · ${esc(r.region)}`,
@@ -336,6 +368,7 @@
       const action = mod.link && mod.status !== 'preparing' ? `<a class="gb-btn gb-primary" href="${esc(mod.link)}">${esc(t('go'))} →</a>`
         : mod.status === 'live' && mod.unit[1] > 0 ? `<a class="gb-btn gb-primary" href="${BASE}order/" data-plan="${esc(mod.id)}">${esc(t('planThis'))}</a>` : '';
       view.innerHTML = `<div class="gb-panel gb-detail"><figure><img src="${img(mod.id)}" alt="${esc(L(mod, 'name'))}" width="900" height="675"></figure><div class="txt"><a class="gb-back" href="${BASE}">${esc(t('back'))}</a><p class="gb-kicker" style="margin-top:14px">${esc(mod.nameEn.toUpperCase())}</p><h2>${esc(L(mod, 'name'))}</h2><p class="sub">${esc(L(mod, 'summary'))}</p><div class="gb-chips">${chips}</div><span class="gb-badge ${esc(mod.status)}">${esc(t(mod.status))}</span><div class="gb-actions" style="margin-top:18px">${action}</div></div></div>`;
+      if(mod.id === 'goods'){ const tx = view.querySelector('.txt'); if(tx) tx.insertAdjacentHTML('beforeend', priceTableHtml()); }
       const plan = view.querySelector('[data-plan]');
       if(plan) plan.addEventListener('click', (e) => { e.preventDefault(); renderView(mod.id); });
     } else view.innerHTML = '';
