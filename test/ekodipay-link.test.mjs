@@ -1,0 +1,192 @@
+// EKODIPAY-LINK-001 — 결제링크: 관리자 생성 · 비로그인 결제 · 서버 금액 · 1회용 이중결제 방지 · 토스 승인 검증
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  createLink, listLinks, closeLink, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
+} from '../ekodipay-link.js';
+// operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
+const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
+const PII = /(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})|([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/;
+
+const migration = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8');
+const ORIGIN = 'https://ekodi.kr';
+
+function createD1(sqlite) {
+  const prepare = sql => {
+    const stmt = { args: [], bind(...a) { stmt.args = a; return stmt; },
+      async first() { return sqlite.prepare(sql).get(...stmt.args) ?? null; },
+      async all() { return { results: sqlite.prepare(sql).all(...stmt.args) }; },
+      async run() { const r = sqlite.prepare(sql).run(...stmt.args); return { meta: { changes: Number(r.changes) } }; } };
+    return stmt;
+  };
+  return { prepare, async batch(list) { const out = []; for (const s of list) out.push(await s.run()); return out; } };
+}
+function setup(extra = {}) {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(migration);
+  const notices = [];
+  const env = {
+    DB: createD1(sqlite), PAYMENTS_ENABLED: 'true', TOSS_CLIENT_KEY: 'live_gck_publicclientkey', TOSS_SECRET_KEY: 'live_gsk_SECRETVALUE123',
+    OPERATOR_EMAILS: 'topmaster.joseph@gmail.com', EKODIPAY_LINK_OPERATORS: 'joseph@ekodi.kr', TOSS_WIDGET_VARIANT: 'qtin',
+    OPERATOR_NOTIFY: { async notify(n) { notices.push(n); return { ok: true }; } }, ...extra,
+  };
+  return { sqlite, env, notices };
+}
+const user = (email, confirmed = true) => async () => new Response(JSON.stringify({ id: 'u-1', email, email_confirmed_at: confirmed ? '2026-01-01' : null }), { status: 200 });
+const req = (path, { method = 'GET', body, token = 'a'.repeat(40), origin = ORIGIN } = {}) => new Request(ORIGIN + path, {
+  method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...(origin ? { origin } : {}) }, body: body ? JSON.stringify(body) : undefined,
+});
+async function makeLink(env, body = {}) {
+  const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '홈페이지 제작 계약금', amount: 330000, site: 'homepage', maxUses: 1, days: 30, ...body } }), { fetcher: user('joseph@ekodi.kr') });
+  assert.equal(r.status, 201, await r.clone().text());
+  return (await r.json()).link;
+}
+async function checkout(env, link) {
+  const r = await startCheckout(env, req(`${LINK_BASE}/api/checkout`, { method: 'POST', body: { link }, token: '' }));
+  return { status: r.status, data: await r.json() };
+}
+const tossOk = (calls = []) => async (env, profile, path, opt) => {
+  calls.push({ profile, path, opt });
+  return { orderId: opt.body.orderId, totalAmount: opt.body.amount, status: 'DONE', method: '간편결제', approvedAt: '2026-12-09T10:00:00+09:00', receipt: { url: 'https://dashboard.tosspayments.com/receipt/x' } };
+};
+
+test('seller is EKODIBIZ only: the shared MID q_ekodib62hb, live keys required', () => {
+  const { env } = setup();
+  assert.equal(sellerProfile(env).mid, 'q_ekodib62hb');
+  assert.equal(linkReadiness(env).ready, true);
+  assert.equal(linkReadiness({ ...env, TOSS_CLIENT_KEY: 'test_gck_x', TOSS_SECRET_KEY: 'test_gsk_y' }).ready, false, 'test keys never open public payment');
+  assert.equal(linkReadiness({ ...env, EKODIPAY_PROFILE: 'church', EKODIPAY_MERCHANTS: '{"church":{"mid":"q_church1","owner":"에코디교회"}}' }).ready, false, 'another organisation is not sold through EKODIBIZ');
+  assert.equal(linkReadiness({ ...env, DATA_MODE: 'isolated-staging' }).ready, false);
+});
+
+test('only operators create links; amount, site and limits are validated; origin is enforced', async () => {
+  const { env } = setup();
+  const body = { title: 'x', amount: 10000, site: 'ekodibiz' };
+  assert.equal((await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body }), { fetcher: user('someone@gmail.com') })).status, 403);
+  assert.equal((await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body }), { fetcher: user('joseph@ekodi.kr', false) })).status, 401);
+  assert.equal((await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body, origin: 'https://evil.example' }), { fetcher: user('joseph@ekodi.kr') })).status, 403);
+  for (const bad of [{ amount: 50 }, { amount: 20_000_000 }, { amount: 1000.5 }, { site: 'church' }, { title: '' }, { maxUses: 5 }, { days: 0 }]) {
+    const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { ...body, ...bad } }), { fetcher: user('topmaster.joseph@gmail.com') });
+    assert.equal(r.status, 400, JSON.stringify(bad));
+  }
+  const link = await makeLink(env);
+  assert.match(link.url, /^https:\/\/ekodi\.kr\/ekodipay\/link\/[A-Za-z0-9]{22}$/);
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('topmaster.joseph@gmail.com') })).json();
+  assert.equal(list.links.length, 1); assert.equal(list.links[0].status, 'active'); assert.equal(list.payReady, true);
+  assert.equal((await listLinks(env, req(`${LINK_BASE}/api/links`, { token: '' }))).status, 401);
+});
+
+test('guest checkout: no login, amount comes from the server, only the public client key leaves', async () => {
+  const { env } = setup();
+  const link = await makeLink(env);
+  const { status, data } = await checkout(env, link.id);
+  assert.equal(status, 201);
+  assert.equal(data.amount, 330000); assert.match(data.orderId, /^PL-\d{8}-/);
+  assert.equal(data.customerKey, 'ANONYMOUS'); assert.equal(data.clientKey, 'live_gck_publicclientkey');
+  assert.doesNotMatch(JSON.stringify(data), /SECRET|gsk_/);
+  assert.equal(data.successUrl, 'https://ekodi.kr/ekodipay/link/success');
+  const cross = await startCheckout(env, req(`${LINK_BASE}/api/checkout`, { method: 'POST', body: { link: link.id }, origin: 'https://evil.example' }));
+  assert.equal(cross.status, 403);
+  assert.equal((await checkout(env, 'nonexistentlinkid0000')).status, 404);
+  assert.equal((await checkout({ ...env, TOSS_CLIENT_KEY: 'test_gck_x', TOSS_SECRET_KEY: 'test_gsk_y' }, link.id)).status, 503);
+});
+
+test('paid once: Toss confirm verified, single-use link closes, operator notified without personal data', async () => {
+  const { env, notices } = setup();
+  const link = await makeLink(env);
+  const { data } = await checkout(env, link.id);
+  const calls = [];
+  const r = await confirmLinkPayment(env, { paymentKey: 'pk_live_123456', orderId: data.orderId, amount: 330000 }, { toss: tossOk(calls) });
+  assert.equal(r.ok, true); assert.equal(r.payment.status, 'paid'); assert.equal(r.payment.payment_method, '간편결제');
+  assert.equal(calls.length, 1); assert.equal(calls[0].opt.body.amount, 330000); assert.equal(calls[0].profile, 'ekodi');
+  assert.equal(linkState(r.link), 'used');
+  assert.equal(notices.length, 1); assert.equal(notices[0].source, 'ekodipay');
+  assert.ok(![notices[0].subject, ...notices[0].lines].some(v => PII.test(v)), 'notice passes the operator-notify PII guard');
+  assert.match(notices[0].link, /^https:\/\/ekodi\.kr\//);
+  // 같은 승인 주소 새로고침 → 다시 승인하지 않고 같은 결과
+  const again = await confirmLinkPayment(env, { paymentKey: 'pk_live_123456', orderId: data.orderId, amount: 330000 }, { toss: tossOk(calls) });
+  assert.equal(again.ok, true); assert.equal(calls.length, 1);
+  // 1회용 링크는 더 이상 결제 시작 불가
+  assert.equal((await checkout(env, link.id)).status, 410);
+});
+
+test('single-use link: a second concurrent payment is refused BEFORE Toss is charged', async () => {
+  const { env } = setup();
+  const link = await makeLink(env);
+  const a = (await checkout(env, link.id)).data, b = (await checkout(env, link.id)).data;
+  const calls = [];
+  assert.equal((await confirmLinkPayment(env, { paymentKey: 'pk_live_aaaaaa', orderId: a.orderId, amount: 330000 }, { toss: tossOk(calls) })).ok, true);
+  const second = await confirmLinkPayment(env, { paymentKey: 'pk_live_bbbbbb', orderId: b.orderId, amount: 330000 }, { toss: tossOk(calls) });
+  assert.equal(second.ok, false); assert.match(second.message, /승인되지 않았습니다/);
+  assert.equal(calls.length, 1, 'Toss confirm never called for the second payer');
+});
+
+test('tampered amount is rejected without calling Toss; Toss failure releases the slot', async () => {
+  const { env, sqlite } = setup();
+  const link = await makeLink(env);
+  const { data } = await checkout(env, link.id);
+  const calls = [];
+  const bad = await confirmLinkPayment(env, { paymentKey: 'pk_live_123456', orderId: data.orderId, amount: 100 }, { toss: tossOk(calls) });
+  assert.equal(bad.ok, false); assert.equal(calls.length, 0);
+  const fail = await confirmLinkPayment(env, { paymentKey: 'pk_live_123456', orderId: data.orderId, amount: 330000 }, { toss: async () => { const e = new Error('카드 한도 초과'); e.code = 'REJECT_CARD_PAYMENT'; throw e; } });
+  assert.equal(fail.ok, false); assert.equal(fail.message, '카드 한도 초과');
+  assert.equal(sqlite.prepare('SELECT paid_count FROM ekodipay_links WHERE id=?').get(link.id).paid_count, 0, 'slot released');
+  const retry = (await checkout(env, link.id)).data;
+  assert.equal((await confirmLinkPayment(env, { paymentKey: 'pk_live_999999', orderId: retry.orderId, amount: 330000 }, { toss: tossOk() })).ok, true, 'customer can retry after a declined card');
+});
+
+test('Toss answer that does not match the ledger is held for the seller, not marked paid', async () => {
+  const { env, sqlite } = setup();
+  const link = await makeLink(env);
+  const { data } = await checkout(env, link.id);
+  const r = await confirmLinkPayment(env, { paymentKey: 'pk_live_123456', orderId: data.orderId, amount: 330000 }, { toss: async () => ({ orderId: data.orderId, totalAmount: 330000, status: 'WAITING_FOR_DEPOSIT' }) });
+  assert.equal(r.ok, false);
+  assert.notEqual(sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(data.orderId).status, 'paid');
+});
+
+test('multi-use link accepts several customers; closed or expired links refuse new payments', async () => {
+  const { env } = setup();
+  const multi = await makeLink(env, { maxUses: 0 });
+  for (const key of ['pk_live_one111', 'pk_live_two222']) {
+    const { data } = await checkout(env, multi.id);
+    assert.equal((await confirmLinkPayment(env, { paymentKey: key, orderId: data.orderId, amount: 330000 }, { toss: tossOk() })).ok, true);
+  }
+  assert.equal((await checkout(env, multi.id)).status, 201);
+  const c = await closeLink(env, req(`${LINK_BASE}/api/links/close`, { method: 'POST', body: { id: multi.id } }), { fetcher: user('joseph@ekodi.kr') });
+  assert.equal(c.status, 200);
+  assert.equal((await checkout(env, multi.id)).status, 410);
+  assert.equal(linkState({ status: 'active', max_uses: 1, paid_count: 0, expires_at: '2020-01-01T00:00:00Z' }), 'expired');
+});
+
+test('pages: pay page shows seller info and no secret; admin page; unknown link 404; routes', async () => {
+  const { env } = setup();
+  const link = await makeLink(env);
+  const pay = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${link.id}`), env);
+  const html = await pay.text();
+  assert.equal(pay.status, 200);
+  assert.match(html, /홈페이지 제작 계약금/); assert.match(html, /330,000원/); assert.match(html, /213-13-01959/); assert.match(html, /회원가입 없이/);
+  assert.match(html, /js\.tosspayments\.com\/v2\/standard/);
+  assert.doesNotMatch(html, /SECRET|gsk_|live_gck_/);
+  assert.match(pay.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal((await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/AAAAAAAAAAAAAAAAAAAAAA`), env)).status, 404);
+  const admin = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env);
+  assert.equal(admin.status, 200); assert.match(await admin.text(), /결제링크 만들기/);
+  const health = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/api/health`), env)).json();
+  assert.deepEqual(health, { service: 'ekodipay-link', ready: true, mode: 'live', seller: 'EKODIBIZ' });
+  const fail = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/fail?orderId=PL-20261209-abcdefgh&message=x`), env);
+  assert.equal(fail.status, 409);
+});
+
+test('wiring: route, worker dispatch, deploy lane, notify source', () => {
+  const toml = readFileSync(new URL('../wrangler.qtin-order.toml', import.meta.url), 'utf8');
+  assert.match(toml, /pattern = "ekodi\.kr\/ekodipay\/link\*"/);
+  assert.match(toml, /EKODIPAY_LINK_OPERATORS = "joseph@ekodi\.kr,topmaster\.joseph@gmail\.com"/);
+  assert.match(readFileSync(new URL('../qtin-order-worker.js', import.meta.url), 'utf8'), /handleEkodiPayLink\(request, env\)/);
+  const wf = readFileSync(new URL('../.github/workflows/deploy-qtin-order.yml', import.meta.url), 'utf8');
+  assert.match(wf, /migrations\/202612091800_ekodipay_links\.sql/);
+  assert.match(wf, /test\/ekodipay-link\.test\.mjs/);
+  assert.match(notifySrc, /OPERATOR_NOTIFY_SOURCES = Object\.freeze\(\[[^\]]*'ekodipay'/);
+  assert.ok(notifySrc.includes(PII.source), 'test PII pattern mirrors operator-notify');
+});

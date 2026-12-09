@@ -1,0 +1,437 @@
+// EKODIPAY-LINK-001 — 에코디페이 결제링크 (2026-12-09 소유자 승인).
+//
+// 관리자가 금액·상품명만 입력하면 결제 링크(·QR·버튼)가 만들어지고, 고객은 설치·회원가입 없이
+// ekodi.kr/ekodipay/link/<토큰> 에서 토스 결제창(카드·간편결제·계좌이체)으로 바로 결제한다.
+//
+// 안전 규칙
+//  • 금액은 링크에 저장된 서버 값만 쓴다. 브라우저가 보낸 금액은 승인 비교에만 쓰고 믿지 않는다.
+//  • 판매자는 상점 프로필 소유자가 EKODIBIZ 인 경우만 허용한다(다른 단체 대금 수납 = 정산대행 금지).
+//  • 1회용 링크는 토스 승인 전에 사용 횟수를 먼저 확보해 이중 결제를 막는다. 승인 실패 시 되돌린다.
+//  • 승인 후 토스 결제 조회 결과(주문번호·금액·DONE)가 원장과 같을 때만 '결제 완료'로 기록한다.
+//  • 시크릿 키는 이 Worker(ekodi-qtin-order) 비밀값에만 있다. 화면에는 공개 클라이언트 키만 내려간다.
+//  • 운영자 알림에는 상품명·금액만 담는다(구매자 개인정보 없음).
+import * as ekodipay from './ekodipay-core.js';
+
+export const LINK_BASE = '/ekodipay/link';
+const API = `${LINK_BASE}/api`;
+const ORIGIN = 'https://ekodi.kr';
+const SB_URL = 'https://renzehysxirjilvdxacv.supabase.co';
+const SB_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+const LINK_ID = /^[A-Za-z0-9]{16,32}$/;
+const ORDER_ID = /^PL-[A-Za-z0-9_-]{8,60}$/;
+const PAYMENT_KEY = /^[A-Za-z0-9_-]{6,220}$/;
+const PENDING_MS = 30 * 60e3;
+const MIN_AMOUNT = 100, MAX_AMOUNT = 10_000_000;
+export const LINK_SITES = Object.freeze({
+  ekodibiz: '에코디비즈', mall: '에코디몰', print: '에코디인쇄', homepage: '홈페이지 제작',
+  edu: '에코디교육', books: '에코디서점', other: '기타',
+});
+export const SELLER = Object.freeze({
+  name: '에코디비즈(EKODIBIZ)', bizNo: '213-13-01959', mailOrderNo: '2023-전남무안-0153',
+  address: '전남 무안군 청계면 백련동1길 17-4 1층', phone: '010-3501-8542',
+});
+
+const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
+const nonce = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[^A-Za-z0-9]/g, '');
+const randomId = (len = 22) => {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  return [...crypto.getRandomValues(new Uint8Array(len))].map(b => abc[b % abc.length]).join('');
+};
+const staging = env => String(env?.DATA_MODE || '') === 'isolated-staging' || String(env?.ENVIRONMENT || '') === 'staging';
+export const linkUrl = id => `${ORIGIN}${LINK_BASE}/${id}`;
+
+function headers(extra = {}) {
+  return { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', ...extra };
+}
+function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: headers({ 'content-type': 'application/json; charset=utf-8' }) }); }
+function html(body, n, status = 200) {
+  const csp = ["default-src 'self'", "img-src 'self' data: blob: https://*.tosspayments.com https://*.toss.im", "style-src 'self' 'unsafe-inline'",
+    `script-src 'self' 'nonce-${n}' https://js.tosspayments.com`, "connect-src 'self' https://*.tosspayments.com https://*.toss.im",
+    'frame-src https://*.tosspayments.com https://*.toss.im', "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' https://*.tosspayments.com https://*.toss.im"].join('; ');
+  return new Response(body, { status, headers: headers({ 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp }) });
+}
+
+/** 결제링크 판매 상점: 기본 프로필(q_ekodib62hb) — 소유자가 EKODIBIZ 인 프로필만. */
+export function sellerProfile(env) {
+  const id = ekodipay.activeProfileId(env);
+  const p = ekodipay.merchantProfile(id, ekodipay.merchantProfiles(env));
+  return p && p.owner === 'EKODIBIZ' && p.product === 'general' ? p : null;
+}
+export function linkReadiness(env) {
+  const profile = sellerProfile(env);
+  if (!profile || staging(env)) return { ready: false, mode: 'none', profile: profile?.id || '' };
+  const r = ekodipay.readiness(env, { profileId: profile.id });
+  return { ready: r.ready && r.mode === 'live', mode: r.mode, profile: profile.id, mid: profile.mid };
+}
+
+async function audit(env, ref, actor, action, detail = '') {
+  try {
+    await env.DB.prepare('INSERT INTO ekodipay_link_audit(ref_id,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+      .bind(clean(ref, 80), clean(actor, 120), action, clean(typeof detail === 'string' ? detail : JSON.stringify(detail), 500), new Date().toISOString()).run();
+  } catch { /* 감사기록 실패가 결제를 막지 않는다 */ }
+}
+
+// ---------- 관리자 인증 ----------
+function bearer(request) { const m = /^Bearer\s+([A-Za-z0-9._-]{20,4096})$/.exec(request.headers.get('authorization') || ''); return m ? m[1] : ''; }
+export function linkOperators(env) {
+  return new Set(`${env?.OPERATOR_EMAILS || ''},${env?.EKODIPAY_LINK_OPERATORS || ''}`.split(',').map(v => v.trim().toLowerCase()).filter(Boolean));
+}
+export async function linkOperator(request, env, fetcher = fetch) {
+  const token = bearer(request);
+  if (!token) return { status: 401, error: '로그인이 필요합니다.' };
+  let u = null;
+  try {
+    const r = await fetcher(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_KEY, authorization: `Bearer ${token}` }, cache: 'no-store' });
+    u = r.ok ? await r.json() : null;
+  } catch { u = null; }
+  if (!u?.id || !u?.email || !u?.email_confirmed_at) return { status: 401, error: '로그인을 확인할 수 없습니다.' };
+  const email = String(u.email).toLowerCase();
+  if (!linkOperators(env).has(email)) return { status: 403, error: '결제링크 관리 권한이 없습니다.' };
+  return { data: { id: String(u.id), email } };
+}
+function sameOrigin(request) {
+  return request.headers.get('origin') === ORIGIN && request.headers.get('sec-fetch-site') !== 'cross-site';
+}
+async function body(request) { try { const b = await request.json(); return b && typeof b === 'object' ? b : {}; } catch { return {}; } }
+
+// ---------- 관리자: 생성 · 목록 · 마감 ----------
+export async function createLink(env, request, { fetcher = fetch, now = new Date() } = {}) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await linkOperator(request, env, fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const profile = sellerProfile(env);
+  if (!profile) return json({ error: '에코디비즈 상점 설정을 찾지 못했습니다.' }, 503);
+  const b = await body(request);
+  const title = clean(b.title, 80), description = clean(b.description, 300);
+  const amount = Number(b.amount);
+  const site = Object.hasOwn(LINK_SITES, String(b.site)) ? String(b.site) : '';
+  const maxUses = Number(b.maxUses ?? 1);
+  const days = Number(b.days ?? 30);
+  if (!title) return json({ error: '상품명을 입력하세요.' }, 400);
+  if (!site) return json({ error: '판매 사이트를 선택하세요.' }, 400);
+  if (!Number.isInteger(amount) || amount < MIN_AMOUNT || amount > MAX_AMOUNT) return json({ error: `금액은 ${won(MIN_AMOUNT)} 이상 ${won(MAX_AMOUNT)} 이하로 입력하세요.` }, 400);
+  if (![0, 1].includes(maxUses)) return json({ error: '사용 횟수를 확인하세요.' }, 400);
+  if (!Number.isInteger(days) || days < 1 || days > 365) return json({ error: '유효기간은 1~365일입니다.' }, 400);
+  const id = randomId(22), ts = now.toISOString();
+  const expires = new Date(now.getTime() + days * 86400e3).toISOString();
+  await env.DB.prepare('INSERT INTO ekodipay_links(id,site,profile,title,description,amount,max_uses,paid_count,status,expires_at,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,0,?,?,?,?,?)')
+    .bind(id, site, profile.id, title, description, amount, maxUses, 'active', expires, who.data.email, ts, ts).run();
+  await audit(env, id, `operator:${who.data.email}`, 'link.created', { site, amount, maxUses, days });
+  return json({ link: { id, url: linkUrl(id), site, title, description, amount, maxUses, paidCount: 0, status: 'active', expiresAt: expires, createdAt: ts } }, 201);
+}
+
+export async function listLinks(env, request, { fetcher = fetch, now = new Date() } = {}) {
+  const who = await linkOperator(request, env, fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const rows = (await env.DB.prepare('SELECT * FROM ekodipay_links ORDER BY created_at DESC LIMIT 200').all()).results || [];
+  const pays = (await env.DB.prepare(`SELECT link_id, id, amount, payment_method, approved_at, receipt_url FROM ekodipay_link_payments WHERE status='paid' ORDER BY approved_at DESC LIMIT 1000`).all()).results || [];
+  const byLink = {};
+  for (const p of pays) (byLink[p.link_id] ||= []).push({ orderId: p.id, amount: p.amount, method: p.payment_method || '', paidAt: p.approved_at || '', receipt: p.receipt_url || '' });
+  const ready = linkReadiness(env);
+  return json({
+    operator: who.data.email, payReady: ready.ready, sites: LINK_SITES,
+    links: rows.map(r => ({ id: r.id, url: linkUrl(r.id), site: r.site, siteName: LINK_SITES[r.site] || r.site, title: r.title, description: r.description, amount: r.amount,
+      maxUses: r.max_uses, paidCount: r.paid_count, status: linkState(r, now), expiresAt: r.expires_at, createdAt: r.created_at, payments: byLink[r.id] || [] })),
+  });
+}
+
+export async function closeLink(env, request, { fetcher = fetch, now = new Date() } = {}) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await linkOperator(request, env, fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const id = String((await body(request)).id || '');
+  if (!LINK_ID.test(id)) return json({ error: '링크를 찾지 못했습니다.' }, 400);
+  const r = await env.DB.prepare(`UPDATE ekodipay_links SET status='closed', updated_at=? WHERE id=? AND status='active'`).bind(now.toISOString(), id).run();
+  if (r.meta?.changes !== 1) return json({ error: '이미 마감된 링크입니다.' }, 409);
+  await audit(env, id, `operator:${who.data.email}`, 'link.closed');
+  return json({ ok: true });
+}
+
+/** active | used(1회 사용 완료) | expired | closed */
+export function linkState(row, now = new Date()) {
+  if (!row) return 'missing';
+  if (row.status === 'closed') return Number(row.max_uses) > 0 && Number(row.paid_count) >= Number(row.max_uses) ? 'used' : 'closed';
+  if (Number(row.max_uses) > 0 && Number(row.paid_count) >= Number(row.max_uses)) return 'used';
+  if (new Date(row.expires_at) < now) return 'expired';
+  return 'active';
+}
+
+// ---------- 고객: 결제 준비 ----------
+export async function startCheckout(env, request, { now = new Date() } = {}) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  try {
+    if (env.PLATFORM_PUBLIC_WRITE_RATE_LIMITER?.limit) {
+      const { success } = await env.PLATFORM_PUBLIC_WRITE_RATE_LIMITER.limit({ key: `ekodipay-link:${ip}` });
+      if (!success) return json({ error: '요청이 많습니다. 잠시 후 다시 시도해 주세요.' }, 429);
+    }
+  } catch { /* 제한기 장애 시 결제를 막지 않는다(금액은 서버 값) */ }
+  const id = String((await body(request)).link || '');
+  if (!LINK_ID.test(id)) return json({ error: '결제 링크가 올바르지 않습니다.' }, 400);
+  const ready = linkReadiness(env);
+  if (!ready.ready) return json({ error: '결제 준비 중입니다. 판매자에게 문의해 주세요.' }, 503);
+  const link = await env.DB.prepare('SELECT * FROM ekodipay_links WHERE id=?').bind(id).first();
+  const state = linkState(link, now);
+  if (state !== 'active') return json({ error: stateMessage(state), state }, state === 'missing' ? 404 : 410);
+  const ts = now.toISOString();
+  await env.DB.prepare(`UPDATE ekodipay_link_payments SET status='expired', updated_at=? WHERE link_id=? AND status='payment_pending' AND expires_at < ?`).bind(ts, id, ts).run();
+  const orderId = `PL-${ts.slice(0, 10).replace(/-/g, '')}-${randomId(20)}`;
+  const orderName = clean(link.title, 100);
+  await env.DB.prepare('INSERT INTO ekodipay_link_payments(id,link_id,amount,order_name,status,expires_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(orderId, id, link.amount, orderName, 'payment_pending', new Date(now.getTime() + PENDING_MS).toISOString(), ts, ts).run();
+  await audit(env, orderId, 'customer', 'checkout.created', { link: id, amount: link.amount });
+  return json({
+    orderId, orderName, amount: link.amount, mode: ready.mode,
+    clientKey: ekodipay.merchantKeys(env, ready.profile).clientKey, customerKey: 'ANONYMOUS',
+    widgetVariant: String(env.TOSS_WIDGET_VARIANT || 'qtin'),
+    successUrl: `${ORIGIN}${LINK_BASE}/success`, failUrl: `${ORIGIN}${LINK_BASE}/fail`,
+  }, 201);
+}
+
+function stateMessage(state) {
+  return { missing: '결제 링크를 찾지 못했습니다.', used: '이미 결제가 완료된 링크입니다.', expired: '결제 링크의 유효기간이 지났습니다. 판매자에게 새 링크를 요청해 주세요.',
+    closed: '판매자가 마감한 결제 링크입니다.' }[state] || '결제할 수 없는 링크입니다.';
+}
+
+// ---------- 결제 승인 ----------
+export async function confirmLinkPayment(env, { paymentKey, orderId, amount }, { toss = ekodipay.tossRequest, now = new Date() } = {}) {
+  if (!ORDER_ID.test(String(orderId || '')) || !PAYMENT_KEY.test(String(paymentKey || ''))) return { ok: false, message: '결제 정보가 올바르지 않습니다.' };
+  const ready = linkReadiness(env);
+  if (!ready.ready) return { ok: false, message: '결제 준비 중입니다.' };
+  const find = () => env.DB.prepare('SELECT * FROM ekodipay_link_payments WHERE id=?').bind(orderId).first();
+  let pay = await find();
+  if (!pay) return { ok: false, message: '결제 주문을 찾지 못했습니다.' };
+  if (pay.status === 'paid') return pay.payment_key === paymentKey ? { ok: true, payment: pay } : { ok: false, message: '이미 다른 결제로 완료된 주문입니다.' };
+  if (Math.trunc(Number(amount)) !== Number(pay.amount)) { await audit(env, orderId, 'toss', 'confirm.amount_mismatch', { amount }); return { ok: false, message: '결제 금액이 주문 금액과 달라 승인하지 않았습니다.' }; }
+  if (pay.status !== 'payment_pending' || new Date(pay.expires_at) < now) return { ok: false, message: pay.status === 'confirming' ? '결제를 확인하는 중입니다. 잠시 후 새로고침해 주세요.' : '결제 시간이 지났습니다. 링크에서 다시 결제해 주세요.' };
+  const ts = now.toISOString();
+  // 1) 이 결제 시도를 독점한다(동시 접속·새로고침 이중 승인 방지).
+  const claim = await env.DB.prepare(`UPDATE ekodipay_link_payments SET status='confirming', updated_at=? WHERE id=? AND status='payment_pending'`).bind(ts, orderId).run();
+  if (claim.meta?.changes !== 1) {
+    pay = await find();
+    return pay?.status === 'paid' && pay.payment_key === paymentKey ? { ok: true, payment: pay } : { ok: false, message: '결제를 확인하는 중입니다. 잠시 후 새로고침해 주세요.' };
+  }
+  // 2) 토스 승인 전에 링크 사용 횟수를 확보한다(1회용 링크 이중 결제 방지).
+  const slot = await env.DB.prepare(`UPDATE ekodipay_links SET paid_count=paid_count+1, updated_at=? WHERE id=? AND status='active' AND (max_uses=0 OR paid_count<max_uses)`).bind(ts, pay.link_id).run();
+  if (slot.meta?.changes !== 1) {
+    await env.DB.prepare(`UPDATE ekodipay_link_payments SET status='payment_failed', updated_at=? WHERE id=?`).bind(ts, orderId).run();
+    await audit(env, orderId, 'system', 'confirm.slot_unavailable', { link: pay.link_id });
+    return { ok: false, message: '이미 결제가 완료되었거나 마감된 링크입니다. 결제는 승인되지 않았습니다.' };
+  }
+  const release = async (why) => {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE ekodipay_links SET paid_count=paid_count-1, updated_at=? WHERE id=? AND paid_count>0').bind(ts, pay.link_id),
+      env.DB.prepare(`UPDATE ekodipay_link_payments SET status='payment_failed', updated_at=? WHERE id=?`).bind(ts, orderId),
+    ]);
+    await audit(env, orderId, 'toss', why);
+  };
+  let payment;
+  try { payment = await toss(env, ready.profile, '/v1/payments/confirm', { method: 'POST', body: { paymentKey, orderId, amount: pay.amount }, idempotencyKey: `paylink-confirm-${orderId}` }); }
+  catch (error) {
+    if (error?.code === 'ALREADY_PROCESSED_PAYMENT') payment = await toss(env, ready.profile, `/v1/payments/${encodeURIComponent(paymentKey)}`, {}).catch(() => null);
+    if (!payment) { await release(`confirm.failed:${clean(error?.code, 60)}`); return { ok: false, message: clean(error?.message, 200) || '결제 승인에 실패했습니다.' }; }
+  }
+  if (payment.orderId !== orderId || Math.trunc(Number(payment.totalAmount)) !== Number(pay.amount) || payment.status !== 'DONE') {
+    // 토스 쪽 상태가 불명확하면 사용 횟수를 잡아 둔 채 관리자 확인으로 넘긴다(재결제로 이중 청구 방지).
+    await audit(env, orderId, 'toss', 'confirm.mismatch', { orderId: payment.orderId, total: payment.totalAmount, status: payment.status });
+    return { ok: false, message: '결제 정보가 주문과 일치하지 않아 판매자 확인이 필요합니다.' };
+  }
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE ekodipay_link_payments SET status='paid', payment_key=?, payment_method=?, approved_at=?, receipt_url=?, updated_at=? WHERE id=?`)
+      .bind(clean(paymentKey, 220), clean(payment.method, 60), clean(payment.approvedAt, 60) || ts, clean(payment.receipt?.url, 500), ts, orderId),
+    env.DB.prepare(`UPDATE ekodipay_links SET status='closed', updated_at=? WHERE id=? AND max_uses>0 AND paid_count>=max_uses`).bind(ts, pay.link_id),
+  ]);
+  await audit(env, orderId, 'toss', 'payment.paid', { method: payment.method });
+  pay = await find();
+  const link = await env.DB.prepare('SELECT * FROM ekodipay_links WHERE id=?').bind(pay.link_id).first();
+  await notifyPaid(env, link, pay);
+  return { ok: true, payment: pay, link };
+}
+
+export async function notifyPaid(env, link, pay) {
+  try {
+    if (!env.OPERATOR_NOTIFY?.notify || !link) return;
+    await env.OPERATOR_NOTIFY.notify({
+      source: 'ekodipay', subject: `결제링크 결제 완료 · ${won(pay.amount)}`,
+      lines: [`${clean(link.title, 60)} · ${won(pay.amount)} · ${clean(pay.payment_method, 20) || '결제'}`, `판매 사이트: ${LINK_SITES[link.site] || link.site}`],
+      link: `${ORIGIN}${LINK_BASE}/admin`,
+    });
+  } catch { /* 알림 실패가 결제 완료를 되돌리지 않는다 */ }
+}
+
+// ---------- 화면 ----------
+const STYLE = `body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f3f6f4;color:#14201b}
+main{max-width:560px;margin:0 auto;padding:24px 16px 48px}h1{font-size:1.35rem;margin:6px 0 4px}.eyebrow{font-size:12px;font-weight:800;color:#0b7a58;letter-spacing:.04em}
+.card{background:#fff;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 1px 3px #0001}.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eef2ef}
+.total{font-size:1.25rem}.button{display:inline-block;width:100%;box-sizing:border-box;text-align:center;padding:14px;border-radius:12px;border:0;background:#174a3c;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;cursor:pointer}
+.button[disabled]{opacity:.5}.msg{color:#b42318;min-height:1.2em}small,.muted{color:#5b6b64}.seller{font-size:12px;color:#5b6b64;line-height:1.7;margin-top:20px}
+label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cdd9d2;border-radius:10px;font:inherit}
+.links{display:grid;gap:12px}.link-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px #0001}.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:8px;background:#e6f6f0;color:#0b7a58;font-weight:700}
+.tag.off{background:#f1f1f1;color:#666}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.actions button,.actions a{padding:8px 12px;border-radius:9px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#14201b;text-decoration:none}
+.qr{width:160px;margin-top:10px}.qr img,.qr canvas{width:100%;height:auto}code{word-break:break-all;font-size:12px;background:#f6f8f5;padding:6px;border-radius:6px;display:block}`;
+
+function sellerBlock() {
+  return `<p class="seller">판매자 ${esc(SELLER.name)} · 사업자등록번호 ${esc(SELLER.bizNo)} · 통신판매업 ${esc(SELLER.mailOrderNo)}<br>${esc(SELLER.address)} · 문의·취소 ${esc(SELLER.phone)}<br>결제는 토스페이먼츠로 안전하게 처리되며, 에코디는 카드 정보를 저장하지 않습니다.</p>`;
+}
+function page(title, inner, n, script = '', extraHead = '') {
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · 에코디페이</title><style>${STYLE}</style>${extraHead}</head>
+<body><main><div class="eyebrow">EKODI PAY · 결제링크</div>${inner}</main>${script ? `<script nonce="${n}">(()=>{const __name=(target,value)=>Object.defineProperty(target,"name",{value,configurable:true});\n${script}})();</script>` : ''}</body></html>`;
+}
+
+/* 고객 결제 화면 스크립트: 로그인 없이 서버에 결제 주문을 만들고 토스 결제창을 연다. */
+function payClient() {
+  const $ = id => document.getElementById(id);
+  const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
+  const link = document.body.dataset.link || $('pay').dataset.link;
+  const msg = t => { $('msg').textContent = t; };
+  let data = null, widgets = null;
+  async function start() {
+    const r = await fetch('/ekodipay/link/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ link }) });
+    data = await r.json().catch(() => ({}));
+    if (!r.ok) { msg(data.error || '결제를 준비하지 못했습니다.'); return; }
+    if (typeof window.TossPayments !== 'function') { msg('결제 모듈을 불러오지 못했습니다. 새로고침해 주세요.'); return; }
+    if (/^(test|live)_gck_/.test(String(data.clientKey || ''))) {
+      widgets = window.TossPayments(data.clientKey).widgets({ customerKey: data.customerKey || 'ANONYMOUS' });
+      await widgets.setAmount({ currency: 'KRW', value: data.amount });
+      await Promise.all([widgets.renderPaymentMethods({ selector: '#methods', variantKey: data.widgetVariant || 'qtin' }), widgets.renderAgreement({ selector: '#agreement', variantKey: 'AGREEMENT' })]);
+    }
+    $('pay').textContent = won(data.amount) + ' 결제하기'; $('pay').disabled = false;
+  }
+  $('pay').addEventListener('click', async () => {
+    if (!data) return;
+    $('pay').disabled = true; msg('');
+    const req = { orderId: data.orderId, orderName: data.orderName, successUrl: data.successUrl, failUrl: data.failUrl };
+    try {
+      if (widgets) await widgets.requestPayment(req);
+      else await window.TossPayments(data.clientKey).payment({ customerKey: 'ANONYMOUS' }).requestPayment({ ...req, method: 'CARD', amount: { currency: 'KRW', value: data.amount } });
+    } catch (e) { msg(e?.message || '결제를 진행하지 못했습니다.'); $('pay').disabled = false; }
+  });
+  start().catch(() => msg('결제를 준비하지 못했습니다. 새로고침해 주세요.'));
+}
+
+export async function renderPayPage(env, id, { now = new Date() } = {}) {
+  const n = nonce();
+  const link = LINK_ID.test(id) ? await env.DB.prepare('SELECT * FROM ekodipay_links WHERE id=?').bind(id).first() : null;
+  const state = linkState(link, now);
+  if (state !== 'active') {
+    return html(page('결제 링크', `<h1>결제할 수 없는 링크입니다</h1><div class="card"><p>${esc(stateMessage(state))}</p></div>${sellerBlock()}`, n), n, state === 'missing' ? 404 : 410);
+  }
+  const ready = linkReadiness(env);
+  const inner = `<h1>${esc(link.title)}</h1>${link.description ? `<p class="muted">${esc(link.description)}</p>` : ''}
+<div class="card"><div class="row total"><span>결제 금액</span><b>${won(link.amount)}</b></div><small>${esc(LINK_SITES[link.site] || '')} · 회원가입 없이 바로 결제할 수 있습니다.</small></div>
+${ready.ready ? `<div id="methods"></div><div id="agreement"></div><p class="msg" id="msg"></p><button type="button" class="button" id="pay" data-link="${esc(link.id)}" disabled>결제 준비 중</button>
+<script src="https://js.tosspayments.com/v2/standard"></script>` : `<div class="card"><p class="msg">결제 준비 중입니다. 판매자에게 문의해 주세요.</p></div>`}
+${sellerBlock()}`;
+  return html(page(link.title, inner, n, ready.ready ? `(${payClient.toString()})();` : ''), n);
+}
+
+export function renderResult(r) {
+  const n = nonce();
+  const inner = r.ok
+    ? `<h1>결제가 완료되었습니다</h1><div class="card"><p><b>${esc(r.payment.order_name)}</b></p><div class="row"><span>결제 금액</span><b>${won(r.payment.amount)}</b></div><div class="row"><span>결제 수단</span><b>${esc(r.payment.payment_method || '')}</b></div><div class="row"><span>주문번호</span><b>${esc(r.payment.id)}</b></div>${r.payment.receipt_url ? `<p><a href="${esc(r.payment.receipt_url)}" rel="noopener" target="_blank">결제 영수증 보기</a></p>` : ''}<p>판매자에게 결제 완료가 바로 전달되었습니다. 감사합니다.</p></div>${sellerBlock()}`
+    : `<h1>결제를 완료하지 못했습니다</h1><div class="card"><p class="msg">${esc(r.message)}</p><p>카드 승인이 되지 않았다면 비용은 청구되지 않습니다. 받은 결제 링크에서 다시 시도해 주세요.</p></div>${sellerBlock()}`;
+  return html(page(r.ok ? '결제 완료' : '결제 확인 필요', inner, n), n, r.ok ? 200 : 409);
+}
+
+/* 관리자 화면 스크립트: EKODI 로그인 세션으로 결제링크를 만들고 링크·QR·버튼 코드를 복사한다. */
+function adminClient() {
+  const $ = id => document.getElementById(id);
+  const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
+  const STATE = { active: '결제 가능', used: '결제 완료(1회)', expired: '기간 만료', closed: '마감' };
+  function token() {
+    try { const raw = JSON.parse(localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token') || 'null'); const s = raw?.currentSession || raw?.session || raw;
+      return s?.access_token && Number(s.expires_at || 0) * 1000 > Date.now() + 30000 ? s.access_token : ''; } catch { return ''; }
+  }
+  const msg = t => { $('msg').textContent = t; };
+  const api = (path, opt = {}) => fetch('/ekodipay/link/api' + path, { ...opt, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() } });
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  async function copy(text, done) { try { await navigator.clipboard.writeText(text); msg(done); } catch { window.prompt('복사해서 사용하세요', text); } }
+  function card(l) {
+    const c = el('div', 'link-card');
+    const head = el('div'); head.append(el('span', 'tag' + (l.status === 'active' ? '' : ' off'), STATE[l.status] || l.status), document.createTextNode(' ' + l.siteName));
+    c.append(head, el('h3', '', l.title), el('div', 'row total', ''));
+    c.lastChild.append(el('span', '', '금액'), el('b', '', won(l.amount)));
+    c.append(el('small', '', `${l.maxUses ? '1회용' : '여러 번 결제'} · 결제 ${l.paidCount}건 · 만료 ${String(l.expiresAt).slice(0, 10)}`));
+    for (const p of l.payments.slice(0, 5)) c.append(el('div', 'muted', `✔ ${String(p.paidAt).replace('T', ' ').slice(0, 16)} · ${won(p.amount)} · ${p.method}`));
+    const acts = el('div', 'actions');
+    const b1 = el('button', '', '링크 복사'); b1.type = 'button'; b1.onclick = () => copy(l.url, '링크를 복사했습니다. 문자·카카오톡으로 보내세요.');
+    const b2 = el('button', '', '버튼 코드 복사'); b2.type = 'button';
+    b2.onclick = () => copy(`<a href="${l.url}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#174a3c;color:#fff;font-weight:700;text-decoration:none">${won(l.amount)} 결제하기</a>`, '홈페이지에 붙여 넣을 결제 버튼 코드를 복사했습니다.');
+    const b3 = el('button', '', 'QR 보기'); b3.type = 'button';
+    const qr = el('div', 'qr');
+    b3.onclick = () => { qr.replaceChildren(); if (window.QRCode) new window.QRCode(qr, { text: l.url, width: 320, height: 320 }); else msg('QR 모듈을 불러오지 못했습니다.'); };
+    const open = el('a', '', '결제화면 열기'); open.href = l.url; open.target = '_blank'; open.rel = 'noopener';
+    acts.append(b1, b2, b3, open);
+    if (l.status === 'active') {
+      const b4 = el('button', '', '마감'); b4.type = 'button';
+      b4.onclick = async () => { if (!confirm('이 결제링크를 마감할까요? 마감 후에는 결제할 수 없습니다.')) return; const r = await api('/links/close', { method: 'POST', body: JSON.stringify({ id: l.id }) }); const d = await r.json().catch(() => ({})); msg(r.ok ? '마감했습니다.' : d.error || '마감하지 못했습니다.'); load(); };
+      acts.append(b4);
+    }
+    c.append(acts, qr);
+    return c;
+  }
+  async function load() {
+    if (!token()) { $('gate').hidden = false; $('app').hidden = true; return; }
+    const r = await api('/links'); const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $('gate').hidden = false; $('app').hidden = true; $('gateMsg').textContent = d.error || '권한을 확인하지 못했습니다.'; return; }
+    $('gate').hidden = true; $('app').hidden = false;
+    $('ready').textContent = d.payReady ? '실결제 준비 완료 · 상점 에코디비즈' : '결제 준비 중(실결제 키 확인 필요)';
+    const list = $('list'); list.replaceChildren(...d.links.map(card));
+    if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
+  }
+  $('create').addEventListener('submit', async e => {
+    e.preventDefault(); msg('');
+    const f = new FormData(e.target);
+    const r = await api('/links', { method: 'POST', body: JSON.stringify({ title: f.get('title'), description: f.get('description'), amount: Number(String(f.get('amount')).replace(/[^0-9]/g, '')), site: f.get('site'), maxUses: Number(f.get('maxUses')), days: Number(f.get('days')) }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { msg(d.error || '만들지 못했습니다.'); return; }
+    e.target.reset(); await load(); copy(d.link.url, '결제링크를 만들고 복사했습니다. 고객에게 보내세요.');
+  });
+  load().catch(() => msg('불러오지 못했습니다. 새로고침해 주세요.'));
+}
+
+export function renderAdmin() {
+  const n = nonce();
+  const options = Object.entries(LINK_SITES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  const inner = `<h1>결제링크 만들기</h1><p class="muted">금액과 상품명만 입력하면 고객이 설치·회원가입 없이 바로 결제하는 링크·QR·버튼이 만들어집니다. 판매자: 에코디비즈</p>
+<section id="gate" class="card" hidden><p id="gateMsg">관리자 로그인이 필요합니다.</p><a class="button" href="/auth/?site=my&amp;return_to=%2Fekodipay%2Flink%2Fadmin">로그인</a></section>
+<section id="app" hidden><p><span class="tag" id="ready">확인 중…</span></p>
+<form id="create" class="card"><label for="title">상품·서비스명</label><input id="title" name="title" maxlength="80" required placeholder="예: 홈페이지 제작 1차 계약금">
+<label for="amount">금액(원, 부가세 포함)</label><input id="amount" name="amount" inputmode="numeric" required placeholder="예: 330000">
+<label for="description">설명(선택)</label><textarea id="description" name="description" maxlength="300" rows="2"></textarea>
+<label for="site">판매 사이트</label><select id="site" name="site">${options}</select>
+<label for="maxUses">사용 방식</label><select id="maxUses" name="maxUses"><option value="1">1회용 (한 고객이 한 번 결제)</option><option value="0">여러 번 결제 (여러 고객·반복 판매)</option></select>
+<label for="days">유효기간(일)</label><input id="days" name="days" inputmode="numeric" value="30">
+<p class="msg" id="msg" role="status"></p><button class="button" type="submit">결제링크 만들기</button></form>
+<h2>만든 결제링크</h2><div id="list" class="links"></div></section>
+${sellerBlock()}<script src="/my/vendor/qrcode.min.js" defer></script>`;
+  return html(page('결제링크 관리', inner, n, `(${adminClient.toString()})();`), n);
+}
+
+// ---------- 라우터 ----------
+export async function handleEkodiPayLink(request, env, deps = {}) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const method = request.method;
+  if (path === `${API}/health` && method === 'GET') { const r = linkReadiness(env); return json({ service: 'ekodipay-link', ready: r.ready, mode: r.mode, seller: 'EKODIBIZ' }); }
+  if (path === `${API}/checkout` && method === 'POST') return startCheckout(env, request, deps);
+  if (path === `${API}/links` && method === 'GET') return listLinks(env, request, deps);
+  if (path === `${API}/links` && method === 'POST') return createLink(env, request, deps);
+  if (path === `${API}/links/close` && method === 'POST') return closeLink(env, request, deps);
+  if (path.startsWith(API)) return json({ error: 'not found' }, 404);
+  if (method !== 'GET' && method !== 'HEAD') return json({ error: '허용되지 않은 요청입니다.' }, 405);
+  if (path === LINK_BASE || path === `${LINK_BASE}/admin`) return renderAdmin();
+  if (path === `${LINK_BASE}/success`) {
+    return renderResult(await confirmLinkPayment(env, { paymentKey: url.searchParams.get('paymentKey'), orderId: url.searchParams.get('orderId'), amount: url.searchParams.get('amount') }, deps));
+  }
+  if (path === `${LINK_BASE}/fail`) {
+    const orderId = String(url.searchParams.get('orderId') || '');
+    if (ORDER_ID.test(orderId)) await env.DB.prepare(`UPDATE ekodipay_link_payments SET status='payment_failed', updated_at=? WHERE id=? AND status='payment_pending'`).bind(new Date().toISOString(), orderId).run().catch(() => {});
+    return renderResult({ ok: false, message: clean(url.searchParams.get('message'), 200) || '결제가 취소되었거나 완료되지 않았습니다.' });
+  }
+  const m = new RegExp(`^${LINK_BASE}/([A-Za-z0-9]{16,32})$`).exec(path);
+  if (m) return renderPayPage(env, m[1], deps);
+  return json({ error: 'not found' }, 404);
+}

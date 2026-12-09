@@ -14,6 +14,11 @@ zone_name = "ekodi.kr"
 pattern = "ekodi.kr/print/pay*"
 zone_name = "ekodi.kr"
 
+# EKODIPAY-LINK-001: 결제링크는 실결제 키가 있는 이 Worker가 처리한다(ekodi.kr/ekodipay* 보다 구체적인 경로가 우선).
+[[routes]]
+pattern = "ekodi.kr/ekodipay/link*"
+zone_name = "ekodi.kr"
+
 # 00:00 KST(15:00 UTC) and 12:00 KST(03:00 UTC): prepare next issue on the 14th–25th,
 # sync QTM prices/covers, expire unpaid applications, anonymize old personal data.
 [triggers]
@@ -33,6 +38,8 @@ PAYMENTS_ENABLED = "true"
 QTIN_OPERATOR_NOTIFY_ENABLED = "true"
 # 결제위젯 결제 UI variantKey: "qtin" UI → 큐티인 MID q_ekodib62hb (EKODIPAY는 단일 MID q_ekodib62hb만 사용)
 TOSS_WIDGET_VARIANT = "qtin"
+# 결제링크 관리자(최고관리자 2계정 + 기존 운영자 OPERATOR_EMAILS)
+EKODIPAY_LINK_OPERATORS = "joseph@ekodi.kr,topmaster.joseph@gmail.com"
 
 # Private Control API RPC; not an internet-facing notification endpoint.
 [[services]]
