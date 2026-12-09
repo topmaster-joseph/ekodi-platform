@@ -289,6 +289,7 @@ export function ekodiBizHomepageServiceHtml() {
     .status{min-height:1.4em;font-weight:700}.status.ok{color:var(--ok)}.status.error{color:var(--err)}
     .done{display:none;padding:18px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}.done strong{color:var(--text)}
     .footer{width:min(1040px,calc(100% - 32px));margin:0 auto 28px;padding:24px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:14px}
+    .foot-info{margin:.2rem 0;word-break:keep-all;line-height:1.75}.foot-info .fi{white-space:nowrap}.foot-info .fa{white-space:normal}.foot-info .fi+.fi::before{content:"·";margin:0 .5em;color:var(--muted)}@media(max-width:640px){.foot-info .fi{display:block}.foot-info .fi+.fi::before{content:none}}
     .footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px}.footer a{display:inline-flex;min-height:44px;align-items:center;color:var(--accent)}
     .service-details{border:1px solid var(--line);border-radius:14px;margin-bottom:18px;background:var(--card)}.service-details>summary{padding:16px 20px;font-weight:800;cursor:pointer}.service-details>section{margin:0;border:0;border-top:1px solid var(--line);border-radius:0}.calc{position:static}
     .audience-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.audience-choice{position:relative;display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);cursor:pointer}.audience-choice:has(input:checked){border:2px solid var(--accent);padding:13px;background:var(--soft)}.audience-choice input{width:18px;min-height:18px;height:18px;margin-top:5px;accent-color:var(--accent);flex:none}.audience-choice strong{display:block;font-size:16px}.audience-choice small{display:block;color:var(--muted);font-weight:400;font-size:14px;margin-top:4px}.audience-guide{margin:0;padding:12px;background:var(--soft);border-radius:10px;color:var(--text)}@media(max-width:640px){.audience-grid{grid-template-columns:1fr 1fr}.audience-choice{padding:11px}.audience-choice:has(input:checked){padding:10px}}
@@ -358,12 +359,11 @@ export function ekodiBizHomepageServiceHtml() {
 <main data-ekodibiz-homepage-service="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-homepage-owner-editor-version="${HOMEPAGE_OWNER_EDITOR_VERSION}">
   <section class="hero hp-hero">
     <div class="hp-hero-copy">
-      <span class="badge">제작비 0원 · 부가세 포함 · 월납 9,900원부터</span>
+      <span class="badge">제작비 0원 · 월 9,900원부터</span>
       <h1>우리 가게, 우리 교회의 첫인상을<br><em>월 9,900원</em>으로</h1>
-      <p class="lead">개인과 매장, 기관과 단체의 소개·사진·연락처를 담은 모바일 홈페이지를 만듭니다. 기본 주소·호스팅·보안 연결과 월 1회 기본 수정까지 9,900원에 포함합니다.</p>
-      <p class="lead value-line" data-homepage-value-line>직접 만들지 않으셔도 됩니다. 자료만 주시면 에코디가 만들고, 고치고, 지켜 드립니다.</p>
+      <p class="lead value-line" data-homepage-value-line>직접 만들지 않으셔도 됩니다.<br>자료만 주시면 만들고, 고치고, 지켜 드립니다.</p>
       <div class="hp-cta-row"><a class="cta" href="#apply" data-hp-cta="apply">바로 시작하기</a><a class="cta ghost-link" href="#process">어떻게 만드나요?</a></div>
-      <p class="hp-price-note"><strong>처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</strong></p>
+      <p class="hp-price-note">처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</p>
     </div>
     <figure class="hp-phone" aria-label="완성 홈페이지 예시 화면">
       <div class="hp-phone-screen">
@@ -380,24 +380,24 @@ export function ekodiBizHomepageServiceHtml() {
     </figure>
   </section>
 
-  <p class="event-banner" data-homepage-event="newyear-2027"><strong>2027 새해 이벤트</strong> 2027년 2월 28일까지 연납으로 신청하시면 로고 디자인(50,000원)을 무료로 만들어 드립니다. 연납은 원래 2개월 할인이 적용됩니다.</p>
+  <p class="event-banner" data-homepage-event="newyear-2027"><strong>새해 이벤트</strong> 2월 28일까지 연납 신청 시 로고 디자인(5만 원) 무료</p>
 
   <ul class="value-points" aria-label="에코디 홈페이지 구독의 차이">
-    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span><strong>대신 제작·관리</strong> 사진·글만 보내 주시면 담당자가 꾸며 드립니다</li>
-    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><strong>지역 대면 지원</strong> 무안 청계면에서 직접 찾아가 상담합니다</li>
-    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-5 3 3 7-7"/><path d="M14 9h5v5"/></svg></span><strong>홍보까지 연결</strong> 소셜 자동게시·QR 주문·방문통계와 이어집니다</li>
-    <li data-homepage-photo-promise><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></span><strong>사진 없이도 완성</strong> 우리 분야에 맞춘 실사 연출 사진을 자동으로 넣고, 실제 사진으로 언제든 바꿀 수 있습니다</li>
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span><strong>대신 만들어 드립니다</strong> 사진·글만 보내 주세요</li>
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><strong>찾아가 상담합니다</strong> 무안 청계면에서 직접</li>
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-5 3 3 7-7"/><path d="M14 9h5v5"/></svg></span><strong>홍보까지 잇습니다</strong> 소셜·QR 주문·방문통계</li>
+    <li data-homepage-photo-promise><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></span><strong>사진 없이도 완성</strong> 분야 맞춤 실사 사진 자동</li>
   </ul>
 
   <section class="process" id="process" aria-labelledby="processTitle" data-homepage-process>
     <h2 id="processTitle">진행 절차</h2>
     <ol class="process-list">
-      <li><strong>신청</strong><span>유형·요금제를 고르고 상담 또는 바로 구독</span></li>
-      <li><strong>주소 생성</strong><span>바로 구독 시 홈페이지 주소가 즉시 만들어집니다</span></li>
-      <li><strong>자료 전달</strong><span>사진·글·로고를 보내 주세요. 기존 홈페이지 자료 이전도 상담합니다</span></li>
-      <li><strong>결제·공개</strong><span>첫 결제가 확인되면 공개됩니다</span></li>
-      <li><strong>기능 설정</strong><span>공개 후 2영업일 안에 담당자가 설정을 돕습니다</span></li>
-      <li><strong>관리</strong><span>요금제별 정해진 횟수만큼 수정해 드립니다</span></li>
+      <li><strong>신청</strong><span>유형·요금 고르기</span></li>
+      <li><strong>주소 생성</strong><span>신청 즉시 자동</span></li>
+      <li><strong>자료 전달</strong><span>사진·글·로고, 기존 자료 이전</span></li>
+      <li><strong>결제·공개</strong><span>첫 결제 확인 후 공개</span></li>
+      <li><strong>기능 설정</strong><span>2영업일 안에 도와드림</span></li>
+      <li><strong>관리</strong><span>매달 정해진 횟수만큼 수정</span></li>
     </ol>
   </section>
 
@@ -531,7 +531,8 @@ export function ekodiBizHomepageServiceHtml() {
   </section>
 </main>
 <footer class="footer" data-site-shell="footer" aria-label="에코디비즈 사업자 정보 및 정책">
-  <p><strong>EKODIBIZ</strong> · ${o.name} · 대표 ${o.representative} · 사업자등록번호 ${o.businessRegistrationNumber}<br>${o.address} · <a href="mailto:${o.email}">${o.email}</a></p>
+  <p class="foot-info"><span class="fi"><strong>EKODIBIZ</strong> · ${o.name} · 대표 ${o.representative}</span><span class="fi">사업자등록번호 ${o.businessRegistrationNumber}</span></p>
+  <p class="foot-info"><span class="fi fa">${o.address}</span><span class="fi"><a href="mailto:${o.email}">${o.email}</a></span></p>
   <nav aria-label="에코디비즈 푸터 메뉴"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/ekodibiz/refund">환불정책</a><a href="/">EKODI</a></nav>
 </footer>
 <script>(function(){
