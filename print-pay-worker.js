@@ -52,6 +52,18 @@ async function ownRows(who, ids, fetcher) {
   const rows = await sb(who.token, `/rest/v1/print_requests?select=id,owner_id,product_key,service_mode,format_label,quantity,headline,fulfillment_mode,design_snapshot&id=in.(${ids.join(',')})`, fetcher);
   return (Array.isArray(rows) ? rows : []).filter(r => r.owner_id === who.id);
 }
+/** 판매가 조회(공개 함수, 원가는 돌려주지 않는 anon 키로 호출). */
+export function priceQuote(fetcher = fetch) {
+  return async (product, label, qty, sides) => {
+    try {
+      const r = await fetcher(SB_URL + '/rest/v1/rpc/print_price_quote', { method: 'POST', headers: { apikey: SB_KEY, authorization: `Bearer ${SB_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ p_product: String(product || ''), p_label: String(label || ''), p_qty: Math.trunc(Number(qty)) || 0, p_sides: String(sides || '단면') }) });
+      if (!r.ok) return undefined;
+      const q = await r.json();
+      return q && typeof q === 'object' ? { sale: Number(q.sale) || 0 } : null;
+    } catch { return undefined; }
+  };
+}
 async function audit(env, orderId, actor, action, detail = '') {
   await env.DB.prepare('INSERT INTO print_pay_audit(order_id,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
     .bind(orderId, clean(actor, 80), action, clean(typeof detail === 'string' ? detail : JSON.stringify(detail), 500), new Date().toISOString()).run();
@@ -76,7 +88,7 @@ export async function createOrder(env, request, { fetcher = fetch, now = new Dat
   if (rows.length !== ids.length) return json({ error: '본인 주문만 결제할 수 있습니다.' }, 403);
   const paid = await paidRequestIds(env, ids);
   if (paid.size) return json({ error: '이미 결제된 주문이 포함되어 있습니다.', paid: [...paid] }, 409);
-  const quote = checkoutAmount(PRICES, rows);
+  const quote = await checkoutAmount(PRICES, rows, priceQuote(fetcher));
   if (!quote) return json({ error: '자동 견적이 없는 주문이 있어 카드결제를 할 수 없습니다. 담당자 견적 후 결제해 주세요.' }, 422);
   const orderId = `PRINT-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
   const first = rows.find(r => r.id === quote.items[0].id) || rows[0];

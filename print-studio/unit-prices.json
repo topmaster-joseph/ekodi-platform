@@ -1,36 +1,14 @@
 {
-  "version": "2026-12-09c",
+  "version": "2026-12-09d",
   "currency": "KRW",
   "vat": "별도",
   "pricing": {
     "cost_vat_included": true,
     "vat_rate": 0.1,
-    "margin": 0.1,
-    "rule": "와우프레스 원가(부가세 별도)가 있는 품목: 판매가 = max(원가×1.2, 원가+3,000원). 원가 미확인 품목은 기존 시장 단가.",
-    "vendor_markup": 1.2,
-    "min_margin_krw": 3000
+    "margin": 0.1
   },
-  "note": "소유자 지시(2026-12-08 02:19): 외주 인쇄업체 계약 없음, 판매 마진 10%, 오프린트미 참고. 원가는 소유자 실제 결제 내역과 오프린트미 공개 가격(2026-12-08 조회) 기준. 결제·발주는 운영자 확인 후 진행. 2026-12-08 22:50: 제작비·배송비 반영, 전단·스티커·현수막·포스터 원가 재조사.",
+  "note": "공개 단가표: 여기 없는 품목의 판매가는 서버(print_price_quote)가 계산한다.",
   "items": {
-    "cards": {
-      "confirmed": true,
-      "basis": "per_100",
-      "unit_krw": 1440,
-      "setup_krw": 0,
-      "min_krw": 3000,
-      "includes": "베이직 명함 90×50mm 소프트 무코팅 250g 직각",
-      "source": "소유자 오프린트미 결제 내역(2026-12): 500매 7,200원 · 1,000매 14,400원 / 오프린트미 명함 50장부터 3,000원"
-    },
-    "flyers": {
-      "confirmed": true,
-      "basis": "per_unit",
-      "unit_krw": 8.25,
-      "setup_krw": 33000,
-      "min_krw": 4767,
-      "duplex_factor": 1.4,
-      "includes": "A4 아트지 90~100g 원지 장당, N분할 재단은 원지 매수 기준 · 단면 기준 · 양면 ×1.4",
-      "source": "크몽 공개가(VAT 포함): A4 단면 2,000매 49,500 · 4,000매 66,000 / 양면 2,000매 71,500 · 4,000매 88,000 (2026-12-08 조회) · 오프린트미 블로그 A4 양면 500장 3만~5만"
-    },
     "booklets": {
       "confirmed": true,
       "basis": "per_unit",
@@ -38,37 +16,7 @@
       "setup_krw": 5000,
       "min_krw": 8900,
       "label_match": "(2단|3단|접지|리플렛|리플릿)",
-      "includes": "A4 2·3단 접지 리플릿 · 다쪽 책자는 담당자 견적",
-      "source": "오프린트미 블로그: A4 3단 접지 브로슈어 500부 약 8만~13만 원(중간값) / 리플렛·브로슈어 8,900원~"
-    },
-    "posters": {
-      "confirmed": true,
-      "basis": "per_m2",
-      "unit_krw": 5000,
-      "setup_krw": 5000,
-      "min_krw": 5000,
-      "duplex_factor": 1.6,
-      "includes": "면적(㎡)×장수 · 단면 기준",
-      "source": "크몽 공개가: 아트 150g A2 단면 100매 135,000원 · 세종 포스터 100매 30,000~80,000원 / 오프린트미 포스터 1,400원~ (2026-12-08 조회)"
-    },
-    "stickers": {
-      "confirmed": true,
-      "basis": "per_unit",
-      "unit_krw": 14.5,
-      "setup_krw": 9500,
-      "min_krw": 9500,
-      "label_match": "^(?!.*(홀로그램|투명|PVC)).*$",
-      "includes": "아트지 유광코팅 재단형, 지름·변 50mm 기준",
-      "source": "glasswallet 스티커 계산기(2026-10 공개가표 기반): 원형 50mm 아트지 100매 11,280 · 1,000매 24,000 · 10,000매 163,200 / 오프린트미 싱글 17원/개~"
-    },
-    "banners": {
-      "confirmed": true,
-      "basis": "per_m2",
-      "unit_krw": 5000,
-      "setup_krw": 10000,
-      "min_krw": 15000,
-      "includes": "현수막 천 실사 출력 + 열재단·아일렛",
-      "source": "크몽 공개가: 500×90cm 열재단 1매 30,000원 · 기본 20,000원+높이 90cm 이하 1m당 5,500원 / 오프린트미 현수막 4,200원~ (2026-12-08 조회)"
+      "includes": "A4 2·3단 접지 리플릿 · 다쪽 책자는 담당자 견적"
     }
   },
   "fees": {
@@ -77,60 +25,5 @@
     "shipping_krw": 3000,
     "free_shipping_over_krw": 30000,
     "rule": "제작비: 직접 제작 0원 · 제작 의뢰 30,000원(부가세 별도). 택배 배송비 3,000원(부가세 포함): 부가세 포함 상품금액 30,000원 이하일 때만, 초과 시 무료. 직접 수령·협의 0원. (소유자 지시 2026-12-08 22:50)"
-  },
-  "vendor": {
-    "name": "외주처 비교",
-    "site": "https://wowpress.co.kr",
-    "as_of": "2026-12-09",
-    "note": "품목별 최저가 외주처의 예상 원가(부가세 별도). 부가세 포함 표시가는 ÷1.1. 실제 발주 금액으로 갱신한다(확인필요).",
-    "items": {
-      "cards": {
-        "basis": "per_100",
-        "unit_krw": 580,
-        "min_krw": 2900,
-        "duplex_factor": 1.2,
-        "url": "https://wowpress.co.kr/ordr/prod/dets?ProdNo=40073",
-        "source": "일반명함 스노우 500매 2,900원부터 (2026-12-09 확인)",
-        "vendor": "와우프레스"
-      },
-      "flyers": {
-        "basis": "per_unit",
-        "unit_krw": 5,
-        "min_krw": 10000,
-        "duplex_factor": 1.5,
-        "url": "https://wowpress.co.kr/ordr/prod/dets?ProdNo=40026",
-        "source": "합판전단 장당 약 5원대 (2026-12-09 확인, 규격별 확인필요)",
-        "vendor": "와우프레스"
-      },
-      "banners": {
-        "vendor": "오프린트미",
-        "basis": "per_m2",
-        "unit_krw": 2909,
-        "min_krw": 13090,
-        "url": "https://m.ohprint.me/store/placard-banner/intro/defaults",
-        "source": "현수막 5000×900 현수막천 1개 14,400원(부가세 포함 표시가로 간주 → 13,090원) — 와우프레스 메쉬 16,800원, 인팟 15,000원보다 저렴 (2026-12-09 확인)"
-      },
-      "posters": {
-        "vendor": "인쇄소 최저가(7곳 비교)",
-        "basis": "per_m2",
-        "unit_krw": 2104,
-        "min_krw": 3000,
-        "url": "https://www.marketpilot.it/guide/store-assets/poster",
-        "source": "A2 100장 7곳 범위 57,750~103,400원(부가세 포함, 2026-10-11) 최저가 기준 → ㎡당 2,104원(부가세 별도). 실제 업체 확인필요"
-      },
-      "stickers": {
-        "vendor": "블루페이퍼",
-        "basis": "per_unit",
-        "unit_krw": 7.5,
-        "min_krw": 7500,
-        "url": "https://www.bluepaper.co.kr/sticker/sticker_01.php",
-        "source": "아트지스티커 1000매 기준 7,500원 (부가세 별도 여부 확인필요) — 프린팅24 강접 1000매 16,500원보다 저렴 (2026-12-09 확인)"
-      },
-      "booklets": {
-        "vendor": "와우프레스",
-        "url": "https://wowpress.co.kr",
-        "source": "원가 확인필요 (기존 시장 단가 유지)"
-      }
-    }
   }
 }
