@@ -91,6 +91,42 @@ export function tenantGrantCapabilityDecision(grant={},capability='',now=new Dat
   return Object.freeze({allowed:false,capability:target,reason:'NOT_GRANTED'});
 }
 
+// SITE-ADMIN-AUTHORITY-UNIFY-001 (owner approval 2026-12-09): site administrators are registered in the
+// central login server (Supabase site_access_registry, the list the admin screens use) and, for some sites,
+// in this D1 customer_access_grants table. A person registered only centrally could open the admin screens
+// but was refused by 문서함·전자문서·행사 관리 ("권한이 없습니다"). When D1 has no managing grant, the
+// central registry now also counts — read with the person's own login token through the same allowlisted
+// read the admin screens use (current_site_activity_contexts), never with a service key.
+const CENTRAL_SITE_URL='https://renzehysxirjilvdxacv.supabase.co';
+const CENTRAL_SITE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+export const CENTRAL_SITE_ADMIN_ROLES=Object.freeze(['tenant_admin','owner','store_owner','workspace_admin','client_admin','senior_pastor']);
+// workspace path slug → central site key, where the two names differ
+export const WORKSPACE_CENTRAL_SITE=Object.freeze({ekodichurch:'church',ekodimission:'mission',cgma:'cgma',cheonggye:'cgma'});
+export function centralSiteAdminRole(contexts,slug){
+  const target=normalize(slug);
+  if(!target||!Array.isArray(contexts))return '';
+  const siteKey=WORKSPACE_CENTRAL_SITE[target]||target;
+  for(const ctx of contexts){
+    if(!ctx||typeof ctx!=='object')continue;
+    const sameSite=normalize(ctx.site)===siteKey||normalize(ctx.tenant)===target;
+    const role=normalize(ctx.authorization_role);
+    if(sameSite&&CENTRAL_SITE_ADMIN_ROLES.includes(role))return role;
+  }
+  return '';
+}
+async function centralSiteContexts(request,fetcher=fetch){
+  const auth=String(request.headers.get('authorization')||'');
+  const token=auth.toLowerCase().startsWith('bearer ')?auth.slice(7).trim():'';
+  if(!token||token.length>8192)return [];
+  const response=await fetcher(`${CENTRAL_SITE_URL}/rest/v1/rpc/current_site_activity_contexts`,{
+    method:'POST',headers:{apikey:CENTRAL_SITE_KEY,authorization:`Bearer ${token}`,'content-type':'application/json'},
+    body:'{}',signal:AbortSignal.timeout(8000),
+  }).catch(()=>null);
+  if(!response?.ok)return [];
+  const data=await response.json().catch(()=>null);
+  return Array.isArray(data)?data:[];
+}
+
 async function adminSession(request,env){
   const url=new URL(request.url);
   url.pathname='/api/session';
@@ -118,7 +154,7 @@ async function tenantRow(env,slug){
     .bind(slug).first();
 }
 
-export async function resolveTenantAccessAuthority(request,env,{tenantSlug=''}={}){
+export async function resolveTenantAccessAuthority(request,env,{tenantSlug='',fetchCentral=centralSiteContexts}={}){
   const session=await adminSession(request,env);
   if(session?.role==='super_admin'){
     return Object.freeze({
@@ -171,6 +207,18 @@ export async function resolveTenantAccessAuthority(request,env,{tenantSlug=''}={
     .bind(tenant.id,normalize(principal.email)).first();
 
   if(!accessGrantIsActive(grant)||!tenantRoleCanManageAccess(grant.role)){
+    // An explicitly disabled or expired D1 grant stays a refusal; only a missing/non-managing one may
+    // fall back to the central registry.
+    const explicitlyBlocked=grant&&(Number(grant.enabled)===0||accessGrantExpired(grant));
+    if(!explicitlyBlocked){
+      const centralRole=centralSiteAdminRole(await fetchCentral(request),slug);
+      if(centralRole){
+        return Object.freeze({
+          ok:true,scope:'tenant',email:normalize(principal.email),role:centralRole,
+          tenantSlug:tenant.slug,tenantId:Number(tenant.id),canManageAllTenants:false,source:'central-site-access',
+        });
+      }
+    }
     return Object.freeze({ok:false,status:403,code:'TENANT_ACCESS_MANAGE_FORBIDDEN'});
   }
 
