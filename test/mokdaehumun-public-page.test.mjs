@@ -29,3 +29,16 @@ test('existing space tenant only routes root; deployment has explicit production
   const probe=manifest.worker.requests.find(x=>x.url===url);
   assert.deepEqual(probe.statuses,[200]);assert.ok(probe.headerExpect.includes('x-robots-tag: noindex, nofollow, noarchive'));
 });
+test('events and budgets are registered from the 2026-12 cooperative documents',async()=>{
+  const { MOKDAEHUMUN_EVENTS, MOKDAEHUMUN_BUDGETS }=await import('../mokdaehumun-public-page.js');
+  const html=await renderMokdaeHumunPublicPage(new Request(url)).text();
+  for(const marker of ['#budget','주민 전체 설명회','2026년 12월 23일','상인 설문조사','주민 설문조사','2차년도(2027) 사업예산','750,000','612,000','4,000,000원','확인필요','40.8%','id="budget-community"','id="budget-year2"'])assert.ok(html.includes(marker),marker);
+  assert.ok(!html.includes('5,770,746'),'per-person salary must not be published');
+  assert.ok(!html.includes('오후 4시'));
+  assert.equal(MOKDAEHUMUN_BUDGETS.community.lines.reduce((s,[,v])=>s+v,0),MOKDAEHUMUN_BUDGETS.community.total);
+  assert.equal(MOKDAEHUMUN_BUDGETS.fiveYear.rows.reduce((s,[,v])=>s+v,0),MOKDAEHUMUN_BUDGETS.fiveYear.total);
+  const y2=MOKDAEHUMUN_BUDGETS.year2.groups.flatMap(([,items])=>items).reduce((s,[,v])=>s+v,0);
+  assert.equal(y2,MOKDAEHUMUN_BUDGETS.year2.total);
+  const dates=MOKDAEHUMUN_EVENTS.map(e=>e.date);assert.deepEqual([...dates].sort(),dates);
+  for(const e of MOKDAEHUMUN_EVENTS)assert.ok(html.includes('href="#budget-'+e.budgetRef+'"'));
+});
