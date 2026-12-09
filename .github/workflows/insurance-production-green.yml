@@ -280,7 +280,8 @@ jobs:
           printf '%s' "$bridge" | grep -Fq 'ekodi-insurance-api-green.topmaster-joseph.workers.dev'
           printf '%s' "$bridge" | grep -Fq 'serverConsultationPanel'
           printf '%s' "$admin_headers" | grep -Eqi '^HTTP/.* 302'
-          printf '%s' "$admin_headers" | grep -Eqi '^location: https://admin\.ekodi\.kr/'
+          # Central admin lives at https://ekodi.kr/admin (the retired admin subdomain is no longer used; worker.js redirects there).
+          printf '%s' "$admin_headers" | grep -Eqi '^location: https://ekodi\.kr/admin'
           echo 'Production Green UI verified. No production custom domain was changed.'
 
       - name: Green readiness summary
