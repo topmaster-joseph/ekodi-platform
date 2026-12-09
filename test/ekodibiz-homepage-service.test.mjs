@@ -260,3 +260,13 @@ test('footer keeps the registration number and address segments unbroken on narr
   assert.match(html, /\.foot-info \.fi\{white-space:nowrap\}/);
   assert.match(html, /@media\(max-width:640px\)\{\.foot-info \.fi\{display:block\}/);
 });
+
+test('plan cards describe each plan for the selected audience; no generic 9,900 sentence in the type guide', async () => {
+  const { HOMEPAGE_PLAN_FOR_AUDIENCE } = await import('../ekodibiz-homepage-service-page.js');
+  for (const a of HOMEPAGE_AUDIENCES) assert.deepEqual(Object.keys(HOMEPAGE_PLAN_FOR_AUDIENCE[a.id] || {}), ['S1', 'S2', 'S3', 'S4'], a.id);
+  const html = ekodiBizHomepageServiceHtml();
+  assert.ok(!html.includes('모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다'));
+  assert.match(html, /data-plan-for="S2"/);
+  assert.match(html, /planForAudience\(\);update\(\);/);
+  assert.match(html, /주보·설교 영상·교회 소식/);
+});
