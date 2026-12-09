@@ -1,17 +1,36 @@
-.vault-main{max-width:760px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:16px}
-.vault-hero h1{margin:4px 0 8px;font-size:1.8rem}
-.vault-hero .lead{line-height:1.6;opacity:.85}
-.vault-status{font-weight:600}
-.vault-card{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:16px;display:grid;gap:10px;background:rgba(127,127,127,.05)}
-.vault-card h2{margin:0;font-size:1.15rem}
-.vault-card label{display:grid;gap:4px;font-size:.95rem}
-.vault-card input{padding:10px;border-radius:8px;border:1px solid rgba(127,127,127,.4);font:inherit}
-.vault-card button{padding:10px 14px;border-radius:8px;font:inherit;cursor:pointer}
-.vault-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.vault-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.vault-item{border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:12px;display:grid;gap:6px}
-.vault-item strong{font-size:1.02rem}
-.vault-item .meta{font-size:.88rem;opacity:.8;word-break:break-all}
-.vault-item .actions{display:flex;gap:8px;flex-wrap:wrap}
-.vault-item code{font-size:1rem;padding:4px 8px;border-radius:6px;background:rgba(127,127,127,.15);word-break:break-all}
-.hint{font-size:.88rem;opacity:.8;margin:0}
+/* PERSONAL-CREDENTIAL-VAULT-001: explicit light palette so text never inherits a dark shell colour. */
+body[data-ekodi-ui="USER"]{background:#f5f7f3;color:#17231d}
+.topbar .brand strong,.topbar .brand{color:#17231d}
+.topbar .brand small{color:#5b6961}
+.topbar nav a{color:#3d4d43}
+.topbar nav a.current{color:#17231d;font-weight:800}
+#authButton{color:#17231d;background:#fff;border:1px solid #b9c7bc}
+.vault-main{max-width:820px;margin:0 auto;padding:10px 8px 40px;display:grid;gap:8px;color:#17231d}
+.vault-hero{padding:4px 4px 0}
+.vault-hero .eyebrow{margin:0;color:#4f6b58}
+.vault-hero h1{margin:2px 0 4px;font-size:1.5rem;color:#17231d}
+.vault-hero .lead{margin:0;font-size:.92rem;line-height:1.5;color:#3d4d43}
+.vault-status{margin:4px 0 0;font-weight:700;font-size:.9rem;color:#213d2d}
+.vault-card{border:1px solid #cfdad1;border-radius:10px;padding:10px;display:grid;gap:6px;background:#fff;color:#17231d}
+.vault-card h2{margin:0;font-size:1.02rem;color:#17231d}
+.vault-card label{display:grid;gap:2px;font-size:.86rem;font-weight:700;color:#2c3d33}
+.vault-card input{padding:8px;border-radius:7px;border:1px solid #b9c7bc;background:#fbfcfa;color:#17231d;font:inherit;width:100%;box-sizing:border-box}
+.vault-card input::placeholder{color:#7d8a81}
+.vault-card button{padding:7px 10px;border-radius:7px;font:inherit;font-size:.86rem;cursor:pointer;border:1px solid #213d2d;background:#213d2d;color:#fff;white-space:nowrap}
+.vault-card button.ghost{background:#fff;color:#213d2d;border-color:#b9c7bc}
+.vault-row-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.vault-list{list-style:none;margin:0;padding:0;display:grid}
+.vault-item{display:flex;align-items:center;gap:6px;padding:6px 2px;border-top:1px solid #e3e9e4;min-width:0}
+.vault-item:first-child{border-top:0}
+.vault-item .line{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;color:#17231d}
+.vault-item .line strong{font-weight:800}
+.vault-item .line span{color:#56655c}
+.vault-item .actions{display:flex;gap:4px;flex:0 0 auto}
+.vault-item .actions button{padding:5px 8px;font-size:.8rem}
+.secret-slot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 2px 6px}
+.secret-slot:empty{display:none}
+.secret-slot code{font-size:.95rem;padding:3px 6px;border-radius:5px;background:#eef3ee;color:#17231d;word-break:break-all}
+.vault-inline{display:flex;gap:6px}
+.vault-inline input{flex:1;min-width:0}
+.hint{font-size:.82rem;margin:0;color:#4f5d54}
+@media(max-width:540px){.vault-main{padding:6px 4px 32px}.vault-card{padding:8px}}

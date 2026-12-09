@@ -111,12 +111,15 @@ async function authenticate(request,env){
   return {id,token,payload,email,emailVerified};
 }
 
+// A person uses their own vault when they have one, otherwise a vault shared with them.
+// The vault owner's id is always the encryption context, so every member decrypts the same items.
 async function vaultKey(env,actor,{create=false}={}){
-  const found=await rows(await rest(env,actor.token,'personal_vault_keys?select=vault_id,wrapped_key,wrapped_iv,key_version&limit=1'));
-  if(found[0]){
-    const k=found[0];
-    const dek=await unwrapPersonalVaultKey(env,{ownerPersonId:actor.id,vaultId:k.vault_id,wrappedKey:k.wrapped_key,iv:k.wrapped_iv,keyVersion:k.key_version});
-    return {vaultId:k.vault_id,dek};
+  const found=await rows(await rest(env,actor.token,'personal_vault_keys?select=owner_id,vault_id,wrapped_key,wrapped_iv,key_version&order=created_at.asc&limit=20'));
+  const k=found.find(r=>String(r.owner_id).toLowerCase()===actor.id)||found[0];
+  if(k){
+    const ownerId=String(k.owner_id).toLowerCase();
+    const dek=await unwrapPersonalVaultKey(env,{ownerPersonId:ownerId,vaultId:k.vault_id,wrappedKey:k.wrapped_key,iv:k.wrapped_iv,keyVersion:k.key_version});
+    return {vaultId:k.vault_id,ownerId,dek,isOwner:ownerId===actor.id};
   }
   if(!create)return null;
   const vaultId=crypto.randomUUID();
@@ -125,7 +128,17 @@ async function vaultKey(env,actor,{create=false}={}){
   const res=await rest(env,actor.token,'personal_vault_keys',{method:'POST',headers:{prefer:'return=minimal'},body:JSON.stringify({vault_id:vaultId,wrapped_key:wrapped.wrappedKey,wrapped_iv:wrapped.iv,key_version:wrapped.keyVersion})});
   if(!res.ok)throw Object.assign(new Error('vault_data_error'),{status:502});
   await audit(env,actor.token,'vault_created');
-  return {vaultId,dek};
+  return {vaultId,ownerId:actor.id,dek,isOwner:true};
+}
+
+async function isVaultMember(env,actor){
+  if(!actor.email||!actor.emailVerified)return false;
+  const found=await rows(await rest(env,actor.token,`personal_vault_members?select=vault_id&member_email=eq.${encodeURIComponent(actor.email)}&limit=1`));
+  return found.length>0;
+}
+export function normalizeMemberEmail(value){
+  const email=String(value??'').trim().toLowerCase();
+  return EMAIL_RE.test(email)&&email.length<=254?email:null;
 }
 
 const LIST_FIELDS='id,site_url,display_name,account_label,login_hint,secret_kind,note,created_at';
@@ -147,14 +160,44 @@ export async function handlePersonalVaultApi(request,env){
   let actor;
   try{actor=await authenticate(request,env)}catch{return fail('auth_unavailable',502)}
   if(!actor)return fail('auth_required',401);
-  if(!vaultActorAllowed(env,actor))return fail('vault_not_enabled_for_account',403);
+  let allowed=vaultActorAllowed(env,actor);
+  if(!allowed){try{allowed=await isVaultMember(env,actor)}catch{allowed=false}}
+  if(!allowed)return fail('vault_not_enabled_for_account',403);
   try{
     if(sub==='/items'&&request.method==='GET'){
       const raw=await rows(await rest(env,actor.token,`personal_vault_items?select=${LIST_FIELDS}&order=created_at.desc&limit=200`));
       // Defence in depth: project again so ciphertext can never leave through the list.
       const fields=LIST_FIELDS.split(',');
       const items=raw.map(row=>Object.fromEntries(fields.map(f=>[f,row?.[f]??''])));
-      return reply({ok:true,items,freshSignIn:isFreshSignIn(actor.payload)});
+      const keys=await rows(await rest(env,actor.token,'personal_vault_keys?select=owner_id&limit=20'));
+      const own=keys.some(k=>String(k.owner_id).toLowerCase()===actor.id);
+      return reply({ok:true,items,freshSignIn:isFreshSignIn(actor.payload),role:own?'owner':(keys.length?'member':'owner')});
+    }
+    if(sub==='/members'&&request.method==='GET'){
+      const key=await vaultKey(env,actor);
+      if(!key||!key.isOwner)return reply({ok:true,members:[],canManage:false});
+      const members=await rows(await rest(env,actor.token,`personal_vault_members?select=member_email,created_at&vault_id=eq.${key.vaultId}&order=created_at.asc`));
+      return reply({ok:true,members:members.map(m=>({email:m.member_email,created_at:m.created_at})),canManage:true});
+    }
+    if(sub==='/members'&&(request.method==='POST'||request.method==='DELETE')){
+      if(!isFreshSignIn(actor.payload))return fail('reauth_required',401);
+      const body=await request.json().catch(()=>null);
+      const email=normalizeMemberEmail(body?.email);
+      if(!email)return fail('invalid_email',400);
+      if(email===actor.email)return fail('invalid_email',400);
+      const key=await vaultKey(env,actor,{create:request.method==='POST'});
+      if(!key||!key.isOwner)return fail('owner_only',403);
+      if(request.method==='POST'){
+        const res=await rest(env,actor.token,'personal_vault_members',{method:'POST',headers:{prefer:'return=minimal,resolution=ignore-duplicates'},body:JSON.stringify({vault_id:key.vaultId,member_email:email})});
+        if(!res.ok)return fail('vault_data_error',502);
+        await audit(env,actor.token,'member_added');
+        return reply({ok:true},201);
+      }
+      const res=await rest(env,actor.token,`personal_vault_members?vault_id=eq.${key.vaultId}&member_email=eq.${encodeURIComponent(email)}`,{method:'DELETE',headers:{prefer:'return=representation'}});
+      const removed=await rows(res);
+      if(!removed.length)return fail('not_found',404);
+      await audit(env,actor.token,'member_removed');
+      return reply({ok:true});
     }
     if(sub==='/items'&&request.method==='POST'){
       const body=await request.json().catch(()=>null);
@@ -162,7 +205,7 @@ export async function handlePersonalVaultApi(request,env){
       if(!checked.ok)return fail(checked.error,400);
       const key=await vaultKey(env,actor,{create:true});
       const itemId=crypto.randomUUID();
-      const sealed=await encryptPersonalVaultSecret(key.dek,{ownerPersonId:actor.id,vaultId:key.vaultId,itemId,kind:checked.item.secret_kind,value:checked.secret});
+      const sealed=await encryptPersonalVaultSecret(key.dek,{ownerPersonId:key.ownerId,vaultId:key.vaultId,itemId,kind:checked.item.secret_kind,value:checked.secret});
       const res=await rest(env,actor.token,'personal_vault_items',{method:'POST',headers:{prefer:'return=minimal'},body:JSON.stringify({id:itemId,vault_id:key.vaultId,...checked.item,secret_ciphertext:sealed.ciphertext,secret_iv:sealed.iv,schema_version:sealed.schemaVersion})});
       if(!res.ok)return fail('vault_data_error',502);
       await audit(env,actor.token,'item_created',itemId);
@@ -188,7 +231,7 @@ export async function handlePersonalVaultApi(request,env){
         if(!found[0])return fail('not_found',404);
         const key=await vaultKey(env,actor);
         if(!key||key.vaultId!==found[0].vault_id)return fail('not_found',404);
-        const secret=await decryptPersonalVaultSecret(key.dek,{ownerPersonId:actor.id,vaultId:key.vaultId,itemId,kind:found[0].secret_kind,ciphertext:found[0].secret_ciphertext,iv:found[0].secret_iv,schemaVersion:found[0].schema_version});
+        const secret=await decryptPersonalVaultSecret(key.dek,{ownerPersonId:key.ownerId,vaultId:key.vaultId,itemId,kind:found[0].secret_kind,ciphertext:found[0].secret_ciphertext,iv:found[0].secret_iv,schemaVersion:found[0].schema_version});
         await audit(env,actor.token,'item_revealed',itemId);
         return reply({ok:true,secret,maskAfterSeconds:30});
       }

@@ -16,7 +16,7 @@ const now=()=>Math.floor(Date.now()/1000);
 
 // In-memory Supabase double: auth/v1/user + owner-scoped PostgREST tables.
 function fakeSupabase(){
-  const db={personal_vault_keys:[],personal_vault_items:[],personal_vault_audit:[]};
+  const db={personal_vault_keys:[],personal_vault_items:[],personal_vault_audit:[],personal_vault_members:[]};
   const calls=[];
   const fetchImpl=async(input,init={})=>{
     const url=new URL(String(input));
@@ -27,13 +27,34 @@ function fakeSupabase(){
       return payload.sub?new Response(JSON.stringify({id:payload.sub,email:payload.email||'',email_confirmed_at:payload.verified===false?null:'2026-01-01T00:00:00Z'})):new Response('{}',{status:401});
     }
     const table=url.pathname.replace('/rest/v1/','');
-    const owner=payload.sub;
-    const mine=db[table].filter(r=>r.owner_id===owner);
-    const idFilter=url.searchParams.get('id');
-    const scoped=idFilter?mine.filter(r=>`eq.${r.id}`===idFilter):mine;
-    if((init.method||'GET')==='GET')return new Response(JSON.stringify(scoped));
-    if(init.method==='POST'){db[table].push({...JSON.parse(init.body),owner_id:owner,id:JSON.parse(init.body).id||crypto.randomUUID()});return new Response(null,{status:201})}
-    if(init.method==='DELETE'){db[table]=db[table].filter(r=>!scoped.includes(r));return new Response(JSON.stringify(scoped))}
+    const me=payload.sub;
+    const myEmail=String(payload.email||'').toLowerCase();
+    const owns=(vault)=>db.personal_vault_keys.some(k=>k.vault_id===vault&&k.owner_id===me);
+    const access=(vault)=>owns(vault)||db.personal_vault_members.some(m=>m.vault_id===vault&&m.member_email===myEmail&&myEmail);
+    // Mirror the migration's RLS policies.
+    const visible={
+      personal_vault_keys:r=>access(r.vault_id),
+      personal_vault_items:r=>access(r.vault_id),
+      personal_vault_audit:r=>r.owner_id===me,
+      personal_vault_members:r=>owns(r.vault_id)||r.member_email===myEmail,
+    }[table];
+    let scoped=db[table].filter(visible);
+    for(const [k,v] of url.searchParams){
+      if(['select','order','limit'].includes(k))continue;
+      if(v.startsWith('eq.'))scoped=scoped.filter(r=>String(r[k])===decodeURIComponent(v.slice(3)));
+    }
+    const method=init.method||'GET';
+    if(method==='GET')return new Response(JSON.stringify(scoped));
+    if(method==='POST'){
+      const row={...JSON.parse(init.body),owner_id:me,id:JSON.parse(init.body).id||crypto.randomUUID()};
+      if(table==='personal_vault_items'&&!access(row.vault_id))return new Response('{}',{status:403});
+      if(table==='personal_vault_members'&&!owns(row.vault_id))return new Response('{}',{status:403});
+      db[table].push(row);return new Response(null,{status:201});
+    }
+    if(method==='DELETE'){
+      const allowed=table==='personal_vault_members'?scoped.filter(r=>owns(r.vault_id)):scoped;
+      db[table]=db[table].filter(r=>!allowed.includes(r));return new Response(JSON.stringify(allowed));
+    }
     return new Response('{}',{status:400});
   };
   return {db,calls,fetchImpl};
@@ -141,8 +162,52 @@ test('a different KEK cannot decrypt, and errors never echo secret material',asy
   assert.match(body,/vault_operation_failed/);
 });
 
+test('two administrators share one vault: member reads the same secrets, only the owner manages sharing',async(t)=>{
+  const sb=fakeSupabase();
+  t.mock.method(globalThis,'fetch',sb.fetchImpl);
+  const ownerFresh=jwt({sub:OWNER,email:'owner@example.org',amr:[{timestamp:now()}]});
+  const ownerStale=jwt({sub:OWNER,email:'owner@example.org',amr:[{timestamp:now()-3600}]});
+  const memberFresh=jwt({sub:OTHER,email:'second@example.org',amr:[{timestamp:now()}]});
+  const strangerFresh=jwt({sub:'77777777-2222-4333-8444-555555555555',email:'stranger@example.org',amr:[{timestamp:now()}]});
+  const shareEnv={...env,PERSONAL_VAULT_ALLOWED_SUBJECTS:OWNER};
+
+  const {id}=await (await handlePersonalVaultApi(req('/items',{method:'POST',token:ownerFresh,body:{display_name:'미션펀드',account_label:'에코디교회',secret:SECRET}}),shareEnv)).json();
+  assert.equal((await handlePersonalVaultApi(req('/items',{token:memberFresh}),shareEnv)).status,403,'not yet shared');
+  assert.equal((await handlePersonalVaultApi(req('/members',{method:'POST',token:ownerStale,body:{email:'second@example.org'}}),shareEnv)).status,401,'sharing needs fresh sign-in');
+  assert.equal((await handlePersonalVaultApi(req('/members',{method:'POST',token:ownerFresh,body:{email:'not-an-email'}}),shareEnv)).status,400);
+  assert.equal((await handlePersonalVaultApi(req('/members',{method:'POST',token:ownerFresh,body:{email:'Second@Example.org '}}),shareEnv)).status,201);
+  const members=await (await handlePersonalVaultApi(req('/members',{token:ownerFresh}),shareEnv)).json();
+  assert.deepEqual(members.members.map(m=>m.email),['second@example.org']);
+  assert.equal(members.canManage,true);
+
+  const listed=await (await handlePersonalVaultApi(req('/items',{token:memberFresh}),shareEnv)).json();
+  assert.equal(listed.items.length,1);
+  assert.equal(listed.role,'member');
+  const revealed=await (await handlePersonalVaultApi(req(`/items/${id}/reveal`,{method:'POST',token:memberFresh,body:{}}),shareEnv)).json();
+  assert.equal(revealed.secret,SECRET,'member decrypts the owner-context ciphertext');
+  const added=await handlePersonalVaultApi(req('/items',{method:'POST',token:memberFresh,body:{display_name:'공유 추가',secret:'member-secret'}}),shareEnv);
+  assert.equal(added.status,201);
+  assert.equal(sb.db.personal_vault_keys.length,1,'member writes into the shared vault, no second vault');
+  const ownerList=await (await handlePersonalVaultApi(req('/items',{token:ownerFresh}),shareEnv)).json();
+  assert.equal(ownerList.items.length,2);
+
+  assert.equal((await handlePersonalVaultApi(req('/members',{method:'POST',token:memberFresh,body:{email:'stranger@example.org'}}),shareEnv)).status,403,'member cannot re-share');
+  assert.equal((await (await handlePersonalVaultApi(req('/members',{token:memberFresh}),shareEnv)).json()).canManage,false);
+  assert.equal((await handlePersonalVaultApi(req('/items',{token:strangerFresh}),shareEnv)).status,403);
+
+  assert.equal((await handlePersonalVaultApi(req('/members',{method:'DELETE',token:ownerFresh,body:{email:'second@example.org'}}),shareEnv)).status,200);
+  assert.equal((await handlePersonalVaultApi(req('/items',{token:memberFresh}),shareEnv)).status,403,'removed member loses access');
+  assert.equal(JSON.stringify(sb.db).includes(SECRET),false);
+  assert.ok(sb.db.personal_vault_audit.some(a=>a.action==='member_added'));
+  assert.ok(sb.db.personal_vault_audit.some(a=>a.action==='member_removed'));
+});
+
 test('migration is owner-scoped ciphertext only, and the page keeps no secret in storage',()=>{
   const sql=read('supabase/migrations/20261209033000_personal_credential_vault.sql');
+  const shared=read('supabase/migrations/20261209110000_personal_vault_shared_members.sql');
+  assert.match(shared,/personal_vault_members_owner_insert[\s\S]*personal_vault_is_owner\(vault_id\)/);
+  assert.doesNotMatch(shared,/grant[^;]*update/i);
+  assert.match(shared,/revoke all on table public\.personal_vault_members from public, anon/);
   assert.match(sql,/enable row level security/g);
   assert.match(sql,/owner_id = auth\.uid\(\)/);
   assert.doesNotMatch(sql,/grant[^;]*update/i,'no update path');

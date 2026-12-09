@@ -8,7 +8,7 @@
   <meta name="ekodi-ui-type" content="USER">
   <title>계정금고 | My EKODI</title>
   <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
-  <link rel="stylesheet" href="/my/security/vault/vault.css?v=20261209-vault-1">
+  <link rel="stylesheet" href="/my/security/vault/vault.css?v=20261209-vault-2">
 </head>
 <body data-ekodi-ui="USER">
   <header class="topbar">
@@ -20,7 +20,7 @@
     <section class="vault-hero">
       <p class="eyebrow">MY EKODI · ACCOUNT VAULT</p>
       <h1>계정금고</h1>
-      <p class="lead">사이트별 아이디와 비밀번호를 암호화해 보관합니다. 목록에는 비밀번호가 나타나지 않고, 보기·삭제는 5분 안에 다시 로그인한 뒤에만 됩니다. AI와 관리자는 비밀번호 원문을 볼 수 없습니다.</p>
+      <p class="lead">어떤 사이트든 아이디·비밀번호를 암호화해 보관합니다. 보기·삭제는 5분 안에 다시 로그인한 뒤에만 되고, AI는 원문을 볼 수 없습니다.</p>
       <p id="vaultStatus" class="vault-status" role="status">확인 중…</p>
     </section>
 
@@ -39,6 +39,17 @@
         <ul id="itemList" class="vault-list"></ul>
       </div>
 
+      <section id="shareCard" class="vault-card" hidden>
+        <h2>함께 쓰는 사람</h2>
+        <p class="hint">추가한 이메일로 로그인한 사람은 이 금고의 계정을 똑같이 보고 쓸 수 있습니다. 추가·삭제는 금고 주인만 할 수 있습니다.</p>
+        <ul id="memberList" class="vault-list"></ul>
+        <form id="memberForm" class="vault-inline" autocomplete="off">
+          <input name="email" type="email" required maxlength="254" placeholder="공유할 관리자 이메일">
+          <button type="submit">공유 추가</button>
+        </form>
+        <p id="memberStatus" class="hint" role="status"></p>
+      </section>
+
       <form id="addForm" class="vault-card" autocomplete="off">
         <h2>새 계정 추가</h2>
         <label>이름<input name="display_name" required maxlength="80" placeholder="예: 미션펀드 fmd01·fmd02"></label>
@@ -53,6 +64,6 @@
     </section>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/security/vault/app.js?v=20261209-vault-1"></script>
+  <script type="module" src="/my/security/vault/app.js?v=20261209-vault-2"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@ query() {
     return 1
   fi
 }
-{ echo 'begin;'; cat supabase/migrations/20261209033000_personal_credential_vault.sql; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
+{ echo 'begin;'; cat supabase/migrations/20261209033000_personal_credential_vault.sql supabase/migrations/20261209110000_personal_vault_shared_members.sql; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
 query scripts/sql/personal-vault-postflight.sql true "$tmp/post.json"
 jq -c '.[0].result' "$tmp/post.json"
