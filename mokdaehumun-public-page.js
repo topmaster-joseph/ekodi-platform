@@ -1,4 +1,8 @@
-// Initial public, read-only cooperative homepage. Source: supplied notice dated 2026-11-23.
+// Public, read-only cooperative homepage for 청계목대후문자율상권조합.
+// Sources: notice dated 2026-11-23; 주민커뮤니티지원 기본계획(청목자26-005호, 2026-11-01);
+// 의안 제2026-2호 「2차년도 세부시행계획(안) 심의·의결」(2026-12-04, 제1회).
+// Events and budgets are data-driven: add a row to MOKDAEHUMUN_EVENTS / MOKDAEHUMUN_BUDGETS to register more.
+// Per-person salary calculations from the source are intentionally not published (only category totals).
 export const MOKDAEHUMUN_MEETING=Object.freeze({
   id:'mokdaehumun-assembly-20261204',
   title:'청계목대후문자율상권활성화협의회 총회',
@@ -11,9 +15,50 @@ export const MOKDAEHUMUN_MEETING=Object.freeze({
   agenda:Object.freeze(['상권활성화사업 1차년도 사업의 사업 기간 연장(안) 결의의 건','상권활성화사업 2차년도 사업계획(안) 결의의 건']),
   issuer:'청계목대후문자율상권조합 이사장 양경근'
 });
+
+const NEEDS='확인필요';
+export const MOKDAEHUMUN_EVENTS=Object.freeze([
+  Object.freeze({id:'mokdaehumun-assembly-20261204',date:'2026-12-04',when:'2026년 12월 4일(금) 오후 3시',title:'상권활성화협의회 총회 · 2차년도 세부시행계획(안) 심의·의결',status:'개최',place:'청계목대후문자율상권관리위원회 사무소',detail:'의안 제2026-2호(제안: 청계목대후문자율상권협동조합). 의결 결과는 회의록 확인 후 게시합니다.',budgetRef:'year2'}),
+  Object.freeze({id:'mokdaehumun-residents-briefing-20261223',date:'2026-12-23',when:'2026년 12월 23일(수) · 시간 '+NEEDS,title:'주민 전체 설명회',status:'예정',place:'장소 '+NEEDS,detail:'목대후문 상권 활성화 비전 공유와 향후 계획(토요야시장·특화상품 등) 소개. 예산 1,120,000원.',budgetRef:'community'}),
+  Object.freeze({id:'mokdaehumun-merchant-survey-2026',date:'2026-12-24',when:'2026년 12월 이후',title:'상인 설문조사',status:'예정',place:'자율상권 지역 내 상인 60명',detail:'주민커뮤니티 사업과 상권 활성화에 대한 의견 청취. 답례품 960,000원.',budgetRef:'community'}),
+  Object.freeze({id:'mokdaehumun-resident-survey-2026',date:'2026-12-24',when:'2026년 12월 이후',title:'주민 설문조사',status:'예정',place:'지역민 120명',detail:'상권 활성화에 대한 의견 청취. 답례품 1,920,000원.',budgetRef:'community'}),
+  Object.freeze({id:'mokdaehumun-year2-2027',date:'2027-01-01',when:'2027년 1월 1일 ~ 12월 31일',title:'상권활성화사업 2차년도 시행',status:'무안군 승인 요청 예정',place:'무안군 청계면 승달산길 일대',detail:'협의회 의결 후 무안군 승인 요청. 설문조사 자료를 기초로 사업계획을 편성·운영합니다.',budgetRef:'year2'})
+]);
+
+// Amounts in 원 unless noted. Ratios are recomputed from the amounts.
+export const MOKDAEHUMUN_BUDGETS=Object.freeze({
+  community:Object.freeze({title:'주민커뮤니티지원 기본계획',source:'청목자26-005호 · 기안 2026년 11월 1일',total:4000000,lines:Object.freeze([
+    ['주민 전체 설명회',1120000,'현수막 100,000 · 식대 900,000(45명×2만원) · 출판인쇄 120,000'],
+    ['상인 설문조사',960000,'답례품 60명×1.6만원'],
+    ['주민 설문조사',1920000,'답례품 120명×1.6만원']
+  ])}),
+  fiveYear:Object.freeze({title:'5개년 사업예산(국비·지방비 각 50%)',unit:'천원',rows:Object.freeze([['1년차',450000],['2년차',750000],['3년차',600000],['4년차',600000],['5년차',600000]]),total:3000000}),
+  year2:Object.freeze({title:'2차년도(2027) 사업예산',unit:'천원',total:750000,period:'2027년 1월 1일 ~ 12월 31일',groups:Object.freeze([
+    ['상생기반 조성',Object.freeze([['점포 아트테리어 지원',162000,'점포 내·외부 노후환경 개선']])],
+    ['상권 매력도 증진',Object.freeze([['지역커뮤니티 운영',30000,'풀뿌리 지역민 소통으로 상인역량 강화'],['조합특화상품 개발',20000,'지역전통주 복원 및 개발']])],
+    ['상권 지속가능성 향상',Object.freeze([['창업인큐베이팅 지원',10000,'1대1 매칭 일일 창업체험'],['다변화업종 전환창업 지원',250000,'상권 앵커업소(볼링장 등) 유치'],['야시장 운영',50000,'승달산 등반체험·지역전통주와 함께하는 토요야시장 기반조성'],['로컬페스타 운영',60000,'토요야시장 연계'],['체험체류형 아이디어 개발',30000,'토요야시장 연계']])],
+    ['거버넌스 구축',Object.freeze([['상권관리기구 운영(간접사업비)',138000,'상권관리자 채용 및 사업관리 · 인건비 98,179 / 운영비 등 39,821']])]
+  ])})
+});
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Number(n).toLocaleString('ko-KR');
+const DIRECT_TOTAL=612000;
+
+function eventRows(){
+  return MOKDAEHUMUN_EVENTS.map(e=>`<article id="event-${esc(e.id)}"><div><small>${esc(e.status)}</small><time datetime="${esc(e.date)}">${esc(e.when)}</time><strong>${esc(e.title)}</strong><p>${esc(e.place)}<br>${esc(e.detail)}</p><a href="#budget-${esc(e.budgetRef)}">관련 예산 보기</a></div></article>`).join('');
+}
+function budgetCards(){
+  const b=MOKDAEHUMUN_BUDGETS;
+  const community=`<article id="budget-community"><small>${esc(b.community.source)}</small><h3>${esc(b.community.title)} · ${won(b.community.total)}원</h3><dl>${b.community.lines.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${won(v)}원</dd></div>`).join('')}<div><dt>합계</dt><dd>${won(b.community.total)}원</dd></div></dl><p>${b.community.lines.map(([k,,n])=>esc(k)+': '+esc(n)).join('<br>')}</p></article>`;
+  const five=`<article id="budget-five-year"><small>단위 ${esc(b.fiveYear.unit)}</small><h3>${esc(b.fiveYear.title)}</h3><dl>${b.fiveYear.rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${won(v)}</dd></div>`).join('')}<div><dt>5년 합계</dt><dd>${won(b.fiveYear.total)}</dd></div></dl></article>`;
+  const year2=`<article id="budget-year2"><small>단위 ${esc(b.year2.unit)} · ${esc(b.year2.period)}</small><h3>${esc(b.year2.title)} · ${won(b.year2.total)}천원</h3><p>직접사업비 ${won(DIRECT_TOTAL)} · 간접사업비 138,000 (비율은 직접사업비 대비, 금액 기준 재계산)</p>${b.year2.groups.map(([g,items])=>`<h4>${esc(g)}</h4><dl>${items.map(([k,v,n])=>`<div><dt>${esc(k)}</dt><dd>${won(v)}${k.includes('간접')?'':' · '+(v/DIRECT_TOTAL*100).toFixed(1)+'%'}</dd></div>`).join('')}</dl><p>${items.map(([k,,n])=>esc(k)+': '+esc(n)).join('<br>')}</p>`).join('')}</article>`;
+  return community+five+year2;
+}
+
 export function renderMokdaeHumunPublicPage(request){
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}});
   const m=MOKDAEHUMUN_MEETING;
-  const html=`<!doctype html><html lang="ko" data-ekodi-ui-surface="user-public" data-ekodi-organization="mokdaehumun"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>청계목대후문자율상권조합</title><meta name="description" content="청계목대후문자율상권조합 기본정보, 총회 공지 및 일정"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="canonical" href="https://ekodi.kr/mokdaehumun"><link rel="stylesheet" href="/_ekodi/space/organization.css"></head><body><header><div class="org-wrap org-top"><a class="org-brand" href="/mokdaehumun">목대후문자율상권조합</a><a href="/auth/?site=space&amp;return_to=https%3A%2F%2Fekodi.kr%2Fmokdaehumun">로그인</a></div></header><main><section class="org-hero"><div class="org-wrap"><div class="org-kicker">CHEONGGYE · MOKPO NATIONAL UNIVERSITY BACK GATE</div><h1>청계목대후문<br>자율상권조합</h1><p class="org-lead">조합의 기본정보와 공지, 주요 일정을 확인하는 공간입니다.</p><nav class="org-quick" aria-label="조합 메뉴"><a href="#notice">공지사항</a><a href="#schedule">일정</a><a href="#about">조합 소개</a><a href="/mokdaehumun/live/">라이브 방송</a></nav></div></section><section class="org-section" id="notice"><div class="org-wrap"><div class="org-head"><h2>공지사항</h2><p>공고일 <time datetime="${m.publishedOn}">2026년 11월 23일</time></p></div><div class="org-finance"><article id="${m.id}"><h3>${m.title}</h3><p>아래와 같은 사항으로 총회를 개최하오니 상권활성화협의회원 여러분의 많은 참여 바랍니다.</p><h4>주요 안건</h4><ol>${m.agenda.map(a=>'<li>'+a+'</li>').join('')}</ol><p>참석 대상: ${m.audience}</p><p>${m.issuer}</p><a href="#schedule">일시 및 장소 확인</a></article></div></div></section><section class="org-section" id="schedule"><div class="org-wrap"><div class="org-head"><h2>주요 일정</h2></div><div class="org-attendance"><article><div><time datetime="${m.startsAt}">2026년 12월 4일(금) 오후 3시</time><strong>${m.title}</strong><p>${m.venue}<br>${m.address}</p><a href="#${m.id}">총회 공고 보기</a></div></article></div></div></section><section class="org-section" id="about"><div class="org-wrap"><div class="org-head"><h2>조합 기본정보</h2></div><div class="org-officers"><article><small>명칭</small><strong>청계목대후문자율상권조합</strong></article><article><small>공고문상 이사장</small><strong>양경근</strong></article><article><small>총회 개최 장소</small><strong>${m.venue}</strong><span>${m.address}</span></article></div><p class="org-empty">기본정보는 2026년 11월 23일 공고문 기준입니다. 추가 조직정보는 확인 후 안내합니다.</p></div></section></main><footer class="org-foot"><div class="org-wrap"><span>청계목대후문자율상권조합 · EKODI</span><a href="/mokdaehumun">홈으로</a></div></footer></body></html>`;
+  const html=`<!doctype html><html lang="ko" data-ekodi-ui-surface="user-public" data-ekodi-organization="mokdaehumun"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>청계목대후문자율상권조합</title><meta name="description" content="청계목대후문자율상권조합 기본정보, 총회 공지, 행사 일정과 사업예산"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="canonical" href="https://ekodi.kr/mokdaehumun"><link rel="stylesheet" href="/_ekodi/space/organization.css"></head><body><header><div class="org-wrap org-top"><a class="org-brand" href="/mokdaehumun">목대후문자율상권조합</a><a href="/auth/?site=space&amp;return_to=https%3A%2F%2Fekodi.kr%2Fmokdaehumun">로그인</a></div></header><main><section class="org-hero"><div class="org-wrap"><div class="org-kicker">CHEONGGYE · MOKPO NATIONAL UNIVERSITY BACK GATE</div><h1>청계목대후문<br>자율상권조합</h1><p class="org-lead">조합의 기본정보와 공지, 행사 일정과 사업예산을 확인하는 공간입니다.</p><nav class="org-quick" aria-label="조합 메뉴"><a href="#notice">공지사항</a><a href="#schedule">행사 일정</a><a href="#budget">사업예산</a><a href="#about">조합 소개</a><a href="/mokdaehumun/live/">라이브 방송</a></nav></div></section><section class="org-section" id="notice"><div class="org-wrap"><div class="org-head"><h2>공지사항</h2><p>공고일 <time datetime="${m.publishedOn}">2026년 11월 23일</time></p></div><div class="org-finance"><article id="${m.id}"><h3>${m.title}</h3><p>아래와 같은 사항으로 총회를 개최하오니 상권활성화협의회원 여러분의 많은 참여 바랍니다.</p><h4>주요 안건</h4><ol>${m.agenda.map(a=>'<li>'+a+'</li>').join('')}</ol><p>참석 대상: ${m.audience}</p><p>${m.issuer}</p><p>${m.venue}<br>${m.address} · <time datetime="${m.startsAt}">2026년 12월 4일(금) 오후 3시</time></p></article></div></div></section><section class="org-section" id="schedule"><div class="org-wrap"><div class="org-head"><h2>행사 일정</h2><p>시간·장소가 정해지지 않은 항목은 확인필요로 표시합니다.</p></div><div class="org-attendance">${eventRows()}</div></div></section><section class="org-section" id="budget"><div class="org-wrap"><div class="org-head"><h2>사업예산</h2><p>기본계획·세부시행계획(안) 기준 요약입니다. 개인별 보수 산출내역은 공개하지 않습니다.</p></div><div class="org-finance">${budgetCards()}</div></div></section><section class="org-section" id="about"><div class="org-wrap"><div class="org-head"><h2>조합 기본정보</h2></div><div class="org-officers"><article><small>명칭</small><strong>청계목대후문자율상권조합</strong></article><article><small>공고문상 이사장</small><strong>양경근</strong></article><article><small>상권 위치·면적</small><strong>무안군 청계면 승달산길 일대</strong><span>65,700㎡ · 사업체 103개(빈 점포 24개) · 상점가 1개</span></article><article><small>총회 개최 장소</small><strong>${m.venue}</strong><span>${m.address}</span></article></div><p class="org-empty">기본정보는 2026년 11월 23일 공고문과 2026년 12월 4일 의안 기준입니다. 추가 조직정보는 확인 후 안내합니다.</p></div></section></main><footer class="org-foot"><div class="org-wrap"><span>청계목대후문자율상권조합 · EKODI</span><a href="/mokdaehumun">홈으로</a></div></footer></body></html>`;
   return new Response(request.method==='HEAD'?null:html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive','x-content-type-options':'nosniff'}});
 }
