@@ -62,8 +62,24 @@ function renderItems(items){
   if(!items.length){list.append(el('li',{class:'hint'},'아직 저장된 계정이 없습니다.'));return}
   for(const item of items){
     const secretSlot=el('div',{class:'secret-slot'});
-    const reveal=el('button',{type:'button'},'보기');
-    const remove=el('button',{type:'button',class:'ghost'},'삭제');
+    const open=el('button',{type:'button'},'열기');
+    const reveal=el('button',{type:'button',class:'ghost'},'보기');
+    // One tap: reveal, copy while this page still has focus, then open the site in a new tab
+    // (still inside the click's 5-second user activation window).
+    open.addEventListener('click',async()=>{
+      open.disabled=true;
+      const out=await api(`/items/${item.id}/reveal`,{method:'POST',body:'{}'});
+      open.disabled=false;
+      secretSlot.replaceChildren();
+      if(!out.ok){secretSlot.append(el('span',{class:'hint'},message(out.error)));return}
+      let copied=false;
+      try{await navigator.clipboard.writeText(out.secret);copied=true}catch{}
+      let opened=false;
+      if(item.site_url){const tab=window.open(item.site_url,'_blank');if(tab){tab.opener=null;opened=true}}
+      if(copied)secretSlot.append(el('span',{class:'hint'},opened||!item.site_url?'비밀번호를 복사했습니다. 열린 사이트의 비밀번호 칸에 붙여넣으세요.':'비밀번호를 복사했습니다. 팝업이 막혀 사이트를 열지 못했습니다.'));
+      else secretSlot.append(el('code',{},out.secret),el('span',{class:'hint'},'복사가 막혀 직접 표시합니다. 30초 뒤 가려짐'));
+      setTimeout(()=>secretSlot.replaceChildren(),(out.maskAfterSeconds||30)*1000);
+    });
     reveal.addEventListener('click',async()=>{
       reveal.disabled=true;
       const out=await api(`/items/${item.id}/reveal`,{method:'POST',body:'{}'});
@@ -85,7 +101,11 @@ function renderItems(items){
     try{host=item.site_url?new URL(item.site_url).hostname:''}catch{}
     const details=[item.account_label,item.login_hint,host].filter(Boolean).join(' · ');
     const line=el('div',{class:'line',title:[item.display_name,details,item.note].filter(Boolean).join(' · ')},el('strong',{},item.display_name),details?el('span',{},' · '+details):'');
-    const row=el('li',{class:'vault-item'},line,el('div',{class:'actions'},reveal,remove));
+    if(item.login_hint){
+      line.classList.add('copyable');
+      line.addEventListener('click',()=>navigator.clipboard?.writeText(item.login_hint).then(()=>{secretSlot.replaceChildren(el('span',{class:'hint'},'아이디를 복사했습니다.'));setTimeout(()=>secretSlot.replaceChildren(),4000)}).catch(()=>{}));
+    }
+    const row=el('li',{class:'vault-item'},line,el('div',{class:'actions'},open,reveal,remove));
     list.append(row);
     list.append(el('li',{},secretSlot));
   }

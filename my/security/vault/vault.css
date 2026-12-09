@@ -34,3 +34,4 @@ body[data-ekodi-ui="USER"]{background:#f5f7f3;color:#17231d}
 .vault-inline input{flex:1;min-width:0}
 .hint{font-size:.82rem;margin:0;color:#4f5d54}
 @media(max-width:540px){.vault-main{padding:6px 4px 32px}.vault-card{padding:8px}}
+.vault-item .line.copyable{cursor:copy}
