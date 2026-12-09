@@ -78,7 +78,7 @@ export async function mountEmailPassword({resetOnly=false}={}){
   const readiness=await response.json().catch(()=>({}));
   if(readiness.enabled!==true)return false;
   let createClient;
-  try{({createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));}
+  try{({createClient}=await import('./auth-supabase.js?v=2.120.0'));}
   catch{return false}
   const supabase=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{
     auth:{detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}
