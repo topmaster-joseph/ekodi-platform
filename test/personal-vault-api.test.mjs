@@ -103,10 +103,10 @@ test('site address works without http(s):// or www',()=>{
     'missionfund.org':'https://missionfund.org/',
     'www.missionfund.org':'https://www.missionfund.org/',
     'on.missionfund.org/account':'https://on.missionfund.org/account',
-    'http://www.ekodi.kr':'https://www.ekodi.kr/',
+    'http://www.example.org':'https://www.example.org/',
     'HTTPS://On.MissionFund.org/account?x=1#y':'https://on.missionfund.org/account',
-    'https:/ekodi.kr/my':'https://ekodi.kr/my',
-    'ekodi.kr:8443/a':'https://ekodi.kr:8443/a',
+    'https:/example.org/my':'https://example.org/my',
+    'example.org:8443/a':'https://example.org:8443/a',
     '':'',
   };
   for(const [input,expected] of Object.entries(cases))assert.equal(normalizeSiteUrl(input),expected,input);
