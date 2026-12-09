@@ -64,6 +64,7 @@ function renderItems(items){
     const secretSlot=el('div',{class:'secret-slot'});
     const open=el('button',{type:'button'},'열기');
     const reveal=el('button',{type:'button',class:'ghost'},'보기');
+    const remove=el('button',{type:'button',class:'ghost danger'},'삭제');
     // One tap: reveal, copy while this page still has focus, then open the site in a new tab
     // (still inside the click's 5-second user activation window).
     open.addEventListener('click',async()=>{
@@ -134,10 +135,9 @@ async function loadMembers(){
 async function load(){
   const out=await api('/items');
   if(!out.ok){$('#vaultStatus').textContent=message(out.error);renderItems([]);return}
-  $('#vaultStatus').textContent=`저장된 계정 ${out.items.length}개`;
-  $('#freshNote').textContent=out.freshSignIn?'방금 본인 확인을 마쳤습니다. 5분 동안 보기·삭제가 가능합니다.':'보기·삭제 전에 "본인 다시 확인"이 필요할 수 있습니다.';
+  $('#vaultStatus').textContent=`저장된 계정 ${out.items.length}개${out.role==='member'?' · 공유 금고':''}`;
+  $('#freshNote').textContent=out.freshSignIn?'본인 확인 완료 · 5분 동안 열기·보기·삭제 가능':'열기·보기·삭제 전에 "본인 확인"이 필요할 수 있어요.';
   renderItems(out.items);
-  if(out.role==='member')$('#vaultStatus').textContent+=' · 공유받은 금고';
   await loadMembers();
 }
 
