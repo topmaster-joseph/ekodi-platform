@@ -110,3 +110,5 @@ CREATE INDEX IF NOT EXISTS idx_ministry_news_audit_created ON ministry_news_audi
 
 -- 2026-12-09 (owner): 한국외국인선교회 본부 보고는 교회 이름으로도 보낼 수 있게 공동 대상으로 둔다.
 UPDATE ministry_news_groups SET org = 'shared' WHERE id = 'kfm' AND org = 'mission';
+-- 2026-12-09 (owner): 본부 담당자 이배영 사무총장. 이미 다른 주소를 넣었으면 건드리지 않는다.
+UPDATE ministry_news_groups SET contact_email = 'lby3131@naver.com' WHERE id = 'kfm' AND contact_email = '';
