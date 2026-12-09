@@ -123,3 +123,22 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
  .christmas-campaign .christmas-campaign-overview{grid-template-columns:minmax(0,1fr);gap:.55rem}
  .christmas-campaign .christmas-campaign-overview>.christmas-campaign-card{grid-template-columns:clamp(76px,24vw,112px) minmax(0,1fr);gap:.7rem;padding:.6rem}
 }
+/* Christmas detail: five tabs incl. 관련사진; photo grid */
+.christmas-page .christmas-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.christmas-page .christmas-photos-title{margin:.4rem 0 .8rem;font-size:1.12rem}
+.christmas-page .christmas-photos-title small{font-weight:500;color:var(--muted);margin-left:.35rem}
+.christmas-page .christmas-photo-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.christmas-page .christmas-photo-grid li{min-width:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
+.christmas-page .christmas-photo-grid a{display:block;aspect-ratio:4/3;background:#efe9dc;overflow:hidden}
+.christmas-page .christmas-photo-grid img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s}
+.christmas-page .christmas-photo-grid a:hover img{transform:scale(1.03)}
+.christmas-page .christmas-photo-grid div{display:grid;gap:.2rem;padding:.65rem .8rem .8rem}
+.christmas-page .christmas-photo-grid strong{font-size:.98rem;word-break:keep-all}
+.christmas-page .christmas-photo-grid span{font-size:.86rem;line-height:1.5;color:var(--muted);word-break:keep-all}
+@media(max-width:860px){.christmas-page .christmas-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){
+ .christmas-page .christmas-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .christmas-page .christmas-tabs a:last-child{grid-column:1/-1}
+ .christmas-page .christmas-photo-grid{grid-template-columns:1fr}
+}
+.christmas-page .christmas-photo-grid img[height="1400"]{object-position:center 35%}
