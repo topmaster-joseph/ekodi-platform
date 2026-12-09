@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {normalizeSiteUrl,handlePersonalVaultApi,vaultActivation,isFreshSignIn,lastSignInSeconds,validateNewItem,VAULT_FRESH_AUTH_SECONDS} from '../personal-vault-api.js';
+import {siteMatchesHost,VAULT_EXTENSION_ORIGIN,normalizeSiteUrl,handlePersonalVaultApi,vaultActivation,isFreshSignIn,lastSignInSeconds,validateNewItem,VAULT_FRESH_AUTH_SECONDS} from '../personal-vault-api.js';
 
 const read=(path)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const OWNER='11111111-2222-4333-8444-555555555555';
@@ -113,6 +113,29 @@ test('site address works without http(s):// or www',()=>{
   for(const bad of ['localhost','javascript:alert(1)','ftp://x.kr','https://u:p@x.kr','x.kr.','data:text/html,1'])assert.equal(normalizeSiteUrl(bad),null,bad);
 });
 
+test('autofill matches only the saved site or its sub-domains',()=>{
+  assert.equal(siteMatchesHost('https://missionfund.org/','on.missionfund.org'),true);
+  assert.equal(siteMatchesHost('https://www.missionfund.org/','missionfund.org'),true);
+  assert.equal(siteMatchesHost('https://on.missionfund.org/account','on.missionfund.org'),true);
+  assert.equal(siteMatchesHost('https://on.missionfund.org/account','missionfund.org'),false,'parent does not get child items');
+  assert.equal(siteMatchesHost('https://missionfund.org/','missionfund.org.evil.example'),false);
+  assert.equal(siteMatchesHost('https://missionfund.org/','evilmissionfund.org'),false);
+  assert.equal(siteMatchesHost('https://missionfund.org/','org'),false);
+  assert.equal(siteMatchesHost('','missionfund.org'),false);
+});
+
+test('extension: pinned origin is accepted, list filters by host, other extensions are refused',async(t)=>{
+  const sb=fakeSupabase();
+  t.mock.method(globalThis,'fetch',sb.fetchImpl);
+  const token=jwt({sub:OWNER,amr:[{timestamp:now()}]});
+  for(const body of [{display_name:'미션펀드',site_url:'missionfund.org',secret:'a'},{display_name:'다른 사이트',site_url:'example.org',secret:'b'}])
+    await handlePersonalVaultApi(req('/items',{method:'POST',token,body}),env);
+  const fromExt=(path,origin)=>new Request('https://ekodi.kr/api/vault'+path,{headers:{origin,authorization:`Bearer ${token}`}});
+  const listed=await (await handlePersonalVaultApi(fromExt('/items?host=on.missionfund.org',VAULT_EXTENSION_ORIGIN),env)).json();
+  assert.deepEqual(listed.items.map(i=>i.display_name),['미션펀드']);
+  assert.equal((await handlePersonalVaultApi(fromExt('/items','chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),env)).status,403);
+});
+
 test('item validation rejects bad input and non-https sites',()=>{
   assert.equal(validateNewItem({display_name:'x',secret:''}).ok,false);
   assert.equal(validateNewItem({display_name:'',secret:'s'}).error,'invalid_display_name');
@@ -217,6 +240,22 @@ test('two administrators share one vault: member reads the same secrets, only th
   assert.equal(JSON.stringify(sb.db).includes(SECRET),false);
   assert.ok(sb.db.personal_vault_audit.some(a=>a.action==='member_added'));
   assert.ok(sb.db.personal_vault_audit.some(a=>a.action==='member_removed'));
+});
+
+test('extension manifest pins the id, keeps no secret storage and only talks to ekodi.kr',()=>{
+  const manifest=JSON.parse(read('tools/ekodi-vault-extension/manifest.json'));
+  assert.equal(manifest.manifest_version,3);
+  assert.deepEqual(manifest.host_permissions,['https://ekodi.kr/*']);
+  assert.deepEqual(manifest.externally_connectable.matches,['https://ekodi.kr/my/security/vault/connect/*']);
+  assert.ok(manifest.key&&manifest.key.length>300);
+  const popup=read('tools/ekodi-vault-extension/popup.js');
+  const background=read('tools/ekodi-vault-extension/background.js');
+  assert.doesNotMatch(popup+background,/storage\.local|storage\.sync|localStorage|innerHTML/);
+  assert.match(background,/storage\.session/);
+  assert.match(background,/sender\.origin==='https:\/\/ekodi\.kr'/);
+  const connect=read('my/security/vault/connect/connect.js');
+  assert.match(connect,/paklchpkapfiaanegpmnnaglfnkmbjlm/);
+  assert.match(read('personal-vault-api.js'),/chrome-extension:\/\/paklchpkapfiaanegpmnnaglfnkmbjlm/);
 });
 
 test('migration is owner-scoped ciphertext only, and the page keeps no secret in storage',()=>{

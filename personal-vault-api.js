@@ -12,6 +12,8 @@ import {
 
 export const VAULT_API_PREFIX='/api/vault';
 export const VAULT_FRESH_AUTH_SECONDS=300;
+// Pinned EKODI vault autofill extension (tools/ekodi-vault-extension, key in its manifest).
+export const VAULT_EXTENSION_ORIGIN='chrome-extension://paklchpkapfiaanegpmnnaglfnkmbjlm';
 const SECRET_KINDS=new Set(['password','recovery_code','api_key','totp_seed','secure_note']);
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LIMITS=Object.freeze({site_url:300,display_name:80,account_label:80,login_hint:160,note:500,secret:4000});
@@ -79,6 +81,17 @@ export function normalizeSiteUrl(value){
   }catch{return null}
 }
 const cleanSite=normalizeSiteUrl;
+
+// Same registrable site: exact host, or one host is a sub-domain of the other
+// An item saved for missionfund.org also offers itself on on.missionfund.org, never the reverse.
+export function siteMatchesHost(siteUrl,host){
+  if(!siteUrl||!/^[a-z0-9.-]{3,253}$/.test(host)||!host.includes('.'))return false;
+  let saved='';
+  try{saved=new URL(siteUrl).hostname.toLowerCase()}catch{return false}
+  const strip=h=>h.replace(/^www\./,'');
+  const a=strip(saved),b=strip(host);
+  return a.includes('.')&&(a===b||b.endsWith('.'+a));
+}
 export function validateNewItem(body){
   if(!body||typeof body!=='object')return {ok:false,error:'invalid_body'};
   const kind=String(body.secret_kind||'password');
@@ -123,11 +136,12 @@ async function authenticate(request,env){
   return {id,token,payload,email,emailVerified};
 }
 
-// A person uses their own vault when they have one, otherwise a vault shared with them.
+// A person uses a vault shared with them when there is one, otherwise their own.
 // The vault owner's id is always the encryption context, so every member decrypts the same items.
 async function vaultKey(env,actor,{create=false}={}){
   const found=await rows(await rest(env,actor.token,'personal_vault_keys?select=owner_id,vault_id,wrapped_key,wrapped_iv,key_version&order=created_at.asc&limit=20'));
-  const k=found.find(r=>String(r.owner_id).toLowerCase()===actor.id)||found[0];
+  // A vault shared with this person wins: both top administrators then always see one vault.
+  const k=found.find(r=>String(r.owner_id).toLowerCase()!==actor.id)||found[0];
   if(k){
     const ownerId=String(k.owner_id).toLowerCase();
     const dek=await unwrapPersonalVaultKey(env,{ownerPersonId:ownerId,vaultId:k.vault_id,wrappedKey:k.wrapped_key,iv:k.wrapped_iv,keyVersion:k.key_version});
@@ -168,7 +182,7 @@ export async function handlePersonalVaultApi(request,env){
   if(request.method!=='GET'&&request.headers.get('content-type')?.split(';')[0].trim()!=='application/json'&&request.method!=='DELETE')return fail('json_required',415);
   // Same-origin browser calls only: refuse cross-site requests.
   const origin=request.headers.get('origin');
-  if(origin&&origin!==url.origin&&origin!=='https://ekodi.kr')return fail('origin_forbidden',403);
+  if(origin&&origin!==url.origin&&origin!=='https://ekodi.kr'&&origin!==VAULT_EXTENSION_ORIGIN)return fail('origin_forbidden',403);
   let actor;
   try{actor=await authenticate(request,env)}catch{return fail('auth_unavailable',502)}
   if(!actor)return fail('auth_required',401);
@@ -180,7 +194,9 @@ export async function handlePersonalVaultApi(request,env){
       const raw=await rows(await rest(env,actor.token,`personal_vault_items?select=${LIST_FIELDS}&order=created_at.desc&limit=200`));
       // Defence in depth: project again so ciphertext can never leave through the list.
       const fields=LIST_FIELDS.split(',');
-      const items=raw.map(row=>Object.fromEntries(fields.map(f=>[f,row?.[f]??''])));
+      let items=raw.map(row=>Object.fromEntries(fields.map(f=>[f,row?.[f]??''])));
+      const host=String(url.searchParams.get('host')||'').trim().toLowerCase();
+      if(host)items=items.filter(item=>siteMatchesHost(item.site_url,host));
       const keys=await rows(await rest(env,actor.token,'personal_vault_keys?select=owner_id&limit=20'));
       const own=keys.some(k=>String(k.owner_id).toLowerCase()===actor.id);
       return reply({ok:true,items,freshSignIn:isFreshSignIn(actor.payload),role:own?'owner':(keys.length?'member':'owner')});
