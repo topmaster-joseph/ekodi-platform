@@ -196,7 +196,7 @@ function alternativeLoginUrl(){
   return login.href;
 }
 async function completeEkodiAdminLogin(){
-  const sdk=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  const sdk=await import('./auth-supabase.js?v=2.120.0');
   const client=sdk.createClient(EKODI_SUPABASE_URL,EKODI_SUPABASE_PUBLISHABLE_KEY,{
     auth:{persistSession:true,detectSessionInUrl:false}
   });
