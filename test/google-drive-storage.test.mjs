@@ -198,12 +198,13 @@ test('Cheonggye realtime member path survives D1 read quota by using encrypted R
   assert.match(control, /if \(!isCheonggyeRoute\)/);
 });
 
-test('Cheonggye 웹관리 A:G contract preserves 비고 as column F and 가입연도 override as column G', () => {
+test('Cheonggye 웹관리 A:I contract preserves 비고(F), 가입연도/상태(G), 연락처(H), 확인메모(I)', () => {
   assert.match(control, /name:String\(row\[4\]/);
   assert.match(control, /note:String\(row\[5\]/);
   // 원본(연도 탭) B:F = 일자·상호·이름·금액·비고, 사본(웹관리) A:F = 연번·가입일·업종·상호·성명·비고
   assert.match(control, /cheonggyeOriginalRow = m => \[m\.joinedAt, m\.store, m\.name, /);
-  assert.match(control, /m\.store, m\.name, m\.note\|\|'', m\.year\|\|''\]/);
+  assert.match(control, /m\.store, m\.name, m\.note\|\|'', m\.year\|\|status, old\.phone\|\|'', old\.memo\|\|''\]/);
+  assert.match(control, /'A2:I'/);
   assert.match(control, /year:cheonggyeYear\(row\[6\]\)/);
   assert.match(cheonggyeAdmin, /name="note"/);
   assert.match(cheonggyeAdmin, /data-sort="note">비고/);
