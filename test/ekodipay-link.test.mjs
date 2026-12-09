@@ -190,3 +190,23 @@ test('wiring: route, worker dispatch, deploy lane, notify source', () => {
   assert.match(notifySrc, /OPERATOR_NOTIFY_SOURCES = Object\.freeze\(\[[^\]]*'ekodipay'/);
   assert.ok(notifySrc.includes(PII.source), 'test PII pattern mirrors operator-notify');
 });
+
+test('admin login returns to the payment-link admin (owner report 2026-12-09: login landed on My EKODI)', async () => {
+  const { env } = setup();
+  const admin = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env);
+  const html = await admin.text();
+  const href = /id="loginLink" href="([^"]+)"/.exec(html)[1].replace(/&amp;/g, '&');
+  const login = new URL(href, ORIGIN);
+  assert.equal(login.pathname, '/auth/');
+  assert.equal(login.searchParams.get('site'), 'pay');
+  const back = new URL(login.searchParams.get('return_to'));
+  assert.equal(back.href, 'https://ekodi.kr/ekodipay/link/admin', 'absolute return target (a relative one falls back to /my)');
+  // The login center accepts a site=pay return only inside that site's canonical prefix.
+  const clientAuth = readFileSync(new URL('../auth-site/client-auth.js', import.meta.url), 'utf8');
+  assert.match(clientAuth, /pay:\{name:'EKODI Pay',returnTo:'https:\/\/ekodi\.kr\/ekodipay\/'/);
+  assert.ok(back.pathname.startsWith('/ekodipay/'));
+  // The one-use #ekodi_token handoff is verified against Supabase, which CSP must allow.
+  assert.match(html, /ekodi_token/); assert.match(html, /\/auth\/v1\/verify/);
+  assert.match(admin.headers.get('content-security-policy'), /connect-src 'self' https:\/\/renzehysxirjilvdxacv\.supabase\.co/);
+  assert.doesNotMatch(html, /site=my/);
+});

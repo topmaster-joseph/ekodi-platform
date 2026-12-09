@@ -48,7 +48,7 @@ function headers(extra = {}) {
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: headers({ 'content-type': 'application/json; charset=utf-8' }) }); }
 function html(body, n, status = 200) {
   const csp = ["default-src 'self'", "img-src 'self' data: blob: https://*.tosspayments.com https://*.toss.im", "style-src 'self' 'unsafe-inline'",
-    `script-src 'self' 'nonce-${n}' https://js.tosspayments.com`, "connect-src 'self' https://*.tosspayments.com https://*.toss.im",
+    `script-src 'self' 'nonce-${n}' https://js.tosspayments.com`, `connect-src 'self' ${SB_URL} https://*.tosspayments.com https://*.toss.im`,
     'frame-src https://*.tosspayments.com https://*.toss.im', "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' https://*.tosspayments.com https://*.toss.im"].join('; ');
   return new Response(body, { status, headers: headers({ 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp }) });
 }
@@ -340,9 +340,27 @@ function adminClient() {
   const $ = id => document.getElementById(id);
   const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
   const STATE = { active: '결제 가능', used: '결제 완료(1회)', expired: '기간 만료', closed: '마감' };
+  const SB = 'https://renzehysxirjilvdxacv.supabase.co', SB_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_', HANDOFF = 'ekodipay.link.session.v1';
+  // 로그인 센터(site=pay)는 돌아올 때 #ekodi_token 1회용 인증표를 붙인다. 이를 확인해 이 화면 세션으로 쓴다.
   function token() {
-    try { const raw = JSON.parse(localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token') || 'null'); const s = raw?.currentSession || raw?.session || raw;
-      return s?.access_token && Number(s.expires_at || 0) * 1000 > Date.now() + 30000 ? s.access_token : ''; } catch { return ''; }
+    for (const [store, key] of [[localStorage, 'sb-renzehysxirjilvdxacv-auth-token'], [sessionStorage, HANDOFF]]) {
+      try { const raw = JSON.parse(store.getItem(key) || 'null'); const s = raw?.currentSession || raw?.session || raw;
+        if (s?.access_token && Number(s.expires_at || 0) * 1000 > Date.now() + 30000) return s.access_token; } catch { /* 다음 저장소 */ }
+    }
+    return '';
+  }
+  async function consumeHandoff() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const handoff = params.get('ekodi_token');
+    if (!location.hash) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!handoff) return;
+    try {
+      const r = await fetch(SB + '/auth/v1/verify', { method: 'POST', headers: { apikey: SB_KEY, 'content-type': 'application/json' }, cache: 'no-store',
+        body: JSON.stringify({ token_hash: handoff, type: params.get('ekodi_type') || 'email' }) });
+      const out = await r.json().catch(() => null);
+      if (r.ok && out?.access_token) sessionStorage.setItem(HANDOFF, JSON.stringify({ access_token: out.access_token, expires_at: Math.floor(Date.now() / 1000) + Number(out.expires_in || 3600) }));
+    } catch { /* 저장된 로그인 세션으로 계속 */ }
   }
   const msg = t => { $('msg').textContent = t; };
   const api = (path, opt = {}) => fetch('/ekodipay/link/api' + path, { ...opt, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() } });
@@ -389,14 +407,16 @@ function adminClient() {
     if (!r.ok) { msg(d.error || '만들지 못했습니다.'); return; }
     e.target.reset(); await load(); copy(d.link.url, '결제링크를 만들고 복사했습니다. 고객에게 보내세요.');
   });
-  load().catch(() => msg('불러오지 못했습니다. 새로고침해 주세요.'));
+  consumeHandoff().then(load).catch(() => msg('불러오지 못했습니다. 새로고침해 주세요.'));
 }
 
+// 로그인 센터 복귀 주소: site=pay 의 허용 경로(/ekodipay/...)와 절대 주소여야 로그인 후 이 화면으로 돌아온다.
+export const ADMIN_LOGIN_URL = '/auth/?site=pay&return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fadmin';
 export function renderAdmin() {
   const n = nonce();
   const options = Object.entries(LINK_SITES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   const inner = `<h1>결제링크 만들기</h1><p class="muted">금액과 상품명만 입력하면 고객이 설치·회원가입 없이 바로 결제하는 링크·QR·버튼이 만들어집니다. 판매자: 에코디비즈</p>
-<section id="gate" class="card" hidden><p id="gateMsg">관리자 로그인이 필요합니다.</p><a class="button" href="/auth/?site=my&amp;return_to=%2Fekodipay%2Flink%2Fadmin">로그인</a></section>
+<section id="gate" class="card" hidden><p id="gateMsg">관리자 로그인이 필요합니다.</p><a class="button" id="loginLink" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fadmin">에코디 로그인</a></section>
 <section id="app" hidden><p><span class="tag" id="ready">확인 중…</span></p>
 <form id="create" class="card"><label for="title">상품·서비스명</label><input id="title" name="title" maxlength="80" required placeholder="예: 홈페이지 제작 1차 계약금">
 <label for="amount">금액(원, 부가세 포함)</label><input id="amount" name="amount" inputmode="numeric" required placeholder="예: 330000">
