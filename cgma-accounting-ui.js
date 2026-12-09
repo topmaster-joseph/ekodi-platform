@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261209a';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261209-compact';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
   // 잔액 부호: 수입은 '들어온 돈 − 예산'(더 걷히면 +), 지출은 '예산 − 쓴 돈'(더 쓰면 −). 음수는 빨간색.
@@ -14,6 +14,8 @@ const num = value => Number(value || 0).toLocaleString('ko-KR');
 const digits = value => String(value ?? '').replace(/[^\d]/g, '');
 const today = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 const UNCLASSIFIED = '미분류';
+// 세부내역 일자는 yy.mm.dd. (예: 26.01.05.) — 회장 요청 2026-12-09.
+export function ledgerDate(value){const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[1].slice(2)}.${m[2]}.${m[3]}.`:String(value||'')}
 const NEW_CATEGORY = '__new__'; // 항목 선택칸의 '+ 새 항목 추가' 값
 const ACTION_LABEL = { 'entry-create':'거래 입력', 'entry-update':'거래 수정', 'entry-delete':'거래 삭제', 'budget-create':'예산항목 추가', 'budget-update':'예산 수정', 'budget-delete':'예산항목 삭제', 'account-create':'통장 추가', 'account-update':'통장 수정', 'account-delete':'통장 삭제', 'year-create':'새 연도 시작', 'sheet-import':'시트 자료 가져오기', 'settings-update':'원본 문서 링크' };
 const TABS = [['accounts','통장현황'], ['ledger','세부내역'], ['budget','예산 대비 집행'], ['audit','변경이력', true], ['settings','설정', true]];
@@ -217,7 +219,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const categoryChips = [chip('data-filter-category', '', '전체', !filter.category, null), ...(unclassifiedCount || filter.category === UNCLASSIFIED ? [chip('data-filter-category', UNCLASSIFIED, UNCLASSIFIED, filter.category === UNCLASSIFIED, unclassifiedCount)] : []),
       ...ledgerCategories(filter.kind).map(name => chip('data-filter-category', name, name, filter.category === name, count(entry => kindOk(entry) && entry.category === name)))].join('');
     const tools = `<div class="cgma-acc-filters"><div class="chip-row" role="group" aria-label="구분 조회"><span class="chip-label">구분</span>${kindChips}</div>${filter.kind || filter.category ? `<div class="chip-row" role="group" aria-label="항목 조회"><span class="chip-label">항목</span>${categoryChips}</div>` : ''}<div class="chip-row search"><input type="search" data-filter="q" placeholder="내역·항목 검색" value="${esc(filter.q)}" aria-label="검색"><span>${rows.length}건${rows.length ? ` · 합계 ${num(rows.reduce((sum, entry) => sum + (entry.direction === 'opening' ? 0 : entry.amount), 0))}원` : ''}</span></div></div>`;
-    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${manage && entry.direction !== 'opening' ? ` data-row-edit="${esc(entry.id)}" title="누르면 이 줄에서 바로 수정"` : ''}><td>${esc(entry.date ? entry.date.slice(2).replaceAll('-', '.') : '')}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
+    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${manage && entry.direction !== 'opening' ? ` data-row-edit="${esc(entry.id)}" title="누르면 이 줄에서 바로 수정"` : ''}><td class="date">${esc(ledgerDate(entry.date))}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
     const editRow = entry => editorRow('cgmaAccEditForm', { ...entry, amount:Math.abs(entry.amount), ...editDraft }, 'edit');
     const body = rows.map(entry => (manage && editing?.id === entry.id ? editRow(entry) : viewRow(entry))).join('') || `<tr><td colspan="${manage ? 7 : 6}" class="empty">조건에 맞는 내역이 없습니다.</td></tr>`;
     const addRow = manage ? editorRow('cgmaAccNewForm', newDraft, 'new') : '';

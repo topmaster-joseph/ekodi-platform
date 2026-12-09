@@ -241,3 +241,9 @@
 .cgma-acc-viewer-body img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:6px}
 .cgma-acc-viewer-body p{color:#fff}
 @media print{.cgma-acc-viewer,.cgma-acc-proof-view{display:none!important}}
+
+/* 2026-12-09 회장 요청: 세부내역(일자·구분·항목·내역…) 목록 간격 최소화 — 모바일 규칙보다 뒤에 두고 고정 */
+.cgma-acc table.ledger tbody td,.cgma-acc table.ledger thead th{padding:1px 6px!important;line-height:1.2!important;vertical-align:middle}
+.cgma-acc table.ledger td.desc{min-width:120px}
+.cgma-acc table.ledger td.date{font-variant-numeric:tabular-nums}
+.cgma-acc table.ledger tr.cgma-acc-rowedit td{padding:2px 3px!important}
