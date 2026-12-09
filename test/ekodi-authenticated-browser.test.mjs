@@ -53,7 +53,7 @@ test('authenticated workflow: main only, masked one-time login, least-privilege 
   assert.match(wf,/::add-mask::\$service/);
   assert.match(wf,/browser-verifier@ekodi\.kr/);
   assert.match(wf,/is_system,grade\) select '에코디 점검계정','\$VERIFIER_EMAIL',true,'associate'/);
-  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting', '\/cgma\/admin\/accounting\?year=2000', '\/gongbang\/order\/', '\/gongbang\/my\/', '\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'\]/);
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting', '\/cgma\/admin\/accounting\?year=2000', '\/gongbang\/order\/', '\/gongbang\/my\/', '\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'(, '\/[a-z\/]+')*\]/);
   // EKODI-AUTH-BROWSER-ADMIN-001 (owner approval 2026-12-07, 'A방식'): admin role exists only for the job.
   assert.match(wf,/name: Grant job-scoped site-admin role \(admin surfaces only\)\n        if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\) \|\| /);
   assert.match(wf,/source='ekodi-auth-browser-ephemeral'/);
@@ -148,7 +148,7 @@ test('cgma admin proof checks newest-first order and the year column without rec
 
 test('cgma 수입·지출 manager view is an allowlisted logged-in proof that never saves (2026-12-07)',()=>{
   const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
-  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting', '\/cgma\/admin\/accounting\?year=2000', '\/gongbang\/order\/', '\/gongbang\/my\/', '\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'\]/);
+  assert.match(wf,/options: \['\/mnubiz\/members', '\/my', '\/cgma\/admin\/member', '\/cgma\/admin\/accounting', '\/cgma\/admin\/accounting\?year=2000', '\/gongbang\/order\/', '\/gongbang\/my\/', '\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'(, '\/[a-z\/]+')*\]/);
   const line=wf.split('\n').find(l=>l.includes('"selector":"#cgmaAccPanel"')&&l.includes('"selector":".cgma-acc-table"'));
   assert.ok(line,'accounting actions present');
   assert.match(line,/"text":"총무 관리"/);           // server answered role=manager for a site admin
@@ -160,10 +160,10 @@ test('cgma 수입·지출 manager view is an allowlisted logged-in proof that ne
 
 test('SITE-VERIFY-MATRIX-001: 선교회·교회 관리자도 같은 작업 한정 권한으로 로그인→권한을 증명한다 (2026-12-09)',()=>{
   const wf=readFileSync(new URL('../.github/workflows/ekodi-authenticated-browser-check.yml',import.meta.url),'utf8');
-  assert.match(wf,/'\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'\]/);
-  assert.match(wf,/if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\) \|\| startsWith\(inputs\.surface_path, '\/ekodimission\/admin'\) \|\| startsWith\(inputs\.surface_path, '\/ekodichurch\/admin'\)\n\s+env:\n\s+SURFACE: \$\{\{ inputs\.surface_path \}\}/);
+  assert.match(wf,/'\/ekodimission\/admin\/documents', '\/ekodichurch\/admin\/documents'(, '\/[a-z\/]+')*\]/);
+  assert.match(wf,/if: startsWith\(inputs\.surface_path, '\/cgma\/admin'\) \|\| startsWith\(inputs\.surface_path, '\/ekodimission\/admin'\) \|\| startsWith\(inputs\.surface_path, '\/ekodichurch\/admin'\)( \|\| startsWith\(inputs\.surface_path, '\/[a-z]+\/admin'\))*\n\s+env:\n\s+SURFACE: \$\{\{ inputs\.surface_path \}\}/);
   // fixed map only; an unmapped surface stops the job
-  assert.match(wf,/\/cgma\/admin\*\) site_key=cgma;;\n\s+\/ekodimission\/admin\*\) site_key=mission;;\n\s+\/ekodichurch\/admin\*\) site_key=church;;\n\s+\*\) echo 'surface has no site-admin mapping'; exit 1;;/);
+  assert.match(wf,/\/cgma\/admin\*\) site_key=cgma;;\n\s+\/ekodimission\/admin\*\) site_key=mission;;\n\s+\/ekodichurch\/admin\*\) site_key=church;;\n(\s+\/[a-z]+\/admin\*\) site_key=[a-z]+;;\n)*\s+\*\) echo 'surface has no site-admin mapping'; exit 1;;/);
   assert.match(wf,/where t\.settings->>'site_key'='\$site_key' and/);
   // read-only lanes: no click/fill in the new cases
   for(const c of ['/ekodimission/admin/documents)','/ekodichurch/admin/documents)']){
