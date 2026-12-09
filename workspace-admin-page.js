@@ -508,7 +508,8 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   function card(label,value,small=''){return `<article class="card"><span>${label}</span><strong>${value}</strong><small>${small}</small></article>`}
   function state(t){$('pageState').textContent=t}
   function workspaceLabel(){if(service==='mall')return '에코디몰';return({'ekodi-church':'에코디교회','ekodi-biz':'에코디비즈','ekodibiz':'에코디비즈','ekodi-lab':'에코디연구소','ekodi-trade':'EKODI Global Trading','ekoditrade':'EKODI Global Trading','ekodi-cafe':'에코디 카페','ekodimission':'에코디선교회','cgma':'청계면상인회','cheonggye':'청계면상인회'})[workspace]||workspace}
-  function workspacePublicUrl(){return service==='mall'?'https://ekodi.kr/ekodimall':'https://ekodi.kr'+base+(service?'/'+service:'')}
+  // On a customer domain (cgma.or.kr) base is '' — the public site is that domain's root, not ekodi.kr's (2026-12-09).
+  function workspacePublicUrl(){if(service==='mall')return 'https://ekodi.kr/ekodimall';const origin=HOST_ALIAS_PREFIX?location.origin:'https://ekodi.kr';return origin+(base||'')+(service?'/'+service:'')+((base||service)?'':'/')}
   function setup(){const name=workspaceLabel();const owner=service==='mall'?'에코디몰':name;$('workspaceName').textContent=owner;$('scopeLabel').textContent=service==='mall'?'에코디몰':name;$('serviceName').textContent=service==='mall'?'에코디몰 관리':service?service+' 관리':'운영관리';$('publicLink').href=workspacePublicUrl();$('breadcrumb').textContent=service==='mall'?'에코디몰 관리':service?`${name} / ${service} / ADMIN`:`${name} / ADMIN`;const [t,c]=meta[section]||meta.overview;const displayTitle=workspace==='ekodimission'&&section==='activities'?'행사 · 신청자':t;$('pageTitle').textContent=displayTitle;$('pageCopy').textContent=service==='mall'&&section==='overview'?'에코디몰의 상품·판매·채널·AI 영업 상태와 다음 행동을 한 화면에서 확인합니다.':c;document.title=`${displayTitle} · ${service==='mall'?'에코디몰 관리자':name}`;renderNav()}
   // 중앙 EKODI 로그인(같은 ekodi.kr 출처의 Supabase 세션)을 운영공간이 그대로 이어받는다.
   // 관리자는 운영공간에 다시 로그인하지 않는다. 이 탭에서 「로그아웃」을 누른 경우에만 이어받지 않는다.
@@ -1568,7 +1569,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   }
   async function cgmaEdocAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-edoc-admin.js?v=edocs-3965aa403b',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaEdocAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state,workspace,orgLabel:workspaceLabel()})}
   async function cgmaFestivalAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-motor-festival-admin.js?v=20261019-festival-1',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaMotorFestivalAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
-  async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261209-tight',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
+  async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261209-header',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
   // Owner decision 2026-12-07: no tabs — 상인회 명단관리 shows 승인 대기(가입신청) and the roster together.
   // 2026-12-08 회장 요청: 정관을 조별 탭으로(장 → 조 버튼, 누르면 그 조 내용), 공유 버튼(공개 정관 주소·조항 문구).
   async function cgmaBylaws(){

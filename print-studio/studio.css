@@ -248,3 +248,7 @@ body[data-print-view] main>section:not(#printHub):not(#managerActivationPanel):n
 .hub-orderbar .hub-estimate .q-main{font-size:16px}
 .hub-orderrow .hub-estimate .q-main{font-size:15px}
 .hub-orderbar .hub-go{min-width:8.5em}
+
+/* 2026-12-09 장바구니(하단 주문 바)에 요청사항 */
+.hub-orderbar .hub-cartnote{grid-column:1/-1;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;width:100%;min-width:0}
+.hub-specs{padding-top:0}
