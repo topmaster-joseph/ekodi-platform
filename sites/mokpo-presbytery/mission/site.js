@@ -7,7 +7,8 @@
   var root=document.getElementById('roleBar');if(!root)return;
   var CFG={url:root.getAttribute('data-supabase'),key:root.getAttribute('data-key'),slug:root.getAttribute('data-slug')||'mokpo-mission'};
   var PIN_KEY='ekodi.mokpoMission.viewerToken';
-  var sb=null,token='',pinToken='',viaPin=false,loginPeople=null,role=null,ctx={},data=null,admin=null,budgetSnap={},rosterAdmin=null,dept=null;
+  var sb=null,token='',pinToken='',viaPin=false,loginPeople=null,role=null,ctx={},data=null,admin=null,budgetSnap={},rosterAdmin=null,dept=null,wmRoster=null,wmAdmin=null;
+  var WM_EVENT='pck-wm-policy-2026';
   var year=new Date().getFullYear()+(new Date().getMonth()>=9?1:0);
 
   // ---------- tiny safe DOM builder (textContent only, never HTML strings) ----------
@@ -81,7 +82,7 @@
           authed('organization_admin_snapshot',{p_slug:CFG.slug}).then(function(s){admin=s;}),
           authed('organization_member_snapshot',{p_slug:CFG.slug}).then(function(s){data=s;}).catch(function(){data=null;}),
           authed('organization_event_roster_admin',{p_slug:CFG.slug,p_event:'pck-policy-2026'}).then(function(s){rosterAdmin=s;}).catch(function(){}),
-          loadPeople(),loadBudget()]);
+          loadWmAdmin(),loadPeople(),loadBudget()]);
         if(role==='member')return authed('organization_member_snapshot',{p_slug:CFG.slug}).then(function(s){data=s;});
       });
     });
@@ -90,12 +91,15 @@
   function loadDept(){
     if(!role||role==='outsider'){dept=null;return Promise.resolve();}
     return rpc('organization_department_roster',{p_slug:CFG.slug,p_token:pinToken||null},token||null).then(function(d){dept=d;}).catch(function(){dept=null;});}
+  // 총회세계선교부 정책협의회 참가자: 누구나 가림 처리된 명단, 서기/관리자는 연락처 포함 명단.
+  function loadWm(){return rpc('organization_event_roster_public',{p_slug:CFG.slug,p_event:WM_EVENT}).then(function(d){wmRoster=Array.isArray(d)?d:[];}).catch(function(){wmRoster=[];});}
+  function loadWmAdmin(){return authed('organization_event_roster_admin',{p_slug:CFG.slug,p_event:WM_EVENT}).then(function(s){wmAdmin=s;}).catch(function(){wmAdmin=null;});}
   function loadPeople(){return authed('organization_login_members',{p_slug:CFG.slug}).then(function(s){loginPeople=s;}).catch(function(){loginPeople=[];});}
   function loadBudget(){return authed('organization_budget_snapshot',{p_slug:CFG.slug,p_year:year}).then(function(s){budgetSnap[year]=s;});}
   function refresh(){
-    if(viaPin)return Promise.all([rpc('organization_pin_snapshot',{p_slug:CFG.slug,p_token:pinToken}).then(function(d){data=d;}),loadDept()]).then(render);
-    var jobs=[authed('organization_member_snapshot',{p_slug:CFG.slug}).then(function(s){data=s;}).catch(function(){}),loadDept()];
-    if(role==='manager')jobs.push(loadBudget(),loadPeople(),authed('organization_event_roster_admin',{p_slug:CFG.slug,p_event:'pck-policy-2026'}).then(function(s){rosterAdmin=s;}).catch(function(){}));
+    if(viaPin)return Promise.all([rpc('organization_pin_snapshot',{p_slug:CFG.slug,p_token:pinToken}).then(function(d){data=d;}),loadDept(),loadWm()]).then(render);
+    var jobs=[authed('organization_member_snapshot',{p_slug:CFG.slug}).then(function(s){data=s;}).catch(function(){}),loadDept(),loadWm()];
+    if(role==='manager')jobs.push(loadBudget(),loadPeople(),loadWmAdmin(),authed('organization_event_roster_admin',{p_slug:CFG.slug,p_event:'pck-policy-2026'}).then(function(s){rosterAdmin=s;}).catch(function(){}));
     return Promise.all(jobs).then(render);
   }
 
@@ -207,6 +211,9 @@
       var cm=h('span',{class:'rp-msg'});
       kids.push(h('div',{class:'rp-actions'},h('button',{type:'button',class:'rp-btn',text:'명단 표 복사 (한글·엑셀)',on:{click:function(){try{navigator.clipboard.writeText(tsv).then(function(){cm.textContent='복사했습니다.';},function(){cm.textContent='복사가 막혔습니다.';});}catch(e){cm.textContent='복사가 막혔습니다.';}}}}),cm));
     }
+    var wm=(wmAdmin&&wmAdmin.rows)||wmRoster||[];
+    kids.push(h('h4',{text:'제111회기 총회세계선교부 정책협의회 참가자 (12. 15. 화 10:30 · 한국교회100주년기념관 그레이스홀)'}),
+      table(['노회 직책','성명','직분','교회명','휴대폰','참석'],wm.map(function(r){return [r.dept+(r.role==='부장'?'장':' '+r.role),r.personName,r.clergy,r.churchName,r.phone||r.phoneMasked||'—',r.attend];})));
     kids.push(h('h4',{text:'회의'}),table(['일시','회의','장소'],ms.map(function(m){return [when(m.heldAt),m.title,m.venue];})));
     kids.push(h('h4',{text:'출석'}),table(['회의','성명','교회','출석'],att.map(function(a){return [a.meetingTitle,a.attendeeName,a.churchName,label(a.attendanceState)];})));
     if(role==='manager'){
@@ -243,5 +250,5 @@
     intro();plans();budget();meetings();resources();
   }
 
-  load().then(loadDept).then(render).catch(function(e){note(e);});
+  load().then(function(){return Promise.all([loadDept(),loadWm()]);}).then(render).catch(function(e){note(e);});
 })();

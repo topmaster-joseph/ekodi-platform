@@ -76,6 +76,7 @@ on:
       - 'supabase/migrations/20261106090000_mokpo_mission_inline_roles.sql'
       - 'supabase/migrations/20261106120000_mokpo_mission_name_login.sql'
       - 'supabase/migrations/20261109090000_mokpo_mission_department_roster.sql'
+      - 'supabase/migrations/20261210120000_mokpo_mission_world_mission_policy_2026.sql'
       - 'supabase/migrations/20261031210000_organization_budget_lines.sql'
       - 'supabase/migrations/20261209120000_hammu_2027_budget_meeting.sql'
       - 'supabase/migrations/20261209170000_hammu_2027_budget_approve.sql'
@@ -160,6 +161,7 @@ on:
       - 'supabase/migrations/20261106090000_mokpo_mission_inline_roles.sql'
       - 'supabase/migrations/20261106120000_mokpo_mission_name_login.sql'
       - 'supabase/migrations/20261109090000_mokpo_mission_department_roster.sql'
+      - 'supabase/migrations/20261210120000_mokpo_mission_world_mission_policy_2026.sql'
       - 'supabase/migrations/20261031210000_organization_budget_lines.sql'
       - 'supabase/migrations/20261209120000_hammu_2027_budget_meeting.sql'
       - 'supabase/migrations/20261209170000_hammu_2027_budget_approve.sql'
@@ -202,6 +204,7 @@ env:
   MOKPO_INLINE_ROLES_MIGRATION: supabase/migrations/20261106090000_mokpo_mission_inline_roles.sql
   MOKPO_NAME_LOGIN_MIGRATION: supabase/migrations/20261106120000_mokpo_mission_name_login.sql
   MOKPO_DEPT_ROSTER_MIGRATION: supabase/migrations/20261109090000_mokpo_mission_department_roster.sql
+  MOKPO_WM_POLICY_MIGRATION: supabase/migrations/20261210120000_mokpo_mission_world_mission_policy_2026.sql
   BBQ_WORKSPACE_MIGRATION: supabase/migrations/20261108104500_bbqcg_hard_cutover.sql
   BBQ_WORKSPACE_PINNED_BLOB: 3fb20a5e441b0f68474a2870026dd4085f62df2c
   BBQ_DEV_PROJECT: lxcxwbdwwojjkgybbqii
@@ -430,7 +433,8 @@ jobs:
             to_regprocedure('public.organization_pin_snapshot(text,text)') is not null and to_regprocedure('public.organization_event_roster_public(text,text)') is not null and to_regprocedure('public.organization_pin_viewer_set(text,text,text,text)') is not null as mokpo_roster_viewer,
             to_regprocedure('public.organization_site_context(text)') is not null and to_regprocedure('public.organization_member_snapshot(text)') is not null and to_regprocedure('public.organization_pin_budget_approve(text,text,integer)') is not null as mokpo_inline_roles,
             to_regprocedure('public.organization_name_login(text,text,text)') is not null and to_regprocedure('public.organization_login_member_set(text,text,text,text)') is not null as mokpo_name_login,
-            to_regprocedure('public.organization_department_roster(text,text)') is not null and to_regprocedure('public.organization_department_roster_set(text,jsonb)') is not null as mokpo_dept_roster;"
+            to_regprocedure('public.organization_department_roster(text,text)') is not null and to_regprocedure('public.organization_department_roster_set(text,jsonb)') is not null as mokpo_dept_roster,
+            exists(select 1 from public.organization_event_rosters r join public.tenants t on t.id=r.tenant_id where t.slug='mokpo-mission' and r.event_key='pck-wm-policy-2026') and exists(select 1 from public.organization_meetings m join public.tenants t on t.id=m.tenant_id where t.slug='mokpo-mission' and m.title like '제111회기 총회세계선교부 정책협의회%') as mokpo_wm_policy;"
 
           query_sql "$proof_sql" /tmp/space-schema-before.json
 
@@ -520,7 +524,7 @@ jobs:
           if ! grep -Fq '"organization_public":true' /tmp/space-schema-before.json; then
             apply_migration "$ORGANIZATION_MIGRATION"
           fi
-          if ! grep -Fq '"mokpo_organizations":true' /tmp/space-schema-before.json; then
+          if ! grep -Fq '"mokpo_organizations":true' '"mokpo_wm_policy":true' /tmp/space-schema-before.json; then
             apply_migration "$MOKPO_ORGANIZATION_MIGRATION"
           fi
           if ! grep -Fq '"organization_budget":true' /tmp/space-schema-before.json; then
@@ -548,6 +552,9 @@ jobs:
           fi
           if ! grep -Fq '"mokpo_dept_roster":true' /tmp/space-schema-before.json; then
             apply_migration "$MOKPO_DEPT_ROSTER_MIGRATION"
+          fi
+          if ! grep -Fq '"mokpo_wm_policy":true' /tmp/space-schema-before.json; then
+            apply_migration "$MOKPO_WM_POLICY_MIGRATION"
           fi
 
           query_sql "$proof_sql" /tmp/space-schema-after.json
