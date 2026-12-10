@@ -34,7 +34,8 @@ export function googleMailAuthorizeUrl(env, { state, loginHint = '', capability 
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.access_token) {
     const error = new Error(data.error_description || data.error || `GOOGLE_TOKEN_${response.status}`);
-    error.code = 'GOOGLE_TOKEN_EXCHANGE_FAILED'; error.status = response.status; throw error;
+    // EKODI-MAIL-REAUTH-DETECT-001: Google 오류 종류(invalid_grant·invalid_client 등, 비밀값 아님)를 남겨 재연결 필요 여부를 구분한다.
+    error.code = 'GOOGLE_TOKEN_EXCHANGE_FAILED'; error.status = response.status; error.googleError = String(data.error || '').slice(0, 60); throw error;
   }
   return data;
 }
