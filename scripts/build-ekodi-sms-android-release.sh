@@ -59,7 +59,7 @@ key_sha="$(keytool -list -v -keystore "$ks" -storetype PKCS12 -storepass "$pass"
 [[ "$key_sha" =~ ^[a-f0-9]{64}$ ]] || skip 'could not read the signing key fingerprint'
 certs="$("$bt/apksigner" verify --print-certs "$work/ekodi-sms.apk" 2>&1)"
 signers="$(printf '%s\n' "$certs" | tr -d '\r' \
-  | sed -nE 's/^Signer.*certificate SHA-256 digest: ([a-f0-9]{64})[[:space:]]*$/\1/p' | sort -u)"
+  | sed -nE 's/^(V[0-9.]+ )?Signer.*certificate SHA-256 digest: ([a-f0-9]{64})[[:space:]]*$/\2/p' | sort -u)"
 # The keystore fingerprint is authoritative: build.sh signed with exactly this keystore and already ran
 # "apksigner verify". The printed signer is a cross-check only: a readable but different signer blocks
 # publishing; an unreadable printout (apksigner output formats change between build-tools) is logged.
