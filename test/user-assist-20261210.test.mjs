@@ -83,7 +83,7 @@ test('masking and site key helpers', () => {
 
 test('shared footer loads the assist tab once; assist stays off private surfaces and uses no inline style', async () => {
   const [footer, assist, css] = await Promise.all([read('shell/user-ui-footer.js'), read('shell/user-assist.js'), read('shell/user-assist.css')]);
-  assert.match(footer, /https:\/\/ekodi\.kr\/shell\/user-assist\.js\?v=2/);
+  assert.match(footer, /https:\/\/ekodi\.kr\/shell\/user-assist\.js\?v=3/);
   assert.match(footer, /loadUserAssist\(\);\}/);
   for (const segment of ['admin', 'auth', 'my', 'pay', 'sign']) assert.match(assist, new RegExp(`'${segment}'`));
   assert.match(assist, /data-ekodi-user-assist/);
@@ -107,4 +107,10 @@ test('help tab can be dragged up/down (pointer + Alt+arrows), remembered per dev
   for (const n of [8, 50, 90]) assert.match(css, new RegExp(`data-ekodi-assist-pos="${n}"\\]\\{top:${n}vh\\}`));
   assert.match(css, /touch-action:none/);
   assert.match(assist, /\['idea','개선 아이디어'\]/);
+});
+
+test('idea feedback falls back to "other" when the server does not know the idea category yet', async () => {
+  const assist = await read('shell/user-assist.js');
+  assert.match(assist, /FEEDBACK_CATEGORY_REQUIRED'&&select\.value==='idea'/);
+  assert.match(assist, /post\('other','\[개선 아이디어\] '\+message\)/);
 });

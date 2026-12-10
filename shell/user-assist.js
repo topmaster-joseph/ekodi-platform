@@ -10,7 +10,7 @@
 if(window.__EKODI_USER_ASSIST_BOOTED)return;
 window.__EKODI_USER_ASSIST_BOOTED=true;
 
-const VERSION='2';
+const VERSION='3';
 const ORIGIN='https://ekodi.kr';
 const FEEDBACK_API=`${ORIGIN}/api/site-ai/feedback`;
 const STYLE_HREF=`${ORIGIN}/shell/user-assist.css?v=${VERSION}`;
@@ -112,9 +112,12 @@ function build(){
     if(message.length<4){status.textContent='불편한 점을 조금만 더 적어 주세요.';text.focus();return;}
     sending=true;send.disabled=true;status.textContent='보내는 중…';
     try{
-      const response=await fetch(FEEDBACK_API,{method:'POST',mode:'cors',credentials:'omit',headers:{'content-type':'application/json'},
-        body:JSON.stringify({category:select.value,message,path:location.pathname,easyMode:document.documentElement.hasAttribute('data-ekodi-easy')})});
-      const data=await response.json().catch(()=>({}));
+      const post=(category,body)=>fetch(FEEDBACK_API,{method:'POST',mode:'cors',credentials:'omit',headers:{'content-type':'application/json'},
+        body:JSON.stringify({category,message:body,path:location.pathname,easyMode:document.documentElement.hasAttribute('data-ekodi-easy')})});
+      let response=await post(select.value,message);
+      let data=await response.json().catch(()=>({}));
+      // 서버가 아직 '개선 아이디어' 분류를 모르면(배포 시차) 내용을 잃지 않도록 '기타 의견'으로 표시해 다시 보낸다.
+      if(!response.ok&&data.code==='FEEDBACK_CATEGORY_REQUIRED'&&select.value==='idea'){response=await post('other','[개선 아이디어] '+message);data=await response.json().catch(()=>({}));}
       if(response.ok&&data.ok){status.textContent=data.message||'접수되었습니다. 감사합니다.';text.value='';}
       else status.textContent=data.message||'지금은 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.';
     }catch{status.textContent='연결이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.';}
