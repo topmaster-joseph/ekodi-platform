@@ -11,7 +11,7 @@ export function edocApiBase(workspace){
   if(!slug||slug==='cgma')return API;
   return /^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)?WORKSPACE_API+slug:API;
 }
-const STYLE='/cgma/admin/assets/cgma-edoc-admin.css?v=css-3cbb3bc3cf';
+const STYLE='/cgma/admin/assets/cgma-edoc-admin.css?v=css-0d715a89f5';
 const SVG_NS='http://www.w3.org/2000/svg';
 const STATUS=Object.freeze({draft:'초안',in_progress:'서명 진행 중',completed:'서명 완료',archived:'보관',cancelled:'취소'});
 const statusOf=doc=>doc.archived?'archived':doc.status;
@@ -107,7 +107,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
     headers.set('authorization','Bearer '+token);
     if(options.method&&options.method!=='GET')headers.set('x-ekodi-edoc-request','1');
     if(typeof options.body==='string')headers.set('content-type','application/json');
-    const response=await fetch(apiBase+path,{cache:'no-store',...options,headers});
+    const response=await fetch((options.absolute?'':apiBase)+path,{cache:'no-store',...options,headers});
     if(options.raw)return response;
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw Object.assign(new Error(data.error||`전자문서 API 오류 (${response.status})`),{status:response.status,code:data.code||''});
@@ -189,10 +189,53 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
   }
 
   // ---------- new document ----------
+  // ---------- 최고관리자: 모든 사이트 전자문서 현황 · 등급 설정 ----------
+  async function showOverview(){
+    state('전체 사이트 전자문서 현황 불러오는 중');
+    const data=await request(WORKSPACE_API+'overview',{absolute:true});
+    const sites=Array.isArray(data.sites)?data.sites:[];
+    const t=data.totals||{};
+    const rows=sites.map(site=>{
+      const select=el('select',{attrs:{'aria-label':`${site.label} 구독 등급`}},[['free','무료(보관만)'],['premium','고급 구독(서명)']].map(([v,l])=>el('option',{text:l,attrs:{value:v}})));
+      select.value=site.plan;
+      select.addEventListener('change',async()=>{
+        const label=select.value==='premium'?'고급 구독':'무료';
+        if(!confirm(`${site.label}의 전자문서 등급을 '${label}'(으)로 바꿉니다.`)){select.value=site.plan;return;}
+        try{await request(`${WORKSPACE_API}${encodeURIComponent(site.tenant)}/plan`,{absolute:true,method:'PUT',body:JSON.stringify({plan:select.value,note:'전체 현황에서 변경'})});await showOverview();}
+        catch(error){select.value=site.plan;alert(error.message||'등급을 바꾸지 못했습니다.');}
+      });
+      const open=el('a',{className:'cgma-edoc-btn',text:'열기',attrs:{href:site.admin_path}});
+      const req=`${site.required_done}/${site.required.length}`;
+      const reqCell=el('td',{text:req});
+      reqCell.title=site.required.map(r=>`${r.label}: ${r.completed>0?'완료 '+r.completed+'건':'필요'}`).join('\n');
+      if(site.required.length&&site.required_done<site.required.length)reqCell.dataset.short='true';
+      return el('tr',{},[
+        el('td',{},[el('strong',{text:site.label}),el('br'),el('small',{text:site.tenant})]),
+        el('td',{},[select]),
+        el('td',{text:String(site.total)}),
+        el('td',{text:String(site.status?.in_progress||0)}),
+        el('td',{text:String(site.status?.completed||0)}),
+        el('td',{text:String(site.status?.archived||0)}),
+        reqCell,
+        el('td',{text:site.last_doc_date||'-'}),
+        el('td',{},[open])]);
+    });
+    body.replaceChildren(
+      el('div',{className:'cgma-edoc-plan',attrs:{role:'note'}},[
+        el('span',{className:'cgma-edoc-plan-badge',text:'최고관리자'}),
+        el('span',{text:`사이트 ${t.sites||0}곳 · 고급 구독 ${t.premium||0}곳 · 문서 ${t.documents||0}건 · 서명 진행 ${t.in_progress||0}건${data.billing_enabled?'':' · 결제 연결 전(등급은 최고관리자가 지정)'}`}),
+        button('이 사이트로 돌아가기',()=>showList().catch(fail),'cgma-edoc-plan-change')]),
+      el('div',{className:'cgma-edoc-table-wrap'},[el('table',{className:'cgma-edoc-table cgma-edoc-overview'},[
+        el('thead',{},[el('tr',{},['사이트','구독 등급','전체','서명 진행','서명 완료','보관',`꼭 필요한 문서(${data.year||''})`,'최근 문서일','관리'].map(h=>el('th',{text:h})))]),
+        el('tbody',{},rows.length?rows:[el('tr',{},[el('td',{text:'사이트가 없습니다.',attrs:{colspan:'9'}})])])])]),
+      el('p',{className:'cgma-edoc-intro',text:'등급을 바꾸면 그 사이트에 바로 적용됩니다. 무료로 내려도 이미 서명 요청을 보낸 문서는 끝까지 서명할 수 있습니다. 문서 내용·서명은 각 사이트 화면(열기)에서 같은 권한으로 관리합니다.'}));
+    state('전체 사이트 전자문서 현황');
+  }
   function planBarFor(){
     const children=[el('span',{className:'cgma-edoc-plan-badge',text:plan.label||(plan.can_sign?'고급 구독':'무료')})];
     children.push(el('span',{text:plan.can_sign?'순차 전자서명과 보관을 모두 쓸 수 있습니다.':'무료 등급: 서명 없이 문서를 보관할 수 있습니다. 순차 전자서명은 고급 구독 기능입니다.'}));
     if(plan.can_change){
+      children.push(button('전체 사이트 현황',()=>showOverview().catch(fail),'cgma-edoc-plan-change'));
       const target=plan.id==='premium'?'free':'premium';
       children.push(button(target==='premium'?'고급 구독으로 지정':'무료로 변경',async()=>{
         const note=prompt(`${org||'이 사이트'}의 구독 등급을 '${target==='premium'?'고급 구독':'무료'}'(으)로 바꿉니다. 메모(선택):`,'');
