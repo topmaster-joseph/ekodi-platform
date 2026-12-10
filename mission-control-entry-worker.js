@@ -161,6 +161,7 @@ async function proxyPersonalFinanceAdminControl(request, env) {
 export { OperatorNotifier } from './operator-notify.js';
 import { sendOperatorNotice } from './operator-notify.js';
 import { runHomepageFollowupAlerts } from './homepage-followup-alert.js';
+import { runHomepageWeeklyReport } from './homepage-insights.js';
 import { runMailPushWatch } from './mail-push-watch.js';
 
 export default {
@@ -513,6 +514,13 @@ export default {
         .then(r => { if (r?.alerted || r?.ok === false) console.log('homepage followup alerts', JSON.stringify(r)); })
         .catch(error => console.error('homepage followup alerts failed', error?.message));
       if (ctx?.waitUntil) ctx.waitUntil(followup); else await followup;
+    }
+    // HOMEPAGE-INSIGHTS-20261211: 월요일 09시(KST) 홈페이지 구독 주간 보고·개선 제안(주 1회, D1로 중복 방지·추세 학습).
+    if (followupTick.getUTCMinutes() < 10) {
+      const weekly = runHomepageWeeklyReport(env, { now: followupTick.getTime(), notify: sendOperatorNotice })
+        .then(r => { if (r?.week || r?.ok === false) console.log('homepage weekly report', JSON.stringify(r)); })
+        .catch(error => console.error('homepage weekly report failed', error?.message));
+      if (ctx?.waitUntil) ctx.waitUntil(weekly); else await weekly;
     }
 
     const customerSchedule = typeof customerEntryWorker.scheduled === 'function'
