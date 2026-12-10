@@ -35,6 +35,7 @@ async function loadAppRelease(){
 const CATEGORY_LABEL={otp:'인증(가림)',smishing_suspect:'⚠ 스미싱 의심',payment:'결제',delivery:'택배',schedule:'일정',ad:'광고',other:'기타'};
 let category='';
 let issuedUrl='';
+let devices=[];
 
 const returnTo=new URL(location.href);returnTo.hash='';
 const authUrl=new URL('https://ekodi.kr/auth/?site=my');
@@ -65,8 +66,9 @@ async function rpc(name,args={}){
   return data||{};
 }
 
-function renderDevices(devices=[]){
-  const active=devices.filter(d=>d.active);
+function renderDevices(list=[]){
+  devices=list;
+  const active=list.filter(d=>d.active);
   $('connectState').textContent=active.length?`· 연결 ${active.length}대`:'';
   $('deviceList').innerHTML=active.map(d=>`<li><span><strong>${esc(d.label)}</strong> · 마지막 수신 ${esc(when(d.last_seen_at))}</span><button class="ghost danger" type="button" data-revoke="${esc(d.id)}">연결 해제</button></li>`).join('');
   if(active.length&&!issuedUrl)$('connectStart').querySelector('p').textContent='이미 만든 연결이 있습니다. 에코디 문자앱을 연결하려면 위의 "에코디 문자앱에 바로 연결"을 누르세요. 다른 앱용 주소가 필요하면 새로 만드세요(최대 3대).';
@@ -101,19 +103,30 @@ async function issue(){
 }
 
 // 한 번 누르면: 새 연결 주소를 만들고 곧바로 에코디 문자앱을 연다(주소 복사·붙여넣기 없음).
+// 브라우저가 서버 응답 뒤의 자동 앱 열기를 막을 수 있으므로, 주소가 준비되면 "앱 열기" 링크를 직접 누르게 한다.
+// 아직 한 번도 문자를 받지 않은 이전 앱 연결은 새 연결로 대체한다(누를 때마다 연결이 쌓이지 않게).
+function showOpenLink(){
+  const href=appConnectHref(issuedUrl);
+  $('appConnect').href=href;
+  $('appOpenLink').href=href;
+  $('appOpenLink').hidden=false;
+  $('appQuickConnect').hidden=true;
+  $('ingestUrl').textContent=issuedUrl;
+  $('connectStart').hidden=true;$('connectDone').hidden=false;
+  status('appQuickStatus','연결 주소가 준비됐습니다. 앱이 자동으로 안 열리면 위의 "에코디 문자앱 열기"를 누르고, 앱에서 "연결"을 누르세요.','ok');
+}
 async function quickConnect(){
   const button=$('appQuickConnect');
   button.disabled=true;
   status('appQuickStatus','연결 주소를 만들고 있습니다…');
   try{
+    const stale=devices.filter(d=>d.active&&d.label==='에코디 문자앱'&&!d.last_seen_at);
+    for(const d of stale){try{await rpc('my_sms_bridge_revoke_device',{p_device_id:d.id})}catch{}}
     const result=await rpc('my_sms_bridge_issue_device',{p_label:'에코디 문자앱'});
     if(result.ok!==true){status('appQuickStatus',result.error==='device_limit'?'휴대폰은 최대 3대까지 연결됩니다. 아래 휴대폰 연결에서 쓰지 않는 연결을 먼저 해제하세요.':'연결 주소를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.','err');return}
     issuedUrl=INGEST_BASE+result.token;
-    $('ingestUrl').textContent=issuedUrl;
-    $('appConnect').href=appConnectHref(issuedUrl);
-    $('connectStart').hidden=true;$('connectDone').hidden=false;
-    status('appQuickStatus','에코디 문자앱을 여는 중입니다. 앱에서 "연결"을 누르세요. 앱이 안 열리면 아래 "에코디 문자앱에 바로 연결"을 한 번 더 누르세요.','ok');
-    location.href=appConnectHref(issuedUrl);
+    showOpenLink();
+    try{location.href=appConnectHref(issuedUrl)}catch{}
     await load();
   }catch(error){status('appQuickStatus',`연결하지 못했습니다: ${error.message}`,'err')}
   finally{button.disabled=false}
