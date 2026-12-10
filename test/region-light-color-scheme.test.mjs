@@ -17,3 +17,7 @@ test('light regional designs keep their own ink under the dark admin shell', () 
   assert.match(readFileSync('local-region-forest-page.js','utf8'),/main\{color:#18372c\}\.admin-header \.nav a\[aria-current="page"\]\{background:#dceee4;color:#174837\}/);
   assert.match(readFileSync('local-region-page.js','utf8'),/\nmain\{color:var\(--ink\)\}/);
 });
+test('forest admin menus show all at once on phones (owner request 2026-12-11)', () => {
+  const s=readFileSync('local-region-forest-page.js','utf8');
+  assert.match(s,/@media\(max-width:820px\)\{\.tabs\[data-forest-admin-tabs\]\{position:static;display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+});

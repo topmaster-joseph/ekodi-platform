@@ -30,6 +30,9 @@ function style(){
   [data-region-auth-pending="1"] main{visibility:hidden}
   /* The shared admin shell (shell/workspace.css) paints admin bodies dark with light text.
      This admin is a light design, so its content keeps its own ink (owner report 2026-12-11). */
+  /* Owner request 2026-12-11: on phones every admin menu is visible at once, like a dashboard,
+     instead of a sideways-scrolling strip. */
+  @media(max-width:820px){.tabs[data-forest-admin-tabs]{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible}.tabs[data-forest-admin-tabs] a{min-height:48px;justify-content:center;padding:6px 4px;text-align:center;line-height:1.25;white-space:normal;font-size:12.5px;background:#f3f6f1}.tabs[data-forest-admin-tabs] a[aria-selected="true"]{background:var(--forest-dark);color:#fff}}
   main{color:#18372c}.admin-header .nav a[aria-current="page"]{background:#dceee4;color:#174837}
   @media(max-width:820px){.status-strip{grid-template-columns:1fr 1fr}.status-card:first-child{grid-column:1/-1}.archive-grid{grid-template-columns:1fr 1fr}.admin-grid{grid-template-columns:1fr}}
   @media(max-width:640px){.header .wrap{min-height:58px}.brand span:last-child{font-size:15px}.nav a{font-size:12px;padding:0 8px}.nav a:nth-child(2),.nav a:nth-child(3){display:none}main{padding-top:14px}.hero{padding:25px 20px;border-radius:22px}.hero h1{font-size:39px}.status-strip{grid-template-columns:1fr}.status-card:first-child{grid-column:auto}.timeline-item{grid-template-columns:1fr;gap:6px}.archive-grid{grid-template-columns:1fr}.participate{grid-template-columns:1fr}.participate .button{width:100%}.form-row{grid-template-columns:1fr}}
