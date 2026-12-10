@@ -818,6 +818,17 @@
       "purpose": "한국외국인선교회 본부 격월 소식·기도편지 초안 자동 준비(짝수 달 20일)",
       "reason": "짝수 달 25~27일 본부 발송 전에 검토할 초안을 미리 만들기 위함(발송은 승인 후 사람이)",
       "decided": "2026-12-09"
+    },
+    {
+      "id": "gha:ekodi-shorts-factory.yml:17 21 * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/ekodi-shorts-factory.yml",
+      "name": "EKODI Shorts Factory",
+      "cron": "17 21 * * *",
+      "timezone": "UTC",
+      "purpose": "직영 사이트(에코디교회·에코디선교회·청계면상인회) 특성별 세로 쇼츠를 매일 만들어 media/shorts 브랜치(14일 보관)에 올림 — 채널이 연결된 사이트만 자동게시 루프가 업로드",
+      "reason": "최고관리자 지시(2026-12-11): 꺼진 사이트도 영상 제작·업로드 자동화, 채널 연결만 되면 바로 진행. 06:17 KST는 혼잡한 정각을 피하고 아침 게시 창(08:00~22:00) 전에 준비되도록 정함",
+      "decided": "2026-12-11"
     }
   ]
 }

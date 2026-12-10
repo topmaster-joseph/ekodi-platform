@@ -1,0 +1,72 @@
+name: EKODI Shorts Factory
+
+# OWNED-SHORTS-AUTOPILOT-009 · 직영 사이트(교회·선교회·상인회)의 특성별 쇼츠를 매일 만든다.
+# 영상은 에코디 서버에 저장하지 않고 공개 저장소의 media/shorts 브랜치에 14일만 두며,
+# marketing-growth 자동게시 루프가 채널이 연결된 사이트에만 등록·업로드한다.
+on:
+  schedule:
+    - cron: '17 21 * * *'   # 매일 06:17 KST
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'YYYY-MM-DD (비우면 오늘, KST)'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ekodi-shorts-factory
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/ekodi-shorts
+      - name: Install ffmpeg and Korean font
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-cjk
+          python3 -m pip install --disable-pip-version-check -q 'pillow==11.3.0'
+      - name: Render shorts
+        env:
+          INPUT_DATE: ${{ inputs.date }}
+        run: |
+          DAY="${INPUT_DATE:-$(TZ=Asia/Seoul date +%F)}"
+          [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date"; exit 1; }
+          echo "DAY=$DAY" >> "$GITHUB_ENV"
+          python3 -I scripts/ekodi-shorts/render_shorts.py --packs scripts/ekodi-shorts/content-packs.json \
+            --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --out "$RUNNER_TEMP/shorts" --date "$DAY"
+      - name: Publish to media/shorts branch (keep 14 days)
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/media"; mkdir -p "$WORK"; cd "$WORK"
+          git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin media/shorts 2>/dev/null; then git checkout -q -b media/shorts FETCH_HEAD; else git checkout -q --orphan media/shorts; fi
+          python3 -I - "$RUNNER_TEMP/shorts" "$WORK" "$DAY" <<'PY'
+          import json, os, shutil, sys, datetime
+          src, dst, day = sys.argv[1], sys.argv[2], sys.argv[3]
+          made = json.load(open(os.path.join(src, 'made.json'), encoding='utf-8'))
+          path = os.path.join(dst, 'manifest.json')
+          manifest = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {'items': []}
+          keep_from = datetime.date.fromisoformat(day) - datetime.timedelta(days=14)
+          items = [i for i in manifest.get('items', []) if datetime.date.fromisoformat(i['date']) >= keep_from and i['key'] not in {m['key'] for m in made}]
+          for root, _, files in os.walk(dst):
+            if '.git' in root: continue
+            for f in files:
+              if f.endswith('.mp4') and datetime.date.fromisoformat(f[:-4]) < keep_from: os.remove(os.path.join(root, f))
+          now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+          for m in made:
+            os.makedirs(os.path.join(dst, m['site']), exist_ok=True)
+            shutil.copy(os.path.join(src, m['file']), os.path.join(dst, m['file']))
+            items.append({**m, 'assetUrl': f"https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/{m['file']}", 'createdAt': now})
+          json.dump({'generator': 'ekodi-shorts-factory', 'updatedAt': now, 'items': sorted(items, key=lambda i: i['date'], reverse=True)}, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          open(os.path.join(dst, 'README.md'), 'w', encoding='utf-8').write('EKODI 쇼츠 공장 임시 보관소 — 자동 생성, 14일 뒤 자동 삭제. 코드 브랜치가 아닙니다.\n')
+          PY
+          git add -A
+          git -c user.name="EKODI Shorts Factory" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "shorts: $DAY" || { echo "no change"; exit 0; }
+          git push -q origin media/shorts
