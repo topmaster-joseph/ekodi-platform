@@ -7,7 +7,7 @@ const req = (host, path, headers = {}) => new Request(`https://${host}/api/stora
 
 test('Google Doc endpoints refuse public callers without the gateway key', async () => {
   for (const path of ['upsert', 'export']) {
-    const res = await handleStorageGateway(req('drive.ekodi.kr', path), localEnv);
+    const res = await handleStorageGateway(req('public.example.org', path), localEnv);
     assert.equal(res.status, 401, path);
   }
 });
