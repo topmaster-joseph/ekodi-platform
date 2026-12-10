@@ -713,12 +713,13 @@ async function showProgramAdmin(h){
  const region=document.createElement('select');for(const r of ['',...(d.regions||[])]){const o=document.createElement('option');o.value=r;o.textContent=r||'지역 선택';region.append(o)}field('지역',region);
  const cap=document.createElement('input');cap.type='number';cap.min='1';cap.max='500';cap.placeholder='비우면 제한 없음';field('정원',cap);
  const fee=document.createElement('input');fee.type='number';fee.min='0';fee.max='1000000';fee.step='1000';fee.placeholder='0이면 무료';field('참가비(원, 선택)',fee);
+ const minAge=document.createElement('select');for(const [v,l] of [['19','만 19세 이상'],['0','전 연령']]){const o=document.createElement('option');o.value=v;o.textContent=l;minAge.append(o)}field('대상 나이 (참가비가 있고 만 19세 이상이면 신청 전 본인인증)',minAge);
  const summary=document.createElement('input');summary.type='text';summary.maxLength=350;field('한 줄 소개',summary);
  const desc=document.createElement('textarea');desc.maxLength=5000;desc.rows=4;field('자세한 안내',desc);
  const msg=text('p','','status-text');
  form.append(button('초안으로 저장',async()=>{
   if(title.value.trim().length<3||!when.value){msg.textContent='제목(3자 이상)과 날짜를 입력해 주세요.';return}
-  const body={kind:kind.value,title:title.value.trim(),starts_at:new Date(when.value).toISOString(),schedule_note:note.value.trim(),region:region.value,summary:summary.value.trim(),description:desc.value.trim(),capacity:cap.value?Number(cap.value):null,fee_krw:fee.value?Number(fee.value):0};
+  const body={kind:kind.value,title:title.value.trim(),starts_at:new Date(when.value).toISOString(),schedule_note:note.value.trim(),region:region.value,summary:summary.value.trim(),description:desc.value.trim(),capacity:cap.value?Number(cap.value):null,fee_krw:fee.value?Number(fee.value):0,min_age:Number(minAge.value)};
   try{await api('/admin/program',{method:'POST',body});msg.textContent='초안으로 저장했습니다. 아래 목록에서 "공개"를 누르면 회원에게 보입니다.'}catch(e){msg.textContent=errorText(e)}
  },'primary'),msg);
  const det=document.createElement('details');det.className='program-new';det.append(text('summary','새 행사·모임 만들기'),form);box.append(det);
@@ -732,6 +733,7 @@ async function showProgramAdmin(h){
   if(e.state!=='published')row.append(setState('published','공개'));
   if(e.state==='published')row.append(setState('draft','비공개로 돌리기'));
   if(e.state!=='cancelled')row.append(setState('cancelled','취소',(e.taken?'신청한 '+e.taken+'명에게는 따로 알려 주셔야 합니다. ':'')+(e.fee_krw>0?'입금을 마친 분은 전액 환불 대상으로 "환불 송금 처리"에 올라갑니다. ':'')+'취소할까요?'));
+  {const adult=Number(e.min_age??19)>=19;row.append(button(adult?'대상: 전 연령으로':'대상: 만 19세 이상으로',async()=>{try{await api('/admin/program/'+e.id,{method:'PUT',body:{min_age:adult?0:19}});e.min_age=adult?0:19;m2.textContent='대상 나이를 '+(adult?'전 연령':'만 19세 이상')+'으로 바꿨습니다. 새로고침하면 목록에 반영됩니다.'}catch(err){m2.textContent=errorText(err)}},'outline'))}
   row.append(button('신청자 보기',async()=>{try{const r=await api('/admin/program/'+e.id+'/rsvps');m2.textContent=(r.rsvps||[]).filter(x=>x.status!=='cancelled').map(x=>x.display_name+(x.paid===false?'(입금 대기)':x.paid?'(입금 완료)':'')).join(', ')||'아직 신청자가 없습니다.'}catch(err){m2.textContent=errorText(err)}}));
   card.append(row,m2);box.append(card);
  }

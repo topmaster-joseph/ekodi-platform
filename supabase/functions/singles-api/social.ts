@@ -13,8 +13,8 @@ async function many(query:any){const {data,error}=await query;if(error)throw err
 async function membership(admin:Admin,id:string){return one(admin.from('singles_memberships').select('status,base_consent,religion_consent,age_19_confirmed,adult_verified_at,discoverable').eq('user_id',id))}
 const active=(m:any)=>m?.status==='active'&&m.base_consent===true&&m.age_19_confirmed===true;
 const verified=(m:any)=>active(m)&&Boolean(m.adult_verified_at);
-// 행사·모임 대상 나이: 0 = 전 연령, 19 = 만 19세 이상. 대상 나이 열(min_age)이 DB에 생기기 전에는
-// 모든 행사·모임을 만 19세 이상으로 본다(값이 없으면 19).
+// 행사·모임 대상 나이(singles_events.min_age): 0 = 전 연령, 19 = 만 19세 이상(기본값, 값이 없으면 19).
+export const EVENT_MIN_AGES=[0,19];
 export function rsvpRequiresAdultVerification(ev:{fee_krw?:number|null,min_age?:number|null}){
  const fee=Number(ev?.fee_krw||0),age=ev?.min_age==null?19:Number(ev.min_age);
  return fee>0&&age>=19;
@@ -263,7 +263,7 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
  // 2026-11-01: 행사(event, 날짜 한 번)와 모임(group, 정기 소그룹)을 함께 내려주고 화면에서 나눈다. 정원·신청 수·내 신청 상태 포함.
  if(p==='/events'&&method==='GET'){
   const now=new Date().toISOString();
-  const rows=await many(admin.from('singles_events').select('id,kind,title,summary,region,starts_at,schedule_note,capacity,fee_krw')
+  const rows=await many(admin.from('singles_events').select('id,kind,title,summary,region,starts_at,schedule_note,capacity,fee_krw,min_age')
    .eq('state','published').or('kind.eq.group,starts_at.gte.'+now).order('starts_at').limit(60));
   const ids=rows.map((e:any)=>e.id);
   const rsvps=ids.length?await many(admin.from('singles_event_rsvps').select('event_id,user_id,status,fee_krw,paid_at,pay_due_at,order_reference').in('event_id',ids).in('status',['requested','approved','pending_payment'])):[];
@@ -275,7 +275,7 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
  }
  const eventId=match(p,/^\/events\/([0-9a-f-]{36})$/i);
  if(eventId&&method==='GET'){
-  const event=await one(admin.from('singles_events').select('id,kind,title,summary,description,region,starts_at,schedule_note,capacity,fee_krw')
+  const event=await one(admin.from('singles_events').select('id,kind,title,summary,description,region,starts_at,schedule_note,capacity,fee_krw,min_age')
     .eq('id',eventId).eq('state','published'));
   return event?reply(req,{event}):reply(req,{error:'not_found'},404);
  }
@@ -283,7 +283,7 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
  if(rsvpId&&method==='POST'){
   // 2026-12-10 소유자 결정: 참가비가 있고 대상이 만 19세 이상인 행사·모임만 본인인증(성인 확인)을 요구한다.
   // 무료 행사·모임과 전 연령 행사는 회원 참여 동의(만 19세 이상 자기확인 포함)로 신청할 수 있다.
-  const target=await one(admin.from('singles_events').select('fee_krw').eq('id',rsvpId).eq('state','published'));
+  const target=await one(admin.from('singles_events').select('fee_krw,min_age').eq('id',rsvpId).eq('state','published'));
   if(!target)return reply(req,{error:'event_not_available'},409);
   if(!active(m))return reply(req,{error:'membership_consent_required'},403);
   if(rsvpRequiresAdultVerification(target)&&!verified(m))return reply(req,{error:'adult_verification_required'},403);
@@ -312,7 +312,7 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
   const role=await one(admin.from('singles_bank_operators').select('enabled,can_configure').eq('user_id',userId));
   if(role?.enabled!==true||role?.can_configure!==true)return reply(req,{error:'owner_capability_required'},403);
   if(p==='/admin/program'&&method==='GET'){
-   const rows=await many(admin.from('singles_events').select('id,kind,title,summary,description,region,starts_at,schedule_note,capacity,fee_krw,state')
+   const rows=await many(admin.from('singles_events').select('id,kind,title,summary,description,region,starts_at,schedule_note,capacity,fee_krw,min_age,state')
     .order('starts_at',{ascending:false}).limit(80));
    const ids=rows.map((e:any)=>e.id);
    const rsvps=ids.length?await many(admin.from('singles_event_rsvps').select('event_id').in('event_id',ids).in('status',['requested','approved','pending_payment'])):[];
@@ -322,7 +322,7 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
   const programId=match(p,/^\/admin\/program\/([0-9a-f-]{36})$/i);
   if((p==='/admin/program'&&method==='POST')||(programId&&method==='PUT')){
    const v=await body(req,20480);
-   const keys=['kind','title','summary','description','region','starts_at','schedule_note','capacity','state','fee_krw'];
+   const keys=['kind','title','summary','description','region','starts_at','schedule_note','capacity','state','fee_krw','min_age'];
    if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!keys.includes(k)))return reply(req,{error:'invalid_program'},400);
    const row:Record<string,unknown>={};
    const str=(k:string,max:number,min=0)=>{if(v[k]===undefined)return true;if(typeof v[k]!=='string')return false;const t=v[k].trim();if(t.length<min||t.length>max)return false;row[k]=t;return true};
@@ -332,6 +332,7 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
    if(v.starts_at!==undefined){const t=Date.parse(v.starts_at);if(typeof v.starts_at!=='string'||!Number.isFinite(t))return reply(req,{error:'invalid_program'},400);row.starts_at=new Date(t).toISOString()}
    if(v.capacity!==undefined){if(v.capacity!==null&&(!Number.isInteger(v.capacity)||v.capacity<1||v.capacity>500))return reply(req,{error:'invalid_program'},400);row.capacity=v.capacity}
    if(v.state!==undefined){if(!['draft','published','cancelled'].includes(v.state))return reply(req,{error:'invalid_program'},400);row.state=v.state}
+   if(v.min_age!==undefined){if(!EVENT_MIN_AGES.includes(v.min_age))return reply(req,{error:'invalid_min_age'},400);row.min_age=v.min_age}
    if(v.fee_krw!==undefined){if(!Number.isInteger(v.fee_krw)||v.fee_krw<0||v.fee_krw>1000000||(v.fee_krw>0&&v.fee_krw<1000))return reply(req,{error:'invalid_event_fee'},400);row.fee_krw=v.fee_krw}
    // 행사 취소는 결제한 분 전액 환불 대상 기록과 함께 한 번에 처리한다.
    if(programId&&row.state==='cancelled'){
@@ -353,7 +354,7 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
     return reply(req,{ok:true,event:data});
    }
    if(!row.title||!row.starts_at)return reply(req,{error:'invalid_program'},400);
-   const {data,error}=await admin.from('singles_events').insert({...row,host_user_id:userId,state:row.state||'draft'}).select('id,state').single();
+   const {data,error}=await admin.from('singles_events').insert({...row,host_user_id:userId,state:row.state||'draft',min_age:row.min_age??19}).select('id,state').single();
    if(error)throw error;return reply(req,{ok:true,event:data},201);
   }
   const rsvpList=match(p,/^\/admin\/program\/([0-9a-f-]{36})\/rsvps$/i);
