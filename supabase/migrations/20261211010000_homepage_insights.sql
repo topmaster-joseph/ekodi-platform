@@ -28,7 +28,7 @@ as $$
     'waiting_publish', (select count(*) from public.homepage_sites where published = false),
     'published_total', (select count(*) from public.homepage_sites where published = true),
     'published_new', (select count(*) from public.homepage_sites, d where published = true and published_at > now() - make_interval(days => d.days)),
-    'sites_without_photo', (select count(*) from public.homepage_sites where published = true and hero is null),
+    'sites_without_photo', (select count(*) from public.homepage_sites hs where hs.published = true and not exists (select 1 from public.homepage_site_media m where m.slug = hs.slug)),
     'median_hours_to_publish', (select round(percentile_cont(0.5) within group (order by extract(epoch from (published_at - created_at)) / 3600)::numeric, 1) from s where published_at is not null)
   );
 $$;
