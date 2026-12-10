@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderMallHeader } from '../../../mall-shared-header.js';
 import { trackedAgodaPartnerSearch } from '../assets/affiliate-share.js';
+import { loadDigitalProducts, DIGITAL_POLICY_PATH, REFUND_POLICY_URL, SELLER } from './digital-products.mjs';
 import { loadBookstoreProducts, mergeBookstoreProducts } from './bookstore-products.mjs';
 import { isPublicStaticSale, isPublicBookInformation, isPublicIndexableProduct } from '../api/public-sale-visibility.js';
 
@@ -446,6 +447,42 @@ for (const hub of affiliateHubs) {
   await write(`${hubPath}/index.html`, html);
 }
 
+// MALL-DIGITAL-GOODS-001: 무형(디지털)상품 진열 — 무형 전용 상점아이디 심사 대비.
+// 가격·내용은 각 서비스 정본에서만 가져오고, 결제는 무형 전용 상점이 등록될 때만 연다.
+const digitalProducts = await loadDigitalProducts(root);
+const won = n => `${new Intl.NumberFormat('ko-KR').format(n)}원`;
+const digitalGroups = [...new Set(digitalProducts.map(item => item.group))];
+const digitalCards = digitalGroups.map(group => `<section class="dg-group" aria-labelledby="dg-${esc(group)}"><h2 id="dg-${esc(group)}">${esc(group)}</h2><div class="dg-grid">${
+  digitalProducts.filter(item => item.group === group).map(item => `<article class="dg-card" id="${esc(item.id)}" data-digital-product="${esc(item.id)}" data-digital-kind="${esc(item.kind)}">
+  ${item.image ? `<img class="dg-cover" src="${esc(item.image)}" alt="${esc(item.name)} 표지" loading="lazy" width="120" height="170">` : `<div class="dg-cover dg-cover-text" aria-hidden="true">${esc(item.sourceId)}</div>`}
+  <div class="dg-body"><p class="dg-kicker">무형상품 · ${esc(item.group)}</p><h3>${esc(item.name)}</h3>
+  <p class="dg-price"><strong>${won(item.price)}</strong> / ${esc(item.priceUnit)} <small>(부가세 포함)</small></p>
+  <dl class="dg-facts">
+    <div><dt>제공 내용</dt><dd>${esc(item.provides)}</dd></div>
+    <div><dt>제공 방법</dt><dd>${esc(item.delivery)}</dd></div>
+    <div><dt>이용 기간</dt><dd>${esc(item.period)}</dd></div>
+    <div><dt>취소·환불</dt><dd>${esc(item.refund)} <a href="${REFUND_POLICY_URL}">환불정책</a></dd></div>
+    <div><dt>판매자</dt><dd>에코디비즈(EKODIBIZ)</dd></div>
+  </dl>
+  <div class="dg-actions"><button type="button" class="btn primary dg-buy" data-digital-buy="${esc(item.id)}" data-checkout-path="${esc(item.checkoutPath)}" disabled aria-disabled="true">결제 준비 중</button><a class="btn ghost" href="${esc(item.detailUrl)}">상품 자세히</a></div>
+  <p class="dg-note" data-digital-note>무형상품 전용 결제 상점 심사가 끝나면 이 화면에서 바로 카드 결제할 수 있습니다. 지금은 결제·청구되지 않습니다.</p>
+  </div></article>`).join('')}</div></section>`).join('');
+await write('digital/index.html', fill(pageTemplate, {
+  PAGE_TITLE: '디지털·구독 상품',
+  PAGE_SUMMARY: '에코디비즈가 직접 판매하는 무형상품(전자책·홈페이지 구독)입니다. 배송 없이 온라인으로 제공되며, 결제는 에코디몰에서 진행합니다.',
+  PAGE_URL: esc(`${baseUrl}/digital/`),
+  PAGE_BODY: `<link rel="stylesheet" href="/assets/digital-goods.css">${digitalCards}
+  <section class="dg-policy"><h2>무형상품 공통 안내</h2><ul>
+  <li>모든 상품은 배송 없이 온라인으로 제공되는 무형(디지털) 상품이며, 가격은 부가세 포함 금액입니다.</li>
+  <li>결제는 에코디몰에서 토스페이먼츠로 진행되고, 비회원도 이메일 확인 후 구매할 수 있습니다.</li>
+  <li>청약철회·환불 기준은 <a href="${DIGITAL_POLICY_PATH}">디지털·구독 상품 이용·환불 안내</a>와 <a href="${REFUND_POLICY_URL}">에코디비즈 환불정책</a>을 따릅니다.</li>
+  <li>판매자: ${esc(SELLER)}</li></ul></section>
+  <script src="/assets/digital-goods.js" defer></script>`,
+  PAGE_ACTION: '',
+  NOTICE: esc(site.notice)
+}));
+await write('digital/products.json', JSON.stringify({ category: 'digital', currency: 'KRW', taxIncluded: true, checkout: 'digital-merchant-required', products: digitalProducts }, null, 2));
+
 for (const policy of pages.policies || []) {
   const pageUrl = `${baseUrl}/pages/${policy.slug}/`;
   const body = policy.body.map((paragraph) => `<div class="body-block"><p>${esc(paragraph)}</p></div>`).join('');
@@ -466,6 +503,7 @@ const urls = [
   ...saleStores.map((store) => `${baseUrl}/stores/${store.slug}/`),
   ...products.filter(isPublicIndexableProduct).map((product) => `${baseUrl}/products/${product.slug}/`),
   ...(pages.policies || []).map((policy) => `${baseUrl}/pages/${policy.slug}/`),
+  `${baseUrl}/digital/`,
   ...affiliateHubs.map((hub) => `${baseUrl}/${hub.path || hub.id}/`),
   // Server-rendered weekly picks (site-worker, ekodi.kr/ekodimall/picks)
   `${baseUrl}/picks`
