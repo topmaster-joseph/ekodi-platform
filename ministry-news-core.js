@@ -359,7 +359,7 @@ label.f{display:grid;gap:4px;font-size:13px;font-weight:700}label.f input{border
 }
 
 function chrome(active, inner) {
-  const nav = [['/sosik', '전체', 'all'], ['/sosik?org=church', '교회', 'church'], ['/sosik?org=mission', '선교회', 'mission'], [SUBSCRIBE_PATH, '소식 받기', 'subscribe']]
+  const nav = [['/sosik', '전체', 'all'], ['/sosik?org=church', '교회', 'church'], ['/sosik?org=mission', '선교회', 'mission'], [SUBSCRIBE_PATH, '소식 받기', 'subscribe'], [ADMIN_PATH, '관리', 'admin']]
     .map(([href, label, key]) => `<a href="${href}"${key === active ? ' class="on"' : ''}>${label}</a>`).join('');
   return `<header class="top"><div><a class="brand" href="/sosik">에코디 사역소식</a><nav class="nav" aria-label="사역소식 메뉴">${nav}</nav></div></header>
 <main class="wrap">${inner}</main>
