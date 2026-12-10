@@ -3,38 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light only">
+  <meta name="supported-color-schemes" content="light">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="ekodi-ui-type" content="USER">
   <meta name="description" content="휴대폰 영상을 연결된 유튜브 채널로 바로 올립니다">
   <title>유튜브 영상 올리기 | My EKODI</title>
-  <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
-  <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
-  <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
-  <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
   <style>
-    .yu-main{max-width:720px;margin:0 auto;padding:20px 16px 60px;color:#e8eef7}
-    .yu-main h1,.yu-main h2{color:#ffffff}
-    .yu-main p,.yu-main .kicker{color:#d4dce8}
-    .yu-main .kicker{font-weight:700;letter-spacing:.02em}
-    .yu-main .yu-card{background:#ffffff !important;color:#1d2939 !important}
-    .yu-main .yu-card h2,.yu-main .yu-card p,.yu-main .yu-card li,.yu-main .yu-card label,.yu-main .yu-card span,.yu-main .yu-card strong{color:#1d2939 !important}
-    .yu-main .yu-card a{color:#1d4ed8 !important}
-    .yu-main .yu-status{color:#d4dce8}.yu-main .yu-status.err{color:#fda29b}.yu-main .yu-status.ok{color:#75e0a7}
-    .yu-main button.primary,.yu-main a.primary{background:#2f6f3e !important;color:#ffffff !important;border:0;border-radius:12px;padding:12px 18px;font-weight:700}
-    .yu-card{background:#fff;border:1px solid #e7e9ee;border-radius:14px;padding:18px;margin:14px 0}
-    .yu-card label{display:block;font-weight:600;margin:12px 0 6px}
-    .yu-card input[type=text],.yu-card textarea,.yu-card select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d5d9e0;border-radius:10px;font:inherit}
-    .yu-status{margin:10px 0}
-    .yu-file{padding:10px;border:1px dashed #c7ccd6;border-radius:10px;margin:6px 0}
+    :root{color-scheme:light only}
+    [hidden]{display:none !important}
+    .topbar .brand small{font-weight:500;color:#4b6b55;margin-left:6px}
+    html,body{background:#f6f8f4 !important;color:#1d2939 !important;margin:0;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;filter:none !important}
+    body::before,body::after,main::before,main::after{content:none !important;display:none !important}
+    .topbar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#ffffff;border-bottom:1px solid #e3e8e0}
+    .topbar .brand{display:flex;align-items:center;gap:8px;color:#1f4d33;text-decoration:none;font-weight:800}
+    .yu-main{position:relative;z-index:2;max-width:720px;margin:0 auto;padding:20px 16px 60px;background:#f6f8f4 !important;color:#1d2939 !important;opacity:1 !important;filter:none !important}
+    .yu-main *{opacity:1 !important}
+    .yu-main h1{font-size:1.6rem;line-height:1.3;color:#14321f !important;margin:6px 0 10px}
+    .yu-main h2{font-size:1.15rem;color:#14321f !important;margin:0 0 8px}
+    .yu-main p,.yu-main li,.yu-main label,.yu-main span,.yu-main strong{color:#1d2939 !important}
+    .yu-main .kicker{color:#3b6b4a !important;font-weight:700;font-size:.85rem;margin:0}
+    .yu-card{background:#ffffff !important;border:1px solid #dfe5db;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+    .yu-card label{display:block;font-weight:700;margin:14px 0 6px}
+    .yu-card input[type=text],.yu-card textarea,.yu-card select,.yu-card input[type=file]{width:100%;box-sizing:border-box;padding:11px;border:1px solid #c9d1c5;border-radius:10px;font:inherit;background:#fff;color:#1d2939}
+    .yu-main a{color:#1d4ed8 !important;word-break:break-all}
+    .yu-main button,.yu-main a.primary{display:inline-block;background:#2f6f3e !important;color:#ffffff !important;border:0;border-radius:12px;padding:13px 18px;font:inherit;font-weight:700;text-decoration:none;margin:6px 6px 0 0;cursor:pointer}
+    .yu-main button.ghost{background:#e8efe6 !important;color:#1f4d33 !important}
+    .yu-main button:disabled{opacity:.6 !important}
+    .yu-status{margin:10px 0;font-weight:600}.yu-status.err{color:#b42318 !important}.yu-status.ok{color:#067647 !important}
+    .yu-file{padding:10px;border:1px dashed #c7ccd6;border-radius:10px;margin:8px 0;background:#fff}
     .yu-file progress{width:100%}
-    .yu-result a{word-break:break-all}
-    .yu-big{width:100%;padding:14px;font-size:1.05rem;margin-top:14px}
+    .yu-big{width:100%;font-size:1.05rem}
   </style>
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="youtube-direct-upload">
   <header class="topbar my-comfort-header">
     <a class="brand" href="/my/#home" aria-label="My EKODI 홈"><span class="brand-leaf" aria-hidden="true"></span><span><strong>My EKODI</strong><small>나의 에코디</small></span></a>
-    <div class="top-actions"></div>
+    <a href="/my/" style="margin-left:auto;color:#1f4d33;text-decoration:none">My 홈</a>
   </header>
   <main class="yu-main">
     <p class="kicker">MY EKODI · 유튜브 영상 올리기</p>
