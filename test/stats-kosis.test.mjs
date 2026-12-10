@@ -100,3 +100,10 @@ test('region-code change: earlier months come from previous codes; merged provin
   assert.ok(calls.every(u=>new URL(u).origin==='https://kosis.kr'));
   resetKosisStateForTest();
 });
+
+test('health lists KOSIS as live (not credential-required) once its key is connected',async()=>{
+  const on=await (await routeStats(req('/stats/api/health'),env)).json();
+  assert.ok(on.sources.live.includes('kosis'));assert.ok(!on.sources.credentialRequired.includes('kosis'));
+  const off=await (await routeStats(req('/stats/api/health'),{})).json();
+  assert.ok(off.sources.credentialRequired.includes('kosis'));assert.ok(!off.sources.live.includes('kosis'));
+});
