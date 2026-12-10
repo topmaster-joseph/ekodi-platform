@@ -6,6 +6,7 @@
 // are not connected are labelled as such, never shown as connected.
 import { sources, indicators, countries, regionPath, worldBankRequest, normalizeWorldBank, comparability } from './stats-foundry/public-statistics.mjs';
 import { analyze, ENGINE_VERSION, LIMITS } from './stats-foundry/analysis-engine.mjs';
+import { ECOS_SERIES, ecosUrl, ecosCacheId, parseEcos, normalizeEcos, ym as ecosYm } from './stats-foundry/ecos.mjs';
 import { KOSIS_POPULATION, DEFAULT_KOSIS_REGIONS, kosisUrl, kosisCacheId, parseKosisRows, regionIndex, resolveRegions, normalizeKosisSeries, predecessorNames, shiftMonth, stitchSeries } from './stats-foundry/kosis.mjs';
 
 export const STATS_ROUTE='ekodi-stats';
@@ -60,9 +61,11 @@ export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>D
     throw Object.assign(new Error('upstream_unavailable'),{status:502,cause:error});
   }
 }
+const LIVE_KEYS=Object.freeze({kosis:['KOSIS_API_KEY'],ecos:['ECOS_API_KEY']});
+function liveSources(env){const has=k=>Boolean(env&&typeof env[k]==='string'&&env[k].trim());return sources.map(s=>LIVE_KEYS[s.id]&&LIVE_KEYS[s.id].every(has)?{...s,mode:'live_adapter'}:s)}
 // 연결 상태는 정적 목록이 아니라 실제 인증키 유무로 판단한다(2026-12-11: KOSIS 연결 후에도 '인증키 필요'로 표시되던 문제).
 export function statsHealth(now=Date.now(),env={}){
-  const srcs=(env&&typeof env.KOSIS_API_KEY==='string'&&env.KOSIS_API_KEY.trim())?sources.map(s=>s.id==='kosis'?{...s,mode:'live_adapter'}:s):sources;
+  const srcs=liveSources(env);
   return {service:'ekodi-stats',engine:ENGINE_VERSION,checkedAt:new Date(now).toISOString(),
     sources:{live:srcs.filter(s=>s.mode==='live_adapter').map(s=>s.id),credentialRequired:srcs.filter(s=>s.mode==='credential_required').map(s=>s.id),catalogOnly:srcs.filter(s=>s.mode==='catalog_only').map(s=>s.id)},
     worldBank:{breakerOpen:now<state.openUntil,consecutiveFailures:state.failures,lastSuccessAt:state.lastSuccessAt,lastFailureAt:state.lastFailureAt,lastError:state.lastError,isolateCachedSeries:state.lastGood.size},
@@ -130,6 +133,51 @@ export async function listKosisRegions(env,{fetchImpl=globalThis.fetch,ctx,now=(
   const idx=regionIndex(snap.rows,KOSIS_POPULATION);
   return {regions:[...idx.entries()].map(([name,codes])=>({name,ambiguous:codes.length>1})),count:idx.size,stale:snap.stale};
 }
+// ---------- 공통 원출처 호출기 (ECOS·SGIS·공공데이터·기상청 공용, 2026-12-11) ----------
+// 원출처별 차단기·호출예산을 따로 두고, 마지막 정상값 30일 보관, 인증키는 캐시키·로그에서 제거한다.
+// '<source>_error_*' 응답(키·요청 문제)은 장애가 아니므로 차단기를 열지 않는다.
+const SOURCE_POLICY=Object.freeze({windowMs:60000,maxCallsPerWindow:30,breakerThreshold:3,breakerOpenMs:30000,timeoutMs:12000,lastGoodTtlSec:30*86400});
+const upstreamStates=new Map();
+function upState(name){if(!upstreamStates.has(name))upstreamStates.set(name,{windowStart:0,used:0,failures:0,openUntil:0,lastSuccessAt:null,lastFailureAt:null,lastError:null});return upstreamStates.get(name)}
+export function resetUpstreamStateForTest(){upstreamStates.clear()}
+export function upstreamHealth(name,now=Date.now()){const st=upState(name);return {breakerOpen:now<st.openUntil,consecutiveFailures:st.failures,lastSuccessAt:st.lastSuccessAt,lastFailureAt:st.lastFailureAt,lastError:st.lastError}}
+export async function sourceFetch(name,url,ttl,{parse,cacheId,fetchImpl,ctx,now}){
+  const st=upState(name);
+  const key='https://ekodi.kr/__stats_cache/'+name+'?u='+encodeURIComponent(cacheId(url)),lgKey=key+'&lastgood=1';
+  const hit=await cacheGet(key);if(hit)return {data:hit,cache:'hit',stale:false};
+  const t=now(),stale=await cacheGet(lgKey);
+  if(t<st.openUntil){if(stale)return {data:stale,cache:'stale',stale:true,staleReason:'upstream_circuit_open'};throw Object.assign(new Error('upstream_circuit_open'),{status:503})}
+  if(t-st.windowStart>=SOURCE_POLICY.windowMs){st.windowStart=t;st.used=0}
+  if(st.used>=SOURCE_POLICY.maxCallsPerWindow){if(stale)return {data:stale,cache:'stale',stale:true,staleReason:'request_budget_locked'};throw Object.assign(new Error('request_budget_locked'),{status:429})}
+  st.used++;
+  try{
+    const res=await fetchImpl(url,{method:'GET',redirect:'manual',headers:{accept:'application/json','user-agent':'EKODI-Statistics/1.0 (+https://ekodi.kr/stats)'},signal:AbortSignal.timeout(SOURCE_POLICY.timeoutMs)});
+    if(res.status>=300&&res.status<400)throw new Error('upstream_redirect_refused');
+    if(!res.ok)throw new Error('upstream_http_'+res.status);
+    const data=parse(await res.json());
+    st.failures=0;st.lastSuccessAt=new Date(t).toISOString();cachePut(key,data,ctx,ttl);cachePut(lgKey,data,ctx,SOURCE_POLICY.lastGoodTtlSec);
+    return {data,cache:'miss',stale:false};
+  }catch(error){
+    const msg=String(error?.message||error).slice(0,80),own=msg.startsWith(name+'_error_');
+    if(!own){st.failures++;if(st.failures>=SOURCE_POLICY.breakerThreshold)st.openUntil=t+SOURCE_POLICY.breakerOpenMs}
+    st.lastFailureAt=new Date(t).toISOString();st.lastError=msg;
+    if(stale)return {data:stale,cache:'stale',stale:true,staleReason:'upstream_failed'};
+    throw Object.assign(new Error(own?msg:'upstream_unavailable'),{status:502});
+  }
+}
+export const ecosConnected=env=>Boolean(env&&typeof env.ECOS_API_KEY==='string'&&env.ECOS_API_KEY.trim());
+export async function loadEcosIndicators(env,{months=24,fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+  if(!ecosConnected(env))throw Object.assign(new Error('ecos_not_connected'),{status:503});
+  const apiKey=env.ECOS_API_KEY.trim(),d=new Date(now()),end=ecosYm(d),startD=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-months,1)),start=ecosYm(startD);
+  const series=[],missing=[];let stale=false;
+  for(const sp of ECOS_SERIES){
+    try{const r=await sourceFetch('ecos',ecosUrl(apiKey,sp,start,end),6*3600,{parse:parseEcos,cacheId:ecosCacheId,fetchImpl,ctx,now});
+      const n=normalizeEcos(sp,r.data);if(n.points.length)series.push(n);else missing.push({id:sp.id,reason:'no_data'});stale=stale||r.stale}
+    catch(error){missing.push({id:sp.id,reason:String(error?.message||error).slice(0,60)})}
+  }
+  if(!series.length)throw Object.assign(new Error(missing[0]?.reason||'ecos_failed'),{status:502,missing});
+  return {source:'ecos',publisher:'한국은행 경제통계시스템(ECOS)',sourceUrl:'https://ecos.bok.or.kr/',retrievedAt:new Date(now()).toISOString(),series,missing,stale};
+}
 function parseKosisQuery(url){
   const raw=url.searchParams.get('regions');const regions=raw?String(raw).split(',').map(x=>x.trim()).filter(Boolean):[...DEFAULT_KOSIS_REGIONS];
   if(regions.length<1||regions.length>8||regions.some(r=>r.length>20||!/^[가-힣0-9·()]+$/.test(r)))throw new TypeError('invalid_regions');
@@ -138,9 +186,9 @@ function parseKosisQuery(url){
 }
 export function statsCatalog(env){
   const live=kosisConnected(env);
-  const srcs=live?sources.map(s=>s.id==='kosis'?{...s,mode:'live_adapter'}:s):sources;
+  const srcs=liveSources(env);
   const path=live?regionPath.map(r=>r.status==='needs_kosis_key'?{...r,status:'live'}:r):regionPath;
-  return {menus:STATS_MENUS,sources:srcs,regionPath:path,kosis:{connected:live,table:live?{label:KOSIS_POPULATION.label,publisher:KOSIS_POPULATION.publisher}:null},countries,indicators:Object.entries(indicators).map(([id,v])=>({id,...v})),
+  return {menus:STATS_MENUS,sources:srcs,regionPath:path,kosis:{connected:live,table:live?{label:KOSIS_POPULATION.label,publisher:KOSIS_POPULATION.publisher}:null},ecos:{connected:ecosConnected(env)},countries,indicators:Object.entries(indicators).map(([id,v])=>({id,...v})),
     limits:{maxCountries:8,maxYears:30,analysis:LIMITS},asOf:'2026-12-05'};
 }
 function parseSeriesQuery(url){
@@ -167,7 +215,12 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
   if(path===PREFIX+'/app.css')return new Response(head?null:STATS_CSS,{headers:headers('text/css; charset=utf-8')});
   if(path===PREFIX+'/app.js')return new Response(head?null:STATS_JS,{headers:headers('text/javascript; charset=utf-8')});
   if(path===PREFIX+'/api/catalog')return json(statsCatalog(env),200,{'cache-control':'public, max-age=600'});
-  if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(Date.now(),env),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError}});
+  if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(Date.now(),env),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError},ecos:{connected:ecosConnected(env),...upstreamHealth('ecos')}});
+  if(path===PREFIX+'/api/ecos/indicators'){
+    const months=Number(url.searchParams.get('months')||24);if(!Number.isInteger(months)||months<1||months>60)return json({ok:false,error:'invalid_period'},400);
+    try{return json({ok:true,...await loadEcosIndicators(env,{months,fetchImpl,ctx})},200,{'cache-control':'public, max-age=900'})}
+    catch(error){return json({ok:false,error:String(error?.message||'ecos_failed').slice(0,60),source:'ecos',missing:error.missing},error.status||502,{'retry-after':'60'})}
+  }
   if(path===PREFIX+'/api/kosis/regions'){
     try{return json({ok:true,...await listKosisRegions(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600'})}
     catch(error){return json({ok:false,error:String(error?.message||'kosis_failed').slice(0,60)},error.status||502,{'retry-after':'60'})}
@@ -337,6 +390,16 @@ function resultHtml(j){const r=j.result;let h='';
   else if(r.coefficients)h='<div class="st-table"><table><thead><tr><th>term</th><th>B</th><th>SE</th><th>t</th><th>p</th></tr></thead><tbody>'+r.coefficients.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+n4(c.estimate)+'</td><td>'+n4(c.se)+'</td><td>'+n4(c.t)+'</td><td>'+n4(c.p)+'</td></tr>').join('')+'</tbody></table></div>'+kv({n:r.n,R2:r.r2,adjR2:r.adjR2,F:r.F,df1:r.df1,df2:r.df2,p:r.p});
   else h=kv(r)+(r.warning?'<p class="st-alert">기대빈도 5 미만 셀 '+r.lowExpectedCells+'개 — 해석 주의</p>':'');
   return h+'<p class="st-muted">'+esc(j.engine)+' · '+esc(j.note)+'</p>'}
+function ecosBox(){return C.ecos&&C.ecos.connected?'<section class="st-kosis" id="stEcos"><h3>'+(lang==='en'?'Key economic indicators (Bank of Korea ECOS)':'주요 경제지표 (한국은행 ECOS)')+'</h3><p class="st-muted">'+t('loading')+'</p></section>':''}
+async function loadEcos(){const box=$('stEcos');if(!box)return;const title='<h3>'+(lang==='en'?'Key economic indicators (Bank of Korea ECOS)':'주요 경제지표 (한국은행 ECOS)')+'</h3>';
+ for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('/stats/api/ecos/indicators?months=24',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});
+   const rows=j.series.map(s=>{const pts=s.points.filter(p=>p.value!=null),lastP=pts[pts.length-1],prev=pts.find(p=>lastP&&p.period===String(Number(lastP.period.slice(0,4))-1)+lastP.period.slice(4));
+     const ch=lastP&&prev?(s.unit==='%'?(lastP.value-prev.value).toFixed(2)+'%p':((lastP.value-prev.value)/prev.value*100).toFixed(2)+'%'):'-';
+     return '<tr><th scope="row">'+esc(lang==='en'?s.nameEn:s.name)+'</th><td>'+(lastP?esc(ym(lastP.period)):'-')+'</td><td class="st-num">'+(lastP?Number(lastP.value).toLocaleString('ko-KR',{maximumFractionDigits:2})+' '+esc(s.unit):'-')+'</td><td class="st-num">'+esc(ch.startsWith('-')||ch==='-'?ch:'+'+ch)+'</td><td>'+spark(pts)+'</td></tr>'}).join('');
+   box.innerHTML=title+'<div class="st-tablewrap"><table class="st-table"><thead><tr><th>'+(lang==='en'?'Indicator':'지표')+'</th><th>'+(lang==='en'?'Month':'기준월')+'</th><th>'+(lang==='en'?'Value':'값')+'</th><th>'+(lang==='en'?'vs 1 year ago':'1년 전 대비')+'</th><th>'+(lang==='en'?'24 months':'최근 24개월')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<p class="st-src">'+(lang==='en'?'Source':'출처')+' · '+esc(j.publisher)+' · '+(lang==='en'?'retrieved':'조회 시각')+' '+esc(j.retrievedAt)+(j.stale?' · '+(lang==='en'?'last verified copy':'원출처 일시 장애로 마지막 검증값 표시'):'')+'<br><a href="'+esc(j.sourceUrl)+'" rel="noopener" target="_blank">'+esc(j.sourceUrl)+'</a></p>';return}
+  catch(e){if((!e.status||e.status>=500||e.status===429)&&attempt<2){await new Promise(f=>setTimeout(f,attempt?12000:4000));continue}
+   box.innerHTML=title+'<p class="st-alert">'+t('err')+' ('+esc(e.message)+')</p> <button type="button" class="st-retry" id="stEcosRetry">'+t('retry')+'</button>';const b=$('stEcosRetry');if(b)b.onclick=loadEcos;return}}}
 function kosisBox(){return C.kosis&&C.kosis.connected?'<section class="st-kosis" id="stKosis"><h3>'+(lang==='en'?'Resident population by region (KOSIS)':'지역별 주민등록인구 (KOSIS)')+'</h3><p class="st-muted">'+t('loading')+'</p></section>':''}
 function spark(points){const v=points.filter(p=>p.value!=null);if(v.length<2)return '';const W=120,H=28,mn=Math.min(...v.map(p=>p.value)),mx=Math.max(...v.map(p=>p.value)),r=mx-mn||1;
  return '<svg class="st-spark" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="'+v.map((p,i)=>(i*(W-4)/(v.length-1)+2).toFixed(1)+','+(H-2-(p.value-mn)/r*(H-4)).toFixed(1)).join(' ')+'"/></svg>'}
@@ -351,9 +414,9 @@ async function loadKosis(){const box=$('stKosis');if(!box)return;
    box.innerHTML='<h3>'+(lang==='en'?'Resident population by region (KOSIS)':'지역별 주민등록인구 (KOSIS)')+'</h3><p class="st-alert">'+t('err')+' ('+esc(e.message)+')</p> <button type="button" class="st-retry" id="stKosisRetry">'+t('retry')+'</button>';const b=$('stKosisRetry');if(b)b.onclick=loadKosis;return}}}
 function render(){
   const P=$('stPanel');const cat={economy:'economy',population:'population',health:'health',education:'education',environment:'environment'}[menu];
-  if(menu==='korea'){P.innerHTML='<p class="st-muted">'+(lang==='en'?(C.kosis&&C.kosis.connected?'KOSIS (live) and World Bank WDI series for Korea. ECOS appears once its key is connected.':'Korea series from World Bank WDI (live). KOSIS/ECOS appear once their keys are connected.'):(C.kosis&&C.kosis.connected?'KOSIS 국가통계(실시간)와 세계은행 WDI의 대한민국 공식 시계열입니다. 한국은행 ECOS는 인증키 연결 후 추가됩니다.':'세계은행 WDI의 대한민국 공식 시계열(실시간). KOSIS·한국은행 ECOS는 인증키 연결 후 추가됩니다.'))+'</p>'+kosisBox()+explorer({lock:'KOR'})+'<h3>'+(lang==='en'?'Korean sources':'대한민국 통계 기관')+'</h3>'+sourcesList('kr');bindExplorer();loadKosis();return}
+  if(menu==='korea'){P.innerHTML='<p class="st-muted">'+(lang==='en'?(C.kosis&&C.kosis.connected?'KOSIS (live) and World Bank WDI series for Korea. ECOS appears once its key is connected.':'Korea series from World Bank WDI (live). KOSIS/ECOS appear once their keys are connected.'):(C.kosis&&C.kosis.connected?'KOSIS 국가통계(실시간)와 세계은행 WDI의 대한민국 공식 시계열입니다.'+(C.ecos&&C.ecos.connected?' 한국은행 ECOS 경제지표도 실시간으로 보여 줍니다.':' 한국은행 ECOS는 인증키 연결 후 추가됩니다.')+'':'세계은행 WDI의 대한민국 공식 시계열(실시간). KOSIS·한국은행 ECOS는 인증키 연결 후 추가됩니다.'))+'</p>'+kosisBox()+ecosBox()+explorer({lock:'KOR'})+'<h3>'+(lang==='en'?'Korean sources':'대한민국 통계 기관')+'</h3>'+sourcesList('kr');bindExplorer();loadKosis();loadEcos();return}
   if(menu==='world'){if(sel.countries.length<2)sel.countries=['KOR','JPN','USA','WLD'];P.innerHTML=explorer({})+'<h3>'+(lang==='en'?'International sources':'국제기구·세계 통계')+'</h3>'+sourcesList('world');bindExplorer();return}
-  if(cat){P.innerHTML=explorer({cat});bindExplorer();return}
+  if(cat){P.innerHTML=(cat==='economy'?ecosBox():'')+explorer({cat});bindExplorer();if(cat==='economy')loadEcos();return}
   if(menu==='region'){P.innerHTML='<div class="st-path">'+C.regionPath.map((r,i)=>(i?'<b>›</b>':'')+'<span>'+esc(lang==='en'?r.en:r.ko)+' <small class="st-badge '+(r.status==='live'?'st-live':'st-key')+'">'+esc(STATUS[r.status][lang==='en'?1:0])+'</small></span>').join('')+'</div><p class="st-muted">'+(lang==='en'?'Province-to-district statistics need KOSIS/SGIS keys. Local surveys will be labelled separately from official statistics.':'시도 이하 단계는 KOSIS·SGIS 인증키 연결 후 실제 수치를 보여 줍니다. 상권 단위 자체 조사 자료는 공식 통계와 구분해 표시합니다.')+'</p>'+kosisBox()+explorer({lock:null,multi:true});sel.countries=['WLD','KOR'];bindExplorer();loadKosis();return}
   if(menu==='mydata'){P.innerHTML=analysisPanel(false);bindAnalysis();return}
   if(menu==='academic'){P.innerHTML='<p class="st-muted">'+(lang==='en'?'Deterministic engine verified against SciPy/NumPy reference values. Mediation, moderation, factor analysis, CR/AVE/HTMT, bootstrap and forecasting are available; SEM/PLS-SEM is next.':'SciPy·NumPy 기준값과 대조 검증한 자체 계산 엔진입니다. 매개·조절효과, 요인분석, CR·AVE·HTMT, 부트스트래핑, 추세 예측을 제공합니다. SEM·PLS-SEM 경로모형은 다음 단계입니다(현재 미제공).')+'</p>'+analysisPanel(true);bindAnalysis();return}
