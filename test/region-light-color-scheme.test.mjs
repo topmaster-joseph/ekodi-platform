@@ -10,3 +10,10 @@ for (const file of ['local-region-forest-page.js','local-region-page.js']) {
     assert.match(s,/:root\{color-scheme:only light\}/);
   });
 }
+test('light regional designs keep their own ink under the dark admin shell', () => {
+  // shell/workspace.css sets admin body text to light; content must not inherit it.
+  const shell=readFileSync('shell/workspace.css','utf8');
+  assert.match(shell,/:root\[data-ekodi-shell-surface="admin"\] body[^{]*\{background:var\(--ekodi-ui-bg\)!important;color:var\(--ekodi-ui-text\)\}/);
+  assert.match(readFileSync('local-region-forest-page.js','utf8'),/main\{color:#18372c\}\.admin-header \.nav a\[aria-current="page"\]\{background:#dceee4;color:#174837\}/);
+  assert.match(readFileSync('local-region-page.js','utf8'),/\nmain\{color:var\(--ink\)\}/);
+});
