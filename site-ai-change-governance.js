@@ -219,6 +219,7 @@ export const SITE_AI_ACTIVITY_EVENTS = Object.freeze({
   layout_repaired: '관리자 화면 자율 수리',
   layout_rolled_back: '관리자 화면 수리 되돌림',
   user_feedback: '이용자 불편 신고 접수',
+  feedback_repair_task: '불편 신고 수리 작업 등록',
 });
 
 /** 추가 전용 기록. 기록 실패가 사이트 작업을 막지 않는다. */
