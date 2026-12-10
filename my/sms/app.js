@@ -69,7 +69,7 @@ function renderDevices(devices=[]){
   const active=devices.filter(d=>d.active);
   $('connectState').textContent=active.length?`· 연결 ${active.length}대`:'';
   $('deviceList').innerHTML=active.map(d=>`<li><span><strong>${esc(d.label)}</strong> · 마지막 수신 ${esc(when(d.last_seen_at))}</span><button class="ghost danger" type="button" data-revoke="${esc(d.id)}">연결 해제</button></li>`).join('');
-  if(active.length&&!issuedUrl)$('connectStart').querySelector('p').textContent='이미 연결된 휴대폰이 있습니다. 다른 휴대폰을 추가하거나 주소를 잃어버렸다면 새로 만드세요(최대 3대).';
+  if(active.length&&!issuedUrl)$('connectStart').querySelector('p').textContent='이미 만든 연결이 있습니다. 에코디 문자앱을 연결하려면 위의 "에코디 문자앱에 바로 연결"을 누르세요. 다른 앱용 주소가 필요하면 새로 만드세요(최대 3대).';
 }
 function renderInbox(messages=[]){
   status('inboxStatus',messages.length?'':'아직 받은 문자가 없습니다.');
@@ -100,6 +100,25 @@ async function issue(){
   finally{$('issueButton').disabled=false}
 }
 
+// 한 번 누르면: 새 연결 주소를 만들고 곧바로 에코디 문자앱을 연다(주소 복사·붙여넣기 없음).
+async function quickConnect(){
+  const button=$('appQuickConnect');
+  button.disabled=true;
+  status('appQuickStatus','연결 주소를 만들고 있습니다…');
+  try{
+    const result=await rpc('my_sms_bridge_issue_device',{p_label:'에코디 문자앱'});
+    if(result.ok!==true){status('appQuickStatus',result.error==='device_limit'?'휴대폰은 최대 3대까지 연결됩니다. 아래 휴대폰 연결에서 쓰지 않는 연결을 먼저 해제하세요.':'연결 주소를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.','err');return}
+    issuedUrl=INGEST_BASE+result.token;
+    $('ingestUrl').textContent=issuedUrl;
+    $('appConnect').href=appConnectHref(issuedUrl);
+    $('connectStart').hidden=true;$('connectDone').hidden=false;
+    status('appQuickStatus','에코디 문자앱을 여는 중입니다. 앱에서 "연결"을 누르세요. 앱이 안 열리면 아래 "에코디 문자앱에 바로 연결"을 한 번 더 누르세요.','ok');
+    location.href=appConnectHref(issuedUrl);
+    await load();
+  }catch(error){status('appQuickStatus',`연결하지 못했습니다: ${error.message}`,'err')}
+  finally{button.disabled=false}
+}
+
 async function sendTest(){
   if(!issuedUrl)return;
   status('testResult','테스트 문자를 보내는 중입니다…');
@@ -123,10 +142,12 @@ async function start(){
   $('smsInbox').hidden=!signedIn;
   if(!signedIn){status('notice','로그인하면 내 문자함과 연결 주소가 열립니다. 문자는 본인만 볼 수 있습니다.');return}
   status('notice','');
+  $('appQuickConnect').hidden=!isAndroid;
   await load();
 }
 
 $('issueButton').addEventListener('click',issue);
+$('appQuickConnect').addEventListener('click',quickConnect);
 $('copyUrl').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(issuedUrl);status('testResult','주소를 복사했습니다. 전달 앱의 웹훅 주소 칸에 붙여넣으세요.','ok')}catch{status('testResult','복사가 막혔습니다. 주소를 길게 눌러 직접 복사하세요.','err')}});
 $('testButton').addEventListener('click',sendTest);
 $('deviceList').addEventListener('click',async event=>{

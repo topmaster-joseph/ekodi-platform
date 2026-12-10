@@ -24,6 +24,7 @@
 .sms-status.err{color:#e5484d}
 .danger{color:#e5484d}
 .sms-app .sms-big{justify-self:start;text-align:center}
+#appQuickConnect{background:#1f6feb}
 .sms-help summary{cursor:pointer;font-weight:600}
 .sms-help ol{margin:8px 0 0;padding-left:1.2em;display:grid;gap:6px;line-height:1.55}
 .sms-fingerprint{margin:8px 0 0;font-size:.85rem;overflow-wrap:anywhere}
