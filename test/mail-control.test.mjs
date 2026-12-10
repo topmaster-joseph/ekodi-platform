@@ -174,3 +174,13 @@ test('OAuth callback skips the success page and shows failures as a popup on Mai
   assert.doesNotMatch(page, /문제가 있습니다\.\n/);
   assert.doesNotMatch(page, /innerHTML[^;]*mailError/);
 });
+
+// operator-push-test-reason-20261211
+test('failed phone probe returns a readable reason with gateway status', async () => {
+  const control = await read('mail-control.js');
+  assert.match(control, /gatewayStatuses:codes/);
+  assert.match(control, /\.\.\.\(reason\?\{error:reason/);
+  assert.match(control, /암호키 불일치/);
+  const push = await read('operator-push.js');
+  assert.match(push, /code: 'OPERATOR_PUSH_FAILED', sent: 0, statuses \}/);
+});
