@@ -1,0 +1,32 @@
+/* EKODI 이용자 도움 (EKODI-USER-ASSIST-001) — 「도움」 탭과 쉬운 화면 모드 */
+.ekodi-assist{position:fixed;right:0;bottom:calc(30vh + env(safe-area-inset-bottom,0px));z-index:2147482900;font-family:"Noto Sans KR",system-ui,-apple-system,sans-serif;color:#10263a}
+.ekodi-assist-tab{display:block;writing-mode:vertical-rl;border:0;border-radius:12px 0 0 12px;background:#183c33;color:#fff;font:700 14px/1 inherit;font-family:inherit;letter-spacing:.12em;padding:14px 9px;min-width:36px;min-height:64px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2);opacity:.9}
+.ekodi-assist-tab:hover,.ekodi-assist-tab[aria-expanded="true"]{opacity:1}
+.ekodi-assist-tab:focus-visible,.ekodi-assist button:focus-visible,.ekodi-assist a:focus-visible,.ekodi-assist textarea:focus-visible,.ekodi-assist select:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+.ekodi-assist-panel{position:absolute;right:44px;bottom:0;width:min(320px,calc(100vw - 60px));max-height:min(78vh,560px);overflow:auto;background:#fff;border:1px solid #d6e2dc;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.22);padding:12px;box-sizing:border-box}
+.ekodi-assist-panel[hidden],.ekodi-assist-form[hidden]{display:none!important}
+.ekodi-assist-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 8px;border-bottom:1px solid #e6eeea}
+.ekodi-assist-head strong{font-size:15px}
+.ekodi-assist-close{border:0;background:transparent;font-size:24px;line-height:1;width:40px;height:40px;cursor:pointer;color:#4b5b55}
+.ekodi-assist-action{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;box-sizing:border-box;margin-top:8px;padding:11px 12px;min-height:52px;border:1px solid #d6e2dc;border-radius:12px;background:#f5faf7;color:#10263a;text-align:left;text-decoration:none;cursor:pointer;font-family:inherit}
+.ekodi-assist-action span{font-size:15px;font-weight:800}
+.ekodi-assist-action small{font-size:12.5px;color:#4b5b55}
+.ekodi-assist-action[aria-pressed="true"]{background:#183c33;border-color:#183c33}
+.ekodi-assist-action[aria-pressed="true"] span,.ekodi-assist-action[aria-pressed="true"] small{color:#fff}
+.ekodi-assist-form{display:grid;gap:8px;margin-top:10px}
+.ekodi-assist-form select,.ekodi-assist-form textarea{width:100%;box-sizing:border-box;font:15px/1.5 inherit;font-family:inherit;padding:10px;border:1px solid #b9cbc2;border-radius:10px;background:#fff;color:#10263a}
+.ekodi-assist-note{font-size:12px;color:#4b5b55}
+.ekodi-assist-send{min-height:46px;border:0;border-radius:10px;background:#183c33;color:#fff;font:800 15px/1 inherit;font-family:inherit;cursor:pointer}
+.ekodi-assist-send:disabled{opacity:.6;cursor:wait}
+.ekodi-assist-status{margin:0;font-size:13.5px;color:#183c33;min-height:1em}
+@media print{.ekodi-assist{display:none!important}}
+@media(prefers-reduced-motion:reduce){.ekodi-assist *{transition:none!important}}
+
+/* 쉬운 화면: 레이아웃은 그대로 두고 작은 글씨만 키우고, 줄간격·링크·누름 영역을 넓힌다. */
+html[data-ekodi-easy] body :is(p,li,dd,dt,td,th,label,small,span,a,button,input,select,textarea,figcaption,blockquote):not(.ekodi-assist *){font-size:max(1em,19px)!important}
+html[data-ekodi-easy] body :is(p,li,dd,td,blockquote):not(.ekodi-assist *){line-height:1.75!important}
+html[data-ekodi-easy] body :is(p,li,dd,td) a:not(.ekodi-assist *){text-decoration:underline!important;text-underline-offset:3px}
+html[data-ekodi-easy] body :is(button,[role="button"],input[type="submit"],input[type="button"],select):not(.ekodi-assist *){min-height:44px}
+html[data-ekodi-easy] body :is(a,button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #f2b705!important;outline-offset:2px}
+html[data-ekodi-easy] .ekodi-assist-action span{font-size:17px}
+html[data-ekodi-easy] .ekodi-assist-action small{font-size:14px}
