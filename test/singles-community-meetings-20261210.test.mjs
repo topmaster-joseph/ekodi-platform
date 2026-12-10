@@ -70,6 +70,19 @@ test('adult verification is required only for paid events targeted at 19+',()=>{
   assert.match(rsvp,/if\(!active\(m\)\)return reply\(req,\{error:'membership_consent_required'\},403\)/);
   assert.match(rsvp,/if\(rsvpRequiresAdultVerification\(target\)&&!verified\(m\)\)return reply\(req,\{error:'adult_verification_required'\},403\)/);
   assert.ok(rsvp.indexOf('rsvpRequiresAdultVerification')<rsvp.indexOf("admin.rpc('singles_event_rsvp'"));
-  assert.doesNotMatch(social,/select\('[^']*min_age|min_age:row/,'no DB column dependency until the schema lands');
+  assert.match(social,/export const EVENT_MIN_AGES=\[0,19\]/);
+  assert.match(social,/select\('fee_krw,min_age'\)\.eq\('id',rsvpId\)/);
+  assert.match(social,/if\(!EVENT_MIN_AGES\.includes\(v\.min_age\)\)return reply\(req,\{error:'invalid_min_age'\},400\)/);
+  assert.match(app,/field\('대상 나이/);
+  assert.match(app,/min_age:Number\(minAge\.value\)/);
 });
 
+
+test('min_age migration is additive with a safe default and listed in the deploy contract',async()=>{
+  const sql=await readFile(new URL('../supabase/migrations/20261210010000_singles_event_min_age.sql',import.meta.url),'utf8');
+  assert.match(sql,/add column if not exists min_age smallint not null default 19/);
+  assert.match(sql,/check \(min_age in \(0,19\)\)/);
+  assert.doesNotMatch(sql,/drop table|drop column|delete from/i);
+  const contract=JSON.parse(await readFile(new URL('../config/singles-api-db-contract.json',import.meta.url),'utf8'));
+  assert.ok(contract.required_columns.includes('public.singles_events.min_age'));
+});
