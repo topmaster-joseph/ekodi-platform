@@ -34,3 +34,10 @@ test('mobile header never shows a clipped brand next to logged-in controls', asy
   assert.match(css, /body\.support-page\{padding-bottom:calc\(88px/);
   for (const page of ['support.html', 'advisor.html']) assert.match(await read(page), /class="advisor-brand" aria-label="EKODI Insurance Care"/, page);
 });
+
+test('phone tabs wrap so every menu is visible without sideways scrolling (INS-TABS-WRAP-001)', async () => {
+  const css = await read('support.css');
+  const block = css.slice(css.indexOf('INS-TABS-WRAP-001'));
+  assert.match(block, /nav\.ins-nav\{flex-wrap:wrap;overflow:visible/);
+  assert.match(block, /\.primary-tabs,\.sub-tabs\{flex-wrap:wrap!important;overflow:visible!important/);
+});
