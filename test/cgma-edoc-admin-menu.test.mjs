@@ -115,3 +115,13 @@ test('every site admin menu carries 전자문서 · 서명 next to 문서함, an
   assert.match(module, /fetch\(apiBase\+path/);
   assert.match(signRequestText({ doc_no: 'EKODICHURCH-2026-0001', title: '제직회 회의록' }, [], '에코디교회'), /^\[에코디교회 전자서명 요청\]/);
 });
+
+test('휴대폰: 전자문서 화면은 화면 폭을 넘지 않고, 사이트 이름이 주소 대신 표시된다', async () => {
+  const css = await read('cgma-edoc-admin.css');
+  assert.match(css, /\.cgma-edoc\{display:grid;gap:14px;grid-template-columns:minmax\(0,1fr\);min-width:0;max-width:100%\}/, 'a wide table never widens the page (grid min-content)');
+  assert.match(css, /\.cgma-edoc>\*\{min-width:0\}/);
+  assert.match(css, /\.cgma-edoc-status:empty\{display:none\}/);
+  const s = await read('workspace-admin-page.js');
+  assert.match(s, /'ekodichurch':'에코디교회'/);
+  assert.match(s, /function revealActiveAdminTab\(\)/);
+});

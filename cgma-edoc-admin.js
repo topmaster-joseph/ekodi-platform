@@ -11,7 +11,7 @@ export function edocApiBase(workspace){
   if(!slug||slug==='cgma')return API;
   return /^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)?WORKSPACE_API+slug:API;
 }
-const STYLE='/cgma/admin/assets/cgma-edoc-admin.css?v=css-21e6c7e9a3';
+const STYLE='/cgma/admin/assets/cgma-edoc-admin.css?v=css-3cbb3bc3cf';
 const SVG_NS='http://www.w3.org/2000/svg';
 const STATUS=Object.freeze({draft:'초안',in_progress:'서명 진행 중',completed:'서명 완료',archived:'보관',cancelled:'취소'});
 const statusOf=doc=>doc.archived?'archived':doc.status;
@@ -521,7 +521,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
   function fail(error){setMessage(error?.message||'처리하지 못했습니다.',true);state('확인 필요');}
 
   root.replaceChildren(el('div',{className:'cgma-edoc'},[
-    intro=el('p',{className:'cgma-edoc-intro',text:'회의록·제안서 등 주요 문서를 파일이나 링크로 올려 순서대로(왼쪽부터) 서명받거나 서명 없이 영구 보관합니다.'}),
+    intro=el('p',{className:'cgma-edoc-intro',text:'꼭 필요한 문서를 파일·링크로 올려 순서대로(왼쪽부터) 서명받거나, 서명 없이 영구 보관합니다.'}),
     status,body]));
   try{await showList();}catch(error){fail(error);}
   return {refresh:()=>showList().catch(fail),dispose(){cardsWatch?.disconnect();summaryRoot.hidden=false;}};
