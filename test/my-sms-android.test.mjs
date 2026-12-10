@@ -177,3 +177,15 @@ test('emulator smoke lane is read-only and production never ships a debuggable A
   assert.doesNotMatch(read('.github/workflows/deploy-my.yml'),/DEBUGGABLE/);
   assert.match(read(APP+'build.sh'),/\[ "\$\{DEBUGGABLE:-0\}" = 1 \] && debug_flag=\(--debug-mode\)/);
 });
+
+test('SMS page paints its own dark mode so mobile browsers do not force-darken it into unreadable text', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../my/sms/index.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../my/sms/styles.css', import.meta.url), 'utf8');
+  assert.match(html, /<meta name="color-scheme" content="light dark">/);
+  const dark = css.slice(css.indexOf('@media (prefers-color-scheme:dark)'));
+  assert.ok(dark.length > 40, 'dark-mode block exists');
+  assert.match(dark, /body\.my-subpage\[data-ekodi-feature="sms-bridge"\]\{[^}]*background:#0f1512!important;color:#e9f1eb!important/);
+  assert.match(dark, /\.sms-main h1/);
+  assert.match(dark, /html:has\(body\[data-ekodi-feature="sms-bridge"\]\)\{background:#0f1512/);
+});

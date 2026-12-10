@@ -29,3 +29,25 @@
 .sms-fingerprint{margin:8px 0 0;font-size:.85rem;overflow-wrap:anywhere}
 .sms-fingerprint code{word-break:break-all}
 .sms-row a.primary{text-decoration:none}
+
+/* Dark mode: the page declares light+dark (meta color-scheme) and paints its own dark
+ * colors, so mobile browsers (e.g. Samsung Internet dark mode) do not force-darken the
+ * light design and leave dark-green text on a dark background. */
+@media (prefers-color-scheme:dark){
+html:has(body[data-ekodi-feature="sms-bridge"]){background:#0f1512;color-scheme:dark}
+body.my-subpage[data-ekodi-feature="sms-bridge"]{--comfort-ink:#e9f1eb;--comfort-muted:#b3c2b8;--comfort-paper:#16211b;--ink:#e9f1eb;--muted:#b3c2b8;--user-ink:#e9f1eb;--user-muted:#b3c2b8;--user-bg:#0f1512;--user-paper:#16211b;--my-ink:#e9f1eb;--my-muted:#b3c2b8;background:#0f1512!important;color:#e9f1eb!important}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .topbar{background:rgba(15,21,18,.94)!important;border-bottom-color:rgba(255,255,255,.08)!important;box-shadow:none!important}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .topbar :is(a,strong,nav){color:#e9f1eb!important}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .brand small{color:#9fb0a5!important}
+body.my-subpage[data-ekodi-feature="sms-bridge"] :is(.sms-main,.sms-main h1,.sms-main h2,.sms-main p,.sms-main li,.sms-main summary,.sms-main label){color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .sms-main .kicker{color:#9ed0b4}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .sms-card{background:#16211b;border-color:rgba(255,255,255,.14)}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .sms-main a:not(.primary){color:#9ed0b4}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .sms-main .primary{background:#2f7a52;color:#fff}
+body.my-subpage[data-ekodi-feature="sms-bridge"] :is(.sms-main input,.sms-main select,.sms-main textarea){background:#0f1512;color:#e9f1eb;border-color:rgba(255,255,255,.22)}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .sms-code{background:rgba(255,255,255,.08);color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .sms-status.ok{color:#56d37f}
+body.my-subpage[data-ekodi-feature="sms-bridge"] :is(.sms-status.err,.danger){color:#ff8589}
+body.my-subpage[data-ekodi-feature="sms-bridge"] .sms-inbox li.smishing_suspect{background:rgba(229,72,77,.16)}
+body.my-subpage[data-ekodi-feature="sms-bridge"] footer{background:#0f1512!important;color:#b3c2b8!important}
+}
