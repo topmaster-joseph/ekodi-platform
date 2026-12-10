@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PENDING_YOUTUBE_IMPORTS, pendingImportSourceAllowed, runPendingYoutubeImports } from '../marketing-publishing-worker.js';
+
+const src = readFileSync(new URL('../marketing-publishing-worker.js', import.meta.url), 'utf8');
+
+test('pending sources are limited to GitHub temporary media branches', () => {
+  for (const item of PENDING_YOUTUBE_IMPORTS) assert.equal(pendingImportSourceAllowed(item.sourceUrl), true, item.key);
+  assert.equal(pendingImportSourceAllowed('https://evil.example/x.mp4'), false);
+  assert.equal(pendingImportSourceAllowed('http://raw.githubusercontent.com/topmaster-joseph/a/media/t/x.mp4'), false);
+  assert.equal(pendingImportSourceAllowed('https://raw.githubusercontent.com/someone/a/media/t/x.mp4'), false);
+});
+
+test('cron waits for a connected channel and never repeats a finished import', async () => {
+  const calls = [];
+  const db = (channel, history) => ({ prepare(sql) { return { bind(...a) { calls.push(sql); return {
+    all: async () => ({ results: sql.includes('marketing_publication_audit') ? history : [] }),
+    first: async () => (sql.includes('marketing_publish_channels') ? channel : null),
+    run: async () => ({}) }; } }; } });
+  const waiting = await runPendingYoutubeImports({ DB: db(null, []) }, PENDING_YOUTUBE_IMPORTS.slice(0,1));
+  assert.deepEqual(waiting.map(r=>r.status), ['waiting_channel']);
+  const done = await runPendingYoutubeImports({ DB: db({ id:1 }, [{ action:'youtube_import_done', detail:'{"key":"kpmc-2026-12-05-1"}', created_at:new Date().toISOString() }]) }, PENDING_YOUTUBE_IMPORTS.slice(0,1));
+  assert.deepEqual(done.map(r=>r.status), ['done']);
+  const busy = await runPendingYoutubeImports({ DB: db({ id:1 }, [{ action:'youtube_import_started', detail:'{"key":"kpmc-2026-12-05-1"}', created_at:new Date().toISOString() }]) }, PENDING_YOUTUBE_IMPORTS.slice(0,1));
+  assert.deepEqual(busy.map(r=>r.status), ['in_progress']);
+});
+
+test('cron is wired every 5 minutes and public listing exposes no tokens', () => {
+  assert.match(src, /getUTCMinutes\(\) % 5 === 2\) tasks\.push\(runPendingYoutubeImports\(env\)\)/);
+  const fn = src.slice(src.indexOf('async function listPublicYoutubeImports'), src.indexOf('\nasync function listChannels'));
+  assert.doesNotMatch(fn, /refresh|credential|secret/i);
+  assert.match(src, /'\/v1\/public\/youtube-imports'/);
+});
