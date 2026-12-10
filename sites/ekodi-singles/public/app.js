@@ -50,6 +50,9 @@ function errorText(error){
  if(error?.message==='invalid_event_fee')return '참가비는 0원(무료) 또는 1,000원~1,000,000원으로 입력해 주세요.';
  if(error?.message==='fee_locked_after_registration')return '신청자가 있어 참가비를 바꿀 수 없습니다.';
  if(error?.message==='event_full')return '정원이 찼습니다.';
+ if(error?.message==='adult_verification_required')return '참가비가 있는 만 19세 이상 행사·모임은 성인 본인인증을 마친 뒤 신청할 수 있습니다. 본인인증 화면(/singles/verify)에서 인증해 주세요.';
+ if(error?.message==='membership_consent_required')return '먼저 "내 정보"에서 참여 동의(만 19세 이상 확인 포함)를 저장해 주세요.';
+ if(error?.message==='invalid_min_age')return '대상 나이는 "전 연령" 또는 "만 19세 이상" 중에서 골라 주세요.';
  if(error?.message==='event_not_available')return '지금은 신청할 수 없는 행사입니다.';
  if(error?.message==='rsvp_not_found')return '취소할 신청이 없습니다.';
  if(error?.message==='owner_capability_required')return '소유자(설정 권한) 계정만 할 수 있습니다.';
@@ -206,7 +209,7 @@ function whenText(e){const d=new Date(e.starts_at);const t=d.toLocaleString('ko-
 async function showEvents(h,kind='event'){
  const box=text('section','','member-card program');box.append(text('h3',kind==='group'?'우리 모임':'공개 행사'));
  paragraph(box,kind==='group'?'말씀과 일상을 나누는 정기 소그룹입니다. 서로 천천히 알아가는 자리로, 특정 상대를 소개하거나 짝지어 주지 않습니다.':'함께 걷고 배우고 나누는 열린 만남입니다. 참가는 각자의 선택이며, 특정 상대를 소개하거나 짝지어 주지 않습니다.');
- box.append(text('p','행사·모임 안내는 로그인 후 무료로 볼 수 있습니다. 참가 신청은 성인 확인을 마친 유료회원이 할 수 있습니다.','muted'));
+ box.append(text('p','행사·모임 안내는 로그인 후 무료로 볼 수 있습니다. 참가 신청은 유료회원이 할 수 있고, 참가비가 있는 만 19세 이상 행사·모임은 성인 본인인증도 마쳐야 합니다.','muted'));
  h.append(box);
  let d;try{d=await api('/events')}catch(e){notice(box,errorText(e));return}
  const items=(d.events||[]).filter(e=>(e.kind||'event')===kind);
@@ -215,10 +218,11 @@ async function showEvents(h,kind='event'){
  for(const e of items){
   const card=text('article','','program-card');card.append(dateBadge(e.starts_at));
   const body=text('div','','program-body');
-  const meta=text('p','','program-meta');meta.append(text('span',e.region||'지역 미정','pill'));if(e.my_status)meta.append(text('span',RSVP_STATUS[e.my_status]||e.my_status,'pill pill-on'));
+  const meta=text('p','','program-meta');meta.append(text('span',e.region||'지역 미정','pill'),text('span',Number(e.min_age??19)>=19?'만 19세 이상':'전 연령','pill'));if(e.fee_krw>0&&Number(e.min_age??19)>=19)meta.append(text('span','본인인증 필요','pill pill-verify'));if(e.my_status)meta.append(text('span',RSVP_STATUS[e.my_status]||e.my_status,'pill pill-on'));
   body.append(meta,text('h4',e.title),text('p',whenText(e),'program-when'));
   if(e.summary)body.append(text('p',e.summary,'program-summary'));
   if(e.fee_krw>0)body.append(text('p',EVENT_REFUND_RULE,'program-rule'));
+  if(e.fee_krw>0&&Number(e.min_age??19)>=19)body.append(text('p','참가비가 있는 만 19세 이상 행사·모임이라 신청 전 성인 본인인증이 필요합니다.','program-rule'));
   const seats=e.capacity?e.taken+' / '+e.capacity+'명':'신청 '+e.taken+'명';
   body.append(text('p',(e.fee_krw>0?'참가비 '+money(e.fee_krw)+' · 계좌이체':'참가비 없음')+' · '+seats,'program-seats'));
   if(e.my_payment&&!e.my_payment.paid)body.append(text('p','입금 기한 '+localTime(e.my_payment.pay_due_at)+' · 결제고유번호 '+e.my_payment.order_reference+' · "구독·청구서" 화면의 입금 내역에서 입금 완료를 눌러 주세요.','program-pay'));
@@ -484,7 +488,7 @@ function termsLink(box){const p=text('p','','muted');const a=text('a','동행 �
 function showGuide(h){
  const box=text('section','','member-card guide');
  box.append(text('h3','에코디 동행 이용 안내'));
- paragraph(box,'에코디 동행은 결혼 전 성인이 서로를 존중하며 알아가는 교제·만남 공동체입니다. 운영자가 상대를 골라 소개하지 않고, 회원이 스스로 찾아 요청하며 상대가 수락할 때만 연결됩니다.');
+ paragraph(box,'에코디 동행은 만 19세 이상 성인이 결혼을 전제로 하지 않고 서로를 존중하며 만남을 이어 가는 만남 공동체입니다. 운영자가 상대를 골라 소개하지 않고, 회원이 스스로 찾아 요청하며 상대가 수락할 때만 연결됩니다.');
  const ul=document.createElement('ul');
  for(const line of [
   '무료회원: 서비스 안내만 볼 수 있습니다. 프로필 입력·공개, 요청·수락은 할 수 없습니다.',
@@ -721,7 +725,7 @@ async function showProgramAdmin(h){
  const STATE={draft:'초안',published:'공개 중',cancelled:'취소됨'};
  for(const e of d.events||[]){
   const card=text('article','','mini-card');
-  card.append(text('p',(e.kind==='group'?'[모임] ':'[행사] ')+e.title+' · '+STATE[e.state]+' · '+(e.fee_krw>0?money(e.fee_krw):'무료')+' · 신청 '+e.taken+(e.capacity?'/'+e.capacity:'')+'명'));
+  card.append(text('p',(e.kind==='group'?'[모임] ':'[행사] ')+e.title+' · '+STATE[e.state]+' · '+(e.fee_krw>0?money(e.fee_krw):'무료')+' · '+(Number(e.min_age??19)>=19?'만 19세 이상':'전 연령')+(e.fee_krw>0&&Number(e.min_age??19)>=19?'(본인인증)':'')+' · 신청 '+e.taken+(e.capacity?'/'+e.capacity:'')+'명'));
   paragraph(card,whenText(e)+(e.region?' · '+e.region:''));
   const row=text('div','','action-row');const m2=text('p','','status-text');
   const setState=(st,label,ask)=>button(label,async()=>{if(ask&&!confirm(ask))return;try{await api('/admin/program/'+e.id,{method:'PUT',body:{state:st}});m2.textContent=label+' 완료'}catch(err){m2.textContent=errorText(err)}},st==='published'?'primary':'outline');
@@ -1058,6 +1062,54 @@ function storedSession(){
  return false;
 }
 function hideLoginEntries(){document.querySelectorAll('[data-guest-nav]').forEach(link=>{if(!link.dataset.signedIn)link.hidden=true});document.querySelectorAll('[data-donghaeng-login]').forEach(b=>b.remove())}
+// SINGLES-COMMUNITY-MEETINGS-001 (2026-12-10): 에코디교회·에코디선교회의 공개 정기모임을 읽기 전용으로 가져와
+// 동행 디자인으로 보여 준다. 원 사이트로 이동시키는 링크는 만들지 않고, 공개 일정 정보(날짜·시간·장소·제목)만 쓴다.
+const COMMUNITY_MEETINGS_SOURCE='/ekodichurch/board/api/shared-schedules';
+const COMMUNITY_MEETING_ORDER={'recurring-meeting':0,'recurring-worship':1,'recurring-prayer':2};
+const COMMUNITY_MEETING_NOTE={'recurring-meeting':'말씀을 함께 읽고 이야기 나눈 뒤 식사로 교제합니다.','recurring-worship':'함께 예배하며 한 주를 시작합니다.','recurring-prayer':'현장과 온라인 라이브로 함께 기도합니다.'};
+//<community-meetings-picker>
+function pickCommunityMeetings(data,today){
+ if(!data||data.ok!==true||data.mode!=='published-read-only'||!Array.isArray(data.items))return [];
+ const seen=new Set(),out=[];
+ const rows=data.items.filter(i=>i&&['ekodichurch','ekodimission'].includes(i.source)&&
+  /^\d{4}-\d{2}-\d{2}$/.test(i.date)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(i.time)&&i.date>=today&&
+  Object.prototype.hasOwnProperty.call(COMMUNITY_MEETING_ORDER,i.kind)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ for(const i of rows){
+  const key=i.source+'|'+i.kind;if(seen.has(key))continue;seen.add(key);
+  out.push({source:i.source,sourceLabel:i.source==='ekodimission'?'에코디선교회':'에코디교회',kind:i.kind,
+   title:String((i.kind==='recurring-meeting'?'토요모임 · ':'')+(i.title||'정기모임')).slice(0,80),
+   date:i.date,time:i.time,venue:String(i.venue||'에코디교회').slice(0,80)});
+ }
+ return out.sort((a,b)=>COMMUNITY_MEETING_ORDER[a.kind]-COMMUNITY_MEETING_ORDER[b.kind]);
+}
+//</community-meetings-picker>
+function seoulToday(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());return p}
+function meetingWhen(m){const d=new Date(m.date+'T'+m.time+':00+09:00');return d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'})}
+function meetingBadge(m){const d=new Date(m.date+'T12:00:00+09:00');const b=text('div','','date-badge');b.setAttribute('aria-hidden','true');
+ b.append(text('span',(d.getUTCMonth()+1)+'월'),text('strong',String(Number(m.date.slice(8,10)))),text('small',['일','월','화','수','목','금','토'][d.getUTCDay()]+'요일'));return b}
+async function loadCommunityMeetings(){
+ const root=document.querySelector('[data-community-meetings]');if(!root)return;
+ const compact=root.dataset.communityMeetings==='compact';
+ let items=[];
+ try{const r=await fetch(COMMUNITY_MEETINGS_SOURCE,{headers:{accept:'application/json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(9000)});
+  if(r.ok)items=pickCommunityMeetings(await r.json(),seoulToday())}catch{}
+ if(!items.length)return;
+ const box=text('div','','member-card program community-program');
+ box.append(text('p','REGULAR GATHERINGS','eyebrow'),text('h3',compact?'이번 주 정기모임':'함께하는 정기모임'));
+ paragraph(box,'에코디교회·에코디선교회의 정기모임에 동행 회원도 누구나 자유롭게 함께할 수 있습니다. 일정은 두 공동체의 공개 일정을 그대로 가져와 보여 드립니다.');
+ const grid=text('div','','program-grid');
+ for(const m of (compact?items.slice(0,3):items)){
+  const card=text('article','','program-card community-card');card.dataset.meetingKind=m.kind;card.append(meetingBadge(m));
+  const body=text('div','','program-body');const meta=text('p','','program-meta');meta.append(text('span',m.sourceLabel,'pill'),text('span','정기','pill pill-on'));
+  body.append(meta,text('h4',m.title),text('p',meetingWhen(m),'program-when'),text('p','장소 · '+m.venue,'program-seats'));
+  if(!compact&&COMMUNITY_MEETING_NOTE[m.kind])body.append(text('p',COMMUNITY_MEETING_NOTE[m.kind],'program-summary'));
+  card.append(body);grid.append(card);
+ }
+ box.append(grid);
+ if(!compact)box.append(text('p','처음 오시는 분도 환영합니다. 참석은 각자의 자유이며, 동행 운영자가 특정 상대를 소개하거나 짝지어 드리지 않습니다.','muted'));
+ else{const a=text('a','정기모임 모두 보기','outline');a.href='/singles/groups';box.append(a)}
+ root.replaceChildren(box);root.hidden=false;
+}
 async function main(){
  // Clear one-time credentials before any async work or feature flag checks.
  // The token remains only in memory for the current authentication attempt.
@@ -1066,6 +1118,7 @@ async function main(){
  const tokenType=fragment.get('ekodi_type')||'email';
  if(tokenHash)history.replaceState(null,'',location.pathname+location.search);
  const resuming=Boolean(tokenHash)||storedSession();
+ loadCommunityMeetings().catch(()=>{});
  if(resuming){hideLoginEntries();$('serviceStage').textContent='로그인 확인 중';}
  else showGuest();
  let status;
