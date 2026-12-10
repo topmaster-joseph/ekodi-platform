@@ -73,3 +73,9 @@ test('mail admin sub-items are tab buttons under each primary tab', async () => 
   assert.match(html,/\$\('panel-accounts'\)\.append\(\$\('agentAccess'\)\)/);
   assert.match(html,/\.ma \.subpane\[hidden\]\{display:none\}/);
 });
+
+test('account tab buttons wrap to rows and duplicate names show the mailbox', async () => {
+  const html=await mailAdminPage().text();
+  assert.match(html,/\.ma \.subtabs\{display:flex;gap:6px;flex-wrap:wrap/);
+  assert.match(html,/dup\?nm\+' · '\+a\.emailAddress\.split\('@'\)\[0\]\+\(sameMail\?/);
+});
