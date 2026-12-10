@@ -620,6 +620,8 @@ async function routePlatform(request,env,ctx){
       if(url.pathname==='/tenant-live-church.css')return churchLiveCss();
       if(url.pathname==='/tenant-live-church.js')return churchLiveScript();
       const cameraPair=url.pathname.match(/^\/live\/c\/([A-Za-z0-9_-]{8,80})\/?$/);if(cameraPair)return managementCameraPage(cameraPair[1]);
+      // Short, memorable entry to the SMS trigger + EKODI SMS app download. Never a workspace slug.
+      if(url.pathname==='/sms'||url.pathname.startsWith('/sms/')){const target=new URL(request.url);target.pathname='/my'+(url.pathname==='/sms'?'/sms/':url.pathname);return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'sms-short-alias'}})}
       if(url.pathname==='/live'){const target=new URL(request.url);target.pathname='/live/';return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'live-canonical-slash'}})}
       // EKODI Live's canonical Church tenant endpoint. Do not enter the legacy
       // Cloudflare Pages /ekodichurch/live/ studio or share any other tenant state.
