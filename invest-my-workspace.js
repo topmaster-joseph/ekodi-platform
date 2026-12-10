@@ -166,9 +166,10 @@ async function verifyLiveMfa(){
  }catch{setText('liveMfaStatus','OTP 코드 검증에 실패했습니다. 인증기 시간과 코드를 확인해 주세요.')}
  finally{btn.disabled=false}
 }
-const BROKER_BLOCKER={KIS_READONLY_SWITCH_OFF:'조회 전용 연결이 아직 켜지지 않음',KIS_VAULT_CREDENTIAL_MISSING:'증권사 인증키가 서버에 등록되지 않음',KIS_ACCOUNT_REFERENCE_INVALID:'서버에 등록된 계좌 형식 오류',STRONG_MFA_AAL2_REQUIRED:'OTP 2차 인증(AAL2) 필요',BROKER_READONLY_ADAPTER_NOT_RELEASED:'이 증권사는 조회 연동 준비 중',DATABASE_UNAVAILABLE:'서버 저장소 확인 불가'};
+const BROKER_BLOCKER={KIS_READONLY_SWITCH_OFF:'조회 전용 연결이 아직 켜지지 않음',KIS_VAULT_CREDENTIAL_MISSING:'증권사 인증키가 서버에 등록되지 않음',KIS_ACCOUNT_REFERENCE_INVALID:'서버에 등록된 계좌 형식 오류',STRONG_MFA_AAL2_REQUIRED:'OTP 2차 인증(AAL2) 필요',TOSS_PC_RELAY_NO_SNAPSHOT:'집·교회 PC의 토스 조회 결과 없음',TOSS_SNAPSHOT_STALE:'토스 조회가 오래됨(PC 꺼짐 확인)',BROKER_READONLY_ADAPTER_NOT_RELEASED:'이 증권사는 조회 연동 준비 중',DATABASE_UNAVAILABLE:'서버 저장소 확인 불가'};
 const BROKER_ERROR={KIS_TOKEN_REISSUE_TOO_SOON:'증권사 접근토큰은 1분에 한 번만 발급됩니다. 잠시 후 다시 조회하세요.',KIS_TOKEN_REFUSED:'증권사가 인증키를 거절했습니다. 키와 서비스 신청 상태를 확인하세요.',KIS_BALANCE_REFUSED:'증권사가 잔고 조회를 거절했습니다.',KIS_TOKEN_EXPIRED:'증권사 접근토큰이 만료되었습니다.',KIS_ROW_INVALID:'증권사 응답 형식이 예상과 다릅니다.',KIS_SUMMARY_INVALID:'증권사 응답 형식이 예상과 다릅니다.',KIS_TOO_MANY_PAGES:'보유 종목이 너무 많아 조회를 중단했습니다.'};
 const won=v=>{try{return new Intl.NumberFormat('ko-KR').format(BigInt(v)/100n)+'원'}catch{return '—'}};
+const posMoney=p=>{if(p&&p.currency==='USD'){try{const c=BigInt(p.marketValueMinor);return '$'+new Intl.NumberFormat('en-US').format(c/100n)+'.'+String(c%100n).padStart(2,'0')}catch{return '—'}}return won(p&&p.marketValueMinor)};
 let labLoaded=false;
 const pct=(v,d=1)=>v===null||v===undefined?'—':(v>0?'+':'')+(v*100).toFixed(d)+'%';
 const pctPlain=(v,d=1)=>v===null||v===undefined?'—':(v*100).toFixed(d)+'%';
@@ -410,7 +411,7 @@ function marketVisibleRows(){
 }
 function renderMarketRows(){
  const rows=marketVisibleRows();
- const nodes=rows.map(p=>{const tr=document.createElement('tr');tr.append(cell(p.name),cell(p.symbol),cell(p.market==='KR'?'국내':p.market==='US'?'해외':'미확인'),cell(p.quantityText,'num'),cell(won(p.value.toString()),'num'));return tr});
+ const nodes=rows.map(p=>{const tr=document.createElement('tr');tr.append(cell(p.name),cell(p.symbol),cell(p.market==='KR'?'국내':p.market==='US'?'해외':'미확인'),cell(p.quantityText,'num'),cell(posMoney({currency:p.currency,marketValueMinor:p.value.toString()}),'num'));return tr});
  if(!nodes.length){const tr=document.createElement('tr');const td=cell(marketRowsData.length?'조건에 맞는 보유종목이 없습니다.':'조회된 보유종목이 없습니다.','empty');td.colSpan=5;tr.append(td);nodes.push(tr)}
  el('marketRows').replaceChildren(...nodes);setText('marketCount','표시 종목 '+rows.length+'개');el('marketExport').disabled=!rows.length;
 }
@@ -427,7 +428,7 @@ function setMarketSnapshot(result){
   if(!p||typeof p!=='object'||!/^\d{1,17}$/.test(String(p.marketValueMinor||''))||!/^\d+(?:\.\d{1,8})?$/.test(String(p.quantity||'')))continue;
   const symbol=String(p.symbol||'').slice(0,20);
   if(!/^[A-Z0-9.\-]{1,20}$/.test(symbol))continue;
-  safe.push({name:String(p.name||'종목명 미확인').slice(0,80),symbol,market:p.market==='KR'?'KR':p.market==='US'?'US':'',quantity:Number(p.quantity),quantityText:String(p.quantity),value:BigInt(p.marketValueMinor)});
+  safe.push({name:String(p.name||'종목명 미확인').slice(0,80),symbol,market:p.market==='KR'?'KR':p.market==='US'?'US':'',quantity:Number(p.quantity),quantityText:String(p.quantity),value:BigInt(p.marketValueMinor),currency:p.currency==='USD'?'USD':'KRW'});
  }
  marketRowsData=safe;
  const mock=result.dataMode==='mock'||result.connection!=='connected-readonly';
@@ -466,7 +467,7 @@ async function loadBrokerSnapshot(){
    setText('brokerChangeNote',kstTime(ch.previousCapturedAt)+' 대비 · 입출금 포함, 투자수익 아님')}
   else{setText('brokerChange','—');setText('brokerChangeNote',ch&&ch.comparable===false?'이전 조회와 비교할 수 없음':'첫 조회 · 다음 조회부터 비교')}setText('brokerCurrency',snap?snap.currency:'KRW');
   setText('brokerSource',r.dataMode==='mock'?'모의 데이터 (실제 계좌 아님)':(r.brokerName||broker)+' 공식 API · 조회 전용');
-  const rows=snap?snap.positions.map(p=>{const tr=document.createElement('tr');tr.append(cell(p.name||'-'),cell(p.symbol),cell(p.quantity,'num'),cell(won(p.marketValueMinor),'num'));return tr}):[];
+  const rows=snap?snap.positions.map(p=>{const tr=document.createElement('tr');tr.append(cell(p.name||'-'),cell(p.symbol),cell(p.quantity,'num'),cell(posMoney(p),'num'));return tr}):[];
   setMarketSnapshot(r);
   if(rows.length)el('brokerRows').replaceChildren(...rows);else{const tr=document.createElement('tr');const td=cell(snap?'보유 종목이 없습니다.':'표시할 잔고가 없습니다.','empty');td.colSpan=4;tr.append(td);el('brokerRows').replaceChildren(tr)}
   const label={pass:'통과',fail:'실패',unverified:'확인 불가'};
