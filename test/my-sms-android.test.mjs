@@ -206,7 +206,8 @@ test('signed-in Android users get a one-tap "create address and open the app" bu
   assert.match(app, /<button id="appQuickConnect" class="primary sms-big" type="button" hidden>/);
   const quick = js.slice(js.indexOf('async function quickConnect'), js.indexOf('async function sendTest'));
   assert.match(quick, /rpc\('my_sms_bridge_issue_device'/);
-  assert.match(quick, /location\.href=appConnectHref\(issuedUrl\)/);
+  assert.match(quick, /openApp\(\)/);
+  assert.match(js, /function openApp\(\)\{[^}]*location\.href=appConnectHref\(issuedUrl\)/);
   assert.match(quick, /my_sms_bridge_revoke_device/);
   assert.match(quick, /d\.label==='에코디 문자앱'&&!d\.last_seen_at/);
   assert.match(js, /\$\('appOpenLink'\)\.hidden=false/);
@@ -214,4 +215,14 @@ test('signed-in Android users get a one-tap "create address and open the app" bu
   assert.match(quick, /device_limit/);
   assert.match(js, /\$\('appQuickConnect'\)\.hidden=!isAndroid;/);
   assert.ok(js.indexOf("$('appQuickConnect').hidden=!isAndroid") > js.indexOf("if(!signedIn)"), 'only after sign-in');
+});
+
+test('when the app does not open, the page says so: not installed (fallback) or install/paste hint (timeout)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const js = await readFile(new URL('../my/sms/app.js', import.meta.url), 'utf8');
+  assert.match(js, /encodeURIComponent\('https:\/\/ekodi\.kr\/my\/sms\/\?app=missing#app'\)/);
+  assert.match(js, /if\(appMissingFromUrl\(location\.href\)\)\{status\('appQuickStatus',APP_MISSING,'err'\)/);
+  assert.match(js, /setTimeout\(\(\)=>\{if\(!appLeftPage&&document\.visibilityState==='visible'\)status\('appQuickStatus',APP_NOT_OPENED,'err'\)\},2500\)/);
+  assert.match(js, /복사한 주소 붙여넣기/);
+  assert.match(js, /\$\('appOpenLink'\)\.addEventListener\('click'/);
 });

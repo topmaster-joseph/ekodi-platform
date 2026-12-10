@@ -13,7 +13,7 @@ const isAndroid=/Android/i.test(navigator.userAgent||'');
 
 // 에코디 문자앱에 연결 주소를 넘기는 안드로이드 링크. 앱은 ekodi.kr 문자함 주소만 받아들이고 연결 전에 한 번 더 묻는다.
 export function appConnectHref(url){
-  const fallback=encodeURIComponent('https://ekodi.kr/my/sms/#app');
+  const fallback=encodeURIComponent('https://ekodi.kr/my/sms/?app=missing#app');
   return `intent://connect?url=${encodeURIComponent(url)}#Intent;scheme=ekodisms;package=${APP_PACKAGE};S.browser_fallback_url=${fallback};end`;
 }
 
@@ -105,6 +105,20 @@ async function issue(){
 // 한 번 누르면: 새 연결 주소를 만들고 곧바로 에코디 문자앱을 연다(주소 복사·붙여넣기 없음).
 // 브라우저가 서버 응답 뒤의 자동 앱 열기를 막을 수 있으므로, 주소가 준비되면 "앱 열기" 링크를 직접 누르게 한다.
 // 아직 한 번도 문자를 받지 않은 이전 앱 연결은 새 연결로 대체한다(누를 때마다 연결이 쌓이지 않게).
+// 앱이 열리면 이 페이지가 가려진다(visibilitychange). 2.5초 뒤에도 그대로 보이면 앱이 안 열린 것으로 보고 안내한다.
+const APP_NOT_OPENED='앱이 열리지 않았습니다. ① 에코디 문자앱이 설치되어 있지 않다면 위의 "에코디 문자앱 내려받기"로 먼저 설치한 뒤 "에코디 문자앱 열기"를 다시 누르세요. ② 이미 설치했다면 아래 "주소 복사"를 누르고 앱에서 "복사한 주소 붙여넣기"를 누르세요.';
+const APP_MISSING='에코디 문자앱이 이 휴대폰에 설치되어 있지 않아 열 수 없었습니다. 위의 "에코디 문자앱 내려받기"로 설치한 뒤, "에코디 문자앱에 바로 연결"을 다시 누르세요.';
+let appLeftPage=false;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')appLeftPage=true});
+window.addEventListener('pagehide',()=>{appLeftPage=true});
+function openApp(){
+  appLeftPage=false;
+  try{location.href=appConnectHref(issuedUrl)}catch{}
+  setTimeout(()=>{if(!appLeftPage&&document.visibilityState==='visible')status('appQuickStatus',APP_NOT_OPENED,'err')},2500);
+}
+export function appMissingFromUrl(href){
+  try{return new URL(href).searchParams.get('app')==='missing'}catch{return false}
+}
 function showOpenLink(){
   const href=appConnectHref(issuedUrl);
   $('appConnect').href=href;
@@ -126,7 +140,7 @@ async function quickConnect(){
     if(result.ok!==true){status('appQuickStatus',result.error==='device_limit'?'휴대폰은 최대 3대까지 연결됩니다. 아래 휴대폰 연결에서 쓰지 않는 연결을 먼저 해제하세요.':'연결 주소를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.','err');return}
     issuedUrl=INGEST_BASE+result.token;
     showOpenLink();
-    try{location.href=appConnectHref(issuedUrl)}catch{}
+    openApp();
     await load();
   }catch(error){status('appQuickStatus',`연결하지 못했습니다: ${error.message}`,'err')}
   finally{button.disabled=false}
@@ -146,6 +160,7 @@ async function sendTest(){
 
 async function start(){
   loadAppRelease();
+  if(appMissingFromUrl(location.href)){status('appQuickStatus',APP_MISSING,'err');try{const clean=new URL(location.href);clean.searchParams.delete('app');history.replaceState(null,'',clean.pathname+clean.search+clean.hash)}catch{}}
   if(!sb){status('notice','지금은 운영 데이터가 연결되지 않은 환경입니다.','err');return}
   try{await handoff()}catch{}
   const {data:{session}}=await sb.auth.getSession();
@@ -161,6 +176,7 @@ async function start(){
 
 $('issueButton').addEventListener('click',issue);
 $('appQuickConnect').addEventListener('click',quickConnect);
+$('appOpenLink').addEventListener('click',event=>{if(!issuedUrl)return;event.preventDefault();openApp()});
 $('copyUrl').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(issuedUrl);status('testResult','주소를 복사했습니다. 전달 앱의 웹훅 주소 칸에 붙여넣으세요.','ok')}catch{status('testResult','복사가 막혔습니다. 주소를 길게 눌러 직접 복사하세요.','err')}});
 $('testButton').addEventListener('click',sendTest);
 $('deviceList').addEventListener('click',async event=>{
