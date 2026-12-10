@@ -513,3 +513,50 @@ test('admin page offers photo upload and the 본부 report button; worker schedu
   const sql = readFileSync(new URL('../migrations/202611071600_ministry_news_hub.sql', import.meta.url), 'utf8');
   assert.match(sql, /contact_email = 'lby3131@naver\.com' WHERE id = 'kfm' AND contact_email = ''/);
 });
+
+test('web draft ⇄ Google Doc: create, push on save, pull edits made in Docs, read-only after approval', async () => {
+  const store = createMemoryStore();
+  const remote = new Map(); let clock = 1;
+  const docs = {
+    async upsert({ title, text, fileId }) { const id = fileId || `doc${remote.size + 1}xxxxxx`; remote.set(id, { text, modifiedTime: `2026-12-10T00:00:0${clock++}Z`, title }); return { id, webViewLink: `https://docs.google.com/document/d/${id}/edit`, modifiedTime: remote.get(id).modifiedTime }; },
+    async exportDoc(id) { const r = remote.get(id); return { id, text: '﻿' + r.text.replace(/\n/g, '\r\n'), modifiedTime: r.modifiedTime }; },
+  };
+  const app = createApp({ store, docs, authenticate: async r => {
+    const who = String(r.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    return SESSIONS[who] ? { data: SESSIONS[who] } : { response: new Response('{}', { status: 401 }) };
+  } });
+  const call = async (path, method = 'GET', body) => { const res = await app(new Request(ORIGIN + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer op' }, body: body ? JSON.stringify(body) : undefined })); return { status: res.status, data: await res.json() }; };
+  const { data: { dispatch } } = await call('/api/sosik/admin/kfm-draft', 'POST', {});
+  assert.equal(dispatch.gdoc, null); assert.equal(dispatch.gdocAvailable, true);
+  const pushed = await call(`/api/sosik/admin/dispatches/${dispatch.id}/gdoc?mode=push`, 'POST', {});
+  assert.equal(pushed.status, 200); assert.match(pushed.data.url, /docs\.google\.com\/document\/d\/doc1/);
+  assert.match(remote.get('doc1xxxxxx').text, /^제목: \[에코디교회\]/);
+  // web edit → Doc
+  const saved = await call(`/api/sosik/admin/dispatches/${dispatch.id}`, 'PUT', { subject: '웹에서 고친 제목', body: '웹 본문' });
+  assert.equal(saved.data.gdocSync, 'pushed');
+  assert.equal(remote.get('doc1xxxxxx').text, '제목: 웹에서 고친 제목\n\n웹 본문');
+  // nothing new in Docs → sync is a no-op
+  const idle = await call(`/api/sosik/admin/dispatches/${dispatch.id}/gdoc?mode=sync`, 'POST', {});
+  assert.equal(idle.data.pulled, false);
+  // edit in Google Docs → web
+  remote.set('doc1xxxxxx', { text: '제목: 구글에서 고친 제목\n\n구글 본문 1줄\n• 기도제목', modifiedTime: '2026-12-10T09:00:00Z' });
+  const pulled = await call(`/api/sosik/admin/dispatches/${dispatch.id}/gdoc?mode=sync`, 'POST', {});
+  assert.equal(pulled.data.pulled, true);
+  assert.equal(pulled.data.dispatch.subject, '구글에서 고친 제목');
+  assert.equal(pulled.data.dispatch.body, '구글 본문 1줄\n• 기도제목');
+  assert.match(pulled.data.dispatch.gdoc.url, /doc1/);
+  await call(`/api/sosik/admin/dispatches/${dispatch.id}/approve`, 'POST', {});
+  assert.equal((await call(`/api/sosik/admin/dispatches/${dispatch.id}/gdoc?mode=pull`, 'POST', {})).status, 409);
+});
+
+test('Google Doc sync is unavailable (503) without the storage binding; admin page has the controls', async () => {
+  const { app } = photoHarness();
+  const res = await app(new Request(ORIGIN + '/api/sosik/admin/kfm-draft', { method: 'POST', headers: { authorization: 'Bearer op', 'content-type': 'application/json' }, body: '{}' }));
+  const { dispatch } = await res.json();
+  assert.equal(dispatch.gdocAvailable, false);
+  const r = await app(new Request(ORIGIN + `/api/sosik/admin/dispatches/${dispatch.id}/gdoc?mode=push`, { method: 'POST', headers: { authorization: 'Bearer op', 'content-type': 'application/json' }, body: '{}' }));
+  assert.equal(r.status, 503);
+  assert.match(renderAdmin(), /id="btnGdoc"[\s\S]*id="btnGdocPull"/);
+  const toml = readFileSync(new URL('../wrangler.ministry-news.toml', import.meta.url), 'utf8');
+  assert.match(toml, /binding = "STORAGE"\nservice = "ekodi-storage-control"/);
+});

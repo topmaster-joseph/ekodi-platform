@@ -493,6 +493,15 @@ function adminClient() {
     }
     say('사진을 올렸습니다. 저장을 눌러 기록에 넣어 주세요.', 'ok');
   }
+  async function gdoc(mode) {
+    if (!state.current) return;
+    try {
+      const d = await api('/dispatches/' + encodeURIComponent(state.current.id) + '/gdoc?mode=' + mode, { method: 'POST', body: '{}' });
+      state.current = d.dispatch; renderDispatch();
+      if (mode === 'push') { say('구글문서와 연결했습니다. 새 창에서 함께 편집할 수 있어요.', 'ok'); if (d.url) window.open(d.url, '_blank', 'noopener'); }
+      else say(d.pulled ? '구글문서에서 고친 내용을 가져왔습니다.' : '구글문서에 새 수정이 없습니다.', 'ok');
+    } catch (e) { say(e.message, 'error'); }
+  }
   async function kfmDraft() {
     try {
       const d = await api('/kfm-draft', { method: 'POST', body: '{}' });
@@ -525,6 +534,8 @@ function adminClient() {
     const d = state.current; $('draftBox').hidden = !d; if (!d) return;
     $('dSubject').value = d.subject; $('dBody').value = d.body; $('dStatus').textContent = L.status[d.status] + (d.sentCount ? ` · ${d.sentCount}명 발송` : '') + (d.failedCount ? ` · 실패 ${d.failedCount}` : '');
     const editable = d.status === 'DRAFT'; $('dSubject').disabled = !editable; $('dBody').disabled = !editable;
+    $('btnGdoc').hidden = !editable || !d.gdocAvailable; $('btnGdocPull').hidden = !editable || !d.gdoc;
+    $('gdocNote').hidden = !d.gdoc; $('gdocNote').innerHTML = d.gdoc ? `구글문서와 연동됨 · <a href="${esc(d.gdoc.url)}" target="_blank" rel="noopener">구글문서 열기</a> · 웹에서 저장하면 구글문서에도, 구글문서에서 고친 내용은 이 초안을 열 때 웹에도 반영됩니다.` : '';
     const link = location.origin + '/sosik/l/' + encodeURIComponent(d.id);
     $('dLink').hidden = editable; $('dLink').innerHTML = editable ? '' : `보관 기록·공유 링크: <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>`;
     $('btnSaveDraft').hidden = !editable; $('btnApprove').hidden = !editable || !state.me.canApprove;
@@ -555,7 +566,7 @@ function adminClient() {
     try { const r = await api('/dispatches/' + encodeURIComponent(d.id) + path, { method: 'POST', body: JSON.stringify(body) }); state.current = r.dispatch || d; renderDispatch(); say(r.message || '처리했습니다.', 'ok'); await loadAll(); }
     catch (x) { say(x.message, 'error'); }
   }
-  async function saveDraft() { const d = state.current; say('저장 중…'); try { const r = await api('/dispatches/' + encodeURIComponent(d.id), { method: 'PUT', body: JSON.stringify({ subject: $('dSubject').value, body: $('dBody').value }) }); state.current = r.dispatch; renderDispatch(); say('초안을 저장했습니다.', 'ok'); } catch (x) { say(x.message, 'error'); } }
+  async function saveDraft() { const d = state.current; say('저장 중…'); try { const r = await api('/dispatches/' + encodeURIComponent(d.id), { method: 'PUT', body: JSON.stringify({ subject: $('dSubject').value, body: $('dBody').value }) }); state.current = r.dispatch; renderDispatch(); say(r.gdocSync === 'pushed' ? '초안을 저장했고 구글문서에도 반영했습니다.' : r.gdocSync === 'failed' ? '초안은 저장했지만 구글문서 반영에 실패했습니다.' : '초안을 저장했습니다.', r.gdocSync === 'failed' ? 'error' : 'ok'); } catch (x) { say(x.message, 'error'); } }
 
   function renderPeople() {
     $('gSel').innerHTML = state.groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)} (${L.org[g.org]} · ${L.channel[g.channel]})</option>`).join('');
@@ -577,7 +588,7 @@ function adminClient() {
 
   function renderLog() {
     $('logList').innerHTML = state.dispatches.map(d => `<tr><td>${esc(String(d.createdAt).slice(0, 10))}</td><td>${L.org[d.org]}</td><td><a href="#" data-open="${esc(d.id)}">${esc(d.subject)}</a></td><td>${esc(d.groups.map(g => g.name).join(', '))}</td><td>${L.status[d.status]}${d.sentCount ? ` · ${d.sentCount}명` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">발송 이력이 없습니다.</td></tr>';
-    document.querySelectorAll('[data-open]').forEach(n => n.onclick = async e => { e.preventDefault(); const r = await api('/dispatches/' + encodeURIComponent(n.dataset.open)); state.current = r.dispatch; tab('send'); });
+    document.querySelectorAll('[data-open]').forEach(n => n.onclick = async e => { e.preventDefault(); const r = await api('/dispatches/' + encodeURIComponent(n.dataset.open)); state.current = r.dispatch; tab('send'); if (r.dispatch.gdoc && r.dispatch.status === 'DRAFT') gdoc('sync'); });
   }
 
   async function loadItems() { state.items = (await api('/items')).items || []; render(); }
@@ -593,7 +604,7 @@ function adminClient() {
       $('mailBadge').textContent = (state.me.orgs || []).map(o => `${L.org[o]} ${state.me.senders?.[o]?.address || '미지정'} ${state.me.senders?.[o]?.ready ? '✓' : '(발송 미연결)'}`).join(' · ');
       document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
       $('itemForm').onsubmit = saveItem; $('btnNew').onclick = resetItemForm;
-      $('iPhotoFiles').onchange = e => { uploadPhotos(e.target.files).finally(() => { e.target.value = ''; }); }; $('iPhotos').oninput = renderPhotoGrid; $('btnKfmDraft').onclick = kfmDraft; ['q', 'fOrg', 'fKind'].forEach(id => $(id).oninput = renderItems);
+      $('iPhotoFiles').onchange = e => { uploadPhotos(e.target.files).finally(() => { e.target.value = ''; }); }; $('iPhotos').oninput = renderPhotoGrid; $('btnKfmDraft').onclick = kfmDraft; $('btnGdoc').onclick = () => gdoc('push'); $('btnGdocPull').onclick = () => gdoc('pull'); ['q', 'fOrg', 'fKind'].forEach(id => $(id).oninput = renderItems);
       $('sOrg').onchange = renderSend; $('btnCompose').onclick = compose; $('btnSaveDraft').onclick = saveDraft;
       $('btnApprove').onclick = () => confirm('이 내용으로 승인할까요? 승인 후에는 수정할 수 없습니다.') && act('/approve');
       $('btnTest').onclick = () => act('/test'); $('btnSend').onclick = () => confirm('동의한 수신자에게 실제로 발송합니다. 계속할까요?') && act('/send');
@@ -658,7 +669,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <div class="bar" style="margin-top:10px"><button class="primary" id="btnCompose" type="button">초안 만들기</button><button id="btnNewDraft" type="button">새 발송</button></div></div>
 <aside class="panel" id="draftBox" hidden><h2 style="font-size:16px;margin:0 0 6px">발송 초안 <small id="dStatus"></small></h2><p id="dLink" hidden></p><ul class="warnlist" id="dWarn"></ul>
 <label class="f">제목<input id="dSubject"></label><label class="f">본문<textarea id="dBody"></textarea></label>
-<div class="bar"><button id="btnSaveDraft" type="button">초안 저장</button><button id="btnApprove" class="primary" type="button">승인</button><button id="btnTest" type="button">나에게 테스트 발송</button><button id="btnSend" class="primary" type="button">메일 발송</button><button id="btnExport" type="button">워드 파일 받기</button></div>
+<div class="bar"><button id="btnSaveDraft" type="button">초안 저장</button><button id="btnApprove" class="primary" type="button">승인</button><button id="btnTest" type="button">나에게 테스트 발송</button><button id="btnSend" class="primary" type="button">메일 발송</button><button id="btnExport" type="button">워드 파일 받기</button><button id="btnGdoc" type="button">구글문서로 함께 편집</button><button id="btnGdocPull" type="button" hidden>구글문서 수정 가져오기</button></div><p class="note" id="gdocNote" hidden></p>
 <p class="note" id="mailNote" hidden></p>
 <div id="dSubmit"></div></aside></div></section>
 
@@ -700,7 +711,7 @@ const APPROVE_ROLES = new Set(['operator', 'senior_pastor', 'pastor', 'tenant_ad
  *             send(session, org, { to, subject, body }) → messageId }
  *    Letters always leave from the dispatch's own organisation account (교회 → 교회 계정, 선교회 → 선교회 계정).
  */
-export function createApp({ store, authenticate, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null }) {
+export function createApp({ store, authenticate, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null, docs = null }) {
   const J = (data, status = 200, method = 'GET') => json(data, status, method, extraHeaders);
   const H = (body, status = 200, method = 'GET') => html(body, status, method, extraHeaders);
 
@@ -713,7 +724,36 @@ export function createApp({ store, authenticate, mailer = { configured: false },
     const byId = Object.fromEntries(groups.map(g => [g.id, g]));
     const deliveries = await store.listDeliveries(dispatch.id);
     const submissions = [...new Set(deliveries.filter(d => d.status === 'SUBMITTED' || (d.status === 'SENT' && String(d.recipientId).startsWith('org:'))).map(d => d.groupId))];
-    return { ...dispatch, groups: dispatch.groupIds.map(id => byId[id]).filter(Boolean), submissions };
+    const doc = store.getDispatchDoc ? await store.getDispatchDoc(dispatch.id).catch(() => null) : null;
+    return { ...dispatch, groups: dispatch.groupIds.map(id => byId[id]).filter(Boolean), submissions, gdoc: doc ? { url: doc.docUrl, syncedAt: doc.syncedAt } : null, gdocAvailable: Boolean(docs) };
+  }
+  // ---- 웹 초안 ⇄ 구글문서 양방향 연동 (EKODI 공유드라이브, 일반 텍스트) ----
+  function docTextFor(d) { return `제목: ${d.subject}\n\n${d.body}`; }
+  function parseDocText(text) {
+    const lines = String(text || '').replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '').split('\n');
+    let subject = '';
+    if (/^제목:\s*/.test(lines[0] || '')) { subject = lines.shift().replace(/^제목:\s*/, '').trim(); while (lines.length && !lines[0].trim()) lines.shift(); }
+    return { subject, body: lines.join('\n').replace(/\s+$/, '') };
+  }
+  async function pushDoc(dispatch) {
+    const link = await store.getDispatchDoc(dispatch.id);
+    const out = await docs.upsert({ title: `${dispatch.subject}`, text: docTextFor(dispatch), fileId: link?.docId || '' });
+    const row = { dispatchId: dispatch.id, docId: out.id || link?.docId, docUrl: out.webViewLink || link?.docUrl || `https://docs.google.com/document/d/${out.id}/edit`, remoteModified: out.modifiedTime || '', syncedAt: new Date().toISOString() };
+    await store.setDispatchDoc(row);
+    return row;
+  }
+  async function pullDoc(dispatch, { force = false } = {}) {
+    const link = await store.getDispatchDoc(dispatch.id);
+    if (!link) return { pulled: false, reason: 'not_linked' };
+    const remote = await docs.exportDoc(link.docId);
+    if (!force && remote.modifiedTime && link.remoteModified && remote.modifiedTime <= link.remoteModified) return { pulled: false, reason: 'unchanged', link };
+    const parsed = parseDocText(remote.text);
+    const subject = clean(parsed.subject || dispatch.subject, 200); const body = clean(parsed.body, 40000);
+    if (!body) return { pulled: false, reason: 'empty' };
+    const saved = await store.updateDispatch(dispatch.id, { subject, body, updatedAt: new Date().toISOString() });
+    const row = { ...link, remoteModified: remote.modifiedTime || link.remoteModified, syncedAt: new Date().toISOString() };
+    await store.setDispatchDoc(row);
+    return { pulled: true, dispatch: saved, link: row };
   }
   async function pendingEmail(dispatch) {
     const selected = (await store.listGroups()).filter(g => dispatch.groupIds.includes(g.id));
@@ -923,7 +963,24 @@ export function createApp({ store, authenticate, mailer = { configured: false },
           if (!subject || !text) return J({ error: '제목과 본문을 입력해 주세요.' }, 400);
           const saved = await store.updateDispatch(id, { subject, body: text, updatedAt: new Date().toISOString() });
           await audit(s, 'sosik.dispatch.update', id);
-          return J({ ok: true, dispatch: await decorateDispatch(saved) });
+          let gdocSync = null;
+          if (docs && store.getDispatchDoc && await store.getDispatchDoc(id)) { try { await pushDoc(saved); gdocSync = 'pushed'; } catch (e) { gdocSync = 'failed'; } }
+          return J({ ok: true, gdocSync, dispatch: await decorateDispatch(saved) });
+        }
+        if (action === 'gdoc' && method === 'POST') {
+          if (!docs || !store.getDispatchDoc) return J({ error: '구글문서 연동이 아직 연결되지 않았습니다.' }, 503);
+          if (dispatch.status !== 'DRAFT') return J({ error: '승인된 발송은 구글문서와 동기화하지 않습니다.' }, 409);
+          const mode = clean(url.searchParams.get('mode'), 10) || 'push';
+          try {
+            if (mode === 'pull' || mode === 'sync') {
+              const out = await pullDoc(dispatch, { force: mode === 'pull' });
+              await audit(s, 'sosik.dispatch.gdoc.pull', id, { pulled: out.pulled, reason: out.reason || '' });
+              return J({ ok: true, pulled: out.pulled, reason: out.reason || '', dispatch: await decorateDispatch(out.dispatch || dispatch) });
+            }
+            const link = await pushDoc(dispatch);
+            await audit(s, 'sosik.dispatch.gdoc.push', id);
+            return J({ ok: true, url: link.docUrl, dispatch: await decorateDispatch(dispatch) });
+          } catch (e) { return J({ error: `구글문서 연동에 실패했습니다. (${clean(e?.message, 80)})` }, 502); }
         }
         if (action === 'approve' && method === 'POST') {
           if (!APPROVE_ROLES.has(s.role)) return J({ error: '승인 권한이 없습니다.' }, 403);

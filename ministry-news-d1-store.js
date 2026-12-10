@@ -90,6 +90,15 @@ export function createD1Store(DB) {
         .bind(d.id, d.org, d.kind, d.subject, d.body, d.periodLabel || '', JSON.stringify(d.itemIds), JSON.stringify(d.groupIds), d.status, 0, 0, '', '', '', d.createdAt, d.updatedAt, d.createdBy).run();
       return store.getDispatch(d.id);
     },
+    async getDispatchDoc(id) {
+      const r = await DB.prepare('SELECT dispatch_id, doc_id, doc_url, remote_modified, synced_at FROM ministry_news_dispatch_docs WHERE dispatch_id=?').bind(id).first();
+      return r ? { dispatchId: r.dispatch_id, docId: r.doc_id, docUrl: r.doc_url, remoteModified: r.remote_modified, syncedAt: r.synced_at } : null;
+    },
+    async setDispatchDoc(row) {
+      await DB.prepare('INSERT INTO ministry_news_dispatch_docs (dispatch_id, doc_id, doc_url, remote_modified, synced_at) VALUES (?,?,?,?,?) ON CONFLICT(dispatch_id) DO UPDATE SET doc_id=excluded.doc_id, doc_url=excluded.doc_url, remote_modified=excluded.remote_modified, synced_at=excluded.synced_at')
+        .bind(row.dispatchId, row.docId, row.docUrl, row.remoteModified || '', row.syncedAt || '').run();
+      return row;
+    },
     async updateDispatch(id, patch) { await patchRow(DB, 'ministry_news_dispatches', DISPATCH_COLS, id, patch); return store.getDispatch(id); },
 
     async listDeliveries(dispatchId) { return (await all('SELECT * FROM ministry_news_deliveries WHERE dispatch_id=?', dispatchId)).map(delivery); },
