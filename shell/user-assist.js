@@ -10,13 +10,14 @@
 if(window.__EKODI_USER_ASSIST_BOOTED)return;
 window.__EKODI_USER_ASSIST_BOOTED=true;
 
-const VERSION='1';
+const VERSION='2';
 const ORIGIN='https://ekodi.kr';
 const FEEDBACK_API=`${ORIGIN}/api/site-ai/feedback`;
 const STYLE_HREF=`${ORIGIN}/shell/user-assist.css?v=${VERSION}`;
 const EASY_KEY='ekodi.userAssist.easy';
+const POS_KEY='ekodi.userAssist.pos';
 const PRIVATE_SEGMENTS=new Set(['admin','auth','api','my','control','work','workspace-api','oauth','oauth-consent','mail','messenger','mcp','login','logout','callback','pay','checkout','sign','signature','edoc']);
-const CATEGORIES=[['display','글자·화면이 깨져요'],['broken','기능이 작동하지 않아요'],['find','찾기 어려워요'],['other','기타 의견']];
+const CATEGORIES=[['display','글자·화면이 깨져요'],['broken','기능이 작동하지 않아요'],['find','찾기 어려워요'],['idea','개선 아이디어'],['other','기타 의견']];
 
 function publicPage(){
   if(document.documentElement.dataset.ekodiUserAssist==='off'||document.body?.dataset?.ekodiUserAssist==='off')return false;
@@ -31,6 +32,25 @@ function store(action,value){
     if(value)localStorage.setItem(EASY_KEY,'on');else localStorage.removeItem(EASY_KEY);
   }catch{}
   return null;
+}
+// 「도움」 탭 세로 위치: 화면 높이 대비 비율(0~1)로 이 기기 브라우저에만 기억한다 (2026-12-10 소유자 요청).
+function loadPos(){try{const v=Number(localStorage.getItem(POS_KEY));return Number.isFinite(v)&&v>0&&v<1?v:null}catch{return null}}
+function savePos(v){try{localStorage.setItem(POS_KEY,String(Math.round(v*1000)/1000))}catch{}}
+function clampRatio(v){return Math.min(.9,Math.max(.08,v))}
+// 인라인 style 없이(엄격 CSP) 2% 간격 위치 속성으로 옮긴다: data-ekodi-assist-pos="8"~"90" → CSS 규칙.
+function placeRoot(root,ratio){if(ratio==null){root.removeAttribute('data-ekodi-assist-pos');return}
+  const step=Math.round(clampRatio(ratio)*50)*2;root.setAttribute('data-ekodi-assist-pos',String(Math.min(90,Math.max(8,step))))}
+function makeDraggable(root,tab,onTap){
+  let start=null,moved=false;
+  tab.addEventListener('pointerdown',e=>{if(e.button!==0)return;start={y:e.clientY,top:root.getBoundingClientRect().top};moved=false;try{tab.setPointerCapture(e.pointerId)}catch{}});
+  tab.addEventListener('pointermove',e=>{if(!start)return;const dy=e.clientY-start.y;if(!moved&&Math.abs(dy)<8)return;moved=true;root.setAttribute('data-ekodi-assist-dragging','');
+    placeRoot(root,clampRatio((start.top+dy)/Math.max(1,window.innerHeight)));e.preventDefault()});
+  const end=e=>{if(!start)return;start=null;root.removeAttribute('data-ekodi-assist-dragging');
+    if(moved){savePos(Number(root.getAttribute('data-ekodi-assist-pos')||50)/100);e.preventDefault()}else onTap()};
+  tab.addEventListener('pointerup',end);tab.addEventListener('pointercancel',()=>{start=null;moved=false;root.removeAttribute('data-ekodi-assist-dragging')});
+  tab.addEventListener('click',e=>{if(e.detail===0)onTap()}); // keyboard Enter/Space
+  tab.addEventListener('keydown',e=>{if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+    const cur=root.hasAttribute('data-ekodi-assist-pos')?Number(root.getAttribute('data-ekodi-assist-pos'))/100:root.getBoundingClientRect().top/Math.max(1,window.innerHeight);const next=clampRatio(cur+(e.key==='ArrowUp'?-.05:.05));placeRoot(root,next);savePos(next)});
 }
 function applyEasy(on){
   document.documentElement.toggleAttribute('data-ekodi-easy',Boolean(on));
@@ -51,7 +71,7 @@ function installStyle(){
 
 function build(){
   const root=el('div',{class:'ekodi-assist','data-ekodi-user-assist-root':VERSION});
-  const tab=el('button',{type:'button',class:'ekodi-assist-tab','aria-expanded':'false','aria-controls':'ekodiAssistPanel'},'도움');
+  const tab=el('button',{type:'button',class:'ekodi-assist-tab','aria-expanded':'false','aria-controls':'ekodiAssistPanel',title:'누르면 열리고, 위아래로 끌면 옮겨집니다 (Alt+↑/↓)'},'도움');
   const panel=el('section',{id:'ekodiAssistPanel',class:'ekodi-assist-panel',role:'dialog','aria-label':'에코디 이용 도움',hidden:''});
   const head=el('div',{class:'ekodi-assist-head'});
   head.append(el('strong',{},'무엇을 도와드릴까요?'));
@@ -63,7 +83,7 @@ function build(){
   const my=el('a',{class:'ekodi-assist-action',href:`${ORIGIN}/my/`});
   my.append(el('span',{},'내 에코디'),el('small',{},'구독·포인트·시안·결재 한곳에서'));
   const report=el('button',{type:'button',class:'ekodi-assist-action','data-ekodi-assist-report':''});
-  report.append(el('span',{},'불편해요'),el('small',{},'이 화면의 문제를 알려 주세요'));
+  report.append(el('span',{},'불편·아이디어'),el('small',{},'문제나 개선 아이디어를 알려 주세요'));
 
   const form=el('form',{class:'ekodi-assist-form',hidden:'',novalidate:''});
   const select=el('select',{name:'category','aria-label':'불편 종류'});
@@ -78,7 +98,8 @@ function build(){
   root.append(tab,panel);
 
   const setOpen=open=>{panel.hidden=!open;tab.setAttribute('aria-expanded',open?'true':'false');if(open)easy.focus();};
-  tab.addEventListener('click',()=>setOpen(panel.hidden));
+  makeDraggable(root,tab,()=>setOpen(panel.hidden));
+  placeRoot(root,loadPos());
   close.addEventListener('click',()=>{setOpen(false);tab.focus();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){setOpen(false);tab.focus();}});
   easy.addEventListener('click',()=>{const on=!document.documentElement.hasAttribute('data-ekodi-easy');store('set',on);applyEasy(on);});
