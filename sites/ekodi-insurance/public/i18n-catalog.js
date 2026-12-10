@@ -103,7 +103,7 @@ window.EKODI_INSURANCE_I18N={
 "고객 결정": "Customer decision",
 "고객센터 전화 1588-3344": "Call customer service 1588-3344",
 "고객지원": "Customer Support",
-"고객지원 센터": "Customer support center",
+"고객지원 센터": "Support center",
 "공개 준비 중": "Preparing to publish",
 "공식 업무 안내 ↗": "Official service guide ↗",
 "공식 홈페이지 ↗": "Official website ↗",

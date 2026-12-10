@@ -111,3 +111,10 @@
 .advisor-topbar nav.ins-nav a.is-active{background:#182231;color:#fff}
 .advisor-topbar nav.ins-nav a.cta-mini:not(.is-active){background:#eef2f7;color:#182231}
 [data-advisor-panel][hidden]{display:none!important}
+/* INS-TABS-WRAP-001: on phones every tab is visible at once — rows wrap instead of scrolling sideways. */
+@media(max-width:720px){
+  .support-page .advisor-topbar nav,.advisor-topbar nav.ins-nav{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));flex-wrap:wrap;overflow:visible;gap:6px;padding-right:0;-webkit-mask-image:none;mask-image:none}
+  .support-page .advisor-topbar nav a,.advisor-topbar nav.ins-nav a{justify-content:center;text-align:center;white-space:normal!important;line-height:1.25;min-height:40px;padding:6px 6px;font-size:13px;border:1px solid var(--line,#dfe5ec);border-radius:12px}
+  .support-page .advisor-topbar nav a.is-active,.advisor-topbar nav.ins-nav a.is-active{border-color:#182231}
+  .primary-tabs,.sub-tabs{flex-wrap:wrap!important;overflow:visible!important;margin-left:0!important;margin-right:0!important;padding:0 0 4px!important;row-gap:6px}
+}
