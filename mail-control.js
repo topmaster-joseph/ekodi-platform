@@ -170,7 +170,17 @@ export async function googleAccessForAccount(env, db, account){
   if(!googleMailConfigured(env)||!mailCredentialReady(env))throw Object.assign(new Error('Google Mail OAuth 구성이 아직 준비되지 않았습니다.'),{code:'MAIL_GOOGLE_NOT_CONFIGURED',status:503});
   const row=await credentialForAccount(db,account.id); if(!row)throw Object.assign(new Error('메일 계정 인증이 필요합니다.'),{code:'MAIL_ACCOUNT_NOT_CONNECTED',status:409});
   const credential=await decryptMailCredential(env,row); if(!credential.refreshToken)throw Object.assign(new Error('메일 계정 재연결이 필요합니다.'),{code:'MAIL_REFRESH_TOKEN_MISSING',status:409});
-  const token=await refreshGoogleMailToken(env,credential.refreshToken);
+  let token;
+  try{token=await refreshGoogleMailToken(env,credential.refreshToken)}catch(error){
+    // EKODI-MAIL-REAUTH-DETECT-001: 갱신 열쇠가 만료·취소(invalid_grant)되면 계정을 '다시 연결 필요'로 표시해 화면·점검에 드러낸다.
+    if(error?.googleError==='invalid_grant'){
+      const at=new Date().toISOString();
+      try{await db.prepare("UPDATE mail_accounts SET connection_status='reauth_required',last_error=?,updated_at=? WHERE id=?").bind('Google 연결이 만료되었습니다. 다시 연결해 주세요.',at,account.id).run()}catch(e){console.error('EKODI Mail reauth mark',e?.message||e)}
+      throw Object.assign(new Error('메일 계정을 다시 연결해 주세요.'),{code:'MAIL_REAUTH_REQUIRED',status:409});
+    }
+    if(error?.googleError==='invalid_client'||error?.googleError==='unauthorized_client')throw Object.assign(new Error('Google 연결 설정(클라이언트 비밀번호)을 확인해 주세요.'),{code:'MAIL_GOOGLE_CLIENT_INVALID',status:503});
+    throw error;
+  }
   await db.prepare('UPDATE mail_credentials SET last_refreshed_at=?,updated_at=? WHERE account_id=?').bind(new Date().toISOString(),new Date().toISOString(),account.id).run();
   return{accessToken:token.access_token,scopes:row.scopes||'',credentialRow:row};
 }
