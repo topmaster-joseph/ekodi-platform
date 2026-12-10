@@ -64,3 +64,20 @@
   $('#advisorConsultForm')?.addEventListener('submit',submit); $('#advisorCarrierSelect')?.addEventListener('change',applyCarrierContext);
   loadProfile();
 })();
+/* INS-TABS-SIMPLE-001: the advisor page is one tab at a time (소개 · 상담원칙 · 상담과정 · 모집인 확인 · 상담 요청). */
+(()=>{
+  const panels=[...document.querySelectorAll('[data-advisor-panel]')];
+  const tabs=[...document.querySelectorAll('[data-advisor-tab]')];
+  if(!panels.length)return;
+  const ids=new Set(panels.map(p=>p.dataset.advisorPanel));
+  const show=(scroll)=>{
+    const want=location.hash.replace(/^#/,'');
+    const id=ids.has(want)?want:'about';
+    for(const p of panels)p.hidden=p.dataset.advisorPanel!==id;
+    for(const t of tabs){const on=t.dataset.advisorTab===id;t.classList.toggle('is-active',on);if(on)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');}
+    document.querySelector('[data-advisor-tab].is-active')?.scrollIntoView?.({block:'nearest',inline:'center'});
+    if(scroll)window.scrollTo({top:0});
+  };
+  window.addEventListener('hashchange',()=>show(true));
+  show(false);
+})();
