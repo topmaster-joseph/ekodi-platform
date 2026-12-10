@@ -29,8 +29,12 @@
       proposed:[['trust','신뢰 수준','choice',[['verified','검증됨(운영자·시스템 확인)'],['low_trust','저신뢰(자기신고·브라우저)']]],['member_claimable','회원 신청 허용','bool'],['enabled','운영','bool']]},
   };
   const STATUS={pending:'대기',applied:'적용',rejected:'반려',cancelled:'철회',stale:'변경 충돌'};
-  const ACTION={propose:'요청',apply:'적용',reject:'반려',cancel:'철회',stale:'충돌 감지',view_member_ledger:'회원 원장 조회'};
+  const ACTION={propose:'요청',apply:'적용',reject:'반려',cancel:'철회',stale:'충돌 감지',view_member_ledger:'회원 원장 조회',idea_reward:'아이디어 보상'};
+  const IDEA_TIER_LABEL={small:'작은 개선 100P',medium:'기능 개선 300P',large:'큰 개선 1000P'};
   const ERR={
+    POINT_IDENTITY_NOT_LINKED:'로그인 계정이 에코디 회원과 연결되어 있지 않아 지급할 수 없습니다.',POINT_IDEA_REWARD_LIMIT:'이 회원은 최근 30일 아이디어 보상 상한(10건)에 도달했습니다.',
+    POINT_IDEA_ALREADY_REWARDED:'이미 보상한 아이디어입니다.',INVALID_ADMIN_IDEA:'아이디어 번호나 등급이 올바르지 않습니다.',idea_not_found:'아이디어를 찾을 수 없습니다.',
+    feedback_store_unavailable:'아이디어 저장소에 연결할 수 없습니다.',invalid_idea_reward:'보상 요청 형식이 올바르지 않습니다.',
     points_policy_write_not_active:'정책 변경 기능이 아직 비활성 상태입니다. 운영 승인 후 활성화됩니다.',
     SECOND_APPROVER_REQUIRED:'경제적 가치가 있는 변경은 요청자가 아닌 다른 최고관리자가 승인해야 합니다.',
     LOW_TRUST_RULE_LIMIT:'저신뢰 활동(활동시간·초대)은 서버 상한(1회 5P 등)을 넘길 수 없습니다.',
@@ -74,6 +78,8 @@
     <section class="point-box"><h3>승인 대기·처리 이력</h3><div class="point-scroll"><table data-gv-requests></table></div></section>
     <section class="point-box"><h3>이상 징후 (자동 탐지)</h3><div data-gv-anomalies class="point-help">—</div>
       <div class="point-scroll"><table data-gv-anomaly-table></table></div></section>
+    <section class="point-box"><h3>개선 아이디어 반영 보상</h3><p class="point-help">사이트에 반영한 아이디어의 등급을 누르면 바로 지급됩니다(최고관리자 1인 확인, 아이디어당 1회, 회원당 30일 10건). 로그인 상태로 낸 아이디어만 보상할 수 있습니다.</p>
+      <div class="point-scroll"><table data-gv-ideas></table></div></section>
     <section class="point-box"><h3>활동 증빙 확인 대기</h3><div class="point-scroll"><table data-gv-claims></table></div></section>
     <section class="point-box"><h3>사이트별 활동 증빙 어댑터</h3><div class="point-scroll"><table data-gv-adapters></table></div></section>
     <section class="point-box"><h3>회원 거래 감사 조회</h3>
@@ -168,6 +174,21 @@
     const note=prompt(approve?'승인 메모(선택)':'반려 사유');if(note===null)return;
     void act('/claims/'+id+'/decision',{approve,note:note||null},approve?'증빙을 승인했습니다. 적립 결과는 원장에 기록됩니다.':'증빙을 반려했습니다.');
   }
+  function ideaReward(id,tier){
+    const note=prompt(IDEA_TIER_LABEL[tier]+' 지급 — 반영 내용 메모(선택, 감사 기록에 남습니다)');if(note===null)return;
+    void act('/idea-rewards/'+encodeURIComponent(id),{tier,note:note||null},IDEA_TIER_LABEL[tier]+'을(를) 지급했습니다. 원장과 감사 기록에 남았습니다.');
+  }
+  async function loadIdeas(){
+    try{
+      const r=await call('/idea-rewards');
+      table($('[data-gv-ideas]'),[['created_at','접수',(td,x)=>td.textContent=when(x.created_at)],['site_key','사이트'],['message','아이디어'],
+        ['eligible','로그인',(td,x)=>td.textContent=x.eligible?'예':'아니요(보상 불가)'],
+        ['id','보상',(td,x)=>{if(x.rewarded_at){td.textContent=(IDEA_TIER_LABEL[x.reward_tier]||'지급됨')+' · '+when(x.rewarded_at);return;}
+          if(!x.eligible){td.textContent='—';return;}
+          buttons(td,Object.keys(IDEA_TIER_LABEL).map(t=>[IDEA_TIER_LABEL[t],()=>ideaReward(x.id,t)]));}]],
+        Array.isArray(r.items)?r.items:[],'접수된 개선 아이디어가 없습니다.');
+    }catch(e){$('[data-gv-ideas]').replaceChildren();const c=$('[data-gv-ideas]').insertRow().insertCell();c.textContent=e.shown?e.message:'아이디어 목록을 불러오지 못했습니다.';}
+  }
   function anomalyAction(id,statusValue){
     const note=statusValue==='resolved'?prompt('종결 사유 (5자 이상, 감사 기록에 남습니다)'):'';
     if(note===null)return;
@@ -187,6 +208,7 @@
   async function refresh(){
     if(busy)return;busy=true;
     try{
+      void loadIdeas();
       const [gov,scanBody]=await Promise.all([call('/governance'),call('/scan').catch(()=>({scan:null}))]);
       const g=gov.governance||{},scan=scanBody.scan;
       const k=g.kpis||{};

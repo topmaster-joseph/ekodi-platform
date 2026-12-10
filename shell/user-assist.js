@@ -10,7 +10,9 @@
 if(window.__EKODI_USER_ASSIST_BOOTED)return;
 window.__EKODI_USER_ASSIST_BOOTED=true;
 
-const VERSION='3';
+const VERSION='4';
+// 개선 아이디어 보상(2026-12-11): ekodi.kr 에서 로그인한 상태면 로그인 증명(토큰)을 함께 보내 서버가 검증한다.
+const AUTH_STORAGE_KEY='sb-renzehysxirjilvdxacv-auth-token';
 const ORIGIN='https://ekodi.kr';
 const FEEDBACK_API=`${ORIGIN}/api/site-ai/feedback`;
 const STYLE_HREF=`${ORIGIN}/shell/user-assist.css?v=${VERSION}`;
@@ -52,6 +54,11 @@ function makeDraggable(root,tab,onTap){
   tab.addEventListener('keydown',e=>{if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
     const cur=root.hasAttribute('data-ekodi-assist-pos')?Number(root.getAttribute('data-ekodi-assist-pos'))/100:root.getBoundingClientRect().top/Math.max(1,window.innerHeight);const next=clampRatio(cur+(e.key==='ArrowUp'?-.05:.05));placeRoot(root,next);savePos(next)});
 }
+function loginToken(){
+  if(location.hostname!=='ekodi.kr')return '';
+  try{const s=JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY)||'null');const t=String(s?.access_token||'');
+    const exp=Number(s?.expires_at||0);return t&&(!exp||exp*1000>Date.now()+30000)?t:''}catch{return ''}
+}
 function applyEasy(on){
   document.documentElement.toggleAttribute('data-ekodi-easy',Boolean(on));
   const toggle=document.querySelector('[data-ekodi-assist-easy]');
@@ -92,7 +99,11 @@ function build(){
   const note=el('small',{class:'ekodi-assist-note'},'이름·연락처는 적지 않아도 됩니다. 적힌 연락처는 자동으로 가려집니다.');
   const send=el('button',{type:'submit',class:'ekodi-assist-send'},'보내기');
   const status=el('p',{class:'ekodi-assist-status',role:'status','aria-live':'polite'});
-  form.append(select,text,note,send,status);
+  const reward=el('small',{class:'ekodi-assist-note ekodi-assist-reward',hidden:''});
+  const syncReward=()=>{const idea=select.value==='idea';reward.hidden=!idea;
+    if(idea)reward.textContent=loginToken()?'로그인 상태입니다. 아이디어가 반영되면 에코디 포인트(100~1000P)로 보상해 드립니다.':'로그인한 상태로 보내 주시면 반영 시 에코디 포인트로 보상해 드립니다.';};
+  select.addEventListener('change',syncReward);
+  form.append(select,text,reward,note,send,status);
 
   panel.append(head,easy,my,report,form);
   root.append(tab,panel);
@@ -112,7 +123,8 @@ function build(){
     if(message.length<4){status.textContent='불편한 점을 조금만 더 적어 주세요.';text.focus();return;}
     sending=true;send.disabled=true;status.textContent='보내는 중…';
     try{
-      const post=(category,body)=>fetch(FEEDBACK_API,{method:'POST',mode:'cors',credentials:'omit',headers:{'content-type':'application/json'},
+      const token=select.value==='idea'?loginToken():'';
+      const post=(category,body)=>fetch(FEEDBACK_API,{method:'POST',mode:'cors',credentials:'omit',headers:{'content-type':'application/json',...(token&&category==='idea'?{authorization:'Bearer '+token}:{})},
         body:JSON.stringify({category,message:body,path:location.pathname,easyMode:document.documentElement.hasAttribute('data-ekodi-easy')})});
       let response=await post(select.value,message);
       let data=await response.json().catch(()=>({}));
