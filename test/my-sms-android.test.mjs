@@ -155,3 +155,17 @@ test('android core unit tests pass when a JDK is available',{skip:spawnSync('jav
   const result=execFileSync('java',['-cp',out,'BridgeCoreTest'],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
   assert.match(result,/all BridgeCore tests passed/);
 });
+
+test('emulator smoke lane is read-only and production never ships a debuggable APK',()=>{
+  const smoke=read('.github/workflows/ekodi-sms-android-smoke.yml');
+  assert.match(smoke,/permissions:\n  contents: read/);
+  assert.doesNotMatch(smoke,/secrets\./);
+  assert.match(smoke,/DEBUGGABLE=1/);
+  assert.match(smoke,/emulator-smoke\.sh/);
+  const script=read(APP+'emulator-smoke.sh');
+  assert.match(script,/grep -q '482913' && fail 'OTP digits reached app storage unmasked'/);
+  assert.match(script,/evil\.example/);
+  assert.doesNotMatch(read('scripts/build-ekodi-sms-android-release.sh'),/DEBUGGABLE/);
+  assert.doesNotMatch(read('.github/workflows/deploy-my.yml'),/DEBUGGABLE/);
+  assert.match(read(APP+'build.sh'),/\[ "\$\{DEBUGGABLE:-0\}" = 1 \] && debug_flag=\(--debug-mode\)/);
+});
