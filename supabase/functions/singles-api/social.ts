@@ -13,6 +13,12 @@ async function many(query:any){const {data,error}=await query;if(error)throw err
 async function membership(admin:Admin,id:string){return one(admin.from('singles_memberships').select('status,base_consent,religion_consent,age_19_confirmed,adult_verified_at,discoverable').eq('user_id',id))}
 const active=(m:any)=>m?.status==='active'&&m.base_consent===true&&m.age_19_confirmed===true;
 const verified=(m:any)=>active(m)&&Boolean(m.adult_verified_at);
+// 행사·모임 대상 나이: 0 = 전 연령, 19 = 만 19세 이상. 대상 나이 열(min_age)이 DB에 생기기 전에는
+// 모든 행사·모임을 만 19세 이상으로 본다(값이 없으면 19).
+export function rsvpRequiresAdultVerification(ev:{fee_krw?:number|null,min_age?:number|null}){
+ const fee=Number(ev?.fee_krw||0),age=ev?.min_age==null?19:Number(ev.min_age);
+ return fee>0&&age>=19;
+}
 // 유료회원 모델(2026-10-28): SINGLES_REQUEST_BILLING_ENABLED=true이면 가입비를 낸 유료회원만 회원 기능을 쓴다.
 const paidModel=()=>requestBilling();
 export const SUBSCRIPTION_CODES=['sub_1d','sub_10d','sub_20d','sub_30d'];
@@ -275,7 +281,12 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
  }
  const rsvpId=match(p,/^\/events\/([0-9a-f-]{36})\/rsvp$/i);
  if(rsvpId&&method==='POST'){
-  if(!verified(m))return reply(req,{error:'adult_verification_required'},403);
+  // 2026-12-10 소유자 결정: 참가비가 있고 대상이 만 19세 이상인 행사·모임만 본인인증(성인 확인)을 요구한다.
+  // 무료 행사·모임과 전 연령 행사는 회원 참여 동의(만 19세 이상 자기확인 포함)로 신청할 수 있다.
+  const target=await one(admin.from('singles_events').select('fee_krw').eq('id',rsvpId).eq('state','published'));
+  if(!target)return reply(req,{error:'event_not_available'},409);
+  if(!active(m))return reply(req,{error:'membership_consent_required'},403);
+  if(rsvpRequiresAdultVerification(target)&&!verified(m))return reply(req,{error:'adult_verification_required'},403);
   if(!await subscribed(admin,userId))return reply(req,{error:paidModel()?'paid_membership_required':'community_subscription_required'},402);
   const {data,error}=await admin.rpc('singles_event_rsvp',{p_user:userId,p_event:rsvpId});
   if(error){const msg=String(error.message||'');
