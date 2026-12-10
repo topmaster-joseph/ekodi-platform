@@ -38,6 +38,7 @@ test('mobile header never shows a clipped brand next to logged-in controls', asy
 test('phone tabs wrap so every menu is visible without sideways scrolling (INS-TABS-WRAP-001)', async () => {
   const css = await read('support.css');
   const block = css.slice(css.indexOf('INS-TABS-WRAP-001'));
-  assert.match(block, /nav\.ins-nav\{flex-wrap:wrap;overflow:visible/);
+  assert.match(block, /nav\.ins-nav\{display:grid!important;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(block, /white-space:normal!important/);
   assert.match(block, /\.primary-tabs,\.sub-tabs\{flex-wrap:wrap!important;overflow:visible!important/);
 });
