@@ -189,3 +189,11 @@ test('SMS page paints its own dark mode so mobile browsers do not force-darken i
   assert.match(dark, /\.sms-main h1/);
   assert.match(dark, /html:has\(body\[data-ekodi-feature="sms-bridge"\]\)\{background:#0f1512/);
 });
+
+test('dark mode secondary and destructive buttons are not white blocks with pale text', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../my/sms/styles.css', import.meta.url), 'utf8');
+  const dark = css.slice(css.indexOf('@media (prefers-color-scheme:dark)'));
+  assert.match(dark, /\.sms-main \.ghost\{background:transparent!important;color:#e9f1eb!important/);
+  assert.match(dark, /\.sms-main \.ghost\.danger\{color:#ff8589!important/);
+});
