@@ -95,7 +95,8 @@ test('routing: legacy cgma path, per-site path, shared signer path; reserved or 
   assert.equal(edocRoute('/api/workspace-edocs/sign').signer, true);
   assert.equal(edocRoute('/api/workspace-edocs/sign/file').sub, '/sign/file');
   assert.equal(edocRoute('/api/workspace-edocs/'), null);
-  assert.equal(edocRoute('/api/workspace-edocs/overview'), null);
+  assert.equal(edocRoute('/api/workspace-edocs/overview').overview, true, '최고관리자 전체 현황');
+  assert.equal(edocRoute('/api/workspace-edocs/shared'), null);
   assert.equal(edocRoute('/api/workspace-edocs/Bad_Slug'), null);
   assert.equal(isEdocApiPath('/api/workspace-edocsx'), false);
 });
@@ -159,7 +160,7 @@ test('sites are isolated: lists, details and authority never cross sites', async
   // Cross-site writes are refused before authority.
   const cross = await handleWorkspaceEdocs(new Request(ORIGIN + '/api/workspace-edocs/ekodichurch', { method: 'POST', headers: { origin: 'https://evil.example', 'x-ekodi-edoc-request': '1', 'content-type': 'application/json' }, body: '{}' }), { DB: d1() }, {});
   assert.equal(cross.status, 403);
-  assert.equal((await call('/api/workspace-edocs/overview')).status, 404);
+  assert.equal((await call('/api/workspace-edocs/overview', { as: 'church' })).status, 403, '전체 현황은 최고관리자만');
 });
 
 test('고급 구독: a free site archives only; signing needs premium; only the super admin changes the plan', async () => {
@@ -207,4 +208,36 @@ test('에코디 직영 사이트는 기본 고급, 외부·새 사이트는 기�
   const broken = { DB: { prepare() { throw new Error('no such table'); } } };
   assert.equal((await resolveSitePlan(broken, 'ekodichurch')).plan, 'premium');
   assert.equal((await resolveSitePlan(broken, 'pizzamaru')).plan, 'free');
+});
+
+test('최고관리자: 모든 사이트 전자문서 현황을 한 번에 보고, 등급·필수 문서·사이트 화면 주소까지 확인', async () => {
+  const { env, call } = setup();
+  const raw = env.DB;
+  await raw.prepare("CREATE TABLE IF NOT EXISTS customer_tenants (slug TEXT, name TEXT, status TEXT)").run();
+  for (const [slug, name] of [['ekodi-church', '에코디교회'], ['cgma', '청계면상인회'], ['pizzamaru', '피자마루 목포대점']])
+    await raw.prepare("INSERT INTO customer_tenants (slug,name,status) VALUES (?,?,'active')").bind(slug, name).run();
+  const arc = await (await call('/api/workspace-edocs/ekodichurch', { method: 'POST', body: { title: '공동의회 결의', category: '공동의회 결의', mode: 'archive', content_kind: 'text', body_text: '예산 결의', signers: [] } })).json();
+  const archivedRes = await call(`/api/workspace-edocs/ekodichurch/${arc.id}/archive`, { method: 'POST', body: {} });
+  assert.equal(archivedRes.status, 200, JSON.stringify(await archivedRes.clone().json()));
+  await call('/api/workspace-edocs/ekodichurch', { method: 'POST', body: { title: '제직회', category: '당회·제직회 회의록', signers: [{ role_title: '서기', signer_name: '' }] } });
+  await call('/api/workspace-edocs/pizzamaru/plan', { method: 'PUT', body: { plan: 'premium', note: '시범' } });
+  // 최고관리자만.
+  assert.equal((await call('/api/workspace-edocs/overview', { as: 'church' })).status, 403);
+  assert.equal((await call('/api/workspace-edocs/overview', { as: '' })).status, 401);
+  assert.equal((await call('/api/workspace-edocs/overview', { method: 'POST', body: {} })).status, 405);
+  const d = await (await call('/api/workspace-edocs/overview')).json();
+  assert.equal(d.ok, true);
+  const by = Object.fromEntries(d.sites.map(s => [s.tenant, s]));
+  assert.deepEqual(Object.keys(by).sort(), ['cgma', 'ekodi-church', 'pizzamaru']);
+  assert.equal(by['ekodi-church'].label, '에코디교회');
+  assert.equal(by['ekodi-church'].admin_path, '/ekodichurch/admin/edocs');
+  assert.equal(by.cgma.admin_path, '/cgma/admin/edocs');
+  assert.deepEqual([by['ekodi-church'].total, by['ekodi-church'].status.archived, by['ekodi-church'].status.draft], [2, 1, 1]);
+  assert.equal(by['ekodi-church'].required.find(r => r.category === '공동의회 결의').completed, 1);
+  assert.equal(by['ekodi-church'].required_done, 1);
+  assert.deepEqual([by.pizzamaru.plan, by.pizzamaru.plan_source, by.pizzamaru.can_sign], ['premium', 'manual', true]);
+  assert.deepEqual([by.cgma.plan, by.cgma.plan_source], ['premium', 'ekodi-operated']);
+  assert.equal(d.totals.sites, 3);
+  assert.equal(d.billing_enabled, false);
+  assert.ok(!JSON.stringify(d).includes('signature') && !JSON.stringify(d).includes('link_token'), '내용·서명·링크는 담지 않음');
 });

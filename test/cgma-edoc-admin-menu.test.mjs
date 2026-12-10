@@ -112,7 +112,7 @@ test('every site admin menu carries 전자문서 · 서명 next to 문서함, an
   assert.equal(edocApiBase('ekodichurch'), '/api/workspace-edocs/ekodichurch');
   assert.equal(edocApiBase('../x'), '/api/cgma/edocs', 'never builds an arbitrary path');
   const module = await read('cgma-edoc-admin.js');
-  assert.match(module, /fetch\(apiBase\+path/);
+  assert.match(module, /fetch\(\(options\.absolute\?'':apiBase\)\+path/, 'site API by default; only the platform overview/plan calls are absolute');
   assert.match(signRequestText({ doc_no: 'EKODICHURCH-2026-0001', title: '제직회 회의록' }, [], '에코디교회'), /^\[에코디교회 전자서명 요청\]/);
 });
 
@@ -124,4 +124,13 @@ test('휴대폰: 전자문서 화면은 화면 폭을 넘지 않고, 사이트 �
   const s = await read('workspace-admin-page.js');
   assert.match(s, /'ekodichurch':'에코디교회'/);
   assert.match(s, /function revealActiveAdminTab\(\)/);
+});
+
+test('최고관리자는 전자문서 화면에서 모든 사이트 현황을 보고 등급을 바꾸며 각 사이트 화면으로 들어간다', async () => {
+  const js = await read('cgma-edoc-admin.js');
+  assert.match(js, /async function showOverview\(\)/);
+  assert.match(js, /request\(WORKSPACE_API\+'overview',\{absolute:true\}\)/);
+  assert.match(js, /if\(plan\.can_change\)\{\n      children\.push\(button\('전체 사이트 현황'/, '버튼은 최고관리자(등급 변경 권한)에게만');
+  assert.match(js, /\$\{WORKSPACE_API\}\$\{encodeURIComponent\(site\.tenant\)\}\/plan/);
+  assert.match(js, /attrs:\{href:site\.admin_path\}/);
 });
