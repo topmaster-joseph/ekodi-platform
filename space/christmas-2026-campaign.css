@@ -142,3 +142,13 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
  .christmas-page .christmas-photo-grid{grid-template-columns:1fr}
 }
 .christmas-page .christmas-photo-grid img[height="1400"]{object-position:center 35%}
+/* Sticky tab bar (6 tabs incl. 성탄 격려 메시지); one scrollable row on phones */
+.christmas-page .christmas-tabs{position:sticky;top:var(--christmas-tabs-top,0px);z-index:20;grid-template-columns:repeat(6,minmax(0,1fr));box-shadow:0 4px 14px rgba(24,60,50,.08);scroll-margin-top:0}
+.christmas-page [data-christmas-panel]{scroll-margin-top:calc(var(--christmas-tabs-top,0px) + 70px)}
+.christmas-page .christmas-messages-panel>.christmas-message-board{margin-top:0}
+@media(max-width:860px){.christmas-page .christmas-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){
+ .christmas-page .christmas-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;border-radius:10px}
+ .christmas-page .christmas-tabs::-webkit-scrollbar{display:none}
+ .christmas-page .christmas-tabs a,.christmas-page .christmas-tabs a:last-child{flex:0 0 auto;grid-column:auto;padding:.45rem .85rem;min-height:40px;scroll-snap-align:start;white-space:nowrap}
+}

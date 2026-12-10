@@ -31,3 +31,20 @@ test('Christmas detail page has a 관련사진 tab with the seven preparation ph
     const jpg=await readFile(new URL('../space/'+file,import.meta.url));assert.equal(jpg[0],0xff);assert.ok(jpg.length<300*1024);
   }
 });
+
+test('Christmas tabs include the message board as a panel and stay sticky; contact-less accounts fall back to the guest form',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {renderMissionChristmas2026}=await import('../mission-christmas-2026-page.js');
+  const act=[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}];
+  const r=renderMissionChristmas2026({activities:act});const html=typeof r==='string'?r:await r.text();
+  assert.ok(html.indexOf('data-christmas-tab="photos"')<html.indexOf('data-christmas-tab="messages"'));
+  assert.ok(html.indexOf('data-christmas-tab="messages"')<html.indexOf('data-christmas-tab="apply"'));
+  assert.match(html,/<section class="christmas-messages-panel" id="messages" data-christmas-panel[^>]*><section class="christmas-message-board"/);
+  const css=await readFile(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
+  assert.match(css,/\.christmas-page \.christmas-tabs\{position:sticky;top:var\(--christmas-tabs-top,0px\)/);
+  const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
+  assert.match(js,/--christmas-tabs-top/);
+  assert.match(js,/d\.error==='CONTACT_REQUIRED'\)\{document\.dispatchEvent\(new CustomEvent\('ekodi:christmas-contact-fallback',\{detail:\{kind:'cooperation'/);
+  assert.match(js,/guests\.forEach\(f=>f\.hidden=signed&&f\.dataset\.christmasFallback!=='1'\)/);
+  assert.match(js,/if\(token\(\)&&f\.dataset\.christmasFallback!=='1'\)\{sync\(\);return\}/);
+});
