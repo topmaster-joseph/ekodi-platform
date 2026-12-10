@@ -83,7 +83,7 @@ test('masking and site key helpers', () => {
 
 test('shared footer loads the assist tab once; assist stays off private surfaces and uses no inline style', async () => {
   const [footer, assist, css] = await Promise.all([read('shell/user-ui-footer.js'), read('shell/user-assist.js'), read('shell/user-assist.css')]);
-  assert.match(footer, /https:\/\/ekodi\.kr\/shell\/user-assist\.js\?v=1/);
+  assert.match(footer, /https:\/\/ekodi\.kr\/shell\/user-assist\.js\?v=2/);
   assert.match(footer, /loadUserAssist\(\);\}/);
   for (const segment of ['admin', 'auth', 'my', 'pay', 'sign']) assert.match(assist, new RegExp(`'${segment}'`));
   assert.match(assist, /data-ekodi-user-assist/);
@@ -97,4 +97,14 @@ test('/my shows 내 기록 한눈에 with real destinations', async () => {
   const html = await read('my/index.html');
   assert.match(html, /data-ekodi-my-records="v1"/);
   for (const href of ['/my/points/', '/notifications/', '/print/designs/', '/print/status/', '/my/approvals/']) assert.ok(html.includes(`href="${href}"`), href);
+});
+
+test('help tab can be dragged up/down (pointer + Alt+arrows), remembered per device, without inline style', async () => {
+  const [assist, css] = await Promise.all([read('shell/user-assist.js'), read('shell/user-assist.css')]);
+  assert.match(assist, /pointerdown/); assert.match(assist, /pointermove/); assert.match(assist, /ArrowUp/);
+  assert.match(assist, /ekodi\.userAssist\.pos/); assert.match(assist, /data-ekodi-assist-pos/);
+  assert.doesNotMatch(assist, /\.style\.|cssText|innerHTML/);
+  for (const n of [8, 50, 90]) assert.match(css, new RegExp(`data-ekodi-assist-pos="${n}"\\]\\{top:${n}vh\\}`));
+  assert.match(css, /touch-action:none/);
+  assert.match(assist, /\['idea','개선 아이디어'\]/);
 });
