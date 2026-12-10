@@ -516,7 +516,7 @@ const cheonggyeKeep = (mirror = [], members = []) => { const map = new Map(mirro
   return m => map.get(cheonggyeKey(m.store,m.name)) || orphan.get(m.no) || {}; };
 function cheonggyeMirrorRows(members, mirror = []) { const keep = cheonggyeKeep(mirror, members);
   return members.map(m => { const old = keep(m); const status = cheonggyeYear(old.status) ? '' : (old.status||'');
-    return [m.no, m.joinedAt, m.category||'', m.store, m.name, m.note||'', m.year||status, old.phone||'', old.memo||'']; }); }
+    return [m.no, m.joinedAt, m.category||'', m.store, m.name, m.note||'', m.year||status, m.phoneEdit !== undefined ? m.phoneEdit : (old.phone||''), old.memo||'']; }); }
 function cheonggyeMirrorStale(snapshot) {
   const want = JSON.stringify(cheonggyeMirrorRows(snapshot.members, snapshot.mirror).map(r => r.map(String)));
   const have = JSON.stringify(snapshot.mirror.map(m => [m.no, m.joinedAt, m.category, m.store, m.name, m.note, m.status||'', m.phone||'', m.memo||''].map(String)));
@@ -537,7 +537,9 @@ function parseCheonggye(values) {
     .filter(row => row.no || row.joinedAt || row.category || row.store || row.name || row.note);
 }
 function normalizeMember(body = {}) {
-  return { joinedAt:cheonggyeDate(body.joinedAt), category:String(body.category||'').trim(), store:String(body.store||'').trim(), name:String(body.name||'').trim(), amount:cheonggyeAmount(body.amount), note:String(body.note||'').trim(), year:cheonggyeYear(body.year) };
+  // 연락처는 원본 장부에 없고 '웹관리' H열에만 있다. 보낸 경우에만 고친다(phoneEdit), 안 보내면 기존 값 유지.
+  const phone = Object.prototype.hasOwnProperty.call(body, 'phone') ? { phoneEdit:String(body.phone ?? '').replace(/[<>]/g,'').trim().slice(0,30) } : {};
+  return { joinedAt:cheonggyeDate(body.joinedAt), category:String(body.category||'').trim(), store:String(body.store||'').trim(), name:String(body.name||'').trim(), amount:cheonggyeAmount(body.amount), note:String(body.note||'').trim(), year:cheonggyeYear(body.year), ...phone };
 }
 async function cheonggyeAudit(env, session, action, memberNo, detail = '') {
   const createdAt = new Date().toISOString();
@@ -784,7 +786,7 @@ async function autoActivatePrimary(env,id){
 }
 
 // 테스트 전용: 시트 접근 토큰을 직접 넘겨 원본·웹관리 동기 규칙을 검증한다(라우트는 사용하지 않음).
-export const cheonggyeMemberSheetOps = Object.freeze({ list:cheonggyeList, create:cheonggyeAppend, update:cheonggyeUpdate, remove:cheonggyeDelete });
+export const cheonggyeMemberSheetOps = Object.freeze({ list:cheonggyeList, create:cheonggyeAppend, update:cheonggyeUpdate, remove:cheonggyeDelete, normalize:normalizeMember });
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(BASE)) return null;
