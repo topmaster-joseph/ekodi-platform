@@ -385,6 +385,69 @@ async function uploadChannelVideo(request, env, identity, subject, channelId) {
   }
 }
 
+// YOUTUBE-PENDING-IMPORT-003 · 운영자가 맡겨 둔 영상을, 해당 사이트가 유튜브 채널을 연결하면 자동으로 올린다.
+// 원본은 허용된 GitHub 임시 media/ 브랜치(업로드 후 삭제)에서만 가져오고 에코디 저장소에는 남기지 않는다.
+// 완료 기록은 감사기록(youtube_import_done)에 남기고, 공개 링크만 /v1/public/youtube-imports 로 보여 준다.
+export const PENDING_YOUTUBE_IMPORTS = Object.freeze([
+  {key:'kpmc-2026-12-05-1',subjectType:'workspace',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
+    sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-1.mp4',
+    title:'재한 전주 미얀마 유학생 모임(KPMC) 순회 성탄찬양 · 에코디교회 2026.12.05 (1/2)',
+    description:'재한 전주 미얀마 유학생 모임(KPMC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
+  {key:'kpmc-2026-12-05-2',subjectType:'workspace',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
+    sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-2.mp4',
+    title:'재한 전주 미얀마 유학생 모임(KPMC) 순회 성탄찬양 · 에코디교회 2026.12.05 (2/2)',
+    description:'재한 전주 미얀마 유학생 모임(KPMC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
+]);
+export function pendingImportSourceAllowed(value) {
+  try { const u = new URL(String(value||'')); return u.protocol==='https:' && u.hostname==='raw.githubusercontent.com' && /^\/topmaster-joseph\/[a-z0-9-]+\/media\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.mp4$/.test(u.pathname); }
+  catch { return false; }
+}
+async function importAuditRows(env, key) {
+  const rows = await env.DB.prepare(`SELECT action,detail,created_at FROM marketing_publication_audit WHERE action IN ('youtube_import_done','youtube_import_started','youtube_import_failed') AND detail LIKE ? ORDER BY id DESC LIMIT 20`).bind(`%"key":"${key}"%`).all();
+  return rows.results || [];
+}
+export async function runPendingYoutubeImports(env, items = PENDING_YOUTUBE_IMPORTS, now = Date.now()) {
+  const results = [];
+  for (const item of items) {
+    if (!pendingImportSourceAllowed(item.sourceUrl)) { results.push({key:item.key,status:'source_blocked'}); continue; }
+    const history = await importAuditRows(env,item.key);
+    if (history.some(r=>r.action==='youtube_import_done')) { results.push({key:item.key,status:'done'}); continue; }
+    const started = history.find(r=>r.action==='youtube_import_started');
+    if (started && now - Date.parse(started.created_at) < 20*60*1000) { results.push({key:item.key,status:'in_progress'}); continue; }
+    if (history.filter(r=>r.action==='youtube_import_failed').length >= 6) { results.push({key:item.key,status:'gave_up'}); continue; }
+    const marks = item.subjectKeys.map(()=>'?').join(',');
+    const channel = await env.DB.prepare(`SELECT id,subject_type,subject_key,workspace_id,external_account_id,credential_ref,config_json FROM marketing_publish_channels
+      WHERE provider='youtube' AND status='active' AND credential_ref LIKE 'oauth:%' AND subject_type=? AND subject_key IN (${marks}) ORDER BY id DESC LIMIT 1`).bind(item.subjectType,...item.subjectKeys).first();
+    if (!channel) { results.push({key:item.key,status:'waiting_channel'}); continue; }
+    const subject = {type:channel.subject_type,key:channel.subject_key,workspaceId:channel.workspace_id||''};
+    await audit(env,subject,null,'youtube_import_started',JSON.stringify({key:item.key,channelId:channel.id}),'system:pending-import');
+    try {
+      const secret = await managedCredential(env,channel.credential_ref);
+      if (String(secret?.externalAccountId||'') !== String(channel.external_account_id||'')) throw Object.assign(new Error('binding'),{code:'YOUTUBE_CHANNEL_BINDING_MISMATCH'});
+      const source = await fetch(item.sourceUrl,{redirect:'follow'});
+      if (!source.ok) throw Object.assign(new Error('source'),{code:`SOURCE_HTTP_${source.status}`});
+      const bytes = new Uint8Array(await source.arrayBuffer());
+      if (!bytes.byteLength || bytes.byteLength > DIRECT_VIDEO_MAX_BYTES) throw Object.assign(new Error('size'),{code:'SOURCE_SIZE_INVALID'});
+      const config = safeParse(channel.config_json,{});
+      const uploaded = await uploadYoutubeVideoBytes({env,refreshToken:secret.refreshToken,bytes,contentType:'video/mp4',title:item.title,description:item.description,privacyStatus:item.privacy,categoryId:config.categoryId||'22',expectedChannelId:channel.external_account_id});
+      await audit(env,subject,null,'youtube_import_done',JSON.stringify({key:item.key,videoId:uploaded.id,url:`https://www.youtube.com/watch?v=${uploaded.id}`,privacy:item.privacy}),'system:pending-import');
+      results.push({key:item.key,status:'uploaded',videoId:uploaded.id});
+    } catch (error) {
+      await audit(env,subject,null,'youtube_import_failed',JSON.stringify({key:item.key,error:String(error?.code||error?.message||'ERROR').slice(0,80)}),'system:pending-import');
+      results.push({key:item.key,status:'failed',error:error?.code||'ERROR'});
+    }
+  }
+  return results;
+}
+async function listPublicYoutubeImports(request, env) {
+  const rows = await env.DB.prepare(`SELECT action,detail,created_at FROM marketing_publication_audit WHERE action IN ('youtube_import_done','youtube_import_failed') AND actor='system:pending-import' ORDER BY id DESC LIMIT 50`).all();
+  const keys = new Set(PENDING_YOUTUBE_IMPORTS.map(i=>i.key));
+  const items = [];
+  for (const row of rows.results||[]) { const d = safeParse(row.detail,{}); if (!keys.has(d.key)) continue;
+    items.push(row.action==='youtube_import_done'&&d.privacy!=='private'?{key:d.key,status:'done',url:d.url,at:row.created_at}:{key:d.key,status:row.action==='youtube_import_done'?'done':'failed',error:d.error||'',at:row.created_at}); }
+  return json(request,env,{ok:true,pending:PENDING_YOUTUBE_IMPORTS.map(i=>i.key),items});
+}
+
 async function listChannels(request, env, subject) {
   const [result,bindings]=await Promise.all([
     env.DB.prepare(`SELECT id,provider,channel_type,display_name,external_account_id,credential_ref,status,config_json,last_check_at,last_error,created_at,updated_at
@@ -862,6 +925,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null,{status:corsInfo.allowed?204:403,headers:corsInfo.headers});
     if (url.pathname === '/admin' || url.pathname === '/admin/') return Response.redirect('https://admin.ekodi.kr/?route=marketing-ai&source=marketing-publish-api.ekodi.kr',307);
     const baseReady=await schemaReady(env), automationReady=await channelSchemaReady(env), siteBindingReady=await channelSiteBindingSchemaReady(env), serviceBridgeSchema=await channelServiceBridgeSchemaReady(env);
+    if (url.pathname === '/v1/public/youtube-imports' && request.method === 'GET') return listPublicYoutubeImports(request,env);
     if (url.pathname === '/health') return json(request,env,{ok:true,service:'ekodi-marketing-publishing',environment:env.ENVIRONMENT || 'unknown',schemaReady:baseReady,channelAutomationCore:automationReady,channelSiteBindings:siteBindingReady,channelServiceBridgeSchema:serviceBridgeSchema,channelServiceBridgeConfigured:channelServiceBridgeReady(env),scheduler:true,personalBrand:true,workspaceIdentity:true,youtubeOAuth:youtubeConnectionReady(env),credentialVault:channelCredentialReady(env),mutations:String(env.ALLOW_MUTATIONS || 'true') !== 'false'});
     if (!baseReady) return json(request,env,{error:'SCHEMA_NOT_READY'},503);
     if (url.pathname.startsWith('/v1/internal/')) {
@@ -947,7 +1011,9 @@ export default {
     return json(request,env,{error:'NOT_FOUND'},404);
   },
   async scheduled(event, env, ctx) {
+    const scheduledAt0 = ev => new Date(Number(ev?.scheduledTime || Date.now()));
     const tasks = [runScheduler(env)];
+    if (scheduledAt0(event).getUTCMinutes() % 5 === 2) tasks.push(runPendingYoutubeImports(env));
     const scheduledAt = new Date(Number(event?.scheduledTime || Date.now()));
     if (scheduledAt.getUTCMinutes() % 20 === 5 && env.MARKETING_GROWTH?.runGrowthCycle) tasks.push(env.MARKETING_GROWTH.runGrowthCycle({reason:'shared-publishing-cron'}));
     // 하루 한 번 OAuth 토큰 상태 점검(Threads 갱신·Meta 재인증 표시). 토큰 복호화 키를 가진 Growth 서비스가 실행한다.
