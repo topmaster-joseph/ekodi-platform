@@ -24,6 +24,10 @@ export async function ensureOperatorPushSchema(db) {
     id TEXT PRIMARY KEY, owner_email TEXT NOT NULL, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth_secret TEXT NOT NULL,
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_sent_at TEXT, last_status INTEGER, disabled_at TEXT)`).run();
   // operator-push-device-list-20261210: human-readable device label (no phone number is used by web push).
+}
+
+async function ensureDeviceLabelColumn(db) {
+  await ensureOperatorPushSchema(db);
   if (labelColumnReady.has(db)) return;
   try { await db.prepare('ALTER TABLE operator_push_devices ADD COLUMN device_label TEXT').run(); }
   catch (error) { if (!/duplicate column/i.test(String(error?.message || error))) throw error; }
@@ -47,7 +51,7 @@ function endpointKind(endpoint) {
 
 /** Registered devices for one operator. Never exposes the push endpoint or keys. */
 export async function operatorDeviceList(db, email) {
-  await ensureOperatorPushSchema(db);
+  await ensureDeviceLabelColumn(db);
   const rows = (await db.prepare(`SELECT id,endpoint,device_label,created_at,updated_at,last_sent_at,last_status
     FROM operator_push_devices WHERE owner_email=? AND disabled_at IS NULL ORDER BY updated_at DESC LIMIT 20`).bind(email).all()).results || [];
   return rows.map(r => ({ id: String(r.id), label: cleanDeviceLabel(r.device_label) || endpointKind(r.endpoint),
@@ -61,7 +65,7 @@ export function validOperatorSubscription(sub) {
 }
 
 export async function registerOperatorDevice(db, email, sub, now = new Date().toISOString(), deviceLabel = '') {
-  await ensureOperatorPushSchema(db);
+  await ensureDeviceLabelColumn(db);
   await db.prepare(`INSERT INTO operator_push_devices (id,owner_email,endpoint,p256dh,auth_secret,created_at,updated_at,device_label) VALUES (?,?,?,?,?,?,?,?)
     ON CONFLICT(endpoint) DO UPDATE SET owner_email=excluded.owner_email,p256dh=excluded.p256dh,auth_secret=excluded.auth_secret,updated_at=excluded.updated_at,device_label=excluded.device_label,disabled_at=NULL`)
     .bind(crypto.randomUUID(), email, sub.endpoint, sub.keys.p256dh, sub.keys.auth, now, now, cleanDeviceLabel(deviceLabel)).run();
