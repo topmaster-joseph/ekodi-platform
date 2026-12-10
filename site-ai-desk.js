@@ -349,6 +349,97 @@ async function routeGovernedChange(env, deps, { id, siteKey, auth, instruction, 
 }
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 이용자 불편 신고 (EKODI-USER-FEEDBACK-001, 2026-12-10)
+// 모든 공개 페이지의 「불편해요」 버튼이 로그인 없이 보내는 짧은 신고를 받는다.
+// - 개인정보 최소화: 계정·IP·기기 정보를 저장하지 않고, 본문의 전화·이메일·카드·주민번호 꼴 숫자는 가린다.
+// - 남용 방지: 보안 경계의 민감 요청 속도 제한 + 사이트별 하루 상한 + 10분 내 같은 신고 중복 제거.
+// - 사이트 AI 운영 기록(site_ai_activity_log)에 남겨 사이트 AI·최고관리자가 같은 기록을 본다.
+// - 최고관리자 휴대폰 알림은 사이트별 1시간에 1번만 보낸다.
+
+export const USER_FEEDBACK_CATEGORIES = Object.freeze({
+  display: '글자·화면이 깨져요',
+  broken: '기능이 작동하지 않아요',
+  find: '찾기 어려워요',
+  other: '기타 의견',
+});
+const FEEDBACK_DAILY_SITE_LIMIT = 200;
+const FEEDBACK_MIN = 4;
+const FEEDBACK_MAX = 1000;
+const PHONE_RE = /\b0\d{1,2}[-. ]?\d{3,4}[-. ]?\d{4}\b/g;
+const EMAIL_ANY_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const ID_OR_CARD_RE = /(\b\d{6}\s*-\s*[1-4]\d{6}\b|\b(?:\d{4}[- ]?){3}\d{4}\b)/g;
+
+export function maskFeedbackText(value = '') {
+  return clean(value, FEEDBACK_MAX).replace(ID_OR_CARD_RE, '[가림]').replace(PHONE_RE, '[연락처 가림]').replace(EMAIL_ANY_RE, '[이메일 가림]');
+}
+
+export function feedbackSiteKey(path = '') {
+  const first = String(path || '/').split('/').filter(Boolean)[0] || '';
+  const key = canonicalSiteSubject(first);
+  return key && /^[a-z0-9-]{1,80}$/.test(key) ? key : 'ekodi';
+}
+
+async function ensureFeedbackSchema(db) {
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS site_user_feedback (
+      id TEXT PRIMARY KEY,
+      site_key TEXT NOT NULL,
+      host TEXT NOT NULL DEFAULT '',
+      path TEXT NOT NULL DEFAULT '/',
+      category TEXT NOT NULL,
+      message TEXT NOT NULL,
+      easy_mode INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL
+    )`),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_site_user_feedback_site ON site_user_feedback(site_key, created_at DESC)'),
+  ]);
+}
+
+async function feedbackResponse(request, env, deps) {
+  let body = {};
+  try { body = await request.json(); } catch { return json(request, env, { ok:false, code:'FEEDBACK_JSON_REQUIRED' }, 400); }
+  const category = Object.hasOwn(USER_FEEDBACK_CATEGORIES, body?.category) ? body.category : '';
+  if (!category) return json(request, env, { ok:false, code:'FEEDBACK_CATEGORY_REQUIRED' }, 400);
+  const message = maskFeedbackText(body?.message);
+  if (message.length < FEEDBACK_MIN) return json(request, env, { ok:false, code:'FEEDBACK_MESSAGE_TOO_SHORT', message:'불편한 점을 조금만 더 적어 주세요.' }, 400);
+  const rawPath = clean(body?.path, 300);
+  const path = rawPath.startsWith('/') && !rawPath.startsWith('//') ? rawPath.split(/[?#]/)[0] : '/';
+  let host = '';
+  try { host = new URL(request.headers.get('origin') || '').hostname.slice(0, 120); } catch {}
+  const siteKey = feedbackSiteKey(host === 'ekodi.kr' || !host ? path : '');
+  const db = env.DB;
+  await ensureFeedbackSchema(db);
+  await ensureSiteAiGovernanceSchema(db);
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const daily = await db.prepare('SELECT COUNT(*) AS c FROM site_user_feedback WHERE site_key=? AND created_at>=?').bind(siteKey, since).first();
+  if (Number(daily?.c || 0) >= FEEDBACK_DAILY_SITE_LIMIT) return json(request, env, { ok:false, code:'FEEDBACK_DAILY_LIMIT', message:'오늘은 신고가 많아 잠시 접수를 멈췄습니다. 내일 다시 알려 주세요.' }, 429);
+  const recent = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const duplicate = await db.prepare('SELECT id FROM site_user_feedback WHERE site_key=? AND path=? AND message=? AND created_at>=? LIMIT 1').bind(siteKey, path, message, recent).first();
+  if (duplicate?.id) return json(request, env, { ok:true, id:duplicate.id, duplicate:true, message:'이미 접수된 내용입니다. 감사합니다.' }, 200);
+  const id = `fb_${newId().slice(4)}`;
+  const createdAt = nowIso();
+  await db.prepare('INSERT INTO site_user_feedback(id,site_key,host,path,category,message,easy_mode,status,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .bind(id, siteKey, host, path, category, message, body?.easyMode ? 1 : 0, 'open', createdAt).run();
+  const label = USER_FEEDBACK_CATEGORIES[category];
+  await recordSiteAiActivity(db, { siteKey, actor:'visitor', actorRole:'visitor', event:'user_feedback', refId:id,
+    summary:`${label} · ${path} · ${message.slice(0, 120)}`, detail:{ category, path, host } });
+  try {
+    const hour = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const pushed = await db.prepare('SELECT COUNT(*) AS c FROM site_user_feedback WHERE site_key=? AND created_at>=? AND id<>?').bind(siteKey, hour, id).first();
+    if (!Number(pushed?.c || 0)) await deps.notifyOwner(env, { title:`불편 신고 · ${siteKey}`, body:`${label}: ${message.slice(0, 80)}`, targetPath:'/admin/control' });
+  } catch (error) { console.error('User feedback push failed', String(error?.message || error).slice(0, 120)); }
+  return json(request, env, { ok:true, id, message:'접수되었습니다. 사이트 AI가 살펴보고 고치겠습니다. 감사합니다.' }, 201);
+}
+
+async function feedbackListResponse(request, env, siteKey) {
+  await ensureFeedbackSchema(env.DB);
+  const rows = await env.DB.prepare('SELECT id,site_key,path,category,message,easy_mode,status,created_at FROM site_user_feedback WHERE site_key=? ORDER BY created_at DESC LIMIT 50').bind(siteKey).all();
+  return json(request, env, { ok:true, site:siteKey, categories:USER_FEEDBACK_CATEGORIES,
+    items:(rows.results || []).map(row => ({ ...row, easy_mode:Boolean(row.easy_mode), category_label:USER_FEEDBACK_CATEGORIES[row.category] || row.category })) });
+}
+
 // HTTP
 
 function json(request, env, data, status = 200) {
@@ -555,6 +646,7 @@ const DEFAULT_DEPS = Object.freeze({
   submitBuild:submitBuildToCentral,
   // 언약 성적표 공급자. 아직 런타임 성적표가 없으면 null(중앙 검토는 '미측정'으로 기록만 한다).
   scorecard:async () => null,
+  notifyOwner:(env, message) => sendOperatorPush(env, message),
 });
 
 export async function handleSiteAiDesk(request, env = {}, overrides = {}) {
@@ -569,6 +661,7 @@ export async function handleSiteAiDesk(request, env = {}, overrides = {}) {
   }
   if (request.method === 'POST' && !origin) return json(request, env, { ok:false, code:'SITE_AI_ORIGIN_REQUIRED' }, 403);
   if (!env.DB?.prepare) return json(request, env, { ok:false, code:'SITE_AI_DATABASE_UNAVAILABLE' }, 503);
+  if (request.method === 'POST' && url.pathname === `${API_PREFIX}/feedback`) return feedbackResponse(request, env, deps);
   const siteKey = canonicalSiteSubject(url.searchParams.get('site'));
   if (!siteKey || !/^[a-z0-9-]{1,80}$/.test(siteKey)) return json(request, env, { ok:false, code:'SITE_AI_SITE_REQUIRED' }, 400);
   await ensureSchema(env.DB);
@@ -577,6 +670,7 @@ export async function handleSiteAiDesk(request, env = {}, overrides = {}) {
 
   const sub = url.pathname.slice(API_PREFIX.length) || '/';
   if (request.method === 'GET' && sub === '/governance-policy') return json(request, env, {ok:true, policy:sharedGovernancePolicy()});
+  if (request.method === 'GET' && sub === '/feedback') return feedbackListResponse(request, env, siteKey);
   if (request.method === 'GET' && sub === '/status') return statusResponse(request, env, siteKey, auth, deps);
   if (request.method === 'POST' && sub === '/proposals') return proposeResponse(request, env, siteKey, auth, deps);
   const action = sub.match(/^\/proposals\/(sai_[a-z0-9]{6,40})\/(apply|reject|rollback)$/);
