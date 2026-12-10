@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko" data-ekodi-global-nav="off" data-ekodi-character="off" data-ekodi-footer-profile="inherit" data-ekodi-user-ai-entry="off" data-ekodi-progressive-home="off">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="ekodi-ui-type" content="USER">
+  <meta name="description" content="휴대폰 영상을 연결된 유튜브 채널로 바로 올립니다">
+  <title>유튜브 영상 올리기 | My EKODI</title>
+  <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
+  <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
+  <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
+  <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
+  <style>
+    .yu-main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+    .yu-card{background:#fff;border:1px solid #e7e9ee;border-radius:14px;padding:18px;margin:14px 0}
+    .yu-card label{display:block;font-weight:600;margin:12px 0 6px}
+    .yu-card input[type=text],.yu-card textarea,.yu-card select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d5d9e0;border-radius:10px;font:inherit}
+    .yu-status{margin:10px 0;color:#444}.yu-status.err{color:#b42318}.yu-status.ok{color:#067647}
+    .yu-file{padding:10px;border:1px dashed #c7ccd6;border-radius:10px;margin:6px 0}
+    .yu-file progress{width:100%}
+    .yu-result a{word-break:break-all}
+    .yu-big{width:100%;padding:14px;font-size:1.05rem;margin-top:14px}
+  </style>
+</head>
+<body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="youtube-direct-upload">
+  <header class="topbar my-comfort-header">
+    <a class="brand" href="/my/#home" aria-label="My EKODI 홈"><span class="brand-leaf" aria-hidden="true"></span><span><strong>My EKODI</strong><small>나의 에코디</small></span></a>
+    <div class="top-actions"></div>
+  </header>
+  <main class="yu-main">
+    <p class="kicker">MY EKODI · 유튜브 영상 올리기</p>
+    <h1 id="pageTitle">유튜브 채널로 영상 올리기</h1>
+    <p>휴대폰에서 영상을 고르면 연결된 유튜브 채널로 바로 올라갑니다. 영상은 에코디에 저장하지 않습니다.</p>
+    <p id="notice" class="yu-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
+    <a id="loginLink" class="primary" hidden href="/my/">로그인하고 시작하기</a>
+
+    <section id="channelCard" class="yu-card" hidden aria-labelledby="channelTitle">
+      <h2 id="channelTitle">1. 유튜브 채널</h2>
+      <div id="channelBody"></div>
+    </section>
+
+    <section id="uploadCard" class="yu-card" hidden aria-labelledby="uploadTitle">
+      <h2 id="uploadTitle">2. 영상 고르기</h2>
+      <label for="channelSelect">올릴 채널</label>
+      <select id="channelSelect"></select>
+      <label for="files">영상 파일 (여러 개 가능, 한 개당 90MB까지)</label>
+      <input id="files" type="file" accept="video/*" multiple>
+      <label for="title">제목 (여러 개면 뒤에 번호가 붙습니다)</label>
+      <input id="title" type="text" maxlength="90">
+      <label for="description">설명</label>
+      <textarea id="description" rows="4" maxlength="4800"></textarea>
+      <label for="privacy">공개 범위</label>
+      <select id="privacy"><option value="public">공개</option><option value="unlisted">링크가 있는 사람만</option><option value="private">비공개</option></select>
+      <button id="uploadButton" class="primary yu-big" type="button">유튜브에 올리기</button>
+      <div id="fileList"></div>
+    </section>
+
+    <section id="resultCard" class="yu-card yu-result" hidden aria-labelledby="resultTitle">
+      <h2 id="resultTitle">올린 영상 링크</h2>
+      <ol id="resultList"></ol>
+      <button id="copyLinks" class="ghost" type="button">링크 모두 복사</button>
+    </section>
+  </main>
+  <script src="/my/config.js"></script>
+  <script type="module" src="/my/youtube-upload/app.js?v=20261210-youtube-upload-1"></script>
+</body>
+</html>

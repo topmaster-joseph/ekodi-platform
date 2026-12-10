@@ -1,7 +1,7 @@
 import { evaluateMissionAction } from './ai-governance-runtime.js';
 import { CHANNEL_AUTOMATION_TEMPLATES, channelAutomationEntitlement } from './channel-automation-policy.js';
 import { channelCredentialReady, channelStateHash, decryptChannelCredential, encryptChannelCredential, randomChannelId, randomChannelToken } from './channel-credential-vault.js';
-import { exchangeYoutubeCode, listYoutubeChannels, uploadYoutubeVideo, youtubeAuthorizeUrl, youtubeOAuthConfigured } from './channel-youtube-adapter.js';
+import { exchangeYoutubeCode, listYoutubeChannels, uploadYoutubeVideo, uploadYoutubeVideoBytes, youtubeAuthorizeUrl, youtubeOAuthConfigured } from './channel-youtube-adapter.js';
 import { channelAutomationActor, resolveChannelAutomationSubject } from './channel-automation-subject.js';
 import { automationEntitlement, listAutomationProfiles, upsertAutomationProfile } from './channel-automation-runtime.js';
 import { disconnectManagedConnection, handleYoutubeCallback, listManagedConnections, managedCredential, selectYoutubeConnection, startYoutubeConnection, youtubeConnectionReady } from './channel-oauth-control.js';
@@ -342,6 +342,47 @@ async function resolveSiteChannelIds(env,subject,siteIds=[]) {
     if(row?.id)ids.push(Number(row.id));
   }
   return ids;
+}
+
+// YOUTUBE-DIRECT-UPLOAD-001 · 휴대폰에서 고른 영상을 연결된 YouTube 채널로 바로 올린다.
+// 영상은 에코디 저장소(R2·D1)에 남기지 않고 요청 본문을 그대로 YouTube 업로드로 넘긴다(영상 외부 저장 정책).
+export const DIRECT_VIDEO_MAX_BYTES = 90 * 1024 * 1024;
+export const DIRECT_VIDEO_PRIVACY = Object.freeze(['public','unlisted','private']);
+async function uploadChannelVideo(request, env, identity, subject, channelId) {
+  if (!subject.writable) return json(request,env,{error:'SUBJECT_READ_ONLY'},403);
+  if (String(env.ALLOW_MUTATIONS || 'true') === 'false') return json(request,env,{error:'STAGING_READ_ONLY'},403);
+  const url = new URL(request.url);
+  const title = clean(url.searchParams.get('title'),100);
+  const description = clean(url.searchParams.get('description'),4800);
+  const privacy = clean(url.searchParams.get('privacy') || 'unlisted',20);
+  if (!title) return json(request,env,{error:'VIDEO_TITLE_REQUIRED'},400);
+  if (!DIRECT_VIDEO_PRIVACY.includes(privacy)) return json(request,env,{error:'VIDEO_PRIVACY_INVALID'},400);
+  const contentType = String(request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!contentType.startsWith('video/')) return json(request,env,{error:'VIDEO_CONTENT_TYPE_REQUIRED'},415);
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (declared > DIRECT_VIDEO_MAX_BYTES) return json(request,env,{error:'VIDEO_TOO_LARGE',maxBytes:DIRECT_VIDEO_MAX_BYTES},413);
+  const channel = await env.DB.prepare(`SELECT id,provider,channel_type,display_name,external_account_id,credential_ref,status,config_json
+    FROM marketing_publish_channels WHERE id=? AND subject_type=? AND subject_key=?`).bind(channelId,subject.type,subject.key).first();
+  if (!channel) return json(request,env,{error:'CHANNEL_NOT_OWNED'},404);
+  if (channel.provider !== 'youtube') return json(request,env,{error:'CHANNEL_PROVIDER_NOT_YOUTUBE'},400);
+  if (channel.status !== 'active' || !String(channel.credential_ref || '').startsWith('oauth:')) return json(request,env,{error:'CHANNEL_CONNECTION_RECONNECT_REQUIRED'},409);
+  let secret;
+  try { secret = await managedCredential(env,channel.credential_ref); }
+  catch { return json(request,env,{error:'CHANNEL_CONNECTION_RECONNECT_REQUIRED'},409); }
+  if (String(secret?.externalAccountId || '') !== String(channel.external_account_id || '')) return json(request,env,{error:'YOUTUBE_CHANNEL_BINDING_MISMATCH'},409);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!bytes.byteLength) return json(request,env,{error:'VIDEO_REQUIRED'},400);
+  if (bytes.byteLength > DIRECT_VIDEO_MAX_BYTES) return json(request,env,{error:'VIDEO_TOO_LARGE',maxBytes:DIRECT_VIDEO_MAX_BYTES},413);
+  const config = safeParse(channel.config_json,{});
+  try {
+    const result = await uploadYoutubeVideoBytes({env,refreshToken:secret.refreshToken,bytes,contentType,title,description,privacyStatus:privacy,categoryId:config.categoryId || '22',expectedChannelId:channel.external_account_id});
+    const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(result.id)}`;
+    await audit(env,subject,null,'direct_video_upload',safeJson({channelId,videoId:result.id,privacy,bytes:bytes.byteLength,title}),identity.id||'');
+    return json(request,env,{ok:true,videoId:result.id,url:videoUrl,privacyStatus:result.response?.privacyStatus || privacy,channel:{id:channel.id,name:channel.display_name}},201);
+  } catch (error) {
+    console.error('Direct YouTube upload',error?.code || error?.message);
+    return json(request,env,{error:error?.code || 'YOUTUBE_UPLOAD_FAILED'},502);
+  }
 }
 
 async function listChannels(request, env, subject) {
@@ -890,6 +931,8 @@ export default {
       if(!siteBindingReady)return json(request,env,{error:'CHANNEL_SITE_BINDINGS_NOT_READY'},503);
       return json(request,env,{sites:channelSiteCatalog(),bindings:await channelSiteBindings(env,subject)});
     }
+    const videoUploadMatch=url.pathname.match(/^\/v1\/channels\/(\d+)\/videos$/);
+    if(videoUploadMatch&&request.method==='POST')return uploadChannelVideo(request,env,identity,subject,Number(videoUploadMatch[1]));
     const channelControlMatch=url.pathname.match(/^\/v1\/channels\/(\d+)\/settings$/);
     if(channelControlMatch&&request.method==='PUT')return updateChannelControl(request,env,identity,subject,Number(channelControlMatch[1]));
     if (url.pathname === '/v1/channels' && request.method === 'GET') {
