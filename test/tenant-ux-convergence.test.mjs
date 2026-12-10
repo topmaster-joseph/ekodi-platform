@@ -99,12 +99,12 @@ test('independent public tenant sites inherit readability without platform chrom
   assert.doesNotMatch(injector,/data-ekodi-tenant-readability[^\n]+My EKODI/);
 });
 
-test('public store guide lists the 3 independent store homepages without creating shared ownership',async()=>{
+test('public store guide lists the 2 independent store homepages without creating shared ownership',async()=>{
   const source=await read('store-gateway-page.js');
   assert.match(source,/STORE_GUIDE_PATH = '\/cmpmyi'/);
   assert.match(source,/path: '\/bbqcg'/);
   assert.match(source,/path: '\/pizzamaru'/);
-  assert.match(source,/path: '\/yogurt'/);
+  assert.doesNotMatch(source,/path: '\/yogurt'/);
   assert.match(source,/cmpmyi-three-store-guide/);
   assert.doesNotMatch(source,/status: 308|href="\/jadam"/);
 });

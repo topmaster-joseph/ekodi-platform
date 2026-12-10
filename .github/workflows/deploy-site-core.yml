@@ -1348,10 +1348,10 @@ jobs:
             : > /tmp/store-gateway.body
             if [ "$(curl -sS -D /tmp/store-gateway.headers -o /tmp/store-gateway.body -w '%{http_code}' --retry 2 --retry-delay 1 --connect-timeout 5 --max-time 15 'https://ekodi.kr/cmpmyi')" = '200' ] \
               && grep -Fiq 'x-ekodi-route: cmpmyi-three-store-guide' /tmp/store-gateway.headers \
-              && grep -Fq 'data-store-guide="three-independent-stores"' /tmp/store-gateway.body \
+              && grep -Fq 'data-store-guide="two-independent-stores"' /tmp/store-gateway.body \
               && grep -Fq 'BBQ 무안청계점' /tmp/store-gateway.body \
               && grep -Fq '피자마루 목포대점' /tmp/store-gateway.body \
-              && grep -Fq '요거트퍼플 목포대점' /tmp/store-gateway.body \
+              && ! grep -Fq '요거트퍼플' /tmp/store-gateway.body \
               && [ "$(curl -sS -D /tmp/stores-redirect.headers -o /dev/null -w '%{http_code}' --retry 2 --retry-delay 1 --connect-timeout 5 --max-time 15 'https://ekodi.kr/stores')" = '308' ] \
               && grep -Fiq 'location: https://ekodi.kr/cmpmyi' /tmp/stores-redirect.headers \
               && curl -fsS --retry 2 --retry-delay 1 --connect-timeout 5 --max-time 15 'https://ekodi.kr/robots.txt' -o /tmp/store-gateway-robots.txt \
