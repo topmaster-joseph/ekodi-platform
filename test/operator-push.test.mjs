@@ -58,3 +58,15 @@ test('routes, UI and deploy provisioning are wired without rotating existing key
   const mall = readFileSync(new URL('../sites/ekodi-mall/api/operator-notify.js', import.meta.url), 'utf8');
   assert.match(mall, /'NO_OPERATOR_CHANNEL'/);
 });
+
+// operator-push-device-list-20261210
+test('operator push lists devices with labels and never exposes endpoints', async () => {
+  const { cleanDeviceLabel, operatorDeviceList } = await import('../operator-push.js');
+  assert.equal(cleanDeviceLabel('Android 휴대폰 · Chrome<script>'), 'Android 휴대폰 · Chromescript');
+  const rows=[{id:'a',endpoint:'https://fcm.googleapis.com/fcm/send/x',device_label:'',created_at:'2026-12-10T00:00:00Z',updated_at:'2026-12-10T00:00:00Z',last_sent_at:null,last_status:201}];
+  const db={prepare:sql=>({run:async()=>{if(/ALTER TABLE/.test(sql))throw new Error('duplicate column name: device_label');return{}},bind:()=>({all:async()=>({results:rows})})})};
+  const list=await operatorDeviceList(db,'joseph@ekodi.kr');
+  assert.equal(list.length,1);
+  assert.match(list[0].label,/Chrome/);
+  assert.equal(JSON.stringify(list).includes('fcm.googleapis.com/fcm/send'),false);
+});
