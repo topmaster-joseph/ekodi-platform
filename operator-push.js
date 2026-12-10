@@ -18,10 +18,45 @@ export function operatorPushReady(env = {}) {
   } catch { return false; }
 }
 
+const labelColumnReady = new WeakSet();
 export async function ensureOperatorPushSchema(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS operator_push_devices (
     id TEXT PRIMARY KEY, owner_email TEXT NOT NULL, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth_secret TEXT NOT NULL,
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_sent_at TEXT, last_status INTEGER, disabled_at TEXT)`).run();
+  // operator-push-device-list-20261210: human-readable device label (no phone number is used by web push).
+}
+
+async function ensureDeviceLabelColumn(db) {
+  await ensureOperatorPushSchema(db);
+  if (labelColumnReady.has(db)) return;
+  try { await db.prepare('ALTER TABLE operator_push_devices ADD COLUMN device_label TEXT').run(); }
+  catch (error) { if (!/duplicate column/i.test(String(error?.message || error))) throw error; }
+  labelColumnReady.add(db);
+}
+
+/** Short device label from the browser, e.g. "Android · Chrome". Plain text only. */
+export function cleanDeviceLabel(value) {
+  return String(value || '').replace(/[^\p{L}\p{N} ·()./_-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+
+function endpointKind(endpoint) {
+  let host = '';
+  try { host = new URL(String(endpoint)).hostname; } catch {}
+  if (host === 'fcm.googleapis.com') return 'Chrome·삼성 인터넷 (Google 알림)';
+  if (host.endsWith('push.apple.com')) return 'iPhone·Mac Safari (Apple 알림)';
+  if (host.endsWith('mozilla.com')) return 'Firefox';
+  if (host.endsWith('notify.windows.com')) return 'Windows Edge';
+  return '웹 브라우저';
+}
+
+/** Registered devices for one operator. Never exposes the push endpoint or keys. */
+export async function operatorDeviceList(db, email) {
+  await ensureDeviceLabelColumn(db);
+  const rows = (await db.prepare(`SELECT id,endpoint,device_label,created_at,updated_at,last_sent_at,last_status
+    FROM operator_push_devices WHERE owner_email=? AND disabled_at IS NULL ORDER BY updated_at DESC LIMIT 20`).bind(email).all()).results || [];
+  return rows.map(r => ({ id: String(r.id), label: cleanDeviceLabel(r.device_label) || endpointKind(r.endpoint),
+    service: endpointKind(r.endpoint), registeredAt: r.updated_at || r.created_at, lastSentAt: r.last_sent_at || null,
+    lastStatus: r.last_status == null ? null : Number(r.last_status) }));
 }
 
 export function validOperatorSubscription(sub) {
@@ -29,11 +64,11 @@ export function validOperatorSubscription(sub) {
     && /^[-_A-Za-z0-9]{80,100}$/.test(String(sub.keys?.p256dh || '')) && /^[-_A-Za-z0-9]{16,32}$/.test(String(sub.keys?.auth || '')));
 }
 
-export async function registerOperatorDevice(db, email, sub, now = new Date().toISOString()) {
-  await ensureOperatorPushSchema(db);
-  await db.prepare(`INSERT INTO operator_push_devices (id,owner_email,endpoint,p256dh,auth_secret,created_at,updated_at) VALUES (?,?,?,?,?,?,?)
-    ON CONFLICT(endpoint) DO UPDATE SET owner_email=excluded.owner_email,p256dh=excluded.p256dh,auth_secret=excluded.auth_secret,updated_at=excluded.updated_at,disabled_at=NULL`)
-    .bind(crypto.randomUUID(), email, sub.endpoint, sub.keys.p256dh, sub.keys.auth, now, now).run();
+export async function registerOperatorDevice(db, email, sub, now = new Date().toISOString(), deviceLabel = '') {
+  await ensureDeviceLabelColumn(db);
+  await db.prepare(`INSERT INTO operator_push_devices (id,owner_email,endpoint,p256dh,auth_secret,created_at,updated_at,device_label) VALUES (?,?,?,?,?,?,?,?)
+    ON CONFLICT(endpoint) DO UPDATE SET owner_email=excluded.owner_email,p256dh=excluded.p256dh,auth_secret=excluded.auth_secret,updated_at=excluded.updated_at,device_label=excluded.device_label,disabled_at=NULL`)
+    .bind(crypto.randomUUID(), email, sub.endpoint, sub.keys.p256dh, sub.keys.auth, now, now, cleanDeviceLabel(deviceLabel)).run();
 }
 
 export async function operatorDeviceCount(db, email) {

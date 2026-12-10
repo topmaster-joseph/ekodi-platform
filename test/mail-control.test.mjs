@@ -171,5 +171,6 @@ test('OAuth callback skips the success page and shows failures as a popup on Mai
   const page = await read('mail-admin-page.js');
   assert.match(page, /q\.get\('mail_error'\)/);
   assert.match(page, /alert\('메일 연결에 문제가 있습니다/);
+  assert.doesNotMatch(page, /문제가 있습니다\.\n/);
   assert.doesNotMatch(page, /innerHTML[^;]*mailError/);
 });
