@@ -434,7 +434,7 @@ jobs:
             to_regprocedure('public.organization_site_context(text)') is not null and to_regprocedure('public.organization_member_snapshot(text)') is not null and to_regprocedure('public.organization_pin_budget_approve(text,text,integer)') is not null as mokpo_inline_roles,
             to_regprocedure('public.organization_name_login(text,text,text)') is not null and to_regprocedure('public.organization_login_member_set(text,text,text,text)') is not null as mokpo_name_login,
             to_regprocedure('public.organization_department_roster(text,text)') is not null and to_regprocedure('public.organization_department_roster_set(text,jsonb)') is not null as mokpo_dept_roster,
-            exists(select 1 from public.organization_event_rosters r join public.tenants t on t.id=r.tenant_id where t.slug='mokpo-mission' and r.event_key='pck-wm-policy-2026') and exists(select 1 from public.organization_meetings m join public.tenants t on t.id=m.tenant_id where t.slug='mokpo-mission' and m.title like '제111회기 총회세계선교부 정책협의회%') as mokpo_wm_policy;"
+            case when to_regclass('public.organization_event_rosters') is null or to_regclass('public.organization_meetings') is null then false else (xpath('/row/n/text()', query_to_xml(\$q\$select (exists(select 1 from public.organization_event_rosters r join public.tenants t on t.id=r.tenant_id where t.slug='mokpo-mission' and r.event_key='pck-wm-policy-2026') and exists(select 1 from public.organization_meetings m join public.tenants t on t.id=m.tenant_id where t.slug='mokpo-mission' and m.title like '제111회기 총회세계선교부 정책협의회%'))::int as n\$q\$, false, true, '')))[1]::text = '1' end as mokpo_wm_policy;"
 
           query_sql "$proof_sql" /tmp/space-schema-before.json
 
