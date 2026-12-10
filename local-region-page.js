@@ -49,6 +49,7 @@ function publicLinks(region){
 
 function baseStyle(){
   return `<style>
+:root{color-scheme:only light}
   :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans KR","Segoe UI",sans-serif;color:#16312a;background:#f4efe4;--local:#22634d;--local-dark:#174837;--local-soft:#e6f1eb;--paper:#fffdf8;--sand:#f4efe4;--ink:#16312a;--muted:#52645e;--line:#d8dfd9;--clay:#b85828}
   *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--sand);color:var(--ink);word-break:keep-all;overflow-wrap:break-word}a{color:inherit}
   .site-header{width:100%;background:rgba(255,253,248,.97);border-bottom:1px solid var(--line)}
@@ -134,7 +135,8 @@ function document(region,title,body,admin=false,canonicalPath=null){
   const footer=admin?'':renderEkodiUserFooter();
   const path=admin?'':(canonicalPath===null?String(region.publicPath||''):String(canonicalPath||''));
   const canonical=path?`<link rel="canonical" href="https://ekodi.kr${esc(path)}"><meta property="og:url" content="https://ekodi.kr${esc(path)}">`:'';
-  return `<!doctype html><html lang="ko" data-ekodi-site-subject="${esc(region.siteSubject)}" data-ekodi-local-region="${esc(region.id)}" data-ekodi-region-surface="${surface}" data-ekodi-site-experience="local-conversational-adaptive-v1" data-ekodi-personalization="progressive-consent"${authAttrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${canonical}${baseStyle()}</head><body>${chrome}${body}${footer}${scripts}</body></html>`;
+  return `<!doctype html><html lang="ko" data-ekodi-site-subject="${esc(region.siteSubject)}" data-ekodi-local-region="${esc(region.id)}" data-ekodi-region-surface="${surface}" data-ekodi-site-experience="local-conversational-adaptive-v1" data-ekodi-personalization="progressive-consent"${authAttrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="only light"><title>${esc(title)}</title>${canonical}${baseStyle()}</head><body>${chrome}${body}${footer}${scripts}</body></html>`;
 }
 
 function publicCard(item){
