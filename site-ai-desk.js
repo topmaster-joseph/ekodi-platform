@@ -361,6 +361,7 @@ export const USER_FEEDBACK_CATEGORIES = Object.freeze({
   display: '글자·화면이 깨져요',
   broken: '기능이 작동하지 않아요',
   find: '찾기 어려워요',
+  idea: '개선 아이디어',
   other: '기타 의견',
 });
 const FEEDBACK_DAILY_SITE_LIMIT = 200;
