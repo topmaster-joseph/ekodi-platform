@@ -49,7 +49,8 @@ export function classifySms(text='',{sender=''}={}){
   const body=String(text||'');
   const senderDigits=digitsOnly(sender);
   const personalSender=/^0?1[016789]\d{7,8}$/.test(senderDigits)||/국제\s*발신|국외\s*발신|web\s*발신/i.test(body);
-  if(OTP_RE.test(body)&&/\d{4,8}/.test(body)&&!URL_RE.test(body))return 'otp';
+  // 에코디 문자앱은 인증번호를 휴대폰에서 먼저 ****로 가려 보낸다: 가린 자리도 인증번호로 본다.
+  if(OTP_RE.test(body)&&/\d{4,8}|\*{4}/.test(body)&&!URL_RE.test(body))return 'otp';
   if(URL_RE.test(body)&&(SMISHING_LURE_RE.test(body)||personalSender))return 'smishing_suspect';
   if(AD_RE.test(body))return 'ad';
   if(PAYMENT_RE.test(body)&&/\d/.test(body))return 'payment';
@@ -100,7 +101,7 @@ export async function prepareSmsForStorage(input={},opts={}){
     ok:true,
     sender:maskSender(normalized.sender),
     body:otp.text.slice(0,SMS_BRIDGE_MAX_BODY),
-    otpMasked:otp.masked,
+    otpMasked:otp.masked||(normalized.text.includes('****')&&OTP_RE.test(normalized.text)),
     category,
     receivedAt:normalized.receivedAt,
     dedupeKey:await smsDedupeKey(normalized),
@@ -165,4 +166,34 @@ export async function handleSmsBridgeIngest(request,env={},{fetchImpl=fetch,now=
     return reply({ok:false,error:code},status);
   }
   return reply({ok:true,category:prepared.category,otpMasked:prepared.otpMasked,duplicate:result.duplicate===true});
+}
+
+// MY-SMS-ANDROID-001 · 에코디 문자앱(안드로이드) 배포.
+// APK와 release.json은 Deploy My 운영 단계가 소스에서 빌드·서명해 my/sms/download/에 넣는다(저장소에는 없음).
+export const SMS_APP_APK_PATH='/sms/download/ekodi-sms.apk';
+export const SMS_APP_RELEASE_PATH='/sms/download/release.json';
+export const SMS_APP_PACKAGE='kr.ekodi.sms';
+export function isSmsAppDownloadPath(pathname=''){return pathname===SMS_APP_APK_PATH||pathname===SMS_APP_RELEASE_PATH}
+const DOWNLOAD_HEADERS={'x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-ekodi-service':'my-ekodi'};
+export async function serveSmsAppDownload(request,env){
+  const url=new URL(request.url);
+  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store',...DOWNLOAD_HEADERS}});
+  let asset=null;
+  try{asset=await env.ASSETS.fetch(new Request(url.toString(),{method:request.method,headers:request.headers}))}catch{asset=null}
+  const found=Boolean(asset&&(asset.ok||asset.status===304));
+  if(url.pathname===SMS_APP_RELEASE_PATH){
+    // 아직 앱이 배포되지 않았으면 404 대신 "준비 중"을 알려 페이지가 안내 문구를 보여 준다.
+    if(!found)return new Response(JSON.stringify({ok:true,available:false,package:SMS_APP_PACKAGE}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...DOWNLOAD_HEADERS}});
+    const headers=new Headers(asset.headers);
+    headers.set('content-type','application/json; charset=utf-8');headers.set('cache-control','no-store');
+    for(const [k,v] of Object.entries(DOWNLOAD_HEADERS))headers.set(k,v);
+    return new Response(asset.body,{status:asset.status,headers});
+  }
+  if(!found)return new Response(JSON.stringify({ok:false,error:'app_not_published'}),{status:404,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...DOWNLOAD_HEADERS}});
+  const headers=new Headers(asset.headers);
+  headers.set('content-type','application/vnd.android.package-archive');
+  headers.set('content-disposition','attachment; filename="ekodi-sms.apk"');
+  headers.set('cache-control','no-cache');
+  for(const [k,v] of Object.entries(DOWNLOAD_HEADERS))headers.set(k,v);
+  return new Response(asset.body,{status:asset.status,headers});
 }
