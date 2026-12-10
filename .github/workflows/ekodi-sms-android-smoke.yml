@@ -9,6 +9,11 @@ on:
       - 'mobile/ekodi-sms-android/**'
       - '.github/workflows/ekodi-sms-android-smoke.yml'
   workflow_dispatch:
+    inputs:
+      production_apk:
+        description: 'Install the live https://ekodi.kr/my/sms/download/ekodi-sms.apk like a user (no -g, no -t) instead of the debug smoke build'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -70,7 +75,30 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell input keyevent 82 || true
           echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r') booted"
+      - name: Install the live production APK like a phone user
+        if: ${{ inputs.production_apk == true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          curl -fsS https://ekodi.kr/my/sms/download/release.json -o "$RUNNER_TEMP/release.json"
+          curl -fsS -D "$RUNNER_TEMP/apk.headers" https://ekodi.kr/my/sms/download/ekodi-sms.apk -o "$RUNNER_TEMP/live.apk"
+          cat "$RUNNER_TEMP/release.json"; echo; grep -iE '^(HTTP|content-type|content-length|content-disposition)' "$RUNNER_TEMP/apk.headers"
+          test "$(sha256sum "$RUNNER_TEMP/live.apk" | cut -d' ' -f1)" = "$(jq -r .sha256 "$RUNNER_TEMP/release.json")" && echo 'sha256 matches release.json'
+          "$bt/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/live.apk" | grep -E 'Verified using|Signer #1 certificate SHA-256|V[0-9.]+ Signer' || true
+          "$bt/aapt2" dump badging "$RUNNER_TEMP/live.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-debuggable|testOnly)" || true
+          adb install "$RUNNER_TEMP/live.apk" 2>&1 | tee "$RUNNER_TEMP/install.out"
+          grep -q '^Success' "$RUNNER_TEMP/install.out" || { echo '::error::live APK did not install'; exit 1; }
+          adb shell pm list packages kr.ekodi.sms
+          adb shell dumpsys package kr.ekodi.sms | grep -E 'versionName|targetSdk|flags=' | head -5
+          adb shell am start -W -n kr.ekodi.sms/.MainActivity
+          sleep 4
+          adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -o 'text="[^"]*"' | head -20
+          adb logcat -d -b crash | tail -20
+          echo '{"ok":true,"check":"live-apk-user-install"}'
       - name: Run EKODI SMS app smoke
+        if: ${{ inputs.production_apk != true }}
         shell: bash
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
