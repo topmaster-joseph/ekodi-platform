@@ -23,6 +23,7 @@
   let applying = false;
   let observer = null;
   let installing = false;
+  let appliedOnce = false;
   const page = () => (location.pathname.replace(/^\/insurance/, '').replace(/\/$/, '') || '/');
 
   const ALIASES = { ko: 'ko-KR', 'ko-kr': 'ko-KR', en: 'en', 'en-us': 'en', 'en-gb': 'en' };
@@ -133,6 +134,10 @@
   function apply(locale) {
     const next = available().includes(locale) ? locale : SOURCE;
     const changed = next !== active;
+    // INS-I18N-PERF-001: one language click reaches here twice (shell event + setLocale).
+    // Re-restoring and re-translating the whole page for the same locale froze slow phones.
+    if (!changed && appliedOnce) { syncToggle(); return; }
+    appliedOnce = true;
     restore();
     active = next;
     document.documentElement.lang = active === SOURCE ? 'ko' : active;
@@ -164,10 +169,13 @@
     const box = document.querySelector('.ins-lang-toggle');
     if (!box || !box.isConnected || !header()?.contains(box)) { if (!installing) { installing = true; try { box?.remove(); installToggle(); } finally { installing = false; } } return; }
     const choices = selectable();
-    box.hidden = choices.length < 2;
+    const hide = choices.length < 2;
+    if (box.hidden !== hide) box.hidden = hide;
     for (const button of box.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button.dataset.locale === active));
-      button.hidden = !choices.includes(button.dataset.locale);
+      const pressed = String(button.dataset.locale === active);
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+      const off = !choices.includes(button.dataset.locale);
+      if (button.hidden !== off) button.hidden = off;
     }
   }
   function installToggle() {
