@@ -254,5 +254,9 @@
     "orchestrationMode": "commerce-os-v1",
     "paymentProviderAuthority": "server-capability-registry",
     "highImpactExecution": "human-gated"
+  },
+  "digitalGoods": {
+    "subscriptionsListed": false,
+    "note": "2026-12-10 운영자 결정: 구독(정기결제) 상품은 별도 심사 신청 — 심사 준비가 끝나면 true로 바꿔 다시 진열"
   }
 }
