@@ -391,12 +391,12 @@ async function uploadChannelVideo(request, env, identity, subject, channelId) {
 export const PENDING_YOUTUBE_IMPORTS = Object.freeze([
   {key:'kpmc-2026-12-05-1',subjectType:'workspace',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
     sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-1.mp4',
-    title:'재한 전주 미얀마 유학생 모임(KPMC) 순회 성탄찬양 · 에코디교회 2026.12.05 (1/2)',
-    description:'재한 전주 미얀마 유학생 모임(KPMC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
+    title:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양 · 에코디교회 2026.12.05 (1/2)',
+    description:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
   {key:'kpmc-2026-12-05-2',subjectType:'workspace',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
     sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-2.mp4',
-    title:'재한 전주 미얀마 유학생 모임(KPMC) 순회 성탄찬양 · 에코디교회 2026.12.05 (2/2)',
-    description:'재한 전주 미얀마 유학생 모임(KPMC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
+    title:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양 · 에코디교회 2026.12.05 (2/2)',
+    description:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
 ]);
 export function pendingImportSourceAllowed(value) {
   try { const u = new URL(String(value||'')); return u.protocol==='https:' && u.hostname==='raw.githubusercontent.com' && /^\/topmaster-joseph\/[a-z0-9-]+\/media\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.mp4$/.test(u.pathname); }
@@ -461,7 +461,13 @@ async function listPublicYoutubeImports(request, env) {
   const items = [];
   for (const row of rows.results||[]) { const d = safeParse(row.detail,{}); if (!keys.has(d.key)) continue;
     items.push(row.action==='youtube_import_done'&&d.privacy!=='private'?{key:d.key,status:'done',url:d.url,at:row.created_at}:{key:d.key,status:row.action==='youtube_import_done'?'done':'failed',error:d.error||'',at:row.created_at}); }
-  return json(request,env,{ok:true,pending:PENDING_YOUTUBE_IMPORTS.map(i=>i.key),items});
+  // 진단(토큰·자격정보 없음): 대기 영상 대상 사이트의 YouTube 연결 상태를 보여 준다.
+  const subjectKeys=[...new Set(PENDING_YOUTUBE_IMPORTS.flatMap(i=>i.subjectKeys))];
+  const marks=subjectKeys.map(()=>'?').join(',');
+  const oauth=await env.DB.prepare(`SELECT subject_type,subject_key,status,substr(COALESCE(last_error,''),1,80) AS last_error,updated_at FROM marketing_oauth_connections WHERE provider='youtube' AND subject_key IN (${marks}) ORDER BY updated_at DESC LIMIT 10`).bind(...subjectKeys).all().catch(()=>({results:[]}));
+  const channels=await env.DB.prepare(`SELECT subject_type,subject_key,status,CASE WHEN credential_ref LIKE 'oauth:%' THEN 'publishing' ELSE 'growth' END AS store,updated_at FROM marketing_publish_channels WHERE provider='youtube' AND subject_key IN (${marks}) ORDER BY updated_at DESC LIMIT 10`).bind(...subjectKeys).all().catch(()=>({results:[]}));
+  const lastRuns=await env.DB.prepare(`SELECT action,detail,created_at FROM marketing_publication_audit WHERE actor='system:pending-import' ORDER BY id DESC LIMIT 6`).all().catch(()=>({results:[]}));
+  return json(request,env,{ok:true,pending:PENDING_YOUTUBE_IMPORTS.map(i=>i.key),items,diagnostics:{growthConnections:oauth.results||[],publishChannels:channels.results||[],recent:(lastRuns.results||[]).map(r=>({action:r.action,at:r.created_at,error:safeParse(r.detail,{}).error||''}))}});
 }
 
 async function listChannels(request, env, subject) {

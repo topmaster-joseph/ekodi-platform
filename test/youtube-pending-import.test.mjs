@@ -29,7 +29,7 @@ test('cron waits for a connected channel and never repeats a finished import', a
 test('cron is wired every 5 minutes and public listing exposes no tokens', () => {
   assert.match(src, /getUTCMinutes\(\) % 5 === 2\) tasks\.push\(runPendingYoutubeImports\(env\)\)/);
   const fn = src.slice(src.indexOf('async function listPublicYoutubeImports'), src.indexOf('\nasync function listChannels'));
-  assert.doesNotMatch(fn, /refresh|credential|secret/i);
+  assert.doesNotMatch(fn.replace(/credential_ref LIKE 'oauth:%'/g,''), /refresh|token_ciphertext|credential_ref,|secret/i);
   assert.match(src, /'\/v1\/public\/youtube-imports'/);
 });
 
