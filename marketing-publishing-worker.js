@@ -188,7 +188,7 @@ async function updateChannelControl(request,env,identity,subject,id){
   const body=await readJson(request);if(!body)return json(request,env,{error:'INVALID_JSON'},400);
   const row=await env.DB.prepare('SELECT id,status,credential_ref,config_json,last_error FROM marketing_publish_channels WHERE id=? AND subject_type=? AND subject_key=?').bind(Number(id),subject.type,subject.key).first();
   if(!row)return json(request,env,{error:'CHANNEL_NOT_FOUND'},404);
-  const existing=safeParse(row.config_json,{}),control=channelControl({...existing,...body}),next={...existing,...control};
+  const existing=safeParse(row.config_json,{}),control=channelControl({...existing,...body}),next={...existing,...control,autoPublishSource:'manual'};
   let status='paused';
   if(control.autoPublishEnabled){
     const revoked=String(row.last_error||'')==='connection_revoked';
@@ -1002,6 +1002,14 @@ export default {
       if(!siteBindingReady)return json(request,env,{error:'CHANNEL_SITE_BINDINGS_NOT_READY'},503);
       if(request.method==='GET')return readChannelSites(request,env,subject,Number(channelSiteMatch[1]));
       if(request.method==='PUT')return replaceChannelSites(request,env,identity,subject,Number(channelSiteMatch[1]));
+    }
+    // CHANNEL-STATUS-BOARD-010 · 최고관리자 전용: 채널·연결이 있는 사이트(tenant) 목록. 현황판이 사이트별로 같은 API를 다시 부른다.
+    if(url.pathname==='/v1/admin/channel-sites'&&request.method==='GET'){
+      if(!(identity?.platformAdmin&&identity?.adminRole==='super_admin'))return json(request,env,{error:'SUPER_ADMIN_REQUIRED'},403);
+      const rows=await env.DB.prepare(`SELECT subject_key AS key,COUNT(*) AS channels FROM marketing_publish_channels WHERE subject_type='tenant' GROUP BY subject_key
+        UNION SELECT subject_key AS key,0 AS channels FROM marketing_oauth_connections WHERE subject_type='tenant' GROUP BY subject_key`).all().catch(()=>({results:[]}));
+      const sites=new Map();for(const r of rows.results||[]){const k=String(r.key||'');if(k)sites.set(k,Math.max(sites.get(k)||0,Number(r.channels||0)))}
+      return json(request,env,{ok:true,sites:[...sites].map(([key,channels])=>({key,channels})).sort((a,b)=>a.key.localeCompare(b.key))});
     }
     const siteChannelsMatch=url.pathname.match(/^\/v1\/sites\/([^/]+)\/channels$/);
     if(siteChannelsMatch&&request.method==='GET'){

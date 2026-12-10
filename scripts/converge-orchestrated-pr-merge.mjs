@@ -713,6 +713,8 @@ const sharedSiteTouched=changedFiles.some(file=>
   file==='search-visibility-admin.js'||
   // Search & promotion status tabs (aliases + recommended prompts) are a Site Core Admin asset.
   file==='promotion-status-admin.js'||
+  // Site-by-site channel automation boards (CHANNEL-STATUS-BOARD-010) ship with Site Core Admin.
+  ['site-channel-boards-admin.js','channel-status-board-ui.js'].includes(file)||
   // Growth OS summary and site-local automation tabs are Site Core assets.
   // A token-mediated orchestrator merge must dispatch their guarded release.
   ['growth-os-admin.js','growth-os-admin.css','tenant-automation-overview-ui.js','scripts/validate-admin-source.mjs'].includes(file)||

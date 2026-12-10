@@ -237,5 +237,6 @@ if (typeof document !== 'undefined') {
   import('./common-scripture-admin.js').catch(error => console.warn('[EKODI Admin] common scripture bootstrap failed', error));
   import('./search-visibility-admin.js').then(() => window.dispatchEvent(new CustomEvent('ekodi-nav-changed', { detail:{ feature:'search-visibility' } }))).catch(error => console.warn('[EKODI Admin] search visibility bootstrap failed', error));
   import('./social-account-admin.js').catch(error => console.warn('[EKODI Admin] social account inventory unavailable', error));
+  import('./site-channel-boards-admin.js').catch(error => console.warn('[EKODI Admin] site channel boards unavailable', error));
   import('./promotion-status-admin.js').catch(error => console.warn('[EKODI Admin] promotion status tabs unavailable', error));
 }
