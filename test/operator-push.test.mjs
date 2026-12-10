@@ -24,7 +24,7 @@ test('sends to every operator device and disables expired ones', async () => {
   const db = fakeDb([{ id: 'd1', endpoint: sub.endpoint }, { id: 'd2', endpoint: sub.endpoint + '2' }]);
   const env = { DB: db, NOTIFICATION_VAPID_PUBLIC_KEY: 'k', NOTIFICATION_VAPID_PRIVATE_JWK: JWK };
   const r = await sendOperatorPush(env, { title: 't', body: 'b', targetPath: '/ekodimall/order-ops' }, { sendWebPush: async (row) => ({ ok: row.id === 'd1', status: row.id === 'd1' ? 201 : 410 }) });
-  assert.deepEqual(r, { ok: true, sent: 1 });
+  assert.deepEqual(r, { ok: true, sent: 1, statuses: [201, 410] });
   assert.ok(db.updates.some(([sql, a]) => sql.includes('disabled_at=?') && a.at(-1) === 'd2'));
   assert.equal((await sendOperatorPush({ DB: fakeDb([]), NOTIFICATION_VAPID_PUBLIC_KEY: 'k', NOTIFICATION_VAPID_PRIVATE_JWK: JWK }, { title: 't', body: 'b', targetPath: '/' })).code, 'OPERATOR_PUSH_NO_DEVICE');
 });

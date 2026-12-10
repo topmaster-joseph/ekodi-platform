@@ -508,8 +508,16 @@ export async function handleMailControl(request, env) {
       targetPath:'/mail/admin',operatorEmail:actor.email
     });
     const status=result.ok?200:503;
+    // operator-push-test-reason-20261211: a failed probe always carries a readable reason.
+    const codes=(Array.isArray(result.statuses)?result.statuses:[]).map(Number);
+    const reason=result.ok?null:codes.some(c=>c===404||c===410)?'휴대폰 등록이 만료되었습니다. 「이 기기 다시 등록」을 누른 뒤 다시 시험해 주세요.'
+      :codes.some(c=>c===401||c===403)?'알림 서버가 발송을 거부했습니다(암호키 불일치). 「이 기기 다시 등록」을 누른 뒤 다시 시험해 주세요.'
+      :codes.some(c=>c===429)?'알림 서버가 잠시 발송을 제한했습니다. 몇 분 뒤 다시 시험해 주세요.'
+      :codes.some(c=>c===-1||c===0)?'알림 서버에 연결하지 못했습니다. 잠시 뒤 다시 시험해 주세요.'
+      :'휴대폰 알림 발송에 실패했습니다.';
     return json({ok:Boolean(result.ok),gatewayAccepted:Boolean(result.ok),sentDevices:Number(result.sent||0),
-      deviceReceiptVerified:false,code:result.code||null},status,request);
+      deviceReceiptVerified:false,code:result.code||null,gatewayStatuses:codes,
+      ...(reason?{error:reason+(codes.length?' (응답 '+codes.join(', ')+')':'')}:{})},status,request);
   }
 
   // EKODI-OPERATOR-PUSH-001: 운영자 전용 휴대폰 알림 등록(로그인한 운영자 계정만).

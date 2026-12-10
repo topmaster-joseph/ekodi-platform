@@ -85,3 +85,5 @@ export const edocKeyPrefix=tenant=>{const slug=canonicalEdocTenant(tenant);retur
 // /cgma/sign/ 경로 처리(cgma-edoc-sign-route.js)는 게이트웨이가 위임하게 될 경우를 위해 그대로 둡니다.
 export const EDOC_SIGN_PAGE='https://ekodi.kr/edocs/sign/';
 export const edocSignPage=()=>EDOC_SIGN_PAGE;
+// 사이트 관리자 화면 주소(전자문서). 관리자 주소는 짧은 사이트 경로를 씁니다(ekodi-church → /ekodichurch).
+export const edocAdminPath=tenant=>{const slug=canonicalEdocTenant(tenant);const path=Object.entries(EDOC_PATH_ALIASES).find(([alias,v])=>v===slug&&alias!=='cheonggye')?.[0]||slug;return `/${path}/admin/edocs`;};
