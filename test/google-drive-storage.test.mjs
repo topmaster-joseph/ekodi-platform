@@ -203,7 +203,7 @@ test('Cheonggye 웹관리 A:I contract preserves 비고(F), 가입연도/상태(
   assert.match(control, /note:String\(row\[5\]/);
   // 원본(연도 탭) B:F = 일자·상호·이름·금액·비고, 사본(웹관리) A:F = 연번·가입일·업종·상호·성명·비고
   assert.match(control, /cheonggyeOriginalRow = m => \[m\.joinedAt, m\.store, m\.name, /);
-  assert.match(control, /m\.store, m\.name, m\.note\|\|'', m\.year\|\|status, old\.phone\|\|'', old\.memo\|\|''\]/);
+  assert.match(control, /m\.store, m\.name, m\.note\|\|'', m\.year\|\|status, m\.phoneEdit !== undefined \? m\.phoneEdit : \(old\.phone\|\|''\), old\.memo\|\|''\]/);
   assert.match(control, /'A2:I'/);
   assert.match(control, /year:cheonggyeYear\(row\[6\]\)/);
   assert.match(cheonggyeAdmin, /name="note"/);

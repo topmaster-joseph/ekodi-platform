@@ -92,3 +92,14 @@ test('웹관리 G~I열(상태·연락처·확인메모)은 회원을 따라다�
   assert.equal(await ops.update({}, 1, { joinedAt:'25.12.28', category:'음식점', store:'자담치킨 청계점', name:'박은희', amount:60000, note:'', year:'2025' }, 'token'), true);
   assert.equal(tabs['웹관리'][1][6], '2025'); assert.equal(tabs['웹관리'][1][7], '010-2222-2222');
 });
+
+test('연락처는 수정 요청에 phone 을 보낼 때만 웹관리 H열에 반영되고, 안 보내면 그대로', async () => {
+  const { tabs } = fakeSheets();
+  tabs['웹관리'][1] = ['1','25.12.26','음식점','일오삼','김영준','','active','010-1111-1111','확인'];
+  await ops.list({}, 'token');
+  const base = { joinedAt:'25.12.26', category:'음식점', store:'일오삼', name:'김영준', amount:60000, note:'' };
+  assert.equal(await ops.update({}, 1, ops.normalize({ ...base, phone:'010-9999-0000' }), 'token'), true);
+  assert.equal(tabs['웹관리'][1][7], '010-9999-0000'); assert.equal(tabs['웹관리'][1][8], '확인');
+  assert.equal(await ops.update({}, 1, ops.normalize({ ...base, note:'메모' }), 'token'), true);
+  assert.equal(tabs['웹관리'][1][7], '010-9999-0000', 'phone kept when not sent');
+});
