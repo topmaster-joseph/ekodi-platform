@@ -449,7 +449,7 @@ for (const hub of affiliateHubs) {
 
 // MALL-DIGITAL-GOODS-001: 무형(디지털)상품 진열 — 무형 전용 상점아이디 심사 대비.
 // 가격·내용은 각 서비스 정본에서만 가져오고, 결제는 무형 전용 상점이 등록될 때만 연다.
-const digitalProducts = await loadDigitalProducts(root);
+const digitalProducts = await loadDigitalProducts(root, { subscriptionsListed: site.digitalGoods?.subscriptionsListed === true });
 const won = n => `${new Intl.NumberFormat('ko-KR').format(n)}원`;
 const digitalGroups = [...new Set(digitalProducts.map(item => item.group))];
 const digitalCards = digitalGroups.map(group => `<section class="dg-group" aria-labelledby="dg-${esc(group)}"><h2 id="dg-${esc(group)}">${esc(group)}</h2><div class="dg-grid">${
@@ -469,7 +469,7 @@ const digitalCards = digitalGroups.map(group => `<section class="dg-group" aria-
   </div></article>`).join('')}</div></section>`).join('');
 await write('digital/index.html', fill(pageTemplate, {
   PAGE_TITLE: '디지털·구독 상품',
-  PAGE_SUMMARY: '에코디비즈가 직접 판매하는 무형상품(전자책·홈페이지 구독)입니다. 배송 없이 온라인으로 제공되며, 결제는 에코디몰에서 진행합니다.',
+  PAGE_SUMMARY: `에코디비즈가 직접 판매하는 무형상품(${digitalGroups.join('·')})입니다. 배송 없이 온라인으로 제공되며, 결제는 에코디몰에서 진행합니다.`,
   PAGE_URL: esc(`${baseUrl}/digital/`),
   PAGE_BODY: `<link rel="stylesheet" href="/assets/digital-goods.css">${digitalCards}
   <section class="dg-policy"><h2>무형상품 공통 안내</h2><ul>

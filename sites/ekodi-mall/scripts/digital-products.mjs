@@ -71,13 +71,14 @@ function homepageItems() {
   }));
 }
 
-export async function loadDigitalProducts(mallRoot) {
+export async function loadDigitalProducts(mallRoot, { subscriptionsListed = false } = {}) {
   const root = path.resolve(mallRoot, '..', '..');
   const [catalog, commerce] = await Promise.all([
     readFile(path.join(root, 'books', 'books.json'), 'utf8').then(JSON.parse),
     readFile(path.join(root, 'books', 'commerce.json'), 'utf8').then(JSON.parse),
   ]);
-  return [...ebookItems(catalog, commerce), ...homepageItems()];
+  // 2026-12-10: 구독(정기결제)은 별도 심사 — site.json digitalGoods.subscriptionsListed=true 일 때만 진열한다.
+  return [...ebookItems(catalog, commerce), ...(subscriptionsListed ? homepageItems() : [])];
 }
 
 export { ebookItems, homepageItems };
