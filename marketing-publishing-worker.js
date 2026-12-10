@@ -389,11 +389,11 @@ async function uploadChannelVideo(request, env, identity, subject, channelId) {
 // 원본은 허용된 GitHub 임시 media/ 브랜치(업로드 후 삭제)에서만 가져오고 에코디 저장소에는 남기지 않는다.
 // 완료 기록은 감사기록(youtube_import_done)에 남기고, 공개 링크만 /v1/public/youtube-imports 로 보여 준다.
 export const PENDING_YOUTUBE_IMPORTS = Object.freeze([
-  {key:'kpmc-2026-12-05-1',subjectType:'workspace',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
+  {key:'kpmc-2026-12-05-1',subjectType:'tenant',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
     sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-1.mp4',
     title:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양 · 에코디교회 2026.12.05 (1/2)',
     description:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
-  {key:'kpmc-2026-12-05-2',subjectType:'workspace',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
+  {key:'kpmc-2026-12-05-2',subjectType:'tenant',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
     sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-2.mp4',
     title:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양 · 에코디교회 2026.12.05 (2/2)',
     description:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
