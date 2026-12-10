@@ -62,3 +62,9 @@ test('every inline script on the homepage service page parses', () => {
   for (const sc of scripts) assert.doesNotThrow(() => new Function(sc));
   assert.match(html, /data-hp-tell="1"/);
 });
+
+test('photo count uses the real media table (homepage_sites has no hero column)', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261211010000_homepage_insights.sql', import.meta.url), 'utf8');
+  assert.ok(!/\bhero is null\b/.test(sql));
+  assert.match(sql, /from public\.homepage_site_media m where m\.slug = hs\.slug/);
+});
