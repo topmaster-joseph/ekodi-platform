@@ -418,7 +418,23 @@ export async function runPendingYoutubeImports(env, items = PENDING_YOUTUBE_IMPO
     const marks = item.subjectKeys.map(()=>'?').join(',');
     const channel = await env.DB.prepare(`SELECT id,subject_type,subject_key,workspace_id,external_account_id,credential_ref,config_json FROM marketing_publish_channels
       WHERE provider='youtube' AND status='active' AND credential_ref LIKE 'oauth:%' AND subject_type=? AND subject_key IN (${marks}) ORDER BY id DESC LIMIT 1`).bind(item.subjectType,...item.subjectKeys).first();
-    if (!channel) { results.push({key:item.key,status:'waiting_channel'}); continue; }
+    if (!channel) {
+      // 사이트 관리자 '채널 · 자동게시'(Growth 서비스)에서 연결한 채널이면 그쪽으로 올린다.
+      if (!env.MARKETING_GROWTH?.uploadPendingYoutube) { results.push({key:item.key,status:'waiting_channel'}); continue; }
+      const growthSubject = {type:item.subjectType,key:item.subjectKeys[0],workspaceId:''};
+      await audit(env,growthSubject,null,'youtube_import_started',JSON.stringify({key:item.key,via:'growth'}),'system:pending-import');
+      try {
+        const viaGrowth = await env.MARKETING_GROWTH.uploadPendingYoutube({subjectKeys:item.subjectKeys,sourceUrl:item.sourceUrl,title:item.title,description:item.description,privacy:item.privacy});
+        if (viaGrowth?.status === 'uploaded' && viaGrowth.videoId) {
+          await audit(env,growthSubject,null,'youtube_import_done',JSON.stringify({key:item.key,videoId:viaGrowth.videoId,url:`https://www.youtube.com/watch?v=${viaGrowth.videoId}`,privacy:item.privacy,via:'growth'}),'system:pending-import');
+          results.push({key:item.key,status:'uploaded',videoId:viaGrowth.videoId});
+        } else results.push({key:item.key,status:viaGrowth?.status || 'waiting_channel'});
+      } catch (error) {
+        await audit(env,growthSubject,null,'youtube_import_failed',JSON.stringify({key:item.key,error:String(error?.code||error?.message||'ERROR').slice(0,80),via:'growth'}),'system:pending-import');
+        results.push({key:item.key,status:'failed'});
+      }
+      continue;
+    }
     const subject = {type:channel.subject_type,key:channel.subject_key,workspaceId:channel.workspace_id||''};
     await audit(env,subject,null,'youtube_import_started',JSON.stringify({key:item.key,channelId:channel.id}),'system:pending-import');
     try {

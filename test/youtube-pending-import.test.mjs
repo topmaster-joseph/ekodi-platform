@@ -41,3 +41,17 @@ test('EKODI first-party church workspace can connect channels without a subscrip
   assert.equal(await currentAutomationPlan({}, { type:'workspace', key:'ekodichurch' }), 'enterprise');
   assert.equal(await currentAutomationPlan({}, { type:'workspace', key:'other-church' }), 'free');
 });
+
+test('a channel connected in site admin (Growth service) is used when no publishing channel exists', async () => {
+  const audits = [];
+  const DB = { prepare(sql) { return { bind(...a) { return {
+    all: async () => ({ results: [] }),
+    first: async () => null,
+    run: async () => { if (sql.includes('INSERT INTO marketing_publication_audit')) audits.push(a[4]); return {}; } }; } }; } };
+  const calls = [];
+  const env = { DB, MARKETING_GROWTH: { uploadPendingYoutube: async input => { calls.push(input); return { status:'uploaded', videoId:'abc123' }; } } };
+  const out = await runPendingYoutubeImports(env, PENDING_YOUTUBE_IMPORTS.slice(0,1));
+  assert.deepEqual(out.map(r=>r.status), ['uploaded']);
+  assert.deepEqual(calls[0].subjectKeys, ['ekodichurch','ekodi-church']);
+  assert.deepEqual(audits, ['youtube_import_started','youtube_import_done']);
+});
