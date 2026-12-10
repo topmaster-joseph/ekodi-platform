@@ -127,7 +127,7 @@ test('version file and build script are release-safe',()=>{
   assert.match(release,/gh secret set EKODI_SMS_ANDROID_KEYSTORE_PASSWORD --repo "\$GITHUB_REPOSITORY" --env production/);
   assert.match(release,/::add-mask::\$pass/);
   // apksigner 37+ uses "Signer (minSdkVersion=…)" lines: parse any signer line and match the keystore fingerprint.
-  assert.match(release,/s\/\^Signer\.\*certificate SHA-256 digest: /);
+  assert.match(release,/s\/\^\(V\[0-9\.\]\+ \)\?Signer\.\*certificate SHA-256 digest: /,'apksigner 37 prints "V3.0 Signer: certificate SHA-256 digest:"');
   assert.match(release,/elif \[ "\$signers" != "\$key_sha" \]; then\n  skip 'APK signer does not match the stored signing key'/);
   assert.match(release,/signer="\$key_sha"/);
   assert.match(read(APP+'build.sh'),/apksigner" verify --min-sdk-version 26 "\$out"/,'the built APK is always verified before publishing');
@@ -169,6 +169,7 @@ test('emulator smoke lane is read-only and production never ships a debuggable A
   assert.doesNotMatch(smoke,/secrets\./);
   assert.match(smoke,/DEBUGGABLE=1/);
   assert.match(smoke,/emulator-smoke\.sh/);
+  assert.match(smoke,/ANDROID_AVD_HOME: /,'avdmanager and emulator share one AVD folder');
   const script=read(APP+'emulator-smoke.sh');
   assert.match(script,/grep -q '482913' && fail 'OTP digits reached app storage unmasked'/);
   assert.match(script,/evil\.example/);

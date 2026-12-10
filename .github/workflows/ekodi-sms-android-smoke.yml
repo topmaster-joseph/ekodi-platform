@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 35
     env:
       SYSTEM_IMAGE: 'system-images;android-35;google_apis;x86_64'
+      # avdmanager and emulator must look in the same AVD folder (they defaulted to different ones).
+      ANDROID_AVD_HOME: ${{ github.workspace }}/../avd
     steps:
       - uses: actions/checkout@v7
       - name: Build debuggable smoke APK with a throwaway key
@@ -46,7 +48,9 @@ jobs:
           sdkm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$sdkm" --licenses >/dev/null || true
           "$sdkm" --install emulator platform-tools "$SYSTEM_IMAGE" >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n ekodi-smoke -k "$SYSTEM_IMAGE" -d pixel_6 --force
+          test -f "$ANDROID_AVD_HOME/ekodi-smoke.ini" || { echo '::error::AVD was not created where the emulator looks'; ls -la "$ANDROID_AVD_HOME" ~/.android ~/.config/.android 2>&1 | head -30; exit 1; }
       - name: Boot emulator
         shell: bash
         run: |
