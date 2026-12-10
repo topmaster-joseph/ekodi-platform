@@ -184,7 +184,9 @@ export async function googleAccessForAccount(env, db, account){
   await db.prepare('UPDATE mail_credentials SET last_refreshed_at=?,updated_at=? WHERE account_id=?').bind(new Date().toISOString(),new Date().toISOString(),account.id).run();
   return{accessToken:token.access_token,scopes:row.scopes||'',credentialRow:row};
 }
-function callbackHtml(message,ok=false){const title=ok?'EKODI Mail 연결 완료':'EKODI Mail 연결 확인 필요';return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font-family:system-ui;padding:32px;max-width:680px;margin:auto"><h1>${title}</h1><p>${String(message).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</p><p><a href="https://ekodi.kr/mail/admin">메일 관리로 돌아가기</a></p></body></html>`,{status:ok?200:400,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-frame-options':'DENY'}})}
+// mail-oauth-silent-success-20261210: success returns to Mail Admin without an interstitial page;
+// a failure returns there too and is shown once as a popup (alert, text only).
+function callbackHtml(message,ok=false){const target=new URL('https://ekodi.kr/mail/admin');if(!ok)target.searchParams.set('mail_error',String(message).slice(0,400));target.hash='accounts';return new Response(null,{status:303,headers:{location:target.toString(),'cache-control':'no-store','x-frame-options':'DENY','referrer-policy':'no-referrer'}})}
 
 async function ensureSchema(db) {
   await db.batch([
