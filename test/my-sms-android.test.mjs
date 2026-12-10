@@ -207,6 +207,10 @@ test('signed-in Android users get a one-tap "create address and open the app" bu
   const quick = js.slice(js.indexOf('async function quickConnect'), js.indexOf('async function sendTest'));
   assert.match(quick, /rpc\('my_sms_bridge_issue_device'/);
   assert.match(quick, /location\.href=appConnectHref\(issuedUrl\)/);
+  assert.match(quick, /my_sms_bridge_revoke_device/);
+  assert.match(quick, /d\.label==='에코디 문자앱'&&!d\.last_seen_at/);
+  assert.match(js, /\$\('appOpenLink'\)\.hidden=false/);
+  assert.match(app, /<a id="appOpenLink" class="primary sms-big" hidden href="#app">/);
   assert.match(quick, /device_limit/);
   assert.match(js, /\$\('appQuickConnect'\)\.hidden=!isAndroid;/);
   assert.ok(js.indexOf("$('appQuickConnect').hidden=!isAndroid") > js.indexOf("if(!signedIn)"), 'only after sign-in');
