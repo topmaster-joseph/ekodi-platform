@@ -19,6 +19,15 @@ export function fixtureRouteKind(url,method='GET',isNavigation=false){
  if(isNavigation&&u.origin!=='https://ekodi.kr')return 'block-navigation';
  return 'public-asset';
 }
+// A 429 stops the owner proof only when the editor itself could not load: the page document, or an
+// EKODI script/stylesheet. A rate-limited image, font, beacon or third-party file is evidence, not a stop,
+// so it no longer aborts the inert fixture RPCs that the proof depends on (2026-12 admin-proof flakes).
+const ESSENTIAL_RESOURCE_TYPES=new Set(['document','script','stylesheet']);
+export function rateLimitSeverity({url,resourceType='',isNavigation=false}){
+ let origin='';try{origin=new URL(url).origin;}catch{return 'ignorable';}
+ if(isNavigation)return 'essential';
+ return origin==='https://ekodi.kr'&&ESSENTIAL_RESOURCE_TYPES.has(String(resourceType))?'essential':'ignorable';
+}
 export function createOwnerFixture(plan){
  return {plan,revision:0,design:{},previous:null,forceConflict:false,writes:[],rpcCalls:[]};
 }
