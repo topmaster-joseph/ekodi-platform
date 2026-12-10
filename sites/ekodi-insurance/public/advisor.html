@@ -13,18 +13,18 @@
 </head>
 <body>
   <header class="advisor-topbar">
-    <a href="/" class="advisor-brand"><span>E</span><strong>EKODI Insurance Care</strong></a>
+    <a href="/" class="advisor-brand" aria-label="EKODI Insurance Care"><span>E</span><strong>EKODI Insurance Care</strong></a>
     <div class="ins-header-actions" data-ekodi-header-actions></div>
-    <nav class="ins-nav"><a href="/support">고객지원</a><a href="/support#self-service">직접 신청</a><a href="#consult">설계사 상담</a><a href="/support#emergency">사고접수·긴급출동</a><a href="/support#faq">자주 묻는 질문</a><a href="#principles">상담원칙</a><a href="#process">상담과정</a><a href="#verify">모집인 확인</a><a class="cta-mini" href="#consult">상담 요청</a></nav>
+    <nav class="ins-nav" data-advisor-tabs aria-label="설계사 페이지 메뉴"><a href="#about" data-advisor-tab="about">소개</a><a href="#principles" data-advisor-tab="principles">상담원칙</a><a href="#process" data-advisor-tab="process">상담과정</a><a href="#verify" data-advisor-tab="verify">모집인 확인</a><a href="/support">고객지원 센터</a><a class="cta-mini" href="#consult" data-advisor-tab="consult">상담 요청</a></nav>
   </header>
   <main>
-    <section class="hero">
+    <section id="about" class="hero" data-advisor-panel="about">
       <div class="hero-copy">
         <p class="eyebrow">PERSONAL INSURANCE CARE</p>
         <div id="profileBadge" class="profile-badge">프로필 확인 중</div>
         <h1>보험을 권하기 전에,<br>지금 가진 보장을 함께 읽습니다.</h1>
         <p id="profileIntro" class="lead">가입을 서두르기보다 기존 보험, 보험료 부담, 청구 준비를 먼저 정리하는 개인 상담 공간입니다.</p>
-        <div class="hero-actions"><a class="primary" href="/">내 보험 먼저 보기</a><a id="directDesignLink" class="secondary" href="#verify" target="_blank" rel="noopener noreferrer">본사 업무 안내 보기 ↗</a><a class="secondary" href="#consult">필요할 때 상담</a><a class="secondary" href="/support">고객지원 센터</a></div>
+        <div class="hero-actions"><a class="primary" href="/">내 보험 먼저 보기</a><a id="directDesignLink" class="secondary" href="#verify" target="_blank" rel="noopener noreferrer">본사 업무 안내 보기 ↗</a></div>
         <p class="boundary">이 페이지는 보험회사 공식 홈페이지가 아닌 보험설계사 개인 안내·상담 페이지입니다. 계약 체결과 상품설명은 보험회사 공식 절차와 적법한 모집절차를 따릅니다.</p>
       </div>
       <aside class="advisor-card">
@@ -35,7 +35,7 @@
       </aside>
     </section>
 
-    <section id="lotte-support" class="section soft lotte-support" aria-labelledby="lotte-support-title">
+    <section id="lotte-support" class="section soft lotte-support" data-advisor-panel="about" aria-labelledby="lotte-support-title">
       <div class="section-head"><p class="eyebrow">LOTTE INSURANCE · CUSTOMER SUPPORT</p><h2 id="lotte-support-title">롯데손해보험 고객지원 안내</h2></div>
       <p>이곳은 에코디의 독립적인 업무 안내이며 롯데손해보험 공식 사이트가 아닙니다.</p>
       <article class="advisor-card lotte-help" id="lotte-special-help">
@@ -45,32 +45,26 @@
         <p>다만 언어소통의 어려움, 외국인등록정보 문제, 본인인증 오류 또는 특별한 상황이 있는 경우에는 담당 설계사인 저에게 직접 전화해 주십시오.</p>
         <p>필요한 경우 롯데손해보험 본사와 협의하여 가능한 해결 방법과 필요한 절차를 안내해 드리겠습니다. 본사 협의가 계약 변경 승인이나 대리처리를 보장하는 것은 아닙니다.</p>
       </article>
-      <div class="hero-actions"><a class="primary" href="https://www.lotteins.co.kr/" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a><a class="secondary" href="https://m.lotteins.co.kr/" target="_blank" rel="noopener noreferrer">직접 신청하기 ↗</a><a class="secondary" href="tel:15883344">고객센터 전화 1588-3344</a><a class="secondary" href="#consult">상담 요청</a><a class="secondary" href="/support">업무별 안내 17종 보기</a></div>
-      <div class="cards lotte-support-cards">
-        <article><h3>자동차보험 업무</h3><p>운전자 추가·변경, 단기운전자 확대특약, 연령·범위 변경, 차량 변경</p><a class="secondary" href="/support#add-driver">안내 보기</a></article>
-        <article><h3>계약·납부 업무</h3><p>계약 내용 변경, 보험료 납부, 자동이체 변경, 주소·연락처 변경, 해지·환급, 보험계약대출</p><a class="secondary" href="/support#policy-changes">안내 보기</a></article>
-        <article><h3>청구·증명서 업무</h3><p>보험금 청구와 진행 조회, 보험증권·가입증명서 발급, 계약 조회</p><a class="secondary" href="/support#submit-claim">안내 보기</a></article>
-      </div>
-      <article class="advisor-card lotte-help"><h3>사고접수·긴급출동</h3><p><a href="tel:15883344">1588-3344</a></p><p>사고가 나면 먼저 안전을 확보하고, 다친 사람이 있으면 119에 신고한 뒤 보험회사 고객센터에 접수하세요. 운영시간과 전용 번호는 공식 안내로 확인하세요(확인필요).</p><a href="/support#emergency">사고접수·긴급출동 안내 보기</a></article>
+      <div class="hero-actions"><a class="primary" href="/support#self-service">업무별 안내 17종 보기</a><a class="secondary emergency-call" href="tel:15883344">사고접수·긴급출동 1588-3344</a></div>
       <p class="boundary">개인정보 보호: 비밀번호, 인증번호, 외국인등록번호, 카드번호 등을 에코디 또는 설계사에게 보내지 마세요. 공식 연락처 확인 기준일 2026-12-07. 계약별 처리 방법과 효력은 보험사의 최신 공식 안내가 우선합니다.</p>
     </section>
 
-    <section id="principles" class="section">
+    <section id="principles" data-advisor-panel="principles" class="section">
       <div class="section-head"><p class="eyebrow">CARE PRINCIPLES</p><h2>상담의 세 가지 원칙</h2></div>
       <div class="cards"><article><b>01</b><h3>먼저 정리합니다</h3><p>새 상품보다 현재 가입내역과 유지부담, 청구 필요를 먼저 살펴봅니다.</p></article><article><b>02</b><h3>모르는 것은 확인합니다</h3><p>보험금 지급, 보장 여부, 약관 해석을 AI나 개인 판단으로 확정하지 않습니다.</p></article><article><b>03</b><h3>결정은 고객에게 남깁니다</h3><p>중요한 계약 결정은 충분한 설명과 공식 절차 뒤 고객이 선택합니다.</p></article></div>
     </section>
 
-    <section id="process" class="section soft">
+    <section id="process" data-advisor-panel="process" class="section soft">
       <div class="section-head"><p class="eyebrow">CONSULTATION FLOW</p><h2>상담은 이렇게 이어집니다</h2></div>
       <ol class="steps"><li><span>1</span><div><strong>상담 요청</strong><p>이름과 연락처, 상담 주제만 남깁니다.</p></div></li><li><span>2</span><div><strong>기존 상황 확인</strong><p>보험목록·보험료·청구 필요 등 현재 상태를 먼저 정리합니다.</p></div></li><li><span>3</span><div><strong>필요한 설명</strong><p>상품 설명이 필요한 경우 승인된 자료와 공식 정보를 기준으로 설명합니다.</p></div></li><li><span>4</span><div><strong>고객 결정</strong><p>가입·변경·해지 같은 중요한 결정은 고객이 최종 선택합니다.</p></div></li></ol>
     </section>
 
-    <section id="verify" class="section verify">
+    <section id="verify" data-advisor-panel="verify" class="section verify">
       <div><p class="eyebrow">VERIFIED PROFESSIONAL</p><h2>상담 전 선택한 보험사의 모집인 정보를 확인하세요</h2><p>보험사별 모집 관계와 업무는 서로 분리해 관리합니다. 아래 확인정보와 공식 조회 경로도 현재 선택한 보험사 Context에 맞춰 바뀝니다.</p></div>
       <div class="verify-box"><strong id="registrationRef">확인정보 준비 중</strong><a id="verificationLink" href="#" target="_blank" rel="noopener noreferrer">모집종사자 공식 조회 ↗</a><a id="companyLink" href="#" target="_blank" rel="noopener noreferrer">보험사 공식 홈페이지 ↗</a></div>
     </section>
 
-    <section id="consult" class="section consult">
+    <section id="consult" data-advisor-panel="consult" class="section consult">
       <div class="consult-copy"><p class="eyebrow">REQUEST A CALL</p><h2>필요한 만큼만 이야기해 주세요.</h2><p>상세 병명, 주민번호, 보험증권 전체 이미지 같은 민감정보는 받지 않습니다. 상담요청 연락처는 암호화해 보관하고, 요청 철회가 가능합니다.</p></div>
       <form id="advisorConsultForm" class="consult-form">
         <label>이름<input name="advisorName" maxlength="60" required></label>
