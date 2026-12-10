@@ -560,3 +560,25 @@ test('Google Doc sync is unavailable (503) without the storage binding; admin pa
   const toml = readFileSync(new URL('../wrangler.ministry-news.toml', import.meta.url), 'utf8');
   assert.match(toml, /binding = "STORAGE"\nservice = "ekodi-storage-control"/);
 });
+
+test('Mission Fund submit helper: per-project fields, current link, photos, and submitted marking', async () => {
+  const { app } = photoHarness();
+  const call = async (path, method = 'GET', body) => { const res = await app(new Request(ORIGIN + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer op' }, body: body ? JSON.stringify(body) : undefined })); return { status: res.status, data: await res.json() }; };
+  const today = new Date().toISOString().slice(0, 10);
+  const item = await call('/api/sosik/admin/items', 'POST', { org: 'church', kind: 'news', title: '장학 소식', eventDate: today, visibility: 'partners', photos: ['https://ekodi.kr/sosik/photo/00000000-0000-4000-8000-000000000001.jpg'] });
+  const created = await call('/api/sosik/admin/dispatches', 'POST', { org: 'church', kind: 'letter', itemIds: [item.data.item.id], groupIds: ['missionfund-church'] });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const g = created.data.dispatch.groups[0];
+  assert.equal(g.submitUrl, 'https://missionfund.myeverychurch.com/?c=mfchris');
+  assert.deepEqual(g.submitProfile.fields.filter(([k]) => k === '프로젝트 ID').map(([, v]) => v), ['ekodilifecare', 'ekodischolarship']);
+  assert.deepEqual(created.data.dispatch.photos, ['https://ekodi.kr/sosik/photo/00000000-0000-4000-8000-000000000001.jpg']);
+  const mission = await call('/api/sosik/admin/dispatches', 'POST', { org: 'church', kind: 'letter', itemIds: [item.data.item.id], groupIds: ['missionfund'] });
+  assert.equal(mission.status, 400, 'church letters never go to the mission project form');
+  const id = created.data.dispatch.id;
+  await call(`/api/sosik/admin/dispatches/${id}/approve`, 'POST', {});
+  const marked = await call(`/api/sosik/admin/dispatches/${id}/submitted`, 'POST', { groupId: 'missionfund-church' });
+  assert.equal(marked.status, 200, JSON.stringify(marked.data));
+  assert.deepEqual(marked.data.dispatch.submissions, ['missionfund-church']);
+  const sql = readFileSync(new URL('../migrations/202611071600_ministry_news_hub.sql', import.meta.url), 'utf8');
+  assert.match(sql, /UPDATE ministry_news_groups SET submit_url = 'https:\/\/missionfund\.myeverychurch\.com\/\?c=mfchris' WHERE id = 'missionfund'/);
+});
