@@ -399,7 +399,15 @@ async function ensureFeedbackSchema(db) {
   ]);
   // 2026-12-10 운영 테이블(첫 버전)에는 repair_task_id가 없다 — 있으면 조용히 넘어간다.
   try { await db.prepare('ALTER TABLE site_user_feedback ADD COLUMN repair_task_id TEXT').run(); } catch {}
+  // 2026-12-11 개선 아이디어 보상: 로그인한 상태로 낸 아이디어만 보상 가능하도록, 서버가 검증한
+  // Supabase 인증 사용자 ID만 저장한다(이메일·이름은 저장하지 않음). 보상 등급·시각도 기록.
+  for (const sql of ['ALTER TABLE site_user_feedback ADD COLUMN auth_user_id TEXT',
+    'ALTER TABLE site_user_feedback ADD COLUMN reward_tier TEXT',
+    'ALTER TABLE site_user_feedback ADD COLUMN rewarded_at TEXT']) {
+    try { await db.prepare(sql).run(); } catch {}
+  }
 }
+const AUTH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // ---------------------------------------------------------------------------
 // 불편 신고 → 사이트 AI 수리 작업 (EKODI-FEEDBACK-REPAIR-001, 2026-12-10)
@@ -500,8 +508,14 @@ async function feedbackResponse(request, env, deps) {
   if (duplicate?.id) return json(request, env, { ok:true, id:duplicate.id, duplicate:true, message:'이미 접수된 내용입니다. 감사합니다.' }, 200);
   const id = `fb_${newId().slice(4)}`;
   const createdAt = nowIso();
-  await db.prepare('INSERT INTO site_user_feedback(id,site_key,host,path,category,message,easy_mode,status,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
-    .bind(id, siteKey, host, path, category, message, body?.easyMode ? 1 : 0, 'open', createdAt).run();
+  // Only an idea sent with a valid EKODI login is reward-eligible; the token is verified server-side.
+  let authUserId = null;
+  if (category === 'idea' && /^Bearer\s+\S/i.test(request.headers.get('authorization') || '')) {
+    try { const identity = await deps.resolveIdentity(request); const uid = String(identity?.authUserId || '');
+      if (AUTH_UUID.test(uid)) authUserId = uid.toLowerCase(); } catch {}
+  }
+  await db.prepare('INSERT INTO site_user_feedback(id,site_key,host,path,category,message,easy_mode,status,created_at,auth_user_id) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, siteKey, host, path, category, message, body?.easyMode ? 1 : 0, 'open', createdAt, authUserId).run();
   const label = USER_FEEDBACK_CATEGORIES[category];
   await recordSiteAiActivity(db, { siteKey, actor:'visitor', actorRole:'visitor', event:'user_feedback', refId:id,
     summary:`${label} · ${path} · ${message.slice(0, 120)}`, detail:{ category, path, host } });
@@ -513,7 +527,10 @@ async function feedbackResponse(request, env, deps) {
     const pushed = await db.prepare('SELECT COUNT(*) AS c FROM site_user_feedback WHERE site_key=? AND created_at>=? AND id<>?').bind(siteKey, hour, id).first();
     if (!Number(pushed?.c || 0)) await deps.notifyOwner(env, { title:`불편 신고 · ${siteKey}`, body:`${label}: ${message.slice(0, 80)}`, targetPath:'/admin/control' });
   } catch (error) { console.error('User feedback push failed', String(error?.message || error).slice(0, 120)); }
-  return json(request, env, { ok:true, id, repairTaskRegistered:Boolean(repair?.taskId), message:'접수되었습니다. 사이트 AI가 살펴보고 고치겠습니다. 감사합니다.' }, 201);
+  const thanks = category !== 'idea' ? '접수되었습니다. 사이트 AI가 살펴보고 고치겠습니다. 감사합니다.'
+    : authUserId ? '아이디어가 접수되었습니다. 사이트에 반영되면 에코디 포인트로 보상해 드립니다. 감사합니다.'
+      : '아이디어가 접수되었습니다. 감사합니다. 로그인한 상태로 보내 주시면 반영 시 에코디 포인트로 보상해 드립니다.';
+  return json(request, env, { ok:true, id, repairTaskRegistered:Boolean(repair?.taskId), rewardEligible:Boolean(authUserId), message:thanks }, 201);
 }
 
 async function feedbackListResponse(request, env, siteKey) {
