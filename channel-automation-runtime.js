@@ -5,7 +5,14 @@ function clean(value,max=240){return String(value||'').trim().slice(0,max)}
 function safeJson(value,fallback={}){try{return JSON.stringify(value??fallback)}catch{return JSON.stringify(fallback)}}
 function safeParse(value,fallback={}){try{return JSON.parse(value||'')}catch{return fallback}}
 
+// EKODI가 직접 운영하는 기관 사이트는 구독 없이 채널 연결·게시를 쓴다(최고관리자 지시 2026-12-10, YOUTUBE-CONNECT-ENTITLEMENT-004).
+export const EKODI_FIRST_PARTY_WORKSPACES = Object.freeze(['ekodichurch','ekodi-church','ekodimission','ekodi-mission','ekodibiz']);
+export function firstPartyWorkspace(subject) {
+  if (!subject || subject.type === 'person' || subject.type === 'store') return false;
+  return [subject.key, subject.workspaceSlug, subject.ownerKey].some(value => EKODI_FIRST_PARTY_WORKSPACES.includes(String(value || '').toLowerCase()));
+}
 export async function currentAutomationPlan(env, subject) {
+  if (firstPartyWorkspace(subject)) return 'enterprise';
   if (!env.DB) return 'free';
   let rows = [];
   if (subject.type === 'store') {

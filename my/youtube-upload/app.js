@@ -85,13 +85,23 @@ async function load(){
     status('notice','');
   }catch(error){status('notice',uploadErrorMessage(error.code),'err')}
 }
-async function connect(){
+function channelMessage(text,kind=''){
+  let el=document.getElementById('channelMsg');
+  if(!el){el=document.createElement('p');el.id='channelMsg';el.setAttribute('role','status');$('channelBody').append(el)}
+  el.textContent=text;el.className='yu-status'+(kind?' '+kind:'');
+}
+async function connect(event){
+  const button=event?.currentTarget;if(button){button.disabled=true;button.textContent='구글 화면으로 이동하는 중…'}
+  channelMessage('구글 연결 화면을 여는 중입니다.');
   try{const d=await api('/v1/oauth/youtube/start',{method:'POST',body:JSON.stringify({returnTo:location.origin+location.pathname+location.search})});location.assign(d.authorizeUrl)}
-  catch(error){status('notice',error.code==='CHANNEL_PLAN_UPGRADE_REQUIRED'?'이 등급에서는 채널을 연결할 수 없습니다.':uploadErrorMessage(error.code),'err')}
+  catch(error){
+    if(button){button.disabled=false;button.textContent='유튜브 채널 연결하기'}
+    channelMessage(error.code==='CHANNEL_PLAN_UPGRADE_REQUIRED'?'이 사이트는 아직 채널 연결이 허용되지 않았습니다. 관리자에게 알려 주세요.':error.code==='CHANNEL_YOUTUBE_OAUTH_NOT_CONFIGURED'?'유튜브 연결 설정이 아직 준비되지 않았습니다. 관리자에게 알려 주세요.':uploadErrorMessage(error.code),'err');
+  }
 }
 async function select(id,channel){
   try{await api(`/v1/oauth/connections/${encodeURIComponent(id)}/select`,{method:'POST',body:JSON.stringify({externalAccountId:channel})});await load()}
-  catch(error){status('notice',uploadErrorMessage(error.code),'err')}
+  catch(error){channelMessage(uploadErrorMessage(error.code),'err')}
 }
 
 function uploadOne(file,meta,row){
