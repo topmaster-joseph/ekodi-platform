@@ -8,7 +8,7 @@ import {HOMEPAGE_OWNER_EDITOR_VERSION} from '../homepage-design-client.js';
 import {resolveHomepageDesign,DESIGN_ENTITLEMENTS} from '../homepage-design-catalog.js';
 import {ekodiBizHomepageServiceHtml} from '../ekodibiz-homepage-service-page.js';
 import {classifyMutationSecurityBlock} from './education-native-security-observations.mjs';
-import {OWNER_FIXTURE_SLUG as SLUG,OWNER_FIXTURE_EMAIL as EMAIL,OWNER_FIXTURE_TOKEN as TOKEN,fixtureRouteKind,createOwnerFixture,ownerFixtureRpc} from './lib/homepage-owner-ui-fixtures.mjs';
+import {OWNER_FIXTURE_SLUG as SLUG,OWNER_FIXTURE_EMAIL as EMAIL,OWNER_FIXTURE_TOKEN as TOKEN,fixtureRouteKind,createOwnerFixture,ownerFixtureRpc,rateLimitSeverity} from './lib/homepage-owner-ui-fixtures.mjs';
 const ORIGIN='https://ekodi.kr',PAGE=ORIGIN+'/homepage?owner_ui_version='+encodeURIComponent(HOMEPAGE_OWNER_EDITOR_VERSION)+'#mine';
 const visibleRoles=['gallery','contact','events','news'];
 function visualState(plan,design){const d=resolveHomepageDesign({plan,audience:'business'},SLUG,design);return {field:d.field.id,index:d.module.index,font:d.font,theme:d.theme,density:d.density,aspect:d.aspect,alignment:d.alignment,radius:d.radius,order:d.order,modules:d.modules};}
@@ -35,13 +35,16 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
  await fs.mkdir(artifactRoot,{recursive:true});
  try{
   for(const plan of ['S1','S2','S3','S4']){
-   const state=createOwnerFixture(plan),errors=[],unexpected=[],blocked=[];let quota=false;
+   const state=createOwnerFixture(plan),errors=[],unexpected=[],blocked=[],rateLimited=[];let quota=false;
    const context=await browser.newContext({viewport:{width:390,height:844},locale:'ko-KR'});
    let page;
    try{
     await context.addInitScript(({token,email})=>localStorage.setItem('sb-renzehysxirjilvdxacv-auth-token',JSON.stringify({access_token:token,expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:'inert-fixture-refresh',user:{id:'00000000-0000-4000-8000-000000000001',email}})),{token:TOKEN,email:EMAIL});
     page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));context.on('page',p=>{if(p!==page)void p.close();});
-    page.on('response',r=>{if(r.status()===429){quota=true;}});
+    page.on('response',r=>{if(r.status()!==429)return;const req=r.request(),u=new URL(r.url());
+     const severity=rateLimitSeverity({url:r.url(),resourceType:req.resourceType(),isNavigation:req.isNavigationRequest()});
+     rateLimited.push({severity,resourceType:req.resourceType(),origin:u.origin,path:u.pathname});
+     if(severity==='essential')quota=true;});
     await context.route('**/*',async route=>{
      const request=route.request(),url=request.url(),method=request.method(),kind=fixtureRouteKind(url,method,request.isNavigationRequest());
      if(quota)return route.abort('blockedbyclient');
@@ -51,6 +54,8 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
      if(kind==='auth-fixture')return route.fulfill({status:200,headers,body:JSON.stringify({id:'00000000-0000-4000-8000-000000000001',email:EMAIL,role:'authenticated'})});
      if(kind==='session-fixture')return route.fulfill({status:200,headers,body:JSON.stringify({authenticated:true,email:EMAIL,role:'member',user:{id:'00000000-0000-4000-8000-000000000001',email:EMAIL}})});
      if(source==='repo'&&new URL(url).origin===ORIGIN&&new URL(url).pathname==='/favicon.ico')return route.fulfill({status:204,body:''});
+     // Offline (repo) proof has no image server; the page's own decorative images are not network evidence.
+     if(source==='repo'&&new URL(url).origin===ORIGIN&&request.resourceType()==='image'&&method==='GET')return route.fulfill({status:204,body:''});
      if(source==='repo'&&new URL(url).origin===ORIGIN&&new URL(url).pathname==='/homepage')return route.fulfill({contentType:'text/html',body:ekodiBizHomepageServiceHtml()});
      if(kind==='edge-challenge'){if(Object.values(request.headers()).some(value=>value.includes(TOKEN)))unexpected.push({kind:'fixture-token-forward-attempt'});blocked.push({kind,method,path:'/cdn-cgi/challenge-platform/'});return route.abort('blockedbyclient');}
      if(kind.startsWith('block-')){blocked.push({kind,method,path:new URL(url).pathname});if(!classifyMutationSecurityBlock(method,url))unexpected.push({kind,method,path:new URL(url).pathname});return route.abort('blockedbyclient');}
@@ -84,8 +89,12 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
     await editor().getByRole('button',{name:'이전 디자인으로 복구',exact:true}).click();await editor().locator('.status').filter({hasText:'이전 디자인으로 복구했습니다.'}).waitFor();assert.deepEqual(state.design,beforeChange);assert.equal(state.revision,3);
     state.forceConflict=true;await editor().getByRole('button',{name:'디자인 저장',exact:true}).click();await editor().locator('.status').filter({hasText:'다른 화면에서 변경되었습니다.'}).waitFor();assert.equal(state.revision,3);assert.deepEqual(state.design,beforeChange);
     assert.equal(quota,false);assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
-    results.push({plan,noOpPreserved:true,savedReloaded:true,restored:true,conflictHandled:true,viewports:[360,390,768,1366],fixtureSaveAttempts:state.writes.length,liveCustomerWrites:0,savedField:saved.field,blockedRequests:blocked.length});
-   }catch(error){await fs.writeFile(path.join(artifactRoot,plan+'-failed.json'),JSON.stringify({plan,assetSource:source,pageErrors:errors,unexpectedRequests:unexpected,fixtureRevision:state.revision,fixtureSaveAttempts:state.writes.length,liveCustomerWrites:0},null,2));if(page)await page.screenshot({path:path.join(artifactRoot,plan+'-failed.png'),fullPage:true}).catch(()=>{});throw error;}finally{await context.close();}
+    results.push({plan,noOpPreserved:true,savedReloaded:true,restored:true,conflictHandled:true,viewports:[360,390,768,1366],fixtureSaveAttempts:state.writes.length,liveCustomerWrites:0,savedField:saved.field,blockedRequests:blocked.length,rateLimitedIgnored:rateLimited.filter(x=>x.severity==='ignorable').length});
+   }catch(error){
+    // Job logs are the only evidence reachable everywhere, so name the cause there, not just in the artifact.
+    const editorStatus=page?await page.locator('.design-editor .status, [data-mgr] > .status').allTextContents().catch(()=>[]):[];
+    console.log('EKODI_HOMEPAGE_OWNER_UI_FAILURE='+JSON.stringify({plan,assetSource:source,message:String(error?.message||error).slice(0,300),quotaCircuit:quota,rateLimited,unexpectedRequests:unexpected,pageErrors:errors,editorStatus:editorStatus.map(t=>t.trim()).filter(Boolean)}));
+    await fs.writeFile(path.join(artifactRoot,plan+'-failed.json'),JSON.stringify({plan,assetSource:source,rateLimited,pageErrors:errors,unexpectedRequests:unexpected,fixtureRevision:state.revision,fixtureSaveAttempts:state.writes.length,liveCustomerWrites:0},null,2));if(page)await page.screenshot({path:path.join(artifactRoot,plan+'-failed.png'),fullPage:true}).catch(()=>{});throw error;}finally{await context.close();}
   }
  }finally{await browser.close();}
  const report={ok:true,mode:'ekodi-owned-isolated-chromium',assetSource:source,realAccountAuthentication:false,fixtureRpcOnly:true,liveCustomerWrites:0,editorVersion:HOMEPAGE_OWNER_EDITOR_VERSION,results};
