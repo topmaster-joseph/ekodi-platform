@@ -10,6 +10,7 @@ import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-rou
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
 import { isChurchesPath, routeChurches } from './churches-route.js';
+import { isChurchPreviewPath, routeChurchPreview } from './church-preview-route.js';
 import { isStatsPath, routeStats } from './stats-route.js';
 import { isTrendPath, routeTrend } from './trend-route.js';
 import legacyPlatformRouter from './platform-router-worker.js';
@@ -599,6 +600,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isModuAiStatusPath(url.pathname)){const moduAi=await routeModuAiStatus(request);return injectEkodiShell(moduAi,'ekodi','public');}
     // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
+    // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
+    if(host===PUBLIC_HOST&&isChurchPreviewPath(url.pathname))return routeChurchPreview(request);
     if(host===PUBLIC_HOST&&isChurchesPath(url.pathname)){const churches=await routeChurches(request);return injectEkodiShell(churches,'ekodi','public');}
     // 에코디통계(공개 통계는 비로그인, 업로드 분석은 저장하지 않음): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isStatsPath(url.pathname)){const stats=await routeStats(request,env,ctx);return injectEkodiShell(stats,'ekodi','public');}
