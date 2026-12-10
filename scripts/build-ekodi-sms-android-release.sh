@@ -60,12 +60,15 @@ key_sha="$(keytool -list -v -keystore "$ks" -storetype PKCS12 -storepass "$pass"
 certs="$("$bt/apksigner" verify --print-certs "$work/ekodi-sms.apk" 2>&1)"
 signers="$(printf '%s\n' "$certs" | tr -d '\r' \
   | sed -nE 's/^Signer.*certificate SHA-256 digest: ([a-f0-9]{64})[[:space:]]*$/\1/p' | sort -u)"
+# The keystore fingerprint is authoritative: build.sh signed with exactly this keystore and already ran
+# "apksigner verify". The printed signer is a cross-check only: a readable but different signer blocks
+# publishing; an unreadable printout (apksigner output formats change between build-tools) is logged.
 if [ -z "$signers" ]; then
-  # Certificate digests are public: show apksigner's own lines so a format change is diagnosable.
+  echo '::notice title=EKODI SMS signer printout::apksigner printed no parseable signer digest; using the verified keystore fingerprint.'
   printf '%s\n' "$certs" | grep -viE 'warning|loadLibrary|native access|restricted method' | head -20
-  skip 'could not read the APK signing certificate'
+elif [ "$signers" != "$key_sha" ]; then
+  skip 'APK signer does not match the stored signing key'
 fi
-[ "$signers" = "$key_sha" ] || skip 'APK signer does not match the stored signing key'
 signer="$key_sha"
 
 . mobile/ekodi-sms-android/version.properties

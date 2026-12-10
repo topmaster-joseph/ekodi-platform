@@ -128,7 +128,9 @@ test('version file and build script are release-safe',()=>{
   assert.match(release,/::add-mask::\$pass/);
   // apksigner 37+ uses "Signer (minSdkVersion=…)" lines: parse any signer line and match the keystore fingerprint.
   assert.match(release,/s\/\^Signer\.\*certificate SHA-256 digest: /);
-  assert.match(release,/\[ "\$signers" = "\$key_sha" \] \|\| skip/);
+  assert.match(release,/elif \[ "\$signers" != "\$key_sha" \]; then\n  skip 'APK signer does not match the stored signing key'/);
+  assert.match(release,/signer="\$key_sha"/);
+  assert.match(read(APP+'build.sh'),/apksigner" verify --min-sdk-version 26 "\$out"/,'the built APK is always verified before publishing');
   // 키 저장이 실패하면 APK를 배포하지 않는다(업데이트 불가능한 APK 방지).
   const bootstrap=release.slice(release.indexOf('keytool -genkeypair'),release.indexOf("key_origin='bootstrapped'"));
   assert.equal((bootstrap.match(/\|\| skip /g)||[]).length,3);
