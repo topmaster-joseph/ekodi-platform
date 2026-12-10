@@ -1,4 +1,6 @@
-.cgma-edoc{display:grid;gap:14px}
+.cgma-edoc{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
+.cgma-edoc>*{min-width:0}
+.cgma-edoc-status:empty{display:none}
 .cgma-edoc-intro h2{margin:0 0 4px;font-size:20px}
 .cgma-edoc-intro p,.cgma-edoc-hint{margin:0;color:#5b6b69;font-size:14px;line-height:1.6}
 .cgma-edoc-status{margin:0;min-height:1.4em;font-size:14px;color:#0f5f5c}
@@ -135,3 +137,12 @@ a.cgma-edoc-btn{display:inline-flex;align-items:center;text-decoration:none;box-
 .cgma-edoc-replace{border-top:1px dashed #e3eae8;padding-top:8px}
 .cgma-edoc-replace>summary{cursor:pointer;color:#0f5f5c;font-size:14px;padding:4px 0}
 .cgma-edoc-replace[open]{display:grid;gap:10px}
+@media(max-width:700px){
+.cgma-edoc-plan{font-size:13px}
+.cgma-edoc-plan>span:not(.cgma-edoc-plan-badge){flex:1 1 180px}
+.cgma-edoc-plan-change{margin-left:auto}
+.cgma-edoc-toolbar input[type="search"]{min-width:0;flex:1 1 calc(100% - 80px)}
+.cgma-edoc-toolbar>.cgma-edoc-spacer{display:none}
+.cgma-edoc-statusbar,.cgma-edoc-required{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.cgma-edoc-statusbar>*,.cgma-edoc-required>*{flex:0 0 auto}
+}
