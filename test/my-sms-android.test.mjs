@@ -126,6 +126,9 @@ test('version file and build script are release-safe',()=>{
   assert.match(release,/gh secret set EKODI_SMS_ANDROID_KEYSTORE_B64 --repo "\$GITHUB_REPOSITORY" --env production/);
   assert.match(release,/gh secret set EKODI_SMS_ANDROID_KEYSTORE_PASSWORD --repo "\$GITHUB_REPOSITORY" --env production/);
   assert.match(release,/::add-mask::\$pass/);
+  // apksigner 37+ uses "Signer (minSdkVersion=…)" lines: parse any signer line and match the keystore fingerprint.
+  assert.match(release,/s\/\^Signer\.\*certificate SHA-256 digest: /);
+  assert.match(release,/\[ "\$signers" = "\$key_sha" \] \|\| skip/);
   // 키 저장이 실패하면 APK를 배포하지 않는다(업데이트 불가능한 APK 방지).
   const bootstrap=release.slice(release.indexOf('keytool -genkeypair'),release.indexOf("key_origin='bootstrapped'"));
   assert.equal((bootstrap.match(/\|\| skip /g)||[]).length,3);
@@ -137,7 +140,9 @@ test('Deploy My builds in validation and signs only in production',()=>{
   assert.equal((wf.match(/- 'mobile\/ekodi-sms-android\/\*\*'/g)||[]).length,2);
   const validate=wf.slice(wf.indexOf('  validate:'),wf.indexOf('  staging:'));
   assert.match(validate,/java -cp "\$core" BridgeCoreTest/);
-  assert.match(validate,/bash mobile\/ekodi-sms-android\/build\.sh "\$RUNNER_TEMP\/ekodi-sms-ci\.apk"/);
+  assert.match(validate,/bash scripts\/build-ekodi-sms-android-release\.sh/);
+  assert.match(validate,/GH_ADMIN_TOKEN=''/,'validation can never create or store a signing key');
+  assert.match(validate,/rm -rf my\/sms\/download/);
   assert.doesNotMatch(validate,/EKODI_SMS_ANDROID_KEYSTORE|EKODI_GITHUB_ADMIN_TOKEN/);
   const production=wf.slice(wf.indexOf('  production:'));
   const build=production.indexOf('run: bash scripts/build-ekodi-sms-android-release.sh');

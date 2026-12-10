@@ -52,8 +52,16 @@ KS_FILE="$ks" KS_PASS="$pass" bash mobile/ekodi-sms-android/build.sh "$work/ekod
 
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 bt="$(ls -d "$sdk"/build-tools/*/ | sort -V | tail -1)"; bt="${bt%/}"
-signer="$("$bt/apksigner" verify --print-certs "$work/ekodi-sms.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
-[[ "$signer" =~ ^[a-f0-9]{64}$ ]] || skip 'could not read the APK signing certificate'
+# apksigner 37+ prints "Signer (minSdkVersion=…) certificate SHA-256 digest: …" instead of "Signer #1 …":
+# accept any signer line, then require it to equal the keystore's own certificate fingerprint.
+key_sha="$(keytool -list -v -keystore "$ks" -storetype PKCS12 -storepass "$pass" -alias ekodi-sms 2>/dev/null \
+  | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([A-Fa-f0-9:]{95})[[:space:]]*$/\1/p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
+[[ "$key_sha" =~ ^[a-f0-9]{64}$ ]] || skip 'could not read the signing key fingerprint'
+signers="$("$bt/apksigner" verify --print-certs "$work/ekodi-sms.apk" 2>/dev/null \
+  | sed -nE 's/^Signer.*certificate SHA-256 digest: ([a-f0-9]{64})[[:space:]]*$/\1/p' | sort -u)"
+[ -n "$signers" ] || skip 'could not read the APK signing certificate'
+[ "$signers" = "$key_sha" ] || skip 'APK signer does not match the stored signing key'
+signer="$key_sha"
 
 . mobile/ekodi-sms-android/version.properties
 mkdir -p "$out_dir"
