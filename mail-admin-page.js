@@ -257,7 +257,7 @@ export function mailAdminPage(){
           ?'게이트웨이가 시험 알림을 수락했습니다. 휴대전화 잠금화면·알림센터의 실제 수신을 확인하세요.'
           :'게이트웨이 전송에 실패했습니다. 알림 설정을 확인하세요.';
       }catch(e){$('opPushTestState').textContent='시험 알림을 보내지 못했습니다: '+e.message}
-      finally{$('opPushTestBtn').disabled=false}
+      finally{$('opPushTestBtn').disabled=false;try{renderOpPushTargets(await api('/operator-push'))}catch{}}
     };
   }catch{}}
   function swActive(reg){if(reg.active)return Promise.resolve(reg);const w=reg.installing||reg.waiting;if(!w)return Promise.reject(new Error('알림 기능을 시작하지 못했습니다. 잠시 후 다시 눌러 주세요.'));return new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('알림 기능 준비가 늦어지고 있습니다. 잠시 후 다시 눌러 주세요.')),15000);w.addEventListener('statechange',()=>{if(w.state==='activated'){clearTimeout(t);res(reg)}else if(w.state==='redundant'){clearTimeout(t);rej(new Error('알림 기능 설치에 실패했습니다.'))}})})}
