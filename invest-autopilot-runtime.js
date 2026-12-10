@@ -13,6 +13,7 @@ import { stepUpStatus, verifyStepUp, revokeStepUp, stepUpSession } from './inves
 import { BROKER_ADAPTERS, INVEST_PERMISSION, evaluateBrokerReadiness } from './invest-market-core.js';
 import { verifiedOwnerAal2 } from './invest-owner-mfa.js';
 import { buildBrokerReadOnlyView, kisReadOnlyConfig } from './invest-broker-readonly-adapter.js';
+import { buildTossBrokerView } from './invest-toss-broker-view.js';
 import { buildStrategyLab } from './invest-strategy-lab.js';
 import { screenShortTermValue } from './invest-short-term-value-engine.js';
 import { fetchInvestOpenDart } from './invest-opendart-readonly.js';
@@ -234,6 +235,12 @@ async function ownerBrokerSnapshot(request,env,ctx){
  const brokerId=clean(new URL(request.url).searchParams.get('broker')||'kis',30);
  if(!Object.hasOwn(BROKER_ADAPTERS,brokerId))return json(request,env,{error:'BROKER_NOT_REGISTERED'},400);
  const strongMfaVerified=verifiedOwnerAal2(request,ctx.identity.id);
+ if(brokerId==='toss'){
+  // INVEST-TOSS-RELAY-007: Toss is read from the PC-relay snapshot in D1, never called from here.
+  const toss=await buildTossBrokerView({db:env.DB,strongMfaVerified});
+  await auditPrincipal(env,ctx.principal,'invest:owner-broker-readonly:'+toss.dataMode+':'+toss.connection);
+  return json(request,env,toss);
+ }
  const result=await buildBrokerReadOnlyView({brokerId,env,db:env.DB,strongMfaVerified,subjectKey:ctx.subject.type+':'+ctx.subject.key});
  await auditPrincipal(env,ctx.principal,'invest:owner-broker-readonly:'+result.dataMode+':'+result.connection);
  return json(request,env,{...result,brokerName:BROKER_ADAPTERS[brokerId].name});
