@@ -28,7 +28,9 @@ test('advisor page: one tab at a time, no copy of the support centre', async () 
 
 test('mobile header never shows a clipped brand next to logged-in controls', async () => {
   const css = await read('support.css');
-  assert.match(css, /\.advisor-topbar:has\(\.ins-header-actions \.ekodi-pai-chip\) \.advisor-brand strong\{display:none\}/);
+  assert.match(css, /INS-HEADER-ROWS-001/);
+  assert.match(css, /\.advisor-topbar:has\(\.ins-header-actions \.ekodi-pai-chip\)>\.ins-header-actions[^{]*\{order:2;flex:1 1 100%/);
+  assert.doesNotMatch(css, /advisor-brand strong\{display:none\}/);
   assert.match(css, /body\.support-page\{padding-bottom:calc\(88px/);
   for (const page of ['support.html', 'advisor.html']) assert.match(await read(page), /class="advisor-brand" aria-label="EKODI Insurance Care"/, page);
 });

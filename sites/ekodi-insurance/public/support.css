@@ -96,8 +96,12 @@
 .faq-heading{margin:8px 0}
 /* INS-MOBILE-HEADER-001: logged-in phones — keep one clean header row, never a clipped brand. */
 @media(max-width:720px){
-  .advisor-topbar:has(.ins-header-actions .ekodi-pai-chip) .advisor-brand strong{display:none}
-  .advisor-topbar:has(.ins-header-actions .ekodi-pai-chip) .advisor-brand{flex:0 0 auto}
+  /* INS-HEADER-ROWS-001: before login brand + KO|EN + 로그인 share one row; after login the controls move to the next row. */
+  .advisor-topbar>.advisor-brand,.topbar>.brand{flex:1 1 auto}
+  .advisor-topbar .advisor-brand strong,.topbar .brand strong{display:inline}
+  .advisor-topbar:has(.ins-header-actions .ekodi-pai-chip)>.advisor-brand,.topbar:has(.ins-header-actions .ekodi-pai-chip)>.brand{flex:1 1 100%;overflow:visible}
+  .advisor-topbar:has(.ins-header-actions .ekodi-pai-chip) .advisor-brand strong,.topbar:has(.ins-header-actions .ekodi-pai-chip) .brand strong{overflow:visible;text-overflow:clip;font-size:16px}
+  .advisor-topbar:has(.ins-header-actions .ekodi-pai-chip)>.ins-header-actions,.topbar:has(.ins-header-actions .ekodi-pai-chip)>.ins-header-actions{order:2;flex:1 1 100%;margin-left:0;justify-content:flex-start;flex-wrap:wrap;row-gap:6px}
   .support-page .advisor-topbar nav,.advisor-topbar nav.ins-nav{padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
   body.support-page{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 }
