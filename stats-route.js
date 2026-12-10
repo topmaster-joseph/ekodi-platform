@@ -60,9 +60,11 @@ export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>D
     throw Object.assign(new Error('upstream_unavailable'),{status:502,cause:error});
   }
 }
-export function statsHealth(now=Date.now()){
+// 연결 상태는 정적 목록이 아니라 실제 인증키 유무로 판단한다(2026-12-11: KOSIS 연결 후에도 '인증키 필요'로 표시되던 문제).
+export function statsHealth(now=Date.now(),env={}){
+  const srcs=(env&&typeof env.KOSIS_API_KEY==='string'&&env.KOSIS_API_KEY.trim())?sources.map(s=>s.id==='kosis'?{...s,mode:'live_adapter'}:s):sources;
   return {service:'ekodi-stats',engine:ENGINE_VERSION,checkedAt:new Date(now).toISOString(),
-    sources:{live:sources.filter(s=>s.mode==='live_adapter').map(s=>s.id),credentialRequired:sources.filter(s=>s.mode==='credential_required').map(s=>s.id),catalogOnly:sources.filter(s=>s.mode==='catalog_only').map(s=>s.id)},
+    sources:{live:srcs.filter(s=>s.mode==='live_adapter').map(s=>s.id),credentialRequired:srcs.filter(s=>s.mode==='credential_required').map(s=>s.id),catalogOnly:srcs.filter(s=>s.mode==='catalog_only').map(s=>s.id)},
     worldBank:{breakerOpen:now<state.openUntil,consecutiveFailures:state.failures,lastSuccessAt:state.lastSuccessAt,lastFailureAt:state.lastFailureAt,lastError:state.lastError,isolateCachedSeries:state.lastGood.size},
     budget:{costPerCall:UPSTREAM_POLICY.costPerCall,windowMs:UPSTREAM_POLICY.windowMs,maxCallsPerWindow:UPSTREAM_POLICY.maxCallsPerWindow,usedInWindow:now-state.windowStart<UPSTREAM_POLICY.windowMs?state.used:0,scope:'per_worker_isolate'},
     storage:{uploadedDataStored:false}};
@@ -165,7 +167,7 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
   if(path===PREFIX+'/app.css')return new Response(head?null:STATS_CSS,{headers:headers('text/css; charset=utf-8')});
   if(path===PREFIX+'/app.js')return new Response(head?null:STATS_JS,{headers:headers('text/javascript; charset=utf-8')});
   if(path===PREFIX+'/api/catalog')return json(statsCatalog(env),200,{'cache-control':'public, max-age=600'});
-  if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError}});
+  if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(Date.now(),env),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError}});
   if(path===PREFIX+'/api/kosis/regions'){
     try{return json({ok:true,...await listKosisRegions(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600'})}
     catch(error){return json({ok:false,error:String(error?.message||'kosis_failed').slice(0,60)},error.status||502,{'retry-after':'60'})}
