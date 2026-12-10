@@ -220,8 +220,18 @@ jobs:
           echo "::add-mask::$KS_PASS"
           keytool -genkeypair -keystore "$KS_FILE" -storetype PKCS12 -alias ekodi-sms -keyalg RSA -keysize 3072 \
             -validity 3650 -dname 'CN=EKODI SMS CI, O=EKODI, C=KR' -storepass "$KS_PASS" -keypass "$KS_PASS" >/dev/null
-          bash mobile/ekodi-sms-android/build.sh "$RUNNER_TEMP/ekodi-sms-ci.apk"
+          # Run the exact production release script on the "stored key" path with this throwaway key:
+          # it must publish a valid release.json (a parsing slip there would silently hide the app).
+          SMS_KEYSTORE_B64="$(base64 -w0 "$KS_FILE")" SMS_KEYSTORE_PASS="$KS_PASS" GH_ADMIN_TOKEN='' \
+            bash scripts/build-ekodi-sms-android-release.sh
           rm -f "$KS_FILE"
+          node -e '
+            const r=JSON.parse(require("fs").readFileSync("my/sms/download/release.json","utf8"));
+            const ok=r.available===true&&r.package==="kr.ekodi.sms"&&/^[a-f0-9]{64}$/.test(r.sha256)&&/^[a-f0-9]{64}$/.test(r.signerSha256)&&r.sizeBytes>10000;
+            if(!ok){console.error(r);process.exit(1)}
+            console.log("release.json ok",r.versionName,r.sizeBytes,r.sha256);'
+          test "$(sha256sum my/sms/download/ekodi-sms.apk | cut -d" " -f1)" = "$(node -p 'require("./my/sms/download/release.json").sha256')"
+          rm -rf my/sms/download
 
   staging:
     if: github.event_name == 'pull_request'

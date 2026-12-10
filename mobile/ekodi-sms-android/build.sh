@@ -40,7 +40,9 @@ JAVA
 
 echo "build-tools: $bt"; echo "platform: $platform"; echo "version: $VERSION_NAME ($VERSION_CODE)"
 "$bt/aapt2" compile --dir "$here/res" -o "$work/res.zip"
-"$bt/aapt2" link -o "$work/app.unsigned.apk" -I "$jar" \
+# DEBUGGABLE=1 is only for the emulator smoke test (adb run-as). Production never sets it.
+debug_flag=(); [ "${DEBUGGABLE:-0}" = 1 ] && debug_flag=(--debug-mode)
+"$bt/aapt2" link -o "$work/app.unsigned.apk" -I "$jar" "${debug_flag[@]}" \
   --manifest "$here/AndroidManifest.xml" --java "$work/gen" \
   --min-sdk-version 26 --target-sdk-version 35 \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
