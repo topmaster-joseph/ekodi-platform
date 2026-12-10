@@ -116,6 +116,21 @@ export function createConnectedMailer(env, call = env.CONTROL_API ? (url, init) 
   };
 }
 
+// 구글문서 연동: 저장소 제어 Worker(서비스 바인딩)의 EKODI 공유드라이브 문서 API를 쓴다.
+export function storageDocs(env) {
+  if (!env?.STORAGE?.fetch) return null;
+  const call = async (path, payload) => {
+    const res = await env.STORAGE.fetch(new Request(`https://storage.internal/api/storage/v1/docs/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.code || `STORAGE_DOCS_${res.status}`);
+    return data;
+  };
+  return {
+    upsert: ({ title, text, fileId }) => call('upsert', { storageRoute: 'church', title, text, fileId, recordType: 'ministry-news-dispatch', sourceModuleId: 'ministry-news', subfolderPath: '사역소식' }),
+    exportDoc: fileId => call('export', { fileId }),
+  };
+}
+
 // 에코디교회 격월 사역보고(church_ministry_reports)의 같은 기간 활동·성과를 본부 보고 초안에 함께 싣는다.
 export async function churchReportsFor(env, period) {
   if (!env?.DB?.prepare) return [];
@@ -141,6 +156,7 @@ const ekodiWorkerEntry={
       extraHeaders: { 'x-ekodi-route': 'ministry-news' },
       churchReports: period => churchReportsFor(env, period),
       files: env.SOSIK_FILES || null,
+      docs: storageDocs(env),
     });
     try {
       return await app(request);

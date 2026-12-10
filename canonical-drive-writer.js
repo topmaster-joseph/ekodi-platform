@@ -413,6 +413,63 @@ export async function deleteCanonicalDriveFile(env, fileId = '') {
   return { ok: true, id, deleted: true };
 }
 
+// ---- Google Docs that the web edits and people edit in Docs (two-way, plain text) ----
+const GOOGLE_DOC_MIME = 'application/vnd.google-apps.document';
+function docText(value) { return String(value ?? '').replace(/\r\n?/g, '\n').replace(/^\uFEFF/, ''); }
+async function docProvenance(token, connection, id) {
+  const meta = await driveJson(token, `/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,driveId,mimeType,modifiedTime,webViewLink,name,trashed`);
+  if (meta?.id !== id || meta?.driveId !== connection.drive_id || meta?.mimeType !== GOOGLE_DOC_MIME || meta?.trashed) throw new Error('CANONICAL_STORAGE_DOC_PROVENANCE_MISMATCH');
+  return meta;
+}
+
+// Create (no fileId) or overwrite (fileId) a Google Doc in the service folder from plain text.
+export async function upsertCanonicalGoogleDoc(env, options = {}) {
+  const routeKey = normalizeRouteKey(options.storageRoute || options.serviceId);
+  if (!routeKey) throw new Error('CANONICAL_STORAGE_ROUTE_REQUIRED');
+  const text = docText(options.text);
+  if (!text.trim() || text.length > 200000) throw new Error('CANONICAL_STORAGE_CONTENT_REQUIRED');
+  const connection = await primaryConnection(env);
+  const token = await accessToken(env, connection);
+  const fileId = String(options.fileId || '').trim();
+  const fields = 'id,name,webViewLink,modifiedTime';
+  if (fileId) {
+    if (!/^[A-Za-z0-9_-]{8,200}$/.test(fileId)) throw new Error('CANONICAL_STORAGE_FILE_ID_REQUIRED');
+    await docProvenance(token, connection, fileId);
+    const response = await fetch(`${DRIVE_UPLOAD_URL}/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true&fields=${fields}`, {
+      method: 'PATCH', headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain; charset=UTF-8' }, body: encoder.encode(text),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(`CANONICAL_STORAGE_DOC_UPDATE_${response.status}`);
+    return { ...result, created: false, storageRoute: routeKey };
+  }
+  const folder = await routeFolder(env, routeKey);
+  const parentId = await ensureSubfolderPath(token, folder.folder_id, options.subfolderPath || '');
+  const metadata = { name: safeName(options.title || `document-${Date.now()}`), mimeType: GOOGLE_DOC_MIME, parents: [parentId],
+    appProperties: { ekodiStorageRoute: routeKey, ekodiRecordType: String(options.recordType || '').slice(0, 120), ekodiSourceModule: String(options.sourceModuleId || 'ekodi').slice(0, 120) } };
+  const boundary = `ekodi_${crypto.randomUUID().replace(/-/g, '')}`;
+  const body = concatBytes(
+    encoder.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n`),
+    encoder.encode(text), encoder.encode(`\r\n--${boundary}--`));
+  const response = await fetch(`${DRIVE_UPLOAD_URL}?uploadType=multipart&supportsAllDrives=true&fields=${fields}`, {
+    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': `multipart/related; boundary=${boundary}` }, body,
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`CANONICAL_STORAGE_DOC_CREATE_${response.status}`);
+  return { ...result, created: true, storageRoute: routeKey };
+}
+
+// Read a Google Doc in the canonical drive back as plain text, with its last modified time.
+export async function exportCanonicalGoogleDoc(env, fileId = '') {
+  const id = String(fileId || '').trim();
+  if (!/^[A-Za-z0-9_-]{8,200}$/.test(id)) throw new Error('CANONICAL_STORAGE_FILE_ID_REQUIRED');
+  const connection = await primaryConnection(env);
+  const token = await accessToken(env, connection);
+  const meta = await docProvenance(token, connection, id);
+  const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/export?mimeType=text%2Fplain&supportsAllDrives=true`, { headers: { authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error(`CANONICAL_STORAGE_DOC_EXPORT_${response.status}`);
+  return { id, text: docText(await response.text()), modifiedTime: meta.modifiedTime || '', webViewLink: meta.webViewLink || '', name: meta.name || '' };
+}
+
 export const CANONICAL_DRIVE_WRITER_POLICY = Object.freeze({
   canonicalProvider: 'google_workspace_shared_drive',
   canonicalDriveName: 'EKODI',

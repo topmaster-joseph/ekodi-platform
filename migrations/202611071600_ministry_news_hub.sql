@@ -112,3 +112,12 @@ CREATE INDEX IF NOT EXISTS idx_ministry_news_audit_created ON ministry_news_audi
 UPDATE ministry_news_groups SET org = 'shared' WHERE id = 'kfm' AND org = 'mission';
 -- 2026-12-09 (owner): 본부 담당자 이배영 사무총장. 이미 다른 주소를 넣었으면 건드리지 않는다.
 UPDATE ministry_news_groups SET contact_email = 'lby3131@naver.com' WHERE id = 'kfm' AND contact_email = '';
+
+-- 2026-12-10 (owner): 웹 초안과 구글문서를 서로 연동해 어느 쪽에서 고쳐도 반영되게 한다.
+CREATE TABLE IF NOT EXISTS ministry_news_dispatch_docs (
+  dispatch_id TEXT PRIMARY KEY,
+  doc_id TEXT NOT NULL,
+  doc_url TEXT NOT NULL DEFAULT '',
+  remote_modified TEXT NOT NULL DEFAULT '',
+  synced_at TEXT NOT NULL DEFAULT ''
+);
