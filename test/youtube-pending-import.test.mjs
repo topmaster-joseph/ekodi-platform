@@ -32,3 +32,12 @@ test('cron is wired every 5 minutes and public listing exposes no tokens', () =>
   assert.doesNotMatch(fn, /refresh|credential|secret/i);
   assert.match(src, /'\/v1\/public\/youtube-imports'/);
 });
+
+test('EKODI first-party church workspace can connect channels without a subscription', async () => {
+  const { currentAutomationPlan, firstPartyWorkspace } = await import('../channel-automation-runtime.js');
+  assert.equal(firstPartyWorkspace({ type:'workspace', key:'ekodichurch' }), true);
+  assert.equal(firstPartyWorkspace({ type:'person', key:'ekodichurch' }), false);
+  assert.equal(firstPartyWorkspace({ type:'workspace', key:'other-church' }), false);
+  assert.equal(await currentAutomationPlan({}, { type:'workspace', key:'ekodichurch' }), 'enterprise');
+  assert.equal(await currentAutomationPlan({}, { type:'workspace', key:'other-church' }), 'free');
+});
