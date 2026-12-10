@@ -186,6 +186,9 @@ h2{font-size:1.45rem;margin:40px 0 12px;word-break:keep-all}.ch-note{color:var(-
 .ch-table{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 table{border-collapse:collapse;width:100%;min-width:560px}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}thead th{background:#f3ede2;font-size:.9rem}
 .ch-foot{max-width:1120px;margin:0 auto;padding:24px 20px 40px;color:var(--muted);border-top:1px solid var(--line);font-size:.92rem}.ch-ver{font-size:.8rem}
+
+.ch-preview-banner{margin:0;padding:10px 16px;background:#24413a;color:#f3ede2;text-align:center;font-size:.95rem;word-break:keep-all}
+.ch-plans li{display:flex;flex-direction:column;gap:4px}
 @media(max-width:480px){.ch-hero{padding:36px 18px;border-radius:18px}main,.ch-top,.ch-foot{padding-left:14px;padding-right:14px}}`;
 
 export async function routeChurches(request) {
