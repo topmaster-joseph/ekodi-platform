@@ -1,7 +1,7 @@
 /* EKODI Insurance language catalog (generated; edit via scripts in test/ or the admin 다국어 관리 flow).
  * Keys are normalized Korean source strings. Legal/contract wording changes require admin review before publication. */
 window.EKODI_INSURANCE_I18N={
-"version": "2026-12-07.1",
+"version": "2026-12-10.1",
 "service": "insurance",
 "sourceLocale": "ko-KR",
 "nativeLocales": [
@@ -435,9 +435,55 @@ window.EKODI_INSURANCE_I18N={
 "AI 상담내용의 요약과 연락처를 상담 담당자가 확인하는 것에 동의합니다. 스테이징에서는 같은 브라우저의 관리자 화면에만 저장됩니다.": "I agree that the consultant may review a summary of my AI chat and my contact details. In staging, this is stored only in the admin screen of this browser.",
 "상담요청 등록": "Submit request",
 "관리자 관리항목": "Admin-managed fields",
-"고객명 · 연락처 · AI 상담요약 · 대화내용 · 요청시각 · 처리상태": "Customer name · contact · AI chat summary · conversation · request time · status"
+"고객명 · 연락처 · AI 상담요약 · 대화내용 · 요청시각 · 처리상태": "Customer name · contact · AI chat summary · conversation · request time · status",
+"로그인": "Log in",
+"로그아웃": "Log out",
+"전체관리": "Platform admin",
+"사이트관리": "Site admin",
+"EKODI 회원": "EKODI member",
+"마이페이지": "My page",
+"AI 자동": "AI auto",
+"AI 끔": "AI off",
+"내 AI": "My AI",
+"에코디 자동": "EKODI auto",
+"에코디 기본": "EKODI basic",
+"내 계정": "My account",
+"내 AI 선택": "Choose my AI",
+"선택한 계정은 에코디 모든 사이트에 똑같이 적용됩니다. 언제든 바꿀 수 있습니다.": "The account you choose applies to every EKODI site. You can change it at any time.",
+"기본 설정": "Default settings",
+"에코디 자동 선택": "EKODI auto-select",
+"상황에 맞게 에코디가 알아서 고릅니다": "EKODI picks the right AI for each situation",
+"AI 사용 안 함": "Don't use AI",
+"AI 없이 에코디 기본 기능만 씁니다": "Use only EKODI's basic features, without AI",
+"연결해서 쓸 수 있는 AI": "AI you can connect",
+"내 API 키를 한 번 연결하면 선택할 수 있습니다": "Connect your API key once to select it",
+"연결하기": "Connect",
+"사용 중": "In use",
+"연결 관리": "Manage connections",
+"닫기": "Close",
+"내 ChatGPT 플랜 사용량으로 응답 · 에코디 비용 0원": "Answers use your ChatGPT plan · no cost to EKODI",
+"내 API 키로 응답 · 사용료는 본인 계정": "Answers use your API key · billed to your account",
+"연결 정보는 브라우저가 아닌 에코디 서버에 암호화해 보관합니다. 민감정보가 담긴 질문은 개인 AI로 보내지 않습니다.": "Connection details are encrypted and kept on EKODI servers, not in your browser. Questions containing sensitive information are not sent to a personal AI.",
+"에코디 로그인 후 사용할 수 있습니다.": "Available after you log in to EKODI.",
+"내 AI 설정을 확인했습니다.": "Your AI settings are confirmed."
 },
 "patterns": [
+[
+"AI · (.+)",
+"AI · $1"
+],
+[
+"(.+) · 마이페이지",
+"$1 · My page"
+],
+[
+"(.+) · 내 계정",
+"$1 · My account"
+],
+[
+"로그인 계정 (.+)",
+"Signed-in account $1"
+],
 [
 "담당 설계사 전화 (.+)",
 "Call My Agent $1"
