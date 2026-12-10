@@ -12,7 +12,16 @@ step(){ echo "::group::$1"; }
 done_(){ echo "::endgroup::"; }
 shot(){ adb exec-out screencap -p > "$out/$1.png" || true; }
 read_prefs(){ adb shell run-as "$pkg" cat "$prefs" 2>/dev/null || true; }
-fail(){ echo "::error title=EKODI SMS emulator smoke::$1"; read_prefs > "$out/prefs-at-failure.xml"; shot failure; adb logcat -d -t 400 > "$out/logcat.txt" || true; exit 1; }
+fail(){
+  echo "::error title=EKODI SMS emulator smoke::$1"
+  read_prefs > "$out/prefs-at-failure.xml"; shot failure; adb logcat -d -t 400 > "$out/logcat.txt" || true
+  # Evidence in the job log itself (artifacts are not always downloadable).
+  echo '--- crash buffer'; adb logcat -d -b crash 2>/dev/null | tail -40 || true
+  echo '--- app log'; adb logcat -d -t 300 2>/dev/null | grep -E 'kr\.ekodi\.sms|AndroidRuntime|FATAL' | tail -40 || true
+  echo '--- resumed activity'; adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -3 || true
+  echo '--- screen texts'; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o ' text="[^"]*"' | grep -v 'text=""' | head -25 || true
+  exit 1
+}
 tap_text(){
   local label="$1" i xy
   for i in $(seq 1 15); do
@@ -40,8 +49,15 @@ enc="$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],
 step 'Install and launch'
 adb install -r -g "$apk"
 adb shell am start -W -n "$pkg/.MainActivity" >/dev/null
-sleep 3; shot 01-launch
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb shell cat /sdcard/ui.xml | grep -q '에코디 문자' || fail 'main screen did not render'
+rendered=''
+for i in $(seq 1 15); do
+  sleep 2
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || continue
+  if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q 'MY EKODI'; then rendered=1; break; fi
+done
+shot 01-launch
+[ -n "$rendered" ] || fail 'main screen did not render'
+echo 'main screen rendered'
 done_
 
 step 'Foreign link is refused'
