@@ -8,6 +8,7 @@ function esc(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;
 
 function style(){
   return `<style>
+:root{color-scheme:only light}
   :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans KR","Segoe UI",sans-serif;color:#18372c;background:#f5f1e7;--forest:#1f6a4d;--forest-dark:#164733;--forest-soft:#e6f3eb;--paper:#fffdf8;--line:#d7e0d8;--muted:#5d6e66;--accent:#b9672d}
   *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f5f1e7;color:#18372c;word-break:keep-all;overflow-wrap:break-word}a{color:inherit}.wrap{width:min(1120px,calc(100% - 28px));margin:0 auto}
   .header{background:rgba(255,253,248,.97);border-bottom:1px solid var(--line)}.header .wrap{min-height:64px;display:flex;align-items:center;gap:12px}.brand{display:flex;gap:9px;align-items:center;text-decoration:none;font-weight:900}.mark{display:grid;place-items:center;width:36px;height:36px;border-radius:14px;background:var(--forest);color:#fff}.brand span:last-child{font-size:17px}.nav{margin-left:auto;display:flex;gap:4px;align-items:center}.nav a{display:inline-flex;min-height:42px;align-items:center;padding:0 10px;border-radius:999px;text-decoration:none;font-size:13px;font-weight:800;color:#315247}.nav a:hover,.nav a:focus-visible,.nav a[aria-current="page"]{background:var(--forest-soft);outline:none}.nav .admin-link{background:var(--forest-dark);color:#fff}
@@ -151,7 +152,8 @@ function responseDocument(region,title,body,{admin=false,active='home',canonical
     :'<script src="/cheonggye/local-region-forest-public.js" defer></script>';
   const footer=admin?'':renderEkodiUserFooter();
   const canonical=!admin&&canonicalPath?`<link rel="canonical" href="https://ekodi.kr${esc(canonicalPath)}"><meta property="og:url" content="https://ekodi.kr${esc(canonicalPath)}">`:'';
-  return `<!doctype html><html lang="ko" data-ekodi-site-subject="${esc(region.siteSubject)}" data-ekodi-local-region="${esc(region.id)}" data-ekodi-region-surface="${admin?'admin':'public'}" data-ekodi-site-experience="local-conversational-adaptive-v1"${auth}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="청계면 국민의숲 프로젝트 추진이력과 참여 기록"><title>${esc(title)}</title>${canonical}${style()}</head><body>${nav(active,admin)}${body}${footer}${scripts}</body></html>`;
+  return `<!doctype html><html lang="ko" data-ekodi-site-subject="${esc(region.siteSubject)}" data-ekodi-local-region="${esc(region.id)}" data-ekodi-region-surface="${admin?'admin':'public'}" data-ekodi-site-experience="local-conversational-adaptive-v1"${auth}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="only light"><meta name="description" content="청계면 국민의숲 프로젝트 추진이력과 참여 기록"><title>${esc(title)}</title>${canonical}${style()}</head><body>${nav(active,admin)}${body}${footer}${scripts}</body></html>`;
 }
 
 function headers(route,{userChrome=false}={}){
