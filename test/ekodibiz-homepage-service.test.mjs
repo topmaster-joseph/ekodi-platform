@@ -55,7 +55,7 @@ test('9900 is the actual tax-inclusive monthly entry cost without any commitment
 
 
 test('audience choices make the entry plan available to people, institutions and groups with two required fields', () => {
-  assert.deepEqual(HOMEPAGE_AUDIENCES.map(a => a.id), ['personal', 'business', 'institution', 'community', 'organization', 'event']);
+  assert.deepEqual(HOMEPAGE_AUDIENCES.map(a => a.id), ['personal', 'business', 'institution', 'church', 'community', 'organization', 'event']);
   const html = ekodiBizHomepageServiceHtml();
   for (const a of HOMEPAGE_AUDIENCES) {
     assert.ok(html.includes(a.name));
@@ -138,7 +138,7 @@ test('page shows type tabs with features and the live calculator', () => {
 
 test('tab recommended prices come from the same estimator', () => {
   const html = ekodiBizHomepageServiceHtml();
-  const expect = { franchise: 24900, brand: 29900, food: 24900, build: 29900, service: 24900, farm: 49900, nonprofit: 13900 };
+  const expect = { franchise: 24900, brand: 29900, food: 24900, build: 29900, service: 24900, farm: 49900, church: 13900, nonprofit: 13900 };
   for (const t of HOMEPAGE_TYPES) {
     const m = est(P, { contract: '12', ...t.preset }).monthly;
     assert.equal(m, expect[t.id], t.id);
@@ -205,7 +205,7 @@ test('service page publishes the process and church features benchmarked on 2026
   const html = ekodiBizHomepageServiceHtml();
   assert.match(html, /data-homepage-process/);
   assert.equal((html.match(/<li><strong>/g) || []).length >= 6, true);
-  assert.match(html, /예배·설교 유튜브 영상 연결/);
+  assert.match(html, /설교 영상 유튜브 연결/);
   assert.match(html, /기존 홈페이지 자료 이전 상담/);
 });
 
@@ -239,4 +239,41 @@ test('warm redesign shows a phone preview with same-origin example photos and ke
   assert.match(html, /사진은 AI 연출 이미지/);
   assert.match(html, /\.showcase-list a:visited\{color:var\(--text\)!important/);
   assert.match(html, /data-hp-cta="apply"/);
+});
+
+test('church is a first-class homepage audience with per-plan church features (2026-12-10)', async () => {
+  const { HOMEPAGE_CHURCH_PLAN_FEATURES } = await import('../ekodibiz-homepage-service-page.js');
+  const church = HOMEPAGE_AUDIENCES.find((a) => a.id === 'church');
+  assert.equal(church.submitAs, 'community', 'stored under the existing DB audience');
+  assert.deepEqual(Object.keys(HOMEPAGE_CHURCH_PLAN_FEATURES), ['S1', 'S2', 'S3', 'S4']);
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-church-plans/);
+  assert.match(html, /audience:audience\(\)\.submitAs\|\|audience\(\)\.id/);
+  assert.match(html, /segment:audience\(\)\.id/);
+  assert.match(html, /대행 없음/);
+  for (const rows of Object.values(HOMEPAGE_CHURCH_PLAN_FEATURES)) for (const [, st] of rows) assert.ok(['auto', 'setup', 'planned'].includes(st));
+});
+
+test('footer keeps the registration number and address segments unbroken on narrow screens', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /<span class="fi">사업자등록번호 213-13-01959<\/span>/);
+  assert.match(html, /\.foot-info \.fi\{white-space:nowrap\}/);
+  assert.match(html, /@media\(max-width:640px\)\{\.foot-info \.fi\{display:block\}/);
+});
+
+test('plan cards describe each plan for the selected audience; no generic 9,900 sentence in the type guide', async () => {
+  const { HOMEPAGE_PLAN_FOR_AUDIENCE } = await import('../ekodibiz-homepage-service-page.js');
+  for (const a of HOMEPAGE_AUDIENCES) assert.deepEqual(Object.keys(HOMEPAGE_PLAN_FOR_AUDIENCE[a.id] || {}), ['S1', 'S2', 'S3', 'S4'], a.id);
+  const html = ekodiBizHomepageServiceHtml();
+  assert.ok(!html.includes('모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다'));
+  assert.match(html, /data-plan-for="S2"/);
+  assert.match(html, /planForAudience\(\);update\(\);/);
+  assert.match(html, /주보·설교 영상·교회 소식/);
+});
+
+test('plan card prices stay on one line without forcing the page wider on phones', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /<b class="pc-price">9,900원<span class="per">\/월<\/span><\/b>/);
+  assert.match(html, /\.plan-grid \.plan-choice b\.pc-price\{white-space:nowrap\}/);
+  assert.match(html, /@media\(max-width:420px\)\{\.plan-grid \.plan-choice\{padding:10px 9px;gap:6px\}/);
 });

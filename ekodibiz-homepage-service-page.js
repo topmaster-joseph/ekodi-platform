@@ -132,8 +132,11 @@ export const HOMEPAGE_TYPES = Object.freeze([
   { id: 'farm', name: '농수산 직판형', summary: '무안 특산물을 소비자에게 직접 팝니다.',
     features: ['상품·산지 이야기', '온라인 주문·결제', '택배·배송 안내', '회원·포인트', '에코디몰 연계 판매'],
     caution: '통신판매업 신고·결제 심사 필요', preset: { plan: 'S4' } },
-  { id: 'nonprofit', name: '교회·단체·비영리형', summary: '단체 소식과 일정을 부담 없이 알립니다.',
-    features: ['단체 소개·연혁', '일정·행사 안내', '소식·자료실', '오시는 길', '예배·설교 유튜브 영상 연결', '기존 홈페이지 자료 이전 상담', '비영리 30% 할인'],
+  { id: 'church', name: '교회형', summary: '예배 안내부터 주보·설교·새가족까지, 요금제별로 필요한 만큼 갖춥니다.',
+    features: ['예배 시간·오시는 길·주차 안내', '담임목사 인사·교회 소개·연혁', '주보 게시(S2부터)', '설교 영상 유튜브 연결(S2부터)', '새가족 등록·상담/심방 신청(S3부터)', '기존 홈페이지 자료 이전 상담', '비영리·종교단체 30% 할인'],
+    caution: '헌금은 교회 계좌·QR 안내만 표시하며 에코디가 대신 받지 않습니다. 교인 개인정보는 교회 관리자만 봅니다.', preset: { plan: 'S2', nonprofit: true } },
+  { id: 'nonprofit', name: '단체·비영리형', summary: '단체 소식과 일정을 부담 없이 알립니다.',
+    features: ['단체 소개·연혁', '일정·행사 안내', '소식·자료실', '오시는 길', '활동 영상 유튜브 연결', '기존 홈페이지 자료 이전 상담', '비영리 30% 할인'],
     caution: '후원금 결제 기능은 별도 검토', preset: { plan: 'S2', nonprofit: true } },
 ]);
 
@@ -141,10 +144,31 @@ export const HOMEPAGE_AUDIENCES = Object.freeze([
   { id: 'personal', name: '개인', examples: '프리랜서 · 강사 · 작가 · 구직자', guide: '프로필과 활동·작품, 연락처를 담은 소개 페이지로 시작하세요.' },
   { id: 'business', name: '매장·기업', examples: '동네 가게 · 소상공인 · 소기업', guide: '상품·서비스 소개, 영업시간과 전화·지도를 한 페이지에 담아보세요.' },
   { id: 'institution', name: '기관·학교', examples: '교육기관 · 연구소 · 공공기관', guide: '기관 소개와 사업·교육 안내, 담당 연락처를 한 페이지에서 안내하세요.' },
-  { id: 'community', name: '단체', examples: '교회 · 선교회 · 동호회 · 비영리', guide: '단체의 사명과 모임·활동, 참여 문의를 한 페이지에서 알려보세요.' },
+  // 교회는 별도 플랫폼 없이 홈페이지 구독 안의 독립 유형으로 제공한다(2026-12-10 결정). 저장은 기존 단체(community) 유형 + segment=church.
+  { id: 'church', name: '교회', examples: '지역 교회 · 개척교회 · 선교회', guide: '예배 시간과 오시는 길부터 주보·설교 영상·새가족 안내까지, 요금제에 맞춰 교회 홈페이지를 갖추세요. 비영리·종교단체 30% 할인이 적용됩니다.', submitAs: 'community' },
+  { id: 'community', name: '단체', examples: '동호회 · 비영리 · 시민단체', guide: '단체의 사명과 모임·활동, 참여 문의를 한 페이지에서 알려보세요.' },
   { id: 'organization', name: '조직', examples: '상인회 · 협회 · 협동조합 · 부서', guide: '조직 소개와 주요 활동, 담당자 연락처를 한 페이지에서 시작하세요.' },
   { id: 'event', name: '행사·프로젝트', examples: '세미나 · 캠페인 · 기간별 사업', guide: '목적과 일정·장소, 참여 안내 링크를 담은 한 페이지로 시작하세요.' },
 ]);
+
+// 교회 유형 요금제별 기능(2026-12-10, 최고관리자 위임으로 확정). status: auto=자동 개설, setup=개설 후 설정, planned=준비 중(제공 전 미청구).
+export const HOMEPAGE_CHURCH_PLAN_FEATURES = Object.freeze({
+  S1: Object.freeze([['교회 소개·담임목사 인사', 'auto'], ['예배 시간 안내', 'auto'], ['오시는 길·주차 안내', 'auto'], ['예배당·모임 사진 6장', 'auto'], ['월 1회 수정', 'auto']]),
+  S2: Object.freeze([['S1 전체', 'auto'], ['주보 게시(사진·PDF)', 'setup'], ['설교 영상 유튜브 연결', 'setup'], ['교회 소식·행사 일정', 'auto'], ['네이버·구글 검색 등록', 'auto'], ['월 3회 수정', 'auto']]),
+  S3: Object.freeze([['S2 전체', 'auto'], ['새가족 등록·상담/심방 신청 접수와 휴대폰 알림', 'setup'], ['교회 소식 AI 초안 월 4건', 'setup'], ['소셜 자동게시 1채널(게시 전 승인)', 'setup'], ['월 5회 수정', 'auto']]),
+  S4: Object.freeze([['S3 전체', 'auto'], ['다국어 예배 안내 1개 언어', 'setup'], ['헌금 안내(교회 계좌·QR 표시, 대행 없음)', 'setup'], ['교인 전용 공간(로그인)', 'planned'], ['월 10회 수정', 'auto']]),
+});
+
+// 유형별 요금제 설명(2026-12-10): 같은 S1~S4라도 유형에 맞는 쓰임새로 안내한다.
+export const HOMEPAGE_PLAN_FOR_AUDIENCE = Object.freeze({
+  personal: { S1: '나를 소개하는 명함 한 장', S2: '활동·작품 소식을 꾸준히', S3: '강의·의뢰 문의를 받는 곳', S4: '수강·회원까지 관리' },
+  business: { S1: '가게 소개·위치·연락처', S2: '메뉴·소식·사진 + 검색 노출', S3: '예약·견적 접수와 홍보', S4: '온라인 주문·결제·단골 관리' },
+  institution: { S1: '기관 소개·찾아오는 길', S2: '공지·행사 소식 게시', S3: '신청·문의 접수와 알림', S4: '회원·참여자 관리와 다국어' },
+  church: { S1: '예배 시간·오시는 길', S2: '주보·설교 영상·교회 소식', S3: '새가족 등록·심방 신청', S4: '다국어 예배 안내·헌금 안내' },
+  community: { S1: '단체 소개·연락처', S2: '모임 소식·활동 사진', S3: '참여 신청·문의 접수', S4: '회원 공간·회비 안내' },
+  organization: { S1: '조직 소개·연락처', S2: '공지·소식·자료 게시', S3: '참가 신청·문의 접수', S4: '회원 관리·다국어 안내' },
+  event: { S1: '행사 한 페이지 안내', S2: '일정·소식·현장 사진', S3: '참가 신청 접수와 알림', S4: '유료 참가 결제·명단 관리' },
+});
 
 export const HOMEPAGE_ADDON_TEXT = Object.freeze([
   ['추가 페이지', '페이지당 월 2,000원'],
@@ -227,9 +251,8 @@ export function ekodiBizHomepageServiceHtml() {
   }).join('');
   const planOptions = plans.map((p) => `<option value="${p.id}">${esc(p.name)} (월 ${won(p.monthly)})</option>`).join('');
   const audienceCards = HOMEPAGE_AUDIENCES.map((a, i) => `<label class="audience-choice"><input type="radio" name="audience" value="${a.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(a.name)}</strong><small>${esc(a.examples)}</small></span></label>`).join('');
-  const planFor = { S1: '개인·소개 한 페이지로 충분한 분', S2: '소식·사진을 꾸준히 올리고 검색에 노출하려는 곳', S3: '예약·견적을 받고 홍보까지 맡기려는 곳', S4: '온라인 주문·결제와 회원 관리가 필요한 곳' };
-  const planCards = plans.map((p, i) => `<label class="plan-choice"><input type="radio" name="planChoice" value="${p.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(p.name)}</strong><b>월 ${won(p.monthly)}</b><small>${esc(planFor[p.id])}</small></span></label>`).join('');
-  const planDetails = plans.map((p, i) => `<div class="plan-info" data-plan="${p.id}"${i === 0 ? '' : ' hidden'}><h4>${esc(p.name)} · 월 ${won(p.monthly)} <small>(제작비 ${won(p.setup)} · 부가세 포함)</small></h4><p>${esc(planFor[p.id])}에게 맞습니다.</p><ul class="feat status-list">${p.scope.split(/,\s*/).map((f) => { const k = featureStatus(f); return `<li><span class="st st-${k}">${FEATURE_STATUS[k].label}</span> ${esc(f)}</li>`; }).join('')}</ul></div>`).join('');
+  const planCards = plans.map((p, i) => `<label class="plan-choice"><input type="radio" name="planChoice" value="${p.id}"${i === 0 ? ' checked' : ''}><span><strong>${esc(p.name)}</strong><b class="pc-price">${won(p.monthly)}<span class="per">/월</span></b><small data-plan-for="${p.id}">${esc(HOMEPAGE_PLAN_FOR_AUDIENCE[HOMEPAGE_AUDIENCES[0].id][p.id])}</small></span></label>`).join('');
+  const planDetails = plans.map((p, i) => `<div class="plan-info" data-plan="${p.id}"${i === 0 ? '' : ' hidden'}><h4>${esc(p.name)} · 월 ${won(p.monthly)} <small>(제작비 ${won(p.setup)} · 부가세 포함)</small></h4><p data-plan-info-for="${p.id}">${esc(HOMEPAGE_PLAN_FOR_AUDIENCE[HOMEPAGE_AUDIENCES[0].id][p.id])}에 맞습니다.</p><ul class="feat status-list">${p.scope.split(/,\s*/).map((f) => { const k = featureStatus(f); return `<li><span class="st st-${k}">${FEATURE_STATUS[k].label}</span> ${esc(f)}</li>`; }).join('')}</ul></div>`).join('');
   const typeOptions = HOMEPAGE_TYPES.map((t) => `<option>${esc(t.name)}</option>`).join('');
   return `<!doctype html>
 <html lang="ko">
@@ -276,6 +299,7 @@ export function ekodiBizHomepageServiceHtml() {
     .status{min-height:1.4em;font-weight:700}.status.ok{color:var(--ok)}.status.error{color:var(--err)}
     .done{display:none;padding:18px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}.done strong{color:var(--text)}
     .footer{width:min(1040px,calc(100% - 32px));margin:0 auto 28px;padding:24px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:14px}
+    .foot-info{margin:.2rem 0;word-break:keep-all;line-height:1.75}.foot-info .fi{white-space:nowrap}.foot-info .fa{white-space:normal}.foot-info .fi+.fi::before{content:"·";margin:0 .5em;color:var(--muted)}@media(max-width:640px){.foot-info .fi{display:block}.foot-info .fi+.fi::before{content:none}}
     .footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px}.footer a{display:inline-flex;min-height:44px;align-items:center;color:var(--accent)}
     .service-details{border:1px solid var(--line);border-radius:14px;margin-bottom:18px;background:var(--card)}.service-details>summary{padding:16px 20px;font-weight:800;cursor:pointer}.service-details>section{margin:0;border:0;border-top:1px solid var(--line);border-radius:0}.calc{position:static}
     .audience-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.audience-choice{position:relative;display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);cursor:pointer}.audience-choice:has(input:checked){border:2px solid var(--accent);padding:13px;background:var(--soft)}.audience-choice input{width:18px;min-height:18px;height:18px;margin-top:5px;accent-color:var(--accent);flex:none}.audience-choice strong{display:block;font-size:16px}.audience-choice small{display:block;color:var(--muted);font-weight:400;font-size:14px;margin-top:4px}.audience-guide{margin:0;padding:12px;background:var(--soft);border-radius:10px;color:var(--text)}@media(max-width:640px){.audience-grid{grid-template-columns:1fr 1fr}.audience-choice{padding:11px}.audience-choice:has(input:checked){padding:10px}}
@@ -283,6 +307,7 @@ export function ekodiBizHomepageServiceHtml() {
     .page-tabs [role=tab]{font-size:15px;padding:10px 18px}
     .hero{padding:clamp(16px,3vw,26px)}.hero .lead{margin:.3rem 0}
     .step{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px;background:var(--card)}.step h3{display:flex;align-items:center;gap:8px;margin:0}.step .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px}
+    .plan-choice,.audience-choice{word-break:keep-all;overflow-wrap:anywhere}.plan-choice>span,.audience-choice>span{min-width:0}.pc-price .per{font-size:.78em;font-weight:700;margin-left:1px;opacity:.8}.plan-grid .plan-choice b.pc-price{white-space:nowrap}@media(max-width:420px){.plan-grid .plan-choice{padding:10px 9px;gap:6px}.plan-grid .plan-choice b.pc-price{font-size:14.5px}}@media(max-width:340px){.plan-grid .plan-choice b.pc-price{font-size:13px}}
     .plan-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.plan-choice{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);cursor:pointer}.plan-choice:has(input:checked){border:2px solid var(--accent);padding:11px;background:var(--soft)}.plan-choice input{width:18px;min-height:18px;height:18px;margin-top:4px;accent-color:var(--accent);flex:none}.plan-choice strong,.plan-choice b{display:block}.plan-choice b{color:var(--accent);font-size:16px}.plan-choice small{display:block;color:var(--muted);font-weight:400;font-size:13px;line-height:1.5;margin-top:4px}
     .plan-detail{border-left:4px solid var(--accent);background:var(--soft);border-radius:10px;padding:12px 16px}.plan-detail h4{margin:0 0 .2rem;font-size:1.02rem}.plan-detail p{margin:0 0 .3rem;color:var(--text)}.plan-detail ul{margin:.2rem 0}
     .addons{display:grid;gap:10px}.addons[open]{padding-bottom:4px}
@@ -345,12 +370,11 @@ export function ekodiBizHomepageServiceHtml() {
 <main data-ekodibiz-homepage-service="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-homepage-owner-editor-version="${HOMEPAGE_OWNER_EDITOR_VERSION}">
   <section class="hero hp-hero">
     <div class="hp-hero-copy">
-      <span class="badge">제작비 0원 · 부가세 포함 · 월납 9,900원부터</span>
+      <span class="badge">제작비 0원 · 월 9,900원부터</span>
       <h1>우리 가게, 우리 교회의 첫인상을<br><em>월 9,900원</em>으로</h1>
-      <p class="lead">개인과 매장, 기관과 단체의 소개·사진·연락처를 담은 모바일 홈페이지를 만듭니다. 기본 주소·호스팅·보안 연결과 월 1회 기본 수정까지 9,900원에 포함합니다.</p>
-      <p class="lead value-line" data-homepage-value-line>직접 만들지 않으셔도 됩니다. 자료만 주시면 에코디가 만들고, 고치고, 지켜 드립니다.</p>
+      <p class="lead value-line" data-homepage-value-line>직접 만들지 않으셔도 됩니다.<br>자료만 주시면 만들고, 고치고, 지켜 드립니다.</p>
       <div class="hp-cta-row"><a class="cta" href="#apply" data-hp-cta="apply">바로 시작하기</a><a class="cta ghost-link" href="#process">어떻게 만드나요?</a></div>
-      <p class="hp-price-note"><strong>처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</strong></p>
+      <p class="hp-price-note">처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</p>
     </div>
     <figure class="hp-phone" aria-label="완성 홈페이지 예시 화면">
       <div class="hp-phone-screen">
@@ -367,24 +391,24 @@ export function ekodiBizHomepageServiceHtml() {
     </figure>
   </section>
 
-  <p class="event-banner" data-homepage-event="newyear-2027"><strong>2027 새해 이벤트</strong> 2027년 2월 28일까지 연납으로 신청하시면 로고 디자인(50,000원)을 무료로 만들어 드립니다. 연납은 원래 2개월 할인이 적용됩니다.</p>
+  <p class="event-banner" data-homepage-event="newyear-2027"><strong>새해 이벤트</strong> 2월 28일까지 연납 신청 시 로고 디자인(5만 원) 무료</p>
 
   <ul class="value-points" aria-label="에코디 홈페이지 구독의 차이">
-    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span><strong>대신 제작·관리</strong> 사진·글만 보내 주시면 담당자가 꾸며 드립니다</li>
-    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><strong>지역 대면 지원</strong> 무안 청계면에서 직접 찾아가 상담합니다</li>
-    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-5 3 3 7-7"/><path d="M14 9h5v5"/></svg></span><strong>홍보까지 연결</strong> 소셜 자동게시·QR 주문·방문통계와 이어집니다</li>
-    <li data-homepage-photo-promise><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></span><strong>사진 없이도 완성</strong> 우리 분야에 맞춘 실사 연출 사진을 자동으로 넣고, 실제 사진으로 언제든 바꿀 수 있습니다</li>
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span><strong>대신 만들어 드립니다</strong> 사진·글만 보내 주세요</li>
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><strong>찾아가 상담합니다</strong> 무안 청계면에서 직접</li>
+    <li><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-5 3 3 7-7"/><path d="M14 9h5v5"/></svg></span><strong>홍보까지 잇습니다</strong> 소셜·QR 주문·방문통계</li>
+    <li data-homepage-photo-promise><span class="hp-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></span><strong>사진 없이도 완성</strong> 분야 맞춤 실사 사진 자동</li>
   </ul>
 
   <section class="process" id="process" aria-labelledby="processTitle" data-homepage-process>
     <h2 id="processTitle">진행 절차</h2>
     <ol class="process-list">
-      <li><strong>신청</strong><span>유형·요금제를 고르고 상담 또는 바로 구독</span></li>
-      <li><strong>주소 생성</strong><span>바로 구독 시 홈페이지 주소가 즉시 만들어집니다</span></li>
-      <li><strong>자료 전달</strong><span>사진·글·로고를 보내 주세요. 기존 홈페이지 자료 이전도 상담합니다</span></li>
-      <li><strong>결제·공개</strong><span>첫 결제가 확인되면 공개됩니다</span></li>
-      <li><strong>기능 설정</strong><span>공개 후 2영업일 안에 담당자가 설정을 돕습니다</span></li>
-      <li><strong>관리</strong><span>요금제별 정해진 횟수만큼 수정해 드립니다</span></li>
+      <li><strong>신청</strong><span>유형·요금 고르기</span></li>
+      <li><strong>주소 생성</strong><span>신청 즉시 자동</span></li>
+      <li><strong>자료 전달</strong><span>사진·글·로고, 기존 자료 이전</span></li>
+      <li><strong>결제·공개</strong><span>첫 결제 확인 후 공개</span></li>
+      <li><strong>기능 설정</strong><span>2영업일 안에 도와드림</span></li>
+      <li><strong>관리</strong><span>매달 정해진 횟수만큼 수정</span></li>
     </ol>
   </section>
 
@@ -410,7 +434,7 @@ export function ekodiBizHomepageServiceHtml() {
     <form id="hpForm" novalidate>
       <div class="step"><h3><span class="num">1</span>유형 선택</h3>
         <div class="audience-grid" role="group" aria-label="홈페이지 이용 유형">${audienceCards}</div>
-        <p class="audience-guide" id="audienceGuide" aria-live="polite">${esc(HOMEPAGE_AUDIENCES[0].guide)} 모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다.</p>
+        <p class="audience-guide" id="audienceGuide" aria-live="polite">${esc(HOMEPAGE_AUDIENCES[0].guide)}</p>
       </div>
       <div class="step"><h3><span class="num">2</span>요금제 선택</h3>
         <input type="hidden" id="plan" value="S1">
@@ -489,6 +513,9 @@ export function ekodiBizHomepageServiceHtml() {
     <p>기본형부터 시작할 수 있습니다. 아래 구성과 추가 기능은 필요에 따라 선택합니다.</p>
     <div role="tablist" aria-label="업종·유형 선택" class="type-tabs">${tabs}</div>
     ${panels}
+    <h3 id="church">교회 요금제별 기능</h3>
+    <div class="table-wrap"><table data-homepage-church-plans><thead><tr><th scope="col">요금제</th><th scope="col">교회에 제공하는 기능</th></tr></thead><tbody>${Object.entries(HOMEPAGE_CHURCH_PLAN_FEATURES).map(([k, rows]) => `<tr><th scope="row">${esc(HOMEPAGE_PRICING.plans[k].name)}<br><small>월 ${won(HOMEPAGE_PRICING.plans[k].monthly)}</small></th><td data-label="교회 기능"><ul class="feat status-list">${rows.map(([f, st]) => `<li><span class="st st-${st}">${FEATURE_STATUS[st].label}</span> ${esc(f)}</li>`).join('')}</ul></td></tr>`).join('')}</tbody></table></div>
+    <p class="note">교회는 비영리·종교단체 30% 할인이 적용됩니다. 준비 중인 기능은 제공 전까지 요금을 청구하지 않습니다.</p>
   </section>
 
   <section id="rulesPanel" class="page-panel" role="tabpanel" aria-labelledby="ptab-rules" hidden>
@@ -515,7 +542,8 @@ export function ekodiBizHomepageServiceHtml() {
   </section>
 </main>
 <footer class="footer" data-site-shell="footer" aria-label="에코디비즈 사업자 정보 및 정책">
-  <p><strong>EKODIBIZ</strong> · ${o.name} · 대표 ${o.representative} · 사업자등록번호 ${o.businessRegistrationNumber}<br>${o.address} · <a href="mailto:${o.email}">${o.email}</a></p>
+  <p class="foot-info"><span class="fi"><strong>EKODIBIZ</strong> · ${o.name} · 대표 ${o.representative}</span><span class="fi">사업자등록번호 ${o.businessRegistrationNumber}</span></p>
+  <p class="foot-info"><span class="fi fa">${o.address}</span><span class="fi"><a href="mailto:${o.email}">${o.email}</a></span></p>
   <nav aria-label="에코디비즈 푸터 메뉴"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/ekodibiz/refund">환불정책</a><a href="/">EKODI</a></nav>
 </footer>
 <script>(function(){
@@ -523,13 +551,15 @@ export function ekodiBizHomepageServiceHtml() {
   function designPreference(){var m=v('designChoice').match(/^([a-z]+)-([0-9]{3})$/);return m&&DESIGN_FIELDS.some(function(f){return f.id===m[1];})&&Number(m[2])>=1&&Number(m[2])<=500?{field:m[1],index:Number(m[2])}:null;}
   var PRICING=${JSON.stringify(P)};
   var AUDIENCES=${JSON.stringify(HOMEPAGE_AUDIENCES)};
+  var PLAN_FOR=${JSON.stringify(HOMEPAGE_PLAN_FOR_AUDIENCE)};
+  function planForAudience(){var m=PLAN_FOR[audience().id]||PLAN_FOR.personal;[].slice.call(document.querySelectorAll('[data-plan-for]')).forEach(function(el){el.textContent=m[el.getAttribute('data-plan-for')]||'';});[].slice.call(document.querySelectorAll('[data-plan-info-for]')).forEach(function(el){el.textContent=(m[el.getAttribute('data-plan-info-for')]||'')+'에 맞습니다.';});}
   var estimate=${estimateHomepageSubscription.toString()};
   var salesBuild=${buildHomepageSalesPlan.toString()};
   function $(id){return document.getElementById(id);}
   function v(id){return ($(id).value||'').trim();}
   function won(n){return Number(n).toLocaleString('ko-KR')+'원';}
   function audience(){var selected=document.querySelector('[name=audience]:checked');return AUDIENCES.find(function(a){return a.id===(selected&&selected.value);})||AUDIENCES[0];}
-  [].slice.call(document.querySelectorAll('[name=audience]')).forEach(function(input){input.addEventListener('change',function(){$('audienceGuide').textContent=audience().guide+' 모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다.';update();});});
+  [].slice.call(document.querySelectorAll('[name=audience]')).forEach(function(input){input.addEventListener('change',function(){if(audience().id==='church'&&$('nonprofit')){$('nonprofit').checked=true;}$('audienceGuide').textContent=audience().guide;planForAudience();update();});});
   function tabset(list){list.forEach(function(t,i){t.addEventListener('click',function(){pick(list,t);});t.addEventListener('keydown',function(e){var k=e.key,j=k==='ArrowRight'?i+1:k==='ArrowLeft'?i-1:k==='Home'?0:k==='End'?list.length-1:null;if(j===null)return;e.preventDefault();var n=list[(j+list.length)%list.length];pick(list,n);n.focus();});});}
   function pick(list,t){list.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$(x.getAttribute('aria-controls')).hidden=!on;});}
   var pageTabs=[].slice.call(document.querySelectorAll('#pageTabs [role=tab]'));
@@ -559,7 +589,7 @@ export function ekodiBizHomepageServiceHtml() {
   [].slice.call(document.querySelectorAll('[data-preset]')).forEach(function(b){b.addEventListener('click',function(){var p=JSON.parse(b.getAttribute('data-preset'));
     $('type').value=p.type;setPlan(p.plan);$('pages').value=0;$('social').value=p.social||0;$('lang').value=0;
     ['booking','payment','logo','photo'].forEach(function(k){$(k).disabled=false;$(k).checked=!!p[k];});$('nonprofit').checked=!!p.nonprofit;update();openPage('apply');});});
-  var dq=new URLSearchParams(location.search),requestedPlan=dq.get('plan');$('designChoice').value=dq.get('design')||'';var initialDesign=designPreference(),initialField=DESIGN_FIELDS.find(function(f){return f.id===(initialDesign&&initialDesign.field);});if(initialField){var ar=document.querySelector('[name=audience][value='+initialField.audience+']');if(ar)ar.checked=true;}setPlan(Object.prototype.hasOwnProperty.call(PRICING.plans,requestedPlan)?requestedPlan:'S1');update();
+  var dq=new URLSearchParams(location.search),requestedPlan=dq.get('plan');$('designChoice').value=dq.get('design')||'';var initialDesign=designPreference(),initialField=DESIGN_FIELDS.find(function(f){return f.id===(initialDesign&&initialDesign.field);});if(initialField){var ar=document.querySelector('[name=audience][value='+initialField.audience+']');if(ar)ar.checked=true;}var qa=dq.get('audience');if(qa&&/^[a-z]+$/.test(qa)){var qr=document.querySelector('[name=audience][value='+qa+']');if(qr){qr.checked=true;qr.dispatchEvent(new Event('change'));}}planForAudience();setPlan(Object.prototype.hasOwnProperty.call(PRICING.plans,requestedPlan)?requestedPlan:'S1');update();
   var f=$('hpForm'),s=$('status'),d=$('done'),btns=[$('send'),$('subscribe')];
   f.addEventListener('submit',async function(e){e.preventDefault();s.className='status';
     var mode=(e.submitter&&e.submitter.getAttribute('data-mode'))||'consult',sub=mode==='subscribe';
@@ -575,7 +605,7 @@ export function ekodiBizHomepageServiceHtml() {
     var msg=[head,'신청 방식: '+(sub?'바로 구독 신청 (요금·이용기준 확인 동의)':'상담 신청'),'이용 유형: '+audience().name,'이름·기관·단체명: '+v('business'),'담당자: '+v('name'),'연락처: '+v('phone'),'이메일: '+v('email'),'디자인 요청: '+(v('designChoice')||'자동 추천'),'업종·유형: '+(v('type')||'-'),'현재 홈페이지·SNS: '+(v('current')||'-'),'상인회 회원: '+$('member').options[$('member').selectedIndex].text,'비영리: '+($('nonprofit').checked?'예':'아니오'),'-',
       '[선택 구성 · 예상 금액(부가세 포함)]'].concat(c.lines.map(function(l){return '- '+l.label+': 월 '+won(l.amount);}),[$('logo').checked?'- 로고 디자인(1회)':'',$('photo').checked?'- 사진 촬영(1회)':'','납부 방식: '+cm+(c.discountRate?' · 할인 '+Math.round(c.discountRate*100)+'%':''),'월 예상 구독료: '+won(c.monthly),'제작비: '+won(c.setup)+(c.events&&c.events.length?' ('+c.events.map(function(x){return x.label;}).join(', ')+')':''),'첫 결제 예상: '+won(c.firstPayment),'-','개인정보 동의: 예','요청사항: '+(v('message')||'-')]).filter(function(x){return x!=='';}).join('\\n');
     var prov=null;
-    try{var pr=await fetch('${EKODIBIZ_HOMEPAGE_SUPABASE_URL}/rest/v1/rpc/homepage_subscription_submit',{method:'POST',headers:{apikey:'${EKODIBIZ_HOMEPAGE_SUPABASE_KEY}','content-type':'application/json'},cache:'no-store',body:JSON.stringify({p:{mode:mode,audience:audience().id,plan:c.plan,contract:c.contract,monthly_estimate:c.monthly,display_name:v('business'),email:v('email'),phone:v('phone'),contact_name:v('name'),message:v('message'),consent:$('consent').checked,terms:$('terms').checked,website:v('website'),options:{design:designPreference()||{},pages:v('pages'),social:v('social'),lang:v('lang'),booking:$('booking').checked,payment:$('payment').checked,logo:$('logo').checked,photo:$('photo').checked,member:v('member'),nonprofit:$('nonprofit').checked,type:v('type'),current:v('current')}}})});
+    try{var pr=await fetch('${EKODIBIZ_HOMEPAGE_SUPABASE_URL}/rest/v1/rpc/homepage_subscription_submit',{method:'POST',headers:{apikey:'${EKODIBIZ_HOMEPAGE_SUPABASE_KEY}','content-type':'application/json'},cache:'no-store',body:JSON.stringify({p:{mode:mode,audience:audience().submitAs||audience().id,plan:c.plan,contract:c.contract,monthly_estimate:c.monthly,display_name:v('business'),email:v('email'),phone:v('phone'),contact_name:v('name'),message:v('message'),consent:$('consent').checked,terms:$('terms').checked,website:v('website'),options:{segment:audience().id,design:designPreference()||(audience().id==='church'?{field:'nonprofit'}:{}),pages:v('pages'),social:v('social'),lang:v('lang'),booking:$('booking').checked,payment:$('payment').checked,logo:$('logo').checked,photo:$('photo').checked,member:v('member'),nonprofit:$('nonprofit').checked,type:v('type'),current:v('current')}}})});
       prov=await pr.json().catch(function(){return null;});
     }catch(err){prov=null;}
     if(prov&&prov.ok===false){var em={rate_limited:'같은 이메일로 오늘 신청이 많습니다. 내일 다시 시도하거나 전화로 문의해 주세요.',busy:'신청이 많아 잠시 후 다시 시도해 주세요.',phone_required:'바로 구독 신청은 전화번호가 필요합니다.',terms_required:'요금제·이용 기준 확인에 체크해 주세요.',consent_required:'개인정보 수집·이용에 동의해 주세요.',invalid_email:'이메일 주소를 확인해 주세요.',invalid_phone:'연락처를 확인해 주세요.'};s.className='status error';s.textContent=em[prov.error]||'신청 처리에 실패했습니다. ${o.phone} 로 연락 주세요.';btns.forEach(function(x){x.disabled=false;});return;}

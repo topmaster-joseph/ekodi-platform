@@ -9,6 +9,8 @@
   const TOKEN_KEY = 'ekodi-auth-token';
   const store = { get: () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } }, set: (v) => { try { sessionStorage.setItem(TOKEN_KEY, v); } catch {} }, clear: () => { try { sessionStorage.removeItem(TOKEN_KEY); } catch {} } };
   const $ = (id) => document.getElementById(id);
+  // Captured before the admin modules rewrite location.hash to '#insurance'.
+  const initialHash = location.hash.replace(/^#/, '');
   function takeHandoff() {
     const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
     const value = hash.get('ekodi_admin_token');
@@ -31,6 +33,102 @@
       return data?.authenticated && data.email ? data : null;
     } catch { return null; }
   }
+
+  /* INS-ADMIN-TABS-001: one screen, 대메뉴 → 소메뉴 tabs instead of one long scroll.
+   * The modules keep rendering their own cards; this layer only tags them and
+   * shows the selected part. Deep link: /insurance/admin#t=support.notices */
+  const MENU = [
+    { id: 'consult', label: '상담관리', subs: [['new', '신규'], ['working', '확인중'], ['contacted', '연락완료'], ['closed', '종료'], ['all', '전체']] },
+    { id: 'practice', label: '보험업무', subs: [['rel', '보험사·GA 관계'], ['conn', '업무 연결']] },
+    { id: 'advisor', label: '설계사 사이트', subs: [['site', '내 설계사 사이트'], ['wonder', '본사 원더 업무']] },
+    { id: 'network', label: '제휴·상품', subs: [['partner', '제휴사'], ['catalog', '상품자료']] },
+    { id: 'support', label: '고객지원', subs: [['links', '업무별 공식 링크'], ['share', '안내문 공유'], ['notices', '공지사항'], ['i18n', '다국어 현황'], ['checks', '지원센터 점검']] }
+  ];
+  const view = { main: 'consult', sub: { consult: 'new', practice: 'rel', advisor: 'site', network: 'partner', support: 'links' } };
+  function readHash() {
+    const m = /(?:^|&)t=([a-z]+)(?:\.([a-z0-9]+))?/.exec(initialHash);
+    const main = m && MENU.find((x) => x.id === m[1]);
+    if (!main) return;
+    view.main = main.id;
+    if (m[2] && main.subs.some(([id]) => id === m[2])) view.sub[main.id] = m[2];
+  }
+  function mark(node, main, sub) { if (!node) return; node.dataset.insMain = main; if (sub) node.dataset.insSub = `${main}:${sub}`; }
+  function tag(section) {
+    for (const node of section.children) {
+      if (node.dataset.insMain) continue;
+      if (node.matches('.insurance-practice-card')) {
+        mark(node, 'practice');
+        const parts = node.querySelectorAll('.insurance-practice-columns > section'), more = node.querySelectorAll('.insurance-practice-actions > details');
+        mark(parts[0], 'practice', 'rel'); mark(more[0], 'practice', 'rel'); mark(parts[1], 'practice', 'conn'); mark(more[1], 'practice', 'conn');
+        for (const d of more) d.open = true;
+      } else if (node.matches('.insurance-advisor-profile-card')) {
+        mark(node, 'advisor');
+        for (const part of node.children) mark(part, 'advisor', part.matches('.wonder-work-hub') ? 'wonder' : 'site');
+      } else if (node.matches('.insurance-network-card')) {
+        mark(node, 'network');
+        const parts = node.querySelectorAll('.insurance-network-grid > section');
+        mark(parts[0], 'network', 'partner'); mark(parts[1], 'network', 'catalog');
+      } else if (node.matches('#insuranceSupportAdmin')) {
+        mark(node, 'support');
+      } else {
+        mark(node, 'consult');
+      }
+    }
+  }
+  function apply(section, nav) {
+    tag(section);
+    const main = MENU.find((x) => x.id === view.main), sub = view.sub[main.id];
+    for (const node of section.querySelectorAll('[data-ins-main]')) {
+      const off = node.dataset.insMain !== main.id || (node.dataset.insSub && node.dataset.insSub !== `${main.id}:${sub}`);
+      node.classList.toggle('ins-tab-off', Boolean(off));
+    }
+    for (const b of nav.querySelectorAll('[data-ins-main-tab]')) b.setAttribute('aria-selected', String(b.dataset.insMainTab === main.id));
+    const subBar = nav.querySelector('.ins-admin-subtabs');
+    subBar.replaceChildren(...main.subs.map(([id, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.insSubTab = id; b.textContent = label;
+      b.setAttribute('aria-selected', String(id === sub));
+      b.addEventListener('click', () => { view.sub[main.id] = id; go(section, nav); });
+      return b;
+    }));
+    if (main.id === 'consult') {
+      const filter = document.getElementById('insuranceAdminFilter');
+      if (filter && filter.value !== sub) { filter.value = sub; filter.dispatchEvent(new Event('change')); }
+    }
+    if (main.id === 'support') {
+      const button = section.querySelector(`[data-ins-support-tab="${sub}"]`);
+      if (button && button.getAttribute('aria-selected') !== 'true') button.click();
+    }
+  }
+  function go(section, nav) {
+    apply(section, nav);
+    history.replaceState(null, document.title, `${location.pathname}${location.search}#t=${view.main}.${view.sub[view.main]}`);
+  }
+  function installTabs() {
+    const section = document.getElementById('insuranceAdminSection');
+    if (!section || document.getElementById('insAdminTabs')) return Boolean(section);
+    readHash();
+    const nav = document.createElement('div');
+    nav.id = 'insAdminTabs'; nav.className = 'ins-admin-tabs';
+    const mainBar = document.createElement('div');
+    mainBar.className = 'ins-admin-maintabs'; mainBar.setAttribute('role', 'tablist'); mainBar.setAttribute('aria-label', '보험 관리 대메뉴');
+    for (const item of MENU) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.insMainTab = item.id; b.textContent = item.label;
+      b.addEventListener('click', () => { view.main = item.id; go(section, nav); window.scrollTo({ top: 0 }); });
+      mainBar.append(b);
+    }
+    const subBar = document.createElement('div');
+    subBar.className = 'ins-admin-subtabs'; subBar.setAttribute('role', 'tablist'); subBar.setAttribute('aria-label', '소메뉴');
+    nav.append(mainBar, subBar);
+    section.before(nav);
+    const heading = section.querySelector('.insurance-admin-head h2'); if (heading) heading.textContent = '상담요청';
+    document.getElementById('insAdminApp').classList.add('ins-tabbed');
+    let queued = false;
+    new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; apply(section, nav); }); }).observe(section, { childList: true });
+    go(section, nav);
+    return true;
+  }
   async function mount(who) {
     $('insAdminGate').hidden = true; $('insAdminApp').hidden = false; $('insAdminLogout').hidden = false;
     $('insAdminLogout').title = who.email;
@@ -48,6 +146,7 @@
       return true;
     };
     if (!open()) setTimeout(open, 120);
+    if (!installTabs()) setTimeout(installTabs, 150);
   }
   async function boot() {
     takeHandoff();

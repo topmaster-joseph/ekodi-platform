@@ -14,6 +14,7 @@ const SB_STORAGE_KEY = 'sb-renzehysxirjilvdxacv-auth-token';
 export const HOMEPAGE_SUBSCRIPTIONS_ADMIN_SECTION = SECTION;
 
 export const AUDIENCE_LABELS = Object.freeze({ personal: '개인', business: '매장·기업', institution: '기관·학교', community: '단체', organization: '조직', event: '행사·프로젝트' });
+export const CHURCH_STATE_LABELS = Object.freeze({ draft: '준비 중(비공개)', preview: '미리보기 링크 발급됨', approved: '교회 승인', published: '공개 중', withdrawn: '철회', existing_ekodi_site: '기존 에코디 홈페이지' });
 export const STATUS_LABELS = Object.freeze({ received: '상담 접수', provisioned: '개설됨·비공개', published: '공개 중', cancelled: '취소' });
 
 export function summarizeHomepageRequests(rows = []) {
@@ -52,6 +53,7 @@ html:not([data-ekodi-hpsub-authorized="true"]) .sidebar [data-section="homepage-
 .ekodi-hpsub-side button{min-height:36px;padding:6px 14px;border-radius:9px;font-size:13px;font-weight:750;cursor:pointer;border:1px solid var(--ekodi-ui-accent,#155eef);background:var(--ekodi-ui-accent,#155eef);color:#fff}
 .ekodi-hpsub-side button.secondary{background:transparent;color:var(--ekodi-ui-accent,#155eef)}
 .ekodi-hpsub-empty,.ekodi-hpsub-error{border:1px dashed var(--admin-border,#d9e2ec);border-radius:12px;padding:16px;font-size:14px}.ekodi-hpsub-error{border-color:#d9695a;color:#a3302a}
+.ekodi-hpsub-church{margin-top:28px;border-top:1px solid #e5e7eb;padding-top:18px}.ekodi-hpsub-church input{display:block;width:100%;margin-top:4px;font:inherit;padding:6px 8px}.ekodi-hpsub-church .ekodi-hpsub-side{gap:6px}
 @media(max-width:760px){.ekodi-hpsub-summary{grid-template-columns:1fr 1fr}.ekodi-hpsub-row{grid-template-columns:1fr}.ekodi-hpsub-side{flex-direction:row;align-items:center;justify-content:space-between}}
 `;
   document.head.append(style);
@@ -81,7 +83,13 @@ html:not([data-ekodi-hpsub-authorized="true"]) .sidebar [data-section="homepage-
       <button type="button" data-hpsub-filter="consult" aria-pressed="false">상담 신청</button>
     </div>
     <div data-hpsub-status class="ekodi-hpsub-empty" hidden></div>
-    <div class="ekodi-hpsub-list" data-hpsub-list></div>`;
+    <div class="ekodi-hpsub-list" data-hpsub-list></div>
+    <section class="ekodi-hpsub-church" aria-labelledby="ekodi-hpsub-church-title">
+      <h3 id="ekodi-hpsub-church-title">교회 비공개 사전 구축</h3>
+      <p>공개된 노회 교회 목록으로 미리 준비한 교회입니다. 교회 대표에게 보낼 <strong>비공개 미리보기 링크</strong>(7일, 언제든 취소)를 만듭니다. 링크가 없으면 누구에게도 보이지 않습니다.</p>
+      <div data-hpsub-church-status class="ekodi-hpsub-empty" hidden></div>
+      <div class="ekodi-hpsub-list" data-hpsub-church-list></div>
+    </section>`;
   content?.append(panel);
 
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,6 +98,9 @@ html:not([data-ekodi-hpsub-authorized="true"]) .sidebar [data-section="homepage-
   const statusBox = panel.querySelector('[data-hpsub-status]');
   const listBox = panel.querySelector('[data-hpsub-list]');
   const summaryBox = panel.querySelector('[data-hpsub-summary]');
+  const churchBox = panel.querySelector('[data-hpsub-church-list]');
+  const churchStatus = panel.querySelector('[data-hpsub-church-status]');
+  let churches = []; const issued = new Map();
   let authorized = false; let authorizationInFlight = null; let loading = null; let rows = []; let filter = 'all';
 
   function adminToken() { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } }
@@ -135,6 +146,38 @@ html:not([data-ekodi-hpsub-authorized="true"]) .sidebar [data-section="homepage-
     }).join('');
   }
 
+  function renderChurches() {
+    if (!churches.length) { churchBox.innerHTML = ''; churchStatus.hidden = false; churchStatus.textContent = '등록된 사전 구축 교회가 없습니다.'; return; }
+    churchStatus.hidden = true;
+    churchBox.innerHTML = churches.map((c) => {
+      const own = c.site_state === 'existing_ekodi_site';
+      const link = issued.get(String(c.id));
+      return `<article class="ekodi-hpsub-row" data-church-id="${esc(c.id)}">
+        <div><div class="ekodi-hpsub-name">${esc(c.name)}</div>
+        <div class="ekodi-hpsub-meta"><span class="ekodi-hpsub-tag">${esc(c.district || '')}</span><span class="ekodi-hpsub-tag">${esc(CHURCH_STATE_LABELS[c.site_state] || c.site_state)}</span><span>${c.address_known ? '주소 확인됨' : '주소 확인필요'} · ${c.pastor_known ? '담임목사 확인됨' : '담임목사 확인필요'}</span></div>
+        ${link ? `<label class="ekodi-hpsub-meta">미리보기 링크 (${esc(link.until)}까지) <input readonly value="${esc(link.url)}" data-hpsub-church-link aria-label="${esc(c.name)} 미리보기 링크"></label>` : ''}</div>
+        <div class="ekodi-hpsub-side">${own ? (c.existing_homepage ? `<a href="${esc(c.existing_homepage)}" target="_blank" rel="noopener">기존 홈페이지</a>` : '') : `<button type="button" data-hpsub-church-issue="${esc(c.id)}">미리보기 링크 만들기</button><button type="button" class="secondary" data-hpsub-church-revoke="${esc(c.id)}">링크 모두 취소</button>`}</div></article>`;
+    }).join('');
+  }
+  async function loadChurches() {
+    try { const d = await rpc('church_service_registry_list', {}); churches = Array.isArray(d.churches) ? d.churches : []; renderChurches(); }
+    catch (error) { churchBox.innerHTML = ''; churchStatus.hidden = false; churchStatus.textContent = `교회 목록을 불러오지 못했습니다. ${error.message}`; }
+  }
+  churchBox.addEventListener('click', async (event) => {
+    const issue = event.target.closest('[data-hpsub-church-issue]'); const revoke = event.target.closest('[data-hpsub-church-revoke]');
+    const field = event.target.closest('[data-hpsub-church-link]'); if (field) { field.select(); return; }
+    if (!issue && !revoke) return;
+    const id = (issue || revoke).dataset.hpsubChurchIssue || (issue || revoke).dataset.hpsubChurchRevoke;
+    const name = churches.find((c) => String(c.id) === String(id))?.name || '';
+    if (revoke && !window.confirm(`${name}의 미리보기 링크를 모두 취소할까요?`)) return;
+    (issue || revoke).disabled = true;
+    try {
+      if (issue) { const d = await rpc('church_service_issue_preview', { p_registry_id: Number(id), p_days: 7, p_note: null }); issued.set(String(id), { url: d.url, until: when(d.expires_at) }); }
+      else { await rpc('church_service_revoke_previews', { p_registry_id: Number(id) }); issued.delete(String(id)); }
+      await loadChurches();
+    } catch (error) { (issue || revoke).disabled = false; window.alert(`처리하지 못했습니다: ${error.message}`); }
+  });
+
   async function loadData(force = false) {
     if (loading && !force) return loading;
     loading = (async () => {
@@ -143,6 +186,7 @@ html:not([data-ekodi-hpsub-authorized="true"]) .sidebar [data-section="homepage-
         const d = await rpc('homepage_subscription_admin_list', { p_limit: 200 });
         rows = Array.isArray(d.requests) ? d.requests : [];
         render();
+        await loadChurches();
       } catch (error) {
         listBox.innerHTML = '';
         if (error.code === 'AUTH') setStatus(`통합 로그인 세션이 필요합니다. <a href="https://ekodi.kr/auth/?return_to=${encodeURIComponent('https://ekodi.kr/admin/#homepage-subscriptions')}">에코디 통합 로그인</a> 후 다시 열어 주세요.`, true);
