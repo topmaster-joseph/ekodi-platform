@@ -43,6 +43,11 @@ export const VISIBILITY = Object.freeze({
 const VISIBILITY_RANK = Object.freeze({ public: 0, partners: 1, report: 2, private: 9 });
 // The widest visibility a channel may carry.
 export const CHANNEL_MAX = Object.freeze({ site: 'public', email: 'partners', web_submit: 'report' });
+// 외부 제출 페이지(미션펀드 등) 칸별 입력값. 제출 도우미가 칸마다 복사 버튼으로 보여 준다.
+export const SUBMIT_PROFILES = Object.freeze({
+  missionfund: { site: '미션펀드', fields: [['프로젝트 ID', 'fmd01'], ['프로젝트 ID', 'fmd02'], ['이름', '정찬균'], ['이메일', 'joseph@ekodi.kr']], photos: true, note: '메인사진 1장(상반신 가로)·게시물 대표사진 1장·사역사진 1~10장, 기도편지는 A4 1~2쪽 권장' },
+  'missionfund-church': { site: '미션펀드', fields: [['프로젝트 ID', 'ekodilifecare'], ['프로젝트 ID', 'ekodischolarship'], ['이름', '정찬균'], ['이메일', 'joseph@ekodi.kr']], photos: true, note: '프로젝트마다 한 번씩 제출합니다. 사진 3장 이상 권장' },
+});
 export const CHANNEL_LABEL = Object.freeze({ site: '사이트 공개', email: '메일 발송', web_submit: '기관 보고' });
 export const MAIL_CONNECT_URL = 'https://ekodi.kr/mail/admin';
 export const MAX_ORG_EMAILS = 10;
@@ -56,7 +61,8 @@ export const SEED_GROUPS = Object.freeze([
   { id: 'mission-supporters', org: 'mission', name: '선교회 후원자', channel: 'email', publicSubscribe: 1, sortOrder: 20, description: '에코디선교회 후원자에게 보내는 선교편지' },
   { id: 'prayer-partners', org: 'shared', name: '기도동역자', channel: 'email', publicSubscribe: 1, sortOrder: 30, description: '교회·선교회 공동 기도편지' },
   { id: 'kfm', org: 'shared', name: '한국외국인선교회', channel: 'web_submit', publicSubscribe: 0, sortOrder: 40, description: '사역보고·기도요청 웹 제출 (제출 주소는 관리화면에서 등록)', submitUrl: '' },
-  { id: 'missionfund', org: 'mission', name: '미션펀드', channel: 'web_submit', publicSubscribe: 0, sortOrder: 50, description: '미션펀드 소식지용 사진·기도편지 제출', submitUrl: 'https://missionfund-update.onrender.com/?c=mfchris' },
+  { id: 'missionfund', org: 'mission', name: '미션펀드', channel: 'web_submit', publicSubscribe: 0, sortOrder: 50, description: '미션펀드 에코디선교회 프로젝트(fmd01·fmd02) 소식·기도편지 제출', submitUrl: 'https://missionfund.myeverychurch.com/?c=mfchris' },
+  { id: 'missionfund-church', org: 'church', name: '미션펀드 (교회)', channel: 'web_submit', publicSubscribe: 0, sortOrder: 55, description: '미션펀드 에코디교회 프로젝트(ekodilifecare·ekodischolarship) 소식·기도편지 제출', submitUrl: 'https://missionfund.myeverychurch.com/?c=mfchris' },
   { id: 'public-site', org: 'shared', name: '사이트 공개', channel: 'site', publicSubscribe: 0, sortOrder: 60, description: '교회·선교회 사이트와 /sosik 공개 소식' },
 ]);
 
@@ -549,9 +555,13 @@ function adminClient() {
     $('dSubmit').innerHTML = d.groups.filter(g => g.channel === 'web_submit').map(g => {
       const done = (d.submissions || []).includes(g.id);
       const emails = state.groups.find(x => x.id === g.id)?.contactEmail || '';
-      return `<div class="sub"><b>${esc(g.name)}</b> ${emails ? `<small>메일: ${esc(emails)} — 「메일 발송」에 함께 포함</small>` : ''} ${g.submitUrl ? `<a class="btn" href="${esc(g.submitUrl)}" target="_blank" rel="noopener">제출 페이지 열기</a>` : (emails ? '' : '<small>받는 메일·제출 주소 미등록 — 「대상·수신자」 탭에서 등록</small>')} <button type="button" data-copy>본문 복사</button> ${done ? '<span class="b ok">보고 완료</span>' : (['APPROVED', 'PARTIAL', 'SENT'].includes(d.status) ? `<button type="button" data-submitted="${esc(g.id)}">제출 완료 기록</button>` : '<small>승인 후 제출</small>')}</div>`;
+      const p = g.submitProfile;
+      const ready = ['APPROVED', 'PARTIAL', 'SENT'].includes(d.status);
+      const helper = p ? `<div class="helper"><p class="meta">제출 도우미 · ${esc(p.site)} — ① 제출 페이지를 열고 ② 아래 칸을 하나씩 눌러 복사·붙여넣기 ③ 사진을 올린 뒤 ④ 제출 완료 표시. ${esc(p.note || '')}</p><div class="copies">${p.fields.map(([k, v]) => `<button type="button" data-val="${esc(v)}">${esc(k)}: <b>${esc(v)}</b></button>`).join('')}<button type="button" data-val="${esc(d.subject)}">제목 복사</button><button type="button" data-val="${esc(d.body.replace(/^사진: https:\/\/\S+$/gm, '').trim())}">기도편지 본문 복사</button></div>${p.photos && (d.photos || []).length ? `<div class="photo-grid">${d.photos.map(src => `<figure><a href="${esc(src)}" download target="_blank" rel="noopener"><img src="${esc(src)}" alt="사진 받기"></a></figure>`).join('')}</div><p class="meta">사진을 눌러 내려받은 뒤 제출 페이지에 올리세요.</p>` : ''}</div>` : '';
+      return `<div class="sub"><b>${esc(g.name)}</b> ${emails ? `<small>메일: ${esc(emails)} — 「메일 발송」에 함께 포함</small>` : ''} ${g.submitUrl ? `<a class="btn primary" href="${esc(g.submitUrl)}" target="_blank" rel="noopener">제출 페이지 열기</a>` : (emails ? '' : '<small>받는 메일·제출 주소 미등록 — 「대상·수신자」 탭에서 등록</small>')} ${p ? '' : '<button type="button" data-copy>본문 복사</button>'} ${done ? '<span class="b ok">보고 완료</span>' : (ready ? `<button type="button" data-submitted="${esc(g.id)}">제출 완료 표시</button>` : '<small>승인 후 제출</small>')}${helper}</div>`;
     }).join('');
     document.querySelectorAll('[data-copy]').forEach(n => n.onclick = async () => { await navigator.clipboard.writeText(d.subject + '\n\n' + d.body); say('본문을 복사했습니다. 제출 페이지에 붙여 넣으세요.', 'ok'); });
+    document.querySelectorAll('[data-val]').forEach(n => n.onclick = async () => { try { await navigator.clipboard.writeText(n.dataset.val); n.classList.add('primary'); say('복사했습니다. 제출 페이지의 해당 칸에 붙여 넣으세요.', 'ok'); } catch { say('복사가 막혔습니다. 직접 선택해 복사해 주세요.', 'error'); } });
     document.querySelectorAll('[data-submitted]').forEach(n => n.onclick = () => act('/submitted', { groupId: n.dataset.submitted }));
     $('btnExport').onclick = async () => { try { const r = await fetch(API + '/dispatches/' + encodeURIComponent(d.id) + '/export', { headers: { authorization: 'Bearer ' + token }, cache: 'no-store' }); if (!r.ok) throw new Error('파일을 만들지 못했습니다.'); const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = d.subject.replace(/[\\/:*?"<>|]/g, ' ') + '.doc'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); } catch (x) { say(x.message, 'error'); } };
   }
@@ -642,6 +652,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 #dBody{min-height:320px;font-family:inherit;line-height:1.7}.warnlist{color:var(--amber);font-size:13px}
 .drop{position:relative;display:grid;place-items:center;gap:4px;border:1.5px dashed #b9cbbf;border-radius:14px;padding:16px;text-align:center;background:#f7faf8;color:var(--muted);cursor:pointer}.drop b{color:var(--green)}.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin:8px 0}.photo-grid figure{position:relative;margin:0;aspect-ratio:1;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.12)}.photo-grid img{width:100%;height:100%;object-fit:cover}.photo-grid button{position:absolute;top:4px;right:4px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:12px}
+.helper{flex-basis:100%;background:#f6f9f7;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:6px}.copies{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.copies button{font-weight:500}
 .kfm{border-radius:18px;padding:16px;margin-bottom:12px;color:#fff;background:linear-gradient(135deg,#1d5c42 0%,#2f7d5a 55%,#7a6a3a 100%);box-shadow:0 10px 30px rgba(29,92,66,.25)}.kfm h2{margin:0 0 4px;font-size:17px}.kfm p{margin:2px 0;color:#e6f1ea;font-size:13px}.kfm button{margin-top:10px;background:#fff;color:var(--green);border:0}
 @media(max-width:900px){.layout{grid-template-columns:1fr}.grid2{grid-template-columns:1fr 1fr}.top>div{padding:8px 0}}
 @media(max-width:480px){.grid2{grid-template-columns:1fr}.panel{padding:12px;border-radius:16px}}
@@ -725,7 +736,9 @@ export function createApp({ store, authenticate, mailer = { configured: false },
     const deliveries = await store.listDeliveries(dispatch.id);
     const submissions = [...new Set(deliveries.filter(d => d.status === 'SUBMITTED' || (d.status === 'SENT' && String(d.recipientId).startsWith('org:'))).map(d => d.groupId))];
     const doc = store.getDispatchDoc ? await store.getDispatchDoc(dispatch.id).catch(() => null) : null;
-    return { ...dispatch, groups: dispatch.groupIds.map(id => byId[id]).filter(Boolean), submissions, gdoc: doc ? { url: doc.docUrl, syncedAt: doc.syncedAt } : null, gdocAvailable: Boolean(docs) };
+    const photos = dispatch.itemIds.length ? [...new Set((await Promise.all(dispatch.itemIds.map(i => store.getItem(i)))).filter(Boolean).flatMap(i => i.photos || []))].slice(0, 20) : [];
+    const bodyPhotos = [...String(dispatch.body || '').matchAll(/^사진: (https:\/\/\S+)$/gm)].map(m => m[1]);
+    return { ...dispatch, groups: dispatch.groupIds.map(id => byId[id]).filter(Boolean).map(g => ({ ...g, submitProfile: SUBMIT_PROFILES[g.id] || null })), photos: [...new Set([...photos, ...bodyPhotos])].slice(0, 20), submissions, gdoc: doc ? { url: doc.docUrl, syncedAt: doc.syncedAt } : null, gdocAvailable: Boolean(docs) };
   }
   // ---- 웹 초안 ⇄ 구글문서 양방향 연동 (EKODI 공유드라이브, 일반 텍스트) ----
   function docTextFor(d) { return `제목: ${d.subject}\n\n${d.body}`; }
