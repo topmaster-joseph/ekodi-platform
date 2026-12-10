@@ -1,0 +1,116 @@
+/* EKODI 이용자 도움 (EKODI-USER-ASSIST-001, 2026-12-10)
+   모든 공개 페이지 오른쪽 가장자리의 「도움」 탭 하나로 세 가지를 제공한다.
+   1) 쉬운 화면: 큰 글씨·넓은 줄간격·밑줄 링크·큰 누름 영역. 이 기기 브라우저에만 기억한다.
+   2) 불편 신고: 로그인 없이 짧게 남기면 해당 사이트 AI 운영 기록으로 접수된다(개인정보 미수집).
+   3) 내 에코디: 구독·포인트·시안·결재를 한곳에서 보는 ekodi.kr/my 로 바로 간다.
+   - 관리자·로그인·결제·서명 화면에는 나타나지 않는다. 페이지가 data-ekodi-user-assist="off" 이면 끈다.
+   - 인라인 style/script 없이 ekodi.kr 의 외부 CSS 하나만 쓴다(엄격한 CSP 사이트 호환). */
+(()=>{
+'use strict';
+if(window.__EKODI_USER_ASSIST_BOOTED)return;
+window.__EKODI_USER_ASSIST_BOOTED=true;
+
+const VERSION='1';
+const ORIGIN='https://ekodi.kr';
+const FEEDBACK_API=`${ORIGIN}/api/site-ai/feedback`;
+const STYLE_HREF=`${ORIGIN}/shell/user-assist.css?v=${VERSION}`;
+const EASY_KEY='ekodi.userAssist.easy';
+const PRIVATE_SEGMENTS=new Set(['admin','auth','api','my','control','work','workspace-api','oauth','oauth-consent','mail','messenger','mcp','login','logout','callback','pay','checkout','sign','signature','edoc']);
+const CATEGORIES=[['display','글자·화면이 깨져요'],['broken','기능이 작동하지 않아요'],['find','찾기 어려워요'],['other','기타 의견']];
+
+function publicPage(){
+  if(document.documentElement.dataset.ekodiUserAssist==='off'||document.body?.dataset?.ekodiUserAssist==='off')return false;
+  const segments=location.pathname.split('/').filter(Boolean).map(v=>v.toLowerCase());
+  if(segments.some(v=>PRIVATE_SEGMENTS.has(v)))return false;
+  if(/(?:^|\/)(?:admin|auth|login)[^/]*\.html$/i.test(location.pathname))return false;
+  return true;
+}
+function store(action,value){
+  try{
+    if(action==='get')return localStorage.getItem(EASY_KEY);
+    if(value)localStorage.setItem(EASY_KEY,'on');else localStorage.removeItem(EASY_KEY);
+  }catch{}
+  return null;
+}
+function applyEasy(on){
+  document.documentElement.toggleAttribute('data-ekodi-easy',Boolean(on));
+  const toggle=document.querySelector('[data-ekodi-assist-easy]');
+  if(toggle){toggle.setAttribute('aria-pressed',on?'true':'false');toggle.querySelector('span').textContent=on?'쉬운 화면 끄기':'쉬운 화면 켜기';}
+}
+function el(tag,attrs={},text=''){
+  const node=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  if(text)node.textContent=text;
+  return node;
+}
+function installStyle(){
+  if(document.querySelector('link[data-ekodi-user-assist-style]'))return;
+  const link=el('link',{rel:'stylesheet',href:STYLE_HREF,'data-ekodi-user-assist-style':VERSION});
+  (document.head||document.documentElement).append(link);
+}
+
+function build(){
+  const root=el('div',{class:'ekodi-assist','data-ekodi-user-assist-root':VERSION});
+  const tab=el('button',{type:'button',class:'ekodi-assist-tab','aria-expanded':'false','aria-controls':'ekodiAssistPanel'},'도움');
+  const panel=el('section',{id:'ekodiAssistPanel',class:'ekodi-assist-panel',role:'dialog','aria-label':'에코디 이용 도움',hidden:''});
+  const head=el('div',{class:'ekodi-assist-head'});
+  head.append(el('strong',{},'무엇을 도와드릴까요?'));
+  const close=el('button',{type:'button',class:'ekodi-assist-close','aria-label':'닫기'},'×');
+  head.append(close);
+
+  const easy=el('button',{type:'button',class:'ekodi-assist-action','data-ekodi-assist-easy':'','aria-pressed':'false'});
+  easy.append(el('span',{},'쉬운 화면 켜기'),el('small',{},'글씨를 크게, 버튼을 넓게'));
+  const my=el('a',{class:'ekodi-assist-action',href:`${ORIGIN}/my/`});
+  my.append(el('span',{},'내 에코디'),el('small',{},'구독·포인트·시안·결재 한곳에서'));
+  const report=el('button',{type:'button',class:'ekodi-assist-action','data-ekodi-assist-report':''});
+  report.append(el('span',{},'불편해요'),el('small',{},'이 화면의 문제를 알려 주세요'));
+
+  const form=el('form',{class:'ekodi-assist-form',hidden:'',novalidate:''});
+  const select=el('select',{name:'category','aria-label':'불편 종류'});
+  for(const [value,label] of CATEGORIES)select.append(el('option',{value},label));
+  const text=el('textarea',{name:'message',rows:'3',maxlength:'1000','aria-label':'불편한 점',placeholder:'예: 글씨가 너무 작아요 / 신청 버튼이 눌리지 않아요'});
+  const note=el('small',{class:'ekodi-assist-note'},'이름·연락처는 적지 않아도 됩니다. 적힌 연락처는 자동으로 가려집니다.');
+  const send=el('button',{type:'submit',class:'ekodi-assist-send'},'보내기');
+  const status=el('p',{class:'ekodi-assist-status',role:'status','aria-live':'polite'});
+  form.append(select,text,note,send,status);
+
+  panel.append(head,easy,my,report,form);
+  root.append(tab,panel);
+
+  const setOpen=open=>{panel.hidden=!open;tab.setAttribute('aria-expanded',open?'true':'false');if(open)easy.focus();};
+  tab.addEventListener('click',()=>setOpen(panel.hidden));
+  close.addEventListener('click',()=>{setOpen(false);tab.focus();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){setOpen(false);tab.focus();}});
+  easy.addEventListener('click',()=>{const on=!document.documentElement.hasAttribute('data-ekodi-easy');store('set',on);applyEasy(on);});
+  report.addEventListener('click',()=>{form.hidden=!form.hidden;if(!form.hidden)text.focus();});
+  let sending=false;
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(sending)return;
+    const message=text.value.trim();
+    if(message.length<4){status.textContent='불편한 점을 조금만 더 적어 주세요.';text.focus();return;}
+    sending=true;send.disabled=true;status.textContent='보내는 중…';
+    try{
+      const response=await fetch(FEEDBACK_API,{method:'POST',mode:'cors',credentials:'omit',headers:{'content-type':'application/json'},
+        body:JSON.stringify({category:select.value,message,path:location.pathname,easyMode:document.documentElement.hasAttribute('data-ekodi-easy')})});
+      const data=await response.json().catch(()=>({}));
+      if(response.ok&&data.ok){status.textContent=data.message||'접수되었습니다. 감사합니다.';text.value='';}
+      else status.textContent=data.message||'지금은 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+    }catch{status.textContent='연결이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.';}
+    finally{sending=false;send.disabled=false;status.scrollIntoView?.({block:'nearest'});}
+  });
+  return root;
+}
+
+function boot(){
+  if(!document.body||document.querySelector('[data-ekodi-user-assist-root]'))return;
+  const easyOn=store('get')==='on';
+  if(easyOn){installStyle();applyEasy(true);}
+  if(!publicPage())return;
+  installStyle();
+  document.body.append(build());
+  applyEasy(document.documentElement.hasAttribute('data-ekodi-easy'));
+}
+window.EKODIUserAssist=Object.freeze({version:VERSION,setEasy:on=>{store('set',on);applyEasy(on);}});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+})();

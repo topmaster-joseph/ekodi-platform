@@ -317,10 +317,22 @@ async function reconcile(){
   window.EKODIUserLanguage?.refresh?.();
   window.dispatchEvent(new CustomEvent('ekodi:user-footer-ready',{detail:{version:VERSION,surface:surface()}}));
 }
+// EKODI-USER-ASSIST-001 (2026-12-10): every page that carries the shared footer also gets the
+// 「도움」 tab (쉬운 화면 · 불편 신고 · 내 에코디). One first-party script, loaded once, CSP host-allowed.
+function loadUserAssist(){
+  if(window.__EKODI_USER_ASSIST_BOOTED||document.querySelector('script[data-ekodi-user-assist]'))return;
+  const script=document.createElement('script');
+  script.src='https://ekodi.kr/shell/user-assist.js?v=1';
+  script.defer=true;
+  script.dataset.ekodiUserAssist='v1';
+  const nonce=document.querySelector('script[nonce]')?.nonce;
+  if(nonce)script.nonce=nonce;
+  (document.body||document.head||document.documentElement).append(script);
+}
 window.EKODIUserUIFooter=Object.freeze({version:VERSION,refresh:reconcile});
 window.addEventListener('ekodi:shell-theme',()=>{void reconcile();});
 window.addEventListener('ekodi:surface-change',()=>{void reconcile();});
 window.addEventListener('ekodi:design-profile-ready',()=>{void reconcile();});
 window.addEventListener('resize',()=>{const footer=document.querySelector(`[${FOOTER_ATTR}]`);if(footer)applyReadableFooter(footer);},{passive:true});
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{observeFooterChanges();void reconcile();},{once:true});else {observeFooterChanges();void reconcile();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{observeFooterChanges();void reconcile();loadUserAssist();},{once:true});else {observeFooterChanges();void reconcile();loadUserAssist();}
 })();
