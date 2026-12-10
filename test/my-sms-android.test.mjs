@@ -197,3 +197,17 @@ test('dark mode secondary and destructive buttons are not white blocks with pale
   assert.match(dark, /\.sms-main \.ghost\{background:transparent!important;color:#e9f1eb!important/);
   assert.match(dark, /\.sms-main \.ghost\.danger\{color:#ff8589!important/);
 });
+
+test('signed-in Android users get a one-tap "create address and open the app" button', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../my/sms/index.html', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../my/sms/app.js', import.meta.url), 'utf8');
+  const app = html.slice(html.indexOf('<section id="app"'), html.indexOf('</section>', html.indexOf('<section id="app"')));
+  assert.match(app, /<button id="appQuickConnect" class="primary sms-big" type="button" hidden>/);
+  const quick = js.slice(js.indexOf('async function quickConnect'), js.indexOf('async function sendTest'));
+  assert.match(quick, /rpc\('my_sms_bridge_issue_device'/);
+  assert.match(quick, /location\.href=appConnectHref\(issuedUrl\)/);
+  assert.match(quick, /device_limit/);
+  assert.match(js, /\$\('appQuickConnect'\)\.hidden=!isAndroid;/);
+  assert.ok(js.indexOf("$('appQuickConnect').hidden=!isAndroid") > js.indexOf("if(!signedIn)"), 'only after sign-in');
+});
