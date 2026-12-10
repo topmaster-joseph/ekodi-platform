@@ -226,3 +226,9 @@ test('when the app does not open, the page says so: not installed (fallback) or 
   assert.match(js, /복사한 주소 붙여넣기/);
   assert.match(js, /\$\('appOpenLink'\)\.addEventListener\('click'/);
 });
+
+test('install help covers Samsung Auto Blocker (보안 위험 자동 차단) and says to turn it back on', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../my/sms/index.html', import.meta.url), 'utf8');
+  assert.match(html, /보안 위험 자동 차단<\/strong>을 잠시 끄고 설치한 뒤, 설치가 끝나면 다시 켜세요/);
+});
