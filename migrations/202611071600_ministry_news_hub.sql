@@ -39,7 +39,8 @@ INSERT OR IGNORE INTO ministry_news_groups (id, org, name, channel, description,
   ('mission-supporters', 'mission', '선교회 후원자', 'email', '에코디선교회 후원자에게 보내는 선교편지', '', 1, 20),
   ('prayer-partners', 'shared', '기도동역자', 'email', '교회·선교회 공동 기도편지', '', 1, 30),
   ('kfm', 'shared', '한국외국인선교회', 'web_submit', '사역보고·기도요청 웹 제출 (제출 주소는 관리화면에서 등록)', '', 0, 40),
-  ('missionfund', 'mission', '미션펀드', 'web_submit', '미션펀드 소식지용 사진·기도편지 제출', 'https://missionfund-update.onrender.com/?c=mfchris', 0, 50),
+  ('missionfund', 'mission', '미션펀드', 'web_submit', '미션펀드 에코디선교회 프로젝트(fmd01·fmd02) 소식·기도편지 제출', 'https://missionfund.myeverychurch.com/?c=mfchris', 0, 50),
+  ('missionfund-church', 'church', '미션펀드 (교회)', 'web_submit', '미션펀드 에코디교회 프로젝트(ekodilifecare·ekodischolarship) 소식·기도편지 제출', 'https://missionfund.myeverychurch.com/?c=mfchris', 0, 55),
   ('public-site', 'shared', '사이트 공개', 'site', '교회·선교회 사이트와 /sosik 공개 소식', '', 0, 60);
 
 CREATE TABLE IF NOT EXISTS ministry_news_recipients (
@@ -121,3 +122,7 @@ CREATE TABLE IF NOT EXISTS ministry_news_dispatch_docs (
   remote_modified TEXT NOT NULL DEFAULT '',
   synced_at TEXT NOT NULL DEFAULT ''
 );
+-- 2026-12-10 (owner): 미션펀드 소식 보내기 주소가 바뀌었다(메일 안내). 교회 프로젝트용 대상을 따로 둔다.
+UPDATE ministry_news_groups SET submit_url = 'https://missionfund.myeverychurch.com/?c=mfchris' WHERE id = 'missionfund' AND submit_url = 'https://missionfund-update.onrender.com/?c=mfchris';
+INSERT OR IGNORE INTO ministry_news_groups (id, org, name, channel, description, submit_url, public_subscribe, sort_order) VALUES
+  ('missionfund-church', 'church', '미션펀드 (교회)', 'web_submit', '미션펀드 에코디교회 프로젝트(ekodilifecare·ekodischolarship) 소식·기도편지 제출', 'https://missionfund.myeverychurch.com/?c=mfchris', 0, 55);
