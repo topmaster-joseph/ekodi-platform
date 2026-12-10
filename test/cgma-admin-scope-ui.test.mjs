@@ -7,7 +7,9 @@ test('상인회 수입·지출 메뉴는 재무 권한으로 열리고(최고관
   const js = await workspaceAdminScript().text();
   assert.match(js, /members:POLICY\.capabilities\.access,accounting:POLICY\.capabilities\.finance,/);
   assert.match(js, /const CGMA_NAV_ORDER=\['overview','members','bylaws','accounting','member',/); // 2026-12-07: 관리자·권한, 상인회 정관 under 운영 홈
-  assert.match(js, /\|\|cgmaNav&&window\.matchMedia\('\(max-width:700px\)'\)\.matches;/);
+  // 2026-12-10 ADMIN-MOBILE-TABS-001: 휴대폰에서는 접는 대신 허용된 메뉴를 가로 탭 버튼 한 줄로 보인다.
+  assert.match(js, /document\.documentElement\.dataset\.ekodiAdminMobileTabs='true'/);
+  assert.doesNotMatch(js, /compactMission/);
   for (const key of ['mail', 'channels', 'design', 'languages', 'chrome']) assert.doesNotMatch(js.match(/CGMA_NAV_ORDER=\[[^\]]*\]/)[0], new RegExp(`'${key}'`));
 });
 
