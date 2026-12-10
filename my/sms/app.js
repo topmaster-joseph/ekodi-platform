@@ -7,6 +7,31 @@ const $=id=>document.getElementById(id);
 const enabled=Boolean(config.dataEnabled&&config.supabaseUrl&&config.supabasePublishableKey);
 const sb=enabled?createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}}):null;
 export const INGEST_BASE='https://ekodi.kr/my/api/sms-bridge/in/';
+export const APP_PACKAGE='kr.ekodi.sms';
+export const APP_RELEASE_URL='/my/sms/download/release.json';
+const isAndroid=/Android/i.test(navigator.userAgent||'');
+
+// 에코디 문자앱에 연결 주소를 넘기는 안드로이드 링크. 앱은 ekodi.kr 문자함 주소만 받아들이고 연결 전에 한 번 더 묻는다.
+export function appConnectHref(url){
+  const fallback=encodeURIComponent('https://ekodi.kr/my/sms/#app');
+  return `intent://connect?url=${encodeURIComponent(url)}#Intent;scheme=ekodisms;package=${APP_PACKAGE};S.browser_fallback_url=${fallback};end`;
+}
+
+async function loadAppRelease(){
+  try{
+    const response=await fetch(APP_RELEASE_URL,{cache:'no-store'});
+    const release=await response.json();
+    if(!response.ok||release.available!==true||!/^[a-f0-9]{64}$/.test(String(release.sha256||'')))throw new Error('pending');
+    $('appVersion').textContent=`· v${release.versionName} · ${Math.max(1,Math.round(Number(release.sizeBytes||0)/1024))}KB`;
+    $('appSha').textContent=release.sha256;
+    $('appDownload').hidden=false;
+    status('appPending',isAndroid?'':'안드로이드 휴대폰의 브라우저에서 이 페이지를 열어 내려받으세요.');
+  }catch{
+    $('appDownload').hidden=true;
+    $('appSha').textContent='준비 중';
+    status('appPending','앱 설치 파일을 준비하고 있습니다. 그동안은 아래 "다른 문자 전달 앱" 방법으로 연결할 수 있습니다.');
+  }
+}
 const CATEGORY_LABEL={otp:'인증(가림)',smishing_suspect:'⚠ 스미싱 의심',payment:'결제',delivery:'택배',schedule:'일정',ad:'광고',other:'기타'};
 let category='';
 let issuedUrl='';
@@ -67,6 +92,8 @@ async function issue(){
     if(result.ok!==true){alert(result.error==='device_limit'?'휴대폰은 최대 3대까지 연결됩니다. 아래에서 쓰지 않는 연결을 먼저 해제하세요.':'주소를 만들지 못했습니다.');return}
     issuedUrl=INGEST_BASE+result.token;
     $('ingestUrl').textContent=issuedUrl;
+    $('appConnect').href=appConnectHref(issuedUrl);
+    if(!isAndroid)$('appConnect').textContent='에코디 문자앱 연결은 안드로이드 휴대폰에서';
     $('connectStart').hidden=true;$('connectDone').hidden=false;
     await load();
   }catch(error){alert(error.message)}
@@ -86,6 +113,7 @@ async function sendTest(){
 }
 
 async function start(){
+  loadAppRelease();
   if(!sb){status('notice','지금은 운영 데이터가 연결되지 않은 환경입니다.','err');return}
   try{await handoff()}catch{}
   const {data:{session}}=await sb.auth.getSession();

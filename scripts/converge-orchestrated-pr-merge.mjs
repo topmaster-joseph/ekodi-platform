@@ -349,6 +349,10 @@ const adminStagingTouched=changedFiles.some(file=>[
 const myTouched=changedFiles.some(file=>
   file.startsWith('my/')||
   file==='my-worker.js'||
+  file==='my-sms-bridge.js'||
+  // MY-SMS-ANDROID-001: the APK is built and signed inside the Deploy My production lane.
+  file.startsWith('mobile/ekodi-sms-android/')||
+  file==='scripts/build-ekodi-sms-android-release.sh'||
   file==='wrangler.my.toml'||
   file==='deploy/manifests/my.worker.json'||
   file==='.github/workflows/deploy-my.yml'

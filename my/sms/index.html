@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/sms/styles.css?v=20261210-sms-simple-1">
+  <link rel="stylesheet" href="/my/sms/styles.css?v=20261210-sms-app-1">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="sms-bridge">
   <header class="topbar my-comfort-header">
@@ -27,6 +27,22 @@
     <p id="notice" class="sms-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
     <a id="loginLink" class="primary sms-login" hidden href="/my/">로그인하고 시작하기</a>
 
+    <section id="app" class="sms-card sms-app" aria-labelledby="appTitle">
+      <h2 id="appTitle">에코디 문자앱 <small id="appVersion"></small></h2>
+      <p>안드로이드 휴대폰에 설치하면 받은 문자가 내 에코디로 바로 들어옵니다. 문자를 보내거나 휴대폰 문자함을 읽지 않고, 인증번호는 휴대폰에서 먼저 가립니다.</p>
+      <p id="appPending" class="sms-status">앱 설치 파일을 확인하고 있습니다.</p>
+      <a id="appDownload" class="primary sms-big" hidden href="/my/sms/download/ekodi-sms.apk" download="ekodi-sms.apk">에코디 문자앱 내려받기 (안드로이드)</a>
+      <details class="sms-help">
+        <summary>설치가 막히면</summary>
+        <ol>
+          <li>내려받은 파일을 열면 "출처를 알 수 없는 앱" 안내가 나옵니다 → <strong>설정</strong> → <strong>이 출처 허용</strong>을 켜고 설치합니다.</li>
+          <li>앱에서 문자 권한이 회색으로 막혀 있으면: 앱 정보 → 오른쪽 위 ⋮ → <strong>제한된 설정 허용</strong> → 권한 → SMS → <strong>허용</strong>.</li>
+          <li>Play 프로텍트 경고가 나오면 <strong>무시하고 설치</strong>를 고를 수 있습니다. 파일 지문(SHA-256)이 아래 값과 같은지 확인하세요.</li>
+        </ol>
+        <p class="sms-fingerprint">파일 지문(SHA-256): <code id="appSha">확인 중</code></p>
+      </details>
+    </section>
+
     <section id="smsWorkspace" class="sms-card" hidden aria-labelledby="connectTitle">
       <h2 id="connectTitle">휴대폰 연결 <small id="connectState"></small></h2>
       <div id="connectStart">
@@ -37,15 +53,19 @@
         <p><strong>내 전용 주소</strong> (비밀번호처럼 보관하세요 · 지금 한 번만 보입니다)</p>
         <code id="ingestUrl" class="sms-code"></code>
         <div class="sms-row">
-          <button id="copyUrl" class="primary" type="button">주소 복사</button>
+          <a id="appConnect" class="primary" href="#app">에코디 문자앱에 바로 연결</a>
+          <button id="copyUrl" class="ghost" type="button">주소 복사</button>
           <button id="testButton" class="ghost" type="button">테스트 문자 보내기</button>
         </div>
         <p id="testResult" class="sms-status" role="status" aria-live="polite"></p>
         <ol class="sms-steps">
-          <li>휴대폰에 <strong>문자 전달 앱</strong>(예: SMS Forwarder, IFTTT)을 설치합니다.</li>
-          <li>앱의 <strong>웹훅(Webhook) 주소</strong> 칸에 위 주소를 붙여넣습니다. 다른 칸은 비워 둬도 됩니다.</li>
-          <li>문자를 하나 받으면 아래 문자함에 바로 나타납니다.</li>
+          <li>위의 <strong>에코디 문자앱</strong>을 설치합니다.</li>
+          <li>이 휴대폰에서 <strong>에코디 문자앱에 바로 연결</strong>을 누르고 앱에서 <strong>연결</strong> → <strong>문자 받기 허용</strong>.</li>
+          <li>앱의 <strong>테스트 문자 보내기</strong>를 누르면 아래 문자함에 바로 나타납니다.</li>
         </ol>
+        <details class="sms-help"><summary>다른 문자 전달 앱을 쓰려면</summary>
+          <p>SMS Forwarder·IFTTT 같은 앱의 <strong>웹훅(Webhook) 주소</strong> 칸에 위 주소를 붙여넣으면 됩니다.</p>
+        </details>
       </div>
       <ul id="deviceList" class="sms-devices" aria-label="연결된 휴대폰"></ul>
     </section>
@@ -70,6 +90,6 @@
     </section>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/sms/app.js?v=20261210-sms-simple-1"></script>
+  <script type="module" src="/my/sms/app.js?v=20261210-sms-app-1"></script>
 </body>
 </html>
