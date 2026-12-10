@@ -35,8 +35,8 @@
 // - Signatures are vector strokes (no images), rendered as inline SVG under strict CSP.
 // - Signer IP addresses are stored only as a document-scoped SHA-256 hash.
 import { resolveTenantAccessAuthority } from './tenant-access-authority.js';
-import { BILLING_ENABLED, SITE_PLANS, planAllows, resolveSitePlan, setSitePlan } from './site-subscription-plans.js';
-import { canonicalEdocTenant, edocDocCode, edocKeyPrefix, edocProfile, edocSignPage, isEdocTenant } from './workspace-edoc-profiles.js';
+import { BILLING_ENABLED, SITE_PLANS, defaultSitePlan, planAllows, resolveSitePlan, setSitePlan } from './site-subscription-plans.js';
+import { edocAdminPath, canonicalEdocTenant, edocDocCode, edocKeyPrefix, edocProfile, edocSignPage, isEdocTenant } from './workspace-edoc-profiles.js';
 
 export const EDOC_API_PREFIX='/api/cgma/edocs';
 export const WORKSPACE_EDOC_API_PREFIX='/api/workspace-edocs';
@@ -735,6 +735,42 @@ async function changePlan(request,env,{ws,authority,actor,now}){
   return json({ok:true,tenant:result.tenant,plan:result.plan,previous:result.previous});
 }
 
+// ---------- 최고관리자: 모든 사이트 전자문서 현황 ----------
+// 문서 내용·서명·링크 없이 사이트별 등급·상태별 건수·필수 문서 갖춤·최근 문서일만 모읍니다. 사이트 화면과 같은
+// 기준(프로필·등급)을 쓰므로, 최고관리자는 여기서 등급을 바꾸고 각 사이트 전자문서 화면으로 바로 들어갑니다.
+export function buildEdocOverview({tenants=[],counts=[],done=[],plans=[],now=Date.now()}){
+  const year=new Date(now+9*3600*1000).getUTCFullYear();
+  const slugs=new Map();
+  for(const t of tenants){const slug=canonicalEdocTenant(t.slug);if(isEdocTenant(slug)&&!slugs.has(slug))slugs.set(slug,String(t.name||''));}
+  for(const c of counts){const slug=canonicalEdocTenant(c.workspace_id);if(isEdocTenant(slug)&&!slugs.has(slug))slugs.set(slug,'');}
+  const planBy=new Map(plans.map(p=>[canonicalEdocTenant(p.workspace_id),p]));
+  const sites=[...slugs].map(([slug,name])=>{
+    const ws=edocWorkspace(slug);
+    const status={in_progress:0,completed:0,archived:0,draft:0,cancelled:0};let total=0,last='';
+    for(const c of counts)if(canonicalEdocTenant(c.workspace_id)===slug){const k=c.status in status?c.status:'draft';status[k]+=Number(c.n||0);total+=Number(c.n||0);if(String(c.last||'')>last)last=String(c.last||'');}
+    const doneBy=new Map(done.filter(d=>canonicalEdocTenant(d.workspace_id)===slug).map(d=>[d.category,Number(d.n||0)]));
+    const required=ws.required.map(r=>({...r,completed:doneBy.get(r.category)||0}));
+    const row=planBy.get(slug);
+    const plan=row&&SITE_PLANS[row.plan]?row.plan:defaultSitePlan(slug);
+    return {tenant:slug,label:name||ws.label,admin_path:edocAdminPath(slug),plan,plan_label:SITE_PLANS[plan].label,
+      plan_source:row?(row.source||'manual'):(defaultSitePlan(slug)==='premium'?'ekodi-operated':'default'),can_sign:planAllows(plan,'edocs.sign'),
+      total,status,last_doc_date:last,required,required_done:required.filter(r=>r.completed>0).length};
+  }).sort((a,b)=>(b.plan==='premium')-(a.plan==='premium')||b.total-a.total||a.label.localeCompare(b.label,'ko'));
+  return {year,sites,billing_enabled:BILLING_ENABLED,totals:{sites:sites.length,premium:sites.filter(s=>s.plan==='premium').length,
+    documents:sites.reduce((n,s)=>n+s.total,0),in_progress:sites.reduce((n,s)=>n+s.status.in_progress,0)}};
+}
+async function edocOverview(env,now){
+  const all=async(sql,...b)=>{try{return (await env.DB.prepare(sql).bind(...b).all())?.results||[];}catch{return [];}};
+  const year=new Date(now+9*3600*1000).getUTCFullYear();
+  const [tenants,counts,done,plans]=await Promise.all([
+    all("SELECT slug,name FROM customer_tenants WHERE status='active' ORDER BY name"),
+    all("SELECT workspace_id,CASE WHEN status='completed' AND mode='archive' THEN 'archived' ELSE status END AS status,COUNT(*) AS n,MAX(COALESCE(NULLIF(doc_date,''),substr(created_at,1,10))) AS last FROM cgma_edoc_documents GROUP BY workspace_id,2"),
+    all("SELECT workspace_id,category,COUNT(*) AS n FROM cgma_edoc_documents WHERE status='completed' AND doc_no LIKE ? GROUP BY workspace_id,category",`%-${year}-%`),
+    all('SELECT workspace_id,plan,source FROM site_subscription_plans'),
+  ]);
+  return json({ok:true,...buildEdocOverview({tenants,counts,done,plans,now})});
+}
+
 // ---------- entry ----------
 export function isEdocApiPath(pathname){
   return pathname===EDOC_API_PREFIX||pathname.startsWith(EDOC_API_PREFIX+'/')
@@ -748,6 +784,7 @@ export function edocRoute(pathname){
   const rest=pathname.slice(WORKSPACE_EDOC_API_PREFIX.length).replace(/\/+$/,'');
   const parts=rest.split('/').filter(Boolean);
   if(parts[0]==='sign'&&parts.length<=2)return {tenant:'',sub:'/'+parts.join('/'),signer:true};
+  if(parts[0]==='overview'&&parts.length===1)return {tenant:'',sub:'/overview',overview:true};
   const tenant=canonicalEdocTenant(parts[0]||'');
   if(!isEdocTenant(tenant))return null;
   return {tenant,sub:'/'+parts.slice(1).join('/')};
@@ -776,6 +813,12 @@ export async function handleWorkspaceEdocs(request,env,options={}){
       return fail('METHOD_NOT_ALLOWED','허용되지 않은 요청입니다.',405);
     }
     if(route.signer)return fail('NOT_FOUND','요청한 기능이 없습니다.',404);
+    if(route.overview){
+      if(method!=='GET')return fail('METHOD_NOT_ALLOWED','허용되지 않은 요청입니다.',405);
+      const authority=await resolveAuthority(request,env,{tenantSlug:''});
+      if(!authority?.ok||authority.scope!=='platform')return fail(authority?.status===401?'ADMIN_LOGIN_REQUIRED':'PLATFORM_ADMIN_REQUIRED','최고관리자만 전체 사이트 전자문서 현황을 볼 수 있습니다.',authority?.status===401?401:403);
+      return edocOverview(env,now);
+    }
     const ws=edocWorkspace(route.tenant);
     // Administrator surface.
     const admin=await requireAdmin(request,env,resolveAuthority,ws);
