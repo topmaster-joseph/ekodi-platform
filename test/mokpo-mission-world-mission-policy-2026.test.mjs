@@ -5,7 +5,11 @@ const SQL=fs.readFileSync(new URL('../supabase/migrations/20261210120000_mokpo_m
 const SITE=fs.readFileSync(new URL('../sites/mokpo-presbytery/mission/site.js',import.meta.url),'utf8');
 test('seed is additive, idempotent and scoped to mokpo-mission',()=>{
   const code=SQL.split('\n').filter(l=>!l.trim().startsWith('--')).join('\n');
-  assert.doesNotMatch(code,/\b(drop|alter|truncate|delete|update|create|grant|revoke)\b/i);
+  assert.doesNotMatch(code.replace(/on delete cascade/g,""),/\b(drop|truncate|delete|update|grant)\b/i);
+  // only the missing roster table may be created, exactly as 20261105210000 defines it, private by default
+  assert.deepEqual(code.match(/create table[^(]+/gi),['create table if not exists public.organization_event_rosters']);
+  assert.deepEqual(code.match(/alter table[^;]+/gi),['alter table public.organization_event_rosters enable row level security']);
+  assert.match(code,/revoke all on public\.organization_event_rosters from public, anon, authenticated, service_role;/);
   assert.match(SQL,/on conflict \(tenant_id, event_key, seq\) do nothing/);
   assert.match(SQL,/not exists \(select 1 from public\.organization_meetings/);
   assert.equal((SQL.match(/t\.slug = 'mokpo-mission'/g)||[]).length,2);
@@ -21,4 +25,9 @@ test('site reads the public roster masked and the full roster only through the a
   assert.match(SITE,/authed\('organization_event_roster_admin',\{p_slug:CFG\.slug,p_event:WM_EVENT\}/);
   assert.match(SITE,/r\.phone\|\|r\.phoneMasked/);
   new Function(SITE);
+});
+test('deploy proof tolerates a database without the roster table',()=>{
+  const wf=fs.readFileSync(new URL('../.github/workflows/deploy-space.yml',import.meta.url),'utf8');
+  assert.match(wf,/case when to_regclass\('public\.organization_event_rosters'\) is null or to_regclass\('public\.organization_meetings'\) is null then false else/);
+  assert.doesNotMatch(wf.replace(/query_to_xml\(\\\$q\\\$[^]*?\\\$q\\\$/g,''),/from public\.organization_event_rosters/);
 });
