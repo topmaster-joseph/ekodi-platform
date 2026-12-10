@@ -439,7 +439,7 @@ window.EKODI_INSURANCE_I18N={
 "로그인": "Log in",
 "소개": "About",
 "설계사 페이지 메뉴": "Agent page menu",
-"사고접수·긴급출동 1588-3344": "Accident & Emergency 1588-3344",
+
 "로그아웃": "Log out",
 "전체관리": "Platform admin",
 "사이트관리": "Site admin",
