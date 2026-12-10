@@ -193,7 +193,7 @@
     if(role==='manager'){
       kids.push(form(year+'년 사업 항목 추가·수정',[field('항목 코드',input('lineKey',{pattern:'[a-z0-9_]{2,40}',placeholder:'evangelism',required:true})),field('사업명',input('label',{maxlength:80,required:true})),field('편성액(원)',input('plannedAmount',{type:'number',min:0,step:1000,required:true})),field('정렬',input('sortOrder',{type:'number',value:100}))],'항목 저장',function(d){return budgetCommand('upsert_line',d);}));
     }
-    var reports=(admin&&admin.financeReports)||(data&&data.financeReports)||[],entries=(admin&&admin.financeEntries)||(data&&data.financeEntries)||[];
+    var reports=allReports().filter(function(r){return !isClaimReport(r);}),entries=allEntries().filter(function(e){return !isClaim(e);});
     kids.push(h('h4',{text:'회계보고'}),table(['기간','이월','수입','지출','잔액'],reports.map(function(r){return [r.periodLabel,won(r.openingBalance),won(r.incomeTotal),won(r.expenseTotal),won(r.closingBalance)];}),[1,2,3,4]));
     kids.push(h('h4',{text:'최근 장부'}),table(['일자','구분','항목','내용','금액'],entries.slice(0,30).map(function(e){return [day(e.occurredOn),label(e.entryType),e.category,e.description,won(e.amount)];}),[4]));
     if(role==='manager'){
@@ -201,6 +201,48 @@
       kids.push(form('회계보고 저장',[field('기간명',input('periodLabel',{placeholder:'2026년 11월',required:true})),field('공개상태',select('publicationState',[['review','검수'],['published','공개'],['hidden','숨김']])),field('전월이월',input('openingBalance',{type:'number',value:0})),field('수입',input('incomeTotal',{type:'number',value:0})),field('지출',input('expenseTotal',{type:'number',value:0})),field('잔액',input('closingBalance',{type:'number',value:0})),field('비고',input('note',{maxlength:200}))],'회계보고 저장',function(d){return command('upsert_finance_report',d);}));
     }
     panel('budget',year+'년 예산 · 회계',kids);
+  }
+  // ---------- 출장비 정산: 행사별 탭. 장부(비공개)의 claim-YYYYMMDD 항목만 모아 보여 준다 ----------
+  function allReports(){return (admin&&admin.financeReports)||(data&&data.financeReports)||[];}
+  function allEntries(){return (admin&&admin.financeEntries)||(data&&data.financeEntries)||[];}
+  function isClaim(e){return /^claim-\d{8}$/.test(String(e&&e.category||''));}
+  function isClaimReport(r){return /^출장비 정산 · \d{4}-\d{2}-\d{2} /.test(String(r&&r.periodLabel||''));}
+  function claimKey(r){return 'claim-'+String(r.periodLabel).replace(/^출장비 정산 · /,'').slice(0,10).replace(/-/g,'');}
+  var activeClaim=null;
+  function claims(){
+    var reps=allReports().filter(isClaimReport),ents=allEntries().filter(isClaim),groups={},order=[];
+    reps.forEach(function(r){var k=claimKey(r);if(!groups[k]){groups[k]={key:k,report:r,items:[]};order.push(k);}});
+    ents.forEach(function(e){if(!groups[e.category]){groups[e.category]={key:e.category,report:null,items:[]};order.push(e.category);}groups[e.category].items.push(e);});
+    order.sort();
+    var kids=[h('p',{class:'note',text:'선교부 행사 참석 경비를 행사별로 정리합니다. 노회 선교부 지원금을 받으면 청구인 본인 계좌로 정산합니다. 증빙 원본은 청구인이 보관합니다.'})];
+    if(!order.length)kids.push(h('p',{class:'rp-empty',text:'등록된 정산이 없습니다.'}));
+    else{
+      if(order.indexOf(activeClaim)<0)activeClaim=order[order.length-1];
+      var bar=h('div',{class:'rp-tabs',role:'tablist','aria-label':'정산 행사'}),body=h('div',{class:'rp-tabpanel',role:'tabpanel'});
+      function title(g){return g.report?String(g.report.periodLabel).replace(/^출장비 정산 · /,''):g.key.slice(6,10)+'-'+g.key.slice(10,12)+'-'+g.key.slice(12)+' 정산';}
+      function show(k){activeClaim=k;var g=groups[k];
+        Array.prototype.forEach.call(bar.children,function(b){b.setAttribute('aria-selected',b.getAttribute('data-k')===k?'true':'false');});
+        body.textContent='';var sum=0;g.items.forEach(function(e){sum+=Number(e.amount||0);});
+        body.appendChild(h('h4',{text:title(g)}));
+        if(g.report&&g.report.note)body.appendChild(h('p',{class:'note',text:g.report.note}));
+        var items=g.items.slice().sort(function(a,b){return String(a.occurredOn).localeCompare(String(b.occurredOn));});
+        body.appendChild(table(['일자','내용','금액','증빙'],items.map(function(e){return [day(e.occurredOn),e.description,won(e.amount),e.evidenceRef||''];}),[2]));
+        body.appendChild(h('p',{class:'rp-sum'},'합계 ',h('b',{text:won(sum)}),' · '+items.length+'건'));}
+      order.forEach(function(k){bar.appendChild(h('button',{type:'button',role:'tab','data-k':k,text:title(groups[k]),on:{click:function(){show(k);}}}));});
+      kids.push(bar,body);show(activeClaim);
+    }
+    if(role==='manager'&&admin){
+      var reps2=(admin.financeReports||[]).filter(isClaimReport).filter(function(r){return r.id;});
+      if(reps2.length)kids.push(form('정산 항목 추가',[field('정산',select('reportId',reps2.map(function(r){return [r.id,String(r.periodLabel).replace(/^출장비 정산 · /,'')];}),(groups[activeClaim]&&groups[activeClaim].report&&groups[activeClaim].report.id)||'')),field('일자',input('occurredOn',{type:'date',required:true})),field('내용',input('description',{required:true,maxlength:200,placeholder:'교통(KTX) 목포 → 용산 1매'})),field('금액(원)',input('amount',{type:'number',min:0,required:true})),field('증빙',input('evidenceRef',{maxlength:200,placeholder:'카드 영수증'}))],'항목 추가',function(d){
+        var r=reps2.filter(function(x){return x.id===d.reportId;})[0];if(!r)throw new Error('정산을 선택해 주세요.');
+        d.entryType='expense';d.category=claimKey(r);
+        return command('add_finance_entry',d).then(function(){var tot=allEntries().filter(function(e){return e.category===d.category;}).reduce(function(a,e){return a+Number(e.amount||0);},0);activeClaim=d.category;
+          return command('upsert_finance_report',{periodLabel:r.periodLabel,periodStart:String(r.periodLabel).replace(/^출장비 정산 · /,'').slice(0,10),periodEnd:String(r.periodLabel).replace(/^출장비 정산 · /,'').slice(0,10),expenseTotal:tot,note:r.note||'',publicationState:r.publicationState||'review'});});}));
+      kids.push(form('새 정산 만들기',[field('행사 일자',input('date',{type:'date',required:true})),field('행사명',input('event',{required:true,maxlength:80})),field('메모',input('note',{maxlength:200,value:'정산 대기 · 노회 선교부 지원금 수령 후 청구인 본인 계좌로 정산'}))],'정산 만들기',function(d){
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date||''))throw new Error('행사 일자를 확인해 주세요.');activeClaim='claim-'+d.date.replace(/-/g,'');
+        return command('upsert_finance_report',{periodLabel:'출장비 정산 · '+d.date+' '+String(d.event).trim(),periodStart:d.date,periodEnd:d.date,expenseTotal:0,note:d.note||'',publicationState:'review'});}));
+    }
+    panel('claims','출장비 정산',kids);
   }
   function meetings(){
     var ms=(admin&&admin.meetings)||(data&&data.meetings)||[],att=(admin&&admin.attendance)||(data&&data.attendance)||[];
@@ -247,7 +289,7 @@
       var all=document.querySelectorAll('.role-panel');for(var i=0;i<all.length;i++)all[i].remove();
       if(role==='outsider')panel('intro','권한 확인',[h('p',{class:'note',text:'로그인한 계정은 목포노회 선교부 회원으로 등록되어 있지 않습니다. 선교부 서기에게 등록을 요청해 주세요.'})]);
       return;}
-    intro();plans();budget();meetings();resources();
+    intro();plans();budget();claims();meetings();resources();
   }
 
   load().then(function(){return Promise.all([loadDept(),loadWm()]);}).then(render).catch(function(e){note(e);});
