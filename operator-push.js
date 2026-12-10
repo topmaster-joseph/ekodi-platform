@@ -103,12 +103,14 @@ export async function sendOperatorPush(env, { title, body, targetPath, operatorE
   if (!rows.length) return { ok: false, code: 'OPERATOR_PUSH_NO_DEVICE', sent: 0 };
   const send = deps.sendWebPush || sendWebPush;
   let sent = 0;
+  const statuses = [];
   const now = new Date().toISOString();
   for (const row of rows) {
     let status = 0;
     try { const r = await send(row, { title: String(title).slice(0, 100), body: String(body).slice(0, 240), targetPath, service: 'operator' }, env, deps.transport); status = r.status; if (r.ok) sent += 1; } catch { status = -1; }
+    statuses.push(status);
     await env.DB.prepare(`UPDATE operator_push_devices SET last_sent_at=?, last_status=?${status === 404 || status === 410 ? ', disabled_at=?' : ''} WHERE id=?`)
       .bind(...(status === 404 || status === 410 ? [now, status, now, row.id] : [now, status, row.id])).run();
   }
-  return sent ? { ok: true, sent } : { ok: false, code: 'OPERATOR_PUSH_FAILED', sent: 0 };
+  return sent ? { ok: true, sent, statuses } : { ok: false, code: 'OPERATOR_PUSH_FAILED', sent: 0, statuses };
 }
