@@ -55,3 +55,6 @@
 .member-records-grid a:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
 .member-records-grid strong{font-size:14px}
 .member-records-grid small{font-size:12px;opacity:.75}
+/* MY-RECORDS-002: 실제 숫자 */
+.member-records-count{font-style:normal;font-size:15px;font-weight:800;line-height:1.2}
+.member-records-count[data-attention="true"]{color:#b45309}
