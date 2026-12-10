@@ -55,3 +55,8 @@ test('a channel connected in site admin (Growth service) is used when no publish
   assert.deepEqual(calls[0].subjectKeys, ['ekodichurch','ekodi-church']);
   assert.deepEqual(audits, ['youtube_import_started','youtube_import_done']);
 });
+
+test('pending import subjects fit the audit table subject_type CHECK (person/tenant/store)', () => {
+  for (const item of PENDING_YOUTUBE_IMPORTS) assert.ok(['person','tenant','store'].includes(item.subjectType), item.key);
+  assert.ok(PENDING_YOUTUBE_IMPORTS.every(i => i.subjectKeys.includes('ekodi-church')));
+});
