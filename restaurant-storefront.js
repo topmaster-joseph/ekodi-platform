@@ -45,7 +45,7 @@ export function pizzamaruStoreMenu(rows){
   return `<div id="store-menu" class="rs-pm-full rs-pm-store"><div class="rs-section-head"><p class="rs-kicker">FULL MENU · 목포대점</p><h2>목포대점 판매 메뉴 <small>${count}개</small></h2><p>목포대점에서 실제 판매 중인 메뉴와 매장 가격입니다. 배달앱 가격·쿠폰·배달비는 각 주문 앱의 최종 화면이 기준입니다.</p></div>${storeQrOrderBanner('pizzamaru')}${renderStorePhotoMenu(groups,{idPrefix:'pm-store-menu',imageFor:pizzamaruMenuImage,brand:'피자마루',monogram:'PIZZA'})}</div>`;
 }
 function pizzamaruSocials(){
-  return `<section id="social" class="rs-main rs-social"><div class="rs-shell"><div class="rs-section-head"><h2>피자마루 공식채널</h2></div><div class="rs-social-grid">${PIZZAMARU_SOCIALS.map((row)=>`<a class="rs-social-chip" href="${esc(row.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(row.label)} ↗</b><small>${esc(row.handle)}</small></a>`).join('')}</div></div></section>`;
+  return `<section id="social" class="rs-main rs-social"><div class="rs-shell"><div class="rs-section-head"><h2>피자마루 공식 소셜채널</h2></div><div class="rs-social-grid">${PIZZAMARU_SOCIALS.map((row)=>`<a class="rs-social-chip" href="${esc(row.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(row.label)} ↗</b><small>${esc(row.handle)}</small></a>`).join('')}</div></div></section>`;
 }
 
 export async function renderRestaurantStorefrontPage(request,env,resolved,slug){

@@ -113,3 +113,11 @@ test('BBQ store menu uses HQ photos served same-origin', async () => {
   assert.match(worker, /BBQCG_MENU_PHOTO=\/\^\\\/bbqcg\\\/assets\\\/menu\\\/\\d\{2,8\}\\\.webp\$\//);
   assert.match(worker, /'x-ekodi-route':'bbqcg-menu-photo'/);
 });
+
+test('피자마루 page keeps every release-gate body marker from the space manifest', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../deploy/manifests/space.worker.json', import.meta.url), 'utf8'));
+  const text = JSON.stringify(manifest);
+  assert.match(text, /공식 소셜채널/);
+  const source = readFileSync(new URL('../restaurant-storefront.js', import.meta.url), 'utf8');
+  assert.match(source, /<h2>피자마루 공식 소셜채널<\/h2>/, 'release gate expects this phrase on /pizzamaru');
+});
