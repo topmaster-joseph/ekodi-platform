@@ -397,7 +397,7 @@ export async function handleContacts(request, env) {
     const entries = await loadEntries(env.DB, keys);
     const accounts = (await env.DB.prepare(`SELECT a.id,a.email_address,a.connection_status,c.scopes FROM mail_accounts a LEFT JOIN mail_credentials c ON c.account_id=a.id WHERE a.enabled=1 AND a.provider='gmail' AND a.owner_type='person' AND a.owner_key IN (${inList(keys)}) ORDER BY a.email_address`).bind(...keys).all()).results || [];
     const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 60));
-    return json({ ok: true, entries, upcoming: upcomingEvents(entries, { days }), today: kstToday(),
+    return json({ ok: true, me: actor.email, entries, upcoming: upcomingEvents(entries, { days }), today: kstToday(),
       google: { linkedAccountId: owner?.google_account_id || null, autoSync: Boolean(owner?.auto_sync ?? 1), lastSyncAt: owner?.last_pull_at || null, lastError: owner?.last_error || '',
         accounts: accounts.map(a => ({ id: Number(a.id), email: a.email_address, status: a.connection_status, contactsScope: hasGoogleContactsScope(a.scopes) })) },
       reminders: { push: operatorPushEmails(env).includes(actor.email), time: '매일 08:00' } });
