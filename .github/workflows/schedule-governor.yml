@@ -76,7 +76,9 @@ jobs:
           git add -A config/ docs/ .github/workflows/ wrangler.*.toml
           git commit -m "chore(schedule): EKODI 예약주기 자동 조절 (EKODI-SCHED-GOVERNOR-001)" -m "$(tail -n 12 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md)"
           git push origin "$branch"
-          gh pr create --base main --head "$branch" --title "chore(schedule): EKODI 예약주기 자동 조절 $(date -u +%Y-%m-%d)" \
-            --body "EKODI-SCHED-GOVERNOR-001 자동 조절. 판단 근거와 변경 내용은 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md 에 기록되었습니다.
+          # gh pr create 는 GraphQL 을 쓰고 이 토큰으로는 접근할 수 없다(EKODI-PR-REST-001).
+          body="EKODI-SCHED-GOVERNOR-001 자동 조절. 판단 근거와 변경 내용은 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md 에 기록되었습니다.
 
           $(tail -n 12 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md)"
+          bash scripts/open-pr-rest.sh main "$branch" \
+            "chore(schedule): EKODI 예약주기 자동 조절 $(date -u +%Y-%m-%d)" "$body"
