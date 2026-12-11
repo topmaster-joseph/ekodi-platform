@@ -76,6 +76,29 @@
     if (panel) { panel.remove(); panel = null; }
   }
 
+  /** 개선 고리 상태 한 줄. 멈춤이 가장 먼저 보여야 한다 — 보고·지시가 흘러도
+   *  그 아래 고리가 멈춰 있으면 아무 일도 일어나지 않는다. */
+  function loopHtml() {
+    const h = data?.improvementLoop;
+    if (!h) return '';
+    const color = h.severity === 'ok' ? '#1f7a4f' : (h.severity === 'blocked' ? '#7a1f1f' : '#7a5a1f');
+    const bg = h.severity === 'ok' ? '#eef7f2' : (h.severity === 'blocked' ? '#fdf0f0' : '#fdf8ec');
+    const detail = [];
+    if (h.blockingRun) {
+      detail.push(esc(h.blockingRun.runDay) + ' · ' + esc(h.blockingRun.siteName || h.blockingRun.siteId)
+        + ' · ' + esc(h.blockingRun.state)
+        + (h.blockingRun.stuckHours === null ? '' : ' · ' + h.blockingRun.stuckHours + '시간째')
+        + ' · 시도 ' + Number(h.blockingRun.attempts || 0) + '회');
+    }
+    if (h.lastError) detail.push('마지막 오류: ' + esc(h.lastError.error));
+    if (h.lastCompletedAt) detail.push('마지막 완료: ' + esc(when(h.lastCompletedAt)));
+    return '<div style="margin:8px 0 0;padding:8px 10px;background:' + bg + ';border-left:3px solid ' + color + ';border-radius:6px">'
+      + '<strong style="color:' + color + ';font-size:13px">개선 고리</strong>'
+      + '<div style="font-size:13px">' + esc(h.line || '') + '</div>'
+      + (detail.length ? '<div style="font-size:12px;color:#5d5850;margin-top:2px">' + detail.join('<br>') + '</div>' : '')
+      + '</div>';
+  }
+
   function counts() {
     const reports = data?.reports?.available === true ? (data.reports.reports || []) : [];
     const directives = data?.directives?.available === true ? (data.directives.directives || []) : [];
@@ -109,6 +132,8 @@
     if (c.decisions) parts.push('결정 ' + c.decisions);
     if (c.open) parts.push('지시 ' + c.open);
     if (c.broken) parts.push('읽기 실패');
+    const loop = data?.improvementLoop;
+    if (loop && loop.severity && loop.severity !== 'ok') parts.push('고리 ' + (loop.severity === 'blocked' ? '멈춤' : '조용함'));
     pill.textContent = '사이트AI' + (parts.length ? ' ' + parts.join(' · ') : '');
     pill.setAttribute('aria-label', '사이트AI 수신함 열기' + (parts.length ? ' — ' + parts.join(', ') : ''));
   }
@@ -222,6 +247,7 @@
       + '<strong>사이트AI 수신함</strong>'
       + '<span style="font-size:12px;color:#5d5850">' + esc(data?.actor?.name || '') + '</span></div>'
       + (notice ? '<p style="margin:6px 0 0;padding:6px 8px;background:#f3f6f9;border-radius:8px;font-size:13px">' + esc(notice) + '</p>' : '')
+      + loopHtml()
       + '<h4 style="margin:12px 0 0;font-size:13px;color:#1f4f7a">보고</h4>' + reportHtml(c.reports)
       + '<h4 style="margin:14px 0 0;font-size:13px;color:#1f4f7a">진행 중인 지시</h4>' + directiveHtml(c.directives)
       + '<h4 style="margin:14px 0 0;font-size:13px;color:#1f4f7a">지시 내리기</h4>' + formHtml()
