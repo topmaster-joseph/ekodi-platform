@@ -12,6 +12,10 @@ import capabilityRegistry from './config/capability-registry.json' with { type: 
 import {normalizeCommonsChatInput,buildCommonsChatPrompt,selectCommonsChatProviders,commonsChatStatus} from './ai-commons-conversation.js';
 import {AI_COMMONS_POLICY,adminIdeaView,canFinalPublish,executionCatalogSnapshot,memberIdeaView,normalizeAiIdeaInput,publicRequestView,rankCommonCapabilities,rankPublicExecutionServices,requestSimilarity,resolveExecutionServiceEntry,suggestedIdeaState} from './ai-commons.js';
 import {attachSiteImprovementTask,buildSiteImprovementPrompt,claimLowTrafficSiteImprovement,completeSiteImprovementNodeJob,dispatchCloudSiteImprovement,failSiteImprovementClaim,failSiteImprovementTask,markSiteImprovementRunning,reconcileSiteImprovementRelease} from './ekodi-site-improvement-scheduler.js';
+// EKODI-SITE-AI-REPORT-001: 사이트마다 제 이름으로 선 AI 가 최고관리자에게 보고한다.
+import {buildSiteAiRoster,siteAiReport} from './ekodi-site-ai-roster.js';
+import {recordSiteAiReport} from './ekodi-site-ai-report-store.js';
+import {eligibleSiteImprovementTargets} from './ekodi-site-improvement-scheduler.js';
 import {handleSiteImprovementResponsesBroker} from './ekodi-site-improvement-oidc-broker.js';
 
 const clean=value=>String(value??'').trim();
@@ -305,6 +309,28 @@ async function completeNodeJob(request,env,node,jobId){
   await finalizeTask(env,job.task_id);return json({ok:true});
 }
 
+// 개선 한 바퀴가 끝나면 그 사이트의 AI 이름으로 보고를 남긴다.
+// 보고는 기록이다. 기록이 개선을 인질로 잡으면 안 되므로 어떤 실패도 삼킨다.
+function siteAiFor(siteId){
+  try{return buildSiteAiRoster(eligibleSiteImprovementTargets()).find(r=>r.siteId===siteId)||null}
+  catch{return null}
+}
+async function fileSiteAiImprovementReport(env,claim,{acted=[],proposed=[],decisionNeeded=[],taskId=null}={}){
+  try{
+    const ai=siteAiFor(claim?.site?.id);
+    if(!ai)return{recorded:false,reason:'site_ai_not_in_roster'};
+    const report=siteAiReport({
+      ai,
+      observed:[claim?.traffic?.reason?('트래픽 창: '+clean(claim.traffic.reason)):'저트래픽 창에서 선택됨'],
+      acted,proposed,decisionNeeded,
+      // 언약 성적표 수집기가 아직 없다. 성적표 없이 부르면 바닥이 걸린 사이트는
+      // 제안을 보류하고 '결정 필요' 로 올린다 — 닫는 쪽으로 틀린다.
+      scorecard:null,
+    });
+    return await recordSiteAiReport(env,{report,runDay:claim?.day,taskId});
+  }catch(error){return{recorded:false,reason:'report_skipped',detail:clean(error?.message||error)}}
+}
+
 async function runScheduledSiteImprovement(env){
   if(env.AI_TASK_EXECUTION_ENABLED!=='true')return{started:false,reason:'task_execution_disabled'};
   const release=await reconcileSiteImprovementRelease(env);
@@ -321,7 +347,7 @@ async function runScheduledSiteImprovement(env){
       prompt:buildSiteImprovementPrompt(claim),
       providers:localProvider?['node:'+localProvider]:[],
       needsCodeBranch:true,
-      origin:{provider:'ekodi',channel:'site-improvement-scheduler',requestId:'site-improvement:'+claim.day+':'+claim.site.id},
+      origin:{provider:'ekodi',channel:'site-improvement-scheduler',requestId:'site-improvement:'+claim.day+':'+claim.site.id,siteAiId:siteAiFor(claim.site.id)?.aiId||null},
       governance:{
         agentId:'chief',
         area:'software_change',
@@ -351,18 +377,23 @@ async function runScheduledSiteImprovement(env){
     if(!localProvider){
       const cloud=await dispatchCloudSiteImprovement(env,claim,task);
       await patchTask(env,task.id,{state:'running',updated_at:now(),result_summary:{executionLane:cloud.lane,fallback:true,reason:'no_online_code_node_provider'}});
-      return{started:true,taskId:task.id,branch,site:claim.site.id,provider:'cloud:github-hosted-codex',fallback:true,traffic:claim.traffic};
+      const cloudReport=await fileSiteAiImprovementReport(env,claim,{acted:['개선 과제를 클라우드 레인으로 올렸다'],taskId:task.id});
+      return{started:true,taskId:task.id,branch,site:claim.site.id,provider:'cloud:github-hosted-codex',fallback:true,traffic:claim.traffic,siteAiReport:cloudReport};
     }
 
     const entry={providerId:'node:'+localProvider,role:'site-improvement-builder',routerScore:0,routerScoreBreakdown:{scheduled:true,lowTraffic:true},routerScorePolicyVersion:AI_ROUTER_SCORE_POLICY.version};
     const prompt=rolePrompt(task,entry.role,{branch,missionDecision});
     await enqueueNodeRun(env,task,entry,prompt);
     await markSiteImprovementRunning(env,task.id);
-    return{started:true,taskId:task.id,branch,site:claim.site.id,provider:entry.providerId,fallback:false,traffic:claim.traffic};
+    const localReport=await fileSiteAiImprovementReport(env,claim,{acted:['개선 과제를 '+entry.providerId+' 로 올렸다'],taskId:task.id});
+    return{started:true,taskId:task.id,branch,site:claim.site.id,provider:entry.providerId,fallback:false,traffic:claim.traffic,siteAiReport:localReport};
   }catch(error){
     await failSiteImprovementClaim(env,claim,error);
     if(task?.id)await patchTask(env,task.id,{state:'failed',updated_at:now(),error:clean(error?.message||error)});
-    return{started:false,reason:clean(error?.message||error),site:claim.site?.id||''};
+    // 실패도 보고한다. 조용히 넘어가면 최고관리자는 고리가 멈춘 것을 모른다.
+    const failReport=await fileSiteAiImprovementReport(env,claim,{
+      decisionNeeded:['개선 실행 실패: '+clean(error?.message||error)],taskId:task?.id||null});
+    return{started:false,reason:clean(error?.message||error),site:claim.site?.id||'',siteAiReport:failReport};
   }
 }
 
