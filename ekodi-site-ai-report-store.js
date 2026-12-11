@@ -14,7 +14,7 @@
 //   막지 않음   보고가 실패해도 개선 작업을 멈추지 않는다. 보고는 기록이고,
 //               기록이 개선을 인질로 잡으면 안 된다.
 
-import { SITE_AI_ROSTER_CONTRACT, SUPER_ADMIN_ROLE } from './ekodi-site-ai-roster.js';
+import { SITE_AI_ROSTER_CONTRACT, SUPER_ADMIN_ROLE, isSuperAdminRole } from './ekodi-site-ai-roster.js';
 
 export const SITE_AI_REPORT_CONTRACT = 'ekodi.site-ai.report.v1';
 
@@ -125,7 +125,7 @@ export async function readSiteAiReports(env = {}, { limit = 30, pendingOnly = fa
 /** 최고관리자가 읽었음을 표시한다. 보고 내용은 건드리지 않는다. */
 export async function acknowledgeSiteAiReport(env = {}, { id, actorRole, actorName } = {}) {
   const outcome = reason => Object.freeze({ contract: SITE_AI_REPORT_CONTRACT, acknowledged: false, reason });
-  if (clean(actorRole, 80) !== SUPER_ADMIN_ROLE) return outcome('actor_not_super_admin');
+  if (!isSuperAdminRole(actorRole)) return outcome('actor_not_super_admin');
   const key = clean(id, 240);
   if (!key) return outcome('id_required');
   const name = clean(actorName, 180);
