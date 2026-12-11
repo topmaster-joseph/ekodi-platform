@@ -849,8 +849,12 @@ export function christmasPublicScheduleItems(catalog,today){
     const title=clean(row.title,200),venue=clean(row.venue,200);
     if(date<today||!title||!venue)continue;
     seen.add(key);
-    items.push({id:key,source:'ekodimission',sourceLabel:'에코디선교회',date,time,venue,title,
-      url:'/ekodimission/christmas/2026',kind:'christmas-activity'});
+    // 2026-12-11 owner decision: 성탄예배 is a Church schedule; outreach and the celebration
+    // gathering with meal are Mission schedules.
+    const worship=key==='261225-christmas-worship',meal=key==='261225-christmas-open-table';
+    items.push({id:key,source:worship?'ekodichurch':'ekodimission',sourceLabel:worship?'에코디교회':'에코디선교회',date,time,venue,
+      title:worship?'2026 성탄축하예배':meal?'성탄 축하모임 · 기념식사':title,
+      url:worship?'/ekodimission/christmas/2026#event-guide':'/ekodimission/christmas/2026',kind:'christmas-activity'});
   }
   return items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
 }
