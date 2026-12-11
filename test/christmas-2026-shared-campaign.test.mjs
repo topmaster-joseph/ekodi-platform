@@ -48,3 +48,21 @@ test('Christmas tabs include the message board as a panel and stay sticky; conta
   assert.match(js,/guests\.forEach\(f=>f\.hidden=signed&&f\.dataset\.christmasFallback!=='1'\)/);
   assert.match(js,/if\(token\(\)&&f\.dataset\.christmasFallback!=='1'\)\{sync\(\);return\}/);
 });
+
+test('worship and celebration-meal order sheets render in the worship tab with print and live controls',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {renderMissionChristmas2026}=await import('../mission-christmas-2026-page.js');
+  const act=[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}];
+  const r=renderMissionChristmas2026({activities:act});const html=typeof r==='string'?r:await r.text();
+  const guide=html.slice(html.indexOf('id="event-guide"'),html.indexOf('id="outreach"'));
+  for(const id of ['order-worship','order-meal']){
+    assert.match(guide,new RegExp('id="'+id+'" data-christmas-order'));
+    assert.match(guide,new RegExp('data-christmas-print="'+id+'"'));
+    assert.match(guide,new RegExp('data-christmas-live-open="'+id+'"'));
+  }
+  assert.doesNotMatch(html,/거리홍보활동 순서/);
+  const css=await readFile(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
+  assert.match(css,/html\[data-christmas-print="order-worship"\] body \*:not\(:has\(#order-worship\)\)/);
+  const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
+  assert.match(js,/\/live\/church\/\?mode=viewer&embed=church-online/);
+});

@@ -151,3 +151,44 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
  .christmas-page .christmas-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;overflow:visible;border-radius:10px}
  .christmas-page .christmas-tabs a,.christmas-page .christmas-tabs a:last-child{grid-column:auto;min-width:0;min-height:38px;padding:.35rem .2rem;font-size:.82rem;line-height:1.2;white-space:normal;word-break:keep-all;text-align:center;display:flex;align-items:center;justify-content:center}
 }
+/* Order-of-service sheets (worship · celebration meal): screen, live embed and single-sheet print */
+.christmas-page .christmas-order-sheets{margin-top:1.6rem}
+.christmas-page .christmas-order-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}
+.christmas-page .christmas-order-sheet{min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:1.2rem 1.2rem 1rem;color:#1d2a24}
+.christmas-page .christmas-order-sheet header{text-align:center;border-bottom:2px solid #1c3a2e;padding-bottom:.6rem;margin-bottom:.7rem}
+.christmas-page .christmas-order-org{margin:0;font-size:.82rem;font-weight:700;letter-spacing:.06em;color:#7a5c2e}
+.christmas-page .christmas-order-sheet h3{margin:.25rem 0;font-size:1.35rem;color:#1c3a2e}
+.christmas-page .christmas-order-sub{margin:0;font-size:.85rem;color:#5b625e}
+.christmas-page .christmas-order-info{margin:0 0 .7rem;display:grid;gap:.15rem}
+.christmas-page .christmas-order-info div{display:flex;gap:.6rem;font-size:.93rem}
+.christmas-page .christmas-order-info dt{flex:0 0 2.6em;font-weight:700;color:#1c3a2e}
+.christmas-page .christmas-order-info dd{margin:0;min-width:0}
+.christmas-page .christmas-order-table{width:100%;border-collapse:collapse;font-size:.92rem;table-layout:fixed}
+.christmas-page .christmas-order-table th,.christmas-page .christmas-order-table td{border-bottom:1px solid #e4ddd0;padding:.42rem .4rem;text-align:left;vertical-align:top;word-break:keep-all;overflow-wrap:anywhere}
+.christmas-page .christmas-order-table thead th{background:#1c3a2e;color:#fff;font-weight:700;text-align:center}
+.christmas-page .christmas-order-table tbody th{width:30%;font-weight:700;color:#1c3a2e}
+.christmas-page .christmas-order-table td:last-child,.christmas-page .christmas-order-table thead th:last-child{width:26%;text-align:center}
+.christmas-page .christmas-order-table thead th:nth-child(2){width:auto}
+.christmas-page .christmas-order-table tbody tr:nth-child(even){background:#f8f4ec}
+.christmas-page .christmas-order-notes{margin:.8rem 0 .3rem;padding-left:1.1rem;font-size:.86rem;color:#4a514d;line-height:1.55}
+.christmas-page .christmas-order-foot{margin:.3rem 0 0;text-align:center;font-size:.82rem;color:#6a706c}
+.christmas-page .christmas-order-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.9rem}
+.christmas-page .christmas-order-actions .button{min-height:42px}
+.christmas-page .christmas-order-live{margin-top:.8rem}
+.christmas-page .christmas-order-live p{margin:0 0 .4rem;font-size:.85rem;color:#5b625e}
+.christmas-page .christmas-order-live iframe{display:block;width:100%;aspect-ratio:16/9;min-height:220px;border:0;border-radius:10px;background:#111}
+@media(max-width:860px){.christmas-page .christmas-order-grid{grid-template-columns:1fr}}
+@media print{
+ @page{size:A4;margin:14mm}
+ html[data-christmas-print],html[data-christmas-print] body{background:#fff!important}
+ html[data-christmas-print="order-worship"] body *:not(:has(#order-worship)):not(#order-worship):not(#order-worship *),
+ html[data-christmas-print="order-meal"] body *:not(:has(#order-meal)):not(#order-meal):not(#order-meal *){display:none!important}
+ html[data-christmas-print] body *:has(.christmas-order-sheet){margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;display:block!important;max-width:none!important;min-height:0!important;outline:0!important}
+ html[data-christmas-print] body *:has(.christmas-order-sheet)::before,html[data-christmas-print] body *:has(.christmas-order-sheet)::after{display:none!important}
+ html[data-christmas-print] .christmas-order-sheet{width:100%;border:0!important;padding:0!important;box-shadow:none!important;font-size:12pt;break-inside:avoid}
+ html[data-christmas-print] .christmas-order-actions,html[data-christmas-print] .christmas-order-live{display:none!important}
+ html[data-christmas-print] .christmas-order-sheet h3{font-size:22pt}
+ html[data-christmas-print] .christmas-order-table{font-size:11.5pt}
+ html[data-christmas-print] .christmas-order-table thead th{background:#1c3a2e!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ html[data-christmas-print] .christmas-tabs,html[data-christmas-print] header.site-header,html[data-christmas-print] .mission-site-header{position:static!important}
+}
