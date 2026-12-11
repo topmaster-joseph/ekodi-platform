@@ -58,3 +58,9 @@ test('client shows the ECOS panel on 대한민국 통계 and 경제·산업 only
   assert.match(STATS_JS,/cat==='economy'\?ecosBox\(\)/);assert.match(STATS_JS,/stEcosRetry/);
   assert.doesNotThrow(()=>new Function(STATS_JS));
 });
+
+test('exchange-rate series pins ITEM2=0000100 (monthly average) so months are not duplicated',()=>{
+  const fx=ECOS_SERIES.find(s=>s.id==='usdkrw');
+  assert.match(ecosUrl(KEY,fx,'202412','202612'),/\/731Y004\/M\/202412\/202612\/0000001\/0000100$/);
+  assert.doesNotMatch(ecosUrl(KEY,ECOS_SERIES[0],'202412','202612'),/0101000\//);
+});
