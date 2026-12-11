@@ -187,6 +187,10 @@ The lightweight Constitution Check is different by design: it surfaces likely co
 
 Optimize for an ecosystem people and paying customers can trust. Visual polish matters, but mission fidelity, human dignity and agency, correctness, clarity, speed, security, observability, maintainability, sustainable economics and measurable beneficiary outcomes come first.
 
+### Mobile compact default (EKODI-MOBILE-COMPACT-001)
+
+Every user-facing EKODI site and every new screen must, on phones (<=760px): use minimal side gutters, tight line spacing, menus as wrapped tab buttons visible at a glance (no hidden horizontal scroll), never clip labels with ellipsis or fixed heights, and never repeat the same text consecutively. The shared implementation is `shell/user-ui-shell.css` + `shell/mobile-fixed-header.js`; the standard is `docs/user-ui-module-principles.md` §5A. Do not override it per site without `data-ekodi-mobile-compact="off"` and a recorded reason.
+
 ## 16. Mandatory EKODI AI change orchestration
 
 All intent that can change EKODI Platform, an EKODI service, customer surface, shared configuration, runtime, data, integration, secret, route or deployment must enter through **EKODI AI** before mutation begins.

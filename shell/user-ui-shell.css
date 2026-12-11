@@ -964,3 +964,132 @@ html[data-ekodi-user-ui] .ekodi-standard-header__row :is(a,button):focus-visible
 
 /* EKODI-UNIFIED-AUTH-ALIGN-20261206b · 로그아웃은 role=button이라 공통 버튼 최소높이(40px)를 받아 글자가 위로 떴다. 헤더 인증 링크는 같은 줄 글자로 맞춘다. */
 .ekodi-unified-auth .ekodi-unified-auth__link{display:inline-flex;align-items:center;min-height:0;padding-block:0}
+
+
+/* EKODI-MOBILE-COMPACT-001 (default guideline, 2026-12-11).
+ * All public/workspace user sites on phones (<=760px):
+ *  1) minimal side margins, 2) tighter line spacing,
+ *  3) menus/tabs shown as wrapped tab buttons visible at a glance (no hidden horizontal scroll),
+ *  4) labels are never clipped (no ellipsis / fixed heights on tabs and buttons),
+ *  5) duplicate consecutive text is hidden by shell/mobile-fixed-header.js (data-ekodi-duplicate-text).
+ * Admin surfaces are excluded. Opt out per page: <html data-ekodi-mobile-compact="off">.
+ * Site brand colors, fonts and menu content are not changed — only geometry.
+ */
+[data-ekodi-duplicate-text="hidden"]{display:none!important}
+@media(max-width:760px){
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]){
+    --ekodi-mobile-gutter:8px;
+    --ekodi-user-canvas-max:100%;
+  }
+  /* 1) side margins */
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(body > main,body > [role="main"],[data-ekodi-user-canvas="centered-v1"]){
+    width:calc(100% - 2 * var(--ekodi-mobile-gutter))!important;
+    max-width:none!important;
+    margin-inline:auto!important;
+    padding-inline:0!important;
+    box-sizing:border-box;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(.container,.wrap,.wrapper,.inner,.page-wrap,.content-wrap,.section-inner,.main-inner):not(body > main):not([data-ekodi-user-canvas]){
+    padding-inline:var(--ekodi-mobile-gutter)!important;
+    max-width:100%!important;
+    box-sizing:border-box;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(main,[role="main"],[data-ekodi-user-canvas]) :is(.container,.wrap,.wrapper,.inner) :is(.container,.wrap,.wrapper,.inner){
+    padding-inline:0!important;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(main,[role="main"],[data-ekodi-user-canvas]) > :is(section,.section,article){
+    padding-inline:0!important;
+    padding-block:min(16px,4vw)!important;
+    margin-block:0!important;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(.card,.box,.tile){
+    padding-inline:min(12px,3.2vw)!important;
+  }
+  /* 2) line spacing */
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) body{
+    line-height:1.5;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(p,li,dd,dt,figcaption,blockquote,td,th,label){
+    line-height:1.5!important;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(h1,h2,h3,h4,h5,h6){
+    line-height:1.22!important;
+    margin-block:.35em .3em!important;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(main,[role="main"],[data-ekodi-user-canvas]) :is(p,ul,ol,dl,blockquote,figure){
+    margin-block:.45em!important;
+  }
+  /* 3) tab buttons — wrap so every item is visible at once */
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is([role="tablist"],.tabs,.tab-list,.tablist,.tab-nav,.tabbar,.tab-bar,.page-tabs,.category-tabs,.sub-tabs,.subtabs,.subnav,.sub-nav,.local-nav,.section-nav,.chips,.chip-list,.pill-nav,.pills,.segmented,[data-ekodi-tabs]){
+    display:flex!important;
+    flex-wrap:wrap!important;
+    gap:6px!important;
+    overflow:visible!important;
+    white-space:normal!important;
+    padding-inline:0!important;
+    max-width:100%!important;
+    scrollbar-width:none;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is([role="tablist"],.tabs,.tab-list,.tablist,.tab-nav,.tabbar,.tab-bar,.page-tabs,.category-tabs,.sub-tabs,.subtabs,.subnav,.sub-nav,.local-nav,.section-nav,.chips,.chip-list,.pill-nav,.pills,.segmented,[data-ekodi-tabs]) > :is(li){
+    display:flex;
+    flex:1 1 auto;
+    min-width:0;
+    margin:0!important;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is([role="tablist"],.tabs,.tab-list,.tablist,.tab-nav,.tabbar,.tab-bar,.page-tabs,.category-tabs,.sub-tabs,.subtabs,.subnav,.sub-nav,.local-nav,.section-nav,.chips,.chip-list,.pill-nav,.pills,.segmented,[data-ekodi-tabs]) :is([role="tab"],.tab,a,button){
+    flex:1 1 auto;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:0;
+    min-height:38px!important;
+    height:auto!important;
+    padding:7px 10px!important;
+    margin:0!important;
+    border:1px solid currentColor;
+    border-color:color-mix(in srgb,currentColor 22%,transparent);
+    border-radius:10px;
+    font-size:13.5px!important;
+    line-height:1.25!important;
+    text-align:center;
+    box-sizing:border-box;
+  }
+  /* Simple single-row header menus also become wrapped tab buttons instead of a hidden horizontal scroll. */
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) .ekodi-standard-header__row > :is(nav,[role="navigation"]):not(:has([aria-haspopup],.nav-group,.nav-submenu)):not([hidden]){
+    display:flex!important;
+    flex-wrap:wrap!important;
+    overflow:visible!important;
+    gap:6px!important;
+    padding-bottom:6px;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) .ekodi-standard-header__row > :is(nav,[role="navigation"]):not(:has([aria-haspopup],.nav-group,.nav-submenu)):not([hidden]) > :is(a,button){
+    flex:1 1 auto;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:34px;
+    padding:5px 9px;
+    border:1px solid color-mix(in srgb,currentColor 20%,transparent);
+    border-radius:9px;
+    font-size:13px;
+    line-height:1.25;
+    text-align:center;
+  }
+  /* 4) never clip labels or headings */
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(h1,h2,h3,h4,h5,h6,p,li,dt,dd,td,th,label,[role="tab"],.tab,.btn,.button,button,main a){
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(main,[role="main"],[data-ekodi-user-canvas]) :is(h1,h2,h3,h4,[role="tab"],.tab,.btn,.button,button,.badge,.chip,.pill){
+    white-space:normal!important;
+    text-overflow:clip!important;
+    overflow:visible!important;
+    height:auto;
+    max-width:100%;
+  }
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is([role="tablist"],.tabs,.tab-list,.tablist,.tab-nav,.tabbar,.tab-bar,.page-tabs,.category-tabs,.sub-tabs,.subtabs,.subnav,.sub-nav,.local-nav,.section-nav,.chips,.chip-list,.pill-nav,.pills,.segmented,[data-ekodi-tabs]) :is([role="tab"],.tab,a,button){
+    white-space:normal!important;
+    text-overflow:clip!important;
+    overflow:visible!important;
+  }
+}

@@ -31,6 +31,7 @@ EKODI does not give every administrator a smaller copy of the platform-super-adm
 - Headings have a clear visual hierarchy and balanced wrapping.
 - Paragraphs and status copy use comfortable line height.
 - Interactive controls maintain practical touch targets on mobile.
+- Mobile compact default (EKODI-MOBILE-COMPACT-001): on phones, minimal side gutters (8px), tighter line spacing (1.5 body / 1.22 headings), menus shown as wrapped tab buttons visible at a glance, labels never clipped, and no repeated consecutive text. See `docs/user-ui-module-principles.md` §5A.
 - Wide tables scroll horizontally instead of compressing text into unreadable columns.
 - Keyboard focus remains visible.
 - Public subsites keep their own brand identity while inheriting the shared readability baseline.
