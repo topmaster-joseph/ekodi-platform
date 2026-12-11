@@ -257,3 +257,7 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
 .christmas-page .xmas-photo-steps:not(.is-tabbed) [data-photo-panel]{margin-bottom:1.2rem}
 @media(max-width:760px){.christmas-page .xmas-step-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.christmas-page .xmas-step-photos.multi{grid-template-columns:1fr}}
 @media(max-width:420px){.christmas-page #photos.christmas-photos{padding:1.3rem .9rem 1.1rem;border-radius:22px}.christmas-page .xmas-step-tabs button{padding:.5rem .55rem;font-size:.88rem}}
+/* Tighter space between the site header and the Christmas hero */
+main.christmas-page,.christmas-page main{padding-top:.5rem}
+.christmas-page>.christmas-campaign:first-child,.christmas-page .christmas-campaign:first-child{margin-top:.35rem}
+@media(max-width:620px){main.christmas-page,.christmas-page main{padding-top:.3rem}.christmas-page .christmas-campaign:first-child{margin-top:.2rem}}
