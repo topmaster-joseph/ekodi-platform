@@ -58,7 +58,8 @@ function renderList(){
 function renderGoogle(){
   const g=state.google,sel=$('googleAccount');
   if(state.me&&/@(gmail|googlemail)\.com$/.test(state.me)&&!g.accounts.some(a=>a.email===state.me)&&!$('newGmail').value)$('newGmail').value=state.me;
-  const preferred=g.linkedAccountId||g.accounts.find(a=>a.email===state.me)?.id;
+  const current=Number(sel.value)||0;
+  const preferred=(current&&g.accounts.some(a=>a.id===current)?current:0)||g.linkedAccountId||g.accounts.find(a=>a.email===state.me)?.id;
   sel.innerHTML=g.accounts.length?g.accounts.map(a=>`<option value="${a.id}"${a.id===preferred?' selected':''}>${esc(a.email)}${a.contactsScope?' · 주소록 권한 있음':' · 주소록 권한 필요'}</option>`).join(''):'<option value="">등록된 Gmail이 없습니다 — 아래에서 추가</option>';
   $('autoSync').checked=g.autoSync!==false;
   const acc=g.accounts.find(a=>a.id===Number(sel.value));
@@ -154,7 +155,12 @@ document.querySelector('#tabs').addEventListener('click',ev=>{const b=ev.target.
 
 // ---------- 구글 연동 ----------
 async function link(accountId){return api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId,autoSync:$('autoSync').checked})})}
-$('googleAccount').addEventListener('change',renderGoogle);
+// 선택한 계정을 바로 연동 계정으로 저장한다(다시 그릴 때 이전 계정으로 되돌아가지 않도록).
+$('googleAccount').addEventListener('change',async()=>{
+  const id=Number($('googleAccount').value);if(!id)return;
+  try{await link(id);state.google.linkedAccountId=id;renderGoogle();status('googleStatus','연동할 Google 계정을 바꿨습니다.','ok');loadSetup()}
+  catch(error){status('googleStatus',error.message,'err')}
+});
 $('addGmail').addEventListener('click',async()=>{
   const email=$('newGmail').value.trim().toLowerCase();
   if(!/@(gmail|googlemail)\.com$/.test(email)){status('googleStatus','Gmail 주소를 입력해 주세요.','err');return}
