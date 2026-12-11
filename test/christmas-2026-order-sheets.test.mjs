@@ -37,3 +37,20 @@ test('built-in worship order carries the Christmas confessions, 언약교회 rol
  assert.ok(m.rows.some(r=>/젠가/.test(r[1])));
  assert.doesNotMatch(JSON.stringify(ORDER_SHEETS),/예정/);
 });
+test('worship and meal pre-registration closes after 2026-12-23 KST, cancellations and outreach stay open',async()=>{
+ const {christmasMainRegistrationClosed}=await import('../space-worker.js');
+ const before=Date.parse('2026-12-23T23:59:00+09:00'),after=Date.parse('2026-12-24T00:00:01+09:00');
+ assert.equal(christmasMainRegistrationClosed(['261225-christmas-worship'],false,before),false);
+ assert.equal(christmasMainRegistrationClosed(['261225-christmas-open-table'],false,after),true);
+ assert.equal(christmasMainRegistrationClosed(['261225-christmas-open-table'],true,after),false);
+ assert.equal(christmasMainRegistrationClosed(['261224-christmas-outreach-am'],false,after),false);
+});
+test('cute pre-registration guide shows schedule, 50 incl. helpers, 12/23 deadline and what to bring',async()=>{
+ const {renderPreregCard}=await import('../christmas-2026-prereg-card.js');
+ const {renderMissionChristmas2026}=await import('../mission-christmas-2026-page.js');
+ const card=renderPreregCard();
+ for(const s of ['11:00','15:00','16:00','젠가','준비 인원 포함 총 50명','12월 23일(수)까지 접수','가면무도회 가면','없어도 괜찮아요'])assert.ok(card.includes(s),s);
+ const r=renderMissionChristmas2026({activities:[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}]});
+ const html=typeof r==='string'?r:await r.text();
+ assert.ok(html.indexOf('data-christmas-prereg')>html.indexOf('id="apply"')&&html.indexOf('data-christmas-prereg')<html.indexOf('christmas-apply-layout'));
+});

@@ -363,6 +363,12 @@ async function routeMissionAdminActivityRpc(request,env){
     const response=json(env,{error:'activity_gateway_upstream_unavailable',message:'행사 관리 데이터 연결을 확인해 주세요.'},503);response.headers.set('x-ekodi-activity-gateway','mission-admin-v1');return response;
   }
 }
+// Owner decision 2026-12-11: worship and celebration-meal pre-registration closes 2026-12-23 (KST).
+// Cancellations stay possible; outreach sessions keep their own per-session availability.
+export const CHRISTMAS_MAIN_REGISTRATION_DEADLINE='2026-12-23T23:59:59+09:00';
+export function christmasMainRegistrationClosed(keys,cancel,now=Date.now()){
+  return cancel!==true&&now>Date.parse(CHRISTMAS_MAIN_REGISTRATION_DEADLINE)&&Array.isArray(keys)&&keys.some(k=>/^261225-christmas-(?:worship|open-table)$/.test(String(k)));
+}
 async function routeChristmasGuestApplication(request,env,claim=false){
   const respond=(body,status=200)=>{const r=json(env,body,status);r.headers.set('cache-control','private, no-store');return r;};
   if(request.method!=='POST')return respond({ok:false,error:'method_not_allowed'},405);
@@ -382,6 +388,7 @@ async function routeChristmasGuestApplication(request,env,claim=false){
     if(!Array.isArray(b.keys)||b.keys.length<1||b.keys.length>17||!b.keys.every(k=>typeof k==='string'&&/^(?:261225-christmas-(?:worship|open-table|cooperation)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(k)))return respond({ok:false,error:'invalid_activity'},400);
     if(typeof b.name!=='string'||!b.name.trim()||b.name.length>80||typeof b.email!=='string'||b.email.length>254||!b.email.trim()||typeof(b.phone??'')!=='string'||String(b.phone??'').length>40||!Number.isInteger(b.partySize)||b.partySize<1||b.partySize>20||!['participant','mascot','card','interpretation','safety','support'].includes(b.role)||typeof(b.note??'')!=='string'||String(b.note??'').length>500||b.consent!==true||b.cancel===true||b.website)return respond({ok:false,error:'invalid_fields'},400);
     if(b.keys.includes('261225-christmas-cooperation')&&(b.keys.length!==1||!/^기관·단체: [^\n]+\n협력 내용: .+/.test(b.note||'')))return respond({ok:false,error:'invalid_cooperation'},400);
+    if(christmasMainRegistrationClosed(b.keys,b.cancel))return respond({ok:false,error:'APPLICATION_CLOSED',reason:'registration_deadline'},409);
     rpc='mission_christmas_2026_guest_apply';args={p_keys:[...new Set(b.keys)],p_name:b.name.trim(),p_email:b.email.trim(),p_phone:String(b.phone||'').trim(),p_party_size:b.partySize,p_role:b.role,p_note:String(b.note||''),p_consent:true,p_website:''};
   }
   try{
@@ -409,6 +416,7 @@ async function routeChristmasMemberApplication(request,env){
     if(!Array.isArray(b?.keys)||b.keys.length<1||b.keys.length>17||!b.keys.every(k=>typeof k==='string'&&/^(?:261225-christmas-(?:worship|open-table|cooperation)|2612(?:18|19|20|21|22|23|24)-christmas-outreach-(?:am|pm))$/.test(k)))return json(env,{ok:false,error:'invalid_activity'},400);
     if(!Number.isInteger(b.partySize)||b.partySize<1||b.partySize>20||!['participant','mascot','card','interpretation','safety','support'].includes(b.role))return json(env,{ok:false,error:'invalid_fields'},400);
     if(b.cancel!==true&&b.consent!==true)return json(env,{ok:false,error:'privacy_consent_required'},400);
+    if(christmasMainRegistrationClosed(b.keys,b.cancel))return json(env,{ok:false,error:'APPLICATION_CLOSED',reason:'registration_deadline'},409);
     if(b.keys.includes('261225-christmas-cooperation')&&(b.keys.length!==1||(b.cancel!==true&&(typeof b.note!=='string'||b.note.length>500||!/^기관·단체: [^\n]+\n협력 내용: .+/.test(b.note)))))return json(env,{ok:false,error:'invalid_cooperation'},400);
     rpc='mission_christmas_2026_apply';args={p_keys:[...new Set(b.keys)],p_party_size:b.partySize,p_role:b.role,p_note:String(b.note||'').slice(0,500),p_consent:b.consent===true,p_cancel:b.cancel===true};
   }
