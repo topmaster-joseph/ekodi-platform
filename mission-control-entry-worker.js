@@ -32,6 +32,7 @@ import { handleGovernancePolicy } from './governance-policy-control.js';
 import { handleSystemHealthControl } from './system-health-control.js';
 import { handleSearchVisibilityControl } from './search-visibility-control.js';
 import { handleJournalInboxControl, JOURNAL_INBOX_PATH } from './journal-editor-inbox-control.js';
+import { handleSiteAiInboxControl, SITE_AI_INBOX_PATH } from './site-ai-inbox-control.js';
 import { handleTrafficIntelligence } from './traffic-intelligence-control.js';
 import { handleApiCostControl } from './api-cost-control.js';
 import { handleAiEvalSummary } from './ai-eval-control.js';
@@ -353,6 +354,11 @@ export default {
     if (path === JOURNAL_INBOX_PATH) {
       try { const response = await handleJournalInboxControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Journal inbox control error', error); return errorResponse('저널 새 소식 처리 중 오류가 발생했습니다.', 'JOURNAL_INBOX_CONTROL_ERROR'); }
+    }
+    // 사이트AI 수신함 — 최고관리자 2명이 보고를 읽고 지시를 내리는 한 곳.
+    if (path === SITE_AI_INBOX_PATH) {
+      try { const response = await handleSiteAiInboxControl(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Site AI inbox control error', error); return errorResponse('사이트AI 수신함 처리 중 오류가 발생했습니다.', 'SITE_AI_INBOX_CONTROL_ERROR'); }
     }
     if (path === '/api/control/invest/toss-lease') {
       try { const response = await handleTossLease(request, env); if (response) return applyApiSecurityHeaders(response); }
