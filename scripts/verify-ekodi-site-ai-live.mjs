@@ -15,6 +15,9 @@ const eligible=(site)=>site?.class==='workspace_user_site'
   && site.lifecycleState!=='retired' && site.visibility!=='archive-only'
   && ALLOWED_SITE.test(String(site?.canonicalUrl||''))
   && !/planned|preparing|pending/i.test(String(site?.migrationState||''));
+// 검사가 보는 사이트 목록을 내보낸다. 시험이 조건을 베껴 적으면 조건이 바뀔 때
+// 시험이 옛 조건을 지키게 된다.
+export const eligibleLiveSites=()=>sites.existingWorkspaceSites.filter(eligible);
 const site=sites.existingWorkspaceSites.find(eligible);
 const capability=capabilities.capabilities.find(x=>x.id==='core.automation'&&x.actionTier!=='forbidden');
 
@@ -39,12 +42,28 @@ export function verifyLiveSiteAiFleet(data){
   if(map.size!==known.length)fail('site_ai_fleet_duplicate_ids');
   for(const item of known){
     const row=map.get(item.id);
-    if(!row||row.siteAiRunningVerified!==false
-      ||row.siteAiRegistrationVerified!==false||row.workspaceIdVerified!==false
-      ||row.siteAiStatus!=='unverified'||row.detailPath!==new URL(item.canonicalUrl).pathname.replace(/\/$/,'')+'/admin/services')
-      fail('site_ai_fleet_false_claim');
+    if(!row)fail('site_ai_fleet_false_claim:'+item.id+':row_missing');
+    // 어느 항목이 어긋났는지 이름으로 말한다.
+    //
+    // 2026-12-09 부터 이 검사가 매번 'site_ai_fleet_false_claim' 하나만 남기고
+    // 실패했다. 그 한 낱말로는 다섯 항목 중 무엇이 어긋났는지 알 수 없어, 보는
+    // 사람마다 원인을 처음부터 다시 추측해야 했다. 검사는 '틀렸다' 가 아니라
+    // '무엇이 어떻게 틀렸다' 를 말해야 한다 — 그러지 않으면 빨간 레인이 방치된다.
+    const expectedDetailPath=new URL(item.canonicalUrl).pathname.replace(/\/$/,'')+'/admin/services';
+    const mismatches=[
+      ['siteAiRunningVerified',row.siteAiRunningVerified,false],
+      ['siteAiRegistrationVerified',row.siteAiRegistrationVerified,false],
+      ['workspaceIdVerified',row.workspaceIdVerified,false],
+      ['siteAiStatus',row.siteAiStatus,'unverified'],
+      ['detailPath',row.detailPath,expectedDetailPath],
+    ].filter(([,actual,expected])=>actual!==expected);
+    if(mismatches.length){
+      // 값은 사이트 식별자·경로·검증 상태뿐이며 비밀값이 아니다.
+      fail('site_ai_fleet_false_claim:'+item.id+':'
+        +mismatches.map(([field,actual,expected])=>field+'(기대 '+JSON.stringify(expected)+', 실제 '+JSON.stringify(actual)+')').join('; '));
+    }
     if(row.lastImprovement?.productionVerified!==undefined&&row.lastImprovement.productionVerified!==false)
-      fail('site_ai_fleet_production_claim');
+      fail('site_ai_fleet_production_claim:'+item.id+':productionVerified='+JSON.stringify(row.lastImprovement.productionVerified));
   }
   return {siteCount:known.length,ledgerAvailable:data.ledgerAvailable===true};
 }
