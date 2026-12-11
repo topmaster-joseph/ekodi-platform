@@ -204,3 +204,9 @@ test('contacts page shows the signed-in account and guides a non-operator login 
   assert.match(app, /로그인 계정: <b>/);
   assert.match(app, /MAIL_GOOGLE_NOT_CONFIGURED:'Google 연결 열쇠 미등록/);
 });
+
+test('choosing another Google account in the select box is saved instead of snapping back', () => {
+  const app = read('my/contacts/app.js');
+  assert.doesNotMatch(app, /\$\('googleAccount'\)\.addEventListener\('change',renderGoogle\)/);
+  assert.match(app, /addEventListener\('change',async\(\)=>\{\s*const id=Number\(\$\('googleAccount'\)\.value\);if\(!id\)return;\s*try\{await link\(id\);state\.google\.linkedAccountId=id;/);
+});
