@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "policyId": "AI-ORCHESTRATE-001",
-  "orchestrationId": "ekoai-664f004ea85220945538",
+  "orchestrationId": "ekoai-6e345ccb317e7b8a1d3d",
   "controlPlane": "EKODI AI",
   "orchestrator": "ekodi-ai-orchestrator",
-  "source": "protected-main-pr-merge",
+  "source": "protected-development-pr-merge",
   "actor": "topmaster-joseph",
-  "branch": "ai/chatgpt/orch_00000000-0000-4000-8000-000000000001",
-  "sha": "cc12117f784d5584a4e5947f803dbcd7a3426d83",
+  "branch": "ai/gpt-5-6-sol/orch_00000000-0000-4000-8000-000000000001",
+  "sha": "1111111111111111111111111111111111111111",
   "taskClasses": [
-    "experience"
+    "platform-code"
   ],
   "roles": [
     "architect",
@@ -53,5 +53,5 @@
   },
   "releaseMode": true,
   "releaseModeRequested": true,
-  "timestamp": "2026-12-11T05:40:09.932Z"
+  "timestamp": "2026-12-11T14:50:23.659Z"
 }
