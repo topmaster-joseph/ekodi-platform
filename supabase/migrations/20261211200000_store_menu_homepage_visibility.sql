@@ -17,7 +17,7 @@ create table if not exists public.store_menu_visibility_events (
 );
 
 alter table public.store_menu_visibility_events enable row level security;
-revoke all on public.store_menu_visibility_events from public, anon, authenticated;
+revoke all on public.store_menu_visibility_events from public, anon, authenticated, service_role;
 
 create or replace function public.store_menu_set_homepage_visibility(
   p_slug text,
