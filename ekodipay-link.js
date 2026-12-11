@@ -1,4 +1,4 @@
-// EKODIPAY-LINK-001 — 에코디페이 결제링크 (2026-12-09 소유자 승인).
+// EKODIPAY-LINK-001 — 에코디페이 결제링크 (2026-12-09 소유자 승인). 취소·환불: EKODIPAY-LINK-003 (2026-12-12).
 //
 // 관리자가 금액·상품명만 입력하면 결제 링크(·QR·버튼)가 만들어지고, 고객은 설치·회원가입 없이
 // ekodi.kr/ekodipay/link/<토큰> 에서 토스 결제창(카드·간편결제·계좌이체)으로 바로 결제한다.
@@ -126,9 +126,10 @@ export async function listLinks(env, request, { fetcher = fetch, now = new Date(
   const who = await linkOperator(request, env, fetcher);
   if (!who.data) return json({ error: who.error }, who.status);
   const rows = (await env.DB.prepare('SELECT * FROM ekodipay_links ORDER BY created_at DESC LIMIT 200').all()).results || [];
-  const pays = (await env.DB.prepare(`SELECT link_id, id, amount, payment_method, approved_at, receipt_url FROM ekodipay_link_payments WHERE status='paid' ORDER BY approved_at DESC LIMIT 1000`).all()).results || [];
+  const pays = (await env.DB.prepare(`SELECT link_id, id, amount, status, payment_method, approved_at, receipt_url, updated_at FROM ekodipay_link_payments WHERE status IN ('paid','canceled') ORDER BY approved_at DESC LIMIT 1000`).all()).results || [];
   const byLink = {};
-  for (const p of pays) (byLink[p.link_id] ||= []).push({ orderId: p.id, amount: p.amount, method: p.payment_method || '', paidAt: p.approved_at || '', receipt: p.receipt_url || '' });
+  for (const p of pays) (byLink[p.link_id] ||= []).push({ orderId: p.id, amount: p.amount, status: p.status, method: p.payment_method || '', paidAt: p.approved_at || '',
+    canceledAt: p.status === 'canceled' ? p.updated_at : '', receipt: p.receipt_url || '', refundable: p.status === 'paid' && !/가상계좌/.test(p.payment_method || '') });
   const ready = linkReadiness(env);
   return json({
     operator: who.data.email, payReady: ready.ready, sites: LINK_SITES,
@@ -250,6 +251,47 @@ export async function confirmLinkPayment(env, { paymentKey, orderId, amount }, {
   return { ok: true, payment: pay, link };
 }
 
+// ---------- 관리자: 결제 취소·환불 (EKODIPAY-LINK-003, 2026-12-12 소유자 승인) ----------
+// 전액 취소만 지원. 토스 멱등키로 이중 취소를 막고, 토스 응답이 CANCELED 일 때만 장부를 '취소'로 바꾼다.
+// 1회용 링크는 취소 후에도 다시 열지 않는다(같은 링크 재결제 혼선 방지) — 필요하면 새 링크를 만든다.
+export async function cancelLinkPayment(env, request, { fetcher = fetch, toss = ekodipay.tossRequest, now = new Date() } = {}) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await linkOperator(request, env, fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const b = await body(request);
+  const orderId = String(b.orderId || '');
+  const reason = clean(b.reason, 200);
+  if (!ORDER_ID.test(orderId)) return json({ error: '결제 건을 찾지 못했습니다.' }, 400);
+  if (reason.length < 2) return json({ error: '취소 사유를 입력해 주세요.' }, 400);
+  const pay = await env.DB.prepare('SELECT * FROM ekodipay_link_payments WHERE id=?').bind(orderId).first();
+  if (!pay) return json({ error: '결제 건을 찾지 못했습니다.' }, 404);
+  if (pay.status === 'canceled') return json({ error: '이미 취소된 결제입니다.' }, 409);
+  if (pay.status !== 'paid' || !pay.payment_key) return json({ error: '결제 완료된 건만 취소할 수 있습니다.' }, 409);
+  if (/가상계좌/.test(pay.payment_method || '')) return json({ error: '가상계좌 결제는 환불받을 계좌가 필요해 토스 상점관리자에서 취소해 주세요.' }, 409);
+  const ready = linkReadiness(env);
+  if (!ready.ready) return json({ error: '결제 연결이 준비되지 않아 취소할 수 없습니다.' }, 503);
+  const actor = `operator:${who.data.email}`;
+  let result = null;
+  try {
+    result = await toss(env, ready.profile, `/v1/payments/${encodeURIComponent(pay.payment_key)}/cancel`, { method: 'POST', body: { cancelReason: reason }, idempotencyKey: `paylink-cancel-${orderId}` });
+  } catch (error) {
+    if (error?.code === 'ALREADY_CANCELED_PAYMENT') result = await toss(env, ready.profile, `/v1/payments/${encodeURIComponent(pay.payment_key)}`, {}).catch(() => null);
+    if (!result) { await audit(env, orderId, actor, 'payment.cancel_failed', { code: error?.code }); return json({ error: `토스 결제 취소 실패: ${clean(error?.message, 200) || '다시 시도해 주세요.'}` }, 502); }
+  }
+  if (result.status !== 'CANCELED' || (result.orderId && result.orderId !== orderId)) {
+    await audit(env, orderId, actor, 'payment.cancel_unconfirmed', { status: result.status });
+    return json({ error: '토스에서 전액 취소가 확인되지 않았습니다. 토스 상점관리자에서 상태를 확인해 주세요.' }, 502);
+  }
+  await env.DB.prepare(`UPDATE ekodipay_link_payments SET status='canceled', updated_at=? WHERE id=? AND status='paid'`).bind(now.toISOString(), orderId).run();
+  await audit(env, orderId, actor, 'payment.canceled', reason);
+  try {
+    const link = await env.DB.prepare('SELECT title FROM ekodipay_links WHERE id=?').bind(pay.link_id).first();
+    await env.OPERATOR_NOTIFY?.notify?.({ source: 'ekodipay', subject: `결제링크 결제 취소 · ${won(pay.amount)}`,
+      lines: [`${clean(link?.title, 60)} · ${won(pay.amount)} 환불 처리`], link: `${ORIGIN}${LINK_BASE}/admin` });
+  } catch { /* 알림 실패가 취소를 되돌리지 않는다 */ }
+  return json({ ok: true, orderId, status: 'canceled' });
+}
+
 export async function notifyPaid(env, link, pay) {
   try {
     if (!env.OPERATOR_NOTIFY?.notify || !link) return;
@@ -270,6 +312,7 @@ main{max-width:560px;margin:0 auto;padding:24px 16px 48px}h1{font-size:1.35rem;m
 label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cdd9d2;border-radius:10px;font:inherit}
 .links{display:grid;gap:12px}.link-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px #0001}.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:8px;background:#e6f6f0;color:#0b7a58;font-weight:700}
 .tag.off{background:#f1f1f1;color:#666}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.actions button,.actions a{padding:8px 12px;border-radius:9px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#14201b;text-decoration:none}
+.pay-line{margin-top:6px}.pay-line .cancel{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #e3b4ae;background:#fff5f4;color:#b42318;font:inherit;font-size:13px;cursor:pointer}
 .qr{width:160px;margin-top:10px}.qr img,.qr canvas{width:100%;height:auto}code{word-break:break-all;font-size:12px;background:#f6f8f5;padding:6px;border-radius:6px;display:block}`;
 
 function sellerBlock() {
@@ -372,7 +415,25 @@ function adminClient() {
     c.append(head, el('h3', '', l.title), el('div', 'row total', ''));
     c.lastChild.append(el('span', '', '금액'), el('b', '', won(l.amount)));
     c.append(el('small', '', `${l.maxUses ? '1회용' : '여러 번 결제'} · 결제 ${l.paidCount}건 · 만료 ${String(l.expiresAt).slice(0, 10)}`));
-    for (const p of l.payments.slice(0, 5)) c.append(el('div', 'muted', `✔ ${String(p.paidAt).replace('T', ' ').slice(0, 16)} · ${won(p.amount)} · ${p.method}`));
+    for (const p of l.payments.slice(0, 10)) {
+      const line = el('div', 'pay-line muted', `${p.status === 'canceled' ? '↩ 취소됨' : '✔'} ${String(p.paidAt).replace('T', ' ').slice(0, 16)} · ${won(p.amount)} · ${p.method}`);
+      if (p.receipt) { const r = el('a', '', '영수증'); r.href = p.receipt; r.target = '_blank'; r.rel = 'noopener'; line.append(' · ', r); }
+      if (p.refundable) {
+        const x = el('button', 'cancel', '취소·환불'); x.type = 'button';
+        x.onclick = async () => {
+          const reason = window.prompt(`${won(p.amount)} 결제를 전액 취소하고 고객에게 환불합니다.\n취소 사유를 입력해 주세요.`);
+          if (!reason || reason.trim().length < 2) { if (reason !== null) msg('취소 사유를 2자 이상 입력해 주세요.'); return; }
+          if (!confirm(`정말 ${won(p.amount)}을 환불할까요? 되돌릴 수 없습니다.`)) return;
+          x.disabled = true; msg('토스에 취소를 요청하는 중입니다…');
+          const r = await api('/payments/cancel', { method: 'POST', body: JSON.stringify({ orderId: p.orderId, reason: reason.trim() }) });
+          const d = await r.json().catch(() => ({}));
+          msg(r.ok ? `${won(p.amount)} 취소·환불을 완료했습니다. 카드는 카드사 사정에 따라 영업일 기준 며칠 뒤 반영될 수 있습니다.` : d.error || '취소하지 못했습니다.');
+          load();
+        };
+        line.append(' ', x);
+      }
+      c.append(line);
+    }
     const acts = el('div', 'actions');
     const b1 = el('button', '', '링크 복사'); b1.type = 'button'; b1.onclick = () => copy(l.url, '링크를 복사했습니다. 문자·카카오톡으로 보내세요.');
     const b2 = el('button', '', '버튼 코드 복사'); b2.type = 'button';
@@ -449,6 +510,7 @@ export async function handleEkodiPayLink(request, env, deps = {}) {
   if (path === `${API}/links` && method === 'GET') return listLinks(env, request, deps);
   if (path === `${API}/links` && method === 'POST') return createLink(env, request, deps);
   if (path === `${API}/links/close` && method === 'POST') return closeLink(env, request, deps);
+  if (path === `${API}/payments/cancel` && method === 'POST') return cancelLinkPayment(env, request, deps);
   if (path.startsWith(API)) return json({ error: 'not found' }, 404);
   if (method !== 'GET' && method !== 'HEAD') return json({ error: '허용되지 않은 요청입니다.' }, 405);
   if (path === LINK_BASE || path === `${LINK_BASE}/admin`) return renderAdmin();
