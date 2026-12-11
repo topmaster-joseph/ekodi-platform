@@ -72,6 +72,31 @@ const PROFILE_BY_OWNER_KIND = Object.freeze({
   business: 'money',
 });
 
+// 소유자가 확인한 재량 묶음 (2026-12-12).
+//
+// 아래 9곳은 ownerKind 로부터 '유도' 되어 있었고, 유도는 단언이 아니므로
+// profileNeedsOwnerDecision: true 로 표시되어 보고마다 결정 요청으로 올라갔다.
+// 소유자가 유도값을 그대로 확인했으므로 여기에 명시한다 — 확인된 뒤에는 더 이상
+// 결정 요청으로 올리지 않는다. 같은 질문을 계속 올리면 진짜 결정이 필요한 항목이
+// 묻힌다.
+//
+// 코드에 적는 이유: 표가 아니라 선언이어야 검토되고, 검토된 것만 권한이 된다.
+// 묶음을 바꾸려면 이 줄을 고치고 PR 을 열어야 한다 — 조용히 바뀌지 않는다.
+export const OWNER_CONFIRMED_PROFILES = Object.freeze({
+  // 고객 매장 — 금전
+  bbqcg: 'money',
+  pizzamaru: 'money',
+  yogurt: 'money',
+  // 에코디 사업체 — 금전
+  'ekodi-trade': 'money',
+  'ekodi-cafe': 'money',
+  gongbang: 'money',
+  // 단체 — 사람 모임
+  cgma: 'community',
+  mnubiz: 'community',
+  'ekodi-lab': 'community',
+});
+
 // 권한층(언약 기둥이 걸린 에코디 서비스)과 개선 등록부(고객·조직 사이트)를 잇는
 // 명시적 다리. 추측으로 잇지 않는다 — 여기 없는 사이트는 유도값으로 닫는다.
 export const SCOPE_BRIDGE = Object.freeze({
@@ -95,7 +120,11 @@ function siteAiRecord(site) {
   const bridged = SCOPE_BRIDGE[siteId] || null;
   const scoped = bridged ? SITE_AI_SCOPE[bridged] : null;
   const ownerKind = clean(site?.ownerKind, 80);
-  const profile = scoped?.profile || PROFILE_BY_OWNER_KIND[ownerKind] || 'money';
+  const confirmed = OWNER_CONFIRMED_PROFILES[siteId] || null;
+  // 순서가 뜻을 갖는다. 언약 다리(권한층) → 소유자 확인 → ownerKind 유도 → 가장 좁게.
+  // 소유자 확인이 언약 다리를 덮지 못하게 두 번째에 둔다 — 언약 기둥이 걸린
+  // 사이트의 묶음은 권한층이 정하고, 그것은 소유자 확인으로 바꾸는 것이 아니다.
+  const profile = scoped?.profile || confirmed || PROFILE_BY_OWNER_KIND[ownerKind] || 'money';
   const known = !!DISCRETION_PROFILES[profile];
   return Object.freeze({
     contract: SITE_AI_ROSTER_CONTRACT,
@@ -109,8 +138,9 @@ function siteAiRecord(site) {
     profile: known ? profile : 'money',
     profileKo: (DISCRETION_PROFILES[known ? profile : 'money'] || {}).ko || '금전',
     // 유도인지 단언인지 밝힌다. 유도된 것은 소유자 확인이 필요하다.
-    profileSource: scoped ? 'authority_scope' : 'derived_from_owner_kind',
-    profileNeedsOwnerDecision: !scoped,
+    profileSource: scoped ? 'authority_scope' : (confirmed ? 'owner_confirmed' : 'derived_from_owner_kind'),
+    // 확인된 것은 더 이상 결정 요청으로 올리지 않는다.
+    profileNeedsOwnerDecision: !scoped && !confirmed,
     collaboratesWith: scoped?.collaboratesWith || MODULE_AI_BY_PROFILE[known ? profile : 'money'],
     reportsTo: SUPER_ADMIN_ROLE,
     executionAuthorized: false,

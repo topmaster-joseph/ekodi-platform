@@ -57,8 +57,20 @@ export const DISCRETION_PROFILES = Object.freeze({
   money: Object.freeze({
     ko: '금전',
     autonomous: Object.freeze(['observe', 'draft']),
-    orchestrator: Object.freeze([]),
-    owner: Object.freeze(['create', 'update', 'repair', 'publish', 'delete', 'change_permissions', 'release']),
+    // 소유자 결정 2026-12-12: 만들기·수정·수선은 총괄AI 가 승인한다.
+    //
+    // 그 전에는 orchestrator 가 비어 있어, 매장·사업체 사이트의 글 한 줄 수정도
+    // 최고관리자에게 올라갔다. 올라오는 건수가 많아지면 보지 못하게 되고, 보지
+    // 못하면 아무것도 진행되지 않는다 — 가장 안전해 보이는 설정이 실제로는
+    // 사이트를 멈춰 세웠다.
+    //
+    // 권한 경계는 넓어지지 않았다. intent-preview 가 사람 승인을 요구하는 행위
+    // (publish, delete, change_permissions, release, bulk_delete,
+    //  billing_commitment, secrets, robot_actuate)는 그대로 사람 쪽에 남는다.
+    // 아래 owner·refused 가 그 목록과 일치하며,
+    // test/ekodi-site-ai-authority.test.mjs 가 그 일치를 고정한다.
+    orchestrator: Object.freeze(['create', 'update', 'repair']),
+    owner: Object.freeze(['publish', 'delete', 'change_permissions', 'release']),
     refused: Object.freeze(['bulk_delete', 'billing_commitment', 'secrets', 'robot_actuate']),
   }),
 });
