@@ -31,6 +31,7 @@
 // resolveSiteAiAuthority 와 covenantActionConstraint 를 지난다. 이 모듈은 실행을
 // 허가하지 않는다.
 
+import { normalizeTenantAdminRole } from './tenant-admin-policy.js';
 import { SITE_AI_SCOPE, DISCRETION_PROFILES, resolveSiteAiAuthority } from './ekodi-site-ai-authority.js';
 import { covenantActionConstraint } from './ekodi-covenant-objectives.js';
 
@@ -38,8 +39,28 @@ export const SITE_AI_ROSTER_CONTRACT = 'ekodi.site-ai.roster.v1';
 
 // 최고관리자는 이름이 아니라 역할로 적는다. 소유자는 두 명이라고 말했고, 사람은
 // 바뀔 수 있다. 이름을 박으면 한 사람이 빠질 때 보고가 조용히 끊긴다.
+//
+// 역할 문자열은 한 개가 아니다. 같은 두 사람이 두 세계에서 다른 이름으로 불린다 —
+// EKODI 세션(auth-worker /api/session)은 'super_admin', Supabase 프로필
+// (profiles.platform_admin)은 'platform_admin'. 하나만 받으면 다른 쪽 문으로 들어온
+// 진짜 최고관리자가 거부된다. 그래서 집합으로 받는다.
+// 이 집합은 church-member-portal.js 의 PLATFORM_ONLY_ROLES 와 같아야 하며,
+// test/ekodi-site-ai-roster.test.mjs 가 그 일치를 고정한다(한쪽만 바뀌면 CI 가 깨진다).
+export const SUPER_ADMIN_ROLES = Object.freeze(['super_admin', 'platform_admin']);
+// 보고서에 적는 이름표. 관문이 아니라 표시용이다.
 export const SUPER_ADMIN_ROLE = 'platform_admin';
 export const SUPER_ADMIN_EXPECTED_COUNT = 2;
+
+/**
+ * 이 역할이 최고관리자인가. 관문은 전부 이 함수 하나만 쓴다.
+ * 정규화는 손으로 쓰지 않고 플랫폼의 normalizeTenantAdminRole 을 그대로 쓴다 —
+ * church-member-portal 이 PLATFORM_ONLY_ROLES 를 검사할 때 쓰는 바로 그 함수다.
+ * 같은 역할 문자열을 두 곳에서 다르게 정규화하면, 어긋나는 쪽에서 거부되는 사람은
+ * 진짜 최고관리자다.
+ */
+export function isSuperAdminRole(role) {
+  return SUPER_ADMIN_ROLES.includes(normalizeTenantAdminRole(role));
+}
 
 // 등록부의 ownerKind 로부터 재량 묶음을 '유도' 한다. 유도이지 단언이 아니므로
 // derived 로 표시하고, 모르는 종류는 가장 좁은 묶음(금전)으로 닫는다.
@@ -152,7 +173,7 @@ export function siteAiReport({ ai, observed = [], acted = [], proposed = [], dec
 export function acceptSuperAdminDirective({ directive, roster = [], scorecard = null } = {}) {
   const refuse = reason => Object.freeze({ contract: SITE_AI_ROSTER_CONTRACT, accepted: false, reason });
   if (!directive || typeof directive !== 'object') return refuse('directive_missing');
-  if (clean(directive.issuerRole, 80) !== SUPER_ADMIN_ROLE) return refuse('issuer_not_super_admin');
+  if (!isSuperAdminRole(directive.issuerRole)) return refuse('issuer_not_super_admin');
 
   const aiId = clean(directive.aiId, 160);
   const ai = (Array.isArray(roster) ? roster : []).find(r => r?.aiId === aiId);

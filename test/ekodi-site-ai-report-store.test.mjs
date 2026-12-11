@@ -221,12 +221,26 @@ test('엉뚱한 limit 은 기본값으로 떨어진다', async () => {
 test('최고관리자만 읽음 표시를 할 수 있다', async () => {
   const db = fakeDb();
   await recordSiteAiReport(envWith(db), { report: siteAiReport({ ai: churchAi(), scorecard: okScorecard() }), runDay: '2026-12-11' });
-  for (const actorRole of ['site_admin', 'tenant_admin', '', undefined, null, 'PLATFORM_ADMIN', 'central_ai']) {
+  for (const actorRole of ['site_admin', 'tenant_admin', '', undefined, null, 'central_ai', 'platform_admin;x']) {
     const out = await acknowledgeSiteAiReport(envWith(db), { id: db.rows[0].id, actorRole, actorName: '누군가' });
     assert.equal(out.acknowledged, false, JSON.stringify(actorRole));
     assert.equal(out.reason, 'actor_not_super_admin');
   }
   assert.ok(!db.rows[0].acknowledged_at, '권한 없는 표시가 기록되었다');
+});
+
+test('두 세계의 최고관리자 역할 모두 읽음 표시를 할 수 있다', async () => {
+  // EKODI 세션은 'super_admin', Supabase 프로필은 'platform_admin' 으로 같은 두 사람을
+  // 부른다. 한쪽만 받으면 다른 문으로 들어온 최고관리자가 거부되고, 보고는 쌓이는데
+  // 아무도 확인할 수 없는 상태가 된다.
+  for (const actorRole of ['super_admin', 'platform_admin', '  Super_Admin  ']) {
+    const db = fakeDb();
+    await recordSiteAiReport(envWith(db), { report: siteAiReport({ ai: churchAi(), scorecard: okScorecard() }), runDay: '2026-12-11' });
+    const out = await acknowledgeSiteAiReport(envWith(db), { id: db.rows[0].id, actorRole, actorName: '정찬균' });
+    assert.equal(out.acknowledged, true, actorRole + ' 가 거부됐다: ' + out.reason);
+    assert.ok(db.rows[0].acknowledged_at, actorRole + ' 의 표시가 기록되지 않았다');
+    assert.equal(db.rows[0].acknowledged_by, '정찬균');
+  }
 });
 
 test('누가 읽었는지 없으면 표시하지 않는다', async () => {

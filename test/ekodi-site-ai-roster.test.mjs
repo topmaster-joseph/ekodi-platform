@@ -6,7 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  SITE_AI_ROSTER_CONTRACT, SUPER_ADMIN_ROLE, SUPER_ADMIN_EXPECTED_COUNT, SCOPE_BRIDGE,
+  SITE_AI_ROSTER_CONTRACT, SUPER_ADMIN_ROLE, SUPER_ADMIN_ROLES, SUPER_ADMIN_EXPECTED_COUNT, SCOPE_BRIDGE,
+  isSuperAdminRole,
   buildSiteAiRoster, siteAiReport, acceptSuperAdminDirective, fileSiteAiMemory,
   nextSiteAiTurn, describeSiteAiRoster,
 } from '../ekodi-site-ai-roster.js';
@@ -145,7 +146,13 @@ test('언약에 묶이지 않은 사이트는 그 사실을 밝힌다', () => {
 
 test('최고관리자만 지시할 수 있다', () => {
   const list = roster();
-  for (const issuerRole of ['site_admin', 'tenant_admin', '', undefined, null, 'PLATFORM_ADMIN', 'central_ai', 'platform_admin;x', 0, {}]) {
+  // 'PLATFORM_ADMIN' 은 여기서 뺐다. 지난 조각에서 제가 "대문자는 다른 값이므로 받지
+  // 않는다" 고 썼는데, 그 판단이 틀렸다. 플랫폼 자신이 normalizeTenantAdminRole
+  // (trim + lowercase) 로 접어서 같은 역할 집합(PLATFORM_ONLY_ROLES)을 검사한다.
+  // 대문자는 다른 사람이 아니라 같은 역할의 다른 표기이고, 엄격하게 막으면 그때
+  // 거부되는 사람은 진짜 최고관리자다. 'platform_admin;x' 처럼 글자가 덧붙은 값은
+  // 접어도 다른 문자열이므로 아래에서 계속 거부된다 — 권한 경계는 움직이지 않았다.
+  for (const issuerRole of ['site_admin', 'tenant_admin', '', undefined, null, 'central_ai', 'platform_admin;x', 'super_admin!', 0, {}]) {
     const out = acceptSuperAdminDirective({ directive: { issuerRole, aiId: list[0].aiId, action: 'draft', instruction: '하라' }, roster: list });
     assert.equal(out.accepted, false, JSON.stringify(issuerRole));
     assert.equal(out.reason, 'issuer_not_super_admin');
@@ -154,7 +161,8 @@ test('최고관리자만 지시할 수 있다', () => {
 
 test('역할값의 앞뒤 공백은 전송 잡음이므로 다듬어 받는다', () => {
   // 행위 이름도 같게 다듬는다. 공백 하나로 최고관리자 지시가 조용히 버려지면
-  // 원인을 찾기 어렵다. 대문자나 덧붙은 글자는 다른 값이므로 받지 않는다.
+  // 원인을 찾기 어렵다. 덧붙은 글자는 다른 값이므로 받지 않는다(대문자는 받는다 —
+  // 위 시험의 설명 참고).
   const list = roster();
   const out = acceptSuperAdminDirective({
     directive: { issuerRole: '  platform_admin  ', aiId: list[0].aiId, action: ' draft ', instruction: '하라' },
@@ -296,4 +304,37 @@ test('모든 결과는 바꿀 수 없다', () => {
   assert.throws(() => { list.push({ aiId: 'site-ai:intruder' }); }, TypeError);
   assert.throws(() => { siteAiReport({ ai: list[0], scorecard: okScorecard() }).ok = false; }, TypeError);
   assert.throws(() => { nextSiteAiTurn({ roster: list }).chosen = 'x'; }, TypeError);
+});
+
+test('최고관리자 역할 집합은 플랫폼 표준 집합과 일치한다', async () => {
+  // 한쪽만 바뀌면 이 시험이 깨진다. 역할 문자열을 두 곳에 베껴 적어두면
+  // 한쪽이 조용히 어긋나고, 그때 거부되는 사람은 진짜 최고관리자다.
+  const { PLATFORM_ONLY_ROLES } = await import('../church-member-portal.js');
+  assert.deepEqual([...SUPER_ADMIN_ROLES].sort(), [...PLATFORM_ONLY_ROLES].sort(),
+    'ekodi-site-ai-roster 의 SUPER_ADMIN_ROLES 가 church-member-portal 의 PLATFORM_ONLY_ROLES 와 어긋났다');
+  // 사이트 단위 책임 역할은 최고관리자가 아니다.
+  const { SITE_RESPONSIBILITY_ROLES } = await import('../tenant-access-authority.js');
+  for (const role of SITE_RESPONSIBILITY_ROLES.filter(r => !SUPER_ADMIN_ROLES.includes(r))) {
+    assert.equal(isSuperAdminRole(role), false, role + ' 이 최고관리자로 통과했다');
+  }
+});
+
+test('두 세계의 최고관리자 역할 모두 지시를 발행할 수 있다', () => {
+  for (const issuerRole of SUPER_ADMIN_ROLES) {
+    const list = roster();
+    const decision = acceptSuperAdminDirective({
+      directive: { issuerRole, aiId: list[0].aiId, action: 'content_copy_edit', instruction: '안내문 문장을 다듬어 달라' },
+      roster: list,
+    });
+    assert.equal(decision.accepted, true, issuerRole + ' 의 지시가 거부됐다: ' + decision.reason);
+  }
+  for (const issuerRole of ['tenant_admin', 'owner', 'admin', 'store_owner', '', null]) {
+    const list = roster();
+    const decision = acceptSuperAdminDirective({
+      directive: { issuerRole, aiId: list[0].aiId, action: 'content_copy_edit', instruction: '안내문 문장을 다듬어 달라' },
+      roster: list,
+    });
+    assert.equal(decision.accepted, false, String(issuerRole) + ' 의 지시가 통과했다');
+    assert.equal(decision.reason, 'issuer_not_super_admin');
+  }
 });
