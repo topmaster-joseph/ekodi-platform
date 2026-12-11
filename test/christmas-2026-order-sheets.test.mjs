@@ -31,7 +31,7 @@ test('built-in worship order carries the Christmas confessions, 언약교회 rol
  assert.ok(w.rows.some(r=>r[0]==='대표기도'&&r[2]==='언약교회 ㅇㅇㅇ 집사'));
  assert.ok(w.rows.some(r=>r[0]==='송영 · 축도'&&r[2]==='언약교회 정상록 목사'));
  assert.ok(w.rows.some(r=>r[0]==='성탄의 고백')&&w.rows.some(r=>r[0]==='파송의 고백')&&w.confession.length>=6);
- assert.ok(w.info.some(([k,v])=>k==='협조'&&v==='목포 언약교회'));
+ assert.ok(w.info.some(([k,v])=>k==='주관'&&v==='에코디교회 · 목포 언약교회 연합'));
  assert.ok(m.info.some(([k,v])=>k==='주관'&&/언약교회 연합/.test(v)));
  assert.ok(m.info.some(([k,v])=>k==='준비'&&/치킨 · 피자/.test(v)&&/게임 · 다과 · 샐러드 · 선물/.test(v)));
  assert.ok(m.rows.some(r=>/젠가/.test(r[1])));
