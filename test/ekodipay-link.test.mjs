@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  createLink, listLinks, closeLink, cancelLinkPayment, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
+  createLink, listLinks, closeLink, cancelLinkPayment, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
 } from '../ekodipay-link.js';
 // operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
 const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
@@ -214,7 +214,7 @@ test('admin login returns to the payment-link admin (owner report 2026-12-09: lo
 async function paidOrder(env, body = {}) {
   const link = await makeLink(env, body);
   const { data } = await checkout(env, link.id);
-  const r = await confirmLinkPayment(env, { paymentKey: 'pk_live_paid01', orderId: data.orderId, amount: 330000 }, { toss: tossOk() });
+  const r = await confirmLinkPayment(env, { paymentKey: 'pk_live_paid01', orderId: data.orderId, amount: data.amount }, { toss: tossOk() });
   assert.equal(r.ok, true);
   return { link, orderId: data.orderId };
 }
@@ -270,4 +270,27 @@ test('virtual-account payments are not refundable here (refund account needed)',
   assert.equal(r.status, 409);
   const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
   assert.match(admin, /취소·환불/);
+});
+
+test('monthly summary (KST month, per site, net = paid − canceled) and admin CSV export', async () => {
+  assert.equal(monthKst('2026-11-30T16:30:00Z'), '2026-12', 'UTC late evening is next month in KST');
+  assert.equal(monthKst('2026-12-09T22:27:00+09:00'), '2026-12');
+  const sum = monthlySummary([
+    { amount: 1000, status: 'canceled', approved_at: '2026-12-09T22:27:00+09:00', link_site: 'ekodibiz' },
+    { amount: 330000, status: 'paid', approved_at: '2026-12-10T10:00:00+09:00', link_site: 'homepage' },
+    { amount: 5000, status: 'paid', approved_at: '2026-11-03T10:00:00+09:00', link_site: 'print' },
+  ]);
+  assert.deepEqual(sum.map(m => m.month), ['2026-12', '2026-11']);
+  assert.equal(sum[0].gross, 331000); assert.equal(sum[0].canceled, 1000); assert.equal(sum[0].net, 330000);
+  assert.equal(sum[0].sites[0].siteName, '홈페이지 제작'); assert.equal(sum[0].sites[1].net, 0);
+  const { env } = setup();
+  const { orderId } = await paidOrder(env);
+  await cancelLinkPayment(env, cancelReq({ orderId, reason: '시험' }), { fetcher: user('joseph@ekodi.kr'), toss: async () => ({ orderId, status: 'CANCELED' }) });
+  await paidOrder(env, { site: 'print', amount: 5000 });
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  assert.equal(list.months.length, 1);
+  assert.equal(list.months[0].net, 5000); assert.equal(list.months[0].canceled, 330000);
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /월별 정리/); assert.match(admin, /매출 CSV 내려받기/); assert.match(admin, /거래일시/);
+  assert.match(admin, /이중 집계/);
 });
