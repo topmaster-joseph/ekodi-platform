@@ -36,9 +36,11 @@ const BBQ_PREMIUM_CSS=[
   '.hero-plate{position:absolute;z-index:-1;right:max(5vw,calc((100% - 1300px)/2 + 20px));top:50%;width:min(360px,32vw);aspect-ratio:1;transform:translateY(-50%);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.08),transparent 62%),conic-gradient(from 210deg,rgba(255,255,255,.03),rgba(217,178,111,.5),rgba(255,255,255,.05),rgba(217,178,111,.3),rgba(255,255,255,.03));box-shadow:0 40px 90px rgba(0,0,0,.4),inset 0 0 0 1px rgba(249,223,170,.35)}',
   '.hero-seal{display:grid;place-items:center;width:72%;aspect-ratio:1;border-radius:50%;border:1px solid rgba(249,223,170,.45);background:radial-gradient(circle,#1b1a4f,#0b0c26);text-align:center}.hero-seal b{font-size:clamp(44px,6vw,86px);font-weight:950;letter-spacing:-.06em;color:#f3d49b;line-height:.9}.hero-seal small{display:block;margin-top:8px;font-size:14px;font-weight:800;letter-spacing:.18em;color:#d8cfe9}',
   '.verified-menu .section-head h2 small{font-size:15px;color:#9a8a70;font-weight:750;letter-spacing:0}',
+  '.hero-inner{min-height:0!important;padding-block:40px 34px!important}.hero-desc{font-size:16px!important;line-height:1.75!important;max-width:460px!important}.launch-note{margin-top:12px!important}',
   '.hero h1{text-shadow:0 6px 30px rgba(0,0,0,.35)}.hero .hero-desc{color:#ded9ea}',
   '.pm-menu{--pm-sticky-top:81px;--pm-sticky-top-mobile:111px;--pm-bg:#fbf7f0;--pm-gold:#b48a45;--pm-mono-a:#14143d;--pm-mono-b:#2c2470;--pm-mono-ink:#f3d49b}',
   '@media(max-width:720px){.pm-menu{--pm-sticky-top:111px}.hero-plate{right:-70px;top:auto;bottom:-60px;transform:none;width:300px;opacity:.55}.hero-inner{align-items:center}}',
+  '@media(max-width:720px){.hero-plate{display:none!important}.hero-inner{padding-block:28px 24px!important}.hero h1{margin:8px 0 8px!important}.hero-desc{font-size:16px!important}}',
   '@media(max-width:560px){.verified-menu{width:calc(100vw - 8px);margin-left:calc(50% - 50vw + 4px);padding:14px 0 10px;border:0;border-radius:10px;box-shadow:none}.verified-menu>.section-head{padding:0 8px;margin-bottom:8px}}',
   '@media(max-width:560px){.hero-plate{width:240px;right:-60px;bottom:-40px}.photo-card img{height:128px;width:130px}}'
 ].join('');
@@ -63,7 +65,7 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
   const hasVerifiedPublicFacts=Boolean(store.address&&store.phone&&hoursLabel(store.business_hours));
   const robots=hasVerifiedPublicFacts?'index,follow':'noindex,nofollow,noarchive';
   const body=`<!doctype html>
-<html lang="ko" data-store-entity="bbqcg">
+<html lang="ko" data-store-entity="bbqcg" data-ekodi-mobile-compact="off">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -71,7 +73,7 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
 <meta name="robots" content="${robots}">
 <meta name="description" content="BBQ 무안청계점 매장정보, BBQ 공식 메뉴, 주문방법과 방문 안내">
 <link rel="canonical" href="https://ekodi.kr/bbqcg">
-<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261212c0ffee7e21">
+<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261212d4a7e0f031">
 <title>${name} | 매장 안내</title>
 </head>
 <body>
@@ -79,11 +81,10 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
 ${renderBbqcgHeader()}
 <main id="main">
 <section class="hero" aria-labelledby="hero-heading">
-<div class="hero-plate" aria-hidden="true"><span class="hero-seal"><b>BBQ</b><small>무안청계점</small></span></div>
+<div class="hero-plate" aria-hidden="true"><span class="hero-seal"><b>BBQ</b></span></div>
 <div class="wrap hero-inner"><div class="hero-copy">
 <div class="eyebrow">BBQ MUAN CHEONGGYE</div>
 <h1 id="hero-heading">바삭함의 기준,<br>오늘도 <em>BBQ</em></h1>
-<div class="hero-store">BBQ 무안청계점</div>
 <p class="hero-desc">가까운 곳에서 만나는 따뜻한 한 끼.<br>매장 안내부터 메뉴·주문방법까지 한눈에 확인하세요.</p>
 <p class="launch-note"><strong>11월 24일 개점</strong><span>매장 전화 또는 BBQ 공식 주문으로 안내받으실 수 있습니다. 자체 온라인 결제는 준비 중입니다.</span></p>
 <div class="actions"><a class="btn primary" href="${phoneHref?escapeHtml(phoneHref):'/bbqcg/order'}">${phoneHref?'전화 주문하기':'메뉴·주문 안내'} <span aria-hidden="true">›</span></a><a class="btn secondary" href="#store-menu">메뉴·가격 보기</a><a class="btn secondary" href="/bbqcg/order">메뉴·주문 방법</a></div>

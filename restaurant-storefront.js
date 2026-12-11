@@ -4,6 +4,8 @@ import { renderStorePhotoMenu } from './store-photo-menu.js';
 import { pizzamaruMenuImage } from './pizzamaru-menu-images.js';
 import { PIZZAMARU_CATALOG_SNAPSHOT } from './pizzamaru-catalog-snapshot.js';
 import { storeQrOrderBanner } from './store-qr-order.js';
+const PIZZAMARU_STORE_PHONE='061-453-8295';
+const PIZZAMARU_STORE_ADDRESS='전남광주 무안군 청계면 승달산길 37-1';
 import { loadPizzamaruOfficialCatalog, PIZZAMARU_CATEGORIES, PIZZAMARU_SOCIALS, PIZZAMARU_CATALOG_VERIFIED_AT } from './pizzamaru-catalog.js';
 
 export { restaurantStorefrontCss };
@@ -43,14 +45,14 @@ export function pizzamaruStoreMenu(rows){
   return `<div id="store-menu" class="rs-pm-full rs-pm-store"><div class="rs-section-head"><p class="rs-kicker">FULL MENU · 목포대점</p><h2>목포대점 판매 메뉴 <small>${count}개</small></h2><p>목포대점에서 실제 판매 중인 메뉴와 매장 가격입니다. 배달앱 가격·쿠폰·배달비는 각 주문 앱의 최종 화면이 기준입니다.</p></div>${storeQrOrderBanner('pizzamaru')}${renderStorePhotoMenu(groups,{idPrefix:'pm-store-menu',imageFor:pizzamaruMenuImage,brand:'피자마루',monogram:'PIZZA'})}</div>`;
 }
 function pizzamaruSocials(){
-  return `<section id="social" class="rs-main"><div class="rs-shell"><div class="rs-section-head"><h2>피자마루 공식 소셜채널</h2><p>피자마루 본사 홈페이지에서 연결하는 공식 채널입니다. 신메뉴·이벤트·브랜드 콘텐츠를 바로 확인하세요.</p></div><div class="rs-info-grid">${PIZZAMARU_SOCIALS.map((row,index)=>`<a class="rs-info-card" href="${esc(row.url)}" target="_blank" rel="noopener noreferrer"><h3>${esc(row.label)}</h3><p>${esc(row.handle)}</p><strong>공식채널 바로가기 ↗</strong></a>`).join('')}</div></div></section>`;
+  return `<section id="social" class="rs-main rs-social"><div class="rs-shell"><div class="rs-section-head"><h2>피자마루 공식채널</h2></div><div class="rs-social-grid">${PIZZAMARU_SOCIALS.map((row)=>`<a class="rs-social-chip" href="${esc(row.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(row.label)} ↗</b><small>${esc(row.handle)}</small></a>`).join('')}</div></div></section>`;
 }
 
 export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
   const response=await renderV2(request,env,resolved,slug);
   if(!response.headers.get('content-type')?.includes('text/html'))return response;
   let html=await response.text();
-  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261212-v7';
+  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261212-v8';
   html=html.replace('/_ekodi/space/restaurant-storefront.css?v=20260911-v1',`/_ekodi/space/storefront.css?v=${storefrontCssVersion}`);
   html=html.replace(`<html lang="ko" data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`,`<html lang="ko" data-store-page="${slug}"${slug==='pizzamaru'?' data-ekodi-progressive-home="off"':''} data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`);
   html=html.replace('<div class="rs-actions">',`<div class="rs-actions"><a class="rs-action primary" href="${slug==='pizzamaru'?'#all-menu':'#menu'}">메뉴·가격 보기</a>`);
@@ -67,6 +69,14 @@ export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
     html=html.replace('<a href="#order">배달주문</a>','<a href="#order">배달주문</a><a href="#social">공식채널</a>');
     html=html.replace('<div id="store" class="rs-info">',`${pizzamaruFullMenu(catalog)}<div id="store" class="rs-info">`);
     html=html.replace('<footer class="rs-footer">',`${pizzamaruSocials()}<footer class="rs-footer">`);
+    // Header/footer without repeated titles; the store phone is shown big; footer carries the address
+    // (owner direction 2026-12-12). The footer is the page's own service footer, so the platform does
+    // not append a second one with the operator's personal number.
+    html=html.replace(/<span class="rs-logo-copy"><b>[^<]*<\/b><small>[^<]*<\/small><\/span><\/a>/,`<span class="rs-logo-copy"><b>피자마루 목포대점</b></span></a><a class="rs-head-tel" href="tel:${PIZZAMARU_STORE_PHONE.replace(/-/g,'')}" aria-label="매장 전화 ${PIZZAMARU_STORE_PHONE}">${PIZZAMARU_STORE_PHONE}</a>`);
+    html=html.replace(/<a class="rs-call" href="[^"]*">전화 주문<\/a>/,'');
+    html=html.replace(/<p class="rs-lead">[^<]*<\/p>/,'');
+    html=html.replace(/(<div class="rs-hero-statement">)<small>[^<]*<\/small>/,'$1');
+    html=html.replace(/<footer class="rs-footer">[\s\S]*?<\/footer>/,`<footer class="rs-footer rs-store-footer" data-ekodi-service-footer="true"><a class="rs-foot-tel" href="tel:${PIZZAMARU_STORE_PHONE.replace(/-/g,'')}" aria-label="매장 전화 ${PIZZAMARU_STORE_PHONE}">${PIZZAMARU_STORE_PHONE}</a><address>${PIZZAMARU_STORE_ADDRESS}</address><nav aria-label="법적 고지"><a href="https://ekodi.kr/privacy">개인정보처리방침</a><a href="https://ekodi.kr/terms">이용약관</a></nav><small>© ${new Date().getUTCFullYear()} EKODI (에코디). All rights reserved.</small></footer>`);
     if(storeMenuHtml)html=html.replace('</body>','<script defer src="/my/vendor/qrcode.min.js"></script><script defer src="/_ekodi/space/store-order-qr.js?v=20261130a"></script></body>');
     html=html.replace('<nav class="rs-mobile"><a href="#menu">메뉴</a>',`<nav class="rs-mobile"><a href="${storeMenuHtml?'#store-menu':'#all-menu'}">메뉴</a>`);
     // Real HQ product photography in the hero instead of the abstract fallback art.
