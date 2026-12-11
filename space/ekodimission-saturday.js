@@ -2,10 +2,9 @@
   'use strict';
   const root=document.querySelector('[data-mission-saturday]');
   const JOINT_SATURDAYS=Object.freeze({'2026-12-05':Object.freeze({tag:'토요모임 · 연탄 나눔 봉사',href:'/volunteer/activities/2026-coal-delivery',label:'연탄봉사 안내·신청',
-    intro:'이번 주 토요모임은 제12회 사랑의 연탄 배달과 함께합니다. {time} 에코디교회에 모여 목포로 함께 이동하고, 오전 10시 연탄 배달(목포 서산초등학교 후문 집결) 뒤 공동식사와 묵상모임을 이어 갑니다. "모든 일을 사랑으로 행하라"(고전 16:14). 작업복과 목장갑을 준비해 주세요.'}),
-    // 2026-12-12: regular Saturday meeting plus a detail activity — making invitations for the Christmas service and events.
-    '2026-12-12':Object.freeze({tag:'토요모임 · 세부활동: 성탄축하 예배 및 행사 초대장 만들기',
-    intro:'이번 주 토요일 {time}, 에코디교회에서 예레미야애가 3:19-39 「주의 긍휼이 아침마다 새로우니」를 함께 읽고 토론하며 식사합니다. 세부활동으로 성탄축하 예배 및 행사 초대장을 함께 만들어, 초대하고 싶은 이웃에게 전합니다. 처음 오시는 분도 환영합니다.'})});
+    intro:'이번 주 토요모임은 제12회 사랑의 연탄 배달과 함께합니다. {time} 에코디교회에 모여 목포로 함께 이동하고, 오전 10시 연탄 배달(목포 서산초등학교 후문 집결) 뒤 공동식사와 묵상모임을 이어 갑니다. "모든 일을 사랑으로 행하라"(고전 16:14). 작업복과 목장갑을 준비해 주세요.'})});
+  // Regular Saturdays that keep the usual meeting but add a detail activity inside 「내용」.
+  const DETAIL_SATURDAYS=Object.freeze({'2026-12-12':'성탄축하 예배 및 행사 초대장 만들기'});
   if(!root)return;
   const endpoint='/ekodimission/board/api/saturday';
   const form=root.querySelector('[data-mission-saturday-form]');
@@ -118,7 +117,7 @@
       if(lead)lead.textContent=special?special.intro.replace('{time}',meetingTime):('이번 주 토요일 '+meetingTime+', '+venue+'에서 모입니다.');
       const placeFact=root.querySelectorAll('.facts dd')[1];
       if(placeFact)placeFact.textContent=venue;
-      if(special?.href&&!root.querySelector('[data-mission-saturday-joint-link]')){
+      if(special&&!root.querySelector('[data-mission-saturday-joint-link]')){
         const link=document.createElement('a');
         link.className='button secondary mission-saturday-joint-link';
         link.dataset.missionSaturdayJointLink='';
@@ -128,6 +127,19 @@
       const hero=document.querySelector('.mission-home-photo-fallback p');
       if(hero&&special)hero.textContent='이번 주 토요일 '+meetingTime+' · '+(title||special.tag);
     }
+    const detailText=DETAIL_SATURDAYS[meetingDate]||'';
+    const contentFact=root.querySelectorAll?.('.facts dd')?.[2]||null;
+    let detailNode=root.querySelector('[data-mission-saturday-detail]');
+    if(detailText&&contentFact){
+      if(!detailNode){
+        detailNode=document.createElement('span');
+        detailNode.className='mission-saturday-detail';
+        detailNode.dataset.missionSaturdayDetail='';
+        const scriptureRow=contentFact.querySelector('.mission-saturday-scripture');
+        if(scriptureRow)scriptureRow.before(detailNode);else contentFact.append(detailNode);
+      }
+      detailNode.textContent='세부활동 · '+detailText;
+    }else detailNode?.remove();
     root.dataset.meetingDate=meetingDate;
     const attendees=Number.isSafeInteger(data.summary?.plannedJoin)?data.summary.plannedJoin:
       data.replies.filter(item=>item.attendance==='join').length;
@@ -192,6 +204,7 @@
       scriptureStatus.textContent='본문 확인 불가';
     }
   }
+  let rendered=false,retried=false;
   async function load(){
     const current=++loading;
     const bearer=token();
@@ -201,9 +214,21 @@
       const response=await fetch(endpoint,{headers,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(9000)});
       const data=await response.json().catch(()=>null);
       if(!response.ok)throw new Error('참여 답글을 불러올 수 없습니다.');
-      if(current===loading){render(data);void loadScripture(meetingDate,current);}
+      if(current===loading){rendered=true;retried=false;render(data);if(status?.textContent==='연결이 지연되어 다시 불러오고 있습니다.')say('');void loadScripture(meetingDate,current);}
     }catch(error){
       if(current!==loading)return;
+      const slow=error?.name==='TimeoutError'||error?.name==='AbortError'||/timed out|aborted|Failed to fetch|NetworkError/i.test(String(error?.message||''));
+      if(slow&&!retried){
+        // A slow network or a cold server: retry once quietly before showing anything.
+        retried=true;say('연결이 지연되어 다시 불러오고 있습니다.');
+        setTimeout(()=>{if(current===loading)void load()},1500);
+        return;
+      }
+      if(rendered){
+        // Keep the meeting already on screen; only a later refresh failed.
+        say(slow?'연결이 지연되고 있습니다. 잠시 후 새로고침해 주세요.':'최신 참여 현황을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.','error');
+        return;
+      }
       if(form)form.hidden=true;
       if(login)login.hidden=Boolean(token());
       if(count)count.textContent='–';
@@ -212,7 +237,7 @@
       if(publicCancelCount)publicCancelCount.textContent='–';
       if(replies){replies.replaceChildren();const item=document.createElement('li');item.textContent='현재 공개 명단을 불러올 수 없습니다. 잠시 후 새로고침해 주세요.';replies.append(item);}
       if(declined)declined.replaceChildren();
-      say(error.message||'답글 확인 중 오류가 발생했습니다.','error');
+      say(slow?'연결이 지연되고 있습니다. 잠시 후 새로고침해 주세요.':(error.message||'답글 확인 중 오류가 발생했습니다.'),'error');
     }
   }
   form?.addEventListener('submit',async event=>{
@@ -243,7 +268,8 @@
       render(saved);
       say('이번 주 참여 신청이 저장되었습니다. 수정하려면 내용을 바꾸고 다시 등록해 주세요.','success');
     }catch(error){
-      say(error.message||'저장이 완료되지 않았습니다.','error');
+      const slow=error?.name==='TimeoutError'||error?.name==='AbortError'||/timed out|aborted/i.test(String(error?.message||''));
+      say(slow?'연결이 지연되어 저장 여부를 확인하지 못했습니다. 잠시 후 새로고침해 확인해 주세요.':(error.message||'저장이 완료되지 않았습니다.'),'error');
     }finally{submit.disabled=false}
   });
   window.addEventListener('ekodi:mission-auth-changed',()=>{void load()});

@@ -560,3 +560,29 @@ body:has(.hero-split) .mission-site-header nav a{font-size:clamp(.81rem,.9vw,.89
 .christmas-page .christmas-message-card{background:#fff;padding:1rem;border-radius:14px;border:1px solid #e6dbca;min-width:0;overflow-wrap:anywhere}
 .christmas-page .christmas-message-card p{white-space:pre-wrap;margin:.6rem 0;line-height:1.6}.christmas-page .christmas-message-card time{font-size:.8rem;color:#6b7065}
 .christmas-page .christmas-message-card button{margin:.5rem .25rem 0 0}.christmas-page .christmas-message-empty{color:#637064;text-align:center;grid-column:1/-1}
+/* 2026-12-11 refinement: real-photo hero, paper-grain background, tighter gutters and line spacing. */
+body{line-height:1.55;background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+  radial-gradient(120% 60% at 85% -5%,#eadcc4 0,rgba(234,220,196,0) 55%),
+  radial-gradient(90% 50% at -10% 30%,#efe8da 0,rgba(239,232,218,0) 60%),
+  linear-gradient(180deg,#f8f4ec,#f3eee3);background-attachment:scroll}
+p{line-height:1.6}
+.lead{line-height:1.55}
+.mission-home .mission-home-photo{background:#2b3a30}
+.mission-home .mission-home-photo-fallback{color:#fff;background:
+  linear-gradient(180deg,rgba(15,24,18,.08) 0%,rgba(15,24,18,.18) 38%,rgba(15,24,18,.78) 100%),
+  url('/volunteer/assets/coal-2026/20.jpg') center 42%/cover no-repeat,#2b3a30}
+.mission-home .mission-home-photo-fallback::before,.mission-home .mission-home-photo-fallback::after{display:none}
+.mission-home .mission-home-photo-kicker{color:#d9ead8;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.mission-home .mission-home-photo-fallback strong{text-shadow:0 2px 14px rgba(0,0,0,.35)}
+.mission-home .mission-home-photo-fallback p{color:rgba(255,255,255,.88)}
+.mission-home .mission-home-photo-fallback a{color:#fff;text-decoration-color:rgba(255,255,255,.6)}
+.mission-saturday-detail{display:block;margin:.2rem 0 .15rem;padding:.3rem .55rem;border-left:3px solid var(--warm);border-radius:.35rem;background:rgba(170,95,51,.08);color:var(--ink);font-weight:800;line-height:1.45}
+@media(max-width:620px){
+  main{padding-left:.8rem;padding-right:.8rem}
+  .activity-copy,.mission-home-current .activity-copy{padding:1rem .9rem}
+  .mission-saturday-form{padding:.8rem}
+  .mission-saturday-feedback{margin-top:.8rem}
+  .activities,.together,.timeline,.principles,.invite-copy,.services{padding:2.6rem 0}
+  .mission-saturday-facts dt,.mission-saturday-facts dd{line-height:1.5}
+}

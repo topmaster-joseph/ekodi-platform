@@ -2,10 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
-test('2026-12-12 Saturday shows the Christmas invitation detail activity without a joint link', async()=>{
-  const s=await readFile(new URL('../space/ekodimission-saturday.js',import.meta.url),'utf8');
-  assert.match(s,/'2026-12-12':Object\.freeze\(\{tag:'토요모임 · 세부활동: 성탄축하 예배 및 행사 초대장 만들기'/);
-  assert.match(s,/예레미야애가 3:19-39 「주의 긍휼이 아침마다 새로우니」/);
-  assert.match(s,/if\(special\?\.href&&!root\.querySelector\('\[data-mission-saturday-joint-link\]'\)\)/);
-  assert.match(s,/'2026-12-05':Object\.freeze\(\{tag:'토요모임 · 연탄 나눔 봉사',href:'\/volunteer\/activities\/2026-coal-delivery'/);
+const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
+
+test('2026-12-12 detail activity sits inside the regular meeting 「내용」, not as a joint-event tag', async()=>{
+  const s=await read('space/ekodimission-saturday.js');
+  assert.match(s,/DETAIL_SATURDAYS=Object\.freeze\(\{'2026-12-12':'성탄축하 예배 및 행사 초대장 만들기'\}\)/);
+  assert.doesNotMatch(s,/'2026-12-12':Object\.freeze\(\{tag:/,'no tag override for a regular Saturday');
+  assert.match(s,/'세부활동 · '\+detailText/);
+  assert.match(s,/scriptureRow\.before\(detailNode\)/);
+  const css=await read('space/ekodimission.css');
+  assert.match(css,/\.mission-saturday-detail\{/);
+});
+
+test('timeouts show a Korean message, retry once and keep an already rendered meeting', async()=>{
+  const s=await read('space/ekodimission-saturday.js');
+  assert.match(s,/error\?\.name==='TimeoutError'/);
+  assert.match(s,/연결이 지연되어 다시 불러오고 있습니다\./);
+  assert.match(s,/if\(rendered\)\{/);
+  const p=await read('space/ekodimission-participation.js');
+  assert.match(p,/slowError\(error\)\?'연결이 지연되고 있습니다/);
+});
+
+test('Saturday GET skips idempotent writes when the calendar is already current', async()=>{
+  const s=await read('site-board-control.js');
+  assert.match(s,/const SCHEMA_READY=new WeakSet\(\);/);
+  assert.match(s,/if\(SCHEMA_READY\.has\(env\.DB\)\)return;/);
+  assert.match(s,/AS has_until/);
+  assert.match(s,/if\(need&&Number\(need\.has_until\)>0&&Number\(need\.stale\)===0&&Number\(need\.fix\)===0\)return;/);
 });
