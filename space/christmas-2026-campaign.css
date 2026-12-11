@@ -124,7 +124,7 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
  .christmas-campaign .christmas-campaign-overview>.christmas-campaign-card{grid-template-columns:clamp(76px,24vw,112px) minmax(0,1fr);gap:.7rem;padding:.6rem}
 }
 /* Christmas detail: five tabs incl. 관련사진; photo grid */
-.christmas-page .christmas-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.christmas-page .christmas-tabs{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.55fr)}
 .christmas-page .christmas-photos-title{margin:.4rem 0 .8rem;font-size:1.12rem}
 .christmas-page .christmas-photos-title small{font-weight:500;color:var(--muted);margin-left:.35rem}
 .christmas-page .christmas-photo-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
@@ -261,3 +261,15 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
 main.christmas-page,.christmas-page main{padding-top:.5rem}
 .christmas-page>.christmas-campaign:first-child,.christmas-page .christmas-campaign:first-child{margin-top:.35rem}
 @media(max-width:620px){main.christmas-page,.christmas-page main{padding-top:.3rem}.christmas-page .christmas-campaign:first-child{margin-top:.2rem}}
+/* Five tabs (신청·내 현황 lives in the hero buttons) with gentle, distinct seasonal tints */
+.christmas-page .christmas-tabs{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.55fr)}
+.christmas-page .christmas-tabs a{--tab:#1f4d3a;--tint:#eef4ef;background:var(--tint);color:var(--tab);border:1px solid color-mix(in srgb,var(--tab) 18%,transparent);transition:background .2s,color .2s,box-shadow .2s}
+.christmas-page .christmas-tabs a[data-christmas-tab="outreach"]{--tab:#a33a43;--tint:#fbeceb}
+.christmas-page .christmas-tabs a[data-christmas-tab="event-guide"]{--tab:#1f5a40;--tint:#e9f3ec}
+.christmas-page .christmas-tabs a[data-christmas-tab="cooperation"]{--tab:#2f5786;--tint:#eaf0f8}
+.christmas-page .christmas-tabs a[data-christmas-tab="photos"]{--tab:#8a6516;--tint:#fbf4df}
+.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{--tab:#8a3d6c;--tint:#f7ebf2}
+.christmas-page .christmas-tabs a:hover{background:color-mix(in srgb,var(--tab) 14%,#fff)}
+.christmas-page .christmas-tabs a[aria-selected="true"],.christmas-page .christmas-tabs a[aria-selected="true"]:hover{background:var(--tab);color:#fff;border-color:var(--tab);box-shadow:0 6px 16px color-mix(in srgb,var(--tab) 30%,transparent)}
+@media(max-width:860px){.christmas-page .christmas-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:span 2}}
+@media(max-width:620px){.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:span 2}}
