@@ -1,0 +1,29 @@
+name: BBQ Menu Image Harvest (one-off, read-only)
+on:
+  pull_request:
+    paths:
+      - 'scripts/bbq-menu-image-harvest.mjs'
+      - '.github/workflows/bbq-menu-image-harvest.yml'
+permissions:
+  contents: read
+jobs:
+  harvest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: Harvest BBQ HQ menu photos
+        run: node scripts/bbq-menu-image-harvest.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bbq-menu-images
+          path: artifacts/bbq-menu-images
+          retention-days: 7
