@@ -6,7 +6,7 @@
 // 고정한다. 순수 함수인데도 단위 시험이 없었던 것이 방치의 한 원인이었다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyLiveSiteAiFleet, eligibleLiveSites } from '../scripts/verify-ekodi-site-ai-live.mjs';
+import { verifyLiveSiteAiFleet, eligibleLiveSites, PROOF_MESSAGE_MAX } from '../scripts/verify-ekodi-site-ai-live.mjs';
 
 const detailPathOf = site => new URL(site.canonicalUrl).pathname.replace(/\/$/, '') + '/admin/services';
 
@@ -136,4 +136,26 @@ test('실패 메시지에 비밀값이 섞이지 않는다', () => {
     assert.ok(!/Bearer|authorization/i.test(error.message));
     return true;
   });
+});
+
+test('실패 메시지 상한이 최악의 진단을 자르지 않는다', () => {
+  // 2026-12-11: 상한이 100자였고, 실제 실패가 'siteAiStatus(기대 "' 에서 잘렸다.
+  // 진단을 자세히 적어 놓고 출력에서 자르면 아무 소용이 없다. 기대 숫자를 손으로
+  // 적지 않고, 다섯 항목이 모두 어긋난 '최악의 메시지' 를 실제로 만들어 재 본다.
+  const payload = honestPayload();
+  payload.entries[0] = {
+    ...payload.entries[0],
+    siteAiRunningVerified: true,
+    siteAiRegistrationVerified: true,
+    workspaceIdVerified: true,
+    siteAiStatus: 'needs_reverification',
+    detailPath: '/some/other/path/admin/services',
+  };
+  let message = '';
+  try { verifyLiveSiteAiFleet(payload); } catch (error) { message = error.message; }
+  assert.ok(message, '최악의 경우가 실패하지 않았다 — 시험 전제가 깨졌다');
+  assert.ok(message.length <= PROOF_MESSAGE_MAX,
+    '다섯 항목이 모두 어긋나면 상한(' + PROOF_MESSAGE_MAX + '자)에서 잘린다: ' + message.length + '자');
+  // 상한이 무한이어도 안 된다 — 로그가 터진다.
+  assert.ok(PROOF_MESSAGE_MAX <= 2000, '상한이 사실상 없어졌다');
 });

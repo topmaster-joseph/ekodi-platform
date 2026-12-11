@@ -196,3 +196,11 @@ test('contacts page lets the operator register the Google client secret in place
   assert.match(app, /error\.code==='MAIL_GOOGLE_NOT_CONFIGURED'/);
   assert.match(read('ekodi-contacts.js'), /me: actor\.email/);
 });
+
+test('contacts page shows the signed-in account and guides a non-operator login to switch accounts', () => {
+  const app = read('my/contacts/app.js');
+  assert.match(app, /error\.code==='OPERATOR_ONLY'/);
+  assert.match(app, /select_account=1/);
+  assert.match(app, /로그인 계정: <b>/);
+  assert.match(app, /MAIL_GOOGLE_NOT_CONFIGURED:'Google 연결 열쇠 미등록/);
+});

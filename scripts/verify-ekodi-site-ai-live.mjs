@@ -7,6 +7,9 @@ import sites from '../config/site-lifecycle-registry.json' with {type:'json'};
 import capabilities from '../config/capability-registry.json' with {type:'json'};
 
 export const ORIGIN='https://ekodi.kr';
+// 실패 메시지 상한. 진단이 문장 중간에서 끊기지 않을 만큼 넉넉하되, 로그가
+// 터지지 않을 만큼 제한한다.
+export const PROOF_MESSAGE_MAX=600;
 const BASE='/api/control/ai/v8/site-ai';
 const MAX_BYTES=180000;
 const ALLOWED_SITE=/^https:\/\/ekodi\.kr\/[a-z0-9-]+\/?$/;
@@ -125,7 +128,12 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
     const report=await verifyProductionSiteAi({token:process.env.E2E_ADMIN_TOKEN});
     process.stdout.write('EKODI site-AI live proof: '+JSON.stringify(report)+'\n');
   }catch(e){
-    process.stderr.write('EKODI site-AI live proof: '+String(e?.message||'unknown').slice(0,100)+'\n');
+    // 100자 상한은 실패 메시지가 짧은 코드 한 낱말이던 때의 것이었다. 이제 메시지는
+    // 어느 사이트의 어느 항목이 어떤 값인지 말하므로, 100자에서 잘리면 문장 중간에서
+    // 끊겨 반쪽만 보인다 — 2026-12-11 실제로 'siteAiStatus(기대 "' 에서 잘렸다.
+    // 상한은 남겨 둔다(로그 폭주 방지). 다만 다섯 항목이 모두 어긋난 최악의 메시지가
+    // 들어갈 만큼은 되어야 하고, test/verify-ekodi-site-ai-live.test.mjs 가 그것을 건다.
+    process.stderr.write('EKODI site-AI live proof: '+String(e?.message||'unknown').slice(0,PROOF_MESSAGE_MAX)+'\n');
     process.exitCode=1;
   }
 }
