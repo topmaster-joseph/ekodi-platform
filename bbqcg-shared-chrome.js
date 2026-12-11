@@ -2,6 +2,9 @@
 // Both the storefront and the service guide render this exact markup and CSS.
 // Independent store identity, workspace access, and data policies live elsewhere.
 export const BBQCG_CHROME_VERSION = 'bbqcg-shared-chrome-v1';
+// Store contact shown big in the header and footer (owner direction 2026-12-12).
+export const BBQCG_STORE_PHONE = '061-453-8295';
+export const BBQCG_STORE_ADDRESS = '전남광주 무안군 청계면 승달산길 37-1';
 
 export const BBQCG_PUBLIC_NAV = Object.freeze([
   {label:'매장안내',href:'/bbqcg#guide'},
@@ -15,14 +18,15 @@ export const BBQCG_PUBLIC_NAV = Object.freeze([
 export function renderBbqcgHeader(){
   const links=BBQCG_PUBLIC_NAV.map(item=>`<a href="${item.href}">${item.label}</a>`).join('');
   return `<header class="header" data-ekodi-user-header-root="bbqcg-v1"><div class="wrap head">
-<a class="logo" href="/bbqcg" aria-label="BBQ 무안청계점 홈"><span class="logo-mark" aria-hidden="true">BBQ</span><span class="logo-copy">BBQ 무안청계점<small>우리 동네 BBQ · 무안청계점</small></span></a>
+<a class="logo" href="/bbqcg" aria-label="BBQ 무안청계점 홈"><span class="logo-mark" aria-hidden="true">BBQ</span><span class="logo-copy">BBQ 무안청계점</span></a>
+<a class="head-tel" href="tel:${BBQCG_STORE_PHONE.replace(/-/g,'')}" aria-label="매장 전화 ${BBQCG_STORE_PHONE}"><span aria-hidden="true">☎</span>${BBQCG_STORE_PHONE}</a>
 <nav class="nav" aria-label="주요 메뉴">${links}<span class="bbqcg-account-slot" data-ekodi-header-actions aria-label="회원 계정"></span></nav>
 </div></header>`;
 }
 
 export function renderBbqcgFooter(){
   const year=new Date().getUTCFullYear();
-  return `<footer class="foot"><div class="wrap foot-inner"><div class="foot-copy">© ${year} EKODI (에코디). All rights reserved.</div><div class="foot-brand"><strong class="foot-note">BBQ 무안청계점</strong><span class="foot-meta">우리 동네 BBQ · 무안청계점</span></div><nav class="links" aria-label="매장 운영 링크"><a href="https://bbq.co.kr/" target="_blank" rel="noopener noreferrer">BBQ 공식 사이트</a><a href="/bbqcg/admin">매장 운영관리</a></nav></div></footer>`;
+  return `<footer class="foot"><div class="wrap foot-inner"><div class="foot-copy">© ${year} EKODI (에코디). All rights reserved.</div><div class="foot-brand"><a class="foot-tel" href="tel:${BBQCG_STORE_PHONE.replace(/-/g,'')}" aria-label="매장 전화 ${BBQCG_STORE_PHONE}">${BBQCG_STORE_PHONE}</a><address class="foot-meta">${BBQCG_STORE_ADDRESS}</address></div><nav class="links" aria-label="매장 운영 링크"><a href="https://bbq.co.kr/" target="_blank" rel="noopener noreferrer">BBQ 공식 사이트</a><a href="/bbqcg/admin">매장 운영관리</a></nav></div></footer>`;
 }
 
 // Style rules must be defined here once, then appended after each page's own
@@ -52,6 +56,11 @@ body .foot .links{display:flex!important;align-items:center!important;justify-co
 body .foot .links a{color:#eff0f9!important;font-size:12px!important;font-weight:750!important;text-decoration:none!important}
 body .foot .links a:hover{text-decoration:underline!important;text-underline-offset:4px!important}
 body .header a:focus-visible,body .foot a:focus-visible{outline:3px solid #c78e37!important;outline-offset:4px!important;border-radius:4px!important}
+body .header .head-tel{display:inline-flex!important;align-items:center!important;gap:6px!important;margin:0 auto 0 18px!important;color:#a1192d!important;font-size:22px!important;font-weight:950!important;letter-spacing:-.02em!important;text-decoration:none!important;white-space:nowrap!important;font-variant-numeric:tabular-nums!important}
+body .header .head-tel span{font-size:.8em!important}
+body .foot{padding:18px 0!important}
+body .foot .foot-tel{color:#fff!important;font-size:24px!important;font-weight:950!important;letter-spacing:-.01em!important;text-decoration:none!important;font-variant-numeric:tabular-nums!important}
+body .foot address.foot-meta{font-style:normal!important;font-size:13px!important;color:#d8daea!important}
 @media(max-width:1100px){
  body .header .head{min-height:72px!important;gap:14px!important}
  body .header .logo-mark{font-size:31px!important}
@@ -60,6 +69,7 @@ body .header a:focus-visible,body .foot a:focus-visible{outline:3px solid #c78e3
 }
 @media(max-width:820px){
  body .header .head{flex-wrap:wrap!important;gap:7px 14px!important}
+ body .header .head-tel{margin-left:auto!important;font-size:20px!important}
  body .header .nav{width:100%!important;max-width:100%!important;overflow-x:auto!important;justify-content:flex-start!important;scrollbar-width:none!important;gap:16px!important}
  body .header .nav::-webkit-scrollbar{display:none}
  body .header .nav a{padding:7px 0 10px!important}
