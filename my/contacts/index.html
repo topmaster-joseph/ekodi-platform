@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-dark-1">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-setup-1">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -48,6 +48,16 @@
 
     <section id="google" class="ct-panel" data-panel="google" hidden>
       <p class="ct-muted">Google 주소록의 이름·전화·이메일·소속·메모·생일·기념일을 양방향으로 맞춥니다. 음력 기념일은 Google에 「음력 생일」처럼 이름표를 붙여 저장합니다. 자동 동기화는 매시간 1회입니다.</p>
+      <div id="gSetup" class="ct-setup" hidden>
+        <strong>처음 한 번만: Google 연결 열쇠 등록(최고관리자)</strong>
+        <ol>
+          <li><a id="gClientLink" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/clients?project=ekodi-platform">Google Cloud 클라이언트 화면 열기</a> → 「보안 비밀번호 추가」를 누르고 새로 보이는 <b>GOCSPX-</b>로 시작하는 값을 복사</li>
+          <li>아래 칸에 붙여넣고 「등록」 (암호화해서 보관, 화면에는 다시 표시하지 않음)</li>
+          <li><a target="_blank" rel="noopener" href="https://console.cloud.google.com/apis/library/people.googleapis.com?project=ekodi-platform">People API 화면 열기</a> → 「사용」</li>
+        </ol>
+        <div class="ct-row"><input id="gSecret" type="password" autocomplete="off" placeholder="GOCSPX-..." aria-label="Google 클라이언트 보안 비밀번호"><button id="gSave" type="button" class="primary">등록</button></div>
+        <p id="gSetupState" class="ct-status"></p>
+      </div>
       <div class="ct-row"><label>Google 계정 <select id="googleAccount"></select></label></div>
       <div class="ct-row"><input id="newGmail" type="email" placeholder="다른 Gmail 추가(예: name@gmail.com)" aria-label="Gmail 주소"><button id="addGmail" type="button" class="ghost">계정 추가</button></div>
       <div class="ct-row">
@@ -88,6 +98,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261211-contacts-1"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-setup-1"></script>
 </body>
 </html>
