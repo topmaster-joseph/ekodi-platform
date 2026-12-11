@@ -50,7 +50,7 @@ export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
   const response=await renderV2(request,env,resolved,slug);
   if(!response.headers.get('content-type')?.includes('text/html'))return response;
   let html=await response.text();
-  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261212-v6';
+  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261212-v7';
   html=html.replace('/_ekodi/space/restaurant-storefront.css?v=20260911-v1',`/_ekodi/space/storefront.css?v=${storefrontCssVersion}`);
   html=html.replace(`<html lang="ko" data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`,`<html lang="ko" data-store-page="${slug}"${slug==='pizzamaru'?' data-ekodi-progressive-home="off"':''} data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`);
   html=html.replace('<div class="rs-actions">',`<div class="rs-actions"><a class="rs-action primary" href="${slug==='pizzamaru'?'#all-menu':'#menu'}">메뉴·가격 보기</a>`);

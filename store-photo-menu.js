@@ -42,6 +42,31 @@ export function createMenuImageResolver(catalog, { prefixes = [] } = {}) {
   };
 }
 
+
+// Gold line icons for rows without an HQ photo (drawn here, no third-party artwork).
+const ICON_PATHS = {
+  chicken: '<path d="M14.5 3.5a5.5 5.5 0 0 1 4.2 9.1l-3.4 3.4-4.9-4.9 3.4-3.4"/><path d="M10.4 11.1 6.5 15a2 2 0 1 1-2.8 2.8 2 2 0 1 1-1.4-3.4 2 2 0 0 1 3.3-.8L9.5 9.7"/>',
+  side: '<path d="M6 9h12l-1.4 11H7.4z"/><path d="M8 9 7 3M11 9V2.5M14 9l.8-6M17 9l1.6-5"/>',
+  drink: '<path d="M7 7h10l-1.2 13H8.2z"/><path d="M6 7h12M12 7l2-4.5h3"/>',
+  beer: '<path d="M6 6h9v14H6z"/><path d="M15 9h2.5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H15M9 9v8M12 9v8"/>',
+  sauce: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-2 3-2 3-4M14 7c0-2 3-2 3-4"/>',
+  pizza: '<path d="M3 6a14 14 0 0 1 18 0L12 21z"/><circle cx="10" cy="10" r="1.3"/><circle cx="14" cy="13" r="1.1"/>',
+  option: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  menu: '<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>'
+};
+export function menuIconKind(item, groupLabel = '') {
+  const text = `${groupLabel} ${item?.category || ''} ${item?.name || ''}`;
+  if (/주류|맥주|소주|하이볼|막걸리|와인/.test(text)) return 'beer';
+  if (/음료|콜라|사이다|레몬보이|생수|에이드/.test(text)) return 'drink';
+  if (/소스|시즈닝|치킨무|무\b|양념소스|마요/.test(text)) return 'sauce';
+  if (/변경|옵션|추가|토핑|선택/.test(text)) return 'option';
+  if (/피자|도우/.test(text)) return 'pizza';
+  if (/사이드|감자|치즈볼|떡볶이|소떡|멘보샤|김말이|오징어|새우|볼\b|스틱|닭껍데기|콘립|탕/.test(text)) return 'side';
+  if (/치킨|닭|윙|봉|순살|구이|황올|양념/.test(text)) return 'chicken';
+  return 'menu';
+}
+const iconSvg = (kind) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[kind] || ICON_PATHS.menu}</svg>`;
+
 const priceOf = (item) => {
   const value = Number(item?.base_price ?? item?.price);
   return Number.isFinite(value) && value > 0 ? value : null;
@@ -63,7 +88,7 @@ export function renderStorePhotoMenu(groups, { idPrefix = 'photo-menu', imageFor
       if (image) photos += 1;
       const thumb = image
         ? `<span class="pm-thumb"><img src="${esc(image)}" alt="" width="56" height="56" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
-        : `<span class="pm-thumb pm-thumb-mono" aria-hidden="true"><b>${esc(monogram)}</b></span>`;
+        : `<span class="pm-thumb pm-thumb-mono pm-ico-${menuIconKind(item, group.label)}" aria-hidden="true">${iconSvg(menuIconKind(item, group.label))}</span>`;
       return `<li class="pm-row" title="${esc(item.name)}">${thumb}<b class="pm-name">${esc(item.name)}</b><strong class="pm-price">${price === null ? '매장 문의' : `${price.toLocaleString('ko-KR')}원`}</strong></li>`;
     }).join('');
     return `<section class="pm-group" id="${idPrefix}-${index}" aria-label="${esc(group.label)}"><h4>${esc(group.label)} <small>${group.items.length}개</small></h4><ul class="pm-list">${rows}</ul></section>`;
@@ -92,12 +117,13 @@ export const storePhotoMenuCss = [
   '.pm-list{list-style:none;margin:0;padding:0;background:var(--pm-card);border:1px solid var(--pm-line);border-radius:16px;overflow:hidden}',
   '.pm-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:14px;padding:8px 16px 8px 10px;border-top:1px solid var(--pm-line)}.pm-row:first-child{border-top:0}.pm-row:hover{background:#fffaf2}',
   '.pm-thumb{display:block;width:56px;height:56px;overflow:hidden;border-radius:12px;background:radial-gradient(circle at 35% 30%,#fffdf8,#f1e8da)}.pm-thumb img{display:block;width:100%;height:100%;object-fit:cover}',
-  '.pm-thumb-mono{display:grid;place-items:center;background:linear-gradient(140deg,var(--pm-mono-a,#1d1a44),var(--pm-mono-b,#3a2f7a))}.pm-thumb-mono b{font-size:11px;letter-spacing:.08em;color:var(--pm-mono-ink,#f3d49b)}',
+  '.pm-thumb{position:relative;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 2px 8px rgba(23,19,15,.12)}.pm-thumb:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(184,138,62,.28);pointer-events:none}',
+  '.pm-thumb-mono{display:grid;place-items:center;color:var(--pm-mono-ink,#f3d49b);background:radial-gradient(circle at 30% 25%,rgba(243,212,155,.22),transparent 55%),linear-gradient(145deg,var(--pm-mono-a,#1d1a44),var(--pm-mono-b,#3a2f7a))}.pm-thumb-mono svg{width:56%;height:56%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}',
   '.pm-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--pm-ink)}',
   '.pm-price{white-space:nowrap;font-size:16px;font-weight:900;letter-spacing:-.02em;color:var(--pm-ink)}',
   '.pm-note{margin:4px 0 0!important;font-size:12px!important;line-height:1.6;color:var(--pm-muted)!important}',
   // Compact density (owner request 2026-12-12): tighter rows everywhere; on phones the menu bleeds to
   // ~4px from the screen edge regardless of the page's nested card padding (parents are centered).
   '.pm-row{gap:10px;padding:5px 12px 5px 6px}.pm-thumb{width:48px;height:48px;border-radius:10px}.pm-group h4{margin-bottom:6px;padding-bottom:6px}.pm-tabs{gap:6px;margin-bottom:10px}.pm-tabs label{min-height:36px;padding:6px 12px}',
-  '@media(max-width:560px){.pm-menu{width:calc(100vw - 8px);margin-left:calc(50% - 50vw + 4px);margin-right:0}.pm-tabs{gap:4px;margin-bottom:8px}.pm-tabs label{min-height:32px;padding:4px 9px;border-radius:9px;font-size:13px;gap:4px}.pm-group{margin-bottom:10px}.pm-group h4{font-size:15px;margin-bottom:4px;padding-bottom:4px}.pm-list{border-radius:10px}.pm-row{grid-template-columns:38px minmax(0,1fr) auto;gap:8px;padding:3px 8px 3px 4px;line-height:1.2}.pm-thumb{width:38px;height:38px;border-radius:8px}.pm-thumb-mono b{font-size:9px}.pm-name{font-size:14.5px}.pm-price{font-size:14.5px}.pm-note{padding:0 4px}}'
+  '@media(max-width:560px){.pm-menu{width:calc(100vw - 8px);margin-left:calc(50% - 50vw + 4px);margin-right:0}.pm-tabs{gap:4px;margin-bottom:8px}.pm-tabs label{min-height:32px;padding:4px 9px;border-radius:9px;font-size:13px;gap:4px}.pm-group{margin-bottom:10px}.pm-group h4{font-size:15px;margin-bottom:4px;padding-bottom:4px}.pm-list{border-radius:10px}.pm-row{grid-template-columns:38px minmax(0,1fr) auto;gap:8px;padding:3px 8px 3px 4px;line-height:1.2}.pm-thumb{width:38px;height:38px;border-radius:8px}.pm-name{font-size:14.5px}.pm-price{font-size:14.5px}.pm-note{padding:0 4px}}'
 ].join('');

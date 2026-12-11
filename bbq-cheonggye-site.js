@@ -71,7 +71,7 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
 <meta name="robots" content="${robots}">
 <meta name="description" content="BBQ 무안청계점 매장정보, BBQ 공식 메뉴, 주문방법과 방문 안내">
 <link rel="canonical" href="https://ekodi.kr/bbqcg">
-<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261212a1c0de5e77">
+<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261212b1c0aa7e10">
 <title>${name} | 매장 안내</title>
 </head>
 <body>
