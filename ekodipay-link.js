@@ -126,16 +126,39 @@ export async function listLinks(env, request, { fetcher = fetch, now = new Date(
   const who = await linkOperator(request, env, fetcher);
   if (!who.data) return json({ error: who.error }, who.status);
   const rows = (await env.DB.prepare('SELECT * FROM ekodipay_links ORDER BY created_at DESC LIMIT 200').all()).results || [];
-  const pays = (await env.DB.prepare(`SELECT link_id, id, amount, status, payment_method, approved_at, receipt_url, updated_at FROM ekodipay_link_payments WHERE status IN ('paid','canceled') ORDER BY approved_at DESC LIMIT 1000`).all()).results || [];
+  const pays = (await env.DB.prepare(`SELECT p.link_id, p.id, p.amount, p.status, p.payment_method, p.approved_at, p.receipt_url, p.updated_at, l.site AS link_site FROM ekodipay_link_payments p JOIN ekodipay_links l ON l.id=p.link_id WHERE p.status IN ('paid','canceled') ORDER BY p.approved_at DESC LIMIT 2000`).all()).results || [];
   const byLink = {};
   for (const p of pays) (byLink[p.link_id] ||= []).push({ orderId: p.id, amount: p.amount, status: p.status, method: p.payment_method || '', paidAt: p.approved_at || '',
     canceledAt: p.status === 'canceled' ? p.updated_at : '', receipt: p.receipt_url || '', refundable: p.status === 'paid' && !/가상계좌/.test(p.payment_method || '') });
   const ready = linkReadiness(env);
   return json({
-    operator: who.data.email, payReady: ready.ready, sites: LINK_SITES,
+    operator: who.data.email, payReady: ready.ready, sites: LINK_SITES, months: monthlySummary(pays),
     links: rows.map(r => ({ id: r.id, url: linkUrl(r.id), site: r.site, siteName: LINK_SITES[r.site] || r.site, title: r.title, description: r.description, amount: r.amount,
       maxUses: r.max_uses, paidCount: r.paid_count, status: linkState(r, now), expiresAt: r.expires_at, createdAt: r.created_at, payments: byLink[r.id] || [] })),
   });
+}
+
+/** 한국시간 기준 월(YYYY-MM). 토스 승인시각(+09:00)·UTC ISO 모두 처리. */
+export function monthKst(iso) {
+  const t = Date.parse(String(iso || ''));
+  return Number.isFinite(t) ? new Date(t + 9 * 3600e3).toISOString().slice(0, 7) : '';
+}
+/** EKODIPAY-LINK-004 월별 정리: 승인월 기준 사이트별 결제·취소·순매출(결제 – 취소). */
+export function monthlySummary(pays) {
+  const months = new Map();
+  for (const p of pays) {
+    const month = monthKst(p.approved_at || p.updated_at);
+    if (!month) continue;
+    const m = months.get(month) || { month, paidCount: 0, gross: 0, canceledCount: 0, canceled: 0, net: 0, sites: {} };
+    const site = m.sites[p.link_site || 'other'] ||= { site: p.link_site || 'other', siteName: LINK_SITES[p.link_site] || '기타', paidCount: 0, gross: 0, canceledCount: 0, canceled: 0, net: 0 };
+    for (const t of [m, site]) {
+      t.paidCount += 1; t.gross += Number(p.amount) || 0;
+      if (p.status === 'canceled') { t.canceledCount += 1; t.canceled += Number(p.amount) || 0; }
+      t.net = t.gross - t.canceled;
+    }
+    months.set(month, m);
+  }
+  return [...months.values()].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 24).map(m => ({ ...m, sites: Object.values(m.sites).sort((a, b) => b.net - a.net) }));
 }
 
 export async function closeLink(env, request, { fetcher = fetch, now = new Date() } = {}) {
@@ -312,6 +335,7 @@ main{max-width:560px;margin:0 auto;padding:24px 16px 48px}h1{font-size:1.35rem;m
 label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cdd9d2;border-radius:10px;font:inherit}
 .links{display:grid;gap:12px}.link-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px #0001}.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:8px;background:#e6f6f0;color:#0b7a58;font-weight:700}
 .tag.off{background:#f1f1f1;color:#666}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.actions button,.actions a{padding:8px 12px;border-radius:9px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#14201b;text-decoration:none}
+.month-table{margin:10px 0}#months select{margin-bottom:6px}#months button{margin-top:8px;padding:10px 14px;border-radius:10px;border:1px solid #cad6cc;background:#fff;font:inherit;cursor:pointer}
 .pay-line{margin-top:6px}.pay-line .cancel{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #e3b4ae;background:#fff5f4;color:#b42318;font:inherit;font-size:13px;cursor:pointer}
 .qr{width:160px;margin-top:10px}.qr img,.qr canvas{width:100%;height:auto}code{word-break:break-all;font-size:12px;background:#f6f8f5;padding:6px;border-radius:6px;display:block}`;
 
@@ -460,12 +484,45 @@ function adminClient() {
       if (p.title) $('title').value = String(p.title).slice(0, 80);
       if (p.site && [...$('site').options].some(o => o.value === p.site)) $('site').value = p.site; } catch { /* 무시 */ }
   }
+  // 월별 정리 (EKODIPAY-LINK-004): 승인월 기준 사이트별 결제·취소·순매출, 재무 CSV 내려받기.
+  function renderMonths(d) {
+    const box = $('months'); box.replaceChildren();
+    if (!d.months?.length) { box.append(el('p', 'muted', '아직 결제 내역이 없습니다.')); return; }
+    const sel = el('select'); sel.id = 'monthPick'; sel.setAttribute('aria-label', '정리할 달');
+    for (const m of d.months) { const o = el('option', '', m.month.replace('-', '년 ') + '월'); o.value = m.month; sel.append(o); }
+    const table = el('div', 'month-table');
+    const draw = () => {
+      const m = d.months.find(x => x.month === sel.value) || d.months[0];
+      table.replaceChildren();
+      const head = el('div', 'row total'); head.append(el('span', '', '순매출(결제 − 취소)'), el('b', '', won(m.net))); table.append(head);
+      table.append(el('small', '', `결제 ${m.paidCount}건 ${won(m.gross)} · 취소 ${m.canceledCount}건 ${won(m.canceled)}`));
+      for (const site of m.sites) { const r = el('div', 'row'); r.append(el('span', '', site.siteName), el('span', '', `${won(site.net)} (결제 ${site.paidCount} · 취소 ${site.canceledCount})`)); table.append(r); }
+    };
+    sel.onchange = draw; draw();
+    const btn = el('button', '', '이 달 매출 CSV 내려받기'); btn.type = 'button';
+    btn.onclick = () => {
+      const month = sel.value, rows = [['거래일시', '구분', '금액', '적요', '거래처', '분류', '거래번호', '결제수단']];
+      const kst = iso => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : ''; };
+      for (const l of d.links) for (const p of l.payments) {
+        if (kst(p.paidAt).slice(0, 7) !== month) continue;
+        rows.push([kst(p.paidAt), '입금', p.amount, `결제링크 · ${l.title}`, '토스페이먼츠(고객 결제)', l.siteName, p.orderId, p.method]);
+        if (p.status === 'canceled') rows.push([kst(p.canceledAt), '출금', p.amount, `결제링크 취소 · ${l.title}`, '토스페이먼츠(고객 환불)', l.siteName, p.orderId + ':cancel', p.method]);
+      }
+      const cell = v => { const t = String(v ?? ''); return /^[=+\-@]/.test(t) ? `"'${t.replace(/"/g, '""')}"` : /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = el('a'); a.href = URL.createObjectURL(blob); a.download = `에코디페이-결제링크-${month}.csv`; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      msg(`${month} 매출 ${rows.length - 1}행을 내려받았습니다. 재무 화면의 CSV 가져오기에 그대로 쓸 수 있습니다.`);
+    };
+    box.append(sel, table, btn);
+  }
   async function load() {
     if (!token()) { $('gate').hidden = false; $('app').hidden = true; return; }
     const r = await api('/links'); const d = await r.json().catch(() => ({}));
     if (!r.ok) { $('gate').hidden = false; $('app').hidden = true; $('gateMsg').textContent = d.error || '권한을 확인하지 못했습니다.'; return; }
     $('gate').hidden = true; $('app').hidden = false; prefill();
     $('ready').textContent = d.payReady ? '실결제 준비 완료 · 상점 에코디비즈' : '결제 준비 중(실결제 키 확인 필요)';
+    renderMonths(d);
     const list = $('list'); list.replaceChildren(...d.links.map(card));
     if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
   }
@@ -495,6 +552,8 @@ export function renderAdmin() {
 <label for="maxUses">사용 방식</label><select id="maxUses" name="maxUses"><option value="1">1회용 (한 고객이 한 번 결제)</option><option value="0">여러 번 결제 (여러 고객·반복 판매)</option></select>
 <label for="days">유효기간(일)</label><input id="days" name="days" inputmode="numeric" value="30">
 <p class="msg" id="msg" role="status"></p><button class="button" type="submit">결제링크 만들기</button></form>
+<h2>월별 정리</h2><section id="months" class="card"></section>
+<p class="muted">CSV는 결제·취소 기록(매출 장부)입니다. 실제 통장 입금은 토스 정산(수수료 차감)으로 따로 들어오므로, 재무에 통장 내역과 함께 올릴 때는 이중 집계되지 않게 분류를 구분하세요.</p>
 <h2>만든 결제링크</h2><div id="list" class="links"></div></section>
 ${sellerBlock()}<script src="/my/vendor/qrcode.min.js" defer></script>`;
   return html(page('결제링크 관리', inner, n, `(${adminClient.toString()})();`), n);
