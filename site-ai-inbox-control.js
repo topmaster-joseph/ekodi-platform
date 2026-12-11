@@ -31,6 +31,7 @@ import {
   readSiteAiDirectives, issueSiteAiDirective, cancelSiteAiDirective,
 } from './ekodi-site-ai-directive-store.js';
 import { DISCRETION_PROFILES } from './ekodi-site-ai-authority.js';
+import { readImprovementLoopHealth } from './ekodi-site-improvement-health.js';
 
 export const SITE_AI_INBOX_PATH = '/api/control/site-ai-inbox';
 
@@ -123,9 +124,12 @@ export async function handleSiteAiInboxControl(request, env, { resolveActor = su
   try { roster = buildSiteAiRoster(eligibleSiteImprovementTargets()); } catch { roster = []; }
 
   if (request.method === 'GET') {
-    const [reports, directives] = await Promise.all([
+    const [reports, directives, improvementLoop] = await Promise.all([
       readSiteAiReports(env, { limit: 60 }),
       readSiteAiDirectives(env, { limit: 60 }),
+      // 보고·지시가 아무리 잘 흘러도, 그 아래 개선 고리가 멈춰 있으면 아무 일도
+      // 일어나지 않는다. 그 사실이 같은 화면에 보여야 한다.
+      readImprovementLoopHealth(env),
     ]);
     return json({
       ok: true,
@@ -142,6 +146,7 @@ export async function handleSiteAiInboxControl(request, env, { resolveActor = su
       summary: (() => { try { return describeSiteAiRoster(roster); } catch { return null; } })(),
       reports,
       directives,
+      improvementLoop,
       // 읽는 것도, 적는 것도 실행 허가가 아니다.
       executionAuthorized: false,
     });

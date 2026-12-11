@@ -198,6 +198,21 @@ test('명부에 없는 사이트AI 에게는 지시할 수 없다', async () => 
 
 // ── 읽기: 화면이 필요한 것을 다 받는다 ────────────────────────────
 
+test('개선 고리 상태가 수신함까지 온다', async () => {
+  // 보고·지시가 아무리 잘 흘러도 그 아래 개선 고리가 멈춰 있으면 아무 일도
+  // 일어나지 않는다. 그 사실이 같은 화면에 오지 않으면 아무도 모른다.
+  const response = await handleSiteAiInboxControl(req('GET'), envWith(fakeDb()), { resolveActor: actorOf() });
+  const body = await response.json();
+  assert.ok(body.improvementLoop, '개선 고리 상태가 수신함에 오지 않는다');
+  assert.ok(body.improvementLoop.severity, '고리 상태에 심각도가 없다');
+  assert.ok(body.improvementLoop.line, '고리 상태에 사람이 읽을 말이 없다');
+  // 읽을 수 없을 때도 '정상' 이라고 하지 않는다.
+  const noStore = await handleSiteAiInboxControl(req('GET'), {}, { resolveActor: actorOf() });
+  const noStoreBody = await noStore.json();
+  assert.equal(noStoreBody.improvementLoop.available, false);
+  assert.notEqual(noStoreBody.improvementLoop.severity, 'ok', '읽지 못했는데 정상으로 보였다');
+});
+
 test('읽기는 명부·행위 어휘·보고·지시를 함께 돌려준다', async () => {
   const response = await handleSiteAiInboxControl(req('GET'), envWith(fakeDb()), { resolveActor: actorOf() });
   assert.equal(response.status, 200);
