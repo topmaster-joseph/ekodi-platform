@@ -97,3 +97,19 @@ test('icon tiles follow the category label first', () => {
   assert.equal(menuIconKind({ name: '콜라 1.25L' }, '음료'), 'drink');
   assert.equal(menuIconKind({ name: '치즈 크러스트' }, '피자 사이드'), 'side');
 });
+
+test('BBQ store menu uses HQ photos served same-origin', async () => {
+  const { BBQ_STORE_MENU_PHOTOS, bbqMenuPhoto } = await import('../bbq-menu-photos.js');
+  const { existsSync } = await import('node:fs');
+  const ids = Object.values(BBQ_STORE_MENU_PHOTOS);
+  assert.ok(ids.length >= 40);
+  for (const id of new Set(ids)) assert.ok(existsSync(new URL(`../space/store-menu/bbqcg/${id}.webp`, import.meta.url)), id);
+  assert.equal(bbqMenuPhoto({ name: '황금올리브치킨' }), '/bbqcg/assets/menu/3003.webp');
+  assert.equal(bbqMenuPhoto({ name: '순살 변경' }), '');
+  const fetchImpl = async () => new Response(JSON.stringify({ store: {}, menu: [{ name: '황금올리브치킨', category: '치킨 · 후라이드', base_price: 23000, availability: 'available' }] }));
+  const html = await (await renderBbqCheonggyePage(new Request('https://ekodi.kr/bbqcg'), { SUPABASE_URL: 'https://e.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'k' }, {}, fetchImpl)).text();
+  assert.match(html, /<img src="\/bbqcg\/assets\/menu\/3003\.webp"/);
+  const worker = readFileSync(new URL('../space-worker.js', import.meta.url), 'utf8');
+  assert.match(worker, /BBQCG_MENU_PHOTO=\/\^\\\/bbqcg\\\/assets\\\/menu\\\/\\d\{2,8\}\\\.webp\$\//);
+  assert.match(worker, /'x-ekodi-route':'bbqcg-menu-photo'/);
+});
