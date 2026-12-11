@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/points/styles.css?v=20261114-unified-content-width-v1">
+  <link rel="stylesheet" href="/my/points/styles.css?v=20261114-unified-content-width-v1&amp;give=20261211">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-points-tab="wallet">
   <header class="topbar my-comfort-header">
@@ -27,6 +27,7 @@
       <button type="button" role="tab" id="pointsTabWallet" aria-controls="pointsWalletPanel" aria-selected="true" data-points-tab="wallet">잔액·내역</button>
       <button type="button" role="tab" id="pointsTabClaims" aria-controls="claimSection" aria-selected="false" tabindex="-1" data-points-tab="claims">적립 활동</button>
       <button type="button" role="tab" id="pointsTabProgress" aria-controls="pointsProgressSection" aria-selected="false" tabindex="-1" data-points-tab="progress">미션·레벨</button>
+      <button type="button" role="tab" id="pointsTabGive" aria-controls="giveSection" aria-selected="false" tabindex="-1" data-points-tab="give">포인트 쓰기</button>
       <button type="button" role="tab" id="pointsTabInvite" aria-controls="referralSection" aria-selected="false" tabindex="-1" data-points-tab="invite">회원 초대</button>
     </nav>
     <section class="panel" id="pointsWalletPanel" role="tabpanel" aria-labelledby="pointsTabWallet">
@@ -114,6 +115,19 @@
       <p>증빙 승인과 포인트 적립은 다릅니다. 일일 한도 등으로 적립되지 않을 수 있으니 실제 지급 여부는 ‘잔액·내역’ 탭의 거래 기록에서 확인해 주세요.</p>
       <div id="claimList" class="history" aria-live="polite"></div>
     </section>
+    <section class="panel invite-panel" id="giveSection" hidden role="tabpanel" aria-labelledby="pointsTabGive" data-points-give="v1">
+      <h2 id="giveTitle">포인트로 마음 나누기</h2>
+      <p>모은 활동포인트를 교회·선교·지역 프로젝트 응원으로 전환할 수 있습니다. 전환한 포인트는 되돌릴 수 없고, 현금으로 바뀌거나 기부금영수증이 발급되지 않습니다.</p>
+      <div id="giveCampaigns" class="give-campaigns" aria-live="polite"></div>
+      <form id="giveForm" class="claim-form" hidden>
+        <label>응원할 곳<select id="giveCampaign" required></select></label>
+        <label>전환할 포인트<input id="givePoints" type="number" inputmode="numeric" min="1" max="5000" step="1" required placeholder="예: 100"></label>
+        <button type="submit" id="giveSubmit">포인트 전환</button>
+      </form>
+      <p id="giveStatus" role="status" aria-live="polite"></p>
+      <h3>다른 쓰임</h3>
+      <p>승인된 활동은 ‘미션·레벨’ 탭의 레벨로 쌓입니다(포인트를 전환해도 레벨은 줄지 않습니다). 전환은 1회 5,000P, 30일 20,000P까지 가능합니다.</p>
+    </section>
     <p class="points-tab-empty" id="pointsTabEmpty" role="status" hidden>현재 사이트에서 이용 가능한 활동이 없습니다. 사이트별 운영 정책에 따라 제공됩니다.</p>
     <p class="footnote">활동포인트는 현금과 다르며, 기부만으로 기부금영수증이 발급되지 않습니다. 포인트 적립과 전환·기부는 사이트별 운영 정책을 따릅니다.</p>
   </main>
@@ -125,5 +139,5 @@
     </div>
     <div class="my-footer-credo"><strong>&#54632;&#44760;&#54616;&#51648;&#47564;, &#45824;&#49888; &#44208;&#51221;&#54616;&#51648; &#50506;&#49845;&#45768;&#45796;.</strong><span>My EKODI&#45716; &#45817;&#49888;&#51032; &#49440;&#53469;&#51012; &#51473;&#49900;&#50640; &#46160;&#44256; &#54596;&#50836;&#54620; &#51221;&#48372;&#50752; &#45796;&#51020; &#54665;&#46041;&#51012; &#50672;&#44208;&#54633;&#45768;&#45796;.</span><small class="my-footer-copyright">© EKODI (에코디). All rights reserved.</small></div>
   </footer>
-  <script src="/my/config.js"></script><script type="module" src="/my/points/app.js?v=20261204-presence-v1"></script>
+  <script src="/my/config.js"></script><script type="module" src="/my/points/app.js?v=20261211-give-v1"></script>
 </body></html>
