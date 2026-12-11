@@ -10,8 +10,9 @@ export const TREND_SOURCES=Object.freeze([
   src('world-bank','World Bank WDI (에코디통계 경유)','world','https://data.worldbank.org/','live_adapter','context','에코디통계 /stats 의 공식 지표로 연결'),
   src('naver-datalab','네이버 데이터랩 검색어트렌드','kr','https://api.ncloud-docs.com/docs/naver-api-hub-search-trend','credential_required','search','NAVER API HUB(네이버 클라우드) 키 등록 시 자동 연동 — 2026-07-31부터 개발자센터 신규 발급 중단. 연동되면 한국 검색 관심이 변화 속도·지속성에 반영'),
   src('naver-shopping-insight','네이버 쇼핑인사이트','kr','https://guide.ncloud-docs.com/docs/apihub-overview','credential_required','consumer','데이터랩과 같은 키로 자동 연동. 쇼핑 10개 분야 클릭 추이(상품·유통·소비 탭)'),
-  src('kosis','KOSIS 국가통계포털','kr','https://kosis.kr/openapi/','credential_required','statistics','인증키 필요(에코디통계와 공유 예정)'),
-  src('ecos','한국은행 ECOS','kr','https://ecos.bok.or.kr/api/','credential_required','statistics','인증키 필요'),
+  src('kosis','KOSIS 국가통계포털','kr','https://ekodi.kr/stats','credential_required','statistics','에코디통계가 연동한 주민등록인구를 \'우리 지역\'에서 사용(중복 수집 없음)'),
+  src('sgis','SGIS 통계지리정보서비스','kr','https://ekodi.kr/stats','credential_required','local','에코디통계가 연동한 무안군 읍면별 인구·사업체(청계면 포함)를 \'우리 지역\'에서 사용'),
+  src('ecos','한국은행 ECOS','kr','https://ekodi.kr/stats','credential_required','statistics','에코디통계가 연동한 기준금리·물가·환율을 \'우리 지역\' 경제 여건에 사용'),
   src('public-data','공공데이터포털(소상공인 상가·상권정보 등)','kr','https://www.data.go.kr/','credential_required','local','서비스별 활용신청 필요'),
   src('sbiz','소상공인시장진흥공단 상권정보','kr','https://sg.sbiz.or.kr/','credential_required','local','공공데이터포털 활용신청 필요'),
   src('mss','중소벤처기업부·기업마당 지원사업','kr','https://ekodi.kr/support','linked_service','policy','에코디 지원사업(/support)이 기업마당 공고를 수집 중 — 트렌드 대응 제안에서 연결(중복 수집 안 함)'),
@@ -54,4 +55,4 @@ export const TREND_WATCHLIST=Object.freeze([
   t('physical-ai','opportunity','피지컬 AI','Physical artificial intelligence'),t('quantum','opportunity','양자 컴퓨터','Quantum computing')
 ]);
 export const watchlistById=id=>TREND_WATCHLIST.find(x=>x.id===id)||null;
-export const TREND_CATALOG_AS_OF='2026-12-07';
+export const TREND_CATALOG_AS_OF='2026-12-11';
