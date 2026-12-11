@@ -39,6 +39,7 @@ const BBQ_PREMIUM_CSS=[
   '.hero h1{text-shadow:0 6px 30px rgba(0,0,0,.35)}.hero .hero-desc{color:#ded9ea}',
   '.pm-menu{--pm-sticky-top:81px;--pm-sticky-top-mobile:111px;--pm-bg:#fbf7f0;--pm-gold:#b48a45;--pm-mono-a:#14143d;--pm-mono-b:#2c2470;--pm-mono-ink:#f3d49b}',
   '@media(max-width:720px){.pm-menu{--pm-sticky-top:111px}.hero-plate{right:-70px;top:auto;bottom:-60px;transform:none;width:300px;opacity:.55}.hero-inner{align-items:center}}',
+  '@media(max-width:560px){.verified-menu{width:calc(100vw - 8px);margin-left:calc(50% - 50vw + 4px);padding:14px 0 10px;border:0;border-radius:10px;box-shadow:none}.verified-menu>.section-head{padding:0 8px;margin-bottom:8px}}',
   '@media(max-width:560px){.hero-plate{width:240px;right:-60px;bottom:-40px}.photo-card img{height:128px;width:130px}}'
 ].join('');
 export function bbqCheonggyeCss() {
@@ -70,7 +71,7 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
 <meta name="robots" content="${robots}">
 <meta name="description" content="BBQ 무안청계점 매장정보, BBQ 공식 메뉴, 주문방법과 방문 안내">
 <link rel="canonical" href="https://ekodi.kr/bbqcg">
-<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261211c0de5a7e91">
+<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261212a1c0de5e77">
 <title>${name} | 매장 안내</title>
 </head>
 <body>
