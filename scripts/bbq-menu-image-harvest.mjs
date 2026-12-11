@@ -41,7 +41,10 @@ async function collect(label) {
     if (!prev || (!prev.src && row.src)) products.set(id, { id, ...row, category: label });
   }
 }
-await page.goto(START, { waitUntil: 'domcontentloaded', timeout: 45000 });
+for (let attempt = 1; ; attempt++) {
+  try { await page.goto(START, { waitUntil: 'domcontentloaded', timeout: 60000 }); break; }
+  catch (e) { if (attempt >= 4) throw e; await page.waitForTimeout(15000 * attempt); }
+}
 await settle();
 const categories = new Set([START]);
 for (const href of await page.$$eval('a[href*="/categories/"]', (as) => as.map((a) => a.href))) {
