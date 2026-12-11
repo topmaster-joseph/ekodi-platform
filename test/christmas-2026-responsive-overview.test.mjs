@@ -8,7 +8,7 @@ test('shared Christmas campaign uses a one-column mobile overview with separate 
  assert.match(css,/grid-template-columns:clamp\(76px,24vw,112px\) minmax\(0,1fr\)/);
  assert.match(css,/grid-column:2;grid-row:1;display:flex;flex-direction:column/);
  assert.match(css,/writing-mode:horizontal-tb/);
- assert.match(CHRISTMAS_CAMPAIGN_CSS,/\?v=10$/);
+ assert.match(CHRISTMAS_CAMPAIGN_CSS,/\?v=11$/);
  for(const site of ['church','mission']) for(const english of [false,true]){
   const html=renderChristmasCampaign(english,{site});
   assert.equal((html.match(/data-campaign-activity=/g)||[]).length,3);

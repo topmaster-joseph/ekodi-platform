@@ -8,12 +8,16 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  if(!tabs.length||tabs.some(t=>!panels.some(p=>p.id===t.dataset.christmasTab)))return;
  nav.setAttribute('role','tablist');
  tabs.forEach(t=>{t.id='christmas-tab-'+t.dataset.christmasTab;t.setAttribute('role','tab');t.setAttribute('aria-controls',t.dataset.christmasTab);});
- panels.forEach(p=>{p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','christmas-tab-'+p.id);p.tabIndex=0;});
+ panels.forEach(p=>{p.setAttribute('role','tabpanel');if(tabs.some(t=>t.dataset.christmasTab===p.id))p.setAttribute('aria-labelledby','christmas-tab-'+p.id);else if(!p.getAttribute('aria-label'))p.setAttribute('aria-label',p.querySelector('h2')?.textContent||p.id);p.tabIndex=0;});
  function show(id,focus=false){
-  const selected=tabs.find(t=>t.dataset.christmasTab===id)||tabs[0];
-  tabs.forEach(t=>{const active=t===selected;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;});
-  panels.forEach(p=>{p.hidden=p.id!==selected.dataset.christmasTab;});
-  if(focus)selected.focus();
+  // A panel without its own tab (e.g. #apply, opened from the hero buttons) shows with no tab selected.
+  const loose=!tabs.some(t=>t.dataset.christmasTab===id)&&panels.some(p=>p.id===id);
+  const selected=loose?null:(tabs.find(t=>t.dataset.christmasTab===id)||tabs[0]);
+  const target=loose?id:selected.dataset.christmasTab;
+  tabs.forEach(t=>{const active=t===selected;t.setAttribute('aria-selected',String(active));t.tabIndex=active||(!selected&&t===tabs[0])?0:-1;});
+  panels.forEach(p=>{p.hidden=p.id!==target;});
+  if(focus&&selected)selected.focus();
+  if(!selected)return;
   if(nav.scrollWidth>nav.clientWidth){const l=selected.offsetLeft-nav.offsetLeft,r=l+selected.offsetWidth;if(l<nav.scrollLeft)nav.scrollLeft=l-8;else if(r>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=r-nav.clientWidth+8;}
  }
  // Sticky tab bar: sit just below a sticky/fixed site header, and keep the active tab visible.
@@ -22,7 +26,7 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  function reveal(){const p=panels.find(x=>!x.hidden);if(!p)return;const top=stickyTop()+nav.getBoundingClientRect().height+8;const y=p.getBoundingClientRect().top;if(y<top||y>innerHeight*0.6)scrollTo({top:Math.max(0,scrollY+y-top),behavior:'auto'});}
  function current(){return location.hash.slice(1);}
  function select(id,focus=false){show(id,focus);if(current()!==id)history.pushState(null,'','#'+id);}
- root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);if(!tabs.some(t=>t.dataset.christmasTab===id))return;e.preventDefault();select(id);reveal();});
+ root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);if(!panels.some(p=>p.id===id))return;e.preventDefault();select(id);reveal();});
  nav.addEventListener('keydown',e=>{const i=tabs.indexOf(e.target);if(i<0)return;let next;if(e.key==='ArrowRight'||e.key==='ArrowDown')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft'||e.key==='ArrowUp')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else if(e.key===' '||e.key==='Enter')next=i;else return;e.preventDefault();select(tabs[next].dataset.christmasTab,true);});
  window.addEventListener('hashchange',()=>show(current()));window.addEventListener('popstate',()=>show(current()));show(current());
 })();
