@@ -2,7 +2,10 @@
   'use strict';
   const root=document.querySelector('[data-mission-saturday]');
   const JOINT_SATURDAYS=Object.freeze({'2026-12-05':Object.freeze({tag:'토요모임 · 연탄 나눔 봉사',href:'/volunteer/activities/2026-coal-delivery',label:'연탄봉사 안내·신청',
-    intro:'이번 주 토요모임은 제12회 사랑의 연탄 배달과 함께합니다. {time} 에코디교회에 모여 목포로 함께 이동하고, 오전 10시 연탄 배달(목포 서산초등학교 후문 집결) 뒤 공동식사와 묵상모임을 이어 갑니다. "모든 일을 사랑으로 행하라"(고전 16:14). 작업복과 목장갑을 준비해 주세요.'})});
+    intro:'이번 주 토요모임은 제12회 사랑의 연탄 배달과 함께합니다. {time} 에코디교회에 모여 목포로 함께 이동하고, 오전 10시 연탄 배달(목포 서산초등학교 후문 집결) 뒤 공동식사와 묵상모임을 이어 갑니다. "모든 일을 사랑으로 행하라"(고전 16:14). 작업복과 목장갑을 준비해 주세요.'}),
+    // 2026-12-12: regular Saturday meeting plus a detail activity — making invitations for the Christmas service and events.
+    '2026-12-12':Object.freeze({tag:'토요모임 · 세부활동: 성탄축하 예배 및 행사 초대장 만들기',
+    intro:'이번 주 토요일 {time}, 에코디교회에서 예레미야애가 3:19-39 「주의 긍휼이 아침마다 새로우니」를 함께 읽고 토론하며 식사합니다. 세부활동으로 성탄축하 예배 및 행사 초대장을 함께 만들어, 초대하고 싶은 이웃에게 전합니다. 처음 오시는 분도 환영합니다.'})});
   if(!root)return;
   const endpoint='/ekodimission/board/api/saturday';
   const form=root.querySelector('[data-mission-saturday-form]');
@@ -115,7 +118,7 @@
       if(lead)lead.textContent=special?special.intro.replace('{time}',meetingTime):('이번 주 토요일 '+meetingTime+', '+venue+'에서 모입니다.');
       const placeFact=root.querySelectorAll('.facts dd')[1];
       if(placeFact)placeFact.textContent=venue;
-      if(special&&!root.querySelector('[data-mission-saturday-joint-link]')){
+      if(special?.href&&!root.querySelector('[data-mission-saturday-joint-link]')){
         const link=document.createElement('a');
         link.className='button secondary mission-saturday-joint-link';
         link.dataset.missionSaturdayJointLink='';
