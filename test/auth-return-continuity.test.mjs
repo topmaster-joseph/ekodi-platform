@@ -51,7 +51,9 @@ test('Mission admin auth is pinned to Mission-local client routing',()=>{
   assert.ok(router.includes("else if(site==='mission')await loadClientAuth();"));
   assert.ok(client.includes("mission:{name:'EKODI Mission',returnTo:'https://ekodi.kr/ekodimission/',adminReturnTo:'https://ekodi.kr/ekodimission/admin'"));
   assert.ok(client.includes("config.kind==='mission'&&DIRECT_LOGIN&&config.adminReturnTo?config.adminReturnTo:config.returnTo"));
-  assert.ok(client.includes("const missionPath=config.kind!=='mission'||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')))"));
+  assert.ok(client.includes("const missionPath=config.kind!=='mission'||missionShort||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')))"));
+  // 2026-12-12: the short public path /mission/... is the same Mission site (e.g. Christmas 내 신청현황).
+  assert.ok(client.includes("const missionShort=config.kind==='mission'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/mission'||target.pathname.startsWith('/mission/'))"));
   assert.equal(client.includes("adminReturnTo:'https://ekodi.kr/admin"),false);
 });
 
@@ -74,7 +76,7 @@ test('My EKODI is not a cross-service token landing page',()=>{
 });
 
 test('auth and store releases are cache-busted for return continuity',()=>{
-  assert.match(router,/client-auth\.js\?v=20261208-region-admin-return-1/);
+  assert.match(router,/client-auth\.js\?v=20261212-short-brand-return-1/);
   assert.match(entry,/auth-router\.js\?v=20261107-login-lock-1/);
   assert.match(store,/store-admin\.css\?v=20261028-today-board-v1/);
   assert.match(store,/20261028-today-board-v1/);

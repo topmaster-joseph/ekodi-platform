@@ -54,3 +54,20 @@ test('cute pre-registration guide shows schedule, 50 incl. helpers, 12/23 deadli
  const html=typeof r==='string'?r:await r.text();
  assert.ok(html.indexOf('data-christmas-prereg')>html.indexOf('id="apply"')&&html.indexOf('data-christmas-prereg')<html.indexOf('christmas-apply-layout'));
 });
+test('Google Docs named entities (&middot; &ndash; &mdash;) are decoded, not shown literally',()=>{
+ const h='<body><p>org</p><p>성탄 축하모임 &middot; 기념식사</p><p>15:00&ndash;17:00</p><p>준비  치킨 &mdash; 피자</p><table><tr><td>시간</td><td>내용</td><td>담당</td></tr><tr><td>14:30</td><td>a &middot; b</td><td>c</td></tr><tr><td>15:00</td><td>d</td><td>e</td></tr></table><p>안내</p><p>&middot; 준비물</p></body>';
+ const s=parseOrderDocHtml(h,ORDER_SHEETS[1]);
+ assert.equal(s.title,'성탄 축하모임 · 기념식사');assert.equal(s.sub,'15:00–17:00');assert.deepEqual(s.info,[['준비','치킨 — 피자']]);assert.deepEqual(s.notes,['준비물']);
+ assert.doesNotMatch(renderOrderSheets(false,[ORDER_SHEETS[0],s]),/&amp;middot;|&amp;ndash;|&amp;mdash;/);
+});
+test('My registrations returns to the Christmas page after login (short /mission and /church paths accepted, panel via ?open=apply)',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {christmasLoginPath}=await import('../christmas-2026-campaign.js');
+ assert.equal(christmasLoginPath('mission'),'/auth/?site=mission&return_to='+encodeURIComponent('https://ekodi.kr/mission/christmas/2026?open=apply'));
+ assert.equal(christmasLoginPath('church',true),'/auth/?site=church&return_to='+encodeURIComponent('https://ekodi.kr/church/christmas/2026?lang=en&open=apply'));
+ const auth=await readFile(new URL('../auth-site/client-auth.js',import.meta.url),'utf8');
+ assert.match(auth,/const missionShort=config\.kind==='mission'&&target\.origin==='https:\/\/ekodi\.kr'&&\(target\.pathname==='\/mission'\|\|target\.pathname\.startsWith\('\/mission\/'\)\)/);
+ assert.match(auth,/const churchShort=config\.kind==='church'/);
+ const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
+ assert.match(js,/get\('open'\)/);
+});

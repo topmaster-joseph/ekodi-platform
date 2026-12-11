@@ -34,8 +34,9 @@ export const ORDER_SHEETS=Object.freeze([
   foot:'에코디선교회 · 문의 010-3501-8542'})
 ]);
 const INFO_KEYS=/^(일시|장소|인도|대상|협조|주관|주최|준비)\s+(.+)$/;
-const decode=s=>String(s).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)))
- .replace(/&nbsp;/g,' ').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+const NAMED=Object.freeze({nbsp:' ',quot:'"',apos:"'",lt:'<',gt:'>',amp:'&',middot:'·',ndash:'–',mdash:'—',hellip:'…',lsquo:'‘',rsquo:'’',ldquo:'“',rdquo:'”',laquo:'«',raquo:'»',bull:'•',times:'×',rarr:'→',larr:'←',sim:'∼',tilde:'˜',deg:'°',trade:'™',copy:'©',reg:'®',ensp:' ',emsp:' ',thinsp:' ',zwj:'',zwnj:'',shy:''});
+// Google Docs exports named entities (&middot; &ndash; &mdash; …); decode them once, unknown names stay literal text.
+const decode=s=>String(s).replace(/&(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]{1,10});/gi,(m,e)=>e[0]==='#'?(()=>{const n=e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):+e.slice(1);return Number.isFinite(n)&&n>0&&n<0x110000?String.fromCodePoint(n):m})():(Object.hasOwn(NAMED,e.toLowerCase())?NAMED[e.toLowerCase()]:m));
 const text=h=>decode(String(h).replace(/<br\s*\/?>/gi,' ').replace(/<[^>]*>/g,'')).replace(/[\s ]+/g,' ').trim();
 const clip=(s,n)=>String(s).slice(0,n);
 // Parse the Google Docs HTML export of an original sheet. Returns null unless the structure is intact.
