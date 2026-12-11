@@ -1,3 +1,4 @@
+import {ADMIN_PAGE_DESCRIPTION_PRELUDE} from './admin-page-description.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminPolicySnapshot } from './tenant-admin-policy.js';
 import { CHURCH_ADMIN_MENU, mountChurchAdminNavigation } from './church-admin-navigation.js';
 
@@ -579,7 +580,7 @@ ${evForm}${canWrite()?registryForm(m):''}</section>`;
 
 export function churchPastorAdminScript(){
   const payload=tenantAdminPolicySnapshot();
-  return new Response(`const __name=(target,value)=>Object.defineProperty(target,'name',{value,configurable:true});\nconst CHURCH_ADMIN_MENU=${JSON.stringify(CHURCH_ADMIN_MENU)};\nconst mountChurchAdminNavigation=${mountChurchAdminNavigation.toString()};\n(${pastorClient.toString()})(${JSON.stringify(payload)});`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
+  return new Response(`${ADMIN_PAGE_DESCRIPTION_PRELUDE}const __name=(target,value)=>Object.defineProperty(target,'name',{value,configurable:true});\nconst CHURCH_ADMIN_MENU=${JSON.stringify(CHURCH_ADMIN_MENU)};\nconst mountChurchAdminNavigation=${mountChurchAdminNavigation.toString()};\n(${pastorClient.toString()})(${JSON.stringify(payload)});`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 }
 
 export function churchPastorAdminPage(){
