@@ -218,5 +218,5 @@ test('우리 지역: KOSIS·SGIS·ECOS appear as EKODI-statistics links only whe
   const on=await (await routeTrend(req('/trend/api/catalog'),{KOSIS_API_KEY:'k',ECOS_API_KEY:'e',SGIS_CONSUMER_KEY:'a',SGIS_CONSUMER_SECRET:'b'})).json();
   for(const id of ['kosis','ecos','sgis'])assert.equal(on.sources.find(s=>s.id===id).mode,'linked_service');
   for(const p of ['/stats/api/kosis/population?','/stats/api/sgis/local?sigungu=','/stats/api/ecos/indicators?months=13'])assert.ok(TREND_JS.includes(p),p);
-  assert.match(TREND_JS,/규칙 기반, AI 해석 아님/);
+  assert.match(TREND_JS,/규칙 기반, AI 해석 아님/);assert.match(TREND_JS,/보합/);
 });
