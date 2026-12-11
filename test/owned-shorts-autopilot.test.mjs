@@ -55,6 +55,6 @@ test('paused owned youtube channels turn on unless an admin turned them off', as
 test('factory workflow keeps media out of EKODI storage and prunes after 14 days', () => {
   const wf = readFileSync(new URL('../.github/workflows/ekodi-shorts-factory.yml', import.meta.url), 'utf8');
   assert.match(wf, /media\/shorts/);
-  assert.match(wf, /timedelta\(days=14\)/);
+  assert.match(readFileSync(new URL('../scripts/ekodi-shorts/publish_media.py', import.meta.url), 'utf8'), /timedelta\(days=14\)/);
   assert.doesNotMatch(wf, /r2 object put|CLOUDFLARE_API_TOKEN/);
 });
