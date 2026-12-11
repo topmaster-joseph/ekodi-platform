@@ -33,6 +33,12 @@ function changes(result){return Number(result?.meta?.changes??result?.changes??0
 function parseJson(value,fallback={}){try{return JSON.parse(value||JSON.stringify(fallback))}catch{return fallback}}
 function json(value){try{return JSON.stringify(value??{})}catch{return '{}'}}
 
+// 아직 끝나지 않은 작업의 상태. 이 중 하나로 남아 있는 지난 작업이 있으면
+// 그날 이후 새 사이트를 집지 않는다(previous_site_still_active) — 스스로 풀리지
+// 않으므로, 어디서 멈췄는지 보려면 이 목록이 한 곳에 있어야 한다.
+export const UNRESOLVED_RUN_STATES=Object.freeze(['claimed','queued','running','cloud_dispatched','pr_open','deployment_verifying']);
+const UNRESOLVED_STATE_LIST=UNRESOLVED_RUN_STATES.map(s=>"'"+s+"'").join(',');
+
 export const SITE_IMPROVEMENT_POLICY = Object.freeze({
   version:'1.4.0',
   cadence:'hourly-traffic-aware-three-window',
@@ -290,7 +296,7 @@ export async function claimLowTrafficSiteImprovement(env={},options={}){
   const sites=eligibleSiteImprovementTargets();
   if(!sites.length)return Object.freeze({claimed:false,reason:'no_eligible_sites'});
   try{
-    const unresolved=await store.prepare("SELECT * FROM ekodi_site_improvement_runs WHERE run_day<>? AND state IN ('claimed','queued','running','cloud_dispatched','pr_open','deployment_verifying') ORDER BY run_day ASC LIMIT 1").bind(day).first();
+    const unresolved=await store.prepare("SELECT * FROM ekodi_site_improvement_runs WHERE run_day<>? AND state IN ("+UNRESOLVED_STATE_LIST+") ORDER BY run_day ASC LIMIT 1").bind(day).first();
     if(unresolved)return Object.freeze({claimed:false,reason:'previous_site_still_active',run:unresolved});
 
     const existing=await store.prepare('SELECT * FROM ekodi_site_improvement_runs WHERE run_day=?').bind(day).first();
