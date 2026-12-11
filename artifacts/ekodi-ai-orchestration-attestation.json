@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
   "policyId": "AI-ORCHESTRATE-001",
-  "orchestrationId": "ekoai-07955cdcbffc69a773c8",
+  "orchestrationId": "ekoai-8f509026f7590db22bfd",
   "controlPlane": "EKODI AI",
   "orchestrator": "ekodi-ai-orchestrator",
   "source": "static-policy-validation",
   "actor": "local",
   "branch": "main",
-  "sha": "679ead3b76ff76192012c4800644cda17fdc2ca1",
+  "sha": "5ca44851e48f2a1426e7cd5082fd93d9eff88b3b",
   "taskClasses": [
-    "platform-code"
+    "experience",
+    "ai-control"
   ],
   "roles": [
     "architect",
@@ -45,5 +46,5 @@
   },
   "releaseMode": false,
   "releaseModeRequested": false,
-  "timestamp": "2026-12-11T23:05:39.967Z"
+  "timestamp": "2026-12-11T23:16:19.382Z"
 }
