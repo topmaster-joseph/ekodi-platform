@@ -35,3 +35,10 @@ test('convergence waits its turn only when behind, and every merge wakes the nex
   assert.equal((src.match(/await wakeNextInLine\(\);/g)||[]).length,2);
   assert.match(src,/if\(!r\.ok\|\|!Array\.isArray\(data\)\)return null; \/\/ unknown queue: never block/);
 });
+
+test('MERGE-TURN-FIX-20261212: the queue is read newest-first so >100 open PRs cannot hide it',()=>{
+  const src=readFileSync(new URL('../scripts/converge-orchestrated-pr-merge.mjs',import.meta.url),'utf8');
+  assert.equal((src.match(/\/pulls\?state=open&base=main&per_page=100&sort=created&direction=desc'/g)||[]).length,2);
+  assert.ok(!/direction=asc'/.test(src));
+  assert.match(src,/reason:'queue-empty'/);
+});

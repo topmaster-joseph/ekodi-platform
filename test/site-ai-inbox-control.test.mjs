@@ -224,13 +224,28 @@ test('행위 어휘는 사이트AI 전부에 채워진다 — 비면 화면이 �
   }
 });
 
-test('소유자 결정이 필요한 사이트를 화면이 알 수 있다', async () => {
+test('재량 묶음의 출처와 결정 필요 여부를 화면이 알 수 있다', async () => {
   const response = await handleSiteAiInboxControl(req('GET'), envWith(fakeDb()), { resolveActor: actorOf() });
   const body = await response.json();
-  const flagged = body.roster.filter(r => r.profileNeedsOwnerDecision).map(r => r.siteId).sort();
-  const expected = roster().filter(r => r.profileNeedsOwnerDecision).map(r => r.siteId).sort();
-  assert.deepEqual(flagged, expected);
-  assert.ok(expected.length > 0, '유도된 재량 묶음이 하나도 표시되지 않았다');
+  const list = roster();
+  // 결정 필요 항목은 명부가 표시한 것과 같아야 한다. 2026-12-12 소유자 확인으로
+  // 지금은 0곳이므로, '0 보다 크다' 로 걸면 아무것도 증명하지 못한다 —
+  // 대신 명부와의 일치, 그리고 출처가 화면까지 오는지를 본다.
+  assert.deepEqual(
+    body.roster.filter(r => r.profileNeedsOwnerDecision).map(r => r.siteId).sort(),
+    list.filter(r => r.profileNeedsOwnerDecision).map(r => r.siteId).sort(),
+  );
+  for (const ai of list) {
+    const row = body.roster.find(r => r.siteId === ai.siteId);
+    assert.ok(row, ai.siteId + ' 이 화면에 오지 않았다');
+    assert.equal(row.profileSource, ai.profileSource, ai.siteId + ' 의 묶음 출처가 화면까지 오지 않는다');
+    assert.equal(row.profile, ai.profile, ai.siteId);
+  }
+  // 출처는 세 가지뿐이다. 새 값이 생기면 화면이 뜻을 모르고 보여준다.
+  const sources = new Set(body.roster.map(r => r.profileSource));
+  for (const s of sources) {
+    assert.ok(['authority_scope', 'owner_confirmed', 'derived_from_owner_kind'].includes(s), '모르는 묶음 출처: ' + s);
+  }
 });
 
 test('저장소를 읽을 수 없으면 "없음" 이 아니라 "읽을 수 없음" 으로 알린다', async () => {

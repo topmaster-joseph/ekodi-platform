@@ -33,9 +33,30 @@ test('사람 모임 사이트의 AI 는 수선도 총괄AI 를 거친다', () =>
 });
 
 test('금전 사이트의 AI 는 고치는 일조차 혼자 하지 않는다', () => {
+  // 소유자 결정 2026-12-12 로 만들기·수정·수선이 총괄AI 승인으로 내려왔다.
+  // 핵심은 그대로다 — 금전 사이트의 AI 는 그 일을 '혼자' 하지 않는다.
   for (const siteId of ['mall', 'biz', 'jubilee', 'open', 'local-commerce']) {
-    assert.equal(level({ siteId, action: 'update', scorecard: okScorecard() }), AUTHORITY_LEVELS.owner, siteId);
-    assert.equal(level({ siteId, action: 'repair', scorecard: okScorecard() }), AUTHORITY_LEVELS.owner, siteId);
+    for (const action of ['create', 'update', 'repair']) {
+      const got = level({ siteId, action, scorecard: okScorecard() });
+      assert.notEqual(got, AUTHORITY_LEVELS.autonomous, siteId + '/' + action + ' 이 자율로 샜다');
+      assert.equal(got, AUTHORITY_LEVELS.orchestrator, siteId + '/' + action);
+    }
+    // 사람 승인이 필요한 행위는 내려오지 않았다.
+    for (const action of ['publish', 'delete', 'change_permissions', 'release']) {
+      assert.equal(level({ siteId, action, scorecard: okScorecard() }), AUTHORITY_LEVELS.owner, siteId + '/' + action);
+    }
+  }
+});
+
+test('금전 묶음에서 사람 쪽에 남는 행위는 intent-preview 의 사람 승인 목록과 일치한다', () => {
+  // 목록을 손으로 적지 않는다. intent-preview 가 사람 승인을 요구하는 행위 중
+  // 금전 묶음이 분류한 것은 모두 owner 또는 refused 여야 한다 — 하나라도
+  // 총괄·자율로 내려오면 이 시험이 깨진다.
+  const human = setFromPreviewSource('HUMAN');
+  const money = DISCRETION_PROFILES.money;
+  for (const action of human) {
+    assert.ok(money.owner.includes(action) || money.refused.includes(action),
+      '금전 묶음이 사람 승인 행위 ' + action + ' 를 사람 쪽에 두지 않았다');
   }
 });
 
