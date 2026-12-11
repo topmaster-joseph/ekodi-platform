@@ -6,6 +6,7 @@
 // are not connected are labelled as such, never shown as connected.
 import { sources, indicators, countries, regionPath, worldBankRequest, normalizeWorldBank, comparability } from './stats-foundry/public-statistics.mjs';
 import { analyze, ENGINE_VERSION, LIMITS } from './stats-foundry/analysis-engine.mjs';
+import { SGIS_PROVINCE_NAMES, sgisAuthUrl, sgisStatsUrl, sgisCacheId, parseSgisAuth, parseSgisStats, normalizeSgisRows, findByName } from './stats-foundry/sgis.mjs';
 import { ECOS_SERIES, ecosUrl, ecosCacheId, parseEcos, normalizeEcos, ym as ecosYm } from './stats-foundry/ecos.mjs';
 import { KOSIS_POPULATION, DEFAULT_KOSIS_REGIONS, kosisUrl, kosisCacheId, parseKosisRows, regionIndex, resolveRegions, normalizeKosisSeries, predecessorNames, shiftMonth, stitchSeries } from './stats-foundry/kosis.mjs';
 
@@ -61,7 +62,7 @@ export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>D
     throw Object.assign(new Error('upstream_unavailable'),{status:502,cause:error});
   }
 }
-const LIVE_KEYS=Object.freeze({kosis:['KOSIS_API_KEY'],ecos:['ECOS_API_KEY']});
+const LIVE_KEYS=Object.freeze({kosis:['KOSIS_API_KEY'],ecos:['ECOS_API_KEY'],sgis:['SGIS_CONSUMER_KEY','SGIS_CONSUMER_SECRET']});
 function liveSources(env){const has=k=>Boolean(env&&typeof env[k]==='string'&&env[k].trim());return sources.map(s=>LIVE_KEYS[s.id]&&LIVE_KEYS[s.id].every(has)?{...s,mode:'live_adapter'}:s)}
 // 연결 상태는 정적 목록이 아니라 실제 인증키 유무로 판단한다(2026-12-11: KOSIS 연결 후에도 '인증키 필요'로 표시되던 문제).
 export function statsHealth(now=Date.now(),env={}){
@@ -178,6 +179,42 @@ export async function loadEcosIndicators(env,{months=24,fetchImpl=globalThis.fet
   if(!series.length)throw Object.assign(new Error(missing[0]?.reason||'ecos_failed'),{status:502,missing});
   return {source:'ecos',publisher:'한국은행 경제통계시스템(ECOS)',sourceUrl:'https://ecos.bok.or.kr/',retrievedAt:new Date(now()).toISOString(),series,missing,stale};
 }
+// ---------- SGIS 읍면동 통계 (2026-12-11) ----------
+export const sgisConnected=env=>Boolean(env&&typeof env.SGIS_CONSUMER_KEY==='string'&&env.SGIS_CONSUMER_KEY.trim()&&typeof env.SGIS_CONSUMER_SECRET==='string'&&env.SGIS_CONSUMER_SECRET.trim());
+const sgisToken={token:null,expiresAt:0};
+export function resetSgisTokenForTest(){sgisToken.token=null;sgisToken.expiresAt=0}
+async function sgisAccessToken(env,fetchImpl,now,force=false){
+  if(!force&&sgisToken.token&&(!sgisToken.expiresAt||sgisToken.expiresAt>now()+60000))return sgisToken.token;
+  const res=await fetchImpl(sgisAuthUrl(env.SGIS_CONSUMER_KEY.trim(),env.SGIS_CONSUMER_SECRET.trim()),{method:'GET',redirect:'manual',headers:{accept:'application/json'},signal:AbortSignal.timeout(SOURCE_POLICY.timeoutMs)});
+  if(!res.ok)throw Object.assign(new Error('upstream_http_'+res.status),{status:502});
+  const t=parseSgisAuth(await res.json());sgisToken.token=t.token;sgisToken.expiresAt=t.expiresAt;return t.token;
+}
+async function sgisStats(env,opt,q){
+  const go=async force=>{const tok=await sgisAccessToken(env,opt.fetchImpl,opt.now,force);
+    return (await sourceFetch('sgis',sgisStatsUrl(tok,q),24*3600,{parse:parseSgisStats,cacheId:sgisCacheId,...opt})).data};
+  try{return normalizeSgisRows(await go(false))}
+  catch(error){if(/^sgis_error_-40[01]/.test(String(error.message))){return normalizeSgisRows(await go(true))}throw error}
+}
+async function sgisLevel(env,opt,year,sigungu){
+  const provinces=await sgisStats(env,opt,{year,lowSearch:1});if(!provinces.length)return null;
+  const prov=findByName(provinces,SGIS_PROVINCE_NAMES);if(!prov)return {missing:'province'};
+  const sggs=await sgisStats(env,opt,{year,admCd:prov.code,lowSearch:1});const sgg=findByName(sggs,[sigungu]);if(!sgg)return {missing:'sigungu'};
+  const dongs=await sgisStats(env,opt,{year,admCd:sgg.code,lowSearch:1});
+  return {year,province:prov,sigungu:sgg,dongs};
+}
+export async function loadSgisLocal(env,{sigungu='무안군',fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+  if(!sgisConnected(env))throw Object.assign(new Error('sgis_not_connected'),{status:503});
+  const opt={fetchImpl,ctx,now},thisYear=new Date(now()).getUTCFullYear();
+  let pop=null;for(let y=Math.min(2025,thisYear);y>=2020&&!(pop&&pop.dongs);y--){const r=await sgisLevel(env,opt,y,sigungu);if(r&&r.dongs&&r.dongs.length)pop=r}
+  if(!pop)throw Object.assign(new Error('regions_not_found'),{status:404});
+  let corp=null;for(let y=Math.min(2024,thisYear);y>=2018&&!corp;y--){const r=await sgisLevel(env,opt,y,sigungu);if(r&&r.dongs&&r.dongs.some(d=>d.corp_cnt!=null))corp=r}
+  const byName=new Map((corp?.dongs||[]).map(d=>[d.name,d]));
+  const rows=pop.dongs.map(d=>({name:d.name,code:d.code,population:d.tot_ppltn,avgAge:d.avg_age,households:d.tot_family,
+    companies:byName.get(d.name)?.corp_cnt??null,workers:byName.get(d.name)?.employee_cnt??null}));
+  return {source:'sgis',publisher:'국가데이터처 통계지리정보서비스(SGIS)',sourceUrl:'https://sgis.mods.go.kr/',retrievedAt:new Date(now()).toISOString(),
+    province:pop.province.name,sigungu:pop.sigungu.name,populationYear:pop.year,businessYear:corp?.year??null,
+    total:{population:pop.sigungu.tot_ppltn,avgAge:pop.sigungu.avg_age,households:pop.sigungu.tot_family,companies:corp?.sigungu.corp_cnt??null,workers:corp?.sigungu.employee_cnt??null},rows};
+}
 function parseKosisQuery(url){
   const raw=url.searchParams.get('regions');const regions=raw?String(raw).split(',').map(x=>x.trim()).filter(Boolean):[...DEFAULT_KOSIS_REGIONS];
   if(regions.length<1||regions.length>8||regions.some(r=>r.length>20||!/^[가-힣0-9·()]+$/.test(r)))throw new TypeError('invalid_regions');
@@ -188,7 +225,7 @@ export function statsCatalog(env){
   const live=kosisConnected(env);
   const srcs=liveSources(env);
   const path=live?regionPath.map(r=>r.status==='needs_kosis_key'?{...r,status:'live'}:r):regionPath;
-  return {menus:STATS_MENUS,sources:srcs,regionPath:path,kosis:{connected:live,table:live?{label:KOSIS_POPULATION.label,publisher:KOSIS_POPULATION.publisher}:null},ecos:{connected:ecosConnected(env)},countries,indicators:Object.entries(indicators).map(([id,v])=>({id,...v})),
+  return {menus:STATS_MENUS,sources:srcs,regionPath:path,kosis:{connected:live,table:live?{label:KOSIS_POPULATION.label,publisher:KOSIS_POPULATION.publisher}:null},ecos:{connected:ecosConnected(env)},sgis:{connected:sgisConnected(env)},countries,indicators:Object.entries(indicators).map(([id,v])=>({id,...v})),
     limits:{maxCountries:8,maxYears:30,analysis:LIMITS},asOf:'2026-12-05'};
 }
 function parseSeriesQuery(url){
@@ -215,7 +252,12 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
   if(path===PREFIX+'/app.css')return new Response(head?null:STATS_CSS,{headers:headers('text/css; charset=utf-8')});
   if(path===PREFIX+'/app.js')return new Response(head?null:STATS_JS,{headers:headers('text/javascript; charset=utf-8')});
   if(path===PREFIX+'/api/catalog')return json(statsCatalog(env),200,{'cache-control':'public, max-age=600'});
-  if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(Date.now(),env),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError},ecos:{connected:ecosConnected(env),...upstreamHealth('ecos')}});
+  if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(Date.now(),env),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError},ecos:{connected:ecosConnected(env),...upstreamHealth('ecos')},sgis:{connected:sgisConnected(env),...upstreamHealth('sgis')}});
+  if(path===PREFIX+'/api/sgis/local'){
+    const sg=String(url.searchParams.get('sigungu')||'무안군');if(!/^[가-힣]{2,10}$/.test(sg))return json({ok:false,error:'invalid_region'},400);
+    try{return json({ok:true,...await loadSgisLocal(env,{sigungu:sg,fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600'})}
+    catch(error){return json({ok:false,error:String(error?.message||'sgis_failed').slice(0,60),source:'sgis'},error.status||502,{'retry-after':'60'})}
+  }
   if(path===PREFIX+'/api/ecos/indicators'){
     const months=Number(url.searchParams.get('months')||24);if(!Number.isInteger(months)||months<1||months>60)return json({ok:false,error:'invalid_period'},400);
     try{return json({ok:true,...await loadEcosIndicators(env,{months,fetchImpl,ctx})},200,{'cache-control':'public, max-age=900'})}
@@ -294,7 +336,7 @@ export const STATS_CSS=`:root{--st-ink:#0f1b2d;--st-sub:#5a6577;--st-line:#e3e8e
 .st-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700}.st-live{background:#dcfce7;color:#166534}.st-key{background:#fef3c7;color:#92400e}.st-cat{background:#eef2f8;color:#475569}
 .st-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.st-list li{border:1px solid var(--st-line);border-radius:10px;padding:10px}
 .st-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.st-path span{padding:6px 10px;border-radius:10px;background:var(--st-bg);font-size:.88rem}.st-path b{color:var(--st-gold)}
-.st-kosis{margin:0 0 18px}.st-tablewrap{overflow-x:auto}.st-num{text-align:right;font-variant-numeric:tabular-nums}.st-spark{color:#1d4ed8;vertical-align:middle}.st-src{font-size:.8rem;color:var(--st-sub);word-break:break-all}.st-retry{margin-top:8px;padding:8px 14px;border:1px solid var(--st-line,#d6dbe4);border-radius:10px;background:#fff;font:inherit;cursor:pointer}.st-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.st-muted{color:var(--st-sub);font-size:.88rem}
+.st-kosis{margin:0 0 18px}.st-hl th,.st-hl td{background:#fff7d6;font-weight:700}.st-total th,.st-total td{border-top:2px solid var(--st-line,#d6dbe4);font-weight:700}.st-tablewrap{overflow-x:auto}.st-num{text-align:right;font-variant-numeric:tabular-nums}.st-spark{color:#1d4ed8;vertical-align:middle}.st-src{font-size:.8rem;color:var(--st-sub);word-break:break-all}.st-retry{margin-top:8px;padding:8px 14px;border:1px solid var(--st-line,#d6dbe4);border-radius:10px;background:#fff;font:inherit;cursor:pointer}.st-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.st-muted{color:var(--st-sub);font-size:.88rem}
 .st-foot{color:var(--st-sub);font-size:.8rem;margin:14px 2px}
 @media (max-width:860px){.st-tabs{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:560px){.st-field select,.st-field input{width:100%}.st-hero{padding:20px 16px;border-radius:16px}.st-tabs{grid-template-columns:repeat(3,1fr)}.st-tab{padding:8px;font-size:.82rem}.st-panel{padding:14px}.st-row{flex-direction:column;align-items:stretch}}
@@ -390,6 +432,15 @@ function resultHtml(j){const r=j.result;let h='';
   else if(r.coefficients)h='<div class="st-table"><table><thead><tr><th>term</th><th>B</th><th>SE</th><th>t</th><th>p</th></tr></thead><tbody>'+r.coefficients.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+n4(c.estimate)+'</td><td>'+n4(c.se)+'</td><td>'+n4(c.t)+'</td><td>'+n4(c.p)+'</td></tr>').join('')+'</tbody></table></div>'+kv({n:r.n,R2:r.r2,adjR2:r.adjR2,F:r.F,df1:r.df1,df2:r.df2,p:r.p});
   else h=kv(r)+(r.warning?'<p class="st-alert">기대빈도 5 미만 셀 '+r.lowExpectedCells+'개 — 해석 주의</p>':'');
   return h+'<p class="st-muted">'+esc(j.engine)+' · '+esc(j.note)+'</p>'}
+function sgisBox(){return C.sgis&&C.sgis.connected?'<section class="st-kosis" id="stSgis"><h3>'+(lang==='en'?'Muan-gun by town (SGIS)':'무안군 읍면별 인구·사업체 (SGIS)')+'</h3><p class="st-muted">'+t('loading')+'</p></section>':''}
+async function loadSgis(){const box=$('stSgis');if(!box)return;const title='<h3>'+(lang==='en'?'Muan-gun by town (SGIS)':'무안군 읍면별 인구·사업체 (SGIS)')+'</h3>';const n=v=>v==null?'-':Number(v).toLocaleString('ko-KR');
+ for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('/stats/api/sgis/local',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});
+   const rows=j.rows.map(d=>'<tr'+(d.name==='청계면'?' class="st-hl"':'')+'><th scope="row">'+esc(d.name)+'</th><td class="st-num">'+n(d.population)+'</td><td class="st-num">'+(d.avgAge==null?'-':esc(String(d.avgAge)))+'</td><td class="st-num">'+n(d.households)+'</td><td class="st-num">'+n(d.companies)+'</td><td class="st-num">'+n(d.workers)+'</td></tr>').join('');
+   box.innerHTML=title+'<div class="st-tablewrap"><table class="st-table"><thead><tr><th>'+(lang==='en'?'Town':'읍면')+'</th><th>'+(lang==='en'?'Population':'인구')+'</th><th>'+(lang==='en'?'Avg age':'평균연령')+'</th><th>'+(lang==='en'?'Households':'가구')+'</th><th>'+(lang==='en'?'Businesses':'사업체')+'</th><th>'+(lang==='en'?'Workers':'종사자')+'</th></tr></thead><tbody>'+rows
+    +'<tr class="st-total"><th scope="row">'+esc(j.sigungu)+(lang==='en'?' total':' 전체')+'</th><td class="st-num">'+n(j.total.population)+'</td><td class="st-num">'+(j.total.avgAge==null?'-':esc(String(j.total.avgAge)))+'</td><td class="st-num">'+n(j.total.households)+'</td><td class="st-num">'+n(j.total.companies)+'</td><td class="st-num">'+n(j.total.workers)+'</td></tr></tbody></table></div>'
+    +'<p class="st-src">'+(lang==='en'?'Source':'출처')+' · '+esc(j.publisher)+' · '+(lang==='en'?'population/households':'인구·가구')+' '+esc(String(j.populationYear))+(lang==='en'?', businesses ':', 사업체 ')+esc(String(j.businessYear??'-'))+(lang==='en'?' census':'년 총조사')+' · '+(lang==='en'?'retrieved':'조회 시각')+' '+esc(j.retrievedAt)+'<br><a href="'+esc(j.sourceUrl)+'" rel="noopener" target="_blank">'+esc(j.sourceUrl)+'</a></p>';return}
+  catch(e){if((!e.status||e.status>=500||e.status===429)&&attempt<2){await new Promise(f=>setTimeout(f,attempt?12000:4000));continue}
+   box.innerHTML=title+'<p class="st-alert">'+t('err')+' ('+esc(e.message)+')</p> <button type="button" class="st-retry" id="stSgisRetry">'+t('retry')+'</button>';const b=$('stSgisRetry');if(b)b.onclick=loadSgis;return}}}
 function ecosBox(){return C.ecos&&C.ecos.connected?'<section class="st-kosis" id="stEcos"><h3>'+(lang==='en'?'Key economic indicators (Bank of Korea ECOS)':'주요 경제지표 (한국은행 ECOS)')+'</h3><p class="st-muted">'+t('loading')+'</p></section>':''}
 async function loadEcos(){const box=$('stEcos');if(!box)return;const title='<h3>'+(lang==='en'?'Key economic indicators (Bank of Korea ECOS)':'주요 경제지표 (한국은행 ECOS)')+'</h3>';
  for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('/stats/api/ecos/indicators?months=24',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});
@@ -417,7 +468,7 @@ function render(){
   if(menu==='korea'){P.innerHTML='<p class="st-muted">'+(lang==='en'?(C.kosis&&C.kosis.connected?'KOSIS (live) and World Bank WDI series for Korea. ECOS appears once its key is connected.':'Korea series from World Bank WDI (live). KOSIS/ECOS appear once their keys are connected.'):(C.kosis&&C.kosis.connected?'KOSIS 국가통계(실시간)와 세계은행 WDI의 대한민국 공식 시계열입니다.'+(C.ecos&&C.ecos.connected?' 한국은행 ECOS 경제지표도 실시간으로 보여 줍니다.':' 한국은행 ECOS는 인증키 연결 후 추가됩니다.')+'':'세계은행 WDI의 대한민국 공식 시계열(실시간). KOSIS·한국은행 ECOS는 인증키 연결 후 추가됩니다.'))+'</p>'+kosisBox()+ecosBox()+explorer({lock:'KOR'})+'<h3>'+(lang==='en'?'Korean sources':'대한민국 통계 기관')+'</h3>'+sourcesList('kr');bindExplorer();loadKosis();loadEcos();return}
   if(menu==='world'){if(sel.countries.length<2)sel.countries=['KOR','JPN','USA','WLD'];P.innerHTML=explorer({})+'<h3>'+(lang==='en'?'International sources':'국제기구·세계 통계')+'</h3>'+sourcesList('world');bindExplorer();return}
   if(cat){P.innerHTML=(cat==='economy'?ecosBox():'')+explorer({cat});bindExplorer();if(cat==='economy')loadEcos();return}
-  if(menu==='region'){P.innerHTML='<div class="st-path">'+C.regionPath.map((r,i)=>(i?'<b>›</b>':'')+'<span>'+esc(lang==='en'?r.en:r.ko)+' <small class="st-badge '+(r.status==='live'?'st-live':'st-key')+'">'+esc(STATUS[r.status][lang==='en'?1:0])+'</small></span>').join('')+'</div><p class="st-muted">'+(lang==='en'?'Province-to-district statistics need KOSIS/SGIS keys. Local surveys will be labelled separately from official statistics.':'시도 이하 단계는 KOSIS·SGIS 인증키 연결 후 실제 수치를 보여 줍니다. 상권 단위 자체 조사 자료는 공식 통계와 구분해 표시합니다.')+'</p>'+kosisBox()+explorer({lock:null,multi:true});sel.countries=['WLD','KOR'];bindExplorer();loadKosis();return}
+  if(menu==='region'){P.innerHTML='<div class="st-path">'+C.regionPath.map((r,i)=>(i?'<b>›</b>':'')+'<span>'+esc(lang==='en'?r.en:r.ko)+' <small class="st-badge '+(r.status==='live'?'st-live':'st-key')+'">'+esc(STATUS[r.status][lang==='en'?1:0])+'</small></span>').join('')+'</div><p class="st-muted">'+(lang==='en'?'Province-to-district statistics need KOSIS/SGIS keys. Local surveys will be labelled separately from official statistics.':'시도 이하 단계는 KOSIS·SGIS 인증키 연결 후 실제 수치를 보여 줍니다. 상권 단위 자체 조사 자료는 공식 통계와 구분해 표시합니다.')+'</p>'+kosisBox()+sgisBox()+explorer({lock:null,multi:true});sel.countries=['WLD','KOR'];bindExplorer();loadKosis();loadSgis();return}
   if(menu==='mydata'){P.innerHTML=analysisPanel(false);bindAnalysis();return}
   if(menu==='academic'){P.innerHTML='<p class="st-muted">'+(lang==='en'?'Deterministic engine verified against SciPy/NumPy reference values. Mediation, moderation, factor analysis, CR/AVE/HTMT, bootstrap and forecasting are available; SEM/PLS-SEM is next.':'SciPy·NumPy 기준값과 대조 검증한 자체 계산 엔진입니다. 매개·조절효과, 요인분석, CR·AVE·HTMT, 부트스트래핑, 추세 예측을 제공합니다. SEM·PLS-SEM 경로모형은 다음 단계입니다(현재 미제공).')+'</p>'+analysisPanel(true);bindAnalysis();return}
   if(menu==='ai'){P.innerHTML='<p>'+(lang==='en'?'Search understands plain language and maps it to official indicators. AI never produces statistics: numbers come only from sources or the engine.':'검색창에 문장으로 물으면 공식 지표로 연결합니다. AI는 수치를 만들지 않으며, 모든 숫자는 원출처 또는 계산 엔진에서만 나옵니다. AI 해석 문장 기능은 에코디 AI 연결 후 제공 예정입니다(현재 미제공).')+'</p>';return}
