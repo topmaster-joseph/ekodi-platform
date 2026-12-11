@@ -176,3 +176,13 @@ test('daily 08:00 KST reminder pushes once per event occurrence to the operator 
   await runContactsSchedule(env, { now: noon, push });
   assert.equal(sent.length, 1, 'no reminder outside the 08:00 slot');
 });
+
+test('contacts page paints its own dark colors so phone dark modes keep text readable', () => {
+  const html = read('my/contacts/index.html');
+  const css = read('my/contacts/styles.css');
+  assert.match(html, /<meta name="color-scheme" content="light dark">/);
+  assert.match(html, /data-ekodi-feature="contacts-book"/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-dark-1/);
+  assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512;color-scheme:dark\}/);
+  assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
+});

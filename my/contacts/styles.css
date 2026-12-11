@@ -43,3 +43,30 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
   .ct-tabs button{font-size:.86rem}
 }
 .danger{color:#e5484d}
+
+/* 어두운 모드: 화면이 직접 어두운 색을 칠해서, 삼성 인터넷 등 휴대폰 브라우저의 강제 어둡게 하기가
+ * 밝은 디자인을 뒤집어 어두운 배경 위에 진초록 글자가 남는 문제를 막는다(문자 연결 화면과 같은 방식). */
+@media (prefers-color-scheme:dark){
+html:has(body[data-ekodi-feature="contacts-book"]){background:#0f1512;color-scheme:dark}
+body.my-subpage[data-ekodi-feature="contacts-book"]{--comfort-ink:#e9f1eb;--comfort-muted:#b3c2b8;--comfort-paper:#16211b;--ink:#e9f1eb;--muted:#b3c2b8;--user-ink:#e9f1eb;--user-muted:#b3c2b8;--user-bg:#0f1512;--user-paper:#16211b;--my-ink:#e9f1eb;--my-muted:#b3c2b8;background:#0f1512!important;color:#e9f1eb!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .topbar{background:rgba(15,21,18,.94)!important;border-bottom-color:rgba(255,255,255,.08)!important;box-shadow:none!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .topbar :is(a,strong,nav,button){color:#e9f1eb!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .brand small{color:#9fb0a5!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main,.ct-main h1,.ct-main h2,.ct-main p,.ct-main li,.ct-main label,.ct-main legend,.ct-main strong,.ct-main small,.ct-dday){color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-muted,body.my-subpage[data-ekodi-feature="contacts-book"] .ct-heading p{color:#b3c2b8;opacity:1}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{background:#0f1512}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{background:#16211b!important;color:#e9f1eb!important;border-color:rgba(255,255,255,.22)!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button[aria-selected="true"]{background:#1f6feb!important;border-color:#1f6feb!important;color:#fff!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-upcoming li,.ct-list li,.ct-events){background:#16211b;border-color:rgba(255,255,255,.16)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-upcoming li.today{background:rgba(229,72,77,.18);border-color:#ff8589}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-chip{background:rgba(255,255,255,.12);color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main a:not(.primary){color:#9ed0b4}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main .primary{background:#2f7a52!important;color:#fff!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main input,.ct-main select,.ct-main textarea){background:#0f1512;color:#e9f1eb;border:1px solid rgba(255,255,255,.26)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main .ghost{background:transparent!important;color:#e9f1eb!important;border:1px solid rgba(255,255,255,.28)!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main .ghost.danger,body.my-subpage[data-ekodi-feature="contacts-book"] .danger{color:#ff8589!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor{background:#16211b;color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-status.ok{color:#56d37f}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-status.err{color:#ff8589}
+body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!important;color:#b3c2b8!important}
+}
