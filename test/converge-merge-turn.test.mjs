@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { holdsTurn, olderThan, orchestratorQueue, requiredState, TURN_PENDING_WINDOW_MS, TURN_READY_WINDOW_MS } from '../scripts/lib/converge-merge-turn.mjs';
+import { wakeCandidates, holdsTurn, olderThan, orchestratorQueue, requiredState, TURN_PENDING_WINDOW_MS, TURN_READY_WINDOW_MS } from '../scripts/lib/converge-merge-turn.mjs';
 
 const pr=(number,created,ref=`ai/claude/orch_recovery_${number}`,extra={})=>({number,state:'open',draft:false,base:{ref:'main'},head:{ref,sha:'s'+number},created_at:created,updated_at:created,...extra});
 const now=Date.parse('2026-12-07T00:00:00Z');
@@ -40,5 +40,11 @@ test('MERGE-TURN-FIX-20261212: the queue is read newest-first so >100 open PRs c
   const src=readFileSync(new URL('../scripts/converge-orchestrated-pr-merge.mjs',import.meta.url),'utf8');
   assert.equal((src.match(/\/pulls\?state=open&base=main&per_page=100&sort=created&direction=desc'/g)||[]).length,2);
   assert.ok(!/direction=asc'/.test(src));
-  assert.match(src,/reason:'queue-empty'/);
+  assert.match(src,/reason:'no-active-pr-in-line'/);
+});
+
+test('wake skips weeks-old stalled release PRs and keeps oldest-first among active ones',()=>{
+  const n=Date.parse('2026-12-12T00:00:00Z'),ago=h=>new Date(n-h*3600e3).toISOString();
+  const q=[pr(8868,ago(800),undefined,{updated_at:ago(700)}),pr(12001,ago(5),undefined,{updated_at:ago(1)}),pr(12002,ago(4),undefined,{updated_at:ago(30)}),pr(12003,ago(3),undefined,{updated_at:ago(2)}),pr(12004,ago(2),undefined,{updated_at:ago(0.5)}),pr(12005,ago(1),undefined,{updated_at:ago(0.1)})];
+  assert.deepEqual(wakeCandidates(q,n).map(p=>p.number),[12001,12003,12004]);
 });
