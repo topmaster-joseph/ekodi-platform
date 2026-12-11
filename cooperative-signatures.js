@@ -8,6 +8,7 @@
 //   POST /api/signatures/{id}/cancel          요청 취소(링크 무효)
 //   GET  /api/signatures/{id}/file            업로드된 서명본 내려받기
 //   GET  /api/documents/{key}                 인쇄용 문서(HTML 조각)
+//   POST /api/attachments                     관리자 증빙 첨부(multipart documentKey, file) — 공고 게시 사진·공증 의사록 스캔 등
 // 서명자(로그인 없이 링크 보유 · 헤더 x-ekodi-sign-token):
 //   GET  /api/sign/request                    요청 내용과 인쇄용 문서
 //   POST /api/sign/upload                     서명본 업로드(multipart file · PDF/JPG/PNG/WEBP · 10MB 이하)
@@ -19,6 +20,7 @@
 // - 파일 형식은 내용(매직 바이트)으로 확인한다. 확장자·선언 형식만 믿지 않는다.
 import { COOP_PRINTABLE_DOCUMENTS, SIGNATURE_KINDS, SIGNATURE_RULES, cooperativeDocumentHtml, printableDocumentLabel } from './cooperative-documents.js';
 import { sendOperatorPush, operatorPushReady } from './operator-push.js';
+import { COOP_DOCUMENTS } from './cooperative-registry.js';
 
 export const SIGN_MAX_BYTES = 10 * 1024 * 1024;
 export const SIGN_DEFAULT_DAYS = 14;
@@ -59,8 +61,11 @@ export function validateSignatureRequest(body, state) {
   return { documentKey, kind, founders, days, message: clean(body?.message, 500) };
 }
 
+const documentLabel = key => printableDocumentLabel(key) || COOP_DOCUMENTS.find(([id]) => id === key)?.[1] || key;
+const attachable = key => COOP_DOCUMENTS.some(([id]) => id === key) || COOP_PRINTABLE_DOCUMENTS.some(([id]) => id === key);
+
 const view = (row, now = Date.now()) => ({
-  id: row.id, documentKey: row.document_key, documentLabel: printableDocumentLabel(row.document_key),
+  id: row.id, documentKey: row.document_key, documentLabel: documentLabel(row.document_key), attachment: row.founder_id === 'admin',
   founderId: row.founder_id, signerName: row.signer_name, kind: row.kind, kindLabel: SIGNATURE_KINDS[row.kind] || '',
   message: row.message, status: row.status, expiresAt: row.token_expires_at,
   expired: ['requested', 'rejected', 'uploaded'].includes(row.status) && Date.parse(row.token_expires_at || 0) <= now,
@@ -81,6 +86,36 @@ async function loadRequest(env, coop, id) {
 async function issueToken(days) {
   const token = newSignToken();
   return { token, tokenHash: await sha256Hex(token), expiresAt: new Date(Date.now() + days * 86400000).toISOString() };
+}
+
+async function readUpload(form) {
+  const file = form.get('file');
+  if (!file || typeof file === 'string') fail('COOP_SIGN_FILE_REQUIRED');
+  if (file.size > SIGN_MAX_BYTES) fail('COOP_SIGN_FILE_TOO_LARGE', 413);
+  if (file.size < 100) fail('COOP_SIGN_FILE_TYPE');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniffSignatureFile(bytes);
+  if (!type) fail('COOP_SIGN_FILE_TYPE', 415);
+  return { bytes, type };
+}
+
+async function storeUpload(env, coop, row, { bytes, type }, stamp) {
+  const store = storage(env);
+  if (!store) fail('COOP_SIGN_STORAGE_UNAVAILABLE', 503);
+  const sha = await sha256Hex(bytes);
+  const name = `${coop.publicSlug}-${row.document_key}-${row.signer_name}-${stamp.slice(0, 10)}.${type.ext}`.replace(/[\\/:*?"<>|\s]+/g, '_');
+  const key = `workspace/${coop.slug}/documents/coop-signatures/${row.id}/${stamp.replace(/[:.]/g, '')}-${sha.slice(0, 16)}.${type.ext}`;
+  await store.put(key, bytes, { httpMetadata: { contentType: type.mime }, customMetadata: { workspace: coop.workspaceId, request: row.id, sha256: sha } });
+  return { key, name, mime: type.mime, size: bytes.length, sha };
+}
+
+// 사이트 문서함(사이트 관리자·최고관리자 현황)에도 같은 원본을 기록한다. 실패해도 업로드 자체는 유지한다.
+async function recordDocumentBox(env, coop, row, stored, stamp, note, by) {
+  try {
+    await env.DB.prepare(`INSERT INTO workspace_documents (id, tenant_slug, doc_type, title, holder, issued_on, note, source_url, file_key, file_name, content_type, size_bytes, sha256, status, uploaded_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'active', ?, ?, ?)`).bind('wdoc-' + crypto.randomUUID(), coop.slug, DOC_TYPE[row.document_key] || '기타',
+      `${documentLabel(row.document_key)} · ${row.signer_name}`, row.signer_name, stamp.slice(0, 10), note, stored.key, stored.name, stored.mime, stored.size, stored.sha, by, stamp, stamp).run();
+  } catch (error) { console.warn('cooperative signature document box record skipped', error?.message || error); }
 }
 
 const json = (headers, data, status = 200) => new Response(JSON.stringify(data), { status, headers: headers() });
@@ -113,7 +148,33 @@ export async function handleSignatureAdmin(request, env, coop, path, project, ac
       issued.push({ id, founderId: founder.id, signerName: founder.representative, phone: founder.phone || '', link: signLink(coop, token), expiresAt });
     }
     await env.DB.batch(statements);
-    return json(headers, { ok: true, documentKey: input.documentKey, documentLabel: printableDocumentLabel(input.documentKey), links: issued }, 201);
+    return json(headers, { ok: true, documentKey: input.documentKey, documentLabel: documentLabel(input.documentKey), links: issued }, 201);
+  }
+  if (path === '/api/attachments' && request.method === 'POST') {
+    const origin = request.headers.get('origin');
+    if (origin !== 'https://ekodi.kr' || request.headers.get('sec-fetch-site') === 'cross-site') fail('SAME_ORIGIN_REQUIRED', 403);
+    if (!String(request.headers.get('content-type') || '').toLowerCase().startsWith('multipart/form-data')) fail('COOP_SIGN_FILE_REQUIRED', 415);
+    if (Number(request.headers.get('content-length') || 0) > SIGN_MAX_BYTES + 65536) fail('COOP_SIGN_FILE_TOO_LARGE', 413);
+    let form;
+    try { form = await request.formData(); } catch { fail('COOP_SIGN_FILE_REQUIRED'); }
+    const documentKey = String(form.get('documentKey') || '');
+    if (!attachable(documentKey)) fail('COOP_DOCUMENT_UNKNOWN');
+    const note = clean(form.get('note'), 200);
+    const file = await readUpload(form);
+    const id = 'csr-' + crypto.randomUUID();
+    const stamp = new Date().toISOString();
+    const row = { id, workspace_id: coop.workspaceId, document_key: documentKey, signer_name: '관리자 첨부' };
+    const stored = await storeUpload(env, coop, row, file, stamp);
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO cooperative_signature_requests (id, workspace_id, document_key, founder_id, signer_name, kind, message, status, token_hash, token_expires_at, file_key, file_name, content_type, size_bytes, sha256, uploaded_at, reviewed_at, reviewed_by, created_by, created_at, updated_at)
+          VALUES (?, ?, ?, 'admin', '관리자 첨부', 'either', ?, 'accepted', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, coop.workspaceId, documentKey, note, 'void:' + crypto.randomUUID(), stamp, stored.key, stored.name, stored.mime, stored.size, stored.sha, stamp, stamp, clean(actor, 254), clean(actor, 254), stamp, stamp),
+        env.DB.prepare('INSERT INTO cooperative_signature_events (id, request_id, workspace_id, action, actor, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(crypto.randomUUID(), id, coop.workspaceId, 'attached', clean(actor, 254), `${stored.mime} ${stored.size}B sha256:${stored.sha.slice(0, 16)}`, stamp),
+      ]);
+    } catch (error) { await storage(env).delete(stored.key).catch(() => {}); throw error; }
+    await recordDocumentBox(env, coop, row, stored, stamp, note ? `관리자 첨부 · ${note}` : '관리자 첨부', clean(actor, 254));
+    return json(headers, { ok: true, request: view({ ...row, founder_id: 'admin', kind: 'either', message: note, status: 'accepted', token_expires_at: stamp, file_key: stored.key, file_name: stored.name, content_type: stored.mime, size_bytes: stored.size, uploaded_at: stamp, review_note: '', reviewed_at: stamp, created_at: stamp, updated_at: stamp }) }, 201);
   }
   const action = path.match(/^\/api\/signatures\/([^/]+)\/(reissue|review|cancel|file)$/);
   if (!action) return null;
@@ -187,7 +248,7 @@ export async function handleSignatureSigner(request, env, coop, path, project, {
     let documentHtml = '';
     try { documentHtml = cooperativeDocumentHtml(coop, project.state, row.document_key, { founderId: founder ? row.founder_id : '' }); } catch { documentHtml = ''; }
     return json(headers, { ok: true, coopName: p.name, legalName: p.legalName, contact: { name: p.chair, role: '조합장', phone: chair?.phone || '' },
-      request: { documentKey: row.document_key, documentLabel: printableDocumentLabel(row.document_key), signerName: row.signer_name,
+      request: { documentKey: row.document_key, documentLabel: documentLabel(row.document_key), signerName: row.signer_name,
         kind: row.kind, kindLabel: SIGNATURE_KINDS[row.kind] || '', message: row.message, status: row.status, reviewNote: row.status === 'rejected' ? row.review_note : '',
         expiresAt: row.token_expires_at, uploaded: Boolean(row.file_key), how: SIGNATURE_RULES[row.document_key]?.how || '' },
       documentHtml });
@@ -203,33 +264,20 @@ export async function handleSignatureSigner(request, env, coop, path, project, {
     if (!store) fail('COOP_SIGN_STORAGE_UNAVAILABLE', 503);
     let form;
     try { form = await request.formData(); } catch { fail('COOP_SIGN_FILE_REQUIRED'); }
-    const file = form.get('file');
-    if (!file || typeof file === 'string') fail('COOP_SIGN_FILE_REQUIRED');
-    if (file.size > SIGN_MAX_BYTES) fail('COOP_SIGN_FILE_TOO_LARGE', 413);
-    if (file.size < 100) fail('COOP_SIGN_FILE_TYPE');
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const type = sniffSignatureFile(bytes);
-    if (!type) fail('COOP_SIGN_FILE_TYPE', 415);
+    const upload = await readUpload(form);
     const stamp = new Date().toISOString();
-    const sha = await sha256Hex(bytes);
-    const label = printableDocumentLabel(row.document_key);
-    const safeName = `${coop.publicSlug}-${row.document_key}-${row.signer_name}-${stamp.slice(0, 10)}.${type.ext}`.replace(/[\\/:*?"<>|\s]+/g, '_');
-    const key = `workspace/${coop.slug}/documents/coop-signatures/${row.id}/${stamp.replace(/[:.]/g, '')}-${sha.slice(0, 16)}.${type.ext}`;
-    await store.put(key, bytes, { httpMetadata: { contentType: type.mime }, customMetadata: { workspace: coop.workspaceId, request: row.id, sha256: sha } });
+    const label = documentLabel(row.document_key);
+    const stored = await storeUpload(env, coop, row, upload, stamp);
+    const { key, name: safeName, mime, size, sha } = stored;
     const result = await env.DB.prepare(`UPDATE cooperative_signature_requests SET status = 'uploaded', file_key = ?, file_name = ?, content_type = ?, size_bytes = ?, sha256 = ?, uploaded_at = ?, review_note = '', updated_at = ?
-      WHERE id = ? AND token_hash = ? AND status IN ('requested', 'uploaded', 'rejected')`).bind(key, safeName, type.mime, bytes.length, sha, stamp, stamp, row.id, row.token_hash).run();
+      WHERE id = ? AND token_hash = ? AND status IN ('requested', 'uploaded', 'rejected')`).bind(key, safeName, mime, size, sha, stamp, stamp, row.id, row.token_hash).run();
     if (Number(result.meta?.changes || 0) !== 1) { await store.delete(key).catch(() => {}); fail('COOP_SIGN_LINK_CLOSED', 410); }
-    await event(env, row, 'uploaded', 'link:' + row.signer_name, `${type.mime} ${bytes.length}B sha256:${sha.slice(0, 16)}`);
-    // 사이트 문서함(사이트 관리자·최고관리자 현황)에도 같은 원본을 기록한다. 실패해도 업로드 자체는 유지한다.
-    try {
-      await env.DB.prepare(`INSERT INTO workspace_documents (id, tenant_slug, doc_type, title, holder, issued_on, note, source_url, file_key, file_name, content_type, size_bytes, sha256, status, uploaded_by, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'active', ?, ?, ?)`).bind('wdoc-' + crypto.randomUUID(), coop.slug, DOC_TYPE[row.document_key] || '기타',
-        `${label} 서명본 · ${row.signer_name}`, row.signer_name, stamp.slice(0, 10), `서명·직인 요청 ${row.id} 업로드(검토 전)`, key, safeName, type.mime, bytes.length, sha, 'link:' + row.signer_name, stamp, stamp).run();
-    } catch (error) { console.warn('cooperative signature document box record skipped', error?.message || error); }
+    await event(env, row, 'uploaded', 'link:' + row.signer_name, `${mime} ${size}B sha256:${sha.slice(0, 16)}`);
+    await recordDocumentBox(env, coop, row, stored, stamp, `서명·직인 요청 ${row.id} 업로드(검토 전)`, 'link:' + row.signer_name);
     try {
       if (operatorPushReady(env)) await sendOperatorPush(env, { title: `${project.state.profile.name} 서명본 도착`, body: `${row.signer_name} · ${label} — 확인해 주세요.`, targetPath: `/${coop.publicSlug}/admin#documents` });
     } catch (error) { console.warn('cooperative signature push skipped', error?.message || error); }
-    return json(headers, { ok: true, status: 'uploaded', documentLabel: label, fileName: safeName, size: bytes.length }, 201);
+    return json(headers, { ok: true, status: 'uploaded', documentLabel: label, fileName: safeName, size }, 201);
   }
   return null;
 }

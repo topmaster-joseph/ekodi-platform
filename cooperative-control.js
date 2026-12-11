@@ -242,7 +242,7 @@ export async function routeCooperative(request, env) {
       const signed = await handleSignatureSigner(request, env, coop, path, await loadCooperativeProject(env.DB, coop), { headers });
       return signed || json({ ok: false, code: 'COOP_ROUTE_NOT_FOUND' }, 404);
     }
-    const signatureAdmin = path === '/api/signatures' || path.startsWith('/api/signatures/') || path.startsWith('/api/documents/');
+    const signatureAdmin = path === '/api/signatures' || path.startsWith('/api/signatures/') || path.startsWith('/api/documents/') || path === '/api/attachments';
     const administrative = path === '/api/project' || path === '/api/export' || signatureAdmin;
     const access = await resolveCooperativeAccess(request, env, coop, { administrative, platformContext });
     if (!access.allowed) return json({ ok: false, code: access.code }, access.status);
