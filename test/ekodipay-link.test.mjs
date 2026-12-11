@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  createLink, listLinks, closeLink, cancelLinkPayment, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
+  createLink, listLinks, closeLink, cancelLinkPayment, saveSettlement, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
 } from '../ekodipay-link.js';
 // operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
 const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
 const PII = /(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})|([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/;
 
-const migration = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8')
+  + readFileSync(new URL('../migrations/202612120900_ekodipay_link_settings.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://ekodi.kr';
 
 function createD1(sqlite) {
@@ -323,4 +324,30 @@ test('goods guard: intangible sites never use the physical-only MID q_ekodib62hb
   assert.equal(list.digitalReady, false); assert.equal(list.goods.homepage, 'digital'); assert.equal(list.goods.print, 'physical');
   const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
   assert.match(admin, /실물 상품 전용/); assert.doesNotMatch(admin, /홈페이지 제작 1차 계약금/);
+});
+
+test('settlement account: operator saves it in D1, shown only in the admin list, never on the customer page', async () => {
+  const { env, sqlite } = setup();
+  const save = (value, who = 'joseph@ekodi.kr', origin = ORIGIN) => saveSettlement(env, req(`${LINK_BASE}/api/settings/settlement`, { method: 'POST', body: { value }, origin }), { fetcher: user(who) });
+  assert.equal((await save('농협 301-0000-0000-11 에코디비즈', 'someone@gmail.com')).status, 403);
+  assert.equal((await save('농협 301-0000-0000-11 에코디비즈', 'joseph@ekodi.kr', 'https://evil.example')).status, 403);
+  assert.equal((await save('계좌번호 없음')).status, 400);
+  assert.equal((await save('농협 301-0000-0000-11 에코디비즈')).status, 200);
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('topmaster.joseph@gmail.com') })).json();
+  assert.equal(list.settlement, '농협 301-0000-0000-11 에코디비즈');
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM ekodipay_link_audit WHERE action='settlement.updated'").get().n, 1);
+  const link = await makeLink(env);
+  const page = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${link.id}`), env)).text();
+  assert.doesNotMatch(page, /301-0000-0000-11/);
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.doesNotMatch(admin, /301-0000-0000-11/, 'admin HTML is static; the account arrives only through the authenticated API');
+  assert.match(admin, /정산계좌/);
+  // compact one-line rows: every form field sits in a label|input grid row
+  assert.equal((admin.match(/<div class="f"><label for=/g) || []).length, 6);
+  assert.match(admin, /grid-template-columns:6\.2em 1fr/);
+  assert.match(admin, /main\{max-width:560px;margin:0 auto;padding:12px 8px 32px\}/);
+  // the settings table missing (before migration) must not break the list
+  const { env: bare } = setup();
+  bare.DB = { ...bare.DB, prepare: sql => /ekodipay_link_settings/.test(sql) ? { bind: () => ({ first: async () => { throw new Error('no such table'); } }) } : env.DB.prepare(sql) };
+  assert.equal((await listLinks(bare, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).status, 200);
 });

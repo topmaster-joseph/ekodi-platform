@@ -6,7 +6,8 @@
 // 고정한다. 순수 함수인데도 단위 시험이 없었던 것이 방치의 한 원인이었다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyLiveSiteAiFleet, eligibleLiveSites, PROOF_MESSAGE_MAX } from '../scripts/verify-ekodi-site-ai-live.mjs';
+import { verifyLiveSiteAiFleet, eligibleLiveSites, PROOF_MESSAGE_MAX, ALLOWED_SITE_AI_STATUSES } from '../scripts/verify-ekodi-site-ai-live.mjs';
+import { SITE_AI_VERIFIED_STATUSES } from '../ekodi-site-ai-fleet-readonly.js';
 
 const detailPathOf = site => new URL(site.canonicalUrl).pathname.replace(/\/$/, '') + '/admin/services';
 
@@ -44,11 +45,11 @@ test('정직한 응답은 통과한다', () => {
 });
 
 test('어긋난 항목을 이름과 기대·실제 값으로 말한다', () => {
+  // status 'unverified' 인 행에서 이 값들은 모두 불변식을 깬다.
   const cases = [
     ['siteAiRunningVerified', true],
     ['siteAiRegistrationVerified', true],
     ['workspaceIdVerified', true],
-    ['siteAiStatus', 'active'],
     ['detailPath', '/wrong/path'],
   ];
   for (const [field, bad] of cases) {
@@ -67,12 +68,14 @@ test('어긋난 항목을 이름과 기대·실제 값으로 말한다', () => {
 
 test('여러 항목이 어긋나면 모두 말한다', () => {
   const payload = honestPayload();
+  // 불변식 아래에서 실제로 셋이 어긋나는 모습: 상태는 '미검증' 인데 등록됐다고
+  // 하고, 가동 중이라고 하고, 상세경로까지 다르다.
   payload.entries[0] = {
     ...payload.entries[0],
-    siteAiRegistrationVerified: true, siteAiStatus: 'active', detailPath: '/x',
+    siteAiRegistrationVerified: true, siteAiRunningVerified: true, detailPath: '/x',
   };
   assert.throws(() => verifyLiveSiteAiFleet(payload), error => {
-    for (const field of ['siteAiRegistrationVerified', 'siteAiStatus', 'detailPath']) {
+    for (const field of ['siteAiRegistrationVerified', 'siteAiRunningVerified', 'detailPath']) {
       assert.ok(error.message.includes(field), '하나만 말하고 멈췄다: ' + error.message);
     }
     return true;
@@ -158,4 +161,85 @@ test('실패 메시지 상한이 최악의 진단을 자르지 않는다', () =>
     '다섯 항목이 모두 어긋나면 상한(' + PROOF_MESSAGE_MAX + '자)에서 잘린다: ' + message.length + '자');
   // 상한이 무한이어도 안 된다 — 로그가 터진다.
   assert.ok(PROOF_MESSAGE_MAX <= 2000, '상한이 사실상 없어졌다');
+});
+
+// ── 스냅숏이 아니라 불변식 ────────────────────────────────────────
+//
+// 2026-12-12: 이 증명은 본래 '어떤 사이트AI 도 검증되지 않았다' 를 요구했다.
+// pizzamaru 의 사이트AI 가 실제로 등록되자(status 'ready') 매번 실패했고,
+// 사흘 넘게 방치되었다. 플릿은 거짓을 말하지 않았다 — 요구가 낡았다.
+//
+// 아래 시험들이 '지금 무엇을 보호하는가' 를 정한다. 느슨해지면 여기서 깨진다.
+
+const withEntry = over => {
+  const payload = honestPayload();
+  payload.entries[0] = { ...payload.entries[0], ...over };
+  return payload;
+};
+
+test('등록된 사이트AI 가 정직하게 보고하면 통과한다 (ready, 가동 아님)', () => {
+  // 2026-12-12 운영에서 실제로 본 모습이다.
+  const out = verifyLiveSiteAiFleet(withEntry({
+    siteAiRegistrationVerified: true, siteAiStatus: 'ready', siteAiRunningVerified: false,
+  }));
+  assert.equal(out.siteCount, eligibleLiveSites().length);
+});
+
+test('가동 중이 아닌데 가동 중이라 하면 걸린다', () => {
+  for (const status of Object.keys(SITE_AI_VERIFIED_STATUSES).filter(s => s !== 'active')) {
+    assert.throws(() => verifyLiveSiteAiFleet(withEntry({
+      siteAiRegistrationVerified: true, siteAiStatus: status, siteAiRunningVerified: true,
+    })), error => {
+      assert.match(error.message, /siteAiRunningVerified/, status);
+      return true;
+    }, status + ' 에서 가동 중 주장이 통과했다');
+  }
+  // active 일 때는 참이어야 하고, 거짓이면 그것도 어긋남이다.
+  assert.doesNotThrow(() => verifyLiveSiteAiFleet(withEntry({
+    siteAiRegistrationVerified: true, siteAiStatus: 'active', siteAiRunningVerified: true,
+  })));
+  assert.throws(() => verifyLiveSiteAiFleet(withEntry({
+    siteAiRegistrationVerified: true, siteAiStatus: 'active', siteAiRunningVerified: false,
+  })), /siteAiRunningVerified/);
+});
+
+test('상태 없이 등록됨이라 하면 걸린다', () => {
+  assert.throws(() => verifyLiveSiteAiFleet(withEntry({
+    siteAiRegistrationVerified: true, siteAiStatus: 'unverified',
+  })), /siteAiRegistrationVerified/);
+  // 반대도 마찬가지 — 상태는 있는데 등록됨이 아니라고 하면 어긋남이다.
+  assert.throws(() => verifyLiveSiteAiFleet(withEntry({
+    siteAiRegistrationVerified: false, siteAiStatus: 'ready',
+  })), /siteAiRegistrationVerified/);
+});
+
+test('작업공간 신원 검증은 어떤 상태에서도 주장할 수 없다', () => {
+  for (const status of ALLOWED_SITE_AI_STATUSES) {
+    assert.throws(() => verifyLiveSiteAiFleet(withEntry({
+      workspaceIdVerified: true,
+      siteAiStatus: status,
+      siteAiRegistrationVerified: status !== 'unverified',
+      siteAiRunningVerified: status === 'active',
+    })), /workspaceIdVerified/, status);
+  }
+});
+
+test('모르는 상태는 아는 상태 목록과 함께 거부한다', () => {
+  for (const status of ['running', 'ACTIVE', '', null, 'ready ', 42]) {
+    assert.throws(() => verifyLiveSiteAiFleet(withEntry({ siteAiStatus: status })), error => {
+      assert.match(error.message, /site_ai_fleet_unknown_status:/, JSON.stringify(status));
+      assert.ok(error.message.includes(eligibleLiveSites()[0].id));
+      assert.match(error.message, /아는 상태: /, '무엇이 허용되는지 말하지 않는다');
+      return true;
+    }, JSON.stringify(status));
+  }
+});
+
+test('허용 상태 목록은 플릿 모듈에서 끌어온다', () => {
+  // 베껴 적으면 상태가 하나 늘 때 증명이 조용히 어긋난다.
+  assert.deepEqual(
+    [...ALLOWED_SITE_AI_STATUSES].sort(),
+    ['unverified', ...Object.keys(SITE_AI_VERIFIED_STATUSES)].sort(),
+    '허용 상태 목록이 플릿 모듈과 어긋났다',
+  );
 });
