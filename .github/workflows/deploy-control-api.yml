@@ -200,6 +200,10 @@ on:
       - 'site-chrome-runtime.js'
       - 'site-ai-desk-ui.js'
       - 'ekodi-site-ai-authority.js'
+      - 'ekodi-site-ai-roster.js'
+      - 'ekodi-site-ai-report-store.js'
+      - 'ekodi-site-ai-directive-store.js'
+      - 'site-ai-inbox-control.js'
       - 'ekodi-covenant-objectives.js'
       - 'ekodi-command-ledger.js'
       - 'ekodi-pulse-runtime.js'
@@ -468,6 +472,10 @@ on:
       - 'site-chrome-runtime.js'
       - 'site-ai-desk-ui.js'
       - 'ekodi-site-ai-authority.js'
+      - 'ekodi-site-ai-roster.js'
+      - 'ekodi-site-ai-report-store.js'
+      - 'ekodi-site-ai-directive-store.js'
+      - 'site-ai-inbox-control.js'
       - 'ekodi-covenant-objectives.js'
       - 'ekodi-command-ledger.js'
       - 'ekodi-pulse-runtime.js'
@@ -621,7 +629,7 @@ jobs:
           node --check homepage-followup-alert.js
           node --test test/operator-notify-entrypoint.test.mjs test/operator-push.test.mjs
           node --test test/cooperative-admin-grants.test.mjs
-          node --test test/site-ai-desk.test.mjs test/site-ai-change-governance.test.mjs test/ekodi-site-ai-authority.test.mjs test/ekodi-site-ai-fleet-readonly.test.mjs test/ekodi-site-ai-fleet-verification.test.mjs test/ekodi-site-ai-fleet-wiring.test.mjs
+          node --test test/site-ai-desk.test.mjs test/site-ai-change-governance.test.mjs test/ekodi-site-ai-authority.test.mjs test/ekodi-site-ai-fleet-readonly.test.mjs test/ekodi-site-ai-fleet-verification.test.mjs test/ekodi-site-ai-fleet-wiring.test.mjs test/ekodi-site-ai-roster.test.mjs test/ekodi-site-ai-report-store.test.mjs test/ekodi-site-ai-directive-store.test.mjs test/site-ai-inbox-control.test.mjs
           bash -n scripts/apply-d1-migrations-with-retry.sh
           grep -Fq 'main = "mission-control-entry-worker.js"' wrangler.api.toml
           grep -Fq 'binding = "LIVE_RECORDINGS_BUCKET"' wrangler.api.toml
