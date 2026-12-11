@@ -343,7 +343,7 @@ body:has(.hero-split) .mission-site-header nav a{font-size:clamp(.81rem,.9vw,.89
 }
 .mission-home .hero .actions{gap:.45rem;margin-top:.6rem}
 .mission-home .hero .actions .button{min-height:38px;padding:.5rem .82rem;font-size:.81rem}
-.mission-home .mission-home-photo{height:clamp(185px,21vw,260px);min-height:0!important}
+.mission-home .mission-home-photo{height:clamp(224px,21vw,260px);min-height:0!important}
 .mission-home .mission-home-photo-fallback{min-height:0;height:100%;padding:clamp(.8rem,2vw,1.35rem)}
 .mission-home .mission-home-photo-fallback strong{font-size:clamp(1.35rem,2.2vw,2.15rem)}
 .mission-home .mission-home-current{padding:.75rem 0 1rem}
@@ -429,7 +429,7 @@ body:has(.hero-split) .mission-site-header nav a{font-size:clamp(.81rem,.9vw,.89
 @media(max-width:900px){
   .mission-home .hero-split{grid-template-columns:minmax(0,1fr)!important;gap:.8rem}
   .mission-home .hero h1{font-size:clamp(1.8rem,4.8vw,2.7rem)!important}
-  .mission-home .mission-home-photo{height:clamp(165px,27vw,215px)}
+  .mission-home .mission-home-photo{height:clamp(224px,27vw,260px)}
 }
 @media(max-width:520px){
   .mission-home .hero-split{padding:.55rem 0 .85rem!important}
@@ -437,7 +437,7 @@ body:has(.hero-split) .mission-site-header nav a{font-size:clamp(.81rem,.9vw,.89
   .mission-home .hero .lead{font-size:.86rem!important;line-height:1.52}
   .mission-home .hero .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .mission-home .hero .actions .button{white-space:normal;text-align:center;font-size:.76rem}
-  .mission-home .mission-home-photo{height:160px}
+  .mission-home .mission-home-photo{height:224px}
   .mission-home .mission-home-photo-fallback strong{font-size:1.42rem}
   .mission-home-current .mission-saturday-card .mission-saturday-date{padding:.55rem .75rem}
   .mission-home-current .mission-saturday-date strong{font-size:1.05rem!important}
