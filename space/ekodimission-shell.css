@@ -304,3 +304,23 @@ main.subpage .sub-hero{padding-top:.7rem;padding-bottom:1.35rem}
 
 /* Mission-owned purpose appears only on Mission home; all subpages are independent. */
 .mission-home .mission-purpose-statement{margin:1.05rem 0 1.3rem;padding:.78rem 1rem;max-width:65ch;border:1px solid rgba(111,129,137,.17);border-left:3px solid var(--mission-accent);border-radius:0 12px 12px 0;background:rgba(111,129,137,.055);text-align:left}.mission-home .mission-purpose-statement span{display:block;margin-bottom:.35rem;font-size:.7rem;letter-spacing:.095em;line-height:1.4;font-weight:800;opacity:.73}.mission-home .mission-purpose-statement p{margin:0;line-height:1.72;font-size:clamp(.88rem,1.4vw,1rem);word-break:keep-all}@media(max-width:390px){.mission-home .mission-purpose-statement{padding:.7rem .8rem;margin:.85rem 0 1.05rem}}
+/* 2026-12-11 menu refinement: layered paper panel with depth, clear rows and a pointer. */
+.mission-nav-menu{min-width:212px;padding:.4rem;gap:.15rem;border:1px solid rgba(49,92,70,.14);border-radius:1.05rem;
+  background:linear-gradient(180deg,rgba(255,254,250,.97),rgba(250,246,237,.97));
+  -webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 2px 4px rgba(23,32,25,.06),0 12px 24px rgba(23,32,25,.1),0 30px 60px rgba(23,32,25,.12);
+  transform-origin:top right;animation:mission-menu-in .16s ease-out}
+.mission-nav-menu a{position:relative;display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:42px;padding:.55rem .8rem;border-radius:.7rem;font-size:.9rem;font-weight:750;letter-spacing:-.01em}
+.mission-nav-menu a::after{content:'›';font-size:1.05rem;line-height:1;color:rgba(49,92,70,.45);transition:transform .15s ease}
+.mission-nav-menu a+a{box-shadow:0 -1px 0 rgba(49,92,70,.07)}
+.mission-nav-menu a:hover,.mission-nav-menu a:focus-visible{background:linear-gradient(90deg,#e9f0e6,#f3f6ef);color:var(--mission-accent);box-shadow:none}
+.mission-nav-menu a:hover::after,.mission-nav-menu a:focus-visible::after{transform:translateX(2px);color:var(--mission-accent)}
+.mission-nav-menu a[aria-current="page"]{background:var(--mission-accent);color:#fff}
+.mission-nav-menu a[aria-current="page"]::after{color:#fff}
+.mission-nav-mobile[open] summary{background:var(--mission-accent);border-color:var(--mission-accent);color:#fff}
+@keyframes mission-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.mission-nav-menu{animation:none}}
+@media(max-width:620px){
+  .mission-site-header,.site-footer{padding-left:.8rem;padding-right:.8rem}
+  .mission-nav-mobile .mission-nav-menu{width:min(240px,calc(100vw - 1.6rem))}
+}

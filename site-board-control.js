@@ -135,8 +135,17 @@ async function dynamicDomainRoute(request,env){
   return Object.freeze({siteId,tenantSlug:siteId,basePath:'/board',subPath:url.pathname.slice('/board'.length)||'/'});
 }
 
+// Schema DDL and the weekly Saturday rows are idempotent, so one successful run per
+// D1 binding per isolate is enough. Re-running them on every read made the logged-in
+// Saturday GET exceed the 9 s client timeout ("signal timed out", 2026-12-11).
+const SCHEMA_READY=new WeakSet();
 async function ensureSchema(env){
   if(!env?.DB?.prepare)throw new Error('board_db_unavailable');
+  if(SCHEMA_READY.has(env.DB))return;
+  await ensureSchemaBatch(env);
+  SCHEMA_READY.add(env.DB);
+}
+async function ensureSchemaBatch(env){
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_instances (
       board_id TEXT PRIMARY KEY,
@@ -515,6 +524,21 @@ export function missionSaturdayLastPast(nextSaturday){
 }
 export const MISSION_COAL_SATURDAY=Object.freeze({date:'2026-12-05',time:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달'});
 async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
+  // One read decides whether any write is needed; most reads then skip all five writes.
+  const until=missionSaturdayFollowing(nextSaturday,7);
+  const DEF="venue='에코디교회' AND title='토요 성경토론과 함께하는 식사' AND status='scheduled'";
+  const need=await env.DB.prepare(`SELECT
+    (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date=?) AS has_until,
+    (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date<? AND status='scheduled') AS stale,
+    (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND (
+       (meeting_date='2026-11-07' AND starts_at='11:00' AND ${DEF}) OR
+       (meeting_date='2026-12-05' AND starts_at='11:00' AND ${DEF}) OR
+       (meeting_date>'2026-11-07' AND meeting_date>=? AND starts_at='17:00' AND ${DEF}))) AS fix`)
+    .bind(boardId,until,boardId,today,boardId,today).first().catch(()=>null);
+  if(need&&Number(need.has_until)>0&&Number(need.stale)===0&&Number(need.fix)===0)return;
+  await missionEnsureWeeklyDatesOnce(env,boardId,today,nextSaturday);
+}
+async function missionEnsureWeeklyDatesOnce(env,boardId,today,nextSaturday){
   // A single, idempotent D1 statement registers every Saturday since 2024-02-03.
   // INSERT OR IGNORE preserves operator changes (cancelled/rescheduled) and prior replies.
   // Read-time synthesis needs no fixed cron; the window rolls indefinitely.
