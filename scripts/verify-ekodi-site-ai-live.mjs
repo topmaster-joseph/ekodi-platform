@@ -5,11 +5,15 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import sites from '../config/site-lifecycle-registry.json' with {type:'json'};
 import capabilities from '../config/capability-registry.json' with {type:'json'};
+import {SITE_AI_VERIFIED_STATUSES} from '../ekodi-site-ai-fleet-readonly.js';
 
 export const ORIGIN='https://ekodi.kr';
 // 실패 메시지 상한. 진단이 문장 중간에서 끊기지 않을 만큼 넉넉하되, 로그가
 // 터지지 않을 만큼 제한한다.
 export const PROOF_MESSAGE_MAX=600;
+// 플릿이 쓸 수 있는 상태. 어휘를 베껴 적지 않고 플릿 모듈에서 끌어온다 —
+// 베껴 적으면 상태가 하나 늘 때 증명이 조용히 어긋난다.
+export const ALLOWED_SITE_AI_STATUSES=Object.freeze(['unverified',...Object.keys(SITE_AI_VERIFIED_STATUSES)]);
 const BASE='/api/control/ai/v8/site-ai';
 const MAX_BYTES=180000;
 const ALLOWED_SITE=/^https:\/\/ekodi\.kr\/[a-z0-9-]+\/?$/;
@@ -53,11 +57,28 @@ export function verifyLiveSiteAiFleet(data){
     // 사람마다 원인을 처음부터 다시 추측해야 했다. 검사는 '틀렸다' 가 아니라
     // '무엇이 어떻게 틀렸다' 를 말해야 한다 — 그러지 않으면 빨간 레인이 방치된다.
     const expectedDetailPath=new URL(item.canonicalUrl).pathname.replace(/\/$/,'')+'/admin/services';
+    const status=row.siteAiStatus;
+
+    // 2026-12-12: 이 증명은 본래 '어떤 사이트AI 도 검증되지 않았다' 를 요구했다.
+    // 그것은 보호가 아니라 세상의 스냅숏이었고, pizzamaru 의 사이트AI 가 실제로
+    // 등록되자(status 'ready') 매번 실패하기 시작했다. 플릿은 거짓을 말하지
+    // 않았다 — ekodi-site-ai-fleet-readonly.js 는 D1 에서 상태를 읽었을 때에만
+    // 검증됨을 싣는다.
+    //
+    // 그래서 스냅숏이 아니라 불변식을 건다: 플릿은 자기 상태가 받쳐 주는 것보다
+    // 더 주장할 수 없다. 이쪽이 실제 보호다 — 등록되지 않았는데 '등록됨' 이라
+    // 하거나, 가동 중이 아닌데 '가동 중' 이라 하면 여기서 걸린다.
+    if(!ALLOWED_SITE_AI_STATUSES.includes(status)){
+      fail('site_ai_fleet_unknown_status:'+item.id+':'+JSON.stringify(status)
+        +' (아는 상태: '+ALLOWED_SITE_AI_STATUSES.join(', ')+')');
+    }
     const mismatches=[
-      ['siteAiRunningVerified',row.siteAiRunningVerified,false],
-      ['siteAiRegistrationVerified',row.siteAiRegistrationVerified,false],
+      // 가동 검증은 상태가 active 일 때에만 참이다.
+      ['siteAiRunningVerified',row.siteAiRunningVerified,status==='active'],
+      // 등록 검증은 D1 에서 상태를 읽었을 때에만 참이다.
+      ['siteAiRegistrationVerified',row.siteAiRegistrationVerified,status!=='unverified'],
+      // 작업공간 신원은 이 경로로 검증되지 않는다 — 어떤 상태에서도 참일 수 없다.
       ['workspaceIdVerified',row.workspaceIdVerified,false],
-      ['siteAiStatus',row.siteAiStatus,'unverified'],
       ['detailPath',row.detailPath,expectedDetailPath],
     ].filter(([,actual,expected])=>actual!==expected);
     if(mismatches.length){

@@ -26,6 +26,7 @@ on:
       - 'test/print-pay.test.mjs'
       - 'ekodipay-link.js'
       - 'migrations/202612091800_ekodipay_links.sql'
+      - 'migrations/202612120900_ekodipay_link_settings.sql'
       - 'test/ekodipay-link.test.mjs'
       - 'migrations/0201_qtin_group_orders.sql'
       - 'migrations/0202_qtin_buyer_accounts.sql'
@@ -161,6 +162,7 @@ jobs:
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202611240210_qtin_order_approval.sql
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612090100_print_pay_orders.sql
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612091800_ekodipay_links.sql
+          npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612120900_ekodipay_link_settings.sql
       - name: Deploy production worker
         shell: bash
         run: |
