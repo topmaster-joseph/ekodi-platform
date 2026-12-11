@@ -9,6 +9,7 @@ const KIND={birthday:'생일',anniversary:'결혼기념일',memorial:'기일',ot
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 let state={entries:[],upcoming:[],google:{accounts:[]},reminders:{}};
 let editing=null;
+const ERR={MAIL_GOOGLE_NOT_CONFIGURED:'Google 연결 열쇠 미등록(위 노란 상자)',CONTACTS_SCOPE_REQUIRED:'주소록 권한 연결 필요',MAIL_ACCOUNT_NOT_CONNECTED:'구글 권한 연결 필요',CONTACTS_GOOGLE_NOT_LINKED:'Google 계정 선택 필요'};
 
 const returnTo=new URL(location.href);returnTo.hash='';
 const authUrl=new URL('https://ekodi.kr/auth/?site=my');authUrl.searchParams.set('return_to',returnTo.href);
@@ -65,17 +66,26 @@ function renderGoogle(){
   $('syncGoogle').disabled=!acc?.contactsScope;
   $('unlinkGoogle').hidden=!g.linkedAccountId;
   const when=g.lastSyncAt?new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(g.lastSyncAt)):'아직 없음';
-  if(!$('googleStatus').dataset.sticky)status('googleStatus',g.linkedAccountId?`연동됨 · 마지막 동기화 ${when}${g.lastError?` · 확인 필요: ${g.lastError}`:''}`:'아직 연동하지 않았습니다.',g.lastError?'err':'');
+  if(!$('googleStatus').dataset.sticky)status('googleStatus',g.linkedAccountId?`연동됨 · 마지막 동기화 ${when}${g.lastError?` · 확인 필요: ${ERR[g.lastError]||g.lastError}`:''}`:'아직 연동하지 않았습니다.',g.lastError?'err':'');
 }
 async function loadSetup(){
   try{
     const d=await api('/api/mail/control/google-oauth-setup');
     if(d.clientId)$('gClientLink').href='https://console.cloud.google.com/auth/clients/'+encodeURIComponent(d.clientId)+'?project=ekodi-platform';
+    $('gSetup').querySelectorAll('ol,.ct-row').forEach(el=>{el.hidden=false});
     $('gSetup').hidden=Boolean(d.configured&&d.credentialKeyReady);
     if(!d.credentialKeyReady)status('gSetupState','메일 암호화 키가 아직 준비되지 않았습니다(시스템 조치 필요).','err');
     return Boolean(d.configured&&d.credentialKeyReady);
-  }catch{$('gSetup').hidden=true;return null}
+  }catch(error){
+    // 최고관리자가 아닌 계정으로 로그인한 경우: 열쇠 등록은 최고관리자만 가능하므로 계정 전환을 안내한다.
+    $('gSetup').hidden=false;
+    $('gSetup').querySelectorAll('ol,.ct-row').forEach(el=>{el.hidden=error.code==='OPERATOR_ONLY'});
+    status('gSetupState',error.code==='OPERATOR_ONLY'?`지금 ${state.me||'다른 계정'}으로 로그인되어 있어 열쇠를 등록할 수 없습니다. 아래 「계정 바꾸기」로 최고관리자 계정(topmaster.joseph@gmail.com 또는 joseph@ekodi.kr)으로 다시 로그인해 주세요.`:error.message,'err');
+    $('gSetupState').insertAdjacentHTML('beforeend',error.code==='OPERATOR_ONLY'?` <a href="${esc(switchUrl())}">계정 바꾸기</a>`:'');
+    return null;
+  }
 }
+function switchUrl(){const u=new URL('https://ekodi.kr/auth/?site=my&select_account=1');u.searchParams.set('return_to','https://ekodi.kr/my/contacts/#google');return u.toString()}
 $('gSave').addEventListener('click',async()=>{
   const v=$('gSecret').value.trim();
   if(!/^GOCSPX-[A-Za-z0-9_-]{20,64}$/.test(v)){status('gSetupState','GOCSPX-로 시작하는 값을 그대로 붙여넣어 주세요.','err');return}
@@ -86,6 +96,7 @@ $('gSave').addEventListener('click',async()=>{
 async function load(){
   const days=$('upcomingDays').value;
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
+  if(state.me){$('whoami').hidden=false;$('whoami').innerHTML=`로그인 계정: <b>${esc(state.me)}</b> · <a href="${esc(switchUrl())}">계정 바꾸기</a>`}
   renderUpcoming();renderList();renderGoogle();
 }
 
