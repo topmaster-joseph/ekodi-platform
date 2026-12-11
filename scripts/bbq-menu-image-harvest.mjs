@@ -52,21 +52,27 @@ for (const url of categories) {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await settle();
     await collect(url);
-    const sel = '[role="tab"], nav button, ul li button';
-    const count = Math.min((await page.$$(sel)).length, 30);
-    for (let i = 0; i < count; i++) {
-      try { const t = (await page.$$(sel))[i]; const label = (await t.innerText()).trim(); await t.click({ timeout: 3000 }); await settle(); await collect(label); } catch {}
-    }
     log.push({ url, products: products.size });
   } catch (error) { log.push({ url, error: String(error.message || error).slice(0, 200) }); }
 }
+let pageImages = null;
+page.on('response', async (res) => {
+  if (!pageImages) return;
+  const t = res.headers()['content-type'] || '';
+  if (!t.startsWith('image/') || !res.ok() || !/static\.bbqorder\.co\.kr/.test(res.url())) return;
+  try { const body = await res.body(); pageImages.push({ url: res.url(), type: t, body }); } catch {}
+});
 for (const p of products.values()) {
   if (p.src && !p.src.startsWith('data:')) continue;
   try {
-    await page.goto(p.href, { waitUntil: 'domcontentloaded', timeout: 30000 }); await settle();
-    p.src = await page.$$eval('main img, img', (imgs) => { const big = imgs.filter((i) => i.naturalWidth >= 200 && !/logo|symbol/i.test(i.src)); return big[0] ? (big[0].currentSrc || big[0].src) : ''; });
-    if (!p.text.length) p.text = [(await page.title())];
-  } catch {}
+    pageImages = [];
+    await page.goto(p.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
+    const best = pageImages.filter((x) => x.body.length > 8000 && !/logo|icon|symbol|banner/i.test(x.url)).sort((x, y) => y.body.length - x.body.length)[0];
+    if (best) { p.src = best.url; bodies.set(best.url, { type: best.type, body: best.body }); }
+    p.pageImageCount = pageImages.length;
+  } catch (e) { p.pageError = String(e.message || e).slice(0, 120); }
+  pageImages = null;
 }
 const manifest = [];
 let n = 0;
@@ -91,6 +97,6 @@ for (const p of products.values()) {
 }
 const hosts = [...new Set([...seenImages.keys()].map((u) => new URL(u).host))];
 await fs.writeFile(path.join(OUT, 'manifest.json'), JSON.stringify({ harvestedAt: new Date().toISOString(), start: START, log, imageHosts: hosts, products: manifest }, null, 1));
-console.log('MANIFEST ' + JSON.stringify(manifest.map((m) => ({ id: m.id, alt: m.alt, text: (m.text || []).slice(0, 4), src: String(m.src || '').slice(0, 160), file: m.file, status: m.status, error: m.error }))));
+console.log('MANIFEST ' + JSON.stringify(manifest.map((m) => ({ id: m.id, alt: m.alt, text: (m.text || []).slice(0, 4), src: String(m.src || '').slice(0, 160), file: m.file, pageImageCount: m.pageImageCount, pageError: m.pageError, status: m.status, error: m.error }))));
 console.log(JSON.stringify({ ok: n > 0, products: products.size, images: n, categories: categories.size, imageHosts: hosts }));
 await browser.close();
