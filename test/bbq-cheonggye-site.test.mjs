@@ -108,13 +108,14 @@ test('approved premium storefront keeps photographic hero, anchor routes and ind
   assert.match(html,/바삭함의 기준,/);
   assert.match(html,/오늘도 <em>BBQ<\/em>/);
   assert.match(html,/class="hero-photo"/);
-  assert.match(html,/images\.unsplash\.com\/photo-1742936401708-dd1b132f06db/);
-  assert.match(html,/images\.unsplash\.com\/photo-1624153064067-566cae78993d/);
-  assert.match(html,/images\.unsplash\.com\/photo-1766589221324-656419e4c844/);
-  assert.match(html,/사진은 메뉴 연출 예시이며 BBQ 본사 제품 사진이 아닙니다/);
+  // 2026-12-11 owner direction: BBQ HQ official product photos replace stock photography.
+  assert.doesNotMatch(html,/images\.unsplash\.com/);
+  assert.match(html,/class="hero-plate"/);
+  assert.ok((html.match(/https:\/\/img\.bbq\.co\.kr:449\/uploads\/bbq_d\/thumbnail\//g)||[]).length>=4);
+  assert.match(html,/사진은 BBQ 본사 공식 제품 이미지입니다/);
   assert.match(html,/황금올리브치킨™/);
-  assert.match(html,/오리지날 양념치킨/);
-  assert.match(html,/매장별 판매 메뉴와 가격은 공식 주문 화면에서 확인/);
+  assert.match(html,/황\.양\.반/);
+  assert.match(html,/뿜치킹/);
   assert.match(html,/청계점 전용 주문 링크 확인 중/);
   assert.doesNotMatch(html,/<h[1-6][^>]*>[^<]*EKODI/);
   assert.doesNotMatch(html,/매장 자체 안내 페이지입니다|교육 원문·조리 지침은/);
