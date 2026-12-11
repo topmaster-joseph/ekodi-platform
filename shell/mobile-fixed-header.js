@@ -136,8 +136,17 @@ function textOnly(element){
   if(element.children.length>2)return false;
   return true;
 }
+function markBoxed(){
+  document.querySelectorAll('main > :is(section,.section,article),[role="main"] > :is(section,.section,article),[data-ekodi-user-canvas] > :is(section,.section,article)').forEach(section=>{
+    const css=getComputedStyle(section);
+    const bg=css.backgroundColor;const hasBg=(bg&&bg!=='transparent'&&!/rgba\([^)]*,\s*0\)$/.test(bg))||css.backgroundImage!=='none';
+    const hasBorder=parseFloat(css.borderLeftWidth)>0&&css.borderLeftStyle!=='none';
+    if(hasBg||hasBorder||css.boxShadow!=='none')section.setAttribute('data-ekodi-mobile-boxed','');
+  });
+}
 function sweep(){
   if(root())return;
+  try{markBoxed();}catch{}
   const scope=document.querySelector('main,[role="main"],[data-ekodi-user-canvas]')||document.body;
   if(!scope)return;
   scope.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(heading=>{
