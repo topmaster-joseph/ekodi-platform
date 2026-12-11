@@ -541,6 +541,39 @@ function normalizeMember(body = {}) {
   const phone = Object.prototype.hasOwnProperty.call(body, 'phone') ? { phoneEdit:String(body.phone ?? '').replace(/[<>]/g,'').trim().slice(0,30) } : {};
   return { joinedAt:cheonggyeDate(body.joinedAt), category:String(body.category||'').trim(), store:String(body.store||'').trim(), name:String(body.name||'').trim(), amount:cheonggyeAmount(body.amount), note:String(body.note||'').trim(), year:cheonggyeYear(body.year), ...phone };
 }
+// 2026-12-11 회장 요청: 상인회 가입신청자·대상자 전체명단(2023~24 설문 응답 + 가입대상 목록)을 정리한 '상가명부' 탭.
+// 같은 스프레드시트(정회원 명단)에 두고 관리자 메뉴 「상가 전체명부」에서 읽고 고친다. 보증금·월세·건의사항(비밀보장)은 옮기지 않았다.
+// 열: A 번호 · B 구분 · C 상호 · D 대표자 · E 연락처 · F 주소 · G 사업자번호 · H 업종 · I 위치 · J 정회원번호 · K 최초접수 · L 메모
+const CHEONGGYE_STORES_SHEET = '상가명부';
+const CHEONGGYE_STORES_LAST_ROW = 1000;
+export const CHEONGGYE_STORE_STATUSES = Object.freeze(['정회원','미가입(설문응답)','가입대상','가입거절','빈점포','폐업']);
+const CHEONGGYE_STORE_FIELDS = Object.freeze(['status','store','rep','phone','address','bizNo','category','area','memberNo','firstAt','memo']);
+const storeText = (value, max) => String(value ?? '').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max);
+export function normalizeStoreRecord(body = {}) {
+  const r = { status:storeText(body.status,20), store:storeText(body.store,60), rep:storeText(body.rep,40), phone:storeText(body.phone,40), address:storeText(body.address,100),
+    bizNo:storeText(body.bizNo,20), category:storeText(body.category,30), area:storeText(body.area,30), memberNo:String(body.memberNo ?? '').replace(/[^\d]/g,'').slice(0,4), firstAt:storeText(body.firstAt,20), memo:storeText(body.memo,300) };
+  if (!CHEONGGYE_STORE_STATUSES.includes(r.status) || !r.store) return null;
+  return r;
+}
+const storeRow = r => CHEONGGYE_STORE_FIELDS.map(key => r[key] ?? '');
+export async function cheonggyeStoreList(access) {
+  const data = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values/${encodeURIComponent(cheonggyeA1(CHEONGGYE_STORES_SHEET, `A2:L${CHEONGGYE_STORES_LAST_ROW}`))}?valueRenderOption=FORMATTED_VALUE`);
+  return (data.values||[]).map((v,i) => ({ row:i+2, no:Number(v[0]||0)||null, ...Object.fromEntries(CHEONGGYE_STORE_FIELDS.map((key,k) => [key, String(v[k+1]??'')])) })).filter(r => r.store);
+}
+export async function cheonggyeStoreUpdate(access, row, record) {
+  const rows = await cheonggyeStoreList(access);
+  if (!rows.some(r => r.row === row)) return false;
+  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `B${row}:L${row}`), majorDimension:'ROWS', values:[storeRow(record)] }] }) });
+  return true;
+}
+export async function cheonggyeStoreAppend(access, record) {
+  const rows = await cheonggyeStoreList(access);
+  const row = Math.max(1, ...rows.map(r => r.row)) + 1;
+  if (row > CHEONGGYE_STORES_LAST_ROW) throw new Error('CHEONGGYE_STORES_FULL');
+  const no = Math.max(0, ...rows.map(r => r.no || 0)) + 1;
+  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `A${row}:L${row}`), majorDimension:'ROWS', values:[[String(no), ...storeRow(record)]] }] }) });
+  return { row, no };
+}
 async function cheonggyeAudit(env, session, action, memberNo, detail = '') {
   const createdAt = new Date().toISOString();
   const event = { scope:CHEONGGYE_SCOPE, action, memberNo:memberNo||null, adminEmail:String(session?.email||''), detail:String(detail).slice(0,500), createdAt };
@@ -908,6 +941,23 @@ export async function handleGoogleDriveStorageControl(request, env) {
     if(!member.joinedAt||!member.category||!member.store||!member.name)return json({error:'가입일, 업종, 상호, 성명을 확인해 주세요.',code:'CHEONGGYE_MEMBER_INVALID'},400,auth.response.headers);
     try{const no=await cheonggyeAppend(env,member);await cheonggyeAudit(env,auth.session,'create',no,`${member.store}/${member.name}`);return json({ok:true,no},201,auth.response.headers);}
     catch(error){console.error('Cheonggye member create failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'Google Sheet에 회원을 등록하지 못했습니다.',code:'CHEONGGYE_SHEET_WRITE_FAILED'},502,auth.response.headers);}
+  }
+  if (url.pathname === `${BASE}/cheonggye-members/stores` && request.method === 'GET') {
+    try { const {access}=await cheonggyeAccess(env); const stores=await cheonggyeStoreList(access); return json({ok:true,scope:CHEONGGYE_SCOPE,stores,statuses:CHEONGGYE_STORE_STATUSES,count:stores.length,sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,sheet:CHEONGGYE_STORES_SHEET,checkedAt:new Date().toISOString()},200,auth.response.headers); }
+    catch(error){console.error('Cheonggye store list failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'상가명부를 읽을 수 없습니다.',code:'CHEONGGYE_STORES_READ_FAILED'},502,auth.response.headers);}
+  }
+  if (url.pathname === `${BASE}/cheonggye-members/stores` && request.method === 'POST') {
+    const record=normalizeStoreRecord(await request.json().catch(()=>({})));
+    if(!record)return json({error:'구분과 상호를 확인해 주세요.',code:'CHEONGGYE_STORE_INVALID'},400,auth.response.headers);
+    try{const {access}=await cheonggyeAccess(env);const added=await cheonggyeStoreAppend(access,record);await cheonggyeAudit(env,auth.session,'store-create',null,`row ${added.row} ${record.status}/${record.store}`);return json({ok:true,...added},201,auth.response.headers);}
+    catch(error){console.error('Cheonggye store create failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'상가명부에 추가하지 못했습니다.',code:'CHEONGGYE_STORES_WRITE_FAILED'},502,auth.response.headers);}
+  }
+  const cheonggyeStoreMatch=url.pathname.match(new RegExp(`^${BASE}/cheonggye-members/stores/(\\d+)$`));
+  if (cheonggyeStoreMatch && request.method === 'PUT') {
+    const row=Number(cheonggyeStoreMatch[1]);const record=normalizeStoreRecord(await request.json().catch(()=>({})));
+    if(!record||row<2||row>CHEONGGYE_STORES_LAST_ROW)return json({error:'구분과 상호를 확인해 주세요.',code:'CHEONGGYE_STORE_INVALID'},400,auth.response.headers);
+    try{const {access}=await cheonggyeAccess(env);const found=await cheonggyeStoreUpdate(access,row,record);if(!found)return json({error:'상가명부 줄을 찾을 수 없습니다.',code:'CHEONGGYE_STORE_NOT_FOUND'},404,auth.response.headers);await cheonggyeAudit(env,auth.session,'store-update',null,`row ${row} ${record.status}/${record.store}`);return json({ok:true,row},200,auth.response.headers);}
+    catch(error){console.error('Cheonggye store update failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'상가명부를 수정하지 못했습니다.',code:'CHEONGGYE_STORES_WRITE_FAILED'},502,auth.response.headers);}
   }
   const cheonggyeMemberMatch=url.pathname.match(new RegExp(`^${BASE}/cheonggye-members/(\\d+)$`));
   if(cheonggyeMemberMatch&&request.method==='PUT'){
