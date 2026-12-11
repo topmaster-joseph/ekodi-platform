@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMenuImageResolver, renderStorePhotoMenu, storePhotoMenuCss, menuKey } from '../store-photo-menu.js';
+import { createMenuImageResolver, renderStorePhotoMenu, storePhotoMenuCss, menuKey, menuIconKind } from '../store-photo-menu.js';
 import { groupStoreMenu } from '../store-menu-groups.js';
 import { PIZZAMARU_CATALOG_SNAPSHOT } from '../pizzamaru-catalog-snapshot.js';
 import { renderBbqCheonggyePage, bbqCheonggyeCss } from '../bbq-cheonggye-site.js';
@@ -86,4 +86,14 @@ test('owner hide switch: RPC is owner/admin-scoped, audited, and never publishes
   assert.match(admin, /rpc\('store_menu_set_homepage_visibility'/);
   assert.match(admin, /홈페이지 메뉴 표시 관리/);
   assert.match(admin, /bindHomepageMenuVisibility\(\);/);
+});
+
+test('icon tiles follow the category label first', () => {
+  assert.equal(menuIconKind({ name: '황올반+BBQ양념반' }, '치킨 · 양념/반반/시즈닝'), 'chicken');
+  assert.equal(menuIconKind({ name: '순살 변경' }, '치킨 부위 변경'), 'option');
+  assert.equal(menuIconKind({ name: '뿜치킹 감자튀김' }, '사이드'), 'side');
+  assert.equal(menuIconKind({ name: '치킨무' }, '소스·기타'), 'sauce');
+  assert.equal(menuIconKind({ name: '생맥주 500cc' }, '주류'), 'beer');
+  assert.equal(menuIconKind({ name: '콜라 1.25L' }, '음료'), 'drink');
+  assert.equal(menuIconKind({ name: '치즈 크러스트' }, '피자 사이드'), 'side');
 });
