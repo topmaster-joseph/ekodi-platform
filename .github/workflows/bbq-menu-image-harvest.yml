@@ -17,7 +17,7 @@ jobs:
           node-version: '24'
       - name: Install Chromium
         run: |
-          npm install --no-save --package-lock=false playwright@1.55.1
+          npm install --no-save --package-lock=false playwright@1.55.1 sharp@0.34.4
           npx playwright install --with-deps chromium
       - name: Harvest BBQ HQ menu photos
         run: node scripts/bbq-menu-image-harvest.mjs

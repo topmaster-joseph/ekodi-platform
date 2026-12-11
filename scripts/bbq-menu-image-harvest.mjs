@@ -5,6 +5,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 
 const OUT = process.env.OUT_DIR || 'artifacts/bbq-menu-images';
 const START = 'https://bbq.co.kr/categories/17';
@@ -13,7 +14,13 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ locale: 'ko-KR', viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();
 const seenImages = new Map();
-page.on('response', (res) => { const t = res.headers()['content-type'] || ''; if (t.startsWith('image/') && res.ok()) seenImages.set(res.url(), t); });
+const bodies = new Map();
+page.on('response', async (res) => {
+  const t = res.headers()['content-type'] || '';
+  if (!t.startsWith('image/') || !res.ok()) return;
+  seenImages.set(res.url(), t);
+  if (/bbqorder|bbq\.co\.kr/.test(res.url()) && !bodies.has(res.url()) && bodies.size < 400) { try { bodies.set(res.url(), { type: t, body: await res.body() }); } catch {} }
+});
 const log = [];
 async function settle() {
   await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
@@ -66,16 +73,24 @@ let n = 0;
 for (const p of products.values()) {
   if (!p.src || p.src.startsWith('data:')) { manifest.push({ ...p, file: null }); continue; }
   try {
-    const res = await page.request.get(p.src, { headers: { referer: 'https://bbq.co.kr/' }, timeout: 30000 });
-    const type = res.headers()['content-type'] || '';
-    if (!res.ok() || !type.startsWith('image/')) { manifest.push({ ...p, file: null, status: res.status(), type }); continue; }
+    let got = bodies.get(p.src);
+    if (!got) {
+      const res = await page.request.get(p.src, { headers: { referer: 'https://bbq.co.kr/' }, timeout: 30000 });
+      const t = res.headers()['content-type'] || '';
+      if (!res.ok() || !t.startsWith('image/')) { manifest.push({ ...p, file: null, status: res.status(), type: t }); continue; }
+      got = { type: t, body: await res.body() };
+    }
+    const type = got.type;
     const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : type.includes('avif') ? 'avif' : 'jpg';
     const file = `${p.id}.${ext}`;
-    await fs.writeFile(path.join(OUT, file), await res.body());
+    await fs.writeFile(path.join(OUT, file), got.body);
+    // Small same-origin thumbnail (192px WebP) printed to the job log: the session can read logs but not artifacts.
+    try { const thumb = await sharp(got.body).resize(192, 192, { fit: 'cover' }).webp({ quality: 78 }).toBuffer(); console.log(`THUMB ${p.id} ${thumb.toString('base64')}`); } catch (e) { console.log(`THUMBERR ${p.id} ${String(e.message).slice(0, 80)}`); }
     manifest.push({ ...p, file, type }); n++;
   } catch (error) { manifest.push({ ...p, file: null, error: String(error.message || error).slice(0, 160) }); }
 }
 const hosts = [...new Set([...seenImages.keys()].map((u) => new URL(u).host))];
 await fs.writeFile(path.join(OUT, 'manifest.json'), JSON.stringify({ harvestedAt: new Date().toISOString(), start: START, log, imageHosts: hosts, products: manifest }, null, 1));
+console.log('MANIFEST ' + JSON.stringify(manifest.map((m) => ({ id: m.id, alt: m.alt, text: (m.text || []).slice(0, 4), src: String(m.src || '').slice(0, 160), file: m.file, status: m.status, error: m.error }))));
 console.log(JSON.stringify({ ok: n > 0, products: products.size, images: n, categories: categories.size, imageHosts: hosts }));
 await browser.close();
