@@ -5,8 +5,10 @@
 // - 서명·직인이 필요한 서류와 그 대상(SIGNATURE_RULES)을 한곳에서 정의한다. 서명 요청 기능과 화면이 같은 규칙을 쓴다.
 import { cooperativeCharter } from './cooperative-charter.js';
 import { cooperativePreparation } from './cooperative-preparation.js';
+import { COOP_DOCUMENTS, COOP_FILING_OFFICE } from './cooperative-registry.js';
 
 export const COOP_PRINTABLE_DOCUMENTS = Object.freeze([
+  ['report', '설립신고서(작성 보조본)'],
   ['charter', '정관'],
   ['notice', '창립총회 개최 공고문'],
   ['minutes', '창립총회 의사록'],
@@ -15,11 +17,14 @@ export const COOP_PRINTABLE_DOCUMENTS = Object.freeze([
   ['budget', '수입·지출 예산서'],
   ['capital', '출자자명부(출자 1좌 금액·인수 좌수)'],
   ['founders', '발기인 및 설립동의자 명부'],
+  ['infoconsent', '행정정보 공동이용 사전동의서(임원)'],
   ['consent', '설립동의서(개인별)'],
 ]);
 
 // signers: 'all' 모든 명부 인원 · 'chair' 조합장(발기인 대표) · 'none' 서명 불필요
 export const SIGNATURE_RULES = Object.freeze({
+  report: Object.freeze({ required: true, signers: 'chair', who: '신고인(이사장)', how: '서명 또는 날인 · 공식 서식에 옮겨 적어 제출' }),
+  infoconsent: Object.freeze({ required: true, signers: 'chair', who: '임원 각자(이사장·이사·감사)', how: '본인 서명 또는 날인' }),
   charter: Object.freeze({ required: true, signers: 'all', who: '발기인 전원', how: '기명날인 또는 서명' }),
   notice: Object.freeze({ required: false, signers: 'chair', who: '발기인 대표', how: '날인(선택)' }),
   minutes: Object.freeze({ required: true, signers: 'all', who: '의장과 창립총회에서 선출된 설립동의자 3인 이상', how: '기명날인 또는 서명 · 등기용 공증 때 인감 날인 여부 확인' }),
@@ -56,6 +61,17 @@ function signatureTable(rows, { extra = [] } = {}) {
 }
 
 const BODIES = {
+  report(coop, state) {
+    const p = state.profile;
+    const chair = state.founders.find(f => f.position === 'chair-designate') || { representative: p.chair };
+    const shares = state.founders.reduce((n, f) => n + (f.shares || 0), 0);
+    const attachments = COOP_DOCUMENTS.filter(([key]) => key !== 'report').map(([, label]) => `<li>${esc(label)}</li>`).join('');
+    return `<section class="print-body"><p class="print-note">공식 서식은 ${esc(COOP_FILING_OFFICE.forms)}에 있습니다. 이 문서는 서식에 옮겨 적을 내용을 조합 저장값으로 미리 채운 작성 보조본입니다.</p><table class="print-table"><tbody><tr><th>명칭</th><td>${esc(p.legalName || coop.legalName)}</td></tr><tr><th>주된 사무소 소재지</th><td>${p.officeConfirmed && p.office ? esc(p.office) : wide}</td></tr><tr><th>대표자(이사장)</th><td>${esc(chair.representative)} · 생년월일 ${blank} · 주소 ${wide}</td></tr><tr><th>설립 목적</th><td>${esc(p.purpose || '')}</td></tr><tr><th>사업구역</th><td>${p.businessArea ? esc(p.businessArea) : blank}</td></tr><tr><th>조합원 수</th><td>${state.founders.length}명 (발기인 및 설립동의자)</td></tr><tr><th>출자 1좌 금액·총 출자</th><td>${won(p.shareUnit)} · ${shares ? `${shares}좌 ${won(shares * p.shareUnit)}` : blank}</td></tr><tr><th>창립총회 개최일</th><td>${dateText(state.dates.foundingMeetingDate)}</td></tr></tbody></table><h2>첨부서류</h2><ol>${attachments}</ol><p>「협동조합 기본법」에 따라 위와 같이 협동조합의 설립을 신고합니다.</p></section><section class="print-sign"><p class="print-date">${dateText(state.dates.filingDate)}</p><p class="print-right">신고인(이사장) ${esc(chair.representative)} ${seal}</p><p class="print-right">${esc(p.jurisdiction || '시·도지사')} 귀하 (접수: ${esc(COOP_FILING_OFFICE.name)})</p></section>`;
+  },
+  infoconsent(coop, state, signers) {
+    const p = state.profile;
+    return signers.map(f => `<section class="print-body print-page"><h2>행정정보 공동이용 사전동의서</h2><p>본인은 ${esc(p.legalName)} 설립신고 업무 처리와 관련하여 담당 공무원이 행정정보의 공동이용을 통하여 본인에 관한 정보를 확인하는 것에 동의합니다. 동의하지 않는 경우에는 해당 서류를 본인이 직접 제출해야 합니다.</p><dl class="print-facts"><dt>성명</dt><dd>${esc(f.representative)}</dd><dt>직위</dt><dd>${f.position === 'chair-designate' ? '이사장' : blank} (이사장·이사·감사)</dd><dt>생년월일</dt><dd>${blank}</dd><dt>확인할 정보</dt><dd>관할기관 공식 서식에 적힌 항목</dd></dl><p class="print-date">${dateText('')}</p><p class="print-right">동의자 ${esc(f.representative)} ${seal}</p><p class="print-note">임원만 제출합니다. 공식 서식은 ${esc(COOP_FILING_OFFICE.forms)}에서 확인하세요.</p></section>`).join('');
+  },
   charter(coop, state, signers) {
     const text = cooperativeCharter(coop, state).split('\n부칙\n')[0];
     const body = text.split('\n').slice(2).join('\n');

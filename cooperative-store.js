@@ -90,7 +90,7 @@ export function normalizeCooperativeState(input, coop, previous = cooperativeIni
   }
   if ('documents' in input) {
     state.documents = Object.fromEntries(COOP_DOCUMENTS.map(([key]) => {
-      const d = input.documents?.[key] || previous.documents[key];
+      const d = input.documents?.[key] || previous.documents?.[key] || { status: 'pending', note: '' };
       return [key, { status: choice(d.status, ['pending', 'draft', 'prepared', 'reviewed']), note: text(d.note, 1000) }];
     }));
   }
@@ -120,6 +120,8 @@ export async function loadCooperativeProject(db, coop) {
   if (!row) throw Object.assign(new Error('COOP_PROJECT_NOT_PROVISIONED'), { status: 503, code: 'COOP_PROJECT_NOT_PROVISIONED' });
   const state = JSON.parse(row.snapshot_json);
   state.progress = readCooperativeProgress(state.progress, coop);
+  // 제출서류 목록이 늘어나도 기존 저장본이 깨지지 않게 빠진 항목은 '준비 전'으로 채운다.
+  state.documents = Object.fromEntries(COOP_DOCUMENTS.map(([key]) => [key, state.documents?.[key] || { status: 'pending', note: '' }]));
   return { state, revision: Number(row.revision), updatedAt: row.updated_at };
 }
 
