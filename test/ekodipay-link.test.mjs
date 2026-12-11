@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  createLink, listLinks, closeLink, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
+  createLink, listLinks, closeLink, cancelLinkPayment, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
 } from '../ekodipay-link.js';
 // operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
 const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
@@ -209,4 +209,65 @@ test('admin login returns to the payment-link admin (owner report 2026-12-09: lo
   assert.match(html, /ekodi_token/); assert.match(html, /\/auth\/v1\/verify/);
   assert.match(admin.headers.get('content-security-policy'), /connect-src 'self' https:\/\/renzehysxirjilvdxacv\.supabase\.co/);
   assert.doesNotMatch(html, /site=my/);
+});
+
+async function paidOrder(env, body = {}) {
+  const link = await makeLink(env, body);
+  const { data } = await checkout(env, link.id);
+  const r = await confirmLinkPayment(env, { paymentKey: 'pk_live_paid01', orderId: data.orderId, amount: 330000 }, { toss: tossOk() });
+  assert.equal(r.ok, true);
+  return { link, orderId: data.orderId };
+}
+const cancelReq = (body, opt = {}) => req(`${LINK_BASE}/api/payments/cancel`, { method: 'POST', body, ...opt });
+
+test('cancel & refund: operator only, reason required, Toss CANCELED verified, idempotent key, ledger + notice', async () => {
+  const { env, sqlite, notices } = setup();
+  const { orderId } = await paidOrder(env);
+  const calls = [];
+  const toss = async (e, profile, path, opt) => { calls.push({ profile, path, opt }); return { orderId, status: 'CANCELED' }; };
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('someone@gmail.com'), toss })).status, 403);
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }, { origin: 'https://evil.example' }), { fetcher: user('joseph@ekodi.kr'), toss })).status, 403);
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '' }), { fetcher: user('joseph@ekodi.kr'), toss })).status, 400);
+  assert.equal(calls.length, 0);
+  const ok = await cancelLinkPayment(env, cancelReq({ orderId, reason: '시험 결제 취소' }), { fetcher: user('joseph@ekodi.kr'), toss });
+  assert.equal(ok.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, '/v1/payments/pk_live_paid01/cancel');
+  assert.deepEqual(calls[0].opt.body, { cancelReason: '시험 결제 취소' });
+  assert.equal(calls[0].opt.idempotencyKey, `paylink-cancel-${orderId}`);
+  assert.equal(sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(orderId).status, 'canceled');
+  assert.match(notices.at(-1).subject, /결제 취소/);
+  const audit = sqlite.prepare("SELECT actor, detail FROM ekodipay_link_audit WHERE action='payment.canceled'").get();
+  assert.equal(audit.actor, 'operator:joseph@ekodi.kr'); assert.equal(audit.detail, '시험 결제 취소');
+  // 두 번째 취소는 토스를 다시 부르지 않는다
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '다시' }), { fetcher: user('joseph@ekodi.kr'), toss })).status, 409);
+  assert.equal(calls.length, 1);
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  const p = list.links[0].payments[0];
+  assert.equal(p.status, 'canceled'); assert.equal(p.refundable, false); assert.ok(p.canceledAt);
+});
+
+test('cancel failure or unconfirmed Toss state keeps the ledger as paid', async () => {
+  const { env, sqlite } = setup();
+  const { orderId } = await paidOrder(env);
+  const failing = async () => { const e = new Error('취소 가능 금액 초과'); e.code = 'NOT_CANCELABLE_AMOUNT'; throw e; };
+  const r1 = await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('joseph@ekodi.kr'), toss: failing });
+  assert.equal(r1.status, 502); assert.match((await r1.json()).error, /취소 가능 금액 초과/);
+  const r2 = await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('joseph@ekodi.kr'), toss: async () => ({ orderId, status: 'PARTIAL_CANCELED' }) });
+  assert.equal(r2.status, 502);
+  assert.equal(sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(orderId).status, 'paid');
+  // 이미 토스에서 취소된 건은 조회로 확인 후 장부를 맞춘다
+  const already = async (e, profile, path) => { if (path.endsWith('/cancel')) { const x = new Error('이미 취소'); x.code = 'ALREADY_CANCELED_PAYMENT'; throw x; } return { orderId, status: 'CANCELED' }; };
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('joseph@ekodi.kr'), toss: already })).status, 200);
+  assert.equal(sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(orderId).status, 'canceled');
+});
+
+test('virtual-account payments are not refundable here (refund account needed)', async () => {
+  const { env, sqlite } = setup();
+  const { orderId } = await paidOrder(env);
+  sqlite.prepare("UPDATE ekodipay_link_payments SET payment_method='가상계좌' WHERE id=?").run(orderId);
+  const r = await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('joseph@ekodi.kr'), toss: async () => { throw new Error('must not call'); } });
+  assert.equal(r.status, 409);
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /취소·환불/);
 });
