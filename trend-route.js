@@ -231,7 +231,7 @@ export const TREND_CSS=`:root{--tr-ink:#0d1626;--tr-sub:#5b6678;--tr-line:#e4e8e
 .tr-hero-top{position:relative;display:flex;justify-content:space-between;align-items:center}
 .tr-brand{margin:0;letter-spacing:.16em;font-size:.8rem;opacity:.9}.tr-brand b{color:var(--tr-gold)}
 .tr-lang{border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;border-radius:999px;padding:4px 12px;font-weight:700;cursor:pointer}
-.tr-hero h1{position:relative;margin:.5em 0 .8em;font-size:clamp(1.3rem,3.1vw,2.05rem);font-weight:800;letter-spacing:-.02em;max-width:720px}
+.tr-hero h1,#ekodiTrend .tr-hero h1{position:relative;margin:.5em 0 .8em;line-height:1.3;font-size:clamp(1.3rem,3.1vw,2.05rem);font-weight:800;letter-spacing:-.02em;max-width:720px}
 .tr-search{position:relative;display:flex;gap:8px;background:#fff;border-radius:14px;padding:6px;max-width:720px}
 .tr-search input{flex:1;min-width:0;border:0;outline:0;font-size:1rem;padding:10px 12px;color:var(--tr-ink);background:transparent}
 .tr-search button{border:0;border-radius:10px;background:var(--tr-accent);color:#fff;font-weight:700;padding:0 18px;cursor:pointer}
@@ -259,7 +259,10 @@ button.tr-name{border:0;background:none;font:inherit;font-weight:700;text-align:
 .tr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-head h2{margin:0;font-size:1.3rem}.tr-key.c0{color:#0e7c6b}.tr-key.c1{color:#c9a24a}.tr-key.c2{color:#1f5eff}.tr-key.c3{color:#03a94d}.tr-hl{background:#fbf3dc}
 .tr-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .tr-retry{margin-top:8px;padding:8px 14px;border:1px solid #d6dbe4;border-radius:10px;background:#fff;font:inherit;cursor:pointer}.tr-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.tr-muted{color:var(--tr-sub);font-size:.88rem}.tr-foot{color:var(--tr-sub);font-size:.8rem;margin:14px 2px}
-@media (max-width:720px){.tr-grid{grid-template-columns:1fr}.tr-hero{padding:22px 16px;border-radius:16px}.tr-art{width:220px;height:220px;right:-60px}.tr-panel,.tr-detail{padding:14px}}
+@media (max-width:720px){.tr-grid{grid-template-columns:1fr}#ekodiTrend.tr-wrap{padding:0 6px 40px;line-height:1.4}#ekodiTrend .tr-hero{margin:8px 0 10px;padding:14px 12px 12px;border-radius:14px}#ekodiTrend .tr-hero h1{font-size:1.25rem;line-height:1.3;margin:.35em 0 .55em}.tr-search{padding:4px}.tr-search input{padding:8px 10px;font-size:.95rem}.tr-search button{padding:0 14px}.tr-scope{margin-top:8px;padding:3px}.tr-scope button{padding:4px 11px;font-size:.85rem}.tr-art{width:180px;height:180px;right:-60px;top:-50px}
+.tr-tabs{gap:4px;margin:0 0 8px}.tr-tab{padding:6px 11px;font-size:.86rem}.tr-panel,.tr-detail{padding:10px;border-radius:12px}
+.tr-chips{gap:4px;margin:0 0 8px}.tr-chip{padding:4px 9px;font-size:.82rem}.tr-rank li{grid-template-columns:22px 1fr auto;gap:6px;padding:7px 0}.tr-block{padding-top:8px;margin-top:8px}.tr-table th,.tr-table td{padding:4px 5px}.tr-foot{margin:8px 2px}}
+/* 2026-12-11 owner (mobile screenshot): '좌우 여백 및 줄간격 줄여줘' — compact phone layout. */
 @media print{.tr-hero,.tr-tabs,.tr-panel,.tr-row{display:none!important}.tr-detail{border:0}body.tr-print-report .tr-panel{display:block!important;border:0}body.tr-print-report .tr-detail{display:none!important}}`;
 
 export const TREND_JS=`(()=>{'use strict';
