@@ -19,7 +19,7 @@ test('휴대폰 세부내역·예산표는 PC처럼 한 줄 표로 보이고 옆
   assert.match(css, /\.cgma-acc-table table\.ledger\{min-width:720px\}/);
   assert.match(css, /\.cgma-acc-table table\.budget\{min-width:640px\}/);
   assert.match(css, /\.cgma-acc-table\{overflow-x:auto/);
-  assert.match(readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8'), /cgma-accounting-ui\.js\?v=accounting-20261209-header/);
+  assert.match(readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8'), /cgma-accounting-ui\.js\?v=accounting-20261212-accounts2/);
 });
 
 test('저장 후 안내는 문자열만 표시한다([object Object] 방지)', () => {
