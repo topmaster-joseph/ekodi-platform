@@ -1,6 +1,6 @@
 import { CONVERGE_MAX_RUNS_PER_HEAD, CONVERGE_RUN_BUDGET_MS, mayHandOff, pendingPollDelayMs, requiredChecksToHeal, workflowsToRedispatch } from './lib/converge-stuck-check.mjs';
 import { isGetRequest, mintReadToken } from './lib/github-app-token.mjs';
-import { TURN_MAX_HOLDER_CHECKS, TURN_WAKE_COUNT, holdsTurn, olderThan, orchestratorQueue, requiredState } from './lib/converge-merge-turn.mjs';
+import { TURN_MAX_HOLDER_CHECKS, holdsTurn, olderThan, orchestratorQueue, requiredState, wakeCandidates } from './lib/converge-merge-turn.mjs';
 import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
@@ -200,9 +200,9 @@ async function wakeNextInLine(){
   try{
     const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=desc');
     if(!r.ok||!Array.isArray(data))return;
-    const line=orchestratorQueue(data,pr?.number);
-    if(!line.length)console.log(JSON.stringify({ok:true,action:'merge-turn-wake',woken:0,reason:'queue-empty'}));
-    for(const next of line.slice(0,TURN_WAKE_COUNT)){
+    const line=wakeCandidates(orchestratorQueue(data,pr?.number),Date.now());
+    if(!line.length)console.log(JSON.stringify({ok:true,action:'merge-turn-wake',woken:0,reason:'no-active-pr-in-line'}));
+    for(const next of line){
       const d=await api('/actions/workflows/converge-orchestrated-pr-merge.yml/dispatches',{method:'POST',body:JSON.stringify({ref:next.head.ref})});
       console.log(JSON.stringify({ok:true,action:'merge-turn-wake',pr:next.number,status:d.r.status}));
     }

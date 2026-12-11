@@ -35,3 +35,10 @@ export function olderThan(queue, self) {
   const t = Date.parse(self?.created_at || 0);
   return queue.filter(p => Date.parse(p.created_at) < t || (Date.parse(p.created_at) === t && p.number < self.number));
 }
+
+// Wake only PRs that moved within a day: the queue also holds weeks-old stalled release PRs
+// (first production wake hit #8868/#8897/#8995 from November instead of live work).
+export const TURN_WAKE_ACTIVE_MS = 24 * 60 * 60 * 1000;
+export function wakeCandidates(queue, nowMs, limit = TURN_WAKE_COUNT) {
+  return (Array.isArray(queue) ? queue : []).filter(p => nowMs - Date.parse(p.updated_at || 0) <= TURN_WAKE_ACTIVE_MS).slice(0, limit);
+}
