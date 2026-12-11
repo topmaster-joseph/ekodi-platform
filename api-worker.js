@@ -3,6 +3,7 @@ import { handleAgeVerificationRequest, pruneAgeVerification, ageVerificationAdmi
 import { sandboxConfiguration, startInicisSandbox, finishInicisSandbox } from './age-verification-sandbox.js';
 import { handlePointsControl } from './points-control.js';
 import { handleMailControl } from './mail-control.js';
+import { handleContacts, runContactsSchedule, CONTACTS_PREFIX } from './ekodi-contacts.js';
 import { handleMailDocuments, runMailDocumentsSchedule } from './mail-document-workflow.js';
 import { EKODI_SERVICE_MANIFEST } from './ekodi-service-manifest.js';
 import { handleLanguageAutomationPublic, handleLanguageTenantAdmin, languageStatusForAdmin, runLanguageAutomation, setLanguagePublication } from './language-automation.js';
@@ -801,6 +802,16 @@ export default {
     if (languageResponse) return languageResponse;
     const learningResponse = await handleLearningControl(request, env);
     if (learningResponse) return learningResponse;
+    // EKODI-CONTACTS-BOOK-001: 에코디 주소록(본인 전용) + Google 주소록 동기화.
+    if (url.pathname === CONTACTS_PREFIX || url.pathname.startsWith(`${CONTACTS_PREFIX}/`)) {
+      try {
+        const response = await handleContacts(request, env);
+        if (response) return response;
+      } catch (error) {
+        console.error('Contacts API error', error?.message || error);
+        return new Response(JSON.stringify({ error: '주소록 처리 중 오류가 발생했습니다.', code: 'CONTACTS_ERROR' }), { status: 500, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+      }
+    }
     if (url.pathname.startsWith('/api/mail/control/documents')) {
       return handleMailDocuments(request, env);
     }
@@ -834,7 +845,8 @@ export default {
         runChecks(env),
         cloudflareAccountSnapshot(env),
         pruneAgeVerification(env),
-        runMailDocumentsSchedule(env).catch(error => { console.error('Mail document schedule failed', error); return null; })
+        runMailDocumentsSchedule(env).catch(error => { console.error('Mail document schedule failed', error); return null; }),
+        runContactsSchedule(env).catch(error => { console.error('Contacts schedule failed', error?.message || error); return null; })
       ]);
       const [evolution] = await Promise.all([
         evolutionSnapshot(env),
