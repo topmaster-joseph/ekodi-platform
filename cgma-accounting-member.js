@@ -1,5 +1,5 @@
 // 정회원 화면 부트스트랩: 에코디 통합 로그인 세션을 읽어 공통 회계 모듈을 회원(열람) 모드로 띄운다.
-import { mountCgmaAccounting } from '/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261209-header';
+import { mountCgmaAccounting } from '/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261212-accounts2';
 const SESSION_KEY = 'sb-renzehysxirjilvdxacv-auth-token';
 const root = document.getElementById('cgmaAccountingRoot');
 const loginUrl = () => `/auth/?site=cgma&return_to=${encodeURIComponent(location.href)}`;
