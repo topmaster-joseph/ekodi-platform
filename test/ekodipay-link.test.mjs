@@ -39,7 +39,7 @@ const req = (path, { method = 'GET', body, token = 'a'.repeat(40), origin = ORIG
   method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...(origin ? { origin } : {}) }, body: body ? JSON.stringify(body) : undefined,
 });
 async function makeLink(env, body = {}) {
-  const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '홈페이지 제작 계약금', amount: 330000, site: 'homepage', maxUses: 1, days: 30, ...body } }), { fetcher: user('joseph@ekodi.kr') });
+  const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '성탄 현수막 인쇄', amount: 330000, site: 'print', maxUses: 1, days: 30, ...body } }), { fetcher: user('joseph@ekodi.kr') });
   assert.equal(r.status, 201, await r.clone().text());
   return (await r.json()).link;
 }
@@ -166,7 +166,7 @@ test('pages: pay page shows seller info and no secret; admin page; unknown link 
   const pay = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${link.id}`), env);
   const html = await pay.text();
   assert.equal(pay.status, 200);
-  assert.match(html, /홈페이지 제작 계약금/); assert.match(html, /330,000원/); assert.match(html, /213-13-01959/); assert.match(html, /회원가입 없이/);
+  assert.match(html, /성탄 현수막 인쇄/); assert.match(html, /330,000원/); assert.match(html, /213-13-01959/); assert.match(html, /회원가입 없이/);
   assert.match(html, /js\.tosspayments\.com\/v2\/standard/);
   assert.doesNotMatch(html, /SECRET|gsk_|live_gck_/);
   assert.match(pay.headers.get('content-security-policy'), /frame-ancestors 'none'/);
@@ -277,20 +277,50 @@ test('monthly summary (KST month, per site, net = paid − canceled) and admin C
   assert.equal(monthKst('2026-12-09T22:27:00+09:00'), '2026-12');
   const sum = monthlySummary([
     { amount: 1000, status: 'canceled', approved_at: '2026-12-09T22:27:00+09:00', link_site: 'ekodibiz' },
-    { amount: 330000, status: 'paid', approved_at: '2026-12-10T10:00:00+09:00', link_site: 'homepage' },
+    { amount: 330000, status: 'paid', approved_at: '2026-12-10T10:00:00+09:00', link_site: 'mall' },
     { amount: 5000, status: 'paid', approved_at: '2026-11-03T10:00:00+09:00', link_site: 'print' },
   ]);
   assert.deepEqual(sum.map(m => m.month), ['2026-12', '2026-11']);
   assert.equal(sum[0].gross, 331000); assert.equal(sum[0].canceled, 1000); assert.equal(sum[0].net, 330000);
-  assert.equal(sum[0].sites[0].siteName, '홈페이지 제작'); assert.equal(sum[0].sites[1].net, 0);
+  assert.equal(sum[0].sites[0].siteName, '에코디몰'); assert.equal(sum[0].sites[1].net, 0);
   const { env } = setup();
   const { orderId } = await paidOrder(env);
   await cancelLinkPayment(env, cancelReq({ orderId, reason: '시험' }), { fetcher: user('joseph@ekodi.kr'), toss: async () => ({ orderId, status: 'CANCELED' }) });
-  await paidOrder(env, { site: 'print', amount: 5000 });
+  await paidOrder(env, { site: 'mall', amount: 5000 });
   const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
   assert.equal(list.months.length, 1);
   assert.equal(list.months[0].net, 5000); assert.equal(list.months[0].canceled, 330000);
   const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
   assert.match(admin, /월별 정리/); assert.match(admin, /매출 CSV 내려받기/); assert.match(admin, /거래일시/);
   assert.match(admin, /이중 집계/);
+});
+
+test('goods guard: intangible sites never use the physical-only MID q_ekodib62hb (2026-11-09 / 12-08 decisions)', async () => {
+  const { env, sqlite } = setup();
+  for (const site of ['homepage', 'edu']) {
+    const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '홈페이지 계약금', amount: 99000, site } }), { fetcher: user('joseph@ekodi.kr') });
+    assert.equal(r.status, 409, site); assert.match((await r.json()).error, /무형 전용/);
+  }
+  // A physical-only MID registered as "digital" is still refused.
+  const wrong = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"mid":"q_ekodib62hb","owner":"EKODIBIZ","product":"billing"}}' };
+  assert.equal((await createLink(wrong, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: 'x', amount: 9900, site: 'homepage' } }), { fetcher: user('joseph@ekodi.kr') })).status, 409);
+  // A real digital merchant opens intangible sites on its own profile and keys.
+  const digital = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"label":"에코디 디지털","mid":"q_digital01","owner":"EKODIBIZ","product":"billing"}}',
+    TOSS_CLIENT_KEY__DIGITAL: 'live_gck_digitalclient', TOSS_SECRET_KEY__DIGITAL: 'live_gsk_digitalsecret' };
+  const r = await createLink(digital, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '홈페이지 S1 첫 달', amount: 9900, site: 'homepage' } }), { fetcher: user('joseph@ekodi.kr') });
+  assert.equal(r.status, 201);
+  const id = (await r.json()).link.id;
+  assert.equal(sqlite.prepare('SELECT profile FROM ekodipay_links WHERE id=?').get(id).profile, 'digital');
+  const c = await startCheckout(digital, req(`${LINK_BASE}/api/checkout`, { method: 'POST', body: { link: id }, token: '' }));
+  assert.equal(c.status, 201); assert.equal((await c.json()).clientKey, 'live_gck_digitalclient');
+  // An old intangible link stored on the physical profile cannot be paid.
+  sqlite.prepare("UPDATE ekodipay_links SET profile='ekodi' WHERE id=?").run(id);
+  assert.equal((await startCheckout(digital, req(`${LINK_BASE}/api/checkout`, { method: 'POST', body: { link: id }, token: '' }))).status, 503);
+  const page = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${id}`), digital)).text();
+  assert.doesNotMatch(page, /id="pay"/);
+  // Admin reports the guard state; the physical shop is labelled.
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  assert.equal(list.digitalReady, false); assert.equal(list.goods.homepage, 'digital'); assert.equal(list.goods.print, 'physical');
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /실물 상품 전용/); assert.doesNotMatch(admin, /홈페이지 제작 1차 계약금/);
 });

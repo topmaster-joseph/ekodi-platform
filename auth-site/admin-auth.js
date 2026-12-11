@@ -77,9 +77,18 @@ if(preopenedRequested){
     const data=event.data||{};
     if(data.type!=='ekodi-google-origin-bridge-ready')return;
     preopenedBridgeWindow=event.source;
+    if(closePreopenedOnReady){try{event.source.close()}catch{}return}
     resolvePreopenedBridge?.(event.source);
     resolvePreopenedBridge=null;
   });
+}
+// 중앙 세션이 그대로 이어질 때는 미리 열어 둔 다리 창이 필요 없다. 지금 닫거나,
+// 아직 준비 중이면 준비되는 즉시 닫아 떠 있는 팝업을 남기지 않는다.
+let closePreopenedOnReady=false;
+function closePreopenedBridgeForCentralLogin(){
+  if(!preopenedRequested)return;
+  closePreopenedOnReady=true;
+  try{if(preopenedBridgeWindow&&!preopenedBridgeWindow.closed)preopenedBridgeWindow.close()}catch{}
 }
 async function completeGoogleLogin(credential,challenge){
   notice('관리자 Google 계정과 허용목록을 확인하고 있습니다.');
@@ -249,6 +258,7 @@ async function offerCentralGoogleContinue(){
   let config=null;try{config=await request('/api/ekodi/admin/config')}catch{}
   if(!config?.enabled||config.identityOrigin!==CANONICAL_AUTH_ORIGIN)return false;
   notice(`${central.email} 계정으로 이미 로그인되어 있어 관리자 화면으로 바로 이동합니다.`);
+  closePreopenedBridgeForCentralLogin();
   return continueWithCentralGoogle();
 }
 // The central EKODI admin console stays Google-only; operator screens that borrow the
