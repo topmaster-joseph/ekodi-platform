@@ -15,6 +15,7 @@ import {attachSiteImprovementTask,buildSiteImprovementPrompt,claimLowTrafficSite
 // EKODI-SITE-AI-REPORT-001: 사이트마다 제 이름으로 선 AI 가 최고관리자에게 보고한다.
 import {buildSiteAiRoster,siteAiReport} from './ekodi-site-ai-roster.js';
 import {recordSiteAiReport} from './ekodi-site-ai-report-store.js';
+import {readSiteAiDirectives,claimSiteAiDirective,completeSiteAiDirective} from './ekodi-site-ai-directive-store.js';
 import {eligibleSiteImprovementTargets} from './ekodi-site-improvement-scheduler.js';
 import {handleSiteImprovementResponsesBroker} from './ekodi-site-improvement-oidc-broker.js';
 
@@ -331,23 +332,86 @@ async function fileSiteAiImprovementReport(env,claim,{acted=[],proposed=[],decis
   }catch(error){return{recorded:false,reason:'report_skipped',detail:clean(error?.message||error)}}
 }
 
+// 자율 고리가 집어들 수 있는 승인 등급.
+//
+// owner 는 들어가지 않는다 — 사람이 결정할 일을 고리가 대신 하면, 등급을 적어 둔
+// 뜻이 사라진다. orchestrator 가 들어가는 이유는 이 고리가 실제로 총괄 승인의
+// 모양을 갖추고 있기 때문이다: 중앙AI 가 바뀐 파일을 검토하고(reviewChangedFiles),
+// PR 이 릴리스 게이트를 지나고, 배포 뒤 운영 표면을 확인한 다음에야 순번이 넘어간다.
+// autonomous 는 그보다 좁으므로 당연히 포함된다.
+const LOOP_EXECUTABLE_APPROVALS=new Set(['autonomous','orchestrator']);
+
+/**
+ * 고리가 집어들 수 있는 지시 중 가장 오래된 것.
+ * 못 찾으면 null 을 돌려주고, 고리는 평소처럼 순번대로 돈다 — 지시 조회가 실패해도
+ * 개선이 멈추지 않는다.
+ */
+async function nextExecutableDirective(env){
+  try{
+    const open=await readSiteAiDirectives(env,{limit:60,pendingOnly:true});
+    if(open?.available!==true)return null;
+    const known=new Set(buildSiteAiRoster(eligibleSiteImprovementTargets()).map(r=>r.aiId));
+    const candidates=(open.directives||[])
+      .filter(d=>!d.claimedAt&&known.has(d.aiId)&&LOOP_EXECUTABLE_APPROVALS.has(d.requiredApproval))
+      .sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+    return candidates[0]||null;
+  }catch{return null}
+}
+
+/** 릴리스가 끝난 사이트AI 가 맡고 있던 지시를 완료로 적는다. */
+async function completeDirectivesForReleasedSite(env,release={}){
+  const siteId=clean(release?.siteId,120);
+  if(!siteId)return{completed:0,reason:'released_site_unknown'};
+  try{
+    const open=await readSiteAiDirectives(env,{limit:60,pendingOnly:true});
+    if(open?.available!==true)return{completed:0,reason:open?.reason||'directives_unavailable'};
+    const mine=(open.directives||[]).filter(d=>d.siteId===siteId&&d.claimedAt&&!d.completedAt);
+    let done=0;
+    for(const d of mine){
+      const out=await completeSiteAiDirective(env,{
+        id:d.id,aiId:d.aiId,
+        note:'개선 릴리스가 운영까지 확인되었습니다'+(release?.production?' (운영 확인 포함)':''),
+      });
+      if(out?.completed===true)done+=1;
+    }
+    return{completed:done,considered:mine.length};
+  }catch(error){return{completed:0,reason:'directive_complete_failed',detail:clean(error?.message||error)}}
+}
+
 async function runScheduledSiteImprovement(env){
   if(env.AI_TASK_EXECUTION_ENABLED!=='true')return{started:false,reason:'task_execution_disabled'};
   const release=await reconcileSiteImprovementRelease(env);
   if(release.handled&&release.state!=='completed')return{started:false,reason:'release_reconciliation_active',release};
-  const claim=await claimLowTrafficSiteImprovement(env);
-  if(!claim.claimed)return{started:false,reason:claim.reason,claim};
+  // 릴리스가 끝났으면 그 사이트가 맡고 있던 지시를 완료로 적는다. 적지 않으면
+  // 지시가 '맡은 채' 영원히 남고, 최고관리자 화면에서 끝난 일과 구별되지 않는다.
+  const directiveClosure=release.handled&&release.state==='completed'
+    ? await completeDirectivesForReleasedSite(env,release) : null;
+
+  // 지시는 순번을 앞선다. 권한을 넓히지는 않는다 — 등급이 owner 인 지시는 여기서
+  // 아예 후보가 되지 않고, 예산·트래픽 관문은 claim 안에서 그대로 지난다.
+  const pending=await nextExecutableDirective(env);
+  const claim=await claimLowTrafficSiteImprovement(env,pending?{preferSiteId:pending.siteId}:{});
+  if(!claim.claimed)return{started:false,reason:claim.reason,claim,directiveClosure};
+
+  // 지정이 실제로 통했는지 확인한 뒤에만 지시를 집어든다. 재시도 등으로 다른
+  // 사이트가 뽑혔으면 그 지시는 손대지 않고 다음 차례를 기다린다.
+  let directive=null;
+  if(pending&&claim.site?.id===pending.siteId){
+    const picked=await claimSiteAiDirective(env,{id:pending.id,aiId:pending.aiId});
+    if(picked?.claimed===true)directive=pending;
+  }
+  const work=directive?{...claim,directive}:claim;
 
   let task=null;
   try{
     const nodeProviders=await onlineNodeProviders(env);
     const localProvider=['codex','gemini-cli'].find(provider=>nodeProviders.includes(provider))||'';
     const input=normalizeTaskInput({
-      title:'EKODI daily site improvement: '+claim.site.name,
-      prompt:buildSiteImprovementPrompt(claim),
+      title:(directive?'EKODI directed site improvement: ':'EKODI daily site improvement: ')+claim.site.name,
+      prompt:buildSiteImprovementPrompt(work),
       providers:localProvider?['node:'+localProvider]:[],
       needsCodeBranch:true,
-      origin:{provider:'ekodi',channel:'site-improvement-scheduler',requestId:'site-improvement:'+claim.day+':'+claim.site.id,siteAiId:siteAiFor(claim.site.id)?.aiId||null},
+      origin:{provider:'ekodi',channel:'site-improvement-scheduler',requestId:'site-improvement:'+claim.day+':'+claim.site.id,siteAiId:siteAiFor(claim.site.id)?.aiId||null,directiveId:directive?.id||null},
       governance:{
         agentId:'chief',
         area:'software_change',
@@ -377,8 +441,10 @@ async function runScheduledSiteImprovement(env){
     if(!localProvider){
       const cloud=await dispatchCloudSiteImprovement(env,claim,task);
       await patchTask(env,task.id,{state:'running',updated_at:now(),result_summary:{executionLane:cloud.lane,fallback:true,reason:'no_online_code_node_provider'}});
-      const cloudReport=await fileSiteAiImprovementReport(env,claim,{acted:['개선 과제를 클라우드 레인으로 올렸다'],taskId:task.id});
-      return{started:true,taskId:task.id,branch,site:claim.site.id,provider:'cloud:github-hosted-codex',fallback:true,traffic:claim.traffic,siteAiReport:cloudReport};
+      const cloudReport=await fileSiteAiImprovementReport(env,claim,{
+        acted:['개선 과제를 클라우드 레인으로 올렸다',...(directive?['최고관리자 지시를 맡았다: '+clean(directive.instruction,160)]:[])],
+        taskId:task.id});
+      return{started:true,taskId:task.id,branch,site:claim.site.id,provider:'cloud:github-hosted-codex',fallback:true,traffic:claim.traffic,siteAiReport:cloudReport,directiveId:directive?.id||null,directiveOutranksRotation:claim.directiveOutranksRotation===true,directiveClosure};
     }
 
     const entry={providerId:'node:'+localProvider,role:'site-improvement-builder',routerScore:0,routerScoreBreakdown:{scheduled:true,lowTraffic:true},routerScorePolicyVersion:AI_ROUTER_SCORE_POLICY.version};
@@ -386,14 +452,14 @@ async function runScheduledSiteImprovement(env){
     await enqueueNodeRun(env,task,entry,prompt);
     await markSiteImprovementRunning(env,task.id);
     const localReport=await fileSiteAiImprovementReport(env,claim,{acted:['개선 과제를 '+entry.providerId+' 로 올렸다'],taskId:task.id});
-    return{started:true,taskId:task.id,branch,site:claim.site.id,provider:entry.providerId,fallback:false,traffic:claim.traffic,siteAiReport:localReport};
+    return{started:true,taskId:task.id,branch,site:claim.site.id,provider:entry.providerId,fallback:false,traffic:claim.traffic,siteAiReport:localReport,directiveId:directive?.id||null,directiveOutranksRotation:claim.directiveOutranksRotation===true,directiveClosure};
   }catch(error){
     await failSiteImprovementClaim(env,claim,error);
     if(task?.id)await patchTask(env,task.id,{state:'failed',updated_at:now(),error:clean(error?.message||error)});
     // 실패도 보고한다. 조용히 넘어가면 최고관리자는 고리가 멈춘 것을 모른다.
     const failReport=await fileSiteAiImprovementReport(env,claim,{
       decisionNeeded:['개선 실행 실패: '+clean(error?.message||error)],taskId:task?.id||null});
-    return{started:false,reason:clean(error?.message||error),site:claim.site?.id||'',siteAiReport:failReport};
+    return{started:false,reason:clean(error?.message||error),site:claim.site?.id||'',siteAiReport:failReport,directiveId:directive?.id||null,directiveClosure};
   }
 }
 
