@@ -29,6 +29,7 @@ import { routeGuroPetitionStaging } from './guro-petition-staging.js';
 import { routeGuroPetitionProduction } from './guro-petition-production-runtime.js';
 import { runGuroPetitionRetention } from './guro-petition-retention.js';
 
+const BBQCG_MENU_PHOTO=/^\/bbqcg\/assets\/menu\/\d{2,8}\.webp$/;
 const GURO_CARTOON=/^\/guro\/cartoon\/(0\d|1[0-3])\.webp$/;
 const EKODIMISSION_PREFIX='/ekodimission';
 const EKODIMISSION_PUBLIC_ROUTE='ekodimission-public';
@@ -636,6 +637,13 @@ export default{
     // 홈페이지 구독 사이트의 맞춤 실사 연출 사진(공개 사이트·3자리만, 엣지 캐시 1년).
     const hpPhoto=url.pathname.match(HOMEPAGE_PHOTO_ROUTE);
     if(hpPhoto)return serveHomepagePhoto(request,env,hpPhoto[1],hpPhoto[2],{fetchSite:fetchHomepageSite});
+    // BBQ 무안청계점 menu thumbnails: HQ official photos stored same-origin (owner-approved 2026-12-12).
+    if(BBQCG_MENU_PHOTO.test(url.pathname)&&['GET','HEAD'].includes(request.method)){
+      const file=url.pathname.replace('/bbqcg/assets/menu/','/store-menu/bbqcg/');
+      const asset=await env.ASSETS.fetch(new Request(new URL(file,url.origin),{method:request.method}));
+      if(asset.ok)return new Response(request.method==='HEAD'?null:asset.body,{status:200,headers:{'content-type':'image/webp','cache-control':'public, max-age=2592000','x-content-type-options':'nosniff','x-ekodi-route':'bbqcg-menu-photo'}});
+      return new Response('Not found',{status:404,headers:{'content-type':'text/plain; charset=utf-8','x-ekodi-route':'bbqcg-menu-photo'}});
+    }
     // Public cartoon cuts for the Guro petition overview (owner-approved material, no personal data).
     if(GURO_CARTOON.test(url.pathname)&&['GET','HEAD'].includes(request.method)){
       const asset=await env.ASSETS.fetch(new Request(new URL(url.pathname,url.origin),{method:request.method}));

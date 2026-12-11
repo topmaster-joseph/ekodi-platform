@@ -1,9 +1,9 @@
 import {renderBbqcgHeader,renderBbqcgFooter,bbqcgSharedChromeCss} from './bbqcg-shared-chrome.js';
 import {groupStoreMenu,storeMenuGroupsCss} from './store-menu-groups.js';
 import {renderStorePhotoMenu,storePhotoMenuCss} from './store-photo-menu.js';
-// BBQ HQ image host (img.bbq.co.kr) does not answer outside BBQ's own apps (checked 2026-12-11),
-// so rows show a brand tile instead of a broken picture until the store supplies its own photos.
-const bbqMenuImage=(item)=>{try{const u=new URL(String(item?.image_url||''));return u.protocol==='https:'&&u.hostname!=='img.bbq.co.kr'?u.href:''}catch{return ''}};
+import {bbqMenuPhoto} from './bbq-menu-photos.js';
+// HQ official photos stored same-origin (img.bbq.co.kr does not answer outside BBQ's own apps).
+const bbqMenuImage=(item)=>bbqMenuPhoto(item);
 const BBQ_MENU_ORDER=['치킨 · 후라이드','치킨 · 양념','치킨 · 구이','치킨 부위 변경','치킨','사이드','안주','음료','주류','소스'];
 // Customer-safe BBQ storefront projection. Store identity, access and data remain in EKODI store_user_sites.
 export const BBQ_CG_SLUG = 'bbqcg';
@@ -71,7 +71,7 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
 <meta name="robots" content="${robots}">
 <meta name="description" content="BBQ 무안청계점 매장정보, BBQ 공식 메뉴, 주문방법과 방문 안내">
 <link rel="canonical" href="https://ekodi.kr/bbqcg">
-<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261212b1c0aa7e10">
+<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261212c0ffee7e21">
 <title>${name} | 매장 안내</title>
 </head>
 <body>

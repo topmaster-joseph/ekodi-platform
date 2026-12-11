@@ -13,7 +13,7 @@ export function menuKey(value) {
     .replace(/[^0-9a-z가-힣]+/g, '');
 }
 const withoutParens = (value) => String(value ?? '').replace(/\([^)]*\)/g, ' ');
-const safeHttps = (url) => { try { const u = new URL(String(url || '')); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+const safeHttps = (url) => { if (/^\/[a-z0-9]/i.test(String(url || '')) && !String(url).startsWith('//')) return String(url); try { const u = new URL(String(url || '')); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
 
 // Build a name → image resolver from an HQ catalog ([{name,image_url}]).
 // `prefixes` are size/edition words a store puts in front of an HQ product name (e.g. "R", "몬스터").
