@@ -4,10 +4,10 @@
 // Worship = 에코디교회, celebration meal = 에코디선교회 (owner decision 2026-12-11).
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const LIVE_VIEWER_SRC='/live/church/?mode=viewer&embed=church-online';
-export const ORDER_DOCS=Object.freeze({'order-worship':'1mMT9Ic3wMCnj36ICCkyEPs4QjoZGWZW8VOHpJDZp9Oo','order-meal':'1bb0_aZWdnvnnKLM4xG3W_zqphtYQ6FugtBnJR19u_O4'});
+export const ORDER_DOCS=Object.freeze({'order-worship':'1RWO-AtU8UeiPHFp-LqRybppwjSy2NeB7gibxR0z_ZaY','order-meal':'1bb0_aZWdnvnnKLM4xG3W_zqphtYQ6FugtBnJR19u_O4'});
 export const ORDER_SHEETS=Object.freeze([
- Object.freeze({id:'order-worship',org:'에코디교회 · EKODI CHURCH',title:'2026 성탄축하예배',sub:'Christmas Worship · 2026. 12. 25. (금) 오전 11:00',
-  info:[['일시','2026년 12월 25일(금) 오전 11시'],['장소','에코디교회 (전남 무안군 청계면 백련동1길 17-4)'],['인도','정찬균 목사'],['협조','목포 언약교회']],
+ Object.freeze({id:'order-worship',org:'에코디교회 · 목포 언약교회 연합',title:'2026 성탄축하예배',sub:'Christmas Worship · 2026. 12. 25. (금) 오전 11:00',
+  info:[['일시','2026년 12월 25일(금) 오전 11시'],['장소','에코디교회 (전남 무안군 청계면 백련동1길 17-4)'],['인도','정찬균 목사'],['주관','에코디교회 · 목포 언약교회 연합']],
   head:['순서','내용','담당'],rows:[
    ['촛불 점화','어둠 속에 오신 빛을 기다리며 성탄 초를 밝힙니다','인도자'],['예배로의 부름','이사야 9:2, 6','인도자'],
    ['기쁨의 찬송','새찬송가 115장 「기쁘다 구주 오셨네」','다같이'],['성탄의 고백','함께 드리는 성탄의 고백 (아래 교독)','다같이'],
