@@ -55,14 +55,15 @@ const ICON_PATHS = {
   menu: '<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>'
 };
 export function menuIconKind(item, groupLabel = '') {
-  const text = `${groupLabel} ${item?.category || ''} ${item?.name || ''}`;
-  if (/주류|맥주|소주|하이볼|막걸리|와인/.test(text)) return 'beer';
-  if (/음료|콜라|사이다|레몬보이|생수|에이드/.test(text)) return 'drink';
-  if (/소스|시즈닝|치킨무|무\b|양념소스|마요/.test(text)) return 'sauce';
-  if (/변경|옵션|추가|토핑|선택/.test(text)) return 'option';
-  if (/피자|도우/.test(text)) return 'pizza';
-  if (/사이드|감자|치즈볼|떡볶이|소떡|멘보샤|김말이|오징어|새우|볼\b|스틱|닭껍데기|콘립|탕/.test(text)) return 'side';
-  if (/치킨|닭|윙|봉|순살|구이|황올|양념/.test(text)) return 'chicken';
+  // The category label decides first (e.g. "치킨 · 양념/반반/시즈닝" is chicken, not sauce); the name only breaks ties.
+  const rules = [
+    ['option', /변경|옵션|추가|토핑|선택/], ['beer', /주류|맥주|소주|하이볼|막걸리|와인/], ['drink', /음료|콜라|사이다|레몬보이|생수|에이드/],
+    ['sauce', /소스|치킨무|마요/], ['side', /사이드|감자|치즈볼|떡볶이|소떡|멘보샤|김말이|오징어|새우|모둠볼|스틱|닭껍데기|콘립|오뎅|탕/],
+    ['pizza', /피자|도우/], ['chicken', /치킨|닭|윙|봉|순살|구이|황올|양념/]
+  ];
+  for (const source of [groupLabel || item?.category || '', item?.name || '']) {
+    for (const [kind, re] of rules) if (re.test(source)) return kind;
+  }
   return 'menu';
 }
 const iconSvg = (kind) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[kind] || ICON_PATHS.menu}</svg>`;
