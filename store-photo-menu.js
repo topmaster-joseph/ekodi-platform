@@ -96,5 +96,8 @@ export const storePhotoMenuCss = [
   '.pm-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--pm-ink)}',
   '.pm-price{white-space:nowrap;font-size:16px;font-weight:900;letter-spacing:-.02em;color:var(--pm-ink)}',
   '.pm-note{margin:4px 0 0!important;font-size:12px!important;line-height:1.6;color:var(--pm-muted)!important}',
-  '@media(max-width:560px){.pm-tabs{gap:6px}.pm-tabs label{min-height:38px;padding:7px 11px;font-size:13px}.pm-row{grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:7px 12px 7px 8px}.pm-thumb{width:44px;height:44px;border-radius:10px}.pm-name{font-size:15px}.pm-price{font-size:15px}}'
+  // Compact density (owner request 2026-12-12): tighter rows everywhere; on phones the menu bleeds to
+  // ~4px from the screen edge regardless of the page's nested card padding (parents are centered).
+  '.pm-row{gap:10px;padding:5px 12px 5px 6px}.pm-thumb{width:48px;height:48px;border-radius:10px}.pm-group h4{margin-bottom:6px;padding-bottom:6px}.pm-tabs{gap:6px;margin-bottom:10px}.pm-tabs label{min-height:36px;padding:6px 12px}',
+  '@media(max-width:560px){.pm-menu{width:calc(100vw - 8px);margin-left:calc(50% - 50vw + 4px);margin-right:0}.pm-tabs{gap:4px;margin-bottom:8px}.pm-tabs label{min-height:32px;padding:4px 9px;border-radius:9px;font-size:13px;gap:4px}.pm-group{margin-bottom:10px}.pm-group h4{font-size:15px;margin-bottom:4px;padding-bottom:4px}.pm-list{border-radius:10px}.pm-row{grid-template-columns:38px minmax(0,1fr) auto;gap:8px;padding:3px 8px 3px 4px;line-height:1.2}.pm-thumb{width:38px;height:38px;border-radius:8px}.pm-thumb-mono b{font-size:9px}.pm-name{font-size:14.5px}.pm-price{font-size:14.5px}.pm-note{padding:0 4px}}'
 ].join('');
