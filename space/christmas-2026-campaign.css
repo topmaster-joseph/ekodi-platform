@@ -273,3 +273,19 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
 .christmas-page .christmas-tabs a[aria-selected="true"],.christmas-page .christmas-tabs a[aria-selected="true"]:hover{background:var(--tab);color:#fff;border-color:var(--tab);box-shadow:0 6px 16px color-mix(in srgb,var(--tab) 30%,transparent)}
 @media(max-width:860px){.christmas-page .christmas-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:span 2}}
 @media(max-width:620px){.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:span 2}}
+/* Order sheets on phones: each row reads as "순서 · 담당" then the content below (no cramped columns) */
+@media(max-width:560px){
+ .christmas-page .christmas-order-sheet{padding:1rem .85rem .9rem}
+ .christmas-page .christmas-order-table thead{display:none}
+ .christmas-page .christmas-order-table,.christmas-page .christmas-order-table tbody{display:block;width:100%}
+ .christmas-page .christmas-order-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.6rem;row-gap:.1rem;padding:.5rem .35rem;border-bottom:1px solid #e4ddd0}
+ .christmas-page .christmas-order-table tbody th,.christmas-page .christmas-order-table tbody td{display:block;width:auto!important;border:0;padding:0;text-align:left}
+ .christmas-page .christmas-order-table tbody th{grid-column:1;grid-row:1;font-size:.98rem}
+ .christmas-page .christmas-order-table tbody td:last-child{grid-column:2;grid-row:1;text-align:right;font-size:.84rem;color:#7a5c2e;font-weight:700}
+ .christmas-page .christmas-order-table tbody td:nth-child(2){grid-column:1/-1;grid-row:2;font-size:.92rem;color:#3b453f;line-height:1.45}
+ .christmas-page .christmas-order-table tbody td:empty{display:none}
+ .christmas-page .christmas-order-info div{font-size:.9rem}
+ .christmas-page .christmas-order-confession li{display:grid;grid-template-columns:3.2em minmax(0,1fr);column-gap:.4rem}
+ .christmas-page .christmas-order-confession b{min-width:0}
+ .christmas-page .christmas-order-actions .button{flex:1 1 calc(50% - .3rem);justify-content:center;text-align:center}
+}
