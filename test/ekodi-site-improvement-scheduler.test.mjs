@@ -103,7 +103,9 @@ test('cloud fallback is EKODI-owned, workspace-sandboxed, and fail-closed',async
   assert.match(workflow,/files\.length>25/);
   assert.match(workflow,/changedLines>1600/);
   assert.match(workflow,/No safe source change was necessary/);
-  assert.match(workflow,/gh pr create --base main/);
+  // PR 은 REST 로 연다(EKODI-PR-REST-001).
+  assert.match(workflow,/bash scripts\/open-pr-rest\.sh main/);
+  assert.doesNotMatch(workflow.replace(/#.*$/gm, ''),/\bgh\s+pr\s+create\b/);
   assert.doesNotMatch(workflow,/wrangler deploy|git push origin main|gh pr merge/);
 });
 

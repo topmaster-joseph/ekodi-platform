@@ -85,7 +85,10 @@ test('scheduled run only checks and requests rotation through a PR', async () =>
   const check = wf.slice(wf.indexOf('  rotation-check:'));
   assert.match(check, /if: github\.event_name == 'schedule' && github\.ref == 'refs\/heads\/main'/);
   assert.match(check, /--check-due/);
-  assert.match(check, /gh pr create --base main/);
+  // PR 은 REST 로 연다(EKODI-PR-REST-001). gh pr create 는 GraphQL 을 쓰고
+  // EKODI 토큰으로는 접근할 수 없어, 브랜치만 올라가고 PR 은 열리지 않았다.
+  assert.match(check, /bash scripts\/open-pr-rest\.sh main/);
+  assert.doesNotMatch(check.replace(/#.*$/gm, ''), /\bgh\s+pr\s+create\b/);
   assert.doesNotMatch(check, /secret', 'set'|gh secret set|node scripts\/ekodi-credential-broker\.mjs\s*$/m);
   const issue = wf.slice(wf.indexOf('  issue:'), wf.indexOf('  rotation-check:'));
   assert.match(issue, /github\.event_name == 'workflow_dispatch'/);
