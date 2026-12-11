@@ -168,3 +168,12 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  window.addEventListener('ekodi:auth-changed',check);
  setTimeout(check,400);check();
 })();
+
+// Order-of-service sheets: print only the chosen sheet, and open the shared EKODI live viewer on demand.
+(()=>{const root=document.querySelector('.christmas-order-sheets');if(!root)return;
+ root.addEventListener('click',e=>{const p=e.target.closest('[data-christmas-print]');if(p){const id=p.dataset.christmasPrint;document.documentElement.dataset.christmasPrint=id;
+  const done=()=>{delete document.documentElement.dataset.christmasPrint;removeEventListener('afterprint',done);};addEventListener('afterprint',done);window.print();setTimeout(()=>{if(document.documentElement.dataset.christmasPrint===id&&!matchMedia('print').matches)done();},1500);return;}
+  const l=e.target.closest('[data-christmas-live-open]');if(!l)return;const box=root.querySelector('[data-christmas-live="'+l.dataset.christmasLiveOpen+'"]');if(!box)return;
+  if(!box.querySelector('iframe')){const f=document.createElement('iframe');f.src='/live/church/?mode=viewer&embed=church-online';f.title='에코디 라이브 방송';f.loading='lazy';f.allow='autoplay; fullscreen; picture-in-picture';f.allowFullscreen=true;box.append(f);}
+  box.hidden=!box.hidden;l.textContent=box.hidden?'라이브 방송 보기':'라이브 방송 닫기';});
+})();
