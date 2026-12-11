@@ -23,7 +23,7 @@ test('Christmas detail page has a 관련사진 tab with the seven preparation ph
   const r=renderMissionChristmas2026({activities:act});const html=typeof r==='string'?r:await r.text();
   assert.ok(html.indexOf('data-christmas-tab="photos"')<html.indexOf('data-christmas-tab="apply"'));
   assert.ok(html.indexOf('id="photos" data-christmas-panel')<html.indexOf('id="apply" data-christmas-panel'));
-  assert.equal(PREP_PHOTOS.length,7);
+  assert.equal(PREP_PHOTOS.length,8);
   const worker=await readFile(new URL('../space-worker.js',import.meta.url),'utf8');
   for(const [file] of PREP_PHOTOS){
     assert.ok(html.includes('src="/mission/assets/'+file+'"'));
@@ -65,4 +65,14 @@ test('worship and celebration-meal order sheets render in the worship tab with p
   assert.match(css,/html\[data-christmas-print="order-worship"\] body \*:not\(:has\(#order-worship\)\)/);
   const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
   assert.match(js,/\/live\/church\/\?mode=viewer&embed=church-online/);
+});
+
+test('photos tab uses step buttons with one short line per step and no repeated captions',async()=>{
+  const {renderPrepPhotos,PREP_STEPS,PREP_PHOTOS}=await import('../christmas-2026-prep-photos.js');
+  const html=renderPrepPhotos();
+  assert.equal((html.match(/role="tab"/g)||[]).length,PREP_STEPS.length);
+  assert.equal((html.match(/role="tabpanel"/g)||[]).length,PREP_STEPS.length);
+  assert.equal(new Set(PREP_STEPS.map(s=>s[3])).size,PREP_STEPS.length);
+  const used=PREP_STEPS.flatMap(s=>s[5]);assert.deepEqual([...used].sort((a,b)=>a-b),PREP_PHOTOS.map((_,i)=>i));
+  assert.match(html,/christmas-2026-prep-08\.jpg/);assert.doesNotMatch(html,/성탄행사를 준비하는 사람들 —/);
 });
