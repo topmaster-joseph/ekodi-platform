@@ -1002,6 +1002,10 @@ html[data-ekodi-user-ui] .ekodi-standard-header__row :is(a,button):focus-visible
     padding-block:min(16px,4vw)!important;
     margin-block:0!important;
   }
+  /* Boxed sections (own background/border, e.g. hero) keep a small inner gutter so text never touches the box edge. */
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(main,[role="main"],[data-ekodi-user-canvas]) > :is(section,.section,article):is([data-ekodi-mobile-boxed],.hero,[class*="hero"],[class*="banner"]){
+    padding-inline:min(14px,3.6vw)!important;
+  }
   html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is(.card,.box,.tile){
     padding-inline:min(12px,3.2vw)!important;
   }
