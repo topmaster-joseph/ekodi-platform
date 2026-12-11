@@ -95,7 +95,7 @@ test('Space worker renders PizzaMaru and YogurtPurple as distinct styled user pa
     assert.equal(response.headers.get('x-ekodi-route'),'space-storefront');
     assert.ok(body.includes(name));
     assert.ok(body.includes(`data-store-page="${theme}"`));
-    const expectedCssVersion=theme==='yogurt'?'20260912-yogurt-v4':'20261211-v4';
+    const expectedCssVersion=theme==='yogurt'?'20260912-yogurt-v4':'20261211-v5';
     assert.ok(body.includes(`/_ekodi/space/storefront.css?v=${expectedCssVersion}`));
     assert.doesNotMatch(body,/__SPACE_PAGE_/);
     assert.match(body,new RegExp(`rel="canonical" href="https:\\\/\\\/ekodi\\.kr\\${path}"`));

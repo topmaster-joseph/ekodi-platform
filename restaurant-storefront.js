@@ -50,7 +50,7 @@ export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
   const response=await renderV2(request,env,resolved,slug);
   if(!response.headers.get('content-type')?.includes('text/html'))return response;
   let html=await response.text();
-  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261211-v4';
+  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261211-v5';
   html=html.replace('/_ekodi/space/restaurant-storefront.css?v=20260911-v1',`/_ekodi/space/storefront.css?v=${storefrontCssVersion}`);
   html=html.replace(`<html lang="ko" data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`,`<html lang="ko" data-store-page="${slug}" data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`);
   html=html.replace('<div class="rs-actions">',`<div class="rs-actions"><a class="rs-action primary" href="${slug==='pizzamaru'?'#all-menu':'#menu'}">메뉴·가격 보기</a>`);
@@ -59,10 +59,13 @@ export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
   if(slug==='pizzamaru'){
     const catalog=await loadPizzamaruOfficialCatalog().catch(()=>({items:[],complete:false,failed:PIZZAMARU_CATEGORIES.map((row)=>row.label)}));
     const storeMenuHtml=pizzamaruStoreMenu(await loadStoreMenu(slug,env));
-    html=html.replace('<a href="#menu">메뉴·가격</a>',`<a href="#menu">대표메뉴</a>${storeMenuHtml?'<a href="#store-menu">매장메뉴</a>':''}<a href="#all-menu">전체메뉴</a>`);
+    html=html.replace('<a href="#menu">메뉴·가격</a>',`<a href="#menu">메뉴·가격</a><a href="#all-menu">전체메뉴</a>`);
+    if(storeMenuHtml){html=html.replace('<a href="#menu">대표메뉴</a>','<a href="#menu">메뉴·가격</a>');html=html.replace('<nav class="rs-mobile"><a href="#all-menu">전체메뉴</a>','<nav class="rs-mobile"><a href="#store-menu">메뉴</a>');}
+    // The store's full sales menu takes the place of the representative cards; the delivery-app order panel stays.
+    if(storeMenuHtml)html=html.replace(/<div id="menu" class="rs-section-head">[\s\S]*?<aside id="order" class="rs-order-side">/,()=>`<span id="menu" class="rs-anchor"></span>${storeMenuHtml}<div class="rs-showcase rs-order-only"><aside id="order" class="rs-order-side">`);
     if(storeMenuHtml)html=html.replace('class="rs-action primary" href="#all-menu">메뉴·가격 보기','class="rs-action primary" href="#store-menu">메뉴·가격 보기');
     html=html.replace('<a href="#order">배달주문</a>','<a href="#order">배달주문</a><a href="#social">공식채널</a>');
-    html=html.replace('<div id="store" class="rs-info">',`${storeMenuHtml}${pizzamaruFullMenu(catalog)}<div id="store" class="rs-info">`);
+    html=html.replace('<div id="store" class="rs-info">',`${pizzamaruFullMenu(catalog)}<div id="store" class="rs-info">`);
     html=html.replace('<footer class="rs-footer">',`${pizzamaruSocials()}<footer class="rs-footer">`);
     if(storeMenuHtml)html=html.replace('</body>','<script defer src="/my/vendor/qrcode.min.js"></script><script defer src="/_ekodi/space/store-order-qr.js?v=20261130a"></script></body>');
     html=html.replace('<nav class="rs-mobile"><a href="#menu">메뉴</a>',`<nav class="rs-mobile"><a href="${storeMenuHtml?'#store-menu':'#all-menu'}">메뉴</a>`);

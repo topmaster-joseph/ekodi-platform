@@ -54,7 +54,6 @@ on:
       - 'supabase/migrations/20261211010000_homepage_insights.sql'
       - 'supabase/migrations/20261211200000_store_menu_homepage_visibility.sql'
       - 'store-photo-menu.js'
-      - 'bbq-catalog-images.js'
       - 'pizzamaru-menu-images.js'
       - 'test/store-photo-menu.test.mjs'
       - 'test/homepage-subscription-site.test.mjs'
@@ -146,7 +145,6 @@ on:
       - 'supabase/migrations/20261211010000_homepage_insights.sql'
       - 'supabase/migrations/20261211200000_store_menu_homepage_visibility.sql'
       - 'store-photo-menu.js'
-      - 'bbq-catalog-images.js'
       - 'pizzamaru-menu-images.js'
       - 'test/store-photo-menu.test.mjs'
       - 'test/homepage-subscription-site.test.mjs'
@@ -262,7 +260,6 @@ jobs:
           node --check pizzamaru-catalog.js
           node --check jadam-storefront.js
           node --check store-photo-menu.js
-          node --check bbq-catalog-images.js
           node --check pizzamaru-menu-images.js
           node --test test/store-photo-menu.test.mjs test/store-menu-full-display.test.mjs
           node --check space/app.js

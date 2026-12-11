@@ -3,29 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createMenuImageResolver, renderStorePhotoMenu, storePhotoMenuCss, menuKey } from '../store-photo-menu.js';
 import { groupStoreMenu } from '../store-menu-groups.js';
-import { BBQ_OFFICIAL_IMAGES, BBQ_HERO_IMAGE } from '../bbq-catalog-images.js';
 import { PIZZAMARU_CATALOG_SNAPSHOT } from '../pizzamaru-catalog-snapshot.js';
 import { renderBbqCheonggyePage, bbqCheonggyeCss } from '../bbq-cheonggye-site.js';
 import { pizzamaruStoreMenu, restaurantStorefrontCss } from '../restaurant-storefront.js';
 
-const bbq = createMenuImageResolver(BBQ_OFFICIAL_IMAGES, { prefixes: ['BBQ'] });
+const bbq = createMenuImageResolver([{ name: '황금올리브치킨', image_url: 'https://cdn.example/olive.png' }, { name: '황양반', image_url: 'https://cdn.example/hy.png' }, { name: 'BBQ 모둠볼 10개', image_url: 'https://cdn.example/b10.png' }], { prefixes: ['BBQ'] });
 const pm = createMenuImageResolver(PIZZAMARU_CATALOG_SNAPSHOT, { prefixes: ['R', '점보', '몬스터', '골드', '바이트', '원형 1인', '원형', '1인'] });
 
-test('BBQ official images are https brand-CDN URLs, encoded, never stock photos', () => {
-  assert.ok(BBQ_OFFICIAL_IMAGES.length >= 60);
-  for (const row of BBQ_OFFICIAL_IMAGES) {
-    assert.match(row.image_url, /^https:\/\/img\.bbq\.co\.kr:449\/uploads\/bbq_d\/thumbnail\/[^\s]+$/);
-    assert.doesNotMatch(row.image_url, /[가-힣 ]/);
-  }
-  assert.match(BBQ_HERO_IMAGE, /^https:\/\/img\.bbq\.co\.kr:449\//);
-});
-
-test('BBQ store menu names resolve to the matching HQ photo, unrelated items get none', () => {
+test('menu names resolve to the matching catalog photo, unrelated items get none', () => {
   assert.ok(bbq({ name: '황금올리브치킨' }));
   assert.equal(bbq({ name: '황양반(황금올리브+양념 반반)' }), bbq({ name: '황양반' }));
   assert.ok(bbq({ name: 'BBQ 모둠볼(10개)' }));
-  assert.ok(bbq({ name: '롱김말이(3개)' }));
-  assert.ok(bbq({ name: 'BBQ 소떡(땡쇼크맛)' }));
   assert.equal(bbq({ name: '뿜치킹 감자튀김' }), '', 'no prefix guessing onto a different product');
   assert.equal(bbq({ name: '생맥주 500cc' }), '');
   assert.equal(bbq({ name: '치킨무' }), '');
@@ -44,36 +32,44 @@ test('Pizzamaru size/edition prefixes map onto the HQ product photo', () => {
   assert.equal(menuKey('황금올리브치킨™'), '황금올리브치킨');
 });
 
-test('photo menu renders image · name · price rows, escapes input, hides hidden rows', () => {
+test('category buttons are all visible, one panel at a time, one-line rows', () => {
   const groups = groupStoreMenu([
-    { name: '황금올리브치킨', category: '치킨', base_price: 23000, availability: 'available' },
+    { name: '황금올리브치킨', category: '치킨', base_price: 23000, availability: 'available', description: '설명은 한 줄 목록에서 생략' },
     { name: '숨긴메뉴', category: '치킨', base_price: 1, availability: 'hidden' },
     { name: '<img src=x onerror=1>', category: '음료', base_price: 1000, availability: 'available' }
   ]);
   const html = renderStorePhotoMenu(groups, { idPrefix: 't', imageFor: bbq, brand: 'BBQ', monogram: 'BBQ' });
-  assert.match(html, /class="pm-row"><span class="pm-thumb"><img src="https:\/\/img\.bbq\.co\.kr:449/);
-  assert.match(html, /<b>황금올리브치킨<\/b>/);
-  assert.match(html, /<strong class="pm-price">23,000원<\/strong>/);
+  assert.equal((html.match(/<input class="pm-r[ "]/g) || []).length, 3, 'one radio per category + 전체 보기');
+  assert.match(html, /id="t-r0" checked/);
+  assert.match(html, /<label for="t-r0">/);
+  assert.match(html, /<label for="t-rall" class="pm-tab-all">전체 보기<small>2<\/small>/);
+  assert.match(html, /<li class="pm-row" title="황금올리브치킨"><span class="pm-thumb"><img src="https:\/\/cdn\.example\/olive\.png"[^>]*><\/span><b class="pm-name">황금올리브치킨<\/b><strong class="pm-price">23,000원<\/strong><\/li>/);
+  assert.doesNotMatch(html, /설명은 한 줄 목록에서 생략/);
   assert.match(html, /pm-thumb-mono/);
   assert.match(html, /&lt;img src=x onerror=1&gt;/);
-  assert.doesNotMatch(html, /숨긴메뉴/);
-  assert.match(html, /href="#t-0"/);
+  assert.doesNotMatch(html, /숨긴메뉴|<script/);
+  assert.match(storePhotoMenuCss, /\.pm-group\{display:none/);
+  assert.match(storePhotoMenuCss, /\.pm-r:nth-of-type\(1\):checked~\.pm-panels>\.pm-group:nth-of-type\(1\)\{display:block\}/);
+  assert.match(storePhotoMenuCss, /\.pm-r-all:checked~\.pm-panels>\.pm-group\{display:block\}/);
+  assert.match(storePhotoMenuCss, /\.pm-name\{[^}]*white-space:nowrap/);
   assert.equal(renderStorePhotoMenu([]), '');
 });
 
-test('both store pages use the photo list and ship its CSS same-origin', async () => {
-  const fetchImpl = async () => new Response(JSON.stringify({ store: {}, menu: [{ name: '황금올리브치킨', category: '치킨 · 후라이드', base_price: 23000, availability: 'available' }] }));
+test('both store pages show the full store menu in place of representative cards', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ store: {}, menu: [{ name: '황금올리브치킨', category: '치킨 · 후라이드', base_price: 23000, availability: 'available', image_url: 'https://img.bbq.co.kr:449/x.png' }] }));
   const html = await (await renderBbqCheonggyePage(new Request('https://ekodi.kr/bbqcg'), { SUPABASE_URL: 'https://e.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'k' }, {}, fetchImpl)).text();
-  assert.match(html, /id="store-menu"/);
+  assert.match(html, /<div class="menu-content"><div class="verified-menu" id="store-menu">/);
   assert.match(html, /data-photo-menu="BBQ"/);
-  assert.match(html, /href="#store-menu">메뉴·가격 보기/);
+  assert.doesNotMatch(html, /img\.bbq\.co\.kr/, 'unreachable BBQ CDN is never rendered');
   assert.ok((await bbqCheonggyeCss().text()).includes('.pm-row'));
   const pizza = pizzamaruStoreMenu([{ name: 'R 페퍼로니 피자', category: '레귤러 클래식(R·6조각)', base_price: 7900, availability: 'available' }]);
   assert.match(pizza, /data-photo-menu="피자마루"/);
   assert.match(pizza, /src="https:\/\/www\.pizzamaru\.co\.kr\/d_fileinfo\/img\//);
   assert.match(pizza, /7,900원/);
   const css = await restaurantStorefrontCss().text();
-  assert.ok(css.includes('.pm-row') && css.includes('html[data-store-page="pizzamaru"] .rs-pm-store'));
+  assert.ok(css.includes('.pm-row') && css.includes('html[data-store-page="pizzamaru"] .rs-order-only'));
+  const source = readFileSync(new URL('../restaurant-storefront.js', import.meta.url), 'utf8');
+  assert.match(source, /<span id="menu" class="rs-anchor"><\/span>\$\{storeMenuHtml\}<div class="rs-showcase rs-order-only">/);
 });
 
 test('owner hide switch: RPC is owner/admin-scoped, audited, and never publishes drafts', () => {
