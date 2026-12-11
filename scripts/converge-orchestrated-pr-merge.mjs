@@ -183,7 +183,9 @@ async function convergeRunsForHead(){
 }
 // CONVERGE-MERGE-TURN-001: who holds the update+merge turn ahead of this PR, if anyone.
 async function mergeTurnHolder(self){
-  const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=asc');
+  const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=desc');
+  // MERGE-TURN-FIX-20261212: the repo keeps >100 open PRs, so the queue must be read newest-first
+  // (ascending order filled the page with years-old non-orchestrator PRs and the queue looked empty).
   if(!r.ok||!Array.isArray(data))return null; // unknown queue: never block a release on it
   const older=olderThan(orchestratorQueue(data,self.number),self).slice(0,TURN_MAX_HOLDER_CHECKS);
   for(const other of older){
@@ -196,9 +198,11 @@ async function mergeTurnHolder(self){
 }
 async function wakeNextInLine(){
   try{
-    const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=asc');
+    const {r,data}=await api('/pulls?state=open&base=main&per_page=100&sort=created&direction=desc');
     if(!r.ok||!Array.isArray(data))return;
-    for(const next of orchestratorQueue(data,pr?.number).slice(0,TURN_WAKE_COUNT)){
+    const line=orchestratorQueue(data,pr?.number);
+    if(!line.length)console.log(JSON.stringify({ok:true,action:'merge-turn-wake',woken:0,reason:'queue-empty'}));
+    for(const next of line.slice(0,TURN_WAKE_COUNT)){
       const d=await api('/actions/workflows/converge-orchestrated-pr-merge.yml/dispatches',{method:'POST',body:JSON.stringify({ref:next.head.ref})});
       console.log(JSON.stringify({ok:true,action:'merge-turn-wake',pr:next.number,status:d.r.status}));
     }
