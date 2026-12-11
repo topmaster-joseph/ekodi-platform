@@ -162,7 +162,7 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  async function check(){
   const n=++seq,token=window.EKODIMissionAuth?.getToken?.()||'';box.hidden=true;if(!token)return;
   try{const r=await fetch(API+'/rest/v1/rpc/is_platform_admin',{method:'POST',headers:{apikey:KEY,authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',credentials:'omit'});
-   const ok=r.ok&&(await r.json())===true;if(n!==seq||(window.EKODIMissionAuth?.getToken?.()||'')!==token)return;box.hidden=!ok;}catch{box.hidden=true;}
+   const ok=r.ok&&(await r.json())===true;if(n!==seq||(window.EKODIMissionAuth?.getToken?.()||'')!==token)return;box.hidden=!ok;document.querySelectorAll('[data-christmas-order-admin]').forEach(x=>x.hidden=!ok);}catch{box.hidden=true;}
  }
  window.addEventListener('storage',e=>{if(!e.key||e.key==='sb-renzehysxirjilvdxacv-auth-token')check();});
  window.addEventListener('ekodi:auth-changed',check);

@@ -2,7 +2,7 @@
 import {christmasScene} from './mission-christmas-2026-scenes.js';
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const CHRISTMAS_HERO='/mission/assets/christmas-2026-hero.jpg';
-export const CHRISTMAS_CAMPAIGN_CSS='/mission/assets/christmas-2026-campaign.css?v=7';
+export const CHRISTMAS_CAMPAIGN_CSS='/mission/assets/christmas-2026-campaign.css?v=8';
 export const CHRISTMAS_MESSAGE_JS='/mission/assets/christmas-2026-messages.js?v=1';
 const siteName=site=>site==='church'?'church':'mission';
 export function christmasDetailPath(site,english=false){return '/'+siteName(site)+'/christmas/2026'+(english?'?lang=en':'')}

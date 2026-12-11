@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseOrderDocHtml,loadOrderSheets,ORDER_SHEETS,renderOrderSheets} from '../christmas-2026-order-sheets.js';
+const p=t=>'<p class="c1"><span class="c2">'+t+'</span></p>';
+const gdoc=(title,extra='')=>'<html><head><style>.c1{x}</style></head><body class="doc">'+p('에코디교회 · EKODI CHURCH')+p(title)+p('Christmas Worship · 2026. 12. 25. (금) 오전 11:00')+
+ '<p class="c1"><span class="c3">일시&nbsp;&nbsp;</span><span>2026년 12월 25일(금) 오전 11시</span></p>'+p('협조  목포 언약교회')+p('')+
+ '<table class="c9"><tr><td><p><span>순서</span></p></td><td><p><span>내용</span></p></td><td><p><span>담당</span></p></td></tr>'+
+ '<tr><td><p><span>대표기도</span></p></td><td><p><span></span></p></td><td><p><span>언약교회 홍길동 집사</span></p></td></tr>'+
+ '<tr><td><p><span>송영 &middot; 축도</span></p></td><td><p></p></td><td><p><span>언약교회 정상록 목사</span></p></td></tr></table>'+
+ p('함께 드리는 성탄의 고백')+'<p><span>인도&nbsp; </span><span>큰 빛이 비치었습니다.</span></p>'+p('다같이  아멘.')+p('안내')+p('· 누구나 환영 &amp; 무료')+extra+p('에코디교회 · 문의 010-3501-8542')+'</body></html>';
+test('Google Docs export of an original is parsed into the web sheet (edits in the original reach the web)',()=>{
+ const s=parseOrderDocHtml(gdoc('2026 성탄축하예배 (수정)'),ORDER_SHEETS[0]);
+ assert.equal(s.source,'google-doc');assert.equal(s.title,'2026 성탄축하예배 (수정)');
+ assert.deepEqual(s.info,[['일시','2026년 12월 25일(금) 오전 11시'],['협조','목포 언약교회']]);
+ assert.deepEqual(s.rows[0],['대표기도','','언약교회 홍길동 집사']);
+ assert.deepEqual(s.confession,[['인도','큰 빛이 비치었습니다.'],['다같이','아멘.']]);
+ assert.deepEqual(s.notes,['누구나 환영 & 무료']);assert.equal(s.foot,'에코디교회 · 문의 010-3501-8542');
+ const html=renderOrderSheets(false,[s,ORDER_SHEETS[1]]);
+ assert.match(html,/data-order-source="google-doc"/);assert.match(html,/언약교회 홍길동 집사/);
+});
+test('script-like text in the original is escaped, broken structure falls back to built-in',async()=>{
+ const s=parseOrderDocHtml(gdoc('&lt;img src=x onerror=alert(1)&gt;'),ORDER_SHEETS[0]);
+ assert.doesNotMatch(renderOrderSheets(false,[s,ORDER_SHEETS[1]]),/<img src=x/);
+ assert.equal(parseOrderDocHtml('<html><body><p>x</p></body></html>',ORDER_SHEETS[0]),null);
+ const sheets=await loadOrderSheets(async()=>new Response('denied',{status:401,headers:{'content-type':'text/html'}}));
+ assert.deepEqual(sheets.map(x=>x.source||'builtin'),['builtin','builtin']);
+ const thrown=await loadOrderSheets(async()=>{throw new Error('offline')});assert.equal(thrown[0],ORDER_SHEETS[0]);
+});
+test('built-in worship order carries the Christmas confessions, 언약교회 roles and no tentative venue',()=>{
+ const w=ORDER_SHEETS[0],m=ORDER_SHEETS[1];
+ assert.ok(w.rows.some(r=>r[0]==='대표기도'&&r[2]==='언약교회 ㅇㅇㅇ 집사'));
+ assert.ok(w.rows.some(r=>r[0]==='송영 · 축도'&&r[2]==='언약교회 정상록 목사'));
+ assert.ok(w.rows.some(r=>r[0]==='성탄의 고백')&&w.rows.some(r=>r[0]==='파송의 고백')&&w.confession.length>=6);
+ assert.ok(w.info.some(([k,v])=>k==='협조'&&v==='목포 언약교회'));
+ assert.ok(m.info.some(([k,v])=>k==='주관'&&/언약교회 연합/.test(v)));
+ assert.ok(m.info.some(([k,v])=>k==='준비'&&/치킨 · 피자/.test(v)&&/게임 · 다과 · 샐러드 · 선물/.test(v)));
+ assert.ok(m.rows.some(r=>/젠가/.test(r[1])));
+ assert.doesNotMatch(JSON.stringify(ORDER_SHEETS),/예정/);
+});
