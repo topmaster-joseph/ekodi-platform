@@ -149,6 +149,7 @@ export async function listLinks(env, request, { fetcher = fetch, now = new Date(
   const ready = linkReadiness(env);
   const digitalReady = linkReadiness(env, { goods: 'digital' }).ready;
   return json({
+    settlement: await readSetting(env, 'settlement_account'),
     operator: who.data.email, payReady: ready.ready, digitalReady, goods: SITE_GOODS, sites: LINK_SITES, months: monthlySummary(pays),
     links: rows.map(r => ({ id: r.id, url: linkUrl(r.id), site: r.site, siteName: LINK_SITES[r.site] || r.site, title: r.title, description: r.description, amount: r.amount,
       maxUses: r.max_uses, paidCount: r.paid_count, status: linkState(r, now), expiresAt: r.expires_at, createdAt: r.created_at, payments: byLink[r.id] || [] })),
@@ -299,6 +300,25 @@ export async function confirmLinkPayment(env, { paymentKey, orderId, amount }, {
   return { ok: true, payment: pay, link };
 }
 
+// ---------- 관리자: 정산계좌 (EKODIPAY-LINK-006, 2026-12-12) ----------
+// 공개 저장소에 계좌번호를 두지 않는다 — 운영 D1 에만 저장, 결제링크 관리자 응답에만 포함, 고객 화면에는 내보내지 않는다.
+export async function readSetting(env, key) {
+  try { return String((await env.DB.prepare('SELECT value FROM ekodipay_link_settings WHERE key=?').bind(key).first())?.value || ''); }
+  catch { return ''; }
+}
+export async function saveSettlement(env, request, { fetcher = fetch, now = new Date() } = {}) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await linkOperator(request, env, fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const value = clean((await body(request)).value, 80);
+  if (value && !/\d{2,}[-\s]?\d{2,}/.test(value)) return json({ error: '은행 이름과 계좌번호를 함께 입력해 주세요.' }, 400);
+  const before = await readSetting(env, 'settlement_account');
+  await env.DB.prepare('INSERT INTO ekodipay_link_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at')
+    .bind('settlement_account', value, who.data.email, now.toISOString()).run();
+  await audit(env, 'settings', `operator:${who.data.email}`, 'settlement.updated', before ? '변경' : '최초 등록');
+  return json({ ok: true, settlement: value });
+}
+
 // ---------- 관리자: 결제 취소·환불 (EKODIPAY-LINK-003, 2026-12-12 소유자 승인) ----------
 // 전액 취소만 지원. 토스 멱등키로 이중 취소를 막고, 토스 응답이 CANCELED 일 때만 장부를 '취소'로 바꾼다.
 // 1회용 링크는 취소 후에도 다시 열지 않는다(같은 링크 재결제 혼선 방지) — 필요하면 새 링크를 만든다.
@@ -353,14 +373,16 @@ export async function notifyPaid(env, link, pay) {
 }
 
 // ---------- 화면 ----------
-const STYLE = `body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f3f6f4;color:#14201b}
-main{max-width:560px;margin:0 auto;padding:24px 16px 48px}h1{font-size:1.35rem;margin:6px 0 4px}.eyebrow{font-size:12px;font-weight:800;color:#0b7a58;letter-spacing:.04em}
-.card{background:#fff;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 1px 3px #0001}.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eef2ef}
-.total{font-size:1.25rem}.button{display:inline-block;width:100%;box-sizing:border-box;text-align:center;padding:14px;border-radius:12px;border:0;background:#174a3c;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;cursor:pointer}
-.button[disabled]{opacity:.5}.msg{color:#b42318;min-height:1.2em}small,.muted{color:#5b6b64}.seller{font-size:12px;color:#5b6b64;line-height:1.7;margin-top:20px}
-label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cdd9d2;border-radius:10px;font:inherit}
-.links{display:grid;gap:12px}.link-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px #0001}.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:8px;background:#e6f6f0;color:#0b7a58;font-weight:700}
-.tag.off{background:#f1f1f1;color:#666}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.actions button,.actions a{padding:8px 12px;border-radius:9px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#14201b;text-decoration:none}
+const STYLE = `body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f3f6f4;color:#14201b;line-height:1.4}p{margin:4px 0}h2{font-size:1.05rem;margin:14px 2px 6px}
+main{max-width:560px;margin:0 auto;padding:12px 8px 32px}h1{font-size:1.2rem;margin:4px 0 2px}.eyebrow{font-size:12px;font-weight:800;color:#0b7a58;letter-spacing:.04em}
+.card{background:#fff;border-radius:12px;padding:12px;margin:8px 0;box-shadow:0 1px 3px #0001}.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef2ef}
+.total{font-size:1.25rem}.button{display:inline-block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border-radius:10px;border:0;background:#174a3c;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;cursor:pointer}
+.button[disabled]{opacity:.5}.msg{color:#b42318;min-height:1.2em}small,.muted{color:#5b6b64}p.muted{font-size:13px;line-height:1.4}.seller{font-size:12px;color:#5b6b64;line-height:1.55;margin-top:12px}
+label{display:block;font-size:14px;font-weight:700;margin:6px 0 2px}input,select,textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cdd9d2;border-radius:8px;font:inherit}
+.f{display:grid;grid-template-columns:6.2em 1fr;align-items:center;gap:6px;margin:5px 0}.f label{margin:0;font-size:13.5px}.f small{grid-column:1/-1;font-size:12px;line-height:1.35}
+.settle{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.settle b{flex:1;min-width:10em}.settle button{padding:6px 10px;border-radius:8px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:13px;cursor:pointer}
+.links{display:grid;gap:8px}.link-card{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px #0001}.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:8px;background:#e6f6f0;color:#0b7a58;font-weight:700}
+.tag.off{background:#f1f1f1;color:#666}.link-card h3{margin:4px 0;font-size:1rem}.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.actions button,.actions a{padding:6px 10px;border-radius:9px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#14201b;text-decoration:none}
 .month-table{margin:10px 0}#months select{margin-bottom:6px}#months button{margin-top:8px;padding:10px 14px;border-radius:10px;border:1px solid #cad6cc;background:#fff;font:inherit;cursor:pointer}
 .pay-line{margin-top:6px}.pay-line .cancel{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #e3b4ae;background:#fff5f4;color:#b42318;font:inherit;font-size:13px;cursor:pointer}
 .qr{width:160px;margin-top:10px}.qr img,.qr canvas{width:100%;height:auto}code{word-break:break-all;font-size:12px;background:#f6f8f5;padding:6px;border-radius:6px;display:block}`;
@@ -551,6 +573,14 @@ function adminClient() {
     $('ready').textContent = d.payReady ? '실결제 준비 완료 · 상점 에코디비즈(실물 상품)' : '결제 준비 중(실결제 키 확인 필요)';
     for (const o of document.querySelectorAll('#site option')) if (d.goods?.[o.value] === 'digital') { o.disabled = !d.digitalReady; if (!d.digitalReady && !/준비 중/.test(o.textContent)) o.textContent += ' — 무형 전용 상점 준비 중'; }
     renderMonths(d);
+    $('settleText').textContent = d.settlement || '미등록 — 등록·수정을 눌러 정산받을 계좌를 입력하세요';
+    $('settleEdit').onclick = async () => {
+      const v = window.prompt('정산계좌(은행 계좌번호 예금주)를 입력하세요.\n예: 농협 000-0000-0000-00 에코디비즈 정찬균', d.settlement || '');
+      if (v === null) return;
+      const r = await api('/settings/settlement', { method: 'POST', body: JSON.stringify({ value: v }) });
+      const out = await r.json().catch(() => ({}));
+      msg(r.ok ? '정산계좌를 저장했습니다.' : out.error || '저장하지 못했습니다.'); if (r.ok) load();
+    };
     const list = $('list'); list.replaceChildren(...d.links.map(card));
     if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
   }
@@ -570,15 +600,17 @@ export const ADMIN_LOGIN_URL = '/auth/?site=pay&return_to=https%3A%2F%2Fekodi.kr
 export function renderAdmin() {
   const n = nonce();
   const options = Object.entries(LINK_SITES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
-  const inner = `<h1>결제링크 만들기</h1><p class="muted">금액과 상품명만 입력하면 고객이 설치·회원가입 없이 바로 결제하는 링크·QR·버튼이 만들어집니다. 판매자: 에코디비즈 · 현재 상점은 <b>실물 상품 전용</b>입니다(홈페이지·교육 등 무형 상품은 무형 전용 상점 등록 후).</p>
+  const inner = `<h1>결제링크 만들기</h1><p class="muted">금액·상품명만 넣으면 고객이 설치·가입 없이 결제하는 링크·QR·버튼이 만들어집니다. 판매자 에코디비즈 · <b>실물 상품 전용</b></p>
 <section id="gate" class="card" hidden><p id="gateMsg">관리자 로그인이 필요합니다.</p><a class="button" id="loginLink" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fadmin">에코디 로그인</a></section>
 <section id="app" hidden><p><span class="tag" id="ready">확인 중…</span></p>
-<form id="create" class="card"><label for="title">상품·서비스명</label><input id="title" name="title" maxlength="80" required placeholder="예: 성탄 현수막 인쇄비, 매장 POS 단말기">
-<label for="amount">금액(원, 부가세 포함)</label><input id="amount" name="amount" inputmode="numeric" required placeholder="예: 330000">
-<label for="description">설명(선택)</label><textarea id="description" name="description" maxlength="300" rows="2"></textarea>
-<label for="site">판매 사이트</label><select id="site" name="site">${options}</select><small>현재 상점은 실물 상품 전용입니다. 에코디공방은 제작물(굿즈)만, 체험·교육 같은 무형 서비스는 무형 전용 상점 등록 후 받을 수 있습니다.</small>
-<label for="maxUses">사용 방식</label><select id="maxUses" name="maxUses"><option value="1">1회용 (한 고객이 한 번 결제)</option><option value="0">여러 번 결제 (여러 고객·반복 판매)</option></select>
-<label for="days">유효기간(일)</label><input id="days" name="days" inputmode="numeric" value="30">
+<section class="card"><div class="settle"><span>정산계좌</span><b id="settleText">확인 중…</b><button type="button" id="settleEdit">등록·수정</button></div><small class="muted">토스페이먼츠가 결제대금을 수수료를 빼고 이 계좌로 정산합니다(토스 상점관리자에 등록된 계좌와 같아야 합니다).</small></section>
+<form id="create" class="card">
+<div class="f"><label for="title">상품명</label><input id="title" name="title" maxlength="80" required placeholder="예: 성탄 현수막 인쇄비"></div>
+<div class="f"><label for="amount">금액(원)</label><input id="amount" name="amount" inputmode="numeric" required placeholder="부가세 포함, 예: 330000"></div>
+<div class="f"><label for="description">설명</label><input id="description" name="description" maxlength="300" placeholder="선택"></div>
+<div class="f"><label for="site">판매 사이트</label><select id="site" name="site">${options}</select><small>실물 상품 전용 상점입니다. 공방은 제작물(굿즈)만, 체험·교육 등 무형은 무형 전용 상점 등록 후.</small></div>
+<div class="f"><label for="maxUses">사용 방식</label><select id="maxUses" name="maxUses"><option value="1">1회용 (한 고객 한 번)</option><option value="0">여러 번 결제</option></select></div>
+<div class="f"><label for="days">유효기간(일)</label><input id="days" name="days" inputmode="numeric" value="30"></div>
 <p class="msg" id="msg" role="status"></p><button class="button" type="submit">결제링크 만들기</button></form>
 <h2>월별 정리</h2><section id="months" class="card"></section>
 <p class="muted">CSV는 결제·취소 기록(매출 장부)입니다. 실제 통장 입금은 토스 정산(수수료 차감)으로 따로 들어오므로, 재무에 통장 내역과 함께 올릴 때는 이중 집계되지 않게 분류를 구분하세요.</p>
@@ -598,6 +630,7 @@ export async function handleEkodiPayLink(request, env, deps = {}) {
   if (path === `${API}/links` && method === 'POST') return createLink(env, request, deps);
   if (path === `${API}/links/close` && method === 'POST') return closeLink(env, request, deps);
   if (path === `${API}/payments/cancel` && method === 'POST') return cancelLinkPayment(env, request, deps);
+  if (path === `${API}/settings/settlement` && method === 'POST') return saveSettlement(env, request, deps);
   if (path.startsWith(API)) return json({ error: 'not found' }, 404);
   if (method !== 'GET' && method !== 'HEAD') return json({ error: '허용되지 않은 요청입니다.' }, 405);
   if (path === LINK_BASE || path === `${LINK_BASE}/admin`) return renderAdmin();
