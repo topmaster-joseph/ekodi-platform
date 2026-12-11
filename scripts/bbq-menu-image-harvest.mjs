@@ -68,8 +68,21 @@ for (const p of products.values()) {
     pageImages = [];
     await page.goto(p.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
-    const best = pageImages.filter((x) => x.body.length > 8000 && !/logo|icon|symbol|banner/i.test(x.url)).sort((x, y) => y.body.length - x.body.length)[0];
-    if (best) { p.src = best.url; bodies.set(best.url, { type: best.type, body: best.body }); }
+    // The product's own photo is the largest on-screen picture served from the menu image host.
+    const cands = await page.evaluate(() => {
+      const out = [];
+      const norm = (u) => { try { const x = new URL(u, location.href); if (x.pathname.startsWith('/_next/image')) return x.searchParams.get('url') || u; return x.href; } catch { return u; } };
+      for (const el of document.querySelectorAll('img')) { const r = el.getBoundingClientRect(); out.push({ src: norm(el.currentSrc || el.src), area: Math.round(r.width * r.height), top: Math.round(r.top + scrollY), kind: 'img' }); }
+      for (const el of document.querySelectorAll('*')) { const bg = getComputedStyle(el).backgroundImage; const m = bg && bg.match(/url\("?([^")]+)"?\)/); if (m) { const r = el.getBoundingClientRect(); out.push({ src: norm(m[1]), area: Math.round(r.width * r.height), top: Math.round(r.top + scrollY), kind: 'bg' }); } }
+      return out.filter((c) => /static\.bbqorder\.co\.kr\/menu\//.test(c.src) && c.area > 0).sort((a, b) => b.area - a.area || a.top - b.top);
+    });
+    if (products.size && !p.loggedCands) { console.log('CANDS', p.id, JSON.stringify(cands.slice(0, 5))); }
+    const best = cands[0];
+    if (best) {
+      p.src = best.src;
+      const cached = pageImages.find((x) => x.url === best.src);
+      if (cached) bodies.set(best.src, { type: cached.type, body: cached.body });
+    }
     p.pageImageCount = pageImages.length;
   } catch (e) { p.pageError = String(e.message || e).slice(0, 120); }
   pageImages = null;
