@@ -1,4 +1,4 @@
-// EKODIPAY-LINK-001 — 에코디페이 결제링크 (2026-12-09 소유자 승인). 취소·환불: EKODIPAY-LINK-003 (2026-12-12).
+// EKODIPAY-LINK-001 — 에코디페이 결제링크 (2026-12-09 소유자 승인). 취소·환불: EKODIPAY-LINK-003, 상품유형별 상점 분리: -005 (2026-12-12).
 //
 // 관리자가 금액·상품명만 입력하면 결제 링크(·QR·버튼)가 만들어지고, 고객은 설치·회원가입 없이
 // ekodi.kr/ekodipay/link/<토큰> 에서 토스 결제창(카드·간편결제·계좌이체)으로 바로 결제한다.
@@ -23,9 +23,15 @@ const PAYMENT_KEY = /^[A-Za-z0-9_-]{6,220}$/;
 const PENDING_MS = 30 * 60e3;
 const MIN_AMOUNT = 100, MAX_AMOUNT = 10_000_000;
 export const LINK_SITES = Object.freeze({
-  ekodibiz: '에코디비즈', mall: '에코디몰', print: '에코디인쇄', homepage: '홈페이지 제작',
-  edu: '에코디교육', books: '에코디서점', gongbang: '에코디공방', other: '기타',
+  ekodibiz: '에코디비즈(물품)', mall: '에코디몰', print: '에코디인쇄', books: '에코디서점(종이책)', gongbang: '에코디공방',
+  other: '기타 실물 상품', homepage: '홈페이지 구독·제작(무형)', edu: '에코디교육(무형)',
 });
+// EKODIPAY-LINK-005 (2026-12-12): 상품 유형별 상점 분리. 실물 전용 상점아이디(q_ekodib62hb)로는 무형 상품을 받지 않는다
+// (2026-11-09 토스 재심사 결정, 2026-12-08 홈페이지 결제 결정). 무형 사이트는 무형 전용 상점(EKODIPAY_MERCHANTS.digital)이
+// 등록돼야 열린다. 등록 방법은 homepage-billing.js 머리말과 같다.
+export const SITE_GOODS = Object.freeze({ ekodibiz: 'physical', mall: 'physical', print: 'physical', books: 'physical', gongbang: 'physical', other: 'physical', homepage: 'digital', edu: 'digital' });
+export const PHYSICAL_ONLY_MIDS = Object.freeze(['q_ekodib62hb']);
+export const DIGITAL_PROFILE = 'digital';
 export const SELLER = Object.freeze({
   name: '에코디비즈(EKODIBIZ)', bizNo: '213-13-01959', mailOrderNo: '2023-전남무안-0153',
   address: '전남 무안군 청계면 백련동1길 17-4 1층', phone: '010-3501-8542',
@@ -53,14 +59,21 @@ function html(body, n, status = 200) {
   return new Response(body, { status, headers: headers({ 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp }) });
 }
 
-/** 결제링크 판매 상점: 기본 프로필(q_ekodib62hb) — 소유자가 EKODIBIZ 인 프로필만. */
-export function sellerProfile(env) {
-  const id = ekodipay.activeProfileId(env);
-  const p = ekodipay.merchantProfile(id, ekodipay.merchantProfiles(env));
+/** 결제링크 판매 상점(소유자 EKODIBIZ만).
+ *  physical: 기본 프로필(q_ekodib62hb, 일반결제) / digital: 무형 전용 프로필 — 실물 전용 MID면 거부. */
+export function sellerProfile(env, goods = 'physical') {
+  const profiles = ekodipay.merchantProfiles(env);
+  if (goods === 'digital') {
+    const p = profiles[DIGITAL_PROFILE];
+    return p && p.owner === 'EKODIBIZ' && !PHYSICAL_ONLY_MIDS.includes(p.mid) ? p : null;
+  }
+  const p = ekodipay.merchantProfile(ekodipay.activeProfileId(env), profiles);
   return p && p.owner === 'EKODIBIZ' && p.product === 'general' ? p : null;
 }
-export function linkReadiness(env) {
-  const profile = sellerProfile(env);
+/** 링크에 저장된 프로필(link.profile)로 판정할 때는 profileId 를 넘긴다. */
+export function linkReadiness(env, { goods = 'physical', profileId = '' } = {}) {
+  let profile = sellerProfile(env, goods);
+  if (profileId) profile = [sellerProfile(env, 'physical'), sellerProfile(env, 'digital')].find(p => p && p.id === profileId) || null;
   if (!profile || staging(env)) return { ready: false, mode: 'none', profile: profile?.id || '' };
   const r = ekodipay.readiness(env, { profileId: profile.id });
   return { ready: r.ready && r.mode === 'live', mode: r.mode, profile: profile.id, mid: profile.mid };
@@ -101,8 +114,6 @@ export async function createLink(env, request, { fetcher = fetch, now = new Date
   if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
   const who = await linkOperator(request, env, fetcher);
   if (!who.data) return json({ error: who.error }, who.status);
-  const profile = sellerProfile(env);
-  if (!profile) return json({ error: '에코디비즈 상점 설정을 찾지 못했습니다.' }, 503);
   const b = await body(request);
   const title = clean(b.title, 80), description = clean(b.description, 300);
   const amount = Number(b.amount);
@@ -111,6 +122,11 @@ export async function createLink(env, request, { fetcher = fetch, now = new Date
   const days = Number(b.days ?? 30);
   if (!title) return json({ error: '상품명을 입력하세요.' }, 400);
   if (!site) return json({ error: '판매 사이트를 선택하세요.' }, 400);
+  const goods = SITE_GOODS[site] || 'physical';
+  const profile = sellerProfile(env, goods);
+  if (!profile) return json({ error: goods === 'digital'
+    ? '홈페이지·교육 같은 무형 상품은 무형 전용 토스 상점아이디가 등록된 뒤 받을 수 있습니다. 실물 전용 상점으로는 받지 않습니다.'
+    : '에코디비즈 상점 설정을 찾지 못했습니다.' }, goods === 'digital' ? 409 : 503);
   if (!Number.isInteger(amount) || amount < MIN_AMOUNT || amount > MAX_AMOUNT) return json({ error: `금액은 ${won(MIN_AMOUNT)} 이상 ${won(MAX_AMOUNT)} 이하로 입력하세요.` }, 400);
   if (![0, 1].includes(maxUses)) return json({ error: '사용 횟수를 확인하세요.' }, 400);
   if (!Number.isInteger(days) || days < 1 || days > 365) return json({ error: '유효기간은 1~365일입니다.' }, 400);
@@ -131,8 +147,9 @@ export async function listLinks(env, request, { fetcher = fetch, now = new Date(
   for (const p of pays) (byLink[p.link_id] ||= []).push({ orderId: p.id, amount: p.amount, status: p.status, method: p.payment_method || '', paidAt: p.approved_at || '',
     canceledAt: p.status === 'canceled' ? p.updated_at : '', receipt: p.receipt_url || '', refundable: p.status === 'paid' && !/가상계좌/.test(p.payment_method || '') });
   const ready = linkReadiness(env);
+  const digitalReady = linkReadiness(env, { goods: 'digital' }).ready;
   return json({
-    operator: who.data.email, payReady: ready.ready, sites: LINK_SITES, months: monthlySummary(pays),
+    operator: who.data.email, payReady: ready.ready, digitalReady, goods: SITE_GOODS, sites: LINK_SITES, months: monthlySummary(pays),
     links: rows.map(r => ({ id: r.id, url: linkUrl(r.id), site: r.site, siteName: LINK_SITES[r.site] || r.site, title: r.title, description: r.description, amount: r.amount,
       maxUses: r.max_uses, paidCount: r.paid_count, status: linkState(r, now), expiresAt: r.expires_at, createdAt: r.created_at, payments: byLink[r.id] || [] })),
   });
@@ -182,6 +199,13 @@ export function linkState(row, now = new Date()) {
   return 'active';
 }
 
+/** 링크의 판매 사이트 유형과 상점 프로필이 맞는지(무형 사이트가 실물 상점으로 새지 않게). */
+function goodsMatch(link, profileId, env) {
+  const goods = SITE_GOODS[link?.site] || 'physical';
+  const expected = sellerProfile(env, goods);
+  return Boolean(expected && expected.id === profileId);
+}
+
 // ---------- 고객: 결제 준비 ----------
 export async function startCheckout(env, request, { now = new Date() } = {}) {
   if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
@@ -194,11 +218,11 @@ export async function startCheckout(env, request, { now = new Date() } = {}) {
   } catch { /* 제한기 장애 시 결제를 막지 않는다(금액은 서버 값) */ }
   const id = String((await body(request)).link || '');
   if (!LINK_ID.test(id)) return json({ error: '결제 링크가 올바르지 않습니다.' }, 400);
-  const ready = linkReadiness(env);
-  if (!ready.ready) return json({ error: '결제 준비 중입니다. 판매자에게 문의해 주세요.' }, 503);
   const link = await env.DB.prepare('SELECT * FROM ekodipay_links WHERE id=?').bind(id).first();
   const state = linkState(link, now);
   if (state !== 'active') return json({ error: stateMessage(state), state }, state === 'missing' ? 404 : 410);
+  const ready = linkReadiness(env, { profileId: link.profile });
+  if (!ready.ready || !goodsMatch(link, ready.profile, env)) return json({ error: '결제 준비 중입니다. 판매자에게 문의해 주세요.' }, 503);
   const ts = now.toISOString();
   await env.DB.prepare(`UPDATE ekodipay_link_payments SET status='expired', updated_at=? WHERE link_id=? AND status='payment_pending' AND expires_at < ?`).bind(ts, id, ts).run();
   const orderId = `PL-${ts.slice(0, 10).replace(/-/g, '')}-${randomId(20)}`;
@@ -222,11 +246,12 @@ function stateMessage(state) {
 // ---------- 결제 승인 ----------
 export async function confirmLinkPayment(env, { paymentKey, orderId, amount }, { toss = ekodipay.tossRequest, now = new Date() } = {}) {
   if (!ORDER_ID.test(String(orderId || '')) || !PAYMENT_KEY.test(String(paymentKey || ''))) return { ok: false, message: '결제 정보가 올바르지 않습니다.' };
-  const ready = linkReadiness(env);
-  if (!ready.ready) return { ok: false, message: '결제 준비 중입니다.' };
   const find = () => env.DB.prepare('SELECT * FROM ekodipay_link_payments WHERE id=?').bind(orderId).first();
   let pay = await find();
   if (!pay) return { ok: false, message: '결제 주문을 찾지 못했습니다.' };
+  const owner = await env.DB.prepare('SELECT profile FROM ekodipay_links WHERE id=?').bind(pay.link_id).first();
+  const ready = linkReadiness(env, { profileId: owner?.profile || '' });
+  if (!ready.ready) return { ok: false, message: '결제 준비 중입니다.' };
   if (pay.status === 'paid') return pay.payment_key === paymentKey ? { ok: true, payment: pay } : { ok: false, message: '이미 다른 결제로 완료된 주문입니다.' };
   if (Math.trunc(Number(amount)) !== Number(pay.amount)) { await audit(env, orderId, 'toss', 'confirm.amount_mismatch', { amount }); return { ok: false, message: '결제 금액이 주문 금액과 달라 승인하지 않았습니다.' }; }
   if (pay.status !== 'payment_pending' || new Date(pay.expires_at) < now) return { ok: false, message: pay.status === 'confirming' ? '결제를 확인하는 중입니다. 잠시 후 새로고침해 주세요.' : '결제 시간이 지났습니다. 링크에서 다시 결제해 주세요.' };
@@ -291,7 +316,8 @@ export async function cancelLinkPayment(env, request, { fetcher = fetch, toss = 
   if (pay.status === 'canceled') return json({ error: '이미 취소된 결제입니다.' }, 409);
   if (pay.status !== 'paid' || !pay.payment_key) return json({ error: '결제 완료된 건만 취소할 수 있습니다.' }, 409);
   if (/가상계좌/.test(pay.payment_method || '')) return json({ error: '가상계좌 결제는 환불받을 계좌가 필요해 토스 상점관리자에서 취소해 주세요.' }, 409);
-  const ready = linkReadiness(env);
+  const owner = await env.DB.prepare('SELECT profile FROM ekodipay_links WHERE id=?').bind(pay.link_id).first();
+  const ready = linkReadiness(env, { profileId: owner?.profile || '' });
   if (!ready.ready) return json({ error: '결제 연결이 준비되지 않아 취소할 수 없습니다.' }, 503);
   const actor = `operator:${who.data.email}`;
   let result = null;
@@ -385,7 +411,8 @@ export async function renderPayPage(env, id, { now = new Date() } = {}) {
   if (state !== 'active') {
     return html(page('결제 링크', `<h1>결제할 수 없는 링크입니다</h1><div class="card"><p>${esc(stateMessage(state))}</p></div>${sellerBlock()}`, n), n, state === 'missing' ? 404 : 410);
   }
-  const ready = linkReadiness(env);
+  const r0 = linkReadiness(env, { profileId: link.profile });
+  const ready = { ...r0, ready: r0.ready && goodsMatch(link, r0.profile, env) };
   const inner = `<h1>${esc(link.title)}</h1>${link.description ? `<p class="muted">${esc(link.description)}</p>` : ''}
 <div class="card"><div class="row total"><span>결제 금액</span><b>${won(link.amount)}</b></div><small>${esc(LINK_SITES[link.site] || '')} · 회원가입 없이 바로 결제할 수 있습니다.</small></div>
 ${ready.ready ? `<div id="methods"></div><div id="agreement"></div><p class="msg" id="msg"></p><button type="button" class="button" id="pay" data-link="${esc(link.id)}" disabled>결제 준비 중</button>
@@ -521,7 +548,8 @@ function adminClient() {
     const r = await api('/links'); const d = await r.json().catch(() => ({}));
     if (!r.ok) { $('gate').hidden = false; $('app').hidden = true; $('gateMsg').textContent = d.error || '권한을 확인하지 못했습니다.'; return; }
     $('gate').hidden = true; $('app').hidden = false; prefill();
-    $('ready').textContent = d.payReady ? '실결제 준비 완료 · 상점 에코디비즈' : '결제 준비 중(실결제 키 확인 필요)';
+    $('ready').textContent = d.payReady ? '실결제 준비 완료 · 상점 에코디비즈(실물 상품)' : '결제 준비 중(실결제 키 확인 필요)';
+    for (const o of document.querySelectorAll('#site option')) if (d.goods?.[o.value] === 'digital') { o.disabled = !d.digitalReady; if (!d.digitalReady && !/준비 중/.test(o.textContent)) o.textContent += ' — 무형 전용 상점 준비 중'; }
     renderMonths(d);
     const list = $('list'); list.replaceChildren(...d.links.map(card));
     if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
@@ -542,13 +570,13 @@ export const ADMIN_LOGIN_URL = '/auth/?site=pay&return_to=https%3A%2F%2Fekodi.kr
 export function renderAdmin() {
   const n = nonce();
   const options = Object.entries(LINK_SITES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
-  const inner = `<h1>결제링크 만들기</h1><p class="muted">금액과 상품명만 입력하면 고객이 설치·회원가입 없이 바로 결제하는 링크·QR·버튼이 만들어집니다. 판매자: 에코디비즈</p>
+  const inner = `<h1>결제링크 만들기</h1><p class="muted">금액과 상품명만 입력하면 고객이 설치·회원가입 없이 바로 결제하는 링크·QR·버튼이 만들어집니다. 판매자: 에코디비즈 · 현재 상점은 <b>실물 상품 전용</b>입니다(홈페이지·교육 등 무형 상품은 무형 전용 상점 등록 후).</p>
 <section id="gate" class="card" hidden><p id="gateMsg">관리자 로그인이 필요합니다.</p><a class="button" id="loginLink" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fadmin">에코디 로그인</a></section>
 <section id="app" hidden><p><span class="tag" id="ready">확인 중…</span></p>
-<form id="create" class="card"><label for="title">상품·서비스명</label><input id="title" name="title" maxlength="80" required placeholder="예: 홈페이지 제작 1차 계약금">
+<form id="create" class="card"><label for="title">상품·서비스명</label><input id="title" name="title" maxlength="80" required placeholder="예: 성탄 현수막 인쇄비, 매장 POS 단말기">
 <label for="amount">금액(원, 부가세 포함)</label><input id="amount" name="amount" inputmode="numeric" required placeholder="예: 330000">
 <label for="description">설명(선택)</label><textarea id="description" name="description" maxlength="300" rows="2"></textarea>
-<label for="site">판매 사이트</label><select id="site" name="site">${options}</select>
+<label for="site">판매 사이트</label><select id="site" name="site">${options}</select><small>현재 상점은 실물 상품 전용입니다. 에코디공방은 제작물(굿즈)만, 체험·교육 같은 무형 서비스는 무형 전용 상점 등록 후 받을 수 있습니다.</small>
 <label for="maxUses">사용 방식</label><select id="maxUses" name="maxUses"><option value="1">1회용 (한 고객이 한 번 결제)</option><option value="0">여러 번 결제 (여러 고객·반복 판매)</option></select>
 <label for="days">유효기간(일)</label><input id="days" name="days" inputmode="numeric" value="30">
 <p class="msg" id="msg" role="status"></p><button class="button" type="submit">결제링크 만들기</button></form>
