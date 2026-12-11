@@ -1,8 +1,9 @@
 import {renderBbqcgHeader,renderBbqcgFooter,bbqcgSharedChromeCss} from './bbqcg-shared-chrome.js';
 import {groupStoreMenu,storeMenuGroupsCss} from './store-menu-groups.js';
-import {createMenuImageResolver,renderStorePhotoMenu,storePhotoMenuCss} from './store-photo-menu.js';
-import {BBQ_OFFICIAL_IMAGES,BBQ_HERO_IMAGE,bbqImage} from './bbq-catalog-images.js';
-const bbqMenuImage=createMenuImageResolver(BBQ_OFFICIAL_IMAGES,{prefixes:['BBQ']});
+import {renderStorePhotoMenu,storePhotoMenuCss} from './store-photo-menu.js';
+// BBQ HQ image host (img.bbq.co.kr) does not answer outside BBQ's own apps (checked 2026-12-11),
+// so rows show a brand tile instead of a broken picture until the store supplies its own photos.
+const bbqMenuImage=(item)=>{try{const u=new URL(String(item?.image_url||''));return u.protocol==='https:'&&u.hostname!=='img.bbq.co.kr'?u.href:''}catch{return ''}};
 const BBQ_MENU_ORDER=['치킨 · 후라이드','치킨 · 양념','치킨 · 구이','치킨 부위 변경','치킨','사이드','안주','음료','주류','소스'];
 // Customer-safe BBQ storefront projection. Store identity, access and data remain in EKODI store_user_sites.
 export const BBQ_CG_SLUG = 'bbqcg';
@@ -32,11 +33,10 @@ const BBQ_PREMIUM_CSS=[
   ':root{--paper:#fbf7f0;--gold:#d9b26f;--gold-light:#f6ead3}body{background:var(--paper)}',
   '.hero{background:radial-gradient(circle at 78% 46%,rgba(217,178,111,.28),transparent 34%),linear-gradient(115deg,#0b0c26 0%,#14143d 52%,#231d5c 100%)}',
   '.hero:before{background:linear-gradient(90deg,rgba(11,12,38,.0),rgba(11,12,38,0))}',
-  '.hero-plate{position:absolute;z-index:-1;right:max(4vw,calc((100% - 1300px)/2 + 10px));top:50%;width:min(430px,38vw);aspect-ratio:1;transform:translateY(-50%);border-radius:50%;padding:18px;background:conic-gradient(from 210deg,rgba(255,255,255,.04),rgba(217,178,111,.55),rgba(255,255,255,.06),rgba(217,178,111,.35),rgba(255,255,255,.04));box-shadow:0 40px 90px rgba(0,0,0,.45),inset 0 0 0 1px rgba(249,223,170,.35)}',
-  '.hero-plate .hero-photo{position:static;inset:auto;width:100%;height:100%;border-radius:50%;object-fit:cover;opacity:1;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.35)}',
+  '.hero-plate{position:absolute;z-index:-1;right:max(5vw,calc((100% - 1300px)/2 + 20px));top:50%;width:min(360px,32vw);aspect-ratio:1;transform:translateY(-50%);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.08),transparent 62%),conic-gradient(from 210deg,rgba(255,255,255,.03),rgba(217,178,111,.5),rgba(255,255,255,.05),rgba(217,178,111,.3),rgba(255,255,255,.03));box-shadow:0 40px 90px rgba(0,0,0,.4),inset 0 0 0 1px rgba(249,223,170,.35)}',
+  '.hero-seal{display:grid;place-items:center;width:72%;aspect-ratio:1;border-radius:50%;border:1px solid rgba(249,223,170,.45);background:radial-gradient(circle,#1b1a4f,#0b0c26);text-align:center}.hero-seal b{font-size:clamp(44px,6vw,86px);font-weight:950;letter-spacing:-.06em;color:#f3d49b;line-height:.9}.hero-seal small{display:block;margin-top:8px;font-size:14px;font-weight:800;letter-spacing:.18em;color:#d8cfe9}',
+  '.verified-menu .section-head h2 small{font-size:15px;color:#9a8a70;font-weight:750;letter-spacing:0}',
   '.hero h1{text-shadow:0 6px 30px rgba(0,0,0,.35)}.hero .hero-desc{color:#ded9ea}',
-  '.photo-card{border-radius:20px}.photo-card img{height:auto;aspect-ratio:1;object-fit:cover;background:#fff}.photo-card .photo-caption{padding:15px 16px 18px}.photo-card strong{font-size:17px;letter-spacing:-.03em}.photo-card small{font-size:12px;color:#8a7b66}',
-  '.verified-menu{margin-top:46px;padding-top:34px;border-top:1px solid var(--line)}.menu-title{margin-bottom:6px}.verified-menu h3{margin:0;font-size:clamp(24px,2.6vw,32px);letter-spacing:-.05em}.verified-menu h3 small{font-size:14px;color:#9a8a70;font-weight:750}',
   '.pm-menu{--pm-sticky-top:81px;--pm-sticky-top-mobile:111px;--pm-bg:#fbf7f0;--pm-gold:#b48a45;--pm-mono-a:#14143d;--pm-mono-b:#2c2470;--pm-mono-ink:#f3d49b}',
   '@media(max-width:720px){.pm-menu{--pm-sticky-top:111px}.hero-plate{right:-70px;top:auto;bottom:-60px;transform:none;width:300px;opacity:.55}.hero-inner{align-items:center}}',
   '@media(max-width:560px){.hero-plate{width:240px;right:-60px;bottom:-40px}.photo-card img{height:128px;width:130px}}'
@@ -57,7 +57,7 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
   const desc=escapeHtml(store.description||'매장 이용 안내를 준비하고 있습니다.');
   const menuGroups=groupStoreMenu(Array.isArray(data?.menu)?data.menu:[],{order:BBQ_MENU_ORDER});
   const menuCount=menuGroups.reduce((sum,group)=>sum+group.items.length,0);
-  const menuHtml=menuCount?`<section class="verified-menu" id="store-menu" aria-labelledby="verified-menu-heading"><div class="menu-title"><p class="section-kicker">FULL MENU · 무안청계점</p><h3 id="verified-menu-heading">우리 매장 판매 메뉴 <small>${menuCount}개</small></h3></div>${renderStorePhotoMenu(menuGroups,{idPrefix:'bbq-menu',imageFor:bbqMenuImage,brand:'BBQ',monogram:'BBQ'})}</section>`:'';
+  const menuHtml=menuCount?`<div class="verified-menu" id="store-menu"><div class="section-head"><div><p class="section-kicker">FULL MENU · 무안청계점</p><h2 id="menu-heading">우리 매장 판매 메뉴 <small>${menuCount}개</small></h2></div><a href="${official}" target="_blank" rel="noopener noreferrer">BBQ 공식 메뉴 ›</a></div>${renderStorePhotoMenu(menuGroups,{idPrefix:'bbq-menu',imageFor:bbqMenuImage,brand:'BBQ',monogram:'BBQ'})}</div>`:'';
   // The tenant is still prelaunch until an authorized operator verifies its public data.
   const hasVerifiedPublicFacts=Boolean(store.address&&store.phone&&hoursLabel(store.business_hours));
   const robots=hasVerifiedPublicFacts?'index,follow':'noindex,nofollow,noarchive';
@@ -70,9 +70,7 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
 <meta name="robots" content="${robots}">
 <meta name="description" content="BBQ 무안청계점 매장정보, BBQ 공식 메뉴, 주문방법과 방문 안내">
 <link rel="canonical" href="https://ekodi.kr/bbqcg">
-<link rel="preconnect" href="https://img.bbq.co.kr:449" crossorigin>
-<link rel="preload" as="image" href="${escapeHtml(BBQ_HERO_IMAGE)}" fetchpriority="high">
-<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261211bb9a1e70c4">
+<link rel="stylesheet" href="/bbqcg/assets/site.css?v=20261211c0de5a7e91">
 <title>${name} | 매장 안내</title>
 </head>
 <body>
@@ -80,7 +78,7 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
 ${renderBbqcgHeader()}
 <main id="main">
 <section class="hero" aria-labelledby="hero-heading">
-<div class="hero-plate" aria-hidden="true"><img class="hero-photo" src="${escapeHtml(BBQ_HERO_IMAGE)}" width="480" height="480" alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer"></div>
+<div class="hero-plate" aria-hidden="true"><span class="hero-seal"><b>BBQ</b><small>무안청계점</small></span></div>
 <div class="wrap hero-inner"><div class="hero-copy">
 <div class="eyebrow">BBQ MUAN CHEONGGYE</div>
 <h1 id="hero-heading">바삭함의 기준,<br>오늘도 <em>BBQ</em></h1>
@@ -96,13 +94,7 @@ ${renderBbqcgHeader()}
 </section></div>
 <section class="wrap section" id="menu" aria-labelledby="menu-heading">
 <div class="showcase">
-<div class="menu-content"><div class="section-head"><div><p class="section-kicker">OUR FAVORITES</p><h2 id="menu-heading">BBQ 대표 메뉴</h2></div><a href="${official}" target="_blank" rel="noopener noreferrer">공식 메뉴 전체보기 ›</a></div>
-<div class="photo-grid">
-<article class="photo-card"><img src="${escapeHtml(bbqImage('황금올리브치킨'))}" width="480" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="BBQ 황금올리브치킨™ 공식 제품 사진"><div class="photo-caption"><strong>황금올리브치킨™</strong><small>후라이드의 기준, 시그니처</small></div></article>
-<article class="photo-card"><img src="${escapeHtml(bbqImage('황양반'))}" width="480" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="BBQ 황.양.반 (황올 반 + 양념 반) 공식 제품 사진"><div class="photo-caption"><strong>황.양.반 (황올 반 + 양념 반)</strong><small>바삭함과 달콤함을 한 번에</small></div></article>
-<article class="photo-card"><img src="${escapeHtml(bbqImage('뿜치킹'))}" width="480" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="BBQ 뿜치킹 공식 제품 사진"><div class="photo-caption"><strong>뿜치킹</strong><small>네 가지 치즈의 진한 풍미</small></div></article>
-</div>
-<p class="section-subnote">사진은 BBQ 본사 공식 제품 이미지입니다. 무안청계점 판매 여부와 가격은 아래 매장 메뉴에서 확인해 주세요.</p>
+<div class="menu-content">${menuHtml||`<div class="section-head"><div><p class="section-kicker">FULL MENU</p><h2 id="menu-heading">BBQ 메뉴</h2></div><a href="${official}" target="_blank" rel="noopener noreferrer">공식 메뉴 전체보기 ›</a></div>`}
 </div>
 <aside class="order-panel" id="order" aria-labelledby="order-heading">
 <p class="section-kicker">EASY ORDER</p><h2 id="order-heading">간편 주문하기</h2>
@@ -111,7 +103,6 @@ ${renderBbqcgHeader()}
 <div class="qr-mini"><div id="bbqOrderQr" class="qr-visual" role="img" aria-label="BBQ 무안청계점 모바일 메뉴·주문 안내 QR"></div><div><strong>QR 메뉴 확인</strong><p>스캔하면 우리 매장 모바일 메뉴로 연결됩니다. 온라인 결제와 매장 자동 접수는 승인 후 개통됩니다.</p><div class="qr-actions"><button type="button" id="bbqQrDownload">QR 저장</button><a href="/bbqcg/order">QR 메뉴 링크</a><small id="bbqQrStatus" aria-live="polite">QR 생성 준비 중</small></div></div></div>
 <details class="pending-channels"><summary>배달앱 주문 채널 확인</summary><div class="pending-list"><span>배달의민족<small>청계점 전용 주문 링크 확인 중</small></span><span>요기요<small>청계점 전용 주문 링크 확인 중</small></span><span>쿠팡이츠<small>청계점 전용 주문 링크 확인 중</small></span></div></details>
 </aside></div>
-${menuHtml}
 </section>
 <section class="details-area" id="notice" aria-labelledby="notice-heading"><div class="wrap"><div class="section-head"><div><p class="section-kicker">STORE INFORMATION</p><h2 id="notice-heading">매장 안내</h2></div><p>방문 전 운영 정보를 확인해 주세요.</p></div>
 <div class="info-grid" id="directions">

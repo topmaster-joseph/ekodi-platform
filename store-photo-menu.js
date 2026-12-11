@@ -47,36 +47,54 @@ const priceOf = (item) => {
   return Number.isFinite(value) && value > 0 ? value : null;
 };
 
+// Category buttons are all visible at once (wrapped, not a hidden scroller); pressing one shows that
+// category's rows. Pure CSS radio tabs: the page CSP allows no inline script, and the menu still works
+// with scripts blocked. Rows are one line each: small photo · name · price.
 export function renderStorePhotoMenu(groups, { idPrefix = 'photo-menu', imageFor = () => '', brand = '', monogram = 'MENU' } = {}) {
   if (!Array.isArray(groups) || !groups.length) return '';
-  const nav = groups.map((group, index) => `<a href="#${idPrefix}-${index}">${esc(group.label)}<small>${group.items.length}</small></a>`).join('');
+  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  const radios = groups.map((group, index) => `<input class="pm-r" type="radio" name="${idPrefix}-tab" id="${idPrefix}-r${index}"${index === 0 ? ' checked' : ''}>`).join('') + `<input class="pm-r pm-r-all" type="radio" name="${idPrefix}-tab" id="${idPrefix}-rall">`;
+  const tabs = groups.map((group, index) => `<label for="${idPrefix}-r${index}">${esc(group.label)}<small>${group.items.length}</small></label>`).join('') + `<label for="${idPrefix}-rall" class="pm-tab-all">전체 보기<small>${total}</small></label>`;
+  let photos = 0;
   const sections = groups.map((group, index) => {
     const rows = group.items.map((item) => {
       const price = priceOf(item);
       const image = imageFor(item);
+      if (image) photos += 1;
       const thumb = image
-        ? `<span class="pm-thumb"><img src="${esc(image)}" alt="${esc(item.name)}" width="96" height="96" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
+        ? `<span class="pm-thumb"><img src="${esc(image)}" alt="" width="56" height="56" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
         : `<span class="pm-thumb pm-thumb-mono" aria-hidden="true"><b>${esc(monogram)}</b></span>`;
-      return `<li class="pm-row${image ? '' : ' pm-row-plain'}">${thumb}<span class="pm-text"><b>${esc(item.name)}</b>${item.description ? `<small>${esc(item.description)}</small>` : ''}</span><strong class="pm-price">${price === null ? '매장 문의' : `${price.toLocaleString('ko-KR')}원`}</strong></li>`;
+      return `<li class="pm-row" title="${esc(item.name)}">${thumb}<b class="pm-name">${esc(item.name)}</b><strong class="pm-price">${price === null ? '매장 문의' : `${price.toLocaleString('ko-KR')}원`}</strong></li>`;
     }).join('');
-    return `<section class="pm-group" id="${idPrefix}-${index}" aria-labelledby="${idPrefix}-${index}-h"><h4 id="${idPrefix}-${index}-h">${esc(group.label)} <small>${group.items.length}개</small></h4><ul class="pm-list">${rows}</ul></section>`;
+    return `<section class="pm-group" id="${idPrefix}-${index}" aria-label="${esc(group.label)}"><h4>${esc(group.label)} <small>${group.items.length}개</small></h4><ul class="pm-list">${rows}</ul></section>`;
   }).join('');
-  return `<div class="pm-menu" data-photo-menu="${esc(brand)}"><nav class="pm-tabs" aria-label="메뉴 분류">${nav}</nav>${sections}<p class="pm-note">메뉴 사진은 ${esc(brand || '브랜드')} 본사 공식 제품 이미지이며 실제 제공 형태와 다를 수 있습니다. 가격은 매장 기준이며 배달앱 가격·쿠폰은 각 앱 화면이 기준입니다.</p></div>`;
+  return `<div class="pm-menu" data-photo-menu="${esc(brand)}">${radios}<div class="pm-tabs" role="group" aria-label="메뉴 분류">${tabs}</div><div class="pm-panels">${sections}</div><p class="pm-note">${photos ? `메뉴 사진은 ${esc(brand || '브랜드')} 본사 공식 제품 이미지이며 실제 제공 형태와 다를 수 있습니다. ` : ''}가격은 매장 기준이며 배달앱 가격·쿠폰은 각 앱 화면이 기준입니다.</p></div>`;
 }
 
+const MAX_TABS = 40;
+const tabRules = Array.from({ length: MAX_TABS }, (_, i) => {
+  const n = i + 1;
+  return `.pm-r:nth-of-type(${n}):checked~.pm-panels>.pm-group:nth-of-type(${n}){display:block}`
+    + `.pm-r:nth-of-type(${n}):checked~.pm-tabs>label:nth-of-type(${n}){background:var(--pm-ink);border-color:var(--pm-ink);color:#fff}`
+    + `.pm-r:nth-of-type(${n}):checked~.pm-tabs>label:nth-of-type(${n}) small{color:var(--pm-mono-ink,#f3d49b)}`
+    + `.pm-r:nth-of-type(${n}):focus-visible~.pm-tabs>label:nth-of-type(${n}){outline:3px solid var(--pm-gold);outline-offset:2px}`;
+}).join('');
+
 export const storePhotoMenuCss = [
-  '.pm-menu{--pm-ink:#17130f;--pm-muted:#7b7166;--pm-line:#ece4d8;--pm-gold:#b88a3e;--pm-card:#fff;margin-top:6px}',
-  '.pm-tabs{position:sticky;top:var(--pm-sticky-top,0px);z-index:5;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 0 18px;padding:10px 2px;background:linear-gradient(180deg,var(--pm-bg,#fffaf4) 82%,transparent)}.pm-tabs::-webkit-scrollbar{display:none}',
-  '.pm-tabs a{flex:none;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border:1px solid var(--pm-line);border-radius:999px;background:#fff;color:var(--pm-ink);font-size:13px;font-weight:800;text-decoration:none;box-shadow:0 2px 8px rgba(23,19,15,.04)}.pm-tabs a small{font-size:11px;font-weight:700;color:var(--pm-gold)}.pm-tabs a:hover{border-color:var(--pm-gold)}',
-  '.pm-group{margin:0 0 26px;scroll-margin-top:calc(var(--pm-sticky-top,0px) + 70px)}.pm-group h4{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;padding-bottom:10px;border-bottom:2px solid var(--pm-ink);font-size:19px;letter-spacing:-.03em;color:var(--pm-ink)}.pm-group h4 small{font-size:12px;font-weight:700;color:var(--pm-muted)}',
-  '.pm-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}',
-  '.pm-row{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:16px;min-height:104px;padding:8px 16px 8px 8px;background:var(--pm-card);border:1px solid var(--pm-line);border-radius:18px;box-shadow:0 6px 20px rgba(23,19,15,.05);transition:transform .18s,box-shadow .18s}.pm-row:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(23,19,15,.09)}',
-  '.pm-thumb{display:block;width:88px;height:88px;overflow:hidden;border-radius:14px;background:radial-gradient(circle at 35% 30%,#fffdf8,#f1e8da)}.pm-thumb img{width:100%;height:100%;object-fit:cover;transition:transform .3s}.pm-row:hover .pm-thumb img{transform:scale(1.06)}',
-  '.pm-thumb-mono{display:grid;place-items:center;background:linear-gradient(140deg,var(--pm-mono-a,#1d1a44),var(--pm-mono-b,#3a2f7a))}.pm-thumb-mono b{font-size:13px;letter-spacing:.12em;color:var(--pm-mono-ink,#f3d49b)}',
-  '.pm-row-plain{min-height:76px}.pm-row-plain .pm-thumb{width:60px;height:60px;border-radius:12px;margin-left:14px}.pm-row-plain{grid-template-columns:88px minmax(0,1fr) auto}',
-  '.pm-text{min-width:0}.pm-text b{display:block;font-size:16px;line-height:1.4;letter-spacing:-.02em;color:var(--pm-ink);overflow-wrap:anywhere}.pm-text small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;font-size:12px;line-height:1.5;color:var(--pm-muted)}',
-  '.pm-price{white-space:nowrap;font-size:17px;font-weight:900;letter-spacing:-.02em;color:var(--pm-ink)}',
+  '.pm-menu{--pm-ink:#17130f;--pm-muted:#7b7166;--pm-line:#ece4d8;--pm-gold:#b88a3e;--pm-card:#fff;position:relative;margin-top:6px}',
+  '.pm-r{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}',
+  '.pm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}',
+  '.pm-tabs label{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border:1px solid var(--pm-line);border-radius:12px;background:#fff;color:var(--pm-ink);font-size:14px;font-weight:800;line-height:1.25;cursor:pointer;user-select:none;transition:background .15s,border-color .15s}.pm-tabs label small{font-size:11px;font-weight:800;color:var(--pm-gold)}.pm-tabs label:hover{border-color:var(--pm-gold)}',
+  '.pm-tabs .pm-tab-all{border-style:dashed}',
+  '.pm-group{display:none;margin:0 0 18px}.pm-r-all:checked~.pm-panels>.pm-group{display:block}',
+  tabRules,
+  '.pm-group h4{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;padding-bottom:8px;border-bottom:2px solid var(--pm-ink);font-size:17px;letter-spacing:-.03em;color:var(--pm-ink)}.pm-group h4 small{font-size:12px;font-weight:700;color:var(--pm-muted)}',
+  '.pm-list{list-style:none;margin:0;padding:0;background:var(--pm-card);border:1px solid var(--pm-line);border-radius:16px;overflow:hidden}',
+  '.pm-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:14px;padding:8px 16px 8px 10px;border-top:1px solid var(--pm-line)}.pm-row:first-child{border-top:0}.pm-row:hover{background:#fffaf2}',
+  '.pm-thumb{display:block;width:56px;height:56px;overflow:hidden;border-radius:12px;background:radial-gradient(circle at 35% 30%,#fffdf8,#f1e8da)}.pm-thumb img{display:block;width:100%;height:100%;object-fit:cover}',
+  '.pm-thumb-mono{display:grid;place-items:center;background:linear-gradient(140deg,var(--pm-mono-a,#1d1a44),var(--pm-mono-b,#3a2f7a))}.pm-thumb-mono b{font-size:11px;letter-spacing:.08em;color:var(--pm-mono-ink,#f3d49b)}',
+  '.pm-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--pm-ink)}',
+  '.pm-price{white-space:nowrap;font-size:16px;font-weight:900;letter-spacing:-.02em;color:var(--pm-ink)}',
   '.pm-note{margin:4px 0 0!important;font-size:12px!important;line-height:1.6;color:var(--pm-muted)!important}',
-  '@media(max-width:860px){.pm-list{grid-template-columns:1fr}}',
-  '@media(max-width:560px){.pm-tabs{top:var(--pm-sticky-top-mobile,var(--pm-sticky-top,0px))}.pm-row{grid-template-columns:72px minmax(0,1fr) auto;gap:12px;min-height:88px;padding:7px 12px 7px 7px;border-radius:15px}.pm-thumb{width:72px;height:72px;border-radius:12px}.pm-row-plain{grid-template-columns:72px minmax(0,1fr) auto}.pm-row-plain .pm-thumb{width:52px;height:52px;margin-left:10px}.pm-text b{font-size:15px}.pm-price{font-size:15px}}'
+  '@media(max-width:560px){.pm-tabs{gap:6px}.pm-tabs label{min-height:38px;padding:7px 11px;font-size:13px}.pm-row{grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:7px 12px 7px 8px}.pm-thumb{width:44px;height:44px;border-radius:10px}.pm-name{font-size:15px}.pm-price{font-size:15px}}'
 ].join('');
