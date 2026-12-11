@@ -69,6 +69,9 @@ test('both store pages show the full store menu in place of representative cards
   const css = await restaurantStorefrontCss().text();
   assert.ok(css.includes('.pm-row') && css.includes('html[data-store-page="pizzamaru"] .rs-order-only'));
   const source = readFileSync(new URL('../restaurant-storefront.js', import.meta.url), 'utf8');
+  // The platform's mobile 'progressive home' folds every section after the first behind 더보기;
+  // a store menu page must show its menu immediately, so the store opts out.
+  assert.match(source, /data-ekodi-progressive-home="off"/);
   assert.match(source, /<span id="menu" class="rs-anchor"><\/span>\$\{storeMenuHtml\}<div class="rs-showcase rs-order-only">/);
 });
 
