@@ -1,0 +1,174 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
+const config=window.EKODI_MY_CONFIG||{};
+const $=id=>document.getElementById(id);
+const enabled=Boolean(config.dataEnabled&&config.supabaseUrl&&config.supabasePublishableKey);
+const sb=enabled?createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}}):null;
+const KIND={birthday:'생일',anniversary:'결혼기념일',memorial:'기일',other:'기념일'};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let state={entries:[],upcoming:[],google:{accounts:[]},reminders:{}};
+let editing=null;
+
+const returnTo=new URL(location.href);returnTo.hash='';
+const authUrl=new URL('https://ekodi.kr/auth/?site=my');authUrl.searchParams.set('return_to',returnTo.href);
+$('loginLink').href=authUrl.toString();
+function status(id,text,kind=''){const el=$(id);el.textContent=text;el.className='ct-status'+(kind?' '+kind:'')}
+
+// /my 공통 1회용 로그인 인계(#ekodi_token)
+async function handoff(){
+  if(!sb||!location.hash.startsWith('#'))return;
+  const params=new URLSearchParams(location.hash.slice(1));const token=params.get('ekodi_token');if(!token)return;
+  try{const {error}=await sb.auth.verifyOtp({token_hash:token,type:params.get('ekodi_type')||'email'});if(error){const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw error}}
+  finally{history.replaceState({},document.title,location.pathname+location.search)}
+}
+async function api(path,init={}){
+  const {data:{session}}=await sb.auth.getSession();
+  const res=await fetch(path,{...init,headers:{'content-type':'application/json',authorization:`Bearer ${session?.access_token||''}`,...(init.headers||{})},cache:'no-store'});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw Object.assign(new Error(data.error||'요청을 처리하지 못했습니다.'),{code:data.code,status:res.status});
+  return data;
+}
+
+function selectTab(name){
+  document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));
+  document.querySelectorAll('[data-panel]').forEach(p=>{p.hidden=p.dataset.panel!==name});
+  if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
+}
+const dday=n=>n===0?'오늘':`D-${n}`;
+const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return `${m}월 ${d}일`+(new Date(Date.UTC(y,m-1,d)).getUTCDay()===0?'(일)':'')};
+function eventText(e){const base=e.label||KIND[e.kind]||'기념일';return `${base} ${e.calendar==='lunar'?'음력 ':''}${e.leap?'윤':''}${e.month}/${e.day}${e.year?` (${e.year})`:''}`}
+
+function renderUpcoming(){
+  const list=state.upcoming;
+  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small></li>`).join(''):'<li><span class="ct-dday">–</span><strong>다가오는 기념일이 없습니다</strong><small>주소록에서 기념일을 추가해 보세요.</small></li>';
+  $('reminderInfo').textContent=state.reminders.push?`휴대폰 알림: ${state.reminders.time} (당일·설정한 며칠 전)`:'휴대폰 알림은 최고관리자 계정에만 켜져 있습니다.';
+}
+function renderList(){
+  const q=$('search').value.trim().toLowerCase(),g=$('groupFilter').value;
+  const groups=[...new Set(state.entries.map(e=>e.group).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const cur=$('groupFilter').value;
+  $('groupFilter').innerHTML='<option value="">전체 분류</option>'+groups.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
+  $('groupOptions').innerHTML=groups.map(x=>`<option value="${esc(x)}">`).join('');
+  const rows=state.entries.filter(e=>(!g||e.group===g)&&(!q||[e.name,e.group,e.organization,...e.phones.map(p=>p.value)].join(' ').toLowerCase().includes(q)));
+  $('countBadge').textContent=`(${state.entries.length})`;
+  $('entryList').innerHTML=rows.length?rows.map(e=>`<li><div><strong>${esc(e.name)}${e.group?`<span class="ct-chip">${esc(e.group)}</span>`:''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([e.organization,e.title].filter(Boolean).join(' · '))}${e.events.length?` · ${esc(e.events.map(eventText).join(', '))}`:''}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
+}
+function renderGoogle(){
+  const g=state.google,sel=$('googleAccount');
+  sel.innerHTML=g.accounts.length?g.accounts.map(a=>`<option value="${a.id}"${a.id===g.linkedAccountId?' selected':''}>${esc(a.email)}${a.contactsScope?' · 주소록 권한 있음':' · 주소록 권한 필요'}</option>`).join(''):'<option value="">등록된 Gmail이 없습니다 — 아래에서 추가</option>';
+  $('autoSync').checked=g.autoSync!==false;
+  const acc=g.accounts.find(a=>a.id===Number(sel.value));
+  $('connectGoogle').textContent=acc?.contactsScope?'권한 다시 연결':'구글 주소록 권한 연결';
+  $('syncGoogle').disabled=!acc?.contactsScope;
+  $('unlinkGoogle').hidden=!g.linkedAccountId;
+  const when=g.lastSyncAt?new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(g.lastSyncAt)):'아직 없음';
+  if(!$('googleStatus').dataset.sticky)status('googleStatus',g.linkedAccountId?`연동됨 · 마지막 동기화 ${when}${g.lastError?` · 확인 필요: ${g.lastError}`:''}`:'아직 연동하지 않았습니다.',g.lastError?'err':'');
+}
+async function load(){
+  const days=$('upcomingDays').value;
+  state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
+  renderUpcoming();renderList();renderGoogle();
+}
+
+// ---------- 편집 ----------
+function eventRow(e={kind:'birthday',calendar:'solar',remindDays:3}){
+  const li=document.createElement('li');
+  li.innerHTML=`<select name="kind" aria-label="종류">${Object.entries(KIND).map(([k,v])=>`<option value="${k}"${k===e.kind?' selected':''}>${v}</option>`).join('')}</select>
+  <select name="calendar" aria-label="양력/음력"><option value="solar"${e.calendar!=='lunar'?' selected':''}>양력</option><option value="lunar"${e.calendar==='lunar'?' selected':''}>음력</option></select>
+  <input name="month" type="number" min="1" max="12" placeholder="월" value="${esc(e.month||'')}" aria-label="월" required>
+  <input name="day" type="number" min="1" max="31" placeholder="일" value="${esc(e.day||'')}" aria-label="일" required>
+  <input name="year" type="number" min="1900" max="2100" placeholder="연도(선택)" value="${esc(e.year||'')}" aria-label="연도">
+  <button type="button" class="ghost danger" data-remove aria-label="기념일 삭제">✕</button>
+  <input class="ct-label" name="label" maxlength="40" placeholder="이름표(예: 아버지 기일)" value="${esc(e.label||'')}" aria-label="이름표">
+  <select class="ct-remind" name="remindDays" aria-label="미리 알림">${[0,1,3,7,14].map(n=>`<option value="${n}"${Number(e.remindDays??3)===n?' selected':''}>${n?`${n}일 전 + 당일 알림`:'당일만 알림'}</option>`).join('')}</select>
+  <label class="ct-check" ${e.calendar==='lunar'?'':'hidden'} data-leap><input name="leap" type="checkbox"${e.leap?' checked':''}> 윤달</label>`;
+  li.querySelector('[name=calendar]').addEventListener('change',ev=>{li.querySelector('[data-leap]').hidden=ev.target.value!=='lunar'});
+  li.querySelector('[data-remove]').addEventListener('click',()=>li.remove());
+  return li;
+}
+function openEditor(entry=null){
+  editing=entry;const f=$('editorForm');f.reset();
+  $('editorTitle').textContent=entry?'연락처 편집':'새 연락처';
+  f.name.value=entry?.name||'';f.phone.value=entry?.phones?.[0]?.value||'';f.email.value=entry?.emails?.[0]?.value||'';
+  f.organization.value=entry?.organization||'';f.title.value=entry?.title||'';f.group.value=entry?.group||'';f.address.value=entry?.address||'';f.memo.value=entry?.memo||'';
+  $('eventRows').replaceChildren(...(entry?.events?.length?entry.events.map(eventRow):[]));
+  $('deleteEntry').hidden=!entry;status('editorStatus','');
+  $('editor').showModal();
+}
+function collect(){
+  const f=$('editorForm');
+  const keep=(list,value,label)=>{const rest=(list||[]).slice(1);return value?[{value,label:(list?.[0]?.label)||label},...rest]:rest};
+  return {name:f.name.value,phones:keep(editing?.phones,f.phone.value.trim(),'mobile'),emails:keep(editing?.emails,f.email.value.trim(),'home'),organization:f.organization.value,title:f.title.value,group:f.group.value,address:f.address.value,memo:f.memo.value,
+    events:[...$('eventRows').children].map(li=>{const v=n=>li.querySelector(`[name=${n}]`);return{kind:v('kind').value,calendar:v('calendar').value,month:Number(v('month').value),day:Number(v('day').value),year:v('year').value?Number(v('year').value):null,label:v('label').value,remindDays:Number(v('remindDays').value),leap:v('leap').checked}})};
+}
+$('addEvent').addEventListener('click',()=>$('eventRows').append(eventRow()));
+$('cancelEditor').addEventListener('click',()=>$('editor').close());
+$('editorForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const body=collect();
+  if(body.events.some(e=>!e.month||!e.day)){status('editorStatus','기념일의 월·일을 입력해 주세요.','err');return}
+  try{status('editorStatus','저장하고 있습니다.');
+    await api(editing?`/api/contacts/${editing.id}`:'/api/contacts',{method:editing?'PUT':'POST',body:JSON.stringify(body)});
+    $('editor').close();await load();
+  }catch(error){status('editorStatus',error.message,'err')}
+});
+$('deleteEntry').addEventListener('click',async()=>{
+  if(!editing||!confirm(`${editing.name} 연락처를 삭제할까요?${editing.google.linked?' Google 주소록에서도 삭제됩니다.':''}`))return;
+  try{await api(`/api/contacts/${editing.id}`,{method:'DELETE'});$('editor').close();await load()}catch(error){status('editorStatus',error.message,'err')}
+});
+$('addButton').addEventListener('click',()=>openEditor());
+$('entryList').addEventListener('click',ev=>{const id=ev.target?.dataset?.edit;if(id)openEditor(state.entries.find(e=>e.id===id))});
+$('search').addEventListener('input',renderList);$('groupFilter').addEventListener('change',renderList);
+$('upcomingDays').addEventListener('change',()=>load().catch(e=>status('notice',e.message,'err')));
+document.querySelector('#tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab)});
+
+// ---------- 구글 연동 ----------
+async function link(accountId){return api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId,autoSync:$('autoSync').checked})})}
+$('googleAccount').addEventListener('change',renderGoogle);
+$('addGmail').addEventListener('click',async()=>{
+  const email=$('newGmail').value.trim().toLowerCase();
+  if(!/@(gmail|googlemail)\.com$/.test(email)){status('googleStatus','Gmail 주소를 입력해 주세요.','err');return}
+  try{await api('/api/mail/control/accounts',{method:'POST',body:JSON.stringify({emailAddress:email,scope:'person',provider:'gmail',displayName:email})});$('newGmail').value='';await load();status('googleStatus','계정을 추가했습니다. 「구글 주소록 권한 연결」을 눌러 주세요.','ok')}
+  catch(error){status('googleStatus',error.message,'err')}
+});
+$('connectGoogle').addEventListener('click',async()=>{
+  const id=Number($('googleAccount').value);if(!id){status('googleStatus','먼저 Gmail 계정을 추가해 주세요.','err');return}
+  try{await link(id);const r=await api(`/api/mail/control/accounts/${id}/connect/google`,{method:'POST',body:JSON.stringify({capability:'contacts'})});location.assign(r.authorizeUrl)}
+  catch(error){status('googleStatus',error.message,'err')}
+});
+async function syncAll(){
+  $('syncGoogle').disabled=true;$('googleStatus').dataset.sticky='1';
+  try{
+    const id=Number($('googleAccount').value);if(id&&id!==state.google.linkedAccountId)await link(id);
+    const total={pulled:0,created:0,updated:0,deleted:0,removed:0};
+    for(let round=1;round<=25;round+=1){
+      status('googleStatus',`동기화 중… (${round}회차, 가져옴 ${total.pulled}건)`);
+      const r=await api('/api/contacts/google/sync',{method:'POST',body:'{}'});
+      for(const k of Object.keys(total))total[k]+=Number(r[k]||0);
+      if(r.complete)break;
+    }
+    status('googleStatus',`동기화 완료 · 가져옴 ${total.pulled} · 보냄(새로 ${total.created}, 수정 ${total.updated}, 삭제 ${total.deleted}) · Google에서 삭제 ${total.removed}`,'ok');
+  }catch(error){status('googleStatus',error.code==='PEOPLE_API_DISABLED'?'Google Cloud에서 People API 사용 설정이 필요합니다(관리자 조치).':error.message,'err')}
+  finally{delete $('googleStatus').dataset.sticky;$('syncGoogle').disabled=false;await load().catch(()=>{});}
+}
+$('syncGoogle').addEventListener('click',syncAll);
+$('autoSync').addEventListener('change',()=>{const id=Number($('googleAccount').value);if(id)link(id).catch(e=>status('googleStatus',e.message,'err'))});
+$('unlinkGoogle').addEventListener('click',async()=>{if(!confirm('구글 연동을 끊을까요? 에코디 주소록 내용은 그대로 남습니다.'))return;await api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:null})});await load()});
+
+async function start(){
+  if(!sb){status('notice','지금은 운영 데이터가 연결되지 않은 환경입니다.','err');return}
+  try{await handoff()}catch{}
+  const {data:{session}}=await sb.auth.getSession();
+  const signedIn=Boolean(session?.access_token);
+  $('loginLink').hidden=signedIn;$('tabs').hidden=!signedIn;
+  if(!signedIn){status('notice','로그인하면 내 주소록이 열립니다. 주소록은 본인만 볼 수 있습니다.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
+  const q=new URLSearchParams(location.search);
+  try{await load();status('notice','')}catch(error){status('notice',error.message,'err');return}
+  const initial=['upcoming','list','google'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
+  if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
+  else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
+  else selectTab(initial);
+}
+if(sb)sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_IN'||event==='SIGNED_OUT')start()});
+start();

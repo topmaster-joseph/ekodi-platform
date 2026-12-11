@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko" data-ekodi-global-nav="off" data-ekodi-character="off" data-ekodi-footer-profile="inherit" data-ekodi-user-ai-entry="off" data-ekodi-progressive-home="off">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="ekodi-ui-type" content="USER">
+  <meta name="description" content="본인만 보는 에코디 주소록 — 연락처와 생일·결혼기념일·기일(양력/음력)을 관리하고 Google 주소록과 동기화">
+  <title>에코디 주소록 | My EKODI</title>
+  <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
+  <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
+  <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
+  <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261211-contacts-1">
+</head>
+<body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
+  <header class="topbar my-comfort-header">
+    <a class="brand" href="/my/#home" aria-label="My EKODI 홈"><span class="brand-leaf" aria-hidden="true"></span><span><strong>My EKODI</strong><small>나의 에코디</small></span></a>
+    <nav class="my-desktop-tabs" aria-label="주요 메뉴"><a href="/my/#home">홈</a><a href="/my/#platforms">내 서비스</a><a href="/my/#activity" aria-current="page">내 활동</a><a href="/my/#account">내 정보</a></nav>
+    <div class="top-actions"></div>
+  </header>
+  <main class="ct-main">
+    <div class="ct-heading"><h1>에코디 주소록</h1><p>본인만 봅니다 · 기념일은 양력·음력 모두 · Google 주소록과 동기화</p></div>
+    <p id="notice" class="ct-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
+    <a id="loginLink" class="primary ct-login" hidden href="/my/">로그인하고 시작하기</a>
+
+    <nav id="tabs" class="ct-tabs" role="tablist" aria-label="주소록 메뉴" hidden>
+      <button type="button" role="tab" data-tab="upcoming" aria-selected="true">다가오는 기념일</button>
+      <button type="button" role="tab" data-tab="list" aria-selected="false">주소록 <span id="countBadge"></span></button>
+      <button type="button" role="tab" data-tab="google" aria-selected="false">구글 연동</button>
+    </nav>
+
+    <section id="upcoming" class="ct-panel" data-panel="upcoming" hidden>
+      <div class="ct-row"><label>기간 <select id="upcomingDays"><option value="30">30일</option><option value="60" selected>60일</option><option value="120">120일</option><option value="366">1년</option></select></label>
+        <span id="reminderInfo" class="ct-muted"></span></div>
+      <ol id="upcomingList" class="ct-upcoming"></ol>
+    </section>
+
+    <section id="list" class="ct-panel" data-panel="list" hidden>
+      <div class="ct-row ct-toolbar">
+        <input id="search" type="search" placeholder="이름·전화·분류 검색" aria-label="검색">
+        <select id="groupFilter" aria-label="분류"><option value="">전체 분류</option></select>
+        <button id="addButton" type="button" class="primary">+ 새 연락처</button>
+      </div>
+      <ul id="entryList" class="ct-list"></ul>
+    </section>
+
+    <section id="google" class="ct-panel" data-panel="google" hidden>
+      <p class="ct-muted">Google 주소록의 이름·전화·이메일·소속·메모·생일·기념일을 양방향으로 맞춥니다. 음력 기념일은 Google에 「음력 생일」처럼 이름표를 붙여 저장합니다. 자동 동기화는 매시간 1회입니다.</p>
+      <div class="ct-row"><label>Google 계정 <select id="googleAccount"></select></label></div>
+      <div class="ct-row"><input id="newGmail" type="email" placeholder="다른 Gmail 추가(예: name@gmail.com)" aria-label="Gmail 주소"><button id="addGmail" type="button" class="ghost">계정 추가</button></div>
+      <div class="ct-row">
+        <button id="connectGoogle" type="button" class="primary">구글 주소록 권한 연결</button>
+        <button id="syncGoogle" type="button" class="ghost">지금 동기화</button>
+        <label class="ct-check"><input id="autoSync" type="checkbox" checked> 자동 동기화</label>
+      </div>
+      <p id="googleStatus" class="ct-status"></p>
+      <button id="unlinkGoogle" type="button" class="ghost danger">구글 연동 끊기(주소록은 남김)</button>
+    </section>
+
+    <dialog id="editor" class="ct-editor" aria-labelledby="editorTitle">
+      <form id="editorForm" method="dialog">
+        <h2 id="editorTitle">연락처</h2>
+        <label>이름 *<input name="name" required maxlength="80"></label>
+        <div class="ct-grid2">
+          <label>휴대폰<input name="phone" inputmode="tel" maxlength="40"></label>
+          <label>이메일<input name="email" type="email" maxlength="120"></label>
+          <label>소속<input name="organization" maxlength="80"></label>
+          <label>직분·직함<input name="title" maxlength="60"></label>
+          <label>분류(가족·교회·상인회 등)<input name="group" maxlength="30" list="groupOptions"></label>
+          <label>주소<input name="address" maxlength="200"></label>
+        </div>
+        <datalist id="groupOptions"></datalist>
+        <label>메모<textarea name="memo" rows="2" maxlength="1000"></textarea></label>
+        <fieldset class="ct-events"><legend>기념일</legend>
+          <ul id="eventRows"></ul>
+          <button id="addEvent" type="button" class="ghost">+ 기념일 추가</button>
+        </fieldset>
+        <p id="editorStatus" class="ct-status"></p>
+        <div class="ct-row ct-actions">
+          <button id="deleteEntry" type="button" class="ghost danger" hidden>삭제</button>
+          <span class="ct-spacer"></span>
+          <button type="button" id="cancelEditor" class="ghost">닫기</button>
+          <button type="submit" id="saveEntry" class="primary" value="save">저장</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <script src="/my/config.js"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261211-contacts-1"></script>
+</body>
+</html>
