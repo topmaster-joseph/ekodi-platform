@@ -1,1 +1,41 @@
-{"schemaVersion":1,"jobs":{}}
+{
+  "schemaVersion": 1,
+  "jobs": {
+    "wrangler.marketing-publishing.toml": {
+      "step": 1,
+      "cron": "*/5 * * * *",
+      "changedAt": "2026-12-11T15:53:20.569Z",
+      "why": "사용량 16.7% (high) — 주기 완화"
+    },
+    "wrangler.marketing-domains.toml": {
+      "step": 1,
+      "cron": "*/20 * * * *",
+      "changedAt": "2026-12-11T15:53:20.569Z",
+      "why": "사용량 16.7% (high) — 주기 완화"
+    },
+    ".github/workflows/admin-availability-watch.yml": {
+      "step": 1,
+      "cron": "*/30 * * * *",
+      "changedAt": "2026-12-11T15:53:20.569Z",
+      "why": "사용량 16.7% (high) — 주기 완화"
+    },
+    ".github/workflows/watch-ekodi-church-source.yml": {
+      "step": 1,
+      "cron": "*/30 * * * *",
+      "changedAt": "2026-12-11T15:53:20.569Z",
+      "why": "사용량 16.7% (high) — 주기 완화"
+    },
+    ".github/workflows/reconcile-orchestrator-completions.yml": {
+      "step": 1,
+      "cron": "*/30 * * * *",
+      "changedAt": "2026-12-11T15:53:20.569Z",
+      "why": "사용량 16.7% (high) — 주기 완화"
+    },
+    ".github/workflows/autonomous-discovery-cycle.yml": {
+      "step": 1,
+      "cron": "17 */2 * * *",
+      "changedAt": "2026-12-11T15:53:20.569Z",
+      "why": "사용량 16.7% (high) — 주기 완화"
+    }
+  }
+}
