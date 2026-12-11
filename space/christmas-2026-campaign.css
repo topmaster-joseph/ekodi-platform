@@ -192,3 +192,21 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
  html[data-christmas-print] .christmas-order-table thead th{background:#1c3a2e!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  html[data-christmas-print] .christmas-tabs,html[data-christmas-print] header.site-header,html[data-christmas-print] .mission-site-header{position:static!important}
 }
+.christmas-page .christmas-order-confession{margin:.9rem 0 .2rem;padding:.7rem .85rem;border-radius:10px;background:#f8f4ec}
+.christmas-page .christmas-order-confession h4{margin:0 0 .4rem;font-size:.98rem;color:#1c3a2e}
+.christmas-page .christmas-order-confession ol{list-style:none;margin:0;padding:0;display:grid;gap:.25rem;font-size:.92rem;line-height:1.5}
+.christmas-page .christmas-order-confession b{display:inline-block;min-width:3.2em;color:#7a5c2e}
+.christmas-page .christmas-order-confession li.all{font-weight:700;color:#1c3a2e}
+.christmas-page .christmas-order-confession li.all b{color:#1c3a2e}
+@media print{html[data-christmas-print] .christmas-order-confession{background:none!important;padding:0!important;font-size:11pt}html[data-christmas-print] .christmas-order-table th,html[data-christmas-print] .christmas-order-table td{padding:.28rem .35rem}}
+@media print{
+ html[data-christmas-print] .christmas-order-sheet{font-size:11pt}
+ html[data-christmas-print] .christmas-order-sheet header{padding-bottom:.35rem;margin-bottom:.45rem}
+ html[data-christmas-print] .christmas-order-sheet h3{font-size:19pt;margin:.1rem 0}
+ html[data-christmas-print] .christmas-order-info{margin-bottom:.45rem;gap:0}
+ html[data-christmas-print] .christmas-order-table{font-size:10.5pt}
+ html[data-christmas-print] .christmas-order-table th,html[data-christmas-print] .christmas-order-table td{padding:.2rem .35rem;line-height:1.3}
+ html[data-christmas-print] .christmas-order-confession{margin:.5rem 0 0}
+ html[data-christmas-print] .christmas-order-confession ol{gap:0;font-size:10.5pt;line-height:1.4}
+ html[data-christmas-print] .christmas-order-notes{margin:.45rem 0 .2rem;font-size:9.5pt;line-height:1.4}
+}

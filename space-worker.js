@@ -3,6 +3,7 @@ import { realtimeTenant } from './realtime-tenant-registry.js';
 import { isMissionCanonicalPath, missionRuntimePath, missionPublicReferences } from './mission-public-path.js';
 import { handleMissionActivityEditor, MISSION_ACTIVITY_EDITOR_PATH } from './mission-activity-editor-api.js';
 import { renderMissionChristmas2026 } from './mission-christmas-2026-page.js';
+import { loadOrderSheets } from './christmas-2026-order-sheets.js';
 import { invitationImageResponse } from './christmas-2026-invitation-gallery.js';
 import { tenantLivePage } from './tenant-live-page.js';
 import { isPublicWorkspacePath, workspaceRouteFromPublicPath, workspaceSlugFromPublicPath } from './workspace-route-policy.js';
@@ -443,9 +444,9 @@ async function routeEkodiMission(request,env){
   const churchChristmas=url.pathname==='/church/christmas/2026';
   if(churchChristmas||missionRuntimePath(url.pathname)==='/ekodimission/christmas/2026'){
     if(!['GET','HEAD'].includes(request.method))return json(env,{error:'method_not_allowed'},405);
-    const result=await missionSupabaseRpc(env,'mission_christmas_2026_public_catalog',{});
+    const [result,orderSheets]=await Promise.all([missionSupabaseRpc(env,'mission_christmas_2026_public_catalog',{}),loadOrderSheets()]);
     if(!result.ok||result.data?.ok!==true)return withHeaders(env,new Response(request.method==='HEAD'?null:'행사 정보를 확인할 수 없습니다.',{status:503,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive'}}),'ekodimission-not-found');
-    const html=renderMissionChristmas2026(result.data,{lang:url.searchParams.get('lang')||'ko',site:churchChristmas?'church':'mission'});
+    const html=renderMissionChristmas2026(result.data,{lang:url.searchParams.get('lang')||'ko',site:churchChristmas?'church':'mission',orderSheets});
     if(!html)return withHeaders(env,new Response(request.method==='HEAD'?null:'행사 준비 중입니다.',{status:404,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive'}}),'ekodimission-not-found');
     const shared=brandSiteResponse(withHeaders(env,new Response(request.method==='HEAD'?null:publishMissionHtml(html),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}}),EKODIMISSION_PUBLIC_ROUTE));
     shared.headers.set('x-ekodi-christmas-surface',churchChristmas?'church':'mission');return shared;

@@ -1,37 +1,91 @@
-// 2026 Christmas order-of-service sheets (owner request 2026-12-11): printable online and
-// paired with the shared EKODI live viewer. Worship = 에코디교회, celebration meal = 에코디선교회.
+// 2026 Christmas order-of-service sheets. Source of truth = the owner's Google Docs "원본"
+// (joseph@ekodi.kr Drive). The page reads each original (published read-only export) so an edit
+// to the original appears on the web; built-in copies below are the fail-closed fallback.
+// Worship = 에코디교회, celebration meal = 에코디선교회 (owner decision 2026-12-11).
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const LIVE_VIEWER_SRC='/live/church/?mode=viewer&embed=church-online';
+export const ORDER_DOCS=Object.freeze({'order-worship':'1ht8FvjDXftADKIIQzf6yzp5fXLh7OVrO1lI1MYbKJ3w','order-meal':'1j6RqzkKHcjhYItkGtdoXniCmKjfvkYaN8I0V8QE7Fmw'});
 export const ORDER_SHEETS=Object.freeze([
  Object.freeze({id:'order-worship',org:'에코디교회 · EKODI CHURCH',title:'2026 성탄축하예배',sub:'Christmas Worship · 2026. 12. 25. (금) 오전 11:00',
-  info:[['일시','2026년 12월 25일(금) 오전 11시'],['장소','에코디교회 (전남 무안군 청계면 백련동1길 17-4)'],['인도','정찬균 목사']],
+  info:[['일시','2026년 12월 25일(금) 오전 11시'],['장소','에코디교회 (전남 무안군 청계면 백련동1길 17-4)'],['인도','정찬균 목사'],['협조','목포 언약교회']],
   head:['순서','내용','담당'],rows:[
-   ['예배로의 부름','이사야 9:6','인도자'],['경배 찬송','새찬송가 115장 「기쁘다 구주 오셨네」','다같이'],['신앙고백','사도신경','다같이'],
-   ['성탄 찬송','새찬송가 122장 「참 반가운 성도여」','다같이'],['대표기도','',''],['성경봉독','누가복음 2:8–14',''],['특별찬양','',''],
-   ['말씀','「우리에게 오신 예수님」','정찬균 목사'],['응답 찬송','새찬송가 109장 「고요한 밤 거룩한 밤」','다같이'],['봉헌 · 봉헌기도','','인도자'],
-   ['성탄 인사 · 광고','오후 축하모임 · 기념식사 안내','인도자'],['송영 · 축도','','정찬균 목사']],
-  notes:['예배 후 오후 3시, 에코디선교회 주관 「성탄 축하모임 · 기념식사」가 이어집니다 (비비큐 무안청계점, 예정).','누구나 환영 · 무료 | 사전등록 ekodi.kr/mission/christmas/2026'],
+   ['촛불 점화','어둠 속에 오신 빛을 기다리며 성탄 초를 밝힙니다','인도자'],['예배로의 부름','이사야 9:2, 6','인도자'],
+   ['기쁨의 찬송','새찬송가 115장 「기쁘다 구주 오셨네」','다같이'],['성탄의 고백','함께 드리는 성탄의 고백 (아래 교독)','다같이'],
+   ['신앙고백','사도신경','다같이'],['대표기도','','언약교회 ㅇㅇㅇ 집사'],['성경봉독','누가복음 2:8–14','(담당자)'],
+   ['성탄 찬양','새찬송가 122장 「참 반가운 성도여」','다같이'],['특별찬양','','(담당자)'],['말씀','「우리에게 오신 예수님」','정찬균 목사'],
+   ['기쁨의 응답','새찬송가 109장 「고요한 밤 거룩한 밤」 (촛불을 들고)','다같이'],['감사의 예물','성탄 감사 봉헌 · 봉헌기도','인도자'],
+   ['파송의 고백','“이 기쁜 소식을 이웃과 함께 나누겠습니다.”','다같이'],['성탄 인사 · 광고','오후 축하모임 · 기념식사 안내','인도자'],
+   ['송영 · 축도','','언약교회 정상록 목사']],
+  confession:[['인도','어둠 속을 걷던 우리에게 큰 빛이 비치었습니다.'],['다같이','우리가 그 빛, 예수 그리스도를 보았습니다.'],
+   ['인도','하나님이 사람이 되어 우리 가운데 오셨습니다.'],['다같이','임마누엘, 하나님이 우리와 함께 계십니다.'],
+   ['인도','그분은 가장 낮은 곳, 구유에 누우셨습니다.'],['다같이','우리도 낮은 곳의 이웃에게 곁을 내어주겠습니다.'],
+   ['다같이','오늘 우리에게 구주가 나셨습니다. 이 기쁨에 함께 참여합니다. 아멘.']],
+  notes:['예배 후 오후 3시, 에코디선교회 주관 「성탄 축하모임 · 기념식사」가 이어집니다 (비비큐 무안청계점).','누구나 환영 · 무료 | 사전등록 ekodi.kr/mission/christmas/2026'],
   foot:'에코디교회 · 문의 010-3501-8542'}),
- Object.freeze({id:'order-meal',org:'에코디선교회 · EKODI MISSION',title:'성탄 축하모임 · 기념식사',sub:'Christmas Celebration & Meal · 2026. 12. 25. (금) 15:00–17:00',
-  info:[['일시','2026년 12월 25일(금) 오후 3시 – 5시'],['장소','비비큐 무안청계점 (예정)'],['대상','누구나 환영 · 무료 · 사전등록 (50명)']],
+ Object.freeze({id:'order-meal',org:'에코디선교회 · 목포 언약교회 연합',title:'성탄 축하모임 · 기념식사',sub:'Christmas Celebration & Meal · 2026. 12. 25. (금) 15:00–17:00',
+  info:[['일시','2026년 12월 25일(금) 오후 3시 – 5시'],['장소','비비큐 무안청계점'],['대상','누구나 환영 · 무료 · 사전등록 (50명)'],['주관','에코디선교회 · 목포 언약교회 연합'],['준비','에코디선교회 — 치킨 · 피자 / 목포 언약교회 — 게임 · 다과 · 샐러드 · 선물']],
   head:['시간','내용','담당'],rows:[
-   ['14:30','준비팀 도착 · 자리 배치 · 접수 준비','준비팀'],['15:00','접수 · 환영 (사전등록 확인, 명찰)','접수팀'],
-   ['15:10','여는 인사 · 성탄 축하','정찬균 목사'],['15:15','감사기도',''],['15:20','함께 기념식사','다같이'],
-   ['16:10','성탄 축하 나눔 — 성탄 격려 메시지 소개, 참석자 소감','진행자'],['16:30','함께 캐럴 부르기 · 선물 나눔','진행자'],
-   ['16:50','기념사진 · 마침 기도','정찬균 목사'],['17:00','마침 · 정리','준비팀']],
-  notes:['장소는 예정이며 확정되면 안내가 바뀝니다. 식사 인원과 메뉴는 사전등록 인원 기준으로 준비합니다.','사전등록 ekodi.kr/mission/christmas/2026'],
+   ['14:30','두 공동체 준비팀 도착 · 자리 배치 · 음식과 게임 준비','연합 준비팀'],['15:00','접수 · 환영 (사전등록 확인, 명찰)','접수팀'],
+   ['15:10','여는 인사 · 성탄 축하','정찬균 목사'],['15:15','감사기도','언약교회 (담당자)'],['15:20','함께 기념식사 — 치킨 · 피자, 샐러드 · 다과','다같이'],
+   ['16:00','성탄 놀이마당 — 젠가 등 팀별 게임으로 함께 웃는 시간','언약교회'],['16:35','성탄 기쁨 나눔 — 격려 메시지 소개 · 소감 · 선물 나눔','언약교회 · 진행자'],
+   ['16:50','기념사진 · 마침 기도','정찬균 목사'],['17:00','마침 · 함께 정리','연합 준비팀']],
+  confession:[],
+  notes:['에코디선교회와 목포 언약교회가 함께 준비하는 연합 모임입니다.','식사 인원은 사전등록 인원을 기준으로 준비합니다.','사전등록: ekodi.kr/mission/christmas/2026'],
   foot:'에코디선교회 · 문의 010-3501-8542'})
 ]);
+const INFO_KEYS=/^(일시|장소|인도|대상|협조|주관|주최|준비)\s+(.+)$/;
+const decode=s=>String(s).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)))
+ .replace(/&nbsp;/g,' ').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+const text=h=>decode(String(h).replace(/<br\s*\/?>/gi,' ').replace(/<[^>]*>/g,'')).replace(/[\s ]+/g,' ').trim();
+const clip=(s,n)=>String(s).slice(0,n);
+// Parse the Google Docs HTML export of an original sheet. Returns null unless the structure is intact.
+export function parseOrderDocHtml(html,base){
+ if(typeof html!=='string'||html.length>600000||!base)return null;
+ const body=html.replace(/<head[\s\S]*?<\/head>/i,'').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<script[\s\S]*?<\/script>/gi,'');
+ const tokens=[];const re=/<table[\s\S]*?<\/table>|<p\b[\s\S]*?<\/p>|<h[1-6]\b[\s\S]*?<\/h[1-6]>/gi;let m;
+ while((m=re.exec(body)))tokens.push(m[0]);
+ const paras=[];let table=null,afterTable=false;
+ for(const tk of tokens){
+  if(/^<table/i.test(tk)){if(table)continue;table=[...tk.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].map(r=>[...r[0].matchAll(/<t[dh]\b[\s\S]*?<\/t[dh]>/gi)].map(c=>text(c[0])));afterTable=true;continue;}
+  const t=text(tk);if(t)paras.push({t,afterTable});
+ }
+ if(!table||table.length<3||table.some(r=>r.length<3))return null;
+ const before=paras.filter(p=>!p.afterTable).map(p=>p.t),after=paras.filter(p=>p.afterTable).map(p=>p.t);
+ if(before.length<3)return null;
+ const out={id:base.id,org:clip(before[0],80),title:clip(before[1],80),sub:clip(before[2],140),info:[],head:table[0].slice(0,3).map(s=>clip(s,20)),
+  rows:table.slice(1,41).map(r=>r.slice(0,3).map(s=>clip(s,160))).filter(r=>r[0]||r[1]),confession:[],notes:[],foot:base.foot,source:'google-doc'};
+ for(const t of before.slice(3)){const k=t.match(INFO_KEYS);if(k)out.info.push([k[1],clip(k[2],160)]);}
+ let mode='';
+ for(const t of after){
+  if(/^함께 드리는 성탄의 고백$|^성탄의 고백$/.test(t)){mode='confession';continue;}
+  if(t==='안내'){mode='notes';continue;}
+  if(/문의\s*\d{2,3}-\d{3,4}-\d{4}/.test(t)&&mode!=='confession'){out.foot=clip(t,120);continue;}
+  if(mode==='confession'){const c=t.match(/^(인도|다같이|회중|인도자)\s*[:：]?\s+(.+)$/);if(c)out.confession.push([c[1],clip(c[2],200)]);continue;}
+  if(mode==='notes'){out.notes.push(clip(t.replace(/^[·•\-]\s*/,''),220));}
+ }
+ if(!out.title||!out.rows.length||out.notes.length>12||out.confession.length>20)return null;
+ return out;
+}
+// Fetch both originals (short timeout, edge-cached ~60s). Any failure keeps the built-in sheet.
+export async function loadOrderSheets(fetchImpl=fetch){
+ return Promise.all(ORDER_SHEETS.map(async base=>{
+  try{const r=await fetchImpl('https://docs.google.com/document/d/'+ORDER_DOCS[base.id]+'/export?format=html',{redirect:'manual',signal:AbortSignal.timeout(3500),cf:{cacheTtl:60,cacheEverything:true}});
+   if(r.status!==200||!/text\/html/i.test(r.headers.get('content-type')||''))return base;
+   return parseOrderDocHtml(await r.text(),base)||base;}catch{return base;}
+ }));
+}
 function sheet(s){
- return '<article class="christmas-order-sheet" id="'+s.id+'" data-christmas-order="'+s.id+'"><header><p class="christmas-order-org">'+esc(s.org)+'</p><h3>'+esc(s.title)+'</h3><p class="christmas-order-sub">'+esc(s.sub)+'</p></header>'+
+ return '<article class="christmas-order-sheet" id="'+esc(s.id)+'" data-christmas-order="'+esc(s.id)+'" data-order-source="'+(s.source==='google-doc'?'google-doc':'builtin')+'"><header><p class="christmas-order-org">'+esc(s.org)+'</p><h3>'+esc(s.title)+'</h3><p class="christmas-order-sub">'+esc(s.sub)+'</p></header>'+
   '<dl class="christmas-order-info">'+s.info.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
   '<table class="christmas-order-table"><thead><tr>'+s.head.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
-  s.rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')+'</tbody></table>'+
+  s.rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1]||'')+'</td><td>'+esc(r[2]||'')+'</td></tr>').join('')+'</tbody></table>'+
+  ((s.confession||[]).length?'<section class="christmas-order-confession"><h4>함께 드리는 성탄의 고백</h4><ol>'+s.confession.map(([w,l])=>'<li class="'+(w==='인도'||w==='인도자'?'lead':'all')+'"><b>'+esc(w)+'</b> '+esc(l)+'</li>').join('')+'</ol></section>':'')+
   '<ul class="christmas-order-notes">'+s.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul><p class="christmas-order-foot">'+esc(s.foot)+'</p>'+
-  '<div class="christmas-order-actions"><button type="button" class="button primary" data-christmas-print="'+s.id+'">이 순서지 인쇄</button><button type="button" class="button secondary" data-christmas-live-open="'+s.id+'">라이브 방송 보기</button><a class="button secondary" href="/live/church/" target="_blank" rel="noopener">새 창에서 방송 보기</a></div>'+
-  '<div class="christmas-order-live" data-christmas-live="'+s.id+'" hidden><p>에코디 라이브 방송 — 방송 시간이 아니면 대기 화면이 보입니다.</p></div></article>';
+  '<div class="christmas-order-actions"><button type="button" class="button primary" data-christmas-print="'+esc(s.id)+'">이 순서지 인쇄</button><button type="button" class="button secondary" data-christmas-live-open="'+esc(s.id)+'">라이브 방송 보기</button><a class="button secondary" href="/live/church/" target="_blank" rel="noopener">새 창에서 방송 보기</a>'+
+  '<a class="button secondary" data-christmas-order-admin hidden href="https://docs.google.com/document/d/'+ORDER_DOCS[s.id]+'/edit" target="_blank" rel="noopener">원본 수정 (구글 문서)</a></div>'+
+  '<div class="christmas-order-live" data-christmas-live="'+esc(s.id)+'" hidden><p>에코디 라이브 방송 — 방송 시간이 아니면 대기 화면이 보입니다.</p></div></article>';
 }
-export function renderOrderSheets(english=false){
- const t=(ko,en)=>english?en:ko;
- return '<section class="christmas-order-sheets" aria-labelledby="christmas-order-title"><div class="section-heading"><h2 id="christmas-order-title">'+t('예배 · 축하모임 순서지','Order of service')+'</h2><p>'+t('화면에서 보고, 바로 인쇄하고, 라이브 방송으로 함께하세요.','View, print and join the live broadcast.')+'</p></div><div class="christmas-order-grid">'+ORDER_SHEETS.map(sheet).join('')+'</div></section>';
+export function renderOrderSheets(english=false,sheets=ORDER_SHEETS){
+ const t=(ko,en)=>english?en:ko;const list=Array.isArray(sheets)&&sheets.length===ORDER_SHEETS.length?sheets:ORDER_SHEETS;
+ return '<section class="christmas-order-sheets" aria-labelledby="christmas-order-title"><div class="section-heading"><h2 id="christmas-order-title">'+t('예배 · 축하모임 순서지','Order of service')+'</h2><p>'+t('화면에서 보고, 바로 인쇄하고, 라이브 방송으로 함께하세요.','View, print and join the live broadcast.')+'</p></div><div class="christmas-order-grid">'+list.map(sheet).join('')+'</div></section>';
 }
