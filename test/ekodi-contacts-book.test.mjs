@@ -182,7 +182,17 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-dark-1/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-setup-1/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
+});
+
+test('contacts page lets the operator register the Google client secret in place when it is missing', () => {
+  const html = read('my/contacts/index.html');
+  const app = read('my/contacts/app.js');
+  assert.match(html, /id="gSetup" class="ct-setup" hidden/);
+  assert.match(html, /people\.googleapis\.com\?project=ekodi-platform/);
+  assert.match(app, /api\('\/api\/mail\/control\/google-oauth-setup',\{method:'POST',body:JSON\.stringify\(\{secret:v\}\)\}\)/);
+  assert.match(app, /error\.code==='MAIL_GOOGLE_NOT_CONFIGURED'/);
+  assert.match(read('ekodi-contacts.js'), /me: actor\.email/);
 });

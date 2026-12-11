@@ -56,7 +56,9 @@ function renderList(){
 }
 function renderGoogle(){
   const g=state.google,sel=$('googleAccount');
-  sel.innerHTML=g.accounts.length?g.accounts.map(a=>`<option value="${a.id}"${a.id===g.linkedAccountId?' selected':''}>${esc(a.email)}${a.contactsScope?' · 주소록 권한 있음':' · 주소록 권한 필요'}</option>`).join(''):'<option value="">등록된 Gmail이 없습니다 — 아래에서 추가</option>';
+  if(state.me&&/@(gmail|googlemail)\.com$/.test(state.me)&&!g.accounts.some(a=>a.email===state.me)&&!$('newGmail').value)$('newGmail').value=state.me;
+  const preferred=g.linkedAccountId||g.accounts.find(a=>a.email===state.me)?.id;
+  sel.innerHTML=g.accounts.length?g.accounts.map(a=>`<option value="${a.id}"${a.id===preferred?' selected':''}>${esc(a.email)}${a.contactsScope?' · 주소록 권한 있음':' · 주소록 권한 필요'}</option>`).join(''):'<option value="">등록된 Gmail이 없습니다 — 아래에서 추가</option>';
   $('autoSync').checked=g.autoSync!==false;
   const acc=g.accounts.find(a=>a.id===Number(sel.value));
   $('connectGoogle').textContent=acc?.contactsScope?'권한 다시 연결':'구글 주소록 권한 연결';
@@ -65,6 +67,22 @@ function renderGoogle(){
   const when=g.lastSyncAt?new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(g.lastSyncAt)):'아직 없음';
   if(!$('googleStatus').dataset.sticky)status('googleStatus',g.linkedAccountId?`연동됨 · 마지막 동기화 ${when}${g.lastError?` · 확인 필요: ${g.lastError}`:''}`:'아직 연동하지 않았습니다.',g.lastError?'err':'');
 }
+async function loadSetup(){
+  try{
+    const d=await api('/api/mail/control/google-oauth-setup');
+    if(d.clientId)$('gClientLink').href='https://console.cloud.google.com/auth/clients/'+encodeURIComponent(d.clientId)+'?project=ekodi-platform';
+    $('gSetup').hidden=Boolean(d.configured&&d.credentialKeyReady);
+    if(!d.credentialKeyReady)status('gSetupState','메일 암호화 키가 아직 준비되지 않았습니다(시스템 조치 필요).','err');
+    return Boolean(d.configured&&d.credentialKeyReady);
+  }catch{$('gSetup').hidden=true;return null}
+}
+$('gSave').addEventListener('click',async()=>{
+  const v=$('gSecret').value.trim();
+  if(!/^GOCSPX-[A-Za-z0-9_-]{20,64}$/.test(v)){status('gSetupState','GOCSPX-로 시작하는 값을 그대로 붙여넣어 주세요.','err');return}
+  $('gSave').disabled=true;
+  try{await api('/api/mail/control/google-oauth-setup',{method:'POST',body:JSON.stringify({secret:v})});$('gSecret').value='';await loadSetup();status('googleStatus','연결 열쇠를 등록했습니다. 이제 「구글 주소록 권한 연결」을 눌러 주세요.','ok')}
+  catch(error){status('gSetupState',error.message,'err')}finally{$('gSave').disabled=false}
+});
 async function load(){
   const days=$('upcomingDays').value;
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
@@ -135,7 +153,9 @@ $('addGmail').addEventListener('click',async()=>{
 $('connectGoogle').addEventListener('click',async()=>{
   const id=Number($('googleAccount').value);if(!id){status('googleStatus','먼저 Gmail 계정을 추가해 주세요.','err');return}
   try{await link(id);const r=await api(`/api/mail/control/accounts/${id}/connect/google`,{method:'POST',body:JSON.stringify({capability:'contacts'})});location.assign(r.authorizeUrl)}
-  catch(error){status('googleStatus',error.message,'err')}
+  catch(error){
+    if(error.code==='MAIL_GOOGLE_NOT_CONFIGURED'){const ready=await loadSetup();status('googleStatus',ready===null?'Google 연결 열쇠가 아직 등록되지 않았습니다. 최고관리자 계정으로 등록해 주세요.':'위 「처음 한 번만」 단계를 먼저 마쳐 주세요.','err');$('gSetup').scrollIntoView({behavior:'smooth',block:'start'})}
+    else status('googleStatus',error.message,'err')}
 });
 async function syncAll(){
   $('syncGoogle').disabled=true;$('googleStatus').dataset.sticky='1';
@@ -164,7 +184,7 @@ async function start(){
   $('loginLink').hidden=signedIn;$('tabs').hidden=!signedIn;
   if(!signedIn){status('notice','로그인하면 내 주소록이 열립니다. 주소록은 본인만 볼 수 있습니다.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
   const q=new URLSearchParams(location.search);
-  try{await load();status('notice','')}catch(error){status('notice',error.message,'err');return}
+  try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');return}
   const initial=['upcoming','list','google'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
   if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
