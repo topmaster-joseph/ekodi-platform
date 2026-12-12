@@ -39,7 +39,7 @@ test('service guide enforces legible BBQ customer theme despite host style colli
  assert.match(html,/class="card-num" aria-hidden="true">01/);
  assert.match(html,/<footer class="foot">/);
  assert.match(html,/<div class="wrap foot-inner">/);
- assert.match(html,/service-standards\.css\?v=20261114b/);
+ assert.match(html,/service-standards\.css\?v=20261212hdr/);
  assert.match(css,/body\.bbqcg-service-page\{[^}]*background:var\(--paper\)!important/);
  assert.match(css,/body\.bbqcg-service-page main#main\{[^}]*background:var\(--paper\)!important/);
  assert.match(css,/\/\* bbqcg-shared-chrome-v1:/);
@@ -70,4 +70,12 @@ test('storefront footer follows main centered 1300px content width',async()=>{
  assert.match(html,/class="foot-copy"/);
  assert.match(html,/class="foot-brand"/);
  assert.match(html,/href="\/bbqcg\/admin"/);
+});
+
+test('bbqcg header keeps the store name and phone from overlapping', async () => {
+  const { bbqcgSharedChromeCss } = await import('../bbqcg-shared-chrome.js');
+  const css = bbqcgSharedChromeCss();
+  assert.match(css, /bbqcg-header-no-overlap/);
+  assert.match(css, /body \.header \.logo,body \.header \.head-tel\{flex:0 0 auto!important\}/);
+  assert.match(css, /@media\(max-width:1400px\)\{\n body \.header \.head\{flex-wrap:wrap!important/);
 });

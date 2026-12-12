@@ -58,9 +58,18 @@ body .foot .links a:hover{text-decoration:underline!important;text-underline-off
 body .header a:focus-visible,body .foot a:focus-visible{outline:3px solid #c78e37!important;outline-offset:4px!important;border-radius:4px!important}
 body .header .head-tel{display:inline-flex!important;align-items:center!important;gap:6px!important;margin:0 auto 0 18px!important;color:#a1192d!important;font-size:22px!important;font-weight:950!important;letter-spacing:-.02em!important;text-decoration:none!important;white-space:nowrap!important;font-variant-numeric:tabular-nums!important}
 body .header .head-tel span{font-size:.8em!important}
+/* bbqcg-header-no-overlap: logo and phone never shrink under each other */
+body .header .logo,body .header .head-tel{flex:0 0 auto!important}
+body .header .head-tel{margin:0 auto 0 4px!important}
+body .header .nav{flex:0 1 auto!important;gap:16px!important}
+body .header .nav a:not(:last-child):after{margin-left:16px!important}
 body .foot{padding:18px 0!important}
 body .foot .foot-tel{color:#fff!important;font-size:24px!important;font-weight:950!important;letter-spacing:-.01em!important;text-decoration:none!important;font-variant-numeric:tabular-nums!important}
 body .foot address.foot-meta{font-style:normal!important;font-size:13px!important;color:#d8daea!important}
+@media(max-width:1400px){
+ body .header .head{flex-wrap:wrap!important;row-gap:0!important;padding-bottom:0!important}
+ body .header .nav{width:100%!important;max-width:100%!important;justify-content:center!important;flex-wrap:wrap!important;border-top:1px solid #efe7da!important}
+}
 @media(max-width:1100px){
  body .header .head{min-height:72px!important;gap:14px!important}
  body .header .logo-mark{font-size:31px!important}
@@ -70,7 +79,7 @@ body .foot address.foot-meta{font-style:normal!important;font-size:13px!importan
 @media(max-width:820px){
  body .header .head{flex-wrap:wrap!important;gap:7px 14px!important}
  body .header .head-tel{margin-left:auto!important;font-size:20px!important}
- body .header .nav{width:100%!important;max-width:100%!important;overflow-x:auto!important;justify-content:flex-start!important;scrollbar-width:none!important;gap:16px!important}
+ body .header .nav{width:100%!important;max-width:100%!important;overflow-x:auto!important;justify-content:flex-start!important;flex-wrap:nowrap!important;scrollbar-width:none!important;gap:16px!important}
  body .header .nav::-webkit-scrollbar{display:none}
  body .header .nav a{padding:7px 0 10px!important}
  body .header .nav a:not(:last-child):after{margin-left:16px!important}
