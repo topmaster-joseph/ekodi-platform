@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-last-11/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-greet-12/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -389,4 +389,40 @@ test('contact list shows the latest call/text date next to the name and records 
   const app = read('my/contacts/app.js');
   assert.match(app, /최근 \$\{esc\(shortDay\(e\.lastContact\.on\)\)\}\(\$\{esc\(e\.lastContact\.label\)\}\)/);
   assert.match(app, /recordTouch\(ev\.target\.closest\('li\[data-entry\]'\)\?\.dataset\.entry,'call'\)/);
+});
+
+test('anniversary list includes the past 7 days as D+n and drafts keep a fixed footer across variants', async () => {
+  const entries = [{ id: 'a', name: '교회.김성도', events: [
+    { id: 'e1', kind: 'birthday', calendar: 'solar', month: 12, day: 9 },   // 3일 지남
+    { id: 'e2', kind: 'birthday', calendar: 'solar', month: 12, day: 1 },   // 11일 지남 → 제외(내년은 기간 밖)
+    { id: 'e3', kind: 'anniversary', calendar: 'solar', month: 12, day: 20 },
+  ] }];
+  const list = upcomingEvents(entries, { days: 30, today: day(2026, 12, 12), pastDays: 7 });
+  assert.deepEqual(list.map(i => [i.eventId, i.daysLeft, i.date]), [['e1', -3, '2026-12-09'], ['e3', 8, '2026-12-20']]);
+  assert.deepEqual(upcomingEvents(entries, { days: 30, today: day(2026, 12, 12) }).map(i => i.eventId), ['e3'], 'reminders keep looking forward only');
+  const { blessingDraft, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } = await import('../my/contacts/blessing.js');
+  const ev = { name: 'a.김하나', kind: 'birthday', years: 30 };
+  const footer = '에코디교회 https://ekodi.kr/church';
+  const drafts = [0, 1, 2].map(variant => blessingDraft(ev, { variant, signature: '정찬균 목사 드림', footer }));
+  for (const d of drafts) assert.match(d, /- 정찬균 목사 드림\n에코디교회 https:\/\/ekodi\.kr\/church$/);
+  assert.notEqual(drafts[0], drafts[1], 'the body changes but the footer stays');
+  assert.ok(SIGNATURE_SUGGESTIONS.length >= 3 && FOOTER_SUGGESTIONS.some(f => f.includes('https://ekodi.kr')));
+});
+
+test('greeting history is keyed by contact, kind and date so it survives event id changes; prefs are shared across devices', async () => {
+  const { ensureContactsSchema, loadPrefs, greetingKey } = await import('../ekodi-contacts.js');
+  const env = await seededEnv();
+  await ensureContactsSchema(env.DB);
+  env.DB.raw.prepare("INSERT INTO contacts_book_greetings (id,owner_key,entry_id,kind,occurrence,channel,message,sent_at) VALUES ('g1','u1','a','birthday','2026-12-09','sms','축하','2026-12-12T01:00:00Z')").run();
+  assert.equal(greetingKey('a', 'birthday', '2026-12-09'), 'a|birthday|2026-12-09');
+  env.DB.raw.prepare("INSERT INTO contacts_book_prefs (owner_key,signature,footer,updated_at) VALUES ('u1','정찬균 목사 드림','에코디 https://ekodi.kr','2026-12-12')").run();
+  assert.deepEqual(await loadPrefs(env.DB, ['u1', 'u2']), { signature: '정찬균 목사 드림', footer: '에코디 https://ekodi.kr' });
+  const server = read('ekodi-contacts.js');
+  assert.match(server, /upcomingEvents\(entries, \{ days, pastDays: 7 \}\)/);
+  assert.match(server, /path === '\/greetings'/);
+  const app = read('my/contacts/app.js');
+  assert.match(app, /class="ct-bless-side"><button type="button" class="ghost" data-bless=/);
+  assert.match(app, /아직 안 보냄/);
+  assert.match(app, /\/api\/contacts\/prefs/);
+  assert.match(read('my/contacts/index.html'), /id="blessingFooter"/);
 });

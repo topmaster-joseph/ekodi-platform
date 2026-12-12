@@ -54,6 +54,12 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-repl label{display:flex;gap:8px;align-items:center;min-width:0;overflow-wrap:anywhere}
 .ct-repl del{opacity:.6}
 .ct-list li{cursor:pointer}
+.ct-upcoming li{grid-template-columns:auto 1fr auto}
+.ct-upcoming li .ct-dday{grid-row:span 2}
+.ct-upcoming li .ct-bless-side{grid-column:3;grid-row:1 / span 2;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.ct-upcoming li.past{opacity:.78}
+.ct-sent{font-size:.78rem;color:#2da44e;white-space:nowrap}
+.ct-unsent{font-size:.78rem;opacity:.6;white-space:nowrap}
 .ct-last{display:inline-block;margin-left:6px;font-size:.8rem;font-weight:500;opacity:.75;white-space:nowrap}
 .ct-tools select,.ct-tools input{flex:1 1 140px;min-width:0}
 .ct-tools input[type=checkbox]{flex:0 0 auto;width:auto}

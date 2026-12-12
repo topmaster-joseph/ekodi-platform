@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-last-11">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-greet-12">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -34,8 +34,10 @@
 
     <section id="upcoming" class="ct-panel" data-panel="upcoming" hidden>
       <div class="ct-row"><label>기간 <select id="upcomingDays"><option value="30">30일</option><option value="60" selected>60일</option><option value="120">120일</option><option value="366">1년</option></select></label>
-        <span id="reminderInfo" class="ct-muted"></span></div>
+        <span id="reminderInfo" class="ct-muted"></span><span class="ct-spacer"></span><button id="historyOpen" type="button" class="ghost">보낸 이력</button></div>
+      <p class="ct-muted">지난 7일 기념일도 함께 보여 드립니다(D+일수).</p>
       <ol id="upcomingList" class="ct-upcoming"></ol>
+      <div id="historyBox" class="ct-setup" hidden><strong>축복 문자 보낸 이력</strong><ul id="historyList" class="ct-notes"></ul></div>
     </section>
 
     <section id="list" class="ct-panel" data-panel="list" hidden>
@@ -98,11 +100,15 @@
         <h2 id="blessingTitle">축복 문자</h2>
         <p id="blessingWho" class="ct-muted"></p>
         <textarea id="blessingText" rows="7" maxlength="1000" aria-label="문자 내용"></textarea>
-        <label>보내는 사람 <input id="blessingSign" maxlength="40" placeholder="예: 에코디교회 정찬균 목사"></label>
+        <label>보내는 사람 <input id="blessingSign" maxlength="60" placeholder="직접 입력하거나 아래 추천을 누르세요"></label>
+        <div id="signChips" class="ct-chips" aria-label="보내는 사람 추천"></div>
+        <label>고정 문구 <small class="ct-muted">「다른 문구」를 눌러도 그대로 · 홈페이지 주소나 구호</small><input id="blessingFooter" maxlength="200" placeholder="직접 입력하거나 아래에서 고르세요(비우면 넣지 않음)"></label>
+        <div id="footerChips" class="ct-chips" aria-label="고정 문구 추천"></div>
         <p id="blessingState" class="ct-status"></p>
         <div class="ct-row ct-actions">
           <button type="button" id="blessingNext" class="ghost">다른 문구</button>
           <button type="button" id="blessingCopy" class="ghost">복사</button>
+          <button type="button" id="blessingMark" class="ghost">보낸 것으로 표시</button>
           <span class="ct-spacer"></span>
           <button type="button" id="blessingClose" class="ghost">닫기</button>
           <a id="blessingSend" class="primary" href="#">문자 보내기</a>
@@ -144,6 +150,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-last-11"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-greet-12"></script>
 </body>
 </html>

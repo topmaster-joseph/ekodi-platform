@@ -91,13 +91,20 @@ export function eventTitle(event) {
   const base = clean(event.label, 40) || EVENT_KINDS[event.kind] || '기념일';
   return event.calendar === 'lunar' ? `${base}(음력)` : base;
 }
-export function upcomingEvents(entries, { days = 30, today = kstToday() } = {}) {
+// pastDays: 오늘 기준 며칠 전까지 지난 기념일도 포함(daysLeft 가 음수, 예: -3 = 3일 지남).
+export function upcomingEvents(entries, { days = 30, today = kstToday(), pastDays = 0 } = {}) {
   const list = [];
+  const back = Math.max(0, Math.min(31, Number(pastDays) || 0));
+  const startMs = utc(today.y, today.m, today.d) - back * 86400000;
+  const s = new Date(startMs);
+  const start = { y: s.getUTCFullYear(), m: s.getUTCMonth() + 1, d: s.getUTCDate() };
   for (const entry of entries) {
     if (entry.deleted) continue;
     for (const event of entry.events || []) {
-      const next = nextOccurrence(event, today);
-      if (!next || next.daysLeft > days) continue;
+      const found = nextOccurrence(event, start);
+      if (!found) continue;
+      const next = { ...found, daysLeft: found.daysLeft - back };
+      if (next.daysLeft > days) continue;
       list.push({ entryId: entry.id, name: entry.name, eventId: event.id, kind: event.kind, title: eventTitle(event), remindDays: Number(event.remindDays ?? 3), ...next });
     }
   }
@@ -203,6 +210,9 @@ export async function ensureContactsSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_care_targets (entry_id TEXT PRIMARY KEY, owner_key TEXT NOT NULL, added_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_care_notes (id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, owner_key TEXT NOT NULL, kind TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', happened_on TEXT NOT NULL, created_at TEXT NOT NULL)`),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_contacts_book_care_notes_entry ON contacts_book_care_notes(entry_id, happened_on)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_greetings (id TEXT PRIMARY KEY, owner_key TEXT NOT NULL, entry_id TEXT NOT NULL, kind TEXT NOT NULL, occurrence TEXT NOT NULL, channel TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', sent_at TEXT NOT NULL)`),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_contacts_book_greetings_lookup ON contacts_book_greetings(owner_key, occurrence)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_prefs (owner_key TEXT PRIMARY KEY, signature TEXT NOT NULL DEFAULT '', footer TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_reminder_log (event_id TEXT NOT NULL, occurrence TEXT NOT NULL, stage TEXT NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY(event_id, occurrence, stage))`),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_contacts_book_entries_owner ON contacts_book_entries(owner_key, deleted, name)'),
     db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_contacts_book_entries_google ON contacts_book_entries(owner_key, google_resource_name) WHERE google_resource_name IS NOT NULL'),
@@ -517,6 +527,27 @@ export function careDueList(targets, thresholdDays = 90) {
   return targets.filter(t => t.daysSince === null || t.daysSince >= thresholdDays);
 }
 
+// ---------- 축복 문자 보냄 이력·보내는 사람/고정 문구 ----------
+// 기념일 행 id 는 동기화 때 새로 만들어지므로, 이력은 (연락처, 종류, 해당 날짜)로 묶는다.
+export const greetingKey = (entryId, kind, date) => `${entryId}|${kind}|${date}`;
+async function greetingsIndex(db, ownerKeys, upcoming) {
+  const map = new Map();
+  if (!upcoming.length) return map;
+  const dates = [...new Set(upcoming.map(u => u.date))];
+  const rows = (await db.prepare(`SELECT entry_id,kind,occurrence,channel,sent_at FROM contacts_book_greetings WHERE owner_key IN (${inList(ownerKeys)}) AND occurrence IN (${inList(dates)}) ORDER BY sent_at`).bind(...ownerKeys, ...dates).all()).results || [];
+  for (const r of rows) {
+    const k = greetingKey(r.entry_id, r.kind, r.occurrence);
+    const cur = map.get(k);
+    map.set(k, { at: r.sent_at, channel: r.channel, count: (cur?.count || 0) + 1 });
+  }
+  return map;
+}
+export async function loadPrefs(db, ownerKeys) {
+  const row = await db.prepare(`SELECT signature,footer FROM contacts_book_prefs WHERE owner_key IN (${inList(ownerKeys)}) ORDER BY updated_at DESC LIMIT 1`).bind(...ownerKeys).first();
+  return { signature: row?.signature || '', footer: row?.footer || '' };
+}
+export const GREETING_CHANNELS = Object.freeze({ sms: '문자', copy: '복사', kakao: '카카오톡', manual: '직접 표시' });
+
 // ---------- HTTP ----------
 export async function handleContacts(request, env) {
   const url = new URL(request.url);
@@ -543,7 +574,11 @@ export async function handleContacts(request, env) {
     for (const e of entries) e.lastContact = last.get(e.id) || null;
     const accounts = (await env.DB.prepare(`SELECT a.id,a.email_address,a.connection_status,c.scopes FROM mail_accounts a LEFT JOIN mail_credentials c ON c.account_id=a.id WHERE a.enabled=1 AND a.provider='gmail' AND a.owner_type='person' AND a.owner_key IN (${inList(keys)}) ORDER BY a.email_address`).bind(...keys).all()).results || [];
     const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 60));
-    return json({ ok: true, me: actor.email, entries, careIds, upcoming: upcomingEvents(entries, { days }), today: kstToday(),
+    const upcoming = upcomingEvents(entries, { days, pastDays: 7 });
+    const sent = await greetingsIndex(env.DB, keys, upcoming);
+    for (const u of upcoming) u.sent = sent.get(greetingKey(u.entryId, u.kind, u.date)) || null;
+    const prefs = await loadPrefs(env.DB, keys);
+    return json({ ok: true, me: actor.email, entries, careIds, upcoming, prefs, today: kstToday(),
       google: { linkedAccountId: owner?.google_account_id || null, autoSync: Boolean(owner?.auto_sync ?? 1), lastSyncAt: owner?.last_pull_at || null, lastError: owner?.last_error || '',
         accounts: accounts.map(a => ({ id: Number(a.id), email: a.email_address, status: a.connection_status, contactsScope: hasGoogleContactsScope(a.scopes) })) },
       reminders: { push: operatorPushEmails(env).includes(actor.email), time: '매일 08:00' } });
@@ -570,6 +605,38 @@ export async function handleContacts(request, env) {
     if (!entry) return json({ error: '이름을 입력해 주세요.', code: 'INVALID_ENTRY' }, 400);
     await writeEntry(env.DB, { id: row.id, ownerKey: row.owner_key, entry, dirty: Boolean(row.google_resource_name || owner?.google_account_id) });
     return json({ ok: true, id: row.id });
+  }
+  if (request.method === 'POST' && path === '/prefs') {
+    const body = await readJson(request);
+    await env.DB.prepare(`INSERT INTO contacts_book_prefs (owner_key,signature,footer,updated_at) VALUES (?,?,?,?) ON CONFLICT(owner_key) DO UPDATE SET signature=excluded.signature,footer=excluded.footer,updated_at=excluded.updated_at`)
+      .bind(actor.userId, clean(body?.signature, 60), clean(body?.footer, 200), new Date().toISOString()).run();
+    return json({ ok: true, prefs: await loadPrefs(env.DB, keys) });
+  }
+  if (request.method === 'GET' && path === '/greetings') {
+    const rows = (await env.DB.prepare(`SELECT g.id,g.entry_id,g.kind,g.occurrence,g.channel,g.message,g.sent_at,c.name FROM contacts_book_greetings g LEFT JOIN contacts_book_entries c ON c.id=g.entry_id WHERE g.owner_key IN (${inList(keys)}) ORDER BY g.sent_at DESC LIMIT 200`).bind(...keys).all()).results || [];
+    return json({ ok: true, history: rows.map(r => ({ id: r.id, entryId: r.entry_id, name: r.name || '(삭제된 연락처)', kind: r.kind, kindLabel: EVENT_KINDS[r.kind] || r.kind, occurrence: r.occurrence, channel: r.channel, channelLabel: GREETING_CHANNELS[r.channel] || r.channel, message: r.message, sentAt: r.sent_at })) });
+  }
+  if (request.method === 'POST' && path === '/greetings') {
+    const body = await readJson(request);
+    const row = await env.DB.prepare(`SELECT id FROM contacts_book_entries WHERE id=? AND owner_key IN (${inList(keys)})`).bind(String(body?.entryId || ''), ...keys).first();
+    if (!row) return json({ error: '연락처를 찾을 수 없습니다.', code: 'NOT_FOUND' }, 404);
+    const kind = Object.hasOwn(EVENT_KINDS, body?.kind) ? body.kind : 'other';
+    const occurrence = isoDay(body?.occurrence);
+    if (!occurrence) return json({ error: '기념일 날짜가 필요합니다.', code: 'INVALID_OCCURRENCE' }, 400);
+    const channel = Object.hasOwn(GREETING_CHANNELS, body?.channel) ? body.channel : 'manual';
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO contacts_book_greetings (id,owner_key,entry_id,kind,occurrence,channel,message,sent_at) VALUES (?,?,?,?,?,?,?,?)').bind(id, actor.userId, row.id, kind, occurrence, channel, clean(body?.message, 1000), now),
+      // 돌봄 기록에도 '문자'로 남긴다(명단의 최근 연락일과 같은 기준).
+      env.DB.prepare('INSERT INTO contacts_book_care_notes (id,entry_id,owner_key,kind,note,happened_on,created_at) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), row.id, actor.userId, 'text', `${EVENT_KINDS[kind] || '기념일'} 축복 문자(${GREETING_CHANNELS[channel]})`, todayIso(), now),
+    ]);
+    return json({ ok: true, id, sent: { at: now, channel } }, 201);
+  }
+  const greetingDel = path.match(/^\/greetings\/([0-9a-f-]{36})$/i);
+  if (greetingDel && request.method === 'DELETE') {
+    await env.DB.prepare(`DELETE FROM contacts_book_greetings WHERE id=? AND owner_key IN (${inList(keys)})`).bind(greetingDel[1], ...keys).run();
+    return json({ ok: true });
   }
   if (request.method === 'POST' && path === '/names/replace') {
     const body = await readJson(request);
