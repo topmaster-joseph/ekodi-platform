@@ -53,8 +53,8 @@ test('management public header, release smoke and publishing health are consiste
 });
 test('first-party naming never promotes or reassigns a service',()=>{
   const services=json('config/ecosystem-services.json').services;
-  assert.equal(services.length,42); // 2026-12-13 정식 등록 +5
-  const ids=services.map(x=>x.id);assert.equal(new Set(ids).size,42);
+  assert.equal(services.length,43); // 2026-12-13 정식 등록 +6 (policy #12258)
+  const ids=services.map(x=>x.id);assert.equal(new Set(ids).size,43);
   for(const item of services) {
     assert.match(item.url,/^https:\/\/ekodi\.kr\//);
     assert.ok(['live','beta','preparing','planned'].includes(item.status));
