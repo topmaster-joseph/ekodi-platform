@@ -5,5 +5,6 @@ select jsonb_build_object(
   'public_rpcs',has_function_privilege('anon','public.mission_trip_public_snapshot(text,text)','execute') and has_function_privilege('anon','public.mission_trip_public_list(text)','execute'),
   'member_rpcs_not_anon',not has_function_privilege('anon','public.mission_trip_apply(text,jsonb,boolean,text)','execute') and not has_function_privilege('anon','public.mission_trip_admin_state(text,text)','execute'),
   'member_rpcs_authenticated',has_function_privilege('authenticated','public.mission_trip_apply(text,jsonb,boolean,text)','execute'),
-  'seed_published',(select coalesce((public.mission_trip_public_snapshot('2027-fukuoka')->>'ok')::boolean,false))
+  -- Read-only postflight role cannot execute RPCs; inspect the seed row directly.
+  'seed_published',exists(select 1 from public.activities a join public.tenants t on t.id=a.workspace_tenant_id where t.slug='ekodimission' and a.metadata->>'series_key'='mission-trip' and a.metadata->>'trip_slug'='2027-fukuoka' and a.status='published' and a.visibility='public' and a.registration_open)
 ) as result;
