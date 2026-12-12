@@ -96,7 +96,16 @@ export async function verifyBoardWriteGateProduction({
       passed.push({site: board.site, operation: 'comment', status: 401});
     }
   }
+  // SeonamMedi: the legacy citizen board API is retired (410) so nothing can be
+  // written there; the live citizen voice API requires a Google login (401).
   for (const suffix of ['/board/api/posts', '/board/api/posts/1/replies']) {
+    const url = new URL(suffix, seonamOrigin).toString();
+    const retired = await fetchJson(fetcher, url, 'POST');
+    assert.equal(retired.status, 410, new URL(url).pathname + ' legacy citizen board must stay retired (HTTP 410)');
+    assert.equal(retired.payload?.error, 'legacy_citizen_board_retired', new URL(url).pathname + ' retired error');
+    passed.push({site: 'seonammedi', operation: suffix.endsWith('/replies') ? 'legacy-reply' : 'legacy-post', status: 410});
+  }
+  for (const suffix of ['/board/api/voices-fresh', '/board/api/voices-fresh/1/replies']) {
     const url = new URL(suffix, seonamOrigin).toString();
     requireDenied(await fetchJson(fetcher, url, 'POST'), url, 'google_login_required');
     passed.push({site: 'seonammedi', operation: suffix.endsWith('/replies') ? 'reply' : 'post', status: 401});

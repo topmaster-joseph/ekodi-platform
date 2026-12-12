@@ -4,12 +4,13 @@ import { verifyBoardWriteGateProduction, BOARD_WRITE_GATE_CONTRACT } from '../sc
 import { LIVE_BOARDS } from '../scripts/verify-independent-board-live.mjs';
 
 function fixture({ postStatus = 401, error = 'authentication_required', seonamStatus = 401,
-  commentsDisabledSite = '', anonymousWriteAllowed = false, holdLifted = false } = {}) {
+  commentsDisabledSite = '', anonymousWriteAllowed = false, holdLifted = false, legacyStatus = 410 } = {}) {
   const requests = [];
   const fetcher = async (url, options) => {
     const target = new URL(url), path = target.pathname, method = options.method;
     requests.push({ url: target.href, method, headers: options.headers, body: options.body });
     if (target.hostname === 'seonammedi.kr') {
+      if (!target.pathname.includes('/voices-fresh')) return Response.json({ error: 'legacy_citizen_board_retired' }, { status: legacyStatus });
       return Response.json({ error: 'google_login_required' }, { status: seonamStatus });
     }
     const site = path.split('/')[1];
@@ -41,10 +42,10 @@ test('safe live canary covers all four public boards plus SeonamMedi post/reply'
   assert.equal(result.ok, true);
   assert.equal(result.contract, BOARD_WRITE_GATE_CONTRACT);
   assert.deepEqual(result.publicBoards, LIVE_BOARDS.map(x => x.site));
-  assert.equal(result.negativeChecks, LIVE_BOARDS.length * 2 + 2);
+  assert.equal(result.negativeChecks, LIVE_BOARDS.length * 2 + 4);
   assert.equal(result.persistentWrites, 0);
   // The held region is probed with 3 requests (config + post + comment) instead of 4.
-  assert.equal(f.requests.length, LIVE_BOARDS.length * 4 - 1 + 2);
+  assert.equal(f.requests.length, LIVE_BOARDS.length * 4 - 1 + 4);
   const writes = f.requests.filter(x => x.method === 'POST');
   assert.equal(writes.length, result.negativeChecks);
   assert.ok(writes.every(x => x.body === '{}'));
@@ -77,9 +78,15 @@ test('legacy anonymous-write config advertised as active fails regression', asyn
   await assert.rejects(() => verifyBoardWriteGateProduction({ fetcher: f.fetcher }), /anonymous writing/);
 });
 
-test('SeonamMedi replies must be explicitly rejected as Google login required', async () => {
+test('SeonamMedi citizen voices must be explicitly rejected as Google login required', async () => {
   const f = fixture({ seonamStatus: 400 });
   await assert.rejects(() => verifyBoardWriteGateProduction({ fetcher: f.fetcher }), /HTTP 401/);
+});
+
+test('SeonamMedi legacy citizen board reopening for writes fails', async () => {
+  for (const legacyStatus of [200, 201, 401]) {
+    await assert.rejects(() => verifyBoardWriteGateProduction({ fetcher: fixture({ legacyStatus }).fetcher }), /stay retired/);
+  }
 });
 
 test('regional publication hold is proven, and a held board answering publicly fails', async () => {
