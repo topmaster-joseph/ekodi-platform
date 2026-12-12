@@ -22,5 +22,5 @@ test('non-HTML, non-GET and other sites pass through untouched; router wraps the
   const json = new Response('{}', { headers: { 'content-type': 'application/json' } });
   assert.equal(ensureNewsletterLink(json, new Request('https://ekodi.kr/cgma/admin')), json);
   const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
-  assert.match(router, /export default withNewsletterLink\(withFooterTraffic\(ekodiSharedSiteEntry\)\);/);
+  assert.match(router, /export default (?:withSiteMemberMenu\()?withNewsletterLink\(withFooterTraffic\(ekodiSharedSiteEntry\)\)\)?;/);
 });
