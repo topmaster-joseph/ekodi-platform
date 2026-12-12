@@ -1097,3 +1097,4 @@ html[data-ekodi-user-ui] .ekodi-standard-header__row :is(a,button):focus-visible
     overflow:visible!important;
   }
 }
+.ekodi-unified-auth__role{display:inline-block;padding:0 6px;border:1px solid currentColor;border-radius:999px;font-size:.78em;font-weight:700;line-height:1.5;white-space:nowrap;opacity:.85}

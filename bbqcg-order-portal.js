@@ -125,7 +125,7 @@ export async function renderBbqcgOrderPortal(request,env={},fetchImpl=fetch){
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#161747">
 <meta name="description" content="BBQ 무안청계점 QR 모바일 메뉴·주문 안내. 공식 판매가격 확인 및 주문 결제 연결 준비 상태를 확인합니다.">
 <link rel="canonical" href="https://ekodi.kr/bbqcg/order">
-<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261203a">
+<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261212hdr">
 <title>QR 메뉴·주문 안내 | BBQ 무안청계점</title></head><body>
 <a class="skip" href="#main">본문으로 이동</a>${renderBbqcgHeader()}
 <main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · MOBILE MENU</p><h1>QR 메뉴·주문 안내</h1><p class="lead">매장별로 확인된 메뉴와 가격을 이곳에서 살펴보세요. 주문·결제와 매장 접수는 운영 준비 확인 후 개통됩니다.</p></div></section>

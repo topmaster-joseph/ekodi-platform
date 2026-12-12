@@ -103,6 +103,10 @@ async function logout(session){
 // 페이지 언어를 따른다 (2026-12-12 소유자 요청): <html lang="en…"> 이면 영어로 표시한다.
 function isEn(){return /^en(?:-|$)/i.test(document.documentElement.getAttribute('lang')||'')}
 function T(ko,en){return isEn()?en:ko}
+function isSiteAdminPath(pathname){
+  const parts=String(pathname||'').split('/').filter(Boolean);
+  return parts.length>=2&&parts[0]!=='admin'&&parts.slice(1).includes('admin');
+}
 function actionLink(text,href,kind){
   const link=document.createElement('a');
   link.textContent=text;link.href=href;link.className='ekodi-unified-auth__link';link.dataset.ekodiAuthAction=kind;
@@ -156,7 +160,10 @@ function paint(){
   const access=siteAccess(session);
   const manageUrl=access.canManage===true&&typeof access.adminUrl==='string'&&access.adminUrl.startsWith('/')?access.adminUrl:'';
   const platformAdmin=access.platformAdmin===true;
-  const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-')+':'+(isEn()?'en':'ko');
+  // ADMIN-SITE-SCOPED-001: 최고관리자도 개별 사이트에서는 그 사이트 관리자 메뉴로 관리한다 — 사이트 관리자 화면 안에서는 「최고관리자」 표지를 보인다(화면 표시용).
+  const inSiteAdmin=platformAdmin&&isSiteAdminPath(location.pathname);
+  try{if(inSiteAdmin)document.documentElement.setAttribute('data-ekodi-operator-context','site-admin');else document.documentElement.removeAttribute('data-ekodi-operator-context');}catch{}
+  const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-')+(inSiteAdmin?'s':'-')+':'+(isEn()?'en':'ko');
   if(node.dataset.ekodiIdentityKey!==key){
     // 이름·사이트관리·전체관리·로그아웃을 모두 링크(a)로 그려, 각 사이트 헤더의 메뉴 글꼴과 크기를 똑같이 따른다.
     const label=document.createElement('a');
@@ -166,6 +173,7 @@ function paint(){
     label.title=display;
     label.setAttribute('aria-label',T('로그인 계정 '+display+' · 마이페이지','Signed in as '+display+' · My page'));
     const parts=[label];
+    if(inSiteAdmin){const mark=document.createElement('span');mark.className='ekodi-unified-auth__role';mark.dataset.ekodiOperatorMark='super-admin';mark.textContent=T('최고관리자','Super admin');mark.title=T('최고관리자로 이 사이트를 관리 중입니다','Managing this site as super admin');parts.push(mark);}
     if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink(T('사이트관리','Site admin'),manageUrl,'site-admin'));
     // 전체관리는 인증 화면을 거쳐 이미 로그인된 최고관리자 계정을 그대로 이어받아 바로 들어간다(추가 인증 없음).
     if(platformAdmin)parts.push(actionLink(T('전체관리','Platform admin'),PLATFORM_ADMIN_ENTRY,'platform-admin'));
