@@ -9,8 +9,10 @@ test('mission mypage is routed, noindex and mirrors the church mypage tabs', asy
   assert.match(w,/MISSION_NOINDEX_PATHS=new Set\(\['\/ekodimission\/my',/);
   assert.match(w,/\['\/ekodimission\/assets\/my\.js','\/ekodimission-my\.js'\],\['\/ekodimission\/assets\/my\.css','\/ekodimission-my\.css'\]/);
   const page=await read('space/ekodimission-my.page');
-  for(const tab of ['saturday','devotion','community','live','participation','prep'])assert.match(page,new RegExp(`data-my-tab="${tab}"`));
-  assert.match(page,/data-my-tab="prep"[^>]*hidden/,'prep tab hidden until the server says manage');
+  for(const tab of ['saturday','devotion','community','giving','participation'])assert.match(page,new RegExp(`data-my-tab="${tab}"`));
+  for(const sub of ['word','live','prep'])assert.match(page,new RegExp(`data-my-sub="${sub}"`));
+  assert.match(page,/data-my-sub="prep"[^>]*hidden/,'prep sub-menu hidden until the server says manage');
+  assert.match(page,/data-my-role hidden/);
   assert.match(page,/noindex,nofollow,noarchive/);
   assert.match(page,/href="\/ekodichurch\/my\/"/);
 });
@@ -21,6 +23,8 @@ test('header links switch tabs in place so header and tab menu stay', async()=>{
   assert.match(js,/header\.contains\(a\)/);
   assert.match(js,/e\.preventDefault\(\);\s*a\.closest\('details'\)/);
   assert.match(js,/canManage=me\?\.manage===true/);
+  assert.match(js,/if\(prepSub\)prepSub\.hidden=!canManage;/);
+  assert.match(js,/SUB_ALIASES=\{live:'live',prep:'prep',word:'word'\}/);
   assert.match(js,/live\.removeAttribute\('href'\);live\.setAttribute\('aria-disabled','true'\)/);
   const shell=await read('space/ekodimission-shell.js');
   assert.match(shell,/const state=document\.createElement\('a'\);state\.href='\/ekodimission\/my\/';/);
