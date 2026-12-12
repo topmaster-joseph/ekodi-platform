@@ -69,7 +69,8 @@ const CLOSERS = {
 };
 
 // event: { name, kind, title, years, label } · variant: 0,1,2… (다른 문구) · signature: 보내는 사람
-export function blessingDraft(event, { variant = 0, signature = '' } = {}) {
+// footer: 「다른 문구」를 눌러도 바뀌지 않는 고정 문구(홈페이지 주소·구호 등)
+export function blessingDraft(event, { variant = 0, signature = '', footer = '' } = {}) {
   const kind = Object.hasOwn(OPENERS, event?.kind) ? event.kind : 'other';
   const who = addressee(event?.name);
   const openers = OPENERS[kind];
@@ -80,6 +81,7 @@ export function blessingDraft(event, { variant = 0, signature = '' } = {}) {
   const [text, ref] = verses[v % verses.length];
   const lines = [opener, `"${text}" (${ref})`, CLOSERS[kind]];
   if (signature) lines.push(`- ${signature}`);
+  if (String(footer || '').trim()) lines.push(String(footer).trim());
   return lines.join('\n');
 }
 
@@ -88,3 +90,6 @@ export function smsHref(phone, body) {
   if (!num) return '';
   return `sms:${num}?&body=${encodeURIComponent(body)}`;
 }
+
+export const SIGNATURE_SUGGESTIONS = Object.freeze(['에코디교회 정찬균 목사', '정찬균 목사 드림', '에코디선교회 정찬균 선교사', '청계면상인회장 정찬균', '정찬균 드림']);
+export const FOOTER_SUGGESTIONS = Object.freeze(['에코디교회 https://ekodi.kr/church', '에코디선교회 https://ekodi.kr/mission', '에코디 https://ekodi.kr', '샬롬! 주님 안에서 늘 평안하세요']);
