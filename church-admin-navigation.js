@@ -105,6 +105,8 @@ export function mountChurchAdminNavigation(options){
     link.href=target;link.textContent=text;
     link.dataset.adminNavGroup=kind;
     link.classList.add('church-admin-nav-handoff');
+    // 마이페이지 「교회 관리」 탭 안(iframe)에서 열려도 마이페이지·사이트관리는 바깥 화면에서 연다.
+    try{if(typeof window!=='undefined'&&window.top!==window.self)link.target='_top';}catch{link.target='_top';}
     if(title)link.setAttribute('title',title);
     root.append(link);
   };

@@ -496,7 +496,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     }
     if(siteHandoffs.length){
       const handoff=document.createElement('div');handoff.className='admin-nav-site-handoffs';handoff.dataset.adminNavBucket='site-handoffs';
-      for(const [kind,label,target] of siteHandoffs){const a=document.createElement('a');a.href=target;a.textContent=label;a.dataset.adminNavHandoff=kind;a.className='admin-nav-site-handoff';handoff.append(a);}
+      for(const [kind,label,target] of siteHandoffs){const a=document.createElement('a');a.href=target;a.textContent=label;a.dataset.adminNavHandoff=kind;a.className='admin-nav-site-handoff';try{if(window.top!==window.self)a.target='_top'}catch{a.target='_top'}handoff.append(a);}
       h.append(handoff);
     }
     renderSecondaryNav();

@@ -9,7 +9,7 @@ export const ORDER_OPS_URL = 'https://ekodi.kr/ekodimall/order-ops';
 export const NOTIFY_SINCE = '2026-11-11T00:00:00.000Z'; // 이전 누적 알림은 보내지 않는다.
 const IMMEDIATE_KINDS = ['order.paid', 'supply.order_needed', 'supply.auto_order_failed', 'supply.auto_order_unknown',
   // EKODI-MALL-DOMEGGOOK-PILOT-001: 시험주문 상품 준비/없음은 대표가 바로 주문해야 하므로 즉시 알린다.
-  'supply.pilot_product_ready', 'supply.pilot_product_missing'];
+  'supply.pilot_product_ready', 'supply.pilot_product_missing', 'supply.open_all_done'];
 const IMMEDIATE_PREFIXES = ['payment.'];
 const REMIND_KINDS = ['supply.order_needed'];
 const REMIND_AFTER_MS = 12 * 3600 * 1000;
@@ -19,7 +19,7 @@ const KIND_LABEL = {
   'order.paid': '새 주문 결제완료', 'supply.order_needed': '발주 필요', 'supply.auto_order_failed': '자동발주 실패',
   'supply.auto_order_unknown': '자동발주 확인 필요', 'supply.unavailable': '공급처 품절·판매중지', 'supply.sync_failed': '공급처 동기화 실패',
   'supply.release_held': '판매 개시 보류', 'supply.release_started': '판매 개시', 'supply.curation_exhausted': '자동 소싱 후보 소진',
-  'supply.pilot_product_ready': '시험주문 상품 준비', 'supply.pilot_product_missing': '시험주문 상품 없음',
+  'supply.pilot_product_ready': '시험주문 상품 준비', 'supply.pilot_product_missing': '시험주문 상품 없음', 'supply.open_all_done': '도매꾹 상품 판매 전환',
   'payment.refund_recorded': '환불 기록', 'payment.reconcile_not_found': '결제 대조 불일치'
 };
 const PII = /(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})|([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;

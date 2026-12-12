@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import {checkScheduledCadence} from './scheduled-cadence-contract.mjs';
 
+const SCHEDULED_JOBS_REGISTRY='config/scheduled-jobs-registry.json';
 const read=file=>fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'');
 const policy=JSON.parse(read('config/orchestrator-completion-reconciliation-policy.json'));
 const adapter=read('ekodi-orchestrator-task-adapter.js');
@@ -153,9 +155,10 @@ for(const marker of [
   if(!evidence.includes(marker))fail('authenticated evidence collector marker missing: '+marker);
 }
 
+// The cadence itself is checked below by the cadence contract, not pinned here:
+// a literal cron marker froze this safety net against owner-approved tuning.
 for(const marker of [
   'workflow_run:',
-  "cron: '*/15 * * * *'",
   'id-token: write',
   'actions: read',
   'pull-requests: read',
@@ -167,6 +170,19 @@ for(const marker of [
 }
 if(/permissions:[\s\S]*contents:\s*write/.test(workflow))fail('completion workflow must not receive contents write');
 if(/secrets\.|GH_PAT|PERSONAL_ACCESS_TOKEN|EKODI_GITHUB_ADMIN_TOKEN/.test(workflow))fail('completion workflow must not depend on static privileged secrets');
+
+// EKODI-SCHED-CADENCE-001: the reconciliation must stay scheduled, stay in step
+// with the scheduled-job registry, and keep firing at least once an hour. The
+// cadence may be tuned; it may not drift unrecorded, and it may not decay into
+// a safety net that checks once a day.
+for(const message of checkScheduledCadence({
+  workflowText:workflow,
+  registry:JSON.parse(read(SCHEDULED_JOBS_REGISTRY)),
+  source:'.github/workflows/reconcile-orchestrator-completions.yml',
+  registryPath:SCHEDULED_JOBS_REGISTRY,
+  label:'completion reconciliation schedule',
+  atLeastHourly:true,
+}))fail(message);
 
 for(const path of [
   "github-actions-oidc.js",

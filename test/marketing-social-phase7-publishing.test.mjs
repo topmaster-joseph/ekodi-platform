@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
+import { gatesUnreachableBy, tomlCrons } from '../scripts/scheduled-cadence-contract.mjs';
+import { SCHEDULED_GATES } from '../marketing-publishing-worker.js';
 import {
   FB_REELS_DAILY_LIMIT, IG_PUBLISH_LIMIT_FALLBACK, facebookReelSchedule, instagramPublishingQuota, instagramQuotaDecision,
   metaAiLabelFields, pollInstagramContainer, publishFacebookReel, publishInstagramReel,
@@ -494,8 +496,15 @@ test('token health runs once a day from the existing publishing cron via the Gro
   assert.deepEqual(fired, [{ reason:'daily-publishing-cron' }]);
   const growth = await read('marketing-growth-worker.js');
   assert.match(growth, /async runTokenHealth\(input = \{\}\)/);
+  // 뜻은 "새 크론·새 Worker 를 만들지 않는다" 이다. 2026-12-12 까지 그것을
+  // `crons = ["* * * * *"]` 로 적어 두어 주기 자체를 얼렸고, 조절기가 1분을
+  // 5분으로 줄이려 하자 여기서 막혔다. 지금은 뜻만 지킨다: 공용 크론은 하나뿐이고,
+  // 토큰 점검이 그 크론으로 실제 도달 가능해야 한다.
   const wrangler = await read('wrangler.marketing-publishing.toml');
-  assert.match(wrangler, /crons = \["\* \* \* \* \*"\]/, 'no new cron or worker');
+  const crons = tomlCrons(wrangler);
+  assert.equal(crons.length, 1, 'no new cron or worker: one shared publishing cron');
+  assert.deepEqual(gatesUnreachableBy(crons[0], { tokenHealth: SCHEDULED_GATES.tokenHealth }), [],
+    'token health must be reachable from the shared publishing cron ' + crons[0]);
 });
 
 // ---------------------------------------------------------------- 9. 카탈로그·포맷·배포 매핑

@@ -4,7 +4,8 @@
 // engine result (ETI); unconnected sources are labelled 미연동 and never shown as connected.
 // Observed data, EKODI interpretation and statistical forecast are separate blocks on screen.
 import { TREND_SOURCES, TREND_DOMAINS, TREND_WATCHLIST, TREND_CATALOG_AS_OF, watchlistById } from './trend-foundry/sources.mjs';
-import { PROVIDERS, cleanQuery, isHangul, wikiResolveRequest, normalizeWikiResolve, pageviewsRequest, normalizePageviews, gdeltRequest, normalizeGdelt, openalexRequest, normalizeOpenalex, naverCredentials, naverHeaders, naverSearchRequest, normalizeNaverSearch, naverShoppingRequest, normalizeNaverShopping, SHOPPING_CATEGORIES, arxivYearRequest, parseArxivTotal, githubYearRequest, normalizeGithubTotal } from './trend-foundry/adapters.mjs';
+import { PROVIDERS, cleanQuery, isHangul, wikiResolveRequest, normalizeWikiResolve, pageviewsRequest, normalizePageviews, gdeltRequest, normalizeGdelt, openalexRequest, normalizeOpenalex, naverCredentials, naverHeaders, naverSearchRequest, normalizeNaverSearch, naverShoppingRequest, normalizeNaverShopping, SHOPPING_CATEGORIES, arxivYearRequest, parseArxivTotal, githubYearRequest, normalizeGithubTotal, wikiLanglinksRequest, normalizeLanglinks } from './trend-foundry/adapters.mjs';
+import { WORLD_AREAS, KOREA_AREAS, worldArea } from './trend-foundry/areas.mjs';
 import { computeEti, strategyFor, resolveWeights, weekly, ETI_VERSION, DIMENSIONS, LIFECYCLE, DEFAULT_WEIGHTS } from './trend-foundry/eti-engine.mjs';
 
 export const TREND_ROUTE='ekodi-trend';
@@ -83,7 +84,7 @@ export function sourcesWithStatus(env={},snapshot=null){
 }
 export function trendCatalog(env={},snapshot=null){
   const w=resolveWeights(env.TREND_ETI_WEIGHTS);
-  return {domains:TREND_DOMAINS,watchlist:TREND_WATCHLIST,sources:sourcesWithStatus(env,snapshot),dimensions:DIMENSIONS,lifecycle:LIFECYCLE,
+  return {areas:{world:WORLD_AREAS,korea:KOREA_AREAS},domains:TREND_DOMAINS,watchlist:TREND_WATCHLIST,sources:sourcesWithStatus(env,snapshot),dimensions:DIMENSIONS,lifecycle:LIFECYCLE,
     eti:{engine:ETI_VERSION,weights:w.weights,weightsSource:w.source,defaultWeights:DEFAULT_WEIGHTS,range:[0,100]},asOf:TREND_CATALOG_AS_OF};
 }
 
@@ -100,7 +101,7 @@ export async function readResearchSnapshot(env={},now=Date.now()){
   snapshotMemo={at:now,value};return value;
 }
 // ---------- signal assembly ----------
-export async function buildSignal({topic=null,query=null,scope='world',deep=false},{env={},fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+export async function buildSignal({topic=null,query=null,scope='world',area='all',deep=false},{env={},fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   const opt={fetchImpl,ctx,now};const t=now();const base=topic||{id:null,domain:null,ko:isHangul(query)?query:null,en:isHangul(query)?null:query,stats:null};
   const notes=[];const provenance=[];
   // 1) resolve Wikipedia articles (ko first for Korean text, en otherwise)
@@ -110,9 +111,11 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
   // Watchlist topics carry a curated English phrase; resolve it directly instead of trusting the
   // Korean article's interlanguage link (2026-12-07: '피지컬 AI' linked to a company article).
   if(primary==='ko'&&base.en&&scope!=='korea'){const r2req=wikiResolveRequest(base.en,'en');const r2=await providerFetch('wikipedia',r2req.url,j=>normalizeWikiResolve(j,r2req),opt);if(r2.data?.en)titles={...titles,en:r2.data.en}}
-  // 2) attention series
+  // 2) attention series — world areas use their languages' Wikipedia editions (proxy, 2026-12-12)
   const attention={};
-  for(const lang of scope==='korea'?['ko']:['ko','en']){
+  const wa=scope==='korea'?null:worldArea(area);const langs=scope==='korea'?['ko']:wa.langs;
+  if(langs.some(l=>l!=='ko'&&l!=='en')&&titles.en){const lr=wikiLanglinksRequest(titles.en);const ll=await providerFetch('wikipedia',lr.url,normalizeLanglinks,opt);if(ll.data)titles={...ll.data,...titles,en:titles.en};else notes.push('wikipedia_langlinks_'+ll.error)}
+  for(const lang of langs){
     if(!titles[lang])continue;const pr=pageviewsRequest(titles[lang],lang,{now:new Date(t)});
     const pv=await providerFetch('wikipedia',pr.url,j=>normalizePageviews(j,pr),{...opt,notFoundValue:[]});
     if(pv.data?.length){attention[lang]=pv.data;provenance.push({source:'wikipedia-pageviews',label:`${lang}.wikipedia — ${titles[lang]}`,url:pr.sourceUrl,period:`${pr.start}~${pr.end}`,cache:pv.cache,stale:pv.cache==='stale'})}
@@ -150,8 +153,8 @@ export async function buildSignal({topic=null,query=null,scope='world',deep=fals
   const w=resolveWeights(env.TREND_ETI_WEIGHTS);
   const analysis=computeEti({attention,search,news,research,preprints,repos},{weights:w.weights,now:new Date(t)});
   const weeks=s=>s?weekly(s).slice(-60).map(v=>Math.round(v*10)/10):null;
-  return {notes,topic:{id:base.id,domain:base.domain,ko:base.ko,en:base.en,stats:base.stats},resolved:titles,scope,deep,
-    observed:{kind:'observed',attentionWeekly:{ko:weeks(attention.ko),en:weeks(attention.en)},attentionLastDate:(attention.ko||attention.en)?.at(-1)?.date||null,newsWeekly:weeks(news),naverWeekly:weeks(search?.naver),researchByYear:research,preprintsByYear:preprints,reposByYear:repos},
+  return {notes,topic:{id:base.id,domain:base.domain,ko:base.ko,en:base.en,stats:base.stats},resolved:Object.fromEntries(langs.concat(['ko','en']).filter((l,i,a)=>a.indexOf(l)===i&&titles[l]).map(l=>[l,titles[l]])),scope,area:wa?wa.id:'all',areaLangs:langs,deep,
+    observed:{kind:'observed',attentionWeekly:{ko:weeks(attention.ko),en:weeks(attention.en),...Object.fromEntries(Object.keys(attention).filter(l=>l!=='ko'&&l!=='en').map(l=>[l,weeks(attention[l])]))},attentionLastDate:Object.values(attention)[0]?.at(-1)?.date||null,newsWeekly:weeks(news),naverWeekly:weeks(search?.naver),researchByYear:research,preprintsByYear:preprints,reposByYear:repos},
     interpretation:{kind:'ekodi_interpretation',engine:analysis.engine,status:analysis.status,eti:analysis.eti,dimensions:analysis.dimensions,reliability:analysis.reliability,uncertainty:analysis.uncertainty,lifecycle:analysis.lifecycle,explanation:analysis.explanation,weightsSource:w.source},
     forecast:{kind:'statistical_forecast',...analysis.forecast},
     strategy:strategyFor(analysis.lifecycle),
@@ -187,12 +190,13 @@ export async function routeTrend(request,env={},ctx,{fetchImpl=globalThis.fetch,
   }
   if(path===PREFIX+'/api/signal'){
     const scope=url.searchParams.get('scope')==='korea'?'korea':'world',deep=url.searchParams.get('deep')==='1';
+    const area=scope==='world'&&WORLD_AREAS.some(a=>a.id===url.searchParams.get('area'))?url.searchParams.get('area'):'all';
     let topic=null,query=null;
     if(url.searchParams.has('topic')){topic=watchlistById(String(url.searchParams.get('topic')));if(!topic)return json({ok:false,error:'unknown_topic'},400)}
     else{try{query=cleanQuery(url.searchParams.get('q'))}catch(e){return json({ok:false,error:e.message},400)}}
-    const key='https://ekodi.kr/__trend_cache/signal?'+new URLSearchParams({t:topic?.id||'',q:query||'',scope,deep:deep?'1':'0',w:String(env.TREND_ETI_WEIGHTS||'')});
+    const key='https://ekodi.kr/__trend_cache/signal?'+new URLSearchParams({t:topic?.id||'',q:query||'',scope,area,deep:deep?'1':'0',w:String(env.TREND_ETI_WEIGHTS||'')});
     const hit=await cacheGet(key);if(hit)return json({ok:true,cache:'hit',signal:hit},200,{'cache-control':'public, max-age=900'});
-    const signal=await buildSignal({topic,query,scope,deep},{env,fetchImpl,ctx,now});
+    const signal=await buildSignal({topic,query,scope,area,deep},{env,fetchImpl,ctx,now});
     if(!signal.provenance.length)return json({ok:false,error:'no_observed_data',notes:signal.notes,resolved:signal.resolved},signal.notes.some(n=>/unavailable|circuit|locked|rate/.test(n))?503:404,{'retry-after':'60'});
     if(!signal.provenance.some(p=>p.stale))cachePut(key,signal,6*3600,ctx);
     return json({ok:true,cache:'miss',signal},200,{'cache-control':'public, max-age=900'});
@@ -215,7 +219,8 @@ export function trendHtml(){
 <div class="tr-hero-top"><p class="tr-brand">EKODI <b>TREND</b></p><button type="button" class="tr-lang" id="trLang" aria-label="Language">EN</button></div>
 <h1 data-ko="세상의 변화를 읽고, 내일의 가능성을 발견하다" data-en="Read the world's change, discover tomorrow's possibilities">세상의 변화를 읽고, 내일의 가능성을 발견하다</h1>
 <form class="tr-search" id="trSearch" role="search"><input id="trQuery" type="search" maxlength="60" autocomplete="off" placeholder="예: 휴머노이드, 탄소 중립, 1인 가구" aria-label="트렌드 검색"><button type="submit" data-ko="분석" data-en="Analyse">분석</button></form>
-<div class="tr-scope" role="radiogroup" aria-label="범위"><button type="button" data-scope="world" aria-pressed="true" data-ko="세계" data-en="World">세계</button><button type="button" data-scope="korea" aria-pressed="false" data-ko="대한민국" data-en="Korea">대한민국</button><button type="button" data-scope="region" aria-pressed="false" data-ko="우리 지역" data-en="My region">우리 지역</button></div>
+<div class="tr-scope" role="radiogroup" aria-label="범위"><button type="button" data-scope="world" aria-pressed="true" data-ko="세계" data-en="World">세계</button><button type="button" data-scope="korea" aria-pressed="false" data-ko="대한민국" data-en="Korea">대한민국</button><button type="button" data-scope="region" aria-pressed="false" data-ko="무안" data-en="Muan">무안</button></div>
+<div class="tr-areas" id="trAreas" role="radiogroup" aria-label="세부 지역"></div>
 </header>
 <section class="tr-detail" id="trDetail" aria-live="polite" hidden></section>
 <nav class="tr-tabs" role="tablist" aria-label="트렌드 메뉴">${tabs}</nav>
@@ -236,6 +241,7 @@ export const TREND_CSS=`:root{--tr-ink:#0d1626;--tr-sub:#5b6678;--tr-line:#e4e8e
 .tr-search input{flex:1;min-width:0;border:0;outline:0;font-size:1rem;padding:10px 12px;color:var(--tr-ink);background:transparent}
 .tr-search button{border:0;border-radius:10px;background:var(--tr-accent);color:#fff;font-weight:700;padding:0 18px;cursor:pointer}
 .tr-scope{position:relative;display:inline-flex;gap:4px;margin-top:12px;background:rgba(255,255,255,.12);border-radius:999px;padding:4px}
+.tr-areas{position:relative;display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.tr-areas:empty{display:none}.tr-areas button{border:1px solid rgba(255,255,255,.3);background:transparent;color:#e6f2ef;font:inherit;font-size:.8rem;padding:3px 10px;border-radius:999px;cursor:pointer}.tr-areas button[aria-pressed="true"]{background:#c9a24a;border-color:#c9a24a;color:#0d1626;font-weight:700}
 .tr-scope button{border:0;background:transparent;color:#fff;font:inherit;font-size:.9rem;padding:5px 14px;border-radius:999px;cursor:pointer}.tr-scope button[aria-pressed="true"]{background:#fff;color:var(--tr-ink);font-weight:700}
 .tr-tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:thin}
 .tr-tab{flex:0 0 auto;border:1px solid var(--tr-line);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:.92rem;font-weight:600;color:var(--tr-ink);cursor:pointer}
@@ -256,7 +262,7 @@ button.tr-name{border:0;background:none;font:inherit;font-weight:700;text-align:
 .tr-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.74rem;font-weight:700}.b-live{background:#dcfce7;color:#166534}.b-key{background:#fef3c7;color:#92400e}.b-cat{background:#eef2f8;color:#475569}.b-no{background:#fee2e2;color:#991b1b}
 .tr-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.tr-list li{border:1px solid var(--tr-line);border-radius:10px;padding:10px;font-size:.88rem}
 .tr-btn{border:0;border-radius:10px;background:var(--tr-ink);color:#fff;font:inherit;font-weight:700;padding:8px 13px;cursor:pointer}.tr-btn.alt{background:#eef2f8;color:var(--tr-ink)}
-.tr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-head h2{margin:0;font-size:1.3rem}.tr-key.c0{color:#0e7c6b}.tr-key.c1{color:#c9a24a}.tr-key.c2{color:#1f5eff}.tr-key.c3{color:#03a94d}.tr-hl{background:#fbf3dc}
+.tr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-head h2{margin:0;font-size:1.3rem}.tr-key.c0{color:#0e7c6b}.tr-key.c1{color:#c9a24a}.tr-key.c2{color:#1f5eff}.tr-key.c3{color:#03a94d}.tr-key.c4{color:#7c3aed}.tr-key.c5{color:#db2777}.tr-key.c6{color:#0891b2}.tr-key.c7{color:#65a30d}.tr-hl{background:#fbf3dc}
 .tr-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .tr-retry{margin-top:8px;padding:8px 14px;border:1px solid #d6dbe4;border-radius:10px;background:#fff;font:inherit;cursor:pointer}.tr-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.tr-muted{color:var(--tr-sub);font-size:.88rem}.tr-foot{color:var(--tr-sub);font-size:.8rem;margin:14px 2px}
 @media (max-width:720px){.tr-grid{grid-template-columns:1fr}#ekodiTrend.tr-wrap{padding:0 6px 40px;line-height:1.4}#ekodiTrend .tr-hero{margin:8px 0 10px;padding:14px 12px 12px;border-radius:14px}#ekodiTrend .tr-hero h1{font-size:1.25rem;line-height:1.3;margin:.35em 0 .55em}.tr-search{padding:4px}.tr-search input{padding:8px 10px;font-size:.95rem}.tr-search button{padding:0 14px}.tr-scope{margin-top:8px;padding:3px}.tr-scope button{padding:4px 11px;font-size:.85rem}.tr-art{width:180px;height:180px;right:-60px;top:-50px}
@@ -266,7 +272,7 @@ button.tr-name{border:0;background:none;font:inherit;font-weight:700;text-align:
 @media print{.tr-hero,.tr-tabs,.tr-panel,.tr-row{display:none!important}.tr-detail{border:0}body.tr-print-report .tr-panel{display:block!important;border:0}body.tr-print-report .tr-detail{display:none!important}}`;
 
 export const TREND_JS=`(()=>{'use strict';
-const $=id=>document.getElementById(id);let C=null,lang='ko',tab='today',scope='world',sub='top',domain='world',current=null;const S=new Map();
+const $=id=>document.getElementById(id);let C=null,lang='ko',tab='today',scope='world',wArea='all',kArea='all',sub='top',domain='world',current=null;const S=new Map();
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const L=(ko,en)=>lang==='en'?en:ko;const tName=t=>lang==='en'?t.en:t.ko;
@@ -275,7 +281,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
 async function api(p){const r=await fetch(p,{headers:{accept:'application/json'}});const j=await r.json().catch(()=>({ok:false,error:'http_'+r.status}));if(!j.ok)throw Object.assign(new Error(j.error||'error'),{status:r.status});return j}
 let BRIEF=null;
 function briefSignal(id){const b=BRIEF&&BRIEF.briefs[id];if(!b)return null;return {brief:true,interpretation:{eti:b.eti,lifecycle:b.lifecycle,dimensions:[{id:'velocity',basis:{change28dVsPrev28d:b.change28d}}]}}}
-async function signal(id){const k=id+'|'+scope;if(S.has(k))return S.get(k);if(scope!=='korea'){const b=briefSignal(id);if(b){const p=Promise.resolve(b);S.set(k,p);return p}}const p=api('/trend/api/signal?'+new URLSearchParams({topic:id,scope:scope==='korea'?'korea':'world'})).then(j=>j.signal).catch(e=>({error:e.message}));S.set(k,p);return p}
+async function signal(id){const k=id+'|'+scope+'|'+(scope==='korea'?'':wArea);if(S.has(k))return S.get(k);if(scope!=='korea'&&wArea==='all'){const b=briefSignal(id);if(b){const p=Promise.resolve(b);S.set(k,p);return p}}const p=api('/trend/api/signal?'+new URLSearchParams(scope==='korea'?{topic:id,scope:'korea'}:{topic:id,scope:'world',area:wArea})).then(j=>j.signal).catch(e=>({error:e.message}));S.set(k,p);return p}
 const vel=s=>s&&s.interpretation?(s.interpretation.dimensions.find(d=>d.id==='velocity')||{}).basis:null;
 function row(t,s,i,mode){const it=s&&s.interpretation;const v=vel(s);const ch=v&&v.change28dVsPrev28d!=null?Math.round(v.change28dVsPrev28d*100):null;
  const score=!s?'<span class="tr-meta">…</span>':s.error?'<span class="tr-meta">'+L('조회 실패','unavailable')+'</span>':it&&it.eti!=null?it.eti.toFixed(1)+'<small>ETI</small>':'<span class="tr-meta">'+L('데이터 부족','insufficient')+'</span>';
@@ -289,10 +295,12 @@ async function rankView(ids,sortFn,filterFn,note){const P=$('trPanel');const top
  const res={};let i=0;const token=Symbol();P._tok=token;async function worker(){while(i<ids.length){const id=ids[i++];res[id]=await signal(id);if(P._tok===token&&P.querySelector('#trRank'))draw(res)}}await Promise.all([worker(),worker(),worker(),worker()])}
 const byEti=(a,b)=>((b&&b.interpretation&&b.interpretation.eti)??-1)-((a&&a.interpretation&&a.interpretation.eti)??-1);
 const byVel=dir=>(a,b)=>dir*(((vel(b)||{}).change28dVsPrev28d??-9)-((vel(a)||{}).change28dVsPrev28d??-9));
-function scopeNote(){return scope==='korea'?L('한국어 위키백과 관심도 기준','Korean Wikipedia attention'):L('한국어·영어 위키백과 관심도 기준','ko+en Wikipedia attention')}
+function areaObj(){return scope==='korea'?(C.areas.korea.find(a=>a.id===kArea)||C.areas.korea[0]):(C.areas.world.find(a=>a.id===wArea)||C.areas.world[0])}
+function scopeNote(){if(scope==='korea')return L('한국어 위키백과 관심도 기준(전국)','Korean Wikipedia attention (national)')+(kArea!=='all'?L(' · 권역별 관심도 공개 API가 없어 순위는 전국 기준',' · ranking is national'):'');const a=areaObj();return a.id==='all'?L('한국어·영어 위키백과 관심도 기준','ko+en Wikipedia attention'):L(esc(a.ko)+' — '+esc(a.note)+' 관심도 기준(언어권 근사, 국가별 값 아님)',esc(a.en)+' — language-edition proxy')}
 function render(){const P=$('trPanel');document.querySelectorAll('.tr-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));
  const ids=C.watchlist.map(t=>t.id);const base=L('에코디 감시목록 '+ids.length+'개 주제 · ','EKODI watchlist of '+ids.length+' topics · ')+scopeNote();
  if(scope==='region'&&['today','domains','radar','opportunity'].includes(tab)){region(P);return}
+ if(scope==='korea'&&kArea!=='all'&&['today','domains','radar','opportunity'].includes(tab))setTimeout(()=>areaStats(P),0);
  if(tab==='today'){P.innerHTML='<div class="tr-sub">'+[['top',L('핵심','Top')],['up',L('급상승','Rising')],['down',L('급하락','Falling')]].map(([k,v])=>'<button type="button" data-sub="'+k+'" aria-pressed="'+(sub===k)+'">'+v+'</button>').join('')+'</div><div id="trRankWrap"></div>';
   P.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;render()});
   rankView(ids,sub==='top'?byEti:sub==='up'?byVel(1):byVel(-1),sub==='up'?s=>(vel(s)||{}).change28dVsPrev28d>0.05:sub==='down'?s=>(vel(s)||{}).change28dVsPrev28d<-0.05:null,base);return}
@@ -337,6 +345,18 @@ function region(P){
  });
  rankView(C.watchlist.filter(t=>t.domain==='region'||t.domain==='smallbiz').map(t=>t.id),byEti,null,L('전국 단위 관심도 신호이며 지역 값이 아닙니다.','National signal, not a regional value.'));
 }
+function closeDetail(){const D=$('trDetail');if(D&&!D.hidden){D.hidden=true;D.innerHTML='';current=null;try{history.replaceState(null,'','/trend')}catch(e){}}}
+function renderAreas(){const box=$('trAreas');if(!box)return;if(scope==='region'){box.innerHTML='';return}const list=scope==='korea'?C.areas.korea:C.areas.world,cur=scope==='korea'?kArea:wArea;
+ box.innerHTML=list.map(a=>'<button type="button" data-area="'+a.id+'" aria-pressed="'+(a.id===cur)+'">'+esc(L(a.ko,a.en))+'</button>').join('');
+ box.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{if(scope==='korea')kArea=b.dataset.area;else wArea=b.dataset.area;closeDetail();renderAreas();render()})}
+function areaStats(P){const a=areaObj();if(!a.provinces)return;const box=document.createElement('div');box.className='tr-block';box.id='trAreaStats';P.insertBefore(box,P.firstChild);
+ box.innerHTML='<p class="tr-muted">'+esc(a.ko)+L(' 공식 통계 불러오는 중…',' statistics loading…')+'</p>';
+ fetch('/stats/api/kosis/population?'+new URLSearchParams({regions:a.provinces.join(','),months:'13'}),{headers:{accept:'application/json'}}).then(r=>r.json()).then(j=>{
+  if(!j.ok||!j.series||!j.series.length){box.innerHTML='<p class="tr-alert">'+L('지역 공식 통계를 받지 못했습니다','Regional statistics unavailable')+' ('+esc(j.error||'')+') · <a href="/stats">'+L('에코디통계','EKODI Statistics')+'</a></p>';return}
+  const pct=v=>v==null?'—':(v>=0?'+':'')+(Math.round(v*1000)/10)+'%';
+  const rows=j.series.map(x=>{const pts=x.points.filter(p=>p.value!=null);const f=pts[0],l=pts[pts.length-1];const ch=f&&l&&f.value?l.value/f.value-1:null;return '<tr><th scope="row">'+esc(x.name)+'</th><td>'+(l?Number(l.value).toLocaleString():'—')+'</td><td class="'+(ch==null?'':ch>=0?'tr-up':'tr-down')+'">'+pct(ch)+'</td><td class="tr-meta">'+esc(f?f.period:'')+'→'+esc(l?l.period:'')+'</td></tr>'}).join('');
+  const miss=(j.missing||[]).map(m=>m.name||m).filter(Boolean);
+  box.innerHTML='<h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+esc(a.ko)+L(' 주민등록인구 변화(약 1년)',' population change (~1y)')+'</h3><div class="tr-table"><table><thead><tr><th>'+L('시도','Province')+'</th><th>'+L('최근 인구','Latest')+'</th><th>'+L('변화','Change')+'</th><th>'+L('기간','Period')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="tr-meta">'+L('출처','Source')+': <a href="'+esc(j.sourceUrl)+'" target="_blank" rel="noopener">KOSIS</a>'+(miss.length?' · '+L('통계표에 없는 지역: ','Not in table: ')+esc(miss.join(', ')):'')+' · '+L('아래 순위는 전국 관심도 기준입니다(권역별 검색 관심도 공개 API 없음).','Ranking below is national.')+'</p>'}).catch(()=>{box.innerHTML='<p class="tr-alert">'+L('지역 공식 통계를 받지 못했습니다','Regional statistics unavailable')+'</p>'})}
 function shopping(P){const live=(C.sources.find(x=>x.id==='naver-shopping-insight')||{}).mode==='live_adapter';const box=document.createElement('div');box.className='tr-block';P.appendChild(box);
  if(!live){box.innerHTML='<p class="tr-muted">'+L('네이버 쇼핑인사이트(쇼핑 분야별 클릭 추이)는 인증키 등록 후 표시됩니다 — 미연동.','Naver Shopping Insight appears once its key is registered (not connected).')+'</p>';return}
  box.innerHTML='<p class="tr-muted">'+L('쇼핑 분야별 클릭 변화 불러오는 중…','Loading shopping categories…')+'</p>';
@@ -371,6 +391,7 @@ function radar(dims){const W=260,c=130,r=95,n=dims.length;const pt=(i,v)=>{const
  return '<svg class="tr-chart" viewBox="-30 0 320 260" role="img" aria-label="ETI radar">'+g+'</svg>'}
 function detailHtml(s){const it=s.interpretation,fc=s.forecast,t=s.topic,ob=s.observed;const title=esc(t.ko&&lang==='ko'?t.ko:(t.en||t.ko));
  const ser=[];if(ob.attentionWeekly.ko)ser.push({name:L('한국어 위키백과 주간 일평균 조회','ko Wikipedia weekly mean views'),data:ob.attentionWeekly.ko,color:'#0e7c6b',cls:'c0'});if(ob.attentionWeekly.en)ser.push({name:L('영어 위키백과','en Wikipedia'),data:ob.attentionWeekly.en,color:'#c9a24a',cls:'c1'});
+ const XC=[['#7c3aed','c4'],['#db2777','c5'],['#0891b2','c6'],['#65a30d','c7']];Object.keys(ob.attentionWeekly).filter(l=>l!=='ko'&&l!=='en'&&ob.attentionWeekly[l]).forEach((l,i)=>{const c=XC[i%XC.length];ser.push({name:l+L(' 위키백과',' Wikipedia'),data:ob.attentionWeekly[l],color:c[0],cls:c[1]})});
  const news=ob.newsWeekly?lineChart([{name:L('GDELT 뉴스 언급 비중(전체 기사 100만 건당)','GDELT news share per million articles'),data:ob.newsWeekly,color:'#1f5eff',cls:'c2'}],[L('약 12주 전','~12w ago'),L('최근','latest')]):'<p class="tr-muted">'+L('뉴스 언급량: 상세 분석 시 조회(무료 한도 보호). ','News volume loads in deep analysis. ')+(s.deep?L('이번 조회에서는 받지 못했습니다(일시 제한·장애).','Not available this time.'):'')+'</p>';
  const rs=[[L('연구 논문(OpenAlex)','Works (OpenAlex)'),ob.researchByYear],[L('프리프린트(arXiv)','Preprints (arXiv)'),ob.preprintsByYear],[L('신규 공개 저장소(GitHub)','New repositories (GitHub)'),ob.reposByYear]].filter(x=>x[1]);
  const yrs=[...new Set(rs.flatMap(x=>Object.keys(x[1])))].sort();
@@ -381,7 +402,7 @@ function detailHtml(s){const it=s.interpretation,fc=s.forecast,t=s.topic,ob=s.ob
  const st=s.strategy;const stH='<div class="tr-table"><table><thead><tr><th>'+L('대상','For')+'</th><th>'+L('무엇을','What')+'</th><th>'+L('왜','Why')+'</th><th>'+L('언제','When')+'</th><th>'+L('어떻게','How')+'</th></tr></thead><tbody>'+st.actions.map(a=>'<tr><td>'+esc(a.audienceKo)+'</td><td>'+esc(a.what)+'</td><td>'+esc(a.why)+'</td><td>'+esc(a.when)+'</td><td>'+esc(a.how)+'</td></tr>').join('')+'</tbody></table></div>';
  const prov='<div class="tr-source"><b>'+L('출처','Sources')+'</b><br>'+s.provenance.map(p=>esc(p.label)+' · '+esc(p.period)+(p.stale?' · <span class="tr-badge b-key">'+L('원출처 장애로 직전 확인본','last verified copy')+'</span>':'')+'<br><a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.url)+'</a>').join('<br>')+'<br>'+L('조회 시각 ','Retrieved ')+esc(s.retrievedAt)+' · '+esc(it.engine)+'</div>';
  return '<div class="tr-head"><h2>'+title+'</h2><button type="button" class="tr-btn alt" id="trClose">'+L('닫기','Close')+'</button></div>'+
-  '<p class="tr-meta">'+L('위키백과 문서: ','Articles: ')+esc([s.resolved.ko,s.resolved.en].filter(Boolean).join(' · ')||'—')+' · '+L(s.scope==='korea'?'대한민국 범위':'세계 범위',s.scope==='korea'?'Korea scope':'World scope')+'</p>'+
+  '<p class="tr-meta">'+L('위키백과 문서: ','Articles: ')+esc(Object.values(s.resolved||{}).filter(Boolean).join(' · ')||'—')+' · '+(s.scope==='korea'?L('대한민국 범위(전국)','Korea (national)'):L('세계 · ','World · ')+esc(((C.areas.world.find(a=>a.id===s.area)||{}).ko)||L('세계 전체','Whole world')))+'</p>'+
   '<div class="tr-block"><h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('실제 관측 데이터','Observed data')+'</h3>'+(ser.length?lineChart(ser,[L('약 60주 전','~60w ago'),esc(ob.attentionLastDate||'')]):'')+nav+news+res+'</div>'+
   '<div class="tr-block tr-grid"><div><h3><span class="tr-kind k-int">'+L('해석','EKODI')+'</span>'+L('에코디 트렌드 지수','EKODI Trend Index')+'</h3>'+eti+'<p class="tr-meta">'+L('생애주기 ','Lifecycle ')+'<b>'+esc(lcName(it.lifecycle))+'</b> · '+L('데이터 신뢰도 ','Reliability ')+(it.reliability??'—')+' · '+L('불확실성 ','Uncertainty ')+(it.uncertainty??'—')+'</p><ul class="tr-meta">'+it.explanation.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div><div>'+radar(it.dimensions)+'<div class="tr-table"><table><tbody>'+it.dimensions.map(d=>'<tr><td>'+esc(L(d.ko,d.en))+'</td><td>'+(d.score==null?L('자료 없음','n/a'):d.score)+'</td><td class="tr-meta">×'+d.weight+'</td></tr>').join('')+'</tbody></table></div></div></div>'+
   '<div class="tr-block"><h3><span class="tr-kind k-fc">'+L('예측','FORECAST')+'</span>'+L('통계적 전망(관심도)','Statistical outlook')+'</h3>'+fcH+'</div>'+
@@ -395,19 +416,19 @@ function showDetail(s,ref){const D=$('trDetail');current={s,ref};D.hidden=false;
   const text='\\ufeff'+rows.map(r=>r.map(v=>{v=String(v);return /[",\\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\\r\\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download='ekodi-trend.csv';document.body.appendChild(a);a.click();a.remove()};
  D.scrollIntoView({behavior:'smooth',block:'start'})}
 async function load(ref,deep){const D=$('trDetail');D.hidden=false;D.innerHTML='<p class="tr-muted">'+L('원출처에서 불러와 분석하는 중…','Fetching and analysing…')+'</p>';
- const p=new URLSearchParams(ref.topic?{topic:ref.topic}:{q:ref.q});p.set('scope',scope==='korea'?'korea':'world');if(deep)p.set('deep','1');
+ const p=new URLSearchParams(ref.topic?{topic:ref.topic}:{q:ref.q});p.set('scope',scope==='korea'?'korea':'world');if(scope!=='korea')p.set('area',wArea);if(deep)p.set('deep','1');
  for(let attempt=0;attempt<3;attempt++){try{const j=await api('/trend/api/signal?'+p);showDetail(j.signal,ref);return}catch(e){if((!e.status||e.status>=500||e.status===429)&&attempt<2){D.innerHTML='<p class="tr-muted">'+L('원출처 응답이 늦어 자동으로 다시 시도하는 중…','The source is slow — retrying automatically…')+'</p>';await new Promise(f=>setTimeout(f,attempt?12000:4000));continue}D.innerHTML='<p class="tr-alert">'+(e.message==='no_observed_data'?L('관측 데이터를 찾지 못했습니다. 다른 표현으로 검색해 보세요.','No observed data found. Try another phrase.'):L('원출처 응답을 받지 못했습니다. 잠시 후 다시 시도하세요.','The source did not respond. Please retry.'))+' ('+esc(e.message)+')</p> <button type="button" class="tr-retry" id="trRetry">'+L('다시 시도','Retry')+'</button>';const b=$('trRetry');if(b)b.onclick=()=>load(ref,deep);return}}}
 function openTopic(id){try{history.replaceState(null,'','#topic='+id)}catch{}load({topic:id},false)}
 function openQuery(q){try{history.replaceState(null,'','#q='+encodeURIComponent(q))}catch{}load({q},false)}
 async function init(){
  try{C=await api('/trend/api/catalog')}catch(e){$('trPanel').innerHTML='<p class="tr-alert">'+esc(e.message)+'</p>';return}
  try{BRIEF=await api('/trend/api/brief')}catch(e){BRIEF=null}
- $('trLang').onclick=()=>{lang=lang==='ko'?'en':'ko';applyLang();render();if(current)showDetail(current.s,current.ref)};
- document.querySelectorAll('.tr-tab').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
- document.querySelectorAll('.tr-scope button').forEach(b=>b.onclick=()=>{scope=b.dataset.scope;document.querySelectorAll('.tr-scope button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()});
+ $('trLang').onclick=()=>{lang=lang==='ko'?'en':'ko';applyLang();renderAreas();render();if(current)showDetail(current.s,current.ref)};
+ document.querySelectorAll('.tr-tab').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;closeDetail();render()});
+ document.querySelectorAll('.tr-scope button').forEach(b=>b.onclick=()=>{scope=b.dataset.scope;closeDetail();renderAreas();document.querySelectorAll('.tr-scope button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()});
  $('trSearch').onsubmit=e=>{e.preventDefault();const q=$('trQuery').value.trim();if(!q)return;const hit=C.watchlist.find(t=>t.ko===q||t.en.toLowerCase()===q.toLowerCase());hit?openTopic(hit.id):openQuery(q)};
  $('trUpdated').textContent=L('목록 기준일 ','Catalog as of ')+C.asOf+(BRIEF?L(' · 지수 일일 계산 ',' · daily index ')+BRIEF.generatedAt.slice(0,16).replace('T',' ')+' UTC':'');
- applyLang();render();
+ applyLang();renderAreas();render();
  const h=location.hash;if(h.startsWith('#topic='))openTopic(h.slice(7));else if(h.startsWith('#q='))openQuery(decodeURIComponent(h.slice(3)));
 }
 init();})();`;
