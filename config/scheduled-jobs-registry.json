@@ -4,26 +4,26 @@
   "policy": "EKODI-SCHED-REGISTRY-001",
   "jobs": [
     {
-      "id": "gha:admin-availability-watch.yml:*/15 * * * *",
+      "id": "gha:admin-availability-watch.yml:*/30 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/admin-availability-watch.yml",
       "name": "Admin Availability Watch",
-      "cron": "*/15 * * * *",
+      "cron": "*/30 * * * *",
       "timezone": "UTC",
       "purpose": "관리자 화면(ekodi.kr/admin) 접속 가능 여부 감시",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-12: 사용량 18.3% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */15 * * * *)",
+      "decided": "2026-12-12 (EKODI 자동 조절)"
     },
     {
-      "id": "gha:autonomous-discovery-cycle.yml:17 * * * *",
+      "id": "gha:autonomous-discovery-cycle.yml:17 */2 * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/autonomous-discovery-cycle.yml",
       "name": "EKODI Autonomous Discovery Cycle",
-      "cron": "17 * * * *",
+      "cron": "17 */2 * * *",
       "timezone": "UTC",
       "purpose": "자율 발견 주기 — 새 기술·개선 후보 수집",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-12: 사용량 18.3% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 17 * * * *)",
+      "decided": "2026-12-12 (EKODI 자동 조절)"
     },
     {
       "id": "gha:autonomous-technology-radar.yml:23 21 * * 0",
@@ -368,15 +368,15 @@
       "decided": "확인필요"
     },
     {
-      "id": "gha:reconcile-orchestrator-completions.yml:*/15 * * * *",
+      "id": "gha:reconcile-orchestrator-completions.yml:*/30 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/reconcile-orchestrator-completions.yml",
       "name": "Reconcile EKODI Orchestrator Completions",
-      "cron": "*/15 * * * *",
+      "cron": "*/30 * * * *",
       "timezone": "UTC",
       "purpose": "오케스트레이터 완료 작업 수렴",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-12: 사용량 18.3% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */15 * * * *)",
+      "decided": "2026-12-12 (EKODI 자동 조절)"
     },
     {
       "id": "gha:schedule-governor.yml:53 0 * * *",
@@ -600,15 +600,15 @@
       "decided": "확인필요"
     },
     {
-      "id": "gha:watch-ekodi-church-source.yml:*/15 * * * *",
+      "id": "gha:watch-ekodi-church-source.yml:*/30 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/watch-ekodi-church-source.yml",
       "name": "Watch EKODI Church Source",
-      "cron": "*/15 * * * *",
+      "cron": "*/30 * * * *",
       "timezone": "UTC",
       "purpose": "교회 저장소 변경 감시",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-12: 사용량 18.3% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */15 * * * *)",
+      "decided": "2026-12-12 (EKODI 자동 조절)"
     },
     {
       "id": "cf:sites/ekodi-insurance/api/wrangler.toml:17 3 * * *",
@@ -688,26 +688,26 @@
       "decided": "확인필요"
     },
     {
-      "id": "cf:wrangler.marketing-domains.toml:*/10 * * * *",
+      "id": "cf:wrangler.marketing-domains.toml:*/20 * * * *",
       "platform": "Cloudflare Worker",
       "source": "wrangler.marketing-domains.toml",
       "name": "ekodi-marketing-domain-api",
-      "cron": "*/10 * * * *",
+      "cron": "*/20 * * * *",
       "timezone": "UTC",
       "purpose": "마케팅 도메인 API 10분 주기 작업",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-12: 사용량 18.3% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */10 * * * *)",
+      "decided": "2026-12-12 (EKODI 자동 조절)"
     },
     {
-      "id": "cf:wrangler.marketing-publishing.toml:* * * * *",
+      "id": "cf:wrangler.marketing-publishing.toml:*/5 * * * *",
       "platform": "Cloudflare Worker",
       "source": "wrangler.marketing-publishing.toml",
       "name": "ekodi-marketing-publishing-api",
-      "cron": "* * * * *",
+      "cron": "*/5 * * * *",
       "timezone": "UTC",
       "purpose": "마케팅 예약 게시 실행(1분 주기)",
-      "reason": "예약 게시 시각을 분 단위로 지키기 위함으로 보임 — 하루 1,440회 실행, 사용량 영향 검토 필요 (확인필요)",
-      "decided": "확인필요"
+      "reason": "예약 게시 시각을 분 단위로 지키기 위함으로 보임 — 하루 1,440회 실행, 사용량 영향 검토 필요 (확인필요) | 자동 조절 2026-12-12: 사용량 18.3% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 * * * * *)",
+      "decided": "2026-12-12 (EKODI 자동 조절)"
     },
     {
       "id": "cf:wrangler.publishing.toml:40 0 * * *",
