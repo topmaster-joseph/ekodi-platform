@@ -245,8 +245,8 @@ $('careList').addEventListener('click',async ev=>{
 async function loadCareNotes(entry){
   $('careOn').value=today();$('careNote').value='';$('careNotes').innerHTML='';$('careTarget').checked=false;
   $('careBox').hidden=!entry;if(!entry)return;
-  try{const r=await api(`/api/contacts/${entry.id}/care`);$('careTarget').checked=r.target;
-    $('careNotes').innerHTML=r.notes.map(n=>`<li><span><b>${esc(n.on)} ${esc(n.kindLabel)}</b> ${esc(n.note)}</span><button type="button" class="ghost danger" data-note="${esc(n.id)}" aria-label="기록 삭제">✕</button></li>`).join('')||'<li><span class="ct-muted">아직 기록이 없습니다.</span></li>'}
+  try{const r=await api(`/api/contacts/${entry.id}/care`);$('careTarget').checked=Boolean(r.target);
+    $('careNotes').innerHTML=(r.notes||[]).map(n=>`<li><span><b>${esc(n.on)} ${esc(n.kindLabel)}</b> ${esc(n.note)}</span><button type="button" class="ghost danger" data-note="${esc(n.id)}" aria-label="기록 삭제">✕</button></li>`).join('')||'<li><span class="ct-muted">아직 기록이 없습니다.</span></li>'}
   catch(e){status('editorStatus',e.message,'err')}
 }
 $('careAdd').addEventListener('click',async()=>{
