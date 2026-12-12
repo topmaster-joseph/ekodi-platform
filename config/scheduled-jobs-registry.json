@@ -11,8 +11,8 @@
       "cron": "*/15 * * * *",
       "timezone": "UTC",
       "purpose": "관리자 화면(ekodi.kr/admin) 접속 가능 여부 감시",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "2026-12-12 최고관리자: ekodi.kr 가용성 감시는 15분 주기를 유지한다. 30분으로 늦추면 멈춤을 알아차리는 시간이 두 배가 되고, 그렇게 얻는 절감은 하루 48회뿐이다. 자동 조절 대상에서 제외(schedule-governor-policy.json fixed).",
+      "decided": "2026-12-12 (최고관리자 결정 — 유지)"
     },
     {
       "id": "gha:autonomous-discovery-cycle.yml:17 * * * *",
@@ -699,15 +699,15 @@
       "decided": "확인필요"
     },
     {
-      "id": "cf:wrangler.marketing-publishing.toml:* * * * *",
+      "id": "cf:wrangler.marketing-publishing.toml:*/5 * * * *",
       "platform": "Cloudflare Worker",
       "source": "wrangler.marketing-publishing.toml",
       "name": "ekodi-marketing-publishing-api",
-      "cron": "* * * * *",
+      "cron": "*/5 * * * *",
       "timezone": "UTC",
-      "purpose": "마케팅 예약 게시 실행(1분 주기)",
-      "reason": "예약 게시 시각을 분 단위로 지키기 위함으로 보임 — 하루 1,440회 실행, 사용량 영향 검토 필요 (확인필요)",
-      "decided": "확인필요"
+      "purpose": "마케팅 예약 게시 실행",
+      "reason": "2026-12-12 최고관리자: 예약 게시 정확도는 5분 이내면 충분하고 이 기능을 거의 사용하지 않는다. 1분 주기는 하루 1,440회로 전체 예약 실행의 절반이었다.",
+      "decided": "2026-12-12 (최고관리자 결정)"
     },
     {
       "id": "cf:wrangler.publishing.toml:40 0 * * *",
