@@ -5,6 +5,35 @@
     "config": "wrangler.space.toml",
     "requests": [
       {
+        "url": "https://ekodi.kr/mission/mission-trip/2027-fukuoka",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": [
+          "data-mission-trip-slug=\"2027-fukuoka\"",
+          "2027 에코디 후쿠오카 선교여행",
+          "/mission/assets/mission-trip.js"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: mission-trip-page",
+          "cache-control: no-store"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/mission/api/mission-trip/2027-fukuoka",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": [
+          "\"slug\":\"2027-fukuoka\"",
+          "\"ok\":true"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: mission-trip-api",
+          "cache-control: no-store"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/mokdaehumun",
         "statuses": [
           200

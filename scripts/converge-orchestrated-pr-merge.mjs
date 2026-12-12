@@ -580,6 +580,13 @@ const siteAdminRegistrySchemaTouched=changedFiles.some(file=>
   file==='scripts/sql/site-admin-registry-postflight.sql'||
   file==='.github/workflows/deploy-site-admin-registry-schema.yml'
 );
+// MISSION-TRIP-MODULE-001 (#12047): mission trip common module schema goes through its own guarded lane.
+const missionTripSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261213100000_mission_trip_module.sql'||
+  file==='scripts/deploy-mission-trip-schema.sh'||
+  file==='scripts/sql/mission-trip-postflight.sql'||
+  file==='.github/workflows/deploy-mission-trip-schema.yml'
+);
 const platformAdminContextsSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261206010000_platform_admin_single_rule.sql'||
   file==='scripts/deploy-platform-admin-site-contexts-schema.sh'||
@@ -978,6 +985,19 @@ async function dispatchPostMergeDeploys(){
     });
     if(dispatched.r.status!==204)fail('site-admin-registry-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-site-admin-registry-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(missionTripSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('mission-trip-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('mission-trip-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('mission-trip-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-mission-trip-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('mission-trip-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-mission-trip-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(platformAdminContextsSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
