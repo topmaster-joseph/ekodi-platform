@@ -322,7 +322,7 @@ async function reconcile(){
 function loadUserAssist(){
   if(window.__EKODI_USER_ASSIST_BOOTED||document.querySelector('script[data-ekodi-user-assist]'))return;
   const script=document.createElement('script');
-  script.src='https://ekodi.kr/shell/user-assist.js?v=6';
+  script.src='https://ekodi.kr/shell/user-assist.js?v=7';
   script.defer=true;
   script.dataset.ekodiUserAssist='v1';
   const nonce=document.querySelector('script[nonce]')?.nonce;
