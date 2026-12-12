@@ -11,7 +11,7 @@ export function edocApiBase(workspace){
   if(!slug||slug==='cgma')return API;
   return /^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)?WORKSPACE_API+slug:API;
 }
-const STYLE='/cgma/admin/assets/cgma-edoc-admin.css?v=css-0d715a89f5';
+const STYLE='/cgma/admin/assets/cgma-edoc-admin.css?v=css-6216a73b1b';
 const SVG_NS='http://www.w3.org/2000/svg';
 const STATUS=Object.freeze({draft:'초안',in_progress:'서명 진행 중',completed:'서명 완료',archived:'보관',cancelled:'취소'});
 const statusOf=doc=>doc.archived?'archived':doc.status;
