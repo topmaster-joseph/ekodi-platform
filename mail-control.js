@@ -3,6 +3,7 @@ import { operatorPushEmails, operatorPushReady, operatorDeviceCount, registerOpe
 import { decryptMailCredential, encryptMailCredential, mailCredentialReady, mailNonceHash, readMailState, signMailState } from './mail-credential-vault.js';
 import { MAIL_GOOGLE_REDIRECT_URI, emailFromGoogleIdToken, hasGoogleContactsScope, googleMailClientId, exchangeGoogleMailCode, getGoogleMailMessage, googleMailAuthorizeUrl, googleMailConfigured, googleMailProfile, hasGoogleReadScope, hasGoogleSendScope, listGoogleMailMessages, refreshGoogleMailToken, sendGoogleMailMessage } from './mail-google-adapter.js';
 import { handleMailAgentAccess } from './mail-agent-access.js';
+import { vapidPublicKey } from './notification-webpush.js';
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
 const DEFAULT_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const MAIL_PREFIX = '/api/mail/control';
@@ -530,7 +531,7 @@ export async function handleMailControl(request, env) {
   if(url.pathname==='/api/mail/control/operator-push'){
     const actor=await mailActor(request,env);if(!actor)return json({error:'로그인이 필요합니다.',code:'AUTH_REQUIRED'},401,request);
     const isOperator=operatorPushEmails(env).includes(actor.email);const ready=operatorPushReady(env);
-    if(request.method==='GET')return json({available:ready,publicKey:ready?String(env.NOTIFICATION_VAPID_PUBLIC_KEY):null,isOperator:isOperator&&actor.emailVerified,devices:isOperator&&actor.emailVerified?await operatorDeviceCount(env.DB,actor.email):0,diagnostics:isOperator&&actor.emailVerified?await operatorPushDiagnostics(env.DB,actor.email):null,ownerEmail:isOperator&&actor.emailVerified?actor.email:null,deviceList:isOperator&&actor.emailVerified?await operatorDeviceList(env.DB,actor.email):[]},200,request);
+    if(request.method==='GET')return json({available:ready,publicKey:ready?vapidPublicKey(env):null,isOperator:isOperator&&actor.emailVerified,devices:isOperator&&actor.emailVerified?await operatorDeviceCount(env.DB,actor.email):0,diagnostics:isOperator&&actor.emailVerified?await operatorPushDiagnostics(env.DB,actor.email):null,ownerEmail:isOperator&&actor.emailVerified?actor.email:null,deviceList:isOperator&&actor.emailVerified?await operatorDeviceList(env.DB,actor.email):[]},200,request);
     if(!isOperator||!actor.emailVerified)return json({error:'인증된 운영자만 등록할 수 있습니다.',code:'OPERATOR_ONLY'},403,request);
     if(request.method==='POST'){if(!ready)return json({error:'운영 알림 암호키가 아직 준비되지 않았습니다.',code:'OPERATOR_PUSH_NOT_CONFIGURED'},503,request);const body=await readJson(request);if(!validOperatorSubscription(body?.subscription))return json({error:'알림 구독 정보가 올바르지 않습니다.',code:'INVALID_SUBSCRIPTION'},400,request);await registerOperatorDevice(env.DB,actor.email,body.subscription,undefined,body?.deviceLabel);return json({ok:true,devices:await operatorDeviceCount(env.DB,actor.email)},201,request)}
     if(request.method==='DELETE'){await env.DB.prepare('UPDATE operator_push_devices SET disabled_at=? WHERE owner_email=? AND disabled_at IS NULL').bind(new Date().toISOString(),actor.email).run();return json({ok:true,devices:0},200,request)}
