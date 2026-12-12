@@ -1,0 +1,450 @@
+-- EKODI Mission Trips common module (issue #12047).
+-- One shared structure for every domestic/overseas mission trip, independent data and permission per trip.
+-- Reuses: public.activities (trip = activity, metadata.series_key='mission-trip'), activity_participations
+-- (formal applications, capacity/waitlist, existing close guard), people/login identities (EKODI ID),
+-- activity_is_workspace_operator (site admin / super admin), activity_record_participation_audit.
+-- New: opinions/Q&A/prayer posts, poll votes, interest survey, application details, trip audit log.
+-- Additive only: nothing that already exists is removed or rewritten.
+
+create table if not exists public.mission_trip_posts (
+  id uuid primary key default gen_random_uuid(),
+  activity_id uuid not null references public.activities(id) on delete cascade,
+  parent_id uuid references public.mission_trip_posts(id) on delete cascade,
+  kind text not null check (kind in ('opinion','question','prayer','schedule','notice')),
+  target_key text not null default '' check (target_key ~ '^[A-Za-z0-9:_-]{0,80}$'),
+  person_id uuid references public.people(id) on delete set null,
+  author_label text not null default '',
+  body text not null check (char_length(body) between 1 and 2000),
+  status text not null default 'proposed' check (status in ('proposed','reviewing','planned','applied','held')),
+  official boolean not null default false,
+  adopted boolean not null default false,
+  hidden boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists mission_trip_posts_activity_idx on public.mission_trip_posts(activity_id,created_at desc);
+create index if not exists mission_trip_posts_person_idx on public.mission_trip_posts(person_id,created_at desc);
+alter table public.mission_trip_posts enable row level security;
+revoke all on table public.mission_trip_posts from anon, authenticated, service_role;
+
+create table if not exists public.mission_trip_votes (
+  activity_id uuid not null references public.activities(id) on delete cascade,
+  poll_key text not null check (poll_key ~ '^[a-z0-9_-]{1,40}$'),
+  option_key text not null check (option_key ~ '^[a-z0-9_-]{1,40}$'),
+  person_id uuid not null references public.people(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (activity_id,poll_key,person_id,option_key)
+);
+alter table public.mission_trip_votes enable row level security;
+revoke all on table public.mission_trip_votes from anon, authenticated, service_role;
+
+create table if not exists public.mission_trip_interests (
+  activity_id uuid not null references public.activities(id) on delete cascade,
+  person_id uuid not null references public.people(id) on delete cascade,
+  level text not null check (level in ('want','schedule_dependent','cost_dependent','considering','prayer_support')),
+  note text not null default '' check (char_length(note)<=500),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (activity_id,person_id)
+);
+alter table public.mission_trip_interests enable row level security;
+revoke all on table public.mission_trip_interests from anon, authenticated, service_role;
+
+-- Trip-scoped application fields collected with explicit consent. Passport data is never stored here.
+create table if not exists public.mission_trip_application_details (
+  participation_id uuid primary key references public.activity_participations(id) on delete cascade,
+  applicant_name text not null check (char_length(applicant_name) between 2 and 40),
+  phone text not null check (phone ~ '^[0-9+() -]{9,20}$'),
+  email text not null default '' check (char_length(email)<=254),
+  church text not null default '' check (char_length(church)<=80),
+  application_type text not null default 'participant' check (application_type in ('participant','staff','family','partner')),
+  room_preference text not null default 'any' check (room_preference in ('twin','single','family','any')),
+  role_wish text not null default '' check (char_length(role_wish)<=80),
+  consent_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.mission_trip_application_details enable row level security;
+revoke all on table public.mission_trip_application_details from anon, authenticated, service_role;
+
+create table if not exists public.mission_trip_audit (
+  id bigint generated always as identity primary key,
+  activity_id uuid not null references public.activities(id) on delete cascade,
+  actor_user_id uuid,
+  actor_person_id uuid,
+  action text not null,
+  summary text not null default '',
+  before_value jsonb,
+  after_value jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists mission_trip_audit_activity_idx on public.mission_trip_audit(activity_id,created_at desc);
+alter table public.mission_trip_audit enable row level security;
+revoke all on table public.mission_trip_audit from anon, authenticated, service_role;
+
+-- ── helpers ────────────────────────────────────────────────────────────────
+create or replace function public.mission_trip_find(p_slug text,p_workspace text default 'ekodimission')
+returns public.activities language sql stable security definer
+set search_path=public,pg_temp as $$
+  select a.* from public.activities a join public.tenants t on t.id=a.workspace_tenant_id
+  where t.slug=coalesce(nullif(p_workspace,''),'ekodimission')
+    and a.metadata->>'series_key'='mission-trip' and a.metadata->>'trip_slug'=p_slug
+  limit 1;
+$$;
+revoke all on function public.mission_trip_find(text,text) from public,anon,authenticated;
+
+create or replace function public.mission_trip_mask_name(p_name text)
+returns text language sql immutable set search_path=public,pg_temp as $$
+  select case when coalesce(btrim(p_name),'')='' then '회원'
+    else left(btrim(p_name),1)||repeat('○',greatest(1,least(2,char_length(btrim(p_name))-1))) end;
+$$;
+revoke all on function public.mission_trip_mask_name(text) from public,anon,authenticated;
+
+create or replace function public.mission_trip_log(p_activity uuid,p_action text,p_summary text,p_before jsonb,p_after jsonb)
+returns void language sql security definer set search_path=public,pg_temp as $$
+  insert into public.mission_trip_audit(activity_id,actor_user_id,actor_person_id,action,summary,before_value,after_value)
+  values(p_activity,auth.uid(),private.current_person_id(),p_action,left(coalesce(p_summary,''),300),p_before,p_after);
+$$;
+revoke all on function public.mission_trip_log(uuid,text,text,jsonb,jsonb) from public,anon,authenticated;
+
+create or replace function public.mission_trip_require_member()
+returns uuid language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare v uuid;
+begin
+  if auth.uid() is null then raise exception 'MISSION_TRIP_AUTH_REQUIRED'; end if;
+  v:=private.current_person_id();
+  if v is null then raise exception 'MISSION_TRIP_AUTH_REQUIRED'; end if;
+  return v;
+end; $$;
+revoke all on function public.mission_trip_require_member() from public,anon,authenticated;
+
+create or replace function public.mission_trip_visible(a public.activities)
+returns boolean language sql stable set search_path=public,pg_temp as $$
+  select a.id is not null and a.visibility='public' and a.status in ('published','closed','archived');
+$$;
+revoke all on function public.mission_trip_visible(public.activities) from public,anon,authenticated;
+
+-- ── public reads ───────────────────────────────────────────────────────────
+create or replace function public.mission_trip_public_list(p_workspace text default 'ekodimission')
+returns jsonb language sql stable security definer set search_path=public,pg_temp as $$
+  select jsonb_build_object('ok',true,'trips',coalesce(jsonb_agg(jsonb_build_object(
+    'slug',a.metadata->>'trip_slug','title',a.metadata->'plan'->'basic'->'title','theme',a.metadata->'plan'->'basic'->'theme',
+    'dateLabel',a.metadata->'plan'->'basic'->'dateLabel','startDate',a.metadata->'plan'->'basic'->>'startDate',
+    'endDate',a.metadata->'plan'->'basic'->>'endDate','city',a.metadata->'plan'->'basic'->'city',
+    'scope',a.metadata->'plan'->'basic'->>'scope','stage',a.metadata->'plan'->'basic'->>'stage',
+    'stageLabel',a.metadata->'plan'->'basic'->'stageLabel','status',a.status) order by a.starts_at desc nulls last),'[]'::jsonb))
+  from public.activities a join public.tenants t on t.id=a.workspace_tenant_id
+  where t.slug=coalesce(nullif(p_workspace,''),'ekodimission') and a.metadata->>'series_key'='mission-trip'
+    and a.visibility='public' and a.status in ('published','closed','archived');
+$$;
+revoke all on function public.mission_trip_public_list(text) from public;
+grant execute on function public.mission_trip_public_list(text) to anon,authenticated;
+
+create or replace function public.mission_trip_public_snapshot(p_slug text,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype;
+begin
+  a:=public.mission_trip_find(p_slug,p_workspace);
+  if not public.mission_trip_visible(a) then return jsonb_build_object('ok',false,'error','TRIP_NOT_FOUND'); end if;
+  return jsonb_build_object('ok',true,'source','database','slug',p_slug,'revision',coalesce((a.metadata->>'revision')::int,1),
+    'updatedAt',a.updated_at,'status',a.status,'registrationOpen',public.activity_registration_is_open(a),'capacity',a.capacity,
+    'plan',coalesce(a.metadata->'plan','{}'::jsonb),
+    'stats',jsonb_build_object(
+      'interest',coalesce((select jsonb_object_agg(level,n) from (select level,count(*) n from public.mission_trip_interests where activity_id=a.id group by level) s),'{}'::jsonb),
+      'applications',(select count(*) from public.activity_participations where activity_id=a.id and status in ('applied','confirmed','attended')),
+      'confirmed',(select count(*) from public.activity_participations where activity_id=a.id and status in ('confirmed','attended')),
+      'waitlist',(select count(*) from public.activity_participations where activity_id=a.id and status='waitlist'),
+      'seats',(select coalesce(sum(party_size),0) from public.activity_participations where activity_id=a.id and status in ('applied','confirmed','attended')),
+      'votes',coalesce((select jsonb_object_agg(poll_key,opts) from (select poll_key,jsonb_object_agg(option_key,n) opts from (select poll_key,option_key,count(*) n from public.mission_trip_votes where activity_id=a.id group by poll_key,option_key) v group by poll_key) p),'{}'::jsonb)),
+    'posts',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'parentId',p.parent_id,'kind',p.kind,'target',p.target_key,'author',p.author_label,
+      'body',p.body,'status',p.status,'official',p.official,'adopted',p.adopted,'createdAt',p.created_at) order by p.created_at)
+      from (select * from public.mission_trip_posts where activity_id=a.id and not hidden order by created_at desc limit 300) p),'[]'::jsonb));
+end; $$;
+revoke all on function public.mission_trip_public_snapshot(text,text) from public;
+grant execute on function public.mission_trip_public_snapshot(text,text) to anon,authenticated;
+
+-- ── member actions (EKODI ID login required; server re-checks everything) ───
+create or replace function public.mission_trip_my_state(p_slug text,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype; v_person uuid; p public.activity_participations%rowtype; d public.mission_trip_application_details%rowtype;
+begin
+  v_person:=public.mission_trip_require_member();
+  a:=public.mission_trip_find(p_slug,p_workspace);
+  if a.id is null then raise exception 'TRIP_NOT_FOUND'; end if;
+  if not public.mission_trip_visible(a) and not public.activity_is_workspace_operator(a.workspace_tenant_id) then raise exception 'TRIP_NOT_FOUND'; end if;
+  select * into p from public.activity_participations where activity_id=a.id and person_id=v_person;
+  if p.id is not null then select * into d from public.mission_trip_application_details where participation_id=p.id; end if;
+  return jsonb_build_object('ok',true,'operator',public.activity_is_workspace_operator(a.workspace_tenant_id),
+    'interest',(select to_jsonb(i)-'activity_id'-'person_id' from public.mission_trip_interests i where i.activity_id=a.id and i.person_id=v_person),
+    'application',case when p.id is null then null else jsonb_build_object('status',p.status,'partySize',p.party_size,'role',p.participant_role,
+      'diet',p.dietary_notes,'note',p.support_notes,'submittedAt',p.submitted_at,'name',d.applicant_name,'phone',d.phone,'email',d.email,
+      'church',d.church,'type',d.application_type,'room',d.room_preference,'roleWish',d.role_wish) end,
+    'votes',coalesce((select jsonb_object_agg(poll_key,opts) from (select poll_key,jsonb_agg(option_key order by option_key) opts from public.mission_trip_votes where activity_id=a.id and person_id=v_person group by poll_key) s),'{}'::jsonb));
+end; $$;
+revoke all on function public.mission_trip_my_state(text,text) from public,anon;
+grant execute on function public.mission_trip_my_state(text,text) to authenticated;
+
+create or replace function public.mission_trip_submit_post(p_slug text,p_kind text,p_target text,p_body text,p_parent uuid default null,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype; v_person uuid; v_operator boolean; v_label text; v_body text:=btrim(coalesce(p_body,'')); r public.mission_trip_posts%rowtype;
+begin
+  v_person:=public.mission_trip_require_member();
+  a:=public.mission_trip_find(p_slug,p_workspace);
+  if not public.mission_trip_visible(a) then raise exception 'TRIP_NOT_FOUND'; end if;
+  v_operator:=public.activity_is_workspace_operator(a.workspace_tenant_id);
+  if p_kind not in ('opinion','question','prayer','schedule','notice') or (p_kind='notice' and not v_operator) then raise exception 'POST_KIND_INVALID'; end if;
+  if char_length(v_body) not between 2 and 2000 then raise exception 'POST_BODY_INVALID'; end if;
+  if coalesce(p_target,'') !~ '^[A-Za-z0-9:_-]{0,80}$' then raise exception 'POST_TARGET_INVALID'; end if;
+  if p_parent is not null and not exists(select 1 from public.mission_trip_posts where id=p_parent and activity_id=a.id and not hidden) then raise exception 'POST_PARENT_INVALID'; end if;
+  if not v_operator and (select count(*) from public.mission_trip_posts where person_id=v_person and created_at>now()-interval '1 day')>=30 then raise exception 'POST_RATE_LIMITED'; end if;
+  v_label:=case when v_operator then '운영진' else public.mission_trip_mask_name((select display_name from public.people where id=v_person)) end;
+  insert into public.mission_trip_posts(activity_id,parent_id,kind,target_key,person_id,author_label,body,official)
+  values(a.id,p_parent,p_kind,coalesce(p_target,''),v_person,v_label,v_body,v_operator and (p_parent is not null or p_kind='notice'))
+  returning * into r;
+  return jsonb_build_object('ok',true,'post',jsonb_build_object('id',r.id,'parentId',r.parent_id,'kind',r.kind,'target',r.target_key,'author',r.author_label,'body',r.body,'status',r.status,'official',r.official,'adopted',r.adopted,'createdAt',r.created_at));
+end; $$;
+revoke all on function public.mission_trip_submit_post(text,text,text,text,uuid,text) from public,anon;
+grant execute on function public.mission_trip_submit_post(text,text,text,text,uuid,text) to authenticated;
+
+create or replace function public.mission_trip_vote(p_slug text,p_poll text,p_options text[],p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype; v_person uuid; v_poll jsonb; v_allowed text[]; v_opt text;
+begin
+  v_person:=public.mission_trip_require_member();
+  a:=public.mission_trip_find(p_slug,p_workspace);
+  if not public.mission_trip_visible(a) or a.status<>'published' then raise exception 'TRIP_NOT_FOUND'; end if;
+  select x into v_poll from jsonb_array_elements(coalesce(a.metadata->'plan'->'polls','[]'::jsonb)) x where x->>'key'=p_poll limit 1;
+  if v_poll is null then raise exception 'POLL_NOT_FOUND'; end if;
+  select coalesce(array_agg(o->>'key'),'{}') into v_allowed from jsonb_array_elements(coalesce(v_poll->'options','[]'::jsonb)) o;
+  if coalesce(cardinality(p_options),0)>coalesce(cardinality(v_allowed),0) then raise exception 'POLL_OPTION_INVALID'; end if;
+  if coalesce(cardinality(p_options),0)>1 and coalesce((v_poll->>'multi')::boolean,false)=false then raise exception 'POLL_SINGLE_CHOICE'; end if;
+  foreach v_opt in array coalesce(p_options,'{}') loop
+    if not v_opt = any(v_allowed) then raise exception 'POLL_OPTION_INVALID'; end if;
+  end loop;
+  delete from public.mission_trip_votes where activity_id=a.id and poll_key=p_poll and person_id=v_person;
+  insert into public.mission_trip_votes(activity_id,poll_key,option_key,person_id)
+  select distinct a.id,p_poll,o,v_person from unnest(coalesce(p_options,'{}')) o;
+  return jsonb_build_object('ok',true,'poll',p_poll,'options',to_jsonb(coalesce(p_options,'{}')));
+end; $$;
+revoke all on function public.mission_trip_vote(text,text,text[],text) from public,anon;
+grant execute on function public.mission_trip_vote(text,text,text[],text) to authenticated;
+
+create or replace function public.mission_trip_set_interest(p_slug text,p_level text,p_note text default '',p_clear boolean default false,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype; v_person uuid;
+begin
+  v_person:=public.mission_trip_require_member();
+  a:=public.mission_trip_find(p_slug,p_workspace);
+  if not public.mission_trip_visible(a) or a.status<>'published' then raise exception 'TRIP_NOT_FOUND'; end if;
+  if coalesce(p_clear,false) then
+    delete from public.mission_trip_interests where activity_id=a.id and person_id=v_person;
+    return jsonb_build_object('ok',true,'interest',null);
+  end if;
+  if p_level not in ('want','schedule_dependent','cost_dependent','considering','prayer_support') then raise exception 'INTEREST_LEVEL_INVALID'; end if;
+  insert into public.mission_trip_interests(activity_id,person_id,level,note) values(a.id,v_person,p_level,left(coalesce(p_note,''),500))
+  on conflict(activity_id,person_id) do update set level=excluded.level,note=excluded.note,updated_at=now();
+  return jsonb_build_object('ok',true,'interest',jsonb_build_object('level',p_level,'note',left(coalesce(p_note,''),500)));
+end; $$;
+revoke all on function public.mission_trip_set_interest(text,text,text,boolean,text) from public,anon;
+grant execute on function public.mission_trip_set_interest(text,text,text,boolean,text) to authenticated;
+
+-- Formal application: one per EKODI person per trip (unique), capacity → waitlist, consent required.
+create or replace function public.mission_trip_apply(p_slug text,p_form jsonb,p_cancel boolean default false,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype; v_person uuid; before_row public.activity_participations%rowtype; after_row public.activity_participations%rowtype;
+  v_size int; v_used bigint; v_state text; v_name text; v_phone text; v_email text;
+begin
+  v_person:=public.mission_trip_require_member();
+  select x.* into a from public.activities x join public.tenants t on t.id=x.workspace_tenant_id
+  where t.slug=coalesce(nullif(p_workspace,''),'ekodimission') and x.metadata->>'series_key'='mission-trip' and x.metadata->>'trip_slug'=p_slug for update of x;
+  if a.id is null then raise exception 'TRIP_NOT_FOUND'; end if;
+  select * into before_row from public.activity_participations where activity_id=a.id and person_id=v_person;
+  if coalesce(p_cancel,false) then
+    if before_row.id is null then return jsonb_build_object('ok',true,'application',null); end if;
+    if before_row.status in ('attended') then raise exception 'APPLICATION_CLOSED'; end if;
+    update public.activity_participations set status='cancelled',cancelled_at=now(),updated_at=now() where id=before_row.id returning * into after_row;
+    perform public.activity_record_participation_audit(a.id,after_row.id,'mission_trip_cancel',to_jsonb(before_row),to_jsonb(after_row),'website');
+    return jsonb_build_object('ok',true,'application',jsonb_build_object('status',after_row.status));
+  end if;
+  if not public.activity_registration_is_open(a) then raise exception 'APPLICATION_CLOSED'; end if;
+  if coalesce((p_form->>'consent')::boolean,false)=false then raise exception 'PRIVACY_CONSENT_REQUIRED'; end if;
+  v_name:=btrim(coalesce(p_form->>'name',''));v_phone:=btrim(coalesce(p_form->>'phone',''));v_email:=btrim(coalesce(p_form->>'email',''));
+  if char_length(v_name) not between 2 and 40 then raise exception 'NAME_REQUIRED'; end if;
+  if v_phone !~ '^[0-9+() -]{9,20}$' then raise exception 'PHONE_INVALID'; end if;
+  if v_email<>'' and v_email !~ '^[^[:space:]@]{1,64}@[^[:space:]@]{1,190}\.[^[:space:]@]{2,}$' then raise exception 'EMAIL_INVALID'; end if;
+  if coalesce(p_form->>'type','participant') not in ('participant','staff','family','partner') then raise exception 'TYPE_INVALID'; end if;
+  if coalesce(p_form->>'room','any') not in ('twin','single','family','any') then raise exception 'ROOM_INVALID'; end if;
+  v_size:=1+coalesce((p_form->>'companions')::int,0);
+  if v_size not between 1 and 6 then raise exception 'COMPANIONS_INVALID'; end if;
+  if before_row.status='attended' then raise exception 'APPLICATION_CLOSED'; end if;
+  select coalesce(sum(party_size),0) into v_used from public.activity_participations where activity_id=a.id and person_id<>v_person and status in ('applied','confirmed','attended');
+  v_state:=case when before_row.status='confirmed' then 'confirmed' else 'applied' end;
+  if a.capacity is not null and v_used+v_size>a.capacity and v_state<>'confirmed' then v_state:='waitlist'; end if;
+  insert into public.activity_participations(activity_id,person_id,source_channel,source_ref,status,participant_role,party_size,dietary_notes,support_notes,privacy_consent)
+  values(a.id,v_person,'website','mission_trip_member',v_state,left(coalesce(p_form->>'role','participant'),40),v_size,left(coalesce(p_form->>'diet',''),300),left(coalesce(p_form->>'note',''),500),true)
+  on conflict(activity_id,person_id) do update set status=excluded.status,participant_role=excluded.participant_role,party_size=excluded.party_size,
+    dietary_notes=excluded.dietary_notes,support_notes=excluded.support_notes,privacy_consent=true,cancelled_at=null,updated_at=now()
+  returning * into after_row;
+  insert into public.mission_trip_application_details(participation_id,applicant_name,phone,email,church,application_type,room_preference,role_wish)
+  values(after_row.id,v_name,v_phone,left(v_email,254),left(coalesce(p_form->>'church',''),80),coalesce(p_form->>'type','participant'),coalesce(p_form->>'room','any'),left(coalesce(p_form->>'roleWish',''),80))
+  on conflict(participation_id) do update set applicant_name=excluded.applicant_name,phone=excluded.phone,email=excluded.email,church=excluded.church,
+    application_type=excluded.application_type,room_preference=excluded.room_preference,role_wish=excluded.role_wish,consent_at=now(),updated_at=now();
+  perform public.activity_record_participation_audit(a.id,after_row.id,'mission_trip_apply',case when before_row.id is null then null else to_jsonb(before_row) end,to_jsonb(after_row),'website');
+  return jsonb_build_object('ok',true,'application',jsonb_build_object('status',after_row.status,'partySize',after_row.party_size));
+end; $$;
+revoke all on function public.mission_trip_apply(text,jsonb,boolean,text) from public,anon;
+grant execute on function public.mission_trip_apply(text,jsonb,boolean,text) to authenticated;
+
+-- ── operator (site admin / super admin) ────────────────────────────────────
+create or replace function public.mission_trip_require_operator(p_slug text,p_workspace text)
+returns public.activities language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype;
+begin
+  if auth.uid() is null then raise exception 'MISSION_TRIP_AUTH_REQUIRED'; end if;
+  a:=public.mission_trip_find(p_slug,p_workspace);
+  if a.id is null then raise exception 'TRIP_NOT_FOUND'; end if;
+  if not public.activity_is_workspace_operator(a.workspace_tenant_id) then raise exception 'MISSION_TRIP_FORBIDDEN'; end if;
+  return a;
+end; $$;
+revoke all on function public.mission_trip_require_operator(text,text) from public,anon,authenticated;
+
+create or replace function public.mission_trip_admin_state(p_slug text,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype;
+begin
+  a:=public.mission_trip_require_operator(p_slug,p_workspace);
+  return jsonb_build_object('ok',true,'revision',coalesce((a.metadata->>'revision')::int,1),'status',a.status,'visibility',a.visibility,
+    'registrationOpen',a.registration_open,'capacity',a.capacity,'plan',coalesce(a.metadata->'plan','{}'::jsonb),'private',coalesce(a.metadata->'private','{}'::jsonb),
+    'applications',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'status',p.status,'partySize',p.party_size,'role',p.participant_role,'diet',p.dietary_notes,
+      'note',p.support_notes,'submittedAt',p.submitted_at,'name',d.applicant_name,'phone',d.phone,'email',d.email,'church',d.church,'type',d.application_type,
+      'room',d.room_preference,'roleWish',d.role_wish) order by p.submitted_at)
+      from public.activity_participations p left join public.mission_trip_application_details d on d.participation_id=p.id where p.activity_id=a.id),'[]'::jsonb),
+    'interests',coalesce((select jsonb_agg(jsonb_build_object('level',i.level,'note',i.note,'name',coalesce(pe.display_name,''),'updatedAt',i.updated_at) order by i.updated_at desc)
+      from public.mission_trip_interests i left join public.people pe on pe.id=i.person_id where i.activity_id=a.id),'[]'::jsonb),
+    'posts',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'parentId',p.parent_id,'kind',p.kind,'target',p.target_key,'author',p.author_label,'body',p.body,
+      'status',p.status,'official',p.official,'adopted',p.adopted,'hidden',p.hidden,'createdAt',p.created_at) order by p.created_at desc)
+      from public.mission_trip_posts p where p.activity_id=a.id),'[]'::jsonb),
+    'audit',coalesce((select jsonb_agg(jsonb_build_object('at',x.created_at,'action',x.action,'summary',x.summary) order by x.created_at desc)
+      from (select * from public.mission_trip_audit where activity_id=a.id order by created_at desc limit 80) x),'[]'::jsonb));
+end; $$;
+revoke all on function public.mission_trip_admin_state(text,text) from public,anon;
+grant execute on function public.mission_trip_admin_state(text,text) to authenticated;
+
+create or replace function public.mission_trip_admin_update_plan(p_slug text,p_plan jsonb,p_expected_revision int,p_summary text default '',p_private jsonb default null,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype; v_rev int; v_meta jsonb;
+begin
+  a:=public.mission_trip_require_operator(p_slug,p_workspace);
+  if jsonb_typeof(p_plan)<>'object' or octet_length(p_plan::text)>400000 then raise exception 'PLAN_INVALID'; end if;
+  if p_private is not null and (jsonb_typeof(p_private)<>'object' or octet_length(p_private::text)>200000) then raise exception 'PLAN_INVALID'; end if;
+  select x.* into a from public.activities x where x.id=a.id for update;
+  v_rev:=coalesce((a.metadata->>'revision')::int,1);
+  if p_expected_revision is distinct from v_rev then raise exception 'PLAN_REVISION_CONFLICT'; end if;
+  v_meta:=a.metadata||jsonb_build_object('plan',p_plan,'revision',v_rev+1)||case when p_private is null then '{}'::jsonb else jsonb_build_object('private',p_private) end;
+  update public.activities set metadata=v_meta,
+    title=coalesce(nullif(p_plan->'basic'->'title'->>'ko',''),title),
+    capacity=coalesce(nullif(p_plan->'basic'->>'capacity','')::int,capacity),updated_at=now()
+  where id=a.id;
+  perform public.mission_trip_log(a.id,'plan_update',coalesce(nullif(p_summary,''),'계획 수정'),jsonb_build_object('revision',v_rev),jsonb_build_object('revision',v_rev+1));
+  return jsonb_build_object('ok',true,'revision',v_rev+1);
+end; $$;
+revoke all on function public.mission_trip_admin_update_plan(text,jsonb,int,text,jsonb,text) from public,anon;
+grant execute on function public.mission_trip_admin_update_plan(text,jsonb,int,text,jsonb,text) to authenticated;
+
+create or replace function public.mission_trip_admin_moderate_post(p_slug text,p_post uuid,p_status text default null,p_hidden boolean default null,p_adopted boolean default null,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype; b public.mission_trip_posts%rowtype; r public.mission_trip_posts%rowtype;
+begin
+  a:=public.mission_trip_require_operator(p_slug,p_workspace);
+  select * into b from public.mission_trip_posts where id=p_post and activity_id=a.id for update;
+  if b.id is null then raise exception 'POST_NOT_FOUND'; end if;
+  if p_status is not null and p_status not in ('proposed','reviewing','planned','applied','held') then raise exception 'POST_STATUS_INVALID'; end if;
+  update public.mission_trip_posts set status=coalesce(p_status,status),hidden=coalesce(p_hidden,hidden),adopted=coalesce(p_adopted,adopted),updated_at=now()
+  where id=b.id returning * into r;
+  perform public.mission_trip_log(a.id,'post_moderate','의견 상태 변경',jsonb_build_object('status',b.status,'hidden',b.hidden,'adopted',b.adopted),jsonb_build_object('id',r.id,'status',r.status,'hidden',r.hidden,'adopted',r.adopted));
+  return jsonb_build_object('ok',true,'post',jsonb_build_object('id',r.id,'status',r.status,'hidden',r.hidden,'adopted',r.adopted));
+end; $$;
+revoke all on function public.mission_trip_admin_moderate_post(text,uuid,text,boolean,boolean,text) from public,anon;
+grant execute on function public.mission_trip_admin_moderate_post(text,uuid,text,boolean,boolean,text) to authenticated;
+
+create or replace function public.mission_trip_admin_set_application(p_slug text,p_participation uuid,p_status text,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype; b public.activity_participations%rowtype; r public.activity_participations%rowtype;
+begin
+  a:=public.mission_trip_require_operator(p_slug,p_workspace);
+  if p_status not in ('applied','waitlist','confirmed','attended','no_show','cancelled') then raise exception 'APPLICATION_STATUS_INVALID'; end if;
+  select * into b from public.activity_participations where id=p_participation and activity_id=a.id for update;
+  if b.id is null then raise exception 'APPLICATION_NOT_FOUND'; end if;
+  -- source_channel 'admin' is the existing operator path through the close guard.
+  update public.activity_participations set status=p_status,source_channel='admin',cancelled_at=case when p_status='cancelled' then now() else null end,updated_at=now()
+  where id=b.id returning * into r;
+  perform public.activity_record_participation_audit(a.id,r.id,'mission_trip_admin_status',to_jsonb(b),to_jsonb(r),'admin');
+  perform public.mission_trip_log(a.id,'application_status','신청 상태 변경',jsonb_build_object('status',b.status),jsonb_build_object('id',r.id,'status',r.status));
+  return jsonb_build_object('ok',true,'id',r.id,'status',r.status);
+end; $$;
+revoke all on function public.mission_trip_admin_set_application(text,uuid,text,text) from public,anon;
+grant execute on function public.mission_trip_admin_set_application(text,uuid,text,text) to authenticated;
+
+create or replace function public.mission_trip_admin_set_publication(p_slug text,p_visibility text,p_status text,p_registration_open boolean,p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare a public.activities%rowtype;
+begin
+  a:=public.mission_trip_require_operator(p_slug,p_workspace);
+  if p_visibility not in ('private','workspace','public') or p_status not in ('draft','review','published','closed','archived') then raise exception 'PUBLICATION_INVALID'; end if;
+  update public.activities set visibility=p_visibility,status=p_status,registration_open=coalesce(p_registration_open,false),updated_at=now() where id=a.id;
+  perform public.mission_trip_log(a.id,'publication','공개 설정 변경',jsonb_build_object('visibility',a.visibility,'status',a.status,'registrationOpen',a.registration_open),
+    jsonb_build_object('visibility',p_visibility,'status',p_status,'registrationOpen',coalesce(p_registration_open,false)));
+  return jsonb_build_object('ok',true);
+end; $$;
+revoke all on function public.mission_trip_admin_set_publication(text,text,text,boolean,text) from public,anon;
+grant execute on function public.mission_trip_admin_set_publication(text,text,text,boolean,text) to authenticated;
+
+-- New trip without code: clone an existing plan (people, posts, votes and records are never copied).
+create or replace function public.mission_trip_admin_create(p_slug text,p_title text,p_clone_from text default null,p_start date default null,p_end date default null,
+  p_capacity int default 10,p_country text default '',p_city text default '',p_scope text default 'international',p_workspace text default 'ekodimission')
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_tenant uuid; src public.activities%rowtype; v_plan jsonb; v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'MISSION_TRIP_AUTH_REQUIRED'; end if;
+  select id into v_tenant from public.tenants where slug=coalesce(nullif(p_workspace,''),'ekodimission');
+  if v_tenant is null then raise exception 'WORKSPACE_NOT_FOUND'; end if;
+  if not public.activity_is_workspace_operator(v_tenant) then raise exception 'MISSION_TRIP_FORBIDDEN'; end if;
+  if coalesce(p_slug,'') !~ '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' then raise exception 'TRIP_SLUG_INVALID'; end if;
+  if char_length(btrim(coalesce(p_title,''))) not between 2 and 120 then raise exception 'TRIP_TITLE_INVALID'; end if;
+  if p_scope not in ('international','domestic') or coalesce(p_capacity,0) not between 1 and 500 then raise exception 'TRIP_FIELDS_INVALID'; end if;
+  if p_start is not null and p_end is not null and p_end<p_start then raise exception 'TRIP_DATES_INVALID'; end if;
+  if (public.mission_trip_find(p_slug,p_workspace)).id is not null then raise exception 'TRIP_SLUG_TAKEN'; end if;
+  if nullif(p_clone_from,'') is not null then
+    src:=public.mission_trip_find(p_clone_from,p_workspace);
+    if src.id is null then raise exception 'TRIP_NOT_FOUND'; end if;
+    v_plan:=coalesce(src.metadata->'plan','{}'::jsonb);
+  else
+    v_plan:=jsonb_build_object('schema','ekodi-mission-trip/v1','schedule',jsonb_build_object('days','[]'::jsonb),'partners',jsonb_build_object('items','[]'::jsonb),
+      'budget',jsonb_build_object('currency','KRW','people',p_capacity,'subsidyPerPerson',0,'items','[]'::jsonb),'polls','[]'::jsonb,'prep',jsonb_build_object('tasks','[]'::jsonb));
+  end if;
+  v_plan:=jsonb_set(v_plan,'{basic}',coalesce(v_plan->'basic','{}'::jsonb)||jsonb_build_object('slug',p_slug,'title',jsonb_build_object('ko',btrim(p_title)),
+    'startDate',p_start,'endDate',p_end,'capacity',p_capacity,'country',p_country,'city',jsonb_build_object('ko',p_city),'scope',p_scope,'stage','proposal',
+    'stageLabel',jsonb_build_object('ko','기획안 · 의견수렴 중','en','Draft plan · gathering feedback','ja','企画案・意見募集中')));
+  v_plan:=v_plan||jsonb_build_object('records',jsonb_build_object('journal','[]'::jsonb,'reports','[]'::jsonb),
+    'proposal',coalesce(v_plan->'proposal','{}'::jsonb)||jsonb_build_object('history',jsonb_build_array(jsonb_build_object('date',current_date,'note',jsonb_build_object('ko','새 선교여행 생성'||case when nullif(p_clone_from,'') is null then '' else ' ('||p_clone_from||' 복제)' end)))));
+  insert into public.activities(workspace_tenant_id,activity_key,activity_type,title,summary,starts_at,ends_at,venue,capacity,status,visibility,registration_open,metadata,created_by)
+  values(v_tenant,'mission-trip-'||p_slug,'mission_trip',btrim(p_title),'',p_start,(p_end+1)::timestamptz,p_city,p_capacity,'draft','private',false,
+    jsonb_build_object('series_key','mission-trip','trip_slug',p_slug,'revision',1,'plan',v_plan),auth.uid())
+  returning id into v_id;
+  perform public.mission_trip_log(v_id,'trip_create','선교여행 생성',null,jsonb_build_object('slug',p_slug,'cloneFrom',p_clone_from));
+  return jsonb_build_object('ok',true,'slug',p_slug,'status','draft','visibility','private');
+end; $$;
+revoke all on function public.mission_trip_admin_create(text,text,text,date,date,int,text,text,text,text) from public,anon;
+grant execute on function public.mission_trip_admin_create(text,text,text,date,date,int,text,text,text,text) to authenticated;
+
+-- ── seed: 2027 Fukuoka (published as a draft plan; interest/application open for feedback) ──
+do $$
+declare v_tenant uuid;
+begin
+  select id into v_tenant from public.tenants where slug='ekodimission';
+  if v_tenant is null then raise notice 'ekodimission tenant absent; seed skipped'; return; end if;
+  insert into public.activities(workspace_tenant_id,activity_key,activity_type,title,summary,starts_at,ends_at,venue,capacity,status,visibility,registration_open,metadata)
+  values(v_tenant,'mission-trip-2027-fukuoka','mission_trip','2027 에코디 후쿠오카 선교여행','경계를 넘어, 복음으로 함께 살아가기',
+    '2027-01-18 00:00:00+09','2027-01-22 00:00:00+09','일본 후쿠오카',10,'published','public',true,
+    jsonb_build_object('series_key','mission-trip','trip_slug','2027-fukuoka','revision',1,'plan',$seed${"schema":"ekodi-mission-trip/v1","basic":{"slug":"2027-fukuoka","title":{"ko":"2027 에코디 후쿠오카 선교여행","en":"EKODI Fukuoka Mission Trip 2027","ja":"2027 エコディ福岡宣教旅行"},"organizer":{"ko":"에코디선교회·에코디교회","en":"EKODI Mission · EKODI Church","ja":"エコディ宣教会・エコディ教会"},"theme":{"ko":"경계를 넘어, 복음으로 함께 살아가기","en":"Across boundaries, living together by the gospel","ja":"境界を越えて、福音によって共に生きる"},"verse":{"ref":{"ko":"사도행전 1:8","en":"Acts 1:8","ja":"使徒の働き 1:8"},"text":{"ko":"오직 성령이 너희에게 임하시면 너희가 권능을 받고 예루살렘과 온 유대와 사마리아와 땅 끝까지 이르러 내 증인이 되리라 하시니라 (개역한글)","en":"But you will receive power when the Holy Spirit has come upon you, and you will be my witnesses in Jerusalem and in all Judea and Samaria, and to the end of the earth. (paraphrase)","ja":"聖霊があなたがたの上に臨むとき、あなたがたは力を受けます。そして、エルサレム、ユダヤとサマリアの全土、さらに地の果てまで、わたしの証人となります。（要旨）"}},"country":"JP","city":{"ko":"후쿠오카","en":"Fukuoka","ja":"福岡"},"scope":"international","startDate":"2027-01-18","endDate":"2027-01-21","nights":3,"days":4,"dateLabel":{"ko":"2027년 1월 18일(월)~21일(목) · 3박 4일","en":"Mon 18 – Thu 21 January 2027 · 4 days, 3 nights","ja":"2027年1月18日(月)〜21日(木)・3泊4日"},"capacity":10,"departure":{"ko":"전남 무안군 청계면","en":"Cheonggye-myeon, Muan-gun, Jeonnam","ja":"全羅南道 務安郡 清渓面"},"stage":"proposal","stageLabel":{"ko":"기획안 · 의견수렴 중","en":"Draft plan · gathering feedback","ja":"企画案・意見募集中"},"proposalNotice":{"ko":"아래 일정·비용·기관은 모두 제안값입니다. 관리자 승인과 실제 예약·협의 전까지 확정이 아닙니다.","en":"All dates, costs and partners below are proposals. Nothing is final until approved and actually booked or agreed.","ja":"以下の日程・費用・訪問先はすべて提案です。承認と予約・協議が完了するまで確定ではありません。"},"contact":{"ko":"에코디선교회 선교여행 담당(토요모임 운영진)","en":"EKODI Mission trip coordinator (Saturday gathering team)","ja":"エコディ宣教会 宣教旅行担当"},"hero":{"credit":"","license":"","src":"","note":{"ko":"사용권이 확인된 실사 사진만 등록합니다. 현재는 확인된 사진이 없어 사진 없이 표시합니다.","en":"Only photos with verified rights are shown. None are verified yet.","ja":"使用権を確認した写真のみ掲載します。現在は未掲載です。"}}},"proposal":{"background":{"ko":"에코디선교회는 무안 청계면에서 이주민·유학생과 한 식탁을 나누는 선교를 이어 왔습니다. 가까운 이웃 일본, 특히 한국과 가장 가까운 대도시 후쿠오카에서 재일한인 교회와 일본 교회, 외국인 유학생 공동체를 직접 만나 배우고 동역의 길을 찾고자 합니다.","en":"EKODI Mission has shared tables with migrants and international students in Cheonggye. We now want to meet Korean-Japanese churches, Japanese churches and international-student communities in Fukuoka, the closest Japanese city to Korea, to learn and find partnership.","ja":"エコディ宣教会は清渓面で移住者・留学生と食卓を分かち合ってきました。韓国に最も近い大都市・福岡で在日韓国人教会、日本の教会、留学生共同体に出会い、学び、協働の道を探ります。"},"purpose":[{"ko":"일본 교회와 재일한인 교회의 현장을 듣고 배우기","en":"Listen to and learn from Japanese and Korean-Japanese churches","ja":"Listen to and learn from Japanese and Korean-Japanese churches"},{"ko":"한일 성도의 교제와 지속 가능한 동역 관계 시작","en":"Begin fellowship and lasting partnership between Korean and Japanese believers","ja":"Begin fellowship and lasting partnership between Korean and Japanese believers"},{"ko":"디아스포라·유학생 사역의 실제 모델 탐색","en":"Explore real models of diaspora and student ministry","ja":"Explore real models of diaspora and student ministry"},{"ko":"지역 돌봄·사회적경제를 통한 희년 선교의 가능성 확인","en":"Look at Jubilee mission through local care and social economy","ja":"Look at Jubilee mission through local care and social economy"}],"values":[{"key":"ecclesia","title":{"ko":"에클레시아","en":"Ecclesia","ja":"エクレシア"},"body":{"ko":"일본 현지 교회 및 목회자와의 교류","en":"Fellowship with local churches and pastors","ja":"現地教会・牧会者との交流"}},{"key":"koinonia","title":{"ko":"코이노니아","en":"Koinonia","ja":"コイノニア"},"body":{"ko":"한일 성도의 교제와 공동체 형성","en":"Fellowship and community between Korean and Japanese believers","ja":"日韓の聖徒の交わりと共同体形成"}},{"key":"diaspora","title":{"ko":"디아스포라","en":"Diaspora","ja":"ディアスポラ"},"body":{"ko":"재일한인·이주민·외국인 유학생 사역","en":"Ministry with Korean residents, migrants and international students","ja":"在日韓国人・移住者・留学生への働き"}},{"key":"jubilee","title":{"ko":"희년","en":"Jubilee","ja":"ヨベル"},"body":{"ko":"지역사회 돌봄·사회적경제·회복과 상생","en":"Local care, social economy, restoration and mutual flourishing","ja":"地域のケア・社会的経済・回復と共生"}}],"audience":{"ko":"에코디선교회·에코디교회 성도와 동역자, 선교에 관심 있는 청년·유학생(목표 10명)","en":"Members and partners of EKODI Mission and Church, interested young adults and students (target 10)","ja":"エコディ宣教会・教会の信徒と同労者、関心のある青年・留学生（目標10名）"},"effects":[{"ko":"일본 선교 현장에 대한 이해와 기도 제목 확보","en":"Understanding of mission in Japan and concrete prayer needs","ja":"Understanding of mission in Japan and concrete prayer needs"},{"ko":"현지 교회·기관과의 첫 협력 관계","en":"First partnerships with local churches and organizations","ja":"First partnerships with local churches and organizations"},{"ko":"청계면 이주민·유학생 사역에 적용할 실천 과제","en":"Practical ideas for ministry with migrants and students at home","ja":"Practical ideas for ministry with migrants and students at home"}],"vision":{"ko":"1차 방문(2027) → 상호 방문·온라인 교류(2027~2028) → 유학생·청년 교환 프로그램과 공동 사역(2028 이후)을 단계적으로 검토합니다.","en":"Visit (2027) → mutual visits and online exchange (2027–28) → student/youth exchange and joint ministry (2028+), step by step.","ja":"初回訪問(2027)→相互訪問・オンライン交流(2027〜28)→留学生・青年交流と共同の働き(2028〜)を段階的に検討します。"},"history":[{"date":"2026-12-13","note":{"ko":"초기 제안서 공개(기획안·의견수렴 단계)","en":"Initial proposal published (draft, feedback stage)","ja":"初期提案書を公開（企画案・意見募集）"}}]},"schedule":{"note":{"ko":"시간·장소는 협의 전 제안입니다. 이동시간·거리는 지도 서비스 기준 추정값입니다.","en":"Times and places are proposals before coordination. Travel times and distances are estimates.","ja":"時間・場所は協議前の提案です。移動時間・距離は推定値です。"},"days":[{"day":1,"date":"2027-01-18","title":{"ko":"경계를 넘어","en":"Crossing boundaries","ja":"境界を越えて"},"items":[{"id":"d1-depart","time":"05:00","title":{"ko":"청계면 출발","en":"Depart Cheonggye","ja":"清渓面 出発"},"place":{"ko":"에코디교회(청계면)","en":"EKODI Church, Cheonggye","ja":"EKODI Church, Cheonggye"},"lat":34.9196,"lng":126.441,"status":"tbd","transit":{"ko":"출발 공항·항구 결정 후 확정(아래 교통 탭)","en":"Depends on chosen airport/port (see Transport)","ja":"Depends on chosen airport/port (see Transport)"},"prep":{"ko":"여권·보험 확인","en":"Passport and insurance check","ja":"Passport and insurance check"}},{"id":"d1-arrive","time":"11:00","title":{"ko":"후쿠오카 입국","en":"Arrive in Fukuoka","ja":"福岡 入国"},"place":{"ko":"후쿠오카공항 국제선","en":"Fukuoka Airport (international)","ja":"福岡空港 国際線"},"lat":33.5859,"lng":130.451,"status":"tbd","url":"https://www.fukuoka-airport.jp/","transit":{"ko":"국제선→하카타역 버스 약 15~20분(추정)","en":"Int’l terminal → Hakata Stn by bus ~15–20 min (est.)","ja":"Int’l terminal → Hakata Stn by bus ~15–20 min (est.)"}},{"id":"d1-hakata","time":"14:00","title":{"ko":"하카타 역사·문화탐방","en":"Hakata history & culture walk","ja":"博多 歴史・文化散策"},"place":{"ko":"구시다신사 일대(외부 관람)·하카타 구시가지","en":"Around Kushida Shrine (outside) & old Hakata","ja":"Around Kushida Shrine (outside) & old Hakata"},"lat":33.593,"lng":130.4106,"status":"tbd","cost":0,"prep":{"ko":"종교 시설은 외부 관람·문화 이해 목적으로만 방문","en":"Religious sites viewed from outside, for cultural understanding only","ja":"Religious sites viewed from outside, for cultural understanding only"}},{"id":"d1-worship","time":"17:30","title":{"ko":"개회예배·선교 오리엔테이션","en":"Opening worship & orientation","ja":"開会礼拝・オリエンテーション"},"place":{"ko":"숙소 회의실 또는 협력교회(협의 필요)","en":"Lodging meeting room or partner church (TBD)","ja":"Lodging meeting room or partner church (TBD)"},"status":"tbd"},{"id":"d1-fellowship","time":"19:30","title":{"ko":"공동체 교제","en":"Community fellowship","ja":"交わりの時"},"place":{"ko":"하카타역 주변","en":"Near Hakata Station","ja":"Near Hakata Station"},"lat":33.5902,"lng":130.4207,"status":"tbd"}]},{"day":2,"date":"2027-01-19","title":{"ko":"교회와 공동체","en":"Church and community","ja":"教会と共同体"},"items":[{"id":"d2-devotion","time":"07:30","title":{"ko":"아침 묵상","en":"Morning devotion","ja":"朝の黙想"},"status":"tbd"},{"id":"d2-korean-church","time":"10:00","title":{"ko":"현지 한인교회 방문","en":"Visit a local Korean church","ja":"現地韓国人教会 訪問"},"place":{"ko":"후보: 후쿠오카비전처치 / 재일대한기독교회 후쿠오카교회","en":"Candidates: Fukuoka Vision Church / KCCJ Fukuoka Church","ja":"Candidates: Fukuoka Vision Church / KCCJ Fukuoka Church"},"lat":33.5915,"lng":130.415,"status":"negotiating","partner":"fukuoka-vision-church","prep":{"ko":"방문 승낙 전까지 확정 아님","en":"Not final until the church agrees","ja":"Not final until the church agrees"}},{"id":"d2-pastors","time":"11:30","title":{"ko":"목회자·선교사 간담회","en":"Pastors & missionaries roundtable","ja":"牧会者・宣教師との懇談会"},"status":"tbd"},{"id":"d2-japanese-church","time":"14:30","title":{"ko":"일본 현지 교회 방문","en":"Visit a Japanese church","ja":"日本の教会 訪問"},"place":{"ko":"후보: 후쿠오카성서교회(사와라구)","en":"Candidate: Fukuoka Bible Church (Sawara-ku)","ja":"Candidate: Fukuoka Bible Church (Sawara-ku)"},"lat":33.5495,"lng":130.364,"status":"tbd","partner":"fukuoka-bible-church","prep":{"ko":"주소 근사 좌표 — 확인필요","en":"Approximate coordinates — needs verification","ja":"Approximate coordinates — needs verification"}},{"id":"d2-ohori","time":"16:30","title":{"ko":"오호리공원 기도산책","en":"Prayer walk at Ohori Park","ja":"大濠公園 祈りの散歩"},"place":{"ko":"오호리공원","en":"Ohori Park","ja":"大濠公園"},"lat":33.586,"lng":130.3765,"status":"tbd","cost":0,"transit":{"ko":"지하철 공항선 오호리코엔역 하차(추정)","en":"Subway Kuko Line, Ohorikoen Stn (est.)","ja":"Subway Kuko Line, Ohorikoen Stn (est.)"}},{"id":"d2-seminar","time":"19:30","title":{"ko":"일본 선교 전략세미나","en":"Japan mission strategy seminar","ja":"日本宣教 戦略セミナー"},"status":"tbd"}]},{"day":3,"date":"2027-01-20","title":{"ko":"디아스포라와 희년","en":"Diaspora and Jubilee","ja":"ディアスポラとヨベル"},"items":[{"id":"d3-devotion","time":"07:30","title":{"ko":"아침 묵상","en":"Morning devotion","ja":"朝の黙想"},"status":"tbd"},{"id":"d3-intl","time":"10:00","title":{"ko":"국제교류기관·유학생 지원기관 탐방","en":"International exchange & student support visit","ja":"国際交流・留学生支援機関 訪問"},"place":{"ko":"후보: 후쿠오카현 국제교류센터(아크로스 후쿠오카)","en":"Candidate: Fukuoka International Exchange Foundation (ACROS)","ja":"Candidate: Fukuoka International Exchange Foundation (ACROS)"},"lat":33.5918,"lng":130.4027,"status":"tbd","partner":"fief-student-support","prep":{"ko":"공공기관 방문은 사전 신청·승낙 필수","en":"Public offices require prior request and consent","ja":"Public offices require prior request and consent"}},{"id":"d3-dazaifu","time":"13:30","title":{"ko":"다자이후 역사·문화탐방","en":"Dazaifu history & culture","ja":"太宰府 歴史・文化散策"},"place":{"ko":"다자이후·규슈국립박물관","en":"Dazaifu & Kyushu National Museum","ja":"Dazaifu & Kyushu National Museum"},"lat":33.5185,"lng":130.5381,"status":"tbd","url":"https://www.kyuhaku.jp/","transit":{"ko":"니시테쓰 덴진역→다자이후역 약 30~40분(추정)","en":"Nishitetsu Tenjin → Dazaifu ~30–40 min (est.)","ja":"Nishitetsu Tenjin → Dazaifu ~30–40 min (est.)"}},{"id":"d3-business","time":"16:30","title":{"ko":"지역상권·비즈니스 선교 탐방","en":"Local business & marketplace mission","ja":"地域商店街・ビジネス宣教 訪問"},"status":"tbd"},{"id":"d3-vision","time":"19:30","title":{"ko":"에코디 일본 선교 비전회의","en":"EKODI Japan mission vision meeting","ja":"エコディ日本宣教ビジョン会議"},"status":"tbd"}]},{"day":4,"date":"2027-01-21","title":{"ko":"다시 삶의 자리로","en":"Back to our places","ja":"再び生活の場へ"},"items":[{"id":"d4-devotion","time":"07:30","title":{"ko":"아침 묵상","en":"Morning devotion","ja":"朝の黙想"},"status":"tbd"},{"id":"d4-momochi","time":"09:30","title":{"ko":"모모치 해변 탐방","en":"Momochi Seaside","ja":"シーサイドももち"},"place":{"ko":"모모치 해변공원","en":"Momochi Seaside Park","ja":"シーサイドももち海浜公園"},"lat":33.5952,"lng":130.3518,"status":"tbd","cost":0},{"id":"d4-review","time":"11:00","title":{"ko":"선교여행 평가","en":"Trip review","ja":"振り返り"},"status":"tbd"},{"id":"d4-sending","time":"12:00","title":{"ko":"파송예배","en":"Sending worship","ja":"派遣礼拝"},"status":"tbd"},{"id":"d4-return","time":"15:00","title":{"ko":"귀국 및 청계면 복귀","en":"Return to Korea & Cheonggye","ja":"帰国・清渓面へ"},"place":{"ko":"후쿠오카공항 국제선","en":"Fukuoka Airport (international)","ja":"Fukuoka Airport (international)"},"lat":33.5859,"lng":130.451,"status":"tbd"}]}]},"transport":{"checkedAt":"2026-12-13","note":{"ko":"추정 정보와 실시간 견적은 구분해 표시합니다. 실시간 견적은 아직 받지 않았습니다.","en":"Estimates and live quotes are shown separately. No live quotes yet.","ja":"推定情報と見積もりは区別して表示します。見積もりは未取得です。"},"options":[{"key":"muan","mode":"air","title":{"ko":"무안공항 출발 항공","en":"Flight from Muan","ja":"務安空港発 航空便"},"status":"unavailable","fact":{"ko":"무안국제공항은 2024년 12월 29일 제주항공 참사 이후 폐쇄되어 있으며, 2026년 하계 정기 운항계획에 무안 노선이 없습니다. 2027년 1월 운항은 확인필요(재개항 시에만 검토).","en":"Muan International Airport has been closed since the 29 Dec 2024 accident; no Muan routes in the 2026 summer schedule. January 2027 service needs verification.","ja":"Muan International Airport has been closed since the 29 Dec 2024 accident; no Muan routes in the 2026 summer schedule. January 2027 service needs verification."},"sources":[{"title":"광주일보(다음뉴스) 2026-05-20","url":"https://v.daum.net/v/20260520211557457"}]},{"key":"gimhae","mode":"air","title":{"ko":"김해공항(부산) 출발 항공","en":"Flight from Gimhae (Busan)","ja":"金海空港発 航空便"},"status":"estimate","fact":{"ko":"부산–후쿠오카 직항은 여러 항공사가 운항(비행 약 1시간). 2027년 1월 시간표·요금은 확인필요.","en":"Several carriers fly Busan–Fukuoka (~1 h). January 2027 timetables and fares need verification.","ja":"Several carriers fly Busan–Fukuoka (~1 h). January 2027 timetables and fares need verification."},"domestic":{"ko":"청계면→김해공항 자가용 약 3시간 30분·유류/통행료 추정 1인 약 3만~5만원(차량 분담 기준, 확인필요)","en":"Cheonggye → Gimhae by car ~3.5 h (est.)","ja":"Cheonggye → Gimhae by car ~3.5 h (est.)"},"sources":[{"title":"Trip.com 부산–후쿠오카","url":"https://kr.trip.com/flights/airport-pus-fuk/"}]},{"key":"incheon","mode":"air","title":{"ko":"인천공항 출발 항공","en":"Flight from Incheon","ja":"仁川空港発 航空便"},"status":"estimate","fact":{"ko":"인천–후쿠오카 직항 다수(비행 약 1시간 20분). 요금·시간표 확인필요.","en":"Many Incheon–Fukuoka flights (~1 h 20 min). Fares need verification.","ja":"Many Incheon–Fukuoka flights (~1 h 20 min). Fares need verification."},"domestic":{"ko":"청계면→인천공항 약 4시간(버스·자가용), 비용 확인필요","en":"Cheonggye → Incheon ~4 h (est.)","ja":"Cheonggye → Incheon ~4 h (est.)"}},{"key":"daegu","mode":"air","title":{"ko":"대구공항 출발 항공(참고)","en":"Flight from Daegu (reference)","ja":"Flight from Daegu (reference)"},"status":"estimate","fact":{"ko":"대구시 공식 운항정보(2026.7 기준) 대구–후쿠오카 주 28편(티웨이항공).","en":"Daegu city official data (Jul 2026): Daegu–Fukuoka 28 flights/week (T’way).","ja":"Daegu city official data (Jul 2026): Daegu–Fukuoka 28 flights/week (T’way)."},"sources":[{"title":"대구광역시 운항 정보","url":"https://www.daegu.go.kr/tra/index.do?menu_id=00932894"}]},{"key":"ferry","mode":"sea","title":{"ko":"부산항~하카타항 여객선","en":"Busan–Hakata ferry","ja":"釜山〜博多 フェリー"},"status":"estimate","fact":{"ko":"쾌속선 퀸비틀은 2024년 운항 중단 후 매각되어 현재 뉴카멜리아(야간 운항, 부산 22:30 출발→하카타 07:30 도착, 2026년 기사 기준)만 남아 있습니다. 1월 운항일·요금은 운항사 공식 확인필요.","en":"Queen Beetle stopped in 2024 and was sold; only the overnight New Camellia remains (Busan 22:30 → Hakata 07:30 per 2026 reports). Verify January sailings with the operator.","ja":"Queen Beetle stopped in 2024 and was sold; only the overnight New Camellia remains (Busan 22:30 → Hakata 07:30 per 2026 reports). Verify January sailings with the operator."},"sources":[{"title":"Loop 매거진(2026-06-21)","url":"https://loop.day/magazine/busan-fukuoka-new-camellia-ferry-complete-guide-2026"}]},{"key":"local","mode":"local","title":{"ko":"일본 현지 대중교통·단체 차량","en":"Local transit & group vehicle","ja":"現地公共交通・団体車両"},"status":"estimate","fact":{"ko":"후쿠오카 시내는 지하철·니시테쓰 전철·버스로 이동 가능. 10명 단체 차량(전세버스) 견적은 확인필요.","en":"Subway, Nishitetsu trains and buses cover the city. Group charter quotes need verification.","ja":"Subway, Nishitetsu trains and buses cover the city. Group charter quotes need verification."}}],"durationAlternatives":[{"key":"2n3d","label":{"ko":"2박 3일","en":"3 days / 2 nights","ja":"2泊3日"},"note":{"ko":"비용 절감, 기관 방문 축소","en":"Cheaper, fewer visits","ja":"Cheaper, fewer visits"}},{"key":"3n4d","label":{"ko":"3박 4일(현재안)","en":"4 days / 3 nights (current)","ja":"3泊4日（現案）"},"note":{"ko":"균형안","en":"Balanced","ja":"Balanced"}},{"key":"4n5d","label":{"ko":"4박 5일","en":"5 days / 4 nights","ja":"4泊5日"},"note":{"ko":"여객선 왕복·여유 일정 가능","en":"Allows ferry and slack time","ja":"Allows ferry and slack time"}}]},"lodging":{"checkedAt":"","note":{"ko":"숙소 후보는 공식 예약 링크·1인당 가격·조식·취소조건·가격 확인 일시와 함께 관리자가 등록합니다. 현재 검증된 후보는 없습니다.","en":"Lodging candidates will be added with official links, price, breakfast, cancellation terms and check time. None verified yet.","ja":"宿泊候補は公式予約リンク・価格・確認日時とともに登録します。現在は未登録です。"},"criteria":[{"ko":"하카타역 또는 덴진 도보권","en":"Walking distance to Hakata or Tenjin","ja":"Walking distance to Hakata or Tenjin"},{"ko":"2인실 기준 1인 1박 5만원 이내 목표","en":"Target ≤ KRW 50,000 per person per night (twin)","ja":"Target ≤ KRW 50,000 per person per night (twin)"},{"ko":"단체 예약·회의 공간 가능 여부","en":"Group booking and meeting space","ja":"Group booking and meeting space"},{"ko":"무료 취소 기한","en":"Free-cancellation deadline","ja":"Free-cancellation deadline"}],"candidates":[]},"partners":{"note":{"ko":"초기 조사 대상입니다. 방문 승낙 없이 확정으로 표시하지 않으며, 외부 기관 연락은 관리자 검토 후에만 합니다.","en":"Initial research list. Nothing is marked confirmed without consent; contact happens only after admin review.","ja":"初期調査対象です。承諾なしに確定表示せず、連絡は管理者確認後に行います。"},"items":[{"key":"kccj-fukuoka","name":{"ko":"재일대한기독교회 후쿠오카교회","en":"Korean Christian Church in Japan — Fukuoka Church","ja":"在日大韓基督教会 福岡教会"},"denomination":{"ko":"재일대한기독교회(KCCJ)","en":"KCCJ","ja":"KCCJ"},"address":{"ko":"확인필요","en":"Needs verification","ja":"Needs verification"},"url":"https://kccj.jp/","urlNote":{"ko":"교단 총회 홈페이지(교회 개별 페이지 확인필요)","en":"Denomination site; church page needs verification","ja":"Denomination site; church page needs verification"},"languages":"ko, ja","ministry":{"ko":"재일한인 교회","en":"Korean-Japanese congregation","ja":"Korean-Japanese congregation"},"purpose":{"ko":"재일한인 디아스포라 교회의 역사와 현재 듣기","en":"Learn history and present of a Korean diaspora church","ja":"Learn history and present of a Korean diaspora church"},"contactStatus":"not_contacted","verified":false},{"key":"fukuoka-vision-church","name":{"ko":"후쿠오카비전처치","en":"Fukuoka Vision Church","ja":"福岡ビジョンチャーチ"},"denomination":{"ko":"대한예수교장로회(고신) 파송 선교사 개척(2011)","en":"Planted 2011 by missionaries of the Presbyterian Church in Korea (Kosin)","ja":"Planted 2011 by missionaries of the Presbyterian Church in Korea (Kosin)"},"address":{"ko":"福岡市博多区博多駅前3-5-23 4F (2차 출처, 확인필요)","en":"4F 3-5-23 Hakataekimae, Hakata-ku (secondary source)","ja":"4F 3-5-23 Hakataekimae, Hakata-ku (secondary source)"},"lat":33.5915,"lng":130.415,"url":"https://graceslist.org/?p=9489","urlNote":{"ko":"2차 출처(공식 홈페이지 확인필요)","en":"Secondary listing; official site needs verification","ja":"Secondary listing; official site needs verification"},"languages":"ko (ja·en 통역)","ministry":{"ko":"한국어 예배·일본어/영어 통역, 유학생·현지 취업 한국인","en":"Korean worship with interpretation; students and Korean workers","ja":"Korean worship with interpretation; students and Korean workers"},"purpose":{"ko":"한인교회 방문·목회자 간담회","en":"Church visit and pastors’ roundtable","ja":"Church visit and pastors’ roundtable"},"contactStatus":"not_contacted","verified":false},{"key":"fukuoka-bible-church","name":{"ko":"후쿠오카성서교회","en":"Fukuoka Bible Church","ja":"福岡聖書教会"},"denomination":{"ko":"확인필요","en":"Needs verification","ja":"Needs verification"},"address":{"ko":"福岡市早良区干隈4-17-11","en":"4-17-11 Hoshikuma, Sawara-ku, Fukuoka","ja":"4-17-11 Hoshikuma, Sawara-ku, Fukuoka"},"lat":33.5495,"lng":130.364,"url":"https://fukuokabc.org/","phone":"092-866-5064","urlNote":{"ko":"FUKUOKA NOW 게재 정보(2차 출처, 확인필요)","en":"Listed by Fukuoka Now (secondary)","ja":"Listed by Fukuoka Now (secondary)"},"languages":"ja","ministry":{"ko":"예배·성경공부","en":"Worship and Bible study","ja":"Worship and Bible study"},"purpose":{"ko":"일본 현지 교회 방문","en":"Visit a Japanese church","ja":"Visit a Japanese church"},"contactStatus":"not_contacted","verified":false},{"key":"lifehouse-fukuoka","name":{"ko":"라이프하우스 후쿠오카","en":"Lifehouse Fukuoka","ja":"ライフハウス福岡"},"denomination":{"ko":"Lifehouse International Church(호주 ACC 계열)","en":"Lifehouse International Church (ACC)","ja":"Lifehouse International Church (ACC)"},"address":{"ko":"福岡市中央区天神2-12-1 天神ビル11F (공식 홈페이지 기준)","en":"Tenjin Building 11F, 2-12-1 Tenjin, Chuo-ku (official site)","ja":"Tenjin Building 11F, 2-12-1 Tenjin, Chuo-ku (official site)"},"lat":33.5905,"lng":130.4,"url":"https://mylifehouse.com/fukuoka","email":"fukuoka@mylifehouse.com","languages":"en, ja","ministry":{"ko":"이중언어 국제교회·유학생·가정","en":"Bilingual international church; students and families","ja":"Bilingual international church; students and families"},"purpose":{"ko":"국제교회의 다민족 공동체 사역 배우기","en":"Learn multicultural ministry","ja":"Learn multicultural ministry"},"contactStatus":"not_contacted","verified":true},{"key":"yokatopia","name":{"ko":"후쿠오카 요카토피아 국제교류재단","en":"Fukuoka Yokatopia International Exchange Foundation","ja":"福岡よかトピア国際交流財団"},"denomination":{"ko":"공익재단법인(후쿠오카시 관련)","en":"Public interest foundation","ja":"Public interest foundation"},"address":{"ko":"확인필요","en":"Needs verification","ja":"Needs verification"},"url":"https://www.fcif.or.jp/","languages":"ja, en, ko, zh, vi, ne","ministry":{"ko":"후쿠오카시 외국인 종합상담지원센터 운영(22개 언어)","en":"Runs Fukuoka City Foreigner Support Center (22 languages)","ja":"Runs Fukuoka City Foreigner Support Center (22 languages)"},"purpose":{"ko":"이주민 지원 현황 청취","en":"Learn about migrant support","ja":"Learn about migrant support"},"contactStatus":"not_contacted","verified":true,"sources":[{"title":"후쿠오카시 보도자료","url":"https://www.city.fukuoka.lg.jp/shisei/kouhou-hodo/hodo-happyo/2023/documents/fukuokashigaikokujinsogosodanshiensentamadoguchidenosodanuketsukenokyushinitsuite.pdf"}]},{"key":"fief-student-support","name":{"ko":"후쿠오카현 국제교류센터·유학생 서포트센터","en":"Fukuoka International Exchange Foundation · Student Support Center","ja":"福岡県国際交流センター・留学生サポートセンター"},"denomination":{"ko":"공익재단법인(1989년 설립)","en":"Public interest foundation (est. 1989)","ja":"Public interest foundation (est. 1989)"},"address":{"ko":"福岡市中央区天神1-1-1 アクロス福岡 西オフィス3F(2022년 자료)","en":"ACROS Fukuoka West Office 3F, 1-1-1 Tenjin (2022 data)","ja":"ACROS Fukuoka West Office 3F, 1-1-1 Tenjin (2022 data)"},"lat":33.5918,"lng":130.4027,"url":"https://www.pref.fukuoka.lg.jp/","languages":"ja, en","ministry":{"ko":"유학생 생활·취업·교류 지원","en":"Student life, jobs and exchange support","ja":"Student life, jobs and exchange support"},"purpose":{"ko":"유학생 지원 체계 배우기","en":"Learn student-support systems","ja":"Learn student-support systems"},"contactStatus":"not_contacted","verified":true,"sources":[{"title":"후쿠오카현 자료(2022)","url":"https://www.pref.fukuoka.lg.jp/uploaded/life/649094_61409176_misc.pdf"}]},{"key":"local-missionaries","name":{"ko":"일본 현지 선교사 및 지역사회 기관","en":"Local missionaries & community groups","ja":"現地宣教師・地域団体"},"address":{"ko":"조사 예정","en":"To be researched","ja":"To be researched"},"contactStatus":"not_contacted","verified":false}]},"budget":{"currency":"KRW","people":10,"subsidyPerPerson":150000,"subsidyStatus":"proposed","feeStatus":"proposed","fx":{"krwPer100Jpy":820,"source":{"ko":"언론 보도 원/엔 재정환율(100엔당 약 817~829원, 2026년 12월 초) 기준 계획용 가정값","en":"Planning assumption from reported KRW/JPY cross rate (~817–829 per 100 JPY, early Dec 2026)","ja":"Planning assumption from reported KRW/JPY cross rate (~817–829 per 100 JPY, early Dec 2026)"},"checkedAt":"2026-12-13","url":"https://www.koreancenter.or.kr/news/articleView.html?idxno=1450612"},"items":[{"key":"air","label":{"ko":"왕복 항공료","en":"Round-trip airfare","ja":"往復航空券"},"kind":"per_person","amount":250000,"note":{"ko":"출발 공항 결정 후 실견적","en":"Live quote after airport is chosen","ja":"Live quote after airport is chosen"}},{"key":"lodging","label":{"ko":"숙박비(3박, 2인 1실)","en":"Lodging (3 nights, twin)","ja":"宿泊費（3泊・2名1室）"},"kind":"room","amount":100000,"roomCapacity":2,"nights":3},{"key":"meals","label":{"ko":"식비","en":"Meals","ja":"食費"},"kind":"per_person","amount":100000},{"key":"domestic","label":{"ko":"국내 이동비","en":"Domestic travel (Korea)","ja":"国内移動費"},"kind":"per_person","amount":60000},{"key":"local","label":{"ko":"일본 현지 교통비","en":"Local transport (Japan)","ja":"現地交通費"},"kind":"per_person","amount":45000},{"key":"insurance","label":{"ko":"여행자보험","en":"Travel insurance","ja":"旅行保険"},"kind":"per_person","amount":10000},{"key":"fellowship","label":{"ko":"선교후원 및 교제비","en":"Mission gifts & fellowship","ja":"宣教献金・交わり費"},"kind":"per_person","amount":35000},{"key":"reserve","label":{"ko":"입장료 및 예비비","en":"Admissions & reserve","ja":"入場料・予備費"},"kind":"per_person","amount":50000}],"publicSummary":{"income":null,"expense":null,"note":{"ko":"입금·지출은 회계 담당자 확인 후 총액만 공개합니다.","en":"Only verified totals are published.","ja":"Only verified totals are published."}}},"polls":[{"key":"duration","title":{"ko":"여행기간 선호","en":"Preferred length","ja":"希望日数"},"options":[{"key":"2n3d","label":{"ko":"2박 3일","en":"3 days","ja":"3 days"}},{"key":"3n4d","label":{"ko":"3박 4일","en":"4 days","ja":"4 days"}},{"key":"4n5d","label":{"ko":"4박 5일","en":"5 days","ja":"5 days"}}]},{"key":"dates","title":{"ko":"출발일 선호","en":"Preferred dates","ja":"希望出発日"},"options":[{"key":"0111","label":{"ko":"1월 11일(월) 주간","en":"Week of 11 Jan","ja":"Week of 11 Jan"}},{"key":"0118","label":{"ko":"1월 18일(월) 주간(현재안)","en":"Week of 18 Jan (current)","ja":"Week of 18 Jan (current)"}},{"key":"0125","label":{"ko":"1월 25일(월) 주간","en":"Week of 25 Jan","ja":"Week of 25 Jan"}}]},{"key":"transport","title":{"ko":"항공·여객선 선호","en":"Preferred transport","ja":"希望交通手段"},"options":[{"key":"gimhae","label":{"ko":"김해공항 항공","en":"Gimhae flight","ja":"Gimhae flight"}},{"key":"incheon","label":{"ko":"인천공항 항공","en":"Incheon flight","ja":"Incheon flight"}},{"key":"ferry","label":{"ko":"부산~하카타 여객선","en":"Busan–Hakata ferry","ja":"Busan–Hakata ferry"}},{"key":"daegu","label":{"ko":"대구공항 항공","en":"Daegu flight","ja":"Daegu flight"}}]},{"key":"fee","title":{"ko":"참가비 55만원(제안) 적정성","en":"Is the proposed KRW 550,000 fee fair?","ja":"参加費55万ウォン（案）は適正？"},"options":[{"key":"ok","label":{"ko":"적정하다","en":"Fair","ja":"Fair"}},{"key":"high","label":{"ko":"조금 부담된다","en":"A bit high","ja":"A bit high"}},{"key":"too_high","label":{"ko":"지원 확대가 필요하다","en":"Needs more support","ja":"Needs more support"}}]},{"key":"partners","title":{"ko":"방문 희망기관(복수 선택)","en":"Which visits matter most? (multi)","ja":"訪問希望先（複数）"},"multi":true,"options":[{"key":"korean_church","label":{"ko":"재일한인교회","en":"Korean-Japanese church","ja":"Korean-Japanese church"}},{"key":"japanese_church","label":{"ko":"일본 현지 교회","en":"Japanese church","ja":"Japanese church"}},{"key":"intl_church","label":{"ko":"국제교회","en":"International church","ja":"International church"}},{"key":"student_support","label":{"ko":"유학생 지원기관","en":"Student support","ja":"Student support"}},{"key":"community","label":{"ko":"지역사회·사회적경제","en":"Community & social economy","ja":"Community & social economy"}}]},{"key":"activities","title":{"ko":"희망 선교활동(복수 선택)","en":"Preferred activities (multi)","ja":"希望する活動（複数）"},"multi":true,"options":[{"key":"worship","label":{"ko":"연합예배·찬양","en":"Joint worship","ja":"Joint worship"}},{"key":"prayer_walk","label":{"ko":"기도산책","en":"Prayer walk","ja":"Prayer walk"}},{"key":"table","label":{"ko":"유학생과 한 식탁","en":"Meal with students","ja":"Meal with students"}},{"key":"seminar","label":{"ko":"선교 세미나","en":"Mission seminar","ja":"Mission seminar"}},{"key":"service","label":{"ko":"지역 봉사","en":"Local service","ja":"Local service"}}]}],"prep":{"tasks":[{"key":"plan","title":{"ko":"기본계획 수립 및 협력기관 조사","en":"Base plan & partner research","ja":"Base plan & partner research"},"start":"2026-12-12","due":"2026-12-16","status":"in_progress","priority":"high","owner":{"ko":"선교여행 담당","en":"Coordinator","ja":"Coordinator"}},{"key":"survey","title":{"ko":"참가 의향 및 의견수렴","en":"Interest survey & feedback","ja":"Interest survey & feedback"},"start":"2026-12-17","due":"2026-12-25","status":"todo","priority":"high"},{"key":"booking","title":{"ko":"예약 및 협력기관 확정 추진","en":"Bookings & partner confirmation","ja":"Bookings & partner confirmation"},"start":"2026-12-26","due":"2026-12-31","status":"todo","priority":"high"},{"key":"edu1","title":{"ko":"제1차 선교교육","en":"Mission training 1","ja":"Mission training 1"},"start":"2027-01-03","due":"2027-01-03","status":"todo","priority":"medium"},{"key":"edu2","title":{"ko":"제2차 선교교육 및 역할분담","en":"Mission training 2 & roles","ja":"Mission training 2 & roles"},"start":"2027-01-10","due":"2027-01-10","status":"todo","priority":"medium"},{"key":"sending","title":{"ko":"파송예배","en":"Sending worship","ja":"Sending worship"},"start":"2027-01-17","due":"2027-01-17","status":"todo","priority":"medium"},{"key":"trip","title":{"ko":"선교여행","en":"Mission trip","ja":"Mission trip"},"start":"2027-01-18","due":"2027-01-21","status":"todo","priority":"high"},{"key":"report","title":{"ko":"선교보고 및 회계결산","en":"Report & accounts","ja":"Report & accounts"},"start":"2027-01-24","due":"2027-01-24","status":"todo","priority":"medium"},{"key":"follow","title":{"ko":"후속 선교 교류","en":"Follow-up exchange","ja":"Follow-up exchange"},"start":"2027-02-01","due":"","status":"todo","priority":"low"}]},"education":{"topics":[{"ko":"일본 역사와 문화","en":"Japanese history & culture","ja":"Japanese history & culture"},{"ko":"일본 기독교 및 교회 현황","en":"Christianity & churches in Japan","ja":"Christianity & churches in Japan"},{"ko":"재일한인과 디아스포라 이해","en":"Korean residents & diaspora","ja":"Korean residents & diaspora"},{"ko":"일본 종교문화 존중","en":"Respecting Japanese religious culture","ja":"Respecting Japanese religious culture"},{"ko":"기초 일본어 회화","en":"Basic Japanese","ja":"Basic Japanese"},{"ko":"선교활동 에티켓","en":"Mission etiquette","ja":"Mission etiquette"},{"ko":"출입국 및 여권 준비","en":"Immigration & passports","ja":"Immigration & passports"},{"ko":"여행자보험","en":"Travel insurance","ja":"Travel insurance"},{"ko":"겨울철 기상 및 교통대책","en":"Winter weather & transport","ja":"Winter weather & transport"},{"ko":"현지 의료기관 및 긴급연락처","en":"Medical & emergency contacts","ja":"Medical & emergency contacts"},{"ko":"사고 및 일정 변경 대응","en":"Incidents & schedule changes","ja":"Incidents & schedule changes"}],"emergency":[{"label":{"ko":"일본 경찰","en":"Police (Japan)","ja":"警察"},"value":"110"},{"label":{"ko":"일본 소방·구급","en":"Fire / ambulance (Japan)","ja":"消防・救急"},"value":"119"},{"label":{"ko":"외교부 영사콜센터(해외)","en":"MOFA consular call center (from abroad)","ja":"MOFA consular call center (from abroad)"},"value":"+82-2-3210-0404"}],"links":[{"title":{"ko":"외교부 해외안전여행","en":"MOFA overseas travel safety","ja":"MOFA overseas travel safety"},"url":"https://www.0404.go.kr/"},{"title":{"ko":"주후쿠오카 대한민국 총영사관","en":"Consulate General of Korea in Fukuoka","ja":"Consulate General of Korea in Fukuoka"},"url":"https://overseas.mofa.go.kr/jp-fukuoka-ko/index.do"},{"title":{"ko":"일본정부관광국 Japan Safe Travel","en":"JNTO Japan Safe Travel","ja":"JNTO Japan Safe Travel"},"url":"https://www.japan.travel/ko/japan-safe-travel-information/"},{"title":{"ko":"후쿠오카시 외국인 방재 정보","en":"Fukuoka City disaster info for foreigners","ja":"Fukuoka City disaster info for foreigners"},"url":"https://www.city.fukuoka.lg.jp/bousai/bousaiforeigner_2_2_2.html"}],"safetyNote":{"ko":"2026년 7월 구마모토현 지진 이후 규슈 지역 시설 정보가 갱신되고 있습니다. 출발 전 외교부·JNTO 공지를 다시 확인합니다.","en":"After the July 2026 Kumamoto earthquake, Kyushu facility information is being updated. Re-check MOFA and JNTO before departure.","ja":"After the July 2026 Kumamoto earthquake, Kyushu facility information is being updated. Re-check MOFA and JNTO before departure."}},"prayer":{"common":[{"ko":"일본 교회와 재일한인 교회가 복음 안에서 든든히 서도록","en":"For churches in Japan and Korean-Japanese churches","ja":"For churches in Japan and Korean-Japanese churches"},{"ko":"만날 목회자·선교사·유학생과 좋은 만남이 이루어지도록","en":"For good meetings with pastors, missionaries and students","ja":"For good meetings with pastors, missionaries and students"},{"ko":"참가자의 건강·안전·재정이 채워지도록","en":"For health, safety and provision for participants","ja":"For health, safety and provision for participants"},{"ko":"이번 방문이 지속적인 동역으로 이어지도록","en":"That this visit becomes lasting partnership","ja":"That this visit becomes lasting partnership"}],"daily":[{"date":"2027-01-18","ref":"사도행전 1:8"},{"date":"2027-01-19","ref":"에베소서 2:19-22"},{"date":"2027-01-20","ref":"레위기 25:10"},{"date":"2027-01-21","ref":"마태복음 28:19-20"}],"support":{"ko":"선교 후원은 에코디선교회 기존 후원 안내(ekodi.kr/mission/give)를 따릅니다. 이 페이지에서는 결제를 받지 않습니다.","en":"Giving follows the existing EKODI Mission giving page. This page takes no payments.","ja":"Giving follows the existing EKODI Mission giving page. This page takes no payments."}},"records":{"journal":[],"reports":[],"note":{"ko":"여행 기간과 귀국 후 선교일지·사진·간증·회의록이 이곳에 쌓입니다.","en":"Journals, photos, testimonies and minutes will appear here during and after the trip.","ja":"Journals, photos, testimonies and minutes will appear here during and after the trip."}},"ai":{"roles":[{"agent":"central","label":{"ko":"중앙 AI","en":"Central AI","ja":"Central AI"},"duty":{"ko":"거버넌스·공통 기능·협업 조율","en":"Governance & coordination","ja":"Governance & coordination"}},{"agent":"mission","label":{"ko":"선교회 사이트 AI","en":"Mission site AI","ja":"Mission site AI"},"duty":{"ko":"기획·기관 조사·일정 제안","en":"Planning, research, schedule proposals","ja":"Planning, research, schedule proposals"}},{"agent":"church","label":{"ko":"교회 사이트 AI","en":"Church site AI","ja":"Church site AI"},"duty":{"ko":"예배·말씀·교육 연계","en":"Worship, word & training","ja":"Worship, word & training"}},{"agent":"travel","label":{"ko":"여행정보 에이전트","en":"Travel agent","ja":"Travel agent"},"duty":{"ko":"항공·숙박·교통 검증","en":"Verify flights, lodging, transport","ja":"Verify flights, lodging, transport"}},{"agent":"finance","label":{"ko":"회계 에이전트","en":"Finance agent","ja":"Finance agent"},"duty":{"ko":"예산 비교·결산 검토","en":"Budget & settlement review","ja":"Budget & settlement review"}},{"agent":"community","label":{"ko":"소통 에이전트","en":"Community agent","ja":"Community agent"},"duty":{"ko":"의견 요약·질문 분류","en":"Summarize feedback, sort questions","ja":"Summarize feedback, sort questions"}},{"agent":"safety","label":{"ko":"안전 에이전트","en":"Safety agent","ja":"Safety agent"},"duty":{"ko":"여행안전·준비사항 점검","en":"Safety & readiness checks","ja":"Safety & readiness checks"}},{"agent":"content","label":{"ko":"콘텐츠 에이전트","en":"Content agent","ja":"Content agent"},"duty":{"ko":"다국어 문서·보고서 작성","en":"Multilingual documents & reports","ja":"Multilingual documents & reports"}}],"principle":{"ko":"AI의 조사·제안, 관리자 승인, 실제 실행 결과를 구분해 기록하며, AI 제안을 결정으로 자동 확정하지 않습니다.","en":"AI research and proposals, admin approvals and real outcomes are recorded separately; AI never auto-confirms decisions.","ja":"AI research and proposals, admin approvals and real outcomes are recorded separately; AI never auto-confirms decisions."},"log":[{"at":"2026-12-13","kind":"research","agent":"travel","note":{"ko":"무안공항 폐쇄·퀸비틀 운항 중단·뉴카멜리아 운항 사실 조사(출처 첨부)","en":"Researched Muan closure, Queen Beetle suspension, New Camellia (sources attached)","ja":"Researched Muan closure, Queen Beetle suspension, New Camellia (sources attached)"},"approved":false},{"at":"2026-12-13","kind":"research","agent":"mission","note":{"ko":"현지 협력기관 7곳 초기 조사, 미검증 항목 확인필요 표시","en":"Initial research on 7 partners; unverified items flagged","ja":"Initial research on 7 partners; unverified items flagged"},"approved":false}]}}$seed$::jsonb))
+  on conflict(workspace_tenant_id,activity_key) do nothing;
+end $$;
