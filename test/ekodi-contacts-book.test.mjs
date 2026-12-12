@@ -148,7 +148,7 @@ test('two-way sync: pull Google contacts, keep local edits, push creates/updates
   entries = await loadEntries(env.DB, ['u1']);
   assert.deepEqual(entries.map(e => e.name).sort(), ['박은희(아내)', '새친구']);
   assert.ok(entries.every(e => !e.google.pending));
-  assert.equal((await owner()).sync_token, 'tok2');
+  assert.equal(env.DB.raw.prepare("SELECT sync_token FROM contacts_book_links WHERE owner_key='u1' AND account_id=7").get().sync_token, 'tok2');
   const update = calls.find(c => c[1].includes(':updateContact'));
   assert.match(update[1], /updatePersonFields=names,emailAddresses,phoneNumbers,organizations,birthdays,events,biographies,addresses/);
   // 로컬 삭제는 Google 에서도 삭제
@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-greet-12/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-multi-13/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -205,10 +205,10 @@ test('contacts page shows the signed-in account and guides a non-operator login 
   assert.match(app, /MAIL_GOOGLE_NOT_CONFIGURED:'Google 연결 열쇠 미등록/);
 });
 
-test('choosing another Google account in the select box is saved instead of snapping back', () => {
+test('choosing an account in the select box only selects it; linking is an explicit button (accounts no longer get mixed)', () => {
   const app = read('my/contacts/app.js');
-  assert.doesNotMatch(app, /\$\('googleAccount'\)\.addEventListener\('change',renderGoogle\)/);
-  assert.match(app, /addEventListener\('change',async\(\)=>\{\s*const id=Number\(\$\('googleAccount'\)\.value\);if\(!id\)return;\s*try\{await link\(id\);state\.google\.linkedAccountId=id;/);
+  assert.match(app, /\$\('googleAccount'\)\.addEventListener\('change',renderGoogle\)/);
+  assert.match(app, /\$\('linkGoogle'\)\.addEventListener\('click'/);
 });
 
 test('a stored Google secret that the current key cannot open is reported as not configured', async () => {
@@ -425,4 +425,52 @@ test('greeting history is keyed by contact, kind and date so it survives event i
   assert.match(app, /아직 안 보냄/);
   assert.match(app, /\/api\/contacts\/prefs/);
   assert.match(read('my/contacts/index.html'), /id="blessingFooter"/);
+});
+
+test('several Google accounts sync separately: an edit goes back only to the account it came from', async t => {
+  const env = await seededEnv();
+  const enc2 = await encryptMailCredential(env, { refreshToken: 'rt2' });
+  env.DB.raw.prepare("INSERT INTO mail_accounts (id,owner_type,owner_key,provider,email_address,connection_status) VALUES (8,'person','u1','gmail','cgma4989@gmail.com','connected')").run();
+  env.DB.raw.prepare('INSERT INTO mail_credentials (id,account_id,provider,credential_ciphertext,credential_iv,scopes) VALUES (?,?,?,?,?,?)').run('c2', 8, 'gmail', enc2.ciphertext, enc2.iv, `openid email ${GOOGLE_CONTACTS_SCOPE}`);
+  // 기본 계정을 cgma(8)로 바꾼 상태, topmaster(7)에서 온 연락처가 수정됨, 새 연락처도 하나
+  env.DB.raw.prepare('UPDATE contacts_book_owners SET google_account_id=8').run();
+  const ins = env.DB.raw.prepare("INSERT INTO contacts_book_entries (id,owner_key,name,google_account_id,google_resource_name,google_etag,local_dirty,created_at,updated_at) VALUES (?,?,?,?,?,?,1,'x','x')");
+  ins.run('11111111-1111-1111-1111-1111111111a7', 'u1', '교회.홍길동', 7, 'people/t1', 'e');
+  ins.run('11111111-1111-1111-1111-1111111111b0', 'u1', '새친구', null, null, null);
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init = {}) => {
+    const u = String(url);
+    const ok = b => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (u.startsWith('https://oauth2.googleapis.com/token')) return ok({ access_token: String(init.body).includes('rt2') ? 'AT-cgma' : 'AT-top' });
+    const auth = new Headers(init.headers).get('authorization');
+    calls.push([auth, init.method || 'GET', u.replace('https://people.googleapis.com/v1', '').split('?')[0]]);
+    if (u.includes('/people/me/connections')) return ok({ connections: [], nextSyncToken: 's' });
+    if (u.includes('people:createContact')) return ok({ resourceName: 'people/new', etag: 'n' });
+    if (u.includes(':updateContact')) return ok({ resourceName: 'people/t1', etag: 'e2' });
+    return ok({});
+  });
+  const owner = await env.DB.prepare("SELECT * FROM contacts_book_owners WHERE owner_key='u1'").first();
+  const r = await syncOwner(env, owner);
+  assert.equal(r.ok, true);
+  assert.deepEqual(calls.filter(c => c[1] !== 'GET'), [['Bearer AT-top', 'PATCH', '/people/t1:updateContact'], ['Bearer AT-cgma', 'POST', '/people:createContact']]);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM contacts_book_links WHERE owner_key='u1'").get().n, 2);
+  assert.equal(env.DB.raw.prepare("SELECT google_account_id g FROM contacts_book_entries WHERE name='새친구'").get().g, 8);
+});
+
+test('account list hides duplicate registrations, accepts company Google mail, bulk delete and no autofill', async () => {
+  const { dedupeAccounts } = await import('../ekodi-contacts.js');
+  const list = dedupeAccounts([
+    { id: 3, email_address: 'ekodisolar@gmail.com', connection_status: 'pending_oauth', scopes: '' },
+    { id: 9, email_address: 'EkodiSolar@gmail.com', connection_status: 'connected', scopes: GOOGLE_CONTACTS_SCOPE },
+    { id: 4, email_address: 'joseph@ekodi.kr', connection_status: 'connected', scopes: '' },
+  ]);
+  assert.deepEqual(list.map(a => [a.id, a.email]), [[9, 'EkodiSolar@gmail.com'], [4, 'joseph@ekodi.kr']]);
+  const html = read('my/contacts/index.html');
+  assert.match(html, /id="newGmail" name="ekodi-new-google-account" type="text" inputmode="email" autocomplete="off"/);
+  assert.match(html, /id="bulkDelete"/);
+  const app = read('my/contacts/app.js');
+  assert.doesNotMatch(app, /Gmail 주소를 입력해 주세요/);
+  assert.match(app, /\/api\/contacts\/bulk-delete/);
+  assert.match(app, /\$\('googleAccount'\)\.addEventListener\('change',renderGoogle\)/);
+  assert.match(read('ekodi-contacts.js'), /path === '\/bulk-delete'/);
 });

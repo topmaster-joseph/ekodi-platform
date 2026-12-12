@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261212-contacts-greet-12';
+import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261212-contacts-multi-13';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
 const config=window.EKODI_MY_CONFIG||{};
@@ -11,6 +11,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let state={entries:[],upcoming:[],google:{accounts:[]},reminders:{}};
 let editing=null;
 const LIST_LIMIT=200;
+let selectMode=false;const selected=new Set();let filteredIds=[];
 const CH={sms:'문자',copy:'복사',kakao:'카카오톡',manual:'직접 표시'};
 const shortDay=iso=>{const [y,m,d]=String(iso||'').split('-').map(Number);if(!m)return iso;const now=new Date(Date.now()+9*3600e3);return (y===now.getUTCFullYear()?'':`${String(y).slice(2)}.`)+`${m}.${d}`};
 let careState={targets:[],threshold:90};
@@ -64,24 +65,28 @@ function renderList(){
   const rf=$('renameFrom').value;
   $('renameFrom').innerHTML=[...counts].sort((a,b)=>a[0].localeCompare(b[0],'ko')).map(([x,n])=>`<option value="${esc(x)}"${x===(rf||g)?' selected':''}>${esc(x)} (${n})</option>`).join('');
   const all=state.entries.filter(e=>(!g||e.group===g)&&(!q||[e.name,e.group,e.organization,...e.phones.map(p=>p.value)].join(' ').toLowerCase().includes(q)));
+  filteredIds=all.map(e=>e.id);
   const rows=all.slice(0,LIST_LIMIT);
   $('listMore').hidden=all.length<=LIST_LIMIT;$('listMore').textContent=`${all.length}명 중 ${LIST_LIMIT}명만 보여 드립니다. 검색이나 분류로 좁혀 보세요.`;
   $('countBadge').textContent=`(${state.entries.length})`;
-  $('entryList').innerHTML=rows.length?rows.map(e=>`<li data-entry="${esc(e.id)}"><div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.lastContact?`<span class="ct-last">최근 ${esc(shortDay(e.lastContact.on))}(${esc(e.lastContact.label)})</span>`:''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
+  $('entryList').innerHTML=rows.length?rows.map(e=>`<li data-entry="${esc(e.id)}">${selectMode?`<input type="checkbox" class="ct-pick" data-pick="${esc(e.id)}"${selected.has(e.id)?' checked':''} aria-label="선택">`:''}<div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.lastContact?`<span class="ct-last">최근 ${esc(shortDay(e.lastContact.on))}(${esc(e.lastContact.label)})</span>`:''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
 }
 function renderGoogle(){
   const g=state.google,sel=$('googleAccount');
-  if(state.me&&/@(gmail|googlemail)\.com$/.test(state.me)&&!g.accounts.some(a=>a.email===state.me)&&!$('newGmail').value)$('newGmail').value=state.me;
+  const links=g.links||[];
   const current=Number(sel.value)||0;
   const preferred=(current&&g.accounts.some(a=>a.id===current)?current:0)||g.linkedAccountId||g.accounts.find(a=>a.email===state.me)?.id;
-  sel.innerHTML=g.accounts.length?g.accounts.map(a=>`<option value="${a.id}"${a.id===preferred?' selected':''}>${esc(a.email)}${a.contactsScope?' · 주소록 권한 있음':' · 주소록 권한 필요'}</option>`).join(''):'<option value="">등록된 Gmail이 없습니다 — 아래에서 추가</option>';
+  sel.innerHTML=g.accounts.length?g.accounts.map(a=>`<option value="${a.id}"${a.id===preferred?' selected':''}>${esc(a.email)}${a.contactsScope?' · 권한 있음':' · 권한 필요'}${links.some(l=>l.accountId===a.id)?' · 동기화 중':''}</option>`).join(''):'<option value="">등록된 Google 계정이 없습니다 — 아래에서 추가</option>';
   $('autoSync').checked=g.autoSync!==false;
   const acc=g.accounts.find(a=>a.id===Number(sel.value));
-  $('connectGoogle').textContent=acc?.contactsScope?'권한 다시 연결':'구글 주소록 권한 연결';
-  $('syncGoogle').disabled=!acc?.contactsScope;
-  $('unlinkGoogle').hidden=!g.linkedAccountId;
-  const when=g.lastSyncAt?new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(g.lastSyncAt)):'아직 없음';
-  if(!$('googleStatus').dataset.sticky)status('googleStatus',g.linkedAccountId?`연동됨 · 마지막 동기화 ${when}${g.lastError?` · 확인 필요: ${ERR[g.lastError]||g.lastError}`:''}`:'아직 연동하지 않았습니다.',g.lastError?'err':'');
+  const linked=links.some(l=>l.accountId===acc?.id);
+  $('connectGoogle').textContent=acc?.contactsScope?'권한 다시 연결':'주소록 권한 연결';
+  $('linkGoogle').hidden=!acc?.contactsScope||linked;
+  $('syncGoogle').disabled=!links.length;
+  $('unlinkGoogle').hidden=!links.length;
+  const when=t=>t?new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeStyle:'short'}).format(new Date(t)):'아직 없음';
+  $('linkList').innerHTML=links.length?links.map(l=>`<li><span><b>${esc(l.email)}</b>${l.isDefault?' <span class="ct-chip">기본</span>':''} · 연락처 ${l.contacts}명 · 마지막 ${when(l.lastSyncAt)}${l.pulling?' · 가져오는 중':''}${l.error?` · <span class="danger">${esc(ERR[l.error]||l.error)}</span>`:''}</span><span class="ct-row">${l.isDefault?'':`<button type="button" class="ghost" data-default="${l.accountId}">기본으로</button>`}<button type="button" class="ghost danger" data-unlink="${l.accountId}">해제</button></span></li>`).join(''):'<li><span class="ct-muted">아직 동기화 중인 계정이 없습니다. 아래에서 계정을 고르고 권한을 연결하세요.</span></li>';
+  if(!$('googleStatus').dataset.sticky)status('googleStatus',g.lastError?`확인 필요: ${ERR[g.lastError]||g.lastError}`:'',g.lastError?'err':'');
 }
 async function loadSetup(){
   try{
@@ -173,7 +178,20 @@ $('addButton').addEventListener('click',()=>openEditor());
 // 명단 줄 어디를 눌러도 편집창이 열린다(전화번호 링크는 그대로 전화).
 // 명단의 전화번호를 누르면 통화로 기록한다(실제 통화 여부는 휴대폰만 알 수 있어, 누른 날짜를 남긴다).
 function recordTouch(entryId,kind){if(!entryId)return;api(`/api/contacts/${entryId}/care`,{method:'POST',body:JSON.stringify({kind,on:today(),note:''})}).then(()=>{const e=state.entries.find(x=>x.id===entryId);if(e){e.lastContact={on:today(),kind,label:kind==='call'?'통화':'문자'};renderList()}}).catch(()=>{})}
-$('entryList').addEventListener('click',ev=>{const tel=ev.target.closest('a.tel');if(tel){recordTouch(ev.target.closest('li[data-entry]')?.dataset.entry,'call');return}
+function renderSelect(){$('selectBar').hidden=!selectMode;$('selectMode').textContent=selectMode?'선택 끝내기':'여러 명 선택';$('selectCount').textContent=`${selected.size}명 선택`;$('bulkDelete').disabled=!selected.size}
+$('selectMode').addEventListener('click',()=>{selectMode=!selectMode;if(!selectMode)selected.clear();renderSelect();renderList()});
+$('selectAll').addEventListener('click',()=>{filteredIds.forEach(id=>selected.add(id));renderSelect();renderList()});
+$('selectNone').addEventListener('click',()=>{selected.clear();renderSelect();renderList()});
+$('bulkDelete').addEventListener('click',async()=>{
+  const ids=[...selected];if(!ids.length)return;
+  const linkedN=ids.filter(id=>state.entries.find(e=>e.id===id)?.google?.linked).length;
+  if(!confirm(`${ids.length}명을 에코디 주소록에서 삭제합니다.${linkedN?`\n그중 ${linkedN}명은 구글 주소록에서도 삭제됩니다.`:''}\n되돌릴 수 없습니다. 계속할까요?`))return;
+  try{const r=await api('/api/contacts/bulk-delete',{method:'POST',body:JSON.stringify({ids})});selected.clear();status('bulkState',`${r.deleted}명을 삭제했습니다.${r.googlePending?` 구글 주소록에서 ${r.googlePending}명을 지우는 중…`:''}`,'ok');await load();renderSelect();if(r.googlePending)syncAll()}
+  catch(e){status('bulkState',e.message,'err')}
+});
+$('entryList').addEventListener('change',ev=>{const id=ev.target?.dataset?.pick;if(!id)return;if(ev.target.checked)selected.add(id);else selected.delete(id);renderSelect()});
+$('entryList').addEventListener('click',ev=>{if(ev.target.closest('input.ct-pick'))return;if(selectMode&&!ev.target.closest('a,button')){const li=ev.target.closest('li[data-entry]');if(li){const id=li.dataset.entry;if(selected.has(id))selected.delete(id);else selected.add(id);renderSelect();renderList()}return}
+  const tel=ev.target.closest('a.tel');if(tel){recordTouch(ev.target.closest('li[data-entry]')?.dataset.entry,'call');return}
   if(ev.target.closest('a'))return;const li=ev.target.closest('li[data-entry]');const id=ev.target?.dataset?.edit||li?.dataset.entry;if(id)openEditor(state.entries.find(e=>e.id===id))});
 // ---------- 이름 일괄 바꾸기 ----------
 let repl=null;
@@ -314,20 +332,25 @@ document.querySelector('#tabs').addEventListener('click',ev=>{const b=ev.target.
 // ---------- 구글 연동 ----------
 async function link(accountId){return api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId,autoSync:$('autoSync').checked})})}
 // 선택한 계정을 바로 연동 계정으로 저장한다(다시 그릴 때 이전 계정으로 되돌아가지 않도록).
-$('googleAccount').addEventListener('change',async()=>{
-  const id=Number($('googleAccount').value);if(!id)return;
-  try{await link(id);state.google.linkedAccountId=id;renderGoogle();status('googleStatus','연동할 Google 계정을 바꿨습니다.','ok');loadSetup()}
-  catch(error){status('googleStatus',error.message,'err')}
+// 계정을 고르기만 해서는 아무것도 바뀌지 않는다(예전에는 고르자마자 연동 계정이 바뀌어 주소록이 섞였다).
+$('googleAccount').addEventListener('change',renderGoogle);
+$('linkGoogle').addEventListener('click',async()=>{const id=Number($('googleAccount').value);if(!id)return;try{await api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:id,makeDefault:!(state.google.links||[]).length,autoSync:$('autoSync').checked})});await load();syncAll()}catch(e){status('googleStatus',e.message,'err')}});
+$('linkList').addEventListener('click',async ev=>{
+  const def=ev.target?.dataset?.default,un=ev.target?.dataset?.unlink;
+  try{
+    if(def){await api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:Number(def),makeDefault:true,autoSync:$('autoSync').checked})});await load();status('googleStatus','새로 만드는 연락처는 이제 이 계정에 저장됩니다.','ok')}
+    if(un){if(!confirm('이 계정의 동기화를 해제할까요? 에코디 주소록의 연락처는 그대로 남고, 구글에서 지우지도 않습니다.'))return;await api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:Number(un),remove:true})});await load()}
+  }catch(e){status('googleStatus',e.message,'err')}
 });
 $('addGmail').addEventListener('click',async()=>{
   const email=$('newGmail').value.trim().toLowerCase();
-  if(!/@(gmail|googlemail)\.com$/.test(email)){status('googleStatus','Gmail 주소를 입력해 주세요.','err');return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){status('googleStatus','Google 계정 메일 주소를 입력해 주세요(Gmail 또는 joseph@ekodi.kr 같은 회사 메일).','err');return}
   try{await api('/api/mail/control/accounts',{method:'POST',body:JSON.stringify({emailAddress:email,scope:'person',provider:'gmail',displayName:email})});$('newGmail').value='';await load();status('googleStatus','계정을 추가했습니다. 「구글 주소록 권한 연결」을 눌러 주세요.','ok')}
   catch(error){status('googleStatus',error.message,'err')}
 });
 $('connectGoogle').addEventListener('click',async()=>{
   const id=Number($('googleAccount').value);if(!id){status('googleStatus','먼저 Gmail 계정을 추가해 주세요.','err');return}
-  try{await link(id);const r=await api(`/api/mail/control/accounts/${id}/connect/google`,{method:'POST',body:JSON.stringify({capability:'contacts'})});location.assign(r.authorizeUrl)}
+  try{await api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:id,makeDefault:!(state.google.links||[]).length,autoSync:$('autoSync').checked})});const r=await api(`/api/mail/control/accounts/${id}/connect/google`,{method:'POST',body:JSON.stringify({capability:'contacts'})});location.assign(r.authorizeUrl)}
   catch(error){
     if(error.code==='MAIL_GOOGLE_NOT_CONFIGURED'){const ready=await loadSetup();status('googleStatus',ready===null?'Google 연결 열쇠가 아직 등록되지 않았습니다. 최고관리자 계정으로 등록해 주세요.':'위 「처음 한 번만」 단계를 먼저 마쳐 주세요.','err');$('gSetup').scrollIntoView({behavior:'smooth',block:'start'})}
     else status('googleStatus',error.message,'err')}
@@ -335,7 +358,6 @@ $('connectGoogle').addEventListener('click',async()=>{
 async function syncAll(){
   $('syncGoogle').disabled=true;$('googleStatus').dataset.sticky='1';
   try{
-    const id=Number($('googleAccount').value);if(id&&id!==state.google.linkedAccountId)await link(id);
     const total={pulled:0,created:0,updated:0,deleted:0,removed:0};let waits=0;
     for(let round=1;round<=120;round+=1){
       status('googleStatus',`동기화 중… (${round}회차, 가져옴 ${total.pulled}건)`);
@@ -351,7 +373,7 @@ async function syncAll(){
   finally{delete $('googleStatus').dataset.sticky;$('syncGoogle').disabled=false;await load().catch(()=>{});}
 }
 $('syncGoogle').addEventListener('click',syncAll);
-$('autoSync').addEventListener('change',()=>{const id=Number($('googleAccount').value);if(id)link(id).catch(e=>status('googleStatus',e.message,'err'))});
+$('autoSync').addEventListener('change',()=>{const id=state.google.linkedAccountId;if(id)api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:id,makeDefault:true,autoSync:$('autoSync').checked})}).catch(e=>status('googleStatus',e.message,'err'))});
 $('unlinkGoogle').addEventListener('click',async()=>{if(!confirm('구글 연동을 끊을까요? 에코디 주소록 내용은 그대로 남습니다.'))return;await api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:null})});await load()});
 
 async function start(){

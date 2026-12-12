@@ -210,6 +210,7 @@ export async function ensureContactsSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_care_targets (entry_id TEXT PRIMARY KEY, owner_key TEXT NOT NULL, added_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_care_notes (id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, owner_key TEXT NOT NULL, kind TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', happened_on TEXT NOT NULL, created_at TEXT NOT NULL)`),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_contacts_book_care_notes_entry ON contacts_book_care_notes(entry_id, happened_on)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_links (owner_key TEXT NOT NULL, account_id INTEGER NOT NULL, sync_token TEXT, pull_state TEXT, last_pull_at TEXT, last_error TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, PRIMARY KEY(owner_key, account_id))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_greetings (id TEXT PRIMARY KEY, owner_key TEXT NOT NULL, entry_id TEXT NOT NULL, kind TEXT NOT NULL, occurrence TEXT NOT NULL, channel TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', sent_at TEXT NOT NULL)`),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_contacts_book_greetings_lookup ON contacts_book_greetings(owner_key, occurrence)'),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_prefs (owner_key TEXT PRIMARY KEY, signature TEXT NOT NULL DEFAULT '', footer TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)`),
@@ -293,21 +294,63 @@ export async function syncOwner(env, owner, options = {}) {
   try { return await syncOwnerLocked(env, owner, options); }
   finally { await env.DB.prepare('DELETE FROM contacts_book_sync_locks WHERE owner_key=? AND holder=?').bind(owner.owner_key, holder).run().catch(() => {}); }
 }
-async function syncOwnerLocked(env, owner, { fetchImpl } = {}) {
+// EKODI-CONTACTS-BOOK-015: 여러 Google 계정을 각각 따로 동기화한다.
+// 연락처마다 가져온 계정(google_account_id)으로만 보내므로, 다른 계정의 연락처가 엉뚱한 계정에 새로 만들어지지 않는다.
+// 새로 만든(아직 Google 에 없는) 연락처는 '기본 계정'(owners.google_account_id)으로 보낸다.
+export async function ensureLinks(db, owner, ownerKeys) {
+  let links = (await db.prepare('SELECT * FROM contacts_book_links WHERE owner_key=? ORDER BY account_id').bind(owner.owner_key).all()).results || [];
+  if (!links.length) {
+    const ids = new Set();
+    if (owner.google_account_id) ids.add(Number(owner.google_account_id));
+    for (const r of ((await db.prepare(`SELECT DISTINCT google_account_id AS id FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND google_account_id IS NOT NULL`).bind(...ownerKeys).all()).results || [])) ids.add(Number(r.id));
+    const now = new Date().toISOString();
+    for (const id of ids) {
+      const current = Number(owner.google_account_id) === id;
+      await db.prepare('INSERT OR IGNORE INTO contacts_book_links (owner_key,account_id,sync_token,pull_state,last_pull_at,last_error,created_at) VALUES (?,?,?,?,?,?,?)')
+        .bind(owner.owner_key, id, current ? (owner.sync_token || null) : null, current ? (owner.pull_state || null) : null, current ? (owner.last_pull_at || null) : null, '', now).run();
+    }
+    links = (await db.prepare('SELECT * FROM contacts_book_links WHERE owner_key=? ORDER BY account_id').bind(owner.owner_key).all()).results || [];
+  }
+  return links;
+}
+async function syncOwnerLocked(env, owner) {
   const db = env.DB;
   const ownerKeys = (() => { try { const k = JSON.parse(owner.person_keys || '[]'); return k.length ? k : [owner.owner_key]; } catch { return [owner.owner_key]; } })();
-  const account = await googleAccountFor(db, ownerKeys, owner.google_account_id);
-  if (!account) return { ok: false, code: 'CONTACTS_GOOGLE_NOT_LINKED' };
-  const auth = await googleAccessForAccount(env, db, account);
-  if (!hasGoogleContactsScope(auth.scopes)) return { ok: false, code: 'CONTACTS_SCOPE_REQUIRED' };
-  const token = auth.accessToken;
+  const links = await ensureLinks(db, owner, ownerKeys);
+  if (!links.length) return { ok: false, code: 'CONTACTS_GOOGLE_NOT_LINKED' };
+  const total = { ok: true, pulled: 0, removed: 0, created: 0, updated: 0, deleted: 0, conflictsKeptLocal: 0, fullResync: false, complete: true, accounts: [] };
+  let anyUsable = false;
+  for (const link of links) {
+    const account = await googleAccountFor(db, ownerKeys, link.account_id);
+    if (!account) continue;
+    let auth;
+    try { auth = await googleAccessForAccount(env, db, account); } catch (error) { total.accounts.push({ id: account.id, email: account.email_address, error: String(error?.code || error?.message || 'auth') }); continue; }
+    if (!hasGoogleContactsScope(auth.scopes)) { total.accounts.push({ id: account.id, email: account.email_address, error: 'CONTACTS_SCOPE_REQUIRED' }); continue; }
+    anyUsable = true;
+    const r = await syncAccount(db, owner, ownerKeys, link, account, auth.accessToken, Number(owner.google_account_id) === Number(account.id));
+    for (const k of ['pulled', 'removed', 'created', 'updated', 'deleted', 'conflictsKeptLocal']) total[k] += r[k] || 0;
+    if (r.fullResync) total.fullResync = true;
+    if (!r.complete) total.complete = false;
+    if (r.rateLimited) total.rateLimited = true;
+    if (r.pushErrors) total.pushErrors = (total.pushErrors || 0) + r.pushErrors;
+    total.accounts.push({ id: account.id, email: account.email_address, pulled: r.pulled, complete: r.complete });
+    if (r.rateLimited) break;
+  }
+  if (!anyUsable) return { ok: false, code: 'CONTACTS_SCOPE_REQUIRED', accounts: total.accounts };
+  total.pendingPush = Number((await db.prepare(`SELECT COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1`).bind(...ownerKeys).first())?.n || 0);
   const now = new Date().toISOString();
-  const result = { ok: true, pulled: 0, removed: 0, created: 0, updated: 0, deleted: 0, conflictsKeptLocal: 0, fullResync: false };
+  await db.prepare('UPDATE contacts_book_owners SET last_pull_at=?,last_push_at=?,last_error=?,updated_at=? WHERE owner_key=?')
+    .bind(now, now, total.pushErrors ? `보내기 실패 ${total.pushErrors}건(다음 동기화 때 다시 시도)` : '', now, owner.owner_key).run();
+  return total;
+}
+async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault) {
+  const now = new Date().toISOString();
+  const result = { pulled: 0, removed: 0, created: 0, updated: 0, deleted: 0, conflictsKeptLocal: 0, fullResync: false };
   // 1) 가져오기 — 한 번에 최대 PULL_PAGE_SIZE×MAX_PULL_PAGES 명, 남으면 다음 실행에서 이어서(pull_state).
-  let state = {}; try { state = JSON.parse(owner.pull_state || '{}') || {}; } catch { state = {}; }
-  let syncToken = state.pageToken ? String(state.syncToken || '') : String(owner.sync_token || '');
+  let state = {}; try { state = JSON.parse(link.pull_state || '{}') || {}; } catch { state = {}; }
+  let syncToken = state.pageToken ? String(state.syncToken || '') : String(link.sync_token || '');
   let pageToken = String(state.pageToken || ''), nextSyncToken = '', pages = 0, complete = false;
-  const existingRows = (await db.prepare(`SELECT id,google_resource_name,local_dirty FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND google_resource_name IS NOT NULL`).bind(...ownerKeys).all()).results || [];
+  const existingRows = (await db.prepare(`SELECT id,google_resource_name,local_dirty FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND google_account_id=? AND google_resource_name IS NOT NULL`).bind(...ownerKeys, account.id).all()).results || [];
   const byResource = new Map(existingRows.map(r => [r.google_resource_name, r]));
   while (pages < MAX_PULL_PAGES) {
     pages += 1;
@@ -329,7 +372,8 @@ async function syncOwnerLocked(env, owner, { fetchImpl } = {}) {
       }
       if (local?.local_dirty) { result.conflictsKeptLocal += 1; continue; }
       const entry = googlePersonToEntry(person); if (!entry) continue;
-      const already = local ? null : await db.prepare(`SELECT id,local_dirty FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND google_resource_name=?`).bind(...ownerKeys, rn).first();
+      const already = local ? null : await db.prepare(`SELECT id,local_dirty,google_account_id FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND google_resource_name=?`).bind(...ownerKeys, rn).first();
+      if (already && Number(already.google_account_id) !== Number(account.id)) continue; // 다른 계정의 같은 번호(드묾)는 건드리지 않음
       if (already?.local_dirty) { result.conflictsKeptLocal += 1; continue; }
       const id = local?.id || already?.id || crypto.randomUUID();
       const existingEvents = (local || already) ? ((await db.prepare('SELECT kind,calendar,month,day,remind_days FROM contacts_book_events WHERE entry_id=?').bind(id).all()).results || []) : [];
@@ -342,8 +386,9 @@ async function syncOwnerLocked(env, owner, { fetchImpl } = {}) {
     if (!pageToken) { complete = true; break; }
   }
   result.complete = complete;
-  // 2) 보내기(로컬에서 만든·고친·지운 연락처)
-  const dirty = (await db.prepare(`SELECT * FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1 ORDER BY updated_at LIMIT ${MAX_PUSH_PER_RUN}`).bind(...ownerKeys).all()).results || [];
+  // 2) 보내기 — 이 계정에서 온 연락처, 그리고 기본 계정이면 아직 Google 에 없는 새 연락처만.
+  const scope = isDefault ? '(google_account_id=? OR google_resource_name IS NULL)' : 'google_account_id=?';
+  const dirty = (await db.prepare(`SELECT * FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1 AND ${scope} ORDER BY updated_at LIMIT ${MAX_PUSH_PER_RUN}`).bind(...ownerKeys, account.id).all()).results || [];
   for (const row of dirty) {
     const full = await loadEntry(db, row);
     try {
@@ -374,11 +419,9 @@ async function syncOwnerLocked(env, owner, { fetchImpl } = {}) {
       result.pushErrors = (result.pushErrors || 0) + 1;
     }
   }
-  result.pendingPush = Number((await db.prepare(`SELECT COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1`).bind(...ownerKeys).first())?.n || 0);
-  // 보낸 변경분이 다음 가져오기에서 '내 변경'으로 다시 내려와도 같은 내용이므로 덮어써도 안전하다.
   const pullState = complete ? null : JSON.stringify({ pageToken, syncToken });
-  await db.prepare('UPDATE contacts_book_owners SET sync_token=?,pull_state=?,last_pull_at=?,last_push_at=?,last_error=?,updated_at=? WHERE owner_key=?')
-    .bind(complete ? (nextSyncToken || null) : (owner.sync_token || null), pullState, now, now, result.pushErrors ? `보내기 실패 ${result.pushErrors}건(다음 동기화 때 다시 시도)` : '', now, owner.owner_key).run();
+  await db.prepare('UPDATE contacts_book_links SET sync_token=?,pull_state=?,last_pull_at=?,last_error=? WHERE owner_key=? AND account_id=?')
+    .bind(complete ? (nextSyncToken || null) : (link.sync_token || null), pullState, now, result.pushErrors ? `보내기 실패 ${result.pushErrors}건` : '', owner.owner_key, account.id).run();
   return result;
 }
 
@@ -548,6 +591,30 @@ export async function loadPrefs(db, ownerKeys) {
 }
 export const GREETING_CHANNELS = Object.freeze({ sms: '문자', copy: '복사', kakao: '카카오톡', manual: '직접 표시' });
 
+// 같은 주소가 여러 번 등록돼 있어도(두 로그인 계정이 각각 등록한 경우 등) 목록에는 하나만 — 주소록 권한·연결된 것을 우선.
+export function dedupeAccounts(rows) {
+  const best = new Map();
+  const score = a => (hasGoogleContactsScope(a.scopes) ? 4 : 0) + (a.connection_status === 'connected' ? 2 : 0);
+  for (const a of rows) {
+    const key = String(a.email_address || '').toLowerCase();
+    const cur = best.get(key);
+    if (!cur || score(a) > score(cur) || (score(a) === score(cur) && Number(a.id) < Number(cur.id))) best.set(key, a);
+  }
+  return [...best.values()].sort((x, y) => String(x.email_address).localeCompare(String(y.email_address)))
+    .map(a => ({ id: Number(a.id), email: a.email_address, status: a.connection_status, contactsScope: hasGoogleContactsScope(a.scopes) }));
+}
+async function linkSummary(db, owner, keys) {
+  if (!owner) return [];
+  const links = await ensureLinks(db, owner, keys);
+  const counts = new Map(((await db.prepare(`SELECT google_account_id AS id, COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(keys)}) AND deleted=0 AND google_account_id IS NOT NULL GROUP BY google_account_id`).bind(...keys).all()).results || []).map(r => [Number(r.id), Number(r.n)]));
+  const out = [];
+  for (const l of links) {
+    const a = await db.prepare('SELECT email_address FROM mail_accounts WHERE id=?').bind(l.account_id).first();
+    out.push({ accountId: Number(l.account_id), email: a?.email_address || '(삭제된 계정)', isDefault: Number(owner.google_account_id) === Number(l.account_id), lastSyncAt: l.last_pull_at || null, error: l.last_error || '', contacts: counts.get(Number(l.account_id)) || 0, pulling: Boolean(l.pull_state) });
+  }
+  return out;
+}
+
 // ---------- HTTP ----------
 export async function handleContacts(request, env) {
   const url = new URL(request.url);
@@ -580,7 +647,8 @@ export async function handleContacts(request, env) {
     const prefs = await loadPrefs(env.DB, keys);
     return json({ ok: true, me: actor.email, entries, careIds, upcoming, prefs, today: kstToday(),
       google: { linkedAccountId: owner?.google_account_id || null, autoSync: Boolean(owner?.auto_sync ?? 1), lastSyncAt: owner?.last_pull_at || null, lastError: owner?.last_error || '',
-        accounts: accounts.map(a => ({ id: Number(a.id), email: a.email_address, status: a.connection_status, contactsScope: hasGoogleContactsScope(a.scopes) })) },
+        accounts: dedupeAccounts(accounts),
+        links: await linkSummary(env.DB, owner, keys) },
       reminders: { push: operatorPushEmails(env).includes(actor.email), time: '매일 08:00' } });
   }
   if (request.method === 'POST' && (path === '/' || path === '')) {
@@ -638,6 +706,26 @@ export async function handleContacts(request, env) {
     await env.DB.prepare(`DELETE FROM contacts_book_greetings WHERE id=? AND owner_key IN (${inList(keys)})`).bind(greetingDel[1], ...keys).run();
     return json({ ok: true });
   }
+  if (request.method === 'POST' && path === '/bulk-delete') {
+    const body = await readJson(request);
+    const ids = [...new Set((Array.isArray(body?.ids) ? body.ids : []).map(String).filter(id => /^[0-9a-f-]{36}$/i.test(id)))].slice(0, 3000);
+    if (!ids.length) return json({ error: '삭제할 명단을 골라 주세요.', code: 'NOTHING_SELECTED' }, 400);
+    let deleted = 0, googlePending = 0;
+    const nowIso = new Date().toISOString();
+    for (let i = 0; i < ids.length; i += 80) {
+      const chunk = ids.slice(i, i + 80);
+      const rows = (await env.DB.prepare(`SELECT id,google_resource_name FROM contacts_book_entries WHERE owner_key IN (${inList(keys)}) AND deleted=0 AND id IN (${inList(chunk)})`).bind(...keys, ...chunk).all()).results || [];
+      const statements = [];
+      for (const r of rows) {
+        // 구글에 있는 연락처는 '삭제 예정'으로 표시 → 다음 동기화가 그 계정에서 지운 뒤 완전히 없앤다.
+        if (r.google_resource_name) { statements.push(env.DB.prepare('UPDATE contacts_book_entries SET deleted=1,local_dirty=1,updated_at=? WHERE id=?').bind(nowIso, r.id)); googlePending += 1; }
+        else statements.push(...deleteEntryStatements(env.DB, r.id));
+        deleted += 1;
+      }
+      if (statements.length) await env.DB.batch(statements);
+    }
+    return json({ ok: true, deleted, googlePending });
+  }
   if (request.method === 'POST' && path === '/names/replace') {
     const body = await readJson(request);
     const r = await replaceNames(env.DB, keys, body?.find, body?.to, { apply: body?.apply === true, ids: Array.isArray(body?.ids) ? body.ids.slice(0, 2000) : null, linked: Boolean(owner?.google_account_id) });
@@ -686,14 +774,28 @@ export async function handleContacts(request, env) {
   }
   if (request.method === 'POST' && path === '/google/link') {
     const body = await readJson(request);
-    if (body?.accountId === null) { await env.DB.prepare('UPDATE contacts_book_owners SET google_account_id=NULL,sync_token=NULL,pull_state=NULL,updated_at=? WHERE owner_key=?').bind(new Date().toISOString(), owner.owner_key).run(); return json({ ok: true, linked: false }); }
+    const nowIso = new Date().toISOString();
+    await ensureLinks(env.DB, owner, keys);
+    if (body?.accountId === null) {
+      await env.DB.batch([env.DB.prepare('DELETE FROM contacts_book_links WHERE owner_key=?').bind(owner.owner_key), env.DB.prepare('UPDATE contacts_book_owners SET google_account_id=NULL,sync_token=NULL,pull_state=NULL,updated_at=? WHERE owner_key=?').bind(nowIso, owner.owner_key)]);
+      return json({ ok: true, linked: false });
+    }
     const account = await googleAccountFor(env.DB, keys, body?.accountId);
-    if (!account) return json({ error: '본인의 Gmail 계정을 선택해 주세요.', code: 'ACCOUNT_NOT_FOUND' }, 404);
+    if (!account) return json({ error: '본인의 Google 계정을 선택해 주세요.', code: 'ACCOUNT_NOT_FOUND' }, 404);
+    if (body?.remove === true) {
+      await env.DB.prepare('DELETE FROM contacts_book_links WHERE owner_key=? AND account_id=?').bind(owner.owner_key, account.id).run();
+      if (Number(owner.google_account_id) === Number(account.id)) {
+        const next = await env.DB.prepare('SELECT account_id FROM contacts_book_links WHERE owner_key=? ORDER BY account_id LIMIT 1').bind(owner.owner_key).first();
+        await env.DB.prepare('UPDATE contacts_book_owners SET google_account_id=?,updated_at=? WHERE owner_key=?').bind(next?.account_id ?? null, nowIso, owner.owner_key).run();
+      }
+      return json({ ok: true, removed: Number(account.id) });
+    }
+    await env.DB.prepare("INSERT OR IGNORE INTO contacts_book_links (owner_key,account_id,last_error,created_at) VALUES (?,?,'',?)").bind(owner.owner_key, account.id, nowIso).run();
     const autoSync = body?.autoSync === false ? 0 : 1;
-    const changed = Number(owner.google_account_id || 0) !== Number(account.id);
-    await env.DB.prepare(`UPDATE contacts_book_owners SET google_account_id=?,auto_sync=?,${changed ? 'sync_token=NULL,pull_state=NULL,' : ''}updated_at=? WHERE owner_key=?`).bind(account.id, autoSync, new Date().toISOString(), owner.owner_key).run();
-    // 연결 전에 만든 로컬 연락처도 Google 로 올라가도록 표시
-    if (changed) await env.DB.prepare(`UPDATE contacts_book_entries SET local_dirty=1 WHERE owner_key IN (${inList(keys)}) AND google_resource_name IS NULL AND deleted=0`).bind(...keys).run();
+    // 기본 계정 = 새로 만든 연락처가 올라갈 계정. 다른 계정의 동기화 상태는 그대로 둔다.
+    if (body?.makeDefault !== false || !owner.google_account_id) await env.DB.prepare('UPDATE contacts_book_owners SET google_account_id=?,auto_sync=?,updated_at=? WHERE owner_key=?').bind(account.id, autoSync, nowIso, owner.owner_key).run();
+    else await env.DB.prepare('UPDATE contacts_book_owners SET auto_sync=?,updated_at=? WHERE owner_key=?').bind(autoSync, nowIso, owner.owner_key).run();
+    await env.DB.prepare(`UPDATE contacts_book_entries SET local_dirty=1 WHERE owner_key IN (${inList(keys)}) AND google_resource_name IS NULL AND deleted=0`).bind(...keys).run();
     return json({ ok: true, linked: true, accountId: Number(account.id) });
   }
   if (request.method === 'POST' && path === '/google/sync') {

@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-greet-12">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-multi-13">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -47,6 +47,9 @@
         <button id="addButton" type="button" class="primary">+ 새 연락처</button>
       </div>
       <div id="groupChips" class="ct-chips" aria-label="분류별 보기"></div>
+      <div class="ct-row"><button id="selectMode" type="button" class="ghost">여러 명 선택</button>
+        <span id="selectBar" class="ct-row" hidden><button id="selectAll" type="button" class="ghost">검색 결과 전체 선택</button><button id="selectNone" type="button" class="ghost">선택 해제</button><span id="selectCount" class="ct-muted"></span><button id="bulkDelete" type="button" class="ghost danger">선택한 명단 삭제</button></span></div>
+      <p id="bulkState" class="ct-status"></p>
       <details id="groupTools" class="ct-setup ct-tools">
         <summary>분류 관리 — 이름 앞부분까지 함께 바뀝니다</summary>
         <div class="ct-row"><select id="renameFrom" aria-label="바꿀 분류"></select><span>→</span><input id="renameTo" maxlength="30" placeholder="새 분류 이름(비우면 분류 없앰)" aria-label="새 분류 이름"></div>
@@ -84,15 +87,19 @@
         <div class="ct-row"><input id="gSecret" type="password" autocomplete="off" placeholder="GOCSPX-..." aria-label="Google 클라이언트 보안 비밀번호"><button id="gSave" type="button" class="primary">등록</button></div>
         <p id="gSetupState" class="ct-status"></p>
       </div>
-      <div class="ct-row"><label>Google 계정 <select id="googleAccount"></select></label></div>
-      <div class="ct-row"><input id="newGmail" type="email" placeholder="다른 Gmail 추가(예: name@gmail.com)" aria-label="Gmail 주소"><button id="addGmail" type="button" class="ghost">계정 추가</button></div>
+      <strong>동기화 중인 Google 계정</strong>
+      <ul id="linkList" class="ct-notes"></ul>
+      <p class="ct-muted">계정마다 따로 맞춥니다 — 각 연락처는 가져온 계정으로만 돌아가고, 새로 만든 연락처는 「기본」 계정에 저장됩니다.</p>
+      <div class="ct-row"><label>계정 고르기 <select id="googleAccount"></select></label>
+        <button id="connectGoogle" type="button" class="primary">주소록 권한 연결</button>
+        <button id="linkGoogle" type="button" class="ghost">동기화에 추가</button></div>
+      <div class="ct-row"><input id="newGmail" name="ekodi-new-google-account" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="다른 Google 계정 추가 (Gmail 또는 joseph@ekodi.kr 같은 회사 메일)" aria-label="Google 계정 주소"><button id="addGmail" type="button" class="ghost">계정 추가</button></div>
       <div class="ct-row">
-        <button id="connectGoogle" type="button" class="primary">구글 주소록 권한 연결</button>
-        <button id="syncGoogle" type="button" class="ghost">지금 동기화</button>
+        <button id="syncGoogle" type="button" class="ghost">지금 동기화(모든 계정)</button>
         <label class="ct-check"><input id="autoSync" type="checkbox" checked> 자동 동기화</label>
       </div>
       <p id="googleStatus" class="ct-status"></p>
-      <button id="unlinkGoogle" type="button" class="ghost danger">구글 연동 끊기(주소록은 남김)</button>
+      <button id="unlinkGoogle" type="button" class="ghost danger">모든 구글 연동 끊기(주소록은 남김)</button>
     </section>
 
     <dialog id="blessing" class="ct-editor" aria-labelledby="blessingTitle">
@@ -150,6 +157,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-greet-12"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-multi-13"></script>
 </body>
 </html>
