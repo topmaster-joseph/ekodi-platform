@@ -8,21 +8,25 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  if(!tabs.length||tabs.some(t=>!panels.some(p=>p.id===t.dataset.christmasTab)))return;
  nav.setAttribute('role','tablist');
  tabs.forEach(t=>{t.id='christmas-tab-'+t.dataset.christmasTab;t.setAttribute('role','tab');t.setAttribute('aria-controls',t.dataset.christmasTab);});
- panels.forEach(p=>{p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','christmas-tab-'+p.id);p.tabIndex=0;});
+ panels.forEach(p=>{p.setAttribute('role','tabpanel');if(tabs.some(t=>t.dataset.christmasTab===p.id))p.setAttribute('aria-labelledby','christmas-tab-'+p.id);else if(!p.getAttribute('aria-label'))p.setAttribute('aria-label',p.querySelector('h2')?.textContent||p.id);p.tabIndex=0;});
  function show(id,focus=false){
-  const selected=tabs.find(t=>t.dataset.christmasTab===id)||tabs[0];
-  tabs.forEach(t=>{const active=t===selected;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;});
-  panels.forEach(p=>{p.hidden=p.id!==selected.dataset.christmasTab;});
-  if(focus)selected.focus();
+  // A panel without its own tab (e.g. #apply, opened from the hero buttons) shows with no tab selected.
+  const loose=!tabs.some(t=>t.dataset.christmasTab===id)&&panels.some(p=>p.id===id);
+  const selected=loose?null:(tabs.find(t=>t.dataset.christmasTab===id)||tabs[0]);
+  const target=loose?id:selected.dataset.christmasTab;
+  tabs.forEach(t=>{const active=t===selected;t.setAttribute('aria-selected',String(active));t.tabIndex=active||(!selected&&t===tabs[0])?0:-1;});
+  panels.forEach(p=>{p.hidden=p.id!==target;});
+  if(focus&&selected)selected.focus();
+  if(!selected)return;
   if(nav.scrollWidth>nav.clientWidth){const l=selected.offsetLeft-nav.offsetLeft,r=l+selected.offsetWidth;if(l<nav.scrollLeft)nav.scrollLeft=l-8;else if(r>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=r-nav.clientWidth+8;}
  }
  // Sticky tab bar: sit just below a sticky/fixed site header, and keep the active tab visible.
  function stickyTop(){let h=0;document.querySelectorAll('header').forEach(x=>{const st=getComputedStyle(x);if((st.position==='sticky'||st.position==='fixed')&&x.getBoundingClientRect().top<=1&&!nav.contains(x))h=Math.max(h,x.getBoundingClientRect().bottom);});root.style.setProperty('--christmas-tabs-top',Math.max(0,Math.round(h))+'px');return h;}
  stickyTop();addEventListener('resize',stickyTop);addEventListener('scroll',()=>{if(!stickyTop.q){stickyTop.q=requestAnimationFrame(()=>{stickyTop.q=0;stickyTop();});}},{passive:true});
  function reveal(){const p=panels.find(x=>!x.hidden);if(!p)return;const top=stickyTop()+nav.getBoundingClientRect().height+8;const y=p.getBoundingClientRect().top;if(y<top||y>innerHeight*0.6)scrollTo({top:Math.max(0,scrollY+y-top),behavior:'auto'});}
- function current(){return location.hash.slice(1);}
+ function current(){const h=location.hash.slice(1);if(h)return h;const o=new URLSearchParams(location.search).get('open');return o&&/^[a-z-]{2,30}$/.test(o)?o:'';}
  function select(id,focus=false){show(id,focus);if(current()!==id)history.pushState(null,'','#'+id);}
- root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);if(!tabs.some(t=>t.dataset.christmasTab===id))return;e.preventDefault();select(id);reveal();});
+ root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);if(!panels.some(p=>p.id===id))return;e.preventDefault();select(id);reveal();});
  nav.addEventListener('keydown',e=>{const i=tabs.indexOf(e.target);if(i<0)return;let next;if(e.key==='ArrowRight'||e.key==='ArrowDown')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft'||e.key==='ArrowUp')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else if(e.key===' '||e.key==='Enter')next=i;else return;e.preventDefault();select(tabs[next].dataset.christmasTab,true);});
  window.addEventListener('hashchange',()=>show(current()));window.addEventListener('popstate',()=>show(current()));show(current());
 })();
@@ -162,9 +166,26 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  async function check(){
   const n=++seq,token=window.EKODIMissionAuth?.getToken?.()||'';box.hidden=true;if(!token)return;
   try{const r=await fetch(API+'/rest/v1/rpc/is_platform_admin',{method:'POST',headers:{apikey:KEY,authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',credentials:'omit'});
-   const ok=r.ok&&(await r.json())===true;if(n!==seq||(window.EKODIMissionAuth?.getToken?.()||'')!==token)return;box.hidden=!ok;}catch{box.hidden=true;}
+   const ok=r.ok&&(await r.json())===true;if(n!==seq||(window.EKODIMissionAuth?.getToken?.()||'')!==token)return;box.hidden=!ok;document.querySelectorAll('[data-christmas-order-admin]').forEach(x=>x.hidden=!ok);}catch{box.hidden=true;}
  }
  window.addEventListener('storage',e=>{if(!e.key||e.key==='sb-renzehysxirjilvdxacv-auth-token')check();});
  window.addEventListener('ekodi:auth-changed',check);
  setTimeout(check,400);check();
+})();
+
+// Order-of-service sheets: print only the chosen sheet, and open the shared EKODI live viewer on demand.
+(()=>{const root=document.querySelector('.christmas-order-sheets');if(!root)return;
+ root.addEventListener('click',e=>{const p=e.target.closest('[data-christmas-print]');if(p){const id=p.dataset.christmasPrint;document.documentElement.dataset.christmasPrint=id;
+  const done=()=>{delete document.documentElement.dataset.christmasPrint;removeEventListener('afterprint',done);};addEventListener('afterprint',done);window.print();setTimeout(()=>{if(document.documentElement.dataset.christmasPrint===id&&!matchMedia('print').matches)done();},1500);return;}
+  const l=e.target.closest('[data-christmas-live-open]');if(!l)return;const box=root.querySelector('[data-christmas-live="'+l.dataset.christmasLiveOpen+'"]');if(!box)return;
+  if(!box.querySelector('iframe')){const f=document.createElement('iframe');f.src='/live/church/?mode=viewer&embed=church-online';f.title='에코디 라이브 방송';f.loading='lazy';f.allow='autoplay; fullscreen; picture-in-picture';f.allowFullscreen=true;box.append(f);}
+  box.hidden=!box.hidden;l.textContent=box.hidden?'라이브 방송 보기':'라이브 방송 닫기';});
+})();
+
+// Photo step tabs: each step shows only its own photos. Without JS every step stays visible.
+(()=>{const box=document.querySelector('[data-christmas-photo-steps]');if(!box)return;
+ const tabs=[...box.querySelectorAll('[data-photo-step]')],panels=[...box.querySelectorAll('[data-photo-panel]')];
+ const show=(key,focus)=>{tabs.forEach(b=>{const on=b.dataset.photoStep===key;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;if(on&&focus)b.focus();});panels.forEach(p=>p.hidden=p.dataset.photoPanel!==key);};
+ box.classList.add('is-tabbed');show(tabs[0]?.dataset.photoStep);
+ tabs.forEach((b,i)=>{b.addEventListener('click',()=>show(b.dataset.photoStep));b.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();show(tabs[(i+d+tabs.length)%tabs.length].dataset.photoStep,true);});});
 })();

@@ -1,6 +1,6 @@
-# EKODI Platform Constitution v1.27.12
+# EKODI Platform Constitution v1.27.13
 
-Effective: 2026-12-07
+Effective: 2026-12-12
 
 This constitution is the highest architecture and operations rule for EKODI Platform. Existing validators remain authoritative implementation guards; this document unifies their intent and governs future changes.
 
@@ -150,6 +150,18 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - Site administrator authority is site-scoped and cannot propagate to another site without an explicit EKODI membership/capability grant for that target site.
 - These conditions apply to current and future user services and are merge-blocking through `validate:membership` and `validate:constitution`.
 - Machine-readable authority: `governance/constitution/constitution.json` -> `universalFreeIdentityPolicy` and `config/universal-membership.json` -> `enforcedLoginInheritance`.
+
+## 3A-3. Unified Authentication = EKODI ID Only; Consent-Based Information Sharing Constitution (v1.27.13, 2026-12-12 — owner-approved, mandatory, inherited)
+- **Owner decision (2026-12-12):** "에코디통합인증은 ID만 해당하고 나머지 추가 정보제공은 동의한 경우에 한해 계속 공유하는 것으로 하고 그렇지 않으면 통합인증ID를 제외하고 모두 해당사이트 권한에 근거해서 진행". The overriding requirement is legal compliance (개인정보 보호법, PIPA).
+- **Unified authentication carries the EKODI ID only.** What the central identity layer shares with every site is limited to: the EKODI ID (Person identifier), the fact and method of authentication, and session/security state. Nothing else is shared by default.
+- **Login identifier is authentication, not profile.** The verified login email or provider account identifier may be used by a site only to match the person to that site's own records and for account-security notices; showing it to others or any other use follows that site's own consent.
+- **Every other item is consent-gated.** Name, contact, address, birth date, affiliation, photo, verification results (본인인증·성인확인) and any other profile data are shared with a site only after the person consents for that site, per item. Consent continues to apply to later visits until withdrawn; withdrawal stops all future sharing immediately and is as easy as giving consent.
+- **Without consent, the site stands alone.** Except for the EKODI ID, every site operates only on its own site-scoped membership, data, grades and permissions. Data a person entered on one site is never visible to another site, including another site of the same operator, without that consent.
+- **Different operators are third parties to each other.** Sites run by different subjects (에코디교회, 에코디선교회, 에코디비즈, 협동조합, 상인회, 주민협의체, 동문회 등) treat each other as third parties under PIPA §17. A sharing consent screen must state: recipient, purpose, items, retention period, the right to refuse and any consequence of refusal (PIPA §17②).
+- **Refusal costs nothing essential.** Declining optional sharing never blocks EKODI ID login or meaningful FREE access (Section 3A-2). Sites ask only for items they need, at the moment they need them.
+- **Never auto-shared:** sensitive information (PIPA §23) and unique identifiers (PIPA §24) require separate, explicit consent per site; resident registration numbers are never collected through profile sharing.
+- **Records and separation:** every consent and withdrawal records person, site/operator, items, notice version and time. Leaving a site is separate from deleting the EKODI ID. Administrator roles, including the super administrator, never bypass a person's sharing choice; existing super administrator platform authority (Section 3A-0, 8D) is unchanged.
+- Machine-readable authority: `governance/constitution/constitution.json#unifiedIdentityConsentSharingPolicy`; enforcement `scripts/validate-constitution.mjs`, `test/unified-identity-consent-sharing.test.mjs`. Rollback: revert this amendment PR and restore v1.27.12; no data migration is included.
 
 ## 3A-2. Universal Meaningful FREE Access and Affordable Service Subscription Constitution
 - Every current and future first-party public EKODI user service and feature site inherits a meaningful FREE entitlement upon verified EKODI ID authentication through any approved login method. No repeat signup or subscription may be required for meaningful core functions. Guest public information and existing public participation remain accessible under Section 2A.

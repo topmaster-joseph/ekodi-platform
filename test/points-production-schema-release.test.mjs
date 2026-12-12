@@ -56,5 +56,5 @@ test('follow-up release plans only migrations missing from the ledger',()=>{
   const sql=buildPlan(dir,undefined,applied);
   assert.equal((sql.match(/INSERT INTO supabase_migrations\.schema_migrations/g)||[]).length,1);
   assert.match(sql,new RegExp(all.at(-1).file));
-  assert.match(sql,/idea_rewards/);
+  assert.match(sql,/member_donations/);
 });

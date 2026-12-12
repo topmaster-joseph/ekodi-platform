@@ -6,6 +6,7 @@
 // are not connected are labelled as such, never shown as connected.
 import { sources, indicators, countries, regionPath, worldBankRequest, normalizeWorldBank, comparability } from './stats-foundry/public-statistics.mjs';
 import { analyze, ENGINE_VERSION, LIMITS } from './stats-foundry/analysis-engine.mjs';
+import { ASOS_STATIONS, storeBoundaryUrl, storeListUrl, asosUrl, datagokrCacheId, parseStoreText, parseAsosText, normalizeAsos, summarizeStores } from './stats-foundry/datagokr.mjs';
 import { SGIS_PROVINCE_NAMES, sgisAuthUrl, sgisStatsUrl, sgisCacheId, parseSgisAuth, parseSgisStats, normalizeSgisRows, findByName } from './stats-foundry/sgis.mjs';
 import { ECOS_SERIES, ecosUrl, ecosCacheId, parseEcos, normalizeEcos, ym as ecosYm } from './stats-foundry/ecos.mjs';
 import { KOSIS_POPULATION, DEFAULT_KOSIS_REGIONS, kosisUrl, kosisCacheId, parseKosisRows, regionIndex, resolveRegions, normalizeKosisSeries, predecessorNames, shiftMonth, stitchSeries } from './stats-foundry/kosis.mjs';
@@ -62,7 +63,7 @@ export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>D
     throw Object.assign(new Error('upstream_unavailable'),{status:502,cause:error});
   }
 }
-const LIVE_KEYS=Object.freeze({kosis:['KOSIS_API_KEY'],ecos:['ECOS_API_KEY'],sgis:['SGIS_CONSUMER_KEY','SGIS_CONSUMER_SECRET']});
+const LIVE_KEYS=Object.freeze({kosis:['KOSIS_API_KEY'],ecos:['ECOS_API_KEY'],sgis:['SGIS_CONSUMER_KEY','SGIS_CONSUMER_SECRET'],'public-data':['DATA_GO_KR_SERVICE_KEY'],'kma-data':['DATA_GO_KR_SERVICE_KEY']});
 function liveSources(env){const has=k=>Boolean(env&&typeof env[k]==='string'&&env[k].trim());return sources.map(s=>LIVE_KEYS[s.id]&&LIVE_KEYS[s.id].every(has)?{...s,mode:'live_adapter'}:s)}
 // 연결 상태는 정적 목록이 아니라 실제 인증키 유무로 판단한다(2026-12-11: KOSIS 연결 후에도 '인증키 필요'로 표시되던 문제).
 export function statsHealth(now=Date.now(),env={}){
@@ -142,7 +143,7 @@ const upstreamStates=new Map();
 function upState(name){if(!upstreamStates.has(name))upstreamStates.set(name,{windowStart:0,used:0,failures:0,openUntil:0,lastSuccessAt:null,lastFailureAt:null,lastError:null});return upstreamStates.get(name)}
 export function resetUpstreamStateForTest(){upstreamStates.clear()}
 export function upstreamHealth(name,now=Date.now()){const st=upState(name);return {breakerOpen:now<st.openUntil,consecutiveFailures:st.failures,lastSuccessAt:st.lastSuccessAt,lastFailureAt:st.lastFailureAt,lastError:st.lastError}}
-export async function sourceFetch(name,url,ttl,{parse,cacheId,fetchImpl,ctx,now}){
+export async function sourceFetch(name,url,ttl,{parse,cacheId,fetchImpl,ctx,now,text=false}){
   const st=upState(name);
   const key='https://ekodi.kr/__stats_cache/'+name+'?u='+encodeURIComponent(cacheId(url)),lgKey=key+'&lastgood=1';
   const hit=await cacheGet(key);if(hit)return {data:hit,cache:'hit',stale:false};
@@ -155,7 +156,7 @@ export async function sourceFetch(name,url,ttl,{parse,cacheId,fetchImpl,ctx,now}
     const res=await fetchImpl(url,{method:'GET',redirect:'manual',headers:{accept:'application/json','user-agent':'EKODI-Statistics/1.0 (+https://ekodi.kr/stats)'},signal:AbortSignal.timeout(SOURCE_POLICY.timeoutMs)});
     if(res.status>=300&&res.status<400)throw new Error('upstream_redirect_refused');
     if(!res.ok)throw new Error('upstream_http_'+res.status);
-    const data=parse(await res.json());
+    const data=parse(text?await res.text():await res.json());
     st.failures=0;st.lastSuccessAt=new Date(t).toISOString();cachePut(key,data,ctx,ttl);cachePut(lgKey,data,ctx,SOURCE_POLICY.lastGoodTtlSec);
     return {data,cache:'miss',stale:false};
   }catch(error){
@@ -178,6 +179,37 @@ export async function loadEcosIndicators(env,{months=24,fetchImpl=globalThis.fet
   }
   if(!series.length)throw Object.assign(new Error(missing[0]?.reason||'ecos_failed'),{status:502,missing});
   return {source:'ecos',publisher:'한국은행 경제통계시스템(ECOS)',sourceUrl:'https://ecos.bok.or.kr/',retrievedAt:new Date(now()).toISOString(),series,missing,stale};
+}
+// ---------- 공공데이터포털: 상가(상권)정보·기상청 ASOS (2026-12-11) ----------
+export const datagokrConnected=env=>Boolean(env&&typeof env.DATA_GO_KR_SERVICE_KEY==='string'&&env.DATA_GO_KR_SERVICE_KEY.trim());
+const DG_PROVINCES=['전남광주통합특별시','전라남도'];
+export async function loadLocalStores(env,{sigungu='무안군',highlight='청계면',fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+  if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
+  const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:datagokrCacheId};
+  const cty=(await sourceFetch('datagokr',storeBoundaryUrl(key,'cty'),7*86400,{...opt,parse:parseStoreText})).data.items;
+  let hits=cty.filter(r=>String(r.signguNm||'').trim()===sigungu);
+  if(hits.length>1)hits=hits.filter(r=>DG_PROVINCES.includes(String(r.ctprvnNm||'').trim()));
+  if(hits.length!==1||!/^\d{5}$/.test(String(hits[0].signguCd||'')))throw Object.assign(new Error('regions_not_found'),{status:404});
+  const code=String(hits[0].signguCd),all=[];let total=0,stale=false;
+  for(let page=1;page<=20;page++){
+    const r=await sourceFetch('datagokr',storeListUrl(key,{divId:'signguCd',code,pageNo:page,numOfRows:1000}),7*86400,{...opt,parse:parseStoreText});
+    stale=stale||r.stale;all.push(...r.data.items);total=r.data.totalCount||total;if(!r.data.items.length||all.length>=total)break;
+  }
+  const sum=summarizeStores(all,{highlight});
+  return {source:'datagokr-store',publisher:'소상공인시장진흥공단 상가(상권)정보 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15012005/openapi.do',
+    retrievedAt:new Date(now()).toISOString(),sigungu,highlight,complete:all.length>=total,reportedTotal:total,stale,...sum};
+}
+const kstDate=(ms,days)=>{const d=new Date(ms+9*3600e3-days*86400e3);return d.toISOString().slice(0,10).replace(/-/g,'')};
+export async function loadWeather(env,{station='mokpo',days=30,fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+  if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
+  const st=ASOS_STATIONS[station];if(!st)throw Object.assign(new Error('invalid_station'),{status:400});
+  const end=kstDate(now(),1),start=kstDate(now(),days); // ASOS 일자료는 전날까지 제공
+  const r=await sourceFetch('datagokr',asosUrl(env.DATA_GO_KR_SERVICE_KEY.trim(),{station:st.id,start,end}),6*3600,{fetchImpl,ctx,now,text:true,cacheId:datagokrCacheId,parse:parseAsosText});
+  const daysOut=normalizeAsos(r.data);if(!daysOut.length)throw Object.assign(new Error('no_observed_data'),{status:404});
+  const v=k=>daysOut.map(d=>d[k]).filter(x=>x!=null);const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:null;
+  return {source:'kma-asos',publisher:'기상청 지상(종관, ASOS) 일자료 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15059093/openapi.do',
+    retrievedAt:new Date(now()).toISOString(),station:st.ko,stationEn:st.en,stationId:st.id,start,end,stale:r.stale,
+    summary:{avgTa:avg(v('avgTa')),minTa:v('minTa').length?Math.min(...v('minTa')):null,maxTa:v('maxTa').length?Math.max(...v('maxTa')):null,sumRn:Math.round(v('sumRn').reduce((x,y)=>x+y,0)*10)/10,rainDays:daysOut.filter(d=>(d.sumRn||0)>=0.1).length},days:daysOut};
 }
 // ---------- SGIS 읍면동 통계 (2026-12-11) ----------
 export const sgisConnected=env=>Boolean(env&&typeof env.SGIS_CONSUMER_KEY==='string'&&env.SGIS_CONSUMER_KEY.trim()&&typeof env.SGIS_CONSUMER_SECRET==='string'&&env.SGIS_CONSUMER_SECRET.trim());
@@ -225,7 +257,7 @@ export function statsCatalog(env){
   const live=kosisConnected(env);
   const srcs=liveSources(env);
   const path=live?regionPath.map(r=>r.status==='needs_kosis_key'?{...r,status:'live'}:r):regionPath;
-  return {menus:STATS_MENUS,sources:srcs,regionPath:path,kosis:{connected:live,table:live?{label:KOSIS_POPULATION.label,publisher:KOSIS_POPULATION.publisher}:null},ecos:{connected:ecosConnected(env)},sgis:{connected:sgisConnected(env)},countries,indicators:Object.entries(indicators).map(([id,v])=>({id,...v})),
+  return {menus:STATS_MENUS,sources:srcs,regionPath:path,kosis:{connected:live,table:live?{label:KOSIS_POPULATION.label,publisher:KOSIS_POPULATION.publisher}:null},ecos:{connected:ecosConnected(env)},sgis:{connected:sgisConnected(env)},datagokr:{connected:datagokrConnected(env)},countries,indicators:Object.entries(indicators).map(([id,v])=>({id,...v})),
     limits:{maxCountries:8,maxYears:30,analysis:LIMITS},asOf:'2026-12-05'};
 }
 function parseSeriesQuery(url){
@@ -252,7 +284,15 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
   if(path===PREFIX+'/app.css')return new Response(head?null:STATS_CSS,{headers:headers('text/css; charset=utf-8')});
   if(path===PREFIX+'/app.js')return new Response(head?null:STATS_JS,{headers:headers('text/javascript; charset=utf-8')});
   if(path===PREFIX+'/api/catalog')return json(statsCatalog(env),200,{'cache-control':'public, max-age=600'});
-  if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(Date.now(),env),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError},ecos:{connected:ecosConnected(env),...upstreamHealth('ecos')},sgis:{connected:sgisConnected(env),...upstreamHealth('sgis')}});
+  if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(Date.now(),env),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError},ecos:{connected:ecosConnected(env),...upstreamHealth('ecos')},sgis:{connected:sgisConnected(env),...upstreamHealth('sgis')},datagokr:{connected:datagokrConnected(env),...upstreamHealth('datagokr')}});
+  if(path===PREFIX+'/api/stores/local'){
+    try{return json({ok:true,...await loadLocalStores(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600'})}
+    catch(error){return json({ok:false,error:String(error?.message||'stores_failed').slice(0,60),source:'datagokr'},error.status||502,{'retry-after':'60'})}
+  }
+  if(path===PREFIX+'/api/weather/daily'){
+    try{return json({ok:true,...await loadWeather(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=1800'})}
+    catch(error){return json({ok:false,error:String(error?.message||'weather_failed').slice(0,60),source:'datagokr'},error.status||502,{'retry-after':'60'})}
+  }
   if(path===PREFIX+'/api/sgis/local'){
     const sg=String(url.searchParams.get('sigungu')||'무안군');if(!/^[가-힣]{2,10}$/.test(sg))return json({ok:false,error:'invalid_region'},400);
     try{return json({ok:true,...await loadSgisLocal(env,{sigungu:sg,fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600'})}
@@ -432,6 +472,24 @@ function resultHtml(j){const r=j.result;let h='';
   else if(r.coefficients)h='<div class="st-table"><table><thead><tr><th>term</th><th>B</th><th>SE</th><th>t</th><th>p</th></tr></thead><tbody>'+r.coefficients.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+n4(c.estimate)+'</td><td>'+n4(c.se)+'</td><td>'+n4(c.t)+'</td><td>'+n4(c.p)+'</td></tr>').join('')+'</tbody></table></div>'+kv({n:r.n,R2:r.r2,adjR2:r.adjR2,F:r.F,df1:r.df1,df2:r.df2,p:r.p});
   else h=kv(r)+(r.warning?'<p class="st-alert">기대빈도 5 미만 셀 '+r.lowExpectedCells+'개 — 해석 주의</p>':'');
   return h+'<p class="st-muted">'+esc(j.engine)+' · '+esc(j.note)+'</p>'}
+function storesBox(){return C.datagokr&&C.datagokr.connected?'<section class="st-kosis" id="stStores"><h3>'+(lang==='en'?'Shops by town & industry (SEMAS)':'청계면 업종별 점포 수 (소상공인시장진흥공단)')+'</h3><p class="st-muted">'+t('loading')+'</p></section>':''}
+function weatherBox(){return C.datagokr&&C.datagokr.connected?'<section class="st-kosis" id="stWeather"><h3>'+(lang==='en'?'Mokpo weather, last 30 days (KMA ASOS)':'목포 최근 30일 날씨 (기상청 ASOS)')+'</h3><p class="st-muted">'+t('loading')+'</p></section>':''}
+async function loadPanel(id,url,title,render){const box=$(id);if(!box)return;const h='<h3>'+title+'</h3>';
+ for(let attempt=0;attempt<3;attempt++){try{const r=await fetch(url,{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});box.innerHTML=h+render(j)
+   +'<p class="st-src">'+(lang==='en'?'Source':'출처')+' · '+esc(j.publisher)+' · '+(lang==='en'?'retrieved':'조회 시각')+' '+esc(j.retrievedAt)+(j.stale?' · '+(lang==='en'?'last verified copy':'원출처 일시 장애로 마지막 검증값 표시'):'')+'<br><a href="'+esc(j.sourceUrl)+'" rel="noopener" target="_blank">'+esc(j.sourceUrl)+'</a></p>';return}
+  catch(e){if((!e.status||e.status>=500||e.status===429)&&attempt<2){await new Promise(f=>setTimeout(f,attempt?12000:4000));continue}
+   box.innerHTML=h+'<p class="st-alert">'+t('err')+' ('+esc(e.message)+')</p> <button type="button" class="st-retry" data-retry="'+esc(id)+'">'+t('retry')+'</button>';const b=box.querySelector('[data-retry]');if(b)b.onclick=()=>loadPanel(id,url,title,render);return}}}
+const nf=v=>v==null?'-':Number(v).toLocaleString('ko-KR');
+function loadStores(){return loadPanel('stStores','/stats/api/stores/local',lang==='en'?'Shops by town & industry (SEMAS)':'청계면 업종별 점포 수 (소상공인시장진흥공단)',j=>{
+  const ind=j.highlightIndustries.map(x=>'<tr><th scope="row">'+esc(x.name)+'</th><td class="st-num">'+nf(x.count)+'</td></tr>').join('');
+  const dong=j.byDong.map(x=>'<tr'+(x.name===j.highlight?' class="st-hl"':'')+'><th scope="row">'+esc(x.name)+'</th><td class="st-num">'+nf(x.count)+'</td></tr>').join('');
+  return '<p class="st-muted">'+esc(j.highlight)+' '+(lang==='en'?'stores by industry':'업종 대분류별 점포')+'</p><div class="st-tablewrap"><table class="st-table"><thead><tr><th>'+(lang==='en'?'Industry':'업종')+'</th><th>'+(lang==='en'?'Stores':'점포 수')+'</th></tr></thead><tbody>'+ind+'</tbody></table></div>'
+   +'<p class="st-muted">'+esc(j.sigungu)+' '+(lang==='en'?'stores by town':'읍면별 점포')+' · '+(lang==='en'?'total ':'전체 ')+nf(j.total)+(j.complete?'':' ('+(lang==='en'?'partial':'일부')+')')+'</p><div class="st-tablewrap"><table class="st-table"><thead><tr><th>'+(lang==='en'?'Town':'읍면')+'</th><th>'+(lang==='en'?'Stores':'점포 수')+'</th></tr></thead><tbody>'+dong+'</tbody></table></div>'})}
+function loadWeatherPanel(){return loadPanel('stWeather','/stats/api/weather/daily',lang==='en'?'Mokpo weather, last 30 days (KMA ASOS)':'목포 최근 30일 날씨 (기상청 ASOS)',j=>{const s=j.summary,d=x=>x.slice(0,4)+'.'+x.slice(4,6)+'.'+x.slice(6);
+  return '<p class="st-muted">'+esc(d(j.start))+' ~ '+esc(d(j.end))+' · '+esc(lang==='en'?j.stationEn:j.station)+' ('+esc(j.stationId)+')</p><div class="st-tablewrap"><table class="st-table"><tbody>'
+   +'<tr><th scope="row">'+(lang==='en'?'Mean temperature':'평균기온')+'</th><td class="st-num">'+(s.avgTa==null?'-':esc(String(s.avgTa))+'℃')+'</td><td>'+spark(j.days.map(x=>({value:x.avgTa})))+'</td></tr>'
+   +'<tr><th scope="row">'+(lang==='en'?'Lowest / highest':'최저 / 최고')+'</th><td class="st-num">'+(s.minTa==null?'-':esc(String(s.minTa)))+' / '+(s.maxTa==null?'-':esc(String(s.maxTa)))+'℃</td><td></td></tr>'
+   +'<tr><th scope="row">'+(lang==='en'?'Precipitation':'강수량 합계')+'</th><td class="st-num">'+esc(String(s.sumRn))+'mm</td><td>'+esc(String(s.rainDays))+(lang==='en'?' rain days':'일 강수')+'</td></tr></tbody></table></div>'})}
 function sgisBox(){return C.sgis&&C.sgis.connected?'<section class="st-kosis" id="stSgis"><h3>'+(lang==='en'?'Muan-gun by town (SGIS)':'무안군 읍면별 인구·사업체 (SGIS)')+'</h3><p class="st-muted">'+t('loading')+'</p></section>':''}
 async function loadSgis(){const box=$('stSgis');if(!box)return;const title='<h3>'+(lang==='en'?'Muan-gun by town (SGIS)':'무안군 읍면별 인구·사업체 (SGIS)')+'</h3>';const n=v=>v==null?'-':Number(v).toLocaleString('ko-KR');
  for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('/stats/api/sgis/local',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});
@@ -467,8 +525,8 @@ function render(){
   const P=$('stPanel');const cat={economy:'economy',population:'population',health:'health',education:'education',environment:'environment'}[menu];
   if(menu==='korea'){P.innerHTML='<p class="st-muted">'+(lang==='en'?(C.kosis&&C.kosis.connected?'KOSIS (live) and World Bank WDI series for Korea. ECOS appears once its key is connected.':'Korea series from World Bank WDI (live). KOSIS/ECOS appear once their keys are connected.'):(C.kosis&&C.kosis.connected?'KOSIS 국가통계(실시간)와 세계은행 WDI의 대한민국 공식 시계열입니다.'+(C.ecos&&C.ecos.connected?' 한국은행 ECOS 경제지표도 실시간으로 보여 줍니다.':' 한국은행 ECOS는 인증키 연결 후 추가됩니다.')+'':'세계은행 WDI의 대한민국 공식 시계열(실시간). KOSIS·한국은행 ECOS는 인증키 연결 후 추가됩니다.'))+'</p>'+kosisBox()+ecosBox()+explorer({lock:'KOR'})+'<h3>'+(lang==='en'?'Korean sources':'대한민국 통계 기관')+'</h3>'+sourcesList('kr');bindExplorer();loadKosis();loadEcos();return}
   if(menu==='world'){if(sel.countries.length<2)sel.countries=['KOR','JPN','USA','WLD'];P.innerHTML=explorer({})+'<h3>'+(lang==='en'?'International sources':'국제기구·세계 통계')+'</h3>'+sourcesList('world');bindExplorer();return}
-  if(cat){P.innerHTML=(cat==='economy'?ecosBox():'')+explorer({cat});bindExplorer();if(cat==='economy')loadEcos();return}
-  if(menu==='region'){P.innerHTML='<div class="st-path">'+C.regionPath.map((r,i)=>(i?'<b>›</b>':'')+'<span>'+esc(lang==='en'?r.en:r.ko)+' <small class="st-badge '+(r.status==='live'?'st-live':'st-key')+'">'+esc(STATUS[r.status][lang==='en'?1:0])+'</small></span>').join('')+'</div><p class="st-muted">'+(lang==='en'?'Province-to-district statistics need KOSIS/SGIS keys. Local surveys will be labelled separately from official statistics.':'시도 이하 단계는 KOSIS·SGIS 인증키 연결 후 실제 수치를 보여 줍니다. 상권 단위 자체 조사 자료는 공식 통계와 구분해 표시합니다.')+'</p>'+kosisBox()+sgisBox()+explorer({lock:null,multi:true});sel.countries=['WLD','KOR'];bindExplorer();loadKosis();loadSgis();return}
+  if(cat){P.innerHTML=(cat==='economy'?ecosBox()+storesBox():'')+(cat==='environment'?weatherBox():'')+explorer({cat});bindExplorer();if(cat==='economy'){loadEcos();loadStores()}if(cat==='environment')loadWeatherPanel();return}
+  if(menu==='region'){P.innerHTML='<div class="st-path">'+C.regionPath.map((r,i)=>(i?'<b>›</b>':'')+'<span>'+esc(lang==='en'?r.en:r.ko)+' <small class="st-badge '+(r.status==='live'?'st-live':'st-key')+'">'+esc(STATUS[r.status][lang==='en'?1:0])+'</small></span>').join('')+'</div><p class="st-muted">'+(lang==='en'?'Province-to-district statistics need KOSIS/SGIS keys. Local surveys will be labelled separately from official statistics.':'시도 이하 단계는 KOSIS·SGIS 인증키 연결 후 실제 수치를 보여 줍니다. 상권 단위 자체 조사 자료는 공식 통계와 구분해 표시합니다.')+'</p>'+kosisBox()+sgisBox()+storesBox()+weatherBox()+explorer({lock:null,multi:true});sel.countries=['WLD','KOR'];bindExplorer();loadKosis();loadSgis();loadStores();loadWeatherPanel();return}
   if(menu==='mydata'){P.innerHTML=analysisPanel(false);bindAnalysis();return}
   if(menu==='academic'){P.innerHTML='<p class="st-muted">'+(lang==='en'?'Deterministic engine verified against SciPy/NumPy reference values. Mediation, moderation, factor analysis, CR/AVE/HTMT, bootstrap and forecasting are available; SEM/PLS-SEM is next.':'SciPy·NumPy 기준값과 대조 검증한 자체 계산 엔진입니다. 매개·조절효과, 요인분석, CR·AVE·HTMT, 부트스트래핑, 추세 예측을 제공합니다. SEM·PLS-SEM 경로모형은 다음 단계입니다(현재 미제공).')+'</p>'+analysisPanel(true);bindAnalysis();return}
   if(menu==='ai'){P.innerHTML='<p>'+(lang==='en'?'Search understands plain language and maps it to official indicators. AI never produces statistics: numbers come only from sources or the engine.':'검색창에 문장으로 물으면 공식 지표로 연결합니다. AI는 수치를 만들지 않으며, 모든 숫자는 원출처 또는 계산 엔진에서만 나옵니다. AI 해석 문장 기능은 에코디 AI 연결 후 제공 예정입니다(현재 미제공).')+'</p>';return}

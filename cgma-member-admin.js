@@ -10,7 +10,7 @@ const ACCESS=`${SUPABASE_URL}/functions/v1/access-api`;
 const MEMBERSHIP=`${SUPABASE_URL}/functions/v1/membership-api`;
 const TENANT='cheonggye',SITE='cgma';
 const won=value=>value===''||value==null?'':Number(value).toLocaleString('ko-KR');
-const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261209-year';
+const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261211-stores';
 const POLL_MS=60_000;
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const text=value=>String(value??'').trim();
@@ -95,4 +95,61 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
   pollTimer=setInterval(()=>{if(document.visibilityState==='visible'){refresh(true);loadPending()}},POLL_MS);
   globalThis.__EKODICgmaMemberPoll=pollTimer;
   return {refresh,dispose(){clearInterval(pollTimer)}};
+}
+
+// ── 상가 전체명부(2026-12-11 회장 요청) ─────────────────────────────────────────────
+// 기존 '_상인회전체명단'(2023~24 가입신청 설문 응답 + 가입대상 목록)을 정리해 정회원 명단 스프레드시트의 '상가명부' 탭으로 옮겼다.
+// 이 화면은 그 탭을 읽고 고친다(저장소 API /cheonggye-members/stores, 상인회 관리자만). 보증금·월세·건의사항(비밀보장)은 옮기지 않았다.
+// 정회원 명단(26년 장부)과 맞춰 보고, 명단에는 있는데 명부에 없는 정회원은 한 번에 추가할 수 있다.
+const STORE_SHEET_URL=`${SHEET_URL}#gid=292952829`;
+const STORE_STATUSES=['정회원','미가입(설문응답)','가입대상','가입거절','빈점포','폐업'];
+const STORE_COLS=[['status','구분'],['store','상호'],['rep','대표자'],['phone','연락처'],['address','주소'],['bizNo','사업자번호'],['category','업종'],['area','위치'],['memberNo','정회원'],['firstAt','최초접수'],['memo','메모']];
+const storeStatusClass=s=>({'정회원':'member','미가입(설문응답)':'survey','가입대상':'target','가입거절':'refused','빈점포':'empty','폐업':'closed'}[s]||'');
+const storeKey=v=>String(v||'').replace(/\s+/g,'').toLowerCase();
+const phoneLink=v=>String(v||'').replace(/[^0-9]/g,'').length>=9?`<a class="tel" href="tel:${esc(String(v).split('/')[0].replace(/[^0-9+]/g,''))}">${esc(v)}</a>`:esc(v);
+export async function mountCgmaStoreRegistry({root,summaryRoot,getToken,state}){
+  if(!root||!summaryRoot||typeof getToken!=='function')throw new Error('CGMA_STORE_REGISTRY_CONTEXT_REQUIRED');
+  installStyle();
+  let stores=[],members=[],filter='all',query='',editing=null;
+  const request=async(path='',options={})=>{const token=await getToken();if(!token)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});const headers=new Headers(options.headers||{});headers.set('authorization',`Bearer ${token}`);if(options.body)headers.set('content-type','application/json');const response=await fetch(API+path,{cache:'no-store',...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error(data.error||`상가명부 API 오류 (${response.status})`),{status:response.status});return data};
+  const byId=id=>root.querySelector(`#${id}`);
+  const say=(m,error=false)=>{const el=byId('cgmaStoreMessage');if(!el)return;el.textContent=m||'';el.dataset.error=error?'true':'false';el.hidden=!m};
+  const memberByNo=new Map();
+  const missingMembers=()=>{const inRegistry=new Set(stores.filter(s=>s.memberNo).map(s=>String(s.memberNo)));const keys=new Set(stores.map(s=>storeKey(s.store)+'|'+storeKey(s.rep)));return members.filter(m=>!inRegistry.has(String(m.no))&&!keys.has(storeKey(m.store)+'|'+storeKey(m.name)))};
+  const view=()=>{const q=query.toLocaleLowerCase('ko-KR');return stores.filter(s=>(filter==='all'||s.status===filter)&&(!q||STORE_COLS.some(([k])=>String(s[k]||'').toLocaleLowerCase('ko-KR').includes(q))))};
+  const editRow=(s,isNew=false)=>`<tr class="edit" data-store-row="${isNew?'new':esc(s.row)}"><td class="no">${isNew?'새':esc(s.no||'')}</td><td><select name="status" aria-label="구분">${STORE_STATUSES.map(x=>`<option${x===s.status?' selected':''}>${esc(x)}</option>`).join('')}</select></td>${STORE_COLS.slice(1).map(([k,l])=>`<td><input name="${k}" value="${esc(s[k]||'')}" placeholder="${esc(l)}" aria-label="${esc(l)}"${k==='phone'?' inputmode="tel"':''}${k==='memberNo'?' inputmode="numeric" size="3"':''}></td>`).join('')}<td class="manage"><button type="button" class="ok" data-store-save>저장</button><button type="button" data-store-cancel>취소</button></td></tr>`;
+  const render=()=>{
+    const counts=Object.fromEntries(STORE_STATUSES.map(x=>[x,stores.filter(s=>s.status===x).length]));
+    const miss=missingMembers();
+    summaryRoot.innerHTML='';
+    root.innerHTML=`<div class="cgma-member cgma-store"><div class="cgma-member-head"><h2>상가 전체명부 <small>${stores.length}곳 · 정회원 ${counts['정회원']||0} · 미가입 ${stores.length-(counts['정회원']||0)}</small></h2><div class="actions"><a class="button" href="${STORE_SHEET_URL}" target="_blank" rel="noopener">원본 시트</a><button type="button" class="primary" data-store-add>+ 상가 추가</button><button type="button" data-store-reload>새로고침</button></div></div>
+<p class="cgma-member-message" id="cgmaStoreMessage" hidden></p>
+${miss.length?`<div class="cgma-member-pending-wrap"><h3>정회원 명단에 있지만 명부에 없는 곳 <b>${miss.length}</b> <button type="button" data-store-sync>명부에 모두 추가</button></h3><p class="hint">${miss.map(m=>esc(`${m.no} ${m.store} · ${m.name}`)).join(', ')}</p></div>`:''}
+<div class="cgma-store-tools"><div class="chips">${[['all','전체',stores.length],...STORE_STATUSES.map(x=>[x,x,counts[x]||0])].map(([k,l,n])=>`<button type="button" class="chip ${k==='all'?'':storeStatusClass(k)}${filter===k?' active':''}" data-store-filter="${esc(k)}">${esc(l)} <b>${n}</b></button>`).join('')}</div><input type="search" id="cgmaStoreSearch" placeholder="상호·대표자·연락처·주소 검색" value="${esc(query)}" aria-label="상가명부 검색"></div>
+<div class="table-wrap"><table class="cgma-store-table"><thead><tr><th>번호</th>${STORE_COLS.map(([,l])=>`<th>${esc(l)}</th>`).join('')}<th></th></tr></thead><tbody>
+${editing==='new'?editRow({status:'가입대상'},true):''}${view().map(s=>editing===s.row?editRow(s):`<tr data-store-open="${esc(s.row)}" title="눌러서 수정"><td class="no">${esc(s.no||'')}</td><td><span class="st ${storeStatusClass(s.status)}">${esc(s.status)}</span></td><td class="strong">${esc(s.store)}</td><td>${esc(s.rep)}</td><td>${phoneLink(s.phone)}</td><td>${esc(s.address)}</td><td>${esc(s.bizNo)}</td><td>${esc(s.category)}</td><td>${esc(s.area)}</td><td>${s.memberNo?`${esc(s.memberNo)}${memberByNo.size&&!memberByNo.has(String(s.memberNo))?' <span class="warn" title="정회원 명단에 없는 번호">?</span>':''}`:''}</td><td>${esc(s.firstAt)}</td><td class="note" title="${esc(s.memo)}">${esc(s.memo)}</td><td class="manage"><button type="button" data-store-edit="${esc(s.row)}" aria-label="수정">✎</button></td></tr>`).join('')||'<tr><td colspan="13" class="empty">해당하는 상가가 없습니다.</td></tr>'}
+</tbody></table></div><p class="hint">원본: 정회원 명단 스프레드시트의 「상가명부」 탭(2023~24 가입신청 설문 응답과 가입대상 목록을 정리). 보증금·월세·건의사항은 개인정보 보호를 위해 옮기지 않았고 원래 설문 시트에만 있습니다.</p></div>`;
+    root.querySelectorAll('[data-store-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.storeFilter;render()});
+    const search=byId('cgmaStoreSearch');if(search)search.oninput=()=>{query=search.value;const pos=search.selectionStart;render();const again=byId('cgmaStoreSearch');again.focus();again.setSelectionRange(pos,pos)};
+    root.querySelectorAll('[data-store-open]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('a,button'))return;editing=Number(tr.dataset.storeOpen);render();root.querySelector('tr.edit input')?.focus()});
+    root.querySelectorAll('[data-store-edit]').forEach(b=>b.onclick=()=>{editing=Number(b.dataset.storeEdit);render();root.querySelector('tr.edit input')?.focus()});
+    root.querySelector('[data-store-add]')?.addEventListener('click',()=>{editing='new';filter='all';render();root.querySelector('tr.edit [name=store]')?.focus()});
+    root.querySelector('[data-store-reload]')?.addEventListener('click',()=>load());
+    root.querySelector('[data-store-cancel]')?.addEventListener('click',()=>{editing=null;render()});
+    root.querySelector('[data-store-save]')?.addEventListener('click',()=>save(root.querySelector('tr.edit')));
+    root.querySelectorAll('tr.edit input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save(i.closest('tr'))}else if(e.key==='Escape'){editing=null;render()}});
+    root.querySelector('[data-store-sync]')?.addEventListener('click',()=>syncMembers());
+  };
+  const save=async tr=>{if(!tr)return;const rec=Object.fromEntries([...tr.querySelectorAll('input,select')].map(el=>[el.name,el.value.trim()]));if(!rec.store){say('상호를 입력해 주세요.',true);return}
+    const isNew=tr.dataset.storeRow==='new';tr.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);saveToast('상가명부에 저장 중…','busy');
+    try{await request(isNew?'/stores':`/stores/${tr.dataset.storeRow}`,{method:isNew?'POST':'PUT',body:JSON.stringify(rec)});editing=null;saveToast(`${rec.store} 저장했습니다.`,'ok');await load(false)}
+    catch(e){saveToast(e.message,'error');say(e.message,true);render()}};
+  const syncMembers=async()=>{const miss=missingMembers();if(!miss.length||!confirm(`정회원 ${miss.length}곳을 상가명부에 추가할까요?`))return;saveToast('정회원을 명부에 추가 중…','busy');
+    try{for(const m of miss)await request('/stores',{method:'POST',body:JSON.stringify({status:'정회원',store:m.store,rep:m.name,phone:m.phone||'',category:m.category||'',memberNo:m.no,memo:'정회원 명단에서 추가'})});saveToast(`${miss.length}곳을 추가했습니다.`,'ok');await load(false)}
+    catch(e){saveToast(e.message,'error');say(e.message,true)}};
+  const load=async(spin=true)=>{if(spin){root.innerHTML='<p class="empty">상가명부를 불러오는 중…</p>'}
+    try{const [s,m]=await Promise.allSettled([request('/stores'),request('')]);if(s.status==='rejected')throw s.reason;stores=s.value.stores||[];members=m.status==='fulfilled'?(m.value.members||[]):[];memberByNo.clear();members.forEach(x=>memberByNo.set(String(x.no),x));if(typeof state==='function')state('상가 전체명부');render()}
+    catch(e){root.innerHTML=`<p class="empty">상가명부를 불러오지 못했습니다(${esc(e.message)}). 상인회 관리자 계정으로 로그인했는지 확인해 주세요. <a href="${STORE_SHEET_URL}" target="_blank" rel="noopener">원본 시트 열기</a></p>`;if(typeof state==='function')state('상가명부 오류')}};
+  await load();
+  return {reload:()=>load(false)};
 }

@@ -126,3 +126,34 @@ CREATE TABLE IF NOT EXISTS ministry_news_dispatch_docs (
 UPDATE ministry_news_groups SET submit_url = 'https://missionfund.myeverychurch.com/?c=mfchris' WHERE id = 'missionfund' AND submit_url = 'https://missionfund-update.onrender.com/?c=mfchris';
 INSERT OR IGNORE INTO ministry_news_groups (id, org, name, channel, description, submit_url, public_subscribe, sort_order) VALUES
   ('missionfund-church', 'church', '미션펀드 (교회)', 'web_submit', '미션펀드 에코디교회 프로젝트(ekodilifecare·ekodischolarship) 소식·기도편지 제출', 'https://missionfund.myeverychurch.com/?c=mfchris', 0, 55);
+
+-- 2026-12-12 (owner): 사역소식 → 에코디 소식지 발행센터. 사이트별 AI가 매달 소식지 초안을 쓰고,
+-- 최고관리자·사이트 관리자가 검토해 공개 여부를 정한다. 공개(PUBLISHED)된 소식지만 /sosik 에 보인다.
+CREATE TABLE IF NOT EXISTS ministry_news_newsletters (
+  id TEXT PRIMARY KEY,
+  site TEXT NOT NULL,
+  period_label TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  photos_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED','HELD')),
+  source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('site_ai','manual')),
+  ai_profile TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT '',
+  reviewed_at TEXT NOT NULL DEFAULT '',
+  reviewed_by TEXT NOT NULL DEFAULT '',
+  published_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_ministry_news_newsletters_site ON ministry_news_newsletters (site, status, published_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ministry_news_newsletters_ai_issue ON ministry_news_newsletters (site, period_label) WHERE source = 'site_ai';
+INSERT OR IGNORE INTO ministry_news_groups (id, org, name, channel, description, submit_url, public_subscribe, sort_order) VALUES
+  ('newsletter-all', 'shared', '에코디 소식지 전체', 'email', '모든 사이트에서 공개한 소식지를 메일로 받습니다', '', 1, 1),
+  ('newsletter-church', 'shared', '에코디교회 소식지', 'email', '에코디교회 사이트 소식지', '', 1, 2),
+  ('newsletter-mission', 'shared', '에코디선교회 소식지', 'email', '에코디선교회 사이트 소식지', '', 1, 3),
+  ('newsletter-cgma', 'shared', '청계면상인회 소식지', 'email', '청계면상인회 사이트 소식지', '', 1, 4),
+  ('newsletter-platform', 'shared', 'EKODI 플랫폼 소식지', 'email', 'EKODI 플랫폼 새 기능·운영 소식', '', 1, 5);
+-- 2026-12-12 (owner): 이용자는 사이트를 골라 '전체'를 받지 않는다 — 각 사이트의 '소식지' 메뉴에서 그 사이트만 받는다.
+UPDATE ministry_news_groups SET public_subscribe = 0 WHERE id = 'newsletter-all';

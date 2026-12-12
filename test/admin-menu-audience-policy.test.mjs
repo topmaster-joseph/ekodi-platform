@@ -69,3 +69,43 @@ test('platform-global engines stay platform-only while site-owned menus mirror s
   assert.equal(entries.communication.siteMenu, 'content.messages');
   assert.equal(entries['site-chrome'].siteMenu, 'settings.chrome');
 });
+
+// ADMIN-SITE-SCOPED-001 (owner decision 2026-12-12): manage each site inside that site.
+const registryItems = ADMIN_MENU_REGISTRY.map(({ id, group, internal }) => ({ id, group, internal: internal === true }));
+
+test('ADMIN-SITE-SCOPED-001: the current /admin shows site operations only in 사이트관리 or as aggregate views', () => {
+  assert.deepEqual(validateAdminMenuAudience({ ...base(), registryItems }), []);
+  assert.equal(policy.siteScopedManagement.policyId, 'ADMIN-SITE-SCOPED-001');
+});
+
+test('ADMIN-SITE-SCOPED-001: a visible site operations menu outside 사이트관리 is rejected', () => {
+  const input = base();
+  input.registryItems = [...registryItems, { id: 'community', group: 'services', internal: false }];
+  assert.ok(validateAdminMenuAudience(input).some(line => line.includes('"community"') && line.includes('ADMIN-SITE-SCOPED-001')));
+});
+
+test('ADMIN-SITE-SCOPED-001: aggregate views must hand edits off to the site admin', () => {
+  const input = base();
+  input.policy.siteScopedManagement.aggregateViews['users-access'].editHandoff = '/admin/users';
+  assert.ok(validateAdminMenuAudience({ ...input, registryItems }).some(line => line.includes('aggregate view "users-access"')));
+});
+
+test('ADMIN-SITE-SCOPED-001: the subscribed-church exception and the policy itself cannot be dropped', () => {
+  const input = base();
+  input.policy.siteScopedManagement.exceptions = [];
+  assert.ok(validateAdminMenuAudience(input).some(line => line.includes('subscribed-church')));
+  delete input.policy.siteScopedManagement;
+  assert.ok(validateAdminMenuAudience(input).some(line => line.includes('must be declared')));
+});
+
+test('ADMIN-SITE-SCOPED-001: super admins see a 최고관리자 marker inside a site admin', async () => {
+  const header = await readFile(new URL('../shell/unified-user-auth.js', import.meta.url), 'utf8');
+  assert.match(header, /function isSiteAdminPath/);
+  assert.match(header, /data-ekodi-operator-context/);
+  assert.match(header, /T\('최고관리자','Super admin'\)/);
+  const isSiteAdminPath = new Function(`${header.match(/function isSiteAdminPath[\s\S]*?\n}/)[0]}; return isSiteAdminPath;`)();
+  assert.equal(isSiteAdminPath('/church/admin/worship'), true);
+  assert.equal(isSiteAdminPath('/mnubiz/admin'), true);
+  assert.equal(isSiteAdminPath('/admin/sites/registry'), false);
+  assert.equal(isSiteAdminPath('/church/'), false);
+});

@@ -65,13 +65,15 @@ export function trendHealth(now=Date.now(),env={},snapshot=null){const TREND_SOU
     storage:{personalDataStored:false,interestsStoredIn:'browser_localStorage'}};
 }
 // Keyed sources become live only when their credential is actually configured on the Worker.
-const KEYED={'naver-datalab':e=>!!naverCredentials(e),'naver-shopping-insight':e=>!!naverCredentials(e)};
+const has=(e,k)=>typeof e[k]==='string'&&e[k].trim().length>0;
+const KEYED={'naver-datalab':e=>!!naverCredentials(e)&&'live_adapter','naver-shopping-insight':e=>!!naverCredentials(e)&&'live_adapter',
+  kosis:e=>has(e,'KOSIS_API_KEY')&&'linked_service',ecos:e=>has(e,'ECOS_API_KEY')&&'linked_service',sgis:e=>has(e,'SGIS_CONSUMER_KEY')&&has(e,'SGIS_CONSUMER_SECRET')&&'linked_service'};
 // Snapshot-fed sources show what the last daily run actually got (2026-12-09: GDELT was
 // labelled 실시간 연동 while every topic returned 429 — a connection badge must reflect data).
 const SNAPSHOT_FIELDS={'gdelt-doc':'news','openalex':'research','arxiv':'preprints'};
 export function sourcesWithStatus(env={},snapshot=null){
   return TREND_SOURCES.map(s=>{
-    if(KEYED[s.id])return {...s,mode:KEYED[s.id](env)?'live_adapter':'credential_required'};
+    if(KEYED[s.id])return {...s,mode:KEYED[s.id](env)||'credential_required'};
     const f=SNAPSHOT_FIELDS[s.id];
     if(f&&snapshot?.topics){const rows=Object.values(snapshot.topics),ok=rows.filter(r=>r[f]&&(!Array.isArray(r[f])||r[f].length)).length;
       if(rows.length&&ok===0)return {...s,mode:'upstream_limited',note:s.note+` · 최근 수집(${snapshot.generatedAt.slice(0,10)})에서 원출처가 응답하지 않음(접속 제한) — 매일 자동 재시도`};
@@ -229,7 +231,7 @@ export const TREND_CSS=`:root{--tr-ink:#0d1626;--tr-sub:#5b6678;--tr-line:#e4e8e
 .tr-hero-top{position:relative;display:flex;justify-content:space-between;align-items:center}
 .tr-brand{margin:0;letter-spacing:.16em;font-size:.8rem;opacity:.9}.tr-brand b{color:var(--tr-gold)}
 .tr-lang{border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;border-radius:999px;padding:4px 12px;font-weight:700;cursor:pointer}
-.tr-hero h1{position:relative;margin:.5em 0 .8em;font-size:clamp(1.3rem,3.1vw,2.05rem);font-weight:800;letter-spacing:-.02em;max-width:720px}
+.tr-hero h1,#ekodiTrend .tr-hero h1{position:relative;margin:.5em 0 .8em;line-height:1.3;font-size:clamp(1.3rem,3.1vw,2.05rem);font-weight:800;letter-spacing:-.02em;max-width:720px}
 .tr-search{position:relative;display:flex;gap:8px;background:#fff;border-radius:14px;padding:6px;max-width:720px}
 .tr-search input{flex:1;min-width:0;border:0;outline:0;font-size:1rem;padding:10px 12px;color:var(--tr-ink);background:transparent}
 .tr-search button{border:0;border-radius:10px;background:var(--tr-accent);color:#fff;font-weight:700;padding:0 18px;cursor:pointer}
@@ -254,10 +256,13 @@ button.tr-name{border:0;background:none;font:inherit;font-weight:700;text-align:
 .tr-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.74rem;font-weight:700}.b-live{background:#dcfce7;color:#166534}.b-key{background:#fef3c7;color:#92400e}.b-cat{background:#eef2f8;color:#475569}.b-no{background:#fee2e2;color:#991b1b}
 .tr-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.tr-list li{border:1px solid var(--tr-line);border-radius:10px;padding:10px;font-size:.88rem}
 .tr-btn{border:0;border-radius:10px;background:var(--tr-ink);color:#fff;font:inherit;font-weight:700;padding:8px 13px;cursor:pointer}.tr-btn.alt{background:#eef2f8;color:var(--tr-ink)}
-.tr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-head h2{margin:0;font-size:1.3rem}.tr-key.c0{color:#0e7c6b}.tr-key.c1{color:#c9a24a}.tr-key.c2{color:#1f5eff}.tr-key.c3{color:#03a94d}
+.tr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-head h2{margin:0;font-size:1.3rem}.tr-key.c0{color:#0e7c6b}.tr-key.c1{color:#c9a24a}.tr-key.c2{color:#1f5eff}.tr-key.c3{color:#03a94d}.tr-hl{background:#fbf3dc}
 .tr-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .tr-retry{margin-top:8px;padding:8px 14px;border:1px solid #d6dbe4;border-radius:10px;background:#fff;font:inherit;cursor:pointer}.tr-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.tr-muted{color:var(--tr-sub);font-size:.88rem}.tr-foot{color:var(--tr-sub);font-size:.8rem;margin:14px 2px}
-@media (max-width:720px){.tr-grid{grid-template-columns:1fr}.tr-hero{padding:22px 16px;border-radius:16px}.tr-art{width:220px;height:220px;right:-60px}.tr-panel,.tr-detail{padding:14px}}
+@media (max-width:720px){.tr-grid{grid-template-columns:1fr}#ekodiTrend.tr-wrap{padding:0 6px 40px;line-height:1.4}#ekodiTrend .tr-hero{margin:8px 0 10px;padding:14px 12px 12px;border-radius:14px}#ekodiTrend .tr-hero h1{font-size:1.25rem;line-height:1.3;margin:.35em 0 .55em}.tr-search{padding:4px}.tr-search input{padding:8px 10px;font-size:.95rem}.tr-search button{padding:0 14px}.tr-scope{margin-top:8px;padding:3px}.tr-scope button{padding:4px 11px;font-size:.85rem}.tr-art{width:180px;height:180px;right:-60px;top:-50px}
+.tr-tabs{gap:4px;margin:0 0 8px}.tr-tab{padding:6px 11px;font-size:.86rem}.tr-panel,.tr-detail{padding:10px;border-radius:12px}
+.tr-chips{gap:4px;margin:0 0 8px}.tr-chip{padding:4px 9px;font-size:.82rem}.tr-rank li{grid-template-columns:22px 1fr auto;gap:6px;padding:7px 0}.tr-block{padding-top:8px;margin-top:8px}.tr-table th,.tr-table td{padding:4px 5px}.tr-foot{margin:8px 2px}}
+/* 2026-12-11 owner (mobile screenshot): '좌우 여백 및 줄간격 줄여줘' — compact phone layout. */
 @media print{.tr-hero,.tr-tabs,.tr-panel,.tr-row{display:none!important}.tr-detail{border:0}body.tr-print-report .tr-panel{display:block!important;border:0}body.tr-print-report .tr-detail{display:none!important}}`;
 
 export const TREND_JS=`(()=>{'use strict';
@@ -287,7 +292,7 @@ const byVel=dir=>(a,b)=>dir*(((vel(b)||{}).change28dVsPrev28d??-9)-((vel(a)||{})
 function scopeNote(){return scope==='korea'?L('한국어 위키백과 관심도 기준','Korean Wikipedia attention'):L('한국어·영어 위키백과 관심도 기준','ko+en Wikipedia attention')}
 function render(){const P=$('trPanel');document.querySelectorAll('.tr-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));
  const ids=C.watchlist.map(t=>t.id);const base=L('에코디 감시목록 '+ids.length+'개 주제 · ','EKODI watchlist of '+ids.length+' topics · ')+scopeNote();
- if(scope==='region'&&['today','domains','radar','opportunity'].includes(tab)){P.innerHTML='<p>'+L('지역(시도·시군구·읍면동) 단위 트렌드는 네이버 데이터랩·소상공인 상권정보·KOSIS 인증키 연결 후 제공합니다. 현재는 <b>미연동</b>이며 가상 수치를 표시하지 않습니다.','Regional trends need Naver DataLab, SBIZ and KOSIS keys. Not connected yet; no synthetic figures are shown.')+'</p><p class="tr-muted">'+L('지역 공식 통계 연결 현황은 에코디통계에서 확인할 수 있습니다.','See EKODI Statistics for regional statistics status.')+' <a href="/stats#region">/stats#region</a></p><h3>'+L('지역사회 관련 감시 주제(전국 관심도)','Local-community topics (national attention)')+'</h3><div id="trRankWrap"></div>';rankView(C.watchlist.filter(t=>t.domain==='region'||t.domain==='smallbiz').map(t=>t.id),byEti,null,L('전국 단위 신호이며 지역 값이 아닙니다.','National signal, not a regional value.'));return}
+ if(scope==='region'&&['today','domains','radar','opportunity'].includes(tab)){region(P);return}
  if(tab==='today'){P.innerHTML='<div class="tr-sub">'+[['top',L('핵심','Top')],['up',L('급상승','Rising')],['down',L('급하락','Falling')]].map(([k,v])=>'<button type="button" data-sub="'+k+'" aria-pressed="'+(sub===k)+'">'+v+'</button>').join('')+'</div><div id="trRankWrap"></div>';
   P.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;render()});
   rankView(ids,sub==='top'?byEti:sub==='up'?byVel(1):byVel(-1),sub==='up'?s=>(vel(s)||{}).change28dVsPrev28d>0.05:sub==='down'?s=>(vel(s)||{}).change28dVsPrev28d<-0.05:null,base);return}
@@ -304,6 +309,33 @@ function render(){const P=$('trPanel');document.querySelectorAll('.tr-tab').forE
   P.innerHTML='<h3>EKODI Trend Index (ETI) '+esc(C.eti.engine)+'</h3><p class="tr-muted">'+L('0~100 지수. 차원별 점수를 가중 평균하며, 산출에 필요한 가중치 합이 0.55 미만이거나 관심도·변화속도 자료가 없으면 지수를 만들지 않습니다. 데이터 신뢰도와 예측 불확실성은 별도 지표입니다. 가중치 출처: ','0–100 weighted index; withheld when data is insufficient. Reliability and uncertainty are separate. Weights: ')+esc(C.eti.weightsSource)+'</p><div class="tr-table"><table><thead><tr><th>'+L('차원','Dimension')+'</th><th>'+L('가중치','Weight')+'</th><th>'+L('근거 데이터','Basis')+'</th></tr></thead><tbody>'+
   C.dimensions.map(d=>'<tr><td>'+esc(L(d.ko,d.en))+'</td><td>'+C.eti.weights[d.id]+'</td><td>'+esc(({interest:L('최근 28일 일평균 위키백과 조회수(로그 척도)','28-day mean Wikipedia views (log)'),velocity:L('최근 28일 대비 직전 28일 변화율(위키백과, 연동 시 네이버 검색 평균)','28d vs prior 28d (Wikipedia; Naver search averaged when connected)'),acceleration:L('변화율의 변화','change of change'),persistence:L('최근 12주 중 52주 중앙값 이상인 주 비율','share of recent weeks above 52w median'),spread:L('상승 중인 독립 출처 비율(위키 ko·en·네이버·뉴스·연구·개발)','share of rising independent sources'),industrial:L('연구 논문(OpenAlex)·프리프린트(arXiv)·신규 저장소(GitHub) 전년 대비 증가율 평균','YoY growth of works, preprints and repositories'),social:L('GDELT 뉴스 언급 비중 변화','GDELT news share change')})[d.id])+'</td></tr>').join('')+'</tbody></table></div>'+
   '<p class="tr-muted">'+L('생애주기: ','Lifecycle: ')+C.lifecycle.map(l=>esc(L(l.ko,l.en))).join(' → ')+'</p><h3>'+L('데이터 출처와 연동 상태','Sources and connection status')+'</h3><ul class="tr-list">'+C.sources.map(s=>'<li><b>'+esc(s.name)+'</b> '+badge(s.mode)+'<br><span class="tr-meta">'+esc(s.note)+'</span><br><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.url)+'</a></li>').join('')+'</ul><p class="tr-muted">'+L('글로벌 트렌드 지도는 국가별 출처 연동 후 제공합니다(현재 미제공). 목록 기준일 ','Global map comes after country-level sources are connected. Catalog as of ')+esc(C.asOf)+'</p>';return}
+}
+// 우리 지역(2026-12-11): 에코디통계가 이미 연결한 KOSIS·SGIS·ECOS를 그대로 읽어 변화만 보여 준다(중복 수집 없음).
+function region(P){
+ P.innerHTML='<p class="tr-muted">'+L('에코디통계의 공식 통계(KOSIS·SGIS·한국은행)를 읽어 지역 변화를 보여 줍니다. 아래 값은 모두 관측값입니다.','Official statistics via EKODI Statistics; all values are observed.')+'</p><div id="trRegPop" class="tr-block"><p class="tr-muted">'+L('인구 변화 불러오는 중…','Loading population…')+'</p></div><div id="trRegLocal" class="tr-block"><p class="tr-muted">'+L('읍면 통계 불러오는 중…','Loading town statistics…')+'</p></div><div id="trRegEco" class="tr-block"><p class="tr-muted">'+L('경제 지표 불러오는 중…','Loading economic indicators…')+'</p></div><div id="trRegAct" class="tr-block"></div><div class="tr-block"><h3>'+L('지역사회·소상공인 관련 감시주제(전국 관심도)','Local-community topics (national attention)')+'</h3><div id="trRankWrap"></div></div>';
+ const get=u=>fetch(u,{headers:{accept:'application/json'}}).then(r=>r.json()).catch(()=>({ok:false,error:'network'}));
+ const fail=(el,j)=>{el.innerHTML='<p class="tr-alert">'+L('공식 통계를 받지 못했습니다','Official statistics unavailable')+' ('+esc(j.error||'error')+') · <a href="/stats#region">'+L('에코디통계에서 보기','Open EKODI Statistics')+'</a></p>'};
+ const pct=v=>v==null?'—':(v>=0?'+':'')+(Math.round(v*1000)/10)+'%';const num=v=>v==null?'—':Number(v).toLocaleString();
+ const facts={};
+ Promise.all([get('/stats/api/kosis/population?'+new URLSearchParams({regions:'전남광주통합특별시,목포시,무안군',months:'13'})),get('/stats/api/sgis/local?sigungu='+encodeURIComponent('무안군')),get('/stats/api/ecos/indicators?months=13')]).then(([pop,loc,eco])=>{
+  const ep=$('trRegPop'),el=$('trRegLocal'),ee=$('trRegEco');if(!ep)return;
+  if(pop.ok&&pop.series&&pop.series.length){const rows=pop.series.map(s=>{const pts=s.points.filter(p=>p.value!=null);const a=pts[0],b=pts[pts.length-1];const ch=a&&b&&a.value?b.value/a.value-1:null;facts[s.name]=ch;return '<tr><th scope="row">'+esc(s.name)+'</th><td>'+num(b&&b.value)+'</td><td class="'+(ch==null?'':ch>=0?'tr-up':'tr-down')+'">'+pct(ch)+'</td><td class="tr-meta">'+esc(a?a.period:'')+'→'+esc(b?b.period:'')+'</td></tr>'}).join('');
+   ep.innerHTML='<h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('주민등록인구 변화(약 1년)','Resident population change (~1 year)')+'</h3><div class="tr-table"><table><thead><tr><th>'+L('지역','Region')+'</th><th>'+L('최근 인구','Latest')+'</th><th>'+L('변화','Change')+'</th><th>'+L('기간','Period')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="tr-meta">'+L('출처','Source')+': <a href="'+esc(pop.sourceUrl)+'" target="_blank" rel="noopener">'+esc((pop.table&&pop.table.publisher)||'KOSIS')+'</a> · '+esc(pop.retrievedAt||'')+(pop.stale?' · '+L('직전 확인본','last verified copy'):'')+'</p>'}else fail(ep,pop);
+  if(loc.ok&&loc.rows){const rows=[...loc.rows].sort((a,b)=>(b.population||0)-(a.population||0)).map(d=>'<tr'+(d.name==='청계면'?' class="tr-hl"':'')+'><th scope="row">'+esc(d.name)+'</th><td>'+num(d.population)+'</td><td>'+(d.avgAge==null?'—':esc(String(d.avgAge)))+'</td><td>'+num(d.companies)+'</td><td>'+num(d.workers)+'</td></tr>').join('');
+   const cg=loc.rows.find(d=>d.name==='청계면');if(cg)facts.cheonggye=cg;
+   el.innerHTML='<h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+esc(loc.sigungu||'무안군')+L(' 읍면별 인구·사업체',' by town')+'</h3><div class="tr-table"><table><thead><tr><th>'+L('읍면','Town')+'</th><th>'+L('인구','Population')+' ('+esc(String(loc.populationYear||''))+')</th><th>'+L('평균나이','Avg age')+'</th><th>'+L('사업체','Businesses')+' ('+esc(String(loc.businessYear||''))+')</th><th>'+L('종사자','Workers')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="tr-meta">'+L('출처','Source')+': <a href="'+esc(loc.sourceUrl)+'" target="_blank" rel="noopener">'+esc(loc.publisher||'SGIS')+'</a> · '+L('연 1회 공표 통계라 연도 간 비교는 다음 공표 후 제공','Annual statistics; year-over-year comparison after the next release')+'</p>'}else fail(el,loc);
+  if(eco.ok&&eco.series&&eco.series.length){const rows=eco.series.map(s=>{const pts=s.points.filter(p=>p.value!=null);const a=pts[0],b=pts[pts.length-1];const ch=a&&b&&a.value?b.value/a.value-1:null;facts['eco_'+s.id]={latest:b&&b.value,change:ch};const pp=/%/.test(s.unit||'')&&a&&b?Math.round((b.value-a.value)*100)/100:null;return '<tr><th scope="row">'+esc(L(s.name,s.nameEn||s.name))+'</th><td>'+(b?esc(String(b.value))+' '+esc(s.unit||''):'—')+'</td><td>'+(pp!=null?(pp>=0?'+':'')+pp+'%p':pct(ch))+'</td><td class="tr-meta">'+esc(a?a.period:'')+'→'+esc(b?b.period:'')+'</td></tr>'}).join('');
+   ee.innerHTML='<h3><span class="tr-kind k-obs">'+L('관측','OBSERVED')+'</span>'+L('경제 여건(전국)','Economic conditions (national)')+'</h3><div class="tr-table"><table><thead><tr><th>'+L('지표','Indicator')+'</th><th>'+L('최근값','Latest')+'</th><th>'+L('약 1년 변화','~1y change')+'</th><th>'+L('기간','Period')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="tr-meta">'+L('출처','Source')+': <a href="'+esc(eco.sourceUrl)+'" target="_blank" rel="noopener">'+esc(eco.publisher||'ECOS')+'</a> · '+esc(eco.retrievedAt||'')+'</p>'}else fail(ee,eco);
+  const acts=[];const m=facts['무안군'],mk=facts['목포시'];
+  // 변화가 ±0.5% 안이면 '보합'(2026-12-11 운영 확인: 무안군 +4명을 '증가'로 말하지 않도록).
+  const dir=v=>v==null?null:v>0.005?'up':v<-0.005?'down':'flat';
+  if(m!=null)acts.push(dir(m)==='up'?L('무안군 인구가 늘고 있습니다 → 생활 서비스(돌봄·교육·외식) 수요 증가에 맞춘 상품·운영시간 점검','Muan population rising → review daily-life services'):dir(m)==='down'?L('무안군 인구가 줄고 있습니다 → 단골 유지·배달·온라인 판매로 상권 밖 수요 확보','Muan population falling → retain regulars, add delivery/online'):L('무안군 인구는 1년간 거의 변화 없음(보합) → 기존 고객 유지와 재방문 혜택에 집중','Muan population flat → focus on retention'));
+  if(mk!=null)acts.push(dir(mk)==='up'?L('목포시 인구 증가 → 목포권 고객 대상 홍보 확대 검토','Mokpo rising → widen promotion'):dir(mk)==='down'?L('목포시 인구 감소 → 목포 고객 의존도 점검, 무안·남악 신도심 수요로 분산','Mokpo falling → diversify toward Namak'):L('목포시 인구 보합 → 현 고객층 유지 전략 유지','Mokpo flat → keep current base'));
+  const cpi=facts.eco_cpi;if(cpi&&cpi.change!=null)acts.push(L('물가 '+pct(cpi.change)+' 변화 → 원가·가격표 재점검, 가성비 메뉴·묶음상품 검토','Prices '+pct(cpi.change)+' → review costs and pricing'));
+  const br=facts.eco_base_rate;if(br&&br.latest!=null)acts.push(L('기준금리 '+br.latest+'% → 대출·시설투자 시점 판단 시 반영, 정부 정책자금 우선 확인','Base rate '+br.latest+'% → check policy loans first'));
+  $('trRegAct').innerHTML=acts.length?'<h3><span class="tr-kind k-rule">'+L('제안','ACTION')+'</span>'+L('지역 소상공인 대응 제안(규칙 기반, AI 해석 아님)','Local small-business prompts (rule-based)')+'</h3><ul>'+acts.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul><p class="tr-meta"><a href="/support">'+L('정부 지원사업 보기','Support programs')+' →</a> · <a href="/stats#region">'+L('에코디통계 지역 통계','EKODI Statistics regions')+' →</a></p>':'';
+ });
+ rankView(C.watchlist.filter(t=>t.domain==='region'||t.domain==='smallbiz').map(t=>t.id),byEti,null,L('전국 단위 관심도 신호이며 지역 값이 아닙니다.','National signal, not a regional value.'));
 }
 function shopping(P){const live=(C.sources.find(x=>x.id==='naver-shopping-insight')||{}).mode==='live_adapter';const box=document.createElement('div');box.className='tr-block';P.appendChild(box);
  if(!live){box.innerHTML='<p class="tr-muted">'+L('네이버 쇼핑인사이트(쇼핑 분야별 클릭 추이)는 인증키 등록 후 표시됩니다 — 미연동.','Naver Shopping Insight appears once its key is registered (not connected).')+'</p>';return}

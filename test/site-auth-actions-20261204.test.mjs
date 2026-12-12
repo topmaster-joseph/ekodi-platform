@@ -27,7 +27,7 @@ function fakeDb({ grantRole = null } = {}) {
   };
 }
 
-async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin = false, token = 'tkn' } = {}) {
+async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin = false, token = 'tkn', storeAdmin = false } = {}) {
   const original = globalThis.fetch;
   globalThis.fetch = async url => {
     const href = String(url);
@@ -35,6 +35,7 @@ async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin
     if (href.endsWith('/auth/v1/user')) return reply(USER);
     if (href.includes('/access-api/platform-authority')) return reply({ ok: true, platformAdmin });
     if (href.includes('current_site_activity_contexts')) return reply([]);
+    if (href.includes('store_user_site_admin_snapshot')) return new Response(storeAdmin ? '{}' : '{"message":"forbidden"}', { status: storeAdmin ? 200 : 403 });
     throw new Error('unexpected ' + href);
   };
   try {
@@ -81,18 +82,18 @@ test('없는 사이트는 관리 화면을 주지 않지만 최고관리자 여�
 
 test('공통 헤더: 로그인 / 이름 · 사이트관리(권한자만) · 전체관리(최고관리자만) · 로그아웃', () => {
   const source = read('shell/unified-user-auth.js');
-  assert.match(source, /link\.textContent='로그인'/);
-  assert.match(source, /out\.textContent='로그아웃'/);
+  assert.match(source, /link\.textContent=(?:'로그인'|T\('로그인','Log in'\))/);
+  assert.match(source, /out\.textContent=T\('로그아웃','Log out'\)/);
   // 모든 항목을 링크로 그려 사이트 헤더 메뉴와 같은 글꼴·크기를 따른다(2026-12-05 실화면 확인 후 보완).
   assert.match(source, /const label=document\.createElement\('a'\);\n    label\.href='\/my\/'/);
   assert.match(source, /const out=document\.createElement\('a'\);/);
   assert.doesNotMatch(source, /createElement\('button'\)/);
-  assert.match(source, /actionLink\('사이트관리',manageUrl,'site-admin'\)/);
+  assert.match(source, /actionLink\(T\('사이트관리','Site admin'\),manageUrl,'site-admin'\)/);
   assert.doesNotMatch(source, /'통합관리'|actionLink\('관리'/);
   assert.match(source, /access\.canManage===true&&typeof access\.adminUrl==='string'&&access\.adminUrl\.startsWith\('\/'\)/);
-  assert.match(source, /if\(platformAdmin\)parts\.push\(actionLink\('전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'\)\)/);
+  assert.match(source, /if\(platformAdmin\)parts\.push\(actionLink\(T\('전체관리','Platform admin'\),PLATFORM_ADMIN_ENTRY,'platform-admin'\)\)/);
   assert.match(source, /const PLATFORM_ADMIN_ENTRY='\/auth\/\?site=admin&direct=1&return_to='\+encodeURIComponent\('https:\/\/ekodi\.kr\/admin\/'\)/);
-  assert.match(source, /String\(item\.textContent\|\|''\)\.trim\(\)==='로그아웃'/, '페이지 자체 로그아웃이 있으면 중복 생략');
+  assert.match(source, /\['로그아웃','Log out','Sign out'\]\.includes\(String\(item\.textContent\|\|''\)\.trim\(\)\)/, '페이지 자체 로그아웃(한/영)이 있으면 중복 생략');
   assert.match(source, /workspace-api\/v1\/site-chrome\/access/);
   // 로그아웃은 중앙 세션과 이 탭의 사이트 세션을 함께 지운다(저장은 하지 않음).
   assert.match(source, /auth\/v1\/logout\?scope=local/);
@@ -110,4 +111,26 @@ test('이미 로그인되어 있으면 로그인 화면에서 묻지 않고 바�
   assert.match(admin, /관리자 화면으로 바로 이동합니다/);
   assert.match(admin, /return continueWithCentralGoogle\(\);/);
   assert.doesNotMatch(admin, /이 계정으로 계속/);
+});
+
+test('shared header account menu and AI chip follow <html lang> (owner request 2026-12-12)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const auth = await readFile(new URL('../shell/unified-user-auth.js', import.meta.url), 'utf8');
+  const ai = await readFile(new URL('../shell/personal-ai-switch.js', import.meta.url), 'utf8');
+  for (const src of [auth, ai]) {
+    assert.match(src, /function isEn\(\)\{return \/\^en\(\?:-\|\$\)\/i\.test\(document\.documentElement\.getAttribute\('lang'\)\|\|''\)\}/);
+    assert.match(src, /new MutationObserver\(\w+\)\.observe\(document\.documentElement,\{attributes:true,attributeFilter:\['lang'\]\}\)/);
+  }
+  assert.match(auth, /\+':'\+\(isEn\(\)\?'en':'ko'\);/, 'identity key includes language so the menu repaints');
+  for (const en of ["'Log in'", "'Log out'", "'Site admin'", "'Platform admin'"]) assert.ok(auth.includes(en), en);
+  for (const en of ["'AI auto'", "'Choose my AI'", "'In use'", "'Close'"]) assert.ok(ai.includes(en), en);
+});
+
+test('BBQ 무안청계점: 최고관리자는 사이트관리와 전체관리, 매장 관리자는 사이트관리만, 일반 회원은 둘 다 없음', async () => {
+  const admin = await access({ subject: 'bbqcg', platformAdmin: true });
+  assert.deepEqual([admin.body.canManage, admin.body.adminUrl, admin.body.platformAdmin], [true, '/bbqcg/admin', true]);
+  const owner = await access({ subject: 'bbqcg', storeAdmin: true });
+  assert.deepEqual([owner.body.canManage, owner.body.adminUrl, owner.body.platformAdmin], [true, '/bbqcg/admin', false]);
+  const member = await access({ subject: 'bbqcg' });
+  assert.deepEqual([member.body.canManage, member.body.adminUrl, member.body.platformAdmin], [false, null, false]);
 });

@@ -53,6 +53,9 @@ async function status(force=false){
 function accounts(st){
   return (st?.providers||[]).filter(p=>(p.kind==='personal-api'||p.kind==='personal-oauth')&&p.connected);
 }
+// 페이지 언어를 따른다 (2026-12-12 소유자 요청): <html lang="en…"> 이면 영어로 표시한다.
+function isEn(){return /^en(?:-|$)/i.test(document.documentElement.getAttribute('lang')||'')}
+function T(ko,en){return isEn()?en:ko}
 function label(p){return p?.shortLabel||p?.label||p?.id||'AI';}
 function currentLabel(st){
   const pref=st?.preference||{};
@@ -144,30 +147,30 @@ async function choose(){
     const pref=st.preference||{};const list=accounts(st);
     // 사용자가 고른 방식을 그대로 표시한다: '에코디 자동 선택'을 고르면 개인 계정이 있어도 자동이 선택된다.
     const current=pref.mode==='off'?'off':pref.mode==='personal-first'&&list.some(p=>p.id===pref.preferredProvider)?pref.preferredProvider:(list.length&&pref.mode!=='auto'&&pref.mode!=='ekodi-first'?list[0].id:'auto');
-    const option=(id,title,sub)=>{const on=id===current;const b=el('button',{type:'button',className:'ekodi-pai-option'},[el('span',{className:'ekodi-pai-dot'}),el('span',{className:'ekodi-pai-text'},[el('strong',{textContent:title}),el('small',{textContent:sub})]),on?el('span',{className:'ekodi-pai-badge',textContent:'사용 중'}):null]);b.setAttribute('aria-pressed',String(id===current));b.addEventListener('click',async()=>{b.disabled=true;try{await select(id);toast(title+' 사용으로 설정했습니다.');close(id);}catch(error){toast(error.message);b.disabled=false;}});return b;};
-    const panel=el('div',{className:'ekodi-pai-panel',role:'dialog'});panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','내 AI 선택');
-    panel.append(el('button',{type:'button',className:'ekodi-pai-x',textContent:'×',onclick:()=>close(null)}),el('h2',{textContent:'내 AI 선택'}),el('p',{textContent:'선택한 계정은 에코디 모든 사이트에 똑같이 적용됩니다. 언제든 바꿀 수 있습니다.'}));
-    panel.lastElementChild.previousElementSibling.previousElementSibling.setAttribute('aria-label','닫기');
-    if(list.length)panel.append(el('div',{className:'ekodi-pai-group',textContent:'내 계정'}));
-    for(const p of list)panel.append(option(p.id,label(p)+' · 내 계정',p.kind==='personal-oauth'?'내 ChatGPT 플랜 사용량으로 응답 · 에코디 비용 0원':'내 API 키로 응답 · 사용료는 본인 계정'));
+    const option=(id,title,sub)=>{const on=id===current;const b=el('button',{type:'button',className:'ekodi-pai-option'},[el('span',{className:'ekodi-pai-dot'}),el('span',{className:'ekodi-pai-text'},[el('strong',{textContent:title}),el('small',{textContent:sub})]),on?el('span',{className:'ekodi-pai-badge',textContent:T('사용 중','In use')}):null]);b.setAttribute('aria-pressed',String(id===current));b.addEventListener('click',async()=>{b.disabled=true;try{await select(id);toast(T(title+' 사용으로 설정했습니다.','Now using '+title+'.'));close(id);}catch(error){toast(error.message);b.disabled=false;}});return b;};
+    const panel=el('div',{className:'ekodi-pai-panel',role:'dialog'});panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',T('내 AI 선택','Choose my AI'));
+    panel.append(el('button',{type:'button',className:'ekodi-pai-x',textContent:'×',onclick:()=>close(null)}),el('h2',{textContent:T('내 AI 선택','Choose my AI')}),el('p',{textContent:T('선택한 계정은 에코디 모든 사이트에 똑같이 적용됩니다. 언제든 바꿀 수 있습니다.','Your choice applies across every EKODI site. You can change it any time.')}));
+    panel.lastElementChild.previousElementSibling.previousElementSibling.setAttribute('aria-label',T('닫기','Close'));
+    if(list.length)panel.append(el('div',{className:'ekodi-pai-group',textContent:T('내 계정','My accounts')}));
+    for(const p of list)panel.append(option(p.id,label(p)+T(' · 내 계정',' · my account'),p.kind==='personal-oauth'?T('내 ChatGPT 플랜 사용량으로 응답 · 에코디 비용 0원','Uses your ChatGPT plan · no EKODI cost'):T('내 API 키로 응답 · 사용료는 본인 계정','Uses your API key · billed to your account')));
     // 아직 연결하지 않은 AI(Claude·Gemini·OpenAI 등)도 목록에 보여 주고, 누르면 연결 화면으로 안내한다.
     const more=(st.providers||[]).filter(p=>p.kind==='personal-api'&&!p.connected);
     if(more.length){
-      panel.append(el('div',{className:'ekodi-pai-group',textContent:'연결해서 쓸 수 있는 AI'}));
-      for(const p of more){const a=el('a',{className:'ekodi-pai-option',href:MY_AI},[el('span',{className:'ekodi-pai-dot'}),el('span',{className:'ekodi-pai-text'},[el('strong',{textContent:label(p)}),el('small',{textContent:'내 API 키를 한 번 연결하면 선택할 수 있습니다'})]),el('span',{className:'ekodi-pai-badge ekodi-pai-badge--connect',textContent:'연결하기'})]);a.dataset.ekodiPaiConnect=p.id;panel.append(a);}
+      panel.append(el('div',{className:'ekodi-pai-group',textContent:T('연결해서 쓸 수 있는 AI','AI you can connect')}));
+      for(const p of more){const a=el('a',{className:'ekodi-pai-option',href:MY_AI},[el('span',{className:'ekodi-pai-dot'}),el('span',{className:'ekodi-pai-text'},[el('strong',{textContent:label(p)}),el('small',{textContent:T('내 API 키를 한 번 연결하면 선택할 수 있습니다','Connect your API key once to choose it')})]),el('span',{className:'ekodi-pai-badge ekodi-pai-badge--connect',textContent:T('연결하기','Connect')})]);a.dataset.ekodiPaiConnect=p.id;panel.append(a);}
     }
-    panel.append(el('div',{className:'ekodi-pai-group',textContent:'기본 설정'}),option('auto','에코디 자동 선택','상황에 맞게 에코디가 알아서 고릅니다'),option('off','AI 사용 안 함','AI 없이 에코디 기본 기능만 씁니다'));
+    panel.append(el('div',{className:'ekodi-pai-group',textContent:T('기본 설정','Defaults')}),option('auto',T('에코디 자동 선택','EKODI automatic'),T('상황에 맞게 에코디가 알아서 고릅니다','EKODI picks the right AI for each task')),option('off',T('AI 사용 안 함','No AI'),T('AI 없이 에코디 기본 기능만 씁니다','Use EKODI features without AI')));
     const actions=el('div',{className:'ekodi-pai-actions'});
     const chatgpt=(st.providers||[]).find(p=>p.id==='chatgpt-plan');
     // OpenAI 승인 전에는 누를 수 없는 버튼을 보여 주지 않는다.
     if(chatgpt&&!chatgpt.connected&&chatgpt.signInAvailable){
-      const b=el('button',{type:'button',className:chatgpt.signInAvailable?'primary':'',textContent:chatgpt.signInAvailable?'ChatGPT로 로그인해 연결':'ChatGPT 로그인 (OpenAI 승인 후 열림)'});
+      const b=el('button',{type:'button',className:chatgpt.signInAvailable?'primary':'',textContent:chatgpt.signInAvailable?T('ChatGPT로 로그인해 연결','Connect with ChatGPT sign-in'):T('ChatGPT 로그인 (OpenAI 승인 후 열림)','ChatGPT sign-in (after OpenAI approval)')});
       b.disabled=!chatgpt.signInAvailable;
       b.addEventListener('click',async()=>{b.disabled=true;try{await startChatGPT();}catch(error){toast(error.message);b.disabled=false;}});
       actions.append(b);
     }
-    actions.append(el('a',{href:MY_AI,textContent:'연결 관리'}),el('button',{type:'button',textContent:'닫기',onclick:()=>close(null)}));
-    panel.append(actions,el('div',{className:'ekodi-pai-note',textContent:'연결 정보는 브라우저가 아닌 에코디 서버에 암호화해 보관합니다. 민감정보가 담긴 질문은 개인 AI로 보내지 않습니다.'}));
+    actions.append(el('a',{href:MY_AI,textContent:T('연결 관리','Manage connections')}),el('button',{type:'button',textContent:T('닫기','Close'),onclick:()=>close(null)}));
+    panel.append(actions,el('div',{className:'ekodi-pai-note',textContent:T('연결 정보는 브라우저가 아닌 에코디 서버에 암호화해 보관합니다. 민감정보가 담긴 질문은 개인 AI로 보내지 않습니다.','Connection details are encrypted on EKODI servers, not in your browser. Questions with sensitive data are never sent to a personal AI.')}));
     const backdrop=el('div',{className:'ekodi-pai-backdrop'},panel);
     backdrop.addEventListener('click',e=>{if(e.target===backdrop)close(null);});
     document.addEventListener('keydown',onKey);
@@ -190,13 +193,15 @@ function paintChip(){
   if(!s||!auth||auth.hidden){chip?.remove();return;}
   ensureStyle();
   if(!chip){
-    chip=el('button',{type:'button',className:'ekodi-pai-chip',title:'내 AI 선택'});
+    chip=el('button',{type:'button',className:'ekodi-pai-chip',title:T('내 AI 선택','Choose my AI')});
     chip.dataset.ekodiPersonalAiChip=VERSION;
     chip.addEventListener('click',()=>{choose();});
   }
   if(chip.previousElementSibling!==auth)auth.after(chip);
   // Owner request 2026-12-07: show "AI 자동" instead of "AI · 에코디 자동".
-  const chipText=l=>l==='에코디 자동'?'AI 자동':'AI · '+l;
+  const KO_EN={'에코디 자동':'AI auto','AI 끔':'AI off','에코디 기본':'EKODI default','내 AI':'My AI'};
+  chip.title=T('내 AI 선택','Choose my AI');
+  const chipText=l=>l==='에코디 자동'?T('AI 자동','AI auto'):isEn()&&l==='내 AI'?'My AI':'AI · '+(isEn()&&KO_EN[l]?KO_EN[l].replace(/^AI /,''):l);
   chip.textContent=chipText(statusCache?currentLabel(statusCache):'내 AI');
   if(!statusCache)status().then(st=>{chip.textContent=chipText(currentLabel(st));}).catch(()=>{});
 }
@@ -220,6 +225,8 @@ let tries=0;
 function schedule(){if(off())return;paintChip();if(tries++<6)setTimeout(schedule,1500);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});else schedule();
 window.addEventListener('ekodi:surface-change',paintChip);
+// 페이지 언어 전환 시 칩 문구를 그 언어로 다시 그린다.
+new MutationObserver(paintChip).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 window.addEventListener('storage',e=>{if(TOKEN_KEY.test(e.key||'')){statusCache=null;paintChip();}});
 
 window.EKODIPersonalAI=Object.freeze({version:VERSION,status,choose,select,assist,connectChatGPT:startChatGPT,refresh:()=>{statusCache=null;paintChip();}});

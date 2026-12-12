@@ -127,8 +127,8 @@ test('church admin home prioritizes today, newcomers, care and worship follow-up
 
 test('church admin links channels to the shared tenant channel center and lets the senior pastor write', async () => {
   const script = await (await churchPastorAdminScript()).text();
-  // The link lives in the delegated (senior pastor) navigation and is gated by the marketing capability.
-  assert.match(script, /\{id:'communication',label:'소통 · 채널',items:\[\['publishing','채널·자동게시'\]\]\}/);
+  // The link lives in the single church menu (CHURCH_ADMIN_MENU) and is gated by the marketing capability.
+  assert.match(script, /"key":"publishing","label":"채널 관리","owner":"workspace","capability":"marketing"/);
   assert.match(script, /SECTION_CAPABILITY=\{publishing:POLICY\.capabilities\.marketing,/);
   // The church page never renders channels itself; the path belongs to the shared workspace channel center.
   assert.equal(isChurchPastorAdminPath('/ekodichurch/admin/publishing'), false);

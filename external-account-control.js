@@ -12,6 +12,7 @@ const PROVIDERS=Object.freeze([
   {id:'naver',label:'Naver',services:['business','blog','search-ad'],connection:'delegated_or_official_handoff',adminTargets:{}},
   {id:'tiktok',label:'TikTok',services:['content','creator'],connection:'oauth',adminTargets:{content:'#social'}},
   {id:'microsoft',label:'Microsoft',services:['microsoft365','outlook','onedrive'],connection:'oauth_or_delegated',adminTargets:{}},
+  {id:'vercel',label:'Vercel',services:['ai-gateway','hosting'],connection:'delegated_or_manual',adminTargets:{'ai-gateway':'#external-accounts'}},
   {id:'other',label:'Other',services:['general'],connection:'delegated_or_manual',adminTargets:{}}
 ]);
 function clean(v,max=200){return String(v??'').trim().slice(0,max)}

@@ -36,6 +36,7 @@
     current=null;controls.hidden=true;login.hidden=hasPrimaryLogin;manager.hidden=true;
     message('로그인하면 한 번의 동의로 정기참여를 설정할 수 있습니다.');
   }
+  const slowError=error=>error?.name==='TimeoutError'||error?.name==='AbortError'||/timed out|aborted|Failed to fetch|NetworkError/i.test(String(error?.message||''));
   async function load(){
     const id=++sequence,bearer=token();
     manager.hidden=true;
@@ -51,7 +52,7 @@
     }catch(error){
       if(id!==sequence)return;
       controls.hidden=true;login.hidden=hasPrimaryLogin;
-      message(error.message||'참여 설정 확인에 실패했습니다.',true);
+      message(slowError(error)?'연결이 지연되고 있습니다. 잠시 후 새로고침해 주세요.':(error.message||'참여 설정 확인에 실패했습니다.'),true);
     }
   }
   async function save(change){
@@ -71,7 +72,7 @@
       message('참여 설정이 저장되었습니다.');
       window.dispatchEvent?.(new Event('ekodi:mission-participation-changed'));
     }catch(error){
-      message(error.message||'저장에 실패했습니다.',true);
+      message(slowError(error)?'연결이 지연되어 저장 여부를 확인하지 못했습니다. 새로고침해 확인해 주세요.':(error.message||'저장에 실패했습니다.'),true);
       // Restore the prior server-confirmed state; never claim a failed change was saved.
     }finally{
       const failure=status.dataset.state==='error'?status.textContent:'';

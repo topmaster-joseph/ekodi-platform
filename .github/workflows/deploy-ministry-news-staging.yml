@@ -64,10 +64,10 @@ jobs:
           import worker from './ministry-news-staging-worker.js';
           const pub = await worker.fetch(new Request('https://staging.invalid/sosik'));
           const body = await pub.text();
-          if (pub.status !== 200 || pub.headers.get('x-ekodi-data-mode') !== 'isolated-staging' || !body.includes('사역소식')) throw new Error('staging public route contract mismatch');
+          if (pub.status !== 200 || pub.headers.get('x-ekodi-data-mode') !== 'isolated-staging' || !body.includes('EKODI 플랫폼 소식지')) throw new Error('staging public route contract mismatch');
           if (body.includes('후원자에게만 보이는 예시')) throw new Error('staging public route exposed partner-only item');
           const admin = await worker.fetch(new Request('https://staging.invalid/sosik/admin'));
-          if (admin.status !== 200 || !(await admin.text()).includes('사역소식 발행관리')) throw new Error('staging admin route contract mismatch');
+          if (admin.status !== 200 || !(await admin.text()).includes('소식지 발행센터 관리')) throw new Error('staging admin route contract mismatch');
           const api = await worker.fetch(new Request('https://staging.invalid/api/sosik/admin/me'));
           const payload = await api.json();
           if (api.status !== 401 || payload.error !== 'staging_auth_required' || payload.dataMode !== 'isolated-staging') throw new Error('staging API must fail closed');

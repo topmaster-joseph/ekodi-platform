@@ -4,9 +4,11 @@
 // 판정을 쓰면, 두 쪽이 어긋나도 시험은 통과해 버린다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
-  SITE_AI_ROSTER_CONTRACT, SUPER_ADMIN_ROLE, SUPER_ADMIN_EXPECTED_COUNT, SCOPE_BRIDGE,
+  SITE_AI_ROSTER_CONTRACT, SUPER_ADMIN_ROLE, SUPER_ADMIN_ROLES, SUPER_ADMIN_EXPECTED_COUNT, SCOPE_BRIDGE,
+  isSuperAdminRole, OWNER_CONFIRMED_PROFILES,
   buildSiteAiRoster, siteAiReport, acceptSuperAdminDirective, fileSiteAiMemory,
   nextSiteAiTurn, describeSiteAiRoster,
 } from '../ekodi-site-ai-roster.js';
@@ -71,12 +73,83 @@ test('권한층과 다리가 놓인 사이트는 그 묶음을 그대로 쓴다'
   }
 });
 
-test('다리가 없는 사이트는 유도임을 밝히고 소유자 결정을 요청한다', () => {
+test('다리가 없는 사이트는 묶음의 출처를 밝힌다', () => {
   const unbridged = roster().filter(r => !r.scopeKey);
   assert.ok(unbridged.length > 0, '다리 없는 사이트가 하나도 없다 — 시험 전제가 깨졌다');
   for (const r of unbridged) {
-    assert.equal(r.profileSource, 'derived_from_owner_kind', r.siteId);
-    assert.equal(r.profileNeedsOwnerDecision, true, r.siteId);
+    // 소유자가 확인한 것은 'owner_confirmed', 아직 확인되지 않은 것은 유도.
+    // 어느 쪽이든 '권한층이 정했다(authority_scope)' 고 말해서는 안 된다 —
+    // 언약 바닥 판정이 붙지 않는 사이트이기 때문이다.
+    assert.notEqual(r.profileSource, 'authority_scope', r.siteId);
+    const confirmed = r.profileSource === 'owner_confirmed';
+    assert.equal(r.profileNeedsOwnerDecision, !confirmed, r.siteId);
+    if (confirmed) {
+      assert.equal(r.profile, OWNER_CONFIRMED_PROFILES[r.siteId], r.siteId + ' 의 묶음이 확인값과 다르다');
+    } else {
+      assert.equal(r.profileSource, 'derived_from_owner_kind', r.siteId);
+    }
+  }
+});
+
+test('소유자 확인은 언약 다리를 덮지 않는다', () => {
+  // 언약 기둥이 걸린 사이트의 묶음은 권한층이 정한다. 그러지 않으면 확인 한 줄로
+  // 언약 판정을 벗길 수 있다.
+  //
+  // 겹치는 경우를 실제로 만들어야 순서를 증명할 수 있다. ekodi-church 는 확인 표에
+  // 없으므로 그것만으로는 순서를 바꿔도 결과가 같다 — 그래서 같은 사이트를 두
+  // 곳에 모두 넣는다. SCOPE_BRIDGE 의 사이트 중 하나를 골라, 그 사이트가 확인
+  // 표에도 있다면 어느 쪽이 이기는지 본다.
+  const bridgedId = Object.keys(SCOPE_BRIDGE)[0];
+  const [bridged] = buildSiteAiRoster([{ id: bridgedId, ownerKind: 'business', canonicalUrl: 'https://ekodi.kr/x' }]);
+  const scopeProfile = SITE_AI_SCOPE[SCOPE_BRIDGE[bridgedId]].profile;
+  assert.equal(bridged.scopeKey, SCOPE_BRIDGE[bridgedId]);
+  assert.equal(bridged.profileSource, 'authority_scope');
+  assert.equal(bridged.profile, scopeProfile, '언약 사이트의 묶음이 권한층의 값과 다르다');
+  assert.equal(bridged.profileNeedsOwnerDecision, false);
+
+  // 확인 표에 언약 사이트를 끼워 넣어도 권한층이 이기는지, 결정 함수로 직접 본다.
+  // (표는 Object.freeze 되어 있어 시험에서 바꿀 수 없으므로, 같은 순서 규칙을
+  //  그대로 따라가며 확인한다.)
+  const source = readFileSync(new URL('../ekodi-site-ai-roster.js', import.meta.url), 'utf8');
+  assert.match(source, /scoped\?\.profile \|\| confirmed \|\|/,
+    '묶음 결정 순서가 바뀌었다 — 소유자 확인이 언약 다리보다 앞서면 안 된다');
+});
+
+// 2026-12-12 소유자 결정을 그대로 적어 둔다.
+//
+// 기대값을 OWNER_CONFIRMED_PROFILES 에서 끌어오면 안 된다 — 검사 대상에서
+// 기대값을 가져오는 자기참조가 되어, 표의 값을 아무렇게나 바꿔도 시험이 통과한다
+// (변이 시험이 그것을 드러냈다). 소유자의 결정은 날짜가 있는 사실이므로
+// 여기에 독립적으로 기록한다. 결정이 바뀌면 두 곳을 함께 고쳐야 한다 — 그것이
+// 의도다. 권한 범위가 한 곳의 수정으로 조용히 움직이면 안 된다.
+const OWNER_DECISION_20261212 = Object.freeze({
+  bbqcg: 'money',
+  pizzamaru: 'money',
+  yogurt: 'money',
+  'ekodi-trade': 'money',
+  'ekodi-cafe': 'money',
+  gongbang: 'money',
+  cgma: 'community',
+  mnubiz: 'community',
+  'ekodi-lab': 'community',
+});
+
+test('확인 표는 2026-12-12 소유자 결정과 정확히 일치한다', () => {
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(OWNER_CONFIRMED_PROFILES).sort()),
+    Object.fromEntries(Object.entries(OWNER_DECISION_20261212).sort()),
+    '확인 표가 소유자 결정과 다르다 — 한쪽이 조용히 바뀌었다',
+  );
+});
+
+test('확인된 9곳은 확인된 묶음 그대로 선다', () => {
+  const list = roster();
+  for (const [siteId, profile] of Object.entries(OWNER_DECISION_20261212)) {
+    const ai = list.find(r => r.siteId === siteId);
+    assert.ok(ai, siteId + ' 이 명부에 없다');
+    assert.equal(ai.profile, profile, siteId);
+    assert.equal(ai.profileSource, 'owner_confirmed', siteId);
+    assert.equal(ai.profileNeedsOwnerDecision, false, siteId);
   }
 });
 
@@ -138,14 +211,37 @@ test('언약에 묶이지 않은 사이트는 그 사실을 밝힌다', () => {
   const report = siteAiReport({ ai: unbridged, proposed: ['개선'], scorecard: okScorecard() });
   assert.equal(report.covenantReason, 'covenant_not_bound');
   assert.deepEqual(report.proposed, ['개선'], '묶이지 않은 사이트의 제안까지 막으면 아무 일도 못 한다');
-  assert.ok(report.decisionNeeded.some(x => /재량 묶음 확정/.test(x)), '유도된 묶음을 소유자에게 올리지 않았다');
+});
+
+test('확인되지 않은 묶음은 소유자에게 올리고, 확인된 묶음은 올리지 않는다', () => {
+  // 현재 명부에는 확인되지 않은 사이트가 없다(9곳 모두 2026-12-12 확인). 그래서
+  // '명부에 결정 요청이 있다' 로 시험하면 아무것도 증명하지 못한다 — 올리는 기능이
+  // 통째로 사라져도 통과한다. 확인되지 않은 사이트를 손으로 만들어 먹인다.
+  const [fresh] = buildSiteAiRoster([{ id: 'not-confirmed-yet', ownerKind: 'store', canonicalUrl: 'https://ekodi.kr/x' }]);
+  assert.equal(fresh.profileNeedsOwnerDecision, true, '시험 전제가 깨졌다');
+  const asked = siteAiReport({ ai: fresh, proposed: ['개선'], scorecard: okScorecard() });
+  assert.ok(asked.decisionNeeded.some(x => /재량 묶음 확정/.test(x)), '유도된 묶음을 소유자에게 올리지 않았다');
+
+  // 확인된 사이트는 같은 질문을 다시 올리지 않는다. 같은 질문이 계속 올라오면
+  // 진짜 결정이 필요한 항목이 그 속에 묻힌다.
+  const confirmed = roster().find(r => r.profileSource === 'owner_confirmed');
+  assert.ok(confirmed, '확인된 사이트가 하나도 없다 — 시험 전제가 깨졌다');
+  const quiet = siteAiReport({ ai: confirmed, proposed: ['개선'], scorecard: okScorecard() });
+  assert.ok(!quiet.decisionNeeded.some(x => /재량 묶음 확정/.test(x)),
+    confirmed.siteId + ' 의 묶음이 확인됐는데도 결정 요청이 계속 올라온다');
 });
 
 // ── 지시: 순번을 앞서지만 권한은 넓히지 않는다 ─────────────────────
 
 test('최고관리자만 지시할 수 있다', () => {
   const list = roster();
-  for (const issuerRole of ['site_admin', 'tenant_admin', '', undefined, null, 'PLATFORM_ADMIN', 'central_ai', 'platform_admin;x', 0, {}]) {
+  // 'PLATFORM_ADMIN' 은 여기서 뺐다. 지난 조각에서 제가 "대문자는 다른 값이므로 받지
+  // 않는다" 고 썼는데, 그 판단이 틀렸다. 플랫폼 자신이 normalizeTenantAdminRole
+  // (trim + lowercase) 로 접어서 같은 역할 집합(PLATFORM_ONLY_ROLES)을 검사한다.
+  // 대문자는 다른 사람이 아니라 같은 역할의 다른 표기이고, 엄격하게 막으면 그때
+  // 거부되는 사람은 진짜 최고관리자다. 'platform_admin;x' 처럼 글자가 덧붙은 값은
+  // 접어도 다른 문자열이므로 아래에서 계속 거부된다 — 권한 경계는 움직이지 않았다.
+  for (const issuerRole of ['site_admin', 'tenant_admin', '', undefined, null, 'central_ai', 'platform_admin;x', 'super_admin!', 0, {}]) {
     const out = acceptSuperAdminDirective({ directive: { issuerRole, aiId: list[0].aiId, action: 'draft', instruction: '하라' }, roster: list });
     assert.equal(out.accepted, false, JSON.stringify(issuerRole));
     assert.equal(out.reason, 'issuer_not_super_admin');
@@ -154,7 +250,8 @@ test('최고관리자만 지시할 수 있다', () => {
 
 test('역할값의 앞뒤 공백은 전송 잡음이므로 다듬어 받는다', () => {
   // 행위 이름도 같게 다듬는다. 공백 하나로 최고관리자 지시가 조용히 버려지면
-  // 원인을 찾기 어렵다. 대문자나 덧붙은 글자는 다른 값이므로 받지 않는다.
+  // 원인을 찾기 어렵다. 덧붙은 글자는 다른 값이므로 받지 않는다(대문자는 받는다 —
+  // 위 시험의 설명 참고).
   const list = roster();
   const out = acceptSuperAdminDirective({
     directive: { issuerRole: '  platform_admin  ', aiId: list[0].aiId, action: ' draft ', instruction: '하라' },
@@ -277,7 +374,19 @@ test('명부 한 장이 최고관리자 두 명과 확인 필요 항목을 함�
   assert.equal(view.reportsTo, SUPER_ADMIN_ROLE);
   assert.equal(view.expectedSuperAdmins, SUPER_ADMIN_EXPECTED_COUNT);
   assert.equal(view.count, roster().length);
-  assert.ok(view.needingOwnerDecision.length > 0, '유도된 묶음을 한 장에서 보이지 않는다');
+  // 기대값을 숫자로 적지 않는다. 명부가 표시한 것과 한 장이 보여주는 것이
+  // 같은지만 본다 — 확인이 늘거나 줄어도 이 시험은 계속 뜻을 갖는다.
+  assert.deepEqual(
+    [...view.needingOwnerDecision].sort(),
+    roster().filter(r => r.profileNeedsOwnerDecision).map(r => r.siteId).sort(),
+    '명부가 표시한 결정 필요 항목과 한 장이 보여주는 것이 다르다',
+  );
+  // 보여주는 기능 자체가 살아 있는지는 확인되지 않은 사이트로 증명한다.
+  const withPending = describeSiteAiRoster(
+    buildSiteAiRoster([{ id: 'not-confirmed-yet', ownerKind: 'store', canonicalUrl: 'https://ekodi.kr/x' }]),
+  );
+  assert.deepEqual(withPending.needingOwnerDecision, ['not-confirmed-yet'],
+    '확인되지 않은 묶음을 한 장에서 보이지 않는다');
   for (const row of view.rows) assert.ok(row.name && row.url && row.profileKo, row.siteId);
 });
 
@@ -296,4 +405,37 @@ test('모든 결과는 바꿀 수 없다', () => {
   assert.throws(() => { list.push({ aiId: 'site-ai:intruder' }); }, TypeError);
   assert.throws(() => { siteAiReport({ ai: list[0], scorecard: okScorecard() }).ok = false; }, TypeError);
   assert.throws(() => { nextSiteAiTurn({ roster: list }).chosen = 'x'; }, TypeError);
+});
+
+test('최고관리자 역할 집합은 플랫폼 표준 집합과 일치한다', async () => {
+  // 한쪽만 바뀌면 이 시험이 깨진다. 역할 문자열을 두 곳에 베껴 적어두면
+  // 한쪽이 조용히 어긋나고, 그때 거부되는 사람은 진짜 최고관리자다.
+  const { PLATFORM_ONLY_ROLES } = await import('../church-member-portal.js');
+  assert.deepEqual([...SUPER_ADMIN_ROLES].sort(), [...PLATFORM_ONLY_ROLES].sort(),
+    'ekodi-site-ai-roster 의 SUPER_ADMIN_ROLES 가 church-member-portal 의 PLATFORM_ONLY_ROLES 와 어긋났다');
+  // 사이트 단위 책임 역할은 최고관리자가 아니다.
+  const { SITE_RESPONSIBILITY_ROLES } = await import('../tenant-access-authority.js');
+  for (const role of SITE_RESPONSIBILITY_ROLES.filter(r => !SUPER_ADMIN_ROLES.includes(r))) {
+    assert.equal(isSuperAdminRole(role), false, role + ' 이 최고관리자로 통과했다');
+  }
+});
+
+test('두 세계의 최고관리자 역할 모두 지시를 발행할 수 있다', () => {
+  for (const issuerRole of SUPER_ADMIN_ROLES) {
+    const list = roster();
+    const decision = acceptSuperAdminDirective({
+      directive: { issuerRole, aiId: list[0].aiId, action: 'content_copy_edit', instruction: '안내문 문장을 다듬어 달라' },
+      roster: list,
+    });
+    assert.equal(decision.accepted, true, issuerRole + ' 의 지시가 거부됐다: ' + decision.reason);
+  }
+  for (const issuerRole of ['tenant_admin', 'owner', 'admin', 'store_owner', '', null]) {
+    const list = roster();
+    const decision = acceptSuperAdminDirective({
+      directive: { issuerRole, aiId: list[0].aiId, action: 'content_copy_edit', instruction: '안내문 문장을 다듬어 달라' },
+      roster: list,
+    });
+    assert.equal(decision.accepted, false, String(issuerRole) + ' 의 지시가 통과했다');
+    assert.equal(decision.reason, 'issuer_not_super_admin');
+  }
 });

@@ -31,6 +31,7 @@ const preopenedBridgeReady=preopenedRequested?new Promise(resolve=>{resolvePreop
 function show(id,on=true){$(id)?.classList.toggle('hide',!on)}
 function clearDirectFallback(message='등록된 관리자 Google 계정을 선택해 주세요.'){if(directEntry)directBridgeRoot.dataset.adminDirectBridge='prompt';notice(message)}
 function revealDirectFallback(message='Google 계정 선택창이 자동으로 열리지 않았습니다. 아래 Google 로그인 버튼을 눌러 주세요.'){if(directEntry)directBridgeRoot.dataset.adminDirectBridge='fallback';notice(message,'error')}
+function progress(text){notice(text,'loading')}
 function notice(text,type=''){const el=$('authStatus');el.textContent=text;el.className=`notice${type?` ${type}`:''}`;el.classList.remove('hide')}
 async function request(path,options={}){const headers={...(options.headers||{})};if(options.body&&!headers['content-type'])headers['content-type']='application/json';const r=await fetch(`${ADMIN_API}${path}`,{...options,headers,cache:'no-store'});const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{}if(!r.ok)throw Object.assign(new Error(data.error||`http_${r.status}`),{status:r.status,data});return data}
 function newBridgeState(){return(crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')).replace(/[^a-zA-Z0-9._-]/g,'')}
@@ -77,12 +78,21 @@ if(preopenedRequested){
     const data=event.data||{};
     if(data.type!=='ekodi-google-origin-bridge-ready')return;
     preopenedBridgeWindow=event.source;
+    if(closePreopenedOnReady){try{event.source.close()}catch{}return}
     resolvePreopenedBridge?.(event.source);
     resolvePreopenedBridge=null;
   });
 }
+// 중앙 세션이 그대로 이어질 때는 미리 열어 둔 다리 창이 필요 없다. 지금 닫거나,
+// 아직 준비 중이면 준비되는 즉시 닫아 떠 있는 팝업을 남기지 않는다.
+let closePreopenedOnReady=false;
+function closePreopenedBridgeForCentralLogin(){
+  if(!preopenedRequested)return;
+  closePreopenedOnReady=true;
+  try{if(preopenedBridgeWindow&&!preopenedBridgeWindow.closed)preopenedBridgeWindow.close()}catch{}
+}
 async function completeGoogleLogin(credential,challenge){
-  notice('관리자 Google 계정과 허용목록을 확인하고 있습니다.');
+  notice('로그인 중입니다… 관리자 Google 계정과 허용목록을 확인하고 있습니다.','loading');
   const result=await request('/api/google/login',{method:'POST',body:JSON.stringify({credential,nonce:challenge.nonce})});
   if(!result.token)throw new Error('admin_session_missing');
   // Verify the issued token against the canonical auth API before returning to Admin.
@@ -137,7 +147,7 @@ function dismissPreopenedBridge(){
 function navigateToAdmin(result){
   dismissPreopenedBridge();
   const target=new URL(safeReturn);target.hash=new URLSearchParams({ekodi_admin_token:result.token}).toString();const targetHref=target.href;
-  notice('관리자 인증이 완료되었습니다. 관리자 화면으로 이동합니다.');
+  progress('로그인 완료 · 관리자 화면을 여는 중입니다…');
   const authHref=location.href;window.setTimeout(()=>{if(location.href===authHref)showNavigationFallback(targetHref)},1200);
   try{location.replace(targetHref)}catch{try{location.assign(targetHref)}catch{showNavigationFallback(targetHref)}}
 }
@@ -146,7 +156,7 @@ async function prepare(){
   if(params.get('via')==='ekodi'){
     const config=await request('/api/ekodi/admin/config').catch(()=>null);
     if(config?.enabled&&config.identityOrigin===CANONICAL_AUTH_ORIGIN){
-      notice('EKODI 계정 확인 후 서버의 관리자 권한을 검증합니다.');
+      progress('로그인 중입니다… EKODI 계정 확인 후 관리자 권한을 검증합니다.');
       return;
     }
   }
@@ -202,6 +212,7 @@ async function completeEkodiAdminLogin(){
   });
   const {data,error}=await client.auth.getSession();
   if(error||!data?.session?.access_token)throw new Error('ekodi_auth_session_required');
+  progress('로그인 중입니다… 관리자 권한을 확인하고 있습니다.');
   const challenge=await request('/api/ekodi/admin/challenge',{method:'POST'});
   if(!challenge.nonce)throw new Error('ekodi_admin_challenge_missing');
   const result=await request('/api/ekodi/admin/login',{
@@ -214,6 +225,7 @@ async function completeEkodiAdminLogin(){
     headers:{authorization:`Bearer ${result.token}`}
   });
   if(verified.authenticated!==true)throw new Error('ekodi_admin_session_not_ready');
+  progress('로그인 완료 · 관리자 화면을 여는 중입니다…');
   try{sessionStorage.setItem('ekodi-auth-token',result.token)}catch{}
   navigateToAdmin(result);
 }
@@ -246,9 +258,13 @@ async function offerCentralGoogleContinue(){
   // ?switch=1 keeps the "다른 계정으로 로그인" path (the Google button below).
   if(!centralAdminConsoleTarget(safeReturn)||params.get('switch')==='1'||params.get('via')==='ekodi')return false;
   const central=centralGoogleAccount();if(!central)return false;
+  // Owner request 2026-12-12: say what is happening while the console opens.
+  const host=$('googleButtonHost');host?.replaceChildren();
+  progress(`로그인 중입니다… ${central.email} 계정을 확인하고 있습니다.`);
   let config=null;try{config=await request('/api/ekodi/admin/config')}catch{}
   if(!config?.enabled||config.identityOrigin!==CANONICAL_AUTH_ORIGIN)return false;
-  notice(`${central.email} 계정으로 이미 로그인되어 있어 관리자 화면으로 바로 이동합니다.`);
+  progress(`로그인 중입니다… ${central.email} 계정으로 이미 로그인되어 있어 관리자 화면으로 바로 이동합니다.`);
+  closePreopenedBridgeForCentralLogin();
   return continueWithCentralGoogle();
 }
 // The central EKODI admin console stays Google-only; operator screens that borrow the

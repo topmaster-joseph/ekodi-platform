@@ -211,3 +211,12 @@ test('catalog badge follows the last daily run: GDELT all-429 shows upstream_lim
   const o=c.sources.find(s=>s.id==='openalex');assert.equal(o.mode,'live_adapter');assert.match(o.note,/2\/2개 주제 성공/);
   assert.match(TREND_JS,/upstream_limited/);
 });
+
+test('우리 지역: KOSIS·SGIS·ECOS appear as EKODI-statistics links only when their keys exist; client reads /stats APIs',async()=>{
+  const off=await (await routeTrend(req('/trend/api/catalog'))).json();
+  for(const id of ['kosis','ecos','sgis'])assert.equal(off.sources.find(s=>s.id===id).mode,'credential_required');
+  const on=await (await routeTrend(req('/trend/api/catalog'),{KOSIS_API_KEY:'k',ECOS_API_KEY:'e',SGIS_CONSUMER_KEY:'a',SGIS_CONSUMER_SECRET:'b'})).json();
+  for(const id of ['kosis','ecos','sgis'])assert.equal(on.sources.find(s=>s.id===id).mode,'linked_service');
+  for(const p of ['/stats/api/kosis/population?','/stats/api/sgis/local?sigungu=','/stats/api/ecos/indicators?months=13'])assert.ok(TREND_JS.includes(p),p);
+  assert.match(TREND_JS,/규칙 기반, AI 해석 아님/);assert.match(TREND_JS,/보합/);
+});

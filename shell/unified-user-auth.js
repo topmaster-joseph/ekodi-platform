@@ -100,6 +100,13 @@ async function logout(session){
   window.dispatchEvent(new CustomEvent('ekodi:auth-state',{detail:{signedIn:false}}));
   location.reload();
 }
+// 페이지 언어를 따른다 (2026-12-12 소유자 요청): <html lang="en…"> 이면 영어로 표시한다.
+function isEn(){return /^en(?:-|$)/i.test(document.documentElement.getAttribute('lang')||'')}
+function T(ko,en){return isEn()?en:ko}
+function isSiteAdminPath(pathname){
+  const parts=String(pathname||'').split('/').filter(Boolean);
+  return parts.length>=2&&parts[0]!=='admin'&&parts.slice(1).includes('admin');
+}
 function actionLink(text,href,kind){
   const link=document.createElement('a');
   link.textContent=text;link.href=href;link.className='ekodi-unified-auth__link';link.dataset.ekodiAuthAction=kind;
@@ -119,6 +126,9 @@ function paint(){
   }
   const session=canonicalSession();
   const id=String(session?.user?.id||'');
+  // EKODI-CAPTURE-ALLOW-002: 서버가 확인한 최고관리자는 어느 화면이든 업무 기록용 캡처·인쇄를 한다(소유자 요청 2026-12-04·12-12).
+  // 화면 표시용 표지일 뿐 권한이 아니다 — 콘텐츠 보호층(content-guard)이 이 표지가 있으면 캡처 흐림·클립보드 덮어쓰기를 하지 않는다.
+  try{if(session&&siteAccess(session).platformAdmin===true)document.documentElement.setAttribute('data-ekodi-operator','platform');else document.documentElement.removeAttribute('data-ekodi-operator');}catch{}
   if(!session){
     for(const own of header.querySelectorAll('[data-ekodi-hidden-by-session="1"]')){own.hidden=false;delete own.dataset.ekodiHiddenBySession;}
     // A page that already shows its own login entry (e.g. the homepage's login
@@ -128,13 +138,14 @@ function paint(){
       return;
     }
     node.hidden=false;
-    if(node.dataset.ekodiIdentityKey==='guest')return;
+    const guestKey='guest:'+(isEn()?'en':'ko');
+    if(node.dataset.ekodiIdentityKey===guestKey)return;
     const link=document.createElement('a');
-    link.textContent='로그인';link.className='ekodi-unified-auth__link';
+    link.textContent=T('로그인','Log in');link.className='ekodi-unified-auth__link';
     link.href=originalPageLogin();
     link.addEventListener('click',()=>{link.href=originalPageLogin();});
     node.replaceChildren(link);
-    node.dataset.ekodiIdentityKey='guest';
+    node.dataset.ekodiIdentityKey=guestKey;
     node.removeAttribute('title');
     return;
   }
@@ -149,7 +160,10 @@ function paint(){
   const access=siteAccess(session);
   const manageUrl=access.canManage===true&&typeof access.adminUrl==='string'&&access.adminUrl.startsWith('/')?access.adminUrl:'';
   const platformAdmin=access.platformAdmin===true;
-  const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-');
+  // ADMIN-SITE-SCOPED-001: 최고관리자도 개별 사이트에서는 그 사이트 관리자 메뉴로 관리한다 — 사이트 관리자 화면 안에서는 「최고관리자」 표지를 보인다(화면 표시용).
+  const inSiteAdmin=platformAdmin&&isSiteAdminPath(location.pathname);
+  try{if(inSiteAdmin)document.documentElement.setAttribute('data-ekodi-operator-context','site-admin');else document.documentElement.removeAttribute('data-ekodi-operator-context');}catch{}
+  const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-')+(inSiteAdmin?'s':'-')+':'+(isEn()?'en':'ko');
   if(node.dataset.ekodiIdentityKey!==key){
     // 이름·사이트관리·전체관리·로그아웃을 모두 링크(a)로 그려, 각 사이트 헤더의 메뉴 글꼴과 크기를 똑같이 따른다.
     const label=document.createElement('a');
@@ -157,17 +171,18 @@ function paint(){
     label.className='ekodi-unified-auth__link ekodi-unified-auth__name';
     label.textContent=shortName(display);
     label.title=display;
-    label.setAttribute('aria-label','로그인 계정 '+display+' · 마이페이지');
+    label.setAttribute('aria-label',T('로그인 계정 '+display+' · 마이페이지','Signed in as '+display+' · My page'));
     const parts=[label];
-    if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink('사이트관리',manageUrl,'site-admin'));
+    if(inSiteAdmin){const mark=document.createElement('span');mark.className='ekodi-unified-auth__role';mark.dataset.ekodiOperatorMark='super-admin';mark.textContent=T('최고관리자','Super admin');mark.title=T('최고관리자로 이 사이트를 관리 중입니다','Managing this site as super admin');parts.push(mark);}
+    if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink(T('사이트관리','Site admin'),manageUrl,'site-admin'));
     // 전체관리는 인증 화면을 거쳐 이미 로그인된 최고관리자 계정을 그대로 이어받아 바로 들어간다(추가 인증 없음).
-    if(platformAdmin)parts.push(actionLink('전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
+    if(platformAdmin)parts.push(actionLink(T('전체관리','Platform admin'),PLATFORM_ADMIN_ENTRY,'platform-admin'));
     // 페이지에 자체 로그아웃이 이미 있으면 중복으로 넣지 않는다.
-    const pageLogout=header.querySelector('[data-ekodi-page-logout]')||[...header.querySelectorAll('a,button')].some(item=>!node.contains(item)&&String(item.textContent||'').trim()==='로그아웃');
+    const pageLogout=header.querySelector('[data-ekodi-page-logout]')||[...header.querySelectorAll('a,button')].some(item=>!node.contains(item)&&['로그아웃','Log out','Sign out'].includes(String(item.textContent||'').trim()));
     if(!pageLogout){
       const out=document.createElement('a');
       out.href='#ekodi-logout';out.setAttribute('role','button');
-      out.textContent='로그아웃';out.className='ekodi-unified-auth__link ekodi-unified-auth__logout';out.dataset.ekodiAuthAction='logout';
+      out.textContent=T('로그아웃','Log out');out.className='ekodi-unified-auth__link ekodi-unified-auth__logout';out.dataset.ekodiAuthAction='logout';
       out.addEventListener('click',event=>{event.preventDefault();if(out.getAttribute('aria-disabled')==='true')return;out.setAttribute('aria-disabled','true');void logout(canonicalSession()||session);});
       parts.push(out);
     }
@@ -206,6 +221,8 @@ window.addEventListener('storage',schedule);
 window.addEventListener('focus',schedule);
 window.addEventListener('pageshow',schedule);
 window.addEventListener('popstate',schedule);
+// 페이지가 언어를 바꾸면(<html lang> 변경) 헤더 계정 메뉴를 그 언어로 다시 그린다.
+new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{installStyle();schedule();},{once:true});
 else {installStyle();schedule();}
 })();

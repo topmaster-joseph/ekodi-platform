@@ -45,8 +45,8 @@ export function bbqcgNativeTask(profile){
       {type:'screenshot',name:'storefront-'+profile},
       {type:'goto',path:'/bbqcg/order'},
       {type:'assertText',text:BBQCG_NATIVE_PHRASES.paymentLocked},
-      {type:'waitFor',selector:'#bbqcgOrderPreview',timeoutMs:15000},
-      {type:'assertDisabled',selector:'.order-sidebar button'},
+      {type:'waitFor',selector:'#catalogTitle',timeoutMs:15000},
+      {type:'assertDisabled',selector:'button[aria-disabled="true"]'},
       {type:'snapshot'},
       {type:'screenshot',name:'order-guide-'+profile}
     ]

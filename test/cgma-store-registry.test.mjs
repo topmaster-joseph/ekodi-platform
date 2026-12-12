@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { cheonggyeStoreList, cheonggyeStoreUpdate, cheonggyeStoreAppend, normalizeStoreRecord, CHEONGGYE_STORE_STATUSES } from '../google-drive-storage-control.js';
+
+function fakeSheet(rows) {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url:String(url), init });
+    if ((init.method||'GET') === 'GET') return new Response(JSON.stringify({ values:rows }), { status:200 });
+    const body = JSON.parse(init.body);
+    for (const item of body.data) { const m = item.range.match(/!([A-Z])(\d+):L\d+$/); const r = Number(m[2]) - 2; const start = m[1]==='A'?0:1; rows[r] = rows[r] || []; item.values[0].forEach((v,i) => { rows[r][start+i] = v; }); }
+    return new Response('{}', { status:200 });
+  };
+  return calls;
+}
+
+test('상가명부: 읽기·수정·추가는 상가명부 탭 B~L(수정)·A~L(추가)만 쓰고, 보증금·건의사항 칸은 없다', async () => {
+  const rows = [['1','정회원','일오삼','김영준','010-1','','','음식점','','1','',''],['2','가입대상','하마복사']];
+  const calls = fakeSheet(rows);
+  const list = await cheonggyeStoreList('tok');
+  assert.equal(list.length, 2); assert.deepEqual([list[0].row, list[0].store, list[0].memberNo, list[1].status], [2,'일오삼','1','가입대상']);
+  assert.match(decodeURIComponent(calls[0].url), /'상가명부'!A2:L1000/);
+  const rec = normalizeStoreRecord({ status:'가입거절', store:' 하마복사 ', rep:'<b>홍</b>', memo:'두 번 방문' });
+  assert.equal(rec.rep, 'b홍/b'); assert.equal(rec.store, '하마복사');
+  assert.equal(await cheonggyeStoreUpdate('tok', 3, rec), true);
+  assert.equal(rows[1][1], '가입거절'); assert.equal(rows[1][0], '2', '번호(A열)는 그대로');
+  assert.equal(await cheonggyeStoreUpdate('tok', 9, rec), false, '없는 줄은 404');
+  const added = await cheonggyeStoreAppend('tok', normalizeStoreRecord({ status:'가입대상', store:'새가게' }));
+  assert.deepEqual(added, { row:4, no:3 }); assert.equal(rows[2][2], '새가게');
+  assert.equal(normalizeStoreRecord({ status:'모름', store:'x' }), null); assert.equal(normalizeStoreRecord({ status:'정회원', store:'' }), null);
+  assert.deepEqual(CHEONGGYE_STORE_STATUSES, ['정회원','미가입(설문응답)','가입대상','가입거절','빈점포','폐업']);
+});
+
+test('상가명부 경로는 상인회 관리자 인증 뒤에 있고 감사 기록을 남긴다', () => {
+  const src = readFileSync(new URL('../google-drive-storage-control.js', import.meta.url), 'utf8');
+  const authAt = src.indexOf("auth=isCheonggyeRoute ? await cheonggyeAdminSession(request,env)");
+  for (const marker of ["`${BASE}/cheonggye-members/stores` && request.method === 'GET'", "`${BASE}/cheonggye-members/stores` && request.method === 'POST'", 'cheonggyeStoreMatch && request.method'])
+    assert.ok(src.indexOf(marker) > authAt, marker);
+  assert.match(src, /'store-update'/); assert.match(src, /'store-create'/);
+});

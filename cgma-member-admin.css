@@ -69,3 +69,27 @@
 .cgma-member-table td.manage button{min-height:20px!important;height:20px;padding:0 6px!important;line-height:18px!important}
 .cgma-member-add td{padding:2px 3px!important}
 .cgma-member-add td.year input{width:64px;min-width:56px;text-align:center}.cgma-member-table td.year sup{color:#b42318;font-weight:800}
+/* 상가 전체명부 */
+.cgma-store-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.cgma-store-tools .chips{display:flex;gap:4px;flex-wrap:wrap}
+.cgma-store-tools .chip{min-height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--m-line);background:#fff;font-size:12px;font-weight:700}
+.cgma-store-tools .chip.active{background:var(--m-teal);color:#fff;border-color:var(--m-teal)}
+.cgma-store-tools input[type=search]{flex:1;min-width:180px;min-height:30px;padding:2px 10px;border:1px solid var(--m-line);border-radius:8px}
+.cgma-store .table-wrap{overflow-x:auto}
+.cgma-store-table{width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.25}
+.cgma-store-table th,.cgma-store-table td{border-top:1px solid var(--m-line);padding:3px 5px;text-align:left;white-space:nowrap;vertical-align:middle}
+.cgma-store-table thead th{background:#f3f6f4;font-size:11.5px;color:#475467}
+.cgma-store-table tr[data-store-open]{cursor:pointer}.cgma-store-table tr[data-store-open]:hover td{background:#f8fbf9}
+.cgma-store-table td.no{color:var(--m-muted);text-align:right}
+.cgma-store-table td.strong{font-weight:700}
+.cgma-store-table td.note{max-width:280px;overflow:hidden;text-overflow:ellipsis;color:#475467;font-size:12px}
+.cgma-store-table .tel{color:#2f5d8a;text-decoration:none}
+.cgma-store-table .st{display:inline-block;padding:0 7px;border-radius:999px;font-size:11px;font-weight:700;background:#f2f4f7;color:#475467}
+.cgma-store-table .st.member{background:#dcfae6;color:#067647}.cgma-store-table .st.survey{background:#e0eaff;color:#3538cd}
+.cgma-store-table .st.target{background:#fef0c7;color:#93370d}.cgma-store-table .st.refused{background:#fee4e2;color:#b42318}
+.cgma-store-table .st.empty,.cgma-store-table .st.closed{background:#f2f4f7;color:#667085}
+.cgma-store-table .warn{color:#b42318;font-weight:800}
+.cgma-store-table tr.edit td{background:#fffbeb}
+.cgma-store-table tr.edit input,.cgma-store-table tr.edit select{min-height:26px;padding:1px 5px;font-size:12px;border:1px solid #d0d5dd;border-radius:5px;min-width:70px}
+.cgma-store-table .manage button{min-height:24px;padding:0 8px;font-size:12px;margin-left:2px}
+.cgma-store-tools .chip.member b{color:inherit}

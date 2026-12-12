@@ -84,7 +84,7 @@ test('masking and site key helpers', () => {
 
 test('shared footer loads the assist tab once; assist stays off private surfaces and uses no inline style', async () => {
   const [footer, assist, css] = await Promise.all([read('shell/user-ui-footer.js'), read('shell/user-assist.js'), read('shell/user-assist.css')]);
-  assert.match(footer, /https:\/\/ekodi\.kr\/shell\/user-assist\.js\?v=4/);
+  assert.match(footer, /https:\/\/ekodi\.kr\/shell\/user-assist\.js\?v=7/);
   assert.match(footer, /loadUserAssist\(\);\}/);
   for (const segment of ['admin', 'auth', 'my', 'pay', 'sign']) assert.match(assist, new RegExp(`'${segment}'`));
   assert.match(assist, /data-ekodi-user-assist/);

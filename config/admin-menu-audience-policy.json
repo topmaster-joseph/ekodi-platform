@@ -13,6 +13,40 @@
     "Moving a menu from platform-super-admin to site-admin or platform-site-operations exposes capability to tenants and is a permission expansion that requires the sovereign human gate.",
     "Moving a menu toward platform-super-admin (narrowing exposure) is a routine reversible change the orchestrator may decide autonomously."
   ],
+  "siteScopedManagement": {
+    "policyId": "ADMIN-SITE-SCOPED-001",
+    "status": "active",
+    "decidedBy": "owner",
+    "decidedAt": "2026-12-12",
+    "principle": {
+      "ko": "모든 관리는 해당 사이트 안(사이트관리·마이페이지)에서 한다. 최고관리자 2명도 개별 사이트에서는 그 사이트의 관리자 메뉴로 관리하고, 최고관리자 전용 메뉴는 최고관리자 페이지(/admin)에서만 보인다.",
+      "en": "Every site is managed inside that site (its site admin and My page). The two super admins manage a site through that site's own admin menu; super-admin-only menus appear only on the platform admin page (/admin)."
+    },
+    "rules": [
+      "Visible /admin menus are platform-super-admin; a platform-site-operations menu may be visible on /admin only inside the 'sites' hand-off group or as a declared aggregate view.",
+      "An aggregate view reads across sites on /admin; edits hand off to the site's own admin (/{site}/admin) instead of being duplicated on /admin.",
+      "A super admin inside a site admin sees the same site admin menu as the site admin, with a visible 'super admin' marker; changes are recorded under the super admin's own identity.",
+      "No site operations menu is re-created under /admin as an alias of a site admin menu."
+    ],
+    "aggregateViews": {
+      "users-access": {
+        "ko": "전체 사용자·접근 (사이트별 회원 현황 읽기, 수정은 해당 사이트 회원 관리로 이동)",
+        "editHandoff": "/{site}/admin/members/members"
+      }
+    },
+    "exceptions": [
+      {
+        "id": "subscribed-church-delegation",
+        "ko": "EKODI CHURCH 구독 교회에서는 최고관리자도 교회가 명시적으로 위임한 권한만 가진다 (2026-12-08 결정).",
+        "scope": "homepage subscription sites of type church"
+      }
+    ],
+    "superAdminSiteMarker": {
+      "ko": "최고관리자",
+      "attribute": "data-ekodi-operator-context",
+      "value": "site-admin"
+    }
+  },
   "audiences": {
     "platform-super-admin": {
       "label": {
@@ -450,6 +484,9 @@
       "tax": {
         "audience": "platform-super-admin"
       },
+      "paylink": {
+        "audience": "platform-super-admin"
+      },
       "health": {
         "audience": "platform-super-admin"
       },
@@ -568,6 +605,10 @@
         {
           "id": "applications",
           "ko": "정회원 신청 승인"
+        },
+        {
+          "id": "stores",
+          "ko": "상가 전체명부"
         },
         {
           "id": "booths",

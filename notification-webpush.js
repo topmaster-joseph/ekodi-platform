@@ -60,9 +60,21 @@ export function approvedPushEndpoint(value) {
       || host.endsWith('.notify.windows.com');
   } catch { return false; }
 }
+// operator-push-vapid-403-20261212: the VAPID public key is derived from the private JWK
+// (0x04||x||y), so the key browsers subscribe with always matches the signing key.
+export function vapidPublicKey(env) {
+  try {
+    const jwk = JSON.parse(String(env?.NOTIFICATION_VAPID_PRIVATE_JWK || '{}'));
+    if (jwk.kty === 'EC' && jwk.crv === 'P-256' && jwk.x && jwk.y) {
+      const x = unb64(jwk.x), y = unb64(jwk.y);
+      if (x.length === 32 && y.length === 32) return b64(concat(new Uint8Array([4]), x, y));
+    }
+  } catch {}
+  return String(env?.NOTIFICATION_VAPID_PUBLIC_KEY || '');
+}
 export async function sendWebPush(row, payload, env, transport = fetch) {
   if (!approvedPushEndpoint(row.endpoint)) throw new Error('unapproved_push_endpoint');
-  const publicKey = String(env.NOTIFICATION_VAPID_PUBLIC_KEY || '');
+  const publicKey = vapidPublicKey(env);
   const privateJwk = JSON.parse(String(env.NOTIFICATION_VAPID_PRIVATE_JWK || '{}'));
   if (!publicKey || privateJwk.kty !== 'EC' || privateJwk.crv !== 'P-256') throw new Error('vapid_not_configured');
   const origin = new URL(row.endpoint).origin;

@@ -52,6 +52,11 @@ on:
       - 'supabase/migrations/20261122190000_homepage_media_board_schedule.sql'
       - 'supabase/migrations/20261129170000_homepage_followup_queue.sql'
       - 'supabase/migrations/20261211010000_homepage_insights.sql'
+      - 'supabase/migrations/20261211200000_store_menu_homepage_visibility.sql'
+      - 'store-photo-menu.js'
+      - 'bbq-menu-photos.js'
+      - 'pizzamaru-menu-images.js'
+      - 'test/store-photo-menu.test.mjs'
       - 'test/homepage-subscription-site.test.mjs'
       - 'restaurant-storefront.js'
       - 'restaurant-storefront-v2.js'
@@ -139,6 +144,11 @@ on:
       - 'supabase/migrations/20261122190000_homepage_media_board_schedule.sql'
       - 'supabase/migrations/20261129170000_homepage_followup_queue.sql'
       - 'supabase/migrations/20261211010000_homepage_insights.sql'
+      - 'supabase/migrations/20261211200000_store_menu_homepage_visibility.sql'
+      - 'store-photo-menu.js'
+      - 'bbq-menu-photos.js'
+      - 'pizzamaru-menu-images.js'
+      - 'test/store-photo-menu.test.mjs'
       - 'test/homepage-subscription-site.test.mjs'
       - 'restaurant-storefront.js'
       - 'restaurant-storefront-v2.js'
@@ -251,6 +261,10 @@ jobs:
           node --check restaurant-storefront-v2.js
           node --check pizzamaru-catalog.js
           node --check jadam-storefront.js
+          node --check store-photo-menu.js
+          node --check bbq-menu-photos.js
+          node --check pizzamaru-menu-images.js
+          node --test test/store-photo-menu.test.mjs test/store-menu-full-display.test.mjs
           node --check space/app.js
           node --test test/space-auth-apex-constitution.test.mjs test/workspace-routing-10g.test.mjs test/store-discovery.test.mjs test/store-operating-space.test.mjs test/store-user-site-admin.test.mjs test/storefront-public.test.mjs test/pizzamaru-full-menu-social.test.mjs test/jadam-storefront-brand.test.mjs test/ekodimission-site.test.mjs test/ekodimission-home-and-media-consent.test.mjs test/organization-subsite.test.mjs test/mnubiz-workspace.test.mjs test/mnubiz-suncheon.test.mjs test/mnubiz-members.test.mjs
           node scripts/validate-ekodimission-shell-contract.mjs
@@ -495,6 +509,14 @@ jobs:
           apply_migration "supabase/migrations/20261129170000_homepage_followup_queue.sql"
           apply_dev_migration "supabase/migrations/20261211010000_homepage_insights.sql"
           apply_migration "supabase/migrations/20261211010000_homepage_insights.sql"
+          # Store homepage menu visibility (hide HQ items a store does not carry), DEV before PROD.
+          ! grep -Eiq 'drop[[:space:]]+(table|function)|delete[[:space:]]+from|truncate' "supabase/migrations/20261211200000_store_menu_homepage_visibility.sql"
+          apply_dev_migration "supabase/migrations/20261211200000_store_menu_homepage_visibility.sql"
+          query_dev_sql "select to_regprocedure('public.store_menu_set_homepage_visibility(text,uuid[],boolean)') is not null and not has_function_privilege('anon','public.store_menu_set_homepage_visibility(text,uuid[],boolean)','execute') as menu_visibility_ready" /tmp/menu-visibility-dev-proof.json
+          grep -Fq '"menu_visibility_ready":true' /tmp/menu-visibility-dev-proof.json
+          apply_migration "supabase/migrations/20261211200000_store_menu_homepage_visibility.sql"
+          query_sql "select to_regprocedure('public.store_menu_set_homepage_visibility(text,uuid[],boolean)') is not null and not has_function_privilege('anon','public.store_menu_set_homepage_visibility(text,uuid[],boolean)','execute') as menu_visibility_ready" /tmp/menu-visibility-prod-proof.json
+          grep -Fq '"menu_visibility_ready":true' /tmp/menu-visibility-prod-proof.json
           # Versioned design preferences use the same owner/plan authority, DEV before PROD.
           apply_dev_migration "supabase/migrations/20261201140000_homepage_design_library.sql"
           query_dev_sql "select to_regprocedure('public.homepage_design_read(text)') is not null and to_regprocedure('public.homepage_design_save(text,jsonb,integer,boolean)') is not null as design_ready" /tmp/homepage-design-dev-proof.json

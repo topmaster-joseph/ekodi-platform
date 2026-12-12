@@ -14,7 +14,7 @@ test('AI picker honours the auto choice and lists connectable AIs',async()=>{
  const s=await read('shell/personal-ai-switch.js');
  assert.match(s,/pref\.mode!=='auto'&&pref\.mode!=='ekodi-first'\?list\[0\]\.id:'auto'/);
  assert.match(s,/'에코디 자동'/);
- assert.match(s,/l==='에코디 자동'\?'AI 자동':'AI · '\+l/);
+ assert.match(s,/l==='에코디 자동'\?T\('AI 자동','AI auto'\)/);
  assert.match(s,/연결해서 쓸 수 있는 AI/);
  assert.match(s,/chatgpt&&!chatgpt\.connected&&chatgpt\.signInAvailable/);
 });

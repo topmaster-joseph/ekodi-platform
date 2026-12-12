@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {renderChristmasCampaign,projectChristmasHomepage,christmasMessageBoard} from '../christmas-2026-campaign.js';import {renderMissionChristmas2026} from '../mission-christmas-2026-page.js';
 const catalog={guest_registration_ready:true,activities:[{activity_key:'261225-christmas-worship',title:'2026년 에코디 성탄기념예배',starts_at:'2099-12-25T02:00:00Z',registration_open:true}]};
-test('both direct campaign surfaces share image and outreach-first cards but retain native identities and return paths',()=>{for(const site of ['mission','church'])for(const lang of ['ko','en']){const html=renderMissionChristmas2026(catalog,{site,lang});assert.ok(html.includes('data-christmas-site="'+site+'"'));assert.match(html,/christmas-2026-hero\.jpg/);assert.ok(html.indexOf('data-campaign-activity="mascot"')<html.indexOf('data-campaign-activity="worship"'));assert.ok(html.indexOf('data-campaign-activity="worship"')<html.indexOf('data-campaign-activity="table"'));assert.ok(html.includes('href="/'+site+'"'));assert.ok(html.includes('return_to=https%3A%2F%2Fekodi.kr%2F'+site+'%2Fchristmas%2F2026'));assert.match(html,/data-christmas-messages/);assert.match(html,/data-christmas-guest="event"/);assert.equal((html.match(/christmas-2026-messages\.js/g)||[]).length,1)}});
+test('both direct campaign surfaces share the hero image (no summary cards on the detail page) and retain native identities and return paths',()=>{for(const site of ['mission','church'])for(const lang of ['ko','en']){const html=renderMissionChristmas2026(catalog,{site,lang});assert.ok(html.includes('data-christmas-site="'+site+'"'));assert.match(html,/christmas-2026-hero\.jpg/);assert.doesNotMatch(html,/christmas-campaign-card/);assert.ok(html.includes('href="/'+site+'"'));assert.ok(html.includes('return_to=https%3A%2F%2Fekodi.kr%2F'+site+'%2Fchristmas%2F2026'));assert.match(html,/data-christmas-messages/);assert.match(html,/data-christmas-guest="event"/);assert.equal((html.match(/christmas-2026-messages\.js/g)||[]).length,1)}});
 test('two root homepages share campaign and greetings without replacing native content, assets or header/footer',async()=>{for(const site of ['church']){const root='https://ekodi.kr/'+site+'?lang=en';const html='<html><head><title>Native</title></head><body><header>Owner header</header><main class="native"><section>Owner content</section></main><footer>Owner footer</footer></body></html>';const r=await projectChristmasHomepage(new Response(html,{headers:{'content-type':'text/html','etag':'old'}}),new Request(root),site);const result=await r.text();assert.match(result,/Owner header/);assert.match(result,/Owner footer/);assert.match(result,/Owner content/);assert.match(result,/Christmas Greetings &amp; Encouragement/);assert.ok(result.includes('/'+site+'/christmas/2026?lang=en#outreach'));assert.ok(result.indexOf('Owner content')<result.indexOf('data-christmas-messages'));assert.doesNotMatch(result,/data-message-admin/);assert.equal(r.headers.get('etag'),null);assert.equal(r.headers.get('x-ekodi-christmas-campaign'),'2026-shared');const untouched=await projectChristmasHomepage(new Response(html,{headers:{'content-type':'text/html'}}),new Request(root.replace('?lang=en','/admin')),site);assert.equal(await untouched.text(),html)}});
 test('real hero JPEG and common same-origin asset routes',()=>{const jpg=readFileSync(new URL('../space/christmas-2026-hero.jpg',import.meta.url));assert.equal(jpg[0],255);assert.equal(jpg[1],216);assert.ok(jpg.length<200000);const worker=readFileSync(new URL('../space-worker.js',import.meta.url),'utf8');assert.match(worker,/url.pathname==='\/church\/christmas\/2026'/);for(const name of ['christmas-2026-hero.jpg','christmas-2026-campaign.css','christmas-2026-messages.js'])assert.ok(worker.includes("['/ekodimission/assets/"+name+"','/"+name+"']"));});
 
@@ -21,9 +21,9 @@ test('Christmas detail page has a 관련사진 tab with the seven preparation ph
   const {PREP_PHOTOS}=await import('../christmas-2026-prep-photos.js');
   const act=[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}];
   const r=renderMissionChristmas2026({activities:act});const html=typeof r==='string'?r:await r.text();
-  assert.ok(html.indexOf('data-christmas-tab="photos"')<html.indexOf('data-christmas-tab="apply"'));
+  assert.doesNotMatch(html,/data-christmas-tab="apply"/);
   assert.ok(html.indexOf('id="photos" data-christmas-panel')<html.indexOf('id="apply" data-christmas-panel'));
-  assert.equal(PREP_PHOTOS.length,7);
+  assert.equal(PREP_PHOTOS.length,8);
   const worker=await readFile(new URL('../space-worker.js',import.meta.url),'utf8');
   for(const [file] of PREP_PHOTOS){
     assert.ok(html.includes('src="/mission/assets/'+file+'"'));
@@ -38,7 +38,7 @@ test('Christmas tabs include the message board as a panel and stay sticky; conta
   const act=[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}];
   const r=renderMissionChristmas2026({activities:act});const html=typeof r==='string'?r:await r.text();
   assert.ok(html.indexOf('data-christmas-tab="photos"')<html.indexOf('data-christmas-tab="messages"'));
-  assert.ok(html.indexOf('data-christmas-tab="messages"')<html.indexOf('data-christmas-tab="apply"'));
+  assert.doesNotMatch(html,/data-christmas-tab="apply"/);assert.match(html,/data-christmas-tab="messages">성탄축하 및 격려 메시지 남기기</);
   assert.match(html,/<section class="christmas-messages-panel" id="messages" data-christmas-panel[^>]*><section class="christmas-message-board"/);
   const css=await readFile(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
   assert.match(css,/\.christmas-page \.christmas-tabs\{position:sticky;top:var\(--christmas-tabs-top,0px\)/);
@@ -47,4 +47,32 @@ test('Christmas tabs include the message board as a panel and stay sticky; conta
   assert.match(js,/d\.error==='CONTACT_REQUIRED'\)\{document\.dispatchEvent\(new CustomEvent\('ekodi:christmas-contact-fallback',\{detail:\{kind:'cooperation'/);
   assert.match(js,/guests\.forEach\(f=>f\.hidden=signed&&f\.dataset\.christmasFallback!=='1'\)/);
   assert.match(js,/if\(token\(\)&&f\.dataset\.christmasFallback!=='1'\)\{sync\(\);return\}/);
+});
+
+test('worship and celebration-meal order sheets render in the worship tab with print and live controls',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {renderMissionChristmas2026}=await import('../mission-christmas-2026-page.js');
+  const act=[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}];
+  const r=renderMissionChristmas2026({activities:act});const html=typeof r==='string'?r:await r.text();
+  const guide=html.slice(html.indexOf('id="event-guide"'),html.indexOf('id="outreach"'));
+  for(const id of ['order-worship','order-meal']){
+    assert.match(guide,new RegExp('id="'+id+'" data-christmas-order'));
+    assert.match(guide,new RegExp('data-christmas-print="'+id+'"'));
+    assert.match(guide,new RegExp('data-christmas-live-open="'+id+'"'));
+  }
+  assert.doesNotMatch(html,/거리홍보활동 순서/);
+  const css=await readFile(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
+  assert.match(css,/html\[data-christmas-print="order-worship"\] body \*:not\(:has\(#order-worship\)\)/);
+  const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
+  assert.match(js,/\/live\/church\/\?mode=viewer&embed=church-online/);
+});
+
+test('photos tab uses step buttons with one short line per step and no repeated captions',async()=>{
+  const {renderPrepPhotos,PREP_STEPS,PREP_PHOTOS}=await import('../christmas-2026-prep-photos.js');
+  const html=renderPrepPhotos();
+  assert.equal((html.match(/role="tab"/g)||[]).length,PREP_STEPS.length);
+  assert.equal((html.match(/role="tabpanel"/g)||[]).length,PREP_STEPS.length);
+  assert.equal(new Set(PREP_STEPS.map(s=>s[3])).size,PREP_STEPS.length);
+  const used=PREP_STEPS.flatMap(s=>s[5]);assert.deepEqual([...used].sort((a,b)=>a-b),PREP_PHOTOS.map((_,i)=>i));
+  assert.match(html,/christmas-2026-prep-08\.jpg/);assert.doesNotMatch(html,/성탄행사를 준비하는 사람들 —/);
 });

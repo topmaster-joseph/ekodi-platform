@@ -5,12 +5,12 @@ import { sgisStatsUrl, sgisCacheId, parseSgisStats } from '../stats-foundry/sgis
 
 const req=p=>new Request('https://ekodi.kr'+p);
 const env={SGIS_CONSUMER_KEY:'svcid_abc123',SGIS_CONSUMER_SECRET:'secret_xyz789'};
-const NOW=Date.UTC(2026,11,11);
+
 const ok=b=>({ok:true,status:200,json:async()=>b});
 // 2025 census: merged province; 2024 business census: old province name.
 function fake(calls,{expireOnce=false}={}){let expired=expireOnce;return async(url)=>{calls.push(url);const u=new URL(url);
   assert.equal(u.origin,'https://sgisapi.mods.go.kr');
-  if(u.pathname.endsWith('/auth/authentication.json'))return ok({errCd:0,result:{accessToken:'tok_'+calls.length+'_abcdef',accessTimeout:String(NOW+3600e3)}});
+  if(u.pathname.endsWith('/auth/authentication.json'))return ok({errCd:0,result:{accessToken:'tok_'+calls.length+'_abcdef',accessTimeout:String(Date.now()+3600e3)}});
   if(expired){expired=false;return ok({errCd:-401,errMsg:'token expired'})}
   const y=+u.searchParams.get('year'),cd=u.searchParams.get('adm_cd');
   if(y>2025)return ok({errCd:-100});

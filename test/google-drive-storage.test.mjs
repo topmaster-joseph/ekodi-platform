@@ -208,7 +208,8 @@ test('Cheonggye 웹관리 A:I contract preserves 비고(F), 가입연도/상태(
   assert.match(control, /year:cheonggyeYear\(row\[6\]\)/);
   assert.match(cheonggyeAdmin, /name="note"/);
   assert.match(cheonggyeAdmin, /data-sort="note">비고/);
-  assert.doesNotMatch(cheonggyeAdmin, /연락처/);
+  // 정회원 명단 화면(mountCgmaMemberAdmin)에는 연락처를 싣지 않는다. 상가 전체명부(같은 파일 아래쪽, 관리자 전용)는 회장 요청으로 연락처를 다룬다.
+  assert.doesNotMatch(cheonggyeAdmin.split('// ── 상가 전체명부')[0], /연락처/);
 });
 
 test('Cheonggye admin polling uses short-lived R2 auth validation cache instead of reading D1 every 15 seconds', () => {

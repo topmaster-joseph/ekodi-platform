@@ -120,12 +120,12 @@ export async function renderBbqcgOrderPortal(request,env={},fetchImpl=fetch){
   const groups=groupStoreMenu(menu.map(row=>({...row,base_price:row.price})),{order:BBQCG_ORDER_CATEGORY_ORDER});
   const menuMarkup=renderStoreOrderLayout(menu.length?groups:[],{storeName:'BBQ 무안청계점',table:(()=>{try{return (new URL(request.url).searchParams.get('table')||'').replace(/[^0-9A-Za-z가-힣-]/g,'').slice(0,12)}catch{return ''}})(),phone,phoneText:phone?snapshot.store.phone:'',note:'아래 합계는 참고용이며 결제가 진행되지 않습니다. 결제 승인 전에는 매장 접수·주문 알림이 발송되지 않습니다.',extraActions:`<a href="${OFFICIAL}" target="_blank" rel="noopener noreferrer">BBQ 공식 메뉴·주문</a><button type="button" disabled aria-disabled="true">결제·매장 접수 준비 중</button>`},'<div class="order-empty"><strong>판매 메뉴 등록을 준비하고 있습니다.</strong><p>매장 승인 메뉴·실제 판매가격이 확인되면 이 화면에서 상품을 직접 선택할 수 있습니다. 지금은 BBQ 공식 주문 사이트에서 메뉴와 가격을 확인해 주세요.</p></div>');
   const cartHtml=renderStoreOrderBar();
-  const html=`<!doctype html><html lang="ko" data-store-entity="bbqcg"><head>
+  const html=`<!doctype html><html lang="ko" data-store-entity="bbqcg" data-ekodi-mobile-compact="off"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#161747">
 <meta name="description" content="BBQ 무안청계점 QR 모바일 메뉴·주문 안내. 공식 판매가격 확인 및 주문 결제 연결 준비 상태를 확인합니다.">
 <link rel="canonical" href="https://ekodi.kr/bbqcg/order">
-<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261203a">
+<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261212hdr">
 <title>QR 메뉴·주문 안내 | BBQ 무안청계점</title></head><body>
 <a class="skip" href="#main">본문으로 이동</a>${renderBbqcgHeader()}
 <main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · MOBILE MENU</p><h1>QR 메뉴·주문 안내</h1><p class="lead">매장별로 확인된 메뉴와 가격을 이곳에서 살펴보세요. 주문·결제와 매장 접수는 운영 준비 확인 후 개통됩니다.</p></div></section>

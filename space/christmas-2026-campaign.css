@@ -124,7 +124,7 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
  .christmas-campaign .christmas-campaign-overview>.christmas-campaign-card{grid-template-columns:clamp(76px,24vw,112px) minmax(0,1fr);gap:.7rem;padding:.6rem}
 }
 /* Christmas detail: five tabs incl. 관련사진; photo grid */
-.christmas-page .christmas-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.christmas-page .christmas-tabs{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.55fr)}
 .christmas-page .christmas-photos-title{margin:.4rem 0 .8rem;font-size:1.12rem}
 .christmas-page .christmas-photos-title small{font-weight:500;color:var(--muted);margin-left:.35rem}
 .christmas-page .christmas-photo-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
@@ -150,4 +150,142 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
 @media(max-width:620px){
  .christmas-page .christmas-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;overflow:visible;border-radius:10px}
  .christmas-page .christmas-tabs a,.christmas-page .christmas-tabs a:last-child{grid-column:auto;min-width:0;min-height:38px;padding:.35rem .2rem;font-size:.82rem;line-height:1.2;white-space:normal;word-break:keep-all;text-align:center;display:flex;align-items:center;justify-content:center}
+}
+/* Order-of-service sheets (worship · celebration meal): screen, live embed and single-sheet print */
+.christmas-page .christmas-order-sheets{margin-top:1.6rem}
+.christmas-page .christmas-order-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}
+.christmas-page .christmas-order-sheet{min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:1.2rem 1.2rem 1rem;color:#1d2a24}
+.christmas-page .christmas-order-sheet header{text-align:center;border-bottom:2px solid #1c3a2e;padding-bottom:.6rem;margin-bottom:.7rem}
+.christmas-page .christmas-order-org{margin:0;font-size:.82rem;font-weight:700;letter-spacing:.06em;color:#7a5c2e}
+.christmas-page .christmas-order-sheet h3{margin:.25rem 0;font-size:1.35rem;color:#1c3a2e}
+.christmas-page .christmas-order-sub{margin:0;font-size:.85rem;color:#5b625e}
+.christmas-page .christmas-order-info{margin:0 0 .7rem;display:grid;gap:.15rem}
+.christmas-page .christmas-order-info div{display:flex;gap:.6rem;font-size:.93rem}
+.christmas-page .christmas-order-info dt{flex:0 0 2.6em;font-weight:700;color:#1c3a2e}
+.christmas-page .christmas-order-info dd{margin:0;min-width:0}
+.christmas-page .christmas-order-table{width:100%;border-collapse:collapse;font-size:.92rem;table-layout:fixed}
+.christmas-page .christmas-order-table th,.christmas-page .christmas-order-table td{border-bottom:1px solid #e4ddd0;padding:.42rem .4rem;text-align:left;vertical-align:top;word-break:keep-all;overflow-wrap:anywhere}
+.christmas-page .christmas-order-table thead th{background:#1c3a2e;color:#fff;font-weight:700;text-align:center}
+.christmas-page .christmas-order-table tbody th{width:30%;font-weight:700;color:#1c3a2e}
+.christmas-page .christmas-order-table td:last-child,.christmas-page .christmas-order-table thead th:last-child{width:26%;text-align:center}
+.christmas-page .christmas-order-table thead th:nth-child(2){width:auto}
+.christmas-page .christmas-order-table tbody tr:nth-child(even){background:#f8f4ec}
+.christmas-page .christmas-order-notes{margin:.8rem 0 .3rem;padding-left:1.1rem;font-size:.86rem;color:#4a514d;line-height:1.55}
+.christmas-page .christmas-order-foot{margin:.3rem 0 0;text-align:center;font-size:.82rem;color:#6a706c}
+.christmas-page .christmas-order-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.9rem}
+.christmas-page .christmas-order-actions .button{min-height:42px}
+.christmas-page .christmas-order-live{margin-top:.8rem}
+.christmas-page .christmas-order-live p{margin:0 0 .4rem;font-size:.85rem;color:#5b625e}
+.christmas-page .christmas-order-live iframe{display:block;width:100%;aspect-ratio:16/9;min-height:220px;border:0;border-radius:10px;background:#111}
+@media(max-width:860px){.christmas-page .christmas-order-grid{grid-template-columns:1fr}}
+@media print{
+ @page{size:A4;margin:14mm}
+ html[data-christmas-print],html[data-christmas-print] body{background:#fff!important}
+ html[data-christmas-print="order-worship"] body *:not(:has(#order-worship)):not(#order-worship):not(#order-worship *),
+ html[data-christmas-print="order-meal"] body *:not(:has(#order-meal)):not(#order-meal):not(#order-meal *){display:none!important}
+ html[data-christmas-print] body *:has(.christmas-order-sheet){margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;display:block!important;max-width:none!important;min-height:0!important;outline:0!important}
+ html[data-christmas-print] body *:has(.christmas-order-sheet)::before,html[data-christmas-print] body *:has(.christmas-order-sheet)::after{display:none!important}
+ html[data-christmas-print] .christmas-order-sheet{width:100%;border:0!important;padding:0!important;box-shadow:none!important;font-size:12pt;break-inside:avoid}
+ html[data-christmas-print] .christmas-order-actions,html[data-christmas-print] .christmas-order-live{display:none!important}
+ html[data-christmas-print] .christmas-order-sheet h3{font-size:22pt}
+ html[data-christmas-print] .christmas-order-table{font-size:11.5pt}
+ html[data-christmas-print] .christmas-order-table thead th{background:#1c3a2e!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ html[data-christmas-print] .christmas-tabs,html[data-christmas-print] header.site-header,html[data-christmas-print] .mission-site-header{position:static!important}
+}
+.christmas-page .christmas-order-confession{margin:.9rem 0 .2rem;padding:.7rem .85rem;border-radius:10px;background:#f8f4ec}
+.christmas-page .christmas-order-confession h4{margin:0 0 .4rem;font-size:.98rem;color:#1c3a2e}
+.christmas-page .christmas-order-confession ol{list-style:none;margin:0;padding:0;display:grid;gap:.25rem;font-size:.92rem;line-height:1.5}
+.christmas-page .christmas-order-confession b{display:inline-block;min-width:3.2em;color:#7a5c2e}
+.christmas-page .christmas-order-confession li.all{font-weight:700;color:#1c3a2e}
+.christmas-page .christmas-order-confession li.all b{color:#1c3a2e}
+@media print{html[data-christmas-print] .christmas-order-confession{background:none!important;padding:0!important;font-size:11pt}html[data-christmas-print] .christmas-order-table th,html[data-christmas-print] .christmas-order-table td{padding:.28rem .35rem}}
+@media print{
+ html[data-christmas-print] .christmas-order-sheet{font-size:11pt}
+ html[data-christmas-print] .christmas-order-sheet header{padding-bottom:.35rem;margin-bottom:.45rem}
+ html[data-christmas-print] .christmas-order-sheet h3{font-size:19pt;margin:.1rem 0}
+ html[data-christmas-print] .christmas-order-info{margin-bottom:.45rem;gap:0}
+ html[data-christmas-print] .christmas-order-table{font-size:10.5pt}
+ html[data-christmas-print] .christmas-order-table th,html[data-christmas-print] .christmas-order-table td{padding:.2rem .35rem;line-height:1.3}
+ html[data-christmas-print] .christmas-order-confession{margin:.5rem 0 0}
+ html[data-christmas-print] .christmas-order-confession ol{gap:0;font-size:10.5pt;line-height:1.4}
+ html[data-christmas-print] .christmas-order-notes{margin:.45rem 0 .2rem;font-size:9.5pt;line-height:1.4}
+}
+/* Cute pre-registration guide */
+.christmas-page .xmas-prereg{position:relative;margin:0 0 1.2rem;padding:1.2rem 1.2rem 1rem;border-radius:24px;border:2px dashed #f2b8c6;background:radial-gradient(circle at 92% 12%,#fff1c9 0 38px,transparent 39px),linear-gradient(160deg,#fff6f8 0%,#f2fbf5 100%);color:#2f3a35;overflow:hidden}
+.christmas-page .xmas-prereg::after{content:"❄";position:absolute;right:1.1rem;top:.6rem;font-size:1.6rem;color:#9fd3e6;opacity:.8}
+.christmas-page .xmas-prereg-kicker{margin:0;display:inline-block;padding:.22rem .7rem;border-radius:999px;background:#ffe3ea;color:#b4385a;font-weight:700;font-size:.85rem}
+.christmas-page .xmas-prereg h3{margin:.55rem 0 .8rem;font-size:1.3rem;color:#1f4d3a;letter-spacing:-.01em}
+.christmas-page .xmas-prereg-steps{list-style:none;margin:0 0 .8rem;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.christmas-page .xmas-prereg-steps li{min-width:0;display:grid;justify-items:center;text-align:center;gap:.1rem;padding:.75rem .5rem;border-radius:18px;background:#fff;box-shadow:0 4px 0 #f6dbe2}
+.christmas-page .xmas-prereg-steps li:nth-child(2){box-shadow:0 4px 0 #d6efdf;transform:rotate(-1.2deg)}
+.christmas-page .xmas-prereg-steps li:nth-child(3){box-shadow:0 4px 0 #f8e6b4;transform:rotate(1.2deg)}
+.christmas-page .xmas-prereg-icon{font-size:1.7rem;line-height:1}
+.christmas-page .xmas-prereg-time{font-weight:800;color:#b4385a;font-size:.95rem}
+.christmas-page .xmas-prereg-steps strong{font-size:.95rem;word-break:keep-all}
+.christmas-page .xmas-prereg-steps small{color:#6b746f;font-size:.8rem;word-break:keep-all}
+.christmas-page .xmas-prereg-chips{list-style:none;margin:0 0 .8rem;padding:0;display:flex;flex-wrap:wrap;gap:.45rem}
+.christmas-page .xmas-prereg-chips li{padding:.35rem .8rem;border-radius:999px;background:#1f4d3a;color:#fff;font-weight:700;font-size:.9rem}
+.christmas-page .xmas-prereg-chips li:nth-child(2){background:#c8425f}
+.christmas-page .xmas-prereg-bring{padding:.7rem .9rem;border-radius:16px;background:#fffdf4;border:1px solid #f3e3b0}
+.christmas-page .xmas-prereg-bring strong{display:block;margin-bottom:.25rem;color:#8a6516;font-size:.92rem}
+.christmas-page .xmas-prereg-bring p{margin:.15rem 0;font-size:.93rem}
+.christmas-page .xmas-prereg-foot{margin:.7rem 0 0;font-size:.8rem;color:#6b746f;text-align:right}
+@media(max-width:560px){.christmas-page .xmas-prereg-steps{grid-template-columns:1fr}.christmas-page .xmas-prereg-steps li{grid-template-columns:auto auto 1fr;justify-items:start;text-align:left;align-items:center;column-gap:.5rem;transform:none!important}.christmas-page .xmas-prereg-steps small{grid-column:3}}
+/* Photos tab v2 — step tabs; Christian yet modern & youthful (deep evergreen, starlight gold) */
+.christmas-page #photos.christmas-photos{position:relative;padding:1.6rem 1.3rem 1.4rem;border-radius:26px;color:#f4efe3;overflow:hidden;
+ background:radial-gradient(circle at 85% -10%,rgba(232,196,106,.32),transparent 42%),radial-gradient(circle at 0% 110%,rgba(120,190,160,.18),transparent 45%),linear-gradient(155deg,#0d2620 0%,#16392f 60%,#1d4638 100%)}
+.christmas-page #photos.christmas-photos::before{content:"";position:absolute;right:1.4rem;top:1.1rem;width:2px;height:46px;background:linear-gradient(#e8c46a,transparent);box-shadow:-11px 12px 0 -0px transparent}
+.christmas-page #photos.christmas-photos::after{content:"";position:absolute;right:calc(1.4rem - 10px);top:calc(1.1rem + 12px);width:22px;height:2px;background:#e8c46a;opacity:.9}
+.christmas-page .xmas-photo-head{margin-bottom:1rem}
+.christmas-page .xmas-photo-kicker{margin:0 0 .25rem;font-size:.78rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#e8c46a}
+.christmas-page .xmas-photo-head h2{margin:0;font-size:clamp(1.6rem,4vw,2.2rem);font-weight:800;letter-spacing:-.02em;color:#fff}
+.christmas-page .xmas-step-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.45rem;margin-bottom:1rem}
+.christmas-page .xmas-step-tabs button{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;padding:.6rem .7rem;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#f4efe3;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer;text-align:left;transition:background .2s,transform .2s,border-color .2s;backdrop-filter:blur(4px)}
+.christmas-page .xmas-step-tabs button:hover{border-color:rgba(232,196,106,.7);transform:translateY(-2px)}
+.christmas-page .xmas-step-tabs button:focus-visible{outline:2px solid #e8c46a;outline-offset:2px}
+.christmas-page .xmas-step-tabs button[aria-selected="true"]{background:#e8c46a;border-color:#e8c46a;color:#0d2620;box-shadow:0 8px 22px rgba(232,196,106,.28)}
+.christmas-page .xmas-step-no{font-size:.72rem;font-weight:800;letter-spacing:.08em;opacity:.75}
+.christmas-page .xmas-step-line{margin:0 0 .8rem;font-size:1.02rem;line-height:1.55;color:#f4efe3;word-break:keep-all}
+.christmas-page .xmas-step-line::before{content:"";display:inline-block;width:18px;height:2px;margin-right:.5rem;vertical-align:middle;background:#e8c46a}
+.christmas-page .xmas-step-photos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem}
+.christmas-page .xmas-step-photos.multi{grid-template-columns:repeat(3,minmax(0,1fr))}
+.christmas-page .xmas-step-photos li{min-width:0}
+.christmas-page .xmas-step-photos a{display:block;border-radius:18px;overflow:hidden;background:#0a1d18;box-shadow:0 14px 30px rgba(0,0,0,.28)}
+.christmas-page .xmas-step-photos img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;transition:transform .35s}
+.christmas-page .xmas-step-photos.multi img{aspect-ratio:4/3;height:100%}
+.christmas-page .xmas-step-photos a:hover img{transform:scale(1.03)}
+.christmas-page .xmas-photo-steps:not(.is-tabbed) [data-photo-panel]{margin-bottom:1.2rem}
+@media(max-width:760px){.christmas-page .xmas-step-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.christmas-page .xmas-step-photos.multi{grid-template-columns:1fr}}
+@media(max-width:420px){.christmas-page #photos.christmas-photos{padding:1.3rem .9rem 1.1rem;border-radius:22px}.christmas-page .xmas-step-tabs button{padding:.5rem .55rem;font-size:.88rem}}
+/* Tighter space between the site header and the Christmas hero */
+main.christmas-page,.christmas-page main{padding-top:.5rem}
+.christmas-page>.christmas-campaign:first-child,.christmas-page .christmas-campaign:first-child{margin-top:.35rem}
+@media(max-width:620px){main.christmas-page,.christmas-page main{padding-top:.3rem}.christmas-page .christmas-campaign:first-child{margin-top:.2rem}}
+/* Five tabs (신청·내 현황 lives in the hero buttons) with gentle, distinct seasonal tints */
+.christmas-page .christmas-tabs{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.55fr)}
+.christmas-page .christmas-tabs a{--tab:#1f4d3a;--tint:#eef4ef;background:var(--tint);color:var(--tab);border:1px solid color-mix(in srgb,var(--tab) 18%,transparent);transition:background .2s,color .2s,box-shadow .2s}
+.christmas-page .christmas-tabs a[data-christmas-tab="outreach"]{--tab:#a33a43;--tint:#fbeceb}
+.christmas-page .christmas-tabs a[data-christmas-tab="event-guide"]{--tab:#1f5a40;--tint:#e9f3ec}
+.christmas-page .christmas-tabs a[data-christmas-tab="cooperation"]{--tab:#2f5786;--tint:#eaf0f8}
+.christmas-page .christmas-tabs a[data-christmas-tab="photos"]{--tab:#8a6516;--tint:#fbf4df}
+.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{--tab:#8a3d6c;--tint:#f7ebf2}
+.christmas-page .christmas-tabs a:hover{background:color-mix(in srgb,var(--tab) 14%,#fff)}
+.christmas-page .christmas-tabs a[aria-selected="true"],.christmas-page .christmas-tabs a[aria-selected="true"]:hover{background:var(--tab);color:#fff;border-color:var(--tab);box-shadow:0 6px 16px color-mix(in srgb,var(--tab) 30%,transparent)}
+@media(max-width:860px){.christmas-page .christmas-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:span 2}}
+@media(max-width:620px){.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:span 2}}
+/* Order sheets on phones: each row reads as "순서 · 담당" then the content below (no cramped columns) */
+@media(max-width:560px){
+ .christmas-page .christmas-order-sheet{padding:1rem .85rem .9rem}
+ .christmas-page .christmas-order-table thead{display:none}
+ .christmas-page .christmas-order-table,.christmas-page .christmas-order-table tbody{display:block;width:100%}
+ .christmas-page .christmas-order-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.6rem;row-gap:.1rem;padding:.5rem .35rem;border-bottom:1px solid #e4ddd0}
+ .christmas-page .christmas-order-table tbody th,.christmas-page .christmas-order-table tbody td{display:block;width:auto!important;border:0;padding:0;text-align:left}
+ .christmas-page .christmas-order-table tbody th{grid-column:1;grid-row:1;font-size:.98rem}
+ .christmas-page .christmas-order-table tbody td:last-child{grid-column:2;grid-row:1;text-align:right;font-size:.84rem;color:#7a5c2e;font-weight:700}
+ .christmas-page .christmas-order-table tbody td:nth-child(2){grid-column:1/-1;grid-row:2;font-size:.92rem;color:#3b453f;line-height:1.45}
+ .christmas-page .christmas-order-table tbody td:empty{display:none}
+ .christmas-page .christmas-order-info div{font-size:.9rem}
+ .christmas-page .christmas-order-confession li{display:grid;grid-template-columns:3.2em minmax(0,1fr);column-gap:.4rem}
+ .christmas-page .christmas-order-confession b{min-width:0}
+ .christmas-page .christmas-order-actions .button{flex:1 1 calc(50% - .3rem);justify-content:center;text-align:center}
 }

@@ -3,6 +3,10 @@
   const root=document.querySelector('[data-mission-saturday]');
   const JOINT_SATURDAYS=Object.freeze({'2026-12-05':Object.freeze({tag:'토요모임 · 연탄 나눔 봉사',href:'/volunteer/activities/2026-coal-delivery',label:'연탄봉사 안내·신청',
     intro:'이번 주 토요모임은 제12회 사랑의 연탄 배달과 함께합니다. {time} 에코디교회에 모여 목포로 함께 이동하고, 오전 10시 연탄 배달(목포 서산초등학교 후문 집결) 뒤 공동식사와 묵상모임을 이어 갑니다. "모든 일을 사랑으로 행하라"(고전 16:14). 작업복과 목장갑을 준비해 주세요.'})});
+  // Regular Saturdays that keep the usual meeting but add a detail activity inside 「내용」.
+  const DETAIL_SATURDAYS=Object.freeze({'2026-12-12':'성탄축하 예배 및 행사 초대장 만들기'});
+  // Shared with the mission mypage so both show the same 세부활동.
+  window.EKODI_MISSION_SATURDAY_DETAILS=DETAIL_SATURDAYS;
   if(!root)return;
   const endpoint='/ekodimission/board/api/saturday';
   const form=root.querySelector('[data-mission-saturday-form]');
@@ -83,6 +87,7 @@
       location.replace('/ekodimission/activities?meeting='+encodeURIComponent(sharedDate)+'#saturday-'+sharedDate);
       return;
     }
+    renderLiveLink(meetingDate,String(data.meeting.time||'11:00'),String(data.meeting.status||'scheduled'));
     const heading=document.getElementById('mission-next-event');
     if(heading){
       const day=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',weekday:'short'}).format(new Date());
@@ -125,6 +130,19 @@
       const hero=document.querySelector('.mission-home-photo-fallback p');
       if(hero&&special)hero.textContent='이번 주 토요일 '+meetingTime+' · '+(title||special.tag);
     }
+    const detailText=DETAIL_SATURDAYS[meetingDate]||'';
+    const contentFact=root.querySelectorAll?.('.facts dd')?.[2]||null;
+    let detailNode=root.querySelector('[data-mission-saturday-detail]');
+    if(detailText&&contentFact){
+      if(!detailNode){
+        detailNode=document.createElement('span');
+        detailNode.className='mission-saturday-detail';
+        detailNode.dataset.missionSaturdayDetail='';
+        const scriptureRow=contentFact.querySelector('.mission-saturday-scripture');
+        if(scriptureRow)scriptureRow.before(detailNode);else contentFact.append(detailNode);
+      }
+      detailNode.textContent='세부활동 · '+detailText;
+    }else detailNode?.remove();
     root.dataset.meetingDate=meetingDate;
     const attendees=Number.isSafeInteger(data.summary?.plannedJoin)?data.summary.plannedJoin:
       data.replies.filter(item=>item.attendance==='join').length;
@@ -189,6 +207,41 @@
       scriptureStatus.textContent='본문 확인 불가';
     }
   }
+  // Live-broadcast link beside the meeting title: active only from 10 minutes before
+  // the start until 2h30m after; otherwise a non-clickable 「준비중」 label.
+  const LIVE_HREF='/ekodimission/live';
+  let liveTimer=0;
+  function liveWindow(date,time){
+    const start=Date.parse(date+'T'+(/^\d{2}:\d{2}$/.test(time)?time:'11:00')+':00+09:00');
+    return Number.isNaN(start)?null:{from:start-10*60e3,to:start+150*60e3};
+  }
+  function renderLiveLink(date,time,status){
+    const h3=root.querySelector('.activity-copy h3');
+    if(!h3)return;
+    let row=root.querySelector('[data-mission-saturday-title-row]');
+    if(!row){
+      row=document.createElement('div');row.className='mission-saturday-title-row';row.dataset.missionSaturdayTitleRow='';
+      h3.before(row);row.append(h3);
+    }
+    let live=row.querySelector('[data-mission-saturday-live]');
+    if(!live){live=document.createElement('a');live.dataset.missionSaturdayLive='';row.append(live);}
+    const update=()=>{
+      const w=liveWindow(date,time),now=Date.now();
+      const on=status!=='cancelled'&&w&&now>=w.from&&now<=w.to;
+      live.className='mission-saturday-live'+(on?' is-live':' is-waiting');
+      if(on){
+        live.href=LIVE_HREF;live.removeAttribute('aria-disabled');live.removeAttribute('tabindex');
+        live.textContent='● 라이브 시청';live.title='지금 라이브방송을 시청합니다';
+      }else{
+        live.removeAttribute('href');live.setAttribute('aria-disabled','true');live.setAttribute('tabindex','-1');
+        live.textContent='라이브 · 준비중';live.title='모임 시간에 라이브방송이 열립니다';
+      }
+      return on||(w&&now<w.from);
+    };
+    clearInterval(liveTimer);
+    if(update())liveTimer=setInterval(()=>{if(!update())clearInterval(liveTimer)},30e3);
+  }
+  let rendered=false,retried=false;
   async function load(){
     const current=++loading;
     const bearer=token();
@@ -198,9 +251,21 @@
       const response=await fetch(endpoint,{headers,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(9000)});
       const data=await response.json().catch(()=>null);
       if(!response.ok)throw new Error('참여 답글을 불러올 수 없습니다.');
-      if(current===loading){render(data);void loadScripture(meetingDate,current);}
+      if(current===loading){rendered=true;retried=false;render(data);if(status?.textContent==='연결이 지연되어 다시 불러오고 있습니다.')say('');void loadScripture(meetingDate,current);}
     }catch(error){
       if(current!==loading)return;
+      const slow=error?.name==='TimeoutError'||error?.name==='AbortError'||/timed out|aborted|Failed to fetch|NetworkError/i.test(String(error?.message||''));
+      if(slow&&!retried){
+        // A slow network or a cold server: retry once quietly before showing anything.
+        retried=true;say('연결이 지연되어 다시 불러오고 있습니다.');
+        setTimeout(()=>{if(current===loading)void load()},1500);
+        return;
+      }
+      if(rendered){
+        // Keep the meeting already on screen; only a later refresh failed.
+        say(slow?'연결이 지연되고 있습니다. 잠시 후 새로고침해 주세요.':'최신 참여 현황을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.','error');
+        return;
+      }
       if(form)form.hidden=true;
       if(login)login.hidden=Boolean(token());
       if(count)count.textContent='–';
@@ -209,7 +274,7 @@
       if(publicCancelCount)publicCancelCount.textContent='–';
       if(replies){replies.replaceChildren();const item=document.createElement('li');item.textContent='현재 공개 명단을 불러올 수 없습니다. 잠시 후 새로고침해 주세요.';replies.append(item);}
       if(declined)declined.replaceChildren();
-      say(error.message||'답글 확인 중 오류가 발생했습니다.','error');
+      say(slow?'연결이 지연되고 있습니다. 잠시 후 새로고침해 주세요.':(error.message||'답글 확인 중 오류가 발생했습니다.'),'error');
     }
   }
   form?.addEventListener('submit',async event=>{
@@ -240,7 +305,8 @@
       render(saved);
       say('이번 주 참여 신청이 저장되었습니다. 수정하려면 내용을 바꾸고 다시 등록해 주세요.','success');
     }catch(error){
-      say(error.message||'저장이 완료되지 않았습니다.','error');
+      const slow=error?.name==='TimeoutError'||error?.name==='AbortError'||/timed out|aborted/i.test(String(error?.message||''));
+      say(slow?'연결이 지연되어 저장 여부를 확인하지 못했습니다. 잠시 후 새로고침해 확인해 주세요.':(error.message||'저장이 완료되지 않았습니다.'),'error');
     }finally{submit.disabled=false}
   });
   window.addEventListener('ekodi:mission-auth-changed',()=>{void load()});

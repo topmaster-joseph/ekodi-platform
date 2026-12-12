@@ -76,7 +76,11 @@ jobs:
           git add -A config/ docs/ .github/workflows/ wrangler.*.toml
           git commit -m "chore(schedule): EKODI 예약주기 자동 조절 (EKODI-SCHED-GOVERNOR-001)" -m "$(tail -n 12 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md)"
           git push origin "$branch"
-          gh pr create --base main --head "$branch" --title "chore(schedule): EKODI 예약주기 자동 조절 $(date -u +%Y-%m-%d)" \
-            --body "EKODI-SCHED-GOVERNOR-001 자동 조절. 판단 근거와 변경 내용은 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md 에 기록되었습니다.
+          # PR 은 REST 로 연다(EKODI-PR-REST-001). 다만 이 작업의 GH_TOKEN 은 PAT 이고
+          # 그 PAT 에 Pull requests 권한이 없으면 REST 로도 403 이 난다 — 스크립트가
+          # 그 경우 진단과 조치 링크를 로그에 적는다. 소유자 조치가 필요하다.
+          body="EKODI-SCHED-GOVERNOR-001 자동 조절. 판단 근거와 변경 내용은 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md 에 기록되었습니다.
 
           $(tail -n 12 docs/EKODI-SCHEDULE-GOVERNOR-LOG.md)"
+          bash scripts/open-pr-rest.sh main "$branch" \
+            "chore(schedule): EKODI 예약주기 자동 조절 $(date -u +%Y-%m-%d)" "$body"

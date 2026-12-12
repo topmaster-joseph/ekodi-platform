@@ -117,3 +117,51 @@ window.addEventListener('orientationchange',schedule,{passive:true});
 mutationObserver=new MutationObserver(schedule);
 mutationObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-ekodi-shell-surface']});
 })();
+
+/* EKODI-MOBILE-COMPACT-001: hide consecutive duplicate text (e.g. a title repeated right below itself).
+ * Only adjacent, text-only siblings with identical short text are affected; the first one stays.
+ * Opt out: <html data-ekodi-mobile-compact="off"> or data-ekodi-keep-duplicate on the element. */
+(()=>{
+'use strict';
+if(window.__EKODI_DUPLICATE_TEXT_GUARD_BOOTED)return;
+window.__EKODI_DUPLICATE_TEXT_GUARD_BOOTED=true;
+const ATTR='data-ekodi-duplicate-text';
+const TEXT_TAGS=new Set(['H1','H2','H3','H4','H5','H6','P','SPAN','STRONG','SMALL','DIV','LI']);
+function root(){const html=document.documentElement;return html.dataset.ekodiMobileCompact==='off'||String(html.dataset.ekodiShellSurface||'').toLowerCase()==='admin';}
+function norm(text){return String(text||'').replace(/\s+/g,' ').trim();}
+function textOnly(element){
+  if(!element||!TEXT_TAGS.has(element.tagName))return false;
+  if(element.hasAttribute('data-ekodi-keep-duplicate'))return false;
+  if(element.querySelector('a,button,input,select,textarea,img,svg,video,iframe,[role="button"],[role="tab"]'))return false;
+  if(element.children.length>2)return false;
+  return true;
+}
+function markBoxed(){
+  document.querySelectorAll('main > :is(section,.section,article),[role="main"] > :is(section,.section,article),[data-ekodi-user-canvas] > :is(section,.section,article)').forEach(section=>{
+    const css=getComputedStyle(section);
+    const bg=css.backgroundColor;const hasBg=(bg&&bg!=='transparent'&&!/rgba\([^)]*,\s*0\)$/.test(bg))||css.backgroundImage!=='none';
+    const hasBorder=parseFloat(css.borderLeftWidth)>0&&css.borderLeftStyle!=='none';
+    if(hasBg||hasBorder||css.boxShadow!=='none')section.setAttribute('data-ekodi-mobile-boxed','');
+  });
+}
+function sweep(){
+  if(root())return;
+  try{markBoxed();}catch{}
+  const scope=document.querySelector('main,[role="main"],[data-ekodi-user-canvas]')||document.body;
+  if(!scope)return;
+  scope.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(heading=>{
+    const label=norm(heading.textContent);
+    if(label.length<2||label.length>60||!textOnly(heading))return;
+    let next=heading.nextElementSibling;
+    while(next&&next.getAttribute(ATTR)==='hidden')next=next.nextElementSibling;
+    if(next&&textOnly(next)&&norm(next.textContent)===label)next.setAttribute(ATTR,'hidden');
+    const prev=heading.previousElementSibling;
+    if(prev&&prev.getAttribute(ATTR)!=='hidden'&&textOnly(prev)&&!/^H[1-6]$/.test(prev.tagName)&&norm(prev.textContent)===label)prev.setAttribute(ATTR,'hidden');
+  });
+}
+let timer=0;
+function schedule(){clearTimeout(timer);timer=setTimeout(sweep,120);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});else schedule();
+window.addEventListener('load',schedule,{once:true});
+try{new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true});}catch{}
+})();

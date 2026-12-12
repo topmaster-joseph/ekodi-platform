@@ -80,7 +80,7 @@ export const EKODI_SERVICE_MANIFEST = Object.freeze({
   // v9 invalidates per-colo bundle=8 caches after externalizing five additional Shell CSS modules.
   // v8 invalidated per-colo /shell.js?bundle=7 caches after CSP-safe
   // external CSS migration; never reuse legacy inline-style bundle.
-  shellVersion: 12,
+  shellVersion: 13,
   shellPolicy: 'required-for-user-facing-services',
   onboardingPolicyVersion: 1,
   userAccessPolicy: 'public-guide-workspace-member-content',

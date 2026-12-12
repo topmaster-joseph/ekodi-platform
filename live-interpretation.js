@@ -29,10 +29,23 @@ const say=error=>ERR[error?.message]||ERR[error?.data?.error]||'처리하지 못
 /* ---------------- viewer captions ---------------- */
 const viewer={after:0,session:'',lang:'original',voice:false,timer:0,lines:[],spoken:Infinity,overlays:new Set()};
 function captionLang(){const select=$('viewerListenLanguage')||$('streamListenLanguage');return select?.value||'original'}
+// Speech recognition invents these lines on silence (well-known Korean
+// subtitle-credit hallucinations); they are never real speech in a service.
+function isNoiseCaption(text){
+  const t=String(text||'').replace(/\s+/g,' ').trim();
+  if(!t)return true;
+  return /한글\s*자막\s*(by|제공)|자막\s*제공|시청해\s*주셔서\s*감사|구독(과|,)?\s*좋아요|MBC\s*뉴스|^(고맙습니다|감사합니다)[.!]?$/i.test(t);
+}
+// Captions belong to a running broadcast: an interpretation session left open
+// after a broadcast ended must not paint lines over the "현재 방송 없음" screen.
+function stagePlaying(overlay){
+  const video=overlay.parentElement?.querySelector('video');
+  return !!video&&!video.paused&&!video.ended&&video.readyState>=2;
+}
 function renderCaptions(){
   for(const overlay of viewer.overlays){
     overlay.replaceChildren(...viewer.lines.slice(-2).map(line=>el('p',{text:line})));
-    overlay.hidden=!viewer.lines.length;
+    overlay.hidden=!viewer.lines.length||!stagePlaying(overlay);
   }
 }
 function speak(text,lang){
@@ -53,6 +66,7 @@ async function pollCaptions(){
       if(data.session.id!==viewer.session){viewer.session=data.session.id;viewer.after=0;viewer.lines=[];viewer.spoken=Infinity}
       const firstLoad=viewer.spoken===Infinity;
       for(const seg of data.segments||[]){
+        if(isNoiseCaption(seg.text))continue;
         viewer.lines.push(seg.text);
         if(!firstLoad)speak(seg.text,data.lang);
       }
@@ -124,7 +138,7 @@ function setupConsole(){
   const note=el('small',{class:'live-addon-note',text:'방송 마이크 소리를 짧게 끊어 서버에서 인식합니다(휴대폰 방송 중에도 동작). 통역자가 직접 입력해도 됩니다.'});
   host.replaceChildren(el('div',{class:'source-head'},[el('strong',{text:'통역 상태'}),state]),el('div',{class:'live-lang-row'},[el('label',{class:'live-inline'},[el('span',{text:'원어'}),sourceSelect]),el('div',{class:'live-inline'},[el('span',{text:'변환어'}),targets])]),el('div',{class:'live-console-actions'},[startBtn,micBtn]),form,preview,note);
   const setRunning=on=>{startBtn.textContent=on?'통역 자막 종료':'통역 자막 시작';micBtn.disabled=!on;input.disabled=!on;form.querySelector('button').disabled=!on;sourceSelect.disabled=on;targets.classList.toggle('is-locked',on);if(on)targets.open=false;for(const box of targetList.querySelectorAll('input'))box.disabled=on};
-  const send=text=>{const clean=String(text||'').trim();if(!clean||!st.session)return;st.queue=st.queue.then(async()=>{try{const data=await api(`/captions/sessions/${encodeURIComponent(st.session.id)}/segments`,{method:'POST',payload:{text:clean}});const t=data.translations.map(x=>`${x.lang.toUpperCase()}${x.status==='failed'?'(원문)':''}: ${x.text}`).join('\n');preview.textContent=`${data.source.text}\n${t}`;state.textContent=`송출 중 · #${data.seq} · ${data.latencyMs}ms`}catch(error){state.textContent=say(error);if(error.message==='caption_session_ended'){st.session=null;stopMic();setRunning(false)}}})};
+  const send=text=>{const clean=String(text||'').trim();if(!clean||!st.session||isNoiseCaption(clean))return;st.queue=st.queue.then(async()=>{try{const data=await api(`/captions/sessions/${encodeURIComponent(st.session.id)}/segments`,{method:'POST',payload:{text:clean}});const t=data.translations.map(x=>`${x.lang.toUpperCase()}${x.status==='failed'?'(원문)':''}: ${x.text}`).join('\n');preview.textContent=`${data.source.text}\n${t}`;state.textContent=`송출 중 · #${data.seq} · ${data.latencyMs}ms`}catch(error){state.textContent=say(error);if(error.message==='caption_session_ended'){st.session=null;stopMic();setRunning(false)}}})};
   const showResult=(data,clean)=>{if(!data||data.empty)return;const t=(data.translations||[]).map(x=>`${x.lang.toUpperCase()}${x.status==='failed'?'(원문)':''}: ${x.text}`).join('\n');preview.textContent=`${data.source?.text||clean||''}\n${t}`;state.textContent=`송출 중 · #${data.seq} · ${data.latencyMs}ms`};
   const sendAudio=b64=>{if(!st.session)return;st.queue=st.queue.then(async()=>{try{showResult(await api(`/captions/sessions/${encodeURIComponent(st.session.id)}/audio`,{method:'POST',payload:{audio:b64}}))}catch(error){state.textContent=error.message==='speech_recognition_failed'?'음성 인식이 잠시 지연됩니다 · 계속 듣는 중':say(error);if(error.message==='caption_session_ended'){st.session=null;stopMic();setRunning(false)}}})};
   // Server speech recognition: capture the same microphone as the broadcast

@@ -119,3 +119,23 @@ test('probe records blocked or non-https redirects as observations and failures 
   assert.equal(r.results[0].blockedHop,'BROWSER_SCHEME_FORBIDDEN');
   assert.ok(!JSON.stringify(r).includes('secret'),'query secrets redacted');
 });
+
+test('saveLicensedImage only accepts Pexels/Unsplash image CDNs with matching licence and source page', async ()=>{
+  const {LICENSED_IMAGE_HOSTS}=await import('../scripts/ekodi-external-browser-worker.mjs');
+  const policy=JSON.parse(fs.readFileSync('config/external-browser-worker-policy.json','utf8'));
+  assert.deepEqual(policy.taskProtocol.licensedImageCapture.hosts,{...LICENSED_IMAGE_HOSTS});
+  assert.ok(policy.taskProtocol.allowedActions.includes('saveLicensedImage'));
+  assert.equal(policy.isolation.downloadsDefault,'deny');
+  const base={url:'https://www.pexels.com/search/workshop/'};
+  const ok=normalizeExternalTask({...base,actions:[{type:'saveLicensedImage',url:'https://images.pexels.com/photos/1/a.jpeg',license:'pexels-license',sourcePage:'https://www.pexels.com/photo/1/',name:'Craft Bench!'}]});
+  assert.equal(ok.actions[0].license,'pexels-license');
+  assert.equal(ok.actions[0].name,'raftench');
+  const bad=(action,code)=>assert.throws(()=>normalizeExternalTask({...base,actions:[{type:'saveLicensedImage',sourcePage:'https://www.pexels.com/photo/1/',...action}]}),e=>e.code===code);
+  bad({url:'https://example.com/a.jpg',license:'pexels-license'},'BROWSER_IMAGE_HOST_NOT_LICENSED');
+  bad({url:'https://upload.wikimedia.org/a.jpg',license:'pexels-license'},'BROWSER_IMAGE_HOST_NOT_LICENSED');
+  bad({url:'https://images.pexels.com/a.jpg',license:'unsplash-license'},'BROWSER_IMAGE_LICENSE_MISMATCH');
+  bad({url:'http://images.pexels.com/a.jpg',license:'pexels-license'},undefined===0?'':externalUrlViolation('http://images.pexels.com/a.jpg'));
+  assert.throws(()=>normalizeExternalTask({...base,actions:[{type:'saveLicensedImage',url:'https://images.unsplash.com/x',license:'unsplash-license'}]}),e=>e.code==='BROWSER_IMAGE_SOURCE_REQUIRED');
+  const many=Array.from({length:13},(_,i)=>({type:'saveLicensedImage',url:`https://images.pexels.com/photos/${i}/a.jpeg`,license:'pexels-license',sourcePage:'https://www.pexels.com/photo/1/'}));
+  assert.throws(()=>normalizeExternalTask({...base,actions:many}),e=>['BROWSER_TOO_MANY_IMAGES','BROWSER_TOO_MANY_ACTIONS'].includes(e.code)||/action/i.test(e.message));
+});

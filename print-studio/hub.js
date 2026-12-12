@@ -515,6 +515,7 @@ async function renderStatus(){
 }
 
 async function start(){
+  try{await window.EKODIPrintSession?.ready;}catch{}
   auth=session();
   if(!auth){loginGate();return;}
   try{
@@ -528,4 +529,6 @@ async function start(){
 }
 root.hidden=false;
 start();
+/* 로그인 유지: 세션이 갱신되거나 다른 탭에서 로그인하면 로그인 화면을 바로 내 화면으로 바꾼다 */
+window.addEventListener('storage',e=>{if((e.key===SESSION||e.key===null)&&!auth&&session())start();});
 })();

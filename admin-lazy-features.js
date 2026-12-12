@@ -14,6 +14,11 @@
     'marketing-ai-admin.css',
   ];
   const scripts = [
+    // 사이트AI 수신함. 관리 첫 화면 JS 예산(44,500B)이 꽉 차 있어 셸의
+    // deferredPostAuthScripts 에 둘 수 없었다 — 이름 한 줄이 23바이트 초과를
+    // 만들었다. 예산을 올리지 않고 예산 대상이 아닌 이 계층에 둔다.
+    // 대가: 관리 홈이 아니라 'AI 운영' 화면을 열 때 표시가 붙는다.
+    'admin-site-ai-inbox.js',
     'ai-ops-admin.js',
     'release-control-admin.js',
     'work-admin.js',

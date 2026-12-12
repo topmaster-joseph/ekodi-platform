@@ -1,3 +1,4 @@
+import {ADMIN_PAGE_DESCRIPTION_PRELUDE} from './admin-page-description.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminPolicySnapshot } from './tenant-admin-policy.js';
 import { createTerminalBridge } from './store-terminal-bridge.js';
 import { channelTargetOptions } from './channel-publishing-catalog.js';
@@ -784,6 +785,44 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
       finally{for(const button of form.querySelectorAll('button[type="submit"]'))button.disabled=false}
     });
   }
+  // Homepage menu visibility: hide HQ menu items this store does not carry (store owner / tenant admin).
+  function homepageMenuVisibilityPanel(){
+    const all=(Array.isArray(state.menu?.menu)?state.menu.menu:[]).filter(item=>item&&item.id&&item.name);
+    if(!all.length)return '';
+    const shown=all.filter(item=>item.availability==='available').length,hidden=all.filter(item=>item.availability==='hidden').length;
+    const groups=new Map();for(const item of all){const key=String(item.category||'기타');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)}
+    const row=item=>{const draft=item.source_basis==='pending',fixed=!['available','hidden'].includes(item.availability);const on=item.availability==='available';
+      const control=draft&&!on?'<span class="tag warn">비공개 초안</span>':fixed?`<span class="tag warn">${esc(item.availability==='sold_out'?'품절':'상태 확인')}</span>`:`<button class="button hp-vis-toggle ${on?'':'primary'}" type="button" data-hp-vis-id="${esc(item.id)}" data-hp-vis-next="${on?'hide':'show'}" aria-pressed="${on}">${on?'숨기기':'다시 표시'}</button>`;
+      return `<div class="service-row hp-vis-row${on?'':' is-hidden'}" data-hp-vis-name="${esc(String(item.name).toLowerCase())}"><div><strong>${esc(item.name)}</strong><p>${won(item.base_price)} · ${on?'홈페이지 표시 중':'숨김'}</p></div><div class="order-actions">${control}</div></div>`};
+    const sections=[...groups.entries()].map(([label,items])=>{const ids=items.filter(i=>['available','hidden'].includes(i.availability)&&i.source_basis!=='pending').map(i=>i.id);
+      return `<details class="hp-vis-group"><summary><b>${esc(label)}</b> <small>${items.filter(i=>i.availability==='available').length}/${items.length} 표시</small></summary><div class="actions">${ids.length?`<button class="button" type="button" data-hp-vis-bulk="hide" data-hp-vis-ids="${esc(ids.join(','))}">이 분류 모두 숨기기</button><button class="button" type="button" data-hp-vis-bulk="show" data-hp-vis-ids="${esc(ids.join(','))}">이 분류 모두 표시</button>`:''}</div>${items.map(row).join('')}</details>`}).join('');
+    return `<section class="site-lifecycle" id="homepageMenuVisibility" aria-labelledby="hpVisTitle"><h2 id="hpVisTitle">홈페이지 메뉴 표시 관리</h2><p class="panel-lead">본사 메뉴 중 우리 매장에서 취급하지 않는 메뉴는 <b>숨기기</b>를 누르면 홈페이지 사진 메뉴와 QR 메뉴에서 바로 빠집니다. 다시 표시하면 즉시 돌아옵니다. 가격·배달앱 등록은 바뀌지 않습니다.</p><div class="menu-readiness-stats"><span>표시 중 <b>${num(shown)}</b></span><span>숨김 <b>${num(hidden)}</b></span><span>전체 <b>${num(all.length)}</b></span></div><label class="site-field"><strong>메뉴 찾기</strong><input id="hpVisSearch" type="search" placeholder="메뉴 이름으로 찾기"></label><div class="hp-vis-list">${sections}</div><div class="actions"><a class="button" href="/${esc(SLUG)}#store-menu" target="_blank" rel="noopener noreferrer">홈페이지 메뉴 확인</a></div></section>`;
+  }
+  function bindHomepageMenuVisibility(){
+    const root=document.getElementById('homepageMenuVisibility');if(!root)return;
+    const search=document.getElementById('hpVisSearch');
+    search?.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();root.querySelectorAll('.hp-vis-group').forEach(group=>{let any=false;group.querySelectorAll('.hp-vis-row').forEach(r=>{const hit=!q||r.dataset.hpVisName.includes(q);r.hidden=!hit;if(hit)any=true});group.hidden=!any;if(q)group.open=any})});
+    let busy=false;
+    const apply=async(ids,visible,label)=>{
+      if(busy||!ids.length)return;busy=true;root.querySelectorAll('button[data-hp-vis-id],button[data-hp-vis-bulk]').forEach(b=>b.disabled=true);
+      try{setState(visible?'메뉴 표시 반영 중':'메뉴 숨김 반영 중');
+        const out=await rpc('store_menu_set_homepage_visibility',{p_slug:SLUG,p_menu_item_ids:ids,p_visible:visible});
+        if(!out?.ok)throw new Error('반영 결과를 확인할 수 없습니다');
+        const open=[...root.querySelectorAll('.hp-vis-group')].map(g=>g.open);
+        await loadData();
+        const again=document.querySelectorAll('#homepageMenuVisibility .hp-vis-group');open.forEach((o,i)=>{if(again[i])again[i].open=o});
+        setState(`${label} ${Number(out.changed||0)}건 반영 · 홈페이지에 바로 적용`,'live');
+      }catch(e){setState('메뉴 표시 변경 불가: '+String(e.message||e).slice(0,90),'warn');root.querySelectorAll('button').forEach(b=>b.disabled=false)}
+      finally{busy=false}
+    };
+    root.addEventListener('click',event=>{
+      const one=event.target.closest('button[data-hp-vis-id]');
+      if(one){const show=one.dataset.hpVisNext==='show';apply([one.dataset.hpVisId],show,show?'다시 표시':'숨김');return}
+      const bulk=event.target.closest('button[data-hp-vis-bulk]');
+      if(bulk){const show=bulk.dataset.hpVisBulk==='show';const ids=String(bulk.dataset.hpVisIds||'').split(',').filter(Boolean);
+        if(!window.confirm(`${STORE_NAME}\n이 분류 ${ids.length}개 메뉴를 ${show?'모두 표시':'모두 숨김'}합니다.`))return;apply(ids,show,show?'일괄 표시':'일괄 숨김')}
+    });
+  }
   function menuPanel(){
     const items=menuItems(),mismatch=menuMismatches(items),readiness=deliveryMenuReadiness();
     const canonical=Array.isArray(state.menu?.menu)?state.menu.menu:[];
@@ -798,7 +837,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
       const disabled='disabled';
       return `<article class="batch-menu-row" data-canonical-menu-id="${esc(item.id)}"><div class="batch-menu-copy"><small>${esc(item.category||'미분류')} · 기준가 ${item.base_price==null?'확인 필요':won(item.base_price)}</small><strong>${esc(item.name)}</strong><div class="batch-provider-list">${providerChecks||'<span class="tag warn">플랫폼 매핑 필요</span>'}</div></div><div class="batch-menu-actions"><input data-batch-price type="number" min="0" step="100" value="${esc(item.base_price??'')}" aria-label="${esc(item.name)} 일괄 판매가" ${disabled}><button class="button" data-batch-menu-action="price" type="button" ${disabled}>가격변경</button><button class="button" data-batch-menu-action="available" type="button" ${disabled}>판매</button><button class="button" data-batch-menu-action="sold_out" type="button" ${disabled}>품절</button><button class="button" data-batch-menu-action="hidden" type="button" ${disabled}>숨김</button></div></article>`;
     }).join('');
-    $('mainPanel').innerHTML=`${bbqQrOwnerMenuPanel()}<h2>통합 메뉴 일괄관리</h2><p class="panel-lead">기준메뉴 한 번의 변경을 선택한 배달플랫폼에 동시에 요청합니다. 실제 쓰기 권한이 확인된 플랫폼만 실행 대상으로 활성화합니다.</p>${readinessPanel}<div class="batch-menu-list">${batchRows||'<div class="empty"><strong>일괄관리할 기준메뉴가 없습니다.</strong>아래 검증 스냅샷 또는 공식 연결에서 실제 메뉴 원장을 먼저 확보해 주세요.</div>'}</div><div class="note">가격변경·판매·품절·숨김은 사람 승인 기록과 공식 쓰기 어댑터가 모두 확인된 경우에만 실행 대기열에 등록됩니다. 화면 표시만으로 외부 앱 반영을 완료로 간주하지 않습니다.</div><section class="site-lifecycle"><h2>플랫폼 원장 비교</h2><p class="panel-lead">배달앱·POS의 공식 또는 승인된 Bridge 스냅샷만 표시합니다. 직접 입력한 가상 메뉴는 사용하지 않습니다.</p>${rows?`<div class="table-wrap"><table><thead><tr><th>메뉴</th><th>분류</th><th>채널</th><th>가격</th><th>상태</th><th>옵션</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><strong>아직 가져온 메뉴가 없습니다.</strong>연결관리에서 POS 또는 배달플랫폼 Bridge가 승인·연결되면 실제 등록 메뉴와 가격이 이곳에 나타납니다.</div>'}${warning}</section>${platformImportPanel()}`;
+    $('mainPanel').innerHTML=`${homepageMenuVisibilityPanel()}${bbqQrOwnerMenuPanel()}<h2>통합 메뉴 일괄관리</h2><p class="panel-lead">기준메뉴 한 번의 변경을 선택한 배달플랫폼에 동시에 요청합니다. 실제 쓰기 권한이 확인된 플랫폼만 실행 대상으로 활성화합니다.</p>${readinessPanel}<div class="batch-menu-list">${batchRows||'<div class="empty"><strong>일괄관리할 기준메뉴가 없습니다.</strong>아래 검증 스냅샷 또는 공식 연결에서 실제 메뉴 원장을 먼저 확보해 주세요.</div>'}</div><div class="note">가격변경·판매·품절·숨김은 사람 승인 기록과 공식 쓰기 어댑터가 모두 확인된 경우에만 실행 대기열에 등록됩니다. 화면 표시만으로 외부 앱 반영을 완료로 간주하지 않습니다.</div><section class="site-lifecycle"><h2>플랫폼 원장 비교</h2><p class="panel-lead">배달앱·POS의 공식 또는 승인된 Bridge 스냅샷만 표시합니다. 직접 입력한 가상 메뉴는 사용하지 않습니다.</p>${rows?`<div class="table-wrap"><table><thead><tr><th>메뉴</th><th>분류</th><th>채널</th><th>가격</th><th>상태</th><th>옵션</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><strong>아직 가져온 메뉴가 없습니다.</strong>연결관리에서 POS 또는 배달플랫폼 Bridge가 승인·연결되면 실제 등록 메뉴와 가격이 이곳에 나타납니다.</div>'}${warning}</section>${platformImportPanel()}`;
     // Require an explicit platform choice; a queued request is not an external write receipt.
     document.querySelectorAll('[data-canonical-menu-id]').forEach(row=>{
       const checks=[...row.querySelectorAll('[data-batch-provider]')];
@@ -837,6 +876,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     });
     bindPlatformImport();
     bindBbqQrOwnerMenuForm();
+    bindHomepageMenuVisibility();
   }
   const SMS_ORDER_STATUS_LABELS={awaiting_customer_confirmation:'고객 확인 대기',customer_confirmed:'매장 확인 필요',store_accepted:'매장 접수',completed:'완료',cancelled:'취소',rejected:'접수 불가'};
   function smsOrderActions(order){const id=esc(order.id);if(order.status==='customer_confirmed')return `<div class="order-actions" data-sms-order="${id}"><button data-sms-action="accept">접수</button><button class="danger" data-sms-action="reject">거절</button></div>`;if(order.status==='store_accepted')return `<div class="order-actions" data-sms-order="${id}"><button data-sms-action="complete">완료</button><button class="danger" data-sms-action="cancel">취소</button></div>`;return '<span class="tag">대기</span>'}
@@ -1235,7 +1275,7 @@ export function storeAdminCss(){return new Response(CSS+tenantAdminMetricsTabsCs
 // nested functions. They survive Function.prototype.toString(), so the serialised
 // browser script carries a private helper in its own IIFE (repo convention).
 export const STORE_ADMIN_NAME_PRELUDE='(()=>{const __name=(target,value)=>Object.defineProperty(target,"name",{value,configurable:true});\n';
-export function storeAdminScript(){const payload=tenantAdminPolicySnapshot();return new Response(`${STORE_ADMIN_NAME_PRELUDE}(${mountTenantAdminMetricsTabs.toString()})();\n(${clientMain.toString()})(${JSON.stringify(payload)},${JSON.stringify(channelTargetOptions())},(${createStoreOrderModel.toString()})(),(${createTerminalBridge.toString()})(),(${tenantAutomationOverviewModel.toString()}),(${tenantAutomationOverviewHtml.toString()}),(${bindTenantAutomationOverview.toString()}));})();`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})}
+export function storeAdminScript(){const payload=tenantAdminPolicySnapshot();return new Response(`${STORE_ADMIN_NAME_PRELUDE}${ADMIN_PAGE_DESCRIPTION_PRELUDE}(${mountTenantAdminMetricsTabs.toString()})();\n(${clientMain.toString()})(${JSON.stringify(payload)},${JSON.stringify(channelTargetOptions())},(${createStoreOrderModel.toString()})(),(${createTerminalBridge.toString()})(),(${tenantAutomationOverviewModel.toString()}),(${tenantAutomationOverviewHtml.toString()}),(${bindTenantAutomationOverview.toString()}));})();`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})}
 export function storeAdminPage(profile){const p=profile||{slug:'store',name:'점포 운영공간',mark:'ST',brand:'STORE OPERATIONS'};const e=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const slug=e(p.slug),name=e(p.name),mark=e(p.mark||'ST'),brand=e(p.brand||'STORE OPERATIONS'),adminBase=e(p.adminBase||`/${p.slug}/admin`),userBase=p.portfolio?'/cmpmyi':`/${slug}`,embedded=p.embed===true;const requestParts=String(p.pathname||'').split('/').filter(Boolean);const requestedSection=(p.portfolio?requestParts[3]:requestParts[2])?.toLowerCase()||'overview';const initialMetaMap={
   overview:['운영 홈','오늘 매장의 주문·매출·고객 상태와 다음 행동을 한눈에 봅니다.'],
   mobile:['모바일 주문','휴대폰·태블릿으로 매장 어디서나 오늘 주문을 확인합니다. 결제는 휴대용 카드단말기로 받습니다.'],

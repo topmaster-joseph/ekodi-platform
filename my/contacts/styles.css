@@ -1,0 +1,121 @@
+/* EKODI-CONTACTS-BOOK-001 · EKODI-MOBILE-COMPACT-001: 좁은 여백·탭 버튼·문구 잘림 없음 */
+body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline:0}
+.ct-main{display:grid;gap:10px;min-width:0;margin-inline:auto;padding-block:10px 24px}
+.ct-heading h1{margin:0;font-size:1.35rem}
+.ct-heading p{margin:2px 0 0;opacity:.75;font-size:.9rem;line-height:1.4}
+.ct-status{margin:0;line-height:1.4}
+.ct-status.ok{color:#2da44e}.ct-status.err{color:#e5484d}
+.ct-muted{opacity:.75;font-size:.88rem;line-height:1.45;margin:0}
+.ct-login{justify-self:start}
+.ct-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:sticky;top:var(--my-header-height,56px);z-index:2;background:Canvas;padding-block:4px}
+.ct-tabs button{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:10px;padding:9px 4px;font-weight:600;cursor:pointer;white-space:nowrap;font-size:.92rem}
+.ct-tabs button[aria-selected="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.ct-panel{display:grid;gap:10px;min-width:0}
+.ct-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.ct-toolbar input[type=search]{flex:1 1 160px;min-width:0}
+.ct-spacer{flex:1}
+.ct-check{display:inline-flex;gap:6px;align-items:center}
+.ct-upcoming,.ct-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ct-upcoming li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;border:1px solid rgba(127,127,127,.28);border-radius:12px;padding:8px 10px}
+.ct-upcoming li.today{border-color:#e5484d;background:rgba(229,72,77,.08)}
+.ct-dday{grid-row:span 2;font-weight:800;font-size:1.05rem;min-width:3.6em;text-align:center}
+.ct-upcoming strong,.ct-list strong{overflow-wrap:anywhere}
+.ct-upcoming small,.ct-list small{opacity:.78;overflow-wrap:anywhere}
+.ct-list li{border:1px solid rgba(127,127,127,.28);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center;justify-content:space-between;min-width:0}
+.ct-list li > div{display:grid;gap:2px;min-width:0}
+.ct-list a.tel{white-space:nowrap}
+.ct-chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.78rem;background:rgba(127,127,127,.16);margin-left:4px}
+.ct-editor{width:min(640px,calc(100vw - 16px));max-height:calc(100dvh - 16px);border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:12px}
+.ct-editor form{display:grid;gap:8px}
+.ct-editor h2{margin:0;font-size:1.1rem}
+.ct-editor label{display:grid;gap:3px;font-size:.88rem}
+.ct-editor input,.ct-editor select,.ct-editor textarea{width:100%;box-sizing:border-box;min-width:0}
+.ct-editor input[type=checkbox],.ct-main input[type=checkbox]{width:auto;min-width:0;padding:0;margin:0}
+.ct-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.ct-events{border:1px solid rgba(127,127,127,.3);border-radius:10px;padding:8px;display:grid;gap:6px;margin:0}
+.ct-events ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ct-events li{display:grid;grid-template-columns:1.2fr .9fr .8fr .8fr 1fr auto;gap:4px;align-items:center}
+.ct-events li input,.ct-events li select{padding:6px 4px}
+.ct-events .ct-label{grid-column:1 / 3}
+.ct-events .ct-remind{grid-column:3 / 6}
+@media (max-width:520px){
+  .ct-events li{grid-template-columns:1fr 1fr 1fr;}
+  .ct-events .ct-label{grid-column:1 / 3}.ct-events .ct-remind{grid-column:1 / 3}
+  .ct-tabs button{font-size:.8rem;padding:8px 2px}
+}
+.danger{color:#e5484d}
+.ct-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ct-chips button{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:999px;padding:4px 10px;font-size:.85rem;cursor:pointer}
+.ct-chips button[aria-pressed="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.ct-tools summary{cursor:pointer;font-weight:600}
+.ct-tools hr{border:0;border-top:1px dashed rgba(127,127,127,.4);width:100%;margin:4px 0}
+.ct-repl{max-height:50vh;overflow:auto}
+.ct-repl li{align-items:center}
+.ct-repl label{display:flex;gap:8px;align-items:center;min-width:0;overflow-wrap:anywhere}
+.ct-repl del{opacity:.6}
+.ct-list li{cursor:pointer}
+.ct-last{display:inline-block;margin-left:6px;font-size:.8rem;font-weight:500;opacity:.75;white-space:nowrap}
+.ct-tools select,.ct-tools input{flex:1 1 140px;min-width:0}
+.ct-tools input[type=checkbox]{flex:0 0 auto;width:auto}
+.ct-repl label{flex:1 1 auto}
+.ct-notes{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.88rem}
+.ct-notes li{display:flex;gap:6px;justify-content:space-between;align-items:flex-start;border-bottom:1px dashed rgba(127,127,127,.3);padding-bottom:3px;overflow-wrap:anywhere}
+#careBox legend{display:flex;gap:10px;align-items:center}
+.ct-editor label.ct-check{display:inline-flex;gap:6px;align-items:center}
+#careBox .ct-row input#careNote{flex:1 1 160px;min-width:0}
+.ct-editor textarea{width:100%;box-sizing:border-box;font:inherit;line-height:1.5}
+#blessingSend{display:inline-flex;align-items:center;text-decoration:none;padding:8px 14px;border-radius:10px}
+#blessingSend[aria-disabled]{opacity:.45;pointer-events:none}
+.ct-care-actions{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.ct-setup{border:1px solid #d29922;border-radius:12px;padding:10px;display:grid;gap:6px;background:rgba(210,153,34,.08)}
+.ct-setup ol{margin:0;padding-left:1.2em;display:grid;gap:4px;line-height:1.45}
+.ct-setup input{flex:1 1 200px;min-width:0}
+
+/* 밝은 모드: 공통 셸(workspace.css)이 /my 화면 바탕을 남색으로 칠하는데 글자는 진초록이라 PC에서 안 보였다.
+ * 주소록은 바탕·글자를 직접 칠한다(어두운 모드 블록이 아래에서 덮어쓴다). */
+html:has(body[data-ekodi-feature="contacts-book"]){background:#f5f7f3!important;color-scheme:light}
+body.my-subpage[data-ekodi-feature="contacts-book"]{background:#f5f7f3!important;color:#17231d!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main h1,.ct-main h2,.ct-main strong,.ct-main label,.ct-main li,.ct-main p,.ct-dday){color:#17231d}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{background:#f5f7f3}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{background:#fff;color:#17231d;border-color:rgba(23,35,29,.25)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button[aria-selected="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-upcoming li,.ct-list li){background:#fff}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main input,.ct-main select,.ct-main textarea){background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
+/* 편집·축복 창(dialog)도 셸의 color-scheme:dark 를 따라 검게 그려지므로 직접 칠한다. */
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor{background:#fff;color:#17231d;color-scheme:light}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(h2,label,legend,p,li,span,b,small){color:#17231d}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(input,select,textarea){background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor .ghost{background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
+
+/* 어두운 모드: 화면이 직접 어두운 색을 칠해서, 삼성 인터넷 등 휴대폰 브라우저의 강제 어둡게 하기가
+ * 밝은 디자인을 뒤집어 어두운 배경 위에 진초록 글자가 남는 문제를 막는다(문자 연결 화면과 같은 방식). */
+@media (prefers-color-scheme:dark){
+html:has(body[data-ekodi-feature="contacts-book"]){background:#0f1512!important;color-scheme:dark}
+body.my-subpage[data-ekodi-feature="contacts-book"]{--comfort-ink:#e9f1eb;--comfort-muted:#b3c2b8;--comfort-paper:#16211b;--ink:#e9f1eb;--muted:#b3c2b8;--user-ink:#e9f1eb;--user-muted:#b3c2b8;--user-bg:#0f1512;--user-paper:#16211b;--my-ink:#e9f1eb;--my-muted:#b3c2b8;background:#0f1512!important;color:#e9f1eb!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .topbar{background:rgba(15,21,18,.94)!important;border-bottom-color:rgba(255,255,255,.08)!important;box-shadow:none!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .topbar :is(a,strong,nav,button){color:#e9f1eb!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .brand small{color:#9fb0a5!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main,.ct-main h1,.ct-main h2,.ct-main p,.ct-main li,.ct-main label,.ct-main legend,.ct-main strong,.ct-main small,.ct-dday){color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-muted,body.my-subpage[data-ekodi-feature="contacts-book"] .ct-heading p{color:#b3c2b8;opacity:1}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{background:#0f1512}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{background:#16211b!important;color:#e9f1eb!important;border-color:rgba(255,255,255,.22)!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button[aria-selected="true"]{background:#1f6feb!important;border-color:#1f6feb!important;color:#fff!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-upcoming li,.ct-list li,.ct-events){background:#16211b;border-color:rgba(255,255,255,.16)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-upcoming li.today{background:rgba(229,72,77,.18);border-color:#ff8589}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-chips button{color:#e9f1eb;border-color:rgba(255,255,255,.26)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-chips button[aria-pressed="true"]{background:#1f6feb;color:#fff}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-chip{background:rgba(255,255,255,.12);color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main a:not(.primary){color:#9ed0b4}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main .primary{background:#2f7a52!important;color:#fff!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main input,.ct-main select,.ct-main textarea){background:#0f1512;color:#e9f1eb;border:1px solid rgba(255,255,255,.26)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main .ghost{background:transparent!important;color:#e9f1eb!important;border:1px solid rgba(255,255,255,.28)!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main .ghost.danger,body.my-subpage[data-ekodi-feature="contacts-book"] .danger{color:#ff8589!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-setup{background:rgba(210,153,34,.12);border-color:#d29922}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor{background:#16211b;color:#e9f1eb;color-scheme:dark}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(h2,label,legend,p,li,span,b,small){color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(input,select,textarea){background:#0f1512;color:#e9f1eb;border:1px solid rgba(255,255,255,.26)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor .ghost{background:transparent;color:#e9f1eb;border:1px solid rgba(255,255,255,.28)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-status.ok{color:#56d37f}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-status.err{color:#ff8589}
+body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!important;color:#b3c2b8!important}
+}

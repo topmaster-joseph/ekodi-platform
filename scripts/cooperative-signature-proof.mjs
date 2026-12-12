@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { routeCooperative } from '../cooperative-control.js';
+import { COOP_PRINTABLE_DOCUMENTS } from '../cooperative-documents.js';
 
 const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n% EKODI source QA signed copy\n'), Buffer.alloc(400, 32), Buffer.from('\n%%EOF\n')]);
 
@@ -28,7 +29,8 @@ export async function verifyCooperativeSignatureFlow({ contextFor, fixture: f, c
       await admin.getByRole('tab', { name: '설립서류', exact: true }).click();
       await admin.waitForSelector('#signatureDesk [data-doc-view="charter"]');
       await admin.waitForFunction(() => !document.querySelector('#signatureDesk').textContent.includes('불러오고 있습니다'));
-      assert.equal(await admin.locator('#signatureDesk [data-doc-view]').count(), 9, 'nine printable documents');
+      assert.equal(await admin.locator('#signatureDesk [data-doc-view]').count(), COOP_PRINTABLE_DOCUMENTS.length, 'every printable document is listed');
+      assert.equal(await admin.locator('#signatureDesk [data-attach="notice"]').innerText(), '게시 사진 첨부');
       await admin.locator('#signatureDesk [data-doc-view="minutes"]').click();
       await admin.waitForSelector('#printArea:not([hidden]) .print-doc[data-print-doc="minutes"]');
       assert.ok((await admin.locator('#printArea').innerText()).includes('창립총회 의사록'));

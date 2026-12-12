@@ -37,7 +37,7 @@ test('church Sunday operator keeps server-owned controls and responsive list/edi
   const page = await read('church-pastor-admin-page.js');
   assert.match(page, /id="worshipForm"/);
   assert.match(page, /id="churchAiCommand"/);
-  assert.match(page, /church-reports-admin\.css\?v=20261206-cleanup/);
+  assert.match(page, /church-reports-admin\.css\?v=20261212-embed/);
   assert.match(css, /CHURCH-WORSHIP-LAYOUT-20261114/);
   assert.match(css, /#mainPanel:has\(> #worshipForm\)/);
   assert.match(css, /#worshipForm \.trade-grid/);

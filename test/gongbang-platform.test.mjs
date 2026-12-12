@@ -135,3 +135,38 @@ test('fields are shown as an accessible tab menu with one panel', () => {
   assert.match(app, /aria-selected/);
   assert.match(app, /ArrowRight/);
 });
+
+// Owner-approved 2026-12-12: AI 창작공방 member drafts via Workers AI.
+import { handleAiImage } from '../gongbang-surface.js';
+const aiJson = (d, s=200) => new Response(JSON.stringify(d), { status:s, headers:{ 'content-type':'application/json' } });
+const JPEG = Buffer.from([0xff,0xd8,0xff,0xe0,1,2,3]).toString('base64');
+const userOk = async (url) => { if(String(url).endsWith('/auth/v1/user')) return aiJson({ id:'11111111-1111-4111-8111-111111111111', email_confirmed_at:'2026-01-01' }); throw new Error('unexpected ' + url); };
+const aiReq = (headers={}, body={ prompt:'원목 머그 받침' }) => new Request('https://ekodi.kr/gongbang/api/ai-image', { method:'POST', headers:{ 'content-type':'application/json', ...headers }, body:JSON.stringify(body) });
+
+test('ai-image: needs the AI binding, a verified member, a prompt, and respects the per-member limiter', async () => {
+  const AI = { run: async () => ({ image:JPEG }) };
+  assert.equal((await handleAiImage(aiReq(), {}, { json:aiJson, fetchImpl:userOk })).status, 503);
+  assert.equal((await handleAiImage(aiReq(), { AI }, { json:aiJson, fetchImpl:userOk })).status, 401);
+  const bad = async () => aiJson({}, 401);
+  assert.equal((await handleAiImage(aiReq({ authorization:'Bearer ' + 'x'.repeat(40) }), { AI }, { json:aiJson, fetchImpl:bad })).status, 401);
+  const auth = { authorization:'Bearer ' + 'a'.repeat(40) };
+  assert.equal((await handleAiImage(aiReq(auth, { prompt:' ' }), { AI }, { json:aiJson, fetchImpl:userOk })).status, 400);
+  const limited = { AI, GONGBANG_AI_IMAGE_LIMITER:{ limit: async ({ key }) => ({ success: !key.endsWith('1111') }) } };
+  assert.equal((await handleAiImage(aiReq(auth), limited, { json:aiJson, fetchImpl:userOk })).status, 429);
+  const ok = await handleAiImage(aiReq(auth), { AI }, { json:aiJson, fetchImpl:userOk });
+  assert.equal(ok.status, 200); assert.equal(ok.headers.get('content-type'), 'image/jpeg');
+  assert.equal(ok.headers.get('x-ekodi-ai-generated'), 'true'); assert.equal(ok.headers.get('x-ekodi-ai-confirmed'), 'false');
+  assert.equal(ok.headers.get('cache-control'), 'no-store');
+  assert.equal((await handleAiImage(new Request('https://ekodi.kr/gongbang/api/ai-image'), { AI }, { json:aiJson })).status, 405);
+});
+
+test('ai-image wiring: Workers AI binding + per-member limiter on the Experience runtime, page labels drafts as AI', () => {
+  for(const f of ['wrangler.experience.toml','wrangler.experience.staging.toml']){
+    const toml = fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    assert.match(toml, /\[ai\]\s*\nbinding = "AI"/); assert.match(toml, /name = "GONGBANG_AI_IMAGE_LIMITER"/);
+  }
+  const app = fs.readFileSync(new URL('../experience/gongbang/app.js', import.meta.url), 'utf8');
+  assert.match(app, /aiNote:'AI 생성 참고 시안입니다/); assert.match(app, /aiNote:'AI-generated reference draft/);
+  assert.doesNotMatch(app, /createObjectURL/, 'CSP img-src allows data: only');
+  assert.match(app, /mod\.id === 'ai'\)\{ const tx = view\.querySelector\('\.txt'\); if\(tx\)\{ tx\.insertAdjacentHTML\('beforeend', aiDraftBox\(\)\); bindAiDraft\(tx\);/, '/gongbang/ai/ detail page shows the draft form');
+});

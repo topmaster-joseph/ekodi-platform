@@ -4,13 +4,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  createLink, listLinks, closeLink, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
+  createLink, listLinks, closeLink, cancelLinkPayment, saveSettlement, reconcileLinkPayments, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
 } from '../ekodipay-link.js';
 // operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
 const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
 const PII = /(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})|([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/;
 
-const migration = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8')
+  + readFileSync(new URL('../migrations/202612120900_ekodipay_link_settings.sql', import.meta.url), 'utf8')
+  + readFileSync(new URL('../migrations/202612121100_ekodipay_link_goods.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://ekodi.kr';
 
 function createD1(sqlite) {
@@ -39,7 +41,7 @@ const req = (path, { method = 'GET', body, token = 'a'.repeat(40), origin = ORIG
   method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...(origin ? { origin } : {}) }, body: body ? JSON.stringify(body) : undefined,
 });
 async function makeLink(env, body = {}) {
-  const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '홈페이지 제작 계약금', amount: 330000, site: 'homepage', maxUses: 1, days: 30, ...body } }), { fetcher: user('joseph@ekodi.kr') });
+  const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '성탄 현수막 인쇄', amount: 330000, site: 'print', maxUses: 1, days: 30, ...body } }), { fetcher: user('joseph@ekodi.kr') });
   assert.equal(r.status, 201, await r.clone().text());
   return (await r.json()).link;
 }
@@ -166,7 +168,7 @@ test('pages: pay page shows seller info and no secret; admin page; unknown link 
   const pay = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${link.id}`), env);
   const html = await pay.text();
   assert.equal(pay.status, 200);
-  assert.match(html, /홈페이지 제작 계약금/); assert.match(html, /330,000원/); assert.match(html, /213-13-01959/); assert.match(html, /회원가입 없이/);
+  assert.match(html, /성탄 현수막 인쇄/); assert.match(html, /330,000원/); assert.match(html, /213-13-01959/); assert.match(html, /회원가입 없이/);
   assert.match(html, /js\.tosspayments\.com\/v2\/standard/);
   assert.doesNotMatch(html, /SECRET|gsk_|live_gck_/);
   assert.match(pay.headers.get('content-security-policy'), /frame-ancestors 'none'/);
@@ -209,4 +211,233 @@ test('admin login returns to the payment-link admin (owner report 2026-12-09: lo
   assert.match(html, /ekodi_token/); assert.match(html, /\/auth\/v1\/verify/);
   assert.match(admin.headers.get('content-security-policy'), /connect-src 'self' https:\/\/renzehysxirjilvdxacv\.supabase\.co/);
   assert.doesNotMatch(html, /site=my/);
+});
+
+async function paidOrder(env, body = {}) {
+  const link = await makeLink(env, body);
+  const { data } = await checkout(env, link.id);
+  const r = await confirmLinkPayment(env, { paymentKey: 'pk_live_paid01', orderId: data.orderId, amount: data.amount }, { toss: tossOk() });
+  assert.equal(r.ok, true);
+  return { link, orderId: data.orderId };
+}
+const cancelReq = (body, opt = {}) => req(`${LINK_BASE}/api/payments/cancel`, { method: 'POST', body, ...opt });
+
+test('cancel & refund: operator only, reason required, Toss CANCELED verified, idempotent key, ledger + notice', async () => {
+  const { env, sqlite, notices } = setup();
+  const { orderId } = await paidOrder(env);
+  const calls = [];
+  const toss = async (e, profile, path, opt) => { calls.push({ profile, path, opt }); return { orderId, status: 'CANCELED' }; };
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('someone@gmail.com'), toss })).status, 403);
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }, { origin: 'https://evil.example' }), { fetcher: user('joseph@ekodi.kr'), toss })).status, 403);
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '' }), { fetcher: user('joseph@ekodi.kr'), toss })).status, 400);
+  assert.equal(calls.length, 0);
+  const ok = await cancelLinkPayment(env, cancelReq({ orderId, reason: '시험 결제 취소' }), { fetcher: user('joseph@ekodi.kr'), toss });
+  assert.equal(ok.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, '/v1/payments/pk_live_paid01/cancel');
+  assert.deepEqual(calls[0].opt.body, { cancelReason: '시험 결제 취소' });
+  assert.equal(calls[0].opt.idempotencyKey, `paylink-cancel-${orderId}`);
+  assert.equal(sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(orderId).status, 'canceled');
+  assert.match(notices.at(-1).subject, /결제 취소/);
+  const audit = sqlite.prepare("SELECT actor, detail FROM ekodipay_link_audit WHERE action='payment.canceled'").get();
+  assert.equal(audit.actor, 'operator:joseph@ekodi.kr'); assert.equal(audit.detail, '시험 결제 취소');
+  // 두 번째 취소는 토스를 다시 부르지 않는다
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '다시' }), { fetcher: user('joseph@ekodi.kr'), toss })).status, 409);
+  assert.equal(calls.length, 1);
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  const p = list.links[0].payments[0];
+  assert.equal(p.status, 'canceled'); assert.equal(p.refundable, false); assert.ok(p.canceledAt);
+});
+
+test('cancel failure or unconfirmed Toss state keeps the ledger as paid', async () => {
+  const { env, sqlite } = setup();
+  const { orderId } = await paidOrder(env);
+  const failing = async () => { const e = new Error('취소 가능 금액 초과'); e.code = 'NOT_CANCELABLE_AMOUNT'; throw e; };
+  const r1 = await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('joseph@ekodi.kr'), toss: failing });
+  assert.equal(r1.status, 502); assert.match((await r1.json()).error, /취소 가능 금액 초과/);
+  const r2 = await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('joseph@ekodi.kr'), toss: async () => ({ orderId, status: 'PARTIAL_CANCELED' }) });
+  assert.equal(r2.status, 502);
+  assert.equal(sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(orderId).status, 'paid');
+  // 이미 토스에서 취소된 건은 조회로 확인 후 장부를 맞춘다
+  const already = async (e, profile, path) => { if (path.endsWith('/cancel')) { const x = new Error('이미 취소'); x.code = 'ALREADY_CANCELED_PAYMENT'; throw x; } return { orderId, status: 'CANCELED' }; };
+  assert.equal((await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('joseph@ekodi.kr'), toss: already })).status, 200);
+  assert.equal(sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(orderId).status, 'canceled');
+});
+
+test('virtual-account payments are not refundable here (refund account needed)', async () => {
+  const { env, sqlite } = setup();
+  const { orderId } = await paidOrder(env);
+  sqlite.prepare("UPDATE ekodipay_link_payments SET payment_method='가상계좌' WHERE id=?").run(orderId);
+  const r = await cancelLinkPayment(env, cancelReq({ orderId, reason: '고객 요청' }), { fetcher: user('joseph@ekodi.kr'), toss: async () => { throw new Error('must not call'); } });
+  assert.equal(r.status, 409);
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /취소·환불/);
+});
+
+test('monthly summary (KST month, per site, net = paid − canceled) and admin CSV export', async () => {
+  assert.equal(monthKst('2026-11-30T16:30:00Z'), '2026-12', 'UTC late evening is next month in KST');
+  assert.equal(monthKst('2026-12-09T22:27:00+09:00'), '2026-12');
+  const sum = monthlySummary([
+    { amount: 1000, status: 'canceled', approved_at: '2026-12-09T22:27:00+09:00', link_site: 'ekodibiz' },
+    { amount: 330000, status: 'paid', approved_at: '2026-12-10T10:00:00+09:00', link_site: 'mall' },
+    { amount: 5000, status: 'paid', approved_at: '2026-11-03T10:00:00+09:00', link_site: 'print' },
+  ]);
+  assert.deepEqual(sum.map(m => m.month), ['2026-12', '2026-11']);
+  assert.equal(sum[0].gross, 331000); assert.equal(sum[0].canceled, 1000); assert.equal(sum[0].net, 330000);
+  assert.equal(sum[0].sites[0].siteName, '에코디몰'); assert.equal(sum[0].sites[1].net, 0);
+  const { env } = setup();
+  const { orderId } = await paidOrder(env);
+  await cancelLinkPayment(env, cancelReq({ orderId, reason: '시험' }), { fetcher: user('joseph@ekodi.kr'), toss: async () => ({ orderId, status: 'CANCELED' }) });
+  await paidOrder(env, { site: 'mall', amount: 5000 });
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  assert.equal(list.months.length, 1);
+  assert.equal(list.months[0].net, 5000); assert.equal(list.months[0].canceled, 330000);
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /월별 정리/); assert.match(admin, /매출 CSV 내려받기/); assert.match(admin, /거래일시/);
+  assert.match(admin, /이중 집계/);
+});
+
+test('goods guard: intangible sites never use the physical-only MID q_ekodib62hb (2026-11-09 / 12-08 decisions)', async () => {
+  const { env, sqlite } = setup();
+  for (const site of ['homepage', 'edu']) {
+    const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '홈페이지 계약금', amount: 99000, site } }), { fetcher: user('joseph@ekodi.kr') });
+    assert.equal(r.status, 409, site); assert.match((await r.json()).error, /무형 전용/);
+  }
+  // A physical-only MID registered as "digital" is still refused.
+  const wrong = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"mid":"q_ekodib62hb","owner":"EKODIBIZ","product":"billing"}}' };
+  assert.equal((await createLink(wrong, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: 'x', amount: 9900, site: 'homepage' } }), { fetcher: user('joseph@ekodi.kr') })).status, 409);
+  // A real digital merchant opens intangible sites on its own profile and keys.
+  const digital = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"label":"에코디 디지털","mid":"q_digital01","owner":"EKODIBIZ","product":"billing"}}',
+    TOSS_CLIENT_KEY__DIGITAL: 'live_gck_digitalclient', TOSS_SECRET_KEY__DIGITAL: 'live_gsk_digitalsecret' };
+  const r = await createLink(digital, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '홈페이지 S1 첫 달', amount: 9900, site: 'homepage' } }), { fetcher: user('joseph@ekodi.kr') });
+  assert.equal(r.status, 201);
+  const id = (await r.json()).link.id;
+  assert.equal(sqlite.prepare('SELECT profile FROM ekodipay_links WHERE id=?').get(id).profile, 'digital');
+  const c = await startCheckout(digital, req(`${LINK_BASE}/api/checkout`, { method: 'POST', body: { link: id }, token: '' }));
+  assert.equal(c.status, 201); assert.equal((await c.json()).clientKey, 'live_gck_digitalclient');
+  // An old intangible link stored on the physical profile cannot be paid.
+  sqlite.prepare("UPDATE ekodipay_links SET profile='ekodi' WHERE id=?").run(id);
+  assert.equal((await startCheckout(digital, req(`${LINK_BASE}/api/checkout`, { method: 'POST', body: { link: id }, token: '' }))).status, 503);
+  const page = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${id}`), digital)).text();
+  assert.doesNotMatch(page, /id="pay"/);
+  // Admin reports the guard state; the physical shop is labelled.
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  assert.equal(list.digitalReady, false); assert.equal(list.goods.homepage, 'digital'); assert.equal(list.goods.print, 'physical');
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /실물·무형·구독/); assert.doesNotMatch(admin, /홈페이지 제작 1차 계약금/);
+});
+
+test('settlement account: operator saves it in D1, shown only in the admin list, never on the customer page', async () => {
+  const { env, sqlite } = setup();
+  const save = (value, who = 'joseph@ekodi.kr', origin = ORIGIN) => saveSettlement(env, req(`${LINK_BASE}/api/settings/settlement`, { method: 'POST', body: { value }, origin }), { fetcher: user(who) });
+  assert.equal((await save('농협 301-0000-0000-11 에코디비즈', 'someone@gmail.com')).status, 403);
+  assert.equal((await save('농협 301-0000-0000-11 에코디비즈', 'joseph@ekodi.kr', 'https://evil.example')).status, 403);
+  assert.equal((await save('계좌번호 없음')).status, 400);
+  assert.equal((await save('농협 301-0000-0000-11 에코디비즈')).status, 200);
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('topmaster.joseph@gmail.com') })).json();
+  assert.equal(list.settlement, '농협 301-0000-0000-11 에코디비즈');
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM ekodipay_link_audit WHERE action='settlement.updated'").get().n, 1);
+  const link = await makeLink(env);
+  const page = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${link.id}`), env)).text();
+  assert.doesNotMatch(page, /301-0000-0000-11/);
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.doesNotMatch(admin, /301-0000-0000-11/, 'admin HTML is static; the account arrives only through the authenticated API');
+  assert.match(admin, /정산계좌/);
+  // compact one-line rows: every form field sits in a label|input grid row
+  assert.equal((admin.match(/<div class="f"><label for=/g) || []).length, 7);
+  assert.match(admin, /grid-template-columns:6\.2em 1fr/);
+  assert.match(admin, /main\{max-width:560px;margin:0 auto;padding:12px 8px 32px\}/);
+  // the settings table missing (before migration) must not break the list
+  const { env: bare } = setup();
+  bare.DB = { ...bare.DB, prepare: sql => /ekodipay_link_settings/.test(sql) ? { bind: () => ({ first: async () => { throw new Error('no such table'); } }) } : env.DB.prepare(sql) };
+  assert.equal((await listLinks(bare, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).status, 200);
+});
+
+test('reconcile with Toss: read-only GET, external cancels synced, mismatches flagged, ledger otherwise untouched', async () => {
+  const { env, sqlite } = setup();
+  const a = (await paidOrder(env)).orderId;
+  const b = (await paidOrder(env)).orderId;
+  const c = (await paidOrder(env)).orderId;
+  const keyOf = id => sqlite.prepare('SELECT payment_key FROM ekodipay_link_payments WHERE id=?').get(id).payment_key;
+  sqlite.prepare("UPDATE ekodipay_link_payments SET payment_key=? WHERE id=?").run('pk_b_123456', b);
+  sqlite.prepare("UPDATE ekodipay_link_payments SET payment_key=? WHERE id=?").run('pk_c_123456', c);
+  const calls = [];
+  const toss = async (e, profile, path, opt) => {
+    calls.push({ path, method: opt?.method });
+    if (path.includes(keyOf(a))) return { orderId: a, status: 'DONE', totalAmount: 330000 };
+    if (path.includes('pk_b_123456')) return { orderId: b, status: 'CANCELED', totalAmount: 330000 };
+    return { orderId: c, status: 'PARTIAL_CANCELED', totalAmount: 330000 };
+  };
+  const call = (who = 'joseph@ekodi.kr', origin = ORIGIN) => reconcileLinkPayments(env, req(`${LINK_BASE}/api/payments/reconcile`, { method: 'POST', body: {}, origin }), { fetcher: user(who), toss });
+  assert.equal((await call('someone@gmail.com')).status, 403);
+  assert.equal((await call('joseph@ekodi.kr', 'https://evil.example')).status, 403);
+  assert.equal(calls.length, 0);
+  const out = await (await call()).json();
+  assert.equal(out.checked, 3); assert.equal(out.matched, 1);
+  assert.deepEqual(out.canceled, [b]);
+  assert.equal(out.attention.length, 1); assert.match(out.attention[0].reason, /부분 취소/);
+  assert.ok(calls.every(x => !x.method || x.method === 'GET'), 'Toss is only read');
+  const st = id => sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(id).status;
+  assert.equal(st(a), 'paid'); assert.equal(st(b), 'canceled'); assert.equal(st(c), 'paid');
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /토스와 대조/);
+});
+
+test('goods type per site: physical / digital / subscription are chosen per site and routed to the right shop', async () => {
+  const { env, sqlite } = setup();
+  const create = (body, e = env) => createLink(e, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '상품', amount: 9900, ...body } }), { fetcher: user('joseph@ekodi.kr') });
+  // books sells paper (physical) and e-books (digital); physical works now
+  const paper = await create({ site: 'books', goods: 'physical' });
+  assert.equal(paper.status, 201);
+  assert.equal(sqlite.prepare('SELECT goods, profile FROM ekodipay_links WHERE id=?').get((await paper.json()).link.id).goods, 'physical');
+  // e-book needs the digital shop
+  assert.equal((await create({ site: 'books', goods: 'digital' })).status, 409);
+  // a type the site does not sell
+  assert.equal((await create({ site: 'mall', goods: 'digital' })).status, 400);
+  assert.equal((await create({ site: 'print', goods: 'subscription' })).status, 400);
+  // subscriptions are never a payment link: they go to card-registered auto billing
+  const sub = await create({ site: 'homepage', goods: 'subscription' });
+  assert.equal(sub.status, 409); assert.equal((await sub.json()).subscriptionUrl, 'https://ekodi.kr/homepage');
+  // with a digital shop, a digital gongbang class is sold on that shop
+  const digital = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"label":"에코디 디지털","mid":"q_digital01","owner":"EKODIBIZ","product":"billing"}}',
+    TOSS_CLIENT_KEY__DIGITAL: 'live_gck_digitalclient', TOSS_SECRET_KEY__DIGITAL: 'live_gsk_digitalsecret' };
+  const cls = await create({ site: 'gongbang', goods: 'digital', title: '원데이 클래스' }, digital);
+  assert.equal(cls.status, 201);
+  const id = (await cls.json()).link.id;
+  assert.equal(sqlite.prepare('SELECT profile FROM ekodipay_links WHERE id=?').get(id).profile, 'digital');
+  const page = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${id}`), digital)).text();
+  assert.match(page, /무형 서비스\(1회 결제\)/);
+  // a link whose stored type does not match its shop cannot be paid
+  sqlite.prepare("UPDATE ekodipay_links SET goods='physical' WHERE id=?").run(id);
+  assert.equal((await startCheckout(digital, req(`${LINK_BASE}/api/checkout`, { method: 'POST', body: { link: id }, token: '' }))).status, 503);
+  // the admin API tells the form which types each site offers and which are ready
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  assert.deepEqual(list.types.homepage, ['digital', 'subscription']);
+  assert.deepEqual(list.typeReady, { physical: true, digital: false, subscription: false });
+  assert.equal(list.links.find(l => l.goods === 'physical').goodsName, '실물 상품');
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /<label for="goods">상품 유형<\/label>/);
+  assert.equal((admin.match(/<div class="f"><label for=/g) || []).length, 7);
+});
+
+test('deploy lane applies the ADD COLUMN migration only while the column is missing', () => {
+  const wf = readFileSync(new URL('../.github/workflows/deploy-qtin-order.yml', import.meta.url), 'utf8');
+  assert.match(wf, /pragma_table_info\('ekodipay_links'\) WHERE name='goods'/);
+  assert.match(wf, /if \[\[ "\$have" == "0" \]\]; then\n\s+npx --yes wrangler@\$\{WRANGLER_VERSION\} d1 execute ekodi-auth --remote --config wrangler\.qtin-order\.toml --command "ALTER TABLE ekodipay_links ADD COLUMN goods TEXT NOT NULL DEFAULT 'physical'"/);
+});
+
+test('registered migrations re-run safely on the production DB where goods already exists (Control API lane, 2026-12-12)', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const create = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8');
+  const goods = readFileSync(new URL('../migrations/202612121100_ekodipay_link_goods.sql', import.meta.url), 'utf8');
+  // 운영: 예전 CREATE(열 없음) + QTIN 경로가 직접 ADD COLUMN → 등록 마이그레이션이 다시 돌아도 실패하지 않아야 한다.
+  const prod = new DatabaseSync(':memory:');
+  prod.exec(create.replace(/\n\s*goods TEXT[^\n]*/, ''));
+  prod.exec("ALTER TABLE ekodipay_links ADD COLUMN goods TEXT NOT NULL DEFAULT 'physical'");
+  prod.exec(goods);
+  // 새 DB: 두 파일만으로 goods 열을 가진다.
+  const fresh = new DatabaseSync(':memory:');
+  fresh.exec(create); fresh.exec(goods);
+  assert.equal(fresh.prepare("SELECT COUNT(*) n FROM pragma_table_info('ekodipay_links') WHERE name='goods'").get().n, 1);
+  assert.doesNotMatch(goods.replace(/--[^\n]*/g, ''), /ALTER\s+TABLE/i);
 });

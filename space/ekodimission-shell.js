@@ -298,7 +298,8 @@
     row.className='mission-auth-actions';
     row.dataset.autoI18nIgnore='';
     row.setAttribute('aria-label',christmasT('로그인 상태','Sign-in status'));
-    const state=document.createElement('span');
+    // Signed-in account label doubles as the way into the mission mypage.
+    const state=document.createElement('a');state.href='/ekodimission/my/';
     state.className='mission-auth-state';state.dataset.missionAuthState='';
     state.setAttribute('role','status');state.setAttribute('aria-live','polite');
     state.textContent='';

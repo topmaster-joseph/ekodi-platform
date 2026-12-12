@@ -152,3 +152,7 @@ button,input,select,textarea{font:inherit}
 .gb-result .gb-qt th,.gb-result .gb-qt td{border-bottom:1px solid rgba(251,246,238,.15);padding:6px 4px;font-weight:400}
 .gb-result .gb-qt td{text-align:right;font-variant-numeric:tabular-nums}
 .gb-result .gb-qt tr:last-child th,.gb-result .gb-qt tr:last-child td{font-weight:700;color:var(--gold-l)}
+
+.gb-ai{margin-top:18px;padding-top:16px;border-top:1px solid rgba(0,0,0,.08);display:grid;gap:10px}
+.gb-ai textarea{font:inherit;padding:10px 12px;border:1px solid rgba(0,0,0,.15);border-radius:10px;min-height:64px}
+.gb-ai figure{margin:0}.gb-ai img{width:100%;border-radius:12px;display:block}.gb-ai figcaption{font-size:.78rem;opacity:.7;margin-top:6px}

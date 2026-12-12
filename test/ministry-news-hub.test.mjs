@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createApp, checkSelection, composeDraft, parseRecipientCsv, renderAdmin, renderPublicFeed, SEED_GROUPS, visibilityAllowed, periodLabelFor,
+  createApp, checkSelection, composeDraft, parseRecipientCsv, renderAdmin, SEED_GROUPS, visibilityAllowed, periodLabelFor,
 } from '../ministry-news-core.js';
 import { createMemoryStore } from '../ministry-news-memory-store.js';
 import { authenticate, createConnectedMailer } from '../ministry-news-worker.js';
@@ -104,17 +104,17 @@ test('public page and feed show only public, active items', async () => {
   const pub = await addItem(call, 'op', { org: 'mission', title: '공개 소식', visibility: 'public' });
   await addItem(call, 'op', { org: 'mission', title: '후원자 전용 소식', visibility: 'partners' });
   await addItem(call, 'op', { org: 'church', title: '교회 공개 소식', visibility: 'public' });
+  // 예전 ?org= 주소는 그 사이트 소식지 메뉴로 옮겨 간다. 기록 자체는 소식지 초안을 거쳐서만 공개된다.
   const page = await call('/sosik?org=mission');
-  assert.equal(page.status, 200);
-  assert.ok(page.data.includes('공개 소식'));
-  assert.ok(!page.data.includes('후원자 전용 소식'));
-  assert.ok(!page.data.includes('교회 공개 소식'));
+  assert.equal(page.status, 301);
+  assert.equal(page.headers.get('location'), '/sosik/ekodimission');
+  const site = await call('/sosik/ekodimission');
+  assert.ok(!site.data.includes('후원자 전용 소식'));
   const feed = await call('/api/sosik/feed');
   assert.deepEqual(feed.data.items.map(i => i.title).sort(), ['공개 소식', '교회 공개 소식']);
   assert.equal(feed.headers.get('access-control-allow-origin'), 'https://ekodi.kr');
   await call(`/api/sosik/admin/items/${pub.id}`, { method: 'DELETE', as: 'op' });
   assert.ok(!(await call('/sosik')).data.includes('>공개 소식<'));
-  assert.ok(!renderPublicFeed([{ title: 'X', visibility: 'partners', org: 'mission', status: 'active' }]).includes('>X<'));
 });
 
 test('admin API fails closed and scopes by organisation', async () => {
@@ -261,7 +261,7 @@ test('production authenticate: operator, church staff, mission admin, nobody', a
 
 test('admin page renders and its inline client is valid JavaScript', () => {
   const page = renderAdmin();
-  assert.ok(page.includes('사역소식 발행관리'));
+  assert.ok(page.includes('소식지 발행센터 관리'));
   const script = page.match(/<script>([\s\S]*)<\/script>/)[1];
   assert.doesNotThrow(() => new Function(script));
   assert.ok(!page.includes('token=') , 'access token is never placed in a URL');
@@ -272,7 +272,7 @@ test('staging worker is isolated and fails closed', async () => {
   assert.equal(pub.status, 200);
   assert.equal(pub.headers.get('x-ekodi-data-mode'), 'isolated-staging');
   const body = await pub.text();
-  assert.ok(body.includes('사역소식'));
+  assert.ok(body.includes('소식지'));
   assert.ok(!body.includes('후원자에게만 보이는 예시'));
   const api = await staging.fetch(new Request('https://staging.invalid/api/sosik/admin/me'));
   assert.equal(api.status, 401);
@@ -407,7 +407,7 @@ test('church-name report to 한국외국인선교회 본부: archived letter lin
 
 test('admin page survives the bundler keepNames helper (__name) in the serialized client', () => {
   const page = renderAdmin();
-  assert.match(page, /var __name=function\(f\)\{return f\};\(function adminClient/);
+  assert.match(page, /var __name=function\(f\)\{return f\};window\.__SOSIK_SITE__=null;\(function adminClient/);
 });
 
 // ---- 2026-12-09: 한국외국인선교회 본부 격월 보고 자동 초안 · 사진 업로드 ----
@@ -509,7 +509,7 @@ test('admin page offers photo upload and the 본부 report button; worker schedu
   assert.match(page, /이배영 사무총장/);
   const toml = readFileSync(new URL('../wrangler.ministry-news.toml', import.meta.url), 'utf8');
   assert.match(toml, /binding = "SOSIK_FILES"/);
-  assert.match(toml, /crons = \["0 0 20 2,4,6,8,10,12 \*"\]/);
+  assert.match(toml, /crons = \["0 0 20 2,4,6,8,10,12 \*", "0 0 1 \* \*"\]/);
   const sql = readFileSync(new URL('../migrations/202611071600_ministry_news_hub.sql', import.meta.url), 'utf8');
   assert.match(sql, /contact_email = 'lby3131@naver\.com' WHERE id = 'kfm' AND contact_email = ''/);
 });

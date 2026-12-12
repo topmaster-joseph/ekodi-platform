@@ -6,7 +6,7 @@ import { workspaceAdminScript, workspaceAdminCanAccess } from '../workspace-admi
 
 const file=readFileSync(new URL('../workspace-admin-page.js',import.meta.url),'utf8');
 const policy=JSON.parse(readFileSync(new URL('../config/admin-menu-audience-policy.json',import.meta.url),'utf8'));
-const six=['applications','booths','market-oversight','petitions','ip-archive','education-survey'];
+const six=['applications','stores','booths','market-oversight','petitions','ip-archive','education-survey'];
 
 test('CGMA dedicated admin sections are classified as site-admin in the shared registry',()=>{
   const group=policy.workspaceScopedSiteAdminMenus.cgma;

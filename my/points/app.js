@@ -8,7 +8,9 @@ function refreshPointTabState(){
  const invite=document.getElementById('referralSection');
  const confirm=document.getElementById('referralConfirmSection');
  const progress=document.getElementById('pointsProgressSection');
+ const give=document.getElementById('giveSection');
  document.getElementById('pointsTabEmpty').hidden=current==='wallet'||
+   (current==='give'&&!give.hidden)||
    (current==='claims'&&!claim.hidden)||
    (current==='invite'&&(!invite.hidden||!confirm.hidden))||
    (current==='progress'&&!progress.hidden);
@@ -528,6 +530,62 @@ async function loadProgress(token,site,revision){
     refreshPointTabState();
   }
 }
+// POINTS-DONATE-MEMBER-001 (2026-12-11): 활동포인트 → 사역·지역 응원 전환(비현금).
+// 서버(ekodi_points_my_donate)가 본인 지갑·활성 캠페인·한도·중복을 모두 다시 확인한다.
+const giveSection=document.getElementById('giveSection');
+const giveList=document.getElementById('giveCampaigns');
+const giveForm=document.getElementById('giveForm');
+const giveCampaign=document.getElementById('giveCampaign');
+const givePoints=document.getElementById('givePoints');
+const giveStatus=document.getElementById('giveStatus');
+const GIVE_REASONS=Object.freeze({INSUFFICIENT_BALANCE:'잔액이 부족합니다.',DUPLICATE:'이미 처리된 요청입니다.',MONTHLY_LIMIT:'30일 전환 한도(20,000P)를 넘습니다.'});
+let giveContext=null;
+function giveEventKey(){
+  const raw=globalThis.crypto?.randomUUID?.()||`${Date.now()}${Math.random()}`;
+  return 'donate:'+String(raw).replace(/[^A-Za-z0-9]/g,'').slice(0,40);
+}
+function renderGiveCampaigns(rows){
+  giveList.replaceChildren();giveCampaign.replaceChildren();
+  for(const row of rows){
+    const card=document.createElement('article');card.className='give-campaign';
+    const title=document.createElement('strong');title.textContent=String(row.title||'');
+    const meta=document.createElement('small');
+    meta.textContent=`${row.recipient_name||''} · 지금까지 ${Number(row.total_points||0).toLocaleString('ko-KR')}P · ${Number(row.donor_count||0).toLocaleString('ko-KR')}명 참여`+(row.ends_at?` · ${new Date(row.ends_at).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})}까지`:'');
+    card.append(title,meta);giveList.append(card);
+    giveCampaign.add(new Option(String(row.title||''),String(row.campaign_id||'')));
+  }
+}
+async function loadGive(site,revision,session){
+  giveSection.hidden=true;giveForm.hidden=true;giveStatus.textContent='';giveContext=null;
+  if(!sb||!/^[a-z0-9_-]{2,64}$/.test(site))return;
+  try{
+    const {data,error}=await sb.rpc('ekodi_points_open_donation_campaigns',{p_site:site});
+    if(revision!==viewRevision||error)return;
+    const rows=Array.isArray(data)?data:[];
+    giveContext={site,revision,session};
+    renderGiveCampaigns(rows);
+    if(!rows.length){const empty=document.createElement('p');empty.textContent='이 사이트에는 지금 진행 중인 응원 캠페인이 없습니다.';giveList.append(empty);}
+    giveForm.hidden=!rows.length;giveSection.hidden=false;refreshPointTabState();
+  }catch{/* give tab stays hidden; wallet view is unaffected */}
+}
+giveForm?.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const ctx=giveContext;const points=Math.trunc(Number(givePoints.value));
+  if(!ctx||!giveCampaign.value)return;
+  if(!(points>=1&&points<=5000)){giveStatus.textContent='1~5,000P 사이로 입력해 주세요.';return;}
+  const label=giveCampaign.selectedOptions[0]?.textContent||'';
+  if(!window.confirm(`${points.toLocaleString('ko-KR')}P를 「${label}」 응원으로 전환합니다. 되돌릴 수 없습니다. 계속할까요?`))return;
+  const button=document.getElementById('giveSubmit');button.disabled=true;giveStatus.textContent='전환하는 중입니다…';
+  try{
+    const {data,error}=await sb.rpc('ekodi_points_my_donate',{p_campaign:giveCampaign.value,p_points:points,p_event_key:giveEventKey()});
+    if(error)throw error;
+    if(data?.donated){
+      giveStatus.textContent=`${points.toLocaleString('ko-KR')}P를 전환했습니다. 함께해 주셔서 감사합니다.`;givePoints.value='';
+      if(ctx.revision===viewRevision){void loadGive(ctx.site,ctx.revision,ctx.session);void loadWallet(ctx.session.access_token,ctx.site,ctx.revision,ctx.session.user.id);}
+    }else giveStatus.textContent=GIVE_REASONS[data?.reason]||'지금은 전환할 수 없습니다.';
+  }catch{giveStatus.textContent='지금은 전환할 수 없습니다. 잠시 후 다시 시도해 주세요.';}
+  finally{button.disabled=false;}
+});
 async function loadWallet(token,site,revision,ownerId){
   if(!/^[a-z0-9_-]{2,64}$/.test(site))return;
   try{
@@ -562,9 +620,10 @@ async function start(){
     const wanted=new URLSearchParams(location.search).get('site');
     if(wanted&&sites.some(site=>site.id===wanted))select.value=wanted;
     select.disabled=false;
-    select.onchange=()=>{const next=++viewRevision;clearHistoryExport();view.hidden=true;historyList.replaceChildren();clearProgress();showReferralControls(select.value,true);void loadWallet(session.access_token,select.value,next,session.user.id);void loadClaims(select.value,next);void loadProgress(session.access_token,select.value,next);};
+    select.onchange=()=>{const next=++viewRevision;clearHistoryExport();view.hidden=true;historyList.replaceChildren();clearProgress();showReferralControls(select.value,true);void loadWallet(session.access_token,select.value,next,session.user.id);void loadClaims(select.value,next);void loadGive(select.value,next,session);void loadProgress(session.access_token,select.value,next);};
     showReferralControls(select.value,true);
     void loadClaims(select.value,revision);
+    void loadGive(select.value,revision,session);
     void loadProgress(session.access_token,select.value,revision);
     await loadWallet(session.access_token,select.value,revision,session.user.id);
   }catch(e){if(revision===viewRevision)showMessage('포인트 목록을 확인할 수 없습니다. 연결 상태를 확인해 주세요.');}

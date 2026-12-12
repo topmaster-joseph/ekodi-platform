@@ -99,6 +99,7 @@ import { mediaShieldPageResponse } from './ekodi-media-shield-pages.js';
 import { applyCspReportOnly, handleCspReport, isCspReportPath } from './csp-report-policy.js';
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
+import { withNewsletterLink } from './newsletter-link-guarantee.js';
 import { withPublicEdgeCache } from './public-edge-cache.js';
 import { applyTrafficResponsePolicy, assessTrafficTier, recordTrafficOutcome, trafficRequestGuard } from './traffic-governor.js';
 // EKODI-EDGE-TRAFFIC-SHIELD-001: fetch() isolates a flooding client before the site-wide tier assessment.
@@ -789,7 +790,7 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/admin/people'||url.pathname==='/admin/people/')return personAuthorityPage();
         if(url.pathname==='/admin/site-admins'||url.pathname==='/admin/site-admins/')return siteAdminBootstrapPage();
         {const moved=churchWorshipEditorRedirect(url.pathname);if(moved)return moved;}
-        if(isChurchPastorAdminPath(url.pathname))return injectEkodiShell(churchPastorAdminPage(),'church','admin');
+        if(isChurchPastorAdminPath(url.pathname)){if(url.searchParams.get('embed')==='my')return churchPastorAdminPage({embed:true});return injectEkodiShell(churchPastorAdminPage(),'church','admin');}
         // Canonical public/admin address migration: preserve query parameters,
         // use GET/HEAD only and never redirect vendor intake or credential APIs.
         if(['GET','HEAD'].includes(request.method)){
@@ -985,4 +986,5 @@ const ekodiSharedSiteEntry={
 // FOOTER-TRAFFIC-GUARANTEE (2026-11-29 audit): many routes return before finalize
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.
-export default withFooterTraffic(ekodiSharedSiteEntry);
+// EKODI-NEWSLETTER-MODULE-001: 소식지 등록 사이트 페이지에 '소식지' 연결 스크립트를 보장한다.
+export default withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry));
