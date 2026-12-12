@@ -3,7 +3,11 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const FIELDS=['company','position','occupation','region','birth_date','address','phone','email','degree','bio'];
 const GRADE={regular:'정회원',associate:'준회원'};
 const ROLE={president:'회장',secretary:'총무'};
-const ERR={REGULAR_MEMBER_REQUIRED:'준회원은 본인 정보만 볼 수 있습니다.',OFFICER_REQUIRED:'회장·총무만 처리할 수 있습니다.',DUES_NOTE_REQUIRED:'회비 확인 내용을 적어 주세요.',MEMBER_NOT_LINKED:'회원 정보가 아직 연결되지 않았습니다.',PHONE_INVALID:'휴대폰 번호를 확인해 주세요 (010으로 시작하는 번호).',NAME_REQUIRED:'이름을 입력해 주세요.',ALREADY_LINKED:'이 이름·번호는 이미 다른 계정과 연결되어 있습니다. 총무에게 문의해 주세요.',EMAIL_IN_USE:'이 이메일은 이미 다른 회원으로 등록되어 있습니다. 총무에게 문의해 주세요.',VERIFIED_EMAIL_REQUIRED:'이메일 인증이 끝난 계정으로 로그인해 주세요.',ALREADY_REGISTERED:'이미 등록되어 있습니다.'};
+const ERR={REGULAR_MEMBER_REQUIRED:'준회원은 본인 정보만 볼 수 있습니다.',OFFICER_REQUIRED:'회장·총무만 처리할 수 있습니다.',DUES_NOTE_REQUIRED:'회비 확인 내용을 적어 주세요.',MEMBER_NOT_LINKED:'회원 정보가 아직 연결되지 않았습니다.',PHONE_INVALID:'휴대폰 번호를 확인해 주세요 (010으로 시작하는 번호).',NAME_REQUIRED:'이름을 입력해 주세요.',ALREADY_LINKED:'이 이름·번호는 이미 다른 계정과 연결되어 있습니다. 총무에게 문의해 주세요.',EMAIL_IN_USE:'이 이메일은 이미 다른 회원으로 등록되어 있습니다. 총무에게 문의해 주세요.',VERIFIED_EMAIL_REQUIRED:'이메일 인증이 끝난 계정으로 로그인해 주세요.',ALREADY_REGISTERED:'이미 등록되어 있습니다.',NOTICE_OUTDATED:'안내 내용이 바뀌었습니다. 새로고침 후 다시 동의해 주세요.',FIELD_NOT_ALLOWED:'제공할 수 없는 항목입니다.',PERSON_REQUIRED:'에코디 ID 연결을 확인하지 못했습니다. 다시 로그인해 주세요.'};
+// 헌법 3A-3: 통합인증은 에코디 ID만. 공통 프로필 값은 본인이 동의한 항목만 동문회에 제공된다.
+const SHARE_SITE='mnubiz';
+const SHARE_LABEL={name:'이름',phone:'휴대폰',birth_date:'생년월일',address:'주소',region:'지역',occupation:'직업',company:'상호'};
+const SHARE_REQUIRED=['name','phone'];
 const state={sb:null,me:null,officer:false};
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -48,6 +52,29 @@ function renderAdmin(rows){
   tr.lastElementChild.append(save);tb.append(tr);
  }
 }
+function noticeHtml(n){return [['제공받는 자',n.recipient],['이용 목적',n.purpose],['제공 항목',(n.items||[]).map(k=>SHARE_LABEL[k]||k).join(', ')],['보유 기간',n.retention],['거부 권리',n.refusal]].map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')}
+function itemRows(n,checked,lockRequired){const p=n.profile||{};return (n.items||[]).map(k=>{const req=lockRequired&&SHARE_REQUIRED.includes(k);const has=String(p[k]||'')!=='';
+ return '<li><label><input type="checkbox" name="f" value="'+k+'"'+(req||checked.includes(k)?' checked':'')+(req?' disabled':'')+(!has&&!req?' disabled':'')+'> '+esc(SHARE_LABEL[k]||k)+(req?' (필수)':'')+'<small>'+esc(has?p[k]:'공통 프로필에 없음')+'</small></label></li>'}).join('')}
+function picked(root){return [...root.querySelectorAll('input[name=f]:checked')].map(i=>i.value)}
+async function loadNotice(){try{return await rpc('ekodi_profile_share_notice',{p_site:SHARE_SITE})}catch(e){console.warn('profile share unavailable',e);return null}}
+async function consent(fields,ver){return rpc('ekodi_profile_consent',{p_site:SHARE_SITE,p_fields:fields,p_notice_version:ver})}
+async function quickJoin(n){
+ const p=n.profile||{};if(!p.name||!p.phone)return false;
+ $('mb-quick').hidden=false;$('mb-notice').innerHTML=noticeHtml(n);$('mb-quick-items').innerHTML=itemRows(n,[],true);
+ $('mb-quick-manual').onclick=()=>{$('mb-quick').hidden=true;$('mb-register').hidden=false;status('이름과 휴대폰 번호를 직접 입력해 주세요.')};
+ $('mb-quick-form').onsubmit=async ev=>{ev.preventDefault();const b=ev.currentTarget.querySelector('button[type=submit]');b.disabled=true;
+  try{const r=await rpc('mnubiz_alumni_self_register',{p_name:p.name,p_phone:p.phone});
+   await consent([...new Set([...SHARE_REQUIRED,...picked($('mb-quick-items'))])],n.notice_version);
+   status(r.matched?'동문회 명단과 연결되었습니다. 동의한 항목이 반영되었습니다.':'준회원으로 가입되었습니다. 동의한 항목이 반영되었습니다.');setTimeout(()=>location.reload(),1200)
+  }catch(e){status('가입하지 못했습니다: '+message(e));b.disabled=false}};
+ status('공통 프로필로 바로 가입할 수 있습니다. 제공할 항목을 확인해 주세요.');return true}
+function renderShare(n){
+ if(!n)return;$('mb-share').hidden=false;const on=n.consented||[];
+ $('mb-share-state').textContent=on.length?'동문회에 제공 중: '+on.map(k=>SHARE_LABEL[k]||k).join(', ')+'. 공통 프로필을 고치면 이 항목만 자동 반영됩니다.':'현재 동문회와 공유하는 공통 프로필 항목이 없습니다. 동문회 정보는 이 사이트에서만 관리됩니다.';
+ $('mb-share-items').innerHTML=itemRows(n,on,false);
+ $('mb-share-save').onclick=async()=>{try{const r=await consent(picked($('mb-share-items')),n.notice_version);status('공유 항목을 저장했습니다.');renderShare({...n,consented:r.consented})}catch(e){status('저장하지 못했습니다: '+message(e))}};
+ $('mb-share-off').onclick=async()=>{try{await consent([],null);status('공유를 모두 철회했습니다. 이후 공통 프로필 변경은 동문회에 반영되지 않습니다.');renderShare({...n,consented:[]})}catch(e){status('철회하지 못했습니다: '+message(e))}};
+}
 async function boot(){
  $('mb-login').href=loginUrl();
  try{
@@ -57,15 +84,20 @@ async function boot(){
   const u=await state.sb.auth.getUser();
   if(u.error||!u.data?.user){$('mb-auth').hidden=false;status('로그인이 필요합니다. 로그인 후 이 페이지로 돌아옵니다.');return}
   const me=await rpc('mnubiz_alumni_me');state.officer=!!me.officer;state.me=me.member;
+  const notice=await loadNotice();
   if(!state.me){
-   $('mb-register').hidden=false;const rf=$('mb-reg-form');rf.elements.email.value=u.data.user.email||'';
+   const rf=$('mb-reg-form');rf.elements.email.value=u.data.user.email||'';
+   if(notice)$('mb-reg-save-wrap').hidden=false;
    rf.onsubmit=async ev=>{ev.preventDefault();const b=rf.querySelector('button');b.disabled=true;
     try{const r=await rpc('mnubiz_alumni_self_register',{p_name:rf.elements.name.value,p_phone:rf.elements.phone.value});
+     if(notice&&rf.elements.save_profile.checked){await rpc('ekodi_profile_save',{p:{name:rf.elements.name.value,phone:rf.elements.phone.value}});await consent(SHARE_REQUIRED,notice.notice_version)}
      status(r.matched?'동문회 명단과 연결되었습니다. 내 정보를 확인해 주세요.':'준회원으로 등록되었습니다. 회비 확인 후 정회원으로 바뀝니다.');
      setTimeout(()=>location.reload(),1200)}catch(e){status('등록하지 못했습니다: '+message(e));b.disabled=false}};
-   if(!state.officer){status('회원 등록을 위해 이름과 휴대폰 번호를 입력해 주세요.');return}
+   const quick=notice?await quickJoin(notice):false;
+   if(!quick)$('mb-register').hidden=false;
+   if(!state.officer){if(!quick)status('회원 등록을 위해 이름과 휴대폰 번호를 입력해 주세요.');return}
   }
-  if(state.me){$('mb-profile').hidden=false;fillProfile(state.me)}
+  if(state.me){$('mb-profile').hidden=false;fillProfile(state.me);renderShare(notice)}
   $('mb-form').onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget;const p={name:f.elements.name.value};
    for(const k of FIELDS){if(k!=='email')p[k]=f.elements[k].value;if(k!=='phone')p['show_'+k]=f.elements['show_'+k].checked}
    try{const r=await rpc('mnubiz_alumni_update_me',{p});state.me=r.member;fillProfile(r.member);status('내 정보와 공개 설정을 저장했습니다.');if(!$('mb-directory').hidden)await loadDirectory()}catch(e){status('저장하지 못했습니다: '+message(e))}};

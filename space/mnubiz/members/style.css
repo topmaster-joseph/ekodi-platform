@@ -50,3 +50,13 @@ td input[readonly]{background:#f3f5f3}
  .mb-cards td input:not([type=checkbox]),.mb-cards td select{min-height:44px;font-size:16px}
  .mb-add input{min-height:48px;font-size:16px}.mb-add .mb-btn{min-height:48px}
 }
+/* 헌법 3A-3: 공통 프로필 동의 기반 가입·공유 (2026-12-12) */
+.mb-notice{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0;padding:10px 12px;background:#f5f8f6;border-radius:10px;font-size:14px}
+.mb-notice dt{color:#5e6962;font-weight:700}.mb-notice dd{margin:0;word-break:keep-all}
+.mb-items{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.mb-items li label{display:flex;gap:8px;align-items:center;min-height:40px;padding:6px 10px;border:1px solid #e1e8e3;border-radius:8px}
+.mb-items li small{color:#5e6962;margin-left:auto;overflow-wrap:anywhere}
+.mb-save-profile{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:14px;color:#33413a}
+.mb-share{margin-top:14px;padding-top:12px;border-top:1px solid #e1e8e3}.mb-share h3{margin:0 0 4px;font-size:16px}
+.mb-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:760px){.mb-notice{grid-template-columns:1fr}.mb-notice dt{margin-top:4px}.mb-actions .mb-btn{flex:1 1 100%;min-height:48px}}

@@ -6,6 +6,7 @@ on:
       - 'supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql'
       - 'supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql'
       - 'supabase/migrations/20261203213000_mnubiz_alumni_birth_address.sql'
+      - 'supabase/migrations/20261212220000_ekodi_shared_profile_consent.sql'
       - 'scripts/sql/mnubiz-alumni-members-*.sql'
       - 'scripts/deploy-mnubiz-alumni-members-schema.sh'
       - '.github/workflows/deploy-mnubiz-alumni-members-schema.yml'
@@ -46,10 +47,11 @@ jobs:
           test "$(git hash-object supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql)" = 'f3789672ed8cc7d26a6d1f0f5e50c0da557251a2'
           test "$(git hash-object supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql)" = '36973623a2416b268556e77eb5672f0a45877e02'
           test "$(git hash-object supabase/migrations/20261203213000_mnubiz_alumni_birth_address.sql)" = 'aa2670fb6c9585e9278028017eab0cf450f3726f'
-          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261203100000_mnubiz_alumni_members.sql supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql supabase/migrations/20261203213000_mnubiz_alumni_birth_address.sql
+          test "$(git hash-object supabase/migrations/20261212220000_ekodi_shared_profile_consent.sql)" = '0bfd9320b4ffd63afce8e2c613dd67cfe7d5d0ea'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261203100000_mnubiz_alumni_members.sql supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql supabase/migrations/20261203213000_mnubiz_alumni_birth_address.sql supabase/migrations/20261212220000_ekodi_shared_profile_consent.sql
           bash -n scripts/deploy-mnubiz-alumni-members-schema.sh
           node scripts/validate-supabase-public-grants.mjs
-          node --test test/mnubiz-members.test.mjs
+          node --test test/mnubiz-members.test.mjs test/ekodi-shared-profile-consent.test.mjs
   production:
     if: github.event_name == 'workflow_dispatch'
     needs: validate
