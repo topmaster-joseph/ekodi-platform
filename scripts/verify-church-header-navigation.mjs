@@ -39,7 +39,6 @@ const QTIN_BULLETIN=[
 const matchesItems=(items,contract)=>items.length===contract.length&&contract.every(([href,label],index)=>items[index][0]===href&&items[index][1]===label);
 const requiredNested=[
   "['예배안내','#worship']",
-  "['주보·PPT','#weekly-worship']",
   "['온라인 방송','#online']",
   "['공동체','#community']",
   "['협력소식','#partner-news']",
@@ -80,11 +79,15 @@ export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
     fail('single-selection controller unavailable');
   for(const marker of requiredNested)if(!nestedScript.includes(marker))
     fail('required contextual action not preserved: '+marker);
+  // Owner 2026-12-12: 주보·PPT may be split into 주보 and PPT, each shown in place.
+  const worshipMaterials=nestedScript.includes("['주보·PPT','#weekly-worship']")||
+    (nestedScript.includes("['주보','#bulletin']")&&nestedScript.includes("['PPT','#slides']"));
+  if(!worshipMaterials)fail("required contextual action not preserved: ['주보·PPT','#weekly-worship'] or ['주보','#bulletin']+['PPT','#slides']");
   if(!nestedScript.includes("window.addEventListener('hashchange',show)"))
     fail('back-forward navigation restoration missing');
   if(nav.includes('오늘의 삶')||nav.includes('공동체')||nav.includes('협력소식'))
     fail('retired primary menu item returned');
-  return Object.freeze({contract:modernBulletin?'seven-item-qtin-bulletin-selected-content':modernQtin?'six-item-qtin-selected-content':'six-item-selected-content',primaryItems:items.length,contextItems:requiredNested.length});
+  return Object.freeze({contract:modernBulletin?'seven-item-qtin-bulletin-selected-content':modernQtin?'six-item-qtin-selected-content':'six-item-selected-content',primaryItems:items.length,contextItems:requiredNested.length+1});
 }
 
 
