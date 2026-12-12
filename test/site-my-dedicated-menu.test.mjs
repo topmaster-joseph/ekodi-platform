@@ -99,3 +99,10 @@ test('other site admins split common vs My page dedicated navigation without com
   assert.match(js, /workspace!=='ekodichurch'/);
   assert.doesNotMatch(js, /label:'공통메뉴'/);
 });
+
+test('handoff links leave the embedded admin frame and the My page is told how many menus rendered', () => {
+  const nav = readFileSync(new URL('../church-admin-navigation.js', import.meta.url), 'utf8');
+  assert.match(nav, /window\.top!==window\.self\)link\.target='_top'/);
+  const js = readFileSync(new URL('../shell/site-member-menu.js', import.meta.url), 'utf8');
+  assert.match(js, /new CustomEvent\('ekodi:site-member-menu'/);
+});
