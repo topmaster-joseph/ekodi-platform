@@ -641,7 +641,7 @@ export async function handleContacts(request, env) {
     for (const e of entries) e.lastContact = last.get(e.id) || null;
     const accounts = (await env.DB.prepare(`SELECT a.id,a.email_address,a.connection_status,c.scopes FROM mail_accounts a LEFT JOIN mail_credentials c ON c.account_id=a.id WHERE a.enabled=1 AND a.provider='gmail' AND a.owner_type='person' AND a.owner_key IN (${inList(keys)}) ORDER BY a.email_address`).bind(...keys).all()).results || [];
     const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 60));
-    const upcoming = upcomingEvents(entries, { days, pastDays: 7 });
+    const upcoming = upcomingEvents(entries, { days, pastDays: 6 });
     const sent = await greetingsIndex(env.DB, keys, upcoming);
     for (const u of upcoming) u.sent = sent.get(greetingKey(u.entryId, u.kind, u.date)) || null;
     const prefs = await loadPrefs(env.DB, keys);
