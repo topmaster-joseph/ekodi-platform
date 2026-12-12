@@ -30,6 +30,7 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-editor h2{margin:0;font-size:1.1rem}
 .ct-editor label{display:grid;gap:3px;font-size:.88rem}
 .ct-editor input,.ct-editor select,.ct-editor textarea{width:100%;box-sizing:border-box;min-width:0}
+.ct-editor input[type=checkbox],.ct-main input[type=checkbox]{width:auto;min-width:0;padding:0;margin:0}
 .ct-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
 .ct-events{border:1px solid rgba(127,127,127,.3);border-radius:10px;padding:8px;display:grid;gap:6px;margin:0}
 .ct-events ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -51,6 +52,7 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-notes{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.88rem}
 .ct-notes li{display:flex;gap:6px;justify-content:space-between;align-items:flex-start;border-bottom:1px dashed rgba(127,127,127,.3);padding-bottom:3px;overflow-wrap:anywhere}
 #careBox legend{display:flex;gap:10px;align-items:center}
+.ct-editor label.ct-check{display:inline-flex;gap:6px;align-items:center}
 #careBox .ct-row input#careNote{flex:1 1 160px;min-width:0}
 .ct-editor textarea{width:100%;box-sizing:border-box;font:inherit;line-height:1.5}
 #blessingSend{display:inline-flex;align-items:center;text-decoration:none;padding:8px 14px;border-radius:10px}
@@ -70,6 +72,11 @@ body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{background:#
 body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button[aria-selected="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
 body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-upcoming li,.ct-list li){background:#fff}
 body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main input,.ct-main select,.ct-main textarea){background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
+/* 편집·축복 창(dialog)도 셸의 color-scheme:dark 를 따라 검게 그려지므로 직접 칠한다. */
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor{background:#fff;color:#17231d;color-scheme:light}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(h2,label,legend,p,li,span,b,small){color:#17231d}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(input,select,textarea){background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor .ghost{background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
 
 /* 어두운 모드: 화면이 직접 어두운 색을 칠해서, 삼성 인터넷 등 휴대폰 브라우저의 강제 어둡게 하기가
  * 밝은 디자인을 뒤집어 어두운 배경 위에 진초록 글자가 남는 문제를 막는다(문자 연결 화면과 같은 방식). */
@@ -95,7 +102,10 @@ body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main input,.ct-main 
 body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main .ghost{background:transparent!important;color:#e9f1eb!important;border:1px solid rgba(255,255,255,.28)!important}
 body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main .ghost.danger,body.my-subpage[data-ekodi-feature="contacts-book"] .danger{color:#ff8589!important}
 body.my-subpage[data-ekodi-feature="contacts-book"] .ct-setup{background:rgba(210,153,34,.12);border-color:#d29922}
-body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor{background:#16211b;color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor{background:#16211b;color:#e9f1eb;color-scheme:dark}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(h2,label,legend,p,li,span,b,small){color:#e9f1eb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(input,select,textarea){background:#0f1512;color:#e9f1eb;border:1px solid rgba(255,255,255,.26)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor .ghost{background:transparent;color:#e9f1eb;border:1px solid rgba(255,255,255,.28)}
 body.my-subpage[data-ekodi-feature="contacts-book"] .ct-status.ok{color:#56d37f}
 body.my-subpage[data-ekodi-feature="contacts-book"] .ct-status.err{color:#ff8589}
 body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!important;color:#b3c2b8!important}
