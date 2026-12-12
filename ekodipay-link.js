@@ -55,6 +55,17 @@ const randomId = (len = 22) => {
   return [...crypto.getRandomValues(new Uint8Array(len))].map(b => abc[b % abc.length]).join('');
 };
 const staging = env => String(env?.DATA_MODE || '') === 'isolated-staging' || String(env?.ENVIRONMENT || '') === 'staging';
+/** 금액 입력을 원 단위로: "330000", "330,000원", "33만", "33만 5천", "1억 2천만" (EKODIPAY-LINK-010). 해석 불가 = NaN */
+export function parseWon(input) {
+  const t = String(input ?? '').replace(/[\s,원]/g, '');
+  if (!t) return NaN;
+  if (/^\d+$/.test(t)) return Number(t);
+  const m = /^(?:(\d+)억)?(?:(\d+)천만)?(?:(\d+)만)?(?:(\d+)천)?(\d+)?$/.exec(t);
+  if (!m || !m.slice(1).some(Boolean)) return NaN;
+  const [, eok, cheonman, man, cheon, rest] = m.map(v => Number(v || 0));
+  return eok * 1e8 + cheonman * 1e7 + man * 1e4 + cheon * 1e3 + rest;
+}
+
 export const linkUrl = id => `${ORIGIN}${LINK_BASE}/${id}`;
 
 function headers(extra = {}) {
@@ -125,7 +136,7 @@ export async function createLink(env, request, { fetcher = fetch, now = new Date
   if (!who.data) return json({ error: who.error }, who.status);
   const b = await body(request);
   const title = clean(b.title, 80), description = clean(b.description, 300);
-  const amount = Number(b.amount);
+  const amount = typeof b.amount === 'number' ? b.amount : parseWon(b.amount);
   const site = Object.hasOwn(LINK_SITES, String(b.site)) ? String(b.site) : '';
   const maxUses = Number(b.maxUses ?? 1);
   const days = Number(b.days ?? 30);
@@ -421,7 +432,8 @@ const STYLE = `body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothi
 main{max-width:560px;margin:0 auto;padding:12px 8px 32px}h1{font-size:1.2rem;margin:4px 0 2px}.eyebrow{font-size:12px;font-weight:800;color:#0b7a58;letter-spacing:.04em}
 .card{background:#fff;border-radius:12px;padding:12px;margin:8px 0;box-shadow:0 1px 3px #0001}.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef2ef}
 .total{font-size:1.25rem}.button{display:inline-block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border-radius:10px;border:0;background:#174a3c;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;cursor:pointer}
-.button[disabled]{opacity:.5}.msg{color:#b42318;min-height:1.2em}small,.muted{color:#5b6b64}p.muted{font-size:13px;line-height:1.4}.seller{font-size:12px;color:#5b6b64;line-height:1.55;margin-top:12px}
+.button[disabled]{opacity:.5}.msg{color:#b42318;min-height:1.2em}small,.muted{color:#5b6b64}p.muted{font-size:13px;line-height:1.4}.inapp{font-size:13px;margin:8px 0;padding:8px 10px;border-radius:8px;background:#fff8e6;color:#5b4a10}.inapp a{font-weight:700;color:#174a3c}
+.seller{font-size:12px;color:#5b6b64;line-height:1.55;margin-top:12px}
 label{display:block;font-size:14px;font-weight:700;margin:6px 0 2px}input,select,textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cdd9d2;border-radius:8px;font:inherit}
 .f{display:grid;grid-template-columns:6.2em 1fr;align-items:center;gap:6px;margin:5px 0}.f label{margin:0;font-size:13.5px}.f small{grid-column:1/-1;font-size:12px;line-height:1.35}
 .settle{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.settle b{flex:1;min-width:10em}.settle button{padding:6px 10px;border-radius:8px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:13px;cursor:pointer}
@@ -431,6 +443,7 @@ label{display:block;font-size:14px;font-weight:700;margin:6px 0 2px}input,select
 .made{border:2px solid #0b7a58}.actions.big button{flex:1 1 30%;padding:12px 8px;font-size:15px;font-weight:700}#madeShare{background:#174a3c!important;color:#fff!important;border-color:#174a3c!important}
 .mini{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;vertical-align:middle}.month-table{margin:10px 0}#months select{margin-bottom:6px}#months button{margin-top:8px;padding:10px 14px;border-radius:10px;border:1px solid #cad6cc;background:#fff;font:inherit;cursor:pointer}
 .pay-line{margin-top:6px}.pay-line .cancel{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #e3b4ae;background:#fff5f4;color:#b42318;font:inherit;font-size:13px;cursor:pointer}
+.qr-full{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}.qr-full b{font-size:1.2rem}.qr-full-amount{font-size:1.6rem;font-weight:800;color:#174a3c}.qr-full-code img,.qr-full-code canvas{max-width:80vmin;height:auto}
 .qr{width:160px;margin-top:10px}.qr img,.qr canvas{width:100%;height:auto}code{word-break:break-all;font-size:12px;background:#f6f8f5;padding:6px;border-radius:6px;display:block}`;
 
 function sellerBlock() {
@@ -469,6 +482,19 @@ function payClient() {
       else await window.TossPayments(data.clientKey).payment({ customerKey: 'ANONYMOUS' }).requestPayment({ ...req, method: 'CARD', amount: { currency: 'KRW', value: data.amount } });
     } catch (e) { msg(e?.message || '결제를 진행하지 못했습니다.'); $('pay').disabled = false; }
   });
+  // 카카오톡·인스타그램 등 앱 안 브라우저에서 카드사 앱 이동이 막힐 때를 위한 탈출구 (EKODIPAY-LINK-010)
+  const ua = navigator.userAgent || '';
+  const box = $('inapp');
+  if (box && /KAKAOTALK/i.test(ua)) {
+    box.hidden = false;
+    const a = document.createElement('a');
+    a.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+    a.textContent = '휴대폰 기본 브라우저로 열기';
+    box.append('결제가 넘어가지 않으면 → ', a);
+  } else if (box && /Instagram|FBAN|FBAV|NAVER\(inapp|Line\//i.test(ua)) {
+    box.hidden = false;
+    box.textContent = '결제가 넘어가지 않으면 화면 오른쪽 위 메뉴(⋮ 또는 …)에서 「다른 브라우저로 열기」를 눌러 주세요.';
+  }
   start().catch(() => msg('결제를 준비하지 못했습니다. 새로고침해 주세요.'));
 }
 
@@ -484,6 +510,7 @@ export async function renderPayPage(env, id, { now = new Date() } = {}) {
   const inner = `<h1>${esc(link.title)}</h1>${link.description ? `<p class="muted">${esc(link.description)}</p>` : ''}
 <div class="card"><div class="row total"><span>결제 금액</span><b>${won(link.amount)}</b></div><small>${esc(LINK_SITES[link.site] || '')} · ${esc(GOODS_TYPES[linkGoods(link)] || '')} · 회원가입 없이 바로 결제할 수 있습니다.</small></div>
 ${ready.ready ? `<div id="methods"></div><div id="agreement"></div><p class="msg" id="msg"></p><button type="button" class="button" id="pay" data-link="${esc(link.id)}" disabled>결제 준비 중</button>
+<p class="inapp" id="inapp" hidden></p>
 <script src="https://js.tosspayments.com/v2/standard"></script>` : `<div class="card"><p class="msg">결제 준비 중입니다. 판매자에게 문의해 주세요.</p></div>`}
 ${sellerBlock()}`;
   return html(page(link.title, inner, n, ready.ready ? `(${payClient.toString()})();` : ''), n);
@@ -534,13 +561,31 @@ function adminClient() {
     if (navigator.share) { try { await navigator.share({ title: l.title, text, url: l.url }); msg('공유했습니다.'); return; } catch (e) { if (e?.name === 'AbortError') return; } }
     copy(`${text}\n${l.url}`, '공유창이 없어 안내문과 링크를 복사했습니다. 카카오톡·문자에 붙여 넣으세요.');
   }
+  // 매장·현장 결제용: QR을 화면 가득 크게 (EKODIPAY-LINK-010). 화면을 누르면 닫힌다.
+  function bigQr(l) {
+    if (!window.QRCode) { msg('QR 모듈을 불러오지 못했습니다.'); return; }
+    const o = el('div', 'qr-full'); o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'QR 크게 보기');
+    const box = el('div', 'qr-full-code');
+    o.append(el('b', '', l.title), el('div', 'qr-full-amount', won(l.amount)), box, el('small', '', '휴대폰 카메라로 찍으면 바로 결제 화면이 열립니다 · 화면을 누르면 닫힙니다'));
+    const side = Math.min(window.innerWidth, window.innerHeight) * 0.72;
+    new window.QRCode(box, { text: l.url, width: side, height: side });
+    o.onclick = () => o.remove();
+    document.body.append(o);
+  }
   function showQr(box, url) { box.replaceChildren(); if (window.QRCode) new window.QRCode(box, { text: url, width: 320, height: 320 }); else msg('QR 모듈을 불러오지 못했습니다.'); }
   function showMade(l) {
     $('made').hidden = false; $('madeQrBox').replaceChildren();
     $('madeInfo').textContent = `${l.title} · ${won(l.amount)} · ${l.maxUses ? '1회용' : '여러 번 결제'}`;
-    $('madeShare').onclick = () => share(l); $('madeCopy').onclick = () => copy(l.url, '링크를 복사했습니다.'); $('madeQr').onclick = () => showQr($('madeQrBox'), l.url);
+    $('madeShare').onclick = () => share(l); $('madeCopy').onclick = () => copy(l.url, '링크를 복사했습니다.'); $('madeQr').onclick = () => bigQr(l);
     $('made').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
+  // 금액 미리보기(EKODIPAY-LINK-010): "33만"처럼 써도 원 단위로 바로 보여 준다.
+  const parseWon = __PARSE_WON__;
+  const amountInput = $('amount');
+  if (amountInput) amountInput.addEventListener('input', () => {
+    const v = parseWon(amountInput.value);
+    $('amountPreview').textContent = amountInput.value.trim() ? (Number.isFinite(v) && v >= 100 ? `= ${won(v)}` : '금액을 숫자나 "33만"처럼 입력해 주세요') : '';
+  });
   // 홈 화면에 추가(설치형 앱 없이 바로가기): 지원 브라우저는 버튼, 그 외에는 안내
   let installEvt = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
@@ -575,9 +620,9 @@ function adminClient() {
     const b1 = el('button', '', '링크 복사'); b1.type = 'button'; b1.onclick = () => copy(l.url, '링크를 복사했습니다. 문자·카카오톡으로 보내세요.');
     const b2 = el('button', '', '버튼 코드 복사'); b2.type = 'button';
     b2.onclick = () => copy(`<a href="${l.url}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#174a3c;color:#fff;font-weight:700;text-decoration:none">${won(l.amount)} 결제하기</a>`, '홈페이지에 붙여 넣을 결제 버튼 코드를 복사했습니다.');
-    const b3 = el('button', '', 'QR 보기'); b3.type = 'button';
+    const b3 = el('button', '', 'QR 크게'); b3.type = 'button';
     const qr = el('div', 'qr');
-    b3.onclick = () => showQr(qr, l.url);
+    b3.onclick = () => bigQr(l);
     const open = el('a', '', '결제화면 열기'); open.href = l.url; open.target = '_blank'; open.rel = 'noopener';
     acts.append(b0, b1, b3, open, b2);
     if (l.status === 'active') {
@@ -676,7 +721,7 @@ function adminClient() {
   $('create').addEventListener('submit', async e => {
     e.preventDefault(); msg('');
     const f = new FormData(e.target);
-    const r = await api('/links', { method: 'POST', body: JSON.stringify({ title: f.get('title'), description: f.get('description'), amount: Number(String(f.get('amount')).replace(/[^0-9]/g, '')), site: f.get('site'), goods: f.get('goods'), maxUses: Number(f.get('maxUses')), days: Number(f.get('days')) }) });
+    const r = await api('/links', { method: 'POST', body: JSON.stringify({ title: f.get('title'), description: f.get('description'), amount: String(f.get('amount') || ''), site: f.get('site'), goods: f.get('goods'), maxUses: Number(f.get('maxUses')), days: Number(f.get('days')) }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { msg(d.error || '만들지 못했습니다.'); return; }
     e.target.reset(); $('site').onchange?.(); await load(); showMade(d.link); msg('');
@@ -694,7 +739,7 @@ export function renderAdmin() {
 <section id="app" hidden><p><span class="tag" id="ready">확인 중…</span> <button type="button" id="installBtn" class="mini" hidden>홈 화면에 추가</button></p>
 <form id="create" class="card">
 <div class="f"><label for="title">상품명</label><input id="title" name="title" maxlength="80" required placeholder="예: 성탄 현수막 인쇄비"></div>
-<div class="f"><label for="amount">금액(원)</label><input id="amount" name="amount" inputmode="numeric" required placeholder="부가세 포함, 예: 330000"></div>
+<div class="f"><label for="amount">금액(원)</label><input id="amount" name="amount" inputmode="text" autocomplete="off" required placeholder="예: 33만 또는 330000 (부가세 포함)"><small id="amountPreview" aria-live="polite"></small></div>
 <div class="f"><label for="site">판매 사이트</label><select id="site" name="site">${options}</select></div>
 <div class="f"><label for="goods">상품 유형</label><select id="goods" name="goods"><option value="physical">실물 상품</option></select><small id="goodsHint">실물 상품은 지금 바로 결제받을 수 있습니다.</small></div>
 <details class="more"><summary>더 보기 (설명 · 사용 방식 · 유효기간)</summary>
@@ -712,7 +757,7 @@ export function renderAdmin() {
 </details></section>
 ${sellerBlock()}<script src="/my/vendor/qrcode.min.js" defer></script>`;
   const head = `<link rel="manifest" href="${LINK_BASE}/manifest.webmanifest"><meta name="theme-color" content="#174a3c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="결제링크"><link rel="icon" href="${LINK_BASE}/icon.svg" type="image/svg+xml">`;
-  return html(page('결제링크 관리', inner, n, `(${adminClient.toString()})();`, head), n);
+  return html(page('결제링크 관리', inner, n, `(${adminClient.toString().replace('__PARSE_WON__', parseWon.toString())})();`, head), n);
 }
 
 const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#174a3c"/><path d="M150 196h212a34 34 0 0 1 34 34v124a34 34 0 0 1-34 34H150a34 34 0 0 1-34-34V230a34 34 0 0 1 34-34z" fill="none" stroke="#fff" stroke-width="30"/><path d="M116 250h280" stroke="#fff" stroke-width="30"/><circle cx="356" cy="152" r="46" fill="#4ade80"/><path d="M336 152l14 14 26-28" fill="none" stroke="#174a3c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
