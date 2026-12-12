@@ -122,6 +122,9 @@ function paint(){
   }
   const session=canonicalSession();
   const id=String(session?.user?.id||'');
+  // EKODI-CAPTURE-ALLOW-002: 서버가 확인한 최고관리자는 어느 화면이든 업무 기록용 캡처·인쇄를 한다(소유자 요청 2026-12-04·12-12).
+  // 화면 표시용 표지일 뿐 권한이 아니다 — 콘텐츠 보호층(content-guard)이 이 표지가 있으면 캡처 흐림·클립보드 덮어쓰기를 하지 않는다.
+  try{if(session&&siteAccess(session).platformAdmin===true)document.documentElement.setAttribute('data-ekodi-operator','platform');else document.documentElement.removeAttribute('data-ekodi-operator');}catch{}
   if(!session){
     for(const own of header.querySelectorAll('[data-ekodi-hidden-by-session="1"]')){own.hidden=false;delete own.dataset.ekodiHiddenBySession;}
     // A page that already shows its own login entry (e.g. the homepage's login
