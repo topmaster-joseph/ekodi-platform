@@ -33,12 +33,11 @@ test('delegated admins use task-first navigation without changing authority',asy
   assert.match(store,/dataset\.adminSection=key/);
   assert.match(store,/root\.hidden=true/);
 
-  assert.match(church,/label:'교인 · 돌봄'/);
-  assert.match(church,/label:'예배 · 사역'/);
-  assert.match(church,/label:'기록'/);
-  assert.doesNotMatch(church,/\['ai','AI 목회비서'\]/);
-  assert.match(church,/label:'사이트 · 권한'/);
+  // ADMIN-SITE-SCOPED-001: the church admin has one menu source, CHURCH_ADMIN_MENU.
   const churchNav=await read('church-admin-navigation.js');
+  assert.match(church,/groups:CHURCH_ADMIN_MENU/);
+  for(const label of ['교인 · 돌봄','예배 · 사역','재정 · 증빙','사용자 · 권한'])assert.ok(churchNav.includes("label:'"+label+"'"),label);
+  assert.doesNotMatch(church,/\['ai','AI 목회비서'\]/);
   assert.match(church,/mountChurchAdminNavigation/);
   assert.match(churchNav,/church-admin-nav-heading/);
   assert.match(churchNav,/dataset\.adminNavGroup=group\.id/);
