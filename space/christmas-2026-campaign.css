@@ -289,3 +289,9 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
  .christmas-page .christmas-order-confession b{min-width:0}
  .christmas-page .christmas-order-actions .button{flex:1 1 calc(50% - .3rem);justify-content:center;text-align:center}
 }
+
+/* 2026-12-13 prep meeting: step video + portrait photos */
+.christmas-page .xmas-step-photos .xmas-step-video{grid-column:1/-1}
+.christmas-page .xmas-step-photos video{display:block;width:100%;height:auto;max-height:520px;border-radius:18px;background:#0a1d18;box-shadow:0 14px 30px rgba(0,0,0,.28)}
+.christmas-page .xmas-step-photos.multi li.tall img{aspect-ratio:3/4;object-position:center 30%}
+@media(max-width:760px){.christmas-page .xmas-step-photos.multi.many{grid-template-columns:repeat(2,minmax(0,1fr))}.christmas-page .xmas-step-photos{gap:.45rem}.christmas-page .xmas-step-photos a{border-radius:14px}}
