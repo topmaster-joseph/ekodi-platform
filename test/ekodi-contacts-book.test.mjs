@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-dialog-9/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-last-11/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -348,4 +348,45 @@ test('editor dialogs paint their own light and dark colors and keep checkboxes s
   assert.match(css, /\.ct-editor\{background:#fff;color:#17231d;color-scheme:light\}/);
   assert.match(css, /\.ct-editor\{background:#16211b;color:#e9f1eb;color-scheme:dark\}/);
   assert.match(css, /\.ct-editor input\[type=checkbox\],\.ct-main input\[type=checkbox\]\{width:auto/);
+});
+
+test('bulk name replace previews every match, then changes all or only the chosen ones', async () => {
+  const { replaceNames, replaceInName } = await import('../ekodi-contacts.js');
+  assert.equal(replaceInName('중.국가약', '중.국', '중국.'), '중국.가약');
+  assert.equal(replaceInName('중.국강나라선교사', '중.국', '중국'), '중국강나라선교사');
+  const env = await seededEnv();
+  const ins = env.DB.raw.prepare("INSERT INTO contacts_book_entries (id,owner_key,name,group_label,google_resource_name,created_at,updated_at) VALUES (?,?,?,?,?,'x','x')");
+  ins.run('a', 'u1', '중.국가약', '중', 'people/a');
+  ins.run('b', 'u1', '중.국경나', '중', null);
+  ins.run('c', 'u1', '중.국고봉성', '중', null);
+  ins.run('d', 'u1', '교회.홍길동', '교회', null);
+  const preview = await replaceNames(env.DB, ['u1'], '중.국', '중국.');
+  assert.equal(preview.count, 3);
+  assert.deepEqual(preview.matches.map(m => m.after), ['중국.가약', '중국.경나', '중국.고봉성']);
+  assert.equal(env.DB.raw.prepare("SELECT name FROM contacts_book_entries WHERE id='a'").get().name, '중.국가약', 'preview changes nothing');
+  const one = await replaceNames(env.DB, ['u1'], '중.국', '중국.', { apply: true, ids: ['a'] });
+  assert.equal(one.count, 1);
+  assert.deepEqual({ ...env.DB.raw.prepare("SELECT name,group_label,local_dirty FROM contacts_book_entries WHERE id='a'").get() }, { name: '중국.가약', group_label: '중국', local_dirty: 1 });
+  assert.equal(env.DB.raw.prepare("SELECT name FROM contacts_book_entries WHERE id='b'").get().name, '중.국경나', 'unchosen rows stay');
+  const rest = await replaceNames(env.DB, ['u1'], '중.국', '중국.', { apply: true });
+  assert.equal(rest.count, 2);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM contacts_book_entries WHERE group_label='중국'").get().n, 3);
+  assert.equal((await replaceNames(env.DB, ['u1'], '  ', 'x')).ok, false);
+  const html = read('my/contacts/index.html');
+  assert.match(html, /data-tab="upcoming" aria-selected="true">기념일<\/button>/);
+  assert.match(html, /id="replSearch"/);
+  const app = read('my/contacts/app.js');
+  assert.match(app, /<li data-entry=/);
+  assert.match(app, /\/api\/contacts\/names\/replace/);
+  assert.match(app, /data-repl-one=/);
+});
+
+test('contact list shows the latest call/text date next to the name and records taps on the phone number', () => {
+  const server = read('ekodi-contacts.js');
+  assert.match(server, /kind<>'prayer' ORDER BY happened_on DESC, created_at DESC LIMIT 20000/);
+  assert.match(server, /const LAST_LABELS = Object\.freeze\(\{ call: '통화', text: '문자'/);
+  assert.match(server, /e\.lastContact = last\.get\(e\.id\) \|\| null/);
+  const app = read('my/contacts/app.js');
+  assert.match(app, /최근 \$\{esc\(shortDay\(e\.lastContact\.on\)\)\}\(\$\{esc\(e\.lastContact\.label\)\}\)/);
+  assert.match(app, /recordTouch\(ev\.target\.closest\('li\[data-entry\]'\)\?\.dataset\.entry,'call'\)/);
 });
