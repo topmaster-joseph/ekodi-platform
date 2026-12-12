@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "governance/amendments/*.json",
-  "count": 81,
+  "count": 82,
   "defects": 1,
   "entries": [
     {
@@ -1047,6 +1047,19 @@
       "summary": "Meaningful universal FREE access for verified EKODI ID and optional affordable site-specific subscriptions, with Site AI proposals, central AI coordination and protected owner approval for important changes.",
       "approvalBasis": "Owner instruction 2026-12-07 KST, recorded via authenticated owner issue #11290: 에코디ID로 인증 로그인한 경우 기본적인 기능을 자유롭게 사용할 수 있도록 하고 고급 기능이나 서비스는 사이트별 맞춤형으로 아주 저렴하게 구독형태로 이용하도록 ... 에코디헌법으로 규정하고 적용",
       "rollback": "Revert the amendment PR as a whole through protected change control, preserving existing universal FREE identity, guest access and service-specific entitlements; no live billing changes included."
+    },
+    {
+      "file": "2026-12-12-unified-id-consent-sharing-v1.27.13.json",
+      "id": "UNIFIED-ID-CONSENT-SHARING-20261212",
+      "version": "1.27.13",
+      "date": "2026-12-12",
+      "status": "approved",
+      "changeClass": "C2",
+      "approvedBy": "topmaster-joseph",
+      "taskId": "unified-id-consent-sharing-20261212",
+      "summary": "Unified authentication shares only the EKODI ID; all additional information is shared per site and per item only with the person's consent, otherwise each site runs on its own scoped data and permissions. Legal compliance (PIPA) is the overriding requirement.",
+      "approvalBasis": "Owner instruction 2026-12-12 21:17 KST in chat: '먼저 이 원칙을 나도 자꾸 혼동된까 헌법에 기록하고 주요한것은 법적인 문제가 없도록 하는 것이고 에코디통합인증은 ID만 해당하고 나머지 추가 정보제공은 동의한 경우에 한해 계속 공유하는 것으로 하고 그렇지 않으면 통합인증ID를 제외하고 모두 해당사이트 권한에 근거해서 진행하는 거야.'",
+      "rollback": "Revert the amendment PR and restore constitution v1.27.12; no data migration included."
     }
   ]
 }

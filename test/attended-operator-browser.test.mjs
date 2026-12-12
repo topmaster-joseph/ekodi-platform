@@ -15,7 +15,7 @@ const policy = constitution.attendedOperatorBrowserPolicy;
 const FAKE = 'GOCSPX-' + 'a1B2c3D4e5F6g7H8i9J0kLmN';
 
 test('constitution v1.27.9 records a bounded, owner-approved attended mode that is not automatic execution', () => {
-  assert.equal(constitution.version,'1.27.12');
+  assert.equal(constitution.version,'1.27.13');
   assert.ok(constitution.principles.includes('attended-operator-browser-bounded'));
   assert.equal(policy.id, POLICY_ID);
   assert.equal(policy.isAutomaticExecution, false);
