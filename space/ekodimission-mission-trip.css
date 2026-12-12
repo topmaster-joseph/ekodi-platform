@@ -1,4 +1,6 @@
 /* EKODI Mission Trips (#12047) — ivory · deep navy · deep green. Scoped to .mt-* */
+/* The hidden attribute must win over display rules below (loading state, trip list page). */
+.mt-page [hidden]{display:none!important}
 .mt-page{--mt-ivory:#fbf8f1;--mt-paper:#fffdf7;--mt-navy:#12263f;--mt-navy-2:#1f3b5c;--mt-green:#1d4d3a;--mt-green-2:#2f6b52;--mt-line:#e4ddcc;--mt-muted:#5f6772;--mt-warn:#8a4b0f;
   max-width:1080px;margin:0 auto;padding:12px 16px 96px;color:var(--mt-navy);background:var(--mt-ivory);font-size:16px;line-height:1.55}
 .mt-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
