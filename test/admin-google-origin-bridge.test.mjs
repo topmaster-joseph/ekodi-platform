@@ -136,12 +136,12 @@ test('닫기: 이미 닫힌 창은 다시 닫지 않는다', () => {
   assert.equal(out.closePreopenedOnReady, true, '그래도 준비되면 닫도록 표시해야 한다');
 });
 test('admin sign-in shows a visible progress message while it waits',()=>{
-  const handoff=read('admin-central-handoff.js');
+  const handoff=read('admin-direct-google.js');
   assert.match(admin,/function progress\(text\)\{notice\(text,'loading'\)\}/);
   const central=admin.slice(admin.indexOf('async function offerCentralGoogleContinue'));
   assert.ok(central.indexOf("progress(`로그인 중입니다…")<central.indexOf("request('/api/ekodi/admin/config')"),'progress must show before the first network wait');
   assert.match(admin,/progress\('로그인 중입니다… 관리자 권한을 확인하고 있습니다\.'\)/);
   assert.match(admin,/progress\('로그인 완료 · 관리자 화면을 여는 중입니다…'\)/);
-  assert.match(handoff,/ll\.textContent='로그인 중…'/);
-  assert.match(handoff,/event\.persisted&&ll/);
+  assert.match(handoff,/link\.textContent='로그인 중…'/);
+  assert.match(handoff,/event\.persisted&&link/);
 });

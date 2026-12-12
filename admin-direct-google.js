@@ -30,6 +30,18 @@ function openBridge(auth){
   const bridge=new URL(BRIDGE_PATH,auth.origin);
   return window.open(bridge.href,'ekodi_google_origin_bridge','popup,width=520,height=680,resizable=yes,scrollbars=yes');
 }
+// Owner request 2026-12-12: show that sign-in has started while /auth loads.
+// (Kept here, not in admin-central-handoff.js, which has a first-path byte budget.)
+document.addEventListener('click',event=>{
+  if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const link=event.target?.closest?.('#centralAdminLogin');if(!link)return;
+  link.textContent='로그인 중…';link.setAttribute('aria-busy','true');
+  const copy=document.getElementById('centralAdminLoginCopy');if(copy)copy.textContent='관리자 로그인 중입니다. 잠시만 기다려 주세요.';
+});
+window.addEventListener('pageshow',event=>{
+  const link=document.getElementById('centralAdminLogin');
+  if(event.persisted&&link?.getAttribute('aria-busy')==='true'){link.textContent='로그인';link.removeAttribute('aria-busy')}
+});
 document.addEventListener('click',event=>{
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!adminSurface())return;
   const anchor=event.target?.closest?.('a[href]');
