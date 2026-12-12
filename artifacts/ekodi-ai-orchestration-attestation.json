@@ -1,17 +1,15 @@
 {
   "schemaVersion": 1,
   "policyId": "AI-ORCHESTRATE-001",
-  "orchestrationId": "ekoai-ea2c6c68d451a0c1d13b",
+  "orchestrationId": "ekoai-6e345ccb317e7b8a1d3d",
   "controlPlane": "EKODI AI",
   "orchestrator": "ekodi-ai-orchestrator",
-  "source": "static-policy-validation",
-  "actor": "local",
-  "branch": "main",
-  "sha": "245f9b23b10de034026c08d7eac9059c934f0f01",
+  "source": "protected-development-pr-merge",
+  "actor": "topmaster-joseph",
+  "branch": "ai/gpt-5-6-sol/orch_00000000-0000-4000-8000-000000000001",
+  "sha": "1111111111111111111111111111111111111111",
   "taskClasses": [
-    "data",
-    "experience",
-    "ai-control"
+    "platform-code"
   ],
   "roles": [
     "architect",
@@ -40,12 +38,20 @@
   },
   "humanGateRecommended": false,
   "directMutationAllowed": false,
-  "constitutionalControls": [],
+  "constitutionalControls": [
+    "scripts/validate-constitution.mjs",
+    "scripts/validate-platform-boundaries.mjs",
+    "scripts/validate-ekodi-os-architecture.mjs",
+    "scripts/validate-security-baseline.mjs",
+    "scripts/validate-deployment-guardrails.mjs",
+    "scripts/validate-workflow-orchestration-gates.mjs",
+    "scripts/validate-ai-claim-integrity.mjs"
+  ],
   "releaseReceipt": {
     "required": false,
     "verified": false
   },
-  "releaseMode": false,
-  "releaseModeRequested": false,
-  "timestamp": "2026-12-12T13:47:07.716Z"
+  "releaseMode": true,
+  "releaseModeRequested": true,
+  "timestamp": "2026-12-12T13:12:27.747Z"
 }
