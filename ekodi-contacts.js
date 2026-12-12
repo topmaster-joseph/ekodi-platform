@@ -117,11 +117,29 @@ export function normalizeEvent(input = {}) {
   const remind = Number(input.remindDays ?? 3);
   return { id: clean(input.id, 64) || '', kind, label: clean(input.label, 40), calendar, month, day, year: Number.isInteger(y) && y >= 1900 && y <= 2100 ? y : null, leap: calendar === 'lunar' && Boolean(input.leap), remindDays: Number.isInteger(remind) && remind >= 0 && remind <= 30 ? remind : 3 };
 }
+// EKODI-CONTACTS-BOOK-008: 분류는 이름 맨 앞 단어(점 앞)다. 「가족.조카.김현준」 → 분류 「가족」.
+// 분류를 바꾸면 이름 앞부분도 같이 바뀌어 Google 주소록 이름과 언제나 같다.
+export function nameGroup(name) {
+  const s = String(name || '').trim();
+  const i = s.indexOf('.');
+  if (i <= 0 || i >= s.length - 1) return '';
+  return s.slice(0, i).trim().slice(0, 30);
+}
+export function withNameGroup(name, group) {
+  const base = String(name || '').trim();
+  const cur = nameGroup(base);
+  const rest = cur ? base.slice(base.indexOf('.') + 1).trim() : base;
+  const g = String(group ?? '').replace(/[.\0\r\n]/g, '').trim().slice(0, 30);
+  return (g ? `${g}.${rest}` : rest).slice(0, 80);
+}
 export function normalizeEntry(input = {}) {
-  const name = clean(input.name, 80);
+  const raw = clean(input.name, 80);
+  if (!raw) return null;
+  // 분류 칸을 보냈으면 그 값이 이름 앞부분을 정하고, 안 보냈으면 이름에서 읽는다.
+  const name = Object.hasOwn(input, 'group') && input.group !== undefined && input.group !== null ? withNameGroup(raw, input.group) : raw;
   if (!name) return null;
   const events = (Array.isArray(input.events) ? input.events : []).map(normalizeEvent).filter(Boolean).slice(0, 12);
-  return { name, phones: cleanList(input.phones), emails: cleanList(input.emails).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.value)), organization: clean(input.organization, 80), title: clean(input.title, 60), address: clean(input.address, 200), group: clean(input.group, 30), memo: clean(input.memo, 1000), events };
+  return { name, phones: cleanList(input.phones), emails: cleanList(input.emails).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.value)), organization: clean(input.organization, 80), title: clean(input.title, 60), address: clean(input.address, 200), group: nameGroup(name), memo: clean(input.memo, 1000), events };
 }
 
 // ---------- Google People 변환 ----------
@@ -182,6 +200,9 @@ export async function ensureContactsSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_events (id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', calendar TEXT NOT NULL DEFAULT 'solar', month INTEGER NOT NULL, day INTEGER NOT NULL, year INTEGER, leap INTEGER NOT NULL DEFAULT 0, remind_days INTEGER NOT NULL DEFAULT 3, created_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_owners (owner_key TEXT PRIMARY KEY, email TEXT NOT NULL, person_keys TEXT NOT NULL DEFAULT '[]', google_account_id INTEGER, auto_sync INTEGER NOT NULL DEFAULT 1, sync_token TEXT, pull_state TEXT, last_pull_at TEXT, last_push_at TEXT, last_error TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_sync_locks (owner_key TEXT PRIMARY KEY, locked_until TEXT NOT NULL, holder TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_care_targets (entry_id TEXT PRIMARY KEY, owner_key TEXT NOT NULL, added_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_care_notes (id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, owner_key TEXT NOT NULL, kind TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', happened_on TEXT NOT NULL, created_at TEXT NOT NULL)`),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_contacts_book_care_notes_entry ON contacts_book_care_notes(entry_id, happened_on)'),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_reminder_log (event_id TEXT NOT NULL, occurrence TEXT NOT NULL, stage TEXT NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY(event_id, occurrence, stage))`),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_contacts_book_entries_owner ON contacts_book_entries(owner_key, deleted, name)'),
     db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_contacts_book_entries_google ON contacts_book_entries(owner_key, google_resource_name) WHERE google_resource_name IS NOT NULL'),
@@ -202,6 +223,10 @@ export async function loadEntries(db, ownerKeys, { includeDeleted = false } = {}
   for (const e of events) { if (!byEntry.has(e.entry_id)) byEntry.set(e.entry_id, []); byEntry.get(e.entry_id).push(e); }
   return rows.map(r => rowToEntry(r, byEntry.get(r.id) || []));
 }
+function deleteEntryStatements(db, id) {
+  return ['contacts_book_events WHERE entry_id', 'contacts_book_care_notes WHERE entry_id', 'contacts_book_care_targets WHERE entry_id', 'contacts_book_entries WHERE id']
+    .map(t => db.prepare(`DELETE FROM ${t}=?`).bind(id));
+}
 async function loadEntry(db, row) {
   const events = (await db.prepare('SELECT * FROM contacts_book_events WHERE entry_id=? ORDER BY month, day').bind(row.id).all()).results || [];
   return rowToEntry(row, events);
@@ -210,7 +235,7 @@ async function writeEntry(db, { id, ownerKey, entry, dirty, google = null, now =
   const remindOf = new Map(existingEvents.map(e => [`${e.kind}|${e.calendar}|${e.month}|${e.day}`, e.remind_days]));
   const statements = [
     db.prepare(`INSERT INTO contacts_book_entries (id,owner_key,name,phones,emails,organization,title,address,group_label,memo,google_account_id,google_resource_name,google_etag,local_dirty,deleted,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)
-      ON CONFLICT(id) DO UPDATE SET name=excluded.name,phones=excluded.phones,emails=excluded.emails,organization=excluded.organization,title=excluded.title,address=excluded.address,group_label=CASE WHEN excluded.group_label<>'' THEN excluded.group_label ELSE contacts_book_entries.group_label END,memo=excluded.memo,google_account_id=COALESCE(excluded.google_account_id,contacts_book_entries.google_account_id),google_resource_name=COALESCE(excluded.google_resource_name,contacts_book_entries.google_resource_name),google_etag=COALESCE(excluded.google_etag,contacts_book_entries.google_etag),local_dirty=excluded.local_dirty,deleted=0,updated_at=excluded.updated_at`)
+      ON CONFLICT(id) DO UPDATE SET name=excluded.name,phones=excluded.phones,emails=excluded.emails,organization=excluded.organization,title=excluded.title,address=excluded.address,group_label=excluded.group_label,memo=excluded.memo,google_account_id=COALESCE(excluded.google_account_id,contacts_book_entries.google_account_id),google_resource_name=COALESCE(excluded.google_resource_name,contacts_book_entries.google_resource_name),google_etag=COALESCE(excluded.google_etag,contacts_book_entries.google_etag),local_dirty=excluded.local_dirty,deleted=0,updated_at=excluded.updated_at`)
       .bind(id, ownerKey, entry.name, JSON.stringify(entry.phones), JSON.stringify(entry.emails), entry.organization, entry.title, entry.address, entry.group || '', entry.memo, google?.accountId ?? null, google?.resourceName ?? null, google?.etag ?? null, dirty ? 1 : 0, now, now),
     db.prepare('DELETE FROM contacts_book_events WHERE entry_id=?').bind(id),
   ];
@@ -289,7 +314,7 @@ async function syncOwnerLocked(env, owner, { fetchImpl } = {}) {
       const rn = person.resourceName; if (!rn) continue;
       const local = byResource.get(rn);
       if (person.metadata?.deleted) {
-        if (local && !local.local_dirty) { await db.batch([db.prepare('DELETE FROM contacts_book_events WHERE entry_id=?').bind(local.id), db.prepare('DELETE FROM contacts_book_entries WHERE id=?').bind(local.id)]); byResource.delete(rn); result.removed += 1; }
+        if (local && !local.local_dirty) { await db.batch(deleteEntryStatements(db, local.id)); byResource.delete(rn); result.removed += 1; }
         continue;
       }
       if (local?.local_dirty) { result.conflictsKeptLocal += 1; continue; }
@@ -314,7 +339,7 @@ async function syncOwnerLocked(env, owner, { fetchImpl } = {}) {
     try {
       if (row.deleted) {
         if (row.google_resource_name) { try { await people(token, `/${row.google_resource_name}:deleteContact`, { method: 'DELETE' }); } catch (error) { if (error.status !== 404) throw error; } }
-        await db.batch([db.prepare('DELETE FROM contacts_book_events WHERE entry_id=?').bind(row.id), db.prepare('DELETE FROM contacts_book_entries WHERE id=?').bind(row.id)]);
+        await db.batch(deleteEntryStatements(db, row.id));
         result.deleted += 1; continue;
       }
       const body = entryToGooglePerson(normalizeEntry(full));
@@ -334,10 +359,12 @@ async function syncOwnerLocked(env, owner, { fetchImpl } = {}) {
       }
       await db.prepare('UPDATE contacts_book_entries SET google_account_id=?,google_resource_name=?,google_etag=?,local_dirty=0 WHERE id=?').bind(account.id, saved.resourceName || row.google_resource_name, saved.etag || null, row.id).run();
     } catch (error) {
+      if (error?.status === 429) { result.rateLimited = true; break; } // Google 쓰기 한도: 잠시 쉬었다 이어서
       console.error('EKODI contacts push', error?.status, error?.message);
       result.pushErrors = (result.pushErrors || 0) + 1;
     }
   }
+  result.pendingPush = Number((await db.prepare(`SELECT COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1`).bind(...ownerKeys).first())?.n || 0);
   // 보낸 변경분이 다음 가져오기에서 '내 변경'으로 다시 내려와도 같은 내용이므로 덮어써도 안전하다.
   const pullState = complete ? null : JSON.stringify({ pageToken, syncToken });
   await db.prepare('UPDATE contacts_book_owners SET sync_token=?,pull_state=?,last_pull_at=?,last_push_at=?,last_error=?,updated_at=? WHERE owner_key=?')
@@ -373,6 +400,22 @@ export async function runContactsSchedule(env, { now = new Date(), push = sendOp
   }
   if (kstHour !== 8 || minute >= 10) return report;
   const allowed = new Set(operatorPushEmails(env));
+  // 주일(일요일) 08:00: 석 달(90일) 넘게 연락 못 한 돌봄 대상 알림
+  if (new Date(now.getTime() + KST_OFFSET).getUTCDay() === 0) {
+    const careSeen = new Set();
+    for (const owner of owners) {
+      if (!allowed.has(String(owner.email).toLowerCase())) continue;
+      let keys; try { keys = JSON.parse(owner.person_keys || '[]'); } catch { keys = []; } if (!keys.length) keys = [owner.owner_key];
+      const groupKey = [...keys].sort().join('|'); if (careSeen.has(groupKey)) continue; careSeen.add(groupKey);
+      const due = careDueList(await careTargets(env.DB, keys, { now }), 90);
+      if (!due.length) continue;
+      const mark = await env.DB.prepare('INSERT OR IGNORE INTO contacts_book_reminder_log (event_id,occurrence,stage,sent_at) VALUES (?,?,?,?)').bind(`care-weekly:${groupKey}`.slice(0, 200), todayIso(now), 'care', now.toISOString()).run();
+      if (mark?.meta?.changes === 0) continue;
+      const body = due.slice(0, 8).map(t => `${t.name}${t.daysSince === null ? '(기록 없음)' : `(${t.daysSince}일)`}`).join(' · ');
+      const r = await push(env, { title: `이번 주 연락할 분 ${due.length}명`, body, targetPath: '/my/contacts/#care', operatorEmail: String(owner.email).toLowerCase() });
+      if (r?.ok) report.careReminders = (report.careReminders || 0) + due.length;
+    }
+  }
   const today = kstToday(now);
   const seen = new Set();
   for (const owner of owners) {
@@ -395,6 +438,65 @@ export async function runContactsSchedule(env, { now = new Date(), push = sendOp
   return report;
 }
 
+// ---------- 분류 이름 일괄 변경(이름 앞부분까지) ----------
+export async function renameGroup(db, ownerKeys, from, to, { apply = false, linked = false } = {}) {
+  const src = String(from || '').trim();
+  const dst = String(to ?? '').replace(/[.\0\r\n]/g, '').trim().slice(0, 30);
+  if (!src) return { ok: false, code: 'GROUP_REQUIRED' };
+  const rows = (await db.prepare(`SELECT id,name,google_resource_name FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND deleted=0 AND group_label=?`).bind(...ownerKeys, src).all()).results || [];
+  const changes = rows.map(r => ({ id: r.id, before: r.name, after: withNameGroup(r.name, dst), google: Boolean(r.google_resource_name) })).filter(c => c.after && c.after !== c.before);
+  if (!apply) return { ok: true, from: src, to: dst, count: changes.length, samples: changes.slice(0, 5).map(({ before, after }) => ({ before, after })) };
+  const now = new Date().toISOString();
+  for (let i = 0; i < changes.length; i += 50) {
+    await db.batch(changes.slice(i, i + 50).map(c => db.prepare('UPDATE contacts_book_entries SET name=?,group_label=?,local_dirty=?,updated_at=? WHERE id=?').bind(c.after, nameGroup(c.after), c.google || linked ? 1 : 0, now, c.id)));
+  }
+  return { ok: true, from: src, to: dst, count: changes.length, applied: true };
+}
+// 예전에 분류 없이 들어온 연락처에 이름 앞 단어로 분류를 채운다(한 번만, 이름은 그대로).
+async function backfillGroups(db, ownerKeys) {
+  const rows = (await db.prepare(`SELECT id,name FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND group_label='' AND instr(name,'.')>1 LIMIT 3000`).bind(...ownerKeys).all()).results || [];
+  const updates = rows.map(r => [r.id, nameGroup(r.name)]).filter(([, g]) => g);
+  for (let i = 0; i < updates.length; i += 80) await db.batch(updates.slice(i, i + 80).map(([id, g]) => db.prepare('UPDATE contacts_book_entries SET group_label=? WHERE id=?').bind(g, id)));
+  return updates.length;
+}
+
+// ---------- 돌봄(목양 노트) — 본인만 보며 Google 로 보내지 않는다 ----------
+export const CARE_KINDS = Object.freeze({ call: '전화', text: '문자', visit: '심방', meet: '만남', prayer: '기도제목', other: '기타' });
+const isoDay = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null;
+const todayIso = (now = new Date()) => { const t = kstToday(now); return `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`; };
+export async function careTargets(db, ownerKeys, { now = new Date() } = {}) {
+  const rows = (await db.prepare(`SELECT c.id,c.name,c.group_label,c.phones,
+      (SELECT MAX(n.happened_on) FROM contacts_book_care_notes n WHERE n.entry_id=c.id AND n.kind<>'prayer') AS last_on,
+      (SELECT n.kind FROM contacts_book_care_notes n WHERE n.entry_id=c.id AND n.kind<>'prayer' ORDER BY n.happened_on DESC, n.created_at DESC LIMIT 1) AS last_kind,
+      (SELECT n.note FROM contacts_book_care_notes n WHERE n.entry_id=c.id AND n.kind='prayer' ORDER BY n.happened_on DESC, n.created_at DESC LIMIT 1) AS prayer
+    FROM contacts_book_care_targets t JOIN contacts_book_entries c ON c.id=t.entry_id
+    WHERE t.owner_key IN (${inList(ownerKeys)}) AND c.deleted=0`).bind(...ownerKeys).all()).results || [];
+  const today = Date.parse(`${todayIso(now)}T00:00:00Z`);
+  return rows.map(r => {
+    let phone = ''; try { phone = JSON.parse(r.phones || '[]')[0]?.value || ''; } catch {}
+    const daysSince = r.last_on ? Math.round((today - Date.parse(`${r.last_on}T00:00:00Z`)) / 86400000) : null;
+    return { entryId: r.id, name: r.name, group: r.group_label, phone, lastOn: r.last_on || null, lastKind: r.last_kind ? (CARE_KINDS[r.last_kind] || r.last_kind) : null, daysSince, prayer: r.prayer || '' };
+  }).sort((a, b) => (b.daysSince ?? 1e9) - (a.daysSince ?? 1e9) || a.name.localeCompare(b.name, 'ko'));
+}
+export async function setCareTargets(db, ownerKey, ownerKeys, { entryIds = [], group = '', on = true } = {}) {
+  let ids = (Array.isArray(entryIds) ? entryIds : []).map(String).filter(id => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 3000);
+  if (group) ids = ids.concat(((await db.prepare(`SELECT id FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND deleted=0 AND group_label=?`).bind(...ownerKeys, String(group)).all()).results || []).map(r => r.id));
+  if (ids.length) {
+    const owned = new Set(((await db.prepare(`SELECT id FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)})`).bind(...ownerKeys).all()).results || []).map(r => r.id));
+    ids = [...new Set(ids)].filter(id => owned.has(id));
+  }
+  const now = new Date().toISOString();
+  for (let i = 0; i < ids.length; i += 80) {
+    await db.batch(ids.slice(i, i + 80).map(id => on
+      ? db.prepare('INSERT OR IGNORE INTO contacts_book_care_targets (entry_id,owner_key,added_at) VALUES (?,?,?)').bind(id, ownerKey, now)
+      : db.prepare('DELETE FROM contacts_book_care_targets WHERE entry_id=?').bind(id)));
+  }
+  return ids.length;
+}
+export function careDueList(targets, thresholdDays = 90) {
+  return targets.filter(t => t.daysSince === null || t.daysSince >= thresholdDays);
+}
+
 // ---------- HTTP ----------
 export async function handleContacts(request, env) {
   const url = new URL(request.url);
@@ -411,10 +513,12 @@ export async function handleContacts(request, env) {
   const path = url.pathname.slice(CONTACTS_PREFIX.length) || '/';
 
   if (request.method === 'GET' && (path === '/' || path === '')) {
+    await backfillGroups(env.DB, keys);
     const entries = await loadEntries(env.DB, keys);
+    const careIds = ((await env.DB.prepare(`SELECT entry_id FROM contacts_book_care_targets WHERE owner_key IN (${inList(keys)})`).bind(...keys).all()).results || []).map(r => r.entry_id);
     const accounts = (await env.DB.prepare(`SELECT a.id,a.email_address,a.connection_status,c.scopes FROM mail_accounts a LEFT JOIN mail_credentials c ON c.account_id=a.id WHERE a.enabled=1 AND a.provider='gmail' AND a.owner_type='person' AND a.owner_key IN (${inList(keys)}) ORDER BY a.email_address`).bind(...keys).all()).results || [];
     const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 60));
-    return json({ ok: true, me: actor.email, entries, upcoming: upcomingEvents(entries, { days }), today: kstToday(),
+    return json({ ok: true, me: actor.email, entries, careIds, upcoming: upcomingEvents(entries, { days }), today: kstToday(),
       google: { linkedAccountId: owner?.google_account_id || null, autoSync: Boolean(owner?.auto_sync ?? 1), lastSyncAt: owner?.last_pull_at || null, lastError: owner?.last_error || '',
         accounts: accounts.map(a => ({ id: Number(a.id), email: a.email_address, status: a.connection_status, contactsScope: hasGoogleContactsScope(a.scopes) })) },
       reminders: { push: operatorPushEmails(env).includes(actor.email), time: '매일 08:00' } });
@@ -434,14 +538,54 @@ export async function handleContacts(request, env) {
     if (!row) return json({ error: '연락처를 찾을 수 없습니다.', code: 'NOT_FOUND' }, 404);
     if (request.method === 'DELETE') {
       if (row.google_resource_name) await env.DB.prepare('UPDATE contacts_book_entries SET deleted=1,local_dirty=1,updated_at=? WHERE id=?').bind(new Date().toISOString(), row.id).run();
-      else await env.DB.batch([env.DB.prepare('DELETE FROM contacts_book_events WHERE entry_id=?').bind(row.id), env.DB.prepare('DELETE FROM contacts_book_entries WHERE id=?').bind(row.id)]);
+      else await env.DB.batch(deleteEntryStatements(env.DB, row.id));
       return json({ ok: true });
     }
     const entry = normalizeEntry(await readJson(request));
     if (!entry) return json({ error: '이름을 입력해 주세요.', code: 'INVALID_ENTRY' }, 400);
     await writeEntry(env.DB, { id: row.id, ownerKey: row.owner_key, entry, dirty: Boolean(row.google_resource_name || owner?.google_account_id) });
-    if (!entry.group) await env.DB.prepare("UPDATE contacts_book_entries SET group_label='' WHERE id=?").bind(row.id).run();
     return json({ ok: true, id: row.id });
+  }
+  if (request.method === 'POST' && path === '/groups/rename') {
+    const body = await readJson(request);
+    const r = await renameGroup(env.DB, keys, body?.from, body?.to, { apply: body?.apply === true, linked: Boolean(owner?.google_account_id) });
+    return r.ok ? json(r) : json({ error: '바꿀 분류를 골라 주세요.', code: r.code }, 400);
+  }
+  if (request.method === 'GET' && path === '/care') {
+    const threshold = Math.min(730, Math.max(7, Number(url.searchParams.get('days')) || 90));
+    const targets = await careTargets(env.DB, keys);
+    return json({ ok: true, threshold, targets, due: careDueList(targets, threshold).length, kinds: CARE_KINDS });
+  }
+  if (request.method === 'POST' && path === '/care/targets') {
+    const body = await readJson(request);
+    const n = await setCareTargets(env.DB, actor.userId, keys, { entryIds: body?.entryIds, group: clean(body?.group, 30), on: body?.on !== false });
+    return json({ ok: true, changed: n });
+  }
+  const careEntry = path.match(/^\/([0-9a-f-]{36})\/care$/i);
+  if (careEntry) {
+    const row = await env.DB.prepare(`SELECT id FROM contacts_book_entries WHERE id=? AND owner_key IN (${inList(keys)}) AND deleted=0`).bind(careEntry[1], ...keys).first();
+    if (!row) return json({ error: '연락처를 찾을 수 없습니다.', code: 'NOT_FOUND' }, 404);
+    if (request.method === 'GET') {
+      const notes = (await env.DB.prepare('SELECT id,kind,note,happened_on FROM contacts_book_care_notes WHERE entry_id=? ORDER BY happened_on DESC, created_at DESC LIMIT 50').bind(row.id).all()).results || [];
+      const target = await env.DB.prepare('SELECT 1 AS on_ FROM contacts_book_care_targets WHERE entry_id=?').bind(row.id).first();
+      return json({ ok: true, target: Boolean(target), notes: notes.map(n => ({ id: n.id, kind: n.kind, kindLabel: CARE_KINDS[n.kind] || n.kind, note: n.note, on: n.happened_on })) });
+    }
+    if (request.method === 'POST') {
+      const body = await readJson(request);
+      const kind = Object.hasOwn(CARE_KINDS, body?.kind) ? body.kind : 'other';
+      const on = isoDay(body?.on) || todayIso();
+      const id = crypto.randomUUID();
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO contacts_book_care_notes (id,entry_id,owner_key,kind,note,happened_on,created_at) VALUES (?,?,?,?,?,?,?)').bind(id, row.id, actor.userId, kind, clean(body?.note, 1000), on, new Date().toISOString()),
+        env.DB.prepare('INSERT OR IGNORE INTO contacts_book_care_targets (entry_id,owner_key,added_at) VALUES (?,?,?)').bind(row.id, actor.userId, new Date().toISOString()),
+      ]);
+      return json({ ok: true, id }, 201);
+    }
+  }
+  const careNote = path.match(/^\/care\/notes\/([0-9a-f-]{36})$/i);
+  if (careNote && request.method === 'DELETE') {
+    await env.DB.prepare(`DELETE FROM contacts_book_care_notes WHERE id=? AND owner_key IN (${inList(keys)})`).bind(careNote[1], ...keys).run();
+    return json({ ok: true });
   }
   if (request.method === 'POST' && path === '/google/link') {
     const body = await readJson(request);
