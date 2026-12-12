@@ -26,6 +26,9 @@ function isEn(){return /^en(?:-|$)/i.test(document.documentElement.getAttribute(
 function T(ko,en){return isEn()?en:ko}
 
 function publicPage(){
+  // Embedded views (e.g. the live player inside the church homepage card) sit in a
+  // page that already shows its own 도움 tab; never show a second one inside.
+  try{if(window.top!==window.self)return false}catch{return false}
   if(document.documentElement.dataset.ekodiUserAssist==='off'||document.body?.dataset?.ekodiUserAssist==='off')return false;
   const segments=location.pathname.split('/').filter(Boolean).map(v=>v.toLowerCase());
   if(segments.some(v=>PRIVATE_SEGMENTS.has(v)))return false;
