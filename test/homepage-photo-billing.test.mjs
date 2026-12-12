@@ -51,20 +51,23 @@ test('site uses AI photos only when the customer has none, and discloses them', 
   assert.ok(!off.includes('/photo/hero'));
 });
 
-test('billing stays off until a digital billing MID is registered, never on the physical MID', () => {
+test('billing stays off until a dedicated billing MID is registered, never on the physical or digital MID', () => {
   assert.equal(homepageBillingReadiness({}).ready, false);
-  assert.ok(homepageBillingReadiness({}).missing.includes('digital-merchant-not-registered'));
-  const physical = { PAYMENTS_ENABLED: 'true', EKODIPAY_MERCHANTS: JSON.stringify({ digital: { mid: 'q_ekodib62hb', product: 'billing' } }), TOSS_CLIENT_KEY__DIGITAL: 'test_ck_x', TOSS_SECRET_KEY__DIGITAL: 'test_sk_x' };
+  assert.ok(homepageBillingReadiness({}).missing.includes('billing-merchant-not-registered'));
+  const physical = { PAYMENTS_ENABLED: 'true', EKODIPAY_MERCHANTS: JSON.stringify({ billing: { mid: 'q_ekodib62hb', owner: 'EKODIBIZ', product: 'billing' } }), TOSS_CLIENT_KEY__BILLING: 'test_ck_x', TOSS_SECRET_KEY__BILLING: 'test_sk_x' };
   assert.ok(homepageBillingReadiness(physical).missing.includes('physical-goods-mid-not-allowed'));
-  const ok = { ...physical, EKODIPAY_MERCHANTS: JSON.stringify({ digital: { mid: 'q_ekodisub01', product: 'billing' } }) };
-  assert.equal(homepageBillingReadiness(ok).ready, true);
+  // 옛 안내대로 'digital' 프로필에 빌링을 등록한 설정은 구독 결제에 쓰지 않는다(무형 일반결제와 분리).
+  const legacy = { PAYMENTS_ENABLED: 'true', EKODIPAY_MERCHANTS: JSON.stringify({ digital: { mid: 'q_ekodisub01', owner: 'EKODIBIZ', product: 'billing' } }), TOSS_CLIENT_KEY__DIGITAL: 'test_ck_x', TOSS_SECRET_KEY__DIGITAL: 'test_sk_x' };
+  assert.equal(homepageBillingReadiness(legacy).ready, false);
+  const ok = { ...physical, EKODIPAY_MERCHANTS: JSON.stringify({ billing: { mid: 'q_ekodisub01', owner: 'EKODIBIZ', product: 'billing' } }) };
+  assert.equal(homepageBillingReadiness(ok).ready, true); assert.equal(homepageBillingReadiness(ok).sandbox, true); assert.equal(homepageBillingReadiness(ok).live, false);
   const steps = homepageAutomationStatus({});
   assert.equal(steps.find((s) => s.step === '결제 확인 후 자동 공개').auto, false);
 });
 
 test('order amount comes from the estimate and payment must match exactly', () => {
   const order = homepageOrderPlan({ slug: 'hp-abcd1234', plan: 'S2', contract: 'monthly' }, { firstPayment: 19900, plan: 'S2' }, Date.parse('2026-12-09T12:00:00Z'));
-  assert.equal(order.amount, 19900); assert.match(order.orderId, /^HP-mdigital-hp-abcd1234-/);
+  assert.equal(order.amount, 19900); assert.match(order.orderId, /^HP-mbilling-hp-abcd1234-/);
   assert.equal(verifyHomepagePayment(order, { orderId: order.orderId, totalAmount: 19900, status: 'DONE' }).ok, true);
   assert.deepEqual([...verifyHomepagePayment(order, { orderId: order.orderId, totalAmount: 100, status: 'DONE' }).reasons], ['amount-mismatch']);
   assert.throws(() => homepageOrderPlan({ slug: 'bad' }, { firstPayment: 1 }));
