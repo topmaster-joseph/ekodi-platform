@@ -25,14 +25,23 @@ select 'volunteer', '에코디 봉사', 'organization', 'active',
          'canonical_url', 'https://ekodi.kr/volunteer', 'ownership', 'ekodi', 'created_source', 'owner_request_2026-12-12')
  where not exists (select 1 from public.tenants t where t.slug = 'volunteer');
 
-insert into public.site_access_registry (email, site_key, tenant_id, role, status, source, note)
-select lower(u.email), 'volunteer', t.id, 'tenant_admin'::app_role, 'active', 'service-admin-mirror',
-       'Mirrored from volunteer_site_admin_grants (owner request 2026-12-12)'
-  from public.volunteer_site_admin_grants g
-  join auth.users u on u.id = g.user_id
-  join public.tenants t on t.slug = 'volunteer'
- where g.status = 'active'
-   and coalesce(u.email, '') <> ''
-   and not exists (
-     select 1 from public.site_access_registry r
-      where r.tenant_id = t.id and lower(r.email) = lower(u.email));
+-- The volunteer service table exists only where the volunteer service is deployed (production);
+-- on other projects this mirror step is skipped.
+do $mirror$
+begin
+  if to_regclass('public.volunteer_site_admin_grants') is null then
+    return;
+  end if;
+  insert into public.site_access_registry (email, site_key, tenant_id, role, status, source, note)
+  select lower(u.email), 'volunteer', t.id, 'tenant_admin'::app_role, 'active', 'service-admin-mirror',
+         'Mirrored from volunteer_site_admin_grants (owner request 2026-12-12)'
+    from public.volunteer_site_admin_grants g
+    join auth.users u on u.id = g.user_id
+    join public.tenants t on t.slug = 'volunteer'
+   where g.status = 'active'
+     and coalesce(u.email, '') <> ''
+     and not exists (
+       select 1 from public.site_access_registry r
+        where r.tenant_id = t.id and lower(r.email) = lower(u.email));
+end
+$mirror$;

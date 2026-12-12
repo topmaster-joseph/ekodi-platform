@@ -72,6 +72,8 @@ function render(node,data){
   if(tools.childNodes.length)parts.push(tools);
   node.replaceChildren(...parts);
   node.hidden=!parts.length;
+  // 사이트 마이페이지(예: 교회 「담당 업무」 탭)가 표시 여부를 정하도록 알린다.
+  try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:subject(),count:groups.length,tools:tools.childNodes.length}}));}catch{}
   if(location.hash==='#'+ANCHOR&&parts.length)requestAnimationFrame(()=>node.scrollIntoView({block:'start'}));
 }
 let lastKey='';
@@ -79,13 +81,13 @@ async function run(){
   const site=subject();if(!site)return;
   const s=session();const key=(s?.user?.id||'-')+':'+site;
   if(key===lastKey)return;lastKey=key;
-  if(!s){const existing=document.querySelector('[data-ekodi-site-member-menu]');if(existing){existing.replaceChildren();existing.hidden=true;}return;}
+  if(!s){const existing=document.querySelector('[data-ekodi-site-member-menu]');if(existing){existing.replaceChildren();existing.hidden=true;}try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:site,count:0,tools:0}}));}catch{}return;}
   try{
     const url=new URL(SITE_ACCESS);url.searchParams.set('subject_key',site);
     const response=await fetch(url,{headers:{authorization:'Bearer '+s.access_token},cache:'no-store',credentials:'omit'});
     const data=response.ok?await response.json():null;
     const node=host();if(!node)return;ensureStyle();render(node,data);
-  }catch{lastKey='';}
+  }catch{lastKey='';try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:site,count:0,tools:0,error:true}}));}catch{}}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 window.addEventListener('storage',event=>{if(!event.key||TOKEN_KEY.test(event.key))run();});

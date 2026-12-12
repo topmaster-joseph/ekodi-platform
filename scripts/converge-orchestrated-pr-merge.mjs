@@ -573,6 +573,13 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='.github/workflows/deploy-tenant-site-service-schema.yml'
 );
 // MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
+// SITE-ADMIN-REGISTRY-002 (owner approved 2026-12-13): site admin registry writes go through their own guarded lane.
+const siteAdminRegistrySchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261212233000_site_admin_registry_service_sites.sql'||
+  file==='scripts/deploy-site-admin-registry-schema.sh'||
+  file==='scripts/sql/site-admin-registry-postflight.sql'||
+  file==='.github/workflows/deploy-site-admin-registry-schema.yml'
+);
 const platformAdminContextsSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261206010000_platform_admin_single_rule.sql'||
   file==='scripts/deploy-platform-admin-site-contexts-schema.sh'||
@@ -958,6 +965,19 @@ async function dispatchPostMergeDeploys(){
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',
       workflow:'deploy-tenant-site-service-schema.yml',pr:pr.number,mergeSha,taskId,branch,
       authority:'ekodi-orchestrator'}));
+  }
+  if(siteAdminRegistrySchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('site-admin-registry-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('site-admin-registry-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('site-admin-registry-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-site-admin-registry-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('site-admin-registry-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-site-admin-registry-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(platformAdminContextsSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
