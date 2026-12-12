@@ -484,14 +484,17 @@ test('token health: Threads refresh, Meta needs_reauth / expired transitions wit
 });
 
 test('token health runs once a day from the existing publishing cron via the Growth service binding', async () => {
-  assert.equal(tokenHealthDue(new Date('2026-10-24T18:17:30Z')), true);
-  assert.equal(tokenHealthDue(new Date('2026-10-24T18:18:00Z')), false);
-  assert.equal(tokenHealthDue(new Date('2026-10-24T09:17:00Z')), false);
+  // 2026-12-12: 발행 크론이 1분에서 5분으로 내려가면서 18:17 → 18:15 로 옮겼다.
+  // 5의 배수가 아닌 분은 5분 주기 크론에서 영원히 오지 않는다.
+  assert.equal(tokenHealthDue(new Date('2026-10-24T18:15:30Z')), true);
+  assert.equal(tokenHealthDue(new Date('2026-10-24T18:16:00Z')), false);
+  assert.equal(tokenHealthDue(new Date('2026-10-24T18:17:00Z')), false);
+  assert.equal(tokenHealthDue(new Date('2026-10-24T09:15:00Z')), false);
   const fired = [];
   const env = seed({ env:{ MARKETING_GROWTH:{ async runTokenHealth(input) { fired.push(input); return { ok:true }; }, async runGrowthCycle() { return { ok:true }; } } } });
   const waits = [];
-  await publishingWorker.scheduled({ scheduledTime:Date.parse('2026-10-24T18:17:00Z') }, env, { waitUntil:p => waits.push(p) });
-  await publishingWorker.scheduled({ scheduledTime:Date.parse('2026-10-24T18:18:00Z') }, env, { waitUntil:p => waits.push(p) });
+  await publishingWorker.scheduled({ scheduledTime:Date.parse('2026-10-24T18:15:00Z') }, env, { waitUntil:p => waits.push(p) });
+  await publishingWorker.scheduled({ scheduledTime:Date.parse('2026-10-24T18:20:00Z') }, env, { waitUntil:p => waits.push(p) });
   await Promise.all(waits);
   assert.deepEqual(fired, [{ reason:'daily-publishing-cron' }]);
   const growth = await read('marketing-growth-worker.js');
