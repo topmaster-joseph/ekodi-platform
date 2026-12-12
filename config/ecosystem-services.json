@@ -633,6 +633,21 @@
       "homepage": true,
       "productionVerified": true,
       "status": "live"
+    },
+    {
+      "id": "policy",
+      "name": "에코디정책",
+      "nameEn": "EKODI POLICY",
+      "descriptionKo": "정책을 원출처·추진단계로 읽고 현장 실행과 연결하는 정책정보 플랫폼",
+      "descriptionEn": "Source-verified policy intelligence linked to local action",
+      "url": "https://ekodi.kr/policy",
+      "label": "ekodi.kr/policy",
+      "icon": "education",
+      "category": "knowledge-creation",
+      "order": 278,
+      "homepage": false,
+      "productionVerified": false,
+      "status": "live"
     }
   ]
 }
