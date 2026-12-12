@@ -1,0 +1,104 @@
+name: Deploy EKODI Mission Trip Schema
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261213100000_mission_trip_module.sql'
+      - 'scripts/sql/mission-trip-postflight.sql'
+      - 'scripts/deploy-mission-trip-schema.sh'
+      - '.github/workflows/deploy-mission-trip-schema.yml'
+      - 'test/mission-trip-module.test.mjs'
+      - 'test/fixtures/mission-trip-pg-*.sql'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Exact orchestrator-issued release branch
+        required: true
+        type: string
+      release_task_id:
+        description: Matching orchestrator release task
+        required: true
+        type: string
+      expected_main_sha:
+        description: Exact protected merge SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: ekodi-mission-trip-schema-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify reviewed migration blob and scope
+        run: |
+          set -euo pipefail
+          # MISSION-TRIP-MODULE-001 (#12047): the reviewed blob is pinned exactly.
+          test "$(git hash-object supabase/migrations/20261213100000_mission_trip_module.sql)" = 'e22a281e604abb26e01f240be70c56519a2de029'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213100000_mission_trip_module.sql
+          bash -n scripts/deploy-mission-trip-schema.sh
+      - name: Prove migration and permission scenario on real PostgreSQL
+        env:
+          MISSION_TRIP_PG_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: node --test test/mission-trip-module.test.mjs
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+      EXPECTED_SHA: ${{ inputs.expected_main_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify protected merge and exact release provenance
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Apply and verify development before production
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          token="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          test -n "$token" || { echo 'Protected Supabase credential unavailable; no writes'; exit 1; }
+          echo "::add-mask::$token"
+          export SUPABASE_ACCESS_TOKEN="$token"
+          bash scripts/deploy-mission-trip-schema.sh lxcxwbdwwojjkgybbqii
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+          bash scripts/deploy-mission-trip-schema.sh renzehysxirjilvdxacv
