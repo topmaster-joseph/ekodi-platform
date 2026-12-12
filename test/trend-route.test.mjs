@@ -14,6 +14,7 @@ function fakeUpstream(calls,{pvStatus=200,gdelt=true}={}){
   return async (url,init)=>{
     calls.push(url);assert.equal(init.redirect,'manual');assert.match(init.headers['user-agent'],/EKODI-Trend/);
     const u=new URL(url);
+    if(u.pathname==='/w/api.php'&&u.searchParams.get('titles')){return {ok:true,status:200,json:async()=>({query:{pages:[{title:u.searchParams.get('titles'),langlinks:[{lang:'sv',title:'Humanoid robot SV'},{lang:'fi',title:'Humanoidi'},{lang:'xx',title:'skip'}]}]}})}}
     if(u.pathname==='/w/api.php'){const ko=u.hostname.startsWith('ko.');return {ok:true,status:200,json:async()=>({query:{pages:[{title:ko?'휴머노이드':'Humanoid robot',langlinks:[{title:ko?'Humanoid robot':'휴머노이드'}]}]}})}}
     if(u.hostname==='wikimedia.org'){if(pvStatus!==200)return {ok:false,status:pvStatus,json:async()=>({})};
       const m=u.pathname.match(/daily\/(\d{8})00\/(\d{8})00$/);const s=Date.parse(m[1].replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3')),e=Date.parse(m[2].replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3'));
@@ -40,7 +41,7 @@ test('only /trend paths are claimed; slug registered and routed with the common 
 test('page: direct path (no redirect), tabs, scope selector, strict CSP, no inline script',async()=>{
   const res=await routeTrend(req('/trend'));assert.equal(res.status,200);assert.match(res.headers.get('content-security-policy'),/script-src 'self'/);
   const html=await res.text();for(const t of TREND_TABS)assert.ok(html.includes(t.ko));
-  for(const s of ['세계','대한민국','우리 지역'])assert.ok(html.includes(s));
+  for(const s of ['세계','대한민국','무안'])assert.ok(html.includes(s));
   assert.match(html,/<link rel="canonical" href="https:\/\/ekodi\.kr\/trend">/);assert.doesNotMatch(html,/onclick=|<script>(?!<\/)/);
   assert.equal((await routeTrend(req('/trend/'))).status,308);assert.equal((await routeTrend(req('/trend/x'))).status,404);
   assert.equal((await routeTrend(req('/trend',{method:'POST'}))).status,405);assert.equal(await routeTrend(req('/x')),null);
@@ -219,4 +220,19 @@ test('우리 지역: KOSIS·SGIS·ECOS appear as EKODI-statistics links only whe
   for(const id of ['kosis','ecos','sgis'])assert.equal(on.sources.find(s=>s.id===id).mode,'linked_service');
   for(const p of ['/stats/api/kosis/population?','/stats/api/sgis/local?sigungu=','/stats/api/ecos/indicators?months=13'])assert.ok(TREND_JS.includes(p),p);
   assert.match(TREND_JS,/규칙 기반, AI 해석 아님/);assert.match(TREND_JS,/보합/);
+});
+
+test('world areas use their languages (northern Europe → sv/no/da/fi Wikipedia); invalid area falls back; Korea areas listed with KOSIS names',async()=>{
+  resetTrendStateForTest();resetTrendSnapshotForTest();const calls=[];
+  const {signal}=await (await routeTrend(req('/trend/api/signal?topic=humanoid&area=northeu'),{},null,{fetchImpl:fakeUpstream(calls),now:()=>NOW})).json();
+  assert.equal(signal.area,'northeu');assert.deepEqual(signal.areaLangs,['sv','no','da','fi']);
+  assert.ok(calls.some(u=>u.includes('/sv.wikipedia.org/'))&&calls.some(u=>u.includes('/fi.wikipedia.org/')));
+  assert.ok(!calls.some(u=>u.includes('/ko.wikipedia.org/all-access')));
+  assert.equal(signal.resolved.sv,'Humanoid robot SV');assert.ok(signal.observed.attentionWeekly.sv.length>0);
+  assert.ok(signal.provenance.every(p=>/^(sv|fi)\.wikipedia/.test(p.label)));
+  const bad=await (await routeTrend(req('/trend/api/signal?topic=humanoid&area=../x'),{},null,{fetchImpl:fakeUpstream([]),now:()=>NOW})).json();assert.equal(bad.signal.area,'all');
+  const c=await (await routeTrend(req('/trend/api/catalog'))).json();
+  assert.ok(c.areas.world.some(a=>a.id==='sea'&&a.langs.includes('vi')));assert.ok(c.areas.korea.some(a=>a.ko==='경상도'&&a.provinces.includes('경상남도')));
+  const html=await (await routeTrend(req('/trend'))).text();assert.match(html,/data-scope="region"[^>]*>무안</);assert.doesNotMatch(html,/우리 지역/);
+  assert.match(TREND_JS,/closeDetail\(\);render\(\)/);
 });
