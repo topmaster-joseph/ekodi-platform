@@ -76,6 +76,12 @@ test('migration: seed embedded verbatim, additive only, least-privilege grants',
   assert.doesNotMatch(sql.replace(/\$seed\$[\s\S]*?\$seed\$/,''),/passport[a-z_]*\s+(text|jsonb|varchar|bytea)/i,'no column stores passport data');
 });
 
+test('postflight: runs as a read-only role (no RPC execution, privilege checks only)',async()=>{
+  const sql=await read('scripts/sql/mission-trip-postflight.sql');
+  assert.doesNotMatch(sql,/public\.mission_trip_[a-z_]+\(\s*'/,'read-only role cannot execute mission trip RPCs');
+  assert.match(sql,/'seed_published',exists\(select 1 from public\.activities/);
+});
+
 test('api: falls back to the reviewed seed only when the store is unreachable',async()=>{
   const missing=stub(()=>({status:404,body:{code:'PGRST202',message:'Could not find the function'}}));
   let r=await routeMissionTripApi(new Request('https://ekodi.kr/ekodimission/api/mission-trip/2027-fukuoka'),env,'/ekodimission/api/mission-trip/2027-fukuoka',h,{fetchImpl:missing.fetchImpl});
