@@ -26,12 +26,12 @@ const pages={
   cafe:['sites/ekodi-cafe/index.html',null],
   bible:['bible/index.html','bible/styles.css']
 };
-test('all 37 owned EKODI site missions are unique, purposeful and matched to actual registry names',()=>{
+test('all 43 owned EKODI site missions are unique, purposeful and matched to actual registry names',()=>{
   assert.equal(plan.policyId,'EKODI-SITE-MISSION-DECLARATION-001');
   assert.equal(plan.governance.noGlobalForcedOverlay,true);
   assert.equal(plan.governance.noExternalBrandInjection,true);
   assert.equal(plan.sites.length,ecosystem.services.length);
-  assert.equal(plan.sites.length,37);
+  assert.equal(plan.sites.length,43); // +print,homepage,singles,ai,gongbang,funding (2026-12-12 registry refresh)
   assert.deepEqual(plan.sites.map(x=>x.id),ecosystem.services.map(x=>x.id));
   const seen=new Set();
   for(const [i,item] of plan.sites.entries()){

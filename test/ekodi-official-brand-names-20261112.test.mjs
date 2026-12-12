@@ -53,8 +53,8 @@ test('management public header, release smoke and publishing health are consiste
 });
 test('first-party naming never promotes or reassigns a service',()=>{
   const services=json('config/ecosystem-services.json').services;
-  assert.equal(services.length,37);
-  const ids=services.map(x=>x.id);assert.equal(new Set(ids).size,37);
+  assert.equal(services.length,43); // 2026-12-12 registry refresh
+  const ids=services.map(x=>x.id);assert.equal(new Set(ids).size,43);
   for(const item of services) {
     assert.match(item.url,/^https:\/\/ekodi\.kr\//);
     assert.ok(['live','beta','preparing','planned'].includes(item.status));

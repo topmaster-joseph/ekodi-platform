@@ -272,6 +272,48 @@
       "mission": "우리는 흩어진 목소리와 현장의 이야기를 왜곡 없이 전하고, 보는 일이 이해와 참여로 이어지도록 돕는다.",
       "ownerScope": "ekodi-first-party",
       "publication": "requires-site-owned-release"
+    },
+    {
+      "id": "print",
+      "officialName": "에코디인쇄",
+      "mission": "우리는 작은 가게와 공동체가 전할 이야기를 손에 잡히는 인쇄물로 쉽고 정직하게 만들도록 돕는다.",
+      "ownerScope": "ekodi-first-party",
+      "publication": "requires-site-owned-release"
+    },
+    {
+      "id": "homepage",
+      "officialName": "에코디 홈페이지",
+      "mission": "우리는 매장과 교회와 단체가 스스로 관리하는 홈페이지로 이웃에게 자기 이야기를 전하도록 돕는다.",
+      "ownerScope": "ekodi-first-party",
+      "publication": "requires-site-owned-release"
+    },
+    {
+      "id": "singles",
+      "officialName": "에코디 동행",
+      "mission": "우리는 성인들이 서로를 존중하며 건강하게 만나고 함께 걸어갈 사람을 찾는 안전한 자리를 연다.",
+      "ownerScope": "ekodi-first-party",
+      "publication": "requires-site-owned-release"
+    },
+    {
+      "id": "ai",
+      "officialName": "에코디 모두의 AI",
+      "mission": "우리는 누구나 차별 없이 AI를 생활과 배움과 일에 쓰도록 쉽고 안전한 입구를 연다.",
+      "ownerScope": "ekodi-first-party",
+      "publication": "requires-site-owned-release"
+    },
+    {
+      "id": "gongbang",
+      "officialName": "에코디공방",
+      "mission": "우리는 사람이 가진 손재주와 생각이 AI와 함께 작품과 배움과 생업으로 이어지도록 돕는다.",
+      "ownerScope": "ekodi-first-party",
+      "publication": "requires-site-owned-release"
+    },
+    {
+      "id": "funding",
+      "officialName": "에코디 펀딩",
+      "mission": "우리는 선한 뜻을 가진 단체가 이웃의 후원을 투명하게 직접 받도록 돕는다.",
+      "ownerScope": "ekodi-first-party",
+      "publication": "requires-site-owned-release"
     }
   ]
 }
