@@ -130,6 +130,9 @@ function storedEntitlementSubject() {
 function rememberEntitlementSubject(value) {
   try { if (value) localStorage.setItem(ENTITLEMENT_SUBJECT_KEY, value); } catch {}
 }
+// MY-ENTITLEMENT-KO-20261206: role codes are shown in Korean, never as raw ids.
+const ROLE_LABELS = Object.freeze({ owner:'소유자', admin:'관리자', manager:'관리자', super_admin:'최고관리자', member:'구성원', staff:'담당자', viewer:'열람자', guest:'손님' });
+function roleLabel(role) { const key = String(role || 'member'); return ROLE_LABELS[key] || '구성원'; }
 function entitlementLevelClass(level) {
   return ['basic','additional','advanced','automation'].includes(String(level || '')) ? String(level) : 'basic';
 }
@@ -168,19 +171,19 @@ function renderEntitlementManager(data, { degraded = false } = {}) {
     acc[level] = (acc[level] || 0) + 1;
     return acc;
   }, {});
-  const options = subjects.map((subject) => `<option value="${esc(subject.id)}"${subject.id === selected.id ? ' selected' : ''}>${esc(subject.name)} · ${subject.type === 'person' ? '개인' : '기관·단체'}</option>`).join('');
+  const options = subjects.map((subject) => `<option value="${esc(subject.id)}"${subject.id === selected.id ? ' selected' : ''}>${esc(subject.type === 'person' ? '개인' : `${subject.name} · 기관·단체`)}</option>`).join('');
   const management = selected.canManage
     ? '이 주체의 구독·추가기능 변경 권한이 있습니다.'
     : '이 주체의 기능은 사용할 수 있지만 구독 변경은 권한 있는 담당자가 관리합니다.';
   host.innerHTML = `
     <div class="ai-entitlement-head">
-      <div><small>EKODI AI ENTITLEMENT</small><strong>AI 기능 이용권 · 개인과 기관을 구분해 한곳에서 관리</strong></div>
+      <div><small>AI 이용권</small><strong>개인·기관별 AI 기능 이용권</strong></div>
       <a href="https://ekodi.kr/ai/">모두의 AI →</a>
     </div>
     <div class="ai-entitlement-subject-row">
       <label for="aiEntitlementSubject">이용 주체</label>
       <select id="aiEntitlementSubject">${options}</select>
-      <span>${esc(selected.role || 'member')}</span>
+      <span>${esc(roleLabel(selected.role))}</span>
     </div>
     <p class="ai-entitlement-rule">같은 주체가 같은 AI 기능을 모두의 AI와 전문·개별 사이트에서 사용하면 이용권을 공유합니다. 사이트 고유 추가기능은 해당 사이트 범위로만 관리합니다.</p>
     <div class="ai-entitlement-counts">
