@@ -110,6 +110,8 @@ on:
       - 'test/modu-ai-status-route.test.mjs'
       - 'pillars-route.js'
       - 'test/pillars-route.test.mjs'
+      - 'checkin-route.js'
+      - 'test/checkin-route.test.mjs'
       - 'stats-route.js'
       - 'stats-foundry/**'
       - 'test/stats-route.test.mjs'
@@ -741,6 +743,7 @@ jobs:
           node --test test/cabinet-council-route.test.mjs
           node --test test/modu-ai-status-route.test.mjs
           node --test test/pillars-route.test.mjs
+          node --test test/checkin-route.test.mjs
           node --test test/stats-engine-unified.test.mjs test/stats-kosis.test.mjs test/stats-ecos.test.mjs test/stats-sgis.test.mjs test/stats-datagokr.test.mjs test/stats-route.test.mjs test/stats-analysis-engine.test.mjs test/stats-academic-engine.test.mjs test/stats-foundry-public-statistics.test.mjs
           node --test test/trend-route.test.mjs test/trend-eti-engine.test.mjs test/trend-brief.test.mjs
           node --test test/admin-subdomain-redirect-runtime.test.mjs
