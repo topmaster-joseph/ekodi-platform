@@ -18,7 +18,7 @@ export const BBQCG_PUBLIC_NAV = Object.freeze([
 export function renderBbqcgHeader(){
   const links=BBQCG_PUBLIC_NAV.map(item=>`<a href="${item.href}">${item.label}</a>`).join('');
   return `<header class="header" data-ekodi-user-header-root="bbqcg-v1"><div class="wrap head">
-<a class="logo" href="/bbqcg" aria-label="BBQ 무안청계점 홈"><span class="logo-mark" aria-hidden="true">BBQ</span><span class="logo-copy">BBQ 무안청계점</span></a>
+<a class="logo" href="/bbqcg" aria-label="BBQ 무안청계점 홈"><span class="logo-mark" aria-hidden="true">BBQ</span><span class="logo-copy">무안청계점</span></a>
 <a class="head-tel" href="tel:${BBQCG_STORE_PHONE.replace(/-/g,'')}" aria-label="매장 전화 ${BBQCG_STORE_PHONE}"><span aria-hidden="true">☎</span>${BBQCG_STORE_PHONE}</a>
 <nav class="nav" aria-label="주요 메뉴">${links}<span class="bbqcg-account-slot" data-ekodi-header-actions aria-label="회원 계정"></span></nav>
 </div></header>`;
@@ -61,7 +61,19 @@ body .header .head-tel span{font-size:.8em!important}
 /* bbqcg-header-no-overlap: logo and phone never shrink under each other */
 body .header .logo,body .header .head-tel{flex:0 0 auto!important}
 body .header .head-tel{margin:0 auto 0 4px!important}
-body .header .nav{flex:0 1 auto!important;gap:16px!important}
+body .header .nav{flex:0 1 auto!important;gap:16px!important;font-size:13px!important}
+body .header .nav>a,body .header .bbqcg-account-slot{flex:0 0 auto!important}
+body .header .nav a,body .header .bbqcg-account-slot a,body .header .bbqcg-account-slot span{font-size:13px!important}
+/* bbqcg-footer-v2: store contact left, links right; copyright and visit counts share one quiet bottom row */
+body .foot{padding:22px 0 18px!important}
+body .foot .foot-inner{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"brand links" "copy traffic"!important;align-items:center!important;column-gap:0!important;row-gap:14px!important}
+body .foot .foot-brand{grid-area:brand!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:baseline!important;justify-content:flex-start!important;gap:4px 18px!important;padding:0!important;border:0!important;text-align:left!important}
+body .foot .links{grid-area:links!important;justify-content:flex-end!important;gap:8px!important}
+body .foot .links a{display:inline-flex!important;align-items:center!important;min-height:34px!important;padding:6px 14px!important;border:1px solid #ffffff38!important;border-radius:999px!important}
+body .foot .links a:hover{background:#ffffff14!important;text-decoration:none!important}
+body .foot .foot-copy{grid-area:copy!important;align-self:stretch!important;display:flex!important;align-items:center!important;padding-top:12px!important;border-top:1px solid #ffffff24!important;font-size:12px!important;color:#b9bcd3!important}
+body footer.foot .foot-inner>.ekodi-footer-traffic{display:flex!important;flex-wrap:wrap!important;align-items:baseline!important;grid-area:traffic!important;grid-column:auto!important;justify-self:stretch!important;justify-content:flex-end!important;width:auto!important;margin:0!important;padding:12px 0 0 18px!important;border-top:1px solid #ffffff24!important;column-gap:18px!important;row-gap:2px!important;font-size:12px!important;opacity:.9!important;text-align:right!important}
+body footer.foot .foot-inner>.ekodi-footer-traffic .ekodi-footer-traffic__note{flex-basis:auto!important;margin:0!important;font-size:11px!important}
 body .header .nav a:not(:last-child):after{margin-left:16px!important}
 body .foot{padding:18px 0!important}
 body .foot .foot-tel{color:#fff!important;font-size:24px!important;font-weight:950!important;letter-spacing:-.01em!important;text-decoration:none!important;font-variant-numeric:tabular-nums!important}
@@ -83,9 +95,10 @@ body .foot address.foot-meta{font-style:normal!important;font-size:13px!importan
  body .header .nav::-webkit-scrollbar{display:none}
  body .header .nav a{padding:7px 0 10px!important}
  body .header .nav a:not(:last-child):after{margin-left:16px!important}
- body .foot .foot-inner{grid-template-columns:1fr!important;gap:14px!important;align-items:start!important}
- body .foot .foot-brand{align-items:flex-start!important;border:0!important;text-align:left!important;padding:0!important}
+ body .foot .foot-inner{grid-template-columns:1fr!important;grid-template-areas:"brand" "links" "copy" "traffic"!important;gap:10px!important;align-items:start!important}
+ body .foot .foot-brand{align-items:baseline!important;border:0!important;text-align:left!important;padding:0!important}
  body .foot .links{justify-content:flex-start!important}
+ body footer.foot .foot-inner>.ekodi-footer-traffic{justify-content:flex-start!important;padding:0!important;border-top:0!important;text-align:left!important}
 }
 @media(max-width:600px){
  body .header .wrap,body .foot .wrap{width:calc(100% - 32px)!important}

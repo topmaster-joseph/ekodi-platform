@@ -42,7 +42,10 @@ export function pizzamaruStoreMenu(rows){
   const groups=groupStoreMenu(rows,{order:PIZZAMARU_STORE_MENU_ORDER,aliases:{'클래식':'클래식(L)'}});
   const count=groups.reduce((sum,group)=>sum+group.items.length,0);
   if(!count)return '';
-  return `<div id="store-menu" class="rs-pm-full rs-pm-store"><div class="rs-section-head"><p class="rs-kicker">FULL MENU · 목포대점</p><h2>목포대점 판매 메뉴 <small>${count}개</small></h2><p>목포대점에서 실제 판매 중인 메뉴와 매장 가격입니다. 배달앱 가격·쿠폰·배달비는 각 주문 앱의 최종 화면이 기준입니다.</p></div>${storeQrOrderBanner('pizzamaru')}${renderStorePhotoMenu(groups,{idPrefix:'pm-store-menu',imageFor:pizzamaruMenuImage,brand:'피자마루',monogram:'PIZZA'})}</div>`;
+  // Same first-screen structure as BBQ 무안청계점 (owner direction 2026-12-12): the sales menu sits
+  // centre-left and the order guide (전화 주문 · QR 주문 · 배달앱) sits on the right.
+  const tel=PIZZAMARU_STORE_PHONE.replace(/-/g,'');
+  return `<div class="rs-pm-layout"><div id="store-menu" class="rs-pm-full rs-pm-store"><div class="rs-section-head"><p class="rs-kicker">FULL MENU · 목포대점</p><h2>목포대점 판매 메뉴 <small>${count}개</small></h2><p>실제 판매 중인 메뉴와 매장 가격입니다. 배달앱 가격·쿠폰·배달비는 각 앱 화면이 기준입니다.</p></div>${renderStorePhotoMenu(groups,{idPrefix:'pm-store-menu',imageFor:pizzamaruMenuImage,brand:'피자마루',monogram:'PIZZA'})}</div><aside class="rs-pm-side" aria-labelledby="pm-order-heading"><p class="rs-kicker">EASY ORDER</p><h2 id="pm-order-heading">간편 주문하기</h2><a class="rs-pm-call" href="tel:${tel}" aria-label="매장 전화 주문 ${PIZZAMARU_STORE_PHONE}"><i aria-hidden="true">☎</i><span><b>전화 주문</b><small>${PIZZAMARU_STORE_PHONE}</small></span><strong aria-hidden="true">›</strong></a>${storeQrOrderBanner('pizzamaru')}<!--pm-delivery--></aside></div>`;
 }
 function pizzamaruSocials(){
   return `<section id="social" class="rs-main rs-social"><div class="rs-shell"><div class="rs-section-head"><h2>피자마루 공식 소셜채널</h2></div><div class="rs-social-grid">${PIZZAMARU_SOCIALS.map((row)=>`<a class="rs-social-chip" href="${esc(row.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(row.label)} ↗</b><small>${esc(row.handle)}</small></a>`).join('')}</div></div></section>`;
@@ -52,7 +55,7 @@ export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
   const response=await renderV2(request,env,resolved,slug);
   if(!response.headers.get('content-type')?.includes('text/html'))return response;
   let html=await response.text();
-  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261212-v8';
+  const storefrontCssVersion=slug==='yogurt'?'20260912-yogurt-v4':'20261212-v9';
   html=html.replace('/_ekodi/space/restaurant-storefront.css?v=20260911-v1',`/_ekodi/space/storefront.css?v=${storefrontCssVersion}`);
   html=html.replace(`<html lang="ko" data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`,`<html lang="ko" data-store-page="${slug}"${slug==='pizzamaru'?' data-ekodi-progressive-home="off"':''} data-restaurant-theme="${slug==='pizzamaru'?'pizza':'yogurt'}">`);
   html=html.replace('<div class="rs-actions">',`<div class="rs-actions"><a class="rs-action primary" href="${slug==='pizzamaru'?'#all-menu':'#menu'}">메뉴·가격 보기</a>`);
@@ -65,6 +68,15 @@ export async function renderRestaurantStorefrontPage(request,env,resolved,slug){
     if(storeMenuHtml){html=html.replace('<a href="#menu">대표메뉴</a>','<a href="#menu">메뉴·가격</a>');html=html.replace('<nav class="rs-mobile"><a href="#all-menu">전체메뉴</a>','<nav class="rs-mobile"><a href="#store-menu">메뉴</a>');}
     // The store's full sales menu takes the place of the representative cards; the delivery-app order panel stays.
     if(storeMenuHtml)html=html.replace(/<div id="menu" class="rs-section-head">[\s\S]*?<aside id="order" class="rs-order-side">/,()=>`<span id="menu" class="rs-anchor"></span>${storeMenuHtml}<div class="rs-showcase rs-order-only"><aside id="order" class="rs-order-side">`);
+    // Move the delivery-app order links into the right-hand order guide next to the menu.
+    if(storeMenuHtml){
+      const delivery=html.match(/<div class="rs-showcase rs-order-only"><aside id="order" class="rs-order-side">([\s\S]*?)<\/aside><\/div>/);
+      if(delivery&&html.includes('<!--pm-delivery-->')){
+        html=html.replace(delivery[0],'');
+        // Keep the '배달앱 주문' heading: the release gate expects that phrase on /pizzamaru.
+        html=html.replace('<!--pm-delivery-->',()=>`<div id="order" class="rs-pm-delivery">${delivery[1]}</div>`);
+      }
+    }
     if(storeMenuHtml)html=html.replace('class="rs-action primary" href="#all-menu">메뉴·가격 보기','class="rs-action primary" href="#store-menu">메뉴·가격 보기');
     html=html.replace('<a href="#order">배달주문</a>','<a href="#order">배달주문</a><a href="#social">공식채널</a>');
     html=html.replace('<div id="store" class="rs-info">',`${pizzamaruFullMenu(catalog)}<div id="store" class="rs-info">`);
