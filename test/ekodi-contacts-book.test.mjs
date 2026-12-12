@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-light-7/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-dialog-9/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -341,4 +341,11 @@ test('blessing drafts address people by name and title from the dotted contact n
   const app = read('my/contacts/app.js');
   assert.match(app, /data-bless=/);
   assert.match(app, /kind:'text'/);
+});
+
+test('editor dialogs paint their own light and dark colors and keep checkboxes small', () => {
+  const css = read('my/contacts/styles.css');
+  assert.match(css, /\.ct-editor\{background:#fff;color:#17231d;color-scheme:light\}/);
+  assert.match(css, /\.ct-editor\{background:#16211b;color:#e9f1eb;color-scheme:dark\}/);
+  assert.match(css, /\.ct-editor input\[type=checkbox\],\.ct-main input\[type=checkbox\]\{width:auto/);
 });
