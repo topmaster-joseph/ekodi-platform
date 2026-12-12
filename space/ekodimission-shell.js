@@ -24,7 +24,8 @@
       Object.freeze({href:'/ekodimission/devotion',label:'묵상'}),
       Object.freeze({href:'/ekodimission#schedule',label:'일정'}),
       Object.freeze({href:'/ekodimission/live',label:'방송'}),
-      Object.freeze({href:'/ekodimission/activities',label:'활동'})
+      Object.freeze({href:'/ekodimission/activities',label:'활동'}),
+      Object.freeze({href:'/ekodimission/mission-trip',label:'선교여행'})
     ]),
     language:Object.freeze({
       sourceLocale,
