@@ -182,8 +182,8 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-care-6/);
-  assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512;color-scheme:dark\}/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-light-7/);
+  assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
 
@@ -312,4 +312,12 @@ test('care notes: targets by group, days since last contact, prayer kept separat
   assert.match(html, /data-tab="care"/);
   assert.match(html, /id="renamePreview"/);
   assert.match(read('my/contacts/app.js'), /\/api\/contacts\/groups\/rename/);
+});
+
+test('light mode paints its own paper so the shared navy workspace shell cannot hide the text', () => {
+  const css = read('my/contacts/styles.css');
+  const light = css.indexOf('html:has(body[data-ekodi-feature="contacts-book"]){background:#f5f7f3!important;color-scheme:light}');
+  const dark = css.indexOf('@media (prefers-color-scheme:dark)');
+  assert.ok(light > 0 && dark > light, 'light paint comes before the dark override');
+  assert.match(css, /body\.my-subpage\[data-ekodi-feature="contacts-book"\]\{background:#f5f7f3!important;color:#17231d!important\}/);
 });
