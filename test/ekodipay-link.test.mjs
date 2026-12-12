@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  createLink, listLinks, closeLink, cancelLinkPayment, saveSettlement, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
+  createLink, listLinks, closeLink, cancelLinkPayment, saveSettlement, reconcileLinkPayments, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
 } from '../ekodipay-link.js';
 // operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
 const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
@@ -350,4 +350,34 @@ test('settlement account: operator saves it in D1, shown only in the admin list,
   const { env: bare } = setup();
   bare.DB = { ...bare.DB, prepare: sql => /ekodipay_link_settings/.test(sql) ? { bind: () => ({ first: async () => { throw new Error('no such table'); } }) } : env.DB.prepare(sql) };
   assert.equal((await listLinks(bare, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).status, 200);
+});
+
+test('reconcile with Toss: read-only GET, external cancels synced, mismatches flagged, ledger otherwise untouched', async () => {
+  const { env, sqlite } = setup();
+  const a = (await paidOrder(env)).orderId;
+  const b = (await paidOrder(env)).orderId;
+  const c = (await paidOrder(env)).orderId;
+  const keyOf = id => sqlite.prepare('SELECT payment_key FROM ekodipay_link_payments WHERE id=?').get(id).payment_key;
+  sqlite.prepare("UPDATE ekodipay_link_payments SET payment_key=? WHERE id=?").run('pk_b_123456', b);
+  sqlite.prepare("UPDATE ekodipay_link_payments SET payment_key=? WHERE id=?").run('pk_c_123456', c);
+  const calls = [];
+  const toss = async (e, profile, path, opt) => {
+    calls.push({ path, method: opt?.method });
+    if (path.includes(keyOf(a))) return { orderId: a, status: 'DONE', totalAmount: 330000 };
+    if (path.includes('pk_b_123456')) return { orderId: b, status: 'CANCELED', totalAmount: 330000 };
+    return { orderId: c, status: 'PARTIAL_CANCELED', totalAmount: 330000 };
+  };
+  const call = (who = 'joseph@ekodi.kr', origin = ORIGIN) => reconcileLinkPayments(env, req(`${LINK_BASE}/api/payments/reconcile`, { method: 'POST', body: {}, origin }), { fetcher: user(who), toss });
+  assert.equal((await call('someone@gmail.com')).status, 403);
+  assert.equal((await call('joseph@ekodi.kr', 'https://evil.example')).status, 403);
+  assert.equal(calls.length, 0);
+  const out = await (await call()).json();
+  assert.equal(out.checked, 3); assert.equal(out.matched, 1);
+  assert.deepEqual(out.canceled, [b]);
+  assert.equal(out.attention.length, 1); assert.match(out.attention[0].reason, /부분 취소/);
+  assert.ok(calls.every(x => !x.method || x.method === 'GET'), 'Toss is only read');
+  const st = id => sqlite.prepare('SELECT status FROM ekodipay_link_payments WHERE id=?').get(id).status;
+  assert.equal(st(a), 'paid'); assert.equal(st(b), 'canceled'); assert.equal(st(c), 'paid');
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /토스와 대조/);
 });
