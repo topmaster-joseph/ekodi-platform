@@ -12,7 +12,7 @@
 .my-tabs{display:block;margin:1.2rem 0 0;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
 .my-tabs-inner{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.45rem}
 .my-tabs button{display:grid;gap:.15rem;justify-items:center;min-height:56px;padding:.55rem .4rem;border:1px solid var(--line);border-radius:.7rem;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;transition:background .15s,border-color .15s}
-.my-tabs button[hidden]{display:none}
+.my-tabs button[hidden]{display:none!important}
 .my-tabs button small{font-size:.6rem;font-weight:800;letter-spacing:.08em;color:var(--muted)}
 .my-tabs button strong{font-size:.86rem}
 .my-tabs button:hover{border-color:var(--accent)}
@@ -20,7 +20,7 @@
 .my-tabs button[aria-selected="true"] small{color:rgba(255,255,255,.78)}
 .my-tabs button[data-my-tab="prep"]{border-style:dashed}
 .my-panel{padding-top:1.2rem}
-.my-panel[hidden]{display:none}
+.my-panel[hidden]{display:none!important}
 .my-panel-heading h2{margin:0;font-size:1.35rem}
 .my-panel-heading p{margin:.25rem 0 .9rem;color:var(--muted);font-size:.86rem}
 .my-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
