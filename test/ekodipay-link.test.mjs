@@ -423,5 +423,21 @@ test('goods type per site: physical / digital / subscription are chosen per site
 test('deploy lane applies the ADD COLUMN migration only while the column is missing', () => {
   const wf = readFileSync(new URL('../.github/workflows/deploy-qtin-order.yml', import.meta.url), 'utf8');
   assert.match(wf, /pragma_table_info\('ekodipay_links'\) WHERE name='goods'/);
-  assert.match(wf, /if \[\[ "\$have" == "0" \]\]; then\n\s+npx --yes wrangler@\$\{WRANGLER_VERSION\} d1 execute ekodi-auth --remote --config wrangler\.qtin-order\.toml --file migrations\/202612121100_ekodipay_link_goods\.sql/);
+  assert.match(wf, /if \[\[ "\$have" == "0" \]\]; then\n\s+npx --yes wrangler@\$\{WRANGLER_VERSION\} d1 execute ekodi-auth --remote --config wrangler\.qtin-order\.toml --command "ALTER TABLE ekodipay_links ADD COLUMN goods TEXT NOT NULL DEFAULT 'physical'"/);
+});
+
+test('registered migrations re-run safely on the production DB where goods already exists (Control API lane, 2026-12-12)', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const create = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8');
+  const goods = readFileSync(new URL('../migrations/202612121100_ekodipay_link_goods.sql', import.meta.url), 'utf8');
+  // 운영: 예전 CREATE(열 없음) + QTIN 경로가 직접 ADD COLUMN → 등록 마이그레이션이 다시 돌아도 실패하지 않아야 한다.
+  const prod = new DatabaseSync(':memory:');
+  prod.exec(create.replace(/\n\s*goods TEXT[^\n]*/, ''));
+  prod.exec("ALTER TABLE ekodipay_links ADD COLUMN goods TEXT NOT NULL DEFAULT 'physical'");
+  prod.exec(goods);
+  // 새 DB: 두 파일만으로 goods 열을 가진다.
+  const fresh = new DatabaseSync(':memory:');
+  fresh.exec(create); fresh.exec(goods);
+  assert.equal(fresh.prepare("SELECT COUNT(*) n FROM pragma_table_info('ekodipay_links') WHERE name='goods'").get().n, 1);
+  assert.doesNotMatch(goods.replace(/--[^\n]*/g, ''), /ALTER\s+TABLE/i);
 });
