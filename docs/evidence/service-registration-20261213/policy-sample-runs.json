@@ -1,0 +1,48 @@
+{
+  "contract": "ekodi.capability-sample.v1",
+  "runner": "capability-sample-runtime.js runCapabilitySample (synthetic_only, no side effects)",
+  "node": "v22.23.5",
+  "runAt": "2026-12-12T17:03:16.318Z",
+  "runs": {
+    "policy-stage-evidence-synthetic": [
+      {
+        "runId": "sample-policy-stage-evidence-synthetic-af786be1bb86",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T17:03:16.317Z",
+        "stage": "announcement",
+        "passedModules": 5,
+        "moduleCount": 5,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      },
+      {
+        "runId": "sample-policy-stage-evidence-synthetic-47a6e2f20841",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T17:03:16.318Z",
+        "stage": "legislation",
+        "passedModules": 5,
+        "moduleCount": 5,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      },
+      {
+        "runId": "sample-policy-stage-evidence-synthetic-aeaee0cfefda",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T17:03:16.318Z",
+        "stage": "application",
+        "passedModules": 5,
+        "moduleCount": 5,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      }
+    ]
+  },
+  "negativeControl": {
+    "stage": "implementation",
+    "evidenceKind": "official_statement",
+    "state": "sample_blocked"
+  }
+}

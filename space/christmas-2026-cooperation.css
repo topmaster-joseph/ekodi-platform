@@ -1,7 +1,7 @@
 /* 우리 동네, 함께 만드는 성탄 — cooperation hub (mission & church share one style). */
 .coop-page{box-sizing:border-box;width:min(100%,1120px);margin:0 auto;padding:0 16px 48px;color:#172019;line-height:1.6;font-size:17px;word-break:keep-all;overflow-wrap:anywhere}
 .coop-page *{box-sizing:border-box}
-.coop-subnav{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin:0 0 12px;background:#f7f3eaf2;backdrop-filter:blur(6px);scrollbar-width:none}
+.coop-subnav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;padding:10px 0;margin:0 0 12px;background:#f7f3eaf2;backdrop-filter:blur(6px);scrollbar-width:none}
 .coop-subnav::-webkit-scrollbar{display:none}
 .coop-subnav a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border:1px solid #ded8ca;border-radius:999px;background:#fff;color:#223c2c;font-size:15px;font-weight:700;text-decoration:none;white-space:nowrap}
 .coop-subnav a[aria-current="page"]{background:#264b39;border-color:#264b39;color:#fff}
