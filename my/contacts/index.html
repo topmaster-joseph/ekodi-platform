@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-setup-1">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-care-6">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -28,6 +28,7 @@
     <nav id="tabs" class="ct-tabs" role="tablist" aria-label="주소록 메뉴" hidden>
       <button type="button" role="tab" data-tab="upcoming" aria-selected="true">다가오는 기념일</button>
       <button type="button" role="tab" data-tab="list" aria-selected="false">주소록 <span id="countBadge"></span></button>
+      <button type="button" role="tab" data-tab="care" aria-selected="false">돌봄 <span id="careBadge"></span></button>
       <button type="button" role="tab" data-tab="google" aria-selected="false">구글 연동</button>
     </nav>
 
@@ -43,7 +44,22 @@
         <select id="groupFilter" aria-label="분류"><option value="">전체 분류</option></select>
         <button id="addButton" type="button" class="primary">+ 새 연락처</button>
       </div>
+      <div id="groupChips" class="ct-chips" aria-label="분류별 보기"></div>
+      <details id="groupTools" class="ct-setup ct-tools">
+        <summary>분류 관리 — 이름 앞부분까지 함께 바뀝니다</summary>
+        <div class="ct-row"><select id="renameFrom" aria-label="바꿀 분류"></select><span>→</span><input id="renameTo" maxlength="30" placeholder="새 분류 이름(비우면 분류 없앰)" aria-label="새 분류 이름"></div>
+        <div class="ct-row"><button id="renamePreview" type="button" class="ghost">미리보기</button><button id="renameApply" type="button" class="primary" disabled>바꾸기</button><button id="careGroup" type="button" class="ghost">이 분류를 돌봄 대상으로</button></div>
+        <p id="renameState" class="ct-status"></p>
+      </details>
       <ul id="entryList" class="ct-list"></ul>
+      <p id="listMore" class="ct-muted" hidden></p>
+    </section>
+
+    <section id="care" class="ct-panel" data-panel="care" hidden>
+      <div class="ct-row"><label>연락한 지 <select id="careDays"><option value="30">30일</option><option value="60">60일</option><option value="90" selected>90일</option><option value="180">180일</option></select> 넘은 분</label>
+        <label class="ct-check"><input id="careAll" type="checkbox"> 돌봄 대상 전체 보기</label></div>
+      <p class="ct-muted">돌봄 기록은 본인만 보며 Google 주소록으로 보내지 않습니다. 매주 주일 08:00에 연락할 분을 휴대폰으로 알려 드립니다.</p>
+      <ol id="careList" class="ct-upcoming"></ol>
     </section>
 
     <section id="google" class="ct-panel" data-panel="google" hidden>
@@ -87,6 +103,11 @@
           <ul id="eventRows"></ul>
           <button id="addEvent" type="button" class="ghost">+ 기념일 추가</button>
         </fieldset>
+        <fieldset class="ct-events" id="careBox"><legend>돌봄 기록 <label class="ct-check"><input id="careTarget" type="checkbox"> 돌봄 대상</label></legend>
+          <div class="ct-row"><select id="careKind" aria-label="종류"><option value="call">전화</option><option value="text">문자</option><option value="visit">심방</option><option value="meet">만남</option><option value="prayer">기도제목</option><option value="other">기타</option></select>
+            <input id="careOn" type="date" aria-label="날짜"><input id="careNote" maxlength="1000" placeholder="메모·기도제목" aria-label="메모"><button id="careAdd" type="button" class="ghost">기록</button></div>
+          <ul id="careNotes" class="ct-notes"></ul>
+        </fieldset>
         <p id="editorStatus" class="ct-status"></p>
         <div class="ct-row ct-actions">
           <button id="deleteEntry" type="button" class="ghost danger" hidden>삭제</button>
@@ -98,6 +119,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-sync-5"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-care-6"></script>
 </body>
 </html>

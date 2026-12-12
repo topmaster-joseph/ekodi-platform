@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-setup-1/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-care-6/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -246,4 +246,70 @@ test('overlapping syncs for the same person do not collide on the same Google co
   assert.equal(again.busy, undefined);
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM contacts_book_entries WHERE google_resource_name='people/c9'").get().n, 1);
   assert.match(read('my/contacts/app.js'), /if\(r\.busy\)/);
+});
+
+test('group is the first word of the name and editing the group rewrites the name prefix', async () => {
+  const { nameGroup, withNameGroup } = await import('../ekodi-contacts.js');
+  assert.equal(nameGroup('가족.조카.김현준.카츠림.큐티'), '가족');
+  assert.equal(nameGroup('가족조카.황수빈.황이주'), '가족조카');
+  assert.equal(nameGroup('홍길동'), '');
+  assert.equal(withNameGroup('가족조카.황수빈.황이주', '가족'), '가족.황수빈.황이주');
+  assert.equal(withNameGroup('홍길동', '교회'), '교회.홍길동');
+  assert.equal(withNameGroup('교회.홍길동', ''), '홍길동');
+  assert.equal(normalizeEntry({ name: '가족조카.황수빈', group: '가족' }).name, '가족.황수빈');
+  assert.equal(normalizeEntry({ name: '로뎀.박성관목사' }).group, '로뎀');
+  assert.equal(googlePersonToEntry({ names: [{ displayName: '로뎀.박성관목사.고양순' }] }).group, '로뎀');
+});
+
+test('renaming a group previews, then renames every name prefix and queues Google updates', async () => {
+  const { renameGroup } = await import('../ekodi-contacts.js');
+  const env = await seededEnv();
+  const ins = env.DB.raw.prepare("INSERT INTO contacts_book_entries (id,owner_key,name,group_label,google_resource_name,created_at,updated_at) VALUES (?,?,?,?,?,'x','x')");
+  ins.run('a', 'u1', '가족조카.황수빈', '가족조카', 'people/a');
+  ins.run('b', 'u1', '가족조카.황이주', '가족조카', null);
+  ins.run('c', 'u1', '교회.홍길동', '교회', 'people/c');
+  const preview = await renameGroup(env.DB, ['u1'], '가족조카', '가족');
+  assert.equal(preview.count, 2); assert.equal(preview.applied, undefined);
+  assert.deepEqual(preview.samples[0], { before: '가족조카.황수빈', after: '가족.황수빈' });
+  assert.equal(env.DB.raw.prepare("SELECT name FROM contacts_book_entries WHERE id='a'").get().name, '가족조카.황수빈', 'preview changes nothing');
+  await renameGroup(env.DB, ['u1'], '가족조카', '가족', { apply: true, linked: true });
+  const rows = env.DB.raw.prepare("SELECT id,name,group_label,local_dirty FROM contacts_book_entries ORDER BY id").all().map(r => ({ ...r }));
+  assert.deepEqual(rows, [
+    { id: 'a', name: '가족.황수빈', group_label: '가족', local_dirty: 1 },
+    { id: 'b', name: '가족.황이주', group_label: '가족', local_dirty: 1 },
+    { id: 'c', name: '교회.홍길동', group_label: '교회', local_dirty: 0 },
+  ]);
+});
+
+test('care notes: targets by group, days since last contact, prayer kept separate, Sunday push once', async () => {
+  const { setCareTargets, careTargets, careDueList } = await import('../ekodi-contacts.js');
+  const env = await seededEnv();
+  const ins = env.DB.raw.prepare("INSERT INTO contacts_book_entries (id,owner_key,name,group_label,phones,created_at,updated_at) VALUES (?,?,?,?,?,'x','x')");
+  const A = '11111111-1111-1111-1111-11111111111a', B = '11111111-1111-1111-1111-11111111111b', C = '11111111-1111-1111-1111-11111111111c';
+  ins.run(A, 'u1', '교회.김성도', '교회', '[{"value":"010-1"}]');
+  ins.run(B, 'u1', '교회.이성도', '교회', '[]');
+  ins.run(C, 'u1', '가족.박조카', '가족', '[]');
+  assert.equal(await setCareTargets(env.DB, 'u1', ['u1'], { group: '교회', on: true }), 2);
+  const note = env.DB.raw.prepare("INSERT INTO contacts_book_care_notes (id,entry_id,owner_key,kind,note,happened_on,created_at) VALUES (?,?,?,?,?,?,'x')");
+  note.run('n1', A, 'u1', 'visit', '', '2026-12-01', );
+  note.run('n2', A, 'u1', 'prayer', '어머니 건강', '2026-12-05');
+  note.run('n3', B, 'u1', 'call', '', '2026-08-01');
+  const now = new Date('2026-12-12T23:03:00Z'); // 2026-12-13(일) 08:03 KST
+  const targets = await careTargets(env.DB, ['u1'], { now });
+  assert.deepEqual(targets.map(t => [t.name, t.daysSince, t.lastKind]), [['교회.이성도', 134, '전화'], ['교회.김성도', 12, '심방']]);
+  assert.equal(targets[1].prayer, '어머니 건강');
+  assert.deepEqual(careDueList(targets, 90).map(t => t.name), ['교회.이성도']);
+  const sent = [];
+  const push = async (_e, m) => { sent.push(m); return { ok: true }; };
+  env.DB.raw.prepare('UPDATE contacts_book_owners SET last_pull_at=?').run(now.toISOString());
+  await runContactsSchedule(env, { now, push });
+  await runContactsSchedule(env, { now, push });
+  const care = sent.filter(m => m.targetPath === '/my/contacts/#care');
+  assert.equal(care.length, 1);
+  assert.match(care[0].title, /이번 주 연락할 분 1명/);
+  assert.match(care[0].body, /교회\.이성도\(134일\)/);
+  const html = read('my/contacts/index.html');
+  assert.match(html, /data-tab="care"/);
+  assert.match(html, /id="renamePreview"/);
+  assert.match(read('my/contacts/app.js'), /\/api\/contacts\/groups\/rename/);
 });

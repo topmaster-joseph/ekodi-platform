@@ -9,6 +9,8 @@ const KIND={birthday:'생일',anniversary:'결혼기념일',memorial:'기일',ot
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 let state={entries:[],upcoming:[],google:{accounts:[]},reminders:{}};
 let editing=null;
+const LIST_LIMIT=200;
+let careState={targets:[],threshold:90};
 const ERR={MAIL_GOOGLE_NOT_CONFIGURED:'Google 연결 열쇠 미등록(위 노란 상자)',CONTACTS_SCOPE_REQUIRED:'주소록 권한 연결 필요',MAIL_ACCOUNT_NOT_CONNECTED:'구글 권한 연결 필요',CONTACTS_GOOGLE_NOT_LINKED:'Google 계정 선택 필요'};
 
 const returnTo=new URL(location.href);returnTo.hash='';
@@ -35,6 +37,7 @@ function selectTab(name){
   document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));
   document.querySelectorAll('[data-panel]').forEach(p=>{p.hidden=p.dataset.panel!==name});
   if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
+  if(name==='care')loadCare().catch(e=>status('notice',e.message,'err'));
 }
 const dday=n=>n===0?'오늘':`D-${n}`;
 const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return `${m}월 ${d}일`+(new Date(Date.UTC(y,m-1,d)).getUTCDay()===0?'(일)':'')};
@@ -51,9 +54,16 @@ function renderList(){
   const cur=$('groupFilter').value;
   $('groupFilter').innerHTML='<option value="">전체 분류</option>'+groups.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
   $('groupOptions').innerHTML=groups.map(x=>`<option value="${esc(x)}">`).join('');
-  const rows=state.entries.filter(e=>(!g||e.group===g)&&(!q||[e.name,e.group,e.organization,...e.phones.map(p=>p.value)].join(' ').toLowerCase().includes(q)));
+  const counts=new Map();for(const e of state.entries)if(e.group)counts.set(e.group,(counts.get(e.group)||0)+1);
+  const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,24);
+  $('groupChips').innerHTML=`<button type="button" data-group="" aria-pressed="${!g}">전체 ${state.entries.length}</button>`+top.map(([x,n])=>`<button type="button" data-group="${esc(x)}" aria-pressed="${x===g}">${esc(x)} ${n}</button>`).join('');
+  const rf=$('renameFrom').value;
+  $('renameFrom').innerHTML=[...counts].sort((a,b)=>a[0].localeCompare(b[0],'ko')).map(([x,n])=>`<option value="${esc(x)}"${x===(rf||g)?' selected':''}>${esc(x)} (${n})</option>`).join('');
+  const all=state.entries.filter(e=>(!g||e.group===g)&&(!q||[e.name,e.group,e.organization,...e.phones.map(p=>p.value)].join(' ').toLowerCase().includes(q)));
+  const rows=all.slice(0,LIST_LIMIT);
+  $('listMore').hidden=all.length<=LIST_LIMIT;$('listMore').textContent=`${all.length}명 중 ${LIST_LIMIT}명만 보여 드립니다. 검색이나 분류로 좁혀 보세요.`;
   $('countBadge').textContent=`(${state.entries.length})`;
-  $('entryList').innerHTML=rows.length?rows.map(e=>`<li><div><strong>${esc(e.name)}${e.group?`<span class="ct-chip">${esc(e.group)}</span>`:''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([e.organization,e.title].filter(Boolean).join(' · '))}${e.events.length?` · ${esc(e.events.map(eventText).join(', '))}`:''}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
+  $('entryList').innerHTML=rows.length?rows.map(e=>`<li><div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
 }
 function renderGoogle(){
   const g=state.google,sel=$('googleAccount');
@@ -100,6 +110,7 @@ async function load(){
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
   if(state.me){$('whoami').hidden=false;$('whoami').innerHTML=`로그인 계정: <b>${esc(state.me)}</b> · <a href="${esc(switchUrl())}">계정 바꾸기</a>`}
   renderUpcoming();renderList();renderGoogle();
+  api('/api/contacts/care?days=90').then(c=>{$('careBadge').textContent=c.due?`(${c.due})`:''}).catch(()=>{});
 }
 
 // ---------- 편집 ----------
@@ -125,6 +136,7 @@ function openEditor(entry=null){
   f.organization.value=entry?.organization||'';f.title.value=entry?.title||'';f.group.value=entry?.group||'';f.address.value=entry?.address||'';f.memo.value=entry?.memo||'';
   $('eventRows').replaceChildren(...(entry?.events?.length?entry.events.map(eventRow):[]));
   $('deleteEntry').hidden=!entry;status('editorStatus','');
+  loadCareNotes(entry);
   $('editor').showModal();
 }
 function collect(){
@@ -134,6 +146,11 @@ function collect(){
     events:[...$('eventRows').children].map(li=>{const v=n=>li.querySelector(`[name=${n}]`);return{kind:v('kind').value,calendar:v('calendar').value,month:Number(v('month').value),day:Number(v('day').value),year:v('year').value?Number(v('year').value):null,label:v('label').value,remindDays:Number(v('remindDays').value),leap:v('leap').checked}})};
 }
 $('addEvent').addEventListener('click',()=>$('eventRows').append(eventRow()));
+// 이름 맨 앞 단어(점 앞)가 분류 — 두 칸이 서로 맞춰진다.
+const nameGroup=n=>{const s=String(n||'').trim(),i=s.indexOf('.');return i>0&&i<s.length-1?s.slice(0,i).trim():''};
+const withGroup=(n,g)=>{const s=String(n||'').trim(),cur=nameGroup(s),rest=cur?s.slice(s.indexOf('.')+1).trim():s;g=String(g||'').replace(/\./g,'').trim();return g?`${g}.${rest}`:rest};
+$('editorForm').name.addEventListener('input',ev=>{$('editorForm').group.value=nameGroup(ev.target.value)});
+$('editorForm').group.addEventListener('input',ev=>{$('editorForm').name.value=withGroup($('editorForm').name.value,ev.target.value)});
 $('cancelEditor').addEventListener('click',()=>$('editor').close());
 $('editorForm').addEventListener('submit',async ev=>{
   ev.preventDefault();
@@ -151,6 +168,60 @@ $('deleteEntry').addEventListener('click',async()=>{
 $('addButton').addEventListener('click',()=>openEditor());
 $('entryList').addEventListener('click',ev=>{const id=ev.target?.dataset?.edit;if(id)openEditor(state.entries.find(e=>e.id===id))});
 $('search').addEventListener('input',renderList);$('groupFilter').addEventListener('change',renderList);
+$('groupChips').addEventListener('click',ev=>{const b=ev.target.closest('[data-group]');if(!b)return;$('groupFilter').value=b.dataset.group;$('renameFrom').value=b.dataset.group||$('renameFrom').value;renderList()});
+const careSet=()=>new Set(state.careIds||[]);
+// ---------- 분류 관리 ----------
+let renamePlan=null;
+async function renameCall(apply){return api('/api/contacts/groups/rename',{method:'POST',body:JSON.stringify({from:$('renameFrom').value,to:$('renameTo').value.trim(),apply})})}
+$('renamePreview').addEventListener('click',async()=>{
+  try{const r=await renameCall(false);renamePlan=r;$('renameApply').disabled=!r.count;
+    status('renameState',r.count?`${r.count}명의 이름이 바뀝니다. 예) ${r.samples.map(x=>`${x.before} → ${x.after}`).join(' / ')}`:'바뀔 이름이 없습니다.',r.count?'':'err')}
+  catch(e){status('renameState',e.message,'err')}
+});
+$('renameTo').addEventListener('input',()=>{$('renameApply').disabled=true;renamePlan=null});
+$('renameFrom').addEventListener('change',()=>{$('renameApply').disabled=true;renamePlan=null});
+$('renameApply').addEventListener('click',async()=>{
+  if(!renamePlan||!confirm(`「${renamePlan.from}」 분류 ${renamePlan.count}명의 이름 앞부분을 「${renamePlan.to||'(분류 없음)'}」(으)로 바꿉니다. 구글 주소록 이름도 함께 바뀝니다.`))return;
+  try{const r=await renameCall(true);status('renameState',`${r.count}명을 바꿨습니다. 구글 주소록에 반영합니다…`,'ok');$('renameApply').disabled=true;$('groupFilter').value=r.to||'';await load();if(state.google.linkedAccountId)syncAll()}
+  catch(e){status('renameState',e.message,'err')}
+});
+$('careGroup').addEventListener('click',async()=>{
+  const g=$('renameFrom').value;if(!g)return;
+  try{const r=await api('/api/contacts/care/targets',{method:'POST',body:JSON.stringify({group:g,on:true})});status('renameState',`「${g}」 ${r.changed}명을 돌봄 대상에 넣었습니다.`,'ok');await load()}
+  catch(e){status('renameState',e.message,'err')}
+});
+// ---------- 돌봄 ----------
+const today=()=>{const d=new Date(Date.now()+9*3600e3);return d.toISOString().slice(0,10)};
+async function loadCare(){
+  careState=await api(`/api/contacts/care?days=${$('careDays').value}`);
+  $('careBadge').textContent=careState.due?`(${careState.due})`:'';
+  const list=$('careAll').checked?careState.targets:careState.targets.filter(t=>t.daysSince===null||t.daysSince>=careState.threshold);
+  $('careList').innerHTML=list.length?list.map(t=>`<li><span class="ct-dday">${t.daysSince===null?'처음':`${t.daysSince}일`}</span><strong>${esc(t.name)}</strong><small>${t.lastOn?`마지막 ${esc(t.lastKind||'')} ${esc(t.lastOn)}`:'아직 기록 없음'}${t.prayer?` · 기도: ${esc(t.prayer)}`:''}</small>
+    <span class="ct-care-actions">${t.phone?`<a class="tel" href="tel:${esc(t.phone.replace(/[^0-9+]/g,''))}">전화</a><a class="tel" href="sms:${esc(t.phone.replace(/[^0-9+]/g,''))}">문자</a>`:''}<button type="button" class="ghost" data-care-done="${esc(t.entryId)}">오늘 연락함</button><button type="button" class="ghost" data-edit="${esc(t.entryId)}">기록</button></span></li>`).join('')
+    :`<li><span class="ct-dday">✓</span><strong>${careState.targets.length?'연락이 밀린 분이 없습니다':'아직 돌봄 대상이 없습니다'}</strong><small>${careState.targets.length?'잘 돌보고 계십니다.':'주소록 → 분류 관리에서 「이 분류를 돌봄 대상으로」를 누르거나, 연락처 편집에서 「돌봄 대상」을 체크하세요.'}</small></li>`;
+}
+$('careDays').addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
+$('careAll').addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
+$('careList').addEventListener('click',async ev=>{
+  const done=ev.target?.dataset?.careDone,edit=ev.target?.dataset?.edit;
+  if(edit){openEditor(state.entries.find(e=>e.id===edit));return}
+  if(!done)return;ev.target.disabled=true;
+  try{await api(`/api/contacts/${done}/care`,{method:'POST',body:JSON.stringify({kind:'call',on:today(),note:''})});await loadCare()}catch(e){status('notice',e.message,'err')}
+});
+async function loadCareNotes(entry){
+  $('careOn').value=today();$('careNote').value='';$('careNotes').innerHTML='';$('careTarget').checked=false;
+  $('careBox').hidden=!entry;if(!entry)return;
+  try{const r=await api(`/api/contacts/${entry.id}/care`);$('careTarget').checked=r.target;
+    $('careNotes').innerHTML=r.notes.map(n=>`<li><span><b>${esc(n.on)} ${esc(n.kindLabel)}</b> ${esc(n.note)}</span><button type="button" class="ghost danger" data-note="${esc(n.id)}" aria-label="기록 삭제">✕</button></li>`).join('')||'<li><span class="ct-muted">아직 기록이 없습니다.</span></li>'}
+  catch(e){status('editorStatus',e.message,'err')}
+}
+$('careAdd').addEventListener('click',async()=>{
+  if(!editing)return;
+  try{await api(`/api/contacts/${editing.id}/care`,{method:'POST',body:JSON.stringify({kind:$('careKind').value,on:$('careOn').value,note:$('careNote').value})});await loadCareNotes(editing);state.careIds=[...careSet().add(editing.id)];loadCare().catch(()=>{})}
+  catch(e){status('editorStatus',e.message,'err')}
+});
+$('careNotes').addEventListener('click',async ev=>{const id=ev.target?.dataset?.note;if(!id)return;try{await api(`/api/contacts/care/notes/${id}`,{method:'DELETE'});await loadCareNotes(editing);loadCare().catch(()=>{})}catch(e){status('editorStatus',e.message,'err')}});
+$('careTarget').addEventListener('change',async()=>{if(!editing)return;try{await api('/api/contacts/care/targets',{method:'POST',body:JSON.stringify({entryIds:[editing.id],on:$('careTarget').checked})});await load()}catch(e){status('editorStatus',e.message,'err')}});
 $('upcomingDays').addEventListener('change',()=>load().catch(e=>status('notice',e.message,'err')));
 document.querySelector('#tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab)});
 
@@ -180,12 +251,14 @@ async function syncAll(){
   try{
     const id=Number($('googleAccount').value);if(id&&id!==state.google.linkedAccountId)await link(id);
     const total={pulled:0,created:0,updated:0,deleted:0,removed:0};let waits=0;
-    for(let round=1;round<=40;round+=1){
+    for(let round=1;round<=120;round+=1){
       status('googleStatus',`동기화 중… (${round}회차, 가져옴 ${total.pulled}건)`);
       const r=await api('/api/contacts/google/sync',{method:'POST',body:'{}'});
       if(r.busy){status('googleStatus','다른 동기화가 진행 중이라 잠시 기다립니다…');await new Promise(res=>setTimeout(res,4000));round-=1;if(++waits>30)throw new Error('동기화가 오래 걸리고 있습니다. 잠시 뒤 다시 눌러 주세요.');continue}
       for(const k of Object.keys(total))total[k]+=Number(r[k]||0);
-      if(r.complete)break;
+      if(r.rateLimited){status('googleStatus',`구글 쓰기 한도에 닿아 30초 쉬었다 이어갑니다… (남은 ${r.pendingPush}건)`);await new Promise(res=>setTimeout(res,30000));continue}
+      if(r.complete&&!r.pendingPush)break;
+      if(r.complete)status('googleStatus',`구글로 보내는 중… 남은 ${r.pendingPush}건`);
     }
     status('googleStatus',`동기화 완료 · 가져옴 ${total.pulled} · 보냄(새로 ${total.created}, 수정 ${total.updated}, 삭제 ${total.deleted}) · Google에서 삭제 ${total.removed}`,'ok');
   }catch(error){status('googleStatus',error.code==='PEOPLE_API_DISABLED'?'Google Cloud에서 People API 사용 설정이 필요합니다(관리자 조치).':error.message,'err')}
@@ -204,7 +277,7 @@ async function start(){
   if(!signedIn){status('notice','로그인하면 내 주소록이 열립니다. 주소록은 본인만 볼 수 있습니다.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
   const q=new URLSearchParams(location.search);
   try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');return}
-  const initial=['upcoming','list','google'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
+  const initial=['upcoming','list','care','google'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
   if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
   else selectTab(initial);
