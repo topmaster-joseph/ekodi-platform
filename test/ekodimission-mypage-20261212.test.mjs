@@ -32,3 +32,8 @@ test('mypage HTML carries no 준비중 text (production verifier rule); the live
   const page=await read('space/ekodimission-my.page');
   assert.doesNotMatch(page,/준비\s*중/);
 });
+
+test('hidden tabs stay hidden against mobile header button rules', async()=>{
+  const css=await read('space/ekodimission-my.css');
+  assert.match(css,/\.my-tabs button\[hidden\]\{display:none!important\}/);
+});
