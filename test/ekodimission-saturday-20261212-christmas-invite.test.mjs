@@ -30,3 +30,13 @@ test('Saturday GET skips idempotent writes when the calendar is already current'
   assert.match(s,/AS has_until/);
   assert.match(s,/if\(need&&Number\(need\.has_until\)>0&&Number\(need\.stale\)===0&&Number\(need\.fix\)===0\)return;/);
 });
+
+test('Saturday title carries a live link that is inert outside the meeting window', async()=>{
+  const s=await read('space/ekodimission-saturday.js');
+  assert.match(s,/const LIVE_HREF='\/ekodimission\/live';/);
+  assert.match(s,/from:start-10\*60e3,to:start\+150\*60e3/);
+  assert.match(s,/live\.removeAttribute\('href'\);live\.setAttribute\('aria-disabled','true'\)/);
+  assert.match(s,/'라이브 · 준비중'/);
+  const css=await read('space/ekodimission.css');
+  assert.match(css,/\.mission-saturday-live\.is-waiting\{[^}]*pointer-events:none/);
+});
