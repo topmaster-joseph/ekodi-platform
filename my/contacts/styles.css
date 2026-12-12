@@ -57,10 +57,21 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-setup ol{margin:0;padding-left:1.2em;display:grid;gap:4px;line-height:1.45}
 .ct-setup input{flex:1 1 200px;min-width:0}
 
+/* 밝은 모드: 공통 셸(workspace.css)이 /my 화면 바탕을 남색으로 칠하는데 글자는 진초록이라 PC에서 안 보였다.
+ * 주소록은 바탕·글자를 직접 칠한다(어두운 모드 블록이 아래에서 덮어쓴다). */
+html:has(body[data-ekodi-feature="contacts-book"]){background:#f5f7f3!important;color-scheme:light}
+body.my-subpage[data-ekodi-feature="contacts-book"]{background:#f5f7f3!important;color:#17231d!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main h1,.ct-main h2,.ct-main strong,.ct-main label,.ct-main li,.ct-main p,.ct-dday){color:#17231d}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{background:#f5f7f3}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{background:#fff;color:#17231d;border-color:rgba(23,35,29,.25)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button[aria-selected="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-upcoming li,.ct-list li){background:#fff}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main input,.ct-main select,.ct-main textarea){background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
+
 /* 어두운 모드: 화면이 직접 어두운 색을 칠해서, 삼성 인터넷 등 휴대폰 브라우저의 강제 어둡게 하기가
  * 밝은 디자인을 뒤집어 어두운 배경 위에 진초록 글자가 남는 문제를 막는다(문자 연결 화면과 같은 방식). */
 @media (prefers-color-scheme:dark){
-html:has(body[data-ekodi-feature="contacts-book"]){background:#0f1512;color-scheme:dark}
+html:has(body[data-ekodi-feature="contacts-book"]){background:#0f1512!important;color-scheme:dark}
 body.my-subpage[data-ekodi-feature="contacts-book"]{--comfort-ink:#e9f1eb;--comfort-muted:#b3c2b8;--comfort-paper:#16211b;--ink:#e9f1eb;--muted:#b3c2b8;--user-ink:#e9f1eb;--user-muted:#b3c2b8;--user-bg:#0f1512;--user-paper:#16211b;--my-ink:#e9f1eb;--my-muted:#b3c2b8;background:#0f1512!important;color:#e9f1eb!important}
 body.my-subpage[data-ekodi-feature="contacts-book"] .topbar{background:rgba(15,21,18,.94)!important;border-bottom-color:rgba(255,255,255,.08)!important;box-shadow:none!important}
 body.my-subpage[data-ekodi-feature="contacts-book"] .topbar :is(a,strong,nav,button){color:#e9f1eb!important}
