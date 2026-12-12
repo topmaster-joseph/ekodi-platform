@@ -11,7 +11,8 @@ const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url)
 const PII = /(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})|([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/;
 
 const migration = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8')
-  + readFileSync(new URL('../migrations/202612120900_ekodipay_link_settings.sql', import.meta.url), 'utf8');
+  + readFileSync(new URL('../migrations/202612120900_ekodipay_link_settings.sql', import.meta.url), 'utf8')
+  + readFileSync(new URL('../migrations/202612121100_ekodipay_link_goods.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://ekodi.kr';
 
 function createD1(sqlite) {
@@ -323,7 +324,7 @@ test('goods guard: intangible sites never use the physical-only MID q_ekodib62hb
   const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
   assert.equal(list.digitalReady, false); assert.equal(list.goods.homepage, 'digital'); assert.equal(list.goods.print, 'physical');
   const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
-  assert.match(admin, /실물 상품 전용/); assert.doesNotMatch(admin, /홈페이지 제작 1차 계약금/);
+  assert.match(admin, /실물·무형·구독/); assert.doesNotMatch(admin, /홈페이지 제작 1차 계약금/);
 });
 
 test('settlement account: operator saves it in D1, shown only in the admin list, never on the customer page', async () => {
@@ -343,7 +344,7 @@ test('settlement account: operator saves it in D1, shown only in the admin list,
   assert.doesNotMatch(admin, /301-0000-0000-11/, 'admin HTML is static; the account arrives only through the authenticated API');
   assert.match(admin, /정산계좌/);
   // compact one-line rows: every form field sits in a label|input grid row
-  assert.equal((admin.match(/<div class="f"><label for=/g) || []).length, 6);
+  assert.equal((admin.match(/<div class="f"><label for=/g) || []).length, 7);
   assert.match(admin, /grid-template-columns:6\.2em 1fr/);
   assert.match(admin, /main\{max-width:560px;margin:0 auto;padding:12px 8px 32px\}/);
   // the settings table missing (before migration) must not break the list
@@ -380,4 +381,47 @@ test('reconcile with Toss: read-only GET, external cancels synced, mismatches fl
   assert.equal(st(a), 'paid'); assert.equal(st(b), 'canceled'); assert.equal(st(c), 'paid');
   const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
   assert.match(admin, /토스와 대조/);
+});
+
+test('goods type per site: physical / digital / subscription are chosen per site and routed to the right shop', async () => {
+  const { env, sqlite } = setup();
+  const create = (body, e = env) => createLink(e, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '상품', amount: 9900, ...body } }), { fetcher: user('joseph@ekodi.kr') });
+  // books sells paper (physical) and e-books (digital); physical works now
+  const paper = await create({ site: 'books', goods: 'physical' });
+  assert.equal(paper.status, 201);
+  assert.equal(sqlite.prepare('SELECT goods, profile FROM ekodipay_links WHERE id=?').get((await paper.json()).link.id).goods, 'physical');
+  // e-book needs the digital shop
+  assert.equal((await create({ site: 'books', goods: 'digital' })).status, 409);
+  // a type the site does not sell
+  assert.equal((await create({ site: 'mall', goods: 'digital' })).status, 400);
+  assert.equal((await create({ site: 'print', goods: 'subscription' })).status, 400);
+  // subscriptions are never a payment link: they go to card-registered auto billing
+  const sub = await create({ site: 'homepage', goods: 'subscription' });
+  assert.equal(sub.status, 409); assert.equal((await sub.json()).subscriptionUrl, 'https://ekodi.kr/homepage');
+  // with a digital shop, a digital gongbang class is sold on that shop
+  const digital = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"label":"에코디 디지털","mid":"q_digital01","owner":"EKODIBIZ","product":"billing"}}',
+    TOSS_CLIENT_KEY__DIGITAL: 'live_gck_digitalclient', TOSS_SECRET_KEY__DIGITAL: 'live_gsk_digitalsecret' };
+  const cls = await create({ site: 'gongbang', goods: 'digital', title: '원데이 클래스' }, digital);
+  assert.equal(cls.status, 201);
+  const id = (await cls.json()).link.id;
+  assert.equal(sqlite.prepare('SELECT profile FROM ekodipay_links WHERE id=?').get(id).profile, 'digital');
+  const page = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${id}`), digital)).text();
+  assert.match(page, /무형 서비스\(1회 결제\)/);
+  // a link whose stored type does not match its shop cannot be paid
+  sqlite.prepare("UPDATE ekodipay_links SET goods='physical' WHERE id=?").run(id);
+  assert.equal((await startCheckout(digital, req(`${LINK_BASE}/api/checkout`, { method: 'POST', body: { link: id }, token: '' }))).status, 503);
+  // the admin API tells the form which types each site offers and which are ready
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  assert.deepEqual(list.types.homepage, ['digital', 'subscription']);
+  assert.deepEqual(list.typeReady, { physical: true, digital: false, subscription: false });
+  assert.equal(list.links.find(l => l.goods === 'physical').goodsName, '실물 상품');
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /<label for="goods">상품 유형<\/label>/);
+  assert.equal((admin.match(/<div class="f"><label for=/g) || []).length, 7);
+});
+
+test('deploy lane applies the ADD COLUMN migration only while the column is missing', () => {
+  const wf = readFileSync(new URL('../.github/workflows/deploy-qtin-order.yml', import.meta.url), 'utf8');
+  assert.match(wf, /pragma_table_info\('ekodipay_links'\) WHERE name='goods'/);
+  assert.match(wf, /if \[\[ "\$have" == "0" \]\]; then\n\s+npx --yes wrangler@\$\{WRANGLER_VERSION\} d1 execute ekodi-auth --remote --config wrangler\.qtin-order\.toml --file migrations\/202612121100_ekodipay_link_goods\.sql/);
 });
