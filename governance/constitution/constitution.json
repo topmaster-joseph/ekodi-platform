@@ -1655,7 +1655,8 @@
       "residentRegistrationNumberNeverShared": true,
       "consentAndWithdrawalAudited": true,
       "siteLeaveSeparateFromEkodiIdDeletion": true,
-      "administratorsCannotBypassSharingChoice": true
+      "administratorsCannotBypassSharingChoice": true,
+      "loginIdentifierLimitedToSiteRecordMatchingAndSecurity": true
     },
     "thirdPartyConsentNotice": [
       "recipient",
@@ -1677,6 +1678,10 @@
       "scripts/validate-constitution.mjs",
       "test/unified-identity-consent-sharing.test.mjs"
     ],
-    "rollback": "Revert the amendment PR and restore constitution v1.27.12; no data migration included."
+    "rollback": "Revert the amendment PR and restore constitution v1.27.12; no data migration included.",
+    "pilot": {
+      "site": "mnubiz",
+      "migration": "supabase/migrations/20261212220000_ekodi_shared_profile_consent.sql"
+    }
   }
 }
