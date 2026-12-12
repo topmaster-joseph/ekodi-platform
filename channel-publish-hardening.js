@@ -186,9 +186,13 @@ export const META_REAUTH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const NEEDS_REAUTH_PREFIX = 'needs_reauth';
 const META_PROVIDERS = Object.freeze(['facebook','instagram','facebook_ads']);
 
-// 하루 한 번(UTC 18:17 = KST 03:17) 매분 크론에서 실행한다. 새 Worker·새 크론을 만들지 않는다.
+// 하루 한 번(UTC 18:15 = KST 03:15) 공용 발행 크론에서 실행한다. 새 Worker·새 크론을
+// 만들지 않는다. 분이 5의 배수인 것은 우연이 아니다 — 발행 크론은 5분 주기이므로
+// 5의 배수가 아닌 분을 고르면 이 점검은 영원히 돌지 않는다(2026-12-12: 분 17이었고,
+// 주기를 1분에서 5분으로 줄이는 순간 조용히 죽을 자리였다). 도달 가능한지는
+// test/publishing-cron-gate-reachability.test.mjs 가 실제 크론으로 대조한다.
 export function tokenHealthDue(date = new Date()) {
-  return date.getUTCHours() === 18 && date.getUTCMinutes() === 17;
+  return date.getUTCHours() === 18 && date.getUTCMinutes() === 15;
 }
 
 async function connectionAudit(db, row, action, detail, at) {

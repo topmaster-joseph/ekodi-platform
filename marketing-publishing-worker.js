@@ -953,7 +953,9 @@ async function runScheduler(env) {
 export const SCHEDULED_GATES = Object.freeze({
   youtubeImports: Object.freeze({
     ko: 'YouTube 가져오기',
-    due: date => date.getUTCMinutes() % 5 === 2,
+    // 5분마다. 분 2,7,12… 였으나 발행 크론을 5분 주기로 줄이면서 5의 배수로
+    // 옮겼다 — 그러지 않으면 한 번도 발동하지 않는다. 하루 발동 횟수는 그대로다.
+    due: date => date.getUTCMinutes() % 5 === 0,
   }),
   growthCycle: Object.freeze({
     ko: '성장 주기',
