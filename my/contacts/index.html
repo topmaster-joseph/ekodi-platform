@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-multi-13">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-upcoming-14">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -33,9 +33,13 @@
     </nav>
 
     <section id="upcoming" class="ct-panel" data-panel="upcoming" hidden>
-      <div class="ct-row"><label>기간 <select id="upcomingDays"><option value="30">30일</option><option value="60" selected>60일</option><option value="120">120일</option><option value="366">1년</option></select></label>
+      <div class="ct-subtabs" role="tablist" aria-label="기념일 구분">
+        <button type="button" role="tab" data-when="past">이전(6일) <b id="cntPast"></b></button>
+        <button type="button" role="tab" data-when="today" aria-selected="true">오늘 <b id="cntToday"></b></button>
+        <button type="button" role="tab" data-when="next">이후(<span id="nextLabel">6일</span>) <b id="cntNext"></b></button>
+      </div>
+      <div class="ct-row"><label id="nextRange" hidden>이후 기간 <select id="upcomingDays"><option value="6" selected>6일</option><option value="30">30일</option><option value="60">60일</option><option value="120">120일</option><option value="366">1년</option></select></label>
         <span id="reminderInfo" class="ct-muted"></span><span class="ct-spacer"></span><button id="historyOpen" type="button" class="ghost">보낸 이력</button></div>
-      <p class="ct-muted">지난 7일 기념일도 함께 보여 드립니다(D+일수).</p>
       <ol id="upcomingList" class="ct-upcoming"></ol>
       <div id="historyBox" class="ct-setup" hidden><strong>축복 문자 보낸 이력</strong><ul id="historyList" class="ct-notes"></ul></div>
     </section>
@@ -157,6 +161,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-multi-13"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-upcoming-14"></script>
 </body>
 </html>
