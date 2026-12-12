@@ -38,7 +38,7 @@ test('Shared Site candidate smoke excludes the independently routed CGMA public 
 test('CGMA edge workflow pins board delegation source and verifies independent board', async () => {
   const cgmaWorkflow=await readFile(new URL('../.github/workflows/deploy-cgma-apex-edge.yml',import.meta.url),'utf8');
   // Pin bumped 2026-10-20: motor festival delegation (cheonggye-market #181), on top of cgma.or.kr (#180).
-  assert.match(cgmaWorkflow, /CGMA_SOURCE_REF: '1b88f3f9c19417cc5fc0b3cc96da383df850a258'/);
+  assert.match(cgmaWorkflow, /CGMA_SOURCE_REF: '7cfe6a5ad355c9951b63de107d207f7b47922ae9'/);
   assert.match(cgmaWorkflow, /grep -Fq 'isMotorFestivalPath' cgma-root-gateway\.js/);
   assert.match(cgmaWorkflow, /grep -Fq 'delegatedMotorFestivalResponse' cgma-root-gateway\.js/);
   assert.match(cgmaWorkflow, /check_cgma '\/cgma\/motor-festival-2026\/' 'id="apply"' 'cgma-motor-festival-2026'/);

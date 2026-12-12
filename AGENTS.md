@@ -221,3 +221,12 @@ Every administrator menu belongs to exactly one audience: `platform-super-admin`
 - Site-operations views never edit a specific site by platform authority; they hand off into that site's admin context under its membership (see §4).
 - Exposing a menu to tenants (moving it away from `platform-super-admin`) is a permission expansion and requires the sovereign human gate. Narrowing exposure is routine and orchestrator-autonomous.
 - The site-admin menu contract (groups, menus, site types) lives in the same policy file; site-admin surfaces must not add menus outside it.
+
+## Site-scoped management (mandatory, ADMIN-SITE-SCOPED-001)
+
+Owner decision 2026-12-12: every site is managed inside that site — its site admin (`/{site}/admin`) and its My page. The two super admins manage a site through that site's own admin menu, exactly as its site admin sees it, with a visible 「최고관리자」 marker, and their changes are recorded under their own identity. Super-admin-only menus appear only on the platform admin page (`/admin`).
+
+- A visible `/admin` menu is `platform-super-admin`. A `platform-site-operations` menu may be visible on `/admin` only inside the 사이트관리 hand-off group or as a declared read-only aggregate view whose edits hand off to `/{site}/admin/...` (`siteScopedManagement.aggregateViews`).
+- Never re-create a site admin menu under `/admin` as an alias.
+- Exception: in EKODI CHURCH subscribed churches a super admin holds only the authority the church explicitly delegates.
+- Enforced by `npm run validate:admin-menu-audience` (`config/admin-menu-audience-policy.json` → `siteScopedManagement`).

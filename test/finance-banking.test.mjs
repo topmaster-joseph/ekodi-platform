@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+const churchNav=await read('church-admin-navigation.js');
 const [migration,worker,entry,tenantUi,workspace,church,churchApi,monitor,build,site]=await Promise.all([
   read('migrations/0112_finance_banking_tenant_admin.sql'),
   read('finance-banking-worker.js'),
@@ -59,7 +60,7 @@ test('tenant and church admin surfaces expose scoped banking without duplicating
   assert.match(workspace,/tenant-finance-admin\.js/);
   assert.match(workspace,/if\(section==='finance'\)return financeAdmin\(\)/);
   assert.match(church,/banking:\['통장 · 이체'/);
-  assert.match(church,/\['banking','통장 · 이체'\]/);
+  assert.match(churchNav,/\{key:'banking',label:'통장 · 이체'/); // single church menu
   assert.match(church,/if\(section==='banking'\)return banking\(\)/);
   assert.match(church,/POLICY\.capabilities\.financeManage/);
   assert.match(churchApi,/FINANCE_ACCESS_ROLES/);

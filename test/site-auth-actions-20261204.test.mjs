@@ -27,7 +27,7 @@ function fakeDb({ grantRole = null } = {}) {
   };
 }
 
-async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin = false, token = 'tkn' } = {}) {
+async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin = false, token = 'tkn', storeAdmin = false } = {}) {
   const original = globalThis.fetch;
   globalThis.fetch = async url => {
     const href = String(url);
@@ -35,6 +35,7 @@ async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin
     if (href.endsWith('/auth/v1/user')) return reply(USER);
     if (href.includes('/access-api/platform-authority')) return reply({ ok: true, platformAdmin });
     if (href.includes('current_site_activity_contexts')) return reply([]);
+    if (href.includes('store_user_site_admin_snapshot')) return new Response(storeAdmin ? '{}' : '{"message":"forbidden"}', { status: storeAdmin ? 200 : 403 });
     throw new Error('unexpected ' + href);
   };
   try {
@@ -123,4 +124,13 @@ test('shared header account menu and AI chip follow <html lang> (owner request 2
   assert.match(auth, /\+':'\+\(isEn\(\)\?'en':'ko'\);/, 'identity key includes language so the menu repaints');
   for (const en of ["'Log in'", "'Log out'", "'Site admin'", "'Platform admin'"]) assert.ok(auth.includes(en), en);
   for (const en of ["'AI auto'", "'Choose my AI'", "'In use'", "'Close'"]) assert.ok(ai.includes(en), en);
+});
+
+test('BBQ 무안청계점: 최고관리자는 사이트관리와 전체관리, 매장 관리자는 사이트관리만, 일반 회원은 둘 다 없음', async () => {
+  const admin = await access({ subject: 'bbqcg', platformAdmin: true });
+  assert.deepEqual([admin.body.canManage, admin.body.adminUrl, admin.body.platformAdmin], [true, '/bbqcg/admin', true]);
+  const owner = await access({ subject: 'bbqcg', storeAdmin: true });
+  assert.deepEqual([owner.body.canManage, owner.body.adminUrl, owner.body.platformAdmin], [true, '/bbqcg/admin', false]);
+  const member = await access({ subject: 'bbqcg' });
+  assert.deepEqual([member.body.canManage, member.body.adminUrl, member.body.platformAdmin], [false, null, false]);
 });
