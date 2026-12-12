@@ -77,5 +77,5 @@ test('bbqcg header keeps the store name and phone from overlapping', async () =>
   const css = bbqcgSharedChromeCss();
   assert.match(css, /bbqcg-header-no-overlap/);
   assert.match(css, /body \.header \.logo,body \.header \.head-tel\{flex:0 0 auto!important\}/);
-  assert.match(css, /@media\(max-width:1400px\)\{\n body \.header \.head\{flex-wrap:wrap!important/);
+  assert.match(css, /@media\(max-width:1180px\)\{\n body \.header \.head\{flex-wrap:wrap!important/);
 });
