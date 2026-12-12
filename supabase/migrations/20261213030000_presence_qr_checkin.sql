@@ -138,7 +138,7 @@ begin
     raise exception 'identity_required' using errcode='42501';
   end if;
   select li.person_id into v_central from public.login_identities li
-   where li.auth_user_id=p_actor and li.status='active' order by li.created_at limit 1;
+   where li.auth_user_id=p_actor and li.status='active' limit 1;
 
   -- Serialize one account's check-in per tenant (double scans, retries).
   perform pg_advisory_xact_lock(hashtextextended('presence-qr:'||v_tenant::text||':'||p_actor::text,0));
