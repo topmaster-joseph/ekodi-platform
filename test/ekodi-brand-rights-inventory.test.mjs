@@ -20,11 +20,11 @@ test('EKODI trademark registry is preparation only and contains no invented regi
  assert.equal(r.governance.noAutomaticLegalFilingOrPayment,true);
  assert.equal(r.governance.noFranchiseBrandWithoutOwnerLicense,true);
 });
-test('site plans cover the 37 known service manifest entries and preserve tenant sovereignty',async()=>{
+test('site plans cover the 42 known service manifest entries and preserve tenant sovereignty',async()=>{
  const p=await load('docs/brand/EKODI-SITE-BRAND-ROADMAP-20261110.md');
  const manifest=await load('ekodi-service-manifest.js');
  const names=[...manifest.matchAll(/\{id:'([^']+)',name:'([^']+)'[\s\S]*?url:'([^']+)'/g)].map(m=>m[1]);
- assert.equal(names.length,37);
+ assert.equal(names.length,42); // 2026-12-13 정식 등록 +5
  for(const id of names)assert.ok(p.includes('(`'+id+'`)'),id);
  assert.match(p,/중앙 AI는 사이트별/);
  assert.match(p,/가맹/);

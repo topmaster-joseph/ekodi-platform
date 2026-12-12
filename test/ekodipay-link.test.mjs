@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  createLink, listLinks, closeLink, cancelLinkPayment, saveSettlement, reconcileLinkPayments, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
+  parseWon, createLink, listLinks, closeLink, cancelLinkPayment, saveSettlement, reconcileLinkPayments, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
 } from '../ekodipay-link.js';
 // operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
 const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
@@ -440,4 +440,52 @@ test('registered migrations re-run safely on the production DB where goods alrea
   fresh.exec(create); fresh.exec(goods);
   assert.equal(fresh.prepare("SELECT COUNT(*) n FROM pragma_table_info('ekodipay_links') WHERE name='goods'").get().n, 1);
   assert.doesNotMatch(goods.replace(/--[^\n]*/g, ''), /ALTER\s+TABLE/i);
+});
+
+test('simple mobile use: share sheet first, advanced fields folded, home-screen shortcut without an app store', async () => {
+  const { env } = setup();
+  const admin = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env);
+  const html = await admin.text();
+  assert.match(html, /navigator\.share/, 'one tap opens KakaoTalk / SMS share sheet');
+  assert.match(html, /공유하기/);
+  assert.match(html, /<details class="more"><summary>더 보기 \(설명 · 사용 방식 · 유효기간\)<\/summary>/);
+  assert.ok(html.indexOf('id="create"') < html.indexOf('id="settleText"'), 'the everyday form comes before settings');
+  assert.match(html, /<link rel="manifest" href="\/ekodipay\/link\/manifest\.webmanifest">/);
+  assert.match(html, /beforeinstallprompt/);
+  const mf = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/manifest.webmanifest`), env);
+  assert.equal(mf.status, 200); assert.match(mf.headers.get('content-type'), /manifest\+json/);
+  const m = await mf.json();
+  assert.equal(m.start_url, '/ekodipay/link/admin'); assert.equal(m.display, 'standalone'); assert.equal(m.scope, '/ekodipay/link/');
+  const icon = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/icon.svg`), env);
+  assert.equal(icon.status, 200); assert.match(await icon.text(), /^<svg /);
+  // the customer page stays install-free: no login, no app, only the Toss payment window
+  const link = await makeLink(env);
+  const pay = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${link.id}`), env)).text();
+  assert.doesNotMatch(pay, /loginLink|manifest/);
+  assert.match(pay, /회원가입 없이/);
+});
+
+test('easy mobile use (EKODIPAY-LINK-010): "33만" amounts, big QR for the counter, in-app browser escape on the pay page', async () => {
+  assert.equal(parseWon('330000'), 330000);
+  assert.equal(parseWon('330,000원'), 330000);
+  assert.equal(parseWon('33만'), 330000);
+  assert.equal(parseWon('33만 5천'), 335000);
+  assert.equal(parseWon('3천'), 3000);
+  assert.equal(parseWon('1억 2천만'), 120000000);
+  assert.ok(Number.isNaN(parseWon('삼십만')));
+  assert.ok(Number.isNaN(parseWon('')));
+  const { env } = setup();
+  const r = await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '현수막', amount: '33만', site: 'print' } }), { fetcher: user('joseph@ekodi.kr') });
+  assert.equal(r.status, 201); assert.equal((await r.json()).link.amount, 330000);
+  assert.equal((await createLink(env, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: 'x', amount: '많이', site: 'print' } }), { fetcher: user('joseph@ekodi.kr') })).status, 400);
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /id="amountPreview"/);
+  assert.doesNotMatch(admin, /__PARSE_WON__/, 'parser source is inlined into the admin script');
+  assert.match(admin, /const parseWon = function parseWon\(input\)/);
+  assert.match(admin, /QR 크게/); assert.match(admin, /function bigQr\(l\)/);
+  const link = (await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json()).links[0];
+  const page = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${link.id}`), env)).text();
+  assert.match(page, /id="inapp" hidden/);
+  assert.match(page, /kakaotalk:\/\/web\/openExternal\?url=/);
+  assert.match(page, /다른 브라우저로 열기/);
 });

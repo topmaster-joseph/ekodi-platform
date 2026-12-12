@@ -840,6 +840,17 @@
       "purpose": "직영 사이트(에코디교회·에코디선교회·청계면상인회) 특성별 세로 쇼츠를 매일 만들어 media/shorts 브랜치(14일 보관)에 올림 — 채널이 연결된 사이트만 자동게시 루프가 업로드",
       "reason": "최고관리자 지시(2026-12-11): 꺼진 사이트도 영상 제작·업로드 자동화, 채널 연결만 되면 바로 진행. 06:17 KST는 혼잡한 정각을 피하고 아침 게시 창(08:00~22:00) 전에 준비되도록 정함",
       "decided": "2026-12-11"
+    },
+    {
+      "id": "gha:points-site-auto-enroll.yml:23 */3 * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/points-site-auto-enroll.yml",
+      "name": "EKODI Points Site Auto-Enrollment",
+      "cron": "23 */3 * * *",
+      "timezone": "UTC",
+      "purpose": "새 서비스·공간을 활동시간 포인트 대상으로 자동 등록(1분 5P, 하루 50P)",
+      "reason": "새 공간이 생겨도 포인트가 바로 적립되도록 3시간마다 확인",
+      "decided": "소유자 지시 2026-12-13 01:30 KST \"자동으로 등록되도록 만들어\""
     }
   ]
 }
