@@ -4,6 +4,7 @@ import { realtimeTenant } from './realtime-tenant-registry.js';
 import { isMissionCanonicalPath, missionRuntimePath, missionPublicReferences } from './mission-public-path.js';
 import { handleMissionActivityEditor, MISSION_ACTIVITY_EDITOR_PATH } from './mission-activity-editor-api.js';
 import { renderMissionChristmas2026 } from './mission-christmas-2026-page.js';
+import { cooperationRoute, renderCooperationPage } from './christmas-2026-cooperation-hub.js';
 import { loadOrderSheets } from './christmas-2026-order-sheets.js';
 import { invitationImageResponse } from './christmas-2026-invitation-gallery.js';
 import { tenantLivePage } from './tenant-live-page.js';
@@ -448,9 +449,20 @@ export async function routeMissionAssemblyData(request,env,{fetchImpl=fetch}={})
   if(!user?.id)return respond({ok:false,authenticated:false,error:'authentication_required'},401);
   return respond({ok:true,authenticated:true,assembly:MISSION_ASSEMBLY_2026},200);
 }
+// Christmas 2026 cooperation hub assets, kept off the shared asset-map line so parallel Mission PRs merge cleanly.
+for(const [k,v] of [['/ekodimission/assets/christmas-2026-cooperation.js','/christmas-2026-cooperation.js'],['/ekodimission/assets/christmas-2026-cooperation.css','/christmas-2026-cooperation.css']])EKODIMISSION_ASSETS.set(k,v);
 async function routeEkodiMission(request,env){
   const url=new URL(request.url);
   const invitation=invitationImageResponse(request);if(invitation)return invitation;
+  const coop=cooperationRoute(url.pathname);
+  if(coop){
+    if(!['GET','HEAD'].includes(request.method))return json(env,{error:'method_not_allowed'},405);
+    // The hub stays readable when the catalog is briefly unavailable; only the calendar degrades.
+    const catalog=await missionSupabaseRpc(env,'mission_christmas_2026_public_catalog',{});
+    const html=renderCooperationPage(catalog.ok&&catalog.data?.ok===true?catalog.data:{activities:[]},{site:coop.site,page:coop.page,lang:url.searchParams.get('lang')||'ko'});
+    const res=brandSiteResponse(withHeaders(env,new Response(request.method==='HEAD'?null:publishMissionHtml(html),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}}),EKODIMISSION_PUBLIC_ROUTE));
+    res.headers.set('x-ekodi-christmas-surface',coop.site);res.headers.set('x-ekodi-christmas-cooperation',coop.page||'hub');return res;
+  }
   const churchChristmas=url.pathname==='/church/christmas/2026';
   if(churchChristmas||missionRuntimePath(url.pathname)==='/ekodimission/christmas/2026'){
     if(!['GET','HEAD'].includes(request.method))return json(env,{error:'method_not_allowed'},405);
@@ -678,7 +690,7 @@ export default{
         status:410,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive'}
       }),'space-gone');
     }
-    if(url.pathname==='/church/christmas/2026')return routeEkodiMission(request,env);
+    if(url.pathname==='/church/christmas/2026'||cooperationRoute(url.pathname)?.site==='church')return routeEkodiMission(request,env);
     const christmasPath=missionRuntimePath(url.pathname);
     if(christmasPath==='/ekodimission/api/christmas/2026/guest')return routeChristmasGuestApplication(request,env);
     if(christmasPath==='/ekodimission/api/christmas/2026/claim')return routeChristmasGuestApplication(request,env,true);
