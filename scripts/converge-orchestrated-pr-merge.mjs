@@ -208,6 +208,10 @@ async function wakeNextInLine(){
     }
   }catch(error){console.log(JSON.stringify({ok:true,action:'merge-turn-wake-skipped',reason:String(error?.message||error).slice(0,200)}))}
 }
+function awaitRequiredChecks(reason,pending){
+  console.log(JSON.stringify({ok:true,action:'await-required-checks',reason,pending,pr:pr?.number,branch,head:String(headSha||'').slice(0,12),resumeBy:'ci-or-gate-dispatch, continuity watchdog'}));
+  process.exit(0);
+}
 async function handOffConvergence(reason){
   const runs=await convergeRunsForHead();
   if(!mayHandOff(runs))fail('convergence hand-off limit reached on head '+headSha.slice(0,12)+' ('+runs+' runs): '+reason);
@@ -1488,10 +1492,14 @@ for(let cycle=0;cycle<180;cycle++){
   const failed=required.filter(k=>['failure','error'].includes(headStatuses.get(k)?.state));
   if(failed.length&&!await requiredChecksStillRunning(headSha))fail('required check failed on head '+headSha.slice(0,12)+': '+failed.join(', ')+'; fix and push to restart convergence');
   const pending=required.filter(k=>headStatuses.get(k)?.state!=='success');
-  if(pending.length){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
+  // CONVERGE-EXIT-ON-PENDING-001 (2026-12-13): measured 18:14Z — the read-only app budget had spent
+  // 4,608/5,000 in 43 min, all convergence GETs (~46 per run), mostly polling checks that were still
+  // running. CI and the orchestration gate already dispatch convergence when they turn green, and
+  // the 30-minute continuity watchdog is the net, so a run whose checks are still running now exits.
+  if(pending.length){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');awaitRequiredChecks('statuses-pending',pending)}
   // Commit statuses are compatibility signals. Before any protected merge
   // reconciliation, require the real GitHub Actions jobs on this exact head.
-  if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
+  if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');awaitRequiredChecks('check-runs-pending',[])}
   if(constitutionProtectedFiles.length&&!(Array.isArray(p?.labels)?p.labels:[]).some(label=>label?.name===CONSTITUTION_APPROVAL_LABEL))fail('constitution owner approval required: protected files '+constitutionProtectedFiles.slice(0,8).join(', ')+' changed; the source PR needs the '+CONSTITUTION_APPROVAL_LABEL+' label and a passing constitution check before recovery carries it here');
 
   // CONVERGE-MERGE-TURN-001: a behind PR waits (without re-running CI) while an older
