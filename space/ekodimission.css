@@ -586,3 +586,12 @@ p{line-height:1.6}
   .activities,.together,.timeline,.principles,.invite-copy,.services{padding:2.6rem 0}
   .mission-saturday-facts dt,.mission-saturday-facts dd{line-height:1.5}
 }
+/* 2026-12-12 live-broadcast link beside the Saturday meeting title. */
+.mission-saturday-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .6rem;margin:.2rem 0 .35rem}
+.mission-saturday-title-row h3{margin:0}
+.mission-saturday-live{display:inline-flex;align-items:center;min-height:30px;padding:.2rem .7rem;border-radius:999px;font-size:.78rem;font-weight:850;line-height:1;white-space:nowrap;text-decoration:none}
+.mission-saturday-live.is-live{background:#c0392b;color:#fff;box-shadow:0 4px 12px rgba(192,57,43,.28)}
+.mission-saturday-live.is-live:hover,.mission-saturday-live.is-live:focus-visible{background:#a93226;color:#fff}
+.mission-saturday-live.is-waiting{border:1px solid var(--line);background:rgba(49,92,70,.05);color:var(--muted);cursor:not-allowed;pointer-events:none;user-select:none}
+@media(prefers-reduced-motion:no-preference){.mission-saturday-live.is-live{animation:mission-live-pulse 2s ease-in-out infinite}}
+@keyframes mission-live-pulse{50%{box-shadow:0 4px 18px rgba(192,57,43,.5)}}

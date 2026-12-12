@@ -85,6 +85,7 @@
       location.replace('/ekodimission/activities?meeting='+encodeURIComponent(sharedDate)+'#saturday-'+sharedDate);
       return;
     }
+    renderLiveLink(meetingDate,String(data.meeting.time||'11:00'),String(data.meeting.status||'scheduled'));
     const heading=document.getElementById('mission-next-event');
     if(heading){
       const day=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',weekday:'short'}).format(new Date());
@@ -203,6 +204,40 @@
       if(current!==loading||meetingDate!==date)return;
       scriptureStatus.textContent='본문 확인 불가';
     }
+  }
+  // Live-broadcast link beside the meeting title: active only from 10 minutes before
+  // the start until 2h30m after; otherwise a non-clickable 「준비중」 label.
+  const LIVE_HREF='/ekodimission/live';
+  let liveTimer=0;
+  function liveWindow(date,time){
+    const start=Date.parse(date+'T'+(/^\d{2}:\d{2}$/.test(time)?time:'11:00')+':00+09:00');
+    return Number.isNaN(start)?null:{from:start-10*60e3,to:start+150*60e3};
+  }
+  function renderLiveLink(date,time,status){
+    const h3=root.querySelector('.activity-copy h3');
+    if(!h3)return;
+    let row=root.querySelector('[data-mission-saturday-title-row]');
+    if(!row){
+      row=document.createElement('div');row.className='mission-saturday-title-row';row.dataset.missionSaturdayTitleRow='';
+      h3.before(row);row.append(h3);
+    }
+    let live=row.querySelector('[data-mission-saturday-live]');
+    if(!live){live=document.createElement('a');live.dataset.missionSaturdayLive='';row.append(live);}
+    const update=()=>{
+      const w=liveWindow(date,time),now=Date.now();
+      const on=status!=='cancelled'&&w&&now>=w.from&&now<=w.to;
+      live.className='mission-saturday-live'+(on?' is-live':' is-waiting');
+      if(on){
+        live.href=LIVE_HREF;live.removeAttribute('aria-disabled');live.removeAttribute('tabindex');
+        live.textContent='● 라이브 시청';live.title='지금 라이브방송을 시청합니다';
+      }else{
+        live.removeAttribute('href');live.setAttribute('aria-disabled','true');live.setAttribute('tabindex','-1');
+        live.textContent='라이브 · 준비중';live.title='모임 시간에 라이브방송이 열립니다';
+      }
+      return on||(w&&now<w.from);
+    };
+    clearInterval(liveTimer);
+    if(update())liveTimer=setInterval(()=>{if(!update())clearInterval(liveTimer)},30e3);
   }
   let rendered=false,retried=false;
   async function load(){
