@@ -298,6 +298,26 @@
     "mission": {
       "target": "community",
       "rule": "legacy naming/route only; do not create a second visual family"
+    },
+    "print": {
+      "target": "publishing",
+      "rule": "registered 2026-12-13 under the existing family; do not create a second visual family"
+    },
+    "homepage": {
+      "target": "biz",
+      "rule": "registered 2026-12-13 under the existing family; do not create a second visual family"
+    },
+    "singles": {
+      "target": "community",
+      "rule": "registered 2026-12-13 under the existing family; do not create a second visual family"
+    },
+    "ai": {
+      "target": "lab",
+      "rule": "registered 2026-12-13 under the existing family; do not create a second visual family"
+    },
+    "gongbang": {
+      "target": "edu",
+      "rule": "registered 2026-12-13 under the existing family; do not create a second visual family"
     }
   }
 }
