@@ -450,6 +450,9 @@
       "tax": {
         "audience": "platform-super-admin"
       },
+      "paylink": {
+        "audience": "platform-super-admin"
+      },
       "health": {
         "audience": "platform-super-admin"
       },
