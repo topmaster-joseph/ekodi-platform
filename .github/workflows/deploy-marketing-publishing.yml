@@ -27,6 +27,7 @@ on:
       - 'migrations/0026_marketing_publication_queue.sql'
       - 'migrations/0027_marketing_publication_entitlements.sql'
       - 'test/marketing-publishing.test.mjs'
+      - 'test/publishing-cron-gate-reachability.test.mjs'
       - 'deploy/manifests/marketing-publishing.worker.json'
       - 'platform-boundaries.json'
       - '.github/workflows/deploy-marketing-publishing.yml'
@@ -47,6 +48,7 @@ on:
       - 'migrations/0026_marketing_publication_queue.sql'
       - 'migrations/0027_marketing_publication_entitlements.sql'
       - 'test/marketing-publishing.test.mjs'
+      - 'test/publishing-cron-gate-reachability.test.mjs'
       - 'deploy/manifests/marketing-publishing.worker.json'
       - 'platform-boundaries.json'
       - '.github/workflows/deploy-marketing-publishing.yml'
@@ -77,7 +79,7 @@ jobs:
           set -euo pipefail
           node --check marketing-publishing-worker.js
           for f in channel-*.js; do node --check "$f"; done
-          node --test test/marketing-publishing.test.mjs test/channel-automation-core.test.mjs test/channel-service-bridge.test.mjs test/channel-site-bindings.test.mjs
+          node --test test/marketing-publishing.test.mjs test/channel-automation-core.test.mjs test/channel-service-bridge.test.mjs test/channel-site-bindings.test.mjs test/publishing-cron-gate-reachability.test.mjs
           grep -Fq 'binding = "CONTROL_API"' wrangler.marketing-publishing.toml
           grep -Fq 'service = "ekodi-auth-api"' wrangler.marketing-publishing.toml
           grep -Fq "subject_type IN ('person','tenant','store')" migrations/0026_marketing_publication_queue.sql

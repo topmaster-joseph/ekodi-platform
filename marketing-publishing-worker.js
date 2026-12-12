@@ -940,6 +940,31 @@ async function runScheduler(env) {
   return {processed:rows.length,schemaReady:true};
 }
 
+// PUBLISHING-GATE-REACH-001: 이 워커는 공용 발행 크론 하나만 타고, 주기 작업마다
+// '분' 조건으로 스스로 솎아낸다. 그래서 크론 주기를 바꾸면 조건과 어긋나 작업이
+// 조용히 사라질 수 있다. 2026-12-12 EKODI Schedule Governor가 이 크론을
+// 1분에서 5분으로 줄이려 했을 때, 분 17에만 도는 토큰 건강검진과 분%5===2에만
+// 도는 YouTube 가져오기가 둘 다 한 번도 발동하지 않게 되는데, 오류는 하나도
+// 나지 않는다. Meta·Threads 토큰이 만료되어도 아무도 모른다.
+//
+// 그래서 조건을 이름 붙여 내보내고, test/publishing-cron-gate-reachability.test.mjs
+// 가 wrangler.marketing-publishing.toml 의 실제 크론으로 하루를 돌려 모든 조건이
+// 정말 발동하는지 대조한다. 조건을 여기 더하면 그 시험이 함께 지킨다.
+export const SCHEDULED_GATES = Object.freeze({
+  youtubeImports: Object.freeze({
+    ko: 'YouTube 가져오기',
+    due: date => date.getUTCMinutes() % 5 === 2,
+  }),
+  growthCycle: Object.freeze({
+    ko: '성장 주기',
+    due: date => date.getUTCMinutes() % 20 === 5,
+  }),
+  tokenHealth: Object.freeze({
+    ko: '토큰 건강검진',
+    due: date => tokenHealthDue(date),
+  }),
+});
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1041,13 +1066,12 @@ export default {
     return json(request,env,{error:'NOT_FOUND'},404);
   },
   async scheduled(event, env, ctx) {
-    const scheduledAt0 = ev => new Date(Number(ev?.scheduledTime || Date.now()));
-    const tasks = [runScheduler(env)];
-    if (scheduledAt0(event).getUTCMinutes() % 5 === 2) tasks.push(runPendingYoutubeImports(env));
     const scheduledAt = new Date(Number(event?.scheduledTime || Date.now()));
-    if (scheduledAt.getUTCMinutes() % 20 === 5 && env.MARKETING_GROWTH?.runGrowthCycle) tasks.push(env.MARKETING_GROWTH.runGrowthCycle({reason:'shared-publishing-cron'}));
+    const tasks = [runScheduler(env)];
+    if (SCHEDULED_GATES.youtubeImports.due(scheduledAt)) tasks.push(runPendingYoutubeImports(env));
+    if (SCHEDULED_GATES.growthCycle.due(scheduledAt) && env.MARKETING_GROWTH?.runGrowthCycle) tasks.push(env.MARKETING_GROWTH.runGrowthCycle({reason:'shared-publishing-cron'}));
     // 하루 한 번 OAuth 토큰 상태 점검(Threads 갱신·Meta 재인증 표시). 토큰 복호화 키를 가진 Growth 서비스가 실행한다.
-    if (tokenHealthDue(scheduledAt) && env.MARKETING_GROWTH?.runTokenHealth) tasks.push(env.MARKETING_GROWTH.runTokenHealth({reason:'daily-publishing-cron'}));
+    if (SCHEDULED_GATES.tokenHealth.due(scheduledAt) && env.MARKETING_GROWTH?.runTokenHealth) tasks.push(env.MARKETING_GROWTH.runTokenHealth({reason:'daily-publishing-cron'}));
     ctx.waitUntil(Promise.allSettled(tasks));
   },
 };
