@@ -37,7 +37,7 @@ test('all-sites activation covers every manifest site except my/space with bound
   const {allSites,siteSteps,activateAll}=await import('../scripts/points-pilot-governance.mjs');
   const {EKODI_SERVICE_MANIFEST}=await import('../ekodi-service-manifest.js');
   const sites=allSites(EKODI_SERVICE_MANIFEST.services);
-  assert.equal(sites.length,40); // 2026-12-13 정식 등록 +5
+  assert.equal(sites.length,41); // 2026-12-13 정식 등록 +6 (policy #12258)
   assert.ok(!sites.some(s=>s.id==='my'||s.id==='space'));
   const r=siteSteps({id:'bible',name:'에코디 말씀대화'}).rule.proposed;
   assert.ok(r.points<=5&&r.daily_cap<=50&&r.daily_events<=10&&r.min_active_seconds>=60);
