@@ -100,6 +100,9 @@ async function logout(session){
   window.dispatchEvent(new CustomEvent('ekodi:auth-state',{detail:{signedIn:false}}));
   location.reload();
 }
+// 페이지 언어를 따른다 (2026-12-12 소유자 요청): <html lang="en…"> 이면 영어로 표시한다.
+function isEn(){return /^en(?:-|$)/i.test(document.documentElement.getAttribute('lang')||'')}
+function T(ko,en){return isEn()?en:ko}
 function actionLink(text,href,kind){
   const link=document.createElement('a');
   link.textContent=text;link.href=href;link.className='ekodi-unified-auth__link';link.dataset.ekodiAuthAction=kind;
@@ -128,13 +131,14 @@ function paint(){
       return;
     }
     node.hidden=false;
-    if(node.dataset.ekodiIdentityKey==='guest')return;
+    const guestKey='guest:'+(isEn()?'en':'ko');
+    if(node.dataset.ekodiIdentityKey===guestKey)return;
     const link=document.createElement('a');
-    link.textContent='로그인';link.className='ekodi-unified-auth__link';
+    link.textContent=T('로그인','Log in');link.className='ekodi-unified-auth__link';
     link.href=originalPageLogin();
     link.addEventListener('click',()=>{link.href=originalPageLogin();});
     node.replaceChildren(link);
-    node.dataset.ekodiIdentityKey='guest';
+    node.dataset.ekodiIdentityKey=guestKey;
     node.removeAttribute('title');
     return;
   }
@@ -149,7 +153,7 @@ function paint(){
   const access=siteAccess(session);
   const manageUrl=access.canManage===true&&typeof access.adminUrl==='string'&&access.adminUrl.startsWith('/')?access.adminUrl:'';
   const platformAdmin=access.platformAdmin===true;
-  const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-');
+  const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-')+':'+(isEn()?'en':'ko');
   if(node.dataset.ekodiIdentityKey!==key){
     // 이름·사이트관리·전체관리·로그아웃을 모두 링크(a)로 그려, 각 사이트 헤더의 메뉴 글꼴과 크기를 똑같이 따른다.
     const label=document.createElement('a');
@@ -157,17 +161,17 @@ function paint(){
     label.className='ekodi-unified-auth__link ekodi-unified-auth__name';
     label.textContent=shortName(display);
     label.title=display;
-    label.setAttribute('aria-label','로그인 계정 '+display+' · 마이페이지');
+    label.setAttribute('aria-label',T('로그인 계정 '+display+' · 마이페이지','Signed in as '+display+' · My page'));
     const parts=[label];
-    if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink('사이트관리',manageUrl,'site-admin'));
+    if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink(T('사이트관리','Site admin'),manageUrl,'site-admin'));
     // 전체관리는 인증 화면을 거쳐 이미 로그인된 최고관리자 계정을 그대로 이어받아 바로 들어간다(추가 인증 없음).
-    if(platformAdmin)parts.push(actionLink('전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
+    if(platformAdmin)parts.push(actionLink(T('전체관리','Platform admin'),PLATFORM_ADMIN_ENTRY,'platform-admin'));
     // 페이지에 자체 로그아웃이 이미 있으면 중복으로 넣지 않는다.
-    const pageLogout=header.querySelector('[data-ekodi-page-logout]')||[...header.querySelectorAll('a,button')].some(item=>!node.contains(item)&&String(item.textContent||'').trim()==='로그아웃');
+    const pageLogout=header.querySelector('[data-ekodi-page-logout]')||[...header.querySelectorAll('a,button')].some(item=>!node.contains(item)&&['로그아웃','Log out','Sign out'].includes(String(item.textContent||'').trim()));
     if(!pageLogout){
       const out=document.createElement('a');
       out.href='#ekodi-logout';out.setAttribute('role','button');
-      out.textContent='로그아웃';out.className='ekodi-unified-auth__link ekodi-unified-auth__logout';out.dataset.ekodiAuthAction='logout';
+      out.textContent=T('로그아웃','Log out');out.className='ekodi-unified-auth__link ekodi-unified-auth__logout';out.dataset.ekodiAuthAction='logout';
       out.addEventListener('click',event=>{event.preventDefault();if(out.getAttribute('aria-disabled')==='true')return;out.setAttribute('aria-disabled','true');void logout(canonicalSession()||session);});
       parts.push(out);
     }
@@ -206,6 +210,8 @@ window.addEventListener('storage',schedule);
 window.addEventListener('focus',schedule);
 window.addEventListener('pageshow',schedule);
 window.addEventListener('popstate',schedule);
+// 페이지가 언어를 바꾸면(<html lang> 변경) 헤더 계정 메뉴를 그 언어로 다시 그린다.
+new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{installStyle();schedule();},{once:true});
 else {installStyle();schedule();}
 })();

@@ -10,7 +10,7 @@
 if(window.__EKODI_USER_ASSIST_BOOTED)return;
 window.__EKODI_USER_ASSIST_BOOTED=true;
 
-const VERSION='5';
+const VERSION='6';
 // 개선 아이디어 보상(2026-12-11): ekodi.kr 에서 로그인한 상태면 로그인 증명(토큰)을 함께 보내 서버가 검증한다.
 const AUTH_STORAGE_KEY='sb-renzehysxirjilvdxacv-auth-token';
 const ORIGIN='https://ekodi.kr';

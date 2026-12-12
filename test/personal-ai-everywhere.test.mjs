@@ -135,6 +135,6 @@ test('personal AI picker styles survive style-src self CSP and render as a mobil
   assert.match(sw, /@media \(max-width:600px\)\{\s*\.ekodi-pai-backdrop\{align-items:flex-end;padding:0\}/);
   assert.match(sw, /env\(safe-area-inset-bottom/);
   assert.match(sw, /className:'ekodi-pai-x'/);
-  assert.match(sw, /className:'ekodi-pai-badge',textContent:'사용 중'/);
+  assert.match(sw, /className:'ekodi-pai-badge',textContent:T\('사용 중','In use'\)/);
   assert.doesNotMatch(sw, /textContent:id===current\?'●':'○'/);
 });
