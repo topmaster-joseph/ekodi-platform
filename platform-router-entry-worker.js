@@ -650,7 +650,7 @@ async function routePlatform(request,env,ctx){
     }
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isChurchMemberHomePath(url.pathname))return churchMemberHomePage(request);
     // One exact shared campaign document; no new Church-wide route ownership or redirect.
-    if(host===PUBLIC_HOST&&url.pathname==='/church/christmas/2026')return routeEkodiMissionSpace(request,env);
+    if(host===PUBLIC_HOST&&/^\/church\/christmas\/2026(?:\/cooperation(?:\/(?:join|calendar|map|proposals|sharing|stories))?)?\/?$/.test(url.pathname))return routeEkodiMissionSpace(request,env);
     if(host===PUBLIC_HOST){const guro=await routeGuroApex(request,env);if(guro)return guro;}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
       const moved=missionPrepRedirect(url.pathname);if(moved)return moved;
