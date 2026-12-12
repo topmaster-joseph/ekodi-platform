@@ -48,7 +48,15 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-chips button{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:999px;padding:4px 10px;font-size:.85rem;cursor:pointer}
 .ct-chips button[aria-pressed="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
 .ct-tools summary{cursor:pointer;font-weight:600}
+.ct-tools hr{border:0;border-top:1px dashed rgba(127,127,127,.4);width:100%;margin:4px 0}
+.ct-repl{max-height:50vh;overflow:auto}
+.ct-repl li{align-items:center}
+.ct-repl label{display:flex;gap:8px;align-items:center;min-width:0;overflow-wrap:anywhere}
+.ct-repl del{opacity:.6}
+.ct-list li{cursor:pointer}
 .ct-tools select,.ct-tools input{flex:1 1 140px;min-width:0}
+.ct-tools input[type=checkbox]{flex:0 0 auto;width:auto}
+.ct-repl label{flex:1 1 auto}
 .ct-notes{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.88rem}
 .ct-notes li{display:flex;gap:6px;justify-content:space-between;align-items:flex-start;border-bottom:1px dashed rgba(127,127,127,.3);padding-bottom:3px;overflow-wrap:anywhere}
 #careBox legend{display:flex;gap:10px;align-items:center}

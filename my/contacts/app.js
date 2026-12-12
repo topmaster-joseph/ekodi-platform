@@ -64,7 +64,7 @@ function renderList(){
   const rows=all.slice(0,LIST_LIMIT);
   $('listMore').hidden=all.length<=LIST_LIMIT;$('listMore').textContent=`${all.length}명 중 ${LIST_LIMIT}명만 보여 드립니다. 검색이나 분류로 좁혀 보세요.`;
   $('countBadge').textContent=`(${state.entries.length})`;
-  $('entryList').innerHTML=rows.length?rows.map(e=>`<li><div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
+  $('entryList').innerHTML=rows.length?rows.map(e=>`<li data-entry="${esc(e.id)}"><div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
 }
 function renderGoogle(){
   const g=state.google,sel=$('googleAccount');
@@ -167,7 +167,33 @@ $('deleteEntry').addEventListener('click',async()=>{
   try{await api(`/api/contacts/${editing.id}`,{method:'DELETE'});$('editor').close();await load()}catch(error){status('editorStatus',error.message,'err')}
 });
 $('addButton').addEventListener('click',()=>openEditor());
-$('entryList').addEventListener('click',ev=>{const id=ev.target?.dataset?.edit;if(id)openEditor(state.entries.find(e=>e.id===id))});
+// 명단 줄 어디를 눌러도 편집창이 열린다(전화번호 링크는 그대로 전화).
+$('entryList').addEventListener('click',ev=>{if(ev.target.closest('a'))return;const li=ev.target.closest('li[data-entry]');const id=ev.target?.dataset?.edit||li?.dataset.entry;if(id)openEditor(state.entries.find(e=>e.id===id))});
+// ---------- 이름 일괄 바꾸기 ----------
+let repl=null;
+async function replCall(body){return api('/api/contacts/names/replace',{method:'POST',body:JSON.stringify({find:$('replFind').value,to:$('replTo').value,...body})})}
+function renderRepl(){
+  $('replBox').hidden=!repl;if(!repl)return;
+  $('replCount').textContent=`대상 ${repl.matches.length}명`;
+  $('replList').innerHTML=repl.matches.map(m=>`<li><label><input type="checkbox" data-repl="${esc(m.id)}" checked><span><del>${esc(m.before)}</del> → <b>${esc(m.after)}</b></span></label><button type="button" class="ghost" data-repl-one="${esc(m.id)}">이것만 바꾸기</button></li>`).join('')||'<li><span class="ct-muted">바꿀 대상이 없습니다.</span></li>';
+  $('replAll').checked=true;$('replApply').disabled=!repl.matches.length;
+}
+$('replSearch').addEventListener('click',async()=>{
+  if(!$('replFind').value.trim()){status('replState','찾을 글자를 입력해 주세요.','err');return}
+  try{repl=await replCall({apply:false});renderRepl();status('replState',repl.count?'바꿀 이름을 확인하고, 필요 없는 줄은 체크를 끄세요.':'해당 글자가 들어간 이름이 없습니다.',repl.count?'':'err')}
+  catch(e){status('replState',e.message,'err')}
+});
+['replFind','replTo'].forEach(id=>$(id).addEventListener('input',()=>{repl=null;renderRepl()}));
+$('replAll').addEventListener('change',ev=>{$('replList').querySelectorAll('[data-repl]').forEach(c=>{c.checked=ev.target.checked})});
+async function replApply(ids){
+  if(!ids.length){status('replState','선택한 이름이 없습니다.','err');return}
+  if(ids.length>1&&!confirm(`${ids.length}명의 이름에서 「${$('replFind').value}」을(를) 「${$('replTo').value}」(으)로 바꿉니다. 구글 주소록 이름도 함께 바뀝니다.`))return;
+  try{const r=await replCall({apply:true,ids});status('replState',`${r.count}명의 이름을 바꿨습니다.${state.google.linkedAccountId?' 구글 주소록에 반영합니다…':''}`,'ok');
+    repl.matches=repl.matches.filter(m=>!ids.includes(m.id));renderRepl();await load();if(state.google.linkedAccountId)syncAll()}
+  catch(e){status('replState',e.message,'err')}
+}
+$('replApply').addEventListener('click',()=>replApply([...$('replList').querySelectorAll('[data-repl]:checked')].map(c=>c.dataset.repl)));
+$('replList').addEventListener('click',ev=>{const id=ev.target?.dataset?.replOne;if(id)replApply([id])});
 $('search').addEventListener('input',renderList);$('groupFilter').addEventListener('change',renderList);
 $('groupChips').addEventListener('click',ev=>{const b=ev.target.closest('[data-group]');if(!b)return;$('groupFilter').value=b.dataset.group;$('renameFrom').value=b.dataset.group||$('renameFrom').value;renderList()});
 const careSet=()=>new Set(state.careIds||[]);

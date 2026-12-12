@@ -452,6 +452,25 @@ export async function renameGroup(db, ownerKeys, from, to, { apply = false, link
   }
   return { ok: true, from: src, to: dst, count: changes.length, applied: true };
 }
+// ---------- 이름 일괄 바꾸기(예: 「중.국」 → 「중국」) ----------
+export function replaceInName(name, find, to) {
+  return String(name || '').split(find).join(to).replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').trim().slice(0, 80);
+}
+export async function replaceNames(db, ownerKeys, find, to, { apply = false, ids = null, linked = false } = {}) {
+  const needle = String(find || '');
+  const repl = String(to ?? '').slice(0, 40);
+  if (!needle.trim() || needle.length > 40) return { ok: false, code: 'FIND_REQUIRED' };
+  const rows = (await db.prepare(`SELECT id,name,google_resource_name FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND deleted=0 AND instr(name,?)>0 ORDER BY name LIMIT 2000`).bind(...ownerKeys, needle).all()).results || [];
+  let matches = rows.map(r => ({ id: r.id, before: r.name, after: replaceInName(r.name, needle, repl), google: Boolean(r.google_resource_name) })).filter(m => m.after && m.after !== m.before);
+  if (!apply) return { ok: true, find: needle, to: repl, count: matches.length, matches: matches.map(({ id, before, after }) => ({ id, before, after })) };
+  if (Array.isArray(ids)) { const pick = new Set(ids.map(String)); matches = matches.filter(m => pick.has(m.id)); }
+  const now = new Date().toISOString();
+  for (let i = 0; i < matches.length; i += 50) {
+    await db.batch(matches.slice(i, i + 50).map(m => db.prepare('UPDATE contacts_book_entries SET name=?,group_label=?,local_dirty=?,updated_at=? WHERE id=?').bind(m.after, nameGroup(m.after), m.google || linked ? 1 : 0, now, m.id)));
+  }
+  return { ok: true, find: needle, to: repl, count: matches.length, applied: true };
+}
+
 // 예전에 분류 없이 들어온 연락처에 이름 앞 단어로 분류를 채운다(한 번만, 이름은 그대로).
 async function backfillGroups(db, ownerKeys) {
   const rows = (await db.prepare(`SELECT id,name FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND group_label='' AND instr(name,'.')>1 LIMIT 3000`).bind(...ownerKeys).all()).results || [];
@@ -545,6 +564,11 @@ export async function handleContacts(request, env) {
     if (!entry) return json({ error: '이름을 입력해 주세요.', code: 'INVALID_ENTRY' }, 400);
     await writeEntry(env.DB, { id: row.id, ownerKey: row.owner_key, entry, dirty: Boolean(row.google_resource_name || owner?.google_account_id) });
     return json({ ok: true, id: row.id });
+  }
+  if (request.method === 'POST' && path === '/names/replace') {
+    const body = await readJson(request);
+    const r = await replaceNames(env.DB, keys, body?.find, body?.to, { apply: body?.apply === true, ids: Array.isArray(body?.ids) ? body.ids.slice(0, 2000) : null, linked: Boolean(owner?.google_account_id) });
+    return r.ok ? json(r) : json({ error: '바꿀 글자를 입력해 주세요(40자 이내).', code: r.code }, 400);
   }
   if (request.method === 'POST' && path === '/groups/rename') {
     const body = await readJson(request);
