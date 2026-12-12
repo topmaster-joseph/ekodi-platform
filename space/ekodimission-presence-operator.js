@@ -6,7 +6,7 @@ export function mountPresenceOperator(host,{tenant,getToken,apiUrl}){
   if(!host||!['ekodi-church','ekodimission'].includes(tenant)||typeof getToken!=='function'||!/^https:\/\//.test(apiUrl))throw new Error('INVALID_PRESENCE_CONFIG');
   host.innerHTML=`<section class="ekodi-presence"><h2>현장 출결 관리</h2><p>현장 카메라 인원 추정과 개인 출결은 따로 집계됩니다.</p>
   <div class="presence-status" role="status" aria-live="polite">확인 중</div>
-  <div class="presence-toolbar"><select aria-label="모임 선택" data-sessions></select><button data-refresh>새로고침</button></div>
+  <div class="presence-toolbar"><select aria-label="모임 선택" data-sessions></select><button data-refresh>새로고침</button><a data-qr-console href="/checkin/manage" target="_blank" rel="noopener">QR 출석 띄우기</a></div>
   <form data-new-session><strong>모임 개설</strong><input name="title" maxlength="160" required placeholder="모임 제목"><input name="starts_at" type="datetime-local" required><button>모임 생성</button></form>
   <div class="presence-summary" data-summary></div>
   <div class="presence-forms">
@@ -52,6 +52,8 @@ export function mountPresenceOperator(host,{tenant,getToken,apiUrl}){
     if(selected&&!query)snapshot=await call('GET',null,`&session_id=${encodeURIComponent(selected)}`);
     sessionSelect.innerHTML=sessions.map(s=>`<option value="${encode(s.id)}">${encode(s.title)} (${encode(new Date(s.starts_at).toLocaleDateString('ko-KR'))})</option>`).join('');
     sessionSelect.value=selected;
+    // EKODI-PRESENCE-QR-001: every meeting has a QR; open the shared console for the selected one.
+    q('[data-qr-console]').href=`/checkin/manage?site=${tenant==='ekodi-church'?'church':'mission'}${selected?`&s=${encodeURIComponent(selected)}`:''}`;
     const people=Array.isArray(snapshot.people)?snapshot.people:[];
     q('[data-people]').innerHTML=`<option value="">인물 선택</option>`+people.map(p=>`<option value="${encode(p.id)}">${encode(p.name)}</option>`).join('');
     const attendees=(snapshot.attendees||[]).filter(a=>a.status!=='retracted');
