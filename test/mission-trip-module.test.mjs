@@ -158,7 +158,9 @@ test('wiring: space worker routes, assets, header menu, private data guard, rele
   assert.doesNotMatch(client,/innerHTML|insertAdjacentHTML|document\.write|eval\(/,'client never injects HTML');
   assert.match(converge,/deploy-mission-trip-schema\.yml\/dispatches/);
   assert.match(wf,/deploy-mission-trip-schema\.sh lxcxwbdwwojjkgybbqii[\s\S]*deploy-mission-trip-schema\.sh renzehysxirjilvdxacv/);
-  assert.match(manifest,/https:\/\/ekodi\.kr\/mission\/mission-trip\/2027-fukuoka/);
+  // Candidate smoke tests reach the space worker directly only via the legacy /ekodimission prefix (like every mission entry).
+  assert.match(manifest,/"url": "https:\/\/ekodi\.kr\/ekodimission\/mission-trip\/2027-fukuoka"/);
+  assert.match(manifest,/"url": "https:\/\/ekodi\.kr\/ekodimission\/api\/mission-trip\/2027-fukuoka"/);
   const pinned=/git hash-object supabase\/migrations\/20261213100000_mission_trip_module\.sql\)" = '([0-9a-f]{40})'/.exec(wf)?.[1];
   assert.equal(pinned,execFileSync('git',['hash-object',MIGRATION],{encoding:'utf8'}).trim(),'workflow pins the current reviewed migration blob');
 });
