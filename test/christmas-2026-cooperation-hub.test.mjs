@@ -69,7 +69,7 @@ test('client note builder mirrors the server builder',()=>{
 });
 test('workers route both sites to the hub and serve its assets; main page links to it',()=>{
  const worker=readFileSync(new URL('../space-worker.js',import.meta.url),'utf8');
- assert.ok(worker.includes("['/ekodimission/assets/christmas-2026-cooperation.js','/christmas-2026-cooperation.js']"));
+ assert.ok(worker.includes("['/ekodimission/assets/christmas-2026-cooperation.js','/christmas-2026-cooperation.js']"));assert.ok(worker.includes('EKODIMISSION_ASSETS.set(k,v)'));
  assert.ok(worker.includes("['/ekodimission/assets/christmas-2026-cooperation.css','/christmas-2026-cooperation.css']"));
  assert.ok(worker.includes("cooperationRoute(url.pathname)?.site==='church'"));
  // Church mirror routing waits for the shared entry-router PRs (#12293/#12296) to land; both sites link to the mission hub.
