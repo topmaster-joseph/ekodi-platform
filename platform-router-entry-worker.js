@@ -6,6 +6,7 @@ import { isFactChatPortalPath, routeFactChatPortal } from './factchat-portal-rou
 import { isMeritPath, routeMerit } from './merit-route.js';
 import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-festival-route.js';
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
+import { isCgmaCheckinPath, routeCgmaCheckin } from './cgma-checkin-route.js';
 import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
@@ -597,6 +598,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCgmaAiEducationPath(url.pathname))return routeCgmaAiEducation(request,env);
     if(host===PUBLIC_HOST&&isCgmaMotorFestivalPath(url.pathname))return routeCgmaMotorFestival(request,env);
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
+    if(host===PUBLIC_HOST&&isCgmaCheckinPath(url.pathname))return routeCgmaCheckin(request,env);
     // 국무회의 이력·실시간(공개): 페이지는 공통 헤더·푸터(방문통계 포함)를 입히고, API·자산은 그대로 돌려준다.
     if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
     // 모두의 AI 대응 진행현황·지역교육(공개, 읽기 전용): 공통 헤더·푸터(방문통계 포함)를 입힌다.
@@ -950,6 +952,12 @@ const ekodiSharedSiteEntry={
       let signPage;
       try{signPage=await routeCgmaEdocSign(request,env)}catch(error){record(500);throw error}
       return finalize(signPage);
+    }
+    // The CGMA event check-in (QR) pages follow the same rule: own route policy, never the publication page.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&isCgmaCheckinPath(incomingUrl.pathname)){
+      let checkinPage;
+      try{checkinPage=await routeCgmaCheckin(request,env)}catch(error){record(500);throw error}
+      return finalize(checkinPage);
     }
     // The CGMA member accounting page (login-gated, data via member token) follows the same rule:
     // Shared Site serves it directly, never the CGMA publication maintenance page.
