@@ -1,5 +1,5 @@
 {
-  "policy": "Owner instruction 2026-12-08 22:17 KST: points for every site. Tenant spaces earn on their own points site (site id = path root), 50 P/day each. 2026-12-09: added EKODI home (shell service ekodi) and remaining tenant spaces found in the tenants table.",
+  "policy": "Owner instruction 2026-12-08 22:17 KST: points for every site. Tenant spaces earn on their own points site (site id = path root), 50 P/day each. 2026-12-09: added EKODI home (shell service ekodi) and remaining tenant spaces found in the tenants table. 2026-12-13: new services and tenant spaces are enrolled automatically (scripts/points-site-auto-enroll.mjs); internal records listed in exclude stay out.",
   "sites": [
     {
       "id": "jadam",
@@ -109,5 +109,8 @@
       "id": "mokpo-presbytery",
       "name": "목포노회"
     }
+  ],
+  "exclude": [
+    "volunteer-coal-2026-accounting"
   ]
 }
