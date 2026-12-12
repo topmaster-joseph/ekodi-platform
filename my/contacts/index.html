@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-dialog-9">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261212-contacts-last-11">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -26,7 +26,7 @@
     <a id="loginLink" class="primary ct-login" hidden href="/my/">로그인하고 시작하기</a>
 
     <nav id="tabs" class="ct-tabs" role="tablist" aria-label="주소록 메뉴" hidden>
-      <button type="button" role="tab" data-tab="upcoming" aria-selected="true">다가오는 기념일</button>
+      <button type="button" role="tab" data-tab="upcoming" aria-selected="true">기념일</button>
       <button type="button" role="tab" data-tab="list" aria-selected="false">주소록 <span id="countBadge"></span></button>
       <button type="button" role="tab" data-tab="care" aria-selected="false">돌봄 <span id="careBadge"></span></button>
       <button type="button" role="tab" data-tab="google" aria-selected="false">구글 연동</button>
@@ -50,6 +50,14 @@
         <div class="ct-row"><select id="renameFrom" aria-label="바꿀 분류"></select><span>→</span><input id="renameTo" maxlength="30" placeholder="새 분류 이름(비우면 분류 없앰)" aria-label="새 분류 이름"></div>
         <div class="ct-row"><button id="renamePreview" type="button" class="ghost">미리보기</button><button id="renameApply" type="button" class="primary" disabled>바꾸기</button><button id="careGroup" type="button" class="ghost">이 분류를 돌봄 대상으로</button></div>
         <p id="renameState" class="ct-status"></p>
+        <hr>
+        <strong>이름 일괄 바꾸기</strong>
+        <div class="ct-row"><input id="replFind" maxlength="40" placeholder="찾을 글자 (예: 중.국)" aria-label="찾을 글자"><span>→</span><input id="replTo" maxlength="40" placeholder="바꿀 글자 (예: 중국)" aria-label="바꿀 글자"><button id="replSearch" type="button" class="ghost">대상 찾기</button></div>
+        <div id="replBox" hidden>
+          <div class="ct-row"><label class="ct-check"><input id="replAll" type="checkbox" checked> 전체 선택</label><span id="replCount" class="ct-muted"></span><span class="ct-spacer"></span><button id="replApply" type="button" class="primary">선택한 이름 바꾸기</button></div>
+          <ul id="replList" class="ct-notes ct-repl"></ul>
+        </div>
+        <p id="replState" class="ct-status"></p>
       </details>
       <ul id="entryList" class="ct-list"></ul>
       <p id="listMore" class="ct-muted" hidden></p>
@@ -136,6 +144,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-dialog-9"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-last-11"></script>
 </body>
 </html>
