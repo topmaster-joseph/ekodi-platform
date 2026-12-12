@@ -12,8 +12,25 @@
   const AUTH_KEY='sb-renzehysxirjilvdxacv-auth-token';
   let canManage=false;
 
+  const subs=[...document.querySelectorAll('[data-my-sub]')];
+  function selectSub(name){
+    const b=subs.find(x=>x.dataset.mySub===name&&!x.hidden)||subs[0];
+    for(const x of subs){
+      const on=x===b;x.setAttribute('aria-selected',String(on));
+      const panel=document.getElementById('subpanel-'+x.dataset.mySub);if(panel)panel.hidden=!on;
+    }
+  }
+  subs.forEach(b=>b.addEventListener('click',()=>{
+    selectSub(b.dataset.mySub);
+    const next=new URL(location.href);
+    if(b.dataset.mySub==='word')next.searchParams.delete('tab');else next.searchParams.set('tab',b.dataset.mySub);
+    history.replaceState(history.state,'',next.pathname+next.search+next.hash);
+  }));
+  // Old and header links that name a 토요모임·방송 sub-menu.
+  const SUB_ALIASES={live:'live',prep:'prep',word:'word'};
   function visible(name){const b=tabs.find(t=>t.dataset.myTab===name);return !!b&&!b.hidden}
   function select(name,{scroll=false,updateUrl=false}={}){
+    if(SUB_ALIASES[name]){selectSub(SUB_ALIASES[name]);name='saturday';}
     if(!kinds.has(name)||!visible(name))name='saturday';
     for(const b of tabs){
       const on=b.dataset.myTab===name;
@@ -23,7 +40,8 @@
     }
     if(updateUrl){
       const next=new URL(location.href);
-      if(name==='saturday')next.searchParams.delete('tab');else next.searchParams.set('tab',name);
+      const sub=subs.find(x=>x.getAttribute('aria-selected')==='true')?.dataset.mySub||'word';
+      if(name==='saturday'&&sub==='word')next.searchParams.delete('tab');else next.searchParams.set('tab',name==='saturday'?sub:name);
       history.replaceState(history.state,'',next.pathname+next.search+next.hash);
     }
     if(scroll&&tabBar){
@@ -73,8 +91,10 @@
       }catch{slow=true}
     }
     canManage=me?.manage===true;
-    const prepTab=tabs.find(t=>t.dataset.myTab==='prep');
-    if(prepTab)prepTab.hidden=!canManage;
+    const prepSub=subs.find(t=>t.dataset.mySub==='prep');
+    if(prepSub)prepSub.hidden=!canManage;
+    const role=root.querySelector('[data-my-role]');if(role)role.hidden=!canManage;
+    if(!canManage&&prepSub?.getAttribute('aria-selected')==='true')selectSub('word');
     if(me){
       state.textContent=label(me.account)+' 계정으로 연결되어 있습니다.'+(canManage?' · 선교회 운영관리자':'');
       state.dataset.state='in';login.hidden=true;
@@ -104,7 +124,7 @@
     const k=new Date(now+9*3600e3),d=k.getUTCDay(),m=k.getUTCHours()*60+k.getUTCMinutes();
     return (d<=4&&m>=23*60+20)||((d>=1&&d<=5)&&m<=40);
   }
-  async function loadMeeting(){
+  async function loadMeeting(retry=true){
     try{
       const r=await fetch('/ekodimission/board/api/saturday',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(9000)});
       if(!r.ok)throw new Error(String(r.status));
@@ -125,6 +145,7 @@
       paintLive();
       void loadScripture(date);
     }catch{
+      if(retry){setTimeout(()=>void loadMeeting(false),1500);return;}
       root.querySelector('[data-my-meeting-meta]').textContent='모임 정보를 잠시 불러오지 못했습니다. 아래 「이번 주 토요모임」에서 확인해 주세요.';
     }
   }
