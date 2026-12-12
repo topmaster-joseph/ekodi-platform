@@ -168,7 +168,7 @@ jobs:
           have=$(npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --json \
             --command "SELECT COUNT(*) AS n FROM pragma_table_info('ekodipay_links') WHERE name='goods'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(Number(j?.[0]?.results?.[0]?.n ?? -1))})')
           if [[ "$have" == "0" ]]; then
-            npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612121100_ekodipay_link_goods.sql
+            npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --command "ALTER TABLE ekodipay_links ADD COLUMN goods TEXT NOT NULL DEFAULT 'physical'"
           elif [[ "$have" != "1" ]]; then
             echo "::error::could not read ekodipay_links schema (got '$have')"; exit 1
           fi

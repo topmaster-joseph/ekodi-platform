@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS ekodipay_links (
   id TEXT PRIMARY KEY,                 -- 공개 링크 토큰 (ekodi.kr/ekodipay/link/<id>)
   site TEXT NOT NULL,                  -- 판매 사이트 구분(장부 분류용)
   profile TEXT NOT NULL DEFAULT 'ekodi',
+  goods TEXT NOT NULL DEFAULT 'physical', -- EKODIPAY-LINK-008: 새 DB는 처음부터 상품 유형 열을 가진다(202612121100 참고)
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   amount INTEGER NOT NULL CHECK (amount >= 100 AND amount <= 10000000),
