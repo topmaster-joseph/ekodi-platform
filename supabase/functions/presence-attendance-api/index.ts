@@ -3,6 +3,10 @@
 const ALLOWED_ORIGINS = new Set(['https://ekodi.kr']);
 const TENANTS = new Set(['ekodi-church','ekodimission']);
 const ACTIONS = new Set(['open_session','register_person','observe','record_headcount','check_in','resolve','unlink','close_session']);
+// EKODI-PRESENCE-QR-001: member self check-in (any signed-in confirmed account) and staff QR console.
+const UUID_RE = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+const QR_TOKEN_RE = /^[0-9a-f]{40}$/;
+const QR_ERRORS = new Set(['qr_invalid','qr_session_not_open','qr_outside_window','identity_required']);
 function headers(origin: string) {
   const h: Record<string,string> = {
     'access-control-allow-headers':'authorization,apikey,content-type',
@@ -57,11 +61,32 @@ Deno.serve(async (req:Request) => {
   if(!TENANTS.has(tenant)) return reply({error:'TENANT_NOT_ALLOWED'},404,origin);
   let name: string, payload:Record<string,unknown>;
   if(req.method==='GET') {
-    name='presence_snapshot';
-    payload={p_tenant_slug:tenant,p_actor:actor.id,p_session:location.searchParams.get('session_id')||null,p_search:location.searchParams.get('search')||null};
+    const sessionParam=location.searchParams.get('session_id')||null;
+    if(location.searchParams.get('qr')==='1') {
+      if(!sessionParam||!UUID_RE.test(sessionParam)) return reply({error:'INVALID_SESSION'},400,origin);
+      name='presence_qr_admin';
+      payload={p_tenant_slug:tenant,p_actor:actor.id,p_session:sessionParam,p_rotate:false};
+    } else {
+      name='presence_snapshot';
+      payload={p_tenant_slug:tenant,p_actor:actor.id,p_session:sessionParam,p_search:location.searchParams.get('search')||null};
+    }
   } else {
     if(Number(req.headers.get('content-length')||0)>16384) return reply({error:'BODY_TOO_LARGE'},413,origin);
     const body=await req.json().catch(()=>null);
+    if(body && typeof body==='object' && !Array.isArray(body) && (body.action==='qr_check_in'||body.action==='rotate_qr')) {
+      const data=(body.data&&typeof body.data==='object'&&!Array.isArray(body.data))?body.data:{};
+      const sessionId=String(data.session_id||'');
+      if(!UUID_RE.test(sessionId)) return reply({error:'INVALID_BODY'},400,origin);
+      if(body.action==='qr_check_in') {
+        const token=String(data.token||'');
+        if(!QR_TOKEN_RE.test(token)) return reply({error:'qr_invalid'},422,origin);
+        name='presence_qr_check_in';
+        payload={p_tenant_slug:tenant,p_actor:actor.id,p_session:sessionId,p_token:token};
+      } else {
+        name='presence_qr_admin';
+        payload={p_tenant_slug:tenant,p_actor:actor.id,p_session:sessionId,p_rotate:true};
+      }
+    } else {
     if(!body || typeof body!=='object'||Array.isArray(body) ||!ACTIONS.has(body.action)
       ||typeof body.request_id!=='string' ||!/^\w{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(body.request_id)
       ||typeof body.data!=='object' ||body.data===null ||Array.isArray(body.data)) {
@@ -69,6 +94,7 @@ Deno.serve(async (req:Request) => {
     }
     name='presence_apply';
     payload={p_tenant_slug:tenant,p_actor:actor.id,p_action:body.action,p_data:body.data,p_request_id:body.request_id};
+    }
   }
   let upstream;
   try {
@@ -80,6 +106,8 @@ Deno.serve(async (req:Request) => {
   const response=await upstream.json().catch(()=>({code:'UPSTREAM_INVALID_RESPONSE'}));
   if(!upstream.ok) {
     const code=String(response?.code||'REQUEST_FAILED');
+    const qrMessage=String(response?.message||'');
+    if(name==='presence_qr_check_in' && QR_ERRORS.has(qrMessage)) return reply({error:qrMessage},qrMessage==='identity_required'?403:422,origin);
     // Avoid reflecting backend SQL messages or sensitive row details to browsers.
     return reply({error:code},statusForRpc(response,upstream.status),origin);
   }
