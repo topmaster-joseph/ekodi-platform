@@ -261,7 +261,7 @@ test('production authenticate: operator, church staff, mission admin, nobody', a
 
 test('admin page renders and its inline client is valid JavaScript', () => {
   const page = renderAdmin();
-  assert.ok(page.includes('사역소식 발행관리'));
+  assert.ok(page.includes('소식지 발행센터 관리'));
   const script = page.match(/<script>([\s\S]*)<\/script>/)[1];
   assert.doesNotThrow(() => new Function(script));
   assert.ok(!page.includes('token=') , 'access token is never placed in a URL');
@@ -509,7 +509,7 @@ test('admin page offers photo upload and the 본부 report button; worker schedu
   assert.match(page, /이배영 사무총장/);
   const toml = readFileSync(new URL('../wrangler.ministry-news.toml', import.meta.url), 'utf8');
   assert.match(toml, /binding = "SOSIK_FILES"/);
-  assert.match(toml, /crons = \["0 0 20 2,4,6,8,10,12 \*"\]/);
+  assert.match(toml, /crons = \["0 0 20 2,4,6,8,10,12 \*", "0 0 1 \* \*"\]/);
   const sql = readFileSync(new URL('../migrations/202611071600_ministry_news_hub.sql', import.meta.url), 'utf8');
   assert.match(sql, /contact_email = 'lby3131@naver\.com' WHERE id = 'kfm' AND contact_email = ''/);
 });

@@ -3,7 +3,7 @@
 // Mail: each organisation sends from its own account connected in EKODI Mail (교회 ekodichurch@, 선교회 ekodimission@).
 import { createApp, clean, PUBLIC_PATH } from './ministry-news-core.js';
 import { createD1Store } from './ministry-news-d1-store.js';
-import { createKfmDraft, KFM_DRAFT_DAY } from './ministry-news-core.js';
+import { createKfmDraft, KFM_DRAFT_DAY, conductNewsletterDrafts, NEWSLETTER_DRAFT_DAY } from './ministry-news-core.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withEdgeTrafficShield } from './edge-traffic-shield.js';
 
@@ -141,10 +141,15 @@ export async function churchReportsFor(env, period) {
 }
 
 const ekodiWorkerEntry={
-  // 짝수 달 20일(KST)에 한국외국인선교회 본부 보고 초안을 미리 만든다. 발송은 사람이 검토·승인한 뒤에만.
+  // 매달 1일(KST): 중앙 AI가 사이트 AI마다 지난달 소식지 초안을 맡긴다. 공개는 사람이 검토한 뒤에만.
+  // 짝수 달 20일(KST): 한국외국인선교회 본부 보고 초안을 미리 만든다. 발송은 사람이 검토·승인한 뒤에만.
   async scheduled(controller, env, ctx) {
     const now = new Date(controller?.scheduledTime || Date.now());
     const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+    if (kst.getUTCDate() === NEWSLETTER_DRAFT_DAY) {
+      ctx?.waitUntil?.(conductNewsletterDrafts({ store: createD1Store(env.DB), now }).then(r => console.log('newsletter-conduct', JSON.stringify(r.results))).catch(error => console.error('newsletter-conduct', error?.message || error)));
+      return;
+    }
     if ((kst.getUTCMonth() + 1) % 2 !== 0 || kst.getUTCDate() !== KFM_DRAFT_DAY) return;
     ctx?.waitUntil?.(createKfmDraft({ store: createD1Store(env.DB), now, churchReports: period => churchReportsFor(env, period) }).catch(error => console.error('kfm-draft', error?.message || error)));
   },
@@ -164,7 +169,7 @@ const ekodiWorkerEntry={
       console.error('ministry-news-worker', error?.message || error);
       const url = new URL(request.url);
       if (url.pathname.replace(/\/+$/, '') === PUBLIC_PATH) {
-        return new Response('<!doctype html><meta charset="utf-8"><title>사역소식</title><p>사역소식을 잠시 불러오지 못했습니다. 잠시 후 다시 열어 주세요.</p>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+        return new Response('<!doctype html><meta charset="utf-8"><title>에코디 소식지 발행센터</title><p>소식지를 잠시 불러오지 못했습니다. 잠시 후 다시 열어 주세요.</p>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
       }
       return new Response(JSON.stringify({ error: '사역소식 처리 중 오류가 발생했습니다.' }), { status: 500, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }

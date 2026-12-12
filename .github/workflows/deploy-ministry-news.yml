@@ -124,9 +124,9 @@ jobs:
             api_code=$(curl -L -sS -o /tmp/mn-prod-api.json -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/api/sosik/admin/me' || true)
             feed_code=$(curl -L -sS -o /tmp/mn-prod-feed.json -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/api/sosik/feed' || true)
             if [[ "$public_code" == 200 && "$sub_code" == 200 && "$admin_code" == 200 && "$api_code" == 401 && "$feed_code" == 200 ]] \
-              && grep -Fq '사역소식' /tmp/mn-prod.html \
+              && grep -Fq '에코디 소식지 발행센터' /tmp/mn-prod.html \
               && grep -Fq '기도동역자' /tmp/mn-prod-sub.html \
-              && grep -Fq '사역소식 발행관리' /tmp/mn-prod-admin.html \
+              && grep -Fq '소식지 발행센터 관리' /tmp/mn-prod-admin.html \
               && grep -Fq '"items"' /tmp/mn-prod-feed.json; then
               echo 'Ministry news hub production verified.'
               exit 0

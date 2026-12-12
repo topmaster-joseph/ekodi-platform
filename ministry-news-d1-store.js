@@ -28,6 +28,12 @@ const delivery = r => r && ({
   messageId: r.message_id, error: r.error, note: r.note, actor: r.actor, createdAt: r.created_at, updatedAt: r.updated_at,
 });
 
+const newsletter = r => r && ({
+  id: r.id, site: r.site, periodLabel: r.period_label, title: r.title, summary: r.summary, body: r.body, photos: parse(r.photos_json, []),
+  status: r.status, source: r.source, aiProfile: r.ai_profile, createdAt: r.created_at, updatedAt: r.updated_at, createdBy: r.created_by,
+  reviewedAt: r.reviewed_at, reviewedBy: r.reviewed_by, publishedAt: r.published_at,
+});
+const NEWSLETTER_COLS = { title: 'title', summary: 'summary', body: 'body', photos: 'photos_json', status: 'status', updatedAt: 'updated_at', reviewedAt: 'reviewed_at', reviewedBy: 'reviewed_by', publishedAt: 'published_at' };
 const ITEM_COLS = { org: 'org', kind: 'kind', eventDate: 'event_date', title: 'title', summary: 'summary', body: 'body', photos: 'photos_json', visibility: 'visibility', status: 'status', updatedAt: 'updated_at', updatedBy: 'updated_by' };
 const GROUP_COLS = { submitUrl: 'submit_url', contactEmail: 'contact_email', active: 'active', updatedAt: 'updated_at' };
 const RECIPIENT_COLS = { name: 'name', phone: 'phone', note: 'note', unsubscribedAt: 'unsubscribed_at', updatedAt: 'updated_at' };
@@ -82,6 +88,15 @@ export function createD1Store(DB) {
     },
     async updateRecipient(id, patch) { await patchRow(DB, 'ministry_news_recipients', RECIPIENT_COLS, id, { ...patch, updatedAt: now() }); return store.getRecipient(id); },
     async deleteRecipient(id) { await DB.prepare('DELETE FROM ministry_news_recipients WHERE id=?').bind(id).run(); },
+
+    async listNewsletters() { return (await all('SELECT * FROM ministry_news_newsletters ORDER BY COALESCE(NULLIF(published_at,\'\'), created_at) DESC LIMIT 500')).map(newsletter); },
+    async getNewsletter(id) { return newsletter(await first('SELECT * FROM ministry_news_newsletters WHERE id=?', id)); },
+    async createNewsletter(n) {
+      await DB.prepare('INSERT INTO ministry_news_newsletters (id, site, period_label, title, summary, body, photos_json, status, source, ai_profile, created_at, updated_at, created_by, reviewed_at, reviewed_by, published_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(n.id, n.site, n.periodLabel || '', n.title, n.summary || '', n.body || '', JSON.stringify(n.photos || []), n.status || 'DRAFT', n.source || 'manual', n.aiProfile || '', n.createdAt, n.updatedAt, n.createdBy || '', n.reviewedAt || '', n.reviewedBy || '', n.publishedAt || '').run();
+      return store.getNewsletter(n.id);
+    },
+    async updateNewsletter(id, patch) { await patchRow(DB, 'ministry_news_newsletters', NEWSLETTER_COLS, id, patch); return store.getNewsletter(id); },
 
     async listDispatches(limit = 200) { return (await all('SELECT * FROM ministry_news_dispatches ORDER BY created_at DESC LIMIT ?', Math.min(1000, limit))).map(dispatch); },
     async getDispatch(id) { return dispatch(await first('SELECT * FROM ministry_news_dispatches WHERE id=?', id)); },
