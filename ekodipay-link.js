@@ -319,6 +319,37 @@ export async function saveSettlement(env, request, { fetcher = fetch, now = new 
   return json({ ok: true, settlement: value });
 }
 
+// ---------- 관리자: 토스와 대조 (EKODIPAY-LINK-007, 2026-12-12) ----------
+// 토스 상점관리자에서 직접 취소한 건 등으로 장부와 토스 상태가 달라지는 것을 바로잡는다.
+// 토스에는 조회(GET)만 한다 — 돈은 움직이지 않는다. 최근 90일 결제 완료 건 최대 100건.
+export async function reconcileLinkPayments(env, request, { fetcher = fetch, toss = ekodipay.tossRequest, now = new Date() } = {}) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await linkOperator(request, env, fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const since = new Date(now.getTime() - 90 * 86400e3).toISOString();
+  const rows = (await env.DB.prepare(`SELECT p.id, p.payment_key, p.amount, p.link_id, l.profile FROM ekodipay_link_payments p JOIN ekodipay_links l ON l.id=p.link_id
+    WHERE p.status='paid' AND p.payment_key IS NOT NULL AND p.updated_at >= ? ORDER BY p.updated_at DESC LIMIT 100`).bind(since).all()).results || [];
+  const out = { checked: 0, matched: 0, canceled: [], attention: [], errors: 0 };
+  for (const row of rows) {
+    const ready = linkReadiness(env, { profileId: row.profile });
+    if (!ready.ready) { out.errors += 1; continue; }
+    let t = null;
+    try { t = await toss(env, ready.profile, `/v1/payments/${encodeURIComponent(row.payment_key)}`, {}); } catch { out.errors += 1; continue; }
+    out.checked += 1;
+    if (t?.orderId && t.orderId !== row.id) { out.attention.push({ orderId: row.id, reason: '주문번호 불일치' }); continue; }
+    if (t?.status === 'DONE' && Math.trunc(Number(t.totalAmount)) === Number(row.amount)) { out.matched += 1; continue; }
+    if (t?.status === 'CANCELED') {
+      const r = await env.DB.prepare(`UPDATE ekodipay_link_payments SET status='canceled', updated_at=? WHERE id=? AND status='paid'`).bind(now.toISOString(), row.id).run();
+      if (r.meta?.changes === 1) { out.canceled.push(row.id); await audit(env, row.id, `operator:${who.data.email}`, 'payment.canceled_external', '토스에서 취소 확인(대조)'); }
+      continue;
+    }
+    out.attention.push({ orderId: row.id, reason: t?.status === 'PARTIAL_CANCELED' ? '부분 취소됨 — 토스 상점관리자 확인' : `토스 상태 ${clean(t?.status, 30) || '알 수 없음'}` });
+    await audit(env, row.id, `operator:${who.data.email}`, 'payment.reconcile_attention', clean(t?.status, 30));
+  }
+  await audit(env, 'reconcile', `operator:${who.data.email}`, 'payments.reconciled', { checked: out.checked, canceled: out.canceled.length, attention: out.attention.length, errors: out.errors });
+  return json({ ok: true, ...out });
+}
+
 // ---------- 관리자: 결제 취소·환불 (EKODIPAY-LINK-003, 2026-12-12 소유자 승인) ----------
 // 전액 취소만 지원. 토스 멱등키로 이중 취소를 막고, 토스 응답이 CANCELED 일 때만 장부를 '취소'로 바꾼다.
 // 1회용 링크는 취소 후에도 다시 열지 않는다(같은 링크 재결제 혼선 방지) — 필요하면 새 링크를 만든다.
@@ -383,7 +414,7 @@ label{display:block;font-size:14px;font-weight:700;margin:6px 0 2px}input,select
 .settle{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.settle b{flex:1;min-width:10em}.settle button{padding:6px 10px;border-radius:8px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:13px;cursor:pointer}
 .links{display:grid;gap:8px}.link-card{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px #0001}.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:8px;background:#e6f6f0;color:#0b7a58;font-weight:700}
 .tag.off{background:#f1f1f1;color:#666}.link-card h3{margin:4px 0;font-size:1rem}.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.actions button,.actions a{padding:6px 10px;border-radius:9px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#14201b;text-decoration:none}
-.month-table{margin:10px 0}#months select{margin-bottom:6px}#months button{margin-top:8px;padding:10px 14px;border-radius:10px;border:1px solid #cad6cc;background:#fff;font:inherit;cursor:pointer}
+.mini{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;vertical-align:middle}.month-table{margin:10px 0}#months select{margin-bottom:6px}#months button{margin-top:8px;padding:10px 14px;border-radius:10px;border:1px solid #cad6cc;background:#fff;font:inherit;cursor:pointer}
 .pay-line{margin-top:6px}.pay-line .cancel{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #e3b4ae;background:#fff5f4;color:#b42318;font:inherit;font-size:13px;cursor:pointer}
 .qr{width:160px;margin-top:10px}.qr img,.qr canvas{width:100%;height:auto}code{word-break:break-all;font-size:12px;background:#f6f8f5;padding:6px;border-radius:6px;display:block}`;
 
@@ -573,6 +604,15 @@ function adminClient() {
     $('ready').textContent = d.payReady ? '실결제 준비 완료 · 상점 에코디비즈(실물 상품)' : '결제 준비 중(실결제 키 확인 필요)';
     for (const o of document.querySelectorAll('#site option')) if (d.goods?.[o.value] === 'digital') { o.disabled = !d.digitalReady; if (!d.digitalReady && !/준비 중/.test(o.textContent)) o.textContent += ' — 무형 전용 상점 준비 중'; }
     renderMonths(d);
+    $('reconcile').onclick = async () => {
+      $('reconcile').disabled = true; msg('토스 결제 상태와 장부를 대조하는 중입니다…');
+      const r = await api('/payments/reconcile', { method: 'POST', body: '{}' });
+      const o = await r.json().catch(() => ({}));
+      $('reconcile').disabled = false;
+      if (!r.ok) { msg(o.error || '대조하지 못했습니다.'); return; }
+      msg(`대조 완료: ${o.checked}건 확인 · 일치 ${o.matched}건` + (o.canceled.length ? ` · 토스에서 취소된 ${o.canceled.length}건을 장부에 반영` : '') + (o.attention.length ? ` · 확인 필요 ${o.attention.length}건(${o.attention.map(a => a.reason).join(', ')})` : '') + (o.errors ? ` · 조회 실패 ${o.errors}건` : ''));
+      if (o.canceled.length) load();
+    };
     $('settleText').textContent = d.settlement || '미등록 — 등록·수정을 눌러 정산받을 계좌를 입력하세요';
     $('settleEdit').onclick = async () => {
       const v = window.prompt('정산계좌(은행 계좌번호 예금주)를 입력하세요.\n예: 농협 000-0000-0000-00 에코디비즈 정찬균', d.settlement || '');
@@ -612,7 +652,7 @@ export function renderAdmin() {
 <div class="f"><label for="maxUses">사용 방식</label><select id="maxUses" name="maxUses"><option value="1">1회용 (한 고객 한 번)</option><option value="0">여러 번 결제</option></select></div>
 <div class="f"><label for="days">유효기간(일)</label><input id="days" name="days" inputmode="numeric" value="30"></div>
 <p class="msg" id="msg" role="status"></p><button class="button" type="submit">결제링크 만들기</button></form>
-<h2>월별 정리</h2><section id="months" class="card"></section>
+<h2>월별 정리 <button type="button" id="reconcile" class="mini">토스와 대조</button></h2><section id="months" class="card"></section>
 <p class="muted">CSV는 결제·취소 기록(매출 장부)입니다. 실제 통장 입금은 토스 정산(수수료 차감)으로 따로 들어오므로, 재무에 통장 내역과 함께 올릴 때는 이중 집계되지 않게 분류를 구분하세요.</p>
 <h2>만든 결제링크</h2><div id="list" class="links"></div></section>
 ${sellerBlock()}<script src="/my/vendor/qrcode.min.js" defer></script>`;
@@ -631,6 +671,7 @@ export async function handleEkodiPayLink(request, env, deps = {}) {
   if (path === `${API}/links/close` && method === 'POST') return closeLink(env, request, deps);
   if (path === `${API}/payments/cancel` && method === 'POST') return cancelLinkPayment(env, request, deps);
   if (path === `${API}/settings/settlement` && method === 'POST') return saveSettlement(env, request, deps);
+  if (path === `${API}/payments/reconcile` && method === 'POST') return reconcileLinkPayments(env, request, deps);
   if (path.startsWith(API)) return json({ error: 'not found' }, 404);
   if (method !== 'GET' && method !== 'HEAD') return json({ error: '허용되지 않은 요청입니다.' }, 405);
   if (path === LINK_BASE || path === `${LINK_BASE}/admin`) return renderAdmin();
