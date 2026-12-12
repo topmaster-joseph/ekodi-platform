@@ -17,7 +17,7 @@ export async function routeRaonsiuteoPublic(request,env,{availability=cooperativ
  const check=await availability(env,RAON_SITE,request);
  if(!check?.ok||!env.ASSETS?.fetch)return unavailable();
  const css=url.pathname.endsWith('/site.css');
- const asset=new URL(request.url);asset.pathname=css?'/raonsiuteo.css':'/raonsiuteo';asset.search='';
+ const asset=new URL(request.url);asset.pathname=css?'/_sites/raonsiuteo.css':'/_sites/raonsiuteo';asset.search='';
  const res=await env.ASSETS.fetch(new Request(asset,request));
  if(!res.ok||!(res.headers.get('content-type')||'').includes(css?'text/css':'text/html'))return unavailable();
  const headers=new Headers(res.headers);headers.set('x-ekodi-route','raonsiuteo-public');headers.set('x-content-type-options','nosniff');headers.set('cache-control','no-cache');
