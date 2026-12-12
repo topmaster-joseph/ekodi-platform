@@ -156,6 +156,8 @@ test('wiring: space worker routes, assets, header menu, private data guard, rele
   assert.ok(shell.indexOf("href:'/ekodimission/mission-trip',label:'선교여행'")>shell.indexOf("href:'/ekodimission/activities',label:'활동'"));
   assert.match(ignore,/mission-trip-2027-fukuoka\.data\.js/);
   assert.doesNotMatch(client,/innerHTML|insertAdjacentHTML|document\.write|eval\(/,'client never injects HTML');
+  assert.match(client,/function go\(k\)\{if\(!data\)return;/,'tab navigation waits for trip data (trip list page has none)');
+  assert.match(await read('space/ekodimission-mission-trip.css'),/\.mt-page \[hidden\]\{display:none!important\}/,'hidden action bar/strip/tabs stay hidden');
   assert.match(converge,/deploy-mission-trip-schema\.yml\/dispatches/);
   assert.match(wf,/deploy-mission-trip-schema\.sh lxcxwbdwwojjkgybbqii[\s\S]*deploy-mission-trip-schema\.sh renzehysxirjilvdxacv/);
   assert.match(manifest,/https:\/\/ekodi\.kr\/mission\/mission-trip\/2027-fukuoka/);
