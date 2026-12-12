@@ -76,7 +76,9 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   cabinet:'cabinet', 'modu-ai':'modu-ai', pillars:'pillars', stats:'stats', trend:'trend',
   // 2026-12-08: public route-registry surfaces that were counted as root (footer showed 404):
   // 에코디공방, 개발자 포털, 연구, 봉사, 영상서재.
-  gongbang:'gongbang', developer:'developer', research:'edu', volunteer:'volunteer', video:'video'
+  gongbang:'gongbang', developer:'developer', research:'edu', volunteer:'volunteer', video:'video',
+  // 2026-12-13 EKODI-PRESENCE-QR-001: 공통 QR 출석체크(/checkin) — footer showed 404 for the unregistered prefix.
+  checkin:'checkin'
 });
 const KNOWN_SITE_IDS = new Set(Object.values(ROOT_PATH_SITE_IDS));
 

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>행사 출석관리 · 청계면상인회</title>
+<style>
+:root{--g:#174837;--line:#dfe6e2;--ink:#16312a;--muted:#5b6b65}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif}
+header{position:sticky;top:0;z-index:3;background:var(--g);color:#fff}header div{width:min(1120px,calc(100% - 16px));margin:0 auto;display:flex;justify-content:space-between;align-items:center;min-height:50px;gap:8px}header a{color:#fff;text-decoration:none;font-weight:800}
+main{width:min(1120px,calc(100% - 16px));margin:10px auto 32px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+h2{font-size:1.05rem;margin:0 0 8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{min-height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:800;cursor:pointer;color:var(--ink)}.tabs button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.grid label{font-size:13px;font-weight:800;display:flex;flex-direction:column;gap:3px}
+input,select{min-height:40px;padding:6px 10px;border:1px solid #c9d3ce;border-radius:10px;font:inherit}
+button.act{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--g);background:var(--g);color:#fff;font:inherit;font-weight:800;cursor:pointer}button.ghost{background:#fff;color:var(--g)}button.danger{border-color:#a23b2b;background:#fff;color:#a23b2b}button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.top{display:grid;grid-template-columns:240px 1fr;gap:12px}@media(max-width:720px){.top{grid-template-columns:1fr}}
+#qr{width:220px;height:220px;margin:0 auto;padding:8px;background:#fff;border:1px solid var(--line);border-radius:12px}#qr img,#qr canvas{width:100%!important;height:auto!important}
+.url{font-size:12px;word-break:break-all;text-align:center;color:var(--muted);margin:6px 0}
+.stats{display:flex;gap:8px;flex-wrap:wrap}.stat{flex:1;min-width:110px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.stat b{display:block;font-size:1.6rem;line-height:1.1}.stat span{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eef1ef;padding:6px 8px;text-align:left;font-size:14px}th{background:#f6f8f7;font-size:12px;color:var(--muted)}td.n{width:40px;color:var(--muted)}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:800;background:#eef3f0;color:var(--g)}.badge.warn{background:#fff4dc;color:#8a5a00}.badge.guest{background:#eef0fb;color:#33408a}
+.msg{padding:8px 12px;border-radius:10px;font-weight:700;margin:0 0 10px}.msg.err{background:#fbeee9;color:#8a2f20}.msg.ok{background:#e8f4ec;color:#1d6b3d}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:820px){.cols{grid-template-columns:1fr}}
+.wrap{overflow-x:auto}
+@media print{header,.noprint{display:none!important}body{background:#fff}.card{border:0}}
+[hidden]{display:none!important}
+</style></head>
+<body><header><div><a href="/cgma/admin">청계면상인회 관리</a><span style="font-weight:800">행사 출석관리</span></div></header>
+<main>
+  <p id="msg" class="msg" role="status" aria-live="polite" hidden></p>
+  <p id="login" class="card" hidden>관리자 로그인이 필요합니다. <a href="/cgma/admin">청계면상인회 관리 화면</a>에서 로그인한 뒤 같은 창에서 「행사 출석관리」를 다시 열어 주세요.</p>
+  <section class="card noprint" id="eventsCard" hidden>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">행사 선택</h2><button class="act ghost" id="newBtn" type="button">+ 새 행사 출석 만들기</button></div>
+    <div class="tabs" id="eventTabs" style="margin-top:8px"></div>
+    <form id="eventForm" hidden style="margin-top:10px">
+      <div class="grid">
+        <label>행사명<input name="title" required maxlength="120" placeholder="예) 12월 월례회"></label>
+        <label>행사코드(QR 주소)<input name="slug" required pattern="[a-z0-9][a-z0-9-]{2,39}" placeholder="예) monthly-2027-01"></label>
+        <label>시작 일시<input name="startsAt" type="datetime-local" required></label>
+        <label>출석 시작<input name="opensAt" type="datetime-local"></label>
+        <label>출석 마감<input name="closesAt" type="datetime-local"></label>
+        <label>장소<input name="place" maxlength="120"></label>
+        <label>일반 참석자<select name="allowGuest"><option value="1">받음</option><option value="0">정회원만</option></select></label>
+        <label>상태<select name="status"><option value="open">운영</option><option value="closed">종료(출석 닫기)</option></select></label>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:6px 0">출석 시작·마감을 비우면 시작 1시간 전부터 시작 3시간 뒤까지 열립니다.</p>
+      <div class="row"><button class="act" type="submit">저장</button><button class="act ghost" type="button" id="cancelForm">닫기</button></div>
+    </form>
+  </section>
+  <section id="detail" hidden>
+    <div class="card top">
+      <div><div id="qr" aria-label="출석 QR"></div><p class="url" id="qrUrl"></p>
+        <div class="row noprint" style="justify-content:center"><button class="act ghost" type="button" id="dlQr">QR 저장</button><button class="act ghost" type="button" id="copyUrl">주소 복사</button><button class="act ghost" type="button" id="printBtn">인쇄</button></div></div>
+      <div><h2 id="evTitle"></h2><p id="evMeta" style="margin:0 0 10px;color:var(--muted)"></p>
+        <div class="stats"><div class="stat"><b id="sMember">0</b><span>정회원 출석</span></div><div class="stat"><b id="sRate">0%</b><span id="sRateLabel">출석률</span></div><div class="stat"><b id="sGuest">0</b><span>일반 참석</span></div><div class="stat"><b id="sTotal">0</b><span>전체</span></div></div>
+        <div class="row noprint" style="margin-top:10px"><button class="act ghost" type="button" id="editBtn">행사 수정</button><button class="act ghost" type="button" id="refreshBtn">↻ 새로고침</button><span id="updated" style="font-size:12px;color:var(--muted)"></span></div></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h2>출석자 <small id="recCount"></small></h2><div class="wrap"><table><thead><tr><th>연번</th><th>상호</th><th>성명</th><th>구분</th><th>시각</th><th class="noprint"></th></tr></thead><tbody id="records"></tbody></table></div></div>
+      <div class="card"><h2>미출석 정회원 <small id="absentCount"></small></h2><input id="absentSearch" class="noprint" type="search" placeholder="상호·성명 검색" style="width:100%;margin-bottom:6px"><div class="wrap"><table><thead><tr><th>번호</th><th>상호</th><th>성명</th><th class="noprint"></th></tr></thead><tbody id="absent"></tbody></table></div></div>
+    </div>
+  </section>
+</main>
+<script src="/cgma/checkin/admin/qr.js"></script>
+<script type="module" src="/cgma/checkin/admin/app.js"></script></body></html>
