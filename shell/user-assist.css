@@ -33,6 +33,8 @@ html[data-ekodi-easy] .ekodi-assist-action small{font-size:14px}
 
 /* 세로 이동 (VERSION 2, 2026-12-10): 끌면 top 비율로 고정, 패널은 탭 아래로 펼친다 */
 .ekodi-assist-tab{touch-action:none;user-select:none;-webkit-user-select:none}
+/* 영어 'Help'도 한 글자씩 세로로 세워 표시 (2026-12-12 소유자 요청) */
+.ekodi-assist-tab{text-orientation:upright;-webkit-text-orientation:upright}
 .ekodi-assist[data-ekodi-assist-dragging] .ekodi-assist-tab{cursor:grabbing;opacity:1;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .ekodi-assist[data-ekodi-assist-pos] .ekodi-assist-panel{bottom:auto;top:0;max-height:min(78vh,calc(92vh - var(--ekodi-assist-top,0vh)))}
 .ekodi-assist[data-ekodi-assist-pos]{bottom:auto}
