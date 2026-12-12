@@ -1,0 +1,93 @@
+(()=>{
+'use strict';
+// SITE-MY-DEDICATED-MENU-001 (2026-12-12): 사이트 마이페이지에 「내 전용메뉴」를 권한별로 보인다.
+// 화면 표시용일 뿐 권한이 아니다 — 메뉴 목록은 서버(site-chrome/access)가 로그인 계정의 역할로 계산하고,
+// 각 목적지 화면·API가 서버에서 권한을 다시 확인한다. 최고관리자 전용 메뉴는 섞지 않고 「전체관리」 한 줄로만 연결한다.
+if(window.__EKODI_SITE_MEMBER_MENU_BOOTED)return;
+window.__EKODI_SITE_MEMBER_MENU_BOOTED=true;
+const PROJECT='renzehysxirjilvdxacv';
+const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
+const SITE_ACCESS='https://ekodi.kr/workspace-api/v1/site-chrome/access';
+const PLATFORM_ADMIN_ENTRY='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/admin/');
+const PATH_SUBJECT={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',cgma:'cgma',ekodibiz:'ekodi-biz',biz:'ekodi-biz'};
+const SUBJECTS=new Set(Object.values(PATH_SUBJECT));
+const ANCHOR='site-member-menu';
+function subject(){
+  const parts=location.pathname.split('/').filter(Boolean).map(part=>part.toLowerCase());
+  if(parts[0]==='my'){const site=String(new URLSearchParams(location.search).get('site')||'').toLowerCase();return SUBJECTS.has(site)?site:PATH_SUBJECT[site]||'';}
+  if(parts.length===2&&(parts[1]==='my'||parts[1]==='mypage'))return PATH_SUBJECT[parts[0]]||'';
+  const explicit=document.querySelector('[data-ekodi-site-member-menu]')?.getAttribute('data-ekodi-site-member-menu')||'';
+  return SUBJECTS.has(explicit)?explicit:'';
+}
+function session(){
+  if(location.origin!=='https://ekodi.kr')return null;
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i)||'';if(!TOKEN_KEY.test(key))continue;
+      const raw=JSON.parse(localStorage.getItem(key)||'null');const s=raw?.currentSession||raw?.session||raw;
+      if(s?.access_token&&s?.user?.id&&Number(s.expires_at)*1000>Date.now()+15_000)return s;
+    }
+  }catch{}
+  return null;
+}
+function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
+function link(text,href,kind){const a=el('a','ekodi-member-menu__link',text);a.href=href;if(kind)a.dataset.ekodiMemberMenu=kind;return a;}
+function host(){
+  let node=document.querySelector('[data-ekodi-site-member-menu]');
+  if(node)return node;
+  node=el('section','ekodi-member-menu');node.dataset.ekodiSiteMemberMenu=subject();
+  const main=document.querySelector('main');if(!main)return null;
+  const hero=main.querySelector(':scope > .hero, :scope > section');
+  if(hero)hero.after(node);else main.prepend(node);
+  return node;
+}
+function ensureStyle(){
+  if(document.querySelector('link[data-ekodi-member-menu-style]'))return;
+  const css=document.createElement('link');css.rel='stylesheet';css.href='/shell/site-member-menu.css?v=20261212-1';css.dataset.ekodiMemberMenuStyle='v1';
+  (document.head||document.documentElement).append(css);
+}
+function render(node,data){
+  const menu=data?.memberMenu||null;
+  node.id=node.id||ANCHOR;node.classList.add('ekodi-member-menu');node.setAttribute('aria-label','내 전용메뉴');
+  const groups=Array.isArray(menu?.groups)?menu.groups:[];
+  const parts=[];
+  if(groups.length){
+    const head=el('div','ekodi-member-menu__head');
+    head.append(el('h2','ekodi-member-menu__title',(menu.label?menu.label+' ':'')+'전용메뉴'),el('p','ekodi-member-menu__note','로그인한 계정의 권한에 맞는 업무만 보입니다.'));
+    parts.push(head);
+    const grid=el('div','ekodi-member-menu__grid');
+    for(const group of groups){
+      const card=el('section','ekodi-member-menu__group');card.dataset.ekodiMemberMenuGroup=String(group.id||'');
+      card.append(el('h3','ekodi-member-menu__group-title',String(group.label||'')));
+      const list=el('div','ekodi-member-menu__items');
+      for(const entry of group.items||[]){const href=String(entry.href||'');if(href.startsWith('/')&&!href.startsWith('//'))list.append(link(String(entry.label||''),href,String(entry.key||'')));}
+      card.append(list);grid.append(card);
+    }
+    parts.push(grid);
+  }
+  const tools=el('div','ekodi-member-menu__tools');
+  if(data?.canManage===true&&typeof data.adminUrl==='string'&&data.adminUrl.startsWith('/'))tools.append(link('사이트관리 · 공통메뉴',data.adminUrl+'/services','site-admin'));
+  // 최고관리자 전용 메뉴는 사이트 마이페이지에 섞지 않고 최고관리자 전용 페이지로만 연결한다.
+  if(data?.platformAdmin===true)tools.append(link('최고관리자 전용 · 전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
+  if(tools.childNodes.length)parts.push(tools);
+  node.replaceChildren(...parts);
+  node.hidden=!parts.length;
+  if(location.hash==='#'+ANCHOR&&parts.length)requestAnimationFrame(()=>node.scrollIntoView({block:'start'}));
+}
+let lastKey='';
+async function run(){
+  const site=subject();if(!site)return;
+  const s=session();const key=(s?.user?.id||'-')+':'+site;
+  if(key===lastKey)return;lastKey=key;
+  if(!s){const existing=document.querySelector('[data-ekodi-site-member-menu]');if(existing){existing.replaceChildren();existing.hidden=true;}return;}
+  try{
+    const url=new URL(SITE_ACCESS);url.searchParams.set('subject_key',site);
+    const response=await fetch(url,{headers:{authorization:'Bearer '+s.access_token},cache:'no-store',credentials:'omit'});
+    const data=response.ok?await response.json():null;
+    const node=host();if(!node)return;ensureStyle();render(node,data);
+  }catch{lastKey='';}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
+window.addEventListener('storage',event=>{if(!event.key||TOKEN_KEY.test(event.key))run();});
+window.addEventListener('ekodi:auth-state',()=>{lastKey='';run();});
+})();

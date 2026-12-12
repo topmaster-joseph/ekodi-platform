@@ -2,6 +2,7 @@
 import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
 import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
+import { siteMemberMenu, siteMemberSubject } from './site-member-menu.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -178,6 +179,23 @@ async function isPlatformAdmin(who){
   if(!response?.ok)return false;const data=await response.json().catch(()=>null);return data?.platformAdmin===true;
 }
 async function canManage(env,who,tenant){return await canManageViaD1(env,who,tenant)||await canManageViaContexts(who,tenant)||await canManageStoreViaSupabase(who,tenant)}
+// SITE-MY-DEDICATED-MENU-001: 마이페이지 전용메뉴용 '이 사이트에서의 내 역할'(화면 표시용, fail-closed).
+// 역할 원천 순서: 사이트 권한 원장(D1) → 활동 맥락(Supabase) → 교회 담당자 확인(church-pastor-api).
+async function churchStaffRole(who){
+  const response=await fetch(`${SUPABASE_URL}/functions/v1/church-pastor-api?scope=staff-access`,{headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${who.token}`,accept:'application/json'},signal:AbortSignal.timeout(10000)}).catch(()=>null);
+  if(!response?.ok)return'';const data=await response.json().catch(()=>null);
+  return data?.ok===true?clean(data.role,60).toLowerCase():'';
+}
+export async function siteRoleFor(env,who,tenant){
+  try{const grant=await env.DB.prepare('SELECT role,enabled FROM customer_access_grants WHERE tenant_id=? AND email=?').bind(tenant.id,who.email).first();if(grant&&Number(grant.enabled)===1&&grant.role)return clean(grant.role,60).toLowerCase();}catch{}
+  const key=canonicalSiteSubject(tenant.slug);
+  try{
+    const response=await fetch(`${SUPABASE_URL}/rest/v1/rpc/current_site_activity_contexts`,{method:'POST',headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${who.token}`,'content-type':'application/json'},body:'{}',signal:AbortSignal.timeout(10000)}).catch(()=>null);
+    if(response?.ok){const rows=await response.json().catch(()=>[]);const row=(Array.isArray(rows)?rows:[]).find(r=>canonicalSiteSubject(r?.tenant)===key&&r?.authorization_role);if(row)return clean(row.authorization_role,60).toLowerCase();}
+  }catch{}
+  if(key==='ekodi-church')return churchStaffRole(who);
+  return'';
+}
 // 최고관리자(플랫폼 관리자) 여부. 사이트 AI처럼 '최고관리자는 모든 사이트에서 모든 권한'(2026-11-29 원칙)을
 // 따르는 기능이 명시적으로 쓰도록 공개한다. 판정은 Supabase access-api가 한다(fail-closed).
 export async function isPlatformAdminIdentity(who){if(!who?.token)return false;try{return await isPlatformAdmin(who)}catch{return false}}
@@ -215,7 +233,13 @@ export async function handleSiteChromeApi(request,env){
     const platformAdmin=await isPlatformAdmin(who);
     const active=Boolean(tenant&&tenant.status==='active');
     const manage=active&&(platformAdmin||await canManage(env,who,tenant));
-    return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?`${canonicalPath(tenant.slug)}/admin`:null},200,'private, no-store');
+    // 마이페이지 전용메뉴(권한별). 등록된 사이트만 역할을 조회한다 — 다른 사이트의 헤더 확인 비용은 그대로.
+    let memberMenu=null;
+    if(active&&siteMemberSubject(subjectKey)){
+      const role=platformAdmin?'super_admin':await siteRoleFor(env,who,tenant).catch(()=>'');
+      memberMenu=siteMemberMenu(subjectKey,{role,platformAdmin});
+    }
+    return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?`${canonicalPath(tenant.slug)}/admin`:null,memberMenu},200,'private, no-store');
   }
   const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
   if(!(await canManage(env,who,tenant)))return json({error:'SUBJECT_FORBIDDEN'},403);
