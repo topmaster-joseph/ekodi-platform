@@ -11,6 +11,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let state={entries:[],upcoming:[],google:{accounts:[]},reminders:{}};
 let editing=null;
 const LIST_LIMIT=200;
+const shortDay=iso=>{const [y,m,d]=String(iso||'').split('-').map(Number);if(!m)return iso;const now=new Date(Date.now()+9*3600e3);return (y===now.getUTCFullYear()?'':`${String(y).slice(2)}.`)+`${m}.${d}`};
 let careState={targets:[],threshold:90};
 const ERR={MAIL_GOOGLE_NOT_CONFIGURED:'Google 연결 열쇠 미등록(위 노란 상자)',CONTACTS_SCOPE_REQUIRED:'주소록 권한 연결 필요',MAIL_ACCOUNT_NOT_CONNECTED:'구글 권한 연결 필요',CONTACTS_GOOGLE_NOT_LINKED:'Google 계정 선택 필요'};
 
@@ -64,7 +65,7 @@ function renderList(){
   const rows=all.slice(0,LIST_LIMIT);
   $('listMore').hidden=all.length<=LIST_LIMIT;$('listMore').textContent=`${all.length}명 중 ${LIST_LIMIT}명만 보여 드립니다. 검색이나 분류로 좁혀 보세요.`;
   $('countBadge').textContent=`(${state.entries.length})`;
-  $('entryList').innerHTML=rows.length?rows.map(e=>`<li data-entry="${esc(e.id)}"><div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
+  $('entryList').innerHTML=rows.length?rows.map(e=>`<li data-entry="${esc(e.id)}"><div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.lastContact?`<span class="ct-last">최근 ${esc(shortDay(e.lastContact.on))}(${esc(e.lastContact.label)})</span>`:''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
 }
 function renderGoogle(){
   const g=state.google,sel=$('googleAccount');
@@ -168,7 +169,10 @@ $('deleteEntry').addEventListener('click',async()=>{
 });
 $('addButton').addEventListener('click',()=>openEditor());
 // 명단 줄 어디를 눌러도 편집창이 열린다(전화번호 링크는 그대로 전화).
-$('entryList').addEventListener('click',ev=>{if(ev.target.closest('a'))return;const li=ev.target.closest('li[data-entry]');const id=ev.target?.dataset?.edit||li?.dataset.entry;if(id)openEditor(state.entries.find(e=>e.id===id))});
+// 명단의 전화번호를 누르면 통화로 기록한다(실제 통화 여부는 휴대폰만 알 수 있어, 누른 날짜를 남긴다).
+function recordTouch(entryId,kind){if(!entryId)return;api(`/api/contacts/${entryId}/care`,{method:'POST',body:JSON.stringify({kind,on:today(),note:''})}).then(()=>{const e=state.entries.find(x=>x.id===entryId);if(e){e.lastContact={on:today(),kind,label:kind==='call'?'통화':'문자'};renderList()}}).catch(()=>{})}
+$('entryList').addEventListener('click',ev=>{const tel=ev.target.closest('a.tel');if(tel){recordTouch(ev.target.closest('li[data-entry]')?.dataset.entry,'call');return}
+  if(ev.target.closest('a'))return;const li=ev.target.closest('li[data-entry]');const id=ev.target?.dataset?.edit||li?.dataset.entry;if(id)openEditor(state.entries.find(e=>e.id===id))});
 // ---------- 이름 일괄 바꾸기 ----------
 let repl=null;
 async function replCall(body){return api('/api/contacts/names/replace',{method:'POST',body:JSON.stringify({find:$('replFind').value,to:$('replTo').value,...body})})}
@@ -258,11 +262,12 @@ $('blessingCopy').addEventListener('click',async()=>{try{await navigator.clipboa
 $('blessingSend').addEventListener('click',ev=>{if(!blessing.phone){ev.preventDefault();return}recordSent('축복 문자')});
 // 보낸 기록은 돌봄 기록(문자)으로 남긴다 — 실제 발송은 휴대폰 문자 앱에서 이뤄진다.
 function recordSent(note){
-  api(`/api/contacts/${blessing.entryId}/care`,{method:'POST',body:JSON.stringify({kind:'text',on:today(),note:`${note}: ${blessing.item.title}`})}).catch(()=>{});
+  api(`/api/contacts/${blessing.entryId}/care`,{method:'POST',body:JSON.stringify({kind:'text',on:today(),note:`${note}: ${blessing.item.title}`})}).then(()=>{const e=state.entries.find(x=>x.id===blessing.entryId);if(e)e.lastContact={on:today(),kind:'text',label:'문자'}}).catch(()=>{});
 }
 $('careDays').addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
 $('careAll').addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
 $('careList').addEventListener('click',async ev=>{
+  const a=ev.target.closest('a.tel');if(a){const li=a.closest('li');const id=li?.querySelector('[data-care-done]')?.dataset.careDone;recordTouch(id,a.getAttribute('href').startsWith('sms:')?'text':'call');setTimeout(()=>loadCare().catch(()=>{}),800);return}
   const done=ev.target?.dataset?.careDone,edit=ev.target?.dataset?.edit;
   if(edit){openEditor(state.entries.find(e=>e.id===edit));return}
   if(!done)return;ev.target.disabled=true;

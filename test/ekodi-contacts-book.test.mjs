@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-replace-10/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-last-11/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -379,4 +379,14 @@ test('bulk name replace previews every match, then changes all or only the chose
   assert.match(app, /<li data-entry=/);
   assert.match(app, /\/api\/contacts\/names\/replace/);
   assert.match(app, /data-repl-one=/);
+});
+
+test('contact list shows the latest call/text date next to the name and records taps on the phone number', () => {
+  const server = read('ekodi-contacts.js');
+  assert.match(server, /kind<>'prayer' ORDER BY happened_on DESC, created_at DESC LIMIT 20000/);
+  assert.match(server, /const LAST_LABELS = Object\.freeze\(\{ call: '통화', text: '문자'/);
+  assert.match(server, /e\.lastContact = last\.get\(e\.id\) \|\| null/);
+  const app = read('my/contacts/app.js');
+  assert.match(app, /최근 \$\{esc\(shortDay\(e\.lastContact\.on\)\)\}\(\$\{esc\(e\.lastContact\.label\)\}\)/);
+  assert.match(app, /recordTouch\(ev\.target\.closest\('li\[data-entry\]'\)\?\.dataset\.entry,'call'\)/);
 });

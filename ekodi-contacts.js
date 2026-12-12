@@ -481,6 +481,7 @@ async function backfillGroups(db, ownerKeys) {
 
 // ---------- 돌봄(목양 노트) — 본인만 보며 Google 로 보내지 않는다 ----------
 export const CARE_KINDS = Object.freeze({ call: '전화', text: '문자', visit: '심방', meet: '만남', prayer: '기도제목', other: '기타' });
+const LAST_LABELS = Object.freeze({ call: '통화', text: '문자', visit: '심방', meet: '만남', other: '기타' });
 const isoDay = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null;
 const todayIso = (now = new Date()) => { const t = kstToday(now); return `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`; };
 export async function careTargets(db, ownerKeys, { now = new Date() } = {}) {
@@ -535,6 +536,11 @@ export async function handleContacts(request, env) {
     await backfillGroups(env.DB, keys);
     const entries = await loadEntries(env.DB, keys);
     const careIds = ((await env.DB.prepare(`SELECT entry_id FROM contacts_book_care_targets WHERE owner_key IN (${inList(keys)})`).bind(...keys).all()).results || []).map(r => r.entry_id);
+    // 명단에 '최근 연락(통화·문자…)' 날짜를 붙인다 — 에코디에 남은 돌봄 기록 기준(기도제목 제외).
+    const notes = (await env.DB.prepare(`SELECT entry_id,kind,happened_on FROM contacts_book_care_notes WHERE owner_key IN (${inList(keys)}) AND kind<>'prayer' ORDER BY happened_on DESC, created_at DESC LIMIT 20000`).bind(...keys).all()).results || [];
+    const last = new Map();
+    for (const n of notes) if (!last.has(n.entry_id)) last.set(n.entry_id, { on: n.happened_on, kind: n.kind, label: LAST_LABELS[n.kind] || CARE_KINDS[n.kind] || n.kind });
+    for (const e of entries) e.lastContact = last.get(e.id) || null;
     const accounts = (await env.DB.prepare(`SELECT a.id,a.email_address,a.connection_status,c.scopes FROM mail_accounts a LEFT JOIN mail_credentials c ON c.account_id=a.id WHERE a.enabled=1 AND a.provider='gmail' AND a.owner_type='person' AND a.owner_key IN (${inList(keys)}) ORDER BY a.email_address`).bind(...keys).all()).results || [];
     const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 60));
     return json({ ok: true, me: actor.email, entries, careIds, upcoming: upcomingEvents(entries, { days }), today: kstToday(),
