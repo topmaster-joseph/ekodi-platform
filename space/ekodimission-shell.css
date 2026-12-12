@@ -329,3 +329,4 @@ main.subpage .sub-hero{padding-top:.7rem;padding-bottom:1.35rem}
   .mission-nav-mobile .mission-nav-menu{left:auto;right:0;width:min(176px,calc(100vw - 1.2rem));min-width:0;max-width:calc(100vw - 1.2rem);padding:.3rem;gap:.05rem}
   .mission-nav-mobile .mission-nav-menu a{min-height:38px;padding:.45rem .65rem;font-size:.86rem}
 }
+a.mission-auth-state{color:var(--mission-muted);text-decoration:none}a.mission-auth-state:hover,a.mission-auth-state:focus-visible{color:var(--mission-accent);text-decoration:underline}

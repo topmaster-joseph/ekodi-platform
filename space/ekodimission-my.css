@@ -1,0 +1,49 @@
+/* 에코디선교회 마이페이지 (2026-12-12) — 에코디교회 마이페이지와 같은 구성 */
+.my-wrap{max-width:var(--max);margin:auto;padding:1.4rem 1.5rem 4rem}
+.my-intro .eyebrow{margin:0}
+.my-intro h1{font-family:Georgia,serif;font-size:clamp(2rem,4.6vw,3rem);line-height:1.1;letter-spacing:-.03em;margin:.35rem 0 .5rem}
+.my-intro>p{margin:0 0 .8rem;color:var(--muted);font-size:.92rem}
+.my-state{padding:.65rem .9rem;border:1px solid var(--line);border-radius:.8rem;background:rgba(255,253,248,.9);font-size:.86rem}
+.my-state[data-state="in"]{border-color:rgba(49,92,70,.3);background:#f2f6ef}
+.my-state[data-state="error"]{border-color:rgba(170,95,51,.35);background:#fbf2ec}
+.my-login{display:inline-flex;margin-top:.6rem;min-height:40px;align-items:center;padding:.5rem 1rem;border-radius:999px;background:var(--ink);color:#fff;font-weight:800;text-decoration:none}
+.my-login[hidden]{display:none}
+.my-cross{display:inline-block;margin:.6rem 0 0 .2rem;color:var(--accent);font-size:.85rem;font-weight:800}
+.my-tabs{display:block;margin:1.2rem 0 0;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
+.my-tabs-inner{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.45rem}
+.my-tabs button{display:grid;gap:.15rem;justify-items:center;min-height:56px;padding:.55rem .4rem;border:1px solid var(--line);border-radius:.7rem;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.my-tabs button[hidden]{display:none}
+.my-tabs button small{font-size:.6rem;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.my-tabs button strong{font-size:.86rem}
+.my-tabs button:hover{border-color:var(--accent)}
+.my-tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.my-tabs button[aria-selected="true"] small{color:rgba(255,255,255,.78)}
+.my-tabs button[data-my-tab="prep"]{border-style:dashed}
+.my-panel{padding-top:1.2rem}
+.my-panel[hidden]{display:none}
+.my-panel-heading h2{margin:0;font-size:1.35rem}
+.my-panel-heading p{margin:.25rem 0 .9rem;color:var(--muted);font-size:.86rem}
+.my-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
+.my-action{position:relative;display:grid;gap:.3rem;min-height:92px;padding:1rem 2.2rem 1rem 1rem;border:1px solid var(--line);border-radius:.8rem;background:var(--card);color:var(--ink);text-decoration:none;transition:border-color .15s,transform .15s}
+.my-action:hover,.my-action:focus-visible{border-color:var(--accent);transform:translateY(-1px)}
+.my-action strong{font-size:.98rem}
+.my-action span{color:var(--muted);font-size:.8rem;line-height:1.45}
+.my-action b{position:absolute;top:.9rem;right:1rem;color:var(--accent)}
+.my-meeting{display:grid;grid-template-columns:150px 1fr;margin-bottom:.9rem;border:1px solid var(--line);border-radius:1rem;overflow:hidden;background:var(--card)}
+.my-meeting-date{display:grid;align-content:center;gap:.2rem;padding:1rem;background:var(--accent);color:#fff}
+.my-meeting-date strong{font-family:Georgia,serif;font-size:1.25rem}
+.my-meeting-date span{font-weight:800}
+.my-meeting-body{padding:.9rem 1rem}
+.my-meeting-body p{margin:.25rem 0;color:var(--muted);font-size:.88rem;line-height:1.5}
+.my-meeting-title{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem}
+.my-meeting-title h3{margin:0;font-size:1.08rem}
+.my-meeting-detail{padding:.3rem .55rem;border-left:3px solid var(--warm);border-radius:.35rem;background:rgba(170,95,51,.08);color:var(--ink)!important;font-weight:800}
+.my-meeting-detail[hidden],.my-meeting-scripture[hidden]{display:none}
+.my-live-card{margin-bottom:.9rem;padding:.9rem 1rem;border:1px solid var(--line);border-radius:1rem;background:var(--card)}
+.my-live-card p{margin:.4rem 0 0;color:var(--muted);font-size:.86rem;line-height:1.5}
+.my-live{display:inline-flex;align-items:center;min-height:30px;padding:.2rem .7rem;border-radius:999px;font-size:.78rem;font-weight:850;line-height:1;white-space:nowrap;text-decoration:none}
+.my-live.is-live{background:#c0392b;color:#fff;box-shadow:0 4px 12px rgba(192,57,43,.28)}
+.my-live.is-waiting{border:1px solid var(--line);background:rgba(49,92,70,.05);color:var(--muted);cursor:not-allowed;pointer-events:none;user-select:none}
+.my-note{margin:0 0 .8rem;padding:.6rem .8rem;border:1px dashed var(--accent);border-radius:.7rem;color:var(--accent);font-size:.84rem}
+@media(max-width:760px){.my-action-grid{grid-template-columns:1fr 1fr}.my-meeting{grid-template-columns:1fr}.my-meeting-date{grid-auto-flow:column;justify-content:start;gap:.8rem;padding:.7rem 1rem}}
+@media(max-width:620px){.my-wrap{padding:1rem .8rem 3rem}.my-tabs-inner{grid-template-columns:repeat(3,1fr)}.my-tabs button{min-height:50px;padding:.45rem .25rem}.my-tabs button small{font-size:.54rem}.my-action-grid{grid-template-columns:1fr}.my-action{min-height:0}}
