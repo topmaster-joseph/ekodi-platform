@@ -222,3 +222,28 @@ test('a stored Google secret that the current key cannot open is reported as not
   assert.equal(rotated.source, 'stored-unreadable');
   assert.match(read('my/contacts/app.js'), /d\.source==='stored-unreadable'/);
 });
+
+test('overlapping syncs for the same person do not collide on the same Google contact', async t => {
+  const env = await seededEnv();
+  let release; const gate = new Promise(r => { release = r; });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const u = String(url);
+    const ok = body => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (u.startsWith('https://oauth2.googleapis.com/token')) return ok({ access_token: 'at' });
+    if (u.includes('/people/me/connections')) { await gate; return ok({ connections: [{ resourceName: 'people/c9', etag: 'e', names: [{ displayName: '같은사람' }] }], nextSyncToken: 't' }); }
+    return ok({});
+  });
+  const owner = await env.DB.prepare("SELECT * FROM contacts_book_owners WHERE owner_key='u1'").first();
+  const first = syncOwner(env, owner);
+  await new Promise(r => setTimeout(r, 20));
+  const second = await syncOwner(env, owner);
+  assert.equal(second.busy, true, 'second sync waits instead of racing');
+  release();
+  const r = await first;
+  assert.equal(r.pulled, 1);
+  // 잠금이 풀린 뒤 다시 돌려도 같은 연락처를 새로 만들지 않고 갱신한다.
+  const again = await syncOwner(env, { ...owner, sync_token: null });
+  assert.equal(again.busy, undefined);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM contacts_book_entries WHERE google_resource_name='people/c9'").get().n, 1);
+  assert.match(read('my/contacts/app.js'), /if\(r\.busy\)/);
+});

@@ -181,6 +181,7 @@ export async function ensureContactsSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_entries (id TEXT PRIMARY KEY, owner_key TEXT NOT NULL, name TEXT NOT NULL, phones TEXT NOT NULL DEFAULT '[]', emails TEXT NOT NULL DEFAULT '[]', organization TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', group_label TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '', google_account_id INTEGER, google_resource_name TEXT, google_etag TEXT, local_dirty INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_events (id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', calendar TEXT NOT NULL DEFAULT 'solar', month INTEGER NOT NULL, day INTEGER NOT NULL, year INTEGER, leap INTEGER NOT NULL DEFAULT 0, remind_days INTEGER NOT NULL DEFAULT 3, created_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_owners (owner_key TEXT PRIMARY KEY, email TEXT NOT NULL, person_keys TEXT NOT NULL DEFAULT '[]', google_account_id INTEGER, auto_sync INTEGER NOT NULL DEFAULT 1, sync_token TEXT, pull_state TEXT, last_pull_at TEXT, last_push_at TEXT, last_error TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_sync_locks (owner_key TEXT PRIMARY KEY, locked_until TEXT NOT NULL, holder TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contacts_book_reminder_log (event_id TEXT NOT NULL, occurrence TEXT NOT NULL, stage TEXT NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY(event_id, occurrence, stage))`),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_contacts_book_entries_owner ON contacts_book_entries(owner_key, deleted, name)'),
     db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_contacts_book_entries_google ON contacts_book_entries(owner_key, google_resource_name) WHERE google_resource_name IS NOT NULL'),
@@ -243,7 +244,21 @@ async function googleAccountFor(db, ownerKeys, accountId) {
 }
 
 // 양방향 동기화 1회: Google 변경분 가져오기(로컬 미반영 수정은 보존) → 로컬 변경분 보내기.
-export async function syncOwner(env, owner, { fetchImpl } = {}) {
+// 같은 사람의 동기화가 동시에 돌면(화면 버튼 + 매시간 자동) 같은 Google 연락처를 두 번 새로 만들려다 충돌하므로 한 번에 하나만.
+const SYNC_LOCK_MS = 2 * 60 * 1000;
+async function acquireSyncLock(db, ownerKey, holder, now = Date.now()) {
+  const until = new Date(now + SYNC_LOCK_MS).toISOString();
+  const r = await db.prepare(`INSERT INTO contacts_book_sync_locks (owner_key,locked_until,holder) VALUES (?,?,?)
+    ON CONFLICT(owner_key) DO UPDATE SET locked_until=excluded.locked_until,holder=excluded.holder WHERE contacts_book_sync_locks.locked_until < ?`).bind(ownerKey, until, holder, new Date(now).toISOString()).run();
+  return Number(r?.meta?.changes || 0) > 0;
+}
+export async function syncOwner(env, owner, options = {}) {
+  const holder = crypto.randomUUID();
+  if (!(await acquireSyncLock(env.DB, owner.owner_key, holder))) return { ok: true, busy: true, complete: false, pulled: 0, removed: 0, created: 0, updated: 0, deleted: 0 };
+  try { return await syncOwnerLocked(env, owner, options); }
+  finally { await env.DB.prepare('DELETE FROM contacts_book_sync_locks WHERE owner_key=? AND holder=?').bind(owner.owner_key, holder).run().catch(() => {}); }
+}
+async function syncOwnerLocked(env, owner, { fetchImpl } = {}) {
   const db = env.DB;
   const ownerKeys = (() => { try { const k = JSON.parse(owner.person_keys || '[]'); return k.length ? k : [owner.owner_key]; } catch { return [owner.owner_key]; } })();
   const account = await googleAccountFor(db, ownerKeys, owner.google_account_id);
@@ -279,8 +294,10 @@ export async function syncOwner(env, owner, { fetchImpl } = {}) {
       }
       if (local?.local_dirty) { result.conflictsKeptLocal += 1; continue; }
       const entry = googlePersonToEntry(person); if (!entry) continue;
-      const id = local?.id || crypto.randomUUID();
-      const existingEvents = local ? ((await db.prepare('SELECT kind,calendar,month,day,remind_days FROM contacts_book_events WHERE entry_id=?').bind(id).all()).results || []) : [];
+      const already = local ? null : await db.prepare(`SELECT id,local_dirty FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND google_resource_name=?`).bind(...ownerKeys, rn).first();
+      if (already?.local_dirty) { result.conflictsKeptLocal += 1; continue; }
+      const id = local?.id || already?.id || crypto.randomUUID();
+      const existingEvents = (local || already) ? ((await db.prepare('SELECT kind,calendar,month,day,remind_days FROM contacts_book_events WHERE entry_id=?').bind(id).all()).results || []) : [];
       await writeEntry(db, { id, ownerKey: owner.owner_key, entry, dirty: false, google: { accountId: account.id, resourceName: rn, etag: person.etag || null }, now, existingEvents });
       byResource.set(rn, { id, google_resource_name: rn, local_dirty: 0 });
       result.pulled += 1;
