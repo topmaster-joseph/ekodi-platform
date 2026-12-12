@@ -358,3 +358,4 @@ body[data-active-tab="account"] #personal-ai{margin-top:0!important;padding-top:
   #account .public-detail-tabs button strong{font-size:12px}
   #account .public-detail-tabs button small{font-size:10px}
 }
+.account-shared-profile-link{margin:10px 2px 0;font-size:14px}.account-shared-profile-link a{color:#386ed1;font-weight:700;text-decoration:none}
