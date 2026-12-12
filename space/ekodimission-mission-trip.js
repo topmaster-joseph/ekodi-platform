@@ -143,7 +143,7 @@ function renderTabs(){
   tabsEl.replaceChildren(...keys.map(k=>h('button',{type:'button',role:'tab','aria-selected':String(k===active),class:k===active?'on':'',onclick:()=>go(k)},t('tabs.'+k))));
   tabsEl.hidden=false;
 }
-function go(k){active=k;try{history.replaceState(null,'',`${location.pathname}${location.search}#${k}`)}catch{}renderTabs();renderTab();content.focus({preventScroll:true});const top=tabsEl.getBoundingClientRect().top+window.scrollY-4;if(window.scrollY<top)window.scrollTo({top,behavior:'smooth'})}
+function go(k){if(!data)return;active=k;try{history.replaceState(null,'',`${location.pathname}${location.search}#${k}`)}catch{}renderTabs();renderTab();content.focus({preventScroll:true});const top=tabsEl.getBoundingClientRect().top+window.scrollY-4;if(window.scrollY<top)window.scrollTo({top,behavior:'smooth'})}
 function renderTab(){
   const fn={proposal:tabProposal,schedule:tabSchedule,transport:tabTransport,partners:tabPartners,budget:tabBudget,community:tabCommunity,apply:tabApply,prep:tabPrep,education:tabEducation,prayer:tabPrayer,records:tabRecords,admin:tabAdmin}[active]||tabProposal;
   content.replaceChildren(...[fn()].flat().filter(Boolean));
