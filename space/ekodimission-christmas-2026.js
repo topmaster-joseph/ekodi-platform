@@ -185,7 +185,7 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
 // Photo step tabs: each step shows only its own photos. Without JS every step stays visible.
 (()=>{const box=document.querySelector('[data-christmas-photo-steps]');if(!box)return;
  const tabs=[...box.querySelectorAll('[data-photo-step]')],panels=[...box.querySelectorAll('[data-photo-panel]')];
- const show=(key,focus)=>{tabs.forEach(b=>{const on=b.dataset.photoStep===key;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;if(on&&focus)b.focus();});panels.forEach(p=>p.hidden=p.dataset.photoPanel!==key);};
+ const show=(key,focus)=>{tabs.forEach(b=>{const on=b.dataset.photoStep===key;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;if(on&&focus)b.focus();});panels.forEach(p=>{p.hidden=p.dataset.photoPanel!==key;if(p.hidden)p.querySelectorAll('video').forEach(v=>{try{v.pause();}catch{}});});};
  box.classList.add('is-tabbed');show(tabs[0]?.dataset.photoStep);
  tabs.forEach((b,i)=>{b.addEventListener('click',()=>show(b.dataset.photoStep));b.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();show(tabs[(i+d+tabs.length)%tabs.length].dataset.photoStep,true);});});
 })();
