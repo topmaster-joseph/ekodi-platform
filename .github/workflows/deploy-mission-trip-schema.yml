@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261213100000_mission_trip_module.sql'
+      - 'supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql'
       - 'scripts/sql/mission-trip-postflight.sql'
       - 'scripts/deploy-mission-trip-schema.sh'
       - '.github/workflows/deploy-mission-trip-schema.yml'
@@ -52,6 +53,8 @@ jobs:
           # MISSION-TRIP-MODULE-001 (#12047): the reviewed blob is pinned exactly.
           test "$(git hash-object supabase/migrations/20261213100000_mission_trip_module.sql)" = '031b2aea851073e27fb69877c0afbc79e4021819'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213100000_mission_trip_module.sql
+          test "$(git hash-object supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql)" = '984cf8c4f4a11160ae2dfbce59ca081251db4ea5'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql
           bash -n scripts/deploy-mission-trip-schema.sh
       - name: Prove migration and permission scenario on real PostgreSQL
         env:

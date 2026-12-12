@@ -82,6 +82,21 @@ test('postflight: runs as a read-only role (no RPC execution, privilege checks o
   assert.match(sql,/'seed_published',exists\(select 1 from public\.activities/);
 });
 
+test('seed text repair: verbatim seed, guarded to untouched revision 1 with U+FFFD; deploy body is ASCII-only',async()=>{
+  const repair=await read('supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql');
+  const m=/\$seed\$([\s\S]*?)\$seed\$/.exec(repair);assert.ok(m);assert.deepEqual(JSON.parse(m[1]),JSON.parse(JSON.stringify(SEED)));
+  assert.match(repair,/coalesce\(a\.metadata->>'revision','1'\)='1'/,'operator edits (revision>1) are never overwritten');
+  assert.match(repair,/position\(chr\(65533\) in \(a\.metadata->'plan'\)::text\)>0/,'only corrupted plans are touched');
+  const sh=await read('scripts/deploy-mission-trip-schema.sh');
+  assert.doesNotMatch(sh,/jq -Rs/,'raw UTF-8 request bodies are not used');
+  assert.match(sh,/\[\\u007f-\\uffff\]/);assert.match(sh,/non-ASCII request body refused/);assert.match(sh,/cat "\$repair"/);
+  assert.match(await read('scripts/sql/mission-trip-postflight.sql'),/'seed_text_clean',not exists/);
+  assert.match(await read('scripts/converge-orchestrated-pr-merge.mjs'),/20261213120000_mission_trip_seed_text_repair\.sql/);
+  const wf=await read('.github/workflows/deploy-mission-trip-schema.yml');
+  const pinned=/git hash-object supabase\/migrations\/20261213120000_mission_trip_seed_text_repair\.sql\)" = '([0-9a-f]{40})'/.exec(wf)?.[1];
+  assert.equal(pinned,execFileSync('git',['hash-object','supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql'],{encoding:'utf8'}).trim());
+});
+
 test('api: falls back to the reviewed seed only when the store is unreachable',async()=>{
   const missing=stub(()=>({status:404,body:{code:'PGRST202',message:'Could not find the function'}}));
   let r=await routeMissionTripApi(new Request('https://ekodi.kr/ekodimission/api/mission-trip/2027-fukuoka'),env,'/ekodimission/api/mission-trip/2027-fukuoka',h,{fetchImpl:missing.fetchImpl});
@@ -170,4 +185,9 @@ test('postgres: migration + permission scenario',{skip:!process.env.MISSION_TRIP
   const url=process.env.MISSION_TRIP_PG_URL;const run=file=>execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-At','-f',file],{encoding:'utf8'});
   run('test/fixtures/mission-trip-pg-stub.sql');run(MIGRATION);run(MIGRATION);
   assert.match(run('test/fixtures/mission-trip-pg-scenario.sql'),/SCENARIO_OK/);
+  // Repair proof: corrupt like the first release, repair, then the postflight is clean and idempotent.
+  execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-c',"update public.activities set metadata=jsonb_set(metadata,'{revision}','1') || jsonb_build_object('plan',replace((metadata->'plan')::text,'적정하다','적'||chr(65533)||'하다')::jsonb) where metadata->>'trip_slug'='2027-fukuoka'"]);
+  assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"seed_text_clean": false/);
+  run('supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql');run('supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql');
+  assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"seed_text_clean": true/);
 });
