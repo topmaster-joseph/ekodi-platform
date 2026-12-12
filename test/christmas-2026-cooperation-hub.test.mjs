@@ -19,7 +19,7 @@ test('every page renders in Korean and English with shared header, language swit
   assert.match(html,/^<!doctype html>/);assert.ok(html.includes('data-mission-nav'));assert.ok(html.includes('lang="'+(lang==='en'?'en':'ko')+'"'));
   assert.ok(html.includes('<link rel="canonical" href="https://ekodi.kr/'+site+'/christmas/2026/cooperation'+(page?'/'+page:'')+'">'));
   assert.ok(html.includes(site==='church'?'EKODI CHURCH':'EKODI MISSION'));
-  assert.ok(html.includes('aria-current="page"'));assert.ok(html.includes('/mission/assets/christmas-2026-cooperation.js'));
+  assert.ok(html.includes('aria-current="page"'));assert.ok(html.includes('<link rel="stylesheet" href="/mission/assets/shell.css">'),'shared mission header style');assert.ok(html.includes('/mission/assets/christmas-2026-cooperation.js'));
   assert.doesNotMatch(html,/<script>(?!<\/script>)/,'no inline scripts (strict CSP)');assert.doesNotMatch(html,/ style="/,'no inline styles');
  }
  assert.equal(renderCooperationPage(catalog,{page:'admin'}),null);
@@ -76,3 +76,5 @@ test('workers route both sites to the hub and serve its assets; main page links 
  for(const site of ['mission','church']){const html=renderMissionChristmas2026(catalog,{site});assert.ok(html.includes('href="/mission/christmas/2026/cooperation"'));}
  readFileSync(new URL('../space/christmas-2026-cooperation.css',import.meta.url));readFileSync(new URL('../space/christmas-2026-prep-09.jpg',import.meta.url));
 });
+
+test('sub-navigation stays one scrollable row on mobile',()=>{const css=readFileSync(new URL('../space/christmas-2026-cooperation.css',import.meta.url),'utf8');assert.match(css,/\.coop-subnav\{[^}]*flex-wrap:nowrap[^}]*overflow-x:auto/);});
