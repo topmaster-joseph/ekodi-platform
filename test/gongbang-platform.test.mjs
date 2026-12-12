@@ -168,4 +168,5 @@ test('ai-image wiring: Workers AI binding + per-member limiter on the Experience
   const app = fs.readFileSync(new URL('../experience/gongbang/app.js', import.meta.url), 'utf8');
   assert.match(app, /aiNote:'AI 생성 참고 시안입니다/); assert.match(app, /aiNote:'AI-generated reference draft/);
   assert.doesNotMatch(app, /createObjectURL/, 'CSP img-src allows data: only');
+  assert.match(app, /mod\.id === 'ai'\)\{ const tx = view\.querySelector\('\.txt'\); if\(tx\)\{ tx\.insertAdjacentHTML\('beforeend', aiDraftBox\(\)\); bindAiDraft\(tx\);/, '/gongbang/ai/ detail page shows the draft form');
 });
