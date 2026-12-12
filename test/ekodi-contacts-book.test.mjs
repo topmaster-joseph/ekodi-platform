@@ -210,3 +210,15 @@ test('choosing another Google account in the select box is saved instead of snap
   assert.doesNotMatch(app, /\$\('googleAccount'\)\.addEventListener\('change',renderGoogle\)/);
   assert.match(app, /addEventListener\('change',async\(\)=>\{\s*const id=Number\(\$\('googleAccount'\)\.value\);if\(!id\)return;\s*try\{await link\(id\);state\.google\.linkedAccountId=id;/);
 });
+
+test('a stored Google secret that the current key cannot open is reported as not configured', async () => {
+  const { saveGoogleSecret, storedGoogleSecretStatus } = await import('../mail-google-secret-store.js');
+  const DB = d1();
+  const oldKeyEnv = { DB, MAIL_CREDENTIAL_KEY: 'old-key-before-rotation' };
+  await saveGoogleSecret(oldKeyEnv, 'GOCSPX-abcdefghijklmnopqrstuvwxyz12', 'topmaster.joseph@gmail.com');
+  assert.equal((await storedGoogleSecretStatus(oldKeyEnv)).configured, true);
+  const rotated = await storedGoogleSecretStatus({ DB, MAIL_CREDENTIAL_KEY: 'new-key-after-rotation' });
+  assert.equal(rotated.configured, false);
+  assert.equal(rotated.source, 'stored-unreadable');
+  assert.match(read('my/contacts/app.js'), /d\.source==='stored-unreadable'/);
+});
