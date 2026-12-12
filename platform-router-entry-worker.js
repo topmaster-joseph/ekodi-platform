@@ -7,6 +7,7 @@ import { isMeritPath, routeMerit } from './merit-route.js';
 import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-festival-route.js';
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
 import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
+import { isEkodiPolicyPath, routeEkodiPolicy } from './ekodi-policy-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
 import { isCheckinPath, routeCheckin } from './checkin-route.js';
@@ -599,6 +600,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
     // 국무회의 이력·실시간(공개): 페이지는 공통 헤더·푸터(방문통계 포함)를 입히고, API·자산은 그대로 돌려준다.
     if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
+    // 에코디정책(#12258, 공개·읽기 전용): 정책 화면에는 공통 헤더·푸터(방문통계 포함)를 입히고 API·자산은 그대로 돌려준다.
+    if(host===PUBLIC_HOST&&isEkodiPolicyPath(url.pathname)){const policy=await routeEkodiPolicy(request,env,ctx);return injectEkodiShell(policy,'ekodi','public');}
     // 모두의 AI 대응 진행현황·지역교육(공개, 읽기 전용): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isModuAiStatusPath(url.pathname)){const moduAi=await routeModuAiStatus(request);return injectEkodiShell(moduAi,'ekodi','public');}
     // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.

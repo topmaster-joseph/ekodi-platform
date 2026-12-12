@@ -29,7 +29,7 @@ test('real registries are available without AI providers', () => {
   const text=buildAdminSiteDirectoryReply();
   assert.match(text, /Workspace 사이트 12개/); // +에코디공방 (2026-12-08 사이트관리 AI 등록)
   assert.match(text, /에코디공방 · \/gongbang/);
-  assert.match(text, /등록 서비스 42개/); // 2026-12-13 정식 등록 +5
+  assert.match(text, /등록 서비스 43개/); // 2026-12-13 정식 등록 +6 (policy #12258)
   assert.match(text, /에코디교회/);
   assert.match(text, /에코디선교회/);
 });
