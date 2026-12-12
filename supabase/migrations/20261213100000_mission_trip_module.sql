@@ -25,7 +25,7 @@ create table if not exists public.mission_trip_posts (
 create index if not exists mission_trip_posts_activity_idx on public.mission_trip_posts(activity_id,created_at desc);
 create index if not exists mission_trip_posts_person_idx on public.mission_trip_posts(person_id,created_at desc);
 alter table public.mission_trip_posts enable row level security;
-revoke all on table public.mission_trip_posts from anon, authenticated;
+revoke all on table public.mission_trip_posts from anon, authenticated, service_role;
 
 create table if not exists public.mission_trip_votes (
   activity_id uuid not null references public.activities(id) on delete cascade,
@@ -36,7 +36,7 @@ create table if not exists public.mission_trip_votes (
   primary key (activity_id,poll_key,person_id,option_key)
 );
 alter table public.mission_trip_votes enable row level security;
-revoke all on table public.mission_trip_votes from anon, authenticated;
+revoke all on table public.mission_trip_votes from anon, authenticated, service_role;
 
 create table if not exists public.mission_trip_interests (
   activity_id uuid not null references public.activities(id) on delete cascade,
@@ -48,7 +48,7 @@ create table if not exists public.mission_trip_interests (
   primary key (activity_id,person_id)
 );
 alter table public.mission_trip_interests enable row level security;
-revoke all on table public.mission_trip_interests from anon, authenticated;
+revoke all on table public.mission_trip_interests from anon, authenticated, service_role;
 
 -- Trip-scoped application fields collected with explicit consent. Passport data is never stored here.
 create table if not exists public.mission_trip_application_details (
@@ -64,7 +64,7 @@ create table if not exists public.mission_trip_application_details (
   updated_at timestamptz not null default now()
 );
 alter table public.mission_trip_application_details enable row level security;
-revoke all on table public.mission_trip_application_details from anon, authenticated;
+revoke all on table public.mission_trip_application_details from anon, authenticated, service_role;
 
 create table if not exists public.mission_trip_audit (
   id bigint generated always as identity primary key,
@@ -79,7 +79,7 @@ create table if not exists public.mission_trip_audit (
 );
 create index if not exists mission_trip_audit_activity_idx on public.mission_trip_audit(activity_id,created_at desc);
 alter table public.mission_trip_audit enable row level security;
-revoke all on table public.mission_trip_audit from anon, authenticated;
+revoke all on table public.mission_trip_audit from anon, authenticated, service_role;
 
 -- ── helpers ────────────────────────────────────────────────────────────────
 create or replace function public.mission_trip_find(p_slug text,p_workspace text default 'ekodimission')

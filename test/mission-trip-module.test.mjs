@@ -64,7 +64,7 @@ test('migration: seed embedded verbatim, additive only, least-privilege grants',
   const m=/\$seed\$([\s\S]*?)\$seed\$/.exec(sql);assert.ok(m);assert.deepEqual(JSON.parse(m[1]),JSON.parse(JSON.stringify(SEED)));
   assert.doesNotMatch(sql,/\b(drop\s+table|truncate|drop\s+column|delete\s+from\s+public\.(activities|activity_participations|people))\b/i);
   for(const t of ['mission_trip_posts','mission_trip_votes','mission_trip_interests','mission_trip_application_details','mission_trip_audit']){
-    assert.match(sql,new RegExp(`alter table public\\.${t} enable row level security;\\s*revoke all on table public\\.${t} from anon, authenticated;`));
+    assert.match(sql,new RegExp(`alter table public\\.${t} enable row level security;\\s*revoke all on table public\\.${t} from anon, authenticated, service_role;`));
   }
   const fns=[...sql.matchAll(/create or replace function public\.([a-z_]+)\(/g)].map(x=>x[1]);
   for(const fn of fns)assert.match(sql,new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public`),fn);

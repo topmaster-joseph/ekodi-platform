@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           # MISSION-TRIP-MODULE-001 (#12047): the reviewed blob is pinned exactly.
-          test "$(git hash-object supabase/migrations/20261213100000_mission_trip_module.sql)" = 'e22a281e604abb26e01f240be70c56519a2de029'
+          test "$(git hash-object supabase/migrations/20261213100000_mission_trip_module.sql)" = '031b2aea851073e27fb69877c0afbc79e4021819'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213100000_mission_trip_module.sql
           bash -n scripts/deploy-mission-trip-schema.sh
       - name: Prove migration and permission scenario on real PostgreSQL
