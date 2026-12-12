@@ -696,12 +696,81 @@ async function saveConsent(req:Request,userId:string){
   return json(req,{ok:true,version:CONSENT_VERSION,current:true},201);
 }
 
+// ── 회원가입 보조 조회(2026-12-12 청계면상인회 회장 요청): 이메일 아이디 중복확인 · 아이디 찾기 ──
+// 핵심 인증 경로(AUTH_ORIGINS)와 분리된 공개 조회 2개만 상인회 도메인에서도 허용한다.
+// 비밀번호·토큰은 다루지 않으며, 아이디 찾기는 가려진 이메일만 돌려준다. 같은 IP 연속 조회는 제한한다.
+const PUBLIC_EMAIL_ORIGINS=new Set(["https://ekodi.kr","https://cgma.or.kr","https://www.cgma.or.kr"]);
+const publicEmailCors=(req:Request)=>{const origin=req.headers.get("Origin");return {"Access-Control-Allow-Origin":origin&&PUBLIC_EMAIL_ORIGINS.has(origin)?origin:"null","Access-Control-Allow-Headers":"content-type, apikey, x-client-info, authorization","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};};
+const publicEmailJson=(req:Request,body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...publicEmailCors(req),"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
+const PUBLIC_EMAIL_LIMIT=20,PUBLIC_EMAIL_WINDOW_MS=10*60*1000;
+const publicEmailHits=new Map<string,number[]>();
+export function publicEmailRateOk(key:string,now=Date.now()){
+  const recent=(publicEmailHits.get(key)||[]).filter(t=>now-t<PUBLIC_EMAIL_WINDOW_MS);
+  if(recent.length>=PUBLIC_EMAIL_LIMIT){publicEmailHits.set(key,recent);return false;}
+  recent.push(now);publicEmailHits.set(key,recent);
+  if(publicEmailHits.size>5000)publicEmailHits.clear();
+  return true;
+}
+export function maskEmail(email:string){
+  const [local,domain]=String(email||"").toLowerCase().split("@");
+  if(!local||!domain)return "";
+  const head=local.length<=2?local.slice(0,1):local.slice(0,2);
+  return `${head}${"*".repeat(Math.max(3,local.length-head.length))}@${domain}`;
+}
+export function phoneDigits(value:unknown){return String(value??"").replace(/\D/g,"");}
+const PUBLIC_EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+async function authEmailRegistered(email:string){
+  const url=new URL(`${SUPABASE_URL}/auth/v1/admin/users`);
+  url.searchParams.set("filter",email);url.searchParams.set("per_page","50");
+  const res=await fetch(url,{headers:{apikey:SERVICE_ROLE,Authorization:`Bearer ${SERVICE_ROLE}`}});
+  if(!res.ok)throw new Error(`auth_admin_lookup_${res.status}`);
+  const body=await res.json().catch(()=>({}));
+  const users=Array.isArray(body?.users)?body.users:[];
+  return users.some((u:any)=>String(u?.email||"").toLowerCase()===email);
+}
+async function publicEmailRoute(req:Request,path:string){
+  const origin=req.headers.get("Origin");
+  if(!origin||!PUBLIC_EMAIL_ORIGINS.has(origin))return publicEmailJson(req,{error:"origin_not_allowed"},403);
+  if(req.method!=="POST")return publicEmailJson(req,{error:"method_not_allowed"},405);
+  const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
+  if(!publicEmailRateOk(`${path}:${ip}`))return publicEmailJson(req,{error:"rate_limited"},429);
+  let body:any=null;try{body=await req.json();}catch{body=null;}
+  if(path==="/email/availability"){
+    const email=String(body?.email||"").trim().toLowerCase();
+    if(email.length>254||!PUBLIC_EMAIL_RE.test(email))return publicEmailJson(req,{error:"invalid_email"},422);
+    const {data:linked,error}=await admin.from("login_identities").select("id").ilike("email",email).limit(1);
+    if(error)throw error;
+    const registered=(linked?.length??0)>0||await authEmailRegistered(email);
+    return publicEmailJson(req,{available:!registered},200);
+  }
+  // 아이디 찾기: 상인회 가입신청 때 남긴 연락처와 성명이 모두 맞을 때만, 가려진 이메일을 보여 준다.
+  const site=String(body?.site||"").trim().toLowerCase();
+  const name=String(body?.name||"").trim().slice(0,40);
+  const phone=phoneDigits(body?.phone);
+  if(site!=="cgma"||name.length<2||phone.length<9||phone.length>12)return publicEmailJson(req,{error:"invalid_input"},422);
+  const {data:rows,error}=await admin.from("site_access_requests").select("email,contact_phone,applicant_note").eq("site_key","cgma").limit(2000);
+  if(error)throw error;
+  const emails=new Set<string>();
+  for(const row of rows??[]){
+    if(phoneDigits(row.contact_phone)!==phone)continue;
+    if(!String(row.applicant_note||"").includes(name))continue;
+    const masked=maskEmail(row.email);if(masked)emails.add(masked);
+  }
+  return publicEmailJson(req,{emails:[...emails].slice(0,5)},200);
+}
+
 function providerFrom(path:string,suffix:string){
   const match=path.match(new RegExp(`^/providers/([a-z0-9_-]+)${suffix.replaceAll("/","\\/")}$`));
   return match?.[1]??null;
 }
 
 Deno.serve(async(req)=>{
+  const publicPath=new URL(req.url).pathname.replace(/^\/identity-api/,"")||"/";
+  if(publicPath==="/email/availability"||publicPath==="/email/find"){
+    if(req.method==="OPTIONS")return new Response(null,{status:204,headers:publicEmailCors(req)});
+    try{return await publicEmailRoute(req,publicPath);}
+    catch(error){console.error("identity-api public email",error);return publicEmailJson(req,{error:"lookup_failed"},500);}
+  }
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors(req)});
   const origin=req.headers.get("Origin");
   if(!origin||!AUTH_ORIGINS.has(origin))return json(req,{error:"origin_not_allowed"},403);
