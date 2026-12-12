@@ -19,7 +19,7 @@
       field:'분야', item:'품목', qty:'수량', level:'완성도', basic:'기본', standard:'표준', premium:'고급', idea:'만들고 싶은 것 (선택)',
       ideaPh:'예: 교회 성탄행사용 머그컵, 로고 한쪽 인쇄', estimate:'참고 범위 보기', save:'이 기기에 계획 저장', request:'제작 의뢰하기',
       range:'AI 참고 범위', saved:'저장한 계획', none:'아직 저장한 계획이 없습니다.', savedOk:'이 기기에 저장했습니다.',
-      noEst:'이 분야는 금액 대신 안내와 연결을 제공합니다.', go:'바로 가기', back:'← 공방 홈', planThis:'이 분야로 계획하기', aiTitle:'AI 시안 만들기', aiSub:'만들고 싶은 것을 적으면 AI가 참고용 시안 이미지를 그립니다. 로그인한 회원만, 1분에 3장까지 이용할 수 있습니다.', aiPh:'예: 우리 교회 이름을 새긴 원목 머그 받침', aiGo:'시안 만들기', aiWait:'시안을 그리는 중입니다… (10~20초)', aiNote:'AI 생성 참고 시안입니다. 실제 제작물·견적과 다를 수 있습니다.', aiLogin:'AI 시안은 로그인 후 이용할 수 있습니다.', aiFail:'지금은 시안을 만들 수 없습니다. 잠시 후 다시 시도해 주세요.', aiRate:'잠시 후 다시 시도해 주세요. (1분에 3장까지)', aiShort:'만들고 싶은 것을 조금 더 적어 주세요.',
+      noEst:'이 분야는 금액 대신 안내와 연결을 제공합니다.', go:'바로 가기', back:'← 공방 홈', planThis:'이 분야로 계획하기', aiTitle:'AI 시안 만들기', aiSub:'만들고 싶은 것을 적으면 AI가 참고용 시안 이미지를 그립니다. 로그인한 회원만, 1분에 3장까지 이용할 수 있습니다.', aiPh:'예: 우리 교회 이름을 새긴 원목 머그 받침', aiGo:'시안 만들기', aiWait:'시안을 그리는 중입니다… (10~20초)', aiNote:'AI 생성 참고 시안입니다. 실제 제작물·견적과 다를 수 있습니다.', aiLogin:'AI 시안은 로그인 후 이용할 수 있습니다.', aiFail:'지금은 시안을 만들 수 없습니다. 잠시 후 다시 시도해 주세요.', aiRate:'잠시 후 다시 시도해 주세요. (1분에 3장까지)', aiShort:'만들고 싶은 것을 조금 더 적어 주세요.', aiLoginGo:'로그인하기',
       flowTitle:'이용 흐름', flowSub:'상상에서 나눔까지, 에코디공방은 여섯 걸음으로 함께합니다.', loadErr:'목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
       qtyErr:'수량은 1에서 10,000 사이의 숫자로 적어 주세요.', won:'원',
       priceTitle:'굿즈 기본 사양 정가', priceSub:'개당 단가 · 부가세 별도 · 수량이 많을수록 내려갑니다. 디자인 의뢰 3만 원, 합계 3만 원 이하 택배비 3,000원.', priceQty:'수량', priceSpec:'기본 사양', priceFrom:'개 이상', listPrice:'정가 견적 (부가세 포함)', unitP:'단가', goodsP:'상품', designP:'디자인 의뢰', vatP:'부가세', shipP:'택배비', totalP:'결제 예정 금액', designAsk:'디자인을 맡길게요 (+30,000원, 부가세 별도)', belowMin:'이 품목은 최소 {n}개부터 주문할 수 있습니다.', consult:'{n}개를 넘는 수량은 담당자가 따로 견적을 드립니다. 의뢰해 주세요.', payInfo:'결제: 의뢰 → 담당자 파일 확인 → 결제링크(토스·에코디비즈) 발송. 회원가입·앱 설치 없이 카드·간편결제·계좌이체로 결제합니다.', payLink:'결제링크 만들기',
@@ -53,7 +53,7 @@
       field:'Field', item:'Item', qty:'Quantity', level:'Finish', basic:'Basic', standard:'Standard', premium:'Premium', idea:'What you want to make (optional)',
       ideaPh:'e.g. Christmas mugs with a logo on one side', estimate:'See range', save:'Save plan on this device', request:'Request production',
       range:'AI reference range', saved:'Saved plans', none:'No saved plans yet.', savedOk:'Saved on this device.',
-      noEst:'This field offers guidance and links instead of prices.', go:'Open', back:'← Gongbang home', planThis:'Plan in this field', aiTitle:'Make an AI draft', aiSub:'Describe what you want to make and AI will draw a reference draft image. Signed-in members only, up to 3 per minute.', aiPh:'e.g. A wooden coaster engraved with our church name', aiGo:'Make a draft', aiWait:'Drawing your draft… (10–20 seconds)', aiNote:'AI-generated reference draft. The real product and quote may differ.', aiLogin:'Sign in to make AI drafts.', aiFail:'Drafts are unavailable right now. Please try again shortly.', aiRate:'Please try again shortly (up to 3 per minute).', aiShort:'Please describe it in a little more detail.',
+      noEst:'This field offers guidance and links instead of prices.', go:'Open', back:'← Gongbang home', planThis:'Plan in this field', aiTitle:'Make an AI draft', aiSub:'Describe what you want to make and AI will draw a reference draft image. Signed-in members only, up to 3 per minute.', aiPh:'e.g. A wooden coaster engraved with our church name', aiGo:'Make a draft', aiWait:'Drawing your draft… (10–20 seconds)', aiNote:'AI-generated reference draft. The real product and quote may differ.', aiLogin:'Sign in to make AI drafts.', aiFail:'Drafts are unavailable right now. Please try again shortly.', aiRate:'Please try again shortly (up to 3 per minute).', aiShort:'Please describe it in a little more detail.', aiLoginGo:'Sign in',
       flowTitle:'How it works', flowSub:'From imagination to sharing, in six steps.', loadErr:'Could not load the catalog. Please try again shortly.',
       qtyErr:'Enter a quantity between 1 and 10,000.', won:'KRW',
       priceTitle:'Goods list prices (basic spec)', priceSub:'Per piece · VAT excluded · lower with quantity. Design service 30,000 KRW; shipping 3,000 KRW for totals up to 30,000 KRW.', priceQty:'Qty', priceSpec:'Basic spec', priceFrom:'+ pcs', listPrice:'List-price quote (VAT incl.)', unitP:'Unit', goodsP:'Goods', designP:'Design', vatP:'VAT', shipP:'Shipping', totalP:'Amount to pay', designAsk:'Please design it for me (+30,000 KRW excl. VAT)', belowMin:'This item starts at {n} pieces.', consult:'Over {n} pieces, staff will quote separately. Please send a request.', payInfo:'Payment: request → staff check your file → payment link (Toss, EKODIBIZ). Card, easy pay or transfer, no sign-up or app.', payLink:'Create payment link',
@@ -131,7 +131,7 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const m = window.EKODIGongbangMember; const s = m && m.session();
-      if(!s){ msgEl.innerHTML = `${esc(t('aiLogin'))} <a href="${esc(m ? m.loginUrl(location.pathname) : '/auth/')}">${esc(t('login'))}</a>`; return; }
+      if(!s){ msgEl.innerHTML = `${esc(t('aiLogin'))} <a href="${esc(m ? m.loginUrl(location.pathname) : '/auth/')}">${esc(t('aiLoginGo'))}</a>`; return; }
       const prompt = form.prompt.value.trim(); if(prompt.length < 2){ msgEl.textContent = t('aiShort'); return; }
       btn.disabled = true; msgEl.textContent = t('aiWait');
       try{
@@ -396,6 +396,7 @@
         : mod.status === 'live' && mod.unit[1] > 0 ? `<a class="gb-btn gb-primary" href="${BASE}order/" data-plan="${esc(mod.id)}">${esc(t('planThis'))}</a>` : '';
       view.innerHTML = `<div class="gb-panel gb-detail"><figure><img src="${img(mod.id)}" alt="${esc(L(mod, 'name'))}" width="900" height="675"></figure><div class="txt"><a class="gb-back" href="${BASE}">${esc(t('back'))}</a><p class="gb-kicker" style="margin-top:14px">${esc(mod.nameEn.toUpperCase())}</p><h2>${esc(L(mod, 'name'))}</h2><p class="sub">${esc(L(mod, 'summary'))}</p><div class="gb-chips">${chips}</div><span class="gb-badge ${esc(mod.status)}">${esc(t(mod.status))}</span><div class="gb-actions" style="margin-top:18px">${action}</div></div></div>`;
       if(mod.id === 'goods'){ const tx = view.querySelector('.txt'); if(tx) tx.insertAdjacentHTML('beforeend', priceTableHtml()); }
+      if(mod.id === 'ai'){ const tx = view.querySelector('.txt'); if(tx){ tx.insertAdjacentHTML('beforeend', aiDraftBox()); bindAiDraft(tx); } }
       const plan = view.querySelector('[data-plan]');
       if(plan) plan.addEventListener('click', (e) => { e.preventDefault(); renderView(mod.id); });
     } else view.innerHTML = '';
