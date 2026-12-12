@@ -441,3 +441,26 @@ test('registered migrations re-run safely on the production DB where goods alrea
   assert.equal(fresh.prepare("SELECT COUNT(*) n FROM pragma_table_info('ekodipay_links') WHERE name='goods'").get().n, 1);
   assert.doesNotMatch(goods.replace(/--[^\n]*/g, ''), /ALTER\s+TABLE/i);
 });
+
+test('simple mobile use: share sheet first, advanced fields folded, home-screen shortcut without an app store', async () => {
+  const { env } = setup();
+  const admin = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env);
+  const html = await admin.text();
+  assert.match(html, /navigator\.share/, 'one tap opens KakaoTalk / SMS share sheet');
+  assert.match(html, /공유하기/);
+  assert.match(html, /<details class="more"><summary>더 보기 \(설명 · 사용 방식 · 유효기간\)<\/summary>/);
+  assert.ok(html.indexOf('id="create"') < html.indexOf('id="settleText"'), 'the everyday form comes before settings');
+  assert.match(html, /<link rel="manifest" href="\/ekodipay\/link\/manifest\.webmanifest">/);
+  assert.match(html, /beforeinstallprompt/);
+  const mf = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/manifest.webmanifest`), env);
+  assert.equal(mf.status, 200); assert.match(mf.headers.get('content-type'), /manifest\+json/);
+  const m = await mf.json();
+  assert.equal(m.start_url, '/ekodipay/link/admin'); assert.equal(m.display, 'standalone'); assert.equal(m.scope, '/ekodipay/link/');
+  const icon = await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/icon.svg`), env);
+  assert.equal(icon.status, 200); assert.match(await icon.text(), /^<svg /);
+  // the customer page stays install-free: no login, no app, only the Toss payment window
+  const link = await makeLink(env);
+  const pay = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/${link.id}`), env)).text();
+  assert.doesNotMatch(pay, /loginLink|manifest/);
+  assert.match(pay, /회원가입 없이/);
+});
