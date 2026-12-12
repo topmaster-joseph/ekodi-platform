@@ -28,7 +28,7 @@ export const LINK_SITES = Object.freeze({
 });
 // EKODIPAY-LINK-005 (2026-12-12): 상품 유형별 상점 분리. 실물 전용 상점아이디(q_ekodib62hb)로는 무형 상품을 받지 않는다
 // (2026-11-09 토스 재심사 결정, 2026-12-08 홈페이지 결제 결정). 무형 사이트는 무형 전용 상점(EKODIPAY_MERCHANTS.digital)이
-// 등록돼야 열린다. 등록 방법은 homepage-billing.js 머리말과 같다.
+// 등록·승인돼야 열린다(product 'general', 구독 빌링 상점과 별개). 등록 방법은 ekodipay-core.js 머리말(EKODIPAY-CATEGORY-001).
 export const SITE_GOODS = Object.freeze({ ekodibiz: 'physical', mall: 'physical', print: 'physical', books: 'physical', gongbang: 'physical', other: 'physical', homepage: 'digital', edu: 'digital' });
 // EKODIPAY-LINK-008 (2026-12-12 소유자 요청): 사이트마다 고를 수 있는 상품 유형. 첫 번째가 기본값(SITE_GOODS).
 export const GOODS_TYPES = Object.freeze({ physical: '실물 상품', digital: '무형 서비스(1회 결제)', subscription: '정기 구독(자동결제)' });
@@ -36,7 +36,7 @@ export const SITE_TYPES = Object.freeze({
   ekodibiz: ['physical', 'digital'], mall: ['physical'], print: ['physical'], books: ['physical', 'digital'], gongbang: ['physical', 'digital'],
   other: ['physical', 'digital'], homepage: ['digital', 'subscription'], edu: ['digital', 'subscription'],
 });
-export const PHYSICAL_ONLY_MIDS = Object.freeze(['q_ekodib62hb']);
+export const PHYSICAL_ONLY_MIDS = ekodipay.PHYSICAL_ONLY_MIDS;
 /** 정기 구독은 결제링크가 아니라 카드 등록 자동결제(홈페이지 구독)로 진행한다. */
 export const SUBSCRIPTION_URL = 'https://ekodi.kr/homepage';
 const linkGoods = link => (SITE_TYPES[link?.site] || ['physical']).includes(link?.goods) ? link.goods : (link?.goods ? '' : SITE_GOODS[link?.site] || 'physical');
@@ -55,6 +55,17 @@ const randomId = (len = 22) => {
   return [...crypto.getRandomValues(new Uint8Array(len))].map(b => abc[b % abc.length]).join('');
 };
 const staging = env => String(env?.DATA_MODE || '') === 'isolated-staging' || String(env?.ENVIRONMENT || '') === 'staging';
+/** 금액 입력을 원 단위로: "330000", "330,000원", "33만", "33만 5천", "1억 2천만" (EKODIPAY-LINK-010). 해석 불가 = NaN */
+export function parseWon(input) {
+  const t = String(input ?? '').replace(/[\s,원]/g, '');
+  if (!t) return NaN;
+  if (/^\d+$/.test(t)) return Number(t);
+  const m = /^(?:(\d+)억)?(?:(\d+)천만)?(?:(\d+)만)?(?:(\d+)천)?(\d+)?$/.exec(t);
+  if (!m || !m.slice(1).some(Boolean)) return NaN;
+  const [, eok, cheonman, man, cheon, rest] = m.map(v => Number(v || 0));
+  return eok * 1e8 + cheonman * 1e7 + man * 1e4 + cheon * 1e3 + rest;
+}
+
 export const linkUrl = id => `${ORIGIN}${LINK_BASE}/${id}`;
 
 function headers(extra = {}) {
@@ -68,24 +79,37 @@ function html(body, n, status = 200) {
   return new Response(body, { status, headers: headers({ 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp }) });
 }
 
-/** 결제링크 판매 상점(소유자 EKODIBIZ만).
- *  physical: 기본 프로필(q_ekodib62hb, 일반결제) / digital: 무형 전용 프로필 — 실물 전용 MID면 거부. */
+/** 결제링크 판매 상점(소유자 EKODIBIZ만). EKODIPAY-CATEGORY-001: 공통 코어의 유형별 판정을 그대로 쓴다.
+ *  physical: 사이트 활성 프로필(q_ekodib62hb, 일반결제) / digital: 무형 일반결제 전용 프로필(product general, 별도 MID).
+ *  구독(빌링) 상점은 결제링크에 절대 쓰지 않는다(1회 결제와 자동결제 계약 분리). */
+const STRUCTURAL = new Set(['unknown-goods-category', 'physical-merchant-not-registered', 'digital-merchant-not-registered', 'merchant-owner-not-ekodibiz', 'merchant-category-mismatch',
+  'general-payment-contract-missing', 'billing-contract-missing', 'physical-goods-mid-not-allowed', 'duplicate-mid-across-categories', 'merchant-key-reused-across-categories']);
+const LINK_CATEGORIES = Object.freeze({ physical: 'physical', digital: 'digital' });
 export function sellerProfile(env, goods = 'physical') {
-  const profiles = ekodipay.merchantProfiles(env);
-  if (goods === 'digital') {
-    const p = profiles[DIGITAL_PROFILE];
-    return p && p.owner === 'EKODIBIZ' && !PHYSICAL_ONLY_MIDS.includes(p.mid) ? p : null;
-  }
-  const p = ekodipay.merchantProfile(ekodipay.activeProfileId(env), profiles);
-  return p && p.owner === 'EKODIBIZ' && p.product === 'general' ? p : null;
+  const category = LINK_CATEGORIES[goods];
+  if (!category) return null;
+  const r = ekodipay.categoryReadiness(env, category);
+  if (!r.profile || r.missing.some(m => STRUCTURAL.has(m))) return null;
+  return ekodipay.merchantProfile(r.profile, ekodipay.merchantProfiles(env));
 }
-/** 링크에 저장된 프로필(link.profile)로 판정할 때는 profileId 를 넘긴다. */
-export function linkReadiness(env, { goods = 'physical', profileId = '' } = {}) {
-  let profile = sellerProfile(env, goods);
-  if (profileId) profile = [sellerProfile(env, 'physical'), sellerProfile(env, 'digital')].find(p => p && p.id === profileId) || null;
-  if (!profile || staging(env)) return { ready: false, mode: 'none', profile: profile?.id || '' };
-  const r = ekodipay.readiness(env, { profileId: profile.id });
-  return { ready: r.ready && r.mode === 'live', mode: r.mode, profile: profile.id, mid: profile.mid };
+/** 링크에 저장된 프로필(link.profile)로 판정할 때는 profileId 를 넘긴다.
+ *  operation 'new'(결제창·승인)는 승인 증빙까지, 'existing'(대조·취소·환불)은 원래 프로필의 상점·키만 확인한다. */
+export function linkReadiness(env, { goods = 'physical', profileId = '', operation = 'new' } = {}) {
+  let category = LINK_CATEGORIES[goods] || '';
+  if (profileId) {
+    const pid = ekodipay.normalizeProfileId(profileId);
+    category = Object.keys(LINK_CATEGORIES).find(g => ekodipay.categoryProfileId(env, g) === pid) || '';
+    if (!category && operation === 'existing') {
+      // 과거 링크가 쓰던 프로필(설정 변경 후 활성 프로필이 아닌 경우)도 조회·환불은 원래 상점으로 처리한다.
+      const p = ekodipay.merchantProfile(pid, ekodipay.merchantProfiles(env));
+      category = p?.category === 'digital' ? 'digital' : p ? 'physical' : '';
+    }
+  }
+  if (!category || staging(env)) return { ready: false, mode: 'none', profile: '' };
+  if (operation !== 'existing' && !sellerProfile(env, category)) return { ready: false, mode: 'none', profile: '' };
+  const r = ekodipay.categoryReadiness(env, category, { operation, profileId });
+  // 결제링크는 공개 결제라 live(승인 확인된 상점)에서만 연다. test 키 샌드박스는 공개하지 않는다.
+  return { ready: r.ready && r.mode === 'live', mode: r.mode, profile: r.profile, mid: r.mid, category, missing: r.missing };
 }
 
 async function audit(env, ref, actor, action, detail = '') {
@@ -125,7 +149,7 @@ export async function createLink(env, request, { fetcher = fetch, now = new Date
   if (!who.data) return json({ error: who.error }, who.status);
   const b = await body(request);
   const title = clean(b.title, 80), description = clean(b.description, 300);
-  const amount = Number(b.amount);
+  const amount = typeof b.amount === 'number' ? b.amount : parseWon(b.amount);
   const site = Object.hasOwn(LINK_SITES, String(b.site)) ? String(b.site) : '';
   const maxUses = Number(b.maxUses ?? 1);
   const days = Number(b.days ?? 30);
@@ -133,7 +157,7 @@ export async function createLink(env, request, { fetcher = fetch, now = new Date
   if (!site) return json({ error: '판매 사이트를 선택하세요.' }, 400);
   const goods = String(b.goods || SITE_GOODS[site] || 'physical');
   if (!(SITE_TYPES[site] || []).includes(goods)) return json({ error: `${LINK_SITES[site]}에서는 ${GOODS_TYPES[goods] || '그 유형'}을 판매하지 않습니다.` }, 400);
-  if (goods === 'subscription') return json({ error: '정기 구독은 결제링크가 아니라 카드 등록 자동결제로 받습니다. 홈페이지 구독(ekodi.kr/homepage)에서 진행하세요(무형 전용 정기결제 상점 등록 필요).', subscriptionUrl: SUBSCRIPTION_URL }, 409);
+  if (goods === 'subscription') return json({ error: '정기 구독은 결제링크가 아니라 카드 등록 자동결제로 받습니다. 홈페이지 구독(ekodi.kr/homepage)에서 진행하세요(구독 전용 빌링 상점 등록·승인 필요).', subscriptionUrl: SUBSCRIPTION_URL }, 409);
   const profile = sellerProfile(env, goods);
   if (!profile) return json({ error: goods === 'digital'
     ? '무형 서비스는 무형 전용 토스 상점아이디가 등록된 뒤 받을 수 있습니다. 실물 전용 상점으로는 받지 않습니다.'
@@ -332,6 +356,74 @@ export async function saveSettlement(env, request, { fetcher = fetch, now = new 
   return json({ ok: true, settlement: value });
 }
 
+// ---------- 관리자: PG·상점관리 (EKODIPAY-ADMIN-MERCHANTS-001, 2026-12-13, #12046 2단계) ----------
+// 유형·무형·구독 3개 상점의 상태를 한 화면에 보여 준다. 두 가지를 반드시 구분한다.
+//  • 계약 진행(사용자 제공): 최고관리자가 토스와의 진행 상황을 기록하는 메모. 결제 가능 여부에 아무 영향이 없다.
+//  • 실제 승인·운영 상태(설정 확인): Worker 설정(EKODIPAY_MERCHANTS approved·키)으로 서버가 판정한 값. 이것만 결제를 연다.
+// 키 값은 절대 내려보내지 않는다. 승인 표시·키 등록은 Human Gate(최고관리자가 토스 승인 확인 후 설정)로만 바뀐다.
+export const CATEGORY_LABELS = Object.freeze({ physical: '유형상품 · 일반결제', digital: '무형상품 · 일반결제', billing: '구독상품 · 자동결제(빌링)' });
+export const MISSING_LABELS = Object.freeze({
+  'payments-disabled': '결제 사용 설정 꺼짐', 'toss-client-key': '클라이언트 키 미등록', 'toss-secret-key': '시크릿 키 미등록',
+  'key-mode-mismatch': '테스트·운영 키 혼용', 'key-type-mismatch': '결제위젯·API 키 짝 불일치', 'isolated-staging': '스테이징 환경',
+  'physical-merchant-not-registered': '유형 상점 미등록', 'digital-merchant-not-registered': '무형 상점아이디 미등록', 'billing-merchant-not-registered': '구독(빌링) 상점아이디 미등록',
+  'merchant-owner-not-ekodibiz': '상점 소유자가 에코디비즈가 아님', 'merchant-category-mismatch': '상점 유형 불일치', 'general-payment-contract-missing': '일반결제 계약이 아님',
+  'billing-contract-missing': '빌링 계약이 아님', 'physical-goods-mid-not-allowed': '실물 전용 상점아이디 사용 불가', 'duplicate-mid-across-categories': '다른 유형과 상점아이디 중복',
+  'merchant-key-reused-across-categories': '다른 유형과 키 재사용', 'pg-approval-not-verified': '토스 승인 확인 전(approved 미기록)', 'unknown-merchant-profile': '상점 프로필 없음',
+});
+const DECLARED_KEY = c => `contract_declared_${c}`;
+// 2026-12-12 사용자 제공 기준(지시서 3장). 저장된 기록이 없을 때의 초기값이며 결제 판정에는 쓰지 않는다.
+const DECLARED_DEFAULT = Object.freeze({ physical: 'active', digital: 'reviewing', billing: 'preparing' });
+export const MERCHANT_CHECKLIST = Object.freeze({
+  physical: ['상점아이디 q_ekodib62hb 계약 사용 중', '정산계좌 토스 상점관리자 등록 확인'],
+  digital: ['토스 무형상품 심사 승인', '무형 전용 상점아이디·API 키 발급', 'EKODIPAY_MERCHANTS.digital 등록(product general)', '키 등록 TOSS_CLIENT_KEY__DIGITAL / TOSS_SECRET_KEY__DIGITAL', '승인 확인 후 approved: true 기록'],
+  billing: ['토스 자동결제(빌링) 신청·심사', '구독 전용 상점아이디·API 키 발급', 'EKODIPAY_MERCHANTS.billing 등록(product billing)', '키 등록 TOSS_CLIENT_KEY__BILLING / TOSS_SECRET_KEY__BILLING', '승인 확인 후 approved: true 기록'],
+});
+export const TOSS_LINKS = Object.freeze({
+  onboarding: 'https://onboarding.tosspayments.com/registration/business-registration-number?from=inbound',
+  billingGuide: 'https://docs.tosspayments.com/guides/v2/billing/integration',
+});
+async function readDeclared(env) {
+  const out = {};
+  for (const c of ekodipay.GOODS_CATEGORIES) {
+    let v = null;
+    try { v = JSON.parse(await readSetting(env, DECLARED_KEY(c)) || 'null'); } catch { v = null; }
+    const status = Object.hasOwn(ekodipay.CONTRACT_STATES, v?.status) ? v.status : DECLARED_DEFAULT[c];
+    out[c] = { status, label: ekodipay.CONTRACT_STATES[status], note: clean(v?.note, 200), updatedBy: clean(v?.by, 120), updatedAt: clean(v?.at, 40), source: v ? 'operator' : 'owner-brief-2026-12-12' };
+  }
+  return out;
+}
+export async function listMerchants(env, request, { fetcher = fetch } = {}) {
+  const who = await linkOperator(request, env, fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const declared = await readDeclared(env);
+  const rows = ekodipay.categoryOverview(env).map(o => ({
+    category: o.category, name: CATEGORY_LABELS[o.category], profile: o.profile, mid: o.mid, label: o.label,
+    declared: declared[o.category],
+    verified: { approved: o.approved, contract: o.contract, contractLabel: o.contractLabel },
+    state: o.live ? 'live' : o.sandbox ? 'sandbox' : 'closed', mode: o.mode,
+    missing: o.missing.map(code => ({ code, label: MISSING_LABELS[code] || code })),
+    checklist: MERCHANT_CHECKLIST[o.category],
+    mismatch: declared[o.category].status === 'active' && !o.approved,
+  }));
+  return json({ ok: true, merchants: rows, contractStates: ekodipay.CONTRACT_STATES, links: TOSS_LINKS,
+    note: '계약 진행은 기록용입니다. 실결제는 토스 승인 확인 후 최고관리자가 설정(approved)을 기록해야 열립니다.' });
+}
+export async function saveDeclaredContract(env, request, { fetcher = fetch, now = new Date() } = {}) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await linkOperator(request, env, fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const b = await body(request);
+  const category = String(b.category || ''), status = String(b.status || '');
+  if (!ekodipay.GOODS_CATEGORIES.includes(category)) return json({ error: '상품 유형을 확인해 주세요.' }, 400);
+  if (!Object.hasOwn(ekodipay.CONTRACT_STATES, status)) return json({ error: '계약 진행 상태를 확인해 주세요.' }, 400);
+  const note = clean(b.note, 200);
+  const value = JSON.stringify({ status, note, by: who.data.email, at: now.toISOString() });
+  await env.DB.prepare('INSERT INTO ekodipay_link_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at')
+    .bind(DECLARED_KEY(category), value, who.data.email, now.toISOString()).run();
+  await audit(env, 'merchants', `operator:${who.data.email}`, 'contract.declared', { category, status });
+  return json({ ok: true, category, status, label: ekodipay.CONTRACT_STATES[status], affectsPayment: false });
+}
+
 // ---------- 관리자: 토스와 대조 (EKODIPAY-LINK-007, 2026-12-12) ----------
 // 토스 상점관리자에서 직접 취소한 건 등으로 장부와 토스 상태가 달라지는 것을 바로잡는다.
 // 토스에는 조회(GET)만 한다 — 돈은 움직이지 않는다. 최근 90일 결제 완료 건 최대 100건.
@@ -344,7 +436,7 @@ export async function reconcileLinkPayments(env, request, { fetcher = fetch, tos
     WHERE p.status='paid' AND p.payment_key IS NOT NULL AND p.updated_at >= ? ORDER BY p.updated_at DESC LIMIT 100`).bind(since).all()).results || [];
   const out = { checked: 0, matched: 0, canceled: [], attention: [], errors: 0 };
   for (const row of rows) {
-    const ready = linkReadiness(env, { profileId: row.profile });
+    const ready = linkReadiness(env, { profileId: row.profile, operation: 'existing' });
     if (!ready.ready) { out.errors += 1; continue; }
     let t = null;
     try { t = await toss(env, ready.profile, `/v1/payments/${encodeURIComponent(row.payment_key)}`, {}); } catch { out.errors += 1; continue; }
@@ -381,7 +473,7 @@ export async function cancelLinkPayment(env, request, { fetcher = fetch, toss = 
   if (pay.status !== 'paid' || !pay.payment_key) return json({ error: '결제 완료된 건만 취소할 수 있습니다.' }, 409);
   if (/가상계좌/.test(pay.payment_method || '')) return json({ error: '가상계좌 결제는 환불받을 계좌가 필요해 토스 상점관리자에서 취소해 주세요.' }, 409);
   const owner = await env.DB.prepare('SELECT profile FROM ekodipay_links WHERE id=?').bind(pay.link_id).first();
-  const ready = linkReadiness(env, { profileId: owner?.profile || '' });
+  const ready = linkReadiness(env, { profileId: owner?.profile || '', operation: 'existing' });
   if (!ready.ready) return json({ error: '결제 연결이 준비되지 않아 취소할 수 없습니다.' }, 503);
   const actor = `operator:${who.data.email}`;
   let result = null;
@@ -421,7 +513,8 @@ const STYLE = `body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothi
 main{max-width:560px;margin:0 auto;padding:12px 8px 32px}h1{font-size:1.2rem;margin:4px 0 2px}.eyebrow{font-size:12px;font-weight:800;color:#0b7a58;letter-spacing:.04em}
 .card{background:#fff;border-radius:12px;padding:12px;margin:8px 0;box-shadow:0 1px 3px #0001}.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef2ef}
 .total{font-size:1.25rem}.button{display:inline-block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border-radius:10px;border:0;background:#174a3c;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;cursor:pointer}
-.button[disabled]{opacity:.5}.msg{color:#b42318;min-height:1.2em}small,.muted{color:#5b6b64}p.muted{font-size:13px;line-height:1.4}.seller{font-size:12px;color:#5b6b64;line-height:1.55;margin-top:12px}
+.button[disabled]{opacity:.5}.msg{color:#b42318;min-height:1.2em}small,.muted{color:#5b6b64}p.muted{font-size:13px;line-height:1.4}.inapp{font-size:13px;margin:8px 0;padding:8px 10px;border-radius:8px;background:#fff8e6;color:#5b4a10}.inapp a{font-weight:700;color:#174a3c}
+.seller{font-size:12px;color:#5b6b64;line-height:1.55;margin-top:12px}
 label{display:block;font-size:14px;font-weight:700;margin:6px 0 2px}input,select,textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cdd9d2;border-radius:8px;font:inherit}
 .f{display:grid;grid-template-columns:6.2em 1fr;align-items:center;gap:6px;margin:5px 0}.f label{margin:0;font-size:13.5px}.f small{grid-column:1/-1;font-size:12px;line-height:1.35}
 .settle{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.settle b{flex:1;min-width:10em}.settle button{padding:6px 10px;border-radius:8px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:13px;cursor:pointer}
@@ -431,6 +524,7 @@ label{display:block;font-size:14px;font-weight:700;margin:6px 0 2px}input,select
 .made{border:2px solid #0b7a58}.actions.big button{flex:1 1 30%;padding:12px 8px;font-size:15px;font-weight:700}#madeShare{background:#174a3c!important;color:#fff!important;border-color:#174a3c!important}
 .mini{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;vertical-align:middle}.month-table{margin:10px 0}#months select{margin-bottom:6px}#months button{margin-top:8px;padding:10px 14px;border-radius:10px;border:1px solid #cad6cc;background:#fff;font:inherit;cursor:pointer}
 .pay-line{margin-top:6px}.pay-line .cancel{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #e3b4ae;background:#fff5f4;color:#b42318;font:inherit;font-size:13px;cursor:pointer}
+.qr-full{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}.qr-full b{font-size:1.2rem}.qr-full-amount{font-size:1.6rem;font-weight:800;color:#174a3c}.qr-full-code img,.qr-full-code canvas{max-width:80vmin;height:auto}
 .qr{width:160px;margin-top:10px}.qr img,.qr canvas{width:100%;height:auto}code{word-break:break-all;font-size:12px;background:#f6f8f5;padding:6px;border-radius:6px;display:block}`;
 
 function sellerBlock() {
@@ -469,6 +563,19 @@ function payClient() {
       else await window.TossPayments(data.clientKey).payment({ customerKey: 'ANONYMOUS' }).requestPayment({ ...req, method: 'CARD', amount: { currency: 'KRW', value: data.amount } });
     } catch (e) { msg(e?.message || '결제를 진행하지 못했습니다.'); $('pay').disabled = false; }
   });
+  // 카카오톡·인스타그램 등 앱 안 브라우저에서 카드사 앱 이동이 막힐 때를 위한 탈출구 (EKODIPAY-LINK-010)
+  const ua = navigator.userAgent || '';
+  const box = $('inapp');
+  if (box && /KAKAOTALK/i.test(ua)) {
+    box.hidden = false;
+    const a = document.createElement('a');
+    a.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+    a.textContent = '휴대폰 기본 브라우저로 열기';
+    box.append('결제가 넘어가지 않으면 → ', a);
+  } else if (box && /Instagram|FBAN|FBAV|NAVER\(inapp|Line\//i.test(ua)) {
+    box.hidden = false;
+    box.textContent = '결제가 넘어가지 않으면 화면 오른쪽 위 메뉴(⋮ 또는 …)에서 「다른 브라우저로 열기」를 눌러 주세요.';
+  }
   start().catch(() => msg('결제를 준비하지 못했습니다. 새로고침해 주세요.'));
 }
 
@@ -484,6 +591,7 @@ export async function renderPayPage(env, id, { now = new Date() } = {}) {
   const inner = `<h1>${esc(link.title)}</h1>${link.description ? `<p class="muted">${esc(link.description)}</p>` : ''}
 <div class="card"><div class="row total"><span>결제 금액</span><b>${won(link.amount)}</b></div><small>${esc(LINK_SITES[link.site] || '')} · ${esc(GOODS_TYPES[linkGoods(link)] || '')} · 회원가입 없이 바로 결제할 수 있습니다.</small></div>
 ${ready.ready ? `<div id="methods"></div><div id="agreement"></div><p class="msg" id="msg"></p><button type="button" class="button" id="pay" data-link="${esc(link.id)}" disabled>결제 준비 중</button>
+<p class="inapp" id="inapp" hidden></p>
 <script src="https://js.tosspayments.com/v2/standard"></script>` : `<div class="card"><p class="msg">결제 준비 중입니다. 판매자에게 문의해 주세요.</p></div>`}
 ${sellerBlock()}`;
   return html(page(link.title, inner, n, ready.ready ? `(${payClient.toString()})();` : ''), n);
@@ -534,13 +642,31 @@ function adminClient() {
     if (navigator.share) { try { await navigator.share({ title: l.title, text, url: l.url }); msg('공유했습니다.'); return; } catch (e) { if (e?.name === 'AbortError') return; } }
     copy(`${text}\n${l.url}`, '공유창이 없어 안내문과 링크를 복사했습니다. 카카오톡·문자에 붙여 넣으세요.');
   }
+  // 매장·현장 결제용: QR을 화면 가득 크게 (EKODIPAY-LINK-010). 화면을 누르면 닫힌다.
+  function bigQr(l) {
+    if (!window.QRCode) { msg('QR 모듈을 불러오지 못했습니다.'); return; }
+    const o = el('div', 'qr-full'); o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'QR 크게 보기');
+    const box = el('div', 'qr-full-code');
+    o.append(el('b', '', l.title), el('div', 'qr-full-amount', won(l.amount)), box, el('small', '', '휴대폰 카메라로 찍으면 바로 결제 화면이 열립니다 · 화면을 누르면 닫힙니다'));
+    const side = Math.min(window.innerWidth, window.innerHeight) * 0.72;
+    new window.QRCode(box, { text: l.url, width: side, height: side });
+    o.onclick = () => o.remove();
+    document.body.append(o);
+  }
   function showQr(box, url) { box.replaceChildren(); if (window.QRCode) new window.QRCode(box, { text: url, width: 320, height: 320 }); else msg('QR 모듈을 불러오지 못했습니다.'); }
   function showMade(l) {
     $('made').hidden = false; $('madeQrBox').replaceChildren();
     $('madeInfo').textContent = `${l.title} · ${won(l.amount)} · ${l.maxUses ? '1회용' : '여러 번 결제'}`;
-    $('madeShare').onclick = () => share(l); $('madeCopy').onclick = () => copy(l.url, '링크를 복사했습니다.'); $('madeQr').onclick = () => showQr($('madeQrBox'), l.url);
+    $('madeShare').onclick = () => share(l); $('madeCopy').onclick = () => copy(l.url, '링크를 복사했습니다.'); $('madeQr').onclick = () => bigQr(l);
     $('made').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
+  // 금액 미리보기(EKODIPAY-LINK-010): "33만"처럼 써도 원 단위로 바로 보여 준다.
+  const parseWon = __PARSE_WON__;
+  const amountInput = $('amount');
+  if (amountInput) amountInput.addEventListener('input', () => {
+    const v = parseWon(amountInput.value);
+    $('amountPreview').textContent = amountInput.value.trim() ? (Number.isFinite(v) && v >= 100 ? `= ${won(v)}` : '금액을 숫자나 "33만"처럼 입력해 주세요') : '';
+  });
   // 홈 화면에 추가(설치형 앱 없이 바로가기): 지원 브라우저는 버튼, 그 외에는 안내
   let installEvt = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
@@ -575,9 +701,9 @@ function adminClient() {
     const b1 = el('button', '', '링크 복사'); b1.type = 'button'; b1.onclick = () => copy(l.url, '링크를 복사했습니다. 문자·카카오톡으로 보내세요.');
     const b2 = el('button', '', '버튼 코드 복사'); b2.type = 'button';
     b2.onclick = () => copy(`<a href="${l.url}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#174a3c;color:#fff;font-weight:700;text-decoration:none">${won(l.amount)} 결제하기</a>`, '홈페이지에 붙여 넣을 결제 버튼 코드를 복사했습니다.');
-    const b3 = el('button', '', 'QR 보기'); b3.type = 'button';
+    const b3 = el('button', '', 'QR 크게'); b3.type = 'button';
     const qr = el('div', 'qr');
-    b3.onclick = () => showQr(qr, l.url);
+    b3.onclick = () => bigQr(l);
     const open = el('a', '', '결제화면 열기'); open.href = l.url; open.target = '_blank'; open.rel = 'noopener';
     acts.append(b0, b1, b3, open, b2);
     if (l.status === 'active') {
@@ -672,11 +798,39 @@ function adminClient() {
     };
     const list = $('list'); list.replaceChildren(...d.links.map(card));
     if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
+    loadMerchants();
+  }
+  // PG·상점관리 (EKODIPAY-ADMIN-MERCHANTS-001): 계약 진행(기록) ≠ 실제 승인(설정). 키 값은 받지 않는다.
+  const STATE_TXT = { live: '실결제 가능', sandbox: '테스트만 가능', closed: '결제 닫힘' };
+  async function loadMerchants() {
+    const box = $('merchants'); if (!box) return;
+    const r = await api('/merchants'); const d = await r.json().catch(() => ({}));
+    if (!r.ok) { box.replaceChildren(el('p', 'muted', d.error || '상점 현황을 불러오지 못했습니다.')); return; }
+    box.replaceChildren(...d.merchants.map(m => {
+      const c = el('div', 'link merchant'); c.dataset.category = m.category;
+      c.append(el('b', '', m.name), el('div', 'muted', '상점아이디 ' + (m.mid || '미등록') + (m.profile ? ' · 프로필 ' + m.profile : '')));
+      const row = el('div', 'settle');
+      row.append(el('span', '', '계약 진행(기록)'));
+      const sel = document.createElement('select'); sel.setAttribute('aria-label', m.name + ' 계약 진행 상태');
+      for (const [k, v] of Object.entries(d.contractStates)) { const o = el('option', '', v); o.value = k; if (k === m.declared.status) o.selected = true; sel.append(o); }
+      sel.onchange = async () => {
+        const note = window.prompt('메모(선택, 예: 12/12 심사 서류 제출)', m.declared.note || '') ?? m.declared.note;
+        const rr = await api('/merchants/declared', { method: 'POST', body: JSON.stringify({ category: m.category, status: sel.value, note }) });
+        const o = await rr.json().catch(() => ({})); msg(rr.ok ? '계약 진행 상태를 기록했습니다(결제 가능 여부는 바뀌지 않습니다).' : o.error || '저장하지 못했습니다.'); loadMerchants();
+      };
+      row.append(sel); c.append(row);
+      c.append(el('div', '', '실제 승인(설정 확인): ' + (m.verified.approved ? '승인 확인됨' : '미확인') + ' · 운영 상태: ' + (STATE_TXT[m.state] || m.state)));
+      if (m.mismatch) c.append(el('div', 'msg', '계약은 사용 중으로 기록됐지만 설정에 승인이 확인되지 않았습니다.'));
+      if (m.missing.length) c.append(el('small', 'muted', '확인 필요: ' + m.missing.map(x => x.label).join(' · ')));
+      if (m.declared.note) c.append(el('small', 'muted', '메모: ' + m.declared.note + (m.declared.updatedAt ? ' (' + m.declared.updatedAt.slice(0, 10) + ')' : '')));
+      const ul = el('ul', 'muted'); for (const t of m.checklist) ul.append(el('li', '', t)); c.append(ul);
+      return c;
+    }));
   }
   $('create').addEventListener('submit', async e => {
     e.preventDefault(); msg('');
     const f = new FormData(e.target);
-    const r = await api('/links', { method: 'POST', body: JSON.stringify({ title: f.get('title'), description: f.get('description'), amount: Number(String(f.get('amount')).replace(/[^0-9]/g, '')), site: f.get('site'), goods: f.get('goods'), maxUses: Number(f.get('maxUses')), days: Number(f.get('days')) }) });
+    const r = await api('/links', { method: 'POST', body: JSON.stringify({ title: f.get('title'), description: f.get('description'), amount: String(f.get('amount') || ''), site: f.get('site'), goods: f.get('goods'), maxUses: Number(f.get('maxUses')), days: Number(f.get('days')) }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { msg(d.error || '만들지 못했습니다.'); return; }
     e.target.reset(); $('site').onchange?.(); await load(); showMade(d.link); msg('');
@@ -694,7 +848,7 @@ export function renderAdmin() {
 <section id="app" hidden><p><span class="tag" id="ready">확인 중…</span> <button type="button" id="installBtn" class="mini" hidden>홈 화면에 추가</button></p>
 <form id="create" class="card">
 <div class="f"><label for="title">상품명</label><input id="title" name="title" maxlength="80" required placeholder="예: 성탄 현수막 인쇄비"></div>
-<div class="f"><label for="amount">금액(원)</label><input id="amount" name="amount" inputmode="numeric" required placeholder="부가세 포함, 예: 330000"></div>
+<div class="f"><label for="amount">금액(원)</label><input id="amount" name="amount" inputmode="text" autocomplete="off" required placeholder="예: 33만 또는 330000 (부가세 포함)"><small id="amountPreview" aria-live="polite"></small></div>
 <div class="f"><label for="site">판매 사이트</label><select id="site" name="site">${options}</select></div>
 <div class="f"><label for="goods">상품 유형</label><select id="goods" name="goods"><option value="physical">실물 상품</option></select><small id="goodsHint">실물 상품은 지금 바로 결제받을 수 있습니다.</small></div>
 <details class="more"><summary>더 보기 (설명 · 사용 방식 · 유효기간)</summary>
@@ -709,10 +863,15 @@ export function renderAdmin() {
 <div class="settle"><span>정산계좌</span><b id="settleText">확인 중…</b><button type="button" id="settleEdit">등록·수정</button></div><small class="muted">토스페이먼츠가 결제대금을 수수료를 빼고 이 계좌로 정산합니다(토스 상점관리자에 등록된 계좌와 같아야 합니다).</small>
 <h2>월별 정리 <button type="button" id="reconcile" class="mini">토스와 대조</button></h2><section id="months"></section>
 <p class="muted">CSV는 결제·취소 기록(매출 장부)입니다. 실제 통장 입금은 토스 정산(수수료 차감)으로 따로 들어오므로, 재무에 통장 내역과 함께 올릴 때는 이중 집계되지 않게 분류를 구분하세요.</p>
+</details>
+<details class="more card" id="pgPanel"><summary>PG·상점관리 (유형·무형·구독 상점)</summary>
+<p class="muted">계약 진행은 기록용 메모입니다. 실결제는 토스 승인을 확인한 뒤 최고관리자가 설정에 승인(approved)을 기록해야 열립니다.</p>
+<div id="merchants" class="links"></div>
+<p class="muted"><a id="tossOnboarding" href="https://onboarding.tosspayments.com/registration/business-registration-number?from=inbound" target="_blank" rel="noopener">토스페이먼츠 상점 신청</a> · <a href="https://docs.tosspayments.com/guides/v2/billing/integration" target="_blank" rel="noopener">자동결제(빌링) 연동 가이드</a></p>
 </details></section>
 ${sellerBlock()}<script src="/my/vendor/qrcode.min.js" defer></script>`;
   const head = `<link rel="manifest" href="${LINK_BASE}/manifest.webmanifest"><meta name="theme-color" content="#174a3c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="결제링크"><link rel="icon" href="${LINK_BASE}/icon.svg" type="image/svg+xml">`;
-  return html(page('결제링크 관리', inner, n, `(${adminClient.toString()})();`, head), n);
+  return html(page('결제링크 관리', inner, n, `(${adminClient.toString().replace('__PARSE_WON__', parseWon.toString())})();`, head), n);
 }
 
 const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#174a3c"/><path d="M150 196h212a34 34 0 0 1 34 34v124a34 34 0 0 1-34 34H150a34 34 0 0 1-34-34V230a34 34 0 0 1 34-34z" fill="none" stroke="#fff" stroke-width="30"/><path d="M116 250h280" stroke="#fff" stroke-width="30"/><circle cx="356" cy="152" r="46" fill="#4ade80"/><path d="M336 152l14 14 26-28" fill="none" stroke="#174a3c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -734,6 +893,8 @@ export async function handleEkodiPayLink(request, env, deps = {}) {
   if (path === `${API}/payments/cancel` && method === 'POST') return cancelLinkPayment(env, request, deps);
   if (path === `${API}/settings/settlement` && method === 'POST') return saveSettlement(env, request, deps);
   if (path === `${API}/payments/reconcile` && method === 'POST') return reconcileLinkPayments(env, request, deps);
+  if (path === `${API}/merchants` && method === 'GET') return listMerchants(env, request, deps);
+  if (path === `${API}/merchants/declared` && method === 'POST') return saveDeclaredContract(env, request, deps);
   if (path.startsWith(API)) return json({ error: 'not found' }, 404);
   if (method !== 'GET' && method !== 'HEAD') return json({ error: '허용되지 않은 요청입니다.' }, 405);
   if (path === `${LINK_BASE}/manifest.webmanifest`) return new Response(manifest(), { headers: headers({ 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=3600' }) });

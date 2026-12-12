@@ -1,24 +1,19 @@
 // 홈페이지 구독 완전 자동화 준비 (2026-12-09 최고관리자 지시).
 // 흐름: 신청 → 주소 개설(자동) → 카드 결제·자동결제 등록 → 결제 확인 → 자동 공개 → 매월 자동결제.
-// 결제는 무형(디지털) 전용 상점아이디가 승인돼 설정으로 등록될 때만 켜진다.
-// - 상점 등록: EKODIPAY_MERCHANTS 에 {"digital":{"label":"에코디 디지털","mid":"<승인 MID>","owner":"EKODIBIZ","product":"billing"}}
-// - 키 등록: TOSS_CLIENT_KEY__DIGITAL / TOSS_SECRET_KEY__DIGITAL, PAYMENTS_ENABLED=true
-// - 실물 전용 상점아이디(q_ekodib62hb)로는 절대 받지 않는다(2026-12-08 결정).
-import { merchantProfiles, readiness, tagOrderId } from './ekodipay-core.js';
+// EKODIPAY-CATEGORY-001 (2026-12-13, 이슈 #12046 P0): 구독은 무형 일반결제(digital)와 분리된 '구독 빌링' 상점으로만 받는다.
+// - 상점 등록: EKODIPAY_MERCHANTS 에 {"billing":{"label":"에코디 구독","mid":"<빌링 MID>","owner":"EKODIBIZ","product":"billing","contract":"preparing"}}
+// - 키 등록: TOSS_CLIENT_KEY__BILLING / TOSS_SECRET_KEY__BILLING, PAYMENTS_ENABLED=true
+// - 토스 빌링 계약 승인을 확인한 뒤에만 "approved": true 로 바꾼다(Human Gate). 그 전에는 test 키 샌드박스만 가능.
+// - 실물 전용 상점아이디(q_ekodib62hb)·무형 일반결제 상점(digital)으로는 절대 받지 않는다.
+// - 옛 안내('digital' 프로필에 product 'billing')로 등록된 설정은 신규 결제에 쓰지 않는다(과거 주문 조회·환불만 원래 프로필로).
+import { categoryReadiness, tagOrderId, PHYSICAL_ONLY_MIDS as CORE_PHYSICAL_ONLY_MIDS } from './ekodipay-core.js';
 
-export const HOMEPAGE_BILLING_PROFILE = 'digital';
-export const PHYSICAL_ONLY_MIDS = Object.freeze(['q_ekodib62hb']);
+export const HOMEPAGE_BILLING_PROFILE = 'billing';
+export const PHYSICAL_ONLY_MIDS = CORE_PHYSICAL_ONLY_MIDS;
 
 export function homepageBillingReadiness(env) {
-  const profiles = merchantProfiles(env);
-  const profile = profiles[HOMEPAGE_BILLING_PROFILE] || null;
-  const base = readiness(env, { profileId: HOMEPAGE_BILLING_PROFILE, profiles });
-  const missing = [...base.missing];
-  if (!profile) missing.push('digital-merchant-not-registered');
-  if (profile && PHYSICAL_ONLY_MIDS.includes(profile.mid)) missing.push('physical-goods-mid-not-allowed');
-  if (profile && profile.product !== 'billing') missing.push('billing-contract-missing');
-  const ready = missing.length === 0;
-  return Object.freeze({ ready, missing: Object.freeze([...new Set(missing)]), mode: base.mode, mid: profile?.mid || '', live: ready && base.mode === 'live' });
+  const r = categoryReadiness(env, 'billing');
+  return Object.freeze({ ready: r.ready, missing: r.missing, mode: r.mode, mid: r.mid, live: r.live, sandbox: r.sandbox, approved: r.approved, contract: r.contract });
 }
 
 const SLUG = /^hp-[a-z0-9]{8}$/;
@@ -56,7 +51,7 @@ export function homepageAutomationStatus(env) {
     { step: '신청 접수', auto: true },
     { step: '홈페이지 주소 개설', auto: true },
     { step: '맞춤 실사 연출 사진', auto: photos },
-    { step: '카드 결제·자동결제 등록', auto: billing.ready, waitingFor: billing.ready ? null : billing.missing },
+    { step: '카드 결제·자동결제 등록', auto: billing.ready, live: billing.live, waitingFor: billing.ready ? null : billing.missing },
     { step: '결제 확인 후 자동 공개', auto: billing.ready },
     { step: '매월 자동결제', auto: billing.ready },
   ].map(Object.freeze));

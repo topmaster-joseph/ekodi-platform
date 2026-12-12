@@ -47,6 +47,15 @@ await Promise.all([
     html.replaceAll('청계면상인회 · 전자문서','에코디 · 전자문서').replace('<title>청계면상인회 전자서명</title>','<title>에코디 전자서명</title>'))),
   cp(`${root}prototypes/cgma-edoc-sign.js`,`${output}edocs/sign/app.js`),
 ]);
+// CGMA event check-in (QR): public member check-in + admin page (events, QR, live attendance); data only via Storage Control API.
+await mkdir(`${output}cgma/checkin/admin/`,{recursive:true});
+await Promise.all([
+  cp(`${root}prototypes/cgma-checkin.html`,`${output}cgma/checkin/index.html`),
+  cp(`${root}prototypes/cgma-checkin.js`,`${output}cgma/checkin/app.js`),
+  cp(`${root}prototypes/cgma-checkin-admin.html`,`${output}cgma/checkin/admin/index.html`),
+  cp(`${root}prototypes/cgma-checkin-admin.js`,`${output}cgma/checkin/admin/app.js`),
+  cp(`${root}my/vendor/qrcode.min.js`,`${output}cgma/checkin/admin/qr.js`),
+]);
 // CGMA motor festival 2026: public application + admin pages; data only via the Control API.
 await mkdir(`${output}cgma/motor-festival-2026/admin/`,{recursive:true});
 await Promise.all([

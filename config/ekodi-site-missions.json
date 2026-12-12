@@ -307,6 +307,13 @@
       "mission": "우리는 사람이 가진 손재주와 생각이 AI와 함께 작품과 배움과 생업으로 이어지도록 돕는다.",
       "ownerScope": "ekodi-first-party",
       "publication": "requires-site-owned-release"
+    },
+    {
+      "id": "policy",
+      "officialName": "에코디정책",
+      "mission": "우리는 공공정책을 원출처와 추진단계로 정직하게 읽어 개인과 지역 공동체의 실제 실행으로 잇는다.",
+      "ownerScope": "ekodi-first-party",
+      "publication": "requires-site-owned-release"
     }
   ]
 }

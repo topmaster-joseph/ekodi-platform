@@ -318,6 +318,10 @@
     "gongbang": {
       "target": "edu",
       "rule": "registered 2026-12-13 under the existing family; do not create a second visual family"
+    },
+    "policy": {
+      "target": "lab",
+      "rule": "registered 2026-12-13 (#12258) under the existing research family; do not create a second visual family"
     }
   }
 }

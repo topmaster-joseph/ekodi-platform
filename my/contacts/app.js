@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261212-contacts-multi-13';
+import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261212-contacts-upcoming-14';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
 const config=window.EKODI_MY_CONFIG||{};
@@ -47,10 +47,19 @@ const dday=n=>n===0?'오늘':n<0?`D+${-n}`:`D-${n}`;
 const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return `${m}월 ${d}일`+(new Date(Date.UTC(y,m-1,d)).getUTCDay()===0?'(일)':'')};
 function eventText(e){const base=e.label||KIND[e.kind]||'기념일';return `${base} ${e.calendar==='lunar'?'음력 ':''}${e.leap?'윤':''}${e.month}/${e.day}${e.year?` (${e.year})`:''}`}
 
+let upWhen='today';
+const WHEN_EMPTY={past:'지난 6일 동안의 기념일이 없습니다',today:'오늘은 기념일이 없습니다',next:'다가오는 기념일이 없습니다'};
 function renderUpcoming(){
-  const list=state.upcoming;
+  const all=state.upcoming;
+  const pick={past:i=>i.daysLeft<0,today:i=>i.daysLeft===0,next:i=>i.daysLeft>0};
+  $('cntPast').textContent=all.filter(pick.past).length||'';$('cntToday').textContent=all.filter(pick.today).length||'';$('cntNext').textContent=all.filter(pick.next).length||'';
+  document.querySelectorAll('.ct-subtabs [data-when]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.when===upWhen)));
+  $('nextRange').hidden=upWhen!=='next';
+  $('nextLabel').textContent=$('upcomingDays').selectedOptions[0]?.textContent||'6일';
+  const list=all.filter(pick[upWhen]);
+  if(upWhen==='past')list.sort((a,b)=>b.daysLeft-a.daysLeft);
   const sentText=x=>x?`<span class="ct-sent">보냄 ${esc(shortDay(x.at.slice(0,10)))}(${esc(CH[x.channel]||x.channel)})${x.count>1?` ×${x.count}`:''}</span>`:'<span class="ct-unsent">아직 안 보냄</span>';
-  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}${i.daysLeft<0?' past':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-bless-side"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button>${sentText(i.sent)}</span></li>`).join(''):'<li><span class="ct-dday">–</span><strong>다가오는 기념일이 없습니다</strong><small>주소록에서 기념일을 추가해 보세요.</small></li>';
+  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}${i.daysLeft<0?' past':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-bless-side"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button>${sentText(i.sent)}</span></li>`).join(''):`<li><span class="ct-dday">–</span><strong>${WHEN_EMPTY[upWhen]}</strong><small>${upWhen==='today'?'위의 「이전」·「이후」 탭에서 가까운 기념일을 볼 수 있습니다.':'주소록에서 기념일을 추가해 보세요.'}</small></li>`;
   $('reminderInfo').textContent=state.reminders.push?`휴대폰 알림: ${state.reminders.time} (당일·설정한 며칠 전)`:'휴대폰 알림은 최고관리자 계정에만 켜져 있습니다.';
 }
 function renderList(){
@@ -326,6 +335,7 @@ $('careAdd').addEventListener('click',async()=>{
 });
 $('careNotes').addEventListener('click',async ev=>{const id=ev.target?.dataset?.note;if(!id)return;try{await api(`/api/contacts/care/notes/${id}`,{method:'DELETE'});await loadCareNotes(editing);loadCare().catch(()=>{})}catch(e){status('editorStatus',e.message,'err')}});
 $('careTarget').addEventListener('change',async()=>{if(!editing)return;try{await api('/api/contacts/care/targets',{method:'POST',body:JSON.stringify({entryIds:[editing.id],on:$('careTarget').checked})});await load()}catch(e){status('editorStatus',e.message,'err')}});
+document.querySelector('.ct-subtabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-when]');if(!b)return;upWhen=b.dataset.when;renderUpcoming()});
 $('upcomingDays').addEventListener('change',()=>load().catch(e=>status('notice',e.message,'err')));
 document.querySelector('#tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab)});
 

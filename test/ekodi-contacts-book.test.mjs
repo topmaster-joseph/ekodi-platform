@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-multi-13/);
+  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-upcoming-14/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -418,7 +418,7 @@ test('greeting history is keyed by contact, kind and date so it survives event i
   env.DB.raw.prepare("INSERT INTO contacts_book_prefs (owner_key,signature,footer,updated_at) VALUES ('u1','정찬균 목사 드림','에코디 https://ekodi.kr','2026-12-12')").run();
   assert.deepEqual(await loadPrefs(env.DB, ['u1', 'u2']), { signature: '정찬균 목사 드림', footer: '에코디 https://ekodi.kr' });
   const server = read('ekodi-contacts.js');
-  assert.match(server, /upcomingEvents\(entries, \{ days, pastDays: 7 \}\)/);
+  assert.match(server, /upcomingEvents\(entries, \{ days, pastDays: 6 \}\)/);
   assert.match(server, /path === '\/greetings'/);
   const app = read('my/contacts/app.js');
   assert.match(app, /class="ct-bless-side"><button type="button" class="ghost" data-bless=/);
@@ -473,4 +473,12 @@ test('account list hides duplicate registrations, accepts company Google mail, b
   assert.match(app, /\/api\/contacts\/bulk-delete/);
   assert.match(app, /\$\('googleAccount'\)\.addEventListener\('change',renderGoogle\)/);
   assert.match(read('ekodi-contacts.js'), /path === '\/bulk-delete'/);
+});
+
+test('기념일 is split into 이전(6일) / 오늘 / 이후 sub-tabs and opens on 오늘', () => {
+  const html = read('my/contacts/index.html');
+  assert.match(html, /data-when="past">이전\(6일\)/);
+  assert.match(html, /data-when="today" aria-selected="true">오늘/);
+  assert.match(html, /data-when="next">이후/);
+  assert.match(read('my/contacts/app.js'), /let upWhen='today'/);
 });

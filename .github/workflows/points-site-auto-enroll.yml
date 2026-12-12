@@ -1,0 +1,32 @@
+name: EKODI Points Site Auto-Enrollment
+
+# Owner instruction 2026-12-13 01:30 KST "자동으로 등록되도록 만들어": every new
+# EKODI service or tenant space gets its own points site (5 P/min, 50 P/day)
+# through the governance propose/decide RPCs. Runs every 3 hours and on demand.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-points-pilot-governance
+  cancel-in-progress: false
+
+jobs:
+  enroll:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POINTS_PRODUCTION_SERVICE_KEY: ${{ secrets.POINTS_PRODUCTION_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: node --test test/points-site-auto-enroll.test.mjs test/points-pilot-governance.test.mjs
+      - name: Enroll new sites
+        run: node scripts/points-site-auto-enroll.mjs

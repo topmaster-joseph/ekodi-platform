@@ -52,21 +52,31 @@ test('the gate table is the recorded set, so adding or losing one is visible', (
 });
 
 test('a cadence that silently kills a gate is refused, and the gate is named', () => {
-  // 조절기가 제안한 5분 주기. 분 17(토큰 점검)과 분%5===2(YouTube)가 모두
-  // 5의 배수가 아니므로 영원히 발동하지 않는다. 이것이 막혀야 하는 바로 그 경우다.
-  const fiveMinute = gatesUnreachableBy('*/5 * * * *', SCHEDULED_GATES);
-  assert.deepEqual(fiveMinute.map(m => m.gate).sort(), ['tokenHealth', 'youtubeImports'],
-    '*/5 must be reported as killing exactly those two gates');
-  assert.ok(fiveMinute.every(m => m.ko && m.cron === '*/5 * * * *'));
+  // 2026-12-12 기준: 조절기가 제안한 5분 주기에서 분 17(토큰 점검)과 분%5===2
+  // (YouTube)가 모두 영원히 발동하지 않았다. 그래서 주기를 5분으로 내리면서 두
+  // 조건을 5의 배수로 함께 옮겼다. 지금 */5 는 아무것도 죽이지 않아야 한다 —
+  // 그 이동이 되돌려지면 여기서 드러난다.
+  assert.deepEqual(gatesUnreachableBy('*/5 * * * *', SCHEDULED_GATES), [],
+    '5분 주기에서 모든 조건이 발동해야 한다 — 조건이 5의 배수에서 벗어났다');
+  assert.deepEqual(gateFiringsPerDay('*/5 * * * *', SCHEDULED_GATES),
+    { youtubeImports: 288, growthCycle: 72, tokenHealth: 1 });
 
-  // 성장 주기(분 5,25,45)는 5의 배수이므로 5분 주기에서도 살아남는다.
-  assert.equal(gateFiringsPerDay('*/5 * * * *', SCHEDULED_GATES).growthCycle, 72);
-  assert.equal(gateFiringsPerDay('*/5 * * * *', SCHEDULED_GATES).tokenHealth, 0);
-  assert.equal(gateFiringsPerDay('*/5 * * * *', SCHEDULED_GATES).youtubeImports, 0);
+  // 7분 주기는 분 0,7,14… 를 찍는다. YouTube(0,35)는 살아남고 나머지는 죽는다.
+  const sevenMinute = gatesUnreachableBy('*/7 * * * *', SCHEDULED_GATES);
+  assert.deepEqual(sevenMinute.map(m => m.gate).sort(), ['growthCycle', 'tokenHealth'],
+    '*/7 must be reported as killing exactly those two gates');
+  assert.ok(sevenMinute.every(m => m.ko && m.cron === '*/7 * * * *'));
 
-  // 20분 주기는 성장 주기까지 함께 죽인다(분 5,25,45 가 20의 배수가 아니다).
+  // 20분 주기는 성장 주기와 토큰 점검을 죽인다(분 5,25,45 와 15 가 20의 배수가 아니다).
   assert.deepEqual(gatesUnreachableBy('*/20 * * * *', SCHEDULED_GATES).map(m => m.gate).sort(),
-    ['growthCycle', 'tokenHealth', 'youtubeImports']);
+    ['growthCycle', 'tokenHealth']);
+  assert.equal(gateFiringsPerDay('*/20 * * * *', SCHEDULED_GATES).growthCycle, 0);
+
+  // 1분 주기로 되돌려도 모든 조건은 살아 있다 — 조건이 주기에 끌려다니지 않는다.
+  assert.deepEqual(gatesUnreachableBy('* * * * *', SCHEDULED_GATES), []);
+  assert.deepEqual(gateFiringsPerDay('* * * * *', SCHEDULED_GATES),
+    { youtubeImports: 288, growthCycle: 72, tokenHealth: 1 },
+    '1분 주기에서도 발동 횟수는 같아야 한다 — 조건이 빈도를 정하고 크론은 기회만 준다');
 
   // 분만 보고 요일·일·월을 흘려보내면, 어떤 날에는 한 번도 돌지 않는 크론이
   // 멀쩡해 보인다. 기준일(2026-01-15)은 목요일·15일·1월이다.
@@ -89,6 +99,23 @@ test('a cadence that silently kills a gate is refused, and the gate is named', (
   // 읽을 수 없는 크론은 통과가 아니라 거부다.
   assert.deepEqual(gatesUnreachableBy('@hourly', SCHEDULED_GATES).map(m => m.gate), ['cron']);
   assert.deepEqual(gatesUnreachableBy('', SCHEDULED_GATES).map(m => m.gate), ['cron']);
+});
+
+test('every cadence the Schedule Governor is allowed to choose keeps all gates alive', () => {
+  // 조절기는 config/schedule-governor-policy.json 의 사다리 안에서만 주기를
+  // 바꾼다. 그 사다리의 모든 단이 지금의 조건들로 안전해야, 조절기가 어느 단을
+  // 골라도 주기 작업이 조용히 죽지 않는다. 사다리에 단을 더하면 여기서 걸린다.
+  const policy = JSON.parse(read('config/schedule-governor-policy.json'));
+  const ladder = policy.ladders.find(entry => entry.source === WRANGLER);
+  assert.ok(ladder, WRANGLER + ' must stay under the Schedule Governor');
+  assert.ok(ladder.steps.length >= 1);
+  for (const step of ladder.steps) {
+    assert.deepEqual(gatesUnreachableBy(step, SCHEDULED_GATES), [],
+      '조절기가 고를 수 있는 주기 "' + step + '" 에서 발동하지 않는 조건이 있다');
+  }
+  // 그리고 사다리의 기준(첫 단)이 실제 설정과 같아야 한다.
+  assert.equal(tomlCrons(read(WRANGLER))[0], ladder.steps[0],
+    '설정된 크론은 사다리의 기준 단이어야 한다');
 });
 
 test('the currently configured cron reaches each gate this many times a day', () => {

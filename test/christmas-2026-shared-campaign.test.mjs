@@ -23,7 +23,7 @@ test('Christmas detail page has a 관련사진 tab with the seven preparation ph
   const r=renderMissionChristmas2026({activities:act});const html=typeof r==='string'?r:await r.text();
   assert.doesNotMatch(html,/data-christmas-tab="apply"/);
   assert.ok(html.indexOf('id="photos" data-christmas-panel')<html.indexOf('id="apply" data-christmas-panel'));
-  assert.equal(PREP_PHOTOS.length,8);
+  assert.equal(PREP_PHOTOS.length,19);
   const worker=await readFile(new URL('../space-worker.js',import.meta.url),'utf8');
   for(const [file] of PREP_PHOTOS){
     assert.ok(html.includes('src="/mission/assets/'+file+'"'));
@@ -74,5 +74,5 @@ test('photos tab uses step buttons with one short line per step and no repeated 
   assert.equal((html.match(/role="tabpanel"/g)||[]).length,PREP_STEPS.length);
   assert.equal(new Set(PREP_STEPS.map(s=>s[3])).size,PREP_STEPS.length);
   const used=PREP_STEPS.flatMap(s=>s[5]);assert.deepEqual([...used].sort((a,b)=>a-b),PREP_PHOTOS.map((_,i)=>i));
-  assert.match(html,/christmas-2026-prep-08\.jpg/);assert.doesNotMatch(html,/성탄행사를 준비하는 사람들 —/);
+  assert.match(html,/christmas-2026-prep-08\.jpg/);assert.match(html,/christmas-2026-prep-19\.jpg/);assert.match(html,/<video controls playsinline preload="none"[^>]*data-photo-video><source src="\/mission\/assets\/christmas-2026-prep-meeting\.mp4"/);assert.match(html,/12일 모임/);assert.doesNotMatch(html,/성탄행사를 준비하는 사람들 —/);
 });

@@ -209,6 +209,44 @@ jobs:
             cat /tmp/publishing-deployments.log
             exit 1
           fi
+      - name: Apply cron and route triggers from the Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          # CRON-TRIGGER-APPLY-001: scripts/guarded-worker-release.mjs promotes a
+          # Worker with `versions upload` + `versions deploy`, and Wrangler says so
+          # itself in the release log: "Changes to triggers (routes, custom domains,
+          # cron schedules, etc) must be applied with the command wrangler triggers
+          # deploy". Without this step the code ships and the health check passes
+          # while the cron in Cloudflare stays whatever it was — 2026-12-12 the
+          # publishing cadence went 1분 → 5분 in the repo and did not change in
+          # production. Only `wrangler deploy` applies triggers on its own, and the
+          # guarded path uses it solely for a first bootstrap.
+          npx --yes wrangler@${WRANGLER_VERSION} triggers deploy --config wrangler.marketing-publishing.toml
+      - name: Verify the production cron matches the Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 운영에서 실제로 무엇이 돌고 있는지 Cloudflare 에 직접 묻는다. 배포가
+          # 성공했다는 것과 크론이 바뀌었다는 것은 다르다 — 그 차이가 2026-12-12
+          # 에 조용히 지나갔다.
+          expected=$(sed -nE 's/^crons = \["([^"]+)".*/\1/p' wrangler.marketing-publishing.toml | head -1)
+          [[ -n "$expected" ]] || { echo 'wrangler.marketing-publishing.toml 에 크론 선언이 없습니다.'; exit 1; }
+          curl -fsS --retry 3 --retry-all-errors \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ekodi-marketing-publishing-api/schedules" \
+            -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" > /tmp/publishing-schedules.json
+          live=$(node -e "
+            const r=JSON.parse(require('node:fs').readFileSync('/tmp/publishing-schedules.json','utf8'));
+            const rows=r?.result?.schedules||r?.result||[];
+            process.stdout.write((Array.isArray(rows)?rows:[]).map(s=>String(s.cron||'')).filter(Boolean).join(','));
+          ")
+          echo "선언: $expected | 운영: ${live:-(없음)}"
+          if [[ "$live" != "$expected" ]]; then
+            echo "운영 크론이 선언과 다릅니다. 배포는 되었어도 크론은 바뀌지 않았습니다."
+            cat /tmp/publishing-schedules.json
+            exit 1
+          fi
+          echo "✅ production cron applied: $expected"
       - name: Verify real production hostname
         shell: bash
         run: |

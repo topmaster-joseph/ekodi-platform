@@ -7,9 +7,12 @@ import { isFactChatPortalPath, routeFactChatPortal } from './factchat-portal-rou
 import { isMeritPath, routeMerit } from './merit-route.js';
 import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-festival-route.js';
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
+import { isCgmaCheckinPath, routeCgmaCheckin } from './cgma-checkin-route.js';
 import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
+import { isEkodiPolicyPath, routeEkodiPolicy } from './ekodi-policy-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
+import { isCheckinPath, routeCheckin } from './checkin-route.js';
 import { isChurchesPath, routeChurches } from './churches-route.js';
 import { isChurchPreviewPath, routeChurchPreview } from './church-preview-route.js';
 import { isStatsPath, routeStats } from './stats-route.js';
@@ -597,11 +600,16 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCgmaAiEducationPath(url.pathname))return routeCgmaAiEducation(request,env);
     if(host===PUBLIC_HOST&&isCgmaMotorFestivalPath(url.pathname))return routeCgmaMotorFestival(request,env);
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
+    if(host===PUBLIC_HOST&&isCgmaCheckinPath(url.pathname))return routeCgmaCheckin(request,env);
     // 국무회의 이력·실시간(공개): 페이지는 공통 헤더·푸터(방문통계 포함)를 입히고, API·자산은 그대로 돌려준다.
     if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
+    // 에코디정책(#12258, 공개·읽기 전용): 정책 화면에는 공통 헤더·푸터(방문통계 포함)를 입히고 API·자산은 그대로 돌려준다.
+    if(host===PUBLIC_HOST&&isEkodiPolicyPath(url.pathname)){const policy=await routeEkodiPolicy(request,env,ctx);return injectEkodiShell(policy,'ekodi','public');}
     // 모두의 AI 대응 진행현황·지역교육(공개, 읽기 전용): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isModuAiStatusPath(url.pathname)){const moduAi=await routeModuAiStatus(request);return injectEkodiShell(moduAi,'ekodi','public');}
     // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    // 공통 QR 출석체크(EKODI-PRESENCE-QR-001): 회원 체크인·관리자 QR 화면. 출석 데이터는 Presence API가 권한을 검증한다.
+    if(host===PUBLIC_HOST&&isCheckinPath(url.pathname))return routeCheckin(request);
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
     // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
     if(host===PUBLIC_HOST&&isChurchPreviewPath(url.pathname))return routeChurchPreview(request);
@@ -949,6 +957,12 @@ const ekodiSharedSiteEntry={
       let signPage;
       try{signPage=await routeCgmaEdocSign(request,env)}catch(error){record(500);throw error}
       return finalize(signPage);
+    }
+    // The CGMA event check-in (QR) pages follow the same rule: own route policy, never the publication page.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&isCgmaCheckinPath(incomingUrl.pathname)){
+      let checkinPage;
+      try{checkinPage=await routeCgmaCheckin(request,env)}catch(error){record(500);throw error}
+      return finalize(checkinPage);
     }
     // The CGMA member accounting page (login-gated, data via member token) follows the same rule:
     // Shared Site serves it directly, never the CGMA publication maintenance page.
