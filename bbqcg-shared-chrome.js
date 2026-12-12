@@ -7,12 +7,12 @@ export const BBQCG_STORE_PHONE = '061-453-8295';
 export const BBQCG_STORE_ADDRESS = '전남광주 무안군 청계면 승달산길 37-1';
 
 export const BBQCG_PUBLIC_NAV = Object.freeze([
-  {label:'매장안내',href:'/bbqcg#guide'},
-  {label:'BBQ 메뉴',href:'/bbqcg#menu'},
+  // One link per destination (owner direction 2026-12-12): 매장안내 covers
+  // hours, phone and directions, so separate 매장소식/오시는 길 links are gone.
+  {label:'메뉴·가격',href:'/bbqcg#menu'},
   {label:'주문하기',href:'/bbqcg/order'},
-  {label:'매장소식',href:'/bbqcg#notice'},
-  {label:'품질약속·자료실',href:'/bbqcg/service-guide'},
-  {label:'오시는 길',href:'/bbqcg#directions'}
+  {label:'매장안내',href:'/bbqcg#notice'},
+  {label:'품질약속·자료실',href:'/bbqcg/service-guide'}
 ]);
 
 export function renderBbqcgHeader(){
@@ -66,7 +66,7 @@ body .header .nav a:not(:last-child):after{margin-left:16px!important}
 body .foot{padding:18px 0!important}
 body .foot .foot-tel{color:#fff!important;font-size:24px!important;font-weight:950!important;letter-spacing:-.01em!important;text-decoration:none!important;font-variant-numeric:tabular-nums!important}
 body .foot address.foot-meta{font-style:normal!important;font-size:13px!important;color:#d8daea!important}
-@media(max-width:1400px){
+@media(max-width:1180px){
  body .header .head{flex-wrap:wrap!important;row-gap:0!important;padding-bottom:0!important}
  body .header .nav{width:100%!important;max-width:100%!important;justify-content:center!important;flex-wrap:wrap!important;border-top:1px solid #efe7da!important}
 }
