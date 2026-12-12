@@ -714,7 +714,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // 에코디 공통본문 super-admin menu (2026-10-27) is a Site Core admin asset.
   ['common-scripture-admin.js','common-scripture-admin.css'].includes(file)||
   // The resident-council public page (/cgmurrc) is a Site Core static asset.
-  file==='cgmurrc.html'||
+  file==='cgmurrc.html'||['raonsiuteo.html','raonsiuteo.css','raonsiuteo-route.js'].includes(file)||
   // Static asset response headers (CSP, caching) ship with the Site Core build.
   file==='_headers'||
   // Control is a first-party Site Core surface, never a separate public Shell release.
