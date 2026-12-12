@@ -47,7 +47,7 @@ export const ADMIN_MENUS = Object.freeze([
   { id: 'platform-content', group: 'services', labels: { ko: '플랫폼 콘텐츠 서비스', en: 'Platform Content Services' }, sections: ['books', 'common-scripture', 'devotional', 'social', 'work'] },
   { id: 'activity-points', group: 'services', labels: { ko: '활동포인트 운영', en: 'Activity Points' }, sections: ['points'] },
   { id: 'homepage-subscriptions', group: 'services', labels: { ko: '홈페이지 구독 신청', en: 'Homepage Subscriptions' }, sections: ['homepage-subscriptions'] },
-  { id: 'revenue', group: 'finance', labels: { ko: '결제·정산', en: 'Payments & Settlement' }, sections: ['finance'] },
+  { id: 'revenue', group: 'finance', labels: { ko: '결제·정산', en: 'Payments & Settlement' }, sections: ['finance', 'paylink'] },
   { id: 'usage', group: 'finance', labels: { ko: '사용량·비용', en: 'Usage & Cost' }, sections: ['api-cost'] },
   { id: 'infrastructure-costs', group: 'finance', labels: { ko: '비용·인프라 관리', en: 'Infrastructure & Billing' }, sections: ['infra-costs'] },
   { id: 'health', group: 'ops', labels: { ko: '운영상태', en: 'Operational Health' }, sections: ['site-health'] },
@@ -114,6 +114,8 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'devotional', group: 'services', icon: 'V', labels: { ko: '묵상 자동게시', en: 'Devotional Autopost' } },
   { id: 'social', group: 'services', icon: '↗', labels: { ko: '방송·채널·자동게시', en: 'Broadcast, Channels & Autopost' } },
   { id: 'finance', group: 'finance', icon: '₩', labels: { ko: '결제·회계 운영', en: 'Finance Operations' }, risk: 'high' },
+  // EKODIPAY-LINK-009 (2026-12-12): 에코디페이 결제링크 관리(링크·QR·버튼 생성, 취소·환불, 월별 정리, 토스와 대조)로 바로 이동
+  { id: 'paylink', group: 'finance', icon: 'L', labels: { ko: '결제링크', en: 'Payment Links' }, href: 'https://ekodi.kr/ekodipay/link/admin', adminHandoff: true, superAdminOnly: true },
   { id: 'tax', group: 'finance', icon: 'T', labels: { ko: '세금·증빙', en: 'Tax & Evidence' }, href: 'https://ekodi.kr/tax', adminHandoff: true, internal: true },
 
   // Merged duplicate: 홈 › 플랫폼 현황 (platform-overview) shows this same panel.
