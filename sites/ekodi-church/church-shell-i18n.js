@@ -126,9 +126,10 @@ function run(){
 }
 function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(run);}
 function loadExtensions(){
-  // Public Church is mounted at /ekodichurch on the EKODI canonical domain.
-  // Root-relative /church-*.js requests leaked to the platform root and returned 404.
-  const scoped=location.pathname==='/ekodichurch'||location.pathname.startsWith('/ekodichurch/');
+  // Public Church is mounted at /ekodichurch on the EKODI canonical domain and also
+  // answers on the short path /church (2026-11-29). Both serve their assets from
+  // /ekodichurch/ (the page's <base href>); root-relative requests returned 404.
+  const scoped=/^\/(?:ekodichurch|church)(?:\/|$)/.test(location.pathname);
   const assetRoot=scoped?'/ekodichurch/':'/';
   if(!document.querySelector('link[data-ekodi-church-header-tune]')){
     const link=document.createElement('link');
