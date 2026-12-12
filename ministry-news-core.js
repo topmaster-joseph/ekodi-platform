@@ -3,6 +3,12 @@
 // Pure logic shared by the production worker, the isolated staging worker and tests.
 // No storage, network or secrets live here: callers inject a store, an auth resolver and a mailer.
 
+import {
+  NEWSLETTER_SITES as SITES, siteKey, siteBySlug, sitePath, issuePath, canManageSite, newsletterGroupId,
+  renderSiteNewsletters, renderSiteIssue, renderSiteMy, embedScript,
+} from './ekodi-newsletter-module.js';
+export { SITES, siteKey, canManageSite };
+
 export const PUBLIC_PATH = '/sosik';
 export const SUBSCRIBE_PATH = '/sosik/subscribe';
 export const UNSUBSCRIBE_PATH = '/sosik/unsubscribe';
@@ -11,7 +17,7 @@ export const ADMIN_PATH = '/sosik/admin';
 export const LETTER_PATH = '/sosik/l';
 // 공개된 사이트 소식지 개별 보기.
 export const NEWSLETTER_PATH = '/sosik/n';
-export const CENTER_NAME = '에코디 소식지 발행센터';
+export const CENTER_NAME = '에코디 소식지';
 // Photos uploaded from the admin page live in R2 and are served from ekodi.kr itself.
 export const PHOTO_PATH = '/sosik/photo';
 export const PHOTO_PREFIX = 'sosik/photos/';
@@ -61,7 +67,7 @@ export const DISPATCH_STATUS = Object.freeze({
 });
 
 export const SEED_GROUPS = Object.freeze([
-  { id: 'newsletter-all', org: 'shared', name: '에코디 소식지 전체', channel: 'email', publicSubscribe: 1, sortOrder: 1, description: '모든 사이트에서 공개한 소식지를 메일로 받습니다' },
+  { id: 'newsletter-all', org: 'shared', name: '에코디 소식지 전체', channel: 'email', publicSubscribe: 0, sortOrder: 1, description: '모든 사이트에서 공개한 소식지를 메일로 받습니다' },
   { id: 'newsletter-church', org: 'shared', name: '에코디교회 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 2, description: '에코디교회 사이트 소식지' },
   { id: 'newsletter-mission', org: 'shared', name: '에코디선교회 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 3, description: '에코디선교회 사이트 소식지' },
   { id: 'newsletter-cgma', org: 'shared', name: '청계면상인회 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 4, description: '청계면상인회 사이트 소식지' },
@@ -283,48 +289,8 @@ export async function createKfmDraft({ store, now = new Date(), actor = 'system:
 // 사이트마다 성격에 맞는 '사이트 AI' 작성 지침을 둔다. 중앙 AI(conductNewsletterDrafts)가 매달 각 사이트 AI를
 // 지휘해 지난달 소식지 초안을 만들고, 사람(최고관리자·사이트 관리자)이 검토해 공개 여부를 정한다.
 // 초안에는 '사이트 공개'로 표시된 기록만 쓴다 — 후원자 전용·기관 보고 전용·내부 메모는 절대 싣지 않는다.
-export const SITES = Object.freeze({
-  church: Object.freeze({
-    key: 'church', name: '에코디교회', home: '/ekodichurch', orgs: ['church'], manager: 'church',
-    ai: Object.freeze({ role: '에코디교회 사이트 AI', tone: '따뜻한 목회 서신',
-      intro: '주님의 은혜와 평강을 전합니다. 지난 한 달 에코디교회 공동체가 함께 걸어온 이야기를 나눕니다.',
-      sections: ['이달의 교회 이야기', '함께 지나온 걸음', '함께 드리는 기도'],
-      closing: '늘 기도로 함께해 주셔서 감사합니다. 에코디교회 드림',
-      need: ['주일모임·토요모임·심야기도회 등 이달의 예배와 모임', '교회 공동체가 함께한 일', '교회와 지역을 위한 기도제목 2~3가지'] }),
-  }),
-  mission: Object.freeze({
-    key: 'mission', name: '에코디선교회', home: '/ekodimission', orgs: ['mission'], manager: 'mission',
-    ai: Object.freeze({ role: '에코디선교회 사이트 AI', tone: '현장을 전하는 선교 편지',
-      intro: '외국인 이웃과 함께한 한 달, 무안 선교 현장의 소식을 전합니다.',
-      sections: ['선교 현장 소식', '사역의 기록', '선교 기도제목'],
-      closing: '기도와 후원으로 함께하는 동역자 여러분께 감사드립니다. 에코디선교회 드림',
-      need: ['외국인 이웃 모임·방문·지원 소식 (본인 동의 받은 내용만)', '이달의 사역 기록', '외국인 이웃과 사역자를 위한 기도제목'] }),
-  }),
-  cgma: Object.freeze({
-    key: 'cgma', name: '청계면상인회', home: '/cgma', orgs: [], manager: 'operator',
-    ai: Object.freeze({ role: '청계면상인회 사이트 AI', tone: '정중하고 실용적인 상인회 안내',
-      intro: '청계면 상인과 주민 여러분, 이달의 상인회 소식을 알려 드립니다.',
-      sections: ['상인회 소식', '행사·공지', '회원 가게 소식'],
-      closing: '청계면 골목 상권을 함께 살려 주셔서 감사합니다. 청계면상인회 드림',
-      need: ['이달 상인회 회의·활동', '다가오는 행사와 공지', '새로 소개할 회원 가게'] }),
-  }),
-  platform: Object.freeze({
-    key: 'platform', name: 'EKODI 플랫폼', home: '/', orgs: ['shared'], manager: 'operator',
-    ai: Object.freeze({ role: 'EKODI 플랫폼 AI', tone: '명료한 서비스 소식',
-      intro: '이달 EKODI 플랫폼에서 새로 생기고 나아진 것을 알려 드립니다.',
-      sections: ['새 기능과 개선', '운영 기록', '다음 달 계획'],
-      closing: 'EKODI는 교회·선교·지역을 잇는 디지털 섬김을 계속하겠습니다. EKODI 드림',
-      need: ['이달 새로 연 기능·사이트', '고친 점과 운영 소식', '다음 달 계획'] }),
-  }),
-});
 export const NEWSLETTER_STATUS = Object.freeze({ DRAFT: '검토 대기', PUBLISHED: '공개', HELD: '보류' });
 export const NEWSLETTER_DRAFT_DAY = 1;
-export function siteKey(value) { return Object.hasOwn(SITES, value) ? value : ''; }
-export function canManageSite(session, site) {
-  const s = SITES[site]; if (!s || !session) return false;
-  if (session.role === 'operator') return true;
-  return s.manager !== 'operator' && (session.orgs || []).includes(s.manager);
-}
 // 지난달(KST) 호수. 1일에 돌면 바로 전 달을 정리한다.
 export function newsletterPeriod(date = new Date()) {
   const kst = new Date(new Date(date).getTime() + 9 * 3600 * 1000);
@@ -486,83 +452,24 @@ label.f{display:grid;gap:4px;font-size:13px;font-weight:700}label.f input{border
 </style></head><body>${body}</body></html>`;
 }
 
-// 1행: 발행센터 이름 · 2행: 세부 메뉴 (전체 보기 · 사이트 선택 · 소식지 받기 · 관리)
-function chrome(active, inner, site = '') {
+// 선교편지 받기·수신거부 화면의 머리글. 사이트 소식지는 각 사이트 메뉴(에코디 소식지 모듈)에서 받는다.
+function chrome(active, inner) {
   const link = (href, label, key) => `<a href="${href}"${key === active ? ' class="on"' : ''}>${label}</a>`;
-  const options = Object.values(SITES).map(x => `<option value="${x.key}"${x.key === site ? ' selected' : ''}>${escapeHtml(x.name)}</option>`).join('');
-  const picker = `<form method="get" action="${PUBLIC_PATH}" role="search"><label class="hp" for="sitePick">사이트 선택</label><select id="sitePick" name="site"${site ? ' class="on"' : ''} onchange="this.form.submit()"><option value="">사이트별 보기</option>${options}</select><noscript><button type="submit">보기</button></noscript></form>`;
-  return `<header class="top"><div class="stack"><a class="brand" href="${PUBLIC_PATH}">${CENTER_NAME}</a><nav class="subnav" aria-label="소식지 메뉴">${link(PUBLIC_PATH, '전체 보기', 'all')}${picker}${link(`${SUBSCRIBE_PATH}?site=all`, '소식지 받기', 'subscribe')}${link(ADMIN_PATH, '관리', 'admin')}</nav></div></header>
+  return `<header class="top"><div class="stack"><a class="brand" href="${SITES.church.home}">에코디교회 · 에코디선교회</a><nav class="subnav" aria-label="메뉴">${link(sitePath('church'), '에코디교회 소식지', 'church')}${link(sitePath('mission'), '에코디선교회 소식지', 'mission')}${link(SUBSCRIBE_PATH, '선교편지 받기', 'subscribe')}</nav></div></header>
 <main class="wrap">${inner}</main>
-<footer class="foot"><div><strong>${CENTER_NAME}</strong> · 에코디교회 · 에코디선교회 · 청계면상인회 · EKODI 플랫폼<br>문의: ${CONTACT.name} · ${CONTACT.email} · ${CONTACT.phone}<br>${Object.values(SITES).map(x => `<a href="${x.home}">${escapeHtml(x.name)}</a>`).join(' · ')}</div></footer>`;
-}
-
-export function publicCard(item) {
-  const photos = item.photos?.length ? `<div class="photos">${item.photos.slice(0, 6).map(src => `<img src="${escapeHtml(src)}" alt="" loading="lazy">`).join('')}</div>` : '';
-  return `<article class="card"><div class="meta"><span class="tag">${escapeHtml(ORGS[item.org]?.name || '')}</span><span>${escapeHtml(KINDS[item.kind] || '')}</span><time>${escapeHtml(item.eventDate)}</time></div>
-<h2>${escapeHtml(item.title)}</h2>${item.summary ? `<p>${escapeHtml(item.summary)}</p>` : ''}${item.body ? `<p>${escapeHtml(item.body).replace(/\n/g, '<br>')}</p>` : ''}${photos}</article>`;
-}
-
-export function newsletterCard(n) {
-  const s = SITES[n.site]; const href = `${NEWSLETTER_PATH}/${encodeURIComponent(n.id)}`;
-  const cover = n.photos?.[0] ? `<img class="cover" src="${escapeHtml(n.photos[0])}" alt="" loading="lazy">` : '<span class="cover" aria-hidden="true"></span>';
-  return `<article class="card nl">${cover}<div><div class="meta"><a class="tag" href="${PUBLIC_PATH}?site=${escapeHtml(n.site)}" style="text-decoration:none">${escapeHtml(s?.name || '')}</a><span>${escapeHtml(n.periodLabel || '')}</span><time>${escapeHtml(String(n.publishedAt || '').slice(0, 10))}</time></div>
-<h2><a href="${href}" style="color:inherit;text-decoration:none">${escapeHtml(n.title)}</a></h2>${n.summary ? `<p>${escapeHtml(n.summary)}</p>` : ''}<div class="acts"><a class="btn primary" href="${href}">소식지 보기</a><a class="btn" href="${SUBSCRIBE_PATH}?site=${escapeHtml(n.site)}">이 사이트 소식지 받기</a></div></div></article>`;
-}
-
-// 공개 화면에는 공개(PUBLISHED) 소식지와 '사이트 공개' 기록만 나간다. 호출하는 쪽도 거르고, 여기서 다시 거른다.
-export function renderPublicFeed(items = [], siteOrOrg = '', newsletters = []) {
-  const site = siteKey(siteOrOrg);
-  const s = SITES[site];
-  const issues = newsletters.filter(n => n.status === 'PUBLISHED' && (!site || n.site === site));
-  const records = items.filter(item => item.visibility === 'public' && item.status !== 'archived' && (!site || s.orgs.includes(item.org))).slice(0, 12);
-  const title = s ? `${s.name} 소식지` : CENTER_NAME;
-  const lead = s ? `${s.name}에서 발행한 소식지를 모았습니다. 소식지를 골라 읽거나 메일로 받아 보세요.` : '에코디의 여러 사이트가 각자 성격에 맞게 만든 소식지를 한곳에서 읽고, 원하는 소식지를 메일로 받아 보세요.';
-  return page({
-    title: s ? `${s.name} 소식지 · ${CENTER_NAME}` : `${CENTER_NAME} · 에코디`, description: lead,
-    canonical: `https://ekodi.kr${PUBLIC_PATH}${site ? `?site=${site}` : ''}`,
-    body: chrome(site ? '' : 'all', `<section class="hero"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(lead)}</p></section>
-<div class="cta"><div><strong>${s ? `${escapeHtml(s.name)} 소식지 받기` : '전체 소식지 받기'}</strong><p>새 소식지가 공개되면 메일로 보내 드립니다. 언제든 수신거부할 수 있어요.</p></div><a class="btn" href="${SUBSCRIBE_PATH}?site=${site || 'all'}">신청하기</a></div>
-<h2 class="sec-title">${s ? '발행된 소식지' : '최근 발행된 소식지'} (${issues.length})</h2>
-<section class="cards" aria-label="소식지 목록">${issues.map(newsletterCard).join('') || '<div class="empty">공개된 소식지를 준비하고 있습니다.</div>'}</section>
-${records.length ? `<h2 class="sec-title">공개된 활동 기록</h2><section class="cards" aria-label="공개 기록">${records.map(publicCard).join('')}</section>` : ''}`, site),
-  });
-}
-
-function issueBody(text) {
-  const out = []; let list = [];
-  const flush = () => { if (list.length) { out.push(`<ul>${list.join('')}</ul>`); list = []; } };
-  for (const raw of String(text || '').split('\n')) {
-    const line = raw.trim();
-    if (!line) { flush(); continue; }
-    if (line.startsWith('## ')) { flush(); out.push(`<h2>${escapeHtml(line.slice(3))}</h2>`); continue; }
-    if (/^[•\-*] /.test(line)) { list.push(`<li>${escapeHtml(line.slice(2))}</li>`); continue; }
-    flush(); out.push(`<p>${escapeHtml(line)}</p>`);
-  }
-  flush(); return out.join('\n');
-}
-export function renderNewsletter(n) {
-  const s = SITES[n.site];
-  const photos = n.photos?.length ? `<div class="letter-photos">${n.photos.map(src => `<img src="${escapeHtml(src)}" alt="" loading="lazy">`).join('')}</div>` : '';
-  return page({
-    title: `${n.title} · ${CENTER_NAME}`, description: n.summary || `${s?.name || ''} 소식지`,
-    canonical: `https://ekodi.kr${NEWSLETTER_PATH}/${encodeURIComponent(n.id)}`,
-    body: chrome('', `<article class="card issue" style="margin-top:22px"><div class="meta"><a class="tag" href="${PUBLIC_PATH}?site=${escapeHtml(n.site)}" style="text-decoration:none">${escapeHtml(s?.name || '')}</a><span>${escapeHtml(n.periodLabel || '')}</span><time>${escapeHtml(String(n.publishedAt || '').slice(0, 10))}</time></div>
-<h1 style="font-size:clamp(24px,5vw,34px);letter-spacing:-.04em;line-height:1.25;margin:8px 0 12px">${escapeHtml(n.title)}</h1>${issueBody(n.body)}${photos}</article>
-<div class="cta"><div><strong>${escapeHtml(s?.name || '')} 소식지 받기</strong><p>다음 호부터 메일로 받아 보세요.</p></div><a class="btn" href="${SUBSCRIBE_PATH}?site=${escapeHtml(n.site)}">신청하기</a></div>
-<p><a class="btn" href="${PUBLIC_PATH}?site=${escapeHtml(n.site)}">← ${escapeHtml(s?.name || '')} 소식지 목록</a> <a class="btn" href="${PUBLIC_PATH}">전체 보기</a></p>`, n.site),
-  });
+<footer class="foot"><div><strong>에코디교회 · 에코디선교회</strong><br>문의: ${CONTACT.name} · ${CONTACT.email} · ${CONTACT.phone}<br><a href="${SITES.church.home}">에코디교회</a> · <a href="${SITES.mission.home}">에코디선교회</a></div></footer>`;
 }
 
 export function renderSubscribe(groups = [], want = '') {
   const pre = want === 'all' ? 'newsletter-all' : (siteKey(want) ? `newsletter-${want}` : '');
   const box = group => `<label class="check"><input type="checkbox" name="groups" value="${escapeHtml(group.id)}"${group.id === pre ? ' checked' : ''}> <span><strong>${escapeHtml(group.name)}</strong><br><small>${escapeHtml(group.description || '')}</small></span></label>`;
   const open = groups.filter(group => group.channel === 'email' && group.publicSubscribe && group.active);
-  const letters = open.filter(g => g.id.startsWith('newsletter-')); const others = open.filter(g => !g.id.startsWith('newsletter-'));
+  const letters = []; const others = open.filter(g => !g.id.startsWith('newsletter-'));
   const options = (letters.length ? `<p style="margin:0;font-size:13px;color:var(--muted)">에코디 소식지</p>${letters.map(box).join('')}` : '') + (others.length ? `<p style="margin:8px 0 0;font-size:13px;color:var(--muted)">선교편지·기도편지</p>${others.map(box).join('')}` : '');
   return page({
-    title: `소식지 받기 · ${CENTER_NAME}`, description: '에코디 사이트별 소식지와 선교편지를 메일로 받아보세요.',
+    title: '선교편지 받기 · 에코디교회·에코디선교회', description: '에코디교회·에코디선교회의 선교편지와 기도편지를 메일로 받아보세요.',
     canonical: 'https://ekodi.kr/sosik/subscribe',
-    body: chrome('subscribe', `<section class="hero"><h1>소식지 받기</h1><p>받고 싶은 소식지를 고르고 메일 주소를 남겨 주세요. 「에코디 소식지 전체」를 고르면 모든 사이트의 소식지를 받습니다. 언제든 메일 하단 링크로 수신을 그만둘 수 있습니다.</p></section>
+    body: chrome('subscribe', `<section class="hero"><h1>선교편지 받기</h1><p>받고 싶은 편지를 고르고 메일 주소를 남겨 주세요. 사이트 소식지는 각 사이트의 「소식지」 메뉴에서 받을 수 있습니다. 언제든 메일 하단 링크로 수신을 그만둘 수 있습니다.</p></section>
 <form class="box" id="sub"><label class="f">이름<input name="name" maxlength="80" autocomplete="name"></label><label class="f">이메일 (필수)<input name="email" type="email" required maxlength="200" autocomplete="email"></label>
 <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:700;font-size:13px;margin-bottom:6px">받을 소식</legend>${options || '<p>지금은 신청을 받고 있지 않습니다.</p>'}</fieldset>
 <label class="hp" aria-hidden="true">웹사이트<input name="website" tabindex="-1" autocomplete="off"></label>
@@ -582,7 +489,7 @@ e.target.hidden=true;document.getElementById('done').hidden=false;};
 export function renderUnsubscribe(token, recipient) {
   const valid = Boolean(recipient);
   return page({
-    title: `수신거부 · ${CENTER_NAME}`, robots: 'noindex,nofollow',
+    title: '수신거부 · 에코디', robots: 'noindex,nofollow',
     body: chrome('', `<section class="hero"><h1>메일 수신거부</h1><p>${valid ? `「${escapeHtml(recipient.groupName || '사역소식')}」 메일을 더 받지 않으시려면 아래 버튼을 눌러 주세요.` : '링크가 올바르지 않거나 이미 처리되었습니다.'}</p></section>
 ${valid ? `<form class="box" id="un"><button class="primary" type="submit">수신거부</button><p class="err" id="err" role="alert"></p></form>
 <div class="done" id="done" hidden><strong>수신거부가 정상적으로 처리되었습니다.</strong><p>앞으로 이 메일은 보내지 않습니다. 문의: ${CONTACT.name} (${CONTACT.email})</p></div>
@@ -660,8 +567,8 @@ function adminClient() {
     $('nHead').textContent = `${siteName(n.site)} · ${n.periodLabel} · ${NS[n.status]}`;
     $('nTitle').value = n.title; $('nSummary').value = n.summary; $('nBody').value = n.body; $('nPhotos').value = (n.photos || []).join('\n');
     $('btnNPublish').hidden = !state.me.canApprove || n.status === 'PUBLISHED'; $('btnNHold').hidden = !state.me.canApprove || n.status === 'HELD';
-    const link = location.origin + '/sosik/n/' + encodeURIComponent(n.id);
-    $('nLink').innerHTML = n.status === 'PUBLISHED' ? `공개 주소: <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>` : '아직 공개되지 않았습니다. 검토 후 「공개」를 누르면 발행센터에 보입니다.';
+    const slug = (state.me.sites || []).find(x => x.key === n.site)?.slug || ''; const link = location.origin + '/sosik/' + slug + '/n/' + encodeURIComponent(n.id);
+    $('nLink').innerHTML = n.status === 'PUBLISHED' ? `공개 주소: <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>` : '아직 공개되지 않았습니다. 검토 후 「공개」를 누르면 그 사이트 소식지 메뉴에 보입니다.';
   }
   async function loadNews() { state.news = (await api('/newsletters')).newsletters || []; if (state.newsCur) state.newsCur = state.news.find(n => n.id === state.newsCur.id) || null; render(); renderNewsBox(); }
   async function siteAiDraft() {
@@ -831,9 +738,19 @@ function adminClient() {
       $('who').textContent = `${state.me.email} · ${state.me.roleLabel}`;
       $('mailBadge').textContent = (state.me.orgs || []).map(o => `${L.org[o]} ${state.me.senders?.[o]?.address || '미지정'} ${state.me.senders?.[o]?.ready ? '✓' : '(발송 미연결)'}`).join(' · ');
       document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
+      const LOCK = window.__SOSIK_SITE__;
+      if (LOCK) {
+        if (!(state.me.sites || []).some(x => x.key === LOCK.key)) { say('이 사이트 소식지를 관리할 권한이 없습니다.', 'error'); document.querySelectorAll('.pane').forEach(p => p.hidden = true); return; }
+        state.me.sites = state.me.sites.filter(x => x.key === LOCK.key);
+        const nav = document.querySelector('nav.tabs'); if (nav) nav.hidden = true;
+        const h = document.querySelector('.top h1'); if (h) h.textContent = LOCK.name + ' 소식지 관리';
+        $('nGoBar').hidden = true; $('nBack').href = LOCK.admin; $('nBack').hidden = false;
+      }
+      $('nGo').innerHTML = '<option value="">사이트를 고르세요</option>' + (state.me.sites || []).map(x => `<option value="${esc(x.slug)}">${esc(x.name)}</option>`).join('');
+      $('nGo').onchange = () => { if ($('nGo').value) location.href = '/sosik/' + encodeURIComponent($('nGo').value) + '/admin'; };
       const siteOpts = (state.me.sites || []).map(x => `<option value="${esc(x.key)}">${esc(x.name)}</option>`).join('');
       $('nSite').innerHTML = siteOpts; $('nSiteF').innerHTML = '<option value="">모든 사이트</option>' + siteOpts;
-      $('btnConduct').hidden = !state.me.isOperator; $('btnSiteAi').onclick = siteAiDraft; $('btnConduct').onclick = conductAll; $('btnNManual').onclick = newManual;
+      $('btnConduct').hidden = !state.me.isOperator || !!LOCK; if (LOCK) $('nSiteF').hidden = true; $('btnSiteAi').onclick = siteAiDraft; $('btnConduct').onclick = conductAll; $('btnNManual').onclick = newManual;
       $('nStatus').oninput = renderNews; $('nSiteF').oninput = renderNews; $('btnNSave').onclick = saveNews; $('btnNPublish').onclick = () => decideNews('publish'); $('btnNHold').onclick = () => decideNews('hold');
       $('itemForm').onsubmit = saveItem; $('btnNew').onclick = resetItemForm;
       $('iPhotoFiles').onchange = e => { uploadPhotos(e.target.files).finally(() => { e.target.value = ''; }); }; $('iPhotos').oninput = renderPhotoGrid; $('btnKfmDraft').onclick = kfmDraft; $('btnGdoc').onclick = () => gdoc('push'); $('btnGdocPull').onclick = () => gdoc('pull'); ['q', 'fOrg', 'fKind'].forEach(id => $(id).oninput = renderItems);
@@ -849,10 +766,11 @@ function adminClient() {
   boot();
 }
 
-export function renderAdmin() {
+export function renderAdmin(siteKeyLock = '') {
+  const lock = SITES[siteKeyLock] ? SITES[siteKeyLock] : null;
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>소식지 발행센터 관리 · 에코디</title>
+<title>${lock ? `${lock.name} 소식지 관리` : '소식지 발행센터 관리'} · 에코디</title>
 <style>:root{--ink:#14211b;--muted:#5f6d65;--line:#e2e8e4;--bg:#eef2ef;--green:#1d5c42;--green2:#2f7d5a;--gold:#c9a45c;--red:#a43636;--amber:#7a5310;--w:min(1180px,calc(100% - 20px));--shadow:0 1px 2px rgba(20,33,27,.05),0 8px 24px rgba(20,33,27,.07)}*{box-sizing:border-box}
 body{margin:0;background:radial-gradient(1200px 400px at 10% -10%,#dfeee5 0,transparent 60%),radial-gradient(900px 380px at 110% -5%,#f3ead6 0,transparent 55%),var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
 .top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.86);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid rgba(20,33,27,.06)}.top>div,.wrap{width:var(--w);margin:auto}.top>div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;flex-wrap:wrap}
@@ -883,9 +801,9 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <nav class="tabs"><button data-tab="news" class="primary">⓪ 소식지 검토</button><button data-tab="items">① 기록·선택</button><button data-tab="send">② 보내기</button><button data-tab="people">③ 대상·수신자</button><button data-tab="log">④ 발송이력</button><a class="btn" href="/sosik" target="_blank" rel="noopener">공개 화면</a><button id="logout">로그아웃</button></nav></div></header>
 <div id="state" class="state">인증 확인 중…</div>
 <main class="wrap">
-<section class="pane" id="pane-news"><div class="kfm"><h2>중앙 AI 지휘 · 사이트별 소식지</h2><p>매달 1일 오전 9시, 중앙 AI가 각 사이트 AI에게 지난달 소식지 초안을 맡깁니다. 사이트 AI는 사이트 성격에 맞는 어조로 「사이트 공개」 기록만 사용해 씁니다.</p><p>초안은 공개되지 않습니다 — [확인필요]를 채우고 검토한 뒤 「공개」를 눌러야 발행센터에 보입니다.</p>
+<section class="pane" id="pane-news"><div class="bar" id="nGoBar" style="margin:0 0 10px"><label for="nGo" style="font-weight:700">사이트별 소식지 관리</label><select id="nGo"></select><small>사이트를 고르면 그 사이트 관리자가 보는 화면이 그대로 열립니다.</small></div><a class="btn" id="nBack" hidden style="margin:0 0 10px">← 사이트 관리자 메뉴로</a><div class="kfm"><h2>중앙 AI 지휘 · 사이트별 소식지</h2><p>매달 1일 오전 9시, 중앙 AI가 각 사이트 AI에게 지난달 소식지 초안을 맡깁니다. 사이트 AI는 사이트 성격에 맞는 어조로 「사이트 공개」 기록만 사용해 씁니다.</p><p>초안은 공개되지 않습니다 — [확인필요]를 채우고 검토한 뒤 「공개」를 눌러야 발행센터에 보입니다.</p>
 <div class="bar" style="margin-top:8px"><select id="nSite" aria-label="사이트"></select><button type="button" id="btnSiteAi">사이트 AI 초안 만들기</button><button type="button" id="btnNManual">직접 쓰기</button><button type="button" id="btnConduct" hidden>전체 사이트 한꺼번에</button></div></div>
-<div class="layout"><div class="panel"><p class="pick-note" id="nCount"></p><div class="bar"><select id="nStatus"><option value="DRAFT">검토 대기</option><option value="PUBLISHED">공개</option><option value="HELD">보류</option><option value="">전체</option></select><select id="nSiteF"></select><a class="btn" href="/sosik" target="_blank" rel="noopener">발행센터 열기</a></div><div id="nList"></div></div>
+<div class="layout"><div class="panel"><p class="pick-note" id="nCount"></p><div class="bar"><select id="nStatus"><option value="DRAFT">검토 대기</option><option value="PUBLISHED">공개</option><option value="HELD">보류</option><option value="">전체</option></select><select id="nSiteF"></select><a class="btn" id="nOpen" href="/sosik" target="_blank" rel="noopener">공개 화면 열기</a></div><div id="nList"></div></div>
 <aside class="panel" id="nBox" hidden><h2 style="font-size:16px;margin:0 0 6px">소식지 검토 <small id="nHead"></small></h2><p class="note" id="nLink"></p>
 <label class="f">제목<input id="nTitle" maxlength="200"></label><label class="f">한 줄 소개<textarea id="nSummary" maxlength="600" style="min-height:56px"></textarea></label>
 <label class="f">본문 (## 소제목, • 목록)<textarea id="nBody" style="min-height:320px"></textarea></label><label class="f">사진 주소 (한 줄에 하나, 첫 사진이 표지)<textarea id="nPhotos" style="min-height:60px"></textarea></label>
@@ -923,7 +841,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 
 <section class="pane" id="pane-log" hidden><div class="panel"><table><thead><tr><th>날짜</th><th>소속</th><th>제목</th><th>대상</th><th>상태</th></tr></thead><tbody id="logList"></tbody></table></div></section>
 </main>
-<script>var __name=function(f){return f};(${adminClient.toString()})()</script>
+<script>var __name=function(f){return f};window.__SOSIK_SITE__=${JSON.stringify(lock ? { key: lock.key, name: lock.name, admin: lock.admin } : null)};(${adminClient.toString()})()</script>
 </body></html>`;
 }
 
@@ -952,7 +870,7 @@ const APPROVE_ROLES = new Set(['operator', 'senior_pastor', 'pastor', 'tenant_ad
  *             send(session, org, { to, subject, body }) → messageId }
  *    Letters always leave from the dispatch's own organisation account (교회 → 교회 계정, 선교회 → 선교회 계정).
  */
-export function createApp({ store, authenticate, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null, docs = null }) {
+export function createApp({ store, authenticate, authenticateMember = null, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null, docs = null }) {
   const J = (data, status = 200, method = 'GET') => json(data, status, method, extraHeaders);
   const H = (body, status = 200, method = 'GET') => html(body, status, method, extraHeaders);
 
@@ -1125,14 +1043,14 @@ export function createApp({ store, authenticate, mailer = { configured: false },
         const patch = action === 'publish' ? { status: 'PUBLISHED', publishedAt: n.publishedAt || now } : { status: 'HELD' };
         const saved = await store.updateNewsletter(n.id, { ...patch, reviewedAt: now, reviewedBy: s.email, updatedAt: now });
         await audit(s, `sosik.newsletter.${action}`, n.id, { site: n.site });
-        return J({ ok: true, newsletter: saved, message: action === 'publish' ? '공개했습니다. 소식지 발행센터에 바로 보입니다.' : '보류했습니다. 공개 화면에는 보이지 않습니다.' });
+        return J({ ok: true, newsletter: saved, message: action === 'publish' ? '공개했습니다. 그 사이트 소식지 메뉴에 바로 보입니다.' : '보류했습니다. 공개 화면에는 보이지 않습니다.' });
       }
       return J({ error: 'not_found' }, 404);
     }
 
     if (res === 'me' && method === 'GET') {
       const senders = await senderStatus(s);
-      return J({ ok: true, email: s.email, role: s.role, roleLabel: ROLE_LABEL[s.role] || s.role, orgs: s.orgs, canApprove: APPROVE_ROLES.has(s.role), isOperator: s.role === 'operator', sites: Object.values(SITES).filter(x => canManageSite(s, x.key)).map(x => ({ key: x.key, name: x.name, ai: x.ai.role })), senders, mail: s.orgs.some(o => senders[o]?.ready), connectUrl: MAIL_CONNECT_URL });
+      return J({ ok: true, email: s.email, role: s.role, roleLabel: ROLE_LABEL[s.role] || s.role, orgs: s.orgs, canApprove: APPROVE_ROLES.has(s.role), isOperator: s.role === 'operator', sites: Object.values(SITES).filter(x => canManageSite(s, x.key)).map(x => ({ key: x.key, slug: x.slug, name: x.name, ai: x.ai.role })), senders, mail: s.orgs.some(o => senders[o]?.ready), connectUrl: MAIL_CONNECT_URL });
     }
 
     if (res === 'items') {
@@ -1347,8 +1265,25 @@ export function createApp({ store, authenticate, mailer = { configured: false },
       const site = siteKey(url.searchParams.get('site'));
       const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit')) || 20));
       const newsletters = (await store.listNewsletters()).filter(n => n.status === 'PUBLISHED' && (!site || n.site === site)).slice(0, limit)
-        .map(n => ({ id: n.id, site: n.site, siteName: SITES[n.site]?.name || '', periodLabel: n.periodLabel, title: n.title, summary: n.summary, cover: n.photos?.[0] || '', publishedAt: n.publishedAt, url: `https://ekodi.kr${NEWSLETTER_PATH}/${n.id}` }));
+        .map(n => ({ id: n.id, site: n.site, siteName: SITES[n.site]?.name || '', periodLabel: n.periodLabel, title: n.title, summary: n.summary, cover: n.photos?.[0] || '', publishedAt: n.publishedAt, url: `https://ekodi.kr${issuePath(n)}` }));
       return json({ newsletters }, 200, method, { ...extraHeaders, 'access-control-allow-origin': 'https://ekodi.kr', 'cache-control': 'public, max-age=120' });
+    }
+    // 마이페이지 '내 소식지 설정': 로그인한 본인 메일로 그 사이트 소식지만 켜고 끈다.
+    if (sub === 'my' && (method === 'GET' || method === 'PUT')) {
+      const site = siteKey(url.searchParams.get('site'));
+      if (!site) return J({ error: '사이트를 확인할 수 없습니다.' }, 400);
+      const who = authenticateMember ? await authenticateMember(request) : null;
+      if (!who?.email) return J({ error: '로그인이 필요합니다.' }, 401);
+      const groupId = newsletterGroupId(site); const email = String(who.email).toLowerCase();
+      const find = async () => (await store.listRecipients(groupId)).find(r => r.email === email) || null;
+      if (method === 'PUT') {
+        const body = await readJson(request) || {};
+        if (body.subscribed === true) await store.upsertRecipient({ groupId, name: '', email, phone: '', consentSource: 'my_page', consentBy: email });
+        else { const r = await find(); if (r && !r.unsubscribedAt) await store.updateRecipient(r.id, { unsubscribedAt: new Date().toISOString() }); }
+        await audit(null, body.subscribed === true ? 'sosik.my.subscribe' : 'sosik.my.unsubscribe', groupId, {});
+      }
+      const r = await find();
+      return J({ ok: true, site, siteName: SITES[site].name, email, subscribed: Boolean(r && !r.unsubscribedAt) });
     }
     if (sub === 'subscribe' && method === 'POST') {
       const body = await readJson(request); if (!body) return J({ error: '입력 내용을 확인해 주세요.' }, 400);
@@ -1405,17 +1340,36 @@ export function createApp({ store, authenticate, mailer = { configured: false },
       if (!dispatch || dispatch.status === 'DRAFT') return J({ error: 'not_found' }, 404, method);
       return H(renderLetter(dispatch), 200, method);
     }
+    if (same(url.pathname, `${PUBLIC_PATH}/embed.js`)) return new Response(method === 'HEAD' ? null : embedScript(), { status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
+    const go = to => new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=300' } });
+    // 예전 개별 주소 /sosik/n/<id> → 그 사이트 소식지 주소
     if (url.pathname.startsWith(`${NEWSLETTER_PATH}/`)) {
       const id = decodeURIComponent(url.pathname.slice(NEWSLETTER_PATH.length + 1).replace(/\/+$/, ''));
       const n = /^nl-[0-9a-f-]{36}$/.test(id) ? await store.getNewsletter(id) : null;
-      if (!n || n.status !== 'PUBLISHED') return J({ error: 'not_found' }, 404, method);
-      return H(renderNewsletter(n), 200, method);
+      if (!n || n.status !== 'PUBLISHED' || !SITES[n.site]) return J({ error: 'not_found' }, 404, method);
+      return go(issuePath(n));
+    }
+    // 사이트별 소식지 모듈 화면: /sosik/<slug>[/my|/admin|/n/<id>]
+    const parts = url.pathname.slice(PUBLIC_PATH.length + 1).replace(/\/+$/, '').split('/');
+    const scoped = url.pathname.startsWith(`${PUBLIC_PATH}/`) ? siteBySlug(parts[0]) : null;
+    if (scoped) {
+      const tail = parts.slice(1);
+      if (!tail.length) return H(renderSiteNewsletters(scoped, await store.listNewsletters()), 200, method);
+      if (tail.length === 1 && tail[0] === 'my') return H(renderSiteMy(scoped), 200, method);
+      if (tail.length === 1 && tail[0] === 'admin') return H(renderAdmin(scoped.key), 200, method);
+      if (tail.length === 2 && tail[0] === 'n') {
+        const n = /^nl-[0-9a-f-]{36}$/.test(tail[1]) ? await store.getNewsletter(tail[1]) : null;
+        if (!n || n.status !== 'PUBLISHED' || n.site !== scoped.key) return J({ error: 'not_found' }, 404, method);
+        return H(renderSiteIssue(scoped, n), 200, method);
+      }
+      return J({ error: 'not_found' }, 404, method);
     }
     if (same(url.pathname, PUBLIC_PATH)) {
-      // 예전 주소(?org=church|mission)도 같은 사이트 소식지로 연결한다.
-      const site = siteKey(url.searchParams.get('site')) || siteKey(url.searchParams.get('org'));
-      const newsletters = (await store.listNewsletters()).filter(n => n.status === 'PUBLISHED');
-      return H(renderPublicFeed(await store.listItems(), site, newsletters), 200, method);
+      // 사용자는 사이트를 고르지 않는다: 예전 ?site= / ?org= 주소는 그 사이트 소식지로 보내고,
+      // /sosik 자체는 EKODI 플랫폼 사이트의 소식지 메뉴다.
+      const legacy = siteKey(url.searchParams.get('site')) || siteKey(url.searchParams.get('org'));
+      if (legacy) return go(sitePath(legacy));
+      return H(renderSiteNewsletters(SITES.platform, await store.listNewsletters()), 200, method);
     }
     return J({ error: 'not_found' }, 404, method);
   };

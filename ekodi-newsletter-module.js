@@ -1,0 +1,171 @@
+// 에코디 소식지 모듈 (EKODI-NEWSLETTER-MODULE-001, 2026-12-12 최고관리자 지시)
+//
+// 재사용 원칙: 사이트를 하나 더하려면 NEWSLETTER_SITES 에 한 줄(주소·이름·관리 권한·사이트 AI 지침)만 더한다.
+// 그러면 그 사이트에 아래 화면이 자동으로 생긴다 — 새 라우트·새 배포 설정은 필요 없다.
+//   /sosik/<slug>           사이트 '소식지' 메뉴: 그 사이트 소식지만 보이고, 그 사이트 소식지만 받기 신청
+//   /sosik/<slug>/n/<id>    소식지 한 호 보기
+//   /sosik/<slug>/my        마이페이지 '소식지 받기 설정': 로그인한 내 메일로 그 사이트 소식지 받기/그만받기
+//   /sosik/<slug>/admin     사이트 관리자 메뉴 '소식지 관리': 그 사이트 소식지 초안 검토·공개·보류
+//   /sosik/admin            최고관리자: 사이트를 고르면 그 사이트 관리 화면이 그대로 열린다
+//   /sosik/embed.js         어느 사이트에나 넣으면 머리글에 '소식지', 관리자 화면에 '소식지 관리' 링크를 단다
+//
+// 일반 이용자는 여러 사이트를 고르지 않는다. 각 사이트를 이용하다가 그 사이트의 '소식지' 메뉴에서 받을지 정한다.
+
+export const NEWSLETTER_BASE = '/sosik';
+export const NEWSLETTER_MODULE_VERSION = 'ekodi-newsletter-module-1';
+
+export const NEWSLETTER_SITES = Object.freeze({
+  church: Object.freeze({
+    key: 'church', slug: 'ekodichurch', tenant: 'ekodichurch', name: '에코디교회', home: '/ekodichurch', admin: '/ekodichurch/admin', orgs: ['church'], manager: 'church',
+    ai: Object.freeze({ role: '에코디교회 사이트 AI', tone: '따뜻한 목회 서신',
+      intro: '주님의 은혜와 평강을 전합니다. 지난 한 달 에코디교회 공동체가 함께 걸어온 이야기를 나눕니다.',
+      sections: ['이달의 교회 이야기', '함께 지나온 걸음', '함께 드리는 기도'],
+      closing: '늘 기도로 함께해 주셔서 감사합니다. 에코디교회 드림',
+      need: ['주일모임·토요모임·심야기도회 등 이달의 예배와 모임', '교회 공동체가 함께한 일', '교회와 지역을 위한 기도제목 2~3가지'] }),
+  }),
+  mission: Object.freeze({
+    key: 'mission', slug: 'ekodimission', tenant: 'ekodimission', name: '에코디선교회', home: '/ekodimission', admin: '/ekodimission/admin', orgs: ['mission'], manager: 'mission',
+    ai: Object.freeze({ role: '에코디선교회 사이트 AI', tone: '현장을 전하는 선교 편지',
+      intro: '외국인 이웃과 함께한 한 달, 무안 선교 현장의 소식을 전합니다.',
+      sections: ['선교 현장 소식', '사역의 기록', '선교 기도제목'],
+      closing: '기도와 후원으로 함께하는 동역자 여러분께 감사드립니다. 에코디선교회 드림',
+      need: ['외국인 이웃 모임·방문·지원 소식 (본인 동의 받은 내용만)', '이달의 사역 기록', '외국인 이웃과 사역자를 위한 기도제목'] }),
+  }),
+  cgma: Object.freeze({
+    key: 'cgma', slug: 'cgma', tenant: 'cgma', name: '청계면상인회', home: '/cgma', admin: '/cgma/admin', orgs: [], manager: 'site',
+    ai: Object.freeze({ role: '청계면상인회 사이트 AI', tone: '정중하고 실용적인 상인회 안내',
+      intro: '청계면 상인과 주민 여러분, 이달의 상인회 소식을 알려 드립니다.',
+      sections: ['상인회 소식', '행사·공지', '회원 가게 소식'],
+      closing: '청계면 골목 상권을 함께 살려 주셔서 감사합니다. 청계면상인회 드림',
+      need: ['이달 상인회 회의·활동', '다가오는 행사와 공지', '새로 소개할 회원 가게'] }),
+  }),
+  platform: Object.freeze({
+    key: 'platform', slug: 'ekodi', tenant: '', name: 'EKODI 플랫폼', home: '/', admin: '/admin', orgs: ['shared'], manager: 'operator',
+    ai: Object.freeze({ role: 'EKODI 플랫폼 AI', tone: '명료한 서비스 소식',
+      intro: '이달 EKODI 플랫폼에서 새로 생기고 나아진 것을 알려 드립니다.',
+      sections: ['새 기능과 개선', '운영 기록', '다음 달 계획'],
+      closing: 'EKODI는 교회·선교·지역을 잇는 디지털 섬김을 계속하겠습니다. EKODI 드림',
+      need: ['이달 새로 연 기능·사이트', '고친 점과 운영 소식', '다음 달 계획'] }),
+  }),
+});
+
+export const SITE_ADMIN_ROLES = Object.freeze(new Set(['tenant_admin', 'store_owner', 'platform_admin']));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function siteKey(value) { return Object.hasOwn(NEWSLETTER_SITES, value) ? value : ''; }
+export function siteBySlug(slug) { return Object.values(NEWSLETTER_SITES).find(s => s.slug === String(slug || '').toLowerCase()) || null; }
+export function sitePath(site, sub = '') {
+  const s = typeof site === 'string' ? NEWSLETTER_SITES[site] : site;
+  return `${NEWSLETTER_BASE}/${s.slug}${sub ? `/${sub}` : ''}`;
+}
+export function issuePath(n) { return sitePath(n.site, `n/${encodeURIComponent(n.id)}`); }
+export function newsletterGroupId(key) { return `newsletter-${key}`; }
+// 사이트 관리 권한: 최고관리자는 모든 사이트, 그 밖에는 그 사이트 관리자만.
+export function canManageSite(session, key) {
+  const s = NEWSLETTER_SITES[key]; if (!s || !session) return false;
+  if (session.role === 'operator') return true;
+  if ((session.sites || []).includes(key)) return true;
+  return (s.manager === 'church' || s.manager === 'mission') && (session.orgs || []).includes(s.manager);
+}
+// 로그인 사용자의 사이트 활동 맥락(current_site_activity_contexts)에서 관리하는 사이트를 찾는다.
+export function managedSitesFromContexts(contexts = []) {
+  const out = [];
+  for (const c of Array.isArray(contexts) ? contexts : []) {
+    const tenant = String(c?.tenant || '').toLowerCase(); const role = String(c?.authorization_role || '').toLowerCase();
+    if (!tenant || !SITE_ADMIN_ROLES.has(role)) continue;
+    const s = Object.values(NEWSLETTER_SITES).find(x => x.tenant === tenant);
+    if (s && !out.includes(s.key)) out.push(s.key);
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- 화면 ---- */
+const CSS = `:root{--ink:#16231d;--muted:#5d6b64;--line:#dfe7e2;--bg:#f6f8f6;--green:#1f6a4b;--soft:#e9f3ee}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--green)}.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+.top{background:#fff;border-bottom:1px solid var(--line)}.top .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
+.brand{font-weight:800;font-size:18px;color:var(--ink);text-decoration:none;letter-spacing:-.03em}.menu{display:flex;gap:5px;flex-wrap:wrap}
+.menu a{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--ink);text-decoration:none;white-space:nowrap;background:#fff}.menu a.on{background:var(--green);border-color:var(--green);color:#fff}
+h1{font-size:clamp(25px,6vw,36px);letter-spacing:-.045em;line-height:1.22;margin:26px 0 8px}.lead{color:var(--muted);margin:0 0 18px}
+.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 12px}
+.sub{background:linear-gradient(135deg,#1f6a4b,#2f7d5a);color:#fff;border:0}.sub p{color:#e3f0e8;margin:2px 0 10px;font-size:13px}.sub form{display:flex;gap:6px;flex-wrap:wrap}
+.sub input[type=email]{flex:1 1 200px;border:0;border-radius:12px;padding:10px 12px;font:inherit}.sub label.c{flex-basis:100%;font-size:12px;color:#e3f0e8;display:flex;gap:6px;align-items:flex-start}
+.btn{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:9px 14px;background:#fff;color:var(--ink);font:inherit;font-size:14px;text-decoration:none;cursor:pointer}.btn.p{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}.sub .btn{background:#fff;color:var(--green);border-color:#fff;font-weight:700}
+.list{display:grid;gap:10px;margin:6px 0 20px}.it{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:start}.it .cv{width:84px;height:84px;border-radius:14px;object-fit:cover;background:linear-gradient(135deg,#dfeee5,#f3ead6);display:block}
+.it h2{font-size:17px;margin:2px 0 4px;letter-spacing:-.03em}.it h2 a{color:inherit;text-decoration:none}.it p{margin:0;color:var(--muted);font-size:14px}.meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+.issue h2{font-size:18px;margin:22px 0 6px}.issue ul{padding-left:18px}.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:14px}.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px}
+.empty{border:1px dashed var(--line);border-radius:18px;padding:30px 16px;text-align:center;color:var(--muted);background:#fff}.msg{font-size:13px;margin:6px 0 0}.hp{position:absolute;left:-9999px}
+.foot{color:var(--muted);font-size:12px;padding:24px 16px 36px}.state{font-size:20px;font-weight:800;margin:4px 0 10px}
+@media(max-width:520px){.it{grid-template-columns:64px 1fr}.it .cv{width:64px;height:64px}}`;
+
+function shell({ site, title, description, canonical, active, body, noindex = false }) {
+  const link = (href, label, key) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${label}</a>`;
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title><meta name="description" content="${esc(description)}">${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}${noindex ? '<meta name="robots" content="noindex">' : ''}
+<meta name="ekodi-newsletter-site" content="${esc(site.key)}"><style>${CSS}</style></head><body>
+<header class="top"><div class="wrap"><a class="brand" href="${esc(site.home)}">${esc(site.name)}</a><nav class="menu" aria-label="${esc(site.name)} 소식지 메뉴">${link(esc(site.home), '사이트 홈', 'home')}${link(sitePath(site), '소식지', 'list')}${link(sitePath(site, 'my'), '내 소식지 설정', 'my')}</nav></div></header>
+<main class="wrap">${body}</main>
+<footer class="wrap foot">${esc(site.name)} 소식지 · 에코디 소식지 모듈로 발행합니다 · <a href="${sitePath(site, 'admin')}">사이트 관리자</a></footer></body></html>`;
+}
+
+function subscribeBox(site) {
+  return `<section class="box sub" aria-label="소식지 받기"><strong>${esc(site.name)} 소식지 받기</strong><p>새 소식지가 공개되면 메일로 보내 드립니다. 언제든 그만 받을 수 있어요. 로그인했다면 <a href="${sitePath(site, 'my')}" style="color:#fff">내 소식지 설정</a>에서 한 번에 켤 수 있습니다.</p>
+<form id="nlSub"><input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><input type="email" name="email" required placeholder="메일 주소" aria-label="메일 주소"><button class="btn" type="submit">받기 신청</button>
+<label class="c"><input type="checkbox" name="consent" required> <span>소식지 발송을 위해 메일 주소를 수집·이용하는 데 동의합니다(수신거부 시까지 보관).</span></label></form><p class="msg" id="nlMsg" role="status"></p></section>
+<script>(function(){var f=document.getElementById('nlSub');if(!f)return;f.onsubmit=async function(e){e.preventDefault();var m=document.getElementById('nlMsg');m.textContent='신청하는 중…';
+try{var r=await fetch('/api/sosik/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:f.email.value,website:f.website.value,consent:f.consent.checked,groups:[${JSON.stringify(newsletterGroupId(site.key))}]})});var d=await r.json().catch(function(){return{}});m.textContent=r.ok?(d.message||'신청되었습니다.'):(d.error||'신청하지 못했습니다.');if(r.ok)f.reset();}catch(x){m.textContent='잠시 후 다시 시도해 주세요.';}};})();</script>`;
+}
+
+export function renderSiteNewsletters(site, newsletters = []) {
+  const issues = newsletters.filter(n => n.status === 'PUBLISHED' && n.site === site.key);
+  const rows = issues.map(n => `<article class="box it">${n.photos?.[0] ? `<img class="cv" src="${esc(n.photos[0])}" alt="" loading="lazy">` : '<span class="cv" aria-hidden="true"></span>'}<div><div class="meta"><span>${esc(n.periodLabel || '')}</span><time>${esc(String(n.publishedAt || '').slice(0, 10))}</time></div>
+<h2><a href="${issuePath(n)}">${esc(n.title)}</a></h2>${n.summary ? `<p>${esc(n.summary)}</p>` : ''}</div></article>`).join('');
+  return shell({ site, active: 'list', title: `소식지 · ${site.name}`, description: `${site.name}에서 발행한 소식지`, canonical: `https://ekodi.kr${sitePath(site)}`,
+    body: `<h1>${esc(site.name)} 소식지</h1><p class="lead">${esc(site.name)}의 소식을 모아 매달 전합니다.</p>${subscribeBox(site)}
+<section class="list" aria-label="발행된 소식지">${rows || '<div class="empty">첫 소식지를 준비하고 있습니다.</div>'}</section>` });
+}
+
+function issueBody(text) {
+  const out = []; let list = [];
+  const flush = () => { if (list.length) { out.push(`<ul>${list.join('')}</ul>`); list = []; } };
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trim();
+    if (!line) { flush(); continue; }
+    if (line.startsWith('## ')) { flush(); out.push(`<h2>${esc(line.slice(3))}</h2>`); continue; }
+    if (/^[•\-*] /.test(line)) { list.push(`<li>${esc(line.slice(2))}</li>`); continue; }
+    flush(); out.push(`<p>${esc(line)}</p>`);
+  }
+  flush(); return out.join('\n');
+}
+export function renderSiteIssue(site, n) {
+  return shell({ site, active: 'list', title: `${n.title} · ${site.name}`, description: n.summary || `${site.name} 소식지`, canonical: `https://ekodi.kr${issuePath(n)}`,
+    body: `<article class="box issue" style="margin-top:22px"><div class="meta"><span>${esc(n.periodLabel || '')}</span><time>${esc(String(n.publishedAt || '').slice(0, 10))}</time></div>
+<h1 style="margin-top:6px">${esc(n.title)}</h1>${issueBody(n.body)}${n.photos?.length ? `<div class="ph">${n.photos.map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}</div>` : ''}</article>
+${subscribeBox(site)}<p><a class="btn" href="${sitePath(site)}">← ${esc(site.name)} 소식지 목록</a></p>` });
+}
+
+// 마이페이지 '소식지 받기 설정' — 그 사이트 하나만 보인다. 로그인한 메일 주소로만 켜고 끈다.
+export function renderSiteMy(site) {
+  const client = `(function(){var SITE=${JSON.stringify(site.key)};var $=function(i){return document.getElementById(i)};
+function tok(){try{var v=JSON.parse(localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token')||'null');if(v&&v.access_token&&(!v.expires_at||v.expires_at>Date.now()/1000+60))return v.access_token}catch(e){}try{var t=sessionStorage.getItem('ekodi-auth-token');if(t)return t}catch(e){}return ''}
+function login(){var u=new URL('https://ekodi.kr/auth/');u.searchParams.set('return_to',location.href);location.href=u.href}
+async function call(method,body){var r=await fetch('/api/sosik/my?site='+SITE,{method:method,cache:'no-store',headers:{authorization:'Bearer '+tok(),'content-type':'application/json'},body:body?JSON.stringify(body):undefined});var d=await r.json().catch(function(){return{}});if(r.status===401){throw Object.assign(new Error('login'),{login:true})}if(!r.ok)throw new Error(d.error||'잠시 후 다시 시도해 주세요.');return d}
+function show(d){$('who').textContent=d.email;$('state').textContent=d.subscribed?'받는 중':'받지 않음';$('tg').textContent=d.subscribed?'그만 받기':'소식지 받기';$('tg').className='btn'+(d.subscribed?'':' p');$('tg').dataset.on=d.subscribed?'1':'';$('box').hidden=false;$('need').hidden=true}
+async function load(){if(!tok()){$('need').hidden=false;return}try{show(await call('GET'))}catch(x){if(x.login){$('need').hidden=false}else{$('msg').textContent=x.message}}}
+$('lg').onclick=login;$('tg').onclick=async function(){$('msg').textContent='저장하는 중…';try{var d=await call('PUT',{subscribed:!$('tg').dataset.on});show(d);$('msg').textContent=d.subscribed?'이제 새 소식지를 메일로 받습니다.':'더 이상 보내지 않습니다.'}catch(x){$('msg').textContent=x.login?'다시 로그인해 주세요.':x.message}};load();})();`;
+  return shell({ site, active: 'my', noindex: true, title: `내 소식지 설정 · ${site.name}`, description: `${site.name} 소식지 받기 설정`, canonical: '',
+    body: `<h1>내 소식지 설정</h1><p class="lead">${esc(site.name)} 소식지를 메일로 받을지 정합니다. 다른 사이트 설정은 각 사이트에서 따로 정합니다.</p>
+<section class="box" id="need" hidden><p>내 메일 주소로 설정하려면 로그인해 주세요.</p><button class="btn p" type="button" id="lg">로그인</button></section>
+<section class="box" id="box" hidden><div class="meta">받는 메일 <strong id="who"></strong></div><div class="state" id="state"></div><button class="btn" type="button" id="tg"></button><p class="msg" id="msg" role="status"></p></section>
+<script>${client}</script>` });
+}
+
+// 어느 사이트에나 넣을 수 있는 연결 스크립트. 현재 주소의 첫 경로로 사이트를 찾아
+// 머리글 메뉴에 '소식지', 관리자 화면에 '소식지 관리' 링크를 한 번만 단다. 등록되지 않은 사이트에서는 아무 일도 하지 않는다.
+export function embedScript() {
+  const map = Object.fromEntries(Object.values(NEWSLETTER_SITES).filter(s => s.tenant).map(s => [s.tenant, s.slug]));
+  return `/* ${NEWSLETTER_MODULE_VERSION} embed */(function(){var MAP=${JSON.stringify(map)};var seg=(location.pathname.split('/')[1]||'').toLowerCase();var slug=MAP[seg];if(!slug||document.querySelector('[data-ekodi-newsletter-link]'))return;
+var p=location.pathname;var kind=/^\\/[^/]+\\/admin(\\/|$)/.test(p)?'admin':(/^\\/[^/]+\\/(my|mypage)(\\/|$)/.test(p)?'my':'public');
+var a=document.createElement('a');a.href='${NEWSLETTER_BASE}/'+slug+(kind==='public'?'':'/'+kind);a.textContent=kind==='admin'?'소식지 관리':(kind==='my'?'내 소식지 설정':'소식지');a.setAttribute('data-ekodi-newsletter-link',kind);
+var nav=document.querySelector('[data-ekodi-newsletter-slot]')||document.querySelector('header nav')||document.querySelector('nav');if(nav){a.className=(nav.querySelector('a')||{}).className||'';nav.appendChild(a)}})();`;
+}

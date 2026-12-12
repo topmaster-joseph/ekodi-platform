@@ -484,6 +484,14 @@ function startPointsPresence(){
   if(!siteId||siteId==='my'||siteId==='space')return;
   import('/points-presence.js').then(m=>m.startPresence({siteId})).catch(()=>{});
 }
+// 에코디 소식지 모듈: 사이트 안에 '소식지'(공개)·'내 소식지 설정'(마이페이지)·'소식지 관리'(관리자) 링크를 단다.
+// 어느 사이트가 소식지를 쓰는지는 /sosik/embed.js 가 사이트 목록으로 판단하고, 등록되지 않은 사이트에서는 아무 일도 하지 않는다.
+function startNewsletterLink(){
+  if(location.hostname.toLowerCase()!=='ekodi.kr')return;
+  const seg=(location.pathname.split('/')[1]||'').toLowerCase();
+  if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(seg)||seg==='sosik'||document.querySelector('script[data-ekodi-newsletter-embed]'))return;
+  const s=document.createElement('script');s.src='/sosik/embed.js';s.defer=true;s.setAttribute('data-ekodi-newsletter-embed','v1');document.head.append(s);
+}
 async function boot(){
   // Both files are public and independent. Start together so the first render
   // does not wait for one network round-trip before requesting the other.
@@ -511,7 +519,7 @@ async function boot(){
   if(handedTenant)state.tenantId=handedTenant.slice(0,120);
   if(handedStore)state.storeId=handedStore.slice(0,120);
   if(!state.workspaceName&&state.workspaceKey)state.workspaceName=inferredWorkspaceName(state.workspaceKey);
-  writeStored();applyHostTokens();buildUi();applyProgressiveHomeFocus();startCycleRefresh();queueMicrotask(sendTrafficBeacon);queueMicrotask(startPointsPresence);
+  writeStored();applyHostTokens();buildUi();applyProgressiveHomeFocus();startCycleRefresh();queueMicrotask(sendTrafficBeacon);queueMicrotask(startPointsPresence);queueMicrotask(startNewsletterLink);
 }
 window.EKODIShell={
   setContext:mergeContext,

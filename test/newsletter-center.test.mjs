@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createApp, SITES, CENTER_NAME, newsletterPeriod, composeSiteNewsletter, conductNewsletterDrafts, canManageSite,
-  renderPublicFeed, renderSubscribe, renderAdmin,
+  createApp, SITES, newsletterPeriod, composeSiteNewsletter, conductNewsletterDrafts, canManageSite,
+  renderSubscribe, renderAdmin,
 } from '../ministry-news-core.js';
+import { NEWSLETTER_SITES, siteBySlug, sitePath, embedScript, managedSitesFromContexts } from '../ekodi-newsletter-module.js';
 import { createMemoryStore } from '../ministry-news-memory-store.js';
 
 const operator = { userId: 'u1', email: 'joseph@ekodi.kr', role: 'operator', orgs: ['church', 'mission'], token: 't' };
@@ -24,7 +25,7 @@ async function setup(session = operator) {
     item('d', 'mission', 'activity', '2026-11-11', 'report', '본부 보고 전용'),
     item('e', 'church', 'news', '2026-10-30', 'public', '지난달 소식'),
   ]) await store.createItem(i);
-  const app = createApp({ store, authenticate: async () => ({ data: session }), mailer: { status: async () => ({}) }, extraHeaders: {} });
+  const app = createApp({ store, authenticate: async () => ({ data: session }), authenticateMember: async req => (req.headers.get('authorization') === 'Bearer member' ? { userId: 'm1', email: 'Reader@Example.org' } : null), mailer: { status: async () => ({}) }, extraHeaders: {} });
   const call = (path, init = {}) => app(new Request(`https://ekodi.kr${path}`, { ...init, headers: { authorization: 'Bearer t', 'content-type': 'application/json', ...(init.headers || {}) } }));
   return { store, app, call };
 }
@@ -64,24 +65,30 @@ test('drafts stay private until a reviewer publishes; [확인필요] blocks publ
   const r = await call('/api/sosik/admin/newsletters/draft', { method: 'POST', body: JSON.stringify({ site: 'church' }) });
   assert.equal(r.status, 201);
   const n = (await r.json()).newsletter;
-  let pub = await (await call('/sosik')).text();
-  assert.doesNotMatch(pub, /소식지 2026년 11월호/);
-  assert.equal((await call(`/sosik/n/${n.id}`)).status, 404);
+  let pub = await (await call('/sosik/ekodichurch')).text();
+  assert.doesNotMatch(pub, /소식지 \d{4}년 \d+월호/);
+  assert.equal((await call(`/sosik/ekodichurch/n/${n.id}`)).status, 404);
   assert.equal((await call(`/api/sosik/admin/newsletters/${n.id}/publish`, { method: 'POST', body: '{}' })).status, 409);
   const body = n.body.replace(/• \[확인필요[^\n]*\]/g, '• 성탄 예배를 함께 준비합니다');
   assert.equal((await call(`/api/sosik/admin/newsletters/${n.id}`, { method: 'PUT', body: JSON.stringify({ body }) })).status, 200);
   const ok = await call(`/api/sosik/admin/newsletters/${n.id}/publish`, { method: 'POST', body: '{}' });
   assert.equal(ok.status, 200);
-  pub = await (await call('/sosik?site=church')).text();
-  assert.match(pub, /에코디교회 소식지 2026년 11월호|에코디교회 소식지 \d{4}년 \d+월호/);
-  const view = await call(`/sosik/n/${n.id}`);
+  pub = await (await call('/sosik/ekodichurch')).text();
+  assert.match(pub, /에코디교회 소식지 \d{4}년 \d+월호/);
+  // 다른 사이트 소식지 메뉴에는 보이지 않는다.
+  assert.doesNotMatch(await (await call('/sosik/ekodimission')).text(), /에코디교회 소식지 \d{4}년/);
+  const view = await call(`/sosik/ekodichurch/n/${n.id}`);
   assert.equal(view.status, 200);
   assert.match(await view.text(), /<h2>함께 드리는 기도<\/h2>/);
+  assert.equal((await call(`/sosik/ekodimission/n/${n.id}`)).status, 404);
+  const legacy = await call(`/sosik/n/${n.id}`);
+  assert.equal(legacy.status, 301);
+  assert.equal(legacy.headers.get('location'), `/sosik/ekodichurch/n/${n.id}`);
   const feed = await (await call('/api/sosik/newsletters?site=church')).json();
   assert.equal(feed.newsletters.length, 1);
   assert.equal((await (await call('/api/sosik/newsletters?site=mission')).json()).newsletters.length, 0);
   assert.equal((await call(`/api/sosik/admin/newsletters/${n.id}/hold`, { method: 'POST', body: '{}' })).status, 200);
-  assert.equal((await call(`/sosik/n/${n.id}`)).status, 404);
+  assert.equal((await call(`/sosik/ekodichurch/n/${n.id}`)).status, 404);
 });
 
 test('site managers only see their sites; central conduct is operator-only', async () => {
@@ -96,26 +103,73 @@ test('site managers only see their sites; central conduct is operator-only', asy
   assert.deepEqual(me.sites.map(s => s.key), ['church']);
 });
 
-test('public page: center name on line 1, menu with all-view and site picker on line 2', () => {
-  const html = renderPublicFeed([], '', []);
-  assert.match(html, new RegExp(`<a class="brand" href="/sosik">${CENTER_NAME}</a><nav class="subnav"`));
-  assert.match(html, />전체 보기</);
-  assert.match(html, /<select id="sitePick" name="site"[^>]*onchange="this.form.submit\(\)"/);
-  for (const s of Object.values(SITES)) assert.match(html, new RegExp(`<option value="${s.key}">${s.name}</option>`));
-  assert.match(html, /\/sosik\/subscribe\?site=all/);
-  assert.match(html, />관리</);
-  assert.doesNotMatch(html, /에코디 사역소식/);
-  const legacy = renderPublicFeed([], 'church', []);
-  assert.match(legacy, /<h1>에코디교회 소식지<\/h1>/);
+test('module registry: one entry per site gives every screen; users never pick other sites', async () => {
+  for (const site of Object.values(NEWSLETTER_SITES)) {
+    assert.equal(siteBySlug(site.slug), site);
+    assert.ok(site.ai.sections.length === 3 && site.name && site.home && site.admin);
+  }
+  const { call } = await setup();
+  const html = await (await call('/sosik/cgma')).text();
+  assert.match(html, /<a class="brand" href="\/cgma">청계면상인회<\/a>/);
+  assert.match(html, />소식지<\/a>/);
+  assert.match(html, /href="\/sosik\/cgma\/my"/);
+  assert.match(html, /"newsletter-cgma"/);
+  assert.doesNotMatch(html, /sitePick|에코디선교회 소식지|newsletter-all/);
+  const root = await (await call('/sosik')).text();
+  assert.match(root, /EKODI 플랫폼 소식지/);
+  assert.doesNotMatch(root, /<select/);
+  assert.equal((await call('/sosik?site=cgma')).headers.get('location'), '/sosik/cgma');
+  assert.equal((await call('/sosik/unknown-site')).status, 404);
 });
 
-test('subscribe pre-checks the chosen newsletter; all-subscription exists', async () => {
+test('my page shows and toggles only that site, for the signed-in member', async () => {
+  const { call } = await setup();
+  assert.match(await (await call('/sosik/ekodichurch/my')).text(), /내 소식지 설정/);
+  assert.equal((await call('/api/sosik/my?site=church', { headers: { authorization: 'Bearer nope' } })).status, 401);
+  const member = { authorization: 'Bearer member' };
+  let d = await (await call('/api/sosik/my?site=church', { headers: member })).json();
+  assert.equal(d.subscribed, false); assert.equal(d.email, 'reader@example.org');
+  d = await (await call('/api/sosik/my?site=church', { method: 'PUT', headers: member, body: JSON.stringify({ subscribed: true }) })).json();
+  assert.equal(d.subscribed, true);
+  assert.equal((await (await call('/api/sosik/my?site=mission', { headers: member })).json()).subscribed, false);
+  d = await (await call('/api/sosik/my?site=church', { method: 'PUT', headers: member, body: JSON.stringify({ subscribed: false }) })).json();
+  assert.equal(d.subscribed, false);
+});
+
+test('site admin page is locked to its site; top admin picks a site to open the same view', async () => {
+  const { call } = await setup();
+  const siteAdmin = await (await call('/sosik/cgma/admin')).text();
+  assert.match(siteAdmin, /<title>청계면상인회 소식지 관리 · 에코디<\/title>/);
+  assert.match(siteAdmin, /window\.__SOSIK_SITE__=\{"key":"cgma","name":"청계면상인회","admin":"\/cgma\/admin"\}/);
+  const hub = renderAdmin();
+  assert.match(hub, /window\.__SOSIK_SITE__=null/);
+  assert.match(hub, /id="nGo"/);
+  assert.match(hub, /location\.href = '\/sosik\/' \+ encodeURIComponent\(\$\('nGo'\)\.value\) \+ '\/admin'/);
+  const me = await (await call('/api/sosik/admin/me')).json();
+  assert.deepEqual(me.sites.map(s => s.slug), ['ekodichurch', 'ekodimission', 'cgma', 'ekodi']);
+});
+
+test('site admins come from their tenant role; embed links each site to its own screens', () => {
+  assert.deepEqual(managedSitesFromContexts([{ tenant: 'cgma', authorization_role: 'tenant_admin' }, { tenant: 'cgma', authorization_role: 'member' }, { tenant: 'other', authorization_role: 'tenant_admin' }]), ['cgma']);
+  assert.equal(canManageSite({ role: 'tenant_admin', orgs: [], sites: ['cgma'] }, 'cgma'), true);
+  assert.equal(canManageSite({ role: 'tenant_admin', orgs: [], sites: ['cgma'] }, 'church'), false);
+  const js = embedScript();
+  assert.doesNotThrow(() => new Function(js));
+  assert.match(js, /"cgma":"cgma"/);
+  assert.match(js, /소식지 관리/); assert.match(js, /내 소식지 설정/);
+  const shell = readFileSync(new URL('../shell/shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /queueMicrotask\(startNewsletterLink\)/);
+  assert.match(shell, /s\.src='\/sosik\/embed\.js'/);
+});
+
+test('mission-letter subscribe page no longer offers newsletters (those live in each site)', async () => {
   const { store, call } = await setup();
-  const groups = await store.listGroups();
-  assert.match(renderSubscribe(groups, 'all'), /value="newsletter-all" checked/);
-  assert.match(renderSubscribe(groups, 'mission'), /value="newsletter-mission" checked/);
-  const r = await call('/api/sosik/subscribe', { method: 'POST', body: JSON.stringify({ email: 'reader@example.org', groups: ['newsletter-all'], consent: true }) });
+  const html = renderSubscribe(await store.listGroups());
+  assert.doesNotMatch(html, /newsletter-/);
+  const r = await call('/api/sosik/subscribe', { method: 'POST', body: JSON.stringify({ email: 'reader@example.org', groups: ['newsletter-cgma'], consent: true }) });
   assert.equal(r.status, 200);
+  assert.equal((await call('/api/sosik/subscribe', { method: 'POST', body: JSON.stringify({ email: 'r@example.org', groups: ['newsletter-all'], consent: true }) })).status, 400);
+  assert.equal(sitePath('mission', 'my'), '/sosik/ekodimission/my');
 });
 
 test('admin opens on the newsletter review tab; migration and schedule are in place', () => {
@@ -125,7 +179,7 @@ test('admin opens on the newsletter review tab; migration and schedule are in pl
   assert.doesNotThrow(() => new Function(page.match(/<script>([\s\S]*)<\/script>/)[1]));
   const sql = readFileSync(new URL('../migrations/202611071600_ministry_news_hub.sql', import.meta.url), 'utf8');
   assert.match(sql, /CREATE TABLE IF NOT EXISTS ministry_news_newsletters/);
-  assert.match(sql, /'newsletter-all', 'shared'/);
+  assert.match(sql, /UPDATE ministry_news_groups SET public_subscribe = 0 WHERE id = 'newsletter-all'/);
   const reg = readFileSync(new URL('../config/scheduled-jobs-registry.json', import.meta.url), 'utf8');
   assert.match(reg, /"cf:wrangler.ministry-news.toml:0 0 1 \* \*"/);
 });
