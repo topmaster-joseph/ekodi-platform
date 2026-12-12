@@ -22,6 +22,19 @@ test('registered digital MID + keys -> pinned to the digital profile, no key val
   const env = { ...keys, EKODIPAY_MERCHANTS: JSON.stringify({ digital: { mid: 'q_digital01', label: '에코디 디지털', owner: 'EKODIBIZ' } }) };
   assert.deepEqual(digitalGatewayInput(env, { callerId: 'books', profileId: 'mall' }), { callerId: 'books', profileId: 'digital' });
   const r = digitalReadiness(env);
-  assert.equal(r.ready, true); assert.equal(r.mode, 'test');
+  // test 키는 샌드박스일 뿐 공개 구매 버튼(ready)은 열지 않는다.
+  assert.equal(r.ready, false); assert.equal(r.sandbox, true); assert.equal(r.mode, 'test');
   assert.doesNotMatch(JSON.stringify(r), /gck|gsk|q_digital01/);
+});
+
+test('EKODIPAY-CATEGORY-001: live digital needs verified approval; billing contract is refused; getPayment stays on the order profile', () => {
+  const live = { PAYMENTS_ENABLED: 'true', TOSS_CLIENT_KEY__DIGITAL: 'live_gck_d', TOSS_SECRET_KEY__DIGITAL: 'live_gsk_d' };
+  const pending = { ...live, EKODIPAY_MERCHANTS: JSON.stringify({ digital: { mid: 'q_digital01', owner: 'EKODIBIZ', contract: 'reviewing' } }) };
+  assert.throws(() => digitalGatewayInput(pending, { callerId: 'books' }), e => e.code === 'PG_APPROVAL_NOT_VERIFIED');
+  assert.equal(digitalReadiness(pending).ready, false);
+  assert.deepEqual(digitalGatewayInput(pending, { callerId: 'books' }, { operation: 'existing' }), { callerId: 'books', profileId: 'digital' });
+  const approved = { ...live, EKODIPAY_MERCHANTS: JSON.stringify({ digital: { mid: 'q_digital01', owner: 'EKODIBIZ', approved: true } }) };
+  assert.equal(digitalReadiness(approved).ready, true);
+  const billing = { ...live, EKODIPAY_MERCHANTS: JSON.stringify({ digital: { mid: 'q_digital01', owner: 'EKODIBIZ', product: 'billing', approved: true } }) };
+  assert.throws(() => digitalGatewayInput(billing, {}), e => e.code === 'DIGITAL_GENERAL_CONTRACT_REQUIRED');
 });

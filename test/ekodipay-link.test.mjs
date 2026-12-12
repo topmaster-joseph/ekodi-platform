@@ -307,7 +307,7 @@ test('goods guard: intangible sites never use the physical-only MID q_ekodib62hb
   const wrong = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"mid":"q_ekodib62hb","owner":"EKODIBIZ","product":"billing"}}' };
   assert.equal((await createLink(wrong, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: 'x', amount: 9900, site: 'homepage' } }), { fetcher: user('joseph@ekodi.kr') })).status, 409);
   // A real digital merchant opens intangible sites on its own profile and keys.
-  const digital = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"label":"에코디 디지털","mid":"q_digital01","owner":"EKODIBIZ","product":"billing"}}',
+  const digital = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"label":"에코디 디지털","mid":"q_digital01","owner":"EKODIBIZ","product":"general","approved":true}}',
     TOSS_CLIENT_KEY__DIGITAL: 'live_gck_digitalclient', TOSS_SECRET_KEY__DIGITAL: 'live_gsk_digitalsecret' };
   const r = await createLink(digital, req(`${LINK_BASE}/api/links`, { method: 'POST', body: { title: '홈페이지 S1 첫 달', amount: 9900, site: 'homepage' } }), { fetcher: user('joseph@ekodi.kr') });
   assert.equal(r.status, 201);
@@ -399,7 +399,7 @@ test('goods type per site: physical / digital / subscription are chosen per site
   const sub = await create({ site: 'homepage', goods: 'subscription' });
   assert.equal(sub.status, 409); assert.equal((await sub.json()).subscriptionUrl, 'https://ekodi.kr/homepage');
   // with a digital shop, a digital gongbang class is sold on that shop
-  const digital = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"label":"에코디 디지털","mid":"q_digital01","owner":"EKODIBIZ","product":"billing"}}',
+  const digital = { ...env, EKODIPAY_MERCHANTS: '{"digital":{"label":"에코디 디지털","mid":"q_digital01","owner":"EKODIBIZ","product":"general","approved":true}}',
     TOSS_CLIENT_KEY__DIGITAL: 'live_gck_digitalclient', TOSS_SECRET_KEY__DIGITAL: 'live_gsk_digitalsecret' };
   const cls = await create({ site: 'gongbang', goods: 'digital', title: '원데이 클래스' }, digital);
   assert.equal(cls.status, 201);

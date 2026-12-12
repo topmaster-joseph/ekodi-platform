@@ -28,7 +28,7 @@ export const LINK_SITES = Object.freeze({
 });
 // EKODIPAY-LINK-005 (2026-12-12): 상품 유형별 상점 분리. 실물 전용 상점아이디(q_ekodib62hb)로는 무형 상품을 받지 않는다
 // (2026-11-09 토스 재심사 결정, 2026-12-08 홈페이지 결제 결정). 무형 사이트는 무형 전용 상점(EKODIPAY_MERCHANTS.digital)이
-// 등록돼야 열린다. 등록 방법은 homepage-billing.js 머리말과 같다.
+// 등록·승인돼야 열린다(product 'general', 구독 빌링 상점과 별개). 등록 방법은 ekodipay-core.js 머리말(EKODIPAY-CATEGORY-001).
 export const SITE_GOODS = Object.freeze({ ekodibiz: 'physical', mall: 'physical', print: 'physical', books: 'physical', gongbang: 'physical', other: 'physical', homepage: 'digital', edu: 'digital' });
 // EKODIPAY-LINK-008 (2026-12-12 소유자 요청): 사이트마다 고를 수 있는 상품 유형. 첫 번째가 기본값(SITE_GOODS).
 export const GOODS_TYPES = Object.freeze({ physical: '실물 상품', digital: '무형 서비스(1회 결제)', subscription: '정기 구독(자동결제)' });
@@ -36,7 +36,7 @@ export const SITE_TYPES = Object.freeze({
   ekodibiz: ['physical', 'digital'], mall: ['physical'], print: ['physical'], books: ['physical', 'digital'], gongbang: ['physical', 'digital'],
   other: ['physical', 'digital'], homepage: ['digital', 'subscription'], edu: ['digital', 'subscription'],
 });
-export const PHYSICAL_ONLY_MIDS = Object.freeze(['q_ekodib62hb']);
+export const PHYSICAL_ONLY_MIDS = ekodipay.PHYSICAL_ONLY_MIDS;
 /** 정기 구독은 결제링크가 아니라 카드 등록 자동결제(홈페이지 구독)로 진행한다. */
 export const SUBSCRIPTION_URL = 'https://ekodi.kr/homepage';
 const linkGoods = link => (SITE_TYPES[link?.site] || ['physical']).includes(link?.goods) ? link.goods : (link?.goods ? '' : SITE_GOODS[link?.site] || 'physical');
@@ -79,24 +79,37 @@ function html(body, n, status = 200) {
   return new Response(body, { status, headers: headers({ 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp }) });
 }
 
-/** 결제링크 판매 상점(소유자 EKODIBIZ만).
- *  physical: 기본 프로필(q_ekodib62hb, 일반결제) / digital: 무형 전용 프로필 — 실물 전용 MID면 거부. */
+/** 결제링크 판매 상점(소유자 EKODIBIZ만). EKODIPAY-CATEGORY-001: 공통 코어의 유형별 판정을 그대로 쓴다.
+ *  physical: 사이트 활성 프로필(q_ekodib62hb, 일반결제) / digital: 무형 일반결제 전용 프로필(product general, 별도 MID).
+ *  구독(빌링) 상점은 결제링크에 절대 쓰지 않는다(1회 결제와 자동결제 계약 분리). */
+const STRUCTURAL = new Set(['unknown-goods-category', 'physical-merchant-not-registered', 'digital-merchant-not-registered', 'merchant-owner-not-ekodibiz', 'merchant-category-mismatch',
+  'general-payment-contract-missing', 'billing-contract-missing', 'physical-goods-mid-not-allowed', 'duplicate-mid-across-categories', 'merchant-key-reused-across-categories']);
+const LINK_CATEGORIES = Object.freeze({ physical: 'physical', digital: 'digital' });
 export function sellerProfile(env, goods = 'physical') {
-  const profiles = ekodipay.merchantProfiles(env);
-  if (goods === 'digital') {
-    const p = profiles[DIGITAL_PROFILE];
-    return p && p.owner === 'EKODIBIZ' && !PHYSICAL_ONLY_MIDS.includes(p.mid) ? p : null;
-  }
-  const p = ekodipay.merchantProfile(ekodipay.activeProfileId(env), profiles);
-  return p && p.owner === 'EKODIBIZ' && p.product === 'general' ? p : null;
+  const category = LINK_CATEGORIES[goods];
+  if (!category) return null;
+  const r = ekodipay.categoryReadiness(env, category);
+  if (!r.profile || r.missing.some(m => STRUCTURAL.has(m))) return null;
+  return ekodipay.merchantProfile(r.profile, ekodipay.merchantProfiles(env));
 }
-/** 링크에 저장된 프로필(link.profile)로 판정할 때는 profileId 를 넘긴다. */
-export function linkReadiness(env, { goods = 'physical', profileId = '' } = {}) {
-  let profile = sellerProfile(env, goods);
-  if (profileId) profile = [sellerProfile(env, 'physical'), sellerProfile(env, 'digital')].find(p => p && p.id === profileId) || null;
-  if (!profile || staging(env)) return { ready: false, mode: 'none', profile: profile?.id || '' };
-  const r = ekodipay.readiness(env, { profileId: profile.id });
-  return { ready: r.ready && r.mode === 'live', mode: r.mode, profile: profile.id, mid: profile.mid };
+/** 링크에 저장된 프로필(link.profile)로 판정할 때는 profileId 를 넘긴다.
+ *  operation 'new'(결제창·승인)는 승인 증빙까지, 'existing'(대조·취소·환불)은 원래 프로필의 상점·키만 확인한다. */
+export function linkReadiness(env, { goods = 'physical', profileId = '', operation = 'new' } = {}) {
+  let category = LINK_CATEGORIES[goods] || '';
+  if (profileId) {
+    const pid = ekodipay.normalizeProfileId(profileId);
+    category = Object.keys(LINK_CATEGORIES).find(g => ekodipay.categoryProfileId(env, g) === pid) || '';
+    if (!category && operation === 'existing') {
+      // 과거 링크가 쓰던 프로필(설정 변경 후 활성 프로필이 아닌 경우)도 조회·환불은 원래 상점으로 처리한다.
+      const p = ekodipay.merchantProfile(pid, ekodipay.merchantProfiles(env));
+      category = p?.category === 'digital' ? 'digital' : p ? 'physical' : '';
+    }
+  }
+  if (!category || staging(env)) return { ready: false, mode: 'none', profile: '' };
+  if (operation !== 'existing' && !sellerProfile(env, category)) return { ready: false, mode: 'none', profile: '' };
+  const r = ekodipay.categoryReadiness(env, category, { operation, profileId });
+  // 결제링크는 공개 결제라 live(승인 확인된 상점)에서만 연다. test 키 샌드박스는 공개하지 않는다.
+  return { ready: r.ready && r.mode === 'live', mode: r.mode, profile: r.profile, mid: r.mid, category, missing: r.missing };
 }
 
 async function audit(env, ref, actor, action, detail = '') {
@@ -144,7 +157,7 @@ export async function createLink(env, request, { fetcher = fetch, now = new Date
   if (!site) return json({ error: '판매 사이트를 선택하세요.' }, 400);
   const goods = String(b.goods || SITE_GOODS[site] || 'physical');
   if (!(SITE_TYPES[site] || []).includes(goods)) return json({ error: `${LINK_SITES[site]}에서는 ${GOODS_TYPES[goods] || '그 유형'}을 판매하지 않습니다.` }, 400);
-  if (goods === 'subscription') return json({ error: '정기 구독은 결제링크가 아니라 카드 등록 자동결제로 받습니다. 홈페이지 구독(ekodi.kr/homepage)에서 진행하세요(무형 전용 정기결제 상점 등록 필요).', subscriptionUrl: SUBSCRIPTION_URL }, 409);
+  if (goods === 'subscription') return json({ error: '정기 구독은 결제링크가 아니라 카드 등록 자동결제로 받습니다. 홈페이지 구독(ekodi.kr/homepage)에서 진행하세요(구독 전용 빌링 상점 등록·승인 필요).', subscriptionUrl: SUBSCRIPTION_URL }, 409);
   const profile = sellerProfile(env, goods);
   if (!profile) return json({ error: goods === 'digital'
     ? '무형 서비스는 무형 전용 토스 상점아이디가 등록된 뒤 받을 수 있습니다. 실물 전용 상점으로는 받지 않습니다.'
@@ -355,7 +368,7 @@ export async function reconcileLinkPayments(env, request, { fetcher = fetch, tos
     WHERE p.status='paid' AND p.payment_key IS NOT NULL AND p.updated_at >= ? ORDER BY p.updated_at DESC LIMIT 100`).bind(since).all()).results || [];
   const out = { checked: 0, matched: 0, canceled: [], attention: [], errors: 0 };
   for (const row of rows) {
-    const ready = linkReadiness(env, { profileId: row.profile });
+    const ready = linkReadiness(env, { profileId: row.profile, operation: 'existing' });
     if (!ready.ready) { out.errors += 1; continue; }
     let t = null;
     try { t = await toss(env, ready.profile, `/v1/payments/${encodeURIComponent(row.payment_key)}`, {}); } catch { out.errors += 1; continue; }
@@ -392,7 +405,7 @@ export async function cancelLinkPayment(env, request, { fetcher = fetch, toss = 
   if (pay.status !== 'paid' || !pay.payment_key) return json({ error: '결제 완료된 건만 취소할 수 있습니다.' }, 409);
   if (/가상계좌/.test(pay.payment_method || '')) return json({ error: '가상계좌 결제는 환불받을 계좌가 필요해 토스 상점관리자에서 취소해 주세요.' }, 409);
   const owner = await env.DB.prepare('SELECT profile FROM ekodipay_links WHERE id=?').bind(pay.link_id).first();
-  const ready = linkReadiness(env, { profileId: owner?.profile || '' });
+  const ready = linkReadiness(env, { profileId: owner?.profile || '', operation: 'existing' });
   if (!ready.ready) return json({ error: '결제 연결이 준비되지 않아 취소할 수 없습니다.' }, 503);
   const actor = `operator:${who.data.email}`;
   let result = null;
