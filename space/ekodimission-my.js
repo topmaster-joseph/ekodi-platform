@@ -1,0 +1,146 @@
+// 에코디선교회 마이페이지 (2026-12-12): 에코디교회 마이페이지와 같은 구성.
+// 머리글 메뉴와 가운데 공통 메뉴 모두 이 페이지 안에서 탭만 바꿔, 머리글·메뉴가 그대로 유지됩니다.
+// 개인정보는 읽지 않고, 권한(manage)은 서버 /board/api/me 응답만 따릅니다.
+(()=>{
+  'use strict';
+  const root=document.querySelector('[data-mission-my]');
+  if(!root)return;
+  const tabs=[...document.querySelectorAll('[data-my-tab]')];
+  const kinds=new Set(tabs.map(t=>t.dataset.myTab));
+  const header=document.querySelector('.mission-site-header');
+  const tabBar=document.querySelector('.my-tabs');
+  const AUTH_KEY='sb-renzehysxirjilvdxacv-auth-token';
+  let canManage=false;
+
+  function visible(name){const b=tabs.find(t=>t.dataset.myTab===name);return !!b&&!b.hidden}
+  function select(name,{scroll=false,updateUrl=false}={}){
+    if(!kinds.has(name)||!visible(name))name='saturday';
+    for(const b of tabs){
+      const on=b.dataset.myTab===name;
+      b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
+      const panel=document.getElementById('panel-'+b.dataset.myTab);
+      if(panel)panel.hidden=!on;
+    }
+    if(updateUrl){
+      const next=new URL(location.href);
+      if(name==='saturday')next.searchParams.delete('tab');else next.searchParams.set('tab',name);
+      history.replaceState(history.state,'',next.pathname+next.search+next.hash);
+    }
+    if(scroll&&tabBar){
+      const offset=header?.getBoundingClientRect().height||0;
+      window.scrollTo({top:Math.max(0,tabBar.getBoundingClientRect().top+window.scrollY-offset),behavior:'instant'});
+    }
+  }
+  tabs.forEach(b=>{
+    b.addEventListener('click',()=>select(b.dataset.myTab,{scroll:true,updateUrl:true}));
+    b.addEventListener('keydown',e=>{
+      const list=tabs.filter(t=>!t.hidden),i=list.indexOf(b);
+      const n=e.key==='ArrowRight'||e.key==='ArrowDown'?(i+1)%list.length:e.key==='ArrowLeft'||e.key==='ArrowUp'?(i+list.length-1)%list.length:e.key==='Home'?0:e.key==='End'?list.length-1:-1;
+      if(n<0)return;e.preventDefault();list[n].focus();select(list[n].dataset.myTab,{scroll:true,updateUrl:true});
+    });
+  });
+
+  // 머리글 메뉴: 마이페이지에서는 다른 페이지로 나가지 않고 해당 탭으로 바꿉니다.
+  const HEADER_TABS=[[/\/ekodimission\/devotion/,'devotion'],[/\/ekodimission\/live/,'live'],[/#notices|#schedule|\/history|\/activities|\/community|\/participate/,'community'],[/\/ekodimission\/?$|#saturday/,'saturday']];
+  document.addEventListener('click',e=>{
+    const a=e.target.closest?.('a[href]');
+    if(!a||!header||!header.contains(a)||a.closest('.mission-brand')||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    let url;try{url=new URL(a.href,location.href)}catch{return}
+    if(url.origin!==location.origin)return;
+    const hit=HEADER_TABS.find(([re])=>re.test(url.pathname+url.hash));
+    if(!hit)return;
+    e.preventDefault();
+    a.closest('details')?.removeAttribute('open');
+    select(hit[1],{scroll:true,updateUrl:true});
+  },true);
+
+  // 로그인 상태와 운영권한
+  const state=root.querySelector('[data-my-state]'),login=root.querySelector('[data-my-login]');
+  function read(store,key){try{return store.getItem(key)||''}catch{return''}}
+  function tokens(){
+    const list=[read(sessionStorage,'ekodi-auth-token')];
+    try{const raw=JSON.parse(read(localStorage,AUTH_KEY)||'null');const s=raw&&(raw.currentSession||raw.session||raw);if(s?.access_token)list.push(s.access_token)}catch{}
+    return list.filter((v,i,a)=>v&&a.indexOf(v)===i);
+  }
+  function label(account){const raw=String(account||'');return /^identity\+/i.test(raw)?'연결 계정':raw}
+  async function refreshAuth(){
+    let me=null,slow=false;
+    for(const token of tokens()){
+      try{
+        const r=await fetch('/ekodimission/board/api/me',{headers:{authorization:'Bearer '+token,accept:'application/json'},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
+        if(!r.ok){if(r.status>=500)slow=true;continue}
+        const d=await r.json();if(d.authenticated===true){me=d;break}
+      }catch{slow=true}
+    }
+    canManage=me?.manage===true;
+    const prepTab=tabs.find(t=>t.dataset.myTab==='prep');
+    if(prepTab)prepTab.hidden=!canManage;
+    if(me){
+      state.textContent=label(me.account)+' 계정으로 연결되어 있습니다.'+(canManage?' · 선교회 운영관리자':'');
+      state.dataset.state='in';login.hidden=true;
+    }else{
+      state.textContent=slow?'로그인 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.':'로그인하면 나의 참여와 정기참여 설정을 함께 볼 수 있습니다.';
+      state.dataset.state=slow?'error':'out';login.hidden=slow;
+    }
+    select(new URL(location.href).searchParams.get('tab')||currentTab());
+  }
+  function currentTab(){return tabs.find(t=>t.getAttribute('aria-selected')==='true')?.dataset.myTab||'saturday'}
+
+  // 이번 주 토요모임 요약과 라이브 버튼(모임 10분 전~2시간 30분 후에만 활성)
+  const liveLinks=[...root.querySelectorAll('[data-my-live]')];
+  let liveWindow=null;
+  function paintLive(){
+    const now=Date.now();
+    const night=nightPrayerOn(now);
+    const on=!!(liveWindow&&now>=liveWindow.from&&now<=liveWindow.to)||night;
+    for(const live of liveLinks){
+      live.className='my-live '+(on?'is-live':'is-waiting');
+      if(on){live.href='/ekodimission/live';live.removeAttribute('aria-disabled');live.removeAttribute('tabindex');live.textContent='● 라이브 시청'}
+      else{live.removeAttribute('href');live.setAttribute('aria-disabled','true');live.setAttribute('tabindex','-1');live.textContent='라이브 · 준비중'}
+    }
+  }
+  function nightPrayerOn(now){
+    // 일~목 23:30 시작, 다음날 00:40까지(서울 시간)
+    const k=new Date(now+9*3600e3),d=k.getUTCDay(),m=k.getUTCHours()*60+k.getUTCMinutes();
+    return (d<=4&&m>=23*60+20)||((d>=1&&d<=5)&&m<=40);
+  }
+  async function loadMeeting(){
+    try{
+      const r=await fetch('/ekodimission/board/api/saturday',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(9000)});
+      if(!r.ok)throw new Error(String(r.status));
+      const data=await r.json();const m=data.meeting||{};
+      const date=String(m.date||''),time=/^\d{2}:\d{2}$/.test(String(m.time||''))?m.time:'11:00';
+      const [h,mi]=time.split(':').map(Number);
+      const t=(h>=12?'오후 ':'오전 ')+(h%12||12)+':'+String(mi).padStart(2,'0');
+      const day=new Date(date+'T00:00:00Z');
+      const q=s=>root.querySelector(s);
+      if(!Number.isNaN(day.getTime()))q('[data-my-meeting-date]').textContent=day.toLocaleDateString('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'short'});
+      q('[data-my-meeting-time]').textContent=t;
+      if(m.title)q('[data-my-meeting-title]').textContent=m.title;
+      q('[data-my-meeting-meta]').textContent=String(m.venue||'에코디교회')+' · '+(m.status==='cancelled'?'이번 주 모임 쉼':'성경토론 · 식사 · 교제');
+      const detail=window.EKODI_MISSION_SATURDAY_DETAILS?.[date];
+      const dn=q('[data-my-meeting-detail]');if(detail){dn.textContent='세부활동 · '+detail;dn.hidden=false}
+      const start=Date.parse(date+'T'+time+':00+09:00');
+      liveWindow=m.status==='cancelled'||Number.isNaN(start)?null:{from:start-10*60e3,to:start+150*60e3};
+      paintLive();
+      void loadScripture(date);
+    }catch{
+      root.querySelector('[data-my-meeting-meta]').textContent='모임 정보를 잠시 불러오지 못했습니다. 아래 「이번 주 토요모임」에서 확인해 주세요.';
+    }
+  }
+  async function loadScripture(date){
+    try{
+      const r=await fetch('/api/public/scripture/common?date='+encodeURIComponent(date),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000)});
+      const d=r.ok?await r.json().catch(()=>null):null;
+      if(!(d?.found===true&&d.status==='approved'&&typeof d.passage==='string'&&d.passage.trim()))return;
+      const n=root.querySelector('[data-my-meeting-scripture]');
+      n.textContent='묵상 본문: '+d.passage.trim()+(d.title?' 「'+String(d.title)+'」':'');n.hidden=false;
+    }catch{}
+  }
+  setInterval(paintLive,30e3);
+  window.addEventListener('ekodi:mission-auth-changed',()=>void refreshAuth());
+  select(new URL(location.href).searchParams.get('tab')||'saturday');
+  paintLive();
+  void refreshAuth();
+  void loadMeeting();
+})();

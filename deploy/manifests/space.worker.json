@@ -745,6 +745,31 @@
         "rollbackVerify": false
       },
       {
+        "url": "https://ekodi.kr/ekodimission/my",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "나의 선교회 활동",
+          "data-mission-my",
+          "class=\"mission-site-header\"",
+          "data-mission-nav",
+          "/mission/assets/shell.css",
+          "/mission/assets/shell.js",
+          "/mission/assets/my.js",
+          "/mission/assets/my.css"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: ekodimission-public",
+          "x-ekodi-independent-site: true",
+          "x-ekodi-publication-status: published",
+          "x-robots-tag: noindex, nofollow, noarchive",
+          "cache-control: no-store"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/ekodimission/prayer",
         "statuses": [
           200

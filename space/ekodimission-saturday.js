@@ -5,6 +5,8 @@
     intro:'이번 주 토요모임은 제12회 사랑의 연탄 배달과 함께합니다. {time} 에코디교회에 모여 목포로 함께 이동하고, 오전 10시 연탄 배달(목포 서산초등학교 후문 집결) 뒤 공동식사와 묵상모임을 이어 갑니다. "모든 일을 사랑으로 행하라"(고전 16:14). 작업복과 목장갑을 준비해 주세요.'})});
   // Regular Saturdays that keep the usual meeting but add a detail activity inside 「내용」.
   const DETAIL_SATURDAYS=Object.freeze({'2026-12-12':'성탄축하 예배 및 행사 초대장 만들기'});
+  // Shared with the mission mypage so both show the same 세부활동.
+  window.EKODI_MISSION_SATURDAY_DETAILS=DETAIL_SATURDAYS;
   if(!root)return;
   const endpoint='/ekodimission/board/api/saturday';
   const form=root.querySelector('[data-mission-saturday-form]');
