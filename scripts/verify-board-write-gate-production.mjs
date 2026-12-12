@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { LIVE_BOARDS } from './verify-independent-board-live.mjs';
+import { CHEONGGYE_PUBLICATION_HOLD } from '../region-publication-hold.js';
 
 // Safe negative production probe: an empty JSON object cannot satisfy any
 // published post/comment schema, even if a login guard regresses.
@@ -46,6 +47,20 @@ export async function verifyBoardWriteGateProduction({
 } = {}) {
   const passed = [];
   for (const board of LIVE_BOARDS) {
+    // The owner's regional publication hold answers every board path with a
+    // private 404 before any board worker runs: an anonymous write cannot reach
+    // the board at all. Prove the hold instead of expecting a public board.
+    if (board.site === 'cheonggye' && CHEONGGYE_PUBLICATION_HOLD) {
+      for (const [path, method] of [[board.prefix + '/api/config', 'GET'], [board.prefix + '/api/posts', 'POST'], [board.prefix + '/api/posts/1/comments', 'POST']]) {
+        const held = await fetchJson(fetcher, new URL(path, origin).toString(), method);
+        assert.equal(held.status, 404, path + ' must stay behind the regional publication hold');
+        assert.equal(held.headers.get('x-ekodi-route'), 'regional-private-hold', path + ' hold route');
+        assert.equal(held.headers.get('x-ekodi-region-publication'), 'private-owner-release-required', path + ' hold marker');
+      }
+      passed.push({site: board.site, operation: 'post', status: 404, hold: true});
+      passed.push({site: board.site, operation: 'comment', status: 404, hold: true});
+      continue;
+    }
     const boardId = 'site:' + board.site + ':main';
     const configPath = board.prefix + '/api/config';
     const listPath = board.prefix + '/api/posts';
@@ -54,9 +69,15 @@ export async function verifyBoardWriteGateProduction({
     assert.equal(config.payload?.siteId, board.site);
     assert.equal(config.payload?.allowAnonymousWrite, false, configPath + ' must never advertise anonymous writing');
     const list = await fetchJson(fetcher, new URL(listPath, origin).toString());
-    assert.equal(list.status, 200, listPath + ' public read');
-    assert.equal(list.payload?.boardId, boardId, listPath + ' board identity');
-    assert.ok(Array.isArray(list.payload?.items), listPath + ' public list');
+    if (board.loginRequired) {
+      // Site access tiers: this board's list needs an EKODI login.
+      assert.equal(list.status, 401, listPath + ' login-required list');
+      assert.equal(list.payload?.error, 'authentication_required', listPath + ' login-required error');
+    } else {
+      assert.equal(list.status, 200, listPath + ' public read');
+      assert.equal(list.payload?.boardId, boardId, listPath + ' board identity');
+      assert.ok(Array.isArray(list.payload?.items), listPath + ' public list');
+    }
 
     const postUrl = new URL(listPath, origin).toString();
     requireDenied(await fetchJson(fetcher, postUrl, 'POST'), postUrl, 'authentication_required', boardId);
