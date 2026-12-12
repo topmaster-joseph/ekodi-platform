@@ -820,6 +820,17 @@
       "decided": "2026-12-09"
     },
     {
+      "id": "cf:wrangler.ministry-news.toml:0 0 1 * *",
+      "platform": "Cloudflare Worker",
+      "source": "wrangler.ministry-news.toml",
+      "name": "ekodi-ministry-news",
+      "cron": "0 0 1 * *",
+      "timezone": "UTC",
+      "purpose": "에코디 소식지 발행센터 — 중앙 AI가 사이트별 AI(에코디교회·에코디선교회·청계면상인회·EKODI 플랫폼)에게 지난달 소식지 초안 작성을 맡김(매달 1일 09:00 KST)",
+      "reason": "최고관리자 지시(2026-12-12): 사이트별 맞춤 소식지를 자동 생산하고 공개 전 검토. 월 1회 호수 단위라 매일 실행은 불필요하며, 같은 호는 한 번만 만들어 재실행해도 중복되지 않음. 공개는 사람이 검토 후 결정",
+      "decided": "2026-12-12"
+    },
+    {
       "id": "gha:ekodi-shorts-factory.yml:17 21 * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/ekodi-shorts-factory.yml",

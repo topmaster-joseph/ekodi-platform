@@ -45,6 +45,10 @@ export function createMemoryStore({ items = [], recipients = [] } = {}) {
     async updateRecipient(id, patch) { const r = db.recipients.find(x => x.id === id); if (!r) return null; Object.assign(r, copy(patch), { updatedAt: now() }); return copy(r); },
     async deleteRecipient(id) { db.recipients = db.recipients.filter(r => r.id !== id); },
 
+    async listNewsletters() { return (db.newsletters ||= []).slice().sort((a, b) => String(b.publishedAt || b.createdAt).localeCompare(String(a.publishedAt || a.createdAt))).map(copy); },
+    async getNewsletter(id) { return copy((db.newsletters ||= []).find(n => n.id === id) || null); },
+    async createNewsletter(n) { (db.newsletters ||= []).push(copy(n)); return copy(n); },
+    async updateNewsletter(id, patch) { const n = (db.newsletters ||= []).find(x => x.id === id); if (!n) return null; Object.assign(n, copy(patch)); return copy(n); },
     async listDispatches(limit = 200) { return db.dispatches.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, limit).map(copy); },
     async getDispatch(id) { return copy(db.dispatches.find(d => d.id === id) || null); },
     async createDispatch(dispatch) { db.dispatches.push(copy(dispatch)); return copy(dispatch); },
