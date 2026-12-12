@@ -9,6 +9,7 @@ import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js
 import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
+import { isCheckinPath, routeCheckin } from './checkin-route.js';
 import { isChurchesPath, routeChurches } from './churches-route.js';
 import { isChurchPreviewPath, routeChurchPreview } from './church-preview-route.js';
 import { isStatsPath, routeStats } from './stats-route.js';
@@ -601,6 +602,8 @@ async function routePlatform(request,env,ctx){
     // 모두의 AI 대응 진행현황·지역교육(공개, 읽기 전용): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isModuAiStatusPath(url.pathname)){const moduAi=await routeModuAiStatus(request);return injectEkodiShell(moduAi,'ekodi','public');}
     // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    // 공통 QR 출석체크(EKODI-PRESENCE-QR-001): 회원 체크인·관리자 QR 화면. 출석 데이터는 Presence API가 권한을 검증한다.
+    if(host===PUBLIC_HOST&&isCheckinPath(url.pathname))return routeCheckin(request);
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
     // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
     if(host===PUBLIC_HOST&&isChurchPreviewPath(url.pathname))return routeChurchPreview(request);
