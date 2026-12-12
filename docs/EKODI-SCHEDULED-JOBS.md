@@ -5,9 +5,9 @@
 
 - 기준일: 2026-12-06
 - 전체 예약작업: **77건** (GitHub Actions 60 · Cloudflare Worker 16 · Supabase 1)
-- 이유가 아직 확인되지 않은 항목: **38건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
-- 하루 실행 횟수(대략): GitHub Actions **738회**, Cloudflare Worker·Supabase **2262회**
-- 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(1440회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
+- 이유가 아직 확인되지 않은 항목: **36건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
+- 하루 실행 횟수(대략): GitHub Actions **738회**, Cloudflare Worker·Supabase **1110회**
+- 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(288회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
 
 ## 운영 원칙
@@ -22,7 +22,7 @@
 
 | 플랫폼 | 위치 | 작업 | 크론(UTC) | 한국시간 | 하루 실행 | 목적 | 이유·근거 |
 |---|---|---|---|---|---|---|---|
-| GitHub Actions | `.github/workflows/admin-availability-watch.yml` | Admin Availability Watch | `*/15 * * * *` | 15분마다 | 96 | 관리자 화면(ekodi.kr/admin) 접속 가능 여부 감시 | 확인필요 |
+| GitHub Actions | `.github/workflows/admin-availability-watch.yml` | Admin Availability Watch | `*/15 * * * *` | 15분마다 | 96 | 관리자 화면(ekodi.kr/admin) 접속 가능 여부 감시 | 2026-12-12 최고관리자: ekodi.kr 가용성 감시는 15분 주기를 유지한다. 30분으로 늦추면 멈춤을 알아차리는 시간이 두 배가 되고, 그렇게 얻는 절감은 하루 48회뿐이다. 자동 조절 대상에서 제외(schedule-governor-policy.json fixed). |
 | GitHub Actions | `.github/workflows/autonomous-discovery-cycle.yml` | EKODI Autonomous Discovery Cycle | `17 * * * *` | 매시 17분 | 24 | 자율 발견 주기 — 새 기술·개선 후보 수집 | 확인필요 |
 | GitHub Actions | `.github/workflows/autonomous-technology-radar.yml` | EKODI Autonomous Technology Radar | `23 21 * * 0` | 매주 월요일 06:23 | 0.14 | 주간 기술 레이더 — 신기술 평가 후보 정리 | 확인필요 |
 | GitHub Actions | `.github/workflows/backup-ekodi-core.yml` | Backup EKODI Core | `30 18 * * *` | 매일 03:30 | 1 | 핵심 데이터 정기 백업 | 이용이 가장 적은 새벽 03:30 KST에 실행 (시간 선택 근거 문서는 확인필요) |
@@ -85,7 +85,7 @@
 | Cloudflare Worker | `wrangler.api.toml` | ekodi-auth-api | `*/10 * * * *` | 10분마다 | 144 | 인증 API(ekodi-auth) 10분 주기 작업(알림·정리 등) | 확인필요 |
 | Cloudflare Worker | `wrangler.marketing-domains.development.toml` | ekodi-marketing-domain-api-development | `*/10 * * * *` | 10분마다 | 144 | 마케팅 도메인 API 개발환경 10분 주기 작업 | 개발 계정 — 운영 한도와 분리 (주기 근거 확인필요) |
 | Cloudflare Worker | `wrangler.marketing-domains.toml` | ekodi-marketing-domain-api | `*/10 * * * *` | 10분마다 | 144 | 마케팅 도메인 API 10분 주기 작업 | 확인필요 |
-| Cloudflare Worker | `wrangler.marketing-publishing.toml` | ekodi-marketing-publishing-api | `* * * * *` | 1분마다 | 1440 | 마케팅 예약 게시 실행(1분 주기) | 예약 게시 시각을 분 단위로 지키기 위함으로 보임 — 하루 1,440회 실행, 사용량 영향 검토 필요 (확인필요) |
+| Cloudflare Worker | `wrangler.marketing-publishing.toml` | ekodi-marketing-publishing-api | `*/5 * * * *` | 5분마다 | 288 | 마케팅 예약 게시 실행 | 2026-12-12 최고관리자: 예약 게시 정확도는 5분 이내면 충분하고 이 기능을 거의 사용하지 않는다. 1분 주기는 하루 1,440회로 전체 예약 실행의 절반이었다. |
 | Cloudflare Worker | `wrangler.publishing.toml` | ekodi-publishing | `40 0 * * *` | 매일 09:40 | 1 | 출판 AI 원고 초안 작업(PUBLISHING-AI-WEEKLY-001) | 무료 한도 초기화 직후 09:40 KST, 원고 초안은 무료 한도 안에서만 (파일 주석) |
 | Cloudflare Worker | `wrangler.qtin-order.toml` | ekodi-qtin-order | `0 15 * * *` | 매일 00:00 | 1 | 큐티인 공동구매 — 다음 호 준비(14~25일)·가격/표지 동기화·미결제 만료·오래된 개인정보 익명화 | 00:00 KST (파일 주석) |
 | Cloudflare Worker | `wrangler.qtin-order.toml` | ekodi-qtin-order | `0 3 * * *` | 매일 12:00 | 1 | 큐티인 공동구매 — 위와 같은 일일 처리 2회차 | 12:00 KST (파일 주석) |

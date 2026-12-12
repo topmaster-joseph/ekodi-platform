@@ -6,7 +6,15 @@
   "mode": "auto",
   "signals": {
     "source": "CF-QUOTA-001 (scripts/cloudflare-production-budget.mjs report: percent, state, skipNonessential)",
-    "pressure": { "elevatedPercent": 50, "highPercent": 70, "protectStates": ["protect", "exhausted", "critical"] },
+    "pressure": {
+      "elevatedPercent": 50,
+      "highPercent": 70,
+      "protectStates": [
+        "protect",
+        "exhausted",
+        "critical"
+      ]
+    },
     "recoverBelowPercent": 30
   },
   "rules": {
@@ -18,19 +26,124 @@
   },
   "fixed": {
     "description": "결제·주문·알림·백업·배포창·보안·DB 유지처럼 늦추면 피해가 생기는 작업은 자동 조절 대상에서 제외한다. 이 목록 밖의 작업만 아래 ladders로 조절한다.",
-    "examples": ["sites/ekodi-mall/api/wrangler.toml", "wrangler.qtin-order.toml", "wrangler.api.toml", ".github/workflows/backup-ekodi-core.yml", ".github/workflows/deploy-site-core.yml", ".github/workflows/supabase-free-plan-liveness.yml", "wrangler.publishing.toml"]
+    "examples": [
+      "sites/ekodi-mall/api/wrangler.toml",
+      "wrangler.qtin-order.toml",
+      "wrangler.api.toml",
+      ".github/workflows/backup-ekodi-core.yml",
+      ".github/workflows/deploy-site-core.yml",
+      ".github/workflows/supabase-free-plan-liveness.yml",
+      "wrangler.publishing.toml"
+    ]
   },
   "ladders": [
-    { "source": "wrangler.marketing-publishing.toml", "kind": "worker", "class": "publisher", "steps": ["* * * * *", "*/5 * * * *", "*/15 * * * *"], "note": "예약 게시 지연 최대 15분 허용" },
-    { "source": "wrangler.marketing-domains.toml", "kind": "worker", "class": "background", "steps": ["*/10 * * * *", "*/20 * * * *", "*/30 * * * *"] },
-    { "source": ".github/workflows/admin-availability-watch.yml", "kind": "github", "class": "watcher", "steps": ["*/15 * * * *", "*/30 * * * *"] },
-    { "source": ".github/workflows/watch-ekodi-church-source.yml", "kind": "github", "class": "watcher", "steps": ["*/15 * * * *", "*/30 * * * *", "7 * * * *"] },
-    { "source": ".github/workflows/reconcile-orchestrator-completions.yml", "kind": "github", "class": "background", "steps": ["*/15 * * * *", "*/30 * * * *"] },
-    { "source": ".github/workflows/autonomous-discovery-cycle.yml", "kind": "github", "class": "analysis", "steps": ["17 * * * *", "17 */2 * * *", "17 */4 * * *"] },
-    { "source": ".github/workflows/ecosystem-performance-watch.yml", "kind": "github", "class": "watcher", "steps": ["37 * * * *", "37 */2 * * *", "37 */4 * * *"] },
-    { "source": ".github/workflows/deploy-marketing-pages.yml", "kind": "github", "class": "background", "steps": ["23 * * * *", "23 */2 * * *", "23 */6 * * *"] },
-    { "source": ".github/workflows/deploy-ekodi-lab-homepage.yml", "kind": "github", "class": "background", "steps": ["37 */4 * * *", "37 */8 * * *", "37 */12 * * *"] },
-    { "source": ".github/workflows/github-governance-audit.yml", "kind": "github", "class": "analysis", "steps": ["17 */6 * * *", "17 */12 * * *"] },
-    { "source": ".github/workflows/configure-personal-ai-oauth.yml", "kind": "github", "class": "background", "steps": ["17 * * * *", "17 */3 * * *", "17 */6 * * *"] }
+    {
+      "source": "wrangler.marketing-publishing.toml",
+      "kind": "worker",
+      "class": "publisher",
+      "steps": [
+        "*/5 * * * *",
+        "*/15 * * * *"
+      ],
+      "note": "예약 게시 지연 최대 15분 허용",
+      "baselineDecision": "2026-12-12 최고관리자: 1분 주기는 더 쓰지 않는다. 기준을 5분으로 내려 조절기가 1분으로 되돌리지 못하게 한다."
+    },
+    {
+      "source": "wrangler.marketing-domains.toml",
+      "kind": "worker",
+      "class": "background",
+      "steps": [
+        "*/10 * * * *",
+        "*/20 * * * *",
+        "*/30 * * * *"
+      ]
+    },
+    {
+      "kind": "github",
+      "source": ".github/workflows/admin-availability-watch.yml",
+      "class": "watcher",
+      "steps": [
+        "*/15 * * * *"
+      ],
+      "ownerDecision": "2026-12-12 최고관리자: ekodi.kr 가용성 감시는 15분 주기를 유지한다. 단을 하나만 두어 조절기 관할 안에 있으면서도 늦춰지지 않게 한다 — 30분으로 늦추면 멈춤을 알아차리는 시간이 두 배가 되고, 그렇게 얻는 절감은 하루 48회뿐이다."
+    },
+    {
+      "source": ".github/workflows/watch-ekodi-church-source.yml",
+      "kind": "github",
+      "class": "watcher",
+      "steps": [
+        "*/15 * * * *",
+        "*/30 * * * *",
+        "7 * * * *"
+      ]
+    },
+    {
+      "source": ".github/workflows/reconcile-orchestrator-completions.yml",
+      "kind": "github",
+      "class": "background",
+      "steps": [
+        "*/15 * * * *",
+        "*/30 * * * *"
+      ]
+    },
+    {
+      "source": ".github/workflows/autonomous-discovery-cycle.yml",
+      "kind": "github",
+      "class": "analysis",
+      "steps": [
+        "17 * * * *",
+        "17 */2 * * *",
+        "17 */4 * * *"
+      ]
+    },
+    {
+      "source": ".github/workflows/ecosystem-performance-watch.yml",
+      "kind": "github",
+      "class": "watcher",
+      "steps": [
+        "37 * * * *",
+        "37 */2 * * *",
+        "37 */4 * * *"
+      ]
+    },
+    {
+      "source": ".github/workflows/deploy-marketing-pages.yml",
+      "kind": "github",
+      "class": "background",
+      "steps": [
+        "23 * * * *",
+        "23 */2 * * *",
+        "23 */6 * * *"
+      ]
+    },
+    {
+      "source": ".github/workflows/deploy-ekodi-lab-homepage.yml",
+      "kind": "github",
+      "class": "background",
+      "steps": [
+        "37 */4 * * *",
+        "37 */8 * * *",
+        "37 */12 * * *"
+      ]
+    },
+    {
+      "source": ".github/workflows/github-governance-audit.yml",
+      "kind": "github",
+      "class": "analysis",
+      "steps": [
+        "17 */6 * * *",
+        "17 */12 * * *"
+      ]
+    },
+    {
+      "source": ".github/workflows/configure-personal-ai-oauth.yml",
+      "kind": "github",
+      "class": "background",
+      "steps": [
+        "17 * * * *",
+        "17 */3 * * *",
+        "17 */6 * * *"
+      ]
+    }
   ]
 }
