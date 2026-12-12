@@ -3,10 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   checkScheduledCadence,
+  cronFiringTimes,
   expandCronField,
   firesAtLeastHourly,
+  gateFiringsPerDay,
+  gatesUnreachableBy,
   parseCron,
   registryCronFor,
+  tomlCrons,
   workflowScheduleCrons,
 } from '../scripts/scheduled-cadence-contract.mjs';
 
@@ -178,6 +182,57 @@ test('each of the three guarantees fails on its own, with its own message', () =
     source: COMPLETION_WORKFLOW,
   });
   assert.deepEqual(withoutFloor, [], 'atLeastHourly must default to off');
+});
+
+test('a missing crons declaration is not the same as a declared-empty one', () => {
+  // `crons = []` 는 "이 Worker 는 일부러 자기 크론을 갖지 않는다" 는 선언이고,
+  // 줄이 아예 없는 것은 "모른다" 다. 둘을 같은 빈 배열로 뭉개면, 선언이 지워져도
+  // "일부러 비웠다" 로 통과한다.
+  assert.equal(tomlCrons('name = "x"\n'), null, 'no declaration at all');
+  assert.equal(tomlCrons(''), null);
+  assert.equal(tomlCrons(undefined), null);
+  assert.deepEqual(tomlCrons('[triggers]\ncrons = []\n'), [], 'declared empty on purpose');
+  assert.deepEqual(tomlCrons('crons = ["*/5 * * * *"]\n'), ['*/5 * * * *']);
+  assert.deepEqual(tomlCrons('crons = ["0 * * * *", "30 * * * *"]\n'), ['0 * * * *', '30 * * * *']);
+  assert.deepEqual(tomlCrons('  crons = [ "17 * * * *" ]\n'), ['17 * * * *'], 'whitespace is not meaning');
+});
+
+test('cron firing times honour every field, and refuse an unreadable cron', () => {
+  // 2026-01-15 는 목요일(요일 4)·15일·1월이다.
+  assert.equal(cronFiringTimes('* * * * *').length, 1440);
+  assert.equal(cronFiringTimes('*/5 * * * *').length, 288);
+  assert.equal(cronFiringTimes('17 18 * * *').length, 1);
+  assert.equal(cronFiringTimes('* * * * 4').length, 1440, '목요일 크론은 기준일에 종일 돈다');
+  assert.equal(cronFiringTimes('* * * * 0').length, 0, '일요일 크론은 기준일에 돌지 않는다');
+  assert.equal(cronFiringTimes('* * 15 * *').length, 1440);
+  assert.equal(cronFiringTimes('* * 20 * *').length, 0);
+  assert.equal(cronFiringTimes('* * * 1 *').length, 1440);
+  assert.equal(cronFiringTimes('* * * 3 *').length, 0);
+  assert.equal(cronFiringTimes('@hourly'), null, 'an unreadable cron yields no times, not an empty day');
+  assert.equal(cronFiringTimes('*/5 * * *'), null);
+  // 다른 기준일을 주면 그 날로 판단한다.
+  assert.equal(cronFiringTimes('* * * * 0', '2026-01-18').length, 1440, '2026-01-18 은 일요일');
+});
+
+test('gate reachability names what a cadence would silently kill', () => {
+  const gates = {
+    everyFive: { ko: '5분마다', due: date => date.getUTCMinutes() % 5 === 2 },
+    onceADay: { ko: '하루 한 번', due: date => date.getUTCHours() === 18 && date.getUTCMinutes() === 17 },
+  };
+  assert.deepEqual(gatesUnreachableBy('* * * * *', gates), []);
+  assert.deepEqual(gatesUnreachableBy('*/5 * * * *', gates).map(row => row.gate).sort(),
+    ['everyFive', 'onceADay']);
+  assert.deepEqual(gatesUnreachableBy('*/5 * * * *', gates)[0],
+    { gate: 'everyFive', ko: '5분마다', cron: '*/5 * * * *' },
+    'the report must carry the gate name, its Korean label and the cron blamed');
+  assert.deepEqual(gatesUnreachableBy('@hourly', gates).map(row => row.gate), ['cron'],
+    'an unreadable cron is refused, never silently reachable');
+  assert.deepEqual(gateFiringsPerDay('* * * * *', gates), { everyFive: 288, onceADay: 1 });
+  assert.deepEqual(gateFiringsPerDay('*/5 * * * *', gates), { everyFive: 0, onceADay: 0 });
+  assert.deepEqual(gateFiringsPerDay('@hourly', gates), { everyFive: 0, onceADay: 0 });
+  // due() 가 없는 항목은 도달 가능으로 넘기지 않는다.
+  assert.deepEqual(gatesUnreachableBy('* * * * *', { broken: { ko: '망가진 조건' } }).map(row => row.gate),
+    ['broken']);
 });
 
 test('the real completion workflow and registry satisfy the contract today', () => {

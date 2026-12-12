@@ -112,6 +112,52 @@ export function workflowScheduleCrons(workflowText) {
     .filter(Boolean);
 }
 
+export function tomlCrons(tomlText) {
+  const line = /^\s*crons\s*=\s*\[([^\]]*)\]/m.exec(String(tomlText ?? ''));
+  if (!line) return null;
+  return [...line[1].matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
+}
+
+// Every moment of one UTC day at which `cron` fires. The day matters: a cron
+// narrowed to certain weekdays, days or months fires on some days and not
+// others, and a task gated to a minute that day never reaches is dead.
+export function cronFiringTimes(cron, day = '2026-01-15') {
+  const parsed = parseCron(cron);
+  if (!parsed) return null;
+  const times = [];
+  for (let hour = 0; hour < 24; hour += 1) {
+    if (!parsed.hour.has(hour)) continue;
+    for (let minute = 0; minute < 60; minute += 1) {
+      if (!parsed.minute.has(minute)) continue;
+      const at = new Date(`${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00Z`);
+      if (Number.isNaN(at.getTime())) return null;
+      if (!parsed.dayOfMonth.has(at.getUTCDate())) continue;
+      if (!parsed.month.has(at.getUTCMonth() + 1)) continue;
+      if (!parsed.dayOfWeek.has(at.getUTCDay())) continue;
+      times.push(at);
+    }
+  }
+  return times;
+}
+
+// A worker that rides one shared cron and then thins its own periodic work with
+// a minute condition dies silently when the two disagree: no error, the task
+// simply never runs again. `gates` is a map of {ko, due(date)}; this reports the
+// ones the given cron can never satisfy.
+export function gatesUnreachableBy(cron, gates = {}) {
+  const times = cronFiringTimes(cron);
+  if (!times) return [{ gate: 'cron', ko: '크론을 읽을 수 없음', cron }];
+  return Object.entries(gates)
+    .filter(([, gate]) => !times.some(at => gate?.due?.(at) === true))
+    .map(([name, gate]) => ({ gate: name, ko: String(gate?.ko || name), cron }));
+}
+
+export function gateFiringsPerDay(cron, gates = {}) {
+  const times = cronFiringTimes(cron) || [];
+  return Object.fromEntries(Object.entries(gates)
+    .map(([name, gate]) => [name, times.filter(at => gate?.due?.(at) === true).length]));
+}
+
 // Returns a list of failure messages; empty means the contract holds. Each
 // message names which of the three guarantees broke, so removing any one of
 // them cannot be mistaken for removing another.
