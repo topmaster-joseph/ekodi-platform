@@ -1,6 +1,6 @@
 {
-  "version": "1.27.12",
-  "effectiveDate": "2026-12-07",
+  "version": "1.27.13",
+  "effectiveDate": "2026-12-12",
   "status": "active",
   "title": "EKODI Platform Constitution",
   "principles": [
@@ -47,7 +47,8 @@
     "native-browser-execution-order-enforced",
     "canonical-auth-entrypoints-enforced",
     "multi-method-login-one-ekodi-id",
-    "attended-operator-browser-bounded"
+    "attended-operator-browser-bounded",
+    "unified-auth-id-only-consent-based-sharing"
   ],
   "architectureModel": {
     "registry": "governance/architecture/ekodi-os-architecture.json",
@@ -1630,5 +1631,52 @@
       "priceAndActivationApprovalRequired": true,
       "freeAlwaysAvailable": true
     }
+  },
+  "unifiedIdentityConsentSharingPolicy": {
+    "id": "UNIFIED-ID-CONSENT-SHARING-001",
+    "section": "3A-3",
+    "version": "1.27.13",
+    "status": "mandatory",
+    "scope": "all-current-and-future-ekodi-sites-workspaces-and-services",
+    "rules": {
+      "unifiedAuthSharesOnly": [
+        "ekodi_person_id",
+        "authentication_fact_and_method",
+        "session_security_state"
+      ],
+      "additionalInformationRequiresPerSitePerItemConsent": true,
+      "consentPersistsUntilWithdrawn": true,
+      "withdrawalStopsFutureSharingImmediately": true,
+      "withoutConsentSiteScopedDataAndPermissionsOnly": true,
+      "crossSiteVisibilityWithoutConsentForbidden": true,
+      "differentOperatorsAreThirdParties": true,
+      "refusalNeverBlocksLoginOrFreeAccess": true,
+      "sensitiveAndUniqueIdentifiersSeparateExplicitConsent": true,
+      "residentRegistrationNumberNeverShared": true,
+      "consentAndWithdrawalAudited": true,
+      "siteLeaveSeparateFromEkodiIdDeletion": true,
+      "administratorsCannotBypassSharingChoice": true
+    },
+    "thirdPartyConsentNotice": [
+      "recipient",
+      "purpose",
+      "items",
+      "retention_period",
+      "right_to_refuse_and_consequence"
+    ],
+    "legalBasis": [
+      "PIPA Art.15",
+      "PIPA Art.17",
+      "PIPA Art.22",
+      "PIPA Art.23",
+      "PIPA Art.24",
+      "PIPA Enforcement Decree Art.17"
+    ],
+    "finalAuthority": "ekodi_platform_super_administrator",
+    "enforcement": [
+      "scripts/validate-constitution.mjs",
+      "test/unified-identity-consent-sharing.test.mjs"
+    ],
+    "rollback": "Revert the amendment PR and restore constitution v1.27.12; no data migration included."
   }
 }
