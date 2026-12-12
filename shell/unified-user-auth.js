@@ -72,7 +72,7 @@ function siteSubject(){
   const explicit=String(document.documentElement.dataset.ekodiSiteSubject||document.body?.dataset?.ekodiSiteSubject||'').trim().toLowerCase();
   if(explicit)return explicit;
   const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
-  const aliases={ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodichurch:'ekodi-church',church:'ekodi-church',ekodilab:'ekodi-lab',lab:'ekodi-lab',cheonggye:'cgma','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
+  const aliases={ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodichurch:'ekodi-church',church:'ekodi-church',ekodilab:'ekodi-lab',lab:'ekodi-lab',cheonggye:'cheonggye-local','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
   if(!first||['my','auth','admin','api','shell','privacy','terms'].includes(first))return '';
   return /^[a-z0-9][a-z0-9-]{0,60}$/.test(aliases[first]||first)?aliases[first]||first:'';
 }

@@ -80,25 +80,35 @@ export function mountChurchAdminNavigation(options){
   // A tab may name its single owning surface (e.g. 예배준비실 in the church member page).
   const href = tab=>tab.href||base+'/'+tab.key;
   const activeGroup=visible.find(group=>group.tabs.some(tab=>tab.key===activeKey&&tab.owner===activeOwner))||visible.find(group=>(group.aliases||[]).includes(activeKey));
-  // Project the same authorized routes under two clear, non-clickable sections.
-  // Keep Service Settings within Common Menu without duplicating its destination.
+  // SITE-MY-DEDICATED-MENU-001 (2026-12-12 소유자 지시): 전용메뉴는 마이페이지 쪽, 공통메뉴는 사이트 관리자 쪽.
+  // 공통메뉴 화면(사이트 관리)에서는 공통메뉴만 보이고 전용메뉴는 「마이페이지에서 열기」 한 줄로 넘긴다.
+  // 전용메뉴 화면(마이페이지 업무)에서는 권한 있는 전용메뉴만 보이고 공통메뉴는 「사이트관리」 한 줄로 넘긴다.
+  const myHref=options.myHref||String(base).replace(/\/admin\/?$/,'')+'/my/';
+  const myContext=Boolean(activeGroup&&activeGroup.scope==='dedicated');
+  if(typeof document!=='undefined'&&document.documentElement&&document.documentElement.dataset)document.documentElement.dataset.ekodiAdminMenuContext=myContext?'my':'admin';
   const settings=visible.find(group=>group.id==='services'&&group.scope==='common');
-  const groupsInOrder=[
-    ...(settings?[settings]:[]),
-    ...visible.filter(group=>group.scope==='common'&&group.id!=='services'),
-    ...visible.filter(group=>group.scope==='dedicated')
-  ];
-  let currentScope='';
-  for(const group of groupsInOrder){
-    if(group.scope!==currentScope){
-      const heading=document.createElement('div');
-      heading.className='church-admin-nav-heading';
-      heading.textContent=group.scope==='common'?'공통메뉴':'전용메뉴';
-      heading.setAttribute('role','heading');
-      heading.setAttribute('aria-level','2');
-      root.append(heading);
-      currentScope=group.scope;
-    }
+  // Keep Service Settings first within Common Menu without duplicating its destination.
+  const groupsInOrder=[...(settings?[settings]:[]),...visible.filter(group=>group.scope==='common'&&group.id!=='services'),...visible.filter(group=>group.scope==='dedicated')];
+  const commonGroups=groupsInOrder.filter(group=>group.scope==='common');
+  const dedicatedGroups=groupsInOrder.filter(group=>group.scope==='dedicated');
+  const usable=list=>list.filter(group=>group.tabs.length);
+  const addHeading=text=>{
+    const heading=document.createElement('div');
+    heading.className='church-admin-nav-heading';
+    heading.textContent=text;
+    heading.setAttribute('role','heading');
+    heading.setAttribute('aria-level','2');
+    root.append(heading);
+  };
+  const addHandoff=(text,target,kind,title)=>{
+    const link=document.createElement('a');
+    link.href=target;link.textContent=text;
+    link.dataset.adminNavGroup=kind;
+    link.classList.add('church-admin-nav-handoff');
+    if(title)link.setAttribute('title',title);
+    root.append(link);
+  };
+  const addGroup=group=>{
     const selected=group===activeGroup;
     const first=selected?group.tabs.find(tab=>tab.key===activeKey&&tab.owner===activeOwner):group.tabs[0];
     const link=document.createElement(first?'a':'span');
@@ -113,6 +123,17 @@ export function mountChurchAdminNavigation(options){
       link.setAttribute('title','현재 권한 또는 서비스설정에서 사용할 수 없는 메뉴');
     }
     root.append(link);
+  };
+  if(myContext){
+    addHeading('마이페이지 · 전용메뉴');
+    addHandoff('마이페이지',myHref,'my-home','내 마이페이지로 돌아갑니다');
+    for(const group of dedicatedGroups)addGroup(group);
+    const commonEntry=usable(commonGroups)[0];
+    if(commonEntry){addHeading('공통메뉴');addHandoff('사이트관리',href(commonEntry.tabs[0]),'admin-common','공통메뉴(사이트 운영)는 사이트관리에서 다룹니다');}
+  }else{
+    if(commonGroups.length)addHeading('공통메뉴');
+    for(const group of commonGroups)addGroup(group);
+    if(usable(dedicatedGroups).length){addHeading('전용메뉴');addHandoff('마이페이지에서 열기',myHref+'#site-member-menu','my-dedicated','전용메뉴는 마이페이지에서 권한에 맞게 보입니다');}
   }
   if(activeGroup&&activeGroup.tabs.length>1){
     tabsRoot.hidden=false;
@@ -135,6 +156,8 @@ html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav .church-admin-na
 html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav .church-admin-nav-heading:first-child{margin-top:0;padding-top:0;border-top:0}
 html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav a{font-size:13px;min-height:37px;line-height:1.4;word-break:keep-all;overflow-wrap:normal}
 html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav a.active{font-weight:800}
+html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav a.church-admin-nav-handoff{color:#1f4f9a;font-weight:700}
+html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav a.church-admin-nav-handoff[data-admin-nav-group="my-dedicated"]::after,html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav a.church-admin-nav-handoff[data-admin-nav-group="admin-common"]::after{content:' →'}
 html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav .church-admin-nav-unavailable{display:flex;align-items:center;min-height:37px;padding:8px 10px;color:#8b95a6;font-size:13px;line-height:1.4;opacity:.7;cursor:not-allowed;user-select:none}
 html[data-ekodi-church-unified-admin="true"] .sidebar #adminNav .church-admin-nav-unavailable[aria-disabled="true"]{pointer-events:none}
 html[data-ekodi-church-unified-admin="true"] main{position:relative;min-width:0;padding:10px clamp(12px,2.2vw,28px) 22px}

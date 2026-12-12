@@ -67,17 +67,41 @@ test('scheduler helpers preserve recurrence and bounded retry behavior', () => {
   assert.equal(safeUrl('https://example.com/a'),'https://example.com/a');
 });
 
-test('staging is read-only while production owns the one-minute scheduler', async () => {
-  const [staging,production] = await Promise.all([
+test('staging is read-only while production owns the scheduler', async () => {
+  // 이 시험의 주제는 '누가 스케줄러를 소유하는가' 이지 '몇 분마다 도는가' 가 아니다.
+  //
+  // 2026-12-12: 본래 여기서 crons = ["* * * * *"] 를 그대로 못박고 있었다. 그래서
+  // 예약주기 조절기(EKODI-SCHED-GOVERNOR-001)가 Cloudflare 사용량 18%(high)를 보고
+  // 주기를 완화하려 하자 이 시험이 막았다. 소유를 지키려던 단언이 주기까지 얼어붙여,
+  // 하루 1,440회를 줄이려는 판단을 통과시키지 못했다.
+  //
+  // 소유자 결정 2026-12-12: 예약 게시는 5분 이내면 충분하며 현재 거의 사용하지 않는다.
+  //
+  // 그래서 소유는 더 엄격하게(스테이징에 스케줄러가 없는지까지) 보고, 주기는 등록부가
+  // 정하도록 맡긴다. 주기를 바꾸려면 등록부를 함께 고쳐야 하므로 조용히 바뀌지 않는다.
+  const [staging, production, registryJson] = await Promise.all([
     read('wrangler.marketing-publishing.staging.toml'),
     read('wrangler.marketing-publishing.toml'),
+    read('config/scheduled-jobs-registry.json'),
   ]);
   assert.match(staging, /ALLOW_MUTATIONS = "false"/);
   assert.doesNotMatch(staging, /\[\[d1_databases\]\]/, 'development staging must not bind production D1');
   assert.doesNotMatch(staging, /marketing-publish-api\.ekodi\.kr/);
+  // 소유를 실제로 건다 — 스테이징에도 스케줄러가 있으면 둘이 같은 일을 한다.
+  // 이전 시험은 이것을 보지 않았다.
+  assert.doesNotMatch(staging, /^\s*crons\s*=/m, 'staging must not own a scheduler');
+
   assert.match(production, /\[\[d1_databases\]\]/);
   assert.match(production, /marketing-publish-api\.ekodi\.kr/);
-  assert.match(production, /crons = \["\* \* \* \* \*"\]/);
+  const cron = production.match(/crons = \["([^"]+)"\]/);
+  assert.ok(cron, 'production must own the scheduler');
+
+  // 주기는 등록부에 기록된 값과 같아야 한다(EKODI-SCHED-REGISTRY-001).
+  const entry = JSON.parse(registryJson).jobs
+    .find(job => job.source === 'wrangler.marketing-publishing.toml');
+  assert.ok(entry, '예약 작업 등록부에 이 스케줄러가 없다');
+  assert.equal(entry.cron, cron[1],
+    '운영 주기와 등록부 기록이 다르다 — 주기를 바꿀 때는 등록부도 함께 고쳐야 한다');
 });
 
 
