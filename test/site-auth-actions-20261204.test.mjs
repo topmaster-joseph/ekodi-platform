@@ -27,14 +27,14 @@ function fakeDb({ grantRole = null } = {}) {
   };
 }
 
-async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin = false, token = 'tkn' } = {}) {
+async function access({ subject = 'ekodichurch', grantRole = null, platformAdmin = false, token = 'tkn', contexts = [] } = {}) {
   const original = globalThis.fetch;
   globalThis.fetch = async url => {
     const href = String(url);
     const reply = body => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
     if (href.endsWith('/auth/v1/user')) return reply(USER);
     if (href.includes('/access-api/platform-authority')) return reply({ ok: true, platformAdmin });
-    if (href.includes('current_site_activity_contexts')) return reply([]);
+    if (href.includes('current_site_activity_contexts')) return reply(contexts);
     throw new Error('unexpected ' + href);
   };
   try {
@@ -77,6 +77,23 @@ test('없는 사이트는 관리 화면을 주지 않지만 최고관리자 여�
   assert.equal(result.body.canManage, false);
   assert.equal(result.body.adminUrl, null);
   assert.equal(result.body.platformAdmin, true);
+});
+
+test('서비스 사이트(공방 등)에서도 최고관리자는 사이트관리+전체관리, 그 사이트 관리자는 사이트관리만 (ADMIN-SITE-SCOPED-001)', async () => {
+  const sup = await access({ subject: 'gongbang', platformAdmin: true });
+  assert.deepEqual([sup.body.canManage, sup.body.adminUrl, sup.body.platformAdmin], [true, '/gongbang/admin', true]);
+  const member = await access({ subject: 'gongbang' });
+  assert.deepEqual([member.body.canManage, member.body.adminUrl, member.body.platformAdmin], [false, null, false]);
+  const siteAdmin = await access({ subject: 'insurance', contexts: [{ tenant: 'insurance', authorization_role: 'owner' }] });
+  assert.deepEqual([siteAdmin.body.canManage, siteAdmin.body.adminUrl, siteAdmin.body.platformAdmin], [true, '/insurance/admin', false]);
+  const otherSite = await access({ subject: 'insurance', contexts: [{ tenant: 'singles', authorization_role: 'owner' }] });
+  assert.equal(otherSite.body.canManage, false, '다른 사이트 권한으로는 보이지 않는다');
+  const alias = await access({ subject: 'cheonggyepass', platformAdmin: true });
+  assert.equal(alias.body.adminUrl, '/cgpass/admin');
+  for (const platformOnly of ['invest', 'ekodipay', 'edu', 'books']) {
+    const r = await access({ subject: platformOnly, platformAdmin: true });
+    assert.equal(r.body.adminUrl, null, `${platformOnly}: 플랫폼 /admin 으로 가는 경로는 사이트관리로 보이지 않는다`);
+  }
 });
 
 test('공통 헤더: 로그인 / 이름 · 사이트관리(권한자만) · 전체관리(최고관리자만) · 로그아웃', () => {

@@ -25,6 +25,20 @@ const CANONICAL_PATHS=Object.freeze({
   'ekodi-cafe':'/cafe',
   cgma:'/cgma',
 });
+// ADMIN-SITE-SCOPED-001 (owner 2026-12-12): every site is managed inside that site at /{site}/admin.
+// Service sites that are not workspace tenants still have their own site admin; the shared header
+// must offer 사이트관리 there too. Paths verified live on 2026-12-12 (200 site-admin pages, or the
+// site's own staff desk). Paths that redirect into the platform /admin (invest, ekodipay, books, edu)
+// are deliberately absent: they are not site-scoped admins.
+export const SERVICE_SITE_ADMIN_PATHS=Object.freeze({
+  gongbang:'/gongbang/admin',insurance:'/insurance/admin',singles:'/singles/admin',seonammedi:'/seonammedi/admin',
+  live:'/live/admin',work:'/work/admin',mail:'/mail/admin',volunteer:'/volunteer/admin',cgpass:'/cgpass/admin',
+  cheonggyepass:'/cgpass/admin','ai-agency':'/ai-agency/admin',ekodimall:'/ekodimall/admin',mall:'/ekodimall/admin',
+  funding:'/funding/admin',homepage:'/homepage/admin',hammu:'/hammu/admin',sosik:'/sosik/admin',qtin:'/qtin/admin',
+  publishing:'/publishing/admin',ekodimission:'/ekodimission/admin',mission:'/mission/admin','business-coop':'/business-coop/admin',
+  bnslove:'/bnslove/admin',mnubiz:'/mnubiz/admin',jubilee:'/jubilee/admin',open:'/open/admin',cmpmyi:'/cmpmyi/admin',
+  bbqcg:'/bbqcg/admin',jadam:'/jadam/admin',pizzamaru:'/pizzamaru/admin',yogurt:'/yogurt/admin',
+});
 const clean=(value,max=240)=>String(value??'').trim().slice(0,max);
 const nowIso=()=>new Date().toISOString();
 function parse(value,fallback={}){try{return JSON.parse(value||'')}catch{return fallback}}
@@ -214,8 +228,14 @@ export async function handleSiteChromeApi(request,env){
     const tenant=await tenantForSubject(env,subjectKey);
     const platformAdmin=await isPlatformAdmin(who);
     const active=Boolean(tenant&&tenant.status==='active');
-    const manage=active&&(platformAdmin||await canManage(env,who,tenant));
-    return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?`${canonicalPath(tenant.slug)}/admin`:null},200,'private, no-store');
+    if(active){
+      const manage=platformAdmin||await canManage(env,who,tenant);
+      return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?`${canonicalPath(tenant.slug)}/admin`:null},200,'private, no-store');
+    }
+    // Service site without a workspace tenant: super admins and that site's own managers (site activity contexts).
+    const servicePath=Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,subjectKey)?SERVICE_SITE_ADMIN_PATHS[subjectKey]:'';
+    const manage=Boolean(servicePath)&&(platformAdmin||await canManageViaContexts(who,{slug:subjectKey}));
+    return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?servicePath:null},200,'private, no-store');
   }
   const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
   if(!(await canManage(env,who,tenant)))return json({error:'SUBJECT_FORBIDDEN'},403);
