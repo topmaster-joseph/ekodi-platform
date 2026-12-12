@@ -1,0 +1,103 @@
+{
+  "contract": "ekodi.capability-sample.v1",
+  "runner": "capability-sample-runtime.js runCapabilitySample (synthetic_only, no side effects)",
+  "runAt": "2026-12-12T15:05:07.989Z",
+  "runs": {
+    "small-business-campaign-kit": [
+      {
+        "runId": "sample-small-business-campaign-kit-99d3cffb0812",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.924Z",
+        "passedModules": 3,
+        "moduleCount": 3,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      },
+      {
+        "runId": "sample-small-business-campaign-kit-fe4c2a20ec4b",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.941Z",
+        "passedModules": 3,
+        "moduleCount": 3,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      },
+      {
+        "runId": "sample-small-business-campaign-kit-1615859e4dbc",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.946Z",
+        "passedModules": 3,
+        "moduleCount": 3,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      }
+    ],
+    "multilingual-event-kit": [
+      {
+        "runId": "sample-multilingual-event-kit-fcfe4cd51ee3",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.953Z",
+        "passedModules": 4,
+        "moduleCount": 4,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      },
+      {
+        "runId": "sample-multilingual-event-kit-15c5a944710b",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.959Z",
+        "passedModules": 4,
+        "moduleCount": 4,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      },
+      {
+        "runId": "sample-multilingual-event-kit-8bf892d78d71",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.965Z",
+        "passedModules": 4,
+        "moduleCount": 4,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      }
+    ],
+    "official-update-brief": [
+      {
+        "runId": "sample-official-update-brief-9efe4d8de58a",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.972Z",
+        "passedModules": 5,
+        "moduleCount": 5,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      },
+      {
+        "runId": "sample-official-update-brief-af74a1daa6e8",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.978Z",
+        "passedModules": 5,
+        "moduleCount": 5,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      },
+      {
+        "runId": "sample-official-update-brief-9bb0bdbfd1ce",
+        "state": "sample_verified",
+        "generatedAt": "2026-12-12T15:05:07.984Z",
+        "passedModules": 5,
+        "moduleCount": 5,
+        "missing": [],
+        "syntheticOnly": true,
+        "productionMutation": false
+      }
+    ]
+  }
+}

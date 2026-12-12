@@ -38,5 +38,194 @@
     },
     "serviceRegistrationDecision": "approved"
   },
-  "records": {}
+  "records": {
+    "print": {
+      "status": "approved",
+      "existingCapabilitySearch": {
+        "completed": true,
+        "consideredCapabilityIds": [
+          "creator.visual",
+          "business.marketing",
+          "commerce.market",
+          "core.documents"
+        ]
+      },
+      "capabilityGap": {
+        "exists": false,
+        "foundryModuleIds": []
+      },
+      "sampleValidation": {
+        "syntheticOnly": true,
+        "recipeIds": [
+          "small-business-campaign-kit"
+        ],
+        "verifiedRunIds": [
+          "sample-small-business-campaign-kit-99d3cffb0812",
+          "sample-small-business-campaign-kit-fe4c2a20ec4b",
+          "sample-small-business-campaign-kit-1615859e4dbc"
+        ],
+        "evidenceFile": "docs/evidence/service-registration-20261213/sample-runs.json"
+      },
+      "demandEvidence": {
+        "type": "explicit-user-request",
+        "ref": "owner directive 2026-12-07: 에코디인쇄(ekodi.kr/print) 원스톱 서비스 구축 지시; 2026-12-08 단가·주문 흐름 결정"
+      },
+      "humanPackagingReview": {
+        "approved": true,
+        "authority": "ekodi_platform_super_administrator",
+        "ref": "chat: EKODI 최고관리자(정찬균) 2026-12-13T00:03+09:00 '올려', 01:03 '계속해'(증빙 기록 명시 승인) — 인쇄·홈페이지·동행·모두의 AI·공방 정식 서비스 등록 승인 (Claude session_01VMWfJXMVLK4hBgmvu5WrDp)"
+      },
+      "serviceRegistrationDecision": "approved"
+    },
+    "homepage": {
+      "status": "approved",
+      "existingCapabilitySearch": {
+        "completed": true,
+        "consideredCapabilityIds": [
+          "core.public-site",
+          "business.marketing",
+          "community.site-board"
+        ]
+      },
+      "capabilityGap": {
+        "exists": false,
+        "foundryModuleIds": []
+      },
+      "sampleValidation": {
+        "syntheticOnly": true,
+        "recipeIds": [
+          "small-business-campaign-kit"
+        ],
+        "verifiedRunIds": [
+          "sample-small-business-campaign-kit-99d3cffb0812",
+          "sample-small-business-campaign-kit-fe4c2a20ec4b",
+          "sample-small-business-campaign-kit-1615859e4dbc"
+        ],
+        "evidenceFile": "docs/evidence/service-registration-20261213/sample-runs.json"
+      },
+      "demandEvidence": {
+        "type": "explicit-user-request",
+        "ref": "owner directive: 유료 홈페이지 구독 ekodi.kr/homepage 운영(BBQ 무안청계점 등), 2026-12-09 EKODI CHURCH를 홈페이지 구독 '교회' 유형으로 통합"
+      },
+      "humanPackagingReview": {
+        "approved": true,
+        "authority": "ekodi_platform_super_administrator",
+        "ref": "chat: EKODI 최고관리자(정찬균) 2026-12-13T00:03+09:00 '올려', 01:03 '계속해'(증빙 기록 명시 승인) — 인쇄·홈페이지·동행·모두의 AI·공방 정식 서비스 등록 승인 (Claude session_01VMWfJXMVLK4hBgmvu5WrDp)"
+      },
+      "serviceRegistrationDecision": "approved"
+    },
+    "singles": {
+      "status": "approved",
+      "existingCapabilitySearch": {
+        "completed": true,
+        "consideredCapabilityIds": [
+          "community.events",
+          "community.membership",
+          "core.communication"
+        ]
+      },
+      "capabilityGap": {
+        "exists": false,
+        "foundryModuleIds": []
+      },
+      "sampleValidation": {
+        "syntheticOnly": true,
+        "recipeIds": [
+          "multilingual-event-kit"
+        ],
+        "verifiedRunIds": [
+          "sample-multilingual-event-kit-fcfe4cd51ee3",
+          "sample-multilingual-event-kit-15c5a944710b",
+          "sample-multilingual-event-kit-8bf892d78d71"
+        ],
+        "evidenceFile": "docs/evidence/service-registration-20261213/sample-runs.json"
+      },
+      "demandEvidence": {
+        "type": "explicit-user-request",
+        "ref": "owner directive 2026-10-27 에코디 동행 회원서비스 개통 지시, 2026-11-04 공개 개통 결정(운영자 성인 확인)"
+      },
+      "humanPackagingReview": {
+        "approved": true,
+        "authority": "ekodi_platform_super_administrator",
+        "ref": "chat: EKODI 최고관리자(정찬균) 2026-12-13T00:03+09:00 '올려', 01:03 '계속해'(증빙 기록 명시 승인) — 인쇄·홈페이지·동행·모두의 AI·공방 정식 서비스 등록 승인 (Claude session_01VMWfJXMVLK4hBgmvu5WrDp)"
+      },
+      "serviceRegistrationDecision": "approved"
+    },
+    "ai": {
+      "status": "approved",
+      "existingCapabilitySearch": {
+        "completed": true,
+        "consideredCapabilityIds": [
+          "core.interpreter",
+          "knowledge.research",
+          "learning.coach",
+          "core.documents"
+        ]
+      },
+      "capabilityGap": {
+        "exists": false,
+        "foundryModuleIds": []
+      },
+      "sampleValidation": {
+        "syntheticOnly": true,
+        "recipeIds": [
+          "official-update-brief"
+        ],
+        "verifiedRunIds": [
+          "sample-official-update-brief-9efe4d8de58a",
+          "sample-official-update-brief-af74a1daa6e8",
+          "sample-official-update-brief-9bb0bdbfd1ce"
+        ],
+        "evidenceFile": "docs/evidence/service-registration-20261213/sample-runs.json"
+      },
+      "demandEvidence": {
+        "type": "explicit-user-request",
+        "ref": "owner directive 2026-12-03/05: EKODI 모두의 AI(ekodi.kr/ai, /ai/interpreter, /ai/support) 공식 서비스 구축·대응 전략 전체 승인"
+      },
+      "humanPackagingReview": {
+        "approved": true,
+        "authority": "ekodi_platform_super_administrator",
+        "ref": "chat: EKODI 최고관리자(정찬균) 2026-12-13T00:03+09:00 '올려', 01:03 '계속해'(증빙 기록 명시 승인) — 인쇄·홈페이지·동행·모두의 AI·공방 정식 서비스 등록 승인 (Claude session_01VMWfJXMVLK4hBgmvu5WrDp)"
+      },
+      "serviceRegistrationDecision": "approved"
+    },
+    "gongbang": {
+      "status": "approved",
+      "existingCapabilitySearch": {
+        "completed": true,
+        "consideredCapabilityIds": [
+          "creator.visual",
+          "creator.writing",
+          "learning.coach",
+          "commerce.market"
+        ]
+      },
+      "capabilityGap": {
+        "exists": false,
+        "foundryModuleIds": []
+      },
+      "sampleValidation": {
+        "syntheticOnly": true,
+        "recipeIds": [
+          "small-business-campaign-kit"
+        ],
+        "verifiedRunIds": [
+          "sample-small-business-campaign-kit-99d3cffb0812",
+          "sample-small-business-campaign-kit-fe4c2a20ec4b",
+          "sample-small-business-campaign-kit-1615859e4dbc"
+        ],
+        "evidenceFile": "docs/evidence/service-registration-20261213/sample-runs.json"
+      },
+      "demandEvidence": {
+        "type": "explicit-user-request",
+        "ref": "owner directive 2026-12-06: 에코디공방(ekodi.kr/gongbang, 공식 구축 이슈 #11160) 구축·실서비스 운영 지시"
+      },
+      "humanPackagingReview": {
+        "approved": true,
+        "authority": "ekodi_platform_super_administrator",
+        "ref": "chat: EKODI 최고관리자(정찬균) 2026-12-13T00:03+09:00 '올려', 01:03 '계속해'(증빙 기록 명시 승인) — 인쇄·홈페이지·동행·모두의 AI·공방 정식 서비스 등록 승인 (Claude session_01VMWfJXMVLK4hBgmvu5WrDp)"
+      },
+      "serviceRegistrationDecision": "approved"
+    }
+  }
 }
