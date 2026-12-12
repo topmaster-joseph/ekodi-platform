@@ -179,10 +179,11 @@ async function syncAll(){
   $('syncGoogle').disabled=true;$('googleStatus').dataset.sticky='1';
   try{
     const id=Number($('googleAccount').value);if(id&&id!==state.google.linkedAccountId)await link(id);
-    const total={pulled:0,created:0,updated:0,deleted:0,removed:0};
-    for(let round=1;round<=25;round+=1){
+    const total={pulled:0,created:0,updated:0,deleted:0,removed:0};let waits=0;
+    for(let round=1;round<=40;round+=1){
       status('googleStatus',`동기화 중… (${round}회차, 가져옴 ${total.pulled}건)`);
       const r=await api('/api/contacts/google/sync',{method:'POST',body:'{}'});
+      if(r.busy){status('googleStatus','다른 동기화가 진행 중이라 잠시 기다립니다…');await new Promise(res=>setTimeout(res,4000));round-=1;if(++waits>30)throw new Error('동기화가 오래 걸리고 있습니다. 잠시 뒤 다시 눌러 주세요.');continue}
       for(const k of Object.keys(total))total[k]+=Number(r[k]||0);
       if(r.complete)break;
     }
