@@ -27,3 +27,8 @@ test('header links switch tabs in place so header and tab menu stay', async()=>{
   const sat=await read('space/ekodimission-saturday.js');
   assert.ok(sat.indexOf('window.EKODI_MISSION_SATURDAY_DETAILS=DETAIL_SATURDAYS')<sat.indexOf('if(!root)return;'));
 });
+
+test('mypage HTML carries no 준비중 text (production verifier rule); the live label is painted by script', async()=>{
+  const page=await read('space/ekodimission-my.page');
+  assert.doesNotMatch(page,/준비\s*중/);
+});
