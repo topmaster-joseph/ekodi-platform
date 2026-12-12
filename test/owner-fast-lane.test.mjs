@@ -93,7 +93,7 @@ test('task submission is wired to the lane and records an audit event', () => {
 test('constitution records the bounded fast lane', () => {
   const constitution = JSON.parse(readFileSync(new URL('../governance/constitution/constitution.json', import.meta.url), 'utf8'));
   const policy = constitution.superAdminFastLanePolicy;
-  assert.equal(constitution.version, '1.27.12');
+  assert.equal(constitution.version, '1.27.13');
   assert.equal(policy.bodyProvidedAuthorityAccepted, false);
   assert.deepEqual(policy.removed, ['human_approval_wait']);
   for (const kept of ['required_ci', 'guarded_staging_and_production_lane', 'production_verification', 'automatic_rollback']) assert.ok(policy.retained.includes(kept));
