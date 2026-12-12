@@ -10,7 +10,7 @@
 // - Public promotional pages are left untouched for SEO/AEO, accessibility and
 //   payment-review visibility. Inputs, textareas and contenteditable stay copyable.
 
-export const CONTENT_PROTECTION_VERSION='v3';
+export const CONTENT_PROTECTION_VERSION='v4';
 export const CONTENT_GUARD_SCRIPT_PATH='/__ekodi/content-guard.js';
 export const CONTENT_GUARD_STYLE_PATH='/__ekodi/content-guard.css';
 const ADMIN_SEGMENT=/(^|\/)admin(?:\/|$)/i;
@@ -151,7 +151,7 @@ const CONTENT_GUARD_CLIENT_SOURCE=String.raw`function contentGuardClient(){
   ['contextmenu','copy','cut','dragstart','selectstart'].forEach(function(type){doc.addEventListener(type,block,true);});
   var shield=null,timer=0;
   // 관리자 문서 편집기의 [인쇄]처럼 페이지가 명시적으로 허용한 인쇄는 막지 않는다(body.ekodi-allow-print).
-  function printAllowed(){return Boolean(doc.body&&doc.body.classList.contains('ekodi-allow-print'));}
+  function printAllowed(){return trusted()||Boolean(doc.body&&doc.body.classList.contains('ekodi-allow-print'));}
   function showShield(ms){
     if(printAllowed())return;
     root.classList.add('ekodi-cg-shielded');
@@ -162,15 +162,18 @@ const CONTENT_GUARD_CLIENT_SOURCE=String.raw`function contentGuardClient(){
   // 관리자 화면(…/admin…)은 권한 있는 운영자가 업무 기록·문의용으로 화면을 캡처한다(소유자 요청 2026-12-04).
   // 캡처 시 흐림(화면 전환·캡처 도구·PrintScreen)은 회원·열람 화면에만 적용하고, 관리자 화면은 추적 워터마크로만 보호한다.
   var adminSurface=/(^|\/)admin(?:\/|$)/i.test(String(location.pathname||''));
-  function captureShield(ms){if(!adminSurface)showShield(ms);}
+  // 최고관리자로 로그인한 경우(공통 로그인 표지 data-ekodi-operator="platform")에는 모든 화면에서 캡처·인쇄를 허용한다(2026-12-12).
+  function trusted(){return adminSurface||root.getAttribute('data-ekodi-operator')==='platform';}
+  if(adminSurface)root.setAttribute('data-ekodi-admin-surface','1');
+  function captureShield(ms){if(!trusted())showShield(ms);}
   doc.addEventListener('keydown',function(event){
     var key=String(event.key||'').toLowerCase(),mod=event.ctrlKey||event.metaKey;
     var devtools=key==='f12'||(mod&&event.shiftKey&&(key==='i'||key==='j'||key==='c'))||(event.metaKey&&event.altKey&&(key==='i'||key==='j'||key==='c'));
-    var sourceOrSave=mod&&!event.shiftKey&&(key==='u'||key==='s'||key==='p');
+    var sourceOrSave=mod&&!event.shiftKey&&(key==='u'||((key==='s'||key==='p')&&!trusted()));
     if(devtools||(sourceOrSave&&!editable(event.target))){event.preventDefault();event.stopPropagation();showShield(800);}
   },true);
   doc.addEventListener('keyup',function(event){
-    if(String(event.key||'')==='PrintScreen'&&!adminSurface){
+    if(String(event.key||'')==='PrintScreen'&&!trusted()){
       captureShield(1500);
       try{navigator.clipboard&&navigator.clipboard.writeText&&navigator.clipboard.writeText('EKODI 보호 화면 — 추적코드 '+trace).catch(function(){});}catch(e){}
     }
@@ -185,7 +188,7 @@ const CONTENT_GUARD_CLIENT_SOURCE=String.raw`function contentGuardClient(){
   });
   window.addEventListener('focus',hideShield);
   doc.addEventListener('visibilitychange',function(){if(doc.visibilityState==='hidden')captureShield(0);else hideShield();});
-  window.addEventListener('beforeprint',function(){showShield(0);});
+  window.addEventListener('beforeprint',function(){if(!trusted())showShield(0);});
   window.addEventListener('afterprint',hideShield);
   // Forensic watermark: low-contrast, non-interactive, re-attached if removed.
   function stamp(){
@@ -223,7 +226,7 @@ html[data-ekodi-content-guard] :is(input,textarea,select,[contenteditable],[cont
 html[data-ekodi-content-guard] img,html[data-ekodi-content-guard] video{-webkit-user-drag:none}
 .ekodi-cg-watermark{position:fixed;inset:0;pointer-events:none;z-index:2147483646;background-repeat:repeat}
 html.ekodi-cg-shielded body>*:not(.ekodi-cg-watermark){filter:blur(18px)!important;transition:filter .08s}
-@media print{html[data-ekodi-content-guard] body:not(.ekodi-allow-print)>*{display:none!important}html[data-ekodi-content-guard] body:not(.ekodi-allow-print)::after{content:"EKODI 보호 화면은 인쇄할 수 없습니다.";display:block;padding:40px;font:16px sans-serif}}
+@media print{html[data-ekodi-content-guard]:not([data-ekodi-operator="platform"]):not([data-ekodi-admin-surface]) body:not(.ekodi-allow-print)>*{display:none!important}html[data-ekodi-content-guard]:not([data-ekodi-operator="platform"]):not([data-ekodi-admin-surface]) body:not(.ekodi-allow-print)::after{content:"EKODI 보호 화면은 인쇄할 수 없습니다.";display:block;padding:40px;font:16px sans-serif}}
 `;
 
 const ASSET_HEADERS=type=>({
