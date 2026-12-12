@@ -38,7 +38,8 @@ test('church-pastor-api limits registry to pastoral roles (not finance or viewer
 });
 
 test('admin people section is the 교적부 with card, history, CSP-safe print', () => {
-  assert.match(page, /\['people','교적 · 가정'\]/);
+  assert.match(page, /groups:CHURCH_ADMIN_MENU/); // single menu: CHURCH_ADMIN_MENU
+  assert.match(read('church-admin-navigation.js'), /\{key:'people',label:'교적 · 가정'/);
   assert.match(page, /rest\('church_registry','limit=1000'\)/);
   assert.match(page, /church_registry_events/);
   assert.match(page, /registryPrintSheet/);
