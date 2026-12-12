@@ -121,3 +121,16 @@ test('피자마루 page keeps every release-gate body marker from the space mani
   const source = readFileSync(new URL('../restaurant-storefront.js', import.meta.url), 'utf8');
   assert.match(source, /<h2>피자마루 공식 소셜채널<\/h2>/, 'release gate expects this phrase on /pizzamaru');
 });
+
+test('pizzamaru first screen mirrors BBQ: menu left, order guide (phone, QR, delivery) right', () => {
+  const html = pizzamaruStoreMenu([{ name: 'R 페퍼로니 피자', category: '레귤러 클래식(R·6조각)', base_price: 7900, availability: 'available' }]);
+  assert.match(html, /^<div class="rs-pm-layout"><div id="store-menu"/);
+  const side = html.slice(html.indexOf('<aside class="rs-pm-side"'));
+  assert.match(side, /간편 주문하기/);
+  assert.match(side, /class="rs-pm-call" href="tel:0614538295"/);
+  assert.match(side, /data-store-order-qr="\/pizzamaru\/order"/);
+  assert.match(side, /<!--pm-delivery--><\/aside>/);
+  assert.ok(html.indexOf('data-store-order-qr') > html.indexOf('</div><aside'), 'QR sits in the right-hand guide, not above the menu');
+  const source = readFileSync(new URL('../restaurant-storefront.js', import.meta.url), 'utf8');
+  assert.match(source, /<div id="order" class="rs-pm-delivery">\$\{delivery\[1\]\}<\/div>/);
+});
