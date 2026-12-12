@@ -201,6 +201,17 @@
       "action": "retain_and_link",
       "legacyAliases": [],
       "siteAiNote": "Daily low-traffic site-AI improvement target (owner instruction 2026-12-08 '사이트관리 ai'). Staff/admin surface is /gongbang/my/; payments, prices and permissions stay outside site-AI scope."
+    },
+    {
+      "id": "raonsiuteo",
+      "name": "라온시우터",
+      "ownerKind": "organization",
+      "class": "workspace_user_site",
+      "canonicalUrl": "https://ekodi.kr/raonsiuteo",
+      "migrationState": "additive",
+      "lifecycleState": "preparing",
+      "runtime": "customer_tenants+shared-site",
+      "action": "register_and_link"
     }
   ],
   "servicePolicy": {

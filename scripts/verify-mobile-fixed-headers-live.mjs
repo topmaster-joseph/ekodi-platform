@@ -86,6 +86,7 @@ async function audit(){
     ['cheonggye-registry','https://ekodi.kr/cheonggye',true],
     ['cgma-registry','https://ekodi.kr/cgma',true],
     ['mnubiz-registry','https://ekodi.kr/mnubiz',true],
+    ['raonsiuteo-registry','https://ekodi.kr/raonsiuteo',true],
     ['insurance','https://ekodi.kr/insurance',true],
     ['lab','https://ekodi.kr/ekodilab',true],
     ['mall','https://ekodi.kr/ekodimall',true],
