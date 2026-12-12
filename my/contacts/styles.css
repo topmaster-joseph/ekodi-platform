@@ -22,7 +22,7 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-upcoming strong,.ct-list strong{overflow-wrap:anywhere}
 .ct-upcoming small,.ct-list small{opacity:.78;overflow-wrap:anywhere}
 .ct-list li{border:1px solid rgba(127,127,127,.28);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center;justify-content:space-between;min-width:0}
-.ct-list li > div{display:grid;gap:2px;min-width:0}
+.ct-list li > div{display:grid;gap:2px;min-width:0;flex:1 1 auto}
 .ct-list a.tel{white-space:nowrap}
 .ct-chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.78rem;background:rgba(127,127,127,.16);margin-left:4px}
 .ct-editor{width:min(640px,calc(100vw - 16px));max-height:calc(100dvh - 16px);border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:12px}
@@ -54,6 +54,14 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-repl label{display:flex;gap:8px;align-items:center;min-width:0;overflow-wrap:anywhere}
 .ct-repl del{opacity:.6}
 .ct-list li{cursor:pointer}
+.ct-upcoming li{grid-template-columns:auto 1fr auto}
+.ct-upcoming li .ct-dday{grid-row:span 2}
+.ct-upcoming li .ct-bless-side{grid-column:3;grid-row:1 / span 2;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.ct-upcoming li.past{opacity:.78}
+.ct-sent{font-size:.78rem;color:#2da44e;white-space:nowrap}
+.ct-unsent{font-size:.78rem;opacity:.6;white-space:nowrap}
+.ct-pick{width:auto!important;flex:0 0 auto;margin-right:8px!important;transform:scale(1.2)}
+#linkList li{align-items:center}
 .ct-last{display:inline-block;margin-left:6px;font-size:.8rem;font-weight:500;opacity:.75;white-space:nowrap}
 .ct-tools select,.ct-tools input{flex:1 1 140px;min-width:0}
 .ct-tools input[type=checkbox]{flex:0 0 auto;width:auto}

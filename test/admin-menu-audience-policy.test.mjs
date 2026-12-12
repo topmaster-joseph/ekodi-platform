@@ -109,3 +109,10 @@ test('ADMIN-SITE-SCOPED-001: super admins see a 최고관리자 marker inside a 
   assert.equal(isSiteAdminPath('/admin/sites/registry'), false);
   assert.equal(isSiteAdminPath('/church/'), false);
 });
+
+test('ADMIN-SITE-SCOPED-001: 경영동문회 site admin home hands off to the in-site member management', async () => {
+  const { workspaceAdminScript } = await import('../workspace-admin-page.js');
+  const script = await (await workspaceAdminScript()).text();
+  assert.ok(script.includes("if(workspace==='mnubiz')rows.push("), 'mnubiz quick action');
+  assert.ok(script.includes('href="/mnubiz/members/#mb-admin"'), 'links to the officer member panel inside the site');
+});
