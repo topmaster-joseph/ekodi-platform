@@ -166,13 +166,16 @@ async function canManageViaContexts(who,tenant){
   return (Array.isArray(rows)?rows:[]).some(row=>canonicalSiteSubject(row?.tenant)===key&&roleCanManageSite(row?.authorization_role));
 }
 async function canManageStoreViaSupabase(who,tenant){
-  const key=canonicalSiteSubject(tenant.slug);if(!['jadam','pizzamaru','yogurt'].includes(key))return false;
+  const key=canonicalSiteSubject(tenant.slug);if(!['jadam','pizzamaru','yogurt',...STORE_ONLY_SITES].includes(key))return false;
   for(const fn of ['store_user_site_admin_snapshot_v3','store_user_site_admin_snapshot']){
     const response=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${who.token}`,'content-type':'application/json'},body:JSON.stringify({p_slug:key}),signal:AbortSignal.timeout(10000)}).catch(()=>null);
     if(response?.ok)return true;
   }
   return false;
 }
+// 매장 사이트 중 고객 테넌트(D1) 없이 매장 운영 데이터(Supabase)로만 관리되는 곳.
+// 헤더의 '사이트관리' 메뉴가 이 매장들에서도 권한 있는 계정에게 보이도록 한다(2026-12-12 소유자 요청).
+const STORE_ONLY_SITES=Object.freeze(['bbqcg']);
 async function isPlatformAdmin(who){
   const response=await fetch(`${SUPABASE_URL}/functions/v1/access-api/platform-authority`,{headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${who.token}`,origin:'https://ekodi.kr','cache-control':'no-store'},signal:AbortSignal.timeout(10000)}).catch(()=>null);
   if(!response?.ok)return false;const data=await response.json().catch(()=>null);return data?.platformAdmin===true;
@@ -213,6 +216,11 @@ export async function handleSiteChromeApi(request,env){
   if(path==='/v1/site-chrome/access'&&request.method==='GET'){
     const tenant=await tenantForSubject(env,subjectKey);
     const platformAdmin=await isPlatformAdmin(who);
+    const storeKey=canonicalSiteSubject(subjectKey);
+    if(!tenant&&STORE_ONLY_SITES.includes(storeKey)){
+      const storeManage=platformAdmin||await canManageStoreViaSupabase(who,{slug:storeKey});
+      return json({subjectKey,canManage:storeManage,platformAdmin,adminUrl:storeManage?`/${storeKey}/admin`:null},200,'private, no-store');
+    }
     const active=Boolean(tenant&&tenant.status==='active');
     const manage=active&&(platformAdmin||await canManage(env,who,tenant));
     return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?`${canonicalPath(tenant.slug)}/admin`:null},200,'private, no-store');
