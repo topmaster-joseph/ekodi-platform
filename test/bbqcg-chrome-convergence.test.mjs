@@ -33,14 +33,13 @@ test('one authored header/footer is rendered byte-identically on storefront and 
  assert.equal(storefront.headers.get('x-robots-tag'),'noindex,nofollow,noarchive');
 });
 
-test('canonical six-link site navigation never becomes a page-specific or duplicate menu',()=>{
+test('canonical four-link site navigation never becomes a page-specific or duplicate menu',()=>{
  assert.equal(BBQCG_CHROME_VERSION,'bbqcg-shared-chrome-v1');
  assert.deepEqual(BBQCG_PUBLIC_NAV.map(x=>x.label),[
-   '매장안내','BBQ 메뉴','주문하기','매장소식','품질약속·자료실','오시는 길'
+   '메뉴·가격','주문하기','매장안내','품질약속·자료실'
  ]);
  assert.deepEqual(BBQCG_PUBLIC_NAV.map(x=>x.href),[
-   '/bbqcg#guide','/bbqcg#menu','/bbqcg/order','/bbqcg#notice',
-   '/bbqcg/service-guide','/bbqcg#directions'
+   '/bbqcg#menu','/bbqcg/order','/bbqcg#notice','/bbqcg/service-guide'
  ]);
  const header=renderBbqcgHeader();
  assert.match(header,/<header class="header" data-ekodi-user-header-root="bbqcg-v1">/);
