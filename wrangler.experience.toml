@@ -19,6 +19,17 @@ pattern = "dev.ekodi.kr"
 zone_name = "ekodi.kr"
 custom_domain = true
 
+# 에코디공방 AI 시안 (owner-approved 2026-12-12, #11160): Workers AI free neurons first.
+[ai]
+binding = "AI"
+
+[[ratelimits]]
+name = "GONGBANG_AI_IMAGE_LIMITER"
+namespace_id = "5131"
+  [ratelimits.simple]
+  limit = 3
+  period = 60
+
 [assets]
 directory = "./experience"
 binding = "ASSETS"

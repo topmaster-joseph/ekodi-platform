@@ -122,6 +122,7 @@
 .cgma-edoc-plan-badge{font-weight:700;padding:2px 10px;border-radius:999px;background:#0f5f5c;color:#fff;font-size:13px}
 .cgma-edoc-plan[data-plan="free"] .cgma-edoc-plan-badge{background:#8a5a00}
 .cgma-edoc-plan-change{margin-left:auto}
+.cgma-edoc-plan-change+.cgma-edoc-plan-change{margin-left:0}
 .cgma-edoc a.cgma-edoc-btn{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
 .cgma-edoc-overview td[data-short="true"]{color:#8a5a00;font-weight:700}
 .cgma-edoc-overview select{font:inherit;padding:6px 8px;border:1px solid #d6e0de;border-radius:8px;background:#fff}
@@ -141,11 +142,18 @@ a.cgma-edoc-btn{display:inline-flex;align-items:center;text-decoration:none;box-
 .cgma-edoc-replace>summary{cursor:pointer;color:#0f5f5c;font-size:14px;padding:4px 0}
 .cgma-edoc-replace[open]{display:grid;gap:10px}
 @media(max-width:700px){
-.cgma-edoc-plan{font-size:13px}
-.cgma-edoc-plan>span:not(.cgma-edoc-plan-badge){flex:1 1 180px}
-.cgma-edoc-plan-change{margin-left:auto}
-.cgma-edoc-toolbar input[type="search"]{min-width:0;flex:1 1 calc(100% - 80px)}
+.cgma-edoc{gap:8px}
+.cgma-edoc-intro{font-size:13px;margin:0}
+.cgma-edoc-plan{font-size:12.5px;padding:6px 8px;gap:6px;margin:0}
+.cgma-edoc-plan>span:not(.cgma-edoc-plan-badge){flex:1 1 160px}
+.cgma-edoc-plan .cgma-edoc-btn{min-height:32px;padding:5px 10px;font-size:12.5px}
+.cgma-edoc-plan-change{margin-left:0}
+.cgma-edoc-plan-change:last-child{margin-left:auto}
+.cgma-edoc-toolbar{gap:6px}
+.cgma-edoc-toolbar .cgma-edoc-btn,.cgma-edoc-toolbar select{min-height:36px;padding:6px 10px;font-size:13.5px}
+.cgma-edoc-toolbar input[type="search"]{min-width:0;flex:1 1 calc(100% - 80px);min-height:36px;padding:6px 10px}
 .cgma-edoc-toolbar>.cgma-edoc-spacer{display:none}
-.cgma-edoc-statusbar,.cgma-edoc-required{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.cgma-edoc-statusbar>*,.cgma-edoc-required>*{flex:0 0 auto}
+.cgma-edoc-statusbar,.cgma-edoc-required{flex-wrap:wrap;gap:5px;overflow:visible;margin-top:0}
+.cgma-edoc-statusbar .cgma-edoc-chip,.cgma-edoc-required .cgma-edoc-chip{min-height:32px;padding:4px 10px;font-size:12.5px;flex:0 1 auto}
+.cgma-edoc-required-title{flex:1 1 100%;font-size:12px}
 }

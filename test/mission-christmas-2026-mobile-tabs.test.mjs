@@ -16,6 +16,7 @@ test('tab enhancement maintains mounted panels, keyboard navigation and history'
 test('mobile styles remain Christmas/mission scoped; the long admin navigation becomes one row of tab buttons',()=>{const css=read('space/ekodimission.css');const admin=read('workspace-admin-page.js');assert.match(css,/\.christmas-page \[data-christmas-panel\]\[hidden\]/);assert.match(css,/\.christmas-tabs\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
   // 2026-12-10 ADMIN-MOBILE-TABS-001 (소유자 지시): 모든 사이트 관리자 메뉴를 휴대폰에서 허용된 메뉴만 가로 탭 버튼으로.
   assert.match(admin,/document\.documentElement\.dataset\.ekodiAdminMobileTabs='true'/);
-  assert.match(admin,/html\[data-ekodi-admin-mobile-tabs="true"\] \.sidebar #adminNav\{display:flex!important;flex-wrap:nowrap!important/);
+  assert.match(admin,/html\[data-ekodi-admin-mobile-tabs="true"\] \.sidebar #adminNav\{display:flex!important;flex-wrap:wrap!important/,'2026-12-12: 탭 버튼이 모두 화면 안에 줄바꿈되어 보임');
+  assert.match(admin,/\.sidebar \.sidebar-footer\{position:fixed!important;top:calc\(env\(safe-area-inset-top,0px\) \+ 9px\)!important;right:10px!important/,'사용자 화면·로그아웃은 헤더 오른쪽');
   assert.match(admin,/:is\(\.admin-nav-accordion-toggle,\.church-admin-nav-heading,\.church-admin-nav-unavailable,\.admin-nav-subitems-label\)\{display:none!important\}/);
   assert.doesNotMatch(admin,/compactMission|MISSION_MOBILE_NAV_CSS/);});
