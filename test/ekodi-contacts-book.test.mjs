@@ -321,3 +321,24 @@ test('light mode paints its own paper so the shared navy workspace shell cannot 
   assert.ok(light > 0 && dark > light, 'light paint comes before the dark override');
   assert.match(css, /body\.my-subpage\[data-ekodi-feature="contacts-book"\]\{background:#f5f7f3!important;color:#17231d!important\}/);
 });
+
+test('blessing drafts address people by name and title from the dotted contact name', async () => {
+  const { addressee, blessingDraft, smsHref } = await import('../my/contacts/blessing.js');
+  assert.equal(addressee('로뎀.박성관목사.고양순'), '박성관 목사님');
+  assert.equal(addressee('가족.조카.김현준.카츠림.큐티'), '김현준님');
+  assert.equal(addressee('가족조카.황수빈.황이주'), '황수빈님');
+  assert.equal(addressee('홍길동'), '홍길동님');
+  const b = blessingDraft({ name: '가족조카.황수빈.황이주', kind: 'birthday', title: '생일', years: 25 }, { signature: '에코디교회 정찬균 목사' });
+  assert.match(b, /^황수빈님, 만 25세 생일을 진심으로 축하드립니다\./);
+  assert.match(b, /\(민수기 6:24\)/);
+  assert.match(b, /- 에코디교회 정찬균 목사$/);
+  const m = blessingDraft({ name: '교회.이성도', kind: 'memorial', title: '아버지 기일(음력)' });
+  assert.match(m, /아버지 기일을 맞아/);
+  assert.doesNotMatch(m, /축하/);
+  assert.notEqual(blessingDraft({ name: 'a.김하나', kind: 'anniversary', years: 21 }, { variant: 0 }), blessingDraft({ name: 'a.김하나', kind: 'anniversary', years: 21 }, { variant: 1 }));
+  assert.equal(smsHref('010-1234-5678', '축복 합니다'), 'sms:01012345678?&body=%EC%B6%95%EB%B3%B5%20%ED%95%A9%EB%8B%88%EB%8B%A4');
+  assert.equal(smsHref('', 'x'), '');
+  const app = read('my/contacts/app.js');
+  assert.match(app, /data-bless=/);
+  assert.match(app, /kind:'text'/);
+});

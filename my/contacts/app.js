@@ -1,4 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { blessingDraft, smsHref, addressee } from '/my/contacts/blessing.js?v=20261212-contacts-bless-8';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
 const config=window.EKODI_MY_CONFIG||{};
@@ -45,7 +46,7 @@ function eventText(e){const base=e.label||KIND[e.kind]||'기념일';return `${ba
 
 function renderUpcoming(){
   const list=state.upcoming;
-  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small></li>`).join(''):'<li><span class="ct-dday">–</span><strong>다가오는 기념일이 없습니다</strong><small>주소록에서 기념일을 추가해 보세요.</small></li>';
+  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-care-actions"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button></span></li>`).join(''):'<li><span class="ct-dday">–</span><strong>다가오는 기념일이 없습니다</strong><small>주소록에서 기념일을 추가해 보세요.</small></li>';
   $('reminderInfo').textContent=state.reminders.push?`휴대폰 알림: ${state.reminders.time} (당일·설정한 며칠 전)`:'휴대폰 알림은 최고관리자 계정에만 켜져 있습니다.';
 }
 function renderList(){
@@ -199,6 +200,39 @@ async function loadCare(){
   $('careList').innerHTML=list.length?list.map(t=>`<li><span class="ct-dday">${t.daysSince===null?'처음':`${t.daysSince}일`}</span><strong>${esc(t.name)}</strong><small>${t.lastOn?`마지막 ${esc(t.lastKind||'')} ${esc(t.lastOn)}`:'아직 기록 없음'}${t.prayer?` · 기도: ${esc(t.prayer)}`:''}</small>
     <span class="ct-care-actions">${t.phone?`<a class="tel" href="tel:${esc(t.phone.replace(/[^0-9+]/g,''))}">전화</a><a class="tel" href="sms:${esc(t.phone.replace(/[^0-9+]/g,''))}">문자</a>`:''}<button type="button" class="ghost" data-care-done="${esc(t.entryId)}">오늘 연락함</button><button type="button" class="ghost" data-edit="${esc(t.entryId)}">기록</button></span></li>`).join('')
     :`<li><span class="ct-dday">✓</span><strong>${careState.targets.length?'연락이 밀린 분이 없습니다':'아직 돌봄 대상이 없습니다'}</strong><small>${careState.targets.length?'잘 돌보고 계십니다.':'주소록 → 분류 관리에서 「이 분류를 돌봄 대상으로」를 누르거나, 연락처 편집에서 「돌봄 대상」을 체크하세요.'}</small></li>`;
+}
+// ---------- 축복 문자 ----------
+let blessing=null;
+const SIGN_KEY='ekodi-contacts-signature';
+const readSign=()=>{try{return localStorage.getItem(SIGN_KEY)||''}catch{return ''}};
+function renderBlessing(){
+  const b=blessing;const sign=$('blessingSign').value.trim();
+  $('blessingText').value=blessingDraft(b.item,{variant:b.variant,signature:sign});
+  updateSend();
+}
+function updateSend(){
+  const href=smsHref(blessing.phone,$('blessingText').value);
+  $('blessingSend').href=href||'#';$('blessingSend').toggleAttribute('aria-disabled',!href);
+  status('blessingState',href?'':'전화번호가 없어 「복사」해서 보내 주세요.',href?'':'err');
+}
+$('upcomingList').addEventListener('click',ev=>{
+  const id=ev.target?.dataset?.bless;if(!id)return;
+  const item=state.upcoming.find(i=>i.eventId===id);if(!item)return;
+  const entry=state.entries.find(e=>e.id===item.entryId);
+  blessing={item,entryId:item.entryId,phone:entry?.phones?.[0]?.value||'',variant:new Date().getDate()};
+  $('blessingTitle').textContent=item.kind==='memorial'?'위로 문자':'축복 문자';
+  $('blessingWho').textContent=`${addressee(item.name)} · ${item.title} · ${fmtDate(item.date)}${blessing.phone?` · ${blessing.phone}`:''}`;
+  $('blessingSign').value=readSign();renderBlessing();$('blessing').showModal();
+});
+$('blessingNext').addEventListener('click',()=>{blessing.variant+=1;renderBlessing()});
+$('blessingSign').addEventListener('change',()=>{try{localStorage.setItem(SIGN_KEY,$('blessingSign').value.trim())}catch{}renderBlessing()});
+$('blessingText').addEventListener('input',updateSend);
+$('blessingClose').addEventListener('click',()=>$('blessing').close());
+$('blessingCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('blessingText').value);status('blessingState','복사했습니다. 카카오톡 등에 붙여넣어 보내세요.','ok');recordSent('문구 복사')}catch{status('blessingState','복사하지 못했습니다. 글을 길게 눌러 복사해 주세요.','err')}});
+$('blessingSend').addEventListener('click',ev=>{if(!blessing.phone){ev.preventDefault();return}recordSent('축복 문자')});
+// 보낸 기록은 돌봄 기록(문자)으로 남긴다 — 실제 발송은 휴대폰 문자 앱에서 이뤄진다.
+function recordSent(note){
+  api(`/api/contacts/${blessing.entryId}/care`,{method:'POST',body:JSON.stringify({kind:'text',on:today(),note:`${note}: ${blessing.item.title}`})}).catch(()=>{});
 }
 $('careDays').addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
 $('careAll').addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));

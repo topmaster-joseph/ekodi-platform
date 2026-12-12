@@ -85,6 +85,23 @@
       <button id="unlinkGoogle" type="button" class="ghost danger">구글 연동 끊기(주소록은 남김)</button>
     </section>
 
+    <dialog id="blessing" class="ct-editor" aria-labelledby="blessingTitle">
+      <form method="dialog" id="blessingForm">
+        <h2 id="blessingTitle">축복 문자</h2>
+        <p id="blessingWho" class="ct-muted"></p>
+        <textarea id="blessingText" rows="7" maxlength="1000" aria-label="문자 내용"></textarea>
+        <label>보내는 사람 <input id="blessingSign" maxlength="40" placeholder="예: 에코디교회 정찬균 목사"></label>
+        <p id="blessingState" class="ct-status"></p>
+        <div class="ct-row ct-actions">
+          <button type="button" id="blessingNext" class="ghost">다른 문구</button>
+          <button type="button" id="blessingCopy" class="ghost">복사</button>
+          <span class="ct-spacer"></span>
+          <button type="button" id="blessingClose" class="ghost">닫기</button>
+          <a id="blessingSend" class="primary" href="#">문자 보내기</a>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="editor" class="ct-editor" aria-labelledby="editorTitle">
       <form id="editorForm" method="dialog">
         <h2 id="editorTitle">연락처</h2>
@@ -119,6 +136,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-care-6"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261212-contacts-bless-8"></script>
 </body>
 </html>

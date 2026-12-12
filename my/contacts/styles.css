@@ -52,6 +52,9 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-notes li{display:flex;gap:6px;justify-content:space-between;align-items:flex-start;border-bottom:1px dashed rgba(127,127,127,.3);padding-bottom:3px;overflow-wrap:anywhere}
 #careBox legend{display:flex;gap:10px;align-items:center}
 #careBox .ct-row input#careNote{flex:1 1 160px;min-width:0}
+.ct-editor textarea{width:100%;box-sizing:border-box;font:inherit;line-height:1.5}
+#blessingSend{display:inline-flex;align-items:center;text-decoration:none;padding:8px 14px;border-radius:10px}
+#blessingSend[aria-disabled]{opacity:.45;pointer-events:none}
 .ct-care-actions{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .ct-setup{border:1px solid #d29922;border-radius:12px;padding:10px;display:grid;gap:6px;background:rgba(210,153,34,.08)}
 .ct-setup ol{margin:0;padding-left:1.2em;display:grid;gap:4px;line-height:1.45}
