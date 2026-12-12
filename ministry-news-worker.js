@@ -3,6 +3,7 @@
 // Mail: each organisation sends from its own account connected in EKODI Mail (교회 ekodichurch@, 선교회 ekodimission@).
 import { createApp, clean, PUBLIC_PATH } from './ministry-news-core.js';
 import { createD1Store } from './ministry-news-d1-store.js';
+import { managedSitesFromContexts } from './ekodi-newsletter-module.js';
 import { createKfmDraft, KFM_DRAFT_DAY, conductNewsletterDrafts, NEWSLETTER_DRAFT_DAY } from './ministry-news-core.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withEdgeTrafficShield } from './edge-traffic-shield.js';
@@ -20,6 +21,17 @@ function operators(env) {
   return new Set(String(env.OPERATOR_EMAILS || '').split(',').map(v => v.trim().toLowerCase()).filter(Boolean));
 }
 
+// 마이페이지 '내 소식지 설정'용: 메일 인증을 마친 EKODI 회원이면 된다(운영 권한 불필요).
+export async function authenticateMember(request, env, fetcher = fetch) {
+  const header = String(request.headers.get('authorization') || '');
+  const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+  if (!token || token.length > 8192) return null;
+  const r = await fetcher(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${token}` }, cache: 'no-store' }).catch(() => null);
+  const identity = r?.ok ? await r.json().catch(() => null) : null;
+  if (!identity?.id || !identity?.email || !identity?.email_confirmed_at) return null;
+  return { userId: String(identity.id), email: String(identity.email).toLowerCase() };
+}
+
 export async function authenticate(request, env, fetcher = fetch) {
   const header = String(request.headers.get('authorization') || '');
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
@@ -31,7 +43,7 @@ export async function authenticate(request, env, fetcher = fetch) {
   const base = { userId: String(identity.id), email, token };
   if (operators(env).has(email)) return { data: { ...base, role: 'operator', orgs: ['church', 'mission'] } };
 
-  const orgs = []; let role = '';
+  const orgs = []; const sites = []; let role = '';
   try {
     const staffUrl = new URL(CHURCH_PASTOR_API);
     staffUrl.searchParams.set('table', 'church_staff'); staffUrl.searchParams.set('user_id', `eq.${identity.id}`); staffUrl.searchParams.set('limit', '1');
@@ -45,9 +57,12 @@ export async function authenticate(request, env, fetcher = fetch) {
     const ctx = (Array.isArray(contexts) ? contexts : []).find(c => String(c?.tenant || '').toLowerCase() === 'ekodimission');
     const missionRole = String(ctx?.authorization_role || '').toLowerCase();
     if (MISSION_ROLES.has(missionRole)) { orgs.push('mission'); role ||= missionRole; }
-  } catch { /* mission check unavailable */ }
-  if (!orgs.length) return deny('에코디교회 또는 에코디선교회 운영 권한이 필요합니다.', 403);
-  return { data: { ...base, role, orgs } };
+    // 에코디 소식지 모듈: 사이트 관리자(tenant_admin 등)는 자기 사이트 소식지를 관리한다.
+    sites.push(...managedSitesFromContexts(contexts));
+    if (sites.length && !role) role = 'tenant_admin';
+  } catch { /* site context check unavailable */ }
+  if (!orgs.length && !sites.length) return deny('사이트 운영 권한이 필요합니다.', 403);
+  return { data: { ...base, role, orgs, sites } };
 }
 
 function encodedHeader(value) {
@@ -157,6 +172,7 @@ const ekodiWorkerEntry={
     const app = createApp({
       store: createD1Store(env.DB),
       authenticate: req => authenticate(req, env),
+      authenticateMember: req => authenticateMember(req, env),
       mailer: createConnectedMailer(env),
       extraHeaders: { 'x-ekodi-route': 'ministry-news' },
       churchReports: period => churchReportsFor(env, period),

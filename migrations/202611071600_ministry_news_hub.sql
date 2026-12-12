@@ -155,3 +155,5 @@ INSERT OR IGNORE INTO ministry_news_groups (id, org, name, channel, description,
   ('newsletter-mission', 'shared', '에코디선교회 소식지', 'email', '에코디선교회 사이트 소식지', '', 1, 3),
   ('newsletter-cgma', 'shared', '청계면상인회 소식지', 'email', '청계면상인회 사이트 소식지', '', 1, 4),
   ('newsletter-platform', 'shared', 'EKODI 플랫폼 소식지', 'email', 'EKODI 플랫폼 새 기능·운영 소식', '', 1, 5);
+-- 2026-12-12 (owner): 이용자는 사이트를 골라 '전체'를 받지 않는다 — 각 사이트의 '소식지' 메뉴에서 그 사이트만 받는다.
+UPDATE ministry_news_groups SET public_subscribe = 0 WHERE id = 'newsletter-all';
