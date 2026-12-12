@@ -76,6 +76,7 @@ async function loadSetup(){
     $('gSetup').querySelectorAll('ol,.ct-row').forEach(el=>{el.hidden=false});
     $('gSetup').hidden=Boolean(d.configured&&d.credentialKeyReady);
     if(!d.credentialKeyReady)status('gSetupState','메일 암호화 키가 아직 준비되지 않았습니다(시스템 조치 필요).','err');
+    else if(d.source==='stored-unreadable')status('gSetupState','예전에 등록한 열쇠를 지금은 열 수 없습니다(암호화 키 변경). 새 열쇠를 다시 등록해 주세요.','err');
     return Boolean(d.configured&&d.credentialKeyReady);
   }catch(error){
     // 최고관리자가 아닌 계정으로 로그인한 경우: 열쇠 등록은 최고관리자만 가능하므로 계정 전환을 안내한다.

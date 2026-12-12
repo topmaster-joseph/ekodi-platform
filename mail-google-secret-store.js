@@ -25,8 +25,13 @@ export async function storedGoogleSecretStatus(env) {
   if (String(env.MAIL_GOOGLE_CLIENT_SECRET || '').trim()) return { configured: true, source: 'worker-secret' };
   if (!env?.DB) return { configured: false, source: 'none' };
   await ensureMailSettingsSchema(env.DB);
-  const row = await env.DB.prepare('SELECT fingerprint,updated_at,updated_by FROM mail_platform_settings WHERE setting_key=?').bind(KEY).first();
-  return row ? { configured: true, source: 'stored', fingerprint: row.fingerprint, updatedAt: row.updated_at, updatedBy: row.updated_by } : { configured: false, source: 'none' };
+  const row = await env.DB.prepare('SELECT credential_ciphertext,credential_iv,fingerprint,updated_at,updated_by FROM mail_platform_settings WHERE setting_key=?').bind(KEY).first();
+  if (!row) return { configured: false, source: 'none' };
+  // 저장돼 있어도 지금의 암호화 키로 열리지 않으면(키 교체 등) 실제 연결에 쓸 수 없으므로 '미설정'으로 알린다.
+  let readable = false;
+  try { readable = mailCredentialReady(env) && GOOGLE_SECRET_PATTERN.test(String((await decryptMailCredential(env, row))?.secret || '')); } catch { readable = false; }
+  if (!readable) return { configured: false, source: 'stored-unreadable', fingerprint: row.fingerprint, updatedAt: row.updated_at, updatedBy: row.updated_by };
+  return { configured: true, source: 'stored', fingerprint: row.fingerprint, updatedAt: row.updated_at, updatedBy: row.updated_by };
 }
 
 export async function saveGoogleSecret(env, secret, actorEmail, now = new Date().toISOString()) {
