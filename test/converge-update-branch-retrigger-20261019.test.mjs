@@ -133,10 +133,13 @@ test('required check already failed and not re-running: stop immediately with th
   assert.ok(!calls.some(c => c.path.endsWith('/merge') || c.path.endsWith('/update-branch')));
 });
 
-test('failed check that is being re-run is still awaited and then merges', () => {
+test('failed check that is being re-run is not treated as failed; the run yields until CI re-dispatches', () => {
+  // CONVERGE-EXIT-ON-PENDING-001: no polling; the green re-run's hand-off step dispatches convergence.
   const { code, out, calls } = run('test-rerun');
   assert.equal(code, 0, out);
-  assert.ok(calls.some(c => c.method === 'PUT' && c.path.endsWith('/pulls/7/merge')), 'merges after the re-run turns green');
+  assert.match(out, /"action":"await-required-checks"/);
+  assert.ok(!/required check failed/.test(out), 'a check that is being re-run is never reported as failed');
+  assert.ok(!calls.some(c => c.method === 'PUT' && c.path.endsWith('/pulls/7/merge')), 'merge waits for the run CI starts when green');
 });
 
 test('both required checks hand off to convergence when they turn green', () => {
