@@ -252,6 +252,12 @@ export async function importDomeggookProduct(env, user, input, { saveProduct, ge
   }
   await env.DB.prepare('UPDATE products SET supply_provider=?,supply_item_no=?,supply_market=?,supply_cost=?,supply_shipping=?,supply_synced_at=? WHERE id=? AND seller_id=?')
     .bind(PROVIDER, item.itemNo, item.market, item.cost, item.shipping, now, productId, user.id).run();
+  // EKODI-MALL-DOMEGGOOK-OPEN-ALL-001: 판매자가 검증된 사업자 상점(에코디비즈)을 가졌으면 위탁상품을 그 상점에 연결한다.
+  // 상점 없이 '개인'으로 남으면 토스 MID 판매주체 검사(merchant-of-record)에 막혀 결제를 열 수 없다.
+  await env.DB.prepare(`UPDATE products SET store_id=(SELECT s.id FROM stores s WHERE s.seller_id=? AND s.verification_status='verified' ORDER BY s.id LIMIT 1),
+      seller_type='business' WHERE id=? AND seller_id=? AND store_id IS NULL
+      AND EXISTS (SELECT 1 FROM stores s WHERE s.seller_id=? AND s.verification_status='verified')`)
+    .bind(user.id, productId, user.id, user.id).run();
   let imageNote = '';
   if (!existing) {
     if (item.licenseUsable) {
