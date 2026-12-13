@@ -187,6 +187,10 @@
 
 /* Learner Lab */
 .lv .lab{max-width:920px;margin:0 auto;padding:18px 16px calc(var(--lv-dock-h) + 40px);min-width:0}
+/* EDU-LAB-OVERFLOW-20261213: the sticky tab bar bleeds with margin:0 -16px, but on phones the effective
+   side padding is narrower (production mobile: tab bar 406px in a 390px viewport → page scrolls sideways).
+   overflow-x:clip keeps the bleed inside the lab column without creating a scroll container, so sticky still works. */
+.lv .lab{overflow-x:clip}
 .lv .lab-head{display:grid;gap:6px;margin:6px 0 14px}
 .lv .lab-head h1{font-size:1.625rem}
 .lv .lab-bar{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end;box-shadow:var(--shadow);margin-bottom:12px}
