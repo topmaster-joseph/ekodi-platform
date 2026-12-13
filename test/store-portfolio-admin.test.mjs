@@ -17,7 +17,7 @@ test('cmpmyi admin keeps only three common controls and places all other menus u
   assert.deepEqual(CMPMYI_COMMON_MENU,[
     ['pos','POS 통합화면'],
     ['connections','연결관리'],
-    ['publishing','채널 · 자동게시'],
+    ['publishing','채널관리'],
   ]);
   assert.ok(CMPMYI_STORE_MENU.every(([section])=>!['pos','connections','publishing'].includes(section)));
   for(const section of ['','delivery','menu','orders','sales','inventory','customers','reviews','marketing','work','finance','site','members']){

@@ -141,6 +141,7 @@ const ADMIN_ASSETS = new Set([
   '/search-visibility-admin.js',
   '/site-channel-boards-admin.js',
   '/channel-status-board-ui.js',
+  '/channel-center-tabs-ui.js',
   '/points-admin.js',
   '/points-governance-admin.js',
   '/infra-cost-admin.css',

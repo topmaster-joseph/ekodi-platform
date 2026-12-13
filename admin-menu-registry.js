@@ -102,7 +102,7 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'search-visibility', group: 'ai', icon: '◎', labels: { ko: '검색노출 현황', en: 'Search Visibility' }, superAdminOnly: true },
   // Aliases of the MarketingAI '게시 · 홍보' console and the channel registry (promotion-status-admin.js).
   { id: 'promotion-autopost', group: 'ai', icon: '↗', delegateSection: 'marketing-ai', labels: { ko: '홍보 자동게시 현황', en: 'Promotion Autopost Status' } },
-  { id: 'promotion-channels', group: 'ai', icon: '◌', delegateSection: 'social-accounts', labels: { ko: '홍보 채널 연결', en: 'Promotion Channel Connections' } },
+  { id: 'promotion-channels', group: 'ai', icon: '◌', delegateSection: 'social-accounts', labels: { ko: '사이트별 채널관리', en: 'Channels by Site' } },
   { id: 'points', group: 'services', icon: 'P', labels: { ko: '사이트별 활동포인트', en: 'Site Activity Points' }, superAdminOnly: true, risk: 'high' },
   { id: 'ai-membership', group: 'ai', icon: '◈', labels: { ko: '사용자 AI 등급·한도', en: 'User AI Tiers & Limits' }, risk: 'high' },
 

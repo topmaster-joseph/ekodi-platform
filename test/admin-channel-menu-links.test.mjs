@@ -13,17 +13,17 @@ test('channel and autopost navigation is named consistently across administrator
   const workspace = await (await workspaceAdminScript()).text();
   assert.match(workspace,/label:'마케팅'/);
   assert.match(workspace,/마케팅 AI/);
-  assert.match(workspace,/채널·자동게시/);
+  assert.match(workspace,/채널관리/);
   assert.match(workspace,/오늘 할 일/);
   assert.match(workspace,/업무 처리/);
-  assert.match(workspace,/\['publishing','채널·자동게시'\]/);
+  assert.match(workspace,/\['publishing','채널관리'\]/);
   assert.doesNotMatch(workspace,/mountCommandHome|EKODITenantCommandHome/);
 
   const store = await (await storeAdminScript()).text();
   assert.match(store,/홍보 · 채널/);
   assert.match(store,/마케팅 AI/);
-  assert.match(store,/채널·자동게시/);
-  assert.match(store,/\['publishing','채널·자동게시'\]/);
+  assert.match(store,/채널관리/);
+  assert.match(store,/\['publishing','채널관리'\]/);
   assert.doesNotMatch(store,/mountCommandHome|EKODITenantCommandHome/);
   assert.equal(storeAdminCanAccess('store_owner','publishing'),true);
   assert.equal(storeAdminCanAccess('marketing_manager','publishing'),true);
