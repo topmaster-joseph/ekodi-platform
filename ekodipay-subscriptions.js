@@ -1,0 +1,324 @@
+// EKODIPAY-SUBSCRIPTIONS-001 — 에코디페이 구독 서비스 (2026-12-13, 이슈 #12046 4단계).
+// 주소: https://ekodi.kr/ekodipay/link/subscribe (나의 구독·구독 시작), API: /ekodipay/link/api/sub/*
+//
+// 흐름: 요금제 선택 → 자동결제 동의(약관 버전·시각 기록, 체험 후 전환 동의 별도) → 토스 카드 등록창(requestBillingAuth)
+//      → 성공 주소에서 빌링키 발급(암호화 보관) → 체험이면 체험 시작 / 아니면 첫 결제 즉시 → 결제 확인 후에만 이용 권한
+//      → 매일 12:00 KST 스케줄: 갱신 7일 전 안내 기록, 안내 3일 경과 후 갱신 결제, 실패 1·3·5일 재시도, 불확실 재조회, 해지 효력 처리
+//
+// 안전 원칙: billing 상점(EKODIPAY-CATEGORY-001)만. 승인 증빙 전에는 test 키 샌드박스에서만 열린다(운영은 지금 닫힘).
+// 가격은 최고관리자가 등록한 요금제만(가상 가격 금지). 사이트 간 정보 차단: 회원은 자기 구독만, 운영자만 전체.
+import * as billing from './ekodipay-billing.js';
+import { ekodiMember, linkOperator, linkKit, LINK_BASE } from './ekodipay-link.js';
+import { merchantKeys } from './ekodipay-core.js';
+
+const { ORIGIN, clean, esc, nonce, json, html, page, sameOrigin, body, audit } = linkKit;
+export const SUB_PAGE = `${LINK_BASE}/subscribe`;
+const API = `${LINK_BASE}/api/sub`;
+export const TERMS_VERSION = 'v2026-12';
+const DAY = 86_400_000;
+const NOTICE_MIN_AGE_MS = 3 * DAY;
+export const SUB_SITES = Object.freeze({
+  homepage: '에코디 홈페이지 제작', church: '교회 홈페이지 서비스', ai: '에코디AI', office: '에코디오피스', marketing: '에코디마케팅AI',
+  edu: '에코디교육', biz: '에코디비즈', studio: '맞춤형 디자인·기능 스튜디오', other: '기타',
+});
+const iso = t => new Date(t).toISOString();
+const ID = /^[a-z0-9][a-z0-9-]{2,40}$/;
+
+// ---------- 행 ↔ 엔진 객체 ----------
+const COLS = { id: 'id', site: 'site', plan: 'plan', interval: 'interval', amount: 'amount', orderName: 'order_name', ownerRef: 'owner_ref', ownerEmail: 'owner_email',
+  customerKey: 'customer_key', billingKeySealed: 'billing_key_sealed', cardCompany: 'card_company', cardNumber: 'card_number', consentAt: 'consent_at',
+  consentVersion: 'consent_version', trialConversionConsentAt: 'trial_conversion_consent_at', status: 'status', currentPeriodStart: 'current_period_start',
+  currentPeriodEnd: 'current_period_end', nextBillingAt: 'next_billing_at', nextRetryAt: 'next_retry_at', failedAttempts: 'failed_attempts',
+  pendingOrderId: 'pending_order_id', cancelAt: 'cancel_at', entitlementUntil: 'entitlement_until', lastPaidAt: 'last_paid_at', lastOrderId: 'last_order_id',
+  lastNoticeFor: 'last_notice_for', createdAt: 'created_at', updatedAt: 'updated_at' };
+export const toSub = row => row ? Object.fromEntries(Object.entries(COLS).map(([k, c]) => [k, row[c] ?? null])) : null;
+async function patchSub(db, id, patch, now) {
+  const keys = Object.keys(patch).filter(k => COLS[k] && k !== 'id');
+  if (!keys.length) return;
+  await db.prepare(`UPDATE ekodipay_subscriptions SET ${keys.map(k => `${COLS[k]}=?`).join(', ')}, updated_at=? WHERE id=?`)
+    .bind(...keys.map(k => patch[k]), iso(now), id).run();
+}
+/** 회원에게 보여 줄 구독(빌링키·고객키 비노출). */
+function publicSub(s, now) {
+  return { id: s.id, site: s.site, siteName: SUB_SITES[s.site] || s.site, plan: s.plan, name: s.orderName, amount: s.amount, interval: s.interval,
+    status: s.status, statusLabel: billing.SUB_STATES[s.status] || s.status, card: s.cardNumber ? `${s.cardCompany || '카드'} ${s.cardNumber}` : '',
+    currentPeriodEnd: s.currentPeriodEnd, nextBillingAt: s.cancelAt ? null : s.nextBillingAt, cancelAt: s.cancelAt, entitled: billing.hasEntitlement(s, now),
+    entitlementUntil: s.entitlementUntil, consentAt: s.consentAt, failedAttempts: s.failedAttempts };
+}
+
+// ---------- 요금제 ----------
+export async function listPlans(env, { includeInactive = false } = {}) {
+  const r = await env.DB.prepare(`SELECT * FROM ekodipay_plans ${includeInactive ? '' : 'WHERE active=1'} ORDER BY site, amount`).all();
+  return (r.results || []).map(p => ({ id: p.id, site: p.site, siteName: SUB_SITES[p.site] || p.site, name: p.name, amount: p.amount, interval: p.interval,
+    trialDays: p.trial_days, active: p.active === 1, termsVersion: p.terms_version }));
+}
+async function savePlan(env, request, deps) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await linkOperator(request, env, deps.fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const b = await body(request);
+  const id = String(b.id || '').toLowerCase(), site = String(b.site || ''), name = clean(b.name, 60);
+  const amount = Number(b.amount), trialDays = Number(b.trialDays || 0), interval = b.interval === 'year' ? 'year' : 'month';
+  if (!ID.test(id)) return json({ error: '요금제 코드는 영문 소문자·숫자·하이픈 3~41자입니다.' }, 400);
+  if (!Object.hasOwn(SUB_SITES, site)) return json({ error: '서비스를 선택해 주세요.' }, 400);
+  if (!name) return json({ error: '요금제 이름을 입력해 주세요.' }, 400);
+  if (!Number.isInteger(amount) || amount < 100 || amount > 10_000_000) return json({ error: '금액은 100원~1,000만원 정수입니다.' }, 400);
+  if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 60 || (trialDays > 0 && trialDays < 8)) return json({ error: '무료 체험은 0일 또는 8~60일입니다(갱신 7일 전 안내를 지키기 위해).' }, 400);
+  const now = iso(deps.now || Date.now()), active = b.active === false ? 0 : 1;
+  await env.DB.prepare(`INSERT INTO ekodipay_plans(id,site,name,amount,interval,trial_days,active,terms_version,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET site=excluded.site,name=excluded.name,amount=excluded.amount,interval=excluded.interval,trial_days=excluded.trial_days,active=excluded.active,updated_at=excluded.updated_at`)
+    .bind(id, site, name, amount, interval, trialDays, active, TERMS_VERSION, who.data.email, now, now).run();
+  await audit(env, `plan:${id}`, `operator:${who.data.email}`, 'plan.saved', { site, amount, interval, trialDays, active });
+  return json({ ok: true, id });
+}
+
+// ---------- 구독 시작 · 카드 등록 ----------
+async function startSubscription(env, request, deps) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await ekodiMember(request, deps.fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const ready = billing.billingReadiness(env);
+  if (!ready.ready) return json({ error: '구독 결제는 준비 중입니다(토스페이먼츠 구독 상점 심사 후 열립니다).', ready: false }, 503);
+  const b = await body(request);
+  const plan = (await listPlans(env)).find(p => p.id === String(b.planId || ''));
+  if (!plan) return json({ error: '요금제를 찾을 수 없습니다.' }, 404);
+  if (b.consent !== true || b.consentVersion !== TERMS_VERSION) return json({ error: '자동결제 약관에 동의해 주세요.' }, 400);
+  if (plan.trialDays > 0 && b.trialConsent !== true) return json({ error: '무료 체험이 끝나면 자동결제된다는 안내에 동의해 주세요.' }, 400);
+  const dup = await env.DB.prepare("SELECT id FROM ekodipay_subscriptions WHERE owner_ref=? AND plan=? AND status IN ('trialing','active','past_due')").bind(who.data.id, plan.id).first();
+  if (dup) return json({ error: '이미 이용 중인 요금제입니다.' }, 409);
+  const now = deps.now || Date.now(), id = `sub_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`, customerKey = billing.newCustomerKey();
+  await env.DB.prepare(`INSERT INTO ekodipay_subscriptions(id,site,plan,interval,amount,order_name,owner_ref,owner_email,customer_key,consent_at,consent_version,trial_conversion_consent_at,status,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'incomplete', ?, ?)`).bind(id, plan.site, plan.id, plan.interval, plan.amount, `${plan.siteName} ${plan.name}`.slice(0, 100),
+    who.data.id, who.data.email, customerKey, iso(now), TERMS_VERSION, plan.trialDays > 0 ? iso(now) : null, iso(now), iso(now)).run();
+  await audit(env, id, `member:${who.data.id}`, 'subscription.started', { plan: plan.id, consentVersion: TERMS_VERSION, sandbox: ready.sandbox });
+  const { clientKey } = merchantKeys(env, billing.BILLING_PROFILE);
+  return json({ ok: true, id, customerKey, clientKey, sandbox: ready.sandbox,
+    successUrl: `${ORIGIN}${SUB_PAGE}/card-success?sid=${id}`, failUrl: `${ORIGIN}${SUB_PAGE}/card-fail?sid=${id}` });
+}
+
+/** 토스 카드 등록 성공 주소. 고객키(72자 무작위)가 구독과 맞아야 한다 → 빌링키 발급 → 체험 시작 또는 첫 결제. */
+export async function cardSuccess(env, url, deps = {}) {
+  const now = deps.now || Date.now();
+  const sid = String(url.searchParams.get('sid') || ''), customerKey = String(url.searchParams.get('customerKey') || ''), authKey = String(url.searchParams.get('authKey') || '');
+  const back = (code) => Response.redirect(`${ORIGIN}${SUB_PAGE}?result=${code}`, 303);
+  const s = toSub(await env.DB.prepare('SELECT * FROM ekodipay_subscriptions WHERE id=?').bind(sid).first());
+  if (!s || s.customerKey !== customerKey || s.status !== 'incomplete') return back('invalid');
+  if (!(await billing.acquireLease(env.DB, s.id, now))) return back('busy');
+  try {
+    const issued = await billing.issueBillingKey(env, { authKey, customerKey }, deps);
+    const plan = (await listPlans(env, { includeInactive: true })).find(p => p.id === s.plan);
+    const trialDays = Number(plan?.trialDays || 0);
+    const base = { billingKeySealed: issued.billingKeySealed, cardCompany: issued.card.company, cardNumber: issued.card.number };
+    if (trialDays > 0) {
+      const end = iso(now + trialDays * DAY);
+      await patchSub(env.DB, s.id, { ...base, status: 'trialing', currentPeriodStart: iso(now), currentPeriodEnd: end, nextBillingAt: end, entitlementUntil: end }, now);
+      await audit(env, s.id, 'system', 'subscription.trial', { trialDays });
+      return back('trial');
+    }
+    const first = { ...s, ...base, status: 'active', nextBillingAt: iso(now) };
+    await patchSub(env.DB, s.id, { ...base, status: 'active', nextBillingAt: iso(now) }, now);
+    const r = await chargeAndRecord(env, first, now, deps);
+    return back(r.outcome === 'paid' ? 'paid' : r.outcome === 'uncertain' ? 'checking' : 'failed');
+  } catch (e) {
+    await audit(env, s.id, 'system', 'subscription.card_failed', { code: e?.code || 'ERROR' });
+    return back('card-failed');
+  } finally { await billing.releaseLease(env.DB, s.id); }
+}
+
+async function chargeAndRecord(env, s, now, deps) {
+  const r = await billing.chargeSubscription(env, s, { ...deps, now });
+  if (r.outcome === 'skipped') return r;
+  if (r.orderId && r.outcome !== 'uncertain') {
+    await env.DB.prepare('INSERT INTO ekodipay_billing_attempts(order_id,subscription_id,attempt,amount,outcome,code,payment_key,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET outcome=excluded.outcome, code=excluded.code, payment_key=excluded.payment_key')
+      .bind(r.orderId, s.id, r.attempt, s.amount, r.outcome, r.code || null, r.paymentKey || null, iso(now)).run();
+  }
+  await patchSub(env.DB, s.id, r.patch, now);
+  await audit(env, s.id, 'system', `billing.${r.outcome}`, { orderId: r.orderId, attempt: r.attempt, code: r.code || '' });
+  return r;
+}
+
+// ---------- 회원: 나의 구독 · 해지 ----------
+async function mySubscriptions(env, request, deps) {
+  const who = await ekodiMember(request, deps.fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const now = deps.now || Date.now();
+  const rows = (await env.DB.prepare("SELECT * FROM ekodipay_subscriptions WHERE owner_ref=? AND status<>'incomplete' ORDER BY created_at DESC LIMIT 50").bind(who.data.id).all()).results || [];
+  const subs = rows.map(toSub);
+  const ids = subs.map(s => s.id);
+  const attempts = ids.length ? ((await env.DB.prepare(`SELECT order_id,subscription_id,amount,outcome,created_at FROM ekodipay_billing_attempts WHERE subscription_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at DESC LIMIT 100`).bind(...ids).all()).results || []) : [];
+  const notices = ids.length ? ((await env.DB.prepare(`SELECT subscription_id,kind,for_date,created_at FROM ekodipay_billing_notices WHERE subscription_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at DESC LIMIT 50`).bind(...ids).all()).results || []) : [];
+  return json({ ok: true, subscriptions: subs.map(s => publicSub(s, now)), payments: attempts, notices });
+}
+async function cancelMine(env, request, id, deps) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const who = await ekodiMember(request, deps.fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const now = deps.now || Date.now();
+  const s = toSub(await env.DB.prepare('SELECT * FROM ekodipay_subscriptions WHERE id=? AND owner_ref=?').bind(id, who.data.id).first());
+  if (!s) return json({ error: '구독을 찾을 수 없습니다.' }, 404);
+  if (s.cancelAt || ['canceled', 'expired'].includes(s.status)) return json({ ok: true, already: true, cancelAt: s.cancelAt });
+  if (!(await billing.acquireLease(env.DB, s.id, now))) return json({ error: '결제 처리 중입니다. 잠시 후 다시 시도해 주세요.' }, 409);
+  try {
+    // 체험 중 해지는 즉시(결제 없음). 유료 기간은 기간 말 효력(남은 기간 이용, 다음 결제 없음).
+    const patch = billing.cancelSubscription(s, { now, immediate: s.status === 'trialing' || s.status === 'past_due' });
+    await patchSub(env.DB, s.id, patch, now);
+    await audit(env, s.id, `member:${who.data.id}`, 'subscription.canceled', { cancelAt: patch.cancelAt });
+    return json({ ok: true, cancelAt: patch.cancelAt });
+  } finally { await billing.releaseLease(env.DB, s.id); }
+}
+
+// ---------- 운영자: 구독 현황 ----------
+async function adminOverview(env, request, deps) {
+  const who = await linkOperator(request, env, deps.fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const now = deps.now || Date.now();
+  const rows = ((await env.DB.prepare("SELECT * FROM ekodipay_subscriptions WHERE status<>'incomplete' ORDER BY created_at DESC LIMIT 200").all()).results || []).map(toSub);
+  const count = st => rows.filter(s => s.status === st).length;
+  // 실제 데이터만: 이용 중(active, 해지 예정 제외) 구독의 월 환산 금액 합.
+  const mrr = rows.filter(s => s.status === 'active' && !s.cancelAt).reduce((n, s) => n + (s.interval === 'year' ? Math.round(s.amount / 12) : s.amount), 0);
+  return json({ ok: true, readiness: billing.billingReadiness(env), plans: await listPlans(env, { includeInactive: true }),
+    metrics: { active: count('active'), trialing: count('trialing'), pastDue: count('past_due'), canceled: count('canceled'), expired: count('expired'), mrr, arr: mrr * 12 },
+    subscriptions: rows.map(s => ({ ...publicSub(s, now), ownerEmail: s.ownerEmail })) });
+}
+
+// ---------- 스케줄: 안내·갱신·재시도·재조회·해지 효력 ----------
+export async function runBillingCycle(env, now = Date.now(), deps = {}) {
+  const report = { ready: false, notices: 0, paid: 0, failed: 0, expired: 0, uncertain: 0, deferred: 0, closed: 0 };
+  if (!env?.DB) return report;
+  const ready = billing.billingReadiness(env);
+  report.ready = ready.ready; report.mode = ready.mode;
+  const db = env.DB, at = iso(now);
+  // 1) 해지 효력일·체험 종료(전환 동의 없음) 처리 — 결제 없이 상태만 정리(상점 준비와 무관).
+  const ending = ((await db.prepare("SELECT * FROM ekodipay_subscriptions WHERE status IN ('trialing','active','past_due') AND ((cancel_at IS NOT NULL AND cancel_at<=?) OR (status='trialing' AND trial_conversion_consent_at IS NULL AND next_billing_at<=?)) LIMIT 100").bind(at, at).all()).results || []).map(toSub);
+  for (const s of ending) {
+    await patchSub(db, s.id, { status: s.cancelAt ? 'canceled' : 'expired', nextRetryAt: null }, now);
+    await audit(env, s.id, 'system', 'subscription.closed', { reason: s.cancelAt ? 'cancel-effective' : 'trial-ended-without-consent' });
+    report.closed++;
+  }
+  if (!ready.ready) return report; // 상점이 닫혀 있으면 결제·안내 단계는 하지 않는다.
+  // 2) 갱신 7일 전 안내 기록(체험 종료 포함).
+  const upcoming = ((await db.prepare("SELECT * FROM ekodipay_subscriptions WHERE status IN ('trialing','active') AND cancel_at IS NULL AND next_billing_at>? AND next_billing_at<=? LIMIT 200").bind(at, iso(now + billing.RENEWAL_NOTICE_DAYS * DAY)).all()).results || []).map(toSub);
+  for (const s of upcoming) {
+    if (!billing.renewalNoticeDue(s, now)) continue;
+    const kind = s.status === 'trialing' ? 'trial-end' : 'renewal';
+    await db.prepare('INSERT INTO ekodipay_billing_notices(subscription_id,kind,for_date,channel,created_at) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING').bind(s.id, kind, s.nextBillingAt, 'in-app', at).run();
+    await patchSub(db, s.id, { lastNoticeFor: s.nextBillingAt }, now);
+    report.notices++;
+  }
+  // 3) 결제 대상: 갱신일 도래·재시도일 도래·불확실 결과.
+  const due = ((await db.prepare("SELECT * FROM ekodipay_subscriptions WHERE status IN ('trialing','active','past_due') AND (pending_order_id IS NOT NULL OR (status='past_due' AND next_retry_at<=?) OR (status<>'past_due' AND next_billing_at<=?)) LIMIT 50").bind(at, at).all()).results || []).map(toSub);
+  for (const s of due) {
+    if (!(await billing.acquireLease(db, s.id, now))) continue;
+    try {
+      if (s.pendingOrderId) {
+        const r = await billing.resolveUncertain(env, s, { ...deps, now });
+        await patchSub(db, s.id, r.patch, now);
+        if (r.orderId && r.outcome !== 'uncertain') await db.prepare('INSERT INTO ekodipay_billing_attempts(order_id,subscription_id,attempt,amount,outcome,code,payment_key,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET outcome=excluded.outcome')
+          .bind(r.orderId, s.id, r.attempt, s.amount, r.outcome, r.code || null, r.paymentKey || null, at).run();
+        report[r.outcome === 'paid' ? 'paid' : r.outcome === 'uncertain' ? 'uncertain' : r.outcome === 'expired' ? 'expired' : 'failed']++;
+        continue;
+      }
+      // 갱신(첫 결제가 아닌 경우)은 안내 기록이 3일 이상 지나야 결제한다. 재시도는 같은 기간이라 이미 안내됨.
+      if (s.status !== 'past_due') {
+        const n = await db.prepare('SELECT created_at FROM ekodipay_billing_notices WHERE subscription_id=? AND for_date=?').bind(s.id, s.nextBillingAt).first();
+        if (!n || Date.parse(n.created_at) > now - NOTICE_MIN_AGE_MS) { report.deferred++; continue; }
+      }
+      const r = await chargeAndRecord(env, s, now, deps);
+      if (r.outcome !== 'skipped') report[r.outcome === 'paid' ? 'paid' : r.outcome]++;
+    } finally { await billing.releaseLease(db, s.id); }
+  }
+  return report;
+}
+
+// ---------- 화면 ----------
+export function renderSubscribePage(url) {
+  const n = nonce();
+  const result = { paid: '결제가 완료되어 이용이 시작되었습니다.', trial: '무료 체험이 시작되었습니다. 체험 종료 7일 전에 안내드립니다.', checking: '결제 결과를 확인하고 있습니다. 잠시 후 새로고침해 주세요.',
+    failed: '카드는 등록됐지만 결제가 실패했습니다. 카드 상태를 확인해 주세요.', 'card-failed': '카드 등록을 완료하지 못했습니다.', invalid: '요청을 확인할 수 없습니다.', busy: '처리 중입니다. 잠시 후 다시 시도해 주세요.', canceled: '카드 등록을 취소했습니다.' }[url?.searchParams?.get('result') || ''] || '';
+  const inner = `<h1>나의 구독</h1><p class="muted">에코디 서비스의 정기구독을 한곳에서 확인하고 관리합니다. 카드번호는 에코디가 받지 않고 토스페이먼츠 보안창에서만 입력합니다.</p>
+${result ? `<p class="card msg" role="status">${esc(result)}</p>` : ''}
+<section id="gate" class="card" hidden><p>구독을 보려면 에코디 로그인이 필요합니다.</p><a class="button" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fsubscribe">에코디 로그인</a></section>
+<section id="mine" class="card"><h2>이용 중인 구독</h2><div id="subs" class="links"><p class="muted">불러오는 중…</p></div></section>
+<section class="card"><h2>구독 시작</h2><p id="readyMsg" class="muted">확인 중…</p><div id="plans" class="links"></div>
+<label class="check"><input type="checkbox" id="consent"> 선택한 요금제 금액이 매 결제주기마다 등록한 카드로 자동결제되는 것에 동의합니다(약관 ${TERMS_VERSION}). 언제든 해지할 수 있고, 해지하면 다음 결제부터 청구되지 않습니다.</label>
+<label class="check" id="trialWrap" hidden><input type="checkbox" id="trialConsent"> 무료 체험이 끝나면 자동으로 유료 결제가 시작되는 것에 동의합니다. 체험 종료 7일 전에 안내드리며, 그 전에 해지하면 청구되지 않습니다.</label></section>
+<section class="card"><h2>결제내역</h2><div id="pays" class="links"><p class="muted">-</p></div></section>
+<section class="card"><h2>취소·환불 안내</h2><p class="muted">해지하면 이미 결제한 기간이 끝날 때까지 이용하고, 그 뒤로는 결제되지 않습니다. 무료 체험 중 해지는 바로 끝나며 청구되지 않습니다. 환불 문의: 에코디비즈 고객센터(joseph@ekodibiz.kr).</p></section>
+<p id="msg" class="msg" role="status"></p>`;
+  return html(page('나의 구독', inner, n, `(${subscribeClient.toString()})();`, '<script src="https://js.tosspayments.com/v2/standard"></script>'), n);
+}
+
+function subscribeClient() {
+  const $ = id => document.getElementById(id);
+  const won = v => Number(v || 0).toLocaleString('ko-KR') + '원';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const msg = t => { $('msg').textContent = t; };
+  function token() {
+    for (const [store, key] of [[localStorage, 'sb-renzehysxirjilvdxacv-auth-token'], [sessionStorage, 'ekodipay.link.session.v1']]) {
+      try { const raw = JSON.parse(store.getItem(key) || 'null'); const s = raw?.currentSession || raw?.session || raw;
+        if (s?.access_token && Number(s.expires_at || 0) * 1000 > Date.now() + 30000) return s.access_token; } catch { /* 다음 저장소 */ }
+    }
+    return '';
+  }
+  const api = (path, opt = {}) => fetch('/ekodipay/link/api/sub' + path, { ...opt, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() } });
+  const fmt = d => d ? String(d).slice(0, 10) : '-';
+  async function loadMine() {
+    if (!token()) { $('gate').hidden = false; $('mine').hidden = true; return; }
+    const r = await api('/mine'); const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $('subs').replaceChildren(el('p', 'muted', d.error || '불러오지 못했습니다.')); return; }
+    $('subs').replaceChildren(...(d.subscriptions.length ? d.subscriptions.map(s => {
+      const c = el('div', 'link');
+      c.append(el('b', '', s.name), el('div', '', `${won(s.amount)} / ${s.interval === 'year' ? '년' : '월'} · ${s.statusLabel}`),
+        el('small', 'muted', s.cancelAt ? `해지 예정일 ${fmt(s.cancelAt)} (그때까지 이용)` : `다음 결제 ${fmt(s.nextBillingAt)} · 이용 기간 ${fmt(s.entitlementUntil)}까지`));
+      if (s.card) c.append(el('small', 'muted', '결제수단 ' + s.card));
+      if (!s.cancelAt && !['canceled', 'expired'].includes(s.status)) {
+        const b = el('button', 'mini', '해지하기'); b.type = 'button';
+        b.onclick = async () => { if (!confirm('해지하시겠습니까? 다음 결제부터 청구되지 않습니다.')) return;
+          const rr = await api('/' + encodeURIComponent(s.id) + '/cancel', { method: 'POST', body: '{}' }); const o = await rr.json().catch(() => ({}));
+          msg(rr.ok ? `해지되었습니다(효력일 ${fmt(o.cancelAt)}).` : o.error || '해지하지 못했습니다.'); loadMine(); };
+        c.append(b);
+      }
+      return c;
+    }) : [el('p', 'muted', '이용 중인 구독이 없습니다.')]));
+    $('pays').replaceChildren(...(d.payments.length ? d.payments.map(p => el('div', 'link', `${fmt(p.created_at)} · ${won(p.amount)} · ${({ paid: '결제 완료', failed: '결제 실패', expired: '결제 실패(만료)' })[p.outcome] || p.outcome}`)) : [el('p', 'muted', '결제내역이 없습니다.')]));
+  }
+  async function loadPlans() {
+    const r = await fetch('/ekodipay/link/api/sub/plans'); const d = await r.json().catch(() => ({}));
+    $('readyMsg').textContent = d.ready ? (d.sandbox ? '테스트 결제 환경입니다(실제 청구 없음).' : '') : '구독 결제는 준비 중입니다(토스페이먼츠 구독 상점 심사 후 열립니다).';
+    $('plans').replaceChildren(...((d.plans || []).length ? d.plans.map(p => {
+      const c = el('div', 'link'); c.append(el('b', '', `${p.siteName} · ${p.name}`), el('div', '', `${won(p.amount)} / ${p.interval === 'year' ? '년' : '월'}${p.trialDays ? ` · 무료 체험 ${p.trialDays}일` : ''}`));
+      const b = el('button', '', '구독 시작'); b.type = 'button'; b.disabled = !d.ready;
+      b.onclick = () => start(p); c.append(b); return c;
+    }) : [el('p', 'muted', '등록된 구독 요금제가 아직 없습니다.')]));
+    $('plans').dataset.trial = '';
+    $('trialWrap').hidden = !(d.plans || []).some(p => p.trialDays > 0);
+  }
+  async function start(p) {
+    if (!token()) { $('gate').hidden = false; msg('먼저 로그인해 주세요.'); return; }
+    if (!$('consent').checked) { msg('자동결제 동의에 체크해 주세요.'); return; }
+    if (p.trialDays && !$('trialConsent').checked) { msg('무료 체험 후 자동결제 안내에 동의해 주세요.'); return; }
+    const r = await api('/start', { method: 'POST', body: JSON.stringify({ planId: p.id, consent: true, consentVersion: p.termsVersion, trialConsent: !!p.trialDays && $('trialConsent').checked }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { msg(d.error || '구독을 시작하지 못했습니다.'); return; }
+    if (typeof window.TossPayments !== 'function') { msg('결제 모듈을 불러오지 못했습니다.'); return; }
+    try { await window.TossPayments(d.clientKey).payment({ customerKey: d.customerKey }).requestBillingAuth({ method: 'CARD', successUrl: d.successUrl, failUrl: d.failUrl }); }
+    catch (e) { msg(e?.code === 'USER_CANCEL' ? '카드 등록을 취소했습니다.' : '카드 등록창을 열지 못했습니다.'); }
+  }
+  loadPlans(); loadMine();
+}
+
+// ---------- 라우터 ----------
+export async function handleSubscriptions(request, env, deps = {}) {
+  const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '') || '/', method = request.method;
+  if (path === SUB_PAGE && method === 'GET') return renderSubscribePage(url);
+  if (path === `${SUB_PAGE}/card-success` && method === 'GET') return cardSuccess(env, url, deps);
+  if (path === `${SUB_PAGE}/card-fail` && method === 'GET') return Response.redirect(`${ORIGIN}${SUB_PAGE}?result=canceled`, 303);
+  if (path === `${API}/plans` && method === 'GET') { const r = billing.billingReadiness(env); return json({ ready: r.ready, sandbox: r.sandbox, termsVersion: TERMS_VERSION, plans: await listPlans(env) }); }
+  if (path === `${API}/start` && method === 'POST') return startSubscription(env, request, deps);
+  if (path === `${API}/mine` && method === 'GET') return mySubscriptions(env, request, deps);
+  const cancel = new RegExp(`^${API}/(sub_[a-z0-9]{20})/cancel$`).exec(path);
+  if (cancel && method === 'POST') return cancelMine(env, request, cancel[1], deps);
+  if (path === `${API}/admin` && method === 'GET') return adminOverview(env, request, deps);
+  if (path === `${API}/admin/plans` && method === 'POST') return savePlan(env, request, deps);
+  return null;
+}
