@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyTopic,agendaKind,lawName,projectContents,topicCounts,loadContents,POLICY_TOPICS,POLICY_SOURCES,POLICY_EXAMPLE,POLICY_TABS,POLICY_STAGES,POLICY_PILOTS,POLICY_PARTNERS,projectCabinet,routeEkodiPolicy,isEkodiPolicyPath,policyHtml,sourceSummary,filterSources} from '../ekodi-policy-route.js';
+import {classifyTopic,agendaKind,lawName,projectContents,topicCounts,loadContents,loadContentsCached,POLICY_TOPICS,POLICY_SOURCES,POLICY_EXAMPLE,POLICY_TABS,POLICY_STAGES,POLICY_PILOTS,POLICY_PARTNERS,projectCabinet,routeEkodiPolicy,isEkodiPolicyPath,policyHtml,sourceSummary,filterSources} from '../ekodi-policy-route.js';
 const req=(path,method='GET')=>new Request('https://ekodi.kr'+path,{method});
 test('policy portal uses canonical scope and source-only initial evidence',()=>{
  assert.equal(isEkodiPolicyPath('/policy'),true);
@@ -138,4 +138,25 @@ test('slow agenda loads never block the page past the budget',async()=>{
  const c=await loadContents(listRaw,{loadItem:async id=>id==='148977478'?DETAIL:new Promise(()=>{}),budgetMs:50});
  assert.ok(Date.now()-t0<1000);assert.equal(c.status,'partial');assert.equal(c.rounds,1);assert.ok(c.items.length>0);
  const none=await loadContents({items:[]});assert.equal(none.status,'unavailable');
+});
+
+function memCache(){const m=new Map();return {m,async match(k){const v=m.get(k);return v?new Response(v):undefined},async put(k,r){m.set(k,await r.text())}}}
+test('complete contents are snapshotted; same rounds are served without reloading korea.kr',async()=>{
+ const raw={items:[{kind:'briefing',id:'148977478'}]};const cache=memCache();let calls=0;let clock=1_000_000;
+ const loadItem=async()=>{calls++;return DETAIL};
+ const a=await loadContentsCached(raw,{cache,loadItem,now:()=>clock});assert.equal(a.cache,'miss');assert.equal(a.status,'source_loaded');assert.equal(calls,1);
+ clock+=60_000;const b=await loadContentsCached(raw,{cache,loadItem,now:()=>clock});assert.equal(b.cache,'hit');assert.equal(calls,1);assert.equal(b.items.length,a.items.length);
+ clock+=31*60_000;const c=await loadContentsCached(raw,{cache,loadItem,now:()=>clock});assert.equal(c.cache,'miss');assert.equal(calls,2);
+});
+test('an incomplete fresh load never replaces the last complete list, and says so',async()=>{
+ const cache=memCache();let clock=5_000_000;
+ const raw1={items:[{kind:'briefing',id:'148977478'},{kind:'briefing',id:'148976917'}]};
+ await loadContentsCached(raw1,{cache,loadItem:async()=>DETAIL,now:()=>clock});
+ const raw2={items:[{kind:'briefing',id:'148978000'},...raw1.items]};clock+=10_000;
+ const r=await loadContentsCached(raw2,{cache,budgetMs:30,now:()=>clock,loadItem:async id=>id==='148978000'?new Promise(()=>{}):null});
+ assert.equal(r.cache,'last_complete');assert.equal(r.stale,true);assert.equal(r.status,'source_loaded');assert.equal(r.freshAttempt.status,'unavailable');
+ const h=policyHtml('contents',{status:'unavailable',items:[]},{contents:r});assert.match(h,/새 회차 수집 지연, 마지막 완전 수집 1970-01-01 01:23 UTC/);
+ const empty=await loadContentsCached(raw2,{cache:memCache(),budgetMs:30,loadItem:async()=>null});assert.equal(empty.cache,'none');assert.equal(empty.status,'unavailable');
+ const broken={async match(){throw Error('x')},async put(){throw Error('y')}};
+ const ok=await loadContentsCached(raw1,{cache:broken,loadItem:async()=>DETAIL});assert.equal(ok.status,'source_loaded');
 });
