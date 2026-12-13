@@ -164,6 +164,7 @@ jobs:
           node --check my-worker.js
           node --check my-sms-bridge.js
           node --check my/sms/app.js
+          node --check my/profile/app.js
           node --check my/youtube-upload/app.js
           node --check invest-my-workspace.js
           node --check invest-autopilot-core.js
