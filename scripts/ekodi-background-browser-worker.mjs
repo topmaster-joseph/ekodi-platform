@@ -458,7 +458,13 @@ export async function runTask(rawTask, options={}){
       if(/\/auth\/v1\/verify$/.test(new URL(res.url()).pathname))
         res.json().then(b=>{row.authError=clean(b?.error_code||b?.code||'',60);row.authMessage=clean(b?.msg||b?.message||'',160);}).catch(()=>{});
     }
-    if(status===429 && new URL(res.url()).origin===ORIGIN) quotaCircuit={status,path:clean(new URL(res.url()).pathname,200),resourceType:clean(res.request().resourceType(),40)};
+    if(status===429 && new URL(res.url()).origin===ORIGIN){
+      // Three layers can answer 429 (Cloudflare zone rule, edge traffic shield, traffic governor crawler shed).
+      // Keep only their identifying, non-secret headers so the source of the 429 is knowable afterwards.
+      const h=res.headers(),source={};
+      for(const name of ['server','cf-ray','retry-after','x-ekodi-traffic-shield','x-ekodi-traffic-policy','x-ekodi-traffic-tier','x-ekodi-traffic-reasons','x-ekodi-service'])if(h[name])source[name]=clean(h[name],120);
+      quotaCircuit={status,path:clean(new URL(res.url()).pathname,200),resourceType:clean(res.request().resourceType(),40),source};
+    }
   });
 
   // Context routing covers both the initial tab and popups; page.route alone
@@ -493,7 +499,7 @@ export async function runTask(rawTask, options={}){
   const startedAt=now();
   const deadline=Date.now()+task.timeoutMs;
   // Omit query values, response bodies and credentials from the quota evidence.
-  const quotaDetails=()=>quotaCircuit?' path='+quotaCircuit.path+' resource='+quotaCircuit.resourceType:'';
+  const quotaDetails=()=>quotaCircuit?' path='+quotaCircuit.path+' resource='+quotaCircuit.resourceType+(Object.keys(quotaCircuit.source||{}).length?' source='+JSON.stringify(quotaCircuit.source):''):'';
   const results=[];
   const screenshots=[];
   const recoveredNavigations=[];
