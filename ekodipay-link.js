@@ -182,6 +182,10 @@ export async function listLinks(env, request, { fetcher = fetch, now = new Date(
   const byLink = {};
   for (const p of pays) (byLink[p.link_id] ||= []).push({ orderId: p.id, amount: p.amount, status: p.status, method: p.payment_method || '', paidAt: p.approved_at || '',
     canceledAt: p.status === 'canceled' ? p.updated_at : '', receipt: p.receipt_url || '', refundable: p.status === 'paid' && !/가상계좌/.test(p.payment_method || '') });
+  // EKODIPAY-LINK-011: 결제창을 열었지만 끝내지 못한 시도(대기·실패·시간초과) — 판매자가 고객에게 다시 연락할 수 있게
+  const tries = (await env.DB.prepare(`SELECT link_id, COUNT(*) AS n, MAX(created_at) AS last FROM ekodipay_link_payments
+    WHERE status IN ('payment_pending','payment_failed','expired') GROUP BY link_id`).all()).results || [];
+  const unfinished = Object.fromEntries(tries.map(t => [t.link_id, { count: Number(t.n) || 0, last: t.last || '' }]));
   const ready = linkReadiness(env);
   const digitalReady = linkReadiness(env, { goods: 'digital' }).ready;
   return json({
@@ -189,7 +193,7 @@ export async function listLinks(env, request, { fetcher = fetch, now = new Date(
     operator: who.data.email, payReady: ready.ready, digitalReady, goods: SITE_GOODS, sites: LINK_SITES, types: SITE_TYPES, goodsTypes: GOODS_TYPES,
     typeReady: { physical: ready.ready, digital: digitalReady, subscription: false }, subscriptionUrl: SUBSCRIPTION_URL, months: monthlySummary(pays),
     links: rows.map(r => ({ id: r.id, url: linkUrl(r.id), site: r.site, siteName: LINK_SITES[r.site] || r.site, goods: linkGoods(r), goodsName: GOODS_TYPES[linkGoods(r)] || '확인 필요', title: r.title, description: r.description, amount: r.amount,
-      maxUses: r.max_uses, paidCount: r.paid_count, status: linkState(r, now), expiresAt: r.expires_at, createdAt: r.created_at, payments: byLink[r.id] || [] })),
+      maxUses: r.max_uses, paidCount: r.paid_count, status: linkState(r, now), expiresAt: r.expires_at, createdAt: r.created_at, payments: byLink[r.id] || [], unfinished: unfinished[r.id] || { count: 0, last: '' } })),
   });
 }
 
@@ -525,6 +529,7 @@ label{display:block;font-size:14px;font-weight:700;margin:6px 0 2px}input,select
 .made{border:2px solid #0b7a58}.actions.big button{flex:1 1 30%;padding:12px 8px;font-size:15px;font-weight:700}#madeShare{background:#174a3c!important;color:#fff!important;border-color:#174a3c!important}
 .mini{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #cad6cc;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;vertical-align:middle}.month-table{margin:10px 0}#months select{margin-bottom:6px}#months button{margin-top:8px;padding:10px 14px;border-radius:10px;border:1px solid #cad6cc;background:#fff;font:inherit;cursor:pointer}
 .pay-line{margin-top:6px}.pay-line .cancel{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #e3b4ae;background:#fff5f4;color:#b42318;font:inherit;font-size:13px;cursor:pointer}
+.unfinished{margin-top:4px;font-size:13px;color:#8a5a00;background:#fff8e6;border-radius:8px;padding:4px 8px}.filters{display:grid;grid-template-columns:1fr auto;gap:6px;margin:0 0 8px}
 .qr-full{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}.qr-full b{font-size:1.2rem}.qr-full-amount{font-size:1.6rem;font-weight:800;color:#174a3c}.qr-full-code img,.qr-full-code canvas{max-width:80vmin;height:auto}
 .qr{width:160px;margin-top:10px}.qr img,.qr canvas{width:100%;height:auto}code{word-break:break-all;font-size:12px;background:#f6f8f5;padding:6px;border-radius:6px;display:block}`;
 
@@ -672,12 +677,40 @@ function adminClient() {
   let installEvt = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
   $('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => null); installEvt = null; $('installBtn').hidden = true; };
+  // 같은 상품·금액으로 새 링크(EKODIPAY-LINK-011): 입력칸을 채워 주고, 만들기는 직접 누른다(자동 생성 없음).
+  function reuse(l) {
+    const f = $('create'); if (!f) return;
+    $('title').value = l.title; $('amount').value = String(l.amount); $('amount').dispatchEvent(new Event('input'));
+    if ($('description')) $('description').value = l.description || '';
+    $('site').value = l.site; $('site').onchange?.();
+    const g = $('goods'); if (g && [...g.options].some(o => o.value === l.goods && !o.disabled)) g.value = l.goods;
+    if ($('maxUses')) $('maxUses').value = String(l.maxUses);
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    msg('이전 링크 내용을 채웠습니다. 확인 후 「결제링크 만들기」를 누르세요.');
+  }
+  // 목록 찾기·거르기(EKODIPAY-LINK-011)
+  let allLinks = [];
+  function filterLinks() {
+    const q = ($('linkSearch')?.value || '').trim().toLowerCase(), k = $('linkFilter')?.value || 'all';
+    const hit = l => (!q || `${l.title} ${l.siteName} ${l.amount}`.toLowerCase().includes(q))
+      && (k === 'all' || (k === 'active' && l.status === 'active') || (k === 'paid' && l.payments.some(p => p.status === 'paid'))
+        || (k === 'unfinished' && l.status === 'active' && l.unfinished?.count > 0) || (k === 'ended' && l.status !== 'active'));
+    const shown = allLinks.filter(hit), list = $('list');
+    list.replaceChildren(...shown.map(card));
+    if (!allLinks.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
+    else if (!shown.length) list.append(el('p', 'muted', '조건에 맞는 링크가 없습니다.'));
+    const cnt = $('linkCount'); if (cnt) cnt.textContent = `${shown.length} / ${allLinks.length}개`;
+  }
   function card(l) {
     const c = el('div', 'link-card');
     const head = el('div'); head.append(el('span', 'tag' + (l.status === 'active' ? '' : ' off'), STATE[l.status] || l.status), document.createTextNode(` ${l.siteName} · ${l.goodsName || ''}`));
     c.append(head, el('h3', '', l.title), el('div', 'row total', ''));
     c.lastChild.append(el('span', '', '금액'), el('b', '', won(l.amount)));
     c.append(el('small', '', `${l.maxUses ? '1회용' : '여러 번 결제'} · 결제 ${l.paidCount}건 · 만료 ${String(l.expiresAt).slice(0, 10)}`));
+    if (l.unfinished?.count && l.status === 'active') {
+      const t = Date.parse(l.unfinished.last); const when = Number.isFinite(t) ? new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ') : '';
+      c.append(el('div', 'unfinished', `⚠ 결제창을 열었지만 끝내지 못한 시도 ${l.unfinished.count}회${when ? ` (마지막 ${when})` : ''} — 고객에게 다시 안내해 보세요`));
+    }
     for (const p of l.payments.slice(0, 10)) {
       const line = el('div', 'pay-line muted', `${p.status === 'canceled' ? '↩ 취소됨' : '✔'} ${String(p.paidAt).replace('T', ' ').slice(0, 16)} · ${won(p.amount)} · ${p.method}`);
       if (p.receipt) { const r = el('a', '', '영수증'); r.href = p.receipt; r.target = '_blank'; r.rel = 'noopener'; line.append(' · ', r); }
@@ -698,6 +731,7 @@ function adminClient() {
       c.append(line);
     }
     const acts = el('div', 'actions');
+    const again = el('button', '', '다시 만들기'); again.type = 'button'; again.onclick = () => reuse(l);
     const b0 = el('button', 'primary', '공유하기'); b0.type = 'button'; b0.onclick = () => share(l);
     const b1 = el('button', '', '링크 복사'); b1.type = 'button'; b1.onclick = () => copy(l.url, '링크를 복사했습니다. 문자·카카오톡으로 보내세요.');
     const b2 = el('button', '', '버튼 코드 복사'); b2.type = 'button';
@@ -707,6 +741,7 @@ function adminClient() {
     b3.onclick = () => bigQr(l);
     const open = el('a', '', '결제화면 열기'); open.href = l.url; open.target = '_blank'; open.rel = 'noopener';
     acts.append(b0, b1, b3, open, b2);
+    acts.append(again);
     if (l.status === 'active') {
       const b4 = el('button', '', '마감'); b4.type = 'button';
       b4.onclick = async () => { if (!confirm('이 결제링크를 마감할까요? 마감 후에는 결제할 수 없습니다.')) return; const r = await api('/links/close', { method: 'POST', body: JSON.stringify({ id: l.id }) }); const d = await r.json().catch(() => ({})); msg(r.ok ? '마감했습니다.' : d.error || '마감하지 못했습니다.'); load(); };
@@ -797,8 +832,9 @@ function adminClient() {
       const out = await r.json().catch(() => ({}));
       msg(r.ok ? '정산계좌를 저장했습니다.' : out.error || '저장하지 못했습니다.'); if (r.ok) load();
     };
-    const list = $('list'); list.replaceChildren(...d.links.map(card));
-    if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
+    allLinks = d.links; filterLinks();
+    if ($('linkSearch')) $('linkSearch').oninput = filterLinks;
+    if ($('linkFilter')) $('linkFilter').onchange = filterLinks;
     loadMerchants(); loadSubs(); loadReview();
   }
   // 구독 심사 준비센터 (EKODIPAY-REVIEW-CENTER-001)
@@ -903,7 +939,9 @@ export function renderAdmin() {
 </details>
 <p class="msg" id="msg" role="status"></p><button class="button" id="createBtn" type="submit">결제링크 만들기</button></form>
 <section id="made" class="card made" hidden><b>결제링크가 만들어졌습니다</b><div id="madeInfo" class="muted"></div><div class="actions big"><button type="button" id="madeShare">공유하기</button><button type="button" id="madeCopy">링크 복사</button><button type="button" id="madeQr">QR 보기</button></div><div id="madeQrBox" class="qr"></div></section>
-<h2>만든 결제링크</h2><div id="list" class="links"></div>
+<h2>만든 결제링크 <small id="linkCount" class="muted"></small></h2>
+<div class="filters"><input id="linkSearch" type="search" placeholder="상품명·사이트·금액 찾기" aria-label="결제링크 찾기"><select id="linkFilter" aria-label="상태로 거르기"><option value="all">전체</option><option value="active">결제 가능</option><option value="paid">결제 들어온 링크</option><option value="unfinished">결제 미완료 시도 있음</option><option value="ended">마감·만료·완료</option></select></div>
+<div id="list" class="links"></div>
 <details class="more card"><summary>월별 정리 · 정산계좌 · 토스와 대조</summary>
 <div class="settle"><span>정산계좌</span><b id="settleText">확인 중…</b><button type="button" id="settleEdit">등록·수정</button></div><small class="muted">토스페이먼츠가 결제대금을 수수료를 빼고 이 계좌로 정산합니다(토스 상점관리자에 등록된 계좌와 같아야 합니다).</small>
 <h2>월별 정리 <button type="button" id="reconcile" class="mini">토스와 대조</button></h2><section id="months"></section>
