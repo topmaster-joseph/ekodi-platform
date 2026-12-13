@@ -4,10 +4,12 @@ on:
     paths:
       - 'supabase/migrations/20261213100000_mission_trip_module.sql'
       - 'supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql'
+      - 'supabase/migrations/20261213150000_ekodi_travel_cohosts.sql'
       - 'scripts/sql/mission-trip-postflight.sql'
       - 'scripts/deploy-mission-trip-schema.sh'
       - '.github/workflows/deploy-mission-trip-schema.yml'
       - 'test/mission-trip-module.test.mjs'
+      - 'test/ekodi-travel-hub.test.mjs'
       - 'test/fixtures/mission-trip-pg-*.sql'
   workflow_dispatch:
     inputs:
@@ -55,11 +57,13 @@ jobs:
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213100000_mission_trip_module.sql
           test "$(git hash-object supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql)" = '984cf8c4f4a11160ae2dfbce59ca081251db4ea5'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql
+          test "$(git hash-object supabase/migrations/20261213150000_ekodi_travel_cohosts.sql)" = 'd54968296869a07f7167212c8fcaaef52494780c'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213150000_ekodi_travel_cohosts.sql
           bash -n scripts/deploy-mission-trip-schema.sh
       - name: Prove migration and permission scenario on real PostgreSQL
         env:
           MISSION_TRIP_PG_URL: postgresql://postgres:postgres@localhost:5432/postgres
-        run: node --test test/mission-trip-module.test.mjs
+        run: node --test test/mission-trip-module.test.mjs && node --test test/ekodi-travel-hub.test.mjs
   production:
     if: github.event_name == 'workflow_dispatch'
     needs: validate

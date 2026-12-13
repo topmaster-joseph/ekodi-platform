@@ -368,6 +368,11 @@ function tabAdmin(){
       aiOut.replaceChildren(h('div',{class:'mt-card mt-ai'},chip('proposed',`AI ${t('proposed')} · ${t('pending')}`),h('p',{class:'mt-muted',text:`${r.proposal.model} · ${r.proposal.generatedAt} · ${t('aiNote')}`}),h('pre',{class:'mt-body',text:r.proposal.text}),
         h('button',{type:'button',onclick:async()=>{try{await savePlan(p=>{p.ai=p.ai||{};p.ai.log=[...(p.ai.log||[]),{at:r.proposal.generatedAt.slice(0,10),kind:'proposal',agent:'community',model:r.proposal.model,note:{ko:r.proposal.text.slice(0,3000)},approved:false}]},'AI 의견 요약 제안 기록');flash(content,t('saved'))}catch(err){flash(content,err.message,false)}}},t('aiSave'))))}catch(err){aiOut.replaceChildren(h('p',{class:'mt-flash bad',text:err.message}))}finally{e.target.disabled=false}}},t('aiRun')),aiOut,
     h('h3',{text:t('aiLog')}),list((ai.log||[]).slice().reverse().map(l=>`${l.at} · ${l.agent} · ${l.kind} · ${l.approved?t('approved'):t('pending')} — ${tx(l.note).slice(0,200)}`))));
+  // co-hosting (EKODI Travel step 1): listing only, never member data
+  const coOrg=h('select',{'aria-label':'cohost'},h('option',{value:'ekodichurch',text:'에코디교회 (ekodichurch)'}),h('option',{value:'ekodimission',text:'에코디선교회 (ekodimission)'}));const coIn=h('input',{placeholder:'workspace slug',maxlength:'40'});const coMsg=h('div');
+  const setCo=async active=>{try{await api('admin_cohost',{org:coIn.value.trim()||coOrg.value,active});coMsg.replaceChildren(h('p',{class:'mt-flash',text:t('saved')}))}catch(e){coMsg.replaceChildren(h('p',{class:'mt-flash bad',text:e.message}))}};
+  wrap.append(section(lang==='ko'?'공동주관 (에코디여행)':'Co-hosts (EKODI Travel)',h('p',{class:'mt-muted',text:lang==='ko'?'공동주관 기관은 에코디여행에서 이 여행을 함께 보여 주며, 신청자·연락처·회계에는 접근하지 않습니다.':'Co-hosts list this trip in EKODI Travel; they never access applicants, contacts or accounts.'}),
+    h('div',{class:'mt-row'},coOrg,coIn,h('button',{type:'button',class:'primary',onclick:()=>setCo(true)},'+'),h('button',{type:'button',onclick:()=>setCo(false)},'−'),h('a',{href:'/travel',text:'ekodi.kr/travel'})),coMsg));
   // create trip
   const cf={slug:h('input',{pattern:'[a-z0-9-]{3,48}',placeholder:'2027-osaka'}),title:h('input',{maxlength:'120'}),start:h('input',{type:'date'}),end:h('input',{type:'date'}),capacity:h('input',{type:'number',min:'1',value:'10'}),
     city:h('input',{maxlength:'60'}),country:h('input',{maxlength:'8',placeholder:'JP / KR'}),scope:h('select',{},h('option',{value:'international',text:'국외'}),h('option',{value:'domestic',text:'국내'})),clone:h('input',{value:SLUG})};
@@ -398,6 +403,7 @@ root.querySelectorAll('[data-mt-go]').forEach(b=>b.addEventListener('click',()=>
 // ── index (no slug): list of trips ──
 async function renderIndex(){
   hero.replaceChildren(h('p',{class:'mt-eyebrow',text:'EKODI MISSION TRIPS'}),h('h1',{text:t('list')}),h('p',{class:'mt-theme',text:lang==='ko'?'에코디선교회·에코디교회가 함께 준비하는 국내외 선교여행':lang==='ja'?'エコディ宣教会・エコディ教会の国内外宣教旅行':'Domestic and overseas mission trips of EKODI Mission and Church'}));
+  hero.append(h('p',{class:'mt-theme'},h('a',{class:'mt-login',href:'/travel?org=ekodimission',text:lang==='ko'?'에코디여행에서 함께 보기 →':lang==='ja'?'エコディ旅行で見る →':'See on EKODI Travel →'})));
   try{const r=await fetch(API,{cache:'no-store'});const d=await r.json();const trips=d.trips||[];
     content.replaceChildren(trips.length?h('div',{class:'mt-grid'},...trips.map(x=>h('a',{class:'mt-card mt-trip',href:`/ekodimission/mission-trip/${x.slug}`},chip('stage',tx(x.stageLabel)||x.stage),h('h2',{text:tx(x.title)}),h('p',{text:tx(x.theme)}),h('p',{class:'mt-muted',text:tx(x.dateLabel)}),h('span',{class:'mt-open',text:t('open')+' →'})))):h('p',{class:'mt-empty',text:t('noTrips')}));
   }catch{status&&(content.replaceChildren(h('p',{class:'mt-flash bad',text:t('failed')})))}
