@@ -56,6 +56,9 @@ test('same-origin relay forwards only the caller token and known keys', async ()
   assert.equal(ok.status, 200);
   assert.match(seen.u, /presence-attendance-api\?tenant=cgma&overview=1$/);
   assert.equal(seen.o.headers.origin, 'https://ekodi.kr');
+  // 청계면상인회 site key cgma uses Presence/auth tenant cheonggye (verified in production tenants 2026-12-13).
+  assert.equal(CHECKIN_SITES.cgma.tenant, 'cheonggye');
+  assert.match(shell, /cgma:'cheonggye'/);
   assert.equal((await routeCheckin(new Request('https://ekodi.kr/checkin/api?tenant=cgma'), fetcher)).status, 401);
   assert.equal((await routeCheckin(new Request('https://ekodi.kr/checkin/api?tenant=cgma', { method: 'DELETE', headers: { authorization: 'Bearer ' + 'a'.repeat(40) } }), fetcher)).status, 405);
   const manage = await routeCheckin(new Request('https://ekodi.kr/checkin/manage?site=cgma'));

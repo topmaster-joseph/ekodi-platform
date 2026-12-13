@@ -1,7 +1,7 @@
 // EKODI Presence: private administrator API for church and mission onsite attendance.
 // Auth is verified against the current Supabase project; service key is never sent to clients.
 const ALLOWED_ORIGINS = new Set(['https://ekodi.kr']);
-const TENANTS = new Set(['ekodi-church','ekodimission','cgma','ekodibiz','mnubiz']);
+const TENANTS = new Set(['ekodi-church','ekodimission','cheonggye','ekodibiz','mnubiz','jubilee','open']);
 const ACTIONS = new Set(['open_session','register_person','observe','record_headcount','check_in','resolve','unlink','close_session']);
 // EKODI-PRESENCE-QR-001/002: member self check-in requests (any signed-in confirmed account), their own
 // attendance, open meetings; staff QR console and approval of check-in requests.
