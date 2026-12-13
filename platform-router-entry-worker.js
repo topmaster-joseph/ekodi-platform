@@ -76,8 +76,9 @@ import { tenantAdminCommandHomeScript, tenantAdminCommandHomeCss } from './tenan
 import { isLearningPath, learningPage, learningScript, learningStyles } from './learning-page.js';
 import { decorateDiscoveryResponse } from './discovery-layer.js';
 import { ensureSiteDiscoveryHead } from './site-discovery-head.js';
-import { realtimeTenantAdminFromPath, realtimeTenantFromPath } from './realtime-tenant-registry.js';
+import { realtimeTenant, realtimeTenantAdminFromPath, realtimeTenantFromPath } from './realtime-tenant-registry.js';
 import { managementCameraPage, tenantLivePage } from './tenant-live-page.js';
+import { meetPathSlug, tenantMeetPage } from './tenant-meet-page.js';
 import { churchLiveCss, churchLiveScript } from './tenant-live-church-shell.js';
 import { tenantLiveAdminCss, tenantLiveAdminPage, tenantLiveAdminScript } from './tenant-live-admin-page.js';
 import { liveServiceAdminPage, liveServiceMaintenancePage, liveServicePage } from './live-service-page.js';
@@ -649,6 +650,14 @@ async function routePlatform(request,env,ctx){
         if(url.pathname.includes('/admin'))return tenantLiveAdminPage(canonicalChurch);
         if(await livePublicStatus(env,church)==='maintenance')return liveShell(liveServiceMaintenancePage(church));
         return tenantLivePage(canonicalChurch);
+      }
+      // 실시간 영상채팅(영상모임): /meet/<site>/ — separate from Live broadcasts.
+      if(url.pathname.startsWith('/meet/')){
+        const meetSlug=meetPathSlug(url.pathname),meetTenant=meetSlug?realtimeTenant(meetSlug):null;
+        if(meetTenant){
+          if(!url.pathname.endsWith('/')){const target=new URL(request.url);target.pathname=`/meet/${meetSlug}/`;return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'video-meeting-slash'}})}
+          return tenantMeetPage(meetTenant,meetSlug);
+        }
       }
       if(url.pathname==='/live/')return liveShell(liveServicePage());
       if(url.pathname==='/live/admin'||url.pathname==='/live/admin/')return liveShell(liveServiceAdminPage(),'admin');
