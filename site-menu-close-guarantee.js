@@ -8,8 +8,7 @@ const SKIP_PREFIXES = ['/api/', '/workspace-api/', '/auth/callback', '/shell/'];
 
 export function siteMenuClosePageForUrl(href) {
   let url; try { url = new URL(href); } catch { return false; }
-  const host = url.hostname.toLowerCase();
-  if (host !== 'ekodi.kr' && !host.endsWith('.ekodi.kr')) return false;
+  if (url.hostname.toLowerCase() !== 'ekodi.kr') return false;
   const path = url.pathname.toLowerCase();
   return !SKIP_PREFIXES.some((prefix) => path.startsWith(prefix));
 }

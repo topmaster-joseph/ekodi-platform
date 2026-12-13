@@ -8,7 +8,6 @@ import { CHURCH_ADMIN_MENU } from '../church-admin-navigation.js';
 test('SITE-MENU-UX-001: every ekodi.kr HTML page gets the shared menu script, APIs and shell assets do not', () => {
   assert.equal(siteMenuClosePageForUrl('https://ekodi.kr/ekodichurch/'), true);
   assert.equal(siteMenuClosePageForUrl('https://ekodi.kr/mission/'), true);
-  assert.equal(siteMenuClosePageForUrl('https://mall.ekodi.kr/'), true);
   assert.equal(siteMenuClosePageForUrl('https://ekodi.kr/api/x'), false);
   assert.equal(siteMenuClosePageForUrl('https://ekodi.kr/workspace-api/v1/x'), false);
   assert.equal(siteMenuClosePageForUrl('https://ekodi.kr/shell/site-menu-close.js'), false);
@@ -17,7 +16,7 @@ test('SITE-MENU-UX-001: every ekodi.kr HTML page gets the shared menu script, AP
 
 test('SITE-MENU-UX-001: CSP only widens script-src when the shared shell is not already allowed', () => {
   assert.equal(allowMenuScriptInCsp("script-src 'self'", 'ekodi.kr'), "script-src 'self'");
-  assert.match(allowMenuScriptInCsp("script-src 'self'", 'mall.ekodi.kr'), /https:\/\/ekodi\.kr\/shell\/site-menu-close\.js/);
+  assert.match(allowMenuScriptInCsp("script-src 'self'", 'cgma.or.kr'), /https:\/\/ekodi\.kr\/shell\/site-menu-close\.js/);
   assert.match(allowMenuScriptInCsp("default-src 'none'; script-src https://cdn.example"), /script-src https:\/\/cdn\.example https:\/\/ekodi\.kr\/shell\/site-menu-close\.js/);
 });
 
