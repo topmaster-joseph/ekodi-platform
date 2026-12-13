@@ -84,7 +84,7 @@ test('masking and site key helpers', () => {
 
 test('shared footer loads the assist tab once; assist stays off private surfaces and uses no inline style', async () => {
   const [footer, assist, css] = await Promise.all([read('shell/user-ui-footer.js'), read('shell/user-assist.js'), read('shell/user-assist.css')]);
-  assert.match(footer, /https:\/\/ekodi\.kr\/shell\/user-assist\.js\?v=7/);
+  assert.match(footer, /https:\/\/ekodi\.kr\/shell\/user-assist\.js\?v=8/);
   assert.match(footer, /loadUserAssist\(\);\}/);
   for (const segment of ['admin', 'auth', 'my', 'pay', 'sign']) assert.match(assist, new RegExp(`'${segment}'`));
   assert.match(assist, /data-ekodi-user-assist/);
@@ -156,4 +156,13 @@ test('a ledger failure never blocks the visitor report', async () => {
   assert.equal(res.status, 201);
   assert.equal((await res.json()).repairTaskRegistered, false);
   assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS c FROM site_user_feedback').get().c, 1);
+});
+
+test('도움 panel closes when the user presses anywhere outside it (2026-12-13)',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const src=await readFile(new URL('../shell/user-assist.js',import.meta.url),'utf8');
+  assert.match(src,/if\(panel\.hidden\|\|root\.contains\(event\.target\)\)return;setOpen\(false\);/);
+  assert.match(src,/document\.addEventListener\('pointerdown',outside,true\)/);
+  const footer=await readFile(new URL('../shell/user-ui-footer.js',import.meta.url),'utf8');
+  assert.match(footer,/user-assist\.js\?v=8/);
 });
