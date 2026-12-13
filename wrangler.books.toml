@@ -25,8 +25,11 @@ PUBLIC_BASE_URL = "https://ekodi.kr/books"
 OPERATOR_EMAILS = "topmaster.joseph@gmail.com,joseph@ekodibiz.kr,joseph@ekodi.kr"
 # TOSS-MALL-UNDERWRITING-002 (2026-11-09 운영자 결정): MID q_ekodib62hb 는 실물 몰 전용으로 심사한다.
 # 전자책(무형)은 무형 전용 상점아이디가 발급될 때까지 결제를 닫는다(fail closed, 열람·무료 안내는 유지).
+# EKODIPAY-CATEGORY-001 (2026-12-13, #12046 10단계): 전자책은 무형 일반결제 상점('digital')으로만, 에코디몰의 무형 전용
+# 게이트웨이(EkodiPayDigitalGateway)를 거친다 — 토스 승인 증빙(approved) 없으면 게이트웨이가 실결제를 거부한다.
+# 아래 PAYMENTS_ENABLED·BOOKS_DIGITAL_MID_APPROVED 는 승인 후 서점 판매를 여는 운영 스위치로 그대로 닫아 둔다.
 PAYMENTS_ENABLED = "false"
-EKODIPAY_PROFILE = "mall"
+EKODIPAY_PROFILE = "digital"
 # BOOKS-GUEST-OTP-001: all gates must be approved before any customer charge.
 # BOOKS_GUEST_OTP_SECRET must be a Worker secret, never committed.
 # Requires a separate digital-goods MID, activated EKODI Mail sender and protected release.
@@ -52,4 +55,4 @@ service = "ekodi-publishing"
 [[services]]
 binding = "EKODIPAY"
 service = "ekodi-mall-api"
-entrypoint = "EkodiPayGateway"
+entrypoint = "EkodiPayDigitalGateway"
