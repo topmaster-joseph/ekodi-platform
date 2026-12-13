@@ -17,7 +17,8 @@ function fixture(overrides={}){
       '<section data-church-public-manage data-church-home-manage hidden></section>',
       '<p data-church-role-diagnostic role="status" hidden></p>',
       '<section data-church-shared-schedules></section>',
-      '<script src="church-public-updates.js"></script>'
+      '<script src="church-public-updates.js"></script>',
+      '<article><h3>에코디선교회</h3><a class="community-card-link" href="/mission/mission-trip">국내외 선교여행 보기 →</a></article>'
     ].join(''),
     '/ekodichurch/notices/':'<a href="/ekodichurch/worship/">주보</a><body data-church-public-page="notices"></body>',
     '/ekodichurch/worship/':'<script src="./latest.js?v=20261207" defer></script>',
@@ -31,7 +32,7 @@ function fixture(overrides={}){
       "if(item.source==='board')editRecord(item)"
     ].join('\n'),
     '/ekodichurch/church-public-updates.css':'.church-home-manage-toggle{}',
-    '/ekodichurch/church-homepage-layout.css':'@media(max-width:540px){body:not(:has(main :target)) main > .hero{padding:42px 14px 30px!important}}',
+    '/ekodichurch/church-homepage-layout.css':'@media(max-width:540px){body:not(:has(main :target)) main > .hero{padding:42px 14px 30px!important}}\n.community-card-link { display: inline-block; }',
     '/ekodichurch/church-shared-schedules.js':"if(mode!=='published-read-only')return;",
     ...overrides
   };
@@ -91,4 +92,11 @@ test('주보 tab (site AI pilot 2026-12-07) must be live in the header and the l
   await assert.rejects(()=>verifyChurchInlineProduction({expectedSourceSha:sha,fetchImpl:noTab.fetchImpl}),/header bulletin tab after worship/);
   const noPage=transport({'/ekodichurch/worship/':undefined});
   await assert.rejects(()=>verifyChurchInlineProduction({expectedSourceSha:sha,fetchImpl:noPage.fetchImpl}),/\/ekodichurch\/worship\/ returned 404/);
+});
+
+test('#12047 mission trip link must be live on the Church homepage EKODI Mission card',async()=>{
+  const noLink=transport({'/ekodichurch/':fixture()['/ekodichurch/'].replace(/<a class="community-card-link"[^>]*>[^<]*<\/a>/,'')});
+  await assert.rejects(()=>verifyChurchInlineProduction({expectedSourceSha:sha,fetchImpl:noLink.fetchImpl}),/mission trip link on the EKODI Mission card/);
+  const noStyle=transport({'/ekodichurch/church-homepage-layout.css':fixture()['/ekodichurch/church-homepage-layout.css'].replace(/\n\.community-card-link[^}]*\}/,'')});
+  await assert.rejects(()=>verifyChurchInlineProduction({expectedSourceSha:sha,fetchImpl:noStyle.fetchImpl}),/mission trip link style/);
 });
