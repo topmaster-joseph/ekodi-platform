@@ -3,7 +3,8 @@
 const ALLOWED_ORIGINS = new Set(['https://ekodi.kr']);
 const TENANTS = new Set(['ekodi-church','ekodimission']);
 const ACTIONS = new Set(['open_session','register_person','observe','record_headcount','check_in','resolve','unlink','close_session']);
-// EKODI-PRESENCE-QR-001: member self check-in (any signed-in confirmed account) and staff QR console.
+// EKODI-PRESENCE-QR-001/002: member self check-in requests (any signed-in confirmed account), their own
+// attendance, open meetings; staff QR console and approval of check-in requests.
 const UUID_RE = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const QR_TOKEN_RE = /^[0-9a-f]{40}$/;
 const QR_ERRORS = new Set(['qr_invalid','qr_session_not_open','qr_outside_window','identity_required']);
@@ -62,7 +63,13 @@ Deno.serve(async (req:Request) => {
   let name: string, payload:Record<string,unknown>;
   if(req.method==='GET') {
     const sessionParam=location.searchParams.get('session_id')||null;
-    if(location.searchParams.get('qr')==='1') {
+    if(location.searchParams.get('open')==='1') {
+      name='presence_open_sessions';
+      payload={p_tenant_slug:tenant,p_actor:actor.id};
+    } else if(location.searchParams.get('mine')==='1') {
+      name='presence_my_attendance';
+      payload={p_tenant_slug:tenant,p_actor:actor.id};
+    } else if(location.searchParams.get('qr')==='1') {
       if(!sessionParam||!UUID_RE.test(sessionParam)) return reply({error:'INVALID_SESSION'},400,origin);
       name='presence_qr_admin';
       payload={p_tenant_slug:tenant,p_actor:actor.id,p_session:sessionParam,p_rotate:false};
@@ -73,13 +80,23 @@ Deno.serve(async (req:Request) => {
   } else {
     if(Number(req.headers.get('content-length')||0)>16384) return reply({error:'BODY_TOO_LARGE'},413,origin);
     const body=await req.json().catch(()=>null);
-    if(body && typeof body==='object' && !Array.isArray(body) && (body.action==='qr_check_in'||body.action==='rotate_qr')) {
+    if(body && typeof body==='object' && !Array.isArray(body) && (body.action==='qr_check_in'||body.action==='rotate_qr'||body.action==='qr_review')) {
       const data=(body.data&&typeof body.data==='object'&&!Array.isArray(body.data))?body.data:{};
       const sessionId=String(data.session_id||'');
-      if(!UUID_RE.test(sessionId)) return reply({error:'INVALID_BODY'},400,origin);
-      if(body.action==='qr_check_in') {
-        const token=String(data.token||'');
-        if(!QR_TOKEN_RE.test(token)) return reply({error:'qr_invalid'},422,origin);
+      if(body.action==='qr_review') {
+        const items=Array.isArray(data.items)?data.items:[];
+        if(!items.length||items.length>200||!items.every((it:any)=>it&&typeof it==='object'&&UUID_RE.test(String(it.observation_id||''))&&(it.decision==='approve'||it.decision==='reject')&&(it.person_id==null||UUID_RE.test(String(it.person_id)))))
+          return reply({error:'INVALID_BODY'},400,origin);
+        name='presence_qr_review';
+        payload={p_tenant_slug:tenant,p_actor:actor.id,p_items:items.map((it:any)=>({observation_id:it.observation_id,decision:it.decision,
+          ...(it.person_id?{person_id:it.person_id}:{}),...(it.confirm_new===true?{confirm_new:true}:{}),
+          ...(typeof it.display_name==='string'?{display_name:it.display_name.slice(0,120)}:{})}))};
+      } else if(!UUID_RE.test(sessionId)) {
+        return reply({error:'INVALID_BODY'},400,origin);
+      } else if(body.action==='qr_check_in') {
+        // Live on-screen QR carries a token; the shared 주보 QR has none. Approval is the gate for both.
+        const token=data.token==null||data.token===''?null:String(data.token);
+        if(token!==null&&!QR_TOKEN_RE.test(token)) return reply({error:'qr_invalid'},422,origin);
         name='presence_qr_check_in';
         payload={p_tenant_slug:tenant,p_actor:actor.id,p_session:sessionId,p_token:token};
       } else {

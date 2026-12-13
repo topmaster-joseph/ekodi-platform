@@ -51,7 +51,10 @@ test('assets are served and parse as modules',async()=>{
 
 test('member flow: signed-in auto check-in, login returns to the scanned page, result states explained',()=>{
   assert.match(CHECKIN_APP_JS,/action:'qr_check_in'/);
-  for(const r of ['checked_in','already','pending','retracted'])assert.ok(CHECKIN_APP_JS.includes(`'${r}'`),r);
+  for(const r of ['already','pending','rejected'])assert.ok(CHECKIN_APP_JS.includes(`'${r}'`),r);
+  assert.match(CHECKIN_APP_JS,/관리자가 승인하면 내 출석 현황에 반영됩니다/);
+  assert.match(CHECKIN_APP_JS,/'&open=1'/,'주보 QR without a session asks which meeting is open now');
+  assert.match(CHECKIN_APP_JS,/token:tokenValue\|\|null/);
   for(const e of ['qr_invalid','qr_session_not_open','qr_outside_window','identity_required'])assert.ok(CHECKIN_APP_JS.includes(e),e);
   const common=(async()=>await (await routeCheckin(req('/checkin/common.js'))).text())();
   return common.then(src=>{
@@ -67,8 +70,10 @@ test('staff console opens meetings, shows/rotates QR and never builds markup fro
   assert.match(CHECKIN_MANAGE_JS,/&qr=1&session_id=/);
   assert.match(CHECKIN_MANAGE_JS,/\/my\/vendor\/qrcode\.min\.js/);
   assert.match(await (await routeCheckin(req('/checkin/app.css'))).text(),/\[hidden\]\{display:none!important\}/);
-  assert.match(CHECKIN_MANAGE_JS,/confirm\('QR을 새로 만들면/);
+  assert.match(CHECKIN_MANAGE_JS,/confirm\('현장 QR을 새로 만들면/);
   assert.match(CHECKIN_MANAGE_JS,/String\(x\.name\|\|''\)\.replace\(\/\[<>&"\]\/g,''\)/);
+  assert.match(CHECKIN_MANAGE_JS,/action:'qr_review'/);
+  assert.match(CHECKIN_MANAGE_JS,/info\.textContent=/,'request names rendered as text, not markup');
 });
 
 test('portal login may return to /checkin only on ekodi.kr',()=>{
