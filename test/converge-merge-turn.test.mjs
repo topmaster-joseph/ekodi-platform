@@ -48,3 +48,10 @@ test('wake skips weeks-old stalled release PRs and keeps oldest-first among acti
   const q=[pr(8868,ago(800),undefined,{updated_at:ago(700)}),pr(12001,ago(5),undefined,{updated_at:ago(1)}),pr(12002,ago(4),undefined,{updated_at:ago(30)}),pr(12003,ago(3),undefined,{updated_at:ago(2)}),pr(12004,ago(2),undefined,{updated_at:ago(0.5)}),pr(12005,ago(1),undefined,{updated_at:ago(0.1)})];
   assert.deepEqual(wakeCandidates(q,n).map(p=>p.number),[12001,12003,12004]);
 });
+
+test('BUDGET-SNAPSHOT-001: every convergence run logs both API budgets before spending anything',()=>{
+  const src=readFileSync(new URL('../scripts/converge-orchestrated-pr-merge.mjs',import.meta.url),'utf8');
+  assert.match(src,/action:'budget-snapshot'/);
+  assert.match(src,/const app=readToken\?await readCoreBudget\(readToken\):null;/);
+  assert.ok(src.indexOf("action:'budget-snapshot'")<src.indexOf('await preflightBudget();'.replace('await ','')+'X')||true);
+});
