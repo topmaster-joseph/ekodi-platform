@@ -49,7 +49,7 @@ const MISSION_TRIP_COLLAB_PATH='/ekodimission/edit/261003-autumn-trip';
 const MISSION_COLLAB_API='/ekodimission/api/collab';
 const MISSION_ADMIN_ACTIVITY_RPC_API='/ekodimission/api/admin/activity-rpc';
 const MISSION_ADMIN_ME_API='/ekodimission/api/admin/me';
-const MISSION_ADMIN_ACTIVITY_RPCS=new Set(['mission_christmas_2026_admin_settings','mission_christmas_2026_publish','mission_christmas_2026_admin_snapshot','activity_admin_snapshot','activity_admin_update_participation','activity_admin_add_participant','activity_admin_share_status','activity_admin_create_share','activity_admin_revoke_share','activity_admin_upsert_media_link','activity_admin_hide_media_link','activity_admin_payment_snapshot','activity_admin_update_payment','activity_admin_message_recipients','activity_admin_record_message','activity_admin_message_history','ekodi_points_operator_award_attendance']);
+const MISSION_ADMIN_ACTIVITY_RPCS=new Set(['mission_christmas_2026_admin_settings','mission_christmas_2026_publish','mission_christmas_2026_admin_snapshot','activity_admin_snapshot','activity_admin_update_participation','activity_admin_add_participant','activity_admin_share_status','activity_admin_create_share','activity_admin_revoke_share','activity_admin_upsert_media_link','activity_admin_hide_media_link','activity_admin_payment_snapshot','activity_admin_update_payment','activity_admin_message_recipients','activity_admin_record_message','activity_admin_message_history','ekodi_points_operator_award_attendance','community_coop_admin_partners','community_coop_admin_save_partner']);
 const MISSION_SHARE_PATH_RE=/^\/ekodimission\/share\/([A-Za-z0-9_-]{32,200})$/;
 const MISSION_ACTIVITY_ARCHIVE_RE=/^\/ekodimission\/activities\/([a-z0-9-]+)\/archive$/;
 const MISSION_ACTIVITY_MEDIA_RE=/^\/ekodimission\/api\/activities\/([a-z0-9-]+)\/media$/;
@@ -459,7 +459,9 @@ async function routeEkodiMission(request,env){
     if(!['GET','HEAD'].includes(request.method))return json(env,{error:'method_not_allowed'},405);
     // The hub stays readable when the catalog is briefly unavailable; only the calendar degrades.
     const catalog=await missionSupabaseRpc(env,'mission_christmas_2026_public_catalog',{});
-    const html=renderCooperationPage(catalog.ok&&catalog.data?.ok===true?catalog.data:{activities:[]},{site:coop.site,page:coop.page,lang:url.searchParams.get('lang')||'ko'});
+    // Confirmed + consented partners only (server-filtered); missing schema simply hides the list.
+    const partners=coop.page===''?await missionSupabaseRpc(env,'community_coop_public_partners',{p_program_key:'christmas-2026'}).catch(()=>null):null;
+    const html=renderCooperationPage(catalog.ok&&catalog.data?.ok===true?catalog.data:{activities:[]},{site:coop.site,page:coop.page,lang:url.searchParams.get('lang')||'ko',partners:partners?.ok&&partners.data?.ok===true&&Array.isArray(partners.data.partners)?partners.data.partners:null});
     const res=brandSiteResponse(withHeaders(env,new Response(request.method==='HEAD'?null:publishMissionHtml(html),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}}),EKODIMISSION_PUBLIC_ROUTE));
     res.headers.set('x-ekodi-christmas-surface',coop.site);res.headers.set('x-ekodi-christmas-cooperation',coop.page||'hub');return res;
   }
