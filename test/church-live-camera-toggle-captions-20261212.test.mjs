@@ -25,5 +25,5 @@ test('help tab never renders inside an embedded frame; assets cache-busted', () 
   assert.match(read('shell/user-ui-footer.js'), /user-assist\.js\?v=8'/);
   const page = read('tenant-live-page.js');
   assert.match(page, /live-interpretation\.js\?v=20261212-1/);
-  assert.match(page, /'20261212-live-cam'/);
+  assert.match(page, /'20261213-live-connection'/);
 });
