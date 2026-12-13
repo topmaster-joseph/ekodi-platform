@@ -92,3 +92,12 @@ test('crawler shed applies to pages, not static files served from cache',()=>{
   // Non-crawler visitors are never shed by this rule.
   assert.equal(trafficRequestGuard(new Request('https://ekodi.kr/books/',{headers:{'user-agent':'Mozilla/5.0 Chrome/131.0'}}),{tier:'PROTECT'}),null);
 });
+
+test('crawler shed spares a served page\'s own fetches but still sheds documents and scripted clients',()=>{
+  const ua='Mozilla/5.0 HeadlessChrome/131.0';
+  const req=(path,headers)=>new Request('https://ekodi.kr'+path,{headers:{'user-agent':ua,...headers}});
+  assert.equal(trafficRequestGuard(req('/api/telemetry/public-summary?site_path=bible',{'sec-fetch-dest':'empty'}),{tier:'L3'}),null);
+  assert.equal(trafficRequestGuard(req('/books/',{'sec-fetch-dest':'document'}),{tier:'L3'}).status,429);
+  assert.equal(trafficRequestGuard(req('/books/',{}),{tier:'PROTECT'}).status,429);
+  assert.equal(trafficRequestGuard(new Request('https://ekodi.kr/api/telemetry/public-summary',{headers:{'user-agent':'python-requests/2.31'}}),{tier:'L3'}).status,429);
+});
