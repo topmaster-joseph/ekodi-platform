@@ -11,6 +11,10 @@ on:
     paths:
       - '.github/workflows/deploy-marketing-pages.yml'
       - '.github/workflows/stage-marketing-pages-shell.yml'
+      # Release a jadam-maru (Marketing AI source) change: append one line here
+      # through an orchestrated PR. Scheduled/manual runs on main cannot pass the
+      # release-provenance gate, so this push is the deployment path.
+      - '.github/release-triggers/marketing-pages.txt'
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
