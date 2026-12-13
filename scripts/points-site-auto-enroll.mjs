@@ -5,7 +5,7 @@
 // governance propose/decide RPCs (audit trail), never direct table writes.
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {activateAll,allSites,spaceSites} from './points-pilot-governance.mjs';
+import {activateAll,allSites,spaceSites,rpc,PROPOSER} from './points-pilot-governance.mjs';
 
 const ORIGIN='https://renzehysxirjilvdxacv.supabase.co';
 const ID=/^[a-z0-9][a-z0-9_-]{1,63}$/;
@@ -36,6 +36,16 @@ export function enrollmentPlan({services=[],configured=[],exclude=[],tenants=[],
   return [...out.values()].filter(s=>!have.has(s.id)&&!skip.has(s.id)&&s.id!=='my'&&s.id!=='space');
 }
 
+// Anomaly detectors otherwise run only when a super admin opens the panel;
+// run them on the same schedule so multi-site farming is flagged unattended.
+export async function scan({fetchImpl=fetch,key}){
+  const r=await rpc(fetchImpl,key,'ekodi_points_admin_scan',{p_actor:PROPOSER});
+  const open=Array.isArray(r?.anomalies)?r.anomalies:[];
+  return {new_findings:Number(r?.new_findings)||0,open:open.length,
+    critical:open.filter(a=>a.severity==='critical').length,
+    kinds:[...new Set(open.map(a=>a.kind))].sort()};
+}
+
 export async function run({fetchImpl=fetch,key,dryRun=false}){
   const cfg=JSON.parse(readFileSync(new URL('../config/points-space-sites.json',import.meta.url),'utf8'));
   const {EKODI_SERVICE_MANIFEST}=await import('../ekodi-service-manifest.js');
@@ -53,7 +63,10 @@ export async function run({fetchImpl=fetch,key,dryRun=false}){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
-    const out=await run({key:process.env.POINTS_PRODUCTION_SERVICE_KEY,dryRun:process.argv.includes('--dry-run')});
-    console.log(JSON.stringify(out));
+    const key=process.env.POINTS_PRODUCTION_SERVICE_KEY;
+    const out=await run({key,dryRun:process.argv.includes('--dry-run')});
+    const findings=process.argv.includes('--dry-run')?null:await scan({key});
+    console.log(JSON.stringify({...out,anomalies:findings}));
+    if(findings?.critical)console.log(`::warning::POINTS_CRITICAL_ANOMALIES ${findings.critical} open — review at https://ekodi.kr/admin`);
   }catch(error){console.error(`::error::POINTS_AUTO_ENROLL_FAILED ${String(error?.message||error).slice(0,160)}`);process.exit(2);}
 }
