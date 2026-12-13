@@ -6,7 +6,7 @@
 // partners, results or coordinates: unconfirmed items are labelled as such.
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const COOP_PAGES=Object.freeze(['','join','calendar','map','proposals','sharing','stories']);
-export const COOP_CSS='/mission/assets/christmas-2026-cooperation.css?v=2';
+export const COOP_CSS='/mission/assets/christmas-2026-cooperation.css?v=3';
 export const COOP_JS='/mission/assets/christmas-2026-cooperation.js?v=1';
 export const COOP_HERO='/mission/assets/christmas-2026-prep-09.jpg';
 const PATH_RE=/^\/(mission|church|ekodimission)\/christmas\/2026\/cooperation(?:\/(join|calendar|map|proposals|sharing|stories))?\/?$/;
@@ -65,7 +65,7 @@ function hero(site,english){
  const t=(ko,en)=>esc(english?en:ko);
  return '<section class="coop-hero"><figure class="coop-hero-media"><img src="'+COOP_HERO+'" width="1400" height="1050" alt="'+t('12월 12일 성탄 준비모임에서 이웃들이 한 테이블에 둘러앉아 카드를 만드는 모습','Neighbors making Christmas cards around one table at the Dec 12 preparation meeting')+'" fetchpriority="high" decoding="async"><figcaption>'+t('실제 사진 · 12월 12일 성탄 준비모임','Real photo · Dec 12 preparation meeting')+'</figcaption></figure><div class="coop-hero-copy"><p class="coop-kicker">CHRISTMAS TOGETHER · 2026</p><h1>'+t('우리 동네, 함께 만드는 성탄','Christmas Together in Our Community')+'</h1><p class="coop-lead">'+t('함께 축하하고, 함께 나누고, 함께 살아가는 우리 동네.','Celebrating, sharing and living together in our neighborhood.')+'</p><p class="coop-sub" lang="en">Christmas Together in Our Community</p><div class="coop-actions"><a class="coop-btn primary" href="'+esc(pageHref(site,'join',english))+'">'+t('함께 참여하기','Join in')+'</a><a class="coop-btn" href="'+esc(pageHref(site,'join',english))+'#church">'+t('지역교회 및 단체 협력','Churches & groups')+'</a><a class="coop-btn" href="'+esc(pageHref(site,'proposals',english))+'">'+t('성탄활동 제안하기','Propose an activity')+'</a><a class="coop-btn" href="'+esc(pageHref(site,'calendar',english))+'">'+t('공동 일정 보기','See the calendar')+'</a></div></div></section>';
 }
-function hubBody(site,english,catalog){
+function hubBody(site,english,catalog,partners=null){
  const t=(ko,en)=>esc(english?en:ko),main=base(site)+(english?'?lang=en':'');
  const cards=[
   ['street',main+'#outreach','성탄 거리축하','Street celebration','12.18~24 · 기존 신청 그대로','Dec 18–24 · existing sign-up'],
@@ -87,7 +87,15 @@ function hubBody(site,english,catalog){
   '<section class="coop-section"><h2>'+t('함께 지키는 마음','What we hold together')+'</h2><div class="coop-grid coop-values">'+values.map(([ko,en,dko,den])=>'<div class="coop-value"><strong>'+t(ko,en)+'</strong><span>'+t(dko,den)+'</span></div>').join('')+'</div><ul class="coop-principles">'+principles.map(([ko,en])=>'<li>'+t(ko,en)+'</li>').join('')+'</ul><p class="coop-note">'+t('에코디는 활동을 소유하거나 통제하지 않고, 사람과 공동체와 자원을 연결하고 돕습니다.','EKODI does not own or control the activities; it connects and supports people, communities and resources.')+'</p></section>'+
   '<section class="coop-section"><h2>'+t('함께할 수 있는 프로그램','Programs you can join')+'</h2><div class="coop-grid coop-programs">'+PROGRAMS.map(([code,ko,en,dko,den,type])=>'<article class="coop-program"><span class="coop-code">'+code+'</span><h3>'+t(ko,en)+'</h3><p>'+t(dko,den)+'</p><a href="'+esc(pageHref(site,'join',english))+'?type='+type+'">'+t('이 활동으로 참여','Join this')+' →</a></article>').join('')+'</div></section>'+
   '<section class="coop-section coop-split"><div><h2>'+t('2026 성탄 주요 일정','Key dates')+'</h2><ul class="coop-timeline">'+(items.length?items.map(x=>'<li><b>'+esc(timeFmt(x.start,english))+'</b><span>'+esc(x.title)+'</span></li>').join(''):'<li>'+t('일정 정보를 불러오지 못했습니다.','Schedule unavailable.')+'</li>')+'<li><b>'+t('12월 19~25일','Dec 19–25')+'</b><span>'+t('집중 활동기간','Focus week')+'</span></li></ul><p class="coop-note">'+t('모든 행사 무료. 확정되지 않은 모임은 공개하지 않습니다.','All free. Unconfirmed meetings are not listed.')+'</p></div><div><h2>'+t('2026 협력 목표','2026 goals')+'</h2><p class="coop-goal-flag">'+t('제안 목표입니다 · 실제 실적이 아닙니다','Proposed goals — not results')+'</p><dl class="coop-goals">'+COOP_TARGETS.map(([ko,en,n,uk])=>'<div><dt>'+t(ko,en)+'</dt><dd>'+esc(n.toLocaleString('ko-KR'))+(english?'':esc(uk))+'</dd></div>').join('')+'</dl><p class="coop-note">'+t('실제 참여 현황은 참여가 확인된 뒤에만 집계해 공개합니다.','Actual participation is published only after it is confirmed.')+'</p></div></section>'+
-  shareBox(site,english);
+  partnersSection(english,partners)+shareBox(site,english);
+}
+const PARTNER_TYPE={church:['교회','Church'],group:['단체','Group'],shop:['상가','Shop'],person:['개인','Individual'],family:['가족','Family'],company:['기업','Company'],public:['공공기관','Public body'],other:['기타','Other']};
+/** Partners arrive already filtered by the database (confirmed + consented). null = list unavailable. */
+function partnersSection(english,partners){
+ const t=(ko,en)=>esc(english?en:ko);
+ if(!Array.isArray(partners))return '';
+ const list=partners.filter(p=>p&&typeof p.name==='string'&&p.name.trim()).slice(0,60);
+ return '<section class="coop-section coop-partners" data-coop-partners="'+list.length+'"><h2>'+t('함께하는 교회·단체','Partners')+'</h2>'+(list.length?'<ul class="coop-partner-list">'+list.map(p=>{const ty=PARTNER_TYPE[p.type]||PARTNER_TYPE.other;return '<li><strong>'+esc(p.name)+'</strong><span>'+t(ty[0],ty[1])+(p.area?' · '+esc(p.area):'')+'</span>'+(p.note?'<small>'+esc(p.note)+'</small>':'')+'</li>'}).join('')+'</ul>':'<p class="coop-note">'+t('참여가 확정되고 공개에 동의한 교회·단체가 이곳에 표시됩니다. 첫 번째 동역자가 되어 주세요.','Churches and groups appear here once they confirm and agree to be shown. Be the first!')+'</p>')+'</section>';
 }
 function shareBox(site,english){
  const t=(ko,en)=>esc(english?en:ko),url='https://ekodi.kr'+pageHref(site,'',false);
@@ -142,7 +150,7 @@ function storiesBody(site,english){
  const t=(ko,en)=>esc(english?en:ko),main=base(site)+(english?'?lang=en':'');
  return '<section class="coop-section"><h1>'+t('활동 이야기','Stories')+'</h1><p class="coop-lead">'+t('함께 준비하고 나눈 이야기를 모읍니다.','Stories of preparing and sharing together.')+'</p><div class="coop-grid coop-menu"><a class="coop-card" data-coop-icon="photo" href="'+esc(main)+'#photos"><strong>'+t('준비 사진','Preparation photos')+'</strong><span>'+t('실제 준비모임 사진','Real photos from our meetings')+'</span></a><a class="coop-card" data-coop-icon="tree" href="'+esc(main)+'#messages"><strong>'+t('성탄 소망나무','Wish tree')+'</strong><span>'+t('선교회·교회가 함께 보는 메시지','Messages shared on both sites')+'</span></a><a class="coop-card" data-coop-icon="live" href="/'+(site==='church'?'church':'mission')+'/live"><strong>'+t('성탄축하 방송','Christmas live')+'</strong><span>EKODI Live</span></a></div><p class="coop-note">'+t('활동 결과 사진은 본인(미성년자는 보호자)과 받는 분의 동의를 확인한 뒤 공개합니다.','Result photos are published only with consent (guardian consent for minors).')+'</p></section>';
 }
-export function renderCooperationPage(catalog,{site='mission',page='',lang='ko'}={}){
+export function renderCooperationPage(catalog,{site='mission',page='',lang='ko',partners=null}={}){
  site=site==='church'?'church':'mission';if(!COOP_PAGES.includes(page))return null;
  const english=String(lang).toLowerCase().startsWith('en');
  const t=(ko,en)=>english?en:ko;
@@ -154,7 +162,7 @@ export function renderCooperationPage(catalog,{site='mission',page='',lang='ko'}
   proposals:[t('활동 제안','Propose an activity'),t('우리 동네 성탄 활동을 제안하세요.','Propose a Christmas activity for our neighborhood.')],
   sharing:[t('나눔 연결','Jubilee sharing'),t('나눌 물품과 필요한 물품을 연결합니다.','Connecting gifts with needs.')],
   stories:[t('활동 이야기','Stories'),t('함께 준비하고 나눈 성탄 이야기','Stories of Christmas together')]}[page];
- const body=page===''?hubBody(site,english,catalog):page==='join'?joinBody(site,english):page==='calendar'?calendarBody(site,english,catalog):page==='map'?mapBody(site,english):page==='proposals'?proposalBody(site,english):page==='sharing'?sharingBody(site,english):storiesBody(site,english);
+ const body=page===''?hubBody(site,english,catalog,partners):page==='join'?joinBody(site,english):page==='calendar'?calendarBody(site,english,catalog):page==='map'?mapBody(site,english):page==='proposals'?proposalBody(site,english):page==='sharing'?sharingBody(site,english):storiesBody(site,english);
  return shell(site,page,english,body,{title:meta[0],description:meta[1]});
 }
 /** Builds the ledger note for the existing cooperation activity (≤500 chars, required prefix). */
