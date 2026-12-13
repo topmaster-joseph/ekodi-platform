@@ -119,6 +119,7 @@ export function shouldGuaranteeFooterTraffic(response, request) {
   const method = String(request.method || 'GET').toUpperCase();
   if (method !== 'GET') return false;
   if (response.status !== 200) return false;
+  if (response.headers.get('x-ekodi-route')==='space-workspace'&&response.headers.get('x-ekodi-space-route-mode')==='member-resolution') return false;
   const type = String(response.headers.get('content-type') || '').toLowerCase();
   if (!type.includes('text/html')) return false;
   if (response.headers.has(FOOTER_TRAFFIC_HEADER)) return false;

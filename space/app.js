@@ -12,6 +12,12 @@ const storePageProfiles=Object.freeze({
 });
 let sb=null;
 let currentSpaces=[];
+const memberResolution=document.documentElement.dataset.ekodiSpaceRoute==='member-resolution';
+function renderRouteGate(){
+  show('internalShell',false);show('publicStorefront',false);show('routeGate',true);
+  document.title='서비스 연결 안내 · EKODI';
+  const login=$('routeGateLogin');if(login&&cfg.dataEnabled){show('routeGateLogin',true);login.onclick=authStart;}
+}
 
 const publicDeliveryProviders=Object.freeze([
   {provider:'baemin',name:'배달의민족',url:'https://www.baemin.com/',tone:'baemin'},
@@ -214,7 +220,25 @@ async function renderWorkspace(){
     throw error;
   }
 }
+async function renderVerifiedWorkspaceRoot(){
+  const slug=routeMatch?.[1];if(!slug)return renderRouteGate();
+  const {space}=await api(`/spaces/resolve?slug=${encodeURIComponent(slug)}`);
+  if(!space?.workspace_id||space.slug!==slug)throw new Error('workspace_resolution_unverified');
+  let workspace=null;
+  if(space.kind==='store'){
+    const result=await api(`/spaces/store-dashboard?slug=${encodeURIComponent(slug)}`);
+    workspace=result.workspace;
+    if(!workspace||String(workspace.workspace_id)!==String(space.workspace_id)||workspace.slug!==slug)throw new Error('workspace_snapshot_unverified');
+  }
+  // No unrelated workspace list or email is requested for a targeted root.
+  show('spaceIndex',false);show('workspaceView',true);show('spaceSwitcherWrap',false);show('signedOut',false);
+  if(workspace){showStoreSections(true);renderStoreDashboard(workspace);}
+  else{showStoreSections(false);$('workspaceType').textContent='OPERATING SPACE';$('workspaceName').textContent=space.name;$('workspaceRole').textContent=roleLabels[space.role]||'구성원';$('workspaceMeta').textContent='이 공간의 권한이 확인되었습니다.';document.title=`${space.name} · EKODI`;document.documentElement.dataset.workspaceId=space.workspace_id;}
+  status('운영공간에 연결되었습니다.','ok');$('account').textContent='EKODI';$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+  show('signedIn',true);show('routeGate',false);show('internalShell',true);
+}
 async function renderSignedIn(){
+  if(memberResolution)return renderVerifiedWorkspaceRoot();
   show('signedOut',false);show('signedIn',true);
   const current=await session();$('account').textContent=current?.user?.email||'EKODI 사용자';
   $('logout').onclick=async()=>{await sb.auth.signOut();renderSignedOut()};
@@ -222,6 +246,13 @@ async function renderSignedIn(){
   renderSpaces(currentSpaces);renderSwitcher(currentSpaces);await renderWorkspace();
 }
 async function boot(){
+  if(memberResolution){
+    renderRouteGate();
+    if(!cfg.dataEnabled||!cfg.supabaseUrl||!cfg.supabasePublishableKey||!cfg.workspaceApi)return;
+    try{const mod=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');sb=mod.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{detectSessionInUrl:false,persistSession:true}});await consumeHandoff();if(await session())await renderVerifiedWorkspaceRoot();}
+    catch{renderRouteGate();}
+    return;
+  }
   if(routeMatch?.[1]==='yogurt'){await renderPublicStorefront('yogurt');return;}
   if(!cfg.dataEnabled||!cfg.supabaseUrl||!cfg.supabasePublishableKey||!cfg.workspaceApi){show('signedOut',true);show('signedIn',false);show('login',false);show('spaceSwitcherWrap',false);status('이 환경은 개인 운영데이터와 분리된 검증 환경입니다.');return;}
   try{
