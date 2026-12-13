@@ -77,6 +77,9 @@ export async function verifyChurchInlineProduction({
   requireMarkup(sources.shared,/published-read-only/,'read-only Church/Mission federation');
   requireMarkup(sources.style,/church-home-manage-toggle/,'inline control presentation');
   requireMarkup(sources.layout,/\@media\(max-width:540px\)\{body:not\(:has\(main :target\)\) main > \.hero\{padding:42px 14px 30px!important\}/,'mobile 320px localized greeting clearance');
+  // #12047: 에코디선교회 카드 → 국내외 선교여행 목록(선교여행 공통 모듈). 교회 홈에서의 접근 경로를 운영에서 증명한다.
+  requireMarkup(sources.home,/<a class="community-card-link" href="\/mission\/mission-trip">/,'mission trip link on the EKODI Mission card');
+  requireMarkup(sources.layout,/\.community-card-link\s*\{/,'mission trip link style');
   // These are source/markup integrity checks, NOT an actual authenticated administrator session.
   return Object.freeze({
     ok:true,mode:'production-read-only-source-and-guest-markup',
