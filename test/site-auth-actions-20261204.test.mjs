@@ -57,14 +57,14 @@ test('일반 회원에게는 관리 메뉴가 보이지 않는다', async () => 
 test('그 사이트 관리자에게만 그 사이트 관리 화면이 보인다', async () => {
   const result = await access({ grantRole: 'tenant_admin' });
   assert.equal(result.body.canManage, true);
-  assert.equal(result.body.adminUrl, '/ekodichurch/admin');
+  assert.equal(result.body.adminUrl, '/ekodichurch/my/?tab=admin'); // SITE-ADMIN-HUB-001
   assert.equal(result.body.platformAdmin, false);
 });
 
 test('최고관리자는 사이트 권한이 따로 없어도 모든 사이트관리와 전체관리가 보인다', async () => {
   const result = await access({ platformAdmin: true });
   assert.equal(result.body.canManage, true);
-  assert.equal(result.body.adminUrl, '/ekodichurch/admin');
+  assert.equal(result.body.adminUrl, '/ekodichurch/my/?tab=admin'); // SITE-ADMIN-HUB-001
   assert.equal(result.body.platformAdmin, true);
 });
 

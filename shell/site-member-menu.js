@@ -101,7 +101,7 @@ function render(node,data,extra){
     parts.push(grid);
   }
   const tools=el('div','ekodi-member-menu__tools');
-  if(data?.canManage===true&&typeof data.adminUrl==='string'&&data.adminUrl.startsWith('/'))tools.append(link('사이트관리 · 공통메뉴',data.adminUrl+'/services','site-admin'));
+  if(data?.canManage===true&&typeof data.adminUrl==='string'&&data.adminUrl.startsWith('/'))tools.append(link('사이트관리',data.adminUrl.includes('?')?data.adminUrl:data.adminUrl+'/services','site-admin'));
   // 최고관리자 전용 메뉴는 사이트 마이페이지에 섞지 않고 최고관리자 전용 페이지로만 연결한다.
   if(data?.platformAdmin===true)tools.append(link('최고관리자 전용 · 전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
   if(tools.childNodes.length)parts.push(tools);

@@ -2,7 +2,7 @@
 import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
 import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
-import { siteMemberMenu, siteMemberSubject } from './site-member-menu.js';
+import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath } from './site-member-menu.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -257,16 +257,26 @@ export async function handleSiteChromeApi(request,env){
     if(active){
       const manage=platformAdmin||await canManage(env,who,tenant);
       // 마이페이지 전용메뉴(권한별). 등록된 사이트만 역할을 조회한다 — 다른 사이트의 헤더 확인 비용은 그대로.
-      let memberMenu=null;
+      let memberMenu=null,adminHub=null;
       if(siteMemberSubject(subjectKey)){
         const role=platformAdmin?'super_admin':await siteRoleFor(env,who,tenant).catch(()=>'');
         memberMenu=siteMemberMenu(subjectKey,{role,platformAdmin});
+        adminHub=siteAdminHubMenu(subjectKey,{role,platformAdmin});
       }
-      return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?`${canonicalPath(tenant.slug)}/admin`:null,memberMenu},200,'private, no-store');
+      // SITE-ADMIN-HUB-001: 마이페이지 관리 탭이 있는 사이트는 「사이트관리」가 그 탭(사이트 머리글·바닥글 유지)으로 간다.
+      const hubPath=siteAdminHubPath(subjectKey);
+      const adminUrl=manage?(hubPath||`${canonicalPath(tenant.slug)}/admin`):null;
+      return json({subjectKey,canManage:manage,platformAdmin,adminUrl,memberMenu,adminHub},200,'private, no-store');
     }
     // Service site without a workspace tenant: super admins and that site's own managers (site activity contexts).
     const servicePath=Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,subjectKey)?SERVICE_SITE_ADMIN_PATHS[subjectKey]:'';
     const manage=Boolean(servicePath)&&(platformAdmin||await canManageViaContexts(who,{slug:subjectKey}));
+    // SITE-ADMIN-HUB-001: 관리 탭이 있는 서비스 사이트(에코디선교회)는 마이페이지 관리 탭으로, 메뉴는 권한별로.
+    const hubPath=siteAdminHubPath(subjectKey);
+    if(hubPath){
+      const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
+      return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?hubPath:null,memberMenu:siteMemberMenu(subjectKey,{role,platformAdmin}),adminHub:siteAdminHubMenu(subjectKey,{role,platformAdmin})},200,'private, no-store');
+    }
     return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?servicePath:null},200,'private, no-store');
   }
   const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
