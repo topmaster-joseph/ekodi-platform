@@ -7,9 +7,11 @@ on:
       - 'supabase/migrations/20261011150000_presence_offline_core.sql'
       - 'supabase/migrations/20261011150100_presence_api_functions.sql'
       - 'supabase/migrations/20261213030000_presence_qr_checkin.sql'
+      - 'supabase/migrations/20261213120000_presence_qr_approval.sql'
       - '.github/workflows/deploy-presence.yml'
       - 'test/presence-release-workflow.test.mjs'
       - 'test/presence-qr-checkin.test.mjs'
+      - 'test/presence-qr-approval.test.mjs'
   push:
     branches: [main]
     paths:
@@ -18,6 +20,7 @@ on:
       - 'supabase/migrations/20261011150000_presence_offline_core.sql'
       - 'supabase/migrations/20261011150100_presence_api_functions.sql'
       - 'supabase/migrations/20261213030000_presence_qr_checkin.sql'
+      - 'supabase/migrations/20261213120000_presence_qr_approval.sql'
   workflow_dispatch:
     inputs:
       release_branch_ref:
@@ -52,11 +55,12 @@ jobs:
       - name: Verify non-biometric tenant-private release
         run: |
           set -euo pipefail
-          node --test test/presence-contract.test.mjs test/mission-presence-contract.test.mjs test/presence-release-workflow.test.mjs test/presence-qr-checkin.test.mjs
+          node --test test/presence-contract.test.mjs test/mission-presence-contract.test.mjs test/presence-release-workflow.test.mjs test/presence-qr-checkin.test.mjs test/presence-qr-approval.test.mjs
           test -s supabase/functions/presence-attendance-api/index.ts
           test -s supabase/migrations/20261011150000_presence_offline_core.sql
           test -s supabase/migrations/20261011150100_presence_api_functions.sql
           test -s supabase/migrations/20261213030000_presence_qr_checkin.sql
+          test -s supabase/migrations/20261213120000_presence_qr_approval.sql
           grep -Fq 'revoke all on function public.presence_qr_check_in' supabase/migrations/20261213030000_presence_qr_checkin.sql
           ! grep -q -- '--no-verify-jwt' .github/workflows/deploy-presence.yml
           grep -Fq 'revoke all on function public.presence_apply' supabase/migrations/20261011150100_presence_api_functions.sql
@@ -136,7 +140,7 @@ jobs:
         run: |
           set -euo pipefail
           ref="$STAGING_PROJECT_REF"
-          for migration in supabase/migrations/20261011150000_presence_offline_core.sql supabase/migrations/20261011150100_presence_api_functions.sql supabase/migrations/20261213030000_presence_qr_checkin.sql; do
+          for migration in supabase/migrations/20261011150000_presence_offline_core.sql supabase/migrations/20261011150100_presence_api_functions.sql supabase/migrations/20261213030000_presence_qr_checkin.sql supabase/migrations/20261213120000_presence_qr_approval.sql; do
             jq -Rs '{query:.,read_only:false}' "$migration" > /tmp/presence-query.json
             code=$(curl -sS -o /tmp/presence-db-result.json -w '%{http_code}' --max-time 80 -X POST "https://api.supabase.com/v1/projects/$ref/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data-binary @/tmp/presence-query.json)
             [[ "$code" == 201 ]] || { echo "Staging migration failed ($code): $migration"; cat /tmp/presence-db-result.json; exit 1; }
@@ -185,7 +189,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for migration in supabase/migrations/20261011150000_presence_offline_core.sql supabase/migrations/20261011150100_presence_api_functions.sql supabase/migrations/20261213030000_presence_qr_checkin.sql; do
+          for migration in supabase/migrations/20261011150000_presence_offline_core.sql supabase/migrations/20261011150100_presence_api_functions.sql supabase/migrations/20261213030000_presence_qr_checkin.sql supabase/migrations/20261213120000_presence_qr_approval.sql; do
             jq -Rs '{query:.,read_only:false}' "$migration" > /tmp/presence-query.json
             code=$(curl -sS -o /tmp/presence-db-result.json -w '%{http_code}' --max-time 80 -X POST "https://api.supabase.com/v1/projects/$PRODUCTION_PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data-binary @/tmp/presence-query.json)
             [[ "$code" == 201 ]] || { echo "Production Presence schema migration failed ($code): $migration"; exit 1; }
