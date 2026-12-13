@@ -132,4 +132,13 @@ test('source changes hide previously published translations until revalidated',a
   assert.match(text,/publication_status='hidden'/);
   assert.match(text,/setLanguagePublication/);
   assert.match(text,/handleLanguageTenantAdmin/);
+});test('LANG-UI-001: a site without a registry entry answers Korean-only instead of 404',async()=>{
+  for(const service of ['developer','cmpmyi']){
+    const response=await handleLanguageAutomationPublic(new Request(`https://ekodi.kr/api/i18n/v1/status?service=${service}`),{});
+    assert.equal(response.status,200,service);
+    const data=await response.json();
+    assert.deepEqual(data.publishedLocales,['ko-KR']);
+    assert.equal(data.registered,false);
+    assert.equal(data.serviceId,service);
+  }
 });
