@@ -1,7 +1,7 @@
 // EKODI Presence: private administrator API for church and mission onsite attendance.
 // Auth is verified against the current Supabase project; service key is never sent to clients.
 const ALLOWED_ORIGINS = new Set(['https://ekodi.kr']);
-const TENANTS = new Set(['ekodi-church','ekodimission']);
+const TENANTS = new Set(['ekodi-church','ekodimission','cgma','ekodibiz','mnubiz']);
 const ACTIONS = new Set(['open_session','register_person','observe','record_headcount','check_in','resolve','unlink','close_session']);
 // EKODI-PRESENCE-QR-001/002: member self check-in requests (any signed-in confirmed account), their own
 // attendance, open meetings; staff QR console and approval of check-in requests.
@@ -63,7 +63,11 @@ Deno.serve(async (req:Request) => {
   let name: string, payload:Record<string,unknown>;
   if(req.method==='GET') {
     const sessionParam=location.searchParams.get('session_id')||null;
-    if(location.searchParams.get('open')==='1') {
+    if(location.searchParams.get('overview')==='1') {
+      // EKODI-PARTICIPATION-001: one site's 참여관리 summary for its managers (and 최고관리자).
+      name='presence_qr_overview';
+      payload={p_tenant_slug:tenant,p_actor:actor.id};
+    } else if(location.searchParams.get('open')==='1') {
       name='presence_open_sessions';
       payload={p_tenant_slug:tenant,p_actor:actor.id};
     } else if(location.searchParams.get('mine')==='1') {

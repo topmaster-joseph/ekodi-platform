@@ -29,7 +29,7 @@ test('member and staff pages are private, strict-CSP and noindex',async()=>{
     const csp=res.headers.get('content-security-policy');
     assert.match(csp,/script-src 'self';/);
     assert.match(csp,/connect-src 'self' https:\/\/renzehysxirjilvdxacv\.supabase\.co/);
-    assert.match(csp,/frame-ancestors 'none'/);
+    assert.match(csp,p.startsWith('/checkin/manage')?/frame-ancestors 'self'/:/frame-ancestors 'none'/,'only the manager console may be framed, and only by ekodi.kr itself (최고관리자 참여관리)');
     assert.equal(res.headers.get('cache-control'),'no-store');
     assert.match(res.headers.get('x-robots-tag'),/noindex/);
     const html=await res.text();

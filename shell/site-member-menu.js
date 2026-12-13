@@ -9,7 +9,10 @@ const PROJECT='renzehysxirjilvdxacv';
 const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const SITE_ACCESS='https://ekodi.kr/workspace-api/v1/site-chrome/access';
 const PLATFORM_ADMIN_ENTRY='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/admin/');
-const PATH_SUBJECT={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',cgma:'cgma',ekodibiz:'ekodi-biz',biz:'ekodi-biz'};
+const PATH_SUBJECT={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',cgma:'cgma',ekodibiz:'ekodi-biz',biz:'ekodi-biz',mnubiz:'mnubiz'};
+// EKODI-PARTICIPATION-001: 참여현황(모든 회원)·참여관리(사이트 관리자·최고관리자) — QR 출석 모듈과 같은 사이트 구분.
+const CHECKIN_SITE={'ekodi-church':'church',ekodimission:'mission',cgma:'cgma','ekodi-biz':'biz',mnubiz:'mnubiz'};
+const CHECKIN_TENANT={church:'ekodi-church',mission:'ekodimission',cgma:'cgma',biz:'ekodibiz',mnubiz:'mnubiz'};
 const SUBJECTS=new Set(Object.values(PATH_SUBJECT));
 const ANCHOR='site-member-menu';
 function subject(){
@@ -43,10 +46,42 @@ function host(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-ekodi-member-menu-style]'))return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href='/shell/site-member-menu.css?v=20261212-1';css.dataset.ekodiMemberMenuStyle='v1';
+  const css=document.createElement('link');css.rel='stylesheet';css.href='/shell/site-member-menu.css?v=20261213-1';css.dataset.ekodiMemberMenuStyle='v1';
   (document.head||document.documentElement).append(css);
 }
-function render(node,data){
+async function presence(tenant,query,token){
+  try{const r=await fetch('/checkin/api?tenant='+encodeURIComponent(tenant)+query,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:'omit'});
+    return {status:r.status,data:r.ok?await r.json():null};}catch{return {status:0,data:null};}
+}
+// 참여현황·참여관리 카드. 숫자는 서버가 로그인 계정 본인(현황)·관리 권한(관리)으로만 계산한다.
+async function participation(site,s){
+  const key=CHECKIN_SITE[site];if(!key)return null;const tenant=CHECKIN_TENANT[key];
+  const [mine,manage]=await Promise.all([presence(tenant,'&mine=1',s.access_token),presence(tenant,'&overview=1',s.access_token)]);
+  const wrap=el('section','ekodi-member-menu__participation');wrap.dataset.ekodiParticipation=key;
+  wrap.append(el('h2','ekodi-member-menu__title','참여'));
+  const grid=el('div','ekodi-member-menu__grid');
+  const status=el('section','ekodi-member-menu__group');status.dataset.ekodiParticipationCard='status';
+  status.append(el('h3','ekodi-member-menu__group-title','참여현황'));
+  const year=new Date().getFullYear();
+  if(mine.status===200&&mine.data){
+    const a=(mine.data.attendances||[]).filter(x=>new Date(x.starts_at).getFullYear()===year).length;
+    const p=(mine.data.requests||[]).filter(x=>x.state==='pending').length;
+    status.append(el('p','ekodi-member-menu__note',year+'년 참여 '+a+'회 · 승인 대기 '+p+'건'));
+  }else status.append(el('p','ekodi-member-menu__note','QR로 출석하면 관리자 승인 후 참여현황에 반영됩니다.'));
+  const sl=el('div','ekodi-member-menu__items');sl.append(link('내 참여현황','/checkin/my?site='+key,'participation-status'),link('QR로 출석하기','/checkin?site='+key,'participation-checkin'));
+  status.append(sl);grid.append(status);
+  if(manage.status===200&&manage.data){
+    const card=el('section','ekodi-member-menu__group');card.dataset.ekodiParticipationCard='manage';
+    card.append(el('h3','ekodi-member-menu__group-title','참여관리'));
+    const open=(manage.data.open||[]);
+    card.append(el('p','ekodi-member-menu__note','열린 모임 '+open.length+'개 · 승인 대기 '+Number(manage.data.pending_total||0)+'건'));
+    const ml=el('div','ekodi-member-menu__items');ml.append(link('참여관리 열기 (QR·승인)','/checkin/manage?site='+key,'participation-manage'));
+    card.append(ml);grid.append(card);
+  }
+  wrap.append(grid);
+  return {node:wrap,manage:manage.status===200};
+}
+function render(node,data,extra){
   const menu=data?.memberMenu||null;
   node.id=node.id||ANCHOR;node.classList.add('ekodi-member-menu');node.setAttribute('aria-label','내 전용메뉴');
   const groups=Array.isArray(menu?.groups)?menu.groups:[];
@@ -70,10 +105,11 @@ function render(node,data){
   // 최고관리자 전용 메뉴는 사이트 마이페이지에 섞지 않고 최고관리자 전용 페이지로만 연결한다.
   if(data?.platformAdmin===true)tools.append(link('최고관리자 전용 · 전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
   if(tools.childNodes.length)parts.push(tools);
+  if(extra?.node)parts.unshift(extra.node);
   node.replaceChildren(...parts);
   node.hidden=!parts.length;
   // 사이트 마이페이지(예: 교회 「담당 업무」 탭)가 표시 여부를 정하도록 알린다.
-  try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:subject(),count:groups.length,tools:tools.childNodes.length}}));}catch{}
+  try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:subject(),count:groups.length,tools:tools.childNodes.length,participation:Boolean(extra?.node),participationManage:Boolean(extra?.manage)}}));}catch{}
   if(location.hash==='#'+ANCHOR&&parts.length)requestAnimationFrame(()=>node.scrollIntoView({block:'start'}));
 }
 let lastKey='';
@@ -84,9 +120,11 @@ async function run(){
   if(!s){const existing=document.querySelector('[data-ekodi-site-member-menu]');if(existing){existing.replaceChildren();existing.hidden=true;}try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:site,count:0,tools:0}}));}catch{}return;}
   try{
     const url=new URL(SITE_ACCESS);url.searchParams.set('subject_key',site);
-    const response=await fetch(url,{headers:{authorization:'Bearer '+s.access_token},cache:'no-store',credentials:'omit'});
-    const data=response.ok?await response.json():null;
-    const node=host();if(!node)return;ensureStyle();render(node,data);
+    const [response,extra]=await Promise.all([
+      fetch(url,{headers:{authorization:'Bearer '+s.access_token},cache:'no-store',credentials:'omit'}).catch(()=>null),
+      participation(site,s).catch(()=>null)]);
+    const data=response&&response.ok?await response.json():null;
+    const node=host();if(!node)return;ensureStyle();render(node,data,extra);
   }catch{lastKey='';try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:site,count:0,tools:0,error:true}}));}catch{}}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
