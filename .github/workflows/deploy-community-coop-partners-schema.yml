@@ -1,0 +1,94 @@
+name: Deploy EKODI Community Cooperation Partner Schema
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261213120000_community_coop_partners.sql'
+      - 'supabase/tests/community_coop_partners.test.sql'
+      - 'scripts/sql/community-coop-partners-*.sql'
+      - 'scripts/deploy-community-coop-partners-schema.sh'
+      - '.github/workflows/deploy-community-coop-partners-schema.yml'
+      - 'test/community-coop-partners.test.mjs'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Exact orchestrator-issued release branch
+        required: true
+        type: string
+      release_task_id:
+        description: Matching orchestrator release task
+        required: true
+        type: string
+      expected_main_sha:
+        description: Exact protected merge SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: ekodi-community-coop-partner-schema-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify reviewed migration blobs and scope
+        run: |
+          set -euo pipefail
+          test "$(git hash-object supabase/migrations/20261213120000_community_coop_partners.sql)" = 'ec108c3f6cb86526ecdfc5defc8e9ffb3ecc02b1'
+          bash -n scripts/deploy-community-coop-partners-schema.sh
+          node --test test/community-coop-partners.test.mjs test/christmas-2026-cooperation-hub.test.mjs
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+      EXPECTED_SHA: ${{ inputs.expected_main_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify protected merge and exact release provenance
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+          git merge-base --is-ancestor 44c28b9b9c32b732a9372ca73509654828c3a802 "$EXPECTED_SHA"
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Apply and verify development before production
+        env:
+          CHRISTMAS_DEV_PUBLISHABLE_KEY: ${{ vars.SUPABASE_DEV_PUBLISHABLE_KEY || 'sb_publishable_SyaM4rBxa1JdE9arZrhULg_z1BIQRXL' }}
+          CHRISTMAS_PROD_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PROD_PUBLISHABLE_KEY || 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_' }}
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          token="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          test -n "$token" || { echo 'Protected Supabase credential unavailable; no writes'; exit 1; }
+          echo "::add-mask::$token"
+          export SUPABASE_ACCESS_TOKEN="$token"
+          bash scripts/deploy-community-coop-partners-schema.sh lxcxwbdwwojjkgybbqii
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+          bash scripts/deploy-community-coop-partners-schema.sh renzehysxirjilvdxacv
+          echo 'Partner schema verified. Candidate seed private; no participant writes performed.'

@@ -1,0 +1,32 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(12);
+select ok(not has_table_privilege('anon','private.community_coop_partners','SELECT'),'partners table hidden from anon');
+select ok(not has_table_privilege('authenticated','private.community_coop_partners','SELECT,INSERT,UPDATE,DELETE'),'partners table hidden from members');
+select ok(not has_table_privilege('authenticated','private.community_coop_partner_events','SELECT,INSERT'),'audit hidden from members');
+select ok((select count(*)>=18 from private.community_coop_partners p join public.tenants t on t.id=p.workspace_tenant_id where t.slug='ekodimission' and p.program_key='christmas-2026' and p.source='seed' and p.status='candidate' and not p.public_consent),'internal candidate list seeded privately');
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claims','{"role":"anon"}',true);
+set local role anon;
+select is(jsonb_array_length(public.community_coop_public_partners('christmas-2026')->'partners'),0,'no unconfirmed candidate is public');
+select throws_ok($q$select public.community_coop_admin_partners('christmas-2026')$q$,'42501',null,'anon cannot list partners');
+select throws_ok($q$select public.community_coop_admin_save_partner(null,'christmas-2026','x','other',null,'candidate',false,null,null)$q$,'42501',null,'anon cannot write partners');
+reset role;
+insert into auth.users(id,email,email_confirmed_at) values ('c0c00000-0000-4000-8000-000000000001','coop-member@example.invalid',now());
+select set_config('request.jwt.claim.sub','c0c00000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"c0c00000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select public.community_coop_admin_partners('christmas-2026')$q$,'P0001','COOP_ADMIN_FORBIDDEN','ordinary member cannot list partners');
+select throws_ok($q$select public.community_coop_admin_save_partner(null,'christmas-2026','x','other',null,'candidate',false,null,null)$q$,'P0001','COOP_ADMIN_FORBIDDEN','ordinary member cannot write partners');
+reset role;
+insert into private.community_coop_partners(workspace_tenant_id,program_key,org_name,org_type,status,public_consent,consent_recorded_at,internal_note)
+select id,'christmas-2026','공개 동의 확정 교회','church','confirmed',true,now(),'내부 메모' from public.tenants where slug='ekodimission';
+insert into private.community_coop_partners(workspace_tenant_id,program_key,org_name,org_type,status,public_consent)
+select id,'christmas-2026','동의했지만 협의 중','group','negotiating',true from public.tenants where slug='ekodimission';
+set local role anon;
+select is(jsonb_array_length(public.community_coop_public_partners('christmas-2026')->'partners'),1,'only confirmed and consented partner is public');
+select ok(not ((public.community_coop_public_partners('christmas-2026')->'partners'->0) ? 'internal_note'),'internal note never public');
+select is(public.community_coop_public_partners('christmas-2026')->'partners'->0->>'name','공개 동의 확정 교회','public name exposed');
+reset role;
+select * from finish();
+rollback;
