@@ -90,3 +90,13 @@ input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--mee
 .meet-hub-live{display:grid;gap:6px;margin:12px 0;padding:12px;border-radius:12px;background:#16261c;border:1px solid var(--meet-accent)}
 .meet-hub-live-item{color:#cfeedd}
 #meetHubNote{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+/* waiting room, speaker, share */
+.meet-waiting{display:grid;gap:6px;padding:10px;border-radius:12px;border:1px solid #f0c24b;background:#2a2410}
+.meet-waiting-badge{margin-left:4px;color:#f0c24b;font-weight:700}
+body.is-waiting #meetJoin{background:#3a3214;border-color:#f0c24b}
+.meet-share-controls{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:6px;padding:6px;border-radius:12px;background:#000c;border:1px solid var(--meet-line)}
+.meet-share-controls span{padding:0 6px;font-size:13px;white-space:nowrap}
+.meet-sheet{border:1px solid var(--meet-line);border-radius:16px;background:var(--meet-panel);color:var(--meet-ink);max-width:420px;width:calc(100% - 32px)}
+.meet-sheet::backdrop{background:#0009}
+.meet-sheet form{display:grid;gap:10px}

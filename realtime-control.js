@@ -3,7 +3,7 @@ import { entitlementSnapshot, evaluateRealtimeRequest, resolveRealtimeTier } fro
 import { planAdaptiveMedia } from './src/realtime/adaptive-media.mjs';
 import { realtimeTenant, realtimeTenantAliases, realtimeTenantList } from './realtime-tenant-registry.js';
 import { handleLiveInterpretation } from './live-interpretation-control.js';
-import { handleRealtimeMeeting, meetingChatGuard, meetingPublishGuard } from './realtime-meeting.js';
+import { handleRealtimeMeeting, meetingAccessGuard, meetingChatGuard, meetingPublishGuard } from './realtime-meeting.js';
 
 const PREFIX='/api/realtime';
 const PROVIDER_BASE='https://rtc.live.cloudflare.com/v1';
@@ -514,7 +514,7 @@ async function collaborationRoute(request,env,url,input){
   if(chat){
     const room=await roomById(env,decodeURIComponent(chat[1]));if(!room)return json(request,env,{ok:false,error:'room_not_found'},404);
     if(request.method==='GET'){
-      if(!room.anonymous_viewers_enabled){const access=await entitlementFor(request,env,slug(room.tenant_id));if(!access.identity)return json(request,env,{ok:false,error:'authentication_required'},401)}
+      if(!room.anonymous_viewers_enabled){const access=await entitlementFor(request,env,slug(room.tenant_id));if(!access.identity)return json(request,env,{ok:false,error:'authentication_required'},401);const meetingBlock=await meetingAccessGuard(env,room,canonicalAiSubject(access.identity));if(meetingBlock)return json(request,env,{ok:false,error:meetingBlock},403)}
       const since=clean(url.searchParams.get('after'),40);
       const query=since
         ? env.DB.prepare(`SELECT * FROM realtime_chat_messages WHERE room_id=? AND deleted_at IS NULL AND created_at>? ORDER BY created_at,id LIMIT 100`).bind(room.id,since)
@@ -682,6 +682,8 @@ async function createMediaSession(request,env,room,requestedRole){
     const access=await entitlementFor(request,env,slug(room.tenant_id));
     if(!access.identity)return json(request,env,{ok:false,error:'authentication_required'},401);
     actorKey=canonicalAiSubject(access.identity);
+    const meetingBlock=await meetingAccessGuard(env,room,actorKey);
+    if(meetingBlock)return json(request,env,{ok:false,error:meetingBlock},403);
     if(['owner','cohost','presenter'].includes(role)&&room.owner_user_id!==actorKey&&!ADMIN_ROLES.has(access.role)){
       const membership=await env.DB.prepare(`SELECT role FROM realtime_room_members WHERE room_id=? AND user_id=? AND left_at IS NULL LIMIT 1`).bind(room.id,actorKey).first();
       if(!membership||!['owner','cohost','presenter'].includes(String(membership.role||'')))return json(request,env,{ok:false,error:'publish_permission_required'},403);

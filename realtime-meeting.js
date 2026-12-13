@@ -40,7 +40,7 @@ export function safeMeetingPolicy(row) {
     roomId: row.room_id, tenantId: row.tenant_id, title: row.title || '영상모임',
     micDefault: Boolean(row.mic_default), cameraDefault: Boolean(row.camera_default),
     screenShare: row.screen_share === 'all' ? 'all' : 'host', chatEnabled: Boolean(row.chat_enabled),
-    allowSelfUnmute: Boolean(row.allow_self_unmute), locked: Boolean(row.locked),
+    allowSelfUnmute: Boolean(row.allow_self_unmute), locked: Boolean(row.locked), waitingRoom: row.waiting_room === undefined ? true : Boolean(row.waiting_room),
     maxParticipants: Number(row.max_participants) || 12, createdAt: row.created_at, endedAt: row.ended_at || null,
   };
 }
@@ -50,6 +50,7 @@ function safeParticipant(row, tracks = []) {
     id: row.id, displayName: row.display_name || '참여자', role: row.role,
     micOn: Boolean(row.mic_on), cameraOn: Boolean(row.camera_on), screenOn: Boolean(row.screen_on),
     handRaised: Boolean(row.hand_raised), hostMuted: Boolean(row.host_muted), videoStopped: Boolean(row.video_stopped),
+    speakerOn: row.speaker_on === undefined ? true : Boolean(row.speaker_on), admitted: row.admitted === undefined ? true : Boolean(row.admitted),
     permissions: { mic: Boolean(row.mic_allowed), camera: Boolean(row.camera_allowed), screen: Boolean(row.screen_allowed), chat: Boolean(row.chat_allowed) },
     joinedAt: row.joined_at, tracks,
   };
@@ -76,16 +77,36 @@ async function participantTracks(env, row) {
 }
 
 async function meetingState(env, room, meeting, me) {
-  const rows = await env.DB.prepare(`SELECT * FROM realtime_meeting_participants WHERE room_id=? AND removed_at IS NULL AND left_at IS NULL AND last_seen_at>? ORDER BY CASE role WHEN 'host' THEN 0 WHEN 'cohost' THEN 1 ELSE 2 END, joined_at LIMIT ?`).bind(room.id, activeSince(), MAX_PARTICIPANTS_LIMIT + 5).all();
+  const fresh = me ? await env.DB.prepare('SELECT * FROM realtime_meeting_participants WHERE id=?').bind(me.id).first() : null;
+  const base = { ok: true, policy: VIDEO_MEETING_POLICY_ID, room: { id: room.id, status: room.status, title: meeting.title || room.title }, meeting: safeMeetingPolicy(meeting) };
+  // Waiting room: until a host admits them, a participant sees only their own waiting status.
+  if (fresh && !fresh.admitted && !fresh.removed_at) return { ...base, me: { ...safeParticipant(fresh), waiting: true, removed: false, moderator: false }, participants: [], waiting: [] };
+  const rows = await env.DB.prepare(`SELECT * FROM realtime_meeting_participants WHERE room_id=? AND admitted=1 AND removed_at IS NULL AND left_at IS NULL AND last_seen_at>? ORDER BY CASE role WHEN 'host' THEN 0 WHEN 'cohost' THEN 1 ELSE 2 END, joined_at LIMIT ?`).bind(room.id, activeSince(), MAX_PARTICIPANTS_LIMIT + 5).all();
   const participants = [];
   for (const row of rows.results || []) participants.push(safeParticipant(row, await participantTracks(env, row)));
-  const fresh = me ? await env.DB.prepare('SELECT * FROM realtime_meeting_participants WHERE id=?').bind(me.id).first() : null;
+  const moderator = Boolean(fresh && MODERATOR_ROLES.has(fresh.role));
+  let waiting = [];
+  if (moderator) {
+    const w = await env.DB.prepare(`SELECT id,display_name,joined_at FROM realtime_meeting_participants WHERE room_id=? AND admitted=0 AND removed_at IS NULL AND left_at IS NULL AND last_seen_at>? ORDER BY joined_at LIMIT 50`).bind(room.id, activeSince()).all();
+    waiting = (w.results || []).map(r => ({ id: r.id, displayName: r.display_name || '참여자', joinedAt: r.joined_at }));
+  }
   return {
-    ok: true, policy: VIDEO_MEETING_POLICY_ID, room: { id: room.id, status: room.status, title: meeting.title || room.title },
-    meeting: safeMeetingPolicy(meeting),
-    me: fresh ? { ...safeParticipant(fresh), removed: Boolean(fresh.removed_at), moderator: MODERATOR_ROLES.has(fresh.role) } : null,
-    participants,
+    ...base,
+    me: fresh ? { ...safeParticipant(fresh), waiting: false, removed: Boolean(fresh.removed_at), moderator } : null,
+    participants, waiting,
   };
+}
+
+// Any meeting access beyond the waiting room (chat read, media sessions) needs an admitted,
+// not-removed participant. Returns an error code, or null (also for non-meeting rooms).
+export async function meetingAccessGuard(env, room, actorKey) {
+  const meeting = await meetingRow(env, room.id);
+  if (!meeting) return null;
+  const participant = await participantByActor(env, room.id, actorKey);
+  if (!participant || participant.left_at) return 'meeting_join_required';
+  if (participant.removed_at) return 'meeting_removed';
+  if (!participant.admitted && !MODERATOR_ROLES.has(participant.role)) return 'meeting_waiting';
+  return null;
 }
 
 async function closeActorMedia(env, room, actorKey, stamp) {
@@ -93,6 +114,14 @@ async function closeActorMedia(env, room, actorKey, stamp) {
   for (const session of sessions.results || []) {
     await env.DB.prepare(`UPDATE realtime_media_sessions SET status='closed',updated_at=? WHERE id=?`).bind(stamp, session.id).run();
     if (session.provider_session_id) await env.DB.prepare(`UPDATE realtime_media_tracks SET status='closed',updated_at=? WHERE room_id=? AND publisher_session_id=? AND status='active'`).bind(stamp, room.id, session.provider_session_id).run();
+  }
+}
+
+async function admitWaiting(env, room, participantId, stamp) {
+  const rows = await env.DB.prepare(`SELECT id,actor_key,role FROM realtime_meeting_participants WHERE room_id=? AND admitted=0 AND removed_at IS NULL${participantId ? ' AND id=?' : ''}`).bind(...(participantId ? [room.id, participantId] : [room.id])).all();
+  for (const row of rows.results || []) {
+    await env.DB.prepare('UPDATE realtime_meeting_participants SET admitted=1,last_seen_at=? WHERE id=?').bind(stamp, row.id).run();
+    await env.DB.prepare(`INSERT OR REPLACE INTO realtime_room_members (room_id,tenant_id,user_id,role,joined_at,left_at) VALUES (?,?,?,?,?,NULL)`).bind(room.id, room.tenant_id, row.actor_key, MODERATOR_ROLES.has(row.role) ? 'cohost' : 'presenter', stamp).run();
   }
 }
 
@@ -112,6 +141,7 @@ export async function meetingPublishGuard(env, room, session, offered = []) {
   if (!participant) return 'meeting_join_required';
   if (participant.removed_at) return 'meeting_removed';
   if (MODERATOR_ROLES.has(participant.role)) return null;
+  if (!participant.admitted) return 'meeting_waiting';
   for (const track of offered) {
     const kind = clean(track?.kind, 10) === 'audio' ? 'audio' : 'video';
     const source = clean(track?.sourceType, 30) || (kind === 'audio' ? 'microphone' : 'camera');
@@ -129,6 +159,7 @@ export async function meetingChatGuard(env, room, actorKey) {
   const participant = await participantByActor(env, room.id, actorKey);
   if (!participant || participant.left_at) return { error: 'meeting_join_required' };
   if (participant.removed_at) return { error: 'meeting_removed' };
+  if (!participant.admitted && !MODERATOR_ROLES.has(participant.role)) return { error: 'meeting_waiting' };
   const moderator = MODERATOR_ROLES.has(participant.role);
   if (!moderator && (!meeting.chat_enabled || !participant.chat_allowed)) return { error: 'meeting_chat_disabled' };
   return { error: null, displayName: participant.display_name || '참여자', role: participant.role };
@@ -177,7 +208,7 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
     const id = newId('room'), stamp = new Date().toISOString(), title = clean(input?.title, 120) || `${config.name} 영상모임`;
     const screenShare = input?.screenShare === 'all' ? 'all' : 'host';
     await env.DB.prepare(`INSERT INTO realtime_rooms (id,tenant_id,owner_user_id,mode,security_profile,title,status,ai_enabled,recording_enabled,recording_notice_enabled,anonymous_viewers_enabled,created_at,updated_at) VALUES (?,?,?,'meeting','standard',?,'live',0,0,0,0,?,?)`).bind(id, config.apiTenant, who.actorKey, title, stamp, stamp).run();
-    await env.DB.prepare(`INSERT INTO realtime_meetings (room_id,tenant_id,host_user_id,title,mic_default,camera_default,screen_share,chat_enabled,allow_self_unmute,locked,max_participants,created_at,updated_at,ended_at) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?,NULL)`).bind(id, config.apiTenant, who.actorKey, title, has(input, 'micDefault') ? bit(input.micDefault) : 1, has(input, 'cameraDefault') ? bit(input.cameraDefault) : 1, screenShare, has(input, 'chatEnabled') ? bit(input.chatEnabled) : 1, has(input, 'allowSelfUnmute') ? bit(input.allowSelfUnmute) : 1, maxParticipants, stamp, stamp).run();
+    await env.DB.prepare(`INSERT INTO realtime_meetings (room_id,tenant_id,host_user_id,title,mic_default,camera_default,screen_share,chat_enabled,allow_self_unmute,locked,max_participants,created_at,updated_at,ended_at,waiting_room) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?,NULL,?)`).bind(id, config.apiTenant, who.actorKey, title, has(input, 'micDefault') ? bit(input.micDefault) : 1, has(input, 'cameraDefault') ? bit(input.cameraDefault) : 1, screenShare, has(input, 'chatEnabled') ? bit(input.chatEnabled) : 1, has(input, 'allowSelfUnmute') ? bit(input.allowSelfUnmute) : 1, maxParticipants, stamp, stamp, has(input, 'waitingRoom') ? bit(input.waitingRoom) : 1).run();
     await env.DB.prepare(`INSERT OR REPLACE INTO realtime_room_members (room_id,tenant_id,user_id,role,joined_at,left_at) VALUES (?,?,?,'owner',?,NULL)`).bind(id, config.apiTenant, who.actorKey, stamp).run();
     return reply({ ok: true, roomId: id, meetingUrl: `https://ekodi.kr/meet/${encodeURIComponent(config.aliases[0] || config.id)}/?room=${encodeURIComponent(id)}` }, 201);
   }
@@ -197,7 +228,7 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
 
   if (action === 'join' && request.method === 'POST') {
     if (!open) return reply({ ok: false, error: 'meeting_ended' }, 409);
-    if (me?.removed_at) return reply({ ok: false, error: 'meeting_removed' }, 403);
+    if (me?.removed_at) return reply({ ok: false, error: me.admitted ? 'meeting_removed' : 'meeting_denied' }, 403);
     if (meeting.locked && !me && !who.admin) return reply({ ok: false, error: 'meeting_locked' }, 423);
     if (!me && !who.admin) {
       const count = await env.DB.prepare(`SELECT COUNT(*) n FROM realtime_meeting_participants WHERE room_id=? AND removed_at IS NULL AND left_at IS NULL AND last_seen_at>?`).bind(room.id, activeSince()).first();
@@ -207,21 +238,29 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
     const moderator = MODERATOR_ROLES.has(role);
     const email = clean(who.access.identity?.email, 120);
     const displayName = clean(input?.displayName, 40) || email.split('@')[0] || '참여자';
-    await env.DB.prepare(`INSERT INTO realtime_meeting_participants (id,room_id,tenant_id,actor_key,display_name,role,mic_allowed,camera_allowed,screen_allowed,chat_allowed,joined_at,last_seen_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+    // Waiting room: a new participant waits for a host; someone already admitted reconnects directly.
+    const admitted = moderator || !meeting.waiting_room || Boolean(me?.admitted) ? 1 : 0;
+    await env.DB.prepare(`INSERT INTO realtime_meeting_participants (id,room_id,tenant_id,actor_key,display_name,role,mic_allowed,camera_allowed,screen_allowed,chat_allowed,joined_at,last_seen_at,admitted)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(room_id,actor_key) DO UPDATE SET display_name=excluded.display_name,last_seen_at=excluded.last_seen_at,left_at=NULL,
+        admitted=CASE WHEN realtime_meeting_participants.admitted=1 THEN 1 ELSE excluded.admitted END,
         role=CASE WHEN realtime_meeting_participants.role IN ('host','cohost') THEN realtime_meeting_participants.role ELSE excluded.role END`)
       .bind(newId('mp'), room.id, room.tenant_id, who.actorKey, displayName, role,
-        moderator ? 1 : meeting.mic_default, moderator ? 1 : meeting.camera_default, moderator || meeting.screen_share === 'all' ? 1 : 0, moderator ? 1 : meeting.chat_enabled, stamp, stamp).run();
-    await env.DB.prepare(`INSERT OR REPLACE INTO realtime_room_members (room_id,tenant_id,user_id,role,joined_at,left_at) VALUES (?,?,?,?,?,NULL)`).bind(room.id, room.tenant_id, who.actorKey, role === 'host' ? 'owner' : moderator ? 'cohost' : 'presenter', stamp).run();
-    return reply(await meetingState(env, room, meeting, await participantByActor(env, room.id, who.actorKey)));
+        moderator ? 1 : meeting.mic_default, moderator ? 1 : meeting.camera_default, moderator || meeting.screen_share === 'all' ? 1 : 0, moderator ? 1 : meeting.chat_enabled, stamp, stamp, admitted).run();
+    const joined = await participantByActor(env, room.id, who.actorKey);
+    if (joined.admitted) await env.DB.prepare(`INSERT OR REPLACE INTO realtime_room_members (room_id,tenant_id,user_id,role,joined_at,left_at) VALUES (?,?,?,?,?,NULL)`).bind(room.id, room.tenant_id, who.actorKey, role === 'host' ? 'owner' : MODERATOR_ROLES.has(joined.role) ? 'cohost' : 'presenter', stamp).run();
+    return reply(await meetingState(env, room, meeting, joined));
   }
 
   if (!me) return reply({ ok: false, error: 'meeting_join_required' }, 403);
 
   if (action === 'heartbeat' && request.method === 'POST') {
-    if (me.removed_at) return reply({ ...(await meetingState(env, room, meeting, me)), ok: false, error: 'meeting_removed' }, 403);
+    if (me.removed_at) return reply({ ...(await meetingState(env, room, meeting, me)), ok: false, error: me.admitted ? 'meeting_removed' : 'meeting_denied' }, 403);
     if (!open) return reply({ ...(await meetingState(env, room, meeting, me)), ok: false, error: 'meeting_ended' }, 409);
+    if (!me.admitted && !MODERATOR_ROLES.has(me.role)) {
+      await env.DB.prepare('UPDATE realtime_meeting_participants SET last_seen_at=?,left_at=NULL WHERE id=?').bind(stamp, me.id).run();
+      return reply(await meetingState(env, room, meeting, me));
+    }
     const moderator = MODERATOR_ROLES.has(me.role);
     let micOn = me.mic_on, hostMuted = me.host_muted, cameraOn = me.camera_on, videoStopped = me.video_stopped, screenOn = me.screen_on;
     if (has(input, 'micOn')) {
@@ -234,10 +273,11 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
     }
     if (has(input, 'screenOn')) screenOn = bit(input.screenOn) && me.screen_allowed ? 1 : 0;
     const handRaised = has(input, 'handRaised') ? bit(input.handRaised) : me.hand_raised;
+    const speakerOn = has(input, 'speakerOn') ? bit(input.speakerOn) : (me.speaker_on === undefined ? 1 : me.speaker_on);
     const mediaSessionId = has(input, 'mediaSessionId') ? await validSessionId(env, room, who.actorKey, input.mediaSessionId) : me.media_session_id;
     const screenSessionId = has(input, 'screenSessionId') ? await validSessionId(env, room, who.actorKey, input.screenSessionId) : me.screen_session_id;
-    await env.DB.prepare(`UPDATE realtime_meeting_participants SET mic_on=?,host_muted=?,camera_on=?,video_stopped=?,screen_on=?,hand_raised=?,media_session_id=?,screen_session_id=?,last_seen_at=?,left_at=NULL WHERE id=?`)
-      .bind(micOn, hostMuted, cameraOn, videoStopped, screenOn, handRaised, mediaSessionId, screenSessionId, stamp, me.id).run();
+    await env.DB.prepare(`UPDATE realtime_meeting_participants SET mic_on=?,host_muted=?,camera_on=?,video_stopped=?,screen_on=?,hand_raised=?,speaker_on=?,media_session_id=?,screen_session_id=?,last_seen_at=?,left_at=NULL WHERE id=?`)
+      .bind(micOn, hostMuted, cameraOn, videoStopped, screenOn, handRaised, speakerOn, mediaSessionId, screenSessionId, stamp, me.id).run();
     return reply(await meetingState(env, room, meeting, me));
   }
 
@@ -265,9 +305,11 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
       chat_enabled: has(input, 'chatEnabled') ? bit(input.chatEnabled) : meeting.chat_enabled,
       allow_self_unmute: has(input, 'allowSelfUnmute') ? bit(input.allowSelfUnmute) : meeting.allow_self_unmute,
       locked: has(input, 'locked') ? bit(input.locked) : meeting.locked,
+      waiting_room: has(input, 'waitingRoom') ? bit(input.waitingRoom) : (meeting.waiting_room === undefined ? 1 : meeting.waiting_room),
     };
-    await env.DB.prepare(`UPDATE realtime_meetings SET mic_default=?,camera_default=?,screen_share=?,chat_enabled=?,allow_self_unmute=?,locked=?,updated_at=? WHERE room_id=?`)
-      .bind(next.mic_default, next.camera_default, next.screen_share, next.chat_enabled, next.allow_self_unmute, next.locked, stamp, room.id).run();
+    await env.DB.prepare(`UPDATE realtime_meetings SET mic_default=?,camera_default=?,screen_share=?,chat_enabled=?,allow_self_unmute=?,locked=?,waiting_room=?,updated_at=? WHERE room_id=?`)
+      .bind(next.mic_default, next.camera_default, next.screen_share, next.chat_enabled, next.allow_self_unmute, next.locked, next.waiting_room, stamp, room.id).run();
+    if (bit(input?.admitAll) || (has(input, 'waitingRoom') && !next.waiting_room)) await admitWaiting(env, room, null, stamp);
     // Room-wide switches apply to everyone who is not a moderator.
     if (has(input, 'screenShare')) await env.DB.prepare(`UPDATE realtime_meeting_participants SET screen_allowed=?,screen_on=CASE WHEN ?=1 THEN screen_on ELSE 0 END WHERE room_id=? AND role='participant'`).bind(next.screen_share === 'all' ? 1 : 0, next.screen_share === 'all' ? 1 : 0, room.id).run();
     if (has(input, 'chatEnabled')) await env.DB.prepare(`UPDATE realtime_meeting_participants SET chat_allowed=? WHERE room_id=? AND role='participant'`).bind(next.chat_enabled, room.id).run();
@@ -280,6 +322,11 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
     const target = await env.DB.prepare('SELECT * FROM realtime_meeting_participants WHERE room_id=? AND id=?').bind(room.id, decodeURIComponent(match[3])).first();
     if (!target) return reply({ ok: false, error: 'meeting_participant_not_found' }, 404);
     if (target.role === 'host' && who.actorKey !== meeting.host_user_id && !who.admin) return reply({ ok: false, error: 'meeting_host_protected' }, 403);
+    if (has(input, 'admit')) {
+      if (bit(input.admit)) await admitWaiting(env, room, target.id, stamp);
+      else { await env.DB.prepare(`UPDATE realtime_meeting_participants SET removed_at=?,removed_by=? WHERE id=? AND admitted=0`).bind(stamp, who.actorKey, target.id).run(); }
+      return reply(await meetingState(env, room, meeting, me));
+    }
     if (bit(input?.remove)) {
       if (target.actor_key === who.actorKey) return reply({ ok: false, error: 'meeting_cannot_remove_self' }, 400);
       await env.DB.prepare(`UPDATE realtime_meeting_participants SET removed_at=?,removed_by=?,mic_on=0,camera_on=0,screen_on=0,hand_raised=0,media_session_id=NULL,screen_session_id=NULL WHERE id=?`).bind(stamp, who.actorKey, target.id).run();

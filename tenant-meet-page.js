@@ -1,6 +1,6 @@
 // EKODI-VIDEO-MEETING-001 — 실시간 영상채팅 page (/meet/<site>/). Separate from Live (/live/...).
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const MEET_ASSET_VERSION = '20261214-meet-3';
+export const MEET_ASSET_VERSION = '20261214-meet-4';
 
 export function meetPathSlug(pathname = '') {
   const match = String(pathname || '').match(/^\/meet\/([a-z0-9][a-z0-9-]{0,40})\/?$/);
@@ -25,6 +25,7 @@ export function tenantMeetPage(tenant, slug) {
       <label class="meet-check"><input type="checkbox" id="meetCreateCamera" checked> 참여자 카메라 허용</label>
       <label class="meet-check"><input type="checkbox" id="meetCreateScreen"> 참여자 화면공유 허용</label>
       <label class="meet-check"><input type="checkbox" id="meetCreateChat" checked> 채팅 허용</label>
+      <label class="meet-check"><input type="checkbox" id="meetCreateWaiting" checked> 대기실 사용 (진행자가 수락해야 입장)</label>
       <button type="submit" class="meet-primary">영상모임 시작</button>
     </form>
   </section>
@@ -46,12 +47,14 @@ export function tenantMeetPage(tenant, slug) {
       <div id="meetStage" class="meet-stage" aria-label="화면공유"></div>
       <div id="meetGrid" class="meet-grid" aria-label="참여자 영상"></div>
       <div id="meetToast" class="meet-toast" role="status" aria-live="polite" hidden></div>
+      <div id="shareControls" class="meet-share-controls" hidden><button type="button" id="sharePrev">◀ 이전</button><span id="shareIndex"></span><button type="button" id="shareNext">다음 ▶</button><button type="button" id="shareStop" class="meet-danger">공유 중지</button></div>
       <nav class="meet-bar" aria-label="모임 조작">
         <button type="button" id="ctlMic" aria-pressed="false">마이크</button>
         <button type="button" id="ctlCam" aria-pressed="false">카메라</button>
-        <button type="button" id="ctlScreen" aria-pressed="false">화면공유</button>
+        <button type="button" id="ctlSpeaker" aria-pressed="true">스피커 켜짐</button>
+        <button type="button" id="ctlScreen" aria-pressed="false">공유</button>
         <button type="button" id="ctlHand" aria-pressed="false">손들기</button>
-        <button type="button" id="ctlPeople" aria-pressed="false">참여자 <b id="peopleCount">0</b></button>
+        <button type="button" id="ctlPeople" aria-pressed="false">참여자 <b id="peopleCount">0</b><span id="waitingBadge" class="meet-waiting-badge" hidden></span></button>
         <button type="button" id="ctlChat" aria-pressed="false">채팅</button>
         <button type="button" id="ctlInvite">초대 링크</button>
         <button type="button" id="ctlLeave" class="meet-danger">나가기</button>
@@ -68,10 +71,12 @@ export function tenantMeetPage(tenant, slug) {
             <label class="meet-check"><input type="checkbox" id="setChat"> 채팅 허용</label>
             <label class="meet-check"><input type="checkbox" id="setMicDefault"> 새 참여자 마이크 허용</label>
             <label class="meet-check"><input type="checkbox" id="setCamDefault"> 새 참여자 카메라 허용</label>
+            <label class="meet-check"><input type="checkbox" id="setWaitingRoom"> 대기실 사용 (진행자 수락 후 입장)</label>
             <label class="meet-check"><input type="checkbox" id="setLocked"> 모임 잠금 (새 참여 막기)</label>
             <button type="button" id="hostEnd" class="meet-danger">모임 종료 (모두 나가기)</button>
           </details>
         </div>
+        <section id="waitingBox" class="meet-waiting" hidden><div class="meet-panel-head"><strong>대기 중 <b id="waitingCount">0</b></strong><button type="button" id="hostAdmitAll">모두 수락</button></div><ul id="waitingList" class="meet-people"></ul></section>
         <ul id="peopleList" class="meet-people"></ul>
       </section>
       <section id="chatPanel" class="meet-panel" hidden>
@@ -81,6 +86,13 @@ export function tenantMeetPage(tenant, slug) {
       </section>
     </aside>
   </section>
+  <dialog id="shareSheet" class="meet-sheet"><form method="dialog"><strong>무엇을 공유할까요?</strong>
+    <button type="button" id="shareScreenOpt" class="meet-primary">내 화면 공유</button>
+    <button type="button" id="shareImagesOpt">사진·스크린샷 공유</button>
+    <button type="button" id="shareCameraOpt">후면 카메라로 보여주기</button>
+    <p class="meet-muted" id="shareSheetNote">휴대폰 브라우저는 화면 전체 공유를 지원하지 않습니다. 보여줄 화면을 스크린샷으로 찍어 「사진·스크린샷 공유」로 넘기며 보여 주세요.</p>
+    <input type="file" id="shareFiles" accept="image/*" multiple hidden>
+    <button value="cancel">닫기</button></form></dialog>
 </main>
 <script src="/tenant-meet.js?v=${v}" defer></script></body></html>`;
   return new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', 'x-ekodi-route': 'video-meeting', 'permissions-policy': 'camera=(self), microphone=(self), display-capture=(self)' } });
