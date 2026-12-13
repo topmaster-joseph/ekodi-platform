@@ -25,7 +25,7 @@ export const BILLING_TIMEOUT_MS = 65_000;
 export const RETRY_DELAYS_DAYS = Object.freeze([1, 3, 5]); // 실패 후 1·3·5일 뒤 재시도, 그 뒤 만료
 export const RENEWAL_NOTICE_DAYS = 7;
 export const LEASE_MS = 120_000;
-export const SUB_STATES = Object.freeze({ trialing: '무료 체험', active: '이용 중', past_due: '결제 실패(재시도 중)', canceled: '해지됨', expired: '만료' });
+export const SUB_STATES = Object.freeze({ incomplete: '카드 등록 대기', trialing: '무료 체험', active: '이용 중', past_due: '결제 실패(재시도 중)', canceled: '해지됨', expired: '만료' });
 const CUSTOMER_KEY = /^[A-Za-z0-9\-_=.@]{22,255}$/;
 const ORDER_ID = /^[A-Za-z0-9\-_=]{6,64}$/;
 const DAY = 86_400_000;
@@ -219,18 +219,8 @@ export function hasEntitlement(sub, now = Date.now()) {
 }
 
 // ---------- 동시 실행 방지 (D1) ----------
-export const BILLING_SCHEMA = `
-CREATE TABLE IF NOT EXISTS ekodipay_subscriptions (
-  id TEXT PRIMARY KEY, site TEXT NOT NULL, plan TEXT NOT NULL, interval TEXT NOT NULL DEFAULT 'month', amount INTEGER NOT NULL,
-  order_name TEXT NOT NULL, owner_ref TEXT NOT NULL, customer_key TEXT NOT NULL UNIQUE, billing_key_sealed TEXT,
-  card_company TEXT, card_number TEXT, consent_at TEXT, consent_version TEXT, trial_conversion_consent_at TEXT,
-  status TEXT NOT NULL DEFAULT 'trialing', current_period_start TEXT, current_period_end TEXT, next_billing_at TEXT,
-  next_retry_at TEXT, failed_attempts INTEGER NOT NULL DEFAULT 0, pending_order_id TEXT, cancel_at TEXT, entitlement_until TEXT,
-  last_paid_at TEXT, last_order_id TEXT, last_notice_for TEXT, lease_until INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS ekodipay_billing_attempts (
-  order_id TEXT PRIMARY KEY, subscription_id TEXT NOT NULL, attempt INTEGER NOT NULL, amount INTEGER NOT NULL,
-  outcome TEXT NOT NULL, code TEXT, payment_key TEXT, created_at TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS ekodipay_subscriptions_due ON ekodipay_subscriptions(status, next_billing_at);`;
+// 테이블은 migrations/202612131500_ekodipay_subscriptions.sql (추가 전용) 에 있다.
+export const BILLING_MIGRATION = 'migrations/202612131500_ekodipay_subscriptions.sql';
 
 /** 리스 획득: 다른 실행(갱신·해지)이 이 구독을 잡고 있으면 false. 조건부 UPDATE 1건으로 원자적. */
 export async function acquireLease(db, id, now = Date.now(), leaseMs = LEASE_MS) {
