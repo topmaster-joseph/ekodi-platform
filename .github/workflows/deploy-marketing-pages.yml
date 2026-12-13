@@ -243,15 +243,17 @@ jobs:
             grep -Fq 'data-ekodi-workspace-handoff' "$file"
             grep -Fq 'window.EKODI_MARKETING_CONTEXT' "$file"
             grep -Fq "/workspaces?site=marketing" "$file"
-            grep -Fq 'https://auth.ekodi.kr/?site=marketing' "$file"
+            # jadam-maru#51 (2026-10-31) moved sign-in to the canonical ekodi.kr/auth entry; accept it or the legacy host.
+            grep -Eq 'https://(ekodi\.kr/auth/|auth\.ekodi\.kr/)\?site=marketing' "$file"
             grep -Fq 'id="customDomainPanel"' "$file"
-            grep -Fq 'https://ekodi.kr/marketing-api' "$file"
+            # The built page may name the API by its service host; the canonical projection maps it to ekodi.kr/marketing-api.
+            grep -Eq 'https://(ekodi\.kr/marketing-api|marketing-api\.ekodi\.kr)' "$file"
             grep -Fq '/api/marketing/domains' "$file"
             grep -Fq '/api/marketing/workspace/resolve?host=' "$file"
             grep -Fq '/api/marketing/store-domains' "$file"
             grep -Fq 'STORE MARKETING AI' "$file"
             grep -Fq 'data-ekodi-shell="v1"' "$file"
-            grep -Fq 'https://ekodi.kr/shell/shell.js' "$file"
+            grep -Eq 'https://(ekodi\.kr/shell/shell\.js|shell\.ekodi\.kr/shell\.js)' "$file"
             grep -Fq 'data-ekodi-service="marketing"' "$file"
           done
           grep -Fq 'data-store-plan-links' dist/marketing-ai/index.html
