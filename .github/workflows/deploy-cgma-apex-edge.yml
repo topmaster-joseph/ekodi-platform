@@ -316,7 +316,9 @@ jobs:
           test "$survey_share_code" = '404'
           grep -Fq 'share_expired_or_revoked' /tmp/cgma.ai.share.body
           grep -Fiq 'x-ekodi-route: cgma-ai-education-api' /tmp/cgma.ai.share.headers
-          check_cgma '/cgma/admin/member' 'EKODI Workspace Admin' 'workspace-admin'
+          # 2026-12-13 회장 결정: 상인회 업무 화면(/cgma/admin/<업무키>)은 상인회 마이페이지 탭으로 308 이동한다.
+          # 따라서 명단관리 주소는 마이페이지(id=tabs, cgma-my)에 도착해야 정상이다. 공통메뉴(publishing 등)는 관리자 화면 그대로.
+          check_cgma '/cgma/admin/member' 'id="tabs"' 'cgma-my'
           check_cgma '/cgma/admin/publishing' 'EKODI Workspace Admin' 'workspace-admin'
           # 2026 motor festival intake: EKODI-owned page delegated by the gateway (never the Pages SPA).
           check_cgma '/cgma/motor-festival-2026/' 'id="apply"' 'cgma-motor-festival-2026'

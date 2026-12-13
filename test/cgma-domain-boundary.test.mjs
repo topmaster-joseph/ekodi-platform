@@ -44,6 +44,7 @@ test('CGMA edge workflow pins board delegation source and verifies independent b
   assert.match(cgmaWorkflow, /check_cgma '\/cgma\/motor-festival-2026\/' 'id="apply"' 'cgma-motor-festival-2026'/);
   assert.match(cgmaWorkflow, /check_cgma '\/cgma\/checkin\/' 'id="checkinForm"' 'cgma-checkin'/);
   assert.match(cgmaWorkflow, /check_cgma '\/cgma\/my\/' 'id="tabs"' 'cgma-my'/);
+  assert.match(cgmaWorkflow, /check_cgma '\/cgma\/admin\/member' 'id="tabs"' 'cgma-my'/, 'work menu address lands on the CGMA My page');
   assert.match(cgmaWorkflow, /check_protected_asset '\/cgma\/admin\/assets\/cgma-motor-festival-admin\.js' 'mountCgmaMotorFestivalAdmin' 'admin-workspace-asset'/);
   assert.match(cgmaWorkflow, /check_cgma '\/cgma' '<link rel="canonical" href="https:\/\/cgma\.or\.kr\/">' 'cgma-root-gateway'/);
   assert.match(cgmaWorkflow, /grep -Fq 'isBoardPath' cgma-root-gateway\.js/);
