@@ -10,7 +10,7 @@ const cfg = document.body.dataset, $ = id => document.getElementById(id), params
 const HEARTBEAT_MS = 4000, CHAT_MS = 3000;
 const state = {
   roomId: params.get('room') || '', meeting: null, me: null, participants: [],
-  wantMic: true, wantCam: true, micOn: false, camOn: false, screenOn: false, hand: false,
+  wantMic: true, wantCam: true, micOn: false, camOn: false, screenOn: false, hand: false, speakerOn: true, waitingSeen: 0, share: null,
   audioTrack: null, videoTrack: null, preview: null,
   pub: null, screen: null, pulls: new Map(), tiles: new Map(),
   heartbeat: null, chatTimer: null, chatAfter: '', chatSeen: new Set(), panel: '', left: false, isAdmin: false,
@@ -19,7 +19,7 @@ const ERR = {
   authentication_required: '로그인이 필요합니다.', meeting_removed: '진행자가 이 모임에서 내보냈습니다.', meeting_locked: '모임이 잠겨 있어 새로 참여할 수 없습니다.',
   meeting_full: '모임 정원이 가득 찼습니다.', meeting_ended: '모임이 종료되었습니다.', meeting_moderator_required: '진행자만 할 수 있습니다.',
   meeting_chat_disabled: '지금은 채팅이 꺼져 있습니다.', meeting_mic_not_allowed: '마이크 사용이 허용되지 않았습니다.', meeting_camera_not_allowed: '카메라 사용이 허용되지 않았습니다.',
-  meeting_screen_not_allowed: '화면공유가 허용되지 않았습니다.', meeting_host_permission_required: '이 사이트의 진행자 권한이 필요합니다.', chat_rate_limited: '잠시 뒤 다시 보내 주세요.',
+  meeting_screen_not_allowed: '공유가 허용되지 않았습니다. 진행자에게 요청하세요.', meeting_waiting: '진행자의 수락을 기다리는 중입니다.', meeting_denied: '진행자가 참여를 수락하지 않았습니다.', meeting_host_permission_required: '이 사이트의 진행자 권한이 필요합니다.', chat_rate_limited: '잠시 뒤 다시 보내 주세요.',
 };
 const say = error => ERR[error?.message] || ERR[error] || `오류: ${error?.message || error}`;
 
@@ -166,26 +166,73 @@ async function setCam(on, { silent = false } = {}) {
   setPressed('ctlCam', state.camOn, state.camOn ? '카메라 켜짐' : '카메라 꺼짐');
   renderSelf(); void beat();
 }
-async function startScreen() {
+// Real screen capture exists only in desktop browsers; phones (Android Chrome, iOS Safari) expose
+// getDisplayMedia but always refuse, so phones share photos/screenshots or the rear camera instead.
+const DESKTOP_SCREEN = Boolean(navigator.mediaDevices?.getDisplayMedia) && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+function openShareSheet() {
+  if (state.screen) return void stopScreen();
   if (!state.me?.permissions?.screen) { toast(ERR.meeting_screen_not_allowed); return; }
-  if (!navigator.mediaDevices?.getDisplayMedia) { toast('이 기기에서는 화면공유를 지원하지 않습니다.'); return; }
+  $('shareScreenOpt').hidden = !DESKTOP_SCREEN; $('shareSheetNote').hidden = DESKTOP_SCREEN;
+  const sheet = $('shareSheet'); if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');
+}
+function closeShareSheet() { const sheet = $('shareSheet'); if (sheet.close) sheet.close(); else sheet.removeAttribute('open'); }
+async function startScreen() {
+  closeShareSheet();
   let stream; try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false }); } catch { return; }
+  await publishShare(stream, { kind: 'screen' });
+}
+async function startImageShare(files) {
+  closeShareSheet();
+  const images = [];
+  for (const file of [...files].slice(0, 30)) {
+    const url = URL.createObjectURL(file); const img = new Image(); img.src = url;
+    try { await img.decode(); images.push(img); } catch { URL.revokeObjectURL(url); }
+  }
+  if (!images.length) { toast('사진을 불러오지 못했습니다.'); return; }
+  const canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720;
+  const ctx = canvas.getContext('2d');
+  const share = { kind: 'images', images, index: 0, canvas, timer: null };
+  share.draw = () => { const img = share.images[share.index]; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1280, 720); const k = Math.min(1280 / img.naturalWidth, 720 / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k; ctx.drawImage(img, (1280 - w) / 2, (720 - h) / 2, w, h); };
+  share.draw();
+  // Redraw steadily: some mobile encoders send no new frames from an unchanged canvas.
+  share.timer = setInterval(share.draw, 400);
+  const stream = canvas.captureStream ? canvas.captureStream(5) : null;
+  if (!stream) { clearInterval(share.timer); toast('이 브라우저에서는 사진 공유를 지원하지 않습니다.'); return; }
+  await publishShare(stream, share);
+}
+async function startCameraShare() {
+  closeShareSheet();
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); } catch { toast('후면 카메라를 사용할 수 없습니다.'); return; }
+  await publishShare(stream, { kind: 'camera' });
+}
+function renderShareControls() {
+  const box = $('shareControls'), share = state.share; if (!box) return;
+  box.hidden = !state.screen;
+  const paging = share?.kind === 'images' && share.images.length > 1;
+  $('sharePrev').hidden = !paging; $('shareNext').hidden = !paging;
+  $('shareIndex').textContent = share?.kind === 'images' ? `${share.index + 1} / ${share.images.length}` : share?.kind === 'camera' ? '후면 카메라 공유 중' : '화면 공유 중';
+}
+function pageShare(step) { const share = state.share; if (share?.kind !== 'images') return; share.index = (share.index + step + share.images.length) % share.images.length; share.draw(); renderShareControls(); }
+async function publishShare(stream, share) {
   const track = stream.getVideoTracks()[0]; if (!track) return;
   try {
+
     const created = await api(`/rooms/${encodeURIComponent(state.roomId)}/sessions`, { method: 'POST', body: { role: 'presenter' } });
     const pc = new RTCPeerConnection({ iceServers: created.iceServers || [] }); pc.addTrack(track, stream);
     const offer = await pc.createOffer(); await pc.setLocalDescription(offer); await waitIce(pc);
     const t = pc.getTransceivers().find(x => x.sender?.track === track);
     const published = await api(`/rooms/${encodeURIComponent(state.roomId)}/sessions/${encodeURIComponent(created.session.id)}/publish`, { method: 'POST', sessionKey: created.session.accessKey, body: { sessionDescription: pc.localDescription, tracks: [{ mid: t.mid, trackName: trackName('video', 'screen'), kind: 'video', sourceType: 'screen' }] } });
     await pc.setRemoteDescription(providerDescription(published));
-    state.screen = { pc, session: created.session, stream }; state.screenOn = true;
+    state.screen = { pc, session: created.session, stream }; state.share = share; state.screenOn = true;
     track.addEventListener('ended', () => { void stopScreen(); });
-    setPressed('ctlScreen', true, '공유 중지'); renderSelf(); void beat();
-  } catch (error) { stream.getTracks().forEach(x => x.stop()); toast(say(error)); }
+    setPressed('ctlScreen', true, '공유 중지'); renderSelf(); renderShareControls(); void beat();
+  } catch (error) { stream.getTracks().forEach(x => x.stop()); if (share?.timer) clearInterval(share.timer); toast(say(error)); }
 }
 async function stopScreen() {
-  const s = state.screen; state.screen = null; state.screenOn = false;
-  setPressed('ctlScreen', false, '화면공유');
+  const s = state.screen, share = state.share; state.screen = null; state.share = null; state.screenOn = false;
+  if (share?.timer) clearInterval(share.timer);
+  for (const img of share?.images || []) URL.revokeObjectURL(img.src);
+  setPressed('ctlScreen', false, '공유'); renderShareControls();
   if (s) { s.stream.getTracks().forEach(x => x.stop()); try { await api(`/rooms/${encodeURIComponent(state.roomId)}/sessions/${encodeURIComponent(s.session.id)}/leave`, { method: 'POST', sessionKey: s.session.accessKey, body: {} }); } catch {} s.pc.close(); }
   renderSelf(); void beat();
 }
@@ -244,7 +291,8 @@ function applyRoster() {
     if (key === 'self' || key === 'self:screen') continue;
     const [id, kind] = key.split(':'); const p = byId.get(id); if (!p) continue;
     const audible = kind === 'main' && p.micOn && !p.hostMuted;
-    tile.video.muted = !audible;
+    // 스피커 꺼짐: this device plays no one, independent of anyone's microphone.
+    tile.video.muted = !audible || !state.speakerOn;
     const showVideo = kind === 'screen' ? p.screenOn : (p.cameraOn && !p.videoStopped);
     tile.root.classList.toggle('video-off', !showVideo);
     tile.avatar.textContent = initials(p.displayName);
@@ -261,8 +309,8 @@ function renderSelf() {
   tile.root.classList.toggle('video-off', !state.camOn);
   tile.avatar.textContent = initials(state.me.displayName);
   tile.label.textContent = `${state.me.displayName} (나)`;
-  tile.badges.textContent = `${state.hand ? '✋ ' : ''}${state.micOn ? '' : '🔇'}`;
-  if (state.screen) { const st = tileFor('self:screen', { self: true, screen: true }); if (st.video.srcObject !== state.screen.stream) st.video.srcObject = state.screen.stream; st.label.textContent = '내 화면공유'; st.avatar.textContent = ''; }
+  tile.badges.textContent = `${state.hand ? '✋ ' : ''}${state.micOn ? '' : '🔇'}${state.speakerOn ? '' : ' 🔕'}`;
+  if (state.screen) { const st = tileFor('self:screen', { self: true, screen: true }); if (st.video.srcObject !== state.screen.stream) st.video.srcObject = state.screen.stream; st.label.textContent = state.share?.kind === 'images' ? '내가 공유 중인 사진' : state.share?.kind === 'camera' ? '내 후면 카메라 공유' : '내 화면공유'; st.avatar.textContent = ''; }
   else { const st = state.tiles.get('self:screen'); if (st) { st.root.remove(); state.tiles.delete('self:screen'); } }
   layoutStage();
 }
@@ -277,10 +325,10 @@ function layoutStage() {
 async function beat() {
   if (!state.roomId || !state.me || state.left) return;
   try {
-    const data = await api(`/meetings/${encodeURIComponent(state.roomId)}/heartbeat`, { method: 'POST', body: { micOn: state.micOn, cameraOn: state.camOn, screenOn: state.screenOn, handRaised: state.hand, mediaSessionId: state.pub?.session.id || '', screenSessionId: state.screen?.session.id || '' } });
+    const data = await api(`/meetings/${encodeURIComponent(state.roomId)}/heartbeat`, { method: 'POST', body: { micOn: state.micOn, cameraOn: state.camOn, screenOn: state.screenOn, handRaised: state.hand, speakerOn: state.speakerOn, mediaSessionId: state.pub?.session.id || '', screenSessionId: state.screen?.session.id || '' } });
     await applyState(data);
   } catch (error) {
-    if (error.data?.error === 'meeting_removed' || error.data?.error === 'meeting_ended') return void finish(say(error.data.error));
+    if (['meeting_removed', 'meeting_ended', 'meeting_denied'].includes(error.data?.error)) return void finish(say(error.data.error));
     if (error.status === 401) return void finish('로그인이 만료되었습니다. 다시 로그인해 주세요.', true);
   }
 }
@@ -289,6 +337,8 @@ async function applyState(data) {
   state.meeting = data.meeting; state.me = data.me; state.participants = (data.participants || []).filter(p => p.id !== data.me?.id);
   if (!state.me) return;
   if (state.me.removed) return void finish(ERR.meeting_removed);
+  if (state.me.waiting) return;
+  renderWaiting(data.waiting || []);
   // Host decisions arrive here and are applied to this device.
   if (state.me.hostMuted && state.micOn && !(before?.hostMuted)) { await setMic(false, { silent: true }); toast('진행자가 내 마이크를 음소거했습니다.'); }
   if (state.me.videoStopped && state.camOn && !(before?.videoStopped)) { await setCam(false, { silent: true }); toast('진행자가 내 카메라를 껐습니다.'); }
@@ -298,10 +348,8 @@ async function applyState(data) {
   if (before && before.role !== state.me.role && state.me.moderator) toast('공동진행자로 지정되었습니다.');
   if (before && !before.permissions.screen && state.me.permissions.screen) toast('화면공유가 허용되었습니다.');
   if (before?.handRaised && !state.me.handRaised && state.hand) { state.hand = false; setPressed('ctlHand', false, '손들기'); toast('진행자가 손을 내렸습니다.'); }
-  setPressed('ctlScreen', state.screenOn, state.screenOn ? '공유 중지' : '화면공유');
+  setPressed('ctlScreen', state.screenOn, state.screenOn ? '공유 중지' : '공유');
   $('ctlScreen').disabled = !state.me.permissions.screen && !state.screenOn;
-  // Phones' browsers cannot capture the screen: hide the button instead of offering a dead end.
-  $('ctlScreen').hidden = !navigator.mediaDevices?.getDisplayMedia;
   $('ctlMic').disabled = !state.me.permissions.mic;
   $('ctlCam').disabled = !state.me.permissions.camera;
   const listed = new Set();
@@ -318,7 +366,7 @@ function renderPeople() {
   const mod = Boolean(state.me?.moderator), all = [state.me, ...state.participants].filter(Boolean);
   list.replaceChildren(...all.map(p => {
     const self = p.id === state.me.id;
-    const status = `${p.handRaised ? '✋ ' : ''}${p.micOn && !p.hostMuted ? '🎙️' : '🔇'} ${p.cameraOn && !p.videoStopped ? '📷' : '🚫'}${p.screenOn ? ' 🖥️' : ''}`;
+    const status = `${p.handRaised ? '✋ ' : ''}${p.micOn && !p.hostMuted ? '🎙️' : '🔇'} ${p.cameraOn && !p.videoStopped ? '📷' : '🚫'}${p.speakerOn === false ? ' 🔕' : ''}${p.screenOn ? ' 🖥️' : ''}`;
     const row = el('li', { class: 'meet-person' }, [el('span', { class: 'meet-avatar small', text: initials(p.displayName) }), el('span', { class: 'meet-person-name' }, [el('strong', { text: `${p.displayName}${self ? ' (나)' : ''}` }), el('small', { text: `${p.role === 'host' ? '진행자' : p.role === 'cohost' ? '공동진행자' : '참여자'} · ${status}` })])]);
     if (mod && !self && p.role !== 'host') {
       const act = (text, patch, cls = '') => el('button', { type: 'button', class: cls, text, onclick: () => moderate(p, patch) });
@@ -334,10 +382,25 @@ function renderPeople() {
     return row;
   }));
 }
+function renderWaiting(list) {
+  const mod = Boolean(state.me?.moderator), box = $('waitingBox'), badge = $('waitingBadge');
+  box.hidden = !mod || !list.length; badge.hidden = !mod || !list.length; badge.textContent = ` · 대기 ${list.length}`;
+  $('waitingCount').textContent = String(list.length);
+  if (mod && list.length > state.waitingSeen) toast(`${list[list.length - 1].displayName} 님이 입장을 기다리고 있습니다. 참여자 목록에서 수락하세요.`, 6000);
+  state.waitingSeen = list.length;
+  $('waitingList').replaceChildren(...list.map(w => el('li', { class: 'meet-person' }, [
+    el('span', { class: 'meet-avatar small', text: initials(w.displayName) }),
+    el('span', { class: 'meet-person-name' }, [el('strong', { text: w.displayName }), el('small', { text: '대기 중' })]),
+    el('div', { class: 'meet-person-actions' }, [
+      el('button', { type: 'button', class: 'meet-primary', text: '수락', onclick: () => moderate({ id: w.id, displayName: w.displayName }, { admit: true }) }),
+      el('button', { type: 'button', class: 'meet-danger', text: '거절', onclick: () => moderate({ id: w.id, displayName: w.displayName }, { admit: false }) }),
+    ]),
+  ])));
+}
 function renderHostTools() {
   const box = $('hostTools'); if (!box) return; box.hidden = !state.me?.moderator; if (box.hidden) return;
   const m = state.meeting; const set = (id, v) => { const n = $(id); if (n && document.activeElement !== n) n.checked = Boolean(v); };
-  set('setSelfUnmute', m.allowSelfUnmute); set('setScreenAll', m.screenShare === 'all'); set('setChat', m.chatEnabled); set('setMicDefault', m.micDefault); set('setCamDefault', m.cameraDefault); set('setLocked', m.locked);
+  set('setSelfUnmute', m.allowSelfUnmute); set('setScreenAll', m.screenShare === 'all'); set('setChat', m.chatEnabled); set('setMicDefault', m.micDefault); set('setCamDefault', m.cameraDefault); set('setLocked', m.locked); set('setWaitingRoom', m.waitingRoom);
 }
 async function moderate(p, patch) {
   if (patch.remove && !confirm(`${p.displayName} 님을 모임에서 내보낼까요? 다시 참여할 수 없습니다.`)) return;
@@ -379,9 +442,21 @@ async function join() {
   try { localStorage.setItem('ekodi-meet-name', name); } catch {}
   $('meetJoin').disabled = true; $('meetLobbyStatus').textContent = '참여하는 중…';
   try {
-    const data = await api(`/meetings/${encodeURIComponent(state.roomId)}/join`, { method: 'POST', body: { displayName: name } });
+    let data = await api(`/meetings/${encodeURIComponent(state.roomId)}/join`, { method: 'POST', body: { displayName: name } });
+    state.meeting = data.meeting; state.me = data.me;
+    // 대기실: wait here (no roster, chat or media) until a host admits this participant.
+    while (data.me?.waiting) {
+      $('meetLobbyStatus').textContent = '진행자의 수락을 기다리고 있습니다. 이 화면을 닫지 말고 잠시만 기다려 주세요…';
+      $('meetJoin').textContent = '대기 중'; document.body.classList.add('is-waiting');
+      await new Promise(r => setTimeout(r, 3000));
+      try { data = await api(`/meetings/${encodeURIComponent(state.roomId)}/heartbeat`, { method: 'POST', body: {} }); }
+      catch (error) { if (['meeting_denied', 'meeting_removed', 'meeting_ended'].includes(error.data?.error)) return void finish(say(error.data.error)); if (error.status === 401) return void finish('로그인이 만료되었습니다. 다시 로그인해 주세요.', true); }
+      state.me = data.me;
+    }
+    document.body.classList.remove('is-waiting');
     state.meeting = data.meeting; state.me = data.me;
     $('meetPreview').srcObject = null;
+
     show('meetRoom');
     await publishMain().catch(error => toast(say(error)));
     await applyState(data);
@@ -425,7 +500,7 @@ async function boot() {
 async function createMeeting(e) {
   e.preventDefault();
   try {
-    const d = await api('/meetings', { method: 'POST', body: { tenant: cfg.tenant, title: $('meetCreateTitle').value.trim(), micDefault: $('meetCreateMic').checked, cameraDefault: $('meetCreateCamera').checked, screenShare: $('meetCreateScreen').checked ? 'all' : 'host', chatEnabled: $('meetCreateChat').checked } });
+    const d = await api('/meetings', { method: 'POST', body: { tenant: cfg.tenant, title: $('meetCreateTitle').value.trim(), micDefault: $('meetCreateMic').checked, cameraDefault: $('meetCreateCamera').checked, screenShare: $('meetCreateScreen').checked ? 'all' : 'host', chatEnabled: $('meetCreateChat').checked, waitingRoom: $('meetCreateWaiting').checked } });
     state.roomId = d.roomId; $('meetCreateForm').hidden = true;
     const url = new URL(location.href); url.searchParams.set('room', d.roomId); history.replaceState(null, '', url);
     show('meetLobby'); $('meetLobbyTitle').textContent = '영상모임을 열었습니다'; $('meetLobbyCount').textContent = '참여하기를 누르면 진행자로 입장합니다.';
@@ -440,7 +515,17 @@ $('lobbyMic')?.addEventListener('click', async () => { state.wantMic = !state.wa
 $('lobbyCam')?.addEventListener('click', async () => { state.wantCam = !state.wantCam; setPressed('lobbyCam', state.wantCam, state.wantCam ? '카메라 켜짐' : '카메라 꺼짐'); if (!state.wantCam) { state.videoTrack?.stop(); state.videoTrack = null; } else if (!state.videoTrack) state.videoTrack = (await acquire({ audio: false, video: true })).video; $('meetPreview').srcObject = new MediaStream([state.videoTrack].filter(Boolean)); $('meetPreviewEmpty').hidden = Boolean(state.videoTrack); });
 $('ctlMic')?.addEventListener('click', () => setMic(!state.micOn));
 $('ctlCam')?.addEventListener('click', () => setCam(!state.camOn));
-$('ctlScreen')?.addEventListener('click', () => (state.screen ? stopScreen() : startScreen()));
+$('ctlScreen')?.addEventListener('click', openShareSheet);
+$('shareScreenOpt')?.addEventListener('click', startScreen);
+$('shareImagesOpt')?.addEventListener('click', () => $('shareFiles').click());
+$('shareFiles')?.addEventListener('change', e => { const files = e.target.files; if (files?.length) void startImageShare(files); e.target.value = ''; });
+$('shareCameraOpt')?.addEventListener('click', startCameraShare);
+$('sharePrev')?.addEventListener('click', () => pageShare(-1));
+$('shareNext')?.addEventListener('click', () => pageShare(1));
+$('shareStop')?.addEventListener('click', () => stopScreen());
+$('ctlSpeaker')?.addEventListener('click', () => { state.speakerOn = !state.speakerOn; setPressed('ctlSpeaker', state.speakerOn, state.speakerOn ? '스피커 켜짐' : '스피커 꺼짐'); toast(state.speakerOn ? '다른 참여자의 소리를 다시 듣습니다.' : '스피커를 껐습니다. 내 마이크와는 별개입니다.'); applyRoster(); renderSelf(); void beat(); });
+$('hostAdmitAll')?.addEventListener('click', () => policy({ admitAll: true }));
+
 $('ctlHand')?.addEventListener('click', () => { state.hand = !state.hand; setPressed('ctlHand', state.hand, state.hand ? '손 내리기' : '손들기'); renderSelf(); void beat(); });
 $('ctlPeople')?.addEventListener('click', () => openPanel('people'));
 $('ctlChat')?.addEventListener('click', () => openPanel('chat'));
@@ -450,7 +535,7 @@ $('chatForm')?.addEventListener('submit', sendChat);
 document.querySelectorAll('[data-close-panel]').forEach(b => b.addEventListener('click', () => openPanel('')));
 $('hostMuteAll')?.addEventListener('click', () => policy({ muteAll: true }));
 $('hostLowerHands')?.addEventListener('click', () => policy({ lowerAllHands: true }));
-for (const [id, key, map] of [['setSelfUnmute', 'allowSelfUnmute'], ['setScreenAll', 'screenShare', v => (v ? 'all' : 'host')], ['setChat', 'chatEnabled'], ['setMicDefault', 'micDefault'], ['setCamDefault', 'cameraDefault'], ['setLocked', 'locked']]) $(id)?.addEventListener('change', e => policy({ [key]: map ? map(e.target.checked) : e.target.checked }));
+for (const [id, key, map] of [['setSelfUnmute', 'allowSelfUnmute'], ['setScreenAll', 'screenShare', v => (v ? 'all' : 'host')], ['setChat', 'chatEnabled'], ['setMicDefault', 'micDefault'], ['setCamDefault', 'cameraDefault'], ['setLocked', 'locked'], ['setWaitingRoom', 'waitingRoom']]) $(id)?.addEventListener('change', e => policy({ [key]: map ? map(e.target.checked) : e.target.checked }));
 $('hostEnd')?.addEventListener('click', async () => { if (!confirm('모임을 종료할까요? 모든 참여자가 나가게 됩니다.')) return; try { await api(`/meetings/${encodeURIComponent(state.roomId)}/end`, { method: 'POST', body: {} }); await finish('모임을 종료했습니다.'); } catch (error) { toast(say(error)); } });
 window.addEventListener('pagehide', () => { if (state.me && !state.left) void leave({ silent: true }); });
 setInterval(() => { if (token()) void freshToken(); }, 4 * 60 * 1000);

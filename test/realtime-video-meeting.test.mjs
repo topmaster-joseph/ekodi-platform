@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { handleRealtimeMeeting, meetingChatGuard, meetingPublishGuard, VIDEO_MEETING_POLICY_ID } from '../realtime-meeting.js';
+import { handleRealtimeMeeting, meetingAccessGuard, meetingChatGuard, meetingPublishGuard, VIDEO_MEETING_POLICY_ID } from '../realtime-meeting.js';
 import { realtimeTenant } from '../realtime-tenant-registry.js';
 import { meetHubPage, meetPathSlug, meetSlugFor, tenantMeetPage } from '../tenant-meet-page.js';
 import { realtimeTenantList } from '../realtime-tenant-registry.js';
@@ -10,7 +10,7 @@ import { realtimeTenantList } from '../realtime-tenant-registry.js';
 // Real SQLite with the real migrations, behind the small D1 surface the worker uses.
 function d1() {
   const db = new DatabaseSync(':memory:');
-  for (const file of ['0083_realtime_communication_core.sql', '0084_realtime_media_fabric.sql', '0097_realtime_chat_participant_sources.sql', '202612140100_realtime_video_meetings.sql']) db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+  for (const file of ['0083_realtime_communication_core.sql', '0084_realtime_media_fabric.sql', '0097_realtime_chat_participant_sources.sql', '202612140100_realtime_video_meetings.sql', '202612140300_realtime_meeting_waiting_room.sql']) db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
   return { raw: db, prepare(sql) { return { bind(...args) { const st = db.prepare(sql); return { first: async () => st.get(...args) ?? null, all: async () => ({ results: st.all(...args) }), run: async () => { st.run(...args); return { success: true }; } }; } }; } };
 }
 const USERS = { host: { email: 'pastor@ekodi.kr', role: 'owner' }, alice: { email: 'alice@example.test', role: '' }, bob: { email: 'bob@example.test', role: '' } };
@@ -55,19 +55,37 @@ test('participants join with policy defaults, see each other, and the host contr
   assert.equal(host.data.policy, VIDEO_MEETING_POLICY_ID);
   assert.equal(host.data.me.role, 'host');
   assert.equal(host.data.me.permissions.screen, true);
-  const alice = await h.call('alice', 'POST', `/${roomId}/join`, { displayName: '앨리스' });
+  const waiting = await h.call('alice', 'POST', `/${roomId}/join`, { displayName: '앨리스' });
+  // 대기실: Alice waits — no roster, no chat, no media — until the host admits her.
+  assert.equal(waiting.data.me.waiting, true);
+  assert.deepEqual(waiting.data.participants, []);
+  const roomRow = await h.env.DB.prepare('SELECT * FROM realtime_rooms WHERE id=?').bind(roomId).first();
+  assert.equal((await meetingChatGuard(h.env, roomRow, 'person:alice@example.test')).error, 'meeting_waiting');
+  assert.equal(await meetingAccessGuard(h.env, roomRow, 'person:alice@example.test'), 'meeting_waiting');
+  assert.equal(await meetingPublishGuard(h.env, roomRow, { actor_key: 'person:alice@example.test' }, [{ kind: 'audio' }]), 'meeting_waiting');
+  const hostView = await h.call('host', 'POST', `/${roomId}/heartbeat`, {});
+  assert.deepEqual(hostView.data.waiting.map(w => w.displayName), ['앨리스']);
+  assert.equal(hostView.data.participants.some(p => p.displayName === '앨리스'), false);
+  assert.equal((await h.call('alice', 'PATCH', `/${roomId}/participants/${hostView.data.waiting[0].id}`, { admit: true })).status, 403, 'only moderators admit');
+  await h.call('host', 'PATCH', `/${roomId}/participants/${hostView.data.waiting[0].id}`, { admit: true });
+  const alice = await h.call('alice', 'POST', `/${roomId}/heartbeat`, {});
+  assert.equal(alice.data.me.waiting, false);
+  assert.equal(await meetingAccessGuard(h.env, roomRow, 'person:alice@example.test'), null);
   assert.equal(alice.data.me.role, 'participant');
   assert.deepEqual(alice.data.me.permissions, { mic: true, camera: true, screen: false, chat: true });
+  assert.equal((await h.call('alice', 'POST', `/${roomId}/join`, { displayName: '앨리스' })).data.me.waiting, false, 'an admitted participant reconnects without waiting again');
 
   // Alice publishes and declares her session; the host's roster lists her tracks.
   const s = h.session(roomId, 'alice', 'ms_alice');
   h.track(roomId, s.provider_session_id, 'a-mic', 'audio', 'microphone');
   h.track(roomId, s.provider_session_id, 'a-cam', 'video', 'camera');
-  await h.call('alice', 'POST', `/${roomId}/heartbeat`, { micOn: true, cameraOn: true, handRaised: true, mediaSessionId: 'ms_alice' });
+  await h.call('alice', 'POST', `/${roomId}/heartbeat`, { micOn: true, cameraOn: true, handRaised: true, speakerOn: false, mediaSessionId: 'ms_alice' });
   const roster = await h.call('host', 'POST', `/${roomId}/heartbeat`, {});
   const seen = roster.data.participants.find(p => p.displayName === '앨리스');
   assert.equal(seen.micOn, true);
   assert.equal(seen.handRaised, true);
+  assert.equal(seen.speakerOn, false, '스피커 꺼짐 is shown separately from the mic');
+  assert.equal(seen.micOn, true);
   assert.deepEqual(seen.tracks.map(t => t.trackName).sort(), ['a-cam', 'a-mic']);
 
   // A session that is not Alice's own is never accepted as hers.
@@ -120,7 +138,7 @@ test('participants join with policy defaults, see each other, and the host contr
 
 test('lock, promotion to co-host and ending the meeting', async () => {
   const h = harness();
-  const { data: { roomId } } = await h.call('host', 'POST', '', { tenant: 'church' });
+  const { data: { roomId } } = await h.call('host', 'POST', '', { tenant: 'church', waitingRoom: false });
   await h.call('host', 'POST', `/${roomId}/join`, {});
   const alice = await h.call('alice', 'POST', `/${roomId}/join`, {});
   await h.call('host', 'PATCH', `/${roomId}/policy`, { locked: true });
@@ -183,6 +201,33 @@ test('/meet/ hub lists every site entrance and open meetings for signed-in membe
   assert.equal((html.match(/data-meet-tenant=/g) || []).length, realtimeTenantList().length);
   const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
   assert.match(router, /if\(url\.pathname==='\/meet\/'\)return meetHubPage\(realtimeTenantList\(\)\)/);
+});
+
+test('host denies a waiting participant, or turns the waiting room off to admit everyone', async () => {
+  const h = harness();
+  const { data: { roomId } } = await h.call('host', 'POST', '', { tenant: 'church' });
+  await h.call('host', 'POST', `/${roomId}/join`, {});
+  await h.call('alice', 'POST', `/${roomId}/join`, {});
+  await h.call('bob', 'POST', `/${roomId}/join`, {});
+  const view = await h.call('host', 'POST', `/${roomId}/heartbeat`, {});
+  const alice = view.data.waiting.find(w => w.displayName === 'alice');
+  await h.call('host', 'PATCH', `/${roomId}/participants/${alice.id}`, { admit: false });
+  const denied = await h.call('alice', 'POST', `/${roomId}/heartbeat`, {});
+  assert.equal(denied.status, 403);
+  assert.equal(denied.data.error, 'meeting_denied');
+  assert.equal((await h.call('alice', 'POST', `/${roomId}/join`, {})).data.error, 'meeting_denied');
+  const opened = await h.call('host', 'PATCH', `/${roomId}/policy`, { waitingRoom: false });
+  assert.equal(opened.data.meeting.waitingRoom, false);
+  assert.ok(opened.data.participants.some(p => p.displayName === 'bob'), 'turning the waiting room off admits who was waiting');
+});
+
+test('meeting client: speaker off is separate from mic, and phones share photos or the rear camera', () => {
   const js = readFileSync(new URL('../tenant-meet.js', import.meta.url), 'utf8');
-  assert.match(js, /\$\('ctlScreen'\)\.hidden = !navigator\.mediaDevices\?\.getDisplayMedia/);
+  assert.match(js, /tile\.video\.muted = !audible \|\| !state\.speakerOn;/);
+  assert.match(js, /DESKTOP_SCREEN = Boolean\(navigator\.mediaDevices\?\.getDisplayMedia\) && !\/Android\|iPhone/);
+  assert.match(js, /canvas\.captureStream\(5\)/);
+  assert.match(js, /facingMode: \{ ideal: 'environment' \}/);
+  assert.doesNotMatch(js, /\$\('ctlScreen'\)\.hidden =/);
+  const html = tenantMeetPage(realtimeTenant('church'), 'church');
+  return html.text().then(text => { for (const id of ['ctlSpeaker', 'shareSheet', 'shareImagesOpt', 'shareCameraOpt', 'waitingBox', 'hostAdmitAll', 'setWaitingRoom', 'meetCreateWaiting']) assert.ok(text.includes(`id="${id}"`), id); });
 });
