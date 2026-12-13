@@ -49,7 +49,7 @@ test('other registered sites use the same engine (mission, CGMA, EKODI BIZ)', ()
   assert.equal(siteMemberSubjectForPath('/ekodibiz/admin'), 'ekodi-biz');
   assert.equal(siteMemberSubjectForPath('/mission/my/'), 'ekodimission');
   assert.equal(siteMyPath('cgma'), '/cgma/my/');
-  assert.deepEqual(keys(siteMemberMenu('ekodimission', { role: 'tenant_admin' })), ['saturday', 'activities']);
+  assert.deepEqual(keys(siteMemberMenu('ekodimission', { role: 'tenant_admin' })), ['saturday', 'activities', 'publishing', 'marketing']);
   const viewer = keys(siteMemberMenu('cgma', { role: 'viewer' }));
   assert.deepEqual(viewer, [], 'viewer has no CGMA dedicated operations');
   assert.ok(keys(siteMemberMenu('cgma', { role: 'manager' })).includes('member'));

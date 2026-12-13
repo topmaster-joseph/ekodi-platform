@@ -78,7 +78,9 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   // 에코디공방, 개발자 포털, 연구, 봉사, 영상서재.
   gongbang:'gongbang', developer:'developer', research:'edu', volunteer:'volunteer', video:'video',
   // 2026-12-13 EKODI-PRESENCE-QR-001: 공통 QR 출석체크(/checkin) — footer showed 404 for the unregistered prefix.
-  checkin:'checkin'
+  checkin:'checkin',
+  // 2026-12-13 #12047: 에코디여행 허브(/travel) — 교회·선교회 공동 여행 계획.
+  travel:'travel'
 });
 const KNOWN_SITE_IDS = new Set(Object.values(ROOT_PATH_SITE_IDS));
 

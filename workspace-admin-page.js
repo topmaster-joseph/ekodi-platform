@@ -370,7 +370,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   function dedicatedSections(){
     const dedicated=new Set();
     if(service==='mall')for(const key of ['products','suppliers','sourcing','amazon','analytics','channels','growth'])dedicated.add(key);
-    if(workspace==='ekodimission'){dedicated.add('saturday');dedicated.add('activities');}
+    if(workspace==='ekodimission'){dedicated.add('saturday');dedicated.add('activities');dedicated.add('publishing');dedicated.add('marketing');}
     if(workspace==='cgma'){dedicated.add('member');dedicated.add('stores');dedicated.add('bylaws');dedicated.add('festival');dedicated.add('edocs');dedicated.add('accounting');for(const key of ['applications','booths','market-oversight','petitions','ip-archive','education-survey'])dedicated.add(key);}
     if(isBizWorkspace&&!service)for(const key of ['business-center','finance','mall'])dedicated.add(key);
     if(service&&service!=='mall')for(const key of ['publishing','marketing','channels'])dedicated.add(key);
