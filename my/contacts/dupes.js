@@ -3,6 +3,9 @@
 export function normPhone(v) {
   let d = String(v || '').replace(/[^0-9]/g, '');
   if (d.startsWith('82') && d.length >= 11) d = '0' + d.slice(2);
+  // 1588·1644 같은 대표번호(8자리)는 지역번호를 붙여 써도 같은 번호로 본다.
+  if (/^0\d{1,2}1[5-9]\d{6}$/.test(d)) d = d.replace(/^0\d{1,2}(?=1[5-9]\d{6}$)/, '');
+  if (/^1[5-9]\d{6}$/.test(d)) return d;
   return d.length >= 9 ? d : '';
 }
 const normName = n => String(n || '').replace(/\s+/g, '').toLowerCase();
@@ -31,7 +34,10 @@ export function findDuplicates(entries) {
     const phones = new Set(), names = new Set();
     for (const e of g) { (e.phones || []).forEach(p => { const n = normPhone(p.value); if (n) phones.add(n); }); names.add(normName(e.name)); }
     const samePhone = g.some((e, i) => g.some((o, j) => j > i && (e.phones || []).some(p => normPhone(p.value) && (o.phones || []).some(q => normPhone(q.value) === normPhone(p.value)))));
-    return { keepId: sorted[0].id, entries: sorted, reason: samePhone ? 'phone' : 'name' };
+    const counts = new Map();
+    for (const e of g) for (const n of new Set((e.phones || []).map(p => normPhone(p.value)).filter(Boolean))) counts.set(n, (counts.get(n) || 0) + 1);
+    const shared = [...counts].filter(([, c]) => c > 1).map(([n]) => n);
+    return { keepId: sorted[0].id, entries: sorted, reason: samePhone ? 'phone' : 'name', shared };
   }).sort((a, b) => (a.reason === b.reason ? 0 : a.reason === 'phone' ? -1 : 1) || a.entries[0].name.localeCompare(b.entries[0].name, 'ko'));
 }
 const evKey = e => [e.kind, e.calendar, e.month, e.day, e.leap ? 1 : 0].join('|');
