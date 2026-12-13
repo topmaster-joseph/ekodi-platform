@@ -17,12 +17,12 @@ main = "demo.js"
 workers_dev = true
 
 [[routes]]
-pattern = "a.ekodi.kr"
+pattern = "a.example.test"
 custom_domain = true
 
 [[routes]]
-pattern = "b.ekodi.kr"
-zone_name = "ekodi.kr"
+pattern = "b.example.test"
+zone_name = "example.test"
 
 [triggers]
 crons = ["*/5 * * * *", "0 3 * * *"]
@@ -31,11 +31,11 @@ crons = ["*/5 * * * *", "0 3 * * *"]
   assert.equal(declared.name, 'ekodi-demo');
   assert.equal(declared.workersDev, true);
   assert.deepEqual(declared.crons, ['*/5 * * * *', '0 3 * * *']);
-  assert.deepEqual(declared.routes.map(route => route.pattern), ['a.ekodi.kr', 'b.ekodi.kr']);
+  assert.deepEqual(declared.routes.map(route => route.pattern), ['a.example.test', 'b.example.test']);
   // 두 번째 블록에는 custom_domain 이 없다. 블록 경계를 무시하면 첫 블록의 값이
   // 묻어나 둘 다 true 로 보인다.
   assert.deepEqual(declared.routes.map(route => route.customDomain), [true, false]);
-  assert.deepEqual(declared.routes.map(route => route.zoneName), ['', 'ekodi.kr']);
+  assert.deepEqual(declared.routes.map(route => route.zoneName), ['', 'example.test']);
 });
 
 test('a missing cron declaration is null, and a declared-empty one is an empty list', () => {
@@ -62,10 +62,10 @@ test('a cron that never reached production is named as such', () => {
 });
 
 test('matching crons and routes report nothing at all', () => {
-  const declared = declaredTriggers('name = "w"\ncrons = ["*/5 * * * *"]\n[[routes]]\npattern = "w.ekodi.kr"\ncustom_domain = true\n');
+  const declared = declaredTriggers('name = "w"\ncrons = ["*/5 * * * *"]\n[[routes]]\npattern = "w.example.test"\ncustom_domain = true\n');
   const comparison = compareTriggers({
     declared,
-    live: { crons: ['*/5 * * * *'], routes: ['w.ekodi.kr'] },
+    live: { crons: ['*/5 * * * *'], routes: ['w.example.test'] },
   });
   assert.deepEqual(comparison.findings, []);
   assert.equal(comparison.inSync, true);
@@ -79,13 +79,13 @@ test('matching crons and routes report nothing at all', () => {
 });
 
 test('a route that exists only in production is the thing triggers deploy would remove', () => {
-  const declared = declaredTriggers('name = "w"\ncrons = ["0 * * * *"]\n[[routes]]\npattern = "w.ekodi.kr"\ncustom_domain = true\n');
+  const declared = declaredTriggers('name = "w"\ncrons = ["0 * * * *"]\n[[routes]]\npattern = "w.example.test"\ncustom_domain = true\n');
   const comparison = compareTriggers({
     declared,
-    live: { crons: ['0 * * * *'], routes: ['w.ekodi.kr', 'legacy.ekodi.kr/*'] },
+    live: { crons: ['0 * * * *'], routes: ['w.example.test', 'legacy.example.test/*'] },
   });
   assert.deepEqual(kinds(comparison), ['route_only_in_production']);
-  assert.deepEqual(comparison.findings[0].detail, ['legacy.ekodi.kr/*']);
+  assert.deepEqual(comparison.findings[0].detail, ['legacy.example.test/*']);
   assert.equal(safeToApplyTriggers(comparison), false,
     '선언 밖의 라우트가 있으면 triggers deploy 는 그것을 떼어낸다 — 즉시 실행하면 안 된다');
 
@@ -105,17 +105,17 @@ test('a worker with no declared cron but a live one is reported, not ignored', (
   assert.equal(declared.crons, null);
   const comparison = compareTriggers({
     declared,
-    live: { crons: ['5 * * * *'], routes: ['ekodi.kr/ai/*'] },
+    live: { crons: ['5 * * * *'], routes: ['example.test/ai/*'] },
   });
   assert.deepEqual(kinds(comparison), ['cron_stale_in_production', 'cron_undeclared', 'route_only_in_production']);
   assert.equal(safeToApplyTriggers(comparison), false);
 });
 
 test('the report names the worker, both sides, and whether applying now is safe', () => {
-  const declared = declaredTriggers('name = "ekodi-space"\ncrons = ["10 18 * * *"]\n[[routes]]\npattern = "space.ekodi.kr"\ncustom_domain = true\n');
+  const declared = declaredTriggers('name = "ekodi-space"\ncrons = ["10 18 * * *"]\n[[routes]]\npattern = "space.example.test"\ncustom_domain = true\n');
   const text = formatComparison(compareTriggers({
     declared,
-    live: { crons: ['0 18 * * *'], routes: ['space.ekodi.kr', 'old.ekodi.kr'] },
+    live: { crons: ['0 18 * * *'], routes: ['space.example.test', 'old.example.test'] },
   }));
   // 줄마다 따로 못 박는다. 같은 값이 여러 줄에 나타나므로, 전체 본문에서
   // 찾기만 하면 한 줄이 통째로 빠져도 다른 줄이 가려 준다 — 실제로 그렇게
@@ -129,7 +129,7 @@ test('the report names the worker, both sides, and whether applying now is safe'
   assert.match(liveCronLine, /0 18 \* \* \*/, '운영 크론은 그 운영 줄에 있어야 한다');
   // 발견은 여러 개다(크론 둘, 라우트 하나). 떼어질 라우트를 이름으로 적은
   // 바로 그 줄을 찾아, 그 줄이 종류까지 밝히는지 본다.
-  const removalLine = lines.find(line => line.trim().startsWith('→') && line.includes('old.ekodi.kr'));
+  const removalLine = lines.find(line => line.trim().startsWith('→') && line.includes('old.example.test'));
   assert.ok(removalLine, '떼어질 라우트를 이름으로 적은 발견 줄이 있어야 한다');
   assert.match(removalLine, /route_only_in_production/, '그 줄이 어떤 종류의 발견인지 밝혀야 한다');
   assert.ok(lineWith('→').includes('cron'), '크론 발견도 자기 줄을 가져야 한다');
@@ -137,7 +137,7 @@ test('the report names the worker, both sides, and whether applying now is safe'
 
   const clean = formatComparison(compareTriggers({
     declared,
-    live: { crons: ['10 18 * * *'], routes: ['space.ekodi.kr'] },
+    live: { crons: ['10 18 * * *'], routes: ['space.example.test'] },
   }));
   assert.match(clean, /\[일치\] ekodi-space/);
   assert.doesNotMatch(clean, /안전:/, '일치하면 안전 여부를 말할 필요가 없다');
