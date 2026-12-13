@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { handleSubscriptions, runBillingCycle, SUB_PAGE, TERMS_VERSION, toSub } from '../ekodipay-subscriptions.js';
 import { openBillingKey } from '../ekodipay-billing.js';
 
-const SQL = ['202612091800_ekodipay_links.sql', '202612120900_ekodipay_link_settings.sql', '202612131500_ekodipay_subscriptions.sql', '202612131900_ekodipay_billing_receipts.sql']
+const SQL = ['202612091800_ekodipay_links.sql', '202612120900_ekodipay_link_settings.sql', '202612131500_ekodipay_subscriptions.sql', '202612131900_ekodipay_billing_receipts.sql', '202612132000_ekodipay_billing_reconcile.sql']
   .map(f => readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8')).join('\n');
 const ORIGIN = 'https://ekodi.kr';
 const DAY = 86_400_000;
@@ -30,6 +30,7 @@ const op = member('op', 'joseph@ekodi.kr');
 async function addPlan(env, plan) { return call(env, '/ekodipay/link/api/sub/admin/plans', { method: 'POST', body: plan }, op); }
 function tossMock(log, { charge = 'DONE' } = {}) {
   return async (env, profile, path, opt = {}) => {
+    if (path.startsWith('/v1/payments/orders/')) throw new Error('reconcile lookup not mocked'); // 대조 조회는 결제 호출로 세지 않는다
     log.push({ profile, path, body: opt.body });
     if (path === '/v1/billing/authorizations/issue') return { billingKey: 'bk_REAL_SECRET', customerKey: opt.body.customerKey, cardCompany: '신한', cardNumber: '43301234****123*' };
     if (path.startsWith('/v1/billing/')) {
@@ -225,4 +226,38 @@ test('anomaly: too many unfinished card registrations in a day are blocked; fail
   await runBillingCycle(env2, renewAt, { toss: tossMock([], { charge: 'REJECT' }) });
   const a = alerts.at(-1);
   assert.equal(a.source, 'ekodipay'); assert.match(a.lines.join(' '), /결제 실패 1건/); assert.doesNotMatch(JSON.stringify(a), /@|member/);
+});
+
+test('accounting ledger CSV: operator only, paid rows of the KST month, finance-import columns, formula-safe', async () => {
+  const { env, sqlite } = setup(); await addPlan(env, { id: 'homepage-basic', site: 'homepage', name: '=기본', amount: 9900 });
+  const s = await (await call(env, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'homepage-basic', consent: true, consentVersion: TERMS_VERSION } })).json();
+  await call(env, `${SUB_PAGE}/card-success?sid=${s.id}&customerKey=${s.customerKey}&authKey=a`, {}, null, { toss: tossMock([]) });
+  assert.equal((await call(env, '/ekodipay/link/api/sub/admin/ledger.csv?month=2026-12')).status, 403);
+  const r = await call(env, '/ekodipay/link/api/sub/admin/ledger.csv?month=2026-12', {}, op);
+  assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/csv/);
+  const lines = (await r.text()).replace(/^﻿/, '').split('\n');
+  assert.equal(lines[0], '거래일시,구분,금액,적요,거래처,분류,거래번호,결제수단');
+  assert.equal(lines.length, 2); assert.match(lines[1], /^2026-12-13 12:00,입금,9900,/); assert.match(lines[1], /구독:에코디 홈페이지 제작/);
+  assert.equal((await (await call(env, '/ekodipay/link/api/sub/admin/ledger.csv?month=2027-01', {}, op)).text()).replace(/^﻿/, '').split('\n').length, 1);
+  assert.equal((await call(env, '/ekodipay/link/api/sub/admin/ledger.csv?month=12-2026', {}, op)).status, 400);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM ekodipay_link_audit WHERE action='ledger.exported'").get().n, 2);
+});
+
+test('Toss reconciliation: matched once, mismatch recorded and alerted, lookup errors retried next cycle', async () => {
+  const alerts = [];
+  const { env, sqlite } = setup({ OPERATOR_NOTIFY: { notify: async n => { alerts.push(n); return { ok: true }; } } });
+  await addPlan(env, { id: 'homepage-basic', site: 'homepage', name: '기본', amount: 9900 });
+  const s = await (await call(env, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'homepage-basic', consent: true, consentVersion: TERMS_VERSION } })).json();
+  await call(env, `${SUB_PAGE}/card-success?sid=${s.id}&customerKey=${s.customerKey}&authKey=a`, {}, null, { toss: tossMock([]) });
+  const order = sqlite.prepare('SELECT order_id FROM ekodipay_billing_attempts').get().order_id;
+  const fail = async () => { throw new Error('network'); };
+  let r = await runBillingCycle(env, T0 + 3600e3, { toss: fail });
+  assert.equal(r.reconcile.errors, 1); assert.equal(sqlite.prepare('SELECT count(*) n FROM ekodipay_billing_reconcile').get().n, 0);
+  const wrong = async (e, p, path) => { assert.equal(path, `/v1/payments/orders/${order}`); return { status: 'CANCELED', orderId: order, totalAmount: 9900 }; };
+  r = await runBillingCycle(env, T0 + 7200e3, { toss: wrong });
+  assert.equal(r.reconcile.mismatch, 1); assert.match(alerts.at(-1).lines.join(' '), /토스 거래내역과 다른 결제 1건/);
+  r = await runBillingCycle(env, T0 + 9000e3, { toss: wrong });
+  assert.equal(r.reconcile.checked, 0, 'each order is reconciled once');
+  const a = await (await call(env, '/ekodipay/link/api/sub/admin', {}, op)).json();
+  assert.equal(a.reconcile.mismatch, 1);
 });

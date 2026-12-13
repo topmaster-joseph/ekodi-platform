@@ -212,6 +212,51 @@ async function entitlement(env, request, url, deps) {
   return json({ ok: true, ...(await memberEntitlement(env, who.data.id, site, deps.now || Date.now())) });
 }
 
+// ---------- 회계 연동 장부 (EKODIPAY-LEDGER-001) ----------
+// 재무 화면 CSV 가져오기와 같은 열(결제링크 월별 CSV와 동일): 거래일시, 구분, 금액, 적요, 거래처, 분류, 거래번호, 결제수단.
+// 실제 결제 완료 건만. 토스 수수료 차감 후 통장 입금(정산)은 별도로 들어오므로 이중 집계하지 않게 분류를 구분한다.
+const csvCell = v => { const t = String(v ?? ''); return /^[=+\-@]/.test(t) ? `"'${t.replace(/"/g, '""')}"` : /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+const kst = isoText => { const t = Date.parse(isoText || ''); return Number.isFinite(t) ? new Date(t + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : ''; };
+export async function ledgerCsv(env, request, url, deps) {
+  const who = await linkOperator(request, env, deps.fetcher);
+  if (!who.data) return json({ error: who.error }, who.status);
+  const month = String(url.searchParams.get('month') || '');
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return json({ error: '월(YYYY-MM)을 확인해 주세요.' }, 400);
+  // KST 월 경계 → UTC 범위
+  const start = new Date(Date.parse(`${month}-01T00:00:00+09:00`)).toISOString();
+  const [y, m] = month.split('-').map(Number);
+  const end = new Date(Date.parse(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01T00:00:00+09:00`)).toISOString();
+  const rows = (await env.DB.prepare(`SELECT a.order_id,a.amount,a.created_at,s.order_name,s.site,r.method,r.approved_at FROM ekodipay_billing_attempts a
+    JOIN ekodipay_subscriptions s ON s.id=a.subscription_id LEFT JOIN ekodipay_billing_receipts r ON r.order_id=a.order_id
+    WHERE a.outcome='paid' AND a.created_at>=? AND a.created_at<? ORDER BY a.created_at`).bind(start, end).all()).results || [];
+  const out = [['거래일시', '구분', '금액', '적요', '거래처', '분류', '거래번호', '결제수단'],
+    ...rows.map(r => [kst(r.approved_at || r.created_at), '입금', r.amount, `정기구독 · ${r.order_name}`, '토스페이먼츠(고객 자동결제)', `구독:${SUB_SITES[r.site] || r.site}`, r.order_id, r.method || '카드'])];
+  await audit(env, 'ledger', `operator:${who.data.email}`, 'ledger.exported', { month, rows: rows.length });
+  return new Response('\uFEFF' + out.map(r => r.map(csvCell).join(',')).join('\n'), { headers: {
+    'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="ekodipay-subscriptions-${month}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+}
+
+// ---------- 토스 거래내역 대조 (EKODIPAY-RECONCILE-001) ----------
+/** 최근 3일 결제 완료 건을 토스 주문 조회로 대조. 다르면 'mismatch' 로 기록하고 운영자 알림 건수에 더한다. */
+export async function reconcileRecent(env, now = Date.now(), deps = {}) {
+  const out = { checked: 0, matched: 0, mismatch: 0, errors: 0 };
+  const rows = (await env.DB.prepare(`SELECT a.order_id,a.subscription_id,a.amount FROM ekodipay_billing_attempts a LEFT JOIN ekodipay_billing_reconcile c ON c.order_id=a.order_id
+    WHERE a.outcome='paid' AND a.created_at>? AND c.order_id IS NULL ORDER BY a.created_at LIMIT 30`).bind(iso(now - 3 * DAY)).all()).results || [];
+  const toss = deps.toss || (await import('./ekodipay-core.js')).tossRequest;
+  for (const r of rows) {
+    out.checked++;
+    let p = null;
+    try { p = await toss(env, billing.BILLING_PROFILE, `/v1/payments/orders/${encodeURIComponent(r.order_id)}`, { timeoutMs: billing.BILLING_TIMEOUT_MS }); }
+    catch { out.errors++; continue; } // 조회 실패는 다음 주기에 다시
+    const ok = p?.status === 'DONE' && Number(p.totalAmount) === Number(r.amount) && p.orderId === r.order_id;
+    out[ok ? 'matched' : 'mismatch']++;
+    await env.DB.prepare('INSERT INTO ekodipay_billing_reconcile(order_id,subscription_id,result,toss_status,toss_amount,checked_at) VALUES(?,?,?,?,?,?) ON CONFLICT(order_id) DO NOTHING')
+      .bind(r.order_id, r.subscription_id, ok ? 'matched' : 'mismatch', String(p?.status || ''), Number.isFinite(Number(p?.totalAmount)) ? Number(p.totalAmount) : null, iso(now)).run();
+    if (!ok) await audit(env, r.subscription_id, 'system', 'reconcile.mismatch', { orderId: r.order_id, tossStatus: String(p?.status || '') });
+  }
+  return out;
+}
+
 // ---------- 운영자: 구독 현황 ----------
 async function adminOverview(env, request, deps) {
   const who = await linkOperator(request, env, deps.fetcher);
@@ -221,7 +266,9 @@ async function adminOverview(env, request, deps) {
   const count = st => rows.filter(s => s.status === st).length;
   // 실제 데이터만: 이용 중(active, 해지 예정 제외) 구독의 월 환산 금액 합.
   const mrr = rows.filter(s => s.status === 'active' && !s.cancelAt).reduce((n, s) => n + (s.interval === 'year' ? Math.round(s.amount / 12) : s.amount), 0);
-  return json({ ok: true, readiness: billing.billingReadiness(env), plans: await listPlans(env, { includeInactive: true }),
+  const rc = (await env.DB.prepare("SELECT result, count(*) AS n FROM ekodipay_billing_reconcile GROUP BY result").all()).results || [];
+  const reconcile = Object.fromEntries(rc.map(r => [r.result, Number(r.n)]));
+  return json({ ok: true, readiness: billing.billingReadiness(env), plans: await listPlans(env, { includeInactive: true }), reconcile,
     metrics: { active: count('active'), trialing: count('trialing'), pastDue: count('past_due'), canceled: count('canceled'), expired: count('expired'), mrr, arr: mrr * 12 },
     subscriptions: rows.map(s => ({ ...publicSub(s, now), ownerEmail: s.ownerEmail })) });
 }
@@ -278,6 +325,8 @@ export async function runBillingCycle(env, now = Date.now(), deps = {}) {
       if (r.outcome !== 'skipped') report[r.outcome === 'paid' ? 'paid' : r.outcome]++;
     } finally { await billing.releaseLease(db, s.id); }
   }
+  try { report.reconcile = await reconcileRecent(env, now, deps); if (report.reconcile.mismatch) report.mismatch = report.reconcile.mismatch; }
+  catch { report.reconcile = { error: 'RECONCILE_UNAVAILABLE' }; }
   await alertOperator(env, report);
   return report;
 }
@@ -288,6 +337,7 @@ export async function alertOperator(env, report) {
   if (report.failed) lines.push(`결제 실패 ${report.failed}건(1·3·5일 재시도 예정)`);
   if (report.expired) lines.push(`재시도 모두 실패로 만료 ${report.expired}건`);
   if (report.uncertain) lines.push(`결과 미확인 ${report.uncertain}건(같은 주문번호 재조회 대기)`);
+  if (report.mismatch) lines.push(`토스 거래내역과 다른 결제 ${report.mismatch}건 — 구독관리에서 확인 필요`);
   if (report.stuck) lines.push(`하루 넘게 결과 미확인 ${report.stuck}건 — 토스 상점관리자에서 확인 필요`);
   if (report.ready && report.mode === 'live' && report.deferred) lines.push(`안내 메일 미발송으로 갱신 보류 ${report.deferred}건 — 메일 연결 확인 필요`);
   if (!lines.length || typeof env?.OPERATOR_NOTIFY?.notify !== 'function') return { sent: false };
@@ -393,5 +443,6 @@ export async function handleSubscriptions(request, env, deps = {}) {
   if (cancel && method === 'POST') return cancelMine(env, request, cancel[1], deps);
   if (path === `${API}/admin` && method === 'GET') return adminOverview(env, request, deps);
   if (path === `${API}/admin/plans` && method === 'POST') return savePlan(env, request, deps);
+  if (path === `${API}/admin/ledger.csv` && method === 'GET') return ledgerCsv(env, request, url, deps);
   return null;
 }
