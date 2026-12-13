@@ -22,12 +22,13 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eef1ef;
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:820px){.cols{grid-template-columns:1fr}}
 .wrap{overflow-x:auto}
 @media print{header,.noprint{display:none!important}body{background:#fff}.card{border:0}}
+html[data-embed="my"] header{display:none}html[data-embed="my"] body{background:#fff}html[data-embed="my"] main{width:calc(100% - 8px);margin-top:4px}
 [hidden]{display:none!important}
 </style></head>
 <body><header><div><a href="/cgma/admin">청계면상인회 관리</a><span style="font-weight:800">행사 출석관리</span></div></header>
 <main>
   <p id="msg" class="msg" role="status" aria-live="polite" hidden></p>
-  <p id="login" class="card" hidden>관리자 로그인이 필요합니다. <a href="/cgma/admin">청계면상인회 관리 화면</a>에서 로그인한 뒤 같은 창에서 「행사 출석관리」를 다시 열어 주세요.</p>
+  <p id="login" class="card" hidden>관리자 로그인이 필요합니다. <a href="/cgma/my/?tab=checkin">상인회 마이페이지</a>에서 로그인한 뒤 「행사 출석체크(QR)」 탭을 열어 주세요.</p>
   <section class="card noprint" id="eventsCard" hidden>
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">행사 선택</h2><button class="act ghost" id="newBtn" type="button">+ 새 행사 출석 만들기</button></div>
     <div class="tabs" id="eventTabs" style="margin-top:8px"></div>
