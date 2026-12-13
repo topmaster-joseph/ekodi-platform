@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261212-contacts-upcoming-14/);
+  assert.match(html, /contacts\/styles\.css\?v=20261213-contacts-upgrade-15/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -481,4 +481,36 @@ test('기념일 is split into 이전(6일) / 오늘 / 이후 sub-tabs and opens 
   assert.match(html, /data-when="today" aria-selected="true">오늘/);
   assert.match(html, /data-when="next">이후/);
   assert.match(read('my/contacts/app.js'), /let upWhen='today'/);
+});
+
+test('duplicate finder groups the same phone (+82 / hyphens) and same name, and merging keeps every phone, event and memo', async () => {
+  const { findDuplicates, mergeEntries, normPhone } = await import('../my/contacts/dupes.js');
+  assert.equal(normPhone('+82 10-2549-6632'), '01025496632');
+  assert.equal(normPhone('010.2549.6632'), '01025496632');
+  const a = { id: 'a', name: '교회.홍길동', phones: [{ value: '010-1111-2222' }], emails: [], events: [{ id: 'x', kind: 'birthday', calendar: 'solar', month: 3, day: 1 }], memo: '새가족', google: { linked: true } };
+  const b = { id: 'b', name: '홍길동', phones: [{ value: '+82 10 1111 2222' }, { value: '061-111-2222' }], emails: [{ value: 'H@x.kr' }], events: [{ kind: 'birthday', calendar: 'solar', month: 3, day: 1 }, { kind: 'anniversary', calendar: 'solar', month: 5, day: 5 }], memo: '' };
+  const c = { id: 'c', name: '교회.홍길동', phones: [], emails: [{ value: 'h@x.kr' }], events: [], memo: '집사' };
+  const d = { id: 'd', name: '다른사람', phones: [{ value: '010-9999-0000' }], emails: [], events: [] };
+  const groups = findDuplicates([a, b, c, d]);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups[0].entries.map(e => e.id).sort(), ['a', 'b', 'c']);
+  assert.equal(groups[0].reason, 'phone');
+  assert.equal(groups[0].keepId, 'b');
+  const merged = mergeEntries(a, [b, c]);
+  assert.equal(merged.name, '교회.홍길동');
+  assert.deepEqual(merged.phones.map(p => p.value), ['010-1111-2222', '061-111-2222']);
+  assert.equal(merged.emails.length, 1);
+  assert.deepEqual(merged.events.map(e => e.kind), ['birthday', 'anniversary']);
+  assert.equal(merged.events[0].id, undefined);
+  assert.equal(merged.memo, '새가족\n집사');
+});
+
+test('upgrade wiring: duplicate cleanup box, next-person in the blessing dialog, nearest anniversary hint on 오늘', () => {
+  const html = read('my/contacts/index.html');
+  assert.match(html, /id="dupOpen"/);
+  assert.match(html, /id="blessingNextPerson"/);
+  const app = read('my/contacts/app.js');
+  assert.match(app, /\/my\/contacts\/dupes\.js\?v=20261213-contacts-upgrade-15/);
+  assert.match(app, /가장 가까운 기념일/);
+  assert.match(app, /api\('\/api\/contacts\/bulk-delete'/);
 });
