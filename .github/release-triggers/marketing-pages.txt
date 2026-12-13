@@ -1,1 +1,2 @@
 2026-12-13 jadam-maru#54 marketing-ai inline runtime parse fixes (publishing workspace, store pilot channel inputs)
+2026-12-13 wire marketing-pages lane into convergence; ship jadam-maru#54

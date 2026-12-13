@@ -463,6 +463,9 @@ const controlApiTouched=changedFiles.some(file=>
   'deploy/manifests/control-api.worker.json',
   '.github/workflows/deploy-control-api.yml',
 ].includes(file));
+// MARKETING-PAGES-LANE-001: jadam-maru (Marketing AI source) releases are requested by
+// changing this trigger file; scheduled/manual runs on main cannot pass the release gate.
+const marketingPagesTouched=changedFiles.includes('.github/release-triggers/marketing-pages.txt');
 const marketingGrowthTouched=changedFiles.some(file=>[
   'mall-autonomous-profit-loop.js',
   'mall-growth-dashboard.js',
@@ -908,7 +911,7 @@ try{bundleLanes=lanesForChangedFiles(fileURLToPath(new URL('..',import.meta.url)
 const handDispatchedLanes=new Set([
   [cgmaApexTouched,'deploy-cgma-apex-edge.yml'],[spaceTouched,'deploy-space.yml'],[qtinOrderTouched,'deploy-qtin-order.yml'],
   [mallSiteTouched,'deploy-ekodi-mall.yml'],[booksTouched,'deploy-books.yml'],[publishingSiteTouched,'deploy-publishing.yml'],[labHomepageTouched,'deploy-ekodi-lab-homepage.yml'],[controlApiTouched,'deploy-control-api.yml'],
-  [marketingPublishingTouched,'deploy-marketing-publishing.yml'],[marketingGrowthTouched,'deploy-marketing-growth.yml'],[myTouched,'deploy-my.yml'],
+  [marketingPublishingTouched,'deploy-marketing-publishing.yml'],[marketingGrowthTouched,'deploy-marketing-growth.yml'],[marketingPagesTouched,'deploy-marketing-pages.yml'],[myTouched,'deploy-my.yml'],
   [accessApiTouched,'deploy-access-api.yml'],[identityApiTouched,'deploy-identity-api.yml'],[profileApiTouched,'deploy-profile-api.yml'],[singlesApiTouched,'deploy-singles-api.yml'],[independentBoardTouched,'deploy-independent-board.yml'],[aiControlTouched,'deploy-ai-control.yml'],
   [shellRuntimeTouched,'deploy-ekodi-shell.yml'],[churchApiTouched,'deploy-church-pastor-api.yml'],[churchPagesTouched,'deploy-ekodi-church-homepage.yml'],
   [sharedSiteTouched,'deploy-site-core.yml'],
@@ -1319,6 +1322,14 @@ async function dispatchPostMergeDeploys(){
     });
     if(!dispatch.r.ok)fail('Marketing Publishing deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-marketing-publishing.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(marketingPagesTouched){
+    const dispatch=await api('/actions/workflows/deploy-marketing-pages.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('Marketing AI Pages deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-marketing-pages.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(marketingGrowthTouched){
     const dispatch=await api('/actions/workflows/deploy-marketing-growth.yml/dispatches',{
