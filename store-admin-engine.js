@@ -148,12 +148,12 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     {id:'takeout',label:'포장주문',detail:'포장 · 전화주문',webSection:'orders',webLabel:'웹 주문관리'},
     {id:'reservation',label:'예약',detail:'예약 현황',webSection:'orders',webLabel:'웹 예약·주문'}
   ]);
-  const DEFAULT_GROUPS=[{id:'home',label:'홈',items:[['overview','운영 홈']]},{id:'sales',label:'주문 · 배달',items:[['pos','POS 통합화면'],['mobile','모바일 주문'],['delivery','배달플랫폼'],['orders','주문 · 채널'],['sales','매출']]},{id:'catalog',label:'메뉴 · 재고',items:[['menu','메뉴 · 가격'],['inventory','재고']]},{id:'customers',label:'고객 · 리뷰',items:[['customers','고객'],['reviews','리뷰']]},{id:'growth',label:'홍보 · 채널',items:[['marketing','마케팅 AI'],['publishing','채널·자동게시']]},{id:'operations',label:'매장 관리',items:[['work','매장업무'],['site','사용자 사이트'],['connections','연결관리'],['finance','비용 · 정산'],['members','사용자 · 권한'],['chrome','헤더 · 푸터']]}];
+  const DEFAULT_GROUPS=[{id:'home',label:'홈',items:[['overview','운영 홈']]},{id:'sales',label:'주문 · 배달',items:[['pos','POS 통합화면'],['mobile','모바일 주문'],['delivery','배달플랫폼'],['orders','주문 · 채널'],['sales','매출']]},{id:'catalog',label:'메뉴 · 재고',items:[['menu','메뉴 · 가격'],['inventory','재고']]},{id:'customers',label:'고객 · 리뷰',items:[['customers','고객'],['reviews','리뷰']]},{id:'growth',label:'홍보 · 채널',items:[['marketing','마케팅 AI'],['publishing','채널관리']]},{id:'operations',label:'매장 관리',items:[['work','매장업무'],['site','사용자 사이트'],['connections','연결관리'],['finance','비용 · 정산'],['members','사용자 · 권한'],['chrome','헤더 · 푸터']]}];
   const FIRST_STORE_SLUGS=new Set(['jadam','pizzamaru','yogurt']);
   const FIRST_STORE_DELEGATED_GROUPS=[
     {id:'home',label:'매장 홈',items:[['overview','오늘 운영']]},
     {id:'sales',label:'판매관리',items:[['pos','POS 통합화면'],['mobile','모바일 주문'],['delivery','배달플랫폼'],['menu','메뉴 · 가격'],['orders','주문 · 채널'],['sales','매출']]},
-    {id:'customers',label:'고객 · 마케팅',items:[['customers','고객'],['reviews','리뷰'],['marketing','Marketing AI'],['publishing','채널 · 자동게시']]},
+    {id:'customers',label:'고객 · 마케팅',items:[['customers','고객'],['reviews','리뷰'],['marketing','Marketing AI'],['publishing','채널관리']]},
     {id:'operations',label:'매장운영',items:[['inventory','재고'],['work','매장업무']]},
     {id:'finance',label:'정산관리',items:[['finance','비용 · 정산']]},
     {id:'access',label:'연결 · 권한',items:[['connections','연결관리'],['site','사용자 사이트'],['members','권한 · 구성원'],['chrome','헤더 · 푸터']]}
@@ -194,7 +194,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     sales:['매출','오늘 매출·객단가·비교 신호를 확인합니다.'],
     inventory:['재고','메뉴 품절 신호와 향후 재고 연동 상태를 확인합니다.'],
     marketing:['마케팅 AI','이 점포 전용 Marketing AI 운영공간으로 연결합니다.'],
-    publishing:['채널·자동게시','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
+    publishing:['채널관리','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
     work:['매장업무','점포 운영업무와 승인 필요 행동을 관리합니다.'],
     finance:['비용 · 정산','비용·광고비·마진 집계 연결 상태를 확인합니다.'],
     connections:['연결관리','POS·배달플랫폼·EKODI Orders 연결 상태를 관리합니다.']
@@ -212,7 +212,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     reviews:['리뷰','배달플랫폼 리뷰와 미응답 상태를 확인하고 답글 흐름을 관리합니다.'],
     customers:['고객','개인정보 원문 없이 신규·재방문 고객 흐름을 확인합니다.'],
     marketing:['Marketing AI',`${STORE_NAME} 전용 홍보·콘텐츠 작업을 관리합니다.`],
-    publishing:['채널 · 자동게시',`${STORE_NAME}의 SNS 계정·예약게시·자동게시 상태를 관리합니다.`],
+    publishing:['채널관리',`${STORE_NAME}의 SNS 계정·예약게시·자동게시 상태를 관리합니다.`],
     work:['매장업무','영업 준비·마감·확인 업무와 승인 필요 행동을 관리합니다.'],
     connections:['연결관리','배달플랫폼·POS·EKODI Orders 연결 상태를 관리합니다.'],
     site:['사용자 사이트',`${STORE_NAME} 사용자 사이트의 주소·표현·공개 상태를 관리합니다.`],
@@ -1288,7 +1288,7 @@ export function storeAdminPage(profile){const p=profile||{slug:'store',name:'점
   customers:['고객','개인정보 원문 없이 신규·재방문 흐름만 확인합니다.'],
   reviews:['리뷰','연결된 마케팅 원장에서 미응답 리뷰와 대응 상태를 확인합니다.'],
   marketing:['마케팅 AI','이 점포 전용 Marketing AI 운영공간으로 연결합니다.'],
-  publishing:['채널·자동게시','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
+  publishing:['채널관리','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
   work:['매장업무','점포 운영업무와 승인 필요 행동을 관리합니다.'],
   finance:['비용 · 정산','비용·광고비·마진 집계 연결 상태를 확인합니다.'],
   connections:['연결관리','POS·배달플랫폼·EKODI Orders 연결 상태를 관리합니다.'],
@@ -1309,7 +1309,7 @@ if(['jadam','pizzamaru','yogurt'].includes(p.slug)&&!p.portfolio)Object.assign(i
   reviews:['리뷰','배달플랫폼 리뷰와 미응답 상태를 확인하고 답글 흐름을 관리합니다.'],
   customers:['고객','개인정보 원문 없이 신규·재방문 고객 흐름을 확인합니다.'],
   marketing:['Marketing AI',`${p.name} 전용 홍보·콘텐츠 작업을 관리합니다.`],
-  publishing:['채널 · 자동게시',`${p.name}의 SNS 계정·예약게시·자동게시 상태를 관리합니다.`],
+  publishing:['채널관리',`${p.name}의 SNS 계정·예약게시·자동게시 상태를 관리합니다.`],
   work:['매장업무','영업 준비·마감·확인 업무와 승인 필요 행동을 관리합니다.'],
   connections:['연결관리','배달플랫폼·POS·EKODI Orders 연결 상태를 관리합니다.'],
   site:['사용자 사이트',`${p.name} 사용자 사이트의 주소·표현·공개 상태를 관리합니다.`],
