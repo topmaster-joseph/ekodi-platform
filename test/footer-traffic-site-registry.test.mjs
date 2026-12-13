@@ -87,3 +87,8 @@ test('root-level files use the EKODI root summary instead of an unregistered pre
   const footer = await readFile('shell/user-ui-footer.js', 'utf8');
   assert.match(footer, /const sharedLegal=\['privacy','terms'\]\.includes\(root\)\|\|root\.includes\('\.'\);/);
 });
+
+test('worker-routed sites found by the 2026-12-13 sweep report their own footer stats',async()=>{
+  const { trafficSiteIdForVisit } = await import('../traffic-intelligence.js');
+  for (const site of ['guro','homepage','mnubiz']) assert.equal(trafficSiteIdForVisit('ekodi.kr', site, 'x'), site);
+});
