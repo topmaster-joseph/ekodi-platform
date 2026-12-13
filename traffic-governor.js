@@ -121,6 +121,14 @@ function isCrawler(request){
 }
 const STATIC_ASSET_EXTENSION=/\.(?:js|mjs|css|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|map|txt|webmanifest)$/i;
 function staticAssetPath(pathname){return STATIC_ASSET_EXTENSION.test(String(pathname||''));}
+// A browser that was already given the page sends its scripts, styles, images and data fetches with
+// Sec-Fetch-Dest other than 'document'. Shedding those only breaks a page that was already served
+// (2026-12-13: the post-deploy verifier failed on /api/telemetry/public-summary at L3). Scripted
+// clients without Sec-Fetch headers (python-requests, wget) are still shed.
+function browserSubresource(request){
+  const dest=String(request.headers.get('sec-fetch-dest')||'').toLowerCase();
+  return Boolean(dest)&&dest!=='document'&&dest!=='iframe'&&dest!=='frame';
+}
 function noncriticalPath(pathname){
   const path=String(pathname||'').toLowerCase();
   return NONCRITICAL_PREFIXES.some(prefix=>path===prefix||path.startsWith(prefix+'/'));
@@ -174,10 +182,10 @@ export function trafficRequestGuard(request,assessment){
   const path=new URL(request.url).pathname;
   if(CORE_PROBES.has(path))return null;
   if(tier==='PROTECT'&&noncriticalPath(path))return retryResponse(503,'TRAFFIC_PROTECT_NONCRITICAL_SHED',tier,30,assessment);
-  // Shed crawler page requests only. Static files are served from Static Assets/cache and cost
+  // Shed crawler page requests only (see browserSubresource). Static files are served from Static Assets/cache and cost
   // almost nothing; shedding them relieved no pressure, broke half-loaded pages for crawlers and the
   // EKODI browser (2026-12-13: 429 on /books/assets/*.jpg, /shell/*.js at tier PROTECT).
-  if(['GET','HEAD'].includes(method)&&(tier==='L3'||tier==='PROTECT')&&isCrawler(request)&&!staticAssetPath(path))return retryResponse(429,'TRAFFIC_CRAWLER_SHED',tier,60,assessment);
+  if(['GET','HEAD'].includes(method)&&(tier==='L3'||tier==='PROTECT')&&isCrawler(request)&&!staticAssetPath(path)&&!browserSubresource(request))return retryResponse(429,'TRAFFIC_CRAWLER_SHED',tier,60,assessment);
   return null;
 }
 
