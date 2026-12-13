@@ -152,7 +152,9 @@ function settle(sub, p, { orderId, amount, now, attempt }) {
     return failed(sub, { orderId, now, attempt, code: 'PAYMENT_NOT_CONFIRMED' });
   }
   const { start, end } = nextPeriod(sub);
-  return { outcome: 'paid', orderId, attempt, paymentKey: String(p.paymentKey || ''), patch: {
+  // 전자영수증: 토스가 돌려준 영수증 주소(https, 토스 도메인)만 보관한다(EKODIPAY-RECEIPTS-001).
+  const receipt = /^https:\/\/([a-z0-9-]+\.)*tosspayments\.com\//.test(String(p.receipt?.url || '')) ? String(p.receipt.url).slice(0, 500) : '';
+  return { outcome: 'paid', orderId, attempt, paymentKey: String(p.paymentKey || ''), receiptUrl: receipt, method: String(p.method || '').slice(0, 20), approvedAt: String(p.approvedAt || '').slice(0, 40), patch: {
     status: 'active', failedAttempts: 0, nextRetryAt: null, pendingOrderId: null,
     currentPeriodStart: iso(start), currentPeriodEnd: iso(end), nextBillingAt: iso(end), entitlementUntil: iso(end),
     lastPaidAt: iso(typeof now === 'number' ? now : ms(now)), lastOrderId: orderId,

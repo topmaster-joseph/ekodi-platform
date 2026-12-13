@@ -31,6 +31,7 @@ on:
       - 'test/ekodipay-review.test.mjs'
       - 'test/ekodipay-customer-notice.test.mjs'
       - 'migrations/202612131500_ekodipay_subscriptions.sql'
+      - 'migrations/202612131900_ekodipay_billing_receipts.sql'
       - 'test/ekodipay-subscriptions.test.mjs'
       - 'test/ekodipay-billing.test.mjs'
       - 'migrations/202612091800_ekodipay_links.sql'
@@ -177,6 +178,7 @@ jobs:
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612120900_ekodipay_link_settings.sql
           # EKODIPAY-SUBSCRIPTIONS-001: additive only (CREATE TABLE/INDEX IF NOT EXISTS), re-runnable.
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612131500_ekodipay_subscriptions.sql
+          npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612131900_ekodipay_billing_receipts.sql
           # EKODIPAY-LINK-008: ADD COLUMN is not re-runnable, so apply it only while the column is missing.
           have=$(npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --json \
             --command "SELECT COUNT(*) AS n FROM pragma_table_info('ekodipay_links') WHERE name='goods'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(Number(j?.[0]?.results?.[0]?.n ?? -1))})')
