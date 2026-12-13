@@ -39,14 +39,20 @@ test('errors cross the RPC boundary as plain objects', async () => {
 
 test('books worker binds the gateway; keys never live in its config', () => {
   const toml = fs.readFileSync(new URL('../wrangler.books.toml', import.meta.url), 'utf8');
-  assert.match(toml, /\[\[services\]\]\nbinding = "EKODIPAY"\nservice = "ekodi-mall-api"\nentrypoint = "EkodiPayGateway"/);
+  // EKODIPAY-CATEGORY-001: 전자책(무형)은 무형 전용 게이트웨이로만.
+  assert.match(toml, /\[\[services\]\]\nbinding = "EKODIPAY"\nservice = "ekodi-mall-api"\nentrypoint = "EkodiPayDigitalGateway"/);
   assert.doesNotMatch(toml, /_sk_|TOSS_SECRET_KEY\s*=/);
   const mall = fs.readFileSync(new URL('../sites/ekodi-mall/api/wrangler.toml', import.meta.url), 'utf8');
   assert.match(mall, /^main = "main.js"$/m);
   const mallMain = fs.readFileSync(new URL('../sites/ekodi-mall/api/main.js', import.meta.url), 'utf8');
   assert.match(mallMain, /export class EkodiPayGateway extends WorkerEntrypoint/);
   assert.match(mallMain, /export \{ MallCatalog \}/);
-  assert.match(fs.readFileSync(new URL('../wrangler.books.toml', import.meta.url), 'utf8'), /^EKODIPAY_PROFILE = "mall"$/m);
+  assert.match(mallMain, /export class EkodiPayDigitalGateway extends WorkerEntrypoint/);
+  // 실물 전용 상점(mall)으로는 전자책을 결제하지 않고, 승인 전까지 서점 판매 스위치는 닫혀 있다.
+  const booksToml = fs.readFileSync(new URL('../wrangler.books.toml', import.meta.url), 'utf8');
+  assert.match(booksToml, /^EKODIPAY_PROFILE = "digital"$/m);
+  assert.match(booksToml, /^PAYMENTS_ENABLED = "false"$/m);
+  assert.match(booksToml, /^BOOKS_DIGITAL_MID_APPROVED = "false"$/m);
   const qtin = fs.readFileSync(new URL('../wrangler.qtin-order.toml', import.meta.url), 'utf8');
   assert.match(qtin, /^main = "qtin-order-entry.js"$/m);
   const entry = fs.readFileSync(new URL('../qtin-order-entry.js', import.meta.url), 'utf8');
