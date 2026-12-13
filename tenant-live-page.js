@@ -6,7 +6,7 @@ export function tenantLivePage(tenant){
   const name=esc(tenant.name),title=esc(tenant.title),home=esc(tenant.home),path=esc(tenant.path),robots=esc(tenant.robots||'index,follow');
   const missionShell=tenant.workspace==='ekodimission';
   const churchShell=tenant.apiTenant==='ekodichurch'&&tenant.path==='/live/church/';
-  const assetVersion=churchShell?'20261213-live-connection':'20261213-live-connection';
+  const assetVersion=churchShell?'20261213-live-wechat':'20261213-live-wechat';
   const shellHead=churchShell?'<link rel="stylesheet" href="/tenant-live-church.css">':missionShell?'<link rel="stylesheet" href="/ekodimission/assets/shell.css">':'';
   const header=churchShell?"<header class=\"church-live-site-header site-header\" id=\"top\">\n    <a class=\"church-live-brand\" href=\"/ekodichurch/\" aria-label=\"에코디교회 홈\"><span class=\"brand-mark\" aria-hidden=\"true\">E</span><span><strong>에코디교회</strong><small>EKODI CHURCH</small></span></a>\n    <button type=\"button\" id=\"churchLiveMenu\" class=\"church-live-menu\" aria-controls=\"churchLiveNav\" aria-expanded=\"false\" aria-label=\"메뉴 열기\"><span></span><span></span></button>\n    <nav id=\"churchLiveNav\" aria-label=\"에코디교회 주요 메뉴\">\n      <a href=\"/ekodichurch/#worship\">예배안내</a>\n      <a href=\"/ekodichurch/#online\" aria-current=\"page\">온라인</a>\n      <a href=\"/ekodichurch/#location\">오시는 길</a>\n      <a href=\"/qtin/church\">큐티인 신청</a>\n      <a href=\"/ekodichurch/my/\">마이페이지</a>\n    </nav>\n    <div class=\"church-live-actions\"><span id=\"liveState\">방송 확인 중</span><a href=\"/ekodichurch/#online\">교회 홈</a></div>\n  </header>"
     :missionShell
@@ -108,8 +108,8 @@ ${header}
 
 <section id="viewerView" class="viewer hidden">
   ${churchViewerGuide}
-  <div class="stage viewer-stage"><video id="viewerVideo" autoplay playsinline controls></video><div id="viewerEmpty" class="placeholder">연결 중</div></div>
-  <aside class="panel viewer-panel"><small>LIVE</small><h2 id="viewerTitle">${title}</h2>
+  <div class="stage viewer-stage"><video id="viewerVideo" autoplay playsinline webkit-playsinline x5-playsinline controls></video><div id="viewerEmpty" class="placeholder">연결 중</div></div>
+  <aside class="panel viewer-panel"><p id="wechatViewerNote" class="wechat-viewer-note" role="note" hidden><strong>위챗으로 보고 계신가요? · 微信观看提示</strong><span>영상이 나오지 않으면 오른쪽 위 ··· 를 누르고 「브라우저로 열기」를 선택하세요.</span><span lang="zh-CN">如果视频无法播放，请点击右上角 ··· ，选择「在浏览器中打开」。</span><button type="button" id="wechatCopyLink">링크 복사 · 复制链接</button></p><small>LIVE</small><h2 id="viewerTitle">${title}</h2>
     <section class="interpretation-box language-control"><div class="source-head"><strong>듣기 언어</strong><span id="interpretationState">원음</span></div><select id="viewerListenLanguage" aria-label="동시통역 듣기 언어">${interpretationOptions}</select></section>
     <section class="viewer-camera-box"><div class="source-head"><strong>참여</strong><span id="participantCameraState">대기</span></div><select id="participantSpeakLanguage" aria-label="말하기 언어"><option value="ko">한국어</option><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option><option value="vi">Tiếng Việt</option><option value="mn">Монгол</option></select><select id="participantCameraSelect"><option value="">카메라 선택</option></select><button id="requestSpeakButton" type="button">카메라 참여 요청</button><video id="participantCameraPreview" class="participant-camera-preview hidden" autoplay playsinline muted></video></section>
     <details class="live-chat-box viewer-chat"><summary>채팅</summary><div id="viewerChatMessages" class="chat-messages"></div><form id="viewerChatForm" class="chat-form"><input id="viewerChatInput" maxlength="500" autocomplete="off" placeholder="메시지"><button type="submit">전송</button></form></details>

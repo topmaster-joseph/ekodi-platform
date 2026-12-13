@@ -198,3 +198,5 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
 .connection-links{display:flex;flex-wrap:wrap;gap:6px}
 .connection-links a{display:inline-flex;align-items:center;min-height:32px;padding:5px 12px;border-radius:999px;background:#173b2d;color:#fff;font-size:12px;font-weight:700;text-decoration:none}
 .connection-links a+a{background:#fff;color:#173b2d;border:1px solid #c7d6cc}
+
+.wechat-viewer-note{display:grid;gap:4px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#eef8ef;border:1px solid #9fd3a6;color:#173d22;font-size:13px;line-height:1.45}.wechat-viewer-note[hidden]{display:none}.wechat-viewer-note button{justify-self:start;margin-top:4px;min-height:32px;padding:4px 12px;border-radius:8px;border:1px solid #2f8a43;background:#fff;color:#1f6b32;font-weight:600}
