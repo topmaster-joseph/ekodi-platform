@@ -39,6 +39,9 @@ jobs:
   staging_gate:
     uses: ./.github/workflows/deploy-energy-staging.yml
     secrets: inherit
+    with:
+      release_branch_ref: ${{ inputs.release_branch_ref || '' }}
+      release_task_id: ${{ inputs.release_task_id || '' }}
 
   validate:
     runs-on: ubuntu-latest
