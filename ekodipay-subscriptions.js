@@ -10,6 +10,7 @@
 import * as billing from './ekodipay-billing.js';
 import { ekodiMember, linkOperator, linkKit, LINK_BASE } from './ekodipay-link.js';
 import { merchantKeys } from './ekodipay-core.js';
+import { renderTerms, reviewOverview, saveReviewItem, TERMS_PATH } from './ekodipay-review.js';
 
 const { ORIGIN, clean, esc, nonce, json, html, page, sameOrigin, body, audit } = linkKit;
 export const SUB_PAGE = `${LINK_BASE}/subscribe`;
@@ -240,7 +241,7 @@ ${result ? `<p class="card msg" role="status">${esc(result)}</p>` : ''}
 <section id="gate" class="card" hidden><p>구독을 보려면 에코디 로그인이 필요합니다.</p><a class="button" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fsubscribe">에코디 로그인</a></section>
 <section id="mine" class="card"><h2>이용 중인 구독</h2><div id="subs" class="links"><p class="muted">불러오는 중…</p></div></section>
 <section class="card"><h2>구독 시작</h2><p id="readyMsg" class="muted">확인 중…</p><div id="plans" class="links"></div>
-<label class="check"><input type="checkbox" id="consent"> 선택한 요금제 금액이 매 결제주기마다 등록한 카드로 자동결제되는 것에 동의합니다(약관 ${TERMS_VERSION}). 언제든 해지할 수 있고, 해지하면 다음 결제부터 청구되지 않습니다.</label>
+<label class="check"><input type="checkbox" id="consent"> 선택한 요금제 금액이 매 결제주기마다 등록한 카드로 자동결제되는 것에 동의합니다(<a href="/ekodipay/link/subscribe/terms" target="_blank" rel="noopener">구독 이용약관</a> ${TERMS_VERSION}). 언제든 해지할 수 있고, 해지하면 다음 결제부터 청구되지 않습니다.</label>
 <label class="check" id="trialWrap" hidden><input type="checkbox" id="trialConsent"> 무료 체험이 끝나면 자동으로 유료 결제가 시작되는 것에 동의합니다. 체험 종료 7일 전에 안내드리며, 그 전에 해지하면 청구되지 않습니다.</label></section>
 <section class="card"><h2>결제내역</h2><div id="pays" class="links"><p class="muted">-</p></div></section>
 <section class="card"><h2>취소·환불 안내</h2><p class="muted">해지하면 이미 결제한 기간이 끝날 때까지 이용하고, 그 뒤로는 결제되지 않습니다. 무료 체험 중 해지는 바로 끝나며 청구되지 않습니다. 환불 문의: 에코디비즈 고객센터(joseph@ekodibiz.kr).</p></section>
@@ -311,6 +312,9 @@ function subscribeClient() {
 export async function handleSubscriptions(request, env, deps = {}) {
   const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '') || '/', method = request.method;
   if (path === SUB_PAGE && method === 'GET') return renderSubscribePage(url);
+  if (path === TERMS_PATH && method === 'GET') return renderTerms();
+  if (path === `${API}/review` && method === 'GET') return reviewOverview(env, request, deps);
+  if (path === `${API}/review` && method === 'POST') return saveReviewItem(env, request, deps);
   if (path === `${SUB_PAGE}/card-success` && method === 'GET') return cardSuccess(env, url, deps);
   if (path === `${SUB_PAGE}/card-fail` && method === 'GET') return Response.redirect(`${ORIGIN}${SUB_PAGE}?result=canceled`, 303);
   if (path === `${API}/plans` && method === 'GET') { const r = billing.billingReadiness(env); return json({ ready: r.ready, sandbox: r.sandbox, termsVersion: TERMS_VERSION, plans: await listPlans(env) }); }
