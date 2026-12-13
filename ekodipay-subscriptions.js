@@ -11,6 +11,8 @@ import * as billing from './ekodipay-billing.js';
 import { ekodiMember, linkOperator, linkKit, LINK_BASE } from './ekodipay-link.js';
 import { merchantKeys } from './ekodipay-core.js';
 import { renderTerms, reviewOverview, saveReviewItem, TERMS_PATH } from './ekodipay-review.js';
+import { activeEntitlements } from './ai-control-subscription-entitlement.js';
+import { catalogOverview } from './ekodipay-catalog.js';
 
 const { ORIGIN, clean, esc, nonce, json, html, page, sameOrigin, body, audit } = linkKit;
 export const SUB_PAGE = `${LINK_BASE}/subscribe`;
@@ -200,9 +202,9 @@ async function cancelMine(env, request, id, deps) {
 /** 각 사이트가 로그인 회원의 구독 권한을 확인한다: GET /ekodipay/link/api/sub/entitlement?site=ai
  *  권한은 실제 결제(또는 무료 체험)로 늘어난 entitlement_until 이 지나지 않은 구독만. 자기 구독만 본다. */
 export async function memberEntitlement(env, ownerRef, site, now = Date.now()) {
-  const rows = ((await env.DB.prepare("SELECT * FROM ekodipay_subscriptions WHERE owner_ref=? AND site=? AND status<>'incomplete' ORDER BY entitlement_until DESC LIMIT 20").bind(ownerRef, site).all()).results || []).map(toSub);
-  const active = rows.filter(s => billing.hasEntitlement(s, now));
-  return { site, entitled: active.length > 0, until: active[0]?.entitlementUntil || null, plans: active.map(s => ({ plan: s.plan, name: s.orderName, status: s.status, until: s.entitlementUntil, trial: s.status === 'trialing' })) };
+  // 에코디AI 등 다른 Worker와 같은 판정(ai-control-subscription-entitlement.js)을 쓴다.
+  const active = await activeEntitlements(env.DB, ownerRef, site, now);
+  return { site, entitled: active.length > 0, until: active[0]?.until || null, plans: active.map(s => ({ plan: s.plan, name: s.name, status: s.status, until: s.until, trial: s.trial })) };
 }
 async function entitlement(env, request, url, deps) {
   const who = await ekodiMember(request, deps.fetcher);
@@ -444,5 +446,6 @@ export async function handleSubscriptions(request, env, deps = {}) {
   if (path === `${API}/admin` && method === 'GET') return adminOverview(env, request, deps);
   if (path === `${API}/admin/plans` && method === 'POST') return savePlan(env, request, deps);
   if (path === `${API}/admin/ledger.csv` && method === 'GET') return ledgerCsv(env, request, url, deps);
+  if (path === `${API}/admin/catalog` && method === 'GET') return catalogOverview(env, request, deps);
   return null;
 }
