@@ -59,6 +59,8 @@ const PUBLIC_ASSETS = new Set([
   '/ekodi-message-ui.js',
   '/tenant-live.css',
   '/tenant-live.js',
+  '/tenant-meet.css',
+  '/tenant-meet.js',
   '/public-accounting-notice.css',
   '/public-accounting-notice.js',
   '/mall.css',

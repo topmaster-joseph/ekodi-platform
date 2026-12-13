@@ -422,7 +422,7 @@ const controlApiTouched=changedFiles.some(file=>
   'google-search-console-readonly.js',
   // Church Live host authority and runtime tenant mapping execute in Control API.
   // A token-mediated merge skips main push; dispatch the guarded API on these edits.
-  'realtime-control.js',
+  'realtime-control.js','realtime-meeting.js',
   'realtime-tenant-registry.js',
   'live-interpretation-control.js',
   'simulcast-relay-policy.js',
@@ -773,6 +773,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // Never strand the studio UI when a token-mediated merge skips push workflows.
   ['tenant-live.js','tenant-live.css','tenant-live-page.js',
    'tenant-live-admin-page.js','realtime-tenant-registry.js',
+   'tenant-meet.js','tenant-meet.css','tenant-meet-page.js',
    'live-interpretation.js','live-interpretation.css'].includes(file)||
   // Admin Google handoff is bundled in Site Core; never skip its post-merge release.
   file==='admin-central-handoff.js'||
