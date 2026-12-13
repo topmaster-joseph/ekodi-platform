@@ -88,7 +88,9 @@ test('postgres: co-host listing and permissions',{skip:!process.env.MISSION_TRIP
   const url=process.env.MISSION_TRIP_PG_URL;const q=sql=>execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-At','-c',sql],{encoding:'utf8'}).trim();
   const run=file=>execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-At','-f',file],{encoding:'utf8'});
   if(q("select count(*) from pg_namespace where nspname='private'")==='0')run('test/fixtures/mission-trip-pg-stub.sql');
-  run('supabase/migrations/20261213100000_mission_trip_module.sql');run(MIGRATION);
+  run('supabase/migrations/20261213100000_mission_trip_module.sql');
+  // Order-independent: CI runs the module test first on the same database, which already seeds the co-host.
+  q("delete from public.mission_trip_cohosts");run(MIGRATION);
   // Production regression: the church tenant slug is 'ekodi-church', so the first travel migration seeded no co-host.
   assert.equal(q("set role anon; select jsonb_array_length(public.travel_public_list(null)->'trips'->0->'cohosts')"),'0');
   run(ORG_CODES);run(MIGRATION);run(ORG_CODES);
