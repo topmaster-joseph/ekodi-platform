@@ -48,7 +48,12 @@ test('plans: operator only, validated, no invented prices', async () => {
   assert.equal((await addPlan(env, { id: 'bad', site: 'homepage', name: 'x', amount: 50 })).status, 400);
   assert.equal((await addPlan(env, { id: 'trial-3', site: 'ai', name: 'x', amount: 9900, trialDays: 3 })).status, 400, 'trial shorter than notice window refused');
   const d = await (await call(env, '/ekodipay/link/api/sub/plans')).json();
-  assert.equal(d.ready, true); assert.equal(d.sandbox, true); assert.deepEqual(d.plans.map(p => p.id), ['homepage-basic']);
+  assert.equal(d.ready, true); assert.equal(d.sandbox, true);
+  // 기본 가격표(PRICEBOOK) + 관리자 저장값: 같은 코드는 관리자 값 우선, 준비 중(inactive)은 판매 목록에서 빠진다.
+  const hb = d.plans.filter(p => p.id === 'homepage-basic');
+  assert.equal(hb.length, 1); assert.equal(hb[0].source, 'admin');
+  assert.ok(d.plans.some(p => p.id === 'ai-plus' && p.amount === 9900 && p.source === 'pricebook'));
+  assert.ok(!d.plans.some(p => p.id === 'office-personal'), 'office is 준비 중');
 });
 
 test('start requires login, consent and an open billing merchant', async () => {

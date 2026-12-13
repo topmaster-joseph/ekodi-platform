@@ -6,6 +6,7 @@
 // • 이 화면은 읽기 전용이다. 분류 변경·판매 개시는 각 사이트 관리와 상점 승인(Human Gate)으로만 바뀐다.
 import { categoryReadiness, CONTRACT_STATES, GOODS_CATEGORIES } from './ekodipay-core.js';
 import { linkOperator, linkKit } from './ekodipay-link.js';
+import { PRICEBOOK_PLANS, PRICEBOOK_ONE_TIME } from './ekodipay-pricebook.js';
 
 const { json } = linkKit;
 export const CATEGORY_NAMES = Object.freeze({ physical: '유형', digital: '무형', billing: '구독' });
@@ -39,7 +40,12 @@ export async function catalogOverview(env, request, deps = {}) {
     return [c, { category: c, name: CATEGORY_NAMES[c], profile: r.profile, state: state(r), stateLabel: STATE_LABEL[state(r)], contract: r.contract, contractLabel: CONTRACT_STATES[r.contract] || '', approved: r.approved }];
   }));
   let plans = [], links = [], dataErrors = [];
-  try { plans = (await env.DB.prepare('SELECT site, active, count(*) AS n FROM ekodipay_plans GROUP BY site, active').all()).results || []; } catch { dataErrors.push('plans'); }
+  try {
+    const rows = (await env.DB.prepare('SELECT id, site, active FROM ekodipay_plans').all()).results || [];
+    // 기본 가격표(EKODIPAY-PRICEBOOK-001)와 합친다: 같은 코드면 구독관리 저장값이 우선.
+    const ids = new Set(rows.map(r => r.id));
+    plans = [...rows.map(r => ({ site: r.site, active: r.active, n: 1 })), ...PRICEBOOK_PLANS.filter(p => !ids.has(p.id)).map(p => ({ site: p.site, active: p.active ? 1 : 0, n: 1 }))];
+  } catch { dataErrors.push('plans'); }
   try { links = (await env.DB.prepare("SELECT goods, status, count(*) AS n FROM ekodipay_links GROUP BY goods, status").all()).results || []; } catch { dataErrors.push('links'); }
   const planCount = site => plans.filter(p => p.site === site && p.active === 1).reduce((n, p) => n + Number(p.n), 0);
   const linkCount = (goods) => links.filter(l => l.goods === goods && l.status === 'active').reduce((n, l) => n + Number(l.n), 0);
@@ -48,6 +54,7 @@ export async function catalogOverview(env, request, deps = {}) {
       let count = null; // null = 서버에서 읽지 않음(화면이 공개 목록으로 채우거나 '연동 전')
       if (s.source === 'plans' && c === 'billing') count = dataErrors.includes('plans') ? null : planCount(s.id === 'marketing' ? 'marketing' : s.id);
       if (s.source === 'links') count = dataErrors.includes('links') ? null : linkCount(c);
+      if (count == null && c !== 'billing') { const items = PRICEBOOK_ONE_TIME.filter(p => p.site === s.id && p.category === c && p.active && p.price != null); if (items.length) count = items.length; }
       return { category: c, categoryName: CATEGORY_NAMES[c], profile: merchants[c].profile, saleState: merchants[c].state, saleStateLabel: merchants[c].stateLabel, count };
     });
     return { id: s.id, name: s.name, url: `https://ekodi.kr${s.path}`, source: s.source, note: s.note || '', rows,
