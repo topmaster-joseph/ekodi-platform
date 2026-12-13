@@ -157,3 +157,11 @@ test('/meet/<site>/ page is separate from Live and grants camera, mic and screen
   const site = readFileSync(new URL('../site-worker.js', import.meta.url), 'utf8');
   assert.match(site, /'\/tenant-meet\.js'/);
 });
+
+test('meeting page reuses the site sign-in (Supabase session in localStorage) without rewriting it', () => {
+  const js = readFileSync(new URL('../tenant-meet.js', import.meta.url), 'utf8');
+  assert.match(js, /SITE_SESSION_KEY = \/\^sb-\[a-z0-9\]\+-auth-token/);
+  assert.match(js, /return siteToken\(\) \|\| own/);
+  assert.doesNotMatch(js, /localStorage\.setItem\([^)]*auth-token/, 'never rewrites the site session');
+  assert.match(js, /if \(current !== tabToken\(\)\) return current;/, 'only the tab-owned token is refreshed here');
+});

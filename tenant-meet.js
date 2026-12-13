@@ -25,12 +25,30 @@ const say = error => ERR[error?.message] || ERR[error] || `오류: ${error?.mess
 
 /* ---------- auth (same EKODI sign-in as Live) ---------- */
 const REFRESH_KEY = 'ekodi-auth-refresh-token';
-function token() { try { return sessionStorage.getItem('ekodi-auth-token') || ''; } catch { return ''; } }
+// The church/site pages keep the EKODI (Supabase) session in localStorage. Reuse it read-only so a
+// member already signed in on the site is not asked to log in again. Never refresh or rewrite that
+// stored session here: the site's own client owns its refresh-token rotation.
+const SITE_SESSION_KEY = /^sb-[a-z0-9]+-auth-token(?:\.\d+)?$/i;
+function siteToken() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) || ''; if (!SITE_SESSION_KEY.test(key)) continue;
+      let parsed = null; try { parsed = JSON.parse(localStorage.getItem(key) || 'null'); } catch { continue; }
+      const session = parsed?.currentSession || parsed?.session || parsed;
+      const expires = Number(session?.expires_at || 0);
+      if (session?.access_token && (!expires || expires * 1000 > Date.now() + 30000)) return session.access_token;
+    }
+  } catch {}
+  return '';
+}
+function tabToken() { try { return sessionStorage.getItem('ekodi-auth-token') || ''; } catch { return ''; } }
+function token() { const own = tabToken(), exp = jwtExp(own); if (own && (!exp || exp * 1000 > Date.now() + 30000)) return own; return siteToken() || own; }
 function storeSession(data) { const access = data?.access_token || data?.session?.access_token || '', refresh = data?.refresh_token || data?.session?.refresh_token || ''; try { if (access) sessionStorage.setItem('ekodi-auth-token', access); if (refresh) sessionStorage.setItem(REFRESH_KEY, refresh); } catch {} return access; }
 function jwtExp(value) { try { return Number(JSON.parse(atob(String(value).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp) || 0; } catch { return 0; } }
 let refreshing = null;
 async function freshToken() {
   const current = token(); if (!current) return '';
+  if (current !== tabToken()) return current;
   const exp = jwtExp(current); if (!exp || exp - 600 > Date.now() / 1000) return current;
   let refresh = ''; try { refresh = sessionStorage.getItem(REFRESH_KEY) || ''; } catch {}
   if (!refresh) return current;
