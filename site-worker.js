@@ -1,3 +1,4 @@
+import { cgmaAdminHandoff } from './cgma-my-route.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { canonicalTrackingQueryRedirect } from './canonical-query-policy.js';
 import { isWorkspaceAdminPath, workspaceAdminPage, workspaceAdminCss, workspaceAdminScript } from './workspace-admin-page.js';
@@ -1002,6 +1003,7 @@ export default {
       if (['GET','HEAD'].includes(request.method)) { const moved = churchWorshipEditorRedirect(url.pathname); if (moved) return moved; }
       if (['GET','HEAD'].includes(request.method)) { const moved = missionPrepRedirect(url.pathname); if (moved) return moved; if (isMissionPrepPath(url.pathname)) return missionPrepRoom(request); }
       if (['GET','HEAD'].includes(request.method) && isChurchPastorAdminPath(url.pathname)) return injectEkodiShell(churchPastorAdminPage(), 'church', 'admin');
+      if (['GET','HEAD'].includes(request.method) && url.pathname.startsWith('/cgma/admin/')) { const cg = cgmaAdminHandoff(url); if (cg?.response) return cg.response; if (cg?.embed) return workspaceAdminPage(url.pathname, { embed: true }); }
       if (isWorkspaceAdminPath(url.pathname)) return injectEkodiShell(workspaceAdminPage(url.pathname), 'space', 'admin');
       // Keep EKODIBIZ business-unit routes owned by the shared apex shell, even after Pay routing changes.
       if (isBusinessOsCommonPath(url.pathname)) return withHostSecurity(await businessOsCommonResponse(request), PUBLIC_CSP, 'no-store', 'public-ekodibiz-business-os');

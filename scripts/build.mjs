@@ -47,6 +47,12 @@ await Promise.all([
     html.replaceAll('청계면상인회 · 전자문서','에코디 · 전자문서').replace('<title>청계면상인회 전자서명</title>','<title>에코디 전자서명</title>'))),
   cp(`${root}prototypes/cgma-edoc-sign.js`,`${output}edocs/sign/app.js`),
 ]);
+// CGMA My page (상인회 마이페이지): 업무 메뉴 탭 + 같은 출처 프레임; 메뉴는 site-chrome/access 가 계산.
+await mkdir(`${output}cgma/my/`,{recursive:true});
+await Promise.all([
+  cp(`${root}prototypes/cgma-my.html`,`${output}cgma/my/index.html`),
+  cp(`${root}prototypes/cgma-my.js`,`${output}cgma/my/app.js`),
+]);
 // CGMA event check-in (QR): public member check-in + admin page (events, QR, live attendance); data only via Storage Control API.
 await mkdir(`${output}cgma/checkin/admin/`,{recursive:true});
 await Promise.all([
