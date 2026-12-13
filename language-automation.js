@@ -395,7 +395,9 @@ export async function handleLanguageAutomationPublic(request,env={}){
   if(url.pathname===`${PREFIX}/status`){
     const id=serviceId(url.searchParams.get('service')||'ekodi');
     const status=await publicServiceStatus(env,id);
-    if(!status)return json({error:'service_not_found'},404);
+    // A site without a language registry entry is Korean-only. Answer that directly instead of a 404
+    // that every page of such a site would log (seen on /developer and /cmpmyi in the site sweep).
+    if(!status)return json({schemaVersion:1,serviceId:id,sourceLocale:SOURCE_LOCALE,publishedLocales:[SOURCE_LOCALE],languages:[],registered:false},200,'public, max-age=300, stale-while-revalidate=600');
     if(status.readinessUnavailable){
       // The shared header must remain Korean-only on D1 outages/partial records.
       // Return a non-cacheable failure so the existing client fail-closed gate applies.
