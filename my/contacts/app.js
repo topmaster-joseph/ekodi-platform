@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261212-contacts-upcoming-14';
+import { findDuplicates, mergeEntries, normPhone } from '/my/contacts/dupes.js?v=20261213-contacts-upgrade-15';
+import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-upgrade-15';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
 const config=window.EKODI_MY_CONFIG||{};
@@ -48,6 +49,7 @@ const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return `${m}월 ${d
 function eventText(e){const base=e.label||KIND[e.kind]||'기념일';return `${base} ${e.calendar==='lunar'?'음력 ':''}${e.leap?'윤':''}${e.month}/${e.day}${e.year?` (${e.year})`:''}`}
 
 let upWhen='today';
+const nearestHint=all=>{const n=all.filter(i=>i.daysLeft>0).sort((a,b)=>a.daysLeft-b.daysLeft)[0];return n?`가장 가까운 기념일: ${esc(n.name)} · ${esc(n.title)} (${dday(n.daysLeft)}, ${fmtDate(n.date)}) — 「이후」 탭에서 보세요.`:'위의 「이전」·「이후」 탭에서 가까운 기념일을 볼 수 있습니다.'};
 const WHEN_EMPTY={past:'지난 6일 동안의 기념일이 없습니다',today:'오늘은 기념일이 없습니다',next:'다가오는 기념일이 없습니다'};
 function renderUpcoming(){
   const all=state.upcoming;
@@ -59,7 +61,7 @@ function renderUpcoming(){
   const list=all.filter(pick[upWhen]);
   if(upWhen==='past')list.sort((a,b)=>b.daysLeft-a.daysLeft);
   const sentText=x=>x?`<span class="ct-sent">보냄 ${esc(shortDay(x.at.slice(0,10)))}(${esc(CH[x.channel]||x.channel)})${x.count>1?` ×${x.count}`:''}</span>`:'<span class="ct-unsent">아직 안 보냄</span>';
-  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}${i.daysLeft<0?' past':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-bless-side"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button>${sentText(i.sent)}</span></li>`).join(''):`<li><span class="ct-dday">–</span><strong>${WHEN_EMPTY[upWhen]}</strong><small>${upWhen==='today'?'위의 「이전」·「이후」 탭에서 가까운 기념일을 볼 수 있습니다.':'주소록에서 기념일을 추가해 보세요.'}</small></li>`;
+  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}${i.daysLeft<0?' past':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-bless-side"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button>${sentText(i.sent)}</span></li>`).join(''):`<li><span class="ct-dday">–</span><strong>${WHEN_EMPTY[upWhen]}</strong><small>${upWhen==='today'?nearestHint(all):'주소록에서 기념일을 추가해 보세요.'}</small></li>`;
   $('reminderInfo').textContent=state.reminders.push?`휴대폰 알림: ${state.reminders.time} (당일·설정한 며칠 전)`:'휴대폰 알림은 최고관리자 계정에만 켜져 있습니다.';
 }
 function renderList(){
@@ -279,13 +281,21 @@ const chips=(list,cur)=>list.map(t=>`<button type="button" data-chip="${esc(t)}"
 function renderChips(){$('signChips').innerHTML=chips(SIGNATURE_SUGGESTIONS,$('blessingSign').value.trim());$('footerChips').innerHTML=chips(FOOTER_SUGGESTIONS,$('blessingFooter').value.trim())}
 $('upcomingList').addEventListener('click',ev=>{
   const id=ev.target?.dataset?.bless;if(!id)return;
-  const item=state.upcoming.find(i=>i.eventId===id);if(!item)return;
+  const item=state.upcoming.find(i=>i.eventId===id);if(item)openBlessing(item);
+});
+function blessingQueue(){const pick={past:i=>i.daysLeft<0,today:i=>i.daysLeft===0,next:i=>i.daysLeft>0}[upWhen];return state.upcoming.filter(pick)}
+function openBlessing(item){
   const entry=state.entries.find(e=>e.id===item.entryId);
   blessing={item,entryId:item.entryId,phone:entry?.phones?.[0]?.value||'',variant:new Date().getDate()};
   $('blessingTitle').textContent=item.kind==='memorial'?'위로 문자':'축복 문자';
   $('blessingWho').textContent=`${addressee(item.name)} · ${item.title} · ${fmtDate(item.date)}${blessing.phone?` · ${blessing.phone}`:''}`;
-  $('blessingSign').value=prefs().signature;$('blessingFooter').value=prefs().footer;renderChips();renderBlessing();$('blessing').showModal();
-});
+  $('blessingSign').value=prefs().signature;$('blessingFooter').value=prefs().footer;renderChips();renderBlessing();
+  const rest=blessingQueue().filter(i=>i.eventId!==item.eventId&&!i.sent).length;
+  $('blessingNextPerson').hidden=!rest;$('blessingNextPerson').textContent=`다음 사람 → (${rest}명 남음)`;
+  if(!$('blessing').open)$('blessing').showModal();
+}
+// 보내지 않은 다음 대상자로 바로 넘어간다(같은 하위 탭 안에서, 목록 순서대로).
+$('blessingNextPerson').addEventListener('click',()=>{const q=blessingQueue(),i=q.findIndex(x=>x.eventId===blessing.item.eventId);const next=[...q.slice(i+1),...q.slice(0,Math.max(0,i))].find(x=>!x.sent);if(next)openBlessing(next)});
 $('signChips').addEventListener('click',ev=>{const t=ev.target?.dataset?.chip;if(t===undefined)return;$('blessingSign').value=t;renderChips();renderBlessing();savePrefs()});
 $('footerChips').addEventListener('click',ev=>{const t=ev.target?.dataset?.chip;if(t===undefined)return;$('blessingFooter').value=$('blessingFooter').value.trim()===t?'':t;renderChips();renderBlessing();savePrefs()});
 ['blessingSign','blessingFooter'].forEach(id=>$(id).addEventListener('input',()=>{renderChips();renderBlessing();savePrefs()}));
@@ -402,3 +412,28 @@ async function start(){
 }
 if(sb)sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_IN'||event==='SIGNED_OUT')start()});
 start();
+
+// EKODI-CONTACTS-BOOK-017: 중복 연락처 정리
+let dupGroups=[];
+function renderDupes(){
+  const desc=e=>[e.phones?.[0]?.value,e.events?.length?`기념일 ${e.events.length}`:'',e.emails?.[0]?.value,e.google?.linked?'구글':'에코디만'].filter(Boolean).join(' · ');
+  $('dupState').textContent=dupGroups.length?`중복 의심 ${dupGroups.length}묶음 (번호 같음 ${dupGroups.filter(g=>g.reason==='phone').length} · 이름만 같음 ${dupGroups.filter(g=>g.reason==='name').length})`:'중복 연락처가 없습니다.';
+  $('dupList').innerHTML=dupGroups.slice(0,60).map((g,gi)=>`<li data-dup="${gi}"><b>${g.reason==='phone'?'같은 번호':'같은 이름'}</b>${g.entries.map(e=>`<label class="ct-check"><input type="radio" name="keep${gi}" value="${esc(e.id)}"${e.id===g.keepId?' checked':''}> <span>${esc(e.name)} <small class="ct-muted">${esc(desc(e))}</small></span></label>`).join('')}<span class="ct-row"><button type="button" class="primary" data-merge="${gi}">합쳐서 정리</button><button type="button" class="ghost" data-skip="${gi}">건너뛰기</button></span></li>`).join('')+(dupGroups.length>60?`<li class="ct-muted">나머지 ${dupGroups.length-60}묶음은 위를 정리한 뒤 다시 보입니다.</li>`:'');
+}
+$('dupOpen').addEventListener('click',()=>{const box=$('dupBox');box.hidden=!box.hidden;if(!box.hidden){dupGroups=findDuplicates(state.entries);renderDupes()}});
+$('dupList').addEventListener('click',async ev=>{
+  const skip=ev.target?.dataset?.skip,mg=ev.target?.dataset?.merge;
+  if(skip!==undefined){dupGroups.splice(Number(skip),1);renderDupes();return}
+  if(mg===undefined)return;
+  const g=dupGroups[Number(mg)];const keepId=$('dupList').querySelector(`input[name=keep${mg}]:checked`)?.value||g.keepId;
+  const keep=g.entries.find(e=>e.id===keepId),others=g.entries.filter(e=>e.id!==keepId);
+  const linked=others.filter(e=>e.google?.linked).length;
+  if(!confirm(`「${keep.name}」 하나로 합치고 ${others.length}명을 지웁니다.${linked?`\n그중 ${linked}명은 구글 주소록에서도 지워집니다.`:''}\n계속할까요?`))return;
+  ev.target.disabled=true;
+  try{
+    await api(`/api/contacts/${encodeURIComponent(keepId)}`,{method:'PUT',body:JSON.stringify(mergeEntries(keep,others))});
+    const r=await api('/api/contacts/bulk-delete',{method:'POST',body:JSON.stringify({ids:others.map(e=>e.id)})});
+    status('dupState',`「${keep.name}」로 합쳤습니다(${r.deleted}명 정리).`,'ok');
+    await load();dupGroups=findDuplicates(state.entries);renderDupes();if(r.googlePending)syncAll();
+  }catch(e){status('dupState',e.message,'err');ev.target.disabled=false}
+});
