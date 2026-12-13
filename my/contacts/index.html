@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261213-contacts-upgrade-15">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261213-contacts-dupes-16">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -58,6 +58,7 @@
         <strong>중복 연락처 정리</strong>
         <p class="ct-muted">같은 휴대폰 번호(+82·하이픈 차이 무시)나 같은 이름을 한 묶음으로 보여 줍니다. 「남김」을 고르고 「합쳐서 정리」를 누르면 나머지의 번호·메일·기념일·메모가 남길 연락처로 모이고 나머지는 지워집니다(구글 연락처는 그 계정에서도 지워짐).</p>
         <p id="dupState" class="ct-status"></p>
+        <div class="ct-row" id="dupBulk" hidden><button id="dupAll" type="button" class="ghost">전체 선택</button><button id="dupPhone" type="button" class="ghost">번호 같은 묶음만 선택</button><button id="dupNone" type="button" class="ghost">선택 해제</button><span id="dupCount" class="ct-muted"></span><button id="dupBulkGo" type="button" class="primary">선택한 묶음 일괄 정리</button></div>
         <ol id="dupList" class="ct-dups"></ol>
       </div>
       <details id="groupTools" class="ct-setup ct-tools">
@@ -168,6 +169,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261213-contacts-upgrade-15"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261213-contacts-dupes-16"></script>
 </body>
 </html>
