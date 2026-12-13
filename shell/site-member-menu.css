@@ -14,3 +14,8 @@
 .ekodi-member-menu__link:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
 .ekodi-member-menu__link[data-ekodi-member-menu="platform-admin"]{border-color:#c9b6f2;color:#5b2ca0}
 @media(max-width:620px){.ekodi-member-menu{margin:10px 0;padding:10px}.ekodi-member-menu__grid{grid-template-columns:1fr;gap:6px}.ekodi-member-menu__link{flex:1 1 auto;min-height:44px;padding:7px 9px}}
+/* EKODI-PARTICIPATION-001: 참여현황·참여관리 */
+.ekodi-member-menu__participation{display:grid;gap:8px;margin-bottom:12px}
+.ekodi-member-menu__participation .ekodi-member-menu__note{margin:0 0 6px}
+.ekodi-member-menu__group[data-ekodi-participation-card="manage"]{border-color:#99d5c9;background:#f0fdfa}
+.ekodi-member-menu__link[data-ekodi-member-menu="participation-manage"]{border-color:#0f766e;color:#0f766e;font-weight:700}
