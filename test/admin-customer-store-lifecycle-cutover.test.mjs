@@ -69,6 +69,7 @@ test('BBQ site is automatically provisioned on its own Store UUID without data e
   assert.match(bbq,/v_store_id/);
   assert.match(bbq,/where store_id=v_store_id/);
   assert.ok(!bbq.includes('delete from public.stores'));
-  const threeStores=source('store-gateway-page.js');
-  for(const path of ['/bbqcg','/pizzamaru','/yogurt']) assert.ok(threeStores.includes(path),path);
+  const publicStores=source('store-gateway-page.js');
+  for(const path of ['/bbqcg','/pizzamaru']) assert.ok(publicStores.includes(path),path);
+  assert.ok(!publicStores.includes("path: '/yogurt'"));
 });
