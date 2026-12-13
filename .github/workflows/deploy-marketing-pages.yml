@@ -99,12 +99,13 @@ jobs:
           : > /tmp/previous.tsv
 
           for project in marketing-ai marketing-ai-jadam marketing-ai-pizzamaru marketing-ai-yogurtpurple; do
-            curl -fsS "${auth[@]}" "$api/accounts/$CF_ACCOUNT_ID/pages/projects/$project/deployments?env=production&per_page=1" > "/tmp/$project-deployments.json"
+            # Live deployment = the project's canonical_deployment. After an automatic rollback the
+            # newest production record is the rolled-back one (it made a skipped deploy look current).
+            curl -fsS "${auth[@]}" "$api/accounts/$CF_ACCOUNT_ID/pages/projects/$project" > "/tmp/$project-deployments.json"
             PROJECT="$project" python - <<'PY' >> /tmp/previous.tsv
           import json, os
           project=os.environ['PROJECT']
-          rows=json.load(open('/tmp/'+project+'-deployments.json')).get('result') or []
-          row=rows[0] if rows else {}
+          row=(json.load(open('/tmp/'+project+'-deployments.json')).get('result') or {}).get('canonical_deployment') or {}
           trigger=(row.get('deployment_trigger') or {}).get('metadata') or {}
           print('\t'.join([project, str(row.get('id') or ''), str(trigger.get('commit_hash') or '')]))
           PY
@@ -183,12 +184,13 @@ jobs:
           : > /tmp/previous.tsv
 
           for project in marketing-ai marketing-ai-jadam marketing-ai-pizzamaru marketing-ai-yogurtpurple; do
-            curl -fsS "${auth[@]}" "$api/accounts/$CF_ACCOUNT_ID/pages/projects/$project/deployments?env=production&per_page=1" > "/tmp/$project-deployments.json"
+            # Live deployment = the project's canonical_deployment. After an automatic rollback the
+            # newest production record is the rolled-back one (it made a skipped deploy look current).
+            curl -fsS "${auth[@]}" "$api/accounts/$CF_ACCOUNT_ID/pages/projects/$project" > "/tmp/$project-deployments.json"
             PROJECT="$project" python - <<'PY' >> /tmp/previous.tsv
           import json, os
           project=os.environ['PROJECT']
-          rows=json.load(open('/tmp/'+project+'-deployments.json')).get('result') or []
-          row=rows[0] if rows else {}
+          row=(json.load(open('/tmp/'+project+'-deployments.json')).get('result') or {}).get('canonical_deployment') or {}
           trigger=(row.get('deployment_trigger') or {}).get('metadata') or {}
           print('\t'.join([project, str(row.get('id') or ''), str(trigger.get('commit_hash') or '')]))
           PY
