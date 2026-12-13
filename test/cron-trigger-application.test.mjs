@@ -33,7 +33,7 @@ const read = file => fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
 // reconciles routes and custom domains, so each one needs its live routing
 // looked at first — which a sandboxed session cannot see (확인필요).
 const KNOWN_UNAPPLIED = Object.freeze({
-  'wrangler.ai.release.toml': '2026-12-13 운영 감사(EKODI-TRIGGER-DRIFT-001): 선언 크론 "5 * * * *" 이 운영에 없고, 선언에 없는 라우트 ai.ekodi.kr 가 운영에 붙어 있다. 지금 triggers deploy 를 실행하면 그 라우트가 떼어진다. ai.ekodi.kr 를 apex 경로로 옮길지 선언에 담을지가 먼저이고, 그것은 EKODI zero-subdomain 정책과 얽힌 결정이다 (확인필요)',
+  'wrangler.ai.release.toml': '2026-12-13 운영 감사(EKODI-TRIGGER-DRIFT-001): 선언 크론 "5 * * * *" 이 운영에 없고, 선언에 없는 AI 게이트웨이 호스트가 운영에 붙어 있다(config/marketing-tenants.json 의 domainPattern 참조). 지금 triggers deploy 를 실행하면 그 라우트가 떼어진다. 그 호스트를 apex 경로로 옮길지 선언에 담을지가 먼저이고, 선언에 담는 길은 zero-subdomain 가드가 막는다 — 정책 결정이 먼저다 (확인필요)',
 });
 
 function listWorkflows() {
