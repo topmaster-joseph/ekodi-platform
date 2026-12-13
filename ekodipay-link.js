@@ -835,7 +835,33 @@ function adminClient() {
     allLinks = d.links; filterLinks();
     if ($('linkSearch')) $('linkSearch').oninput = filterLinks;
     if ($('linkFilter')) $('linkFilter').onchange = filterLinks;
-    loadMerchants(); loadSubs(); loadReview();
+    loadMerchants(); loadSubs(); loadReview(); loadCatalog();
+  }
+  // 상품 분류 (EKODIPAY-CATALOG-001): 서버 현황 + 공개 목록(몰·서점) 건수. 못 읽으면 '연동 전'.
+  async function publicCount(source) {
+    try {
+      if (source === 'mall-public') { const r = await fetch('/ekodimall/api/api/public/products'); if (!r.ok) return null; const d = await r.json(); return Array.isArray(d.products) ? d.products.length : null; }
+      if (source === 'books-json') { const r = await fetch('/books/books.json'); if (!r.ok) return null; const d = await r.json(); return Array.isArray(d.books) ? d.books.filter(b => /digital|epub/i.test(JSON.stringify(b.format || ''))).length : null; }
+    } catch { return null; }
+    return null;
+  }
+  async function loadCatalog() {
+    const box = $('catalogSites'); if (!box) return;
+    const r = await sapi('/admin/catalog'); const d = await r.json().catch(() => ({}));
+    if (!r.ok) { box.textContent = d.error || '상품 분류를 불러오지 못했습니다.'; return; }
+    $('catalogMerchants').textContent = Object.values(d.merchants).map(m => `${m.name}: ${m.stateLabel}${m.contractLabel ? ' (' + m.contractLabel + ')' : ''}`).join(' · ') + (d.unclassified ? ` · 미분류 결제링크 ${d.unclassified}건` : '');
+    const counts = {};
+    for (const src of ['mall-public', 'books-json']) counts[src] = await publicCount(src);
+    box.replaceChildren(...d.sites.map(s => {
+      const c = el('div', 'link');
+      const a = el('a', '', s.name); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; c.append(a);
+      for (const row of s.rows) {
+        const n = row.count != null ? row.count : (counts[s.source] != null ? counts[s.source] : null);
+        c.append(el('div', 'muted', `${row.categoryName} · 상점 ${row.profile || '미등록'} · ${row.saleStateLabel} · 상품 ${n == null ? '연동 전' : n + '개'}`));
+      }
+      if (s.note) c.append(el('small', 'muted', s.note));
+      return c;
+    }));
   }
   // 구독 심사 준비센터 (EKODIPAY-REVIEW-CENTER-001)
   async function loadReview() {
@@ -973,6 +999,10 @@ export function renderAdmin() {
 <input id="planTrial" inputmode="numeric" placeholder="무료체험 일수(0 또는 8~60)" aria-label="무료체험 일수">
 <button type="submit" class="mini">요금제 저장</button></form>
 <div id="planList" class="links"></div><div id="subList" class="links"></div>
+</details>
+<details class="more card" id="catalogPanel"><summary>상품 분류 (전 사이트 · 유형·무형·구독)</summary>
+<p class="muted">사이트별 판매 상품의 유형, 결제 상점, 지금 판매 가능한지 보여 줍니다(읽기 전용). 읽지 못한 곳은 "연동 전"으로 표시합니다.</p>
+<div id="catalogMerchants" class="muted"></div><div id="catalogSites" class="links"></div>
 </details>
 <details class="more card" id="reviewPanel"><summary>구독 심사 준비센터 (토스페이먼츠)</summary>
 <p class="muted">항목별 준비 상태를 기록합니다. <b>본인 진행</b> 표시는 계약·서류 제출 등 최고관리자 본인만 할 수 있는 일입니다. 기록은 결제 가능 여부를 바꾸지 않습니다.</p>
