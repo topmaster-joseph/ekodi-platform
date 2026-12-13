@@ -742,3 +742,16 @@ document.getElementById('liveShareCopy')?.addEventListener('click',async event=>
 document.getElementById('liveShareSend')?.addEventListener('click',()=>{const title=document.title||'실시간 예배';navigator.share?.({title,text:title+' 실시간 방송',url:liveViewerUrl()}).catch(()=>{})});
 })();
 
+
+// EKODI-LIVE-WECHAT-001: WeChat's in-app browser can block autoplay or WebRTC playback on
+// some devices. Viewers opening the link inside WeChat get a bilingual (ko/zh) hint to
+// open the same page in the system browser, plus a one-tap link copy.
+(function wechatViewerHint(){
+  try{
+    if(!/MicroMessenger/i.test(navigator.userAgent||''))return;
+    const box=document.getElementById('wechatViewerNote');if(!box)return;
+    box.hidden=false;document.body.classList.add('in-wechat');
+    const copy=document.getElementById('wechatCopyLink');
+    copy?.addEventListener('click',async()=>{const url=location.href;try{await navigator.clipboard.writeText(url);copy.textContent='복사됨 · 已复制'}catch{window.prompt('링크 · 链接',url)}});
+  }catch{}
+})();
