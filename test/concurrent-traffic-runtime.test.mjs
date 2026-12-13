@@ -83,3 +83,12 @@ test('private documents are forced no-store even if an upstream marks them publi
   assert.equal(out.headers.get('cache-control'),'no-store');
   assert.equal(out.headers.get('cloudflare-cdn-cache-control'),null);
 });
+
+test('crawler shed applies to pages, not static files served from cache',()=>{
+  const ua={'user-agent':'Mozilla/5.0 HeadlessChrome/131.0'};
+  for(const path of ['/books/','/mission','/bible/'])assert.equal(trafficRequestGuard(new Request('https://ekodi.kr'+path,{headers:ua}),{tier:'PROTECT'}).status,429,path);
+  for(const path of ['/books/assets/ekodian-en-cover.jpg','/shell/user-assist.js','/shell/native-visit-beacon.js','/bible/reader.js','/site.css','/fonts/a.woff2'])
+    assert.equal(trafficRequestGuard(new Request('https://ekodi.kr'+path,{headers:ua}),{tier:'PROTECT'}),null,path);
+  // Non-crawler visitors are never shed by this rule.
+  assert.equal(trafficRequestGuard(new Request('https://ekodi.kr/books/',{headers:{'user-agent':'Mozilla/5.0 Chrome/131.0'}}),{tier:'PROTECT'}),null);
+});

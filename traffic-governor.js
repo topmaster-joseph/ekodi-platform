@@ -119,6 +119,8 @@ function isCrawler(request){
   const ua=String(request.headers.get('user-agent')||'').toLowerCase();
   return /bot\b|crawler|spider|scrapy|headlesschrome|python-requests|wget\//.test(ua);
 }
+const STATIC_ASSET_EXTENSION=/\.(?:js|mjs|css|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|map|txt|webmanifest)$/i;
+function staticAssetPath(pathname){return STATIC_ASSET_EXTENSION.test(String(pathname||''));}
 function noncriticalPath(pathname){
   const path=String(pathname||'').toLowerCase();
   return NONCRITICAL_PREFIXES.some(prefix=>path===prefix||path.startsWith(prefix+'/'));
@@ -172,7 +174,10 @@ export function trafficRequestGuard(request,assessment){
   const path=new URL(request.url).pathname;
   if(CORE_PROBES.has(path))return null;
   if(tier==='PROTECT'&&noncriticalPath(path))return retryResponse(503,'TRAFFIC_PROTECT_NONCRITICAL_SHED',tier,30,assessment);
-  if(['GET','HEAD'].includes(method)&&(tier==='L3'||tier==='PROTECT')&&isCrawler(request))return retryResponse(429,'TRAFFIC_CRAWLER_SHED',tier,60,assessment);
+  // Shed crawler page requests only. Static files are served from Static Assets/cache and cost
+  // almost nothing; shedding them relieved no pressure, broke half-loaded pages for crawlers and the
+  // EKODI browser (2026-12-13: 429 on /books/assets/*.jpg, /shell/*.js at tier PROTECT).
+  if(['GET','HEAD'].includes(method)&&(tier==='L3'||tier==='PROTECT')&&isCrawler(request)&&!staticAssetPath(path))return retryResponse(429,'TRAFFIC_CRAWLER_SHED',tier,60,assessment);
   return null;
 }
 
