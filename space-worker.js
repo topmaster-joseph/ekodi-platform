@@ -27,6 +27,7 @@ import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheo
 import { isMnuBizMembersPath, isMnuBizMembersAsset, renderMnuBizMembersPage, isMnuBizNetworkAlias, mnubizNetworkRedirect } from './mnubiz-members-page.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { routeVolunteer } from './volunteer-module.js';
+import { routeTravel } from './travel-hub.js';
 import { routeGuroPetitionStaging } from './guro-petition-staging.js';
 import { routeGuroPetitionProduction } from './guro-petition-production-runtime.js';
 import { runGuroPetitionRetention } from './guro-petition-retention.js';
@@ -673,6 +674,14 @@ export default{
     if(guroProduction)return guroProduction;
     // Bundled data modules (e.g. member-only assembly data) are never served as files, even if an asset upload slipped.
     if(/\.data\.js$/i.test(url.pathname))return withHeaders(env,new Response('Not Found',{status:404,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}}),'space-private-data');
+    // EKODI Travel hub (#12047 step 1): canonical /travel, read-only hub; trips stay on their host sites.
+    if(/^\/travel(?:\/|$)/.test(url.pathname)){
+      const response=await routeTravel(request,env,{json,withHeaders});
+      if(request.method==='GET'&&response.status===200&&String(response.headers.get('content-type')||'').includes('text/html')&&typeof HTMLRewriter==='function'){
+        return injectEkodiShell(response,'ekodi','public',{existingHeader:true,memberGate:'service-owned'});
+      }
+      return response;
+    }
     // Reusable, tenant-scoped Volunteer service; canonical /volunteer is direct, never a redirect.
     if(/^\/volunteer(?:\/|$)/.test(url.pathname)){
       const response=await routeVolunteer(request,env,{json,withHeaders});

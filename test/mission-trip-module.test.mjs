@@ -184,6 +184,8 @@ test('wiring: space worker routes, assets, header menu, private data guard, rele
 test('postgres: migration + permission scenario',{skip:!process.env.MISSION_TRIP_PG_URL},()=>{
   const url=process.env.MISSION_TRIP_PG_URL;const run=file=>execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-At','-f',file],{encoding:'utf8'});
   run('test/fixtures/mission-trip-pg-stub.sql');run(MIGRATION);run(MIGRATION);
+  // The guarded lane applies module + repair + travel co-hosts in one transaction; the postflight checks all of them.
+  run('supabase/migrations/20261213150000_ekodi_travel_cohosts.sql');
   assert.match(run('test/fixtures/mission-trip-pg-scenario.sql'),/SCENARIO_OK/);
   // Repair proof: corrupt like the first release, repair, then the postflight is clean and idempotent.
   execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-c',"update public.activities set metadata=jsonb_set(metadata,'{revision}','1') || jsonb_build_object('plan',replace((metadata->'plan')::text,'적정하다','적'||chr(65533)||'하다')::jsonb) where metadata->>'trip_slug'='2027-fukuoka'"]);
