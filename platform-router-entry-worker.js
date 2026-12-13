@@ -848,6 +848,8 @@ async function routePlatform(request,env,ctx){
         }
         if(isWorkspaceAdminAssetPath(url.pathname))return legacyPlatformRouter.fetch(request,env,ctx);
         // 상인회 전용 업무 화면은 마이페이지 탭으로(2026-12-13). 마이페이지 프레임(embed=my)에는 머리·메뉴 없이 본문만.
+        // SITE-ADMIN-HUB-001: 교회·선교회 마이페이지 「관리」 탭 프레임(embed=my)에는 관리자 머리·왼쪽 메뉴 없이 본문만(권한 확인은 그대로).
+        if(['GET','HEAD'].includes(request.method)&&url.searchParams.get('embed')==='my'&&/^\/(?:ekodichurch|ekodimission|mission)\/admin\/[a-z0-9-]+\/?$/i.test(url.pathname)&&isWorkspaceAdminPath(url.pathname))return workspaceAdminPage(url.pathname,{embed:true});
         if(['GET','HEAD'].includes(request.method)&&url.pathname.startsWith('/cgma/admin/')){const cg=cgmaAdminHandoff(url);if(cg?.response)return cg.response;if(cg?.embed)return workspaceAdminPage(url.pathname,{embed:true});}
         if(isWorkspaceAdminPath(url.pathname))return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
       }
