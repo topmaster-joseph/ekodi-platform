@@ -1,0 +1,65 @@
+name: EKODI Worker Trigger Drift Audit
+
+# EKODI-TRIGGER-DRIFT-001 — 저장소가 선언한 크론·라우트와 운영이 실제로 들고 있는
+# 값을 맞대어 본다. 읽기만 한다.
+#
+# 보호 배포(scripts/guarded-worker-release.mjs)는 versions upload + versions deploy
+# 를 쓰고, 그 경로는 트리거를 반영하지 않는다. 그래서 크론을 바꿔도 운영은 그대로일
+# 수 있고 배포는 성공으로 보고된다. 2026-12-12 에 실제로 그렇게 지나갔다.
+#
+# 예약으로 돌리지 않는다. 이 저장소의 GitHub 예약 발동은 측정상 선언의 약 9% 만
+# 실행되므로(최근 24시간 설정 730회 중 64회), 예약에 기대면 감사 자체가 조용히
+# 쉬게 된다. 배포 레인이 끝난 뒤와 사람이 부를 때 돈다.
+
+on:
+  workflow_dispatch:
+    inputs:
+      report_only:
+        description: '불일치가 있어도 성공으로 끝낸다 (기본: 실패)'
+        type: boolean
+        default: false
+      config:
+        description: '한 설정만 본다 (예: wrangler.space.toml). 비우면 전부'
+        type: string
+        default: ''
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/worker-trigger-drift-audit.yml'
+      - 'scripts/worker-trigger-drift.mjs'
+      - 'scripts/audit-worker-trigger-drift.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-trigger-drift-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Require production read credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'Missing CLOUDFLARE_API_TOKEN'; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo 'Missing CLOUDFLARE_ACCOUNT_ID'; exit 1; }
+      - name: Audit declared triggers against production
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "${{ inputs.report_only }}" == "true" ]]; then args+=(--report-only); fi
+          if [[ -n "${{ inputs.config }}" ]]; then args+=(--config "${{ inputs.config }}"); fi
+          node scripts/audit-worker-trigger-drift.mjs "${args[@]}"
