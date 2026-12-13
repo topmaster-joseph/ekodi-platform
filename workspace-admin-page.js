@@ -848,6 +848,38 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
           settings.append(publish);
         }
         panel.querySelector('.activity-toolbar')?.after(settings);
+        // 우리 동네, 함께 만드는 성탄 — partner management (9-step status, public consent). Server-checked operator RPCs.
+        if(inquiry){
+          const COOP_STATUS=[['candidate','협력 후보'],['invite_ready','초청 준비'],['invited','초청 완료'],['negotiating','협의 중'],['confirmed','참여 확정'],['active','활동 진행 중'],['completed','활동 완료'],['on_hold','참여 보류'],['cancelled','참여 취소']];
+          const COOP_TYPE=[['church','교회'],['group','단체'],['shop','상가'],['person','개인'],['family','가족'],['company','기업'],['public','공공기관'],['other','기타']];
+          const opts=(list,v)=>list.map(([k,l])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+l+'</option>').join('');
+          const coop=document.createElement('section');coop.className='trade-form';coop.id='coopPartnerAdmin';coop.setAttribute('aria-label','협력기관 관리');
+          settings.after(coop);
+          const loadCoop=async()=>{
+            coop.innerHTML='<h3>협력기관 관리 · 우리 동네, 함께 만드는 성탄</h3><p class="empty">불러오는 중…</p>';
+            let d;try{d=await activityRpc('community_coop_admin_partners',{p_program_key:'christmas-2026'})}catch(e){coop.innerHTML='<h3>협력기관 관리</h3><p class="empty">'+ae(e.status===503?'협력기관 데이터 준비 중입니다(스키마 배포 대기).':e.message)+'</p>';return}
+            const list=Array.isArray(d?.partners)?d.partners:[],counts=d?.counts||{};
+            const pub=list.filter(p=>p.public_consent&&['confirmed','active','completed'].includes(p.status)).length;
+            coop.innerHTML='<h3>협력기관 관리 · 우리 동네, 함께 만드는 성탄</h3>'
+              +'<p>'+COOP_STATUS.map(([k,l])=>l+' '+fmt(counts[k]||0)).join(' · ')+'</p><p><strong>공개 표시 '+fmt(pub)+'곳</strong> — 「참여 확정·활동 진행 중·활동 완료」이면서 공개 동의를 기록한 기관만 <a href="/mission/christmas/2026/cooperation" target="_blank" rel="noopener">지역협력 페이지</a>에 표시됩니다.</p>'
+              +'<div class="table-wrap"><table class="activity-table"><thead><tr><th>기관</th><th>유형</th><th>지역</th><th>상태</th><th>공개 동의</th><th>공개 소개(120자)</th><th>내부 메모</th><th></th></tr></thead><tbody>'
+              +list.map(p=>'<tr data-coop-id="'+ae(p.id)+'"><td><input name="org_name" maxlength="80" value="'+ae(p.org_name)+'"></td><td><select name="org_type">'+opts(COOP_TYPE,p.org_type)+'</select></td><td><input name="area" maxlength="60" value="'+ae(p.area||'')+'"></td><td><select name="status">'+opts(COOP_STATUS,p.status)+'</select></td><td><label class="check-row"><input type="checkbox" name="public_consent"'+(p.public_consent?' checked':'')+'> 동의</label></td><td><input name="public_note" maxlength="120" value="'+ae(p.public_note||'')+'"></td><td><input name="internal_note" maxlength="1000" value="'+ae(p.internal_note||'')+'"></td><td><button class="button" type="button" data-coop-save>저장</button></td></tr>').join('')
+              +'</tbody></table></div>'
+              +'<form id="coopPartnerAdd" class="trade-form"><h4>기관 추가</h4><label>기관명<input name="org_name" maxlength="80" required></label><label>유형<select name="org_type">'+opts(COOP_TYPE,'church')+'</select></label><label>지역<input name="area" maxlength="60"></label><label>상태<select name="status">'+opts(COOP_STATUS,'candidate')+'</select></label><button class="button primary" type="submit">추가</button></form>'
+              +'<p id="coopPartnerStatus" role="status"></p>';
+            const say=t=>{const el=$('coopPartnerStatus');if(el)el.textContent=t};
+            // Asks once, only when consent is newly recorded; the database stamps consent_recorded_at.
+            const save=async(id,v,newConsent)=>{
+              if(newConsent&&!window.confirm(v.org_name+' — 이 기관이 이름 공개에 동의한 사실을 확인하셨습니까? (동의 시각이 기록됩니다)'))return false;
+              const r=await activityRpc('community_coop_admin_save_partner',{p_id:id,p_program_key:'christmas-2026',p_org_name:v.org_name,p_org_type:v.org_type,p_area:v.area||null,p_status:v.status,p_public_consent:Boolean(v.public_consent),p_public_note:v.public_note||null,p_internal_note:v.internal_note||null});
+              if(r?.ok!==true)throw Error('저장 결과 미확인');return true};
+            coop.querySelectorAll('[data-coop-save]').forEach(b=>b.onclick=async()=>{const tr=b.closest('tr'),f=n=>tr.querySelector('[name='+n+']');const v={org_name:f('org_name').value.trim(),org_type:f('org_type').value,area:f('area').value.trim(),status:f('status').value,public_consent:f('public_consent').checked,public_note:f('public_note').value.trim(),internal_note:f('internal_note').value.trim()};
+              const prev=list.find(p=>p.id===tr.dataset.coopId);b.disabled=true;
+              try{if(await save(tr.dataset.coopId,v,v.public_consent&&!prev?.public_consent))say(v.org_name+' 저장됨');await loadCoop()}catch(e){say(e.message);b.disabled=false}});
+            $('coopPartnerAdd').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;try{await save(null,{org_name:f.elements.org_name.value.trim(),org_type:f.elements.org_type.value,area:f.elements.area.value.trim(),status:f.elements.status.value,public_consent:false},false);say('추가됨');await loadCoop()}catch(err){say(err.message)}};
+          };
+          loadCoop();
+        }
         $('christmasSettingsForm').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,button=f.querySelector('button');button.disabled=true;try{const d=await activityRpc('mission_christmas_2026_admin_settings',{p_activity_key:requested,p_venue:inquiry?'':f.elements.venue.value.trim(),p_registration_open:f.elements.open.checked});if(d?.ok!==true)throw Error('저장 결과 미확인');await activityAdmin(requested)}catch(err){$('christmasSettingsStatus').textContent=err.message;button.disabled=false}};
       }
       const picker=$('activityPicker');if(picker)picker.onchange=()=>{const u=new URL(location.href);u.searchParams.set('activity',picker.value);history.replaceState(null,'',u.pathname+u.search);activityAdmin(picker.value)};
