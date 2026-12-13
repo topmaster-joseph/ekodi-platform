@@ -2,6 +2,7 @@
 // 공통 셸(#pageTitle + #pageCopy)을 쓰는 모든 관리자 화면 묶음(운영공간·상점·교회)에 같은 코드가 앞에 붙는다.
 // #pageCopy 는 오류·안내 메시지 칸으로도 쓰이므로: 제목이 바뀔 때 들어온 글 = 화면 설명(숨김),
 // 제목은 그대로인데 새로 들어온 글 = 메시지(바로 보임). 브라우저 저장소는 쓰지 않는다.
+import {mountAdminRowLinkClick} from './admin-row-link.js';
 export function mountAdminPageDescriptionToggle(){
   const run=()=>{
     const t=document.getElementById('pageTitle'),c=document.getElementById('pageCopy');
@@ -21,4 +22,5 @@ export function mountAdminPageDescriptionToggle(){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 }
 // 배포 번들(esbuild keepNames)은 함수 본문에 __name(...) 호출을 넣으므로, 전역을 건드리지 않는 자체 __name 을 함께 감싼다.
-export const ADMIN_PAGE_DESCRIPTION_PRELUDE=`;((__name)=>{(${mountAdminPageDescriptionToggle.toString()})();})((target)=>target);\n`;
+// 같은 전단(prelude)에 메뉴 줄 전체 클릭(admin-row-link.js)도 함께 붙여 모든 관리자 화면에 적용한다.
+export const ADMIN_PAGE_DESCRIPTION_PRELUDE=`;((__name)=>{(${mountAdminPageDescriptionToggle.toString()})();(${mountAdminRowLinkClick.toString()})();})((target)=>target);\n`;

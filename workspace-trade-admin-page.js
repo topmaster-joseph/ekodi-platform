@@ -1,3 +1,4 @@
+import {mountAdminRowLinkClick} from './admin-row-link.js';
 import { ekodiBizAdminScopeSnapshot } from './ekodibiz-admin-registry.js';
 import { tenantAdminPolicySnapshot } from './tenant-admin-policy.js';
 function tradeAdminClient(ADMIN_HUB, POLICY){
@@ -341,4 +342,4 @@ function tradeAdminClient(ADMIN_HUB, POLICY){
   boot();
 }
 
-export function workspaceTradeAdminScript(){return new Response(`(${tradeAdminClient.toString()})(${JSON.stringify(ekodiBizAdminScopeSnapshot())},${JSON.stringify(tenantAdminPolicySnapshot())});`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})}
+export function workspaceTradeAdminScript(){return new Response(`;((__name)=>{(${mountAdminRowLinkClick.toString()})();})((target)=>target);\n(${tradeAdminClient.toString()})(${JSON.stringify(ekodiBizAdminScopeSnapshot())},${JSON.stringify(tenantAdminPolicySnapshot())});`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})}
