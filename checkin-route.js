@@ -21,12 +21,15 @@ export const CHECKIN_SITES=Object.freeze({
   church:Object.freeze({tenant:'ekodi-church',name:'에코디교회',home:'/church',operator:'/ekodichurch/presence/',my:'/ekodichurch/my/'}),
   mission:Object.freeze({tenant:'ekodimission',name:'에코디선교회',home:'/mission',operator:'/mission/presence',my:'/ekodimission/my/'}),
   // EKODI-PARTICIPATION-001: sites with a member roster join the same QR participation module.
-  cgma:Object.freeze({tenant:'cgma',name:'청계면상인회',home:'/cgma',operator:'',my:'/my/?site=cgma'}),
+  // 청계면상인회: 사이트 키 cgma, 인증·Presence 테넌트 cheonggye (site-publication-runtime.js와 같음).
+  cgma:Object.freeze({tenant:'cheonggye',name:'청계면상인회',home:'/cgma',operator:'',my:'/my/?site=cgma'}),
   biz:Object.freeze({tenant:'ekodibiz',name:'에코디비즈',home:'/ekodibiz',operator:'',my:'/my/?site=ekodi-biz'}),
   mnubiz:Object.freeze({tenant:'mnubiz',name:'경영동문회',home:'/mnubiz',operator:'',my:'/my/?site=mnubiz'}),
+  jubilee:Object.freeze({tenant:'jubilee',name:'희년세상협동조합',home:'/jubilee',operator:'',my:'/my/?site=jubilee'}),
+  open:Object.freeze({tenant:'open',name:'열린유통협동조합',home:'/open',operator:'',my:'/my/?site=open'}),
 });
 // site-member-menu subjects → check-in site keys.
-export const CHECKIN_SUBJECT_SITE=Object.freeze({'ekodi-church':'church',ekodimission:'mission',cgma:'cgma','ekodi-biz':'biz',mnubiz:'mnubiz'});
+export const CHECKIN_SUBJECT_SITE=Object.freeze({'ekodi-church':'church',ekodimission:'mission',cgma:'cgma','ekodi-biz':'biz',mnubiz:'mnubiz',jubilee:'jubilee',open:'open'});
 const PRESENCE_API=`${'https://renzehysxirjilvdxacv.supabase.co'}/functions/v1/presence-attendance-api`;
 const API_QUERY=new Set(['tenant','open','mine','qr','session_id','overview','search']);
 

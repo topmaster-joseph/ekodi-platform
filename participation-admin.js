@@ -15,9 +15,11 @@ export const PARTICIPATION_ADMIN_SECTION = SECTION;
 export const PARTICIPATION_SITES = Object.freeze([
   Object.freeze({ key: 'church', tenant: 'ekodi-church', name: '에코디교회' }),
   Object.freeze({ key: 'mission', tenant: 'ekodimission', name: '에코디선교회' }),
-  Object.freeze({ key: 'cgma', tenant: 'cgma', name: '청계면상인회' }),
+  Object.freeze({ key: 'cgma', tenant: 'cheonggye', name: '청계면상인회' }),
   Object.freeze({ key: 'biz', tenant: 'ekodibiz', name: '에코디비즈' }),
   Object.freeze({ key: 'mnubiz', tenant: 'mnubiz', name: '경영동문회' }),
+  Object.freeze({ key: 'jubilee', tenant: 'jubilee', name: '희년세상협동조합' }),
+  Object.freeze({ key: 'open', tenant: 'open', name: '열린유통협동조합' }),
 ]);
 
 export function summarizeParticipation(rows = []) {
