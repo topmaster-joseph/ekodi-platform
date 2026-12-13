@@ -5,6 +5,7 @@ on:
       - 'supabase/migrations/20261213100000_mission_trip_module.sql'
       - 'supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql'
       - 'supabase/migrations/20261213150000_ekodi_travel_cohosts.sql'
+      - 'supabase/migrations/20261213170000_ekodi_travel_org_codes.sql'
       - 'scripts/sql/mission-trip-postflight.sql'
       - 'scripts/deploy-mission-trip-schema.sh'
       - '.github/workflows/deploy-mission-trip-schema.yml'
@@ -59,6 +60,8 @@ jobs:
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql
           test "$(git hash-object supabase/migrations/20261213150000_ekodi_travel_cohosts.sql)" = 'd54968296869a07f7167212c8fcaaef52494780c'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213150000_ekodi_travel_cohosts.sql
+          test "$(git hash-object supabase/migrations/20261213170000_ekodi_travel_org_codes.sql)" = '72177a0ca526a011372f9a0394efe53df2bc08f5'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213170000_ekodi_travel_org_codes.sql
           bash -n scripts/deploy-mission-trip-schema.sh
       - name: Prove migration and permission scenario on real PostgreSQL
         env:

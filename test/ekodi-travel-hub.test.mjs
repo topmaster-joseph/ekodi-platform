@@ -8,6 +8,7 @@ import {routeMissionTripApi} from '../mission-trip-route.js';
 
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 const MIGRATION='supabase/migrations/20261213150000_ekodi_travel_cohosts.sql';
+const ORG_CODES='supabase/migrations/20261213170000_ekodi_travel_org_codes.sql';
 const env={DATA_ENABLED:'true',SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'};
 const helpers={json:(e,data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}}),withHeaders:(e,r)=>r};
 const stub=responder=>{const calls=[];return{calls,fetchImpl:async(url,init)=>{calls.push({url:String(url),body:init?.body?JSON.parse(init.body):null,auth:init?.headers?.authorization});const r=await responder(String(url));return new Response(JSON.stringify(r.body),{status:r.status||200})}}};
@@ -75,6 +76,10 @@ test('migration and lane: least privilege, listing-only co-hosts, wired into the
   assert.match(sh,/cat "\$travel"/);assert.match(post,/'travel_cohosts',/);assert.match(conv,/20261213150000_ekodi_travel_cohosts\.sql/);
   const pinned=/git hash-object supabase\/migrations\/20261213150000_ekodi_travel_cohosts\.sql\)" = '([0-9a-f]{40})'/.exec(wf)?.[1];
   assert.equal(pinned,execFileSync('git',['hash-object',MIGRATION],{encoding:'utf8'}).trim());
+  const pinned2=/git hash-object supabase\/migrations\/20261213170000_ekodi_travel_org_codes\.sql\)" = '([0-9a-f]{40})'/.exec(wf)?.[1];
+  assert.equal(pinned2,execFileSync('git',['hash-object',ORG_CODES],{encoding:'utf8'}).trim());
+  assert.match(sh,/cat "\$orgcodes"/);assert.match(post,/'travel_church_cohost',/);assert.match(conv,/20261213170000_ekodi_travel_org_codes\.sql/);
+  const oc=await read(ORG_CODES);assert.match(oc,/revoke all on function public\.travel_org_tenant\(text\) from public, anon, authenticated;/);assert.doesNotMatch(oc,/\b(drop\s+table|truncate|drop\s+column)\b/i);
   assert.match(worker,/import \{ routeTravel \} from '\.\/travel-hub\.js';/);assert.match(worker,/if\(\/\^\\\/travel\(\?:\\\/\|\$\)\/\.test\(url\.pathname\)\)/);
   assert.match(await read('space/ekodimission-mission-trip.js'),/api\('admin_cohost'/);
 });
@@ -83,7 +88,11 @@ test('postgres: co-host listing and permissions',{skip:!process.env.MISSION_TRIP
   const url=process.env.MISSION_TRIP_PG_URL;const q=sql=>execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-At','-c',sql],{encoding:'utf8'}).trim();
   const run=file=>execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-At','-f',file],{encoding:'utf8'});
   if(q("select count(*) from pg_namespace where nspname='private'")==='0')run('test/fixtures/mission-trip-pg-stub.sql');
-  run('supabase/migrations/20261213100000_mission_trip_module.sql');run(MIGRATION);run(MIGRATION);
+  run('supabase/migrations/20261213100000_mission_trip_module.sql');run(MIGRATION);
+  // Production regression: the church tenant slug is 'ekodi-church', so the first travel migration seeded no co-host.
+  assert.equal(q("set role anon; select jsonb_array_length(public.travel_public_list(null)->'trips'->0->'cohosts')"),'0');
+  run(ORG_CODES);run(MIGRATION);run(ORG_CODES);
+  assert.equal(q("set role anon; select public.travel_public_list(null)->'trips'->0->'cohosts'->0->>'org'"),'ekodichurch','co-host is exposed by org code, not tenant slug');
   assert.equal(q("set role anon; select public.travel_public_list('ekodichurch')->'trips'->0->>'host'"),'ekodimission');
   assert.equal(q("set role anon; select jsonb_array_length(public.travel_public_list('nobody')->'trips')"),'0');
   assert.throws(()=>q("set role anon; select public.mission_trip_admin_set_cohost('2027-fukuoka','ekodichurch',false)"),/permission denied/);
