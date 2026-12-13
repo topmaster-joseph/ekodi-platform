@@ -9,10 +9,10 @@ const PROJECT='renzehysxirjilvdxacv';
 const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const SITE_ACCESS='https://ekodi.kr/workspace-api/v1/site-chrome/access';
 const PLATFORM_ADMIN_ENTRY='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/admin/');
-const PATH_SUBJECT={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',cgma:'cgma',ekodibiz:'ekodi-biz',biz:'ekodi-biz',mnubiz:'mnubiz'};
+const PATH_SUBJECT={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',cgma:'cgma',ekodibiz:'ekodi-biz',biz:'ekodi-biz',mnubiz:'mnubiz',jubilee:'jubilee',open:'open'};
 // EKODI-PARTICIPATION-001: 참여현황(모든 회원)·참여관리(사이트 관리자·최고관리자) — QR 출석 모듈과 같은 사이트 구분.
-const CHECKIN_SITE={'ekodi-church':'church',ekodimission:'mission',cgma:'cgma','ekodi-biz':'biz',mnubiz:'mnubiz'};
-const CHECKIN_TENANT={church:'ekodi-church',mission:'ekodimission',cgma:'cgma',biz:'ekodibiz',mnubiz:'mnubiz'};
+const CHECKIN_SITE={'ekodi-church':'church',ekodimission:'mission',cgma:'cgma','ekodi-biz':'biz',mnubiz:'mnubiz',jubilee:'jubilee',open:'open'};
+const CHECKIN_TENANT={church:'ekodi-church',mission:'ekodimission',cgma:'cheonggye',biz:'ekodibiz',mnubiz:'mnubiz',jubilee:'jubilee',open:'open'};
 const SUBJECTS=new Set(Object.values(PATH_SUBJECT));
 const ANCHOR='site-member-menu';
 function subject(){

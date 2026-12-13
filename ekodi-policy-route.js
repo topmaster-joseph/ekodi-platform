@@ -143,7 +143,7 @@ function contentsPanel(contents,topic){
  if(!items.length)return sec('정책 내용','<p class="ep-empty">'+(contents.status==='unavailable'?'국무회의 안건을 불러오지 못했습니다. 잠시 후 다시 확인하거나 '+a('/cabinet','국무회의 이력')+'에서 원문을 보세요.':'아직 수집된 안건이 없습니다.')+'</p>');
  const chips='<p class="ep-chips ep-topics"><a href="/policy?tab=contents" data-topic-filter=""'+(active?'':' aria-current="true"')+'>전체 '+items.length+'</a>'+counts.map(c=>'<a href="/policy?tab=contents&amp;topic='+c.id+'" data-topic-filter="'+c.id+'"'+(c.id===active?' aria-current="true"':'')+'>'+esc(c.label)+' '+c.count+'</a>').join('')+'</p>';
  const list='<ul class="ep-rows ep-contents">'+items.map(it=>contentRow(it).replace('<li data-topic="'+esc(it.topic)+'">','<li data-topic="'+esc(it.topic)+'"'+(active&&it.topic!==active?' hidden':'')+'>')).join('')+'</ul>';
- return sec('정책 내용 — 분야별 분류',chips+list+'<p class="ep-meta">원천: 정책브리핑 국무회의 브리핑 원문(최근 '+contents.rounds+'회차의 부처보고·브리핑에 명시된 주요 안건, 자동 수집) · 분야는 안건명 기준 자동 분류이며 기관·출처 분류와 별개입니다 · 의결은 시행·예산 확정과 다른 단계입니다 · 법령 링크는 국가법령정보센터 검색입니다.</p>','최근 국무회의 안건·부처보고 '+items.length+'건');
+ return sec('정책 내용 — 분야별 분류',chips+list+'<p class="ep-meta">원천: 정책브리핑 국무회의 브리핑 원문(최근 '+contents.rounds+'회차의 부처보고·브리핑에 명시된 주요 안건, 자동 수집) · 분야는 안건명 기준 자동 분류이며 기관·출처 분류와 별개입니다 · 의결은 시행·예산 확정과 다른 단계입니다 · 법령 링크는 국가법령정보센터 검색입니다.</p>','최근 국무회의 안건·부처보고 '+items.length+'건'+(contents.cache==='last_complete'?' · '+(contents.stale?'새 회차 수집 지연, ':'')+'마지막 완전 수집 '+esc(String(contents.savedAt||'').slice(0,16).replace('T',' '))+' UTC':''));
 }
 function contentsPreview(contents){if(!contents.items.length)return '';const counts=topicCounts(contents.items);return sec('정책 내용 한눈에','<p class="ep-chips ep-topics">'+counts.map(c=>'<a href="/policy?tab=contents&amp;topic='+c.id+'">'+esc(c.label)+' '+c.count+'</a>').join('')+'</p><ul class="ep-rows">'+contents.items.slice(0,5).map(contentRow).join('')+'</ul><p class="ep-meta"><a href="/policy?tab=contents" data-tab-link="contents">정책 내용 전체 보기</a></p>')}
 function panelBody(tab,sum,cabinet,q,group,contents={items:[],rounds:0,status:'unavailable'},topic=''){
@@ -190,7 +190,25 @@ export async function loadContents(raw,{ctx,env,loadItem=loadCabinetItem,budgetM
  const details=results.filter(Boolean);const items=projectContents(details);
  return {status:details.length===ids.length?'source_loaded':details.length?'partial':'unavailable',rounds:details.length,items};
 }
-export async function routeEkodiPolicy(request,env,ctx,{loadCabinet=loadCabinetList,loadItem=loadCabinetItem,now=()=>new Date()}={}){
+// Last complete contents snapshot (edge cache, per colo). A fresh, complete snapshot for the same briefing rounds is served
+// without touching korea.kr; an incomplete fresh load never replaces a complete one, which is shown with its own time instead.
+const CONTENTS_KEY='https://ekodi.kr/__ekodi_policy/contents/v1',CONTENTS_FRESH_MS=30*60*1000,CONTENTS_KEEP_S=86400;
+const roundIds=raw=>(Array.isArray(raw?.items)?raw.items:[]).filter(x=>x&&x.kind==='briefing'&&x.detail!==false&&/^\d{6,12}$/.test(String(x.id||''))).slice(0,CONTENT_ROUNDS).map(x=>String(x.id));
+function edgeCache(){try{return globalThis.caches?.default||null}catch{return null}}
+export async function loadContentsCached(raw,{ctx,env,loadItem=loadCabinetItem,cache=edgeCache(),now=()=>Date.now(),budgetMs}={}){
+ const ids=roundIds(raw);let snap=null;
+ try{const hit=cache&&await cache.match(CONTENTS_KEY);if(hit)snap=await hit.json()}catch{snap=null}
+ const sameRounds=snap&&Array.isArray(snap.ids)&&snap.ids.join(',')===ids.join(',');
+ if(snap&&sameRounds&&snap.contents?.status==='source_loaded'&&now()-snap.savedAt<CONTENTS_FRESH_MS)return {...snap.contents,cache:'hit',savedAt:new Date(snap.savedAt).toISOString()};
+ const fresh=await loadContents(raw,{ctx,env,loadItem,budgetMs});
+ if(fresh.status==='source_loaded'){
+  if(cache){const body=JSON.stringify({ids,savedAt:now(),contents:fresh});const p=Promise.resolve(cache.put(CONTENTS_KEY,new Response(body,{headers:{'content-type':'application/json','cache-control':'public, max-age='+CONTENTS_KEEP_S}}))).catch(()=>{});if(ctx?.waitUntil)ctx.waitUntil(p);else await p}
+  return {...fresh,cache:'miss',savedAt:new Date(now()).toISOString()};
+ }
+ if(snap?.contents?.items?.length&&(snap.contents.rounds>=fresh.rounds))return {...snap.contents,cache:'last_complete',stale:!sameRounds,savedAt:new Date(snap.savedAt).toISOString(),freshAttempt:{status:fresh.status,rounds:fresh.rounds}};
+ return {...fresh,cache:'none'};
+}
+export async function routeEkodiPolicy(request,env,ctx,{loadCabinet=loadCabinetList,loadItem=loadCabinetItem,cache=edgeCache(),now=()=>new Date()}={}){
  const u=new URL(request.url),head=request.method==='HEAD';
  if(!isEkodiPolicyPath(u.pathname))return null;
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:headers('text/plain; charset=utf-8',{allow:'GET, HEAD'})});
@@ -203,7 +221,7 @@ export async function routeEkodiPolicy(request,env,ctx,{loadCabinet=loadCabinetL
  const needsCabinet=true; // every tab panel ships in one page, so the cabinet list is always rendered
  let raw=null;if(!head&&needsCabinet)try{raw=await loadCabinet({ctx,env});cabinet=projectCabinet(raw)}catch{}
  let contents={status:'unavailable',rounds:0,items:[]};
- if(!head&&raw&&(path===PREFIX||path===PREFIX+'/api/contents'))try{contents=await loadContents(raw,{ctx,env,loadItem})}catch{}
+ if(!head&&raw&&(path===PREFIX||path===PREFIX+'/api/contents'))try{contents=await loadContentsCached(raw,{ctx,env,loadItem,cache})}catch{}
  if(path===PREFIX+'/api/contents')return json(head,{...contents,topics:topicCounts(contents.items),classification:'keyword_rule_on_agenda_title',source:'korea.kr stateCouncil briefing'},head||contents.status!=='unavailable'?200:503);
  if(path===PREFIX+'/api/cabinet')return json(head,cabinet,head||cabinet.status!=='unavailable'?200:503);
  if(path===PREFIX+'/api/status'){const s=sourceSummary(cabinet.status);return json(head,{service:'policy',generatedAt:now().toISOString(),cabinet:{status:cabinet.status,checkedAt:cabinet.checkedAt,items:cabinet.items.length},sources:{total:s.total,auto_collected:s.auto_collected,directory_checked:s.directory_checked,link_only:s.link_only},verifiedExecutionTasks:0,progressFabricated:false})}
