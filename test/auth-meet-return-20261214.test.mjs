@@ -15,6 +15,8 @@ test('EKODI multi-login returns to the video meeting page that asked for it', ()
   assert.equal(church('https://ekodi.kr/meet/church/'), 'https://ekodi.kr/meet/church/');
   assert.equal(mission('https://ekodi.kr/meet/mission/'), 'https://ekodi.kr/meet/mission/');
   assert.equal(biz('https://ekodi.kr/meet/biz/'), 'https://ekodi.kr/meet/biz/');
+  const portal = safeReturn({ kind: 'portal', returnTo: 'https://ekodi.kr/' });
+  assert.equal(portal('https://ekodi.kr/meet/'), 'https://ekodi.kr/meet/', 'the /meet/ hub');
   // Only the exact meeting mount on the EKODI origin; nothing else widens.
-  for (const bad of ['https://evil.example/meet/church/', 'http://ekodi.kr/meet/church/', 'https://ekodi.kr/meet/church/x/y', 'https://ekodi.kr/meet/', 'https://ekodi.kr/admin/']) assert.equal(church(bad), 'https://ekodi.kr/ekodichurch/', bad);
+  for (const bad of ['https://evil.example/meet/church/', 'http://ekodi.kr/meet/church/', 'https://ekodi.kr/meet/church/x/y', 'https://ekodi.kr/meet/../admin/', 'https://ekodi.kr/admin/']) assert.equal(church(bad), 'https://ekodi.kr/ekodichurch/', bad);
 });

@@ -13,6 +13,8 @@
 // drops a participant's audio while host-muted, so a modified sender cannot keep
 // talking to the room after a host mute or removal.
 
+import { realtimeTenantList } from './realtime-tenant-registry.js';
+
 export const VIDEO_MEETING_POLICY_ID = 'EKODI-VIDEO-MEETING-001';
 const PREFIX = '/api/realtime/meetings';
 const ACTIVE_WINDOW_MS = 45000;
@@ -148,6 +150,17 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
     if (!row) return reply({ ok: true, meeting: null });
     const count = await env.DB.prepare(`SELECT COUNT(*) n FROM realtime_meeting_participants WHERE room_id=? AND removed_at IS NULL AND left_at IS NULL AND last_seen_at>?`).bind(row.room_id, activeSince()).first();
     return reply({ ok: true, meeting: { roomId: row.room_id, title: row.title || '영상모임', createdAt: row.created_at, locked: Boolean(row.locked), participantCount: Number(count?.n || 0) } });
+  }
+
+  // /meet/ hub: which EKODI sites have a meeting open right now. Signed-in members only,
+  // because meeting titles are not public content.
+  if (url.pathname === `${PREFIX}/open-all` && request.method === 'GET') {
+    const access = await entitlementFor(request, env, 'ekodichurch');
+    if (!access.identity) return reply({ ok: false, error: 'authentication_required' }, 401);
+    const rows = await env.DB.prepare(`SELECT m.room_id,m.tenant_id,m.title,m.locked,m.created_at,(SELECT COUNT(*) FROM realtime_meeting_participants p WHERE p.room_id=m.room_id AND p.removed_at IS NULL AND p.left_at IS NULL AND p.last_seen_at>?) n FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.ended_at IS NULL AND r.status='live' ORDER BY m.created_at DESC LIMIT 50`).bind(activeSince()).all().catch(() => ({ results: [] }));
+    const known = new Map(realtimeTenantList().map(t => [t.apiTenant, t]));
+    const meetings = (rows.results || []).filter(r => known.has(r.tenant_id)).map(r => ({ tenant: r.tenant_id, roomId: r.room_id, title: r.title || '영상모임', locked: Boolean(r.locked), participantCount: Number(r.n || 0), createdAt: r.created_at }));
+    return reply({ ok: true, meetings });
   }
 
   if (url.pathname === PREFIX && request.method === 'POST') {
