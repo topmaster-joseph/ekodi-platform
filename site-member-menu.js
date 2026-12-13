@@ -24,8 +24,10 @@ export const SITE_MEMBER_MENUS = Object.freeze({
   ekodimission: Object.freeze({ label: '에코디선교회', myPath: '/ekodimission/my/', adminPath: '/ekodimission/admin', groups: Object.freeze([
     group('mission', '선교회 사역', [item('saturday', '토요모임', 'activities', '/ekodimission/admin/saturday'), item('activities', '행사 · 신청자', 'activities', '/ekodimission/admin/activities')]),
   ]) }),
-  cgma: Object.freeze({ label: '청계면상인회', myPath: '/my/?site=cgma', adminPath: '/cgma/admin', groups: Object.freeze([
+  // 2026-12-13 회장 결정: 상인회 업무 메뉴는 모두 상인회 사이트 안의 마이페이지(/cgma/my/)에서 탭으로 연다. 관리자 화면에는 공통메뉴만.
+  cgma: Object.freeze({ label: '청계면상인회', myPath: '/cgma/my/', adminPath: '/cgma/admin', groups: Object.freeze([
     group('cgma-review', '상인회 · 심사', [
+      item('checkin', '행사 출석체크(QR)', 'memberRoster', '/cgma/checkin/admin/'),
       item('edocs', '전자문서 · 서명', 'access', '/cgma/admin/edocs'), item('member', '상인회 명단관리', 'memberRoster', '/cgma/admin/member'),
       item('stores', '상가 전체명부', 'memberRoster', '/cgma/admin/stores'), item('bylaws', '상인회 정관', 'memberRoster', '/cgma/admin/bylaws'),
       item('booths', '축제 참여부스 선정', 'access', '/cgma/admin/booths'), item('festival', '모터페스티벌 신청', 'access', '/cgma/admin/festival'),

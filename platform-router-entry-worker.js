@@ -8,6 +8,7 @@ import { isMeritPath, routeMerit } from './merit-route.js';
 import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-festival-route.js';
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
 import { isCgmaCheckinPath, routeCgmaCheckin } from './cgma-checkin-route.js';
+import { isCgmaMyPath, routeCgmaMy, cgmaAdminHandoff } from './cgma-my-route.js';
 import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
 import { isEkodiPolicyPath, routeEkodiPolicy } from './ekodi-policy-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
@@ -601,6 +602,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCgmaMotorFestivalPath(url.pathname))return routeCgmaMotorFestival(request,env);
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
     if(host===PUBLIC_HOST&&isCgmaCheckinPath(url.pathname))return routeCgmaCheckin(request,env);
+    if(host===PUBLIC_HOST&&isCgmaMyPath(url.pathname))return routeCgmaMy(request,env);
     // 국무회의 이력·실시간(공개): 페이지는 공통 헤더·푸터(방문통계 포함)를 입히고, API·자산은 그대로 돌려준다.
     if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
     // 에코디정책(#12258, 공개·읽기 전용): 정책 화면에는 공통 헤더·푸터(방문통계 포함)를 입히고 API·자산은 그대로 돌려준다.
@@ -844,6 +846,8 @@ async function routePlatform(request,env,ctx){
           return request.method==='GET'?decorateDiscoveryResponse(response,url.pathname):response;
         }
         if(isWorkspaceAdminAssetPath(url.pathname))return legacyPlatformRouter.fetch(request,env,ctx);
+        // 상인회 전용 업무 화면은 마이페이지 탭으로(2026-12-13). 마이페이지 프레임(embed=my)에는 머리·메뉴 없이 본문만.
+        if(['GET','HEAD'].includes(request.method)&&url.pathname.startsWith('/cgma/admin/')){const cg=cgmaAdminHandoff(url);if(cg?.response)return cg.response;if(cg?.embed)return workspaceAdminPage(url.pathname,{embed:true});}
         if(isWorkspaceAdminPath(url.pathname))return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
       }
       if(['GET','HEAD'].includes(request.method)&&isEkodiIndexNowKeyPath(url.pathname))return ekodiIndexNowKeyResponse();
@@ -963,6 +967,12 @@ const ekodiSharedSiteEntry={
       let checkinPage;
       try{checkinPage=await routeCgmaCheckin(request,env)}catch(error){record(500);throw error}
       return finalize(checkinPage);
+    }
+    // The CGMA My page (상인회 마이페이지, 업무 메뉴 탭) follows the same rule.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&isCgmaMyPath(incomingUrl.pathname)){
+      let myPage;
+      try{myPage=await routeCgmaMy(request,env)}catch(error){record(500);throw error}
+      return finalize(myPage);
     }
     // The CGMA member accounting page (login-gated, data via member token) follows the same rule:
     // Shared Site serves it directly, never the CGMA publication maintenance page.
