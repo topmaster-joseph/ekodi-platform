@@ -40,6 +40,8 @@ export async function routeCgmaCheckin(request,env){
   response.headers.set('x-ekodi-workspace','cgma');
   response.headers.set('referrer-policy','no-referrer');
   response.headers.set('x-robots-tag','noindex, nofollow');
-  if(kind)response.headers.set('content-security-policy',CSP);
+  // 관리 화면은 상인회 마이페이지 탭(같은 출처 프레임)에 들어갈 수 있다. 공개 출석 화면은 프레임 금지 그대로.
+  if(kind==='admin'){response.headers.set('content-security-policy',CSP.replace("frame-ancestors 'none'","frame-ancestors 'self'"));response.headers.set('x-frame-options','SAMEORIGIN')}
+  else if(kind)response.headers.set('content-security-policy',CSP);
   return response;
 }
