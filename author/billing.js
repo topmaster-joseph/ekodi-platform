@@ -59,7 +59,10 @@ async function api(path,options={}){
   const headers=new Headers(options.headers||{});
   if(session?.access_token)headers.set('authorization',`Bearer ${session.access_token}`);
   if(options.body&&!headers.has('content-type'))headers.set('content-type','application/json');
-  const response=await fetch(`${API}${path}`,{...options,headers,cache:'no-store'});
+  // The /author canonical surface prefixes every root path literal in this file with /author,
+  // but billing lives on the platform's root /api/author/billing/* routes. Undo that prefix.
+  const rootPath=String(path).replace(/^\/author(?=\/api\/)/,'');
+  const response=await fetch(`${API}${rootPath}`,{...options,headers,cache:'no-store'});
   const text=await response.text();let data={};try{data=text?JSON.parse(text):{};}catch{data={};}
   if(!response.ok)throw Object.assign(new Error(data.error||`HTTP ${response.status}`),{status:response.status,data});
   return data;
