@@ -118,3 +118,19 @@ test('admin pricing code is bundled into already authenticated admin assets', ()
   assert.match(admin, /Creator AI 유료회원 요금/);
   assert.match(admin, /가격 변경은 새 구독부터 적용/);
 });
+
+test('billing calls reach the root API even after the /author surface prefixes root literals', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { default: assertMod } = await import('node:assert/strict');
+  const src = readFileSync(new URL('../author/billing.js', import.meta.url), 'utf8');
+  const surface = readFileSync(new URL('../canonical-surface-router.js', import.meta.url), 'utf8');
+  // Same literal rewrite the canonical surface applies to /author JavaScript.
+  const prefixed = src.replace(/(["'`])\/(?!\/)([^"'`\r\n]*)\1/g, (m, q, rest) => { const p = `/${rest}`; return p === '/author' || p.startsWith('/author/') ? m : `${q}/author${p}${q}`; });
+  assertMod.ok(surface.includes('function prefixRootLiterals'));
+  assertMod.ok(prefixed.includes("api('/author/api/author/billing/catalog')"), 'the surface still prefixes the literal');
+  const strip = /const rootPath=String\(path\)\.replace\((\/.*\/),''\);/.exec(prefixed);
+  assertMod.ok(strip, 'api() strips the surface prefix before fetching');
+  const re = eval(strip[1]);
+  for (const p of ['catalog','me','start','cancel','complete']) assertMod.equal(`/author/api/author/billing/${p}`.replace(re, ''), `/api/author/billing/${p}`);
+  assertMod.equal('/api/author/billing/me'.replace(re, ''), '/api/author/billing/me');
+});

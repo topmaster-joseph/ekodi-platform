@@ -11,18 +11,28 @@
 // database; the browser never sees another member's data.
 export const CHECKIN_ROUTE='checkin';
 const PREFIX='/checkin';
-export const CHECKIN_VERSION='2026-12-13.v2';
+export const CHECKIN_VERSION='2026-12-13.v3';
 export const CHECKIN_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 
 // Sites with a member roster connected to EKODI Presence. Add a site here and to the
 // presence-attendance-api TENANTS allowlist to extend QR attendance to it.
 export const CHECKIN_SITES=Object.freeze({
-  church:Object.freeze({tenant:'ekodi-church',name:'에코디교회',home:'/church',operator:'/ekodichurch/presence/'}),
-  mission:Object.freeze({tenant:'ekodimission',name:'에코디선교회',home:'/mission',operator:'/mission/presence'}),
+  church:Object.freeze({tenant:'ekodi-church',name:'에코디교회',home:'/church',operator:'/ekodichurch/presence/',my:'/ekodichurch/my/'}),
+  mission:Object.freeze({tenant:'ekodimission',name:'에코디선교회',home:'/mission',operator:'/mission/presence',my:'/ekodimission/my/'}),
+  // EKODI-PARTICIPATION-001: sites with a member roster join the same QR participation module.
+  cgma:Object.freeze({tenant:'cgma',name:'청계면상인회',home:'/cgma',operator:'',my:'/my/?site=cgma'}),
+  biz:Object.freeze({tenant:'ekodibiz',name:'에코디비즈',home:'/ekodibiz',operator:'',my:'/my/?site=ekodi-biz'}),
+  mnubiz:Object.freeze({tenant:'mnubiz',name:'경영동문회',home:'/mnubiz',operator:'',my:'/my/?site=mnubiz'}),
 });
+// site-member-menu subjects → check-in site keys.
+export const CHECKIN_SUBJECT_SITE=Object.freeze({'ekodi-church':'church',ekodimission:'mission',cgma:'cgma','ekodi-biz':'biz',mnubiz:'mnubiz'});
+const PRESENCE_API=`${'https://renzehysxirjilvdxacv.supabase.co'}/functions/v1/presence-attendance-api`;
+const API_QUERY=new Set(['tenant','open','mine','qr','session_id','overview','search']);
 
 const CSP=`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ${CHECKIN_SUPABASE_URL}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'`;
+// The 최고관리자 참여관리 panel (ekodi.kr/admin, same origin) embeds the manager console.
+const MANAGE_CSP=CSP.replace("frame-ancestors 'none'","frame-ancestors 'self'");
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function isCheckinPath(pathname=''){return pathname===PREFIX||pathname.startsWith(PREFIX+'/')}
@@ -67,7 +77,7 @@ export function manageHtml(){
   return page('QR 출석 관리 · EKODI',`<main class="ck-wrap ck-manage" id="checkinManage" data-checkin-manage>
 <p class="ck-kicker" id="ckSite">EKODI QR 출석 관리</p>
 <h1>QR 출석 관리</h1>
-<nav class="ck-tabs" aria-label="사이트 선택" id="ckSites"></nav>
+<label class="ck-sitepick">사이트 <select id="ckSitePick" aria-label="사이트 선택"></select></label>
 <div class="ck-card" id="ckAccess" role="status" aria-live="polite">관리 권한을 확인하고 있습니다.</div>
 <a class="ck-btn" id="ckLogin" hidden href="#">관리자 로그인</a>
 <section id="ckConsole" hidden>
@@ -93,7 +103,8 @@ export function manageHtml(){
 
 // Shared browser helpers: EKODI central session on ekodi.kr, refresh, one-time handoff.
 const COMMON_JS=`const SB=${JSON.stringify(CHECKIN_SUPABASE_URL)};const PK=${JSON.stringify(PUBLISHABLE)};
-export const API=SB+'/functions/v1/presence-attendance-api';
+// Same-origin relay (ekodi.kr/checkin/api) so every EKODI page can read participation without widening its CSP.
+export const API='/checkin/api';
 export const SITES=${JSON.stringify(CHECKIN_SITES)};
 const KEY='sb-renzehysxirjilvdxacv-auth-token';
 function read(){try{const raw=JSON.parse(localStorage.getItem(KEY)||'null');const s=raw?.currentSession||raw?.session||raw;return s?.access_token?s:null}catch{return null}}
@@ -169,8 +180,10 @@ function li(text){const e=document.createElement('li');e.textContent=text;return
 export const CHECKIN_MANAGE_JS=`import {SITES,consumeHandoff,token,loginUrl,api,$,when} from './common.js?v=${CHECKIN_VERSION}';
 const q=new URLSearchParams(location.search);let key=SITES[q.get('site')||'']?q.get('site'):'church';let site=SITES[key];
 let selected=q.get('s')||'',qr=null,timer=0,busy=false;
-$('ckSites').innerHTML=Object.entries(SITES).map(([k,v])=>'<a href="?site='+k+'"'+(k===key?' aria-current="page"':'')+'>'+v.name+'</a>').join('');
-$('ckOperator').href=site.operator;
+const embed=q.get('embed')==='1';if(embed)document.documentElement.dataset.ckEmbed='1';
+$('ckSitePick').replaceChildren(...Object.entries(SITES).map(([k,v])=>Object.assign(document.createElement('option'),{value:k,textContent:v.name,selected:k===key})));
+$('ckSitePick').onchange=e=>{const u=new URL(location.href);u.searchParams.set('site',e.target.value);u.searchParams.delete('s');location.href=u.toString()};
+if(site.operator)$('ckOperator').href=site.operator;else $('ckOperator').replaceWith(document.createTextNode('현장 출결 관리'));
 const access=$('ckAccess');const SRC={church_roster:'교적 일치',presence_registry:'등록 인물',tenant_member:'사이트 회원',site_access:'사이트 권한자'};
 function say(t){access.textContent=t}
 function loadQrLib(){return window.QRCode?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='/my/vendor/qrcode.min.js';sc.onload=ok;sc.onerror=no;document.head.append(sc)})}
@@ -207,7 +220,7 @@ async function loadQr(rotate){if(!selected){$('ckQrPanel').hidden=true;return}
  $('ckCounts').textContent='전체 출석 '+qr.attended+'명 · 승인된 QR 출석 '+qr.qr_attended+'명 · 승인 대기 '+qr.qr_pending+'건';
  renderRequests();
  $('ckRecent').innerHTML=(qr.recent||[]).map(x=>'<li>'+String(x.name||'').replace(/[<>&"]/g,'')+' · '+when(x.at)+(x.status==='late'?' · 지각':'')+'</li>').join('')||'<li>아직 승인된 QR 출석이 없습니다</li>';
- history.replaceState(null,'','?site='+key+'&s='+selected)}
+ history.replaceState(null,'','?site='+key+'&s='+selected+(embed?'&embed=1':''))}
 function poll(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&selected&&!busy)loadQr(false).catch(()=>{})},15000)}
 $('ckSessions').onchange=e=>{selected=e.target.value;qr=null;loadQr(false)};
 $('ckReload').onclick=async()=>{await loadSessions();await loadQr(false)};
@@ -241,11 +254,29 @@ export const CHECKIN_CSS=`*{box-sizing:border-box}[hidden]{display:none!importan
 .ck-choices{display:grid;gap:8px;margin-top:10px}.ck-choices .ck-btn{margin:0;border:0;font:inherit;cursor:pointer}.ck-links{display:flex;gap:14px;flex-wrap:wrap}
 .ck-qrgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:10px 0}.ck-qrbox .ck-row{justify-content:center}.ck-qrbox a{padding:9px 12px;border-radius:10px;border:1px solid #d1d5db;color:#0f766e;text-decoration:none}
 .ck-reqs{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}.ck-reqs li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 10px}.ck-reqs span{flex:1 1 220px}.ck-reqs button{font:inherit;padding:7px 12px;border-radius:10px;border:1px solid #0f766e;background:#0f766e;color:#fff;cursor:pointer}.ck-reqs button.ck-ghost{background:#fff;color:#991b1b;border-color:#fca5a5}
+.ck-sitepick{display:flex;gap:8px;align-items:center;margin:0 0 10px;font-weight:700}.ck-sitepick select{font:inherit;padding:8px 10px;border-radius:10px;border:1px solid #d1d5db;background:#fff;min-width:180px}
+html[data-ck-embed] .ck-kicker,html[data-ck-embed] h1,html[data-ck-embed] .ck-sitepick,html[data-ck-embed] .ck-foot{display:none}html[data-ck-embed] .ck-wrap{padding-top:6px;max-width:none}
 .ck-foot{max-width:820px;margin:20px auto;padding:0 14px;color:#6b7280;font-size:.8rem}
 @media print{.ck-tabs,.ck-row,#ckAccess,.ck-note,.ck-counts,#ckRecent,#ckRequests,h2,.ck-foot,.ck-kicker,h1,.ck-qrbox:first-child{display:none!important}.ck-qrgrid{display:block}.ck-qrbox{border:0}.ck-qrbox img,.ck-qrbox canvas{width:60vw;max-width:none}}`;
 
-export async function routeCheckin(request){
+// Same-origin relay to the Presence API. Forwards only the caller's own bearer token and known
+// query keys; the Presence API and database re-check identity and tenant authority on every call.
+async function relayPresence(request,url,fetcher){
+  if(!['GET','POST'].includes(request.method))return new Response(null,{status:405,headers:headers('text/plain; charset=utf-8',{allow:'GET, POST'})});
+  const auth=request.headers.get('authorization')||'';
+  if(!/^Bearer [A-Za-z0-9._-]{20,4096}$/.test(auth))return new Response(JSON.stringify({error:'AUTH_REQUIRED'}),{status:401,headers:headers('application/json; charset=utf-8')});
+  const target=new URL(PRESENCE_API);
+  for(const [k,v] of url.searchParams)if(API_QUERY.has(k)&&v.length<=200)target.searchParams.set(k,v);
+  let body;
+  if(request.method==='POST'){body=await request.text();if(body.length>65536)return new Response(JSON.stringify({error:'BODY_TOO_LARGE'}),{status:413,headers:headers('application/json; charset=utf-8')});}
+  const upstream=await fetcher(target.toString(),{method:request.method,headers:{authorization:auth,apikey:PUBLISHABLE,'content-type':'application/json',origin:'https://ekodi.kr'},body}).catch(()=>null);
+  if(!upstream)return new Response(JSON.stringify({error:'UPSTREAM_UNAVAILABLE'}),{status:502,headers:headers('application/json; charset=utf-8')});
+  return new Response(await upstream.text(),{status:upstream.status,headers:headers('application/json; charset=utf-8')});
+}
+
+export async function routeCheckin(request,fetcher=fetch){
   const url=new URL(request.url);if(!isCheckinPath(url.pathname))return null;
+  if(url.pathname===PREFIX+'/api')return relayPresence(request,url,fetcher);
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:headers('text/plain; charset=utf-8',{allow:'GET, HEAD'})});
   const head=request.method==='HEAD',path=url.pathname.replace(/\/+$/,'')||PREFIX;
   const asset=(body,type)=>new Response(head?null:body,{headers:headers(type,{'cache-control':'public, max-age=300'})});
@@ -256,5 +287,5 @@ export async function routeCheckin(request){
   if(path===PREFIX+'/my.js')return asset(CHECKIN_MY_JS,'text/javascript; charset=utf-8');
   const html=path===PREFIX?checkinHtml():path===PREFIX+'/manage'?manageHtml():path===PREFIX+'/my'?myHtml():null;
   if(!html)return Response.redirect(new URL(PREFIX,url).toString(),302);
-  return new Response(head?null:html,{headers:headers('text/html; charset=utf-8',{'content-security-policy':CSP})});
+  return new Response(head?null:html,{headers:headers('text/html; charset=utf-8',{'content-security-policy':path===PREFIX+'/manage'?MANAGE_CSP:CSP})});
 }

@@ -32,7 +32,8 @@ test('self-managed EKODI release does not bypass auth or branch protection',()=>
   assert.doesNotMatch(workflow,/functions deploy presence-attendance-api[^\n]*--no-verify-jwt/);
   assert.match(edge,/AUTH_REQUIRED/);
   assert.match(edge,/TENANT_NOT_ALLOWED/);
-  assert.match(edge,/new Set\(\['ekodi-church','ekodimission'\]\)/);
+  // EKODI-PARTICIPATION-001 (2026-12-13): rostered sites join the same tenant-checked Presence engine.
+  assert.match(edge,/new Set\(\['ekodi-church','ekodimission','cgma','ekodibiz','mnubiz'\]\)/);
   assert.match(schema,/enable row level security/);
   assert.match(rpc,/revoke all on function public\.presence_apply/);
 });

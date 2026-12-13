@@ -588,6 +588,7 @@ const siteAdminRegistrySchemaTouched=changedFiles.some(file=>
 const missionTripSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261213100000_mission_trip_module.sql'||
   file==='supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql'||
+  file==='supabase/migrations/20261213150000_ekodi_travel_cohosts.sql'||
   file==='scripts/deploy-mission-trip-schema.sh'||
   file==='scripts/sql/mission-trip-postflight.sql'||
   file==='.github/workflows/deploy-mission-trip-schema.yml'

@@ -799,7 +799,34 @@ function adminClient() {
     };
     const list = $('list'); list.replaceChildren(...d.links.map(card));
     if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
-    loadMerchants(); loadSubs();
+    loadMerchants(); loadSubs(); loadReview();
+  }
+  // 구독 심사 준비센터 (EKODIPAY-REVIEW-CENTER-001)
+  async function loadReview() {
+    const box = $('reviewItems'); if (!box) return;
+    const r = await sapi('/review'); const d = await r.json().catch(() => ({}));
+    if (!r.ok) { box.textContent = d.error || '심사 준비 현황을 불러오지 못했습니다.'; return; }
+    $('reviewProgress').textContent = `준비 ${d.progress.done}/${d.progress.total} · 판매자 ${d.seller.name} (${d.seller.bizNo})`;
+    let group = '';
+    box.replaceChildren(...d.items.flatMap(i => {
+      const out = [];
+      if (i.group !== group) { group = i.group; out.push(el('h3', '', group)); }
+      const c = el('div', 'link');
+      const title = el('b', '', i.label + (i.gate ? ' · 본인 진행' : ''));
+      c.append(title);
+      if (i.url) { const a = el('a', '', '확인하기'); a.href = i.url; a.target = '_blank'; a.rel = 'noopener'; c.append(' ', a); }
+      const sel = document.createElement('select'); sel.setAttribute('aria-label', i.label + ' 상태');
+      for (const [k, v] of Object.entries(d.states)) { const o = el('option', '', v); o.value = k; if (k === i.state) o.selected = true; sel.append(o); }
+      sel.onchange = async () => {
+        const note = window.prompt('메모(선택)', i.note || '') ?? i.note;
+        const rr = await sapi('/review', { method: 'POST', body: JSON.stringify({ id: i.id, state: sel.value, note }) });
+        const o = await rr.json().catch(() => ({})); msg(rr.ok ? '기록했습니다.' : o.error || '저장하지 못했습니다.'); loadReview();
+      };
+      c.append(el('div', 'settle'), sel);
+      if (i.note) c.append(el('small', 'muted', '메모: ' + i.note));
+      out.push(c); return out;
+    }));
+    $('reviewHist').replaceChildren(...(d.history.length ? d.history.map(h => el('div', 'muted', `${String(h.created_at).slice(0, 16).replace('T', ' ')} · ${h.actor} · ${h.detail}`)) : [el('p', 'muted', '아직 기록이 없습니다.')]));
   }
   // 구독관리 (EKODIPAY-SUBSCRIPTIONS-001): 실제 데이터만. 금액 계산은 서버가 한다.
   const sapi = (path, opt = {}) => fetch('/ekodipay/link/api/sub' + path, { ...opt, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() } });
@@ -897,6 +924,10 @@ export function renderAdmin() {
 <input id="planTrial" inputmode="numeric" placeholder="무료체험 일수(0 또는 8~60)" aria-label="무료체험 일수">
 <button type="submit" class="mini">요금제 저장</button></form>
 <div id="planList" class="links"></div><div id="subList" class="links"></div>
+</details>
+<details class="more card" id="reviewPanel"><summary>구독 심사 준비센터 (토스페이먼츠)</summary>
+<p class="muted">항목별 준비 상태를 기록합니다. <b>본인 진행</b> 표시는 계약·서류 제출 등 최고관리자 본인만 할 수 있는 일입니다. 기록은 결제 가능 여부를 바꾸지 않습니다.</p>
+<p id="reviewProgress" class="muted"></p><div id="reviewItems" class="links"></div><h2>진행 이력</h2><div id="reviewHist" class="links"></div>
 </details></section>
 ${sellerBlock()}<script src="/my/vendor/qrcode.min.js" defer></script>`;
   const head = `<link rel="manifest" href="${LINK_BASE}/manifest.webmanifest"><meta name="theme-color" content="#174a3c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="결제링크"><link rel="icon" href="${LINK_BASE}/icon.svg" type="image/svg+xml">`;
