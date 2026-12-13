@@ -2,3 +2,4 @@
 2026-12-13 wire marketing-pages lane into convergence; ship jadam-maru#54
 2026-12-13 accept canonical auth/api/shell origins in the Pages contract; ship jadam-maru#54
 2026-12-13 live verification: accept canonical service hosts, report missing markers; ship jadam-maru#54
+2026-12-13 plan reads canonical (live) deployment; ship jadam-maru#54
