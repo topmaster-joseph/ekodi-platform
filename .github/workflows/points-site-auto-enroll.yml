@@ -2,7 +2,8 @@ name: EKODI Points Site Auto-Enrollment
 
 # Owner instruction 2026-12-13 01:30 KST "자동으로 등록되도록 만들어": every new
 # EKODI service or tenant space gets its own points site (5 P/min, 50 P/day)
-# through the governance propose/decide RPCs. Runs every 3 hours and on demand.
+# through the governance propose/decide RPCs, then runs the anomaly detectors
+# (multi-site farming etc.). Runs every 3 hours and on demand.
 on:
   schedule:
     - cron: '23 */3 * * *'
@@ -28,5 +29,5 @@ jobs:
         with:
           node-version: '24'
       - run: node --test test/points-site-auto-enroll.test.mjs test/points-pilot-governance.test.mjs
-      - name: Enroll new sites
+      - name: Enroll new sites and scan anomalies
         run: node scripts/points-site-auto-enroll.mjs
