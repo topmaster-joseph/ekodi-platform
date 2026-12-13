@@ -26,6 +26,9 @@ on:
       - 'test/print-pay.test.mjs'
       - 'ekodipay-link.js'
       - 'ekodipay-billing.js'
+      - 'ekodipay-subscriptions.js'
+      - 'migrations/202612131500_ekodipay_subscriptions.sql'
+      - 'test/ekodipay-subscriptions.test.mjs'
       - 'test/ekodipay-billing.test.mjs'
       - 'migrations/202612091800_ekodipay_links.sql'
       - 'migrations/202612120900_ekodipay_link_settings.sql'
@@ -83,7 +86,8 @@ jobs:
           node --check print-pay-core.js
           node --check ekodipay-link.js
           node --check ekodipay-billing.js
-          node --test test/qtin-order.test.mjs test/ekodipay-core.test.mjs test/print-pay.test.mjs test/ekodipay-link.test.mjs test/ekodipay-billing.test.mjs
+          node --check ekodipay-subscriptions.js
+          node --test test/qtin-order.test.mjs test/ekodipay-core.test.mjs test/print-pay.test.mjs test/ekodipay-link.test.mjs test/ekodipay-billing.test.mjs test/ekodipay-subscriptions.test.mjs
           node scripts/validate-additive-migrations.mjs
           grep -Fq 'ekodi.kr/qtin*' wrangler.qtin-order.toml
           grep -Fq 'ekodi.kr/print/pay*' wrangler.qtin-order.toml
@@ -167,6 +171,8 @@ jobs:
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612090100_print_pay_orders.sql
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612091800_ekodipay_links.sql
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612120900_ekodipay_link_settings.sql
+          # EKODIPAY-SUBSCRIPTIONS-001: additive only (CREATE TABLE/INDEX IF NOT EXISTS), re-runnable.
+          npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --file migrations/202612131500_ekodipay_subscriptions.sql
           # EKODIPAY-LINK-008: ADD COLUMN is not re-runnable, so apply it only while the column is missing.
           have=$(npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.qtin-order.toml --json \
             --command "SELECT COUNT(*) AS n FROM pragma_table_info('ekodipay_links') WHERE name='goods'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(Number(j?.[0]?.results?.[0]?.n ?? -1))})')
