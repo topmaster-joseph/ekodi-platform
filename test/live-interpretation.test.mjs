@@ -160,7 +160,7 @@ test('simulcast stays inert and explains setup when Cloudflare Stream is not con
   const h=harness();
   const status=await h.call('GET','/api/realtime/simulcast?tenant=ekodichurch');
   assert.equal(status.status,200);assert.equal(status.data.configured,false);assert.equal(status.data.setup.reason,'stream_not_configured');
-  assert.deepEqual(status.data.platforms.map(p=>p.id),['youtube','facebook','instagram','custom']);
+  assert.deepEqual(status.data.platforms.map(p=>p.id),['youtube','facebook','instagram','wechat','custom']);
   assert.equal((await h.call('POST','/api/realtime/simulcast/input',{tenant:'ekodichurch'})).status,503);
   const pub=await h.call('GET','/api/realtime/simulcast/public?tenant=ekodichurch');
   assert.deepEqual([pub.data.live,pub.data.player],[false,null]);

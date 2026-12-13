@@ -139,3 +139,14 @@ body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!im
 .ct-dups label{display:flex!important;justify-content:flex-start!important;align-items:center;gap:8px;text-align:left}
 .ct-dups input[type=radio]{width:auto!important;margin:0!important;flex:0 0 auto}
 @media (prefers-color-scheme:dark){.ct-dups li{background:#1b2320;color:#e6efe8;border-color:#3a4a40}}
+
+.ct-dups{padding-left:0!important;margin-left:0!important}
+.ct-dups label{align-items:flex-start!important;padding:4px 0}
+.ct-dups input[type=radio]{margin-top:4px!important}
+.ct-dups small{line-height:1.5;word-break:break-all}
+.ct-dups mark{background:#ffe8a3;color:#3b2a00;border-radius:4px;padding:0 3px}
+@media (prefers-color-scheme:dark){.ct-dups mark{background:#6b5410;color:#fff4cf}}
+@media (max-width:640px){.ct-dups li{padding:10px}}
+.ct-dups label.ct-dup-pick{justify-content:flex-start!important;gap:8px;font-size:.92em;opacity:.9}
+.ct-dups input[type=checkbox]{width:auto!important;margin:0!important}
+#dupBulk{flex-wrap:wrap;gap:6px}

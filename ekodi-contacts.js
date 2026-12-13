@@ -223,7 +223,7 @@ export async function ensureContactsSchema(db) {
 const inList = keys => keys.map(() => '?').join(',');
 function rowToEntry(row, events) {
   const parse = v => { try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
-  return { id: row.id, name: row.name, phones: parse(row.phones), emails: parse(row.emails), organization: row.organization, title: row.title, address: row.address, group: row.group_label, memo: row.memo, google: row.google_resource_name ? { linked: true, pending: Boolean(row.local_dirty) } : { linked: false, pending: Boolean(row.local_dirty) }, deleted: Boolean(row.deleted), updatedAt: row.updated_at,
+  return { id: row.id, name: row.name, phones: parse(row.phones), emails: parse(row.emails), organization: row.organization, title: row.title, address: row.address, group: row.group_label, memo: row.memo, google: row.google_resource_name ? { linked: true, pending: Boolean(row.local_dirty), accountId: row.google_account_id ?? null } : { linked: false, pending: Boolean(row.local_dirty) }, deleted: Boolean(row.deleted), updatedAt: row.updated_at,
     events: events.map(e => ({ id: e.id, kind: e.kind, label: e.label, calendar: e.calendar, month: e.month, day: e.day, year: e.year, leap: Boolean(e.leap), remindDays: e.remind_days })) };
 }
 export async function loadEntries(db, ownerKeys, { includeDeleted = false } = {}) {
