@@ -117,6 +117,9 @@ export async function assessTrafficTier(request,env={}){
 function isCrawler(request){
   if(request.headers.get('authorization'))return false;
   const ua=String(request.headers.get('user-agent')||'').toLowerCase();
+  // EKODI's own release/site verification browser (EKODI-VERIFIER-UA-001). Not a security boundary:
+  // any client can already avoid this UA-based shed by sending an ordinary browser UA.
+  if(ua.includes('ekodiverifier/'))return false;
   return /bot\b|crawler|spider|scrapy|headlesschrome|python-requests|wget\//.test(ua);
 }
 const STATIC_ASSET_EXTENSION=/\.(?:js|mjs|css|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|map|txt|webmanifest)$/i;

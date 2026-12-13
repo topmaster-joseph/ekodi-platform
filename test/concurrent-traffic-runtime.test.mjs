@@ -101,3 +101,9 @@ test('crawler shed spares a served page\'s own fetches but still sheds documents
   assert.equal(trafficRequestGuard(req('/books/',{}),{tier:'PROTECT'}).status,429);
   assert.equal(trafficRequestGuard(new Request('https://ekodi.kr/api/telemetry/public-summary',{headers:{'user-agent':'python-requests/2.31'}}),{tier:'L3'}).status,429);
 });
+
+test('EKODI verification browser is not shed as a crawler; other headless clients still are',()=>{
+  const doc=ua=>new Request('https://ekodi.kr/ekodibiz/seasonal-workers/mou',{headers:{'user-agent':ua,'sec-fetch-dest':'document'}});
+  assert.equal(trafficRequestGuard(doc('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36 EKODIVerifier/1'),{tier:'L3'}),null);
+  assert.equal(trafficRequestGuard(doc('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36'),{tier:'L3'}).status,429);
+});

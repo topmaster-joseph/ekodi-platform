@@ -70,7 +70,8 @@ test('KakaoTalk profiles exist in the worker and can be dispatched', async () =>
   const worker = readFileSync(new URL('../scripts/ekodi-background-browser-worker.mjs', import.meta.url), 'utf8');
   assert.match(worker, /'kakaotalk-android': \{[^}]*userAgent:'[^']*; wv\)[^']*KAKAOTALK/);
   assert.match(worker, /'kakaotalk-ios': \{[^}]*userAgent:'[^']*iPhone[^']*KAKAOTALK/);
-  assert.match(worker, /\.\.\.\(device\.userAgent\?\{userAgent:device\.userAgent\}:\{\}\)/);
+  // KakaoTalk profiles keep their exact UA; only default profiles get the EKODI verifier token.
+  assert.match(worker, /\.\.\.\(device\.userAgent\?\{userAgent:device\.userAgent\}:\{userAgent:`[^`]*HeadlessChrome[^`]*\$\{VERIFIER_UA_TOKEN\}`\}\)/);
 });
 
 test('the dispatch input validator also accepts the KakaoTalk profiles', () => {
