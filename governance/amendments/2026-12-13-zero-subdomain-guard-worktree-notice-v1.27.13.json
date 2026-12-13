@@ -1,0 +1,15 @@
+{
+  "amendmentId": "ZERO-SUBDOMAIN-GUARD-WORKTREE-NOTICE-20261213",
+  "constitutionVersion": "1.27.13",
+  "approvedAt": "2026-12-13",
+  "approvedBy": "topmaster-joseph",
+  "status": "proposed",
+  "changeClass": "C1",
+  "taskId": "guard-notice-amended-001",
+  "summary": "scripts/zero-subdomain-guard.mjs now says out loud which uncommitted changes it did NOT inspect, and names any new subdomain reference sitting in the working tree that would be blocked once committed. The policy itself, the detection rule and the exit code are unchanged: the verdict is still computed only from committed history. The pure decision functions move to scripts/zero-subdomain-guard-lib.mjs so tests can import them without executing the guard, which would exit the test runner on any violation.",
+  "approvalBasis": "Owner instruction 2026-12-13 23:09 KST in chat: '하나. 개선해 둘. 개선해 셋. 닫아라' — item two being this guard improvement, proposed to the owner earlier in the same session after the constitution gate blocked it.",
+  "approvalScope": "Protected-path change to scripts/zero-subdomain-guard.mjs only, at class C1 (backward-compatible implementation change). No constitutional text changes, so no version bump. No change to changeControl.protectedPaths, to the ignore list, to the host-detection rule, or to which changes the guard rejects. No authority expansion.",
+  "whyProtectedPathTouched": "The guard reads only committed history, so running it locally before committing prints a pass that is not a pass for the pending change. On 2026-12-13 that false reassurance broke CI three times in one day. The notice removes the false reassurance without weakening the guard. An earlier attempt to widen the guard's ignore list instead was correctly refused as undermining oversight, and was abandoned rather than retried.",
+  "verdictUnchangedEvidence": "test/zero-subdomain-guard-worktree.test.mjs asserts that the worktree state never reaches the exit decision and that the notice is printed only after the verdict. The EKODI AI Orchestration Gate runs this guard after a step that writes artifacts, so failing on a dirty tree would break that lane; the notice therefore reports without failing.",
+  "rollback": "Revert this PR. scripts/zero-subdomain-guard.mjs returns to reading the diff inline and printing no notice; scripts/zero-subdomain-guard-lib.mjs and test/zero-subdomain-guard-worktree.test.mjs are removed. No data, routing or policy state is involved."
+}
