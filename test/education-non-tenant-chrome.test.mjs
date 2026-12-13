@@ -78,3 +78,16 @@ test('client-side fallback preserves common Shell contracts with no privileged m
     assert.doesNotMatch(source,/bypassCSP|ignoreHTTPSErrors|localStorage\.setItem/);
   }
 });
+test('header and footer share one site-chrome request per page',async()=>{
+  const header=await read('shell/user-ui-header.js');const footer=await read('shell/user-ui-footer.js');
+  const decl=header.match(/const SITE_CHROME_URL='[^']+';/)[0];
+  const captured=[];
+  const env={encodeURIComponent,Map,fetch:async(url,options)=>{captured.push({url,options});return {ok:true,json:async()=>({header:{siteName:'청계면상인회'},footer:{brand:'청계면상인회'}})};}};
+  const code=`${decl}${NON_TENANT}function siteSubject(){return 'cgma';}
+;(()=>{let siteChromePromise=null;${extract(header,HEADER_ENTRY,'function mode(){')};globalThis.h=siteChrome();})();
+;(()=>{let siteConfigPromise=null;${extract(footer,FOOTER_ENTRY,'async function loadBaseConfig()')};globalThis.f=loadSiteConfig();})();
+Promise.all([globalThis.h,globalThis.f])`;
+  const [h,f]=await runInNewContext(code,env,{timeout:1000});
+  assert.equal(captured.length,1,'one network request for header and footer');
+  assert.equal(h.header.siteName,'청계면상인회');assert.equal(f.brand,'청계면상인회');
+});
