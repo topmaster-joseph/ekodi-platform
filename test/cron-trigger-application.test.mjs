@@ -33,9 +33,7 @@ const read = file => fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
 // reconciles routes and custom domains, so each one needs its live routing
 // looked at first — which a sandboxed session cannot see (확인필요).
 const KNOWN_UNAPPLIED = Object.freeze({
-  'wrangler.ai.release.toml': '2026-12-12: 라우트·커스텀 도메인 반영 영향 미확인 — 운영 라우팅 확인 후 적용 필요 (확인필요)',
-  'wrangler.marketing-domains.toml': '2026-12-12: 같음 — 도메인 워커라 라우트 반영 영향이 특히 크다 (확인필요)',
-  'wrangler.space.toml': '2026-12-12: 같음 (확인필요)',
+  'wrangler.ai.release.toml': '2026-12-13 운영 감사(EKODI-TRIGGER-DRIFT-001): 선언 크론 "5 * * * *" 이 운영에 없고, 선언에 없는 라우트 ai.ekodi.kr 가 운영에 붙어 있다. 지금 triggers deploy 를 실행하면 그 라우트가 떼어진다. ai.ekodi.kr 를 apex 경로로 옮길지 선언에 담을지가 먼저이고, 그것은 EKODI zero-subdomain 정책과 얽힌 결정이다 (확인필요)',
 });
 
 function listWorkflows() {
@@ -92,6 +90,58 @@ export function missingTriggerApplication(facts, known = {}) {
   }
   return missing;
 }
+
+// 레인 안에서 세 단계가 올바른 차례인지. 순서가 뒤바뀌면 반영 전 상태를
+// 확인하게 되거나, 배포가 반영을 덮어쓴다. 저장소 상태와 분리해 둔다 — 실제
+// 레인이 올바른 순서라서, 이 검사가 죽어도 아무 일도 일어나지 않기 때문이다.
+export function triggerStepOrder(laneText, { config, worker }) {
+  const text = String(laneText ?? '');
+  const release = text.indexOf('guarded-worker-release.mjs');
+  const triggers = text.indexOf('triggers deploy --config ' + config);
+  const verify = worker ? text.indexOf('workers/scripts/' + worker + '/schedules') : -1;
+  const problems = [];
+  if (release < 0) problems.push('release_missing');
+  if (triggers < 0) problems.push('triggers_missing');
+  if (release >= 0 && triggers >= 0 && triggers < release) problems.push('triggers_before_release');
+  if (worker) {
+    if (verify < 0) problems.push('verify_missing');
+    else if (triggers >= 0 && verify < triggers) problems.push('verify_before_triggers');
+  }
+  return Object.freeze({ release, triggers, verify, problems: Object.freeze(problems) });
+}
+
+test('the step-order rule catches a lane whose phases are in the wrong order', () => {
+  const ids = { config: 'wrangler.demo.toml', worker: 'ekodi-demo' };
+  const right = [
+    'node scripts/guarded-worker-release.mjs --manifest x',
+    'wrangler triggers deploy --config wrangler.demo.toml',
+    'curl .../workers/scripts/ekodi-demo/schedules',
+  ].join('\n');
+  assert.deepEqual(triggerStepOrder(right, ids).problems, []);
+
+  const verifyFirst = [
+    'node scripts/guarded-worker-release.mjs --manifest x',
+    'curl .../workers/scripts/ekodi-demo/schedules',
+    'wrangler triggers deploy --config wrangler.demo.toml',
+  ].join('\n');
+  assert.deepEqual(triggerStepOrder(verifyFirst, ids).problems, ['verify_before_triggers'],
+    '확인이 반영보다 앞서면 반영 전 상태를 보게 된다');
+
+  const triggersFirst = [
+    'wrangler triggers deploy --config wrangler.demo.toml',
+    'node scripts/guarded-worker-release.mjs --manifest x',
+    'curl .../workers/scripts/ekodi-demo/schedules',
+  ].join('\n');
+  assert.deepEqual(triggerStepOrder(triggersFirst, ids).problems, ['triggers_before_release'],
+    '반영이 배포보다 앞서면 배포가 다시 덮어쓴다');
+
+  assert.deepEqual(triggerStepOrder('nothing here', ids).problems,
+    ['release_missing', 'triggers_missing', 'verify_missing']);
+  // worker 를 주지 않으면 확인 단계는 보지 않는다 (아직 되묻지 않는 레인).
+  assert.deepEqual(triggerStepOrder(
+    'node scripts/guarded-worker-release.mjs\nwrangler triggers deploy --config wrangler.demo.toml',
+    { config: 'wrangler.demo.toml' }).problems, []);
+});
 
 test('the rule itself: a guarded cron config without triggers deploy is reported', () => {
   const fact = (guarded, applies) => ({ guarded, applies, lanes: [...guarded, ...applies] });
@@ -151,21 +201,99 @@ test('every cron-bearing config promoted through the guarded release applies its
     + 'KNOWN_UNAPPLIED 에 적어라:\n  ' + missing.join('\n  '));
 });
 
-test('the marketing publishing lane applies its cron and then checks production for it', () => {
-  const lane = read('.github/workflows/deploy-marketing-publishing.yml');
-  assert.match(lane, /triggers deploy --config wrangler\.marketing-publishing\.toml/,
-    '보호 배포 뒤에 트리거를 반영해야 크론이 실제로 바뀐다');
-  // 반영했다고 믿지 않고 운영에 직접 묻는다.
-  assert.match(lane, /workers\/scripts\/ekodi-marketing-publishing-api\/schedules/,
-    '운영 크론을 Cloudflare 에 직접 확인해야 한다');
-  assert.match(lane, /운영 크론이 선언과 다릅니다/,
-    '불일치는 조용히 지나가지 말고 레인을 실패시켜야 한다');
-  // 적용 순서: 보호 배포 → 트리거 반영 → 운영 확인.
-  const release = lane.indexOf('guarded-worker-release.mjs');
-  const triggers = lane.indexOf('triggers deploy --config wrangler.marketing-publishing.toml');
-  const verify = lane.indexOf('workers/scripts/ekodi-marketing-publishing-api/schedules');
-  assert.ok(release > 0 && triggers > release && verify > triggers,
-    '순서가 뒤바뀌면 반영 전 상태를 확인하게 된다');
+// 트리거를 반영하도록 고친 레인들. 설정 → 레인 → 운영 워커 이름.
+// 늘어날 때마다 여기에 한 줄 더한다 — 고친 레인이 조용히 되돌아가지 않도록.
+const APPLIER_LANES = Object.freeze([
+  Object.freeze({
+    config: 'wrangler.marketing-publishing.toml',
+    lane: '.github/workflows/deploy-marketing-publishing.yml',
+    worker: 'ekodi-marketing-publishing-api',
+    verifiesProduction: true,
+  }),
+  Object.freeze({
+    config: 'wrangler.space.toml',
+    lane: '.github/workflows/deploy-space.yml',
+    worker: 'ekodi-space',
+    verifiesProduction: true,
+  }),
+  Object.freeze({
+    config: 'wrangler.marketing-domains.toml',
+    lane: '.github/workflows/deploy-marketing-domain-api.yml',
+    worker: 'ekodi-marketing-domain-api',
+    verifiesProduction: true,
+  }),
+  // 아래 둘은 처음부터 triggers deploy 를 하고 있었다. 다만 반영 뒤 운영에
+  // 직접 묻지는 않는다 — "배포 성공" 과 "트리거 반영" 이 다르다는 것을 오늘
+  // 확인했으므로 이것도 빈 자리다. 숨기지 않고 적어 둔다.
+  Object.freeze({
+    config: 'wrangler.api.toml',
+    lane: '.github/workflows/deploy-control-api.yml',
+    worker: 'ekodi-auth-api',
+    verifiesProduction: false,
+    note: '2026-12-13: 트리거는 반영하지만 운영 크론을 되묻지 않는다 (확인필요)',
+  }),
+  Object.freeze({
+    config: 'wrangler.publishing.toml',
+    lane: '.github/workflows/deploy-publishing.yml',
+    worker: 'ekodi-publishing',
+    verifiesProduction: false,
+    note: '2026-12-13: 같음 (확인필요)',
+  }),
+]);
+
+test('each lane that applies triggers does it after the release, in that order', () => {
+  for (const entry of APPLIER_LANES) {
+    const lane = read(entry.lane);
+    assert.match(lane, new RegExp('triggers deploy --config ' + entry.config.replace(/\./g, '\\.')),
+      entry.lane + ': 보호 배포 뒤에 트리거를 반영해야 크론이 실제로 바뀐다');
+    assert.deepEqual(triggerStepOrder(lane, { config: entry.config }).problems, [],
+      entry.lane + ': 배포 → 반영 차례가 지켜져야 한다');
+  }
+});
+
+test('a lane that claims to verify production really asks Cloudflare, and fails on mismatch', () => {
+  for (const entry of APPLIER_LANES.filter(row => row.verifiesProduction)) {
+    const lane = read(entry.lane);
+    assert.ok(lane.includes('workers/scripts/' + entry.worker + '/schedules'),
+      entry.lane + ': 운영 크론을 Cloudflare 에 직접 확인해야 한다');
+    assert.match(lane, /운영 크론이 선언과 다릅니다/,
+      entry.lane + ': 불일치는 조용히 지나가지 말고 레인을 실패시켜야 한다');
+    assert.deepEqual(triggerStepOrder(lane, { config: entry.config, worker: entry.worker }).problems, [],
+      entry.lane + ': 배포 → 반영 → 확인 차례가 지켜져야 한다');
+  }
+  // 아직 되묻지 않는 레인은 이유를 달고 있어야 한다 — 조용한 빈 자리는 안 된다.
+  for (const entry of APPLIER_LANES.filter(row => !row.verifiesProduction)) {
+    assert.match(String(entry.note || ''), /확인필요/,
+      entry.lane + ': 운영 확인이 없는 이유를 적어야 한다');
+    assert.ok(!read(entry.lane).includes('workers/scripts/' + entry.worker + '/schedules'),
+      entry.lane + ': 이제 운영을 되묻는다 — verifiesProduction 을 true 로 바꾸라');
+  }
+  assert.equal(APPLIER_LANES.filter(row => row.verifiesProduction).length, 3,
+    '운영을 되묻는 레인의 수가 바뀌었다. 늘었으면 이 숫자를 늘려라 — 그것이 좁혀지는 길이다.');
+});
+
+test('the fixed lanes are exactly the configs no longer on the unapplied list', () => {
+  // 목록에서 뺐는데 레인은 고치지 않으면, 결함이 기록에서만 사라진다.
+  const facts = releaseFacts();
+  const guarded = [...facts].filter(([, fact]) => fact.guarded.length).map(([config]) => config);
+  // 반영하는 설정은 손으로 적지 않고 워크플로에서 센다 — 원래부터 옳던 레인
+  // (wrangler.api.toml, wrangler.publishing.toml)도 함께 잡히도록.
+  const applying = [...facts]
+    .filter(([, fact]) => fact.guarded.length && fact.applies.length)
+    .map(([config]) => config);
+  const stillListed = Object.keys(KNOWN_UNAPPLIED);
+  assert.deepEqual(guarded.sort(), [...applying, ...stillListed].sort(),
+    '보호 배포를 쓰는 크론 설정은 트리거를 반영하거나 목록에 있거나 둘 중 하나여야 한다');
+
+  // 이번에 고친 레인들이 정말 '반영하는 쪽' 으로 세어지는지, 그리고 목록에서
+  // 빠졌는지. 목록에서만 빼고 레인은 안 고치면 결함이 기록에서만 사라진다.
+  // APPLIER_LANES 는 '반영하는 설정' 전체여야 한다. 한 줄만 빠져도 그 레인의
+  // 단언이 통째로 사라지므로, 손으로 적은 목록을 계산된 집합과 맞대어 본다.
+  assert.deepEqual(APPLIER_LANES.map(entry => entry.config).sort(), applying.sort(),
+    'APPLIER_LANES 가 트리거를 반영하는 설정 전체와 일치해야 한다 — 빠진 줄은 사라진 단언이다');
+  for (const { config } of APPLIER_LANES) {
+    assert.ok(!(config in KNOWN_UNAPPLIED), config + ' 는 반영하므로 목록에 있으면 안 된다');
+  }
 });
 
 test('the known-unapplied list is exactly what it claims, and every line carries a reason', () => {
@@ -182,6 +310,6 @@ test('the known-unapplied list is exactly what it claims, and every line carries
     assert.ok(reason.length > 20, config + ' 의 이유가 너무 짧다');
   }
   // 목록이 늘어나는 것은 결함이 퍼지는 것이다. 숫자를 기록해 둔다.
-  assert.equal(Object.keys(KNOWN_UNAPPLIED).length, 3,
+  assert.equal(Object.keys(KNOWN_UNAPPLIED).length, 1,
     '반영되지 않는 설정의 수가 바뀌었다. 줄었으면 이 숫자를 줄이고, 늘었으면 왜 늘었는지 적어라.');
 });

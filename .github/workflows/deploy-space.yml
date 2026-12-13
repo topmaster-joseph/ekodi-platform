@@ -1209,6 +1209,37 @@ jobs:
             done
             exit 1
           fi
+      - name: Apply cron and route triggers from the Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          # CRON-TRIGGER-APPLY-001: 보호 배포는 versions upload + versions deploy 라
+          # 트리거를 반영하지 않는다. 2026-12-13 운영 감사 결과 이 워커에는 크론이
+          # 아예 없었다 — 선언은 '10 18 * * *' 인데 매일 작업이 한 번도 돈 적이
+          # 없다. 같은 감사에서 선언 라우트 space.ekodi.kr 가 운영과 정확히
+          # 일치함을 확인했으므로, 이 반영으로 떼어질 라우트는 없다.
+          npx --yes wrangler@${WRANGLER_VERSION} triggers deploy --config wrangler.space.toml
+      - name: Verify the production cron matches the Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(sed -nE 's/^crons = \["([^"]+)".*/\1/p' wrangler.space.toml | head -1)
+          [[ -n "$expected" ]] || { echo 'wrangler.space.toml 에 크론 선언이 없습니다.'; exit 1; }
+          curl -fsS --retry 3 --retry-all-errors \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ekodi-space/schedules" \
+            -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" > /tmp/space-schedules.json
+          live=$(node -e "
+            const r=JSON.parse(require('node:fs').readFileSync('/tmp/space-schedules.json','utf8'));
+            const rows=r?.result?.schedules||r?.result||[];
+            process.stdout.write((Array.isArray(rows)?rows:[]).map(s=>String(s.cron||'')).filter(Boolean).join(','));
+          ")
+          echo "선언: $expected | 운영: ${live:-(없음)}"
+          if [[ "$live" != "$expected" ]]; then
+            echo '운영 크론이 선언과 다릅니다. 배포는 되었어도 크론은 바뀌지 않았습니다.'
+            cat /tmp/space-schedules.json
+            exit 1
+          fi
+          echo "✅ production cron applied: $expected"
       - name: Verify BBQ CG canonical host and retired-URL hard block
         shell: bash
         run: |

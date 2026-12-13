@@ -252,6 +252,36 @@ jobs:
             echo 'Could not safely determine whether this is a first Worker install.'
             exit 1
           fi
+      - name: Apply cron and route triggers from the Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          # CRON-TRIGGER-APPLY-001: 보호 배포는 트리거를 반영하지 않는다. 지금은
+          # 운영 크론이 선언과 일치하지만(2026-12-13 감사), 반영 단계가 없으면
+          # 다음 변경부터 조용히 어긋난다. 같은 감사에서 선언 라우트
+          # marketing-api.ekodi.kr 가 운영과 일치함을 확인했으므로 떼어질 라우트는 없다.
+          npx --yes wrangler@${WRANGLER_VERSION} triggers deploy --config wrangler.marketing-domains.toml
+      - name: Verify the production cron matches the Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(sed -nE 's/^crons = \["([^"]+)".*/\1/p' wrangler.marketing-domains.toml | head -1)
+          [[ -n "$expected" ]] || { echo 'wrangler.marketing-domains.toml 에 크론 선언이 없습니다.'; exit 1; }
+          curl -fsS --retry 3 --retry-all-errors \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ekodi-marketing-domain-api/schedules" \
+            -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" > /tmp/marketing-domain-schedules.json
+          live=$(node -e "
+            const r=JSON.parse(require('node:fs').readFileSync('/tmp/marketing-domain-schedules.json','utf8'));
+            const rows=r?.result?.schedules||r?.result||[];
+            process.stdout.write((Array.isArray(rows)?rows:[]).map(s=>String(s.cron||'')).filter(Boolean).join(','));
+          ")
+          echo "선언: $expected | 운영: ${live:-(없음)}"
+          if [[ "$live" != "$expected" ]]; then
+            echo '운영 크론이 선언과 다릅니다. 배포는 되었어도 크론은 바뀌지 않았습니다.'
+            cat /tmp/marketing-domain-schedules.json
+            exit 1
+          fi
+          echo "✅ production cron applied: $expected"
       - name: Install server-side Cloudflare provider credential
         run: printf '%s' "$DOMAIN_CF_TOKEN" | npx --yes wrangler@${WRANGLER_VERSION} secret put CF_API_TOKEN --config wrangler.marketing-domains.toml
       - name: Deep verify production API boundary
