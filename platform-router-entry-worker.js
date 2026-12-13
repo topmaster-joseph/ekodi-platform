@@ -104,6 +104,7 @@ import { mediaShieldPageResponse } from './ekodi-media-shield-pages.js';
 import { applyCspReportOnly, handleCspReport, isCspReportPath } from './csp-report-policy.js';
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
+import { ensureLinkPreview } from './link-preview-guarantee.js';
 import { withNewsletterLink } from './newsletter-link-guarantee.js';
 import { withSiteMemberMenu } from './site-member-menu-guarantee.js';
 import { withSiteMenuClose } from './site-menu-close-guarantee.js';
@@ -931,6 +932,8 @@ const ekodiSharedSiteEntry={
       response=applyTrafficResponsePolicy(response,request,traffic);
       // FOOTER-TRAFFIC-GUARANTEE: every public HTML page leaving the Shared Site shows footer visit stats.
       try{response=ensureFooterTraffic(response,request)}catch(error){console.error('footer traffic guarantee skipped',error)}
+      // EKODI-LINK-PREVIEW-001: missing Open Graph / Twitter card tags are added for shared links.
+      try{response=ensureLinkPreview(response,request)}catch(error){console.error('link preview guarantee skipped',error)}
       // EKODI-CONTENT-PROTECTION-001: admin·member·reader documents get the copy/capture deterrent + forensic trace.
       // EKODI-CSP-REPORT-001: sampled report-only CSP on documents that ship no enforcing policy.
       return applyContentProtection(response,request,env).then(response=>applyPlatformSecurityHeaders(applyCspReportOnly(response,request,env),request));

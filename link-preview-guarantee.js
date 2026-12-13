@@ -1,0 +1,98 @@
+// EKODI-LINK-PREVIEW-001: every public HTML page leaving the Shared Site carries link-preview
+// (Open Graph / Twitter card) tags, so a link shared in KakaoTalk, Facebook, X or search results
+// shows a title, description and image.
+//
+// The 2026-12-13 sweep of 81 public sites found 68 pages without og:title and/or og:image
+// (the home page included). Pages keep every tag they already declare; only missing ones are
+// added, built from the page's own <title>, meta description and canonical link, with the
+// platform default image when a page has none.
+import { isFooterTrafficPublicPath } from './footer-traffic-guarantee.js';
+
+export const LINK_PREVIEW_VERSION = 'EKODI-LINK-PREVIEW-001';
+export const LINK_PREVIEW_HEADER = 'x-ekodi-link-preview';
+export const LINK_PREVIEW_ORIGIN = 'https://ekodi.kr';
+export const LINK_PREVIEW_DEFAULT_IMAGE = 'https://ekodi.kr/shell/assets/og/ekodi-default.png';
+export const LINK_PREVIEW_SITE_NAME = 'EKODI';
+
+const ATTR_ESCAPES = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' };
+function attr(value, max = 300) {
+  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[&"<>]/g, c => ATTR_ESCAPES[c]);
+}
+function decodeEntities(value) {
+  return String(value || '')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+export function shouldGuaranteeLinkPreview(response, request) {
+  if (!response || !request) return false;
+  if (String(request.method || 'GET').toUpperCase() !== 'GET') return false;
+  if (response.status !== 200) return false;
+  if (!String(response.headers.get('content-type') || '').toLowerCase().includes('text/html')) return false;
+  if (response.headers.has(LINK_PREVIEW_HEADER)) return false;
+  const route = String(response.headers.get('x-ekodi-route') || '').toLowerCase();
+  const canonical = String(response.headers.get('x-ekodi-canonical-surface') || '').toLowerCase();
+  if (route === 'control-surface' || canonical === 'control' || canonical === 'admin') return false;
+  if (/\bnoindex\b/i.test(String(response.headers.get('x-robots-tag') || ''))) return false;
+  let url;
+  try { url = new URL(request.url); } catch { return false; }
+  return isFooterTrafficPublicPath(url.pathname);
+}
+
+// Builds the tags to add, given what the page already declares.
+export function linkPreviewTags(found, pageUrl) {
+  const has = found.properties;
+  const title = decodeEntities(found.title).replace(/\s+/g, ' ').trim();
+  const description = decodeEntities(found.description).replace(/\s+/g, ' ').trim();
+  let url = '';
+  try { url = new URL(found.canonical || pageUrl, LINK_PREVIEW_ORIGIN).toString(); } catch { url = ''; }
+  if (url) { const u = new URL(url); u.search = ''; u.hash = ''; url = u.toString(); }
+  const tags = [];
+  const meta = (key, name, value, max) => {
+    if (has.has(name) || !value) return;
+    tags.push(`<meta ${key}="${name}" content="${attr(value, max)}">`);
+  };
+  meta('property', 'og:type', 'website');
+  meta('property', 'og:site_name', LINK_PREVIEW_SITE_NAME);
+  meta('property', 'og:title', title, 120);
+  meta('property', 'og:description', description, 300);
+  meta('property', 'og:url', url, 500);
+  meta('property', 'og:image', LINK_PREVIEW_DEFAULT_IMAGE, 500);
+  if (!has.has('og:image')) {
+    meta('property', 'og:image:width', '1200');
+    meta('property', 'og:image:height', '630');
+  }
+  meta('property', 'og:locale', 'ko_KR');
+  meta('name', 'twitter:card', 'summary_large_image');
+  return tags.join('');
+}
+
+export function ensureLinkPreview(response, request) {
+  if (!shouldGuaranteeLinkPreview(response, request)) return response;
+  const headers = new Headers(response.headers);
+  headers.set(LINK_PREVIEW_HEADER, LINK_PREVIEW_VERSION);
+  if (typeof HTMLRewriter === 'undefined') {
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
+  const found = { properties: new Set(), title: '', description: '', canonical: '', appended: false };
+  const record = element => {
+    const key = String(element.getAttribute('property') || element.getAttribute('name') || '').trim().toLowerCase();
+    if (!key) return;
+    if (key.startsWith('og:') || key.startsWith('twitter:')) found.properties.add(key);
+    if (key === 'description' && !found.description) found.description = element.getAttribute('content') || '';
+  };
+  return new HTMLRewriter()
+    .on('head title', { text(chunk) { if (found.title.length < 400) found.title += chunk.text; } })
+    .on('head meta', { element: record })
+    .on('head link[rel="canonical"]', { element(element) { if (!found.canonical) found.canonical = element.getAttribute('href') || ''; } })
+    .on('head', { element(element) {
+      element.onEndTag(end => {
+        if (found.appended) return;
+        found.appended = true;
+        const tags = linkPreviewTags(found, request.url);
+        if (tags) end.before(tags, { html: true });
+      });
+    } })
+    .transform(new Response(response.body, { status: response.status, statusText: response.statusText, headers }));
+}
