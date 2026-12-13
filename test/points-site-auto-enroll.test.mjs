@@ -32,3 +32,13 @@ test('workflow runs on schedule through governance only, on main, sharing the go
   assert.doesNotMatch(src,/method:'(POST|PATCH|DELETE)'/);
   assert.match(src,/activateAll\(/);
 });
+
+test('scheduled run also scans anomalies through the governance RPC and counts critical findings',async()=>{
+  const {scan}=await import('../scripts/points-site-auto-enroll.mjs');
+  const seen=[];
+  const fetchImpl=async(url,init)=>{seen.push([String(url),JSON.parse(init.body)]);return {ok:true,status:200,text:async()=>JSON.stringify({new_findings:1,anomalies:[{kind:'multi_site_active',severity:'critical'},{kind:'cap_streak',severity:'warning'}]})};};
+  const r=await scan({fetchImpl,key:'sb_secret_x'});
+  assert.deepEqual(r,{new_findings:1,open:2,critical:1,kinds:['cap_streak','multi_site_active']});
+  assert.match(seen[0][0],/\/rest\/v1\/rpc\/ekodi_points_admin_scan$/);
+  assert.equal(seen[0][1].p_actor,'ekodi-admin:joseph@ekodi.kr');
+});
