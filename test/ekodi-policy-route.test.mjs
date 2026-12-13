@@ -22,7 +22,7 @@ test('cabinet projection excludes unknown hosts, nonbriefings and unverified dat
 test('public read-only candidate has accessible wrapped navigation and honest failure',async()=>{
  const r=await routeEkodiPolicy(req('/policy'),{},null,{loadCabinet:async()=>{throw Error('offline')}});
  assert.equal(r.status,200);assert.match(r.headers.get('content-security-policy'),/frame-ancestors 'none'/);
- const page=await r.text();assert.match(page,/정부 공식 홈페이지 아님/);assert.match(page,/수집 확인 필요/);
+ const page=await r.text();assert.match(page,/정부 공식 홈페이지 아님/);assert.doesNotMatch(page,/<header/);assert.match(page,/수집 확인 필요/);
  assert.match(page,/aria-current="page"/);assert.match(page,/QqhKk7GjR00/);
  const css=await routeEkodiPolicy(req('/policy/app.css'));assert.match(await css.text(),/flex-wrap:wrap/);
  const sources=await routeEkodiPolicy(req('/policy/api/sources'));assert.deepEqual((await sources.json()).automaticCollection,['cabinet']);
@@ -86,13 +86,13 @@ test('public and internal policy are kept apart; no political targeting copy',()
 
 test('all thirteen panels ship in one page; only the selected one is visible and app.js switches in place',async()=>{
  const h=policyHtml('local');
- assert.equal((h.match(/role="tabpanel"/g)||[]).length,13);
+ assert.equal((h.match(/data-panel="/g)||[]).length,13);assert.doesNotMatch(h,/role="tab(list|panel)?"/);
  assert.match(h,/id="ep-panel-local"[^>]*data-panel="local">/);
- assert.equal((h.match(/role="tabpanel"[^>]*hidden>/g)||[]).length,12);
- assert.match(h,/aria-selected="true" aria-current="page">지역정책/);
+ assert.equal((h.match(/data-panel="[a-z]+" hidden>/g)||[]).length,12);
+ assert.match(h,/aria-current="page">지역정책/);assert.equal((h.match(/aria-current="page"/g)||[]).length,1);
  assert.match(h,/<script src="\/policy\/app.js" defer><\/script>/);
  const js=await routeEkodiPolicy(req('/policy/app.js'));assert.equal(js.status,200);assert.match(js.headers.get('content-type'),/javascript/);
- const code=await js.text();assert.match(code,/history.pushState/);assert.match(code,/popstate/);assert.match(code,/preventDefault/);
+ const code=await js.text();assert.match(code,/history.pushState/);assert.match(code,/popstate/);assert.match(code,/preventDefault/);assert.match(code,/aria-current/);
  assert.doesNotMatch(code,/innerHTML|eval\(|fetch\(/);
  const css=await (await routeEkodiPolicy(req('/policy/app.css'))).text();
  assert.match(css,/\.ep-tabs\{position:sticky/);assert.match(css,/\.ep-rows li\{display:flex/);assert.doesNotMatch(css,/text-overflow:ellipsis/);
