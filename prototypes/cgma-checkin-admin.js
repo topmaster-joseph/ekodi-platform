@@ -1,6 +1,8 @@
 // 청계면상인회 행사 출석관리 — 행사 만들기·QR·실시간 출석 현황·수동 출석·취소.
 // 권한은 서버가 청계면상인회 관리자 세션으로 확인한다(이 화면은 같은 창의 에코디 로그인 토큰을 쓴다).
 const API='/storage/api/control/storage/google/cgma-checkin';
+// 상인회 마이페이지 탭(같은 출처 프레임) 안에서는 자체 머리를 숨긴다.
+if(window.top!==window.self||new URLSearchParams(location.search).get('embed')==='my')document.documentElement.dataset.embed='my';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=iso=>{const t=Date.parse(iso);return Number.isFinite(t)?new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'}):''};
@@ -12,6 +14,8 @@ let events=[],current='',detail=null,absentQuery='',timer=null,qrFor='';
 
 function token(){
   try{const w=JSON.parse(sessionStorage.getItem('ekodi-workspace-admin-session')||'null');const now=Math.floor(Date.now()/1000);if(w?.accessToken&&(!w.expiresAt||Number(w.expiresAt)>now+30))return w.accessToken}catch{}
+  // 에코디 통합 로그인 세션(마이페이지에서 들어온 경우). 서버가 청계면상인회 관리 권한을 다시 확인한다.
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(!/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/.test(k))continue;const raw=JSON.parse(localStorage.getItem(k)||'null');const x=raw?.currentSession||raw?.session||raw;if(x?.access_token&&Number(x.expires_at)*1000>Date.now()+15000)return x.access_token}}catch{}
   try{return sessionStorage.getItem('ekodi-auth-token')||localStorage.getItem('ekodi-auth-token')||''}catch{return''}
 }
 function say(kind,text){const m=$('msg');m.className='msg '+kind;m.textContent=text;m.hidden=!text;if(kind==='ok')setTimeout(()=>{if(m.textContent===text)m.hidden=true},2500)}
