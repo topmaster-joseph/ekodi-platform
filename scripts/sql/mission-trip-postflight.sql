@@ -6,6 +6,8 @@ select jsonb_build_object(
   'member_rpcs_not_anon',not has_function_privilege('anon','public.mission_trip_apply(text,jsonb,boolean,text)','execute') and not has_function_privilege('anon','public.mission_trip_admin_state(text,text)','execute'),
   'member_rpcs_authenticated',has_function_privilege('authenticated','public.mission_trip_apply(text,jsonb,boolean,text)','execute'),
   'travel_cohosts',(select rowsecurity from pg_tables where schemaname='public' and tablename='mission_trip_cohosts') and has_function_privilege('anon','public.travel_public_list(text)','execute') and not has_function_privilege('anon','public.mission_trip_admin_set_cohost(text,text,boolean,text,text)','execute'),
+  -- Org codes map to workspace tenants (church tenant slug is ekodi-church); the Fukuoka seed is co-hosted by the church.
+  'travel_church_cohost',exists(select 1 from public.mission_trip_cohosts c join public.activities a on a.id=c.activity_id join public.tenants t on t.id=c.tenant_id where a.metadata->>'trip_slug'='2027-fukuoka' and t.slug in ('ekodi-church','ekodichurch')),
   'seed_text_clean',not exists(select 1 from public.activities a where a.metadata->>'series_key'='mission-trip' and position(chr(65533) in (a.metadata->'plan')::text)>0),
   -- Read-only postflight role cannot execute RPCs; inspect the seed row directly.
   'seed_published',exists(select 1 from public.activities a join public.tenants t on t.id=a.workspace_tenant_id where t.slug='ekodimission' and a.metadata->>'series_key'='mission-trip' and a.metadata->>'trip_slug'='2027-fukuoka' and a.status='published' and a.visibility='public' and a.registration_open)

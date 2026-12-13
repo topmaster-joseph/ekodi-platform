@@ -40,4 +40,4 @@ declare v public.activities%rowtype; begin
   select * into v from public.activities where id=new.activity_id;
   if not found or not public.activity_registration_is_open(v) then raise exception 'APPLICATION_CLOSED'; end if; return new; end $$;
 create trigger activity_public_registration_close_guard before insert or update on public.activity_participations for each row execute function public.activity_block_closed_public_registration();
-insert into public.tenants(slug) values('ekodimission'),('ekodichurch');
+insert into public.tenants(slug) values('ekodimission'),('ekodi-church');
