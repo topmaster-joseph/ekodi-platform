@@ -9,6 +9,7 @@ case "$project" in lxcxwbdwwojjkgybbqii|renzehysxirjilvdxacv) ;; *) exit 1;; esa
 migration=supabase/migrations/20261213100000_mission_trip_module.sql
 repair=supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql
 travel=supabase/migrations/20261213150000_ekodi_travel_cohosts.sql
+orgcodes=supabase/migrations/20261213170000_ekodi_travel_org_codes.sql
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 query() {
@@ -25,7 +26,7 @@ query() {
     return 1
   fi
 }
-{ echo 'begin;'; cat "$migration"; cat "$repair"; cat "$travel"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
+{ echo 'begin;'; cat "$migration"; cat "$repair"; cat "$travel"; cat "$orgcodes"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
 query scripts/sql/mission-trip-postflight.sql true "$tmp/post.json"
 jq -c '.[0].result' "$tmp/post.json"
