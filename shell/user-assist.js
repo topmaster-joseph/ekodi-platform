@@ -120,6 +120,10 @@ function build(){
   placeRoot(root,loadPos());
   close.addEventListener('click',()=>{setOpen(false);tab.focus();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){setOpen(false);tab.focus();}});
+  // 패널 밖(다른 화면)을 누르면 자동으로 닫는다 (2026-12-13 소유자 요청). 입력 중인 내용은 그대로 남는다.
+  const outside=event=>{if(!root.isConnected){document.removeEventListener('pointerdown',outside,true);return;}
+    if(panel.hidden||root.contains(event.target))return;setOpen(false);};
+  document.addEventListener('pointerdown',outside,true);
   easy.addEventListener('click',()=>{const on=!document.documentElement.hasAttribute('data-ekodi-easy');store('set',on);applyEasy(on);});
   report.addEventListener('click',()=>{form.hidden=!form.hidden;if(!form.hidden)text.focus();});
   let sending=false;

@@ -22,7 +22,7 @@ test('captions: silence hallucinations dropped, overlay only over a playing broa
 
 test('help tab never renders inside an embedded frame; assets cache-busted', () => {
   assert.match(read('shell/user-assist.js'), /if\(window\.top!==window\.self\)return false/);
-  assert.match(read('shell/user-ui-footer.js'), /user-assist\.js\?v=7'/);
+  assert.match(read('shell/user-ui-footer.js'), /user-assist\.js\?v=8'/);
   const page = read('tenant-live-page.js');
   assert.match(page, /live-interpretation\.js\?v=20261212-1/);
   assert.match(page, /'20261212-live-cam'/);
