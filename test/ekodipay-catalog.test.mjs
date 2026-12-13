@@ -25,9 +25,9 @@ test('catalog: operator only; registry covers the instruction sites; real counts
   const d = await (await get(env)).json();
   assert.equal(d.merchants.physical.state, 'live'); assert.equal(d.merchants.digital.state, 'closed'); assert.equal(d.merchants.billing.state, 'closed');
   const ai = d.sites.find(s => s.id === 'ai');
-  assert.equal(ai.rows[0].count, 1); assert.equal(ai.rows[0].categoryName, '구독'); assert.equal(ai.pendingReview, true);
+  assert.equal(ai.rows[0].count, 2, 'admin plan + pricebook ai-plus'); assert.equal(ai.rows[0].categoryName, '구독'); assert.equal(ai.pendingReview, true);
   const office = d.sites.find(s => s.id === 'office');
-  assert.equal(office.rows[0].count, 0, 'registered source with no plans is a real zero');
+  assert.equal(office.rows[0].count, 0, 'office plan is 준비 중 (inactive) → 0 on sale');
   const mall = d.sites.find(s => s.id === 'mall');
   assert.equal(mall.rows[0].count, null, 'not read on the server → shown as 연동 전 unless the page reads the public list');
   assert.equal(mall.rows[0].saleState, 'live');
@@ -42,4 +42,13 @@ test('catalog: data errors become null (연동 전), never invented zeros', asyn
   const d = await (await get(broken)).json();
   assert.deepEqual(d.dataErrors.sort(), ['links', 'plans']);
   assert.equal(d.sites.find(s => s.id === 'ai').rows[0].count, null);
+});
+
+test('public price list shows every site with VAT-inclusive prices and 준비 중 for unbuilt services', async () => {
+  const { env } = setup();
+  const r = await handleSubscriptions(new Request('https://ekodi.kr/ekodipay/link/subscribe/prices'), env, {});
+  assert.equal(r.status, 200); const t = await r.text();
+  assert.match(t, /부가세 포함/); assert.match(t, /에코디AI 플러스/); assert.match(t, /9,900원 \/ 월/); assert.match(t, /준비 중/);
+  assert.match(t, /홈페이지 템플릿 세팅/); assert.match(t, /99,000원 \/ 1회/);
+  for (const site of ['에코디 홈페이지 제작', '교회 홈페이지 서비스', '에코디AI', '에코디오피스', '에코디마케팅AI', '에코디교육', '에코디비즈', '맞춤형 디자인·기능 스튜디오', '에코디몰', '에코디인쇄', '에코디서점']) assert.ok(t.includes(site), site);
 });

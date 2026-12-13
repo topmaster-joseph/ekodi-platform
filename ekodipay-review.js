@@ -15,7 +15,7 @@ export const SELLER = Object.freeze({ name: '에코디비즈(EKODIBIZ)', bizNo: 
 export const REVIEW_ITEMS = Object.freeze([
   { id: 'biz', group: '사업자', label: '사업자 기본정보(상호·사업자번호·통신판매업 신고번호·주소)', url: '/ekodimall/' },
   { id: 'site', group: '사업자', label: '운영 사이트 주소(ekodi.kr) 및 서비스별 소개 페이지', url: '/ekodipay/' },
-  { id: 'products', group: '상품', label: '판매 구독서비스 목록·가격표(구독관리에 요금제 등록)', url: '/ekodipay/link/subscribe' },
+  { id: 'products', group: '상품', label: '판매 구독서비스 목록·가격표', url: '/ekodipay/link/subscribe/prices' },
   { id: 'delivery', group: '상품', label: '서비스 제공 방식(온라인 이용권 부여·기간)', url: TERMS_PATH },
   { id: 'autorenew', group: '정책', label: '결제·자동갱신 안내(갱신 7일 전 안내, 결제일)', url: TERMS_PATH },
   { id: 'refund', group: '정책', label: '환불·해지 정책(최고관리자 확정 필요)', url: TERMS_PATH },
@@ -70,7 +70,7 @@ export function renderTerms() {
   const n = nonce(), s = SELLER;
   const inner = `<h1>에코디 구독 서비스 이용약관</h1><p class="muted">자동결제(정기결제) 구독에 적용됩니다. 시행 2026-12-13 · 버전 v2026-12</p>
 <section class="card"><h2>1. 판매자</h2><p>${esc(s.name)} · 사업자등록번호 ${esc(s.bizNo)} · 통신판매업 신고 ${esc(s.mailOrder)}</p><p>${esc(s.address)}</p><p>고객센터 ${esc(s.phone)} · ${esc(s.email)}</p></section>
-<section class="card"><h2>2. 서비스와 제공 방식</h2><p>구독 요금제는 각 서비스 화면과 <a href="/ekodipay/link/subscribe">나의 구독</a>에 표시된 이름·금액·결제주기(월간·연간)로 판매합니다. 결제가 확인되면 해당 기간 동안 온라인으로 이용 권한이 부여되며, 결제가 확인되기 전에는 유료 기능이 열리지 않습니다.</p></section>
+<section class="card"><h2>2. 서비스와 제공 방식</h2><p>구독 요금제는 <a href="/ekodipay/link/subscribe/prices">가격표</a>와 <a href="/ekodipay/link/subscribe">나의 구독</a>에 표시된 이름·금액·결제주기(월간·연간)로 판매합니다. 결제가 확인되면 해당 기간 동안 온라인으로 이용 권한이 부여되며, 결제가 확인되기 전에는 유료 기능이 열리지 않습니다.</p></section>
 <section class="card"><h2>3. 자동결제 동의와 결제일</h2><p>구독을 시작할 때 자동결제에 동의하고 토스페이먼츠 보안창에서 카드를 등록합니다. 에코디는 카드번호·유효기간·비밀번호를 받거나 저장하지 않습니다. 첫 결제는 카드 등록 직후에, 이후에는 결제주기마다 같은 날짜에 등록한 카드로 결제됩니다.</p>
 <p>무료 체험이 있는 요금제는 체험 종료 후 자동으로 유료 결제가 시작된다는 데 별도로 동의한 경우에만 체험 후 결제됩니다. 동의하지 않았다면 체험이 끝나면서 구독도 끝나고 결제되지 않습니다.</p></section>
 <section class="card"><h2>4. 갱신 사전 안내</h2><p>다음 결제일 7일 전에 결제 예정 금액과 날짜를 가입하신 이메일과 나의 구독 화면으로 안내합니다. 결제 완료·실패와 해지 접수도 이메일로 알려 드립니다. 안내 후 3일이 지나지 않으면 갱신 결제를 하지 않고 미룹니다.</p></section>

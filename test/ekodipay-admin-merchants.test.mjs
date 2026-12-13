@@ -66,3 +66,11 @@ test('admin page carries the PG·상점관리 panel and official Toss links', as
   assert.match(html, /onboarding\.tosspayments\.com\/registration\/business-registration-number/);
   assert.match(html, /loadMerchants/);
 });
+
+test('admin page opens with top tabs and each panel belongs to one tab (EKODIPAY-ADMIN-TABS-001)', async () => {
+  const { env } = setup();
+  const html = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(html, /<nav class="tabs" id="adminTabs"/);
+  for (const t of ['link', 'catalog', 'subs', 'pg', 'review']) { assert.match(html, new RegExp(`data-go="${t}"`)); assert.match(html, new RegExp(`data-tab="${t}"`)); }
+  assert.match(html, /id="catalogPanel" data-tab="catalog"/);
+});
