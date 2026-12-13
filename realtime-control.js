@@ -3,6 +3,7 @@ import { entitlementSnapshot, evaluateRealtimeRequest, resolveRealtimeTier } fro
 import { planAdaptiveMedia } from './src/realtime/adaptive-media.mjs';
 import { realtimeTenant, realtimeTenantAliases, realtimeTenantList } from './realtime-tenant-registry.js';
 import { handleLiveInterpretation } from './live-interpretation-control.js';
+import { handleRealtimeMeeting, meetingChatGuard, meetingPublishGuard } from './realtime-meeting.js';
 
 const PREFIX='/api/realtime';
 const PROVIDER_BASE='https://rtc.live.cloudflare.com/v1';
@@ -526,7 +527,9 @@ async function collaborationRoute(request,env,url,input){
       if(!['starting','live'].includes(room.status))return json(request,env,{ok:false,error:'room_chat_not_open'},409);
       const actor=await requestActorKey(request,env,room,{allowAnonymous:room.anonymous_viewers_enabled});
       if(!actor.actorKey)return json(request,env,{ok:false,error:'authentication_required'},401);
-      const message=clean(input?.message,500),actorRole=actor.authenticated?(normalizeRealtimeRole(actor.access.role)||'viewer'):'viewer',displayName=actor.authenticated&&ADMIN_ROLES.has(actorRole)?'방송자':actor.authenticated?(clean(actor.access.identity?.email,80).split('@')[0]||'참여자'):'참여자';
+      const meetingChat=await meetingChatGuard(env,room,actor.actorKey);
+      if(meetingChat?.error)return json(request,env,{ok:false,error:meetingChat.error},403);
+      const message=clean(input?.message,500),actorRole=actor.authenticated?(normalizeRealtimeRole(actor.access.role)||'viewer'):'viewer',displayName=meetingChat?.displayName?meetingChat.displayName:actor.authenticated&&ADMIN_ROLES.has(actorRole)?'방송자':actor.authenticated?(clean(actor.access.identity?.email,80).split('@')[0]||'참여자'):'참여자';
       if(!message)return json(request,env,{ok:false,error:'chat_message_required'},400);
       const last=await env.DB.prepare(`SELECT created_at FROM realtime_chat_messages WHERE room_id=? AND actor_key=? ORDER BY created_at DESC LIMIT 1`).bind(room.id,actor.actorKey).first();
       if(last?.created_at&&Date.now()-Date.parse(last.created_at)<1800)return json(request,env,{ok:false,error:'chat_rate_limited'},429);
@@ -709,6 +712,8 @@ async function publishTracks(request,env,room,session,input){
   if(!input?.sessionDescription?.sdp||!offered.length)return json(request,env,{ok:false,error:'session_description_and_tracks_required'},400);
   const tracks=offered.slice(0,12).map((track,index)=>({location:'local',mid:clean(track.mid,20),trackName:clean(track.trackName,120)||`track-${index}`}));
   if(tracks.some(track=>!track.mid||!track.trackName))return json(request,env,{ok:false,error:'invalid_track'},400);
+  const meetingBlock=await meetingPublishGuard(env,room,session,offered);
+  if(meetingBlock)return json(request,env,{ok:false,error:meetingBlock},403);
   const response=await providerCall(env,`/sessions/${encodeURIComponent(session.provider_session_id)}/tracks/new`,{payload:{sessionDescription:{type:'offer',sdp:String(input.sessionDescription.sdp)},tracks}});
   const stamp=new Date().toISOString();
   for(let index=0;index<tracks.length;index++){
@@ -795,6 +800,9 @@ export async function handleRealtimeControl(request,env){
   // Interpretation captions + external simulcast (shared by every tenant).
   const liveAddon=await handleLiveInterpretation(request,env,url,input,{json,tenantAdminAccess,subjectOf:canonicalAiSubject,realtimeTenant,evaluate:evaluateRealtimeRequest,isPlatformOwner:identity=>Boolean(identity?.email&&platformOwnerEmails(env).has(String(identity.email).toLowerCase()))});
   if(liveAddon)return liveAddon;
+  // 실시간 영상채팅(영상모임): many-to-many meetings, separate from Live broadcasts.
+  const meetingResponse=await handleRealtimeMeeting(request,env,url,input,{json,entitlementFor,subjectOf:canonicalAiSubject,realtimeTenant,adminRoles:ADMIN_ROLES,evaluate:evaluateRealtimeRequest,newId:uid});
+  if(meetingResponse)return meetingResponse;
   if(url.pathname===`${PREFIX}/rooms`&&request.method==='POST'){
     const config=realtimeTenant(input?.tenant||'ekodichurch');
     if(!config)return json(request,env,{ok:false,error:'invalid_tenant'},400);
