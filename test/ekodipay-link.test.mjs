@@ -489,3 +489,24 @@ test('easy mobile use (EKODIPAY-LINK-010): "33만" amounts, big QR for the count
   assert.match(page, /kakaotalk:\/\/web\/openExternal\?url=/);
   assert.match(page, /다른 브라우저로 열기/);
 });
+
+test('operator conveniences (EKODIPAY-LINK-011): unfinished checkout attempts per link, reuse, search & filter', async () => {
+  const { env, sqlite } = setup();
+  const link = await makeLink(env);
+  await checkout(env, link.id); await checkout(env, link.id);
+  const { data } = await checkout(env, link.id);
+  await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/fail?orderId=${data.orderId}&message=x`), env);
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  const l = list.links.find(x => x.id === link.id);
+  assert.equal(l.unfinished.count, 3, 'two pending + one failed attempt');
+  assert.ok(l.unfinished.last);
+  // once paid, the paid attempt is not counted as unfinished
+  const paid = (await checkout(env, link.id)).data;
+  await confirmLinkPayment(env, { paymentKey: 'pk_live_ok0001', orderId: paid.orderId, amount: 330000 }, { toss: tossOk() });
+  const after = (await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json()).links.find(x => x.id === link.id);
+  assert.equal(after.unfinished.count, 3); assert.equal(after.status, 'used');
+  const admin = await (await handleEkodiPayLink(new Request(`${ORIGIN}${LINK_BASE}/admin`), env)).text();
+  assert.match(admin, /id="linkSearch"/); assert.match(admin, /id="linkFilter"/); assert.match(admin, /결제 미완료 시도 있음/);
+  assert.match(admin, /다시 만들기/); assert.match(admin, /function reuse\(l\)/); assert.match(admin, /끝내지 못한 시도/);
+  assert.doesNotMatch(admin, /f\.title\.value/, 'form.title is the attribute, not the input');
+});
