@@ -15,6 +15,7 @@ test('a full run budget now polls tens of times, not hundreds',()=>{
 
 test('the pending-check waits in the convergence loop use the backoff, not a fixed 3s',()=>{
   const src=readFileSync(new URL('../scripts/converge-orchestrated-pr-merge.mjs',import.meta.url),'utf8');
-  assert.equal((src.match(/handOffConvergence\('stuck-required-check'\);await sleep\(pendingPollDelayMs\(cycle\)\);continue/g)||[]).length,2);
+  // CONVERGE-EXIT-ON-PENDING-001 supersedes polling: pending checks end the run; CI/gate re-dispatch.
+  assert.equal((src.match(/handOffConvergence\('stuck-required-check'\);awaitRequiredChecks\(/g)||[]).length,2);
   assert.ok(!/handOffConvergence\('stuck-required-check'\);await sleep\(3000\)/.test(src));
 });

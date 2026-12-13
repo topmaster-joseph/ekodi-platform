@@ -1,4 +1,4 @@
-// Owner-supplied preparation photos for the 2026 Christmas outreach (2026-12-10, 12-11).
+// Owner-supplied preparation photos for the 2026 Christmas outreach (2026-12-10, 12-11, 12-12 meeting).
 // Files live in space/ and are served through EKODIMISSION_ASSETS (resized, metadata stripped).
 // Shown as step tabs: each step button reveals only its own photos and one short line.
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,7 +12,22 @@ export const PREP_PHOTOS=[
  ['christmas-2026-prep-08.jpg',1400,1050,'펜과 끈, 장식으로 초대장을 꾸미는 모습','Decorating with pens, ribbons and beads'],
  ['christmas-2026-prep-05.jpg',1400,1050,'색색의 완성된 말씀 초대장','The finished invitations'],
  ['christmas-2026-prep-06.jpg',1050,1400,'성탄축하예배 및 식사 안내 시안','The worship & meal flyer draft'],
- ['christmas-2026-prep-07.jpg',1400,1050,'2024년 성탄 초대장','The 2024 invitation']
+ ['christmas-2026-prep-07.jpg',1400,1050,'2024년 성탄 초대장','The 2024 invitation'],
+ ['christmas-2026-prep-09.jpg',1400,1050,'12일 준비모임, 다섯 명이 한 테이블에서 카드를 만드는 모습','Five friends making cards at one table'],
+ ['christmas-2026-prep-10.jpg',1400,1050,'웃으며 리스 재료를 고르는 준비모임','Picking wreath materials, laughing together'],
+ ['christmas-2026-prep-11.jpg',1400,1050,'글루건으로 리스를 붙이고 스티커를 다는 두 사람','Two volunteers gluing wreaths and labels'],
+ ['christmas-2026-prep-12.jpg',1400,1050,'반짝이 리스를 하나씩 완성하는 손길','Finishing tinsel wreaths one by one'],
+ ['christmas-2026-prep-13.jpg',1400,1050,'리본과 방울로 마무리하는 모습','Adding bows and bells'],
+ ['christmas-2026-prep-14.jpg',1050,1400,'모임에 함께 온 아이들','The children who came along'],
+ ['christmas-2026-prep-15.jpg',1050,1400,'완성한 리스 카드들을 들고 미소 짓는 봉사자','A volunteer smiling with her finished cards'],
+ ['christmas-2026-prep-16.jpg',1050,1400,'초대장과 리스 카드를 함께 들어 보이는 봉사자','Invitation and wreath card, side by side'],
+ ['christmas-2026-prep-17.jpg',1050,1400,'성탄축하예배 및 식사 초대장과 리스 카드','The worship & meal invitation with a wreath card'],
+ ['christmas-2026-prep-18.jpg',1050,1400,'초록 리스 카드와 초대장을 든 모습','A green wreath card with the invitation'],
+ ['christmas-2026-prep-19.jpg',1050,1400,'초대장을 받고 환하게 웃는 모습','A bright smile with the invitation']
+];
+// Step video: [step key,file,poster,width,height,label ko,label en]
+export const PREP_VIDEOS=[
+ ['meeting','christmas-2026-prep-meeting.mp4','christmas-2026-prep-meeting-poster.jpg',1280,720,'12일 준비모임 영상','Video from the Dec 12 meeting']
 ];
 // [key,step ko,step en,line ko,line en,photo indexes]
 export const PREP_STEPS=[
@@ -21,13 +36,16 @@ export const PREP_STEPS=[
  ['decorate','꾸미기','Decorate','펜과 리본, 작은 장식으로 저마다의 마음을 더했어요.','Pens, ribbons and little gems added each heart.',[4]],
  ['done','완성','Ready','서로 다른 말씀 500장이 거리로 나갈 준비를 마쳤어요.','500 cards, each a different verse, ready for the streets.',[5]],
  ['flyer','안내 시안','Flyer','예배와 식사로 초대하는 안내문도 함께 만들었어요.','An invitation to worship and the meal, too.',[6]],
+ ['meeting','12일 모임','Dec 12','12일, 아이들까지 한자리에 모여 웃음 속에 손을 보탰어요.','On Dec 12, children and all, we gathered and lent a hand.',[8,9,10,11,12,13]],
+ ['wreath','리스 카드','Wreaths','반짝이 리스 카드에 초대장을 곁들여 이웃에게 건넵니다.','Tinsel wreath cards travel with each invitation.',[14,15,16,17,18]],
  ['2024','2024년','2024','2년 전에도 같은 마음으로 이웃을 초대했어요.','Two years ago we invited our neighbors the same way.',[7]]
 ];
 export function renderPrepPhotos(english=false){
  const t=(ko,en)=>english?en:ko;
  const tabs=PREP_STEPS.map(([k,ko,en],i)=>'<button type="button" role="tab" id="photo-step-'+k+'" aria-controls="photo-panel-'+k+'" aria-selected="'+(i===0)+'" tabindex="'+(i===0?0:-1)+'" data-photo-step="'+k+'"><span class="xmas-step-no">'+String(i+1).padStart(2,'0')+'</span>'+esc(t(ko,en))+'</button>').join('');
- const panels=PREP_STEPS.map(([k,,,lko,len,idx],i)=>'<div role="tabpanel" id="photo-panel-'+k+'" aria-labelledby="photo-step-'+k+'" data-photo-panel="'+k+'"'+(i===0?'':' data-photo-later')+'><p class="xmas-step-line">'+esc(t(lko,len))+'</p><ul class="xmas-step-photos'+(idx.length>1?' multi':'')+'">'+
-  idx.map(n=>{const [f,w,h,ako,aen]=PREP_PHOTOS[n];return '<li><a href="'+PREP_PHOTO_BASE+f+'" target="_blank" rel="noopener"><img src="'+PREP_PHOTO_BASE+f+'" width="'+w+'" height="'+h+'" loading="lazy" decoding="async" alt="'+esc(t(ako,aen))+'"></a></li>';}).join('')+'</ul></div>').join('');
+ const panels=PREP_STEPS.map(([k,,,lko,len,idx],i)=>'<div role="tabpanel" id="photo-panel-'+k+'" aria-labelledby="photo-step-'+k+'" data-photo-panel="'+k+'"'+(i===0?'':' data-photo-later')+'><p class="xmas-step-line">'+esc(t(lko,len))+'</p><ul class="xmas-step-photos'+(idx.length>1?' multi':'')+(idx.length>3?' many':'')+'">'+
+  PREP_VIDEOS.filter(v=>v[0]===k).map(([,vf,vp,vw,vh,vko,ven])=>'<li class="xmas-step-video"><video controls playsinline preload="none" width="'+vw+'" height="'+vh+'" poster="'+PREP_PHOTO_BASE+vp+'" aria-label="'+esc(t(vko,ven))+'" data-photo-video><source src="'+PREP_PHOTO_BASE+vf+'" type="video/mp4"></video></li>').join('')+
+  idx.map(n=>{const [f,w,h,ako,aen]=PREP_PHOTOS[n];return '<li'+(h>w?' class="tall"':'')+'><a href="'+PREP_PHOTO_BASE+f+'" target="_blank" rel="noopener"><img src="'+PREP_PHOTO_BASE+f+'" width="'+w+'" height="'+h+'" loading="lazy" decoding="async" alt="'+esc(t(ako,aen))+'"></a></li>';}).join('')+'</ul></div>').join('');
  return '<section class="services christmas-photos" id="photos" data-christmas-panel data-christmas-photos><div class="xmas-photo-head"><p class="xmas-photo-kicker">✝ '+t('준비하는 사람들','Behind the invitations')+'</p><h2>'+t('관련사진','Photos')+'</h2></div>'+
   '<div class="xmas-photo-steps" data-christmas-photo-steps><div class="xmas-step-tabs" role="tablist" aria-label="'+t('준비 단계','Preparation steps')+'">'+tabs+'</div>'+panels+'</div></section>';
 }

@@ -10,10 +10,10 @@
 
   const intentSets = [
     { id:'all', label:'전체', query:'', preferred:[] },
-    { id:'community-ministry', label:'공동체 · 사역', query:'공동체 사역 교회 예배 말씀 성경 묵상 기도 사람 모임 연결', preferred:['church','community','bible','social'] },
-    { id:'business-growth', label:'비즈니스 · 성장', query:'비즈니스 성장 사업 경영 매장 마케팅 홍보 판매 쇼핑', preferred:['biz','marketing','mall','management','business'] },
-    { id:'knowledge-content', label:'지식 · 콘텐츠', query:'지식 콘텐츠 글 출판 책 연구 창작 소셜', preferred:['books','publishing','author','lab','social'] },
-    { id:'work-life', label:'일 · 생활', query:'일 생활 업무 프로젝트 삶 질문', preferred:['work','life','my'] },
+    { id:'community-ministry', label:'공동체 · 사역', query:'공동체 사역 교회 예배 말씀 성경 묵상 기도 사람 모임 연결 만남 동행', preferred:['church','community','bible','singles','social'] },
+    { id:'business-growth', label:'비즈니스 · 성장', query:'비즈니스 성장 사업 경영 매장 마케팅 홍보 판매 쇼핑 인쇄 명함 현수막 홈페이지', preferred:['biz','marketing','mall','print','homepage'] },
+    { id:'knowledge-content', label:'지식 · 콘텐츠', query:'지식 콘텐츠 글 출판 책 연구 창작 소셜 공방 제작', preferred:['books','publishing','author','lab','gongbang'] },
+    { id:'work-life', label:'일 · 생활', query:'일 생활 업무 프로젝트 삶 질문 AI 인공지능 통역 지원사업', preferred:['work','ai','life','my'] },
   ];
 
   const localeCopy = {
@@ -375,10 +375,10 @@
     if(!hero)return;
     const isKo=locale==='ko-KR';
     const choices=[
-      {id:'community',icon:'함',label:isKo?'공동체 · 사역':'Community & Ministry',description:isKo?'교회·말씀·모임·참여':'Church, Scripture, groups, participation',query:'공동체 사역 교회 예배 말씀 성경 묵상 사람 모임 참여',preferred:['church','community','bible','social']},
-      {id:'business',icon:'업',label:isKo?'사업 · 성장':'Business & Growth',description:isKo?'사업·매장·홍보·판매':'Business, stores, marketing, sales',query:'비즈니스 성장 사업 경영 매장 마케팅 홍보 판매 쇼핑',preferred:['biz','marketing','mall','business']},
-      {id:'content',icon:'글',label:isKo?'글 · 콘텐츠':'Writing & Content',description:isKo?'글쓰기·출판·콘텐츠 제작':'Writing, publishing, content creation',query:'글쓰기 출판 책 콘텐츠 창작 소셜',preferred:['books','publishing','author','social']},
-      {id:'research',icon:'연',label:isKo?'연구 · 배움':'Research & Learning',description:isKo?'연구·근거·교육·학습':'Research, evidence, education, learning',query:'연구 근거 실험 교육 학습 지식',preferred:['lab','books','bible']},
+      {id:'community',icon:'함',label:isKo?'공동체 · 사역':'Community & Ministry',description:isKo?'교회·말씀·모임·참여':'Church, Scripture, groups, participation',query:'공동체 사역 교회 예배 말씀 성경 묵상 사람 모임 참여 만남 동행',preferred:['church','community','bible','singles']},
+      {id:'business',icon:'업',label:isKo?'사업 · 성장':'Business & Growth',description:isKo?'사업·매장·홍보·판매':'Business, stores, marketing, sales',query:'비즈니스 성장 사업 경영 매장 마케팅 홍보 판매 쇼핑 인쇄 명함 현수막 전단 홈페이지',preferred:['biz','print','homepage','mall']},
+      {id:'content',icon:'글',label:isKo?'글 · 콘텐츠':'Writing & Content',description:isKo?'글쓰기·출판·콘텐츠 제작':'Writing, publishing, content creation',query:'글쓰기 출판 책 콘텐츠 창작 소셜 공방 만들기 제작',preferred:['books','publishing','author','gongbang']},
+      {id:'research',icon:'연',label:isKo?'연구 · 배움':'Research & Learning',description:isKo?'연구·근거·교육·학습':'Research, evidence, education, learning',query:'연구 근거 실험 교육 학습 지식 AI 인공지능 통역 지원사업',preferred:['ai','lab','books','bible']},
       {id:'work',icon:'일',label:isKo?'일 · 프로젝트':'Work & Projects',description:isKo?'업무·프로젝트·운영':'Work, projects, operations',query:'일 업무 프로젝트 운영 생활',preferred:['work','life','biz']},
       {id:'my',icon:'나',label:isKo?'내 활동':'My EKODI',description:isKo?'내 서비스와 활동 관리':'My services and activity',href:'/my'},
     ];

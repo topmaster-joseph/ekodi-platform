@@ -9,6 +9,14 @@ on:
       source_sha:
         required: true
         type: string
+      release_branch_ref:
+        required: false
+        type: string
+        default: ''
+      release_task_id:
+        required: false
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -86,6 +94,9 @@ jobs:
           path: .ekodi-control
 
       - name: EKODI AI Orchestration Gate
+        env:
+          EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
+          EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
         run: node "$GITHUB_WORKSPACE/.ekodi-control/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
       - name: Build and verify official UI and same-origin assets
         working-directory: marketing-source

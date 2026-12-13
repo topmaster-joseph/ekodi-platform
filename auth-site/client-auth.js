@@ -121,10 +121,12 @@ function safeReturn(raw){
       &&['/admin/site-admins','/admin/site-admins/','/admin/people','/admin/people/'].includes(target.pathname);
     // Guro resident petition (member history / committee admin) returns to its own same-origin page.
     const guroReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/guro'||target.pathname.startsWith('/guro/'));
+    // Shared QR attendance (/checkin) returns to the scanned check-in or staff QR page (EKODI-PRESENCE-QR-001).
+    const checkinReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/checkin'||target.pathname.startsWith('/checkin/'));
     // Regional admin workspaces (청계잇다·청계패스) send site=portal&direct=1 and must come back
     // to the admin page that asked for login, not the EKODI home (owner report 2026-12-08).
     const regionAdminReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&['/cheonggye/admin','/cgpass/admin'].some(root=>target.pathname===root||target.pathname.startsWith(root+'/'));
-    const internalEkodi=adminReturn||adminToolReturn||guroReturn||regionAdminReturn||(config.kind==='seonammedi'?seonammediCanonical:(config.kind==='cgma-client'?cgmaPlatform:(config.kind==='coop'?coopPlatform:sameCanonicalPath)));
+    const internalEkodi=adminReturn||adminToolReturn||guroReturn||regionAdminReturn||checkinReturn||(config.kind==='seonammedi'?seonammediCanonical:(config.kind==='cgma-client'?cgmaPlatform:(config.kind==='coop'?coopPlatform:sameCanonicalPath)));
     const trustedLegacy=target.origin!=='https://ekodi.kr'&&allowedOrigins.has(target.origin);
     // Short public paths (/mission, /church) are the canonical brand URLs since 2026-11-29; accept them as the same site.
     const missionShort=config.kind==='mission'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/mission'||target.pathname.startsWith('/mission/'));

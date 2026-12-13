@@ -2,6 +2,7 @@ import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
 import { handleCgmaAccounting, CGMA_ACCOUNTING_PATH } from './cgma-accounting-control.js';
+import { handleCgmaCheckin, CGMA_CHECKIN_PATH } from './cgma-checkin-api.js';
 
 const BASE = '/api/control/storage/google';
 const REDIRECT_URI = 'https://drive.ekodi.kr/api/control/storage/google/callback';
@@ -830,6 +831,13 @@ export async function handleGoogleDriveStorageControl(request, env) {
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
       // 원본 구글시트 동기화: 정회원 명단과 같은 에코디 기본 Google 연결로 읽고 쓴다.
       sheetsAccess:async workerEnv => (await cheonggyeAccess(workerEnv)).access,
+    });
+  }
+  // 청계면상인회 행사 현장 출석체크(QR): 공개 출석은 명단과 대조만 하고, 관리는 상인회 관리자 세션으로.
+  if (url.pathname.startsWith(`${BASE}${CGMA_CHECKIN_PATH}`)) {
+    return handleCgmaCheckin(request, env, {
+      base:BASE, json, adminSession:cheonggyeAdminSession,
+      rosterSource:async () => { const snapshot = await cheonggyeSnapshot(env); const stores = await cheonggyeStoreList(snapshot.access).catch(error => { console.error('CGMA checkin store registry unavailable', error?.message || error); return []; }); return { members:snapshot.members, stores }; },
     });
   }
   const isCheonggyeRoute = url.pathname.startsWith(`${BASE}/cheonggye-members`);

@@ -14,6 +14,8 @@ export async function routeGuroApex(request,env){
  if(url.hostname!=='ekodi.kr'||!/^\/guro(?:\/|$)/.test(url.pathname))return null;
  const root=url.pathname==='/guro'||url.pathname==='/guro/';
  const readOnly=['GET','HEAD'].includes(request.method);
+ // ADMIN-SITE-SCOPED-001: the site admin address /guro/admin opens this site's own admin (/guro/manage).
+ if(url.pathname==='/guro/admin'||url.pathname==='/guro/admin/')return new Response(null,{status:307,headers:{...safeHeaders,location:'/guro/manage'}});
  if(!paths.has(url.pathname)&&!cartoon.test(url.pathname))return new Response('구로마을 페이지를 찾을 수 없습니다.',{status:404,headers:{...safeHeaders,'content-type':'text/plain; charset=utf-8'}});
  if(root&&!readOnly)return new Response(null,{status:405,headers:{...safeHeaders,allow:'GET, HEAD'}});
  const unavailable=()=>root&&readOnly?infoPage(request):new Response('구로마을 온라인 접수 준비 중입니다.',{status:503,headers:{...safeHeaders,'content-type':'text/plain; charset=utf-8'}});

@@ -1,0 +1,18 @@
+/* SITE-ADMIN-HUB-001: 마이페이지 「관리」 탭의 사이트관리 메뉴 (EKODI-MOBILE-COMPACT-001: 좁은 여백·탭 버튼·단어 단위 줄바꿈) */
+.ekodi-admin-hub{display:grid;gap:8px;margin:4px 0 0;text-align:left;color:#172033}
+.ekodi-admin-hub[hidden]{display:none!important}
+.ekodi-admin-hub__top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.ekodi-admin-hub__title{font-size:16px;font-weight:800;word-break:keep-all}
+.ekodi-admin-hub__platform{color:#5b2ca0;font-size:13px;font-weight:700;text-decoration:none;word-break:keep-all}
+.ekodi-admin-hub__groups,.ekodi-admin-hub__items{display:flex;flex-wrap:wrap;gap:6px}
+.ekodi-admin-hub__items[hidden]{display:none!important}
+.ekodi-admin-hub__group,.ekodi-admin-hub__item{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 12px;border:1px solid #d4dbe6;border-radius:10px;background:#fff;color:#22324a;font:inherit;font-size:13px;font-weight:750;line-height:1.25;cursor:pointer;word-break:keep-all}
+.ekodi-admin-hub__group[aria-selected="true"]{background:#1f3c88;border-color:#1f3c88;color:#fff}
+.ekodi-admin-hub__items{padding:6px;border-radius:10px;background:#f2f5fa}
+.ekodi-admin-hub__item{min-height:34px;padding:5px 10px;font-size:12.5px;background:#fff}
+.ekodi-admin-hub__item[aria-selected="true"]{border-color:#1f3c88;color:#1f3c88;box-shadow:inset 0 -2px 0 #1f3c88}
+.ekodi-admin-hub__group:focus-visible,.ekodi-admin-hub__item:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.ekodi-admin-hub__frame{display:block;width:100%;min-height:520px;height:720px;border:1px solid #e1e6ee;border-radius:12px;background:#fff}
+.ekodi-admin-hub__frame[hidden]{display:none!important}
+.ekodi-admin-hub__note{margin:0;color:#667085;font-size:12px;word-break:keep-all}
+@media(max-width:620px){.ekodi-admin-hub{gap:6px}.ekodi-admin-hub__group{flex:1 1 calc(33% - 6px);min-height:42px;padding:6px 6px}.ekodi-admin-hub__item{flex:1 1 calc(50% - 6px);min-height:40px}.ekodi-admin-hub__frame{border-radius:8px;min-height:480px}}

@@ -208,6 +208,10 @@ async function wakeNextInLine(){
     }
   }catch(error){console.log(JSON.stringify({ok:true,action:'merge-turn-wake-skipped',reason:String(error?.message||error).slice(0,200)}))}
 }
+function awaitRequiredChecks(reason,pending){
+  console.log(JSON.stringify({ok:true,action:'await-required-checks',reason,pending,pr:pr?.number,branch,head:String(headSha||'').slice(0,12),resumeBy:'ci-or-gate-dispatch, continuity watchdog'}));
+  process.exit(0);
+}
 async function handOffConvergence(reason){
   const runs=await convergeRunsForHead();
   if(!mayHandOff(runs))fail('convergence hand-off limit reached on head '+headSha.slice(0,12)+' ('+runs+' runs): '+reason);
@@ -459,6 +463,9 @@ const controlApiTouched=changedFiles.some(file=>
   'deploy/manifests/control-api.worker.json',
   '.github/workflows/deploy-control-api.yml',
 ].includes(file));
+// MARKETING-PAGES-LANE-001: jadam-maru (Marketing AI source) releases are requested by
+// changing this trigger file; scheduled/manual runs on main cannot pass the release gate.
+const marketingPagesTouched=changedFiles.includes('.github/release-triggers/marketing-pages.txt');
 const marketingGrowthTouched=changedFiles.some(file=>[
   'mall-autonomous-profit-loop.js',
   'mall-growth-dashboard.js',
@@ -573,6 +580,26 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
   file==='.github/workflows/deploy-tenant-site-service-schema.yml'
 );
 // MNUBIZ-ALUMNI-MEMBERS-001: member roster schema is promoted through its own guarded lane.
+// SITE-ADMIN-REGISTRY-002 (owner approved 2026-12-13): site admin registry writes go through their own guarded lane.
+const siteAdminRegistrySchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261212233000_site_admin_registry_service_sites.sql'||
+  file==='scripts/deploy-site-admin-registry-schema.sh'||
+  file==='scripts/sql/site-admin-registry-postflight.sql'||
+  file==='.github/workflows/deploy-site-admin-registry-schema.yml'
+);
+// MISSION-TRIP-MODULE-001 (#12047): mission trip common module schema goes through its own guarded lane.
+const missionTripSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261213100000_mission_trip_module.sql'||
+  file==='supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql'||
+  file==='supabase/migrations/20261213150000_ekodi_travel_cohosts.sql'||
+  file==='supabase/migrations/20261213170000_ekodi_travel_org_codes.sql'||
+  // The lane's own PostgreSQL proofs: a fix to them must re-run the guarded lane (#12047).
+  file==='test/mission-trip-module.test.mjs'||
+  file==='test/ekodi-travel-hub.test.mjs'||
+  file==='scripts/deploy-mission-trip-schema.sh'||
+  file==='scripts/sql/mission-trip-postflight.sql'||
+  file==='.github/workflows/deploy-mission-trip-schema.yml'
+);
 const platformAdminContextsSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261206010000_platform_admin_single_rule.sql'||
   file==='scripts/deploy-platform-admin-site-contexts-schema.sh'||
@@ -700,7 +727,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // 에코디 공통본문 super-admin menu (2026-10-27) is a Site Core admin asset.
   ['common-scripture-admin.js','common-scripture-admin.css'].includes(file)||
   // The resident-council public page (/cgmurrc) is a Site Core static asset.
-  file==='cgmurrc.html'||
+  file==='cgmurrc.html'||['raonsiuteo.html','raonsiuteo.css','raonsiuteo-route.js'].includes(file)||
   // Static asset response headers (CSP, caching) ship with the Site Core build.
   file==='_headers'||
   // Control is a first-party Site Core surface, never a separate public Shell release.
@@ -718,7 +745,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // Search & promotion status tabs (aliases + recommended prompts) are a Site Core Admin asset.
   file==='promotion-status-admin.js'||
   // Site-by-site channel automation boards (CHANNEL-STATUS-BOARD-010) ship with Site Core Admin.
-  ['site-channel-boards-admin.js','channel-status-board-ui.js'].includes(file)||
+  ['site-channel-boards-admin.js','channel-status-board-ui.js','channel-center-tabs-ui.js'].includes(file)||
   // Growth OS summary and site-local automation tabs are Site Core assets.
   // A token-mediated orchestrator merge must dispatch their guarded release.
   ['growth-os-admin.js','growth-os-admin.css','tenant-automation-overview-ui.js','scripts/validate-admin-source.mjs'].includes(file)||
@@ -884,7 +911,7 @@ try{bundleLanes=lanesForChangedFiles(fileURLToPath(new URL('..',import.meta.url)
 const handDispatchedLanes=new Set([
   [cgmaApexTouched,'deploy-cgma-apex-edge.yml'],[spaceTouched,'deploy-space.yml'],[qtinOrderTouched,'deploy-qtin-order.yml'],
   [mallSiteTouched,'deploy-ekodi-mall.yml'],[booksTouched,'deploy-books.yml'],[publishingSiteTouched,'deploy-publishing.yml'],[labHomepageTouched,'deploy-ekodi-lab-homepage.yml'],[controlApiTouched,'deploy-control-api.yml'],
-  [marketingPublishingTouched,'deploy-marketing-publishing.yml'],[marketingGrowthTouched,'deploy-marketing-growth.yml'],[myTouched,'deploy-my.yml'],
+  [marketingPublishingTouched,'deploy-marketing-publishing.yml'],[marketingGrowthTouched,'deploy-marketing-growth.yml'],[marketingPagesTouched,'deploy-marketing-pages.yml'],[myTouched,'deploy-my.yml'],
   [accessApiTouched,'deploy-access-api.yml'],[identityApiTouched,'deploy-identity-api.yml'],[profileApiTouched,'deploy-profile-api.yml'],[singlesApiTouched,'deploy-singles-api.yml'],[independentBoardTouched,'deploy-independent-board.yml'],[aiControlTouched,'deploy-ai-control.yml'],
   [shellRuntimeTouched,'deploy-ekodi-shell.yml'],[churchApiTouched,'deploy-church-pastor-api.yml'],[churchPagesTouched,'deploy-ekodi-church-homepage.yml'],
   [sharedSiteTouched,'deploy-site-core.yml'],
@@ -958,6 +985,32 @@ async function dispatchPostMergeDeploys(){
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',
       workflow:'deploy-tenant-site-service-schema.yml',pr:pr.number,mergeSha,taskId,branch,
       authority:'ekodi-orchestrator'}));
+  }
+  if(siteAdminRegistrySchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('site-admin-registry-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('site-admin-registry-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('site-admin-registry-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-site-admin-registry-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('site-admin-registry-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-site-admin-registry-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(missionTripSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('mission-trip-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('mission-trip-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('mission-trip-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-mission-trip-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('mission-trip-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-mission-trip-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(platformAdminContextsSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
@@ -1270,6 +1323,14 @@ async function dispatchPostMergeDeploys(){
     if(!dispatch.r.ok)fail('Marketing Publishing deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-marketing-publishing.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
+  if(marketingPagesTouched){
+    const dispatch=await api('/actions/workflows/deploy-marketing-pages.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('Marketing AI Pages deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-marketing-pages.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
   if(marketingGrowthTouched){
     const dispatch=await api('/actions/workflows/deploy-marketing-growth.yml/dispatches',{
       method:'POST',
@@ -1448,10 +1509,14 @@ for(let cycle=0;cycle<180;cycle++){
   const failed=required.filter(k=>['failure','error'].includes(headStatuses.get(k)?.state));
   if(failed.length&&!await requiredChecksStillRunning(headSha))fail('required check failed on head '+headSha.slice(0,12)+': '+failed.join(', ')+'; fix and push to restart convergence');
   const pending=required.filter(k=>headStatuses.get(k)?.state!=='success');
-  if(pending.length){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
+  // CONVERGE-EXIT-ON-PENDING-001 (2026-12-13): measured 18:14Z — the read-only app budget had spent
+  // 4,608/5,000 in 43 min, all convergence GETs (~46 per run), mostly polling checks that were still
+  // running. CI and the orchestration gate already dispatch convergence when they turn green, and
+  // the 30-minute continuity watchdog is the net, so a run whose checks are still running now exits.
+  if(pending.length){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');awaitRequiredChecks('statuses-pending',pending)}
   // Commit statuses are compatibility signals. Before any protected merge
   // reconciliation, require the real GitHub Actions jobs on this exact head.
-  if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');await sleep(pendingPollDelayMs(cycle));continue}
+  if(!await verifiedCheckRuns(headSha)){if(await healStuckRequiredChecks(headSha))await handOffConvergence('stuck-required-check');awaitRequiredChecks('check-runs-pending',[])}
   if(constitutionProtectedFiles.length&&!(Array.isArray(p?.labels)?p.labels:[]).some(label=>label?.name===CONSTITUTION_APPROVAL_LABEL))fail('constitution owner approval required: protected files '+constitutionProtectedFiles.slice(0,8).join(', ')+' changed; the source PR needs the '+CONSTITUTION_APPROVAL_LABEL+' label and a passing constitution check before recovery carries it here');
 
   // CONVERGE-MERGE-TURN-001: a behind PR waits (without re-running CI) while an older

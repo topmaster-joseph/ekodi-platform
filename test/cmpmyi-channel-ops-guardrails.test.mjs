@@ -49,18 +49,18 @@ test('channel workspace follows status quick-action list detail ordering on ever
   assert.match(script,/storePublishPolicyForm/);
   for(const store of CMPMYI_STORES){
     const page=await storeAdminPage({...store,id:store.slug,brand:store.short,pathname:'/'+store.slug+'/admin/publishing'}).text();
-    assert.match(page,/채널 · 자동게시/);
+    assert.match(page,/채널관리/);
     assert.match(page,/store-admin\.css\?v=20261028-today-board-v1/);
     assert.match(page,/store-admin\.js\?v=20261028-today-board-v1/);
   }
 });
 
 test('cmpmyi channel publishing opens the real management workspace without a second card click',async()=>{
-  assert.ok(CMPMYI_COMMON_MENU.some(([key,label])=>key==='publishing'&&label==='채널 · 자동게시'));
+  assert.ok(CMPMYI_COMMON_MENU.some(([key,label])=>key==='publishing'&&label==='채널관리'));
   const shell=await storePortfolioAdminPage().text();
   assert.match(shell,/\/cmpmyi\/admin\/panel\/publishing/);
   const panel=await storePortfolioAdminPanelPage('publishing').text();
-  assert.match(panel,/채널 · 자동게시/);
+  assert.match(panel,/채널관리/);
   assert.match(panel,/data-cmpmyi-direct-workspace="publishing"/);
   assert.match(panel,/class="direct-frame"/);
   assert.match(panel,/\/jadam\/admin\/publishing\?embed=cmpmyi/);
@@ -70,9 +70,9 @@ test('cmpmyi channel publishing opens the real management workspace without a se
   assert.match(panel,/data-direct-section="publishing"/);
   assert.doesNotMatch(panel,/data-direct-section="connections"/);
   assert.doesNotMatch(panel,/data-direct-section="marketing"/);
-  assert.doesNotMatch(panel,/aria-label="채널 · 자동게시 통합관리 브랜드 선택"/);
+  assert.doesNotMatch(panel,/aria-label="채널관리 통합관리 브랜드 선택"/);
   // Compact header: one toolbar line carries title + brands; no stacked eyebrow/description/help rows.
-  assert.match(panel,/<h1 class="direct-title"[^>]*>채널 · 자동게시<\/h1>/);
+  assert.match(panel,/<h1 class="direct-title"[^>]*>채널관리<\/h1>/);
   assert.doesNotMatch(panel,/COMMON MANAGEMENT|class="help"|class="head"/);
   assert.match(panel,/\/cmpmyi\/admin\/panel\.js/);
 });

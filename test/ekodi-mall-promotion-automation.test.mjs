@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { campaignKey, fallbackContent, kstParts, mallPromotionAutomationEnabled, MALL_PROMOTION_DEFAULTS } from '../mall-promotion-automation.js';
+import { gatesUnreachableBy, tomlCrons } from '../scripts/scheduled-cadence-contract.mjs';
+import { SCHEDULED_GATES } from '../marketing-publishing-worker.js';
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -70,8 +72,15 @@ test('growth entry exports its RPC entrypoint and uses only the canonical shared
   assert.match(loop,/mallPromotionAutomationEnabled\(env\)/);
   assert.match(wrangler,/main = "marketing-growth-entry.js"/);
   assert.match(entry,/export \{ MarketingGrowthPublisher \} from '\.\/marketing-growth-worker\.js';/);
-  assert.match(wrangler,/crons = \[\]/);
-  assert.match(publishConfig,/crons = \["\* \* \* \* \*"\]/);
+  // 뜻은 "성장 Worker 는 자기 크론을 갖지 않고 공용 발행 크론을 탄다" 이다.
+  // 발행 크론 문자열을 글자 그대로 못박으면 그 주기를 영원히 얼린다(2026-12-12
+  // 조절기가 여기서 막혔다). 그래서 공용 크론이 하나라는 것과, 성장 주기가 그
+  // 크론으로 실제 도달 가능하다는 것만 지킨다.
+  assert.deepEqual(tomlCrons(wrangler), [], 'the Growth worker owns no cron of its own');
+  const publishCrons = tomlCrons(publishConfig);
+  assert.equal(publishCrons.length, 1, 'one shared publishing cron');
+  assert.deepEqual(gatesUnreachableBy(publishCrons[0], { growthCycle: SCHEDULED_GATES.growthCycle }), [],
+    'the growth cycle must be reachable from the shared publishing cron ' + publishCrons[0]);
   assert.match(publisher,/runGrowthCycle/);
   assert.match(publisher,/getUTCMinutes\(\) % 20 === 5/);
 });

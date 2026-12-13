@@ -110,7 +110,7 @@ export function classifyLifecycle(s,{slump=null}={}){
  */
 export function computeEti(input={},{weights=DEFAULT_WEIGHTS,now=new Date()}={}){
   const year=new Date(now).getUTCFullYear();
-  const att=sumSeries([input.attention?.ko,input.attention?.en]);
+  const att=sumSeries(Object.values(input.attention||{}));
   const attRates=att?changeRates(att):null;
   // Relative search interest (Naver DataLab, max=100) joins velocity/acceleration/persistence
   // only; it has no absolute level, so interest stays on Wikipedia views.
@@ -118,9 +118,9 @@ export function computeEti(input={},{weights=DEFAULT_WEIGHTS,now=new Date()}={})
   const avg=a=>{const v=a.filter(x=>x!=null&&Number.isFinite(x));return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
   const newsRates=input.news?changeRates(input.news):null;
   const research=[['openalex',input.research,'연구 논문(OpenAlex)'],['arxiv',input.preprints,'프리프린트(arXiv)'],['github',input.repos,'공개 저장소(GitHub)']].filter(([,y])=>y);
-  const available={wikiKo:!!input.attention?.ko?.length,wikiEn:!!input.attention?.en?.length,naver:!!naver,news:!!input.news?.length,research:research.length>0};
+  const available={...Object.fromEntries(Object.entries(input.attention||{}).map(([l,s])=>['wiki_'+l,!!s?.length])),naver:!!naver,news:!!input.news?.length,research:research.length>0};
   const perSource=[];
-  for(const [id,s] of [['wikiKo',input.attention?.ko],['wikiEn',input.attention?.en]]){const r=s?.length?changeRates(s):null;if(r)perSource.push({id,velocity:r.velocity})}
+  for(const [l,s] of Object.entries(input.attention||{})){const r=s?.length?changeRates(s):null;if(r)perSource.push({id:l==='ko'?'wikiKo':l==='en'?'wikiEn':'wiki_'+l,velocity:r.velocity})}
   if(naverRates)perSource.push({id:'naver',velocity:naverRates.velocity});
   if(newsRates)perSource.push({id:'news',velocity:newsRates.velocity});
   const researchScores=[];

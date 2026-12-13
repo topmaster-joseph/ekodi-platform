@@ -60,7 +60,7 @@ body .header .head-tel{display:inline-flex!important;align-items:center!importan
 body .header .head-tel span{font-size:.8em!important}
 /* bbqcg-header-no-overlap: logo and phone never shrink under each other */
 body .header .logo,body .header .head-tel{flex:0 0 auto!important}
-body .header .head-tel{margin:0 auto 0 4px!important}
+body .header .head-tel{margin:0 auto!important} /* phone centred between store name and menu */
 body .header .nav{flex:0 1 auto!important;gap:16px!important;font-size:13px!important}
 body .header .nav>a,body .header .bbqcg-account-slot{flex:0 0 auto!important}
 body .header .nav a,body .header .bbqcg-account-slot a,body .header .bbqcg-account-slot span{font-size:13px!important}

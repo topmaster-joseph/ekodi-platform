@@ -1,14 +1,19 @@
 import {isSeasonalOperationsPath,seasonalOperationsResponse} from './seasonal-workforce/operations-api.mjs';
 import { isSeasonalPortalPath, seasonalPortalResponse } from './seasonal-workforce/route.mjs';
 import { routeCooperative, cooperativeLocatorGuard } from './cooperative-control.js';
+import { routeRaonsiuteoPublic } from './raonsiuteo-route.js';
 import { isCgmaAiEducationPath, routeCgmaAiEducation } from './cgma-ai-education-route.js';
 import { isFactChatPortalPath, routeFactChatPortal } from './factchat-portal-route.js';
 import { isMeritPath, routeMerit } from './merit-route.js';
 import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-festival-route.js';
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
+import { isCgmaCheckinPath, routeCgmaCheckin } from './cgma-checkin-route.js';
+import { isCgmaMyPath, routeCgmaMy, cgmaAdminHandoff } from './cgma-my-route.js';
 import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
+import { isEkodiPolicyPath, routeEkodiPolicy } from './ekodi-policy-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
+import { isCheckinPath, routeCheckin } from './checkin-route.js';
 import { isChurchesPath, routeChurches } from './churches-route.js';
 import { isChurchPreviewPath, routeChurchPreview } from './church-preview-route.js';
 import { isStatsPath, routeStats } from './stats-route.js';
@@ -100,6 +105,8 @@ import { applyCspReportOnly, handleCspReport, isCspReportPath } from './csp-repo
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withNewsletterLink } from './newsletter-link-guarantee.js';
+import { withSiteMemberMenu } from './site-member-menu-guarantee.js';
+import { withSiteMenuClose } from './site-menu-close-guarantee.js';
 import { withPublicEdgeCache } from './public-edge-cache.js';
 import { applyTrafficResponsePolicy, assessTrafficTier, recordTrafficOutcome, trafficRequestGuard } from './traffic-governor.js';
 // EKODI-EDGE-TRAFFIC-SHIELD-001: fetch() isolates a flooding client before the site-wide tier assessment.
@@ -595,11 +602,17 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCgmaAiEducationPath(url.pathname))return routeCgmaAiEducation(request,env);
     if(host===PUBLIC_HOST&&isCgmaMotorFestivalPath(url.pathname))return routeCgmaMotorFestival(request,env);
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
+    if(host===PUBLIC_HOST&&isCgmaCheckinPath(url.pathname))return routeCgmaCheckin(request,env);
+    if(host===PUBLIC_HOST&&isCgmaMyPath(url.pathname))return routeCgmaMy(request,env);
     // 국무회의 이력·실시간(공개): 페이지는 공통 헤더·푸터(방문통계 포함)를 입히고, API·자산은 그대로 돌려준다.
     if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
+    // 에코디정책(#12258, 공개·읽기 전용): 정책 화면에는 공통 헤더·푸터(방문통계 포함)를 입히고 API·자산은 그대로 돌려준다.
+    if(host===PUBLIC_HOST&&isEkodiPolicyPath(url.pathname)){const policy=await routeEkodiPolicy(request,env,ctx);return injectEkodiShell(policy,'ekodi','public');}
     // 모두의 AI 대응 진행현황·지역교육(공개, 읽기 전용): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isModuAiStatusPath(url.pathname)){const moduAi=await routeModuAiStatus(request);return injectEkodiShell(moduAi,'ekodi','public');}
     // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    // 공통 QR 출석체크(EKODI-PRESENCE-QR-001): 회원 체크인·관리자 QR 화면. 출석 데이터는 Presence API가 권한을 검증한다.
+    if(host===PUBLIC_HOST&&isCheckinPath(url.pathname))return routeCheckin(request);
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
     // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
     if(host===PUBLIC_HOST&&isChurchPreviewPath(url.pathname))return routeChurchPreview(request);
@@ -615,6 +628,7 @@ async function routePlatform(request,env,ctx){
     if(SEONAMMEDI_HOSTS.has(host)&&['GET','HEAD'].includes(request.method))return routeSeonamMediDomain(request,env);
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isPyeonggongmokPath(url.pathname))return routePyeonggongmokStatic(request,env);
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmurrcStaticPath(url.pathname))return routeCgmurrcStatic(request,env);
+    if(host===PUBLIC_HOST){const raon=await routeRaonsiuteoPublic(request,env,{host});if(raon)return raon;}
     if(host===PUBLIC_HOST&&(url.pathname==='/api/finance'||url.pathname.startsWith('/api/finance/')))return routeTaxFinance(request,env,ctx);
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){const adminTarget=legacyAdminAliasTarget(url.pathname);if(adminTarget){const target=new URL(request.url);target.pathname=adminTarget;return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'admin-canonical-handoff'}})}}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
@@ -833,6 +847,10 @@ async function routePlatform(request,env,ctx){
           return request.method==='GET'?decorateDiscoveryResponse(response,url.pathname):response;
         }
         if(isWorkspaceAdminAssetPath(url.pathname))return legacyPlatformRouter.fetch(request,env,ctx);
+        // 상인회 전용 업무 화면은 마이페이지 탭으로(2026-12-13). 마이페이지 프레임(embed=my)에는 머리·메뉴 없이 본문만.
+        // SITE-ADMIN-HUB-001: 교회·선교회 마이페이지 「관리」 탭 프레임(embed=my)에는 관리자 머리·왼쪽 메뉴 없이 본문만(권한 확인은 그대로).
+        if(['GET','HEAD'].includes(request.method)&&url.searchParams.get('embed')==='my'&&/^\/(?:ekodichurch|ekodimission|mission)\/admin\/[a-z0-9-]+\/?$/i.test(url.pathname)&&isWorkspaceAdminPath(url.pathname))return workspaceAdminPage(url.pathname,{embed:true});
+        if(['GET','HEAD'].includes(request.method)&&url.pathname.startsWith('/cgma/admin/')){const cg=cgmaAdminHandoff(url);if(cg?.response)return cg.response;if(cg?.embed)return workspaceAdminPage(url.pathname,{embed:true});}
         if(isWorkspaceAdminPath(url.pathname))return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
       }
       if(['GET','HEAD'].includes(request.method)&&isEkodiIndexNowKeyPath(url.pathname))return ekodiIndexNowKeyResponse();
@@ -947,6 +965,18 @@ const ekodiSharedSiteEntry={
       try{signPage=await routeCgmaEdocSign(request,env)}catch(error){record(500);throw error}
       return finalize(signPage);
     }
+    // The CGMA event check-in (QR) pages follow the same rule: own route policy, never the publication page.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&isCgmaCheckinPath(incomingUrl.pathname)){
+      let checkinPage;
+      try{checkinPage=await routeCgmaCheckin(request,env)}catch(error){record(500);throw error}
+      return finalize(checkinPage);
+    }
+    // The CGMA My page (상인회 마이페이지, 업무 메뉴 탭) follows the same rule.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&isCgmaMyPath(incomingUrl.pathname)){
+      let myPage;
+      try{myPage=await routeCgmaMy(request,env)}catch(error){record(500);throw error}
+      return finalize(myPage);
+    }
     // The CGMA member accounting page (login-gated, data via member token) follows the same rule:
     // Shared Site serves it directly, never the CGMA publication maintenance page.
     if(resolvedHost(request,env)===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmaAccountingMemberPath(incomingUrl.pathname)){
@@ -987,4 +1017,4 @@ const ekodiSharedSiteEntry={
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.
 // EKODI-NEWSLETTER-MODULE-001: 소식지 등록 사이트 페이지에 '소식지' 연결 스크립트를 보장한다.
-export default withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry));
+export default withSiteMemberMenu(withSiteMenuClose(withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry))));

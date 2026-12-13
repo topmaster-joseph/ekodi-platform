@@ -1,6 +1,7 @@
 import './platform-maturity-admin.js';
 import './domain-control-admin.js';
 import './homepage-subscriptions-admin.js';
+import './participation-admin.js';
 import './admin-menu-templates.js';
 import './admin-governance-policy.js';
 import './admin-service-handoffs.js';
@@ -47,6 +48,8 @@ export const ADMIN_MENUS = Object.freeze([
   { id: 'platform-content', group: 'services', labels: { ko: '플랫폼 콘텐츠 서비스', en: 'Platform Content Services' }, sections: ['books', 'common-scripture', 'devotional', 'social', 'work'] },
   { id: 'activity-points', group: 'services', labels: { ko: '활동포인트 운영', en: 'Activity Points' }, sections: ['points'] },
   { id: 'homepage-subscriptions', group: 'services', labels: { ko: '홈페이지 구독 신청', en: 'Homepage Subscriptions' }, sections: ['homepage-subscriptions'] },
+  // EKODI-PARTICIPATION-001: 사이트 선택 상자로 사이트별 QR 출석 접수 현황 파악·관리.
+  { id: 'participation', group: 'services', labels: { ko: '참여관리', en: 'Participation' }, sections: ['participation'] },
   { id: 'revenue', group: 'finance', labels: { ko: '결제·정산', en: 'Payments & Settlement' }, sections: ['finance', 'paylink'] },
   { id: 'usage', group: 'finance', labels: { ko: '사용량·비용', en: 'Usage & Cost' }, sections: ['api-cost'] },
   { id: 'infrastructure-costs', group: 'finance', labels: { ko: '비용·인프라 관리', en: 'Infrastructure & Billing' }, sections: ['infra-costs'] },
@@ -102,7 +105,7 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'search-visibility', group: 'ai', icon: '◎', labels: { ko: '검색노출 현황', en: 'Search Visibility' }, superAdminOnly: true },
   // Aliases of the MarketingAI '게시 · 홍보' console and the channel registry (promotion-status-admin.js).
   { id: 'promotion-autopost', group: 'ai', icon: '↗', delegateSection: 'marketing-ai', labels: { ko: '홍보 자동게시 현황', en: 'Promotion Autopost Status' } },
-  { id: 'promotion-channels', group: 'ai', icon: '◌', delegateSection: 'social-accounts', labels: { ko: '홍보 채널 연결', en: 'Promotion Channel Connections' } },
+  { id: 'promotion-channels', group: 'ai', icon: '◌', delegateSection: 'social-accounts', labels: { ko: '사이트별 채널관리', en: 'Channels by Site' } },
   { id: 'points', group: 'services', icon: 'P', labels: { ko: '사이트별 활동포인트', en: 'Site Activity Points' }, superAdminOnly: true, risk: 'high' },
   { id: 'ai-membership', group: 'ai', icon: '◈', labels: { ko: '사용자 AI 등급·한도', en: 'User AI Tiers & Limits' }, risk: 'high' },
 
@@ -131,6 +134,7 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'maturity', group: 'ops', icon: 'M5', labels: { ko: '플랫폼 성숙도', en: 'Platform Maturity' }, superAdminOnly: true },
   { id: 'domain-control', group: 'ops', icon: '◎', labels: { ko: '도메인 관제', en: 'Domain Monitoring' }, superAdminOnly: true },
   { id: 'homepage-subscriptions', group: 'services', icon: '▦', labels: { ko: '홈페이지 구독 신청', en: 'Homepage Subscriptions' }, superAdminOnly: true },
+  { id: 'participation', group: 'services', icon: '✓', labels: { ko: '참여관리', en: 'Participation' }, superAdminOnly: true },
   { id: 'services', group: 'ops', icon: '▦', labels: { ko: '서비스·지표', en: 'Services & Metrics' }, internal: true },
   { id: 'policies', group: 'accounts', icon: '§', labels: { ko: '정책 내부경로', en: 'Policy Internal Route' }, internal: true },
 

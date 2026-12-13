@@ -26,7 +26,7 @@ test('C2 owner-approved Church source target is versioned, explicit and separate
   assert.equal(amendment.approvedBy,constitution.changeControl.owner);
   assert.equal(amendment.constitutionVersion,'1.27.7','church amendment is a historical record of the version it introduced');
   assert.equal(serviceCreationEvidence.policyVersion,constitution.version);
-  assert.equal(Object.keys(serviceCreationEvidence.records||{}).length,0,'Church source move must not register a new user-facing service');
+  assert.ok(!Object.keys(serviceCreationEvidence.records||{}).some(id=>/church/.test(id)),'Church source move must not register a new user-facing service'); // 2026-12-13: unrelated services (print, homepage, singles, ai, gongbang) were registered with their own evidence
   assert.equal(policy.canonicalRepository,'topmaster-joseph/ekodi-platform');
   assert.equal(policy.canonicalSourcePath,'sites/ekodi-church');
   assert.equal(policy.approvalStatus,'owner-approved-guarded-transition');

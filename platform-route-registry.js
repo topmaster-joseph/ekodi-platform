@@ -1,7 +1,7 @@
 export const PLATFORM_ROUTE_REGISTRY=Object.freeze({
   canonical:Object.freeze(['admin','my','auth','api','mcp','webhooks','health','connect']),
   platformServices:Object.freeze([
-    'ai','author','bible','biz','books','business','cabinet','cafe','church','churches','cloud','community','cmpmyi','delivery','dev','developer','edu','education','energy','ekodilab','ekodimall','ekodimission','ekodipay','event','experience','finance-api','give','gongbang','history','homepage','insurance','invest','journal','lab','life','live','local-commerce','login','logout','mail','mall','management','marketing','marketing-api','marketing-connect-api','marketing-publish-api','media','merit','messenger','mission','modu-ai','money','o2o','office','pay','personal-finance-api','pillars','preview','print','promotion','privacy','publish','publishing','research','shell','singles','social','stats','status','storage','stores','support','tax','terms','trade','trend','try','video','volunteer','work','workspace-api','www','sms'
+    'ai','author','bible','biz','books','business','cabinet','cafe','church','churches','cloud','community','checkin','cmpmyi','delivery','dev','developer','edu','education','energy','ekodilab','ekodimall','ekodimission','ekodipay','event','experience','finance-api','give','gongbang','history','homepage','insurance','invest','journal','lab','life','live','local-commerce','login','logout','mail','mall','management','marketing','marketing-api','marketing-connect-api','marketing-publish-api','media','merit','messenger','mission','modu-ai','money','o2o','office','pay','personal-finance-api','pillars','policy','preview','print','promotion','privacy','publish','publishing','research','shell','singles','social','stats','status','storage','stores','support','tax','terms','trade','travel','trend','try','video','volunteer','work','workspace-api','www','sms'
   ]),
   retiredIdentityPrefixes:Object.freeze(['group','org','personal','project','space','user']),
 });
@@ -39,6 +39,8 @@ export const PLATFORM_EXECUTION_SURFACES=Object.freeze([
   Object.freeze({id:'publishing',prefix:'/publishing',binding:'PUBLISHING',virtualHost:platformHost('publishing')}),
   Object.freeze({id:'social',prefix:'/social',binding:'SOCIAL',virtualHost:platformHost('social')}),
   Object.freeze({id:'volunteer',prefix:'/volunteer',binding:'SPACE',preservePrefix:true,basePathAware:true}),
+  // EKODI Travel hub (#12047 step 1): planning/collaboration hub across church and mission trips.
+  Object.freeze({id:'travel',prefix:'/travel',binding:'SPACE',preservePrefix:true,basePathAware:true}),
   Object.freeze({id:'space',prefix:'/space',binding:'SPACE',virtualHost:platformHost('space')}),
   Object.freeze({id:'storage',prefix:'/storage',binding:'STORAGE',virtualHost:platformHost('drive'),basePathAware:true}),
   Object.freeze({id:'support',prefix:'/support',binding:'SUPPORT',preservePrefix:true,basePathAware:true}),

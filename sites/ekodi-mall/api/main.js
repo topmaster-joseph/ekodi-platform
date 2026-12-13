@@ -26,5 +26,5 @@ export class EkodiPayDigitalGateway extends WorkerEntrypoint {
   async readiness(input) { return settle(Promise.resolve().then(() => gatewayReadiness(this.env, digitalGatewayInput(this.env, input)))); }
   async clientKey(input) { return settle(Promise.resolve().then(() => gatewayClientKey(this.env, digitalGatewayInput(this.env, input)))); }
   async confirm(input) { return settle(Promise.resolve().then(() => gatewayConfirm(this.env, digitalGatewayInput(this.env, input)))); }
-  async getPayment(input) { return settle(Promise.resolve().then(() => gatewayGetPayment(this.env, digitalGatewayInput(this.env, input)))); }
+  async getPayment(input) { return settle(Promise.resolve().then(() => gatewayGetPayment(this.env, digitalGatewayInput(this.env, input, { operation: 'existing' })))); }
 }

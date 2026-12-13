@@ -18,7 +18,8 @@ test('identities are never inferred from camera headcounts',()=>{
 });
 test('server validates every request and tenant',()=>{
   assert.match(edge,/auth\/v1\/user/);
-  assert.match(edge,/new Set\(\['ekodi-church','ekodimission'\]\)/);
+  // EKODI-PARTICIPATION-001 (2026-12-13): rostered sites join the same tenant-checked Presence engine.
+  assert.match(edge,/new Set\(\['ekodi-church','ekodimission','cgma','ekodibiz','mnubiz'\]\)/);
   assert.match(rpc,/presence_staff_allowed\(v_tenant,p_actor\)/);
   assert.match(rpc,/coalesce\(auth\.jwt\(\)->>'role',''\) <> 'service_role'/);
 });

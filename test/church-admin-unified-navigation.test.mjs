@@ -33,34 +33,48 @@ test('single church navigation registry owns all common and dedicated routes exa
   assert.equal(service.scope,'common');
   assert.deepEqual(service.tabs.map(item=>item.key),['services']);
 });
-test('church top tabs link to original owner paths and keep the active page visible',()=>{
+const groupLinks=root=>root.children.filter(item=>item.dataset.adminNavGroup);
+const headingsOf=root=>root.children.filter(item=>item.className==='church-admin-nav-heading').map(item=>item.textContent);
+const COMMON=CHURCH_ADMIN_MENU.filter(group=>group.scope==='common');
+const DEDICATED=CHURCH_ADMIN_MENU.filter(group=>group.scope==='dedicated');
+test('SITE-MY-DEDICATED-MENU-001: dedicated pages show the My page dedicated menu, not the common admin menu',()=>{
   const root=node(),tabsRoot=node();
   const original=globalThis.document;
-  globalThis.document={createElement:()=>node()};
+  globalThis.document={createElement:()=>node(),documentElement:{dataset:{}}};
   try{
     mountChurchAdminNavigation({root,tabsRoot,groups:CHURCH_ADMIN_MENU,
       activeKey:'care',activeOwner:'church',canView:()=>true});
+    assert.equal(globalThis.document.documentElement.dataset.ekodiAdminMenuContext,'my');
+    assert.deepEqual(headingsOf(root),['마이페이지 · 전용메뉴','공통메뉴']);
     const headings=root.children.filter(item=>item.className==='church-admin-nav-heading');
-    assert.deepEqual(headings.map(item=>item.textContent),['공통메뉴','전용메뉴']);
     assert.equal(headings[0].attributes['role'],'heading');
     assert.equal(headings[0].attributes['aria-level'],'2');
-    assert.equal(root.children[1].dataset.adminNavGroup,'services','service settings must be first inside common menu');
-    assert.equal(root.children.filter(item=>item.dataset.adminNavGroup==='services').length,1);
-    const dedicatedIndex=root.children.indexOf(headings[1]);
-    assert.ok(dedicatedIndex>1);
-    assert.ok(root.children.slice(1,dedicatedIndex).every(item=>CHURCH_ADMIN_MENU.find(group=>group.id===item.dataset.adminNavGroup)?.scope==='common'));
-    assert.ok(root.children.slice(dedicatedIndex+1).every(item=>CHURCH_ADMIN_MENU.find(group=>group.id===item.dataset.adminNavGroup)?.scope==='dedicated'));
-    const links=root.children.filter(item=>item.href);
-    assert.equal(links.find(item=>item.dataset.adminNavGroup==='people').href,'/ekodichurch/admin/care');
-    assert.equal(links.filter(item=>item.dataset.adminNavGroup==='people').length,1);
+    const groups=groupLinks(root).map(item=>item.dataset.adminNavGroup);
+    assert.deepEqual(groups,['my-home',...DEDICATED.map(group=>group.id),'admin-common']);
+    assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='my-home').href,'/ekodichurch/my/');
+    assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='admin-common').href,'/ekodichurch/admin/services');
+    assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='people').href,'/ekodichurch/admin/care');
     assert.equal(tabsRoot.hidden,false);
     assert.deepEqual(tabsRoot.children.map(item=>item.dataset.adminDetail),['people','attendance','care']);
     assert.equal(tabsRoot.children.find(item=>item.dataset.adminDetail==='care').attributes['aria-current'],'page');
     assert.equal(tabsRoot.children.find(item=>item.dataset.adminDetail==='attendance').href,'/ekodichurch/admin/attendance');
+  }finally{globalThis.document=original}
+});
+test('SITE-MY-DEDICATED-MENU-001: common admin pages show only the common menu plus one My page handoff',()=>{
+  const root=node(),tabsRoot=node();
+  const original=globalThis.document;
+  globalThis.document={createElement:()=>node(),documentElement:{dataset:{}}};
+  try{
     mountChurchAdminNavigation({root,tabsRoot,groups:CHURCH_ADMIN_MENU,
       activeKey:'services',activeOwner:'workspace',canView:()=>true});
+    assert.equal(globalThis.document.documentElement.dataset.ekodiAdminMenuContext,'admin');
+    assert.deepEqual(headingsOf(root),['공통메뉴','전용메뉴']);
+    const groups=groupLinks(root).map(item=>item.dataset.adminNavGroup);
+    assert.equal(groups[0],'services','service settings must be first inside common menu');
+    assert.deepEqual(groups,[...COMMON.filter(g=>g.id==='services'),...COMMON.filter(g=>g.id!=='services')].map(g=>g.id).concat('my-dedicated'));
+    for(const group of DEDICATED)assert.ok(!groups.includes(group.id),'dedicated menu must move to My page: '+group.id);
+    assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='my-dedicated').href,'/ekodichurch/my/#site-member-menu');
     assert.equal(tabsRoot.hidden,true,'single-action group should not waste space on tabs');
-    assert.equal(root.children.filter(item=>item.dataset.adminNavGroup==='services').length,1);
     assert.equal(root.children.find(item=>item.dataset.adminNavGroup==='services').href,'/ekodichurch/admin/services');
   }finally{globalThis.document=original}
 });
@@ -70,10 +84,15 @@ test('role filtering never includes forbidden destinations or constructs a misle
   try{
     mountChurchAdminNavigation({root,tabsRoot,groups:CHURCH_ADMIN_MENU,
       activeKey:'worship',activeOwner:'church',canView:tab=>tab.key==='worship'});
-    assert.deepEqual(root.children.filter(item=>item.href).map(item=>item.href),['/ekodichurch/my/?tab=prep']);
-    assert.deepEqual(root.children.filter(item=>item.className==='church-admin-nav-heading').map(item=>item.textContent),['전용메뉴'],'restricted roles must not see an empty Common Menu');
+    assert.deepEqual(root.children.filter(item=>item.href).map(item=>item.href),['/ekodichurch/my/','/ekodichurch/my/?tab=prep']);
+    assert.deepEqual(headingsOf(root),['마이페이지 · 전용메뉴'],'restricted roles must not see an empty Common Menu');
     assert.equal(tabsRoot.children.length,0);
     assert.equal(tabsRoot.hidden,true);
+    // A role without any dedicated menu gets no My page handoff on common pages.
+    mountChurchAdminNavigation({root,tabsRoot,groups:CHURCH_ADMIN_MENU,
+      activeKey:'chrome',activeOwner:'church',canView:tab=>tab.key==='chrome'});
+    assert.deepEqual(headingsOf(root),['공통메뉴']);
+    assert.ok(!root.children.some(item=>item.dataset.adminNavGroup==='my-dedicated'));
   }finally{globalThis.document=original}
 });
 test('both existing admin runtimes project the same registry without changing ownership',async()=>{
@@ -100,23 +119,21 @@ test('both existing admin runtimes project the same registry without changing ow
   assert.doesNotThrow(()=>new vm.Script(workspaceJs));
 });
 
-test('same Church menu outline appears on all seven admin pages regardless of route owner',()=>{
+test('each Church admin page shows one stable outline for its context (common vs My page dedicated)',()=>{
   const original=globalThis.document;globalThis.document={createElement:()=>node()};
-  const expected=[...CHURCH_ADMIN_MENU.filter(group=>group.id==='services'),...CHURCH_ADMIN_MENU.filter(group=>group.id!=='services')].map(group=>group.label);
+  const commonOutline=[...COMMON.filter(g=>g.id==='services'),...COMMON.filter(g=>g.id!=='services')].map(g=>g.label).concat('마이페이지에서 열기');
+  const myOutline=['마이페이지',...DEDICATED.map(g=>g.label),'사이트관리'];
   try{
     const routes=[
-      ['overview','church'],['people','church'],['worship','church'],
-      ['offerings','church'],['access','church'],['chrome','church'],
-      ['services','workspace'],['members','workspace']
+      ['overview','church','my'],['people','church','my'],['worship','church','my'],
+      ['offerings','church','my'],['access','church','admin'],['chrome','church','admin'],
+      ['services','workspace','admin'],['members','workspace','admin']
     ];
-    for(const [activeKey,activeOwner] of routes){
+    for(const [activeKey,activeOwner,context] of routes){
       const root=node(),tabsRoot=node();
-      mountChurchAdminNavigation({
-        root,tabsRoot,groups:CHURCH_ADMIN_MENU,activeKey,activeOwner,
-        canView:()=>true,showUnavailable:true
-      });
-      const labels=root.children.filter(item=>item.dataset.adminNavGroup).map(item=>item.textContent);
-      assert.deepEqual(labels,expected,'different Church admin sidebar on '+activeKey);
+      mountChurchAdminNavigation({root,tabsRoot,groups:CHURCH_ADMIN_MENU,activeKey,activeOwner,canView:()=>true,showUnavailable:true});
+      const labels=groupLinks(root).map(item=>item.textContent);
+      assert.deepEqual(labels,context==='my'?myOutline:commonOutline,'unexpected Church admin sidebar on '+activeKey);
       const selected=root.children.filter(item=>item.classList.contains('active'));
       assert.equal(selected.length,1,activeKey+' must have one active left menu');
       assert.equal(selected[0].attributes['aria-current'],'location');
@@ -134,16 +151,15 @@ test('capability-limited church administrators see stable inert labels but no fo
       root,tabsRoot,groups:CHURCH_ADMIN_MENU,activeKey:'worship',activeOwner:'church',
       canView:tab=>tab.key==='worship',showUnavailable:true
     });
-    const all=root.children.filter(item=>item.dataset.adminNavGroup);
-    assert.deepEqual(all.map(item=>item.textContent),[...CHURCH_ADMIN_MENU.filter(group=>group.id==='services'),...CHURCH_ADMIN_MENU.filter(group=>group.id!=='services')].map(group=>group.label));
-    const linked=all.filter(item=>item.href);
-    assert.deepEqual(linked.map(item=>item.href),['/ekodichurch/my/?tab=prep']);
-    for(const item of all.filter(item=>!item.href)){
-      assert.equal(item.tagName,undefined); // inert span in the DOM adapter
+    const dedicated=groupLinks(root).filter(item=>DEDICATED.some(group=>group.id===item.dataset.adminNavGroup));
+    assert.deepEqual(dedicated.map(item=>item.textContent),DEDICATED.map(group=>group.label));
+    assert.deepEqual(dedicated.filter(item=>item.href).map(item=>item.href),['/ekodichurch/my/?tab=prep']);
+    for(const item of dedicated.filter(item=>!item.href)){
       assert.equal(item.attributes['aria-disabled'],'true');
       assert.equal(item.classList.contains('church-admin-nav-unavailable'),true);
     }
-    assert.deepEqual(root.children.filter(item=>item.className==='church-admin-nav-heading').map(item=>item.textContent),['공통메뉴','전용메뉴']);
+    assert.ok(!groupLinks(root).some(item=>item.dataset.adminNavGroup==='admin-common'),'no common handoff without a common permission');
+    assert.deepEqual(headingsOf(root),['마이페이지 · 전용메뉴']);
     assert.equal(tabsRoot.hidden,true,'limited worship role must not get hidden side routes');
   }finally{globalThis.document=original;}
 });

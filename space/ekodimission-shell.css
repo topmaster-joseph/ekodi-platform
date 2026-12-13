@@ -330,3 +330,8 @@ main.subpage .sub-hero{padding-top:.7rem;padding-bottom:1.35rem}
   .mission-nav-mobile .mission-nav-menu a{min-height:38px;padding:.45rem .65rem;font-size:.86rem}
 }
 a.mission-auth-state{color:var(--mission-muted);text-decoration:none}a.mission-auth-state:hover,a.mission-auth-state:focus-visible{color:var(--mission-accent);text-decoration:underline}
+
+/* MISSION-HEADER-ADMIN-001: 사이트관리·전체관리 */
+.mission-admin-link{text-decoration:none;color:var(--mission-accent,#1f5a40);border-color:currentColor}
+.mission-admin-link[hidden]{display:none!important}
+@media(max-width:560px){.mission-site-header .mission-auth-actions.has-admin{grid-column:1/-1;grid-row:2;justify-content:flex-end;gap:.35rem;margin-top:.1rem;max-width:none}.mission-site-header .mission-auth-actions.has-admin .mission-auth-state{max-width:120px}.mission-admin-link{padding:.4rem .6rem}}

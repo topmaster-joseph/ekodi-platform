@@ -1,0 +1,7 @@
+select
+ (select relrowsecurity from pg_class where oid='private.community_coop_partners'::regclass) and (select relrowsecurity from pg_class where oid='private.community_coop_partner_events'::regclass) as rls_enabled,
+ not has_table_privilege('anon','private.community_coop_partners','SELECT,INSERT,UPDATE,DELETE') and not has_table_privilege('authenticated','private.community_coop_partners','SELECT,INSERT,UPDATE,DELETE') and not has_table_privilege('anon','private.community_coop_partner_events','SELECT,INSERT,UPDATE,DELETE') and not has_table_privilege('authenticated','private.community_coop_partner_events','SELECT,INSERT,UPDATE,DELETE') as tables_private,
+ has_function_privilege('anon','public.community_coop_public_partners(text)','EXECUTE') as public_scope,
+ not has_function_privilege('anon','public.community_coop_admin_partners(text)','EXECUTE') and has_function_privilege('authenticated','public.community_coop_admin_partners(text)','EXECUTE') and not has_function_privilege('anon','public.community_coop_admin_save_partner(uuid,text,text,text,text,text,boolean,text,text)','EXECUTE') as admin_scope,
+ (select count(*)>=18 from private.community_coop_partners p join public.tenants t on t.id=p.workspace_tenant_id where t.slug='ekodimission' and p.program_key='christmas-2026') as candidates_seeded,
+ not exists(select 1 from private.community_coop_partners where source='seed' and (public_consent or status<>'candidate')) as seed_private;

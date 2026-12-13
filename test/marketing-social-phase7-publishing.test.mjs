@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
+import { gatesUnreachableBy, tomlCrons } from '../scripts/scheduled-cadence-contract.mjs';
+import { SCHEDULED_GATES } from '../marketing-publishing-worker.js';
 import {
   FB_REELS_DAILY_LIMIT, IG_PUBLISH_LIMIT_FALLBACK, facebookReelSchedule, instagramPublishingQuota, instagramQuotaDecision,
   metaAiLabelFields, pollInstagramContainer, publishFacebookReel, publishInstagramReel,
@@ -482,20 +484,30 @@ test('token health: Threads refresh, Meta needs_reauth / expired transitions wit
 });
 
 test('token health runs once a day from the existing publishing cron via the Growth service binding', async () => {
-  assert.equal(tokenHealthDue(new Date('2026-10-24T18:17:30Z')), true);
-  assert.equal(tokenHealthDue(new Date('2026-10-24T18:18:00Z')), false);
-  assert.equal(tokenHealthDue(new Date('2026-10-24T09:17:00Z')), false);
+  // 2026-12-12: 발행 크론이 1분에서 5분으로 내려가면서 18:17 → 18:15 로 옮겼다.
+  // 5의 배수가 아닌 분은 5분 주기 크론에서 영원히 오지 않는다.
+  assert.equal(tokenHealthDue(new Date('2026-10-24T18:15:30Z')), true);
+  assert.equal(tokenHealthDue(new Date('2026-10-24T18:16:00Z')), false);
+  assert.equal(tokenHealthDue(new Date('2026-10-24T18:17:00Z')), false);
+  assert.equal(tokenHealthDue(new Date('2026-10-24T09:15:00Z')), false);
   const fired = [];
   const env = seed({ env:{ MARKETING_GROWTH:{ async runTokenHealth(input) { fired.push(input); return { ok:true }; }, async runGrowthCycle() { return { ok:true }; } } } });
   const waits = [];
-  await publishingWorker.scheduled({ scheduledTime:Date.parse('2026-10-24T18:17:00Z') }, env, { waitUntil:p => waits.push(p) });
-  await publishingWorker.scheduled({ scheduledTime:Date.parse('2026-10-24T18:18:00Z') }, env, { waitUntil:p => waits.push(p) });
+  await publishingWorker.scheduled({ scheduledTime:Date.parse('2026-10-24T18:15:00Z') }, env, { waitUntil:p => waits.push(p) });
+  await publishingWorker.scheduled({ scheduledTime:Date.parse('2026-10-24T18:20:00Z') }, env, { waitUntil:p => waits.push(p) });
   await Promise.all(waits);
   assert.deepEqual(fired, [{ reason:'daily-publishing-cron' }]);
   const growth = await read('marketing-growth-worker.js');
   assert.match(growth, /async runTokenHealth\(input = \{\}\)/);
+  // 뜻은 "새 크론·새 Worker 를 만들지 않는다" 이다. 2026-12-12 까지 그것을
+  // `crons = ["* * * * *"]` 로 적어 두어 주기 자체를 얼렸고, 조절기가 1분을
+  // 5분으로 줄이려 하자 여기서 막혔다. 지금은 뜻만 지킨다: 공용 크론은 하나뿐이고,
+  // 토큰 점검이 그 크론으로 실제 도달 가능해야 한다.
   const wrangler = await read('wrangler.marketing-publishing.toml');
-  assert.match(wrangler, /crons = \["\* \* \* \* \*"\]/, 'no new cron or worker');
+  const crons = tomlCrons(wrangler);
+  assert.equal(crons.length, 1, 'no new cron or worker: one shared publishing cron');
+  assert.deepEqual(gatesUnreachableBy(crons[0], { tokenHealth: SCHEDULED_GATES.tokenHealth }), [],
+    'token health must be reachable from the shared publishing cron ' + crons[0]);
 });
 
 // ---------------------------------------------------------------- 9. 카탈로그·포맷·배포 매핑

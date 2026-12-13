@@ -24,7 +24,8 @@
       Object.freeze({href:'/ekodimission/devotion',label:'묵상'}),
       Object.freeze({href:'/ekodimission#schedule',label:'일정'}),
       Object.freeze({href:'/ekodimission/live',label:'방송'}),
-      Object.freeze({href:'/ekodimission/activities',label:'활동'})
+      Object.freeze({href:'/ekodimission/activities',label:'활동'}),
+      Object.freeze({href:'/ekodimission/mission-trip',label:'선교여행'})
     ]),
     language:Object.freeze({
       sourceLocale,
@@ -308,12 +309,42 @@
     login.className='mission-auth-button';login.textContent=christmasT('로그인','Sign in');
     const logout=document.createElement('button');logout.type='button';
     logout.className='mission-auth-button mission-auth-logout';logout.hidden=true;logout.textContent=christmasT('로그아웃','Sign out');
-    row.append(state,login,logout);
+    // MISSION-HEADER-ADMIN-001 (owner 2026-12-13): 권한이 서버에서 확인된 계정에게만 「사이트관리」·「전체관리」를 보인다(화면 표시용).
+    const siteAdmin=document.createElement('a');siteAdmin.className='mission-auth-button mission-admin-link';siteAdmin.hidden=true;
+    siteAdmin.dataset.missionAdmin='site';siteAdmin.textContent=christmasT('사이트관리','Site admin');
+    const platformAdmin=document.createElement('a');platformAdmin.className='mission-auth-button mission-admin-link';platformAdmin.hidden=true;
+    platformAdmin.dataset.missionAdmin='platform';platformAdmin.textContent=christmasT('전체관리','Platform admin');
+    platformAdmin.href=MISSION_PLATFORM_ADMIN;
+    row.append(state,siteAdmin,platformAdmin,login,logout);
     target.append(row);
     if(devotion)mountDevotionAuthNextToAdmin(row,devotion);
-    return {state,login,logout};
+    return {state,login,logout,siteAdmin,platformAdmin};
   }
+  const MISSION_PLATFORM_ADMIN='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/admin/');
   const missionAuthUi=mountMissionAuth();
+  // 교회 성탄 페이지(/church/…)는 에코디교회 사이트관리로, 나머지는 에코디선교회 사이트관리로 연결한다.
+  const missionAdminSubject=()=>/^\/(?:church|ekodichurch)(?:\/|$)/.test(location.pathname)?'ekodichurch':'ekodimission';
+  let adminGeneration=0;
+  function hideMissionAdmin(){if(!missionAuthUi)return;missionAuthUi.siteAdmin.hidden=true;missionAuthUi.platformAdmin.hidden=true;missionAuthUi.siteAdmin.parentElement?.classList.remove('has-admin');}
+  async function refreshMissionAdmin(token){
+    const epoch=++adminGeneration;hideMissionAdmin();if(!missionAuthUi)return;
+    // 사이트 권한 판정은 EKODI 중앙(Supabase) 세션 토큰을 쓴다. 없으면 확인된 토큰으로 한 번 시도한다.
+    const tokens=[centralSession()?.access_token||'',token].filter((v,i,a)=>v&&a.indexOf(v)===i);
+    for(const t of tokens){
+      try{
+        const response=await fetch('/workspace-api/v1/site-chrome/access?subject_key='+missionAdminSubject(),{headers:{authorization:'Bearer '+t,accept:'application/json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+        if(!response.ok)continue;
+        const data=await response.json().catch(()=>null);if(!data||epoch!==adminGeneration)return;
+        // 공용 계정 메뉴(unified-user-auth)가 같은 헤더에 이미 그렸으면 중복으로 보이지 않는다.
+        const shared=document.querySelector('[data-ekodi-unified-auth] [data-ekodi-auth-action="site-admin"],[data-ekodi-unified-auth] [data-ekodi-auth-action="platform-admin"]');
+        const adminUrl=data.canManage===true&&typeof data.adminUrl==='string'&&data.adminUrl.startsWith('/')&&!data.adminUrl.startsWith('//')?data.adminUrl:'';
+        if(adminUrl&&!shared&&!location.pathname.startsWith(adminUrl)){missionAuthUi.siteAdmin.href=adminUrl;missionAuthUi.siteAdmin.hidden=false;}
+        if(data.platformAdmin===true&&!shared)missionAuthUi.platformAdmin.hidden=false;
+        missionAuthUi.siteAdmin.parentElement?.classList.toggle('has-admin',!missionAuthUi.siteAdmin.hidden||!missionAuthUi.platformAdmin.hidden);
+        return;
+      }catch{}
+    }
+  }
   function missionAccountLabel(value){
     const raw=String(value||'').trim();
     const alias=/^identity\+([a-z0-9_-]+)\.[^@\s]+@ekodi\.kr$/i.exec(raw);
@@ -334,6 +365,7 @@
     missionAuthUi.state.hidden=!authenticated;
     missionAuthUi.login.hidden=authenticated;
     missionAuthUi.logout.hidden=!authenticated;
+    if(!authenticated){++adminGeneration;hideMissionAdmin();}
   }
   async function refreshMissionAuth(){
     const epoch=++authGeneration;
@@ -346,7 +378,7 @@
         const data=await response.json();
         if(data.authenticated===true){
           if(epoch!==authGeneration)return '';
-          verifiedToken=token;paintMissionAuth('in',data.account);
+          verifiedToken=token;paintMissionAuth('in',data.account);void refreshMissionAdmin(token);
           window.dispatchEvent(new Event('ekodi:mission-auth-changed'));
           return verifiedToken;
         }

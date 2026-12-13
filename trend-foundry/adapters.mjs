@@ -32,8 +32,9 @@ export function normalizeWikiResolve(json,req){
   if(!page?.title||page.missing)return {[req.lang]:null,[req.other]:null};
   return {[req.lang]:page.title,[req.other]:page.langlinks?.[0]?.title||null};
 }
+import { WIKI_LANGS } from './areas.mjs';
 export function pageviewsRequest(title,lang,{now=new Date(),days=420}={}){
-  if(!title||!['ko','en'].includes(lang))throw new Error('invalid_article');
+  if(!title||!WIKI_LANGS.includes(lang))throw new Error('invalid_article');
   const end=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-1));
   const start=new Date(end.getTime()-(days-1)*86400000);
   const article=encodeURIComponent(title.replace(/ /g,'_'));
@@ -42,6 +43,17 @@ export function pageviewsRequest(title,lang,{now=new Date(),days=420}={}){
     sourceUrl:`https://pageviews.wmcloud.org/?project=${lang}.wikipedia.org&pages=${article}&range=latest-90`};
 }
 // The API omits days with zero views; fill them so windows stay calendar-aligned.
+// All interlanguage titles of one English article in a single call (areas, 2026-12-12).
+export function wikiLanglinksRequest(enTitle){
+  const p=new URLSearchParams({action:'query',format:'json',formatversion:'2',titles:String(enTitle),prop:'langlinks',lllimit:'max',redirects:'1'});
+  return {url:`https://en.wikipedia.org/w/api.php?${p}`};
+}
+export function normalizeLanglinks(json){
+  const page=json?.query?.pages?.[0];const out={};
+  for(const l of page?.langlinks||[])if(WIKI_LANGS.includes(l.lang)&&l.title)out[l.lang]=l.title;
+  if(page?.title&&!page.missing)out.en=page.title;
+  return out;
+}
 export function normalizePageviews(json,req){
   const got=new Map((json?.items||[]).map(it=>[`${it.timestamp.slice(0,4)}-${it.timestamp.slice(4,6)}-${it.timestamp.slice(6,8)}`,Number(it.views)||0]));
   const out=[];for(let d=new Date(req.start+'T00:00:00Z');d<=new Date(req.end+'T00:00:00Z');d=new Date(d.getTime()+86400000)){const k=d.toISOString().slice(0,10);out.push({date:k,value:got.get(k)??0})}

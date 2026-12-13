@@ -3975,6 +3975,53 @@
         ],
         "rollbackVerify": false
       }
+,
+      {
+        "url": "https://ekodi.kr/raonsiuteo",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "라온시우터",
+          "함께 배우고",
+          "/edu/study/mutual-growth-2026/"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: raonsiuteo-public"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/raonsiuteo/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "라온시우터",
+          "상생 세미나"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: raonsiuteo-public"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/raonsiuteo/site.css",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          ".raon-header",
+          ".seminar"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: raonsiuteo-public"
+        ],
+        "rollbackVerify": false
+      }
     ],
     "attestationPath": "/__ekodi/version"
   }
