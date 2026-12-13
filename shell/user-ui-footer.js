@@ -171,9 +171,11 @@ function validConfig(value){return Boolean(value&&typeof value==='object'&&Numbe
 async function loadSiteConfig(){
   const subject=siteSubject();
   if(!subject||NON_TENANT_SITE_CHROME_SUBJECTS.has(subject)||['admin','auth','privacy','terms','api'].includes(subject))return null;
-  if(!siteConfigPromise)siteConfigPromise=fetch(`${SITE_CHROME_URL}?subject_key=${encodeURIComponent(subject)}`,{credentials:'omit',cache:'no-store'}).then(async response=>{if(!response.ok)return null;const data=await response.json();return data?.footer||null}).catch(()=>null);
+  if(!siteConfigPromise)siteConfigPromise=sharedSiteChrome(subject).then(data=>data?.footer||null).catch(()=>null);
   return siteConfigPromise;
 }
+// One request per page for header and footer (they used to fetch the same URL twice).
+function sharedSiteChrome(subject){const cache=globalThis.__ekodiSiteChrome||(globalThis.__ekodiSiteChrome=new Map());if(!cache.has(subject))cache.set(subject,fetch(`${SITE_CHROME_URL}?subject_key=${encodeURIComponent(subject)}`,{credentials:'omit',cache:'no-store'}).then(async r=>r.ok?r.json():null).catch(()=>null));return cache.get(subject)}
 async function loadBaseConfig(){const embedded=window.__EKODI_USER_FOOTER_CONFIG__;if(validConfig(embedded))return embedded;if(!configPromise)configPromise=fetch(CONFIG_URL,{credentials:'omit',cache:'force-cache'}).then(async response=>{if(!response.ok)throw new Error('footer-config-http-'+response.status);const config=await response.json();if(!validConfig(config))throw new Error('footer-config-invalid');window.__EKODI_USER_FOOTER_CONFIG__=config;return config}).catch(()=>null);return configPromise}
 async function loadConfig(){const base=await loadBaseConfig();if(!base)return null;const site=await loadSiteConfig();if(!site){
     const id=serviceId();
