@@ -300,6 +300,8 @@ async function applyState(data) {
   if (before?.handRaised && !state.me.handRaised && state.hand) { state.hand = false; setPressed('ctlHand', false, '손들기'); toast('진행자가 손을 내렸습니다.'); }
   setPressed('ctlScreen', state.screenOn, state.screenOn ? '공유 중지' : '화면공유');
   $('ctlScreen').disabled = !state.me.permissions.screen && !state.screenOn;
+  // Phones' browsers cannot capture the screen: hide the button instead of offering a dead end.
+  $('ctlScreen').hidden = !navigator.mediaDevices?.getDisplayMedia;
   $('ctlMic').disabled = !state.me.permissions.mic;
   $('ctlCam').disabled = !state.me.permissions.camera;
   const listed = new Set();
@@ -453,5 +455,28 @@ $('hostEnd')?.addEventListener('click', async () => { if (!confirm('모임을 �
 window.addEventListener('pagehide', () => { if (state.me && !state.left) void leave({ silent: true }); });
 setInterval(() => { if (token()) void freshToken(); }, 4 * 60 * 1000);
 setInterval(() => { const c = $('meetClock'); if (c) c.textContent = state.me ? `참여 중 · ${state.participants.length + 1}명` : '대기'; }, 1000);
-void boot();
+async function hub() {
+  await handoff().catch(() => {});
+  const account = $('meetHubAccount'), note = $('meetHubNote');
+  if (!token()) {
+    account.textContent = '로그인 전';
+    note.replaceChildren('로그인하면 지금 진행 중인 모임과 참여 인원이 보입니다. ', el('button', { type: 'button', class: 'meet-primary', text: '에코디 로그인', onclick: login }));
+    return;
+  }
+  account.textContent = '로그인됨';
+  try {
+    const d = await api('/meetings/open-all');
+    const byTenant = new Map((d.meetings || []).map(m => [m.tenant, m]));
+    const live = [];
+    for (const card of document.querySelectorAll('[data-meet-tenant]')) {
+      const m = byTenant.get(card.dataset.meetTenant); if (!m) continue;
+      card.classList.add('is-live'); card.href = `${card.getAttribute('href')}?room=${encodeURIComponent(m.roomId)}`;
+      card.querySelector('[data-meet-status]').textContent = `진행 중 · ${m.participantCount}명${m.locked ? ' · 잠김' : ''} — ${m.title}`;
+      live.push(el('a', { class: 'meet-hub-live-item', href: card.href, text: `${card.querySelector('strong').textContent} · ${m.title} (${m.participantCount}명)` }));
+    }
+    if (live.length) { $('meetHubLiveList').replaceChildren(...live); $('meetHubLive').hidden = false; }
+    else note.textContent = '지금 진행 중인 영상모임은 없습니다. 진행자는 해당 사이트를 눌러 모임을 열 수 있습니다.';
+  } catch (error) { if (error.status === 401) { account.textContent = '로그인 필요'; note.replaceChildren(el('button', { type: 'button', class: 'meet-primary', text: '다시 로그인', onclick: login })); } }
+}
+if (cfg.meetHub === '1') void hub(); else void boot();
 })();

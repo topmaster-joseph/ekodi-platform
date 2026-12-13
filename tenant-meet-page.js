@@ -1,6 +1,6 @@
 // EKODI-VIDEO-MEETING-001 — 실시간 영상채팅 page (/meet/<site>/). Separate from Live (/live/...).
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const MEET_ASSET_VERSION = '20261214-meet-2';
+export const MEET_ASSET_VERSION = '20261214-meet-3';
 
 export function meetPathSlug(pathname = '') {
   const match = String(pathname || '').match(/^\/meet\/([a-z0-9][a-z0-9-]{0,40})\/?$/);
@@ -84,4 +84,33 @@ export function tenantMeetPage(tenant, slug) {
 </main>
 <script src="/tenant-meet.js?v=${v}" defer></script></body></html>`;
   return new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', 'x-ekodi-route': 'video-meeting', 'permissions-policy': 'camera=(self), microphone=(self), display-capture=(self)' } });
+}
+
+// Short, memorable slug for a site's meeting room (/meet/church/ rather than /meet/ekodi-church/).
+export function meetSlugFor(tenant) {
+  return [tenant.id, tenant.apiTenant, ...(tenant.aliases || [])].filter(v => /^[a-z0-9][a-z0-9-]{0,40}$/.test(v)).sort((a, b) => a.length - b.length)[0] || tenant.id;
+}
+
+// /meet/ — 영상모임 안내: every EKODI site's meeting entrance, with live status for signed-in members.
+export function meetHubPage(tenants = []) {
+  const v = MEET_ASSET_VERSION;
+  const cards = tenants.map(t => {
+    const slug = meetSlugFor(t);
+    return `<a class="meet-site" href="/meet/${esc(slug)}/" data-meet-tenant="${esc(t.apiTenant)}"><span class="meet-mark">${esc(String(t.name || 'E').slice(0, 1))}</span><span class="meet-site-copy"><strong>${esc(t.name)}</strong><small data-meet-status>영상모임 입장</small></span><span class="meet-site-go" aria-hidden="true">→</span></a>`;
+  }).join('');
+  const body = `<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>EKODI 영상모임</title><meta name="description" content="에코디 사이트별 실시간 영상모임 입구"><meta property="og:title" content="EKODI 영상모임"><meta property="og:description" content="교회·선교회·상인회 등 에코디 영상모임에 참여합니다."><link rel="stylesheet" href="/tenant-meet.css?v=${v}"></head>
+<body data-meet-hub="1" data-auth-site="portal" data-meet-path="/meet/">
+<header class="meet-header"><a class="meet-brand" href="/"><span class="meet-mark">E</span><span><strong>EKODI</strong><small>영상모임 · VIDEO CHAT</small></span></a><div class="meet-header-actions"><span id="meetHubAccount" class="meet-pill">확인 중</span></div></header>
+<main class="meet-shell">
+  <section class="meet-card meet-hub">
+    <p class="meet-eyebrow">EKODI VIDEO CHAT</p>
+    <h1>에코디 <em>영상모임</em></h1>
+    <p>서로 얼굴을 보고 이야기하는 실시간 모임입니다. 참여할 곳을 고르세요. 일방향 방송은 각 사이트의 <strong>라이브방송</strong>에서 볼 수 있습니다.</p>
+    <div id="meetHubLive" class="meet-hub-live" hidden><strong>지금 진행 중</strong><div id="meetHubLiveList"></div></div>
+    <p id="meetHubNote" class="meet-muted"></p>
+    <div class="meet-sites">${cards}</div>
+  </section>
+</main>
+<script src="/tenant-meet.js?v=${v}" defer></script></body></html>`;
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', 'x-ekodi-route': 'video-meeting-hub' } });
 }

@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handleRealtimeMeeting, meetingChatGuard, meetingPublishGuard, VIDEO_MEETING_POLICY_ID } from '../realtime-meeting.js';
 import { realtimeTenant } from '../realtime-tenant-registry.js';
-import { meetPathSlug, tenantMeetPage } from '../tenant-meet-page.js';
+import { meetHubPage, meetPathSlug, meetSlugFor, tenantMeetPage } from '../tenant-meet-page.js';
+import { realtimeTenantList } from '../realtime-tenant-registry.js';
 
 // Real SQLite with the real migrations, behind the small D1 surface the worker uses.
 function d1() {
@@ -164,4 +165,24 @@ test('meeting page reuses the site sign-in (Supabase session in localStorage) wi
   assert.match(js, /return siteToken\(\) \|\| own/);
   assert.doesNotMatch(js, /localStorage\.setItem\([^)]*auth-token/, 'never rewrites the site session');
   assert.match(js, /if \(current !== tabToken\(\)\) return current;/, 'only the tab-owned token is refreshed here');
+});
+
+test('/meet/ hub lists every site entrance and open meetings for signed-in members only', async () => {
+  const h = harness();
+  assert.equal((await h.call('nobody', 'GET', '/open-all')).status, 401);
+  const { data: { roomId } } = await h.call('host', 'POST', '', { tenant: 'church', title: '심야 나눔' });
+  await h.call('host', 'POST', `/${roomId}/join`, {});
+  const all = await h.call('alice', 'GET', '/open-all');
+  assert.deepEqual(all.data.meetings.map(m => [m.tenant, m.title, m.participantCount]), [['ekodichurch', '심야 나눔', 1]]);
+  assert.equal(meetSlugFor(realtimeTenant('church')), 'church');
+  const response = meetHubPage(realtimeTenantList());
+  const html = await response.text();
+  assert.equal(response.headers.get('x-ekodi-route'), 'video-meeting-hub');
+  assert.match(html, /data-meet-hub="1"/);
+  assert.match(html, /href="\/meet\/church\/"/);
+  assert.equal((html.match(/data-meet-tenant=/g) || []).length, realtimeTenantList().length);
+  const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
+  assert.match(router, /if\(url\.pathname==='\/meet\/'\)return meetHubPage\(realtimeTenantList\(\)\)/);
+  const js = readFileSync(new URL('../tenant-meet.js', import.meta.url), 'utf8');
+  assert.match(js, /\$\('ctlScreen'\)\.hidden = !navigator\.mediaDevices\?\.getDisplayMedia/);
 });

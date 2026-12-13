@@ -129,7 +129,7 @@ function safeReturn(raw){
     const internalEkodi=adminReturn||adminToolReturn||guroReturn||regionAdminReturn||checkinReturn||(config.kind==='seonammedi'?seonammediCanonical:(config.kind==='cgma-client'?cgmaPlatform:(config.kind==='coop'?coopPlatform:sameCanonicalPath)));
     const trustedLegacy=target.origin!=='https://ekodi.kr'&&allowedOrigins.has(target.origin);
     // 실시간 영상채팅(/meet/<site>/): any EKODI site login returns to the meeting page that asked for it.
-    const meetReturn=target.origin==='https://ekodi.kr'&&/^\/meet\/[a-z0-9][a-z0-9-]{0,40}\/?$/.test(target.pathname);
+    const meetReturn=target.origin==='https://ekodi.kr'&&/^\/meet\/(?:[a-z0-9][a-z0-9-]{0,40}\/?)?$/.test(target.pathname);
     // Short public paths (/mission, /church) are the canonical brand URLs since 2026-11-29; accept them as the same site.
     const missionShort=config.kind==='mission'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/mission'||target.pathname.startsWith('/mission/'));
     const churchShort=config.kind==='church'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/church'||target.pathname.startsWith('/church/'));
