@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { handleSubscriptions, runBillingCycle, SUB_PAGE, TERMS_VERSION, toSub } from '../ekodipay-subscriptions.js';
 import { openBillingKey } from '../ekodipay-billing.js';
 
-const SQL = ['202612091800_ekodipay_links.sql', '202612120900_ekodipay_link_settings.sql', '202612131500_ekodipay_subscriptions.sql']
+const SQL = ['202612091800_ekodipay_links.sql', '202612120900_ekodipay_link_settings.sql', '202612131500_ekodipay_subscriptions.sql', '202612131900_ekodipay_billing_receipts.sql']
   .map(f => readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8')).join('\n');
 const ORIGIN = 'https://ekodi.kr';
 const DAY = 86_400_000;
@@ -189,4 +189,40 @@ test('entitlement API: own subscriptions only, valid only while paid/trial perio
   assert.equal((await (await call(env, '/ekodipay/link/api/sub/entitlement?site=ai', {}, member('u2', 'other@example.com'))).json()).entitled, false);
   assert.equal((await call(env, '/ekodipay/link/api/sub/entitlement?site=ai', {}, undefined, { now: Date.parse('2027-01-14T00:00:00Z') }).then(r => r.json())).entitled, false);
   assert.equal((await call(env, '/ekodipay/link/api/sub/entitlement?site=bogus')).status, 400);
+});
+
+test('e-receipt: only Toss-hosted receipt URLs are kept and shown in payment history', async () => {
+  const { env, sqlite } = setup(); await addPlan(env, { id: 'homepage-basic', site: 'homepage', name: '기본', amount: 9900 });
+  const s = await (await call(env, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'homepage-basic', consent: true, consentVersion: TERMS_VERSION } })).json();
+  const base = tossMock([]);
+  const withReceipt = async (e, profile, path, opt) => { const r = await base(e, profile, path, opt); return path.startsWith('/v1/billing/authorizations') ? r : { ...r, method: '카드', approvedAt: '2026-12-13T12:00:00+09:00', receipt: { url: 'https://dashboard.tosspayments.com/receipt/redirection?transactionId=t1' } }; };
+  await call(env, `${SUB_PAGE}/card-success?sid=${s.id}&customerKey=${s.customerKey}&authKey=a`, {}, null, { toss: withReceipt });
+  const mine = await (await call(env, '/ekodipay/link/api/sub/mine')).json();
+  assert.match(mine.payments[0].receipt_url, /^https:\/\/dashboard\.tosspayments\.com\/receipt/);
+  // a non-Toss receipt URL is never stored
+  const s2 = await (await call(env, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'homepage-basic', consent: true, consentVersion: TERMS_VERSION } }, member('u3', 'c@example.com'))).json();
+  const evil = async (e, profile, path, opt) => { const r = await base(e, profile, path, opt); return path.startsWith('/v1/billing/authorizations') ? r : { ...r, receipt: { url: 'https://evil.example/receipt' } }; };
+  await call(env, `${SUB_PAGE}/card-success?sid=${s2.id}&customerKey=${s2.customerKey}&authKey=a`, {}, null, { toss: evil });
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM ekodipay_billing_receipts').get().n, 1);
+});
+
+test('anomaly: too many unfinished card registrations in a day are blocked; failures alert the operator without PII', async () => {
+  const alerts = [];
+  const { env } = setup({ OPERATOR_NOTIFY: { notify: async n => { alerts.push(n); return { ok: true }; }, customerNotice: async () => ({ ok: true }) } });
+  await addPlan(env, { id: 'homepage-basic', site: 'homepage', name: '기본', amount: 9900 });
+  for (let i = 0; i < 5; i++) {
+    const r = await call(env, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'homepage-basic', consent: true, consentVersion: TERMS_VERSION } });
+    assert.equal(r.status, 200);
+  }
+  assert.equal((await call(env, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'homepage-basic', consent: true, consentVersion: TERMS_VERSION } })).status, 429);
+  // a failed renewal raises one operator alert with counts only
+  const { env: env2 } = setup({ OPERATOR_NOTIFY: { notify: async n => { alerts.push(n); return { ok: true }; }, customerNotice: async () => ({ ok: true }) } });
+  await addPlan(env2, { id: 'homepage-basic', site: 'homepage', name: '기본', amount: 9900 });
+  const s = await (await call(env2, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'homepage-basic', consent: true, consentVersion: TERMS_VERSION } })).json();
+  await call(env2, `${SUB_PAGE}/card-success?sid=${s.id}&customerKey=${s.customerKey}&authKey=a`, {}, null, { toss: tossMock([]) });
+  const renewAt = Date.parse('2027-01-13T03:00:00Z');
+  await runBillingCycle(env2, renewAt - 7 * DAY, { toss: tossMock([]) });
+  await runBillingCycle(env2, renewAt, { toss: tossMock([], { charge: 'REJECT' }) });
+  const a = alerts.at(-1);
+  assert.equal(a.source, 'ekodipay'); assert.match(a.lines.join(' '), /결제 실패 1건/); assert.doesNotMatch(JSON.stringify(a), /@|member/);
 });
