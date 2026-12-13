@@ -55,3 +55,18 @@ test('router: /cgma/admin/<work> redirects, embed serves body-only admin, /cgma/
   r = await routeCgmaMy(new Request('https://ekodi.kr/cgma/my/x.json'), env);
   assert.equal(r.status, 404);
 });
+
+test('My page uses the CGMA user chrome and shows newsletter menus by permission (2026-12-13)', async () => {
+  const html = await readFile(new URL('../prototypes/cgma-my.html', import.meta.url), 'utf8');
+  assert.match(html, /<body class="cgma-user-page">/);
+  assert.match(html, /<header class="header">[\s\S]*cgma-header-tabs/);
+  assert.match(html, /<footer data-ekodi-footer><\/footer>/);
+  assert.match(html, /src="\/cgma\/site-shell\.js/);
+  const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
+  assert.match(js, /\/sosik\/cgma\/my/); assert.match(js, /\/sosik\/cgma\/admin/);
+  assert.match(js, /if\(data\?\.canManage\)mine\.items\.push\(NEWSLETTER\.manage\)/, 'publishing only for site managers');
+  assert.match(js, /ekodi_token/, 'returns from central login like the CGMA user pages');
+  const { newsletterSiteMy } = await import('../ekodi-newsletter-module.js').then(m => ({ newsletterSiteMy: m.renderSiteMy }));
+  const site = Object.values((await import('../ekodi-newsletter-module.js')).NEWSLETTER_SITES).find(s => s.slug === 'cgma');
+  assert.match(newsletterSiteMy(site), /html\.in-frame body>header\.top/, 'newsletter hides its own chrome inside the My page frame');
+});
