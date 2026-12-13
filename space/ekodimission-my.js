@@ -158,6 +158,16 @@
       n.textContent='묵상 본문: '+d.passage.trim()+(d.title?' 「'+String(d.title)+'」':'');n.hidden=false;
     }catch{}
   }
+  // SITE-ADMIN-HUB-001 (2026-12-13): 헤더 「사이트관리」 → 이 마이페이지 「사이트관리」 탭. 선교회 머리글·바닥글은 그대로,
+  // 메뉴는 에코디 공통 모듈(/shell/site-admin-hub.js)이 서버 권한으로 그린다. 이곳은 탭 표시 여부만 정한다.
+  const adminTab=tabs.find(t=>t.dataset.myTab==='admin');
+  window.addEventListener('ekodi:site-admin-hub',e=>{
+    const d=e.detail||{};if(!adminTab||(d.subject&&d.subject!=='ekodimission'))return;
+    const on=Number(d.count||0)>0||d.platformAdmin===true;
+    adminTab.hidden=!on;
+    if(!on){if(adminTab.getAttribute('aria-selected')==='true')select('saturday');return;}
+    if(new URL(location.href).searchParams.get('tab')==='admin')select('admin');
+  });
   setInterval(paintLive,30e3);
   window.addEventListener('ekodi:mission-auth-changed',()=>void refreshAuth());
   select(new URL(location.href).searchParams.get('tab')||'saturday');

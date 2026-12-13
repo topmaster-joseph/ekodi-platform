@@ -82,3 +82,40 @@ export function siteMemberMenu(subject, { role = '', platformAdmin = false } = {
     .map((i) => ({ key: i.key, label: i.label, href: i.href })) })).filter((g) => g.items.length);
   return Object.freeze({ ...empty, groups });
 }
+
+// SITE-ADMIN-HUB-001 (2026-12-13 소유자 지시): 헤더 「사이트관리」를 누르면 그 사이트 마이페이지의 「관리」 탭에서
+// 구체적인 사이트관리 메뉴(공통+전용)를 권한별로 연다. 사이트 머리글·바닥글은 마이페이지 그대로 유지하고,
+// 각 관리 화면은 같은 출처 프레임(?embed=my)으로 본문만 보인다. 권한은 목적지 화면·API가 다시 확인한다.
+export const SITE_ADMIN_HUB_PATHS = Object.freeze({ 'ekodi-church': '/ekodichurch/my/?tab=admin', ekodimission: '/ekodimission/my/?tab=admin' });
+const hubItem = (key, label, capability, base, href = '') => Object.freeze({ key, label, capability, href: href || `${base}/${key}?embed=my`, top: Boolean(href && !href.includes('embed=my')) });
+const CHURCH_ADMIN_BASE = '/ekodichurch/admin';
+const MISSION_ADMIN_BASE = '/ekodimission/admin';
+const churchHubGroups = (() => {
+  const services = CHURCH_ADMIN_MENU.filter((g) => g.scope === 'common' && g.id === 'services');
+  const rest = CHURCH_ADMIN_MENU.filter((g) => !(g.scope === 'common' && g.id === 'services'));
+  return [...services, ...rest].map((g) => group(g.id, g.label, g.tabs.map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href))));
+})();
+const missionHubGroups = [
+  group('mission', '선교회 운영', [hubItem('overview', '운영 홈', 'dashboard', MISSION_ADMIN_BASE), hubItem('saturday', '토요모임 · 모임준비실', 'activities', MISSION_ADMIN_BASE, '/ekodimission/prep/'), hubItem('activities', '행사 · 신청자', 'activities', MISSION_ADMIN_BASE)]),
+  group('services', '서비스설정', [hubItem('services', '서비스설정', 'site', MISSION_ADMIN_BASE)]),
+  group('channels', '채널관리', [hubItem('publishing', '채널 관리', 'marketing', MISSION_ADMIN_BASE), hubItem('marketing', '마케팅 AI', 'marketing', MISSION_ADMIN_BASE)]),
+  group('office', '운영 · 문서', [hubItem('work', '업무', 'operations', MISSION_ADMIN_BASE), hubItem('confirmations', '지급 · 수령 확인', 'confirmations', MISSION_ADMIN_BASE), hubItem('finance', '재무', 'finance', MISSION_ADMIN_BASE), hubItem('edocs', '전자문서 · 서명', 'access', MISSION_ADMIN_BASE), hubItem('documents', '문서함', 'access', MISSION_ADMIN_BASE), hubItem('mail', '메일', 'connections', MISSION_ADMIN_BASE)]),
+  group('site', '사이트 설정', [hubItem('chrome', '헤더 · 푸터', 'site', MISSION_ADMIN_BASE), hubItem('design', '사이트 디자인', 'site', MISSION_ADMIN_BASE), hubItem('languages', '다국어', 'language', MISSION_ADMIN_BASE)]),
+  group('authority', '사용자 · 권한', [hubItem('members', '사용자 · 권한', 'access', MISSION_ADMIN_BASE), hubItem('status', '운영 상태', 'logs', MISSION_ADMIN_BASE), hubItem('records', '변경 · 감사 기록', 'reports', MISSION_ADMIN_BASE)]),
+];
+export const SITE_ADMIN_HUB_MENUS = Object.freeze({
+  'ekodi-church': Object.freeze({ label: '에코디교회', groups: Object.freeze(churchHubGroups) }),
+  ekodimission: Object.freeze({ label: '에코디선교회', groups: Object.freeze(missionHubGroups) }),
+});
+export function siteAdminHubPath(subject) { return SITE_ADMIN_HUB_PATHS[siteMemberSubject(subject)] || ''; }
+// 권한에 맞는 사이트관리 메뉴(기본 거부). 최고관리자는 전체. 최고관리자 전용(플랫폼) 메뉴는 넣지 않는다.
+export function siteAdminHubMenu(subject, { role = '', platformAdmin = false } = {}) {
+  const key = siteMemberSubject(subject);
+  const site = SITE_ADMIN_HUB_MENUS[key];
+  const effectiveRole = platformAdmin ? 'super_admin' : normalizeTenantAdminRole(role);
+  if (!site || !effectiveRole) return null;
+  const groups = site.groups.map((g) => ({ id: g.id, label: g.label, items: g.items
+    .filter((i) => { const capability = TENANT_ADMIN_CAPABILITIES[i.capability]; return Boolean(capability) && tenantAdminCan(effectiveRole, capability); })
+    .map((i) => ({ key: i.key, label: i.label, href: i.href, top: i.top })) })).filter((g) => g.items.length);
+  return groups.length ? Object.freeze({ version: SITE_MEMBER_MENU_VERSION, subject: key, label: site.label, role: effectiveRole, groups }) : null;
+}
