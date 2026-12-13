@@ -65,6 +65,8 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   // registered here; test/footer-traffic-site-registry.test.mjs fails when a new
   // public site ships without an entry (unregistered prefixes return not_site).
   ekodipay:'pay', mall:'mall', 'ekodi-church':'church', cgmurrc:'cgmurrc', raonsiuteo:'raonsiuteo',
+  // Worker-routed sites without a dist root; found by the 2026-12-13 site sweep (footer stats 404).
+  guro:'guro', homepage:'homepage', mnubiz:'mnubiz',
   jubilee:'jubilee', open:'open', 'business-coop':'business-coop',
   sosik:'sosik', qtin:'qtin', pyeonggongmok:'pyeonggongmok',
   'mokpo-presbytery':'mokpo-presbytery', proposal:'proposal', office:'office', promotion:'promotion', print:'print',
