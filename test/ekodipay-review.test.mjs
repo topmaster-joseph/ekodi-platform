@@ -7,7 +7,7 @@ import { handleSubscriptions } from '../ekodipay-subscriptions.js';
 import { TERMS_PATH, REVIEW_ITEMS, SELLER } from '../ekodipay-review.js';
 import { RETRY_DELAYS_DAYS, RENEWAL_NOTICE_DAYS, billingReadiness } from '../ekodipay-billing.js';
 
-const SQL = ['202612091800_ekodipay_links.sql', '202612120900_ekodipay_link_settings.sql', '202612131500_ekodipay_subscriptions.sql', '202612131900_ekodipay_billing_receipts.sql']
+const SQL = ['202612091800_ekodipay_links.sql', '202612120900_ekodipay_link_settings.sql', '202612131500_ekodipay_subscriptions.sql', '202612131900_ekodipay_billing_receipts.sql', '202612132000_ekodipay_billing_reconcile.sql']
   .map(f => readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8')).join('\n');
 const ORIGIN = 'https://ekodi.kr';
 function setup() {

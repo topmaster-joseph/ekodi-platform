@@ -871,7 +871,18 @@ function adminClient() {
     const r = await sapi('/admin'); const d = await r.json().catch(() => ({}));
     if (!r.ok) { box.textContent = d.error || '구독 현황을 불러오지 못했습니다.'; return; }
     const m = d.metrics;
-    box.textContent = `구독 상점: ${d.readiness.ready ? (d.readiness.sandbox ? '테스트 환경' : '실결제') : '닫힘(심사 전)'} · 이용 중 ${m.active} · 체험 ${m.trialing} · 결제실패 ${m.pastDue} · 해지 ${m.canceled} · 만료 ${m.expired} · 월 반복매출 ${won(m.mrr)} · 연 환산 ${won(m.arr)}`;
+    box.textContent = `구독 상점: ${d.readiness.ready ? (d.readiness.sandbox ? '테스트 환경' : '실결제') : '닫힘(심사 전)'} · 이용 중 ${m.active} · 체험 ${m.trialing} · 결제실패 ${m.pastDue} · 해지 ${m.canceled} · 만료 ${m.expired} · 월 반복매출 ${won(m.mrr)} · 연 환산 ${won(m.arr)} · 토스 대조 일치 ${d.reconcile?.matched || 0} / 불일치 ${d.reconcile?.mismatch || 0}`;
+    if (!$('ledgerBtn')) {
+      const month = el('input'); month.type = 'month'; month.id = 'ledgerMonth'; month.value = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); month.setAttribute('aria-label', '장부 월');
+      const b = el('button', 'mini', '구독 매출 CSV(회계용)'); b.type = 'button'; b.id = 'ledgerBtn';
+      b.onclick = async () => {
+        const r = await sapi('/admin/ledger.csv?month=' + encodeURIComponent(month.value));
+        if (!r.ok) { const o = await r.json().catch(() => ({})); msg(o.error || '내려받지 못했습니다.'); return; }
+        const a = el('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `에코디페이-구독-${month.value}.csv`; document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000); msg('구독 매출 CSV를 내려받았습니다. 재무 화면의 CSV 가져오기에 그대로 쓸 수 있습니다.');
+      };
+      box.after(month, b);
+    }
     $('planList').replaceChildren(...(d.plans.length ? d.plans.map(p => el('div', 'link', `${p.siteName} · ${p.name} (${p.id}) · ${won(p.amount)}/${p.interval === 'year' ? '년' : '월'}${p.trialDays ? ' · 체험 ' + p.trialDays + '일' : ''}${p.active ? '' : ' · 판매중지'}`)) : [el('p', 'muted', '등록된 요금제가 없습니다.')]));
     $('subList').replaceChildren(...d.subscriptions.slice(0, 50).map(x => el('div', 'link', `${x.name} · ${x.ownerEmail || ''} · ${x.statusLabel} · 다음 결제 ${x.nextBillingAt ? String(x.nextBillingAt).slice(0, 10) : '-'}`)));
   }
