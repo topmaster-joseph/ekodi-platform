@@ -43,12 +43,13 @@ test('super admin sees every dedicated menu, and platform menus only as one link
 });
 
 test('other registered sites use the same engine (mission, CGMA, EKODI BIZ)', () => {
-  assert.deepEqual(Object.keys(SITE_MEMBER_MENUS).sort(), ['cgma', 'ekodi-biz', 'ekodi-church', 'ekodimission']);
+  // EKODI-PARTICIPATION-001 (2026-12-13): 경영동문회 joins via the unified site 마이페이지 (/my/?site=mnubiz).
+  assert.deepEqual(Object.keys(SITE_MEMBER_MENUS).sort(), ['cgma', 'ekodi-biz', 'ekodi-church', 'ekodimission', 'mnubiz']);
   assert.equal(siteMemberSubjectForPath('/cgma/admin/member'), 'cgma');
   assert.equal(siteMemberSubjectForPath('/ekodibiz/admin'), 'ekodi-biz');
   assert.equal(siteMemberSubjectForPath('/mission/my/'), 'ekodimission');
   assert.equal(siteMyPath('cgma'), '/cgma/my/');
-  assert.deepEqual(keys(siteMemberMenu('ekodimission', { role: 'tenant_admin' })), ['saturday', 'activities']);
+  assert.deepEqual(keys(siteMemberMenu('ekodimission', { role: 'tenant_admin' })), ['saturday', 'activities', 'publishing', 'marketing']);
   const viewer = keys(siteMemberMenu('cgma', { role: 'viewer' }));
   assert.deepEqual(viewer, [], 'viewer has no CGMA dedicated operations');
   assert.ok(keys(siteMemberMenu('cgma', { role: 'manager' })).includes('member'));

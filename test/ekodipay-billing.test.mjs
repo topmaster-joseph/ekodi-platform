@@ -2,10 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+const BILLING_SQL = readFileSync(new URL('../migrations/202612131500_ekodipay_subscriptions.sql', import.meta.url), 'utf8');
 import { TossError } from '../ekodipay-core.js';
 import {
   newCustomerKey, billingReadiness, sealBillingKey, openBillingKey, issueBillingKey, planCharge, billingOrderId, chargeSubscription,
-  resolveUncertain, cancelSubscription, renewalNoticeDue, proratedRefund, hasEntitlement, acquireLease, releaseLease, BILLING_SCHEMA, BILLING_TIMEOUT_MS,
+  resolveUncertain, cancelSubscription, renewalNoticeDue, proratedRefund, hasEntitlement, acquireLease, releaseLease, BILLING_TIMEOUT_MS,
 } from '../ekodipay-billing.js';
 import { handleEkodiPayLink, LINK_BASE } from '../ekodipay-link.js';
 
@@ -129,7 +131,7 @@ test('renewal notice 7 days before, once per period; prorated refund floors', as
 });
 
 test('concurrent renewal/cancel: only one holder of the lease', async () => {
-  const db = new DatabaseSync(':memory:'); db.exec(BILLING_SCHEMA);
+  const db = new DatabaseSync(':memory:'); db.exec(BILLING_SQL);
   db.prepare("INSERT INTO ekodipay_subscriptions(id,site,plan,amount,order_name,owner_ref,customer_key,created_at,updated_at) VALUES('s1','homepage','S1',9900,'x','o',?, 'n','n')").run(newCustomerKey());
   const d1 = { prepare: sql => { const st = { a: [], bind(...a) { st.a = a; return st; }, async run() { const r = db.prepare(sql).run(...st.a); return { meta: { changes: Number(r.changes) } }; } }; return st; } };
   assert.equal(await acquireLease(d1, 's1', T0), true);

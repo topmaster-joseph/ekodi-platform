@@ -1,10 +1,6 @@
 // Canonical site-local navigation projection shared by the two existing EKODI Church admin runtimes.
 // A tab navigates to the original owning route. This module never grants capabilities.
 export const CHURCH_ADMIN_MENU = Object.freeze([
-  {id:'channels',scope:'common',label:'채널관리',tabs:[
-    {key:'publishing',label:'채널 관리',owner:'workspace',capability:'marketing'},
-    {key:'marketing',label:'마케팅 AI',owner:'workspace',capability:'marketing'}
-  ]},
   {id:'office',scope:'common',label:'운영 · 문서',tabs:[
     {key:'confirmations',label:'지급 · 수령 확인',owner:'workspace',capability:'confirmations'},
     {key:'edocs',label:'전자문서 · 서명',owner:'workspace',capability:'access'},
@@ -26,6 +22,11 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
   ],aliases:['members']},
   {id:'home',scope:'dedicated',label:'교회 현황',tabs:[
     {key:'overview',label:'교회 현황',owner:'church',capability:'dashboard'}
+  ]},
+  // SITE-MY-CHANNEL-MENU-001 (2026-12-13 소유자 지시): 교회 채널·자동게시 설정은 교회 마이페이지 전용메뉴로 연다.
+  {id:'channels',scope:'dedicated',label:'채널관리',tabs:[
+    {key:'publishing',label:'채널 관리',owner:'workspace',capability:'marketing'},
+    {key:'marketing',label:'마케팅 AI',owner:'workspace',capability:'marketing'}
   ]},
   {id:'people',scope:'dedicated',label:'교인 · 돌봄',tabs:[
     {key:'people',label:'교적 · 가정',owner:'church',capability:'people'},

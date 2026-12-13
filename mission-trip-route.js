@@ -20,7 +20,7 @@ const KNOWN_ERRORS={
   PRIVACY_CONSENT_REQUIRED:400,NAME_REQUIRED:400,PHONE_INVALID:400,EMAIL_INVALID:400,TYPE_INVALID:400,ROOM_INVALID:400,COMPANIONS_INVALID:400,
   POST_KIND_INVALID:400,POST_BODY_INVALID:400,POST_TARGET_INVALID:400,POST_PARENT_INVALID:400,POLL_OPTION_INVALID:400,POLL_SINGLE_CHOICE:400,
   INTEREST_LEVEL_INVALID:400,PLAN_INVALID:400,POST_STATUS_INVALID:400,APPLICATION_STATUS_INVALID:400,PUBLICATION_INVALID:400,
-  TRIP_SLUG_INVALID:400,TRIP_TITLE_INVALID:400,TRIP_FIELDS_INVALID:400,TRIP_DATES_INVALID:400
+  COHOST_ROLE_INVALID:400,COHOST_IS_HOST:400,TRIP_SLUG_INVALID:400,TRIP_TITLE_INVALID:400,TRIP_FIELDS_INVALID:400,TRIP_DATES_INVALID:400
 };
 
 export function missionTripPageSlug(pathname=''){const m=PAGE_RE.exec(pathname);return m?(m[1]||''):null}
@@ -122,6 +122,10 @@ async function handleAction(request,env,h,slug,fetchImpl){
   if(action==='admin_application'){
     if(!/^[0-9a-f-]{36}$/.test(String(b.id||'')))return h.json({ok:false,error:'APPLICATION_NOT_FOUND'},400);
     return respondRpc(h,await call('mission_trip_admin_set_application',{p_slug:slug,p_participation:String(b.id),p_status:String(b.status||'')}));
+  }
+  if(action==='admin_cohost'){
+    const org=String(b.org||'');if(!/^[a-z0-9][a-z0-9-]{1,40}$/.test(org))return h.json({ok:false,error:'WORKSPACE_NOT_FOUND'},400);
+    return respondRpc(h,await call('mission_trip_admin_set_cohost',{p_slug:slug,p_cohost:org,p_active:b.active===true,p_role:b.role==='partner'?'partner':'cohost'}));
   }
   if(action==='admin_publication')return respondRpc(h,await call('mission_trip_admin_set_publication',{p_slug:slug,p_visibility:String(b.visibility||''),p_status:String(b.status||''),p_registration_open:b.registrationOpen===true}));
   if(action==='admin_create'){

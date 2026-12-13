@@ -106,6 +106,7 @@ import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withNewsletterLink } from './newsletter-link-guarantee.js';
 import { withSiteMemberMenu } from './site-member-menu-guarantee.js';
+import { withSiteMenuClose } from './site-menu-close-guarantee.js';
 import { withPublicEdgeCache } from './public-edge-cache.js';
 import { applyTrafficResponsePolicy, assessTrafficTier, recordTrafficOutcome, trafficRequestGuard } from './traffic-governor.js';
 // EKODI-EDGE-TRAFFIC-SHIELD-001: fetch() isolates a flooding client before the site-wide tier assessment.
@@ -1016,4 +1017,4 @@ const ekodiSharedSiteEntry={
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.
 // EKODI-NEWSLETTER-MODULE-001: 소식지 등록 사이트 페이지에 '소식지' 연결 스크립트를 보장한다.
-export default withSiteMemberMenu(withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry)));
+export default withSiteMemberMenu(withSiteMenuClose(withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry))));

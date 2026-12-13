@@ -510,7 +510,7 @@ export async function notifyPaid(env, link, pay) {
 }
 
 // ---------- 화면 ----------
-const STYLE = `body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f3f6f4;color:#14201b;line-height:1.4}p{margin:4px 0}h2{font-size:1.05rem;margin:14px 2px 6px}
+const STYLE = `.check{display:block;margin:8px 2px;font-size:.95rem}.check input{margin-right:6px}body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f3f6f4;color:#14201b;line-height:1.4}p{margin:4px 0}h2{font-size:1.05rem;margin:14px 2px 6px}
 main{max-width:560px;margin:0 auto;padding:12px 8px 32px}h1{font-size:1.2rem;margin:4px 0 2px}.eyebrow{font-size:12px;font-weight:800;color:#0b7a58;letter-spacing:.04em}
 .card{background:#fff;border-radius:12px;padding:12px;margin:8px 0;box-shadow:0 1px 3px #0001}.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef2ef}
 .total{font-size:1.25rem}.button{display:inline-block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border-radius:10px;border:0;background:#174a3c;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;cursor:pointer}
@@ -799,8 +799,52 @@ function adminClient() {
     };
     const list = $('list'); list.replaceChildren(...d.links.map(card));
     if (!d.links.length) list.append(el('p', 'muted', '아직 만든 결제링크가 없습니다.'));
-    loadMerchants();
+    loadMerchants(); loadSubs(); loadReview();
   }
+  // 구독 심사 준비센터 (EKODIPAY-REVIEW-CENTER-001)
+  async function loadReview() {
+    const box = $('reviewItems'); if (!box) return;
+    const r = await sapi('/review'); const d = await r.json().catch(() => ({}));
+    if (!r.ok) { box.textContent = d.error || '심사 준비 현황을 불러오지 못했습니다.'; return; }
+    $('reviewProgress').textContent = `준비 ${d.progress.done}/${d.progress.total} · 판매자 ${d.seller.name} (${d.seller.bizNo})`;
+    let group = '';
+    box.replaceChildren(...d.items.flatMap(i => {
+      const out = [];
+      if (i.group !== group) { group = i.group; out.push(el('h3', '', group)); }
+      const c = el('div', 'link');
+      const title = el('b', '', i.label + (i.gate ? ' · 본인 진행' : ''));
+      c.append(title);
+      if (i.url) { const a = el('a', '', '확인하기'); a.href = i.url; a.target = '_blank'; a.rel = 'noopener'; c.append(' ', a); }
+      const sel = document.createElement('select'); sel.setAttribute('aria-label', i.label + ' 상태');
+      for (const [k, v] of Object.entries(d.states)) { const o = el('option', '', v); o.value = k; if (k === i.state) o.selected = true; sel.append(o); }
+      sel.onchange = async () => {
+        const note = window.prompt('메모(선택)', i.note || '') ?? i.note;
+        const rr = await sapi('/review', { method: 'POST', body: JSON.stringify({ id: i.id, state: sel.value, note }) });
+        const o = await rr.json().catch(() => ({})); msg(rr.ok ? '기록했습니다.' : o.error || '저장하지 못했습니다.'); loadReview();
+      };
+      c.append(el('div', 'settle'), sel);
+      if (i.note) c.append(el('small', 'muted', '메모: ' + i.note));
+      out.push(c); return out;
+    }));
+    $('reviewHist').replaceChildren(...(d.history.length ? d.history.map(h => el('div', 'muted', `${String(h.created_at).slice(0, 16).replace('T', ' ')} · ${h.actor} · ${h.detail}`)) : [el('p', 'muted', '아직 기록이 없습니다.')]));
+  }
+  // 구독관리 (EKODIPAY-SUBSCRIPTIONS-001): 실제 데이터만. 금액 계산은 서버가 한다.
+  const sapi = (path, opt = {}) => fetch('/ekodipay/link/api/sub' + path, { ...opt, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() } });
+  async function loadSubs() {
+    const box = $('subMetrics'); if (!box) return;
+    const r = await sapi('/admin'); const d = await r.json().catch(() => ({}));
+    if (!r.ok) { box.textContent = d.error || '구독 현황을 불러오지 못했습니다.'; return; }
+    const m = d.metrics;
+    box.textContent = `구독 상점: ${d.readiness.ready ? (d.readiness.sandbox ? '테스트 환경' : '실결제') : '닫힘(심사 전)'} · 이용 중 ${m.active} · 체험 ${m.trialing} · 결제실패 ${m.pastDue} · 해지 ${m.canceled} · 만료 ${m.expired} · 월 반복매출 ${won(m.mrr)} · 연 환산 ${won(m.arr)}`;
+    $('planList').replaceChildren(...(d.plans.length ? d.plans.map(p => el('div', 'link', `${p.siteName} · ${p.name} (${p.id}) · ${won(p.amount)}/${p.interval === 'year' ? '년' : '월'}${p.trialDays ? ' · 체험 ' + p.trialDays + '일' : ''}${p.active ? '' : ' · 판매중지'}`)) : [el('p', 'muted', '등록된 요금제가 없습니다.')]));
+    $('subList').replaceChildren(...d.subscriptions.slice(0, 50).map(x => el('div', 'link', `${x.name} · ${x.ownerEmail || ''} · ${x.statusLabel} · 다음 결제 ${x.nextBillingAt ? String(x.nextBillingAt).slice(0, 10) : '-'}`)));
+  }
+  if ($('planForm')) $('planForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const amount = Number(String($('planAmount').value).replace(/[^0-9]/g, '')), trialDays = Number($('planTrial').value || 0);
+    const r = await sapi('/admin/plans', { method: 'POST', body: JSON.stringify({ id: $('planId').value.trim(), site: $('planSite').value, name: $('planName').value.trim(), amount, interval: $('planInterval').value, trialDays }) });
+    const o = await r.json().catch(() => ({})); msg(r.ok ? '요금제를 저장했습니다.' : o.error || '저장하지 못했습니다.'); if (r.ok) loadSubs();
+  });
   // PG·상점관리 (EKODIPAY-ADMIN-MERCHANTS-001): 계약 진행(기록) ≠ 실제 승인(설정). 키 값은 받지 않는다.
   const STATE_TXT = { live: '실결제 가능', sandbox: '테스트만 가능', closed: '결제 닫힘' };
   async function loadMerchants() {
@@ -869,6 +913,21 @@ export function renderAdmin() {
 <p class="muted">계약 진행은 기록용 메모입니다. 실결제는 토스 승인을 확인한 뒤 최고관리자가 설정에 승인(approved)을 기록해야 열립니다.</p>
 <div id="merchants" class="links"></div>
 <p class="muted"><a id="tossOnboarding" href="https://onboarding.tosspayments.com/registration/business-registration-number?from=inbound" target="_blank" rel="noopener">토스페이먼츠 상점 신청</a> · <a href="https://docs.tosspayments.com/guides/v2/billing/integration" target="_blank" rel="noopener">자동결제(빌링) 연동 가이드</a></p>
+</details>
+<details class="more card" id="subPanel"><summary>구독관리 (요금제·구독자·반복매출)</summary>
+<p class="muted">실제 구독 데이터만 집계합니다. 요금제 가격은 직접 정한 금액만 판매됩니다. 회원용 화면: <a href="/ekodipay/link/subscribe" target="_blank" rel="noopener">나의 구독</a></p>
+<div id="subMetrics" class="muted">불러오는 중…</div>
+<form id="planForm" class="settle"><input id="planId" placeholder="코드(예: homepage-basic)" aria-label="요금제 코드" required>
+<select id="planSite" aria-label="서비스"><option value="homepage">에코디 홈페이지 제작</option><option value="church">교회 홈페이지 서비스</option><option value="ai">에코디AI</option><option value="office">에코디오피스</option><option value="marketing">에코디마케팅AI</option><option value="edu">에코디교육</option><option value="biz">에코디비즈</option><option value="studio">맞춤형 디자인·기능 스튜디오</option><option value="other">기타</option></select>
+<input id="planName" placeholder="요금제 이름" aria-label="요금제 이름" required><input id="planAmount" inputmode="numeric" placeholder="금액(원)" aria-label="금액" required>
+<select id="planInterval" aria-label="결제주기"><option value="month">월간</option><option value="year">연간</option></select>
+<input id="planTrial" inputmode="numeric" placeholder="무료체험 일수(0 또는 8~60)" aria-label="무료체험 일수">
+<button type="submit" class="mini">요금제 저장</button></form>
+<div id="planList" class="links"></div><div id="subList" class="links"></div>
+</details>
+<details class="more card" id="reviewPanel"><summary>구독 심사 준비센터 (토스페이먼츠)</summary>
+<p class="muted">항목별 준비 상태를 기록합니다. <b>본인 진행</b> 표시는 계약·서류 제출 등 최고관리자 본인만 할 수 있는 일입니다. 기록은 결제 가능 여부를 바꾸지 않습니다.</p>
+<p id="reviewProgress" class="muted"></p><div id="reviewItems" class="links"></div><h2>진행 이력</h2><div id="reviewHist" class="links"></div>
 </details></section>
 ${sellerBlock()}<script src="/my/vendor/qrcode.min.js" defer></script>`;
   const head = `<link rel="manifest" href="${LINK_BASE}/manifest.webmanifest"><meta name="theme-color" content="#174a3c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="결제링크"><link rel="icon" href="${LINK_BASE}/icon.svg" type="image/svg+xml">`;
@@ -915,3 +974,15 @@ export async function handleEkodiPayLink(request, env, deps = {}) {
   if (m) return renderPayPage(env, m[1], deps);
   return json({ error: 'not found' }, 404);
 }
+
+// ---------- 구독(EKODIPAY-SUBSCRIPTIONS-001)에서 함께 쓰는 공통 도구 ----------
+/** 로그인한 에코디 회원(이메일 확인 완료)이면 { id, email }. 운영자 권한은 보지 않는다. */
+export async function ekodiMember(request, fetcher = fetch) {
+  const token = bearer(request);
+  if (!token) return { status: 401, error: '로그인이 필요합니다.' };
+  let u = null;
+  try { const r = await fetcher(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_KEY, authorization: `Bearer ${token}` }, cache: 'no-store' }); u = r.ok ? await r.json() : null; } catch { u = null; }
+  if (!u?.id || !u?.email || !u?.email_confirmed_at) return { status: 401, error: '로그인을 확인할 수 없습니다.' };
+  return { data: { id: String(u.id), email: String(u.email).toLowerCase() } };
+}
+export const linkKit = Object.freeze({ ORIGIN, clean, esc, nonce, json, html, page, sameOrigin, body, audit, staging, headers });

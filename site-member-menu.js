@@ -23,6 +23,8 @@ export const SITE_MEMBER_MENUS = Object.freeze({
   'ekodi-church': Object.freeze({ label: '에코디교회', myPath: '/ekodichurch/my/', adminPath: '/ekodichurch/admin', groups: Object.freeze(churchGroups) }),
   ekodimission: Object.freeze({ label: '에코디선교회', myPath: '/ekodimission/my/', adminPath: '/ekodimission/admin', groups: Object.freeze([
     group('mission', '선교회 사역', [item('saturday', '토요모임', 'activities', '/ekodimission/admin/saturday'), item('activities', '행사 · 신청자', 'activities', '/ekodimission/admin/activities')]),
+    // SITE-MY-CHANNEL-MENU-001 (2026-12-13 소유자 지시): 선교회 채널·자동게시 설정은 선교회 마이페이지 전용메뉴로 연다.
+    group('mission-channels', '채널관리', [item('publishing', '채널 관리', 'marketing', '/ekodimission/admin/publishing'), item('marketing', '마케팅 AI', 'marketing', '/ekodimission/admin/marketing')]),
   ]) }),
   // 2026-12-13 회장 결정: 상인회 업무 메뉴는 모두 상인회 사이트 안의 마이페이지(/cgma/my/)에서 탭으로 연다. 관리자 화면에는 공통메뉴만.
   cgma: Object.freeze({ label: '청계면상인회', myPath: '/cgma/my/', adminPath: '/cgma/admin', groups: Object.freeze([
@@ -38,13 +40,15 @@ export const SITE_MEMBER_MENUS = Object.freeze({
       item('education-survey', 'AI 교육 신청현황', 'operations', '/cgma/admin/education-survey'),
     ]),
   ]) }),
+  // EKODI-PARTICIPATION-001: 경영동문회도 통합 마이페이지(/my/?site=mnubiz)에서 참여현황·참여관리를 쓴다.
+  mnubiz: Object.freeze({ label: '경영동문회', myPath: '/my/?site=mnubiz', adminPath: '/mnubiz/admin', groups: Object.freeze([]) }),
   'ekodi-biz': Object.freeze({ label: '에코디비즈', myPath: '/my/?site=ekodi-biz', adminPath: '/ekodibiz/admin', groups: Object.freeze([
     group('biz', '비즈 업무', [item('business-center', '비즈 통합업무센터', 'operations', '/ekodibiz/admin/business-center'), item('finance', '재무', 'finance', '/ekodibiz/admin/finance'), item('mall', '에코디몰', 'dashboard', '/ekodibiz/admin/mall')]),
   ]) }),
 });
 
 // 관리자 화면 주소의 첫 경로(예: ekodichurch)와 사이트 구분값(site-chrome subject)을 잇는다.
-const PATH_SUBJECT = Object.freeze({ ekodichurch: 'ekodi-church', church: 'ekodi-church', ekodimission: 'ekodimission', mission: 'ekodimission', cgma: 'cgma', ekodibiz: 'ekodi-biz', biz: 'ekodi-biz' });
+const PATH_SUBJECT = Object.freeze({ ekodichurch: 'ekodi-church', church: 'ekodi-church', ekodimission: 'ekodimission', mission: 'ekodimission', cgma: 'cgma', ekodibiz: 'ekodi-biz', biz: 'ekodi-biz', mnubiz: 'mnubiz' });
 export function siteMemberSubjectForPath(pathname = '') {
   const first = String(pathname || '').split('/').filter(Boolean)[0]?.toLowerCase() || '';
   return PATH_SUBJECT[first] || '';
