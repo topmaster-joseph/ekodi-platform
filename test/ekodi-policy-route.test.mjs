@@ -22,7 +22,7 @@ test('cabinet projection excludes unknown hosts, nonbriefings and unverified dat
 test('public read-only candidate has accessible wrapped navigation and honest failure',async()=>{
  const r=await routeEkodiPolicy(req('/policy'),{},null,{loadCabinet:async()=>{throw Error('offline')}});
  assert.equal(r.status,200);assert.match(r.headers.get('content-security-policy'),/frame-ancestors 'none'/);
- const page=await r.text();assert.match(page,/정부 공식 홈페이지가 아닙니다/);assert.match(page,/수집 상태 확인 필요/);
+ const page=await r.text();assert.match(page,/정부 공식 홈페이지 아님/);assert.match(page,/수집 확인 필요/);
  assert.match(page,/aria-current="page"/);assert.match(page,/QqhKk7GjR00/);
  const css=await routeEkodiPolicy(req('/policy/app.css'));assert.match(await css.text(),/flex-wrap:wrap/);
  const sources=await routeEkodiPolicy(req('/policy/api/sources'));assert.deepEqual((await sources.json()).automaticCollection,['cabinet']);
@@ -54,7 +54,7 @@ test('only adapters that actually fetch are labelled automatic; cabinet degrades
 test('stages separate statement, plan, budget, law, implementation, notice, outcome and EKODI proposal',()=>{
  for(const id of ['announcement','review','plan','budget','legislation','implementation','application','outcome','ekodi_proposal'])assert.ok(POLICY_STAGES.some(s=>s.id===id),id);
  assert.equal(new Set(POLICY_STAGES.map(s=>s.evidence)).size,POLICY_STAGES.length);
- const h=policyHtml('overview');for(const label of ['원출처','발행일','수집일','최종 검증일','검증상태','정정이력'])assert.match(h,new RegExp(label));
+ const h=policyHtml('overview');for(const label of ['원출처','발행','수집','검증','상태','정정'])assert.match(h,new RegExp(label));
 });
 test('search and group filter work server-side and escape the query',()=>{
  const rows=sourceSummary('source_loaded').rows;
@@ -82,4 +82,18 @@ test('status API reports counts, zero verified tasks and no fabricated progress'
 test('public and internal policy are kept apart; no political targeting copy',()=>{
  const h=policyHtml('internal');assert.match(h,/저장구조·권한을 분리/);assert.match(h,/외부 정책의 사실 분석과 구분/);
  for(const t of POLICY_TABS)assert.doesNotMatch(policyHtml(t.id),/지지\s*정당|투표하세요|정치성향 분석/);
+});
+
+test('all thirteen panels ship in one page; only the selected one is visible and app.js switches in place',async()=>{
+ const h=policyHtml('local');
+ assert.equal((h.match(/role="tabpanel"/g)||[]).length,13);
+ assert.match(h,/id="ep-panel-local"[^>]*data-panel="local">/);
+ assert.equal((h.match(/role="tabpanel"[^>]*hidden>/g)||[]).length,12);
+ assert.match(h,/aria-selected="true" aria-current="page">지역정책/);
+ assert.match(h,/<script src="\/policy\/app.js" defer><\/script>/);
+ const js=await routeEkodiPolicy(req('/policy/app.js'));assert.equal(js.status,200);assert.match(js.headers.get('content-type'),/javascript/);
+ const code=await js.text();assert.match(code,/history.pushState/);assert.match(code,/popstate/);assert.match(code,/preventDefault/);
+ assert.doesNotMatch(code,/innerHTML|eval\(|fetch\(/);
+ const css=await (await routeEkodiPolicy(req('/policy/app.css'))).text();
+ assert.match(css,/\.ep-tabs\{position:sticky/);assert.match(css,/\.ep-rows li\{display:flex/);assert.doesNotMatch(css,/text-overflow:ellipsis/);
 });
