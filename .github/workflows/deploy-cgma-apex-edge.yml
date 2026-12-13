@@ -31,7 +31,7 @@ env:
   WRANGLER_VERSION: '4.119.0'
   CGMA_SOURCE_REPO: topmaster-joseph/cheonggye-market
   # 2026-10-20 owner decision: representative address cgma.or.kr (gateway canonical follows page path).
-  CGMA_SOURCE_REF: 'f2fed0bd225c7395a111929baa9aee243fe9c801'
+  CGMA_SOURCE_REF: '4bf4cede10576fcd1605f5eb2ddf00a99c268d94'
   EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
   EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
 
@@ -325,6 +325,8 @@ jobs:
           # 행사 현장 출석체크(QR): 게이트웨이가 EKODI 전용 라우트(cgma-checkin)로만 위임해야 한다.
           check_cgma '/cgma/checkin/' 'id="checkinForm"' 'cgma-checkin'
           check_cgma '/cgma/checkin/admin/' 'id="eventTabs"' 'cgma-checkin'
+          # 상인회 마이페이지(업무 메뉴 탭): 게이트웨이가 EKODI 전용 라우트(cgma-my)로만 위임해야 한다.
+          check_cgma '/cgma/my/' 'id="tabs"' 'cgma-my'
           check_board '/cgma/board'
           if ! check_protected_asset '/cgma/admin/assets/cgma-member-admin.js' 'mountCgmaMemberAdmin' 'admin-workspace-asset'; then
             echo '::warning::CGMA member admin JS asset verification is degraded; independent board release remains valid and asset repair is deferred.'

@@ -38,11 +38,12 @@ test('Shared Site candidate smoke excludes the independently routed CGMA public 
 test('CGMA edge workflow pins board delegation source and verifies independent board', async () => {
   const cgmaWorkflow=await readFile(new URL('../.github/workflows/deploy-cgma-apex-edge.yml',import.meta.url),'utf8');
   // Pin bumped 2026-10-20: motor festival delegation (cheonggye-market #181), on top of cgma.or.kr (#180).
-  assert.match(cgmaWorkflow, /CGMA_SOURCE_REF: 'f2fed0bd225c7395a111929baa9aee243fe9c801'/);
+  assert.match(cgmaWorkflow, /CGMA_SOURCE_REF: '4bf4cede10576fcd1605f5eb2ddf00a99c268d94'/);
   assert.match(cgmaWorkflow, /grep -Fq 'isMotorFestivalPath' cgma-root-gateway\.js/);
   assert.match(cgmaWorkflow, /grep -Fq 'delegatedMotorFestivalResponse' cgma-root-gateway\.js/);
   assert.match(cgmaWorkflow, /check_cgma '\/cgma\/motor-festival-2026\/' 'id="apply"' 'cgma-motor-festival-2026'/);
   assert.match(cgmaWorkflow, /check_cgma '\/cgma\/checkin\/' 'id="checkinForm"' 'cgma-checkin'/);
+  assert.match(cgmaWorkflow, /check_cgma '\/cgma\/my\/' 'id="tabs"' 'cgma-my'/);
   assert.match(cgmaWorkflow, /check_protected_asset '\/cgma\/admin\/assets\/cgma-motor-festival-admin\.js' 'mountCgmaMotorFestivalAdmin' 'admin-workspace-asset'/);
   assert.match(cgmaWorkflow, /check_cgma '\/cgma' '<link rel="canonical" href="https:\/\/cgma\.or\.kr\/">' 'cgma-root-gateway'/);
   assert.match(cgmaWorkflow, /grep -Fq 'isBoardPath' cgma-root-gateway\.js/);

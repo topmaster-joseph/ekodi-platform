@@ -42,19 +42,24 @@ class ConvergeRateDeferred extends Error{
 let rateWaitSpent=false;
 // GET /rate_limit does not consume the core budget (measured 2026-12-06: three
 // consecutive calls, remaining 14801 -> 14801). So ask before spending anything.
-async function readCoreBudget(){
+async function readCoreBudget(as=token){
   try{
     const r=await fetch('https://api.github.com/rate_limit',
-      {headers:{authorization:`Bearer ${token}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}});
+      {headers:{authorization:`Bearer ${as}`,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}});
     if(!r.ok)return null;
     const data=await r.json().catch(()=>null);
     const core=data?.resources?.core;
     if(!core)return null;
-    return {remaining:core.remaining,resetAt:Number(core.reset)*1000};
+    return {remaining:core.remaining,used:core.used,limit:core.limit,resetAt:Number(core.reset)*1000};
   }catch{return null}
 }
 async function preflightBudget(){
   const core=await readCoreBudget();
+  // BUDGET-SNAPSHOT-001 (2026-12-13): /rate_limit is free, so every run records both budgets.
+  // Convergence runs ~100+/h, which turns its logs into a time series of who drains the shared
+  // workflow-token budget (5,000/h) and the read-only EKODI app budget.
+  const app=readToken?await readCoreBudget(readToken):null;
+  console.log(JSON.stringify({ok:true,action:'budget-snapshot',at:new Date().toISOString(),token:core?{remaining:core.remaining,used:core.used,limit:core.limit,resetAt:core.resetAt}:null,app:app?{remaining:app.remaining,used:app.used,limit:app.limit,resetAt:app.resetAt}:null}));
   const decision=decidePreflight({remaining:core?.remaining,resetAt:core?.resetAt,nowMs:Date.now()});
   if(decision.action===RATE_ACTIONS.proceed)return;
   if(decision.action===RATE_ACTIONS.wait){
