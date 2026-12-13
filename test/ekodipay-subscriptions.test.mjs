@@ -152,3 +152,41 @@ test('closed merchant: cycle only tidies states, never charges; admin metrics us
   const page = await (await call(env, SUB_PAGE)).text();
   assert.match(page, /나의 구독/); assert.match(page, /자동결제되는 것에 동의/); assert.match(page, /js\.tosspayments\.com\/v2\/standard/);
 });
+
+test('customer notices go by email when the channel works; live renewals wait for an emailed notice', async () => {
+  const mails = [];
+  const notifier = ok => ({ customerNotice: async n => { mails.push(n); return ok ? { ok: true } : { ok: false, code: 'SENDER_NOT_CONNECTED' }; } });
+  const { env, sqlite } = setup({ OPERATOR_NOTIFY: notifier(true) });
+  await addPlan(env, { id: 'homepage-basic', site: 'homepage', name: '기본', amount: 9900 });
+  const s = await (await call(env, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'homepage-basic', consent: true, consentVersion: TERMS_VERSION } })).json();
+  await call(env, `${SUB_PAGE}/card-success?sid=${s.id}&customerKey=${s.customerKey}&authKey=a`, {}, null, { toss: tossMock([]) });
+  assert.equal(mails.at(-1).kind, 'paid'); assert.equal(mails.at(-1).to, 'member@example.com'); assert.equal(mails.at(-1).source, 'ekodipay');
+  const renewAt = Date.parse('2027-01-13T03:00:00Z');
+  const r = await runBillingCycle(env, renewAt - 7 * DAY, { toss: tossMock([]) });
+  assert.equal(r.emailed, 1); assert.equal(mails.at(-1).kind, 'renewal');
+  assert.equal(sqlite.prepare('SELECT channel FROM ekodipay_billing_notices').get().channel, 'email');
+  // live mode (approved billing merchant): an in-app-only notice does not allow the charge
+  const live = { ...env, EKODIPAY_MERCHANTS: JSON.stringify({ billing: { mid: 'q_bill0001', owner: 'EKODIBIZ', product: 'billing', approved: true } }), TOSS_CLIENT_KEY__BILLING: 'live_ck_bill', TOSS_SECRET_KEY__BILLING: 'live_sk_bill', OPERATOR_NOTIFY: notifier(false) };
+  sqlite.prepare("UPDATE ekodipay_billing_notices SET channel='in-app'").run();
+  const log = [];
+  const d = await runBillingCycle(live, renewAt, { toss: tossMock(log) });
+  assert.equal(d.deferred, 1); assert.equal(log.length, 0);
+  // once the email goes out (3+ days earlier), the live renewal proceeds
+  sqlite.prepare("UPDATE ekodipay_billing_notices SET channel='email'").run();
+  const p = await runBillingCycle({ ...live, OPERATOR_NOTIFY: notifier(true) }, renewAt, { toss: tossMock(log) });
+  assert.equal(p.paid, 1); assert.equal(log.length, 1);
+});
+
+test('entitlement API: own subscriptions only, valid only while paid/trial period lasts', async () => {
+  const { env } = setup(); await addPlan(env, { id: 'ai-pro', site: 'ai', name: '프로', amount: 19900 });
+  const s = await (await call(env, '/ekodipay/link/api/sub/start', { method: 'POST', body: { planId: 'ai-pro', consent: true, consentVersion: TERMS_VERSION } })).json();
+  let e = await (await call(env, '/ekodipay/link/api/sub/entitlement?site=ai')).json();
+  assert.equal(e.entitled, false, 'no entitlement before payment');
+  await call(env, `${SUB_PAGE}/card-success?sid=${s.id}&customerKey=${s.customerKey}&authKey=a`, {}, null, { toss: tossMock([]) });
+  e = await (await call(env, '/ekodipay/link/api/sub/entitlement?site=ai')).json();
+  assert.equal(e.entitled, true); assert.equal(e.plans[0].plan, 'ai-pro');
+  assert.equal((await (await call(env, '/ekodipay/link/api/sub/entitlement?site=office')).json()).entitled, false);
+  assert.equal((await (await call(env, '/ekodipay/link/api/sub/entitlement?site=ai', {}, member('u2', 'other@example.com'))).json()).entitled, false);
+  assert.equal((await call(env, '/ekodipay/link/api/sub/entitlement?site=ai', {}, undefined, { now: Date.parse('2027-01-14T00:00:00Z') }).then(r => r.json())).entitled, false);
+  assert.equal((await call(env, '/ekodipay/link/api/sub/entitlement?site=bogus')).status, 400);
+});
