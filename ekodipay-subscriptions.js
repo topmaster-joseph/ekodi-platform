@@ -47,6 +47,17 @@ function publicSub(s, now) {
     entitlementUntil: s.entitlementUntil, consentAt: s.consentAt, failedAttempts: s.failedAttempts };
 }
 
+// ---------- 고객 안내 (EKODIPAY-CUSTOMER-NOTICE-001) ----------
+/** 연결 Gmail로 고객에게 안내. 성공하면 'email', 아니면 'in-app'(나의 구독 화면 기록만). 실패해도 흐름은 막지 않는다. */
+export async function notifyCustomer(env, s, kind, { date, amount } = {}) {
+  if (!s?.ownerEmail || typeof env?.OPERATOR_NOTIFY?.customerNotice !== 'function') return { channel: 'in-app', code: 'NO_CHANNEL' };
+  try {
+    const r = await env.OPERATOR_NOTIFY.customerNotice({ source: 'ekodipay', kind, to: s.ownerEmail, planName: s.orderName, amount: Number(amount ?? s.amount),
+      date: date || s.nextBillingAt || new Date().toISOString(), link: `${ORIGIN}${SUB_PAGE}` });
+    return r?.ok ? { channel: 'email' } : { channel: 'in-app', code: String(r?.code || 'SEND_FAILED') };
+  } catch { return { channel: 'in-app', code: 'SEND_FAILED' }; }
+}
+
 // ---------- 요금제 ----------
 export async function listPlans(env, { includeInactive = false } = {}) {
   const r = await env.DB.prepare(`SELECT * FROM ekodipay_plans ${includeInactive ? '' : 'WHERE active=1'} ORDER BY site, amount`).all();
@@ -135,6 +146,8 @@ async function chargeAndRecord(env, s, now, deps) {
   }
   await patchSub(env.DB, s.id, r.patch, now);
   await audit(env, s.id, 'system', `billing.${r.outcome}`, { orderId: r.orderId, attempt: r.attempt, code: r.code || '' });
+  const kind = r.outcome === 'paid' ? 'paid' : (r.outcome === 'failed' || r.outcome === 'expired') ? 'payment-failed' : '';
+  if (kind) await notifyCustomer(env, s, kind, { date: iso(now) });
   return r;
 }
 
@@ -164,8 +177,25 @@ async function cancelMine(env, request, id, deps) {
     const patch = billing.cancelSubscription(s, { now, immediate: s.status === 'trialing' || s.status === 'past_due' });
     await patchSub(env.DB, s.id, patch, now);
     await audit(env, s.id, `member:${who.data.id}`, 'subscription.canceled', { cancelAt: patch.cancelAt });
+    await notifyCustomer(env, s, 'canceled', { date: patch.cancelAt, amount: 0 });
     return json({ ok: true, cancelAt: patch.cancelAt });
   } finally { await billing.releaseLease(env.DB, s.id); }
+}
+
+// ---------- 사이트별 이용 권한 확인 (EKODIPAY-ENTITLEMENT-001) ----------
+/** 각 사이트가 로그인 회원의 구독 권한을 확인한다: GET /ekodipay/link/api/sub/entitlement?site=ai
+ *  권한은 실제 결제(또는 무료 체험)로 늘어난 entitlement_until 이 지나지 않은 구독만. 자기 구독만 본다. */
+export async function memberEntitlement(env, ownerRef, site, now = Date.now()) {
+  const rows = ((await env.DB.prepare("SELECT * FROM ekodipay_subscriptions WHERE owner_ref=? AND site=? AND status<>'incomplete' ORDER BY entitlement_until DESC LIMIT 20").bind(ownerRef, site).all()).results || []).map(toSub);
+  const active = rows.filter(s => billing.hasEntitlement(s, now));
+  return { site, entitled: active.length > 0, until: active[0]?.entitlementUntil || null, plans: active.map(s => ({ plan: s.plan, name: s.orderName, status: s.status, until: s.entitlementUntil, trial: s.status === 'trialing' })) };
+}
+async function entitlement(env, request, url, deps) {
+  const who = await ekodiMember(request, deps.fetcher);
+  if (!who.data) return json({ error: who.error, entitled: false }, who.status);
+  const site = String(url.searchParams.get('site') || '');
+  if (!Object.hasOwn(SUB_SITES, site)) return json({ error: '서비스를 확인해 주세요.', entitled: false }, 400);
+  return json({ ok: true, ...(await memberEntitlement(env, who.data.id, site, deps.now || Date.now())) });
 }
 
 // ---------- 운영자: 구독 현황 ----------
@@ -202,9 +232,13 @@ export async function runBillingCycle(env, now = Date.now(), deps = {}) {
   for (const s of upcoming) {
     if (!billing.renewalNoticeDue(s, now)) continue;
     const kind = s.status === 'trialing' ? 'trial-end' : 'renewal';
-    await db.prepare('INSERT INTO ekodipay_billing_notices(subscription_id,kind,for_date,channel,created_at) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING').bind(s.id, kind, s.nextBillingAt, 'in-app', at).run();
-    await patchSub(db, s.id, { lastNoticeFor: s.nextBillingAt }, now);
-    report.notices++;
+    const sent = await notifyCustomer(env, s, kind, { date: s.nextBillingAt });
+    // 이미 메일로 안내된 기록은 덮어쓰지 않는다. 화면 기록만 있던 것은 메일 성공 시 메일 기록으로 바꾼다(그 시각부터 3일 유예).
+    await db.prepare("INSERT INTO ekodipay_billing_notices(subscription_id,kind,for_date,channel,created_at) VALUES(?,?,?,?,?) ON CONFLICT(subscription_id,kind,for_date) DO UPDATE SET channel=excluded.channel, created_at=excluded.created_at WHERE ekodipay_billing_notices.channel<>'email' AND excluded.channel='email'")
+      .bind(s.id, kind, s.nextBillingAt, sent.channel, at).run();
+    // 실결제(live)에서는 메일 안내가 실제로 나가야 안내 완료로 본다. 화면 기록만이면 다음 주기에 다시 보낸다.
+    if (!ready.live || sent.channel === 'email') await patchSub(db, s.id, { lastNoticeFor: s.nextBillingAt }, now);
+    report.notices++; if (sent.channel === 'email') report.emailed = (report.emailed || 0) + 1;
   }
   // 3) 결제 대상: 갱신일 도래·재시도일 도래·불확실 결과.
   const due = ((await db.prepare("SELECT * FROM ekodipay_subscriptions WHERE status IN ('trialing','active','past_due') AND (pending_order_id IS NOT NULL OR (status='past_due' AND next_retry_at<=?) OR (status<>'past_due' AND next_billing_at<=?)) LIMIT 50").bind(at, at).all()).results || []).map(toSub);
@@ -221,8 +255,8 @@ export async function runBillingCycle(env, now = Date.now(), deps = {}) {
       }
       // 갱신(첫 결제가 아닌 경우)은 안내 기록이 3일 이상 지나야 결제한다. 재시도는 같은 기간이라 이미 안내됨.
       if (s.status !== 'past_due') {
-        const n = await db.prepare('SELECT created_at FROM ekodipay_billing_notices WHERE subscription_id=? AND for_date=?').bind(s.id, s.nextBillingAt).first();
-        if (!n || Date.parse(n.created_at) > now - NOTICE_MIN_AGE_MS) { report.deferred++; continue; }
+        const n = await db.prepare('SELECT created_at, channel FROM ekodipay_billing_notices WHERE subscription_id=? AND for_date=?').bind(s.id, s.nextBillingAt).first();
+        if (!n || Date.parse(n.created_at) > now - NOTICE_MIN_AGE_MS || (ready.live && n.channel !== 'email')) { report.deferred++; continue; }
       }
       const r = await chargeAndRecord(env, s, now, deps);
       if (r.outcome !== 'skipped') report[r.outcome === 'paid' ? 'paid' : r.outcome]++;
@@ -320,6 +354,7 @@ export async function handleSubscriptions(request, env, deps = {}) {
   if (path === `${API}/plans` && method === 'GET') { const r = billing.billingReadiness(env); return json({ ready: r.ready, sandbox: r.sandbox, termsVersion: TERMS_VERSION, plans: await listPlans(env) }); }
   if (path === `${API}/start` && method === 'POST') return startSubscription(env, request, deps);
   if (path === `${API}/mine` && method === 'GET') return mySubscriptions(env, request, deps);
+  if (path === `${API}/entitlement` && method === 'GET') return entitlement(env, request, url, deps);
   const cancel = new RegExp(`^${API}/(sub_[a-z0-9]{20})/cancel$`).exec(path);
   if (cancel && method === 'POST') return cancelMine(env, request, cancel[1], deps);
   if (path === `${API}/admin` && method === 'GET') return adminOverview(env, request, deps);
