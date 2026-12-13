@@ -10,6 +10,7 @@
 //  • 승인 후 토스 결제 조회 결과(주문번호·금액·DONE)가 원장과 같을 때만 '결제 완료'로 기록한다.
 //  • 시크릿 키는 이 Worker(ekodi-qtin-order) 비밀값에만 있다. 화면에는 공개 클라이언트 키만 내려간다.
 //  • 운영자 알림에는 상품명·금액만 담는다(구매자 개인정보 없음).
+import { billingReadiness } from './ekodipay-billing.js';
 import * as ekodipay from './ekodipay-core.js';
 
 export const LINK_BASE = '/ekodipay/link';
@@ -886,6 +887,8 @@ export async function handleEkodiPayLink(request, env, deps = {}) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method;
   if (path === `${API}/health` && method === 'GET') { const r = linkReadiness(env); return json({ service: 'ekodipay-link', ready: r.ready, mode: r.mode, seller: 'EKODIBIZ' }); }
+  // 구독 자동결제(빌링) 상점 준비 상태(EKODIPAY-BILLING-ENGINE-001): 키·MID 값 없이 판정 결과만.
+  if (path === `${API}/billing/health` && method === 'GET') { const b = billingReadiness(env); return json({ service: 'ekodipay-billing', ready: b.ready, live: b.live, sandbox: b.sandbox, mode: b.mode, contract: b.contract, approved: b.approved, missing: b.missing }); }
   if (path === `${API}/checkout` && method === 'POST') return startCheckout(env, request, deps);
   if (path === `${API}/links` && method === 'GET') return listLinks(env, request, deps);
   if (path === `${API}/links` && method === 'POST') return createLink(env, request, deps);
