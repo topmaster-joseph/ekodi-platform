@@ -63,3 +63,22 @@ body[data-accounting-chrome="site"] main.giving-shell{width:min(1120px,calc(100%
 .giving-table.stack tr{padding:6px 0}
 .giving-table.stack td{padding:1px 2px;font-size:.86rem}
 }
+
+/* 2026-12-15 구분 선택 상자 + 휴대폰 한 줄 목록(항목명 반복 없음) */
+.giving-view{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700;font-size:.9rem}
+.giving-view select{flex:1;min-height:40px;padding:4px 10px;border:1px solid #c9d6ce;border-radius:10px;font-size:16px;background:#fff}
+.gl-list{display:none}
+@media (max-width:600px){
+.gl-block .gl-table{display:none!important}
+.gl-list{display:block;border:1px solid #e1e8e3;border-radius:10px;overflow:hidden;background:#fff}
+.gl-head,.gl-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:7px 10px}
+.gl-head{background:#f4f7f5;font-size:.75rem;font-weight:700;color:#4e5e55}
+.gl-row{border-top:1px solid #edf1ee;font-size:.88rem;line-height:1.35}
+.gl-main{min-width:0;display:flex;flex-direction:column}
+.gl-main strong{font-weight:600;overflow-wrap:anywhere}
+.gl-main small{color:#68766d;font-size:.76rem}
+.gl-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.85rem}
+.gl-row.out{color:#7a2e1f}
+.gl-row.total{font-weight:800;border-top:2px solid #1c2a23}
+.gl-empty{justify-content:center;color:#68766d}
+}
