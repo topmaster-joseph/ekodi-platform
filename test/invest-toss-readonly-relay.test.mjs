@@ -15,9 +15,11 @@ test('relay exposes only three read routes and no order path',()=>{
  assert.deepEqual(Object.keys(ROUTES).sort(),['/v1/accounts','/v1/holdings','/v1/prices']);
  for(const r of Object.values(ROUTES))assert.doesNotMatch(r.toss,/order|withdraw|transfer/i);
  const src=fs.readFileSync(new URL('../tools/toss-readonly-relay/relay.mjs',import.meta.url),'utf8');
- // Only three POSTs exist: the OAuth token request to Toss, and two signed calls to ekodi.kr
- // (snapshot push, multi-PC lease).
- assert.equal((src.match(/method: 'POST'/g)||[]).length,3);
+ // Only four POSTs exist: the OAuth token request to Toss, and three signed calls to ekodi.kr
+ // (snapshot push, multi-PC lease, 에코디정책 law facts — POLICY-LAW-RELAY-001, 2026-12-15).
+ assert.equal((src.match(/method: 'POST'/g)||[]).length,4);
+ // The law-facts POST goes to ekodi.kr's signed endpoint, never to Toss or law.go.kr.
+ assert.match(src,/LAW_FACTS_URL = process\.env\.EKODI_LAW_FACTS_URL \|\| 'https:\/\/ekodi\.kr' \+ LAW_FACTS_PATH/);
  assert.match(src,/oauth2\/token`, \{ method: 'POST'/);
  assert.match(src,/fetchImpl\(url, \{ method: 'POST'/);
  // Every Toss data call goes through forward(), which is GET-only.

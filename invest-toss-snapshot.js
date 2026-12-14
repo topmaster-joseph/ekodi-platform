@@ -66,7 +66,7 @@ export async function handleTossSnapshotPush(request, env, { now = Date.now() } 
 
 // Shared verification for every signed PC→EKODI POST: enabled flag, HMAC over body hash and path,
 // 2-minute clock window, one-time nonce.
-async function verifySignedPost(request, env, now, path) {
+export async function verifySignedPost(request, env, now, path) {
   const secret = String(env.TOSS_RELAY_SHARED_SECRET || '');
   if (String(env.INVEST_TOSS_READONLY_ENABLED || '') !== 'true' || secret.length < 32) return { response: json(503, { ok: false, code: 'TOSS_READONLY_DISABLED' }) };
   if (!env.DB) return { response: json(503, { ok: false, code: 'DATABASE_UNAVAILABLE' }) };
