@@ -117,18 +117,36 @@ test('reading plan API answers beneath /bible', async () => {
   assert.equal((await worker.fetch(new Request('https://ekodi.kr/bible/api/bible/plans/mccheyne/month?year=2027&month=13'), env)).status, 400);
 });
 
-test('/bible/plan serves the plan page asset', async () => {
-  const seen = [];
-  const assetEnv = { ...env, ASSETS: { async fetch(input) {
-    const path = new URL(input.url).pathname;
-    seen.push(path);
-    if (path === '/plan') return new Response('<!doctype html><title>맥체인 성경읽기표</title>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
-    return new Response('nf', { status: 404 });
-  } } };
-  const response = await worker.fetch(new Request('https://ekodi.kr/bible/plan'), assetEnv);
-  assert.equal(response.status, 200);
-  assert.ok(seen.includes('/plan'));
-  assert.match(await response.text(), /맥체인 성경읽기표/);
+test('/bible/plan and its files are served from the Worker bundle without static assets', async () => {
+  const assetEnv = { ...env, ASSETS: { async fetch() { return new Response('', { status: 404 }); } } };
+  const page = await worker.fetch(new Request('https://ekodi.kr/bible/plan'), assetEnv);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('x-ekodi-bible-plan'), 'EKODI-BIBLE-READING-PLAN-001');
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.match(await page.text(), /맥체인 성경읽기표/);
+  for (const [path, type] of [['/bible/plan.js', /javascript/], ['/bible/plan.css', /text\/css/], ['/bible/reading-plan.js', /javascript/]]) {
+    const response = await worker.fetch(new Request('https://ekodi.kr' + path), assetEnv);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type'), type, path);
+  }
+  const data = await worker.fetch(new Request('https://ekodi.kr/bible/api/bible/plans/mccheyne/data'), assetEnv);
+  assert.equal(data.status, 200);
+  assert.equal((await data.json()).days.length, 365);
+  const legacyData = await worker.fetch(new Request('https://ekodi.kr/bible/data/plans/mccheyne.json'), assetEnv);
+  assert.equal(legacyData.status, 200);
+});
+
+test('generated plan bundle matches its sources', async () => {
+  const { renderPlanBundle } = await import('../scripts/build-bible-plan-bundle.mjs');
+  const current = fs.readFileSync(new URL('../bible/plan-bundle.generated.js', import.meta.url), 'utf8');
+  assert.equal(current, renderPlanBundle(), 'run: node scripts/build-bible-plan-bundle.mjs');
+});
+
+test('bible error responses are never cacheable', async () => {
+  const assetEnv = { ...env, ASSETS: { async fetch() { return new Response('', { status: 404 }); } } };
+  const missing = await worker.fetch(new Request('https://ekodi.kr/bible/no-such-page'), assetEnv);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('cache-control'), 'no-store');
 });
 
 test('plan page keeps scripture rights and no inline script or style', () => {

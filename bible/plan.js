@@ -221,7 +221,7 @@ async function boot() {
   applyView();
   bindControls();
   try {
-    const response = await fetch('/bible/data/plans/mccheyne.json');
+    const response = await fetch(`${API}/plans/mccheyne/data`);
     if (!response.ok) throw new Error('plan_unavailable');
     state.plan = await response.json();
     const p = state.plan.provenance;
