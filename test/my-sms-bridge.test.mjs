@@ -179,3 +179,15 @@ test('schema has its own guarded release lane',()=>{
   assert.match(script,/lxcxwbdwwojjkgybbqii\|renzehysxirjilvdxacv/);
   assert.match(read('scripts/sql/my-sms-bridge-postflight.sql'),/anon_no_inbox/);
 });
+
+test('automation-app bodies: plain text, broken JSON from inserted text, and ?from= sender', async () => {
+  const { parseBridgeBody } = await import('../my-sms-bridge.js');
+  const url='https://ekodi.kr/my/api/sms-bridge/in/eksms_'+'a'.repeat(48);
+  assert.deepEqual(parseBridgeBody('{"from":"1588","text":"hi"}','application/json',url),{from:'1588',text:'hi'});
+  assert.deepEqual(parseBridgeBody('[Web발신]\n택배가 도착했습니다','text/plain',url+'?from=CJ%EB%8C%80%ED%95%9C%ED%86%B5%EC%9A%B4'),{text:'[Web발신]\n택배가 도착했습니다',from:'CJ대한통운'});
+  assert.deepEqual(parseBridgeBody('{"from":"은행","text":"첫줄\n둘째줄"}','application/json',url),{from:'은행',text:'첫줄\n둘째줄'});
+  assert.deepEqual(parseBridgeBody('{"from":"카페","text":"오늘 "특가" 안내"}','application/json',url),{from:'카페',text:'오늘 "특가" 안내'});
+  assert.deepEqual(parseBridgeBody('from=010&text=a%26b','application/x-www-form-urlencoded',url),{from:'010',text:'a&b'});
+  assert.equal(parseBridgeBody('{"from":"A","text":"x"}','',url+'?from=B').from,'A','body sender wins over ?from=');
+  assert.deepEqual(parseBridgeBody('','text/plain',url),{},'empty body keeps the old empty_message path');
+});
