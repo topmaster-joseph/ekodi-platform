@@ -43,11 +43,17 @@ function mount(host,data){
   if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent='이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,0,data);return;}
   const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id})));
   let resizeObserver=null;
-  function fit(){
-    try{const doc=frame.contentDocument;if(!doc)return;const h=Math.max(doc.documentElement.scrollHeight,doc.body?.scrollHeight||0);frame.style.height=Math.max(520,Math.min(h+8,6000))+'px';}catch{}
+  // Fit to content without a feedback loop: a framed page whose height follows the frame (100vh/min-height)
+  // reports scrollHeight == frame height, so "+8" grew the frame forever (blank area up to 6000px).
+  function fit(reset){
+    try{const doc=frame.contentDocument;if(!doc)return;
+      if(reset)frame.style.height='520px';
+      const h=Math.max(doc.documentElement.scrollHeight,doc.body?.scrollHeight||0),cur=frame.getBoundingClientRect().height;
+      if(!reset&&Math.abs(h-cur)<=16)return;
+      frame.style.height=Math.max(520,Math.min(h,6000))+'px';}catch{}
   }
   frame.addEventListener('load',()=>{
-    fit();
+    fit(true);
     try{resizeObserver?.disconnect();resizeObserver=new ResizeObserver(fit);resizeObserver.observe(frame.contentDocument.documentElement);}catch{}
     // 프레임 안에서 다른 관리 화면으로 이동하면 위 메뉴도 따라 맞춘다.
     try{const path=frame.contentWindow.location.pathname;const hit=all.find(i=>new URL(i.href,location.origin).pathname===path);if(hit)highlight(hit,false);}catch{}

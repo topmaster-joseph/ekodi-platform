@@ -234,15 +234,8 @@
   const SUPABASE_PUBLIC_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
   let verifiedToken='',authGeneration=0;
   const safeRead=(storage,key)=>{try{return storage.getItem(key)||''}catch{return''}};
-  const centralSession=()=>{
-    for(const store of [localStorage,sessionStorage]){
-      try{
-        const value=JSON.parse(safeRead(store,CENTRAL_AUTH_KEY)||'null');
-        if(value?.access_token)return value;
-      }catch{}
-    }
-    return null;
-  };
+  // Same finder as /shell/site-admin-hub.js: any (chunk-suffixed) central session key, nested shapes, unexpired.
+  const centralSession=()=>(()=>{const re=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;const out=[];for(const store of [localStorage,sessionStorage]){try{for(let i=0;i<store.length;i++){const k=store.key(i)||'';if(!re.test(k))continue;try{const raw=JSON.parse(store.getItem(k)||'null');const s=raw?.currentSession||raw?.session||raw;if(s?.access_token&&!(Number(s.expires_at)&&Number(s.expires_at)*1000<=Date.now()+15000))out.push(s)}catch{}}}catch{}}return out})()[0]||null;
   const candidateTokens=()=>[safeRead(sessionStorage,'ekodi-auth-token'),centralSession()?.access_token||'',window.EKODI_MY_AUTH?.getAccessToken?.()||''].filter((value,index,all)=>value&&all.indexOf(value)===index);
   function normalizeMissionFooter(){
     let footer=document.querySelector('.site-footer');
@@ -395,7 +388,7 @@
     // Revoke local capability and navigation immediately, before remote sign-out.
     verifiedToken='';++authGeneration;
     for(const store of [sessionStorage,localStorage]){
-      try{store.removeItem(CENTRAL_AUTH_KEY)}catch{}
+      try{for(const k of Object.keys(store))if(/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/.test(k))store.removeItem(k)}catch{}
       try{store.removeItem('ekodi-auth-token')}catch{}
     }
     paintMissionAuth('out');
@@ -443,7 +436,7 @@
   window.addEventListener('ekodi:auth-success',()=>{void refreshMissionAuth()});
   window.addEventListener('focus',()=>{void refreshMissionAuth()});
   window.addEventListener('pageshow',()=>{void refreshMissionAuth()});
-  window.addEventListener('storage',event=>{if(event.key===CENTRAL_AUTH_KEY)void refreshMissionAuth()});
+  window.addEventListener('storage',event=>{if(/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/.test(String(event.key||''))||event.key===null)void refreshMissionAuth()});
 
 // SITE-EVENT-SHARE-001: canonical invitation copy; never duplicate the URL.
 function formatActivityShare(organization,activity,date,url,action='신청하기'){
