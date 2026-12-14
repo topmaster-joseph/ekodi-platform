@@ -43,7 +43,9 @@ create index if not exists church_worship_praise_tokens_service
 
 alter table public.church_worship_praise enable row level security;
 alter table public.church_worship_praise_tokens enable row level security;
-revoke all on public.church_worship_praise, public.church_worship_praise_tokens from anon, authenticated;
+revoke all on public.church_worship_praise from anon, authenticated;
+-- Tokens are read only through the security-definer functions below; no Data API role reads them.
+revoke all on public.church_worship_praise_tokens from anon, authenticated, service_role;
 
 -- Manager check for one meeting type.
 create or replace function public.worship_praise_is_admin(p_service_type text)

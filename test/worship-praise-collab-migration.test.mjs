@@ -9,7 +9,8 @@ const fn=name=>sql.match(new RegExp(`create or replace function public\\.${name}
 test('praise tables are RLS-closed; only managers read, nobody writes directly',()=>{
   assert.match(sql,/alter table public\.church_worship_praise enable row level security;/);
   assert.match(sql,/alter table public\.church_worship_praise_tokens enable row level security;/);
-  assert.match(sql,/revoke all on public\.church_worship_praise, public\.church_worship_praise_tokens from anon, authenticated;/);
+  assert.match(sql,/revoke all on public\.church_worship_praise from anon, authenticated;/);
+  assert.match(sql,/revoke all on public\.church_worship_praise_tokens from anon, authenticated, service_role;/);
   assert.doesNotMatch(sql,/grant (insert|update|delete|all)[^;]*on public\.church_worship_praise/i);
   assert.doesNotMatch(sql,/grant [^;]*on public\.church_worship_praise_tokens/i);
 });
