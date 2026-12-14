@@ -33,6 +33,7 @@ import { investSubjectUiScript } from './invest-subject-ui.js';
 import { routeInvestSite } from './invest-site-system.js';
 import { isSinglesRoute, routeSinglesSurface } from './singles-surface.js';
 import { isPublicAccountingNoticePath } from './public-accounting-notice-page.js';
+import { isGivingLedgerPath } from './giving-ledger.js';
 import { isCgmaAccountingMemberPath } from './cgma-accounting-member-page.js';
 import { investIntroPage, investAnalysisPage, investAnalysisScript } from './invest-access-ui.js';
 import { MAIL_HOST, mailUserPage, handleMailApi } from './mail-user-page.js';
@@ -44,7 +45,7 @@ import { businessCenterCss, businessCenterScript } from './ekodibiz-business-cen
 import { isOrganizationAdminPath, organizationAdminPage, organizationAdminCss, organizationAdminScript } from './organization-admin-page.js';
 import { legacyAdminAliasTarget } from './admin-address-policy.js';
 import { isStoreAdminPathShape, resolveStoreAdminRoute, storeAdminPage, storeAdminCss, storeAdminScript } from './store-admin-engine.js';
-import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom } from './mission-prep-room.js';
+import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom, isMissionPraisePath, missionPraisePage } from './mission-prep-room.js';
 import { churchPastorAdminPage, churchPastorAdminScript, churchWorshipEditorRedirect, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
 import { siteAdminBootstrapPage, siteAdminBootstrapScript } from './site-admin-bootstrap-page.js';
 import { personAuthorityPage, personAuthorityScript } from './person-authority-page.js';
@@ -76,8 +77,9 @@ import { tenantAdminCommandHomeScript, tenantAdminCommandHomeCss } from './tenan
 import { isLearningPath, learningPage, learningScript, learningStyles } from './learning-page.js';
 import { decorateDiscoveryResponse } from './discovery-layer.js';
 import { ensureSiteDiscoveryHead } from './site-discovery-head.js';
-import { realtimeTenantAdminFromPath, realtimeTenantFromPath } from './realtime-tenant-registry.js';
+import { realtimeTenant, realtimeTenantAdminFromPath, realtimeTenantFromPath, realtimeTenantList } from './realtime-tenant-registry.js';
 import { managementCameraPage, tenantLivePage } from './tenant-live-page.js';
+import { meetHubPage, meetPathSlug, tenantMeetPage } from './tenant-meet-page.js';
 import { churchLiveCss, churchLiveScript } from './tenant-live-church-shell.js';
 import { tenantLiveAdminCss, tenantLiveAdminPage, tenantLiveAdminScript } from './tenant-live-admin-page.js';
 import { liveServiceAdminPage, liveServiceMaintenancePage, liveServicePage } from './live-service-page.js';
@@ -104,7 +106,7 @@ import { mediaShieldPageResponse } from './ekodi-media-shield-pages.js';
 import { applyCspReportOnly, handleCspReport, isCspReportPath } from './csp-report-policy.js';
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
-import { ensureLinkPreview } from './link-preview-guarantee.js';
+import { ensureLinkPreview, withLinkPreview } from './link-preview-guarantee.js';
 import { withNewsletterLink } from './newsletter-link-guarantee.js';
 import { withSiteMemberMenu } from './site-member-menu-guarantee.js';
 import { withSiteMenuClose } from './site-menu-close-guarantee.js';
@@ -580,6 +582,9 @@ async function routePlatform(request,env,ctx){
     // SPACE workspace fallback. Match before Church/Mission/CGMA/SeonamMedi routing.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isPublicAccountingNoticePath(url.pathname))
       return legacyPlatformRouter.fetch(request,env,ctx);
+    // 교회·선교회 후원 공개원장 집계(JSON)도 Shared Site가 소유한다(SPACE 기본 경로보다 먼저).
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isGivingLedgerPath(url.pathname))
+      return legacyPlatformRouter.fetch(request,env,ctx);
     // 청계면상인회 정회원 수입·지출 열람 화면도 Shared Site가 소유한다(CGMA 일반 라우팅보다 먼저).
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmaAccountingMemberPath(url.pathname))
       return legacyPlatformRouter.fetch(request,env,ctx);
@@ -650,6 +655,16 @@ async function routePlatform(request,env,ctx){
         if(await livePublicStatus(env,church)==='maintenance')return liveShell(liveServiceMaintenancePage(church));
         return tenantLivePage(canonicalChurch);
       }
+      // 실시간 영상채팅(영상모임): /meet/<site>/ — separate from Live broadcasts.
+      if(url.pathname==='/meet'){const target=new URL(request.url);target.pathname='/meet/';return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'video-meeting-slash'}})}
+      if(url.pathname==='/meet/')return meetHubPage(realtimeTenantList());
+      if(url.pathname.startsWith('/meet/')){
+        const meetSlug=meetPathSlug(url.pathname),meetTenant=meetSlug?realtimeTenant(meetSlug):null;
+        if(meetTenant){
+          if(!url.pathname.endsWith('/')){const target=new URL(request.url);target.pathname=`/meet/${meetSlug}/`;return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'video-meeting-slash'}})}
+          return tenantMeetPage(meetTenant,meetSlug);
+        }
+      }
       if(url.pathname==='/live/')return liveShell(liveServicePage());
       if(url.pathname==='/live/admin'||url.pathname==='/live/admin/')return liveShell(liveServiceAdminPage(),'admin');
       if(url.pathname==='/tenant-live-admin.css')return tenantLiveAdminCss();
@@ -669,6 +684,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
       const moved=missionPrepRedirect(url.pathname);if(moved)return moved;
       if(isMissionPrepPath(url.pathname))return missionPrepRoom(request);
+      if(isMissionPraisePath(url.pathname))return missionPraisePage(request);
     }
     if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))return routeEkodiMissionSpace(request,env);
     // BRAND-SHORT-PHASE1: pilot is a direct response, never a client redirect.
@@ -1020,4 +1036,4 @@ const ekodiSharedSiteEntry={
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.
 // EKODI-NEWSLETTER-MODULE-001: 소식지 등록 사이트 페이지에 '소식지' 연결 스크립트를 보장한다.
-export default withSiteMemberMenu(withSiteMenuClose(withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry))));
+export default withSiteMemberMenu(withLinkPreview(withSiteMenuClose(withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry)))));

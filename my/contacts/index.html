@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261213-contacts-upgrade-15">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261214-contacts-command-2">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -30,6 +30,7 @@
       <button type="button" role="tab" data-tab="list" aria-selected="false">주소록 <span id="countBadge"></span></button>
       <button type="button" role="tab" data-tab="care" aria-selected="false">돌봄 <span id="careBadge"></span></button>
       <button type="button" role="tab" data-tab="google" aria-selected="false">구글 연동</button>
+      <button type="button" role="tab" data-tab="command" aria-selected="false">에코디 명령</button>
     </nav>
 
     <section id="upcoming" class="ct-panel" data-panel="upcoming" hidden>
@@ -58,6 +59,7 @@
         <strong>중복 연락처 정리</strong>
         <p class="ct-muted">같은 휴대폰 번호(+82·하이픈 차이 무시)나 같은 이름을 한 묶음으로 보여 줍니다. 「남김」을 고르고 「합쳐서 정리」를 누르면 나머지의 번호·메일·기념일·메모가 남길 연락처로 모이고 나머지는 지워집니다(구글 연락처는 그 계정에서도 지워짐).</p>
         <p id="dupState" class="ct-status"></p>
+        <div class="ct-row" id="dupBulk" hidden><button id="dupAll" type="button" class="ghost">전체 선택</button><button id="dupPhone" type="button" class="ghost">번호 같은 묶음만 선택</button><button id="dupNone" type="button" class="ghost">선택 해제</button><span id="dupCount" class="ct-muted"></span><button id="dupBulkGo" type="button" class="primary">선택한 묶음 일괄 정리</button></div>
         <ol id="dupList" class="ct-dups"></ol>
       </div>
       <details id="groupTools" class="ct-setup ct-tools">
@@ -110,6 +112,44 @@
       </div>
       <p id="googleStatus" class="ct-status"></p>
       <button id="unlinkGoogle" type="button" class="ghost danger">모든 구글 연동 끊기(주소록은 남김)</button>
+    </section>
+
+    <section id="command" class="ct-panel" data-panel="command" hidden>
+      <p class="ct-muted">MCP나 외부 프로그램 없이 에코디 로그인만으로 등록합니다. 저장한 뒤 다시 조회해 내용이 같은지 확인하고, 같은 요청은 두 번 저장하지 않습니다.</p>
+      <div class="ct-setup"><strong>내 등록 규칙</strong>
+        <p id="cmdRule" class="ct-muted">불러오는 중…</p>
+        <div class="ct-row"><button id="cmdRuleOn" type="button" class="primary" hidden>규칙 켜기 (국가명.이름.참고사항)</button><button id="cmdRuleOff" type="button" class="ghost" hidden>규칙 끄기</button></div>
+        <p class="ct-muted">규칙은 새로 등록하는 연락처에만 적용합니다. 기존 주소록은 바꾸지 않습니다.</p>
+      </div>
+      <form id="cmdForm" autocomplete="off">
+        <label>분류<select name="category"><option value="business">업체</option><option value="organization">국내 기관·단체</option><option value="foreigner">외국인</option></select></label>
+        <div id="cmdFields" class="ct-grid2" data-rule="plain" data-category="business">
+          <label data-for="business organization">업체명·소속명<input name="org" maxlength="40" placeholder="예: 더에이치세무회계"></label>
+          <label data-for="foreigner">국가명<input name="country" maxlength="20" placeholder="예: 우즈베키스탄"></label>
+          <label>이름 *<input name="name" maxlength="40" required></label>
+          <label data-for="business organization">직책<input name="title" maxlength="30" placeholder="예: 대표"></label>
+          <label data-for="foreigner">참고사항<input name="note" maxlength="30" placeholder="예: 유학생"></label>
+          <label>본인 전화번호<input name="phone" inputmode="tel" maxlength="40" placeholder="본인 번호만 (소개자 번호 X)"></label>
+          <label data-for="business organization">사업장·기관 주소<input name="businessAddress" maxlength="200" placeholder="청계면이면 자동으로 「상인.」"></label>
+          <label>이메일<input name="email" type="email" maxlength="120"></label>
+          <label data-for="business organization">팩스<input name="fax" inputmode="tel" maxlength="40"></label>
+        </div>
+        <p id="cmdAddrHint" class="ct-muted" hidden>사업장 주소가 비어 있으면 「상인.」 접두어를 임의로 붙이지 않습니다.</p>
+        <label>인물 정보·근무 가능 시간 등 (메모 둘째 줄에 주소·이메일·팩스와 함께)<input name="profile" maxlength="300"></label>
+        <div class="ct-row"><label>기록 날짜<input name="logDate" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="YYMMDD" aria-describedby="cmdDateHint"></label>
+          <label>종류<select name="logKind"><option value="received">정보접수</option><option value="meeting">만남</option><option value="contact">연락</option></select></label></div>
+        <label>기록 내용 (확인된 사실만)<input name="logText" maxlength="300"></label>
+        <p id="cmdDateHint" class="ct-status err" hidden>날짜는 YYMMDD 6자리로 적어 주세요.</p>
+        <strong>저장될 모습</strong>
+        <pre id="cmdPreview" class="ct-preview" aria-live="polite"></pre>
+        <div class="ct-row ct-actions"><span class="ct-spacer"></span><button id="cmdSubmit" type="submit" class="primary">주소록에 등록</button></div>
+      </form>
+      <div id="cmdGate" class="ct-setup" hidden><ul id="cmdGateList" class="ct-notes"></ul><button id="cmdGateNew" type="button" class="ghost">다른 분 — 새로 등록</button></div>
+      <p id="cmdState" class="ct-status" role="status" aria-live="polite"></p>
+      <strong>최근 명령</strong>
+      <ul id="cmdHistory" class="ct-notes"></ul>
+      <strong>외부 AI에 맡긴 권한</strong>
+      <ul id="cmdDelegations" class="ct-notes"></ul>
     </section>
 
     <dialog id="blessing" class="ct-editor" aria-labelledby="blessingTitle">
@@ -168,6 +208,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261213-contacts-upgrade-15"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261214-contacts-command-1"></script>
 </body>
 </html>

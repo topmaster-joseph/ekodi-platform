@@ -149,7 +149,9 @@ test('Lifelong-learning home offers truthful local discovery without changing Ad
     read('education/lifelong-home.css'),
     read('education/lifelong-home.js')
   ]);
-  assert.match(home,/오늘의 배움이/);
+  assert.match(home,/배움을 가르침으로/);
+  assert.match(home,/전문교육 · 교육자 지원/);
+  assert.match(home,/id="education-learning-bridge"/);
   assert.match(home,/평생학습/);
   assert.match(home,/id="learningSearch"/);
   assert.match(home,/id="learningQuery"/);

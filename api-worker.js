@@ -4,6 +4,7 @@ import { sandboxConfiguration, startInicisSandbox, finishInicisSandbox } from '.
 import { handlePointsControl } from './points-control.js';
 import { handleMailControl } from './mail-control.js';
 import { handleContacts, runContactsSchedule, CONTACTS_PREFIX } from './ekodi-contacts.js';
+import { handleUserCommand, USER_COMMAND_PREFIX } from './ekodi-user-command.js';
 import { handleMailDocuments, runMailDocumentsSchedule } from './mail-document-workflow.js';
 import { EKODI_SERVICE_MANIFEST } from './ekodi-service-manifest.js';
 import { handleLanguageAutomationPublic, handleLanguageTenantAdmin, languageStatusForAdmin, runLanguageAutomation, setLanguagePublication } from './language-automation.js';
@@ -802,6 +803,16 @@ export default {
     if (languageResponse) return languageResponse;
     const learningResponse = await handleLearningControl(request, env);
     if (learningResponse) return learningResponse;
+    // EKODI-CMD-AUTH-12485: MCP 없이 쓰는 소유자 범위 명령 게이트웨이(/api/ekodi/auth|commands|delegations|contact-rules).
+    if (url.pathname.startsWith(`${USER_COMMAND_PREFIX}/`)) {
+      try {
+        const response = await handleUserCommand(request, env);
+        if (response) return response;
+      } catch (error) {
+        console.error('User command API error', error?.message || 'error');
+        return new Response(JSON.stringify({ ok: false, code: 'USER_COMMAND_ERROR' }), { status: 500, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+      }
+    }
     // EKODI-CONTACTS-BOOK-001: 에코디 주소록(본인 전용) + Google 주소록 동기화.
     if (url.pathname === CONTACTS_PREFIX || url.pathname.startsWith(`${CONTACTS_PREFIX}/`)) {
       try {

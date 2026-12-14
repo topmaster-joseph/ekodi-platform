@@ -126,3 +126,19 @@ export const EKODI_AUTHORIZATION_CONTRACT = Object.freeze({
   contextSwitchGrantsAuthority: false,
   privilegedSessionMinutes: 15,
 });
+
+// EKODI-CMD-AUTH-12485: 외부 AI(OAuth 동적 등록 클라이언트) 토큰 식별.
+// 서명 검증은 Supabase /auth/v1/user 가 담당하고, 여기서는 이미 검증될 토큰의 클레임만 읽는다.
+export function bearerTokenClaims(request) {
+  const auth = String(request?.headers?.get?.('authorization') || '');
+  const token = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
+  const seg = token.split('.')[1];
+  if (!seg) return {};
+  try { return JSON.parse(atob(seg.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(seg.length / 4) * 4, '='))) || {}; } catch { return {}; }
+}
+
+export function delegatedClientFromClaims(claims = {}) {
+  const clientId = clean(claims.client_id, 120);
+  const aiClient = claims.ekodi_ai_client === true || claims.ekodi_ai_client === 'true';
+  return clientId || aiClient ? { kind: 'delegated', clientId: clientId || 'unknown-ai-client' } : { kind: 'first-party', clientId: '' };
+}

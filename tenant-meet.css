@@ -1,0 +1,102 @@
+/* EKODI-VIDEO-MEETING-001 — 실시간 영상채팅 */
+:root{--meet-bg:#0f1512;--meet-panel:#18211c;--meet-line:#2b3a31;--meet-ink:#eef4ef;--meet-muted:#9fb2a5;--meet-accent:#3fa463;--meet-danger:#d6453d;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--meet-bg);color:var(--meet-ink);font-family:"Pretendard","Noto Sans KR",system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5}
+[hidden]{display:none!important}
+button,input,a.meet-primary{font:inherit}
+button{cursor:pointer;border:1px solid var(--meet-line);background:#223029;color:var(--meet-ink);border-radius:10px;padding:8px 12px;min-height:40px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button[aria-pressed="true"]{background:#2d4a39;border-color:var(--meet-accent)}
+.meet-primary{display:inline-flex;align-items:center;justify-content:center;background:var(--meet-accent);border-color:var(--meet-accent);color:#fff;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 18px;min-height:44px}
+.meet-danger{background:#3a1f1d;border-color:var(--meet-danger);color:#ffd9d6}
+input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--meet-line);background:#0d1310;color:var(--meet-ink)}
+.meet-muted{color:var(--meet-muted);margin:0}
+.meet-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--meet-line)}
+.meet-brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+.meet-brand small{display:block;color:var(--meet-muted);font-size:11px;letter-spacing:.04em}
+.meet-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--meet-accent);font-weight:800}
+.meet-header-actions{display:flex;align-items:center;gap:8px}
+.meet-pill{font-size:12px;padding:4px 10px;border-radius:999px;background:#223029;color:var(--meet-muted)}
+.meet-live-link{color:var(--meet-muted);font-size:13px}
+.meet-shell{width:min(100%,1600px);margin:0 auto;padding:12px}
+.meet-card{max-width:760px;margin:24px auto;background:var(--meet-panel);border:1px solid var(--meet-line);border-radius:18px;padding:22px}
+.meet-eyebrow{margin:0;color:var(--meet-accent);font-size:12px;font-weight:700;letter-spacing:.08em}
+.meet-gate h1{margin:6px 0 10px;font-size:28px;line-height:1.25}.meet-gate h1 em{font-style:normal;color:var(--meet-accent)}
+.meet-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.meet-create{display:grid;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid var(--meet-line)}
+.meet-check{display:flex;align-items:center;gap:8px;font-size:14px}.meet-check input{width:auto}
+.meet-lobby{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;align-items:center}
+.meet-preview{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.meet-preview video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.meet-preview span{position:absolute;inset:0;display:grid;place-items:center;color:var(--meet-muted)}
+.meet-lobby-form{display:grid;gap:10px}.meet-lobby-form h2{margin:0}
+.meet-toggle-row{display:flex;gap:8px}.meet-toggle-row button{flex:1}
+.meet-room{display:grid;grid-template-columns:1fr auto;gap:12px;height:calc(100vh - 82px)}
+.meet-main{position:relative;display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.meet-stage{flex:1 1 auto;min-height:0;display:grid;gap:8px}
+.meet-grid{flex:1 1 auto;min-height:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-content:center;overflow:auto}
+.meet-grid[data-count="1"]{grid-template-columns:minmax(0,960px);justify-content:center}
+.meet-grid[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.meet-grid.is-strip{flex:0 0 auto;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:180px;overflow-x:auto;justify-content:start}
+.meet-tile{position:relative;margin:0;aspect-ratio:16/9;background:#050806;border:1px solid var(--meet-line);border-radius:14px;overflow:hidden}
+.meet-tile.is-screen{aspect-ratio:auto;height:100%;min-height:240px}
+.meet-tile video{width:100%;height:100%;object-fit:cover;background:#000}
+.meet-tile.is-screen video{object-fit:contain}
+.meet-tile.is-self:not(.is-screen) video{transform:scaleX(-1)}
+.meet-avatar{display:none;position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;background:#2d4a39;place-items:center;font-size:24px;font-weight:700}
+.meet-tile.video-off video{visibility:hidden}.meet-tile.video-off .meet-avatar{display:grid}
+.meet-avatar.small{position:static;display:grid;width:34px;height:34px;font-size:13px;flex:0 0 auto}
+.meet-tile figcaption{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.meet-label,.meet-badges{background:#000a;padding:2px 8px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meet-badges:empty{display:none}
+.meet-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:var(--meet-panel);border:1px solid var(--meet-line);border-radius:14px}
+.meet-bar button{min-width:84px}
+#ctlChat.has-new{border-color:#f0c24b}
+.meet-toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:5;background:#000d;border:1px solid var(--meet-line);padding:8px 14px;border-radius:10px;max-width:90%}
+.meet-side{width:340px;min-height:0;display:flex;flex-direction:column}
+.meet-panel{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;background:var(--meet-panel);border:1px solid var(--meet-line);border-radius:14px;padding:12px}
+.meet-panel-head{display:flex;justify-content:space-between;align-items:center}
+.meet-host-tools{display:grid;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--meet-line)}
+.meet-host-actions{display:flex;gap:6px}.meet-host-actions button{flex:1}
+.meet-host-tools details{display:grid;gap:8px}.meet-host-tools summary{cursor:pointer;color:var(--meet-muted)}
+.meet-host-tools details[open]>*:not(summary){margin-top:6px}
+.meet-people{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:8px}
+.meet-person{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border-radius:10px;background:#111915}
+.meet-person-name{display:grid;flex:1;min-width:0}.meet-person-name small{color:var(--meet-muted)}
+.meet-person-actions{display:flex;flex-wrap:wrap;gap:4px;width:100%}
+.meet-person-actions button{min-height:32px;padding:4px 8px;font-size:12px}
+.meet-perms{width:100%;font-size:13px}.meet-perms summary{cursor:pointer;color:var(--meet-muted)}.meet-perms label{margin-top:4px}
+.meet-chat{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;gap:6px}
+.meet-chat-line{margin:0;display:grid}.meet-chat-line strong{font-size:12px;color:var(--meet-muted)}
+.meet-chat-form{display:flex;gap:6px}
+@media (max-width:900px){
+  .meet-room{grid-template-columns:1fr;height:auto;min-height:calc(100vh - 82px)}
+  .meet-side{width:100%;max-height:60vh}
+  .meet-lobby{grid-template-columns:1fr}
+  .meet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .meet-grid[data-count="1"]{grid-template-columns:1fr}
+  .meet-bar{position:sticky;bottom:6px;z-index:4}
+  .meet-bar button{min-width:0;flex:1 1 22%;font-size:13px;padding:6px}
+}
+
+/* /meet/ hub */
+.meet-hub h1{margin:6px 0 10px;font-size:30px}.meet-hub h1 em{font-style:normal;color:var(--meet-accent)}
+.meet-sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
+.meet-site{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--meet-line);background:#111915;color:inherit;text-decoration:none}
+.meet-site:hover,.meet-site:focus-visible{border-color:var(--meet-accent)}
+.meet-site-copy{display:grid;flex:1;min-width:0}.meet-site-copy small{color:var(--meet-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meet-site.is-live{border-color:var(--meet-accent);background:#16261c}.meet-site.is-live small{color:#9fe0b2}
+.meet-site-go{color:var(--meet-muted)}
+.meet-hub-live{display:grid;gap:6px;margin:12px 0;padding:12px;border-radius:12px;background:#16261c;border:1px solid var(--meet-accent)}
+.meet-hub-live-item{color:#cfeedd}
+#meetHubNote{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+/* waiting room, speaker, share */
+.meet-waiting{display:grid;gap:6px;padding:10px;border-radius:12px;border:1px solid #f0c24b;background:#2a2410}
+.meet-waiting-badge{margin-left:4px;color:#f0c24b;font-weight:700}
+body.is-waiting #meetJoin{background:#3a3214;border-color:#f0c24b}
+.meet-share-controls{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:6px;padding:6px;border-radius:12px;background:#000c;border:1px solid var(--meet-line)}
+.meet-share-controls span{padding:0 6px;font-size:13px;white-space:nowrap}
+.meet-sheet{border:1px solid var(--meet-line);border-radius:16px;background:var(--meet-panel);color:var(--meet-ink);max-width:420px;width:calc(100% - 32px)}
+.meet-sheet::backdrop{background:#0009}
+.meet-sheet form{display:grid;gap:10px}

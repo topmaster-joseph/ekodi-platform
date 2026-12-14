@@ -1,4 +1,7 @@
 import fs from "node:fs";
+import { PLATFORM_EXECUTION_SURFACES } from "../platform-route-registry.js";
+import { MARKETING_CANONICAL_PROJECTIONS } from "../marketing-canonical-projection.js";
+import { networkBackedHosts, unsafeRetirementTargets, formatUnsafeRetirementTargets } from "./retirement-origin-safety.mjs";
 
 const args=process.argv.slice(2);
 const arg=(name,fallback="")=>{const i=args.indexOf(name);return i>=0&&i+1<args.length?args[i+1]:fallback};
@@ -17,6 +20,13 @@ for(const t of targets){
   if(!String(t.apexHealth||"").startsWith("https://ekodi.kr/"))throw new Error("Apex health must use ekodi.kr path");
   if(t.directHealth&&!String(t.directHealth).endsWith(".workers.dev/health"))throw new Error("Direct health must use workers.dev");
 }
+// EKODI-RETIREMENT-ORIGIN-SAFETY-001: 정규 경로가 아직 네트워크로 불러오는 호스트는
+// 분리하는 순간 그 경로가 끊긴다. apexHealth 는 분리 전에는 통과하므로 잡아내지 못한다.
+const unsafe=unsafeRetirementTargets(config,networkBackedHosts({
+  executionSurfaces:PLATFORM_EXECUTION_SURFACES,
+  projections:MARKETING_CANONICAL_PROJECTIONS,
+}));
+if(unsafe.length)throw new Error(formatUnsafeRetirementTargets(unsafe));
 if(dryRun){for(const t of targets)console.log("PLAN "+t.label+" -> "+t.service+" -> "+t.apexHealth);process.exit(0)}
 const account=process.env.CLOUDFLARE_ACCOUNT_ID||"";
 const token=process.env.CLOUDFLARE_API_TOKEN||"";
