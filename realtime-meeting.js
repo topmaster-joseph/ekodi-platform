@@ -19,6 +19,7 @@ export const VIDEO_MEETING_POLICY_ID = 'EKODI-VIDEO-MEETING-001';
 const PREFIX = '/api/realtime/meetings';
 const ACTIVE_WINDOW_MS = 45000;
 const MAX_PARTICIPANTS_LIMIT = 25;
+const MAX_OPEN_MEETINGS = 8;
 const MODERATOR_ROLES = new Set(['host', 'cohost']);
 
 function clean(value, max = 240) { return String(value ?? '').trim().slice(0, max); }
@@ -177,6 +178,13 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
   if (url.pathname === `${PREFIX}/open` && request.method === 'GET') {
     const config = realtimeTenant(url.searchParams.get('tenant') || '');
     if (!config) return reply({ ok: false, error: 'invalid_tenant' }, 400);
+    if (url.searchParams.get('list') === '1') {
+      const who = await identityFor(config.apiTenant);
+      if (!who.access.identity) return reply({ ok: false, error: 'authentication_required' }, 401);
+      const rows = await env.DB.prepare(`SELECT m.room_id,m.title,m.created_at,m.locked,(SELECT COUNT(*) FROM realtime_meeting_participants p WHERE p.room_id=m.room_id AND p.removed_at IS NULL AND p.left_at IS NULL AND p.admitted=1 AND p.last_seen_at>?) n FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.tenant_id=? AND m.ended_at IS NULL AND r.status='live' ORDER BY m.created_at DESC,m.room_id DESC`).bind(activeSince(), config.apiTenant).all();
+      const meetings = (rows.results || []).map(row => ({ roomId: row.room_id, title: row.title || '영상모임', createdAt: row.created_at, locked: Boolean(row.locked), participantCount: Number(row.n || 0) }));
+      return reply({ ok: true, meeting: meetings[0] || null, meetings });
+    }
     const row = await env.DB.prepare(`SELECT m.* FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.tenant_id=? AND m.ended_at IS NULL AND r.status='live' ORDER BY m.created_at DESC LIMIT 1`).bind(config.apiTenant).first().catch(() => null);
     if (!row) return reply({ ok: true, meeting: null });
     const count = await env.DB.prepare(`SELECT COUNT(*) n FROM realtime_meeting_participants WHERE room_id=? AND removed_at IS NULL AND left_at IS NULL AND last_seen_at>?`).bind(row.room_id, activeSince()).first();
@@ -200,16 +208,28 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
     const who = await identityFor(config.apiTenant);
     if (!who.access.identity) return reply({ ok: false, error: 'authentication_required' }, 401);
     if (!who.admin) return reply({ ok: false, error: 'meeting_host_permission_required' }, 403);
-    const maxParticipants = Math.max(2, Math.min(MAX_PARTICIPANTS_LIMIT, Number(input?.maxParticipants) || 12));
+    const maxParticipants = Math.max(2, Math.min(MAX_PARTICIPANTS_LIMIT, Math.floor(Number(input?.maxParticipants) || 12)));
     const decision = evaluate({ tier: who.access.tier, interactiveParticipants: maxParticipants, languages: 0, durationMinutes: 180, recording: false, multistream: false });
     if (!decision.allowed) return reply({ ok: false, error: 'realtime_entitlement_exceeded', decision, subscriptionUrl: 'https://ekodi.kr/my/?service=media' }, decision.requiresSubscription ? 402 : 403);
-    const open = await env.DB.prepare(`SELECT m.room_id FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.tenant_id=? AND m.ended_at IS NULL AND r.status='live' ORDER BY m.created_at DESC LIMIT 1`).bind(config.apiTenant).first();
+    const separate = input?.separateRoom === true, title = clean(input?.title, 120) || `${config.name} 영상모임`;
+    const findOpen = () => env.DB.prepare(`SELECT m.room_id FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.tenant_id=? AND m.ended_at IS NULL AND r.status='live' AND (?=0 OR m.title=?) ORDER BY m.created_at DESC LIMIT 1`).bind(config.apiTenant, separate ? 1 : 0, title).first();
+    const open = await findOpen();
     if (open?.room_id) return reply({ ok: true, reused: true, roomId: open.room_id });
-    const id = newId('room'), stamp = new Date().toISOString(), title = clean(input?.title, 120) || `${config.name} 영상모임`;
+    const id = newId('room'), stamp = new Date().toISOString();
     const screenShare = input?.screenShare === 'all' ? 'all' : 'host';
-    await env.DB.prepare(`INSERT INTO realtime_rooms (id,tenant_id,owner_user_id,mode,security_profile,title,status,ai_enabled,recording_enabled,recording_notice_enabled,anonymous_viewers_enabled,created_at,updated_at) VALUES (?,?,?,'meeting','standard',?,'live',0,0,0,0,?,?)`).bind(id, config.apiTenant, who.actorKey, title, stamp, stamp).run();
-    await env.DB.prepare(`INSERT INTO realtime_meetings (room_id,tenant_id,host_user_id,title,mic_default,camera_default,screen_share,chat_enabled,allow_self_unmute,locked,max_participants,created_at,updated_at,ended_at,waiting_room) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?,NULL,?)`).bind(id, config.apiTenant, who.actorKey, title, has(input, 'micDefault') ? bit(input.micDefault) : 1, has(input, 'cameraDefault') ? bit(input.cameraDefault) : 1, screenShare, has(input, 'chatEnabled') ? bit(input.chatEnabled) : 1, has(input, 'allowSelfUnmute') ? bit(input.allowSelfUnmute) : 1, maxParticipants, stamp, stamp, has(input, 'waitingRoom') ? bit(input.waitingRoom) : 1).run();
-    await env.DB.prepare(`INSERT OR REPLACE INTO realtime_room_members (room_id,tenant_id,user_id,role,joined_at,left_at) VALUES (?,?,?,'owner',?,NULL)`).bind(id, config.apiTenant, who.actorKey, stamp).run();
+    const seatLimit = Number(decision.limits?.maxInteractiveParticipants) || MAX_PARTICIPANTS_LIMIT;
+    // Conditional room allocation + dependent rows in a single D1 transaction. Old callers
+    // reuse the latest room; explicitly named rooms are distinct, within existing tier limits.
+    const result = await env.DB.batch([
+      env.DB.prepare(`INSERT INTO realtime_rooms (id,tenant_id,owner_user_id,mode,security_profile,title,status,ai_enabled,recording_enabled,recording_notice_enabled,anonymous_viewers_enabled,created_at,updated_at) SELECT ?,?,?,'meeting','standard',?,'live',0,0,0,0,?,? WHERE NOT EXISTS (SELECT 1 FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.tenant_id=? AND m.ended_at IS NULL AND r.status='live' AND (?=0 OR m.title=?)) AND (SELECT COUNT(*) FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.tenant_id=? AND m.ended_at IS NULL AND r.status='live') < ? AND (SELECT COALESCE(SUM(m.max_participants),0) FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.tenant_id=? AND m.ended_at IS NULL AND r.status='live') + ? <= ?`).bind(id, config.apiTenant, who.actorKey, title, stamp, stamp, config.apiTenant, separate ? 1 : 0, title, config.apiTenant, MAX_OPEN_MEETINGS, config.apiTenant, maxParticipants, seatLimit),
+      env.DB.prepare(`INSERT INTO realtime_meetings (room_id,tenant_id,host_user_id,title,mic_default,camera_default,screen_share,chat_enabled,allow_self_unmute,locked,max_participants,created_at,updated_at,ended_at,waiting_room) SELECT ?,?,?,?,?,?,?,?,?,0,?,?,?,NULL,? WHERE EXISTS (SELECT 1 FROM realtime_rooms WHERE id=?)`).bind(id, config.apiTenant, who.actorKey, title, has(input, 'micDefault') ? bit(input.micDefault) : 1, has(input, 'cameraDefault') ? bit(input.cameraDefault) : 1, screenShare, has(input, 'chatEnabled') ? bit(input.chatEnabled) : 1, has(input, 'allowSelfUnmute') ? bit(input.allowSelfUnmute) : 1, maxParticipants, stamp, stamp, has(input, 'waitingRoom') ? bit(input.waitingRoom) : 1, id),
+      env.DB.prepare(`INSERT OR REPLACE INTO realtime_room_members (room_id,tenant_id,user_id,role,joined_at,left_at) SELECT ?,?,?,'owner',?,NULL WHERE EXISTS (SELECT 1 FROM realtime_meetings WHERE room_id=?)`).bind(id, config.apiTenant, who.actorKey, stamp, id),
+    ]);
+    if (!result[0]?.meta?.changes) {
+      const existing = await findOpen();
+      if (existing?.room_id) return reply({ ok: true, reused: true, roomId: existing.room_id });
+      return reply({ ok: false, error: 'meeting_capacity_reached' }, 409);
+    }
     return reply({ ok: true, roomId: id, meetingUrl: `https://ekodi.kr/meet/${encodeURIComponent(config.aliases[0] || config.id)}/?room=${encodeURIComponent(id)}` }, 201);
   }
 

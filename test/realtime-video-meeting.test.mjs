@@ -11,7 +11,7 @@ import { realtimeTenantList } from '../realtime-tenant-registry.js';
 function d1() {
   const db = new DatabaseSync(':memory:');
   for (const file of ['0083_realtime_communication_core.sql', '0084_realtime_media_fabric.sql', '0097_realtime_chat_participant_sources.sql', '202612140100_realtime_video_meetings.sql', '202612140300_realtime_meeting_waiting_room.sql']) db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
-  return { raw: db, prepare(sql) { return { bind(...args) { const st = db.prepare(sql); return { first: async () => st.get(...args) ?? null, all: async () => ({ results: st.all(...args) }), run: async () => { st.run(...args); return { success: true }; } }; } }; } };
+  return { raw: db, async batch(statements) { db.exec('BEGIN'); try { const results = []; for (const statement of statements) results.push(await statement.run()); db.exec('COMMIT'); return results; } catch (error) { db.exec('ROLLBACK'); throw error; } }, prepare(sql) { return { bind(...args) { const st = db.prepare(sql); return { first: async () => st.get(...args) ?? null, all: async () => ({ results: st.all(...args) }), run: async () => { const result = st.run(...args); return { success: true, meta: { changes: Number(result.changes) } }; } }; } }; } };
 }
 const USERS = { host: { email: 'pastor@ekodi.kr', role: 'owner' }, alice: { email: 'alice@example.test', role: '' }, bob: { email: 'bob@example.test', role: '' } };
 let seq = 0;
@@ -22,7 +22,7 @@ function harness() {
     entitlementFor: async request => { const who = USERS[(request.headers.get('authorization') || '').replace('Bearer ', '')]; return who ? { identity: { email: who.email }, role: who.role, tier: 'church' } : { identity: null, role: '' }; },
     subjectOf: identity => `person:${identity.email}`,
     realtimeTenant, adminRoles: new Set(['owner', 'admin', 'tenant_admin', 'manager', 'operator']),
-    evaluate: () => ({ allowed: true }), newId: prefix => `${prefix}_${(++seq).toString(16).padStart(8, '0')}`,
+    evaluate: () => ({ allowed: true, limits: { maxInteractiveParticipants: 100 } }), newId: prefix => `${prefix}_${(++seq).toString(16).padStart(8, '0')}`,
   };
   const call = async (user, method, path, body) => {
     const request = new Request(`https://ekodi.kr/api/realtime/meetings${path}`, { method, headers: { authorization: `Bearer ${user}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -230,4 +230,38 @@ test('meeting client: speaker off is separate from mic, and phones share photos 
   assert.doesNotMatch(js, /\$\('ctlScreen'\)\.hidden =/);
   const html = tenantMeetPage(realtimeTenant('church'), 'church');
   return html.text().then(text => { for (const id of ['ctlSpeaker', 'shareSheet', 'shareImagesOpt', 'shareCameraOpt', 'waitingBox', 'hostAdmitAll', 'setWaitingRoom', 'meetCreateWaiting']) assert.ok(text.includes(`id="${id}"`), id); });
+});
+
+test('fixed site entrance lists distinct named open meetings for authenticated users, preserving legacy reuse', async () => {
+  const h = harness();
+  const first = await h.call('host', 'POST', '', { tenant: 'church', separateRoom: true, title: '말씀읽기' });
+  const second = await h.call('host', 'POST', '', { tenant: 'church', separateRoom: true, title: '주일예배' });
+  assert.equal(first.status, 201); assert.equal(second.status, 201);
+  assert.notEqual(first.data.roomId, second.data.roomId);
+  assert.equal((await h.call('host', 'POST', '', { tenant: 'church', separateRoom: true, title: '말씀읽기' })).data.roomId, first.data.roomId);
+  assert.equal((await h.call('nobody', 'GET', '/open?tenant=church&list=1')).status, 401);
+  const directory = await h.call('alice', 'GET', '/open?tenant=church&list=1');
+  assert.deepEqual(directory.data.meetings.map(m => m.title).sort(), ['말씀읽기', '주일예배'].sort());
+  assert.equal((await h.call('alice', 'GET', '/open?tenant=mission&list=1')).data.meetings.length, 0);
+  assert.equal((await h.call('alice', 'POST', '', { tenant: 'church', separateRoom: true, title: '차단' })).status, 403);
+  await h.call('host', 'POST', `/${first.data.roomId}/end`, {});
+  assert.deepEqual((await h.call('alice', 'GET', '/open?tenant=church&list=1')).data.meetings.map(m => m.title), ['주일예배']);
+});
+test('named meetings cannot exceed aggregate seat limits or create orphan rooms', async () => {
+  const h = harness();
+  for (let i = 0; i < 4; i++) assert.equal((await h.call('host', 'POST', '', { tenant: 'church', separateRoom: true, title: '모임'+i, maxParticipants: 25 })).status, 201);
+  assert.equal((await h.call('host', 'POST', '', { tenant: 'church', separateRoom: true, title: '추가 모임' })).data.error, 'meeting_capacity_reached');
+  assert.equal(h.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM realtime_rooms').get().n, 4);
+});
+test('view sizing only updates layout state, with the existing action bar outside the video region', async () => {
+  const html = await tenantMeetPage(realtimeTenant('church'), 'church').text();
+  const js = readFileSync(new URL('../tenant-meet.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../tenant-meet.css', import.meta.url), 'utf8');
+  for (const mode of ['normal', 'medium', 'max']) assert.ok(html.includes(`data-meet-layout="${mode}"`));
+  for (const id of ['ctlMic', 'ctlCam', 'ctlSpeaker', 'ctlScreen', 'ctlHand', 'ctlPeople', 'ctlChat', 'ctlInvite', 'ctlLeave']) assert.ok(html.includes(`id="${id}"`));
+  assert.ok(html.indexOf('class="meet-bar"') > html.indexOf('</aside>'));
+  assert.match(js, /history\.replaceState\(null, '', cfg\.meetPath\)/);
+  assert.match(js, /function setMeetLayout\(mode\)/);
+  assert.match(css, /meet-room\[data-layout="max"\]/);
+  assert.match(css, /\.meet-room \.meet-bar\{grid-row:3/);
 });
