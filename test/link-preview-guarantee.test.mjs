@@ -94,3 +94,21 @@ test('a missing canonical link is added for the clean URL; a declared one is kep
   const kept = linkPreviewTags(page({ title: 'Hub', canonical: 'https://ekodi.kr/hub/' }), 'https://ekodi.kr/hub');
   assert.doesNotMatch(kept, /rel="canonical"/);
 });
+
+test('static pages name their clean served URL, never the .html file', async () => {
+  const { runLinkPreviewPostbuild } = await import('../scripts/link-preview-postbuild.mjs');
+  const { mkdtemp, mkdir, writeFile, readFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = await mkdtemp(join(tmpdir(), 'lp-'));
+  await mkdir(join(root, 'dist', 'notifications'), { recursive: true });
+  await writeFile(join(root, 'wrangler.site.toml'), 'run_worker_first = ["/api/*"]\n');
+  await writeFile(join(root, 'dist', 'hub.html'), '<html><head><title>Hub</title></head></html>');
+  await writeFile(join(root, 'dist', 'notifications', 'index.html'), '<html><head><title>N</title></head></html>');
+  const report = await runLinkPreviewPostbuild({ root });
+  assert.deepEqual(report.injected.sort(), ['/hub', '/notifications/']);
+  const hub = await readFile(join(root, 'dist', 'hub.html'), 'utf8');
+  assert.match(hub, /rel="canonical" href="https:\/\/ekodi\.kr\/hub"/);
+  assert.match(hub, /og:url" content="https:\/\/ekodi\.kr\/hub"/);
+  assert.doesNotMatch(hub, /hub\.html/);
+});
