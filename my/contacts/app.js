@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { findDuplicates, mergeEntries, normPhone } from '/my/contacts/dupes.js?v=20261213-contacts-dupes-16';
+import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-dupby-17';
 import { mountCommand } from '/my/contacts/command.js?v=20261214-contacts-command-1';
-import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-dupes-16';
+import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-dupby-17';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
 const config=window.EKODI_MY_CONFIG||{};
@@ -418,35 +418,43 @@ if(sb)sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_IN'||event==='SIGNED_
 start();
 
 // EKODI-CONTACTS-BOOK-017: 중복 연락처 정리
+const dupBy=()=>[...document.querySelectorAll('[data-dupby]:checked')].map(i=>i.dataset.dupby);
+const refreshDupes=()=>{dupGroups=dupBy().length?findDuplicates(state.entries,{by:dupBy()}):[];dupPicked.clear();renderDupes()};
 let dupGroups=[];const dupPicked=new Set();
 function renderDupes(){
   const acct=id=>state.google.accounts?.find(a=>a.id===id)?.email?.replace(/@gmail\.com$/,'');
   const evLabel=v=>`${v.label||({birthday:'생일',anniversary:'기념일',memorial:'추모'}[v.kind]||'기념일')} ${v.calendar==='lunar'?'음력 ':''}${v.month}/${v.day}`;
   const desc=(e,shared)=>{
-    const phones=(e.phones||[]).map(p=>shared.includes(normPhone(p.value))?`<mark>${esc(p.value)}</mark>`:esc(p.value));
-    return [phones.join(', ')||'<span class="ct-muted">번호 없음</span>',(e.events||[]).map(evLabel).map(esc).join(', '),(e.emails||[]).map(m=>esc(m.value)).join(', '),e.memo?`메모 「${esc(String(e.memo).slice(0,30))}」`:'',e.google?.linked?`구글${acct(e.google.accountId)?`(${esc(acct(e.google.accountId))})`:''}`:'에코디만'].filter(Boolean).join(' · ');
+    const phones=(e.phones||[]).map(p=>shared.phone.includes(normPhone(p.value))?`<mark>${esc(p.value)}</mark>`:esc(p.value));
+    const mails=(e.emails||[]).map(m=>shared.email.includes(normEmail(m.value))?`<mark>${esc(m.value)}</mark>`:esc(m.value));
+    return [`연락처 ${phones.join(', ')||'<span class="ct-muted">없음</span>'}`,`이메일 ${mails.join(', ')||'<span class="ct-muted">없음</span>'}`,(e.events||[]).map(evLabel).map(esc).join(', '),e.memo?`메모 「${esc(String(e.memo).slice(0,30))}」`:'',e.google?.linked?`구글${acct(e.google.accountId)?`(${esc(acct(e.google.accountId))})`:''}`:'에코디만'].filter(Boolean).join(' · ');
   };
-  $('dupState').textContent=dupGroups.length?`중복 의심 ${dupGroups.length}묶음 (번호 같음 ${dupGroups.filter(g=>g.reason==='phone').length} · 이름만 같음 ${dupGroups.filter(g=>g.reason==='name').length})`:'중복 연락처가 없습니다.';
+  const cnt=k=>dupGroups.filter(g=>g.reasons.includes(k)).length;
+  const nameOnly=dupGroups.filter(g=>g.reasons.length===1&&g.reasons[0]==='name').length;
+  $('dupState').textContent=!dupBy().length?'중복 체크 기준을 하나 이상 켜 주세요.':dupGroups.length?`중복 의심 ${dupGroups.length}묶음`:'켜 둔 기준으로는 중복 연락처가 없습니다.';
+  $('dupStats').innerHTML=dupBy().length?['name','phone','email'].map(k=>dupBy().includes(k)?`<span class="ct-chip">${DUP_CRITERIA[k]} 같음 <b>${cnt(k)}</b></span>`:`<span class="ct-chip ct-off">${DUP_CRITERIA[k]} 꺼짐</span>`).join(' ')+(nameOnly?` <span class="ct-chip">이름만 같음 <b>${nameOnly}</b> — 동명이인 확인</span>`:''):'';
+  document.querySelectorAll('[data-dupsel]').forEach(b=>{b.hidden=!dupBy().includes(b.dataset.dupsel)});
   $('dupBulk').hidden=!dupGroups.length;$('dupCount').textContent=`${dupPicked.size}묶음 선택`;$('dupBulkGo').disabled=!dupPicked.size;
-  $('dupList').innerHTML=dupGroups.slice(0,300).map((g,gi)=>`<li data-dup="${gi}"><label class="ct-check ct-dup-pick"><input type="checkbox" data-dpick="${gi}"${dupPicked.has(g)?' checked':''}> 이 묶음 선택</label><b>${g.reason==='phone'?`같은 번호${g.shared?.length?` <mark>${esc(g.shared.map(n=>g.entries.flatMap(e=>e.phones||[]).find(p=>normPhone(p.value)===n)?.value||n).join(', '))}</mark>`:''}`:'같은 이름 — 동명이인인지 확인하세요'}</b>${g.entries.map(e=>`<label class="ct-check"><input type="radio" name="keep${gi}" value="${esc(e.id)}"${e.id===g.keepId?' checked':''}> <span><strong>${esc(e.name)}</strong>${e.id===g.keepId?' <span class="ct-chip">추천</span>':''}<br><small>${desc(e,g.shared||[])}</small></span></label>`).join('')}<span class="ct-row"><button type="button" class="primary" data-merge="${gi}">합쳐서 정리</button><button type="button" class="ghost" data-skip="${gi}">건너뛰기</button></span></li>`).join('')+(dupGroups.length>300?`<li class="ct-muted">나머지 ${dupGroups.length-300}묶음은 위를 정리한 뒤 다시 보입니다.</li>`:'');
+  $('dupList').innerHTML=dupGroups.slice(0,300).map((g,gi)=>`<li data-dup="${gi}"><label class="ct-check ct-dup-pick"><input type="checkbox" data-dpick="${gi}"${dupPicked.has(g)?' checked':''}> 이 묶음 선택</label><b class="ct-dup-why">${g.reasons.map(k=>`<span class="ct-chip ct-why-${k}">${DUP_CRITERIA[k]} 같음${k==='phone'?` <mark>${esc(g.matched.phone.map(n=>g.entries.flatMap(e=>e.phones||[]).find(p=>normPhone(p.value)===n)?.value||n).join(', '))}</mark>`:k==='email'?` <mark>${esc(g.matched.email.join(', '))}</mark>`:''}</span>`).join(' ')}${g.reasons.length===1&&g.reasons[0]==='name'?' <span class="ct-muted">— 동명이인인지 확인하세요</span>':''}</b>${g.entries.map(e=>`<label class="ct-check"><input type="radio" name="keep${gi}" value="${esc(e.id)}"${e.id===g.keepId?' checked':''}> <span><strong>${esc(e.name)}</strong>${e.id===g.keepId?' <span class="ct-chip">추천</span>':''}<br><small>${desc(e,g.matched)}</small></span></label>`).join('')}<span class="ct-row"><button type="button" class="primary" data-merge="${gi}">합쳐서 정리</button><button type="button" class="ghost" data-skip="${gi}">건너뛰기</button></span></li>`).join('')+(dupGroups.length>300?`<li class="ct-muted">나머지 ${dupGroups.length-300}묶음은 위를 정리한 뒤 다시 보입니다.</li>`:'');
 }
-$('dupOpen').addEventListener('click',()=>{const box=$('dupBox');box.hidden=!box.hidden;if(!box.hidden){dupGroups=findDuplicates(state.entries);dupPicked.clear();renderDupes()}});
+$('dupOpen').addEventListener('click',()=>{const box=$('dupBox');box.hidden=!box.hidden;if(!box.hidden)refreshDupes()});
 $('dupAll').addEventListener('click',()=>{dupGroups.forEach(g=>dupPicked.add(g));renderDupes()});
-$('dupPhone').addEventListener('click',()=>{dupPicked.clear();dupGroups.filter(g=>g.reason==='phone').forEach(g=>dupPicked.add(g));renderDupes()});
+document.querySelectorAll('[data-dupby]').forEach(i=>i.addEventListener('change',refreshDupes));
+document.querySelectorAll('[data-dupsel]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.dupsel;dupPicked.clear();dupGroups.filter(g=>k==='name'?g.reasons.length===1&&g.reasons[0]==='name':g.reasons.includes(k)).forEach(g=>dupPicked.add(g));renderDupes()}));
 $('dupNone').addEventListener('click',()=>{dupPicked.clear();renderDupes()});
 $('dupList').addEventListener('change',ev=>{const gi=ev.target?.dataset?.dpick;if(gi===undefined)return;const g=dupGroups[Number(gi)];if(ev.target.checked)dupPicked.add(g);else dupPicked.delete(g);$('dupCount').textContent=`${dupPicked.size}묶음 선택`;$('dupBulkGo').disabled=!dupPicked.size});
 // 선택한 묶음마다: 고른(또는 추천) 연락처에 정보를 모은 뒤, 나머지를 한 번에 지운다.
 $('dupBulkGo').addEventListener('click',async()=>{
-  const plan=dupGroups.map((g,gi)=>({g,gi})).filter(x=>dupPicked.has(x.g)).map(({g,gi})=>{const keepId=$('dupList').querySelector(`input[name=keep${gi}]:checked`)?.value||g.keepId;return{keep:g.entries.find(e=>e.id===keepId),others:g.entries.filter(e=>e.id!==keepId),reason:g.reason}});
+  const plan=dupGroups.map((g,gi)=>({g,gi})).filter(x=>dupPicked.has(x.g)).map(({g,gi})=>{const keepId=$('dupList').querySelector(`input[name=keep${gi}]:checked`)?.value||g.keepId;return{keep:g.entries.find(e=>e.id===keepId),others:g.entries.filter(e=>e.id!==keepId),reasons:g.reasons}});
   if(!plan.length)return;
-  const del=plan.flatMap(p=>p.others),linked=del.filter(e=>e.google?.linked).length,nameOnly=plan.filter(p=>p.reason==='name').length;
+  const del=plan.flatMap(p=>p.others),linked=del.filter(e=>e.google?.linked).length,nameOnly=plan.filter(p=>p.reasons.length===1&&p.reasons[0]==='name').length;
   if(!confirm(`${plan.length}묶음을 정리합니다. 묶음마다 1명만 남기고 ${del.length}명을 지웁니다(지우기 전에 번호·메일·기념일·메모를 남길 연락처로 모읍니다).${linked?`\n그중 ${linked}명은 구글 주소록에서도 지워집니다.`:''}${nameOnly?`\n이름만 같은 묶음 ${nameOnly}개가 포함돼 있습니다 — 동명이인이 아닌지 확인하셨나요?`:''}\n되돌릴 수 없습니다. 계속할까요?`))return;
   $('dupBulkGo').disabled=true;let done=0;
   try{
     for(const p of plan){await api(`/api/contacts/${encodeURIComponent(p.keep.id)}`,{method:'PUT',body:JSON.stringify(mergeEntries(p.keep,p.others))});done++;status('dupState',`합치는 중… ${done}/${plan.length}`,'')}
     const r=await api('/api/contacts/bulk-delete',{method:'POST',body:JSON.stringify({ids:del.map(e=>e.id)})});
     status('dupState',`${plan.length}묶음을 정리했습니다(${r.deleted}명 삭제).${r.googlePending?` 구글 주소록에서 ${r.googlePending}명을 지우는 중…`:''}`,'ok');
-    dupPicked.clear();await load();dupGroups=findDuplicates(state.entries);renderDupes();if(r.googlePending)syncAll();
+    dupPicked.clear();await load();dupGroups=findDuplicates(state.entries,{by:dupBy()});renderDupes();if(r.googlePending)syncAll();
   }catch(e){status('dupState',`${done}묶음까지 합친 뒤 멈췄습니다: ${e.message}`,'err');$('dupBulkGo').disabled=false}
 });
 $('dupList').addEventListener('click',async ev=>{
@@ -462,6 +470,6 @@ $('dupList').addEventListener('click',async ev=>{
     await api(`/api/contacts/${encodeURIComponent(keepId)}`,{method:'PUT',body:JSON.stringify(mergeEntries(keep,others))});
     const r=await api('/api/contacts/bulk-delete',{method:'POST',body:JSON.stringify({ids:others.map(e=>e.id)})});
     status('dupState',`「${keep.name}」로 합쳤습니다(${r.deleted}명 정리).`,'ok');
-    await load();dupGroups=findDuplicates(state.entries);renderDupes();if(r.googlePending)syncAll();
+    await load();dupGroups=findDuplicates(state.entries,{by:dupBy()});renderDupes();if(r.googlePending)syncAll();
   }catch(e){status('dupState',e.message,'err');ev.target.disabled=false}
 });
