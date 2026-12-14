@@ -53,6 +53,8 @@ DOMEGGOOK_AUTO_ORDER_ENABLED = "false"
 DOMEGGOOK_PILOT_ORDER_IDS = ""
 # Per-pilot all-in (supplier item + delivery) cap, separately authorized; 0 disables pilots.
 DOMEGGOOK_PILOT_MAX_TOTAL_KRW = "0"
+# EKODI-MALL-DOMEGGOOK-AUTO-ORDER-ON-001: 상시 자동발주 1건 상한(공급원가+배송비). 자동발주 스위치는 대표의 감시장치 변경 승인 후 켠다.
+DOMEGGOOK_MAX_ORDER_KRW = "100000"
 # Login/getMyAsset only. Independent from paid order permission. Rate limited to once per 6 hours.
 DOMEGGOOK_READONLY_AUTH_PROBE_ENABLED = "true"
 
