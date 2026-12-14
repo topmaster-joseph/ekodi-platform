@@ -83,3 +83,14 @@ test('portal login may return to /checkin only on ekodi.kr',()=>{
   const auth=fs.readFileSync(new URL('../auth-site/auth.js',import.meta.url),'utf8');
   assert.match(auth,/target\.pathname==='\/checkin'\|\|target\.pathname\.startsWith\('\/checkin\/'\)/);
 });
+
+test('CGMA-EVENTS-LINK: the 상인회 shared check-in points to its own event check-in, other sites do not', async () => {
+  const m = await import('../checkin-route.js');
+  assert.equal(m.CHECKIN_SITES.cgma.events, '/cgma/checkin/');
+  assert.equal(m.CHECKIN_SITES.cgma.eventsAdmin, '/cgma/checkin/admin/');
+  assert.equal(m.CHECKIN_SITES.church.events, undefined);
+  assert.match(m.checkinHtml(), /id="ckEvents" hidden/);
+  assert.match(m.manageHtml(), /id="ckEvents" hidden/);
+  assert.match(m.CHECKIN_APP_JS, /site&&site\.events\)\{\$\('ckEventsLink'\)\.href=site\.events/);
+  assert.match(m.CHECKIN_MANAGE_JS, /site\.eventsAdmin\)\{\$\('ckEventsLink'\)\.href=site\.eventsAdmin/);
+});

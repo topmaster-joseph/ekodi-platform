@@ -11,7 +11,7 @@
 // database; the browser never sees another member's data.
 export const CHECKIN_ROUTE='checkin';
 const PREFIX='/checkin';
-export const CHECKIN_VERSION='2026-12-13.v3';
+export const CHECKIN_VERSION='2026-12-15.v4';
 export const CHECKIN_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 
@@ -22,7 +22,8 @@ export const CHECKIN_SITES=Object.freeze({
   mission:Object.freeze({tenant:'ekodimission',name:'에코디선교회',home:'/mission',operator:'/mission/presence',my:'/ekodimission/my/'}),
   // EKODI-PARTICIPATION-001: sites with a member roster join the same QR participation module.
   // 청계면상인회: 사이트 키 cgma, 인증·Presence 테넌트 cheonggye (site-publication-runtime.js와 같음).
-  cgma:Object.freeze({tenant:'cheonggye',name:'청계면상인회',home:'/cgma',operator:'',my:'/my/?site=cgma'}),
+  // 상인회 행사(정기총회 등)는 로그인 없이 상호·연락처로 대조하는 별도 행사 출석(/cgma/checkin)을 쓴다 → 안내 링크만 둔다.
+  cgma:Object.freeze({tenant:'cheonggye',name:'청계면상인회',home:'/cgma',operator:'',my:'/my/?site=cgma',events:'/cgma/checkin/',eventsAdmin:'/cgma/checkin/admin/'}),
   biz:Object.freeze({tenant:'ekodibiz',name:'에코디비즈',home:'/ekodibiz',operator:'',my:'/my/?site=ekodi-biz'}),
   mnubiz:Object.freeze({tenant:'mnubiz',name:'경영동문회',home:'/mnubiz',operator:'',my:'/my/?site=mnubiz'}),
   jubilee:Object.freeze({tenant:'jubilee',name:'희년세상협동조합',home:'/jubilee',operator:'',my:'/my/?site=jubilee'}),
@@ -56,6 +57,7 @@ export function checkinHtml(){
 <div class="ck-card" id="ckState" role="status" aria-live="polite">잠시만 기다려 주세요…</div>
 <div class="ck-choices" id="ckChoices" hidden></div>
 <a class="ck-btn" id="ckLogin" hidden href="#">에코디 로그인하고 출석하기</a>
+<p class="ck-note" id="ckEvents" hidden>상인회 행사(정기총회 등) 출석은 행사장 QR로 하는 <a id="ckEventsLink" href="#">상인회 행사 출석</a>을 이용해 주세요.</p>
 <p class="ck-links"><a class="ck-link" id="ckMine" hidden href="#">내 출석 현황 보기</a> <a class="ck-link" id="ckHome" hidden href="/">사이트로 돌아가기</a></p>
 </main>`,'app.js');
 }
@@ -83,6 +85,7 @@ export function manageHtml(){
 <label class="ck-sitepick">사이트 <select id="ckSitePick" aria-label="사이트 선택"></select></label>
 <div class="ck-card" id="ckAccess" role="status" aria-live="polite">관리 권한을 확인하고 있습니다.</div>
 <a class="ck-btn" id="ckLogin" hidden href="#">관리자 로그인</a>
+<p class="ck-note" id="ckEvents" hidden>상인회 행사(정기총회 등)는 로그인 없이 상호·연락처로 대조하는 <a id="ckEventsLink" href="#">상인회 행사 출석 관리</a>에서 따로 운영합니다.</p>
 <section id="ckConsole" hidden>
   <div class="ck-row"><select id="ckSessions" aria-label="모임 선택"></select><button type="button" id="ckReload">새로고침</button></div>
   <form id="ckNew" class="ck-row"><input name="title" maxlength="160" required placeholder="새 모임·행사 이름 (예: 주일모임)"><input name="starts_at" type="datetime-local" required aria-label="시작 시각"><button>모임 열기</button></form>
@@ -133,6 +136,7 @@ export function when(v){try{return new Date(v).toLocaleString('ko-KR',{month:'lo
 export const CHECKIN_APP_JS=`import {SITES,consumeHandoff,token,loginUrl,api,$,when} from './common.js?v=${CHECKIN_VERSION}';
 const q=new URLSearchParams(location.search);const key=q.get('site')||'';const site=SITES[key];const s=q.get('s')||'';const k=q.get('k')||'';
 const state=$('ckState'),title=$('ckTitle'),login=$('ckLogin'),home=$('ckHome'),mine=$('ckMine'),choices=$('ckChoices');
+if(site&&site.events){$('ckEventsLink').href=site.events;$('ckEvents').hidden=false}
 function show(h,msg,cls){title.textContent=h;state.textContent=msg;state.className='ck-card '+(cls||'')}
 const MESSAGES={qr_invalid:['QR이 유효하지 않습니다','현장 QR이 새로 만들어졌을 수 있습니다. 화면의 QR을 다시 찍거나 주보 QR을 이용해 주세요.'],
  qr_session_not_open:['출석이 마감되었습니다','이 모임은 출석 접수가 끝났습니다. 담당자에게 말씀해 주세요.'],
@@ -186,6 +190,7 @@ let selected=q.get('s')||'',qr=null,timer=0,busy=false;
 const embed=q.get('embed')==='1';if(embed)document.documentElement.dataset.ckEmbed='1';
 $('ckSitePick').replaceChildren(...Object.entries(SITES).map(([k,v])=>Object.assign(document.createElement('option'),{value:k,textContent:v.name,selected:k===key})));
 $('ckSitePick').onchange=e=>{const u=new URL(location.href);u.searchParams.set('site',e.target.value);u.searchParams.delete('s');location.href=u.toString()};
+if(site.eventsAdmin){$('ckEventsLink').href=site.eventsAdmin;$('ckEvents').hidden=false}
 if(site.operator)$('ckOperator').href=site.operator;else $('ckOperator').replaceWith(document.createTextNode('현장 출결 관리'));
 const access=$('ckAccess');const SRC={church_roster:'교적 일치',presence_registry:'등록 인물',tenant_member:'사이트 회원',site_access:'사이트 권한자'};
 function say(t){access.textContent=t}
