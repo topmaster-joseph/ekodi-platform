@@ -150,3 +150,10 @@ body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!im
 .ct-dups label.ct-dup-pick{justify-content:flex-start!important;gap:8px;font-size:.92em;opacity:.9}
 .ct-dups input[type=checkbox]{width:auto!important;margin:0!important}
 #dupBulk{flex-wrap:wrap;gap:6px}
+
+/* EKODI-CMD-AUTH-12485 */
+.ct-preview{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.1);border-radius:10px;padding:10px 12px;margin:6px 0 10px;font:inherit;font-size:.92rem;min-height:2.6em}
+#cmdFields[data-category="foreigner"] [data-for="business organization"],#cmdFields[data-category="business"] [data-for="foreigner"],#cmdFields[data-category="organization"] [data-for="foreigner"]{display:none}
+#cmdFields[data-category="organization"] label:has(input[name="fax"]){display:block}
+#cmdForm label{display:block}
+#cmdGateList li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
