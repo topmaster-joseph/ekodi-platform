@@ -33,6 +33,7 @@ import { investSubjectUiScript } from './invest-subject-ui.js';
 import { routeInvestSite } from './invest-site-system.js';
 import { isSinglesRoute, routeSinglesSurface } from './singles-surface.js';
 import { isPublicAccountingNoticePath } from './public-accounting-notice-page.js';
+import { isGivingLedgerPath } from './giving-ledger.js';
 import { isCgmaAccountingMemberPath } from './cgma-accounting-member-page.js';
 import { investIntroPage, investAnalysisPage, investAnalysisScript } from './invest-access-ui.js';
 import { MAIL_HOST, mailUserPage, handleMailApi } from './mail-user-page.js';
@@ -580,6 +581,9 @@ async function routePlatform(request,env,ctx){
     // Exact tenant accounting notices are owned by Shared Site, not the generic
     // SPACE workspace fallback. Match before Church/Mission/CGMA/SeonamMedi routing.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isPublicAccountingNoticePath(url.pathname))
+      return legacyPlatformRouter.fetch(request,env,ctx);
+    // 교회·선교회 후원 공개원장 집계(JSON)도 Shared Site가 소유한다(SPACE 기본 경로보다 먼저).
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isGivingLedgerPath(url.pathname))
       return legacyPlatformRouter.fetch(request,env,ctx);
     // 청계면상인회 정회원 수입·지출 열람 화면도 Shared Site가 소유한다(CGMA 일반 라우팅보다 먼저).
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmaAccountingMemberPath(url.pathname))

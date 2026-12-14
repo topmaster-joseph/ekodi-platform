@@ -13,7 +13,14 @@ export const givingLedgerSheetUrl = key => {
   const l = GIVING_LEDGERS[key];
   return l ? `https://docs.google.com/spreadsheets/d/${l.sheetId}/edit#gid=${l.gid}` : '';
 };
-const csvUrl = l => `https://docs.google.com/spreadsheets/d/${l.sheetId}/export?format=csv&gid=${l.gid}`;
+// gviz CSV(링크 공유 시트, 워커에서 안정적) → 실패 시 export CSV
+const csvUrls = l => [
+  `https://docs.google.com/spreadsheets/d/${l.sheetId}/gviz/tq?tqx=out:csv&headers=1&gid=${l.gid}`,
+  `https://docs.google.com/spreadsheets/d/${l.sheetId}/export?format=csv&gid=${l.gid}`,
+];
+export const GIVING_LEDGER_PATH = /^\/giving-ledger\/(ekodichurch|ekodimission)\/?$/;
+export const givingLedgerKeyFromPath = pathname => GIVING_LEDGER_PATH.exec(String(pathname || ''))?.[1] || '';
+export const isGivingLedgerPath = pathname => Boolean(givingLedgerKeyFromPath(pathname));
 
 // RFC4180 CSV
 export function parseCsv(text) {
@@ -127,14 +134,18 @@ export async function givingLedgerResponse(key, url, fetcher = fetch) {
   const requested = String(url.searchParams.get('year') || '');
   const year = /^20\d{2}$/.test(requested) ? requested : seoulYear();
   try {
-    const res = await fetcher(csvUrl(ledger), { redirect: 'follow', cf: { cacheTtl: GIVING_LEDGER_CACHE_SECONDS, cacheEverything: true } });
-    if (!res.ok) throw Object.assign(new Error(`GIVING_LEDGER_SOURCE_${res.status}`), { code: 'GIVING_LEDGER_SOURCE_UNAVAILABLE' });
-    const text = await res.text();
-    if (/^\s*</.test(text)) throw Object.assign(new Error('GIVING_LEDGER_NOT_SHARED'), { code: 'GIVING_LEDGER_SOURCE_UNAVAILABLE' });
+    let text = '', lastStatus = 0;
+    for (const source of csvUrls(ledger)) {
+      const res = await fetcher(source, { redirect: 'follow', headers: { accept: 'text/csv,*/*' }, cf: { cacheTtl: GIVING_LEDGER_CACHE_SECONDS, cacheEverything: true } });
+      lastStatus = res.status;
+      const body = res.ok ? await res.text() : '';
+      if (res.ok && body && !/^\s*</.test(body)) { text = body; break; }
+    }
+    if (!text) throw Object.assign(new Error(`GIVING_LEDGER_SOURCE_${lastStatus}`), { code: 'GIVING_LEDGER_SOURCE_UNAVAILABLE', status: lastStatus });
     const rows = ledgerRowsFromCsv(text);
     const body = { ok: true, workspace: key, organization: ledger.name, source: 'google-sheet', syncedAt: new Date().toISOString(), ...summarizeLedger(rows, year) };
     return new Response(JSON.stringify(body), { status: 200, headers: { ...headers, 'cache-control': `public, max-age=${GIVING_LEDGER_CACHE_SECONDS}` } });
   } catch (error) {
-    return new Response(JSON.stringify({ ok: false, workspace: key, error: error?.code || 'GIVING_LEDGER_FAILED' }), { status: 502, headers: { ...headers, 'cache-control': 'no-store' } });
+    return new Response(JSON.stringify({ ok: false, workspace: key, error: error?.code || 'GIVING_LEDGER_FAILED', upstream: error?.status || null }), { status: 502, headers: { ...headers, 'cache-control': 'no-store' } });
   }
 }
