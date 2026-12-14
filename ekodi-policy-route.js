@@ -137,13 +137,13 @@ function partnerCards(){return sec('연계 에코디 서비스','<ul class="ep-r
 function searchForm(q,group){const groups=[...new Set(POLICY_SOURCES.map(s=>s.group))];return '<form class="ep-search" method="get" action="/policy" role="search"><input type="hidden" name="tab" value="overview"><input type="search" name="q" value="'+esc(q)+'" maxlength="60" aria-label="정보원 검색" placeholder="정보원 검색 (예: 법령, 지원, 무안)"><select name="group" aria-label="분류"><option value="">전체 분류</option>'+groups.map(g=>'<option value="'+esc(g)+'"'+(g===group?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select><button type="submit">조회</button></form>'}
 function flowCard(title,steps,note){return sec(title,'<p class="ep-chips">'+steps.map((s,i)=>'<span class="ep-step">'+(i+1)+'. '+esc(s)+'</span>').join('')+'</p><p class="ep-empty">'+esc(note)+'</p>')}
 const info=(title,lines)=>sec(title,'<ul class="ep-lines">'+lines.map(l=>'<li>'+l+'</li>').join('')+'</ul>');
-function contentRow(it){return row([name(it.sourceUrl,it.title),desc([it.ministry,(it.round||'').replace(/\s*국무회의$/,''),it.publishedDate&&it.publishedDate.slice(5).replace('-','.')].filter(Boolean).join(' · ')),tail(badge(TOPIC_LABEL[it.topic],'topic')+' '+badge(it.kind,'stage')+(it.lawSearchUrl?' '+a(it.lawSearchUrl,'법령'):''))]).replace('<li>','<li data-topic="'+esc(it.topic)+'">')}
+function contentRow(it){return row([name(it.sourceUrl,it.title),desc([it.ministry,(it.round||'').replace(/\s*국무회의$/,''),it.publishedDate&&it.publishedDate.slice(5).replace('-','.')].filter(Boolean).join(' · ')),tail(badge(TOPIC_LABEL[it.topic],'topic')+' '+badge(it.kind,'stage')+(it.law&&it.law.detailUrl?' '+a(it.law.detailUrl,'현행법령')+(it.law.effectiveDate?' <small>시행 '+esc(it.law.effectiveDate)+'</small>':''):it.lawSearchUrl?' '+a(it.lawSearchUrl,'법령'):''))]).replace('<li>','<li data-topic="'+esc(it.topic)+'">')}
 function contentsPanel(contents,topic){
  const items=contents.items;const counts=topicCounts(items);const active=counts.some(c=>c.id===topic)?topic:'';
  if(!items.length)return sec('정책 내용','<p class="ep-empty">'+(contents.status==='unavailable'?'국무회의 안건을 불러오지 못했습니다. 잠시 후 다시 확인하거나 '+a('/cabinet','국무회의 이력')+'에서 원문을 보세요.':'아직 수집된 안건이 없습니다.')+'</p>');
  const chips='<p class="ep-chips ep-topics"><a href="/policy?tab=contents" data-topic-filter=""'+(active?'':' aria-current="true"')+'>전체 '+items.length+'</a>'+counts.map(c=>'<a href="/policy?tab=contents&amp;topic='+c.id+'" data-topic-filter="'+c.id+'"'+(c.id===active?' aria-current="true"':'')+'>'+esc(c.label)+' '+c.count+'</a>').join('')+'</p>';
  const list='<ul class="ep-rows ep-contents">'+items.map(it=>contentRow(it).replace('<li data-topic="'+esc(it.topic)+'">','<li data-topic="'+esc(it.topic)+'"'+(active&&it.topic!==active?' hidden':'')+'>')).join('')+'</ul>';
- return sec('정책 내용 — 분야별 분류',chips+list+'<p class="ep-meta">원천: 정책브리핑 국무회의 브리핑 원문(최근 '+contents.rounds+'회차의 부처보고·브리핑에 명시된 주요 안건, 자동 수집) · 분야는 안건명 기준 자동 분류이며 기관·출처 분류와 별개입니다 · 의결은 시행·예산 확정과 다른 단계입니다 · 법령 링크는 국가법령정보센터 검색입니다.</p>','최근 국무회의 안건·부처보고 '+items.length+'건'+(contents.cache==='last_complete'?' · '+(contents.stale?'새 회차 수집 지연, ':'')+'마지막 완전 수집 '+esc(String(contents.savedAt||'').slice(0,16).replace('T',' '))+' UTC':''));
+ return sec('정책 내용 — 분야별 분류',chips+list+'<p class="ep-meta">원천: 정책브리핑 국무회의 브리핑 원문(최근 '+contents.rounds+'회차의 부처보고·브리핑에 명시된 주요 안건, 자동 수집) · 분야는 안건명 기준 자동 분류이며 기관·출처 분류와 별개입니다 · 의결은 시행·예산 확정과 다른 단계입니다 · 법령 링크는 국가법령정보센터 검색입니다.</p>','최근 국무회의 안건·부처보고 '+items.length+'건'+(contents.cache==='snapshot'?' · 정기 수집 '+esc(String(contents.savedAt||'').slice(0,16).replace('T',' '))+' UTC':contents.cache==='last_complete'?' · '+(contents.stale?'새 회차 수집 지연, ':'')+'마지막 완전 수집 '+esc(String(contents.savedAt||'').slice(0,16).replace('T',' '))+' UTC':''));
 }
 function contentsPreview(contents){if(!contents.items.length)return '';const counts=topicCounts(contents.items);return sec('정책 내용 한눈에','<p class="ep-chips ep-topics">'+counts.map(c=>'<a href="/policy?tab=contents&amp;topic='+c.id+'">'+esc(c.label)+' '+c.count+'</a>').join('')+'</p><ul class="ep-rows">'+contents.items.slice(0,5).map(contentRow).join('')+'</ul><p class="ep-meta"><a href="/policy?tab=contents" data-tab-link="contents">정책 내용 전체 보기</a></p>')}
 function panelBody(tab,sum,cabinet,q,group,contents={items:[],rounds:0,status:'unavailable'},topic=''){
@@ -193,10 +193,26 @@ export async function loadContents(raw,{ctx,env,loadItem=loadCabinetItem,budgetM
 // Last complete contents snapshot (edge cache, per colo). A fresh, complete snapshot for the same briefing rounds is served
 // without touching korea.kr; an incomplete fresh load never replaces a complete one, which is shown with its own time instead.
 const CONTENTS_KEY='https://ekodi.kr/__ekodi_policy/contents/v1',CONTENTS_FRESH_MS=30*60*1000,CONTENTS_KEEP_S=86400;
-const roundIds=raw=>(Array.isArray(raw?.items)?raw.items:[]).filter(x=>x&&x.kind==='briefing'&&x.detail!==false&&/^\d{6,12}$/.test(String(x.id||''))).slice(0,CONTENT_ROUNDS).map(x=>String(x.id));
+export const roundIds=raw=>(Array.isArray(raw?.items)?raw.items:[]).filter(x=>x&&x.kind==='briefing'&&x.detail!==false&&/^\d{6,12}$/.test(String(x.id||''))).slice(0,CONTENT_ROUNDS).map(x=>String(x.id));
+// Scheduled snapshot (GitHub runner → R2 ekodi-storage/policy/contents-snapshot.json, read via the existing
+// ekodi-storage binding TREND_SNAPSHOTS). Only complete collections are published, so a valid one is always whole.
+export const CONTENTS_SNAPSHOT_SCHEMA='ekodi-policy-contents-snapshot/1',CONTENTS_SNAPSHOT_KEY='policy/contents-snapshot.json',CONTENTS_SNAPSHOT_MAX_AGE_MS=48*3600*1000;
+let snapshotMemo={at:0,value:null};
+export function resetPolicySnapshotForTest(){snapshotMemo={at:0,value:null}}
+export async function readContentsSnapshot(env={},now=Date.now()){
+ if(!env?.TREND_SNAPSHOTS?.get)return null;
+ if(now-snapshotMemo.at<10*60*1000)return snapshotMemo.value;
+ let value=null;
+ try{const obj=await env.TREND_SNAPSHOTS.get(CONTENTS_SNAPSHOT_KEY);if(obj){const j=await obj.json();if(j?.schema===CONTENTS_SNAPSHOT_SCHEMA&&j.status==='source_loaded'&&Array.isArray(j.items)&&Array.isArray(j.ids)&&now-Date.parse(j.generatedAt)<CONTENTS_SNAPSHOT_MAX_AGE_MS)value=j}}catch{value=null}
+ snapshotMemo={at:now,value};return value;
+}
 function edgeCache(){try{return globalThis.caches?.default||null}catch{return null}}
-export async function loadContentsCached(raw,{ctx,env,loadItem=loadCabinetItem,cache=edgeCache(),now=()=>Date.now(),budgetMs}={}){
- const ids=roundIds(raw);let snap=null;
+export async function loadContentsCached(raw,{ctx,env,loadItem=loadCabinetItem,cache=edgeCache(),now=()=>Date.now(),budgetMs,snapshot}={}){
+ const ids=roundIds(raw);
+ const sched=snapshot===undefined?await readContentsSnapshot(env,now()):snapshot;
+ // The scheduled snapshot wins whenever it covers the current rounds (or the list itself is unavailable).
+ if(sched&&(!ids.length||sched.ids.join(',')===ids.join(',')))return {status:'source_loaded',rounds:sched.rounds,items:sched.items,cache:'snapshot',savedAt:sched.generatedAt,lawApi:sched.lawApi||null};
+ let snap=null;
  try{const hit=cache&&await cache.match(CONTENTS_KEY);if(hit)snap=await hit.json()}catch{snap=null}
  const sameRounds=snap&&Array.isArray(snap.ids)&&snap.ids.join(',')===ids.join(',');
  if(snap&&sameRounds&&snap.contents?.status==='source_loaded'&&now()-snap.savedAt<CONTENTS_FRESH_MS)return {...snap.contents,cache:'hit',savedAt:new Date(snap.savedAt).toISOString()};
@@ -205,6 +221,7 @@ export async function loadContentsCached(raw,{ctx,env,loadItem=loadCabinetItem,c
   if(cache){const body=JSON.stringify({ids,savedAt:now(),contents:fresh});const p=Promise.resolve(cache.put(CONTENTS_KEY,new Response(body,{headers:{'content-type':'application/json','cache-control':'public, max-age='+CONTENTS_KEEP_S}}))).catch(()=>{});if(ctx?.waitUntil)ctx.waitUntil(p);else await p}
   return {...fresh,cache:'miss',savedAt:new Date(now()).toISOString()};
  }
+ if(sched&&sched.rounds>=fresh.rounds)return {status:'source_loaded',rounds:sched.rounds,items:sched.items,cache:'last_complete',stale:true,savedAt:sched.generatedAt,freshAttempt:{status:fresh.status,rounds:fresh.rounds}};
  if(snap?.contents?.items?.length&&(snap.contents.rounds>=fresh.rounds))return {...snap.contents,cache:'last_complete',stale:!sameRounds,savedAt:new Date(snap.savedAt).toISOString(),freshAttempt:{status:fresh.status,rounds:fresh.rounds}};
  return {...fresh,cache:'none'};
 }

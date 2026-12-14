@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyTopic,agendaKind,lawName,projectContents,topicCounts,loadContents,loadContentsCached,POLICY_TOPICS,POLICY_SOURCES,POLICY_EXAMPLE,POLICY_TABS,POLICY_STAGES,POLICY_PILOTS,POLICY_PARTNERS,projectCabinet,routeEkodiPolicy,isEkodiPolicyPath,policyHtml,sourceSummary,filterSources} from '../ekodi-policy-route.js';
+import {classifyTopic,agendaKind,lawName,projectContents,topicCounts,loadContents,loadContentsCached,readContentsSnapshot,resetPolicySnapshotForTest,CONTENTS_SNAPSHOT_SCHEMA,POLICY_TOPICS,POLICY_SOURCES,POLICY_EXAMPLE,POLICY_TABS,POLICY_STAGES,POLICY_PILOTS,POLICY_PARTNERS,projectCabinet,routeEkodiPolicy,isEkodiPolicyPath,policyHtml,sourceSummary,filterSources} from '../ekodi-policy-route.js';
 const req=(path,method='GET')=>new Request('https://ekodi.kr'+path,{method});
 test('policy portal uses canonical scope and source-only initial evidence',()=>{
  assert.equal(isEkodiPolicyPath('/policy'),true);
@@ -159,4 +159,27 @@ test('an incomplete fresh load never replaces the last complete list, and says s
  const empty=await loadContentsCached(raw2,{cache:memCache(),budgetMs:30,loadItem:async()=>null});assert.equal(empty.cache,'none');assert.equal(empty.status,'unavailable');
  const broken={async match(){throw Error('x')},async put(){throw Error('y')}};
  const ok=await loadContentsCached(raw1,{cache:broken,loadItem:async()=>DETAIL});assert.equal(ok.status,'source_loaded');
+});
+
+const SNAP=(over={})=>({schema:CONTENTS_SNAPSHOT_SCHEMA,generatedAt:'2026-12-14T20:47:30.000Z',ids:['148977478'],rounds:1,status:'source_loaded',items:projectContents([DETAIL]).map((it,i)=>i===3?{...it,law:{name:'선박입출항법',effectiveDate:'2026-06-01',detailUrl:'https://www.law.go.kr/%EB%B2%95%EB%A0%B9/x'}}:it),lawApi:{status:'ok',matched:1,looked:3},...over});
+test('scheduled R2 snapshot is served when it covers the current rounds, with its time and law facts',async()=>{
+ const raw={items:[{kind:'briefing',id:'148977478'}]};let loads=0;
+ const r=await loadContentsCached(raw,{snapshot:SNAP(),cache:memCache(),loadItem:async()=>{loads++;return DETAIL}});
+ assert.equal(r.cache,'snapshot');assert.equal(loads,0);assert.equal(r.status,'source_loaded');
+ const h=policyHtml('contents',{status:'unavailable',items:[]},{contents:r});
+ assert.match(h,/정기 수집 2026-12-14 20:47 UTC/);assert.match(h,/>현행법령<\/a> <small>시행 2026-06-01<\/small>/);
+ const newer={items:[{kind:'briefing',id:'148978000'},{kind:'briefing',id:'148977478'}]};
+ const live=await loadContentsCached(newer,{snapshot:SNAP(),cache:memCache(),loadItem:async()=>DETAIL});assert.equal(live.cache,'miss');
+ const slow=await loadContentsCached(newer,{snapshot:SNAP(),cache:memCache(),budgetMs:20,loadItem:async()=>new Promise(()=>{})});
+ assert.equal(slow.cache,'last_complete');assert.equal(slow.stale,true);assert.equal(slow.items.length,SNAP().items.length);
+});
+test('only a valid, complete, recent snapshot is trusted from R2',async()=>{
+ const env=v=>({TREND_SNAPSHOTS:{async get(k){assert.equal(k,'policy/contents-snapshot.json');return v===undefined?null:{json:async()=>v}}}});
+ const now=Date.parse('2026-12-15T00:00:00Z');
+ resetPolicySnapshotForTest();assert.equal((await readContentsSnapshot(env(SNAP()),now)).rounds,1);
+ resetPolicySnapshotForTest();assert.equal(await readContentsSnapshot(env(SNAP({status:'partial'})),now),null);
+ resetPolicySnapshotForTest();assert.equal(await readContentsSnapshot(env(SNAP({schema:'x'})),now),null);
+ resetPolicySnapshotForTest();assert.equal(await readContentsSnapshot(env(SNAP({generatedAt:'2026-12-10T00:00:00Z'})),now),null);
+ resetPolicySnapshotForTest();assert.equal(await readContentsSnapshot({},now),null);
+ resetPolicySnapshotForTest();
 });
