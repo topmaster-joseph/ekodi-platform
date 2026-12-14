@@ -231,6 +231,8 @@ const ADMIN_ASSETS = new Set([
   '/insurance-advisor-admin.js',
   '/insurance-practice-admin.css',
   '/insurance-practice-admin.js',
+  '/insurance-obligations-admin.css',
+  '/insurance-obligations-admin.js',
   '/marketing-ai-admin.css',
   '/marketing-ai-admin.js',
   '/growth-os-admin.js',

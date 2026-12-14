@@ -38,13 +38,14 @@
    * The modules keep rendering their own cards; this layer only tags them and
    * shows the selected part. Deep link: /insurance/admin#t=support.notices */
   const MENU = [
+    { id: 'duty', label: '의무보험', subs: [['due', '기한·체크리스트'], ['conn', '보험사 연결상태']] },
     { id: 'consult', label: '상담관리', subs: [['new', '신규'], ['working', '확인중'], ['contacted', '연락완료'], ['closed', '종료'], ['all', '전체']] },
     { id: 'practice', label: '보험업무', subs: [['rel', '보험사·GA 관계'], ['conn', '업무 연결']] },
     { id: 'advisor', label: '설계사 사이트', subs: [['site', '내 설계사 사이트'], ['wonder', '본사 원더 업무']] },
     { id: 'network', label: '제휴·상품', subs: [['partner', '제휴사'], ['catalog', '상품자료']] },
     { id: 'support', label: '고객지원', subs: [['links', '업무별 공식 링크'], ['share', '안내문 공유'], ['notices', '공지사항'], ['i18n', '다국어 현황'], ['checks', '지원센터 점검']] }
   ];
-  const view = { main: 'consult', sub: { consult: 'new', practice: 'rel', advisor: 'site', network: 'partner', support: 'links' } };
+  const view = { main: 'consult', sub: { duty: 'due', consult: 'new', practice: 'rel', advisor: 'site', network: 'partner', support: 'links' } };
   function readHash() {
     const m = /(?:^|&)t=([a-z]+)(?:\.([a-z0-9]+))?/.exec(initialHash);
     const main = m && MENU.find((x) => x.id === m[1]);
@@ -68,6 +69,9 @@
         mark(node, 'network');
         const parts = node.querySelectorAll('.insurance-network-grid > section');
         mark(parts[0], 'network', 'partner'); mark(parts[1], 'network', 'catalog');
+      } else if (node.matches('.insurance-obligations-card')) {
+        mark(node, 'duty');
+        for (const part of node.children) { if (part.matches('.ob-due')) mark(part, 'duty', 'due'); else if (part.matches('.ob-conn')) mark(part, 'duty', 'conn'); }
       } else if (node.matches('#insuranceSupportAdmin')) {
         mark(node, 'support');
       } else {
@@ -133,7 +137,7 @@
     $('insAdminGate').hidden = true; $('insAdminApp').hidden = false; $('insAdminLogout').hidden = false;
     $('insAdminLogout').title = who.email;
     // The modules resolve their stylesheets relative to the page; serve them from /admin/.
-    for (const name of ['insurance-admin', 'insurance-network-admin', 'insurance-advisor-admin', 'insurance-practice-admin', 'insurance-support-admin']) {
+    for (const name of ['insurance-admin', 'insurance-network-admin', 'insurance-advisor-admin', 'insurance-practice-admin', 'insurance-support-admin', 'insurance-obligations-admin']) {
       const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = `/admin/${name}.css`; document.head.append(link);
     }
     await import('/admin/insurance-admin.js');
