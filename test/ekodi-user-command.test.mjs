@@ -208,3 +208,11 @@ test('screen preview and server rule produce the same name and memo', async () =
     assert.equal(previewMemo(f), server.entry.memo);
   }
 });
+
+test('contacts tab bar fits five tabs and stays hidden when logged out', () => {
+  const css = readFileSync(new URL('../my/contacts/styles.css', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  const tabs = (html.match(/<nav id="tabs"[\s\S]*?<\/nav>/)?.[0].match(/data-tab=/g) || []).length;
+  assert.match(css, new RegExp(`\\.ct-tabs\\{display:grid;grid-template-columns:repeat\\(${tabs},1fr\\)`));
+  assert.match(css, /\.ct-tabs\[hidden\]\{display:none!important\}/);
+});
