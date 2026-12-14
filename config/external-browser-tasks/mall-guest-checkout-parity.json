@@ -1,0 +1,29 @@
+{
+  "taskId": "mall-guest-checkout-parity",
+  "purpose": "에코디몰 비회원 구매 UI를 짧은 주소(/mall)와 레거시(/ekodimall) 양쪽에서 결제 직전 단계까지 클릭으로 워킹해 패리티 확인 (텍스트 입력·결제 제출 없음, 읽기전용)",
+  "url": "https://ekodi.kr/mall",
+  "deviceProfile": "desktop",
+  "timeoutMs": 115000,
+  "actions": [
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "01-mall-short-home"},
+    {"type": "click", "selector": "text=/상품|쇼핑|스토어|구매|바로\\s*구매|장바구니|담기/i", "optional": true},
+    {"type": "waitFor", "selector": "text=/상품|가격|원|장바구니|구매|결제/i", "optional": true, "timeoutMs": 12000},
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "02-mall-short-shop"},
+    {"type": "click", "selector": "text=/장바구니|담기|구매하기|주문|결제하기|바로\\s*구매/i", "optional": true},
+    {"type": "waitFor", "selector": "text=/장바구니|주문서|결제|배송|수량|합계/i", "optional": true, "timeoutMs": 12000},
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "03-mall-short-cart-or-checkout"},
+    {"type": "goto", "url": "https://ekodi.kr/ekodimall"},
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "04-mall-legacy-home"},
+    {"type": "click", "selector": "text=/상품|쇼핑|스토어|구매|바로\\s*구매|장바구니|담기/i", "optional": true},
+    {"type": "waitFor", "selector": "text=/상품|가격|원|장바구니|구매|결제/i", "optional": true, "timeoutMs": 12000},
+    {"type": "snapshot"},
+    {"type": "click", "selector": "text=/장바구니|담기|구매하기|주문|결제하기|바로\\s*구매/i", "optional": true},
+    {"type": "waitFor", "selector": "text=/장바구니|주문서|결제|배송|수량|합계/i", "optional": true, "timeoutMs": 12000},
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "06-mall-legacy-cart-or-checkout"}
+  ]
+}
