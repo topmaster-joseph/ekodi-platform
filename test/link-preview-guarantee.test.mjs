@@ -70,3 +70,20 @@ test('satellite workers behind the edge traffic shield get missing preview tags 
   const api = await withEdgeTrafficShield({ fetch: async () => Response.json({ ok: true }) }, { service: 'ministry-news' }).fetch(new Request('https://ekodi.kr/sosik/api/items'), {}, {});
   assert.equal(api.headers.get('x-ekodi-link-preview'), null);
 });
+
+test('asset-first static pages get the missing tags at build time; noindex and complete pages are left alone', async () => {
+  const { injectLinkPreviewIntoHtml, LINK_PREVIEW_STATIC_MARK } = await import('../scripts/link-preview-postbuild.mjs');
+  const page = '<!doctype html><html lang="ko"><head><title>EKODI Hub</title><meta name="description" content="허브"></head><body></body></html>';
+  const out = injectLinkPreviewIntoHtml(page, '/hub');
+  assert.equal(out.changed, true);
+  assert.match(out.html, /<meta data-ekodi-link-preview="static-v1" property="og:type"/);
+  assert.match(out.html, /og:title" content="EKODI Hub">/);
+  assert.match(out.html, /og:url" content="https:\/\/ekodi\.kr\/hub">.*<\/head>/s);
+  assert.equal(injectLinkPreviewIntoHtml(out.html, '/hub').changed, false, 'idempotent');
+  assert.equal(injectLinkPreviewIntoHtml(page.replace('</head>', '<meta name="robots" content="noindex,nofollow"></head>'), '/x').reason, 'noindex');
+  const complete = page.replace('</head>', '<meta property="og:type" content="website"><meta property="og:site_name" content="E"><meta property="og:title" content="t"><meta property="og:description" content="d"><meta property="og:url" content="u"><meta property="og:image" content="i"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary"></head>');
+  assert.equal(injectLinkPreviewIntoHtml(complete, '/x').reason, 'complete');
+  assert.ok(LINK_PREVIEW_STATIC_MARK);
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(pkg.scripts.build, /node scripts\/link-preview-postbuild\.mjs && node scripts\/footer-traffic-postbuild\.mjs$/);
+});
