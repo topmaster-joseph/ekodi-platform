@@ -510,7 +510,7 @@ test('upgrade wiring: duplicate cleanup box, next-person in the blessing dialog,
   assert.match(html, /id="dupOpen"/);
   assert.match(html, /id="blessingNextPerson"/);
   const app = read('my/contacts/app.js');
-  assert.match(app, /\/my\/contacts\/dupes\.js\?v=20261213-contacts-dupes-16/);
+  assert.match(app, /\/my\/contacts\/dupes\.js\?v=20261213-contacts-dupby-17/);
   assert.match(app, /가장 가까운 기념일/);
   assert.match(app, /api\('\/api\/contacts\/bulk-delete'/);
 });
@@ -531,9 +531,34 @@ test('duplicate finder treats 1644 representative numbers with or without an are
 test('duplicate groups can be selected all at once (or only same-phone groups) and cleaned up in one go', () => {
   const html = read('my/contacts/index.html');
   assert.match(html, /id="dupAll"/);
-  assert.match(html, /id="dupPhone"/);
+  assert.match(html, /data-dupsel="phone"/);
   assert.match(html, /id="dupBulkGo"/);
   const app = read('my/contacts/app.js');
   assert.match(app, /data-dpick=/);
   assert.match(app, /mergeEntries\(p\.keep,p\.others\)/);
+});
+
+test('duplicate check is split into name / phone / email criteria that can be switched off, and each group says which ones matched', async () => {
+  const { findDuplicates } = await import('../my/contacts/dupes.js');
+  const list = [
+    { id: 'a', name: '홍길동', phones: [{ value: '010-1111-2222' }], emails: [{ value: 'Hong@X.kr' }], events: [] },
+    { id: 'b', name: '교회.홍길동', phones: [{ value: '+82 10 1111 2222' }], emails: [], events: [] },
+    { id: 'c', name: '김철수', phones: [], emails: [{ value: 'hong@x.kr' }], events: [] },
+    { id: 'd', name: '김철수', phones: [], emails: [], events: [] },
+    { id: 'e', name: '이영희', phones: [{ value: '010-5555-6666' }], emails: [], events: [] },
+  ];
+  const all = findDuplicates(list);
+  assert.equal(all.length, 1);
+  assert.deepEqual(all[0].reasons, ['phone', 'email', 'name']);
+  assert.deepEqual(all[0].matched.email, ['hong@x.kr']);
+  const phoneOnly = findDuplicates(list, { by: ['phone'] });
+  assert.deepEqual(phoneOnly.map(g => g.entries.map(e => e.id).sort()), [['a', 'b']]);
+  assert.deepEqual(phoneOnly[0].reasons, ['phone']);
+  const emailOnly = findDuplicates(list, { by: ['email'] });
+  assert.deepEqual(emailOnly.map(g => g.entries.map(e => e.id).sort()), [['a', 'c']]);
+  const nameOnly = findDuplicates(list, { by: ['name'] });
+  assert.deepEqual(nameOnly.map(g => [g.reasons, g.entries.map(e => e.id).sort()]), [[['name'], ['c', 'd']]]);
+  assert.equal(findDuplicates(list, { by: [] }).length, 0);
+  const html = read('my/contacts/index.html');
+  for (const k of ['name', 'phone', 'email']) assert.match(html, new RegExp(`data-dupby="${k}" checked`));
 });
