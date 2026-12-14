@@ -227,6 +227,62 @@ export async function relayStep(state, { now = Date.now(), fetchImpl = fetch, in
   return snap.status === 'ok' ? 'pushed' : 'pushed_failed';
 }
 
+// ---- 에코디정책 법령 정보 조회 (POLICY-LAW-RELAY-001, #12258) -----------------------------------
+// 법제처 국가법령정보 Open API는 등록된 고정 IP에서만 응답한다. 이 PC(토스 허용 IP와 같은 공인 IP)가 6시간마다
+// ekodi.kr에서 조회할 법령명 목록을 받아 '목록 조회'만 하고, 공개 법령 정보만 서명해서 올려 보낸다.
+// 토스 당번(lease)과 무관하게 동작하며, LAW_GO_KR_OC가 없으면 아무것도 하지 않는다. OC는 이 PC의 relay.env에만 있다.
+const LAW_FACTS_PATH = '/api/control/policy/law-facts';
+const LAW_FACTS_URL = process.env.EKODI_LAW_FACTS_URL || 'https://ekodi.kr' + LAW_FACTS_PATH;
+const POLICY_CONTENTS_URL = process.env.EKODI_POLICY_CONTENTS_URL || 'https://ekodi.kr/policy/api/contents';
+const lawOc = () => String(process.env.LAW_GO_KR_OC || '').trim();
+const LAW_EVERY_MS = 6 * 3600e3;
+const ymd = v => /^\d{8}$/.test(String(v || '')) ? `${String(v).slice(0, 4)}-${String(v).slice(4, 6)}-${String(v).slice(6, 8)}` : null;
+export function pickLaw(json, wanted) {
+  const list = json?.LawSearch?.law;
+  const rows = Array.isArray(list) ? list : list ? [list] : [];
+  const r = rows.find(x => String(x?.['법령명한글'] || '').trim() === wanted);
+  return r ? { name: wanted, kind: r['법령구분명'] || null, ministry: r['소관부처명'] || null, promulgatedDate: ymd(r['공포일자']), effectiveDate: ymd(r['시행일자']) } : null;
+}
+export async function collectLawFacts(fetchImpl = fetch, now = Date.now(), oc = lawOc()) {
+  const out = { schema: 'ekodi.policy.law-facts-push.v1', collectedAt: new Date(now).toISOString(), status: 'ok', message: null, looked: 0, laws: [] };
+  if (!oc) { out.status = 'not_configured'; return out; }
+  let names = [];
+  try {
+    const r = await fetchImpl(POLICY_CONTENTS_URL, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
+    const j = await r.json();
+    names = [...new Set((Array.isArray(j?.items) ? j.items : []).map(it => String(it?.lawName || '').trim()).filter(n => n && n.length <= 80))].slice(0, 60);
+  } catch { out.status = 'failed'; out.message = 'contents_unavailable'; return out; }
+  for (const name of names) {
+    out.looked++;
+    try {
+      const u = new URL('https://www.law.go.kr/DRF/lawSearch.do');
+      u.search = new URLSearchParams({ OC: oc, target: 'law', type: 'JSON', query: name, display: '20' }).toString();
+      const res = await fetchImpl(u, { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) { out.status = 'failed'; out.message = 'http_' + res.status; break; }
+      const body = await res.json();
+      if (body && !body.LawSearch && body.result) { out.status = 'rejected'; out.message = String(body.result).slice(0, 80); break; }
+      const hit = pickLaw(body, name);
+      if (hit) out.laws.push(hit);
+    } catch { out.status = 'failed'; out.message = 'lookup_error'; break; }
+    await new Promise(r => setTimeout(r, 800));
+  }
+  return out;
+}
+export async function pushLawFacts(facts, { fetchImpl = fetch, now = Date.now(), secret = relaySecret(), url = LAW_FACTS_URL } = {}) {
+  const bodyText = JSON.stringify(facts);
+  const ts = String(now), nonce = crypto.randomBytes(16).toString('hex');
+  const res = await fetchImpl(url, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-ekodi-timestamp': ts, 'x-ekodi-nonce': nonce, 'x-ekodi-signature': signPushBody(secret, ts, nonce, bodyText, LAW_FACTS_PATH) }, body: bodyText, signal: AbortSignal.timeout(30_000) });
+  return res.status;
+}
+export async function lawStep(state, { now = Date.now(), fetchImpl = fetch, oc = lawOc() } = {}) {
+  if (!oc) return 'law_off';
+  if (state.lastLawAt && now - state.lastLawAt < LAW_EVERY_MS) return 'law_idle';
+  state.lastLawAt = now;
+  const facts = await collectLawFacts(fetchImpl, now, oc);
+  const http = await pushLawFacts(facts, { fetchImpl, now }).catch(() => 0);
+  return `law_${facts.status}_${facts.laws.length}_http${http}`;
+}
+
 async function runPushLoop() {
   if (relaySecret().length < 32) { console.error('TOSS_RELAY_SHARED_SECRET 미설정'); process.exit(2); }
   const interval = Math.min(240, Math.max(10, Number(process.env.TOSS_PUSH_INTERVAL_MIN || 30)));
@@ -240,13 +296,18 @@ async function runPushLoop() {
     console.log('ekodi', hb.status === 200 ? 'connected' : `not_connected(${hb.status})`, pushed == null ? '' : `snapshot_http ${pushed}`);
     const hint = { TOSS_INVALID_CLIENT: 'client_id/secret 오입력(토스 FAQ: 허용 IP와 무관)', TOSS_INVALID_CLIENT_ID: 'client_id 오입력', TOSS_INVALID_CLIENT_SECRET: 'client_secret 오입력', TOSS_IP_NOT_ALLOWED: '이 PC의 공인 IP를 토스 허용 IP에 등록하세요', TOSS_INVALID_REQUEST: '요청 형식 오류(빈 값)', TOSS_RATE_LIMITED: '잠시 후 다시 시도' }[snap.code];
     if (!hint && snap.status === 'ok') console.log('hint', '토스 조회 성공');
+    if (lawOc()) { const lf = await collectLawFacts(); const lh = await pushLawFacts(lf).catch(() => 0); console.log('law', lf.status, lf.message || '', 'laws', lf.laws.length, '/', lf.looked, 'ekodi_http', lh, lf.status === 'rejected' ? '→ 법제처 마이페이지에 이 PC 공인 IP를 등록하세요: ' + ip : ''); }
     if (hint) console.log('hint', hint);
     return;
   }
   const state = { leaseUntil: 0, lastPushAt: 0, lastLeaseTry: 0, blockedIp: null, blockedAt: 0 };
+  const lawState = { lastLawAt: 0 };
+  const lawTick = async () => { try { const r = await lawStep(lawState); if (r !== 'law_off' && r !== 'law_idle') console.log(new Date().toISOString(), relayId(), r); } catch { console.log(new Date().toISOString(), 'law step error'); } };
   const tick = async () => { try { const r = await relayStep(state, { interval }); if (r !== 'outside_window' && r !== 'leader_idle' && r !== 'standby') console.log(new Date().toISOString(), relayId(), r); } catch { console.log(new Date().toISOString(), 'step failed'); } };
   await tick();
+  await lawTick();
   setInterval(tick, 60_000);
+  setInterval(lawTick, 10 * 60_000);
 }
 
 function startServer() {

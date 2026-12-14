@@ -72,3 +72,18 @@ sudo bash ekodi-platform/tools/toss-readonly-relay/install.sh
 
 `INVEST_TOSS_READONLY_ENABLED`를 지우거나 `false`로 바꾸면 Worker가 즉시 호출을 멈춥니다.
 토스 WTS에서 키를 폐기하면 중계기도 완전히 차단됩니다.
+
+## 에코디정책 법령 정보 조회 (POLICY-LAW-RELAY-001, 2026-12-15)
+
+법제처 국가법령정보 Open API는 **등록된 고정 IP**에서 온 호출만 인정합니다(GitHub 실행기·도메인 등록만으로는 "사용자 정보 검증 실패"). 그래서 이 중계기 PC가 함께 조회합니다.
+
+```
+PC --GET--> ekodi.kr/policy/api/contents (조회할 법령명)
+PC --GET--> law.go.kr/DRF/lawSearch.do (목록 조회만, OC는 이 PC relay.env에만)
+PC --서명된 POST--> ekodi.kr/api/control/policy/law-facts (공개 법령 정보: 법령명·종류·소관부처·공포일·시행일)
+```
+
+- 6시간마다(토스 당번과 무관, 켜진 PC 모두) 실행. `LAW_GO_KR_OC`가 없으면 아무것도 하지 않습니다.
+- 서명·시각·1회용 nonce 검증은 토스 스냅샷과 같습니다(`TOSS_RELAY_SHARED_SECRET`). 저장은 D1 `policy_law_facts`(최근 60건), 실패 기록은 남기되 마지막 정상 결과를 덮지 않습니다.
+- 설치·갱신: 위 설치 명령을 다시 실행하면 토스 키는 그대로 두고 OC만 묻습니다. 끝에 나오는 이 PC 공인 IP를 법제처 Open API 신청 정보의 「서버장비의 IP주소」에 추가하세요.
+- 확인: `https://ekodi.kr/api/control/policy/law-facts` (`latest`·`lastAttempt`). 정책 내용 정기 수집(05:47·17:47 KST)이 이 결과를 읽어 화면에 시행일을 붙입니다.
