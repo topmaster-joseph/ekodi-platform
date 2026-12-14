@@ -97,6 +97,18 @@ async function load(year){
 const bank=document.getElementById('givingBank');
 const bankTotal=document.querySelector('[data-total="income"]');
 if(bank&&bankTotal){const reveal=()=>{if(/\d/.test(bankTotal.textContent||''))bank.hidden=false};new MutationObserver(reveal).observe(bankTotal,{childList:true,characterData:true,subtree:true});reveal();}
+// 사이트 머리와 공통 셸이 각각 넣는 '로그인' 표시가 겹치면 하나만 남긴다.
+function dedupeLogin(){
+  const seen=new Set();
+  for(const n of document.querySelectorAll('a,button')){
+    if(n.closest('main,footer,[data-ekodi-service-footer]'))continue;
+    const t=(n.textContent||'').replace(/\s+/g,'');
+    if(t!=='로그인'&&t!=='로그아웃')continue;
+    if(seen.has(t)){n.style.display='none';n.setAttribute('aria-hidden','true');}else if(n.offsetParent!==null||n.getClientRects().length)seen.add(t);
+  }
+}
+dedupeLogin();
+{const mo=new MutationObserver(dedupeLogin);mo.observe(document.body,{childList:true,subtree:true});setTimeout(()=>mo.disconnect(),8000);}
 tabs.forEach(t=>t.addEventListener('click',()=>{active=t.dataset.givingTab;render()}));
 if(yearSelect)yearSelect.addEventListener('change',()=>load(yearSelect.value));
 load('');

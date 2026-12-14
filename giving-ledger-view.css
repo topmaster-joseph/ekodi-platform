@@ -35,3 +35,31 @@ body[data-accounting-chrome="site"] main.giving-shell{min-height:0}
 .giving-table.stack td.empty::before{content:none}
 .giving-table.stack tr.total{border-top:2px solid #1c2a23}
 }
+
+/* 2026-12-15 압축 레이아웃: 좌우 여백·줄간격 최소화, 탭은 한 줄 가로 스크롤 */
+body[data-accounting-chrome="site"] main.giving-shell{width:min(1120px,calc(100% - 16px));margin:8px auto 24px;padding:0}
+.giving-shell .accounting-title-row{gap:8px;margin:0 0 8px}
+.giving-shell h1{font-size:clamp(24px,6vw,34px);line-height:1.15;margin:2px 0}
+.giving-shell .accounting-title-row p{font-size:.88rem;line-height:1.45;margin:2px 0}
+.giving-shell .accounting-year select{min-height:40px;padding:4px 10px}
+.giving-ledger{margin:8px 0 16px;padding:12px}
+.giving-head{gap:6px}
+.giving-head h2{font-size:1.05rem}
+.giving-source{min-height:36px;padding:0 12px;font-size:.85rem}
+.giving-ledger .accounting-status{margin:6px 0;font-size:.85rem;line-height:1.4}
+.giving-ledger .giving-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px;margin:6px 0;padding-bottom:2px;scrollbar-width:none}
+.giving-ledger .giving-tabs::-webkit-scrollbar{display:none}
+.giving-ledger .giving-tabs button{flex:none!important;width:auto!important;min-height:38px;padding:0 12px;font-size:.88rem;white-space:nowrap}
+.giving-ledger .accounting-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.giving-ledger .accounting-cards article{padding:8px 10px;min-height:0}
+.giving-ledger .accounting-cards span{font-size:.75rem;line-height:1.3}
+.giving-ledger .accounting-cards strong{font-size:clamp(.95rem,4vw,1.3rem);line-height:1.25;margin-top:2px}
+.giving-ledger h3{margin:12px 0 4px;font-size:.98rem}
+.giving-ledger .accounting-note{margin:6px 0;padding:8px 10px;font-size:.82rem;line-height:1.4}
+.giving-table th,.giving-table td{line-height:1.35}
+@media (max-width:600px){
+.giving-shell .accounting-eyebrow{display:none}
+.giving-ledger{padding:10px;border-radius:12px}
+.giving-table.stack tr{padding:6px 0}
+.giving-table.stack td{padding:1px 2px;font-size:.86rem}
+}
