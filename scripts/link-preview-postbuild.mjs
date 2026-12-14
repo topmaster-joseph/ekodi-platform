@@ -74,7 +74,8 @@ export async function runLinkPreviewPostbuild({ root = fileURLToPath(new URL('..
   const report = { injected: [], skipped: 0 };
   for (const file of (await htmlFiles(distDir)).sort()) {
     const paths = urlPathsForDistFile(relative(distDir, file));
-    const primary = paths[0];
+    // The served address is the clean one: /hub.html answers 307 -> /hub, /x/index.html -> /x/.
+    const primary = paths.find(path => !path.endsWith('.html')) || paths[0];
     if (!paths.every(isFooterTrafficPublicPath) || paths.some(path => isWorkerFirst(path, workerFirst)) || paths.some(path => noindexByHeaders(path, headerRules))) { report.skipped++; continue; }
     const result = injectLinkPreviewIntoHtml(await readFile(file, 'utf8'), primary);
     if (result.changed) { await writeFile(file, result.html); report.injected.push(primary); } else report.skipped++;
