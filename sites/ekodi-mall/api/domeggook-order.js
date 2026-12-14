@@ -202,6 +202,12 @@ async function setRow(env, id, fields) {
 }
 
 /** 결제 완료된 위탁 주문을 발주한다. 한 번의 cron 에서 최대 limit 건. */
+// 상시 자동발주 1건 상한(공급원가+배송비). 없거나 잘못되면 0 → 모든 상시 발주가 멈춘다(fail-closed). 최대 300,000원.
+export function maxAutoOrderKrw(env) {
+  const amount = Number(env?.DOMEGGOOK_MAX_ORDER_KRW || 0);
+  return Number.isSafeInteger(amount) && amount > 0 && amount <= 300000 ? amount : 0;
+}
+
 export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
   // Both full automation and supervised pilots must pass the same PII/forwarding gates.
   const full = autoOrderEnabled(env);
@@ -249,6 +255,11 @@ export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
     if (!full && (item.shipping == null || item.inventory == null || !Number.isFinite(cost)
       || cost <= 0 || cost > pilotBudgetKrw(env))) {
       await fail('PILOT_BUDGET_OR_QUOTE', '시험주문 배송비·재고가 불명확하거나 승인 한도 초과로 발주를 중단했습니다');
+      continue;
+    }
+    // EKODI-MALL-DOMEGGOOK-AUTO-ORDER-ON-001: 상시 자동발주도 배송비 불명확·1건 상한 초과면 돈이 나가기 전에 멈춘다.
+    if (full && (item.shipping == null || !Number.isFinite(cost) || cost <= 0 || cost > maxAutoOrderKrw(env))) {
+      await fail('AUTO_ORDER_LIMIT', `배송비 불명확 또는 1건 상한(${maxAutoOrderKrw(env).toLocaleString('ko-KR')}원) 초과로 발주를 멈췄습니다 — 직접 확인 필요`);
       continue;
     }
     if (!item.cost || cost > Number(o.seller_settlement_amount || 0)) { await fail('NEGATIVE_MARGIN', `공급비 ${cost.toLocaleString('ko-KR')}원이 정산액을 넘어 발주를 멈췄습니다`); continue; }
