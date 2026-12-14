@@ -24,7 +24,7 @@
 | `education/study/`, `education/admission/` | AI 실습강의실, 입시·진학·유학 | 2. 에코디교육 소유 / 6. 호환 유지 |
 | `config/ecosystem-services.json` | 서비스 등록정보 (edu: planned, learn: live) | 3. 공통 인프라 |
 | `universal-membership.js`, `docs/UNIVERSAL-MEMBERSHIP.md` | 통합회원권·사이트별 등급 | 3. 공통 인프라 |
-| 에코디ID 통합인증 (`auth.ekodi.kr`) | 단일 로그인, 사이트별 권한 분리 | 3. 공통 인프라 |
+| 에코디ID 통합인증 (중앙 로그인) | 단일 로그인, 사이트별 권한 분리 | 3. 공통 인프라 |
 | `/edu/` 홈의 학습경로 vs `/learn` 트랙 | 학습 안내가 두 곳에 존재 | 5. 통합 대상 (콘텐츠 원본은 에코디학습, 교육 쪽은 참조) |
 
 기존 주소는 삭제·변경하지 않는다. 36개 전문교육과정, 정찬균 강사 포트폴리오, 입시·진학·유학, 기존 강의실·강사 인증·학생 기록은 그대로 보존한다.
