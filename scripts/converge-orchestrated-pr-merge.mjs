@@ -849,7 +849,10 @@ const sharedSiteTouched=changedFiles.some(file=>
 );
 // Church public Pages is independent of Site Core and must use the guarded
 // source-pinned release, with the already verified Orchestrator receipt.
+// CHURCH-HOMEPAGE-TRIGGER-001: an ekodi-church (homepage source) release is requested by appending a
+// line to .github/release-triggers/church-homepage.txt through an orchestrated PR.
 const churchPagesTouched=changedFiles.some(file=>
+  file==='.github/release-triggers/church-homepage.txt'||
   file==='.github/workflows/deploy-ekodi-church-homepage.yml'||
   file==='scripts/verify-church-homepage-production.mjs'||
   file==='test/church-homepage-release-dispatch.test.mjs'
