@@ -3,7 +3,7 @@
 - 기준일: 2026-12-14
 - 과제 ID: `bible-mccheyne-20261214` (1단계 착수분)
 - 슬로건: 다른 장소, 같은 말씀, 하나의 공동체 · Different Places, Same Word, One Community.
-- 대표 주소: `https://ekodi.kr/bible/` (서브도메인 신설 없음, `bible.ekodi.kr`는 308로 정식 경로 연결 중)
+- 대표 주소: `https://ekodi.kr/bible/` (서브도메인 신설 없음, 옛 주소는 308로 정식 경로에 연결)
 
 ## 1. 현황조사 — 새로 만들지 않고 재사용할 것
 
