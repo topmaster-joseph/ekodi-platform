@@ -1,5 +1,8 @@
 /* 교회·선교회 회계공지: 사이트 머리·바닥 아래 원장 영역 */
-body[data-accounting-chrome="site"]{background:inherit}
+body[data-accounting-chrome="site"]{background:inherit;overflow-x:clip}
+.giving-shell,.giving-shell *{box-sizing:border-box}
+.giving-shell .accounting-year,.giving-shell .accounting-year select{width:100%;max-width:100%}
+.giving-shell .accounting-cards{max-width:100%}
 .giving-shell{width:min(1120px,calc(100% - 32px));margin:24px auto 56px}
 .giving-ledger{margin:24px 0 40px;padding:20px;border:1px solid #dfe6e1;border-radius:14px;background:#fff}
 .giving-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
@@ -15,4 +18,17 @@ body[data-accounting-chrome="site"]{background:inherit}
 .giving-table tr.out td{color:#7a2e1f}
 .giving-table tr.total td{font-weight:800;border-top:2px solid #1c2a23}
 .giving-table td.empty{text-align:center;color:#68766d}
-@media (max-width:600px){.giving-ledger{padding:14px}.giving-table{font-size:.85rem}.giving-table th,.giving-table td{padding:7px 5px}}
+body[data-accounting-chrome="site"] main.giving-shell{min-height:0}
+.giving-ledger .accounting-table-wrap{overflow-x:auto}
+@media (max-width:600px){
+.giving-ledger{padding:14px}
+.giving-table{font-size:.9rem}
+.giving-table.stack thead{display:none}
+.giving-table.stack tr{display:block;padding:10px 0;border-bottom:1px solid #e6ece8}
+.giving-table.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 2px;text-align:right;white-space:normal}
+.giving-table.stack td::before{content:attr(data-l);color:#5b6a61;font-weight:600;text-align:left;flex:none}
+.giving-table.stack td:empty{display:none}
+.giving-table.stack td.empty{display:block;text-align:center}
+.giving-table.stack td.empty::before{content:none}
+.giving-table.stack tr.total{border-top:2px solid #1c2a23}
+}
