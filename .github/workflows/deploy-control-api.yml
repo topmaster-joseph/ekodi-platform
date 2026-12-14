@@ -100,6 +100,7 @@ on:
       - 'test/personal-finance-control-api-proxy.test.mjs'
       - 'realtime-control.js'
       - 'realtime-meeting.js'
+      - 'test/realtime-turn-relay.test.mjs'
       - 'migrations/202612140100_realtime_video_meetings.sql'
       - 'migrations/202612140300_realtime_meeting_waiting_room.sql'
       - 'live-interpretation-control.js'
@@ -378,6 +379,7 @@ on:
       - 'test/personal-finance-control-api-proxy.test.mjs'
       - 'realtime-control.js'
       - 'realtime-meeting.js'
+      - 'test/realtime-turn-relay.test.mjs'
       - 'migrations/202612140100_realtime_video_meetings.sql'
       - 'migrations/202612140300_realtime_meeting_waiting_room.sql'
       - 'live-interpretation-control.js'
@@ -1286,6 +1288,8 @@ jobs:
           done
           echo "Canonical telemetry API version missing or stale" >&2
           exit 1
+      - name: Provision Cloudflare Realtime TURN relay if needed
+        run: node scripts/provision-realtime-sfu.mjs --turn
       - name: Verify Realtime SFU production health
         run: node scripts/provision-realtime-sfu.mjs --verify
       - name: Record recovery point
