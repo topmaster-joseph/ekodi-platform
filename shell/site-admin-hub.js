@@ -1,7 +1,8 @@
 (()=>{
 'use strict';
 // SITE-ADMIN-HUB-001 (2026-12-13 소유자 지시): 헤더 「사이트관리」 → 그 사이트 마이페이지의 「관리」 탭.
-// 사이트 머리글·바닥글은 마이페이지 그대로 두고, 구체적인 사이트관리 메뉴(공통+전용)를 탭으로 보여 준다.
+// 사이트 머리글·바닥글은 마이페이지 그대로 두고, 그 사이트 전용 관리 메뉴만 탭으로 보여 준다.
+// SITE-MY-DEDICATED-ONLY-001 (2026-12-14): 공통메뉴는 「공통메뉴 · 관리자 화면」 링크 하나(commonHref)로만 연다.
 // 메뉴 목록은 서버(site-chrome/access)가 로그인 계정의 권한으로 계산하고, 각 관리 화면은 같은 출처
 // 프레임(?embed=my)에서 본문만 열린다. 화면 표시용일 뿐이며 권한은 목적지 화면·API가 다시 확인한다.
 if(window.__EKODI_SITE_ADMIN_HUB_BOOTED)return;
@@ -30,17 +31,19 @@ function mount(host,data){
   const hub=data?.adminHub;
   const groups=(Array.isArray(hub?.groups)?hub.groups:[]).map(g=>({...g,items:(g.items||[]).filter(i=>safeHref(i.href))})).filter(g=>g.items.length);
   host.replaceChildren();host.classList.add('ekodi-admin-hub');
-  if(!groups.length&&data?.platformAdmin!==true){host.hidden=true;announce(subject,0,data);return;}
+  const commonHref=safeHref(hub?.commonHref)?hub.commonHref:'';
+  if(!groups.length&&!commonHref&&data?.platformAdmin!==true){host.hidden=true;announce(subject,0,data);return;}
   host.hidden=false;
   const top=el('div','ekodi-admin-hub__top');
   top.append(el('strong','ekodi-admin-hub__title',(hub?.label?hub.label+' ':'')+'사이트관리'));
+  if(commonHref){const c=el('a','ekodi-admin-hub__platform','공통메뉴 · 관리자 화면 ↗');c.href=commonHref;c.dataset.hubCommon='';top.append(c);}
   if(data?.platformAdmin===true){const a=el('a','ekodi-admin-hub__platform','최고관리자 전용 · 전체관리 ↗');a.href=PLATFORM_ADMIN_ENTRY;top.append(a);}
   const groupBar=el('div','ekodi-admin-hub__groups');groupBar.setAttribute('role','tablist');groupBar.setAttribute('aria-label','사이트관리 메뉴');
   const itemBar=el('div','ekodi-admin-hub__items');itemBar.setAttribute('role','tablist');itemBar.setAttribute('aria-label','세부 메뉴');
   const frame=el('iframe','ekodi-admin-hub__frame');frame.title='사이트관리 화면';frame.setAttribute('loading','lazy');
   const note=el('p','ekodi-admin-hub__note','메뉴를 고르면 아래에서 바로 열립니다. 권한은 각 화면이 다시 확인합니다.');
   host.append(top,groupBar,itemBar,frame,note);
-  if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent='이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,0,data);return;}
+  if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 위 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
   const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id})));
   let resizeObserver=null;
   // Fit to content without a feedback loop: a framed page whose height follows the frame (100vh/min-height)
