@@ -22,7 +22,8 @@ import { decorateMallProductResponse, isMallProductPath } from './mall-product-j
 import { o2oHubPage } from './o2o-hub-page.js';
 import { isEkodibizAgencyPath, proxyEkodibizAgency, legacyAgencyAdminRedirect } from './ekodibiz-agency-route.js';
 import { isO2OIssuedLinkPath, o2oIssuedLinkResponse } from './o2o-issued-links.js';
-import { isPublicAccountingNoticePath, publicAccountingNoticePage } from './public-accounting-notice-page.js';
+import { isPublicAccountingNoticePath, publicAccountingNoticePage, publicAccountingSiteFromPath } from './public-accounting-notice-page.js';
+import { isGivingLedgerWorkspace, givingLedgerResponse } from './giving-ledger.js';
 import { isCgmaAccountingMemberPath, cgmaAccountingMemberPage } from './cgma-accounting-member-page.js';
 
 // Static Assets canonicalizes *.html URLs to extensionless paths.
@@ -63,6 +64,8 @@ const PUBLIC_ASSETS = new Set([
   '/tenant-meet.js',
   '/public-accounting-notice.css',
   '/public-accounting-notice.js',
+  '/giving-ledger-view.css',
+  '/giving-ledger-view.js',
   '/mall.css',
   '/mall.js',
   '/pizzamaru-mokpodae.css',
@@ -782,6 +785,8 @@ export default {
 
     if (host === PUBLIC_HOST) {
       if (['GET','HEAD'].includes(request.method) && isPublicAccountingNoticePath(url.pathname)) {
+        const ledgerSite = url.searchParams.get('format') === 'ledger' ? publicAccountingSiteFromPath(url.pathname) : null;
+        if (ledgerSite && isGivingLedgerWorkspace(ledgerSite.key)) return givingLedgerResponse(ledgerSite.key, url);
         return withHostSecurity(publicAccountingNoticePage(url.pathname), PUBLIC_CSP, 'public, max-age=120', 'public-accounting-notice');
       }
       if (['GET','HEAD'].includes(request.method) && isCgmaAccountingMemberPath(url.pathname)) {
