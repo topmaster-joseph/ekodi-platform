@@ -16,11 +16,11 @@ const dirText=d=>d==='in'?'수입':'지출';
 const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='class')n.className=v;else n.setAttribute(k,v)}for(const k of kids)n.append(k instanceof Node?k:document.createTextNode(String(k??'')));return n};
 const td=(v,cls)=>el('td',cls?{class:cls}:{},v);
 function table(head,rows,numeric=[]){
-  const t=el('table',{class:'giving-table'});
+  const t=el('table',{class:'giving-table stack'});
   t.append(el('thead',{},el('tr',{},...head.map((h,i)=>el('th',numeric.includes(i)?{class:'num'}:{},h)))));
   const b=el('tbody');
-  if(!rows.length)b.append(el('tr',{},el('td',{colspan:String(head.length),class:'empty'},'원장에 입력된 자료가 없습니다.')));
-  for(const r of rows)b.append(el('tr',r.cls?{class:r.cls}:{},...r.cells.map((c,i)=>td(c,numeric.includes(i)?'num':''))));
+  if(!rows.length)b.append(el('tr',{class:'empty-row'},el('td',{colspan:String(head.length),class:'empty'},'원장에 입력된 자료가 없습니다.')));
+  for(const r of rows)b.append(el('tr',r.cls?{class:r.cls}:{},...r.cells.map((c,i)=>{const cell=td(c,numeric.includes(i)?'num':'');cell.dataset.l=head[i]||'';return cell})));
   t.append(b);return el('div',{class:'accounting-table-wrap'},t);
 }
 let data=null,active='summary',serial=0;
@@ -82,6 +82,10 @@ async function load(year){
     if(id!==serial)return;
     if(!res.ok||body.ok!==true||body.workspace!==workspace)throw new Error(body.error||'LEDGER');
     data=body;
+    if(yearSelect&&(!yearSelect.options.length||![...yearSelect.options].some(o=>o.value===body.year))){
+      const years=[...new Set([body.year,...(body.availableYears||[]),...[...yearSelect.options].map(o=>o.value)])].filter(v=>/^20\d{2}$/.test(v)).sort().reverse();
+      yearSelect.replaceChildren(...years.map(v=>{const o=el('option',{value:v},v+'년');o.selected=v===body.year;return o}));
+    }
     status.textContent=`${body.organization} · ${body.year}년 원장 기준`;
     synced.textContent=`원장 문서와 실시간 연동(최대 1분 지연) · 조회 ${new Date(body.syncedAt).toLocaleString('ko-KR')}`;
     render();
@@ -90,6 +94,9 @@ async function load(year){
     status.textContent='원장을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';status.dataset.error='true';
   }
 }
+const bank=document.getElementById('givingBank');
+const bankTotal=document.querySelector('[data-total="income"]');
+if(bank&&bankTotal){const reveal=()=>{if(/\d/.test(bankTotal.textContent||''))bank.hidden=false};new MutationObserver(reveal).observe(bankTotal,{childList:true,characterData:true,subtree:true});reveal();}
 tabs.forEach(t=>t.addEventListener('click',()=>{active=t.dataset.givingTab;render()}));
 if(yearSelect)yearSelect.addEventListener('change',()=>load(yearSelect.value));
 load('');
