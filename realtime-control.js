@@ -402,7 +402,7 @@ async function publicRoutes(request,env,url){
   if(request.method!=='GET')return null;
   if(url.pathname===`${PREFIX}/health`){
     const providerConfigured=Boolean(clean(env.REALTIME_SFU_APP_ID,80)&&clean(env.REALTIME_SFU_APP_SECRET,200));
-    return json(request,env,{ok:true,service:'ekodi-realtime',provider:'cloudflare-realtime',providerConfigured,adaptiveMedia:true,multitenant:true,tenantCount:realtimeTenantList().length,tenantFirst:'ekodichurch'});
+    return json(request,env,{ok:true,service:'ekodi-realtime',provider:'cloudflare-realtime',providerConfigured,turnConfigured:realtimeTurnConfigured(env),adaptiveMedia:true,multitenant:true,tenantCount:realtimeTenantList().length,tenantFirst:'ekodichurch'});
   }
   if(url.pathname===`${PREFIX}/live`){
     const config=realtimeTenant(url.searchParams.get('tenant')||'ekodichurch');
@@ -673,7 +673,7 @@ async function newProviderMediaSession(env,room,actorKey,role){
   const accessKey=`rts_${crypto.randomUUID().replaceAll('-','')}${crypto.randomUUID().replaceAll('-','')}`;
   const id=uid('ms'),stamp=new Date().toISOString();
   await env.DB.prepare(`INSERT INTO realtime_media_sessions (id,room_id,tenant_id,actor_key,role,provider,provider_session_id,access_hash,status,created_at,updated_at) VALUES (?,?,?,?,?,'cloudflare-realtime',?,?,'active',?,?)`).bind(id,room.id,room.tenant_id,actorKey,role,provider.sessionId,await sha256(accessKey),stamp,stamp).run();
-  return {ok:true,session:{id,providerSessionId:provider.sessionId,accessKey,role},iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]};
+  return {ok:true,session:{id,providerSessionId:provider.sessionId,accessKey,role},iceServers:await realtimeIceServers(env,id)};
 }
 async function createMediaSession(request,env,room,requestedRole){
   const role=clean(requestedRole,30)||'viewer';
@@ -768,6 +768,32 @@ async function sessionMediaRoute(request,env,url,input){
   if(action==='leave'&&request.method==='POST')return leaveSession(request,env,room,session);
   return json(request,env,{ok:false,error:'method_not_allowed'},405);
 }
+
+// EKODI-REALTIME-TURN-001: relay (TURN) so meetings and Live connect through strict firewalls and
+// restrictive national networks (TURN over TLS on 443 looks like ordinary HTTPS). Cloudflare TURN is
+// free when used with the Realtime SFU. Credentials are short-lived and minted server-side; the TURN
+// key secret never reaches the browser. Without a configured key, sessions fall back to STUN only.
+const STUN_ONLY=[{urls:'stun:stun.cloudflare.com:3478'}];
+const TURN_CACHE={value:null,expires:0};
+export async function realtimeIceServers(env,sessionId=''){
+  const keyId=clean(env?.REALTIME_TURN_KEY_ID,80),token=clean(env?.REALTIME_TURN_KEY_API_TOKEN,200);
+  if(!keyId||!token)return STUN_ONLY;
+  const now=Date.now();
+  if(TURN_CACHE.value&&TURN_CACHE.expires>now)return TURN_CACHE.value;
+  try{
+    const response=await fetch(`${PROVIDER_BASE}/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({ttl:21600,customIdentifier:'ekodi-realtime'}),signal:AbortSignal.timeout(4000)});
+    const data=await response.json().catch(()=>({}));
+    const servers=Array.isArray(data?.iceServers)?data.iceServers:[];
+    if(!response.ok||!servers.length)return STUN_ONLY;
+    // Browsers time out on port 53; keep every other STUN/TURN/TURNS address.
+    const cleaned=servers.map(server=>({...server,urls:[].concat(server.urls||[]).filter(url=>!/:53(\?|$)/.test(String(url)))})).filter(server=>server.urls.length);
+    if(!cleaned.length)return STUN_ONLY;
+    // Credentials last 6 hours; reuse them for 1 hour so a session never gets nearly-expired ones.
+    TURN_CACHE.value=cleaned;TURN_CACHE.expires=now+3600_000;
+    return cleaned;
+  }catch{return STUN_ONLY}
+}
+export function realtimeTurnConfigured(env){return Boolean(clean(env?.REALTIME_TURN_KEY_ID,80)&&clean(env?.REALTIME_TURN_KEY_API_TOKEN,200))}
 
 export async function handleRealtimeControl(request,env){
   const url=new URL(request.url);

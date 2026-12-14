@@ -18,3 +18,13 @@ test('production control release validates and verifies realtime provisioning',(
   assert.match(workflow,/Provision Cloudflare Realtime SFU if needed/);
   assert.match(workflow,/Verify Realtime SFU production health/);
 });
+
+test('TURN relay key is provisioned once, verified, stored only as secrets and never printed', () => {
+  assert.match(source, /calls\/turn_keys/);
+  assert.match(source, /credentials\/generate-ice-servers/);
+  assert.match(source, /putSecret\('REALTIME_TURN_KEY_ID'/);
+  assert.match(source, /putSecret\('REALTIME_TURN_KEY_API_TOKEN'/);
+  assert.match(source, /Realtime TURN Worker secrets already exist; preserving current credentials/);
+  assert.match(source, /Sessions keep STUN-only fallback/, 'TURN failure never breaks the release');
+  assert.doesNotMatch(source, /console\.log\([^\n]*created\.(uid|secret)/);
+});
