@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generatedFrom": "governance/amendments/*.json",
   "count": 82,
-  "defects": 1,
+  "defects": 0,
   "entries": [
     {
       "file": "2026-08-28-constitution-v1.json",
@@ -136,7 +136,16 @@
     },
     {
       "file": "2026-09-04-ekodi-os-responsibility-v1.6.0.json",
-      "defect": "invalid-utf8"
+      "id": "EKODI-CONSTITUTION-2026-09-04-V1.6.0-OS-RESPONSIBILITY",
+      "version": "1.6.0",
+      "date": "2026-09-04",
+      "status": "approved",
+      "changeClass": "C2",
+      "approvedBy": "topmaster-joseph",
+      "taskId": null,
+      "summary": "Establish the canonical EKODI layered responsibility architecture. EKODI-owned services remain operationally accountable to EKODI while execution boundaries stay independently deployable or extraction-ready; external providers remain provider-responsible and connect through governed contracts.",
+      "approvalBasis": null,
+      "rollback": "Revert the v1.6.0 architecture registry, architecture validator, CI hook and constitutional v1.6.0 additions. Restore constitution validation to v1.5.2 while preserving the approved CGMA public-domain amendment. No data migration or production topology change is required for rollback."
     },
     {
       "file": "2026-09-04-invest-common-service-v1.5.1.json",
