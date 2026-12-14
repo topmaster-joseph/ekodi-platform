@@ -23,6 +23,9 @@ body[data-accounting-chrome="site"] main.giving-shell{min-height:0}
 @media (max-width:600px){
 .giving-ledger{padding:14px}
 .giving-table{font-size:.9rem}
+.giving-ledger .accounting-table-wrap table.giving-table.stack{min-width:0!important;width:100%}
+.giving-ledger .accounting-table-wrap{overflow-x:visible}
+.giving-ledger .accounting-table-wrap .giving-table.stack td,.giving-ledger .accounting-table-wrap .giving-table.stack th{white-space:normal!important;overflow-wrap:anywhere}
 .giving-table.stack thead{display:none}
 .giving-table.stack tr{display:block;padding:10px 0;border-bottom:1px solid #e6ece8}
 .giving-table.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 2px;text-align:right;white-space:normal}
