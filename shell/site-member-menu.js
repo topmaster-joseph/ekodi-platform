@@ -105,12 +105,37 @@ function render(node,data,extra){
   // 최고관리자 전용 메뉴는 사이트 마이페이지에 섞지 않고 최고관리자 전용 페이지로만 연결한다.
   if(data?.platformAdmin===true)tools.append(link('최고관리자 전용 · 전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
   if(tools.childNodes.length)parts.push(tools);
+  dedupeTools(tools);
   if(extra?.node)parts.unshift(extra.node);
   node.replaceChildren(...parts);
   node.hidden=!parts.length;
   // 사이트 마이페이지(예: 교회 「담당 업무」 탭)가 표시 여부를 정하도록 알린다.
-  try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:subject(),count:groups.length,tools:tools.childNodes.length,participation:Boolean(extra?.node),participationManage:Boolean(extra?.manage)}}));}catch{}
+  try{window.dispatchEvent(new CustomEvent('ekodi:site-member-menu',{detail:{subject:subject(),count:groups.length,tools:[...tools.querySelectorAll('a')].filter(a=>!a.hidden).length,participation:Boolean(extra?.node),participationManage:Boolean(extra?.manage)}}));}catch{}
   if(location.hash==='#'+ANCHOR&&parts.length)requestAnimationFrame(()=>node.scrollIntoView({block:'start'}));
+}
+// The shared header already carries 「사이트관리」·「전체관리」. Hide the same buttons here only while a visible
+// header link with that label exists, so sites without them in their header keep this way in.
+const TOOL_LABEL={'site-admin':/사이트관리/,'platform-admin':/전체관리/};
+let toolHeaderObserver=null;
+function headerHasLabel(re){
+  for(const a of document.querySelectorAll('header a, header button')){
+    if(a.closest('[data-ekodi-member-menu],.ekodi-member-menu'))continue;
+    const r=a.getBoundingClientRect();
+    if(r.width>0&&r.height>0&&re.test(a.textContent||''))return true;
+  }
+  return false;
+}
+let currentTools=null;
+function applyToolDedupe(){
+  const tools=currentTools;if(!tools||!tools.isConnected)return;
+  let shown=0;
+  for(const a of tools.querySelectorAll('a')){const re=TOOL_LABEL[a.dataset.ekodiMemberMenu||''];const dup=Boolean(re&&headerHasLabel(re));a.hidden=dup;a.style.display=dup?'none':'';if(!dup)shown++;}
+  tools.hidden=shown===0;tools.style.display=shown===0?'none':'';
+}
+function dedupeTools(tools){
+  currentTools=tools;applyToolDedupe();
+  const header=document.querySelector('header');
+  if(header&&!toolHeaderObserver){toolHeaderObserver=new MutationObserver(()=>requestAnimationFrame(applyToolDedupe));toolHeaderObserver.observe(header,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style']});}
 }
 let lastKey='';
 async function run(){

@@ -17,6 +17,7 @@ import { drainMessengerOutbox } from './messenger-outbox.js';
 import { runInvestAutopilotSchedule, handleOfficialDataHealth } from './invest-autopilot-runtime.js';
 import { handleTossRelayHealth } from './invest-toss-readonly-client.js';
 import { handleTossSnapshotPush, handleTossLease } from './invest-toss-snapshot.js';
+import { handlePolicyLawFacts, LAW_FACTS_PATH } from './policy-law-facts.js';
 import { handleDeviceControl } from './device-control.js';
 import { handleDeviceWakeControl, runWakeOrchestration } from './device-wake-control.js';
 import { disableIneligibleWakeProfiles, enforceDesktopWakeRequest } from './device-wake-policy.js';
@@ -359,6 +360,11 @@ export default {
     if (path === SITE_AI_INBOX_PATH) {
       try { const response = await handleSiteAiInboxControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Site AI inbox control error', error); return errorResponse('사이트AI 수신함 처리 중 오류가 발생했습니다.', 'SITE_AI_INBOX_CONTROL_ERROR'); }
+    }
+    // 에코디정책(#12258): 집·교회 PC가 고정 IP로 조회한 법제처 법령 정보 수신(서명 POST)·공개 조회(GET).
+    if (path === LAW_FACTS_PATH) {
+      try { const response = await handlePolicyLawFacts(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Policy law facts error', error); return errorResponse('법령 정보를 처리할 수 없습니다.', 'POLICY_LAW_FACTS_ERROR'); }
     }
     if (path === '/api/control/invest/toss-lease') {
       try { const response = await handleTossLease(request, env); if (response) return applyApiSecurityHeaders(response); }
