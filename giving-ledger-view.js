@@ -8,8 +8,8 @@ const panels=document.getElementById('givingPanels');
 const status=document.getElementById('givingStatus');
 const synced=document.getElementById('givingSynced');
 const yearSelect=document.getElementById('accountingYear');
-const tabs=[...root.querySelectorAll('[data-giving-tab]')];
-if(!panels||!status||!synced||!tabs.length)return;
+const viewSelect=document.getElementById('givingView');
+if(!panels||!status||!synced||!viewSelect)return;
 const won=n=>n==null?'미정':Number(n).toLocaleString('ko-KR')+'원';
 const signed=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ko-KR')+'원';
 const dirText=d=>d==='in'?'수입':'지출';
@@ -21,7 +21,22 @@ function table(head,rows,numeric=[]){
   const b=el('tbody');
   if(!rows.length)b.append(el('tr',{class:'empty-row'},el('td',{colspan:String(head.length),class:'empty'},'원장에 입력된 자료가 없습니다.')));
   for(const r of rows)b.append(el('tr',r.cls?{class:r.cls}:{},...r.cells.map((c,i)=>{const cell=td(c,numeric.includes(i)?'num':'');cell.dataset.l=head[i]||'';return cell})));
-  t.append(b);return el('div',{class:'accounting-table-wrap'},t);
+  t.append(b);
+  // 휴대폰: 항목명은 맨 위 한 번만, 각 줄은 '이름 · 보조정보 | 금액' 한 줄 목록
+  const pick=re=>head.findIndex((h,i)=>!numeric.includes(i)&&re.test(h));
+  const lead=[pick(/후원자/),pick(/항목/),pick(/계정/),pick(/구분/),0].find(i=>i>=0);
+  const nums=numeric;
+  const rest=head.map((_,i)=>i).filter(i=>i!==lead&&!nums.includes(i));
+  const list=el('div',{class:'gl-list'});
+  list.append(el('div',{class:'gl-head'},el('span',{},[head[lead],...rest.map(i=>head[i])].filter(Boolean).slice(0,3).join(' · ')),el('span',{},nums.map(i=>head[i]).join(' / '))));
+  if(!rows.length)list.append(el('div',{class:'gl-row gl-empty'},'원장에 입력된 자료가 없습니다.'));
+  for(const r of rows){
+    let title=r.cells[lead],others=rest;
+    if(title===''||title==null){const f=rest.find(i=>r.cells[i]!==''&&r.cells[i]!=null);title=f==null?'':r.cells[f];others=rest.filter(i=>i!==f);}
+    const sub=others.map(i=>r.cells[i]).filter(v=>v!==''&&v!=null).join(' · ');
+    list.append(el('div',{class:'gl-row'+(r.cls?' '+r.cls:'')},el('div',{class:'gl-main'},el('strong',{},title??''),sub?el('small',{},sub):''),el('div',{class:'gl-num'},nums.map(i=>r.cells[i]).join(' / '))));
+  }
+  return el('div',{class:'gl-block'},el('div',{class:'accounting-table-wrap gl-table'},t),list);
 }
 let data=null,active='summary',serial=0;
 function render(){
@@ -70,7 +85,7 @@ function render(){
     },
   };
   panels.replaceChildren(el('div',{role:'tabpanel'},...views[active]()));
-  tabs.forEach(t=>t.setAttribute('aria-selected',String(t.dataset.givingTab===active)));
+  viewSelect.value=active;
 }
 async function load(year){
   const id=++serial;
@@ -109,7 +124,7 @@ function dedupeLogin(){
 }
 dedupeLogin();
 {const mo=new MutationObserver(dedupeLogin);mo.observe(document.body,{childList:true,subtree:true});setTimeout(()=>mo.disconnect(),8000);}
-tabs.forEach(t=>t.addEventListener('click',()=>{active=t.dataset.givingTab;render()}));
+viewSelect.addEventListener('change',()=>{active=viewSelect.value;render()});
 if(yearSelect)yearSelect.addEventListener('change',()=>load(yearSelect.value));
 load('');
 })();
