@@ -5,9 +5,10 @@
     "config": "wrangler.bible.toml",
     "requests": [
       {"url":"https://ekodi.kr/bible/","statuses":[200],"redirect":"follow","expect":["에코디 말씀대화","정답보다 질문에서 시작합니다","성경읽기","나의 Journey"],"headerExpect":["x-ekodi-shell: v2"]},
-      {"url":"https://ekodi.kr/bible/plan","statuses":[200],"redirect":"follow","expect":["맥체인 성경읽기표","다른 장소, 같은 말씀, 하나의 공동체","개역한글판(1961)"]},
       {"url":"https://ekodi.kr/bible/api/bible/plans/mccheyne/day?date=2019-11-17","statuses":[200],"expect":["\"label\":\"역대상 9-10\"","\"label\":\"누가복음 1:39-80\""]},
-      {"url":"https://ekodi.kr/bible/data/plans/mccheyne.json","statuses":[200],"expect":["ekodi.reading-plan.v1","Apache-2.0"]},
+      {"url":"https://ekodi.kr/bible/api/bible/plans/mccheyne/data","statuses":[200],"expect":["ekodi.reading-plan.v1","Apache-2.0"]},
+      {"url":"https://ekodi.kr/bible/plan","statuses":[200],"redirect":"follow","headerExpect":["x-ekodi-bible-plan: EKODI-BIBLE-READING-PLAN-001"],"expect":["맥체인 성경읽기표","다른 장소, 같은 말씀, 하나의 공동체","개역한글판(1961)"]},
+      {"url":"https://ekodi.kr/bible/plan.js","statuses":[200],"expect":["/bible/api/bible/plans/mccheyne/data"]},
       {"url":"https://ekodi.kr/bible/today","statuses":[200],"redirect":"follow","expect":["오늘의 말씀대화","이 질문으로 이야기하기"]},
       {"url":"https://ekodi.kr/bible/reader","statuses":[200],"redirect":"follow","expect":["EKODI Bible Core","본문은 본문으로, 해설은 해설로","대한성서공회 공식 본문에서 보기"]},
       {"url":"https://ekodi.kr/bible/conversation","statuses":[200],"redirect":"follow","expect":["말씀대화 AI","삶에서 말씀으로"]},
