@@ -44,7 +44,7 @@ import { businessCenterCss, businessCenterScript } from './ekodibiz-business-cen
 import { isOrganizationAdminPath, organizationAdminPage, organizationAdminCss, organizationAdminScript } from './organization-admin-page.js';
 import { legacyAdminAliasTarget } from './admin-address-policy.js';
 import { isStoreAdminPathShape, resolveStoreAdminRoute, storeAdminPage, storeAdminCss, storeAdminScript } from './store-admin-engine.js';
-import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom } from './mission-prep-room.js';
+import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom, isMissionPraisePath, missionPraisePage } from './mission-prep-room.js';
 import { churchPastorAdminPage, churchPastorAdminScript, churchWorshipEditorRedirect, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
 import { siteAdminBootstrapPage, siteAdminBootstrapScript } from './site-admin-bootstrap-page.js';
 import { personAuthorityPage, personAuthorityScript } from './person-authority-page.js';
@@ -680,6 +680,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
       const moved=missionPrepRedirect(url.pathname);if(moved)return moved;
       if(isMissionPrepPath(url.pathname))return missionPrepRoom(request);
+      if(isMissionPraisePath(url.pathname))return missionPraisePage(request);
     }
     if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))return routeEkodiMissionSpace(request,env);
     // BRAND-SHORT-PHASE1: pilot is a direct response, never a client redirect.
