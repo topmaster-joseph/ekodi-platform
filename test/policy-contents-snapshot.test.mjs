@@ -13,7 +13,7 @@ function fakeFetch({ failItem = null, law = null, lawStatus = 200 } = {}) {
     const u = new URL(String(url)); calls.push(u);
     if (u.pathname === '/cabinet/api/list') return json(LIST);
     if (u.pathname === '/cabinet/api/item') return u.searchParams.get('id') === failItem ? json({ ok: false }, 502) : json({ ...DETAIL, id: u.searchParams.get('id') });
-    if (u.hostname === 'www.law.go.kr') return law ? json(law(u.searchParams.get('query')), lawStatus) : json({}, lawStatus);
+    if (u.hostname === 'www.law.go.kr') { f.lawHeaders = f.lawHeaders || []; return law ? json(law(u.searchParams.get('query')), lawStatus) : json({}, lawStatus); }
     throw new Error('unexpected ' + u);
   };
   f.calls = calls; return f;
@@ -55,4 +55,20 @@ test('normalizeLawSearch ignores near-miss names and bad dates', () => {
   const one = normalizeLawSearch({ LawSearch: { law: { '법령명한글': '농지법', '시행일자': 'x' } } }, '농지법');
   assert.equal(one.effectiveDate, null);
   assert.equal(normalizeLawSearch(null, '농지법'), null);
+});
+
+test('a 200 verification failure from 법제처 is reported as rejected, not as zero matches', async () => {
+  const f = fakeFetch({ law: () => ({ result: '사용자 정보 검증에 실패하였습니다.', msg: 'OPEN API 호출 시 사용자 검증을 위하여 정확한 서버장비의 IP주소 및 도메인주소를 등록해 주세요.' }) });
+  const s = await buildSnapshot({ fetchImpl: f, oc: 'secretid', pace: 1 });
+  assert.equal(s.lawApi.status, 'error:rejected'); assert.equal(s.lawApi.looked, 1);
+  assert.match(s.lawApi.message, /사용자 정보 검증에 실패/);
+  assert.equal(s.status, 'source_loaded');
+  assert.doesNotMatch(JSON.stringify(s), /secretid/);
+});
+test('law API calls identify the EKODI domain', async () => {
+  const seen = [];
+  const base = fakeFetch({ law: q => ({ LawSearch: { law: [] } }) });
+  const f = async (url, init) => { if (String(url).includes('law.go.kr')) seen.push(init?.headers || {}); return base(url, init); };
+  await buildSnapshot({ fetchImpl: f, oc: 'secretid', pace: 1 });
+  assert.ok(seen.length > 0); assert.equal(seen[0].referer, 'https://ekodi.kr/policy'); assert.equal(seen[0].origin, 'https://ekodi.kr');
 });
