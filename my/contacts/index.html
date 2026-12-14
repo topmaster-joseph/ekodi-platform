@@ -57,9 +57,11 @@
       <p id="bulkState" class="ct-status"></p>
       <div id="dupBox" class="ct-setup" hidden>
         <strong>중복 연락처 정리</strong>
-        <p class="ct-muted">같은 휴대폰 번호(+82·하이픈 차이 무시)나 같은 이름을 한 묶음으로 보여 줍니다. 「남김」을 고르고 「합쳐서 정리」를 누르면 나머지의 번호·메일·기념일·메모가 남길 연락처로 모이고 나머지는 지워집니다(구글 연락처는 그 계정에서도 지워짐).</p>
+        <div class="ct-row ct-dup-by" role="group" aria-label="중복 체크 기준"><span>중복 체크 기준</span><label class="ct-check"><input type="checkbox" data-dupby="name" checked> 이름</label><label class="ct-check"><input type="checkbox" data-dupby="phone" checked> 연락처</label><label class="ct-check"><input type="checkbox" data-dupby="email" checked> 이메일</label></div>
+        <p id="dupStats" class="ct-dup-stats"></p>
+        <p class="ct-muted">켜 둔 기준 가운데 하나라도 같으면 한 묶음입니다(연락처는 +82·하이픈·대표번호 지역번호 차이, 이메일은 대소문자 차이 무시). 「남김」을 고르고 「합쳐서 정리」를 누르면 나머지의 번호·메일·기념일·메모가 남길 연락처로 모이고 나머지는 지워집니다(구글 연락처는 그 계정에서도 지워짐).</p>
         <p id="dupState" class="ct-status"></p>
-        <div class="ct-row" id="dupBulk" hidden><button id="dupAll" type="button" class="ghost">전체 선택</button><button id="dupPhone" type="button" class="ghost">번호 같은 묶음만 선택</button><button id="dupNone" type="button" class="ghost">선택 해제</button><span id="dupCount" class="ct-muted"></span><button id="dupBulkGo" type="button" class="primary">선택한 묶음 일괄 정리</button></div>
+        <div class="ct-row" id="dupBulk" hidden><button id="dupAll" type="button" class="ghost">전체 선택</button><button type="button" class="ghost" data-dupsel="phone">연락처 같은 묶음만</button><button type="button" class="ghost" data-dupsel="email">이메일 같은 묶음만</button><button type="button" class="ghost" data-dupsel="name">이름만 같은 묶음만</button><button id="dupNone" type="button" class="ghost">선택 해제</button><span id="dupCount" class="ct-muted"></span><button id="dupBulkGo" type="button" class="primary">선택한 묶음 일괄 정리</button></div>
         <ol id="dupList" class="ct-dups"></ol>
       </div>
       <details id="groupTools" class="ct-setup ct-tools">
