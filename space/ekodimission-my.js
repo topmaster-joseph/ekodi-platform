@@ -75,9 +75,10 @@
   // 로그인 상태와 운영권한
   const state=root.querySelector('[data-my-state]'),login=root.querySelector('[data-my-login]');
   function read(store,key){try{return store.getItem(key)||''}catch{return''}}
+  // Same finder as /shell/site-admin-hub.js so the page never says 'signed out' while the admin hub is open.
   function tokens(){
     const list=[read(sessionStorage,'ekodi-auth-token')];
-    try{const raw=JSON.parse(read(localStorage,AUTH_KEY)||'null');const s=raw&&(raw.currentSession||raw.session||raw);if(s?.access_token)list.push(s.access_token)}catch{}
+    for(const s of (()=>{const re=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;const out=[];for(const store of [localStorage,sessionStorage]){try{for(let i=0;i<store.length;i++){const k=store.key(i)||'';if(!re.test(k))continue;try{const raw=JSON.parse(store.getItem(k)||'null');const s=raw?.currentSession||raw?.session||raw;if(s?.access_token&&!(Number(s.expires_at)&&Number(s.expires_at)*1000<=Date.now()+15000))out.push(s)}catch{}}}catch{}}return out})())list.push(s.access_token);
     return list.filter((v,i,a)=>v&&a.indexOf(v)===i);
   }
   function label(account){const raw=String(account||'');return /^identity\+/i.test(raw)?'연결 계정':raw}
