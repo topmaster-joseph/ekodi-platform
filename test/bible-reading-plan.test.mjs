@@ -157,3 +157,19 @@ test('plan page keeps scripture rights and no inline script or style', () => {
   assert.doesNotMatch(html, /style="/);
   assert.match(html, /신앙의 수준을 평가하지 않습니다/);
 });
+
+test('production manifest markers for reading-plan routes match real Worker responses', async () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL('../deploy/manifests/bible.worker.json', import.meta.url), 'utf8'));
+  const assetEnv = { ...env, ASSETS: { async fetch() { return new Response('', { status: 404 }); } } };
+  const planChecks = manifest.worker.requests.filter(r => /\/bible\/(plan|api\/bible\/plans)/.test(r.url));
+  assert.ok(planChecks.length >= 4);
+  for (const check of planChecks) {
+    const response = await worker.fetch(new Request(check.url), assetEnv);
+    assert.ok((check.statuses || [200]).includes(response.status), check.url);
+    const body = await response.text();
+    for (const marker of check.expect || []) assert.ok(body.includes(marker), `${check.url} missing ${marker}`);
+    const headerText = [...response.headers.entries()].map(([k, v]) => `${k}: ${v}`).join('\n').toLowerCase();
+    for (const marker of check.headerExpect || []) assert.ok(headerText.includes(marker.toLowerCase()), `${check.url} missing header ${marker}`);
+    assert.equal(check.rollbackVerify, false, `${check.url} is new and must skip rollback verification`);
+  }
+});
