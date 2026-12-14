@@ -96,3 +96,18 @@ export function ensureLinkPreview(response, request) {
     } })
     .transform(new Response(response.body, { status: response.status, statusText: response.statusText, headers }));
 }
+
+// Outermost wrapper (like withFooterTraffic): routes that answer before the router's finalize step
+// (church, funding, messenger, ministry news, delivery, pyeonggongmok, ...) get the same guarantee.
+// ensureLinkPreview is idempotent through its response header.
+export function withLinkPreview(worker) {
+  if (!worker || typeof worker.fetch !== 'function') return worker;
+  if (worker.__ekodiLinkPreview) return worker;
+  const wrapped = Object.assign(Object.create(Object.getPrototypeOf(worker)), worker);
+  wrapped.fetch = async function fetchWithLinkPreview(request, env, ctx) {
+    const response = await worker.fetch.call(worker, request, env, ctx);
+    try { return ensureLinkPreview(response, request); } catch (error) { console.error('link preview guarantee skipped', error); return response; }
+  };
+  Object.defineProperty(wrapped, '__ekodiLinkPreview', { value: true });
+  return wrapped;
+}
