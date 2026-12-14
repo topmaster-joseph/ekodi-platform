@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="에코디성경읽기 맥체인 성경읽기표 — 다른 장소, 같은 말씀, 하나의 공동체">
+  <title>맥체인 성경읽기표 · 에코디성경읽기</title>
+  <link rel="canonical" href="https://ekodi.kr/bible/plan">
+  <link rel="stylesheet" href="/bible/plan.css">
+</head>
+<body class="plan-page">
+  <header class="plan-hero">
+    <div class="plan-wrap">
+      <p class="plan-eyebrow">EKODI BIBLE READING &amp; FELLOWSHIP</p>
+      <h1>맥체인 성경읽기표</h1>
+      <p class="plan-slogan">다른 장소, 같은 말씀, 하나의 공동체<span lang="en">Different Places, Same Word, One Community.</span></p>
+    </div>
+  </header>
+
+  <main class="plan-wrap" id="planMain">
+    <section class="plan-controls" aria-label="읽기 설정">
+      <label>읽기 방식
+        <select id="planMode">
+          <option value="one-year">1년 통독 (하루 4본문)</option>
+          <option value="two-year">2년 통독 (하루 2본문)</option>
+        </select>
+      </label>
+      <label id="startYearLabel" hidden>2년 통독 시작 연도
+        <input id="planStartYear" type="number" min="2000" max="2200" inputmode="numeric">
+      </label>
+      <label>시간대
+        <select id="planTimezone"></select>
+      </label>
+      <div class="plan-view-tools" role="group" aria-label="화면 설정">
+        <button type="button" id="fontDown" aria-label="글자 작게">가−</button>
+        <button type="button" id="fontUp" aria-label="글자 크게">가+</button>
+        <button type="button" id="themeToggle" aria-pressed="false">어둡게</button>
+      </div>
+    </section>
+
+    <section class="plan-today" aria-labelledby="todayHeading">
+      <div class="plan-section-head">
+        <h2 id="todayHeading">오늘의 본문</h2>
+        <p id="todayMeta" class="plan-muted">불러오는 중…</p>
+      </div>
+      <p id="todayNote" class="plan-note" hidden></p>
+      <ol id="todayList" class="plan-readings"></ol>
+    </section>
+
+    <section class="plan-reader" id="readerSection" hidden aria-labelledby="readerHeading">
+      <div class="plan-section-head">
+        <h2 id="readerHeading">본문</h2>
+        <button type="button" id="readerClose" class="plan-ghost">닫기</button>
+      </div>
+      <div id="readerBody" class="plan-scripture" aria-live="polite"></div>
+      <p class="plan-rights">성경 본문: 성경전서 개역한글판(1961) · 대한성서공회. 개역개정판은 저작권 보호 번역본이므로 <a id="officialLink" href="https://bible.bskorea.or.kr/" rel="noopener" target="_blank">대한성서공회 공식 본문</a>으로 연결합니다.</p>
+    </section>
+
+    <section class="plan-progress" aria-labelledby="progressHeading">
+      <div class="plan-section-head">
+        <h2 id="progressHeading">나의 읽기 기록</h2>
+        <p class="plan-muted">이 기기에만 저장됩니다 · 에코디ID 동기화 준비 중</p>
+      </div>
+      <div class="plan-meter" role="img" id="progressMeter" aria-label="올해 읽기 기록"><span id="progressBar"></span></div>
+      <p id="progressText"></p>
+      <details id="missedBox">
+        <summary id="missedSummary">놓친 본문</summary>
+        <ul id="missedList" class="plan-missed"></ul>
+      </details>
+      <p class="plan-muted">읽기 기록은 개인의 걸음을 돕기 위한 것이며 신앙의 수준을 평가하지 않습니다.</p>
+    </section>
+
+    <section class="plan-month" aria-labelledby="monthHeading">
+      <div class="plan-section-head">
+        <button type="button" id="monthPrev" class="plan-ghost" aria-label="이전 달">‹</button>
+        <h2 id="monthHeading">월간 읽기표</h2>
+        <button type="button" id="monthNext" class="plan-ghost" aria-label="다음 달">›</button>
+      </div>
+      <div class="plan-table-wrap">
+        <table class="plan-table">
+          <thead id="monthHead"></thead>
+          <tbody id="monthBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="plan-about">
+      <h2>맥체인 읽기표란</h2>
+      <p>1842년 스코틀랜드의 로버트 머리 맥체인 목사가 교인들이 같은 날 같은 말씀을 먹도록 만든 읽기표입니다. 1년 동안 구약을 한 번, 신약과 시편을 두 번 읽습니다. 2월 29일은 원표에 없는 날이라 놓친 본문을 따라잡는 날로 둡니다.</p>
+      <p class="plan-muted" id="provenanceText"></p>
+      <p><a href="/bible/">말씀대화</a> · <a href="/bible/devotion">에코디 매일묵상</a> · <a href="https://ekodi.kr/church">에코디교회</a> · <a href="https://ekodi.kr/mission">에코디선교회</a></p>
+    </section>
+  </main>
+  <script type="module" src="/bible/plan.js"></script>
+</body>
+</html>
