@@ -2,7 +2,7 @@
 // EKODI POLICY (#12258) 정책 내용 정기 수집기 — GitHub 실행기에서 하루 2회 실행.
 // 1) ekodi.kr/cabinet API(기존 국무회의 어댑터: 정책브리핑 원문 파싱·캐시)에서 최근 회차 브리핑 상세를 천천히 읽고
 // 2) ekodi-policy-route.js의 projectContents로 분야·종류 분류
-// 3) LAW_GO_KR_OC가 있으면 법제처 국가법령정보 Open API(lawSearch.do)로 법령 안건의 현행 법령 정보(시행일 등)를 붙인다.
+// 3) 집·교회 PC 중계기가 고정 IP로 조회해 올린 법제처 법령 정보(공개)를 법령 안건에 붙인다.
 // 모든 회차를 다 읽은 경우에만 status=source_loaded; 워크플로는 그때만 R2(policy/contents-snapshot.json)에 올린다.
 // 사용: node scripts/policy-contents-snapshot.mjs <out.json>
 import { writeFileSync } from 'node:fs';
@@ -35,7 +35,23 @@ export function normalizeLawSearch(json, wanted) {
   return { name: wanted, kind: pick['법령구분명'] || null, ministry: pick['소관부처명'] || null, promulgatedDate: d(pick['공포일자']), effectiveDate: d(pick['시행일자']), detailUrl };
 }
 
-export async function buildSnapshot({ fetchImpl = fetch, oc = process.env.LAW_GO_KR_OC || '', now = () => new Date(), pace = 1500 } = {}) {
+// 법제처 Open API는 고정 IP에서만 응답한다(2026-12-15 확인). 그래서 GitHub 실행기는 직접 호출하지 않고,
+// 집·교회 PC 중계기가 올려 보낸 공개 법령 정보(ekodi.kr/api/control/policy/law-facts)를 읽어 붙인다.
+export function attachLawFacts(items, factsJson, now = () => new Date()) {
+  const latest = factsJson?.latest;
+  const last = factsJson?.lastAttempt || null;
+  if (!latest || !Array.isArray(latest.laws)) return { status: last ? 'relay_' + last.status : 'relay_none', matched: 0, message: last?.message || null, collectedAt: null };
+  const byName = new Map(latest.laws.map(l => [l.name, l]));
+  let matched = 0;
+  for (const it of items) {
+    const name = it.lawName || (it.lawSearchUrl ? lawName(it.title) : null);
+    const f = name && byName.get(name);
+    if (f) { matched++; it.law = { name, kind: f.kind || null, ministry: f.ministry || null, promulgatedDate: f.promulgatedDate || null, effectiveDate: f.effectiveDate || null, detailUrl: 'https://www.law.go.kr/' + encodeURIComponent('법령') + '/' + encodeURIComponent(name), checkedAt: latest.collectedAt || null }; }
+  }
+  return { status: 'relay_ok', matched, collectedAt: latest.collectedAt || null, lastAttempt: last ? { status: last.status, message: last.message || null, receivedAt: last.receivedAt || null } : null };
+}
+
+export async function buildSnapshot({ fetchImpl = fetch, now = () => new Date(), pace = 1500 } = {}) {
   const raw = await getJson(`${ORIGIN}/cabinet/api/list`, { fetchImpl, pace });
   const ids = roundIds(raw);
   const details = [];
@@ -46,30 +62,9 @@ export async function buildSnapshot({ fetchImpl = fetch, oc = process.env.LAW_GO
     await sleep(pace);
   }
   const items = projectContents(details);
-  let lawApi = { status: oc ? 'pending' : 'not_configured', matched: 0, looked: 0 };
-  if (oc) {
-    const names = [...new Set(items.filter(it => it.lawSearchUrl).map(it => lawName(it.title)))].slice(0, 40);
-    const found = new Map();
-    let error = null;
-    for (const name of names) {
-      lawApi.looked++;
-      try {
-        const q = new URL('https://www.law.go.kr/DRF/lawSearch.do');
-        q.search = new URLSearchParams({ OC: oc, target: 'law', type: 'JSON', query: name, display: '20' }).toString();
-        // 법제처는 등록된 도메인으로 호출 주체를 확인하므로 에코디 공식 주소를 밝힌다(IP는 GitHub 실행기라 고정 불가).
-        const res = await fetchImpl(q, { headers: { referer: 'https://ekodi.kr/policy', origin: 'https://ekodi.kr', 'user-agent': 'EKODI-Policy-Snapshot/1 (+https://ekodi.kr/policy)' }, signal: AbortSignal.timeout(20000) });
-        if (!res.ok) { error = 'http_' + res.status; break; }
-        const body = await res.json();
-        // 인증 실패도 HTTP 200 + {result,msg}로 온다(2026-12-14 운영 확인): 0건 일치가 아니라 오류로 기록한다.
-        if (body && !body.LawSearch && body.result) { error = 'rejected'; lawApi.message = String(body.result).slice(0, 80); break; }
-        const hit = normalizeLawSearch(body, name);
-        if (hit) found.set(name, hit);
-      } catch (e) { error = e?.name || 'error'; break; }
-      await sleep(1000);
-    }
-    for (const it of items) if (it.lawSearchUrl) { const h = found.get(lawName(it.title)); if (h) it.law = { ...h, checkedAt: now().toISOString() }; }
-    lawApi = { status: error ? 'error:' + error : 'ok', matched: found.size, looked: lawApi.looked, ...(lawApi.message ? { message: lawApi.message } : {}) };
-  }
+  let lawApi;
+  try { lawApi = attachLawFacts(items, await getJson(`${ORIGIN}/api/control/policy/law-facts`, { fetchImpl, pace, tries: 2 }), now); }
+  catch { lawApi = { status: 'relay_unavailable', matched: 0 }; }
   return {
     schema: CONTENTS_SNAPSHOT_SCHEMA, generatedAt: now().toISOString(), source: 'korea.kr stateCouncil briefing via ekodi.kr/cabinet',
     ids, rounds: details.length, failedRounds: failed, status: ids.length && !failed.length ? 'source_loaded' : details.length ? 'partial' : 'unavailable',
