@@ -232,3 +232,12 @@ test('install help covers Samsung Auto Blocker (보안 위험 자동 차단) and
   const html = await readFile(new URL('../my/sms/index.html', import.meta.url), 'utf8');
   assert.match(html, /보안 위험 자동 차단<\/strong>을 잠시 끄고 설치한 뒤, 설치가 끝나면 다시 켜세요/);
 });
+
+test('page leads with the Play Store automation route and warns that the sideloaded app may be blocked (EFP)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../my/sms/index.html', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('<section id="easy"') > 0 && html.indexOf('<section id="easy"') < html.indexOf('<section id="app"'), 'easy route comes first');
+  assert.match(html, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.arlosoft\.macrodroid" rel="noopener noreferrer"/);
+  assert.match(html, /Google Play 프로텍트가 이 앱 설치를 막을 수 있습니다/);
+  assert.doesNotMatch(html, /SMS Forwarder·IFTTT/);
+});
