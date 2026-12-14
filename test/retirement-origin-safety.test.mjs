@@ -162,6 +162,27 @@ test('은퇴 스크립트는 위험한 대상을 실제로 거부한다', () => 
   }
 });
 
+// 3차 실행 워크플로의 안전 속성. 각 줄을 따로 고정해서 한 줄을 지워도 다른 단언이
+// 덮어주지 않게 한다.
+test('3차 은퇴 워크플로는 분리를 수동 실행으로만 허용한다', () => {
+  const lane = fs.readFileSync('.github/workflows/retire-public-subdomains-wave3.yml', 'utf8');
+  const retireAt = lane.indexOf('\n  retire:');
+  assert.ok(retireAt > 0, 'retire 작업이 있다');
+  const retire = lane.slice(retireAt);
+  assert.match(retire, /if: github\.event_name == 'workflow_dispatch'/, '병합만으로는 분리되지 않는다');
+  assert.doesNotMatch(retire, /if: github\.event_name != 'pull_request'/, 'push 로 분리되는 모양이어서는 안 된다');
+  assert.match(retire, /needs: validate/, '계획 검증을 통과해야 한다');
+  assert.match(retire, /environment: production/, '운영 환경 승인을 거친다');
+});
+
+test('3차 은퇴 워크플로는 계획 단계에서 dry-run 과 가드 시험을 모두 돌린다', () => {
+  const lane = fs.readFileSync('.github/workflows/retire-public-subdomains-wave3.yml', 'utf8');
+  const validate = lane.slice(lane.indexOf('\n  validate:'), lane.indexOf('\n  retire:'));
+  assert.match(validate, /--config config\/retire-public-subdomains-wave3\.json --dry-run/, '계획을 먼저 검증한다');
+  assert.match(validate, /node --test test\/retirement-origin-safety\.test\.mjs/, '안전 가드를 레인에서 증명한다');
+  assert.match(validate, /node --check scripts\/retirement-origin-safety\.mjs/, '가드 파일의 문법을 검사한다');
+});
+
 test('이미 올라간 은퇴 설정들도 같은 규칙을 지킨다', () => {
   const backed = networkBackedHosts({
     executionSurfaces: PLATFORM_EXECUTION_SURFACES,
