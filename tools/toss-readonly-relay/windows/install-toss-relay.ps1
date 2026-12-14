@@ -83,12 +83,17 @@ if (-not ($cid -and $csec -and $shared)) {
     $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); $shared = -join ($bytes | ForEach-Object { $_.ToString('x2') })
   }
 }
+# 에코디정책 법령 정보(법제처 Open API, POLICY-LAW-RELAY-001): 인증키(OC)는 이 PC에만 저장합니다.
+$lawOc = $existing['LAW_GO_KR_OC']
+$ocIn = (Read-Host ("법제처 Open API 인증키(OC)를 입력하고 Enter" + $(if ($lawOc) { " (그대로 두려면 그냥 Enter)" } else { " (없으면 그냥 Enter)" }))).Trim()
+if ($ocIn) { if ($ocIn -match '^[A-Za-z0-9._-]{2,60}$') { $lawOc = $ocIn } else { Write-Host 'OC 형식이 올바르지 않아 저장하지 않았습니다.' -ForegroundColor Yellow } }
 @(
   "TOSS_CLIENT_ID=$cid",
   "TOSS_CLIENT_SECRET=$csec",
   "TOSS_RELAY_SHARED_SECRET=$shared",
   "TOSS_RELAY_ID=$($env:COMPUTERNAME -replace '[^A-Za-z0-9_-]','-')",
-  'TOSS_PUSH_INTERVAL_MIN=30'
+  'TOSS_PUSH_INTERVAL_MIN=30',
+  "LAW_GO_KR_OC=$lawOc"
 ) | Set-Content -Path $EnvFile -Encoding ascii
 icacls $EnvFile /inheritance:r /grant:r '*S-1-5-32-544:(R,W)' '*S-1-5-18:(R)' | Out-Null
 
@@ -135,4 +140,8 @@ Write-Host '2) Cloudflare EKODI Production > ekodi-auth-api > 설정 > 변수 �
 Write-Host '     TOSS_RELAY_SHARED_SECRET = (방금 클립보드에 복사됨, 그대로 붙여넣기)'
 Write-Host '     INVEST_TOSS_READONLY_ENABLED = true'
 Write-Host '3) 확인: https://ekodi.kr/api/control/invest/toss-relay/health'
+if ($lawOc) {
+  Write-Host "4) 법제처 Open API 마이페이지(https://open.law.go.kr/LSO/openApi/cuAskList.do) > 수정 > 서버장비의 IP주소 에 이 PC의 공인 IP 추가:  $ip"
+  Write-Host '   확인: https://ekodi.kr/api/control/policy/law-facts'
+}
 Write-Host '끄기: 작업 스케줄러에서 "EKODI Toss Readonly Relay" 사용 안 함, 또는 토스 PC웹에서 키 폐기'

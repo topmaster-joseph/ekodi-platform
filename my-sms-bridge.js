@@ -118,15 +118,33 @@ export function extractBridgeToken(request,parsed={}){
   return SMS_BRIDGE_TOKEN_RE.test(token)?token:'';
 }
 
+// 자동화 앱(MacroDroid 등)은 본문을 서식 없이 보내거나, JSON 틀에 문자 내용을 그대로 끼워 넣어
+// 줄바꿈·따옴표 때문에 JSON이 깨질 수 있다. 그런 본문도 발신자·내용으로 최대한 읽어 낸다.
+// 발신자는 주소 뒤 ?from= 으로도 받는다(본문에 발신자가 없을 때만).
+export function parseBridgeBody(raw='',type='',url=''){
+  const text=String(raw||'');
+  const kind=String(type||'').toLowerCase();
+  let data;
+  if(kind.includes('application/x-www-form-urlencoded'))data=Object.fromEntries(new URLSearchParams(text));
+  if(!data){try{const parsed=JSON.parse(text||'{}');data=parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed:{text:String(parsed)}}catch{}}
+  if(!data&&/^\s*\{/.test(text)){try{const parsed=JSON.parse(text.replace(/\r\n|\r|\n/g,'\\n').replace(/\t/g,'\\t'));if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))data=parsed}catch{}}
+  if(!data&&/^\s*\{/.test(text)){
+    const m=text.match(/^\s*\{\s*"(?:from|sender)"\s*:\s*"([\s\S]*?)"\s*,\s*"(?:text|message|body)"\s*:\s*"([\s\S]*)"\s*\}\s*$/);
+    if(m)data={from:m[1],text:m[2]};
+  }
+  if(!data)data={text:text.trim()};
+  if(!['from','sender','phoneNumber','phone_number','address','originatingAddress','FromNumber','fromNumber','number','title'].some(k=>data[k])){
+    try{const from=new URL(url).searchParams.get('from');if(from)data={...data,from}}catch{}
+  }
+  return data;
+}
+
 async function readBody(request){
   const length=Number(request.headers.get('content-length')||0);
   if(length>SMS_BRIDGE_MAX_REQUEST_BYTES)return {tooLarge:true};
   const raw=await request.text();
   if(raw.length>SMS_BRIDGE_MAX_REQUEST_BYTES)return {tooLarge:true};
-  const type=String(request.headers.get('content-type')||'').toLowerCase();
-  if(type.includes('application/x-www-form-urlencoded'))return {data:Object.fromEntries(new URLSearchParams(raw))};
-  try{const data=JSON.parse(raw||'{}');return {data:data&&typeof data==='object'&&!Array.isArray(data)?data:{text:String(data)}}}
-  catch{return {data:{text:raw}}}
+  return {data:parseBridgeBody(raw,request.headers.get('content-type'),request.url)};
 }
 
 function reply(data,status=200){

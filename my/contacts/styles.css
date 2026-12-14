@@ -158,3 +158,13 @@ body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!im
 #cmdFields[data-category="organization"] label:has(input[name="fax"]){display:block}
 #cmdForm label{display:block}
 #cmdGateList li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+.ct-dup-by{gap:10px;align-items:center;flex-wrap:wrap}
+.ct-dup-by label{display:inline-flex!important;gap:4px;align-items:center}
+.ct-dup-by input{width:auto!important;margin:0!important}
+.ct-dup-stats{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.ct-chip.ct-off{opacity:.5;text-decoration:line-through}
+.ct-dup-why{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ct-why-phone{border-color:#c99a1c}.ct-why-email{border-color:#3d7fd1}.ct-why-name{border-color:#8a8f8a}
+.ct-setup input[type=checkbox],.ct-setup input[type=radio]{flex:0 0 auto!important;width:auto!important}
+.ct-dup-by label{white-space:nowrap}
