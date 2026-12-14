@@ -7,7 +7,8 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-status.ok{color:#2da44e}.ct-status.err{color:#e5484d}
 .ct-muted{opacity:.75;font-size:.88rem;line-height:1.45;margin:0}
 .ct-login{justify-self:start}
-.ct-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:sticky;top:var(--my-header-height,56px);z-index:2;background:Canvas;padding-block:4px}
+.ct-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;position:sticky;top:var(--my-header-height,56px);z-index:2;background:Canvas;padding-block:4px}
+.ct-tabs[hidden]{display:none!important}
 .ct-tabs button{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:10px;padding:9px 4px;font-weight:600;cursor:pointer;white-space:nowrap;font-size:.92rem}
 .ct-tabs button[aria-selected="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
 .ct-panel{display:grid;gap:10px;min-width:0}
