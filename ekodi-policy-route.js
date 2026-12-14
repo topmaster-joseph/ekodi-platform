@@ -99,7 +99,7 @@ export function projectContents(details=[]){
   const base={round,publishedDate:date,sourceUrl,collectedAt:Number.isFinite(Date.parse(d.fetchedAt||''))?d.fetchedAt:null,verification:'official_source_auto',actualImplementationVerified:false};
   const fromSummary=[];const seg=(/또한,?([^。]*?)에\s*대한\s*부처보고/.exec(String(d.summary||''))||[])[1]||'';for(const m of seg.matchAll(/△\s*([^△]+?)\(([^()]{1,20})\)/g))fromSummary.push({title:m[1].replace(/[,\s]+$/,'').trim(),ministry:m[2].trim()});
   for(const r of [...fromSummary,...(Array.isArray(d.reports)?d.reports:[])]){const title=String(r?.title||'').trim().slice(0,160);if(!title||seen.has(title))continue;seen.add(title);out.push({...base,title,ministry:String(r.ministry||'').slice(0,20)||null,kind:'부처보고',stage:'meeting_briefing',stageLabel:'국무회의 부처보고',topic:classifyTopic(title),lawSearchUrl:null})}
-  for(const raw of Array.isArray(d.agenda)?d.agenda:[]){const title=String(raw||'').trim().slice(0,160);if(!title||seen.has(title))continue;seen.add(title);const kind=agendaKind(title);const legal=/법률|령안|규칙안|공포안/.test(kind+title);out.push({...base,title:title.replace(/\s*\u2024\s*/g,' · '),ministry:null,kind,stage:'meeting_briefing',stageLabel:'국무회의 심의·의결',topic:classifyTopic(title),lawSearchUrl:legal?lawSearch(title):null})}
+  for(const raw of Array.isArray(d.agenda)?d.agenda:[]){const title=String(raw||'').trim().slice(0,160);if(!title||seen.has(title))continue;seen.add(title);const kind=agendaKind(title);const legal=/법률|령안|규칙안|공포안/.test(kind+title);out.push({...base,title:title.replace(/\s*\u2024\s*/g,' · '),ministry:null,kind,stage:'meeting_briefing',stageLabel:'국무회의 심의·의결',topic:classifyTopic(title),lawSearchUrl:legal?lawSearch(title):null,lawName:legal?lawName(title):null})}
  }
  return out;
 }

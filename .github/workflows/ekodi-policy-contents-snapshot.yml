@@ -3,8 +3,8 @@ name: EKODI Policy Contents Snapshot
 # 2026-12-14 owner instruction ("다음 2개 계속해", #12258): keep the /policy 정책 내용 list stable
 # by collecting it on a schedule instead of on each page view. A GitHub runner reads the recent
 # cabinet briefing details through the existing ekodi.kr/cabinet adapter (paced, retried),
-# classifies them with ekodi-policy-route.js, optionally attaches 법제처 Open API law facts
-# (secret LAW_GO_KR_OC), and publishes ONE complete snapshot to R2
+# classifies them with ekodi-policy-route.js, attaches 법제처 law facts relayed by the owner's
+# fixed-IP home/church PC (ekodi.kr/api/control/policy/law-facts), and publishes ONE complete snapshot to R2
 # (ekodi-storage/policy/contents-snapshot.json). The Shared Site Worker reads it through the
 # existing ekodi-storage binding. An incomplete collection is never published.
 
@@ -33,8 +33,6 @@ jobs:
         with:
           node-version: '22'
       - name: Collect and classify policy contents
-        env:
-          LAW_GO_KR_OC: ${{ secrets.LAW_GO_KR_OC }}
         run: node scripts/policy-contents-snapshot.mjs policy-contents-snapshot.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publish complete snapshot to R2
         env:
