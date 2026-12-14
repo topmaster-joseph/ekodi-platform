@@ -81,9 +81,16 @@ test('asset-first static pages get the missing tags at build time; noindex and c
   assert.match(out.html, /og:url" content="https:\/\/ekodi\.kr\/hub">.*<\/head>/s);
   assert.equal(injectLinkPreviewIntoHtml(out.html, '/hub').changed, false, 'idempotent');
   assert.equal(injectLinkPreviewIntoHtml(page.replace('</head>', '<meta name="robots" content="noindex,nofollow"></head>'), '/x').reason, 'noindex');
-  const complete = page.replace('</head>', '<meta property="og:type" content="website"><meta property="og:site_name" content="E"><meta property="og:title" content="t"><meta property="og:description" content="d"><meta property="og:url" content="u"><meta property="og:image" content="i"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary"></head>');
+  const complete = page.replace('</head>', '<meta property="og:type" content="website"><meta property="og:site_name" content="E"><meta property="og:title" content="t"><meta property="og:description" content="d"><meta property="og:url" content="u"><meta property="og:image" content="i"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary"><link rel="canonical" href="https://ekodi.kr/x"></head>');
   assert.equal(injectLinkPreviewIntoHtml(complete, '/x').reason, 'complete');
   assert.ok(LINK_PREVIEW_STATIC_MARK);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.match(pkg.scripts.build, /node scripts\/link-preview-postbuild\.mjs && node scripts\/footer-traffic-postbuild\.mjs$/);
+});
+
+test('a missing canonical link is added for the clean URL; a declared one is kept', () => {
+  const added = linkPreviewTags(page({ title: 'Hub' }), 'https://ekodi.kr/hub?utm_source=kakao#top');
+  assert.match(added, /<link rel="canonical" href="https:\/\/ekodi\.kr\/hub">/);
+  const kept = linkPreviewTags(page({ title: 'Hub', canonical: 'https://ekodi.kr/hub/' }), 'https://ekodi.kr/hub');
+  assert.doesNotMatch(kept, /rel="canonical"/);
 });
