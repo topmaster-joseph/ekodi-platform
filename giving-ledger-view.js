@@ -76,8 +76,8 @@ async function load(year){
   const id=++serial;
   status.textContent='원장을 불러오는 중입니다.';status.dataset.error='false';
   try{
-    const q=new URLSearchParams({format:'ledger'});if(/^20\d{2}$/.test(year||''))q.set('year',year);
-    const res=await fetch(location.pathname+'?'+q,{headers:{accept:'application/json'},cache:'no-store'});
+    const q=new URLSearchParams();if(/^20\d{2}$/.test(year||''))q.set('year',year);
+    const res=await fetch('/giving-ledger/'+encodeURIComponent(workspace)+(q.toString()?'?'+q:''),{headers:{accept:'application/json'},cache:'no-store'});
     const body=await res.json();
     if(id!==serial)return;
     if(!res.ok||body.ok!==true||body.workspace!==workspace)throw new Error(body.error||'LEDGER');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCsv, normalizeDate, normalizeAmount, ledgerRowsFromCsv, summarizeLedger, givingLedgerResponse, GIVING_LEDGERS } from '../giving-ledger.js';
+import { isGivingLedgerPath, givingLedgerKeyFromPath, parseCsv, normalizeDate, normalizeAmount, ledgerRowsFromCsv, summarizeLedger, givingLedgerResponse, GIVING_LEDGERS } from '../giving-ledger.js';
 import { publicAccountingNoticePage } from '../public-accounting-notice-page.js';
 
 const CSV = `일자,구분,계정,후원자·항목,금액,유형,주기,상태,비고
@@ -48,8 +48,15 @@ test('JSON 응답과 원본 오류 처리', async () => {
   assert.equal(ok.status, 200);
   assert.equal(body.workspace, 'ekodimission');
   assert.equal(body.summary.transactions.income, 400000);
-  const shared = await givingLedgerResponse('ekodichurch', new URL('https://ekodi.kr/ekodichurch/accounting?format=ledger'), async () => new Response('<html>login</html>'));
+  const calls = [];
+  const fallback = await givingLedgerResponse('ekodichurch', new URL('https://ekodi.kr/giving-ledger/ekodichurch'), async url => { calls.push(String(url)); return calls.length === 1 ? new Response('<html>login</html>') : new Response(CSV); });
+  assert.equal(fallback.status, 200);
+  assert.match(calls[0], /gviz\/tq/); assert.match(calls[1], /export\?format=csv/);
+  const shared = await givingLedgerResponse('ekodichurch', new URL('https://ekodi.kr/giving-ledger/ekodichurch'), async () => new Response('<html>login</html>'));
   assert.equal(shared.status, 502);
+  assert.equal(isGivingLedgerPath('/giving-ledger/ekodimission'), true);
+  assert.equal(givingLedgerKeyFromPath('/giving-ledger/ekodichurch/'), 'ekodichurch');
+  assert.equal(isGivingLedgerPath('/giving-ledger/cgma'), false);
   assert.equal((await givingLedgerResponse('cgma', new URL('https://ekodi.kr/cgma/accounting'))).status, 404);
 });
 
@@ -68,5 +75,10 @@ test('정적 자산이 배포 산출물과 Shared Site 경로에 포함된다', 
   for (const f of ['public-accounting-notice.js', 'public-accounting-notice.css', 'giving-ledger-view.js', 'giving-ledger-view.css']) assert.ok(build.includes(`'${f}'`), f);
   const site = readFileSync(new URL('../site-worker.js', import.meta.url), 'utf8');
   assert.match(site, /url\.searchParams\.get\('format'\) === 'ledger'/);
+  assert.match(site, /givingLedgerKeyFromPath\(url\.pathname\)/);
+  const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
+  assert.ok(router.indexOf('isGivingLedgerPath(url.pathname)') > 0 && router.indexOf('isGivingLedgerPath(url.pathname)') < router.indexOf('isCgmaAccountingMemberPath(url.pathname))'));
+  const view = readFileSync(new URL('../giving-ledger-view.js', import.meta.url), 'utf8');
+  assert.match(view, /'\/giving-ledger\/'\+encodeURIComponent\(workspace\)/);
   assert.ok(site.indexOf("searchParams.get('format') === 'ledger'") < site.indexOf('return withHostSecurity(publicAccountingNoticePage'));
 });

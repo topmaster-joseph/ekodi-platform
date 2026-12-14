@@ -23,7 +23,7 @@ import { o2oHubPage } from './o2o-hub-page.js';
 import { isEkodibizAgencyPath, proxyEkodibizAgency, legacyAgencyAdminRedirect } from './ekodibiz-agency-route.js';
 import { isO2OIssuedLinkPath, o2oIssuedLinkResponse } from './o2o-issued-links.js';
 import { isPublicAccountingNoticePath, publicAccountingNoticePage, publicAccountingSiteFromPath } from './public-accounting-notice-page.js';
-import { isGivingLedgerWorkspace, givingLedgerResponse } from './giving-ledger.js';
+import { isGivingLedgerWorkspace, givingLedgerResponse, givingLedgerKeyFromPath } from './giving-ledger.js';
 import { isCgmaAccountingMemberPath, cgmaAccountingMemberPage } from './cgma-accounting-member-page.js';
 
 // Static Assets canonicalizes *.html URLs to extensionless paths.
@@ -784,6 +784,7 @@ export default {
     }
 
     if (host === PUBLIC_HOST) {
+      if (['GET','HEAD'].includes(request.method) && givingLedgerKeyFromPath(url.pathname)) return givingLedgerResponse(givingLedgerKeyFromPath(url.pathname), url);
       if (['GET','HEAD'].includes(request.method) && isPublicAccountingNoticePath(url.pathname)) {
         const ledgerSite = url.searchParams.get('format') === 'ledger' ? publicAccountingSiteFromPath(url.pathname) : null;
         if (ledgerSite && isGivingLedgerWorkspace(ledgerSite.key)) return givingLedgerResponse(ledgerSite.key, url);
