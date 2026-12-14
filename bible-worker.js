@@ -3,6 +3,8 @@ import { bibleCorePolicy, bibleProviderCatalog, readBiblePassage, readBibleRefer
 import { resolveDevotion, devotionShareText, isDevotionDate, seoulToday } from './devotional-activities.js';
 import { approvedNarration } from './bible/devotion-ekodi-narration.js';
 import DEVOTION_CARDS from './bible/og/manifest.json' with { type: 'json' };
+import MCCHEYNE_PLAN from './bible/data/plans/mccheyne.json' with { type: 'json' };
+import { DEFAULT_TIMEZONE, READING_PLAN_POLICY_ID, isIsoDate, localDate, monthTable, readingsForDate, safeTimezone } from './bible/reading-plan.js';
 import { devotionAdminSession, devotionOverride, devotionViewer, saveDevotionOverride } from './devotional-admin-api.js';
 
 const MAX_MESSAGE = 4000;
@@ -55,6 +57,32 @@ function runtimeConfig(env) {
     canonicalUrl: 'https://ekodi.kr/bible',
     legacyAlias: 'https://bible.ekodi.kr',
   };
+}
+
+const READING_PLANS = { mccheyne: MCCHEYNE_PLAN };
+
+function planSummary(plan) {
+  return { id: plan.id, nameKo: plan.nameKo, nameEn: plan.nameEn, author: plan.author, columns: plan.columns, leapDay: plan.leapDay, modes: ['one-year', 'two-year'], provenance: plan.provenance };
+}
+
+function handleReadingPlan(url, planId, view) {
+  const plan = READING_PLANS[planId];
+  if (!plan) return json({ ok: false, error: 'plan_not_found' }, 404);
+  const tz = safeTimezone(url.searchParams.get('tz') || DEFAULT_TIMEZONE);
+  const options = { mode: url.searchParams.get('mode') === 'two-year' ? 'two-year' : 'one-year', startYear: Number(url.searchParams.get('startYear')) || undefined };
+  try {
+    if (view === 'month') {
+      const today = localDate(tz);
+      const year = Number(url.searchParams.get('year') || today.slice(0, 4));
+      const month = Number(url.searchParams.get('month') || today.slice(5, 7));
+      return json({ ok: true, timezone: tz, ...monthTable(plan, year, month, options) });
+    }
+    const date = view === 'today' ? localDate(tz) : String(url.searchParams.get('date') || '');
+    if (!isIsoDate(date)) return json({ ok: false, error: 'invalid_date' }, 400);
+    return json({ ok: true, timezone: tz, plan: { id: plan.id, nameKo: plan.nameKo }, ...readingsForDate(plan, date, options) });
+  } catch (error) {
+    return json({ ok: false, error: error instanceof RangeError ? error.message : 'plan_error' }, 400);
+  }
 }
 
 function clean(value, max = MAX_MESSAGE) {
@@ -225,6 +253,11 @@ async function handleBibleApi(request, env, url, ctx) {
     const viewer = await devotionViewer(request, env);
     return json({ ok:true, ...viewer, canEditDevotion:viewer.superAdmin });
   }
+  if (url.pathname === '/api/bible/plans') {
+    return json({ ok: true, policy: READING_PLAN_POLICY_ID, plans: [planSummary(MCCHEYNE_PLAN)] });
+  }
+  const planMatch = url.pathname.match(/^\/api\/bible\/plans\/([a-z0-9-]+)\/(today|day|month)$/);
+  if (planMatch) return handleReadingPlan(url, planMatch[1], planMatch[2]);
   if (url.pathname === '/api/bible/providers') {
     return json({ ok:true, policy:bibleCorePolicy(), providers:bibleProviderCatalog() });
   }
@@ -422,6 +455,7 @@ export default {
     const devotionMatch = route.match(/^\/devotion(?:\/([^/]+))?$/);
     if (devotionMatch) response = await devotionPage(request, env, devotionMatch[1] && isDevotionDate(devotionMatch[1]) ? devotionMatch[1] : (devotionMatch[1] ? 'invalid' : ''));
     else if (route === '/devotion.html') response = Response.redirect('https://ekodi.kr/bible/devotion', 308);
+    else if (route === '/plan') { response = await assetFor(request, env, '/plan'); if (!response.ok) response = await assetFor(request, env, '/plan.html'); }
     else if (['/today', '/reader', '/search', '/conversation', '/journey', '/together'].includes(route)) response = await assetFor(request, env, '/');
     else response = await env.ASSETS.fetch(requestAtPath(request, internalUrl.pathname));
     return injectEkodiShell(withHeaders(response), 'bible');
