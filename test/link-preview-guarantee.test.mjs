@@ -48,3 +48,15 @@ test('the default image ships with the Shell assets and the Shared Site applies 
   const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
   assert.match(router, /try\{response=ensureLinkPreview\(response,request\)\}catch/);
 });
+
+test('routes that answer before finalize are covered by the outer wrapper, once', async () => {
+  const { withLinkPreview } = await import('../link-preview-guarantee.js');
+  const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
+  assert.match(router, /export default withSiteMemberMenu\(withLinkPreview\(/);
+  let calls = 0;
+  const inner = { fetch: async () => { calls++; return new Response('<html><head><title>x</title></head></html>', { headers: { 'content-type': 'text/html', 'x-ekodi-link-preview': 'EKODI-LINK-PREVIEW-001' } }); } };
+  const wrapped = withLinkPreview(withLinkPreview(inner));
+  const res = await wrapped.fetch(new Request('https://ekodi.kr/delivery/'), {}, {});
+  assert.equal(calls, 1);
+  assert.equal(res.headers.get('x-ekodi-link-preview'), 'EKODI-LINK-PREVIEW-001');
+});
