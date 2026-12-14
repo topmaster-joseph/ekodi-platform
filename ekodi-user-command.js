@@ -83,7 +83,7 @@ function verifyEntry(saved, expected) {
 
 const mask = name => { const s = String(name || ''); return s.length <= 2 ? s[0] + '*' : s[0] + '*'.repeat(Math.min(4, s.length - 2)) + s.slice(-1); };
 
-export async function executeContactsIntent(db, actor, intent, input = {}) {
+export async function executeContactsIntent(db, actor, intent, input = {}, opts = {}) {
   await ensureContactsSchema(db);
   const keys = personKeysOf(actor);
   const entries = await loadEntries(db, keys);
@@ -112,14 +112,10 @@ export async function executeContactsIntent(db, actor, intent, input = {}) {
   const ruled = applyContactRule(preset, input);
   if (!ruled.entry || ruled.errors.length) return { state: 'failed', code: 'INVALID_INPUT', errors: ruled.errors, warnings: ruled.warnings };
   const entry = normalizeEntry({ ...ruled.entry, group: undefined });
-  const dup = classifyDuplicate(entries, entry);
+  const dup = classifyDuplicate(entries, { ...entry, personName: String(input.name || '').trim() });
   const confirm = clean(input.confirm, 20);
   if (dup.decision === 'NEEDS_CONFIRMATION' && confirm !== 'create_new') {
-    return { state: 'human_gate', code: dup.reason, result: { preset, candidates: dup.candidates.map(id => { const e = entries.find(x => x.id === id); return { id, name: mask(e?.name) }; }), resolve: '같은 사람이면 targetId 와 함께 contacts.append, 다른 사람이면 confirm:"create_new"' }, warnings: ruled.warnings };
-  }
-  if (dup.decision === 'SAME_PERSON' && confirm !== 'create_new') {
-    const target = entries.find(e => e.id === dup.candidates[0]);
-    return executeContactsIntent(db, actor, 'contacts.append', { targetId: target.id, logs: input.logs || [] }).then(r => ({ ...r, warnings: [...ruled.warnings, 'EXISTING_CONTACT_SAME_PHONE'] }));
+    return { state: 'human_gate', code: dup.reason, result: { preset, candidates: dup.candidates.map(id => { const e = entries.find(x => x.id === id); return { id, name: opts.maskNames ? mask(e?.name) : e?.name, phoneMatch: dup.reason === 'SAME_PHONE' || dup.reason === 'PHONE_MATCHES_MULTIPLE' }; }), resolve: '같은 사람이면 targetId 와 함께 contacts.append, 다른 사람이면 confirm:"create_new"' }, warnings: ruled.warnings };
   }
   const id = crypto.randomUUID();
   await writeEntry(db, { id, ownerKey: actor.userId, entry, dirty: Boolean(owner?.google_account_id) });
@@ -217,10 +213,20 @@ export async function handleUserCommand(request, env) {
       throw new Error('USER_COMMAND_LEDGER_WRITE_FAILED');
     }
     let outcome;
-    try { outcome = await executeContactsIntent(env.DB, actor, intent, body.input || {}); }
+    try {
+      const input = body.input || {};
+      // 여러 명(명함 여러 장 등)은 각각 독립된 연락처로 처리한다. 한 명의 실패가 다른 사람 저장을 막지 않는다.
+      if (intent === 'contacts.create' && Array.isArray(input.contacts)) {
+        const list = input.contacts.slice(0, 20);
+        const items = [];
+        for (const item of list) items.push(await executeContactsIntent(env.DB, actor, intent, item || {}, { maskNames: principal.kind === 'delegated' }));
+        const state = items.every(i => i.state === 'verified') ? 'verified' : items.some(i => i.state === 'human_gate') ? 'human_gate' : items.some(i => i.state === 'verified') ? 'partial' : 'failed';
+        outcome = { state, result: { action: 'batch', items: items.map((i, index) => ({ index, state: i.state, code: i.code || null, errors: i.errors || [], warnings: i.warnings || [], ...(i.result || {}) })) } };
+      } else outcome = await executeContactsIntent(env.DB, actor, intent, input, { maskNames: principal.kind === 'delegated' });
+    }
     catch (error) { console.error('EKODI user command failed', intent, error?.message || 'error'); outcome = { state: 'failed', code: 'EXECUTION_ERROR' }; }
     // 원장에는 개인정보를 남기지 않는다(검색·목록 결과 본문 제외).
-    const ledgerResult = { code: outcome.code || null, warnings: outcome.warnings || [], action: outcome.result?.action || null, entryId: outcome.result?.entryId || null, count: outcome.result?.count ?? null, verification: outcome.result?.verification || null };
+    const ledgerResult = { code: outcome.code || null, warnings: outcome.warnings || [], action: outcome.result?.action || null, entryId: outcome.result?.entryId || null, count: outcome.result?.count ?? null, verification: outcome.result?.verification || null, items: outcome.result?.action === 'batch' ? outcome.result.items.map(i => ({ index: i.index, state: i.state, entryId: i.entryId || null, code: i.code })) : undefined };
     await env.DB.prepare('UPDATE ekodi_user_commands SET state=?,result_json=?,updated_at=? WHERE id=?').bind(outcome.state, JSON.stringify(ledgerResult), new Date().toISOString(), id).run();
     return json({ ok: outcome.state !== 'failed', taskId: id, intent, state: outcome.state, code: outcome.code || null, errors: outcome.errors || [], warnings: outcome.warnings || [], result: outcome.result || null }, outcome.state === 'failed' ? 422 : 200);
   }
