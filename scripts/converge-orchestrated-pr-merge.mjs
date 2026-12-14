@@ -422,7 +422,7 @@ const controlApiTouched=changedFiles.some(file=>
   'google-search-console-readonly.js',
   // Church Live host authority and runtime tenant mapping execute in Control API.
   // A token-mediated merge skips main push; dispatch the guarded API on these edits.
-  'realtime-control.js',
+  'realtime-control.js','realtime-meeting.js',
   'realtime-tenant-registry.js',
   'live-interpretation-control.js',
   'simulcast-relay-policy.js',
@@ -523,6 +523,14 @@ const spaceTouched=changedFiles.some(file=>
   file==='wrangler.space.toml'||
   file==='wrangler.space.staging.toml'||
   file==='.github/workflows/deploy-space.yml'
+);
+// PRESENCE-LANE-001 (2026-12-14): a recovery merge made with the workflow token emits no push
+// event, so the Presence guarded release (edge function + presence migrations, staging first) was
+// never run for EKODI-PARTICIPATION-001 (#12404) until it was dispatched by hand. Dispatch it here.
+const presenceTouched=changedFiles.some(file=>
+  file.startsWith('supabase/functions/presence-attendance-api/')||
+  /^supabase\/migrations\/[0-9]{14}_presence_[a-z0-9_]+\.sql$/.test(file)||
+  file==='.github/workflows/deploy-presence.yml'
 );
 const qtinOrderTouched=changedFiles.some(file=>[
   'qtin-order-core.js',
@@ -773,6 +781,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // Never strand the studio UI when a token-mediated merge skips push workflows.
   ['tenant-live.js','tenant-live.css','tenant-live-page.js',
    'tenant-live-admin-page.js','realtime-tenant-registry.js',
+   'tenant-meet.js','tenant-meet.css','tenant-meet-page.js',
    'live-interpretation.js','live-interpretation.css'].includes(file)||
   // Admin Google handoff is bundled in Site Core; never skip its post-merge release.
   file==='admin-central-handoff.js'||
@@ -848,7 +857,10 @@ const sharedSiteTouched=changedFiles.some(file=>
 );
 // Church public Pages is independent of Site Core and must use the guarded
 // source-pinned release, with the already verified Orchestrator receipt.
+// CHURCH-HOMEPAGE-TRIGGER-001: an ekodi-church (homepage source) release is requested by appending a
+// line to .github/release-triggers/church-homepage.txt through an orchestrated PR.
 const churchPagesTouched=changedFiles.some(file=>
+  file==='.github/release-triggers/church-homepage.txt'||
   file==='.github/workflows/deploy-ekodi-church-homepage.yml'||
   file==='scripts/verify-church-homepage-production.mjs'||
   file==='test/church-homepage-release-dispatch.test.mjs'
@@ -914,7 +926,7 @@ const adminContinuityVerificationTouched=changedFiles.some(file=>
 let bundleLanes;
 try{bundleLanes=lanesForChangedFiles(fileURLToPath(new URL('..',import.meta.url)),changedFiles)}catch(error){fail('worker bundle lane resolution failed: '+String(error?.message||error).slice(0,300))}
 const handDispatchedLanes=new Set([
-  [cgmaApexTouched,'deploy-cgma-apex-edge.yml'],[spaceTouched,'deploy-space.yml'],[qtinOrderTouched,'deploy-qtin-order.yml'],
+  [cgmaApexTouched,'deploy-cgma-apex-edge.yml'],[spaceTouched,'deploy-space.yml'],[qtinOrderTouched,'deploy-qtin-order.yml'],[presenceTouched,'deploy-presence.yml'],
   [mallSiteTouched,'deploy-ekodi-mall.yml'],[booksTouched,'deploy-books.yml'],[publishingSiteTouched,'deploy-publishing.yml'],[labHomepageTouched,'deploy-ekodi-lab-homepage.yml'],[controlApiTouched,'deploy-control-api.yml'],
   [marketingPublishingTouched,'deploy-marketing-publishing.yml'],[marketingGrowthTouched,'deploy-marketing-growth.yml'],[marketingPagesTouched,'deploy-marketing-pages.yml'],[myTouched,'deploy-my.yml'],
   [accessApiTouched,'deploy-access-api.yml'],[identityApiTouched,'deploy-identity-api.yml'],[profileApiTouched,'deploy-profile-api.yml'],[singlesApiTouched,'deploy-singles-api.yml'],[independentBoardTouched,'deploy-independent-board.yml'],[aiControlTouched,'deploy-ai-control.yml'],
@@ -1270,6 +1282,14 @@ async function dispatchPostMergeDeploys(){
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-space.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
 
+  if(presenceTouched){
+    const dispatch=await api('/actions/workflows/deploy-presence.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('EKODI Presence guarded release dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-presence.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
   if(qtinOrderTouched){
     const dispatch=await api('/actions/workflows/deploy-qtin-order.yml/dispatches',{
       method:'POST',

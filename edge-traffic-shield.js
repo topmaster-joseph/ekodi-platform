@@ -20,6 +20,7 @@
 // so a payment callback is never turned into a 503 by a configuration gap.
 
 import { enforcePlatformRequestSecurity } from './platform-security-policy.js';
+import { ensureLinkPreview } from './link-preview-guarantee.js';
 
 export const EDGE_TRAFFIC_SHIELD_POLICY = 'EKODI-EDGE-TRAFFIC-SHIELD-001';
 export const CLIENT_BINDINGS = Object.freeze({
@@ -133,8 +134,10 @@ export function withEdgeTrafficShield(worker, { service = 'satellite' } = {}) {
     const securityEnv = hasWriteLimiters(env) ? env : { ...env, ENVIRONMENT: 'shield-unbound' };
     const guard = await enforcePlatformRequestSecurity(request, securityEnv);
     if (guard) return withBaselineHeaders(guard, service);
-    const response = await worker.fetch.call(worker, request, env, ctx);
-    return withBaselineHeaders(response, service);
+    const response = withBaselineHeaders(await worker.fetch.call(worker, request, env, ctx), service);
+    // EKODI-LINK-PREVIEW-001: satellite workers (ministry news, funding, delivery, support, qtin, ...)
+    // answer public pages outside the Shared Site entry; give their HTML the same missing preview tags.
+    try { return ensureLinkPreview(response, request); } catch (error) { console.error('link preview guarantee skipped', error); return response; }
   };
   Object.defineProperty(wrapped, '__ekodiEdgeTrafficShield', { value: true });
   return wrapped;

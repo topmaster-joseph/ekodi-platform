@@ -1,0 +1,79 @@
+/* 에코디성경읽기 — 아이보리 · 딥그린 · 우드, 말씀 중심 · 모바일 우선 · 큰 글씨 */
+:root {
+  --plan-font-scale: 1;
+  --ivory: #faf6ec;
+  --paper: #fffdf7;
+  --ink: #1f2a24;
+  --muted: #5f6b63;
+  --green: #1f4d3a;
+  --green-soft: #e3ece4;
+  --wood: #8a6a45;
+  --line: #e2d9c6;
+  --focus: #b5852f;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ivory:#141a16; --paper:#1b231e; --ink:#ece7da; --muted:#a9b2aa; --green:#8fc4a6; --green-soft:#24332a; --wood:#c9a57a; --line:#2f3a33; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --ivory:#141a16; --paper:#1b231e; --ink:#ece7da; --muted:#a9b2aa; --green:#8fc4a6; --green-soft:#24332a; --wood:#c9a57a; --line:#2f3a33; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body.plan-page { margin: 0; background: var(--ivory); color: var(--ink); font: calc(17px * var(--plan-font-scale))/1.7 "Pretendard", "Noto Sans KR", system-ui, sans-serif; }
+.plan-wrap { width: min(960px, 100%); margin: 0 auto; padding: 0 14px; }
+a { color: var(--green); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.plan-hero { background: linear-gradient(160deg, #1f4d3a 0%, #2c5e48 60%, #6d5536 100%); color: #fbf7ee; padding: 26px 0 22px; }
+.plan-eyebrow { margin: 0; letter-spacing: .14em; font-size: .72em; opacity: .85; }
+.plan-hero h1 { margin: 4px 0 6px; font-size: 1.7em; font-family: "Noto Serif KR", Georgia, serif; }
+.plan-slogan { margin: 0; font-size: .95em; }
+.plan-slogan span { display: block; font-size: .82em; opacity: .8; }
+
+main section { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 12px 0; }
+.plan-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.plan-section-head h2 { margin: 0; font-size: 1.15em; color: var(--green); font-family: "Noto Serif KR", Georgia, serif; }
+.plan-muted { color: var(--muted); font-size: .88em; margin: 4px 0; }
+.plan-note { background: var(--green-soft); border-left: 4px solid var(--wood); padding: 8px 10px; border-radius: 6px; }
+
+.plan-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.plan-controls label { display: grid; gap: 2px; font-size: .85em; color: var(--muted); }
+select, input[type="number"], button { font: inherit; }
+select, input[type="number"] { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--paper); color: var(--ink); }
+.plan-view-tools { display: flex; gap: 6px; margin-left: auto; }
+button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; padding: 0 12px; }
+.plan-ghost { background: transparent; }
+
+.plan-readings, .plan-missed { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.plan-reading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.plan-reading.compact { padding: 6px 8px; font-size: .92em; }
+.plan-check { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+.plan-check input, .plan-table input { width: 24px; height: 24px; accent-color: var(--green); }
+.plan-col { font-size: .78em; color: var(--wood); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.plan-reading strong { font-size: 1.12em; }
+.plan-read { background: var(--green); color: #fff; border-color: var(--green); white-space: nowrap; }
+.plan-date { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.2em; }
+
+.plan-scripture { font-family: "Noto Serif KR", Georgia, serif; font-size: 1.1em; line-height: 1.95; }
+.plan-scripture h3 { font-size: .95em; color: var(--green); margin: 12px 0 4px; }
+.plan-scripture sup { color: var(--wood); font-size: .62em; margin: 0 3px 0 6px; }
+.plan-rights { font-size: .8em; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+
+.plan-meter { height: 12px; background: var(--green-soft); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.plan-meter span { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }
+
+.plan-table-wrap { overflow-x: auto; margin-top: 8px; }
+.plan-table { width: 100%; border-collapse: collapse; font-size: .9em; }
+.plan-table th, .plan-table td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: middle; white-space: nowrap; }
+.plan-table thead th { color: var(--muted); font-weight: 600; }
+.plan-table tr.is-today { background: var(--green-soft); }
+.plan-table td { display: table-cell; }
+.plan-link { border: 0; background: none; min-height: 36px; padding: 0 4px; color: var(--ink); text-decoration: underline dotted; }
+
+@media (max-width: 640px) {
+  .plan-view-tools { margin-left: 0; }
+  .plan-reading { flex-direction: column; align-items: stretch; }
+  .plan-read { width: 100%; }
+}
+@media (min-width: 1600px) { .plan-wrap { width: min(1280px, 100%); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

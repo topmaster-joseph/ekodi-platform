@@ -312,7 +312,7 @@ const independentBoardTouched=sourceFiles.some(file=>
 // Each deployed workflow retains receipt, staging and rollback checks.
 const controlApiTouched=sourceFiles.some(file=>[
   'notification-control.js','notification-webpush.js',
-  'realtime-control.js','realtime-tenant-registry.js','live-interpretation-control.js','simulcast-relay-policy.js',
+  'realtime-control.js','realtime-meeting.js','realtime-tenant-registry.js','live-interpretation-control.js','simulcast-relay-policy.js',
   'scripts/converge-orchestrated-pr-merge.mjs',
   'scripts/recover-release-provenance.mjs'
 ].includes(file));
@@ -354,6 +354,7 @@ const sharedSiteTouched=sourceFiles.some(file=>
   ['site-worker.js','site-shell-worker.js','ekodi-shell-injector.js','seonammedi-admin-control.js',
    'control.html','control.css','control.js',
    'tenant-live.js','tenant-live.css','tenant-live-page.js','tenant-live-admin-page.js',
+   'tenant-meet.js','tenant-meet.css','tenant-meet-page.js',
    'live-interpretation.js','live-interpretation.css',
    'realtime-tenant-registry.js',
    'scripts/converge-orchestrated-pr-merge.mjs',

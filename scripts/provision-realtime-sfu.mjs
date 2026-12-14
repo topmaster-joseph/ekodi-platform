@@ -9,6 +9,8 @@ const healthUrl=process.env.REALTIME_HEALTH_URL||'https://ekodi.kr/api/realtime/
 const cloudflareApi='https://api.cloudflare.com/client/v4';
 const mediaBase='https://rtc.live.cloudflare.com/v1';
 const requiredSecrets=['REALTIME_SFU_APP_ID','REALTIME_SFU_APP_SECRET'];
+const turnSecrets=['REALTIME_TURN_KEY_ID','REALTIME_TURN_KEY_API_TOKEN'];
+const turnKeyName=process.env.REALTIME_TURN_KEY_NAME||'ekodi-realtime-turn-production';
 const tokenCandidates=[
   ['dedicated',process.env.CLOUDFLARE_REALTIME_API_TOKEN],
   ['primary',process.env.CLOUDFLARE_API_TOKEN],
@@ -47,6 +49,63 @@ async function verifySfuCredential(uid,secret){
   const payload=await response.json().catch(()=>({}));
   if(!response.ok||!payload?.sessionId)fail(`Realtime SFU session probe failed (${response.status}).`);
 }
+// EKODI-REALTIME-TURN-001: TURN relay key (free with the SFU). Created once, verified by minting
+// short-lived ICE credentials, then stored only as Worker secrets. Never printed.
+async function createTurnKey(){
+  const attempts=[];
+  const seen=new Set();
+  for(const [source,token] of tokenCandidates){
+    if(seen.has(token))continue;
+    seen.add(token);
+    const response=await fetch(`${cloudflareApi}/accounts/${accountId}/calls/turn_keys`,{
+      method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({name:turnKeyName}),
+    });
+    const payload=await response.json().catch(()=>({success:false}));
+    if(response.ok&&payload?.success&&payload?.result?.uid&&payload?.result?.secret){
+      return {uid:String(payload.result.uid),secret:String(payload.result.secret),source};
+    }
+    attempts.push(`${source}:${response.status}`);
+    if(![401,403].includes(response.status))fail(`TURN key create failed (${response.status}).`);
+  }
+  fail(`No configured Cloudflare credential can create TURN keys (${attempts.join(', ')}).`);
+}
+async function verifyTurnKey(uid,secret){
+  const response=await fetch(`${mediaBase}/turn/keys/${encodeURIComponent(uid)}/credentials/generate-ice-servers`,{
+    method:'POST',headers:{authorization:`Bearer ${secret}`,'content-type':'application/json'},body:JSON.stringify({ttl:300}),
+  });
+  const payload=await response.json().catch(()=>({}));
+  const hasTurn=Array.isArray(payload?.iceServers)&&payload.iceServers.some(server=>[].concat(server?.urls||[]).some(url=>/^turns?:/.test(String(url))));
+  if(!response.ok||!hasTurn)fail(`TURN credential probe failed (${response.status}).`);
+}
+// A key whose secret could not be stored is useless (its secret is shown only once): remove it.
+async function deleteTurnKey(uid){
+  for(const [,token] of tokenCandidates){
+    const response=await fetch(`${cloudflareApi}/accounts/${accountId}/calls/turn_keys/${encodeURIComponent(uid)}`,{method:'DELETE',headers:{authorization:`Bearer ${token}`}}).catch(()=>null);
+    if(response?.ok)return;
+  }
+}
+async function provisionTurn(existing){
+  if(turnSecrets.every(name=>existing.includes(name))){
+    console.log('Realtime TURN Worker secrets already exist; preserving current credentials.');
+    return;
+  }
+  try{
+    const created=await createTurnKey();
+    if(!/^[a-f0-9]{32}$/i.test(created.uid)||created.secret.length<32)fail('Invalid TURN credential shape.');
+    await verifyTurnKey(created.uid,created.secret);
+    try{
+      putSecret('REALTIME_TURN_KEY_ID',created.uid);
+      putSecret('REALTIME_TURN_KEY_API_TOKEN',created.secret);
+    }catch(error){
+      await deleteTurnKey(created.uid);
+      throw error;
+    }
+    console.log(`Realtime TURN credential provisioned from ${created.source}; ICE credential probe passed.`);
+  }catch(error){
+    // TURN improves reachability but is not required: media still works over STUN.
+    console.log(`::warning::Realtime TURN not provisioned (${String(error?.message||error).slice(0,200)}). Sessions keep STUN-only fallback.`);
+  }
+}
 function putSecret(name,value){wrangler(['secret','put',name,'--config',config],`${value}\n`)}
 async function waitForHealth(attempts=18){
   for(let i=0;i<attempts;i+=1){
@@ -75,10 +134,18 @@ async function provision(){
 }
 async function main(){
   if(process.argv.includes('--check')){console.log('Realtime SFU provisioner contract OK.');return}
+  // Runs after the production release is promoted: Worker secrets can only be changed while the
+  // latest uploaded version is the deployed one.
+  if(process.argv.includes('--turn')){
+    if(!accountId||!workerToken||tokenCandidates.length===0)fail('Cloudflare account and scoped credentials are required.');
+    await provisionTurn(wrangler(['secret','list','--config',config]));
+    return;
+  }
   if(process.argv.includes('--verify')){
     const health=await waitForHealth();
     if(!health)fail('Realtime production health did not report providerConfigured=true.');
     console.log('Realtime production health confirms providerConfigured=true.');
+    console.log(health.turnConfigured===true?'Realtime production health confirms turnConfigured=true.':'::warning::Realtime TURN relay is not configured; sessions use STUN only.');
     return;
   }
   await provision();

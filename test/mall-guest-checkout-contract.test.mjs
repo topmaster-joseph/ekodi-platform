@@ -48,7 +48,14 @@ test('guest routes stay before seller authentication and marketplace settlement 
   assert.ok(entry.includes('withMerchantKeys(rawEnv'));
   assert.ok(config.includes('EKODIPAY_PROFILE = "mall"'));
   assert.ok(config.includes('SOURCING_AUTO_ORDER_ENABLED = "false"'));
-  assert.ok(config.includes('BUYER_PII_RELEASE_ENABLED = "false"'));
+  // EKODI-MALL-DOMEGGOOK-AUTO-ORDER-ON-001 (2026-12-14 대표 승인 "켜"): 구매자 배송정보 전달은 켤 수 있지만,
+  // 켜져 있으면 상시 발주 1건 상한과 개인정보 처리위탁(도매꾹·공급사) 고지가 반드시 함께 있어야 한다.
+  if(!config.includes('BUYER_PII_RELEASE_ENABLED = "false"')){
+    assert.ok(config.includes('BUYER_PII_RELEASE_ENABLED = "true"'));
+    assert.match(config,/^DOMEGGOOK_MAX_ORDER_KRW = "\d{1,6}"$/m);
+    assert.match(read('../sites/ekodi-mall/content/pages.json'),/지앤지커머스\(도매꾹·도매매\)/);
+    assert.match(checkout,/도매꾹\(지앤지커머스\)을 통해 해당 공급사에 전달/);
+  }
   assert.doesNotMatch(checkout, /Authorization\s*:\s*['"]Bearer|TOSS_SECRET_KEY|sellerVerificationApproved\s*=\s*true/);
 });
 

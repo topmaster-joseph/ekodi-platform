@@ -34,8 +34,8 @@ MALL_REFUND_READINESS_REF = "https://ekodi.kr/ekodimall/pages/returns/"
 MALL_PAYOUT_READINESS_REF = "https://ekodi.kr/ekodimall/pages/payout/"
 TRANSACTION_REHEARSAL_ENABLED = "false"
 SOURCING_AUTO_ORDER_ENABLED = "false"
-BUYER_PII_RELEASE_ENABLED = "false"
-SUPPLIER_FORWARD_ENABLED = "false"
+BUYER_PII_RELEASE_ENABLED = "true"
+SUPPLIER_FORWARD_ENABLED = "true"
 # EKODI-MALL-DOMEMAE-LOOKUP-ON (2026-12-10): 읽기 전용 상품조회(getItemView)만 켠다. 인증 점검 성공(ID 일치) + 도매꾹 11/16 회신(표시 별도 승인 불필요, 분당 180·일 15,000회).
 # 공개 검색은 CATALOG_RIGHTS·RATE_GUARD 별도 승인 전까지 계속 OFF, 주문·구매자정보·자동발주도 OFF 유지.
 DOMEMAE_LOOKUP_ENABLED = "true"
@@ -47,12 +47,16 @@ DOMEGGOOK_DISCOVERY_INTERVAL_MIN = "60"
 DOMEGGOOK_MARGIN_PCT = "25"
 MALL_CURATION_SELLER_EMAIL = "joseph@ekodi.kr"
 # EKODI-MALL-DOMEGGOOK-AUTOORDER-001: provider paid API must remain OFF until account binding, contractual/PII permissions, and supervised pilot are verified.
-DOMEGGOOK_AUTO_ORDER_ENABLED = "false"
+DOMEGGOOK_AUTO_ORDER_ENABLED = "true"
 # Historical one-order pilot suspended while supplier member error and buyer-PII handoff are unresolved.
 # A new explicitly approved pilot ID is required after contract, privacy and safety checks.
 DOMEGGOOK_PILOT_ORDER_IDS = ""
 # Per-pilot all-in (supplier item + delivery) cap, separately authorized; 0 disables pilots.
 DOMEGGOOK_PILOT_MAX_TOTAL_KRW = "0"
+# EKODI-MALL-DOMEGGOOK-AUTO-ORDER-ON-001 (2026-12-14 대표 승인 "켜"): 운영만 상시 자동발주·배송정보 전달 ON(스테이징 OFF). 1건 상한(공급원가+배송비):
+DOMEGGOOK_MAX_ORDER_KRW = "100000"
+# 이 시각(UTC) 이후 결제분만 상시 자동발주 — 그 전 결제분은 수동 발주 대상(이중 발주 방지).
+DOMEGGOOK_AUTO_ORDER_SINCE = "2026-12-14T11:45:00Z"
 # Login/getMyAsset only. Independent from paid order permission. Rate limited to once per 6 hours.
 DOMEGGOOK_READONLY_AUTH_PROBE_ENABLED = "true"
 

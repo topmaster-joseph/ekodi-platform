@@ -102,7 +102,7 @@ function shell({ site, title, description, canonical, active, body, noindex = fa
   const link = (href, label, key) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${label}</a>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}">${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}${noindex ? '<meta name="robots" content="noindex">' : ''}
-<meta name="ekodi-newsletter-site" content="${esc(site.key)}"><style>${CSS}</style></head><body>
+<meta name="ekodi-newsletter-site" content="${esc(site.key)}"><style>${CSS}html.in-frame body>header.top,html.in-frame body>footer.foot{display:none}html.in-frame main.wrap{padding-top:8px}</style><script>/* 사이트 마이페이지 탭(같은 출처 프레임) 안에서는 소식지 자체 머리·바닥을 숨긴다(2026-12-13). */if(window.top!==window.self)document.documentElement.classList.add('in-frame')</script></head><body>
 <header class="top"><div class="wrap"><a class="brand" href="${esc(site.home)}">${esc(site.name)}</a><nav class="menu" aria-label="${esc(site.name)} 소식지 메뉴">${link(esc(site.home), '사이트 홈', 'home')}${link(sitePath(site), '소식지', 'list')}${link(sitePath(site, 'my'), '내 소식지 설정', 'my')}</nav></div></header>
 <main class="wrap">${body}</main>
 <footer class="wrap foot">${esc(site.name)} 소식지 · 에코디 소식지 모듈로 발행합니다 · <a href="${sitePath(site, 'admin')}">사이트 관리자</a></footer></body></html>`;

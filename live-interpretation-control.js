@@ -56,6 +56,11 @@ const PLATFORM_RULES = Object.freeze({
   // existing table constraint; the label carries the channel name.
   instagram:{label:'Instagram Live',storeAs:'custom',hosts:host=>/(^|\.)(facebook\.com|fbcdn\.net|instagram\.com)$/.test(host),
     keyHelp:'https://www.instagram.com/',defaultUrl:'',requireRtmps:true},
+  // WeChat Channels (视频号): 视频号助手(PC) issues a per-live RTMP push URL and key
+  // on Tencent ingest hosts that change by session, so the host rule matches the
+  // generic RTMP rule. Stored as 'custom' to keep the existing table constraint.
+  wechat:{label:'위챗 채널 (视频号)',storeAs:'custom',hosts:host=>Boolean(host)&&!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)&&!host.includes(':')&&host!=='localhost'&&host.includes('.'),
+    keyHelp:'https://channels.weixin.qq.com/',defaultUrl:''},
   custom:{label:'기타 RTMP',hosts:host=>Boolean(host)&&!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)&&!host.includes(':')&&host!=='localhost'&&host.includes('.'),
     keyHelp:'',defaultUrl:''},
 });

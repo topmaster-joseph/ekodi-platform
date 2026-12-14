@@ -32,9 +32,20 @@ const read = file => fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
 // removing a line is the fix. Not fixed here because `triggers deploy` also
 // reconciles routes and custom domains, so each one needs its live routing
 // looked at first — which a sandboxed session cannot see (확인필요).
-const KNOWN_UNAPPLIED = Object.freeze({
-  'wrangler.ai.release.toml': '2026-12-13 운영 감사(EKODI-TRIGGER-DRIFT-001): 선언 크론 "5 * * * *" 이 운영에 없고, 선언에 없는 AI 게이트웨이 호스트가 운영에 붙어 있다(config/marketing-tenants.json 의 domainPattern 참조). 지금 triggers deploy 를 실행하면 그 라우트가 떼어진다. 그 호스트를 apex 경로로 옮길지 선언에 담을지가 먼저이고, 선언에 담는 길은 zero-subdomain 가드가 막는다 — 정책 결정이 먼저다 (확인필요)',
-});
+const KNOWN_UNAPPLIED = Object.freeze({});
+
+// 트리거를 통째로 맞추는 대신 '일정만' 넣는 레인. `wrangler triggers deploy` 는
+// 라우트까지 함께 맞추는데, 라우트를 일부러 선언하지 않는 설정에서는 그것이
+// 운영에 붙은 호스트를 떼어낸다. 그런 경우 Cloudflare 의 schedules 엔드포인트로
+// 일정만 PUT 한다 — 라우팅은 건드리지 않는다.
+const SCHEDULE_ONLY_LANES = Object.freeze([
+  Object.freeze({
+    config: 'wrangler.ai.release.toml',
+    lane: '.github/workflows/deploy-ai-control.yml',
+    worker: 'ekodi-ai-control',
+    why: '2026-12-13: 이 설정은 라우트를 일부러 선언하지 않는다(레인이 그 부재를 단언한다). 사용자 트래픽은 apex 경로와 서비스 바인딩으로 들어오고, 운영에 붙은 선언 밖 호스트를 어떻게 할지는 별도의 정책 결정이다.',
+  }),
+]);
 
 function listWorkflows() {
   return fs.readdirSync(WORKFLOW_DIR)
@@ -68,10 +79,17 @@ function releaseFacts() {
     const lanes = workflows.filter(w => w.text.includes('--config ' + config));
     const guarded = lanes.filter(w => w.text.includes('guarded-worker-release.mjs'));
     const applies = lanes.filter(w => w.text.includes('triggers deploy --config ' + config));
+    // 일정만 넣는 길: 그 설정의 워커 이름으로 schedules 엔드포인트에 PUT 한다.
+    const scheduleOnly = SCHEDULE_ONLY_LANES.filter(entry => entry.config === config);
+    const schedulesOnly = workflows.filter(w => scheduleOnly.some(entry =>
+      w.file === entry.lane
+      && w.text.includes('-X PUT')
+      && w.text.includes('workers/scripts/' + entry.worker + '/schedules')));
     facts.set(config, {
       lanes: lanes.map(w => w.file),
       guarded: guarded.map(w => w.file),
       applies: applies.map(w => w.file),
+      schedulesOnly: schedulesOnly.map(w => w.file),
     });
   }
   return facts;
@@ -85,6 +103,7 @@ export function missingTriggerApplication(facts, known = {}) {
   for (const [config, fact] of facts) {
     if (!(fact.guarded || []).length) continue;   // 평범한 wrangler deploy 는 트리거를 함께 적용한다
     if ((fact.applies || []).length) continue;    // 제대로 적용하는 레인
+    if ((fact.schedulesOnly || []).length) continue; // 일정만 넣는 레인 (라우트 보존)
     if (config in known) continue;                // 따로 지키는 알려진 미반영
     missing.push(config + ' (레인: ' + (fact.guarded || []).join(', ') + ')');
   }
@@ -281,9 +300,14 @@ test('the fixed lanes are exactly the configs no longer on the unapplied list', 
   const applying = [...facts]
     .filter(([, fact]) => fact.guarded.length && fact.applies.length)
     .map(([config]) => config);
+  const scheduleOnly = [...facts]
+    .filter(([, fact]) => fact.guarded.length && fact.schedulesOnly.length)
+    .map(([config]) => config);
   const stillListed = Object.keys(KNOWN_UNAPPLIED);
-  assert.deepEqual(guarded.sort(), [...applying, ...stillListed].sort(),
-    '보호 배포를 쓰는 크론 설정은 트리거를 반영하거나 목록에 있거나 둘 중 하나여야 한다');
+  assert.deepEqual(guarded.sort(), [...applying, ...scheduleOnly, ...stillListed].sort(),
+    '보호 배포를 쓰는 크론 설정은 트리거를 반영하거나, 일정만 넣거나, 목록에 있어야 한다');
+  assert.deepEqual(scheduleOnly.sort(), SCHEDULE_ONLY_LANES.map(e => e.config).sort(),
+    'SCHEDULE_ONLY_LANES 가 실제로 일정만 넣는 설정 전체와 일치해야 한다');
 
   // 이번에 고친 레인들이 정말 '반영하는 쪽' 으로 세어지는지, 그리고 목록에서
   // 빠졌는지. 목록에서만 빼고 레인은 안 고치면 결함이 기록에서만 사라진다.
@@ -310,6 +334,31 @@ test('the known-unapplied list is exactly what it claims, and every line carries
     assert.ok(reason.length > 20, config + ' 의 이유가 너무 짧다');
   }
   // 목록이 늘어나는 것은 결함이 퍼지는 것이다. 숫자를 기록해 둔다.
-  assert.equal(Object.keys(KNOWN_UNAPPLIED).length, 1,
-    '반영되지 않는 설정의 수가 바뀌었다. 줄었으면 이 숫자를 줄이고, 늘었으면 왜 늘었는지 적어라.');
+  assert.equal(Object.keys(KNOWN_UNAPPLIED).length, 0,
+    '반영되지 않는 설정이 다시 생겼다. 고치거나, 왜 못 고치는지 이유를 적어라.');
+});
+
+test('a schedule-only lane sets the schedule without touching routes, and then checks production', () => {
+  for (const entry of SCHEDULE_ONLY_LANES) {
+    const lane = read(entry.lane);
+    assert.ok(lane.includes('workers/scripts/' + entry.worker + '/schedules'),
+      entry.lane + ': schedules 엔드포인트를 써야 한다');
+    assert.match(lane, /-X PUT/, entry.lane + ': 일정을 실제로 넣어야 한다');
+    // 라우트를 함께 맞추면 선언 밖 호스트가 떼어진다 — 이 레인에서는 금지다.
+    assert.ok(!lane.includes('triggers deploy --config ' + entry.config),
+      entry.lane + ': triggers deploy 를 쓰면 라우트까지 맞춰 선언 밖 호스트가 떼어진다');
+    // 넣었다고 믿지 않고 되묻는다.
+    assert.match(lane, /운영 크론이 선언과 다릅니다/,
+      entry.lane + ': 불일치는 조용히 지나가지 말고 레인을 실패시켜야 한다');
+    const put = lane.indexOf('-X PUT');
+    const verify = lane.lastIndexOf('workers/scripts/' + entry.worker + '/schedules');
+    assert.ok(put > 0 && verify > put, entry.lane + ': 확인이 반영보다 앞서면 반영 전 상태를 보게 된다');
+    assert.ok(String(entry.why || '').length > 40, entry.config + ': 왜 일정만 넣는지 적어야 한다');
+  }
+});
+
+test('nothing is left on the unapplied list', () => {
+  // 2026-12-13 세 개에서 0 개가 되었다. 다시 늘면 그 이유를 적어야 한다.
+  assert.deepEqual(Object.keys(KNOWN_UNAPPLIED), [],
+    '반영되지 않는 설정이 다시 생겼다. 고치거나, 왜 못 고치는지 이유를 적어라.');
 });

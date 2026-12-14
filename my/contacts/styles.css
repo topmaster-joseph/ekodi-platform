@@ -7,7 +7,8 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-status.ok{color:#2da44e}.ct-status.err{color:#e5484d}
 .ct-muted{opacity:.75;font-size:.88rem;line-height:1.45;margin:0}
 .ct-login{justify-self:start}
-.ct-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:sticky;top:var(--my-header-height,56px);z-index:2;background:Canvas;padding-block:4px}
+.ct-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;position:sticky;top:var(--my-header-height,56px);z-index:2;background:Canvas;padding-block:4px}
+.ct-tabs[hidden]{display:none!important}
 .ct-tabs button{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:10px;padding:9px 4px;font-weight:600;cursor:pointer;white-space:nowrap;font-size:.92rem}
 .ct-tabs button[aria-selected="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
 .ct-panel{display:grid;gap:10px;min-width:0}
@@ -139,3 +140,21 @@ body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!im
 .ct-dups label{display:flex!important;justify-content:flex-start!important;align-items:center;gap:8px;text-align:left}
 .ct-dups input[type=radio]{width:auto!important;margin:0!important;flex:0 0 auto}
 @media (prefers-color-scheme:dark){.ct-dups li{background:#1b2320;color:#e6efe8;border-color:#3a4a40}}
+
+.ct-dups{padding-left:0!important;margin-left:0!important}
+.ct-dups label{align-items:flex-start!important;padding:4px 0}
+.ct-dups input[type=radio]{margin-top:4px!important}
+.ct-dups small{line-height:1.5;word-break:break-all}
+.ct-dups mark{background:#ffe8a3;color:#3b2a00;border-radius:4px;padding:0 3px}
+@media (prefers-color-scheme:dark){.ct-dups mark{background:#6b5410;color:#fff4cf}}
+@media (max-width:640px){.ct-dups li{padding:10px}}
+.ct-dups label.ct-dup-pick{justify-content:flex-start!important;gap:8px;font-size:.92em;opacity:.9}
+.ct-dups input[type=checkbox]{width:auto!important;margin:0!important}
+#dupBulk{flex-wrap:wrap;gap:6px}
+
+/* EKODI-CMD-AUTH-12485 */
+.ct-preview{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.1);border-radius:10px;padding:10px 12px;margin:6px 0 10px;font:inherit;font-size:.92rem;min-height:2.6em}
+#cmdFields[data-category="foreigner"] [data-for="business organization"],#cmdFields[data-category="business"] [data-for="foreigner"],#cmdFields[data-category="organization"] [data-for="foreigner"]{display:none}
+#cmdFields[data-category="organization"] label:has(input[name="fax"]){display:block}
+#cmdForm label{display:block}
+#cmdGateList li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

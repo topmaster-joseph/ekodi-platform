@@ -514,7 +514,7 @@ export async function notifyPaid(env, link, pay) {
 }
 
 // ---------- 화면 ----------
-const STYLE = `.check{display:block;margin:8px 2px;font-size:.95rem}.check input{margin-right:6px}body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f3f6f4;color:#14201b;line-height:1.4}p{margin:4px 0}h2{font-size:1.05rem;margin:14px 2px 6px}
+const STYLE = `.tablewrap{overflow-x:auto}.tablewrap table{width:100%;border-collapse:collapse;font-size:14px}.tablewrap th,.tablewrap td{border-bottom:1px solid #e2e8e4;padding:7px 6px;text-align:left;vertical-align:top}.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tabs button{border:1px solid #c9d6cf;background:#fff;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer}.tabs button[aria-pressed=true]{background:#174c3c;color:#fff;border-color:#174c3c}.tab-off{display:none!important}.check{display:block;margin:8px 2px;font-size:.95rem}.check input{margin-right:6px}body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f3f6f4;color:#14201b;line-height:1.4}p{margin:4px 0}h2{font-size:1.05rem;margin:14px 2px 6px}
 main{max-width:560px;margin:0 auto;padding:12px 8px 32px}h1{font-size:1.2rem;margin:4px 0 2px}.eyebrow{font-size:12px;font-weight:800;color:#0b7a58;letter-spacing:.04em}
 .card{background:#fff;border-radius:12px;padding:12px;margin:8px 0;box-shadow:0 1px 3px #0001}.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef2ef}
 .total{font-size:1.25rem}.button{display:inline-block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border-radius:10px;border:0;background:#174a3c;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;cursor:pointer}
@@ -835,7 +835,52 @@ function adminClient() {
     allLinks = d.links; filterLinks();
     if ($('linkSearch')) $('linkSearch').oninput = filterLinks;
     if ($('linkFilter')) $('linkFilter').onchange = filterLinks;
-    loadMerchants(); loadSubs(); loadReview();
+    loadMerchants(); loadSubs(); loadReview(); loadCatalog();
+  }
+  // 관리자 탭 (EKODIPAY-ADMIN-TABS-001): 화면 위 탭으로 바로 이동. 주소 끝 #catalog 처럼 탭을 지정할 수 있다.
+  const TAB_HELP = { link: '결제링크를 만들어 카카오톡·문자로 보내고, 만든 링크와 월별 매출을 봅니다.',
+    catalog: '사이트마다 어떤 상품(유형·무형·구독)을 어느 상점으로 팔 수 있는지, 지금 판매 가능한지 한눈에 봅니다. 지금은 실물만 판매 가능하고 무형·구독은 토스 승인 대기입니다.',
+    subs: '구독 요금제와 구독자, 월 반복매출을 보고 요금제 가격을 바꿉니다. 회계용 월별 CSV도 여기서 받습니다.',
+    pg: '유형·무형·구독 3개 상점의 계약 진행과 실제 승인 상태를 봅니다.',
+    review: '토스페이먼츠 구독상품 심사에 낼 항목을 하나씩 준비 상태로 기록합니다.' };
+  function showTab(name) {
+    if (!TAB_HELP[name]) name = 'link';
+    for (const node of document.querySelectorAll('[data-tab]')) {
+      const on = node.dataset.tab === name;
+      node.classList.toggle('tab-off', !on);
+      if (on && node.tagName === 'DETAILS') node.open = true;
+    }
+    for (const b of document.querySelectorAll('#adminTabs [data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === name));
+    $('tabHelp').textContent = TAB_HELP[name];
+    if (location.hash.slice(1) !== name) history.replaceState(null, '', name === 'link' ? location.pathname : '#' + name);
+  }
+  for (const b of document.querySelectorAll('#adminTabs [data-go]')) b.addEventListener('click', () => showTab(b.dataset.go));
+  showTab(location.hash.slice(1));
+  // 상품 분류 (EKODIPAY-CATALOG-001): 서버 현황 + 공개 목록(몰·서점) 건수. 못 읽으면 '연동 전'.
+  async function publicCount(source) {
+    try {
+      if (source === 'mall-public') { const r = await fetch('/ekodimall/api/api/public/products'); if (!r.ok) return null; const d = await r.json(); return Array.isArray(d.products) ? d.products.length : null; }
+      if (source === 'books-json') { const r = await fetch('/books/books.json'); if (!r.ok) return null; const d = await r.json(); return Array.isArray(d.books) ? d.books.filter(b => /digital|epub/i.test(JSON.stringify(b.format || ''))).length : null; }
+    } catch { return null; }
+    return null;
+  }
+  async function loadCatalog() {
+    const box = $('catalogSites'); if (!box) return;
+    const r = await sapi('/admin/catalog'); const d = await r.json().catch(() => ({}));
+    if (!r.ok) { box.textContent = d.error || '상품 분류를 불러오지 못했습니다.'; return; }
+    $('catalogMerchants').textContent = Object.values(d.merchants).map(m => `${m.name}: ${m.stateLabel}${m.contractLabel ? ' (' + m.contractLabel + ')' : ''}`).join(' · ') + (d.unclassified ? ` · 미분류 결제링크 ${d.unclassified}건` : '');
+    const counts = {};
+    for (const src of ['mall-public', 'books-json']) counts[src] = await publicCount(src);
+    box.replaceChildren(...d.sites.map(s => {
+      const c = el('div', 'link');
+      const a = el('a', '', s.name); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; c.append(a);
+      for (const row of s.rows) {
+        const n = row.count != null ? row.count : (counts[s.source] != null ? counts[s.source] : null);
+        c.append(el('div', 'muted', `${row.categoryName} · 상점 ${row.profile || '미등록'} · ${row.saleStateLabel} · 상품 ${n == null ? '연동 전' : n + '개'}`));
+      }
+      if (s.note) c.append(el('small', 'muted', s.note));
+      return c;
+    }));
   }
   // 구독 심사 준비센터 (EKODIPAY-REVIEW-CENTER-001)
   async function loadReview() {
@@ -938,7 +983,9 @@ export function renderAdmin() {
   const inner = `<h1>결제링크 만들기</h1><p class="muted">상품명·금액만 넣고 만들기 → <b>공유하기</b>로 카카오톡·문자에 바로 보냅니다. 고객은 앱 설치·회원가입 없이 결제합니다. 상품은 실물·무형·구독으로 구분합니다.</p>
 <section id="gate" class="card" hidden><p id="gateMsg">관리자 로그인이 필요합니다.</p><a class="button" id="loginLink" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fadmin">에코디 로그인</a></section>
 <section id="app" hidden><p><span class="tag" id="ready">확인 중…</span> <button type="button" id="installBtn" class="mini" hidden>홈 화면에 추가</button></p>
-<form id="create" class="card">
+<nav class="tabs" id="adminTabs" aria-label="에코디페이 관리 메뉴"><button type="button" data-go="link" aria-pressed="true">결제링크</button><button type="button" data-go="catalog">상품 분류</button><button type="button" data-go="subs">구독관리</button><button type="button" data-go="pg">PG·상점</button><button type="button" data-go="review">심사 준비</button></nav>
+<p id="tabHelp" class="muted"></p>
+<form id="create" class="card" data-tab="link">
 <div class="f"><label for="title">상품명</label><input id="title" name="title" maxlength="80" required placeholder="예: 성탄 현수막 인쇄비"></div>
 <div class="f"><label for="amount">금액(원)</label><input id="amount" name="amount" inputmode="text" autocomplete="off" required placeholder="예: 33만 또는 330000 (부가세 포함)"><small id="amountPreview" aria-live="polite"></small></div>
 <div class="f"><label for="site">판매 사이트</label><select id="site" name="site">${options}</select></div>
@@ -949,21 +996,21 @@ export function renderAdmin() {
 <div class="f"><label for="days">유효기간(일)</label><input id="days" name="days" inputmode="numeric" value="30"></div>
 </details>
 <p class="msg" id="msg" role="status"></p><button class="button" id="createBtn" type="submit">결제링크 만들기</button></form>
-<section id="made" class="card made" hidden><b>결제링크가 만들어졌습니다</b><div id="madeInfo" class="muted"></div><div class="actions big"><button type="button" id="madeShare">공유하기</button><button type="button" id="madeCopy">링크 복사</button><button type="button" id="madeQr">QR 보기</button></div><div id="madeQrBox" class="qr"></div></section>
-<h2>만든 결제링크 <small id="linkCount" class="muted"></small></h2>
-<div class="filters"><input id="linkSearch" type="search" placeholder="상품명·사이트·금액 찾기" aria-label="결제링크 찾기"><select id="linkFilter" aria-label="상태로 거르기"><option value="all">전체</option><option value="active">결제 가능</option><option value="paid">결제 들어온 링크</option><option value="unfinished">결제 미완료 시도 있음</option><option value="ended">마감·만료·완료</option></select></div>
-<div id="list" class="links"></div>
-<details class="more card"><summary>월별 정리 · 정산계좌 · 토스와 대조</summary>
+<section id="made" class="card made" data-tab="link" hidden><b>결제링크가 만들어졌습니다</b><div id="madeInfo" class="muted"></div><div class="actions big"><button type="button" id="madeShare">공유하기</button><button type="button" id="madeCopy">링크 복사</button><button type="button" id="madeQr">QR 보기</button></div><div id="madeQrBox" class="qr"></div></section>
+<h2 data-tab="link">만든 결제링크 <small id="linkCount" class="muted"></small></h2>
+<div class="filters" data-tab="link"><input id="linkSearch" type="search" placeholder="상품명·사이트·금액 찾기" aria-label="결제링크 찾기"><select id="linkFilter" aria-label="상태로 거르기"><option value="all">전체</option><option value="active">결제 가능</option><option value="paid">결제 들어온 링크</option><option value="unfinished">결제 미완료 시도 있음</option><option value="ended">마감·만료·완료</option></select></div>
+<div id="list" class="links" data-tab="link"></div>
+<details class="more card" data-tab="link"><summary>월별 정리 · 정산계좌 · 토스와 대조</summary>
 <div class="settle"><span>정산계좌</span><b id="settleText">확인 중…</b><button type="button" id="settleEdit">등록·수정</button></div><small class="muted">토스페이먼츠가 결제대금을 수수료를 빼고 이 계좌로 정산합니다(토스 상점관리자에 등록된 계좌와 같아야 합니다).</small>
 <h2>월별 정리 <button type="button" id="reconcile" class="mini">토스와 대조</button></h2><section id="months"></section>
 <p class="muted">CSV는 결제·취소 기록(매출 장부)입니다. 실제 통장 입금은 토스 정산(수수료 차감)으로 따로 들어오므로, 재무에 통장 내역과 함께 올릴 때는 이중 집계되지 않게 분류를 구분하세요.</p>
 </details>
-<details class="more card" id="pgPanel"><summary>PG·상점관리 (유형·무형·구독 상점)</summary>
+<details class="more card" id="pgPanel" data-tab="pg"><summary>PG·상점관리 (유형·무형·구독 상점)</summary>
 <p class="muted">계약 진행은 기록용 메모입니다. 실결제는 토스 승인을 확인한 뒤 최고관리자가 설정에 승인(approved)을 기록해야 열립니다.</p>
 <div id="merchants" class="links"></div>
 <p class="muted"><a id="tossOnboarding" href="https://onboarding.tosspayments.com/registration/business-registration-number?from=inbound" target="_blank" rel="noopener">토스페이먼츠 상점 신청</a> · <a href="https://docs.tosspayments.com/guides/v2/billing/integration" target="_blank" rel="noopener">자동결제(빌링) 연동 가이드</a></p>
 </details>
-<details class="more card" id="subPanel"><summary>구독관리 (요금제·구독자·반복매출)</summary>
+<details class="more card" id="subPanel" data-tab="subs"><summary>구독관리 (요금제·구독자·반복매출)</summary>
 <p class="muted">실제 구독 데이터만 집계합니다. 요금제 가격은 직접 정한 금액만 판매됩니다. 회원용 화면: <a href="/ekodipay/link/subscribe" target="_blank" rel="noopener">나의 구독</a></p>
 <div id="subMetrics" class="muted">불러오는 중…</div>
 <form id="planForm" class="settle"><input id="planId" placeholder="코드(예: homepage-basic)" aria-label="요금제 코드" required>
@@ -974,7 +1021,11 @@ export function renderAdmin() {
 <button type="submit" class="mini">요금제 저장</button></form>
 <div id="planList" class="links"></div><div id="subList" class="links"></div>
 </details>
-<details class="more card" id="reviewPanel"><summary>구독 심사 준비센터 (토스페이먼츠)</summary>
+<details class="more card" id="catalogPanel" data-tab="catalog"><summary>상품 분류 (전 사이트 · 유형·무형·구독)</summary>
+<p class="muted">사이트별 판매 상품의 유형, 결제 상점, 지금 판매 가능한지 보여 줍니다(읽기 전용). 읽지 못한 곳은 "연동 전"으로 표시합니다.</p>
+<div id="catalogMerchants" class="muted"></div><div id="catalogSites" class="links"></div>
+</details>
+<details class="more card" id="reviewPanel" data-tab="review"><summary>구독 심사 준비센터 (토스페이먼츠)</summary>
 <p class="muted">항목별 준비 상태를 기록합니다. <b>본인 진행</b> 표시는 계약·서류 제출 등 최고관리자 본인만 할 수 있는 일입니다. 기록은 결제 가능 여부를 바꾸지 않습니다.</p>
 <p id="reviewProgress" class="muted"></p><div id="reviewItems" class="links"></div><h2>진행 이력</h2><div id="reviewHist" class="links"></div>
 </details></section>

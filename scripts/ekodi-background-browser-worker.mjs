@@ -25,6 +25,7 @@ const ORIGIN = resolveBrowserOrigin();
 const STAGING_ACCESS = ORIGIN!==CANONICAL_ORIGIN && process.env.CF_ACCESS_CLIENT_ID && process.env.CF_ACCESS_CLIENT_SECRET
   ? Object.freeze({'cf-access-client-id':process.env.CF_ACCESS_CLIENT_ID,'cf-access-client-secret':process.env.CF_ACCESS_CLIENT_SECRET})
   : null;
+export const VERIFIER_UA_TOKEN='EKODIVerifier/1';
 const PROFILE = Object.freeze({
   'compact-mobile': { width:320, height:568, isMobile:true, hasTouch:true },
   'mobile-portrait': { width:390, height:844, isMobile:true, hasTouch:true },
@@ -425,7 +426,11 @@ export async function runTask(rawTask, options={}){
     viewport:{width:device.width,height:device.height},
     isMobile:device.isMobile,
     hasTouch:device.hasTouch,
-    ...(device.userAgent?{userAgent:device.userAgent}:{}),
+    // EKODI-VERIFIER-UA-001: default profiles keep the honest HeadlessChrome identity plus the EKODI token,
+    // so the Shared Site traffic governor does not shed its own release verification as a crawler.
+    // In-app profiles (KakaoTalk) keep their exact UA: it is what the in-app detection reads, and it is
+    // not a crawler UA.
+    ...(device.userAgent?{userAgent:device.userAgent}:{userAgent:`Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/${browser.version()} Safari/537.36 ${VERIFIER_UA_TOKEN}`}),
     acceptDownloads:false,
   });
   const page=await context.newPage();

@@ -11,6 +11,9 @@ import * as billing from './ekodipay-billing.js';
 import { ekodiMember, linkOperator, linkKit, LINK_BASE } from './ekodipay-link.js';
 import { merchantKeys } from './ekodipay-core.js';
 import { renderTerms, reviewOverview, saveReviewItem, TERMS_PATH } from './ekodipay-review.js';
+import { activeEntitlements } from './ai-control-subscription-entitlement.js';
+import { catalogOverview } from './ekodipay-catalog.js';
+import { PRICEBOOK_PLANS, PRICEBOOK_ONE_TIME, PRICEBOOK_VERSION } from './ekodipay-pricebook.js';
 
 const { ORIGIN, clean, esc, nonce, json, html, page, sameOrigin, body, audit } = linkKit;
 export const SUB_PAGE = `${LINK_BASE}/subscribe`;
@@ -61,9 +64,14 @@ export async function notifyCustomer(env, s, kind, { date, amount } = {}) {
 
 // ---------- 요금제 ----------
 export async function listPlans(env, { includeInactive = false } = {}) {
-  const r = await env.DB.prepare(`SELECT * FROM ekodipay_plans ${includeInactive ? '' : 'WHERE active=1'} ORDER BY site, amount`).all();
-  return (r.results || []).map(p => ({ id: p.id, site: p.site, siteName: SUB_SITES[p.site] || p.site, name: p.name, amount: p.amount, interval: p.interval,
-    trialDays: p.trial_days, active: p.active === 1, termsVersion: p.terms_version }));
+  // EKODIPAY-PRICEBOOK-001: 기본 가격표 + 구독관리에서 저장한 값(같은 코드면 DB 우선, 판매중지도 DB 우선).
+  const r = await env.DB.prepare('SELECT * FROM ekodipay_plans ORDER BY site, amount').all();
+  const db = (r.results || []).map(p => ({ id: p.id, site: p.site, siteName: SUB_SITES[p.site] || p.site, name: p.name, amount: p.amount, interval: p.interval,
+    trialDays: p.trial_days, active: p.active === 1, termsVersion: p.terms_version, source: 'admin' }));
+  const ids = new Set(db.map(p => p.id));
+  const book = PRICEBOOK_PLANS.filter(p => !ids.has(p.id)).map(p => ({ id: p.id, site: p.site, siteName: SUB_SITES[p.site] || p.site, name: p.name, amount: p.amount,
+    interval: p.interval, trialDays: p.trialDays, active: p.active, termsVersion: TERMS_VERSION, source: 'pricebook', features: p.features }));
+  return [...db, ...book].filter(p => includeInactive || p.active).sort((a, b) => a.site.localeCompare(b.site) || a.amount - b.amount);
 }
 async function savePlan(env, request, deps) {
   if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
@@ -200,9 +208,9 @@ async function cancelMine(env, request, id, deps) {
 /** 각 사이트가 로그인 회원의 구독 권한을 확인한다: GET /ekodipay/link/api/sub/entitlement?site=ai
  *  권한은 실제 결제(또는 무료 체험)로 늘어난 entitlement_until 이 지나지 않은 구독만. 자기 구독만 본다. */
 export async function memberEntitlement(env, ownerRef, site, now = Date.now()) {
-  const rows = ((await env.DB.prepare("SELECT * FROM ekodipay_subscriptions WHERE owner_ref=? AND site=? AND status<>'incomplete' ORDER BY entitlement_until DESC LIMIT 20").bind(ownerRef, site).all()).results || []).map(toSub);
-  const active = rows.filter(s => billing.hasEntitlement(s, now));
-  return { site, entitled: active.length > 0, until: active[0]?.entitlementUntil || null, plans: active.map(s => ({ plan: s.plan, name: s.orderName, status: s.status, until: s.entitlementUntil, trial: s.status === 'trialing' })) };
+  // 에코디AI 등 다른 Worker와 같은 판정(ai-control-subscription-entitlement.js)을 쓴다.
+  const active = await activeEntitlements(env.DB, ownerRef, site, now);
+  return { site, entitled: active.length > 0, until: active[0]?.until || null, plans: active.map(s => ({ plan: s.plan, name: s.name, status: s.status, until: s.until, trial: s.trial })) };
 }
 async function entitlement(env, request, url, deps) {
   const who = await ekodiMember(request, deps.fetcher);
@@ -358,6 +366,7 @@ ${result ? `<p class="card msg" role="status">${esc(result)}</p>` : ''}
 <label class="check"><input type="checkbox" id="consent"> 선택한 요금제 금액이 매 결제주기마다 등록한 카드로 자동결제되는 것에 동의합니다(<a href="/ekodipay/link/subscribe/terms" target="_blank" rel="noopener">구독 이용약관</a> ${TERMS_VERSION}). 언제든 해지할 수 있고, 해지하면 다음 결제부터 청구되지 않습니다.</label>
 <label class="check" id="trialWrap" hidden><input type="checkbox" id="trialConsent"> 무료 체험이 끝나면 자동으로 유료 결제가 시작되는 것에 동의합니다. 체험 종료 7일 전에 안내드리며, 그 전에 해지하면 청구되지 않습니다.</label></section>
 <section class="card"><h2>결제내역</h2><div id="pays" class="links"><p class="muted">-</p></div></section>
+<p class="muted"><a href="/ekodipay/link/subscribe/prices">전체 서비스 가격표 보기</a></p>
 <section class="card"><h2>취소·환불 안내</h2><p class="muted">해지하면 이미 결제한 기간이 끝날 때까지 이용하고, 그 뒤로는 결제되지 않습니다. 무료 체험 중 해지는 바로 끝나며 청구되지 않습니다. 환불 문의: 에코디비즈 고객센터(joseph@ekodibiz.kr).</p></section>
 <p id="msg" class="msg" role="status"></p>`;
   return html(page('나의 구독', inner, n, `(${subscribeClient.toString()})();`, '<script src="https://js.tosspayments.com/v2/standard"></script>'), n);
@@ -426,11 +435,28 @@ function subscribeClient() {
   loadPlans(); loadMine();
 }
 
+// ---------- 공개 가격표 (EKODIPAY-PRICEBOOK-001) ----------
+export const PRICES_PATH = `${SUB_PAGE}/prices`;
+const CAT = { physical: '유형', digital: '무형', billing: '구독' };
+export async function renderPrices(env) {
+  const n = nonce();
+  const plans = await listPlans(env, { includeInactive: true }).catch(() => PRICEBOOK_PLANS.map(p => ({ ...p, siteName: SUB_SITES[p.site] || p.site })));
+  const won = v => `${Number(v).toLocaleString('ko-KR')}원`;
+  const rowsPlans = plans.map(p => `<tr><td>${esc(p.siteName)}</td><td>구독</td><td>${esc(p.name)}</td><td>${won(p.amount)} / ${p.interval === 'year' ? '년' : '월'}</td><td>${p.active ? '판매' : '준비 중'}</td></tr>`).join('');
+  const rowsOne = PRICEBOOK_ONE_TIME.map(p => `<tr><td>${esc(SUB_SITES[p.site] || ({ mall: '에코디몰', print: '에코디인쇄', books: '에코디서점' })[p.site] || p.site)}</td><td>${CAT[p.category]}</td><td><a href="${esc(p.url)}">${esc(p.name)}</a></td><td>${p.price == null ? esc(p.unit) : `${won(p.price)} / ${esc(p.unit)}`}</td><td>${p.active ? '판매' : '준비 중'}</td></tr>`).join('');
+  const inner = `<h1>에코디 서비스 가격표</h1><p class="muted">모든 가격은 부가세 포함입니다. 판매자 에코디비즈(EKODIBIZ). 기준 ${PRICEBOOK_VERSION}. 구독은 <a href="${TERMS_PATH}">구독 이용약관</a>을 따르며 언제든 해지할 수 있습니다.</p>
+<section class="card"><h2>구독(정기결제)</h2><div class="tablewrap"><table><thead><tr><th>서비스</th><th>유형</th><th>요금제</th><th>가격</th><th>상태</th></tr></thead><tbody>${rowsPlans}</tbody></table></div></section>
+<section class="card"><h2>1회 결제 상품</h2><div class="tablewrap"><table><thead><tr><th>서비스</th><th>유형</th><th>상품</th><th>가격</th><th>상태</th></tr></thead><tbody>${rowsOne}</tbody></table></div></section>
+<p class="muted">'준비 중'은 가격만 미리 안내하는 서비스로, 아직 결제할 수 없습니다. 결제는 토스페이먼츠 보안창에서만 진행됩니다. 문의 ekodibiz@gmail.com</p>`;
+  return html(page('에코디 서비스 가격표', inner, n), n);
+}
+
 // ---------- 라우터 ----------
 export async function handleSubscriptions(request, env, deps = {}) {
   const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '') || '/', method = request.method;
   if (path === SUB_PAGE && method === 'GET') return renderSubscribePage(url);
   if (path === TERMS_PATH && method === 'GET') return renderTerms();
+  if (path === PRICES_PATH && method === 'GET') return renderPrices(env);
   if (path === `${API}/review` && method === 'GET') return reviewOverview(env, request, deps);
   if (path === `${API}/review` && method === 'POST') return saveReviewItem(env, request, deps);
   if (path === `${SUB_PAGE}/card-success` && method === 'GET') return cardSuccess(env, url, deps);
@@ -444,5 +470,6 @@ export async function handleSubscriptions(request, env, deps = {}) {
   if (path === `${API}/admin` && method === 'GET') return adminOverview(env, request, deps);
   if (path === `${API}/admin/plans` && method === 'POST') return savePlan(env, request, deps);
   if (path === `${API}/admin/ledger.csv` && method === 'GET') return ledgerCsv(env, request, url, deps);
+  if (path === `${API}/admin/catalog` && method === 'GET') return catalogOverview(env, request, deps);
   return null;
 }

@@ -1,0 +1,103 @@
+(()=>{
+'use strict';
+// 교회·선교회 회계공지: 후원 공개원장(구글시트) 실시간 집계를 총괄표·수입지출 내역·후원 명단으로 표시한다.
+const root=document.querySelector('[data-giving-ledger]');
+if(!root)return;
+const workspace=root.dataset.givingLedger;
+const panels=document.getElementById('givingPanels');
+const status=document.getElementById('givingStatus');
+const synced=document.getElementById('givingSynced');
+const yearSelect=document.getElementById('accountingYear');
+const tabs=[...root.querySelectorAll('[data-giving-tab]')];
+if(!panels||!status||!synced||!tabs.length)return;
+const won=n=>n==null?'미정':Number(n).toLocaleString('ko-KR')+'원';
+const signed=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ko-KR')+'원';
+const dirText=d=>d==='in'?'수입':'지출';
+const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='class')n.className=v;else n.setAttribute(k,v)}for(const k of kids)n.append(k instanceof Node?k:document.createTextNode(String(k??'')));return n};
+const td=(v,cls)=>el('td',cls?{class:cls}:{},v);
+function table(head,rows,numeric=[]){
+  const t=el('table',{class:'giving-table stack'});
+  t.append(el('thead',{},el('tr',{},...head.map((h,i)=>el('th',numeric.includes(i)?{class:'num'}:{},h)))));
+  const b=el('tbody');
+  if(!rows.length)b.append(el('tr',{class:'empty-row'},el('td',{colspan:String(head.length),class:'empty'},'원장에 입력된 자료가 없습니다.')));
+  for(const r of rows)b.append(el('tr',r.cls?{class:r.cls}:{},...r.cells.map((c,i)=>{const cell=td(c,numeric.includes(i)?'num':'');cell.dataset.l=head[i]||'';return cell})));
+  t.append(b);return el('div',{class:'accounting-table-wrap'},t);
+}
+let data=null,active='summary',serial=0;
+function render(){
+  if(!data)return;
+  const s=data.summary;
+  const views={
+    summary:()=>{
+      const cards=el('div',{class:'accounting-cards'},
+        el('article',{},el('span',{},'장부 수입'),el('strong',{},won(s.transactions.income))),
+        el('article',{},el('span',{},'장부 지출'),el('strong',{},won(s.transactions.expense))),
+        el('article',{},el('span',{},'장부 차액'),el('strong',{},signed(s.transactions.balance))));
+      const rows=[
+        {cells:[`${data.year}년 장부 거래 (${s.transactions.count}건)`,won(s.transactions.income),won(s.transactions.expense),signed(s.transactions.balance)]},
+        {cells:[`월 정기 약정 (${s.monthlyPledge.count}건${s.monthlyPledge.undecided?` · 금액 미정 ${s.monthlyPledge.undecided}건`:''})`,won(s.monthlyPledge.income),won(s.monthlyPledge.expense),signed(s.monthlyPledge.balance)]},
+        {cells:['정기 약정 연 환산(×12)',won(s.annualizedPledge.income),won(s.annualizedPledge.expense),signed(s.annualizedPledge.balance)]},
+        ...data.months.filter(m=>m.estimate).map(m=>({cells:[`${m.month} 예상 결산`,won(m.estimate.income),won(m.estimate.expense),signed(m.estimate.balance)]})),
+        ...data.years.map(y=>({cells:[`${y.year}년 ${y.kind}`,won(y.income),won(y.expense),signed(y.balance)]})),
+      ];
+      const acc=data.accounts.map(a=>({cells:[dirText(a.dir),a.account,`${a.count}건`,won(a.amount)]}));
+      return [cards,el('h3',{},'총괄표'),table(['구분','수입','지출','차액'],rows,[1,2,3]),el('h3',{},'계정별 장부 합계'),table(['구분','계정','건수','금액'],acc,[2,3])];
+    },
+    flows:()=>{
+      const rows=data.transactions.map(r=>({cls:r.dir==='out'?'out':'',cells:[r.date,dirText(r.dir),r.account,r.name,won(r.amount),r.status||'']}));
+      const total=s.transactions;
+      rows.push({cls:'total',cells:['합계','','','',`수입 ${won(total.income)} · 지출 ${won(total.expense)}`,signed(total.balance)]});
+      const months=data.months.map(m=>({cells:[m.month,won(m.income),won(m.expense),signed(m.balance)]}));
+      return [el('h3',{},`${data.year}년 수입·지출 내역`),table(['일자','구분','계정','후원자·항목','금액','상태'],rows,[4]),el('h3',{},'월별 소계'),table(['월','수입','지출','소계'],months,[1,2,3])];
+    },
+    donors:()=>{
+      const rows=data.donors.map(d=>({cells:[d.name,d.account,won(d.amount),d.type==='거래'?d.when:`약정 · ${d.when||''}`,d.status||'',d.note||'']}));
+      return [el('h3',{},'후원 명단'),table(['후원자','계정','금액','일자·주기','상태','비고'],rows,[2])];
+    },
+    pledges:()=>{
+      const rows=data.pledges.map(p=>({cls:p.dir==='out'?'out':'',cells:[dirText(p.dir),p.account,p.name,won(p.amount),p.cycle||'',p.status||'',p.note||'']}));
+      return [el('h3',{},'정기 약정(예정)'),el('p',{class:'accounting-note'},'약정은 예정 금액이며, 실제 입금·지출이 확인되면 원장에 거래로 기록됩니다.'),table(['구분','계정','후원자·항목','금액','주기','상태','비고'],rows,[3])];
+    },
+    years:()=>{
+      const out=[el('h3',{},'연도별 결산·예산')];
+      if(!data.years.length)out.push(el('p',{class:'accounting-note'},'원장에 입력된 연도별 결산이 없습니다.'));
+      for(const y of data.years){
+        const rows=y.lines.map(l=>({cls:l.dir==='out'?'out':'',cells:[dirText(l.dir),l.account,won(l.amount)]}));
+        rows.push({cls:'total',cells:['합계',`수입 ${won(y.income)} · 지출 ${won(y.expense)}`,signed(y.balance)]});
+        out.push(el('h4',{},`${y.year}년 ${y.kind}`),table(['구분','항목','금액'],rows,[2]));
+      }
+      return out;
+    },
+  };
+  panels.replaceChildren(el('div',{role:'tabpanel'},...views[active]()));
+  tabs.forEach(t=>t.setAttribute('aria-selected',String(t.dataset.givingTab===active)));
+}
+async function load(year){
+  const id=++serial;
+  status.textContent='원장을 불러오는 중입니다.';status.dataset.error='false';
+  try{
+    const q=new URLSearchParams();if(/^20\d{2}$/.test(year||''))q.set('year',year);
+    const res=await fetch('/giving-ledger/'+encodeURIComponent(workspace)+(q.toString()?'?'+q:''),{headers:{accept:'application/json'},cache:'no-store'});
+    const body=await res.json();
+    if(id!==serial)return;
+    if(!res.ok||body.ok!==true||body.workspace!==workspace)throw new Error(body.error||'LEDGER');
+    data=body;
+    if(yearSelect&&(!yearSelect.options.length||![...yearSelect.options].some(o=>o.value===body.year))){
+      const years=[...new Set([body.year,...(body.availableYears||[]),...[...yearSelect.options].map(o=>o.value)])].filter(v=>/^20\d{2}$/.test(v)).sort().reverse();
+      yearSelect.replaceChildren(...years.map(v=>{const o=el('option',{value:v},v+'년');o.selected=v===body.year;return o}));
+    }
+    status.textContent=`${body.organization} · ${body.year}년 원장 기준`;
+    synced.textContent=`원장 문서와 실시간 연동(최대 1분 지연) · 조회 ${new Date(body.syncedAt).toLocaleString('ko-KR')}`;
+    render();
+  }catch(e){
+    if(id!==serial)return;
+    status.textContent='원장을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';status.dataset.error='true';
+  }
+}
+const bank=document.getElementById('givingBank');
+const bankTotal=document.querySelector('[data-total="income"]');
+if(bank&&bankTotal){const reveal=()=>{if(/\d/.test(bankTotal.textContent||''))bank.hidden=false};new MutationObserver(reveal).observe(bankTotal,{childList:true,characterData:true,subtree:true});reveal();}
+tabs.forEach(t=>t.addEventListener('click',()=>{active=t.dataset.givingTab;render()}));
+if(yearSelect)yearSelect.addEventListener('change',()=>load(yearSelect.value));
+load('');
+})();

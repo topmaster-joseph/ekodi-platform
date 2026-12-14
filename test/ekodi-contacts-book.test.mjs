@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261213-contacts-upgrade-15/);
+  assert.match(html, /contacts\/styles\.css\?v=20261214-contacts-command-2/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -510,7 +510,30 @@ test('upgrade wiring: duplicate cleanup box, next-person in the blessing dialog,
   assert.match(html, /id="dupOpen"/);
   assert.match(html, /id="blessingNextPerson"/);
   const app = read('my/contacts/app.js');
-  assert.match(app, /\/my\/contacts\/dupes\.js\?v=20261213-contacts-upgrade-15/);
+  assert.match(app, /\/my\/contacts\/dupes\.js\?v=20261213-contacts-dupes-16/);
   assert.match(app, /가장 가까운 기념일/);
   assert.match(app, /api\('\/api\/contacts\/bulk-delete'/);
+});
+
+test('duplicate finder treats 1644 representative numbers with or without an area code as the same and reports the shared number', async () => {
+  const { findDuplicates, normPhone } = await import('../my/contacts/dupes.js');
+  assert.equal(normPhone('1644-1661'), '16441661');
+  assert.equal(normPhone('02-1644-1661'), '16441661');
+  assert.equal(normPhone('061-123-4567'), '0611234567');
+  const g = findDuplicates([
+    { id: 'a', name: '_더체크', phones: [{ value: '1644-1661' }], events: [] },
+    { id: 'b', name: '더체크.441661', phones: [{ value: '02-1644-1661' }], events: [] },
+  ]);
+  assert.equal(g.length, 1);
+  assert.deepEqual(g[0].shared, ['16441661']);
+});
+
+test('duplicate groups can be selected all at once (or only same-phone groups) and cleaned up in one go', () => {
+  const html = read('my/contacts/index.html');
+  assert.match(html, /id="dupAll"/);
+  assert.match(html, /id="dupPhone"/);
+  assert.match(html, /id="dupBulkGo"/);
+  const app = read('my/contacts/app.js');
+  assert.match(app, /data-dpick=/);
+  assert.match(app, /mergeEntries\(p\.keep,p\.others\)/);
 });

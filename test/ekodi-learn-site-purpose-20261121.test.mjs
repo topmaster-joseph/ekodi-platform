@@ -12,7 +12,7 @@ test('EKODI Learning Fabric official mission is in the actual owner renderer wit
  assert.ok(html.includes('<p>'+mission+'</p>'));
  assert.ok(html.includes('<title>에코디학습 | EKODI Learning Fabric</title>'));
  assert.match(html,/에코디학습 · EKODI LEARNING FABRIC/);
- assert.match(html,/배움이 실제 능력이 되게/);
+ assert.match(html,/배우고, 실천하고, 나누다\./);
  assert.match(html,/비회원도 바로 학습 가능/);
  assert.match(html,/Google로 진도 연결/);
  assert.match(html,/AI 코치/);

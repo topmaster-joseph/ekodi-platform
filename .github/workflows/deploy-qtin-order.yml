@@ -28,6 +28,10 @@ on:
       - 'ekodipay-billing.js'
       - 'ekodipay-subscriptions.js'
       - 'ekodipay-review.js'
+      - 'ekodipay-catalog.js'
+      - 'ekodipay-pricebook.js'
+      - 'ai-control-subscription-entitlement.js'
+      - 'test/ekodipay-catalog.test.mjs'
       - 'test/ekodipay-review.test.mjs'
       - 'test/ekodipay-customer-notice.test.mjs'
       - 'migrations/202612131500_ekodipay_subscriptions.sql'
@@ -93,7 +97,10 @@ jobs:
           node --check ekodipay-billing.js
           node --check ekodipay-subscriptions.js
           node --check ekodipay-review.js
-          node --test test/qtin-order.test.mjs test/ekodipay-core.test.mjs test/print-pay.test.mjs test/ekodipay-link.test.mjs test/ekodipay-billing.test.mjs test/ekodipay-subscriptions.test.mjs test/ekodipay-review.test.mjs test/ekodipay-customer-notice.test.mjs
+          node --check ekodipay-catalog.js
+          node --check ekodipay-pricebook.js
+          node --check ai-control-subscription-entitlement.js
+          node --test test/qtin-order.test.mjs test/ekodipay-core.test.mjs test/print-pay.test.mjs test/ekodipay-link.test.mjs test/ekodipay-billing.test.mjs test/ekodipay-subscriptions.test.mjs test/ekodipay-review.test.mjs test/ekodipay-customer-notice.test.mjs test/ekodipay-catalog.test.mjs
           node scripts/validate-additive-migrations.mjs
           grep -Fq 'ekodi.kr/qtin*' wrangler.qtin-order.toml
           grep -Fq 'ekodi.kr/print/pay*' wrangler.qtin-order.toml

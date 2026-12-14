@@ -22,3 +22,8 @@ test('quota error exposes only first party path and resource category, never que
   assert.ok(!src.includes("quotaCircuit={status,path:clean(res.url()"));
   assert.ok(src.includes("no retry or further requests"));
 });
+
+test('every verification context carries the EKODI verifier UA token next to its honest identity',()=>{
+  assert.ok(src.includes("export const VERIFIER_UA_TOKEN='EKODIVerifier/1';"));
+  assert.ok(src.includes("HeadlessChrome/${browser.version()} Safari/537.36 ${VERIFIER_UA_TOKEN}`}"));
+});
