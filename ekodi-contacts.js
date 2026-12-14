@@ -6,6 +6,7 @@
 import { mailActor, personKeysOf, googleAccessForAccount } from './mail-control.js';
 import { hasGoogleContactsScope } from './mail-google-adapter.js';
 import { sendOperatorPush, operatorPushEmails } from './operator-push.js';
+import { bearerTokenClaims, delegatedClientFromClaims } from './ekodi-authorization.js';
 
 export const CONTACTS_PREFIX = '/api/contacts';
 const PEOPLE_API = 'https://people.googleapis.com/v1';
@@ -242,7 +243,7 @@ async function loadEntry(db, row) {
   const events = (await db.prepare('SELECT * FROM contacts_book_events WHERE entry_id=? ORDER BY month, day').bind(row.id).all()).results || [];
   return rowToEntry(row, events);
 }
-async function writeEntry(db, { id, ownerKey, entry, dirty, google = null, now = new Date().toISOString(), existingEvents = [] }) {
+export async function writeEntry(db, { id, ownerKey, entry, dirty, google = null, now = new Date().toISOString(), existingEvents = [] }) {
   const remindOf = new Map(existingEvents.map(e => [`${e.kind}|${e.calendar}|${e.month}|${e.day}`, e.remind_days]));
   const statements = [
     db.prepare(`INSERT INTO contacts_book_entries (id,owner_key,name,phones,emails,organization,title,address,group_label,memo,google_account_id,google_resource_name,google_etag,local_dirty,deleted,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)
@@ -257,7 +258,7 @@ async function writeEntry(db, { id, ownerKey, entry, dirty, google = null, now =
   }
   await db.batch(statements);
 }
-async function upsertOwner(db, actor, now = new Date().toISOString()) {
+export async function upsertOwner(db, actor, now = new Date().toISOString()) {
   const keys = personKeysOf(actor);
   await db.prepare(`INSERT INTO contacts_book_owners (owner_key,email,person_keys,updated_at) VALUES (?,?,?,?) ON CONFLICT(owner_key) DO UPDATE SET email=excluded.email,person_keys=excluded.person_keys,updated_at=excluded.updated_at`).bind(actor.userId, actor.email, JSON.stringify(keys), now).run();
   const rows = (await db.prepare(`SELECT * FROM contacts_book_owners WHERE owner_key IN (${inList(keys)}) ORDER BY (google_account_id IS NULL), updated_at DESC`).bind(...keys).all()).results || [];
@@ -623,6 +624,8 @@ export async function handleContacts(request, env) {
   if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: '허용되지 않은 요청입니다.', code: 'ORIGIN_DENIED' }, 403);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   if (!env.DB) return json({ error: '데이터베이스가 연결되지 않았습니다.', code: 'DB_UNAVAILABLE' }, 503);
+  // EKODI-CMD-AUTH-12485: 외부 AI 위임 토큰은 위임 권한을 확인하는 명령 게이트웨이(/api/ekodi/commands)로만 접근한다.
+  if (delegatedClientFromClaims(bearerTokenClaims(request)).kind === 'delegated') return json({ error: '외부 AI 연결은 에코디 명령 경로와 위임 권한으로만 주소록을 사용할 수 있습니다.', code: 'DELEGATED_TOKEN_USE_COMMAND_GATEWAY' }, 403);
   const actor = await mailActor(request, env);
   if (!actor) return json({ error: '로그인이 필요합니다.', code: 'AUTH_REQUIRED' }, 401);
   await ensureContactsSchema(env.DB);
