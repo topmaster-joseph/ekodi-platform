@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { findDuplicates, mergeEntries, normPhone } from '/my/contacts/dupes.js?v=20261213-contacts-dupes-16';
+import { mountCommand } from '/my/contacts/command.js?v=20261214-contacts-command-1';
 import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-dupes-16';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
@@ -43,7 +44,10 @@ function selectTab(name){
   document.querySelectorAll('[data-panel]').forEach(p=>{p.hidden=p.dataset.panel!==name});
   if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
   if(name==='care')loadCare().catch(e=>status('notice',e.message,'err'));
+  if(name==='command')commandTab().open();
 }
+// EKODI-CMD-AUTH-12485: 「에코디 명령」 탭 — 등록 규칙과 명령 등록(/api/ekodi/*)
+let cmdTab=null;function commandTab(){return cmdTab||(cmdTab=mountCommand({sb,onSaved:()=>load().catch(()=>{})}))}
 const dday=n=>n===0?'오늘':n<0?`D+${-n}`:`D-${n}`;
 const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return `${m}월 ${d}일`+(new Date(Date.UTC(y,m-1,d)).getUTCDay()===0?'(일)':'')};
 function eventText(e){const base=e.label||KIND[e.kind]||'기념일';return `${base} ${e.calendar==='lunar'?'음력 ':''}${e.leap?'윤':''}${e.month}/${e.day}${e.year?` (${e.year})`:''}`}
@@ -405,7 +409,7 @@ async function start(){
   if(!signedIn){status('notice','로그인하면 내 주소록이 열립니다. 주소록은 본인만 볼 수 있습니다.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
   const q=new URLSearchParams(location.search);
   try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');return}
-  const initial=['upcoming','list','care','google'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
+  const initial=['upcoming','list','care','google','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
   if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
   else selectTab(initial);

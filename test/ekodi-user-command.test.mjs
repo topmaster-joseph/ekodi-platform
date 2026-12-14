@@ -38,27 +38,39 @@ function installAuth() {
 const req = (method, path, token, body, extra = {}) => new Request(`https://ekodi.kr${path}`, { method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...extra }, body: body ? JSON.stringify(body) : undefined });
 const call = async (env, ...a) => { const r = await handleUserCommand(req(...a), env); return { status: r.status, body: await r.json() }; };
 
-test('rule helpers: name format, phones, dates, memo append', () => {
-  assert.equal(formatRegistrationName({ country: '우즈베키스탄', name: '테스트', note: '유학생' }), '우즈베키스탄.테스트.유학생');
-  assert.equal(formatRegistrationName({ country: 'A.B', name: 'x' }), 'A·B.x');
+test('rule helpers: four name formats, region prefix, phones, dates, memo', () => {
+  const N = i => formatRegistrationName(i).name;
+  assert.equal(N({ category: 'foreigner', country: '우즈베키스탄', name: '테스트', note: '유학생' }), '우즈베키스탄.테스트.유학생');
+  assert.equal(N({ category: 'business', org: '가나상회', name: '홍길동', title: '대표', businessAddress: '전남 무안군 청계면 어딘가로 1' }), '상인.가나상회.홍길동.대표');
+  // 접두어 중복 방지
+  assert.equal(N({ category: 'business', org: '상인.가나상회', name: '홍길동', title: '대표', businessAddress: '전라남도 무안군 청계면 1' }), '상인.가나상회.홍길동.대표');
+  assert.equal(N({ category: 'business', org: '다라컨설팅', name: '김갑', title: '대표', businessAddress: '광주광역시 서구 1' }), '다라컨설팅.김갑.대표');
+  // 사업장 주소 불명 → 접두어 없이, 경고
+  const unknown = formatRegistrationName({ category: 'business', org: '마바', name: '이을', title: '' });
+  assert.equal(unknown.name, '마바.이을'); assert.ok(unknown.warnings.includes('BUSINESS_ADDRESS_UNKNOWN_NO_REGION_PREFIX'));
+  // 청계면 거주자라도 기관은 접두어 없음(사업장 기준, 업체만)
+  assert.equal(N({ category: 'organization', org: '무안군청', name: '박병', title: '주무관', businessAddress: '전남 무안군 청계면' }), '무안군청.박병.주무관');
+  assert.equal(N({ category: 'foreigner', country: 'A.B', name: 'x' }), 'A·B.x');
   assert.equal(normalizePhone('+82 10-0000-1111'), '01000001111');
   assert.equal(isYYMMDD('261214'), true); assert.equal(isYYMMDD('261332'), false);
-  const r = applyContactRule('country-name-note', { country: '우즈베키스탄', name: '테스트', note: '유학생', profile: '근무 가능 시간 주말', phones: [{ value: SELF, owner: 'self' }, { value: OTHER, owner: 'other' }], logs: [{ date: '261214', kind: 'received', text: '연락처 접수' }] });
+  const r = applyContactRule('country-name-note', { category: 'business', org: '가나상회', name: '홍길동', title: '대표', businessAddress: '전남 무안군 청계면 1', email: 'a@example.test', fax: '061-000-0000', phones: [{ value: SELF, owner: 'self' }, { value: OTHER, owner: 'other' }], logs: [{ date: '261214', kind: 'received', text: '명함 정보 접수.' }] });
   assert.deepEqual(r.entry.phones.map(p => p.value), ['01000001111']);
   assert.ok(r.warnings.includes('NON_SELF_PHONE_EXCLUDED'));
-  assert.equal(r.entry.memo, '우즈베키스탄.테스트.유학생\n근무 가능 시간 주말\n261214 [정보접수] 연락처 접수');
+  assert.equal(r.entry.memo, '상인.가나상회.홍길동.대표\n전남 무안군 청계면 1, a@example.test, 팩스 061-000-0000\n261214 명함 정보 접수.');
+  assert.equal(r.entry.organization, '가나상회'); assert.equal(r.entry.emails[0].value, 'a@example.test');
   assert.deepEqual(applyContactRule('country-name-note', { name: 'x', logs: [{ date: '2612', text: 'y' }] }).errors, ['INVALID_LOG_DATE']);
-  const a = appendLogLines('L1\nL2\n261214 [정보접수] 연락처 접수', [{ date: '261214', kind: 'received', text: '연락처 접수' }, { date: '261220', kind: 'meeting', text: '첫 만남' }]);
-  assert.equal(a.memo, 'L1\nL2\n261214 [정보접수] 연락처 접수\n261220 [만남] 첫 만남');
+  const a = appendLogLines('L1\nL2\n261214 명함 정보 접수.', [{ date: '261214', text: '명함 정보 접수.' }, { date: '261220', text: '사업 관련 협의.' }]);
+  assert.equal(a.memo, 'L1\nL2\n261214 명함 정보 접수.\n261220 사업 관련 협의.');
   assert.equal(a.added.length, 1);
 });
 
-test('duplicate classification separates same person and homonyms', () => {
+test('duplicates are never merged automatically', () => {
   const entries = [{ id: '1', name: '한국.홍길동.교회', phones: [{ value: '01000001111' }] }, { id: '2', name: '일본.홍길동', phones: [] }];
-  assert.equal(classifyDuplicate(entries, { name: '미국.새사람', phones: [{ value: '010-0000-1111' }] }).decision, 'SAME_PERSON');
-  const homonym = classifyDuplicate(entries, { name: '중국.홍길동', phones: [{ value: '01099998888' }] });
+  const samePhone = classifyDuplicate(entries, { name: '미국.새사람', phones: [{ value: '010-0000-1111' }] });
+  assert.equal(samePhone.decision, 'NEEDS_CONFIRMATION'); assert.equal(samePhone.reason, 'SAME_PHONE');
+  const homonym = classifyDuplicate(entries, { name: '중국.홍길동', personName: '홍길동', phones: [{ value: '01099998888' }] });
   assert.equal(homonym.decision, 'NEEDS_CONFIRMATION'); assert.equal(homonym.reason, 'POSSIBLE_HOMONYM');
-  assert.equal(classifyDuplicate(entries, { name: '중국.새사람', phones: [] }).decision, 'NEW');
+  assert.equal(classifyDuplicate(entries, { name: '중국.새사람', personName: '새사람', phones: [] }).decision, 'NEW');
 });
 
 test('intent parsing and principal classification', () => {
@@ -85,7 +97,7 @@ test('end-to-end: auth, rule, create, re-read, idempotency, isolation, delegatio
     r = await call(env, 'POST', '/api/ekodi/contact-rules', A, { preset: 'country-name-note' });
     assert.equal(r.body.preset, 'country-name-note');
 
-    const input = { country: '우즈베키스탄', name: '테스트', note: '유학생', profile: '인물정보', phones: [{ value: SELF, owner: 'self' }, { value: OTHER, owner: 'other' }], logs: [{ date: '261214', kind: 'received', text: '연락처 확인' }] };
+    const input = { category: 'foreigner', country: '우즈베키스탄', name: '테스트', note: '유학생', profile: '인물정보', phones: [{ value: SELF, owner: 'self' }, { value: OTHER, owner: 'other' }], logs: [{ date: '261214', kind: 'received', text: '연락처 확인' }] };
     r = await call(env, 'POST', '/api/ekodi/commands', A, { text: '에코디 주소록에 등록해줘', input }, { 'idempotency-key': 'k1' });
     assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.state, 'verified'); assert.equal(r.body.result.verification.verified, true);
     const entryId = r.body.result.entryId; const taskId = r.body.taskId;
@@ -94,19 +106,31 @@ test('end-to-end: auth, rule, create, re-read, idempotency, isolation, delegatio
     assert.equal(again.body.duplicate, true); assert.equal(again.body.taskId, taskId);
     const rows = env.DB.raw.prepare('SELECT * FROM contacts_book_entries').all();
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].memo, '우즈베키스탄.테스트.유학생\n인물정보\n261214 [정보접수] 연락처 확인');
+    assert.equal(rows[0].memo, '우즈베키스탄.테스트.유학생\n인물정보\n261214 연락처 확인');
     assert.equal(rows[0].group_label, '우즈베키스탄');
     assert.equal(rows[0].phones, JSON.stringify([{ value: '01000001111', label: 'mobile' }]));
     // 원장에 개인정보 없음
     const ledger = JSON.stringify(env.DB.raw.prepare('SELECT * FROM ekodi_user_commands').all());
     for (const pii of ['테스트', '01000001111', '인물정보']) assert.ok(!ledger.includes(pii), `ledger leaks ${pii}`);
-    // 같은 번호 재등록 → 기존 연락처에 기록만 추가
+    // 같은 번호 재등록 → 자동 병합하지 않고 확인 단계, 확인 후 기록만 추가
     r = await call(env, 'POST', '/api/ekodi/commands', A, { intent: 'contacts.create', input: { ...input, logs: [{ date: '261220', kind: 'meeting', text: '첫 만남' }] } }, { 'idempotency-key': 'k2' });
-    assert.equal(r.body.result.action, 'memo_appended'); assert.equal(r.body.result.entryId, entryId);
-    assert.ok(env.DB.raw.prepare('SELECT memo FROM contacts_book_entries').get().memo.endsWith('\n261220 [만남] 첫 만남'));
+    assert.equal(r.body.state, 'human_gate'); assert.equal(r.body.code, 'SAME_PHONE'); assert.equal(r.body.result.candidates[0].id, entryId);
+    r = await call(env, 'POST', '/api/ekodi/commands', A, { intent: 'contacts.append', input: { targetId: entryId, logs: [{ date: '261220', text: '첫 만남' }] } }, { 'idempotency-key': 'k2b' });
+    assert.equal(r.body.result.action, 'memo_appended');
+    assert.ok(env.DB.raw.prepare('SELECT memo FROM contacts_book_entries').get().memo.endsWith('\n261220 첫 만남'));
+    assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM contacts_book_entries').get().n, 1);
+    // 여러 명은 각각 독립 등록
+    r = await call(env, 'POST', '/api/ekodi/commands', A, { intent: 'contacts.create', input: { contacts: [
+      { category: 'business', org: '가나상회', name: '갑', title: '대표', businessAddress: '전남 무안군 청계면 1', phones: [{ value: '010-0000-4444', owner: 'self' }] },
+      { category: 'business', org: '다라컨설팅', name: '을', title: '대표', businessAddress: '광주 서구', phones: [{ value: '010-0000-5555', owner: 'self' }] },
+    ] } }, { 'idempotency-key': 'kb' });
+    assert.equal(r.body.state, 'verified'); assert.equal(r.body.result.items.length, 2);
+    const names = env.DB.raw.prepare('SELECT name FROM contacts_book_entries ORDER BY name').all().map(x => x.name);
+    assert.ok(names.includes('상인.가나상회.갑.대표') && names.includes('다라컨설팅.을.대표'));
+    env.DB.raw.prepare("DELETE FROM contacts_book_entries WHERE name<>'우즈베키스탄.테스트.유학생'").run();
     // 동명이인 → 사람 확인 단계
     r = await call(env, 'POST', '/api/ekodi/commands', A, { intent: 'contacts.create', input: { ...input, phones: [{ value: '010-0000-3333', owner: 'self' }] } }, { 'idempotency-key': 'k3' });
-    assert.equal(r.body.state, 'human_gate'); assert.ok(!JSON.stringify(r.body.result.candidates).includes('테스트'));
+    assert.equal(r.body.state, 'human_gate'); assert.equal(r.body.result.candidates[0].name, '우즈베키스탄.테스트.유학생');
     // 검증 재조회
     r = await call(env, 'POST', `/api/ekodi/commands/${taskId}/verify`, A, {});
     assert.equal(r.body.present, true);
@@ -150,4 +174,37 @@ test('CLI never accepts personal data or tokens as arguments', () => {
   assert.match(src, /idempotency-key/);
   assert.match(src, /0o600/);
   assert.doesNotMatch(src, /--token|--phone|--password/);
+});
+
+test('contacts page has an owner-session 에코디 명령 tab wired to the command gateway', async () => {
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  const cmd = readFileSync(new URL('../my/contacts/command.js', import.meta.url), 'utf8');
+  assert.match(html, /data-tab="command"/);
+  assert.match(html, /data-panel="command"/);
+  assert.match(app, /mountCommand\(\{sb,/);
+  assert.match(app, /'google','command'\]\.includes/);
+  assert.match(cmd, /'idempotency-key':pendingKey/);
+  assert.match(cmd, /owner:'self'/);
+  assert.doesNotMatch(cmd, /localStorage|sessionStorage|console\.log/);
+  const { previewName, previewMemo, todayYYMMDD } = await import('../my/contacts/command.js');
+  assert.equal(previewName({ category: 'foreigner', country: '우즈베키스탄', name: '테스트', note: '유학생' }), '우즈베키스탄.테스트.유학생');
+  assert.equal(previewName({ category: 'business', org: '상인.가나', name: '갑', title: '대표', businessAddress: '전남 무안군 청계면' }), '상인.가나.갑.대표');
+  assert.equal(previewMemo({ category: 'foreigner', country: 'A', name: 'B', note: '', profile: 'P', logDate: '261214', logText: '첫 만남' }), 'A.B\nP\n261214 첫 만남');
+  assert.equal(todayYYMMDD(Date.UTC(2026, 11, 14, 16)), '261215');
+});
+
+test('screen preview and server rule produce the same name and memo', async () => {
+  const { previewName, previewMemo } = await import('../my/contacts/command.js');
+  const cases = [
+    { category: 'business', org: '상인. 가나상회', name: '갑', title: '대표', businessAddress: '전라남도 무안군 청계면 1', email: 'a@example.test', fax: '061', profile: '오전 근무', logDate: '261214', logText: '명함 정보 접수.' },
+    { category: 'business', org: '다라', name: '을', title: '', businessAddress: '', profile: '', logDate: '261214', logText: '' },
+    { category: 'organization', org: '기관', name: '병', title: '팀장', businessAddress: '무안군 청계면', email: '', fax: '', profile: 'p', logDate: '261220', logText: '협의.' },
+    { category: 'foreigner', country: '우즈베키스탄', name: '정', note: '유학생', profile: '근무 가능 시간 주말', logDate: '261214', logText: '연락처 및 근무 가능 시간 확인' },
+  ];
+  for (const f of cases) {
+    const server = applyContactRule('country-name-note', { ...f, logs: f.logText ? [{ date: f.logDate, text: f.logText }] : [] });
+    assert.equal(previewName(f), server.entry.name);
+    assert.equal(previewMemo(f), server.entry.memo);
+  }
 });
