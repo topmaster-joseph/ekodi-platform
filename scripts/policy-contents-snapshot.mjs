@@ -56,15 +56,19 @@ export async function buildSnapshot({ fetchImpl = fetch, oc = process.env.LAW_GO
       try {
         const q = new URL('https://www.law.go.kr/DRF/lawSearch.do');
         q.search = new URLSearchParams({ OC: oc, target: 'law', type: 'JSON', query: name, display: '20' }).toString();
-        const res = await fetchImpl(q, { signal: AbortSignal.timeout(20000) });
+        // 법제처는 등록된 도메인으로 호출 주체를 확인하므로 에코디 공식 주소를 밝힌다(IP는 GitHub 실행기라 고정 불가).
+        const res = await fetchImpl(q, { headers: { referer: 'https://ekodi.kr/policy', origin: 'https://ekodi.kr', 'user-agent': 'EKODI-Policy-Snapshot/1 (+https://ekodi.kr/policy)' }, signal: AbortSignal.timeout(20000) });
         if (!res.ok) { error = 'http_' + res.status; break; }
-        const hit = normalizeLawSearch(await res.json(), name);
+        const body = await res.json();
+        // 인증 실패도 HTTP 200 + {result,msg}로 온다(2026-12-14 운영 확인): 0건 일치가 아니라 오류로 기록한다.
+        if (body && !body.LawSearch && body.result) { error = 'rejected'; lawApi.message = String(body.result).slice(0, 80); break; }
+        const hit = normalizeLawSearch(body, name);
         if (hit) found.set(name, hit);
       } catch (e) { error = e?.name || 'error'; break; }
       await sleep(1000);
     }
     for (const it of items) if (it.lawSearchUrl) { const h = found.get(lawName(it.title)); if (h) it.law = { ...h, checkedAt: now().toISOString() }; }
-    lawApi = { status: error ? 'error:' + error : 'ok', matched: found.size, looked: lawApi.looked };
+    lawApi = { status: error ? 'error:' + error : 'ok', matched: found.size, looked: lawApi.looked, ...(lawApi.message ? { message: lawApi.message } : {}) };
   }
   return {
     schema: CONTENTS_SNAPSHOT_SCHEMA, generatedAt: now().toISOString(), source: 'korea.kr stateCouncil briefing via ekodi.kr/cabinet',
