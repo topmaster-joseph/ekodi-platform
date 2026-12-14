@@ -77,6 +77,13 @@ async function verifyTurnKey(uid,secret){
   const hasTurn=Array.isArray(payload?.iceServers)&&payload.iceServers.some(server=>[].concat(server?.urls||[]).some(url=>/^turns?:/.test(String(url))));
   if(!response.ok||!hasTurn)fail(`TURN credential probe failed (${response.status}).`);
 }
+// A key whose secret could not be stored is useless (its secret is shown only once): remove it.
+async function deleteTurnKey(uid){
+  for(const [,token] of tokenCandidates){
+    const response=await fetch(`${cloudflareApi}/accounts/${accountId}/calls/turn_keys/${encodeURIComponent(uid)}`,{method:'DELETE',headers:{authorization:`Bearer ${token}`}}).catch(()=>null);
+    if(response?.ok)return;
+  }
+}
 async function provisionTurn(existing){
   if(turnSecrets.every(name=>existing.includes(name))){
     console.log('Realtime TURN Worker secrets already exist; preserving current credentials.');
@@ -86,8 +93,13 @@ async function provisionTurn(existing){
     const created=await createTurnKey();
     if(!/^[a-f0-9]{32}$/i.test(created.uid)||created.secret.length<32)fail('Invalid TURN credential shape.');
     await verifyTurnKey(created.uid,created.secret);
-    putSecret('REALTIME_TURN_KEY_ID',created.uid);
-    putSecret('REALTIME_TURN_KEY_API_TOKEN',created.secret);
+    try{
+      putSecret('REALTIME_TURN_KEY_ID',created.uid);
+      putSecret('REALTIME_TURN_KEY_API_TOKEN',created.secret);
+    }catch(error){
+      await deleteTurnKey(created.uid);
+      throw error;
+    }
     console.log(`Realtime TURN credential provisioned from ${created.source}; ICE credential probe passed.`);
   }catch(error){
     // TURN improves reachability but is not required: media still works over STUN.
@@ -109,7 +121,6 @@ async function waitForHealth(attempts=18){
 async function provision(){
   if(!accountId||!workerToken||tokenCandidates.length===0)fail('Cloudflare account and scoped credentials are required.');
   const existing=wrangler(['secret','list','--config',config]);
-  await provisionTurn(existing);
   if(requiredSecrets.every(name=>existing.includes(name))){
     console.log('Realtime SFU Worker secrets already exist; preserving current credentials.');
     return;
@@ -123,6 +134,13 @@ async function provision(){
 }
 async function main(){
   if(process.argv.includes('--check')){console.log('Realtime SFU provisioner contract OK.');return}
+  // Runs after the production release is promoted: Worker secrets can only be changed while the
+  // latest uploaded version is the deployed one.
+  if(process.argv.includes('--turn')){
+    if(!accountId||!workerToken||tokenCandidates.length===0)fail('Cloudflare account and scoped credentials are required.');
+    await provisionTurn(wrangler(['secret','list','--config',config]));
+    return;
+  }
   if(process.argv.includes('--verify')){
     const health=await waitForHealth();
     if(!health)fail('Realtime production health did not report providerConfigured=true.');

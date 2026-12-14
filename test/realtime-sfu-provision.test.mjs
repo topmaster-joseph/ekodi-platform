@@ -28,3 +28,12 @@ test('TURN relay key is provisioned once, verified, stored only as secrets and n
   assert.match(source, /Sessions keep STUN-only fallback/, 'TURN failure never breaks the release');
   assert.doesNotMatch(source, /console\.log\([^\n]*created\.(uid|secret)/);
 });
+
+test('TURN secrets are stored after the production release is promoted', () => {
+  const turn = workflow.indexOf('Provision Cloudflare Realtime TURN relay if needed');
+  const promote = workflow.indexOf('Guarded 0-percent Control candidate then promote');
+  const verify = workflow.indexOf('Verify Realtime SFU production health');
+  assert.ok(promote > 0 && turn > promote && turn < verify);
+  assert.match(source, /process\.argv\.includes\('--turn'\)/);
+  assert.match(source, /deleteTurnKey\(created\.uid\)/, 'a key whose secret could not be stored is removed');
+});

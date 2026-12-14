@@ -1288,6 +1288,8 @@ jobs:
           done
           echo "Canonical telemetry API version missing or stale" >&2
           exit 1
+      - name: Provision Cloudflare Realtime TURN relay if needed
+        run: node scripts/provision-realtime-sfu.mjs --turn
       - name: Verify Realtime SFU production health
         run: node scripts/provision-realtime-sfu.mjs --verify
       - name: Record recovery point
