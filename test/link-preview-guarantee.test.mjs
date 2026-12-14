@@ -60,3 +60,13 @@ test('routes that answer before finalize are covered by the outer wrapper, once'
   assert.equal(calls, 1);
   assert.equal(res.headers.get('x-ekodi-link-preview'), 'EKODI-LINK-PREVIEW-001');
 });
+
+test('satellite workers behind the edge traffic shield get missing preview tags too', async () => {
+  const { withEdgeTrafficShield } = await import('../edge-traffic-shield.js');
+  const worker = withEdgeTrafficShield({ fetch: async () => new Response('<html><head><title>사역소식</title></head><body></body></html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }) }, { service: 'ministry-news' });
+  const res = await worker.fetch(new Request('https://ekodi.kr/sosik', { headers: { 'user-agent': 'Mozilla/5.0 Chrome/131' } }), {}, {});
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('x-ekodi-link-preview'), 'EKODI-LINK-PREVIEW-001');
+  const api = await withEdgeTrafficShield({ fetch: async () => Response.json({ ok: true }) }, { service: 'ministry-news' }).fetch(new Request('https://ekodi.kr/sosik/api/items'), {}, {});
+  assert.equal(api.headers.get('x-ekodi-link-preview'), null);
+});
