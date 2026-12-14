@@ -39,6 +39,10 @@ function mapPath(pathname){
   const catalog=pathname.match(/^\/api\/insurance\/admin\/network\/catalog\/(off_[a-z0-9-]+)$/i);if(catalog)return`/api/internal/network/catalog/${catalog[1]}`;
   if(pathname===`${PREFIX}/network/funnel`)return'/api/internal/network/funnel';
   const outcome=pathname.match(/^\/api\/insurance\/admin\/network\/outcomes\/(con_[a-z0-9-]+)$/i);if(outcome)return`/api/internal/network/outcomes/${outcome[1]}`;
+  if(pathname===`${PREFIX}/obligations`)return'/api/internal/obligations';
+  const obligation=pathname.match(/^\/api\/insurance\/admin\/obligations\/(obl_[a-z0-9-]{3,80})(\/events)?$/);if(obligation)return`/api/internal/obligations/${obligation[1]}${obligation[2]||''}`;
+  if(pathname===`${PREFIX}/connector-health`)return'/api/internal/connector-health';
+  const health=pathname.match(/^\/api\/insurance\/admin\/connector-health\/(cnx_[a-z0-9-]+)$/i);if(health)return`/api/internal/connector-health/${health[1]}`;
   return'';
 }
 function adminStatusToApi(value){return value==='working'?'reviewing':value}
