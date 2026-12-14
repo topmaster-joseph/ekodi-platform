@@ -16,10 +16,13 @@ test('사이트관리 goes to the site My page admin tab (church, mission)', () 
   assert.equal(siteAdminHubPath('cgma'), '');
 });
 
-test('church hub carries every admin menu (common first) and filters by role', () => {
+test('church hub carries only church dedicated menus, links common menus once, and filters by role', () => {
   const all = siteAdminHubMenu('ekodi-church', { platformAdmin: true });
-  assert.deepEqual(keys(all).sort(), CHURCH_ADMIN_MENU.flatMap((g) => g.tabs.map((t) => t.key)).sort());
-  assert.equal(all.groups[0].id, 'services');
+  // SITE-MY-DEDICATED-ONLY-001 (2026-12-14 소유자 지시): 마이페이지에는 전용메뉴만, 공통메뉴는 관리자 화면 링크 하나.
+  assert.deepEqual(keys(all).sort(), CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)).sort());
+  for (const common of ['services', 'access', 'chrome']) assert.ok(!keys(all).includes(common), common);
+  assert.ok(keys(all).includes('publishing'));
+  assert.equal(all.commonHref, '/ekodichurch/admin/services');
   for (const i of all.groups.flatMap((g) => g.items)) {
     if (i.key === 'worship') { assert.equal(i.top, true); assert.equal(i.href, '/ekodichurch/my/?tab=prep'); }
     else assert.equal(i.href, `/ekodichurch/admin/${i.key}?embed=my`);
@@ -32,7 +35,9 @@ test('church hub carries every admin menu (common first) and filters by role', (
 
 test('mission hub uses mission admin pages and the prep room', () => {
   const m = siteAdminHubMenu('ekodimission', { role: 'tenant_admin' });
-  assert.ok(keys(m).includes('services') && keys(m).includes('publishing') && keys(m).includes('activities'));
+  assert.ok(!keys(m).includes('services') && keys(m).includes('publishing') && keys(m).includes('activities'));
+  assert.equal(m.commonHref, '/ekodimission/admin/services');
+  assert.deepEqual(m.groups.map((g) => g.id), ['mission', 'channels']);
   const sat = m.groups.flatMap((g) => g.items).find((i) => i.key === 'saturday');
   assert.equal(sat.href, '/ekodimission/prep/'); assert.equal(sat.top, true);
   assert.ok(m.groups.flatMap((g) => g.items).filter((i) => !i.top).every((i) => /^\/ekodimission\/admin\/[a-z-]+\?embed=my$/.test(i.href)));
