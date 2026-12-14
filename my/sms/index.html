@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/sms/styles.css?v=20261210-sms-quick-2">
+  <link rel="stylesheet" href="/my/sms/styles.css?v=20261214-sms-macro-1">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="sms-bridge">
   <header class="topbar my-comfort-header">
@@ -28,8 +28,23 @@
     <p id="notice" class="sms-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
     <a id="loginLink" class="primary sms-login" hidden href="/my/">로그인하고 시작하기</a>
 
+    <section id="easy" class="sms-card" aria-labelledby="easyTitle">
+      <h2 id="easyTitle">가장 쉬운 연결: Play 스토어 자동화 앱</h2>
+      <p>국내 안드로이드에서는 Google Play 프로텍트(강화된 사기 방지)가 웹에서 받은 문자 앱의 설치를 막습니다. Play 스토어의 <strong>MacroDroid</strong>로 휴대폰 '메시지' 알림을 내 에코디 주소로 보내면 휴대폰 보안 설정을 바꾸지 않고 연결됩니다.</p>
+      <a id="macroDroidLink" class="primary sms-big" href="https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid" rel="noopener noreferrer">Play 스토어에서 MacroDroid 받기</a>
+      <ol class="sms-steps">
+        <li>아래 <strong>휴대폰 연결</strong>에서 <strong>내 문자 주소 만들기</strong> → <strong>주소 복사</strong>.</li>
+        <li>MacroDroid → <strong>매크로 추가</strong> → 트리거 <strong>알림 → 알림 수신</strong> → 앱 <strong>메시지</strong> 선택. 알림 접근 권한을 허용합니다.</li>
+        <li>동작 <strong>HTTP 요청</strong> → 방식 <strong>POST</strong> → URL 칸에 복사한 주소를 붙여넣습니다.</li>
+        <li>본문(Body) 칸에서 <strong>…</strong>(매직 텍스트)를 눌러 <strong>알림 텍스트</strong>를 넣습니다. 보낸 사람도 받으려면 URL 끝에 <code>?from=</code>을 쓰고 이어서 <strong>알림 제목</strong>을 넣습니다.</li>
+        <li>매크로를 저장하고, 다른 휴대폰에서 문자를 한 통 보내면 아래 문자함에 나타납니다.</li>
+      </ol>
+      <p class="sms-fingerprint">MacroDroid는 에코디가 만든 앱이 아닙니다. 메뉴 이름은 앱 버전에 따라 조금 다를 수 있습니다. 인증번호는 에코디가 저장 전에 가립니다.</p>
+    </section>
+
     <section id="app" class="sms-card sms-app" aria-labelledby="appTitle">
       <h2 id="appTitle">에코디 문자앱 <small id="appVersion"></small></h2>
+      <p class="sms-status err">국내 안드로이드에서는 Google Play 프로텍트가 이 앱 설치를 막을 수 있습니다("기기 보호를 위해 앱 차단됨"). 그럴 때는 위의 MacroDroid 방법을 쓰세요.</p>
       <p>안드로이드 휴대폰에 설치하면 받은 문자가 내 에코디로 바로 들어옵니다. 문자를 보내거나 휴대폰 문자함을 읽지 않고, 인증번호는 휴대폰에서 먼저 가립니다.</p>
       <p id="appPending" class="sms-status">앱 설치 파일을 확인하고 있습니다.</p>
       <a id="appDownload" class="primary sms-big" hidden href="/my/sms/download/ekodi-sms.apk" download="ekodi-sms.apk">에코디 문자앱 내려받기 (안드로이드)</a>
@@ -64,12 +79,12 @@
         </div>
         <p id="testResult" class="sms-status" role="status" aria-live="polite"></p>
         <ol class="sms-steps">
-          <li>위의 <strong>에코디 문자앱</strong>을 설치합니다.</li>
-          <li>이 휴대폰에서 <strong>에코디 문자앱에 바로 연결</strong>을 누르고 앱에서 <strong>연결</strong> → <strong>문자 받기 허용</strong>.</li>
-          <li>앱의 <strong>테스트 문자 보내기</strong>를 누르면 아래 문자함에 바로 나타납니다.</li>
+          <li><strong>주소 복사</strong>를 누르고 MacroDroid의 HTTP 요청 URL 칸에 붙여넣습니다(위 "가장 쉬운 연결" 참고).</li>
+          <li>에코디 문자앱을 설치했다면 <strong>에코디 문자앱에 바로 연결</strong>을 눌러도 됩니다.</li>
+          <li><strong>테스트 문자 보내기</strong>를 누르면 아래 문자함에 바로 나타납니다.</li>
         </ol>
         <details class="sms-help"><summary>다른 문자 전달 앱을 쓰려면</summary>
-          <p>SMS Forwarder·IFTTT 같은 앱의 <strong>웹훅(Webhook) 주소</strong> 칸에 위 주소를 붙여넣으면 됩니다.</p>
+          <p>Tasker 같은 다른 자동화 앱도 위 주소로 <strong>POST</strong>하면 됩니다. 본문은 JSON(<code>{"from":"보낸 사람","text":"내용"}</code>), 폼, 또는 문자 내용만 보내도 됩니다. 보낸 사람은 주소 끝 <code>?from=</code>으로도 넘길 수 있습니다.</p>
         </details>
       </div>
       <ul id="deviceList" class="sms-devices" aria-label="연결된 휴대폰"></ul>

@@ -65,6 +65,9 @@ export function linkPreviewTags(found, pageUrl) {
   }
   meta('property', 'og:locale', 'ko_KR');
   meta('name', 'twitter:card', 'summary_large_image');
+  // A page without a canonical link gets one for its own clean URL (query and hash dropped), so search
+  // engines do not index ?utm=... variants separately. A declared canonical is never replaced.
+  if (!found.canonical && url) tags.push(`<link rel="canonical" href="${attr(url, 500)}">`);
   return tags.join('');
 }
 
