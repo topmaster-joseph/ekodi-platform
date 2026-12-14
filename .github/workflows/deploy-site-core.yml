@@ -206,6 +206,8 @@ on:
       - 'insurance-network-admin.css'
       - 'insurance-practice-admin.js'
       - 'insurance-practice-admin.css'
+      - 'insurance-obligations-admin.js'
+      - 'insurance-obligations-admin.css'
       - 'sites/ekodi-insurance/public/**'
       - 'sites/seonammedi/public/**'
       - 'test/seonammedi-live-html-proof.test.mjs'
