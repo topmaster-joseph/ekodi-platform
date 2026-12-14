@@ -23,6 +23,7 @@ const HEADER_SELECTORS=[
   'body > header',
   'body header:first-of-type'
 ];
+const INLINE_FIXED=[['position','fixed'],['top','0'],['left','0'],['right','0'],['width','100%'],['max-width','none'],['z-index','2147482000'],['box-sizing','border-box'],['transform','none']];
 let activeHeader=null;
 let spacer=null;
 let resizeObserver=null;
@@ -79,6 +80,7 @@ function detach(){
     activeHeader.classList.remove('ekodi-mobile-fixed-header');
     activeHeader.style.removeProperty('--ekodi-mobile-header-base-padding-top');
     activeHeader.removeAttribute('data-ekodi-mobile-fixed');
+    if(activeHeader.hasAttribute('data-ekodi-mobile-fixed-inline')){for(const [k] of INLINE_FIXED)activeHeader.style.removeProperty(k);activeHeader.removeAttribute('data-ekodi-mobile-fixed-inline');}
   }
   if(spacer){spacer.remove();spacer=null;}
   activeHeader=null;
@@ -93,6 +95,12 @@ function attach(header){
   header.style.setProperty('--ekodi-mobile-header-base-padding-top',computed.paddingTop||'0px');
   header.classList.add('ekodi-mobile-fixed-header');
   header.setAttribute('data-ekodi-mobile-fixed','true');
+  // A strict CSP (style-src without 'unsafe-inline') blocks the injected <style>, leaving a static header
+  // plus a spacer: double top gap. CSSOM writes are CSP-safe, so pin the header directly in that case.
+  if(getComputedStyle(header).position!=='fixed'){
+    for(const [k,v] of INLINE_FIXED)header.style.setProperty(k,v,'important');
+    header.setAttribute('data-ekodi-mobile-fixed-inline','true');
+  }
   spacer=document.createElement('div');
   spacer.setAttribute(SPACER_ATTR,'true');
   spacer.setAttribute('aria-hidden','true');
