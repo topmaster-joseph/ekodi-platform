@@ -168,3 +168,17 @@ body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!im
 .ct-why-phone{border-color:#c99a1c}.ct-why-email{border-color:#3d7fd1}.ct-why-name{border-color:#8a8f8a}
 .ct-setup input[type=checkbox],.ct-setup input[type=radio]{flex:0 0 auto!important;width:auto!important}
 .ct-dup-by label{white-space:nowrap}
+
+/* EKODI-CONTACTS-BOOK-020: 휴대폰 큰 글씨에서 넘치거나 세로로 깨지던 곳 */
+.ct-tabs{display:flex!important;flex-wrap:wrap}
+.ct-tabs button{flex:1 1 auto;min-width:0}
+.ct-subtabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ct-subtabs button{min-width:0;white-space:normal;word-break:keep-all}
+.ct-upcoming li.ct-empty{grid-template-columns:auto minmax(0,1fr)!important}
+.ct-upcoming li.ct-empty > :is(strong,small){grid-column:2;word-break:keep-all}
+.ct-upcoming li.ct-empty strong{writing-mode:horizontal-tb}
+#linkList li{display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:space-between}
+#linkList li > span:first-child{flex:1 1 220px;min-width:0}
+#linkList button{white-space:nowrap}
+.ct-main{max-width:100%;overflow-x:clip}
+.ct-main :is(.ct-row){flex-wrap:wrap}

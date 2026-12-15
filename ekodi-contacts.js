@@ -13,7 +13,8 @@ const PEOPLE_API = 'https://people.googleapis.com/v1';
 export const PERSON_FIELDS = 'names,emailAddresses,phoneNumbers,organizations,birthdays,events,biographies,addresses,metadata';
 export const UPDATE_FIELDS = 'names,emailAddresses,phoneNumbers,organizations,birthdays,events,biographies,addresses';
 export const EVENT_KINDS = Object.freeze({ birthday: '생일', anniversary: '결혼기념일', memorial: '기일', other: '기념일' });
-const MAX_ENTRIES = 5000;
+// 구글 계정 여러 개를 합치면 5,000명을 넘는다(2026-12-15 실측 6,265명+) — 목록이 이름순 5,000명에서 잘리던 문제.
+const MAX_ENTRIES = 20000;
 const MAX_PUSH_PER_RUN = 60;
 const MAX_PULL_PAGES = 2;
 const PULL_PAGE_SIZE = 150;

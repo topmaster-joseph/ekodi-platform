@@ -132,6 +132,13 @@ export function buildContentRegistry({ tracks = [], catalog = educationCatalog }
   return Object.freeze([...trackEntries(tracks), ...courseEntries(catalog)].map((entry) => Object.freeze(entry)));
 }
 
+// 교육자 이용권(무료). 에코디교육 등록 강사 명단(EDU_INSTRUCTOR_EMAILS, 관리자 등록)에 있는
+// 에코디 계정에만 부여한다. 학습 완료·자기 점수·구독 기간으로는 부여하지 않으며 결제와 연결되지 않는다.
+export const EDUCATOR_GRANTS = Object.freeze(['educator_teaching', 'educator_edit']);
+export function educatorGrants(instructor) {
+  return instructor && instructor.email ? [...EDUCATOR_GRANTS] : [];
+}
+
 // 서버 측 이용 판단. grants는 이후 3단계 이용권 체계에서 채워진다(지금은 비어 있음).
 export function evaluateContentUse(entry, purpose, grants = []) {
   if (!entry) return { allowed: false, reason: 'content_not_found' };
@@ -177,6 +184,12 @@ export async function handleLearningContent(url, { registry, respond, identify, 
       verificationStates: VERIFICATION_STATES,
       entries: entries.map(publicView),
     }, 200);
+  }
+  if (rest === 'grants') {
+    const who = await identify();
+    if (!who) return respond({ error: 'learning_auth_required' }, 401);
+    const grants = await resolveGrants(who);
+    return respond({ grants, educator: grants.length > 0, source: grants.length ? 'edu_registered_instructor' : null, paid: false }, 200);
   }
   const [rawId, action] = rest.split('/');
   const id = decodeURIComponent(rawId || '');

@@ -72,8 +72,12 @@ test('workers route both sites to the hub and serve its assets; main page links 
  assert.ok(worker.includes("['/ekodimission/assets/christmas-2026-cooperation.js','/christmas-2026-cooperation.js']"));assert.ok(worker.includes('EKODIMISSION_ASSETS.set(k,v)'));
  assert.ok(worker.includes("['/ekodimission/assets/christmas-2026-cooperation.css','/christmas-2026-cooperation.css']"));
  assert.ok(worker.includes("cooperationRoute(url.pathname)?.site==='church'"));
- // Church mirror routing waits for the shared entry-router PRs (#12293/#12296) to land; both sites link to the mission hub.
- for(const site of ['mission','church']){const html=renderMissionChristmas2026(catalog,{site});assert.ok(html.includes('href="/mission/christmas/2026/cooperation"'));}
+ const router=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
+ const start=router.indexOf('/^\\/church\\/christmas\\/2026(?:\\/cooperation');assert.ok(start>0,'church hub route in entry worker');
+ const re=new RegExp(router.slice(start+1,router.indexOf('$/.test(url.pathname)',start)+1));
+ for(const p of ['/church/christmas/2026','/church/christmas/2026/cooperation/','/church/christmas/2026/cooperation','/church/christmas/2026/cooperation/map'])assert.ok(re.test(p),p);
+ for(const p of ['/church/christmas/2026/','/church/christmas/2026/other','/church/christmas/2026/cooperation/admin'])assert.ok(!re.test(p),p);
+ for(const site of ['mission','church']){const html=renderMissionChristmas2026(catalog,{site});assert.ok(html.includes('href="/'+site+'/christmas/2026/cooperation"'));}
  readFileSync(new URL('../space/christmas-2026-cooperation.css',import.meta.url));readFileSync(new URL('../space/christmas-2026-prep-09.jpg',import.meta.url));
 });
 
