@@ -87,3 +87,11 @@ body[data-accounting-chrome="site"] main.giving-shell{width:min(1120px,calc(100%
 .giving-controls{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px;margin:8px 0}
 .giving-controls label{display:flex;align-items:center;gap:6px;margin:0;font-weight:700;font-size:.85rem;white-space:nowrap}
 .giving-controls select{flex:1;min-width:0;min-height:40px;padding:4px 8px;border:1px solid #c9d6ce;border-radius:10px;font-size:16px;background:#fff}
+
+/* 2026-12-16 총괄표 상시 표시 + 상세 버튼 */
+.giving-toggle{display:flex;gap:6px;min-width:0}
+.giving-toggle button{flex:1;min-height:40px;padding:0 10px;border:1px solid #c9d6ce;border-radius:10px;background:#fff;font-weight:700;font-size:.88rem;white-space:nowrap;cursor:pointer}
+.giving-toggle button[aria-expanded="true"]{background:#24553f;color:#fff;border-color:#24553f}
+.giving-more-panel{margin-top:10px;padding-top:6px;border-top:2px solid #e1e8e3}
+.giving-controls{grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr)}
+@media (max-width:420px){.giving-controls{grid-template-columns:1fr}}

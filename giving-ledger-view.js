@@ -8,8 +8,8 @@ const panels=document.getElementById('givingPanels');
 const status=document.getElementById('givingStatus');
 const synced=document.getElementById('givingSynced');
 const yearSelect=document.getElementById('accountingYear');
-const viewSelect=document.getElementById('givingView');
-if(!panels||!status||!synced||!viewSelect)return;
+const moreButtons=[...root.querySelectorAll('[data-giving-more]')];
+if(!panels||!status||!synced)return;
 const won=n=>n==null?'미정':Number(n).toLocaleString('ko-KR')+'원';
 const signed=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ko-KR')+'원';
 const dirText=d=>d==='in'?'수입':'지출';
@@ -38,7 +38,7 @@ function table(head,rows,numeric=[]){
   }
   return el('div',{class:'gl-block'},el('div',{class:'accounting-table-wrap gl-table'},t),list);
 }
-let data=null,active='summary',serial=0;
+let data=null,more='',serial=0;
 function render(){
   if(!data)return;
   const s=data.summary;
@@ -60,14 +60,15 @@ function render(){
     },
     flows:()=>{
       const rows=data.transactions.map(r=>({cls:r.dir==='out'?'out':'',cells:[r.date,dirText(r.dir),r.account,r.name,won(r.amount),r.status||'']}));
+      for(const p of data.pledges.filter(p=>p.dir==='out'))rows.push({cls:'out',cells:[p.cycle||'',dirText(p.dir),p.account,p.name,won(p.amount),p.status||'']});
       const total=s.transactions;
       rows.push({cls:'total',cells:['합계','','','',`수입 ${won(total.income)} · 지출 ${won(total.expense)}`,signed(total.balance)]});
       const months=data.months.map(m=>({cells:[m.month,won(m.income),won(m.expense),signed(m.balance)]}));
-      return [el('h3',{},`${data.year}년 수입·지출 내역`),table(['일자','구분','계정','후원자·항목','금액','상태'],rows,[4]),el('h3',{},'월별 소계'),table(['월','수입','지출','소계'],months,[1,2,3])];
+      return [el('h3',{},`${data.year}년 수입·지출 내역`),table(['일자·주기','구분','계정','후원자·항목','금액','상태'],rows,[4]),el('h3',{},'월별 소계'),table(['월','수입','지출','소계'],months,[1,2,3])];
     },
     donors:()=>{
       const rows=data.donors.map(d=>({cells:[d.name,d.account,won(d.amount),d.type==='거래'?d.when:`약정 · ${d.when||''}`,d.status||'',d.note||'']}));
-      return [el('h3',{},'후원 명단'),table(['후원자','계정','금액','일자·주기','상태','비고'],rows,[2])];
+      return [el('h3',{},'후원내역'),table(['후원자','계정','금액','일자·주기','상태','비고'],rows,[2])];
     },
     pledges:()=>{
       const rows=data.pledges.map(p=>({cls:p.dir==='out'?'out':'',cells:[dirText(p.dir),p.account,p.name,won(p.amount),p.cycle||'',p.status||'',p.note||'']}));
@@ -85,8 +86,10 @@ function render(){
       return out;
     },
   };
-  panels.replaceChildren(el('div',{role:'tabpanel'},...views[active]()));
-  viewSelect.value=active;
+  const parts=[el('div',{class:'giving-summary'},...views.summary())];
+  if(more&&views[more])parts.push(el('div',{class:'giving-more-panel'},...views[more]()));
+  panels.replaceChildren(...parts);
+  moreButtons.forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.givingMore===more)));
 }
 async function load(year){
   const id=++serial;
@@ -125,7 +128,7 @@ function dedupeLogin(){
 }
 dedupeLogin();
 {const mo=new MutationObserver(dedupeLogin);mo.observe(document.body,{childList:true,subtree:true});setTimeout(()=>mo.disconnect(),8000);}
-viewSelect.addEventListener('change',()=>{active=viewSelect.value;render()});
+moreButtons.forEach(b=>b.addEventListener('click',()=>{more=more===b.dataset.givingMore?'':b.dataset.givingMore;render();if(more)panels.querySelector('.giving-more-panel')?.scrollIntoView({behavior:'smooth',block:'start'})}));
 if(yearSelect)yearSelect.addEventListener('change',()=>load(yearSelect.value));
 load('');
 })();
