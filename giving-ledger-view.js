@@ -56,7 +56,7 @@ function render(){
         ...data.years.filter(y=>y.year===data.year).map(y=>({cells:[`${y.year}년 ${y.kind}`,won(y.income),won(y.expense),signed(y.balance)]})),
       ];
       const acc=data.accounts.map(a=>({cells:[dirText(a.dir),a.account,`${a.count}건`,won(a.amount)]}));
-      return [cards,el('h3',{},'총괄표'),table(['구분','수입','지출','차액'],rows,[1,2,3]),el('h3',{},'계정별 장부 합계'),table(['구분','계정','건수','금액'],acc,[2,3])];
+      return [el('h3',{},'총괄표'),table(['구분','수입','지출','차액'],rows,[1,2,3]),el('h3',{},'계정별 장부 합계'),table(['구분','계정','건수','금액'],acc,[2,3])];
     },
     flows:()=>{
       const rows=data.transactions.map(r=>({cls:r.dir==='out'?'out':'',cells:[r.date,dirText(r.dir),r.account,r.name,won(r.amount),r.status||'']}));
@@ -93,7 +93,7 @@ function render(){
 }
 async function load(year){
   const id=++serial;
-  status.textContent='원장을 불러오는 중입니다.';status.dataset.error='false';
+  status.hidden=false;status.textContent='원장을 불러오는 중입니다.';status.dataset.error='false';
   try{
     const q=new URLSearchParams();if(/^20\d{2}$/.test(year||''))q.set('year',year);
     const res=await fetch('/giving-ledger/'+encodeURIComponent(workspace)+(q.toString()?'?'+q:''),{headers:{accept:'application/json'},cache:'no-store'});
@@ -105,7 +105,7 @@ async function load(year){
       const years=[...new Set([body.year,...(body.availableYears||[]),...[...yearSelect.options].map(o=>o.value)])].filter(v=>/^20\d{2}$/.test(v)).sort().reverse();
       yearSelect.replaceChildren(...years.map(v=>{const o=el('option',{value:v},v+'년');o.selected=v===body.year;return o}));
     }
-    status.textContent=`${body.organization} · ${body.year}년 원장 기준`;
+    status.textContent='';status.hidden=true;
     synced.textContent=`원장 문서와 실시간 연동(최대 1분 지연) · 조회 ${new Date(body.syncedAt).toLocaleString('ko-KR')}`;
     render();
   }catch(e){
@@ -119,6 +119,9 @@ if(bank&&bankTotal){const reveal=()=>{if(/\d/.test(bankTotal.textContent||''))ba
 // 사이트 머리와 공통 셸이 각각 넣는 '로그인' 표시가 겹치면 하나만 남긴다.
 function dedupeLogin(){
   const seen=new Set();
+  const nodes=[...document.querySelectorAll('a,button')].filter(n=>!n.closest('main,footer,[data-ekodi-service-footer]'));
+  const loggedIn=nodes.some(n=>(n.textContent||'').replace(/\s+/g,'')==='로그아웃'&&n.getClientRects().length);
+  if(loggedIn)for(const n of nodes)if((n.textContent||'').replace(/\s+/g,'')==='로그인'){n.style.display='none';n.setAttribute('aria-hidden','true');}
   for(const n of document.querySelectorAll('a,button')){
     if(n.closest('main,footer,[data-ekodi-service-footer]'))continue;
     const t=(n.textContent||'').replace(/\s+/g,'');
