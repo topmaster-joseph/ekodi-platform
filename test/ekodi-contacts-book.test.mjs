@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261214-contacts-command-2/);
+  assert.match(html, /contacts\/styles\.css\?v=20261215-contacts-mobile-18/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -510,7 +510,7 @@ test('upgrade wiring: duplicate cleanup box, next-person in the blessing dialog,
   assert.match(html, /id="dupOpen"/);
   assert.match(html, /id="blessingNextPerson"/);
   const app = read('my/contacts/app.js');
-  assert.match(app, /\/my\/contacts\/dupes\.js\?v=20261213-contacts-dupby-17/);
+  assert.match(app, /\/my\/contacts\/dupes\.js\?v=20261213-contacts-mobile-18/);
   assert.match(app, /가장 가까운 기념일/);
   assert.match(app, /api\('\/api\/contacts\/bulk-delete'/);
 });
@@ -561,4 +561,13 @@ test('duplicate check is split into name / phone / email criteria that can be sw
   assert.equal(findDuplicates(list, { by: [] }).length, 0);
   const html = read('my/contacts/index.html');
   for (const k of ['name', 'phone', 'email']) assert.match(html, new RegExp(`data-dupby="${k}" checked`));
+});
+
+test('mobile large-font layout: tabs wrap, empty notices read horizontally, link buttons do not split, and the list is not cut at 5,000', () => {
+  const css = read('my/contacts/styles.css');
+  assert.match(css, /\.ct-tabs\{display:flex!important;flex-wrap:wrap\}/);
+  assert.match(css, /li\.ct-empty/);
+  assert.match(css, /#linkList button\{white-space:nowrap\}/);
+  assert.match(read('my/contacts/app.js'), /<li class="ct-empty">/);
+  assert.match(read('ekodi-contacts.js'), /const MAX_ENTRIES = 20000;/);
 });
