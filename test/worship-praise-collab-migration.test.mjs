@@ -49,3 +49,11 @@ test('link holders can never list or read the bucket (folder names are live toke
   assert.match(read,/worship_praise_is_admin\(t\.service_type\)/);
   assert.match(sql,/revoke all on function public\.worship_praise_folder_readable\(text\) from public, anon;/);
 });
+
+test('praise link returns only its own meeting songs so fixed hymns are kept on save (ORDER-002)',()=>{
+  const g=readFileSync(new URL('../supabase/migrations/20261215120000_worship_praise_get_songs.sql',import.meta.url),'utf8');
+  assert.match(g,/select service_name, title, scripture, songs, is_published into m from public\.church_worship_materials\s+where service_type=t\.service_type and service_date=t\.service_date;/);
+  assert.match(g,/'songs', coalesce\(m\.songs,''\)/);
+  assert.match(g,/not public\.worship_praise_token_ok\(p_token\)/);
+  assert.match(g,/grant execute on function public\.worship_praise_get\(text\) to anon, authenticated;/);
+});
