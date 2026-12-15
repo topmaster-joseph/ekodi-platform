@@ -632,21 +632,94 @@ button.dynamic-intent-card{
   .dynamic-start-search{grid-template-columns:minmax(0,1fr) 58px}
 }
 
-/* EKODI-HOME-MOBILE-HEADER-LOCK (2026-12-04)
-   One authoritative mobile header: brand left + login right on a single 64px row,
-   content offset equal to the header (no overlap, no blank band), compact v7 hero.
-   Overrides the build-wide fixed-header offset (72px) and the inline 108px two-row header. */
-@media(max-width:640px){
-  html body:has(>.site-header){padding-top:calc(var(--ekodi-home-header-height,64px) + env(safe-area-inset-top,0px))!important}
-  html body>.site-header{height:calc(var(--ekodi-home-header-height,64px) + env(safe-area-inset-top,0px))!important;min-height:0!important;padding:env(safe-area-inset-top,0px) 0 0!important;display:flex!important;align-items:center!important}
-  html body>.site-header .navbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;column-gap:10px!important;width:calc(100% - 28px)!important;margin-inline:auto!important}
-  html body>.site-header .brand{min-width:0!important;max-width:100%!important}
-  html body>.site-header .brand-copy{min-width:0!important;overflow:hidden!important}
-  html body>.site-header .brand small{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-  html body>.site-header .nav{margin:0!important;justify-content:flex-end!important;flex-wrap:nowrap!important;overflow:visible!important}
-  html body>.site-header .nav>a:not(.login){display:none!important}
-  html body>.site-header .login{white-space:nowrap!important}
-  html body main#platform{padding-top:12px!important}
-  html body #values{margin-top:0!important}
-  body[data-living-gateway="v7-calm-personal"] .hero{padding:22px 0 24px!important}
+/* EKODI-HOME-MOBILE-DENSITY-001 (issue #12615)
+   The homepage keeps the static fixed-header fallback. Once either shared shell
+   installs its measured spacer, that spacer is the sole content offset. */
+@media(max-width:760px){
+  html body:has(>main#platform){padding-top:calc(64px + env(safe-area-inset-top,0px))!important}
+  html body:has(>main#platform):has(>[data-ekodi-user-header-spacer],>[data-ekodi-mobile-header-spacer]){padding-top:0!important}
+  html body:has(>main#platform):has(>[data-ekodi-user-header-spacer])>[data-ekodi-mobile-header-spacer]{display:none!important}
+  html body:has(>main#platform)>.site-header{
+    position:fixed!important;top:0!important;left:0!important;right:0!important;
+    height:auto!important;min-height:calc(64px + env(safe-area-inset-top,0px))!important;
+    padding:env(safe-area-inset-top,0px) 8px 0!important;
+    display:flex!important;align-items:center!important;
+    background:#faf9f1!important;
+  }
+  html body:has(>main#platform)>.site-header .navbar{
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+    align-items:center!important;gap:0 8px!important;width:100%!important;
+    margin-inline:auto!important;padding:4px 0!important;
+  }
+  html body:has(>main#platform)>.site-header .brand{
+    min-width:max-content!important;max-width:100%!important;gap:6px!important;min-height:44px;
+  }
+  html body:has(>main#platform)>.site-header .brand-copy{min-width:max-content!important;overflow:visible!important}
+  html body:has(>main#platform)>.site-header .brand strong{font-size:22px!important;line-height:1.05!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
+  html body:has(>main#platform)>.site-header .brand small{font-size:9px!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;margin-top:3px!important}
+  html body:has(>main#platform)>.site-header .brand .ekodi-ci-icon{width:26px;height:26px;flex:0 0 26px}
+  html body:has(>main#platform)>.site-header .nav{margin:0!important;justify-content:flex-end!important;flex-wrap:wrap!important;gap:4px 8px!important;overflow:visible!important;min-width:0}
+  html body:has(>main#platform)>.site-header .nav>a:not(.login){display:none!important}
+  html body:has(>main#platform)>.site-header .nav .login{font-size:14px!important;min-height:44px!important;padding:0 10px!important;white-space:nowrap!important;justify-self:end}
+  /* Signed-in navigation occupies the same grid as the brand. Its auth links
+     and AI selector have a separate row, and long localized labels can wrap. */
+  html body:has(>main#platform)>.site-header .nav:has([data-ekodi-home-login="signed-in"],[data-ekodi-personal-ai-chip]){display:contents!important}
+  html body:has(>main#platform)>.site-header .nav:has([data-ekodi-home-login="signed-in"],[data-ekodi-personal-ai-chip])>.login{grid-column:2;grid-row:1}
+  html body:has(>main#platform)>.site-header .nav>[data-ekodi-unified-auth]:not([hidden]){
+    grid-column:1;grid-row:2;display:flex!important;flex-wrap:wrap!important;
+    justify-content:flex-start!important;gap:0 10px!important;max-width:100%!important;
+    margin:0!important;min-width:0!important;font-size:14px!important;
+  }
+  html body:has(>main#platform)>.site-header .nav>[data-ekodi-unified-auth] .ekodi-unified-auth__link:not([hidden]){
+    min-height:44px!important;max-width:100%!important;white-space:normal!important;
+    overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important;
+    word-break:keep-all!important;line-height:1.2!important;
+  }
+  html body:has(>main#platform)>.site-header .nav>[data-ekodi-personal-ai-chip]{
+    grid-column:2;grid-row:2;justify-self:end;min-height:44px!important;margin:0!important;
+    max-width:44vw!important;white-space:normal!important;overflow:visible!important;
+    text-overflow:clip!important;overflow-wrap:anywhere!important;word-break:keep-all!important;
+    font-size:14px!important;padding:6px 9px!important;
+  }
+  html body:has(>main#platform)>.site-header .nav>[data-ekodi-personal-ai-chip]::before{flex:0 0 8px}
+  html body:has(>main#platform)>main#platform{
+    width:calc(100% - 16px)!important;max-width:none!important;margin-inline:auto!important;
+    padding:8px 0 12px!important;
+  }
+  html body:has(>main#platform)>main#platform #values{margin:0 0 6px!important}
+  html body:has(>main#platform)>main#platform #values summary{font-size:16px!important;line-height:1.3!important;padding:8px 10px!important;min-height:44px}
+  html body:has(>main#platform)>main#platform #values .brand-values-grid{padding:0 8px 8px;gap:6px}
+  html body:has(>main#platform)>main#platform #values article{padding:8px}
+  html body:has(>main#platform)>main#platform #values article p{font-size:14px;line-height:1.4!important}
+  html body:has(>main#platform)>main#platform .hero{padding:10px 2px 12px!important;gap:8px!important;margin:0 auto!important}
+  html body:has(>main#platform)>main#platform .hero-copy{max-width:100%!important}
+  html body:has(>main#platform)>main#platform .hero .eyebrow{margin:0 0 6px!important;font-size:11px!important;line-height:1.25!important;letter-spacing:.16em!important}
+  html body:has(>main#platform)>main#platform .hero h1{margin:0!important;font-size:clamp(42px,12.5vw,56px)!important;line-height:1.10!important;word-break:keep-all;text-wrap:balance}
+  html body:has(>main#platform)>main#platform .hero h1 span{margin-top:8px!important;font-size:clamp(18px,4.8vw,20px)!important;line-height:1.4!important;word-break:keep-all}
+  html body:has(>main#platform)>main#platform .hero-actions{margin-top:12px!important;gap:8px!important}
+  html body:has(>main#platform)>main#platform .hero-actions a{font-size:15px!important;min-height:44px!important;padding:0 14px!important}
+  html body:has(>main#platform)>main#platform .dynamic-start-panel{margin:0 auto 12px!important;padding:10px 8px!important;border-radius:16px!important}
+  html body:has(>main#platform)>main#platform .dynamic-start-title{font-size:25px!important;line-height:1.15!important;margin:0 0 4px!important}
+  html body:has(>main#platform)>main#platform .dynamic-start-help{font-size:15px!important;line-height:1.4!important;margin:0 0 8px!important}
+  html body:has(>main#platform)>main#platform .dynamic-service-launchers{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+  html body:has(>main#platform)>main#platform .dynamic-service-card{min-height:80px!important;padding:9px 8px!important;gap:3px!important}
+  html body:has(>main#platform)>main#platform .dynamic-service-card strong{font-size:16px!important;line-height:1.3!important;overflow-wrap:anywhere}
+  html body:has(>main#platform)>main#platform .dynamic-service-icon{margin:0 0 3px!important}
+  html body:has(>main#platform)>main#platform .dynamic-intent-card small{font-size:13px!important;line-height:1.35!important}
+  html body:has(>main#platform)>main#platform .dynamic-start-search{margin-top:8px;gap:6px}
+  html body:has(>main#platform)>main#platform .dynamic-start-search input,
+  html body:has(>main#platform)>main#platform .dynamic-start-search button{font-size:16px;min-height:44px}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure{
+    position:relative;z-index:1;margin:12px 0 0!important;font-size:14px;line-height:1.4;
+  }
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__inner{padding:12px 8px calc(16px + env(safe-area-inset-bottom,0px))!important}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__heading{font-size:18px!important;margin:0 0 4px!important}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__context,
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__fine{font-size:13px;line-height:1.4!important;margin:4px 0 8px!important}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__facts>div:is(:nth-child(5),:nth-child(7)){grid-column:1/-1}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure dt{font-size:12px;line-height:1.3!important}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure dd{font-size:14px;line-height:1.4!important}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__links{gap:0 12px;margin:8px 0 0;padding-top:4px}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__links a{display:inline-flex;align-items:center;min-height:44px;font-size:14px}
 }
