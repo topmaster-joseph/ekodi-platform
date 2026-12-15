@@ -156,7 +156,13 @@ body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!im
 .ct-preview{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.1);border-radius:10px;padding:10px 12px;margin:6px 0 10px;font:inherit;font-size:.92rem;min-height:2.6em}
 #cmdFields[data-category="foreigner"] [data-for="business organization"],#cmdFields[data-category="business"] [data-for="foreigner"],#cmdFields[data-category="organization"] [data-for="foreigner"]{display:none}
 #cmdFields[data-category="organization"] label:has(input[name="fax"]){display:block}
-#cmdForm label{display:block}
+#cmdForm label{display:block;font-size:.9rem}
+/* EKODI-CMD-AUTH-12485: 명령 탭 입력칸이 왼쪽에 좁게 붙던 문제 — 칸을 꽉 채운다 */
+#cmdForm :is(input:not([type=checkbox]),select){display:block;width:100%;box-sizing:border-box;min-width:0;margin-top:4px;padding:10px 12px;border-radius:10px;font:inherit}
+#cmdForm .ct-row > label{flex:1 1 140px;min-width:0}
+/* 휴대폰에서 화면이 옆으로 밀리지 않게 */
+body.my-subpage[data-ekodi-feature="contacts-book"]{overflow-x:clip}
+.ct-tools .ct-row,.ct-repl{flex-wrap:wrap;min-width:0}
 #cmdGateList li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
 .ct-dup-by{gap:10px;align-items:center;flex-wrap:wrap}

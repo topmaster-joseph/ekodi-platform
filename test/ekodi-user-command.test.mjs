@@ -228,3 +228,21 @@ test('paste box parses AI-prepared batch safely and matches server rule', async 
   const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="cmdPasteSubmit"/);
 });
+
+test('saves trigger an immediate Google sync and the list refreshes pending badges', () => {
+  const worker = readFileSync(new URL('../api-worker.js', import.meta.url), 'utf8');
+  const contacts = readFileSync(new URL('../ekodi-contacts.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../my/contacts/styles.css', import.meta.url), 'utf8');
+  assert.match(worker, /ctx\?\.waitUntil\?\.\(syncContactsAfterWrite\(syncRequest, env\)\)/);
+  assert.match(worker, /endsWith\('\/google\/sync'\)/);
+  assert.match(contacts, /export async function syncContactsAfterWrite/);
+  assert.match(contacts, /NOTHING_PENDING/);
+  assert.match(app, /pendingTries<3/);
+  assert.match(css, /#cmdForm :is\(input:not\(\[type=checkbox\]\),select\)\{display:block;width:100%/);
+});
+
+test('instant sync skips when nothing is pending and never throws', async () => {
+  const { syncContactsAfterWrite } = await import('../ekodi-contacts.js');
+  assert.deepEqual(await syncContactsAfterWrite(new Request('https://ekodi.kr/api/contacts', { method: 'POST' }), {}), { ok: false, skipped: 'NO_ACTOR' });
+});

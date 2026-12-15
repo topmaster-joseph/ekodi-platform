@@ -296,6 +296,23 @@ export async function syncOwner(env, owner, options = {}) {
   try { return await syncOwnerLocked(env, owner, options); }
   finally { await env.DB.prepare('DELETE FROM contacts_book_sync_locks WHERE owner_key=? AND holder=?').bind(owner.owner_key, holder).run().catch(() => {}); }
 }
+// EKODI-CMD-AUTH-12485: 저장 직후 바로 Google 주소록으로 보낸다(매시간 동기화를 기다리지 않음).
+// 실패해도 저장은 그대로이며, 남은 것은 매시간 자동 동기화가 다시 보낸다. 다른 동기화가 돌고 있으면 잠금으로 건너뛴다.
+export async function syncContactsAfterWrite(request, env) {
+  try {
+    const actor = await mailActor(request, env);
+    if (!actor || !env.DB) return { ok: false, skipped: 'NO_ACTOR' };
+    const keys = personKeysOf(actor);
+    const owner = await env.DB.prepare(`SELECT * FROM contacts_book_owners WHERE owner_key IN (${inList(keys)}) ORDER BY updated_at DESC LIMIT 1`).bind(...keys).first();
+    if (!owner) return { ok: false, skipped: 'NO_OWNER' };
+    const pending = await env.DB.prepare(`SELECT COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(keys)}) AND local_dirty=1`).bind(...keys).first();
+    if (!Number(pending?.n || 0)) return { ok: true, skipped: 'NOTHING_PENDING' };
+    return await syncOwner(env, owner);
+  } catch (error) {
+    console.error('Contacts instant sync failed', error?.code || error?.message || 'error');
+    return { ok: false, code: 'INSTANT_SYNC_FAILED' };
+  }
+}
 // EKODI-CONTACTS-BOOK-015: 여러 Google 계정을 각각 따로 동기화한다.
 // 연락처마다 가져온 계정(google_account_id)으로만 보내므로, 다른 계정의 연락처가 엉뚱한 계정에 새로 만들어지지 않는다.
 // 새로 만든(아직 Google 에 없는) 연락처는 '기본 계정'(owners.google_account_id)으로 보낸다.
