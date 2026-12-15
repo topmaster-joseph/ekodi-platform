@@ -25,3 +25,16 @@ body{margin:0;background:#fbf8f1;color:#12263f;font-family:system-ui,-apple-syst
 .tv-empty{color:#5f6772;text-align:center;padding:16px;border:1px dashed #e4ddcc;border-radius:12px}
 .tv-foot{max-width:1080px;margin:0 auto;padding:16px;font-size:13px;color:#5f6772}.tv-foot a{color:#1f3b5c}
 @media (max-width:760px){.tv-page{padding:8px 8px 32px}.tv-hero{padding:16px 14px;border-radius:14px}.tv-grid{grid-template-columns:1fr}.tv-card{padding:12px}.tv-top{padding:8px}}
+
+/* TRAVEL-HEADER-ACTIONS-001 (2026-12-15 소유자 모바일 캡처): 로그인하면 공용 계정 메뉴(이름·사이트관리·전체관리·로그아웃)와
+   AI 칩이 헤더에 들어온다. 전용 자리(data-ekodi-header-actions)에서 줄바꿈하고, 버튼 글자는 세로로 깨지지 않게 한다. */
+.tv-logo{flex:0 1 auto;min-width:0}
+.tv-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 10px;min-width:0;flex:1 1 auto}
+.tv-lang{flex:0 0 auto}
+.tv-lang button,.tv-actions .ekodi-pai-chip{white-space:nowrap;flex:0 0 auto}
+.tv-actions .ekodi-unified-auth{margin-inline-start:0;max-width:100%;white-space:nowrap}
+@media(max-width:600px){
+  .tv-top{flex-wrap:wrap;row-gap:8px}
+  .tv-actions{flex-basis:100%;justify-content:space-between}
+  .tv-actions .ekodi-unified-auth{max-width:none;flex:1 1 auto;justify-content:flex-end}
+}

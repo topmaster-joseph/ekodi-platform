@@ -114,3 +114,11 @@ test('platform registration: reserved root, own footer-traffic site, slash form 
   assert.equal(isReservedPlatformRoot('travel'),true);assert.equal(trafficSiteIdForVisit('ekodi.kr','travel'),'travel');
   assert.match(await read('travel-hub.js'),/p==='\/travel'\|\|p==='\/travel\/'/);
 });
+
+test('mobile headers: signed-in account menu has its own wrapping slot; fixed mission header is opaque',async()=>{
+  const page=await read('space/ekodi-travel.page');const css=await read('space/ekodi-travel.css');const mission=await read('space/ekodimission-shell.css');
+  assert.match(page,/<div class="tv-actions" data-ekodi-header-actions><div class="tv-lang"/,'shared auth mounts in a dedicated actions slot, not the bare header');
+  assert.match(css,/\.tv-lang button,\.tv-actions \.ekodi-pai-chip\{white-space:nowrap/,'button labels never break into vertical letters');
+  assert.match(css,/@media\(max-width:600px\)\{\s*\.tv-top\{flex-wrap:wrap/);
+  assert.match(mission,/\.mission-site-header\.ekodi-mobile-fixed-header\{background:var\(--mission-paper\)/,'content must not show through the fixed header');
+});
