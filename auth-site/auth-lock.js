@@ -3,7 +3,7 @@
 // 기한 없이 기다린다. 탭이 많이 열려 있거나 다른 탭이 갱신 중이면 그대로 멈춘다.
 // 여기서는 잠금을 최대 2.5초만 기다리고, 그 뒤에는 이 탭에서 바로 진행한다(Supabase 가 공식 지원하는 auth.lock 옵션).
 // 갱신 토큰 재사용은 Supabase 의 재사용 허용 구간(기본 10초)이 흡수한다.
-export const EKODI_AUTH_LOCK_WAIT_MS = 2500;
+export const EKODI_AUTH_LOCK_WAIT_MS = 800;
 export async function ekodiAuthLock(name, acquireTimeout, fn) {
   const locks = globalThis.navigator?.locks;
   if (!locks?.request) return await fn();
