@@ -75,8 +75,9 @@ function renderList(){
   $('groupOptions').innerHTML=groups.map(x=>`<option value="${esc(x)}">`).join('');
   const counts=new Map();for(const e of state.entries)if(e.group)counts.set(e.group,(counts.get(e.group)||0)+1);
   // 분류는 선택 상자로(많은 순, 인원 표시). 버튼은 「전체」 하나만 남긴다.
-  const byCount=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko'));
-  $('groupFilter').innerHTML='<option value="">분류 선택 ('+byCount.length+'개)</option>'+byCount.map(([x,n])=>`<option value="${esc(x)}"${x===cur?' selected':''}>${esc(x)} (${n})</option>`).join('');
+  // 이름 첫 마디가 분류다. 한 명뿐인 앞말(예: 회사 대표번호)은 분류로 보지 않고 검색으로 찾는다 — 2명 이상만 목록에.
+  const byCount=[...counts].filter(([x,n])=>n>=2||x===cur).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko'));
+  $('groupFilter').innerHTML='<option value="">분류 선택</option>'+byCount.map(([x,n])=>`<option value="${esc(x)}"${x===cur?' selected':''}>${esc(x)} (${n})</option>`).join('');
   $('groupChips').innerHTML=`<button type="button" data-group="" aria-pressed="${!g}">전체 ${state.entries.length}</button>`+(g?`<button type="button" data-group="" aria-pressed="true" aria-label="${esc(g)} 분류 해제">${esc(g)} ${counts.get(g)||0} ✕</button>`:'');
   const rf=$('renameFrom').value;
   $('renameFrom').innerHTML=[...counts].sort((a,b)=>a[0].localeCompare(b[0],'ko')).map(([x,n])=>`<option value="${esc(x)}"${x===(rf||g)?' selected':''}>${esc(x)} (${n})</option>`).join('');
