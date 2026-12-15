@@ -5,7 +5,7 @@
 // - 두 조직의 회계는 서로 섞지 않는다(조직별 시트·조직별 응답).
 export const GIVING_LEDGERS = Object.freeze({
   ekodichurch: { name: '에코디교회', sheetId: '1_Sxt9W0l6TJJCqK7fCsOYuqlyglZqbMBYPYNRGqql-k', gid: '0' },
-  ekodimission: { name: '에코디선교회', sheetId: '1jCLIirreQ42MHpjxbCUUbkkzTPMWHlIoli3kAtsC0WA', gid: '0' },
+  ekodimission: { name: '에코디선교회', sheetId: '1760B2X9k3LWXWGMeHPGF8zqQw-5COQeNZhWyqa2iGAc', gid: '0' },
 });
 export const GIVING_LEDGER_CACHE_SECONDS = 60;
 export const isGivingLedgerWorkspace = key => Object.hasOwn(GIVING_LEDGERS, String(key || ''));
