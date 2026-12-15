@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const IDENTITY=`${SUPABASE_URL}/functions/v1/identity-api`;
@@ -46,7 +47,7 @@ try{
   }
 }
 
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 let routing=false;
 let handlingCredential=false;
 

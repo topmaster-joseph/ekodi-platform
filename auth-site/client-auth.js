@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 import { lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
 import { ensureMemberConsent } from './member-consent.js?v=20261203-member-consent-1';
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -212,7 +213,7 @@ try{
   }
 }
 
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 let routing=false;
 let handlingCredential=false;
 let lastHandoffError=null;

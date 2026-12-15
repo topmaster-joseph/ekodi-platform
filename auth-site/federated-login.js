@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 // EKODI federated login paths (Naver, Kakao) — dormant until an operator enables them.
 //
 // Every login path signs the person into ONE EKODI account (people + login_identities).
@@ -22,7 +23,7 @@ export const PROVIDER_LABELS = Object.freeze({
 
 let sbClient = null;
 function sb() {
-  sbClient ||= createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  sbClient ||= createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, lock: ekodiAuthLock } });
   return sbClient;
 }
 
