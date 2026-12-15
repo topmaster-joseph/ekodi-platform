@@ -259,7 +259,7 @@ test('Google changes are pulled every cron run (≈10 min) and on opening the pa
 
 test('contact groups are chosen from a count-sorted select; only 전체 stays a button', () => {
   const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
-  assert.match(app, /분류 선택 \('\+byCount\.length\+'개\)/);
+  assert.match(app, /filter\(\(\[x,n\]\)=>n>=2\|\|x===cur\)/);
   assert.match(app, /\$\{esc\(x\)\} \(\$\{n\}\)<\/option>/);
   assert.doesNotMatch(app, /top\.map\(\(\[x,n\]\)=>`<button/);
 });
@@ -276,4 +276,12 @@ test('pending contacts cannot starve: new first, push-only on save, header re-ch
   assert.match(app, /new CustomEvent\('ekodi:auth-state'/);
   const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /본인만 봅니다 · 기념일은/);
+});
+
+test('contacts list toolbar: search + 새 연락처 on one row, 전체 + 분류 선택 on the next', () => {
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<div class="ct-bar">\s*<input id="search"[^>]*>\s*<button id="addButton"/);
+  assert.match(html, /<div class="ct-bar">\s*<div id="groupChips"[^>]*><\/div>\s*<select id="groupFilter"/);
+  const css = readFileSync(new URL('../my/contacts/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ct-bar #search\{[^}]*padding:10px 12px 10px 14px!important/);
 });
