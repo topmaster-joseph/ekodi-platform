@@ -165,6 +165,7 @@ import { sendOperatorNotice } from './operator-notify.js';
 import { runHomepageFollowupAlerts } from './homepage-followup-alert.js';
 import { runHomepageWeeklyReport } from './homepage-insights.js';
 import { runMailPushWatch } from './mail-push-watch.js';
+import { runOnlineApplicationPushWatch } from './online-application-push-watch.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -506,6 +507,9 @@ export default {
     // EKODI-MAIL-PUSH-ALL-001: 연결된 모든 Gmail 새 메일 → 최고관리자 휴대폰 알림(본문 제외).
     const mailPush = runMailPushWatch(env).then(r => { if (r?.notified || r?.errors) console.log('mail push watch', JSON.stringify(r)); }).catch(error => console.error('mail push watch failed', error?.message));
     if (ctx?.waitUntil) ctx.waitUntil(mailPush); else await mailPush;
+    // EKODI-ONLINE-APPLICATION-PUSH-001: 새 온라인 신청(총회·회원·교육·축제 등) → 최고관리자 휴대폰 알림(건수만, 개인정보 제외).
+    const applicationPush = runOnlineApplicationPushWatch(env, { now: Number(controller?.scheduledTime || Date.now()) }).then(r => { if (r?.notified || r?.ok === false) console.log('application push watch', JSON.stringify(r)); }).catch(error => console.error('application push watch failed', error?.message));
+    if (ctx?.waitUntil) ctx.waitUntil(applicationPush); else await applicationPush;
 
     // EKODI-NOTIFICATION-HEALTH-AUDIT-001: privacy-safe state snapshots on
     // the existing 10-minute cron. Run before customer reporting may return
