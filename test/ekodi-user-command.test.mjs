@@ -216,3 +216,15 @@ test('contacts tab bar fits five tabs and stays hidden when logged out', () => {
   assert.match(css, new RegExp(`\\.ct-tabs\\{display:grid;grid-template-columns:repeat\\(${tabs},1fr\\)`));
   assert.match(css, /\.ct-tabs\[hidden\]\{display:none!important\}/);
 });
+
+test('paste box parses AI-prepared batch safely and matches server rule', async () => {
+  const { parsePaste, previewName } = await import('../my/contacts/command.js');
+  assert.ok(parsePaste('not json').error);
+  assert.ok(parsePaste('{"contacts":[{"category":"business"}]}').error);
+  const r = parsePaste(JSON.stringify({ contacts: [{ category: 'business', org: '가나', name: '갑', title: '대표', businessAddress: '전남 무안군 청계면 1', phones: [{ value: '010-0000-1111', owner: 'self' }, '010-0000-2222'], evil: '<script>', logs: [{ date: '261214', text: '명함 정보 접수.' }] }] }));
+  assert.equal(r.contacts.length, 1); assert.equal(r.contacts[0].evil, undefined);
+  assert.deepEqual(r.contacts[0].phones.map(p => p.owner), ['self', 'other']);
+  assert.equal(previewName(r.contacts[0]), applyContactRule('country-name-note', r.contacts[0]).entry.name);
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="cmdPasteSubmit"/);
+});

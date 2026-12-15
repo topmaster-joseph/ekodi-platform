@@ -146,6 +146,13 @@
         <pre id="cmdPreview" class="ct-preview" aria-live="polite"></pre>
         <div class="ct-row ct-actions"><span class="ct-spacer"></span><button id="cmdSubmit" type="submit" class="primary">주소록에 등록</button></div>
       </form>
+      <details id="cmdPaste" class="ct-setup">
+        <summary><strong>AI가 정리한 내용 붙여넣기 (여러 명 한 번에)</strong></summary>
+        <p class="ct-muted">Claude가 명함·메모 사진을 읽어 정리한 글을 그대로 붙여넣고 「한 번에 등록」을 누르세요. 이 칸의 내용은 주소·기록에 남지 않습니다.</p>
+        <textarea id="cmdPasteText" rows="6" spellcheck="false" autocomplete="off" placeholder='{"contacts":[...]}'></textarea>
+        <ul id="cmdPasteList" class="ct-notes"></ul>
+        <div class="ct-row ct-actions"><span class="ct-spacer"></span><button id="cmdPasteSubmit" type="button" class="primary" disabled>한 번에 등록</button></div>
+      </details>
       <div id="cmdGate" class="ct-setup" hidden><ul id="cmdGateList" class="ct-notes"></ul><button id="cmdGateNew" type="button" class="ghost">다른 분 — 새로 등록</button></div>
       <p id="cmdState" class="ct-status" role="status" aria-live="polite"></p>
       <strong>최근 명령</strong>
@@ -210,6 +217,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261214-contacts-command-1"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261215-contacts-paste-1"></script>
 </body>
 </html>

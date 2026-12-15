@@ -168,3 +168,5 @@ body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!im
 .ct-why-phone{border-color:#c99a1c}.ct-why-email{border-color:#3d7fd1}.ct-why-name{border-color:#8a8f8a}
 .ct-setup input[type=checkbox],.ct-setup input[type=radio]{flex:0 0 auto!important;width:auto!important}
 .ct-dup-by label{white-space:nowrap}
+#cmdPasteText{width:100%;font:inherit;font-size:.85rem;border-radius:10px;padding:8px;box-sizing:border-box}
+#cmdPaste summary{cursor:pointer;padding:4px 0}
