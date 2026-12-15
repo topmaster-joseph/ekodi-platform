@@ -221,6 +221,10 @@ window.addEventListener('storage',schedule);
 window.addEventListener('focus',schedule);
 window.addEventListener('pageshow',schedule);
 window.addEventListener('popstate',schedule);
+// AUTH-HEADER-REFRESH-12485: 같은 탭에서 로그인 토큰이 조용히 갱신되면 storage 이벤트가 오지 않는다.
+// 만료 순간 「로그인」으로 그린 뒤 그대로 남지 않도록, 화면이 보일 때와 20초마다 다시 확인한다(바뀐 게 없으면 그리지 않음).
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')schedule();});
+setInterval(()=>{if(document.visibilityState!=='hidden')schedule();},20000);
 // 페이지가 언어를 바꾸면(<html lang> 변경) 헤더 계정 메뉴를 그 언어로 다시 그린다.
 new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{installStyle();schedule();},{once:true});

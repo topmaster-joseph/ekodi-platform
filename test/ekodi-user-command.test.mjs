@@ -263,3 +263,17 @@ test('contact groups are chosen from a count-sorted select; only 전체 stays a 
   assert.match(app, /\$\{esc\(x\)\} \(\$\{n\}\)<\/option>/);
   assert.doesNotMatch(app, /top\.map\(\(\[x,n\]\)=>`<button/);
 });
+
+test('pending contacts cannot starve: new first, push-only on save, header re-checks login', () => {
+  const src = readFileSync(new URL('../ekodi-contacts.js', import.meta.url), 'utf8');
+  assert.match(src, /ORDER BY \(google_resource_name IS NULL\) DESC, updated_at DESC LIMIT/);
+  assert.match(src, /syncOwner\(env, owner, \{ pushOnly: true \}\)/);
+  assert.match(src, /while \(!options\.pushOnly && pages < MAX_PULL_PAGES\)/);
+  assert.match(src, /: link === links\[0\];/);
+  const shell = readFileSync(new URL('../shell/unified-user-auth.js', import.meta.url), 'utf8');
+  assert.match(shell, /setInterval\(\(\)=>\{if\(document\.visibilityState!=='hidden'\)schedule\(\);\},20000\)/);
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  assert.match(app, /new CustomEvent\('ekodi:auth-state'/);
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /본인만 봅니다 · 기념일은/);
+});

@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-mobile-18';
-import { mountCommand } from '/my/contacts/command.js?v=20261215-contacts-paste-1';
+import { mountCommand } from '/my/contacts/command.js?v=20261215-contacts-compact-1';
 import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-mobile-18';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
@@ -142,7 +142,7 @@ async function syncOnOpen(){
 async function load(){
   const days=$('upcomingDays').value;
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
-  if(state.me){$('whoami').hidden=false;$('whoami').innerHTML=`로그인 계정: <b>${esc(state.me)}</b> · <a href="${esc(switchUrl())}">계정 바꾸기</a>`}
+  if(state.me){$('whoami').hidden=false;$('whoami').innerHTML=`<b>${esc(state.me)}</b> · <a href="${esc(switchUrl())}">계정 바꾸기</a>`}
   renderUpcoming();renderList();renderGoogle();
   // EKODI-CMD-AUTH-12485: 저장 직후 서버가 바로 Google 로 보내므로, 「동기화 대기」가 있으면 잠시 뒤 한 번씩(최대 3회) 다시 불러온다.
   clearTimeout(pendingTimer);
@@ -428,7 +428,10 @@ async function start(){
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
   else selectTab(initial);
 }
-if(sb)sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_IN'||event==='SIGNED_OUT')start()});
+if(sb)sb.auth.onAuthStateChange(event=>{
+  // 머리글(로그인/로그아웃)도 곧바로 다시 그리게 알린다(토큰 갱신 포함).
+  try{window.dispatchEvent(new CustomEvent('ekodi:auth-state',{detail:{signedIn:event!=='SIGNED_OUT'}}))}catch{}
+  if(event==='SIGNED_IN'||event==='SIGNED_OUT')start()});
 start();
 
 // EKODI-CONTACTS-BOOK-017: 중복 연락처 정리

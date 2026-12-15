@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261215-contacts-sync-3">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261215-contacts-compact-1">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -21,7 +21,7 @@
     <div class="top-actions"></div>
   </header>
   <main class="ct-main">
-    <div class="ct-heading"><h1>에코디 주소록</h1><p>본인만 봅니다 · 기념일은 양력·음력 모두 · Google 주소록과 동기화</p><p id="whoami" class="ct-muted" hidden></p></div>
+    <div class="ct-heading"><h1>에코디 주소록</h1><p id="whoami" class="ct-muted" hidden></p></div>
     <p id="notice" class="ct-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
     <a id="loginLink" class="primary ct-login" hidden href="/my/">로그인하고 시작하기</a>
 
@@ -117,11 +117,9 @@
     </section>
 
     <section id="command" class="ct-panel" data-panel="command" hidden>
-      <p class="ct-muted">MCP나 외부 프로그램 없이 에코디 로그인만으로 등록합니다. 저장한 뒤 다시 조회해 내용이 같은지 확인하고, 같은 요청은 두 번 저장하지 않습니다.</p>
       <div class="ct-setup"><strong>내 등록 규칙</strong>
-        <p id="cmdRule" class="ct-muted">불러오는 중…</p>
+        <p id="cmdRule" class="ct-muted">…</p>
         <div class="ct-row"><button id="cmdRuleOn" type="button" class="primary" hidden>규칙 켜기 (국가명.이름.참고사항)</button><button id="cmdRuleOff" type="button" class="ghost" hidden>규칙 끄기</button></div>
-        <p class="ct-muted">규칙은 새로 등록하는 연락처에만 적용합니다. 기존 주소록은 바꾸지 않습니다.</p>
       </div>
       <form id="cmdForm" autocomplete="off">
         <label>분류<select name="category"><option value="business">업체</option><option value="organization">국내 기관·단체</option><option value="foreigner">외국인</option></select></label>
@@ -136,19 +134,17 @@
           <label>이메일<input name="email" type="email" maxlength="120"></label>
           <label data-for="business organization">팩스<input name="fax" inputmode="tel" maxlength="40"></label>
         </div>
-        <p id="cmdAddrHint" class="ct-muted" hidden>사업장 주소가 비어 있으면 「상인.」 접두어를 임의로 붙이지 않습니다.</p>
-        <label>인물 정보·근무 가능 시간 등 (메모 둘째 줄에 주소·이메일·팩스와 함께)<input name="profile" maxlength="300"></label>
+        <p id="cmdAddrHint" class="ct-muted" hidden>주소가 없으면 「상인.」을 붙이지 않습니다.</p>
+        <label>인물 정보<input name="profile" maxlength="300"></label>
         <div class="ct-row"><label>기록 날짜<input name="logDate" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="YYMMDD" aria-describedby="cmdDateHint"></label>
           <label>종류<select name="logKind"><option value="received">정보접수</option><option value="meeting">만남</option><option value="contact">연락</option></select></label></div>
-        <label>기록 내용 (확인된 사실만)<input name="logText" maxlength="300"></label>
+        <label>기록 내용<input name="logText" maxlength="300"></label>
         <p id="cmdDateHint" class="ct-status err" hidden>날짜는 YYMMDD 6자리로 적어 주세요.</p>
-        <strong>저장될 모습</strong>
         <pre id="cmdPreview" class="ct-preview" aria-live="polite"></pre>
         <div class="ct-row ct-actions"><span class="ct-spacer"></span><button id="cmdSubmit" type="submit" class="primary">주소록에 등록</button></div>
       </form>
       <details id="cmdPaste" class="ct-setup">
-        <summary><strong>AI가 정리한 내용 붙여넣기 (여러 명 한 번에)</strong></summary>
-        <p class="ct-muted">Claude가 명함·메모 사진을 읽어 정리한 글을 그대로 붙여넣고 「한 번에 등록」을 누르세요. 이 칸의 내용은 주소·기록에 남지 않습니다.</p>
+        <summary><strong>AI 정리본 붙여넣기</strong></summary>
         <textarea id="cmdPasteText" rows="6" spellcheck="false" autocomplete="off" placeholder='{"contacts":[...]}'></textarea>
         <ul id="cmdPasteList" class="ct-notes"></ul>
         <div class="ct-row ct-actions"><span class="ct-spacer"></span><button id="cmdPasteSubmit" type="button" class="primary" disabled>한 번에 등록</button></div>
@@ -217,6 +213,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261215-contacts-group-select-1"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261215-contacts-compact-1"></script>
 </body>
 </html>

@@ -308,7 +308,7 @@ export async function syncContactsAfterWrite(request, env) {
     if (!owner) return { ok: false, skipped: 'NO_OWNER' };
     const pending = await env.DB.prepare(`SELECT COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(keys)}) AND local_dirty=1`).bind(...keys).first();
     if (!Number(pending?.n || 0)) return { ok: true, skipped: 'NOTHING_PENDING' };
-    return await syncOwner(env, owner);
+    return await syncOwner(env, owner, { pushOnly: true });
   } catch (error) {
     console.error('Contacts instant sync failed', error?.code || error?.message || 'error');
     return { ok: false, code: 'INSTANT_SYNC_FAILED' };
@@ -333,7 +333,7 @@ export async function ensureLinks(db, owner, ownerKeys) {
   }
   return links;
 }
-async function syncOwnerLocked(env, owner) {
+async function syncOwnerLocked(env, owner, options = {}) {
   const db = env.DB;
   const ownerKeys = (() => { try { const k = JSON.parse(owner.person_keys || '[]'); return k.length ? k : [owner.owner_key]; } catch { return [owner.owner_key]; } })();
   const links = await ensureLinks(db, owner, ownerKeys);
@@ -347,7 +347,9 @@ async function syncOwnerLocked(env, owner) {
     try { auth = await googleAccessForAccount(env, db, account); } catch (error) { total.accounts.push({ id: account.id, email: account.email_address, error: String(error?.code || error?.message || 'auth') }); continue; }
     if (!hasGoogleContactsScope(auth.scopes)) { total.accounts.push({ id: account.id, email: account.email_address, error: 'CONTACTS_SCOPE_REQUIRED' }); continue; }
     anyUsable = true;
-    const r = await syncAccount(db, owner, ownerKeys, link, account, auth.accessToken, Number(owner.google_account_id) === Number(account.id));
+    // 기본 계정이 비어 있으면 첫 연결 계정을 기본으로 보고 새 연락처를 보낸다(새 연락처가 영원히 대기하지 않게).
+    const isDefault = owner.google_account_id ? Number(owner.google_account_id) === Number(account.id) : link === links[0];
+    const r = await syncAccount(db, owner, ownerKeys, link, account, auth.accessToken, isDefault, options);
     for (const k of ['pulled', 'removed', 'created', 'updated', 'deleted', 'conflictsKeptLocal']) total[k] += r[k] || 0;
     if (r.fullResync) total.fullResync = true;
     if (!r.complete) total.complete = false;
@@ -360,10 +362,10 @@ async function syncOwnerLocked(env, owner) {
   total.pendingPush = Number((await db.prepare(`SELECT COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1`).bind(...ownerKeys).first())?.n || 0);
   const now = new Date().toISOString();
   await db.prepare('UPDATE contacts_book_owners SET last_pull_at=?,last_push_at=?,last_error=?,updated_at=? WHERE owner_key=?')
-    .bind(now, now, total.pushErrors ? `보내기 실패 ${total.pushErrors}건(다음 동기화 때 다시 시도)` : '', now, owner.owner_key).run();
+    .bind(options.pushOnly ? (owner.last_pull_at || null) : now, now, total.pushErrors ? `보내기 실패 ${total.pushErrors}건(다음 동기화 때 다시 시도)` : '', now, owner.owner_key).run();
   return total;
 }
-async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault) {
+async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault, options = {}) {
   const now = new Date().toISOString();
   const result = { pulled: 0, removed: 0, created: 0, updated: 0, deleted: 0, conflictsKeptLocal: 0, fullResync: false };
   // 1) 가져오기 — 한 번에 최대 PULL_PAGE_SIZE×MAX_PULL_PAGES 명, 남으면 다음 실행에서 이어서(pull_state).
@@ -372,7 +374,8 @@ async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault
   let pageToken = String(state.pageToken || ''), nextSyncToken = '', pages = 0, complete = false;
   const existingRows = (await db.prepare(`SELECT id,google_resource_name,local_dirty FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND google_account_id=? AND google_resource_name IS NOT NULL`).bind(...ownerKeys, account.id).all()).results || [];
   const byResource = new Map(existingRows.map(r => [r.google_resource_name, r]));
-  while (pages < MAX_PULL_PAGES) {
+  // EKODI-CMD-AUTH-12485: 저장 직후 동기화(pushOnly)는 가져오기를 건너뛰고 바로 보낸다 — 응답 뒤 처리 시간 안에 끝나게.
+  while (!options.pushOnly && pages < MAX_PULL_PAGES) {
     pages += 1;
     const params = new URLSearchParams({ personFields: PERSON_FIELDS, pageSize: String(PULL_PAGE_SIZE), requestSyncToken: 'true' });
     if (syncToken) params.set('syncToken', syncToken);
@@ -407,8 +410,9 @@ async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault
   }
   result.complete = complete;
   // 2) 보내기 — 이 계정에서 온 연락처, 그리고 기본 계정이면 아직 Google 에 없는 새 연락처만.
+  //    새 연락처·최근 수정 먼저(오래 실패하는 줄이 앞을 막아 새 연락처가 계속 대기하던 문제 방지).
   const scope = isDefault ? '(google_account_id=? OR google_resource_name IS NULL)' : 'google_account_id=?';
-  const dirty = (await db.prepare(`SELECT * FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1 AND ${scope} ORDER BY updated_at LIMIT ${MAX_PUSH_PER_RUN}`).bind(...ownerKeys, account.id).all()).results || [];
+  const dirty = (await db.prepare(`SELECT * FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1 AND ${scope} ORDER BY (google_resource_name IS NULL) DESC, updated_at DESC LIMIT ${MAX_PUSH_PER_RUN}`).bind(...ownerKeys, account.id).all()).results || [];
   for (const row of dirty) {
     const full = await loadEntry(db, row);
     try {
@@ -438,6 +442,11 @@ async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault
       console.error('EKODI contacts push', error?.status, error?.message);
       result.pushErrors = (result.pushErrors || 0) + 1;
     }
+  }
+  if (options.pushOnly) {
+    // 보내기만 한 경우 가져오기 진행 상태·시각은 건드리지 않는다.
+    await db.prepare('UPDATE contacts_book_links SET last_error=? WHERE owner_key=? AND account_id=?').bind(result.pushErrors ? `보내기 실패 ${result.pushErrors}건` : '', owner.owner_key, account.id).run();
+    return result;
   }
   const pullState = complete ? null : JSON.stringify({ pageToken, syncToken });
   await db.prepare('UPDATE contacts_book_links SET sync_token=?,pull_state=?,last_pull_at=?,last_error=? WHERE owner_key=? AND account_id=?')
