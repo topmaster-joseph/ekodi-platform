@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261215-contacts-mobile-18/);
+  assert.match(html, /contacts\/styles\.css\?v=20261215-contacts-paste-2/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });

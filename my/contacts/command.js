@@ -36,6 +36,18 @@ export function previewName(f){
 const clean1=v=>String(v||'').replace(/\n/g,' ').trim();
 export function previewMemo(f){const name=previewName(f);if(!name)return '';const addr=clean1(f.businessAddress||f.address);const email=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean1(f.email))?clean1(f.email):'';const fax=clean1(f.fax)?`팩스 ${clean1(f.fax)}`:'';const lines=[name,[addr,email,fax,clean1(f.profile)].filter(Boolean).join(', ')];if(f.logText?.trim())lines.push(`${f.logDate} ${clean1(f.logText)}`);return lines.join('\n')}
 
+// 붙여넣기: {"contacts":[...]} 또는 [...]. 알 수 없는 키는 버린다.
+const PASTE_KEYS=['category','country','org','title','businessAddress','email','fax','name','note','profile','phones','logs'];
+export function parsePaste(text){
+  let data;try{data=JSON.parse(String(text||'').trim())}catch{return {error:'형식이 맞지 않습니다. Claude가 준 글 전체를 그대로 붙여넣어 주세요.'}}
+  const list=Array.isArray(data)?data:data?.contacts;
+  if(!Array.isArray(list)||!list.length)return {error:'등록할 사람이 없습니다.'};
+  if(list.length>20)return {error:'한 번에 20명까지 등록할 수 있습니다.'};
+  const contacts=list.map(c=>{const o={};for(const k of PASTE_KEYS)if(c&&c[k]!=null)o[k]=c[k];o.phones=(Array.isArray(o.phones)?o.phones:[]).map(p=>({value:String(p?.value??p),owner:p?.owner==='self'?'self':'other'}));o.logs=(Array.isArray(o.logs)?o.logs:[]).map(l=>({date:String(l?.date||''),kind:l?.kind||'received',text:String(l?.text||'')}));return o});
+  const bad=contacts.findIndex(c=>!String(c.name||'').trim());
+  if(bad>=0)return {error:`${bad+1}번째 사람의 이름이 없습니다.`};
+  return {contacts};
+}
 export function mountCommand({sb,onSaved=()=>{}}){
   let preset='plain';let pendingKey='';let lastInput=null;
   const say=(text,kind='')=>{const el=$('cmdState');el.textContent=text;el.className='ct-status'+(kind?' '+kind:'')};
@@ -117,5 +129,23 @@ export function mountCommand({sb,onSaved=()=>{}}){
   $('cmdGateList').addEventListener('click',ev=>{const id=ev.target?.dataset?.same;if(id&&lastInput)submit({intent:'contacts.append',input:{targetId:id,logs:lastInput.logs}},{fresh:true})});
   $('cmdGateNew').addEventListener('click',()=>{if(lastInput)submit({intent:'contacts.create',input:{...lastInput,confirm:'create_new'}},{fresh:true})});
   $('cmdDelegations').addEventListener('click',async ev=>{const id=ev.target?.dataset?.revoke;if(!id||!confirm('이 외부 AI의 권한을 철회할까요?'))return;try{await call(`/api/ekodi/delegations/${id}`,{method:'DELETE'});await loadDelegations();say('권한을 철회했습니다.','ok')}catch(e){say(e.message,'err')}});
+  let pasteKey='';let pasted=null;
+  const pasteRender=()=>{const r=parsePaste($('cmdPasteText').value);pasted=r.contacts||null;pasteKey='';$('cmdPasteSubmit').disabled=!pasted;
+    $('cmdPasteList').innerHTML=r.error?(String($('cmdPasteText').value).trim()?`<li class="ct-status err">${esc(r.error)}</li>`:''):pasted.map(c=>`<li><b>${esc(previewName(c))}</b> · ${esc((c.phones||[]).filter(p=>p.owner==='self').map(p=>p.value).join(', ')||'번호 없음')}</li>`).join('')};
+  $('cmdPasteText').addEventListener('input',pasteRender);
+  $('cmdPasteSubmit').addEventListener('click',async()=>{
+    if(!pasted)return;if(preset!==RULE&&!confirm('등록 규칙이 꺼져 있습니다. 그래도 등록할까요?'))return;
+    if(!pasteKey)pasteKey=crypto.randomUUID();$('cmdPasteSubmit').disabled=true;say('한 명씩 저장하고 다시 조회해 확인하는 중…');
+    try{
+      const r=await call('/api/ekodi/commands',{method:'POST',headers:{'idempotency-key':pasteKey},body:JSON.stringify({intent:'contacts.create',input:{contacts:pasted},channel:'https'})});
+      const items=r.result?.items||[];
+      const label=i=>i.state==='verified'?(i.action==='memo_appended'?'기록 추가·확인 완료':'저장·재조회 확인 완료'):i.state==='human_gate'?`확인 필요 — ${GATE[i.code]||''} 아래 입력칸에서 이분만 다시 등록해 주세요`:`실패 — ${(i.errors||[]).map(e=>CODE[e]).filter(Boolean).join(' ')||CODE[i.code]||'입력 확인'}`;
+      $('cmdPasteList').innerHTML=items.map(i=>`<li><b>${esc(previewName(pasted[i.index]||{}))}</b> · ${esc(label(i))}${(i.warnings||[]).map(w=>WARN[w]).filter(Boolean).map(w=>' · '+esc(w)).join('')}</li>`).join('');
+      if(r.duplicate)say('이미 처리한 요청입니다(중복 저장하지 않았습니다).','ok');
+      else say(r.state==='verified'?`${items.length}명 모두 저장하고 다시 조회해 확인했습니다.`:'일부는 확인이 필요합니다. 목록을 봐 주세요.',r.state==='verified'?'ok':'');
+      if(items.some(i=>i.state==='verified')){$('cmdPasteText').value='';onSaved()}
+      loadHistory().catch(()=>{});
+    }catch(e){say(e.message,'err');$('cmdPasteSubmit').disabled=false}
+  });
   return {async open(){try{await Promise.all([loadRule(),loadHistory(),loadDelegations()])}catch(e){say(e.message,'err')}}};
 }
