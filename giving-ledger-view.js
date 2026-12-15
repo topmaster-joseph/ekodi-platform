@@ -53,7 +53,7 @@ function render(){
         {cells:[`월 정기 약정 (${s.monthlyPledge.count}건${s.monthlyPledge.undecided?` · 금액 미정 ${s.monthlyPledge.undecided}건`:''})`,won(s.monthlyPledge.income),won(s.monthlyPledge.expense),signed(s.monthlyPledge.balance)]},
         {cells:['정기 약정 연 환산(×12)',won(s.annualizedPledge.income),won(s.annualizedPledge.expense),signed(s.annualizedPledge.balance)]},
         ...data.months.filter(m=>m.estimate).map(m=>({cells:[`${m.month} 예상 결산`,won(m.estimate.income),won(m.estimate.expense),signed(m.estimate.balance)]})),
-        ...data.years.map(y=>({cells:[`${y.year}년 ${y.kind}`,won(y.income),won(y.expense),signed(y.balance)]})),
+        ...data.years.filter(y=>y.year===data.year).map(y=>({cells:[`${y.year}년 ${y.kind}`,won(y.income),won(y.expense),signed(y.balance)]})),
       ];
       const acc=data.accounts.map(a=>({cells:[dirText(a.dir),a.account,`${a.count}건`,won(a.amount)]}));
       return [cards,el('h3',{},'총괄표'),table(['구분','수입','지출','차액'],rows,[1,2,3]),el('h3',{},'계정별 장부 합계'),table(['구분','계정','건수','금액'],acc,[2,3])];
@@ -74,9 +74,10 @@ function render(){
       return [el('h3',{},'정기 약정(예정)'),el('p',{class:'accounting-note'},'약정은 예정 금액이며, 실제 입금·지출이 확인되면 원장에 거래로 기록됩니다.'),table(['구분','계정','후원자·항목','금액','주기','상태','비고'],rows,[3])];
     },
     years:()=>{
-      const out=[el('h3',{},'연도별 결산·예산')];
-      if(!data.years.length)out.push(el('p',{class:'accounting-note'},'원장에 입력된 연도별 결산이 없습니다.'));
-      for(const y of data.years){
+      const out=[el('h3',{},`${data.year}년 결산·예산`)];
+      const picked=data.years.filter(y=>y.year===data.year);
+      if(!picked.length)out.push(el('p',{class:'accounting-note'},`${data.year}년 결산·예산이 원장에 없습니다. 위에서 연도를 바꿔 보세요.`));
+      for(const y of picked){
         const rows=y.lines.map(l=>({cls:l.dir==='out'?'out':'',cells:[dirText(l.dir),l.account,won(l.amount)]}));
         rows.push({cls:'total',cells:['합계',`수입 ${won(y.income)} · 지출 ${won(y.expense)}`,signed(y.balance)]});
         out.push(el('h4',{},`${y.year}년 ${y.kind}`),table(['구분','항목','금액'],rows,[2]));
