@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261215-contacts-sync-3/);
+  assert.match(html, /contacts\/styles\.css\?v=20261215-contacts-compact-1/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -201,7 +201,7 @@ test('contacts page shows the signed-in account and guides a non-operator login 
   const app = read('my/contacts/app.js');
   assert.match(app, /error\.code==='OPERATOR_ONLY'/);
   assert.match(app, /select_account=1/);
-  assert.match(app, /로그인 계정: <b>/);
+  assert.match(app, /\$\('whoami'\)\.innerHTML=`<b>\$\{esc\(state\.me\)\}<\/b> · <a href=/);
   assert.match(app, /MAIL_GOOGLE_NOT_CONFIGURED:'Google 연결 열쇠 미등록/);
 });
 

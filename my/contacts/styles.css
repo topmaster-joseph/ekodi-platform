@@ -190,3 +190,10 @@ body.my-subpage[data-ekodi-feature="contacts-book"]{overflow-x:clip}
 #linkList button{white-space:nowrap}
 .ct-main{max-width:100%;overflow-x:clip}
 .ct-main :is(.ct-row){flex-wrap:wrap}
+/* 12485: 여백·문구 최소화 */
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main{gap:8px;padding-block:4px 20px}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;padding:0}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-heading h1{font-size:1.25rem;line-height:1.3;margin:0}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-heading p{margin:0;font-size:.85rem}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-setup{padding:8px 10px;gap:4px}
+#cmdRule{margin:0}

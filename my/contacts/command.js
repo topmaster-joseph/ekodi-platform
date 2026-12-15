@@ -61,7 +61,7 @@ export function mountCommand({sb,onSaved=()=>{}}){
   const form=()=>{const f=$('cmdForm');const g=n=>f.elements[n]?.value||'';return {category:g('category'),country:g('country'),org:g('org'),title:g('title'),businessAddress:g('businessAddress'),email:g('email'),fax:g('fax'),name:g('name'),note:g('note'),profile:g('profile'),phone:g('phone'),logDate:g('logDate').trim(),logKind:g('logKind'),logText:g('logText')}};
   const logs=f=>f.logText.trim()?[{date:f.logDate,kind:f.logKind||'received',text:f.logText.trim()}]:[];
   function renderRule(){
-    $('cmdRule').textContent=preset===RULE?'켜짐 — 청계면 업체 상인.업체명.이름.직책 · 업체명.이름.직책 · 소속명.이름.직책 · 외국인 국가명.이름.참고사항 · 본인 번호만 · 메모 3줄부터 「YYMMDD 내용」':'꺼짐 — 입력한 이름 그대로 등록';
+    $('cmdRule').textContent=preset===RULE?'켜짐 · 소속.이름.직책 / 외국인 국가.이름.참고':'꺼짐 · 입력한 이름 그대로';
     $('cmdRuleOn').hidden=preset===RULE;$('cmdRuleOff').hidden=preset!==RULE;
     $('cmdFields').dataset.rule=preset;renderPreview();
   }
