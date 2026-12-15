@@ -256,3 +256,10 @@ test('Google changes are pulled every cron run (≈10 min) and on opening the pa
   const src = readFileSync(new URL('../ekodi-contacts.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /if \(minute < 10\) \{\n    let budget/);
 });
+
+test('contact groups are chosen from a count-sorted select; only 전체 stays a button', () => {
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  assert.match(app, /분류 선택 \('\+byCount\.length\+'개\)/);
+  assert.match(app, /\$\{esc\(x\)\} \(\$\{n\}\)<\/option>/);
+  assert.doesNotMatch(app, /top\.map\(\(\[x,n\]\)=>`<button/);
+});

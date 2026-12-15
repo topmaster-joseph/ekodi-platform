@@ -72,11 +72,12 @@ function renderList(){
   const q=$('search').value.trim().toLowerCase(),g=$('groupFilter').value;
   const groups=[...new Set(state.entries.map(e=>e.group).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
   const cur=$('groupFilter').value;
-  $('groupFilter').innerHTML='<option value="">전체 분류</option>'+groups.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
   $('groupOptions').innerHTML=groups.map(x=>`<option value="${esc(x)}">`).join('');
   const counts=new Map();for(const e of state.entries)if(e.group)counts.set(e.group,(counts.get(e.group)||0)+1);
-  const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,24);
-  $('groupChips').innerHTML=`<button type="button" data-group="" aria-pressed="${!g}">전체 ${state.entries.length}</button>`+top.map(([x,n])=>`<button type="button" data-group="${esc(x)}" aria-pressed="${x===g}">${esc(x)} ${n}</button>`).join('');
+  // 분류는 선택 상자로(많은 순, 인원 표시). 버튼은 「전체」 하나만 남긴다.
+  const byCount=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko'));
+  $('groupFilter').innerHTML='<option value="">분류 선택 ('+byCount.length+'개)</option>'+byCount.map(([x,n])=>`<option value="${esc(x)}"${x===cur?' selected':''}>${esc(x)} (${n})</option>`).join('');
+  $('groupChips').innerHTML=`<button type="button" data-group="" aria-pressed="${!g}">전체 ${state.entries.length}</button>`+(g?`<button type="button" data-group="" aria-pressed="true" aria-label="${esc(g)} 분류 해제">${esc(g)} ${counts.get(g)||0} ✕</button>`:'');
   const rf=$('renameFrom').value;
   $('renameFrom').innerHTML=[...counts].sort((a,b)=>a[0].localeCompare(b[0],'ko')).map(([x,n])=>`<option value="${esc(x)}"${x===(rf||g)?' selected':''}>${esc(x)} (${n})</option>`).join('');
   const all=state.entries.filter(e=>(!g||e.group===g)&&(!q||[e.name,e.group,e.organization,...e.phones.map(p=>p.value)].join(' ').toLowerCase().includes(q)));
