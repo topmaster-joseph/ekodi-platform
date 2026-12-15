@@ -1,4 +1,4 @@
-// Owner-supplied preparation photos for the 2026 Christmas outreach (2026-12-10, 12-11, 12-12 meeting).
+// Owner-supplied preparation photos for the 2026 Christmas outreach (2026-12-10, 12-11, 12-12 meeting, 12-15 shop display).
 // Files live in space/ and are served through EKODIMISSION_ASSETS (resized, metadata stripped).
 // Shown as step tabs: each step button reveals only its own photos and one short line.
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,7 +23,9 @@ export const PREP_PHOTOS=[
  ['christmas-2026-prep-16.jpg',1050,1400,'초대장과 리스 카드를 함께 들어 보이는 봉사자','Invitation and wreath card, side by side'],
  ['christmas-2026-prep-17.jpg',1050,1400,'성탄축하예배 및 식사 초대장과 리스 카드','The worship & meal invitation with a wreath card'],
  ['christmas-2026-prep-18.jpg',1050,1400,'초록 리스 카드와 초대장을 든 모습','A green wreath card with the invitation'],
- ['christmas-2026-prep-19.jpg',1050,1400,'초대장을 받고 환하게 웃는 모습','A bright smile with the invitation']
+ ['christmas-2026-prep-19.jpg',1050,1400,'초대장을 받고 환하게 웃는 모습','A bright smile with the invitation'],
+ ['christmas-2026-prep-20.jpg',1400,1050,'에코디 공간 테이블에 펼쳐 놓은 성탄 카드들','Christmas cards laid out at the EKODI space'],
+ ['christmas-2026-prep-21.jpg',1400,1050,'청계면 가게 계산대에 놓인 성탄 리스 카드','Wreath cards on a Cheonggye shop counter']
 ];
 // Step video: [step key,file,poster,width,height,label ko,label en]
 export const PREP_VIDEOS=[
@@ -38,6 +40,7 @@ export const PREP_STEPS=[
  ['flyer','안내 시안','Flyer','예배와 식사로 초대하는 안내문도 함께 만들었어요.','An invitation to worship and the meal, too.',[6]],
  ['meeting','12일 모임','Dec 12','12일, 아이들까지 한자리에 모여 웃음 속에 손을 보탰어요.','On Dec 12, children and all, we gathered and lent a hand.',[8,9,10,11,12,13]],
  ['wreath','리스 카드','Wreaths','반짝이 리스 카드에 초대장을 곁들여 이웃에게 건넵니다.','Tinsel wreath cards travel with each invitation.',[14,15,16,17,18]],
+ ['shops','가게 비치','In shops','완성한 성탄 카드를 청계면 가게 계산대에 놓아 이웃과 나눕니다.','Finished cards now sit on Cheonggye shop counters for neighbors.',[19,20]],
  ['2024','2024년','2024','2년 전에도 같은 마음으로 이웃을 초대했어요.','Two years ago we invited our neighbors the same way.',[7]]
 ];
 export function renderPrepPhotos(english=false){
