@@ -111,7 +111,7 @@ export function summarizeLedger(rows, year) {
   const donors = rows.filter(r => r.dir === 'in' && (r.type === '거래' ? r.year === y : r.type === '약정' && (!r.year || r.year <= y)))
     .map(r => ({ name: r.name, account: r.account, amount: r.amount, type: r.type, when: r.type === '거래' ? r.date : r.cycle, status: r.status, note: r.note }));
   const pledgeTotals = trio(monthly);
-  const availableYears = [...new Set(rows.filter(r => r.year && (r.type === '거래' || r.type === '예상')).map(r => r.year).concat([y]))].sort().reverse();
+  const availableYears = [...new Set(rows.filter(r => r.year && r.type !== '약정').map(r => r.year).concat([y]))].sort().reverse();
   return {
     year: y, availableYears,
     summary: {
