@@ -197,3 +197,9 @@ body.my-subpage[data-ekodi-feature="contacts-book"] .ct-heading h1{font-size:1.2
 body.my-subpage[data-ekodi-feature="contacts-book"] .ct-heading p{margin:0;font-size:.85rem}
 body.my-subpage[data-ekodi-feature="contacts-book"] .ct-setup{padding:8px 10px;gap:4px}
 #cmdRule{margin:0}
+/* 12485: 목록 상단 — [검색][새 연락처] / [전체][분류 선택] 두 줄 */
+.ct-bar{display:flex;gap:8px;align-items:center;min-width:0}
+.ct-bar #search,body.my-subpage[data-ekodi-feature="contacts-book"] .ct-bar #search{flex:1 1 auto;min-width:0;box-sizing:border-box;padding:10px 12px 10px 14px!important;text-indent:0}
+.ct-bar #addButton{flex:0 0 auto;white-space:nowrap}
+.ct-bar .ct-chips{flex:0 0 auto;flex-wrap:nowrap}
+.ct-bar #groupFilter{flex:1 1 auto;min-width:0;width:auto;box-sizing:border-box;padding:8px 10px}
