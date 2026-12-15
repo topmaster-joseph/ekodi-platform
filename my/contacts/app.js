@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-dupby-17';
+import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-mobile-18';
 import { mountCommand } from '/my/contacts/command.js?v=20261214-contacts-command-1';
-import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-dupby-17';
+import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-mobile-18';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
 const config=window.EKODI_MY_CONFIG||{};
@@ -65,7 +65,7 @@ function renderUpcoming(){
   const list=all.filter(pick[upWhen]);
   if(upWhen==='past')list.sort((a,b)=>b.daysLeft-a.daysLeft);
   const sentText=x=>x?`<span class="ct-sent">보냄 ${esc(shortDay(x.at.slice(0,10)))}(${esc(CH[x.channel]||x.channel)})${x.count>1?` ×${x.count}`:''}</span>`:'<span class="ct-unsent">아직 안 보냄</span>';
-  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}${i.daysLeft<0?' past':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-bless-side"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button>${sentText(i.sent)}</span></li>`).join(''):`<li><span class="ct-dday">–</span><strong>${WHEN_EMPTY[upWhen]}</strong><small>${upWhen==='today'?nearestHint(all):'주소록에서 기념일을 추가해 보세요.'}</small></li>`;
+  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}${i.daysLeft<0?' past':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-bless-side"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button>${sentText(i.sent)}</span></li>`).join(''):`<li class="ct-empty"><span class="ct-dday">–</span><strong>${WHEN_EMPTY[upWhen]}</strong><small>${upWhen==='today'?nearestHint(all):'주소록에서 기념일을 추가해 보세요.'}</small></li>`;
   $('reminderInfo').textContent=state.reminders.push?`휴대폰 알림: ${state.reminders.time} (당일·설정한 며칠 전)`:'휴대폰 알림은 최고관리자 계정에만 켜져 있습니다.';
 }
 function renderList(){
@@ -262,9 +262,9 @@ async function loadCare(){
   careState=await api(`/api/contacts/care?days=${$('careDays').value}`);
   $('careBadge').textContent=careState.due?`(${careState.due})`:'';
   const list=$('careAll').checked?careState.targets:careState.targets.filter(t=>t.daysSince===null||t.daysSince>=careState.threshold);
-  $('careList').innerHTML=list.length?list.map(t=>`<li><span class="ct-dday">${t.daysSince===null?'처음':`${t.daysSince}일`}</span><strong>${esc(t.name)}</strong><small>${t.lastOn?`마지막 ${esc(t.lastKind||'')} ${esc(t.lastOn)}`:'아직 기록 없음'}${t.prayer?` · 기도: ${esc(t.prayer)}`:''}</small>
+  $('careList').innerHTML=list.length?list.map(t=>`<li class="ct-empty"><span class="ct-dday">${t.daysSince===null?'처음':`${t.daysSince}일`}</span><strong>${esc(t.name)}</strong><small>${t.lastOn?`마지막 ${esc(t.lastKind||'')} ${esc(t.lastOn)}`:'아직 기록 없음'}${t.prayer?` · 기도: ${esc(t.prayer)}`:''}</small>
     <span class="ct-care-actions">${t.phone?`<a class="tel" href="tel:${esc(t.phone.replace(/[^0-9+]/g,''))}">전화</a><a class="tel" href="sms:${esc(t.phone.replace(/[^0-9+]/g,''))}">문자</a>`:''}<button type="button" class="ghost" data-care-done="${esc(t.entryId)}">오늘 연락함</button><button type="button" class="ghost" data-edit="${esc(t.entryId)}">기록</button></span></li>`).join('')
-    :`<li><span class="ct-dday">✓</span><strong>${careState.targets.length?'연락이 밀린 분이 없습니다':'아직 돌봄 대상이 없습니다'}</strong><small>${careState.targets.length?'잘 돌보고 계십니다.':'주소록 → 분류 관리에서 「이 분류를 돌봄 대상으로」를 누르거나, 연락처 편집에서 「돌봄 대상」을 체크하세요.'}</small></li>`;
+    :`<li class="ct-empty"><span class="ct-dday">✓</span><strong>${careState.targets.length?'연락이 밀린 분이 없습니다':'아직 돌봄 대상이 없습니다'}</strong><small>${careState.targets.length?'잘 돌보고 계십니다.':'주소록 → 분류 관리에서 「이 분류를 돌봄 대상으로」를 누르거나, 연락처 편집에서 「돌봄 대상」을 체크하세요.'}</small></li>`;
 }
 // ---------- 축복 문자 ----------
 let blessing=null;
