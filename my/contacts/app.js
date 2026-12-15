@@ -129,11 +129,15 @@ $('gSave').addEventListener('click',async()=>{
   try{await api('/api/mail/control/google-oauth-setup',{method:'POST',body:JSON.stringify({secret:v})});$('gSecret').value='';await loadSetup();status('googleStatus','연결 열쇠를 등록했습니다. 이제 「구글 주소록 권한 연결」을 눌러 주세요.','ok')}
   catch(error){status('gSetupState',error.message,'err')}finally{$('gSave').disabled=false}
 });
+let pendingTimer=0,pendingTries=0;
 async function load(){
   const days=$('upcomingDays').value;
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
   if(state.me){$('whoami').hidden=false;$('whoami').innerHTML=`로그인 계정: <b>${esc(state.me)}</b> · <a href="${esc(switchUrl())}">계정 바꾸기</a>`}
   renderUpcoming();renderList();renderGoogle();
+  // EKODI-CMD-AUTH-12485: 저장 직후 서버가 바로 Google 로 보내므로, 「동기화 대기」가 있으면 잠시 뒤 한 번씩(최대 3회) 다시 불러온다.
+  clearTimeout(pendingTimer);
+  if((state.entries||[]).some(e=>e.google?.pending)&&pendingTries<3){pendingTries++;pendingTimer=setTimeout(()=>load().catch(()=>{}),pendingTries*6000)}else if(!(state.entries||[]).some(e=>e.google?.pending))pendingTries=0;
   api('/api/contacts/care?days=90').then(c=>{$('careBadge').textContent=c.due?`(${c.due})`:''}).catch(()=>{});
 }
 
