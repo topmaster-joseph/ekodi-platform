@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 import { createClient } from './auth-supabase.js?v=2.120.0';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -17,7 +18,7 @@ function safeReturn(raw){
   }catch{return AUTHOR_HOME}
 }
 const RETURN_TO=safeReturn(params.get('return_to')||params.get('returnTo'));
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>$(id)?.classList.toggle('hide',!on);
 function notice(id,text,type=''){const el=$(id);if(!el)return;el.textContent=text;el.className=`notice${type?` ${type}`:''}`;el.classList.remove('hide')}

@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 import { createClient } from './auth-supabase.js?v=2.120.0';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -9,7 +10,7 @@ const site=params.get('site')||'portal';
 const supported=new Set(['marketing','biz','trade','mall','books','church','lab','community','edu','media','portal']);
 if(!supported.has(site))throw new Error('membership_ui_not_supported');
 
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 const panel=document.getElementById('membershipPanel');
 const statusEl=document.getElementById('membershipStatus');
 const grid=document.getElementById('membershipPlans');

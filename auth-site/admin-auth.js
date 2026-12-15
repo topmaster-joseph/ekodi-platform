@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 const runtime=(()=>{
   const origin=location.origin;
   if(origin==='https://ekodi.kr')return{environment:'production',apiOrigin:'https://ekodi.kr',authOrigin:origin};
@@ -208,7 +209,7 @@ function alternativeLoginUrl(){
 async function completeEkodiAdminLogin(){
   const sdk=await import('./auth-supabase.js?v=2.120.0');
   const client=sdk.createClient(EKODI_SUPABASE_URL,EKODI_SUPABASE_PUBLISHABLE_KEY,{
-    auth:{persistSession:true,detectSessionInUrl:false}
+    auth:{lock:ekodiAuthLock,persistSession:true,detectSessionInUrl:false}
   });
   const {data,error}=await client.auth.getSession();
   if(error||!data?.session?.access_token)throw new Error('ekodi_auth_session_required');

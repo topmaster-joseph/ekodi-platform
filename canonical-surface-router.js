@@ -35,11 +35,11 @@ const AUTH_CSP=[
   "form-action 'self' https://renzehysxirjilvdxacv.supabase.co https://*.tosspayments.com https://seonammedi.kr https://www.seonammedi.kr https://xn--3e0b8b58jw4co4mnpll3k.kr https://www.xn--3e0b8b58jw4co4mnpll3k.kr",
   "object-src 'none'",
 ].join('; ');
-const AUTH_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth.css','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/email-password.js','/member-consent.js','/auth-supabase.js']);
+const AUTH_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth.css','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/auth-lock.js','/email-password.js','/member-consent.js','/auth-supabase.js']);
 // /auth-supabase.js: supabase-js pinned and served from ekodi.kr (was an on-demand jsDelivr build on every login — the
 // slow-login cause seen on mobile 2026-12-09). Its URL carries the version, so it may be cached for a year.
 const AUTH_IMMUTABLE_ASSETS=new Set(['/auth-supabase.js']);
-const AUTH_CRITICAL_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/email-password.js','/member-consent.js']);
+const AUTH_CRITICAL_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/auth-lock.js','/email-password.js','/member-consent.js']);
 
 function cloneRequest(request,url){
   return new Request(url.toString(),{
