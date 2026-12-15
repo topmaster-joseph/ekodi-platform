@@ -246,3 +246,13 @@ test('instant sync skips when nothing is pending and never throws', async () => 
   const { syncContactsAfterWrite } = await import('../ekodi-contacts.js');
   assert.deepEqual(await syncContactsAfterWrite(new Request('https://ekodi.kr/api/contacts', { method: 'POST' }), {}), { ok: false, skipped: 'NO_ACTOR' });
 });
+
+test('Google changes are pulled every cron run (≈10 min) and on opening the page', async () => {
+  const { CONTACTS_AUTO_SYNC_MS } = await import('../ekodi-contacts.js');
+  assert.ok(CONTACTS_AUTO_SYNC_MS <= 10 * 60 * 1000);
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  assert.match(app, /async function syncOnOpen\(\)/);
+  assert.match(app, /Date\.now\(\)-last<120000/);
+  const src = readFileSync(new URL('../ekodi-contacts.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /if \(minute < 10\) \{\n    let budget/);
+});

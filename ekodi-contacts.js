@@ -284,6 +284,7 @@ async function googleAccountFor(db, ownerKeys, accountId) {
 // 양방향 동기화 1회: Google 변경분 가져오기(로컬 미반영 수정은 보존) → 로컬 변경분 보내기.
 // 같은 사람의 동기화가 동시에 돌면(화면 버튼 + 매시간 자동) 같은 Google 연락처를 두 번 새로 만들려다 충돌하므로 한 번에 하나만.
 const SYNC_LOCK_MS = 2 * 60 * 1000;
+export const CONTACTS_AUTO_SYNC_MS = 9 * 60 * 1000;
 async function acquireSyncLock(db, ownerKey, holder, now = Date.now()) {
   const until = new Date(now + SYNC_LOCK_MS).toISOString();
   const r = await db.prepare(`INSERT INTO contacts_book_sync_locks (owner_key,locked_until,holder) VALUES (?,?,?)
@@ -458,13 +459,14 @@ export async function runContactsSchedule(env, { now = new Date(), push = sendOp
   const minute = now.getUTCMinutes();
   const owners = (await env.DB.prepare('SELECT * FROM contacts_book_owners ORDER BY updated_at DESC LIMIT 50').all()).results || [];
   const report = { synced: 0, reminders: 0 };
-  // 자동 동기화: 매시 정각 근처 한 번, 실행당 최대 3명.
-  if (minute < 10) {
+  // 자동 동기화: 10분마다(크론 주기) 바뀐 것만 가져온다(sync token 증분), 실행당 최대 3명.
+  // EKODI-CMD-AUTH-12485: 휴대폰·구글에서 바뀐 내용도 매시간이 아니라 10분 안에 반영.
+  {
     let budget = 3;
     for (const owner of owners) {
       if (!budget) break;
       if (!owner.google_account_id || !owner.auto_sync) continue;
-      if (owner.last_pull_at && now.getTime() - Date.parse(owner.last_pull_at) < 50 * 60 * 1000) continue;
+      if (owner.last_pull_at && now.getTime() - Date.parse(owner.last_pull_at) < CONTACTS_AUTO_SYNC_MS) continue;
       budget -= 1;
       try { const r = await syncOwner(env, owner); if (r.ok) report.synced += 1; else await env.DB.prepare('UPDATE contacts_book_owners SET last_error=? WHERE owner_key=?').bind(r.code, owner.owner_key).run(); }
       catch (error) { await env.DB.prepare('UPDATE contacts_book_owners SET last_error=? WHERE owner_key=?').bind(String(error?.code || error?.message || 'sync_error').slice(0, 200), owner.owner_key).run(); }
