@@ -74,3 +74,49 @@ test('learn page shows the library from the server registry with honest status t
   assert.match(page, /^loadContentLibrary\(\);$/m);
   assert.match(page, /권리 미확인/);
 });
+
+// 3단계: 무료 교육자 이용권 — 에코디교육 등록 강사 명단으로만 부여
+const withFetch = async (instructorEmail, run) => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const u = String(input?.url || input);
+    if (u.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'u1', email: 'user@example.com', email_confirmed_at: '2026-01-01' }), { status: 200 });
+    if (u.includes('/identities')) {
+      if (instructorEmail === 'down') return new Response('{}', { status: 503 });
+      return new Response(JSON.stringify({ person: { ekodiId: 'E1', verifiedEmails: [instructorEmail] } }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ person: { ekodiId: 'E1' }, ekodiId: 'E1' }), { status: 200 });
+  };
+  try { return await run(); } finally { globalThis.fetch = original; }
+};
+const authed = (path, env) => handleLearningControl(new Request(`https://ekodi.kr${path}`, { headers: { authorization: 'Bearer t' } }), env).then(async (r) => [r.status, await r.json()]);
+const ENV = { EDU_INSTRUCTOR_EMAILS: 'teacher@example.com' };
+
+test('registered instructor receives free educator grants and may use EKODI content for teaching', async () => {
+  await withFetch('teacher@example.com', async () => {
+    const [s, b] = await authed('/api/learning/content/grants', ENV);
+    assert.equal(s, 200);
+    assert.deepEqual(b.grants, ['educator_teaching', 'educator_edit']);
+    assert.equal(b.paid, false);
+    assert.equal((await authed('/api/learning/content/learn.ai-foundations.ai-literacy/use?purpose=teaching', ENV))[0], 200);
+    assert.equal((await authed('/api/learning/content/learn.ai-foundations.ai-literacy/use?purpose=redistribute', ENV))[0], 403);
+    assert.equal((await authed('/api/learning/content/edu.course.foreign-worker-cold-safety-2026/use?purpose=teaching', ENV))[0], 403);
+  });
+});
+
+test('non-instructor or unreachable identity service gets no educator grant (fail closed)', async () => {
+  for (const who of ['someone@example.com', 'down']) {
+    await withFetch(who, async () => {
+      const [s, b] = await authed('/api/learning/content/learn.ai-foundations.ai-literacy/use?purpose=teaching', ENV);
+      assert.ok(s === 403 || s === 401, `${who} must not teach: ${s}`);
+      if (s === 403) assert.equal(b.reason, 'grant_required');
+    });
+  }
+  assert.equal((await call('/api/learning/content/grants'))[0], 401);
+});
+
+test('educator grant helper only grants for a matched instructor', async () => {
+  const { educatorGrants } = await import('../learning-content-registry.js');
+  assert.deepEqual(educatorGrants(null), []);
+  assert.deepEqual(educatorGrants({ email: 'teacher@example.com' }), ['educator_teaching', 'educator_edit']);
+});
