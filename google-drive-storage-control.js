@@ -650,8 +650,7 @@ async function autoActivatePrimary(env,id){
 
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith(BASE)) return null;
-  if (url.pathname === DELIBERATION_AUTHORITY_PATH || url.pathname.startsWith(DELIBERATION_AUTHORITY_PATH+'/')) {
+  if (url.hostname==='storage.internal' && (url.pathname === DELIBERATION_AUTHORITY_PATH || url.pathname.startsWith(DELIBERATION_AUTHORITY_PATH+'/'))) {
     // Existing Storage service and approval source; no separate member database.
     if (env.CGMA_DELIBERATION_AUTHORITY_ENABLED!=='true'||env.CGMA_ROSTER_SELF_ENABLED!=='true'||!env.DB) return json({error:'AUTHORITY_UNAVAILABLE'},503);
     const token=cheonggyeBearerToken(request);
@@ -673,6 +672,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
     });
     return authority(request);
   }
+  if (!url.pathname.startsWith(BASE)) return null;
   if (url.pathname === ROSTER_SELF_PATH || url.pathname === ROSTER_SELF_PATH+'/review') {
     return handleRosterSelfHttp(request,{
       enabled:env.CGMA_ROSTER_SELF_ENABLED==='true',
