@@ -70,6 +70,67 @@
         "expect": [
           "\"socialRegistry\":true"
         ]
+      },
+      {
+        "url": "https://ekodi.kr/community/villages",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "에코디 마을공동체",
+          "공식 운영 미승인",
+          "/community/villages/app.js"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/app.js",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "filterVillages",
+          "draftText"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/styles.css",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          ".village-main"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/dorim3",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "도림3리 백련동마을",
+          "data-fixed-village=\"baengnyeondong\"",
+          "공식 운영 미승인"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/dorim3/admin",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "마을 운영 준비",
+          "공식 관리 권한 없음"
+        ],
+        "rollbackVerify": false
       }
     ]
   }

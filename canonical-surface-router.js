@@ -1,3 +1,4 @@
+import { cooperativeLocatorAvailability } from './cooperative-locator.js';
 import { PLATFORM_CANONICAL_HOST, PLATFORM_SURFACE_PREFIXES, PLATFORM_SYSTEM_PATHS, PLATFORM_EXECUTION_SURFACES, PLATFORM_LEGACY_HOST_PATHS, platformExecutionSurfaceForPath } from './platform-route-registry.js';
 import { handleMailContactApi, mailContactPage } from './mail-contact.js';
 import { injectEkodiShell, injectEkodiTenantReadability } from './ekodi-shell-injector.js';
@@ -35,11 +36,11 @@ const AUTH_CSP=[
   "form-action 'self' https://renzehysxirjilvdxacv.supabase.co https://*.tosspayments.com https://seonammedi.kr https://www.seonammedi.kr https://xn--3e0b8b58jw4co4mnpll3k.kr https://www.xn--3e0b8b58jw4co4mnpll3k.kr",
   "object-src 'none'",
 ].join('; ');
-const AUTH_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth.css','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/email-password.js','/member-consent.js','/auth-supabase.js']);
+const AUTH_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth.css','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/auth-lock.js','/email-password.js','/member-consent.js','/auth-supabase.js']);
 // /auth-supabase.js: supabase-js pinned and served from ekodi.kr (was an on-demand jsDelivr build on every login — the
 // slow-login cause seen on mobile 2026-12-09). Its URL carries the version, so it may be cached for a year.
 const AUTH_IMMUTABLE_ASSETS=new Set(['/auth-supabase.js']);
-const AUTH_CRITICAL_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/email-password.js','/member-consent.js']);
+const AUTH_CRITICAL_ASSETS=new Set(['/auth.js','/auth-bootstrap.js','/inapp-browser.js','/auth-entry.js','/auth-router.js','/oauth-consent.js','/marketing-auth-hotfix.js','/auth-workspace-target.js','/admin-auth.js','/google-origin-bridge.js','/client-auth.js','/author-auth.js','/business-auth.js','/marketing-onboarding.js','/membership-ui.js','/federated-login.js','/login-lock.js','/auth-lock.js','/email-password.js','/member-consent.js']);
 
 function cloneRequest(request,url){
   return new Request(url.toString(),{
@@ -351,6 +352,28 @@ async function proxyExecutionSurface(request,env,spec,legacyFetch,externalFetch)
   if(['GET','HEAD'].includes(request.method)&&(path==='/study/live'||path.startsWith('/study/live/'))){
     const target=new URL(request.url);target.pathname='/edu'+path;
     return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'edu-study-live-alias','x-robots-tag':'noindex, nofollow'}});
+  }
+  // Short village entry reuses Community without claiming an existing tenant's slug.
+  // No redirects on success: the short address remains in the address bar.
+  const villageShort=/^\/village(?:\/|$)/.test(path);
+  const villageLong=/^\/community\/villages(?:\/|$)/.test(path);
+  if(villageShort&&['GET','HEAD'].includes(request.method)){
+    const check=await cooperativeLocatorAvailability(env,{slug:'__village_platform_alias__',workspaceId:'__village_platform_alias__',publicSlug:'village'},request);
+    if(check.ok){
+      const source=new URL(url);source.pathname='/community/villages'+path.slice('/village'.length);
+      const community=PLATFORM_EXECUTION_SURFACES.find(item=>item.id==='community');
+      const response=await proxyExecutionSurface(cloneRequest(request,source),env,{...community,basePathAware:true},legacyFetch,externalFetch);
+      const out=new Response(request.method==='HEAD'?null:response.body,response);
+      out.headers.set('x-ekodi-canonical-path',path.replace(/\/$/,'')||'/village');
+      out.headers.set('x-ekodi-route','village-short-entry');
+      out.headers.set('cache-control','no-store');
+      return out;
+    }
+    // A collision or unavailable registry never overrides a workspace route.
+  }
+  if(villageLong){
+    const community=PLATFORM_EXECUTION_SURFACES.find(item=>item.id==='community');
+    return proxyExecutionSurface(request,env,{...community,basePathAware:true},legacyFetch,externalFetch);
   }
   const executionSurface=executionSurfaceForPath(path);if(executionSurface){
     const rootRedirect=canonicalExecutionRootRedirect(request,executionSurface);if(rootRedirect)return rootRedirect;

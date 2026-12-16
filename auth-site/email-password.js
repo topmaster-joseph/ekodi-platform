@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 import { isLoginBusy, lockLogin, unlockLogin } from './login-lock.js?v=20261107-login-lock-1';
 // EMAIL-ID-001: EKODI Mail verification and password login, independent of
 // provider-owned channel accounts. Nothing renders until server confirms all
@@ -81,7 +82,7 @@ export async function mountEmailPassword({resetOnly=false}={}){
   try{({createClient}=await import('./auth-supabase.js?v=2.120.0'));}
   catch{return false}
   const supabase=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{
-    auth:{detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}
+    auth:{lock:ekodiAuthLock,detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}
   });
   const panel=node('section','','ekodi-email-password');
   panel.id='ekodiEmailPassword';

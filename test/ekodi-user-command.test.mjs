@@ -228,3 +228,60 @@ test('paste box parses AI-prepared batch safely and matches server rule', async 
   const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="cmdPasteSubmit"/);
 });
+
+test('saves trigger an immediate Google sync and the list refreshes pending badges', () => {
+  const worker = readFileSync(new URL('../api-worker.js', import.meta.url), 'utf8');
+  const contacts = readFileSync(new URL('../ekodi-contacts.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../my/contacts/styles.css', import.meta.url), 'utf8');
+  assert.match(worker, /ctx\?\.waitUntil\?\.\(syncContactsAfterWrite\(syncRequest, env\)\)/);
+  assert.match(worker, /endsWith\('\/google\/sync'\)/);
+  assert.match(contacts, /export async function syncContactsAfterWrite/);
+  assert.match(contacts, /NOTHING_PENDING/);
+  assert.match(app, /pendingTries<3/);
+  assert.match(css, /#cmdForm :is\(input:not\(\[type=checkbox\]\),select\)\{display:block;width:100%/);
+});
+
+test('instant sync skips when nothing is pending and never throws', async () => {
+  const { syncContactsAfterWrite } = await import('../ekodi-contacts.js');
+  assert.deepEqual(await syncContactsAfterWrite(new Request('https://ekodi.kr/api/contacts', { method: 'POST' }), {}), { ok: false, skipped: 'NO_ACTOR' });
+});
+
+test('Google changes are pulled every cron run (≈10 min) and on opening the page', async () => {
+  const { CONTACTS_AUTO_SYNC_MS } = await import('../ekodi-contacts.js');
+  assert.ok(CONTACTS_AUTO_SYNC_MS <= 10 * 60 * 1000);
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  assert.match(app, /async function syncOnOpen\(\)/);
+  assert.match(app, /Date\.now\(\)-last<120000/);
+  const src = readFileSync(new URL('../ekodi-contacts.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /if \(minute < 10\) \{\n    let budget/);
+});
+
+test('contact groups are chosen from a count-sorted select; only 전체 stays a button', () => {
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  assert.match(app, /filter\(\(\[x,n\]\)=>n>=2\|\|x===cur\)/);
+  assert.match(app, /\$\{esc\(x\)\} \(\$\{n\}\)<\/option>/);
+  assert.doesNotMatch(app, /top\.map\(\(\[x,n\]\)=>`<button/);
+});
+
+test('pending contacts cannot starve: new first, push-only on save, header re-checks login', () => {
+  const src = readFileSync(new URL('../ekodi-contacts.js', import.meta.url), 'utf8');
+  assert.match(src, /ORDER BY \(google_resource_name IS NULL\) DESC, updated_at DESC LIMIT/);
+  assert.match(src, /syncOwner\(env, owner, \{ pushOnly: true \}\)/);
+  assert.match(src, /while \(!options\.pushOnly && pages < MAX_PULL_PAGES\)/);
+  assert.match(src, /: link === links\[0\];/);
+  const shell = readFileSync(new URL('../shell/unified-user-auth.js', import.meta.url), 'utf8');
+  assert.match(shell, /setInterval\(\(\)=>\{if\(document\.visibilityState!=='hidden'\)schedule\(\);\},20000\)/);
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  assert.match(app, /new CustomEvent\('ekodi:auth-state'/);
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /본인만 봅니다 · 기념일은/);
+});
+
+test('contacts list toolbar: search + 새 연락처 on one row, 전체 + 분류 선택 on the next', () => {
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<div class="ct-bar">\s*<input id="search"[^>]*>\s*<button id="addButton"/);
+  assert.match(html, /<div class="ct-bar">\s*<div id="groupChips"[^>]*><\/div>\s*<select id="groupFilter"/);
+  const css = readFileSync(new URL('../my/contacts/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ct-bar #search\{[^}]*padding:10px 12px 10px 14px!important/);
+});

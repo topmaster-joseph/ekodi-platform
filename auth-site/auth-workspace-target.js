@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 import { createClient } from './auth-supabase.js?v=2.120.0';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -35,7 +36,7 @@ function safeReturn(raw){
   catch{return fallback;}
 }
 const returnTo=safeReturn(params.get('return_to'));
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 const WORKSPACE_API=PERSON_SCOPED_SITES.has(site)?PERSON_WORKSPACE:ACCESS;
 let routing=false;
 

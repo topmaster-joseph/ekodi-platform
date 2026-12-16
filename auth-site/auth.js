@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 import { lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
 import { createClient } from './auth-supabase.js?v=2.120.0';
 import { ensureMemberConsent } from './member-consent.js?v=20261203-member-consent-1';
@@ -58,7 +59,7 @@ function isMarketingReturnOrigin(origin){
 }
 const safeReturn=raw=>{try{const target=new URL(raw||config.returnTo);if(target.protocol!=='https:'||target.username||target.password)return config.returnTo;const home=new URL(config.returnTo);const ownCanonical=home.origin==='https://ekodi.kr'&&home.pathname!=='/'&&(target.pathname===home.pathname||target.pathname===home.pathname.replace(/\/$/,'')||target.pathname.startsWith(home.pathname.replace(/\/$/,'')+'/'));const platformPath=target.origin==='https://ekodi.kr'&&((site==='cgma'&&(target.pathname==='/cgma'||target.pathname.startsWith('/cgma/')))||(site==='mission'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')))||(site==='church'&&(target.pathname==='/ekodichurch'||target.pathname.startsWith('/ekodichurch/')||(target.pathname==='/live/church'||target.pathname.startsWith('/live/church/'))))||((site==='portal'||site==='seonammedi')&&(target.pathname==='/seonammedi'||target.pathname.startsWith('/seonammedi/')))||(site==='portal'&&['/admin/site-admins','/admin/site-admins/','/admin/people','/admin/people/'].includes(target.pathname)||(site==='portal'&&(target.pathname==='/guro'||target.pathname.startsWith('/guro/'))||site==='portal'&&(target.pathname==='/checkin'||target.pathname.startsWith('/checkin/'))||site==='portal'&&['/cheonggye/admin','/cgpass/admin'].some(root=>target.pathname===root||target.pathname.startsWith(root+'/')))));return ((config.origins.includes(target.origin)&&target.origin!=='https://ekodi.kr')||platformPath||(target.origin==='https://ekodi.kr'&&ownCanonical)||(marketing&&isMarketingReturnOrigin(target.origin)))?target.href:config.returnTo}catch{return config.returnTo}};
 const returnTo=safeReturn(params.get('return_to'));
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 const $=id=>document.getElementById(id);
 let routing=false;
 let currentWorkspaces=[];

@@ -63,7 +63,7 @@ test('JSON 응답과 원본 오류 처리', async () => {
 test('교회·선교회 회계공지는 각 사이트 머리·바닥과 원장 영역을 쓰고, 기존 공지 표식은 유지한다', async () => {
   for (const [key, header, footer] of [['ekodichurch', 'church-devotion-header', 'church-footer'], ['ekodimission', 'mission-site-header', 'EKODI MISSION · ekodi.kr/mission']]) {
     const html = await publicAccountingNoticePage(`/${key}/accounting`).text();
-    for (const marker of ['회계공지', '연도 선택', '연간 총괄', '월별 소계', 'public-accounting-notice.js', 'giving-ledger-view.js', header, footer, '총괄표', '수입·지출 내역', '후원 명단', 'givingView', '원장 문서 보기']) assert.ok(html.includes(marker), `${key} missing ${marker}`);
+    for (const marker of ['회계공지', '연도 선택', '연간 총괄', '월별 소계', 'public-accounting-notice.js', 'giving-ledger-view.js', header, footer, '수입·지출 내역', '후원내역', 'data-giving-more', '원장 문서 보기']) assert.ok(html.includes(marker), `${key} missing ${marker}`);
     assert.doesNotMatch(html, /계좌번호|<script>(?!<)/);
   }
   const biz = await publicAccountingNoticePage('/ekodibiz/accounting').text();

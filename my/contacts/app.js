@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-mobile-18';
-import { mountCommand } from '/my/contacts/command.js?v=20261215-contacts-paste-1';
+import { mountCommand } from '/my/contacts/command.js?v=20261215-contacts-compact-1';
 import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-mobile-18';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
@@ -72,11 +72,13 @@ function renderList(){
   const q=$('search').value.trim().toLowerCase(),g=$('groupFilter').value;
   const groups=[...new Set(state.entries.map(e=>e.group).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
   const cur=$('groupFilter').value;
-  $('groupFilter').innerHTML='<option value="">전체 분류</option>'+groups.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
   $('groupOptions').innerHTML=groups.map(x=>`<option value="${esc(x)}">`).join('');
   const counts=new Map();for(const e of state.entries)if(e.group)counts.set(e.group,(counts.get(e.group)||0)+1);
-  const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,24);
-  $('groupChips').innerHTML=`<button type="button" data-group="" aria-pressed="${!g}">전체 ${state.entries.length}</button>`+top.map(([x,n])=>`<button type="button" data-group="${esc(x)}" aria-pressed="${x===g}">${esc(x)} ${n}</button>`).join('');
+  // 분류는 선택 상자로(많은 순, 인원 표시). 버튼은 「전체」 하나만 남긴다.
+  // 이름 첫 마디가 분류다. 한 명뿐인 앞말(예: 회사 대표번호)은 분류로 보지 않고 검색으로 찾는다 — 2명 이상만 목록에.
+  const byCount=[...counts].filter(([x,n])=>n>=2||x===cur).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko'));
+  $('groupFilter').innerHTML='<option value="">분류 선택</option>'+byCount.map(([x,n])=>`<option value="${esc(x)}"${x===cur?' selected':''}>${esc(x)} (${n})</option>`).join('');
+  $('groupChips').innerHTML=`<button type="button" data-group="" aria-pressed="${!g}">전체 ${state.entries.length}</button>`+(g?`<button type="button" data-group="" aria-pressed="true" aria-label="${esc(g)} 분류 해제">${esc(g)} ${counts.get(g)||0} ✕</button>`:'');
   const rf=$('renameFrom').value;
   $('renameFrom').innerHTML=[...counts].sort((a,b)=>a[0].localeCompare(b[0],'ko')).map(([x,n])=>`<option value="${esc(x)}"${x===(rf||g)?' selected':''}>${esc(x)} (${n})</option>`).join('');
   const all=state.entries.filter(e=>(!g||e.group===g)&&(!q||[e.name,e.group,e.organization,...e.phones.map(p=>p.value)].join(' ').toLowerCase().includes(q)));
@@ -129,11 +131,24 @@ $('gSave').addEventListener('click',async()=>{
   try{await api('/api/mail/control/google-oauth-setup',{method:'POST',body:JSON.stringify({secret:v})});$('gSecret').value='';await loadSetup();status('googleStatus','연결 열쇠를 등록했습니다. 이제 「구글 주소록 권한 연결」을 눌러 주세요.','ok')}
   catch(error){status('gSetupState',error.message,'err')}finally{$('gSave').disabled=false}
 });
+let pendingTimer=0,pendingTries=0,openSynced=false;
+// EKODI-CMD-AUTH-12485: 주소록을 열면 휴대폰·구글에서 바뀐 내용을 바로 가져온다(마지막 동기화 2분 이상 지난 경우, 화면당 1회).
+async function syncOnOpen(){
+  if(openSynced)return;openSynced=true;
+  const links=state.google?.links||[];if(!links.length||state.google?.autoSync===false)return;
+  const last=Math.max(0,...links.map(l=>Date.parse(l.lastSyncAt||0)||0));
+  if(Date.now()-last<120000)return;
+  try{const r=await api('/api/contacts/google/sync',{method:'POST',body:'{}'});if(r&&(r.pulled||r.removed||r.created||r.updated||r.deleted))await load()}catch{}
+}
 async function load(){
   const days=$('upcomingDays').value;
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
-  if(state.me){$('whoami').hidden=false;$('whoami').innerHTML=`로그인 계정: <b>${esc(state.me)}</b> · <a href="${esc(switchUrl())}">계정 바꾸기</a>`}
+  if(state.me){$('whoami').hidden=false;$('whoami').innerHTML=`<b>${esc(state.me)}</b> · <a href="${esc(switchUrl())}">계정 바꾸기</a>`}
   renderUpcoming();renderList();renderGoogle();
+  // EKODI-CMD-AUTH-12485: 저장 직후 서버가 바로 Google 로 보내므로, 「동기화 대기」가 있으면 잠시 뒤 한 번씩(최대 3회) 다시 불러온다.
+  clearTimeout(pendingTimer);
+  if((state.entries||[]).some(e=>e.google?.pending)&&pendingTries<3){pendingTries++;pendingTimer=setTimeout(()=>load().catch(()=>{}),pendingTries*6000)}else if(!(state.entries||[]).some(e=>e.google?.pending))pendingTries=0;
+  syncOnOpen();
   api('/api/contacts/care?days=90').then(c=>{$('careBadge').textContent=c.due?`(${c.due})`:''}).catch(()=>{});
 }
 
@@ -414,7 +429,10 @@ async function start(){
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
   else selectTab(initial);
 }
-if(sb)sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_IN'||event==='SIGNED_OUT')start()});
+if(sb)sb.auth.onAuthStateChange(event=>{
+  // 머리글(로그인/로그아웃)도 곧바로 다시 그리게 알린다(토큰 갱신 포함).
+  try{window.dispatchEvent(new CustomEvent('ekodi:auth-state',{detail:{signedIn:event!=='SIGNED_OUT'}}))}catch{}
+  if(event==='SIGNED_IN'||event==='SIGNED_OUT')start()});
 start();
 
 // EKODI-CONTACTS-BOOK-017: 중복 연락처 정리

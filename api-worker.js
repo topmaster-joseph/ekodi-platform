@@ -3,7 +3,7 @@ import { handleAgeVerificationRequest, pruneAgeVerification, ageVerificationAdmi
 import { sandboxConfiguration, startInicisSandbox, finishInicisSandbox } from './age-verification-sandbox.js';
 import { handlePointsControl } from './points-control.js';
 import { handleMailControl } from './mail-control.js';
-import { handleContacts, runContactsSchedule, CONTACTS_PREFIX } from './ekodi-contacts.js';
+import { handleContacts, runContactsSchedule, CONTACTS_PREFIX, syncContactsAfterWrite } from './ekodi-contacts.js';
 import { handleUserCommand, USER_COMMAND_PREFIX } from './ekodi-user-command.js';
 import { handleMailDocuments, runMailDocumentsSchedule } from './mail-document-workflow.js';
 import { EKODI_SERVICE_MANIFEST } from './ekodi-service-manifest.js';
@@ -806,7 +806,9 @@ export default {
     // EKODI-CMD-AUTH-12485: MCP 없이 쓰는 소유자 범위 명령 게이트웨이(/api/ekodi/auth|commands|delegations|contact-rules).
     if (url.pathname.startsWith(`${USER_COMMAND_PREFIX}/`)) {
       try {
+        const syncRequest = request.method === 'POST' ? request.clone() : null;
         const response = await handleUserCommand(request, env);
+        if (response && syncRequest && response.ok && /^\/api\/ekodi\/commands\/?$/.test(url.pathname)) ctx?.waitUntil?.(syncContactsAfterWrite(syncRequest, env));
         if (response) return response;
       } catch (error) {
         console.error('User command API error', error?.message || 'error');
@@ -816,7 +818,10 @@ export default {
     // EKODI-CONTACTS-BOOK-001: 에코디 주소록(본인 전용) + Google 주소록 동기화.
     if (url.pathname === CONTACTS_PREFIX || url.pathname.startsWith(`${CONTACTS_PREFIX}/`)) {
       try {
+        const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !url.pathname.endsWith('/google/sync');
+        const syncRequest = mutating ? request.clone() : null;
         const response = await handleContacts(request, env);
+        if (response && syncRequest && response.ok) ctx?.waitUntil?.(syncContactsAfterWrite(syncRequest, env));
         if (response) return response;
       } catch (error) {
         console.error('Contacts API error', error?.message || error);

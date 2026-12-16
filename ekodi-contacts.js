@@ -284,6 +284,7 @@ async function googleAccountFor(db, ownerKeys, accountId) {
 // 양방향 동기화 1회: Google 변경분 가져오기(로컬 미반영 수정은 보존) → 로컬 변경분 보내기.
 // 같은 사람의 동기화가 동시에 돌면(화면 버튼 + 매시간 자동) 같은 Google 연락처를 두 번 새로 만들려다 충돌하므로 한 번에 하나만.
 const SYNC_LOCK_MS = 2 * 60 * 1000;
+export const CONTACTS_AUTO_SYNC_MS = 9 * 60 * 1000;
 async function acquireSyncLock(db, ownerKey, holder, now = Date.now()) {
   const until = new Date(now + SYNC_LOCK_MS).toISOString();
   const r = await db.prepare(`INSERT INTO contacts_book_sync_locks (owner_key,locked_until,holder) VALUES (?,?,?)
@@ -295,6 +296,23 @@ export async function syncOwner(env, owner, options = {}) {
   if (!(await acquireSyncLock(env.DB, owner.owner_key, holder))) return { ok: true, busy: true, complete: false, pulled: 0, removed: 0, created: 0, updated: 0, deleted: 0 };
   try { return await syncOwnerLocked(env, owner, options); }
   finally { await env.DB.prepare('DELETE FROM contacts_book_sync_locks WHERE owner_key=? AND holder=?').bind(owner.owner_key, holder).run().catch(() => {}); }
+}
+// EKODI-CMD-AUTH-12485: 저장 직후 바로 Google 주소록으로 보낸다(매시간 동기화를 기다리지 않음).
+// 실패해도 저장은 그대로이며, 남은 것은 매시간 자동 동기화가 다시 보낸다. 다른 동기화가 돌고 있으면 잠금으로 건너뛴다.
+export async function syncContactsAfterWrite(request, env) {
+  try {
+    const actor = await mailActor(request, env);
+    if (!actor || !env.DB) return { ok: false, skipped: 'NO_ACTOR' };
+    const keys = personKeysOf(actor);
+    const owner = await env.DB.prepare(`SELECT * FROM contacts_book_owners WHERE owner_key IN (${inList(keys)}) ORDER BY updated_at DESC LIMIT 1`).bind(...keys).first();
+    if (!owner) return { ok: false, skipped: 'NO_OWNER' };
+    const pending = await env.DB.prepare(`SELECT COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(keys)}) AND local_dirty=1`).bind(...keys).first();
+    if (!Number(pending?.n || 0)) return { ok: true, skipped: 'NOTHING_PENDING' };
+    return await syncOwner(env, owner, { pushOnly: true });
+  } catch (error) {
+    console.error('Contacts instant sync failed', error?.code || error?.message || 'error');
+    return { ok: false, code: 'INSTANT_SYNC_FAILED' };
+  }
 }
 // EKODI-CONTACTS-BOOK-015: 여러 Google 계정을 각각 따로 동기화한다.
 // 연락처마다 가져온 계정(google_account_id)으로만 보내므로, 다른 계정의 연락처가 엉뚱한 계정에 새로 만들어지지 않는다.
@@ -315,7 +333,7 @@ export async function ensureLinks(db, owner, ownerKeys) {
   }
   return links;
 }
-async function syncOwnerLocked(env, owner) {
+async function syncOwnerLocked(env, owner, options = {}) {
   const db = env.DB;
   const ownerKeys = (() => { try { const k = JSON.parse(owner.person_keys || '[]'); return k.length ? k : [owner.owner_key]; } catch { return [owner.owner_key]; } })();
   const links = await ensureLinks(db, owner, ownerKeys);
@@ -329,7 +347,9 @@ async function syncOwnerLocked(env, owner) {
     try { auth = await googleAccessForAccount(env, db, account); } catch (error) { total.accounts.push({ id: account.id, email: account.email_address, error: String(error?.code || error?.message || 'auth') }); continue; }
     if (!hasGoogleContactsScope(auth.scopes)) { total.accounts.push({ id: account.id, email: account.email_address, error: 'CONTACTS_SCOPE_REQUIRED' }); continue; }
     anyUsable = true;
-    const r = await syncAccount(db, owner, ownerKeys, link, account, auth.accessToken, Number(owner.google_account_id) === Number(account.id));
+    // 기본 계정이 비어 있으면 첫 연결 계정을 기본으로 보고 새 연락처를 보낸다(새 연락처가 영원히 대기하지 않게).
+    const isDefault = owner.google_account_id ? Number(owner.google_account_id) === Number(account.id) : link === links[0];
+    const r = await syncAccount(db, owner, ownerKeys, link, account, auth.accessToken, isDefault, options);
     for (const k of ['pulled', 'removed', 'created', 'updated', 'deleted', 'conflictsKeptLocal']) total[k] += r[k] || 0;
     if (r.fullResync) total.fullResync = true;
     if (!r.complete) total.complete = false;
@@ -342,10 +362,10 @@ async function syncOwnerLocked(env, owner) {
   total.pendingPush = Number((await db.prepare(`SELECT COUNT(*) AS n FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1`).bind(...ownerKeys).first())?.n || 0);
   const now = new Date().toISOString();
   await db.prepare('UPDATE contacts_book_owners SET last_pull_at=?,last_push_at=?,last_error=?,updated_at=? WHERE owner_key=?')
-    .bind(now, now, total.pushErrors ? `보내기 실패 ${total.pushErrors}건(다음 동기화 때 다시 시도)` : '', now, owner.owner_key).run();
+    .bind(options.pushOnly ? (owner.last_pull_at || null) : now, now, total.pushErrors ? `보내기 실패 ${total.pushErrors}건(다음 동기화 때 다시 시도)` : '', now, owner.owner_key).run();
   return total;
 }
-async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault) {
+async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault, options = {}) {
   const now = new Date().toISOString();
   const result = { pulled: 0, removed: 0, created: 0, updated: 0, deleted: 0, conflictsKeptLocal: 0, fullResync: false };
   // 1) 가져오기 — 한 번에 최대 PULL_PAGE_SIZE×MAX_PULL_PAGES 명, 남으면 다음 실행에서 이어서(pull_state).
@@ -354,7 +374,8 @@ async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault
   let pageToken = String(state.pageToken || ''), nextSyncToken = '', pages = 0, complete = false;
   const existingRows = (await db.prepare(`SELECT id,google_resource_name,local_dirty FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND google_account_id=? AND google_resource_name IS NOT NULL`).bind(...ownerKeys, account.id).all()).results || [];
   const byResource = new Map(existingRows.map(r => [r.google_resource_name, r]));
-  while (pages < MAX_PULL_PAGES) {
+  // EKODI-CMD-AUTH-12485: 저장 직후 동기화(pushOnly)는 가져오기를 건너뛰고 바로 보낸다 — 응답 뒤 처리 시간 안에 끝나게.
+  while (!options.pushOnly && pages < MAX_PULL_PAGES) {
     pages += 1;
     const params = new URLSearchParams({ personFields: PERSON_FIELDS, pageSize: String(PULL_PAGE_SIZE), requestSyncToken: 'true' });
     if (syncToken) params.set('syncToken', syncToken);
@@ -389,8 +410,9 @@ async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault
   }
   result.complete = complete;
   // 2) 보내기 — 이 계정에서 온 연락처, 그리고 기본 계정이면 아직 Google 에 없는 새 연락처만.
+  //    새 연락처·최근 수정 먼저(오래 실패하는 줄이 앞을 막아 새 연락처가 계속 대기하던 문제 방지).
   const scope = isDefault ? '(google_account_id=? OR google_resource_name IS NULL)' : 'google_account_id=?';
-  const dirty = (await db.prepare(`SELECT * FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1 AND ${scope} ORDER BY updated_at LIMIT ${MAX_PUSH_PER_RUN}`).bind(...ownerKeys, account.id).all()).results || [];
+  const dirty = (await db.prepare(`SELECT * FROM contacts_book_entries WHERE owner_key IN (${inList(ownerKeys)}) AND local_dirty=1 AND ${scope} ORDER BY (google_resource_name IS NULL) DESC, updated_at DESC LIMIT ${MAX_PUSH_PER_RUN}`).bind(...ownerKeys, account.id).all()).results || [];
   for (const row of dirty) {
     const full = await loadEntry(db, row);
     try {
@@ -421,6 +443,11 @@ async function syncAccount(db, owner, ownerKeys, link, account, token, isDefault
       result.pushErrors = (result.pushErrors || 0) + 1;
     }
   }
+  if (options.pushOnly) {
+    // 보내기만 한 경우 가져오기 진행 상태·시각은 건드리지 않는다.
+    await db.prepare('UPDATE contacts_book_links SET last_error=? WHERE owner_key=? AND account_id=?').bind(result.pushErrors ? `보내기 실패 ${result.pushErrors}건` : '', owner.owner_key, account.id).run();
+    return result;
+  }
   const pullState = complete ? null : JSON.stringify({ pageToken, syncToken });
   await db.prepare('UPDATE contacts_book_links SET sync_token=?,pull_state=?,last_pull_at=?,last_error=? WHERE owner_key=? AND account_id=?')
     .bind(complete ? (nextSyncToken || null) : (link.sync_token || null), pullState, now, result.pushErrors ? `보내기 실패 ${result.pushErrors}건` : '', owner.owner_key, account.id).run();
@@ -441,13 +468,14 @@ export async function runContactsSchedule(env, { now = new Date(), push = sendOp
   const minute = now.getUTCMinutes();
   const owners = (await env.DB.prepare('SELECT * FROM contacts_book_owners ORDER BY updated_at DESC LIMIT 50').all()).results || [];
   const report = { synced: 0, reminders: 0 };
-  // 자동 동기화: 매시 정각 근처 한 번, 실행당 최대 3명.
-  if (minute < 10) {
+  // 자동 동기화: 10분마다(크론 주기) 바뀐 것만 가져온다(sync token 증분), 실행당 최대 3명.
+  // EKODI-CMD-AUTH-12485: 휴대폰·구글에서 바뀐 내용도 매시간이 아니라 10분 안에 반영.
+  {
     let budget = 3;
     for (const owner of owners) {
       if (!budget) break;
       if (!owner.google_account_id || !owner.auto_sync) continue;
-      if (owner.last_pull_at && now.getTime() - Date.parse(owner.last_pull_at) < 50 * 60 * 1000) continue;
+      if (owner.last_pull_at && now.getTime() - Date.parse(owner.last_pull_at) < CONTACTS_AUTO_SYNC_MS) continue;
       budget -= 1;
       try { const r = await syncOwner(env, owner); if (r.ok) report.synced += 1; else await env.DB.prepare('UPDATE contacts_book_owners SET last_error=? WHERE owner_key=?').bind(r.code, owner.owner_key).run(); }
       catch (error) { await env.DB.prepare('UPDATE contacts_book_owners SET last_error=? WHERE owner_key=?').bind(String(error?.code || error?.message || 'sync_error').slice(0, 200), owner.owner_key).run(); }
