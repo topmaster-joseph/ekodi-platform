@@ -4,7 +4,7 @@
   "class": "C2",
   "status": "approved",
   "approvedBy": "topmaster-joseph",
-  "approvalSource": "Explicit EKODI Platform Super Administrator instruction in the ChatGPT conversation to adopt and implement the Governance -> OS -> Core -> Responsible Independent Service -> External Connected Service -> Workspace architecture, including the principle '?�합??책임, 분산???�행, ?��??�된 ?�결.' and selectable internal/external Marketing AI implementations through standard contracts.",
+  "approvalSource": "Explicit EKODI Platform Super Administrator instruction in the ChatGPT conversation to adopt and implement the Governance -> OS -> Core -> Responsible Independent Service -> External Connected Service -> Workspace architecture, including the principle '통합된 책임, 분산된 실행, 표준화된 연결.' and selectable internal/external Marketing AI implementations through standard contracts.",
   "constitutionVersion": "1.6.0",
   "summary": "Establish the canonical EKODI layered responsibility architecture. EKODI-owned services remain operationally accountable to EKODI while execution boundaries stay independently deployable or extraction-ready; external providers remain provider-responsible and connect through governed contracts.",
   "affectedAreas": [
