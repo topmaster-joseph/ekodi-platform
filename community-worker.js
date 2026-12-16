@@ -14,6 +14,17 @@ export default {
     if(url.pathname==='/admin'||url.pathname==='/admin/')return Response.redirect('https://ekodi.kr/admin/community',307);
     // The public canonical entry is /community/reading; the Community asset root is /reading.
     const readingPath=url.pathname.replace(/^\/community(?=\/)/,'');
+    if(readingPath==='/villages'||readingPath.startsWith('/villages/')){
+      if(!['GET','HEAD'].includes(request.method))return withHeaders(new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}}));
+      const page=readingPath==='/villages'||readingPath==='/villages/';
+      const asset=/^\/villages\/(?:app\.js|styles\.css)$/.test(readingPath);
+      if(!page&&!asset)return withHeaders(new Response(null,{status:404,headers:{'cache-control':'no-store'}}));
+      const target=new URL(page?'/villages/':readingPath,url);
+      target.search=url.search;
+      const response=withHeaders(await env.ASSETS.fetch(new Request(target,request)));
+      if(request.method==='HEAD')return new Response(null,{status:response.status,headers:response.headers});
+      return page?injectEkodiShell(response,'community'):response;
+    }
     if(readingPath==='/reading'||readingPath==='/reading/'){
       // Cloudflare static assets canonicalize an explicit index.html to /reading/, even
       // when invoked through ASSETS.fetch; fetching the directory URL avoids a
