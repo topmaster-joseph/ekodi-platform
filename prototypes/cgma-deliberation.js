@@ -52,7 +52,7 @@ export async function renderDeliberation(root,key,token,signal){
     controls.push({project,choice,priority,budget,comment,participate});
    }
    const free=field(section(root,'자유 제안'),'의견 및 건의사항',v.comment||'','textarea');
-   if(d.summary?.value){const s=d.summary.value;section(root,'회장 승인 공유 요약').append(node('p','전체 '+s.eligible+'명 · 참여 '+s.responded+'명 · 응답률 '+pct(s.responseRate)))}
+   if(d.summary?.value){const s=d.summary.value;section(root,'회장 승인 공유 요약').append(node('p','연결된 정회원 '+s.eligible+'명 · 참여 '+s.responded+'명 · 응답률 '+pct(s.responseRate)))}
    const b=button(root,rev?'의견 수정 제출':'의견 제출',guard(async()=>{const projects=controls.filter(c=>c.choice.value).map(c=>({project:c.project,choice:c.choice.value,priority:Number(c.priority.value),proposedBudget:c.budget.value===''?null:Number(c.budget.value),comment:c.comment.value,participation:c.participate.value==='yes'}));const r=await call('/feedback',{revision:rev,value:{projects,comment:free.value}});rev=r.record.revision;notice.textContent='제출 완료 · 수정 버전 '+rev;}));
    if(!d.open){for(const x of root.querySelectorAll('input,select,textarea'))x.disabled=true;b.disabled=true}
   }else if(key==='delib-budget'){
@@ -81,7 +81,8 @@ export async function renderDeliberation(root,key,token,signal){
   }else if(key==='delib-plan'){
    const d=await call('/plan');if(signal?.aborted)return;let rev=d.record?.revision||0,srev=d.summary?.revision||0;const plan=d.record?.value||d.defaultPlan;
    notice.textContent=d.stats.responded?'실제 응답에 근거한 회장 검토 자료':'의견수렴 전 초안 · 실제 의견 없음';
-   const overview=section(root,'참여 현황');overview.append(node('p','정회원 '+d.stats.eligible+'명 · 참여 '+d.stats.responded+'명 · 미참여 '+d.stats.unanswered+'명 · 응답률 '+pct(d.stats.responseRate)),node('p','명부 기준일 '+d.rosterAsOf+' · 미응답은 찬반에 포함하지 않습니다.'));
+   const overview=section(root,'참여 현황');overview.append(node('p','연결된 정회원 '+d.stats.eligible+'명 · 참여 '+d.stats.responded+'명 · 미참여 '+d.stats.unanswered+'명 · 응답률 '+pct(d.stats.responseRate)),node('p','명부 기준일 '+d.rosterAsOf+' · 응답률은 인증 연결된 고유 정회원 기준입니다. 미응답은 찬반에 포함하지 않습니다.'));
+   if(d.coverage)overview.append(node('p','활성 명부 '+d.coverage.activeRosterEntries+'개 항목 · 인증 연결 '+d.coverage.linkedRosterEntries+'개 · 미연결 '+d.coverage.unlinkedRosterEntries+'개 (명부 항목 수와 사람 수는 다를 수 있음)'));
    table(overview,['사업','찬성','수정','반대','보류','평균 우선순위'],Object.entries(d.stats.projects).map(([k,x])=>[labels[k],x.approve,x.revise,x.oppose,x.defer,x.answered?(x.priorityTotal/x.answered).toFixed(1):'—']));
    const management=section(root,'의견수렴 관리');const open=field(management,'설문 상태',plan.open?'open':'closed','text',[['closed','종료 / 미시작'],['open','접수 중']]);
    const deadline=field(management,'마감(한국시간, 선택)',plan.deadline?new Date(Date.parse(plan.deadline)+9*3600000).toISOString().slice(0,16):'','datetime-local');
