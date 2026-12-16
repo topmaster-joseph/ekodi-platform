@@ -24,7 +24,10 @@ export function createRosterSelfService(deps){
       if(record.person_id!==who.person_id||record.tenant!=='cheonggye'||!record.reviewer_id||!record.store_id)return response({status:'verification_required'});
       const match=await candidate(await deps.rows(),record.proof);
       if(!match||match.no!==record.roster_no||!await deps.storeAllowed(record.store_id,match))return response({status:'verification_required'});
-      return response({status:'confirmed',profile:{storeId:record.store_id,store:match.store,name:match.name,phone:match.phone}});
+      // The account link survives annual dues changes; only the effective grade changes.
+      const membership=typeof deps.membershipGrade==='function'?await deps.membershipGrade(who,record,match):'review_required';
+      if(!['regular','associate','review_required'].includes(membership))return unavailable();
+      return response({status:'confirmed',membership,profile:{storeId:record.store_id,store:match.store,name:match.name,phone:match.phone}});
     }catch{return unavailable();}
   }
   async function submit(request,input){
