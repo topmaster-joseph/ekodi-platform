@@ -1,4 +1,5 @@
 import {deliberationPermissions,calculateDeliberationBudget,normalizeDeliberationFeedback,summarizeDeliberation,CGMA_PROJECTS} from './cgma-deliberation-core.js';
+import { createDeliberationAuthorityAdapter } from './cgma-deliberation-authority-adapter.js';
 const ROOT='/cgma/my/deliberation-api', YEAR=2027;
 const SCENARIOS=['conservative','base','growth'];
 const TABLES={feedback:'cgma_delib_feedback',simulation:'cgma_delib_simulation',plan:'cgma_delib_chair_plan',summary:'cgma_delib_published_summary'};
@@ -34,7 +35,7 @@ export function deliberationD1Store(db){
 export function cgmaDeliberationAuthority(env){
  if(env?.CGMA_DELIBERATION_ENABLED!=='true'||typeof env?.CGMA_DELIBERATION_AUTHORITY?.fetch!=='function'||!env?.DB)return null;
  const call=async(token,path)=>{const r=await env.CGMA_DELIBERATION_AUTHORITY.fetch(new Request('https://cgma-deliberation-authority.internal/'+path,{headers:{authorization:'Bearer '+token,accept:'application/json'},cache:'no-store'}));if(r.status===401)return null;if(!r.ok)throw new Error('AUTHORITY_UNAVAILABLE');return r.json()};
- return {resolveContext:token=>call(token,'context'),resolveRoster:token=>call(token,'roster')};
+ return createDeliberationAuthorityAdapter({identity:token=>call(token,'identity'),office:token=>call(token,'office'),roster:(token,id,options)=>call(token,options.includeAll?'roster':'own-roster')});
 }
 async function readBody(request){
  requireValue((request.headers.get('content-type')||'').toLowerCase().startsWith('application/json'));
