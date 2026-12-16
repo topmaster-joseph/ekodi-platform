@@ -17,6 +17,26 @@ export function createRosterSelfService(deps){
     try{
       const who=await person(request);
       if(!who)return response({status:'identity_required'},401);
+      // Signup approval already verifies the account. Do not require a second
+      // claim; resolve the reviewed fee subject to exactly one current roster/store.
+      if(typeof deps.joinStatus==='function'){
+        const join=await deps.joinStatus(who);
+        if(!['approved','unlinked','blocked','unverified'].includes(join?.state))return unavailable();
+        if(join.state==='blocked'||join.state==='unverified')return response({status:'verification_required'});
+        if(join.state==='approved'){
+          const norm=v=>String(v??'').normalize('NFC').trim().replace(/\s+/gu,' ');
+          const store=norm(join.feeSubject?.store),name=norm(join.feeSubject?.name);
+          if(!store||!name)return response({status:'verification_required'});
+          const rows=await deps.rows();
+          const matches=rows.filter(r=>norm(r.store)===store&&norm(r.name)===name);
+          if(matches.length!==1||rows.filter(r=>r.no===matches[0].no).length!==1)return response({status:'verification_required'});
+          const match=matches[0],storeId=await deps.resolveStore(match);
+          if(!validId(storeId)||!await deps.storeAllowed(storeId,match))return response({status:'verification_required'});
+          const membership=await deps.joinGrade(join.feeSubject);
+          if(!['regular','associate','review_required'].includes(membership))return unavailable();
+          return response({status:'confirmed',membership,profile:{storeId,store:match.store,name:match.name,phone:match.phone}});
+        }
+      }
       const record=await deps.store.find(who.person_id);
       if(!record)return response({status:'verification_required'});
       if(record.state==='pending')return response({status:'review_pending'});
