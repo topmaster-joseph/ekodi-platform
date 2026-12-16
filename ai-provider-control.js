@@ -9,6 +9,7 @@ import { createOpenRouterFreeProvider, probeOpenRouterFreeCredential } from './o
 import { createGroqFreeProvider, probeGroqFreeCredential } from './groq-free-provider-adapter.js';
 import { createCerebrasFreeProvider, createQwenFreeProvider, createDeepSeekFreeCreditProvider } from './extended-free-provider-adapters.js';
 import { createHuggingFaceProvider } from './huggingface-provider-adapter.js';
+import { createSovereignAiProvider } from './sovereign-ai-provider-adapters.js';
 import { createFactChatGatewayProvider, probeFactChatGatewayCredential, factChatAccount, factChatKeyBindings } from './factchat-gateway-provider-adapter.js';
 
 const PREFIX='/api/ai-modules/v1/providers';
@@ -17,7 +18,8 @@ const GATEWAY=`${PREFIX}/generate`;
 const PROVIDER_ORDER=Object.freeze(['cloudflare-workers-ai','gemini','openrouter-free','groq-free','cerebras-free','qwen-free','deepseek-free-credit','huggingface-free-credit','openai','anthropic']);
 // FACTCHAT-DUAL-ACCOUNT-20261021: opt-in providers are valid route targets but never join the
 // canonical free-first chain, so they are used only where a Super Administrator routes them.
-const OPT_IN_PROVIDERS=Object.freeze(['factchat-ekodi','factchat-institution']);
+// EKODI-SOVEREIGN-AI-001: Korean sovereign providers are opt-in as well (no auto spend, explicit route).
+const OPT_IN_PROVIDERS=Object.freeze(['factchat-ekodi','factchat-institution','upstage-solar']);
 const PROVIDERS=new Set([...PROVIDER_ORDER,...OPT_IN_PROVIDERS]);
 const CAPABILITIES=new Set(['default','documents','admin','marketing','translation']);
 const DEFAULTS=Object.freeze({
@@ -33,6 +35,7 @@ const DEFAULTS=Object.freeze({
   anthropic:{name:'Claude · 선불 크레딧',model:'claude-sonnet-5',binding:'ANTHROPIC_API_KEY',costClass:'paid-opt-in',funding:'prepaid-credit'},
   'factchat-ekodi':{name:'FactChat · 에코디 계정',model:'gpt-5.6-luna',binding:'BAZE_API_KEY',costClass:'paid-opt-in',funding:'ekodi-sponsored',accountClass:'ekodi',optIn:true},
   'factchat-institution':{name:'FactChat · 국립목포대 기관계정',model:'gpt-5.6-luna',binding:'FACTCHAT_MOKPO_API_KEY',costClass:'account-managed',funding:'institution-sponsored',accountClass:'institution',optIn:true,freeGuardBinding:'EKODI_FACTCHAT_INSTITUTION_USE_APPROVED',freeGuardLabel:'최고관리자 기관계정 사용 승인 (국립목포대 교육·연구 목적 범위)',freeGuardHint:'기관 크레딧은 학교 정책이 허용하는 업무에만 사용 · 승인 해제 시 즉시 라우팅 차단',guardError:'institution_account_approval_required'},
+  'upstage-solar':{name:'Upstage Solar · 국산 AI',model:'solar-pro',binding:'UPSTAGE_API_KEY',costClass:'paid-opt-in',funding:'ekodi-sponsored',optIn:true,sovereign:true,freeGuardBinding:'EKODI_UPSTAGE_FREE_CREDIT_ONLY_CONFIRMED',freeGuardLabel:'무료·지원 크레딧 전용 확인 (유료 결제수단 미등록)'},
 });
 const RUNTIME_BINDINGS=Object.freeze({
   'cloudflare-workers-ai':{enabled:'EKODI_PROVIDER_WORKERS_AI_ENABLED',priority:'EKODI_PROVIDER_WORKERS_AI_PRIORITY',model:'EKODI_WORKERS_AI_MODEL'},
@@ -46,6 +49,7 @@ const RUNTIME_BINDINGS=Object.freeze({
   openai:{enabled:'EKODI_PROVIDER_OPENAI_ENABLED',priority:'EKODI_PROVIDER_OPENAI_PRIORITY',model:'EKODI_PROVIDER_OPENAI_MODEL'},
   anthropic:{enabled:'EKODI_PROVIDER_ANTHROPIC_ENABLED',priority:'EKODI_PROVIDER_ANTHROPIC_PRIORITY',model:'EKODI_PROVIDER_ANTHROPIC_MODEL'},
   'factchat-ekodi':{enabled:'EKODI_PROVIDER_FACTCHAT_EKODI_ENABLED',priority:'EKODI_PROVIDER_FACTCHAT_EKODI_PRIORITY',model:'EKODI_FACTCHAT_EKODI_MODEL'},
+  'upstage-solar':{enabled:'EKODI_PROVIDER_UPSTAGE_SOLAR_ENABLED',priority:'EKODI_PROVIDER_UPSTAGE_SOLAR_PRIORITY',model:'EKODI_UPSTAGE_SOLAR_MODEL'},
   'factchat-institution':{enabled:'EKODI_PROVIDER_FACTCHAT_INSTITUTION_ENABLED',priority:'EKODI_PROVIDER_FACTCHAT_INSTITUTION_PRIORITY',model:'EKODI_FACTCHAT_INSTITUTION_MODEL'},
 });
 function clean(value,max=120000){return String(value??'').trim().slice(0,max)}
@@ -185,6 +189,10 @@ async function invokeProvider(env,id,model,system,input,maxOutputTokens=4096){
   if(id==='huggingface-free-credit'){
     const result=await createHuggingFaceProvider({...env,EKODI_HF_FREE_MODEL:model||DEFAULTS[id].model},{fetchImpl:globalThis.fetch}).invoke({prompt:[system,input].filter(Boolean).join('\n\n')});
     return{text:result.text,provider:id,model:result.model||model||DEFAULTS[id].model,inputUnits:0,outputUnits:0,cachedUnits:0,quota:result.quota||null};
+  }
+  if(id==='upstage-solar'){
+    const result=await createSovereignAiProvider(env,id,{model:model||DEFAULTS[id].model,fetchImpl:globalThis.fetch}).invoke({system,input,maxOutputTokens});
+    return{text:result.text,provider:id,model:result.model||model||DEFAULTS[id].model,inputUnits:Number(result?.usage?.inputTokens||0),outputUnits:Number(result?.usage?.outputTokens||0),cachedUnits:0,quota:null};
   }
   if(factChatAccount(id)){
     const account=factChatAccount(id).providerId==='factchat-ekodi'?'ekodi':'institution';

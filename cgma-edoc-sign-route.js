@@ -1,20 +1,25 @@
-// 청계면상인회 전자서명 페이지 (/cgma/sign/#<token>) on the canonical workspace path (no subdomain).
+// 전자서명 페이지 on canonical ekodi.kr paths (no subdomain):
+//   /cgma/sign/#<token>   청계면상인회(기존 주소)
+//   /edocs/sign/#<token>  다른 모든 에코디 사이트 공통 서명 페이지
 // Static page + script only; the signing token stays in the URL fragment (never sent to this route) and
-// is presented to the Control API (/api/cgma/edocs/sign) in a header, which enforces order and authority.
-const PREFIX='/cgma/sign';
+// is presented to the Control API (/api/cgma/edocs/sign or /api/workspace-edocs/sign) in a header, which
+// enforces order and authority. The page shows the owning site's name from the API answer.
+const PREFIXES=Object.freeze(['/cgma/sign','/edocs/sign']);
 const ROUTE='cgma-edoc-sign';
 const CSP="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src blob:";
-const DOCUMENT=PREFIX+'/';
-const SCRIPT=PREFIX+'/app.js';
+const prefixOf=pathname=>PREFIXES.find(prefix=>pathname===prefix||pathname.startsWith(prefix+'/'))||'';
 export function isCgmaEdocSignPath(pathname){
-  return pathname===PREFIX||pathname.startsWith(PREFIX+'/');
+  return Boolean(prefixOf(pathname));
 }
+export const isWorkspaceEdocSignPath=isCgmaEdocSignPath;
 function policyResponse(status,message,extra={}){
   return new Response(message,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':ROUTE,'x-robots-tag':'noindex, nofollow',...extra}});
 }
 export async function routeCgmaEdocSign(request,env){
   const url=new URL(request.url);
-  if(!isCgmaEdocSignPath(url.pathname))return null;
+  const PREFIX=prefixOf(url.pathname);
+  if(!PREFIX)return null;
+  const DOCUMENT=PREFIX+'/',SCRIPT=PREFIX+'/app.js';
   if(!['GET','HEAD'].includes(request.method))return policyResponse(405,'Method Not Allowed',{allow:'GET, HEAD'});
   if(url.pathname===PREFIX||url.pathname===PREFIX+'/index.html'){
     const target=new URL(request.url);target.pathname=DOCUMENT;
@@ -33,7 +38,7 @@ export async function routeCgmaEdocSign(request,env){
   response.headers.set('cache-control',isDocument?'no-store':'public, max-age=300');
   response.headers.set('x-content-type-options','nosniff');
   response.headers.set('x-ekodi-route',ROUTE);
-  response.headers.set('x-ekodi-workspace','cgma');
+  response.headers.set('x-ekodi-workspace',PREFIX==='/cgma/sign'?'cgma':'shared');
   response.headers.set('referrer-policy','no-referrer');
   response.headers.set('x-robots-tag','noindex, nofollow');
   if(isDocument)response.headers.set('content-security-policy',CSP);

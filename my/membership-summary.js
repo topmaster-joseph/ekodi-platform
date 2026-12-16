@@ -91,10 +91,10 @@ function renderGuest() {
   host.classList.remove('membership-summary-is-degraded');
   host.innerHTML = `
     <div class="membership-summary-head">
-      <div><small>EKODI UNIVERSAL MEMBERSHIP</small><strong>Google 인증 하나로 전체 FREE 기본 자격</strong></div>
+      <div><small>내 이용권</small><strong>에코디 계정 하나로 모든 서비스 FREE 이용</strong></div>
       <span class="membership-badge">Guest</span>
     </div>
-    <p>로그인하면 운영 중인 EKODI 사용자 서비스를 FREE 수준부터 이용하고 서비스별 구독 상태를 한곳에서 확인합니다.</p>
+    <p>구글·카카오·네이버·이메일 어느 것으로 로그인해도 같은 이용권이 적용됩니다.</p>
     <div id="aiEntitlementManager" class="ai-entitlement-manager"><p class="ai-entitlement-empty">AI 고급기능 이용권은 로그인 후 개인·기관·단체별로 확인합니다.</p></div>`;
 }
 
@@ -110,7 +110,7 @@ function renderPortfolio(data, { degraded = false } = {}) {
   host.classList.toggle('membership-summary-is-degraded', degraded);
   host.innerHTML = `
     <div class="membership-summary-head">
-      <div><small>EKODI UNIVERSAL MEMBERSHIP</small><strong>통합계정 · 운영 ${availableRows.length}개 서비스 FREE 기본 자격</strong></div>
+      <div><small>내 이용권</small><strong>통합계정 · 운영 ${availableRows.length}개 서비스 FREE 기본 자격</strong></div>
       <span class="membership-badge">${badge}</span>
     </div>
     <p>계정은 하나, 운영 중인 서비스의 FREE 이용 자격은 자동으로 제공됩니다. 실제 서비스 이용은 처음 사용할 때 활성화되고, 유료 기능은 필요한 서비스만 개별적으로 업그레이드합니다.</p>
@@ -130,6 +130,9 @@ function storedEntitlementSubject() {
 function rememberEntitlementSubject(value) {
   try { if (value) localStorage.setItem(ENTITLEMENT_SUBJECT_KEY, value); } catch {}
 }
+// MY-ENTITLEMENT-KO-20261206: role codes are shown in Korean, never as raw ids.
+const ROLE_LABELS = Object.freeze({ owner:'소유자', admin:'관리자', manager:'관리자', super_admin:'최고관리자', member:'구성원', staff:'담당자', viewer:'열람자', guest:'손님' });
+function roleLabel(role) { const key = String(role || 'member'); return ROLE_LABELS[key] || '구성원'; }
 function entitlementLevelClass(level) {
   return ['basic','additional','advanced','automation'].includes(String(level || '')) ? String(level) : 'basic';
 }
@@ -168,19 +171,19 @@ function renderEntitlementManager(data, { degraded = false } = {}) {
     acc[level] = (acc[level] || 0) + 1;
     return acc;
   }, {});
-  const options = subjects.map((subject) => `<option value="${esc(subject.id)}"${subject.id === selected.id ? ' selected' : ''}>${esc(subject.name)} · ${subject.type === 'person' ? '개인' : '기관·단체'}</option>`).join('');
+  const options = subjects.map((subject) => `<option value="${esc(subject.id)}"${subject.id === selected.id ? ' selected' : ''}>${esc(subject.type === 'person' ? '개인' : `${subject.name} · 기관·단체`)}</option>`).join('');
   const management = selected.canManage
     ? '이 주체의 구독·추가기능 변경 권한이 있습니다.'
     : '이 주체의 기능은 사용할 수 있지만 구독 변경은 권한 있는 담당자가 관리합니다.';
   host.innerHTML = `
     <div class="ai-entitlement-head">
-      <div><small>EKODI AI ENTITLEMENT</small><strong>AI 기능 이용권 · 개인과 기관을 구분해 한곳에서 관리</strong></div>
+      <div><small>AI 이용권</small><strong>개인·기관별 AI 기능 이용권</strong></div>
       <a href="https://ekodi.kr/ai/">모두의 AI →</a>
     </div>
     <div class="ai-entitlement-subject-row">
       <label for="aiEntitlementSubject">이용 주체</label>
       <select id="aiEntitlementSubject">${options}</select>
-      <span>${esc(selected.role || 'member')}</span>
+      <span>${esc(roleLabel(selected.role))}</span>
     </div>
     <p class="ai-entitlement-rule">같은 주체가 같은 AI 기능을 모두의 AI와 전문·개별 사이트에서 사용하면 이용권을 공유합니다. 사이트 고유 추가기능은 해당 사이트 범위로만 관리합니다.</p>
     <div class="ai-entitlement-counts">
@@ -238,7 +241,11 @@ async function loadPortfolio(session, revision = sessionRevision) {
     });
     if (!isCurrentSession(session, revision)) return;
     if (response.status === 401) {
-      renderGuest();
+      // MY-MEMBERSHIP-20261206: a signed-in member is never shown as 'Guest'. The
+      // membership server answers 401 when it cannot resolve the EKODI person yet
+      // (e.g. current_ekodi_billing_identity not released); show the degraded FREE view.
+      renderPortfolio(null, { degraded: true });
+      await loadEntitlements(session, storedEntitlementSubject(), revision);
       return;
     }
     if (!response.ok) throw new Error(`membership_portfolio_${response.status}`);

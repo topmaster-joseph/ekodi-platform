@@ -1,4 +1,6 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 import { lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
+import { ensureMemberConsent } from './member-consent.js?v=20261203-member-consent-1';
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const IDENTITY=`${SUPABASE_URL}/functions/v1/identity-api`;
@@ -17,6 +19,7 @@ const realms={
   church:{name:'EKODI Church',returnTo:'https://ekodi.kr/ekodichurch/',origins:['https://ekodi.kr'],open:true,kind:'church'},
   biz:{name:'EKODI Biz',returnTo:'https://ekodi.kr/ekodibiz/',open:true,kind:'biz'},
   print:{name:'에코디인쇄',returnTo:'https://ekodi.kr/print/',origins:['https://ekodi.kr'],open:true,kind:'print'},
+  gongbang:{name:'에코디공방',returnTo:'https://ekodi.kr/gongbang/',origins:['https://ekodi.kr'],open:true,kind:'gongbang'},
   trade:{name:'EKODI Trading',returnTo:'https://ekodi.kr/ekodibiz/trade/',open:true,kind:'trade'},
   mall:{name:'EKODI Mall',returnTo:'https://ekodi.kr/ekodimall',origins:['https://ekodi.kr'],open:true,kind:'mall'},
   pay:{name:'EKODI Pay',returnTo:'https://ekodi.kr/ekodipay/',open:true,kind:'pay'},
@@ -55,6 +58,7 @@ const params=new URLSearchParams(location.search);
 const site=params.get('site')||'portal';
 const DIRECT_LOGIN=params.get('direct')==='1'&&params.get('manage')!=='1'&&params.get('review')!=='1';
 const CHOOSE_ACCOUNT=site==='seonammedi'&&params.get('select_account')==='1';
+const SWITCH_ACCOUNT_REQUESTED=params.get('switch')==='1';
 const CHURCH_CHOOSE_ACCOUNT=site==='church'&&params.get('select_account')==='1';
 // Store administrators must be able to choose the explicitly delegated Google identity.
 const SPACE_CHOOSE_ACCOUNT=site==='space'&&params.get('select_account')==='1';
@@ -116,12 +120,24 @@ function safeReturn(raw){
       &&![...target.searchParams.keys()].some(key=>!['site','via','return_to'].includes(key));
     const adminToolReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'
       &&['/admin/site-admins','/admin/site-admins/','/admin/people','/admin/people/'].includes(target.pathname);
-    const internalEkodi=adminReturn||adminToolReturn||(config.kind==='seonammedi'?seonammediCanonical:(config.kind==='cgma-client'?cgmaPlatform:(config.kind==='coop'?coopPlatform:sameCanonicalPath)));
+    // Guro resident petition (member history / committee admin) returns to its own same-origin page.
+    const guroReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/guro'||target.pathname.startsWith('/guro/'));
+    // Shared QR attendance (/checkin) returns to the scanned check-in or staff QR page (EKODI-PRESENCE-QR-001).
+    const checkinReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/checkin'||target.pathname.startsWith('/checkin/'));
+    // Regional admin workspaces (청계잇다·청계패스) send site=portal&direct=1 and must come back
+    // to the admin page that asked for login, not the EKODI home (owner report 2026-12-08).
+    const regionAdminReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&['/cheonggye/admin','/cgpass/admin'].some(root=>target.pathname===root||target.pathname.startsWith(root+'/'));
+    const internalEkodi=adminReturn||adminToolReturn||guroReturn||regionAdminReturn||checkinReturn||(config.kind==='seonammedi'?seonammediCanonical:(config.kind==='cgma-client'?cgmaPlatform:(config.kind==='coop'?coopPlatform:sameCanonicalPath)));
     const trustedLegacy=target.origin!=='https://ekodi.kr'&&allowedOrigins.has(target.origin);
-    const missionPath=config.kind!=='mission'||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')));
+    // 실시간 영상채팅(/meet/<site>/): any EKODI site login returns to the meeting page that asked for it.
+    const meetReturn=target.origin==='https://ekodi.kr'&&/^\/meet\/(?:[a-z0-9][a-z0-9-]{0,40}\/?)?$/.test(target.pathname);
+    // Short public paths (/mission, /church) are the canonical brand URLs since 2026-11-29; accept them as the same site.
+    const missionShort=config.kind==='mission'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/mission'||target.pathname.startsWith('/mission/'));
+    const churchShort=config.kind==='church'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/church'||target.pathname.startsWith('/church/'));
+    const missionPath=config.kind!=='mission'||missionShort||meetReturn||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')));
     const churchLive=config.kind==='church'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/live/church'||target.pathname.startsWith('/live/church/'));
-    const churchPath=config.kind!=='church'||churchLive||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodichurch'||target.pathname.startsWith('/ekodichurch/')));
-    if(target.protocol!=='https:'||target.username||target.password||(!trustedLegacy&&!internalEkodi&&!churchLive)||!missionPath||!churchPath)return fallback.href;
+    const churchPath=config.kind!=='church'||churchLive||churchShort||meetReturn||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodichurch'||target.pathname.startsWith('/ekodichurch/')));
+    if(target.protocol!=='https:'||target.username||target.password||(!trustedLegacy&&!internalEkodi&&!churchLive&&!missionShort&&!churchShort&&!meetReturn)||!missionPath||!churchPath)return fallback.href;
     target.hash='';
     return target.href;
   }catch{return fallback.href}
@@ -182,10 +198,10 @@ if(PREOPENED_BRIDGE){
 
 let createClient;
 try{
-  ({createClient}=await timeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'),6000,'supabase_cdn_timeout'));
+  ({createClient}=await timeout(import('./auth-supabase.js?v=2.120.0'),6000,'supabase_cdn_timeout'));
 }catch(firstError){
   console.warn('Supabase primary CDN failed, using fallback',firstError);
-  try{({createClient}=await timeout(import('https://esm.sh/@supabase/supabase-js@2?bundle'),6000,'supabase_fallback_timeout'));}
+  try{({createClient}=await timeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm'),6000,'supabase_fallback_timeout'));}
   catch(error){
     console.error('Supabase client unavailable',error);
     $('serviceName').textContent=config.name;
@@ -197,7 +213,7 @@ try{
   }
 }
 
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 let routing=false;
 let handlingCredential=false;
 let lastHandoffError=null;
@@ -294,6 +310,16 @@ async function handoffExistingSession(s){
   if(routing)return true;
   routing=true;
   lastHandoffError=null;
+  // MEMBER-CONSENT-001 (owner request 2026-12-03): whichever login method was used, the
+  // EKODI ID agrees to the terms (and optionally enters profile details) once per consent
+  // version before returning to the original page. ?consent=1 reopens it to change choices.
+  const consent=await ensureMemberConsent(s,{force:params.get('consent')==='1'});
+  if(consent==='declined'){
+    routing=false;
+    try{await timeout(sb.auth.signOut({scope:'local'}),5000,'consent_decline_signout_timeout')}catch(error){console.warn('consent decline signout',error);try{localStorage.removeItem('sb-renzehysxirjilvdxacv-auth-token')}catch{}}
+    location.assign(cancelledLoginTarget());
+    return true;
+  }
   $('serviceBadge').textContent='인증 완료';
   show('googleButtonHost',false);show('googleRetry',false);show('cancelSignedOut',false);
   const who=String(s?.user?.email||'').trim();
@@ -417,8 +443,10 @@ async function prepare(){
   if(ADMIN_TOOL_CHOOSE_ACCOUNT){await renderGoogle();return}
   if(existing){
     if(FORCE_ACCOUNT&&String(existing.user?.email||'').trim().toLowerCase()!==EXPECTED_ACCOUNT){await clearStaleSession();await renderGoogle();return}
-    // Ask before reusing an existing session: continue with this account or sign in with another one.
-    if(!PREOPENED_BRIDGE){askContinueOrSwitch(existing);return}
+    // Owner decision 2026-12-04 (supersedes 2026-11-09): an existing EKODI login goes straight
+    // to the requested menu/page. The account choice is offered only when explicitly asked
+    // for with ?switch=1 (e.g. "다른 계정으로 로그인").
+    if(!PREOPENED_BRIDGE&&SWITCH_ACCOUNT_REQUESTED){askContinueOrSwitch(existing);return}
     await continueExistingSession(existing);
     return;
   }

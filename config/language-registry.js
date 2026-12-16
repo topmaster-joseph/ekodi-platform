@@ -40,6 +40,7 @@ const PUBLICATION_STATES=Object.freeze({
 const PUBLISHED=Object.freeze({
   ekodi:Object.freeze(['ko-KR','en','zh-CN','ja']),
   cgma:Object.freeze(['ko-KR','en']),
+  insurance:Object.freeze(['ko-KR','en']),
   biz:Object.freeze(['ko-KR','en','zh-CN','ja','vi','ne']),
   journal:Object.freeze(['ko-KR','en','zh-CN','ja','vi'])
 });

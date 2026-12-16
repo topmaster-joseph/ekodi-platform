@@ -12,6 +12,9 @@ const fail=msg=>{throw Error(msg)};
 try{
  await mkdir(folder,{recursive:true});
  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const registry=await fetch(base+'/courses/catalog.json',{redirect:'manual',cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+ const expectedCards=Array.isArray(registry?.courses)?registry.courses.length:6;
+ evidence.expectedCards=expectedCards;
  for(const width of [320,390,768,1366,1440]){
   const ctx=await browser.newContext({viewport:{width,height:900},deviceScaleFactor:1});
   const page=await ctx.newPage(),errors=[];
@@ -20,7 +23,9 @@ try{
   if(response?.status()!==200)fail('catalog status '+response?.status()+' at '+width);
   await page.getByRole('heading',{name:'교육과정 통합안내'}).waitFor({timeout:16000});
   const count=await page.locator('.hub-course-card').count();
-  if(count!==6)fail('expected six canonical course cards at '+width+', got '+count);
+  // The registry grows (seven courses since the cold-safety course on 2026-12): compare with the
+  // live catalog's available courses instead of a frozen number, and keep the original six as a floor.
+  if(count!==expectedCards||count<6)fail('expected '+expectedCards+' canonical course cards (catalog courses) at '+width+', got '+count);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
   if(overflow>4)fail('horizontal overflow at '+width+'px: '+overflow);
   if(errors.length)fail('catalog JS error at '+width+': '+errors.slice(0,3).join(';'));

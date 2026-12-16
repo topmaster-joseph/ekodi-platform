@@ -1,7 +1,7 @@
 import { evaluateMissionAction } from './ai-governance-runtime.js';
 import { CHANNEL_AUTOMATION_TEMPLATES, channelAutomationEntitlement } from './channel-automation-policy.js';
 import { channelCredentialReady, channelStateHash, decryptChannelCredential, encryptChannelCredential, randomChannelId, randomChannelToken } from './channel-credential-vault.js';
-import { exchangeYoutubeCode, listYoutubeChannels, uploadYoutubeVideo, youtubeAuthorizeUrl, youtubeOAuthConfigured } from './channel-youtube-adapter.js';
+import { exchangeYoutubeCode, listYoutubeChannels, uploadYoutubeVideo, uploadYoutubeVideoBytes, youtubeAuthorizeUrl, youtubeOAuthConfigured } from './channel-youtube-adapter.js';
 import { channelAutomationActor, resolveChannelAutomationSubject } from './channel-automation-subject.js';
 import { automationEntitlement, listAutomationProfiles, upsertAutomationProfile } from './channel-automation-runtime.js';
 import { disconnectManagedConnection, handleYoutubeCallback, listManagedConnections, managedCredential, selectYoutubeConnection, startYoutubeConnection, youtubeConnectionReady } from './channel-oauth-control.js';
@@ -188,7 +188,7 @@ async function updateChannelControl(request,env,identity,subject,id){
   const body=await readJson(request);if(!body)return json(request,env,{error:'INVALID_JSON'},400);
   const row=await env.DB.prepare('SELECT id,status,credential_ref,config_json,last_error FROM marketing_publish_channels WHERE id=? AND subject_type=? AND subject_key=?').bind(Number(id),subject.type,subject.key).first();
   if(!row)return json(request,env,{error:'CHANNEL_NOT_FOUND'},404);
-  const existing=safeParse(row.config_json,{}),control=channelControl({...existing,...body}),next={...existing,...control};
+  const existing=safeParse(row.config_json,{}),control=channelControl({...existing,...body}),next={...existing,...control,autoPublishSource:'manual'};
   let status='paused';
   if(control.autoPublishEnabled){
     const revoked=String(row.last_error||'')==='connection_revoked';
@@ -342,6 +342,132 @@ async function resolveSiteChannelIds(env,subject,siteIds=[]) {
     if(row?.id)ids.push(Number(row.id));
   }
   return ids;
+}
+
+// YOUTUBE-DIRECT-UPLOAD-001 · 휴대폰에서 고른 영상을 연결된 YouTube 채널로 바로 올린다.
+// 영상은 에코디 저장소(R2·D1)에 남기지 않고 요청 본문을 그대로 YouTube 업로드로 넘긴다(영상 외부 저장 정책).
+export const DIRECT_VIDEO_MAX_BYTES = 90 * 1024 * 1024;
+export const DIRECT_VIDEO_PRIVACY = Object.freeze(['public','unlisted','private']);
+async function uploadChannelVideo(request, env, identity, subject, channelId) {
+  if (!subject.writable) return json(request,env,{error:'SUBJECT_READ_ONLY'},403);
+  if (String(env.ALLOW_MUTATIONS || 'true') === 'false') return json(request,env,{error:'STAGING_READ_ONLY'},403);
+  const url = new URL(request.url);
+  const title = clean(url.searchParams.get('title'),100);
+  const description = clean(url.searchParams.get('description'),4800);
+  const privacy = clean(url.searchParams.get('privacy') || 'unlisted',20);
+  if (!title) return json(request,env,{error:'VIDEO_TITLE_REQUIRED'},400);
+  if (!DIRECT_VIDEO_PRIVACY.includes(privacy)) return json(request,env,{error:'VIDEO_PRIVACY_INVALID'},400);
+  const contentType = String(request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!contentType.startsWith('video/')) return json(request,env,{error:'VIDEO_CONTENT_TYPE_REQUIRED'},415);
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (declared > DIRECT_VIDEO_MAX_BYTES) return json(request,env,{error:'VIDEO_TOO_LARGE',maxBytes:DIRECT_VIDEO_MAX_BYTES},413);
+  const channel = await env.DB.prepare(`SELECT id,provider,channel_type,display_name,external_account_id,credential_ref,status,config_json
+    FROM marketing_publish_channels WHERE id=? AND subject_type=? AND subject_key=?`).bind(channelId,subject.type,subject.key).first();
+  if (!channel) return json(request,env,{error:'CHANNEL_NOT_OWNED'},404);
+  if (channel.provider !== 'youtube') return json(request,env,{error:'CHANNEL_PROVIDER_NOT_YOUTUBE'},400);
+  if (channel.status !== 'active' || !String(channel.credential_ref || '').startsWith('oauth:')) return json(request,env,{error:'CHANNEL_CONNECTION_RECONNECT_REQUIRED'},409);
+  let secret;
+  try { secret = await managedCredential(env,channel.credential_ref); }
+  catch { return json(request,env,{error:'CHANNEL_CONNECTION_RECONNECT_REQUIRED'},409); }
+  if (String(secret?.externalAccountId || '') !== String(channel.external_account_id || '')) return json(request,env,{error:'YOUTUBE_CHANNEL_BINDING_MISMATCH'},409);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!bytes.byteLength) return json(request,env,{error:'VIDEO_REQUIRED'},400);
+  if (bytes.byteLength > DIRECT_VIDEO_MAX_BYTES) return json(request,env,{error:'VIDEO_TOO_LARGE',maxBytes:DIRECT_VIDEO_MAX_BYTES},413);
+  const config = safeParse(channel.config_json,{});
+  try {
+    const result = await uploadYoutubeVideoBytes({env,refreshToken:secret.refreshToken,bytes,contentType,title,description,privacyStatus:privacy,categoryId:config.categoryId || '22',expectedChannelId:channel.external_account_id});
+    const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(result.id)}`;
+    await audit(env,subject,null,'direct_video_upload',safeJson({channelId,videoId:result.id,privacy,bytes:bytes.byteLength,title}),identity.id||'');
+    return json(request,env,{ok:true,videoId:result.id,url:videoUrl,privacyStatus:result.response?.privacyStatus || privacy,channel:{id:channel.id,name:channel.display_name}},201);
+  } catch (error) {
+    console.error('Direct YouTube upload',error?.code || error?.message);
+    return json(request,env,{error:error?.code || 'YOUTUBE_UPLOAD_FAILED'},502);
+  }
+}
+
+// YOUTUBE-PENDING-IMPORT-003 · 운영자가 맡겨 둔 영상을, 해당 사이트가 유튜브 채널을 연결하면 자동으로 올린다.
+// 원본은 허용된 GitHub 임시 media/ 브랜치(업로드 후 삭제)에서만 가져오고 에코디 저장소에는 남기지 않는다.
+// 완료 기록은 감사기록(youtube_import_done)에 남기고, 공개 링크만 /v1/public/youtube-imports 로 보여 준다.
+export const PENDING_YOUTUBE_IMPORTS = Object.freeze([
+  {key:'kpmc-2026-12-05-1',subjectType:'tenant',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
+    sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-1.mp4',
+    title:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양 · 에코디교회 2026.12.05 (1/2)',
+    description:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
+  {key:'kpmc-2026-12-05-2',subjectType:'tenant',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
+    sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-2.mp4',
+    title:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양 · 에코디교회 2026.12.05 (2/2)',
+    description:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
+]);
+export function pendingImportSourceAllowed(value) {
+  try { const u = new URL(String(value||'')); return u.protocol==='https:' && u.hostname==='raw.githubusercontent.com' && /^\/topmaster-joseph\/[a-z0-9-]+\/media\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.mp4$/.test(u.pathname); }
+  catch { return false; }
+}
+async function importAuditRows(env, key) {
+  const rows = await env.DB.prepare(`SELECT action,detail,created_at FROM marketing_publication_audit WHERE action IN ('youtube_import_done','youtube_import_started','youtube_import_failed') AND detail LIKE ? ORDER BY id DESC LIMIT 20`).bind(`%"key":"${key}"%`).all();
+  return rows.results || [];
+}
+export async function runPendingYoutubeImports(env, items = PENDING_YOUTUBE_IMPORTS, now = Date.now()) {
+  const results = [];
+  for (const item of items) {
+    if (!pendingImportSourceAllowed(item.sourceUrl)) { results.push({key:item.key,status:'source_blocked'}); continue; }
+    const history = await importAuditRows(env,item.key);
+    if (history.some(r=>r.action==='youtube_import_done')) { results.push({key:item.key,status:'done'}); continue; }
+    const started = history.find(r=>r.action==='youtube_import_started');
+    if (started && now - Date.parse(started.created_at) < 20*60*1000) { results.push({key:item.key,status:'in_progress'}); continue; }
+    if (history.filter(r=>r.action==='youtube_import_failed').length >= 6) { results.push({key:item.key,status:'gave_up'}); continue; }
+    const marks = item.subjectKeys.map(()=>'?').join(',');
+    const channel = await env.DB.prepare(`SELECT id,subject_type,subject_key,workspace_id,external_account_id,credential_ref,config_json FROM marketing_publish_channels
+      WHERE provider='youtube' AND status='active' AND credential_ref LIKE 'oauth:%' AND subject_type=? AND subject_key IN (${marks}) ORDER BY id DESC LIMIT 1`).bind(item.subjectType,...item.subjectKeys).first();
+    if (!channel) {
+      // 사이트 관리자 '채널 · 자동게시'(Growth 서비스)에서 연결한 채널이면 그쪽으로 올린다.
+      if (!env.MARKETING_GROWTH?.uploadPendingYoutube) { results.push({key:item.key,status:'waiting_channel'}); continue; }
+      const growthSubject = {type:item.subjectType,key:item.subjectKeys[0],workspaceId:''};
+      await audit(env,growthSubject,null,'youtube_import_started',JSON.stringify({key:item.key,via:'growth'}),'system:pending-import');
+      try {
+        const viaGrowth = await env.MARKETING_GROWTH.uploadPendingYoutube({subjectKeys:item.subjectKeys,sourceUrl:item.sourceUrl,title:item.title,description:item.description,privacy:item.privacy});
+        if (viaGrowth?.status === 'uploaded' && viaGrowth.videoId) {
+          await audit(env,growthSubject,null,'youtube_import_done',JSON.stringify({key:item.key,videoId:viaGrowth.videoId,url:`https://www.youtube.com/watch?v=${viaGrowth.videoId}`,privacy:item.privacy,via:'growth'}),'system:pending-import');
+          results.push({key:item.key,status:'uploaded',videoId:viaGrowth.videoId});
+        } else results.push({key:item.key,status:viaGrowth?.status || 'waiting_channel'});
+      } catch (error) {
+        await audit(env,growthSubject,null,'youtube_import_failed',JSON.stringify({key:item.key,error:String(error?.code||error?.message||'ERROR').slice(0,80),via:'growth'}),'system:pending-import');
+        results.push({key:item.key,status:'failed'});
+      }
+      continue;
+    }
+    const subject = {type:channel.subject_type,key:channel.subject_key,workspaceId:channel.workspace_id||''};
+    await audit(env,subject,null,'youtube_import_started',JSON.stringify({key:item.key,channelId:channel.id}),'system:pending-import');
+    try {
+      const secret = await managedCredential(env,channel.credential_ref);
+      if (String(secret?.externalAccountId||'') !== String(channel.external_account_id||'')) throw Object.assign(new Error('binding'),{code:'YOUTUBE_CHANNEL_BINDING_MISMATCH'});
+      const source = await fetch(item.sourceUrl,{redirect:'follow'});
+      if (!source.ok) throw Object.assign(new Error('source'),{code:`SOURCE_HTTP_${source.status}`});
+      const bytes = new Uint8Array(await source.arrayBuffer());
+      if (!bytes.byteLength || bytes.byteLength > DIRECT_VIDEO_MAX_BYTES) throw Object.assign(new Error('size'),{code:'SOURCE_SIZE_INVALID'});
+      const config = safeParse(channel.config_json,{});
+      const uploaded = await uploadYoutubeVideoBytes({env,refreshToken:secret.refreshToken,bytes,contentType:'video/mp4',title:item.title,description:item.description,privacyStatus:item.privacy,categoryId:config.categoryId||'22',expectedChannelId:channel.external_account_id});
+      await audit(env,subject,null,'youtube_import_done',JSON.stringify({key:item.key,videoId:uploaded.id,url:`https://www.youtube.com/watch?v=${uploaded.id}`,privacy:item.privacy}),'system:pending-import');
+      results.push({key:item.key,status:'uploaded',videoId:uploaded.id});
+    } catch (error) {
+      await audit(env,subject,null,'youtube_import_failed',JSON.stringify({key:item.key,error:String(error?.code||error?.message||'ERROR').slice(0,80)}),'system:pending-import');
+      results.push({key:item.key,status:'failed',error:error?.code||'ERROR'});
+    }
+  }
+  return results;
+}
+async function listPublicYoutubeImports(request, env) {
+  const rows = await env.DB.prepare(`SELECT action,detail,created_at FROM marketing_publication_audit WHERE action IN ('youtube_import_done','youtube_import_failed') AND actor='system:pending-import' ORDER BY id DESC LIMIT 50`).all();
+  const keys = new Set(PENDING_YOUTUBE_IMPORTS.map(i=>i.key));
+  const items = [];
+  for (const row of rows.results||[]) { const d = safeParse(row.detail,{}); if (!keys.has(d.key)) continue;
+    items.push(row.action==='youtube_import_done'&&d.privacy!=='private'?{key:d.key,status:'done',url:d.url,at:row.created_at}:{key:d.key,status:row.action==='youtube_import_done'?'done':'failed',error:d.error||'',at:row.created_at}); }
+  // 진단(토큰·자격정보 없음): 대기 영상 대상 사이트의 YouTube 연결 상태를 보여 준다.
+  const subjectKeys=[...new Set(PENDING_YOUTUBE_IMPORTS.flatMap(i=>i.subjectKeys))];
+  const marks=subjectKeys.map(()=>'?').join(',');
+  const oauth=await env.DB.prepare(`SELECT subject_type,subject_key,status,substr(COALESCE(last_error,''),1,80) AS last_error,updated_at FROM marketing_oauth_connections WHERE provider='youtube' AND subject_key IN (${marks}) ORDER BY updated_at DESC LIMIT 10`).bind(...subjectKeys).all().catch(()=>({results:[]}));
+  const channels=await env.DB.prepare(`SELECT subject_type,subject_key,status,CASE WHEN credential_ref LIKE 'oauth:%' THEN 'publishing' ELSE 'growth' END AS store,updated_at FROM marketing_publish_channels WHERE provider='youtube' AND subject_key IN (${marks}) ORDER BY updated_at DESC LIMIT 10`).bind(...subjectKeys).all().catch(()=>({results:[]}));
+  const lastRuns=await env.DB.prepare(`SELECT action,detail,created_at FROM marketing_publication_audit WHERE actor='system:pending-import' ORDER BY id DESC LIMIT 6`).all().catch(()=>({results:[]}));
+  return json(request,env,{ok:true,pending:PENDING_YOUTUBE_IMPORTS.map(i=>i.key),items,diagnostics:{growthConnections:oauth.results||[],publishChannels:channels.results||[],recent:(lastRuns.results||[]).map(r=>({action:r.action,at:r.created_at,error:safeParse(r.detail,{}).error||''}))}});
 }
 
 async function listChannels(request, env, subject) {
@@ -814,6 +940,33 @@ async function runScheduler(env) {
   return {processed:rows.length,schemaReady:true};
 }
 
+// PUBLISHING-GATE-REACH-001: 이 워커는 공용 발행 크론 하나만 타고, 주기 작업마다
+// '분' 조건으로 스스로 솎아낸다. 그래서 크론 주기를 바꾸면 조건과 어긋나 작업이
+// 조용히 사라질 수 있다. 2026-12-12 EKODI Schedule Governor가 이 크론을
+// 1분에서 5분으로 줄이려 했을 때, 분 17에만 도는 토큰 건강검진과 분%5===2에만
+// 도는 YouTube 가져오기가 둘 다 한 번도 발동하지 않게 되는데, 오류는 하나도
+// 나지 않는다. Meta·Threads 토큰이 만료되어도 아무도 모른다.
+//
+// 그래서 조건을 이름 붙여 내보내고, test/publishing-cron-gate-reachability.test.mjs
+// 가 wrangler.marketing-publishing.toml 의 실제 크론으로 하루를 돌려 모든 조건이
+// 정말 발동하는지 대조한다. 조건을 여기 더하면 그 시험이 함께 지킨다.
+export const SCHEDULED_GATES = Object.freeze({
+  youtubeImports: Object.freeze({
+    ko: 'YouTube 가져오기',
+    // 5분마다. 분 2,7,12… 였으나 발행 크론을 5분 주기로 줄이면서 5의 배수로
+    // 옮겼다 — 그러지 않으면 한 번도 발동하지 않는다. 하루 발동 횟수는 그대로다.
+    due: date => date.getUTCMinutes() % 5 === 0,
+  }),
+  growthCycle: Object.freeze({
+    ko: '성장 주기',
+    due: date => date.getUTCMinutes() % 20 === 5,
+  }),
+  tokenHealth: Object.freeze({
+    ko: '토큰 건강검진',
+    due: date => tokenHealthDue(date),
+  }),
+});
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -821,6 +974,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null,{status:corsInfo.allowed?204:403,headers:corsInfo.headers});
     if (url.pathname === '/admin' || url.pathname === '/admin/') return Response.redirect('https://admin.ekodi.kr/?route=marketing-ai&source=marketing-publish-api.ekodi.kr',307);
     const baseReady=await schemaReady(env), automationReady=await channelSchemaReady(env), siteBindingReady=await channelSiteBindingSchemaReady(env), serviceBridgeSchema=await channelServiceBridgeSchemaReady(env);
+    if (url.pathname === '/v1/public/youtube-imports' && request.method === 'GET') return listPublicYoutubeImports(request,env);
     if (url.pathname === '/health') return json(request,env,{ok:true,service:'ekodi-marketing-publishing',environment:env.ENVIRONMENT || 'unknown',schemaReady:baseReady,channelAutomationCore:automationReady,channelSiteBindings:siteBindingReady,channelServiceBridgeSchema:serviceBridgeSchema,channelServiceBridgeConfigured:channelServiceBridgeReady(env),scheduler:true,personalBrand:true,workspaceIdentity:true,youtubeOAuth:youtubeConnectionReady(env),credentialVault:channelCredentialReady(env),mutations:String(env.ALLOW_MUTATIONS || 'true') !== 'false'});
     if (!baseReady) return json(request,env,{error:'SCHEMA_NOT_READY'},503);
     if (url.pathname.startsWith('/v1/internal/')) {
@@ -876,6 +1030,14 @@ export default {
       if(request.method==='GET')return readChannelSites(request,env,subject,Number(channelSiteMatch[1]));
       if(request.method==='PUT')return replaceChannelSites(request,env,identity,subject,Number(channelSiteMatch[1]));
     }
+    // CHANNEL-STATUS-BOARD-010 · 최고관리자 전용: 채널·연결이 있는 사이트(tenant) 목록. 현황판이 사이트별로 같은 API를 다시 부른다.
+    if(url.pathname==='/v1/admin/channel-sites'&&request.method==='GET'){
+      if(!(identity?.platformAdmin&&identity?.adminRole==='super_admin'))return json(request,env,{error:'SUPER_ADMIN_REQUIRED'},403);
+      const rows=await env.DB.prepare(`SELECT subject_key AS key,COUNT(*) AS channels FROM marketing_publish_channels WHERE subject_type='tenant' GROUP BY subject_key
+        UNION SELECT subject_key AS key,0 AS channels FROM marketing_oauth_connections WHERE subject_type='tenant' GROUP BY subject_key`).all().catch(()=>({results:[]}));
+      const sites=new Map();for(const r of rows.results||[]){const k=String(r.key||'');if(k)sites.set(k,Math.max(sites.get(k)||0,Number(r.channels||0)))}
+      return json(request,env,{ok:true,sites:[...sites].map(([key,channels])=>({key,channels})).sort((a,b)=>a.key.localeCompare(b.key))});
+    }
     const siteChannelsMatch=url.pathname.match(/^\/v1\/sites\/([^/]+)\/channels$/);
     if(siteChannelsMatch&&request.method==='GET'){
       if(!siteBindingReady)return json(request,env,{error:'CHANNEL_SITE_BINDINGS_NOT_READY'},503);
@@ -890,6 +1052,8 @@ export default {
       if(!siteBindingReady)return json(request,env,{error:'CHANNEL_SITE_BINDINGS_NOT_READY'},503);
       return json(request,env,{sites:channelSiteCatalog(),bindings:await channelSiteBindings(env,subject)});
     }
+    const videoUploadMatch=url.pathname.match(/^\/v1\/channels\/(\d+)\/videos$/);
+    if(videoUploadMatch&&request.method==='POST')return uploadChannelVideo(request,env,identity,subject,Number(videoUploadMatch[1]));
     const channelControlMatch=url.pathname.match(/^\/v1\/channels\/(\d+)\/settings$/);
     if(channelControlMatch&&request.method==='PUT')return updateChannelControl(request,env,identity,subject,Number(channelControlMatch[1]));
     if (url.pathname === '/v1/channels' && request.method === 'GET') {
@@ -904,11 +1068,12 @@ export default {
     return json(request,env,{error:'NOT_FOUND'},404);
   },
   async scheduled(event, env, ctx) {
-    const tasks = [runScheduler(env)];
     const scheduledAt = new Date(Number(event?.scheduledTime || Date.now()));
-    if (scheduledAt.getUTCMinutes() % 20 === 5 && env.MARKETING_GROWTH?.runGrowthCycle) tasks.push(env.MARKETING_GROWTH.runGrowthCycle({reason:'shared-publishing-cron'}));
+    const tasks = [runScheduler(env)];
+    if (SCHEDULED_GATES.youtubeImports.due(scheduledAt)) tasks.push(runPendingYoutubeImports(env));
+    if (SCHEDULED_GATES.growthCycle.due(scheduledAt) && env.MARKETING_GROWTH?.runGrowthCycle) tasks.push(env.MARKETING_GROWTH.runGrowthCycle({reason:'shared-publishing-cron'}));
     // 하루 한 번 OAuth 토큰 상태 점검(Threads 갱신·Meta 재인증 표시). 토큰 복호화 키를 가진 Growth 서비스가 실행한다.
-    if (tokenHealthDue(scheduledAt) && env.MARKETING_GROWTH?.runTokenHealth) tasks.push(env.MARKETING_GROWTH.runTokenHealth({reason:'daily-publishing-cron'}));
+    if (SCHEDULED_GATES.tokenHealth.due(scheduledAt) && env.MARKETING_GROWTH?.runTokenHealth) tasks.push(env.MARKETING_GROWTH.runTokenHealth({reason:'daily-publishing-cron'}));
     ctx.waitUntil(Promise.allSettled(tasks));
   },
 };

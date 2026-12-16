@@ -56,7 +56,7 @@ test('password sign-in sets a scoped HttpOnly session; wrong or cross-site attem
   assert.equal(ok.headers.get('location'),'../present/?c=mnu-factchat-2026');
   const cookie=ok.headers.get('set-cookie');
   assert.match(cookie,new RegExp('^'+GATE_COOKIE+'=v1\\.'));
-  assert.match(cookie,/Path=\/edu\/study\/live;/);assert.match(cookie,/HttpOnly/);assert.match(cookie,/Secure/);assert.match(cookie,/SameSite=Lax/);
+  assert.match(cookie,/Path=\/edu;/);assert.match(cookie,/HttpOnly/);assert.match(cookie,/Secure/);assert.match(cookie,/SameSite=Lax/);
   const token=cookie.split(';')[0];
   const r=await get(NOTES,{headers:{cookie:token}});
   assert.equal(r.status,200);assert.match(await r.text(),/ASSET/);assert.match(r.headers.get('cache-control'),/private, no-store/);
@@ -200,7 +200,7 @@ test('EKODI super admin can always sign in as the instructor (central session ve
   const ok=await adminUnlock(req(),e,{fetchImpl:fake(200,{authenticated:true,role:'super_admin',email:'joseph@ekodi.kr'})});
   assert.equal(ok.status,200);
   const cookie=ok.headers.get('set-cookie');
-  assert.match(cookie,/Path=\/edu\/study\/live;/);assert.match(cookie,/HttpOnly/);assert.match(cookie,/SameSite=Lax/);
+  assert.match(cookie,/Path=\/edu;/);assert.match(cookie,/HttpOnly/);assert.match(cookie,/SameSite=Lax/);
   const token=cookie.split(';')[0];
   const notes=await get('/study/live/courses/mnu-factchat-2026.notes.js',{headers:{cookie:token}},env({EDU_INSTRUCTOR_GATE_SECRET:await createVerifier('8542',{iterations:10000})}));
   assert.equal(notes.status,200,'the super-admin session opens the notes like the password does');

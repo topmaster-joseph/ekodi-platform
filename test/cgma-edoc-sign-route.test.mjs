@@ -45,9 +45,9 @@ test('page carries strict CSP, no-store, noindex and workspace identity',async()
 test('page has no inline script, keeps the token in the fragment and uses only the same-origin API',()=>{
   const html=read('prototypes/cgma-edoc-sign.html');
   assert.doesNotMatch(html,/<script(?![^>]*\bsrc=)[^>]*>/);
-  assert.match(html,/<script src="\/cgma\/sign\/app\.js"/);
+  assert.match(html,/<script src="app\.js" type="module">/,'relative: the same page serves /cgma/sign/ and /edocs/sign/');
   const js=read('prototypes/cgma-edoc-sign.js');
-  assert.match(js,/const API='\/api\/cgma\/edocs\/sign'/);
+  assert.match(js,/const API=SHARED_PAGE\?'\/api\/workspace-edocs\/sign':'\/api\/cgma\/edocs\/sign'/);
   assert.match(js,/location\.hash/);
   assert.match(js,/'x-ekodi-sign-token'/);
   assert.match(js,/'x-ekodi-edoc-request','1'/);
@@ -64,4 +64,19 @@ test('router delegates the signing page before publication guards, and build shi
   const build=read('scripts/build.mjs');
   assert.match(build,/cp\(`\$\{root\}prototypes\/cgma-edoc-sign\.html`,`\$\{output\}cgma\/sign\/index\.html`\)/);
   assert.match(build,/cp\(`\$\{root\}prototypes\/cgma-edoc-sign\.js`,`\$\{output\}cgma\/sign\/app\.js`\)/);
+  assert.match(build,/cp\(`\$\{root\}prototypes\/cgma-edoc-sign\.js`,`\$\{output\}edocs\/sign\/app\.js`\)/);
+  assert.match(build,/`\$\{output\}edocs\/sign\/index\.html`/);
+});
+test('the shared /edocs/sign/ page serves every other site with the same policy',async()=>{
+  assert.equal(isCgmaEdocSignPath('/edocs/sign/'),true);
+  assert.equal(isCgmaEdocSignPath('/edocs/signature'),false);
+  assert.equal(isCgmaEdocSignPath('/edocs'),false);
+  const env={ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname.endsWith('.js')?'export{}':'<!doctype html>',{status:200,headers:{'content-type':new URL(req.url).pathname.endsWith('.js')?'text/javascript':'text/html; charset=utf-8'}})}};
+  const page=await routeCgmaEdocSign(new Request('https://ekodi.kr/edocs/sign/'),env);
+  assert.equal(page.status,200);
+  assert.equal(page.headers.get('x-ekodi-workspace'),'shared');
+  assert.match(page.headers.get('content-security-policy'),/script-src 'self'/);
+  const redirect=await routeCgmaEdocSign(new Request('https://ekodi.kr/edocs/sign'),env);
+  assert.equal(redirect.status,308);
+  assert.equal(new URL(redirect.headers.get('location')).pathname,'/edocs/sign/');
 });

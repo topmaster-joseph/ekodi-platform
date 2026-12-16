@@ -50,7 +50,7 @@ export function trafficSiteIdForHost(value) {
 // Cloudflare zone request aggregates remain host-scoped and are not split here.
 export const ROOT_PATH_SITE_IDS = Object.freeze({
   ai:'ai', bible:'bible', books:'books', ekodibooks:'books', community:'community',
-  ekodichurch:'church', ekodimission:'mission', mission:'mission', ekodibiz:'biz',
+  ekodichurch:'church', church:'church', ekodimission:'mission', mission:'mission', ekodibiz:'biz',
   ekodimall:'mall', ekodilab:'lab', cgma:'cgma', cheonggye:'cheonggye',
   seonammedi:'seonammedi', pgm:'pgm', jadam:'jadam', bbqcg:'bbqcg',
   pizzamaru:'pizzamaru', yogurt:'yogurt', cmpmyi:'cmpmyi',
@@ -64,14 +64,25 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   // FOOTER-TRAFFIC-GUARANTEE (2026-11-09): every public ekodi.kr site prefix is
   // registered here; test/footer-traffic-site-registry.test.mjs fails when a new
   // public site ships without an entry (unregistered prefixes return not_site).
-  ekodipay:'pay', mall:'mall', 'ekodi-church':'church', cgmurrc:'cgmurrc',
+  ekodipay:'pay', mall:'mall', 'ekodi-church':'church', cgmurrc:'cgmurrc', raonsiuteo:'raonsiuteo',
+  // Worker-routed sites without a dist root; found by the 2026-12-13 site sweep (footer stats 404).
+  guro:'guro', homepage:'homepage', mnubiz:'mnubiz',
   jubilee:'jubilee', open:'open', 'business-coop':'business-coop',
   sosik:'sosik', qtin:'qtin', pyeonggongmok:'pyeonggongmok',
   'mokpo-presbytery':'mokpo-presbytery', proposal:'proposal', office:'office', promotion:'promotion', print:'print',
   notifications:'notifications', singles:'singles', learn:'learn', history:'history',
   'local-commerce':'local-commerce', org:'org', hub:'hub', funding:'funding',
   'ekodibiz/trade':'trade', 'ekodibiz/marketing-ai':'marketing',
-  'ekodibiz/mall':'mall'
+  'ekodibiz/mall':'mall',
+  // 2026-12-04: root-level EKODI public pages (국무회의 이력, 모두의 AI 대응 현황).
+  cabinet:'cabinet', 'modu-ai':'modu-ai', pillars:'pillars', stats:'stats', trend:'trend',
+  // 2026-12-08: public route-registry surfaces that were counted as root (footer showed 404):
+  // 에코디공방, 개발자 포털, 연구, 봉사, 영상서재.
+  gongbang:'gongbang', developer:'developer', research:'edu', volunteer:'volunteer', video:'video',
+  // 2026-12-13 EKODI-PRESENCE-QR-001: 공통 QR 출석체크(/checkin) — footer showed 404 for the unregistered prefix.
+  checkin:'checkin',
+  // 2026-12-13 #12047: 에코디여행 허브(/travel) — 교회·선교회 공동 여행 계획.
+  travel:'travel'
 });
 const KNOWN_SITE_IDS = new Set(Object.values(ROOT_PATH_SITE_IDS));
 

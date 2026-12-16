@@ -2,7 +2,7 @@ name: EKODI Independent Board Release Reconciliation
 
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '47 * * * *'
   workflow_dispatch:
   issue_comment:
     types: [created]

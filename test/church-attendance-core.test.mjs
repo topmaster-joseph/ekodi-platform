@@ -41,7 +41,7 @@ test('pastor admin exposes attendance with a dedicated capability',async()=>{
   const api=await fs.promises.readFile(pastorApiUrl,'utf8');
   const admin=await fs.promises.readFile(adminUrl,'utf8');
   const policy=await fs.promises.readFile(policyUrl,'utf8');
-  assert.match(api,/church_attendance:\['senior_pastor','pastor','care_staff','staff'\]/);
+  assert.match(api,/church_attendance:\['senior_pastor','pastor','care_staff','staff'(,SITE_AI_AUDITOR)?\]/);
   assert.match(api,/church_attendance_upsert/);
   assert.match(api,/church_attendance_summary/);
   assert.match(api,/church_attendance_member_summaries/);

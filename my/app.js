@@ -34,7 +34,7 @@ function redirectSignedOutToLogin(){
 const enabled=Boolean(cfg.dataEnabled&&cfg.supabaseUrl&&cfg.supabasePublishableKey);
 const PROFILE_API=enabled?`${cfg.supabaseUrl}/functions/v1/profile-api`:'';
 const sb=enabled?createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}}):null;
-let session=null,items=[],access=new Map(),workspaces=new Map(),filter='all',activeWorkspaceKey='',profile=null,linkedIdentities=[],profileError='';
+let session=null,items=[],access=new Map(),workspaces=new Map(),filter='all',activeWorkspaceKey='',profile=null,linkedIdentities=[],loginDevices=[],profileError='';
 let personalizationPreferences=new Map(),personalizationSignals=[],ephemeralSignals=[],discoveryOpen=false;
 window.EKODI_MY_AUTH=Object.freeze({getAccessToken:()=>String(session?.access_token||''),getUserId:()=>String(session?.user?.id||''),isSignedIn:()=>Boolean(session?.access_token)});
 // Browser signals are not proof of reading or attending. A user must opt in
@@ -148,10 +148,14 @@ function syncSurfaceState({scroll=false}={}){
  document.body.dataset.homeMode=signedIn&&key?'focus':'home';
  document.body.dataset.activeTab=tab;
  syncMyActivityTracker();
- document.querySelectorAll('[data-my-tab-section]').forEach(section=>{section.hidden=signedIn?section.dataset.myTabSection!==tab:section.dataset.myTabSection!=='home'});
+ // MY-HERO-ALL-TABS (owner request 2026-12-05): the greeting hero stays on top of 홈, 내 서비스
+ // and 내 활동 (data-my-tab-also), so those tabs open under the same top screen.
+ const tabAlso=section=>(section.dataset.myTabAlso||'').split(/\s+/).filter(Boolean);
+ document.querySelectorAll('[data-my-tab-section]').forEach(section=>{section.hidden=signedIn?section.dataset.myTabSection!==tab&&!tabAlso(section).includes(tab):section.dataset.myTabSection!=='home'});
  if(signedIn&&tab==='account')syncAccountTabs();
  if(signedIn&&tab==='services')syncServiceTabs();
- document.querySelectorAll('[data-member-only]').forEach(section=>{section.hidden=!signedIn||tab!=='home'});
+ document.querySelectorAll('[data-member-only]').forEach(section=>{section.hidden=!signedIn||(tab!=='home'&&!tabAlso(section).includes(tab))});
+ document.querySelectorAll('[data-home-view]').forEach(button=>button.classList.toggle('is-off-tab',tab!=='home'));
  syncHomePanels();
  document.querySelectorAll('[data-focus-surface]').forEach(section=>{section.hidden=!signedIn||section.dataset.focusSurface!==key});
  document.querySelectorAll('[data-focus-companion]').forEach(section=>{section.hidden=!signedIn||section.dataset.focusCompanion!==key});
@@ -164,6 +168,8 @@ function syncSurfaceState({scroll=false}={}){
  const compact=$('#workspaceCompact');if(compact)compact.hidden=!signedIn;
  if(scroll){
   requestAnimationFrame(()=>{
+   const hero=$('#memberHero');
+   if(!key&&location.hash!=='#intentPlanText'&&hero&&!hero.hidden&&tabAlso(hero).includes(tab)){window.scrollTo({top:0,behavior:'smooth'});return}
    const target=location.hash==='#intentPlanText'?$('#intentPlanText'):(key?document.getElementById(key):document.querySelector(`[data-my-tab-section="${tab}"]:not([hidden])`));
    target?.scrollIntoView({behavior:'smooth',block:'start'});
   });
@@ -293,7 +299,11 @@ function initHomeWayfinder(){
  try{activeHomePanel=sessionStorage.getItem('ekodi_my_home_panel')||'intent'}catch{activeHomePanel='intent'}
  if(location.hash==='#memberHome')activeHomePanel='continue';
  if(location.hash==='#intent'||location.hash==='#intentPlanText')activeHomePanel='intent';
- document.querySelectorAll('[data-home-view]').forEach(button=>button.addEventListener('click',()=>setHomePanel(button.dataset.homeView||'intent',{focus:true})));
+ document.querySelectorAll('[data-home-view]').forEach(button=>button.addEventListener('click',()=>{
+ // From 내 서비스/내 활동 the hero's home buttons first return to the 홈 tab.
+ if(activeTabKey()!=='home'){activeHomePanel=['intent','continue'].includes(button.dataset.homeView)?button.dataset.homeView:'intent';try{sessionStorage.setItem('ekodi_my_home_panel',activeHomePanel)}catch{}location.hash='#home';requestAnimationFrame(()=>setHomePanel(activeHomePanel,{focus:true}));return}
+ setHomePanel(button.dataset.homeView||'intent',{focus:true});
+}));
  syncHomePanels();
 }
 
@@ -441,6 +451,17 @@ function profileUi(){
  // Redirect providers sign in with an internal alias address; show the provider, never the alias.
  const visibleEmail=email=>/^identity\+[a-z]+\.[a-f0-9]{32}@ekodi\.kr$/i.test(String(email||''))?'':String(email||'');
  host.innerHTML=linkedIdentities.length?linkedIdentities.map(identity=>{const name=providerName[identity.provider]||identity.provider||'로그인';const email=visibleEmail(identity.email);return `<span class="identity-row"><span><strong>${esc(name)}</strong>${email?` · ${esc(email)}`:''}</span>${identity.is_primary?'<b>기본</b>':'<b>연결됨</b>'}</span>`}).join(''):'<span class="identity-row muted-row">연결된 로그인 수단이 없습니다.</span>';
+ renderLoginDevices();
+}
+// AUTH-HYBRID-002 (2026-12-04): 최근 로그인 기기 · 새 기기 알림 (하이브리드 로그인 권고 1).
+function renderLoginDevices(){
+ const box=document.getElementById('loginDeviceList');if(!box)return;
+ if(!session||!enabled){box.innerHTML='<span class="identity-row muted-row">로그인 후 확인합니다.</span>';return}
+ if(!loginDevices.length){box.innerHTML='<span class="identity-row muted-row">기기 기록은 다음 로그인부터 쌓입니다.</span>';return}
+ const kindName={mobile:'휴대폰',tablet:'태블릿',desktop:'컴퓨터'};
+ const day=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'':`${d.getMonth()+1}.${d.getDate()}`};
+ const fresh=loginDevices.filter(d=>d.is_new);
+ box.innerHTML=(fresh.length?`<span class="identity-row device-alert" role="status"><span><strong>새 기기에서 로그인했습니다.</strong> 본인이 아니라면 아래 로그인 수단 관리에서 연결을 확인해 주세요.</span></span>`:'')+loginDevices.map(d=>`<span class="identity-row"><span><strong>${esc(d.label||'기기')}</strong> · ${esc(kindName[d.kind]||'기기')} · 최근 ${esc(day(d.last_seen_at))}</span>${d.is_new?'<b class="device-new">새 기기</b>':''}</span>`).join('');
 }
 function summaryUi(){
  const connectedCount=session?SERVICES.filter(([id])=>connected(id)).length:0;
@@ -454,8 +475,8 @@ function workspaceUi(){
  if(!enabled){host.innerHTML='<div class="empty"><strong>격리 스테이징에서는 실제 Workspace를 읽지 않습니다.</strong></div>';return}
  if(!session){host.innerHTML='<div class="empty"><strong>Google 인증 후 Workspace를 확인할 수 있습니다.</strong></div>';return}
  const rows=uniqueWorkspaces();ensureActiveWorkspace();
- if(!rows.length){host.innerHTML='<div class="empty"><strong>아직 연결된 Workspace가 없습니다.</strong><p>개인 서비스를 시작하거나 기관 초대를 받으면 여기에 나타납니다.</p></div>';return}
- host.innerHTML=rows.map(w=>{const active=w.workspace_key===activeWorkspaceKey,action=active?'?? ??':'? ?? ??';return `<button class="workspace-card workspace-button${w.workspace_key===activeWorkspaceKey?' selected':''}" type="button" data-workspace-key="${esc(w.workspace_key)}"><span class="workspace-icon">${w.workspace_kind==='business'?'사':w.workspace_kind==='organization'?'기':'개'}</span><span class="workspace-body"><small>${esc(w.workspace_kind||'personal')}</small><h3>${esc(w.workspace_name||'내 Workspace')}</h3><p>${esc((w.services||[]).join(' · '))}</p><span class="meta"><span>${esc(plan(w.plan))}</span><span>${esc(w.role||'member')}</span>${w.workspace_key===activeWorkspaceKey?'<span>현재 공간</span>':''}<span>${esc(action)}</span></span></span></button>`}).join('');
+ if(!rows.length){host.innerHTML='<div class="empty"><strong>참여 중인 공간이 아직 없습니다.</strong><p>개인 서비스를 시작하거나 기관 초대를 받으면 여기에 나타납니다.</p></div>';return}
+ host.innerHTML=rows.map(w=>{const active=w.workspace_key===activeWorkspaceKey,action=active?'사용 중':'이 공간 열기';return `<button class="workspace-card workspace-button${w.workspace_key===activeWorkspaceKey?' selected':''}" type="button" data-workspace-key="${esc(w.workspace_key)}"><span class="workspace-icon">${w.workspace_kind==='business'?'사':w.workspace_kind==='organization'?'기':'개'}</span><span class="workspace-body"><small>${esc(w.workspace_kind||'personal')}</small><h3>${esc(w.workspace_name||'내 Workspace')}</h3><p>${esc((w.services||[]).join(' · '))}</p><span class="meta"><span>${esc(plan(w.plan))}</span><span>${esc(w.role||'member')}</span>${w.workspace_key===activeWorkspaceKey?'<span>현재 공간</span>':''}<span>${esc(action)}</span></span></span></button>`}).join('');
  host.querySelectorAll('[data-workspace-key]').forEach(button=>button.addEventListener('click',()=>enterWorkspace(button.dataset.workspaceKey||'')));
 }
 async function loadPersonalization(){
@@ -530,11 +551,11 @@ async function callProfileApi(method='GET',body=null){
  return data;
 }
 async function loadProfile(){
- profile=null;linkedIdentities=[];profileError='';
+ profile=null;linkedIdentities=[];loginDevices=[];profileError='';
  if(!enabled||!session)return;
  try{
   const data=await callProfileApi();
-  profile=data?.profile||null;linkedIdentities=Array.isArray(data?.identities)?data.identities:[];
+  profile=data?.profile||null;linkedIdentities=Array.isArray(data?.identities)?data.identities:[];loginDevices=Array.isArray(data?.devices)?data.devices:[];
  }catch(error){
   console.warn('profile-api',error);profileError='기본정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.';
  }
@@ -579,7 +600,7 @@ async function saveProfile(event){
  const old=button.textContent;button.disabled=true;input.disabled=true;button.textContent='저장 중…';status.className='profile-status';status.textContent='내 기본정보를 안전하게 저장하고 있습니다.';
  try{
   const data=await callProfileApi('PATCH',{display_name:name});
-  profile=data?.profile||{display_name:name};linkedIdentities=Array.isArray(data?.identities)?data.identities:linkedIdentities;profileError='';
+  profile=data?.profile||{display_name:name};linkedIdentities=Array.isArray(data?.identities)?data.identities:linkedIdentities;if(Array.isArray(data?.devices))loginDevices=data.devices;profileError='';
   identityUi();profileUi();memberHomeUi();status.className='profile-status success';status.textContent='저장되었습니다. EKODI 개인 이름에 바로 반영되었습니다.';
  }catch(error){
   console.error('profile save',error);status.className='profile-status error';status.textContent='저장하지 못했습니다. 기존 정보는 변경되지 않았습니다.';

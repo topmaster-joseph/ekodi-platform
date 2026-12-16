@@ -8,10 +8,10 @@ const script=document.currentScript||document.querySelector('script[data-ekodi-s
 const site=script?.dataset?.siteKey||'';
 if(!site||document.querySelector('[data-ekodi-site-ai-desk-root]'))return;
 const API='https://ekodi.kr/api/site-ai';
-function token(){try{if(document.documentElement.dataset.coopSlug&&document.documentElement.dataset.coopPlatform!=='true'){const c=JSON.parse(sessionStorage.getItem('ekodi-cooperative-auth.v1')||'null');return c?.accessToken||''}const now=Math.floor(Date.now()/1000)+30;const read=raw=>{try{const v=JSON.parse(raw||'null'),s=v?.currentSession||v?.session||v,t=String(s?.access_token||''),e=Number(s?.expires_at||0);return t&&(!e||e>now)?t:''}catch{return''}};const primary=read(localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token'));if(primary)return primary;const direct=sessionStorage.getItem('ekodi-auth-token');if(direct)return direct;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(/^sb-.*-auth-token$/.test(k)){const t=read(localStorage.getItem(k));if(t)return t}}}catch{}return''}
+function token(){try{if(document.documentElement.dataset.coopSlug&&document.documentElement.dataset.coopPlatform!=='true'){const c=JSON.parse(sessionStorage.getItem('ekodi-cooperative-auth.v1')||'null');return c?.accessToken||''}const now=Math.floor(Date.now()/1000)+30;const read=raw=>{try{const v=JSON.parse(raw||'null'),s=v?.currentSession||v?.session||v,t=String(s?.access_token||''),e=Number(s?.expires_at||0);return t&&(!e||e>now)?t:''}catch{return''}};const primary=read(localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token'));if(primary)return primary;const direct=sessionStorage.getItem('ekodi-auth-token');if(direct)return direct;const ws=(()=>{try{const v=JSON.parse(sessionStorage.getItem('ekodi-workspace-admin-session')||'null'),t=String(v?.accessToken||''),e=Number(v?.expiresAt||0);return t&&(!e||e>now)?t:''}catch{return''}})();if(ws)return ws;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(/^sb-.*-auth-token$/.test(k)){const t=read(localStorage.getItem(k));if(t)return t}}}catch{}return''}
 function el(tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n}
 async function call(path,method='GET',body){const h={accept:'application/json'},t=token();if(t)h.authorization='Bearer '+t;if(body)h['content-type']='application/json';const r=await fetch(API+path+(path.includes('?')?'&':'?')+'site='+encodeURIComponent(site),{method,headers:h,body:body?JSON.stringify(body):undefined,credentials:'omit',cache:'no-store'});const d=await r.json().catch(()=>({}));return{status:r.status,data:d}}
-const STATUS={proposed:'승인 대기',applying:'적용 중',applied:'적용됨',rejected:'취소됨',rolled_back:'되돌림',escalated:'중앙 협업 요청',expired:'만료',failed:'실패'};
+const STATUS={proposed:'승인 대기',applying:'적용 중',applied:'적용됨',rejected:'취소됨',rolled_back:'되돌림',escalated:'최고관리자 결정 대기',central_approved:'중앙 AI 승인·개발 등록',central_rejected:'중앙 AI 반려',expired:'만료',failed:'실패'};
 let root,panel,stateLine,body,input,go;
 function build(){
  root=el('div','','ekodi-sai');root.dataset.ekodiSiteAiDeskRoot='v1';
@@ -19,9 +19,9 @@ function build(){
  panel=el('section','','ekodi-sai-panel');panel.hidden=true;panel.setAttribute('aria-label','사이트 AI');
  const head=el('div','','ekodi-sai-head');const title=el('strong','사이트 AI');const close=el('button','닫기','ekodi-sai-link');close.type='button';head.append(title,close);
  stateLine=el('p','','ekodi-sai-state');
- input=el('textarea');input.rows=3;input.maxLength=800;input.placeholder='예) 머리글 한 줄 소개를 성탄 분위기로 따뜻하게 바꿔줘';
- go=el('button','수정안 받기','ekodi-sai-primary');go.type='button';
- const hint=el('p','머리글·바닥글 문구만 바꿀 수 있어요. 결제·권한·디자인·코드 요청은 중앙 에코디에 협업 요청으로 넘어갑니다. 적용 전 꼭 미리보기를 확인하고, 언제든 되돌릴 수 있습니다.','ekodi-sai-hint');
+ input=el('textarea');input.rows=3;input.maxLength=800;input.placeholder='예) 한 줄 소개를 따뜻하게 바꿔줘 / 메뉴에 주보 탭 추가 / 버튼 색상 정리';
+ go=el('button','요청하기','ekodi-sai-primary');go.type='button';
+ const hint=el('p','문구는 바로 수정안을 만들고(미리보기 후 적용·되돌리기), 이 사이트의 코드·메뉴·스타일 수정은 중앙 AI 검토·승인 후 표준 절차(검사·스테이징·보호 배포·자동 되돌림)로 반영됩니다. 결제·권한·도메인·비밀값·법적 고지·여러 사이트 공통은 최고관리자 결정입니다.','ekodi-sai-hint');
  body=el('div','','ekodi-sai-body');
  panel.append(head,stateLine,input,go,hint,body);root.append(panel,fab);document.body.append(root);
  fab.onclick=()=>{panel.hidden=!panel.hidden;fab.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)input.focus()};
@@ -40,14 +40,19 @@ function render(d){body.replaceChildren();
  if(!d.enabled){stateLine.textContent=d.pausedReason||'일시 정지됨';input.disabled=true;go.disabled=true}
  else if(!d.personalAi?.connected?.length){stateLine.textContent='내 AI 계정 연결이 필요합니다. ';const a=el('a','내 AI 연결하기');a.href=d.personalAi?.connectUrl||'https://ekodi.kr/my/#personal-ai';a.target='_blank';a.rel='noopener';stateLine.append(a);input.disabled=false;go.disabled=false}
  else{stateLine.textContent=(d.siteName||'이 사이트')+' · 내 AI('+d.personalAi.connected.join(', ')+')로 작업합니다. 비용은 내 계정에서 차감됩니다.';input.disabled=false;go.disabled=false}
- if(d.proposals?.length){body.append(el('h4','최근 작업'));d.proposals.slice(0,6).forEach(p=>renderProposal(p,body))}}
-async function load(show=false){try{const r=await call('/status');if(r.status===401||r.status===403||r.status===404){root?.remove();return}if(!root)build();if(r.status!==200){stateLine.textContent='사이트 AI 상태를 확인할 수 없습니다.';return}render(r.data);if(show)panel.hidden=false}catch{if(root)stateLine.textContent='연결 오류 — 잠시 후 다시 시도해 주세요.'}}
-async function propose(){const text=input.value.trim();if(text.length<2){input.focus();return}go.disabled=true;go.textContent='AI가 수정안을 만드는 중…';
+ if(d.proposals?.length){body.append(el('h4','최근 작업'));d.proposals.slice(0,6).forEach(p=>renderProposal(p,body))}
+ if(d.changeRequests?.length){body.append(el('h4','코드·메뉴·스타일 요청 진행'));for(const c of d.changeRequests.slice(0,6)){const card=el('article','','ekodi-sai-card');card.append(el('div',(c.progress==='done'?'끝남':'진행 중')+' · '+(c.taskStateKo||({approved:'중앙 AI 승인',needs_owner:'최고관리자 결정 대기',rejected:'반려'}[c.verdict]||c.verdict))+' · '+new Date(c.createdAt).toLocaleString('ko-KR'),'ekodi-sai-meta'),el('p',c.instruction||''));body.append(card)}}}
+let sessionWaits=0;
+// No session yet (e.g. the admin page is still finishing sign-in): wait locally, up to 60s, instead of an
+// anonymous /status call that can only answer 401 (2026-12-07 logged-in proof).
+function awaitSession(){if(sessionWaits++>=30)return;setTimeout(()=>{token()?load():awaitSession()},2000)}
+async function load(show=false){if(!token()){awaitSession();return}try{const r=await call('/status');if(r.status===401||r.status===403||r.status===404){root?.remove();root=null;return}if(!root)build();if(r.status!==200){stateLine.textContent='사이트 AI 상태를 확인할 수 없습니다.';return}render(r.data);if(show)panel.hidden=false}catch{if(root)stateLine.textContent='연결 오류 — 잠시 후 다시 시도해 주세요.'}}
+async function propose(){const text=input.value.trim();if(text.length<2){input.focus();return}go.disabled=true;go.textContent='처리 중…';
  try{const r=await call('/proposals','POST',{instruction:text});const d=r.data||{};
-  if(d.proposal){input.value='';await load();const top=el('div','','ekodi-sai-latest');top.append(el('h4',r.status===202?'중앙 에코디로 넘김':'새 수정안 (미리보기)'));renderProposal(d.proposal,top);if(d.message)top.append(el('p',d.message,'ekodi-sai-note'));body.prepend(top)}
+  if(d.proposal){input.value='';await load();const top=el('div','','ekodi-sai-latest');top.append(el('h4',r.status===202||r.status===422?'중앙 에코디 처리 결과':'새 수정안 (미리보기)'));renderProposal(d.proposal,top);if(d.message)top.append(el('p',d.message,'ekodi-sai-note'));body.prepend(top)}
   else{stateLine.textContent=d.error||'요청을 처리하지 못했습니다.';if(d.connectUrl){const a=el('a',' 내 AI 연결하기');a.href=d.connectUrl;a.target='_blank';a.rel='noopener';stateLine.append(a)}}}
  catch{stateLine.textContent='연결 오류 — 잠시 후 다시 시도해 주세요.'}
- finally{go.disabled=false;go.textContent='수정안 받기'}}
+ finally{go.disabled=false;go.textContent='요청하기'}}
 async function act(id,what){try{const r=await call('/proposals/'+encodeURIComponent(id)+'/'+what,'POST',{});const d=r.data||{};await load();
  stateLine.textContent=d.ok?(what==='apply'?(d.allVerified?'적용하고 저장 확인까지 마쳤습니다. ':'적용했습니다. ')+(d.note||''):what==='rollback'?'되돌렸습니다.':'취소했습니다.'):(d.error||'처리하지 못했습니다.')}
  catch{stateLine.textContent='연결 오류 — 잠시 후 다시 시도해 주세요.'}}

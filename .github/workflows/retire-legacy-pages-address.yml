@@ -1,0 +1,181 @@
+name: Retire legacy Pages address (LAR)
+
+# Owner rule 2026-12-04: before deleting an old address, check its attached
+# domains; when one is attached, redirect it to the canonical EKODI path first.
+# Config: config/legacy-address-retirements/<id>.json
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/retire-legacy-pages-address.mjs'
+      - 'config/legacy-address-retirements/**'
+      - 'test/legacy-pages-address-retirement.test.mjs'
+      - 'test/fixtures/legacy-retirement-fetch-mock.mjs'
+      - 'scripts/ekodi-external-browser-worker.mjs'
+      - 'config/external-browser-tasks/legacy-*.json'
+      - '.github/workflows/retire-legacy-pages-address.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/retire-legacy-pages-address.mjs'
+      - 'config/legacy-address-retirements/**'
+      - '.github/workflows/retire-legacy-pages-address.yml'
+  workflow_dispatch:
+    inputs:
+      retirement_id:
+        description: 'Retirement config id under config/legacy-address-retirements/'
+        required: false
+        type: string
+        default: ekodicommunity
+      release_branch_ref:
+        description: 'EKODI Orchestrator approved branch ref'
+        required: false
+        type: string
+      release_task_id:
+        description: 'EKODI Orchestrator task receipt ID'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-pages-address-retirement
+  cancel-in-progress: false
+
+env:
+  WRANGLER_VERSION: '4.119.0'
+  RETIREMENT_ID: ${{ inputs.retirement_id || 'ekodicommunity' }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Retirement safety order, scope and browser proof contract
+        run: |
+          set -euo pipefail
+          case "$RETIREMENT_ID" in *[!a-z0-9-]*|'') echo 'invalid retirement id' >&2; exit 1 ;; esac
+          test -f "config/legacy-address-retirements/$RETIREMENT_ID.json"
+          node --check scripts/retire-legacy-pages-address.mjs
+          node scripts/retire-legacy-pages-address.mjs --self-test
+          node --test test/legacy-pages-address-retirement.test.mjs test/external-browser-worker.test.mjs
+
+  production:
+    if: github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    outputs:
+      mode: ${{ steps.pre.outputs.mode }}
+      proof: ${{ steps.pre.outputs.proof }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      EKODI_APPROVED_LEGACY_RETIREMENT: LAR-2026-12-04-ekodicommunity
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Validate production credentials
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+      - name: Production Cloudflare quota circuit check
+        id: quota
+        run: node scripts/cloudflare-production-budget.mjs --output=cloudflare-production-quota.json
+      - name: Quota decision for a resource-reducing retirement (CF-QUOTA-001)
+        id: gate
+        run: node scripts/retire-legacy-pages-address.mjs --config="config/legacy-address-retirements/$RETIREMENT_ID.json" --quota-decision=cloudflare-production-quota.json
+      - name: Stop without mutation on quota protection
+        if: steps.gate.outputs.proceed != 'true'
+        run: |
+          echo "Legacy address retirement deferred by CF-QUOTA-001: ${{ steps.gate.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preflight — canonical health, attached domains, zones, web DNS (read only)
+        id: pre
+        if: steps.gate.outputs.proceed == 'true'
+        run: node scripts/retire-legacy-pages-address.mjs --config="config/legacy-address-retirements/$RETIREMENT_ID.json"
+      - name: Redirect first, then detach and delete, then verify
+        if: steps.gate.outputs.proceed == 'true' && steps.pre.outputs.mode != 'redirect-deploy'
+        run: |
+          set -euo pipefail
+          node scripts/retire-legacy-pages-address.mjs --config="config/legacy-address-retirements/$RETIREMENT_ID.json" --execute | tee /tmp/legacy-retirement.log
+      - name: Domain outside the EKODI account — keep project as a redirect-only site
+        if: steps.gate.outputs.proceed == 'true' && steps.pre.outputs.mode == 'redirect-deploy'
+        run: |
+          set -euo pipefail
+          cfg="config/legacy-address-retirements/$RETIREMENT_ID.json"
+          project=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).pagesProject)" "$cfg")
+          node scripts/retire-legacy-pages-address.mjs --config="$cfg" --write-redirect-site=/tmp/legacy-redirect-site
+          npx --yes wrangler@${WRANGLER_VERSION} pages deploy /tmp/legacy-redirect-site --project-name="$project" --branch=main --commit-hash="$GITHUB_SHA" --commit-dirty=true
+          sleep 20
+          node scripts/retire-legacy-pages-address.mjs --config="$cfg" --verify-redirect-deploy
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '### Legacy address retirement'
+            echo "- Config: config/legacy-address-retirements/$RETIREMENT_ID.json"
+            echo "- Quota decision: ${{ steps.gate.outputs.reason || 'not reached' }}"
+            echo "- Plan: ${{ steps.pre.outputs.mode || 'not reached' }}"
+            echo '- Order: canonical health → attached domains → 301 to canonical (proven) → detach → delete → verify'
+            echo '- Protected: canonical ekodi.kr paths, mail/verification DNS, unrelated rules, other projects'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-address-retirement-evidence
+          path: artifacts/legacy-address-retirement-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  browser-proof:
+    needs: production
+    if: needs.production.result == 'success' && needs.production.outputs.mode != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Restore cached Chromium binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ekodi-native-chromium-${{ runner.os }}-${{ runner.arch }}-playwright-1.55.1-v1
+      - name: Install isolated Chromium harness
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: EKODI external browser proof (read only)
+        env:
+          EKODI_BROWSER_TASK_FILE: config/external-browser-tasks/legacy-${{ env.RETIREMENT_ID }}-proof-${{ needs.production.outputs.proof || 'gone' }}.json
+          EKODI_BROWSER_ARTIFACT_DIR: artifacts/external-browser-worker
+        shell: bash
+        run: |
+          set -o pipefail
+          test -f "$EKODI_BROWSER_TASK_FILE"
+          # DNS and edge caches can trail the API by a few minutes: retry the proof, never weaken it.
+          for attempt in 1 2 3 4; do
+            if node scripts/ekodi-external-browser-worker.mjs | tee browser-proof.json; then exit 0; fi
+            echo "proof attempt $attempt not yet satisfied; retrying in 60s"; sleep 60
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-address-browser-proof
+          path: artifacts/external-browser-worker
+          retention-days: 30
+          if-no-files-found: warn

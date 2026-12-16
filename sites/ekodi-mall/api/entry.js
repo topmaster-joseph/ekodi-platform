@@ -4,6 +4,7 @@ import core from './worker.js';
 import { maskPublicProductFields } from './supplier-mask.js';
 import { runSupplyCuration, runSupplyGate } from './worker.js';
 import { withMerchantKeys, keyDiagnostics } from '../../../ekodipay-core.js';
+import { digitalReadiness } from './digital-gateway.js';
 import { handleTransactionRehearsal, transactionRehearsalEnabled } from './transaction-rehearsal.js';
 import { handleSourcingRequest, sourcingSchemaReady } from './sourcing.js';
 import { handleSourcingPlanRequest } from './sourcing-plan.js';
@@ -204,6 +205,11 @@ export default {
       const response = reply({ error:'Method not allowed' },405,origin,env);
       response.headers.set('allow','GET');
       return response;
+    }
+    // MALL-DIGITAL-GOODS-001: 무형상품 결제 가능 여부(키·MID 값 비노출). rawEnv로 판단해 'mall' 키가 섞이지 않게 한다.
+    if (url.pathname === '/api/public/digital-readiness') {
+      if (request.method !== 'GET') { const r = reply({ error:'Method not allowed' },405,origin,env); r.headers.set('allow','GET'); return r; }
+      return reply(digitalReadiness(rawEnv),200,origin,env);
     }
     if (request.method === 'GET' && ['/health','/api/public/health'].includes(url.pathname)) {
       const healthRequest = url.pathname === '/health' ? request : new Request(new URL('/health',url),request);

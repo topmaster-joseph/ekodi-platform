@@ -975,6 +975,22 @@ export class MarketingGrowthPublisher extends WorkerEntrypoint {
       response:{ publishAt:clean(data.publishAt,40), post_id:clean(data.post_id,160), container_id:clean(data.container_id,160) } };
   }
 
+  // YOUTUBE-PENDING-IMPORT-005 · 사이트 관리자 '채널 · 자동게시'에서 연결한 YouTube 채널로 대기 영상을 올린다.
+  // marketing-publishing 크론이 대기 목록과 허용된 원본 주소를 넘겨 호출한다(사람 화면에서는 호출 불가).
+  async uploadPendingYoutube(input = {}) {
+    const env = this.env;
+    const keys = (Array.isArray(input.subjectKeys) ? input.subjectKeys : []).map(v => clean(v,80)).filter(Boolean).slice(0,6);
+    if (!keys.length || !safeUrl(input.sourceUrl)) return { ok:false, status:'invalid_input' };
+    if (!(await schemaReady(env))) return { ok:false, status:'schema_not_ready' };
+    const marks = keys.map(() => '?').join(',');
+    const row = await env.DB.prepare(`SELECT id,subject_type,subject_key FROM marketing_oauth_connections WHERE provider='youtube' AND status='active' AND subject_key IN (${marks}) ORDER BY updated_at DESC LIMIT 1`).bind(...keys).first();
+    if (!row) return { ok:false, status:'waiting_channel' };
+    const connection = await connectionWithToken(env,{type:row.subject_type,key:row.subject_key},row.id);
+    if (!connection) return { ok:false, status:'waiting_channel' };
+    const result = await publishYouTube(env,connection,{videoUrl:input.sourceUrl,title:clean(input.title,100),caption:clean(input.description,4800),privacyStatus:clean(input.privacy,20)||'unlisted'});
+    return { ok:true, status:'uploaded', videoId:result.id, url:result.url, privacyStatus:result.privacyStatus, connectionId:row.id };
+  }
+
   // 하루 한 번(marketing-publishing 크론) OAuth 토큰 상태 점검: Threads 갱신, Meta 만료 임박·무효 표시.
   async runTokenHealth(input = {}) {
     const env = this.env;

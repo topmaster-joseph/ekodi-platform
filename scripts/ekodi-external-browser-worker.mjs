@@ -15,6 +15,9 @@
 //     no permissions, popups closed, no EKODI credentials attached.
 //  6. Evidence: password fields masked in screenshots; receipt URLs reduced to
 //     origin+path with secrets/PII redacted; no page body text in the receipt.
+//  7. Licensed images: saveLicensedImage stores image bytes only from the
+//     Pexels/Unsplash image CDNs, GET with no redirects, MIME + size checked,
+//     with the licence and public source page written next to the file.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -24,7 +27,17 @@ import { fileURLToPath } from 'node:url';
 import { sanitizeNativeBrowserReceipt, sanitizeNativeBrowserFailure } from './ekodi-background-browser-worker.mjs';
 
 export const POLICY_ID='EKODI-BROWSER-WORKER-EXTERNAL-001';
-const ACTIONS=new Set(['goto','click','press','waitFor','assertText','snapshot','screenshot']);
+const ACTIONS=new Set(['goto','click','press','waitFor','assertText','snapshot','screenshot','probe','assertRedirect','assertGone','saveLicensedImage']);
+// saveLicensedImage (2026-12-06, owner request, issue #11160): GET-only capture of a single
+// image from a free-licence stock host into the task artifacts, with licence + source recorded.
+// Only these hosts, only these licences, only image bytes, size-capped. Never executes anything.
+export const LICENSED_IMAGE_HOSTS=Object.freeze({'images.pexels.com':'pexels-license','images.unsplash.com':'unsplash-license'});
+const LICENSED_IMAGE_TYPES=new Set(['image/jpeg','image/png','image/webp']);
+const LICENSED_IMAGE_MAX_BYTES=8*1024*1024;
+const LICENSED_IMAGE_MAX_PER_TASK=12;
+// probe/assertRedirect/assertGone: read-only address lifecycle evidence (legacy-address retirement proof).
+const REDIRECT_STATUSES=new Set([301,308]);
+const GONE_CODES=new Set(['BROWSER_DNS_FAILED','BROWSER_NAVIGATION_FAILED']);
 const SAFE_KEYS=new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Space']);
 const DENIED_SUFFIXES=['localhost','local','internal','intranet','lan','home.arpa','corp'];
 const READ_METHODS=new Set(['GET','HEAD','OPTIONS']);
@@ -105,7 +118,7 @@ export function normalizeExternalTask(raw={}){
   if(startCode) fail(startCode,'Start URL rejected by external browser policy');
   const actions=Array.isArray(raw.actions)?raw.actions:[];
   if(actions.length>LIMITS.maxActions) fail('BROWSER_TOO_MANY_ACTIONS','Too many browser actions');
-  let navigations=1;
+  let navigations=1,images=0;
   const normalized=actions.map((item,i)=>{
     const type=clean(item?.type,40);
     if(type==='fill'||type==='type') fail('BROWSER_TEXT_INPUT_FORBIDDEN','External lane never types text or credentials');
@@ -117,6 +130,32 @@ export function normalizeExternalTask(raw={}){
       if(code) fail(code,`goto URL rejected at ${i}`);
       if(++navigations>LIMITS.maxNavigations) fail('BROWSER_TOO_MANY_NAVIGATIONS','Too many navigations');
       return {type,url:target};
+    }
+    if(type==='probe'||type==='assertGone'||type==='assertRedirect'){
+      const target=clean(item.url,1200);
+      const code=externalUrlViolation(target);
+      if(code) fail(code,`${type} URL rejected at ${i}`);
+      if(++navigations>LIMITS.maxNavigations) fail('BROWSER_TOO_MANY_NAVIGATIONS','Too many navigations');
+      if(type!=='assertRedirect') return {type,url:target};
+      const to=clean(item.to,1200);
+      if(!to) fail('BROWSER_REDIRECT_TARGET_REQUIRED',`assertRedirect needs a canonical target at ${i}`);
+      const toCode=externalUrlViolation(to);
+      if(toCode) fail(toCode,`assertRedirect target rejected at ${i}`);
+      return {type,url:target,to};
+    }
+    if(type==='saveLicensedImage'){
+      const target=clean(item.url,1200);
+      const code=externalUrlViolation(target);
+      if(code) fail(code,`saveLicensedImage URL rejected at ${i}`);
+      const host=new URL(target).hostname.toLowerCase();
+      const licence=LICENSED_IMAGE_HOSTS[host];
+      if(!licence) fail('BROWSER_IMAGE_HOST_NOT_LICENSED',`saveLicensedImage host not in licensed stock allowlist at ${i}`);
+      if(clean(item.license,40)!==licence) fail('BROWSER_IMAGE_LICENSE_MISMATCH',`saveLicensedImage licence must be ${licence} at ${i}`);
+      const sourcePage=clean(item.sourcePage,1200);
+      if(!sourcePage||externalUrlViolation(sourcePage)) fail('BROWSER_IMAGE_SOURCE_REQUIRED',`saveLicensedImage needs the public source page at ${i}`);
+      if(++images>LICENSED_IMAGE_MAX_PER_TASK) fail('BROWSER_TOO_MANY_IMAGES','Too many licensed images in one task');
+      if(++navigations>LIMITS.maxNavigations*3) fail('BROWSER_TOO_MANY_NAVIGATIONS','Too many navigations');
+      return {type,url:target,license:licence,sourcePage,name:clean(item.name,60).replace(/[^a-z0-9-]/g,'')||`image-${i+1}`};
     }
     if(type==='click') return {type,selector:sel(),optional:item.optional===true};
     if(type==='press'){
@@ -134,6 +173,14 @@ export function normalizeExternalTask(raw={}){
     url,deviceProfile,actions:normalized,
     timeoutMs:Math.min(Math.max(Number(raw.timeoutMs)||60000,5000),LIMITS.maxTaskMs),
   };
+}
+
+/** Failure receipt that keeps the evidence gathered before the failing step (sanitized). */
+export function sanitizeExternalFailure(error){
+  const base=sanitizeNativeBrowserFailure(error);
+  if(!Array.isArray(error?.partialResults)) return base;
+  return sanitizeNativeBrowserReceipt({...base,policyId:POLICY_ID,results:error.partialResults,
+    screenshots:error.partialScreenshots||[],blocked:error.blocked||[]});
 }
 
 export async function runExternalTask(rawTask,options={}){
@@ -191,8 +238,9 @@ export async function runExternalTask(rawTask,options={}){
   const guard=()=>{
     if(violation) fail(violation,'External browser policy violation; task stopped');
     if(Date.now()>=deadline) fail('BROWSER_TASK_TIMEOUT','Browser task timed out');
-    const code=externalUrlViolation(page.url());
-    if(page.url()!=='about:blank'&&code) fail(code,'Page left the allowed public HTTPS space');
+    const current=page.url();
+    const code=externalUrlViolation(current);
+    if(current!=='about:blank'&&!current.startsWith('chrome-error://')&&code) fail(code,'Page left the allowed public HTTPS space');
   };
   const results=[],screenshots=[];
   const goto=async url=>{
@@ -201,6 +249,36 @@ export async function runExternalTask(rawTask,options={}){
     guard();
     return {url:page.url(),status:res?.status()??null};
   };
+  // Read-only address probe: DNS verdict, HTTP status, final URL and the redirect hops.
+  // Never throws for an unreachable address, so retired addresses can be proven gone.
+  const probe=async url=>{
+    const host=new URL(url).hostname.toLowerCase();
+    const verdict=await resolvePublicHost(host,lookup);
+    if(!verdict.ok) return {url,reachable:false,code:verdict.code};
+    const blockedBefore=blocked.length;
+    const blockedHop=()=>blocked.slice(blockedBefore).map(b=>b.code).find(Boolean);
+    try{
+      const res=await page.goto(url,{waitUntil:'domcontentloaded',timeout:Math.min(30000,remaining())});
+      await page.waitForLoadState('networkidle',{timeout:Math.min(3000,remaining())}).catch(()=>{});
+      const redirectChain=[];
+      for(let req=res?.request()?.redirectedFrom();req;req=req.redirectedFrom()){
+        const hop=await req.response().catch(()=>null);
+        redirectChain.unshift({url:req.url(),status:hop?.status()??null});
+      }
+      const finalUrl=page.url();
+      if(externalUrlViolation(finalUrl)){
+        await page.goto('about:blank').catch(()=>{});
+        return {url,reachable:false,code:'BROWSER_REDIRECT_LEFT_HTTPS',blockedHop:blockedHop()||null,status:res?.status()??null,redirectChain};
+      }
+      return {url,reachable:true,status:res?.status()??null,finalUrl,redirectChain};
+    }catch(e){
+      if(violation) throw e;
+      const hop=blockedHop();
+      await page.goto('about:blank').catch(()=>{});
+      if(hop) return {url,reachable:false,code:'BROWSER_REDIRECT_BLOCKED',blockedHop:hop,error:clean(e?.message,160)};
+      return {url,reachable:false,code:'BROWSER_NAVIGATION_FAILED',error:clean(e?.message,160)};
+    }
+  };
   const startedAt=now();
   try{
     results.push({type:'initial-goto',...(await goto(task.url))});
@@ -208,6 +286,39 @@ export async function runExternalTask(rawTask,options={}){
       guard();
       const a=task.actions[i];
       if(a.type==='goto'){results.push({type:'goto',...(await goto(a.url))});continue;}
+      if(a.type==='probe'){results.push({type:'probe',...(await probe(a.url))});guard();continue;}
+      if(a.type==='assertRedirect'){
+        const p=await probe(a.url);guard();
+        const first=p.redirectChain?.[0];
+        const ok=p.reachable&&p.status===200&&String(p.finalUrl||'').startsWith(a.to)&&first&&REDIRECT_STATUSES.has(first.status);
+        results.push({type:'assertRedirect',to:a.to,matched:Boolean(ok),...p});
+        if(!ok) fail('BROWSER_ASSERT_REDIRECT_FAILED',`Expected permanent redirect to canonical; got ${p.reachable?`HTTP ${p.status} first-hop ${first?.status??'none'}`:p.code}`);
+        continue;
+      }
+      if(a.type==='assertGone'){
+        const p=await probe(a.url);guard();
+        const gone=p.reachable?Number(p.status)>=400:GONE_CODES.has(p.code);
+        results.push({type:'assertGone',gone,...p});
+        if(!gone) fail('BROWSER_ASSERT_GONE_FAILED',`Retired address still answers ${p.reachable?`HTTP ${p.status}`:p.code}`);
+        continue;
+      }
+      if(a.type==='saveLicensedImage'){
+        const host=new URL(a.url).hostname.toLowerCase();
+        const verdict=await resolvePublicHost(host,lookup);
+        if(!verdict.ok) fail(verdict.code,'Licensed image host failed the DNS gate');
+        const res=await page.request.get(a.url,{maxRedirects:0,timeout:Math.min(30000,remaining()),failOnStatusCode:false});
+        const type=String(res.headers()['content-type']||'').split(';')[0].trim().toLowerCase();
+        if(res.status()!==200) fail('BROWSER_IMAGE_HTTP_STATUS',`Licensed image answered HTTP ${res.status()}`);
+        if(!LICENSED_IMAGE_TYPES.has(type)) fail('BROWSER_IMAGE_TYPE_REJECTED','Response is not a jpeg/png/webp image');
+        const body=await res.body();
+        if(body.length>LICENSED_IMAGE_MAX_BYTES) fail('BROWSER_IMAGE_TOO_LARGE','Licensed image exceeds 8MB');
+        const ext=type==='image/png'?'png':type==='image/webp'?'webp':'jpg';
+        const file=`image-${a.name}.${ext}`;
+        await fs.writeFile(path.join(taskDir,file),body);
+        await fs.writeFile(path.join(taskDir,`image-${a.name}.license.json`),JSON.stringify({file,license:a.license,sourcePage:a.sourcePage,imageUrl:a.url,bytes:body.length,contentType:type,capturedAt:now()},null,2));
+        results.push({type:'saveLicensedImage',file,license:a.license,bytes:body.length,contentType:type});
+        guard();continue;
+      }
       if(a.type==='click'){
         try{await page.locator(a.selector).first().click({timeout:Math.min(10000,remaining())});}
         catch(e){if(!a.optional)throw e;results.push({type:'click',selector:a.selector,skipped:true});continue;}
@@ -254,6 +365,9 @@ export async function runExternalTask(rawTask,options={}){
     });
     await fs.writeFile(path.join(taskDir,'result.json'),JSON.stringify(report,null,2));
     return report;
+  }catch(e){
+    if(e&&typeof e==='object'){e.partialResults=results;e.partialScreenshots=screenshots;e.blocked=blocked.slice(0,40);}
+    throw e;
   }finally{
     await context.close().catch(()=>{});
     await browser.close().catch(()=>{});
@@ -273,5 +387,5 @@ const invoked=process.argv[1]&&path.resolve(process.argv[1])===path.resolve(file
 if(invoked){
   Promise.resolve().then(readTask).then(t=>runExternalTask(t))
     .then(r=>console.log(JSON.stringify(r)))
-    .catch(e=>{console.error(JSON.stringify(sanitizeNativeBrowserFailure(e)));process.exitCode=1;});
+    .catch(e=>{console.error(JSON.stringify(sanitizeExternalFailure(e)));process.exitCode=1;});
 }

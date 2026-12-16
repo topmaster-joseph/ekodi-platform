@@ -228,4 +228,6 @@ jobs:
           EKODI AI Control will independently re-check diff scope, CI status, guarded deployment and the canonical production surface before advancing the site cursor.
           EOF
           )
-          gh pr create --base main --head "$TARGET_BRANCH" --title "chore(site): daily low-traffic improvement for $SITE_NAME" --body "$body"
+          # gh pr create 는 GraphQL 을 쓰고 이 토큰으로는 접근할 수 없다(EKODI-PR-REST-001).
+          bash scripts/open-pr-rest.sh main "$TARGET_BRANCH" \
+            "chore(site): daily low-traffic improvement for $SITE_NAME" "$body"

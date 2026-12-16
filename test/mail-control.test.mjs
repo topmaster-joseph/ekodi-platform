@@ -161,3 +161,26 @@ test('Gmail connect shows the unverified-app click guide before leaving for Goog
   assert.match(page, /이동\(안전하지 않음\)/);
   assert.doesNotMatch(page, /location\.href=d\.authorizeUrl/);
 });
+
+// mail-oauth-silent-success-20261210
+test('OAuth callback skips the success page and shows failures as a popup on Mail Admin', async () => {
+  const control = await read('mail-control.js');
+  assert.match(control, /function callbackHtml\(message,ok=false\)\{const target=new URL\('https:\/\/ekodi\.kr\/mail\/admin'\);if\(!ok\)target\.searchParams\.set\('mail_error'/);
+  assert.match(control, /status:303,headers:\{location:target\.toString\(\)/);
+  assert.doesNotMatch(control, /EKODI Mail 연결 완료/);
+  const page = await read('mail-admin-page.js');
+  assert.match(page, /q\.get\('mail_error'\)/);
+  assert.match(page, /alert\('메일 연결에 문제가 있습니다/);
+  assert.doesNotMatch(page, /문제가 있습니다\.\n/);
+  assert.doesNotMatch(page, /innerHTML[^;]*mailError/);
+});
+
+// operator-push-test-reason-20261211
+test('failed phone probe returns a readable reason with gateway status', async () => {
+  const control = await read('mail-control.js');
+  assert.match(control, /gatewayStatuses:codes/);
+  assert.match(control, /\.\.\.\(reason\?\{error:reason/);
+  assert.match(control, /암호키 불일치/);
+  const push = await read('operator-push.js');
+  assert.match(push, /code: 'OPERATOR_PUSH_FAILED', sent: 0, statuses \}/);
+});

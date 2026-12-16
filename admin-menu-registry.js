@@ -1,7 +1,9 @@
 import './platform-maturity-admin.js';
 import './domain-control-admin.js';
 import './homepage-subscriptions-admin.js';
+import './participation-admin.js';
 import './admin-menu-templates.js';
+import './admin-governance-policy.js';
 import './admin-service-handoffs.js';
 import './admin-context-shell-recovery.js';
 
@@ -22,6 +24,7 @@ export const ADMIN_MENU_GROUPS = Object.freeze([
 ]);
 
 export const ADMIN_MENUS = Object.freeze([
+  { id: 'governance-policy', group: 'home', labels: { ko: '헌법·운영정책', en: 'Constitution & Policies' }, sections: ['governance-policy'] },
   { id: 'dashboard', group: 'home', labels: { ko: '플랫폼 현황', en: 'Platform Overview' }, sections: ['platform-overview'] },
   // 사이트관리 2차 = site classification. Its 3차 strip lists the sites of that class
   // (campus-actions.js) and the selected site's own admin menus render below as
@@ -45,7 +48,9 @@ export const ADMIN_MENUS = Object.freeze([
   { id: 'platform-content', group: 'services', labels: { ko: '플랫폼 콘텐츠 서비스', en: 'Platform Content Services' }, sections: ['books', 'common-scripture', 'devotional', 'social', 'work'] },
   { id: 'activity-points', group: 'services', labels: { ko: '활동포인트 운영', en: 'Activity Points' }, sections: ['points'] },
   { id: 'homepage-subscriptions', group: 'services', labels: { ko: '홈페이지 구독 신청', en: 'Homepage Subscriptions' }, sections: ['homepage-subscriptions'] },
-  { id: 'revenue', group: 'finance', labels: { ko: '결제·정산', en: 'Payments & Settlement' }, sections: ['finance'] },
+  // EKODI-PARTICIPATION-001: 사이트 선택 상자로 사이트별 QR 출석 접수 현황 파악·관리.
+  { id: 'participation', group: 'services', labels: { ko: '참여관리', en: 'Participation' }, sections: ['participation'] },
+  { id: 'revenue', group: 'finance', labels: { ko: '결제·정산', en: 'Payments & Settlement' }, sections: ['finance', 'paylink'] },
   { id: 'usage', group: 'finance', labels: { ko: '사용량·비용', en: 'Usage & Cost' }, sections: ['api-cost'] },
   { id: 'infrastructure-costs', group: 'finance', labels: { ko: '비용·인프라 관리', en: 'Infrastructure & Billing' }, sections: ['infra-costs'] },
   { id: 'health', group: 'ops', labels: { ko: '운영상태', en: 'Operational Health' }, sections: ['site-health'] },
@@ -61,6 +66,7 @@ export const ADMIN_MENUS = Object.freeze([
 ]);
 
 export const ADMIN_MENU_REGISTRY = Object.freeze([
+  { id: 'governance-policy', group: 'home', icon: '§', labels: { ko: '헌법·운영정책', en: 'Constitution & Policies' }, superAdminOnly: true },
   { id: 'platform-overview', group: 'home', icon: '◉', delegateSection: 'health', labels: { ko: '플랫폼 전체현황', en: 'Platform Overview' } },
   { id: 'command-home', group: 'home', icon: '⌘', labels: { ko: '에코디와 대화하기', en: 'Talk with EKODI' }, internal: true },
 
@@ -99,7 +105,7 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'search-visibility', group: 'ai', icon: '◎', labels: { ko: '검색노출 현황', en: 'Search Visibility' }, superAdminOnly: true },
   // Aliases of the MarketingAI '게시 · 홍보' console and the channel registry (promotion-status-admin.js).
   { id: 'promotion-autopost', group: 'ai', icon: '↗', delegateSection: 'marketing-ai', labels: { ko: '홍보 자동게시 현황', en: 'Promotion Autopost Status' } },
-  { id: 'promotion-channels', group: 'ai', icon: '◌', delegateSection: 'social-accounts', labels: { ko: '홍보 채널 연결', en: 'Promotion Channel Connections' } },
+  { id: 'promotion-channels', group: 'ai', icon: '◌', delegateSection: 'social-accounts', labels: { ko: '사이트별 채널관리', en: 'Channels by Site' } },
   { id: 'points', group: 'services', icon: 'P', labels: { ko: '사이트별 활동포인트', en: 'Site Activity Points' }, superAdminOnly: true, risk: 'high' },
   { id: 'ai-membership', group: 'ai', icon: '◈', labels: { ko: '사용자 AI 등급·한도', en: 'User AI Tiers & Limits' }, risk: 'high' },
 
@@ -111,6 +117,8 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'devotional', group: 'services', icon: 'V', labels: { ko: '묵상 자동게시', en: 'Devotional Autopost' } },
   { id: 'social', group: 'services', icon: '↗', labels: { ko: '방송·채널·자동게시', en: 'Broadcast, Channels & Autopost' } },
   { id: 'finance', group: 'finance', icon: '₩', labels: { ko: '결제·회계 운영', en: 'Finance Operations' }, risk: 'high' },
+  // EKODIPAY-LINK-009 (2026-12-12): 에코디페이 결제링크 관리(링크·QR·버튼 생성, 취소·환불, 월별 정리, 토스와 대조)로 바로 이동
+  { id: 'paylink', group: 'finance', icon: 'L', labels: { ko: '결제링크', en: 'Payment Links' }, href: 'https://ekodi.kr/ekodipay/link/admin', adminHandoff: true, superAdminOnly: true },
   { id: 'tax', group: 'finance', icon: 'T', labels: { ko: '세금·증빙', en: 'Tax & Evidence' }, href: 'https://ekodi.kr/tax', adminHandoff: true, internal: true },
 
   // Merged duplicate: 홈 › 플랫폼 현황 (platform-overview) shows this same panel.
@@ -126,11 +134,12 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'maturity', group: 'ops', icon: 'M5', labels: { ko: '플랫폼 성숙도', en: 'Platform Maturity' }, superAdminOnly: true },
   { id: 'domain-control', group: 'ops', icon: '◎', labels: { ko: '도메인 관제', en: 'Domain Monitoring' }, superAdminOnly: true },
   { id: 'homepage-subscriptions', group: 'services', icon: '▦', labels: { ko: '홈페이지 구독 신청', en: 'Homepage Subscriptions' }, superAdminOnly: true },
+  { id: 'participation', group: 'services', icon: '✓', labels: { ko: '참여관리', en: 'Participation' }, superAdminOnly: true },
   { id: 'services', group: 'ops', icon: '▦', labels: { ko: '서비스·지표', en: 'Services & Metrics' }, internal: true },
   { id: 'policies', group: 'accounts', icon: '§', labels: { ko: '정책 내부경로', en: 'Policy Internal Route' }, internal: true },
 
   { id: 'public-site-controls', group: 'settings', icon: '▤', labels: { ko: '공통 UI·사이트 설정', en: 'Shared UI & Site Settings' }, risk: 'high' },
-  { id: 'language-status', group: 'settings', icon: '文', labels: { ko: '언어·번역 설정', en: 'Language & Translation Settings' } },
+  { id: 'language-status', group: 'settings', icon: '文', labels: { ko: '언어·번역 현황', en: 'Language & Translation Status' } },
   { id: 'ai-module-spec', group: 'settings', icon: 'API', labels: { ko: '외부 연동·API', en: 'External Integrations & API' }, risk: 'high' },
   { id: 'storage', group: 'settings', icon: '▣', labels: { ko: '보관함·저장소', en: 'Archive & Storage' }, risk: 'high' },
   { id: 'ai-settings', group: 'ai', icon: '⚙', labels: { ko: 'AI·자동화 정책', en: 'AI & Automation Policies' }, risk: 'high', governance: { track:'agent', changeClass:'yellow', controlPlane:true, globalPolicyMutation:'super_admin' } },
@@ -180,7 +189,7 @@ const ADMIN_MENU_CATEGORY_ORDER = Object.freeze({
   accounts: ['access','security','other'],
 });
 const ADMIN_MENU_SECTION_CATEGORY = Object.freeze({
-  'platform-overview':'overview','command-home':'overview',
+  'governance-policy':'overview','platform-overview':'overview','command-home':'overview',
   'engine-all':'catalog','engine-core':'catalog','engine-common':'catalog','engine-operations':'catalog','engine-professional':'catalog','engine-ai':'catalog','engine-integration':'catalog','engine-preview':'catalog','service-modules':'catalog',
   'sites-all':'sites','menu-templates':'sites','sites-core':'sites','sites-business':'sites','sites-community':'sites','sites-clients':'sites','sites-knowledge':'sites','sites-communication':'sites','sites-worklife':'sites','sites-other':'sites','sites-preparing':'sites','sites-internal':'sites','sites-user':'sites','sites-customer-partner':'sites','sites-independent':'sites',campus:'sites',clients:'sites','site-chrome':'sites',cmpmyi:'sites',organization:'sites',workspace:'sites',
   'users-access':'access',security:'security',admins:'access','social-accounts':'access','ai-membership':'access',
@@ -234,5 +243,6 @@ if (typeof document !== 'undefined') {
   import('./common-scripture-admin.js').catch(error => console.warn('[EKODI Admin] common scripture bootstrap failed', error));
   import('./search-visibility-admin.js').then(() => window.dispatchEvent(new CustomEvent('ekodi-nav-changed', { detail:{ feature:'search-visibility' } }))).catch(error => console.warn('[EKODI Admin] search visibility bootstrap failed', error));
   import('./social-account-admin.js').catch(error => console.warn('[EKODI Admin] social account inventory unavailable', error));
+  import('./site-channel-boards-admin.js').catch(error => console.warn('[EKODI Admin] site channel boards unavailable', error));
   import('./promotion-status-admin.js').catch(error => console.warn('[EKODI Admin] promotion status tabs unavailable', error));
 }

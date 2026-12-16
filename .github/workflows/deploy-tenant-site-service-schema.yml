@@ -6,6 +6,7 @@ on:
       - '.github/workflows/deploy-tenant-site-service-schema.yml'
       - 'supabase/migrations/20261102162000_tenant_site_service_catalog.sql'
       - 'supabase/migrations/20261103004500_tenant_ai_tool_selection.sql'
+      - 'supabase/migrations/20261209200000_site_admin_registry_cgmurrc_coops.sql'
       - 'test/tenant-ai-tool-selection.test.mjs'
       - 'test/tenant-site-service-schema-release.test.mjs'
   workflow_dispatch:
@@ -35,6 +36,9 @@ env:
   PINNED_BLOB: c4cbedeb3cfc815e7e89346411f7ad1121afa9f0
   AI_TOOL_MIGRATION: supabase/migrations/20261103004500_tenant_ai_tool_selection.sql
   AI_TOOL_PINNED_BLOB: 191ea282e70871a66cdbdb47f303de8284bff1c5
+  # SITE-ADMIN-REGISTRY-001 (owner decision 2026-12-09): 주민협의체·협동조합 2곳 운영공간만 생성, 관리자 없음.
+  SITE_REGISTRY_MIGRATION: supabase/migrations/20261209200000_site_admin_registry_cgmurrc_coops.sql
+  SITE_REGISTRY_PINNED_BLOB: fc00ed79ebd27f59995d1f5d5750829b987c6a0a
   DEV_PROJECT: lxcxwbdwwojjkgybbqii
   PROD_PROJECT: renzehysxirjilvdxacv
 
@@ -54,8 +58,11 @@ jobs:
           node --test test/tenant-site-service-config.test.mjs test/tenant-site-service-schema-release.test.mjs test/tenant-ai-tool-selection.test.mjs
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
           test "$(git hash-object "$AI_TOOL_MIGRATION")" = "$AI_TOOL_PINNED_BLOB"
+          test "$(git hash-object "$SITE_REGISTRY_MIGRATION")" = "$SITE_REGISTRY_PINNED_BLOB"
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$MIGRATION"
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' "$AI_TOOL_MIGRATION"
+          # comments may name tables; only executable SQL is checked
+          ! grep -v '^[[:space:]]*--' "$SITE_REGISTRY_MIGRATION" | grep -Eiq '(^|[[:space:]])(drop|truncate|delete|update|grant|site_access_registry)'
 
   promote:
     if: github.event_name == 'workflow_dispatch'
@@ -88,6 +95,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git hash-object "$MIGRATION")" = "$PINNED_BLOB"
           test "$(git hash-object "$AI_TOOL_MIGRATION")" = "$AI_TOOL_PINNED_BLOB"
+          test "$(git hash-object "$SITE_REGISTRY_MIGRATION")" = "$SITE_REGISTRY_PINNED_BLOB"
           [[ "$RELEASE_BRANCH" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]]
           [[ "$RELEASE_TASK" =~ ^orch_[a-zA-Z0-9_-]+$ ]]
           test "${RELEASE_BRANCH##*/}" = "$RELEASE_TASK"
@@ -153,7 +161,8 @@ jobs:
             to_regprocedure('public.tenant_ai_tool_preference_set(uuid,text,boolean)') is not null as ai_write_rpc,
             not has_table_privilege('authenticated','public.tenant_ai_tool_preferences','select') as ai_direct_user_denied,
             not has_function_privilege('anon','public.tenant_ai_tool_preference_set(uuid,text,boolean)','execute') as ai_anon_write_denied,
-            has_function_privilege('authenticated','public.tenant_ai_tool_preference_set(uuid,text,boolean)','execute') as ai_admin_rpc_available;
+            has_function_privilege('authenticated','public.tenant_ai_tool_preference_set(uuid,text,boolean)','execute') as ai_admin_rpc_available,
+            (select count(*)=3 from public.tenants where slug in ('cgmurrc','jubilee','open') and settings->>'operating_model'='customer-site') as site_registry_ready;
           SQL
           for project in "$DEV_PROJECT" "$PROD_PROJECT"; do
             query "$project" "$tmp/prereq.sql" true "$tmp/preflight.json"
@@ -161,6 +170,7 @@ jobs:
           done
           query "$DEV_PROJECT" "$MIGRATION" false "$tmp/dev-applied.json"
           query "$DEV_PROJECT" "$AI_TOOL_MIGRATION" false "$tmp/dev-ai-applied.json"
+          query "$DEV_PROJECT" "$SITE_REGISTRY_MIGRATION" false "$tmp/dev-site-registry.json"
           query "$DEV_PROJECT" "$tmp/proof.sql" true "$tmp/dev-proof.json"
           jq -e 'length == 1 and (.[0] | all(.[]; . == true))' "$tmp/dev-proof.json" >/dev/null
           echo 'DEV service + AI tool catalog, RLS, revoked grants and RPCs verified.'
@@ -168,6 +178,7 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
           query "$PROD_PROJECT" "$MIGRATION" false "$tmp/prod-applied.json"
           query "$PROD_PROJECT" "$AI_TOOL_MIGRATION" false "$tmp/prod-ai-applied.json"
+          query "$PROD_PROJECT" "$SITE_REGISTRY_MIGRATION" false "$tmp/prod-site-registry.json"
           query "$PROD_PROJECT" "$tmp/proof.sql" true "$tmp/prod-proof.json"
           jq -e 'length == 1 and (.[0] | all(.[]; . == true))' "$tmp/prod-proof.json" >/dev/null
           echo 'PRODUCTION service + AI tool catalog, RLS, revoked grants and RPCs verified. No service execution was activated.'

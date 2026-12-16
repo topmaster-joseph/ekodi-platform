@@ -1,0 +1,99 @@
+name: Deploy EKODI Church Member Registry Schema
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261206090000_church_member_registry.sql'
+      - 'supabase/migrations/20261207010000_church_site_ai_auditor_role.sql'
+      - 'supabase/migrations/20261208150000_church_ministry_area_roles.sql'
+      - 'scripts/sql/church-member-registry-*.sql'
+      - 'scripts/deploy-church-member-registry-schema.sh'
+      - '.github/workflows/deploy-church-member-registry-schema.yml'
+      - 'test/church-member-registry.test.mjs'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Exact orchestrator-issued release branch
+        required: true
+        type: string
+      release_task_id:
+        description: Matching orchestrator release task
+        required: true
+        type: string
+      expected_main_sha:
+        description: Exact protected merge SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: ekodi-church-member-registry-schema-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify reviewed migration blob and scope
+        run: |
+          set -euo pipefail
+          test "$(git hash-object supabase/migrations/20261206090000_church_member_registry.sql)" = '03b9473679034ceee26854e818cf60ecf9336235'
+          test "$(git hash-object supabase/migrations/20261207010000_church_site_ai_auditor_role.sql)" = '9388a1d039f85693520eeae6118ac0ffc58db10b'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261207010000_church_site_ai_auditor_role.sql
+          test "$(git hash-object supabase/migrations/20261208150000_church_ministry_area_roles.sql)" = '24c4677f1851f1b20a7e65c555c1b9d0b11b6438'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261208150000_church_ministry_area_roles.sql
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261206090000_church_member_registry.sql
+          bash -n scripts/deploy-church-member-registry-schema.sh
+          node scripts/validate-supabase-public-grants.mjs
+          node --test test/church-member-registry.test.mjs
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+      EXPECTED_SHA: ${{ inputs.expected_main_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify protected merge and exact release provenance
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Apply and verify development before production
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          token="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          test -n "$token" || { echo 'Protected Supabase credential unavailable; no writes'; exit 1; }
+          echo "::add-mask::$token"
+          export SUPABASE_ACCESS_TOKEN="$token"
+          bash scripts/deploy-church-member-registry-schema.sh lxcxwbdwwojjkgybbqii
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+          bash scripts/deploy-church-member-registry-schema.sh renzehysxirjilvdxacv
+  # 교회 관리자(/ekodichurch/admin/people)는 로그인 브라우저 점검 허용 경로가 아니므로
+  # 운영 사후검증 SQL(postflight)로 스키마를 확인하고, 화면은 EKODI 브라우저로 별도 검증한다.

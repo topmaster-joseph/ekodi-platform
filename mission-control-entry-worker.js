@@ -14,7 +14,10 @@ import { PERSONAL_AI_PROVIDER_REGISTRY } from './personal-ai-provider-registry.j
 import { handleMessengerOperatorControl } from './messenger-operator-control.js';
 import { handleMessengerOperatorPage } from './messenger-operator-page.js';
 import { drainMessengerOutbox } from './messenger-outbox.js';
-import { runInvestAutopilotSchedule } from './invest-autopilot-runtime.js';
+import { runInvestAutopilotSchedule, handleOfficialDataHealth } from './invest-autopilot-runtime.js';
+import { handleTossRelayHealth } from './invest-toss-readonly-client.js';
+import { handleTossSnapshotPush, handleTossLease } from './invest-toss-snapshot.js';
+import { handlePolicyLawFacts, LAW_FACTS_PATH } from './policy-law-facts.js';
 import { handleDeviceControl } from './device-control.js';
 import { handleDeviceWakeControl, runWakeOrchestration } from './device-wake-control.js';
 import { disableIneligibleWakeProfiles, enforceDesktopWakeRequest } from './device-wake-policy.js';
@@ -26,9 +29,11 @@ import { runScheduledIndexNow } from './marketing-indexnow-scheduler.js';
 import { handleMarketingLedgerControl } from './marketing-ledger-control.js';
 import { handleMarketingOrderConnectors } from './marketing-order-connectors.js';
 import { handleAuthorBillingControl, runAuthorBillingSchedule } from './author-billing-control.js';
+import { handleGovernancePolicy } from './governance-policy-control.js';
 import { handleSystemHealthControl } from './system-health-control.js';
 import { handleSearchVisibilityControl } from './search-visibility-control.js';
 import { handleJournalInboxControl, JOURNAL_INBOX_PATH } from './journal-editor-inbox-control.js';
+import { handleSiteAiInboxControl, SITE_AI_INBOX_PATH } from './site-ai-inbox-control.js';
 import { handleTrafficIntelligence } from './traffic-intelligence-control.js';
 import { handleApiCostControl } from './api-cost-control.js';
 import { handleAiEvalSummary } from './ai-eval-control.js';
@@ -158,7 +163,9 @@ async function proxyPersonalFinanceAdminControl(request, env) {
 export { OperatorNotifier } from './operator-notify.js';
 import { sendOperatorNotice } from './operator-notify.js';
 import { runHomepageFollowupAlerts } from './homepage-followup-alert.js';
+import { runHomepageWeeklyReport } from './homepage-insights.js';
 import { runMailPushWatch } from './mail-push-watch.js';
+import { runOnlineApplicationPushWatch } from './online-application-push-watch.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -350,11 +357,41 @@ export default {
       try { const response = await handleJournalInboxControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Journal inbox control error', error); return errorResponse('저널 새 소식 처리 중 오류가 발생했습니다.', 'JOURNAL_INBOX_CONTROL_ERROR'); }
     }
+    // 사이트AI 수신함 — 최고관리자 2명이 보고를 읽고 지시를 내리는 한 곳.
+    if (path === SITE_AI_INBOX_PATH) {
+      try { const response = await handleSiteAiInboxControl(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Site AI inbox control error', error); return errorResponse('사이트AI 수신함 처리 중 오류가 발생했습니다.', 'SITE_AI_INBOX_CONTROL_ERROR'); }
+    }
+    // 에코디정책(#12258): 집·교회 PC가 고정 IP로 조회한 법제처 법령 정보 수신(서명 POST)·공개 조회(GET).
+    if (path === LAW_FACTS_PATH) {
+      try { const response = await handlePolicyLawFacts(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Policy law facts error', error); return errorResponse('법령 정보를 처리할 수 없습니다.', 'POLICY_LAW_FACTS_ERROR'); }
+    }
+    if (path === '/api/control/invest/toss-lease') {
+      try { const response = await handleTossLease(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest toss lease error', error); return errorResponse('토스 중계 당번을 확인할 수 없습니다.', 'INVEST_TOSS_LEASE_ERROR'); }
+    }
+    if (path === '/api/control/invest/toss-snapshot') {
+      try { const response = await handleTossSnapshotPush(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest toss snapshot push error', error); return errorResponse('토스 조회 스냅샷을 저장할 수 없습니다.', 'INVEST_TOSS_SNAPSHOT_ERROR'); }
+    }
+    if (path === '/api/control/invest/toss-relay/health') {
+      try { const response = await handleTossRelayHealth(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest toss relay health error', error); return errorResponse('토스 조회 중계 상태를 확인할 수 없습니다.', 'INVEST_TOSS_RELAY_HEALTH_ERROR'); }
+    }
+    if (path === '/api/control/invest/official-data/health') {
+      try { const response = await handleOfficialDataHealth(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest official data health error', error); return errorResponse('공식 시세 상태를 확인할 수 없습니다.', 'INVEST_OFFICIAL_DATA_HEALTH_ERROR'); }
+    }
     if (path === '/api/control/search-visibility') {
       try { const response = await handleSearchVisibilityControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Search Visibility control error', error); return errorResponse('검색노출 통합관리 처리 중 오류가 발생했습니다.', 'SEARCH_VISIBILITY_CONTROL_ERROR'); }
     }
 
+    if (path === '/api/control/governance-policy') {
+      try { const response = await handleGovernancePolicy(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Governance policy control error', error); return errorResponse('운영정책 조회 오류', 'GOVERNANCE_POLICY_UNAVAILABLE'); }
+    }
     if (path.startsWith('/api/control/system-health')) {
       try { const response = await handleSystemHealthControl(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('System Health control error', error); return errorResponse('System Health 처리 중 오류가 발생했습니다.', 'SYSTEM_HEALTH_CONTROL_ERROR'); }
@@ -470,6 +507,9 @@ export default {
     // EKODI-MAIL-PUSH-ALL-001: 연결된 모든 Gmail 새 메일 → 최고관리자 휴대폰 알림(본문 제외).
     const mailPush = runMailPushWatch(env).then(r => { if (r?.notified || r?.errors) console.log('mail push watch', JSON.stringify(r)); }).catch(error => console.error('mail push watch failed', error?.message));
     if (ctx?.waitUntil) ctx.waitUntil(mailPush); else await mailPush;
+    // EKODI-ONLINE-APPLICATION-PUSH-001: 새 온라인 신청(총회·회원·교육·축제 등) → 최고관리자 휴대폰 알림(건수만, 개인정보 제외).
+    const applicationPush = runOnlineApplicationPushWatch(env, { now: Number(controller?.scheduledTime || Date.now()) }).then(r => { if (r?.notified || r?.ok === false) console.log('application push watch', JSON.stringify(r)); }).catch(error => console.error('application push watch failed', error?.message));
+    if (ctx?.waitUntil) ctx.waitUntil(applicationPush); else await applicationPush;
 
     // EKODI-NOTIFICATION-HEALTH-AUDIT-001: privacy-safe state snapshots on
     // the existing 10-minute cron. Run before customer reporting may return
@@ -490,6 +530,13 @@ export default {
         .then(r => { if (r?.alerted || r?.ok === false) console.log('homepage followup alerts', JSON.stringify(r)); })
         .catch(error => console.error('homepage followup alerts failed', error?.message));
       if (ctx?.waitUntil) ctx.waitUntil(followup); else await followup;
+    }
+    // HOMEPAGE-INSIGHTS-20261211: 월요일 09시(KST) 홈페이지 구독 주간 보고·개선 제안(주 1회, D1로 중복 방지·추세 학습).
+    if (followupTick.getUTCMinutes() < 10) {
+      const weekly = runHomepageWeeklyReport(env, { now: followupTick.getTime(), notify: sendOperatorNotice })
+        .then(r => { if (r?.week || r?.ok === false) console.log('homepage weekly report', JSON.stringify(r)); })
+        .catch(error => console.error('homepage weekly report failed', error?.message));
+      if (ctx?.waitUntil) ctx.waitUntil(weekly); else await weekly;
     }
 
     const customerSchedule = typeof customerEntryWorker.scheduled === 'function'

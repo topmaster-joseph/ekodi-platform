@@ -11,9 +11,22 @@ on:
     paths:
       - '.github/workflows/deploy-marketing-pages.yml'
       - '.github/workflows/stage-marketing-pages-shell.yml'
+      # Release a jadam-maru (Marketing AI source) change: append one line here
+      # through an orchestrated PR; convergence then dispatches this workflow with
+      # the orchestrator receipt (release_branch_ref / release_task_id).
+      - '.github/release-triggers/marketing-pages.txt'
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: 'Verified EKODI Orchestrator source branch (set by convergence)'
+        required: false
+        type: string
+      release_task_id:
+        description: 'Verified EKODI Orchestrator task (set by convergence)'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -24,6 +37,8 @@ concurrency:
 
 env:
   WRANGLER_VERSION: '4.119.0'
+  EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
+  EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
 
 jobs:
   plan:
@@ -84,12 +99,13 @@ jobs:
           : > /tmp/previous.tsv
 
           for project in marketing-ai marketing-ai-jadam marketing-ai-pizzamaru marketing-ai-yogurtpurple; do
-            curl -fsS "${auth[@]}" "$api/accounts/$CF_ACCOUNT_ID/pages/projects/$project/deployments?env=production&per_page=1" > "/tmp/$project-deployments.json"
+            # Live deployment = the project's canonical_deployment. After an automatic rollback the
+            # newest production record is the rolled-back one (it made a skipped deploy look current).
+            curl -fsS "${auth[@]}" "$api/accounts/$CF_ACCOUNT_ID/pages/projects/$project" > "/tmp/$project-deployments.json"
             PROJECT="$project" python - <<'PY' >> /tmp/previous.tsv
           import json, os
           project=os.environ['PROJECT']
-          rows=json.load(open('/tmp/'+project+'-deployments.json')).get('result') or []
-          row=rows[0] if rows else {}
+          row=(json.load(open('/tmp/'+project+'-deployments.json')).get('result') or {}).get('canonical_deployment') or {}
           trigger=(row.get('deployment_trigger') or {}).get('metadata') or {}
           print('\t'.join([project, str(row.get('id') or ''), str(trigger.get('commit_hash') or '')]))
           PY
@@ -113,6 +129,8 @@ jobs:
     uses: ./.github/workflows/stage-marketing-pages-shell.yml
     with:
       source_sha: ${{ needs.plan.outputs.source_sha }}
+      release_branch_ref: ${{ inputs.release_branch_ref || '' }}
+      release_task_id: ${{ inputs.release_task_id || '' }}
     secrets: inherit
 
   sync:
@@ -166,12 +184,13 @@ jobs:
           : > /tmp/previous.tsv
 
           for project in marketing-ai marketing-ai-jadam marketing-ai-pizzamaru marketing-ai-yogurtpurple; do
-            curl -fsS "${auth[@]}" "$api/accounts/$CF_ACCOUNT_ID/pages/projects/$project/deployments?env=production&per_page=1" > "/tmp/$project-deployments.json"
+            # Live deployment = the project's canonical_deployment. After an automatic rollback the
+            # newest production record is the rolled-back one (it made a skipped deploy look current).
+            curl -fsS "${auth[@]}" "$api/accounts/$CF_ACCOUNT_ID/pages/projects/$project" > "/tmp/$project-deployments.json"
             PROJECT="$project" python - <<'PY' >> /tmp/previous.tsv
           import json, os
           project=os.environ['PROJECT']
-          rows=json.load(open('/tmp/'+project+'-deployments.json')).get('result') or []
-          row=rows[0] if rows else {}
+          row=(json.load(open('/tmp/'+project+'-deployments.json')).get('result') or {}).get('canonical_deployment') or {}
           trigger=(row.get('deployment_trigger') or {}).get('metadata') or {}
           print('\t'.join([project, str(row.get('id') or ''), str(trigger.get('commit_hash') or '')]))
           PY
@@ -226,15 +245,17 @@ jobs:
             grep -Fq 'data-ekodi-workspace-handoff' "$file"
             grep -Fq 'window.EKODI_MARKETING_CONTEXT' "$file"
             grep -Fq "/workspaces?site=marketing" "$file"
-            grep -Fq 'https://auth.ekodi.kr/?site=marketing' "$file"
+            # jadam-maru#51 (2026-10-31) moved sign-in to the canonical ekodi.kr/auth entry; accept it or the legacy host.
+            grep -Eq 'https://(ekodi\.kr/auth/|auth\.ekodi\.kr/)\?site=marketing' "$file"
             grep -Fq 'id="customDomainPanel"' "$file"
-            grep -Fq 'https://ekodi.kr/marketing-api' "$file"
+            # The built page may name the API by its service host; the canonical projection maps it to ekodi.kr/marketing-api.
+            grep -Eq 'https://(ekodi\.kr/marketing-api|marketing-api\.ekodi\.kr)' "$file"
             grep -Fq '/api/marketing/domains' "$file"
             grep -Fq '/api/marketing/workspace/resolve?host=' "$file"
             grep -Fq '/api/marketing/store-domains' "$file"
             grep -Fq 'STORE MARKETING AI' "$file"
             grep -Fq 'data-ekodi-shell="v1"' "$file"
-            grep -Fq 'https://ekodi.kr/shell/shell.js' "$file"
+            grep -Eq 'https://(ekodi\.kr/shell/shell\.js|shell\.ekodi\.kr/shell\.js)' "$file"
             grep -Fq 'data-ekodi-service="marketing"' "$file"
           done
           grep -Fq 'data-store-plan-links' dist/marketing-ai/index.html
@@ -314,20 +335,20 @@ jobs:
               needle="${spec#*:}"
               code=$(curl -L -sS -o /tmp/live.html -w '%{http_code}' --connect-timeout 5 --max-time 15 "https://$domain/" || true)
               echo "$domain http=$code attempt=$attempt"
-              if [ "$code" != '200' ] \
-                 || ! grep -Fq "$needle" /tmp/live.html \
-                 || ! grep -Fq 'data-ekodi-workspace-handoff' /tmp/live.html \
-                 || ! grep -Fq 'window.EKODI_MARKETING_CONTEXT' /tmp/live.html \
-                 || ! grep -Fq 'id="customDomainPanel"' /tmp/live.html \
-                 || ! grep -Fq 'https://ekodi.kr/marketing-api' /tmp/live.html \
-                 || ! grep -Fq '/api/marketing/domains' /tmp/live.html \
-                 || ! grep -Fq '/api/marketing/workspace/resolve?host=' /tmp/live.html \
-                 || ! grep -Fq '/api/marketing/store-domains' /tmp/live.html \
-                 || ! grep -Fq 'STORE MARKETING AI' /tmp/live.html \
-                 || ! grep -Fq 'data-ekodi-shell="v1"' /tmp/live.html \
-                 || ! grep -Fq 'https://ekodi.kr/shell/shell.js' /tmp/live.html \
-                 || ! grep -Fq 'data-ekodi-service="marketing"' /tmp/live.html; then
+              # Report exactly which markers are missing (the old chain failed silently).
+              missing=()
+              [ "$code" = '200' ] || missing+=("http=$code")
+              for marker in "$needle" 'data-ekodi-workspace-handoff' 'window.EKODI_MARKETING_CONTEXT' 'id="customDomainPanel"' \
+                '/api/marketing/domains' '/api/marketing/workspace/resolve?host=' '/api/marketing/store-domains' \
+                'STORE MARKETING AI' 'data-ekodi-shell="v1"' 'data-ekodi-service="marketing"'; do
+                grep -Fq "$marker" /tmp/live.html || missing+=("$marker")
+              done
+              # Service hosts are mapped to ekodi.kr paths by the canonical projection; accept either form.
+              grep -Eq 'https://(ekodi\.kr/marketing-api|marketing-api\.ekodi\.kr)' /tmp/live.html || missing+=('marketing-api origin')
+              grep -Eq 'https://(ekodi\.kr/shell/shell\.js|shell\.ekodi\.kr/shell\.js)' /tmp/live.html || missing+=('shell.js origin')
+              if [ "${#missing[@]}" -gt 0 ]; then
                 ok=0
+                if [ "$attempt" -eq 1 ] || [ "$attempt" -eq 24 ]; then printf '%s missing: %s\n' "$domain" "$(IFS='|'; echo "${missing[*]}")"; fi
               fi
             done
             if [ "$ok" -eq 1 ]; then verified=1; break; fi

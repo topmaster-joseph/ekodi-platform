@@ -201,6 +201,36 @@ async function writeIdentityAudit(personId:string|null,authUserId:string|null,ac
   if(error)console.error("identity audit",error.message);
 }
 
+// AUTH-HYBRID-002 (2026-12-04): new-device login notice (hybrid login recommendation 1).
+// A coarse, privacy-light device profile (OS · browser · form factor) is derived from the
+// User-Agent only; no IP, no fingerprinting script, nothing stored in the browser. The device
+// key is a per-Person hash, so it cannot be correlated across people. Detection never blocks
+// login: any failure returns null and the login proceeds exactly as before.
+function loginDeviceProfile(req:Request){
+  const ua=String(req.headers.get("User-Agent")||"").slice(0,400);
+  const os=/Windows/i.test(ua)?"Windows":/iPhone|iPad|iPod/i.test(ua)?"iOS":/Android/i.test(ua)?"Android":/CrOS/i.test(ua)?"ChromeOS":/Mac OS X|Macintosh/i.test(ua)?"macOS":/Linux/i.test(ua)?"Linux":"기타";
+  const browser=/KAKAOTALK/i.test(ua)?"카카오톡":/NAVER/i.test(ua)?"네이버앱":/SamsungBrowser/i.test(ua)?"삼성 인터넷":/Whale/i.test(ua)?"웨일":/Edg(e|A|iOS)?\//i.test(ua)?"Edge":/Firefox|FxiOS/i.test(ua)?"Firefox":/Chrome|CriOS/i.test(ua)?"Chrome":/Safari/i.test(ua)?"Safari":"기타";
+  const kind=/iPad|Tablet/i.test(ua)?"tablet":/Mobi|iPhone|Android/i.test(ua)?"mobile":"desktop";
+  return {label:`${os} · ${browser}`,kind,os,browser};
+}
+async function loginDeviceNotice(personId:string|null,req:Request){
+  if(!personId)return null;
+  try{
+    const device=loginDeviceProfile(req);
+    const deviceKey=(await sha256(`ekodi-login-device:v1:${personId}:${device.os}:${device.browser}:${device.kind}`)).slice(0,32);
+    const {data,error}=await admin.from("identity_audit_logs").select("metadata").eq("person_id",personId).eq("action","identity.login").order("created_at",{ascending:false}).limit(200);
+    if(error)throw error;
+    const rows=data||[];
+    const tracked=rows.some((row:any)=>typeof row?.metadata?.deviceKey==="string");
+    const known=rows.some((row:any)=>row?.metadata?.deviceKey===deviceKey);
+    // The first tracked login after this release only learns the device; it never alarms.
+    return {deviceKey,deviceLabel:device.label,deviceKind:device.kind,newDevice:tracked&&!known};
+  }catch(e){
+    console.error("login device notice",String((e as any)?.message||e));
+    return null;
+  }
+}
+
 async function issueChallenge(req:Request,provider:string,purpose:"login"|"link",initiatorUserId:string|null=null){
   const config=await enabledProvider(provider);
   if(!config)return json(req,{error:"provider_unavailable"},404);
@@ -324,8 +354,10 @@ async function exchangeProvider(req:Request,provider:string){
   const session=adapters.get(provider)?.redirect?await canonicalAccountSession(personId,link):{...link,canonical:false};
   const platformAdmin=await platformAdminForUser(session.user.id);
   const ekodiId=await ekodiIdForPerson(personId);
-  await writeIdentityAudit(personId,session.user.id,"identity.login",provider,null,{platformAdmin,canonicalSession:session.canonical,loginAuthUser:link.user.id});
-  return json(req,{ok:true,provider,accountSession:session.canonical,tokenHash:session.tokenHash,type:"email",platformAdmin,ekodiId,user:{email:contactEmail,name:profile.displayName}},200);
+  const device=await loginDeviceNotice(personId,req);
+  await writeIdentityAudit(personId,session.user.id,"identity.login",provider,null,{platformAdmin,canonicalSession:session.canonical,loginAuthUser:link.user.id,...(device||{})});
+  if(device?.newDevice)await writeIdentityAudit(personId,session.user.id,"identity.new_device",provider,null,{deviceKey:device.deviceKey,deviceLabel:device.deviceLabel,deviceKind:device.deviceKind});
+  return json(req,{ok:true,provider,accountSession:session.canonical,tokenHash:session.tokenHash,type:"email",platformAdmin,ekodiId,newDevice:device?.newDevice===true,deviceLabel:device?.deviceLabel||null,user:{email:contactEmail,name:profile.displayName}},200);
 }
 
 // EMAIL-ID-001: public signup never opens until an operator has verified the
@@ -614,12 +646,131 @@ async function detachIdentity(req:Request,userId:string,identityId:string){
   }
   return json(req,{ok:true,newEkodiId:await ekodiIdForPerson(data.newPersonId)});
 }
+// MEMBER-CONSENT-001 (owner request 2026-12-03): one terms agreement per EKODI person, with an
+// optional, member-chosen profile (name, phone, birth date, region) and per-channel marketing
+// opt-in. Stored append-only in identity_audit_logs (action member.consent); the newest row wins.
+const CONSENT_VERSION="ekodi-member-consent-2026-12-03";
+const MARKETING_CHANNELS=["push","sms","email"] as const;
+function consentText(value:unknown,max:number){return String(value??"").replace(/[\u0000-\u001f\u007f<>]/g,"").trim().slice(0,max);}
+function normalizeConsent(body:any,now=new Date()):{ok:true,record:Record<string,unknown>}|{ok:false,error:string}{
+  if(body?.version!==CONSENT_VERSION)return {ok:false,error:"consent_version_mismatch"};
+  for(const key of ["terms","privacy","age14"])if(body?.[key]!==true)return {ok:false,error:`required_${key}`};
+  const profile:Record<string,string>={};
+  const name=consentText(body?.profile?.name,40);if(name)profile.name=name;
+  const phone=consentText(body?.profile?.phone,20).replace(/[^0-9]/g,"");
+  if(phone){if(!/^01[016789][0-9]{7,8}$/.test(phone))return {ok:false,error:"invalid_phone"};profile.phone=phone;}
+  const birth=consentText(body?.profile?.birth,10);
+  if(birth){
+    const m=birth.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const d=m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null;
+    if(!m||!d||d.getUTCMonth()!==+m[2]-1||d>now||+m[1]<1900)return {ok:false,error:"invalid_birth"};
+    if(new Date(Date.UTC(+m[1]+14,+m[2]-1,+m[3]))>now)return {ok:false,error:"age_under_14"};
+    profile.birth=birth;
+  }
+  const region=consentText(body?.profile?.region,40);if(region)profile.region=region;
+  const marketing:Record<string,boolean>={};
+  for(const key of MARKETING_CHANNELS)marketing[key]=body?.marketing?.[key]===true;
+  return {ok:true,record:{version:CONSENT_VERSION,terms:true,privacy:true,age14:true,marketing,profile,agreedAt:now.toISOString()}};
+}
+async function latestConsent(personId:string|null,userId:string){
+  let query=admin.from("identity_audit_logs").select("metadata,created_at").eq("action","member.consent").order("created_at",{ascending:false}).limit(1);
+  query=personId?query.eq("person_id",personId):query.eq("auth_user_id",userId);
+  const {data,error}=await query.maybeSingle();
+  if(error)throw error;
+  return data;
+}
+async function getConsent(req:Request,userId:string){
+  const personId=await personForUser(userId);
+  const row=await latestConsent(personId,userId);
+  const meta=(row?.metadata??null) as any;
+  return json(req,{ok:true,version:CONSENT_VERSION,current:meta?.version===CONSENT_VERSION,
+    consent:meta?{version:meta.version??null,agreedAt:meta.agreedAt??row?.created_at??null,marketing:meta.marketing??{},profile:meta.profile??{}}:null});
+}
+async function saveConsent(req:Request,userId:string){
+  let body:any=null;try{body=await req.json();}catch{body=null;}
+  const result=normalizeConsent(body);
+  if(!result.ok)return json(req,{error:result.error},422);
+  const personId=await personForUser(userId);
+  const {error}=await admin.from("identity_audit_logs").insert({person_id:personId,auth_user_id:userId,action:"member.consent",provider:null,metadata:result.record});
+  if(error)throw error;
+  return json(req,{ok:true,version:CONSENT_VERSION,current:true},201);
+}
+
+// ── 회원가입 보조 조회(2026-12-12 청계면상인회 회장 요청): 이메일 아이디 중복확인 · 아이디 찾기 ──
+// 핵심 인증 경로(AUTH_ORIGINS)와 분리된 공개 조회 2개만 상인회 도메인에서도 허용한다.
+// 비밀번호·토큰은 다루지 않으며, 아이디 찾기는 가려진 이메일만 돌려준다. 같은 IP 연속 조회는 제한한다.
+const PUBLIC_EMAIL_ORIGINS=new Set(["https://ekodi.kr","https://cgma.or.kr","https://www.cgma.or.kr"]);
+const publicEmailCors=(req:Request)=>{const origin=req.headers.get("Origin");return {"Access-Control-Allow-Origin":origin&&PUBLIC_EMAIL_ORIGINS.has(origin)?origin:"null","Access-Control-Allow-Headers":"content-type, apikey, x-client-info, authorization","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};};
+const publicEmailJson=(req:Request,body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...publicEmailCors(req),"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
+const PUBLIC_EMAIL_LIMIT=20,PUBLIC_EMAIL_WINDOW_MS=10*60*1000;
+const publicEmailHits=new Map<string,number[]>();
+export function publicEmailRateOk(key:string,now=Date.now()){
+  const recent=(publicEmailHits.get(key)||[]).filter(t=>now-t<PUBLIC_EMAIL_WINDOW_MS);
+  if(recent.length>=PUBLIC_EMAIL_LIMIT){publicEmailHits.set(key,recent);return false;}
+  recent.push(now);publicEmailHits.set(key,recent);
+  if(publicEmailHits.size>5000)publicEmailHits.clear();
+  return true;
+}
+export function maskEmail(email:string){
+  const [local,domain]=String(email||"").toLowerCase().split("@");
+  if(!local||!domain)return "";
+  const head=local.length<=2?local.slice(0,1):local.slice(0,2);
+  return `${head}${"*".repeat(Math.max(3,local.length-head.length))}@${domain}`;
+}
+export function phoneDigits(value:unknown){return String(value??"").replace(/\D/g,"");}
+const PUBLIC_EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+async function authEmailRegistered(email:string){
+  const url=new URL(`${SUPABASE_URL}/auth/v1/admin/users`);
+  url.searchParams.set("filter",email);url.searchParams.set("per_page","50");
+  const res=await fetch(url,{headers:{apikey:SERVICE_ROLE,Authorization:`Bearer ${SERVICE_ROLE}`}});
+  if(!res.ok)throw new Error(`auth_admin_lookup_${res.status}`);
+  const body=await res.json().catch(()=>({}));
+  const users=Array.isArray(body?.users)?body.users:[];
+  return users.some((u:any)=>String(u?.email||"").toLowerCase()===email);
+}
+async function publicEmailRoute(req:Request,path:string){
+  const origin=req.headers.get("Origin");
+  if(!origin||!PUBLIC_EMAIL_ORIGINS.has(origin))return publicEmailJson(req,{error:"origin_not_allowed"},403);
+  if(req.method!=="POST")return publicEmailJson(req,{error:"method_not_allowed"},405);
+  const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
+  if(!publicEmailRateOk(`${path}:${ip}`))return publicEmailJson(req,{error:"rate_limited"},429);
+  let body:any=null;try{body=await req.json();}catch{body=null;}
+  if(path==="/email/availability"){
+    const email=String(body?.email||"").trim().toLowerCase();
+    if(email.length>254||!PUBLIC_EMAIL_RE.test(email))return publicEmailJson(req,{error:"invalid_email"},422);
+    const {data:linked,error}=await admin.from("login_identities").select("id").ilike("email",email).limit(1);
+    if(error)throw error;
+    const registered=(linked?.length??0)>0||await authEmailRegistered(email);
+    return publicEmailJson(req,{available:!registered},200);
+  }
+  // 아이디 찾기: 상인회 가입신청 때 남긴 연락처와 성명이 모두 맞을 때만, 가려진 이메일을 보여 준다.
+  const site=String(body?.site||"").trim().toLowerCase();
+  const name=String(body?.name||"").trim().slice(0,40);
+  const phone=phoneDigits(body?.phone);
+  if(site!=="cgma"||name.length<2||phone.length<9||phone.length>12)return publicEmailJson(req,{error:"invalid_input"},422);
+  const {data:rows,error}=await admin.from("site_access_requests").select("email,contact_phone,applicant_note").eq("site_key","cgma").limit(2000);
+  if(error)throw error;
+  const emails=new Set<string>();
+  for(const row of rows??[]){
+    if(phoneDigits(row.contact_phone)!==phone)continue;
+    if(!String(row.applicant_note||"").includes(name))continue;
+    const masked=maskEmail(row.email);if(masked)emails.add(masked);
+  }
+  return publicEmailJson(req,{emails:[...emails].slice(0,5)},200);
+}
+
 function providerFrom(path:string,suffix:string){
   const match=path.match(new RegExp(`^/providers/([a-z0-9_-]+)${suffix.replaceAll("/","\\/")}$`));
   return match?.[1]??null;
 }
 
 Deno.serve(async(req)=>{
+  const publicPath=new URL(req.url).pathname.replace(/^\/identity-api/,"")||"/";
+  if(publicPath==="/email/availability"||publicPath==="/email/find"){
+    if(req.method==="OPTIONS")return new Response(null,{status:204,headers:publicEmailCors(req)});
+    try{return await publicEmailRoute(req,publicPath);}
+    catch(error){console.error("identity-api public email",error);return publicEmailJson(req,{error:"lookup_failed"},500);}
+  }
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors(req)});
   const origin=req.headers.get("Origin");
   if(!origin||!AUTH_ORIGINS.has(origin))return json(req,{error:"origin_not_allowed"},403);
@@ -640,6 +791,8 @@ Deno.serve(async(req)=>{
     if(!user)return json(req,{error:"unauthorized"},401);
 
     if(req.method==="POST"&&path==="/session/handoff")return await sessionHandoff(req,user);
+    if(req.method==="GET"&&path==="/consent")return await getConsent(req,user.id);
+    if(req.method==="POST"&&path==="/consent")return await saveConsent(req,user.id);
     if(req.method==="GET"&&path==="/identities")return await listIdentities(req,user.id);
     if(req.method==="POST"&&path==="/google/link/challenge")return await beginLink(req,user.id,"google");
     if(req.method==="POST"&&path==="/google/link/exchange")return await finishLink(req,user.id,"google");

@@ -148,6 +148,10 @@
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow, noarchive
 
+/print/downloads/*
+  X-Robots-Tag: noindex, nofollow
+  Content-Disposition: attachment
+
 /print/*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
@@ -198,6 +202,9 @@
   Cache-Control: no-store
 
 /client-auth.js
+  Cache-Control: no-store
+
+/member-consent.js
   Cache-Control: no-store
 
 /auth-workspace-target.js
@@ -265,3 +272,11 @@
   Content-Disposition: attachment; filename="EKODI_Device_Connect.cmd"; filename*=UTF-8''EKODI_PC_%EC%97%B0%EA%B2%B0%ED%94%84%EB%A1%9C%EA%B7%B8%EB%9E%A8.cmd
   ! Cache-Control
   Cache-Control: no-cache
+
+# EKODI Music local beta; only browser-local media objects are playable.
+/_sites/music/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  ! Cache-Control
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive

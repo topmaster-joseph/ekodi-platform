@@ -22,7 +22,7 @@ test('workspace admin uses direct left navigation and opens leaf sections in the
   const currentUse = runtime.indexOf('host.dataset.adminScopeCurrent=current');
   assert.ok(currentDeclaration >= 0 && currentUse > currentDeclaration, 'admin scope current must be declared before use');
   assert.match(css,/\.admin-subnav\{display:none!important\}/);
-  for(const label of ['운영 홈','메일','지급·수령 확인','업무','재무','헤더 · 푸터','디자인','다국어 번역 · 게시','사용자 · 권한','행사 · 신청자','채널·자동게시','마케팅 AI','운영 상태','변경 · 감사 기록'])assert.match(script,new RegExp(label));
+  for(const label of ['운영 홈','메일','지급·수령 확인','업무','재무','헤더 · 푸터','디자인','다국어 번역 · 게시','사용자 · 권한','행사 · 신청자','채널관리','마케팅 AI','운영 상태','변경 · 감사 기록'])assert.match(script,new RegExp(label));
   assert.match(script,/groupsForRole\(role=workspaceRole\)/);
   assert.match(script,/boot\(\)\.catch\(error=>/);
   assert.match(script,/workspaceBootRetry/);
@@ -74,16 +74,14 @@ test('Mission admin root stays on overview and applicant roster opens from its m
   assert.doesNotMatch(script,/mountCommandHome|EKODITenantCommandHome/);
 });
 
-test('public-site design settings preview desktop tablet and mobile without changing Admin UI',async()=>{
+test('public-site design settings keep scope notice and open the public site in a new window (framed preview is blocked by frame-ancestors)',async()=>{
   const [css,script]=await Promise.all([(await workspaceAdminCss()).text(),(await workspaceAdminScript()).text()]);
   assert.match(script,/디자인 적용 범위/);
   assert.match(script,/공개 사용자 화면에만 적용/);
-  assert.match(script,/data-preview-device="desktop"/);
-  assert.match(script,/data-preview-device="tablet"/);
-  assert.match(script,/data-preview-device="mobile"/);
-  assert.match(script,/wireDesignPreview/);
-  assert.match(css,/\.design-live-preview/);
-  assert.match(css,/width:min\(390px,100%\)/);
+  assert.doesNotMatch(script,/<iframe id="designPreviewFrame"/);
+  assert.doesNotMatch(script,/<strong>에코디언 캐릭터<\/strong>/);
+  assert.match(script,/새 창에서 보기/);
+  assert.ok(css.length>0);
 });
 
 

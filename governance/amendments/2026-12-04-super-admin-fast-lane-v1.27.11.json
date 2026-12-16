@@ -1,0 +1,21 @@
+{
+  "amendmentId": "SUPER-ADMIN-FAST-LANE-20261204",
+  "constitutionVersion": "1.27.11",
+  "approvedAt": "2026-12-04",
+  "approvedBy": "topmaster-joseph",
+  "status": "approved",
+  "changeClass": "C2",
+  "taskId": "owner-fast-lane-20261204",
+  "summary": "Super Administrator Fast Release Lane: a server-verified platform super administrator's release skips only the human-approval wait; Site AI and site administrators keep the standard procedure. CI, guarded staging/production lane, backup, quota guard, production verification, automatic rollback and audit remain. Money, permission/auth, destructive data, secrets and constitutional changes still require one confirmation.",
+  "approvalBasis": "Owner instruction 2026-12-04 08:20 KST: '에코디 시스템에 대한 개발 배포를 진행할 때 최고관리자가 진행할때는 원칙의 예외로 바로 반영되게 진행할 수 있어? 사이트AI나 사이트 관리자가 진행할때는 절차대로 진행하고.' Design proposed in chat and approved 2026-12-04 08:23 KST: '네'.",
+  "approvalScope": {
+    "constitutionSection": "8D",
+    "humanApprovalWaitRemovedForVerifiedSuperAdmin": true,
+    "bodyProvidedAuthorityAccepted": false,
+    "siteAiUsesStandardProcedure": true,
+    "siteAdministratorsUseStandardProcedure": true,
+    "confirmOnceCategories": ["money", "permission", "destructive", "secrets", "constitution"],
+    "retainedSafeguards": ["required_ci", "guarded_staging_and_production_lane", "pre_release_backup", "cloudflare_quota_guard", "production_verification", "automatic_rollback", "audit_event"]
+  },
+  "rollback": "Remove the classifyOwnerFastLane/ownerFastLaneApproval wiring from ekodi-orchestrator-task-adapter.js so every high/critical task returns to the standard human gate, and restore constitution v1.27.10."
+}

@@ -17,6 +17,13 @@ on:
       - 'points-active-client.js'
       - 'test/points-active-client.test.mjs'
       - 'my-worker.js'
+      - 'personal-vault-api.js'
+      - 'personal-credential-vault.js'
+      - 'my-sms-bridge.js'
+      - 'test/my-sms-bridge.test.mjs'
+      - 'test/my-sms-android.test.mjs'
+      - 'mobile/ekodi-sms-android/**'
+      - 'scripts/build-ekodi-sms-android-release.sh'
       - 'invest-my-workspace.js'
       - 'invest-autopilot-core.js'
       - 'invest-market-core.js'
@@ -66,6 +73,13 @@ on:
       - 'points-active-client.js'
       - 'test/points-active-client.test.mjs'
       - 'my-worker.js'
+      - 'personal-vault-api.js'
+      - 'personal-credential-vault.js'
+      - 'my-sms-bridge.js'
+      - 'test/my-sms-bridge.test.mjs'
+      - 'test/my-sms-android.test.mjs'
+      - 'mobile/ekodi-sms-android/**'
+      - 'scripts/build-ekodi-sms-android-release.sh'
       - 'invest-my-workspace.js'
       - 'invest-autopilot-core.js'
       - 'invest-market-core.js'
@@ -123,7 +137,7 @@ env:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     outputs:
       validated_sha: ${{ steps.source.outputs.sha }}
     steps:
@@ -148,6 +162,10 @@ jobs:
         run: |
           set -euo pipefail
           node --check my-worker.js
+          node --check my-sms-bridge.js
+          node --check my/sms/app.js
+          node --check my/profile/app.js
+          node --check my/youtube-upload/app.js
           node --check invest-my-workspace.js
           node --check invest-autopilot-core.js
           node --check my/app.js
@@ -190,8 +208,32 @@ jobs:
           grep -Fq 'private.person_messenger_contacts' "$MESSENGER_MIGRATION"
           grep -Fq 'person_identity_share_capabilities' "$MESSENGER_MIGRATION"
           grep -Fq 'set_my_identity_share_config_v2' "$MESSENGER_MIGRATION"
-          node --test test/universal-membership-contract.test.mjs test/my-ekodi-contract.test.mjs test/my-private-workspace-routing.test.mjs test/my-manifest-services.test.mjs test/my-life-journey.test.mjs test/my-life-communication.test.mjs test/my-progressive-personalization.test.mjs test/my-docs-ai.test.mjs test/my-intent-os.test.mjs test/my-intent-execution-bridge.test.mjs test/person-public-profile.test.mjs test/person-messenger-sharing.test.mjs test/person-digital-card-qr-ui.test.mjs test/invest-access-boundaries.test.mjs test/invest-my-autopilot-ui.test.mjs test/my-points-link-contract.test.mjs test/my-points-referral-flow.test.mjs test/my-points-worker-runtime.test.mjs test/points-active-client.test.mjs test/points-active-heartbeat-contract.test.mjs
+          node --test test/my-sms-bridge.test.mjs test/my-sms-android.test.mjs test/universal-membership-contract.test.mjs test/my-ekodi-contract.test.mjs test/my-private-workspace-routing.test.mjs test/my-manifest-services.test.mjs test/my-life-journey.test.mjs test/my-life-communication.test.mjs test/my-progressive-personalization.test.mjs test/my-docs-ai.test.mjs test/my-intent-os.test.mjs test/my-intent-execution-bridge.test.mjs test/person-public-profile.test.mjs test/person-messenger-sharing.test.mjs test/person-digital-card-qr-ui.test.mjs test/invest-access-boundaries.test.mjs test/invest-my-autopilot-ui.test.mjs test/my-points-link-contract.test.mjs test/my-points-referral-flow.test.mjs test/my-points-worker-runtime.test.mjs test/points-active-client.test.mjs test/points-active-heartbeat-contract.test.mjs
           test -f deploy/manifests/my.worker.json
+      - name: Build EKODI SMS Android app with a throwaway CI key
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/build-ekodi-sms-android-release.sh
+          core="$(mktemp -d)"
+          javac -encoding UTF-8 --release 11 -d "$core" mobile/ekodi-sms-android/src/kr/ekodi/sms/BridgeCore.java mobile/ekodi-sms-android/test/BridgeCoreTest.java
+          java -cp "$core" BridgeCoreTest
+          export KS_FILE="$RUNNER_TEMP/ekodi-sms-ci.p12" KS_PASS="$(openssl rand -hex 24)"
+          echo "::add-mask::$KS_PASS"
+          keytool -genkeypair -keystore "$KS_FILE" -storetype PKCS12 -alias ekodi-sms -keyalg RSA -keysize 3072 \
+            -validity 3650 -dname 'CN=EKODI SMS CI, O=EKODI, C=KR' -storepass "$KS_PASS" -keypass "$KS_PASS" >/dev/null
+          # Run the exact production release script on the "stored key" path with this throwaway key:
+          # it must publish a valid release.json (a parsing slip there would silently hide the app).
+          SMS_KEYSTORE_B64="$(base64 -w0 "$KS_FILE")" SMS_KEYSTORE_PASS="$KS_PASS" GH_ADMIN_TOKEN='' \
+            bash scripts/build-ekodi-sms-android-release.sh
+          rm -f "$KS_FILE"
+          node -e '
+            const r=JSON.parse(require("fs").readFileSync("my/sms/download/release.json","utf8"));
+            const ok=r.available===true&&r.package==="kr.ekodi.sms"&&/^[a-f0-9]{64}$/.test(r.sha256)&&/^[a-f0-9]{64}$/.test(r.signerSha256)&&r.sizeBytes>10000;
+            if(!ok){console.error(r);process.exit(1)}
+            console.log("release.json ok",r.versionName,r.sizeBytes,r.sha256);'
+          test "$(sha256sum my/sms/download/ekodi-sms.apk | cut -d" " -f1)" = "$(node -p 'require("./my/sms/download/release.json").sha256')"
+          rm -rf my/sms/download
 
   staging:
     if: github.event_name == 'pull_request'
@@ -571,6 +613,13 @@ jobs:
             exit 1
           fi
           echo 'Public person projection schema is reachable and RLS-protected.'
+      - name: Build and sign EKODI SMS Android app for /my/sms/download
+        shell: bash
+        env:
+          SMS_KEYSTORE_B64: ${{ secrets.EKODI_SMS_ANDROID_KEYSTORE_B64 }}
+          SMS_KEYSTORE_PASS: ${{ secrets.EKODI_SMS_ANDROID_KEYSTORE_PASSWORD }}
+          GH_ADMIN_TOKEN: ${{ secrets.EKODI_GITHUB_ADMIN_TOKEN }}
+        run: bash scripts/build-ekodi-sms-android-release.sh
       - name: Recheck My release source before Cloudflare promotion
         shell: bash
         env:

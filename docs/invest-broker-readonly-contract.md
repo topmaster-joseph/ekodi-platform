@@ -15,7 +15,7 @@
 ## 다음 통합 단계 (현재 미완료)
 1. #6923 (KIS 카탈로그 UI/서버 MFA 차단) 공식 HEAD의 GitHub 유지관리자 검사 승인과 protected merge, staging/canary/운영 실증.
 2. 본인 계좌 공식 서비스 신청·증권사 약관 동의·API 키 발급과 서버 Vault 등록. 키/계좌번호/OTP QR/실제 토큰은 공개 저장소·클라이언트·ChatGPT에 노출 금지.
-3. 허용 egress IP를 고정한 별도 호출 경계, 인증·시세·잔고·미체결내역 조회, 키 순환, 감사 로그 및 조회 제한 구현. 브로커 계좌의 실제 데이터·권한을 서버에서 교차 검증한 뒤에만 `readOnlyConnectionVerified` 승격.
+3. 허용 egress IP를 고정한 별도 호출 경계(토스: `tools/toss-readonly-relay` + `invest-toss-readonly-client.js`, 2026-12-08 구현·기본 꺼짐), 인증·시세·잔고·미체결내역 조회, 키 순환, 감사 로그 및 조회 제한 구현. 브로커 계좌의 실제 데이터·권한을 서버에서 교차 검증한 뒤에만 `readOnlyConnectionVerified` 승격.
 4. 실전/모의 인증정보 및 계좌·환경 절대 혼합 금지; 자동 재시도는 API의 중복 처리·rate-limit에 안전한 조회에만 사용.
 5. 독립된 60일 모의 검증, 금액/종목/시간/손실/철회 정책, 주문별 명시 승인과 독립적 실거래 release 이전에는 `POST /live/orders` HTTP 423, 전역·브로커 `liveTradingEnabled:false` 유지.
 

@@ -86,7 +86,7 @@ function shell(title,main,method='GET',status=200) {
     '<meta name="color-scheme" content="light"><title>',esc(title),' | EKODI Pay</title><style>',STYLES,'</style></head><body>',
     '<header class="top"><div class="wrap"><a class="brand" href="/ekodipay/" aria-label="에코디페이 홈">EKODI <b>Pay</b></a>',
     '<nav class="toplinks" aria-label="사이트 메뉴"><a href="/ekodipay/#services">서비스</a><a href="/ekodipay/#flow">이용방법</a>',
-    '<a href="/ekodipay/admin">결제 운영관리</a><a href="/ekodipay/demo" class="pill-link">테스트 체험</a></nav></div></header>',
+    '<a href="/ekodipay/link/subscribe">나의 구독</a><a href="/ekodipay/admin">결제 운영관리</a><a href="/ekodipay/demo" class="pill-link">테스트 체험</a></nav></div></header>',
     main,
     '<footer class="foot"><div class="wrap">EKODI Pay · 공식 주소 ekodi.kr/ekodipay · 실제 결제는 별도 PG 계약·운영 승인 후 제공됩니다.</div></footer>',
     '</body></html>'].join('');
@@ -136,7 +136,7 @@ function home(method) {
     '<h1>에코디의 모든 서비스를<br>하나의 결제 경험으로</h1>',
     '<p class="lead">EKODI Pay는 각 서비스가 함께 사용하는 청구·결제·환불·정산 공통 기반입니다. ',
     '고객은 별도 결제 사이트로 이동하지 않고 이용 중인 서비스에서 신청·주문합니다. 현재 이 공개 페이지에서는 실결제를 수행하지 않습니다.</p>',
-    '<div class="actions"><a class="primary" href="/ekodipay/wallet">내 카드</a><a class="secondary" href="/ekodipay/send">대신 결제 요청</a><a class="secondary" href="/ekodipay/seller">판매·정산</a><a class="secondary" href="#services">연결 서비스에서 이용</a>',
+    '<div class="actions"><a class="primary" href="/ekodipay/wallet">내 카드</a><a class="secondary" href="/ekodipay/link/subscribe">나의 구독</a><a class="secondary" href="/ekodipay/send">대신 결제 요청</a><a class="secondary" href="/ekodipay/seller">판매·정산</a><a class="secondary" href="#services">연결 서비스에서 이용</a>',
     '<a class="secondary" href="/ekodipay/admin">결제 운영관리</a><a class="secondary" href="/ekodipay/demo">테스트 결제 체험</a><a class="secondary" href="/ekodipay/preview">통합 운영 시안</a></div></div>',
     '<aside class="state"><span class="status-mark">TEST EXPERIENCE · 실결제 미사용</span><h2>안전한 테스트 환경</h2>',
     '<p class="muted">서비스 선택부터 결제수단 선택·결과 화면까지 직접 확인할 수 있습니다.</p>',

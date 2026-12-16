@@ -1,0 +1,14 @@
+{
+  "canonical": "https://ekodi.kr/mission",
+  "retired": "https://ekodicommunity.pages.dev/",
+  "legacyPagesDev": {
+    "status": 404,
+    "location": ""
+  },
+  "legacyState": "gone",
+  "redirects": [
+    "ekodi.or.kr",
+    "www.ekodi.or.kr"
+  ],
+  "unmanagedHosts": []
+}

@@ -1,0 +1,18 @@
+{
+  "taskId": "legacy-ekodicommunity-before",
+  "purpose": "옛 주소 정리 전 관찰: 정식 선교회 주소, ekodi.or.kr, ekodicommunity.pages.dev가 지금 무엇을 보여 주는지 기록 (읽기 전용, 실패해도 관찰만)",
+  "url": "https://ekodi.kr/mission",
+  "deviceProfile": "desktop",
+  "timeoutMs": 110000,
+  "actions": [
+    {"type": "assertText", "text": "에코디선교회"},
+    {"type": "screenshot", "name": "01-canonical-mission"},
+    {"type": "probe", "url": "https://ekodi.or.kr/"},
+    {"type": "screenshot", "name": "02-ekodi-or-kr"},
+    {"type": "probe", "url": "https://www.ekodi.or.kr/"},
+    {"type": "screenshot", "name": "03-www-ekodi-or-kr"},
+    {"type": "probe", "url": "https://ekodicommunity.pages.dev/"},
+    {"type": "snapshot"},
+    {"type": "screenshot", "name": "04-legacy-pages-dev"}
+  ]
+}

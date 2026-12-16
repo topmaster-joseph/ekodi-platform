@@ -3,7 +3,9 @@ import { injectEkodiShell } from './ekodi-shell-injector.js';
 const PREFIX='/insurance';
 const STATIC_ASSETS=new Set([
   'styles.css','privacy.css','chat.css','app.js','server-bridge.js',
-  'advisor.css','advisor.js'
+  'advisor.css','advisor.js',
+  'i18n.js','i18n-catalog.js','support.css','support.js','support-tasks.js','qrcode.js',
+  'admin-console.js','admin-console.css'
 ]);
 const SECURITY_HEADERS=Object.freeze({
   'x-content-type-options':'nosniff',
@@ -24,6 +26,7 @@ export function insuranceAssetPath(pathname){
   // actual HTML response instead of forwarding an asset-layer redirect.
   if(path===PREFIX||path===`${PREFIX}/`)return `${PREFIX}/`;
   if(path===`${PREFIX}/advisor`||path===`${PREFIX}/advisor/`)return `${PREFIX}/advisor`;
+  if(path===`${PREFIX}/support`||path===`${PREFIX}/support/`)return `${PREFIX}/support`;
   const match=new RegExp(`^${PREFIX}/([^/]+)$`).exec(path);
   return match&&STATIC_ASSETS.has(match[1])?path:null;
 }
@@ -35,6 +38,13 @@ function truthifyAndPrefix(html,production){
     .replaceAll('="/app.js"','="/insurance/app.js"')
     .replaceAll('="/advisor.css"','="/insurance/advisor.css"')
     .replaceAll('="/advisor.js"','="/insurance/advisor.js"')
+    .replaceAll('="/support.css"','="/insurance/support.css"')
+    .replaceAll('="/support.js"','="/insurance/support.js"')
+    .replaceAll('="/support-tasks.js"','="/insurance/support-tasks.js"')
+    .replaceAll('="/qrcode.js"','="/insurance/qrcode.js"')
+    .replaceAll('="/i18n.js"','="/insurance/i18n.js"')
+    .replaceAll('="/i18n-catalog.js"','="/insurance/i18n-catalog.js"')
+    .replaceAll('href="/support','href="/insurance/support')
     .replaceAll('href="/"','href="/insurance"')
     .replaceAll('href="/#privacy"','href="/insurance#privacy"')
     .replace('STAGING · LOCAL ONLY','STAGING · PRIVACY FIRST')
@@ -66,8 +76,18 @@ function assetRequest(request,pathname){
 export async function routeInsurancePublic(request,env){
   const url=new URL(request.url);
   if(!['GET','HEAD'].includes(request.method))return new Response('Method Not Allowed',{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}});
-  if(url.pathname===`${PREFIX}/admin`||url.pathname===`${PREFIX}/admin/`){
-    return new Response(null,{status:302,headers:{location:'https://ekodi.kr/admin/services/insurance','cache-control':'no-store','x-ekodi-route':'insurance-admin-handoff'}});
+  // INS-ADMIN-PATH-001: the insurance admin lives at ekodi.kr/insurance/admin.
+  // Authority is the central admin session (Bearer token from central auth,
+  // checked again by /api/insurance/admin/* on every call); this page holds none.
+  if(url.pathname===`${PREFIX}/admin`||url.pathname.startsWith(`${PREFIX}/admin/`)){
+    if(!env?.ASSETS?.fetch)return new Response('Insurance admin unavailable',{status:503,headers:{'cache-control':'no-store','x-ekodi-route':'insurance-admin'}});
+    const upstream=await env.ASSETS.fetch(assetRequest(request,`${PREFIX}/admin-console`));
+    const headers=securedHeaders(upstream,true);
+    headers.set('x-ekodi-route','insurance-admin');
+    headers.set('x-robots-tag','noindex, nofollow, noarchive');
+    headers.set('cache-control','no-store');
+    headers.delete('content-length');headers.delete('etag');
+    return new Response(request.method==='HEAD'?null:upstream.body,{status:upstream.status,statusText:upstream.statusText,headers});
   }
   if(url.pathname===`${PREFIX}/health`){
     return new Response(JSON.stringify({ok:true,service:'ekodi-insurance',surface:'public',canonical:'https://ekodi.kr/insurance'}),{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-ekodi-route':'public-insurance-health','x-content-type-options':'nosniff'}});

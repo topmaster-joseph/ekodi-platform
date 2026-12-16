@@ -187,6 +187,10 @@ The lightweight Constitution Check is different by design: it surfaces likely co
 
 Optimize for an ecosystem people and paying customers can trust. Visual polish matters, but mission fidelity, human dignity and agency, correctness, clarity, speed, security, observability, maintainability, sustainable economics and measurable beneficiary outcomes come first.
 
+### Mobile compact default (EKODI-MOBILE-COMPACT-001)
+
+Every user-facing EKODI site and every new screen must, on phones (<=760px): use minimal side gutters, tight line spacing, menus as wrapped tab buttons visible at a glance (no hidden horizontal scroll), never clip labels with ellipsis or fixed heights, and never repeat the same text consecutively. The shared implementation is `shell/user-ui-shell.css` + `shell/mobile-fixed-header.js`; the standard is `docs/user-ui-module-principles.md` §5A. Do not override it per site without `data-ekodi-mobile-compact="off"` and a recorded reason.
+
 ## 16. Mandatory EKODI AI change orchestration
 
 All intent that can change EKODI Platform, an EKODI service, customer surface, shared configuration, runtime, data, integration, secret, route or deployment must enter through **EKODI AI** before mutation begins.
@@ -217,3 +221,12 @@ Every administrator menu belongs to exactly one audience: `platform-super-admin`
 - Site-operations views never edit a specific site by platform authority; they hand off into that site's admin context under its membership (see §4).
 - Exposing a menu to tenants (moving it away from `platform-super-admin`) is a permission expansion and requires the sovereign human gate. Narrowing exposure is routine and orchestrator-autonomous.
 - The site-admin menu contract (groups, menus, site types) lives in the same policy file; site-admin surfaces must not add menus outside it.
+
+## Site-scoped management (mandatory, ADMIN-SITE-SCOPED-001)
+
+Owner decision 2026-12-12: every site is managed inside that site — its site admin (`/{site}/admin`) and its My page. The two super admins manage a site through that site's own admin menu, exactly as its site admin sees it, with a visible 「최고관리자」 marker, and their changes are recorded under their own identity. Super-admin-only menus appear only on the platform admin page (`/admin`).
+
+- A visible `/admin` menu is `platform-super-admin`. A `platform-site-operations` menu may be visible on `/admin` only inside the 사이트관리 hand-off group or as a declared read-only aggregate view whose edits hand off to `/{site}/admin/...` (`siteScopedManagement.aggregateViews`).
+- Never re-create a site admin menu under `/admin` as an alias.
+- Exception: in EKODI CHURCH subscribed churches a super admin holds only the authority the church explicitly delegates.
+- Enforced by `npm run validate:admin-menu-audience` (`config/admin-menu-audience-policy.json` → `siteScopedManagement`).

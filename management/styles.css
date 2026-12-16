@@ -373,3 +373,58 @@ body{background:var(--mg-paper);color:var(--mg-ink);font-feature-settings:"kern"
 /* Member identity may include long emails; never imply a tier not verified by the server. */
 #memberMeta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 @media(max-width:600px){.member-head>div:first-child{min-width:0;flex:1}}
+
+/* Site-specific evidence-first diagnosis. Verification count is NEVER a health score. */
+.site-diagnosis{margin:0 0 20px;padding:clamp(17px,2.5vw,28px);background:#fbfcf9;border:1px solid #d9e4dc;border-radius:17px;min-width:0}
+.site-diagnosis-heading h3{margin:2px 0 8px;color:var(--mg-deep,#173937);letter-spacing:-.035em;font-size:clamp(1.18rem,2.2vw,1.5rem)}
+.site-diagnosis-heading p{margin:0;color:#596b64;font-size:.86rem;word-break:keep-all}
+.site-diagnosis-heading .eyebrow{font-weight:780;font-size:.65rem;letter-spacing:.15em;color:#536f63}
+.site-diagnosis-toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:18px 0 10px}
+.site-diagnosis-toolbar label{font-weight:750;color:#254943;font-size:.84rem;white-space:nowrap}
+.site-diagnosis-toolbar select{flex:1 1 240px;min-width:160px;min-height:43px;width:auto;max-width:420px;padding:8px 12px;color:#173937;border:1px solid #c5d5ce;border-radius:10px;background:#fff;font:inherit;font-size:.89rem}
+.site-diagnosis-toolbar button,.site-diagnosis-draft button{min-height:43px;border:1px solid #a2bdb2;border-radius:10px;padding:9px 13px;background:#fff;color:#173c36;font:inherit;font-size:.83rem;font-weight:730;cursor:pointer}
+.site-diagnosis-toolbar button:disabled{opacity:.52;cursor:not-allowed}
+.site-diagnosis-toolbar select:focus-visible,.site-diagnosis-toolbar button:focus-visible,.site-diagnosis-draft button:focus-visible{outline:3px solid #b59a69;outline-offset:2px}
+.site-diagnosis-status{margin:9px 0 15px;color:#34584f;font-size:.87rem;font-weight:660;overflow-wrap:anywhere}
+.site-diagnosis-evidence{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.site-diagnosis-area{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:7px 12px;padding:15px;background:white;border:1px solid #e0e8e1;border-radius:12px}
+.site-diagnosis-area strong{font-size:.91rem;color:#203e36;letter-spacing:-.01em}
+.site-diagnosis-area small{font-size:.71rem;align-self:start;white-space:nowrap;font-weight:750;color:#718078}
+.site-diagnosis-area[data-evidence="verified"] small{color:#226b4a}
+.site-diagnosis-area p{grid-column:1/-1;margin:0;color:#56675f;font-size:.81rem;line-height:1.57;overflow-wrap:anywhere;word-break:keep-all}
+.site-diagnosis-actions{margin-top:16px}
+.site-diagnosis-actions h4{margin:0 0 11px;font-size:1.02rem;color:#254943}
+.site-diagnosis-tasks{margin:0;padding-left:21px;display:grid;gap:8px}
+.site-diagnosis-tasks li{padding:11px 13px 11px 7px;border-bottom:1px solid #e4e9e4}
+.site-diagnosis-tasks li strong,.site-diagnosis-tasks li small{display:block}
+.site-diagnosis-tasks li strong{font-size:.89rem;color:#24463d}
+.site-diagnosis-tasks li p{margin:5px 0;color:#53655d;font-size:.82rem;line-height:1.5;word-break:keep-all}
+.site-diagnosis-tasks li small{font-size:.74rem;color:#66796f;line-height:1.42}
+.site-diagnosis-draft{margin-top:16px;padding:14px;background:#f3f7f3;border:1px solid #d8e5dc;border-radius:12px}
+.site-diagnosis-draft label{display:block;font-size:.85rem;font-weight:760;color:#24463e;margin-bottom:8px}
+.site-diagnosis-draft textarea{display:block;width:100%;min-height:185px;max-width:100%;font:inherit;font-size:.79rem;line-height:1.57;color:#263d34;border:1px solid #d2dcd6;border-radius:9px;padding:12px;background:#fff}
+.site-diagnosis-draft-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:10px}
+.site-diagnosis-draft-actions .note{margin:0;flex:1 1 230px;font-size:.78rem}
+@media(max-width:740px){.site-diagnosis-evidence{grid-template-columns:1fr}}
+@media(max-width:520px){.site-diagnosis{padding:14px;border-radius:12px}.site-diagnosis-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.site-diagnosis-toolbar select,.site-diagnosis-toolbar button{width:100%;max-width:100%}.site-diagnosis-area{grid-template-columns:1fr auto;padding:12px}.site-diagnosis-draft{padding:11px}}
+
+/* Site-AI desk collaboration: authenticated evidence, never agent liveness or automatic execution. */
+.site-ai-collaboration{margin-top:18px;padding:18px;border:1px solid #cddcd4;border-radius:14px;background:#f1f7f3;min-width:0}
+.site-ai-collaboration-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}
+.site-ai-collaboration-head>div:first-child{flex:1;min-width:0}
+.site-ai-collaboration-head .eyebrow{margin:0 0 4px;color:#597a67;font-size:.66rem;letter-spacing:.12em;font-weight:800}
+.site-ai-collaboration-head h4{margin:0 0 5px;color:#1e4d40;font-size:clamp(1.02rem,1.7vw,1.2rem)}
+.site-ai-collaboration-head p{margin:0;font-size:.82rem;color:#587268;line-height:1.5;word-break:keep-all}
+.site-ai-collaboration-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.site-ai-collaboration-controls button,.site-ai-native-link{min-height:44px;padding:10px 13px;border:1px solid #8bb09e;border-radius:10px;background:#fff;color:#1e5344;font:inherit;font-size:.8rem;font-weight:730;text-decoration:none;text-align:center}
+.site-ai-collaboration-controls button{cursor:pointer}
+.site-ai-collaboration-controls button:disabled{opacity:.55;cursor:not-allowed}
+.site-ai-collaboration-controls button:focus-visible,.site-ai-native-link:focus-visible{outline:3px solid #b99c71;outline-offset:2px}
+#siteAiCollaborationStatus{font-weight:650;color:#315e4d;font-size:.82rem;margin:12px 0 10px;line-height:1.5;overflow-wrap:anywhere}
+.site-ai-collaboration-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.site-ai-collaboration-summary>div{display:flex;flex-direction:column;gap:4px;min-width:0;border-radius:10px;padding:12px;background:#fff;border:1px solid #dbe7de}
+.site-ai-collaboration-summary strong{font-size:.76rem;color:#406458}
+.site-ai-collaboration-summary span{font-size:.84rem;color:#1e3c33;line-height:1.5;overflow-wrap:anywhere}
+.site-ai-collaboration .note{margin:13px 0 0;font-size:.73rem;line-height:1.5;color:#647a70}
+@media(max-width:740px){.site-ai-collaboration-head{flex-direction:column;align-items:stretch}.site-ai-collaboration-controls{width:100%}}
+@media(max-width:520px){.site-ai-collaboration{padding:13px}.site-ai-collaboration-summary{grid-template-columns:1fr}.site-ai-collaboration-controls{flex-direction:column;align-items:stretch}.site-ai-collaboration-controls button,.site-ai-native-link{width:100%}}

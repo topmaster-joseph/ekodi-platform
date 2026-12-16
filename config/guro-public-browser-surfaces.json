@@ -1,0 +1,12 @@
+{
+  "canonicalOrigin": "https://ekodi.kr",
+  "maxPaths": 2,
+  "surfaces": [
+    {
+      "path": "/guro"
+    },
+    {
+      "path": "/guro/"
+    }
+  ]
+}

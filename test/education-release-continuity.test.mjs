@@ -143,7 +143,7 @@ test('Final approval remains required by the existing canonical Orchestrator rec
   assert.doesNotMatch(runner,/wrangler\s+(deploy|publish)/);
   assert.match(workflow,/workflow_run:/);
   assert.match(workflow,/schedule:/);
-  assert.match(workflow,/17 \* \* \* \*/);
+  assert.match(workflow,/27 \* \* \* \*/);
   assert.match(workflow,/EKODI Orchestrated PR Convergent Merge/);
   assert.match(workflow,/ref: main/);
   assert.match(workflow,/GH_TOKEN: \$\{\{ github\.token \}\}/);

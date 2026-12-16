@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko" data-ekodi-global-nav="off" data-ekodi-character="off" data-ekodi-footer-profile="inherit" data-ekodi-user-ai-entry="off" data-ekodi-progressive-home="off">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="ekodi-ui-type" content="USER">
+  <meta name="description" content="휴대폰 문자를 본인 My EKODI로 모아 분류하는 문자 트리거">
+  <title>문자 트리거 | My EKODI</title>
+  <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
+  <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
+  <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
+  <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
+  <link rel="stylesheet" href="/my/sms/styles.css?v=20261214-sms-macro-1">
+</head>
+<body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="sms-bridge">
+  <header class="topbar my-comfort-header">
+    <a class="brand" href="/my/#home" aria-label="My EKODI 홈"><span class="brand-leaf" aria-hidden="true"></span><span><strong>My EKODI</strong><small>나의 에코디</small></span></a>
+    <nav class="my-desktop-tabs" aria-label="주요 메뉴"><a href="/my/#home">홈</a><a href="/my/#platforms">내 서비스</a><a href="/my/#activity" aria-current="page">내 활동</a><a href="/my/#account">내 정보</a></nav>
+    <div class="top-actions"></div>
+  </header>
+  <main class="sms-main">
+    <div class="heading"><p class="kicker">MY EKODI · 문자 트리거</p><h1>휴대폰 문자를 내 에코디로</h1>
+      <p>인증번호는 저장 전에 가리고, 30일 뒤 자동으로 지웁니다. 에코디가 문자를 대신 보내지는 않습니다.</p>
+    </div>
+
+    <p id="notice" class="sms-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
+    <a id="loginLink" class="primary sms-login" hidden href="/my/">로그인하고 시작하기</a>
+
+    <section id="easy" class="sms-card" aria-labelledby="easyTitle">
+      <h2 id="easyTitle">가장 쉬운 연결: Play 스토어 자동화 앱</h2>
+      <p>국내 안드로이드에서는 Google Play 프로텍트(강화된 사기 방지)가 웹에서 받은 문자 앱의 설치를 막습니다. Play 스토어의 <strong>MacroDroid</strong>로 휴대폰 '메시지' 알림을 내 에코디 주소로 보내면 휴대폰 보안 설정을 바꾸지 않고 연결됩니다.</p>
+      <a id="macroDroidLink" class="primary sms-big" href="https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid" rel="noopener noreferrer">Play 스토어에서 MacroDroid 받기</a>
+      <ol class="sms-steps">
+        <li>아래 <strong>휴대폰 연결</strong>에서 <strong>내 문자 주소 만들기</strong> → <strong>주소 복사</strong>.</li>
+        <li>MacroDroid → <strong>매크로 추가</strong> → 트리거 <strong>알림 → 알림 수신</strong> → 앱 <strong>메시지</strong> 선택. 알림 접근 권한을 허용합니다.</li>
+        <li>동작 <strong>HTTP 요청</strong> → 방식 <strong>POST</strong> → URL 칸에 복사한 주소를 붙여넣습니다.</li>
+        <li>본문(Body) 칸에서 <strong>…</strong>(매직 텍스트)를 눌러 <strong>알림 텍스트</strong>를 넣습니다. 보낸 사람도 받으려면 URL 끝에 <code>?from=</code>을 쓰고 이어서 <strong>알림 제목</strong>을 넣습니다.</li>
+        <li>매크로를 저장하고, 다른 휴대폰에서 문자를 한 통 보내면 아래 문자함에 나타납니다.</li>
+      </ol>
+      <p class="sms-fingerprint">MacroDroid는 에코디가 만든 앱이 아닙니다. 메뉴 이름은 앱 버전에 따라 조금 다를 수 있습니다. 인증번호는 에코디가 저장 전에 가립니다.</p>
+    </section>
+
+    <section id="app" class="sms-card sms-app" aria-labelledby="appTitle">
+      <h2 id="appTitle">에코디 문자앱 <small id="appVersion"></small></h2>
+      <p class="sms-status err">국내 안드로이드에서는 Google Play 프로텍트가 이 앱 설치를 막을 수 있습니다("기기 보호를 위해 앱 차단됨"). 그럴 때는 위의 MacroDroid 방법을 쓰세요.</p>
+      <p>안드로이드 휴대폰에 설치하면 받은 문자가 내 에코디로 바로 들어옵니다. 문자를 보내거나 휴대폰 문자함을 읽지 않고, 인증번호는 휴대폰에서 먼저 가립니다.</p>
+      <p id="appPending" class="sms-status">앱 설치 파일을 확인하고 있습니다.</p>
+      <a id="appDownload" class="primary sms-big" hidden href="/my/sms/download/ekodi-sms.apk" download="ekodi-sms.apk">에코디 문자앱 내려받기 (안드로이드)</a>
+      <button id="appQuickConnect" class="primary sms-big" type="button" hidden>설치했으면 → 에코디 문자앱에 바로 연결</button>
+      <a id="appOpenLink" class="primary sms-big" hidden href="#app">에코디 문자앱 열기 (연결 주소 준비됨)</a>
+      <p id="appQuickStatus" class="sms-status" role="status" aria-live="polite"></p>
+      <details class="sms-help">
+        <summary>설치가 막히면</summary>
+        <ol>
+          <li><strong>"출처를 알 수 없는 앱 차단됨"</strong>(삼성 갤럭시)이 나오면: 설정 → 보안 및 개인정보 보호 → <strong>보안 위험 자동 차단</strong>을 잠시 끄고 설치한 뒤, 설치가 끝나면 다시 켜세요. 이미 설치된 앱은 그대로 쓸 수 있고, 앱 업데이트 때만 다시 잠시 꺼야 합니다.</li>
+          <li>내려받은 파일을 열면 "출처를 알 수 없는 앱" 안내가 나옵니다 → <strong>설정</strong> → <strong>이 출처 허용</strong>을 켜고 설치합니다.</li>
+          <li>앱에서 문자 권한이 회색으로 막혀 있으면: 앱 정보 → 오른쪽 위 ⋮ → <strong>제한된 설정 허용</strong> → 권한 → SMS → <strong>허용</strong>.</li>
+          <li>Play 프로텍트 경고가 나오면 <strong>무시하고 설치</strong>를 고를 수 있습니다. 파일 지문(SHA-256)이 아래 값과 같은지 확인하세요.</li>
+        </ol>
+        <p class="sms-fingerprint">파일 지문(SHA-256): <code id="appSha">확인 중</code></p>
+      </details>
+    </section>
+
+    <section id="smsWorkspace" class="sms-card" hidden aria-labelledby="connectTitle">
+      <h2 id="connectTitle">휴대폰 연결 <small id="connectState"></small></h2>
+      <div id="connectStart">
+        <p>버튼 한 번이면 내 전용 주소가 만들어집니다.</p>
+        <button id="issueButton" class="primary sms-big" type="button">내 문자 주소 만들기</button>
+      </div>
+      <div id="connectDone" hidden>
+        <p><strong>내 전용 주소</strong> (비밀번호처럼 보관하세요 · 지금 한 번만 보입니다)</p>
+        <code id="ingestUrl" class="sms-code"></code>
+        <div class="sms-row">
+          <a id="appConnect" class="primary" href="#app">에코디 문자앱에 바로 연결</a>
+          <button id="copyUrl" class="ghost" type="button">주소 복사</button>
+          <button id="testButton" class="ghost" type="button">테스트 문자 보내기</button>
+        </div>
+        <p id="testResult" class="sms-status" role="status" aria-live="polite"></p>
+        <ol class="sms-steps">
+          <li><strong>주소 복사</strong>를 누르고 MacroDroid의 HTTP 요청 URL 칸에 붙여넣습니다(위 "가장 쉬운 연결" 참고).</li>
+          <li>에코디 문자앱을 설치했다면 <strong>에코디 문자앱에 바로 연결</strong>을 눌러도 됩니다.</li>
+          <li><strong>테스트 문자 보내기</strong>를 누르면 아래 문자함에 바로 나타납니다.</li>
+        </ol>
+        <details class="sms-help"><summary>다른 문자 전달 앱을 쓰려면</summary>
+          <p>Tasker 같은 다른 자동화 앱도 위 주소로 <strong>POST</strong>하면 됩니다. 본문은 JSON(<code>{"from":"보낸 사람","text":"내용"}</code>), 폼, 또는 문자 내용만 보내도 됩니다. 보낸 사람은 주소 끝 <code>?from=</code>으로도 넘길 수 있습니다.</p>
+        </details>
+      </div>
+      <ul id="deviceList" class="sms-devices" aria-label="연결된 휴대폰"></ul>
+    </section>
+
+    <section id="smsInbox" class="sms-card" hidden aria-labelledby="inboxTitle">
+      <div class="sms-head">
+        <h2 id="inboxTitle">내 문자함 <small id="inboxCount"></small></h2>
+        <div class="sms-filters" role="group" aria-label="분류">
+          <button type="button" data-category="" class="chip current">전체</button>
+          <button type="button" data-category="smishing_suspect" class="chip">스미싱 의심</button>
+          <button type="button" data-category="payment" class="chip">결제</button>
+          <button type="button" data-category="delivery" class="chip">택배</button>
+          <button type="button" data-category="schedule" class="chip">일정</button>
+          <button type="button" data-category="otp" class="chip">인증</button>
+          <button type="button" data-category="ad" class="chip">광고</button>
+          <button type="button" data-category="other" class="chip">기타</button>
+        </div>
+      </div>
+      <p id="inboxStatus" class="sms-status"></p>
+      <ol id="inboxList" class="sms-inbox"></ol>
+      <button id="purgeButton" class="ghost danger" type="button">저장된 문자 모두 지우기</button>
+    </section>
+  </main>
+  <script src="/my/config.js"></script>
+  <script type="module" src="/my/sms/app.js?v=20261210-sms-quick-3"></script>
+</body>
+</html>

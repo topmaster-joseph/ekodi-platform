@@ -198,13 +198,18 @@ test('Cheonggye realtime member path survives D1 read quota by using encrypted R
   assert.match(control, /if \(!isCheonggyeRoute\)/);
 });
 
-test('Cheonggye 웹관리 A:F contract preserves 비고 as column F', () => {
+test('Cheonggye 웹관리 A:I contract preserves 비고(F), 가입연도/상태(G), 연락처(H), 확인메모(I)', () => {
   assert.match(control, /name:String\(row\[4\]/);
   assert.match(control, /note:String\(row\[5\]/);
-  assert.match(control, /member\.name,member\.note/);
+  // 원본(연도 탭) B:F = 일자·상호·이름·금액·비고, 사본(웹관리) A:F = 연번·가입일·업종·상호·성명·비고
+  assert.match(control, /cheonggyeOriginalRow = m => \[m\.joinedAt, m\.store, m\.name, /);
+  assert.match(control, /m\.store, m\.name, m\.note\|\|'', m\.year\|\|status, m\.phoneEdit !== undefined \? m\.phoneEdit : \(old\.phone\|\|''\), old\.memo\|\|''\]/);
+  assert.match(control, /'A2:I'/);
+  assert.match(control, /year:cheonggyeYear\(row\[6\]\)/);
   assert.match(cheonggyeAdmin, /name="note"/);
   assert.match(cheonggyeAdmin, /data-sort="note">비고/);
-  assert.doesNotMatch(cheonggyeAdmin, /연락처/);
+  // 정회원 명단 화면(mountCgmaMemberAdmin)에는 연락처를 싣지 않는다. 상가 전체명부(같은 파일 아래쪽, 관리자 전용)는 회장 요청으로 연락처를 다룬다.
+  assert.doesNotMatch(cheonggyeAdmin.split('// ── 상가 전체명부')[0], /연락처/);
 });
 
 test('Cheonggye admin polling uses short-lived R2 auth validation cache instead of reading D1 every 15 seconds', () => {

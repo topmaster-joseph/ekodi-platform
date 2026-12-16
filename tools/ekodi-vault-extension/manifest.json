@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "EKODI 계정금고 자동 로그인",
+  "short_name": "EKODI 금고",
+  "version": "1.0.0",
+  "description": "에코디 계정금고에 저장한 계정을 골라 로그인 칸을 채우고 로그인합니다. 비밀번호는 저장하지 않습니다.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8c4fXk30vL5XfnW21fAmagiAVoIlXNGCw3GE2oxK+U48F6B+Qi4Qx70nh8GNFS3vZcim3deMYLvZ4dQAM/sTyllqJXeFfJ4TSDClszWwVnlAvuhNaHMz/ydzeJ2zLLqMBw9Mgd89KITQK83Tal45+eJWANav5F0fgDnkw1Mfbj6HkQbgHTaiDK7CtDa62BgJhYxAWFJ8T9J6mhc4cGsvAitFhkHyGZ1qN518LtxGmbUmmLfWTyD1AeAgjkHuvQUz0FUaSLEhTBx4Td4lXjRjaw5w0rznmlAWJp38l9l/k7gE3gS7Fdb+nEb5ZS7c95lSvhGJrXamBgrudEPlA18/0wIDAQAB",
+  "minimum_chrome_version": "116",
+  "action": { "default_title": "EKODI 계정금고", "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://ekodi.kr/*"],
+  "externally_connectable": { "matches": ["https://ekodi.kr/my/security/vault/connect/*"] },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://ekodi.kr" }
+}

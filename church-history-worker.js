@@ -200,15 +200,21 @@ function adminClient() {
   let editingId = '';
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  function stored() { try { const value = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); return value?.accessToken ? value : null; } catch { return null; } }
-  function save(value) { sessionStorage.setItem(SESSION_KEY, JSON.stringify(value)); }
+  // Reuse the central EKODI login (same-origin Supabase session) so the administrator
+  // is not asked to log in again; refreshed tokens are written back to the central session.
+  const CENTRAL_SESSION_KEY = 'sb-renzehysxirjilvdxacv-auth-token';
+  const SSO_SUPPRESS_KEY = 'ekodi-church-admin-sso-suppress-v1';
+  function centralSession() { try { if (sessionStorage.getItem(SSO_SUPPRESS_KEY) === '1') return null; } catch {} try { const raw = JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY) || 'null'); const data = raw?.currentSession || raw; if (!data?.access_token) return null; const value = normalize(data); value.source = 'central'; return value; } catch { return null; } }
+  function writeCentralSession(value) { if (value?.source !== 'central') return; try { const prev = JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY) || 'null') || {}; localStorage.setItem(CENTRAL_SESSION_KEY, JSON.stringify({ ...prev, access_token:value.accessToken, refresh_token:value.refreshToken, expires_at:value.expiresAt, token_type:'bearer', user:prev.user || value.user })); } catch {} }
+  function stored() { let own = null; try { const value = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); own = value?.accessToken ? value : null; } catch {} const central = centralSession(); if (central && (!own || own.source === 'central')) return central; return own; }
+  function save(value) { sessionStorage.setItem(SESSION_KEY, JSON.stringify(value)); writeCentralSession(value); }
   function clear() { sessionStorage.removeItem(SESSION_KEY); }
   function normalize(data, current = {}) { return { accessToken: data.access_token || '', refreshToken: data.refresh_token || current.refreshToken || '', expiresAt: Number(data.expires_at || 0) || Math.floor(Date.now()/1000) + Number(data.expires_in || 3600), user: { id: data.user?.id || current.user?.id || '', email: data.user?.email || current.user?.email || '' } }; }
   async function authRequest(path, body) { const response = await fetch(SUPABASE_URL + path, { method:'POST', headers:{apikey:SUPABASE_KEY,'content-type':'application/json'}, body:JSON.stringify(body) }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error_description || data.msg || data.error || '인증에 실패했습니다.'); return data; }
-  async function consumeHandoff() { const params = new URLSearchParams(location.hash.slice(1)); const token = params.get('ekodi_token'); if (!token) return stored(); const data = await authRequest('/auth/v1/verify', { token_hash:token, type:params.get('ekodi_type') || 'email' }); const next = normalize(data); if (!next.accessToken) throw new Error('로그인 연결에 실패했습니다.'); save(next); history.replaceState(null,'',location.pathname + location.search); return next; }
-  async function validSession() { let value = stored(); if (!value?.accessToken) return null; if (!value.expiresAt || value.expiresAt > Math.floor(Date.now()/1000) + 60) return value; if (!value.refreshToken) { clear(); return null; } try { const data = await authRequest('/auth/v1/token?grant_type=refresh_token', { refresh_token:value.refreshToken }); value = normalize(data,value); save(value); return value; } catch { clear(); return null; } }
+  async function consumeHandoff() { const params = new URLSearchParams(location.hash.slice(1)); const token = params.get('ekodi_token'); if (!token) return stored(); const data = await authRequest('/auth/v1/verify', { token_hash:token, type:params.get('ekodi_type') || 'email' }); const next = normalize(data); if (!next.accessToken) throw new Error('로그인 연결에 실패했습니다.'); save(next); try { sessionStorage.removeItem(SSO_SUPPRESS_KEY); } catch {} history.replaceState(null,'',location.pathname + location.search); return next; }
+  async function validSession() { let value = stored(); if (!value?.accessToken) return null; if (!value.expiresAt || value.expiresAt > Math.floor(Date.now()/1000) + 60) return value; if (!value.refreshToken) { clear(); return null; } try { const data = await authRequest('/auth/v1/token?grant_type=refresh_token', { refresh_token:value.refreshToken }); const source = value.source; value = normalize(data,value); if (source) value.source = source; save(value); return value; } catch { clear(); return null; } }
   function authHref() { const url = new URL(AUTH_URL); url.searchParams.set('site','church'); url.searchParams.set('return_to',location.origin + location.pathname); return url.href; }
-  async function api(path = '', options = {}) { const response = await fetch(API + path, { ...options, headers:{authorization:'Bearer ' + session.accessToken,'content-type':'application/json',...(options.headers || {})}, cache:'no-store' }); const data = await response.json().catch(() => ({})); if (response.status === 401) { clear(); location.href = authHref(); throw new Error('로그인이 필요합니다.'); } if (!response.ok) throw new Error(data.error || '기록 처리에 실패했습니다.'); return data; }
+  async function api(path = '', options = {}) { const response = await fetch(API + path, { ...options, headers:{authorization:'Bearer ' + session.accessToken,'content-type':'application/json',...(options.headers || {})}, cache:'no-store' }); const data = await response.json().catch(() => ({})); if (response.status === 401) { clear(); try { sessionStorage.setItem(SSO_SUPPRESS_KEY, '1'); } catch {} location.href = authHref(); throw new Error('로그인이 필요합니다.'); } if (!response.ok) throw new Error(data.error || '기록 처리에 실패했습니다.'); return data; }
   function setState(text, type = '') { const node = $('state'); node.textContent = text; node.dataset.type = type; }
   function badge(status) { const label = {documented:'문서 확인',contextual:'맥락 기록','oral-history':'구술 기록','needs-review':'추가 검토'}[status] || status; return '<span class="badge ' + esc(status) + '">' + esc(label) + '</span>'; }
   function renderRows() {
@@ -291,7 +297,7 @@ async function session(request) {
 }
 
 function roleLabel(role) {
-  return ({ senior_pastor:'담임목회자', pastor:'목회자', care_staff:'돌봄 담당', staff:'운영 담당', viewer:'조회 담당' })[role] || role || '교회 담당자';
+  return ({ senior_pastor:'담임목회자', pastor:'목회자', care_staff:'돌봄 담당', church_media:'미디어 담당', church_education:'교육 담당', church_mission:'선교·봉사 담당', staff:'운영 담당', viewer:'조회 담당' })[role] || role || '교회 담당자';
 }
 
 function rowToEntry(row, includePrivate = false) {

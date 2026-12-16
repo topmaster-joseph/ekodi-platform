@@ -26,7 +26,7 @@ function setup(extra = {}) {
   db.prepare(`INSERT INTO orders (${names.join(',')}) VALUES (${names.map(() => '?').join(',')})`).run(...v);
   db.prepare("UPDATE orders SET status='paid', quantity=2, seller_settlement_amount=27900, paid_at='2026-10-25T00:00:00Z' WHERE id='ord_1'").run();
   db.prepare(`INSERT INTO order_buyers (order_id,name,phone,email,postcode,address1,address2,memo,privacy_consent_at,created_at) VALUES ('ord_1','김철수','010-1111-2222','a@b.kr','07328','서울 영등포구 국제금융로6길 30','5층|A','문앞','t','t')`).run();
-  const env = { DB: d1(db), DOMEMAE_API_KEY: 'AK', DOMEMAE_USER_ID: 'test-approved-member', DOMEMAE_APPROVED_MEMBER_ID: 'test-approved-member', DOMEMAE_PASSWORD: 'PW!', DOMEGGOOK_AUTO_ORDER_ENABLED: 'true', BUYER_PII_RELEASE_ENABLED: 'true', SUPPLIER_FORWARD_ENABLED: 'true', ...extra };
+  const env = { DB: d1(db), DOMEMAE_API_KEY: 'AK', DOMEMAE_USER_ID: 'test-approved-member', DOMEMAE_APPROVED_MEMBER_ID: 'test-approved-member', DOMEMAE_PASSWORD: 'PW!', DOMEGGOOK_AUTO_ORDER_ENABLED: 'true', BUYER_PII_RELEASE_ENABLED: 'true', SUPPLIER_FORWARD_ENABLED: 'true', DOMEGGOOK_MAX_ORDER_KRW: '100000', DOMEGGOOK_AUTO_ORDER_SINCE: '2000-01-01T00:00:00Z', ...extra };
   return { db, env };
 }
 function supplier({ emoney = 100000, qty = 2, cost = 8000, setOrderOk = true, viewMode = 'WAITCHK', delivery = {} } = {}, log = []) {
@@ -468,4 +468,47 @@ test('supervised pilot blocks costly or uncertain supplier quotes before paid AP
     assert.equal(calls.some(c => c.mode === 'setOrder'), false);
     assert.match(db.prepare('SELECT last_error FROM supplier_orders').get().last_error, /PILOT_BUDGET_OR_QUOTE/);
   }
+});
+
+// EKODI-MALL-DOMEGGOOK-AUTO-ORDER-ON-001: 상시 자동발주의 1건 상한·배송비 불명확은 돈이 나가기 전에 멈춘다.
+test('full auto-order stops before setOrder when the per-order cap is missing or exceeded', async () => {
+  const { maxAutoOrderKrw } = await import('./domeggook-order.js');
+  assert.equal(maxAutoOrderKrw({}), 0);
+  assert.equal(maxAutoOrderKrw({ DOMEGGOOK_MAX_ORDER_KRW: '100000' }), 100000);
+  assert.equal(maxAutoOrderKrw({ DOMEGGOOK_MAX_ORDER_KRW: '999999' }), 0, 'above 300,000 fails closed');
+  for (const cap of ['', '5000']) {
+    const { db, env } = setup({ DOMEGGOOK_MAX_ORDER_KRW: cap });
+    const log = [];
+    const r = await placeSupplierOrders(env, supplier({}, log));
+    assert.equal(r.placed, 0);
+    assert.equal(log.some((x) => x.mode === 'setOrder'), false, `cap=${cap || 'unset'} must not order`);
+    assert.match(db.prepare('SELECT last_error FROM supplier_orders').get().last_error, /^AUTO_ORDER_LIMIT:/);
+  }
+});
+
+test('production config carries the per-order cap; privacy and checkout disclose supplier handoff', async () => {
+  const { readFileSync } = await import('node:fs');
+  const toml = readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8');
+  for (const k of ['BUYER_PII_RELEASE_ENABLED', 'SUPPLIER_FORWARD_ENABLED', 'DOMEGGOOK_AUTO_ORDER_ENABLED']) assert.match(toml, new RegExp(`^${k} = "true"$`, 'm'));
+  assert.match(toml, /^DOMEGGOOK_MAX_ORDER_KRW = "100000"$/m);
+  const wf = readFileSync(new URL('../../../.github/workflows/deploy-ekodi-mall.yml', import.meta.url), 'utf8');
+  assert.match(wf, /BUYER_PII_RELEASE_ENABLED = "false"/);
+  assert.match(wf, /SUPPLIER_FORWARD_ENABLED = "false"/);
+  const pages = JSON.parse(readFileSync(new URL('../content/pages.json', import.meta.url), 'utf8'));
+  const privacy = pages.policies.find((p) => p.slug === 'privacy').body.join(' ');
+  assert.match(privacy, /지앤지커머스\(도매꾹·도매매\)/);
+  assert.match(readFileSync(new URL('../assets/mall-checkout.js', import.meta.url), 'utf8'), /도매꾹\(지앤지커머스\)을 통해 해당 공급사에 전달/);
+});
+
+test('full auto-order only takes orders paid after the enable time and refuses without it', async () => {
+  const { autoOrderSince } = await import('./domeggook-order.js');
+  assert.equal(autoOrderSince({ DOMEGGOOK_AUTO_ORDER_SINCE: 'yesterday' }), '');
+  for (const [since, expectOrder] of [['', false], ['2999-01-01T00:00:00Z', false], ['2000-01-01T00:00:00Z', true]]) {
+    const { env } = setup({ DOMEGGOOK_AUTO_ORDER_SINCE: since });
+    const log = [];
+    await placeSupplierOrders(env, supplier({}, log));
+    assert.equal(log.some((x) => x.mode === 'setOrder'), expectOrder, `since=${since || 'unset'}`);
+  }
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8'), /^DOMEGGOOK_AUTO_ORDER_SINCE = "2026-12-14T11:45:00Z"$/m);
 });

@@ -77,9 +77,20 @@ test('POST stores every person encrypted and returns a receipt only after read-b
   assert.match(body.receipt_id,/^MP26-[2-9A-Z]{8}$/);assert.equal(body.count,2);
   const rows=env.DB.raw.prepare(`SELECT * FROM ${TABLE} ORDER BY seq`).all();
   assert.equal(rows.length,2);
-  for(const r of rows){
+  const keys=await mokpoMissionKeys(KEY);
+  const expected=[['가상 목사','010-0000-1234'],['가상 장로','010-0000-5678']];
+  for(const [i,r] of rows.entries()){
     assert.equal(r.receipt_code,body.receipt_id);assert.equal(r.expires_at,EXPIRES_AT);
-    assert.ok(!r.name_enc.includes('가상'));assert.ok(!r.phone_enc.includes('010'));
+    // Base64url AES-GCM ciphertext may randomly contain "010"; check the
+    // authenticated ciphertext format and actual round-trip instead of a
+    // probabilistic substring test. No production encryption code is changed.
+    for(const [column,sealed,plain] of [['name',r.name_enc,expected[i][0]],['phone',r.phone_enc,expected[i][1]]]){
+      assert.match(sealed,/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/);
+      assert.notEqual(sealed,plain);
+      assert.equal(await openField(keys,sealed,column,r.id),plain);
+      await assert.rejects(openField(keys,sealed,column,rows[1-i].id));
+      await assert.rejects(openField(keys,sealed,column==='name'?'phone':'name',r.id));
+    }
   }
   assert.deepEqual(rows.map(r=>[r.clergy,r.attend,r.role]),[['목사','O','서기'],['장로','X','회계']]);
 });

@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {routeGuroPetitionStaging} from '../guro-petition-staging.js';
+const env={DATA_MODE:'isolated-staging',DATA_ENABLED:'false'};
+const request=(path='/guro',method='GET')=>new Request('https://stage.example.invalid'+path,{method});
+test('direct staging route is a real document with three tabs and synthetic-only warning',async()=>{for(const p of ['/guro','/guro/']){const r=await routeGuroPetitionStaging(request(p),env);assert.equal(r.status,200);assert.equal(r.headers.get('location'),null);assert.match(r.headers.get('cache-control'),/no-store/);assert.match(r.headers.get('x-robots-tag'),/noindex/);const h=await r.text();for(const s of ['내용 개요','탄원서 취지','연명부 작성','가상 정보로만','실제 탄원 제출은 제공하지 않습니다'])assert.ok(h.includes(s),s);assert.ok(!h.includes('fetch('));assert.ok(!h.includes('localStorage'));}});
+test('production and misconfigured staging never mount preview',async()=>{for(const e of [{},{DATA_MODE:'production',DATA_ENABLED:'true'},{...env,DATA_ENABLED:'true'},{...env,SUPABASE_URL:'https://db.invalid'},{...env,SUPABASE_PUBLISHABLE_KEY:'key'}])assert.equal(await routeGuroPetitionStaging(request(),e),null);assert.equal(await routeGuroPetitionStaging(request('/another'),env),null)});
+test('no server submission; head has no body',async()=>{const post=await routeGuroPetitionStaging(request('/guro','POST'),env);assert.equal(post.status,405);assert.equal(post.headers.get('allow'),'GET, HEAD');assert.equal(await (await routeGuroPetitionStaging(request('/guro','HEAD'),env)).text(),'')});
+test('CSP hashes exactly cover inline assets and block network and form action',async()=>{const r=await routeGuroPetitionStaging(request(),env);const csp=r.headers.get('content-security-policy'),h=await r.text();for(const [tag,dir] of [['script','script-src'],['style','style-src']]){const value=h.split('<'+tag+'>')[1].split('</'+tag+'>')[0];assert.ok(csp.includes(dir+" 'sha256-"+createHash('sha256').update(value).digest('base64')+"'"))}assert.ok(csp.includes("connect-src 'none'"));assert.ok(csp.includes("form-action 'none'"));});
+
+test('signature is directly visible without a method selector and fields use light contrast',async()=>{const h=await (await routeGuroPetitionStaging(request(),env)).text();assert.match(h,/<div id="draw">/);assert.doesNotMatch(h,/id="method"/);assert.match(h,/직접 서명 \(필수\)/);assert.match(h,/color-scheme:light/)});

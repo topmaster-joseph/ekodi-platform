@@ -14,7 +14,13 @@ const NON_SITE_PREFIXES = new Set([
   'auth-center', 'oauth-consent', 'admin-shell', 'workspace-admin',
   'workspace-trade-', // Worker-first /workspace-trade-*.js routes only serve JS; not a site root
   'cg', // glob fragment of "/cg*" (cgma, cgmurrc are registered individually)
+  '_sites', // internal page sources the Worker serves at a site's own path (e.g. /raonsiuteo), not a site root
+  'edocs', // /edocs/sign/#token: private-link e-signature page shared by all sites (noindex, strict CSP, no shell), like /cgma/sign/
 ]);
+
+// Registry surfaces that are not public sites with a shared footer: the Shell asset
+// route, and file/drive services still to be classified (review before registering).
+const REGISTRY_NON_SITE = new Set(['shell', 'cloud', 'storage']);
 
 function firstSegment(path) {
   const segment = String(path || '').replace(/^\/+/, '').split(/[/*?]/)[0].toLowerCase();
@@ -36,6 +42,12 @@ async function publicPrefixes() {
   // Root assets such as history.html are also served extensionless (/history).
   const assets = build.match(/const assets = \[([\s\S]*?)\];/)?.[1] || '';
   for (const match of assets.matchAll(/'([a-z0-9-]+)\.html'/g)) prefixes.add(match[1]);
+  // Canonical execution surfaces in platform-route-registry.js are public paths too
+  // (2026-12-08: /gongbang shipped there and its footer answered 404 until registered).
+  const registry = await readFile('platform-route-registry.js', 'utf8');
+  for (const match of registry.matchAll(/prefix:'\/([a-z0-9-]+)'/g)) {
+    if (!/-api$/.test(match[1]) && !REGISTRY_NON_SITE.has(match[1])) prefixes.add(match[1]);
+  }
   prefixes.delete('');
   return [...prefixes].sort();
 }
@@ -46,7 +58,7 @@ test('every public ekodi.kr site prefix is registered for footer visit statistic
 });
 
 test('registered prefixes resolve to their own site, never the root counter', () => {
-  for (const prefix of ['print', 'bbqcg', 'pizzamaru', 'yogurt', 'cmpmyi', 'pyeonggongmok', 'sosik', 'qtin', 'mokpo-presbytery', 'jubilee', 'open', 'business-coop', 'singles', 'proposal', 'office', 'cgmurrc', 'ekodipay']) {
+  for (const prefix of ['gongbang', 'developer', 'research', 'volunteer', 'video', 'print', 'bbqcg', 'pizzamaru', 'yogurt', 'cmpmyi', 'pyeonggongmok', 'sosik', 'qtin', 'mokpo-presbytery', 'jubilee', 'open', 'business-coop', 'singles', 'proposal', 'office', 'cgmurrc', 'ekodipay']) {
     const site = trafficSiteIdForVisit('ekodi.kr', prefix);
     assert.notEqual(site, 'root', prefix);
   }
@@ -74,4 +86,9 @@ test('Shell visit beacon and server registry list the same single-segment sites'
 test('root-level files use the EKODI root summary instead of an unregistered prefix', async () => {
   const footer = await readFile('shell/user-ui-footer.js', 'utf8');
   assert.match(footer, /const sharedLegal=\['privacy','terms'\]\.includes\(root\)\|\|root\.includes\('\.'\);/);
+});
+
+test('worker-routed sites found by the 2026-12-13 sweep report their own footer stats',async()=>{
+  const { trafficSiteIdForVisit } = await import('../traffic-intelligence.js');
+  for (const site of ['guro','homepage','mnubiz']) assert.equal(trafficSiteIdForVisit('ekodi.kr', site, 'x'), site);
 });

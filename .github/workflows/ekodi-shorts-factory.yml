@@ -1,0 +1,54 @@
+name: EKODI Shorts Factory
+
+# OWNED-SHORTS-AUTOPILOT-009 · 직영 사이트(교회·선교회·상인회)의 특성별 쇼츠를 매일 만든다.
+# 영상은 에코디 서버에 저장하지 않고 공개 저장소의 media/shorts 브랜치에 14일만 두며,
+# marketing-growth 자동게시 루프가 채널이 연결된 사이트에만 등록·업로드한다.
+on:
+  schedule:
+    - cron: '17 21 * * *'   # 매일 06:17 KST
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'YYYY-MM-DD (비우면 오늘, KST)'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ekodi-shorts-factory
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/ekodi-shorts
+      - name: Install ffmpeg and Korean font
+        run: |
+          sudo apt-get update -q
+          # 시스템 파이썬 패키지로 설치(python3 -I 실행에서도 보이도록; pip --user는 -I에서 제외됨)
+          sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-cjk python3-pil
+          python3 -I -c 'import PIL; print("Pillow", PIL.__version__)'
+      - name: Render shorts
+        env:
+          INPUT_DATE: ${{ inputs.date }}
+        run: |
+          DAY="${INPUT_DATE:-$(TZ=Asia/Seoul date +%F)}"
+          [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date"; exit 1; }
+          echo "DAY=$DAY" >> "$GITHUB_ENV"
+          python3 -I scripts/ekodi-shorts/render_shorts.py --packs scripts/ekodi-shorts/content-packs.json \
+            --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --out "$RUNNER_TEMP/shorts" --date "$DAY"
+      - name: Publish to media/shorts branch (keep 14 days)
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/media"; mkdir -p "$WORK"; cd "$WORK"
+          git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin media/shorts 2>/dev/null; then git checkout -q -b media/shorts FETCH_HEAD; else git checkout -q --orphan media/shorts; fi
+          python3 -I "$GITHUB_WORKSPACE/scripts/ekodi-shorts/publish_media.py" "$RUNNER_TEMP/shorts" "$WORK" "$DAY"
+          git add -A
+          git -c user.name="EKODI Shorts Factory" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "shorts: $DAY" || { echo "no change"; exit 0; }
+          git push -q origin media/shorts

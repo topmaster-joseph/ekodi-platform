@@ -56,10 +56,11 @@ test('tenant admin implementations render distinct delegated and local navigatio
   assert.match(storeAdmin, /groupsForRole/);
   assert.match(storeAdmin, /오늘 주문/);
   assert.match(storeAdmin, /메뉴 · 품절/);
-  assert.match(churchAdmin, /const DELEGATED_GROUPS=/);
-  assert.match(churchAdmin, /const LOCAL_GROUPS=/);
-  assert.match(churchAdmin, /오늘 일정/);
-  assert.match(churchAdmin, /출석 · 교인/);
+  // ADMIN-SITE-SCOPED-001 (2026-12-12): the church admin renders one menu, CHURCH_ADMIN_MENU
+  // (church-admin-navigation.js); the unused parallel role arrays were removed.
+  assert.match(churchAdmin, /groups:CHURCH_ADMIN_MENU/);
+  assert.doesNotMatch(churchAdmin, /const (DELEGATED|LOCAL|VIEWER)_GROUPS=/);
+  assert.doesNotMatch(churchAdmin, /groupsForRole/);
   assert.match(workspaceAdmin, /const standardRootGroups=/);
   assert.match(workspaceAdmin, /const localRootGroups=/);
   assert.match(workspaceAdmin, /label:'운영'/);

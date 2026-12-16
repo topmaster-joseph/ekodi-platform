@@ -1,0 +1,39 @@
+name: Verify Guro Petition Isolated Browser
+
+on:
+  pull_request:
+    paths:
+      - 'guro-petition-*.js'
+      - 'resident-petition-*.js'
+      - 'resident-petition/sql/**'
+      - 'scripts/guro-petition-browser-fixture.mjs'
+      - 'test/guro-petition-browser-e2e.py'
+      - '.github/workflows/verify-guro-petition-browser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: guro-isolated-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned isolated Chromium
+        run: |
+          python -m pip install --disable-pip-version-check --no-input playwright==1.57.0
+          python -m playwright install --with-deps chromium
+      - name: Verify synthetic resident and manager journeys
+        run: python test/guro-petition-browser-e2e.py

@@ -25,3 +25,19 @@ test('converger reconcile mode: merged recently, receipt still checked, recovery
   assert.match(wf,/post_merge_reconcile_branch:/);
   assert.match(wf,/POST_MERGE_RECONCILE_BRANCH: \$\{\{ inputs\.post_merge_reconcile_branch \|\| '' \}\}/);
 });
+
+// RECONCILE-VERIFIED-SKIP-001: observed 2026-12-01, an immediately merged Site Core change
+// (site-board-control.js) never deployed because reconcile mode assumed the recovery had
+// dispatched Site Core while the recovery's narrower predicate had not.
+test('reconcile skips a recovery lane only when a run exists for the exact merge commit',async()=>{
+  const s=await read('scripts/converge-orchestrated-pr-merge.mjs');
+  assert.match(s,/async function laneAlreadyRunForMerge\(workflow\)\{/);
+  assert.match(s,/\/actions\/workflows\/'\+encodeURIComponent\(workflow\)\+'\/runs\?head_sha='\+headSha/);
+  assert.match(s,/return Number\(data\?\.total_count\|\|0\)>0;/);
+  // Unknown or failed lookups dispatch rather than silently skip.
+  assert.match(s,/if\(!r\.ok\)return false;/);
+  assert.match(s,/catch\{return false\}/);
+  const guard=s.slice(s.indexOf('async function api(path,init={}){'),s.indexOf('const {token:overrideToken'));
+  assert.ok(guard.indexOf('await laneAlreadyRunForMerge(m[1])')<guard.indexOf("action:'reconcile-skip-already-dispatched'"),'skip is conditional on a verified run');
+  assert.match(guard,/action:'reconcile-dispatch-missing-lane'/);
+});

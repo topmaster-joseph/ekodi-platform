@@ -242,7 +242,9 @@ jobs:
           SOURCING_AUTO_ORDER_ENABLED = "false"
           BUYER_PII_RELEASE_ENABLED = "false"
           SUPPLIER_FORWARD_ENABLED = "false"
-          DOMEMAE_LOOKUP_ENABLED = "false"
+          # EKODI-MALL-DOMEMAE-LOOKUP-ON (2026-12-10): 읽기 전용 상품조회(getItemView)만 켠다. 인증 점검 성공(ID 일치) + 도매꾹 11/16 회신(표시 별도 승인 불필요, 분당 180·일 15,000회).
+          # 공개 검색은 CATALOG_RIGHTS·RATE_GUARD 별도 승인 전까지 계속 OFF, 주문·구매자정보·자동발주도 OFF 유지.
+          DOMEMAE_LOOKUP_ENABLED = "true"
 
           [observability.logs]
           enabled = true

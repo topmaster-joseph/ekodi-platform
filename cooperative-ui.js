@@ -1,5 +1,5 @@
 import { COOP_LAUNCH_TASKS, COOP_LAUNCH_STAGES, cooperativeProgressSummary, cooperativeLaunchGuidance } from './cooperative-progress.js';
-import { COOP_DOCUMENTS } from './cooperative-registry.js';
+import { COOP_DOCUMENTS, COOP_FILING_OFFICE } from './cooperative-registry.js';
 import { cooperativePreparation } from './cooperative-preparation.js';
 import { COOP_PRINTABLE_DOCUMENTS, SIGNATURE_RULES, SIGNATURE_KINDS } from './cooperative-documents.js';
 
@@ -20,7 +20,7 @@ body,p,h1,h2,h3,dd,li,small,.muted,.form-help{word-break:keep-all;overflow-wrap:
 `;
 }
 
-function clientMain(documents, launchTasks, launchStages, progressSummary, launchGuidance, preparation, printables, signatureRules, signatureKinds) {
+function clientMain(documents, launchTasks, launchStages, progressSummary, launchGuidance, preparation, printables, signatureRules, signatureKinds, filingOffice) {
   'use strict';
   const root = document.documentElement;
   const slug = root.dataset.coopSlug;
@@ -279,7 +279,7 @@ function clientMain(documents, launchTasks, launchStages, progressSummary, launc
     ${renderProgress(state)}
     <section class="card" data-panel="profile"><h2>조합 기본정보</h2><form id="profileForm" class="form-grid">${field('표시 조합명', 'name', p.name)}${field('설립용 법인명(안)', 'legalName', p.legalName)}${field('조합장 예정', 'chair', p.chair)}${field('주사무소 소재지', 'office', p.office)}${field('사업구역', 'businessArea', p.businessArea)}${field('신고 관할 시·도', 'jurisdiction', p.jurisdiction)}${field('출자 1좌 금액(원)', 'shareUnit', p.shareUnit, { type: 'number' })}${field('출자금 입금 은행', 'shareAccountBank', p.shareAccount?.bank)}${field('출자금 입금 계좌번호', 'shareAccountNumber', p.shareAccount?.number)}${field('출자금 계좌 예금주', 'shareAccountHolder', p.shareAccount?.holder)}${field('첫해 운영예산(원) · 미정은 공란', 'firstYearBudget', p.firstYearBudget, { type: 'number' })}${field('목적', 'purpose', p.purpose, { full: true, area: true })}${field('조합원 자격·업종', 'industries', p.industries, { full: true, area: true })}${field('공동사업', 'businesses', p.businesses, { full: true, area: true })}<label>명칭 검토 상태<select name="legalNameStatus">${['draft', 'checking', 'confirmed'].map((v, i) => `<option value="${v}"${p.legalNameStatus === v ? ' selected' : ''}>${['정관 초안', '중복·사용 가능성 확인중', '명칭 확정'][i]}</option>`).join('')}</select></label><label class="checkbox"><input type="checkbox" name="officeConfirmed"${p.officeConfirmed ? ' checked' : ''}>주사무소 소재지 확정</label><button class="button primary" type="submit">조합정보 저장</button></form><p class="form-help">광주광역시는 첨부 정관의 참고값이며 현재 두 신규 조합의 확정 소재지가 아닙니다.</p></section>
     <section class="card" data-panel="founders"><h2>조합원 명부·사업장 정보</h2><p class="form-help">조합원 각자의 사업장 정보를 입력한 뒤 <b>명부 저장</b>을 누르세요. 사업자명·사업자등록번호는 공란으로 저장할 수 있습니다. 삭제는 최고관리자·조합장만 할 수 있으며, 조합장 예정자는 삭제할 수 없습니다.</p><form id="foundersForm"><div class="table-wrap"><table class="table roster"><thead><tr><th>대표자</th><th>연락처</th><th>사업자명</th><th>사업자등록번호</th><th>업종</th><th>예정 출자좌수</th><th>설립동의</th><th>출자금 납입</th><th>로그인 계정</th><th>관리</th></tr></thead><tbody>${state.founders.map(f => `<tr data-founder-id="${esc(f.id)}"><td><input data-key="representative" aria-label="대표자명" value="${esc(f.representative)}"><small>${f.position === 'chair-designate' ? '조합장 예정' : f.position === 'member' ? '조합원(자가 등록)' : '구성원 대표자'}</small></td><td><input data-key="phone" type="tel" aria-label="${esc(f.representative)} 연락처" placeholder="010-0000-0000" value="${esc(f.phone)}"></td><td><input data-key="business" aria-label="${esc(f.representative)} 사업자명" placeholder="추후 등록" value="${esc(f.business)}"></td><td><input data-key="businessNumber" inputmode="numeric" aria-label="${esc(f.representative)} 사업자등록번호" placeholder="000-00-00000" value="${esc(f.businessNumber)}"></td><td><input data-key="industry" aria-label="업종" placeholder="확인 전" value="${esc(f.industry)}"></td><td><input data-key="shares" aria-label="예정 출자좌수" type="number" min="1" step="1" placeholder="미정" value="${esc(f.shares)}"></td><td><select data-key="consent" aria-label="설립동의 상태"><option value="pending"${f.consent === 'pending' ? ' selected' : ''}>확인 전</option><option value="confirmed"${f.consent === 'confirmed' ? ' selected' : ''}>동의 확인</option></select></td><td><select data-key="payment" aria-label="${esc(f.representative)} 출자금 납입 상태">${Object.entries(PAYMENT_LABEL).map(([v, l]) => `<option value="${v}"${(f.payment || 'unpaid') === v ? ' selected' : ''}>${v === 'reported' ? '입금 알림(확인 필요)' : l}</option>`).join('')}</select>${f.paymentConfirmedAt ? `<small>${esc(f.paymentConfirmedAt)} 확인</small>` : ''}</td><td class="muted">${esc(f.accountEmail || '미연결')}</td><td>${f.position === 'chair-designate' ? '<small>삭제 불가</small>' : `<button class="quiet danger" type="button" data-delete-founder="${esc(f.id)}">삭제</button>`}</td></tr>`).join('')}</tbody></table></div><div class="form-actions"><button class="button primary" type="submit">명부 저장</button></div></form><p class="form-help">1좌 1만 원 · 1인 1좌 이상 · 한 조합원의 출자좌수는 전체의 30% 이하. 입력한 출자액은 예정 금액입니다.</p></section>
-    <section class="card" data-panel="documents"><h2>설립신고 첨부서류 8종</h2>${renderPreparation(state)}<form id="documentsForm"><div class="check-grid">${documents.map(([id, label]) => `<div class="check-item"><label for="doc-${id}">${esc(label)}</label><select id="doc-${id}" name="${id}">${['pending', 'draft', 'prepared', 'reviewed'].map((s, i) => `<option value="${s}"${state.documents[id].status === s ? ' selected' : ''}>${['준비 전', '초안 작성', '서류 준비', '검토 완료'][i]}</option>`).join('')}</select><input name="${id}-note" aria-label="${esc(label)} 메모" placeholder="진행 메모" value="${esc(state.documents[id].note)}"></div>`).join('')}</div><div class="form-actions"><button class="button primary" type="submit">준비상태 저장</button><button class="button secondary" id="charter" type="button">이 조합 정관 초안 받기</button></div></form><p class="form-help">정관은 첨부 자료를 바탕으로 명칭·발기인·사업 범위를 반영한 검토용 초안입니다. 소재지·사업구역·임원과 최종 조문은 창립총회 전에 확인해야 합니다.</p><div id="signatureDesk" class="signature-desk"></div><section class="card print-preview" id="printArea" hidden></section></section>
+    <section class="card" data-panel="documents"><h2>설립신고 제출서류 ${documents.length}종</h2><p class="form-help">${esc(filingOffice.name)} 안내(${esc(filingOffice.checkedOn)}) 순서입니다. 합병·분할 의사록은 신규 설립이라 해당 없습니다. 공식 서식: <a href="${esc(filingOffice.formsUrl)}" target="_blank" rel="noopener">${esc(filingOffice.forms)}</a> · 문의 ${esc(filingOffice.contact)} <a href="tel:${esc(filingOffice.phone.replace(/[^0-9]/g, ''))}">${esc(filingOffice.phone)}</a></p>${renderPreparation(state)}<form id="documentsForm"><div class="check-grid">${documents.map(([id, label]) => `<div class="check-item"><label for="doc-${id}">${esc(label)}</label><select id="doc-${id}" name="${id}">${['pending', 'draft', 'prepared', 'reviewed'].map((s, i) => `<option value="${s}"${state.documents[id].status === s ? ' selected' : ''}>${['준비 전', '초안 작성', '서류 준비', '검토 완료'][i]}</option>`).join('')}</select><input name="${id}-note" aria-label="${esc(label)} 메모" placeholder="진행 메모" value="${esc(state.documents[id].note)}"></div>`).join('')}</div><div class="form-actions"><button class="button primary" type="submit">준비상태 저장</button><button class="button secondary" id="charter" type="button">이 조합 정관 초안 받기</button></div></form><p class="form-help">정관은 첨부 자료를 바탕으로 명칭·발기인·사업 범위를 반영한 검토용 초안입니다. 소재지·사업구역·임원과 최종 조문은 창립총회 전에 확인해야 합니다.</p><div id="signatureDesk" class="signature-desk"></div><section class="card print-preview" id="printArea" hidden></section></section>
     <section class="card" data-panel="schedule"><h2>총회·신고 일정</h2><form id="datesForm" class="form-grid">${Object.entries({ foundingMeetingDate: '창립총회 예정/개최일', filingDate: '설립신고 접수일', confirmationDate: '신고확인증 수령일', capitalPaidDate: '출자금 납입 완료일', registrationDate: '법인등기 완료일' }).map(([k, label]) => field(label, k, state.dates[k], { type: 'date' })).join('')}<button class="button primary" type="submit">일정 저장</button></form><ul class="deadline-list"><li><span>창립총회 공고 마감 참고일</span><b>${datePlus(state.dates.foundingMeetingDate, -8)}</b></li><li><span>설립신고 법정 통지기간 참고</span><b>${datePlus(state.dates.filingDate, 20)}</b></li><li><span>납입 완료 후 설립등기 기한</span><b>${datePlus(state.dates.capitalPaidDate, 14)}</b></li></ul><p class="form-help">창립총회: 설립동의자 과반수 출석과 출석자 3분의 2 이상 찬성. 신고 보완·기간 연장 여부는 관할기관 안내에 따라 확인합니다.</p></section>
     <section class="card" data-panel="notices"><h2>공지 작성</h2><form id="noticeForm" class="form-grid">${field('제목', 'title', '', { full: true })}${field('내용', 'body', '', { full: true, area: true })}<label>공개 범위<select name="visibility"><option value="members">조합원 전용</option><option value="public">공개 홈페이지</option></select></label><label>게시 상태<select name="status"><option value="draft">초안</option><option value="published">게시</option></select></label><button class="button primary" type="submit">공지 저장</button></form>${records(state.notices, 'notices')}</section>
     <section class="card" data-panel="meetings"><h2>회의록·의결 기록</h2><form id="meetingForm" class="form-grid">${field('회의명', 'title', '')}${field('회의일', 'date', '', { type: 'date' })}${field('안건·논의·의결 내용', 'body', '', { full: true, area: true })}<label>조합원 공유<select name="status"><option value="draft">검토중</option><option value="published">조합원 공유</option></select></label><button class="button primary" type="submit">회의록 저장</button></form>${records(state.meetings, 'meetings')}</section>
@@ -315,8 +315,10 @@ function clientMain(documents, launchTasks, launchStages, progressSummary, launc
       const rule = signatureRules[key] || {};
       const need = rule.required ? `<span class="sig-need"><b>필요</b> · ${esc(rule.who)}<br><small>${esc(rule.how)}</small></span>` : rule.signers === 'chair' ? `<span class="sig-need">선택 · ${esc(rule.who)} ${esc(rule.how)}</span>` : '<span class="sig-need">불필요</span>';
       const total = count(key);
-      const summary = total ? `요청 ${total} · 제출 ${count(key, 'uploaded')} · 승인 ${count(key, 'accepted')}` : '—';
-      return `<tr><td><b>${esc(label)}</b></td><td>${need}</td><td>${summary}</td><td><div class="doc-actions"><button class="quiet" type="button" data-doc-view="${key}">보기</button><button class="quiet" type="button" data-doc-print="${key}">인쇄</button>${rule.signers !== 'none' ? `<button class="quiet" type="button" data-sig-open="${key}">서명·직인 요청</button>` : ''}</div></td></tr>`;
+      const attached = requests.filter(r => r.documentKey === key && r.attachment).length;
+      const asked = total - attached;
+      const summary = [asked ? `요청 ${asked} · 제출 ${count(key, 'uploaded')} · 승인 ${requests.filter(r => r.documentKey === key && !r.attachment && r.status === 'accepted').length}` : '', attached ? `첨부 ${attached}` : ''].filter(Boolean).join(' · ') || '—';
+      return `<tr><td><b>${esc(label)}</b></td><td>${need}</td><td>${summary}</td><td><div class="doc-actions"><button class="quiet" type="button" data-doc-view="${key}">보기</button><button class="quiet" type="button" data-doc-print="${key}">인쇄</button>${rule.signers !== 'none' ? `<button class="quiet" type="button" data-sig-open="${key}">서명·직인 요청</button>` : ''}<button class="quiet" type="button" data-attach="${key}">${key === 'notice' ? '게시 사진 첨부' : '파일 첨부'}</button></div></td></tr>`;
     }).join('');
     let composer = '';
     if (composerDoc) {
@@ -328,15 +330,16 @@ function clientMain(documents, launchTasks, launchStages, progressSummary, launc
       issued = `<div class="sig-issued" id="sigIssued"><h4>「${esc(docLabel(issuedLinks.documentKey))}」 요청 링크 ${issuedLinks.links.length}개</h4><p class="form-help">링크는 지금만 표시됩니다. 각 사람에게 문자·카카오톡으로 보내 주세요. 다시 필요하면 아래 현황에서 「링크 다시 만들기」를 누르세요(이전 링크는 무효).</p>${issuedLinks.links.map((row, i) => `<div class="sig-link-row"><b>${esc(row.signerName)}</b><input readonly value="${esc(row.link)}" aria-label="${esc(row.signerName)} 서명 링크" id="sigLink${i}"><div class="doc-actions"><button class="quiet" type="button" data-sig-copy="${i}">문구+링크 복사</button>${row.phone ? `<a class="button quiet" href="${esc(smsHref(row))}">문자 보내기</a>` : ''}${navigator.share ? `<button class="quiet" type="button" data-sig-share="${i}">공유(카카오톡 등)</button>` : ''}</div></div>`).join('')}<div class="form-actions"><button class="button secondary" type="button" data-sig-issued-close="1">링크 목록 닫기</button></div></div>`;
     }
     const list = signatures ? (requests.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>서류</th><th>대상</th><th>방식</th><th>상태</th><th>기한</th><th>제출 파일</th><th>작업</th></tr></thead><tbody>${requests.map(r => {
-      const status = r.expired && r.status !== 'uploaded' ? `${SIG_STATUS[r.status]} · 기한 만료` : SIG_STATUS[r.status] || r.status;
+      const status = r.attachment ? '관리자 첨부' : r.expired && r.status !== 'uploaded' ? `${SIG_STATUS[r.status]} · 기한 만료` : SIG_STATUS[r.status] || r.status;
       const actions = [];
       if (r.file) actions.push(`<button class="quiet" type="button" data-sig-file="${esc(r.id)}">파일 받기</button>`);
+      if (r.attachment) return `<tr><td>${esc(r.documentLabel)}</td><td>${esc(r.signerName)}</td><td>—</td><td><span class="sig-status accepted">${esc(status)}</span>${r.message ? `<small>${esc(r.message)}</small>` : ''}</td><td>—</td><td>${esc(r.file.name)}<small>${esc(kstDate(r.file.uploadedAt))}</small></td><td><div class="doc-actions">${actions.join('')}</div></td></tr>`;
       if (r.status === 'uploaded') actions.push(`<button class="quiet" type="button" data-sig-accept="${esc(r.id)}">승인</button><button class="quiet danger" type="button" data-sig-reject="${esc(r.id)}">반려</button>`);
       if (['requested', 'rejected', 'uploaded'].includes(r.status)) actions.push(`<button class="quiet" type="button" data-sig-reissue="${esc(r.id)}">링크 다시 만들기</button>`);
       if (['requested', 'rejected'].includes(r.status)) actions.push(`<button class="quiet danger" type="button" data-sig-cancel="${esc(r.id)}">취소</button>`);
       return `<tr><td>${esc(r.documentLabel)}</td><td>${esc(r.signerName)}</td><td>${esc(r.kindLabel)}</td><td><span class="sig-status ${esc(r.status)}">${esc(status)}</span>${r.reviewNote ? `<small>${esc(r.reviewNote)}</small>` : ''}</td><td>${esc(kstDate(r.expiresAt))}</td><td>${r.file ? `${esc(r.file.name)}<small>${esc(kstDate(r.file.uploadedAt))}</small>` : '—'}</td><td><div class="doc-actions">${actions.join('')}</div></td></tr>`;
     }).join('')}</tbody></table></div>` : '<p class="empty">아직 보낸 서명·직인 요청이 없습니다.</p>') : `<p class="notice-small">${esc(signatureError || '서명 요청 현황을 불러오고 있습니다.')}</p>`;
-    desk.innerHTML = `<h3>서류 보기·인쇄와 서명·직인 요청</h3><p class="form-help">각 서류는 이 조합의 저장된 정보로 만든 검토용 초안입니다. 「보기」로 확인하고 「인쇄」로 출력하세요. 서명·직인이 필요한 서류는 「서명·직인 요청」으로 사람마다 업로드 링크를 보낼 수 있습니다. 정관·의사록·명부처럼 여러 사람의 서명이 한 장에 들어가야 하는 서류는 창립총회 때 함께 서명하는 것이 가장 확실하며, 사람별로 따로 서명한 사본을 관할기관이 그대로 받는지는 접수 전에 확인하세요.</p><div class="table-wrap"><table class="table"><thead><tr><th>서류</th><th>서명·직인</th><th>요청 현황</th><th>보기·인쇄·요청</th></tr></thead><tbody>${rows}</tbody></table></div>${composer}${issued}<h3>서명본 제출 현황</h3>${list}`;
+    desk.innerHTML = `<h3>서류 보기·인쇄와 서명·직인 요청</h3><p class="form-help">각 서류는 이 조합의 저장된 정보로 만든 검토용 초안입니다. 「보기」로 확인하고 「인쇄」로 출력하세요. 서명·직인이 필요한 서류는 「서명·직인 요청」으로 사람마다 업로드 링크를 보낼 수 있습니다. 정관·의사록·명부처럼 여러 사람의 서명이 한 장에 들어가야 하는 서류는 창립총회 때 함께 서명하는 것이 가장 확실하며, 사람별로 따로 서명한 사본을 관할기관이 그대로 받는지는 접수 전에 확인하세요.</p><div class="table-wrap"><table class="table"><thead><tr><th>서류</th><th>서명·직인</th><th>요청 현황</th><th>보기·인쇄·요청</th></tr></thead><tbody>${rows}</tbody></table></div>${composer}${issued}<h3>서명본·증빙 현황</h3>${list}`;
   }
   async function loadSignatures() {
     try { signatures = await request('/signatures'); signatureError = ''; }
@@ -367,8 +370,32 @@ function clientMain(documents, launchTasks, launchStages, progressSummary, launc
     area.hidden = false;
     area.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
+  function attachFile(key) {
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = 'application/pdf,image/jpeg,image/png,image/webp';
+    picker.addEventListener('change', async () => {
+      const file = picker.files[0];
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) return setStatus(errors.COOP_SIGN_FILE_TOO_LARGE, true);
+      const note = key === 'notice' ? (prompt('메모(선택) — 예: 사무소 게시판 게시, 12월 1일 촬영', '') || '') : '';
+      setStatus(`${docLabel(key)} 파일을 올리고 있습니다.`);
+      try {
+        token = await accessToken();
+        if (!token) throw Object.assign(new Error('다시 로그인해 주세요.'), { status: 401 });
+        const body = new FormData(); body.append('documentKey', key); body.append('note', note); body.append('file', file);
+        const response = await fetch(apiBase + '/attachments', { method: 'POST', headers: { authorization: 'Bearer ' + token }, body, cache: 'no-store' });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(errors[data.code] || '파일을 올리지 못했습니다.');
+        setStatus(`${docLabel(key)} 파일을 첨부했습니다. 사이트 문서함에도 기록됩니다.`);
+        await loadSignatures();
+      } catch (error) { setStatus(error.message, true); }
+    });
+    picker.click();
+  }
   async function signatureClick(target) {
     const d = target.dataset;
+    if (d.attach) { attachFile(d.attach); return true; }
     if (d.docView || d.docPrint) {
       const key = d.docView || d.docPrint;
       setStatus(`${docLabel(key)}를 만들고 있습니다.`);
@@ -672,5 +699,5 @@ function clientMain(documents, launchTasks, launchStages, progressSummary, launc
 export function cooperativeScript() {
   // Wrangler preserves function names with a lexical __name helper. Serialized
   // client functions need the same helper inside their browser-only scope.
-  return `(()=>{const __name=(target,value)=>Object.defineProperty(target,'name',{value,configurable:true});\n(${clientMain.toString()})(${JSON.stringify(COOP_DOCUMENTS)},${JSON.stringify(COOP_LAUNCH_TASKS)},${JSON.stringify(COOP_LAUNCH_STAGES)},(${cooperativeProgressSummary.toString()}),(${cooperativeLaunchGuidance.toString()}),(${cooperativePreparation.toString()}),${JSON.stringify(COOP_PRINTABLE_DOCUMENTS)},${JSON.stringify(SIGNATURE_RULES)},${JSON.stringify(SIGNATURE_KINDS)});})();`;
+  return `(()=>{const __name=(target,value)=>Object.defineProperty(target,'name',{value,configurable:true});\n(${clientMain.toString()})(${JSON.stringify(COOP_DOCUMENTS)},${JSON.stringify(COOP_LAUNCH_TASKS)},${JSON.stringify(COOP_LAUNCH_STAGES)},(${cooperativeProgressSummary.toString()}),(${cooperativeLaunchGuidance.toString()}),(${cooperativePreparation.toString()}),${JSON.stringify(COOP_PRINTABLE_DOCUMENTS)},${JSON.stringify(SIGNATURE_RULES)},${JSON.stringify(SIGNATURE_KINDS)},${JSON.stringify(COOP_FILING_OFFICE)});})();`;
 }

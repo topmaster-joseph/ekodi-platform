@@ -13,7 +13,7 @@ const CONFIG_URL='https://ekodi.kr/shell/user-footer.json';
 const SITE_CHROME_URL='https://ekodi.kr/workspace-api/v1/site-chrome/public';
 // Education and the independent BBQ storefront do not have customer-tenant chrome
 // configuration. Preserve the site-owned native footer without a doomed 404 lookup.
-const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg']);
+const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend']);
 const USER_SURFACES=new Set(['public','workspace']);
 const SERVICE_OWNED_FOOTER_SERVICES=new Set();
 const SITE_COPYRIGHT_ATTR='data-ekodi-copyright-credit';
@@ -112,6 +112,13 @@ function installStyle(){
   link.dataset.ekodiUserUiStyle='external-csp-v1';
   (document.head||document.documentElement).append(link);
 }
+// EKODI-FOOTER-CONTRAST-002: a transparent footer shows the page behind it, so contrast must be measured
+// against the nearest opaque ancestor (default white), never against rgba(0,0,0,0) read as black.
+function alphaOf(value){const m=String(value||'').match(/rgba\(\s*[\d.]+[,\s]+[\d.]+[,\s]+[\d.]+\s*[,/]\s*([\d.]+%?)/i)||String(value||'').match(/color\([^)]*\/\s*([\d.]+%?)\s*\)/i);if(!m)return String(value||'').trim()==='transparent'?0:1;const v=m[1].endsWith('%')?parseFloat(m[1])/100:parseFloat(m[1]);return Number.isFinite(v)?v:1;}
+function effectiveBackground(node){
+  for(let el=node;el&&el.nodeType===1;el=el.parentElement){const bg=getComputedStyle(el).backgroundColor;if(alphaOf(bg)>=.5){const rgb=parseRgb(bg);if(rgb)return rgb;}}
+  return [255,255,255];
+}
 function parseRgb(value){
   const raw=String(value||'');
   const rgb=raw.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
@@ -127,7 +134,7 @@ function luminance(rgb){
 function contrast(a,b){const l1=luminance(a),l2=luminance(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);}
 function applyReadableFooter(footer){
   if(!(footer instanceof HTMLElement))return;
-  const bg=parseRgb(getComputedStyle(footer).backgroundColor);
+  const bg=effectiveBackground(footer);
   const light=[247,250,248];
   const dark=[28,43,34];
   const useLight=!bg||contrast(bg,light)>=contrast(bg,dark);
@@ -164,9 +171,11 @@ function validConfig(value){return Boolean(value&&typeof value==='object'&&Numbe
 async function loadSiteConfig(){
   const subject=siteSubject();
   if(!subject||NON_TENANT_SITE_CHROME_SUBJECTS.has(subject)||['admin','auth','privacy','terms','api'].includes(subject))return null;
-  if(!siteConfigPromise)siteConfigPromise=fetch(`${SITE_CHROME_URL}?subject_key=${encodeURIComponent(subject)}`,{credentials:'omit',cache:'no-store'}).then(async response=>{if(!response.ok)return null;const data=await response.json();return data?.footer||null}).catch(()=>null);
+  if(!siteConfigPromise)siteConfigPromise=sharedSiteChrome(subject).then(data=>data?.footer||null).catch(()=>null);
   return siteConfigPromise;
 }
+// One request per page for header and footer (they used to fetch the same URL twice).
+function sharedSiteChrome(subject){const cache=globalThis.__ekodiSiteChrome||(globalThis.__ekodiSiteChrome=new Map());if(!cache.has(subject))cache.set(subject,fetch(`${SITE_CHROME_URL}?subject_key=${encodeURIComponent(subject)}`,{credentials:'omit',cache:'no-store'}).then(async r=>r.ok?r.json():null).catch(()=>null));return cache.get(subject)}
 async function loadBaseConfig(){const embedded=window.__EKODI_USER_FOOTER_CONFIG__;if(validConfig(embedded))return embedded;if(!configPromise)configPromise=fetch(CONFIG_URL,{credentials:'omit',cache:'force-cache'}).then(async response=>{if(!response.ok)throw new Error('footer-config-http-'+response.status);const config=await response.json();if(!validConfig(config))throw new Error('footer-config-invalid');window.__EKODI_USER_FOOTER_CONFIG__=config;return config}).catch(()=>null);return configPromise}
 async function loadConfig(){const base=await loadBaseConfig();if(!base)return null;const site=await loadSiteConfig();if(!site){
     const id=serviceId();
@@ -310,10 +319,22 @@ async function reconcile(){
   window.EKODIUserLanguage?.refresh?.();
   window.dispatchEvent(new CustomEvent('ekodi:user-footer-ready',{detail:{version:VERSION,surface:surface()}}));
 }
+// EKODI-USER-ASSIST-001 (2026-12-10): every page that carries the shared footer also gets the
+// 「도움」 tab (쉬운 화면 · 불편 신고 · 내 에코디). One first-party script, loaded once, CSP host-allowed.
+function loadUserAssist(){
+  if(window.__EKODI_USER_ASSIST_BOOTED||document.querySelector('script[data-ekodi-user-assist]'))return;
+  const script=document.createElement('script');
+  script.src='https://ekodi.kr/shell/user-assist.js?v=8';
+  script.defer=true;
+  script.dataset.ekodiUserAssist='v1';
+  const nonce=document.querySelector('script[nonce]')?.nonce;
+  if(nonce)script.nonce=nonce;
+  (document.body||document.head||document.documentElement).append(script);
+}
 window.EKODIUserUIFooter=Object.freeze({version:VERSION,refresh:reconcile});
 window.addEventListener('ekodi:shell-theme',()=>{void reconcile();});
 window.addEventListener('ekodi:surface-change',()=>{void reconcile();});
 window.addEventListener('ekodi:design-profile-ready',()=>{void reconcile();});
 window.addEventListener('resize',()=>{const footer=document.querySelector(`[${FOOTER_ATTR}]`);if(footer)applyReadableFooter(footer);},{passive:true});
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{observeFooterChanges();void reconcile();},{once:true});else {observeFooterChanges();void reconcile();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{observeFooterChanges();void reconcile();loadUserAssist();},{once:true});else {observeFooterChanges();void reconcile();loadUserAssist();}
 })();

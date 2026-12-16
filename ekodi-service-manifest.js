@@ -54,7 +54,13 @@ const SERVICES = [
   {id:'insurance',name:'에코디보험',shortName:'Insurance',url:'https://ekodi.kr/insurance',group:'life',defaultSurface:'public',workspaceKinds:['person','business','organization'],capabilities:['insurance','coverage','claims'],sso:true,targetable:true,order:180,state:'live',shellIntegration:'worker-injected'},
   {id:'mail',name:'EKODI Mail',shortName:'Mail',url:'https://ekodi.kr/mail/',group:'communication',defaultSurface:'workspace',workspaceKinds:['person','business','organization','church','community'],capabilities:['mail','communication'],sso:true,targetable:true,order:190,state:'planned',shellIntegration:'planned'},
   {id:'live',name:'EKODI Live',shortName:'Live',url:'https://ekodi.kr/live',group:'communication',defaultSurface:'public',workspaceKinds:['person','business','organization','church','community'],capabilities:['live','broadcast','site-visibility','recording-admin'],sso:true,targetable:true,order:200,state:'live',shellIntegration:'worker-injected',authMode:'client',onboardingVersion:1},
-  {id:'cloud',name:'EKODI Cloud',shortName:'Cloud',url:'https://ekodi.kr/cloud/',group:'communication',defaultSurface:'workspace',workspaceKinds:['person','business','organization','church','community','project'],capabilities:['files','collaboration','cloud'],sso:true,targetable:true,order:210,state:'planned',shellIntegration:'planned'}
+  {id:'cloud',name:'EKODI Cloud',shortName:'Cloud',url:'https://ekodi.kr/cloud/',group:'communication',defaultSurface:'workspace',workspaceKinds:['person','business','organization','church','community','project'],capabilities:['files','collaboration','cloud'],sso:true,targetable:true,order:210,state:'planned',shellIntegration:'planned'},
+  {id:'print',name:'에코디인쇄',shortName:'Print',url:'https://ekodi.kr/print',group:'business',defaultSurface:'public',workspaceKinds:['person','business','organization','church','community','project'],capabilities:['print','design','orders','quotes'],sso:true,targetable:true,openSso:true,order:300,state:'live',shellIntegration:'worker-injected',onboardingVersion:1},
+  {id:'homepage',name:'에코디 홈페이지',shortName:'Homepage',url:'https://ekodi.kr/homepage',group:'business',defaultSurface:'public',workspaceKinds:['person','business','organization','church','community','project'],capabilities:['public-site','subscription','site-builder'],sso:true,targetable:true,openSso:true,order:305,state:'live',shellIntegration:'worker-injected',onboardingVersion:1},
+  {id:'singles',name:'에코디 동행',shortName:'Together',url:'https://ekodi.kr/singles',group:'community',defaultSurface:'public',workspaceKinds:['person','business','organization','church','community','project'],capabilities:['community','events','membership','matching-requests'],sso:true,targetable:true,openSso:true,order:310,state:'live',shellIntegration:'worker-injected',onboardingVersion:1},
+  {id:'ai',name:'에코디 모두의 AI',shortName:'AI',url:'https://ekodi.kr/ai',group:'knowledge',defaultSurface:'public',workspaceKinds:['person','business','organization','church','community','project'],capabilities:['assistant','interpreter','support-finder'],sso:true,targetable:true,openSso:true,order:315,state:'live',shellIntegration:'worker-injected',onboardingVersion:1},
+  {id:'gongbang',name:'에코디공방',shortName:'Gongbang',url:'https://ekodi.kr/gongbang',group:'knowledge',defaultSurface:'public',workspaceKinds:['person','business','organization','church','community','project'],capabilities:['making','learning','marketplace','commissions'],sso:true,targetable:true,openSso:true,order:320,state:'live',shellIntegration:'worker-injected',onboardingVersion:1},
+  {id:'policy',name:'에코디정책',shortName:'Policy',url:'https://ekodi.kr/policy',group:'knowledge',defaultSurface:'public',workspaceKinds:['person','business','organization','church','community','project'],capabilities:['policy-intelligence','source-provenance','policy-stage-check','proposal-handoff'],sso:true,targetable:false,openSso:true,order:325,state:'live',shellIntegration:'worker-injected',onboardingVersion:1},
 ].map(service=>{
   const ownedSite=ownedCustomerSiteFor(service.id);
   const operatingModel=operatingModelForService(service.id);
@@ -80,7 +86,7 @@ export const EKODI_SERVICE_MANIFEST = Object.freeze({
   // v9 invalidates per-colo bundle=8 caches after externalizing five additional Shell CSS modules.
   // v8 invalidated per-colo /shell.js?bundle=7 caches after CSP-safe
   // external CSS migration; never reuse legacy inline-style bundle.
-  shellVersion: 9,
+  shellVersion: 13,
   shellPolicy: 'required-for-user-facing-services',
   onboardingPolicyVersion: 1,
   userAccessPolicy: 'public-guide-workspace-member-content',

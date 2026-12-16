@@ -14,12 +14,15 @@ export const COOPERATIVES = Object.freeze([
   }),
 ]);
 
+// 설립신고 제출서류(무안군청 일자리팀 안내 2026-12-11 순서). 합병·분할 의사록은 신규 설립이라 해당 없음.
 export const COOP_DOCUMENTS = Object.freeze([
-  ['charter', '정관 사본'], ['notice', '창립총회 개최 공고문'],
-  ['minutes', '창립총회 의사록'], ['officers', '임원 명부'],
-  ['plan', '사업계획서'], ['budget', '수입·지출 예산서'],
-  ['capital', '출자자명부'], ['founders', '발기인 및 설립동의자 명부'],
+  ['report', '설립신고서'], ['charter', '정관 사본'],
+  ['notice', '창립총회 개최 공고문(게시 사진 등 공고 입증자료 첨부)'], ['minutes', '창립총회 의사록 사본'],
+  ['officers', '임원 명부'], ['plan', '사업계획서'], ['budget', '수입·지출 예산서'],
+  ['capital', '출자 1좌당 금액과 조합원별 출자좌수'], ['founders', '발기인 및 설립동의자 명부'],
+  ['infoconsent', '행정정보 공동이용 사전동의서(임원만)'],
 ]);
+export const COOP_FILING_OFFICE = Object.freeze({ name: '무안군청 일자리팀', contact: '주무관 진혜지', phone: '061-450-5743', forms: '국가법령정보센터 「협동조합 기본법 시행규칙」 별표·서식', formsUrl: 'https://www.law.go.kr/법령/협동조합기본법시행규칙', checkedOn: '2026-12-11' });
 
 export function cooperativeBySlug(slug) {
   const locator = String(slug || '').toLowerCase();

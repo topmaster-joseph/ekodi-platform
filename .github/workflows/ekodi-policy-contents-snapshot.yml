@@ -1,0 +1,52 @@
+name: EKODI Policy Contents Snapshot
+
+# 2026-12-14 owner instruction ("다음 2개 계속해", #12258): keep the /policy 정책 내용 list stable
+# by collecting it on a schedule instead of on each page view. A GitHub runner reads the recent
+# cabinet briefing details through the existing ekodi.kr/cabinet adapter (paced, retried),
+# classifies them with ekodi-policy-route.js, attaches 법제처 law facts relayed by the owner's
+# fixed-IP home/church PC (ekodi.kr/api/control/policy/law-facts), and publishes ONE complete snapshot to R2
+# (ekodi-storage/policy/contents-snapshot.json). The Shared Site Worker reads it through the
+# existing ekodi-storage binding. An incomplete collection is never published.
+
+on:
+  schedule:
+    - cron: '47 20 * * *' # 05:47 KST — 지시서 §10 '매일 06시 공식 정책정보 수집', 트렌드 수집(05:37) 뒤·배포 시간대(09:17~14:17 KST) 밖
+    - cron: '47 8 * * *'  # 17:47 KST — 지시서 §10 '매일 18시 추가 정책 변경 확인'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-policy-contents-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_VERSION: 4.119.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect and classify policy contents
+        run: node scripts/policy-contents-snapshot.mjs policy-contents-snapshot.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish complete snapshot to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          status=$(node -e "console.log(require('./policy-contents-snapshot.json').status)")
+          if [ "$status" != "source_loaded" ]; then
+            echo "Collection incomplete ($status): keeping the previous complete snapshot." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx --yes wrangler@${WRANGLER_VERSION} r2 object put "ekodi-storage/policy/contents-snapshot.json" \
+            --remote --force --content-type application/json --file=policy-contents-snapshot.json
+          echo "Published policy/contents-snapshot.json" >> "$GITHUB_STEP_SUMMARY"

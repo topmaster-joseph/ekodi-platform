@@ -12,6 +12,9 @@ import {
   assessConfirmation, maskName, csvEscape, absoluteQtmUrl, SHIPPING_FEE, DELIVERY_METHODS, CHURCH_PICKUP_ADDRESS,
 } from './qtin-order-core.js';
 import * as ekodipay from './ekodipay-core.js';
+import { handlePrintPay, PRINT_PAY_BASE } from './print-pay-worker.js';
+import { handleEkodiPayLink, LINK_BASE } from './ekodipay-link.js';
+import { handleSubscriptions, runBillingCycle, SUB_PAGE } from './ekodipay-subscriptions.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
 
 const BASE = '/qtin';
@@ -274,6 +277,9 @@ export async function runScheduled(env, now = new Date(), options = {}) {
   try { report.approvals = await runApprovalCycle(env, now); }
   catch { report.approvals = { error: 'APPROVAL_UNAVAILABLE' }; }
   if (options.noticesOnly) return report;
+  // EKODIPAY-SUBSCRIPTIONS-001: 구독 갱신 안내·결제·재시도·해지 효력(하루 두 번, 멱등). 상점이 닫혀 있으면 상태 정리만.
+  try { report.billing = await runBillingCycle(env, now.getTime()); }
+  catch { report.billing = { error: 'BILLING_CYCLE_UNAVAILABLE' }; }
   if (kstParts(now).day === 1) report.anonymized = await anonymizeOld(env, now);
   if (inPreparationWindow(now)) {
     const target = targetIssueFor(now);
@@ -1622,6 +1628,15 @@ export async function handleRequest(request, env, now = new Date()) {
   const url = new URL(request.url);
   const path = cleanPath(url.pathname);
   const method = request.method;
+  // EKODI-PRINT-PAY-001: ekodi.kr/print/pay* (에코디인쇄 카드결제) shares this Worker's live Toss keys and D1.
+  if (path === PRINT_PAY_BASE || path.startsWith(`${PRINT_PAY_BASE}/`)) return handlePrintPay(request, env);
+  // EKODIPAY-LINK-001: ekodi.kr/ekodipay/link* (에코디페이 결제링크) — 같은 실결제 상점 키·D1 사용, 판매자 에코디비즈 전용.
+  // EKODIPAY-SUBSCRIPTIONS-001: 나의 구독(/ekodipay/link/subscribe)·구독 API(/ekodipay/link/api/sub/*)는 결제링크보다 먼저 본다.
+  if (path === SUB_PAGE || path.startsWith(`${SUB_PAGE}/`) || path.startsWith(`${LINK_BASE}/api/sub/`)) {
+    const handled = await handleSubscriptions(request, env);
+    if (handled) return handled;
+  }
+  if (path === LINK_BASE || path.startsWith(`${LINK_BASE}/`)) return handleEkodiPayLink(request, env);
 
   if (path === `${API}/health`) {
     const readiness = paymentReadiness(env);

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#152b2e">
+<meta name="description" content="에코디인쇄 브랜드 리플릿 스튜디오: A4 3단 접지 리플릿, 브랜드 가이드, 무드보드를 브라우저에서 만들고 PDF로 저장">
+<link rel="canonical" href="https://ekodi.kr/print/leaflets/">
+<title>브랜드 리플릿 스튜디오 | 에코디인쇄</title>
+<link rel="stylesheet" href="/print/leaflets/leaflet.css">
+<script defer src="/print/leaflets/leaflet.js"></script>
+</head>
+<body>
+<header class="lf-top"><a class="lf-logo" href="/print/">EKODI <span>PRINT</span></a>
+<nav aria-label="에코디인쇄 메뉴"><a href="/print/">홈</a><a href="/print/#products">디자인 제작</a><a href="/print/leaflets/" aria-current="page">브랜드 리플릿</a><a href="/print/designs/">내 시안</a><a href="/print/orders/">인쇄 주문</a></nav></header>
+<div class="lf-app">
+<aside id="panel" aria-label="리플릿 입력">
+  <h1>브랜드 리플릿 스튜디오</h1>
+  <div class="sub">나만의 미술관 · 왼쪽에 입력하면 미리보기에 바로 반영됩니다</div>
+  <div class="tabs" role="tablist"><button type="button" id="t1" class="on">① 입력 도구</button><button type="button" id="t2">② 참고 자료</button></div>
+  <div id="tabInput">
+
+  <h2>1. 브랜드 아이덴티티</h2>
+  <label>브랜드(기관) 이름<input type="text" data-k="name" value="여백 미술관" maxlength="40"></label>
+  <label>영문 이름<input type="text" data-k="en" value="YEOBAEK MUSEUM" maxlength="60"></label>
+  <label>한 줄 콘셉트<input type="text" data-k="tag" value="비워서 채우는 미술관" maxlength="60"></label>
+  <label>브랜드 키워드 (쉼표로 구분)<input type="text" data-k="kw" value="고요, 여백, 빛, 느린 관람" maxlength="120"></label>
+  <label>로고 심볼
+  <select data-k="logo">
+    <option value="dot">원 (Dot)</option>
+    <option value="arch">아치 (Arch)</option>
+    <option value="frame">액자 (Frame)</option>
+    <option value="half">반원 (Horizon)</option>
+    <option value="initial">첫 글자 (Initial)</option>
+  </select></label>
+  <label>컬러 테마
+  <select id="theme">
+    <option value="white">갤러리 화이트</option>
+    <option value="night">미드나잇</option>
+    <option value="moss">모스 그린</option>
+    <option value="rose">로즈 베이지</option>
+    <option value="custom">직접 지정</option>
+  </select></label>
+  <div class="colors">
+    <label>배경<input type="color" data-k="cBg" value="#f3efe8"></label>
+    <label>글자<input type="color" data-k="cInk" value="#1a1a1a"></label>
+    <label>포인트<input type="color" data-k="cAcc" value="#c8452d"></label>
+  </div>
+  <label>글꼴 조합
+  <select data-k="font">
+    <option value="serif">명조 + 고딕 (클래식)</option>
+    <option value="sans">고딕 (모던)</option>
+    <option value="soft">둥근 명조 + 고딕 (부드러움)</option>
+  </select></label>
+
+  <h2>2. 표지</h2>
+  <label>호수 · 날짜<input type="text" data-k="issue" value="제 1호 · 2026. 12" maxlength="40"></label>
+  <label>제목<input type="text" data-k="title" value="겨울의 빛" maxlength="40"></label>
+  <label>부제<input type="text" data-k="sub" value="비어 있는 벽이 가장 먼저 말을 거는 계절" maxlength="80"></label>
+  <label>표지 이미지 화풍
+  <select data-k="coverStyle">
+    <option value="fields">색면 추상</option>
+    <option value="circles">원과 선</option>
+    <option value="waves">물결</option>
+  </select></label>
+  <div class="row"><button type="button" id="coverSeed">🎲 새로 그리기</button><button type="button" id="coverPick">📷 내 사진</button></div>
+
+  <h2>3. 인사말</h2>
+  <label>제목<input type="text" data-k="gTitle" value="천천히, 오래 보세요" maxlength="40"></label>
+  <label>내용<textarea data-k="greet" class="tall" maxlength="600">여백 미술관은 가상의 공간이지만, 그 안에 걸린 작품은 모두 진짜 마음에서 나왔습니다.
+
+이곳에서는 서두르지 않아도 됩니다. 한 점 앞에서 오래 머물고, 비어 있는 벽에서 쉬어 가세요.</textarea></label>
+
+  <h2>4. 이달의 작품</h2>
+  <label>작품 제목<input type="text" data-k="wTitle" value="침묵 속의 푸른 집" maxlength="40"></label>
+  <label>작가 · 연도<input type="text" data-k="wArtist" value="나만의 작가 · 2026" maxlength="60"></label>
+  <label>작품 해설<textarea data-k="wDesc" maxlength="300">차가운 계절, 가장 조용한 색이 가장 오래 남습니다. 비워진 면 위로 번지는 빛을 바라보세요.</textarea></label>
+  <label>작품 화풍
+  <select data-k="wStyle">
+    <option value="circles">원과 선</option>
+    <option value="fields">색면 추상</option>
+    <option value="waves">물결</option>
+  </select></label>
+  <div class="row"><button type="button" id="workSeed">🎲 새로 그리기</button><button type="button" id="workPick">📷 내 사진</button></div>
+
+  <h2>5. 전시 소식</h2>
+  <label class="sr">전시 소식<textarea data-k="exh" class="mid" maxlength="400">빛의 정원 | 12.10 – 01.20 | 1전시실
+침묵의 색 | 12.15 – 02.01 | 2전시실
+야간 개관 | 매주 금요일 | 20시까지</textarea></label>
+  <div class="hint">한 줄에 하나, "제목 | 기간 | 장소" (최대 4줄)</div>
+
+  <h2>6. 관람 안내 · 연락처</h2>
+  <label class="sr">관람 안내<textarea data-k="info" class="mid" maxlength="400">관람시간 | 10:00 – 18:00
+휴관일 | 매주 월요일
+입장료 | 무료</textarea></label>
+  <div class="hint">한 줄에 하나, "항목 | 내용" (최대 4줄)</div>
+  <label>주소<input type="text" data-k="addr" value="서울시 어딘가 여백로 1길" maxlength="80"></label>
+  <label>전화<input type="text" data-k="tel" value="02-000-0000" maxlength="40"></label>
+  <label>인스타그램<input type="text" data-k="sns" value="@yeobaek.museum" maxlength="60"></label>
+  <label>웹 · 이메일<input type="text" data-k="web" value="hello@yeobaek.museum" maxlength="80"></label>
+
+  <h2>7. 저장 · 주문</h2>
+  <label>인쇄 수량 (부)<input type="number" id="qty" min="1" max="100000" step="1" value="100" inputmode="numeric"></label>
+  <div class="row"><button type="button" class="main" id="order">📦 이 리플릿으로 인쇄 주문</button></div>
+  <div class="row" id="saveRow" hidden><button type="button" id="saveDesign">🗂 내 시안에 저장</button><a class="btn" href="/print/designs/">보관함 열기</a></div>
+  <div class="row"><button type="button" id="pdf">📄 PDF 파일 만들기</button><button type="button" id="print">🖨 인쇄 창</button></div>
+  <div class="row"><button type="button" id="exp">💾 설정 파일 저장</button><button type="button" id="imp">📂 불러오기</button></div>
+  <div class="row"><button type="button" id="reset">↺ 처음 상태로</button></div>
+  <input type="file" id="jf" accept=".json,application/json" hidden><input type="file" id="pf" accept="image/*" hidden>
+  <div class="hint">입력 내용과 참고 이미지는 이 브라우저에만 자동 저장되며 서버로 전송되지 않습니다. 로그인하면 완성 PDF를 본인만 보는 「내 시안」 보관함에 저장할 수 있습니다(회원 1인 30건·150MB). 「인쇄 주문」은 겉면·안쪽면 양면 인쇄용 PDF(A4 가로, 300 PPI)를 만들어 인쇄 주문센터 견적 창에 바로 첨부합니다. 견적 요청은 로그인 후 가능하며, 결제·발주는 견적 승인 이후 별도로 진행됩니다. 「PDF 파일 만들기」는 브랜드 가이드·무드보드까지 4쪽 전체를 내려받습니다.</div>
+  </div>
+
+  <div id="tabRef" hidden>
+    <h2 class="first">참고 이미지 · 리플릿</h2>
+    <div class="hint">마음에 드는 사진, 다른 리플릿, 포스터를 넣어 두고 보면서 작업하세요. 이미지를 누르면 크게 보입니다.</div>
+    <button type="button" class="drop" id="drop">📎 여기를 누르거나 이미지를 끌어다 놓으세요<br><small>여러 장 한 번에 가능 (jpg, png)</small></button>
+    <input type="file" id="rf" accept="image/*" multiple hidden>
+    <label class="check"><input type="checkbox" id="autoColor" checked> 첫 번째 이미지의 색을 브랜드 색으로 자동 적용</label>
+    <div id="refList"></div>
+    <div class="hint">
+      <b>자동 적용</b> : 1번째 이미지는 표지, 2번째는 이달의 작품, 나머지는 전시 소식 썸네일과 ④ 무드보드에 들어갑니다.<br>
+      <b>표지로 / 작품으로</b> : 원하는 이미지로 직접 바꿉니다.<br>
+      <b>색 추출</b> : 이미지의 분위기에서 배경·글자·포인트 색을 가져옵니다.
+    </div>
+  </div>
+</aside>
+
+<section id="preview" aria-label="리플릿 미리보기">
+  <div id="toolbar">
+    <button type="button" data-p="0" class="on">① 겉면</button>
+    <button type="button" data-p="1">② 안쪽면</button>
+    <button type="button" data-p="2">③ 브랜드 가이드</button>
+    <button type="button" data-p="3">④ 무드보드</button>
+    <span class="sp"></span>
+    <button type="button" id="pdf2">📄 PDF</button><button type="button" class="main" id="order2">📦 인쇄 주문</button>
+  </div>
+  <div id="stage"><div id="sheets"></div></div>
+  <p class="lf-note" id="status" role="status" aria-live="polite"></p>
+</section>
+</div>
+<div id="lb" hidden><img id="lbi" alt="참고 이미지 크게 보기"></div>
+<footer class="lf-foot"><span>EKODI PRINT · 에코디비즈 인쇄 서비스</span><span><a href="/ekodibiz/">에코디비즈</a> · <a href="/privacy">개인정보처리방침</a></span></footer>
+</body>
+</html>

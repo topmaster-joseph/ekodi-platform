@@ -3,6 +3,7 @@ import { entitlementSnapshot, evaluateRealtimeRequest, resolveRealtimeTier } fro
 import { planAdaptiveMedia } from './src/realtime/adaptive-media.mjs';
 import { realtimeTenant, realtimeTenantAliases, realtimeTenantList } from './realtime-tenant-registry.js';
 import { handleLiveInterpretation } from './live-interpretation-control.js';
+import { handleRealtimeMeeting, meetingAccessGuard, meetingChatGuard, meetingPublishGuard } from './realtime-meeting.js';
 
 const PREFIX='/api/realtime';
 const PROVIDER_BASE='https://rtc.live.cloudflare.com/v1';
@@ -401,7 +402,7 @@ async function publicRoutes(request,env,url){
   if(request.method!=='GET')return null;
   if(url.pathname===`${PREFIX}/health`){
     const providerConfigured=Boolean(clean(env.REALTIME_SFU_APP_ID,80)&&clean(env.REALTIME_SFU_APP_SECRET,200));
-    return json(request,env,{ok:true,service:'ekodi-realtime',provider:'cloudflare-realtime',providerConfigured,adaptiveMedia:true,multitenant:true,tenantCount:realtimeTenantList().length,tenantFirst:'ekodichurch'});
+    return json(request,env,{ok:true,service:'ekodi-realtime',provider:'cloudflare-realtime',providerConfigured,turnConfigured:realtimeTurnConfigured(env),adaptiveMedia:true,multitenant:true,tenantCount:realtimeTenantList().length,tenantFirst:'ekodichurch'});
   }
   if(url.pathname===`${PREFIX}/live`){
     const config=realtimeTenant(url.searchParams.get('tenant')||'ekodichurch');
@@ -513,7 +514,7 @@ async function collaborationRoute(request,env,url,input){
   if(chat){
     const room=await roomById(env,decodeURIComponent(chat[1]));if(!room)return json(request,env,{ok:false,error:'room_not_found'},404);
     if(request.method==='GET'){
-      if(!room.anonymous_viewers_enabled){const access=await entitlementFor(request,env,slug(room.tenant_id));if(!access.identity)return json(request,env,{ok:false,error:'authentication_required'},401)}
+      if(!room.anonymous_viewers_enabled){const access=await entitlementFor(request,env,slug(room.tenant_id));if(!access.identity)return json(request,env,{ok:false,error:'authentication_required'},401);const meetingBlock=await meetingAccessGuard(env,room,canonicalAiSubject(access.identity));if(meetingBlock)return json(request,env,{ok:false,error:meetingBlock},403)}
       const since=clean(url.searchParams.get('after'),40);
       const query=since
         ? env.DB.prepare(`SELECT * FROM realtime_chat_messages WHERE room_id=? AND deleted_at IS NULL AND created_at>? ORDER BY created_at,id LIMIT 100`).bind(room.id,since)
@@ -526,7 +527,9 @@ async function collaborationRoute(request,env,url,input){
       if(!['starting','live'].includes(room.status))return json(request,env,{ok:false,error:'room_chat_not_open'},409);
       const actor=await requestActorKey(request,env,room,{allowAnonymous:room.anonymous_viewers_enabled});
       if(!actor.actorKey)return json(request,env,{ok:false,error:'authentication_required'},401);
-      const message=clean(input?.message,500),actorRole=actor.authenticated?(normalizeRealtimeRole(actor.access.role)||'viewer'):'viewer',displayName=actor.authenticated&&ADMIN_ROLES.has(actorRole)?'방송자':actor.authenticated?(clean(actor.access.identity?.email,80).split('@')[0]||'참여자'):'참여자';
+      const meetingChat=await meetingChatGuard(env,room,actor.actorKey);
+      if(meetingChat?.error)return json(request,env,{ok:false,error:meetingChat.error},403);
+      const message=clean(input?.message,500),actorRole=actor.authenticated?(normalizeRealtimeRole(actor.access.role)||'viewer'):'viewer',displayName=meetingChat?.displayName?meetingChat.displayName:actor.authenticated&&ADMIN_ROLES.has(actorRole)?'방송자':actor.authenticated?(clean(actor.access.identity?.email,80).split('@')[0]||'참여자'):'참여자';
       if(!message)return json(request,env,{ok:false,error:'chat_message_required'},400);
       const last=await env.DB.prepare(`SELECT created_at FROM realtime_chat_messages WHERE room_id=? AND actor_key=? ORDER BY created_at DESC LIMIT 1`).bind(room.id,actor.actorKey).first();
       if(last?.created_at&&Date.now()-Date.parse(last.created_at)<1800)return json(request,env,{ok:false,error:'chat_rate_limited'},429);
@@ -670,7 +673,7 @@ async function newProviderMediaSession(env,room,actorKey,role){
   const accessKey=`rts_${crypto.randomUUID().replaceAll('-','')}${crypto.randomUUID().replaceAll('-','')}`;
   const id=uid('ms'),stamp=new Date().toISOString();
   await env.DB.prepare(`INSERT INTO realtime_media_sessions (id,room_id,tenant_id,actor_key,role,provider,provider_session_id,access_hash,status,created_at,updated_at) VALUES (?,?,?,?,?,'cloudflare-realtime',?,?,'active',?,?)`).bind(id,room.id,room.tenant_id,actorKey,role,provider.sessionId,await sha256(accessKey),stamp,stamp).run();
-  return {ok:true,session:{id,providerSessionId:provider.sessionId,accessKey,role},iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]};
+  return {ok:true,session:{id,providerSessionId:provider.sessionId,accessKey,role},iceServers:await realtimeIceServers(env,id)};
 }
 async function createMediaSession(request,env,room,requestedRole){
   const role=clean(requestedRole,30)||'viewer';
@@ -679,6 +682,8 @@ async function createMediaSession(request,env,room,requestedRole){
     const access=await entitlementFor(request,env,slug(room.tenant_id));
     if(!access.identity)return json(request,env,{ok:false,error:'authentication_required'},401);
     actorKey=canonicalAiSubject(access.identity);
+    const meetingBlock=await meetingAccessGuard(env,room,actorKey);
+    if(meetingBlock)return json(request,env,{ok:false,error:meetingBlock},403);
     if(['owner','cohost','presenter'].includes(role)&&room.owner_user_id!==actorKey&&!ADMIN_ROLES.has(access.role)){
       const membership=await env.DB.prepare(`SELECT role FROM realtime_room_members WHERE room_id=? AND user_id=? AND left_at IS NULL LIMIT 1`).bind(room.id,actorKey).first();
       if(!membership||!['owner','cohost','presenter'].includes(String(membership.role||'')))return json(request,env,{ok:false,error:'publish_permission_required'},403);
@@ -709,6 +714,8 @@ async function publishTracks(request,env,room,session,input){
   if(!input?.sessionDescription?.sdp||!offered.length)return json(request,env,{ok:false,error:'session_description_and_tracks_required'},400);
   const tracks=offered.slice(0,12).map((track,index)=>({location:'local',mid:clean(track.mid,20),trackName:clean(track.trackName,120)||`track-${index}`}));
   if(tracks.some(track=>!track.mid||!track.trackName))return json(request,env,{ok:false,error:'invalid_track'},400);
+  const meetingBlock=await meetingPublishGuard(env,room,session,offered);
+  if(meetingBlock)return json(request,env,{ok:false,error:meetingBlock},403);
   const response=await providerCall(env,`/sessions/${encodeURIComponent(session.provider_session_id)}/tracks/new`,{payload:{sessionDescription:{type:'offer',sdp:String(input.sessionDescription.sdp)},tracks}});
   const stamp=new Date().toISOString();
   for(let index=0;index<tracks.length;index++){
@@ -762,6 +769,32 @@ async function sessionMediaRoute(request,env,url,input){
   return json(request,env,{ok:false,error:'method_not_allowed'},405);
 }
 
+// EKODI-REALTIME-TURN-001: relay (TURN) so meetings and Live connect through strict firewalls and
+// restrictive national networks (TURN over TLS on 443 looks like ordinary HTTPS). Cloudflare TURN is
+// free when used with the Realtime SFU. Credentials are short-lived and minted server-side; the TURN
+// key secret never reaches the browser. Without a configured key, sessions fall back to STUN only.
+const STUN_ONLY=[{urls:'stun:stun.cloudflare.com:3478'}];
+const TURN_CACHE={value:null,expires:0};
+export async function realtimeIceServers(env,sessionId=''){
+  const keyId=clean(env?.REALTIME_TURN_KEY_ID,80),token=clean(env?.REALTIME_TURN_KEY_API_TOKEN,200);
+  if(!keyId||!token)return STUN_ONLY;
+  const now=Date.now();
+  if(TURN_CACHE.value&&TURN_CACHE.expires>now)return TURN_CACHE.value;
+  try{
+    const response=await fetch(`${PROVIDER_BASE}/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({ttl:21600,customIdentifier:'ekodi-realtime'}),signal:AbortSignal.timeout(4000)});
+    const data=await response.json().catch(()=>({}));
+    const servers=Array.isArray(data?.iceServers)?data.iceServers:[];
+    if(!response.ok||!servers.length)return STUN_ONLY;
+    // Browsers time out on port 53; keep every other STUN/TURN/TURNS address.
+    const cleaned=servers.map(server=>({...server,urls:[].concat(server.urls||[]).filter(url=>!/:53(\?|$)/.test(String(url)))})).filter(server=>server.urls.length);
+    if(!cleaned.length)return STUN_ONLY;
+    // Credentials last 6 hours; reuse them for 1 hour so a session never gets nearly-expired ones.
+    TURN_CACHE.value=cleaned;TURN_CACHE.expires=now+3600_000;
+    return cleaned;
+  }catch{return STUN_ONLY}
+}
+export function realtimeTurnConfigured(env){return Boolean(clean(env?.REALTIME_TURN_KEY_ID,80)&&clean(env?.REALTIME_TURN_KEY_API_TOKEN,200))}
+
 export async function handleRealtimeControl(request,env){
   const url=new URL(request.url);
   if(!url.pathname.startsWith(PREFIX))return null;
@@ -795,6 +828,9 @@ export async function handleRealtimeControl(request,env){
   // Interpretation captions + external simulcast (shared by every tenant).
   const liveAddon=await handleLiveInterpretation(request,env,url,input,{json,tenantAdminAccess,subjectOf:canonicalAiSubject,realtimeTenant,evaluate:evaluateRealtimeRequest,isPlatformOwner:identity=>Boolean(identity?.email&&platformOwnerEmails(env).has(String(identity.email).toLowerCase()))});
   if(liveAddon)return liveAddon;
+  // 실시간 영상채팅(영상모임): many-to-many meetings, separate from Live broadcasts.
+  const meetingResponse=await handleRealtimeMeeting(request,env,url,input,{json,entitlementFor,subjectOf:canonicalAiSubject,realtimeTenant,adminRoles:ADMIN_ROLES,evaluate:evaluateRealtimeRequest,newId:uid});
+  if(meetingResponse)return meetingResponse;
   if(url.pathname===`${PREFIX}/rooms`&&request.method==='POST'){
     const config=realtimeTenant(input?.tenant||'ekodichurch');
     if(!config)return json(request,env,{ok:false,error:'invalid_tenant'},400);

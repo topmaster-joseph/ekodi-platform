@@ -11,15 +11,15 @@ test('registered workspace sites are represented once plus existing independent 
   const found=script.match(/const SITE_AI_SETTINGS = Object\.freeze\((\[.*?\])\.map\(Object\.freeze\)\);/s);
   assert.ok(found,'site list exists');
   const entries=JSON.parse(found[1]);
-  assert.equal(entries.length,13);
-  assert.equal(new Set(entries.map(item=>item.slug)).size,13);
+  assert.equal(entries.length,15);
+  assert.equal(new Set(entries.map(item=>item.slug)).size,15); // +raonsiuteo (2026-12-13, #10907 revived)
   for(const item of lifecycle.existingWorkspaceSites.filter(site=>site.lifecycleState!=='retired'&&site.visibility!=='archive-only')){
     const canonical=new URL(item.canonicalUrl);
     const slug=canonical.pathname.slice(1);
     const exact=entries.find(entry=>entry.slug===slug);
     assert.ok(exact,'site omitted: '+slug);
     assert.equal(exact.path,'/'+slug+'/admin/services');
-    assert.ok(isWorkspaceAdminPathShape(exact.path)||['cheonggye','ekodilab'].includes(slug),'admin route unsupported: '+slug);
+    assert.ok(isWorkspaceAdminPathShape(exact.path)||['cheonggye','ekodilab','gongbang'].includes(slug),'admin route unsupported: '+slug); // gongbang: /gongbang/admin/* → staff desk /gongbang/my/
   }
   for(const slug of ['ekodimall','ekodimission'])assert.ok(entries.some(s=>s.slug===slug));
   assert.match(script,/사이트 관리자 권한으로만 저장/);

@@ -3,6 +3,7 @@
   const sourceLocale='ko-KR';
   const christmasLocale=document.querySelector('[data-christmas-page]')?.dataset.christmasLocale||'';
   const christmasEnglish=christmasLocale==='en';
+  const christmasChurch=document.querySelector('[data-christmas-page]')?.dataset.christmasSite==='church';
   const christmasT=(ko,en)=>christmasEnglish?en:ko;
   // Redirect legacy year anchors formerly embedded in the news page.
   if(location.pathname.replace(/\/+$/,'')==='/ekodimission/stories'&&/^#history-20\d{2}$/.test(location.hash)){
@@ -23,7 +24,8 @@
       Object.freeze({href:'/ekodimission/devotion',label:'묵상'}),
       Object.freeze({href:'/ekodimission#schedule',label:'일정'}),
       Object.freeze({href:'/ekodimission/live',label:'방송'}),
-      Object.freeze({href:'/ekodimission/activities',label:'활동'})
+      Object.freeze({href:'/ekodimission/activities',label:'활동'}),
+      Object.freeze({href:'/ekodimission/mission-trip',label:'선교여행'})
     ]),
     language:Object.freeze({
       sourceLocale,
@@ -86,7 +88,7 @@
     const current=location.pathname.replace(/\/+$/,'')||'/';
     const link=item=>{
       const a=document.createElement('a');
-      a.href=item.href;a.textContent=christmasEnglish?({연혁:'History',공지:'News',묵상:'Devotion',일정:'Schedule',방송:'Live',활동:'Activities'}[item.label]||item.label):item.label;
+      a.href=item.href;a.textContent=christmasEnglish?({연혁:'History',공지:'News',묵상:'Devotion',일정:'Schedule',방송:'Live',활동:'Activities','교회 홈':'Church home',예배:'Worship',함께하기:'Together'}[item.label]||item.label):item.label;
       const targetUrl=new URL(a.href,location.origin);
       const target=targetUrl.pathname.replace(/\/+$/,'')||'/';
       const isCurrent=targetUrl.hash?current===target&&targetUrl.hash===location.hash:current===target;
@@ -96,7 +98,10 @@
       }
       return a;
     };
-    const links=contract.links.map(link);
+    const navItems=christmasChurch?[
+      {href:'/church',label:'교회 홈'},{href:'/ekodichurch/devotion/',label:'묵상'},{href:'/ekodichurch/#worship',label:'예배'},{href:'/church/notices',label:'공지'},{href:'/church/schedule',label:'일정'},{href:'/ekodichurch/#together',label:'함께하기'}
+    ]:contract.links;
+    const links=navItems.map(link);
     const primary=links.filter((a,index)=>primaryIndices.has(index));
     const secondary=links.filter((a,index)=>!primaryIndices.has(index));
     const dropdown=(className,label,items)=>{
@@ -120,6 +125,7 @@
     more.addEventListener('keydown',event=>{if(event.key==='Escape'){more.open=false;summary.focus()}});
     document.addEventListener('click',event=>{if(more.open&&!more.contains(event.target))more.open=false});
     const mobile=dropdown('mission-nav-mobile','메뉴',contract.links);
+    if(christmasChurch)mobile.querySelector('.mission-nav-menu').replaceChildren(...navItems.map(link));
     if(christmasEnglish)mobile.querySelector('summary').textContent='Menu';
     const language=document.createElement('label');
     language.className='mission-language';
@@ -222,21 +228,14 @@
     }
   }
 
-  const MISSION_LOGIN='/auth/?site=mission&return_to='+encodeURIComponent(location.origin==='https://ekodi.kr'&&(location.pathname.startsWith('/ekodimission')||christmasLocale&&location.pathname==='/mission/christmas/2026')?location.href:'https://ekodi.kr/ekodimission');
+  const MISSION_LOGIN='/auth/?site='+(christmasChurch?'church':'mission')+'&return_to='+encodeURIComponent(location.origin==='https://ekodi.kr'&&(location.pathname.startsWith('/ekodimission')||christmasLocale&&['/mission/christmas/2026','/church/christmas/2026'].includes(location.pathname))?location.href:'https://ekodi.kr/ekodimission');
   const CENTRAL_AUTH_KEY='sb-renzehysxirjilvdxacv-auth-token';
   const SUPABASE_ORIGIN='https://renzehysxirjilvdxacv.supabase.co';
   const SUPABASE_PUBLIC_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
   let verifiedToken='',authGeneration=0;
   const safeRead=(storage,key)=>{try{return storage.getItem(key)||''}catch{return''}};
-  const centralSession=()=>{
-    for(const store of [localStorage,sessionStorage]){
-      try{
-        const value=JSON.parse(safeRead(store,CENTRAL_AUTH_KEY)||'null');
-        if(value?.access_token)return value;
-      }catch{}
-    }
-    return null;
-  };
+  // Same finder as /shell/site-admin-hub.js: any (chunk-suffixed) central session key, nested shapes, unexpired.
+  const centralSession=()=>(()=>{const re=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;const out=[];for(const store of [localStorage,sessionStorage]){try{for(let i=0;i<store.length;i++){const k=store.key(i)||'';if(!re.test(k))continue;try{const raw=JSON.parse(store.getItem(k)||'null');const s=raw?.currentSession||raw?.session||raw;if(s?.access_token&&!(Number(s.expires_at)&&Number(s.expires_at)*1000<=Date.now()+15000))out.push(s)}catch{}}}catch{}}return out})()[0]||null;
   const candidateTokens=()=>[safeRead(sessionStorage,'ekodi-auth-token'),centralSession()?.access_token||'',window.EKODI_MY_AUTH?.getAccessToken?.()||''].filter((value,index,all)=>value&&all.indexOf(value)===index);
   function normalizeMissionFooter(){
     let footer=document.querySelector('.site-footer');
@@ -254,9 +253,10 @@
     const brand=footer.querySelector('strong');
     const description=footer.querySelector('div > p');
     const meta=footer.querySelector('.footnote');
-    if(brand)brand.textContent=christmasT('에코디선교회','EKODI Mission');
-    if(description)description.textContent=christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, and serving alongside our neighbors.');
+    if(brand)brand.textContent=christmasChurch?christmasT('에코디교회','EKODI Church'):christmasT('에코디선교회','EKODI Mission');
+    if(description)description.textContent=christmasChurch?christmasT('말씀으로 삶을 읽고 함께 살아내는 공동체.','A community living out the Word together.'):christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, and serving alongside our neighbors.');
     if(meta)meta.textContent='EKODI MISSION · ekodi.kr/ekodimission';
+    if(christmasChurch&&meta)meta.textContent='EKODI CHURCH · ekodi.kr/church';
   }
   function mountDevotionAuthNextToAdmin(authRow, devotion){
     const renderer=devotion.querySelector('[data-ekodi-devotion]');
@@ -292,7 +292,8 @@
     row.className='mission-auth-actions';
     row.dataset.autoI18nIgnore='';
     row.setAttribute('aria-label',christmasT('로그인 상태','Sign-in status'));
-    const state=document.createElement('span');
+    // Signed-in account label doubles as the way into the mission mypage.
+    const state=document.createElement('a');state.href='/ekodimission/my/';
     state.className='mission-auth-state';state.dataset.missionAuthState='';
     state.setAttribute('role','status');state.setAttribute('aria-live','polite');
     state.textContent='';
@@ -301,12 +302,42 @@
     login.className='mission-auth-button';login.textContent=christmasT('로그인','Sign in');
     const logout=document.createElement('button');logout.type='button';
     logout.className='mission-auth-button mission-auth-logout';logout.hidden=true;logout.textContent=christmasT('로그아웃','Sign out');
-    row.append(state,login,logout);
+    // MISSION-HEADER-ADMIN-001 (owner 2026-12-13): 권한이 서버에서 확인된 계정에게만 「사이트관리」·「전체관리」를 보인다(화면 표시용).
+    const siteAdmin=document.createElement('a');siteAdmin.className='mission-auth-button mission-admin-link';siteAdmin.hidden=true;
+    siteAdmin.dataset.missionAdmin='site';siteAdmin.textContent=christmasT('사이트관리','Site admin');
+    const platformAdmin=document.createElement('a');platformAdmin.className='mission-auth-button mission-admin-link';platformAdmin.hidden=true;
+    platformAdmin.dataset.missionAdmin='platform';platformAdmin.textContent=christmasT('전체관리','Platform admin');
+    platformAdmin.href=MISSION_PLATFORM_ADMIN;
+    row.append(state,siteAdmin,platformAdmin,login,logout);
     target.append(row);
     if(devotion)mountDevotionAuthNextToAdmin(row,devotion);
-    return {state,login,logout};
+    return {state,login,logout,siteAdmin,platformAdmin};
   }
+  const MISSION_PLATFORM_ADMIN='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/admin/');
   const missionAuthUi=mountMissionAuth();
+  // 교회 성탄 페이지(/church/…)는 에코디교회 사이트관리로, 나머지는 에코디선교회 사이트관리로 연결한다.
+  const missionAdminSubject=()=>/^\/(?:church|ekodichurch)(?:\/|$)/.test(location.pathname)?'ekodichurch':'ekodimission';
+  let adminGeneration=0;
+  function hideMissionAdmin(){if(!missionAuthUi)return;missionAuthUi.siteAdmin.hidden=true;missionAuthUi.platformAdmin.hidden=true;missionAuthUi.siteAdmin.parentElement?.classList.remove('has-admin');}
+  async function refreshMissionAdmin(token){
+    const epoch=++adminGeneration;hideMissionAdmin();if(!missionAuthUi)return;
+    // 사이트 권한 판정은 EKODI 중앙(Supabase) 세션 토큰을 쓴다. 없으면 확인된 토큰으로 한 번 시도한다.
+    const tokens=[centralSession()?.access_token||'',token].filter((v,i,a)=>v&&a.indexOf(v)===i);
+    for(const t of tokens){
+      try{
+        const response=await fetch('/workspace-api/v1/site-chrome/access?subject_key='+missionAdminSubject(),{headers:{authorization:'Bearer '+t,accept:'application/json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+        if(!response.ok)continue;
+        const data=await response.json().catch(()=>null);if(!data||epoch!==adminGeneration)return;
+        // 공용 계정 메뉴(unified-user-auth)가 같은 헤더에 이미 그렸으면 중복으로 보이지 않는다.
+        const shared=document.querySelector('[data-ekodi-unified-auth] [data-ekodi-auth-action="site-admin"],[data-ekodi-unified-auth] [data-ekodi-auth-action="platform-admin"]');
+        const adminUrl=data.canManage===true&&typeof data.adminUrl==='string'&&data.adminUrl.startsWith('/')&&!data.adminUrl.startsWith('//')?data.adminUrl:'';
+        if(adminUrl&&!shared&&!location.pathname.startsWith(adminUrl)){missionAuthUi.siteAdmin.href=adminUrl;missionAuthUi.siteAdmin.hidden=false;}
+        if(data.platformAdmin===true&&!shared)missionAuthUi.platformAdmin.hidden=false;
+        missionAuthUi.siteAdmin.parentElement?.classList.toggle('has-admin',!missionAuthUi.siteAdmin.hidden||!missionAuthUi.platformAdmin.hidden);
+        return;
+      }catch{}
+    }
+  }
   function missionAccountLabel(value){
     const raw=String(value||'').trim();
     const alias=/^identity\+([a-z0-9_-]+)\.[^@\s]+@ekodi\.kr$/i.exec(raw);
@@ -327,6 +358,7 @@
     missionAuthUi.state.hidden=!authenticated;
     missionAuthUi.login.hidden=authenticated;
     missionAuthUi.logout.hidden=!authenticated;
+    if(!authenticated){++adminGeneration;hideMissionAdmin();}
   }
   async function refreshMissionAuth(){
     const epoch=++authGeneration;
@@ -339,7 +371,7 @@
         const data=await response.json();
         if(data.authenticated===true){
           if(epoch!==authGeneration)return '';
-          verifiedToken=token;paintMissionAuth('in',data.account);
+          verifiedToken=token;paintMissionAuth('in',data.account);void refreshMissionAdmin(token);
           window.dispatchEvent(new Event('ekodi:mission-auth-changed'));
           return verifiedToken;
         }
@@ -356,7 +388,7 @@
     // Revoke local capability and navigation immediately, before remote sign-out.
     verifiedToken='';++authGeneration;
     for(const store of [sessionStorage,localStorage]){
-      try{store.removeItem(CENTRAL_AUTH_KEY)}catch{}
+      try{for(const k of Object.keys(store))if(/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/.test(k))store.removeItem(k)}catch{}
       try{store.removeItem('ekodi-auth-token')}catch{}
     }
     paintMissionAuth('out');
@@ -404,7 +436,7 @@
   window.addEventListener('ekodi:auth-success',()=>{void refreshMissionAuth()});
   window.addEventListener('focus',()=>{void refreshMissionAuth()});
   window.addEventListener('pageshow',()=>{void refreshMissionAuth()});
-  window.addEventListener('storage',event=>{if(event.key===CENTRAL_AUTH_KEY)void refreshMissionAuth()});
+  window.addEventListener('storage',event=>{if(/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/.test(String(event.key||''))||event.key===null)void refreshMissionAuth()});
 
 // SITE-EVENT-SHARE-001: canonical invitation copy; never duplicate the URL.
 function formatActivityShare(organization,activity,date,url,action='신청하기'){

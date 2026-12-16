@@ -5,6 +5,36 @@
     "config": "wrangler.site.toml",
     "requests": [
       {
+        "url": "https://ekodi.kr/music/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "data-ekodi-music-preview",
+          "data-ekodi-music-layout=\"v2\"",
+          "오늘, 삶을",
+          "/_sites/music/app.js"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: music-local-preview",
+          "x-content-type-options: nosniff"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/_sites/music/app.js",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "URL.createObjectURL",
+          "audio.play()"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/ekodibiz/accounting",
         "statuses": [200],
         "redirect": "manual",
@@ -1623,9 +1653,9 @@
         ],
         "redirect": "manual",
         "expect": [
-          "admin-auth.js?v=20261101-operator-linked-login-1",
+          "admin-auth.js?v=20261204-direct-continue-1",
           "business-auth.js?v=20260826-free-fallback-1",
-          "client-auth.js?v=20261107-login-lock-1",
+          "client-auth.js?v=20261214-meet-return-2",
           "isRegistryUserService",
           "manifestService"
         ],
@@ -2107,12 +2137,16 @@
       {
         "url": "https://ekodi.kr/insurance/admin",
         "statuses": [
-          302
+          200
         ],
         "redirect": "manual",
+        "expect": [
+          "에코디보험 관리자",
+          "return_to=https%3A%2F%2Fekodi.kr%2Finsurance%2Fadmin"
+        ],
         "headerExpect": [
-          "location: https://ekodi.kr/admin/services/insurance",
-          "x-ekodi-route: insurance-admin-handoff",
+          "x-ekodi-route: insurance-admin",
+          "x-robots-tag: noindex, nofollow, noarchive",
           "cache-control: no-store"
         ],
         "rollbackVerify": false
@@ -2954,24 +2988,22 @@
       {
         "url": "https://ekodi.kr/cheonggye/forest",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "data-forest-project-root",
+          "국민의숲(가칭)",
+          "forest-parcels-data",
+          "/cheonggye/local-region-forest-public.js"
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개",
+          "href=\"/cheonggye#proposal\""
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
+          "x-ekodi-route: local-region-forest-public",
+          "cache-control: no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
@@ -3970,6 +4002,53 @@
         ],
         "headerExpect": [
           "x-ekodi-route: cgmurrc-static"
+        ],
+        "rollbackVerify": false
+      }
+,
+      {
+        "url": "https://ekodi.kr/raonsiuteo",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "라온시우터",
+          "함께 배우고",
+          "/edu/study/mutual-growth-2026/"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: raonsiuteo-public"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/raonsiuteo/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "라온시우터",
+          "상생 세미나"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: raonsiuteo-public"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/raonsiuteo/site.css",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          ".raon-header",
+          ".seminar"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: raonsiuteo-public"
         ],
         "rollbackVerify": false
       }

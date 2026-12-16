@@ -1,0 +1,113 @@
+name: EKODI SMS Android emulator smoke
+
+# MY-SMS-ANDROID-001 · 앱 소스가 바뀔 때마다 실제 안드로이드 15 에뮬레이터에서
+# 설치 → 링크 연결 → 문자 수신 → 휴대폰에서 인증번호 가림 → 재전송 → 운영 서버 응답까지 확인한다.
+# 읽기 전용 검증: 비밀값·배포·운영 데이터 쓰기 없음(없는 토큰으로 ekodi.kr이 401을 돌려주는지만 본다).
+on:
+  pull_request:
+    paths:
+      - 'mobile/ekodi-sms-android/**'
+      - '.github/workflows/ekodi-sms-android-smoke.yml'
+  workflow_dispatch:
+    inputs:
+      production_apk:
+        description: 'Install the live https://ekodi.kr/my/sms/download/ekodi-sms.apk like a user (no -g, no -t) instead of the debug smoke build'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-sms-android-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SYSTEM_IMAGE: 'system-images;android-35;google_apis;x86_64'
+      # avdmanager and emulator must look in the same AVD folder (they defaulted to different ones).
+      ANDROID_AVD_HOME: ${{ github.workspace }}/../avd
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build debuggable smoke APK with a throwaway key
+        shell: bash
+        run: |
+          set -euo pipefail
+          export KS_FILE="$RUNNER_TEMP/smoke.p12" KS_PASS="$(openssl rand -hex 24)" DEBUGGABLE=1
+          echo "::add-mask::$KS_PASS"
+          keytool -genkeypair -keystore "$KS_FILE" -storetype PKCS12 -alias ekodi-sms -keyalg RSA -keysize 2048 \
+            -validity 30 -dname 'CN=EKODI SMS smoke, O=EKODI, C=KR' -storepass "$KS_PASS" -keypass "$KS_PASS" >/dev/null
+          bash mobile/ekodi-sms-android/build.sh "$RUNNER_TEMP/ekodi-sms-smoke.apk"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install Android 15 emulator image
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkm" --licenses >/dev/null || true
+          "$sdkm" --install emulator platform-tools "$SYSTEM_IMAGE" >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n ekodi-smoke -k "$SYSTEM_IMAGE" -d pixel_6 --force
+          test -f "$ANDROID_AVD_HOME/ekodi-smoke.ini" || { echo '::error::AVD was not created where the emulator looks'; ls -la "$ANDROID_AVD_HOME" ~/.android ~/.config/.android 2>&1 | head -30; exit 1; }
+      - name: Boot emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          nohup emulator -avd ekodi-smoke -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data \
+            -gpu swiftshader_indirect -camera-back none -camera-front none -no-metrics \
+            < /dev/null > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device || { echo '::error::emulator did not appear'; tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          for i in $(seq 1 180); do
+            [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent 82 || true
+          echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r') booted"
+      - name: Install the live production APK like a phone user
+        if: ${{ inputs.production_apk == true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          curl -fsS https://ekodi.kr/my/sms/download/release.json -o "$RUNNER_TEMP/release.json"
+          curl -fsS -D "$RUNNER_TEMP/apk.headers" https://ekodi.kr/my/sms/download/ekodi-sms.apk -o "$RUNNER_TEMP/live.apk"
+          cat "$RUNNER_TEMP/release.json"; echo; grep -iE '^(HTTP|content-type|content-length|content-disposition)' "$RUNNER_TEMP/apk.headers"
+          test "$(sha256sum "$RUNNER_TEMP/live.apk" | cut -d' ' -f1)" = "$(jq -r .sha256 "$RUNNER_TEMP/release.json")" && echo 'sha256 matches release.json'
+          "$bt/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/live.apk" | grep -E 'Verified using|Signer #1 certificate SHA-256|V[0-9.]+ Signer' || true
+          "$bt/aapt2" dump badging "$RUNNER_TEMP/live.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-debuggable|testOnly)" || true
+          adb install "$RUNNER_TEMP/live.apk" 2>&1 | tee "$RUNNER_TEMP/install.out"
+          grep -q '^Success' "$RUNNER_TEMP/install.out" || { echo '::error::live APK did not install'; exit 1; }
+          adb shell pm list packages kr.ekodi.sms
+          adb shell dumpsys package kr.ekodi.sms | grep -E 'versionName|targetSdk|flags=' | head -5
+          adb shell am start -W -n kr.ekodi.sms/.MainActivity
+          sleep 4
+          adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -o 'text="[^"]*"' | head -20
+          adb logcat -d -b crash | tail -20
+          echo '{"ok":true,"check":"live-apk-user-install"}'
+      - name: Run EKODI SMS app smoke
+        if: ${{ inputs.production_apk != true }}
+        shell: bash
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash mobile/ekodi-sms-android/emulator-smoke.sh "$RUNNER_TEMP/ekodi-sms-smoke.apk" "$RUNNER_TEMP/smoke-evidence"
+      - name: Keep smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekodi-sms-android-smoke
+          path: ${{ runner.temp }}/smoke-evidence
+          if-no-files-found: ignore
+          retention-days: 14

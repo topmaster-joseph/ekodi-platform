@@ -1,4 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import {renderAccount,profileOptions} from '/ai/api/ui/account.js?v=20261206-ui-2';
 
 const $=id=>document.getElementById(id);
 const LANGS=Object.freeze({
@@ -23,12 +24,13 @@ function setSession(session){
   state.session=session||null;
   $('sessionState').textContent=state.session?(state.session.user?.email||'로그인됨'):'바로 사용';
   $('loginLink').hidden=true;
+  renderAccount($('aiAccount'),{session:state.session,client:state.client,login:state.loginUrl,...profileOptions(state.config)});
 }
 async function bootAuth(){
   try{
     const response=await fetch('/ai/api/commons/config',{cache:'no-store'});const config=await response.json();
     if(!response.ok)throw new Error(config.error||'config_failed');state.config=config;
-    const loginUrl=new URL(config.authUrl||'/auth/?site=ai',location.origin);loginUrl.searchParams.set('return_to',location.href.split('#')[0]);$('loginLink').href=loginUrl.toString();
+    const loginUrl=new URL(config.authUrl||'/auth/?site=ai',location.origin);loginUrl.searchParams.set('return_to',location.href.split('#')[0]);$('loginLink').href=loginUrl.toString();state.loginUrl=loginUrl.toString();
     if(config.supabaseUrl&&config.supabasePublishableKey){
       state.client=createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
       const {data}=await state.client.auth.getSession();setSession(data.session);

@@ -3,23 +3,34 @@ const CENTRAL_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const CHURCH_SLUG='ekodi-church';
 const ALLOWED_ORIGINS=new Set(['https://ekodi.kr','https://www.ekodi.kr']);
 
+// SITE-AI-AUDITOR-001 (owner instruction 2026-12-07): the church site AI's system inspector
+// (`site_ai_auditor`) may READ every church admin screen, 교적·재정 included, so its
+// structure-only self inspection covers them. It is deliberately absent from WRITE_ROLES,
+// and the inspector browser blocks every mutation request as a second line of defense.
+const SITE_AI_AUDITOR='site_ai_auditor';
+// EKODI-CHURCHES-003: ministry-area roles (미디어·교육·선교봉사) reach church events only — never
+// members, registry, care, attendance, groups or finance.
+const MINISTRY_ROLES=['church_media','church_education','church_mission'];
 const READ_ROLES={
-  church_staff:['senior_pastor','pastor','care_staff','staff','viewer'],
-  church_members:['senior_pastor','pastor','care_staff','staff','viewer'],
-  church_services:['senior_pastor','pastor','care_staff','staff','viewer'],
-  church_care_tasks:['senior_pastor','pastor','care_staff'],
-  church_events:['senior_pastor','pastor','care_staff','staff','viewer'],
-  church_attendance:['senior_pastor','pastor','care_staff','staff'],
-  church_attendance_summary:['senior_pastor','pastor','care_staff','staff'],
-  church_groups:['senior_pastor','pastor','care_staff','staff'],
-  church_group_members:['senior_pastor','pastor','care_staff','staff'],
-  church_group_attendance:['senior_pastor','pastor','care_staff','staff'],
-  church_donors:['senior_pastor','church_treasurer','church_finance'],
-  church_offerings:['senior_pastor','church_treasurer','church_finance'],
-  church_ledger_entries:['senior_pastor','church_treasurer','church_finance'],
-  church_receipt_requests:['senior_pastor','church_treasurer','church_finance'],
+  church_staff:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
+  church_members:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
+  church_services:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR],
+  church_care_tasks:['senior_pastor','pastor','care_staff',SITE_AI_AUDITOR],
+  church_events:['senior_pastor','pastor','care_staff','staff','viewer',SITE_AI_AUDITOR,...MINISTRY_ROLES],
+  church_attendance:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_attendance_summary:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_groups:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_group_members:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_group_attendance:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_donors:['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR],
+  church_offerings:['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR],
+  church_ledger_entries:['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR],
+  church_receipt_requests:['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR],
+  // 교적부: 재정·조회 담당은 열람 불가(개인정보 최소권한). 사이트AI 점검자는 읽기만.
+  church_registry:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  church_registry_events:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
 };
-const FINANCE_ACCESS_ROLES=new Set(['senior_pastor','church_treasurer','church_finance']);
+const FINANCE_ACCESS_ROLES=new Set(['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR]);
 // Worship-material edits are guarded by church tenant_admin RLS on
 // church_worship_materials. A church_staff role alone does not grant edits.
 // Keep this read-only capability projection exactly aligned with that policy.
@@ -27,14 +38,17 @@ const WRITE_ROLES={
   church_members:['senior_pastor','pastor','staff'],
   church_services:['senior_pastor','pastor','staff'],
   church_care_tasks:['senior_pastor','pastor','care_staff'],
-  church_events:['senior_pastor','pastor','care_staff','staff'],
+  church_events:['senior_pastor','pastor','care_staff','staff',...MINISTRY_ROLES],
   church_attendance:['senior_pastor','pastor','staff'],
   church_groups:['senior_pastor','pastor','staff'],
   church_group_members:['senior_pastor','pastor','staff'],
   church_offerings:['senior_pastor','church_treasurer','church_finance'],
   church_ledger_entries:['senior_pastor','church_treasurer','church_finance'],
   church_receipt_requests:['senior_pastor','church_treasurer','church_finance'],
+  church_registry:['senior_pastor','pastor','staff'],
+  church_registry_events:['senior_pastor','pastor','care_staff','staff'],
 };
+const REGISTRY_FIELDS=['id','full_name','preferred_name','phone','email','household_name','household_role','gender','birth_date','birth_calendar','address','occupation','church_office','baptism_status','baptism_date','baptism_church','previous_church','referrer','registry_note','joined_on','left_on','status'];
 const WRITE_FIELDS={
   church_members:['full_name','preferred_name','phone','email','household_name','status','joined_on'],
   church_services:['service_date','title','scripture','sermon_title','preacher','status'],
@@ -46,7 +60,11 @@ const WRITE_FIELDS={
   church_offerings:['member_id','donor_name','offering_type','amount','offered_on','method','reference_no','anonymous','note'],
   church_ledger_entries:['entry_date','direction','account_code','account_name','amount','counterparty','memo','evidence_ref','status'],
   church_receipt_requests:['id','status','note'],
+  church_registry:REGISTRY_FIELDS,
+  church_registry_events:['member_id','event_type','event_date','summary'],
 };
+const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+const REGISTRY_EVENT_TYPES=['registered','newcomer','baptism','office','transfer_in','transfer_out','deceased','status_change','info_update','other'];
 
 function cors(origin){
   const h={'access-control-allow-headers':'authorization,content-type,apikey,prefer','access-control-allow-methods':'GET,POST,PATCH,DELETE,OPTIONS','access-control-expose-headers':'content-range','access-control-max-age':'86400','vary':'Origin'};
@@ -144,6 +162,14 @@ function cleanPayload(table,input){
   const body={};
   for(const key of WRITE_FIELDS[table]||[]){if(Object.prototype.hasOwnProperty.call(input||{},key)){const value=input[key];body[key]=typeof value==='string'?value.trim():value;}}
   if(table==='church_members'&&!body.full_name)throw new Error('NAME_REQUIRED');
+  if(table==='church_registry'){
+    if(!body.full_name)throw new Error('NAME_REQUIRED');
+    for(const key of ['birth_date','baptism_date','joined_on','left_on'])if(body[key]&&!DATE_RE.test(String(body[key])))throw new Error('INVALID_DATE');
+    if(body.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(body.email)))throw new Error('INVALID_EMAIL');
+    if(body.id&&!uuidOrNull(body.id))throw new Error('INVALID_ID');
+    for(const key of Object.keys(body))if(typeof body[key]==='string'&&body[key].length>1000)throw new Error('FIELD_TOO_LONG');
+  }
+  if(table==='church_registry_events'&&(!uuidOrNull(body.member_id)||!REGISTRY_EVENT_TYPES.includes(String(body.event_type||'other'))||(body.event_date&&!DATE_RE.test(String(body.event_date)))))throw new Error('REGISTRY_EVENT_REQUIRED');
   if(table==='church_services'&&(!body.service_date||!body.title))throw new Error('SERVICE_REQUIRED');
   if(table==='church_care_tasks'&&!body.subject_name)throw new Error('CARE_SUBJECT_REQUIRED');
   if(table==='church_events'&&(!body.event_date||!body.title))throw new Error('EVENT_REQUIRED');
@@ -199,6 +225,20 @@ Deno.serve(async req=>{
   if(!Object.prototype.hasOwnProperty.call(READ_ROLES,table))return json({error:'TABLE_NOT_ALLOWED'},404,origin);
   if(req.method==='GET'){
     if(!allowed(staff.role,READ_ROLES[table]))return json({error:'ROLE_NOT_ALLOWED'},403,origin);
+    if(table==='church_registry'||table==='church_registry_events'){
+      const id=uuidOrNull(url.searchParams.get('id')||url.searchParams.get('member_id'));
+      let reg;
+      try{
+        reg=id
+          ?await rpc('church_registry_get',{p_church_slug:CHURCH_SLUG,p_id:id,p_actor:identity.id})
+          :await rpc('church_registry_list',{p_church_slug:CHURCH_SLUG,p_query:String(url.searchParams.get('q')||'').slice(0,80)||null,p_status:eqValue(url.searchParams.get('status'))||null,p_limit:Number(url.searchParams.get('limit')||500)});
+      }catch(error){return json({error:String(error?.message||error)},503,origin);}
+      if(!reg.ok)return proxyResponse(reg,origin);
+      const data=await reg.json().catch(()=>null);
+      if(id)return json(table==='church_registry_events'?(data?.events||[]):data,200,origin);
+      if(table==='church_registry_events')return json({error:'MEMBER_ID_REQUIRED'},400,origin);
+      return json(Array.isArray(data)?data:[],200,origin);
+    }
     const financeTable=['church_donors','church_offerings','church_ledger_entries','church_receipt_requests'].includes(table);
     const attendanceTable=table==='church_attendance';
     const attendanceSummaryTable=table==='church_attendance_summary';
@@ -258,6 +298,19 @@ Deno.serve(async req=>{
     let updated;try{updated=await rpc('church_event_update',{p_church_slug:CHURCH_SLUG,p_id:id,p_payload:payload,p_actor:identity.id});}catch(error){return json({error:String(error?.message||error)},503,origin);}
     if(!updated.ok)return proxyResponse(updated,origin);
     const row=await updated.json().catch(()=>null);return json(row?[row]:[],200,origin);
+  }
+  if(table==='church_registry'){
+    if(req.method==='PATCH'){const id=uuidOrNull(url.searchParams.get('id'));if(!id)return json({error:'MEMBER_ID_REQUIRED'},400,origin);payload.id=id;}
+    else if(req.method==='POST')delete payload.id;
+    let saved;try{saved=await rpc('church_registry_upsert',{p_church_slug:CHURCH_SLUG,p_payload:payload,p_actor:identity.id});}catch(error){return json({error:String(error?.message||error)},503,origin);}
+    if(!saved.ok)return proxyResponse(saved,origin);
+    const row=await saved.json().catch(()=>null);return json(row?[row]:[],req.method==='POST'?201:200,origin);
+  }
+  if(table==='church_registry_events'){
+    if(req.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405,origin);
+    let added;try{added=await rpc('church_registry_event_add',{p_church_slug:CHURCH_SLUG,p_payload:payload,p_actor:identity.id});}catch(error){return json({error:String(error?.message||error)},503,origin);}
+    if(!added.ok)return proxyResponse(added,origin);
+    const row=await added.json().catch(()=>null);return json(row?[row]:[],201,origin);
   }
   if(req.method==='PATCH'){
     if(table!=='church_receipt_requests')return json({error:'PATCH_NOT_ALLOWED'},405,origin);

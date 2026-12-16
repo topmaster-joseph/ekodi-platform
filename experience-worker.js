@@ -2,6 +2,7 @@ import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { projectValue } from './secure-projection.js';
 import { EXPERIENCE_META, getExperienceCatalog } from './experience-catalog.js';
 import { DEVELOPER_PORTAL_META, PUBLIC_CONFORMANCE_CONTRACT } from './developer-public-contract.js';
+import { isGongbangPath, handleGongbang } from './gongbang-surface.js';
 
 const EXPERIENCE_HOST='exp.ekodi.kr';
 const LEGACY_EXPERIENCE_HOST='try.ekodi.kr';
@@ -61,6 +62,8 @@ function developerHealth(){return {
 export default {
   async fetch(request,env){
     const url=new URL(request.url);const host=resolvedHost(request);const path=url.pathname.replace(/\/+$/,'')||'/';
+    // 에코디공방 is mounted at ekodi.kr/gongbang (preservePrefix) on this shared runtime.
+    if(host!==DEVELOPER_HOST&&isGongbangPath(url.pathname))return handleGongbang(request,env,{json,htmlAsset,staticAsset,withHeaders,PUBLIC_CACHE});
     if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'read_only_public_surface'},405);
     if(host===LEGACY_EXPERIENCE_HOST)return canonicalExperienceRedirect(request);
 

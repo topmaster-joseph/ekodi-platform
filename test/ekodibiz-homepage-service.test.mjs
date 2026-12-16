@@ -55,7 +55,7 @@ test('9900 is the actual tax-inclusive monthly entry cost without any commitment
 
 
 test('audience choices make the entry plan available to people, institutions and groups with two required fields', () => {
-  assert.deepEqual(HOMEPAGE_AUDIENCES.map(a => a.id), ['personal', 'business', 'institution', 'community', 'organization', 'event']);
+  assert.deepEqual(HOMEPAGE_AUDIENCES.map(a => a.id), ['personal', 'business', 'institution', 'church', 'community', 'organization', 'event']);
   const html = ekodiBizHomepageServiceHtml();
   for (const a of HOMEPAGE_AUDIENCES) {
     assert.ok(html.includes(a.name));
@@ -138,7 +138,7 @@ test('page shows type tabs with features and the live calculator', () => {
 
 test('tab recommended prices come from the same estimator', () => {
   const html = ekodiBizHomepageServiceHtml();
-  const expect = { franchise: 24900, brand: 29900, food: 24900, build: 29900, service: 24900, farm: 49900, nonprofit: 13900 };
+  const expect = { franchise: 24900, brand: 29900, food: 24900, build: 29900, service: 24900, farm: 49900, church: 13900, nonprofit: 13900 };
   for (const t of HOMEPAGE_TYPES) {
     const m = est(P, { contract: '12', ...t.preset }).monthly;
     assert.equal(m, expect[t.id], t.id);
@@ -191,3 +191,89 @@ test('form submission contract matches the shared contact API', async () => {
 });
 
 
+
+test('service page states the done-for-you value and links live EKODI showcase sites', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-value-line/);
+  assert.match(html, /직접 만들지 않으셔도 됩니다/);
+  assert.match(html, /data-homepage-showcase/);
+  for (const href of ['/bbqcg', '/church', '/mnubiz']) assert.ok(html.includes(`href="${href}"`), href);
+  assert.match(html, /예약\/견적 신청 \(월 5,000원 · S3·S4는 기본 포함\)/);
+});
+
+test('service page publishes the process and church features benchmarked on 2026-12-09', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-process/);
+  assert.equal((html.match(/<li><strong>/g) || []).length >= 6, true);
+  assert.match(html, /설교 영상 유튜브 연결/);
+  assert.match(html, /기존 홈페이지 자료 이전 상담/);
+});
+
+test('maintenance scope is published with fixed monthly edit counts', async () => {
+  const { HOMEPAGE_MAINTENANCE } = await import('../ekodibiz-homepage-service-page.js');
+  assert.deepEqual({ ...HOMEPAGE_MAINTENANCE.monthlyEdits }, { S1: 1, S2: 3, S3: 5, S4: 10 });
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-maintenance/);
+  assert.match(html, /월 10회/);
+  assert.match(html, /쓰지 않은 수정 횟수는 다음 달로 넘어가지 않습니다/);
+});
+
+test('2027 new-year event waives the logo only for annual sign-ups inside the window', () => {
+  const inWindow = Date.parse('2027-01-10T12:00:00+09:00');
+  const after = Date.parse('2027-03-01T00:00:01+09:00');
+  const a = est(P, { plan: 'S1', contract: 'annual', logo: true, now: inWindow });
+  assert.equal(a.setup, 0); assert.equal(a.events.length, 1);
+  const m = est(P, { plan: 'S1', contract: 'monthly', logo: true, now: inWindow });
+  assert.equal(m.setup, 50000); assert.equal(m.events.length, 0);
+  const late = est(P, { plan: 'S1', contract: 'annual', logo: true, now: after });
+  assert.equal(late.setup, 50000);
+  const noLogo = est(P, { plan: 'S1', contract: 'annual', now: inWindow });
+  assert.equal(noLogo.setup, 0); assert.equal(noLogo.events.length, 0);
+  assert.match(ekodiBizHomepageServiceHtml(), /data-homepage-event="newyear-2027"/);
+});
+
+test('warm redesign shows a phone preview with same-origin example photos and keeps visited links calm', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /class="hero hp-hero"/);
+  for (const img of ['/gongbang/img/food.webp', '/gongbang/img/market.webp', '/gongbang/img/class.webp']) assert.ok(html.includes(`src="${img}"`), img);
+  assert.match(html, /사진은 AI 연출 이미지/);
+  assert.match(html, /\.showcase-list a:visited\{color:var\(--text\)!important/);
+  assert.match(html, /data-hp-cta="apply"/);
+});
+
+test('church is a first-class homepage audience with per-plan church features (2026-12-10)', async () => {
+  const { HOMEPAGE_CHURCH_PLAN_FEATURES } = await import('../ekodibiz-homepage-service-page.js');
+  const church = HOMEPAGE_AUDIENCES.find((a) => a.id === 'church');
+  assert.equal(church.submitAs, 'community', 'stored under the existing DB audience');
+  assert.deepEqual(Object.keys(HOMEPAGE_CHURCH_PLAN_FEATURES), ['S1', 'S2', 'S3', 'S4']);
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /data-homepage-church-plans/);
+  assert.match(html, /audience:audience\(\)\.submitAs\|\|audience\(\)\.id/);
+  assert.match(html, /segment:audience\(\)\.id/);
+  assert.match(html, /대행 없음/);
+  for (const rows of Object.values(HOMEPAGE_CHURCH_PLAN_FEATURES)) for (const [, st] of rows) assert.ok(['auto', 'setup', 'planned'].includes(st));
+});
+
+test('footer keeps the registration number and address segments unbroken on narrow screens', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /<span class="fi">사업자등록번호 213-13-01959<\/span>/);
+  assert.match(html, /\.foot-info \.fi\{white-space:nowrap\}/);
+  assert.match(html, /@media\(max-width:640px\)\{\.foot-info \.fi\{display:block\}/);
+});
+
+test('plan cards describe each plan for the selected audience; no generic 9,900 sentence in the type guide', async () => {
+  const { HOMEPAGE_PLAN_FOR_AUDIENCE } = await import('../ekodibiz-homepage-service-page.js');
+  for (const a of HOMEPAGE_AUDIENCES) assert.deepEqual(Object.keys(HOMEPAGE_PLAN_FOR_AUDIENCE[a.id] || {}), ['S1', 'S2', 'S3', 'S4'], a.id);
+  const html = ekodiBizHomepageServiceHtml();
+  assert.ok(!html.includes('모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다'));
+  assert.match(html, /data-plan-for="S2"/);
+  assert.match(html, /planForAudience\(\);update\(\);/);
+  assert.match(html, /주보·설교 영상·교회 소식/);
+});
+
+test('plan card prices stay on one line without forcing the page wider on phones', () => {
+  const html = ekodiBizHomepageServiceHtml();
+  assert.match(html, /<b class="pc-price">9,900원<span class="per">\/월<\/span><\/b>/);
+  assert.match(html, /\.plan-grid \.plan-choice b\.pc-price\{white-space:nowrap\}/);
+  assert.match(html, /@media\(max-width:420px\)\{\.plan-grid \.plan-choice\{padding:10px 9px;gap:6px\}/);
+});

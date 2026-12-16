@@ -1,7 +1,18 @@
 name: EKODI Insurance · Production Green
 
 on:
+  # 운영 반영 게이트(AI-ORCHESTRATE-001)는 workflow_dispatch 에서 오케스트레이터 발급 브랜치를 요구한다.
+  # 입력이 없으면 main 으로 판단되어 항상 거부되므로, 발급 브랜치·작업 ID를 받아 게이트에 넘긴다.
   workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: Orchestrator-issued ai/<agent>/orch_<task-id> branch
+        required: true
+        type: string
+      release_task_id:
+        description: Verified EKODI orchestrator task ID
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -52,7 +63,15 @@ jobs:
       DATA_KEY: ${{ secrets.INSURANCE_PROD_DATA_KEY }}
       INTERNAL_TOKEN: ${{ secrets.INSURANCE_PROD_INTERNAL_TOKEN }}
       RATE_SALT: ${{ secrets.INSURANCE_PROD_RATE_SALT }}
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
     steps:
+      - name: Validate orchestrator release inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EKODI_RELEASE_BRANCH_REF" =~ ^ai/[a-zA-Z0-9._-]+/orch_[a-zA-Z0-9_-]+$ ]] || { echo '::error::release_branch_ref must be ai/<agent>/orch_<task-id>'; exit 1; }
+          [[ "$EKODI_RELEASE_BRANCH_REF" == *"/$EKODI_RELEASE_TASK_ID" ]] || { echo '::error::release_task_id must match the branch'; exit 1; }
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -167,9 +186,13 @@ jobs:
           test "$catalog_code" = 200
           grep -Fq '"enabled":false' /tmp/green-catalog.json
           grep -Fq '"reason":"compliance-gate"' /tmp/green-catalog.json
+          # The advisor profile is published once its identity/advertising gates pass
+          # (live since 2026-12-08): either a gated public profile or the not-public 404.
           advisor_code=$(curl -sS -o /tmp/green-advisor.json -w '%{http_code}' "$api/api/advisor/profile")
-          test "$advisor_code" = 404
-          grep -Fq 'advisor_profile_not_public' /tmp/green-advisor.json
+          if [ "$advisor_code" = 200 ]; then grep -Fq '"publishable":true' /tmp/green-advisor.json; else test "$advisor_code" = 404; grep -Fq 'advisor_profile_not_public' /tmp/green-advisor.json; fi
+          support_code=$(curl -sS -o /tmp/green-support.json -w '%{http_code}' "$api/api/support/content")
+          test "$support_code" = 200
+          grep -Fq '"ready":true' /tmp/green-support.json
 
           create_code=$(curl -sS -o /tmp/green-create.json -w '%{http_code}' -X POST "$api/api/consultations" \
             -H 'origin: https://ekodi-insurance-green.topmaster-joseph.workers.dev' \
@@ -241,20 +264,29 @@ jobs:
         run: |
           set -euo pipefail
           ui='https://ekodi-insurance-green.topmaster-joseph.workers.dev'
-          health=$(curl -fsS "$ui/health")
-          root=$(curl -fsS "$ui/")
-          advisor=$(curl -fsS "$ui/advisor")
-          bridge=$(curl -fsS "$ui/server-bridge.js")
+          # A freshly deployed workers.dev script can answer 404 for a few seconds
+          # (2026-12-08 runs); retry before judging the deployment.
+          fetch_ok(){ curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "$1"; }
+          health=$(fetch_ok "$ui/health")
+          root=$(fetch_ok "$ui/")
+          advisor=$(fetch_ok "$ui/advisor")
+          bridge=$(fetch_ok "$ui/server-bridge.js")
           admin_headers=$(curl -sS -D - -o /dev/null "$ui/admin")
-          printf '%s' "$health" | grep -Fq '"environment":"production"'
-          printf '%s' "$health" | grep -Fq '"mode":"production-cloudflare-d1-free"'
-          printf '%s' "$root" | grep -Fq 'EKODI Insurance'
-          printf '%s' "$advisor" | grep -Fq '보험설계사 개인 안내·상담 페이지'
-          if printf '%s' "$root" | grep -Fq 'STAGING'; then echo 'Staging label leaked into production Green HTML'; exit 1; fi
-          printf '%s' "$bridge" | grep -Fq 'ekodi-insurance-api-green.topmaster-joseph.workers.dev'
-          printf '%s' "$bridge" | grep -Fq 'serverConsultationPanel'
-          printf '%s' "$admin_headers" | grep -Eqi '^HTTP/.* 302'
-          printf '%s' "$admin_headers" | grep -Eqi '^location: https://admin\.ekodi\.kr/'
+          # Name every failed check instead of exiting on the first silent grep.
+          failed=0
+          # Here-strings, not printf|grep -q: with pipefail, grep -q exits on the first
+          # match and printf dies of SIGPIPE on large pages, failing a check that matched.
+          need(){ if grep -Eqi -- "$3" <<<"$2"; then echo "ok   - $1"; else echo "::error::Green UI check failed: $1"; failed=1; fi; }
+          need 'health environment=production' "$health" '"environment":"production"'
+          need 'health mode=production-cloudflare-d1-free' "$health" '"mode":"production-cloudflare-d1-free"'
+          need 'root page brand' "$root" 'EKODI Insurance'
+          need 'advisor page marker' "$advisor" '보험설계사 개인 안내·상담 페이지'
+          need 'bridge points at Green API' "$bridge" 'ekodi-insurance-api-green\.topmaster-joseph\.workers\.dev'
+          need 'bridge has consultation panel' "$bridge" 'serverConsultationPanel'
+          need 'admin answers 302' "$admin_headers" '^HTTP/.* 302'
+          need 'admin redirects to the central admin' "$admin_headers" '^location: https://ekodi\.kr/admin'
+          if grep -Fq 'STAGING' <<<"$root"; then echo '::error::Green UI check failed: staging label leaked into production HTML'; failed=1; fi
+          if [ "$failed" != 0 ]; then printf '%s\n' "$health" | head -c 600; echo; printf '%s\n' "$admin_headers" | head -5; exit 1; fi
           echo 'Production Green UI verified. No production custom domain was changed.'
 
       - name: Green readiness summary

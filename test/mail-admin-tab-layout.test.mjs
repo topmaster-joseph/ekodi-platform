@@ -60,3 +60,30 @@ test('mail admin tabs remain keyboard accessible and fit small mobile screens', 
   assert.match(html,/id="accountQuickAdd"/);
   assert.match(html,/addDetails\.scrollIntoView/);
 });
+
+// mail-admin-subtabs-20261210: sub-items of each primary tab open by tab buttons.
+test('mail admin sub-items are tab buttons under each primary tab', async () => {
+  const html=await mailAdminPage().text();
+  assert.match(html,/id="accountTabs" role="tablist"/);
+  assert.match(html,/function renderAccountTabs\(list\)/);
+  assert.match(html,/subTabs\('docs','문서 관리 세부 항목'/);
+  for(const label of ['발행 요청 대장','자동점검 규칙','직접 등록','알림 받기','도움말'])assert.match(html,new RegExp("label:'"+label+"'"));
+  assert.match(html,/subTabs\('setup','휴대폰 알림 세부 항목'/);
+  assert.match(html,/setupTabs\.select\('help'\)/);
+  assert.match(html,/\$\('panel-accounts'\)\.append\(\$\('agentAccess'\)\)/);
+  assert.match(html,/\.ma \.subpane\[hidden\]\{display:none\}/);
+});
+
+test('account tab buttons wrap to rows and duplicate names show the mailbox', async () => {
+  const html=await mailAdminPage().text();
+  assert.match(html,/\.ma \.subtabs\{display:flex;gap:6px;flex-wrap:wrap/);
+  assert.match(html,/dup\?nm\+' · '\+a\.emailAddress\.split\('@'\)\[0\]\+\(sameMail\?/);
+});
+
+// Guard: the served page's inline module script must parse (a stray newline broke it on 2026-12-10).
+test('mail admin inline script parses', async () => {
+  const html=await mailAdminPage().text();
+  const start=html.indexOf('<script type="module">')+'<script type="module">'.length;
+  const code=html.slice(start,html.indexOf('</script>',start)).replace(/^\s*import\{[^}]*\}from'[^']+';/m,'');
+  assert.doesNotThrow(()=>new Function('return async function(){'+code+'\n}'));
+});

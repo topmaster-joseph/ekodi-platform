@@ -14,7 +14,7 @@ test('CGMA self-service reuses protected storage binding and starts disabled',as
 test('self-service adapter validates canonical identity and reads only owned roster, never grants authority',async()=>{
  const control=await read('google-drive-storage-control.js');
  const start=control.indexOf('async function createCheonggyeRosterSelfService(');
- const end=control.indexOf('async function cheonggyeValues(',start);
+ const end=control.indexOf('const CHEONGGYE_ORIGINAL_FIRST_ROW',start);
  assert.ok(start>=0&&end>start);
  const s=control.slice(start,end);
  assert.ok(s.includes('/auth/v1/user'));

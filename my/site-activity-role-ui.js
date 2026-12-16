@@ -120,7 +120,8 @@ async function load(){
     sb.rpc('current_site_activity_contexts'),
     sb.rpc('current_site_access',{p_site_key:'admin'}),
   ]);
-  if(!activityResult.error)contexts=Array.isArray(activityResult.data)?activityResult.data:[];
+  // 최고관리자에게 모든 사이트에 붙는 플랫폼 권한 행(platform_admin_active)은 '내 활동'에 나열하지 않는다.
+  if(!activityResult.error)contexts=(Array.isArray(activityResult.data)?activityResult.data:[]).filter(row=>row?.platform_admin_active!==true);
   const admin=adminResult.data||{};
   adminAvailable=!adminResult.error&&admin.authenticated===true&&admin.status==='active'&&admin.role==='platform_admin';
   render();

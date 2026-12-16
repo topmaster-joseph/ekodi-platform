@@ -1,0 +1,95 @@
+name: Retire EKODI Public Subdomains Wave 3
+
+# 3차: AI 관문 호스트. 1차와 같은 모양이되, 한 가지만 다르다 — 실제 분리는
+# workflow_dispatch 로만 일어난다. main 으로의 병합은 계획 검증까지만 돌린다.
+# 문서나 설정을 고치다가 운영 도메인이 조용히 분리되는 일을 만들지 않기 위함이다.
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/retire-worker-custom-domains.mjs'
+      - 'scripts/retirement-origin-safety.mjs'
+      - 'config/retire-public-subdomains-wave3.json'
+      - 'wrangler.ai.release.toml'
+      - '.github/workflows/retire-public-subdomains-wave3.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/retire-worker-custom-domains.mjs'
+      - 'scripts/retirement-origin-safety.mjs'
+      - 'config/retire-public-subdomains-wave3.json'
+      - 'wrangler.ai.release.toml'
+      - '.github/workflows/retire-public-subdomains-wave3.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-public-subdomain-retirement-wave3
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Validate retirement plan
+        run: |
+          set -euo pipefail
+          node --check scripts/retire-worker-custom-domains.mjs
+          node --check scripts/retirement-origin-safety.mjs
+          node scripts/retire-worker-custom-domains.mjs --config config/retire-public-subdomains-wave3.json --dry-run
+      - name: Keep the release Worker free of public route declarations
+        run: |
+          set -euo pipefail
+          if grep -Fq '[[routes]]' wrangler.ai.release.toml || grep -Fq 'custom_domain = true' wrangler.ai.release.toml; then
+            echo 'Public custom-domain declaration remains in wrangler.ai.release.toml'
+            exit 1
+          fi
+      - name: Prove the canonical path does not depend on the retiring host
+        run: node --test test/retirement-origin-safety.test.mjs
+
+  retire:
+    # 분리는 최고관리자가 직접 실행할 때만 일어난다. 병합으로는 실행되지 않는다.
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Verify production credentials
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+      - name: Read Production Cloudflare quota Source of Truth
+        id: quota
+        run: node scripts/cloudflare-production-budget.mjs --output=cloudflare-production-quota.json
+      - name: Hold retirement while quota protection circuit is open
+        if: steps.quota.outputs.skip_nonessential == 'true'
+        run: |
+          echo "Cloudflare Production quota is in protect/exhausted state. Domain retirement is deferred without probing apex or changing Worker Domains."
+          {
+            echo "### Domain retirement deferred"
+            echo "- Quota state: **${{ steps.quota.outputs.state }}**"
+            echo "- Usage: **${{ steps.quota.outputs.percent }}%**"
+            echo "- Action: no apex probe, no detach, no retry"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Detach proven-safe public Worker domains with rollback
+        if: steps.quota.outputs.skip_nonessential != 'true'
+        env:
+          EKODI_CF_QUOTA_STATE: ${{ steps.quota.outputs.state }}
+        run: node scripts/retire-worker-custom-domains.mjs --config config/retire-public-subdomains-wave3.json

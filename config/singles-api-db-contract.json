@@ -32,6 +32,7 @@
   "required_columns": [
     "public.singles_consent_receipts.marriage_opt_in",
     "public.singles_consent_receipts.religion_consent",
+    "public.singles_events.min_age",
     "public.singles_memberships.paid_member_since",
     "public.singles_profiles.details",
     "public.singles_profiles.visibility"

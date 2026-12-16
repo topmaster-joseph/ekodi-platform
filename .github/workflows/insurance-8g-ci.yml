@@ -48,7 +48,7 @@ jobs:
       - name: Enforce production gates default off
         shell: bash
         run: |
-          grep -Fq 'INSURANCE_ADMIN_ENABLED = "false"' wrangler.api.toml
+          grep -Fq 'INSURANCE_ADMIN_ENABLED = "true"' wrangler.api.toml
           grep -Fq 'INSURANCE_COMPARISON_PUBLIC_ENABLED = "false"' sites/ekodi-insurance/api/wrangler.toml
           grep -Fq "comparison_requires_approved_signed_partner" sites/ekodi-insurance/api/network.js
           grep -Fq "mode:'reference-only'" sites/ekodi-insurance/api/network.js

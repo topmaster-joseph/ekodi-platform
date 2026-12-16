@@ -3,6 +3,8 @@ name: EKODI Constitution Check
 on:
   pull_request:
     branches: [main]
+    # labeled/unlabeled: adding `constitution-approved` re-runs the owner approval gate (CONSTITUTION-RELEASE-GATE-001).
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   push:
     branches: [main, development]
     paths:

@@ -38,7 +38,7 @@ test('church pastor worship is Sunday-only with original passage required before
 });
 test('My EKODI church meeting panel cannot write saturday; historic rows are not deleted',()=>{
   assert.match(my,/item\.kind==='sunday'/);
-  assert.match(my,/pack\.kind!=='sunday'/);
+  assert.doesNotMatch(my,/church_worship_materials\?on_conflict/,'My EKODI card never writes worship rows');
   assert.doesNotMatch(my,/state\.services=\[sunday,saturday\]/);
   assert.doesNotMatch(sql,/DELETE FROM public\.church_worship_materials/i);
 });

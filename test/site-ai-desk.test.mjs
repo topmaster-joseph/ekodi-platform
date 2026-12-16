@@ -35,7 +35,7 @@ const baseChrome = () => ({
 
 function harness({ admin = true, ai = null, connected = ['openai-api'] } = {}) {
   let chrome = baseChrome();
-  const calls = { escalations:[], invoked:0, puts:[] };
+  const calls = { escalations:[], builds:[], invoked:0, puts:[] };
   const deps = {
     resolveIdentity:async request => (request.headers.get('authorization') ? { email:'Admin@Ekodi.kr', subjectKey:'person:1' } : null),
     readChrome:async (_env, key) => (key === 'ekodi-church' ? structuredClone(chrome) : null),
@@ -48,6 +48,8 @@ function harness({ admin = true, ai = null, connected = ['openai-api'] } = {}) {
     connection:async () => ({ connected, preferred:'openai-api', vaultReady:true }),
     invokeAi:async (_env, _identity, input) => { calls.invoked += 1; calls.prompt = input.message; return ai ? ai(input) : { ok:false, code:'PERSONAL_AI_NOT_CONNECTED' }; },
     escalate:async (_env, payload) => { calls.escalations.push(payload); return `task_siteai_${payload.id}`; },
+    submitBuild:async (_env, payload) => { calls.builds.push(payload); return `task_siteai_build_${payload.id}`; },
+    scorecard:async () => null,
   };
   const env = { DB:d1(), ALLOWED_ORIGINS:'https://ekodi.kr' };
   const send = (path, { method = 'GET', body, auth = true, origin = 'https://ekodi.kr' } = {}) => {
@@ -186,10 +188,13 @@ test('out-of-scope requests go to central without spending AI calls', async () =
 
 test('AI-declared out-of-scope items are escalated alongside valid edits', async () => {
   const h = harness({ ai:() => ({ ok:true, provider:'openai-api', model:'m', text:JSON.stringify({ summary:'s', changes:[{ field:'footer.brand', value:'에코디 공동체' }], outOfScope:['메뉴 순서 변경'] }) }) });
-  const data = await (await h.send('/api/site-ai/proposals?site=ekodi-church', { method:'POST', body:{ instruction:'바닥글 이름과 메뉴 순서 바꿔' } })).json();
+  const data = await (await h.send('/api/site-ai/proposals?site=ekodi-church', { method:'POST', body:{ instruction:'바닥글 이름 바꾸고 순서도 정리해' } })).json();
   assert.equal(data.proposal.status, 'proposed');
   assert.deepEqual(data.proposal.outOfScope, ['메뉴 순서 변경']);
-  assert.equal(h.calls.escalations.length, 1);
+  // 메뉴는 이제 사이트 AI 범위(중앙 AI 검토) — 핵심 문제 에스컬레이션이 아니라 개발 과제로 간다.
+  assert.equal(h.calls.escalations.length, 0);
+  assert.equal(h.calls.builds.length, 1);
+  assert.ok(data.proposal.escalationTaskId.startsWith('task_siteai_build_'));
 });
 
 test('no personal AI connected → clear connect guidance, no EKODI paid fallback', async () => {

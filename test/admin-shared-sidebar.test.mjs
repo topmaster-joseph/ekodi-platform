@@ -141,7 +141,7 @@ test('Operations, releases, devices and finance have distinct visible submenus',
     "id: 'system', group: 'ops', labels: { ko: '시스템 구조', en: 'System Structure' }, sections: ['architecture', 'maturity']",
     "id: 'infra', group: 'ops', labels: { ko: '실행 인프라', en: 'Execution Infrastructure' }, sections: ['devices', 'pos-agent']",
     "id: 'control', group: 'ai', labels: { ko: 'AI 운영센터', en: 'AI Operations Center' }, sections: ['aiops']",
-    "id: 'revenue', group: 'finance', labels: { ko: '결제·정산', en: 'Payments & Settlement' }, sections: ['finance']",
+    "id: 'revenue', group: 'finance', labels: { ko: '결제·정산', en: 'Payments & Settlement' }, sections: ['finance', 'paylink']",
     "id: 'usage', group: 'finance', labels: { ko: '사용량·비용', en: 'Usage & Cost' }, sections: ['api-cost']",
   ]) assert.ok(registry.includes(marker), marker);
   for (const id of ['health','site-health','deployments','aiops','devices','pos-agent','api-cost','architecture','maturity']) {
@@ -213,11 +213,11 @@ test('internal operational capabilities stay off the global work areas as direct
 });
 
 test('shared menu ES modules are published and cache-busted with the admin release', () => {
-  assert.match(postbuild, /sharedAdminMenuModules = \['admin-menu-registry\.js', 'admin-service-handoffs\.js', 'admin-service-catalog\.js', 'admin-sidebar\.js', 'admin-menu-runtime\.js', 'ekodibiz-admin-registry\.js', 'platform-maturity-admin\.js', 'admin-menu-templates\.js'\]/);
+  assert.match(postbuild, /sharedAdminMenuModules = \['admin-menu-registry\.js', 'admin-service-handoffs\.js', 'admin-service-catalog\.js', 'admin-sidebar\.js', 'admin-menu-runtime\.js', 'ekodibiz-admin-registry\.js', 'platform-maturity-admin\.js', 'admin-menu-templates\.js', 'admin-governance-policy\.js'\]/);
   assert.match(postbuild, /copyFile\(`\$\{root\}\$\{asset\}`, `\$\{dist\}\$\{asset\}`\)/);
   assert.match(postbuild, /\.\.\.sharedAdminMenuModules/);
   assert.match(postbuild, /moduleImportVersions = new Map/);
-  assert.match(postbuild, /\['admin-menu-registry\.js', \['admin-service-handoffs\.js', 'admin-design-engine\.js', 'platform-maturity-admin\.js', 'admin-menu-templates\.js'\]\]/);
+  assert.match(postbuild, /\['admin-menu-registry\.js', \['admin-service-handoffs\.js', 'admin-design-engine\.js', 'platform-maturity-admin\.js', 'admin-menu-templates\.js', 'admin-governance-policy\.js'\]\]/);
   assert.match(postbuild, /\['admin-service-handoffs\.js', \['admin-service-catalog\.js'\]\]/);
   assert.match(postbuild, /`\.\/\$\{imported\}\?v=\$\{assetVersion\}`/);
 });

@@ -49,8 +49,11 @@ function publicLinks(region){
 
 function baseStyle(){
   return `<style>
+:root{color-scheme:only light}
   :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans KR","Segoe UI",sans-serif;color:#16312a;background:#f4efe4;--local:#22634d;--local-dark:#174837;--local-soft:#e6f1eb;--paper:#fffdf8;--sand:#f4efe4;--ink:#16312a;--muted:#52645e;--line:#d8dfd9;--clay:#b85828}
-  *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--sand);color:var(--ink);word-break:keep-all;overflow-wrap:break-word}a{color:inherit}
+  *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--sand);color:var(--ink);word-break:keep-all;overflow-wrap:break-word}
+/* Admin routes get the shared dark admin shell; keep this light design's ink (owner report 2026-12-11). */
+main{color:var(--ink)}a{color:inherit}
   .site-header{width:100%;background:rgba(255,253,248,.97);border-bottom:1px solid var(--line)}
   .site-header__inner{width:min(1120px,calc(100% - 28px));min-height:66px;margin:0 auto;display:flex;align-items:center;gap:18px}
   .site-brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:900;letter-spacing:-.03em}.site-brand__mark{display:grid;place-items:center;width:34px;height:34px;border-radius:12px;background:var(--local);color:#fff;font-size:15px}.site-brand__text{font-size:18px}
@@ -134,7 +137,8 @@ function document(region,title,body,admin=false,canonicalPath=null){
   const footer=admin?'':renderEkodiUserFooter();
   const path=admin?'':(canonicalPath===null?String(region.publicPath||''):String(canonicalPath||''));
   const canonical=path?`<link rel="canonical" href="https://ekodi.kr${esc(path)}"><meta property="og:url" content="https://ekodi.kr${esc(path)}">`:'';
-  return `<!doctype html><html lang="ko" data-ekodi-site-subject="${esc(region.siteSubject)}" data-ekodi-local-region="${esc(region.id)}" data-ekodi-region-surface="${surface}" data-ekodi-site-experience="local-conversational-adaptive-v1" data-ekodi-personalization="progressive-consent"${authAttrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${canonical}${baseStyle()}</head><body>${chrome}${body}${footer}${scripts}</body></html>`;
+  return `<!doctype html><html lang="ko" data-ekodi-site-subject="${esc(region.siteSubject)}" data-ekodi-local-region="${esc(region.id)}" data-ekodi-region-surface="${surface}" data-ekodi-site-experience="local-conversational-adaptive-v1" data-ekodi-personalization="progressive-consent"${authAttrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="only light"><title>${esc(title)}</title>${canonical}${baseStyle()}</head><body>${chrome}${body}${footer}${scripts}</body></html>`;
 }
 
 function publicCard(item){
@@ -243,9 +247,14 @@ export function localRegionNotFoundPage(region,{admin=false,path=''}={}){
   return new Response(document(region||{brand,siteSubject:'local-cheonggye',id:'local:cheonggye'},`페이지 없음 | ${brand}`,body,admin,''),{status:404,headers:headers('local-region-not-found',{userChrome:!admin})});
 }
 
+export const REGION_ADMIN_CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; img-src 'self' data: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 function headers(route,{userChrome=false}={}){
   const result={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','x-ekodi-route':route,'x-ekodi-site-experience':'local-conversational-adaptive-v1'};
   if(userChrome)result['x-ekodi-user-chrome']='v1';
+  // Regional admin pages exchange the EKODI login handoff with Supabase Auth in the browser
+  // (local-region-admin-auth.js). Without this origin the shell's default connect-src 'self'
+  // blocks the exchange and every login ends in "인증 확인 실패" (owner report 2026-12-09).
+  if(/admin/.test(route))result['content-security-policy']=REGION_ADMIN_CSP;
   return result;
 }
 

@@ -1,5 +1,7 @@
 import { handleInsuranceNetwork, linkAdvisorConsultation, networkReady } from './network.js';
+import { handleSupportContent } from './support-content.js';
 import { linkConsultationAffiliation } from './practice.js';
+import { handleObligations, recordDueReminders } from './obligations.js';
 const DEFAULT_ORIGINS = [
   'https://ins.ekodi.kr',
   'https://ekodi-insurance-staging.ekodi-development.workers.dev'
@@ -292,6 +294,9 @@ export default {
     }
     if (!env.DB) return json({ error: 'Insurance D1 데이터베이스 연결이 없습니다.' }, 503, origin, env);
 
+    const supportResult = await handleSupportContent(request, env);
+    if (supportResult) return json(supportResult.body, supportResult.status, origin, env);
+
     const networkResult = await handleInsuranceNetwork(request, env);
     if (networkResult) return json(networkResult.body, networkResult.status, origin, env);
 
@@ -319,6 +324,8 @@ export default {
 
     if (url.pathname.startsWith('/api/internal/')) {
       if (!internalAuthorized(request, env)) return json({ error: 'Internal admin authorization required.' }, 401, origin, env);
+      const obligationResult = await handleObligations(request, env);
+      if (obligationResult) return json(obligationResult.body, obligationResult.status, origin, env);
       if (request.method === 'GET' && url.pathname === '/api/internal/consultations') return json(await listConsultations(url, env), 200, origin, env);
       const detail = url.pathname.match(/^\/api\/internal\/consultations\/(con_[a-f0-9-]+)$/i);
       if (request.method === 'GET' && detail) {
@@ -340,5 +347,6 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(cleanupExpired(env));
+    ctx.waitUntil(recordDueReminders(env).catch((error) => console.error('insurance obligation reminders', error?.message || error)));
   }
 };

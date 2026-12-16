@@ -191,3 +191,51 @@ test('the sign page is a no-login, noindex page and the admin screen exposes pri
   const page2 = cooperativePage(jubilee, 'admin');
   assert.match(page2, /\/jubilee\/assets\/app\.js/);
 });
+
+test('filing list follows the Muan county guidance and old saved projects gain the new items', async t => {
+  const { COOP_DOCUMENTS, COOP_FILING_OFFICE } = await import('../cooperative-registry.js');
+  assert.deepEqual(COOP_DOCUMENTS.map(([key]) => key), ['report', 'charter', 'notice', 'minutes', 'officers', 'plan', 'budget', 'capital', 'founders', 'infoconsent']);
+  assert.equal(COOP_FILING_OFFICE.phone, '061-450-5743');
+  const state = cooperativeInitialState(jubilee);
+  const report = cooperativeDocumentHtml(jubilee, state, 'report');
+  for (const [key, label] of COOP_DOCUMENTS) if (key !== 'report') assert.ok(report.includes(label.replace(/[()]/g, m => m)), 'report lists ' + key);
+  assert.match(report, /무안군청 일자리팀/);
+  const consent = cooperativeDocumentHtml(jubilee, state, 'infoconsent', { founderId: state.founders[0].id });
+  assert.match(consent, /행정정보 공동이용 사전동의서/);
+  assert.equal((consent.match(/print-page/g) || []).length, 1);
+
+  const { f, call } = setup(t);
+  const legacy = cooperativeInitialState(jubilee);
+  legacy.documents = Object.fromEntries(['charter', 'notice', 'minutes', 'officers', 'plan', 'budget', 'capital', 'founders'].map(k => [k, { status: 'reviewed', note: '이전 저장' }]));
+  f.sqlite.prepare('UPDATE cooperative_projects SET snapshot_json = ? WHERE workspace_id = ?').run(JSON.stringify(legacy), jubilee.workspaceId);
+  const loaded = await (await call(jubilee, '/project', { token: 'owner' })).json();
+  assert.equal(loaded.state.documents.report.status, 'pending');
+  assert.equal(loaded.state.documents.infoconsent.status, 'pending');
+  assert.equal(loaded.state.documents.charter.status, 'reviewed', 'earlier progress is kept');
+});
+
+test('administrators attach evidence such as the posted notice photo; members cannot', async t => {
+  const { f, call, bucket } = setup(t);
+  const attach = (token, key, bytes, origin = 'https://ekodi.kr') => {
+    const form = new FormData();
+    form.append('documentKey', key); form.append('note', '사무소 게시판 게시'); form.append('file', new Blob([bytes]), 'photo.png');
+    return call(jubilee, '/attachments', { token, method: 'POST', raw: form, headers: { origin } });
+  };
+  assert.equal((await attach('member', 'notice', PNG)).status, 403);
+  assert.equal((await attach('owner', 'notice', PNG, 'https://evil.example')).status, 403);
+  assert.equal((await attach('owner', 'nothing', PNG)).status, 400);
+  assert.equal((await attach('owner', 'notice', Buffer.from('<svg>' + ' '.repeat(200) + '</svg>'))).status, 415);
+  const done = await attach('owner', 'notice', PNG);
+  assert.equal(done.status, 201);
+  const { request: row } = await done.json();
+  assert.equal(row.attachment, true);
+  assert.equal(row.documentKey, 'notice');
+  const list = (await (await call(jubilee, '/signatures', { token: 'owner' })).json()).requests;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].message, '사무소 게시판 게시');
+  const file = await call(jubilee, `/signatures/${row.id}/file`, { token: 'owner' });
+  assert.deepEqual(new Uint8Array(await file.arrayBuffer()), PNG);
+  assert.equal(bucket.objects.size, 1);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) n FROM workspace_documents WHERE tenant_slug = 'jubilee-distribution'").get().n, 1);
+  assert.equal((await call(jubilee, `/signatures/${row.id}/reissue`, { token: 'owner', method: 'POST', body: {} })).status, 400, 'an attachment has no link to reissue');
+});

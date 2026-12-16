@@ -13,7 +13,7 @@ await copyFile(`${root}admin-perf-diagnostics.js`, `${dist}admin-perf-diagnostic
 
 // The left navigation is a shared ES-module surface. Publish its registry, renderer and
 // locale/access runtime together so every admin page can import the same menu contract.
-const sharedAdminMenuModules = ['admin-menu-registry.js', 'admin-service-handoffs.js', 'admin-service-catalog.js', 'admin-sidebar.js', 'admin-menu-runtime.js', 'ekodibiz-admin-registry.js', 'platform-maturity-admin.js', 'admin-menu-templates.js'];
+const sharedAdminMenuModules = ['admin-menu-registry.js', 'admin-service-handoffs.js', 'admin-service-catalog.js', 'admin-sidebar.js', 'admin-menu-runtime.js', 'ekodibiz-admin-registry.js', 'platform-maturity-admin.js', 'admin-menu-templates.js', 'admin-governance-policy.js'];
 await Promise.all(sharedAdminMenuModules.map(asset => copyFile(`${root}${asset}`, `${dist}${asset}`)));
 
 // Keep the first-path demand router below its hard byte budget. Source remains readable;
@@ -152,6 +152,9 @@ const staticVersionInputs = [
   'admin-perf-diagnostics.js',
   'search-visibility-admin.js',
   'promotion-status-admin.js',
+  'site-channel-boards-admin.js',
+  'channel-status-board-ui.js',
+  'channel-center-tabs-ui.js',
 ];
 function normalizeVersionedAdminAsset(value) {
   const asset = String(value || '').split(/[?#]/)[0].replace(/^\.\//, '').replace(/^\//, '').replace(/^admin\//, '');
@@ -234,7 +237,7 @@ await writeFile(shellPath, compactShell);
 // with a five-minute-old menu registry after a deployment.
 const moduleImportVersions = new Map([
   ['admin-menu-layout.js', ['admin-menu-registry.js', 'admin-sidebar.js', 'admin-menu-runtime.js', 'admin-site-chrome.js']],
-  ['admin-menu-registry.js', ['admin-service-handoffs.js', 'admin-design-engine.js', 'platform-maturity-admin.js', 'admin-menu-templates.js']],
+  ['admin-menu-registry.js', ['admin-service-handoffs.js', 'admin-design-engine.js', 'platform-maturity-admin.js', 'admin-menu-templates.js', 'admin-governance-policy.js']],
   ['admin-service-handoffs.js', ['admin-service-catalog.js']],
   ['admin-sidebar.js', ['admin-menu-registry.js']],
   ['admin-menu-runtime.js', ['admin-menu-registry.js', 'ekodibiz-admin-registry.js']],

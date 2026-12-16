@@ -13,10 +13,10 @@ test('전자문서 menu lives in the CGMA admin shell at /cgma/admin/edocs', asy
   const script = await (await workspaceAdminScript()).text();
   assert.match(script, /\['edocs','전자문서 · 서명'\]/);
   assert.match(script, /dedicated\.add\('edocs'\)/);
-  assert.match(script, /workspace==='cgma'&&section==='edocs'\)return cgmaEdocAdmin\(\)/);
+  assert.match(script, /if\(section==='edocs'\)return cgmaEdocAdmin\(\)/, 'every site opens its own 전자문서 screen');
   assert.match(script, /edocs:POLICY\.capabilities\.access/);
   assert.match(script, /\/cgma\/admin\/assets\/cgma-edoc-admin\.js/);
-  assert.match(script, /mountCgmaEdocAdmin\(\{root:\$\('mainPanel'\),summaryRoot:\$\('summaryCards'\),getToken:accessToken,state\}\)/);
+  assert.match(script, /mountCgmaEdocAdmin\(\{root:\$\('mainPanel'\),summaryRoot:\$\('summaryCards'\),getToken:accessToken,state,workspace,orgLabel:workspaceLabel\(\)\}\)/);
 });
 
 test('menu visibility matches the server-side authority exactly', () => {
@@ -79,10 +79,58 @@ test('CGMA left menu: service settings precedes common and site-specific menus c
     const nav = navFor('cgma', profile);
     assert.equal(nav[0][0], '업무메뉴', profile);
     assert.equal(nav.length, 1, profile);
-    for(const key of ['edocs','member','applications','booths','festival','market-oversight','petitions','ip-archive','education-survey'])
+    for(const key of ['edocs','member','booths','festival','market-oversight','petitions','ip-archive','education-survey'])
       assert.ok(nav[0][1].includes(key),key);
+    // 2026-12-06: '정회원 신청 승인' is a tab inside '상인회 명단관리', not a separate menu.
+    assert.ok(!nav[0][1].includes('applications'),'applications merged into member');
   }
   assert.equal(navFor('ekodimission', 'delegated-manager')[0][0], '업무메뉴');
   const hidden=navFor('cgma','local',key=>key!=='edocs');
   assert.ok(!hidden.flatMap(bucket=>bucket[1]).includes('edocs'), 'per-tenant visibility must filter site-specific menus');
+});
+
+test('every site admin menu carries 전자문서 · 서명 next to 문서함, and the module talks only to that site\'s API', async () => {
+  const s = await (await workspaceAdminScript()).text();
+  const cut = (from, to) => { const i = s.indexOf(from), j = s.indexOf(to, i); assert.ok(i >= 0 && j > i, `missing ${from}`); return s.slice(i, j); };
+  const block = cut('const isBizWorkspace=', 'const adminHubScopes=') + cut('function groupsForRole(', 'function renderSecondaryNav(') + cut('function dedicatedSections(', 'function renderNav(');
+  const navFor = (workspace, profile) => new Function('workspace', 'service', 'workspaceRole', 'navigationProfile', 'canSection', 'mallLocalGroups', 'serviceMenuVisible', `${block}; return navBucketsForRole;`)(
+    workspace, '', 'manager', () => profile, () => true, [], () => true)('manager').flatMap(b => b.items.map(([key]) => key));
+  for (const workspace of ['ekodimission', 'ekodibiz', 'ekodilab', 'mnubiz', 'jubilee-distribution', 'some-new-site'])
+    for (const profile of ['delegated-manager', 'local']) {
+      const keys = navFor(workspace, profile);
+      assert.ok(keys.includes('edocs'), `${workspace}/${profile}`);
+      assert.equal(keys.indexOf('edocs') + 1, keys.indexOf('documents'), `${workspace}/${profile}: 전자문서 sits right before 문서함`);
+    }
+  const { CHURCH_ADMIN_MENU } = await import('../church-admin-navigation.js');
+  const office = CHURCH_ADMIN_MENU.find(group => group.id === 'office');
+  assert.ok(office.tabs.some(tab => tab.key === 'edocs' && tab.owner === 'workspace' && tab.capability === 'access'), '교회 관리자 메뉴');
+  const { isChurchPastorAdminPath } = await import('../church-pastor-admin-page.js');
+  assert.equal(isChurchPastorAdminPath('/ekodichurch/admin/edocs'), false, 'served by the workspace admin shell, not the pastor page');
+  assert.equal(isWorkspaceAdminPathShape('/ekodimission/admin/edocs'), true);
+  const { edocApiBase } = await import('../cgma-edoc-admin.js');
+  assert.equal(edocApiBase('cgma'), '/api/cgma/edocs');
+  assert.equal(edocApiBase('ekodichurch'), '/api/workspace-edocs/ekodichurch');
+  assert.equal(edocApiBase('../x'), '/api/cgma/edocs', 'never builds an arbitrary path');
+  const module = await read('cgma-edoc-admin.js');
+  assert.match(module, /fetch\(\(options\.absolute\?'':apiBase\)\+path/, 'site API by default; only the platform overview/plan calls are absolute');
+  assert.match(signRequestText({ doc_no: 'EKODICHURCH-2026-0001', title: '제직회 회의록' }, [], '에코디교회'), /^\[에코디교회 전자서명 요청\]/);
+});
+
+test('휴대폰: 전자문서 화면은 화면 폭을 넘지 않고, 사이트 이름이 주소 대신 표시된다', async () => {
+  const css = await read('cgma-edoc-admin.css');
+  assert.match(css, /\.cgma-edoc\{display:grid;gap:14px;grid-template-columns:minmax\(0,1fr\);min-width:0;max-width:100%\}/, 'a wide table never widens the page (grid min-content)');
+  assert.match(css, /\.cgma-edoc>\*\{min-width:0\}/);
+  assert.match(css, /\.cgma-edoc-status:empty\{display:none\}/);
+  const s = await read('workspace-admin-page.js');
+  assert.match(s, /'ekodichurch':'에코디교회'/);
+  assert.match(s, /function revealActiveAdminTab\(\)/);
+});
+
+test('최고관리자는 전자문서 화면에서 모든 사이트 현황을 보고 등급을 바꾸며 각 사이트 화면으로 들어간다', async () => {
+  const js = await read('cgma-edoc-admin.js');
+  assert.match(js, /async function showOverview\(\)/);
+  assert.match(js, /request\(WORKSPACE_API\+'overview',\{absolute:true\}\)/);
+  assert.match(js, /if\(plan\.can_change\)\{\n      children\.push\(button\('전체 사이트 현황'/, '버튼은 최고관리자(등급 변경 권한)에게만');
+  assert.match(js, /\$\{WORKSPACE_API\}\$\{encodeURIComponent\(site\.tenant\)\}\/plan/);
+  assert.match(js, /attrs:\{href:site\.admin_path\}/);
 });

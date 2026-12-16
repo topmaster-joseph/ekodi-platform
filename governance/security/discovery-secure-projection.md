@@ -51,7 +51,7 @@ The production Cloudflare policy is guarded and continuously reconcilable from `
 - Search behavior remains allowed.
 - Training behavior is blocked.
 - User-initiated AI retrieval is allowed on public paths only (robots.txt governs it; Cloudflare `ai_user` does not block it). Autonomous agent behavior is blocked by default.
-- Legacy AI crawler protection remains enabled.
+- Legacy blanket AI bot blocking stays off; granular `ai_training=block` blocks training while approved user-initiated retrieval stays reachable.
 - Cloudflare-managed robots/Bot Preference Sync remain disabled because EKODI owns the generated robots policy.
 - A global verified-bot block is treated as a conflict and causes the policy enforcer to fail closed instead of falsely claiming SEO/AEO reachability.
 

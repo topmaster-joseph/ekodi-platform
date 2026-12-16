@@ -1,0 +1,3 @@
+2026-12-14 ekodi-church#261 homepage link-preview (Open Graph) tags
+2026-12-15 ekodi-church#263 찬양 담당자 전용 링크 (praise/, 준비실 패널) source c9225e5
+2026-12-15 ekodi-church#265 예배 순서 탭·날짜별 순서지 보기·초안 자동 생성 source 3de75d3

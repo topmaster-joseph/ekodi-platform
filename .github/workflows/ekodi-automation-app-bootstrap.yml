@@ -1,0 +1,56 @@
+name: EKODI Automation App Bootstrap
+
+# EKODI-AUTOMATION-APP-001 (owner decision 2026-12-06): finish the GitHub App manifest flow.
+# The owner creates the read-only "EKODI automation reader" app with one click; GitHub returns a
+# one-time code (valid 1 hour). This workflow exchanges the code for the app id and private key
+# and stores them as `production` environment secrets. The key is never printed.
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_code:
+        description: GitHub App manifest code from the redirect URL (?code=...)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-automation-app-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    env:
+      GH_ADMIN_TOKEN: ${{ secrets.EKODI_GITHUB_ADMIN_TOKEN }}
+      MANIFEST_CODE: ${{ inputs.manifest_code }}
+    steps:
+      - name: Exchange the manifest code and store the app credentials
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -n "$GH_ADMIN_TOKEN" || { echo '::error::EKODI_GITHUB_ADMIN_TOKEN missing; nothing was changed'; exit 2; }
+          code="$(printf '%s' "$MANIFEST_CODE" | sed -E 's/.*[?&]code=([^&#]+).*/\1/' | tr -cd 'A-Za-z0-9_-')"
+          test -n "$code" || { echo '::error::manifest code is empty'; exit 2; }
+          out="$RUNNER_TEMP/app.json"
+          status="$(curl --silent --show-error --output "$out" --write-out '%{http_code}' -X POST \
+            -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "https://api.github.com/app-manifests/$code/conversions")"
+          if [ "$status" != "201" ]; then
+            echo "::error title=Manifest code refused::GitHub answered HTTP $status (codes expire after 1 hour and work once). Create the app again."; rm -f "$out"; exit 3
+          fi
+          id="$(jq -r '.id' "$out")"; slug="$(jq -r '.slug' "$out")"
+          jq -r '.pem' "$out" > "$RUNNER_TEMP/app.pem"; chmod 600 "$RUNNER_TEMP/app.pem"; rm -f "$out"
+          grep -q 'PRIVATE KEY' "$RUNNER_TEMP/app.pem" || { echo '::error::no private key in the conversion response'; exit 3; }
+          printf '%s' "$id" | GH_TOKEN="$GH_ADMIN_TOKEN" gh secret set EKODI_AUTOMATION_APP_ID --repo "$GITHUB_REPOSITORY" --env production >/dev/null
+          GH_TOKEN="$GH_ADMIN_TOKEN" gh secret set EKODI_AUTOMATION_APP_PRIVATE_KEY --repo "$GITHUB_REPOSITORY" --env production < "$RUNNER_TEMP/app.pem" >/dev/null
+          rm -f "$RUNNER_TEMP/app.pem"
+          {
+            echo "### EKODI automation reader app stored"
+            echo "- App: \`$slug\` (id $id) — secrets EKODI_AUTOMATION_APP_ID / EKODI_AUTOMATION_APP_PRIVATE_KEY in \`production\` (values never printed)"
+            echo "- Next (owner, one click): install it on this repository → https://github.com/apps/$slug/installations/new"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "install_url=https://github.com/apps/$slug/installations/new"

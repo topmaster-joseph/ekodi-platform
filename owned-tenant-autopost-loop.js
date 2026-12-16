@@ -14,7 +14,18 @@ export const OWNED_TENANT_AUTOPOST_ROLLOUT = Object.freeze([
   Object.freeze({order:2,subjectType:'tenant',subjectKey:'jadam',name:'자담치킨 목포대점',templateId:'store_promo'}),
   Object.freeze({order:3,subjectType:'tenant',subjectKey:'pizzamaru',name:'피자마루 목포대점',templateId:'store_promo'}),
   Object.freeze({order:4,subjectType:'tenant',subjectKey:'yogurt',name:'요거트퍼플 목포대점',templateId:'store_promo'}),
+  // OWNED-SHORTS-AUTOPILOT-009 · 최고관리자 지시(2026-12-11): 꺼져 있던 직영 사이트도 특성별 쇼츠 자동 제작·업로드.
+  Object.freeze({order:5,subjectType:'tenant',subjectKey:'ekodi-church',name:'에코디교회',templateId:'devotional_daily',ownedDefault:true}),
+  Object.freeze({order:6,subjectType:'tenant',subjectKey:'ekodimission',name:'에코디선교회',templateId:'event_promo',ownedDefault:true}),
+  Object.freeze({order:7,subjectType:'tenant',subjectKey:'cgma',name:'청계면상인회',templateId:'event_promo',ownedDefault:true}),
 ]);
+
+// 쇼츠 공장(GitHub Actions)이 만든 영상 목록. 공개 저장소의 media/shorts 브랜치에만 두고 14일 뒤 지운다.
+export const SHORTS_MANIFEST_URL = 'https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/manifest.json';
+export function shortsAssetAllowed(value) {
+  try { const u = new URL(String(value||'')); return u.protocol==='https:' && u.hostname==='raw.githubusercontent.com' && /^\/topmaster-joseph\/ekodi-platform\/media\/shorts\/[a-z0-9-]+\/[0-9-]+\.mp4$/.test(u.pathname); }
+  catch { return false; }
+}
 
 const OWNED_TENANT_AUTOPOST_KEYS = new Set(OWNED_TENANT_AUTOPOST_ROLLOUT.map(item=>item.subjectKey));
 export function ownedTenantAutopostSubject(subject = {}) {
@@ -48,6 +59,8 @@ export function autopostChannelCompatible(content = {}, channel = {}) {
   const provider = clean(channel.provider,40).toLowerCase();
   const type = clean(channel.channel_type,80).toLowerCase();
   const asset = httpsUrl(content.asset_url);
+  const allowedProviders = safeParse(content.content_json,{}).providers;
+  if (Array.isArray(allowedProviders) && allowedProviders.length && !allowedProviders.includes(provider)) return false;
   if (provider === 'youtube') return content.content_type === 'short_video' && Boolean(asset);
   if (provider === 'instagram') return Boolean(asset);
   if (provider === 'facebook' || provider === 'meta' || provider === 'threads' || provider === 'webhook') return true;
@@ -90,8 +103,9 @@ async function subjectStatus(env, subject) {
     recentEligibleContent(env,subject),
     pendingCount(env,subject),
   ]);
-  const planReady = subscription?.status === 'active' && ['auto','enterprise'].includes(String(subscription?.plan_id || '').toLowerCase());
-  const autonomous = policy?.mode === 'autonomous';
+  // 직영 기본(ownedDefault) 사이트는 구독 없이 켜고, 정책을 일부러 바꾸지 않았으면 자율 게시로 본다.
+  const planReady = subject.ownedDefault === true || (subscription?.status === 'active' && ['auto','enterprise'].includes(String(subscription?.plan_id || '').toLowerCase()));
+  const autonomous = policy?.mode === 'autonomous' || (subject.ownedDefault === true && !policy?.mode);
   const allowedProviders = safeParse(policy?.allowed_providers_json,[]);
   const allowedSet = new Set(Array.isArray(allowedProviders) ? allowedProviders.map(item=>clean(item,40).toLowerCase()) : []);
   const usableChannels = channels.filter(row => !allowedSet.size || allowedSet.has(clean(row.provider,40).toLowerCase()));
@@ -210,11 +224,56 @@ async function queueOne(env, subject, reason) {
   }
 }
 
+// 직영 기본 사이트의 YouTube 채널은 연결되면 자동게시를 켠다. 관리자가 현황판에서 끈 채널(autoPublishSource=manual)은 건드리지 않는다.
+export async function enableOwnedDefaultChannels(env, rollout = OWNED_TENANT_AUTOPOST_ROLLOUT) {
+  const enabled = [];
+  for (const subject of rollout.filter(item=>item.ownedDefault)) {
+    const rows = await env.DB.prepare(`SELECT id,config_json FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider='youtube' AND status='paused'`)
+      .bind(subject.subjectType,subject.subjectKey).all();
+    for (const row of rows.results || []) {
+      const config = safeParse(row.config_json,{});
+      if (config.autoPublishSource === 'manual') continue;
+      const next = {...config,autoPublishEnabled:true,autoPublishSource:'owned-default',maxPostsPerDay:Number(config.maxPostsPerDay)||1,minHoursBetweenPosts:Number(config.minHoursBetweenPosts)||6};
+      await env.DB.prepare(`UPDATE marketing_publish_channels SET status='active',config_json=?,updated_at=? WHERE id=?`).bind(safeJson(next),nowIso(),row.id).run();
+      enabled.push(row.id);
+    }
+  }
+  return enabled;
+}
+
+// 쇼츠 공장 목록을 읽어, 채널이 연결된 직영 사이트에만 자동승인 콘텐츠로 등록한다(같은 key는 한 번만).
+export async function ingestShortsManifest(env, {rollout = OWNED_TENANT_AUTOPOST_ROLLOUT, fetcher = fetch, now = Date.now()} = {}) {
+  const response = await fetcher(`${SHORTS_MANIFEST_URL}?t=${Math.floor(now/600000)}`,{headers:{accept:'application/json'}});
+  if (!response?.ok) return {ok:false,status:'manifest_unavailable',inserted:0};
+  const manifest = await response.json().catch(()=>({}));
+  const keys = new Map(rollout.map(item=>[item.subjectKey,item]));
+  let inserted = 0;
+  for (const entry of Array.isArray(manifest.items) ? manifest.items.slice(0,60) : []) {
+    const subject = keys.get(clean(entry.site,60));
+    if (!subject || !shortsAssetAllowed(entry.assetUrl)) continue;
+    if (now - Date.parse(entry.createdAt || 0) > 3*86400000) continue;
+    const key = clean(entry.key,120);
+    const channel = await env.DB.prepare(`SELECT id FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider='youtube' AND status='active' LIMIT 1`).bind(subject.subjectType,subject.subjectKey).first();
+    if (!channel) continue;
+    const exists = await env.DB.prepare(`SELECT id FROM marketing_content_items WHERE subject_type=? AND subject_key=? AND content_json LIKE ? LIMIT 1`).bind(subject.subjectType,subject.subjectKey,`%"shortsKey":"${key}"%`).first();
+    if (exists) continue;
+    const at = nowIso();
+    await env.DB.prepare(`INSERT INTO marketing_content_items(subject_type,subject_key,title,content_type,caption,asset_url,link_url,content_json,source,approval_state,created_by,created_at,updated_at)
+      VALUES(?,?,?,'short_video',?,?,?,?,'ai','auto_approved','ekodi-shorts-factory',?,?)`)
+      .bind(subject.subjectType,subject.subjectKey,clean(entry.title,100),clean(entry.caption,2000),clean(entry.assetUrl,2048),clean(entry.linkUrl,2048),
+        safeJson({autopostEligible:true,shortsKey:key,templateId:subject.templateId,providers:['youtube'],privacyStatus:'public',generator:'ekodi-shorts-factory'}),at,at).run();
+    inserted += 1;
+  }
+  return {ok:true,status:'ingested',inserted};
+}
+
 export async function runOwnedTenantAutopostCycle(env,{reason='shared-publishing-cron'}={}) {
   if (!(await d1SchemaReady(env?.DB, REQUIRED_TABLES))) {
     return {ok:false,status:'schema_required',reason:clean(reason,80),results:[]};
   }
   const results = [];
+  await enableOwnedDefaultChannels(env).catch(()=>null);
+  await ingestShortsManifest(env).catch(()=>null);
   for (const subject of OWNED_TENANT_AUTOPOST_ROLLOUT) results.push(await queueOne(env,subject,clean(reason,80)));
   return {
     ok:results.every(item=>item.action!=='failed'),

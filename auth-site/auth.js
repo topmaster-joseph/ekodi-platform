@@ -1,5 +1,7 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 import { lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './auth-supabase.js?v=2.120.0';
+import { ensureMemberConsent } from './member-consent.js?v=20261203-member-consent-1';
 import { identityLabel, renderLinkButtons, policyBox, MERGE_POLICY_VERSION } from './federated-login.js?v=20261107-login-lock-1';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -49,14 +51,15 @@ const marketing=site==='marketing';
 const reviewMode=marketing&&params.get('review')==='1';
 const explicitPro=marketing&&(params.get('plan')==='pro'||params.get('intent')==='pro');
 const manageMode=params.get('manage')==='1';
+const consentForce=params.get('consent')==='1';
 const interactiveMode=reviewMode||explicitPro||manageMode;
 function isMarketingReturnOrigin(origin){
   if(config.origins.includes(origin))return true;
   try{const u=new URL(origin);return u.protocol==='https:'&&/^[a-z0-9-]+\.ai\.ekodi\.kr$/i.test(u.hostname)&&u.origin===origin}catch{return false}
 }
-const safeReturn=raw=>{try{const target=new URL(raw||config.returnTo);if(target.protocol!=='https:'||target.username||target.password)return config.returnTo;const home=new URL(config.returnTo);const ownCanonical=home.origin==='https://ekodi.kr'&&home.pathname!=='/'&&(target.pathname===home.pathname||target.pathname===home.pathname.replace(/\/$/,'')||target.pathname.startsWith(home.pathname.replace(/\/$/,'')+'/'));const platformPath=target.origin==='https://ekodi.kr'&&((site==='cgma'&&(target.pathname==='/cgma'||target.pathname.startsWith('/cgma/')))||(site==='mission'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')))||(site==='church'&&(target.pathname==='/ekodichurch'||target.pathname.startsWith('/ekodichurch/')||(target.pathname==='/live/church'||target.pathname.startsWith('/live/church/'))))||((site==='portal'||site==='seonammedi')&&(target.pathname==='/seonammedi'||target.pathname.startsWith('/seonammedi/')))||(site==='portal'&&['/admin/site-admins','/admin/site-admins/','/admin/people','/admin/people/'].includes(target.pathname)));return ((config.origins.includes(target.origin)&&target.origin!=='https://ekodi.kr')||platformPath||(target.origin==='https://ekodi.kr'&&ownCanonical)||(marketing&&isMarketingReturnOrigin(target.origin)))?target.href:config.returnTo}catch{return config.returnTo}};
+const safeReturn=raw=>{try{const target=new URL(raw||config.returnTo);if(target.protocol!=='https:'||target.username||target.password)return config.returnTo;const home=new URL(config.returnTo);const ownCanonical=home.origin==='https://ekodi.kr'&&home.pathname!=='/'&&(target.pathname===home.pathname||target.pathname===home.pathname.replace(/\/$/,'')||target.pathname.startsWith(home.pathname.replace(/\/$/,'')+'/'));const platformPath=target.origin==='https://ekodi.kr'&&((site==='cgma'&&(target.pathname==='/cgma'||target.pathname.startsWith('/cgma/')))||(site==='mission'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')))||(site==='church'&&(target.pathname==='/ekodichurch'||target.pathname.startsWith('/ekodichurch/')||(target.pathname==='/live/church'||target.pathname.startsWith('/live/church/'))))||((site==='portal'||site==='seonammedi')&&(target.pathname==='/seonammedi'||target.pathname.startsWith('/seonammedi/')))||(site==='portal'&&['/admin/site-admins','/admin/site-admins/','/admin/people','/admin/people/'].includes(target.pathname)||(site==='portal'&&(target.pathname==='/guro'||target.pathname.startsWith('/guro/'))||site==='portal'&&(target.pathname==='/checkin'||target.pathname.startsWith('/checkin/'))||site==='portal'&&['/cheonggye/admin','/cgpass/admin'].some(root=>target.pathname===root||target.pathname.startsWith(root+'/')))));return ((config.origins.includes(target.origin)&&target.origin!=='https://ekodi.kr')||platformPath||(target.origin==='https://ekodi.kr'&&ownCanonical)||(marketing&&isMarketingReturnOrigin(target.origin)))?target.href:config.returnTo}catch{return config.returnTo}};
 const returnTo=safeReturn(params.get('return_to'));
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 const $=id=>document.getElementById(id);
 let routing=false;
 let currentWorkspaces=[];
@@ -375,6 +378,11 @@ async function renderInteractiveAccess(s,workspaces){
 
 async function renderAccess(s){
   if(routing&&!interactiveMode)return;
+  // MEMBER-CONSENT-001: one terms/optional-profile agreement per EKODI ID before any handoff.
+  if(!manageMode&&!reviewMode){
+    const consent=await ensureMemberConsent(s,{force:consentForce});
+    if(consent==='declined'){try{await sb.auth.signOut({scope:'local'})}catch(error){console.warn('consent decline signout',error)}location.assign(returnTo);return;}
+  }
   // Public citizen writing needs a verified Google session, not workspace membership.
   // Handoff directly to the allowlisted SeonamMedi board before workspace queries.
   if(site==='seonammedi'){

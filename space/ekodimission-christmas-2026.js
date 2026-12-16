@@ -8,16 +8,25 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  if(!tabs.length||tabs.some(t=>!panels.some(p=>p.id===t.dataset.christmasTab)))return;
  nav.setAttribute('role','tablist');
  tabs.forEach(t=>{t.id='christmas-tab-'+t.dataset.christmasTab;t.setAttribute('role','tab');t.setAttribute('aria-controls',t.dataset.christmasTab);});
- panels.forEach(p=>{p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','christmas-tab-'+p.id);p.tabIndex=0;});
+ panels.forEach(p=>{p.setAttribute('role','tabpanel');if(tabs.some(t=>t.dataset.christmasTab===p.id))p.setAttribute('aria-labelledby','christmas-tab-'+p.id);else if(!p.getAttribute('aria-label'))p.setAttribute('aria-label',p.querySelector('h2')?.textContent||p.id);p.tabIndex=0;});
  function show(id,focus=false){
-  const selected=tabs.find(t=>t.dataset.christmasTab===id)||tabs[0];
-  tabs.forEach(t=>{const active=t===selected;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;});
-  panels.forEach(p=>{p.hidden=p.id!==selected.dataset.christmasTab;});
-  if(focus)selected.focus();
+  // A panel without its own tab (e.g. #apply, opened from the hero buttons) shows with no tab selected.
+  const loose=!tabs.some(t=>t.dataset.christmasTab===id)&&panels.some(p=>p.id===id);
+  const selected=loose?null:(tabs.find(t=>t.dataset.christmasTab===id)||tabs[0]);
+  const target=loose?id:selected.dataset.christmasTab;
+  tabs.forEach(t=>{const active=t===selected;t.setAttribute('aria-selected',String(active));t.tabIndex=active||(!selected&&t===tabs[0])?0:-1;});
+  panels.forEach(p=>{p.hidden=p.id!==target;});
+  if(focus&&selected)selected.focus();
+  if(!selected)return;
+  if(nav.scrollWidth>nav.clientWidth){const l=selected.offsetLeft-nav.offsetLeft,r=l+selected.offsetWidth;if(l<nav.scrollLeft)nav.scrollLeft=l-8;else if(r>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=r-nav.clientWidth+8;}
  }
- function current(){return location.hash.slice(1);}
+ // Sticky tab bar: sit just below a sticky/fixed site header, and keep the active tab visible.
+ function stickyTop(){let h=0;document.querySelectorAll('header').forEach(x=>{const st=getComputedStyle(x);if((st.position==='sticky'||st.position==='fixed')&&x.getBoundingClientRect().top<=1&&!nav.contains(x))h=Math.max(h,x.getBoundingClientRect().bottom);});root.style.setProperty('--christmas-tabs-top',Math.max(0,Math.round(h))+'px');return h;}
+ stickyTop();addEventListener('resize',stickyTop);addEventListener('scroll',()=>{if(!stickyTop.q){stickyTop.q=requestAnimationFrame(()=>{stickyTop.q=0;stickyTop();});}},{passive:true});
+ function reveal(){const p=panels.find(x=>!x.hidden);if(!p)return;const top=stickyTop()+nav.getBoundingClientRect().height+8;const y=p.getBoundingClientRect().top;if(y<top||y>innerHeight*0.6)scrollTo({top:Math.max(0,scrollY+y-top),behavior:'auto'});}
+ function current(){const h=location.hash.slice(1);if(h)return h;const o=new URLSearchParams(location.search).get('open');return o&&/^[a-z-]{2,30}$/.test(o)?o:'';}
  function select(id,focus=false){show(id,focus);if(current()!==id)history.pushState(null,'','#'+id);}
- root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);if(!tabs.some(t=>t.dataset.christmasTab===id))return;e.preventDefault();select(id);if(!nav.contains(a))nav.scrollIntoView({block:'start',behavior:'auto'});});
+ root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);if(!panels.some(p=>p.id===id))return;e.preventDefault();select(id);reveal();});
  nav.addEventListener('keydown',e=>{const i=tabs.indexOf(e.target);if(i<0)return;let next;if(e.key==='ArrowRight'||e.key==='ArrowDown')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft'||e.key==='ArrowUp')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else if(e.key===' '||e.key==='Enter')next=i;else return;e.preventDefault();select(tabs[next].dataset.christmasTab,true);});
  window.addEventListener('hashchange',()=>show(current()));window.addEventListener('popstate',()=>show(current()));show(current());
 })();
@@ -45,7 +54,7 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
     if(!isCancel&&!form.reportValidity())return;
     const payload={keys,partySize:Number(form.elements.partySize.value),role:form.elements.role.value,note:form.elements.note.value,consent:form.elements.consent.checked,cancel:isCancel};
     busy=true;controls();status.textContent=christmasT("처리 중입니다.","Processing…");
-    try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+bearer},body:JSON.stringify(payload)});const d=await r.json();if(token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications))throw Error(errors[d.error]||christmasT("저장을 확인하지 못했습니다.","Could not verify that your changes were saved."));await read();status.textContent=isCancel?christmasT("선택 회차 취소 처리 결과를 확인해 주세요.","Please check the cancellation result."):christmasT("저장 결과를 내 신청 현황에서 확인해 주세요. 대기는 참가 확정이 아닙니다.","Check My Registrations for the result. A waitlist entry is not a confirmed place.");}
+    try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+bearer},body:JSON.stringify(payload)});const d=await r.json();if(token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications))if(d.error==='CONTACT_REQUIRED')document.dispatchEvent(new CustomEvent('ekodi:christmas-contact-fallback',{detail:{kind:'event'}}));throw Error(errors[d.error]||christmasT("저장을 확인하지 못했습니다.","Could not verify that your changes were saved."));await read();status.textContent=isCancel?christmasT("선택 회차 취소 처리 결과를 확인해 주세요.","Please check the cancellation result."):christmasT("저장 결과를 내 신청 현황에서 확인해 주세요. 대기는 참가 확정이 아닙니다.","Check My Registrations for the result. A waitlist entry is not a confirmed place.");}
     catch(e){status.textContent=e.message;}finally{busy=false;controls();}
   }
   form.addEventListener('submit',e=>{e.preventDefault();void save(false)});
@@ -75,8 +84,8 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
     const details=form.elements.details.value.trim();
     if(!isCancel&&(!org||!details)){status.textContent=christmasT("기관·단체명과 협력 희망 내용을 입력해 주세요.","Enter the organization name and partnership details.");return;}
     busy=true;controls();status.textContent=christmasT("처리 중입니다.","Processing…");
-    try{const r=await fetch(endpoint,{method:'POST',headers:{authorization:'Bearer '+bearer,'content-type':'application/json'},body:JSON.stringify({keys:[key],partySize:1,role:'support',note:isCancel?'':'기관·단체: '+org+'\n협력 내용: '+details,consent:form.elements.consent.checked,cancel:isCancel})});const d=await r.json();
-      if(token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications))throw Error(christmasT("협력 문의를 저장하지 못했습니다.","Could not save the partnership inquiry."));
+    try{const r=await fetch(endpoint,{method:'POST',headers:{authorization:'Bearer '+bearer,'content-type':'application/json'},body:JSON.stringify({keys:[key],partySize:1,role:'support',note:isCancel?'':'기관·단체: '+org+'\n협력 내용: '+details,consent:form.elements.consent.checked,cancel:isCancel})});const d=await r.json().catch(()=>({}));
+      if(token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications)){if(d.error==='CONTACT_REQUIRED'){document.dispatchEvent(new CustomEvent('ekodi:christmas-contact-fallback',{detail:{kind:'cooperation',organization:form.elements.organization.value,details:form.elements.details.value}}));throw Error(christmasT("에코디 계정에 연락처가 없어 아래 문의 양식에 연락처를 입력해 접수해 주세요.","Your EKODI account has no contact details. Please enter them in the inquiry form below."));}throw Error(({CHRISTMAS_AUTH_REQUIRED:christmasT("에코디 통합 로그인을 다시 확인해 주세요.","Please sign in to EKODI again."),APPLICATION_CLOSED:christmasT("협력 문의 접수가 마감되었습니다.","Partnership inquiries are closed."),privacy_consent_required:christmasT("정보 이용 동의에 체크해 주세요.","Please check the consent box."),invalid_cooperation:christmasT("기관·단체명과 협력 희망 내용을 확인해 주세요.","Check the organization name and details."),origin_not_allowed:christmasT("앱 안 브라우저에서는 접수가 막힐 수 있습니다. 크롬 등 기본 브라우저로 열어 다시 시도해 주세요.","In-app browsers may block this. Please open the page in your default browser.")})[d.error]||christmasT("협력 문의를 저장하지 못했습니다. 잠시 후 다시 시도하거나 010-3501-8542로 연락해 주세요.","Could not save the partnership inquiry. Please try again or call 010-3501-8542."));}
       await read();form.reset();
     }catch(e){status.textContent=e.message;}finally{busy=false;controls();}
   }
@@ -91,9 +100,10 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  if(!claim)return;
  const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
  const messages={CLAIM_INVALID:christmasT("접수번호와 로그인 계정의 확인된 이메일을 확인해 주세요.","Check your receipt code and the verified email of your signed-in account."),CLAIM_REVIEW_REQUIRED:christmasT("이미 같은 일정의 신청내역이 있습니다. 운영자에게 연결을 문의해 주세요.","You already have a registration for this session. Contact the event team to link it."),GUEST_RATE_LIMIT:christmasT("오늘의 비로그인 신청 횟수를 초과했습니다. 로그인 후 관리하거나 운영자에게 문의해 주세요.","The daily guest registration limit has been reached. Sign in to manage your registration or contact the event team."),APPLICATION_CLOSED:christmasT("신청이 마감된 일정이 있습니다.","One or more selected sessions are closed."),INVALID_FIELDS:christmasT("입력 항목과 개인정보 동의를 확인해 주세요.","Check your details and consent to the use of personal information.")};
- function sync(){const signed=Boolean(token());guests.forEach(f=>f.hidden=signed);if(member)member.hidden=!signed;if(partner)partner.hidden=!signed;if(claim)claim.hidden=!signed;const login=root.querySelector('[data-christmas-login]');if(login)login.hidden=signed;}
+ function sync(){const signed=Boolean(token());guests.forEach(f=>f.hidden=signed&&f.dataset.christmasFallback!=='1');if(member)member.hidden=!signed;if(partner)partner.hidden=!signed;if(claim)claim.hidden=!signed;const login=root.querySelector('[data-christmas-login]');if(login)login.hidden=signed;}
  async function send(path,payload,bearer=''){const headers={'content-type':'application/json'};if(bearer)headers.authorization='Bearer '+bearer;const r=await fetch('/mission/api/christmas/2026/'+path,{method:'POST',headers,body:JSON.stringify(payload),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok||d.ok!==true)throw Error(messages[d.error]||christmasT("처리 결과를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.","Could not verify the result. Please try checking again later."));return d;}
- for(const f of guests)f.addEventListener('submit',async e=>{e.preventDefault();if(token()){sync();return}if(!f.reportValidity())return;
+ document.addEventListener('ekodi:christmas-contact-fallback',e=>{const kind=e.detail?.kind==='cooperation'?'cooperation':'event';const f=guests.find(g=>g.dataset.christmasGuest===kind);if(!f)return;f.dataset.christmasFallback='1';f.hidden=false;const el=f.elements;if(kind==='cooperation'){if(el.organization&&!el.organization.value)el.organization.value=e.detail.organization||'';if(el.details&&!el.details.value)el.details.value=e.detail.details||'';}const out=f.querySelector('[data-guest-result]');if(out)out.textContent=christmasT("계정에 연락처가 없어 이 양식으로 접수합니다. 이름·이메일(또는 전화)을 입력해 주세요.","Your account has no contact details, so please submit with this form.");f.scrollIntoView({block:'start',behavior:'smooth'});(el.guestName||el.email)?.focus?.({preventScroll:true});});
+ for(const f of guests)f.addEventListener('submit',async e=>{e.preventDefault();if(token()&&f.dataset.christmasFallback!=='1'){sync();return}if(!f.reportValidity())return;
   const el=f.elements,cooperation=f.dataset.christmasGuest==='cooperation',out=f.querySelector('[data-guest-result]'),button=f.querySelector('[type=submit]');
   const keys=cooperation?['261225-christmas-cooperation']:[...f.querySelectorAll('[name=activity]:checked')].map(x=>x.value);
   if(!keys.length){out.textContent=christmasT("참여할 일정을 선택해 주세요.","Select at least one session.");return}
@@ -104,4 +114,78 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  });
  if(claim)claim.addEventListener('submit',async e=>{e.preventDefault();const bearer=token();if(!bearer){sync();return}if(!claim.reportValidity())return;const status=claim.querySelector('[data-claim-status]'),button=claim.querySelector('button');button.disabled=true;status.textContent=christmasT("연결 중입니다.","Linking…");try{await send('claim',{receipt:claim.elements.receipt.value.trim()},bearer);if(token()!==bearer)return;claim.reset();status.textContent=christmasT("내 신청내역 연결 완료","Your registration has been linked.");window.dispatchEvent(new Event('ekodi:mission-auth-changed'));}catch(err){status.textContent=err.message;}finally{button.disabled=false}});
  window.addEventListener('ekodi:mission-auth-changed',sync);window.addEventListener('ekodi:auth-logout',sync);sync();
+})();
+
+
+
+// Christmas outreach: one current image, at most one image request at a time.
+// A visible-tab/viewport guard and reduced-motion preference preserve reader agency.
+(()=>{
+ const gallery=document.querySelector('[data-christmas-invitation-gallery]');if(!gallery)return;
+ const img=gallery.querySelector('[data-invitation-image]'),link=gallery.querySelector('[data-invitation-open]'),controls=gallery.querySelector('[data-invitation-controls]'),position=gallery.querySelector('[data-invitation-position]'),prev=gallery.querySelector('[data-invitation-prev]'),next=gallery.querySelector('[data-invitation-next]'),toggle=gallery.querySelector('[data-invitation-toggle]');
+ const count=Number(gallery.dataset.count),panel=gallery.closest('[data-christmas-panel]');
+ if(!img||!link||!controls||!position||!prev||!next||!toggle||count!==500)return;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let index=1,paused=reduced.matches,inView=false,hover=false,focus=false,busy=false,timer=null;
+ const refs=JSON.parse(gallery.dataset.refs||'[]');
+ const url=i=>'/mission/assets/christmas-2026-invitations/'+String(i).padStart(3,'0')+'.svg';
+ function clear(){if(timer!==null)clearTimeout(timer);timer=null;}
+ function allowed(){return !paused&&!document.hidden&&inView&&!hover&&!focus&&!panel?.hidden&&!busy;}
+ function schedule(){clear();if(allowed())timer=setTimeout(()=>step(1,false),10000);}
+ function label(){toggle.textContent=paused?christmasT('재생','Play'):christmasT('일시정지','Pause');toggle.setAttribute('aria-label',paused?christmasT('자동 전환 재생','Play slideshow'):christmasT('자동 전환 일시정지','Pause slideshow'));toggle.setAttribute('aria-pressed',String(paused));}
+ function step(delta,manual){
+  clear();if(busy||(!manual&&!allowed())){schedule();return;}
+  const target=((index-1+delta+count)%count)+1;busy=true;
+  const image=new Image();let finished=false;const timeout=setTimeout(()=>finish(false),12000);
+  function finish(ok){
+   if(finished)return;finished=true;clearTimeout(timeout);busy=false;
+   if(ok){index=target;img.src=image.src;link.href=url(index);position.textContent=index+' / '+count;
+    img.alt=christmasT('성탄 초대장 ','Christmas invitation ')+index+' / '+count+(refs[index-1]?' · '+refs[index-1]:'');
+    if(!reduced.matches&&typeof img.animate==='function')img.animate([{opacity:.35},{opacity:1}],{duration:500,easing:'ease-out'});
+   }
+   schedule();
+  }
+  image.onload=()=>finish(true);image.onerror=()=>finish(false);image.src=url(target);
+ }
+ controls.hidden=false;label();
+ prev.addEventListener('click',()=>step(-1,true));next.addEventListener('click',()=>step(1,true));
+ toggle.addEventListener('click',()=>{paused=!paused;label();schedule();});
+ gallery.addEventListener('mouseenter',()=>{hover=true;clear();});gallery.addEventListener('mouseleave',()=>{hover=false;schedule();});
+ gallery.addEventListener('focusin',()=>{focus=true;clear();});gallery.addEventListener('focusout',e=>{if(!gallery.contains(e.relatedTarget)){focus=false;schedule();}});
+ document.addEventListener('visibilitychange',schedule);
+ if(typeof reduced.addEventListener==='function')reduced.addEventListener('change',()=>{if(reduced.matches)paused=true;label();schedule();});
+ if(typeof IntersectionObserver==='function')new IntersectionObserver(entries=>{inView=entries.some(e=>e.isIntersecting);schedule();},{threshold:.1}).observe(gallery);else{inView=true;schedule();}
+ if(panel)new MutationObserver(schedule).observe(panel,{attributes:true,attributeFilter:['hidden']});
+})();
+// Super-admin print shortcut: shown only after the central server confirms is_platform_admin().
+// The print workspace re-verifies the same server permission and RLS on every action.
+(()=>{
+ const box=document.querySelector('[data-christmas-print-admin]');if(!box)return;
+ const API='https://renzehysxirjilvdxacv.supabase.co',KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+ let seq=0;
+ async function check(){
+  const n=++seq,token=window.EKODIMissionAuth?.getToken?.()||'';box.hidden=true;if(!token)return;
+  try{const r=await fetch(API+'/rest/v1/rpc/is_platform_admin',{method:'POST',headers:{apikey:KEY,authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',credentials:'omit'});
+   const ok=r.ok&&(await r.json())===true;if(n!==seq||(window.EKODIMissionAuth?.getToken?.()||'')!==token)return;box.hidden=!ok;document.querySelectorAll('[data-christmas-order-admin]').forEach(x=>x.hidden=!ok);}catch{box.hidden=true;}
+ }
+ window.addEventListener('storage',e=>{if(!e.key||e.key==='sb-renzehysxirjilvdxacv-auth-token')check();});
+ window.addEventListener('ekodi:auth-changed',check);
+ setTimeout(check,400);check();
+})();
+
+// Order-of-service sheets: print only the chosen sheet, and open the shared EKODI live viewer on demand.
+(()=>{const root=document.querySelector('.christmas-order-sheets');if(!root)return;
+ root.addEventListener('click',e=>{const p=e.target.closest('[data-christmas-print]');if(p){const id=p.dataset.christmasPrint;document.documentElement.dataset.christmasPrint=id;
+  const done=()=>{delete document.documentElement.dataset.christmasPrint;removeEventListener('afterprint',done);};addEventListener('afterprint',done);window.print();setTimeout(()=>{if(document.documentElement.dataset.christmasPrint===id&&!matchMedia('print').matches)done();},1500);return;}
+  const l=e.target.closest('[data-christmas-live-open]');if(!l)return;const box=root.querySelector('[data-christmas-live="'+l.dataset.christmasLiveOpen+'"]');if(!box)return;
+  if(!box.querySelector('iframe')){const f=document.createElement('iframe');f.src='/live/church/?mode=viewer&embed=church-online';f.title='에코디 라이브 방송';f.loading='lazy';f.allow='autoplay; fullscreen; picture-in-picture';f.allowFullscreen=true;box.append(f);}
+  box.hidden=!box.hidden;l.textContent=box.hidden?'라이브 방송 보기':'라이브 방송 닫기';});
+})();
+
+// Photo step tabs: each step shows only its own photos. Without JS every step stays visible.
+(()=>{const box=document.querySelector('[data-christmas-photo-steps]');if(!box)return;
+ const tabs=[...box.querySelectorAll('[data-photo-step]')],panels=[...box.querySelectorAll('[data-photo-panel]')];
+ const show=(key,focus)=>{tabs.forEach(b=>{const on=b.dataset.photoStep===key;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;if(on&&focus)b.focus();});panels.forEach(p=>{p.hidden=p.dataset.photoPanel!==key;if(p.hidden)p.querySelectorAll('video').forEach(v=>{try{v.pause();}catch{}});});};
+ box.classList.add('is-tabbed');show(tabs[0]?.dataset.photoStep);
+ tabs.forEach((b,i)=>{b.addEventListener('click',()=>show(b.dataset.photoStep));b.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();show(tabs[(i+d+tabs.length)%tabs.length].dataset.photoStep,true);});});
 })();

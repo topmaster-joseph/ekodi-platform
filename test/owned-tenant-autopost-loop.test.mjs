@@ -13,7 +13,7 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url),'utf8');
 test('owned tenant rollout order follows the approved sequence', () => {
   assert.deepEqual(
     OWNED_TENANT_AUTOPOST_ROLLOUT.map(item=>item.subjectKey),
-    ['ekodi-biz','jadam','pizzamaru','yogurt']
+    ['ekodi-biz','jadam','pizzamaru','yogurt','ekodi-church','ekodimission','cgma'] // 2026-12-11 최고관리자 지시로 직영 3곳 추가
   );
   assert.equal(OWNED_TENANT_AUTOPOST_ROLLOUT[0].name,'에코디비즈');
   assert.equal(OWNED_TENANT_AUTOPOST_ROLLOUT[1].templateId,'store_promo');

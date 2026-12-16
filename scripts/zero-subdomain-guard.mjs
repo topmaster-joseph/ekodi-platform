@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { newSubdomainReferences, porcelainPaths, renderWorktreeNotice } from './zero-subdomain-guard-lib.mjs';
 
 const root = process.cwd();
 const policyFile = path.join(root, 'config/domain-canonical-policy.json');
@@ -157,29 +158,29 @@ if (!fs.existsSync(sharedReleaseManifestPath)) {
   }
 }
 
-const ignoredFiles = new Set(['scripts/zero-subdomain-guard.mjs','supabase/migrations/20260920154500_retire_api_subdomain_mcp_resource.sql']);
-const hostPattern = /(?<!@)\b(?:[a-z0-9-]+\.)+ekodi\.kr\b|\*\.ekodi\.kr\b/ig;
-const removedHosts = new Map();
-const addedHosts = new Map();
-let currentFile = '';
-const countHost = (bucket, file, host) => {
-  const key = `${file}\0${host.toLowerCase()}`;
-  bucket.set(key, (bucket.get(key) || 0) + 1);
-};
-for (const line of gitDiff().split('\n')) {
-  if (line.startsWith('+++ b/')) { currentFile = line.slice(6); continue; }
-  if (!currentFile || ignoredFiles.has(currentFile) || line.startsWith('+++') || line.startsWith('---')) continue;
-  const sign = line[0];
-  if (sign !== '+' && sign !== '-') continue;
-  const matches = [...line.slice(1).matchAll(hostPattern)].map(match => match[0]);
-  for (const host of matches) countHost(sign === '+' ? addedHosts : removedHosts, currentFile, host);
-}
-for (const [key, count] of addedHosts) {
-  const removed = removedHosts.get(key) || 0;
-  if (count <= removed) continue;
-  const [file, host] = key.split('\0');
+for (const { file, host } of newSubdomainReferences(gitDiff()))
   fail(`${file}: new EKODI subdomain reference is forbidden: ${host}`);
+
+// 이 가드는 커밋된 내역만 본다. 작업 트리의 변경은 보이지 않으므로, 커밋 전에
+// 로컬에서 돌리면 "통과" 가 나와도 그것은 내 변경에 대한 통과가 아니다.
+// 2026-12-13 하루에 세 번 그 착각으로 CI 를 깨뜨렸다. 그래서 검사하지 않은
+// 것을 숨기지 않고 말한다. 판정은 바꾸지 않는다 — 관문은 산출물을 쓰는 단계
+// 뒤에 이 가드를 돌리므로, 작업 트리가 더럽다고 실패시키면 엉뚱하게 깨진다.
+function worktreeNotice() {
+  let dirty = '';
+  try {
+    dirty = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  } catch { return null; }
+  const files = porcelainPaths(dirty);
+  if (!files.length) return null;
+  let pending = [];
+  try {
+    pending = newSubdomainReferences(execFileSync('git', ['diff', '--unified=0', 'HEAD'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  } catch { pending = []; }
+  return { files, pending };
 }
+
+const notice = worktreeNotice();
 
 if (failures.length) {
   console.error('❌ EKODI Zero-Subdomain / Site-Boundary Guard failed.');
@@ -189,3 +190,5 @@ if (failures.length) {
 }
 
 console.log('✅ EKODI Zero-Subdomain / Site-Boundary Guard passed: independent sites own first-level paths, admins remain under each site, and this change adds no EKODI subdomains.');
+
+if (notice) for (const line of renderWorktreeNotice(notice)) console.log(line);

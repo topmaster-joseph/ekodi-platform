@@ -116,6 +116,18 @@
       "membershipSite": "ai"
     },
     {
+      "id": "ai-stats",
+      "category": "work",
+      "label": "AI 통계분석 도우미",
+      "capabilityId": "core.stats",
+      "launchUrl": "https://ekodi.kr/ai/stats/",
+      "availability": "live",
+      "deliveryMode": "direct",
+      "targetUrl": "https://ekodi.kr/ai/stats/",
+      "sourceKind": "common",
+      "membershipSite": "ai"
+    },
+    {
       "id": "manage-community",
       "category": "community",
       "label": "회원·공동체 관리하기",

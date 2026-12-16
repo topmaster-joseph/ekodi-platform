@@ -25,6 +25,10 @@ OPERATOR_NOTIFY_SENDER = "ekodibiz@gmail.com"
 OPERATOR_NOTIFY_RECIPIENTS = "topmaster.joseph@gmail.com"
 # 2026-11-13 운영자 결정: 운영 알림은 휴대폰 푸시(링크 포함)만, 메일 발송 끔.
 OPERATOR_NOTIFY_MAIL_ENABLED = "false"
+# INVEST-TOSS-RELAY-004 (owner decision 2026-12-08): 토스증권 조회 전용 PC 중계 수신을 켬.
+# 대시보드 텍스트 변수는 배포 때 지워지므로 코드에 고정. 실제 잠금은 비밀값 TOSS_RELAY_SHARED_SECRET:
+# 비밀값이 없으면 수신 503, 주문 경로는 원래 없음.
+INVEST_TOSS_READONLY_ENABLED = "true"
 # EKODI-MAIL-PUSH-ALL-001: 연결된 모든 메일의 새 메일을 최고관리자 휴대폰으로 알림(끄려면 "false").
 OPERATOR_MAIL_PUSH_ENABLED = "true"
 MAIL_LINKED_PERSON_EMAILS = "topmaster.joseph@gmail.com,joseph@ekodi.kr"
@@ -42,7 +46,7 @@ NOTIFICATION_MISSION_SATURDAY_NOTICE_ENABLED = "false"
 CLOUDFLARE_ACCOUNT_ID = "6986fd633f4e33bf804c921697b2d797"
 # EKODI Connect: public OAuth client id -> client class (ekodi-connect.js). Unlisted clients get least privilege.
 EKODI_MCP_CLIENT_CLASS_MAP = "{\"aead6d37-3fd1-41d0-9ca2-f1b1b00b8911\":\"chatgpt\"}"
-INSURANCE_ADMIN_ENABLED = "false"
+INSURANCE_ADMIN_ENABLED = "true"
 INSURANCE_API_BASE = "https://insurance-api.ekodi.kr"
 ADMIN_EMAIL = "topmaster.joseph@gmail.com"
 ADMIN_GOOGLE_BOOTSTRAP_EMAILS = "topmaster.joseph@gmail.com,joseph@ekodi.kr"
@@ -100,6 +104,14 @@ EKODI_GROQ_FREE_DAILY_CALL_LIMIT = "900"
 # Personal API remains preferred when connected; otherwise EKODI sponsors a small bounded allowance.
 USER_AI_FREE_MONTHLY_REQUESTS = "20"
 USER_AI_FLEX_MONTHLY_REQUESTS = "20"
+# Points governance (#6739). Owner approval 2026-12-06/07: the production admin
+# console proposes/decides site and rule changes against the PRODUCTION project.
+# POINTS_SERVICE_ROLE_KEY is a Worker secret synced from the owner-provisioned
+# GitHub secret POINTS_PRODUCTION_SERVICE_KEY; without it the API answers 503.
+POINTS_POLICY_READ_ENABLED = "true"
+POINTS_POLICY_WRITE_ENABLED = "true"
+POINTS_SOURCE_ENV = "production"
+POINTS_SUPABASE_URL = "https://renzehysxirjilvdxacv.supabase.co/"
 ALLOWED_ORIGINS = "https://ekodi.kr,https://author.ekodi.kr,https://cgma.or.kr,https://jadam.ekodi.kr,https://pizzamaru.ekodi.kr,https://yogurt.ekodi.kr"
 
 [ai]
@@ -108,6 +120,12 @@ binding = "AI"
 [[services]]
 binding = "PERSONAL_FINANCE"
 service = "ekodi-personal-finance-api"
+
+# EKODI Insurance production API (Green, validated by insurance-production-green.yml).
+# Reached via service binding: public /api/insurance/public/* and admin /api/insurance/admin/*.
+[[services]]
+binding = "INSURANCE_API"
+service = "ekodi-insurance-api-green"
 
 [observability.logs]
 enabled = true

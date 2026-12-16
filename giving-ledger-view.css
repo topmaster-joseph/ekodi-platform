@@ -1,0 +1,110 @@
+/* 교회·선교회 회계공지: 사이트 머리·바닥 아래 원장 영역 */
+body[data-accounting-chrome="site"]{background:inherit;overflow-x:clip}
+.giving-shell,.giving-shell *{box-sizing:border-box}
+.giving-shell .accounting-year,.giving-shell .accounting-year select{width:100%;max-width:100%}
+.giving-shell .accounting-cards{max-width:100%}
+.giving-shell{width:min(1120px,calc(100% - 32px));margin:24px auto 56px}
+.giving-ledger{margin:24px 0 40px;padding:20px;border:1px solid #dfe6e1;border-radius:14px;background:#fff}
+.giving-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.giving-head h2,.giving-bank-title{margin:0;font-size:1.25rem}
+.giving-bank-title{margin:8px 0 12px}
+.giving-source{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #c9d6ce;border-radius:999px;text-decoration:none;color:inherit;font-weight:600}
+.giving-tabs{flex-wrap:wrap}
+.giving-ledger h3{margin:20px 0 8px;font-size:1.05rem}.giving-ledger h4{margin:16px 0 6px}
+.giving-table{width:100%;border-collapse:collapse;font-size:.95rem}
+.giving-table th,.giving-table td{padding:9px 8px;border-bottom:1px solid #e6ece8;text-align:left;vertical-align:top}
+.giving-table th{background:#f4f7f5;font-weight:700;white-space:nowrap}
+.giving-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.giving-table tr.out td{color:#7a2e1f}
+.giving-table tr.total td{font-weight:800;border-top:2px solid #1c2a23}
+.giving-table td.empty{text-align:center;color:#68766d}
+body[data-accounting-chrome="site"] main.giving-shell{min-height:0}
+.giving-ledger .accounting-table-wrap{overflow-x:auto}
+@media (max-width:600px){
+.giving-ledger{padding:14px}
+.giving-table{font-size:.9rem}
+.giving-ledger .accounting-table-wrap table.giving-table.stack{min-width:0!important;width:100%}
+.giving-ledger .accounting-table-wrap{overflow-x:visible}
+.giving-ledger .accounting-table-wrap .giving-table.stack td,.giving-ledger .accounting-table-wrap .giving-table.stack th{white-space:normal!important;overflow-wrap:anywhere}
+.giving-table.stack thead{display:none}
+.giving-table.stack tr{display:block;padding:10px 0;border-bottom:1px solid #e6ece8}
+.giving-table.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 2px;text-align:right;white-space:normal}
+.giving-table.stack td::before{content:attr(data-l);color:#5b6a61;font-weight:600;text-align:left;flex:none}
+.giving-table.stack td:empty{display:none}
+.giving-table.stack td.empty{display:block;text-align:center}
+.giving-table.stack td.empty::before{content:none}
+.giving-table.stack tr.total{border-top:2px solid #1c2a23}
+}
+
+/* 2026-12-15 압축 레이아웃: 좌우 여백·줄간격 최소화, 탭은 한 줄 가로 스크롤 */
+body[data-accounting-chrome="site"] main.giving-shell{width:min(1120px,calc(100% - 16px));margin:8px auto 24px;padding:0}
+.giving-shell .accounting-title-row{gap:8px;margin:0 0 8px}
+.giving-shell h1{font-size:clamp(24px,6vw,34px);line-height:1.15;margin:2px 0}
+.giving-shell .accounting-title-row p{font-size:.88rem;line-height:1.45;margin:2px 0}
+.giving-shell .accounting-year select{min-height:40px;padding:4px 10px}
+.giving-ledger{margin:8px 0 16px;padding:12px}
+.giving-head{gap:6px}
+.giving-head h2{font-size:1.05rem}
+.giving-source{min-height:36px;padding:0 12px;font-size:.85rem}
+.giving-ledger .accounting-status{margin:6px 0;font-size:.85rem;line-height:1.4}
+.giving-ledger .giving-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px;margin:6px 0;padding-bottom:2px;scrollbar-width:none}
+.giving-ledger .giving-tabs::-webkit-scrollbar{display:none}
+.giving-ledger .giving-tabs button{flex:none!important;width:auto!important;min-height:38px;padding:0 12px;font-size:.88rem;white-space:nowrap}
+.giving-ledger .accounting-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.giving-ledger .accounting-cards article{padding:8px 10px;min-height:0}
+.giving-ledger .accounting-cards span{font-size:.75rem;line-height:1.3}
+.giving-ledger .accounting-cards strong{font-size:clamp(.95rem,4vw,1.3rem);line-height:1.25;margin-top:2px}
+.giving-ledger h3{margin:12px 0 4px;font-size:.98rem}
+.giving-ledger .accounting-note{margin:6px 0;padding:8px 10px;font-size:.82rem;line-height:1.4}
+.giving-table th,.giving-table td{line-height:1.35}
+@media (max-width:600px){
+.giving-shell .accounting-eyebrow{display:none}
+.giving-ledger{padding:10px;border-radius:12px}
+.giving-table.stack tr{padding:6px 0}
+.giving-table.stack td{padding:1px 2px;font-size:.86rem}
+}
+
+/* 2026-12-15 구분 선택 상자 + 휴대폰 한 줄 목록(항목명 반복 없음) */
+.giving-view{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700;font-size:.9rem}
+.giving-view select{flex:1;min-height:40px;padding:4px 10px;border:1px solid #c9d6ce;border-radius:10px;font-size:16px;background:#fff}
+.gl-list{display:none}
+@media (max-width:600px){
+.gl-block .gl-table{display:none!important}
+.gl-list{display:block;border:1px solid #e1e8e3;border-radius:10px;overflow:hidden;background:#fff}
+.gl-head,.gl-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:7px 10px}
+.gl-head{background:#f4f7f5;font-size:.75rem;font-weight:700;color:#4e5e55}
+.gl-row{border-top:1px solid #edf1ee;font-size:.88rem;line-height:1.35}
+.gl-main{min-width:0;display:flex;flex-direction:column}
+.gl-main strong{font-weight:600;overflow-wrap:anywhere}
+.gl-main small{color:#68766d;font-size:.76rem}
+.gl-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.85rem}
+.gl-row.out{color:#7a2e1f}
+.gl-row.total{font-weight:800;border-top:2px solid #1c2a23}
+.gl-empty{justify-content:center;color:#68766d}
+}
+
+/* 2026-12-15 연도 먼저, 구분 다음 — 한 줄 선택 */
+.giving-controls{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px;margin:8px 0}
+.giving-controls label{display:flex;align-items:center;gap:6px;margin:0;font-weight:700;font-size:.85rem;white-space:nowrap}
+.giving-controls select{flex:1;min-width:0;min-height:40px;padding:4px 8px;border:1px solid #c9d6ce;border-radius:10px;font-size:16px;background:#fff}
+
+/* 2026-12-16 총괄표 상시 표시 + 상세 버튼 */
+.giving-toggle{display:flex;gap:6px;min-width:0}
+.giving-toggle button{flex:1;min-height:40px;padding:0 10px;border:1px solid #c9d6ce;border-radius:10px;background:#fff;font-weight:700;font-size:.88rem;white-space:nowrap;cursor:pointer}
+.giving-toggle button[aria-expanded="true"]{background:#24553f;color:#fff;border-color:#24553f}
+.giving-more-panel{margin-top:10px;padding-top:6px;border-top:2px solid #e1e8e3}
+.giving-controls{grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr)}
+@media (max-width:420px){.giving-controls{grid-template-columns:1fr}}
+
+/* 2026-12-16 중복 정리·여백 최소화 */
+.giving-shell .accounting-title-row p{font-size:.82rem;line-height:1.4;color:#5b6a61}
+.giving-shell h1{font-size:clamp(22px,5.5vw,30px)}
+.giving-ledger .giving-head h2{font-size:1rem}
+.giving-ledger .accounting-status[hidden]{display:none}
+.giving-ledger #givingSynced{font-size:.75rem;padding:6px 8px;margin:8px 0 0}
+@media (max-width:600px){
+body[data-accounting-chrome="site"] main.giving-shell{width:calc(100% - 12px);margin:6px auto 16px}
+.giving-ledger{padding:8px}
+.giving-ledger h3{margin:8px 0 4px}
+.gl-head,.gl-row{padding:6px 8px}
+}

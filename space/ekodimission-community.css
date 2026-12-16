@@ -31,3 +31,12 @@
 .community-comment-form{display:grid;gap:.4rem}
 .community-comment-form button{justify-self:start}
 [data-mission-community] [hidden]{display:none!important}
+.community-profile{background:var(--card,#fffdf8);border:1px solid var(--line,#ded8ca);border-radius:1rem;padding:1rem;margin:1rem 0;min-width:0}
+.community-profile h2{font-size:1.05rem;margin:0 0 .2rem}
+.community-profile form{display:grid;gap:.35rem}
+.community-profile label{font-weight:800;font-size:.9rem}
+.community-profile-row{display:flex;gap:.5rem;flex-wrap:wrap}
+.community-profile-row input{flex:1 1 12rem;min-width:0;min-height:44px;padding:.55rem .7rem;border:1px solid var(--line,#ded8ca);border-radius:.7rem;font:inherit}
+.community-profile-row button{min-height:44px}
+.community-meta{display:flex;gap:.5rem;align-items:baseline;flex-wrap:wrap;font-size:.8rem;color:var(--muted,#5c665e);margin:0}
+.community-meta b{color:var(--ink,#172019);font-weight:800}

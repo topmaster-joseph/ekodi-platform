@@ -100,8 +100,8 @@ test('the default administrator form is hidden; UI label is not an authorization
   const control=read('control.js');
   assert.match(html,/<form id="loginForm" hidden>/);
   assert.match(html,/>로그인<\/a>/);
-  assert.match(handoff,/link\.textContent='로그인'/);
-  assert.match(control,/link\.textContent='로그인'/);
+  assert.match(handoff,/link\.textContent=(?:'로그인'|T\('로그인','Log in'\))/);
+  assert.match(control,/link\.textContent=(?:'로그인'|T\('로그인','Log in'\))/);
   assert.match(handoff,/\/api\/session/);
 });
 

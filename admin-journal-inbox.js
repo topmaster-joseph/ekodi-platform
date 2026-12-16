@@ -1,4 +1,4 @@
-/* JOURNAL-EDITOR-ALERTS-20261113 — 최고관리자 화면 오른쪽 위 '저널 새 소식 n' (조용한 표시: 소리·푸시 없음). */
+/* JOURNAL-EDITOR-ALERTS-20261113 · JOURNAL-PILL-TITLE-20261206 — 최고관리자 메인 왼쪽 타이틀 옆 '저널 새 소식 n' (조용한 표시: 소리·푸시 없음). */
 (() => {
 'use strict';
 if (window.__ekodiJournalInbox) return;
@@ -15,15 +15,40 @@ async function api(method = 'GET', body = null) {
     headers: { authorization: `Bearer ${t}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return r.ok ? r.json() : null;
 }
+// JOURNAL-PILL-TITLE-20261206: 알림은 메인 왼쪽 타이틀('EKODI Control') 바로 옆에 둔다.
+// 타이틀이 없는 화면에서만 예전처럼 오른쪽 위에 떠 있는 표시로 돌아간다.
+const FLOAT_CSS = 'position:fixed;top:12px;right:16px;z-index:9000;min-height:36px;padding:6px 14px;margin:0;border:1px solid #7a1f1f;border-radius:999px;background:#fff;color:#7a1f1f;font:600 13px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.08);cursor:pointer';
+const INLINE_CSS = 'position:static;vertical-align:middle;margin:0 0 0 10px;min-height:28px;padding:3px 11px;border:1px solid #7a1f1f;border-radius:999px;background:#fff;color:#7a1f1f;font:600 12px/1.2 system-ui,sans-serif;box-shadow:none;cursor:pointer';
+function titleAnchor() {
+  const pick = (doc) => { try { return doc?.querySelector('.topbar strong') || null; } catch { return null; } };
+  const frame = document.getElementById('ekodiControlHomeFrame');
+  const region = document.getElementById('ekodiControlHome');
+  if (frame && region && !region.hidden) {
+    let inner = null; try { inner = frame.contentDocument; } catch { inner = null; }
+    const t = pick(inner); if (t) return t;
+  }
+  return pick(document);
+}
+function place() {
+  if (!pill) return;
+  const anchor = titleAnchor();
+  if (anchor) {
+    if (pill.parentNode !== anchor) { if (panel) { panel.remove(); panel = null; } anchor.appendChild(pill); }
+    if (pill.style.position !== 'static') pill.style.cssText = INLINE_CSS;
+  } else {
+    if (pill.parentNode !== document.body) { if (panel) { panel.remove(); panel = null; } document.body.appendChild(pill); }
+    if (pill.style.position !== 'fixed') pill.style.cssText = FLOAT_CSS;
+  }
+}
 function ensurePill() {
   if (pill) return pill;
   pill = document.createElement('button');
   pill.type = 'button';
   pill.className = 'ekodi-journal-inbox-pill';
   pill.setAttribute('aria-haspopup', 'dialog');
-  pill.style.cssText = 'position:fixed;top:12px;right:16px;z-index:9000;min-height:36px;padding:6px 14px;border:1px solid #7a1f1f;border-radius:999px;background:#fff;color:#7a1f1f;font:600 13px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.08);cursor:pointer';
+  pill.style.cssText = FLOAT_CSS;
   pill.addEventListener('click', toggle);
-  document.body.appendChild(pill);
+  place();
   return pill;
 }
 function render() {
@@ -36,7 +61,8 @@ function render() {
 }
 function toggle() {
   if (panel) { panel.remove(); panel = null; return; }
-  panel = document.createElement('div');
+  const doc = pill.ownerDocument || document;
+  panel = doc.createElement('div');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', '에코디저널 새 소식');
   panel.style.cssText = 'position:fixed;top:56px;right:16px;z-index:9001;width:min(420px,calc(100vw - 32px));max-height:70vh;overflow:auto;padding:16px;background:#fff;border:1px solid #d9d4c7;border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.14);font:14px/1.6 system-ui,sans-serif;color:#121212';
@@ -54,12 +80,20 @@ function toggle() {
     await refresh();
     if (panel) { panel.remove(); panel = null; }
   });
-  document.body.appendChild(panel);
+  if (pill.style.position === 'static') {   // 타이틀 옆 알림 바로 아래, 왼쪽 정렬로 연다
+    const r = pill.getBoundingClientRect();
+    const vw = doc.documentElement.clientWidth || 800;
+    panel.style.top = `${Math.round(r.bottom + 8)}px`;
+    panel.style.right = 'auto';
+    panel.style.left = `${Math.max(16, Math.min(Math.round(r.left), vw - 436))}px`;
+  }
+  doc.body.appendChild(panel);
 }
 async function refresh() {
   try { data = await api(); } catch { data = null; }
   render();
 }
 refresh();
+setInterval(place, 1500);             // 화면 전환·임베드 로드 뒤에도 타이틀 옆 자리를 지킨다
 setInterval(refresh, 10 * 60_000);   // 10분에 한 번 조용히 갱신
 })();

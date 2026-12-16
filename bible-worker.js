@@ -3,6 +3,9 @@ import { bibleCorePolicy, bibleProviderCatalog, readBiblePassage, readBibleRefer
 import { resolveDevotion, devotionShareText, isDevotionDate, seoulToday } from './devotional-activities.js';
 import { approvedNarration } from './bible/devotion-ekodi-narration.js';
 import DEVOTION_CARDS from './bible/og/manifest.json' with { type: 'json' };
+import MCCHEYNE_PLAN from './bible/data/plans/mccheyne.json' with { type: 'json' };
+import { PLAN_BUNDLE } from './bible/plan-bundle.generated.js';
+import { DEFAULT_TIMEZONE, READING_PLAN_POLICY_ID, isIsoDate, localDate, monthTable, readingsForDate, safeTimezone } from './bible/reading-plan.js';
 import { devotionAdminSession, devotionOverride, devotionViewer, saveDevotionOverride } from './devotional-admin-api.js';
 
 const MAX_MESSAGE = 4000;
@@ -55,6 +58,59 @@ function runtimeConfig(env) {
     canonicalUrl: 'https://ekodi.kr/bible',
     legacyAlias: 'https://bible.ekodi.kr',
   };
+}
+
+const READING_PLANS = { mccheyne: MCCHEYNE_PLAN };
+
+function planSummary(plan) {
+  return { id: plan.id, nameKo: plan.nameKo, nameEn: plan.nameEn, author: plan.author, columns: plan.columns, leapDay: plan.leapDay, modes: ['one-year', 'two-year'], provenance: plan.provenance };
+}
+
+// The plan page and its files are served from the Worker bundle (not static assets), so a
+// release never depends on new asset files propagating before the first production request.
+const PLAN_FILES = {
+  '/plan': ['html', 'text/html; charset=utf-8'],
+  '/plan.html': ['html', 'text/html; charset=utf-8'],
+  '/plan.css': ['css', 'text/css; charset=utf-8'],
+  '/plan.js': ['js', 'text/javascript; charset=utf-8'],
+  '/reading-plan.js': ['engine', 'text/javascript; charset=utf-8'],
+};
+
+function planFileResponse(route) {
+  const entry = PLAN_FILES[route];
+  if (!entry) return null;
+  return new Response(PLAN_BUNDLE[entry[0]], {
+    status: 200,
+    headers: { 'content-type': entry[1], 'cache-control': 'public, max-age=300', 'x-ekodi-bible-plan': READING_PLAN_POLICY_ID },
+  });
+}
+
+function planDataResponse(plan) {
+  return new Response(JSON.stringify(plan), {
+    status: 200,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', ...SECURITY_HEADERS },
+  });
+}
+
+function handleReadingPlan(url, planId, view) {
+  const plan = READING_PLANS[planId];
+  if (!plan) return json({ ok: false, error: 'plan_not_found' }, 404);
+  if (view === 'data') return planDataResponse(plan);
+  const tz = safeTimezone(url.searchParams.get('tz') || DEFAULT_TIMEZONE);
+  const options = { mode: url.searchParams.get('mode') === 'two-year' ? 'two-year' : 'one-year', startYear: Number(url.searchParams.get('startYear')) || undefined };
+  try {
+    if (view === 'month') {
+      const today = localDate(tz);
+      const year = Number(url.searchParams.get('year') || today.slice(0, 4));
+      const month = Number(url.searchParams.get('month') || today.slice(5, 7));
+      return json({ ok: true, timezone: tz, ...monthTable(plan, year, month, options) });
+    }
+    const date = view === 'today' ? localDate(tz) : String(url.searchParams.get('date') || '');
+    if (!isIsoDate(date)) return json({ ok: false, error: 'invalid_date' }, 400);
+    return json({ ok: true, timezone: tz, plan: { id: plan.id, nameKo: plan.nameKo }, ...readingsForDate(plan, date, options) });
+  } catch (error) {
+    return json({ ok: false, error: error instanceof RangeError ? error.message : 'plan_error' }, 400);
+  }
 }
 
 function clean(value, max = MAX_MESSAGE) {
@@ -225,6 +281,11 @@ async function handleBibleApi(request, env, url, ctx) {
     const viewer = await devotionViewer(request, env);
     return json({ ok:true, ...viewer, canEditDevotion:viewer.superAdmin });
   }
+  if (url.pathname === '/api/bible/plans') {
+    return json({ ok: true, policy: READING_PLAN_POLICY_ID, plans: [planSummary(MCCHEYNE_PLAN)] });
+  }
+  const planMatch = url.pathname.match(/^\/api\/bible\/plans\/([a-z0-9-]+)\/(today|day|month|data)$/);
+  if (planMatch) return handleReadingPlan(url, planMatch[1], planMatch[2]);
   if (url.pathname === '/api/bible/providers') {
     return json({ ok:true, policy:bibleCorePolicy(), providers:bibleProviderCatalog() });
   }
@@ -335,7 +396,8 @@ async function devotionPage(request, env, dateValue) {
 function withHeaders(response) {
   const headers = new Headers(response.headers);
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) headers.set(key, value);
-  if (!headers.has('cache-control')) {
+  if (response.status >= 400) headers.set('cache-control', 'no-store');
+  else if (!headers.has('cache-control')) {
     headers.set('cache-control', response.headers.get('content-type')?.includes('text/html') ? 'no-cache' : 'public, max-age=300');
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -422,6 +484,8 @@ export default {
     const devotionMatch = route.match(/^\/devotion(?:\/([^/]+))?$/);
     if (devotionMatch) response = await devotionPage(request, env, devotionMatch[1] && isDevotionDate(devotionMatch[1]) ? devotionMatch[1] : (devotionMatch[1] ? 'invalid' : ''));
     else if (route === '/devotion.html') response = Response.redirect('https://ekodi.kr/bible/devotion', 308);
+    else if (PLAN_FILES[route]) response = planFileResponse(route);
+    else if (route === '/data/plans/mccheyne.json') response = planDataResponse(MCCHEYNE_PLAN);
     else if (['/today', '/reader', '/search', '/conversation', '/journey', '/together'].includes(route)) response = await assetFor(request, env, '/');
     else response = await env.ASSETS.fetch(requestAtPath(request, internalUrl.pathname));
     return injectEkodiShell(withHeaders(response), 'bible');

@@ -1,3 +1,4 @@
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const ACCESS=`${SUPABASE_URL}/functions/v1/access-api`;
@@ -30,10 +31,10 @@ show('marketingApplication',true);
 
 let createClient;
 try{
-  ({createClient}=await timeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'),6000,'supabase_cdn_timeout'));
+  ({createClient}=await timeout(import('./auth-supabase.js?v=2.120.0'),6000,'supabase_cdn_timeout'));
 }catch(firstError){
   console.warn('Supabase primary CDN failed, using fallback',firstError);
-  try{({createClient}=await timeout(import('https://esm.sh/@supabase/supabase-js@2?bundle'),6000,'supabase_fallback_timeout'));}
+  try{({createClient}=await timeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm'),6000,'supabase_fallback_timeout'));}
   catch(error){
     console.error('Supabase client unavailable',error);
     $('serviceBadge').textContent='연결 실패';
@@ -43,7 +44,7 @@ try{
   }
 }
 
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 let currentSession=null;
 let routing=false;
 let currentWorkspaces=[];

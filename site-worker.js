@@ -1,9 +1,11 @@
+import { cgmaAdminHandoff } from './cgma-my-route.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { canonicalTrackingQueryRedirect } from './canonical-query-policy.js';
 import { isWorkspaceAdminPath, workspaceAdminPage, workspaceAdminCss, workspaceAdminScript } from './workspace-admin-page.js';
 import { businessCenterCss, businessCenterScript } from './ekodibiz-business-center.js';
 import { legacyAdminAliasTarget } from './admin-address-policy.js';
-import { churchPastorAdminPage, churchPastorAdminScript, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
+import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom, isMissionPraisePath, missionPraisePage } from './mission-prep-room.js';
+import { churchPastorAdminPage, churchPastorAdminScript, churchWorshipEditorRedirect, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
 import { siteAdminBootstrapPage, siteAdminBootstrapScript } from './site-admin-bootstrap-page.js';
 import { personAuthorityPage, personAuthorityScript } from './person-authority-page.js';
 import { dorajiOfficeResponse, isDorajiOfficePath } from './ekodibiz-doraji-office.js';
@@ -20,7 +22,8 @@ import { decorateMallProductResponse, isMallProductPath } from './mall-product-j
 import { o2oHubPage } from './o2o-hub-page.js';
 import { isEkodibizAgencyPath, proxyEkodibizAgency, legacyAgencyAdminRedirect } from './ekodibiz-agency-route.js';
 import { isO2OIssuedLinkPath, o2oIssuedLinkResponse } from './o2o-issued-links.js';
-import { isPublicAccountingNoticePath, publicAccountingNoticePage } from './public-accounting-notice-page.js';
+import { isPublicAccountingNoticePath, publicAccountingNoticePage, publicAccountingSiteFromPath } from './public-accounting-notice-page.js';
+import { isGivingLedgerWorkspace, givingLedgerResponse, givingLedgerKeyFromPath } from './giving-ledger.js';
 import { isCgmaAccountingMemberPath, cgmaAccountingMemberPage } from './cgma-accounting-member-page.js';
 
 // Static Assets canonicalizes *.html URLs to extensionless paths.
@@ -48,6 +51,8 @@ const PUBLIC_ASSETS = new Set([
   '/homepage-ambient.js',
   '/homepage-auth-state.js',
   '/points-active-client.js',
+  '/points-presence.js',
+  '/points-presence-boot.js',
   '/o2o-hub-client.js',
   '/o2o-link-core.js',
   '/o2o-hub.css',
@@ -55,8 +60,12 @@ const PUBLIC_ASSETS = new Set([
   '/ekodi-message-ui.js',
   '/tenant-live.css',
   '/tenant-live.js',
+  '/tenant-meet.css',
+  '/tenant-meet.js',
   '/public-accounting-notice.css',
   '/public-accounting-notice.js',
+  '/giving-ledger-view.css',
+  '/giving-ledger-view.js',
   '/mall.css',
   '/mall.js',
   '/pizzamaru-mokpodae.css',
@@ -136,6 +145,9 @@ const ADMIN_ASSETS = new Set([
   '/admin-finance.css',
   '/infra-cost-admin.js',
   '/search-visibility-admin.js',
+  '/site-channel-boards-admin.js',
+  '/channel-status-board-ui.js',
+  '/channel-center-tabs-ui.js',
   '/points-admin.js',
   '/points-governance-admin.js',
   '/infra-cost-admin.css',
@@ -145,6 +157,7 @@ const ADMIN_ASSETS = new Set([
   '/admin-authenticated-shell.js',
   '/admin-control-home.js',
   '/admin-journal-inbox.js',
+  '/admin-site-ai-inbox.js',
   '/admin-control-home.css',
   '/admin-release-convergence.js',
   '/admin-public-site-controls.js',
@@ -154,6 +167,7 @@ const ADMIN_ASSETS = new Set([
   '/admin-lazy-features.js',
   '/admin-menu-layout.js',
   '/admin-menu-registry.js',
+  '/admin-governance-policy.js',
   '/domain-control-admin.js',
   '/admin-service-handoffs.js',
   '/admin-service-catalog.js',
@@ -217,6 +231,8 @@ const ADMIN_ASSETS = new Set([
   '/insurance-advisor-admin.js',
   '/insurance-practice-admin.css',
   '/insurance-practice-admin.js',
+  '/insurance-obligations-admin.css',
+  '/insurance-obligations-admin.js',
   '/marketing-ai-admin.css',
   '/marketing-ai-admin.js',
   '/growth-os-admin.js',
@@ -770,7 +786,10 @@ export default {
     }
 
     if (host === PUBLIC_HOST) {
+      if (['GET','HEAD'].includes(request.method) && givingLedgerKeyFromPath(url.pathname)) return givingLedgerResponse(givingLedgerKeyFromPath(url.pathname), url);
       if (['GET','HEAD'].includes(request.method) && isPublicAccountingNoticePath(url.pathname)) {
+        const ledgerSite = url.searchParams.get('format') === 'ledger' ? publicAccountingSiteFromPath(url.pathname) : null;
+        if (ledgerSite && isGivingLedgerWorkspace(ledgerSite.key)) return givingLedgerResponse(ledgerSite.key, url);
         return withHostSecurity(publicAccountingNoticePage(url.pathname), PUBLIC_CSP, 'public, max-age=120', 'public-accounting-notice');
       }
       if (['GET','HEAD'].includes(request.method) && isCgmaAccountingMemberPath(url.pathname)) {
@@ -991,7 +1010,10 @@ export default {
       if (['GET','HEAD'].includes(request.method) && url.pathname==='/admin/people/script') return personAuthorityScript();
       if (['GET','HEAD'].includes(request.method) && (url.pathname==='/admin/people'||url.pathname==='/admin/people/')) return personAuthorityPage();
       if (['GET','HEAD'].includes(request.method) && (url.pathname==='/admin/site-admins'||url.pathname==='/admin/site-admins/')) return siteAdminBootstrapPage();
+      if (['GET','HEAD'].includes(request.method)) { const moved = churchWorshipEditorRedirect(url.pathname); if (moved) return moved; }
+      if (['GET','HEAD'].includes(request.method)) { const moved = missionPrepRedirect(url.pathname); if (moved) return moved; if (isMissionPrepPath(url.pathname)) return missionPrepRoom(request); if (isMissionPraisePath(url.pathname)) return missionPraisePage(request); }
       if (['GET','HEAD'].includes(request.method) && isChurchPastorAdminPath(url.pathname)) return injectEkodiShell(churchPastorAdminPage(), 'church', 'admin');
+      if (['GET','HEAD'].includes(request.method) && url.pathname.startsWith('/cgma/admin/')) { const cg = cgmaAdminHandoff(url); if (cg?.response) return cg.response; if (cg?.embed) return workspaceAdminPage(url.pathname, { embed: true }); }
       if (isWorkspaceAdminPath(url.pathname)) return injectEkodiShell(workspaceAdminPage(url.pathname), 'space', 'admin');
       // Keep EKODIBIZ business-unit routes owned by the shared apex shell, even after Pay routing changes.
       if (isBusinessOsCommonPath(url.pathname)) return withHostSecurity(await businessOsCommonResponse(request), PUBLIC_CSP, 'no-store', 'public-ekodibiz-business-os');

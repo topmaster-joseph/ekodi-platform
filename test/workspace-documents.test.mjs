@@ -119,7 +119,7 @@ test('wiring: route, private R2 binding, admin menu on every workspace site', ()
   assert.match(read('wrangler.api.toml'), /binding = "WORKSPACE_DOCUMENT_FILES"\nbucket_name = "ekodi-storage"/);
   const page = read('workspace-admin-page.js');
   assert.match(page, /documents:TENANT_ADMIN_CAPABILITIES\.access/);
-  assert.match(page, /\['finance','재무'\],\['documents','문서함'\]/);
+  assert.match(page, /\['finance','재무'\],\['edocs','전자문서 · 서명'\],\['documents','문서함'\]/);
   assert.match(page, /if\(section==='documents'\)return documentsAdmin\(\)/);
   assert.match(page, /\/api\/workspace-documents\//);
   assert.match(page, /\/api\/workspace-documents\/overview/);

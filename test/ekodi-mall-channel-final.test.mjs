@@ -23,7 +23,8 @@ test('Mall channel console unifies connection policy AI allocation and job recov
   assert.match(ui,/channel-quickbar/);
   assert.match(ui,/빠른 시작/);
   assert.match(ui,/channel-main-grid/);
-  assert.match(ui,/channel-help/);
+  // 설정 안내(channel-help) 사이드바는 빠른 시작과 중복이라 2026-12-06 제거.
+  assert.doesNotMatch(ui,/<aside class='channel-help'>/);
   assert.match(ui,/YouTube 최초 연결/);
   assert.match(ui,/관리자 로그인으로 사용/);
   assert.match(ui,/연결 유지/);
@@ -31,7 +32,6 @@ test('Mall channel console unifies connection policy AI allocation and job recov
   assert.match(ui,/추가 OAuth 승인 없이 관리자 로그인으로 계속 사용합니다/);
   assert.match(ui,/alreadyActive/);
   assert.match(ui,/youtubeConnected\?`<details id='channel-account-section'/);
-  assert.match(ui,/YouTube 연결상태 보기/);
   assert.match(ui,/section\?\.tagName==='DETAILS'/);
   assert.match(ui,/reconnect_required/);
   assert.doesNotMatch(ui,/account.status==='active'\?'재인증'/);

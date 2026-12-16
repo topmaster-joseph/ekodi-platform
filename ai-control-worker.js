@@ -12,7 +12,13 @@ import capabilityRegistry from './config/capability-registry.json' with { type: 
 import {normalizeCommonsChatInput,buildCommonsChatPrompt,selectCommonsChatProviders,commonsChatStatus} from './ai-commons-conversation.js';
 import {AI_COMMONS_POLICY,adminIdeaView,canFinalPublish,executionCatalogSnapshot,memberIdeaView,normalizeAiIdeaInput,publicRequestView,rankCommonCapabilities,rankPublicExecutionServices,requestSimilarity,resolveExecutionServiceEntry,suggestedIdeaState} from './ai-commons.js';
 import {attachSiteImprovementTask,buildSiteImprovementPrompt,claimLowTrafficSiteImprovement,completeSiteImprovementNodeJob,dispatchCloudSiteImprovement,failSiteImprovementClaim,failSiteImprovementTask,markSiteImprovementRunning,reconcileSiteImprovementRelease} from './ekodi-site-improvement-scheduler.js';
+// EKODI-SITE-AI-REPORT-001: 사이트마다 제 이름으로 선 AI 가 최고관리자에게 보고한다.
+import {buildSiteAiRoster,siteAiReport} from './ekodi-site-ai-roster.js';
+import {recordSiteAiReport} from './ekodi-site-ai-report-store.js';
+import {readSiteAiDirectives,claimSiteAiDirective,completeSiteAiDirective} from './ekodi-site-ai-directive-store.js';
+import {eligibleSiteImprovementTargets} from './ekodi-site-improvement-scheduler.js';
 import {handleSiteImprovementResponsesBroker} from './ekodi-site-improvement-oidc-broker.js';
+import {hasSiteEntitlement} from './ai-control-subscription-entitlement.js';
 
 const clean=value=>String(value??'').trim();
 const now=()=>new Date().toISOString();
@@ -305,23 +311,108 @@ async function completeNodeJob(request,env,node,jobId){
   await finalizeTask(env,job.task_id);return json({ok:true});
 }
 
+// 개선 한 바퀴가 끝나면 그 사이트의 AI 이름으로 보고를 남긴다.
+// 보고는 기록이다. 기록이 개선을 인질로 잡으면 안 되므로 어떤 실패도 삼킨다.
+function siteAiFor(siteId){
+  try{return buildSiteAiRoster(eligibleSiteImprovementTargets()).find(r=>r.siteId===siteId)||null}
+  catch{return null}
+}
+async function fileSiteAiImprovementReport(env,claim,{acted=[],proposed=[],decisionNeeded=[],taskId=null}={}){
+  try{
+    const ai=siteAiFor(claim?.site?.id);
+    if(!ai)return{recorded:false,reason:'site_ai_not_in_roster'};
+    const report=siteAiReport({
+      ai,
+      observed:[claim?.traffic?.reason?('트래픽 창: '+clean(claim.traffic.reason)):'저트래픽 창에서 선택됨'],
+      acted,proposed,decisionNeeded,
+      // 언약 성적표 수집기가 아직 없다. 성적표 없이 부르면 바닥이 걸린 사이트는
+      // 제안을 보류하고 '결정 필요' 로 올린다 — 닫는 쪽으로 틀린다.
+      scorecard:null,
+    });
+    return await recordSiteAiReport(env,{report,runDay:claim?.day,taskId});
+  }catch(error){return{recorded:false,reason:'report_skipped',detail:clean(error?.message||error)}}
+}
+
+// 자율 고리가 집어들 수 있는 승인 등급.
+//
+// owner 는 들어가지 않는다 — 사람이 결정할 일을 고리가 대신 하면, 등급을 적어 둔
+// 뜻이 사라진다. orchestrator 가 들어가는 이유는 이 고리가 실제로 총괄 승인의
+// 모양을 갖추고 있기 때문이다: 중앙AI 가 바뀐 파일을 검토하고(reviewChangedFiles),
+// PR 이 릴리스 게이트를 지나고, 배포 뒤 운영 표면을 확인한 다음에야 순번이 넘어간다.
+// autonomous 는 그보다 좁으므로 당연히 포함된다.
+const LOOP_EXECUTABLE_APPROVALS=new Set(['autonomous','orchestrator']);
+
+/**
+ * 고리가 집어들 수 있는 지시 중 가장 오래된 것.
+ * 못 찾으면 null 을 돌려주고, 고리는 평소처럼 순번대로 돈다 — 지시 조회가 실패해도
+ * 개선이 멈추지 않는다.
+ */
+async function nextExecutableDirective(env){
+  try{
+    const open=await readSiteAiDirectives(env,{limit:60,pendingOnly:true});
+    if(open?.available!==true)return null;
+    const known=new Set(buildSiteAiRoster(eligibleSiteImprovementTargets()).map(r=>r.aiId));
+    const candidates=(open.directives||[])
+      .filter(d=>!d.claimedAt&&known.has(d.aiId)&&LOOP_EXECUTABLE_APPROVALS.has(d.requiredApproval))
+      .sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+    return candidates[0]||null;
+  }catch{return null}
+}
+
+/** 릴리스가 끝난 사이트AI 가 맡고 있던 지시를 완료로 적는다. */
+async function completeDirectivesForReleasedSite(env,release={}){
+  const siteId=clean(release?.siteId,120);
+  if(!siteId)return{completed:0,reason:'released_site_unknown'};
+  try{
+    const open=await readSiteAiDirectives(env,{limit:60,pendingOnly:true});
+    if(open?.available!==true)return{completed:0,reason:open?.reason||'directives_unavailable'};
+    const mine=(open.directives||[]).filter(d=>d.siteId===siteId&&d.claimedAt&&!d.completedAt);
+    let done=0;
+    for(const d of mine){
+      const out=await completeSiteAiDirective(env,{
+        id:d.id,aiId:d.aiId,
+        note:'개선 릴리스가 운영까지 확인되었습니다'+(release?.production?' (운영 확인 포함)':''),
+      });
+      if(out?.completed===true)done+=1;
+    }
+    return{completed:done,considered:mine.length};
+  }catch(error){return{completed:0,reason:'directive_complete_failed',detail:clean(error?.message||error)}}
+}
+
 async function runScheduledSiteImprovement(env){
   if(env.AI_TASK_EXECUTION_ENABLED!=='true')return{started:false,reason:'task_execution_disabled'};
   const release=await reconcileSiteImprovementRelease(env);
   if(release.handled&&release.state!=='completed')return{started:false,reason:'release_reconciliation_active',release};
-  const claim=await claimLowTrafficSiteImprovement(env);
-  if(!claim.claimed)return{started:false,reason:claim.reason,claim};
+  // 릴리스가 끝났으면 그 사이트가 맡고 있던 지시를 완료로 적는다. 적지 않으면
+  // 지시가 '맡은 채' 영원히 남고, 최고관리자 화면에서 끝난 일과 구별되지 않는다.
+  const directiveClosure=release.handled&&release.state==='completed'
+    ? await completeDirectivesForReleasedSite(env,release) : null;
+
+  // 지시는 순번을 앞선다. 권한을 넓히지는 않는다 — 등급이 owner 인 지시는 여기서
+  // 아예 후보가 되지 않고, 예산·트래픽 관문은 claim 안에서 그대로 지난다.
+  const pending=await nextExecutableDirective(env);
+  const claim=await claimLowTrafficSiteImprovement(env,pending?{preferSiteId:pending.siteId}:{});
+  if(!claim.claimed)return{started:false,reason:claim.reason,claim,directiveClosure};
+
+  // 지정이 실제로 통했는지 확인한 뒤에만 지시를 집어든다. 재시도 등으로 다른
+  // 사이트가 뽑혔으면 그 지시는 손대지 않고 다음 차례를 기다린다.
+  let directive=null;
+  if(pending&&claim.site?.id===pending.siteId){
+    const picked=await claimSiteAiDirective(env,{id:pending.id,aiId:pending.aiId});
+    if(picked?.claimed===true)directive=pending;
+  }
+  const work=directive?{...claim,directive}:claim;
 
   let task=null;
   try{
     const nodeProviders=await onlineNodeProviders(env);
     const localProvider=['codex','gemini-cli'].find(provider=>nodeProviders.includes(provider))||'';
     const input=normalizeTaskInput({
-      title:'EKODI daily site improvement: '+claim.site.name,
-      prompt:buildSiteImprovementPrompt(claim),
+      title:(directive?'EKODI directed site improvement: ':'EKODI daily site improvement: ')+claim.site.name,
+      prompt:buildSiteImprovementPrompt(work),
       providers:localProvider?['node:'+localProvider]:[],
       needsCodeBranch:true,
-      origin:{provider:'ekodi',channel:'site-improvement-scheduler',requestId:'site-improvement:'+claim.day+':'+claim.site.id},
+      origin:{provider:'ekodi',channel:'site-improvement-scheduler',requestId:'site-improvement:'+claim.day+':'+claim.site.id,siteAiId:siteAiFor(claim.site.id)?.aiId||null,directiveId:directive?.id||null},
       governance:{
         agentId:'chief',
         area:'software_change',
@@ -351,18 +442,25 @@ async function runScheduledSiteImprovement(env){
     if(!localProvider){
       const cloud=await dispatchCloudSiteImprovement(env,claim,task);
       await patchTask(env,task.id,{state:'running',updated_at:now(),result_summary:{executionLane:cloud.lane,fallback:true,reason:'no_online_code_node_provider'}});
-      return{started:true,taskId:task.id,branch,site:claim.site.id,provider:'cloud:github-hosted-codex',fallback:true,traffic:claim.traffic};
+      const cloudReport=await fileSiteAiImprovementReport(env,claim,{
+        acted:['개선 과제를 클라우드 레인으로 올렸다',...(directive?['최고관리자 지시를 맡았다: '+clean(directive.instruction,160)]:[])],
+        taskId:task.id});
+      return{started:true,taskId:task.id,branch,site:claim.site.id,provider:'cloud:github-hosted-codex',fallback:true,traffic:claim.traffic,siteAiReport:cloudReport,directiveId:directive?.id||null,directiveOutranksRotation:claim.directiveOutranksRotation===true,directiveClosure};
     }
 
     const entry={providerId:'node:'+localProvider,role:'site-improvement-builder',routerScore:0,routerScoreBreakdown:{scheduled:true,lowTraffic:true},routerScorePolicyVersion:AI_ROUTER_SCORE_POLICY.version};
     const prompt=rolePrompt(task,entry.role,{branch,missionDecision});
     await enqueueNodeRun(env,task,entry,prompt);
     await markSiteImprovementRunning(env,task.id);
-    return{started:true,taskId:task.id,branch,site:claim.site.id,provider:entry.providerId,fallback:false,traffic:claim.traffic};
+    const localReport=await fileSiteAiImprovementReport(env,claim,{acted:['개선 과제를 '+entry.providerId+' 로 올렸다'],taskId:task.id});
+    return{started:true,taskId:task.id,branch,site:claim.site.id,provider:entry.providerId,fallback:false,traffic:claim.traffic,siteAiReport:localReport,directiveId:directive?.id||null,directiveOutranksRotation:claim.directiveOutranksRotation===true,directiveClosure};
   }catch(error){
     await failSiteImprovementClaim(env,claim,error);
     if(task?.id)await patchTask(env,task.id,{state:'failed',updated_at:now(),error:clean(error?.message||error)});
-    return{started:false,reason:clean(error?.message||error),site:claim.site?.id||''};
+    // 실패도 보고한다. 조용히 넘어가면 최고관리자는 고리가 멈춘 것을 모른다.
+    const failReport=await fileSiteAiImprovementReport(env,claim,{
+      decisionNeeded:['개선 실행 실패: '+clean(error?.message||error)],taskId:task?.id||null});
+    return{started:false,reason:clean(error?.message||error),site:claim.site?.id||'',siteAiReport:failReport,directiveId:directive?.id||null,directiveClosure};
   }
 }
 
@@ -390,25 +488,28 @@ async function reserveCommonsChatUsage(env,userId,tier){
     return result.meta?.changes?{ok:true}:{error:'daily_chat_limit_reached',status:429};
   }catch(error){console.error('AI Commons usage store unavailable',clean(error?.message||error).slice(0,100));return{error:'chat_usage_store_unavailable',status:503};}
 }
-function commonsPaidAuthorized(env,userId){
+async function commonsPaidAuthorized(env,userId){
   if(env.AI_COMMONS_PAID_CHAT_ENABLED!=='true')return false;
   // A global paid switch never entitles all free accounts to charge the platform.
-  // This bounded allowlist is an operator-only interim gate; replace with verified subscription entitlements.
+  // EKODIPAY-ENTITLEMENT-002 (2026-12-13): a verified EKODI Pay 'ai' subscription (paid or trial period not yet over) entitles the member.
+  // The operator allowlist stays as the interim gate for accounts without a subscription.
+  if(!userId)return false;
   const userIds=clean(env.AI_COMMONS_PAID_CHAT_USER_IDS).split(',').map(clean).filter(Boolean);
-  return Boolean(userId&&userIds.includes(userId));
+  if(userIds.includes(userId))return true;
+  return dbReady(env)?hasSiteEntitlement(env.DB,userId,'ai'):false;
 }
 async function handleCommonsChat(request,env,url){
   if(request.method==='GET'&&url.pathname==='/api/commons/chat/status'){
     let memberId='';
     if(bearer(request)){const auth=await requireCommonsMember(request,env);memberId=clean(auth.user?.id);}
-    try{const capabilities=await commonsChatCapabilities(env);return json({providers:commonsChatStatus(capabilities,commonsPaidAuthorized(env,memberId))})}
+    try{const capabilities=await commonsChatCapabilities(env);return json({providers:commonsChatStatus(capabilities,await commonsPaidAuthorized(env,memberId))})}
     catch{return json({providers:commonsChatStatus()})}
   }
   if(request.method==='POST'&&url.pathname==='/api/commons/chat'){
     const auth=await requireCommonsMember(request,env);if(auth.error)return auth.error;
     let input;try{input=normalizeCommonsChatInput(await body(request))}catch(error){return json({error:clean(error.message)},400)}
     let capabilities;try{capabilities=await commonsChatCapabilities(env)}catch{return json({error:'provider_status_unavailable'},503)}
-    const providers=selectCommonsChatProviders(input.mode,capabilities,commonsPaidAuthorized(env,auth.user.id));
+    const providers=selectCommonsChatProviders(input.mode,capabilities,await commonsPaidAuthorized(env,auth.user.id));
     if(!providers.length)return json({error:input.mode==='gpt'||input.mode==='claude'?'paid_provider_not_enabled':'provider_unavailable'},503);
     const tier=input.mode==='ollama'?'local':(input.mode==='gpt'||input.mode==='claude'?'paid':'free');
     const usage=await reserveCommonsChatUsage(env,auth.user.id,tier);if(!usage.ok)return json({error:usage.error},usage.status);
@@ -504,6 +605,14 @@ async function commonsBrowserAsset(request,env,assetName,contentType){
   out.headers.set('content-type',contentType);out.headers.set('cache-control','no-store');out.headers.set('x-ekodi-ai-asset','worker-owned-v1');return out;
 }
 
+// EKODI-AI-STATS-001 (2026-12-05): AI 통계분석 도우미 (/ai/stats/). Browser-only computation; no data leaves the device.
+async function statsAsset(request,env,assetName,contentType,surface){
+  const target=new URL(request.url);target.pathname='/'+assetName;target.search='';
+  const asset=await env.ASSETS.fetch(new Request(target.toString(),{method:'GET',headers:request.headers}));if(!asset.ok)return json({error:'stats_unavailable'},503);
+  const out=new Response(request.method==='HEAD'?null:asset.body,asset);
+  for(const [key,value] of Object.entries(headers()))out.headers.set(key,value);
+  if(contentType)out.headers.set('content-type',contentType);out.headers.set('cache-control','no-store');out.headers.set('x-ekodi-ai-surface',surface);return out;
+}
 async function interpreterPage(request,env){
   const target=new URL(request.url);target.pathname='/interpreter';target.search='';
   const asset=await env.ASSETS.fetch(new Request(target.toString(),request));if(!asset.ok)return json({error:'interpreter_unavailable'},503);
@@ -768,6 +877,19 @@ export default{async fetch(request,env,ctx){
   if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||url.pathname==='/index.html'))return commonsPage(request,env);
   if(['GET','HEAD'].includes(request.method)){const entry=aiServiceEntry(request);if(entry)return entry;}
   if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/interpreter'||url.pathname==='/interpreter/'))return interpreterPage(request,env);
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/stats')return new Response(null,{status:301,headers:{location:'stats/','cache-control':'no-store',...headers()}});
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/stats/')return statsAsset(request,env,'stats','text/html; charset=utf-8','stats');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/client')return statsAsset(request,env,'stats.js','text/javascript; charset=utf-8','stats-client');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/engine')return statsAsset(request,env,'stats-engine.js','text/javascript; charset=utf-8','stats-engine');
+  // EKODI-AUTOMATION-APP-001: one-click GitHub App manifest page; its form alone may post to github.com.
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/automation-app')return Response.redirect(new URL('/ai/automation-app/'+url.search,request.url).toString(),301);
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/automation-app/'){const r=await statsAsset(request,env,'automation-app','text/html; charset=utf-8','automation-app');r.headers.set('content-security-policy',r.headers.get('content-security-policy').replace("form-action 'self'","form-action 'self' https://github.com"));r.headers.set('x-robots-tag','noindex, nofollow');return r;}
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/automation-app/style')return statsAsset(request,env,'automation-app.css','text/css; charset=utf-8','automation-app-style');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/automation-app/client')return statsAsset(request,env,'automation-app.js','text/javascript; charset=utf-8','automation-app-client');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/ui/account.js')return statsAsset(request,env,'account.js','text/javascript; charset=utf-8','ui-account');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/ui/account.css')return statsAsset(request,env,'account.css','text/css; charset=utf-8','ui-account-style');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/stats-core.mjs')return statsAsset(request,env,'stats-core.mjs','text/javascript; charset=utf-8','stats-core');
+  if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/stats/style')return statsAsset(request,env,'stats.css','text/css; charset=utf-8','stats-style');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/interpreter/client')return interpreterBrowserAsset(request,env,'interpreter.js','text/javascript; charset=utf-8');
   if(['GET','HEAD'].includes(request.method)&&url.pathname==='/api/interpreter/style')return interpreterBrowserAsset(request,env,'interpreter.css','text/css; charset=utf-8');
   if(url.pathname==='/config.js')return json({error:'operator_surface_moved',adminUrl:config(env).adminUrl},410);

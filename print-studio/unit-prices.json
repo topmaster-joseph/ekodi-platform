@@ -1,0 +1,29 @@
+{
+  "version": "2026-12-09d",
+  "currency": "KRW",
+  "vat": "별도",
+  "pricing": {
+    "cost_vat_included": true,
+    "vat_rate": 0.1,
+    "margin": 0.1
+  },
+  "note": "공개 단가표: 여기 없는 품목의 판매가는 서버(print_price_quote)가 계산한다.",
+  "items": {
+    "booklets": {
+      "confirmed": true,
+      "basis": "per_unit",
+      "unit_krw": 200,
+      "setup_krw": 5000,
+      "min_krw": 8900,
+      "label_match": "(2단|3단|접지|리플렛|리플릿)",
+      "includes": "A4 2·3단 접지 리플릿 · 다쪽 책자는 담당자 견적"
+    }
+  },
+  "fees": {
+    "design_request_krw": 30000,
+    "design_vat": "별도",
+    "shipping_krw": 3000,
+    "free_shipping_over_krw": 30000,
+    "rule": "제작비: 직접 제작 0원 · 제작 의뢰 30,000원(부가세 별도). 택배 배송비 3,000원(부가세 포함): 부가세 포함 상품금액 30,000원 이하일 때만, 초과 시 무료. 직접 수령·협의 0원. (소유자 지시 2026-12-08 22:50)"
+  }
+}

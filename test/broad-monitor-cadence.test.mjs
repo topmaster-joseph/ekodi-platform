@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test('broad registry monitor runs hourly on the delegated autonomy cadence', async () => {
   const text = await readFile('.github/workflows/monitor.yml', 'utf8');
-  assert.match(text, /cron:\s*["']7 \* \* \* \*["']/);
+  assert.match(text, /cron:\s*["']51 \* \* \* \*["']/);
   assert.doesNotMatch(text, /cron:\s*["']17 \*\/4 \* \* \*["']/);
 });
 

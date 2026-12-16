@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// Protected Supabase logical backup transfer — encrypted bytes ONLY.
+// Protected Supabase logical backup transfer.
+// Owner decision 2026-12-05: no separate age key. The gzip archive is stored
+// only in the ACL-verified canonical Shared Drive backup folder (Google
+// at-rest encryption); approved super-admin Google accounts open it by
+// signing in. Never upload it anywhere else (no Actions artifacts).
 // This does not run pg_dump, create keys, prove a restore or promote points.
 // All sensitive execution must remain in a protected GitHub environment.
 import {createHash} from 'node:crypto';
@@ -11,7 +15,7 @@ const PROJECT='renzehysxirjilvdxacv';
 const MAX_ARCHIVE_BYTES=32*1024*1024;
 const FILE_ID=/^[A-Za-z0-9_-]{12,160}$/;
 const MAIN_SHA=/^[a-f0-9]{40}$/;
-const AGE_HEADER=Buffer.from('age-encryption.org/v1\n');
+const GZIP_MAGIC=Buffer.from([0x1f,0x8b]);
 
 function assert(ok,message){if(!ok)throw new Error(message);}
 function sha(bytes){return createHash('sha256').update(bytes).digest('hex');}
@@ -54,14 +58,14 @@ async function verifyStoredFile({id,bytes,hash,folder,drive,key,fetchImpl}){
 }
 
 export async function uploadVerifiedEncryptedBackup({encryptedBytes,mainSha,recipient,now=new Date(),
-  key,fetchImpl=fetch}={}){
+  key,fetchImpl=fetch,automatedRestoreRaw=process.env.POINTS_BACKUP_AUTOMATED_RESTORE}={}){
+  // Fail closed before any upload when restore evidence is missing.
+  const automatedRestore=parseAutomatedRestore(automatedRestoreRaw);
   assert(Buffer.isBuffer(encryptedBytes)&&encryptedBytes.length>=256&&
     encryptedBytes.length<=MAX_ARCHIVE_BYTES,'POINTS_BACKUP_CIPHERTEXT_SIZE_INVALID');
-  assert(encryptedBytes.subarray(0,AGE_HEADER.length).equals(AGE_HEADER),
-    'POINTS_BACKUP_CIPHERTEXT_NOT_AGE');
+  assert(encryptedBytes.subarray(0,GZIP_MAGIC.length).equals(GZIP_MAGIC),
+    'POINTS_BACKUP_ARCHIVE_NOT_GZIP');
   assert(MAIN_SHA.test(String(mainSha||'')),'POINTS_BACKUP_PROTECTED_MAIN_SHA_REQUIRED');
-  assert(/^age1[a-z0-9]{30,120}$/.test(String(recipient||'')),
-    'POINTS_BACKUP_AGE_RECIPIENT_REQUIRED');
   assert(now instanceof Date&&!Number.isNaN(now.getTime()),
     'POINTS_BACKUP_TIMESTAMP_INVALID');
   const acl=await checkBackupAcl({key,fetchImpl});
@@ -73,7 +77,7 @@ export async function uploadVerifiedEncryptedBackup({encryptedBytes,mainSha,reci
     createdBy:'ekodi-protected-backup-operator',retentionClass:'permanent',
     sourceModuleId:'ekodi.points.protected-backup',
     subfolderPath:'SUPABASE_PROD/ENCRYPTED_DUMPS',
-    title:'supabase-prod-'+date.replace(/[:.]/g,'-')+'.age',
+    title:'supabase-prod-'+date.replace(/[:.]/g,'-')+'.tar.gz',
     mimeType:'application/octet-stream',
     contentBase64:encryptedBytes.toString('base64'),
   };
@@ -86,7 +90,11 @@ export async function uploadVerifiedEncryptedBackup({encryptedBytes,mainSha,reci
   const statement={
     version:1,type:'ekodi_points_backup_pending_independent_restore',
     project_ref:PROJECT,source_commit:mainSha,created_at:date,
-    cipher:'age-x25519-v1',recipient_fingerprint_sha256:sha(Buffer.from(recipient)),
+    // Owner decision 2026-12-05: protection is the ACL-verified Shared Drive
+    // (approved super-admin Google accounts only) plus Google at-rest encryption.
+    cipher:'none_drive_acl_restricted_google_at_rest',
+    access:{opened_by:'approved_shared_drive_super_admin_google_sign_in',
+      approved_accounts_source:'config/storage-policy.json canonicalSharedDriveApprovedAccounts'},
     encrypted_archive:{file_id:archiveId,sha256:archiveHash,bytes:encryptedBytes.length,
       drive_id:acl.canonicalDriveId,folder_id:acl.subfolderIds.ENCRYPTED_DUMPS},
     // Supabase CLI db dump deliberately omits managed auth/storage schema
@@ -98,6 +106,10 @@ export async function uploadVerifiedEncryptedBackup({encryptedBytes,mainSha,reci
       storage_object_bytes_included:false,
       edge_function_code_included:false,
       full_instance_recovery_verified:false},
+    // Owner decision 2026-12-04: automated restore verification replaces the
+    // independent human restore and the two-signer receipt.
+    restore_policy:'automated_restore_before_encryption_owner_single_approval_20261204',
+    automated_restore:automatedRestore,
     independent_restore_verified:false,
     two_signer_receipt_verified:false,
     production_schema_write_authorized:false,
@@ -119,8 +131,19 @@ export async function uploadVerifiedEncryptedBackup({encryptedBytes,mainSha,reci
     folder:acl.subfolderIds.MANIFESTS,drive:acl.canonicalDriveId,key,fetchImpl});
   return {status:'encrypted_archive_and_manifest_readback_verified',
     project_ref:PROJECT,verified_archive_hash:true,verified_manifest_hash:true,
+    automated_restore_verified:true,
     independent_restore_verified:false,production_schema_write_authorized:false,
     points_activation_authorized:false};
+}
+
+export function parseAutomatedRestore(raw){
+  let v;try{v=JSON.parse(String(raw||''));}catch{v=null;}
+  if(!v||v.verified!==true||v.method!=='ephemeral_local_supabase_restore_before_encryption'||
+     !Number.isInteger(v.tables)||v.tables<1||!Number.isInteger(v.rows)||v.mismatched_tables!==0||
+     !/^[a-f0-9]{64}$/.test(String(v.archive_plaintext_sha256||'')))
+    throw new Error('AUTOMATED_RESTORE_VERIFICATION_REQUIRED');
+  return {verified:true,method:v.method,tables:v.tables,rows:v.rows,mismatched_tables:0,
+    archive_plaintext_sha256:v.archive_plaintext_sha256};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

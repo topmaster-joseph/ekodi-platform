@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko" data-ekodi-global-nav="off" data-ekodi-character="off" data-ekodi-footer-profile="inherit" data-ekodi-user-ai-entry="off" data-ekodi-progressive-home="off">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="ekodi-ui-type" content="USER">
+  <meta name="description" content="에코디 공통 프로필과 사이트별 정보 제공 동의를 본인이 직접 관리합니다">
+  <title>공통 프로필 · 정보 제공 동의 | My EKODI</title>
+  <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
+  <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
+  <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
+  <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
+  <link rel="stylesheet" href="/my/profile/styles.css?v=20261212a">
+</head>
+<body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="account" class="my-subpage" data-ekodi-feature="shared-profile">
+  <header class="topbar my-comfort-header">
+    <a class="brand" href="/my/#home" aria-label="My EKODI 홈"><span class="brand-leaf" aria-hidden="true"></span><span><strong>My EKODI</strong><small>나의 에코디</small></span></a>
+    <nav class="my-desktop-tabs" aria-label="주요 메뉴"><a href="/my/#home">홈</a><a href="/my/#platforms">내 서비스</a><a href="/my/#activity">내 활동</a><a href="/my/#account" aria-current="page">내 정보</a></nav>
+    <div class="top-actions"></div>
+  </header>
+  <main class="sp-main">
+    <div class="heading"><p class="kicker">MY EKODI · 공통 프로필</p><h1>공통 프로필 · 정보 제공 동의</h1>
+      <p>에코디 통합 로그인은 에코디 ID만 사용합니다. 아래 정보는 본인만 보고 고칠 수 있고, 동의한 사이트에 동의한 항목만 제공됩니다.</p>
+    </div>
+    <p id="spStatus" class="sp-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
+    <a id="spLogin" class="primary sp-login" hidden href="/my/">로그인하고 시작하기</a>
+
+    <section id="spProfile" class="sp-card" hidden aria-labelledby="spProfileTitle">
+      <h2 id="spProfileTitle">내 공통 프로필</h2>
+      <p class="sp-note">한 번 저장해 두면 에코디 사이트에 가입할 때 다시 입력하지 않아도 됩니다. 저장만으로는 어느 사이트에도 제공되지 않습니다.</p>
+      <form id="spForm" class="sp-form">
+        <label>이름<input name="name" maxlength="40" autocomplete="name"></label>
+        <label>휴대폰<input name="phone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+        <label>생년월일<input name="birth_date" type="date" min="1900-01-01"></label>
+        <label>주소<input name="address" maxlength="200" autocomplete="street-address"></label>
+        <label>지역<input name="region" maxlength="60" placeholder="예: 무안군 청계면"></label>
+        <label>직업<input name="occupation" maxlength="60"></label>
+        <label>상호<input name="company" maxlength="80"></label>
+        <div class="sp-row"><button class="primary" type="submit">저장</button></div>
+      </form>
+    </section>
+
+    <section id="spConsents" class="sp-card" hidden aria-labelledby="spConsentTitle">
+      <h2 id="spConsentTitle">사이트별 정보 제공 동의</h2>
+      <p class="sp-note">공통 프로필을 고치면 아래 사이트에 동의한 항목만 자동 반영됩니다. 철회하면 그 즉시 반영이 멈추고, 이미 사이트에 있는 정보는 그 사이트의 회원 정보에서 고치거나 삭제를 요청할 수 있습니다.</p>
+      <ul id="spSiteList" class="sp-sites"></ul>
+    </section>
+  </main>
+  <script src="/my/config.js"></script>
+  <script type="module" src="/my/profile/app.js?v=20261212a"></script>
+</body>
+</html>

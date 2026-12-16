@@ -10,6 +10,9 @@
 //                                              findings, pending evidence claims, adapters
 // - POST /api/control/points/claims/:id/decision     approve/reject a member claim
 // - POST /api/control/points/anomalies/:id/resolve   acknowledge/resolve a finding
+// - GET  /api/control/points/idea-rewards       adopted-idea candidates (no account ids)
+// - POST /api/control/points/idea-rewards/:id   pay an idea tier (100/300/1000P), single
+//                                              super-admin confirmation (owner 2026-12-11)
 // Writes never edit wallets directly: the database applies them as audited,
 // concurrency-checked requests (economic ones need a second super-admin).
 // Dedicated credentials are bound in Worker secrets, never passed to browsers.
@@ -31,6 +34,9 @@ const SITE=/^[a-z0-9_-]{2,64}$/;
 const REQUEST_KEY=/^[A-Za-z0-9:_-]{8,120}$/;
 // Database errors that are safe and useful to show to an operator.
 const KNOWN_ERRORS=/^(ADMIN_[A-Z_]+|INVALID_ADMIN_[A-Z_]+(:[a-z_]+)?|UNKNOWN_ADMIN_FIELD|LOW_TRUST_RULE_LIMIT|SECOND_APPROVER_REQUIRED|ONLY_REQUESTER_MAY_CANCEL|POINT_[A-Z_]+|ALREADY_REVERSED|REVERSAL_[A-Z_]+|ADJUSTMENT_EXCEEDS_BALANCE|EVIDENCE_[A-Z_]+|INVALID_EVIDENCE_[A-Z_]+|ANOMALY_NOT_FOUND)$/;
+// 개선 아이디어 반영 보상 (2026-12-11, 소유자 결정: 100·300·1000P, 최고관리자 1인 확인).
+const IDEA_TIERS=Object.freeze({small:100,medium:300,large:1000});
+const FEEDBACK_ID=/^fb_[A-Za-z0-9_-]{6,60}$/;
 
 function reply(data,status=200,sourceHeaders=new Headers()){
   const headers=new Headers({'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
@@ -129,10 +135,12 @@ export async function handlePointsControl(request,env,session,headers=new Header
   const decision=path.match(/^\/api\/control\/points\/requests\/([^/]+)\/(decision|cancel)$/);
   const claimDecision=path.match(/^\/api\/control\/points\/claims\/([^/]+)\/decision$/);
   const anomalyResolve=path.match(/^\/api\/control\/points\/anomalies\/([^/]+)\/resolve$/);
+  const ideaReward=path.match(/^\/api\/control\/points\/idea-rewards\/([^/]+)$/);
+  const ideaList=path===PREFIX+'/idea-rewards';
   const known=path===PATH||path===PREFIX+'/governance'||path===PREFIX+'/member-ledger'||path===PREFIX+'/scan'
-    ||path===PREFIX+'/requests'||decision||claimDecision||anomalyResolve;
+    ||path===PREFIX+'/requests'||decision||claimDecision||anomalyResolve||ideaReward||ideaList;
   if(!known)return reply({error:'not_found'},404,headers);
-  const isWrite=path===PREFIX+'/requests'||Boolean(decision||claimDecision||anomalyResolve);
+  const isWrite=path===PREFIX+'/requests'||Boolean(decision||claimDecision||anomalyResolve||ideaReward);
   if(request.method!==(isWrite?'POST':'GET'))return reply({error:'method_not_allowed'},405,headers);
   if(session?.role!=='super_admin')return reply({error:'super_admin_required'},403,headers);
   if(env?.POINTS_POLICY_READ_ENABLED!=='true')return reply({error:'points_governance_not_active'},503,headers);
@@ -164,6 +172,14 @@ export async function handlePointsControl(request,env,session,headers=new Header
     if(path===PREFIX+'/scan'){
       return reply({scan:await rpc(src,'ekodi_points_admin_scan',{p_actor:actor},requestFetch),snapshot_at:new Date().toISOString()},200,headers);
     }
+    if(ideaList){
+      // 최근 '개선 아이디어' 접수 목록 (D1). 보상 가능 여부만 보여 주고 계정 식별자는 내보내지 않는다.
+      if(!env?.DB)return reply({error:'feedback_store_unavailable'},503,headers);
+      const rows=await env.DB.prepare(`SELECT id,site_key,path,message,status,created_at,reward_tier,rewarded_at,
+          CASE WHEN auth_user_id IS NULL OR auth_user_id='' THEN 0 ELSE 1 END AS eligible
+        FROM site_user_feedback WHERE category='idea' OR message LIKE '[개선 아이디어]%' ORDER BY created_at DESC LIMIT 100`).all().catch(()=>({results:[]}));
+      return reply({tiers:IDEA_TIERS,items:(rows.results||[]).map(r=>({...r,eligible:Boolean(r.eligible)}))},200,headers);
+    }
     if(path===PREFIX+'/member-ledger'){
       const site=url.searchParams.get('site')||'';
       const person=url.searchParams.get('person')||'';
@@ -189,6 +205,25 @@ export async function handlePointsControl(request,env,session,headers=new Header
           p_actor:actor,p_kind:kind,p_target:target,p_proposed:proposed,p_reason:reason.trim(),p_request_key:requestKey,
         },requestFetch);
       return reply(result,result?.replayed?200:201,headers);
+    }
+    if(ideaReward){
+      const feedbackId=ideaReward[1];
+      if(!FEEDBACK_ID.test(feedbackId)||!Object.hasOwn(IDEA_TIERS,body.tier)
+        ||(body.note!=null&&(typeof body.note!=='string'||body.note.length>500))){
+        return reply({error:'invalid_idea_reward'},400,headers);
+      }
+      if(!env?.DB)return reply({error:'feedback_store_unavailable'},503,headers);
+      const row=await env.DB.prepare('SELECT id,auth_user_id,reward_tier FROM site_user_feedback WHERE id=?').bind(feedbackId).first();
+      if(!row)return reply({error:'idea_not_found'},404,headers);
+      if(!UUID.test(String(row.auth_user_id||'')))return reply({error:'POINT_IDENTITY_NOT_LINKED'},409,headers);
+      const result=await rpc(src,'ekodi_points_admin_award_idea',{
+        p_actor:actor,p_auth_user:row.auth_user_id,p_feedback:feedbackId,p_tier:body.tier,p_note:body.note??null,
+      },requestFetch);
+      if(result?.awarded||result?.reason==='DUPLICATE'){
+        await env.DB.prepare("UPDATE site_user_feedback SET status='adopted',reward_tier=COALESCE(reward_tier,?),rewarded_at=COALESCE(rewarded_at,?) WHERE id=?")
+          .bind(body.tier,new Date().toISOString(),feedbackId).run();
+      }
+      return reply(result,result?.awarded?201:200,headers);
     }
     const note=body.note??null;
     if(note!==null&&(typeof note!=='string'||note.length>500))return reply({error:'invalid_decision'},400,headers);

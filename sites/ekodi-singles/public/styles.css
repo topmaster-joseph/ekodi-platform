@@ -267,3 +267,12 @@
 .romantic-inner .program-pay{font-size:13px;color:#7a4b3e;background:#fff3ea;border:1px solid #f3dcc7;border-radius:12px;padding:8px 10px;margin:0 0 8px}
 .romantic-inner .program-rule{font-size:12px;color:#9a7b71;margin:0 0 6px}
 footer{flex-wrap:wrap}footer .singles-operator{flex-basis:100%;font-size:12px;line-height:1.7;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}footer .singles-operator a{text-decoration:none}
+/* SINGLES-COMMUNITY-MEETINGS-001: 교회·선교회 정기모임(읽기 전용)을 동행 카드 디자인으로 */
+.community-meetings{margin-top:18px}
+.community-program{background:linear-gradient(135deg,#fffaf7,#fbefe9);border:1px solid #f0e2da}
+.community-program .eyebrow{margin:0 0 2px}
+.community-program>a.outline{display:inline-block;margin-top:12px}
+.community-card .date-badge{background:linear-gradient(160deg,#8f6a8f,#c19ab4)}
+.community-card[data-meeting-kind="recurring-worship"] .date-badge{background:linear-gradient(160deg,#a86b5d,#c99382)}
+.community-card[data-meeting-kind="recurring-prayer"] .date-badge{background:linear-gradient(160deg,#5d6f8f,#98a9c4)}
+.romantic-inner .pill-verify{background:#fdecc8;color:#7a5a12}

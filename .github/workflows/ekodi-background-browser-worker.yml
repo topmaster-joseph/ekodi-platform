@@ -68,6 +68,9 @@ on:
           - mobile-landscape
           - tablet
           - desktop
+          # AUTH-INAPP-BROWSER-001: 카카오톡 내부 브라우저(실제 UA)로 호환 검증
+          - kakaotalk-android
+          - kakaotalk-ios
       verification_lane:
         description: Stable lane (e.g. site-core or research)
         required: false
@@ -231,7 +234,7 @@ jobs:
           const registeredPaths=[...new Set(registered)].filter(p=>!basePaths.includes(p)).slice(0,remaining);
           const paths=[...basePaths,...registeredPaths];
           const device=String(process.env.INPUT_DEVICE||'desktop');
-          const allowed=new Set(['compact-mobile','mobile-portrait','mobile-landscape','tablet','desktop']);
+          const allowed=new Set(['compact-mobile','mobile-portrait','mobile-landscape','tablet','desktop','kakaotalk-android','kakaotalk-ios']); // AUTH-INAPP-BROWSER-001
           if(!allowed.has(device)) throw new Error('invalid device profile');
           const shotName=(p,index)=>{
             const clean=p.replace(/^\/+|\/+$/g,'').replace(/[?#]+/g,'-').replace(/[^a-zA-Z0-9._-]+/g,'-');
@@ -293,6 +296,10 @@ jobs:
           trap 'echo "::error title=browser evidence::check failed at line $LINENO: $BASH_COMMAND"' ERR
           jq -e '.ok == true and .mode == "ekodi-owned-background-browser" and .canonicalOrigin == "https://ekodi.kr" and .headless == true and .ephemeralContext == true and .activeUserProfileReused == false and .hostInputInjection == false' "$result" >/dev/null
           jq -e '.allowMutation == false' "$result" >/dev/null
+          # P0-VERIFY-HONESTY-001: a 200 page that visibly says its data failed to load is not a pass.
+          jq -r '.visibleFailures[]? | "::error title=visible page failure::\(.url) markers=\(.markers|join(","))"' "$result" || true
+          jq -r '.blockedMutations[]? | "::notice title=read-only probe blocked request::\(.method) \(.url)"' "$result" || true
+          jq -e '(.visibleFailures // []) | length == 0' "$result" >/dev/null
           jq -e '[.results[] | select(.type == "snapshot" and .horizontalOverflow == true)] | length == 0' "$result" >/dev/null
           jq -e '[.results[] | select(.type == "snapshot" and (.url | test("/admin(?:/|$)"; "i")) and ((.userAiEntryCount // 0) > 0))] | length == 0' "$result" >/dev/null
           # Bottom AI command box is retired platform-wide (2026-10-21). PR smoke observes the

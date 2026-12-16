@@ -7,9 +7,9 @@ const adminUrl=new URL('../church-pastor-admin-page.js',import.meta.url);
 
 test('pastor API exposes group operations through service-role RPCs',async()=>{
   const source=await fs.promises.readFile(apiUrl,'utf8');
-  assert.match(source,/church_groups:\['senior_pastor','pastor','care_staff','staff'\]/);
-  assert.match(source,/church_group_members:\['senior_pastor','pastor','care_staff','staff'\]/);
-  assert.match(source,/church_group_attendance:\['senior_pastor','pastor','care_staff','staff'\]/);
+  assert.match(source,/church_groups:\['senior_pastor','pastor','care_staff','staff'(,SITE_AI_AUDITOR)?\]/);
+  assert.match(source,/church_group_members:\['senior_pastor','pastor','care_staff','staff'(,SITE_AI_AUDITOR)?\]/);
+  assert.match(source,/church_group_attendance:\['senior_pastor','pastor','care_staff','staff'(,SITE_AI_AUDITOR)?\]/);
   assert.match(source,/church_group_list/);
   assert.match(source,/church_group_member_list/);
   assert.match(source,/church_group_attendance_summaries/);

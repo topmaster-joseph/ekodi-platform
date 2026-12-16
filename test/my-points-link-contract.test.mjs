@@ -18,7 +18,9 @@ test('site points cannot call unlaunched API without a separately enabled capabi
   assert.match(worker,/pointsEnabled:env\.POINTS_ENABLED==='true'&&dataEnabled/);
   assert.match(app,/config\.pointsEnabled===true/);
   assert.match(app,/if\(!enabled\)\{showMessage\('포인트 조회 서비스 준비 중입니다\.'\);return;\}/);
-  assert.match(production,/POINTS_ENABLED = "false"/);
+  // Owner approval 2026-12-06: production points on after schema + points-api release.
+  assert.match(production,/POINTS_ENABLED = "true"/);
+  assert.match(production,/SUPABASE_URL = "https:\/\/renzehysxirjilvdxacv\.supabase\.co"/);
   // Staging points may be enabled only against the development project (#6739).
   assert.match(staging,/POINTS_ENABLED = "false"|SUPABASE_URL = "https:\/\/lxcxwbdwwojjkgybbqii\.supabase\.co"/);
   assert.doesNotMatch(staging,/renzehysxirjilvdxacv/);

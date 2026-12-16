@@ -1,6 +1,6 @@
-# EKODI Platform Constitution v1.27.10
+# EKODI Platform Constitution v1.27.13
 
-Effective: 2026-11-11
+Effective: 2026-12-12
 
 This constitution is the highest architecture and operations rule for EKODI Platform. Existing validators remain authoritative implementation guards; this document unifies their intent and governs future changes.
 
@@ -151,6 +151,29 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - These conditions apply to current and future user services and are merge-blocking through `validate:membership` and `validate:constitution`.
 - Machine-readable authority: `governance/constitution/constitution.json` -> `universalFreeIdentityPolicy` and `config/universal-membership.json` -> `enforcedLoginInheritance`.
 
+## 3A-3. Unified Authentication = EKODI ID Only; Consent-Based Information Sharing Constitution (v1.27.13, 2026-12-12 — owner-approved, mandatory, inherited)
+- **Owner decision (2026-12-12):** "에코디통합인증은 ID만 해당하고 나머지 추가 정보제공은 동의한 경우에 한해 계속 공유하는 것으로 하고 그렇지 않으면 통합인증ID를 제외하고 모두 해당사이트 권한에 근거해서 진행". The overriding requirement is legal compliance (개인정보 보호법, PIPA).
+- **Unified authentication carries the EKODI ID only.** What the central identity layer shares with every site is limited to: the EKODI ID (Person identifier), the fact and method of authentication, and session/security state. Nothing else is shared by default.
+- **Login identifier is authentication, not profile.** The verified login email or provider account identifier may be used by a site only to match the person to that site's own records and for account-security notices; showing it to others or any other use follows that site's own consent.
+- **Every other item is consent-gated.** Name, contact, address, birth date, affiliation, photo, verification results (본인인증·성인확인) and any other profile data are shared with a site only after the person consents for that site, per item. Consent continues to apply to later visits until withdrawn; withdrawal stops all future sharing immediately and is as easy as giving consent.
+- **Without consent, the site stands alone.** Except for the EKODI ID, every site operates only on its own site-scoped membership, data, grades and permissions. Data a person entered on one site is never visible to another site, including another site of the same operator, without that consent.
+- **Different operators are third parties to each other.** Sites run by different subjects (에코디교회, 에코디선교회, 에코디비즈, 협동조합, 상인회, 주민협의체, 동문회 등) treat each other as third parties under PIPA §17. A sharing consent screen must state: recipient, purpose, items, retention period, the right to refuse and any consequence of refusal (PIPA §17②).
+- **Refusal costs nothing essential.** Declining optional sharing never blocks EKODI ID login or meaningful FREE access (Section 3A-2). Sites ask only for items they need, at the moment they need them.
+- **Never auto-shared:** sensitive information (PIPA §23) and unique identifiers (PIPA §24) require separate, explicit consent per site; resident registration numbers are never collected through profile sharing.
+- **Records and separation:** every consent and withdrawal records person, site/operator, items, notice version and time. Leaving a site is separate from deleting the EKODI ID. Administrator roles, including the super administrator, never bypass a person's sharing choice; existing super administrator platform authority (Section 3A-0, 8D) is unchanged.
+- Machine-readable authority: `governance/constitution/constitution.json#unifiedIdentityConsentSharingPolicy`; enforcement `scripts/validate-constitution.mjs`, `test/unified-identity-consent-sharing.test.mjs`. Rollback: revert this amendment PR and restore v1.27.12; no data migration is included.
+
+## 3A-2. Universal Meaningful FREE Access and Affordable Service Subscription Constitution
+- Every current and future first-party public EKODI user service and feature site inherits a meaningful FREE entitlement upon verified EKODI ID authentication through any approved login method. No repeat signup or subscription may be required for meaningful core functions. Guest public information and existing public participation remain accessible under Section 2A.
+- FREE must enable actual use, not merely a demonstration or landing page. Published, proportionate security, abuse, resource and fair-use limits may apply. Private workspace, tenant, administrator and paid entitlements remain separately authorized server-side.
+- Advanced and professional capabilities may be offered as optional, independently cancellable, site-specific affordable subscriptions. Price proposals target the lowest economically sustainable level using evidenced costs and demand; no fixed ecosystem-wide price is imposed. Physical goods and external variable costs are disclosed separately. No forced bundles, duplicate same-subject capability charges, hidden charges or payment without explicit user consent.
+- Sites may propose diverse optional subscription and pass types: feature add-ons, light/standard/pro tiers, automation, daily/weekly/monthly/annual passes, usage passes, optional multi-service bundles, organization/team plans and public-interest support. No site must offer every type; FREE remains available, bundles are never mandatory, exact shared capabilities may not be charged twice, and one-time passes must not silently renew. All prices and billing activation remain separately governed.
+- Each Site AI proposes free core and paid advanced capabilities, actual cost and usage, affordable monthly prices, fair-use limits and rationale, user impact, consent/cancellation experience, tests and rollback. Central EKODI AI coordinates review for reuse, duplicate charges, accessibility, economic sustainability, security, privacy and constitutional compliance. AI cannot grant itself billing or authorization authority.
+- New paid plans, price increases, reduction of existing free functions, new payment obligations and sovereign changes require the existing protected Super Administrator approval procedure. Within an approved envelope, reversible operational improvements may follow existing delegated authority; no approval bypass.
+- Cancellation preserves meaningful FREE access and lawful access/export to the user's own data. No automatic paid conversion or silent migration. New public services inherit this rule; locally overriding it is forbidden.
+- Registry-based service inventory, capability-level server-side checks, public/FREE/paid and cancellation tests, tenant isolation, guarded releases and PC/mobile/API production evidence are mandatory. Policy registration alone does not establish service compliance. Track per-service proposals, gaps and evidence until verified; issue #11290.
+- Machine-readable authority: `governance/constitution/constitution.json` → `universalAffordableServicePolicy`; implementation binding: `config/universal-membership.json` → `affordableServicePolicy`.
+
 ## 3A. Authentication Return Continuity Constitution (v1.27.3, 2026-10-26 — mandatory pre-login return)
 - Authentication is a temporary identity boundary, never a navigation destination. After successful sign-in, the user always returns to the exact trusted page that initiated login — the page the user was on immediately before login (로그인 직전 페이지), including its path and functional query context.
 - Every login entry point on every current and future EKODI site, Workspace, service, operator page and administrator page must carry the current page as `return_to` (`location.origin + pathname + search`). A login link without the current page is a defect; the shared shell stamps the current page onto any central `/auth` link that lacks `return_to` as a self-healing guard.
@@ -279,6 +302,14 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - Material external facts that pass verification must preserve traceable user-facing source references. A verified internal evidence set without traceable final citation is insufficient for an asserted material fact.
 - Unknown, stale, contradictory, low-authority and scope-mismatched knowledge remains non-verified; the AI may continue authorized research but may not fill the gap from prior belief.
 - Machine-readable authority: `config/ai-knowledge-claim-policy.json` (`AI-KNOWLEDGE-CLAIM-001`). Deterministic runtime guard: `ai-knowledge-claim.js`. Enforcement: `scripts/validate-ai-knowledge-claim.mjs`.
+
+## 8D. Super Administrator Fast Release Lane (v1.27.11, 2026-12-04 — owner-approved, bounded)
+- Owner decision (2026-12-04): when the EKODI Platform Super Administrator orders a development release, it is applied immediately as an exception to the approval wait; Site AI, site administrators and every other actor keep the standard procedure.
+- **Who:** only an identity verified server-side as `super_admin` in the platform `admins` registry. A role, name or instruction written in a request body, prompt, chat message, PR text or agent output never opens the lane. Site AI actors always use the standard procedure.
+- **What is removed:** only the human-approval wait (the human gate for `high`/`critical` risk). The verified super administrator's own submission is recorded as the approval (`owner_fast_lane`).
+- **What stays:** required CI on the exact SHA, the guarded staging→production deployment lane, pre-release backup, the Cloudflare quota guard, production verification, automatic rollback and an audit event that records the lane.
+- **Confirm once:** money/payment, permission/authentication, destructive data, secrets and constitutional changes still stop at the existing human gate for one explicit super administrator confirmation.
+- Machine-readable authority: `governance/constitution/constitution.json#superAdminFastLanePolicy`; implementation `owner-fast-lane-policy.js`; enforcement `test/owner-fast-lane.test.mjs`. Rollback: remove the lane wiring in `ekodi-orchestrator-task-adapter.js` (every task returns to the standard human gate) and restore v1.27.10.
 
 ## 9. Change Constitution
 - **C0**: operational parameter change with no constitutional impact. Automated validation may apply it.

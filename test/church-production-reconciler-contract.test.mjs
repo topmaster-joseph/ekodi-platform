@@ -15,7 +15,7 @@ test('Church production release publishes and verifies source revision',async()=
 
 test('Church reconciler stays central and uses no cross-repository secret',async()=>{
   const workflow=await read('.github/workflows/reconcile-ekodi-church-homepage.yml');
-  assert.match(workflow,/cron: '17 \* \* \* \*'/);
+  assert.match(workflow,/cron: '33 \* \* \* \*'/);
   assert.match(workflow,/actions: write/);
   assert.match(workflow,/git ls-remote https:\/\/github\.com\/topmaster-joseph\/ekodi-church\.git refs\/heads\/main/);
   assert.match(workflow,/https:\/\/ekodi\.kr\/ekodichurch\/church-release\.json/);

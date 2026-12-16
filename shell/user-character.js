@@ -12,6 +12,11 @@ const IDENTITY_REGISTRY_ASSET='character-identity-registry.js';
 const IDENTITY_CONTRACT='ekodi.ekodian-identity.v1';
 const USER_SURFACES=new Set(['public','workspace']);
 const DISABLED_MODES=new Set(['off','hidden','none']);
+// EKODI-CHARACTER-RETIRE-001 (2026-12-05): owner decision — the floating 에코디언 character is removed from
+// every public and workspace page (it covered page content, e.g. /pillars indicator lists). The module stays
+// loaded only so renderPreview()/registry APIs keep working for admin tooling; it never mounts on a page and
+// removes any instance left by an older cached shell.
+const CHARACTER_RETIRED=true;
 const CHARACTER_ATTR='data-ekodi-user-character';
 const FALLBACK_RESTRAINT=new Set(['payment','personal_data','security','complex_admin','focus_heavy']);
 const PLACEMENT_LEVELS=Object.freeze(['regular','compact','mini']);
@@ -153,7 +158,7 @@ function isRestrainedContext(){
 }
 function operationHidden(){return Number(operationCharacter()?.presence?.level)===0;}
 function visualReady(){return String(document.documentElement.dataset.ekodiVisualState||'ready')!=='pending';}
-function eligible(){return visualReady()&&USER_SURFACES.has(surface())&&serviceId()!=='mall'&&!DISABLED_MODES.has(mode())&&isLanding()&&!isRestrainedContext()&&!operationHidden();}
+function eligible(){return !CHARACTER_RETIRED&&visualReady()&&USER_SURFACES.has(surface())&&serviceId()!=='mall'&&!DISABLED_MODES.has(mode())&&isLanding()&&!isRestrainedContext()&&!operationHidden();}
 function propSvg(prop){
   if(prop==='book')return '<g transform="translate(103 92)"><path d="M-24 0c12-5 20-3 24 2v26c-7-5-15-6-24-3Z"/><path d="M24 0C12-5 3-3 0 2v26c7-5 15-6 24-3Z"/></g>';
   if(prop==='cup')return '<g transform="translate(109 96)"><path d="M-18-7h28v25h-28Z"/><path d="M10-2h7c10 0 10 15 0 15h-7" fill="none"/></g>';
@@ -361,7 +366,8 @@ window.EKODIUserCharacter=Object.freeze({
   registry:()=>registry(),
   identityRegistry:()=>identityRegistry()
 });
-const boot=()=>{ensureRegistry();ensureIdentityRegistry();setTimeout(refresh,0);setTimeout(refresh,600)};
+const purge=()=>{document.querySelectorAll(`.ekodi-main-ekodian[${CHARACTER_ATTR}]`).forEach(node=>node.remove());document.querySelectorAll('.ekodi-main-ekodian-host').forEach(node=>node.classList.remove('ekodi-main-ekodian-host'));disconnectPlacementObserver();document.documentElement.dataset.ekodiUserCharacter='retired';};
+const boot=CHARACTER_RETIRED?()=>{purge();setTimeout(purge,600)}:()=>{ensureRegistry();ensureIdentityRegistry();setTimeout(refresh,0);setTimeout(refresh,600)};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 window.addEventListener('ekodi:surface-change',refresh);
 window.addEventListener('ekodi:design-profile-ready',refresh);

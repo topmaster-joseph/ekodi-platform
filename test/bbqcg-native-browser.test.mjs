@@ -33,7 +33,7 @@ test('EKODI owned browser checks three real viewports without user Opera or any 
     assert.ok(task.actions.length<=30);
     assert.ok(task.actions.every(a=>!['click','fill','press'].includes(a.type)));
     assert.ok(task.actions.some(a=>a.type==='waitFor'&&a.selector==='#bbqOrderQr img:visible'));
-    assert.ok(task.actions.some(a=>a.type==='assertDisabled'&&a.selector==='.order-sidebar button'));
+    assert.ok(task.actions.some(a=>a.type==='assertDisabled'&&a.selector==='button[aria-disabled="true"]'));
     assert.ok(task.actions.some(a=>a.type==='assertText'&&a.text===BBQCG_NATIVE_PHRASES.launch));
     assert.ok(task.actions.some(a=>a.type==='assertText'&&a.text===BBQCG_NATIVE_PHRASES.paymentLocked));
   }

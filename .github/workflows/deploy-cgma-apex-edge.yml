@@ -31,7 +31,7 @@ env:
   WRANGLER_VERSION: '4.119.0'
   CGMA_SOURCE_REPO: topmaster-joseph/cheonggye-market
   # 2026-10-20 owner decision: representative address cgma.or.kr (gateway canonical follows page path).
-  CGMA_SOURCE_REF: 'd4257ed563608e4f8a3ade4e78cba31ca71b3e9c'
+  CGMA_SOURCE_REF: '4bf4cede10576fcd1605f5eb2ddf00a99c268d94'
   EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
   EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
 
@@ -289,7 +289,9 @@ jobs:
           }
           check_cgma '/cgma' '청계면상인회 | 오늘도 청계에서 만나요' 'cgma-root-gateway'
           check_cgma '/cgma' '<link rel="canonical" href="https://cgma.or.kr/">' 'cgma-root-gateway'
-          check_cgma '/cgma/admin' 'id="adminApp"' 'cgma-root-gateway'
+          # 2026-12-09: the admin home is the EKODI site admin; the legacy console lives only at /operations-admin/.
+          check_cgma '/cgma/admin' 'data-ekodi-workspace-admin-runtime' 'workspace-admin'
+          check_cgma '/cgma/operations-admin/' 'id="adminApp"' 'cgma-root-gateway'
           check_cgma '/cgma/api/resources' '"items"' 'cgma-root-gateway'
           check_cgma '/cgma/ai-education/' '우리 가게에 필요한 AI 교육을 찾아보세요' 'cgma-ai-education-survey'
           check_cgma '/cgma/ai-education/app.js' 'const questions = [' 'cgma-ai-education-survey'
@@ -314,12 +316,19 @@ jobs:
           test "$survey_share_code" = '404'
           grep -Fq 'share_expired_or_revoked' /tmp/cgma.ai.share.body
           grep -Fiq 'x-ekodi-route: cgma-ai-education-api' /tmp/cgma.ai.share.headers
-          check_cgma '/cgma/admin/member' 'EKODI Workspace Admin' 'workspace-admin'
+          # 2026-12-13 회장 결정: 상인회 업무 화면(/cgma/admin/<업무키>)은 상인회 마이페이지 탭으로 308 이동한다.
+          # 따라서 명단관리 주소는 마이페이지(id=tabs, cgma-my)에 도착해야 정상이다. 공통메뉴(publishing 등)는 관리자 화면 그대로.
+          check_cgma '/cgma/admin/member' 'id="tabs"' 'cgma-my'
           check_cgma '/cgma/admin/publishing' 'EKODI Workspace Admin' 'workspace-admin'
           # 2026 motor festival intake: EKODI-owned page delegated by the gateway (never the Pages SPA).
           check_cgma '/cgma/motor-festival-2026/' 'id="apply"' 'cgma-motor-festival-2026'
           check_cgma '/cgma/motor-festival-2026/app.js' "const API='/api/merchant-events/motor-festival-2026/applications'" 'cgma-motor-festival-2026'
           check_cgma '/cgma/motor-festival-2026/admin/' 'id="refresh"' 'cgma-motor-festival-2026'
+          # 행사 현장 출석체크(QR): 게이트웨이가 EKODI 전용 라우트(cgma-checkin)로만 위임해야 한다.
+          check_cgma '/cgma/checkin/' 'id="checkinForm"' 'cgma-checkin'
+          check_cgma '/cgma/checkin/admin/' 'id="eventTabs"' 'cgma-checkin'
+          # 상인회 마이페이지(업무 메뉴 탭): 게이트웨이가 EKODI 전용 라우트(cgma-my)로만 위임해야 한다.
+          check_cgma '/cgma/my/' 'id="tabs"' 'cgma-my'
           check_board '/cgma/board'
           if ! check_protected_asset '/cgma/admin/assets/cgma-member-admin.js' 'mountCgmaMemberAdmin' 'admin-workspace-asset'; then
             echo '::warning::CGMA member admin JS asset verification is degraded; independent board release remains valid and asset repair is deferred.'

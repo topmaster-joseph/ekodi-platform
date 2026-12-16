@@ -90,3 +90,12 @@ body[data-points-tab="progress"] #referralConfirmSection{display:none!important}
 .points-export:disabled{opacity:.6;cursor:default}
 .points-export:focus-visible{outline:3px solid #81b7df;outline-offset:2px}
 .points-history-note{font-size:12px;line-height:1.6;color:#60766b;margin:0 0 10px;word-break:keep-all}
+
+/* POINTS-DONATE-MEMBER-001 (2026-12-11): 포인트 쓰기 탭 */
+body:not([data-points-tab="give"]) #giveSection{display:none!important}
+body[data-points-tab="give"] #pointsWalletPanel,body[data-points-tab="give"] #claimSection,body[data-points-tab="give"] #referralSection,
+body[data-points-tab="give"] #referralConfirmSection,body[data-points-tab="give"] #pointsProgressSection{display:none!important}
+.give-campaigns{display:grid;gap:10px;margin:12px 0}
+.give-campaign{border:1px solid rgba(127,140,150,.35);border-radius:12px;padding:12px 14px}
+.give-campaign strong{display:block;font-size:15px}
+.give-campaign small{display:block;opacity:.75;margin-top:3px}

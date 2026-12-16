@@ -1,0 +1,15 @@
+# EKODI POLICY — phase 1 capability sample / #12258
+
+Owner intent: 에코디정책 플랫폼 구축 및 끝까지 실증 (2026-12-13). Existing constitution requires capability-first evidence and human packaging review before new service registration. The canonical proposed user path is https://ekodi.kr/policy; no new feature subdomain. This phase does not register a service, change live routing, request credentials, charge money, or execute government applications.
+
+Reuse: cabinet-council-route.js (/cabinet), trend-foundry, policy/source knowledge capability, proposal studio, existing EKODI ID, shared shell and central orchestration. Searches found no dedicated policy-stage foundry module. This PR adds a synthetic structural check in the existing foundry, using existing provenance and change-detection modules. Matching a declared source/evidence type is not factual verification. Do not turn the three synthetic scenarios into real policy or production evidence. The sample reports no production mutation and does not create a service.
+
+Initial public sources to reverify before integration: user video https://www.youtube.com/watch?v=QqhKk7GjR00 ; official transcript candidate https://www.president.go.kr/videos/jCj5WAqC ; https://www.president.go.kr/ ; https://www.korea.kr/ ; https://www.ktv.go.kr/ ; https://www.evaluation.go.kr/ ; https://www.law.go.kr/ ; https://www.assembly.go.kr/ ; https://www.bizinfo.go.kr/ ; https://www.k-startup.go.kr/ ; https://www.jeonnam.go.kr/ ; https://www.muan.go.kr/ . Confirm publication dates, rights, source availability and exact factual scope. No full-source copying or political targeting.
+
+Remaining release slices under #12258:
+1. CI and three genuine sample executions, record results without fabricating receipts; human packaging review under CAPABILITY-BEFORE-SERVICE-001, record demand and evidence in the official registry via its required path.
+2. Reuse /cabinet and shared source adapters; separate dates, source ID, original link, last checked, stage/evidence and corrections; verify source terms, rate limits, freshness, failures and no unsafe redirects.
+3. Register canonical route after constitutional checks and package review; public dashboard and mobile wrapped tabs: official channels, national/local/international policy, research, proposals, applications, evaluation and EKODI internal policy. Mark unconnected functions explicitly. Public government information free.
+4. Central AI and site AI contracts: public industry/geographic eligibility only; no political profiling or persuasion; internal policy separated by authority and workspace; no application submission or external messaging without existing approval.
+5. Reuse proposal studio and Google Docs; validate rights, actual document output, permissions; connect admin observability, verified status and audit.
+6. Protected branch/CI/recovery provenance, guarded deployment, real-host and mobile verification, cabinet regression, correct stale/error states, admin observability, rollback and authoritative receipt. No completion claim before these.

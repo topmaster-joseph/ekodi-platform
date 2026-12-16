@@ -15,7 +15,7 @@ const SECTIONS=Object.freeze([
   ['customers','고객'],
   ['reviews','리뷰'],
   ['marketing','Marketing AI'],
-  ['publishing','채널 · 자동게시'],
+  ['publishing','채널관리'],
   ['work','매장업무'],
   ['finance','비용 · 정산'],
   ['connections','연결관리'],
@@ -67,9 +67,9 @@ const COMMON_VIEWS=Object.freeze({
     sections:[['marketing','Marketing AI']],
   },
   publishing:{
-    label:'채널 · 자동게시',
+    label:'채널관리',
     description:'세 브랜드의 계정·OAuth·예약게시·자동게시 화면만 공통관리에서 빠르게 전환합니다.',
-    sections:[['publishing','채널 · 자동게시']],
+    sections:[['publishing','채널관리']],
   },
   operations:{
     label:'매장 운영',
@@ -91,7 +91,7 @@ const COMMON_VIEWS=Object.freeze({
 const COMMON_MENU=Object.freeze([
   ['pos','POS 통합화면'],
   ['connections','연결관리'],
-  ['publishing','채널 · 자동게시'],
+  ['publishing','채널관리'],
 ]);
 
 const DELIVERY_PLATFORMS=Object.freeze(['배달의민족','쿠팡이츠','요기요','땡겨요','먹깨비','당근 주문','네이버 주문']);

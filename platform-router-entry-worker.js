@@ -1,10 +1,23 @@
 import {isSeasonalOperationsPath,seasonalOperationsResponse} from './seasonal-workforce/operations-api.mjs';
 import { isSeasonalPortalPath, seasonalPortalResponse } from './seasonal-workforce/route.mjs';
 import { routeCooperative, cooperativeLocatorGuard } from './cooperative-control.js';
+import { routeRaonsiuteoPublic } from './raonsiuteo-route.js';
 import { isCgmaAiEducationPath, routeCgmaAiEducation } from './cgma-ai-education-route.js';
 import { isFactChatPortalPath, routeFactChatPortal } from './factchat-portal-route.js';
+import { isMeritPath, routeMerit } from './merit-route.js';
 import { isCgmaMotorFestivalPath, routeCgmaMotorFestival } from './cgma-motor-festival-route.js';
 import { isCgmaEdocSignPath, routeCgmaEdocSign } from './cgma-edoc-sign-route.js';
+import { isCgmaCheckinPath, routeCgmaCheckin } from './cgma-checkin-route.js';
+import { isCgmaMyPath, routeCgmaMy, cgmaAdminHandoff } from './cgma-my-route.js';
+import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-route.js';
+import { isEkodiPolicyPath, routeEkodiPolicy } from './ekodi-policy-route.js';
+import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
+import { isPillarsPath, routePillars } from './pillars-route.js';
+import { isCheckinPath, routeCheckin } from './checkin-route.js';
+import { isChurchesPath, routeChurches } from './churches-route.js';
+import { isChurchPreviewPath, routeChurchPreview } from './church-preview-route.js';
+import { isStatsPath, routeStats } from './stats-route.js';
+import { isTrendPath, routeTrend } from './trend-route.js';
 import legacyPlatformRouter from './platform-router-worker.js';
 import { canonicalTrackingQueryRedirect } from './canonical-query-policy.js';
 import { captureTrackedLanding, observeAttributedResponse } from './marketing-attribution-capture.js';
@@ -20,6 +33,7 @@ import { investSubjectUiScript } from './invest-subject-ui.js';
 import { routeInvestSite } from './invest-site-system.js';
 import { isSinglesRoute, routeSinglesSurface } from './singles-surface.js';
 import { isPublicAccountingNoticePath } from './public-accounting-notice-page.js';
+import { isGivingLedgerPath } from './giving-ledger.js';
 import { isCgmaAccountingMemberPath } from './cgma-accounting-member-page.js';
 import { investIntroPage, investAnalysisPage, investAnalysisScript } from './invest-access-ui.js';
 import { MAIL_HOST, mailUserPage, handleMailApi } from './mail-user-page.js';
@@ -31,7 +45,8 @@ import { businessCenterCss, businessCenterScript } from './ekodibiz-business-cen
 import { isOrganizationAdminPath, organizationAdminPage, organizationAdminCss, organizationAdminScript } from './organization-admin-page.js';
 import { legacyAdminAliasTarget } from './admin-address-policy.js';
 import { isStoreAdminPathShape, resolveStoreAdminRoute, storeAdminPage, storeAdminCss, storeAdminScript } from './store-admin-engine.js';
-import { churchPastorAdminPage, churchPastorAdminScript, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
+import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom, isMissionPraisePath, missionPraisePage } from './mission-prep-room.js';
+import { churchPastorAdminPage, churchPastorAdminScript, churchWorshipEditorRedirect, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
 import { siteAdminBootstrapPage, siteAdminBootstrapScript } from './site-admin-bootstrap-page.js';
 import { personAuthorityPage, personAuthorityScript } from './person-authority-page.js';
 import { churchMemberHomePage, isChurchMemberHomePath } from './church-member-home-page.js';
@@ -41,12 +56,14 @@ import { tradeProductPublicRoute, tradeProductPublicPage } from './trade-product
 import { isEkodiBizRefundPolicyPath, ekodiBizRefundPolicyResponse } from './ekodibiz-refund-policy-page.js';
 import { ekodiBizHomepageRoute } from './ekodibiz-homepage-service-page.js';
 import { isPublicWorkspacePath } from './workspace-route-policy.js';
+import { routeGuroApex } from './guro-petition-apex-gateway.js';
 import { workspaceRouteFromPublicPath } from './workspace-route-policy.js';
 import { isInsurancePublicPath, routeInsurancePublic } from './insurance-public-route.js';
 import { marketingProjectionForPath, proxyCanonicalMarketing } from './marketing-canonical-projection.js';
 import { routeCanonicalSurface } from './canonical-surface-router.js';
 import { isMissionCanonicalPath, missionPublicReferences } from './mission-public-path.js';
 import { routeNativeBrandHome } from './brand-short-native-home.js';
+import {projectChristmasHomepage} from './christmas-2026-campaign.js';
 import { handlePreviewRequest } from './preview-page.js';
 import { storeGatewayPage } from './store-gateway-page.js';
 import { isEkodiIndexNowKeyPath, ekodiIndexNowKeyResponse } from './platform-indexnow.js';
@@ -58,17 +75,20 @@ import { storePortfolioTodayPage, storePortfolioTodayScript } from './store-port
 import { isStorePosAgentDownloadPath, storePosAgentDownload } from './store-pos-agent-download.js';
 import { tenantAdminCommandHomeScript, tenantAdminCommandHomeCss } from './tenant-admin-command-home.js';
 import { isLearningPath, learningPage, learningScript, learningStyles } from './learning-page.js';
+import { isEducatorReviewPath, educatorReviewPage, educatorReviewScript } from './educator-review-page.js';
 import { decorateDiscoveryResponse } from './discovery-layer.js';
 import { ensureSiteDiscoveryHead } from './site-discovery-head.js';
-import { realtimeTenantAdminFromPath, realtimeTenantFromPath } from './realtime-tenant-registry.js';
+import { realtimeTenant, realtimeTenantAdminFromPath, realtimeTenantFromPath, realtimeTenantList } from './realtime-tenant-registry.js';
 import { managementCameraPage, tenantLivePage } from './tenant-live-page.js';
+import { meetHubPage, meetPathSlug, tenantMeetPage } from './tenant-meet-page.js';
 import { churchLiveCss, churchLiveScript } from './tenant-live-church-shell.js';
 import { tenantLiveAdminCss, tenantLiveAdminPage, tenantLiveAdminScript } from './tenant-live-admin-page.js';
 import { liveServiceAdminPage, liveServiceMaintenancePage, liveServicePage } from './live-service-page.js';
 import { localRegionBySlug, localRegionFromPath, localRegionModuleFromRoute } from './local-region-registry.js';
 import { localRegionPublicPage, localRegionAdminPage, localRegionAccessAdminPage, localRegionModulePublicPage, localRegionModuleAdminPage, localRegionNotFoundPage } from './local-region-page.js';
 import { localRegionForestPublicPage, localRegionForestAdminPage } from './local-region-forest-page.js';
-import { localRegionForestPublicScript } from './local-region-forest-public.js';
+import { localRegionForestPublicScript, localRegionForestLeafletAsset } from './local-region-forest-public.js';
+import { localRegionForestCadastreFrame, localRegionForestCadastreFrameScript, CADASTRE_FRAME_PATH, CADASTRE_FRAME_SCRIPT_PATH } from './local-region-forest-cadastre-frame.js';
 import { localRegionForestAdminScript } from './local-region-forest-admin.js';
 import { localRegionModulePublicScript } from './local-region-module-public.js';
 import { localRegionModuleAdminScript } from './local-region-module-admin.js';
@@ -87,6 +107,10 @@ import { mediaShieldPageResponse } from './ekodi-media-shield-pages.js';
 import { applyCspReportOnly, handleCspReport, isCspReportPath } from './csp-report-policy.js';
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
+import { ensureLinkPreview, withLinkPreview } from './link-preview-guarantee.js';
+import { withNewsletterLink } from './newsletter-link-guarantee.js';
+import { withSiteMemberMenu } from './site-member-menu-guarantee.js';
+import { withSiteMenuClose } from './site-menu-close-guarantee.js';
 import { withPublicEdgeCache } from './public-edge-cache.js';
 import { applyTrafficResponsePolicy, assessTrafficTier, recordTrafficOutcome, trafficRequestGuard } from './traffic-governor.js';
 // EKODI-EDGE-TRAFFIC-SHIELD-001: fetch() isolates a flooding client before the site-wide tier assessment.
@@ -378,7 +402,7 @@ async function routeEkodiMissionSpace(request,env){
   routed.headers.set('x-ekodi-workspace-gateway','space-service-binding');
   if(routed.headers.get('x-ekodi-independent-site')==='true'){
     routed.headers.set('x-ekodi-public-surface','independent-workspace-site');
-    return injectEkodiTenantReadability(routed,{operatingSpace:false});
+    return projectChristmasHomepage(injectEkodiTenantReadability(routed,{operatingSpace:false}),request,'mission');
   }
   return routed;
 }
@@ -461,7 +485,13 @@ async function ensureLegacyOperatingSpaceMarker(response,includeBody=true){
   const headers=new Headers(response.headers);
   headers.set('x-ekodi-operating-space-label','v1');
   void includeBody;
-  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+  const marked=new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+  // Activity-time points (#6739): tenant readability returns early for pages
+  // that are already readable, so start presence here for every legacy space
+  // page. Module scripts are evaluated once even if also injected elsewhere.
+  if(typeof HTMLRewriter!=='function')return marked;
+  marked.headers.set('x-ekodi-points-boot','v1');
+  return new HTMLRewriter().on('head',{element(el){el.append('<script type="module" src="/points-presence-boot.js" data-ekodi-points-boot="router-v1"></script>',{html:true});}}).transform(marked);
 }
 
 const LEGACY_ADMIN_HOSTS=new Set(['admin.ekodi.kr','admin.biz.ekodi.kr','admin.church.ekodi.kr','admin.lab.ekodi.kr','admin.trade.ekodi.kr']);
@@ -553,10 +583,14 @@ async function routePlatform(request,env,ctx){
     // SPACE workspace fallback. Match before Church/Mission/CGMA/SeonamMedi routing.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isPublicAccountingNoticePath(url.pathname))
       return legacyPlatformRouter.fetch(request,env,ctx);
+    // 교회·선교회 후원 공개원장 집계(JSON)도 Shared Site가 소유한다(SPACE 기본 경로보다 먼저).
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isGivingLedgerPath(url.pathname))
+      return legacyPlatformRouter.fetch(request,env,ctx);
     // 청계면상인회 정회원 수입·지출 열람 화면도 Shared Site가 소유한다(CGMA 일반 라우팅보다 먼저).
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmaAccountingMemberPath(url.pathname))
       return legacyPlatformRouter.fetch(request,env,ctx);
     if(host===PUBLIC_HOST&&isFactChatPortalPath(url.pathname))return routeFactChatPortal(request,env);
+    if(host===PUBLIC_HOST&&isMeritPath(url.pathname))return routeMerit(request,env);
     if(host===PUBLIC_HOST){const cooperative=await routeCooperative(request,env);if(cooperative)return cooperative;}
     const legacySurface=legacySurfaceRedirect(request);if(legacySurface)return legacySurface;
     const legacyStores=legacyStoreGatewayRedirect(request,env);if(legacyStores)return legacyStores;
@@ -564,6 +598,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isSinglesRoute(url.pathname))return routeSinglesSurface(request,env);
     const siteBoard=await handleSiteBoardRequest(request,env);
     if(siteBoard){
+      // Public greetings are user-authored plain text, not site URL markup.
+      if(/^\/(?:mission|church|ekodimission|ekodichurch)\/board\/api\/christmas-2026\/messages(?:\/moderate)?\/?$/.test(url.pathname))return siteBoard;
       if(!/^\/mission\/board(?:\/|$)/.test(url.pathname)||!['GET','HEAD'].includes(request.method)||!siteBoard.ok)return siteBoard;
       const type=String(siteBoard.headers.get('content-type')||'').toLowerCase();
       if(!/(?:text\/html|application\/json)/.test(type))return siteBoard;
@@ -573,6 +609,25 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCgmaAiEducationPath(url.pathname))return routeCgmaAiEducation(request,env);
     if(host===PUBLIC_HOST&&isCgmaMotorFestivalPath(url.pathname))return routeCgmaMotorFestival(request,env);
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
+    if(host===PUBLIC_HOST&&isCgmaCheckinPath(url.pathname))return routeCgmaCheckin(request,env);
+    if(host===PUBLIC_HOST&&isCgmaMyPath(url.pathname))return routeCgmaMy(request,env);
+    // 국무회의 이력·실시간(공개): 페이지는 공통 헤더·푸터(방문통계 포함)를 입히고, API·자산은 그대로 돌려준다.
+    if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
+    // 에코디정책(#12258, 공개·읽기 전용): 정책 화면에는 공통 헤더·푸터(방문통계 포함)를 입히고 API·자산은 그대로 돌려준다.
+    if(host===PUBLIC_HOST&&isEkodiPolicyPath(url.pathname)){const policy=await routeEkodiPolicy(request,env,ctx);return injectEkodiShell(policy,'ekodi','public');}
+    // 모두의 AI 대응 진행현황·지역교육(공개, 읽기 전용): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isModuAiStatusPath(url.pathname)){const moduAi=await routeModuAiStatus(request);return injectEkodiShell(moduAi,'ekodi','public');}
+    // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    // 공통 QR 출석체크(EKODI-PRESENCE-QR-001): 회원 체크인·관리자 QR 화면. 출석 데이터는 Presence API가 권한을 검증한다.
+    if(host===PUBLIC_HOST&&isCheckinPath(url.pathname))return routeCheckin(request);
+    if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
+    // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
+    if(host===PUBLIC_HOST&&isChurchPreviewPath(url.pathname))return routeChurchPreview(request);
+    if(host===PUBLIC_HOST&&isChurchesPath(url.pathname)){const churches=await routeChurches(request);return injectEkodiShell(churches,'ekodi','public');}
+    // 에코디통계(공개 통계는 비로그인, 업로드 분석은 저장하지 않음): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isStatsPath(url.pathname)){const stats=await routeStats(request,env,ctx);return injectEkodiShell(stats,'ekodi','public');}
+    // 에코디 트렌드(공개 트렌드는 비로그인, 관측·해석·예측 분리, 미연동 출처는 미연동 표시): 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isTrendPath(url.pathname)){const trend=await routeTrend(request,env,ctx);return injectEkodiShell(trend,'ekodi','public');}
     if(host===PUBLIC_HOST&&url.pathname.startsWith(MALL_API_APEX_PREFIX)){const mallApi=await routeMallApiApex(request,env);if(mallApi)return mallApi;}
     if((host===PUBLIC_HOST||SEONAMMEDI_HOSTS.has(host))&&url.pathname.startsWith('/api/seonammedi/')){const seonamApi=await routeSeonamMediApi(request,env,ctx);if(seonamApi)return seonamApi;}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isDeletedSeonamPath(url.pathname))return deletedSeonamResponse();
@@ -580,12 +635,15 @@ async function routePlatform(request,env,ctx){
     if(SEONAMMEDI_HOSTS.has(host)&&['GET','HEAD'].includes(request.method))return routeSeonamMediDomain(request,env);
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isPyeonggongmokPath(url.pathname))return routePyeonggongmokStatic(request,env);
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmurrcStaticPath(url.pathname))return routeCgmurrcStatic(request,env);
+    if(host===PUBLIC_HOST){const raon=await routeRaonsiuteoPublic(request,env,{host});if(raon)return raon;}
     if(host===PUBLIC_HOST&&(url.pathname==='/api/finance'||url.pathname.startsWith('/api/finance/')))return routeTaxFinance(request,env,ctx);
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){const adminTarget=legacyAdminAliasTarget(url.pathname);if(adminTarget){const target=new URL(request.url);target.pathname=adminTarget;return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'admin-canonical-handoff'}})}}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
       if(url.pathname==='/tenant-live-church.css')return churchLiveCss();
       if(url.pathname==='/tenant-live-church.js')return churchLiveScript();
       const cameraPair=url.pathname.match(/^\/live\/c\/([A-Za-z0-9_-]{8,80})\/?$/);if(cameraPair)return managementCameraPage(cameraPair[1]);
+      // Short, memorable entry to the SMS trigger + EKODI SMS app download. Never a workspace slug.
+      if(url.pathname==='/sms'||url.pathname.startsWith('/sms/')){const target=new URL(request.url);target.pathname='/my'+(url.pathname==='/sms'?'/sms/':url.pathname);return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'sms-short-alias'}})}
       if(url.pathname==='/live'){const target=new URL(request.url);target.pathname='/live/';return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'live-canonical-slash'}})}
       // EKODI Live's canonical Church tenant endpoint. Do not enter the legacy
       // Cloudflare Pages /ekodichurch/live/ studio or share any other tenant state.
@@ -597,6 +655,16 @@ async function routePlatform(request,env,ctx){
         if(url.pathname.includes('/admin'))return tenantLiveAdminPage(canonicalChurch);
         if(await livePublicStatus(env,church)==='maintenance')return liveShell(liveServiceMaintenancePage(church));
         return tenantLivePage(canonicalChurch);
+      }
+      // 실시간 영상채팅(영상모임): /meet/<site>/ — separate from Live broadcasts.
+      if(url.pathname==='/meet'){const target=new URL(request.url);target.pathname='/meet/';return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'video-meeting-slash'}})}
+      if(url.pathname==='/meet/')return meetHubPage(realtimeTenantList());
+      if(url.pathname.startsWith('/meet/')){
+        const meetSlug=meetPathSlug(url.pathname),meetTenant=meetSlug?realtimeTenant(meetSlug):null;
+        if(meetTenant){
+          if(!url.pathname.endsWith('/')){const target=new URL(request.url);target.pathname=`/meet/${meetSlug}/`;return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'video-meeting-slash'}})}
+          return tenantMeetPage(meetTenant,meetSlug);
+        }
       }
       if(url.pathname==='/live/')return liveShell(liveServicePage());
       if(url.pathname==='/live/admin'||url.pathname==='/live/admin/')return liveShell(liveServiceAdminPage(),'admin');
@@ -611,12 +679,20 @@ async function routePlatform(request,env,ctx){
       }
     }
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isChurchMemberHomePath(url.pathname))return churchMemberHomePage(request);
+    // One exact shared campaign document; no new Church-wide route ownership or redirect.
+    if(host===PUBLIC_HOST&&/^\/church\/christmas\/2026(?:\/cooperation(?:\/(?:join|calendar|map|proposals|sharing|stories))?\/?)?$/.test(url.pathname))return routeEkodiMissionSpace(request,env);
+    if(host===PUBLIC_HOST){const guro=await routeGuroApex(request,env);if(guro)return guro;}
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
+      const moved=missionPrepRedirect(url.pathname);if(moved)return moved;
+      if(isMissionPrepPath(url.pathname))return missionPrepRoom(request);
+      if(isMissionPraisePath(url.pathname))return missionPraisePage(request);
+    }
     if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))return routeEkodiMissionSpace(request,env);
     // BRAND-SHORT-PHASE1: pilot is a direct response, never a client redirect.
     // Legacy URLs own every asset, admin form and data write until per-service E2E.
     if(host===PUBLIC_HOST){
       const brandHome=await routeNativeBrandHome(request);
-      if(brandHome)return brandHome;
+      if(brandHome)return projectChristmasHomepage(brandHome,request,'church');
     }
     if(host===PUBLIC_HOST&&/^\/biz\/?$/.test(url.pathname)){
       if(!['GET','HEAD'].includes(request.method))
@@ -688,6 +764,7 @@ async function routePlatform(request,env,ctx){
       const taxPortal=await routeTaxPortalApex(request,env,ctx);if(taxPortal)return taxPortal;
       const contactResponse=await handleMailContactApi(request,env);if(contactResponse)return contactResponse;
       if(request.method==='GET'&&url.pathname==='/mail/contact')return injectEkodiShell(mailContactPage(),'mail');
+      if(request.method==='GET'&&isEducatorReviewPath(url.pathname)){if(url.pathname==='/learn/review/app.js')return educatorReviewScript();if(url.pathname==='/learn/review')return Response.redirect(new URL('/learn/review/',url).toString(),301);return injectEkodiShell(educatorReviewPage(),'learn','admin');}
       if(request.method==='GET'&&isLearningPath(url.pathname)){if(url.pathname==='/learn/assets/style.css')return learningStyles();if(url.pathname==='/learn/assets/app.js')return learningScript();return injectEkodiShell(learningPage(),'learn','public');}
       const previewResponse=handlePreviewRequest(request);if(previewResponse)return previewResponse;
       if(['GET','HEAD'].includes(request.method)&&isInsurancePublicPath(url.pathname))return routeInsurancePublic(request,env);
@@ -697,7 +774,10 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/cheonggye/local-region-access-admin.js')return localRegionAccessAdminScript();
         if(url.pathname==='/cheonggye/local-region-operations-admin.js')return localRegionOperationsAdminScript();
         if(url.pathname==='/cheonggye/local-region-forest-public.js')return localRegionForestPublicScript();
+        if(url.pathname==='/cheonggye/local-region-forest-leaflet.js'||url.pathname==='/cheonggye/local-region-forest-leaflet.css')return localRegionForestLeafletAsset(url.pathname.endsWith('.css')?'css':'js');
         if(url.pathname==='/cheonggye/local-region-forest-admin.js')return localRegionForestAdminScript();
+        if(url.pathname===CADASTRE_FRAME_PATH)return localRegionForestCadastreFrame();
+        if(url.pathname===CADASTRE_FRAME_SCRIPT_PATH)return localRegionForestCadastreFrameScript();
         if(url.pathname==='/cheonggye/local-region-module-public.js')return localRegionModulePublicScript();
         if(url.pathname==='/cheonggye/local-region-module-admin.js')return localRegionModuleAdminScript();
         if(url.pathname==='/cheonggye/cheonggyepass-vendor-intake-ui.js')return cheonggyePassVendorIntakeScript();
@@ -742,7 +822,8 @@ async function routePlatform(request,env,ctx){
         if(url.pathname==='/admin/people/script')return personAuthorityScript();
         if(url.pathname==='/admin/people'||url.pathname==='/admin/people/')return personAuthorityPage();
         if(url.pathname==='/admin/site-admins'||url.pathname==='/admin/site-admins/')return siteAdminBootstrapPage();
-        if(isChurchPastorAdminPath(url.pathname))return injectEkodiShell(churchPastorAdminPage(),'church','admin');
+        {const moved=churchWorshipEditorRedirect(url.pathname);if(moved)return moved;}
+        if(isChurchPastorAdminPath(url.pathname)){if(url.searchParams.get('embed')==='my')return churchPastorAdminPage({embed:true});return injectEkodiShell(churchPastorAdminPage(),'church','admin');}
         // Canonical public/admin address migration: preserve query parameters,
         // use GET/HEAD only and never redirect vendor intake or credential APIs.
         if(['GET','HEAD'].includes(request.method)){
@@ -785,6 +866,10 @@ async function routePlatform(request,env,ctx){
           return request.method==='GET'?decorateDiscoveryResponse(response,url.pathname):response;
         }
         if(isWorkspaceAdminAssetPath(url.pathname))return legacyPlatformRouter.fetch(request,env,ctx);
+        // 상인회 전용 업무 화면은 마이페이지 탭으로(2026-12-13). 마이페이지 프레임(embed=my)에는 머리·메뉴 없이 본문만.
+        // SITE-ADMIN-HUB-001: 교회·선교회 마이페이지 「관리」 탭 프레임(embed=my)에는 관리자 머리·왼쪽 메뉴 없이 본문만(권한 확인은 그대로).
+        if(['GET','HEAD'].includes(request.method)&&url.searchParams.get('embed')==='my'&&/^\/(?:ekodichurch|ekodimission|mission)\/admin\/[a-z0-9-]+\/?$/i.test(url.pathname)&&isWorkspaceAdminPath(url.pathname))return workspaceAdminPage(url.pathname,{embed:true});
+        if(['GET','HEAD'].includes(request.method)&&url.pathname.startsWith('/cgma/admin/')){const cg=cgmaAdminHandoff(url);if(cg?.response)return cg.response;if(cg?.embed)return workspaceAdminPage(url.pathname,{embed:true});}
         if(isWorkspaceAdminPath(url.pathname))return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
       }
       if(['GET','HEAD'].includes(request.method)&&isEkodiIndexNowKeyPath(url.pathname))return ekodiIndexNowKeyResponse();
@@ -865,6 +950,8 @@ const ekodiSharedSiteEntry={
       response=applyTrafficResponsePolicy(response,request,traffic);
       // FOOTER-TRAFFIC-GUARANTEE: every public HTML page leaving the Shared Site shows footer visit stats.
       try{response=ensureFooterTraffic(response,request)}catch(error){console.error('footer traffic guarantee skipped',error)}
+      // EKODI-LINK-PREVIEW-001: missing Open Graph / Twitter card tags are added for shared links.
+      try{response=ensureLinkPreview(response,request)}catch(error){console.error('link preview guarantee skipped',error)}
       // EKODI-CONTENT-PROTECTION-001: admin·member·reader documents get the copy/capture deterrent + forensic trace.
       // EKODI-CSP-REPORT-001: sampled report-only CSP on documents that ship no enforcing policy.
       return applyContentProtection(response,request,env).then(response=>applyPlatformSecurityHeaders(applyCspReportOnly(response,request,env),request));
@@ -898,6 +985,18 @@ const ekodiSharedSiteEntry={
       let signPage;
       try{signPage=await routeCgmaEdocSign(request,env)}catch(error){record(500);throw error}
       return finalize(signPage);
+    }
+    // The CGMA event check-in (QR) pages follow the same rule: own route policy, never the publication page.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&isCgmaCheckinPath(incomingUrl.pathname)){
+      let checkinPage;
+      try{checkinPage=await routeCgmaCheckin(request,env)}catch(error){record(500);throw error}
+      return finalize(checkinPage);
+    }
+    // The CGMA My page (상인회 마이페이지, 업무 메뉴 탭) follows the same rule.
+    if(resolvedHost(request,env)===PUBLIC_HOST&&isCgmaMyPath(incomingUrl.pathname)){
+      let myPage;
+      try{myPage=await routeCgmaMy(request,env)}catch(error){record(500);throw error}
+      return finalize(myPage);
     }
     // The CGMA member accounting page (login-gated, data via member token) follows the same rule:
     // Shared Site serves it directly, never the CGMA publication maintenance page.
@@ -938,4 +1037,5 @@ const ekodiSharedSiteEntry={
 // FOOTER-TRAFFIC-GUARANTEE (2026-11-29 audit): many routes return before finalize
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.
-export default withFooterTraffic(ekodiSharedSiteEntry);
+// EKODI-NEWSLETTER-MODULE-001: 소식지 등록 사이트 페이지에 '소식지' 연결 스크립트를 보장한다.
+export default withSiteMemberMenu(withLinkPreview(withSiteMenuClose(withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry)))));

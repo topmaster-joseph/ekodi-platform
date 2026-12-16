@@ -1,4 +1,4 @@
-import {approvedPushEndpoint, sendWebPush, unb64} from './notification-webpush.js';
+import {approvedPushEndpoint, sendWebPush, unb64, vapidPublicKey} from './notification-webpush.js';
 
 export const NOTIFICATION_TOPICS = Object.freeze({
   church:'에코디교회', mission:'에코디선교회', community:'청계·지역',
@@ -103,7 +103,7 @@ export async function handleNotificationApi(request,env) {
   if (request.method==='OPTIONS') return error('cross_origin_not_supported',403);
   if (path==='/api/notifications/config' && request.method==='GET') {
     return json({ok:true,enabled:enabled(env),topics:NOTIFICATION_TOPICS,consentVersion:VERSION,
-      vapidPublicKey:enabled(env)?env.NOTIFICATION_VAPID_PUBLIC_KEY:null,
+      vapidPublicKey:enabled(env)?vapidPublicKey(env):null,
       channels:{inbox:true,webPush:enabled(env),email:false,sms:false}});
   }
   if (path==='/api/notifications/events' && request.method==='POST') {

@@ -168,7 +168,7 @@
         field('coAddr1', '주소', { autocomplete: 'address-line1', maxlength: '200' }),
         field('coAddr2', '상세주소', { autocomplete: 'address-line2', maxlength: '120' }),
         field('coMemo', '배송 요청사항(선택)', { maxlength: '200' })),
-      el('label', { class: 'checkout-consent' }, consent, el('span', { text: '[필수] 주문·배송 안내를 위해 이름, 휴대전화, 배송주소 및 입력한 경우에만 이메일을 수집·이용합니다. 배송에 필요한 정보만 판매자에게 전달됩니다.' })),
+      el('label', { class: 'checkout-consent' }, consent, el('span', { text: '[필수] 주문·배송 안내를 위해 이름, 휴대전화, 배송주소 및 입력한 경우에만 이메일을 수집·이용합니다. 배송에 필요한 정보만 판매자에게 전달되며, 공급처 직접 발송 상품은 도매꾹(지앤지커머스)을 통해 해당 공급사에 전달됩니다.' })),
       el('p', { class: 'checkout-guest-policies' },
         el('a', { href: '/ekodimall/pages/privacy/', target: '_blank', rel: 'noopener', text: '개인정보처리방침' }),
         el('span', { text: ' · ' }),

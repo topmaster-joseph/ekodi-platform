@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 const HEADER_ENTRY='async function siteChrome(){';
 const FOOTER_ENTRY='async function loadSiteConfig(){';
-const NON_TENANT="const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg']);";
+const NON_TENANT="const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend']);";
 
 function extract(source,start,next){
   const first=source.indexOf(start);
@@ -44,7 +44,9 @@ ${entry===HEADER_ENTRY?'siteChrome()':'loadSiteConfig()'}`;
 test('Education and independent BBQ canonical sites never request missing tenant chrome',async()=>{
   for(const path of ['shell/user-ui-header.js','shell/user-ui-footer.js']){
     const header=path.endsWith('header.js');
-    for(const subject of ['edu','education','bbqcg']){
+    // 2026-12-05: /ai (AI Commons), /modu-ai, /cabinet, /pillars are EKODI root surfaces, not tenants (404 SITE_NOT_FOUND seen in production proof).
+    // 2026-12-05: /stats and /trend are EKODI root surfaces too (site-chrome 404 seen by the EKODI browser on /trend).
+    for(const subject of ['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend']){
       const {result,captured}=await simulate(path,
         header?HEADER_ENTRY:FOOTER_ENTRY,
         header?'function mode(){':'async function loadBaseConfig()',subject);
@@ -75,4 +77,17 @@ test('client-side fallback preserves common Shell contracts with no privileged m
     assert.doesNotMatch(source,/fetch\([^\n]*method:\s*['"]POST/);
     assert.doesNotMatch(source,/bypassCSP|ignoreHTTPSErrors|localStorage\.setItem/);
   }
+});
+test('header and footer share one site-chrome request per page',async()=>{
+  const header=await read('shell/user-ui-header.js');const footer=await read('shell/user-ui-footer.js');
+  const decl=header.match(/const SITE_CHROME_URL='[^']+';/)[0];
+  const captured=[];
+  const env={encodeURIComponent,Map,fetch:async(url,options)=>{captured.push({url,options});return {ok:true,json:async()=>({header:{siteName:'청계면상인회'},footer:{brand:'청계면상인회'}})};}};
+  const code=`${decl}${NON_TENANT}function siteSubject(){return 'cgma';}
+;(()=>{let siteChromePromise=null;${extract(header,HEADER_ENTRY,'function mode(){')};globalThis.h=siteChrome();})();
+;(()=>{let siteConfigPromise=null;${extract(footer,FOOTER_ENTRY,'async function loadBaseConfig()')};globalThis.f=loadSiteConfig();})();
+Promise.all([globalThis.h,globalThis.f])`;
+  const [h,f]=await runInNewContext(code,env,{timeout:1000});
+  assert.equal(captured.length,1,'one network request for header and footer');
+  assert.equal(h.header.siteName,'청계면상인회');assert.equal(f.brand,'청계면상인회');
 });

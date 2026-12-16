@@ -38,7 +38,7 @@ test('operator self-test targets only caller-owned devices, never all devices',a
     NOTIFICATION_VAPID_PRIVATE_JWK:JWK},
     {title:'안전한 시험',body:'실기기 수신은 별도 확인',targetPath:'/mail/admin',operatorEmail:a},
     {sendWebPush:async row=>{f.sent.push(row.id);return{ok:true,status:201}}});
-  assert.deepEqual(r,{ok:true,sent:1});
+  assert.deepEqual(r,{ok:true,sent:1,statuses:[201]});
   assert.deepEqual(f.sent,['a1']);
   assert.equal(f.changes.length,1);
 });

@@ -83,9 +83,6 @@ function oauthProviderCard(provider) {
   </article>`;
 }
 
-function webProviderCard(provider) {
-  return `<article class="personal-ai-card"><small>개인 AI 웹</small><h3>${esc(provider.label)}</h3><p>API 연결 없이 본인 계정의 웹 AI에서 계속할 수 있습니다. EKODI가 해당 웹 사용량을 가져오지는 않습니다.</p><a class="secondary" href="${esc(provider.url)}" target="_blank" rel="noopener noreferrer">${esc(provider.label)} 열기 →</a></article>`;
-}
 
 function connectionGuide(status) {
   const guide = status.connectionGuide;
@@ -142,14 +139,18 @@ function renderStatus(host, status) {
   const hasConnected = connected.length > 0;
   // 기본은 계정 로그인 방식. API 키 입력은 접힌 '고급' 항목으로만 남긴다.
   const signInOpen = oauthProviders.some(provider => provider.signInAvailable);
-  const oauthGrid = `<div class="personal-ai-grid" data-login-first>${oauthProviders.map(oauthProviderCard).join('')}</div>`;
   const apiSection = `<details class="personal-ai-advanced"${signInOpen ? '' : ' open'} data-api-key-section><summary>${signInOpen ? '고급: API 키로 연결 (선택)' : 'API 키로 연결 (지금 사용 가능)'}</summary>
       <div class="personal-ai-grid">${apiProviders.map(apiProviderCard).join('')}</div>
     </details>`;
   // ChatGPT 로그인이 열리기 전에는 지금 쓸 수 있는 API 키 연결을 먼저 보여 준다.
+  // OpenAI가 'ChatGPT 계정 로그인' 연동(OAuth)을 승인하기 전에는 누를 수 없는 카드를 보여 주지 않는다.
+  const visibleOauth = oauthProviders.filter(provider => provider.connected || provider.signInAvailable);
+  const oauthBlock = visibleOauth.length ? `<div class="personal-ai-grid" data-login-first>${visibleOauth.map(oauthProviderCard).join('')}</div>` : '';
+  // 웹 AI는 연결이 아니라 바로가기이므로 카드 대신 한 줄 링크로 보여 준다.
+  const webLinks = webProviders.length ? `<nav class="personal-ai-weblinks" data-personal-ai-weblinks aria-label="AI 웹 바로가기"><small>AI 웹 바로가기 (본인 계정으로 열림)</small>${webProviders.map(provider => `<a href="${esc(provider.url)}" target="_blank" rel="noopener noreferrer">${esc(provider.label)} ↗</a>`).join('')}</nav>` : '';
   const setupContent = `
-    ${signInOpen ? oauthGrid + apiSection : apiSection + oauthGrid}
-    <div class="personal-ai-grid">${webProviders.map(webProviderCard).join('')}</div>`;
+    ${signInOpen ? oauthBlock + apiSection : apiSection + oauthBlock}
+    ${webLinks}`;
 
   host.innerHTML = `
     <article class="personal-ai-console">

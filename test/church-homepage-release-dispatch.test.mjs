@@ -4,6 +4,7 @@
 // Orchestrator to dispatch the guarded church release so the new pages go live.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync as readFileSyncTrigger } from 'node:fs';
 import {readFile} from 'node:fs/promises';
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
@@ -222,4 +223,18 @@ test('Church Pages release verifies compact notice title/date rows and full deta
   assert.match(proof,/assert\.deepEqual\(forbiddenWrites,\[\]/);
   assert.match(proof,/await browser\.close\(\)/);
   assert.doesNotMatch(proof,/\.click\('#goLiveButton'|method:'POST'|method:'PATCH'/);
+});
+
+test('Church Pages deploy runs the header gate that accepts the owner-approved 주보 menu (2026-12-07)',async()=>{
+  const wf=await read('.github/workflows/deploy-ekodi-church-homepage.yml');
+  const gate=await read('scripts/verify-church-header-navigation.mjs');
+  assert.match(wf,/verify-church-header-navigation\.mjs \\\n\s+--html church\/index\.html --subnav church\/church-section-nav\.js --expect-qtin/);
+  assert.match(gate,/\['\/ekodichurch\/worship\/','주보'\]/);
+  assert.match(gate,/seven-item-qtin-bulletin-selected-content/);
+});
+
+test('a church homepage release can be requested through its release-trigger file', () => {
+  const converge = readFileSyncTrigger(new URL('../scripts/converge-orchestrated-pr-merge.mjs', import.meta.url), 'utf8');
+  assert.match(converge, /const churchPagesTouched=changedFiles\.some\(file=>\n  file==='\.github\/release-triggers\/church-homepage\.txt'\|\|/);
+  assert.ok(readFileSyncTrigger(new URL('../.github/release-triggers/church-homepage.txt', import.meta.url), 'utf8').trim().length > 0);
 });

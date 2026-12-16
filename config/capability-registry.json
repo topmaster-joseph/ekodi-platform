@@ -166,6 +166,39 @@
       }
     },
     {
+      "id": "core.stats",
+      "name": "AI 통계분석 도우미",
+      "domain": "core",
+      "ownerAgent": "community",
+      "actionTier": "assist",
+      "maturity": "service-backed",
+      "description": "CSV 데이터를 브라우저 안에서 검증된 통계 엔진으로 분석(기술통계·t검정·카이제곱·상관·회귀·Cronbach α)하고 쉬운 말로 해석하며, 지원사업 통계근거 문단을 출처·기준연도와 함께 만든다.",
+      "surfaces": [
+        "my",
+        "workspace",
+        "dedicated"
+      ],
+      "tags": [
+        "statistics",
+        "analysis",
+        "survey",
+        "regression",
+        "통계",
+        "분석",
+        "설문",
+        "지원사업"
+      ],
+      "provider": {
+        "id": "ai-stats",
+        "surface": "https://ekodi.kr/ai/stats/",
+        "health": "https://ekodi.kr/ai/__health",
+        "contract": "ekodi.stats.v1",
+        "generation": 1,
+        "computation": "browser-deterministic",
+        "storage": "none"
+      }
+    },
+    {
       "id": "core.analytics",
       "name": "분석·리포트 AI",
       "domain": "core",

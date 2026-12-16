@@ -239,7 +239,7 @@ jobs:
               && grep -Fq '"mallSalesIntelligence"' /tmp/growth-health.json \
               && grep -Fq '"mallAutonomousProfitLoop"' /tmp/growth-health.json \
               && grep -Fq '"ownedTenantAutopost"' /tmp/growth-health.json \
-              && grep -Fq '"rolloutOrder":["ekodi-biz","jadam","pizzamaru","yogurt"]' /tmp/growth-health.json \
+              && grep -Fq '"rolloutOrder":["ekodi-biz","jadam","pizzamaru","yogurt","ekodi-church","ekodimission","cgma"]' /tmp/growth-health.json \
               && grep -Fq '"mode":"active_sales"' /tmp/growth-health.json \
               && grep -Fq '"paidAds":false' /tmp/growth-health.json; then
               cat /tmp/growth-health.json

@@ -1,0 +1,14 @@
+{
+  "taskId": "legacy-ekodicommunity-proof-gone",
+  "purpose": "연결 도메인이 없을 때의 정리 후 실증: 정식 선교회 주소는 정상, ekodicommunity.pages.dev는 더 이상 응답하지 않음, ekodi.or.kr 상태는 관찰만",
+  "url": "https://ekodi.kr/mission",
+  "deviceProfile": "desktop",
+  "timeoutMs": 110000,
+  "actions": [
+    {"type": "assertText", "text": "에코디선교회"},
+    {"type": "screenshot", "name": "01-canonical-mission"},
+    {"type": "assertGone", "url": "https://ekodicommunity.pages.dev/"},
+    {"type": "screenshot", "name": "02-legacy-pages-dev-gone"},
+    {"type": "probe", "url": "https://ekodi.or.kr/"}
+  ]
+}

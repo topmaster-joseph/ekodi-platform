@@ -1,0 +1,14 @@
+{
+  "taskId": "legacy-ekodicommunity-proof-redirect-deploy",
+  "purpose": "연결 도메인이 에코디 계정 밖일 때의 실증: 옛 주소와 연결 도메인이 모두 정식 선교회 주소로 301 이동",
+  "url": "https://ekodi.kr/mission",
+  "deviceProfile": "desktop",
+  "timeoutMs": 110000,
+  "actions": [
+    {"type": "assertText", "text": "에코디선교회"},
+    {"type": "assertRedirect", "url": "https://ekodicommunity.pages.dev/", "to": "https://ekodi.kr/mission"},
+    {"type": "screenshot", "name": "01-legacy-pages-dev-arrives-at-mission"},
+    {"type": "assertRedirect", "url": "https://ekodi.or.kr/", "to": "https://ekodi.kr/mission"},
+    {"type": "screenshot", "name": "02-ekodi-or-kr-arrives-at-mission"}
+  ]
+}

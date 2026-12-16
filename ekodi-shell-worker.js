@@ -121,7 +121,7 @@ async function bundledShell(request,env,ctx){
   headers.set('x-ekodi-media-meeting',mediaMeeting?'v2':'missing');
   headers.set('x-ekodi-character-registry',characterRegistry?'v3':'missing');
   headers.set('x-ekodi-character-identity',characterIdentity?'v2':'missing');
-  headers.set('x-ekodi-user-character',userCharacter?'v6':'missing');
+  headers.set('x-ekodi-user-character',userCharacter?'retired':'missing');
   headers.set('x-ekodi-ccm-mr',ccmMrPlayer?'v1':'missing');
   headers.set('x-ekodi-admin-ui-shell',adminShell?'v2':'missing');
   headers.set('x-ekodi-ui-surface-governor',uiGovernor?'v1':'missing');

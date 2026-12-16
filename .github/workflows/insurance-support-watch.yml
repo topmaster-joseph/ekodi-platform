@@ -1,0 +1,51 @@
+name: Insurance Support Watch
+
+# INS-WATCH-001: weekly check of the EKODI Insurance customer support center —
+# LOTTE official channels, public KO/EN pages, catalog coverage and guardrails.
+# Read-only against production. A failure opens (or updates) one issue labelled
+# insurance-support-watch so the central AI / site AI can pick it up.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 1 * * 1'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: insurance-support-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Catalog coverage and support guardrails
+        id: contract
+        continue-on-error: true
+        run: node --test test/insurance-i18n-support.test.mjs
+      - name: Official links and production pages
+        id: live
+        continue-on-error: true
+        run: node scripts/insurance-support-watch.mjs
+      - name: Report failure to an issue
+        if: steps.contract.outcome == 'failure' || steps.live.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='보험 고객지원 점검 실패 (insurance-support-watch)'
+          body="자동 점검에서 문제가 발견되었습니다. 실행 기록: ${RUN_URL}
+          - 번역·가드레일 검사: ${{ steps.contract.outcome }}
+          - 공식 링크·운영 주소: ${{ steps.live.outcome }}
+          단순 링크 수정은 승인된 저위험 절차로, 보험업무 절차·법적 문구 변경은 최고관리자 검토 후 반영합니다."
+          gh label create insurance-support-watch --color D93F0B --description 'EKODI Insurance support watch' 2>/dev/null || true
+          existing=$(gh issue list --label insurance-support-watch --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --label insurance-support-watch --body "$body"; fi
+          exit 1

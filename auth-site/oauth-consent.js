@@ -1,8 +1,9 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
+import { createClient } from './auth-supabase.js?v=2.120.0';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
-const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true}});
+const sb=createClient(SUPABASE_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:true,persistSession:true,lock:ekodiAuthLock}});
 const $=id=>document.getElementById(id);
 const authorizationId=String(new URLSearchParams(location.search).get('authorization_id')||'').trim();
 let busy=false;

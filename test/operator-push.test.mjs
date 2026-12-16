@@ -24,7 +24,7 @@ test('sends to every operator device and disables expired ones', async () => {
   const db = fakeDb([{ id: 'd1', endpoint: sub.endpoint }, { id: 'd2', endpoint: sub.endpoint + '2' }]);
   const env = { DB: db, NOTIFICATION_VAPID_PUBLIC_KEY: 'k', NOTIFICATION_VAPID_PRIVATE_JWK: JWK };
   const r = await sendOperatorPush(env, { title: 't', body: 'b', targetPath: '/ekodimall/order-ops' }, { sendWebPush: async (row) => ({ ok: row.id === 'd1', status: row.id === 'd1' ? 201 : 410 }) });
-  assert.deepEqual(r, { ok: true, sent: 1 });
+  assert.deepEqual(r, { ok: true, sent: 1, statuses: [201, 410] });
   assert.ok(db.updates.some(([sql, a]) => sql.includes('disabled_at=?') && a.at(-1) === 'd2'));
   assert.equal((await sendOperatorPush({ DB: fakeDb([]), NOTIFICATION_VAPID_PUBLIC_KEY: 'k', NOTIFICATION_VAPID_PRIVATE_JWK: JWK }, { title: 't', body: 'b', targetPath: '/' })).code, 'OPERATOR_PUSH_NO_DEVICE');
 });
@@ -57,4 +57,16 @@ test('routes, UI and deploy provisioning are wired without rotating existing key
   assert.match(wf, /refusing to rotate/);
   const mall = readFileSync(new URL('../sites/ekodi-mall/api/operator-notify.js', import.meta.url), 'utf8');
   assert.match(mall, /'NO_OPERATOR_CHANNEL'/);
+});
+
+// operator-push-device-list-20261210
+test('operator push lists devices with labels and never exposes endpoints', async () => {
+  const { cleanDeviceLabel, operatorDeviceList } = await import('../operator-push.js');
+  assert.equal(cleanDeviceLabel('Android 휴대폰 · Chrome<script>'), 'Android 휴대폰 · Chromescript');
+  const rows=[{id:'a',endpoint:'https://fcm.googleapis.com/fcm/send/x',device_label:'',created_at:'2026-12-10T00:00:00Z',updated_at:'2026-12-10T00:00:00Z',last_sent_at:null,last_status:201}];
+  const db={prepare:sql=>({run:async()=>{if(/ALTER TABLE/.test(sql))throw new Error('duplicate column name: device_label');return{}},bind:()=>({all:async()=>({results:rows})})})};
+  const list=await operatorDeviceList(db,'joseph@ekodi.kr');
+  assert.equal(list.length,1);
+  assert.match(list[0].label,/Chrome/);
+  assert.equal(JSON.stringify(list).includes('fcm.googleapis.com/fcm/send'),false);
 });

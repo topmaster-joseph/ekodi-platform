@@ -33,11 +33,11 @@ test('delegated admins use task-first navigation without changing authority',asy
   assert.match(store,/dataset\.adminSection=key/);
   assert.match(store,/root\.hidden=true/);
 
-  assert.match(church,/label:'교인 · 돌봄'/);
-  assert.match(church,/label:'예배 · 사역'/);
-  assert.match(church,/label:'기록 · AI'/);
-  assert.match(church,/label:'사이트 · 권한'/);
+  // ADMIN-SITE-SCOPED-001: the church admin has one menu source, CHURCH_ADMIN_MENU.
   const churchNav=await read('church-admin-navigation.js');
+  assert.match(church,/groups:CHURCH_ADMIN_MENU/);
+  for(const label of ['교인 · 돌봄','예배 · 사역','재정 · 증빙','사용자 · 권한'])assert.ok(churchNav.includes("label:'"+label+"'"),label);
+  assert.doesNotMatch(church,/\['ai','AI 목회비서'\]/);
   assert.match(church,/mountChurchAdminNavigation/);
   assert.match(churchNav,/church-admin-nav-heading/);
   assert.match(churchNav,/dataset\.adminNavGroup=group\.id/);
@@ -130,7 +130,7 @@ test('delegated admin navigation never requires a category click before reaching
   assert.match(church,/mountChurchAdminNavigation/);
   assert.match(churchNav,/link\.href=href\(first\)/);
   assert.match(churchNav,/root\.append\(link\)/);
-  assert.match(churchNav,/const href = tab=>base\+'\/'\+tab\.key/);
+  assert.match(churchNav,/const href = tab=>tab\.href\|\|base\+'\/'\+tab\.key/);
 
   assert.match(trade,/a\.href=sectionHref\(key\)/);
   assert.match(trade,/sub\.hidden=true/);

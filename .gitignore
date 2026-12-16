@@ -9,3 +9,6 @@ Thumbs.db
 generated/user-services.js
 my/user-services.js
 scripts/ekodi-voice/__pycache__/
+
+# EKODI SMS Android APK is built and signed by the Deploy My production lane.
+my/sms/download/

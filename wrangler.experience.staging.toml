@@ -4,6 +4,17 @@ compatibility_date = "2026-09-03"
 workers_dev = true
 preview_urls = false
 
+# 에코디공방 AI 시안 (owner-approved 2026-12-12, #11160): Workers AI free neurons first.
+[ai]
+binding = "AI"
+
+[[ratelimits]]
+name = "GONGBANG_AI_IMAGE_LIMITER"
+namespace_id = "5131"
+  [ratelimits.simple]
+  limit = 3
+  period = 60
+
 [assets]
 directory = "./experience"
 binding = "ASSETS"

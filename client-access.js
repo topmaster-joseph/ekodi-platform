@@ -20,6 +20,9 @@
     ['senior_pastor', '담임목사/책임관리자'],
     ['pastor', '목회자'],
     ['care_staff', '돌봄담당자'],
+    ['church_media', '미디어 담당'],
+    ['church_education', '교육 담당'],
+    ['church_mission', '선교·봉사 담당'],
     ['external_vendor', '외부업체'],
     ['external_developer', '외부개발자'],
   ];

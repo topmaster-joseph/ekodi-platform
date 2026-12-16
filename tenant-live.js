@@ -67,10 +67,46 @@ function renderExternalDestinations(channels=[]){
     const copy=document.createElement('span');const strong=document.createElement('strong');strong.textContent=channel.label||channel.provider;const small=document.createElement('small');small.textContent=channel.selectable?'동시방송 선택 가능':destinationReason(channel.reason);copy.append(strong,small);label.append(input,copy);root.append(label);
   }
 }
+// 관리자 전용 연결 설정(2026-12-13): 송출 채널 카탈로그는 사이트 방송 관리자에게만 열리므로,
+// 불러오기에 성공했을 때만 스튜디오 위쪽에 채널별 연결 단계를 바로 보여 준다.
+const CHANNEL_CONNECT_URL='https://ekodi.kr/admin/?route=marketing-channels';
+const PROVIDER_NAMES={youtube:'YouTube',facebook:'Facebook',instagram:'Instagram',naver:'네이버',kakao:'카카오',tiktok:'TikTok',x:'X'};
+function connectionSteps(channel){
+  const live=['youtube','facebook'].includes(channel.provider);
+  return [
+    ['계정 연결',Boolean(channel.connected),'채널 연결 화면에서 계정을 연결하세요.'],
+    ['실시간 지원',live,'이 채널은 실시간 동시방송을 지원하지 않습니다.'],
+    ['실시간 권한',Boolean(channel.liveConfigured),'채널에서 실시간 스트리밍 권한을 켜야 합니다.'],
+    ['송출 엔진',Boolean(channel.distributionReady),'EKODI 외부 송출 엔진이 아직 연결되지 않았습니다.']
+  ];
+}
+function renderConnectionCheck(data){
+  const box=$('connectionCheck'),body=$('connectionCheckBody'),summary=$('connectionCheckSummary');if(!box||!body)return;
+  const channels=Array.isArray(data?.channels)?data.channels:[];
+  const ready=channels.filter(channel=>channel.selectable).length;
+  box.hidden=false;
+  box.dataset.state=channels.length&&ready===channels.length?'ready':ready?'partial':'internal';
+  summary.textContent=channels.length?`EKODI 방송 정상 · 외부 ${ready}/${channels.length} 송출 가능`:'EKODI 방송 정상 · 외부 채널 없음';
+  body.replaceChildren();
+  const row=(name,detail,ok,hint)=>{const item=document.createElement('div');item.className='connection-row';item.dataset.ok=String(ok);const mark=document.createElement('span');mark.className='connection-mark';mark.textContent=ok?'✓':'!';mark.setAttribute('aria-label',ok?'정상':'확인 필요');const copy=document.createElement('div');const strong=document.createElement('strong');strong.textContent=name;const small=document.createElement('small');small.textContent=detail;copy.append(strong,small);if(hint){const help=document.createElement('em');help.textContent=hint;copy.append(help)}item.append(mark,copy);return item};
+  body.append(row(data?.internal?.label||'EKODI 내부 방송 · 자동 저장','항상 켜짐 · 방송과 녹화는 EKODI에 저장됩니다',true,''));
+  for(const channel of channels){
+    const steps=connectionSteps(channel);const firstMissing=steps.find(step=>!step[1]);
+    const name=`${PROVIDER_NAMES[channel.provider]||channel.provider} · ${channel.label||''}`.replace(/ · $/,'');
+    const detail=steps.map(([label,ok])=>`${ok?'✓':'✕'} ${label}`).join('  ');
+    body.append(row(name,detail,Boolean(channel.selectable),channel.selectable?'':(firstMissing?.[2]||destinationReason(channel.reason))));
+  }
+  const links=document.createElement('div');links.className='connection-links';
+  const connect=document.createElement('a');connect.href=CHANNEL_CONNECT_URL;connect.target='_blank';connect.rel='noopener';connect.textContent=channels.length?'채널 연결 관리':'외부 채널 연결하기';
+  const manage=document.createElement('a');manage.href=`${cfg.livePath||location.pathname}admin/`;manage.textContent='방송 관리 화면';
+  links.append(connect,manage);body.append(links);
+  if(box.dataset.state!=='ready'&&!state.connectionCheckOpened){state.connectionCheckOpened=true;setConnectionCheckOpen(true)}
+}
+function setConnectionCheckOpen(open){const body=$('connectionCheckBody'),toggle=$('connectionCheckToggle');if(!body||!toggle)return;body.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'접기':'자세히'}
 async function loadExternalDestinations(){
   if(!token()){renderExternalDestinations([]);const root=$('externalDestinations');if(root)root.querySelector('small').textContent='외부 방송 채널은 로그인 후 선택할 수 있습니다.';return false}
-  try{const data=await api(`/destinations/catalog?tenant=${encodeURIComponent(cfg.tenant)}`);state.destinationCatalogLoaded=true;renderExternalDestinations(data.channels||[]);return true}
-  catch(error){state.destinationCatalogLoaded=false;const root=$('externalDestinations');if(root){const auth=error.status===401||error.status===403;root.innerHTML='';const msg=document.createElement('small');msg.textContent=auth?'로그인 세션이 만료됐거나 이 계정에 방송 관리 권한이 없습니다. 아래에서 다시 로그인하면 외부 채널을 불러옵니다. (내부 방송·자동 저장은 정상)':`외부 채널을 불러오지 못했습니다(${error.message}). 내부 방송과 자동 저장은 정상적으로 사용할 수 있습니다.`;root.append(msg);if(auth){const a=document.createElement('a');a.className='studio-host-login';a.rel='nofollow';a.textContent='다시 로그인 · 진행자 권한 확인';a.href=`/auth/?site=${encodeURIComponent(cfg.authSite||cfg.tenant)}&select_account=1&return_to=${encodeURIComponent(location.href)}`;root.append(a)}}note(`외부 채널 확인 실패: ${error.message}`);return false}
+  try{const data=await api(`/destinations/catalog?tenant=${encodeURIComponent(cfg.tenant)}`);state.destinationCatalogLoaded=true;renderExternalDestinations(data.channels||[]);renderConnectionCheck(data);return true}
+  catch(error){state.destinationCatalogLoaded=false;if((error.status===401||error.status===403)&&$('connectionCheck'))$('connectionCheck').hidden=true;const root=$('externalDestinations');if(root){const auth=error.status===401||error.status===403;root.innerHTML='';const msg=document.createElement('small');msg.textContent=auth?'로그인 세션이 만료됐거나 이 계정에 방송 관리 권한이 없습니다. 아래에서 다시 로그인하면 외부 채널을 불러옵니다. (내부 방송·자동 저장은 정상)':`외부 채널을 불러오지 못했습니다(${error.message}). 내부 방송과 자동 저장은 정상적으로 사용할 수 있습니다.`;root.append(msg);if(auth){const a=document.createElement('a');a.className='studio-host-login';a.rel='nofollow';a.textContent='다시 로그인 · 진행자 권한 확인';a.href=`/auth/?site=${encodeURIComponent(cfg.authSite||cfg.tenant)}&select_account=1&return_to=${encodeURIComponent(location.href)}`;root.append(a)}}note(`외부 채널 확인 실패: ${error.message}`);return false}
 }
 // Site identity and permission remain server-owned. Query parameters only choose
 // a bounded activity label; they never grant hosting, channel or tenant access.
@@ -346,7 +382,11 @@ async function resetHostAfterEnd(){
   if(badge)badge.textContent='대기';
   note(ok?'방송이 종료되었습니다. 카메라 미리보기로 돌아왔습니다 — 새 방송을 바로 시작할 수 있습니다.':'방송이 종료되었습니다. 카메라를 다시 켜 주세요.');
 }
-async function shareScreen(){if(!state.local)return note('먼저 카메라를 준비해 주세요.');if(state.screen){state.screen.getTracks().forEach(track=>track.stop());state.screen=null;setSourceVideo('screenSource',null);state.presenterHidden=false;removeOverlay('presenter');setControlState('screen',false);return note('화면공유 종료')}try{const stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});state.screen=stream;state.presenterHidden=false;setSourceVideo('screenSource',stream);setControlState('screen',true,'화면공유 중');const presenter=ensureOverlay('presenter',{type:'video',label:'발표자',stream:state.local});presenter.visible=true;syncOverlayHandles();renderSourceCards();stream.getVideoTracks()[0]?.addEventListener('ended',()=>{state.screen=null;state.presenterHidden=false;setSourceVideo('screenSource',null);removeOverlay('presenter');setControlState('screen',false)},{once:true});note('화면공유 중')}catch(error){if(error.name!=='NotAllowedError')note(`화면공유 실패: ${error.message}`)}}
+// 화면공유 방식(전체 화면·앱 창·브라우저 탭)은 브라우저 선택창의 첫 탭을 고르는 힌트다.
+// Moved from the retired /ekodichurch/live/ studio (2026-12-12) so every site uses one module.
+const SHARE_SURFACES={screen:'monitor',window:'window',tab:'browser'};
+function displayMediaOptions(){const mode=$('shareModeSelect')?.value;return {video:{frameRate:{ideal:15,max:30},displaySurface:SHARE_SURFACES[mode]||'monitor'},audio:false}}
+async function shareScreen(){if(!state.local)return note('먼저 카메라를 준비해 주세요.');if(state.screen){state.screen.getTracks().forEach(track=>track.stop());state.screen=null;setSourceVideo('screenSource',null);state.presenterHidden=false;removeOverlay('presenter');setControlState('screen',false);return note('화면공유 종료')}try{const stream=await navigator.mediaDevices.getDisplayMedia(displayMediaOptions());state.screen=stream;state.presenterHidden=false;setSourceVideo('screenSource',stream);setControlState('screen',true,'화면공유 중');const presenter=ensureOverlay('presenter',{type:'video',label:'발표자',stream:state.local});presenter.visible=true;syncOverlayHandles();renderSourceCards();stream.getVideoTracks()[0]?.addEventListener('ended',()=>{state.screen=null;state.presenterHidden=false;setSourceVideo('screenSource',null);removeOverlay('presenter');setControlState('screen',false)},{once:true});note('화면공유 중')}catch(error){if(error.name!=='NotAllowedError')note(`화면공유 실패: ${error.message}`)}}
 function renderChatMessages(){for(const id of ['studioChatMessages','viewerChatMessages']){const root=$(id);if(!root)continue;root.replaceChildren();for(const row of state.chatMessages.slice(-80)){const item=document.createElement('div');item.className='chat-message';const meta=document.createElement('span');meta.textContent=row.displayName||'참여자';const p=document.createElement('p');p.textContent=row.message||'';item.append(meta,p);root.append(item)}root.scrollTop=root.scrollHeight}}
 async function refreshChat(){if(!state.room)return;try{const data=await api(`/rooms/${encodeURIComponent(state.room.id)}/chat`);state.chatMessages=data.messages||[];renderChatMessages();if($('studioChatState'))$('studioChatState').textContent='연결';if($('viewerChatState'))$('viewerChatState').textContent='연결'}catch{}}
 function collaborationPollDelay(kind){if(document.visibilityState==='hidden')return 30000;return kind==='chat'?8000:kind==='approval'?5000:10000}
@@ -418,11 +458,13 @@ $('managementCameraDialog')?.addEventListener('close',()=>{clearTimeout(state.ma
 $('managementCameraConnect')?.addEventListener('click',()=>void connectManagementDeviceCamera());
 $('managementCameraSwitch')?.addEventListener('click',()=>void switchManagementDeviceCamera());
 $('refreshDestinationsButton')?.addEventListener('click',()=>{if(!token())return login();loadExternalDestinations()});
+$('connectionCheckRefresh')?.addEventListener('click',()=>{if(!token())return login();$('connectionCheckSummary').textContent='확인 중';loadExternalDestinations()});
+$('connectionCheckToggle')?.addEventListener('click',()=>setConnectionCheckOpen($('connectionCheckBody')?.hidden));
 $('localRehearsalStart')?.addEventListener('click',startLocalRehearsal);
 $('localRehearsalStop')?.addEventListener('click',stopLocalRehearsal);
-$('hostButton')?.addEventListener('click',prepareStudio);$('joinButton')?.addEventListener('click',()=>joinViewer());$('goLiveButton')?.addEventListener('click',startBroadcast);$('endLiveButton')?.addEventListener('click',()=>{if(state.isLive&&!confirm('현재 방송을 종료할까요?'))return;void endLive()});$('screenButton')?.addEventListener('click',shareScreen);$('cameraButton')?.addEventListener('click',async()=>{try{await acquireCamera();await refreshCameraDevices();note('카메라 준비 완료')}catch(error){setControlState('camera',false,'카메라 사용 불가');note(cameraErrorText(error))}});$('micButton')?.addEventListener('click',()=>{const track=state.local?.getAudioTracks?.()[0];if(!track)return note('먼저 카메라·마이크를 준비해 주세요.');track.enabled=!track.enabled;$('micButton').textContent=track.enabled?'마이크':'마이크 꺼짐';setControlState('mic',track.enabled,track.enabled?'마이크 켜짐':'마이크 꺼짐')});$('copyLinkButton')?.addEventListener('click',async()=>{await navigator.clipboard?.writeText?.($('shareLink').value);note('링크 복사됨')});$('openViewerButton')?.addEventListener('click',openViewerWindow);addEventListener('pagehide',hostExitCleanup);addEventListener('beforeunload',event=>{if(!state.hosting||!state.isLive||state.closing)return;event.preventDefault();event.returnValue='' });
+$('hostButton')?.addEventListener('click',prepareStudio);$('joinButton')?.addEventListener('click',()=>joinViewer());$('goLiveButton')?.addEventListener('click',startBroadcast);$('endLiveButton')?.addEventListener('click',()=>{if(state.isLive&&!confirm('현재 방송을 종료할까요?'))return;void endLive()});$('screenButton')?.addEventListener('click',shareScreen);$('cameraButton')?.addEventListener('click',async()=>{try{const live=state.local?.getVideoTracks?.().find(track=>track.readyState==='live');if(live){live.enabled=!live.enabled;$('cameraButton').textContent=live.enabled?'카메라':'카메라 꺼짐';setControlState('camera',live.enabled,live.enabled?'카메라 켜짐':'카메라 꺼짐');return note(live.enabled?'카메라를 켰습니다.':'카메라를 껐습니다.')}await acquireCamera();await refreshCameraDevices();note('카메라 준비 완료')}catch(error){setControlState('camera',false,'카메라 사용 불가');note(cameraErrorText(error))}});$('micButton')?.addEventListener('click',()=>{const track=state.local?.getAudioTracks?.()[0];if(!track)return note('먼저 카메라·마이크를 준비해 주세요.');track.enabled=!track.enabled;$('micButton').textContent=track.enabled?'마이크':'마이크 꺼짐';setControlState('mic',track.enabled,track.enabled?'마이크 켜짐':'마이크 꺼짐')});$('copyLinkButton')?.addEventListener('click',async()=>{await navigator.clipboard?.writeText?.($('shareLink').value);note('링크 복사됨')});$('openViewerButton')?.addEventListener('click',openViewerWindow);addEventListener('pagehide',hostExitCleanup);addEventListener('beforeunload',event=>{if(!state.hosting||!state.isLive||state.closing)return;event.preventDefault();event.returnValue='' });
 window.addEventListener('resize',syncOverlayHandles);
-if(cfg.cameraPair){state.managementDeviceKey=managementDeviceKey(cfg.cameraPair);note('대기','managementCameraDeviceStatus');addEventListener('pagehide',()=>{clearTimeout(state.managementCameraTimer);state.managementDevicePc?.close();state.managementDeviceStream?.getTracks?.().forEach(track=>track.stop())})}else{void bootstrapAuthHandoff().catch(error=>note(`로그인 연결 실패: ${error.message}`,'entryNote')).finally(()=>{if(params.get('mode')==='studio')prepareStudio();
+if(cfg.cameraPair){state.managementDeviceKey=managementDeviceKey(cfg.cameraPair);note('대기','managementCameraDeviceStatus');addEventListener('pagehide',()=>{clearTimeout(state.managementCameraTimer);state.managementDevicePc?.close();state.managementDeviceStream?.getTracks?.().forEach(track=>track.stop())})}else{void bootstrapAuthHandoff().catch(error=>note(`로그인 연결 실패: ${error.message}`,'entryNote')).finally(()=>{if(params.get('mode')==='studio'){/* 관리자는 카메라를 켜기 전에도 연결 설정을 바로 본다. 권한 없는 계정은 서버가 403으로 막고 패널은 숨겨진 채 유지. */if(token())void loadExternalDestinations();prepareStudio();}
 else if(churchInlineViewer || params.get('mode')==='viewer' || params.get('room')){
   void joinViewer(params.get('room')||'');
   if(churchInlineViewer)window.setInterval(()=>{
@@ -700,3 +742,16 @@ document.getElementById('liveShareCopy')?.addEventListener('click',async event=>
 document.getElementById('liveShareSend')?.addEventListener('click',()=>{const title=document.title||'실시간 예배';navigator.share?.({title,text:title+' 실시간 방송',url:liveViewerUrl()}).catch(()=>{})});
 })();
 
+
+// EKODI-LIVE-WECHAT-001: WeChat's in-app browser can block autoplay or WebRTC playback on
+// some devices. Viewers opening the link inside WeChat get a bilingual (ko/zh) hint to
+// open the same page in the system browser, plus a one-tap link copy.
+(function wechatViewerHint(){
+  try{
+    if(!/MicroMessenger/i.test(navigator.userAgent||''))return;
+    const box=document.getElementById('wechatViewerNote');if(!box)return;
+    box.hidden=false;document.body.classList.add('in-wechat');
+    const copy=document.getElementById('wechatCopyLink');
+    copy?.addEventListener('click',async()=>{const url=location.href;try{await navigator.clipboard.writeText(url);copy.textContent='복사됨 · 已复制'}catch{window.prompt('링크 · 链接',url)}});
+  }catch{}
+})();

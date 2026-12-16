@@ -5,6 +5,8 @@ import capabilityRegistry from './config/capability-registry.json' with { type: 
 import workspacePacks from './config/workspace-packs.json' with { type: 'json' };
 import { routePersonDigitalCard } from './my/person-digital-card.js';
 import { investMyRoute } from './invest-my-workspace.js';
+import { handlePersonalVaultApi } from './personal-vault-api.js';
+import { handleSmsBridgeIngest, isSmsBridgePath, isSmsAppDownloadPath, serveSmsAppDownload } from './my-sms-bridge.js';
 
 const WORKSPACE_KEY_RE=/^[a-z]+:[a-zA-Z0-9:_-]+$/;
 const SERVICE_ID_RE=/^[a-z][a-z0-9-]*$/;
@@ -308,6 +310,9 @@ export default{
       request=new Request(forwarded.toString(),request);
     }
     const url=new URL(request.url);
+    // MY-SMS-BRIDGE-001: phone forwarders post here; answered before any asset or person route.
+    if(isSmsBridgePath(url.pathname))return handleSmsBridgeIngest(request,env);
+    if(isSmsAppDownloadPath(url.pathname))return serveSmsAppDownload(request,env);
     // Legacy My EKODI investment URLs remain redirects, not second private sites.
     // The canonical investment mount is /invest/my/* on the Shared Site route.
     // The /my prefix is stripped above. Redirect every known legacy owner
@@ -320,6 +325,9 @@ export default{
       target.pathname='/invest/my'+suffix;
       return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'private, no-store'}});
     }
+    const vaultResponse=await handlePersonalVaultApi(request,env);
+    if(vaultResponse)return vaultResponse;
+    if(url.pathname==='/security/vault')return Response.redirect(new URL('/my/security/vault/',request.url).toString(),308);
     const investMyResponse=await investMyRoute(request,env);
     if(investMyResponse)return withHeaders(env,investMyResponse);
     const digitalCardResponse=await routePersonDigitalCard(request,env);
@@ -341,11 +349,13 @@ export default{
     if(url.pathname==='/api/intent/plan')return handleIntentPlan(request,env);
     if(url.pathname==='/api/intent/preflight')return handleIntentPreflight(request,env);
     if(url.pathname==='/api/intent/execute')return handleIntentPreflight(request,env,{execute:true});
-    if(url.pathname==='/life-channels.json')return json(env,{version:1,policy:'opt-in-least-privilege',proactiveLevels:['quiet','balanced','active'],outboundDefault:'human-approval',channels:[{id:'email',availability:'connector-ready'},{id:'sms',availability:'mobile-bridge-required'},{id:'kakao',availability:'official-api-limited'},{id:'instagram',availability:'provider-permission'},{id:'facebook',availability:'provider-permission'},{id:'slack',availability:'connector-ready'}]});
+    if(url.pathname==='/life-channels.json')return json(env,{version:1,policy:'opt-in-least-privilege',proactiveLevels:['quiet','balanced','active'],outboundDefault:'human-approval',channels:[{id:'email',availability:'connector-ready'},{id:'sms',availability:'mobile-bridge-ready',setup:'/my/sms/',ingest:'/my/api/sms-bridge/ingest',retentionDays:30,otpMasked:true},{id:'kakao',availability:'official-api-limited'},{id:'instagram',availability:'provider-permission'},{id:'facebook',availability:'provider-permission'},{id:'slack',availability:'connector-ready'}]});
     if(url.pathname==='/health'){
       const cfg=runtimeConfig(env);
-      return json(env,{ok:true,service:'ekodi-my',product:'my-ekodi',identity:'person-scoped',creatorPortfolio:true,personalBrandMarketing:true,publicPersonPage:true,publicPersonPath:'/@{handle}',digitalCard:true,digitalCardPath:'/{handle}/card',digitalCardShortPath:'/{handle}',digitalCardQrPath:'/{handle}/qr',digitalCardQrCenter:true,identityShareContexts:true,messengerContactSharing:true,contactExchange:true,publicPersonManagement:'/my/#account',universalMembership:true,centralAiEntitlements:true,aiEntitlementManager:'/my/',ekodiShell:true,contextModel:'person-space-role',manifestDrivenServices:true,privateWorkspaceRouting:true,privateWorkspacePath:'/w/{workspace_key}/{service}',accessContextGuidance:true,lifeChannels:true,proactiveUserAi:true,progressivePersonalization:true,characterIdentityPersonalization:true,characterPortraitStorage:'local-device-only',intentOs:true,intentPlanContract:'ekodi.intent-plan.v1',intentExecutionBridge:true,intentExecutionContract:'ekodi.intent-execution.v1',capabilityRegistry:'universal-v3',personalizationPolicy:'detect-suggest-consent-activate-learn-fade',personalizationAuthority:'presentation-only',humanGatedOutbound:true,approvalHub:true,approvalPath:'/approvals/',documentWorkspace:true,documentPath:'/docs/',documentCapability:'core.documents',documentContract:'ekodi.documents.v2',documentHwpx:true,documentVersionHistory:true,documentStorage:'person-scoped-rls',documentFormats:{import:['txt','markdown','html','docx','hwpx'],export:['docx','hwpx','html','markdown','txt','pdf']},personalFinanceControl:true,personalFinanceBoundary:'dedicated-d1',serviceManifestVersion:EKODI_SERVICE_MANIFEST.version,visibleServices:visibleServices().length,privacy:'private-first',dataMode:cfg.dataMode,dataEnabled:cfg.dataEnabled});
+      return json(env,{ok:true,service:'ekodi-my',product:'my-ekodi',identity:'person-scoped',creatorPortfolio:true,personalBrandMarketing:true,publicPersonPage:true,publicPersonPath:'/@{handle}',digitalCard:true,digitalCardPath:'/{handle}/card',digitalCardShortPath:'/{handle}',digitalCardQrPath:'/{handle}/qr',digitalCardQrCenter:true,identityShareContexts:true,messengerContactSharing:true,contactExchange:true,publicPersonManagement:'/my/#account',universalMembership:true,centralAiEntitlements:true,aiEntitlementManager:'/my/',ekodiShell:true,contextModel:'person-space-role',manifestDrivenServices:true,privateWorkspaceRouting:true,privateWorkspacePath:'/w/{workspace_key}/{service}',accessContextGuidance:true,lifeChannels:true,smsBridge:true,smsBridgePath:'/my/sms/',smsAndroidApp:'/my/sms/download/release.json',proactiveUserAi:true,progressivePersonalization:true,characterIdentityPersonalization:true,characterPortraitStorage:'local-device-only',intentOs:true,intentPlanContract:'ekodi.intent-plan.v1',intentExecutionBridge:true,intentExecutionContract:'ekodi.intent-execution.v1',capabilityRegistry:'universal-v3',personalizationPolicy:'detect-suggest-consent-activate-learn-fade',personalizationAuthority:'presentation-only',humanGatedOutbound:true,approvalHub:true,approvalPath:'/approvals/',documentWorkspace:true,documentPath:'/docs/',documentCapability:'core.documents',documentContract:'ekodi.documents.v2',documentHwpx:true,documentVersionHistory:true,documentStorage:'person-scoped-rls',documentFormats:{import:['txt','markdown','html','docx','hwpx'],export:['docx','hwpx','html','markdown','txt','pdf']},personalFinanceControl:true,personalFinanceBoundary:'dedicated-d1',serviceManifestVersion:EKODI_SERVICE_MANIFEST.version,visibleServices:visibleServices().length,privacy:'private-first',dataMode:cfg.dataMode,dataEnabled:cfg.dataEnabled});
     }
+    if(url.pathname==='/sms')return Response.redirect(new URL('/sms/',request.url).toString(),307);
+    if(url.pathname==='/contacts')return Response.redirect(new URL('/contacts/',request.url).toString(),307);
     if(url.pathname==='/approvals')return Response.redirect(new URL('/approvals/',request.url).toString(),307);
     if(url.pathname==='/admin'||url.pathname==='/admin/')return Response.redirect('https://ekodi.kr/admin/workspaces/workspace?source=my',307);
     if(url.pathname==='/docs')return Response.redirect(new URL('/docs/',request.url).toString(),307);

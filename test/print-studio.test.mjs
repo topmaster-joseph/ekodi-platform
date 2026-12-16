@@ -32,8 +32,8 @@ test('EKODI Print ships a single studio and six real, non-redirect product paths
   assert.match(build,/print\/\$\{product\}\/index\.html/);
   assert.match(routes,/'preview','print','promotion'/);
   assert.match(biz,/href="\/print\/"/);
-  assert.match(biz,/href="\/ekodibiz\/cards\/"/);
-  assert.match(html,/href="\/ekodibiz\/cards\/"/);
+  assert.doesNotMatch(biz,/href="\/ekodibiz\/cards\/"/);
+  assert.doesNotMatch(html,/href="\/ekodibiz\/cards\/"/);
   assert.doesNotMatch(html,/<script>(?!<\/script>)/);
 });
 

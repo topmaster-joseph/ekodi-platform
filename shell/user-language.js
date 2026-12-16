@@ -1,6 +1,8 @@
 (()=>{
 'use strict';
 if(String(document.documentElement.dataset.ekodiShellSurface||'').toLowerCase()==='admin')return;
+// Site admin consoles (/<site>/admin) are Korean-only work screens: no 한/영 selector there (2026-12-07 owner request).
+if(document.documentElement.hasAttribute?.('data-ekodi-workspace-admin-runtime')||/^\/(?:[a-z0-9-]+\/)?admin(?:\/|$)/i.test(String(globalThis.location?.pathname||'')))return;
 if(window.__EKODI_USER_LANGUAGE_BOOTED)return;
 window.__EKODI_USER_LANGUAGE_BOOTED=true;
 

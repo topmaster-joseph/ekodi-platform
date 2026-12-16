@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>EKODI 자동화 앱 만들기</title>
+  <link rel="stylesheet" href="/ai/api/ui/account.css?v=20261206-ui-2">
+  <link rel="stylesheet" href="/ai/api/automation-app/style?v=20261207-1">
+</head>
+<body>
+  <main class="aa">
+    <header class="ai-subtop"><a class="ai-subtop__back" href="/ai/">← 모두의 AI</a><div class="ai-subtop__brand"><span>EKODI</span><strong>자동화 앱 만들기</strong></div><span></span></header>
+    <section id="step-create">
+      <h1>EKODI 자동 작업 전용 앱 만들기</h1>
+      <p>에코디 자동 작업이 GitHub를 조회할 때 쓰는 <strong>읽기 전용</strong> 앱입니다. 코드·설정을 바꾸거나 병합할 권한은 없습니다. 무료입니다.</p>
+      <ol>
+        <li>아래 버튼을 누르면 GitHub 화면이 열립니다(GitHub에 로그인되어 있어야 합니다).</li>
+        <li>GitHub 화면에서 <strong>Create GitHub App</strong>을 누릅니다.</li>
+        <li>이 페이지로 돌아오면 나오는 코드를 Claude에게 보내 주세요(1시간 안에).</li>
+      </ol>
+      <form method="post" action="https://github.com/settings/apps/new?state=ekodi-automation-reader">
+        <input type="hidden" name="manifest" value="{&quot;name&quot;: &quot;EKODI Automation Reader&quot;, &quot;url&quot;: &quot;https://ekodi.kr&quot;, &quot;description&quot;: &quot;EKODI 자동 작업 전용 읽기 전용 앱 (검사·병합 대기 조회). 쓰기 권한 없음.&quot;, &quot;hook_attributes&quot;: {&quot;url&quot;: &quot;https://ekodi.kr/&quot;, &quot;active&quot;: false}, &quot;redirect_url&quot;: &quot;https://ekodi.kr/ai/automation-app/&quot;, &quot;public&quot;: false, &quot;default_permissions&quot;: {&quot;contents&quot;: &quot;read&quot;, &quot;pull_requests&quot;: &quot;read&quot;, &quot;checks&quot;: &quot;read&quot;, &quot;statuses&quot;: &quot;read&quot;, &quot;actions&quot;: &quot;read&quot;, &quot;metadata&quot;: &quot;read&quot;}, &quot;default_events&quot;: []}">
+        <button type="submit" class="aa-go">GitHub에서 앱 만들기 →</button>
+      </form>
+      <p class="aa-note">권한: 코드·PR·검사·상태·Actions 실행 <strong>읽기만</strong>. 웹훅 없음. 비공개 앱.</p>
+    </section>
+    <section id="step-code" hidden>
+      <h1>앱이 만들어졌습니다</h1>
+      <p>아래 코드를 복사해 Claude에게 보내 주세요. 1시간 안에 한 번만 쓸 수 있습니다.</p>
+      <div class="aa-code"><code id="aaCode"></code><button type="button" id="aaCopy">복사</button></div>
+      <p class="aa-note">코드는 열쇠가 아니라 일회용 교환권입니다. 실제 열쇠는 에코디 자동 작업이 GitHub 비밀값으로만 보관합니다.</p>
+    </section>
+  </main>
+  <script src="/ai/api/automation-app/client?v=20261207-1"></script>
+</body>
+</html>

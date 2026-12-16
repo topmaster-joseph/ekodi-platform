@@ -98,3 +98,85 @@ test('supply products remain held when the approved member secret is missing or 
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM products WHERE checkout_ready=1").get().n, 0);
   }
 });
+
+// EKODI-MALL-DOMEGGOOK-PILOT-001: 시험주문 상품 1개만 결제를 열고 즉시 알린다(멱등).
+test('pilot migration opens exactly one cheap domeggook product and notifies once', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const { isImmediate } = await import('./operator-notify.js');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE products (id TEXT PRIMARY KEY, name TEXT, price INTEGER, status TEXT, stock_quantity INTEGER, supply_provider TEXT,
+    supply_cost INTEGER, supply_shipping INTEGER, supply_release TEXT, checkout_ready INTEGER DEFAULT 0, images_json TEXT, public_url TEXT, updated_at TEXT);
+    CREATE TABLE mall_ops_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, severity TEXT, kind TEXT, order_id TEXT, product_id TEXT, message TEXT,
+    status TEXT, occurrences INTEGER, created_at TEXT, updated_at TEXT);
+    INSERT INTO products VALUES ('p_exp','비싼 상품',20000,'published',50,'domeggook',9000,3000,'catalog',0,'["a"]','https://ekodi.kr/ekodimall/p/exp',NULL);
+    INSERT INTO products VALUES ('p_cheap','싼 상품',6000,'published',50,'domeggook',1500,2500,'catalog',0,'["a"]','https://ekodi.kr/ekodimall/p/cheap',NULL);
+    INSERT INTO products VALUES ('p_noimg','이미지 없음',3000,'published',50,'domeggook',500,1000,'catalog',0,'[]','u',NULL);
+    INSERT INTO products VALUES ('p_lowstock','재고 부족',3000,'published',2,'domeggook',500,1000,'catalog',0,'["a"]','u',NULL);
+    INSERT INTO products VALUES ('p_other','직접판매',1000,'published',50,NULL,NULL,NULL,NULL,0,'["a"]','u',NULL);`);
+  const sql = readFileSync(new URL('./migrations/0031_domeggook_pilot_product.sql', import.meta.url), 'utf8');
+  db.exec(sql); db.exec(sql);
+  const open = db.prepare("SELECT id FROM products WHERE checkout_ready=1").all().map((r) => r.id);
+  assert.deepEqual(open, ['p_cheap']);
+  assert.equal(db.prepare("SELECT supply_release FROM products WHERE id='p_cheap'").get().supply_release, 'manual');
+  const alerts = db.prepare('SELECT kind, product_id, message FROM mall_ops_alerts').all();
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].kind, 'supply.pilot_product_ready');
+  assert.match(alerts[0].message, /https:\/\/ekodi\.kr\/ekodimall\/p\/cheap/);
+  assert.equal(isImmediate({ severity: 'warn', kind: 'supply.pilot_product_ready' }), true);
+  assert.ok(readdirSync(new URL('./migrations/', import.meta.url)).includes('0031_domeggook_pilot_product.sql'));
+});
+
+test('pilot migration reports when no product qualifies and opens nothing', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { readFileSync } = await import('node:fs');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE products (id TEXT PRIMARY KEY, name TEXT, price INTEGER, status TEXT, stock_quantity INTEGER, supply_provider TEXT,
+    supply_cost INTEGER, supply_shipping INTEGER, supply_release TEXT, checkout_ready INTEGER DEFAULT 0, images_json TEXT, public_url TEXT, updated_at TEXT);
+    CREATE TABLE mall_ops_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, severity TEXT, kind TEXT, order_id TEXT, product_id TEXT, message TEXT,
+    status TEXT, occurrences INTEGER, created_at TEXT, updated_at TEXT);
+    INSERT INTO products VALUES ('p_exp','비싼 상품',20000,'published',50,'domeggook',9000,3000,'catalog',0,'["a"]','u',NULL);`);
+  db.exec(readFileSync(new URL('./migrations/0031_domeggook_pilot_product.sql', import.meta.url), 'utf8'));
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM products WHERE checkout_ready=1').get().n, 0);
+  assert.deepEqual(db.prepare('SELECT kind FROM mall_ops_alerts').all().map((r) => r.kind), ['supply.pilot_product_missing']);
+});
+
+// EKODI-MALL-DOMEGGOOK-OPEN-ALL-001: 도매꾹 위탁상품을 에코디비즈 상점에 연결하고 판매 가능한 것만 결제를 연다.
+test('open-all migration attaches the verified store and opens only sellable domeggook products', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { readFileSync } = await import('node:fs');
+  const { isImmediate } = await import('./operator-notify.js');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE stores (id TEXT PRIMARY KEY, seller_id TEXT, verification_status TEXT);
+    CREATE TABLE products (id TEXT PRIMARY KEY, seller_id TEXT, store_id TEXT, seller_type TEXT, sale_type TEXT, name TEXT, price INTEGER, status TEXT,
+      stock_quantity INTEGER, supply_provider TEXT, supply_cost INTEGER, supply_shipping INTEGER, supply_release TEXT, checkout_ready INTEGER DEFAULT 0,
+      images_json TEXT, public_url TEXT, updated_at TEXT);
+    CREATE TABLE mall_ops_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, severity TEXT, kind TEXT, order_id TEXT, product_id TEXT, message TEXT,
+      status TEXT, occurrences INTEGER, created_at TEXT, updated_at TEXT);
+    INSERT INTO stores VALUES ('store-ekodibiz','s1','verified'), ('store-x','s2','unverified');
+    INSERT INTO products VALUES ('ok','s1',NULL,'individual','direct','ok',2100,'published',50,'domeggook',1500,0,'catalog',0,'["a"]','u',NULL);
+    INSERT INTO products VALUES ('loss','s1',NULL,'individual','direct','loss',1000,'published',50,'domeggook',1500,500,'catalog',0,'["a"]','u',NULL);
+    INSERT INTO products VALUES ('nostock','s1',NULL,'individual','direct','n',3000,'published',0,'domeggook',1500,0,'catalog',0,'["a"]','u',NULL);
+    INSERT INTO products VALUES ('noimg','s1',NULL,'individual','direct','i',3000,'published',5,'domeggook',1500,0,'catalog',0,'[]','u',NULL);
+    INSERT INTO products VALUES ('draft','s1',NULL,'individual','direct','d',3000,'draft',5,'domeggook',1500,0,'catalog',0,'["a"]','u',NULL);
+    INSERT INTO products VALUES ('unverified','s2',NULL,'individual','direct','u',3000,'published',5,'domeggook',1500,0,'catalog',0,'["a"]','u',NULL);
+    INSERT INTO products VALUES ('own','s1','store-ekodibiz','business','direct','own',9900,'published',5,NULL,NULL,NULL,NULL,0,'["a"]','u',NULL);`);
+  const sql = readFileSync(new URL('./migrations/0032_domeggook_open_checkout.sql', import.meta.url), 'utf8');
+  db.exec(sql); db.exec(sql);
+  assert.deepEqual(db.prepare("SELECT id FROM products WHERE checkout_ready=1 ORDER BY id").all().map((r) => r.id), ['ok']);
+  const ok = db.prepare("SELECT store_id, seller_type, supply_release FROM products WHERE id='ok'").get();
+  assert.deepEqual({ ...ok }, { store_id: 'store-ekodibiz', seller_type: 'business', supply_release: 'manual' });
+  assert.equal(db.prepare("SELECT store_id FROM products WHERE id='unverified'").get().store_id, null, 'unverified store never attached');
+  assert.equal(db.prepare("SELECT store_id FROM products WHERE id='loss'").get().store_id, 'store-ekodibiz', 'store attached even when not opened');
+  assert.equal(db.prepare("SELECT checkout_ready FROM products WHERE id='own'").get().checkout_ready, 0, 'non-domeggook products untouched');
+  const alerts = db.prepare('SELECT kind, message FROM mall_ops_alerts').all();
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].message, /결제 가능 1개 \/ 도매꾹 상품 전체 6개/);
+  assert.doesNotMatch(alerts[0].message, /\\"/);
+  assert.equal(isImmediate({ severity: 'warn', kind: 'supply.open_all_done' }), true);
+});
+
+test('importer attaches new domeggook products to the seller verified store', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('./domeggook-import.js', import.meta.url), 'utf8');
+  assert.match(src, /EKODI-MALL-DOMEGGOOK-OPEN-ALL-001[\s\S]{0,400}seller_type='business' WHERE id=\? AND seller_id=\? AND store_id IS NULL/);
+});

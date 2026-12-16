@@ -1,0 +1,90 @@
+[
+ {
+  "kind": "banners",
+  "title": "2026년 제3회 청계면상인회 정기총회 현수막",
+  "format": "3000×1000 mm",
+  "name": "cgma-assembly-2026-banner-hires.jpg",
+  "bytes": 3559578,
+  "hash": "32bc0a05933a39dddf979bc557c0932766a7b96bd41b560cd4aa074c1656bfd8",
+  "type": "image/jpeg",
+  "source": "/print/originals/cgma-assembly-2026-banner-hires.jpg",
+  "note": "인쇄용 2판 · 11811×3937 px(100 PPI) · 1판 디자인 그대로 AI 4배 확대(EDSR)"
+ },
+ {
+  "kind": "banners",
+  "title": "2026 에코디 성탄행사 현수막",
+  "format": "3000×1000 mm",
+  "name": "ekodi-christmas-2026-banner-hires.jpg",
+  "bytes": 4714901,
+  "hash": "46c45713a4222096cae2a121164ece8e3cafe24bee9e9f8f52f83c25952745f0",
+  "type": "image/jpeg",
+  "source": "/print/originals/ekodi-christmas-2026-banner-hires.jpg",
+  "note": "인쇄용 2판 · 11811×3937 px(100 PPI) · 1판 디자인 그대로 AI 4배 확대(EDSR)"
+ },
+ {
+  "kind": "cards",
+  "title": "비비큐 무안청계점 · 박은희",
+  "format": "명함 양면 90×50 mm",
+  "name": "card-bbq.pdf",
+  "bytes": 244852,
+  "hash": "5a4c08adf28687278b9708e959367ac15e6932e39c52a31f52902f0cc38fd7ca",
+  "type": "application/pdf",
+  "source": "/print/originals/card-bbq.pdf",
+  "note": "승인 명함 6종 · 명함 스튜디오 양면 인쇄용 PDF(재단선 포함) · QR 목적지 검증 후 생성"
+ },
+ {
+  "kind": "cards",
+  "title": "피자마루 목포대점 · 박은희",
+  "format": "명함 양면 90×50 mm",
+  "name": "card-pizza.pdf",
+  "bytes": 246749,
+  "hash": "628e6b47a4174a512cbdf836964126ce1ec90ecfc5366e6b4fd1a4c5fe0a403d",
+  "type": "application/pdf",
+  "source": "/print/originals/card-pizza.pdf",
+  "note": "승인 명함 6종 · 명함 스튜디오 양면 인쇄용 PDF(재단선 포함) · QR 목적지 검증 후 생성"
+ },
+ {
+  "kind": "cards",
+  "title": "비비큐 무안청계점·피자마루 목포대점 · 박은희",
+  "format": "명함 양면 90×50 mm",
+  "name": "card-combo.pdf",
+  "bytes": 252835,
+  "hash": "eae3c099a7b8a32e6f4b256eb0d32f939ca1d65e747939e1108c512b9324a7ad",
+  "type": "application/pdf",
+  "source": "/print/originals/card-combo.pdf",
+  "note": "승인 명함 6종 · 명함 스튜디오 양면 인쇄용 PDF(재단선 포함) · QR 목적지 검증 후 생성"
+ },
+ {
+  "kind": "cards",
+  "title": "에코디교회 · 정찬균",
+  "format": "명함 양면 90×50 mm",
+  "name": "card-church.pdf",
+  "bytes": 218786,
+  "hash": "0e025d8568f478e8db5890e26ed29672af0cc844a06b32b785191700535640fd",
+  "type": "application/pdf",
+  "source": "/print/originals/card-church.pdf",
+  "note": "승인 명함 6종 · 명함 스튜디오 양면 인쇄용 PDF(재단선 포함) · QR 목적지 검증 후 생성"
+ },
+ {
+  "kind": "cards",
+  "title": "청계면상인회 · 정찬균",
+  "format": "명함 양면 90×50 mm",
+  "name": "card-cgma.pdf",
+  "bytes": 213665,
+  "hash": "407668f66d2d1077fb961d3b9b45f58209e30a6f696a84fc70becd5605d9a3b7",
+  "type": "application/pdf",
+  "source": "/print/originals/card-cgma.pdf",
+  "note": "승인 명함 6종 · 명함 스튜디오 양면 인쇄용 PDF(재단선 포함) · QR 목적지 검증 후 생성"
+ },
+ {
+  "kind": "cards",
+  "title": "청계면상인회 · 정경탁",
+  "format": "명함 양면 90×50 mm",
+  "name": "card-cgmajk.pdf",
+  "bytes": 187064,
+  "hash": "069c9d1090c10b245c0f5cc1d63cfecf092bdce9e935c9d6b32bac6081b6be8d",
+  "type": "application/pdf",
+  "source": "/print/originals/card-cgmajk.pdf",
+  "note": "승인 명함 6종 · 명함 스튜디오 양면 인쇄용 PDF(재단선 포함) · QR 목적지 검증 후 생성"
+ }
+]

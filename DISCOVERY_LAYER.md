@@ -51,7 +51,7 @@ Robots rules alone cannot stop spoofed or non-compliant scrapers. EKODI therefor
 - Search: **Allow** (`ai_search=disabled`, meaning no Cloudflare search-blocking rule)
 - Training: **Block** (`ai_training=block`)
 - Agent/User: **Allow public paths for user-initiated retrieval** (`ai_user=allow`; operator approval 2026-11-29, zone setting applied by the Cloudflare boundary lane)
-- legacy AI crawler protection: **Block** (`ai_bots_protection=block`)
+- legacy blanket AI bot blocking: **Off** (`ai_bots_protection=disabled`) — training is blocked by `ai_training=block`; the blanket toggle would also block approved user-initiated retrieval (2026-12-07)
 - Cloudflare-managed robots and Bot Preference Sync: **Off**, because EKODI generates the canonical robots policy itself
 - unknown/unverified high-volume automation: handled independently by bot/WAF/rate controls
 

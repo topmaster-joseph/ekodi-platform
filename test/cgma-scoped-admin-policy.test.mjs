@@ -9,7 +9,7 @@ const agentsText=readFileSync(new URL('../AGENTS.md',import.meta.url),'utf8');
 const make=(change=()=>{})=>{const copy=structuredClone(policy);change(copy);return validateAdminMenuAudience({policy:copy,orchestration,registryIds:ADMIN_MENU_REGISTRY.map(x=>x.id),superAdminOnlyIds:[],agentsText});};
 test('CGMA-only menus remain outside generic site-type menu template',()=>{
   assert.equal(policy.siteAdminMenuContract.some(group=>group.id==='cgma'),false);
-  assert.deepEqual(policy.workspaceScopedSiteAdminMenus.cgma.menus.map(x=>x.id),['applications','booths','market-oversight','petitions','ip-archive','education-survey']);
+  assert.deepEqual(policy.workspaceScopedSiteAdminMenus.cgma.menus.map(x=>x.id),['applications','stores','booths','market-oversight','petitions','ip-archive','education-survey']);
   assert.deepEqual(make(),[]);
 });
 test('workspace-specific admin scope cannot be reassigned to another tenant',()=>{

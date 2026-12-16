@@ -18,7 +18,7 @@ export function renderMallHeader({publicPrefix='',home=false,sellerHref}={}) {
  '<nav class="mall-primary-nav" aria-label="쇼핑 카테고리">'+
  link('#shop','전체상품','all')+'<a href="'+prefix+'/picks">이번 주 추천</a>'+'<a href="'+prefix+'/coupang/">쿠팡제휴몰</a>'+'<a href="'+prefix+'/travel/stay/">여행·레저</a>'+
  link('#shop','로컬·특산물','local')+link('#shop','식품·건강','general')+
- link('#shop','생활·가전','living')+link('#shop','책·배움','book')+
+ link('#shop','생활·가전','living')+link('#shop','책·배움','book')+'<a href="'+prefix+'/digital/" data-mall-digital-link="true">디지털·구독</a>'+
  link('#shop','선물·기념품','gift')+
  '</nav></div></header><link rel="stylesheet" href="/ekodimall/assets/mall-account-header.css"><script defer src="/ekodimall/assets/mall-account-header.js"></script>'+(!home?'<script defer src="/ekodimall/assets/category-visibility.js"></script><script>(function(){var p=location.pathname,nav=document.querySelector(".mall-primary-nav");if(!nav)return;var a=Array.from(nav.querySelectorAll("a[href]")).find(function(link){return p.includes("/picks")?link.getAttribute("href").endsWith("/picks"):p.includes("/coupang/")?link.getAttribute("href").endsWith("/coupang/"):p.includes("/travel/")?link.getAttribute("href").endsWith("/travel/stay/"):false;});if(a)a.setAttribute("aria-current","page");})();</script>':'');
 }

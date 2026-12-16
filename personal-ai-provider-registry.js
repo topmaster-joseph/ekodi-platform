@@ -48,6 +48,13 @@ const WEB_PROVIDERS = Object.freeze([
   { id:'gemini-web', label:'Gemini', kind:'personal-web', url:'https://gemini.google.com/' },
   { id:'chatgpt-web', label:'ChatGPT', kind:'personal-web', url:'https://chatgpt.com/' },
   { id:'claude-web', label:'Claude', kind:'personal-web', url:'https://claude.ai/' },
+  { id:'perplexity-web', label:'Perplexity', kind:'personal-web', url:'https://www.perplexity.ai/' },
+  { id:'copilot-web', label:'Microsoft Copilot', kind:'personal-web', url:'https://copilot.microsoft.com/' },
+  { id:'grok-web', label:'Grok', kind:'personal-web', url:'https://grok.com/' },
+  { id:'deepseek-web', label:'DeepSeek', kind:'personal-web', url:'https://chat.deepseek.com/' },
+  { id:'mistral-web', label:'Mistral Le Chat', kind:'personal-web', url:'https://chat.mistral.ai/' },
+  { id:'clovax-web', label:'네이버 CLOVA X', kind:'personal-web', url:'https://clova-x.naver.com/' },
+  { id:'wrtn-web', label:'뤼튼', kind:'personal-web', url:'https://wrtn.ai/' },
 ]);
 
 const PROVIDER_MAP = new Map([...API_PROVIDERS, ...OAUTH_PROVIDERS, ...WEB_PROVIDERS].map(item => [item.id, item]));

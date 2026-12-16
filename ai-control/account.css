@@ -1,0 +1,28 @@
+/* EKODI-AI-ACCOUNT-001 — shared login indicator and sub-page header for the 모두의 AI family */
+.ai-account{display:flex!important;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap;font-size:14px}
+.ai-account [hidden]{display:none!important}
+.ai-account__name{display:inline-flex;align-items:center;gap:7px;max-width:220px;min-height:36px;padding:0 12px;border:1px solid #cfe3d6;border-radius:999px;background:#f1f8f3;color:#14231a;font-weight:700;text-decoration:none}
+.ai-account__name:hover{border-color:#167247}
+.ai-account__label{overflow:hidden;text-overflow:ellipsis}
+.ai-account__dot{flex:none;width:8px;height:8px;border-radius:50%;background:#1f9d5c;box-shadow:0 0 0 3px rgba(31,157,92,.16)}
+.ai-account__logout{min-height:36px;padding:0 12px;border:1px solid #d5ddd8;border-radius:999px;background:#fff;color:#45524a;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ai-account__logout:hover{border-color:#8a978f;color:#14231a}
+.ai-account__login{display:inline-flex!important;align-items:center;min-height:36px;padding:0 16px;border-radius:999px;background:#167247;color:#fff!important;font-weight:800;text-decoration:none}
+.ai-account__login:hover{background:#0f5a37}
+.ai-account :focus-visible{outline:2px solid #167247;outline-offset:2px}
+.ai-sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* sub-page header: ← 모두의 AI | 서비스 이름 | 계정 */
+.ai-subtop{display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;min-height:60px;margin-bottom:8px;padding-bottom:12px;border-bottom:1px solid #dfe8e2}
+.ai-subtop__back{color:#167247!important;font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap}
+.ai-subtop__back:hover{text-decoration:underline}
+.ai-subtop__brand{display:flex;align-items:baseline;gap:8px;min-width:0}
+.ai-subtop__brand span{font-size:11px;font-weight:900;letter-spacing:.13em;color:#67746c}
+.ai-subtop__brand strong{font-size:17px;color:#14231a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:560px){
+  .ai-subtop{grid-template-columns:auto 1fr;gap:8px 10px}
+  .ai-subtop .ai-account{grid-column:1/-1;justify-content:flex-start}
+  .ai-subtop__brand span{display:none}
+  .ai-account__name{max-width:180px}
+}
+.ai-account .ai-account__label{display:inline!important;font-size:14px!important}
+.ai-account .ai-account__dot{display:inline-block!important}

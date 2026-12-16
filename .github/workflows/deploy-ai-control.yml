@@ -17,9 +17,13 @@ on:
   pull_request:
     paths:
       - 'ai-control/**'
+      - 'stats-foundry/analysis-engine.mjs'
       - 'ai-control-*.js'
       - 'ai-provider-control.js'
       - 'factchat-gateway-provider-adapter.js'
+      - 'sovereign-ai-provider-adapters.js'
+      - 'data-contribution-consent.js'
+      - 'modu-ai-public-services.js'
       - 'ekodi-site-improvement-scheduler.js'
       - 'ekodi-site-improvement-oidc-broker.js'
       - '.github/workflows/site-improvement-cloud.yml'
@@ -93,6 +97,8 @@ on:
       - 'migrations/0096_activate_ai_provider_pool.sql'
       - 'migrations/0121_extended_free_ai_provider_chain.sql'
       - 'migrations/0200_factchat_dual_account_providers.sql'
+      - 'migrations/202612031030_sovereign_ai_provider_lane.sql'
+      - 'migrations/202612040030_data_contribution_consents.sql'
       - 'migrations/0122_ai_provider_routing_evidence.sql'
       - 'migrations/0120_common_ai_provider_chain.sql'
       - 'migrations/0109_low_traffic_site_improvement.sql'
@@ -108,9 +114,13 @@ on:
     branches: [main]
     paths:
       - 'ai-control/**'
+      - 'stats-foundry/analysis-engine.mjs'
       - 'ai-control-*.js'
       - 'ai-provider-control.js'
       - 'factchat-gateway-provider-adapter.js'
+      - 'sovereign-ai-provider-adapters.js'
+      - 'data-contribution-consent.js'
+      - 'modu-ai-public-services.js'
       - 'ekodi-site-improvement-scheduler.js'
       - 'ekodi-site-improvement-oidc-broker.js'
       - '.github/workflows/site-improvement-cloud.yml'
@@ -183,6 +193,8 @@ on:
       - 'migrations/0096_activate_ai_provider_pool.sql'
       - 'migrations/0121_extended_free_ai_provider_chain.sql'
       - 'migrations/0200_factchat_dual_account_providers.sql'
+      - 'migrations/202612031030_sovereign_ai_provider_lane.sql'
+      - 'migrations/202612040030_data_contribution_consents.sql'
       - 'migrations/0122_ai_provider_routing_evidence.sql'
       - 'migrations/0120_common_ai_provider_chain.sql'
       - 'migrations/0109_low_traffic_site_improvement.sql'
@@ -241,6 +253,9 @@ jobs:
           node --check groq-free-provider-adapter.js
           node --check extended-free-provider-adapters.js
           node --check factchat-gateway-provider-adapter.js
+          node --check sovereign-ai-provider-adapters.js
+          node --check data-contribution-consent.js
+          node --check modu-ai-public-services.js
           node --check huggingface-provider-adapter.js
           node --check openrouter-free-provider-adapter.js
           node --check ai-control-worker.js
@@ -268,6 +283,7 @@ jobs:
           node scripts/validate-constitution.mjs
           node scripts/validate-ai-mission-governance.mjs
           node scripts/validate-additive-migrations.mjs migrations
+          node --test test/stats-engine-unified.test.mjs test/ai-stats-engine.test.mjs test/ai-stats-surface.test.mjs
           node --test test/ai-knowledge-claim.test.mjs test/ai-control-platform.test.mjs test/ai-control-provider-router.test.mjs test/ai-free-quota.test.mjs test/free-provider-adapters.test.mjs test/ai-router-score.test.mjs test/ai-collaboration-settings.test.mjs test/local-execution-policy.test.mjs test/ai-account-node-scheduler.test.mjs test/cognitive-control-plane.test.mjs test/ekodi-site-improvement-scheduler.test.mjs test/site-improvement-oidc-broker.test.mjs test/common-service-operator-control.test.mjs test/ai-commons.test.mjs test/ai-commons-subservice.test.mjs test/ai-commons-conversation.test.mjs test/ai-interpreter.test.mjs
           node --check ai-commons.js
           node --check ai-commons-admin.js
@@ -562,6 +578,61 @@ jobs:
             echo "No GitHub-managed AI Control secrets supplied; preserving existing Worker secrets."
             node scripts/guarded-worker-release.mjs --manifest deploy/manifests/ai-control.worker.json
           fi
+      - name: Apply the declared cron schedule only, leaving routes untouched
+        shell: bash
+        run: |
+          set -euo pipefail
+          # CRON-TRIGGER-APPLY-001 / EKODI-TRIGGER-DRIFT-001
+          #
+          # 보호 배포는 versions upload + versions deploy 라 트리거를 반영하지
+          # 않는다. 2026-12-13 운영 감사에서 이 워커에는 크론이 아예 없음을
+          # 확인했다 — 선언은 '5 * * * *' 인데 scheduled 핸들러가 한 번도 불린
+          # 적이 없고, 그래서 일일 사이트 개선 고리가 PR 을 만든 적이 없다.
+          #
+          # `wrangler triggers deploy` 를 쓰지 않는다. 그것은 라우트까지 함께
+          # 맞추는데, 이 설정은 라우트를 '일부러' 선언하지 않는다(위의
+          # 경계 단언 참조: 사용자 트래픽은 apex 경로와 서비스 바인딩으로
+          # 들어온다). 운영에는 선언 밖 호스트가 하나 붙어 있어, 트리거를
+          # 통째로 맞추면 그것이 떼어진다. 그 호스트를 어떻게 할지는 별도의
+          # 정책 결정이므로, 여기서는 일정만 넣는다.
+          crons=$(sed -nE 's/^crons = \[(.*)\]$/\1/p' wrangler.ai.release.toml | head -1)
+          [[ -n "$crons" ]] || { echo 'wrangler.ai.release.toml 에 크론 선언이 없습니다.'; exit 1; }
+          body=$(node -e "
+            const raw = process.argv[1];
+            const crons = [...raw.matchAll(/\"([^\"]+)\"/g)].map(m => m[1].trim()).filter(Boolean);
+            if (!crons.length) { console.error('크론을 읽지 못했습니다.'); process.exit(1); }
+            process.stdout.write(JSON.stringify(crons.map(cron => ({ cron }))));
+          " "$crons")
+          curl -fsS --retry 3 --retry-all-errors -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ekodi-ai-control/schedules" \
+            -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H 'content-type: application/json' \
+            --data "$body" > /tmp/ai-control-schedules-put.json
+          node -e "
+            const r=JSON.parse(require('node:fs').readFileSync('/tmp/ai-control-schedules-put.json','utf8'));
+            if (r.success !== true) { console.error(JSON.stringify(r.errors||r)); process.exit(1); }
+          "
+      - name: Verify the production cron matches the Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(sed -nE 's/^crons = \["([^"]+)".*/\1/p' wrangler.ai.release.toml | head -1)
+          [[ -n "$expected" ]] || { echo 'wrangler.ai.release.toml 에 크론 선언이 없습니다.'; exit 1; }
+          curl -fsS --retry 3 --retry-all-errors \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ekodi-ai-control/schedules" \
+            -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" > /tmp/ai-control-schedules.json
+          live=$(node -e "
+            const r=JSON.parse(require('node:fs').readFileSync('/tmp/ai-control-schedules.json','utf8'));
+            const rows=r?.result?.schedules||r?.result||[];
+            process.stdout.write((Array.isArray(rows)?rows:[]).map(s=>String(s.cron||'')).filter(Boolean).join(','));
+          ")
+          echo "선언: $expected | 운영: ${live:-(없음)}"
+          if [[ "$live" != "$expected" ]]; then
+            echo '운영 크론이 선언과 다릅니다. 배포는 되었어도 크론은 바뀌지 않았습니다.'
+            cat /tmp/ai-control-schedules.json
+            exit 1
+          fi
+          echo "✅ production cron applied: $expected"
       - name: Record governed recovery and artifact identity
         shell: bash
         env:

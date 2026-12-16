@@ -47,7 +47,7 @@ test('site RPC adds only the published design projection and falls back if schem
 });
 test('script serialization compiles, preserves native owner save, and intake retains design choice',()=>{
  const html=ekodiBizHomepageServiceHtml();for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(match[1]);new vm.Script(homepageDesignOwnerClient());
- assert.ok(html.includes('options:{design:designPreference()||{}'));assert.ok(html.includes("rpc('homepage_design_save'"));assert.ok(html.includes('p_expected_revision:d.revision'));assert.ok(html.includes('data-design-restore'));assert.ok(html.includes('homepage-manager-rendered'));
+ assert.ok(html.includes("options:{segment:audience().id,design:designPreference()||(audience().id==='church'?{field:'nonprofit'}:{})"));assert.ok(html.includes("rpc('homepage_design_save'"));assert.ok(html.includes('p_expected_revision:d.revision'));assert.ok(html.includes('data-design-restore'));assert.ok(html.includes('homepage-manager-rendered'));
 });
 test('unsafe content and images cannot create markup, script or editable preview',()=>{
  const html=renderHomepageSiteHtml({...site,display_name:'<img src=x onerror=alert(1)>',intro:'</script><script>bad()</script>',links:[{label:'unsafe',url:'javascript:alert(1)'}]},'hp-abcd1234').html;assert.ok(!html.includes('<script>bad()'));assert.ok(!html.includes('href="javascript:'));

@@ -155,7 +155,8 @@ test('user UI header/footer/language are shared user-surface-only modules',async
   assert.match(mediaMeeting,/const VERSION=3/);
   assert.match(mediaMeeting,/dataset\.ekodiLocale\|\|window\.EKODIUserLanguage/);
   assert.match(mediaMeeting,/window\.EKODIMediaMeetingAdapter/);
-  assert.match(mediaMeeting,/social\.ekodi\.kr\/api\/media\/youtube\/status/);
+  assert.match(mediaMeeting,/https:\/\/ekodi\.kr\/social\/api\/media\/youtube\/status/); // SOCIAL-CANONICAL-001
+  assert.doesNotMatch(mediaMeeting,/social\.ekodi\.kr/);
   assert.match(mediaMeeting,/POLL_MS=60_000/);
   assert.match(mediaMeeting,/data-ekodi-meeting-provider=\"jitsi\"/);
   assert.match(mediaMeeting,/data-ekodi-media-provider=\"youtube\"/);

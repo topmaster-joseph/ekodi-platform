@@ -832,6 +832,36 @@ html body.admin-compact .ekodi-assist-execution-row .ekodi-assist-send{
     display:block!important;
     visibility:visible!important;
   }
+  /* ADMIN-MOBILE-COMPOSER-001 (owner report 2026-12-09 "안보여"): on phones the bottom command bar
+     collapses to the AI button and is hidden while the conversation is open, and the global
+     `.ekodi-assist-composer-wrap{display:none!important}` also hid the panel's own composer, so the
+     open conversation had no input at all. Keep the panel composer visible on every mobile admin
+     screen, pinned under the chat and above the bottom navigation. */
+  html body.admin-compact.ekodi-admin-design-engine.admin-command-active .ekodi-assist-main{
+    display:flex!important;
+    flex-direction:column!important;
+    min-height:0!important;
+  }
+  html body.admin-compact.ekodi-admin-design-engine.admin-command-active .ekodi-assist-chat-scroll{
+    flex:1 1 auto!important;
+    min-height:0!important;
+  }
+  html body.admin-compact.ekodi-admin-design-engine.admin-command-active .ekodi-assist-composer-wrap:not([hidden]){
+    display:block!important;
+    visibility:visible!important;
+    flex:0 0 auto!important;
+    position:relative!important;
+    z-index:2!important;
+    padding:8px 10px 10px!important;
+    background:#fff!important;
+    border-top:1px solid #e6e9ee!important;
+  }
+  /* Keep the chat readable on small phones: the weekly suggestion stays reachable but compact. */
+  html body.admin-compact.ekodi-admin-design-engine.admin-command-active .ekodi-assist-composer-wrap .ekodi-assist-proactive:not([hidden]){
+    max-height:112px!important;
+    overflow:auto!important;
+    margin-bottom:8px!important;
+  }
 }
 @media(min-width:761px){
   .admin-mobile-primary-nav,.admin-mobile-drawer-scrim{display:none!important}

@@ -25,7 +25,7 @@ const ROLE_LABELS = Object.freeze({
   marketer: '마케팅담당자', accountant: '회계담당자', staff: '실무담당자', member: '회원', viewer: '조회·검수자',
   tenant_admin: '사이트 책임관리자 · 호환', workspace_admin: '사이트 책임관리자 · 호환',
   store_owner: '점주/책임자', marketing_manager: '마케팅담당자', hq_manager: '본사담당자',
-  accounting_manager: '회계담당자', senior_pastor: '담임목사/책임관리자', pastor: '목회자', care_staff: '돌봄담당자',
+  accounting_manager: '회계담당자', senior_pastor: '담임목사/책임관리자', pastor: '목회자', care_staff: '돌봄담당자', church_media: '미디어 담당', church_education: '교육 담당', church_mission: '선교·봉사 담당',
   external_vendor: '외부업체', external_developer: '외부개발자', client_admin: '점주/책임자 · 기존', client_editor: '마케팅담당자 · 기존', client_viewer: '조회·검수자 · 기존',
 });
 const ROLE_SET = new Set(Object.keys(ROLE_LABELS));
@@ -678,7 +678,7 @@ async function listAccessUsers(request, env, slug) {
 // Site administrator roster: roles that operate a site/space (not ordinary members or viewers).
 export const SITE_ADMIN_ROSTER_ROLES = Object.freeze([
   'owner','admin','manager','staff','marketer','accountant','store_owner','hq_manager','marketing_manager',
-  'accounting_manager','senior_pastor','pastor','care_staff','external_vendor','external_developer',
+  'accounting_manager','senior_pastor','pastor','care_staff','church_media','church_education','church_mission','external_vendor','external_developer',
   'tenant_admin','workspace_admin','client_admin','client_editor',
 ]);
 const SITE_ADMIN_ROSTER_ROLE_SET = new Set(SITE_ADMIN_ROSTER_ROLES);

@@ -1,4 +1,5 @@
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
+import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -113,7 +114,7 @@ export function resolveSiteBoardRoute(input){
     if(match){
       const publicSlug=safeSiteId(match[1]);
       // The short Mission URL must resolve the existing board, not create a new tenant.
-      const siteId=publicSlug==='mission'?'ekodimission':publicSlug;
+      const siteId=publicSlug==='mission'?'ekodimission':publicSlug==='church'&&isChristmasMessagePath('/'+(match[2]||''))?'ekodichurch':publicSlug;
       const rest=match[2]?'/'+match[2]:'/';
       return Object.freeze({siteId,tenantSlug:tenantSlugFor(siteId),basePath:`/${publicSlug}/board`,subPath:rest});
     }
@@ -134,8 +135,17 @@ async function dynamicDomainRoute(request,env){
   return Object.freeze({siteId,tenantSlug:siteId,basePath:'/board',subPath:url.pathname.slice('/board'.length)||'/'});
 }
 
+// Schema DDL and the weekly Saturday rows are idempotent, so one successful run per
+// D1 binding per isolate is enough. Re-running them on every read made the logged-in
+// Saturday GET exceed the 9 s client timeout ("signal timed out", 2026-12-11).
+const SCHEMA_READY=new WeakSet();
 async function ensureSchema(env){
   if(!env?.DB?.prepare)throw new Error('board_db_unavailable');
+  if(SCHEMA_READY.has(env.DB))return;
+  await ensureSchemaBatch(env);
+  SCHEMA_READY.add(env.DB);
+}
+async function ensureSchemaBatch(env){
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_instances (
       board_id TEXT PRIMARY KEY,
@@ -191,6 +201,20 @@ async function ensureSchema(env){
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       PRIMARY KEY(board_id,person_id)
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_display_names (
+      board_id TEXT NOT NULL,
+      person_id TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY(board_id,person_id)
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_prayer_answers (
+      board_id TEXT NOT NULL,
+      post_id INTEGER NOT NULL,
+      answered_by TEXT NOT NULL DEFAULT '',
+      answered_at TEXT NOT NULL,
+      PRIMARY KEY(board_id,post_id)
     )`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_board_member_requests (
       board_id TEXT NOT NULL,
@@ -386,6 +410,14 @@ async function audit(env,instance,who,action,targetType='',targetId='',detail={}
     .bind(instance.board_id,who?.personId||'',action,targetType,String(targetId||''),JSON.stringify(detail||{}),now()).run().catch(()=>null);
 }
 
+// Adds answered/answeredAt to prayer posts. Called only for registered church members.
+async function withPrayerAnswers(env,instance,items){
+  const ids=items.filter(item=>item.categoryId==='prayer').map(item=>Number(item.id)).filter(Boolean);
+  if(!ids.length)return items;
+  const rows=await env.DB.prepare(`SELECT post_id,answered_at FROM ekodi_board_prayer_answers WHERE board_id=? AND post_id IN (${ids.map(()=>'?').join(',')})`).bind(instance.board_id,...ids).all();
+  const answered=new Map((rows.results||[]).map(r=>[Number(r.post_id),r.answered_at]));
+  return items.map(item=>item.categoryId==='prayer'?{...item,answered:answered.has(Number(item.id)),answeredAt:answered.get(Number(item.id))||null}:item);
+}
 function publicPost(row){return {id:Number(row.id),title:row.title,body:row.body,categoryId:row.category_id||null,createdAt:row.created_at,updatedAt:row.updated_at};}
 function publicComment(row){return {id:Number(row.id),postId:Number(row.post_id),body:row.body,createdAt:row.created_at,updatedAt:row.updated_at};}
 function publicAttachment(row){return {id:Number(row.id),postId:Number(row.post_id),name:row.name,url:row.url,mimeType:row.mime_type||'',sizeBytes:Number(row.size_bytes||0),createdAt:row.created_at,updatedAt:row.updated_at};}
@@ -492,6 +524,21 @@ export function missionSaturdayLastPast(nextSaturday){
 }
 export const MISSION_COAL_SATURDAY=Object.freeze({date:'2026-12-05',time:'09:20',venue:'에코디교회 집결 → 목포 서산초등학교 후문',title:'토요모임 · 제12회 사랑의 연탄 배달'});
 async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
+  // One read decides whether any write is needed; most reads then skip all five writes.
+  const until=missionSaturdayFollowing(nextSaturday,7);
+  const DEF="venue='에코디교회' AND title='토요 성경토론과 함께하는 식사' AND status='scheduled'";
+  const need=await env.DB.prepare(`SELECT
+    (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date=?) AS has_until,
+    (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date<? AND status='scheduled') AS stale,
+    (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND (
+       (meeting_date='2026-11-07' AND starts_at='11:00' AND ${DEF}) OR
+       (meeting_date='2026-12-05' AND starts_at='11:00' AND ${DEF}) OR
+       (meeting_date>'2026-11-07' AND meeting_date>=? AND starts_at='17:00' AND ${DEF}))) AS fix`)
+    .bind(boardId,until,boardId,today,boardId,today).first().catch(()=>null);
+  if(need&&Number(need.has_until)>0&&Number(need.stale)===0&&Number(need.fix)===0)return;
+  await missionEnsureWeeklyDatesOnce(env,boardId,today,nextSaturday);
+}
+async function missionEnsureWeeklyDatesOnce(env,boardId,today,nextSaturday){
   // A single, idempotent D1 statement registers every Saturday since 2024-02-03.
   // INSERT OR IGNORE preserves operator changes (cancelled/rescheduled) and prior replies.
   // Read-time synthesis needs no fixed cron; the window rolls indefinitely.
@@ -802,8 +849,12 @@ export function christmasPublicScheduleItems(catalog,today){
     const title=clean(row.title,200),venue=clean(row.venue,200);
     if(date<today||!title||!venue)continue;
     seen.add(key);
-    items.push({id:key,source:'ekodimission',sourceLabel:'에코디선교회',date,time,venue,title,
-      url:'/ekodimission/christmas/2026',kind:'christmas-activity'});
+    // 2026-12-11 owner decision: 성탄예배 is a Church schedule; outreach and the celebration
+    // gathering with meal are Mission schedules.
+    const worship=key==='261225-christmas-worship',meal=key==='261225-christmas-open-table';
+    items.push({id:key,source:worship?'ekodichurch':'ekodimission',sourceLabel:worship?'에코디교회':'에코디선교회',date,time,venue,
+      title:worship?'2026 성탄축하예배 (언약교회 연합)':meal?'성탄 축하모임 · 기념식사':title,
+      url:worship?'/ekodimission/christmas/2026#event-guide':'/ekodimission/christmas/2026',kind:'christmas-activity'});
   }
   return items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
 }
@@ -924,6 +975,50 @@ export function tierGate(instance,who,method,options={}){
   }
   return null;
 }
+// Board display names (게시판 표시 이름) for tier-policy sites. Authors are shown by the name they
+// chose for this board, else the name from their membership request, else '회원'. Never an email.
+const AUTHOR_FALLBACK='회원';
+export function validDisplayName(value){
+  const name=clean(value,20);
+  if(name.length<2)return '';
+  if(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(name)||/\d{3,4}[\s-]?\d{4}/.test(name))return '';
+  return name;
+}
+async function displayNameOf(env,instance,personId){
+  if(!personId)return '';
+  const row=await env.DB.prepare(`SELECT COALESCE(
+      (SELECT display_name FROM ekodi_board_display_names WHERE board_id=? AND person_id=?),
+      (SELECT display_name FROM ekodi_board_member_requests WHERE board_id=? AND person_id=?),'') AS name`)
+    .bind(instance.board_id,personId,instance.board_id,personId).first().catch(()=>null);
+  return clean(row?.name,30);
+}
+async function authorNamesFor(env,instance,table,ids){
+  const list=[...new Set(ids.filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,200);
+  if(!list.length)return new Map();
+  const rows=await env.DB.prepare(`SELECT t.id,COALESCE(d.display_name,r.display_name,'') AS name FROM ${table} t
+    LEFT JOIN ekodi_board_display_names d ON d.board_id=t.board_id AND d.person_id=t.author_person_id
+    LEFT JOIN ekodi_board_member_requests r ON r.board_id=t.board_id AND r.person_id=t.author_person_id
+    WHERE t.board_id=? AND t.id IN (${list.map(()=>'?').join(',')})`).bind(instance.board_id,...list).all().catch(()=>({results:[]}));
+  return new Map((rows.results||[]).map(row=>[Number(row.id),clean(row.name,30)||AUTHOR_FALLBACK]));
+}
+async function boardProfile(request,env,instance,who,method){
+  if(!who.authenticated)return boardJson(instance,{error:'authentication_required',tier:accessTier(who)},401);
+  const noStore=response=>{response.headers.set('cache-control','private, no-store');return response;};
+  if(method==='GET')return noStore(boardJson(instance,{displayName:await displayNameOf(env,instance,who.personId)}));
+  if(method!=='PUT')return boardJson(instance,{error:'method_not_allowed'},405);
+  const origin=request.headers.get('origin');
+  if(origin&&origin!==new URL(request.url).origin)return boardJson(instance,{error:'origin_not_allowed'},403);
+  const body=await parseBody(request)||{};
+  const name=validDisplayName(body.displayName);
+  if(!name)return boardJson(instance,{error:'invalid_display_name'},400);
+  const stamp=now();
+  await env.DB.prepare(`INSERT INTO ekodi_board_display_names(board_id,person_id,display_name,updated_at) VALUES (?,?,?,?)
+    ON CONFLICT(board_id,person_id) DO UPDATE SET display_name=excluded.display_name,updated_at=excluded.updated_at`)
+    .bind(instance.board_id,who.personId,name,stamp).run();
+  await audit(env,instance,who,'profile.display_name','person',who.personId,{});
+  return noStore(boardJson(instance,{ok:true,displayName:name}));
+}
+
 // Membership requests for tier-policy sites. Same table, paths and response shapes as the
 // Church board's /api/membership-requests, so every EKODI board shares one approval model.
 async function membershipRequests(request,env,instance,who,method,sub){
@@ -993,6 +1088,7 @@ export async function handleSiteBoardRequest(request,env){
   if(!instance)return new Response('Board unavailable',{status:503,headers:{'cache-control':'no-store'}});
   const method=request.method.toUpperCase(),sub=route.subPath.replace(/\/+$/,'')||'/';
   const who=await actor(request,env,instance);
+  if(['ekodichurch','ekodimission'].includes(route.siteId)&&isChristmasMessagePath(sub))return handleChristmasMessages(request,env,{siteId:route.siteId,sub,who,instance});
   if(['ekodichurch','ekodimission'].includes(route.siteId)&&sub==='/api/shared-schedules'){
     if(method!=='GET')return boardJson(instance,{error:'method_not_allowed'},405);
     const otherSite=route.siteId==='ekodichurch'?'ekodimission':'ekodichurch';
@@ -1112,6 +1208,9 @@ export async function handleSiteBoardRequest(request,env){
     return boardJson(instance,{error:who.authenticated?'board_membership_required':'authentication_required'},who.authenticated?403:401);
   }
 
+  if(siteAccessPolicy(instance.site_id)&&sub==='/api/profile'){
+    return boardProfile(request,env,instance,who,method);
+  }
   if(siteAccessPolicy(instance.site_id)?.memberApplications&&sub.startsWith('/api/membership-requests')){
     return membershipRequests(request,env,instance,who,method,sub);
   }
@@ -1174,6 +1273,30 @@ export async function handleSiteBoardRequest(request,env){
         return response;
       }
       return boardJson(instance,{error:'method_not_allowed'},405);
+    }
+    // 기도제목 '응답됨': only the prayer's author or a minister may set or clear it.
+    const answeredMatch=sub.match(/^\/api\/posts\/(\d+)\/answered$/);
+    if(answeredMatch){
+      if(method!=='POST')return boardJson(instance,{error:'method_not_allowed'},405);
+      const id=Number(answeredMatch[1]);
+      const post=await env.DB.prepare(`SELECT p.id,p.author_person_id,
+          (SELECT pc.category_id FROM ekodi_board_post_categories pc WHERE pc.board_id=p.board_id AND pc.post_id=p.id ORDER BY pc.category_id LIMIT 1) AS category_id
+        FROM ekodi_board_posts p WHERE p.board_id=? AND p.id=? AND p.status='published' LIMIT 1`).bind(instance.board_id,id).first();
+      if(!post)return boardJson(instance,{error:'not_found'},404);
+      if(post.category_id!=='prayer')return boardJson(instance,{error:'prayer_only'},409);
+      const author=clean(post.author_person_id,160)===who.personId;
+      if(!author&&!who.manage)return boardJson(instance,{error:'author_or_minister_required'},403);
+      const body=await parseBody(request);
+      if(typeof body?.answered!=='boolean')return boardJson(instance,{error:'answered_boolean_required'},400);
+      const stamp=now();
+      if(body.answered){
+        await env.DB.prepare(`INSERT INTO ekodi_board_prayer_answers(board_id,post_id,answered_by,answered_at) VALUES (?,?,?,?)
+          ON CONFLICT(board_id,post_id) DO UPDATE SET answered_by=excluded.answered_by,answered_at=excluded.answered_at`).bind(instance.board_id,id,who.personId,stamp).run();
+      }else{
+        await env.DB.prepare('DELETE FROM ekodi_board_prayer_answers WHERE board_id=? AND post_id=?').bind(instance.board_id,id).run();
+      }
+      await audit(env,instance,who,body.answered?'prayer.answered':'prayer.unanswered','post',id,{by:author?'author':'minister'});
+      return boardJson(instance,{ok:true,id,answered:body.answered,answeredAt:body.answered?stamp:null});
     }
     if(method==='POST'&&sub==='/api/membership-requests/decision'){
       if(!who.manage)return boardJson(instance,{error:'forbidden'},403);
@@ -1280,6 +1403,11 @@ export async function handleSiteBoardRequest(request,env){
       const own=new Set((mine.results||[]).map(r=>Number(r.id)));
       items=items.map(item=>own.has(item.id)?{...item,own:true}:item);
     }
+    if(tiered&&who.authenticated){
+      const names=await authorNamesFor(env,instance,'ekodi_board_posts',items.map(item=>item.id));
+      items=items.map(item=>({...item,authorName:names.get(item.id)||AUTHOR_FALLBACK}));
+    }
+    if(route.siteId==='ekodichurch'&&who.boardMember)items=await withPrayerAnswers(env,instance,items);
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
     // Signed-in readers receive bodies, so their copy must never be shared by a cache.
     if(route.siteId==='ekodichurch')response.headers.set('cache-control',visitor?'no-store':'private, no-store');
@@ -1290,9 +1418,19 @@ export async function handleSiteBoardRequest(request,env){
   if(method==='GET'&&apiPost){
     const post=await readPost(env,instance,Number(apiPost[1]));
     if(!post)return boardJson(instance,{error:'not_found'},404);
-    if(!siteAccessPolicy(instance.site_id))return boardJson(instance,post);
+    const church=route.siteId==='ekodichurch';
+    if(!siteAccessPolicy(instance.site_id)&&!church)return boardJson(instance,post);
     const author=await env.DB.prepare("SELECT author_person_id FROM ekodi_board_posts WHERE board_id=? AND id=? LIMIT 1").bind(instance.board_id,post.id).first();
-    const response=boardJson(instance,{...post,own:who.authenticated&&clean(author?.author_person_id,160)===who.personId});
+    let detail={...post,own:who.authenticated&&clean(author?.author_person_id,160)===who.personId};
+    if(siteAccessPolicy(instance.site_id)){
+      const [postNames,commentNames]=await Promise.all([
+        authorNamesFor(env,instance,'ekodi_board_posts',[post.id]),
+        authorNamesFor(env,instance,'ekodi_board_comments',(post.comments||[]).map(comment=>comment.id))]);
+      detail={...detail,authorName:postNames.get(post.id)||AUTHOR_FALLBACK,
+        comments:(post.comments||[]).map(comment=>({...comment,authorName:commentNames.get(comment.id)||AUTHOR_FALLBACK}))};
+    }
+    if(church&&who.boardMember)[detail]=await withPrayerAnswers(env,instance,[detail]);
+    const response=boardJson(instance,detail);
     response.headers.set('cache-control','private, no-store');
     return response;
   }

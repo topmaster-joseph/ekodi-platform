@@ -1,0 +1,232 @@
+name: EKODI Site AI Self Inspection
+
+# SITE-AI-SELF-INSPECTION-001 (owner instruction 2026-12-06, stage 1 of 2):
+# "이런 소소한 문제들의 수정은 각각의 사이트AI가 자체적으로 자율로 진행하면 좋겠다."
+# The church site AI inspects its own admin screens every day and after each Shared Site Core
+# deploy, and files (or closes) one repair task issue. Structure only:
+#  * the dedicated system verifier (browser-verifier@ekodi.kr) is the church `site_ai_auditor`
+#    (SITE-AI-AUDITOR-001, owner instruction 2026-12-07): it may READ 교적·돌봄·재정 screens so the
+#    inspection covers them, but holds no write role anywhere (church-pastor-api WRITE_ROLES and the
+#    banking worker's financeManage exclude it) and the browser blocks every mutation request;
+#    findings on sensitive screens go to the central AI first (label central-review);
+#  * page text and screenshots are never recorded; no artifacts are uploaded (public repo logs);
+#  * the verifier's sessions are revoked by the browser before finishing.
+on:
+  schedule:
+    - cron: '47 20 * * *'   # 05:47 KST daily
+  workflow_run:
+    workflows: ["Deploy EKODI Shared Site Core"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      device_profile:
+        required: true
+        type: choice
+        default: desktop
+        options: [desktop, mobile-portrait]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ekodi-site-ai-self-inspection-ekodichurch
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: >
+      github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event != 'pull_request'))
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        device: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.device_profile) || '["desktop","mobile-portrait"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    environment: production
+    env:
+      PROJECT_REF: renzehysxirjilvdxacv
+      SUPABASE_URL: https://renzehysxirjilvdxacv.supabase.co
+      VERIFIER_EMAIL: browser-verifier@ekodi.kr
+      SITE: ekodichurch
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install isolated Chromium harness
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: Prepare church site AI auditor and mint one-time login
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          mgmt="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          test -n "$mgmt" || { echo 'Protected Supabase credential unavailable'; exit 1; }
+          echo "::add-mask::$mgmt"
+          keys="$(curl -sS --fail --max-time 30 "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" -H "Authorization: Bearer $mgmt")"
+          service="$(echo "$keys" | jq -r '[.[]|select(.type=="secret" or .name=="service_role")|.api_key][0] // empty')"
+          test -n "$service" || { echo 'Service key unavailable'; exit 1; }
+          echo "::add-mask::$service"
+          auth=(-H "apikey: $service" -H "Authorization: Bearer $service" -H 'content-type: application/json')
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "$SUPABASE_URL/auth/v1/admin/users" "${auth[@]}" \
+            --data "$(jq -nc --arg e "$VERIFIER_EMAIL" '{email:$e,email_confirm:true,user_metadata:{ekodi_system:"authenticated-browser-verifier"}}')")"
+          case "$code" in 200|201|422) ;; *) echo "verifier provisioning failed HTTP $code"; exit 1;; esac
+          # Read-only `site_ai_auditor`. The upsert always resets the row to this role, so the system
+          # row can never be escalated by a later edit. Before the role's schema lands the run falls
+          # back to `viewer` and inspects only the screens that role can see.
+          grant() {
+            local role="$1" sql
+            sql="insert into church.staff(tenant_id,church_slug,user_id,email,display_name,role,active) select t.id,'ekodi-church',u.id,u.email,'에코디 사이트AI 점검자(시스템)','$role',true from public.tenants t join auth.users u on lower(u.email)='$VERIFIER_EMAIL' where t.slug='ekodi-church' on conflict (tenant_id,user_id) do update set role='$role',active=true,display_name='에코디 사이트AI 점검자(시스템)';"
+            curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $mgmt" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')"
+          }
+          role=site_ai_auditor
+          if [ "$(grant site_ai_auditor)" != 201 ]; then
+            role=viewer
+            test "$(grant viewer)" = 201 || { echo 'verifier church role row failed'; exit 1; }
+          fi
+          echo "VERIFIER_ROLE=$role" >> "$GITHUB_ENV"
+          echo "Church verifier role: $role"
+          link="$(curl -sS --fail --max-time 30 -X POST "$SUPABASE_URL/auth/v1/admin/generate_link" "${auth[@]}" \
+            --data "$(jq -nc --arg e "$VERIFIER_EMAIL" '{type:"magiclink",email:$e}')")"
+          hash="$(echo "$link" | jq -r '.hashed_token // .properties.hashed_token // empty')"
+          [[ "$hash" =~ ^[a-fA-F0-9]{20,128}$ ]] || { echo 'one-time login was not issued'; exit 1; }
+          echo "::add-mask::$hash"
+          echo "EKODI_BROWSER_AUTH_HANDOFF_HASH=$hash" >> "$GITHUB_ENV"
+          echo 'Church site AI verifier ready; one-time login minted (masked).'
+      - name: Build inspection task
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          if [ "$VERIFIER_ROLE" = site_ai_auditor ]; then
+            # worship is a tenant_admin-only editing screen; the read-only auditor would only see its permission wall
+            pages='overview people attendance care calendar offerings receipts reports'
+          else
+            pages='overview worship calendar'
+          fi
+          actions="$(for p in $pages; do
+              [ "$p" = overview ] || jq -nc --arg p "/ekodichurch/admin/$p" '{type:"goto",path:$p}'
+              # wait until the screen has replaced its loading placeholder with real content
+              jq -nc '{type:"waitFor",selector:"#mainPanel > :not(.loading):not(.loading-shell)",timeoutMs:15000}'
+              jq -nc --arg l "$p" '{type:"layoutAudit",label:$l}'
+            done; jq -nc '{type:"snapshot"}')"
+          actions="$(echo "$actions" | jq -sc '.')"
+          jq -n --arg d "$DEVICE" --argjson a "$actions" --arg id "site-ai-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \
+            '{taskId:$id,path:"/ekodichurch/admin/overview",deviceProfile:$d,allowMutation:false,authenticated:true,timeoutMs:120000,actions:$a}' > artifacts/site-ai-task.json
+      - name: Run EKODI authenticated browser
+        env:
+          EKODI_BROWSER_TASK_FILE: artifacts/site-ai-task.json
+          EKODI_BROWSER_ARTIFACT_DIR: artifacts/site-ai
+        run: node scripts/ekodi-background-browser-worker.mjs
+      - name: Validate redacted evidence and derive findings
+        id: findings
+        run: |
+          set -euo pipefail
+          result="$(find artifacts/site-ai -name result.json -print -quit)"
+          test -n "$result"
+          jq -e '.ok == true and .authenticated == true and .canonicalOrigin == "https://ekodi.kr" and (.screenshots|length) == 0' "$result" >/dev/null
+          jq -e '[.results[] | select(.type=="snapshot") | select(.bodyText != "[authenticated-redacted]")] | length == 0' "$result" >/dev/null
+          ! grep -Eq '[0-9a-f]{40,}|010-?[0-9]{3,4}-?[0-9]{4}' "$result"
+          node scripts/site-ai-inspection-report.mjs "$result" "$SITE" "${{ matrix.device }}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > artifacts/findings.json
+          jq -c '{site,device,audits,findings:(.findings|length)}' artifacts/findings.json
+          echo "count=$(jq '.findings|length' artifacts/findings.json)" >> "$GITHUB_OUTPUT"
+      - name: Site AI self repair (site-local menu and alignment only)
+        id: repair
+        if: steps.findings.outputs.count != '0'
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          node scripts/site-ai-self-repair.mjs plan artifacts/findings.json artifacts/plan.json
+          node scripts/site-ai-self-repair.mjs repair artifacts/plan.json "$SITE" artifacts/repair.json
+          echo "changed=$(jq -r '.changed // false' artifacts/repair.json)" >> "$GITHUB_OUTPUT"
+      - name: Re-inspect after repair
+        id: reinspect
+        if: steps.repair.outputs.changed == 'true'
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+          EKODI_BROWSER_ARTIFACT_DIR: artifacts/site-ai-after
+        run: |
+          set -euo pipefail
+          export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          sleep 40   # let the 30-second public layout cache expire
+          export EKODI_BROWSER_AUTH_HANDOFF_HASH="$(node scripts/site-ai-self-repair.mjs mint)"
+          echo "::add-mask::$EKODI_BROWSER_AUTH_HANDOFF_HASH"
+          jq '.taskId += "-after"' artifacts/site-ai-task.json > artifacts/site-ai-task-after.json
+          EKODI_BROWSER_TASK_FILE=artifacts/site-ai-task-after.json node scripts/ekodi-background-browser-worker.mjs
+          result="$(find artifacts/site-ai-after -name result.json -print -quit)"
+          jq -e '.ok == true and .authenticated == true and (.screenshots|length) == 0' "$result" >/dev/null
+          node scripts/site-ai-inspection-report.mjs "$result" "$SITE" "${{ matrix.device }}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > artifacts/findings-after.json
+          verdict="$(node scripts/site-ai-self-repair.mjs judge artifacts/findings.json artifacts/findings-after.json)"
+          echo "$verdict"
+          echo "verdict=$(echo "$verdict" | jq -r .verdict)" >> "$GITHUB_OUTPUT"
+          echo "reason=$(echo "$verdict" | jq -r .reason)" >> "$GITHUB_OUTPUT"
+      - name: Keep or automatically roll back the repair
+        if: steps.repair.outputs.changed == 'true'
+        env:
+          TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+          TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+          TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+          VERDICT: ${{ steps.reinspect.outputs.verdict }}
+          REASON: ${{ steps.reinspect.outputs.reason }}
+        run: |
+          set -euo pipefail
+          export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          if [ "$VERDICT" = keep ]; then
+            cp artifacts/findings-after.json artifacts/findings.json
+            echo "repair kept: $REASON"
+          else
+            node scripts/site-ai-self-repair.mjs rollback artifacts/repair.json "$SITE" "automatic rollback: ${REASON:-re-inspection failed}"
+            jq --arg r "${REASON:-re-inspection failed}" '.central = true | .body += "\n\n사이트AI 자율 수리를 적용했지만 재점검에서 개선되지 않아 자동으로 되돌렸습니다(" + $r + "). 중앙 AI 검토가 필요합니다."' artifacts/findings.json > artifacts/f.json && mv artifacts/f.json artifacts/findings.json
+          fi
+      - name: File, update or close the site AI repair task
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          label='site-ai-repair'
+          title="[사이트AI·$SITE] 관리자 화면 자가점검 수리작업 (${{ matrix.device }})"
+          gh label create "$label" --repo "$GITHUB_REPOSITORY" --color 0E8A16 --description '사이트AI 자가점검이 등록한 수리작업' 2>/dev/null || true
+          open="$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$label" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
+          count="$(jq '.findings|length' artifacts/findings.json)"
+          if [ "$count" != "0" ]; then
+            jq -r '.body' artifacts/findings.json > artifacts/issue.md
+            if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body-file artifacts/issue.md
+            else open="$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label "$label" --body-file artifacts/issue.md | grep -o '[0-9]*$')"; fi
+            if [ "$(jq -r '.central' artifacts/findings.json)" = true ]; then
+              gh label create central-review --repo "$GITHUB_REPOSITORY" --color 1D76DB --description '중앙 AI(에코디) 우선 검토 — 필요 시 최고관리자 승인' 2>/dev/null || true
+              gh issue edit "$open" --repo "$GITHUB_REPOSITORY" --add-label central-review
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "사이트AI 재점검 결과 발견사항 0건 — 해결 확인 ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          fi
+          {
+            echo '### EKODI Site AI Self Inspection'
+            echo "- site: $SITE (${{ matrix.device }}, trigger: ${{ github.event_name }})"
+            echo "- findings: ${{ steps.findings.outputs.count }} → after self repair: $count (structure only; page text and screenshots are not recorded)"
+            echo "- self repair: changed=${{ steps.repair.outputs.changed || 'false' }} verdict=${{ steps.reinspect.outputs.verdict || '-' }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Discard local evidence
+        if: always()
+        run: rm -rf artifacts

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="ekodi-ui-type" content="USER"><meta name="description" content="에코디교육 맞춤형 교육과정 36개 — 대상·기간·수준별 자동 설계와 제안서·강의계획서·워크북 등 20종 교육 패키지"><title>맞춤형 교육과정 | 에코디교육 전문교육</title><link rel="canonical" href="https://ekodi.kr/edu/pro/programs/"><link rel="stylesheet" href="../pro.css"><link rel="stylesheet" href="../site.css"><script type="module" src="./programs.js"></script></head>
+<body data-ekodi-ui="USER" data-area="education-professional-programs">
+<a class="skip" href="#main">본문으로 이동</a>
+<header><div class="wrap bar"><a class="brand" href="/edu/">EKODI <span>EDUCATION</span></a><nav aria-label="교육서비스"><a href="/edu/courses/">통합 강의</a><a href="/edu/teach/">강사 운영실</a><a href="/edu/learn/">학생 강의실</a></nav></div></header>
+<main class="wrap" id="main">
+<nav class="subnav" aria-label="전문교육 메뉴"><a href="../">전문교육기관</a><a href="./" aria-current="page">교육과정</a><a href="../joseph/">정찬균 강사</a><a href="../request/">교육 요청</a><a href="../desk/">운영 데스크</a></nav>
+<section class="hero compact"><p class="eyebrow">PROGRAMS · 36 COURSES</p><h1>대상·기간·수준에 맞춘 교육과정</h1><p>AI·디지털 18개, 경영·창업 8개, 삶·공동체·교육 10개 과정. 17개 교육대상 · 12개 교육기간 · 6개 수준을 고르면 회차별 시간표와 20종 교육 패키지 초안이 만들어집니다. 모든 과정은 제안형이며 확정 개설 일정이 아닙니다.</p></section>
+
+<section id="catalog" aria-labelledby="catalog-title"><p class="eyebrow">CATALOG</p><h2 id="catalog-title">과정 찾기</h2>
+<div class="controls"><label>검색<input id="q" type="search" placeholder="예: 프롬프트, 소상공인, 시니어"></label><label>분야<select id="cat"><option value="">전체 분야</option></select></label></div>
+<p class="count" id="count" aria-live="polite"></p>
+<div class="grid" id="grid"></div></section>
+
+<section id="designer" aria-labelledby="designer-title"><p class="eyebrow">COURSE DESIGNER</p><h2 id="designer-title">맞춤 교육 설계</h2>
+<div class="controls"><label>교육과정<select id="program"></select></label><label>교육대상<select id="audience"></select></label><label>교육기간<select id="duration"></select></label><label>교육수준<select id="level"></select></label></div>
+<div id="summary" class="course" aria-live="polite"></div>
+<div class="plan data-wrap" id="plan"></div></section>
+
+<section id="studio" class="printable" aria-labelledby="studio-title"><p class="eyebrow">PROPOSAL STUDIO</p><h2 id="studio-title">교육 제안서 스튜디오 · 20종 교육 패키지</h2>
+<p class="note">기관 정보는 이 브라우저 안에서만 문서에 반영되며 서버로 전송되지 않습니다. 강사료는 기관의 공식 지급기준을 확인한 뒤 기재합니다(자동 확정 금액 없음).</p>
+<div class="form-grid"><label>기관명<input id="org" maxlength="100" placeholder="예: ○○군청"></label><label>교육 담당부서<input id="dept" maxlength="80"></label><label>교육인원<input id="headcount" inputmode="numeric" maxlength="4" placeholder="20"></label><label>교육장소<input id="place" maxlength="100"></label><label>교육방법<select id="method"><option>대면 실습(1인 1기기)</option><option>대면 강의 + 시연</option><option>온라인 실시간</option><option>혼합(대면+온라인)</option></select></label><label>희망일정<input id="dates" maxlength="100" placeholder="예: 2027년 3월 중"></label><label>예산(기관 제시)<input id="budget" maxlength="100" placeholder="확인된 금액만"></label><label class="full">교육목적<textarea id="purpose" rows="2" maxlength="200"></textarea></label></div>
+<h3 class="mt">문서 선택</h3><div class="docgrid" id="docs"></div>
+<label for="output" class="mt">문서 미리보기 (수정 가능)</label><textarea id="output" rows="18"></textarea>
+<div class="actions"><button id="dl-doc" type="button">워드(.doc) 저장</button><button id="dl-txt" type="button" class="secondary">텍스트 저장</button><button id="copy" type="button" class="secondary">복사</button><button id="print" type="button" class="secondary">인쇄·PDF 저장</button><button id="present" type="button" class="secondary">웹 프레젠테이션</button></div>
+<p id="status" role="status" aria-live="polite" class="note"></p>
+<div id="deck" hidden><div class="slide" id="slide" tabindex="0" aria-live="polite"></div><div class="slidebar"><button id="prev" type="button" class="secondary">이전</button><span id="slideNo"></span><button id="next" type="button">다음</button><button id="close" type="button" class="secondary">닫기</button></div></div>
+<pre id="printContent" aria-hidden="true"></pre></section>
+</main>
+<footer class="wrap"><a href="/edu/pro/">에코디교육 전문교육</a><span>제안형 과정 · 실습자료는 합성(가상) 자료</span><a href="/edu/courses/">기존 교육과정</a></footer></body></html>

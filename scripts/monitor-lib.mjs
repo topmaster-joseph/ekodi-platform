@@ -96,7 +96,11 @@ const LIVE_PRELAUNCH_SITES = [
 ];
 
 const EXTRA_SITES = [
-  ['mission', '에코디선교회', 'youtube.com/@ekodicommunity', 'https://youtube.com/@ekodicommunity']
+  ['mission', '에코디선교회', 'youtube.com/@ekodicommunity', 'https://youtube.com/@ekodicommunity'],
+  // 에코디공방 (#11160): the page must load, and an invalid estimate must be refused (400)
+  // by the Gongbang surface itself — a generic workspace fallback would answer 200 instead.
+  ['gongbang', '에코디공방', 'ekodi.kr/gongbang', 'https://ekodi.kr/gongbang/'],
+  ['gongbang-surface', '에코디공방 화면 경로', 'ekodi.kr/gongbang', 'https://ekodi.kr/gongbang/api/estimate?module=monitor-probe&quantity=1', [400]]
 ];
 
 function uniqueSites(sites) {
