@@ -43,6 +43,10 @@ async function accountingSession(request, env, deps) {
       const context = (Array.isArray(raw) ? raw : []).find(item => deps.workspaceSlugs.has(String(item?.tenant || '').trim().toLowerCase()));
       if (user?.id && user?.email && context?.tenant_id) {
         const workspaceRole = String(context.authorization_role || '').trim().toLowerCase();
+        if (!deps.adminRoles.has(workspaceRole) && env.CGMA_DELIBERATION_AUTHORITY_ENABLED==='true') {
+          const grade=await deps.memberGrade(request,env);
+          if(grade!=='regular')return {response:deps.json({authenticated:true,error:grade==='associate'?'당해연도 회비 납부 기록이 없어 준회원입니다.':'정회원 자격을 확인할 수 없습니다.',code:'CGMA_ACCOUNTING_MEMBER_REQUIRED'},grade==='associate'?403:503)};
+        }
         return { session:{ email:String(user.email).toLowerCase(), role:deps.adminRoles.has(workspaceRole) ? 'manager' : 'member', workspaceRole } };
       }
     } catch (error) {
