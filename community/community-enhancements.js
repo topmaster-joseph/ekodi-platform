@@ -9,18 +9,18 @@
   ];
   const COPY = {
     'ko-KR': {
-      'nav.discover':'Discover','nav.circles':'Circles','nav.people':'People','nav.channels':'Channels',
+      'nav.home':'홈','nav.my':'내 정보','nav.discover':'둘러보기','nav.circles':'모임','nav.people':'사람','nav.channels':'채널',
       'hero.title':'관심이 사람을 만나고,<br><span>함께할 일이 태어납니다.</span>',
       'hero.lead':'유튜브와 소식만 보는 홈페이지를 넘어, 관심사·배움·도움·지역을 따라 서로 발견하고 작은 모임을 시작하는 소통플랫폼입니다.',
       'hero.start':'내 관심으로 시작하기','hero.browse':'모임 둘러보기 →',
       'circles.title':'관심에서 시작되는 작은 공동체','circles.intro':'로그인 전에도 다양한 Circle을 먼저 둘러볼 수 있습니다. 참여하는 순간 로그인 여부를 확인합니다.',
       'people.title':'비슷해서, 또 서로 달라서 연결되는 사람들','people.intro':'로그인 전에는 관심사 기반 예시를 먼저 둘러볼 수 있습니다. 실제 회원 연결은 로그인 후 공개 범위와 상호 조건을 확인해 진행합니다.','people.empty':'아직 추천할 연결이 없습니다.',
       'channels.title':'흩어진 채널은 열어 두고, 관계는 한곳에 모읍니다','channels.intro':'다양한 채널을 먼저 살펴보고, 선택하는 순간 로그인 여부를 확인해 자연스럽게 이어집니다.',
-      'today.title':'오늘의 연결 흐름','today.intro':'Circle 2개, 함께할 사람 3명, 관련 Channel 1개를 한 흐름으로 묶었습니다.','today.privacy':'공개된 추천 신호만 사용합니다','today.circles':'오늘 볼 Circle','today.people':'함께할 사람','today.channel':'이어볼 Channel','today.allCircles':'전체 Circle 보기 →','today.allPeople':'전체 People 보기 →','today.allChannels':'전체 Channel 보기 →',
+      'today.title':'오늘의 연결 흐름','today.intro':'Circle 2개, 함께할 사람 3명, 관련 Channel 1개를 한 흐름으로 묶었습니다.','today.privacy':'공개된 추천 신호만 사용합니다','today.circles':'오늘 볼 모임','today.people':'함께할 사람','today.channel':'이어볼 채널','today.allCircles':'전체 모임 보기 →','today.allPeople':'전체 사람 보기 →','today.allChannels':'전체 채널 보기 →',
       login:'Google로 시작', logout:'로그아웃', connect:'연결 보기'
     },
     en: {
-      'nav.discover':'Discover','nav.circles':'Circles','nav.people':'People','nav.channels':'Channels',
+      'nav.home':'Home','nav.my':'My','nav.discover':'Discover','nav.circles':'Circles','nav.people':'People','nav.channels':'Channels',
       'hero.title':'Interests meet people,<br><span>and something shared begins.</span>',
       'hero.lead':'Go beyond a page that only shows videos and news. Discover people by interests, learning, help, and place, then begin small communities together.',
       'hero.start':'Start with my interests','hero.browse':'Browse circles →',
@@ -31,7 +31,7 @@
       login:'Start with Google', logout:'Sign out', connect:'View connection'
     },
     'zh-CN': {
-      'nav.discover':'发现','nav.circles':'小组','nav.people':'伙伴','nav.channels':'频道',
+      'nav.home':'首页','nav.my':'我的','nav.discover':'发现','nav.circles':'小组','nav.people':'伙伴','nav.channels':'频道',
       'hero.title':'兴趣遇见人，<br><span>共同的事情由此开始。</span>',
       'hero.lead':'不只看视频和消息。按照兴趣、学习、互助与地区彼此发现，并从小小的共同体开始。',
       'hero.start':'从我的兴趣开始','hero.browse':'浏览小组 →',
@@ -42,7 +42,7 @@
       login:'使用 Google 开始', logout:'退出登录', connect:'查看连接'
     },
     ja: {
-      'nav.discover':'見つける','nav.circles':'サークル','nav.people':'人','nav.channels':'チャンネル',
+      'nav.home':'ホーム','nav.my':'マイ','nav.discover':'見つける','nav.circles':'サークル','nav.people':'人','nav.channels':'チャンネル',
       'hero.title':'関心が人と出会い、<br><span>一緒にすることが生まれます。</span>',
       'hero.lead':'動画やお知らせを見るだけのページを越えて、関心・学び・助け・地域から人を見つけ、小さなコミュニティを始めます。',
       'hero.start':'関心から始める','hero.browse':'サークルを見る →',
@@ -74,7 +74,7 @@
   ];
 
   const normalizeLocale = value => /^zh/i.test(value||'') ? 'zh-CN' : /^ja/i.test(value||'') ? 'ja' : /^en/i.test(value||'') ? 'en' : 'ko-KR';
-  const locale = () => { try { return normalizeLocale(localStorage.getItem('ekodi.locale') || navigator.language); } catch { return normalizeLocale(navigator.language); } };
+  const locale = () => { try { return normalizeLocale(window.EKODIUserLanguage?.getLocale() || new URL(location.href).searchParams.get('lang') || localStorage.getItem('ekodi_user_locale') || localStorage.getItem('ekodi.locale') || navigator.language); } catch { return normalizeLocale(navigator.language); } };
   const signedIn = () => $('#profileBtn') && !$('#profileBtn').hidden;
   const authUrl = () => { const u = new URL('https://ekodi.kr/auth/'); u.searchParams.set('site','community'); u.searchParams.set('return_to',location.href.split('#')[0]); return u.href; };
 
@@ -141,11 +141,12 @@
 
   function bind() {
     document.addEventListener('click', event => { const el=event.target?.closest?.('[data-auth-href]'); if(!el)return; event.preventDefault(); openTarget(el.dataset.authHref || el.getAttribute('href'), el.dataset.authTarget || el.getAttribute('target') || '_self'); });
-    $$('[data-locale]').forEach(btn => btn.addEventListener('click', () => { try { localStorage.setItem('ekodi.locale', btn.dataset.locale); } catch {} applyLocale(btn.dataset.locale); $('#languageMenu').open=false; }));
+    $$('[data-locale]').forEach(btn => btn.addEventListener('click', () => { if(window.EKODIUserLanguage?.setLocale){window.EKODIUserLanguage.setLocale(btn.dataset.locale);applyLocale(locale());}else{try { localStorage.setItem('ekodi_user_locale',btn.dataset.locale);localStorage.setItem('ekodi.locale', btn.dataset.locale); } catch {} applyLocale(btn.dataset.locale);} $('#languageMenu').open=false; }));
     document.addEventListener('click', e => { const menu=$('#languageMenu'); if (menu?.open && !menu.contains(e.target)) menu.open=false; });
     const profile=$('#profileBtn'); if (profile) new MutationObserver(() => { if (signedIn()) $$('.public-person').forEach(el=>el.remove()); else renderPublicPeople(); applyLocale(); resumePending(); }).observe(profile,{attributes:true,attributeFilter:['hidden']});
     const circleGrid=$('#circleGrid'); if (circleGrid) new MutationObserver(() => queueMicrotask(ensureExtraCircles)).observe(circleGrid,{childList:true});
     const filters=$('#circleFilters'); if (filters) filters.addEventListener('click',()=>setTimeout(ensureExtraCircles,0));
+    window.addEventListener('ekodi:locale-change',event=>applyLocale(event.detail?.locale||locale()));
     applyLocale(); renderPublicPeople(); ensureExtraCircles();
     let tries=0; const pendingTimer=setInterval(()=>{ tries++; if(signedIn()){clearInterval(pendingTimer);resumePending();} else if(tries>40)clearInterval(pendingTimer); },250);
   }
