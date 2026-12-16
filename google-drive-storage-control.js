@@ -486,6 +486,8 @@ async function createCheonggyeRosterSelfService(request, env) {
   };
   return createRosterSelfService({
     identity,
+    joinStatus:()=>cheonggyeSupabaseJson('/rest/v1/rpc/cgma_member_join_status',token,env,{method:'POST',body:'{}'}),
+    joinGrade:async subject=>gradeForDues(await cheonggyeAnnualDues(env),subject),
     membershipGrade:async(who,record,row)=>{
       if(record.auth_user_id!==who.auth_user_id)return 'review_required';
       const status=await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_member_join_status',token,env,{method:'POST',body:'{}'});
