@@ -7,7 +7,9 @@ const user={authenticated:true,canonical:true,active:true,personId,authUserId};
 const office={verified:true,tenantId,personId,authUserId,officeKey:'chair',permissionActive:true,active:true,chairAccountVerified:true};
 const values=[['연번','가입일','업종','상호','성명','비고','상태','연락처','확인메모'],['1','','','fixture-store','fixture-name','','active','01000000000',''],['2','','','other','other','','active','01000000001','']];
 const link={tenant:'cheonggye',state:'approved',person_id:personId,auth_user_id:authUserId,store_id:store,reviewer_id:reviewer,proof:'proof:1',roster_no:'1'};
-const build=(s=user,l=link,rows=values,state='unlinked',decisions=[])=>createCgmaDeliberationStorageAuthority({session:async()=>s,joinStatus:async()=>({state}),joinDecisions:async()=>decisions,loadRows:async()=>rows,findLink:async()=>l,listLinks:async()=>l?[l]:[],proof:async r=>'proof:'+r.no,storeAllowed:async(id,row)=>id===store&&row.store==='fixture-store',targetActive:async()=>true});
+const subject={store:'fixture-store',name:'fixture-name'};
+const paid={year:2026,amounts:new Map([[JSON.stringify([subject.store,subject.name]),60000]])};
+const build=(s=user,l=link,rows=values,state='unlinked',decisions=[],snapshot=paid)=>createCgmaDeliberationStorageAuthority({session:async()=>s,joinStatus:async()=>({state,feeSubject:subject}),joinDecisions:async()=>decisions.map(d=>({...d,feeSubject:subject})),loadDues:async()=>snapshot,loadRows:async()=>rows,findLink:async()=>l,listLinks:async()=>l?[l]:[],proof:async r=>'proof:'+r.no,storeAllowed:async(id,row)=>id===store&&row.store==='fixture-store',targetActive:async()=>true});
 const request=path=>new Request('https://storage.internal'+DELIBERATION_AUTHORITY_PATH+path);
 test('verified account and exact active roster row grant only own member access',async()=>{
  let fn=build();assert.equal((await(await fn(request('/identity'))).json()).accountAllowed,true);
@@ -44,4 +46,16 @@ test('chair counts newly approved accounts and never revives an explicitly block
  assert.deepEqual((await(await joined(request('/roster'))).json()).personIds,[personId]);
  const revoked=build({...user,office},link,values,'blocked',[{personId,state:'blocked'}]);
  assert.deepEqual((await(await revoked(request('/roster'))).json()).personIds,[]);
+});
+test('unpaid approved account becomes associate; a subsequent actual payment restores eligibility',async()=>{
+ const missing={year:2026,amounts:new Map()};
+ const fn=build(user,link,values,'approved',[],missing);
+ const d=await(await fn(request('/own-roster'))).json();
+ assert.equal(d.approvedActive,false);assert.equal(d.membership,'associate');
+ assert.equal((await(await fn(request('/identity'))).json()).accountAllowed,true);
+ assert.equal((await(await build(user,link,values,'approved',[],paid)(request('/own-roster'))).json()).membership,'regular');
+ const unknown=await(await build(user,link,values,'approved',[],null)(request('/own-roster'))).json();
+ assert.equal(unknown.membership,'review_required');assert.equal(unknown.approvedActive,false);
+ const chair=build({...user,office},link,values,'approved',[{personId,state:'approved'}],missing);
+ assert.deepEqual((await(await chair(request('/roster'))).json()).personIds,[]);
 });
