@@ -4,8 +4,8 @@ const TENANT='c1b26bcc-05f8-4392-b665-ec5c44008e91';
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff'}});
 export const DELIBERATION_AUTHORITY_PATH='/api/storage/v1/cgma/deliberation-authority';
-export function createCgmaDeliberationStorageAuthority({session,loadRows,findLink,listLinks,proof,storeAllowed,targetActive,now=Date.now}){
- const officeValid=(o,s)=>o?.verified===true&&o.tenantId===TENANT&&o.personId===s.personId&&o.authUserId===s.authUserId&&o.currentTerm===true&&o.active===true&&['chair','secretary','treasurer','planning','officer'].includes(o.officeKey);
+export function createCgmaDeliberationStorageAuthority({session,loadRows,findLink,listLinks,proof,storeAllowed,targetActive,joinStatus,joinDecisions,now=Date.now}){
+ const officeValid=(o,s)=>o?.verified===true&&o.tenantId===TENANT&&o.personId===s.personId&&o.authUserId===s.authUserId&&o.permissionActive===true&&o.active===true&&['chair','secretary','treasurer','planning','officer'].includes(o.officeKey);
  const approved=(r,p,u)=>r?.tenant==='cheonggye'&&r.state==='approved'&&r.person_id===p&&r.auth_user_id===u&&uuid(r.store_id)&&uuid(r.reviewer_id)&&r.reviewer_id!==u&&typeof r.proof==='string';
  const load=async()=>{
   const values=await loadRows(), rows=parseActiveRoster(values);
@@ -26,21 +26,30 @@ export function createCgmaDeliberationStorageAuthority({session,loadRows,findLin
   try{
    const s=await session();if(s?.authenticated!==true||s.canonical!==true||s.active!==true||!uuid(s.personId)||!uuid(s.authUserId))return json({error:'AUTH_REQUIRED'},401);
    const office=officeValid(s.office,s)?s.office:null;
-   const link=await findLink(s.personId),linked=approved(link,s.personId,s.authUserId);
+   const status=await joinStatus();
+   if(!['approved','unlinked','blocked','unverified'].includes(status?.state))throw Error('join_status_unavailable');
+   const link=await findLink(s.personId);
+   const linked=status.state==='approved'||(status.state==='unlinked'&&approved(link,s.personId,s.authUserId)&&Boolean(await match(link,await load())));
+   // New join approvals persist until expressly revoked. Legacy roster claims
+   // retain their existing proof check until migrated through account approval.
    if(sub==='/identity')return json({authenticated:true,canonical:true,active:true,tenantId:TENANT,personId:s.personId,authUserId:s.authUserId,accountAllowed:Boolean(office||linked)});
    if(sub==='/office')return json(office);
    if(sub==='/own-roster'){
-    const approvedActive=linked&&Boolean(await match(link,await load()));
+    const approvedActive=linked;
     return json({verified:true,tenantId:TENANT,personId:s.personId,authUserId:s.authUserId,approvedActive});
    }
    if(office?.officeKey!=='chair'||office.chairAccountVerified!==true)return json({error:'CHAIR_REQUIRED'},403);
    const live=await load(),links=await listLinks();
    if(!Array.isArray(links)||links.length>1000)throw Error('roster_link_capacity');
-   const people=new Set(),entries=new Set();
+   const decisions=await joinDecisions();
+   if(!Array.isArray(decisions)||decisions.length>1000||decisions.some(d=>!uuid(d?.personId)||!['approved','blocked'].includes(d?.state)))throw Error('join_decisions_unavailable');
+   const joined=new Map(decisions.map(d=>[d.personId,d.state]));
+   if(joined.size!==decisions.length)throw Error('ambiguous_join_decisions');
+   const people=new Set(decisions.filter(d=>d.state==='approved').map(d=>d.personId)),entries=new Set();
    // Limit concurrent Supabase lookups to avoid overloading the shared service.
    for(let i=0;i<links.length;i+=6){
     const batch=await Promise.all(links.slice(i,i+6).map(async l=>{
-     if(!uuid(l.person_id)||!uuid(l.auth_user_id)||!approved(l,l.person_id,l.auth_user_id)||!await targetActive(l.auth_user_id,l.person_id))return null;
+     if(joined.get(l.person_id)==='blocked'||!uuid(l.person_id)||!uuid(l.auth_user_id)||!approved(l,l.person_id,l.auth_user_id)||!await targetActive(l.auth_user_id,l.person_id))return null;
      const no=await match(l,live);return no?{person:l.person_id,no}:null;
     }));
     for(const row of batch){if(row){people.add(row.person);entries.add(row.no)}}
