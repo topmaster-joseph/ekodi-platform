@@ -709,6 +709,12 @@ export async function handleGoogleDriveStorageControl(request, env) {
     return handleCgmaAccounting(request, env, {
       base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+      memberGrade:async(req,env)=>{
+        const internal=new Request('https://storage.internal'+DELIBERATION_AUTHORITY_PATH+'/own-roster',{headers:{authorization:req.headers.get('authorization')||''}});
+        const result=await handleGoogleDriveStorageControl(internal,env);
+        if(!result?.ok)return 'review_required';
+        const d=await result.json();return d.verified===true?d.membership:'review_required';
+      },
     });
   }
   const isCheonggyeRoute = url.pathname.startsWith(`${BASE}/cheonggye-members`);
