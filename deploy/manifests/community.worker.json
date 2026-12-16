@@ -79,7 +79,8 @@
         "redirect": "manual",
         "expect": [
           "에코디 마을공동체",
-          "공식 운영 미승인",
+          "우리 마을 찾기",
+          "v-province",
           "/community/villages/app.js"
         ],
         "rollbackVerify": false
@@ -116,7 +117,10 @@
         "expect": [
           "도림3리 백련동마을",
           "data-fixed-village=\"baengnyeondong\"",
-          "공식 운영 미승인"
+          "공식 운영 미승인",
+          "data-tab=\"overview\"",
+          "사이트 관리자",
+          "다른 마을 찾기"
         ],
         "rollbackVerify": false
       },
@@ -128,7 +132,23 @@
         "redirect": "manual",
         "expect": [
           "마을 운영 준비",
-          "공식 관리 권한 없음"
+          "공식 관리 권한 없음",
+          "공식 운영 기능별 연결 상태",
+          "미연동",
+          "coop-export",
+          "draft-download"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/dorim3/operation-status",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "\"mode\":\"preparation\"",
+          "\"privateWrites\":false"
         ],
         "rollbackVerify": false
       }

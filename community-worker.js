@@ -1,3 +1,4 @@
+import { villageOperationStatusResponse, villageReadinessMarkup } from './village-operation-contract.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 
 const SECURITY_HEADERS={
@@ -14,6 +15,7 @@ export default {
     if(url.pathname==='/admin'||url.pathname==='/admin/')return Response.redirect('https://ekodi.kr/admin/community',307);
     // The public canonical entry is /community/reading; the Community asset root is /reading.
     const readingPath=url.pathname.replace(/^\/community(?=\/)/,'');
+    if(/^\/villages\/dorim3\/operation-status\/?$/.test(readingPath))return withHeaders(villageOperationStatusResponse(request));
     if(readingPath==='/villages'||readingPath.startsWith('/villages/')){
       if(!['GET','HEAD'].includes(request.method))return withHeaders(new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}}));
       const page=readingPath==='/villages'||readingPath==='/villages/';
@@ -21,24 +23,12 @@ export default {
       const admin=/^\/villages\/dorim3\/admin\/?$/.test(readingPath);
       const asset=/^\/villages\/(?:app\.js|styles\.css)$/.test(readingPath);
       if(!page&&!detail&&!admin&&!asset)return withHeaders(new Response(null,{status:404,headers:{'cache-control':'no-store'}}));
-      const target=new URL(page||detail?'/villages/':admin?'/villages/dorim3/admin/':readingPath,url);
+      const target=new URL(page?'/villages/':detail?'/villages/dorim3/':admin?'/villages/dorim3/admin/':readingPath,url);
       target.search=url.search;
       const response=withHeaders(await env.ASSETS.fetch(new Request(target,request)));
       if(request.method==='HEAD')return new Response(null,{status:response.status,headers:response.headers});
-      if(detail&&response.ok){
-        const text=await response.text();
-        const projected=text.replace('<title>에코디 마을공동체</title>','<title>도림3리 백련동마을 · 에코디 마을공동체</title>')
-          .replace('href="https://ekodi.kr/community/villages"','href="https://ekodi.kr/village/dorim3"')
-          .replace('class="village-main"','class="village-main" data-fixed-village="baengnyeondong"')
-          .replace('<h1>에코디 마을공동체</h1>','<h1>도림3리 백련동마을</h1>')
-          .replace('href="#directory">마을 찾기','href="/village">전체 마을')
-          .replace('<section id="directory" class="panel">','<section id="directory" class="panel" hidden>')
-          .replace('value="백련동마을">','value="백련동마을" readonly>')
-          .replace('<a class="action" href="/my/">내 운영공간</a>','<a class="action" href="/village/dorim3/admin">마을 운영 준비</a>');
-        const h=new Headers(response.headers);h.delete('content-length');h.delete('content-encoding');h.delete('etag');h.set('cache-control','no-cache');h.set('x-ekodi-village','dorim3');
-        return injectEkodiShell(new Response(projected,{status:response.status,headers:h}),'community');
-      }
-      if(admin){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-admin','preparation-only');return injectEkodiShell(new Response(response.body,{status:response.status,headers:h}),'community')}
+      if(detail&&response.ok){const h=new Headers(response.headers);h.set('x-ekodi-village','dorim3');return injectEkodiShell(new Response(response.body,{status:response.status,headers:h}),'community')}
+      if(admin){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-admin','preparation-only');const content=await response.text();h.delete('content-length');h.delete('content-encoding');h.delete('etag');return injectEkodiShell(new Response(content.replace('<!--VILLAGE-READINESS-->',villageReadinessMarkup()),{status:response.status,headers:h}),'community')}
       return page?injectEkodiShell(response,'community'):response;
     }
     if(readingPath==='/reading'||readingPath==='/reading/'){
