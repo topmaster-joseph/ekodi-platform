@@ -33,6 +33,8 @@ export default {
           .replace('<h1>에코디 마을공동체</h1>','<h1>도림3리 백련동마을</h1>')
           .replace('href="#directory">마을 찾기','href="/village">전체 마을')
           .replace('<section id="directory" class="panel">','<section id="directory" class="panel" hidden>')
+          .replace('<section id="cooperation" class="panel" hidden>','<section id="cooperation" class="panel">')
+          .replace('<a class="action" href="#toolkit">마을총회 준비</a>','<a class="action" href="#toolkit">마을총회 준비</a><a class="action" href="#cooperation">주민협력 준비안</a>')
           .replace('value="백련동마을">','value="백련동마을" readonly>')
           .replace('<a class="action" href="/my/">내 운영공간</a>','<a class="action" href="/village/dorim3/admin">마을 운영 준비</a>');
         const h=new Headers(response.headers);h.delete('content-length');h.delete('content-encoding');h.delete('etag');h.set('cache-control','no-cache');h.set('x-ekodi-village','dorim3');
