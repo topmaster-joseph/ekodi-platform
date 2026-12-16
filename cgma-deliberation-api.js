@@ -58,7 +58,24 @@ function normalizePlan(v){
  });
  return {projects,deadline:v.deadline,note:string(v.note??'',4000),open:v.open===true};
 }
-function emptyPlan(){return {open:false,deadline:'',note:'',projects:CGMA_PROJECTS.map(project=>({project,goal:projectNames[project],activities:'',owner:'',partner:'',metric:'',risk:'',followup:'',reason:'',decision:'draft',progress:'not-started',unitCost:0,quantity:0,amount:0,fund:'own',start:'',end:''}))}}
+const draftActivities={
+ membership:['회원 참여 기반 확대','기존 정회원 명부와 납부 현황 점검 → 신규 상가 안내 → 월별 참여 현황 확인','2027-01-01','2027-12-31','총무·기획팀(담당 미확정)','청계면 상가','유효 정회원 수, 신규 가입 수, 참여율','가입·납부 기준 확인 및 개인정보 최소 수집'],
+ marketing:['회원 점포 고객 유입','공동상권지도 정비 → 학기 초 공동홍보 → 참여점포별 성과 점검','2027-02-01','2027-11-30','기획팀(담당 미확정)','참여 상가','참여점포 수, 공동홍보 도달, 이용자 반응','참여 의사 및 비용 분담 확인'],
+ university:['목포대 학생과 상권 연결','개강 일정 확인 → 대학 협력 제안 → 신입생·재학생 이용행사 검토','2027-02-01','2027-09-30','기획팀(담당 미확정)','목포대학교 및 학생단체(협의 대상)','협력 회의 수, 참여점포 수, 행사 이용 건수','대학 협조와 일정 미확정'],
+ 'urban-regeneration':['지역사업과 상권 활성화 연계','현장지원센터 사업 검토 → 주민·상인 공동 제안 → 승인된 사업 연계','2027-01-01','2027-12-31','기획팀(담당 미확정)','청계면 도시재생 관계기관(협의 대상)','협의·제안 건수, 채택 및 진행 건수','지원금 확정 전 자체회비와 구분'],
+ 'digital-education':['상인의 디지털 마케팅 역량 강화','수요조사 → 실습형 AI·온라인 홍보 교육 → 적용 사례 공유','2027-04-01','2027-10-31','기획팀(담당 미확정)','지역 교육기관(협의 대상)','교육 참여 수, 수료율, 실무 적용 사례','강사·장소·재원 사전 확정'],
+ governance:['재정 투명성과 책임 실행','월별 회계 확인 → 분기별 사업·예산 비교 → 연말 결산과 성과 공유','2027-01-01','2027-12-31','회장·총무(담당 미확정)','운영위원회','월별 보고 여부, 예산 집행률, 후속 조치 완료율','정관상 승인 및 개인정보 보호'],
+ other:['정회원 신규 제안 검토','수렴된 제안의 타당성·비용 검토 후 채택 여부 결정','','','미정','미정','제안 검토 및 결과 기록','의견 및 재원 확인 전 사업 확정 금지']
+};
+function emptyPlan(stats,responses){
+ return {open:false,deadline:'',note:'초안: 사업·담당·일정은 협의 및 의결 전 제안이며 금액은 미편성입니다.',projects:CGMA_PROJECTS.map(project=>{
+  const [goal,activities,start,end,owner,partner,metric,risk]=draftActivities[project],x=stats.projects[project];
+  const budgets=responses.flatMap(r=>r.feedback.projects.filter(p=>p.project===project&&p.proposedBudget!=null).map(p=>p.proposedBudget)).sort((a,b)=>a-b);
+  const median=budgets.length?Math.round((budgets[Math.floor((budgets.length-1)/2)]+budgets[Math.floor(budgets.length/2)])/2):null;
+  const reason=x.answered?'제출 의견 '+x.answered+'건: 찬성 '+x.approve+', 수정 '+x.revise+', 반대 '+x.oppose+', 보류 '+x.defer+'; 평균 우선순위 '+(x.priorityTotal/x.answered).toFixed(1)+(median==null?'':'; 제안 금액 중앙값 '+median.toLocaleString('ko-KR')+'원 (참고, 예산 미확정)'):'미수렴: 실제 의견 없음. 사업 후보로만 검토.';
+  return {project,goal,activities,owner,partner,metric,risk,followup:'사업별 실제 의견과 가용 재원을 검토하고 회장이 채택·보완·보류·기각 결정. 필요한 총회 의결 별도 진행.',reason,decision:'draft',progress:'not-started',unitCost:0,quantity:0,amount:0,fund:'own',start,end};
+ })};
+}
 const surveyOpen=(p,n)=>p?.open===true&&(!p.deadline||Date.parse(p.deadline)>n);
 function validRoster(r){requireValue(r?.verified===true&&r.tenant==='cgma'&&Array.isArray(r.personIds)&&r.personIds.length<=100000&&r.personIds.every(x=>typeof x==='string'&&x.length>0)&&typeof r.asOf==='string'&&Number.isFinite(Date.parse(r.asOf)));return r}
 export async function handleCgmaDeliberation(request,{authority,store,now=()=>Date.now()}={}){
@@ -94,7 +111,7 @@ export async function handleCgmaDeliberation(request,{authority,store,now=()=>Da
   }
   const roster=validRoster(await authority.resolveRoster(token)),ids=new Set(roster.personIds);
   const responses=(await store.feedbackRows()).filter(r=>ids.has(r.personId)),stats=summarizeDeliberation(roster.personIds,responses);
-  if(sub==='/plan'&&request.method==='GET')return json({record:await store.get('plan','chair'),defaultPlan:emptyPlan(),stats,rosterAsOf:roster.asOf,responses,summary:await store.get('summary','approved')});
+  if(sub==='/plan'&&request.method==='GET')return json({record:await store.get('plan','chair'),defaultPlan:emptyPlan(stats,responses),stats,rosterAsOf:roster.asOf,responses,summary:await store.get('summary','approved')});
   if(request.method!=='PUT')return json({error:'METHOD_NOT_ALLOWED'},405);
   const b=await readBody(request);
   if(sub==='/summary-publish'){
