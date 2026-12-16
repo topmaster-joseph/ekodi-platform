@@ -44,7 +44,7 @@ export async function submitCgmaVerifiedRsvp(req,deps){
    verifiedAt=new Date(deps.now()).toISOString();
    const proof=await deps.roster(bearer);
    if(proof?.status==='unavailable')return result('unavailable',503);
-   if(proof?.status!=='confirmed'||!validId(proof.profile?.storeId)||proof.profile.storeId!==p.storeId)return result('verification_required',409);
+   if(proof?.status!=='confirmed'||proof.membership!=='regular'||!validId(proof.profile?.storeId)||proof.profile.storeId!==p.storeId)return result('verification_required',409);
    store=proof.profile.storeId;
   }
   const rpc=await deps.write({p_user:deps.userId,p_person:identity.person_id,p_choice:p.choice,p_store:store,p_name:name,p_phone:phone,p_published_revision:p.publishedRevision,p_verified_at:verifiedAt});
@@ -65,7 +65,7 @@ export async function readCgmaMaterials(req,deps){
   const at=new Date(deps.now()).toISOString();
   const proof=await deps.roster(bearer);
   if(proof?.status==='unavailable')return result('unavailable',503);
-  if(proof?.status!=='confirmed'||!validId(proof.profile?.storeId))return result('verification_required',403);
+  if(proof?.status!=='confirmed'||proof.membership!=='regular'||!validId(proof.profile?.storeId))return result('verification_required',403);
   const rpc=await deps.read({p_user:deps.userId,p_person:identity.person_id,p_verified_at:at});
   if(rpc?.error)return result('unavailable',503);
   const d=rpc?.data;
