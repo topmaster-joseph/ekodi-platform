@@ -33,8 +33,8 @@ export function deliberationD1Store(db){
 }
 // No generic administrator fallback. Explicitly disabled until the scoped authority adapter is approved and bound.
 export function cgmaDeliberationAuthority(env){
- if(env?.CGMA_DELIBERATION_ENABLED!=='true'||typeof env?.CGMA_DELIBERATION_AUTHORITY?.fetch!=='function'||!env?.DB)return null;
- const call=async(token,path)=>{const r=await env.CGMA_DELIBERATION_AUTHORITY.fetch(new Request('https://cgma-deliberation-authority.internal/'+path,{headers:{authorization:'Bearer '+token,accept:'application/json'},cache:'no-store'}));if(r.status===401)return null;if(!r.ok)throw new Error('AUTHORITY_UNAVAILABLE');return r.json()};
+ if(env?.CGMA_DELIBERATION_ENABLED!=='true'||typeof env?.STORAGE?.fetch!=='function'||!env?.DB)return null;
+ const call=async(token,path)=>{const r=await env.STORAGE.fetch(new Request('https://drive.ekodi.kr/api/control/storage/google/cheonggye-members/deliberation-authority/'+path,{headers:{authorization:'Bearer '+token,accept:'application/json'},cache:'no-store'}));if(r.status===401)return null;if(!r.ok)throw new Error('AUTHORITY_UNAVAILABLE');return r.json()};
  return createDeliberationAuthorityAdapter({identity:token=>call(token,'identity'),office:token=>call(token,'office'),roster:(token,id,options)=>call(token,options.includeAll?'roster':'own-roster')});
 }
 async function readBody(request){
@@ -112,13 +112,13 @@ export async function handleCgmaDeliberation(request,{authority,store,now=()=>Da
   }
   const roster=validRoster(await authority.resolveRoster(token)),ids=new Set(roster.personIds);
   const responses=(await store.feedbackRows()).filter(r=>ids.has(r.personId)),stats=summarizeDeliberation(roster.personIds,responses);
-  if(sub==='/plan'&&request.method==='GET')return json({record:await store.get('plan','chair'),defaultPlan:emptyPlan(stats,responses),stats,rosterAsOf:roster.asOf,responses,summary:await store.get('summary','approved')});
+  if(sub==='/plan'&&request.method==='GET')return json({record:await store.get('plan','chair'),defaultPlan:emptyPlan(stats,responses),stats,coverage:roster.coverage??null,rosterAsOf:roster.asOf,responses,summary:await store.get('summary','approved')});
   if(request.method!=='PUT')return json({error:'METHOD_NOT_ALLOWED'},405);
   const b=await readBody(request);
   if(sub==='/summary-publish'){
    if(stats.responded<5)return json({error:'INSUFFICIENT_RESPONSES'},409);
    // Only aggregate participation, never raw feedback or small project cells.
-   return save('summary','approved',b,{eligible:stats.eligible,responded:stats.responded,unanswered:stats.unanswered,responseRate:stats.responseRate,rosterAsOf:roster.asOf});
+   return save('summary','approved',b,{eligible:stats.eligible,responded:stats.responded,unanswered:stats.unanswered,responseRate:stats.responseRate,coverage:roster.coverage??null,rosterAsOf:roster.asOf});
   }
   return save('plan','chair',b,normalizePlan(b.value));
  }catch(e){const invalid=e instanceof TypeError||e instanceof RangeError||e instanceof SyntaxError;return json({error:invalid?'INVALID_INPUT':'SERVICE_UNAVAILABLE'},invalid?400:503)}
