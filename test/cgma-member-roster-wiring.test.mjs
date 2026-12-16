@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
+const read=async p=>(await readFile(new URL('../'+p,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
 test('CGMA self-service reuses protected storage binding and starts disabled',async()=>{
  const [control,config,admin,site]=await Promise.all(['google-drive-storage-control.js','wrangler.storage.toml','cgma-member-admin.js','site-worker.js'].map(read));
- assert.ok(control.indexOf('url.pathname === ROSTER_SELF_PATH')<control.indexOf('let auth;\n  try { auth=isCheonggyeRoute'));
+ const rosterRoute=control.indexOf('url.pathname === ROSTER_SELF_PATH'),authGate=control.indexOf('let auth;\n  try { auth=isCheonggyeRoute');
+ assert.ok(rosterRoute>=0&&authGate>=0&&rosterRoute<authGate);
  assert.ok(control.includes("enabled:env.CGMA_ROSTER_SELF_ENABLED==='true'"));
  assert.doesNotMatch(config,/CGMA_ROSTER_SELF_ENABLED\s*=\s*["']?true/);
  assert.ok(admin.includes('/storage/api/control/storage/google/cheonggye-members'));
