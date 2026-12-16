@@ -75,6 +75,7 @@ import { storePortfolioTodayPage, storePortfolioTodayScript } from './store-port
 import { isStorePosAgentDownloadPath, storePosAgentDownload } from './store-pos-agent-download.js';
 import { tenantAdminCommandHomeScript, tenantAdminCommandHomeCss } from './tenant-admin-command-home.js';
 import { isLearningPath, learningPage, learningScript, learningStyles } from './learning-page.js';
+import { isEducatorReviewPath, educatorReviewPage, educatorReviewScript } from './educator-review-page.js';
 import { decorateDiscoveryResponse } from './discovery-layer.js';
 import { ensureSiteDiscoveryHead } from './site-discovery-head.js';
 import { realtimeTenant, realtimeTenantAdminFromPath, realtimeTenantFromPath, realtimeTenantList } from './realtime-tenant-registry.js';
@@ -763,6 +764,7 @@ async function routePlatform(request,env,ctx){
       const taxPortal=await routeTaxPortalApex(request,env,ctx);if(taxPortal)return taxPortal;
       const contactResponse=await handleMailContactApi(request,env);if(contactResponse)return contactResponse;
       if(request.method==='GET'&&url.pathname==='/mail/contact')return injectEkodiShell(mailContactPage(),'mail');
+      if(request.method==='GET'&&isEducatorReviewPath(url.pathname)){if(url.pathname==='/learn/review/app.js')return educatorReviewScript();if(url.pathname==='/learn/review')return Response.redirect(new URL('/learn/review/',url).toString(),301);return injectEkodiShell(educatorReviewPage(),'learn','admin');}
       if(request.method==='GET'&&isLearningPath(url.pathname)){if(url.pathname==='/learn/assets/style.css')return learningStyles();if(url.pathname==='/learn/assets/app.js')return learningScript();return injectEkodiShell(learningPage(),'learn','public');}
       const previewResponse=handlePreviewRequest(request);if(previewResponse)return previewResponse;
       if(['GET','HEAD'].includes(request.method)&&isInsurancePublicPath(url.pathname))return routeInsurancePublic(request,env);
