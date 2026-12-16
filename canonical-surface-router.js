@@ -1,3 +1,4 @@
+import { cooperativeLocatorAvailability } from './cooperative-locator.js';
 import { PLATFORM_CANONICAL_HOST, PLATFORM_SURFACE_PREFIXES, PLATFORM_SYSTEM_PATHS, PLATFORM_EXECUTION_SURFACES, PLATFORM_LEGACY_HOST_PATHS, platformExecutionSurfaceForPath } from './platform-route-registry.js';
 import { handleMailContactApi, mailContactPage } from './mail-contact.js';
 import { injectEkodiShell, injectEkodiTenantReadability } from './ekodi-shell-injector.js';
@@ -351,6 +352,28 @@ async function proxyExecutionSurface(request,env,spec,legacyFetch,externalFetch)
   if(['GET','HEAD'].includes(request.method)&&(path==='/study/live'||path.startsWith('/study/live/'))){
     const target=new URL(request.url);target.pathname='/edu'+path;
     return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'edu-study-live-alias','x-robots-tag':'noindex, nofollow'}});
+  }
+  // Short village entry reuses Community without claiming an existing tenant's slug.
+  // No redirects on success: the short address remains in the address bar.
+  const villageShort=path==='/village'||path==='/village/';
+  const villageLong=/^\/community\/villages(?:\/|$)/.test(path);
+  if(villageShort&&['GET','HEAD'].includes(request.method)){
+    const check=await cooperativeLocatorAvailability(env,{slug:'__village_platform_alias__',workspaceId:'__village_platform_alias__',publicSlug:'village'},request);
+    if(check.ok){
+      const source=new URL(url);source.pathname='/community/villages';
+      const community=PLATFORM_EXECUTION_SURFACES.find(item=>item.id==='community');
+      const response=await proxyExecutionSurface(cloneRequest(request,source),env,{...community,basePathAware:true},legacyFetch,externalFetch);
+      const out=new Response(request.method==='HEAD'?null:response.body,response);
+      out.headers.set('x-ekodi-canonical-path','/village');
+      out.headers.set('x-ekodi-route','village-short-entry');
+      out.headers.set('cache-control','no-store');
+      return out;
+    }
+    // A collision or unavailable registry never overrides a workspace route.
+  }
+  if(villageLong){
+    const community=PLATFORM_EXECUTION_SURFACES.find(item=>item.id==='community');
+    return proxyExecutionSurface(request,env,{...community,basePathAware:true},legacyFetch,externalFetch);
   }
   const executionSurface=executionSurfaceForPath(path);if(executionSurface){
     const rootRedirect=canonicalExecutionRootRedirect(request,executionSurface);if(rootRedirect)return rootRedirect;
