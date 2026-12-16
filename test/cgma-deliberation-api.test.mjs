@@ -29,7 +29,7 @@ test('default closed, requires verified authority and server roles',async()=>{
 });
 test('chair opens survey, own revisions, conflict/history, no cross-member leaks',async()=>{
  const {req,sqlite,store}=fixture();const x=await(await req('c','/plan')).json();
- assert.equal(x.stats.responded,0);assert.equal(x.record,null);
+ assert.equal(x.stats.responded,0);assert.equal(x.record,null);assert.match(x.defaultPlan.projects.find(p=>p.project==='marketing').reason,/미수렴/);assert.ok(x.defaultPlan.projects.find(p=>p.project==='marketing').activities);
  const plan={...x.defaultPlan,open:true};
  assert.equal((await req('c','/plan',{revision:0,value:plan})).status,200);
  const a=await req('a','/feedback',{revision:0,value:feedback});assert.equal(a.status,200);assert.match(a.headers.get('cache-control'),/no-store/);
@@ -37,7 +37,7 @@ test('chair opens survey, own revisions, conflict/history, no cross-member leaks
  assert.equal((await req('a','/feedback',{revision:1,value:{...feedback,comment:'updated'}})).status,200);
  const b=await(await req('b','/feedback')).json();assert.equal(b.record,null);assert.equal(b.summary,null);
  assert.equal(sqlite.prepare('SELECT count(*) n FROM cgma_delib_feedback_history').get().n,2);
- const result=await(await req('c','/plan')).json();assert.equal(result.stats.responded,1);assert.equal(result.responses[0].feedback.comment,'updated');
+ const result=await(await req('c','/plan')).json();assert.equal(result.stats.responded,1);assert.equal(result.responses[0].feedback.comment,'updated');assert.match(result.defaultPlan.projects.find(p=>p.project==='marketing').reason,/찬성 1/);assert.equal(result.defaultPlan.projects.find(p=>p.project==='marketing').decision,'draft');
  assert.equal((await req('c','/summary-publish',{revision:0,value:{}})).status,409);
  assert.equal((await req('c','/plan',{revision:1,value:{...plan,open:false}})).status,200);
  assert.equal((await req('a','/feedback',{revision:2,value:feedback})).status,409);
