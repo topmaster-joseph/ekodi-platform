@@ -140,6 +140,7 @@ for (const view of Object.keys(PRINT_VIEWS)) {
 await cp(`${root}proposal`, `${output}proposal`, { recursive: true });
 // Browser-local Music beta: private files are never uploaded. Public locator is collision checked at runtime.
 await cp(`${root}music-studio`, `${output}_sites/music`, { recursive: true });
+await cp(`${root}culture-studio`, `${output}_sites/culture`, { recursive: true });
 await cp(`${root}sites/business-cooperative/public`, `${output}business-coop`, { recursive: true });
 await cp(`${root}sites/seonammedi/public`, `${output}seonammedi`, { recursive: true });
 await finalizeSeonamMediRelease(output);
