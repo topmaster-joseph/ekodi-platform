@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSiteBoardRequest,missionSaturdayFor,missionKstToday,missionSaturdayPublicSummary,parseEkodiPublicSchedule} from '../site-board-control.js';
+// A schedule date that is always in the future (was a fixed '2026-12-15', which expired).
+const FUTURE_DATE=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
 
 function fixture(){
  const sql=new DatabaseSync(':memory:');
@@ -71,7 +73,7 @@ test('two independent official boards share only published future schedule metad
    .run('site:ekodichurch:main','admin:church@example.org','owner','active',ts,ts);
   f.sql.prepare('INSERT INTO ekodi_board_memberships(board_id,person_id,role,status,created_at,updated_at) VALUES(?,?,?,?,?,?)')
    .run('site:ekodimission:main','admin:mission@example.org','owner','active',ts,ts);
-  const next='2026-12-15';
+  const next=FUTURE_DATE;
   const church=await f.fetch('ekodichurch','/api/posts','POST',
    {title:'교회 연말 모임',body:'일정: '+next+' 14:00\n장소: 교회 1층\n비공개 논의 없음',categoryId:'schedule'},'church-editor');
   assert.equal(church.status,201);
@@ -144,14 +146,14 @@ test('published Church and Mission feeds agree on 11:00 recurring Saturdays afte
 
 test('federation rejects invalid, foreign, unpublished and private-format schedule rows',()=>{
  const base={id:3,board_id:'site:ekodichurch:main',category_id:'schedule',
-  title:'공개 모임',body:'일정: 2026-12-15 14:00\n장소: 에코디교회'};
+  title:'공개 모임',body:'일정: '+FUTURE_DATE+' 14:00\n장소: 에코디교회'};
  assert.equal(parseEkodiPublicSchedule({...base,board_id:'site:other:main'}),null);
  assert.equal(parseEkodiPublicSchedule({...base,category_id:'notice'}),null);
  assert.equal(parseEkodiPublicSchedule({...base,body:'일정: 2026-02-30 14:00\n장소: 에코디교회'}),null);
  assert.equal(parseEkodiPublicSchedule({...base,body:'자유 형식 메모'}),null);
- assert.equal(parseEkodiPublicSchedule({...base,body:'일정: 2026-12-15 14:00\n장소: '}),null);
+ assert.equal(parseEkodiPublicSchedule({...base,body:'일정: '+FUTURE_DATE+' 14:00\n장소: '}),null);
  assert.equal(parseEkodiPublicSchedule(base)?.source,'ekodichurch');
- const json={...base,body:JSON.stringify({date:'2026-12-15',time:'14:00',venue:'교회 1층',description:'비공개 사역 계획'})};
+ const json={...base,body:JSON.stringify({date:FUTURE_DATE,time:'14:00',venue:'교회 1층',description:'비공개 사역 계획'})};
  const projected=parseEkodiPublicSchedule(json,'2026-11-07');
  assert.equal(projected?.source,'ekodichurch');
  assert.equal(projected?.venue,'교회 1층');
@@ -160,9 +162,9 @@ test('federation rejects invalid, foreign, unpublished and private-format schedu
  assert.ok(!JSON.stringify(projected).includes('비공개 사역 계획'));
  for(const payload of [
    {date:'2026-02-30',time:'14:00',venue:'교회'},
-   {date:'2026-12-15',time:'24:10',venue:'교회'},
-   {date:'2026-12-15',time:'14:00',venue:''},
-   {date:'2026-12-15',time:'14:00',venue:'x'.repeat(161)}
+   {date:FUTURE_DATE,time:'24:10',venue:'교회'},
+   {date:FUTURE_DATE,time:'14:00',venue:''},
+   {date:FUTURE_DATE,time:'14:00',venue:'x'.repeat(161)}
  ])assert.equal(parseEkodiPublicSchedule({...json,body:JSON.stringify(payload)},'2026-11-07'),null);
  assert.equal(parseEkodiPublicSchedule({...json,category_id:'notice'},'2026-11-07'),null);
  assert.equal(parseEkodiPublicSchedule({...json,board_id:'site:other:main'},'2026-11-07'),null);
