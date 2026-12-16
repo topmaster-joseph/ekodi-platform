@@ -1,3 +1,4 @@
+import { villageOperationStatusResponse, villageReadinessMarkup } from './village-operation-contract.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 
 const SECURITY_HEADERS={
@@ -14,6 +15,7 @@ export default {
     if(url.pathname==='/admin'||url.pathname==='/admin/')return Response.redirect('https://ekodi.kr/admin/community',307);
     // The public canonical entry is /community/reading; the Community asset root is /reading.
     const readingPath=url.pathname.replace(/^\/community(?=\/)/,'');
+    if(/^\/villages\/dorim3\/operation-status\/?$/.test(readingPath))return withHeaders(villageOperationStatusResponse(request));
     if(readingPath==='/villages'||readingPath.startsWith('/villages/')){
       if(!['GET','HEAD'].includes(request.method))return withHeaders(new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}}));
       const page=readingPath==='/villages'||readingPath==='/villages/';
@@ -40,7 +42,7 @@ export default {
         const h=new Headers(response.headers);h.delete('content-length');h.delete('content-encoding');h.delete('etag');h.set('cache-control','no-cache');h.set('x-ekodi-village','dorim3');
         return injectEkodiShell(new Response(projected,{status:response.status,headers:h}),'community');
       }
-      if(admin){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-admin','preparation-only');return injectEkodiShell(new Response(response.body,{status:response.status,headers:h}),'community')}
+      if(admin){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-admin','preparation-only');const content=await response.text();h.delete('content-length');h.delete('content-encoding');h.delete('etag');return injectEkodiShell(new Response(content.replace('<!--VILLAGE-READINESS-->',villageReadinessMarkup()),{status:response.status,headers:h}),'community')}
       return page?injectEkodiShell(response,'community'):response;
     }
     if(readingPath==='/reading'||readingPath==='/reading/'){
