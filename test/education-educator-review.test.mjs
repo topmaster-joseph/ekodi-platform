@@ -136,4 +136,5 @@ test('review page is admin-only noindex, scripts are external, and the router se
   assert.match(learn, /id="educatorTitle">교육자로 성장하기</);
   assert.match(learn, /\/api\/learning\/educator\/apply/);
   assert.match(learn, /유료 구독은 필요 없습니다/);
+  assert.match(learn, /\.educator \[hidden\]\{display:none!important\}/, 'display:grid must not reveal the hidden form to logged-out visitors');
 });
