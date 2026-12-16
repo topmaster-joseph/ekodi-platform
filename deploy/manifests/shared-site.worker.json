@@ -5,6 +5,35 @@
     "config": "wrangler.site.toml",
     "requests": [
       {
+        "url": "https://ekodi.kr/music/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "data-ekodi-music-preview",
+          "오늘, 삶을",
+          "/_sites/music/app.js"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: music-local-preview",
+          "x-content-type-options: nosniff"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/_sites/music/app.js",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "URL.createObjectURL",
+          "audio.play()"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/ekodibiz/accounting",
         "statuses": [200],
         "redirect": "manual",
