@@ -1,4 +1,5 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
+import { DELIBERATION_AUTHORITY_PATH } from './cgma-deliberation-storage-authority.mjs';
 import { handleGoogleDriveStorageControl, startMarketingYouTubeOAuth, finishMarketingYouTubeOAuth, consumeMarketingYouTubeTicket, refreshGoogleAccessToken } from './google-drive-storage-control.js';
 import { handleR2StorageControl } from './r2-storage-control.js';
 import { handleStorageGateway } from './storage-gateway.js';
@@ -31,6 +32,10 @@ export default {
     const internalStorageRequest=url.hostname==='storage.internal'&&url.pathname.startsWith('/api/storage/v1');
     if(!internalStorageRequest){const guard=await enforceEdgeSecurity(request,env);if(guard)return withCors(guard,request,env);}
     if(url.pathname==='/health')return json({ok:true,service:'ekodi-storage-control',provider:'google_drive',configured:Boolean(env.GOOGLE_DRIVE_CLIENT_SECRET&&env.STORAGE_CREDENTIAL_KEY),r2:{configured:Boolean(env.R2_BUCKET),binding:'R2_BUCKET'},primaryDomains:String(env.STORAGE_PRIMARY_GOOGLE_DOMAINS||'ekodi.kr').split(',')},200,request,env);
+    if(internalStorageRequest&&(url.pathname===DELIBERATION_AUTHORITY_PATH||url.pathname.startsWith(DELIBERATION_AUTHORITY_PATH+'/'))){
+      try{const response=await handleGoogleDriveStorageControl(request,env);if(response)return secure(response,request,env)}catch{}
+      return json({error:'AUTHORITY_UNAVAILABLE'},503,request,env);
+    }
     if(url.pathname.startsWith('/api/storage/v1')){
       try{const response=await handleStorageGateway(request,env);if(response)return secure(response,request,env);}
       catch(error){console.error('Storage Gateway error',error);return json({error:'EKODI Storage Gateway 처리 중 오류가 발생했습니다.',code:'STORAGE_GATEWAY_ERROR'},500,request,env);}
