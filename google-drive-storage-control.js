@@ -663,6 +663,8 @@ export async function handleGoogleDriveStorageControl(request, env) {
     const links=createRosterLinkStore(env.DB);
     const authority=createCgmaDeliberationStorageAuthority({
       session,
+      joinStatus:()=>rpc('cgma_member_join_status'),
+      joinDecisions:()=>rpc('cgma_member_join_decisions'),
       findLink:p=>links.find(p),
       listLinks:async()=>{const r=await env.DB.prepare("SELECT person_id,auth_user_id,tenant,state,proof,roster_no,store_id,reviewer_id FROM cgma_roster_links WHERE tenant='cheonggye' AND state='approved' LIMIT 1001").all();if(!Array.isArray(r?.results))throw Error('roster_unavailable');return r.results},
       proof,
