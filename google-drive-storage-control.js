@@ -1,3 +1,4 @@
+import {annualDuesYear,parseAnnualDues,rosterDuesGrade} from './cgma-annual-dues.mjs';
 import {createCgmaDeliberationStorageAuthority,DELIBERATION_AUTHORITY_PATH} from './cgma-deliberation-storage-authority.mjs';
 import { handleRosterSelfHttp, ROSTER_SELF_PATH } from './cgma-member-roster-http.mjs';
 import { createRosterSelfService } from './cgma-member-roster-self.mjs';
@@ -473,7 +474,21 @@ async function cheonggyeAudit(env, session, action, memberNo, detail = '') {
     catch(error) { console.error('Cheonggye D1 audit unavailable; R2 audit retained',error); }
   }
 }
+async function cheonggyeAnnualDues(env) {
+  const year=annualDuesYear(),{access}=await cheonggyeAccess(env);
+  const range=encodeURIComponent(`'${String(year).slice(-2)}년'!A:F`);
+  const data=await sheetsFetch(access,`/${CHEONGGYE_SPREADSHEET_ID}/values/${range}?majorDimension=ROWS`);
+  return parseAnnualDues(data.values,year);
+}
 async function cheonggyeList(env) { const { values } = await cheonggyeValues(env); return parseCheonggye(values); }
+async function cheonggyeListWithDues(env) {
+  const {access}=await cheonggyeAccess(env);
+  const data=await sheetsFetch(access,`/${CHEONGGYE_SPREADSHEET_ID}/values/${sheetRange('A:I')}?majorDimension=ROWS`);
+  const rows=data.values;if(!Array.isArray(rows))throw Error('roster_unavailable');
+  let snapshot=null;try{snapshot=await cheonggyeAnnualDues(env)}catch{}
+  const members=parseCheonggye(rows).map(row=>({...row,membership:rosterDuesGrade(snapshot,{...row,status:String(rows[row.sheetRow-1]?.[6]??'').trim()})}));
+  return {members,duesYear:annualDuesYear(),duesVerified:Boolean(snapshot)};
+}
 async function cheonggyeAppend(env, member) {
   const { access, values } = await cheonggyeValues(env); const members=parseCheonggye(values);
   const nextNo=members.reduce((max,row)=>Math.max(max,Number(row.no||0)),0)+1;
@@ -663,6 +678,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
     const links=createRosterLinkStore(env.DB);
     const authority=createCgmaDeliberationStorageAuthority({
       session,
+      loadDues:()=>cheonggyeAnnualDues(env),
       joinStatus:()=>rpc('cgma_member_join_status'),
       joinDecisions:()=>rpc('cgma_member_join_decisions'),
       findLink:p=>links.find(p),
@@ -756,7 +772,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
   catch(error) { console.error('Storage admin session check failed',error); return json({error:'Storage admin authentication unavailable',code:'STORAGE_AUTH_UNAVAILABLE'},503); }
   if (!auth.session) return auth.response;
   if (url.pathname === `${BASE}/cheonggye-members` && request.method === 'GET') {
-    try { const members=await cheonggyeList(env); return json({ok:true,scope:CHEONGGYE_SCOPE,members,count:members.length,source:'google-sheets',sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,checkedAt:new Date().toISOString()},200,auth.response.headers); }
+    try { const {members,duesYear,duesVerified}=await cheonggyeListWithDues(env); return json({ok:true,scope:CHEONGGYE_SCOPE,members,duesYear,duesVerified,count:members.length,source:'google-sheets',sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,checkedAt:new Date().toISOString()},200,auth.response.headers); }
     catch(error){console.error('Cheonggye member list failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'청계면상인회 Google Sheet를 읽을 수 없습니다.',code:'CHEONGGYE_SHEET_READ_FAILED'},502,auth.response.headers);}
   }
   if (url.pathname === `${BASE}/cheonggye-members` && request.method === 'POST') {
