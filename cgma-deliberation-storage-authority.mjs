@@ -3,7 +3,7 @@ import {parseActiveRoster} from './cgma-member-roster-match.mjs';
 const TENANT='c1b26bcc-05f8-4392-b665-ec5c44008e91';
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff'}});
-export const DELIBERATION_AUTHORITY_PATH='/api/control/storage/google/cheonggye-members/deliberation-authority';
+export const DELIBERATION_AUTHORITY_PATH='/api/storage/v1/cgma/deliberation-authority';
 export function createCgmaDeliberationStorageAuthority({session,loadRows,findLink,listLinks,proof,storeAllowed,targetActive,now=Date.now}){
  const officeValid=(o,s)=>o?.verified===true&&o.tenantId===TENANT&&o.personId===s.personId&&o.authUserId===s.authUserId&&o.currentTerm===true&&o.active===true&&['chair','secretary','treasurer','planning','officer'].includes(o.officeKey);
  const approved=(r,p,u)=>r?.tenant==='cheonggye'&&r.state==='approved'&&r.person_id===p&&r.auth_user_id===u&&uuid(r.store_id)&&uuid(r.reviewer_id)&&r.reviewer_id!==u&&typeof r.proof==='string';
