@@ -1,3 +1,4 @@
+import {createCgmaDeliberationStorageAuthority,DELIBERATION_AUTHORITY_PATH} from './cgma-deliberation-storage-authority.mjs';
 import { handleRosterSelfHttp, ROSTER_SELF_PATH } from './cgma-member-roster-http.mjs';
 import { createRosterSelfService } from './cgma-member-roster-self.mjs';
 import { createRosterLinkStore } from './cgma-member-roster-link-store.mjs';
@@ -650,6 +651,28 @@ async function autoActivatePrimary(env,id){
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(BASE)) return null;
+  if (url.pathname === DELIBERATION_AUTHORITY_PATH || url.pathname.startsWith(DELIBERATION_AUTHORITY_PATH+'/')) {
+    // Existing Storage service and approval source; no separate member database.
+    if (env.CGMA_DELIBERATION_AUTHORITY_ENABLED!=='true'||env.CGMA_ROSTER_SELF_ENABLED!=='true'||!env.DB) return json({error:'AUTHORITY_UNAVAILABLE'},503);
+    const token=cheonggyeBearerToken(request);
+    if(!token||token.split('.').length!==3)return json({error:'AUTH_REQUIRED'},401);
+    const proofSecret=String(env.STORAGE_CREDENTIAL_KEY||'');
+    if(proofSecret.length<32)return json({error:'AUTHORITY_UNAVAILABLE'},503);
+    const proof=await createRosterProof(await sha256(proofSecret));
+    const rpc=(name,body={})=>cheonggyeSupabaseJson('/rest/v1/rpc/'+name,token,env,{method:'POST',body:JSON.stringify(body)});
+    const session=async()=>{try{return await rpc('cgma_deliberation_session_context')}catch(e){if(e?.status===401||e?.status===403)return null;throw e}};
+    const links=createRosterLinkStore(env.DB);
+    const authority=createCgmaDeliberationStorageAuthority({
+      session,
+      findLink:p=>links.find(p),
+      listLinks:async()=>{const r=await env.DB.prepare("SELECT person_id,auth_user_id,tenant,state,proof,roster_no,store_id,reviewer_id FROM cgma_roster_links WHERE tenant='cheonggye' AND state='approved' LIMIT 1001").all();if(!Array.isArray(r?.results))throw Error('roster_unavailable');return r.results},
+      proof,
+      loadRows:async()=>{const {access}=await cheonggyeAccess(env);const data=await sheetsFetch(access,`/${CHEONGGYE_SPREADSHEET_ID}/values/${sheetRange('A:I')}?majorDimension=ROWS`);return data.values},
+      storeAllowed:async(id,row)=>{const params=new URLSearchParams({select:'id,tenant_id,name,is_published',is_published:'eq.true',id:'eq.'+id,tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',limit:'2'});const stores=await cheonggyeSupabaseJson('/rest/v1/stores?'+params,token,env);return Array.isArray(stores)&&stores.length===1&&stores[0].id===id&&stores[0].is_published===true&&stores[0].tenant_id==='c1b26bcc-05f8-4392-b665-ec5c44008e91'&&normalizeText(stores[0].name)===row.store},
+      targetActive:async(user,person)=>await rpc('cgma_deliberation_roster_target',{p_user:user,p_person:person})===true
+    });
+    return authority(request);
+  }
   if (url.pathname === ROSTER_SELF_PATH || url.pathname === ROSTER_SELF_PATH+'/review') {
     return handleRosterSelfHttp(request,{
       enabled:env.CGMA_ROSTER_SELF_ENABLED==='true',
