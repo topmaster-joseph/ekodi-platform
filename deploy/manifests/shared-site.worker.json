@@ -12,6 +12,7 @@
         "redirect": "manual",
         "expect": [
           "data-ekodi-music-preview",
+          "data-ekodi-music-layout=\"v2\"",
           "오늘, 삶을",
           "/_sites/music/app.js"
         ],

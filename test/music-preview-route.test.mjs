@@ -24,3 +24,16 @@ test('local audio beta uses external same-origin scripts, explicit user input an
  assert.doesNotMatch(js,/\bfetch\s*\(|\bXMLHttpRequest\b|\binnerHTML\s*=/);
  assert.match(MUSIC_PREVIEW_CSP,/media-src blob:/);assert.match(MUSIC_PREVIEW_CSP,/connect-src 'none'/);
 });
+
+test('music layout v2 leaves one shared footer and reserves space for the fixed player',()=>{
+ const html=readFileSync(new URL('../music-studio/index.html',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../music-studio/app.css',import.meta.url),'utf8');
+ const js=readFileSync(new URL('../music-studio/app.js',import.meta.url),'utf8');
+ assert.match(html,/data-ekodi-music-layout="v2"/);
+ assert.doesNotMatch(html,/<footer\b/i);
+ assert.match(html,/<aside class="music-note"/);
+ assert.match(html,/href="\/my\/"/);
+ assert.match(css,/body\{padding-bottom:var\(--music-player-inset/);
+ assert.match(js,/ResizeObserver\(reserveMusicPlayerSpace\)/);
+ assert.match(js,/musicPlayer\.getBoundingClientRect\(\)\.height/);
+});
