@@ -8,7 +8,7 @@ const office={verified:true,tenantId,personId,authUserId,officeKey:'chair',curre
 const values=[['연번','가입일','업종','상호','성명','비고','상태','연락처','확인메모'],['1','','','fixture-store','fixture-name','','active','01000000000',''],['2','','','other','other','','active','01000000001','']];
 const link={tenant:'cheonggye',state:'approved',person_id:personId,auth_user_id:authUserId,store_id:store,reviewer_id:reviewer,proof:'proof:1',roster_no:'1'};
 const build=(s=user,l=link,rows=values)=>createCgmaDeliberationStorageAuthority({session:async()=>s,loadRows:async()=>rows,findLink:async()=>l,listLinks:async()=>l?[l]:[],proof:async r=>'proof:'+r.no,storeAllowed:async(id,row)=>id===store&&row.store==='fixture-store',targetActive:async()=>true});
-const request=path=>new Request('https://drive.ekodi.kr'+DELIBERATION_AUTHORITY_PATH+path);
+const request=path=>new Request('https://storage.internal'+DELIBERATION_AUTHORITY_PATH+path);
 test('verified account and exact active roster row grant only own member access',async()=>{
  let fn=build();assert.equal((await(await fn(request('/identity'))).json()).accountAllowed,true);
  assert.equal((await(await fn(request('/own-roster'))).json()).approvedActive,true);
