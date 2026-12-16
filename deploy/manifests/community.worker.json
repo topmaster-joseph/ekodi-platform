@@ -116,7 +116,9 @@
         "expect": [
           "도림3리 백련동마을",
           "data-fixed-village=\"baengnyeondong\"",
-          "공식 운영 미승인"
+          "공식 운영 미승인",
+          "주민협력 준비안",
+          "coop-export"
         ],
         "rollbackVerify": false
       },
