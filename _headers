@@ -280,3 +280,11 @@
   ! Cache-Control
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow, noarchive
+
+# Browser-local culture beta.
+/_sites/culture/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; img-src 'self' blob: data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  ! Cache-Control
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive

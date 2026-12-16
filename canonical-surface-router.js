@@ -1,5 +1,6 @@
 import { cooperativeLocatorAvailability } from './cooperative-locator.js';
 import { routeMusicPreview } from './music-preview-route.js';
+import { routeCulturePreview } from './culture-preview-route.js';
 import { PLATFORM_CANONICAL_HOST, PLATFORM_SURFACE_PREFIXES, PLATFORM_SYSTEM_PATHS, PLATFORM_EXECUTION_SURFACES, PLATFORM_LEGACY_HOST_PATHS, platformExecutionSurfaceForPath } from './platform-route-registry.js';
 import { handleMailContactApi, mailContactPage } from './mail-contact.js';
 import { injectEkodiShell, injectEkodiTenantReadability } from './ekodi-shell-injector.js';
@@ -355,6 +356,7 @@ async function proxyExecutionSurface(request,env,spec,legacyFetch,externalFetch)
     return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'edu-study-live-alias','x-robots-tag':'noindex, nofollow'}});
   }
   const musicPreview=await routeMusicPreview(request,env);if(musicPreview)return musicPreview;
+  const culturePreview=await routeCulturePreview(request,env);if(culturePreview)return culturePreview;
   // Short village entry reuses Community without claiming an existing tenant's slug.
   // No redirects on success: the short address remains in the address bar.
   const villageShort=/^\/village(?:\/|$)/.test(path);
