@@ -14,7 +14,7 @@ export function createDeliberationAuthorityAdapter({identity,office,roster,now=D
   const [o,r]=await Promise.all([office(token,id),roster(token,id,{includeAll:false})]);
   if(r?.verified!==true||r.tenantId!==TENANT||r.personId!==id.personId||r.authUserId!==id.authUserId)throw Error('roster_authority_unavailable');
   const officeName=officeKeys.get(o?.officeKey);
-  const officeVerified=Boolean(officeName&&o?.verified===true&&o.tenantId===TENANT&&o.personId===id.personId&&o.authUserId===id.authUserId&&o.currentTerm===true&&o.active===true);
+  const officeVerified=Boolean(officeName&&o?.verified===true&&o.tenantId===TENANT&&o.personId===id.personId&&o.authUserId===id.authUserId&&o.permissionActive===true&&o.active===true);
   return {tenant:'cgma',verified:true,active:true,personId:id.personId,accountAllowed:true,fullMember:r.approvedActive===true,
    office:officeVerified?officeName:null,officeVerified,chairAccountVerified:officeVerified&&officeName==='chair'&&o.chairAccountVerified===true};
  }
@@ -29,7 +29,7 @@ export function createDeliberationAuthorityAdapter({identity,office,roster,now=D
   const again=await resolve(token);if(again?.personId!==ctx.personId||!deliberationPermissions(again).plan)throw Error('chair_revoked');
   const ids=[...new Set(r.personIds)];
   const counts=[r.activeRosterEntries,r.linkedRosterEntries,r.unlinkedRosterEntries];
-  if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||r.activeRosterEntries!==r.linkedRosterEntries+r.unlinkedRosterEntries||ids.length>r.linkedRosterEntries)throw Error('roster_coverage_invalid');
+  if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||r.activeRosterEntries!==r.linkedRosterEntries+r.unlinkedRosterEntries)throw Error('roster_coverage_invalid');
   return {tenant:'cgma',verified:true,personIds:ids,asOf:r.asOf,coverage:{activeRosterEntries:r.activeRosterEntries,linkedRosterEntries:r.linkedRosterEntries,unlinkedRosterEntries:r.unlinkedRosterEntries}};
  }
  return {resolveContext:resolve,resolveRoster};
