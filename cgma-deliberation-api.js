@@ -34,7 +34,7 @@ export function deliberationD1Store(db){
 // No generic administrator fallback. Explicitly disabled until the scoped authority adapter is approved and bound.
 export function cgmaDeliberationAuthority(env){
  if(env?.CGMA_DELIBERATION_ENABLED!=='true'||typeof env?.STORAGE?.fetch!=='function'||!env?.DB)return null;
- const call=async(token,path)=>{const r=await env.STORAGE.fetch(new Request('https://drive.ekodi.kr/api/control/storage/google/cheonggye-members/deliberation-authority/'+path,{headers:{authorization:'Bearer '+token,accept:'application/json'},cache:'no-store'}));if(r.status===401)return null;if(!r.ok)throw new Error('AUTHORITY_UNAVAILABLE');return r.json()};
+ const call=async(token,path)=>{const r=await env.STORAGE.fetch(new Request('https://storage.internal/api/storage/v1/cgma/deliberation-authority/'+path,{headers:{authorization:'Bearer '+token,accept:'application/json'},cache:'no-store'}));if(r.status===401)return null;if(!r.ok)throw new Error('AUTHORITY_UNAVAILABLE');return r.json()};
  return createDeliberationAuthorityAdapter({identity:token=>call(token,'identity'),office:token=>call(token,'office'),roster:(token,id,options)=>call(token,options.includeAll?'roster':'own-roster')});
 }
 async function readBody(request){
