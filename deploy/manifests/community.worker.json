@@ -106,6 +106,31 @@
           ".village-main"
         ],
         "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/dorim3",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "도림3리 백련동마을",
+          "data-fixed-village=\"baengnyeondong\"",
+          "공식 운영 미승인"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/dorim3/admin",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "마을 운영 준비",
+          "공식 관리 권한 없음"
+        ],
+        "rollbackVerify": false
       }
     ]
   }
