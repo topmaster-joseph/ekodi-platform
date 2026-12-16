@@ -355,16 +355,16 @@ async function proxyExecutionSurface(request,env,spec,legacyFetch,externalFetch)
   }
   // Short village entry reuses Community without claiming an existing tenant's slug.
   // No redirects on success: the short address remains in the address bar.
-  const villageShort=path==='/village'||path==='/village/';
+  const villageShort=/^\/village(?:\/|$)/.test(path);
   const villageLong=/^\/community\/villages(?:\/|$)/.test(path);
   if(villageShort&&['GET','HEAD'].includes(request.method)){
     const check=await cooperativeLocatorAvailability(env,{slug:'__village_platform_alias__',workspaceId:'__village_platform_alias__',publicSlug:'village'},request);
     if(check.ok){
-      const source=new URL(url);source.pathname='/community/villages';
+      const source=new URL(url);source.pathname='/community/villages'+path.slice('/village'.length);
       const community=PLATFORM_EXECUTION_SURFACES.find(item=>item.id==='community');
       const response=await proxyExecutionSurface(cloneRequest(request,source),env,{...community,basePathAware:true},legacyFetch,externalFetch);
       const out=new Response(request.method==='HEAD'?null:response.body,response);
-      out.headers.set('x-ekodi-canonical-path','/village');
+      out.headers.set('x-ekodi-canonical-path',path.replace(/\/$/,'')||'/village');
       out.headers.set('x-ekodi-route','village-short-entry');
       out.headers.set('cache-control','no-store');
       return out;
