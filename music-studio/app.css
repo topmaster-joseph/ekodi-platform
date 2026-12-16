@@ -9,3 +9,5 @@ body{padding-bottom:var(--music-player-inset,170px)}
 .music-account-link{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;font-size:12px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .music-account-link:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media(max-width:760px){body{padding-bottom:var(--music-player-inset,240px)}.music-account{gap:4px}.music-account-link{padding:4px 7px}.brand{letter-spacing:1px;min-width:0}.top{gap:8px}}
+
+.central-tracks{display:grid;gap:10px}.central-track{padding:12px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}.central-track p{margin:4px 0}

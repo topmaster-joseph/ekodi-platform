@@ -11,6 +11,14 @@
       {"url":"https://ekodi.kr/stage/","statuses":[200],"redirect":"manual","expect":["data-ekodi-culture-preview=\"stage\"","/_sites/culture/app.js"],"headerExpect":["x-ekodi-route: culture-local-preview","x-content-type-options: nosniff"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/_sites/culture/app.js","statuses":[200],"redirect":"manual","expect":["URL.createObjectURL","sessionStorage"],"rollbackVerify":false},
       {
+        "url": "https://ekodi.kr/music/api/catalog",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": ["\"schemaVersion\":1", "\"playbackEnabled\":false", "\"tracks\":"],
+        "headerExpect": ["x-ekodi-route: music-public-catalog", "x-content-type-options: nosniff"],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/music/",
         "statuses": [
           200
@@ -19,6 +27,7 @@
         "expect": [
           "data-ekodi-music-preview",
           "data-ekodi-music-layout=\"v2\"",
+          "data-ekodi-music-catalog=\"v1\"",
           "오늘, 삶을",
           "/_sites/music/app.js"
         ],
