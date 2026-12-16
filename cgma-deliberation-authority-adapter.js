@@ -27,7 +27,10 @@ export function createDeliberationAuthorityAdapter({identity,office,roster,now=D
   if(r?.verified!==true||r.tenantId!==TENANT||r.complete!==true||!Array.isArray(r.personIds)||!r.personIds.every(uuid)||
      typeof r.asOf!=='string'||!Number.isFinite(Date.parse(r.asOf))||Math.abs(now()-Date.parse(r.asOf))>300000)throw Error('full_roster_unavailable');
   const again=await resolve(token);if(again?.personId!==ctx.personId||!deliberationPermissions(again).plan)throw Error('chair_revoked');
-  return {tenant:'cgma',verified:true,personIds:[...new Set(r.personIds)],asOf:r.asOf};
+  const ids=[...new Set(r.personIds)];
+  const counts=[r.activeRosterEntries,r.linkedRosterEntries,r.unlinkedRosterEntries];
+  if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||r.activeRosterEntries!==r.linkedRosterEntries+r.unlinkedRosterEntries||ids.length>r.linkedRosterEntries)throw Error('roster_coverage_invalid');
+  return {tenant:'cgma',verified:true,personIds:ids,asOf:r.asOf,coverage:{activeRosterEntries:r.activeRosterEntries,linkedRosterEntries:r.linkedRosterEntries,unlinkedRosterEntries:r.unlinkedRosterEntries}};
  }
  return {resolveContext:resolve,resolveRoster};
 }
