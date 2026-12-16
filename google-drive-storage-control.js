@@ -1,4 +1,4 @@
-import {annualDuesYear,parseAnnualDues,rosterDuesGrade} from './cgma-annual-dues.mjs';
+import {annualDuesYear,parseAnnualDues,rosterDuesGrade,gradeForDues} from './cgma-annual-dues.mjs';
 import {createCgmaDeliberationStorageAuthority,DELIBERATION_AUTHORITY_PATH} from './cgma-deliberation-storage-authority.mjs';
 import { handleRosterSelfHttp, ROSTER_SELF_PATH } from './cgma-member-roster-http.mjs';
 import { createRosterSelfService } from './cgma-member-roster-self.mjs';
@@ -421,6 +421,13 @@ async function createCheonggyeRosterSelfService(request, env) {
   };
   return createRosterSelfService({
     identity,
+    membershipGrade:async(who,record,row)=>{
+      if(record.auth_user_id!==who.auth_user_id)return 'review_required';
+      const status=await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_member_join_status',token,env,{method:'POST',body:'{}'});
+      if(status?.state==='blocked'||status?.state==='unverified')return 'review_required';
+      if(!['approved','unlinked'].includes(status?.state))throw Error('join_status_unavailable');
+      return gradeForDues(await cheonggyeAnnualDues(env),status.state==='approved'?status.feeSubject:row);
+    },
     store:createRosterLinkStore(env.DB),
     normalize:normalizeRosterInput,
     proof,
