@@ -91,14 +91,14 @@ export async function handleCgmaDeliberation(request,{authority,store,now=()=>Da
   if(sub==='/access'&&request.method==='GET')return json({permissions:perms});
   const kind=sub==='/feedback'||sub==='/summary'?'feedback':sub==='/references'||sub.startsWith('/simulation/')?'budget':sub==='/plan'||sub==='/summary-publish'?'plan':'';
   if(!kind)return json({error:'NOT_FOUND'},404);if(!perms[kind])return json({error:'FORBIDDEN'},403);
-  const permittedAgain=async()=>{const a=await authority.resolveContext(token);return a?.personId===person&&deliberationPermissions(a)[kind]};
+  const permittedAgain=async()=>{const a=await authority.resolveContext(token);return a?.personId===person&&a.authUserId===ctx.authUserId&&deliberationPermissions(a)[kind]};
   const save=async(k,o,b,v)=>{if(!await permittedAgain())return json({error:'FORBIDDEN'},403);const record=await store.save(k,o,b.revision,v,person,now());return record?json({record}):json({error:'REVISION_CONFLICT_OR_CLOSED'},409)};
   if(sub==='/feedback'){
    const plan=(await store.get('plan','chair'))?.value,open=surveyOpen(plan,now());
    if(request.method==='GET')return json({record:await store.get('feedback',person),open,deadline:plan?.deadline||'',projects:projectNames,summary:await store.get('summary','approved')});
    if(!open)return json({error:'SURVEY_CLOSED'},409);
    const b=await readBody(request),v=normalizeDeliberationFeedback(b.value);if(!v.projects.length&&!v.comment)return json({error:'EMPTY_FEEDBACK'},400);
-   return save('feedback',person,b,v);
+   return await save('feedback',person,b,v);
   }
   if(sub==='/summary')return request.method==='GET'?json({record:await store.get('summary','approved')}):json({error:'METHOD_NOT_ALLOWED'},405);
   if(sub==='/references')return request.method==='GET'?json(await store.references()):json({error:'METHOD_NOT_ALLOWED'},405);
@@ -108,18 +108,22 @@ export async function handleCgmaDeliberation(request,{authority,store,now=()=>Da
    const b=await readBody(request),result=calculateDeliberationBudget(b.value);
    const input=Object.fromEntries(['existingMembers','newMembers','annualFee','joiningFee','paymentRate','carry','confirmedSponsorship','otherConfirmed','restrictedGrant'].map(k=>[k,b.value[k]]));
    input.expenses=b.value.expenses.map(e=>({id:e.id,fund:e.fund,category:e.category,amount:e.amount}));
-   return save('simulation',key,b,{input,result});
+   return await save('simulation',key,b,{input,result});
   }
   const roster=validRoster(await authority.resolveRoster(token)),ids=new Set(roster.personIds);
   const responses=(await store.feedbackRows()).filter(r=>ids.has(r.personId)),stats=summarizeDeliberation(roster.personIds,responses);
-  if(sub==='/plan'&&request.method==='GET')return json({record:await store.get('plan','chair'),defaultPlan:emptyPlan(stats,responses),stats,coverage:roster.coverage??null,rosterAsOf:roster.asOf,responses,summary:await store.get('summary','approved')});
+  if(sub==='/plan'&&request.method==='GET'){
+   const record=await store.get('plan','chair'),summary=await store.get('summary','approved');
+   if(!await permittedAgain())return json({error:'FORBIDDEN'},403);
+   return json({record,defaultPlan:emptyPlan(stats,responses),stats,coverage:roster.coverage??null,rosterAsOf:roster.asOf,responses,summary});
+  }
   if(request.method!=='PUT')return json({error:'METHOD_NOT_ALLOWED'},405);
   const b=await readBody(request);
   if(sub==='/summary-publish'){
    if(stats.responded<5)return json({error:'INSUFFICIENT_RESPONSES'},409);
    // Only aggregate participation, never raw feedback or small project cells.
-   return save('summary','approved',b,{eligible:stats.eligible,responded:stats.responded,unanswered:stats.unanswered,responseRate:stats.responseRate,coverage:roster.coverage??null,rosterAsOf:roster.asOf});
+   return await save('summary','approved',b,{eligible:stats.eligible,responded:stats.responded,unanswered:stats.unanswered,responseRate:stats.responseRate,coverage:roster.coverage??null,rosterAsOf:roster.asOf});
   }
-  return save('plan','chair',b,normalizePlan(b.value));
+  return await save('plan','chair',b,normalizePlan(b.value));
  }catch(e){const invalid=e instanceof TypeError||e instanceof RangeError||e instanceof SyntaxError;return json({error:invalid?'INVALID_INPUT':'SERVICE_UNAVAILABLE'},invalid?400:503)}
 }

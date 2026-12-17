@@ -25,3 +25,16 @@ test('chair-only full-roster denominator rejects partial, stale or foreign resul
  for(const v of [{...r,complete:false},{...r,asOf:'2020-01-01T00:00:00.000Z'},{...r,tenantId:'foreign'}])await assert.rejects(make(id,o,v).resolveRoster('fixture'));
  await assert.rejects(make(id,null).resolveRoster('fixture'));
 });
+
+test('same person cannot switch login accounts during a chair roster read',async()=>{
+ for(const switchAt of [2,3]){
+  let calls=0;
+  const account=()=>calls>=switchAt?personId:authUserId;
+  const adapter=createDeliberationAuthorityAdapter({
+   identity:async()=>{calls++;return {...id,authUserId:account()}},
+   office:async()=>({...o,authUserId:account()}),roster:async()=>({...r,authUserId:account()}),
+   now:()=>Date.parse(r.asOf)
+  });
+  await assert.rejects(adapter.resolveRoster('fixture'),/identity_changed|chair_revoked/);
+ }
+});

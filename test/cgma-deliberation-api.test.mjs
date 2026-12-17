@@ -62,3 +62,12 @@ test('revoked role cannot write after initial request authorization',async()=>{
  const {store}=fixture();const authority={resolveContext:async()=>({...chair,chairAccountVerified:false})};
  const r=await handleCgmaDeliberation(new Request(root+'/plan',{headers:{authorization:'Bearer x'}}),{store,authority});assert.equal(r.status,403);
 });
+
+test('no plan disclosure if chair account changes while feedback is read',async()=>{
+ const {req,authority}=fixture();
+ let calls=0;
+ authority.resolveContext=async()=>({...chair,authUserId:++calls===1?'first':'second'});
+ const result=await req('c','/plan');
+ assert.equal(result.status,403);
+ assert.deepEqual(await result.json(),{error:'FORBIDDEN'});
+});

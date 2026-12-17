@@ -15,18 +15,18 @@ export function createDeliberationAuthorityAdapter({identity,office,roster,now=D
   if(r?.verified!==true||r.tenantId!==TENANT||r.personId!==id.personId||r.authUserId!==id.authUserId)throw Error('roster_authority_unavailable');
   const officeName=officeKeys.get(o?.officeKey);
   const officeVerified=Boolean(officeName&&o?.verified===true&&o.tenantId===TENANT&&o.personId===id.personId&&o.authUserId===id.authUserId&&o.permissionActive===true&&o.active===true);
-  return {tenant:'cgma',verified:true,active:true,personId:id.personId,accountAllowed:true,fullMember:r.approvedActive===true,
+  return {tenant:'cgma',verified:true,active:true,personId:id.personId,authUserId:id.authUserId,accountAllowed:true,fullMember:r.approvedActive===true,
    office:officeVerified?officeName:null,officeVerified,chairAccountVerified:officeVerified&&officeName==='chair'&&o.chairAccountVerified===true};
  }
  async function resolveRoster(token){
   const ctx=await resolve(token);if(!deliberationPermissions(ctx).plan)throw Error('chair_required');
   const id=await identity(token);
-  if(id?.personId!==ctx.personId||id.accountAllowed!==true||id.tenantId!==TENANT)throw Error('identity_changed');
+  if(id?.authenticated!==true||id.canonical!==true||id.active!==true||id.authUserId!==ctx.authUserId||id.personId!==ctx.personId||id.accountAllowed!==true||id.tenantId!==TENANT)throw Error('identity_changed');
   const r=await roster(token,id,{includeAll:true});
   // A partial list of linked accounts is not the full approved-member denominator.
   if(r?.verified!==true||r.tenantId!==TENANT||r.complete!==true||!Array.isArray(r.personIds)||!r.personIds.every(uuid)||
      typeof r.asOf!=='string'||!Number.isFinite(Date.parse(r.asOf))||Math.abs(now()-Date.parse(r.asOf))>300000)throw Error('full_roster_unavailable');
-  const again=await resolve(token);if(again?.personId!==ctx.personId||!deliberationPermissions(again).plan)throw Error('chair_revoked');
+  const again=await resolve(token);if(again?.personId!==ctx.personId||again.authUserId!==ctx.authUserId||!deliberationPermissions(again).plan)throw Error('chair_revoked');
   const ids=[...new Set(r.personIds)];
   const counts=[r.activeRosterEntries,r.linkedRosterEntries,r.unlinkedRosterEntries];
   if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||r.activeRosterEntries!==r.linkedRosterEntries+r.unlinkedRosterEntries)throw Error('roster_coverage_invalid');
