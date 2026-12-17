@@ -9,7 +9,7 @@ const values=[['연번','가입일','업종','상호','성명','비고','상태'
 const link={tenant:'cheonggye',state:'approved',person_id:personId,auth_user_id:authUserId,store_id:store,reviewer_id:reviewer,proof:'proof:1',roster_no:'1'};
 const subject={store:'fixture-store',name:'fixture-name'};
 const paid={year:2026,amounts:new Map([[JSON.stringify([subject.store,subject.name]),60000]])};
-const build=(s=user,l=link,rows=values,state='unlinked',decisions=[],snapshot=paid)=>createCgmaDeliberationStorageAuthority({session:async()=>s,joinStatus:async()=>({state,feeSubject:subject}),joinDecisions:async()=>decisions.map(d=>({...d,feeSubject:subject})),loadDues:async()=>snapshot,loadRows:async()=>rows,findLink:async()=>l,listLinks:async()=>l?[l]:[],proof:async r=>'proof:'+r.no,storeAllowed:async(id,row)=>id===store&&row.store==='fixture-store',targetActive:async()=>true});
+const build=(s=user,l=link,rows=values,state='unlinked',decisions=[],snapshot=paid,session=async()=>s)=>createCgmaDeliberationStorageAuthority({session,joinStatus:async()=>({state,feeSubject:subject}),joinDecisions:async()=>decisions.map(d=>({...d,feeSubject:subject})),loadDues:async()=>snapshot,loadRows:async()=>rows,findLink:async()=>l,listLinks:async()=>l?[l]:[],proof:async r=>'proof:'+r.no,storeAllowed:async(id,row)=>id===store&&row.store==='fixture-store',targetActive:async()=>true});
 const request=path=>new Request('https://storage.internal'+DELIBERATION_AUTHORITY_PATH+path);
 test('verified account and exact active roster row grant only own member access',async()=>{
  let fn=build();assert.equal((await(await fn(request('/identity'))).json()).accountAllowed,true);
@@ -58,4 +58,16 @@ test('unpaid approved account becomes associate; a subsequent actual payment res
  assert.equal(unknown.membership,'review_required');assert.equal(unknown.approvedActive,false);
  const chair=build({...user,office},link,values,'approved',[{personId,state:'approved'}],missing);
  assert.deepEqual((await(await chair(request('/roster'))).json()).personIds,[]);
+});
+
+test('final chair check requires the same active canonical session and person',async()=>{
+ const first={...user,office};
+ for(const next of [null,{...first,active:false},{...first,authenticated:false},{...first,canonical:false},
+  {...first,personId:reviewer,office:{...office,personId:reviewer}}]){
+  let calls=0;
+  const fn=build(first,link,values,'unlinked',[],paid,async()=>++calls===1?first:next);
+  const response=await fn(request('/roster'));
+  assert.equal(response.status,403);
+  assert.deepEqual(await response.json(),{error:'CHAIR_REVOKED'});
+ }
 });

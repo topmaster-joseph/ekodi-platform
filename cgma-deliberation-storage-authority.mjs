@@ -6,6 +6,7 @@ const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff'}});
 export const DELIBERATION_AUTHORITY_PATH='/api/storage/v1/cgma/deliberation-authority';
 export function createCgmaDeliberationStorageAuthority({session,loadRows,findLink,listLinks,proof,storeAllowed,targetActive,joinStatus,joinDecisions,loadDues,now=Date.now}){
+ const validSession=s=>s?.authenticated===true&&s.canonical===true&&s.active===true&&uuid(s.personId)&&uuid(s.authUserId);
  const officeValid=(o,s)=>o?.verified===true&&o.tenantId===TENANT&&o.personId===s.personId&&o.authUserId===s.authUserId&&o.permissionActive===true&&o.active===true&&['chair','secretary','treasurer','planning','officer'].includes(o.officeKey);
  const approved=(r,p,u)=>r?.tenant==='cheonggye'&&r.state==='approved'&&r.person_id===p&&r.auth_user_id===u&&uuid(r.store_id)&&uuid(r.reviewer_id)&&r.reviewer_id!==u&&typeof r.proof==='string';
  const load=async()=>{
@@ -25,7 +26,7 @@ export function createCgmaDeliberationStorageAuthority({session,loadRows,findLin
   if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);
   if(!['/identity','/office','/own-roster','/roster'].includes(sub))return json({error:'NOT_FOUND'},404);
   try{
-   const s=await session();if(s?.authenticated!==true||s.canonical!==true||s.active!==true||!uuid(s.personId)||!uuid(s.authUserId))return json({error:'AUTH_REQUIRED'},401);
+   const s=await session();if(!validSession(s))return json({error:'AUTH_REQUIRED'},401);
    const office=officeValid(s.office,s)?s.office:null;
    const status=await joinStatus();
    if(!['approved','unlinked','blocked','unverified'].includes(status?.state))throw Error('join_status_unavailable');
@@ -60,7 +61,7 @@ export function createCgmaDeliberationStorageAuthority({session,loadRows,findLin
     }));
     for(const row of batch){if(row){if(row.paid)people.add(row.person);entries.add(row.no)}}
    }
-   const again=await session();if(!officeValid(again?.office,again||{})||again.office.officeKey!=='chair'||again.office.chairAccountVerified!==true||again.authUserId!==s.authUserId)return json({error:'CHAIR_REVOKED'},403);
+   const again=await session();if(!validSession(again)||again.personId!==s.personId||!officeValid(again.office,again)||again.office.officeKey!=='chair'||again.office.chairAccountVerified!==true||again.authUserId!==s.authUserId)return json({error:'CHAIR_REVOKED'},403);
    return json({verified:true,tenantId:TENANT,complete:true,personIds:[...people],activeRosterEntries:live.activeRosterEntries,linkedRosterEntries:entries.size,unlinkedRosterEntries:live.activeRosterEntries-entries.size,asOf:new Date(now()).toISOString()});
   }catch{return json({error:'AUTHORITY_UNAVAILABLE'},503)}
  };
