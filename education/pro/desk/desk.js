@@ -7,16 +7,21 @@ function renderOpportunities($){
   $('opp-note').textContent=`기준일 ${REVIEWED_AT} 수동 검토 · 자동 수집 아님 · 원공고에서 마감일·자격을 다시 확인하세요.`;
   const seen=new Set();
   $('notices').replaceChildren(...NOTICES.filter(n=>!seen.has(noticeKey(n))&&seen.add(noticeKey(n))).map(n=>{const tr=document.createElement('tr');const st=noticeStatus(n);
-    const pill=document.createElement('span');pill.className='pill'+(st==='마감'?' off':st==='확인필요'?' warn':'');pill.textContent=st;
+    const pill=document.createElement('span');pill.className='pill'+(['마감','제외'].includes(st)?' off':st!=='모집 중'?' warn':'');pill.textContent=st;
     const a=document.createElement('a');a.href=n.source;a.rel='noopener';a.textContent='원문';const src=document.createElement('span');src.append(a,' · '+n.sourceNote);
     tr.append(td(pill,'','상태'),td(`${n.title} (${n.org}, ${n.region})`,'','공고'),td(`${n.posted} ~ ${n.deadline}`,'','게시·마감'),td(`${n.eligibility} / ${n.documents}`,'','지원자격·서류'),td('★'.repeat(n.fit)+'☆'.repeat(3-n.fit),'','적합도'),td(src,'','출처'));return tr;}));
   $('sources').replaceChildren(...SOURCES.map(s=>{const tr=document.createElement('tr');let org=s.org;if(s.url){const a=document.createElement('a');a.href=s.url;a.rel='noopener';a.textContent=s.org;org=a;}
     tr.append(td(s.region,'','지역'),td(org,'','기관'),td(s.check,'','확인 항목'),td(s.status,'','상태'));return tr;}));
 }
+function setDeskAccess($,allowed){
+  for(const id of ['pipeline','opportunities','growth'])$(id).hidden=!allowed;
+  $('desk-public-request').hidden=allowed;
+  if(!allowed){$('rows').replaceChildren();$('counts').replaceChildren();}
+}
 async function loadRequests($){
   const r=await fetch(API(),{credentials:'same-origin',cache:'no-store'});
-  if(r.status===401){$('auth-status').textContent='강사 로그인이 필요합니다. 요청 정보는 로그인한 강사만 볼 수 있습니다.';$('auth-actions').hidden=false;$('pipeline').hidden=true;return;}
-  const d=await r.json();$('auth-status').textContent=`강사 세션 확인됨 · 요청 ${d.records.length}건`;$('auth-actions').hidden=true;$('pipeline').hidden=false;
+  if(!r.ok){setDeskAccess($,false);$('auth-status').textContent=[401,403].includes(r.status)?'강사 로그인이 필요합니다. 요청 정보는 인증된 강사 세션에서만 볼 수 있습니다.':'요청 정보를 확인하지 못했습니다. 다시 확인해 주세요.';$('auth-actions').hidden=false;return;}
+  const d=await r.json();if(d.ok!==true||!Array.isArray(d.records)||!Array.isArray(d.stages)||!d.counts)throw Error('invalid desk response');$('auth-status').textContent=`강사 세션 확인됨 · 요청 ${d.records.length}건`;$('auth-actions').hidden=true;setDeskAccess($,true);
   $('counts').replaceChildren(...d.stages.map(s=>{const p=document.createElement('span');p.className='pill'+(d.counts[s.id]?'':' off');p.textContent=`${s.label} ${d.counts[s.id]||0}`;return p;}));
   $('rows').replaceChildren(...d.records.map(rec=>{
     const f=rec.fields,tr=document.createElement('tr');
@@ -36,7 +41,7 @@ function init(){
   const $=id=>document.getElementById(id);
   renderOpportunities($);
   $('checklist').replaceChildren(...CHECKLIST.map(c=>{const li=document.createElement('li');li.textContent=c;return li;}));
-  $('recheck').addEventListener('click',()=>loadRequests($).catch(()=>{$('auth-status').textContent='확인 중 오류가 발생했습니다.';}));
-  fetch(SESSION(),{credentials:'same-origin',cache:'no-store'}).then(()=>loadRequests($)).catch(()=>{$('auth-status').textContent='세션을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.';$('auth-actions').hidden=false;});
+  $('recheck').addEventListener('click',()=>loadRequests($).catch(()=>{setDeskAccess($,false);$('auth-actions').hidden=false;$('auth-status').textContent='확인 중 오류가 발생했습니다.';}));
+  fetch(SESSION(),{credentials:'same-origin',cache:'no-store'}).then(()=>loadRequests($)).then(()=>{const target=location.hash.slice(1);if(['pipeline','opportunities','growth'].includes(target)&&!$(target).hidden)$(target).scrollIntoView({block:'start'});}).catch(()=>{setDeskAccess($,false);$('auth-status').textContent='세션을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.';$('auth-actions').hidden=false;});
 }
 if(typeof document!=='undefined')document.readyState==='loading'?document.addEventListener('DOMContentLoaded',init):init();
