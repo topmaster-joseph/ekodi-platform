@@ -203,7 +203,12 @@ alter table public.identity_challenges enable row level security;
 
 -- CI only: owner-managed access and CGMA tables read by the 20261215160000
 -- operator summary. Reproduce only referenced columns, without personal data.
-create table public.site_access_requests (site_key text, requested_at timestamptz);
+create table public.site_access_requests (
+  id uuid primary key, user_id uuid, email text, site_key text, tenant_id uuid,
+  requested_role public.app_role, status text, applicant_note text, admin_note text,
+  reviewed_by uuid, requested_at timestamptz, reviewed_at timestamptz,
+  requested_plan text, business_name text, contact_phone text, business_number text
+);
 create table public.cgma_assembly_2026 (id integer primary key, attendance jsonb);
 create table public.cgma_ai_edu_2026_applications (created_at timestamptz);
 create table public.cgma_festival_2026_booth (created_at timestamptz);
