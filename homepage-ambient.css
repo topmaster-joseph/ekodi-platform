@@ -712,13 +712,12 @@ button.dynamic-intent-card{
   html body:has(>main#platform)>.ekodi-home-merchant-disclosure{
     position:relative;z-index:1;margin:12px 0 0!important;font-size:14px;line-height:1.4;
   }
-  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__inner{padding:12px 8px calc(16px + env(safe-area-inset-bottom,0px))!important}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__inner{padding:10px 8px calc(10px + env(safe-area-inset-bottom,0px))!important}
   html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__heading{font-size:18px!important;margin:0 0 4px!important}
-  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__context,
-  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__fine{font-size:13px;line-height:1.4!important;margin:4px 0 8px!important}
-  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0}
-  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__facts>div:is(:nth-child(5),:nth-child(7)){grid-column:1/-1}
-  html body:has(>main#platform)>.ekodi-home-merchant-disclosure dt{font-size:12px;line-height:1.3!important}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__context{font-size:13px;line-height:1.4!important;margin:2px 0 6px!important}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__facts{grid-template-columns:minmax(0,1fr);gap:4px;margin:0}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__facts>div{grid-column:1/-1;display:grid;grid-template-columns:minmax(7.2rem,max-content) minmax(0,1fr);align-items:baseline;column-gap:6px;min-width:0}
+  html body:has(>main#platform)>.ekodi-home-merchant-disclosure dt{font-size:12px;line-height:1.3!important;margin:0!important}
   html body:has(>main#platform)>.ekodi-home-merchant-disclosure dd{font-size:14px;line-height:1.4!important}
   html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__links{gap:0 12px;margin:8px 0 0;padding-top:4px}
   html body:has(>main#platform)>.ekodi-home-merchant-disclosure .ekodi-home-merchant-disclosure__links a{display:inline-flex;align-items:center;min-height:44px;font-size:14px}
