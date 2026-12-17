@@ -50,5 +50,72 @@ export const practicePrompts={
 "research":["합성 연구초록의 주장: 소규모 설문에서 AI 활용과 업무 만족도의 상관이 관찰됐다. 주장·근거·한계·추가 검증을 표로 정리해.","상관관계를 인과로 단정하지 않고 실제 논문 출처를 확인하도록 했는가?"]};
 export function workbookText(c,a,level,minutes){const [prompt,check]=practicePrompts[c.id];return ["실습 워크북 · "+c.title,"대상: "+a+" / 수준: "+level+" / "+minutes+"분","1. 학습 목표: "+c.subject,"2. 실습 상황: "+audiences[a],"3. 예제 프롬프트 (합성 자료): "+prompt,"4. 직접 수행: "+c.exercise,"5. 산출물: "+c.output,"6. 결과 검토: "+check,"7. 재실습: 요구 조건을 한 가지 바꿔 답변을 비교하고 원본·출처를 확인한다.","8. 기록: 사용한 질문 / AI 결과 / 수정 사항 / 최종 산출물 / 추가 검증 사항","9. 강사 평가: 목표 적합성·사실성·실무 적용성·안전성 각 0~2점 (0 미충족, 1 일부, 2 충족), 개선점 한 가지 작성.","10. 실천 과제: 기관이 허용한 환경에서 개인정보 없는 새 예제로 적용한다."].join("\n")}
 
-function init(){const $=id=>document.getElementById(id),val=id=>$(id).value.trim();const a=$("audience"),t=$("topic");Object.keys(audiences).forEach(x=>a.add(new Option(x,x)));courses.forEach(x=>t.add(new Option(x.title,x.id)));const selected=()=>courses.find(x=>x.id===t.value)||courses[0],detail=()=>lessonText(selected(),a.value,$("level").value,Number($("duration").value));const draw=()=>{$("course").textContent=detail()};["audience","topic","level","duration"].forEach(id=>$(id).addEventListener("change",draw));draw();const out=$("output"),status=$("status");let filename="ekodi-education-draft";function sync(){const has=!!out.value.trim();["download","copy","print"].forEach(id=>$(id).disabled=!has);$("printContent").textContent=out.value}function show(s,name){out.value=s;filename=name;sync();status.textContent="초안 생성 완료 · 제출 전 내용을 검토하세요.";out.scrollIntoView({block:"center"});out.focus()}out.addEventListener("input",sync);function institution(){return "제안 기관: "+(val("organization")||"미정")+"\n예상 인원: "+(val("headcount")||"협의")+"명"}$("proposal").addEventListener("click",()=>show("에코디교육 맞춤형 교육 제안서 (초안)\n\n"+institution()+"\n\n1. 교육 목적\n기관별 직무에 필요한 AI 활용 역량과 책임 있는 활용 능력을 높인다.\n\n2. 교육과정\n"+detail()+"\n\n3. 운영 방식\n사전 수요 조사 → 실습 중심 교육 → 산출물 검토 → 만족도 및 후속 개선\n\n4. 강사 및 교육비\n강사 경력 증빙·교육일정·장소·강사수당·계약 조건은 기관과 협의 후 확정.\n\n5. 유의사항\n본 문서는 제안 초안이며 계약, 자격 인증 또는 교육 확정을 뜻하지 않습니다.","ekodi-proposal"));$("lesson").addEventListener("click",()=>show("강의계획서 (초안)\n\n"+institution()+"\n\n"+detail(),"ekodi-lesson"));$("workbook").addEventListener("click",()=>show(workbookText(selected(),a.value,$("level").value,Number($("duration").value)),"ekodi-workbook"));$("resume").addEventListener("click",()=>show("전문강사 이력서 (초안 · 증빙 확인 후 제출)\n\n성명: "+val("name")+"\n전문 분야: "+val("specialty")+"\n\n학력·자격\n"+(val("credentials")||"증빙 확인 후 입력")+"\n\n출강·교육 실적\n"+(val("experience")||"증빙 확인 후 입력")+"\n\n프로젝트·성과\n"+(val("projects")||"증빙 확인 후 입력")+"\n\n연락처: "+(val("contact")||"제출 시 입력"),"ekodi-instructor-cv"));$("request").addEventListener("click",()=>show("교육·출강 문의 (초안)\n\n"+institution()+"\n교육 희망 주제: "+selected().title+"\n교육 대상: "+a.value+"\n교육 시간: "+$("duration").value+"분\n희망 일시·장소: 협의\n담당자 연락처: 제출 시 입력\n요청 사항: 교육과정 구성 및 비용, 일정 협의\n\n본 문의는 아직 접수·발송되지 않았습니다.","ekodi-education-request"));$("download").addEventListener("click",()=>{const u=URL.createObjectURL(new Blob(["\ufeff"+out.value],{type:"text/plain;charset=utf-8"}));const link=document.createElement("a");link.href=u;link.download=filename+".txt";link.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(out.value);status.textContent="복사했습니다."}catch{out.focus();out.select();status.textContent="자동 복사 불가 · 선택된 문서를 직접 복사하세요."}});$("print").addEventListener("click",()=>{sync();window.print()})}
+
+/* The existing instructor cookie is the only source of this UI mode.
+   It does not identify an individual, grant roles, or authorize the desk API. */
+export function sessionMode(value){return value?.instructor===true?"instructor":value?.instructor===false?"public":"unknown"}
+function initTabs(){
+  const $=id=>document.getElementById(id);
+  const tabs=Array.from($("pro-tabs").querySelectorAll('[role="tab"]'));
+  const panels=tabs.map(t=>$(t.getAttribute("aria-controls")));
+  const output=$("document");
+  let active=null,studioTab=null,verified=false,mode="unknown",sequence=0;
+  const allowed=id=>tabs.some(t=>t.getAttribute("aria-controls")===id&&!t.hidden);
+  function select(id,{focus=false,scroll=false}={}){
+    active=allowed(id)?id:null;
+    const first=tabs.find(t=>!t.hidden);
+    for(const t of tabs){const chosen=t.getAttribute("aria-controls")===active;
+      t.setAttribute("aria-selected",String(chosen));t.tabIndex=chosen||(!active&&t===first)?0:-1;}
+    for(const panel of panels)panel.hidden=panel.id!==active;
+    output.hidden=!(active&&active===studioTab&&$("output").value.trim());
+    if(focus&&active)$(`tab-${active}`).focus();
+    if(scroll&&active)$(active).scrollIntoView({block:"start"});
+  }
+  function applyMode(next){
+    mode=next;
+    for(const element of document.querySelectorAll("[data-role-view]"))element.hidden=element.dataset.roleView!==mode;
+    $("return-instructor").hidden=!(verified&&mode==="public");
+    $("session-note").textContent=mode==="instructor"?"강사 인증 확인 · 운영 화면":mode==="public"?"공개 교육 안내":"강사 세션 확인 중…";
+    $("session-recovery").hidden=true;
+    if(active&&!allowed(active))select(null);else select(active);
+  }
+  function open(id,opts){if(allowed(id))select(id,opts);}
+  for(const t of tabs){
+    t.addEventListener("click",()=>open(t.getAttribute("aria-controls"),{scroll:true}));
+    t.addEventListener("keydown",event=>{
+      const visible=tabs.filter(x=>!x.hidden);let i=visible.indexOf(t);
+      if(event.key==="ArrowRight")i=(i+1)%visible.length;
+      else if(event.key==="ArrowLeft")i=(i+visible.length-1)%visible.length;
+      else if(event.key==="Home")i=0;
+      else if(event.key==="End")i=visible.length-1;
+      else return;
+      event.preventDefault();open(visible[i].getAttribute("aria-controls"),{focus:true});
+    });
+  }
+  for(const button of document.querySelectorAll("[data-open-tab]"))button.addEventListener("click",()=>open(button.dataset.openTab,{focus:true,scroll:true}));
+  $("switch-public").addEventListener("click",()=>applyMode("public"));
+  $("switch-instructor").addEventListener("click",()=>{if(verified)check();});
+  $("public-fallback").addEventListener("click",()=>applyMode("public"));
+  async function check(){
+    const current=++sequence;verified=false;applyMode("unknown");
+    try{
+      const r=await fetch(new URL("../study/live/unlock/session",location.href),{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});
+      if(!r.ok)throw Error("session status");
+      const next=sessionMode(await r.json());if(next==="unknown")throw Error("session format");
+      if(current!==sequence)return;
+      verified=next==="instructor";applyMode(next);
+      const target=location.hash.slice(1);
+      if(target&&allowed(target))open(target);
+    }catch{
+      if(current!==sequence)return;
+      $("session-note").textContent="강사 인증 상태를 확인하지 못했습니다.";
+      $("session-recovery").hidden=false;
+    }
+  }
+  $("session-retry").addEventListener("click",check);
+  select(null);void check();
+  return {revealDocument(origin){studioTab=origin==="resume"?"instructor":origin==="request"?"inquiry":"designer";open(studioTab);}};
+}
+
+function init(){const tabs=initTabs();const $=id=>document.getElementById(id),val=id=>$(id).value.trim();const a=$("audience"),t=$("topic");Object.keys(audiences).forEach(x=>a.add(new Option(x,x)));courses.forEach(x=>t.add(new Option(x.title,x.id)));const selected=()=>courses.find(x=>x.id===t.value)||courses[0],detail=()=>lessonText(selected(),a.value,$("level").value,Number($("duration").value));const draw=()=>{$("course").textContent=detail()};["audience","topic","level","duration"].forEach(id=>$(id).addEventListener("change",draw));draw();const out=$("output"),status=$("status");let filename="ekodi-education-draft";function sync(){const has=!!out.value.trim();if(!has)$("document").hidden=true;["download","copy","print"].forEach(id=>$(id).disabled=!has);$("printContent").textContent=out.value}function show(s,name){out.value=s;filename=name;sync();status.textContent="초안 생성 완료 · 제출 전 내용을 검토하세요.";tabs.revealDocument(name==="ekodi-instructor-cv"?"resume":name==="ekodi-education-request"?"request":"designer");out.scrollIntoView({block:"center"});out.focus()}out.addEventListener("input",sync);function institution(){return "제안 기관: "+(val("organization")||"미정")+"\n예상 인원: "+(val("headcount")||"협의")+"명"}$("proposal").addEventListener("click",()=>show("에코디교육 맞춤형 교육 제안서 (초안)\n\n"+institution()+"\n\n1. 교육 목적\n기관별 직무에 필요한 AI 활용 역량과 책임 있는 활용 능력을 높인다.\n\n2. 교육과정\n"+detail()+"\n\n3. 운영 방식\n사전 수요 조사 → 실습 중심 교육 → 산출물 검토 → 만족도 및 후속 개선\n\n4. 강사 및 교육비\n강사 경력 증빙·교육일정·장소·강사수당·계약 조건은 기관과 협의 후 확정.\n\n5. 유의사항\n본 문서는 제안 초안이며 계약, 자격 인증 또는 교육 확정을 뜻하지 않습니다.","ekodi-proposal"));$("lesson").addEventListener("click",()=>show("강의계획서 (초안)\n\n"+institution()+"\n\n"+detail(),"ekodi-lesson"));$("workbook").addEventListener("click",()=>show(workbookText(selected(),a.value,$("level").value,Number($("duration").value)),"ekodi-workbook"));$("resume").addEventListener("click",()=>show("전문강사 이력서 (초안 · 증빙 확인 후 제출)\n\n성명: "+val("name")+"\n전문 분야: "+val("specialty")+"\n\n학력·자격\n"+(val("credentials")||"증빙 확인 후 입력")+"\n\n출강·교육 실적\n"+(val("experience")||"증빙 확인 후 입력")+"\n\n프로젝트·성과\n"+(val("projects")||"증빙 확인 후 입력")+"\n\n연락처: "+(val("contact")||"제출 시 입력"),"ekodi-instructor-cv"));$("request").addEventListener("click",()=>show("교육·출강 문의 (초안)\n\n"+institution()+"\n교육 희망 주제: "+selected().title+"\n교육 대상: "+a.value+"\n교육 시간: "+$("duration").value+"분\n희망 일시·장소: 협의\n담당자 연락처: 제출 시 입력\n요청 사항: 교육과정 구성 및 비용, 일정 협의\n\n본 문의는 아직 접수·발송되지 않았습니다.","ekodi-education-request"));$("download").addEventListener("click",()=>{const u=URL.createObjectURL(new Blob(["\ufeff"+out.value],{type:"text/plain;charset=utf-8"}));const link=document.createElement("a");link.href=u;link.download=filename+".txt";link.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(out.value);status.textContent="복사했습니다."}catch{out.focus();out.select();status.textContent="자동 복사 불가 · 선택된 문서를 직접 복사하세요."}});$("print").addEventListener("click",()=>{sync();window.print()})}
 if(typeof document!=="undefined")init();
