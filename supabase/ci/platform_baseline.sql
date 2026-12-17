@@ -200,3 +200,16 @@ alter table public.store_members enable row level security;
 alter table public.orders enable row level security;
 alter table public.site_access_registry enable row level security;
 alter table public.identity_challenges enable row level security;
+
+-- CI only: owner-managed access and CGMA tables read by the 20261215160000
+-- operator summary. Reproduce only referenced columns, without personal data.
+create table public.site_access_requests (site_key text, requested_at timestamptz);
+create table public.cgma_assembly_2026 (id integer primary key, attendance jsonb);
+create table public.cgma_ai_edu_2026_applications (created_at timestamptz);
+create table public.cgma_festival_2026_booth (created_at timestamptz);
+create table public.cgma_festival_2026_coupon_merchant (created_at timestamptz, intake_source text);
+alter table public.site_access_requests enable row level security;
+alter table public.cgma_assembly_2026 enable row level security;
+alter table public.cgma_ai_edu_2026_applications enable row level security;
+alter table public.cgma_festival_2026_booth enable row level security;
+alter table public.cgma_festival_2026_coupon_merchant enable row level security;
