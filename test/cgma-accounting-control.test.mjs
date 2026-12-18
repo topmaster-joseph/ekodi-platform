@@ -163,9 +163,9 @@ test('unauthenticated and DB-less requests are refused', async () => {
 test('member page route and wiring', async () => {
   assert.ok(isCgmaAccountingMemberPath('/cgma/member/accounting/'));
   assert.ok(!isCgmaAccountingMemberPath('/cgma/member'));
-  const html = await cgmaAccountingMemberPage().text();
-  assert.match(html, /cgma-accounting-member\.js/);
-  assert.doesNotMatch(html, /<script>/, 'no inline script under PUBLIC_CSP');
+  const moved = cgmaAccountingMemberPage();
+  assert.equal(moved.status, 302, '수입·지출은 정회원 마이페이지 탭으로 보낸다');
+  assert.equal(moved.headers.get('location'), '/cgma/member/?tab=accounting');
   const site = readFileSync(new URL('../site-worker.js', import.meta.url), 'utf8');
   for (const asset of ['cgma-accounting-ui.js', 'cgma-accounting.css', 'cgma-accounting-member.js']) assert.ok(site.includes(`'/cgma/admin/assets/${asset}','/${asset}'`), asset);
   const admin = readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8');
