@@ -29,7 +29,7 @@ test('previous-year tab parses into view-only members in won, skipping title/hea
 
 test('list API returns the archive next to this year, and an archive failure never hides this year', () => {
   const src = readFileSync(new URL('../google-drive-storage-control.js', import.meta.url), 'utf8');
-  assert.match(src, /const \{members,archive\}=await cheonggyeListWithArchive\(env\); return json\(\{ok:true,scope:CHEONGGYE_SCOPE,members,archive,/);
+  assert.match(src, /const \{members,archive,duesYear,duesVerified\}=await cheonggyeListWithArchive\(env\); return json\(\{ok:true,scope:CHEONGGYE_SCOPE,members,archive,duesYear,duesVerified,/);
   assert.match(src, /const archive = await cheonggyeArchive\(snapshot\)\.catch\(error => \{ console\.error\('Cheonggye archive read failed', error\); return \[\]; \}\);/);
   assert.match(src, /previous:years\.slice\(1,4\)/);
 });

@@ -598,19 +598,30 @@ Deno.serve(async(req)=>{
       const contactPhone=clip(body?.contact_phone,40)||null;
       const businessNumber=clip(body?.business_number,40)||null;
       if(!site)return json(req,{error:"site_required"},400);
+      const cgmaJoin=site==="cgma"&&requestedRole==="member";
+      if(cgmaJoin){
+        if(tenantSlug!=="cheonggye"&&tenantSlug!=="cgma")return json(req,{error:"invalid_cgma_tenant"},400);
+        const {data:verified,error:identityError}=await auth.db.rpc("cgma_member_join_identity");
+        if(identityError||verified!==true)return json(req,{error:"identity_verification_required"},403);
+        const {data:member,error:memberError}=await auth.db.rpc("cgma_member_join_status");
+        if(memberError)throw memberError;
+        if(member?.state==="approved")return json(req,{ok:true,already_authorized:true,accountLinked:true});
+      }
       const {data:access}=await auth.db.rpc("current_site_access",{p_site_key:site});
       // A store registration (role store_owner/store_staff + 상호) is a separate request even for someone who is
       // already a member: "목록에 없는 점포 → 신규 점포 가입신청" (2026-12-08). Plain member requests keep the old rule.
       const storeRequest=site!=="marketing"&&requestedRole!=="member"&&!!businessName;
+      if(!cgmaJoin){
       if(site!=="marketing"&&!storeRequest&&(access?.status==="active"||access?.status==="pre_registered"))return json(req,{ok:true,already_authorized:true,access});
+      }
       const tenant=tenantSlug?await tenantBySlug(tenantSlug):null;
       if(tenantSlug&&!tenant)return json(req,{error:"tenant_not_found"},404);
       // Record the EKODI account's verified email so reviewers see the real person,
       // whichever login path this session came through.
       const requester=await ekodiAccount(auth.user.id).catch(()=>null);
-      const email=String(requester?.verified_emails?.[0]??auth.user.email??"").toLowerCase();
+      const email=String(cgmaJoin?(auth.user.email??""):(requester?.verified_emails?.[0]??auth.user.email??"")).toLowerCase();
       if(!email)return json(req,{error:"email_required"},400);
-      const relatedUserIds=await personAuthUserIds(auth.user.id);
+      const relatedUserIds=cgmaJoin?[auth.user.id]:await personAuthUserIds(auth.user.id);
       let q=admin.from("site_access_requests").select("id,status,requested_at,requested_plan,business_name").in("user_id",relatedUserIds).eq("site_key",site).eq("status","pending");
       q=tenant?.id?q.eq("tenant_id",tenant.id):q.is("tenant_id",null);
       if(storeRequest)q=q.eq("requested_role",requestedRole).eq("business_name",businessName);
@@ -673,7 +684,12 @@ Deno.serve(async(req)=>{
       const site=clip(requestUrl.searchParams.get("site"),60),tenantSlug=clip(requestUrl.searchParams.get("tenant"),80);
       if(!site)return json(req,{error:"site_required"},400);
       const tenant=tenantSlug?await tenantBySlug(tenantSlug):null;
-      const reviewer=await tenantReviewerAuthorization(auth.user.id,tenant?.id??null);
+      let reviewer=await tenantReviewerAuthorization(auth.user.id,tenant?.id??null);
+      if(site==="cgma"&&tenant?.id==="c1b26bcc-05f8-4392-b665-ec5c44008e91"){
+        const {data:allowed,error}=await auth.db.rpc("cgma_member_manager_context");
+        if(error||allowed!==true)return json(req,{error:"reviewer_required"},403);
+        reviewer={allowed:true,roles:["cgma_member_manager"],authority:"tenant",role:"cgma_member_manager"};
+      }
       await observeAccessTrustShadow({subjectId:auth.user.id,workspaceId:tenant?.id??null,site,action:"pending.read",risk:"medium",legacyAllowed:reviewer.allowed,roles:reviewer.roles});
       if(!reviewer.allowed)return json(req,{error:"reviewer_required"},403);
       let q=admin.from("site_access_requests").select("id,user_id,email,site_key,tenant_id,requested_role,requested_plan,status,business_name,contact_phone,business_number,applicant_note,requested_at").eq("site_key",site).eq("status","pending").order("requested_at");
@@ -688,6 +704,19 @@ Deno.serve(async(req)=>{
       if(!id||!decision)return json(req,{error:"request_and_decision_required"},400);
       const {data:row}=await admin.from("site_access_requests").select("*").eq("id",id).maybeSingle();
       if(!row||row.status!=="pending")return json(req,{error:"request_not_pending"},400);
+      if(row.site_key==="cgma"&&row.requested_role==="member"){
+        if(row.tenant_id!=="c1b26bcc-05f8-4392-b665-ec5c44008e91")return json(req,{error:"invalid_cgma_tenant"},400);
+        const {data:allowed,error:managerError}=await auth.db.rpc("cgma_member_manager_context");
+        if(managerError||allowed!==true)return json(req,{error:"reviewer_required"},403);
+        if(decision==="approved"){
+          const {data,error}=await auth.db.rpc("cgma_member_join_review",{p_request:id,p_method:body?.verification_method??"",p_confirmed:body?.membership_confirmed===true,p_note:note??""});
+          if(error)return json(req,{error:String(error.message||"membership_verification_failed")},error.code==="42501"?403:409);
+          return json(req,{ok:true,...data,tenant:null,store:null});
+        }
+        const {error}=await admin.from("site_access_requests").update({status:"rejected",admin_note:note,reviewed_by:auth.user.id,reviewed_at:new Date().toISOString()}).eq("id",id).eq("status","pending");
+        if(error)throw error;
+        return json(req,{ok:true,status:"rejected"});
+      }
       const reviewer=await tenantReviewerAuthorization(auth.user.id,row.tenant_id);
       await observeAccessTrustShadow({subjectId:auth.user.id,workspaceId:row.tenant_id??null,site:clip(row.site_key,60),action:"review",risk:"high",legacyAllowed:reviewer.allowed,roles:reviewer.roles});
       if(!reviewer.allowed)return json(req,{error:"reviewer_required"},403);
@@ -724,6 +753,17 @@ Deno.serve(async(req)=>{
       return json(req,{ok:true,status:decision,tenant:tenant?{id:tenant.id,slug:tenant.slug,name:tenant.name}:null,store:store?{id:store.id,slug:store.slug,name:store.name}:null});
     }
 
+    if(req.method==="GET"&&path==="/cgma/membership-bindings"){
+      const {data,error}=await auth.db.rpc("cgma_member_join_list");
+      if(error)return json(req,{error:"reviewer_required"},403);
+      return json(req,{members:data??[]});
+    }
+    if(req.method==="POST"&&path==="/cgma/membership-revoke"){
+      const body=await req.json();
+      const {data,error}=await auth.db.rpc("cgma_member_join_revoke",{p_person:clip(body?.person_id,80),p_reason:clip(body?.reason,500)});
+      if(error)return json(req,{error:String(error.message||"membership_revoke_failed")},error.code==="42501"?403:409);
+      return json(req,{ok:true,...data});
+    }
     return json(req,{error:"not_found"},404);
   }catch(error){
     console.error("access-api",error);

@@ -199,7 +199,7 @@ export async function handleCgmaCheckin(request, env, deps) {
     let roster = [], rosterError = '';
     try { roster = await loadRoster(deps, url.searchParams.get('fresh') === '1'); } catch (error) { rosterError = '정회원 명단을 불러오지 못했습니다.'; console.error('CGMA checkin admin roster failed', error?.message || error); }
     const checked = new Set(records.filter(r => r.kind === 'member').map(r => String(r.memberNo)));
-    return reply({ ok:true, event:publicEvent(event), records, rosterError,
+    return reply({ ok:true, event:publicEvent(event), records, rosterError, attendanceSummary: attendanceSummary(roster, records, rosterError),
       members:roster.map(r => ({ no:r.no, store:r.store, name:r.name, hasPhone:r.phones.length > 0, checked:checked.has(String(r.no)) })) });
   }
   m = rest.match(/^\/events\/([a-z0-9-]+)\/manual$/);
@@ -221,4 +221,22 @@ export async function handleCgmaCheckin(request, env, deps) {
     return reply({ ok:true, deleted:Number(result?.meta?.changes || 0) });
   }
   return reply({ error:'출석 API 경로를 찾을 수 없습니다.', code:'CGMA_CHECKIN_NOT_FOUND' }, 404);
+}
+
+export function attendanceSummary(roster, records, rosterError = false) {
+  const ids = new Map(roster.map(m => [String(m.no ?? '').trim(), m]));
+  if (rosterError || !ids.size || ids.has('') || ids.size !== roster.length) return null;
+  const checked = new Set();
+  let review = 0, duplicates = 0;
+  for (const row of records) {
+    if (row.kind !== 'member') continue;
+    const key = String(row.memberNo ?? '').trim();
+    const member = ids.get(key);
+    if (!member || !['phone','manual'].includes(row.method) ||
+        !normalizeKey(member.store) || normalizeKey(member.store) !== normalizeKey(row.store) ||
+        normalizeKey(member.name) !== normalizeKey(row.name)) { review++; continue; }
+    if (checked.has(key)) duplicates++;
+    checked.add(key);
+  }
+  return {count:checked.size, total:ids.size, review, duplicates, asOf:new Date().toISOString()};
 }

@@ -100,6 +100,10 @@ async function accountingSession(request, env, deps) {
         if (deps.adminRoles.has(workspaceRole)) return { session:{ email:String(user.email).toLowerCase(), role:'manager', workspaceRole } };
         // 상인회 공간에서는 일반 회원 역할이어도 EKODI 최고관리자(회장)면 총무·임원과 같이 바로 입력·수정한다.
         const admin = await deps.adminSession(request, env).catch(() => ({}));
+        if (!admin?.session && env.CGMA_DELIBERATION_AUTHORITY_ENABLED==='true') {
+          const grade=await deps.memberGrade(request,env);
+          if(grade!=='regular')return {response:deps.json({authenticated:true,error:grade==='associate'?'당해연도 회비 납부 기록이 없어 준회원입니다.':'정회원 자격을 확인할 수 없습니다.',code:'CGMA_ACCOUNTING_MEMBER_REQUIRED'},grade==='associate'?403:503)};
+        }
         return { session:{ email:String(user.email).toLowerCase(), role:admin?.session ? 'manager' : 'member', workspaceRole } };
       }
     } catch (error) {

@@ -1,3 +1,10 @@
+import {annualDuesYear,parseAnnualDues,rosterDuesGrade,gradeForDues} from './cgma-annual-dues.mjs';
+import {createCgmaDeliberationStorageAuthority,DELIBERATION_AUTHORITY_PATH} from './cgma-deliberation-storage-authority.mjs';
+import { handleRosterSelfHttp, ROSTER_SELF_PATH } from './cgma-member-roster-http.mjs';
+import { createRosterSelfService } from './cgma-member-roster-self.mjs';
+import { createRosterLinkStore } from './cgma-member-roster-link-store.mjs';
+import { createRosterProof, normalizeRosterInput } from './cgma-member-roster-proof.mjs';
+import { parseActiveRoster, normalizeText } from './cgma-member-roster-match.mjs';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
@@ -459,6 +466,63 @@ async function cheonggyeAccess(env) {
     return { row:fresh, access };
   }
 }
+// Disabled until the official CGMA release verifies reviewer authority,
+// the D1 migration, identity link approval and the assembly RSVP server boundary.
+async function createCheonggyeRosterSelfService(request, env) {
+  const token=cheonggyeBearerToken(request);
+  if(!token || token.split('.').length!==3) return createRosterSelfService({identity:async()=>null});
+  const proofSecret=String(env.STORAGE_CREDENTIAL_KEY||'');
+  if(proofSecret.length<32||!env.DB) throw new Error('roster_self_unavailable');
+  const proof=await createRosterProof(await sha256(proofSecret));
+  let cachedIdentity;
+  const identity=async()=>{
+    if(cachedIdentity!==undefined)return cachedIdentity;
+    try{
+      const user=await cheonggyeSupabaseJson('/auth/v1/user',token,env);
+      const record=await cheonggyeSupabaseJson('/rest/v1/rpc/current_ekodi_identity',token,env,{method:'POST',body:'{}'});
+      cachedIdentity=record?.auth_user_id===user?.id&&record?.authenticated===true&&record?.canonical===true?record:null;
+      return cachedIdentity;
+    }catch(error){if(error?.status===401||error?.status===403){cachedIdentity=null;return null;}throw error;}
+  };
+  return createRosterSelfService({
+    identity,
+    joinStatus:()=>cheonggyeSupabaseJson('/rest/v1/rpc/cgma_member_join_status',token,env,{method:'POST',body:'{}'}),
+    joinGrade:async subject=>gradeForDues(await cheonggyeAnnualDues(env),subject),
+    membershipGrade:async(who,record,row)=>{
+      if(record.auth_user_id!==who.auth_user_id)return 'review_required';
+      const status=await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_member_join_status',token,env,{method:'POST',body:'{}'});
+      if(status?.state==='blocked'||status?.state==='unverified')return 'review_required';
+      if(!['approved','unlinked'].includes(status?.state))throw Error('join_status_unavailable');
+      return gradeForDues(await cheonggyeAnnualDues(env),status.state==='approved'?status.feeSubject:row);
+    },
+    store:createRosterLinkStore(env.DB),
+    normalize:normalizeRosterInput,
+    proof,
+    rows:async()=>{
+      const {access}=await cheonggyeAccess(env);
+      const data=await sheetsFetch(access,`/${CHEONGGYE_SPREADSHEET_ID}/values/${sheetRange('A:I')}?majorDimension=ROWS`);
+      return parseActiveRoster(data.values);
+    },
+    storeAllowed:async(id,row)=>{
+      if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return false;
+      const params=new URLSearchParams({select:'id,tenant_id,name,is_published',is_published:'eq.true',id:'eq.'+id,tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',limit:'2'});
+      const stores=await cheonggyeSupabaseJson('/rest/v1/stores?'+params,token,env);
+      return Array.isArray(stores)&&stores.length===1&&stores[0].id===id&&stores[0].is_published===true&&stores[0].tenant_id==='c1b26bcc-05f8-4392-b665-ec5c44008e91'&&normalizeText(stores[0].name)===row.store;
+    },
+    resolveStore:async(row)=>{
+      const params=new URLSearchParams({select:'id,name',tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',is_published:'eq.true',limit:'1000'});
+      const stores=await cheonggyeSupabaseJson('/rest/v1/stores?'+params,token,env);
+      if(!Array.isArray(stores)||stores.length>=1000)return null;
+      const matches=stores.filter(x=>normalizeText(x.name)===row.store);
+      return matches.length===1?matches[0].id:null;
+    },
+    // No legacy admin, global admin or canonical-person fallback. Specific current-office
+    // login binding must be independently approved and active in the authoritative DB.
+    authorizeReviewer:async()=>env.CGMA_ROSTER_REVIEW_ENABLED==='true'&&await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_roster_review_authority',token,env,{method:'POST',body:'{}'})===true,
+    targetActive:async(user,person)=>await cheonggyeSupabaseJson('/rest/v1/rpc/cgma_roster_review_target',token,env,{method:'POST',body:JSON.stringify({p_user:user,p_person:person})})===true
+  });
+}
+
 // 청계면상인회 정회원 명단: 원본은 총무가 관리하는 연도 탭(예: '26년', 회비납부순 · 연번/일자/상호/이름/금액/비고, 5~124행).
 // 관리자 화면은 이 원본 탭을 직접 읽고 쓴다. '웹관리' 탭은 업종을 더한 동기 사본(연번·가입일·업종·상호·성명·비고)으로,
 // 원본이 바뀌면 다음 조회 때 자동으로 맞춘다. 연번(A열)과 소계 수식(4행)은 건드리지 않는다.
@@ -588,6 +652,12 @@ async function cheonggyeAudit(env, session, action, memberNo, detail = '') {
     catch(error) { console.error('Cheonggye D1 audit unavailable; R2 audit retained',error); }
   }
 }
+async function cheonggyeAnnualDues(env) {
+  const year=annualDuesYear(),{access}=await cheonggyeAccess(env);
+  const range=encodeURIComponent(`'${String(year).slice(-2)}년'!A:F`);
+  const data=await sheetsFetch(access,`/${CHEONGGYE_SPREADSHEET_ID}/values/${range}?majorDimension=ROWS`);
+  return parseAnnualDues(data.values,year);
+}
 async function cheonggyeList(env, access = null) {
   const snapshot = await cheonggyeSnapshot(env, access);
   if (cheonggyeMirrorStale(snapshot)) await cheonggyeWrite(snapshot).catch(error => console.error('Cheonggye mirror sync failed', error));
@@ -596,10 +666,14 @@ async function cheonggyeList(env, access = null) {
 async function cheonggyeListWithArchive(env) {
   const snapshot = await cheonggyeSnapshot(env);
   if (cheonggyeMirrorStale(snapshot)) await cheonggyeWrite(snapshot).catch(error => console.error('Cheonggye mirror sync failed', error));
-  const members = snapshot.members.map(({ sheetRow, ...member }) => ({ ...member, sheet:snapshot.original.title }));
+  let dues=null;try{dues=await cheonggyeAnnualDues(env)}catch{}
+  const members = snapshot.members.map(({ sheetRow, ...member }) => {
+    const matches=snapshot.mirror.filter(r=>normalizeText(r.store)===normalizeText(member.store)&&normalizeText(r.name)===normalizeText(member.name));
+    return {...member,sheet:snapshot.original.title,membership:rosterDuesGrade(dues,{...member,status:matches.length===1?matches[0].status:''})};
+  });
   // 지난 연도 탭을 못 읽어도 올해 명단은 그대로 보여 준다.
   const archive = await cheonggyeArchive(snapshot).catch(error => { console.error('Cheonggye archive read failed', error); return []; });
-  return { members, archive };
+  return { members, archive, duesYear:annualDuesYear(),duesVerified:Boolean(dues) };
 }
 async function cheonggyeAppend(env, member, access = null) {
   const snapshot = await cheonggyeSnapshot(env, access);
@@ -823,12 +897,49 @@ async function autoActivatePrimary(env,id){
 export const cheonggyeMemberSheetOps = Object.freeze({ list:cheonggyeList, create:cheonggyeAppend, update:cheonggyeUpdate, remove:cheonggyeDelete, normalize:normalizeMember });
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
+  if (url.hostname==='storage.internal' && (url.pathname === DELIBERATION_AUTHORITY_PATH || url.pathname.startsWith(DELIBERATION_AUTHORITY_PATH+'/'))) {
+    // Existing Storage service and approval source; no separate member database.
+    if (env.CGMA_DELIBERATION_AUTHORITY_ENABLED!=='true'||env.CGMA_ROSTER_SELF_ENABLED!=='true'||!env.DB) return json({error:'AUTHORITY_UNAVAILABLE'},503);
+    const token=cheonggyeBearerToken(request);
+    if(!token||token.split('.').length!==3)return json({error:'AUTH_REQUIRED'},401);
+    const proofSecret=String(env.STORAGE_CREDENTIAL_KEY||'');
+    if(proofSecret.length<32)return json({error:'AUTHORITY_UNAVAILABLE'},503);
+    const proof=await createRosterProof(await sha256(proofSecret));
+    const rpc=(name,body={})=>cheonggyeSupabaseJson('/rest/v1/rpc/'+name,token,env,{method:'POST',body:JSON.stringify(body)});
+    const session=async()=>{try{return await rpc('cgma_deliberation_session_context')}catch(e){if(e?.status===401||e?.status===403)return null;throw e}};
+    const links=createRosterLinkStore(env.DB);
+    const authority=createCgmaDeliberationStorageAuthority({
+      session,
+      loadDues:()=>cheonggyeAnnualDues(env),
+      joinStatus:()=>rpc('cgma_member_join_status'),
+      joinDecisions:()=>rpc('cgma_member_join_decisions'),
+      findLink:p=>links.find(p),
+      listLinks:async()=>{const r=await env.DB.prepare("SELECT person_id,auth_user_id,tenant,state,proof,roster_no,store_id,reviewer_id FROM cgma_roster_links WHERE tenant='cheonggye' AND state='approved' LIMIT 1001").all();if(!Array.isArray(r?.results))throw Error('roster_unavailable');return r.results},
+      proof,
+      loadRows:async()=>{const {access}=await cheonggyeAccess(env);const data=await sheetsFetch(access,`/${CHEONGGYE_SPREADSHEET_ID}/values/${sheetRange('A:I')}?majorDimension=ROWS`);return data.values},
+      storeAllowed:async(id,row)=>{const params=new URLSearchParams({select:'id,tenant_id,name,is_published',is_published:'eq.true',id:'eq.'+id,tenant_id:'eq.c1b26bcc-05f8-4392-b665-ec5c44008e91',limit:'2'});const stores=await cheonggyeSupabaseJson('/rest/v1/stores?'+params,token,env);return Array.isArray(stores)&&stores.length===1&&stores[0].id===id&&stores[0].is_published===true&&stores[0].tenant_id==='c1b26bcc-05f8-4392-b665-ec5c44008e91'&&normalizeText(stores[0].name)===row.store},
+      targetActive:async(user,person)=>await rpc('cgma_deliberation_roster_target',{p_user:user,p_person:person})===true
+    });
+    return authority(request);
+  }
   if (!url.pathname.startsWith(BASE)) return null;
+  if (url.pathname === ROSTER_SELF_PATH || url.pathname === ROSTER_SELF_PATH+'/review') {
+    return handleRosterSelfHttp(request,{
+      enabled:env.CGMA_ROSTER_SELF_ENABLED==='true',
+      serviceFactory:()=>createCheonggyeRosterSelfService(request,env)
+    });
+  }
   // 청계면상인회 수입·지출(예결산) — 정회원 열람 + 총무 수정, 원본은 에코디 DB(cgma_acc_*).
   if (url.pathname.startsWith(`${BASE}${CGMA_ACCOUNTING_PATH}`)) {
     return handleCgmaAccounting(request, env, {
       base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+      memberGrade:async(req,env)=>{
+        const internal=new Request('https://storage.internal'+DELIBERATION_AUTHORITY_PATH+'/own-roster',{headers:{authorization:req.headers.get('authorization')||''}});
+        const result=await handleGoogleDriveStorageControl(internal,env);
+        if(!result?.ok)return 'review_required';
+        const d=await result.json();return d.verified===true?d.membership:'review_required';
+      },
       // 원본 구글시트 동기화: 정회원 명단과 같은 에코디 기본 Google 연결로 읽고 쓴다.
       sheetsAccess:async workerEnv => (await cheonggyeAccess(workerEnv)).access,
     });
@@ -941,7 +1052,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
   catch(error) { console.error('Storage admin session check failed',error); return json({error:'Storage admin authentication unavailable',code:'STORAGE_AUTH_UNAVAILABLE'},503); }
   if (!auth.session) return auth.response;
   if (url.pathname === `${BASE}/cheonggye-members` && request.method === 'GET') {
-    try { const {members,archive}=await cheonggyeListWithArchive(env); return json({ok:true,scope:CHEONGGYE_SCOPE,members,archive,count:members.length,source:'google-sheets',sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,original:members[0]?.sheet||'',checkedAt:new Date().toISOString()},200,auth.response.headers); }
+    try { const {members,archive,duesYear,duesVerified}=await cheonggyeListWithArchive(env); return json({ok:true,scope:CHEONGGYE_SCOPE,members,archive,duesYear,duesVerified,count:members.length,source:'google-sheets',sourceUrl:`https://docs.google.com/spreadsheets/d/${CHEONGGYE_SPREADSHEET_ID}/edit`,original:members[0]?.sheet||'',checkedAt:new Date().toISOString()},200,auth.response.headers); }
     catch(error){console.error('Cheonggye member list failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'청계면상인회 Google Sheet를 읽을 수 없습니다.',code:'CHEONGGYE_SHEET_READ_FAILED'},502,auth.response.headers);}
   }
   if (url.pathname === `${BASE}/cheonggye-members` && request.method === 'POST') {

@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRosterLinkStore} from '../cgma-member-roster-link-store.mjs';
+const sqlite=await import('node:sqlite').catch(()=>null);
+const person='11111111-1111-4111-8111-111111111111', other='22222222-2222-4222-8222-222222222222', reviewer='33333333-3333-4333-8333-333333333333', shop='44444444-4444-4444-8444-444444444444';
+const proof='v1:'+'a'.repeat(64);
+function setup(){const db=new sqlite.DatabaseSync(':memory:');db.exec(readFileSync(new URL('../migrations/202612011330_cgma_roster_links.sql',import.meta.url),'utf8'));let time=1700000000000,n=0;const D1={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:async()=>stmt.get(...args)||null,run:async()=>({meta:{changes:stmt.run(...args).changes}})}}}}};const s=createRosterLinkStore(D1,{now:()=>time,version:()=>String(++n)});return {s,db,tick:ms=>time+=ms};}
+async function approve(s,id=person,extra={}){const old=await s.find(id);return s.approve({personId:id,version:old.version,proof,rosterNo:'1',storeId:shop,reviewerId:reviewer,reviewMethod:'registered_contact',...extra});}
+const opts={skip:sqlite?false:'Node SQLite runtime unavailable; requires Node >=22.13'};
+test('submission records proof only, rate limit resets',opts,async()=>{const {s,tick,db}=setup();try{for(let i=0;i<5;i++)assert.equal(await s.submit(person,person,proof),'pending');assert.equal(await s.submit(person,person,proof),'limited');tick(3600000);assert.equal(await s.submit(person,person,proof),'pending');const r=await s.find(person);assert.equal(r.attempts,1);assert.ok(!('phone' in r));}finally{db.close()}});
+test('approval requires independent method and exact version; approved cannot be overwritten',opts,async()=>{const {s,db}=setup();try{await s.submit(person,person,proof);assert.equal(await approve(s,person,{reviewMethod:'match_only'}),false);assert.equal(await approve(s,person,{version:'stale'}),false);assert.equal(await approve(s),true);assert.equal(await s.submit(person,person,proof),'already_approved');assert.equal(db.prepare('SELECT count(*) AS n FROM cgma_roster_link_audit').get().n,2);}finally{db.close()}});
+test('duplicate active roster row and proof rejected; revocation releases link',opts,async()=>{const {s,db}=setup();try{await s.submit(person,person,proof);await s.submit(other,other,proof);assert.equal(await approve(s),true);assert.equal(await approve(s,other),false);assert.equal(await s.revoke({personId:person,version:(await s.find(person)).version,reviewerId:reviewer}),true);assert.equal(await approve(s,other),true);}finally{db.close()}});
+test('expired claims fail closed',opts,async()=>{const {s,tick,db}=setup();try{await s.submit(person,person,proof);tick(8*86400000);assert.equal(await approve(s),false);}finally{db.close()}});
