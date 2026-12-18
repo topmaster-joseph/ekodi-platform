@@ -115,6 +115,35 @@ function applyGuide() {
   $('#conversationTitle').textContent = `${topic}에서 말씀으로`;
 }
 
+// The shared reading plan API is the sole source for the daily references.
+async function loadDailyReadingPlan() {
+  const status = $('#dailyReadingStatus');
+  const list = $('#dailyReadingList');
+  if (!status || !list) return;
+  try {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul';
+    const response = await fetch(BASE_PATH + '/api/bible/plans/mccheyne/today?tz=' + encodeURIComponent(timezone), { cache: 'no-store' });
+    if (!response.ok) throw new Error('reading_plan_unavailable');
+    const plan = await response.json();
+    if (!Array.isArray(plan.readings)) throw new Error('invalid_reading_plan');
+    if (plan.catchUp) {
+      status.textContent = '오늘은 놓친 말씀을 다시 읽는 날입니다.';
+      return;
+    }
+    if (!plan.readings.length || plan.readings.some(reading => typeof reading.label !== 'string' || !reading.label)) throw new Error('invalid_readings');
+    list.replaceChildren(...plan.readings.map(reading => {
+      const item = document.createElement('li');
+      item.textContent = reading.label;
+      return item;
+    }));
+    list.hidden = false;
+    status.textContent = plan.date + ' · 맥체인 읽기표';
+  } catch {
+    list.hidden = true;
+    status.textContent = '읽기표를 열어 오늘의 본문을 확인해 주세요.';
+  }
+}
+
 async function loadToday() {
   applyGuide();
   if (!enabled) return;
@@ -468,6 +497,7 @@ const pathParts = location.pathname.split('/').filter(Boolean);
 const initial = pathParts[0] === 'bible' ? pathParts[1] : pathParts[0];
 const initialView = initial === 'search' ? 'reader' : initial;
 showView(['reader', 'conversation', 'journey', 'together'].includes(initialView) ? initialView : 'today', false);
+void loadDailyReadingPlan();
 await loadToday();
 if (enabled) {
   try { await handoff(); } catch (error) { console.error('bible auth handoff', error); }
