@@ -54,7 +54,7 @@ test('search filter and word export',()=>{
   assert.equal(apiUrl('status?no=1','https://ekodi.kr/edu/pro/request/'),'https://ekodi.kr/edu/pro/api/requests/status?no=1');
 });
 test('opportunities: closed vs open, dedupe key, sources registry',()=>{
-  assert.equal(noticeStatus({deadline:'2026-11-20'},'2026-12-08'),'마감');assert.equal(noticeStatus({deadline:'2027-01-10'},'2026-12-08'),'모집 중');assert.equal(noticeStatus({deadline:'확인필요'}),'확인필요');
+  assert.equal(noticeStatus({deadline:'2026-11-20'},'2026-12-08'),'마감');assert.equal(noticeStatus({deadline:'2027-01-10'},'2026-12-08'),'확인필요');assert.equal(noticeStatus({deadline:'2027-01-10',verified:true,kind:'instructor',source:'https://example.go.kr/notice'},'2026-12-08'),'모집 중');assert.equal(noticeStatus({deadline:'확인필요'}),'확인필요');
   assert.equal(new Set(NOTICES.map(noticeKey)).size,NOTICES.length);
   for(const n of NOTICES){assert.match(n.source,/^https:\/\//);assert.ok(n.sourceNote);}
   assert.ok(SOURCES.some(s=>s.region==='무안군')&&SOURCES.some(s=>s.region==='목포시')&&SOURCES.some(s=>s.region==='전라남도'));
@@ -113,7 +113,7 @@ test('pages exist, link each other, no inline scripts/styles, desk is noindex, p
 test('client code has no leading-slash string literals that the /edu mount would rewrite',()=>{
   // canonical-surface-router prefixRootLiterals turns '/x' into '/edu/x' inside served JS: that broke
   // the status lookup ('/status') and the desk stage save ('/stage') on 2026-12-08.
-  for(const f of ['request/request.js','desk/desk.js','programs/programs.js','joseph/joseph.js','package-docs.js','catalog-data.js','opportunities.js','joseph/profile-data.js']){
+  for(const f of ['request/request.js','desk/desk.js','programs/programs.js','joseph/joseph.js','package-docs.js','catalog-data.js','opportunities.js','priority-response.js','joseph/profile-data.js']){
     const s=readFileSync(new URL('../education/pro/'+f,import.meta.url),'utf8');
     const bad=[...s.matchAll(/(["'`])\/(?!\/)([^"'`\r\n]*)\1/g)].map(m=>m[0]).filter(x=>!x.slice(1).startsWith('/edu/'));
     assert.deepEqual(bad,[],f);
@@ -144,4 +144,20 @@ test('every education-*.js module bundled by the Education Worker counts as an E
   const mods=[...w.matchAll(/from '\.\/(education-[a-z0-9-]+\.js)'/g)].map(m=>m[1]);
   assert.ok(mods.length>=5);
   for(const m of mods){assert.ok(EDUCATION_RELEASE_PATHS.has(m),m);assert.ok(educationReleaseChanged([m]),m);}
+});
+
+test('notice status excludes learner recruitment and respects Korean deadline time',()=>{
+ const n={deadline:'2026-12-17',verified:true,kind:'instructor',source:'https://example.go.kr/notice',deadlineTime:'18:00'};
+ assert.equal(noticeStatus(n,'2026-12-17T08:59:59Z'),'모집 중');
+ assert.equal(noticeStatus(n,'2026-12-17T09:00:00Z'),'마감');
+ assert.equal(noticeStatus({...n,deadlineTime:undefined},'2026-12-17T08:00:00Z'),'마감시간 확인필요');
+ assert.equal(noticeStatus({...n,kind:'learner'},'2026-12-17'),'제외');
+ assert.equal(noticeStatus({...n,verified:false},'2026-12-17'),'확인필요');
+});
+
+import {PRIORITY_REVIEWED_AT,PRIORITIES,priorityDraft} from '../education/pro/priority-response.js';
+test('reviewed priority proposals remain separate from active recruitment and use valid studio presets',()=>{
+ assert.equal(PRIORITY_REVIEWED_AT,'2026-12-18');assert.equal(PRIORITIES[0].id,'mnu-cec');assert.equal(PRIORITIES[0].plan.length,12);assert.equal(new Set(PRIORITIES.map(p=>p.id)).size,PRIORITIES.length);
+ for(const p of PRIORITIES){assert.match(p.source,/^https:\/\//);assert.doesNotMatch(p.status,/^모집 중$/);assert.ok(p.checks.length>=3);assert.ok(programs.some(x=>x.id===p.studio.program));assert.ok(audiences.some(x=>x.id===p.studio.audience));assert.ok(durations.some(x=>x.id===p.studio.duration));assert.ok(levels.some(x=>x.id===p.studio.level));const d=priorityDraft(p);assert.match(d,/발송하지 않음/);assert.match(d,/증빙 원본/);assert.match(d,/별도 협의/);assert.ok(d.includes(p.source));}
+ const desk=readFileSync(new URL('../education/pro/desk/index.html',import.meta.url),'utf8');assert.match(desk,/<section id="priority" hidden>/);
 });

@@ -17,13 +17,23 @@ export const SOURCES=Object.freeze([
 ]);
 // fit: 정찬균 강사 전문분야(생성형 AI 실무·소상공인·지역사회·교육설계) 기준 0~3.
 export const NOTICES=Object.freeze([
-{title:'디지털배움터 강사/보조강사 모집(전남 전 지역)',org:'(주)에스엘아이평생교육원',region:'전라남도',posted:'2026-11-05',deadline:'2026-11-20',eligibility:'초대졸 이상, 신입/경력(상세 원공고 확인필요)',documents:'확인필요',source:'https://job.incruit.com/jobdb_info/jobpost.asp?job=2611050001845',sourceNote:'민간 채용사이트 게시 — 운영기관 원공고 확인필요',fit:3},
-{title:'2026년 AI 전문강사 양성과정 교육생 모집 (곡성군·전남과학대)',org:'곡성군',region:'전라남도',posted:'2026-09-17',deadline:'2026-09-30',eligibility:'15명 모집, 수료 후 유급 강의 연계(보도 기준)',documents:'확인필요',source:'https://news.mtn.co.kr/news-detail/2026091710322928521',sourceNote:'언론 보도 — 곡성군 원공고 확인필요',fit:2},
-{title:'국립목포해양대학교 평생교육원 2026학년도 1학기 신규 교육과정(강사) 공개모집',org:'국립목포해양대학교 평생교육원',region:'목포시',posted:'확인필요',deadline:'2026-01-09',eligibility:'선박·해양 관련 분야',documents:'방문·우편 접수(원공고)',source:'https://www.mmu.ac.kr/upload/board/214/eoer/ll/er/main/7cc0d36625ea4a71b27c77319c971f2a.pdf',sourceNote:'기관 원공고(PDF)',fit:0}
+{kind:'instructor',verified:false,title:'디지털배움터 강사/보조강사 모집(전남 전 지역)',org:'(주)에스엘아이평생교육원',region:'전라남도',posted:'2026-11-05',deadline:'2026-11-20',eligibility:'초대졸 이상, 신입/경력(상세 원공고 확인필요)',documents:'확인필요',source:'https://job.incruit.com/jobdb_info/jobpost.asp?job=2611050001845',sourceNote:'민간 채용사이트 게시 — 운영기관 원공고 확인필요',fit:3},
+{kind:'learner',verified:false,title:'2026년 AI 전문강사 양성과정 교육생 모집 (곡성군·전남과학대)',org:'곡성군',region:'전라남도',posted:'2026-09-17',deadline:'2026-09-30',eligibility:'15명 모집, 수료 후 유급 강의 연계(보도 기준)',documents:'확인필요',source:'https://news.mtn.co.kr/news-detail/2026091710322928521',sourceNote:'언론 보도 — 곡성군 원공고 확인필요',fit:2},
+{kind:'instructor',verified:true,title:'국립목포해양대학교 평생교육원 2026학년도 1학기 신규 교육과정(강사) 공개모집',org:'국립목포해양대학교 평생교육원',region:'목포시',posted:'확인필요',deadline:'2026-01-09',eligibility:'선박·해양 관련 분야',documents:'방문·우편 접수(원공고)',source:'https://www.mmu.ac.kr/upload/board/214/eoer/ll/er/main/7cc0d36625ea4a71b27c77319c971f2a.pdf',sourceNote:'기관 원공고(PDF)',fit:0}
 ]);
-export function noticeStatus(n,today=new Date().toISOString().slice(0,10)){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(n.deadline))return '확인필요';
-  return n.deadline<today?'마감':'모집 중';
+// Korea-local deadline; no verified live/open status from a date alone.
+export function noticeStatus(n,now=new Date()){
+  if(n.kind==='learner')return '제외';
+  const date=typeof now==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(now)?new Date(now+'T00:00:00+09:00'):new Date(now);
+  if(!Number.isFinite(date.getTime())||!/^\d{4}-\d{2}-\d{2}$/.test(n.deadline))return '확인필요';
+  const today=new Date(date.getTime()+9*3600e3).toISOString().slice(0,10);
+  if(n.deadline<today)return '마감';
+  if(n.verified!==true||!['instructor','pool','contract'].includes(n.kind)||!/^https:\/\//.test(n.source||''))return '확인필요';
+  if(n.deadline===today){
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(n.deadlineTime||''))return '마감시간 확인필요';
+    if(date.getTime()>=Date.parse(n.deadline+'T'+n.deadlineTime+':00+09:00'))return '마감';
+  }
+  return '모집 중';
 }
 // 중복 방지: 같은 기관+제목은 하나로 본다.
 export const noticeKey=n=>(n.org+'|'+n.title).replace(/\s+/g,'').toLowerCase();
