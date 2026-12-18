@@ -11,7 +11,9 @@ const PROJECT='renzehysxirjilvdxacv';
 const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const SITE_ACCESS='/workspace-api/v1/site-chrome/access';
 const PLATFORM_ADMIN_ENTRY='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/admin/');
-const SUBJECTS=new Set(['ekodi-church','ekodimission']);
+// SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지의 「사이트관리」 탭이 이 모듈을 쓴다(교회·선교회 한정 해제).
+// 메뉴는 서버가 view=my 요청에 그 사이트·그 계정 권한으로 계산해 준다(등록 메뉴가 없으면 그 사이트 관리자 화면 하나).
+const SUBJECT_RE=/^[a-z0-9][a-z0-9-]{0,60}$/;
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function session(){
   try{
@@ -37,7 +39,8 @@ function mount(host,data){
   const top=el('div','ekodi-admin-hub__top');
   top.append(el('strong','ekodi-admin-hub__title',(hub?.label?hub.label+' ':'')+'사이트관리'));
   if(commonHref){const c=el('a','ekodi-admin-hub__platform','공통메뉴 · 관리자 화면 ↗');c.href=commonHref;c.dataset.hubCommon='';top.append(c);}
-  if(data?.platformAdmin===true){const a=el('a','ekodi-admin-hub__platform','최고관리자 전용 · 전체관리 ↗');a.href=PLATFORM_ADMIN_ENTRY;top.append(a);}
+  // 마이페이지 구분 탭 안에서는 「전체관리」가 옆 탭으로 따로 있으므로 링크를 겹쳐 두지 않는다.
+  if(data?.platformAdmin===true&&!host.closest('[data-ekodi-site-mypage]')){const a=el('a','ekodi-admin-hub__platform','최고관리자 전용 · 전체관리 ↗');a.href=PLATFORM_ADMIN_ENTRY;top.append(a);}
   const groupBar=el('div','ekodi-admin-hub__groups');groupBar.setAttribute('role','tablist');groupBar.setAttribute('aria-label','사이트관리 메뉴');
   const itemBar=el('div','ekodi-admin-hub__items');itemBar.setAttribute('role','tablist');itemBar.setAttribute('aria-label','세부 메뉴');
   const frame=el('iframe','ekodi-admin-hub__frame');frame.title='사이트관리 화면';frame.setAttribute('loading','lazy');
@@ -45,6 +48,8 @@ function mount(host,data){
   host.append(top,groupBar,itemBar,frame,note);
   if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 위 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
   const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id})));
+  // 메뉴가 하나뿐이면(예: 그 사이트 관리자 화면 하나) 탭 이름과 겹치는 버튼 줄을 숨기고 바로 아래 화면만 보인다.
+  if(all.length===1)groupBar.hidden=true;
   let resizeObserver=null;
   // Fit to content without a feedback loop: a framed page whose height follows the frame (100vh/min-height)
   // reports scrollHeight == frame height, so "+8" grew the frame forever (blank area up to 6000px).
@@ -66,7 +71,7 @@ function mount(host,data){
     const g=groups.find(x=>x.id===item.group);
     itemBar.replaceChildren();itemBar.hidden=!g||g.items.length<2;
     for(const i of g?.items||[]){const b=el('button','ekodi-admin-hub__item',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubItem=i.key;b.setAttribute('aria-selected',String(i.key===item.key));b.onclick=()=>open(i);itemBar.append(b);}
-    try{const next=new URL(location.href);next.searchParams.set('tab','admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
+    try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
     if(load){const target=new URL(item.href,location.origin);if(frame.getAttribute('src')!==target.pathname+target.search)frame.setAttribute('src',target.pathname+target.search);}
   }
   function open(item){
@@ -85,21 +90,24 @@ function mount(host,data){
   // 관리 탭이 처음 보일 때 화면을 연다(숨은 동안 불필요하게 불러오지 않는다).
   const panel=host.closest('[role="tabpanel"]')||host.parentElement;
   if(panel&&window.MutationObserver){const mo=new MutationObserver(()=>{if(!panel.hidden&&!frame.getAttribute('src')&&first&&!first.top)highlight(first,true);});mo.observe(panel,{attributes:true,attributeFilter:['hidden']});}
+  // 마이페이지 「사이트관리」 탭을 누르면 그 순간 바로 아래에 첫 화면을 연다(탭으로 옮겨진 뒤에도).
+  host.__ekodiHubOpenFirst=()=>{if(!frame.getAttribute('src')&&first&&!first.top)highlight(first,true);};
   announce(subject,all.length,data);
 }
 
 let lastKey='';
 async function run(){
   const host=document.querySelector('[data-ekodi-site-admin-hub]');if(!host)return;
-  const subject=host.dataset.ekodiSiteAdminHub;if(!SUBJECTS.has(subject))return;
+  const subject=host.dataset.ekodiSiteAdminHub;if(!SUBJECT_RE.test(subject||''))return;
   const s=session();const key=(s?.user?.id||'-')+':'+subject;if(key===lastKey)return;lastKey=key;
   if(!s){host.replaceChildren();host.hidden=true;announce(subject,0,null);return;}
   try{
-    const r=await fetch(SITE_ACCESS+'?subject_key='+encodeURIComponent(subject),{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit'});
+    const r=await fetch(SITE_ACCESS+'?subject_key='+encodeURIComponent(subject)+'&view=my',{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit'});
     mount(host,r.ok?await r.json():null);
   }catch{lastKey='';host.hidden=true;announce(subject,0,null);}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 window.addEventListener('storage',e=>{if(!e.key||TOKEN_KEY.test(e.key))run();});
 window.addEventListener('ekodi:auth-state',()=>{lastKey='';run();});
+window.addEventListener('ekodi:site-mypage-tab',e=>{if(e?.detail?.tab!=='site')return;const host=document.querySelector('[data-ekodi-site-admin-hub]');try{host?.__ekodiHubOpenFirst?.();}catch{}});
 })();

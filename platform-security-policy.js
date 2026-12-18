@@ -129,7 +129,10 @@ export async function enforcePlatformRequestSecurity(request,env={}){
   return null;
 }
 
-export const SITE_ADMIN_FRAME_ROOT=/^\/(?:ekodichurch|ekodimission|mission|ekodibiz(?:\/trade)?|ekodimall|books|cheonggye|cgma|cmpmyi|jadam|bbqcg|pizzamaru|yogurt|work|mail|live|funding)\/admin(?:\/[a-z0-9._~%-]+)*\/?$/i;
+// SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트의 마이페이지 「사이트관리」 탭이 그 사이트 관리자 화면을 탭 바로 아래
+// 같은 출처 프레임으로 연다. 그래서 등록 목록 대신 /{사이트}/admin 형태 전체(+ /ekodibiz/trade/admin)를 받는다. 최고관리자 화면(/admin)과
+// 인증·API·셸 경로는 제외. 같은 출처 iframe 탐색(sec-fetch-*)일 때만 frame-ancestors 'self' — 더 넓어지지 않는다.
+export const SITE_ADMIN_FRAME_ROOT=/^\/(?!(?:admin|auth|api|workspace-api|shell|my|checkin)(?:\/|$))[a-z0-9][a-z0-9-]{0,60}(?:\/trade)?\/admin(?:\/[a-z0-9._~%-]+)*\/?$/i;
 export function isFirstPartySiteAdminFrame(url,request,headers){
   return url.hostname.toLowerCase()==='ekodi.kr'
     && ['GET','HEAD'].includes(String(request.method||'GET').toUpperCase())

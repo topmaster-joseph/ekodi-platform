@@ -4,6 +4,19 @@
 import { siteMemberSubjectForPath, siteMemberSubject } from './site-member-menu.js';
 
 const SCRIPT_SRC = '/shell/site-member-menu.js';
+// SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지에 구분 탭 스크립트를 붙인다.
+const MYPAGE_SRC = '/shell/site-mypage.js';
+const MYPAGE_RESERVED = new Set(['my', 'auth', 'admin', 'api', 'shell', 'workspace-api', 'privacy', 'terms', 'checkin']);
+// /{사이트}/my, /{사이트}/mypage, 또는 사이트 주소 + ?view=my (관리자·인증·API·통합 화면 제외).
+export function siteMyPageTabsForUrl(href) {
+  let url; try { url = new URL(href); } catch { return false; }
+  if (url.hostname !== 'ekodi.kr') return false;
+  const parts = url.pathname.split('/').filter(Boolean).map((p) => p.toLowerCase());
+  if (!parts.length || MYPAGE_RESERVED.has(parts[0]) || !/^[a-z0-9][a-z0-9-]{0,60}$/.test(parts[0])) return false;
+  if (parts.includes('admin')) return false;
+  if (parts.length === 2 && (parts[1] === 'my' || parts[1] === 'mypage')) return true;
+  return url.searchParams.get('view') === 'my';
+}
 
 export function siteMemberMenuPageForUrl(href) {
   let url; try { url = new URL(href); } catch { return false; }
@@ -13,30 +26,40 @@ export function siteMemberMenuPageForUrl(href) {
   return parts.length === 2 && (parts[1] === 'my' || parts[1] === 'mypage') && Boolean(siteMemberSubjectForPath(url.pathname));
 }
 
-function allowScriptInCsp(csp) {
+function allowScriptInCsp(csp, src = SCRIPT_SRC) {
   if (!csp) return csp;
   return csp.split(';').map((part) => {
     const d = part.trim(); const name = d.split(/\s+/)[0]?.toLowerCase();
     if (name !== 'script-src' && name !== 'script-src-elem') return part;
-    if (/'self'|https:\/\/ekodi\.kr(\/|\s|$)|\s\*(\s|$)/.test(d) || /'strict-dynamic'/.test(d)) return part;
-    return ` ${d} https://ekodi.kr${SCRIPT_SRC}`;
+    // 토큰 단위로 본다: 'self'·* ·출처 전체(https://ekodi.kr[/])·이미 넣은 그 스크립트면 그대로 둔다.
+    const tokens = d.split(/\s+/).slice(1);
+    if (tokens.some((t) => t === "'self'" || t === '*' || t === "'strict-dynamic'" || t === 'https://ekodi.kr' || t === 'https://ekodi.kr/' || t === `https://ekodi.kr${src}`)) return part;
+    return ` ${d} https://ekodi.kr${src}`;
   }).join(';');
 }
 
-class ScriptAppender { element(element) { element.append(`<script src="${SCRIPT_SRC}" defer data-ekodi-site-member-menu-script="v1"></script>`, { html: true }); } }
+class ScriptAppender {
+  constructor({ member = true, tabs = false } = {}) { this.member = member; this.tabs = tabs; }
+  element(element) {
+    if (this.member) element.append(`<script src="${SCRIPT_SRC}" defer data-ekodi-site-member-menu-script="v1"></script>`, { html: true });
+    if (this.tabs) element.append(`<script src="${MYPAGE_SRC}" defer data-ekodi-site-mypage-script="v1"></script>`, { html: true });
+  }
+}
 
 export function ensureSiteMemberMenu(response, request) {
   if (!response || typeof HTMLRewriter !== 'function') return response;
   if (request?.method !== 'GET' || response.status !== 200) return response;
-  if (!siteMemberMenuPageForUrl(request.url)) return response;
+  const member = siteMemberMenuPageForUrl(request.url);
+  const tabs = siteMyPageTabsForUrl(request.url);
+  if (!member && !tabs) return response;
   if (!String(response.headers.get('content-type') || '').toLowerCase().includes('text/html')) return response;
   if (response.headers.get('x-ekodi-site-member-menu') === 'v1') return response;
   const headers = new Headers(response.headers);
   headers.set('x-ekodi-site-member-menu', 'v1');
   for (const key of ['content-security-policy', 'content-security-policy-report-only']) {
-    const csp = headers.get(key); if (csp) headers.set(key, allowScriptInCsp(csp));
+    const csp = headers.get(key); if (csp) headers.set(key, allowScriptInCsp(allowScriptInCsp(csp), MYPAGE_SRC));
   }
-  return new HTMLRewriter().on('body', new ScriptAppender())
+  return new HTMLRewriter().on('body', new ScriptAppender({ member, tabs }))
     .transform(new Response(response.body, { status: response.status, statusText: response.statusText, headers }));
 }
 

@@ -123,3 +123,77 @@ export function siteAdminHubMenu(subject, { role = '', platformAdmin = false } =
   const commonHref = COMMON_HUB_CAPABILITIES.some((c) => TENANT_ADMIN_CAPABILITIES[c] && tenantAdminCan(effectiveRole, TENANT_ADMIN_CAPABILITIES[c])) ? site.commonHref : null;
   return groups.length || commonHref ? Object.freeze({ version: SITE_MEMBER_MENU_VERSION, subject: key, label: site.label, role: effectiveRole, commonHref, groups }) : null;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SITE-MYPAGE-TABS-001 (2026-12-19 소유자 지시)
+// 에코디의 모든 사이트는 로그인하면 그 사이트의 마이페이지를 쓴다. 사이트 고정 메뉴 밖의 메뉴는 모두
+// 로그인 계정의 권한에 따라 마이페이지 안의 구분 탭으로 들어간다:
+//   [{사이트} 마이페이지 · 등급]  [전체관리(최고관리자)]  [사이트관리(사이트 관리 권한)]
+// 탭을 누르면 바로 아래에 내용이 열리고, 사이트 머리글·바닥글은 그대로 유지한다.
+// 전용 마이페이지가 없는 사이트는 그 사이트 주소에 ?view=my 를 붙여 같은 머리글·바닥글 안에서 연다.
+// 이 모듈은 메뉴 모양만 정한다. 권한은 각 목적지 화면·API가 서버에서 다시 확인한다.
+// ─────────────────────────────────────────────────────────────────────────────
+export const SITE_MYPAGE_VERSION = '2026-12-19.v1';
+export const SITE_MYPAGE_VIEW_PARAM = 'view';
+export const SITE_MYPAGE_VIEW_VALUE = 'my';
+// 자체 마이페이지 화면이 있는 사이트(그 화면에 탭을 붙인다). 나머지는 {사이트 경로}/?view=my.
+const OWN_MY_PAGES = Object.freeze({ 'ekodi-church': '/ekodichurch/my/', ekodimission: '/ekodimission/my/', cgma: '/cgma/my/' });
+const RESERVED_FIRST = new Set(['', 'my', 'auth', 'admin', 'api', 'shell', 'workspace-api', 'privacy', 'terms', 'checkin']);
+
+export function siteMyPageUrl(subject, canonicalPath = '') {
+  const own = OWN_MY_PAGES[siteMemberSubject(subject)];
+  if (own) return own;
+  const path = String(canonicalPath || '').trim();
+  const first = path.split('/').filter(Boolean)[0]?.toLowerCase() || '';
+  if (!path.startsWith('/') || path.startsWith('//') || RESERVED_FIRST.has(first) || !/^\/[a-z0-9][a-z0-9/_-]*$/i.test(path)) return '/my/';
+  return `${path.replace(/\/+$/, '')}/?${SITE_MYPAGE_VIEW_PARAM}=${SITE_MYPAGE_VIEW_VALUE}`;
+}
+
+// 사이트 등급(역할) 표시 이름. 모르는 역할은 '회원'.
+const ROLE_LABELS = Object.freeze({
+  super_admin: '최고관리자', platform_admin: '최고관리자', tenant_admin: '사이트관리자', workspace_admin: '사이트관리자', admin: '사이트관리자',
+  owner: '대표', store_owner: '점주', client_admin: '사이트관리자', senior_pastor: '담임목사', pastor: '목회자', church_treasurer: '재정 담당',
+  church_finance: '재정 담당', care_staff: '돌봄 담당', hq_manager: '본부 관리자', manager: '운영 관리자', marketing_manager: '마케팅 담당',
+  marketer: '마케팅 담당', client_editor: '편집 담당', accounting_manager: '회계 담당', accountant: '회계 담당', store_staff: '매장 직원', staff: '스태프',
+  media_staff: '미디어 담당', education_staff: '교육 담당', mission_staff: '선교봉사 담당', member: '회원',
+});
+export function siteRoleLabel(role = '', { platformAdmin = false } = {}) {
+  if (platformAdmin) return ROLE_LABELS.super_admin;
+  return ROLE_LABELS[normalizeTenantAdminRole(role)] || ROLE_LABELS.member;
+}
+
+// 전용 관리 탭이 등록되지 않은 사이트의 사이트관리: 그 사이트 관리자 화면(공통메뉴)을 탭 바로 아래 같은 출처 프레임으로 연다.
+// 상인회·비즈처럼 전용메뉴가 등록된 사이트는 그 전용메뉴도 탭으로 보인다.
+export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = false, canManage = false, adminRoot = '', label = '' } = {}) {
+  const registered = siteAdminHubMenu(subject, { role, platformAdmin });
+  if (registered) return registered;
+  const key = siteMemberSubject(subject) || String(subject || '').trim().toLowerCase();
+  const root = String(adminRoot || '');
+  const effectiveRole = platformAdmin ? 'super_admin' : normalizeTenantAdminRole(role);
+  if (!(platformAdmin || canManage) || !root.startsWith('/') || root.startsWith('//') || !/\/admin\/?$/.test(root)) return null;
+  const site = SITE_MEMBER_MENUS[siteMemberSubject(subject)];
+  const roleForMenu = effectiveRole || 'tenant_admin';
+  // 자체 마이페이지가 전용 업무 탭을 이미 가진 사이트(상인회)는 중복하지 않고 관리자 화면만 둔다.
+  const dedicated = (OWN_MY_PAGES[siteMemberSubject(subject)] ? [] : (site?.groups || [])).map((g) => ({ id: g.id, label: g.label, items: g.items
+    .filter((i) => { const capability = TENANT_ADMIN_CAPABILITIES[i.capability]; return Boolean(capability) && tenantAdminCan(roleForMenu, capability); })
+    .map((i) => ({ key: i.key, label: i.label, href: i.href, top: false })) })).filter((g) => g.items.length);
+  const base = root.replace(/\/+$/, '');
+  const groups = [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: base, top: false }] }, ...dedicated];
+  return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label: label || site?.label || '', role: roleForMenu, commonHref: null, groups });
+}
+
+// 「전체관리」 탭(최고관리자만). 플랫폼 관리자 화면(ekodi.kr/admin)의 1차 그룹·2차 메뉴와 같은 이름·주소를 쓴다
+// (test/site-mypage-tabs.test.mjs 가 admin-menu-registry.js 와 어긋나지 않는지 확인한다).
+// 최고관리자 화면은 별도 인증(site=admin)을 거쳐 열리므로, 탭 아래에는 메뉴를 보이고 누르면 그 화면으로 이어진다.
+const pm = (id, label, group, section) => Object.freeze({ id, label, href: `/admin/${group}/${section}` });
+export const PLATFORM_ADMIN_MY_MENU = Object.freeze([
+  Object.freeze({ id: 'home', label: '홈', items: Object.freeze([pm('dashboard', '플랫폼 현황', 'home', 'platform-overview'), pm('governance-policy', '헌법·운영정책', 'home', 'governance-policy')]) }),
+  Object.freeze({ id: 'sites', label: '사이트관리', items: Object.freeze([pm('site-class-all', '전체 사이트', 'sites', 'sites-all'), pm('menu-templates', '관리자 메뉴 템플릿', 'sites', 'menu-templates')]) }),
+  Object.freeze({ id: 'ai', label: 'AI 운영', items: Object.freeze([pm('control', 'AI 운영센터', 'ai', 'aiops'), pm('growth-intelligence', '검색노출·홍보 현황', 'ai', 'search-visibility'), pm('automation-policy', 'AI 정책·사용 등급', 'ai', 'ai-settings')]) }),
+  Object.freeze({ id: 'services', label: '서비스·엔진', items: Object.freeze([pm('engines', '서비스 엔진', 'services', 'engine-all'), pm('platform-content', '플랫폼 콘텐츠 서비스', 'services', 'books'), pm('activity-points', '활동포인트 운영', 'services', 'points'), pm('homepage-subscriptions', '홈페이지 구독 신청', 'services', 'homepage-subscriptions'), pm('participation', '참여관리', 'services', 'participation')]) }),
+  Object.freeze({ id: 'finance', label: '재무', items: Object.freeze([pm('revenue', '결제·정산', 'finance', 'finance'), pm('usage', '사용량·비용', 'finance', 'api-cost'), pm('infrastructure-costs', '비용·인프라 관리', 'finance', 'infra-costs')]) }),
+  Object.freeze({ id: 'ops', label: '운영·안정성', items: Object.freeze([pm('health', '운영상태', 'ops', 'site-health'), pm('domain-watch', '도메인', 'ops', 'domain-control'), pm('releases', '배포·장애', 'ops', 'deployments'), pm('system', '시스템 구조', 'ops', 'architecture'), pm('infra', '실행 인프라', 'ops', 'devices')]) }),
+  Object.freeze({ id: 'settings', label: '설정·연동', items: Object.freeze([pm('design', '디자인·언어', 'settings', 'public-site-controls'), pm('integrations', '연동·저장소', 'settings', 'ai-module-spec')]) }),
+  Object.freeze({ id: 'accounts', label: '계정·보안', items: Object.freeze([pm('identity', '계정·권한', 'accounts', 'users-access'), pm('security', '보안·감사', 'accounts', 'security'), pm('social-accounts', '외부 채널 계정', 'accounts', 'social-accounts')]) }),
+]);
+export function platformAdminMyMenu({ platformAdmin = false } = {}) { return platformAdmin === true ? PLATFORM_ADMIN_MY_MENU : null; }

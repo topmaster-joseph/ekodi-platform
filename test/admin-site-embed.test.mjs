@@ -29,7 +29,11 @@ test('every other case keeps the platform framing ban', () => {
     ['/ekodichurch/admin', {}, {}],
     ['/admin', IFRAME, {}],
     ['/auth/login', IFRAME, {}],
-    ['/unknown/admin', IFRAME, {}],
+    // SITE-MYPAGE-TABS-001: 모든 사이트 관리자 화면(/{사이트}/admin)은 같은 출처 마이페이지 탭에 열린다. 그 밖의 경로는 그대로 금지.
+    ['/workspace-api/admin', IFRAME, {}],
+    ['/shell/admin', IFRAME, {}],
+    ['/my/admin', IFRAME, {}],
+    ['/a/b/c/admin', IFRAME, {}],
     ['/x/ekodichurch/admin', IFRAME, {}],
     ['/ekodichurch/admin', IFRAME, { type: 'application/json' }],
     ['/ekodichurch/admin', IFRAME, { method: 'POST' }],
