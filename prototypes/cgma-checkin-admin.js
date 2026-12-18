@@ -41,9 +41,12 @@ function renderDetail(){
   const {event,records,members}=detail;$('detail').hidden=false;
   $('evTitle').textContent=event.title;$('evMeta').textContent=[fmt(event.startsAt),event.place,`${STATE[event.state]||''} (${time(event.opensAt)}~${time(event.closesAt)})`].filter(Boolean).join(' · ');
   $('qrUrl').textContent=event.url;drawQr(event.url);
-  const memberRecs=records.filter(r=>r.kind==='member'),guests=records.filter(r=>r.kind==='guest');
-  $('sMember').textContent=memberRecs.length;$('sGuest').textContent=guests.length;$('sTotal').textContent=records.length;
-  $('sRate').textContent=members.length?Math.round(memberRecs.length/members.length*100)+'%':'-';$('sRateLabel').textContent=`출석률 (정회원 ${members.length}명)`;
+  const a=detail.attendanceSummary;
+  $('sMember').textContent=a?.count??'—';
+  $('sGuest').textContent=records.filter(r=>r.kind==='guest').length;
+  $('sTotal').textContent=records.length;
+  $('sRate').textContent=a?Math.round(a.count/a.total*1000)/10+'%':'—';
+  $('sRateLabel').textContent=a?`명부 대조 ${a.count}/${a.total} · 확인 필요 ${a.review}건 · 중복 ${a.duplicates}건 · ${time(a.asOf)} 기준 (연락처·관리자 처리, 위임 별도 확인)`:'명부 대조 필요';
   $('recCount').textContent=`${records.length}명`;
   $('records').innerHTML=records.map(r=>{const [label,cls]=r.kind==='guest'?METHOD.self:(METHOD[r.method]||[r.method,'']);return`<tr><td class="n">${r.seq}</td><td>${esc(r.store)}</td><td><b>${esc(r.name)}</b></td><td><span class="badge ${cls}">${esc(r.kind==='guest'?'일반':'정회원')}${r.kind==='member'&&r.method!=='phone'?' · '+esc(label):''}</span></td><td>${esc(time(r.at))}</td><td class="noprint"><button class="act danger" type="button" data-del="${esc(r.id)}" style="min-height:32px;padding:0 10px">취소</button></td></tr>`}).join('')||'<tr><td colspan="6" style="color:var(--muted)">아직 출석자가 없습니다.</td></tr>';
   const q=absentQuery.replace(/\s+/g,'').toLowerCase();const absent=members.filter(m=>!m.checked&&(!q||(m.store+m.name).replace(/\s+/g,'').toLowerCase().includes(q)));
