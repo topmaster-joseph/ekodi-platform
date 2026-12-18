@@ -273,19 +273,19 @@ main{padding:46px 0 72px}
 
 
 /* PG review: visible, crawlable legal operator facts on the canonical EKODI entry. */
-.ekodi-home-merchant-disclosure{margin-top:56px;border-top:1px solid var(--line);background:rgba(255,255,255,.78);color:var(--text);font-size:.83rem;line-height:1.65}
-.ekodi-home-merchant-disclosure__inner{max-width:1240px;margin:0 auto;padding:28px 28px 32px}
+.ekodi-home-merchant-disclosure{margin-top:20px;border-top:1px solid var(--line);background:rgba(255,255,255,.78);color:var(--text);font-size:.83rem;line-height:1.45}
+.ekodi-home-merchant-disclosure__inner{max-width:1240px;margin:0 auto;padding:14px 20px 16px}
 .ekodi-home-merchant-disclosure__heading{margin:0 0 4px;font-size:1rem;letter-spacing:-.015em}
-.ekodi-home-merchant-disclosure__context{margin:0 0 18px;color:var(--muted);font-size:.79rem}
-.ekodi-home-merchant-disclosure__facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px;margin:0}
-.ekodi-home-merchant-disclosure__facts>div{min-width:0}
-.ekodi-home-merchant-disclosure__facts dt{font-size:.72rem;color:var(--muted);margin-bottom:2px}
+.ekodi-home-merchant-disclosure__context{margin:0 0 8px;color:var(--muted);font-size:.79rem}
+.ekodi-home-merchant-disclosure__facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px;margin:0}
+.ekodi-home-merchant-disclosure__facts>div{display:grid;grid-template-columns:minmax(8.25rem,max-content) minmax(0,1fr);align-items:baseline;gap:0 8px;min-width:0}
+.ekodi-home-merchant-disclosure__facts>div:nth-child(5){grid-column:1/-1}
+.ekodi-home-merchant-disclosure__facts dt{font-size:.76rem;color:var(--muted);margin:0}
 .ekodi-home-merchant-disclosure__facts dd{margin:0;overflow-wrap:anywhere;font-weight:500}
 .ekodi-home-merchant-disclosure a{color:var(--accent-deep);text-underline-offset:3px}
-.ekodi-home-merchant-disclosure__links{display:flex;flex-wrap:wrap;gap:10px 20px;margin:20px 0 0;padding-top:15px;border-top:1px solid var(--line)}
-.ekodi-home-merchant-disclosure__fine{margin:12px 0 0;font-size:.72rem;color:var(--muted)}
-@media(max-width:760px){.ekodi-home-merchant-disclosure{margin-top:28px}.ekodi-home-merchant-disclosure__inner{padding:22px 18px 28px}.ekodi-home-merchant-disclosure__facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.ekodi-home-merchant-disclosure__facts>div:nth-child(5){grid-column:1/-1}}
-@media(max-width:410px){.ekodi-home-merchant-disclosure__facts{grid-template-columns:1fr}.ekodi-home-merchant-disclosure__facts>div:nth-child(5){grid-column:auto}}
+.ekodi-home-merchant-disclosure__links{display:flex;flex-wrap:wrap;gap:0 14px;margin:8px 0 0;padding-top:6px;border-top:1px solid var(--line)}
+@media(max-width:760px){.ekodi-home-merchant-disclosure{margin-top:12px}.ekodi-home-merchant-disclosure__inner{padding:12px 10px 14px}.ekodi-home-merchant-disclosure__facts{grid-template-columns:minmax(0,1fr);gap:4px}.ekodi-home-merchant-disclosure__facts>div{grid-template-columns:minmax(7.5rem,max-content) minmax(0,1fr)}}
+@media(max-width:410px){.ekodi-home-merchant-disclosure__facts>div{grid-template-columns:minmax(6.9rem,max-content) minmax(0,1fr);column-gap:6px}.ekodi-home-merchant-disclosure__links{column-gap:10px}}
 </style>
 </head>
 <body>
@@ -393,7 +393,7 @@ main{padding:46px 0 72px}
 <footer class="ekodi-home-merchant-disclosure" data-ekodi-service-footer="true" aria-labelledby="ekodi-home-merchant-title">
   <div class="ekodi-home-merchant-disclosure__inner">
     <h2 class="ekodi-home-merchant-disclosure__heading" id="ekodi-home-merchant-title">사업자 정보</h2>
-    <p class="ekodi-home-merchant-disclosure__context">에코디비즈가 제공하는 서비스의 사업자 고지입니다. 개별 서비스·기관·단체의 운영 주체가 다른 경우 해당 서비스의 별도 고지가 우선합니다.</p>
+    <p class="ekodi-home-merchant-disclosure__context">개별 서비스·기관·단체의 운영 주체가 다른 경우 해당 서비스의 상품·환불·책임 고지가 우선합니다.</p>
     <dl class="ekodi-home-merchant-disclosure__facts">
       <div><dt>상호</dt><dd>에코디비즈</dd></div>
       <div><dt>대표자명</dt><dd>정찬균</dd></div>
@@ -409,7 +409,6 @@ main{padding:46px 0 72px}
       <a href="https://ekodi.kr/ekodibiz/refund">환불정책</a>
       <a href="https://ekodi.kr/ekodibiz">에코디비즈</a>
     </nav>
-    <p class="ekodi-home-merchant-disclosure__fine">대표 홈페이지에서 제공되는 각 서비스의 상품·환불·책임 주체는 해당 서비스의 고지를 확인해 주세요.</p>
   </div>
 </footer>
 </body>
