@@ -28,3 +28,21 @@ test('ledger fits the screen like the summary: no 720px floor, short columns shr
   assert.match(tail, /input\[type="date"\]\{min-width:0!important;width:8\.6em!important\}/);
   assert.ok(css.lastIndexOf('세부내역도 총괄표처럼') > css.lastIndexOf('@media (max-width'));
 });
+
+import {annualDetail} from '../cgma-accounting-ui.js';
+test('annual ledger excludes carry, preserves signs and escapes descriptions',()=>{
+ const rows=[
+  {direction:'opening',amount:400,description:'carry'},
+  {direction:'out',date:'2026-12-17',amount:-350,description:'<총회>'},
+  {direction:'out',date:'2026-12-18',amount:50,description:'환입'},
+  {direction:'in',date:'2026-01-02',amount:100,description:'회비'},
+  {direction:'out',date:'2026-02-01',amount:-80}];
+ const out=annualDetail(rows,'out');
+ assert.match(out,/&lt;총회&gt;/);
+ assert.doesNotMatch(out,/carry|회비|<총회>/);
+ assert.ok(out.indexOf('2026-02 합계')<out.indexOf('2026-12 합계'));
+ assert.match(out,/2026-12 합계<\/th><td class="num">300원/);
+ assert.doesNotMatch(annualDetail(rows,'in'),/carry|환입/);
+ assert.equal(rows[0].direction,'opening');
+ assert.throws(()=>annualDetail(rows,'opening'));
+});
