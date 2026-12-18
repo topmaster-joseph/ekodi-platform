@@ -154,9 +154,9 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const add = isManager() ? `<details class="cgma-acc-add"><summary>+ 수입·지출 항목 추가</summary><form id="cgmaAccBudgetForm" class="cgma-acc-inline"><label>구분<select name="direction"><option value="out"${side === 'in' ? '' : ' selected'}>지출</option><option value="in"${side === 'in' ? ' selected' : ''}>수입</option></select></label><label>항목명<input name="name" maxlength="40" required placeholder="예: 후원금"></label><label class="grow">산출근거<input name="basis" maxlength="200" placeholder="예: 면민의 날 후원"></label><label>예산액(원)<input name="budget" inputmode="numeric" value="0"></label><button type="submit" class="primary">추가</button></form></details>` : '';
     // 탭 버튼은 이름 바로 옆에 수치를 한 줄로 보인다.
     const sideTab = (key, label, value) => `<button type="button" role="tab" data-budget-side="${key}" aria-selected="${side === key}"><strong>${label}</strong>${value ? `<span>${value}</span>` : ''}</button>`;
-    const nav = `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="예산 대비 집행 보기">${sideTab('all', '총괄표', '')}${sideTab('in', '수입', `${won(s.income.actual)} / ${won(s.income.budget)}`)}${sideTab('out', '지출', `${won(s.expense.actual)} / ${won(s.expense.budget)}`)}</nav>`;
+    const nav = `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="예산 대비 집행 보기">${sideTab('all', '총괄표', '')}${sideTab('in', '수입내역', `${won(s.income.actual)} / ${won(s.income.budget)}`)}${sideTab('out', '지출내역', `${won(s.expense.actual)} / ${won(s.expense.budget)}`)}</nav>`;
     // 총괄표는 화면에서 ‘총괄표’를 골랐을 때만, 인쇄할 때는 항상 맨 앞에 보인다. 수입·지출 상세표는 인쇄 때 모두 나온다.
-    return `${nav}<div class="cgma-acc-split is-tabbed"><div data-budget-panel="all"${side === 'all' ? '' : ' data-inactive="true"'}>${summaryTable(s)}</div><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${add}<p class="cgma-acc-note">${side === 'all' ? '항목 이름을 누르면 그 항목의 세부내역으로 이동합니다. ' : isManager() ? '산출근거 줄(✎)을 눌러 바로 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
+    return `${nav}<div class="cgma-acc-split is-tabbed"><div data-budget-panel="all"${side === 'all' ? '' : ' data-inactive="true"'}><p class="cgma-acc-note">이월금 ${won(s.opening)} + 당해 수입 ${won(s.income.actual - s.opening)} − 지출 ${won(s.expense.actual)} = 잔액 ${won(s.balance)}</p>${summaryTable(s)}</div><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${annualDetail(data.entries,'in')}${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${annualDetail(data.entries,'out')}${table('지출', s.expense, 'out')}</div></div>${add}<p class="cgma-acc-note">${side === 'all' ? '항목 이름을 누르면 그 항목의 세부내역으로 이동합니다. ' : isManager() ? '산출근거 줄(✎)을 눌러 바로 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
   }
   // 총괄표: 수입·지출 항목을 한 표에 모으고 소계와 수지 차액을 보인다.
   function summaryTable(s) {
@@ -532,4 +532,27 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   root.addEventListener('keydown', event => { if (event.key === 'Escape' && editingAccount && event.target.closest?.('[data-account-row]')) { editingAccount = null; renderPanel(); return; } if (event.key === 'Escape' && editing && event.target.closest?.('[data-row-mode="edit"]')) { editing = null; editDraft = {}; renderPanel(); return; } if ((event.key === 'Enter' || event.key === ' ') && event.target.dataset?.jump) { event.preventDefault(); event.target.click(); } });
   await refresh(false);
   return { refresh };
+}
+
+/** Only the entries supplied by the authorized year view. Opening balance stays in the summary. */
+export function annualDetail(entries, direction) {
+  if (!['in','out'].includes(direction)) throw new TypeError('direction');
+  const groups = new Map();
+  for (const row of entries.filter(e => e.direction === direction).sort((a,b) => String(a.date).localeCompare(String(b.date)))) {
+    const month = /^\d{4}-(0[1-9]|1[0-2])-/.test(row.date) ? row.date.slice(0,7) : '날짜 미확인';
+    if (!groups.has(month)) groups.set(month, []);
+    groups.get(month).push(row);
+  }
+  if (!groups.size) return '<p>등록된 거래가 없습니다.</p>';
+  const label = direction === 'in' ? '수입내역' : '지출내역';
+  const body = Array.from(groups, ([month, rows]) => {
+    let total = 0;
+    const lines = rows.map(row => {
+      const amount = direction === 'out' ? -row.amount : row.amount;
+      total += amount;
+      return `<tr><td>${esc(ledgerDate(row.date))}</td><td>${esc(row.category)}</td><td class="desc">${esc(row.description)}</td><td class="num">${won(amount)}</td></tr>`;
+    }).join('');
+    return `<tbody>${lines}<tr><th colspan="3" scope="row">${esc(month)} 합계</th><td class="num">${won(total)}</td></tr></tbody>`;
+  }).join('');
+  return `<div class="cgma-acc-table"><table class="ledger"><caption>${label}</caption><thead><tr><th>날짜</th><th>항목</th><th>적요</th><th>금액</th></tr></thead>${body}</table></div>`;
 }
