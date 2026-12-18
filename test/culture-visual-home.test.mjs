@@ -25,3 +25,8 @@ test('publishing canonical router serves the new script and photo through its ow
   const script=await routeCanonicalSurface(new Request('https://ekodi.kr/publishing/home-tabs.js'),env);assert.equal(script.status,200);assert.match(await script.text(),/data-pub-tab/);
   const photo=await routeCanonicalSurface(new Request('https://ekodi.kr/publishing/hero.webp'),env);assert.equal(photo.status,200);assert.equal(photo.headers.get('content-type'),'image/webp');assert.equal(Buffer.from(await photo.arrayBuffer()).subarray(8,12).toString(),'WEBP');assert.deepEqual(seen,['/','/home-tabs.js','/hero.webp']);
 });
+
+test('publishing concise visual hero preserves the stable production identity marker',()=>{
+  const expected=JSON.parse(text('deploy/manifests/publishing.worker.json')).worker.requests[0].expect[0];
+  const html=text('publishing/index.html');assert.ok(html.includes('data-ekodi-publishing-service=\"'+expected+'\"'));assert.ok(html.includes('data-ekodi-visual-home=\"v2\"'));
+});
