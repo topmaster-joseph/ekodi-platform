@@ -53,6 +53,7 @@ await mkdir(`${output}cgma/my/`,{recursive:true});
 await Promise.all([
   cp(`${root}prototypes/cgma-my.html`,`${output}cgma/my/index.html`),
   cp(`${root}prototypes/cgma-my.js`,`${output}cgma/my/app.js`),
+  cp(`${root}prototypes/cgma-deliberation.js`,`${output}cgma/my/deliberation.js`),
 ]);
 // CGMA event check-in (QR): public member check-in + admin page (events, QR, live attendance); data only via Storage Control API.
 await mkdir(`${output}cgma/checkin/admin/`,{recursive:true});

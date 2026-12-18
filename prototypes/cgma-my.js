@@ -5,6 +5,7 @@
 //  - 사이트 관리자(canManage): + 소식지 발행·관리
 //  - 상인회 역할별 업무 메뉴: 서버가 준 그룹 그대로
 // 프레임 안에서 이 페이지가 다시 열리면(메뉴 화면 안 링크로 다른 메뉴를 누른 경우) 바깥 창을 그 주소로 옮긴다.
+import { deliberationMenu,renderDeliberation } from '/cgma/my/deliberation.js';
 if(window.top!==window.self){try{window.top.location.href=location.href}catch{}}
 const SB='https://renzehysxirjilvdxacv.supabase.co';
 const SB_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -18,7 +19,10 @@ const NEWSLETTER=Object.freeze({
 });
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-let items=[],current='';
+let items=[],current='',delibToken='',delibController=null;
+function clearDeliberation(){delibController?.abort();delibController=null;const p=$('delibPanel');if(p){p.replaceChildren();p.hidden=true}}
+window.addEventListener('pagehide',clearDeliberation);
+window.addEventListener('storage',e=>{if(!e.key||TOKEN_KEY.test(e.key)){clearDeliberation();if(current.startsWith('delib-'))location.reload()}});
 
 // 상인회 머리의 메뉴 버튼(휴대폰): 사용자 화면과 같은 열고 닫기.
 (function menuToggle(){const btn=document.querySelector('.menu-btn'),nav=$('nav');if(!btn||!nav)return;btn.addEventListener('click',()=>{const open=btn.getAttribute('aria-expanded')!=='true';btn.setAttribute('aria-expanded',String(open));nav.classList.toggle('open',open);document.body.classList.toggle('menu-open',open)})})();
@@ -41,10 +45,12 @@ function show(id){for(const x of ['loading','login','home','error'])$(x).hidden=
 function embedSrc(href){const u=new URL(href,location.origin);if(u.pathname.startsWith('/cgma/admin/'))u.searchParams.set('embed','my');return u.pathname+u.search+u.hash}
 function myLink(label,href){const a=document.createElement('a');a.textContent=label;a.href=href;$('myLinks').appendChild(a)}
 function select(key,{push=true}={}){
+  if(key.startsWith('delib-')&&!items.some(i=>i.key===key)){clearDeliberation();$('frameBox').hidden=true;const p=$('delibPanel');p.hidden=false;p.textContent='이 메뉴는 현재 계정의 정회원 또는 직책 권한 확인이 필요합니다.';return}
   const item=items.find(i=>i.key===key)||items[0];if(!item)return;current=item.key;
   for(const b of document.querySelectorAll('.my-tab'))b.setAttribute('aria-selected',String(b.dataset.key===current));
-  const frame=$('view');const src=embedSrc(item.href);if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}
-  $('frameBox').hidden=false;document.title=item.label+' · 마이페이지 · 청계면상인회';
+  clearDeliberation();const frame=$('view');
+  if(item.local){$('frameBox').hidden=true;frame.removeAttribute('src');const panel=$('delibPanel');panel.hidden=false;delibController=new AbortController();renderDeliberation(panel,item.key,delibToken,delibController.signal)}else{const src=embedSrc(item.href);if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}$('frameBox').hidden=false}
+  document.title=item.label+' · 마이페이지 · 청계면상인회';
   if(push){const u=new URL(location.href);u.searchParams.set('tab',current);history.replaceState(null,'',u)}
 }
 // 같은 출처 프레임 높이를 내용에 맞춘다(문서 높이는 프레임 높이를 따라 커지므로 본문 자식들의 맨 아래 위치로 잰다).
@@ -58,7 +64,7 @@ export function menuGroups(data){
   const work=(data?.memberMenu?.groups||[]).filter(g=>g.items?.length);
   const mine={...NEWSLETTER.member,items:[...NEWSLETTER.member.items]};
   if(data?.canManage)mine.items.push(NEWSLETTER.manage);
-  return [mine,...work];
+  return [mine,...(data?.deliberationGroup?[data.deliberationGroup]:[]),...work];
 }
 function render(data,user){
   const menu=data.memberMenu||{};const groups=menuGroups(data);items=groups.flatMap(g=>g.items);
@@ -87,6 +93,7 @@ async function boot(){
     const r=await fetch(ACCESS,{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)});
     if(r.status===401){signedOut();return}
     const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||('오류 '+r.status));
+    delibToken=s.access_token;data.deliberationGroup=await deliberationMenu(delibToken);
     render(data,s.user);
   }catch(error){$('errorText').textContent=error?.message||'네트워크 오류';show('error')}
 }

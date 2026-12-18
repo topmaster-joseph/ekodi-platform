@@ -4,6 +4,7 @@
 //  - /cgma/admin/<전용키>  → 308 /cgma/my/?tab=<전용키>   (예전 주소·즐겨찾기 호환)
 //  - /cgma/admin/<전용키>?embed=my  마이페이지 탭 안 같은 출처 프레임용(관리자 머리·왼쪽 메뉴 없이 본문만)
 import { siteDedicatedKeys } from './site-member-menu.js';
+import { isCgmaDeliberationApi,handleCgmaDeliberation,cgmaDeliberationAuthority,deliberationD1Store } from './cgma-deliberation-api.js';
 const PREFIX='/cgma/my';
 const ROUTE='cgma-my';
 // 머리·바닥은 상인회 사용자 화면과 같은 파일(/cgma/*.css, /cgma/site-shell.js)을 쓰므로 같은 출처만 허용한다.
@@ -17,9 +18,10 @@ function headers(extra={}){return {'cache-control':'no-store','x-content-type-op
 export async function routeCgmaMy(request,env){
   const url=new URL(request.url);
   if(!isCgmaMyPath(url.pathname))return null;
+  if(isCgmaDeliberationApi(url.pathname)){const authority=cgmaDeliberationAuthority(env);return handleCgmaDeliberation(request,{authority,store:authority?deliberationD1Store(env.DB):null})}
   if(!['GET','HEAD'].includes(request.method))return new Response('Method Not Allowed',{status:405,headers:headers({allow:'GET, HEAD'})});
   if(url.pathname===PREFIX||url.pathname===PREFIX+'/index.html'){const t=new URL(request.url);t.pathname=PREFIX+'/';return new Response(null,{status:308,headers:headers({location:t.toString()})})}
-  const isPage=url.pathname===PREFIX+'/',isScript=url.pathname===SCRIPT;
+  const isPage=url.pathname===PREFIX+'/',isScript=url.pathname===SCRIPT||url.pathname===PREFIX+'/deliberation.js';
   if(!isPage&&!isScript)return new Response('Not Found',{status:404,headers:headers()});
   if(!env?.ASSETS?.fetch)return new Response('My page unavailable',{status:503,headers:headers()});
   let asset;try{asset=await env.ASSETS.fetch(new Request(url.toString(),{method:request.method}))}catch{return new Response('My page unavailable',{status:503,headers:headers()})}

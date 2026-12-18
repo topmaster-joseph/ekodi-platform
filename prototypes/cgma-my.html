@@ -25,6 +25,7 @@
 .my-loading{padding:24px;text-align:center;color:#5b6b65}
 @media(max-width:560px){.my-tab{font-size:13px;padding:0 10px;min-height:32px}.my-wrap{width:calc(100% - 10px)}}
 [hidden]{display:none!important}
+.delib-panel{padding:12px;min-width:0;overflow-wrap:anywhere}.delib-panel .my-card{overflow-x:auto}.delib-field{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:14px;font-weight:700}.delib-field input,.delib-field select,.delib-field textarea{width:100%;box-sizing:border-box;min-height:38px;font:inherit;border:1px solid #cfdcd6;border-radius:8px;padding:8px;color:#143f35;background:#fff}.delib-table{width:100%;border-collapse:collapse;font-size:13px}.delib-table th,.delib-table td{text-align:left;padding:6px;border-bottom:1px solid #dfe6e2}.delib-panel .my-tab{margin:4px 6px 4px 0}.delib-panel h3{margin:0 0 8px;font-size:1.05rem}
 </style></head>
 <body class="cgma-user-page">
   <header class="header">
@@ -54,6 +55,7 @@
     <section id="home" hidden>
       <div class="my-who"><span><strong id="whoName"></strong> <span id="whoRole"></span></span><span class="my-links" id="myLinks"></span></div>
       <nav class="my-tabs" id="tabs" aria-label="상인회 메뉴"></nav>
+      <section class="my-card delib-panel" id="delibPanel" hidden></section>
       <div class="my-frame" id="frameBox" hidden><iframe id="view" title="상인회 메뉴 화면" loading="eager"></iframe></div>
     </section>
     <section class="my-card" id="error" hidden><h1>메뉴를 불러오지 못했습니다</h1><p id="errorText"></p><a class="my-btn" href="/cgma/my/">다시 시도</a></section>
