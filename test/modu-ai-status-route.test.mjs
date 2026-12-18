@@ -32,7 +32,8 @@ test('page renders progress, education, public services and data principles with
   assert.match(html,/준비 중 · 확인필요/);
   assert.match(html,/외부 전송 없음/);
   assert.doesNotMatch(html,/<script/i);
-  assert.doesNotMatch(html,/href="https?:\/\/(?!ekodi\.kr)/);
+  const links=[...html.matchAll(/href="(https?:[^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(links.sort(),['https://ekodi.kr/modu-ai','https://ai4all.go.kr/page/service','https://all.adot.ai/','https://ai4all.kakao.com/','https://eeumcube.daum.net/','https://ai4all.go.kr/page/press/experience'].sort());
 });
 
 test('css asset, HEAD, redirects and method guard',async()=>{
@@ -51,4 +52,13 @@ test('html escapes and stays text-only',()=>{
   const html=moduAiStatusHtml();
   assert.ok(!html.includes('<iframe'));
   assert.ok(!html.includes('onclick'));
+});
+
+test('practice is local and campaign expires at KST midnight',()=>{
+  const before=moduAiStatusHtml(Date.parse('2026-12-30T14:59:59Z'));
+  assert.doesNotMatch(before,/출시될 예정|접수 종료/);
+  assert.match(moduAiStatusHtml(Date.parse('2026-12-30T15:00:00Z')),/접수 종료/);
+  assert.equal(before.match(/<textarea/g).length,8);
+  assert.match(before,/tel:15321000/);
+  assert.doesNotMatch(before,/<form|<script|<iframe/);
 });
