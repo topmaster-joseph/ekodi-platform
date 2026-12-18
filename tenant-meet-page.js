@@ -1,6 +1,6 @@
 // EKODI-VIDEO-MEETING-001 — 실시간 영상채팅 page (/meet/<site>/). Separate from Live (/live/...).
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const MEET_ASSET_VERSION = '20261214-meet-4';
+export const MEET_ASSET_VERSION = '20261214-meet-5';
 
 export function meetPathSlug(pathname = '') {
   const match = String(pathname || '').match(/^\/meet\/([a-z0-9][a-z0-9-]{0,40})\/?$/);
@@ -18,9 +18,10 @@ export function tenantMeetPage(tenant, slug) {
     <h1>${name}<br><em>실시간 영상모임</em></h1>
     <p id="meetGateText">모임 정보를 확인하고 있습니다.</p>
     <div id="meetGateActions" class="meet-actions"></div>
+    <div id="meetDirectory" class="meet-directory" aria-label="참여할 모임" hidden></div>
     <form id="meetCreateForm" class="meet-create" hidden>
       <strong>새 영상모임 열기 (진행자)</strong>
-      <label>모임 이름<input id="meetCreateTitle" maxlength="120" placeholder="${name} 영상모임"></label>
+      <label>모임 이름<input id="meetCreateTitle" required maxlength="120" placeholder="${name} 영상모임"></label>
       <label class="meet-check"><input type="checkbox" id="meetCreateMic" checked> 참여자 마이크 허용</label>
       <label class="meet-check"><input type="checkbox" id="meetCreateCamera" checked> 참여자 카메라 허용</label>
       <label class="meet-check"><input type="checkbox" id="meetCreateScreen"> 참여자 화면공유 허용</label>
@@ -34,6 +35,7 @@ export function tenantMeetPage(tenant, slug) {
     <div class="meet-preview"><video id="meetPreview" autoplay playsinline muted></video><span id="meetPreviewEmpty">카메라 미리보기</span></div>
     <div class="meet-lobby-form">
       <h2 id="meetLobbyTitle">영상모임</h2>
+      <a class="meet-back" href="${path}">← 모임 목록</a>
       <p id="meetLobbyCount" class="meet-muted"></p>
       <label>표시 이름<input id="meetName" maxlength="40" autocomplete="nickname" placeholder="이름"></label>
       <div class="meet-toggle-row"><button type="button" id="lobbyMic" aria-pressed="true">마이크 켜짐</button><button type="button" id="lobbyCam" aria-pressed="true">카메라 켜짐</button></div>
@@ -44,21 +46,12 @@ export function tenantMeetPage(tenant, slug) {
 
   <section id="meetRoom" class="meet-room" hidden>
     <div class="meet-main">
+      <div class="meet-view-controls"><span id="meetRoomTitle" class="meet-room-title"></span><div class="meet-view-buttons" role="group" aria-label="영상 화면 크기"><button type="button" data-meet-layout="normal" aria-pressed="true">기본</button><button type="button" data-meet-layout="medium" aria-pressed="false">중간</button><button type="button" data-meet-layout="max" aria-pressed="false">최대</button><button type="button" id="meetFullscreen" aria-pressed="false">전체화면</button></div></div>
       <div id="meetStage" class="meet-stage" aria-label="화면공유"></div>
       <div id="meetGrid" class="meet-grid" aria-label="참여자 영상"></div>
       <div id="meetToast" class="meet-toast" role="status" aria-live="polite" hidden></div>
       <div id="shareControls" class="meet-share-controls" hidden><button type="button" id="sharePrev">◀ 이전</button><span id="shareIndex"></span><button type="button" id="shareNext">다음 ▶</button><button type="button" id="shareStop" class="meet-danger">공유 중지</button></div>
-      <nav class="meet-bar" aria-label="모임 조작">
-        <button type="button" id="ctlMic" aria-pressed="false">마이크</button>
-        <button type="button" id="ctlCam" aria-pressed="false">카메라</button>
-        <button type="button" id="ctlSpeaker" aria-pressed="true">스피커 켜짐</button>
-        <button type="button" id="ctlScreen" aria-pressed="false">공유</button>
-        <button type="button" id="ctlHand" aria-pressed="false">손들기</button>
-        <button type="button" id="ctlPeople" aria-pressed="false">참여자 <b id="peopleCount">0</b><span id="waitingBadge" class="meet-waiting-badge" hidden></span></button>
-        <button type="button" id="ctlChat" aria-pressed="false">채팅</button>
-        <button type="button" id="ctlInvite">초대 링크</button>
-        <button type="button" id="ctlLeave" class="meet-danger">나가기</button>
-      </nav>
+
     </div>
     <aside id="meetSide" class="meet-side" hidden>
       <section id="peoplePanel" class="meet-panel" hidden>
@@ -85,6 +78,17 @@ export function tenantMeetPage(tenant, slug) {
         <form id="chatForm" class="meet-chat-form"><input id="chatInput" maxlength="500" autocomplete="off" placeholder="메시지 입력"><button type="submit">전송</button></form>
       </section>
     </aside>
+      <nav class="meet-bar" aria-label="모임 조작">
+        <button type="button" id="ctlMic" aria-pressed="false">마이크</button>
+        <button type="button" id="ctlCam" aria-pressed="false">카메라</button>
+        <button type="button" id="ctlSpeaker" aria-pressed="true">스피커 켜짐</button>
+        <button type="button" id="ctlScreen" aria-pressed="false">공유</button>
+        <button type="button" id="ctlHand" aria-pressed="false">손들기</button>
+        <button type="button" id="ctlPeople" aria-pressed="false">참여자 <b id="peopleCount">0</b><span id="waitingBadge" class="meet-waiting-badge" hidden></span></button>
+        <button type="button" id="ctlChat" aria-pressed="false">채팅</button>
+        <button type="button" id="ctlInvite">초대 링크</button>
+        <button type="button" id="ctlLeave" class="meet-danger">나가기</button>
+      </nav>
   </section>
   <dialog id="shareSheet" class="meet-sheet"><form method="dialog"><strong>무엇을 공유할까요?</strong>
     <button type="button" id="shareScreenOpt" class="meet-primary">내 화면 공유</button>

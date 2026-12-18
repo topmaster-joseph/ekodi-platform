@@ -19,7 +19,7 @@ const ERR = {
   authentication_required: '로그인이 필요합니다.', meeting_removed: '진행자가 이 모임에서 내보냈습니다.', meeting_locked: '모임이 잠겨 있어 새로 참여할 수 없습니다.',
   meeting_full: '모임 정원이 가득 찼습니다.', meeting_ended: '모임이 종료되었습니다.', meeting_moderator_required: '진행자만 할 수 있습니다.',
   meeting_chat_disabled: '지금은 채팅이 꺼져 있습니다.', meeting_mic_not_allowed: '마이크 사용이 허용되지 않았습니다.', meeting_camera_not_allowed: '카메라 사용이 허용되지 않았습니다.',
-  meeting_screen_not_allowed: '공유가 허용되지 않았습니다. 진행자에게 요청하세요.', meeting_waiting: '진행자의 수락을 기다리는 중입니다.', meeting_denied: '진행자가 참여를 수락하지 않았습니다.', meeting_host_permission_required: '이 사이트의 진행자 권한이 필요합니다.', chat_rate_limited: '잠시 뒤 다시 보내 주세요.',
+  meeting_screen_not_allowed: '공유가 허용되지 않았습니다. 진행자에게 요청하세요.', meeting_waiting: '진행자의 수락을 기다리는 중입니다.', meeting_denied: '진행자가 참여를 수락하지 않았습니다.', meeting_host_permission_required: '이 사이트의 진행자 권한이 필요합니다.', meeting_capacity_reached: '동시에 열린 모임의 정원 한도에 도달했습니다. 사용하지 않는 모임을 종료해 주세요.', chat_rate_limited: '잠시 뒤 다시 보내 주세요.',
 };
 const say = error => ERR[error?.message] || ERR[error] || `오류: ${error?.message || error}`;
 
@@ -76,7 +76,7 @@ async function api(path, { method = 'GET', body, sessionKey, keepalive } = {}) {
 function el(tag, attrs = {}, kids = []) { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'text') n.textContent = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : v); } for (const kid of [].concat(kids)) if (kid) n.append(kid); return n; }
 function toast(message, ms = 3500) { const t = $('meetToast'); if (!t) return; t.textContent = message; t.hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, ms); }
 function show(id) { for (const key of ['meetGate', 'meetLobby', 'meetRoom']) { const n = $(key); if (n) n.hidden = key !== id; } }
-function gate(text, actions = []) { show('meetGate'); $('meetGateText').textContent = text; $('meetGateActions').replaceChildren(...actions); }
+function gate(text, actions = []) { show('meetGate'); $('meetGateText').textContent = text; $('meetGateActions').replaceChildren(...actions); $('meetDirectory').hidden = true; $('meetCreateForm').hidden = true; }
 function setPressed(id, on, label) { const b = $(id); if (!b) return; b.setAttribute('aria-pressed', String(Boolean(on))); if (label) b.textContent = label; }
 async function waitIce(pc) { if (pc.iceGatheringState === 'complete') return; await new Promise(res => { const t = setTimeout(res, 2500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); }
 function providerDescription(d) { return d?.provider?.sessionDescription || d?.provider?.data?.sessionDescription || d?.sessionDescription || null; }
@@ -458,10 +458,13 @@ async function join() {
     $('meetPreview').srcObject = null;
 
     show('meetRoom');
+    $('meetRoomTitle').textContent = data.meeting?.title || '영상모임';
+    setMeetLayout(readMeetLayout());
     await publishMain().catch(error => toast(say(error)));
     await applyState(data);
     state.heartbeat = setInterval(beat, HEARTBEAT_MS); void beat(); void pollChat();
-    const url = new URL(location.href); url.searchParams.set('room', state.roomId); history.replaceState(null, '', url);
+    // The fixed site entrance remains visible; legacy deep links are accepted on initial load.
+    history.replaceState(null, '', cfg.meetPath);
   } catch (error) {
     $('meetJoin').disabled = false; $('meetLobbyStatus').textContent = say(error);
     if (error.status === 401) login();
@@ -474,38 +477,65 @@ async function leave({ silent = false } = {}) {
   await stopScreen().catch(() => {}); await closePublish().catch(() => {});
   state.audioTrack?.stop(); state.videoTrack?.stop();
   if (state.roomId && state.me) await api(`/meetings/${encodeURIComponent(state.roomId)}/leave`, { method: 'POST', body: {}, keepalive: true }).catch(() => {});
-  if (!silent) gate('모임에서 나왔습니다.', [el('button', { type: 'button', class: 'meet-primary', text: '다시 참여', onclick: () => location.reload() })]);
+  if (!silent) { if (document.fullscreenElement === $('meetRoom')) await document.exitFullscreen?.().catch(() => {}); gate('모임에서 나왔습니다.', [el('a', { class: 'meet-primary', href: cfg.meetPath, text: '모임 목록으로' })]); }
 }
 async function finish(message, relogin = false) { await leave({ silent: true }); gate(message, [relogin ? el('button', { type: 'button', class: 'meet-primary', text: '다시 로그인', onclick: login }) : el('a', { class: 'meet-primary', href: cfg.meetPath, text: '처음으로' })]); }
 
+async function openLobby(meeting) {
+  state.roomId = meeting.roomId;
+  show('meetLobby');
+  $('meetLobbyTitle').textContent = meeting.title || '영상모임 참여 준비';
+  $('meetLobbyCount').textContent = typeof meeting.participantCount === 'number' ? `현재 ${meeting.participantCount}명 참여 중${meeting.locked ? ' · 잠김' : ''}` : '참여하기를 누르면 입장합니다.';
+  await startPreview();
+}
 async function boot() {
   await handoff().catch(() => {});
   try { $('meetName').value = localStorage.getItem('ekodi-meet-name') || ''; } catch {}
   if (!token()) return gate('영상모임은 EKODI 계정으로 로그인한 뒤 참여합니다.', [el('button', { type: 'button', class: 'meet-primary', text: '로그인하고 참여', onclick: login })]);
   try { const h = await api(`/host-access?tenant=${encodeURIComponent(cfg.tenant)}`); state.isAdmin = h.authorized === true; } catch { state.isAdmin = false; }
-  if (!state.roomId) {
-    const open = await api(`/meetings/open?tenant=${encodeURIComponent(cfg.tenant)}`).catch(() => ({ meeting: null }));
-    if (open.meeting) state.roomId = open.meeting.roomId;
-    else {
-      gate(state.isAdmin ? '지금 열린 영상모임이 없습니다. 새 모임을 열 수 있습니다.' : '지금 열린 영상모임이 없습니다. 진행자가 모임을 열면 이 링크로 참여할 수 있습니다.', state.isAdmin ? [] : [el('button', { type: 'button', text: '새로고침', onclick: () => location.reload() })]);
-      $('meetCreateForm').hidden = !state.isAdmin; return;
-    }
+  let open;
+  try { open = await api(`/meetings/open?tenant=${encodeURIComponent(cfg.tenant)}&list=1`); }
+  catch (error) { return gate(say(error), [el('button', { type: 'button', text: error.status === 401 ? '다시 로그인' : '다시 확인', onclick: error.status === 401 ? login : () => location.reload() })]); }
+  const meetings = Array.isArray(open.meetings) ? open.meetings : (open.meeting ? [open.meeting] : []);
+  if (state.roomId) {
+    const selected = meetings.find(m => m.roomId === state.roomId);
+    if (selected) return openLobby(selected);
+    return gate('이 사이트에서 해당 모임을 찾을 수 없습니다. 모임이 종료되었거나 주소가 변경되었을 수 있습니다.', [el('a', { class: 'meet-primary', href: cfg.meetPath, text: '모임 목록' })]);
   }
-  show('meetLobby');
-  $('meetLobbyTitle').textContent = '영상모임 참여 준비';
-  const open = await api(`/meetings/open?tenant=${encodeURIComponent(cfg.tenant)}`).catch(() => ({}));
-  if (open.meeting?.roomId === state.roomId) { $('meetLobbyTitle').textContent = open.meeting.title; $('meetLobbyCount').textContent = `현재 ${open.meeting.participantCount}명 참여 중${open.meeting.locked ? ' · 잠김' : ''}`; }
-  await startPreview();
+  gate(meetings.length ? '참여할 모임 또는 행사명을 선택하세요.' : '지금 열린 영상모임이 없습니다. 진행자가 모임을 열면 이 주소에서 참여할 수 있습니다.', [el('button', { type: 'button', text: '새로고침', onclick: () => location.reload() })]);
+  $('meetCreateForm').hidden = !state.isAdmin;
+  const directory = $('meetDirectory');
+  directory.replaceChildren(...meetings.map(m => el('button', { type: 'button', class: 'meet-directory-item', onclick: () => openLobby(m) }, [
+    el('strong', { text: m.title }), el('span', { text: `진행 중 · ${m.participantCount}명${m.locked ? ' · 잠김' : ''}` }), el('span', { class: 'meet-directory-go', text: '참여 →' })
+  ])));
+  directory.hidden = meetings.length === 0;
 }
+const MEET_LAYOUT_KEY = 'ekodi-meet-layout';
+function readMeetLayout() { try { return localStorage.getItem(MEET_LAYOUT_KEY) || 'normal'; } catch { return 'normal'; } }
+function setMeetLayout(mode) {
+  if (!['normal', 'medium', 'max'].includes(mode)) mode = 'normal';
+  $('meetRoom').dataset.layout = mode;
+  document.querySelectorAll('[data-meet-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.meetLayout === mode)));
+  try { localStorage.setItem(MEET_LAYOUT_KEY, mode); } catch {}
+}
+document.querySelectorAll('[data-meet-layout]').forEach(button => button.addEventListener('click', () => setMeetLayout(button.dataset.meetLayout)));
+$('meetFullscreen')?.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement === $('meetRoom')) await document.exitFullscreen();
+    else if ($('meetRoom').requestFullscreen && document.fullscreenEnabled) await $('meetRoom').requestFullscreen();
+    else { setMeetLayout('max'); toast('이 브라우저에서는 최대 화면으로 표시합니다.'); }
+  } catch { setMeetLayout('max'); toast('전체화면 대신 최대 화면으로 표시합니다.'); }
+});
+document.addEventListener('fullscreenchange', () => setPressed('meetFullscreen', document.fullscreenElement === $('meetRoom'), document.fullscreenElement === $('meetRoom') ? '전체화면 종료' : '전체화면'));
 async function createMeeting(e) {
   e.preventDefault();
+  const submit = $('meetCreateForm').querySelector('button[type="submit"]');
+  if (submit.disabled) return; submit.disabled = true;
   try {
-    const d = await api('/meetings', { method: 'POST', body: { tenant: cfg.tenant, title: $('meetCreateTitle').value.trim(), micDefault: $('meetCreateMic').checked, cameraDefault: $('meetCreateCamera').checked, screenShare: $('meetCreateScreen').checked ? 'all' : 'host', chatEnabled: $('meetCreateChat').checked, waitingRoom: $('meetCreateWaiting').checked } });
+    const d = await api('/meetings', { method: 'POST', body: { tenant: cfg.tenant, separateRoom: true, title: $('meetCreateTitle').value.trim(), micDefault: $('meetCreateMic').checked, cameraDefault: $('meetCreateCamera').checked, screenShare: $('meetCreateScreen').checked ? 'all' : 'host', chatEnabled: $('meetCreateChat').checked, waitingRoom: $('meetCreateWaiting').checked } });
     state.roomId = d.roomId; $('meetCreateForm').hidden = true;
-    const url = new URL(location.href); url.searchParams.set('room', d.roomId); history.replaceState(null, '', url);
-    show('meetLobby'); $('meetLobbyTitle').textContent = '영상모임을 열었습니다'; $('meetLobbyCount').textContent = '참여하기를 누르면 진행자로 입장합니다.';
-    await startPreview();
-  } catch (error) { toast(say(error)); $('meetGateText').textContent = say(error); }
+    await openLobby({ roomId: d.roomId, title: $('meetCreateTitle').value.trim() });
+  } catch (error) { toast(say(error)); $('meetGateText').textContent = say(error); } finally { submit.disabled = false; }
 }
 
 /* ---------- wiring ---------- */
@@ -529,7 +559,7 @@ $('hostAdmitAll')?.addEventListener('click', () => policy({ admitAll: true }));
 $('ctlHand')?.addEventListener('click', () => { state.hand = !state.hand; setPressed('ctlHand', state.hand, state.hand ? '손 내리기' : '손들기'); renderSelf(); void beat(); });
 $('ctlPeople')?.addEventListener('click', () => openPanel('people'));
 $('ctlChat')?.addEventListener('click', () => openPanel('chat'));
-$('ctlInvite')?.addEventListener('click', async () => { const url = `${location.origin}${cfg.meetPath}?room=${encodeURIComponent(state.roomId)}`; try { if (navigator.share) await navigator.share({ title: `${cfg.name} 영상모임`, url }); else { await navigator.clipboard.writeText(url); toast('초대 링크를 복사했습니다.'); } } catch { window.prompt('초대 링크', url); } });
+$('ctlInvite')?.addEventListener('click', async () => { const url = `${location.origin}${cfg.meetPath}`; try { if (navigator.share) await navigator.share({ title: `${cfg.name} · ${state.meeting?.title || '영상모임'}`, url }); else { await navigator.clipboard.writeText(url); toast('사이트 고정 접속주소를 복사했습니다. 모임명을 함께 알려 주세요.'); } } catch { window.prompt('초대 링크', url); } });
 $('ctlLeave')?.addEventListener('click', () => leave());
 $('chatForm')?.addEventListener('submit', sendChat);
 document.querySelectorAll('[data-close-panel]').forEach(b => b.addEventListener('click', () => openPanel('')));
@@ -551,13 +581,14 @@ async function hub() {
   account.textContent = '로그인됨';
   try {
     const d = await api('/meetings/open-all');
-    const byTenant = new Map((d.meetings || []).map(m => [m.tenant, m]));
+    const byTenant = new Map();
+    for (const m of d.meetings || []) { const list = byTenant.get(m.tenant) || []; list.push(m); byTenant.set(m.tenant, list); }
     const live = [];
     for (const card of document.querySelectorAll('[data-meet-tenant]')) {
-      const m = byTenant.get(card.dataset.meetTenant); if (!m) continue;
-      card.classList.add('is-live'); card.href = `${card.getAttribute('href')}?room=${encodeURIComponent(m.roomId)}`;
-      card.querySelector('[data-meet-status]').textContent = `진행 중 · ${m.participantCount}명${m.locked ? ' · 잠김' : ''} — ${m.title}`;
-      live.push(el('a', { class: 'meet-hub-live-item', href: card.href, text: `${card.querySelector('strong').textContent} · ${m.title} (${m.participantCount}명)` }));
+      const list = byTenant.get(card.dataset.meetTenant); if (!list?.length) continue;
+      card.classList.add('is-live');
+      card.querySelector('[data-meet-status]').textContent = `진행 중 · ${list.length}개 모임`;
+      live.push(el('a', { class: 'meet-hub-live-item', href: card.href, text: `${card.querySelector('strong').textContent} · ${list.length}개 모임 선택` }));
     }
     if (live.length) { $('meetHubLiveList').replaceChildren(...live); $('meetHubLive').hidden = false; }
     else note.textContent = '지금 진행 중인 영상모임은 없습니다. 진행자는 해당 사이트를 눌러 모임을 열 수 있습니다.';
