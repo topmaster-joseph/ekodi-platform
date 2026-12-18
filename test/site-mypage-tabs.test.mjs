@@ -1,0 +1,180 @@
+// SITE-MYPAGE-TABS-001 (2026-12-19 소유자 지시)
+// 모든 사이트: 로그인하면 그 사이트 마이페이지. 고정 메뉴 밖의 메뉴는 권한에 따라 마이페이지 구분 탭으로:
+// [{사이트} 마이페이지 · 등급] [전체관리(최고관리자)] [사이트관리(사이트 관리 권한)] — 탭 아래에 바로 열리고 머리글·바닥글은 그대로.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import {
+  siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, PLATFORM_ADMIN_MY_MENU, platformAdminMyMenu, SITE_MYPAGE_VERSION,
+} from '../site-member-menu.js';
+import { handleSiteChromeApi, siteMyPageProjection } from '../site-chrome-runtime.js';
+import { siteMyPageTabsForUrl, allowScriptInCsp } from '../site-member-menu-guarantee.js';
+import { SITE_ADMIN_FRAME_ROOT } from '../platform-security-policy.js';
+import { ADMIN_MENUS, ADMIN_MENU_GROUPS } from '../admin-menu-registry.js';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+test('마이페이지 주소: 자체 마이페이지가 있으면 그 화면, 없으면 그 사이트 주소 + ?view=my (머리글·바닥글 유지)', () => {
+  assert.equal(siteMyPageUrl('ekodi-church', '/ekodichurch'), '/ekodichurch/my/');
+  assert.equal(siteMyPageUrl('ekodimission', '/ekodimission'), '/ekodimission/my/');
+  assert.equal(siteMyPageUrl('cgma', '/cgma'), '/cgma/my/');
+  assert.equal(siteMyPageUrl('gongbang', '/gongbang'), '/gongbang/?view=my');
+  assert.equal(siteMyPageUrl('mnubiz', '/mnubiz'), '/mnubiz/?view=my');
+  assert.equal(siteMyPageUrl('ekodi-biz', '/ekodibiz'), '/ekodibiz/?view=my');
+  for (const bad of ['', '/admin', '//evil.example', 'https://evil.example', '/auth', '/my', '/a b']) assert.equal(siteMyPageUrl('x', bad), '/my/', bad);
+});
+
+test('등급 표시: 최고관리자·사이트관리자·교회 역할, 모르면 회원', () => {
+  assert.equal(siteRoleLabel('', { platformAdmin: true }), '최고관리자');
+  assert.equal(siteRoleLabel('tenant_admin'), '사이트관리자');
+  assert.equal(siteRoleLabel('senior_pastor'), '담임목사');
+  assert.equal(siteRoleLabel('church_treasurer'), '재정 담당');
+  assert.equal(siteRoleLabel(''), '회원');
+  assert.equal(siteRoleLabel('nonsense'), '회원');
+});
+
+test('사이트관리 탭 메뉴: 등록 사이트는 기존 전용메뉴, 그 밖의 사이트는 관리 권한이 있을 때만 그 사이트 관리자 화면', () => {
+  const church = siteAdminHubMenuForSite('ekodi-church', { platformAdmin: true, adminRoot: '/ekodichurch/admin' });
+  assert.ok(church.groups.length > 1, 'church keeps its registered dedicated menus');
+  assert.equal(church.commonHref, '/ekodichurch/admin/services');
+
+  const gongbang = siteAdminHubMenuForSite('gongbang', { canManage: true, adminRoot: '/gongbang/admin', label: '에코디공방' });
+  assert.deepEqual(gongbang.groups, [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: '/gongbang/admin', top: false }] }]);
+  assert.equal(gongbang.label, '에코디공방');
+  assert.equal(gongbang.version, SITE_MYPAGE_VERSION);
+  for (const i of gongbang.groups.flatMap((g) => g.items)) assert.ok(SITE_ADMIN_FRAME_ROOT.test(new URL(i.href, 'https://ekodi.kr').pathname), i.href);
+
+  assert.equal(siteAdminHubMenuForSite('gongbang', { adminRoot: '/gongbang/admin' }), null, '권한 없으면 탭 없음(기본 거부)');
+  assert.equal(siteAdminHubMenuForSite('gongbang', { canManage: true, adminRoot: '' }), null);
+  assert.equal(siteAdminHubMenuForSite('gongbang', { canManage: true, adminRoot: '//evil/admin' }), null);
+  assert.equal(siteAdminHubMenuForSite('gongbang', { canManage: true, adminRoot: '/gongbang/settings' }), null);
+
+  const biz = siteAdminHubMenuForSite('ekodi-biz', { role: 'tenant_admin', canManage: true, adminRoot: '/ekodibiz/admin' });
+  assert.deepEqual(biz.groups.map((g) => g.id), ['site-admin', 'biz'], '비즈 전용메뉴도 탭으로');
+  const cgma = siteAdminHubMenuForSite('cgma', { platformAdmin: true, adminRoot: '/cgma/admin' });
+  assert.deepEqual(cgma.groups.map((g) => g.id), ['site-admin'], '상인회 전용 업무 탭은 상인회 마이페이지 본문에 이미 있어 겹치지 않는다');
+  const accountant = siteAdminHubMenuForSite('ekodi-biz', { role: 'accountant', canManage: false, adminRoot: '/ekodibiz/admin' });
+  assert.equal(accountant, null, '사이트 관리 권한 없는 역할에는 사이트관리 탭이 없다');
+});
+
+test('전체관리 탭 메뉴는 최고관리자 화면 등록표(admin-menu-registry)와 같은 그룹·이름·주소', () => {
+  assert.equal(platformAdminMyMenu({ platformAdmin: false }), null);
+  assert.equal(platformAdminMyMenu({ platformAdmin: true }), PLATFORM_ADMIN_MY_MENU);
+  assert.deepEqual(PLATFORM_ADMIN_MY_MENU.map((g) => g.id), ADMIN_MENU_GROUPS.map((g) => g.id));
+  for (const g of PLATFORM_ADMIN_MY_MENU) {
+    const group = ADMIN_MENU_GROUPS.find((x) => x.id === g.id);
+    assert.equal(g.label, group.labels.ko, g.id);
+    const expected = ADMIN_MENUS.filter((m) => m.group === g.id && (!m.siteClass || m.id === 'site-class-all')).map((m) => m.id).sort();
+    assert.deepEqual(g.items.map((i) => i.id).sort(), expected, `${g.id}: 등록표의 메뉴를 빠짐없이`);
+    for (const item of g.items) {
+      const menu = ADMIN_MENUS.find((m) => m.id === item.id);
+      assert.equal(item.label, menu.labels.ko, item.id);
+      assert.equal(item.href, `/admin/${menu.group}/${menu.sections[0]}`, item.id);
+    }
+  }
+});
+
+test('마이페이지 정보(view=my): 등급·사이트관리·전체관리를 권한대로', () => {
+  const admin = siteMyPageProjection({ subjectKey: 'gongbang', label: '에코디공방', platformAdmin: true, canManage: true, adminRoot: '/gongbang/admin', myUrl: '/gongbang/?view=my' });
+  assert.equal(admin.myPage.roleLabel, '최고관리자');
+  assert.equal(admin.myPage.label, '에코디공방');
+  assert.ok(admin.adminHub && admin.platformMenu);
+  const member = siteMyPageProjection({ subjectKey: 'gongbang', label: '에코디공방', role: '', adminRoot: '/gongbang/admin' });
+  assert.equal(member.myPage.roleLabel, '회원');
+  assert.equal(member.adminHub, null);
+  assert.equal(member.platformMenu, null);
+  const registered = siteMyPageProjection({ subjectKey: 'mnubiz', label: 'mnubiz', role: '' });
+  assert.equal(registered.myPage.label, '경영동문회', '등록된 사이트 이름을 쓴다');
+});
+
+const USER = { id: 'u-1', email: 'member@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' };
+function fakeDb({ grantRole = null } = {}) {
+  return { prepare(sql) { let args = []; const stmt = {
+    bind(...v) { args = v; return stmt; },
+    async first() {
+      if (/FROM customer_tenants WHERE slug=/.test(sql)) return args[0] === 'ekodi-church' ? { id: 't-church', slug: 'ekodi-church', name: '에코디교회', domain: null, status: 'active' } : null;
+      if (/FROM customer_access_grants/.test(sql)) return grantRole ? { role: grantRole, enabled: 1 } : null;
+      return null;
+    }, async all() { return { results: [] }; }, async run() { return {}; } }; return stmt; } };
+}
+async function access({ subject, view = 'my', platformAdmin = false, grantRole = null, contexts = [] }) {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const href = String(url); const reply = (b) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (href.endsWith('/auth/v1/user')) return reply(USER);
+    if (href.includes('/access-api/platform-authority')) return reply({ ok: true, platformAdmin });
+    if (href.includes('current_site_activity_contexts')) return reply(contexts);
+    if (href.includes('church-pastor-api')) return reply({ ok: false });
+    if (href.includes('store_user_site_admin_snapshot')) return new Response('{}', { status: 403 });
+    throw new Error('unexpected ' + href);
+  };
+  try {
+    const q = view ? `&view=${view}` : '';
+    const r = await handleSiteChromeApi(new Request(`https://ekodi.kr/v1/site-chrome/access?subject_key=${subject}${q}`, { headers: { authorization: 'Bearer t' } }), { DB: fakeDb({ grantRole }) });
+    return { status: r.status, body: await r.json() };
+  } finally { globalThis.fetch = original; }
+}
+
+test('권한 서버: 최고관리자는 어느 사이트에서나 세 탭, 일반 회원은 마이페이지만', async () => {
+  const superAdmin = await access({ subject: 'gongbang', platformAdmin: true });
+  assert.equal(superAdmin.status, 200);
+  assert.equal(superAdmin.body.myUrl, '/gongbang/?view=my');
+  assert.equal(superAdmin.body.myPage.roleLabel, '최고관리자');
+  assert.equal(superAdmin.body.adminHub.groups[0].items[0].href, '/gongbang/admin');
+  assert.equal(superAdmin.body.platformMenu.length, ADMIN_MENU_GROUPS.length);
+
+  const member = await access({ subject: 'gongbang' });
+  assert.equal(member.body.myPage.roleLabel, '회원');
+  assert.equal(member.body.adminHub, null);
+  assert.equal(member.body.platformMenu, null);
+  assert.equal(member.body.canManage, false);
+
+  const siteManager = await access({ subject: 'gongbang', contexts: [{ tenant: 'gongbang', authorization_role: 'tenant_admin' }] });
+  assert.equal(siteManager.body.canManage, true);
+  assert.equal(siteManager.body.myPage.roleLabel, '사이트관리자');
+  assert.ok(siteManager.body.adminHub, '사이트 관리자에게는 사이트관리 탭');
+  assert.equal(siteManager.body.platformMenu, null, '사이트 관리자에게 전체관리 탭은 없다');
+
+  const church = await access({ subject: 'ekodichurch', grantRole: 'senior_pastor' });
+  assert.equal(church.body.myUrl, '/ekodichurch/my/');
+  assert.equal(church.body.myPage.roleLabel, '담임목사');
+  assert.ok(church.body.adminHub.groups.length > 0);
+});
+
+test('헤더 확인(view 없음)은 가볍게: 역할·전체관리 메뉴를 계산하지 않지만 마이페이지 주소는 준다', async () => {
+  const plain = await access({ subject: 'gongbang', view: '', platformAdmin: true });
+  assert.equal(plain.body.myUrl, '/gongbang/?view=my');
+  assert.equal('myPage' in plain.body, false);
+  assert.equal('platformMenu' in plain.body, false);
+});
+
+test('모든 사이트 마이페이지에 탭 스크립트를 붙인다(관리자·인증·API·통합 화면 제외), CSP 는 그 파일만 연다', () => {
+  for (const ok of ['https://ekodi.kr/ekodichurch/my/', 'https://ekodi.kr/singles/mypage', 'https://ekodi.kr/gongbang/?view=my', 'https://ekodi.kr/mnubiz/members?view=my']) assert.equal(siteMyPageTabsForUrl(ok), true, ok);
+  for (const no of ['https://ekodi.kr/gongbang/', 'https://ekodi.kr/admin/?view=my', 'https://ekodi.kr/gongbang/admin?view=my', 'https://ekodi.kr/my/?view=my', 'https://ekodi.kr/auth/?view=my', 'https://evil.example/gongbang/?view=my', 'https://ekodi.kr/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
+  const csp = allowScriptInCsp(allowScriptInCsp("default-src 'none'; script-src https://cdn.example"), '/shell/site-mypage.js');
+  assert.match(csp, /https:\/\/ekodi\.kr\/shell\/site-member-menu\.js/);
+  assert.match(csp, /https:\/\/ekodi\.kr\/shell\/site-mypage\.js/);
+  assert.equal(allowScriptInCsp("script-src 'self'", '/shell/site-mypage.js'), "script-src 'self'");
+});
+
+test('탭 화면 스크립트: 화면 표시용·같은 출처·CSP 안전, 탭 순서 [마이페이지·등급][전체관리][사이트관리]', () => {
+  const js = read('shell/site-mypage.js');
+  assert.doesNotThrow(() => new vm.Script(js));
+  assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|createElement\('style'\)|localStorage\.setItem|eval\(/);
+  assert.match(js, /for\(const id of \['my','platform','site'\]\)/);
+  assert.match(js, /\/workspace-api\/v1\/site-chrome\/access/);
+  assert.match(js, /&view=my/);
+  assert.match(js, /safeHref=h=>typeof h==='string'&&h\.startsWith\('\/'\)&&!h\.startsWith\('\/\/'\)/);
+  assert.match(js, /role','tablist'/);
+  assert.match(js, /ArrowLeft','ArrowRight','Home','End'/, '키보드로 탭 이동');
+  assert.match(js, /RESERVED=new Set\(\['my','auth','admin','api'/);
+  const css = read('shell/site-mypage.css');
+  assert.match(css, /@media\(max-width:620px\)/);
+  assert.match(css, /\.ekodi-mypage \.ekodi-member-menu__tools\{display:none!important\}/, '탭 안에서는 전용메뉴의 관리 링크를 겹쳐 보이지 않는다');
+  const hub = read('shell/site-admin-hub.js');
+  assert.match(hub, /const SUBJECT_RE=/);
+  assert.doesNotMatch(hub, /const SUBJECTS=new Set\(\['ekodi-church','ekodimission'\]\)/, '교회·선교회 한정 해제');
+  assert.match(hub, /&view=my'/);
+  assert.match(hub, /ekodi:site-mypage-tab/);
+});

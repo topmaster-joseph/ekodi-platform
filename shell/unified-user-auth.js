@@ -107,6 +107,22 @@ function isSiteAdminPath(pathname){
   const parts=String(pathname||'').split('/').filter(Boolean);
   return parts.length>=2&&parts[0]!=='admin'&&parts.slice(1).includes('admin');
 }
+// SITE-MYPAGE-TABS-001 (2026-12-19 소유자 지시): 로그인 이름은 그 사이트의 마이페이지로 간다. 사이트관리·전체관리 등
+// 권한 메뉴는 헤더가 아니라 그 마이페이지 안의 구분 탭([마이페이지·등급] [전체관리] [사이트관리])에 들어간다.
+const OWN_MY={ekodichurch:'/ekodichurch/my/',church:'/ekodichurch/my/',ekodimission:'/ekodimission/my/',mission:'/ekodimission/my/',cgma:'/cgma/my/'};
+function siteMyHref(access){
+  const server=typeof access?.myUrl==='string'&&access.myUrl.startsWith('/')&&!access.myUrl.startsWith('//')?access.myUrl:'';
+  if(server)return server;
+  const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
+  if(!siteSubject())return '/my/';
+  return OWN_MY[first]||('/'+first+'/?view=my');
+}
+function ensureSiteMypage(){
+  const parts=location.pathname.split('/').filter(Boolean);
+  const mine=(parts.length===2&&/^(?:my|mypage)$/i.test(parts[1]))||new URLSearchParams(location.search).get('view')==='my';
+  if(!mine||!siteSubject()||document.querySelector('script[src^="/shell/site-mypage.js"]'))return;
+  const sc=document.createElement('script');sc.src='/shell/site-mypage.js';sc.defer=true;sc.dataset.ekodiSiteMypageScript='header';(document.body||document.documentElement).append(sc);
+}
 function actionLink(text,href,kind){
   const link=document.createElement('a');
   link.textContent=text;link.href=href;link.className='ekodi-unified-auth__link';link.dataset.ekodiAuthAction=kind;
@@ -163,20 +179,19 @@ function paint(){
   // ADMIN-SITE-SCOPED-001: 최고관리자도 개별 사이트에서는 그 사이트 관리자 메뉴로 관리한다 — 사이트 관리자 화면 안에서는 「최고관리자」 표지를 보인다(화면 표시용).
   const inSiteAdmin=platformAdmin&&isSiteAdminPath(location.pathname);
   try{if(inSiteAdmin)document.documentElement.setAttribute('data-ekodi-operator-context','site-admin');else document.documentElement.removeAttribute('data-ekodi-operator-context');}catch{}
-  const key='member:'+id+':'+display+':'+manageUrl+':'+(platformAdmin?'p':'-')+(inSiteAdmin?'s':'-')+':'+(isEn()?'en':'ko');
+  const key='member:'+id+':'+display+':'+manageUrl+':'+siteMyHref(access)+':'+(platformAdmin?'p':'-')+(inSiteAdmin?'s':'-')+':'+(isEn()?'en':'ko');
   if(node.dataset.ekodiIdentityKey!==key){
     // 이름·사이트관리·전체관리·로그아웃을 모두 링크(a)로 그려, 각 사이트 헤더의 메뉴 글꼴과 크기를 똑같이 따른다.
     const label=document.createElement('a');
-    label.href='/my/';label.dataset.ekodiAuthAction='my';
+    label.href=siteMyHref(access);label.dataset.ekodiAuthAction='my';
     label.className='ekodi-unified-auth__link ekodi-unified-auth__name';
     label.textContent=shortName(display);
     label.title=display;
     label.setAttribute('aria-label',T('로그인 계정 '+display+' · 마이페이지','Signed in as '+display+' · My page'));
     const parts=[label];
     if(inSiteAdmin){const mark=document.createElement('span');mark.className='ekodi-unified-auth__role';mark.dataset.ekodiOperatorMark='super-admin';mark.textContent=T('최고관리자','Super admin');mark.title=T('최고관리자로 이 사이트를 관리 중입니다','Managing this site as super admin');parts.push(mark);}
-    if(manageUrl&&!location.pathname.startsWith(manageUrl))parts.push(actionLink(T('사이트관리','Site admin'),manageUrl,'site-admin'));
-    // 전체관리는 인증 화면을 거쳐 이미 로그인된 최고관리자 계정을 그대로 이어받아 바로 들어간다(추가 인증 없음).
-    if(platformAdmin)parts.push(actionLink(T('전체관리','Platform admin'),PLATFORM_ADMIN_ENTRY,'platform-admin'));
+    // 사이트관리·전체관리는 마이페이지 구분 탭에서 연다(SITE-MYPAGE-TABS-001). 사이트 밖(통합 화면)에서만 전체관리를 헤더에 둔다.
+    if(platformAdmin&&!siteSubject())parts.push(actionLink(T('전체관리','Platform admin'),PLATFORM_ADMIN_ENTRY,'platform-admin'));
     // 페이지에 자체 로그아웃이 이미 있으면 중복으로 넣지 않는다.
     const pageLogout=header.querySelector('[data-ekodi-page-logout]')||[...header.querySelectorAll('a,button')].some(item=>!node.contains(item)&&['로그아웃','Log out','Sign out'].includes(String(item.textContent||'').trim()));
     if(!pageLogout){
@@ -227,6 +242,6 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setInterval(()=>{if(document.visibilityState!=='hidden')schedule();},20000);
 // 페이지가 언어를 바꾸면(<html lang> 변경) 헤더 계정 메뉴를 그 언어로 다시 그린다.
 new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{installStyle();schedule();},{once:true});
-else {installStyle();schedule();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{installStyle();ensureSiteMypage();schedule();},{once:true});
+else {installStyle();ensureSiteMypage();schedule();}
 })();

@@ -2,7 +2,7 @@
 import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
 import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
-import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath } from './site-member-menu.js';
+import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION } from './site-member-menu.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -223,6 +223,19 @@ export async function canManageSiteSubject(env,who,subjectKey){
   return canManage(env,who,tenant);
 }
 
+
+// SITE-MYPAGE-TABS-001: 마이페이지 탭(?view=my 요청)에만 붙는 정보 — 등급, 사이트관리 탭 메뉴, 전체관리 탭 메뉴.
+// 헤더 확인(view 없음)은 지금처럼 가볍게 두고, 역할 조회는 마이페이지를 열 때만 한다. 화면 표시용이며 권한은 목적지가 다시 확인한다.
+export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=false,canManage=false,adminRoot='',myUrl=''}={}){
+  const registeredLabel=SITE_MEMBER_MENUS[siteMemberSubject(subjectKey)]?.label||'';
+  const siteLabel=clean(registeredLabel||label,120);
+  return {
+    myPage:{version:SITE_MYPAGE_VERSION,label:siteLabel,role:platformAdmin?'super_admin':clean(role,60).toLowerCase(),roleLabel:siteRoleLabel(role,{platformAdmin}),myUrl},
+    adminHub:siteAdminHubMenuForSite(subjectKey,{role,platformAdmin,canManage,adminRoot,label:siteLabel}),
+    platformMenu:platformAdminMyMenu({platformAdmin}),
+  };
+}
+
 export async function handleSiteChromeApi(request,env){
   const url=new URL(request.url);const path=url.pathname.replace(/\/+$/,'');if(!path.startsWith('/v1/site-chrome'))return null;
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:responseHeaders()});
@@ -249,35 +262,51 @@ export async function handleSiteChromeApi(request,env){
     const tenant=await tenantForSubject(env,subjectKey);
     const platformAdmin=await isPlatformAdmin(who);
     const storeKey=canonicalSiteSubject(subjectKey);
+    const myView=url.searchParams.get('view')==='my';
     if(!tenant&&STORE_ONLY_SITES.includes(storeKey)){
       const storeManage=platformAdmin||await canManageStoreViaSupabase(who,{slug:storeKey});
-      return json({subjectKey,canManage:storeManage,platformAdmin,adminUrl:storeManage?`/${storeKey}/admin`:null},200,'private, no-store');
+      const myUrl=siteMyPageUrl(storeKey,`/${storeKey}`);
+      const body={subjectKey,canManage:storeManage,platformAdmin,adminUrl:storeManage?`/${storeKey}/admin`:null,myUrl};
+      if(myView)Object.assign(body,siteMyPageProjection({subjectKey:storeKey,role:platformAdmin?'super_admin':storeManage?'store_owner':'',platformAdmin,canManage:storeManage,adminRoot:`/${storeKey}/admin`,myUrl}));
+      return json(body,200,'private, no-store');
     }
     const active=Boolean(tenant&&tenant.status==='active');
     if(active){
       const manage=platformAdmin||await canManage(env,who,tenant);
       // 마이페이지 전용메뉴(권한별). 등록된 사이트만 역할을 조회한다 — 다른 사이트의 헤더 확인 비용은 그대로.
-      let memberMenu=null,adminHub=null;
+      let memberMenu=null,adminHub=null,role='';
+      if(siteMemberSubject(subjectKey)||myView)role=platformAdmin?'super_admin':await siteRoleFor(env,who,tenant).catch(()=>'');
       if(siteMemberSubject(subjectKey)){
-        const role=platformAdmin?'super_admin':await siteRoleFor(env,who,tenant).catch(()=>'');
         memberMenu=siteMemberMenu(subjectKey,{role,platformAdmin});
         adminHub=siteAdminHubMenu(subjectKey,{role,platformAdmin});
       }
       // SITE-ADMIN-HUB-001: 마이페이지 관리 탭이 있는 사이트는 「사이트관리」가 그 탭(사이트 머리글·바닥글 유지)으로 간다.
       const hubPath=siteAdminHubPath(subjectKey);
       const adminUrl=manage?(hubPath||`${canonicalPath(tenant.slug)}/admin`):null;
-      return json({subjectKey,canManage:manage,platformAdmin,adminUrl,memberMenu,adminHub},200,'private, no-store');
+      const myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));
+      const body={subjectKey,canManage:manage,platformAdmin,adminUrl,memberMenu,adminHub,myUrl};
+      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:`${canonicalPath(tenant.slug)}/admin`,myUrl}));
+      return json(body,200,'private, no-store');
     }
     // Service site without a workspace tenant: super admins and that site's own managers (site activity contexts).
     const servicePath=Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,subjectKey)?SERVICE_SITE_ADMIN_PATHS[subjectKey]:'';
     const manage=Boolean(servicePath)&&(platformAdmin||await canManageViaContexts(who,{slug:subjectKey}));
     // SITE-ADMIN-HUB-001: 관리 탭이 있는 서비스 사이트(에코디선교회)는 마이페이지 관리 탭으로, 메뉴는 권한별로.
     const hubPath=siteAdminHubPath(subjectKey);
+    const siteRoot=servicePath?servicePath.replace(/\/admin\/?$/,''):`/${subjectKey}`;
+    const myUrl=siteMyPageUrl(subjectKey,siteRoot);
     if(hubPath){
       const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
-      return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?hubPath:null,memberMenu:siteMemberMenu(subjectKey,{role,platformAdmin}),adminHub:siteAdminHubMenu(subjectKey,{role,platformAdmin})},200,'private, no-store');
+      const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?hubPath:null,memberMenu:siteMemberMenu(subjectKey,{role,platformAdmin}),adminHub:siteAdminHubMenu(subjectKey,{role,platformAdmin}),myUrl};
+      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl}));
+      return json(body,200,'private, no-store');
     }
-    return json({subjectKey,canManage:manage,platformAdmin,adminUrl:manage?servicePath:null},200,'private, no-store');
+    const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?servicePath:null,myUrl};
+    if(myView){
+      const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
+      Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl}));
+    }
+    return json(body,200,'private, no-store');
   }
   const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
   if(!(await canManage(env,who,tenant)))return json({error:'SUBJECT_FORBIDDEN'},403);

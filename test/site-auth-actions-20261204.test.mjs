@@ -97,18 +97,23 @@ test('서비스 사이트(공방 등)에서도 최고관리자는 사이트관�
   }
 });
 
-test('공통 헤더: 로그인 / 이름 · 사이트관리(권한자만) · 전체관리(최고관리자만) · 로그아웃', () => {
+test('공통 헤더: 로그인 / 이름(→그 사이트 마이페이지) · 로그아웃 — 사이트관리·전체관리는 마이페이지 탭으로 (SITE-MYPAGE-TABS-001)', () => {
   const source = read('shell/unified-user-auth.js');
   assert.match(source, /link\.textContent=(?:'로그인'|T\('로그인','Log in'\))/);
   assert.match(source, /out\.textContent=T\('로그아웃','Log out'\)/);
   // 모든 항목을 링크로 그려 사이트 헤더 메뉴와 같은 글꼴·크기를 따른다(2026-12-05 실화면 확인 후 보완).
-  assert.match(source, /const label=document\.createElement\('a'\);\n    label\.href='\/my\/'/);
-  assert.match(source, /const out=document\.createElement\('a'\);/);
+  assert.match(source, /const label=document\.createElement\('a'\);\n    label\.href=siteMyHref\(access\)/);
+  assert.match(source, /if\(!siteSubject\(\)\)return '\/my\/';/, '사이트 밖에서는 통합 마이페이지');
+  assert.match(source, /OWN_MY\[first\]\|\|\('\/'\+first\+'\/\?view=my'\)/, '자체 마이페이지가 없으면 그 사이트 주소 + ?view=my');
+  assert.match(source, /const OWN_MY=\{ekodichurch:'\/ekodichurch\/my\/'/);
+  const out = source.slice(source.indexOf('function paint()'));
+  assert.doesNotMatch(out, /actionLink\(T\('사이트관리','Site admin'\)/, '헤더에 사이트관리 버튼을 두지 않는다');
+  assert.match(source, /if\(platformAdmin&&!siteSubject\(\)\)parts\.push\(actionLink\(T\('전체관리','Platform admin'\),PLATFORM_ADMIN_ENTRY,'platform-admin'\)\)/, '전체관리는 사이트 밖(통합 화면)에서만 헤더에');
+  const createElement = source.indexOf("document.createElement('a')");
+  assert.ok(createElement > 0);
   assert.doesNotMatch(source, /createElement\('button'\)/);
-  assert.match(source, /actionLink\(T\('사이트관리','Site admin'\),manageUrl,'site-admin'\)/);
   assert.doesNotMatch(source, /'통합관리'|actionLink\('관리'/);
   assert.match(source, /access\.canManage===true&&typeof access\.adminUrl==='string'&&access\.adminUrl\.startsWith\('\/'\)/);
-  assert.match(source, /if\(platformAdmin\)parts\.push\(actionLink\(T\('전체관리','Platform admin'\),PLATFORM_ADMIN_ENTRY,'platform-admin'\)\)/);
   assert.match(source, /const PLATFORM_ADMIN_ENTRY='\/auth\/\?site=admin&direct=1&return_to='\+encodeURIComponent\('https:\/\/ekodi\.kr\/admin\/'\)/);
   assert.match(source, /\['로그아웃','Log out','Sign out'\]\.includes\(String\(item\.textContent\|\|''\)\.trim\(\)\)/, '페이지 자체 로그아웃(한/영)이 있으면 중복 생략');
   assert.match(source, /workspace-api\/v1\/site-chrome\/access/);
@@ -139,7 +144,10 @@ test('shared header account menu and AI chip follow <html lang> (owner request 2
     assert.match(src, /new MutationObserver\(\w+\)\.observe\(document\.documentElement,\{attributes:true,attributeFilter:\['lang'\]\}\)/);
   }
   assert.match(auth, /\+':'\+\(isEn\(\)\?'en':'ko'\);/, 'identity key includes language so the menu repaints');
-  for (const en of ["'Log in'", "'Log out'", "'Site admin'", "'Platform admin'"]) assert.ok(auth.includes(en), en);
+  for (const en of ["'Log in'", "'Log out'", "'Platform admin'"]) assert.ok(auth.includes(en), en);
+  // 사이트관리는 마이페이지 구분 탭(SITE-MYPAGE-TABS-001)에서 같은 언어 규칙을 따른다.
+  const tabs = await readFile(new URL('../shell/site-mypage.js', import.meta.url), 'utf8');
+  for (const en of ["'Site admin'", "'Platform admin'", "'My page'"]) assert.ok(tabs.includes(en), en);
   for (const en of ["'AI auto'", "'Choose my AI'", "'In use'", "'Close'"]) assert.ok(ai.includes(en), en);
 });
 

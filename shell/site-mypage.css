@@ -1,0 +1,42 @@
+/* SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지 구분 탭 — [마이페이지·등급] [전체관리] [사이트관리].
+   EKODI-MOBILE-COMPACT-001 준수: 좁은 여백, 한눈에 보이는 탭 버튼, 단어 단위 줄바꿈. 폭은 사이트 본문 폭을 따른다. */
+.ekodi-mypage{box-sizing:border-box;width:100%;max-width:var(--ekodi-content-width,var(--content-width,1120px));margin:12px auto;padding:0 12px;color:#172033;text-align:left}
+.ekodi-mypage[hidden],.ekodi-mypage [hidden]{display:none!important}
+.ekodi-mypage__tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:0 0 8px;border-bottom:2px solid #e4e9f1}
+.ekodi-mypage__tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:7px 14px;border:1px solid #d8e0ec;border-radius:10px;background:#fff;color:#344256;font:inherit;font-size:14px;font-weight:800;line-height:1.3;cursor:pointer;word-break:keep-all}
+.ekodi-mypage__tab:hover{background:#f2f6fc}
+.ekodi-mypage__tab[aria-selected="true"]{border-color:#1f3c88;background:#1f3c88;color:#fff}
+.ekodi-mypage__tab:focus-visible,.ekodi-mypage__subtab:focus-visible,.ekodi-mypage__link:focus-visible,.ekodi-mypage__item:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.ekodi-mypage__tab[data-ekodi-mypage-tab="platform"]{border-color:#c9b6f2;color:#5b2ca0}
+.ekodi-mypage__tab[data-ekodi-mypage-tab="platform"][aria-selected="true"]{background:#5b2ca0;border-color:#5b2ca0;color:#fff}
+.ekodi-mypage__badge{display:inline-block;padding:1px 7px;border-radius:999px;background:#e8eefb;color:#1f3c88;font-size:12px;font-weight:800}
+.ekodi-mypage__tab[aria-selected="true"] .ekodi-mypage__badge{background:rgba(255,255,255,.22);color:#fff}
+.ekodi-mypage__panel{padding:0}
+.ekodi-mypage__card{margin:0 0 10px;padding:14px;border:1px solid #d8e0ec;border-radius:12px;background:#fff}
+.ekodi-mypage__top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px}
+.ekodi-mypage__title{margin:0 0 8px;font-size:17px;line-height:1.35;word-break:keep-all}
+.ekodi-mypage__top .ekodi-mypage__title{margin:0}
+.ekodi-mypage__note{margin:6px 0 0;color:#5b6678;font-size:12px;line-height:1.45;word-break:keep-all}
+.ekodi-mypage__facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0 0 10px;font-size:14px}
+.ekodi-mypage__facts dt{color:#5b6678;font-weight:700}
+.ekodi-mypage__facts dd{margin:0;word-break:break-all}
+.ekodi-mypage__links,.ekodi-mypage__subtabs{display:flex;flex-wrap:wrap;gap:6px}
+.ekodi-mypage__subtabs{margin:0 0 8px}
+.ekodi-mypage__subtab{min-height:36px;padding:6px 12px;border:1px solid #d8e0ec;border-radius:999px;background:#fff;color:#344256;font:inherit;font-size:13px;font-weight:700;cursor:pointer;word-break:keep-all}
+.ekodi-mypage__subtab[aria-selected="true"]{border-color:#5b2ca0;background:#f4efff;color:#5b2ca0}
+.ekodi-mypage__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
+.ekodi-mypage__link,.ekodi-mypage__item{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:7px 12px;border:1px solid #d8e0ec;border-radius:9px;background:#fff;color:#1f3c88;font-size:13px;font-weight:700;line-height:1.3;text-align:center;text-decoration:none;word-break:keep-all}
+.ekodi-mypage__item{justify-content:flex-start;text-align:left}
+.ekodi-mypage__link:hover,.ekodi-mypage__item:hover{background:#eef4ff}
+.ekodi-mypage__link--primary{border-color:#1f3c88;background:#1f3c88;color:#fff}
+.ekodi-mypage__link--primary:hover{background:#18306d}
+.ekodi-mypage .ekodi-member-menu{margin:10px 0}
+.ekodi-mypage .ekodi-member-menu__tools{display:none!important}
+@media(max-width:620px){
+  .ekodi-mypage{margin:8px auto;padding:0 8px}
+  .ekodi-mypage__tabs{gap:4px;padding-bottom:6px}
+  .ekodi-mypage__tab{flex:1 1 auto;justify-content:center;min-height:44px;padding:6px 8px;font-size:13px}
+  .ekodi-mypage__card{padding:10px}
+  .ekodi-mypage__grid{grid-template-columns:1fr 1fr}
+  .ekodi-mypage__item,.ekodi-mypage__link{min-height:44px;padding:6px 8px}
+}
