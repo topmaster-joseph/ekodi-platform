@@ -7,7 +7,7 @@ import { DATA_CONTRIBUTION_POLICY } from './data-contribution-consent.js';
 
 export const MODU_AI_ROUTE='modu-ai-status';
 const PREFIX='/modu-ai';
-export const MODU_AI_STATUS_AS_OF='2026-12-04';
+export const MODU_AI_STATUS_AS_OF='2026-12-18';
 const CSP="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 
 export function isModuAiStatusPath(pathname=''){return pathname===PREFIX||pathname.startsWith(PREFIX+'/')}
@@ -32,24 +32,42 @@ const PROGRAM=Object.freeze([
 ]);
 const SAFETY=Object.freeze(['주민등록번호·통장·카드 번호·비밀번호는 절대 입력하지 않기','다른 사람의 개인정보도 입력하지 않기','돈·건강·법에 관한 답은 꼭 사람(기관)에게 한 번 더 확인','"돈을 보내라", "링크를 눌러라"는 사기일 수 있어요','모르면 언제든 상인회나 에코디에 물어보기']);
 
-export function moduAiStatusHtml(){
+export function moduAiStatusHtml(now=Date.now()){
+  const ended=now>=Date.parse('2026-12-31T00:00:00+09:00');
+  const practice=[
+    ['상인','오늘 준비한 수량이 모두 팔렸어요. 단골에게 감사 인사를 담아 60자 이내로 써 줘.','비 오는 날 포장 주문을 안내하는 문구를 과장 없이 두 가지 써 줘.'],
+    ['어르신','스마트폰 글씨를 크게 바꾸는 방법을 한 단계씩 알려 줘.','문자로 온 수상한 링크를 누르기 전에 무엇을 확인해야 할까?'],
+    ['외국인 주민','버스가 어디서 출발하는지 묻는 말을 쉬운 한국어와 영어로 써 줘.','병원에서 통역을 요청할 때 쓰는 한국어 문장과 영어 뜻을 알려 줘.'],
+    ['교육·행정','공개 입찰 공고에서 참가 자격과 제출 기한을 확인할 체크리스트를 만들어 줘.','초보 주민 대상 30분 스마트폰 교육을 세 단계로 나눠 줘.']
+  ].map(([group,...examples])=>`<details><summary>${group}</summary>${examples.map((v,i)=>`<p><label>실습 ${i+1}<textarea rows="3" readonly>${esc(v)}</textarea></label></p>`).join('')}</details>`).join('');
+  const quiz=['비밀번호를 입력해도 될까요?','답변에 나온 날짜를 그대로 믿어도 될까요?','손님 전화번호를 붙여 넣어도 될까요?','제안서 초안을 검토 없이 제출해도 될까요?','문자로 받은 링크에서 바로 결제해도 될까요?'].map((q,i)=>`<details><summary>${q}</summary><p>아니요. ${['인증 정보는 입력하지 마세요.','기관의 원문을 확인하세요.','가상 정보로 연습하세요.','사람이 검토하고 승인하세요.','공식 앱에서 거래 내용을 확인하세요.'][i]}</p></details>`).join('');
   const rows=MODU_AI_PROGRESS.map(item=>`<tr><th scope="row"><span class="ma-num">${esc(item.key)}</span>${esc(item.title)}</th><td>${esc(item.detail)}</td><td><span class="ma-state ma-${esc(item.state)}">${esc(item.stateLabel)}</span></td><td>${esc(item.next)}</td></tr>`).join('');
   const services=MODU_AI_PUBLIC_SERVICES.filter(entry=>entry.status!=='withdrawn').map(entry=>`<li><strong>${esc(entry.title)}</strong> <span class="ma-tag">${esc(entry.category)}</span> <span class="ma-muted">${entry.status==='confirmed'?'연결됨':'준비 중 · 확인필요'}</span></li>`).join('');
   const program=PROGRAM.map(([time,text])=>`<tr><th scope="row">${esc(time)}</th><td>${esc(text)}</td></tr>`).join('');
   const safety=SAFETY.map(text=>`<li>${esc(text)}</li>`).join('');
   const excluded='기도·상담·결제·개인정보·건강·미성년·비공개 메시지';
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>에코디 모두의 AI 대응 — 진행현황과 지역교육</title>
-<meta name="description" content="정부 '모두의 AI'(2026-12-15 출시 예정)에 맞춘 에코디 플랫폼의 대응 진행현황과 청계면 지역교육 기획을 공개합니다.">
+<title>모두의 AI 이용 안내 · 에코디</title>
+<meta name="description" content="모두의 AI 전화와 웹 이용 방법, 청계면 주민 실습과 지역교육 안내">
 <link rel="canonical" href="https://ekodi.kr/modu-ai"><link rel="stylesheet" href="${PREFIX}/app.css">
 </head><body>
 <main class="ma-wrap" id="moduAiStatus" data-modu-ai-status>
 <header class="ma-head">
-<p class="ma-kicker">EKODI · 국산 AI 시대 준비</p>
-<h1>모두의 AI 대응 <span>진행현황과 지역교육</span></h1>
-<p class="ma-lead">정부의 전 국민 무료 AI 서비스 '모두의 AI'가 ${esc(MODU_AI_PUBLIC_SERVICE_POLICY.launchDate)} 출시될 예정입니다. 에코디는 국가 AI와 경쟁하지 않고, 국산·무료 AI를 잘 골라 쓰는 지휘자이자 국가 AI가 찾아와 연결할 수 있는 지역 생활 서비스의 공급자가 되는 길을 준비하고 있습니다.</p>
-<p class="ma-asof">기준일 ${esc(MODU_AI_STATUS_AS_OF)} · 정책 정보 출처: ${esc(MODU_AI_PUBLIC_SERVICE_POLICY.source)}</p>
+<p class="ma-kicker">에코디 이용 안내 · 정부 공식 사이트는 아닙니다</p>
+<h1>모두의 AI <span>함께 써보기</span></h1>
+<p class="ma-asof">출시 ${esc(MODU_AI_PUBLIC_SERVICE_POLICY.launchDate)} · 확인 ${esc(MODU_AI_STATUS_AS_OF)} · <a href="https://ai4all.go.kr/page/service">정부 서비스 안내</a></p>
 </header>
+<nav class="ma-links" aria-label="바로가기"><a href="#use">이용하기</a><a href="#practice">업무별 실습</a><a href="#maEdu">지역교육</a><a href="#quiz">안전 퀴즈</a><a href="#event">국민체험단</a><a href="#maProgress">연계현황</a></nav>
+<section class="ma-card" id="use"><h2>무엇을 하고 싶으세요?</h2>
+<div class="ma-links"><a href="tel:15321000">전화 1532-1000</a><a href="sms:15321000">문자 보내기</a></div>
+<p><a href="https://all.adot.ai/">SKT A.ll</a> · 전화로 묻거나 전화 대행 알아보기</p>
+<p><a href="https://ai4all.kakao.com/">카카오 톡톡박사</a> · 카카오톡으로 생활정보 찾기</p>
+<p><a href="https://eeumcube.daum.net/">KT 이음큐브</a> · 검색, 입찰 공고와 교육자료 조사</p>
+<p>각 서비스에서 본인인증과 요금 조건을 확인하세요. 신청·예약·결제는 본인이 내용을 확인하고 승인하세요.</p>
+<p lang="en">Choose a service above. Never share passwords or private details.</p></section>
+<section class="ma-card" id="practice"><h2>업무별 실습</h2><p>문장을 길게 눌러 복사하고 원하는 서비스를 직접 여세요. 답변은 초안입니다.</p>${practice}</section>
+<section class="ma-card" id="quiz"><h2>안전 퀴즈</h2>${quiz}</section>
+<section class="ma-card" id="event"><h2>국민체험단 · ${ended?'접수 종료':'12월 15~30일'}</h2><p>2026년 칭찬왕은 누구나, 감정사는 사전 등록자만 참여하는 행사입니다.</p><a href="https://ai4all.go.kr/page/press/experience">공식 안내 확인</a></section>
 
 <section class="ma-card" aria-labelledby="maProgress"><h2 id="maProgress">진행현황</h2>
 <div class="ma-table"><table><thead><tr><th scope="col">구분</th><th scope="col">주요내용</th><th scope="col">상태</th><th scope="col">다음 단계</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -58,7 +76,7 @@ export function moduAiStatusHtml(){
 <section class="ma-card" aria-labelledby="maEdu"><h2 id="maEdu">청계면 '모두의 AI' 함께 써보기</h2>
 <p>청계면상인회와 에코디가 상인·어르신·주민과 함께 무료 국가 AI를 장사와 생활에 바로 써 보는 90분 모임입니다. 회차당 10~15명, 참가비는 없습니다. <strong>일정과 장소는 협의 중이며 확정되면 이곳에 알립니다.</strong></p>
 <div class="ma-table"><table><thead><tr><th scope="col">시간</th><th scope="col">내용</th></tr></thead><tbody>${program}</tbody></table></div>
-<h3>꼭 지켜 주세요</h3><ol class="ma-list">${safety}</ol>
+<p><a href="/edu/">에코디교육</a> · <a href="/learn/">에코디학습</a> · <a href="/community/villages">마을공동체</a></p><h3>꼭 지켜 주세요</h3><ol class="ma-list">${safety}</ol>
 </section>
 
 <section class="ma-card" aria-labelledby="maPublic"><h2 id="maPublic">공공서비스 바로가기 (준비 중)</h2>
@@ -70,7 +88,7 @@ export function moduAiStatusHtml(){
 <ul class="ma-list"><li>참여는 본인이 고를 때만 — 기본값은 '동의 안 함'</li><li>동의와 철회는 언제든, 모든 이력을 기록</li><li>${esc(excluded)}은(는) 영구 제외</li><li>정부 기준이 확정되기 전에는 어떤 데이터도 외부로 보내지 않음 (현재 ${DATA_CONTRIBUTION_POLICY.externalTransfer?'외부 전송 있음':'외부 전송 없음'})</li></ul>
 </section>
 
-<p class="ma-foot">확인되지 않은 사항은 '확인필요'로 표시합니다. 출시 후 공식 발표에 따라 이 페이지를 갱신합니다.</p>
+<p class="ma-foot">확인되지 않은 사항은 '확인필요'로 표시합니다. 서비스별 제공 내용은 공식 안내를 확인하세요.</p>
 </main></body></html>`;
 }
 
@@ -90,6 +108,7 @@ export const MODU_AI_CSS=`.ma-wrap{max-width:1080px;margin:0 auto;padding:18px 1
 .ma-list{margin:.4em 0;padding-left:1.3em}.ma-list li{margin:.25em 0}
 .ma-tag{display:inline-block;padding:0 6px;border-radius:6px;background:#f3f4f6;font-size:.8rem}.ma-muted{color:#6b7280;font-size:.85rem}
 .ma-foot{color:#6b7280;font-size:.85rem}
+.ma-links{display:flex;flex-wrap:wrap;gap:6px}.ma-links a, .ma-card summary{cursor:pointer;padding:12px;background:#eaf2ff;color:#143a72;border-radius:10px;font-weight:700}.ma-card details{margin:6px 0}.ma-card textarea{display:block;width:100%;box-sizing:border-box;font:inherit;padding:8px}.ma-card:target{outline:2px solid #2563eb}.ma-card,.ma-card h2{scroll-margin-top:6rem}
 @media (max-width:640px){.ma-head h1{font-size:1.4rem}.ma-table table{min-width:0}.ma-table thead{display:none}.ma-table tr{display:block;border-top:1px solid #e5e7eb;padding:6px 0}.ma-table th,.ma-table td{display:block;border:0;padding:3px 0}}`;
 
 export async function routeModuAiStatus(request){
@@ -100,5 +119,5 @@ export async function routeModuAiStatus(request){
   const path=url.pathname.replace(/\/+$/,'')||PREFIX;
   if(path===PREFIX+'/app.css')return new Response(head?null:MODU_AI_CSS,{headers:headers('text/css; charset=utf-8')});
   if(path!==PREFIX)return Response.redirect(new URL(PREFIX,url).toString(),302);
-  return new Response(head?null:moduAiStatusHtml(),{headers:headers('text/html; charset=utf-8',{'content-security-policy':CSP})});
+  return new Response(head?null:moduAiStatusHtml(),{headers:headers('text/html; charset=utf-8',{'content-security-policy':CSP,'cache-control':'no-cache'})});
 }
