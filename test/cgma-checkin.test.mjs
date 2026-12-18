@@ -148,3 +148,16 @@ test('route serves only the check-in page and scripts with a strict CSP', async 
   r = await routeCgmaCheckin(new Request('https://ekodi.kr/cgma/checkin/secret.json'), env);
   assert.equal(r.status, 404);
 });
+
+import {attendanceSummary} from '../cgma-checkin-api.js';
+test('attendance uses matched roster IDs, separates uncertain rows and excludes guests',()=>{
+ const m={no:1,store:'테스트',name:'가상'};
+ const row={...m,memberNo:'1',kind:'member',method:'phone'};
+ const roster=[m,{...m,no:2}];
+ const result=attendanceSummary(roster,[row,{...row,method:'manual'},{...row,method:'unverified',memberNo:2},{...row,memberNo:3},{...row,store:'이전상호'},{kind:'guest'}]);
+ assert.deepEqual([result.count,result.total,result.review,result.duplicates],[1,2,3,1]);
+ assert.equal(attendanceSummary([m,m],[row]),null);
+ assert.equal(attendanceSummary(roster,[row],true),null);
+ assert.equal(attendanceSummary([],[]),null);
+ assert.ok(Number.isFinite(Date.parse(result.asOf)));
+});
