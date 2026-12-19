@@ -363,7 +363,7 @@ test('총무는 세부내역 표 안에서 바로 추가·수정한다(옆 입�
 test('수입·지출 탭 순서·예산 총괄표·세부내역 구분/항목 조회 버튼', () => {
   const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
   const order = [...ui.match(/const TABS = \[(.*)\];/)[1].matchAll(/\['(\w+)'/g)].map(m => m[1]);
-  assert.deepEqual(order, ['accounts', 'ledger', 'budget', 'audit', 'settings']);
+  assert.deepEqual(order, ['budget', 'ledger', 'accounts', 'settings', 'audit']);
   assert.match(ui, /function summaryTable/);
   assert.match(ui, /sideTab\('all', '총괄표'/);
   assert.match(ui, /data-filter-kind/);
@@ -741,4 +741,12 @@ test('시트에서 다시 가져와 거래 id가 바뀌어도 영수증은 같�
     { id:'n2', date:'2026-12-15', kind:'지출', category:'홍보비', description:'태화광고(현수막)', amount:-120000 },
   ];
   assert.deepEqual(relinkReceipts(old, fresh), [['o1', 'n1'], ['o2', 'n2']], '내역만 고친 거래는 일자·구분·금액으로 잇고, 없어진 거래는 잇지 않는다');
+});
+
+test('2026-12-19 탭: 총괄표 · 세부내역 · 통장현황 · 설정 · 변경이력 순서, 예산 대비 집행 → 총괄표', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  const tabs = ui.match(/const TABS = (\[.*\]);/)[1];
+  assert.deepEqual([...tabs.matchAll(/\['(\w+)','([^']+)'/g)].map(m => m[2]), ['총괄표', '세부내역', '통장현황', '설정', '변경이력']);
+  assert.doesNotMatch(tabs, /예산 대비 집행/);
+  assert.match(tabs, /\['settings','설정', true\], \['audit','변경이력', true\]/, '설정·변경이력은 여전히 관리자만');
 });

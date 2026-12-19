@@ -18,7 +18,8 @@ const UNCLASSIFIED = '미분류';
 export function ledgerDate(value){const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[1].slice(2)}.${m[2]}.${m[3]}.`:String(value||'')}
 const NEW_CATEGORY = '__new__'; // 항목 선택칸의 '+ 새 항목 추가' 값
 const ACTION_LABEL = { 'entry-create':'거래 입력', 'entry-update':'거래 수정', 'entry-delete':'거래 삭제', 'budget-create':'예산항목 추가', 'budget-update':'예산 수정', 'budget-delete':'예산항목 삭제', 'account-create':'통장 추가', 'account-update':'통장 수정', 'account-delete':'통장 삭제', 'year-create':'새 연도 시작', 'sheet-import':'시트 자료 가져오기', 'settings-update':'원본 문서 링크' };
-const TABS = [['accounts','통장현황'], ['ledger','세부내역'], ['budget','예산 대비 집행'], ['audit','변경이력', true], ['settings','설정', true]];
+// 2026-12-19 회장 요청: 탭 순서 총괄표 · 세부내역 · 통장현황 · 설정 · 변경이력, '예산 대비 집행' → '총괄표'.
+const TABS = [['budget','총괄표'], ['ledger','세부내역'], ['accounts','통장현황'], ['settings','설정', true], ['audit','변경이력', true]];
 
 function installStyle() {
   if (document.querySelector('link[data-cgma-accounting-style]')) return;
@@ -30,7 +31,7 @@ function installStyle() {
 export async function mountCgmaAccounting({ root, getToken, state = () => {}, summaryRoot = null }) {
   if (!root || typeof getToken !== 'function') throw new Error('CGMA_ACCOUNTING_CONTEXT_REQUIRED');
   installStyle();
-  // 첫 화면: 주소의 ?tab= 이 있으면 그 탭, 없으면 총무는 세부내역(입력·수정), 회원은 예산 대비 집행.
+  // 첫 화면: 주소의 ?tab= 이 있으면 그 탭, 없으면 총무는 세부내역(입력·수정), 회원은 총괄표.
   const requestedTab = (() => { try { return new URL(location.href).searchParams.get('tab') || ''; } catch { return ''; } })();
   // ?year=YYYY opens that year directly (e.g. the 점검용 2000년 ledger); the server decides what the year holds.
   const requestedYear = (() => { try { const y = new URL(location.href).searchParams.get('year') || ''; return /^20\d{2}$/.test(y) ? y : ''; } catch { return ''; } })();
@@ -133,7 +134,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       <form id="cgmaAccStartForm" class="cgma-acc-inline"><label>새로 시작할 연도<input name="year" inputmode="numeric" value="${esc(year)}" maxlength="4"></label><button type="submit">새로 시작</button></form>`;
   }
 
-  // ── 예산 대비 집행 ──
+  // ── 총괄표(예산 대비 집행) ──
   function budgetEditor(line, group) {
     return `<tr class="cgma-acc-editing"><td colspan="6"><form class="cgma-acc-inline" data-budget-form="${esc(line.id)}">
       <label>항목명<input name="name" value="${esc(group.name)}" maxlength="40" required></label>
@@ -161,7 +162,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const add = isManager() ? `<details class="cgma-acc-add"><summary>+ 수입·지출 항목 추가</summary><form id="cgmaAccBudgetForm" class="cgma-acc-inline"><label>구분<select name="direction"><option value="out"${side === 'in' ? '' : ' selected'}>지출</option><option value="in"${side === 'in' ? ' selected' : ''}>수입</option></select></label><label>항목명<input name="name" maxlength="40" required placeholder="예: 후원금"></label><label class="grow">산출근거<input name="basis" maxlength="200" placeholder="예: 면민의 날 후원"></label><label>예산액(원)<input name="budget" inputmode="numeric" value="0"></label><button type="submit" class="primary">추가</button></form></details>` : '';
     // 탭 버튼은 이름 바로 옆에 수치를 한 줄로 보인다.
     const sideTab = (key, label, value) => `<button type="button" role="tab" data-budget-side="${key}" aria-selected="${side === key}"><strong>${label}</strong>${value ? `<span>${value}</span>` : ''}</button>`;
-    const nav = `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="예산 대비 집행 보기">${sideTab('all', '총괄표', '')}${sideTab('in', '수입', `${won(s.income.actual)} / ${won(s.income.budget)}`)}${sideTab('out', '지출', `${won(s.expense.actual)} / ${won(s.expense.budget)}`)}</nav>`;
+    const nav = `<nav class="cgma-acc-side-tabs" role="tablist" aria-label="총괄표 보기">${sideTab('all', '총괄표', '')}${sideTab('in', '수입', `${won(s.income.actual)} / ${won(s.income.budget)}`)}${sideTab('out', '지출', `${won(s.expense.actual)} / ${won(s.expense.budget)}`)}</nav>`;
     // 총괄표는 화면에서 ‘총괄표’를 골랐을 때만, 인쇄할 때는 항상 맨 앞에 보인다. 수입·지출 상세표는 인쇄 때 모두 나온다.
     return `${nav}<div class="cgma-acc-split is-tabbed"><div data-budget-panel="all"${side === 'all' ? '' : ' data-inactive="true"'}>${summaryTable(s)}</div><div data-budget-panel="in"${side === 'in' ? '' : ' data-inactive="true"'}>${table('수입', s.income, 'in')}</div><div data-budget-panel="out"${side === 'out' ? '' : ' data-inactive="true"'}>${table('지출', s.expense, 'out')}</div></div>${add}<p class="cgma-acc-note">${side === 'all' ? '항목 이름을 누르면 그 항목의 세부내역으로 이동합니다. ' : isManager() ? '산출근거 줄(✎)을 눌러 바로 고칠 수 있습니다. ' : ''}집행액은 세부내역의 ‘항목’ 이름으로 자동 합산합니다.</p>`;
   }
