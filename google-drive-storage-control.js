@@ -1,3 +1,4 @@
+import { handleSheetLedgerAdmin, SHEET_LEDGER_PATH } from './sheet-ledger-admin.js';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
@@ -824,6 +825,14 @@ export const cheonggyeMemberSheetOps = Object.freeze({ list:cheonggyeList, creat
 export async function handleGoogleDriveStorageControl(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(BASE)) return null;
+  // 에코디교회·에코디선교회 원장(후원·재정 공개원장, 교인·회원명부) — 원본 구글시트를 사이트 관리자가 웹에서 등록·수정·삭제.
+  if (url.pathname.startsWith(`${BASE}${SHEET_LEDGER_PATH}/`)) {
+    const handled = await handleSheetLedgerAdmin(request, url.pathname.slice(BASE.length), {
+      supabaseJson:(path, token, init) => cheonggyeSupabaseJson(path, token, env, init),
+      sheetsAccess:async () => (await cheonggyeAccess(env)).access,
+    });
+    if (handled) return handled;
+  }
   // 청계면상인회 수입·지출(예결산) — 정회원 열람 + 총무 수정, 원본은 에코디 DB(cgma_acc_*).
   if (url.pathname.startsWith(`${BASE}${CGMA_ACCOUNTING_PATH}`)) {
     return handleCgmaAccounting(request, env, {
