@@ -5,7 +5,7 @@
 import { NEWSLETTER_SITES } from './ekodi-newsletter-module.js';
 
 const EMBED_SRC = '/sosik/embed.js';
-const TENANTS = new Set(Object.values(NEWSLETTER_SITES).map(s => s.tenant).filter(Boolean));
+const TENANTS = new Set(Object.values(NEWSLETTER_SITES).filter(s => s.publicLink !== false).map(s => s.tenant).filter(Boolean));
 
 export function newsletterTenantForPath(pathname) {
   const seg = String(pathname || '').split('/')[1]?.toLowerCase() || '';

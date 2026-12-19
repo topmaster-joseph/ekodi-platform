@@ -9,6 +9,7 @@ import { CHURCH_ADMIN_MENU } from './church-admin-navigation.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminCan, normalizeTenantAdminRole } from './tenant-admin-policy.js';
 import { CHECKIN_SITES, CHECKIN_SUBJECT_SITE } from './checkin-route.js';
 import { ORGANIZATION_ADMIN_TENANTS, ORGANIZATION_ADMIN_MENU } from './organization-admin-page.js';
+import { newsletterAdminHref } from './ekodi-newsletter-module.js';
 
 export const SITE_MEMBER_MENU_VERSION = '2026-12-12.v1';
 export const PLATFORM_ADMIN_HOME = '/admin/';
@@ -100,11 +101,14 @@ const CHURCH_ADMIN_BASE = '/ekodichurch/admin';
 const MISSION_ADMIN_BASE = '/ekodimission/admin';
 // SITE-MY-DEDICATED-ONLY-001 (2026-12-14 소유자 지시): 마이페이지 사이트관리 탭에는 그 사이트 전용메뉴만 둔다.
 // 공통메뉴(서비스설정·운영·문서·사이트 설정·사용자·권한)는 관리자 화면(commonHref)·전체관리에서 연다.
-const churchHubGroups = CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated')
-  .map((g) => group(g.id, g.label, g.tabs.map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href))));
+// SITE-NEWSLETTER-WEEKLY-001 (2026-12-19 회장 지시): 모든 사이트 「사이트관리」에 같은 「소식지 관리」(사이트 맞춤 주간 소식지).
+const newsletterHubGroup = (subject) => group('newsletter', '소식', [hubItem('sosik', '소식지 관리', 'marketing', '', newsletterAdminHref(subject))]);
+const churchHubGroups = [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated')
+  .map((g) => group(g.id, g.label, g.tabs.map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))), newsletterHubGroup('ekodi-church')];
 const missionHubGroups = [
   group('mission', '선교회 운영', [hubItem('overview', '운영 홈', 'dashboard', MISSION_ADMIN_BASE), hubItem('saturday', '토요모임 · 모임준비실', 'activities', MISSION_ADMIN_BASE, '/ekodimission/prep/'), hubItem('activities', '행사 · 신청자', 'activities', MISSION_ADMIN_BASE)]),
   group('channels', '채널관리', [hubItem('publishing', '채널 관리', 'marketing', MISSION_ADMIN_BASE), hubItem('marketing', '마케팅 AI', 'marketing', MISSION_ADMIN_BASE)]),
+  newsletterHubGroup('ekodimission'),
 ];
 export const SITE_ADMIN_HUB_MENUS = Object.freeze({
   'ekodi-church': Object.freeze({ label: '에코디교회', commonHref: CHURCH_ADMIN_BASE + '/services', groups: Object.freeze(churchHubGroups) }),
@@ -239,6 +243,12 @@ const SINGLE_ADMIN_ROOT = /^\/[a-z0-9][a-z0-9-]{0,60}\/admin$/i;
 const ORGANIZATION_ADMIN_CAPABILITY = Object.freeze({ overview: 'dashboard', officers: 'access', notices: 'operations', finance: 'finance', budget: 'finance', attendance: 'attendance' });
 // 전용 관리 탭이 등록되지 않은 사이트의 사이트관리. workspaceAdmin: 그 사이트 관리자 화면이 공통 사이트 관리자 화면일 때
 // (site-chrome 의 활성 테넌트) 메뉴별 탭을 만든다. 아니면 그 사이트 관리자 화면 하나를 연다.
+// 사이트 소식지 관리 탭(등록된 사이트만). 상인회는 자체 마이페이지(/cgma/my/)에 이미 있다.
+function newsletterGroups(subject, role, platformAdmin) {
+  const href = newsletterAdminHref(subject);
+  if (!href || siteMemberSubject(subject) === 'cgma' || !(platformAdmin || capable(role, 'marketing'))) return [];
+  return [{ id: 'newsletter', label: '소식', items: [{ key: 'sosik', label: '소식지 관리', href, top: false }] }];
+}
 export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = false, canManage = false, adminRoot = '', label = '', workspaceAdmin = false } = {}) {
   const registered = siteAdminHubMenu(subject, { role, platformAdmin });
   if (registered) return registered;
@@ -263,7 +273,7 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
       .map((i) => ({ key: i.key, label: i.label, href: i.key === 'overview' ? `${base}?embed=my` : `${base}/${i.key}?embed=my`, top: false }));
     const settings = sections ? WORKSPACE_ADMIN_MY_GROUPS.filter((g) => g.id === 'settings').map((g) => ({ id: g.id, label: g.label, items: g.items
       .filter((i) => capable(roleForMenu, i.capability)).map((i) => ({ key: i.key, label: i.label, href: `${base}/${i.key}?embed=my`, top: false })) })).filter((g) => g.items.length) : [];
-    const groups = [...(items.length ? [{ id: 'organization', label: '운영관리', items }] : []), ...settings];
+    const groups = [...(items.length ? [{ id: 'organization', label: '운영관리', items }] : []), ...settings, ...newsletterGroups(subject, roleForMenu, platformAdmin)];
     return groups.length ? Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label: label || org.name, role: roleForMenu, commonHref: null, groups }) : null;
   }
   const common = sections
@@ -276,7 +286,7 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
     ? [{ id: 'participation', label: '참여관리', items: [{ key: 'checkin', label: '참여관리 · QR출석', href: `/checkin/manage?site=${participation.site}&embed=1`, top: false }] }]
     : [];
   const [first, ...rest] = common;
-  const groups = [...(first ? [first] : []), ...dedicated, ...checkin, ...rest];
+  const groups = [...(first ? [first] : []), ...dedicated, ...checkin, ...rest, ...newsletterGroups(subject, roleForMenu, platformAdmin)];
   return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label: label || site?.label || '', role: roleForMenu, commonHref: null, groups });
 }
 
