@@ -124,6 +124,7 @@ test('Church Pages keep QTIN reachable (함께하기 · 마이페이지 바로�
  assert.match(w,/--subpage "church\/\$page\/index\.html" --kind "\$page" --expect-qtin/);
  assert.match(w,/grep -Fq 'href="\/qtin\/church"' church\/index\.html/);
  assert.match(w,/grep -Fq "qtin\.href = '\/qtin\/church'" church\/church-account-header\.js/);
+ assert.match(w,/grep -Fq 'class="member-tab-link" href="\/qtin\/church"' church\/my\/index\.html/);
  assert.match(verifier,/const FIVE=QTIN\.slice\(0,5\)/);
  assert.match(w,/name\.href = '\/ekodichurch\/my\/'/);
  assert.match(w,/assert\.equal\(initial\.member,false/);
