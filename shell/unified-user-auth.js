@@ -110,17 +110,22 @@ function isSiteAdminPath(pathname){
 // SITE-MYPAGE-TABS-001 (2026-12-19 소유자 지시): 로그인 이름은 그 사이트의 마이페이지로 간다. 사이트관리·전체관리 등
 // 권한 메뉴는 헤더가 아니라 그 마이페이지 안의 구분 탭([마이페이지·등급] [전체관리] [사이트관리])에 들어간다.
 const OWN_MY={ekodichurch:'/ekodichurch/my/',church:'/ekodichurch/my/',ekodimission:'/ekodimission/my/',mission:'/ekodimission/my/',cgma:'/cgma/my/',invest:'/invest/my/',singles:'/singles/my/',gongbang:'/gongbang/my/'};
+// SITE-MYPAGE-PERSONAL-001 (2026-12-19): 허브·통합·모듈·전문기능 사이트는 사이트 마이페이지가 없다 — 이름은 통합 계정 화면(/my/)으로.
+// 서버 목록(site-member-menu.js SITE_MYPAGE_EXCLUDED)의 사본이며 test/site-mypage-personal.test.mjs 가 같은지 확인한다.
+const NO_MYPAGE=new Set(['hub','my','space','homepage','promotion','cmpmyi','business-coop','cheonggye','stores','org','community','local-commerce','delivery','notifications','sosik','ai','modu-ai','bible','books','ekodibooks','publishing','journal','author','edu','education','learn','research','life','work','office','energy','insurance','invest','money','pay','ekodipay','trade','business','management','support','messenger','mail','live','video','meet','cloud','media','social','stats','trend','history','policy','pillars','cabinet','proposal','print','mall','ekodimall','shop','funding','experience','travel','volunteer','developer','qtin','gongbang','marketing']);
 function siteMyHref(access){
   const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
   if(!siteSubject())return '/my/';
   // 자체 마이페이지 화면이 확인된 사이트는 그 화면을 먼저 쓴다(서버 배포 시점과 무관하게 같은 주소).
   if(OWN_MY[first])return OWN_MY[first];
+  if(NO_MYPAGE.has(first))return '/my/';
   const server=typeof access?.myUrl==='string'&&access.myUrl.startsWith('/')&&!access.myUrl.startsWith('//')?access.myUrl:'';
   // 끝에 / 없는 주소가 정식인 사이트(site-member-menu.js NO_TRAILING_SLASH 와 같은 목록).
   return server||(['stats','trend','history','hub','trade','promotion'].includes(first)?'/'+first+'?view=my':'/'+first+'/?view=my');
 }
 function ensureSiteMypage(){
   const parts=location.pathname.split('/').filter(Boolean);
+  if(NO_MYPAGE.has(String(parts[0]||'').toLowerCase()))return;
   const mine=(parts.length===2&&/^(?:my|mypage)$/i.test(parts[1]))||new URLSearchParams(location.search).get('view')==='my';
   if(!mine||!siteSubject()||document.querySelector('script[src^="/shell/site-mypage.js"]'))return;
   const sc=document.createElement('script');sc.src='/shell/site-mypage.js';sc.defer=true;sc.dataset.ekodiSiteMypageScript='header';(document.body||document.documentElement).append(sc);

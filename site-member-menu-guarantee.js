@@ -1,7 +1,7 @@
 // SITE-MY-DEDICATED-MENU-001 (2026-12-12): 사이트 마이페이지에 「내 전용메뉴」 스크립트를 한 번 붙인다.
 // 사이트가 어느 저장소·어느 워커에서 오든 공유 사이트 입구를 지나가므로 여기 한 곳에서 보장한다(소식지 연결과 같은 방식).
 // 붙는 곳: /{사이트}/my, /{사이트}/mypage (등록된 사이트만), 통합 마이페이지 /my/?site=… — 관리자·인증·API 화면에는 붙이지 않는다.
-import { siteMemberSubjectForPath, siteMemberSubject } from './site-member-menu.js';
+import { siteMemberSubjectForPath, siteMemberSubject, siteHasMyPage } from './site-member-menu.js';
 
 const SCRIPT_SRC = '/shell/site-member-menu.js';
 // SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지에 구분 탭 스크립트를 붙인다.
@@ -14,6 +14,8 @@ export function siteMyPageTabsForUrl(href) {
   const parts = url.pathname.split('/').filter(Boolean).map((p) => p.toLowerCase());
   if (!parts.length || MYPAGE_RESERVED.has(parts[0]) || !/^[a-z0-9][a-z0-9-]{0,60}$/.test(parts[0])) return false;
   if (parts.includes('admin')) return false;
+  // SITE-MYPAGE-PERSONAL-001: 허브·통합·모듈·전문기능 사이트에는 사이트 마이페이지 탭을 붙이지 않는다.
+  if (!siteHasMyPage(parts[0])) return false;
   if (parts.length === 2 && (parts[1] === 'my' || parts[1] === 'mypage')) return true;
   return url.searchParams.get('view') === 'my';
 }

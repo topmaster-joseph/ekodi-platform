@@ -1,0 +1,152 @@
+// SITE-MYPAGE-PERSONAL-001 (2026-12-19 소유자 지시)
+// 1) 마이페이지는 회원·운영진이 있는 단위 사이트에만 — 허브·통합·모듈·전문기능 사이트는 사이트 마이페이지가 없다.
+// 2) 마이페이지 첫 화면은 링크 모음이 아니라 실제 내용(내 정보·내 참여 기록·참여관리 요약).
+// 3) 「사이트관리」는 그 사이트의 실제 관리 메뉴 이름을 탭으로 보이고 바로 아래(같은 출처 프레임)에 화면을 연다.
+// 4) 휴대폰에서도 [마이페이지·등급] [사이트관리] [플랫폼관리 ↗] 가 한 줄.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import {
+  SITE_MYPAGE_EXCLUDED, siteHasMyPage, siteMyPageUrl, siteAdminHubMenuForSite, siteParticipation, WORKSPACE_ADMIN_MY_GROUPS,
+} from '../site-member-menu.js';
+import { siteMyPageTabsForUrl } from '../site-member-menu-guarantee.js';
+import { siteMyPageProjection } from '../site-chrome-runtime.js';
+import { CHECKIN_SITES, CHECKIN_SUBJECT_SITE } from '../checkin-route.js';
+import { SITE_ADMIN_FRAME_ROOT } from '../platform-security-policy.js';
+import { TENANT_ADMIN_CAPABILITIES } from '../tenant-admin-policy.js';
+
+const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const copyOf = (src, name) => {
+  const m = src.match(new RegExp(`const ${name}=new Set\\((\\[[^\\]]*\\])\\);`));
+  assert.ok(m, name);
+  return JSON.parse(m[1].replace(/'/g, '"'));
+};
+
+test('마이페이지 대상: 단위 사이트는 있음(새 사이트 기본 있음), 허브·통합·모듈·전문기능 사이트는 없음', () => {
+  for (const unit of ['ekodi-church', 'ekodichurch', 'ekodimission', 'cgma', 'cgmurrc', 'mnubiz', 'jubilee', 'open', 'guro', 'seonammedi',
+    'mokpo-presbytery', 'pyeonggongmok', 'raonsiuteo', 'singles', 'bbqcg', 'cafe', 'jadam', 'pizzamaru', 'yogurt', 'ekodi-biz', 'ekodibiz', 'brand-new-tenant']) {
+    assert.equal(siteHasMyPage(unit), true, unit);
+  }
+  for (const hub of ['hub', 'homepage', 'promotion', 'cmpmyi', 'business-coop', 'cheonggye', 'cheonggye-local', 'community', 'space', 'my']) {
+    assert.equal(siteHasMyPage(hub), false, hub);
+    assert.equal(SITE_MYPAGE_EXCLUDED[hub === 'cheonggye-local' ? 'cheonggye' : hub], 'hub', hub);
+  }
+  for (const mod of ['ai', 'bible', 'books', 'print', 'trade', 'invest', 'insurance', 'stats', 'trend', 'history', 'edu', 'mall', 'ekodimall', 'qtin', 'gongbang', 'live', 'messenger']) {
+    assert.equal(siteHasMyPage(mod), false, mod);
+    assert.equal(SITE_MYPAGE_EXCLUDED[mod], 'module', mod);
+  }
+  assert.equal(siteHasMyPage(''), false);
+  assert.ok(Object.values(SITE_MYPAGE_EXCLUDED).every((kind) => kind === 'hub' || kind === 'module'));
+});
+
+test('마이페이지 없는 사이트: 로그인 이름은 통합 계정 화면(/my/), 자체 화면이 있는 기능 사이트는 그 화면, 탭 스크립트는 붙지 않는다', () => {
+  assert.equal(siteMyPageUrl('hub', '/hub'), '/my/');
+  assert.equal(siteMyPageUrl('cheonggye-local', '/cheonggye'), '/my/');
+  assert.equal(siteMyPageUrl('trade', '/trade'), '/my/');
+  assert.equal(siteMyPageUrl('invest', '/invest'), '/invest/my/', '에코디투자 자체 화면');
+  assert.equal(siteMyPageUrl('mnubiz', '/mnubiz'), '/mnubiz/?view=my');
+  assert.equal(siteMyPageUrl('guro', '/guro'), '/guro/?view=my');
+  for (const no of ['https://ekodi.kr/hub?view=my', 'https://ekodi.kr/print/?view=my', 'https://ekodi.kr/invest/my/', 'https://ekodi.kr/bible/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
+  for (const ok of ['https://ekodi.kr/guro/?view=my', 'https://ekodi.kr/mokpo-presbytery/?view=my', 'https://ekodi.kr/singles/my/']) assert.equal(siteMyPageTabsForUrl(ok), true, ok);
+});
+
+test('화면 사본(탭 스크립트·공통 머리글)은 서버 목록과 같다', () => {
+  const server = Object.keys(SITE_MYPAGE_EXCLUDED).sort();
+  const mypage = read('shell/site-mypage.js');
+  const header = read('shell/unified-user-auth.js');
+  assert.deepEqual(copyOf(mypage, 'NO_MYPAGE').sort(), server, 'shell/site-mypage.js');
+  assert.deepEqual(copyOf(header, 'NO_MYPAGE').sort(), server, 'shell/unified-user-auth.js');
+  assert.match(mypage, /if\(!ownPage&&!viewMode\)return;\nif\(NO_MYPAGE\.has\(first\)\)return;/);
+  assert.match(header, /if\(OWN_MY\[first\]\)return OWN_MY\[first\];\n  if\(NO_MYPAGE\.has\(first\)\)return '\/my\/';/);
+  assert.match(header, /function ensureSiteMypage\(\)\{\n  const parts=location\.pathname\.split\('\/'\)\.filter\(Boolean\);\n  if\(NO_MYPAGE\.has\(String\(parts\[0\]\|\|''\)\.toLowerCase\(\)\)\)return;/);
+});
+
+test('사이트관리 메뉴별 탭: 공통 사이트 관리자 화면의 메뉴·필요 권한과 같고, 각 화면은 같은 출처 프레임(?embed=my)', () => {
+  // workspace-admin-page.js 의 일반 사이트 SECTION_CAPABILITY(몰 제외)와 같은 권한
+  const src = read('workspace-admin-page.js');
+  const block = src.match(/:\{services:POLICY\.capabilities\.site,chrome:POLICY\.capabilities\.site,[^}]*\}/);
+  assert.ok(block, 'SECTION_CAPABILITY');
+  const map = Object.fromEntries([...block[0].matchAll(/'?([a-z-]+)'?:POLICY\.capabilities\.([A-Za-z]+)/g)].map((m) => [m[1], m[2]]));
+  const keys = WORKSPACE_ADMIN_MY_GROUPS.flatMap((g) => g.items);
+  assert.ok(keys.length >= 12);
+  for (const item of keys) {
+    assert.equal(map[item.key], item.capability, `${item.key}: 관리자 화면과 같은 권한`);
+    assert.ok(TENANT_ADMIN_CAPABILITIES[item.capability], item.capability);
+  }
+
+  const full = siteAdminHubMenuForSite('mokpo-presbytery', { role: 'tenant_admin', canManage: true, adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true, label: '목포노회' });
+  assert.deepEqual(full.groups.map((g) => g.label), ['운영', '소통 · 홍보', '재무 · 문서', '사이트 설정']);
+  assert.ok(!full.groups.some((g) => g.items.some((i) => i.label === '관리자 화면')), '관리자 화면 하나가 아니라 메뉴별 탭');
+  const router = read('platform-router-entry-worker.js');
+  const embed = router.match(/url\.searchParams\.get\('embed'\)==='my'&&(\/\^\\\/\(\?!cgma\\\/\)[^ ]*?\/i)\.test\(url\.pathname\)&&isWorkspaceAdminPath\(url\.pathname\)\)return workspaceAdminPage\(url\.pathname,\{embed:true\}\);/);
+  assert.ok(embed, '모든 사이트 관리 메뉴가 embed=my 로 본문만 열린다(상인회는 자체 인계)');
+  const embedRe = vm.runInNewContext(embed[1]);
+  for (const item of full.groups.flatMap((g) => g.items)) {
+    const url = new URL(item.href, 'https://ekodi.kr');
+    assert.equal(url.searchParams.get('embed'), 'my', item.href);
+    assert.ok(SITE_ADMIN_FRAME_ROOT.test(url.pathname), `${item.href}: 같은 출처 프레임 허용`);
+    assert.ok(embedRe.test(url.pathname), `${item.href}: 라우터 embed 규칙`);
+    assert.equal(item.top, false);
+  }
+  assert.equal(embedRe.test('/cgma/admin/member'), false, '상인회는 자체 인계(cgmaAdminHandoff)');
+
+  // 권한별: 회계 담당은 운영 홈·지급 수령·재무만
+  const accountant = siteAdminHubMenuForSite('mokpo-presbytery', { role: 'accountant', canManage: true, adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true });
+  assert.deepEqual(accountant.groups.flatMap((g) => g.items.map((i) => i.key)), ['overview', 'confirmations', 'finance']);
+  // 공통 관리자 화면이 아닌 사이트(서비스 사이트·매장)·두 단계 주소는 그 사이트 관리자 화면 하나
+  assert.deepEqual(siteAdminHubMenuForSite('guro', { platformAdmin: true, adminRoot: '/guro/admin' }).groups.map((g) => g.id), ['site-admin']);
+  assert.deepEqual(siteAdminHubMenuForSite('jubilee', { platformAdmin: true, adminRoot: '/business-coop/jubilee/admin', workspaceAdmin: true }).groups.map((g) => g.id), ['site-admin', 'participation']);
+  // 비즈: 전용메뉴(재무 포함)가 겹치지 않는다
+  const biz = siteAdminHubMenuForSite('ekodi-biz', { platformAdmin: true, adminRoot: '/ekodibiz/admin', workspaceAdmin: true });
+  const bizKeys = biz.groups.flatMap((g) => g.items.map((i) => i.key));
+  assert.equal(new Set(bizKeys).size, bizKeys.length, '같은 메뉴가 두 번 보이지 않는다');
+  assert.ok(biz.groups.find((g) => g.id === 'biz').items.every((i) => i.href.endsWith('?embed=my')));
+  // 기본 거부
+  assert.equal(siteAdminHubMenuForSite('mokpo-presbytery', { adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true }), null);
+});
+
+test('참여 모듈 사이트: 마이페이지 첫 화면 내 참여 기록, 사이트관리에 참여관리(QR·승인) 탭', () => {
+  for (const [subject, key] of Object.entries(CHECKIN_SUBJECT_SITE)) {
+    assert.deepEqual(siteParticipation(subject), { site: key, tenant: CHECKIN_SITES[key].tenant, name: CHECKIN_SITES[key].name }, subject);
+  }
+  assert.equal(siteParticipation('guro'), null);
+  const mnubiz = siteAdminHubMenuForSite('mnubiz', { role: 'tenant_admin', canManage: true, adminRoot: '/mnubiz/admin', workspaceAdmin: true });
+  const checkin = mnubiz.groups.find((g) => g.id === 'participation');
+  assert.deepEqual(checkin.items, [{ key: 'checkin', label: '참여관리 · QR출석', href: '/checkin/manage?site=mnubiz&embed=1', top: false }]);
+  assert.match(read('checkin-route.js'), /const MANAGE_CSP=CSP\.replace\("frame-ancestors 'none'","frame-ancestors 'self'"\);/, '참여관리 화면은 같은 출처 프레임 허용');
+  assert.equal(siteAdminHubMenuForSite('mnubiz', { role: 'marketer', canManage: true, adminRoot: '/mnubiz/admin', workspaceAdmin: true }).groups.some((g) => g.id === 'participation'), false, '출석 권한 없는 역할에는 없음');
+
+  const p = siteMyPageProjection({ subjectKey: 'mnubiz', role: 'member', adminRoot: '/mnubiz/admin', workspaceAdmin: true });
+  assert.equal(p.myPage.enabled, true);
+  assert.equal(p.myPage.canManage, false);
+  assert.deepEqual(p.myPage.participation, { site: 'mnubiz', tenant: 'mnubiz', name: '경영동문회' });
+  assert.equal(p.adminHub, null, '일반 회원은 사이트관리 탭 없음');
+  assert.equal(siteMyPageProjection({ subjectKey: 'hub', platformAdmin: true }).myPage.enabled, false);
+  const runtime = read('site-chrome-runtime.js');
+  assert.equal((runtime.match(/workspaceAdmin:true/g) || []).length, 1, '공통 사이트 관리자 화면은 활성 테넌트에서만');
+  assert.match(runtime, /adminRoot:`\$\{canonicalPath\(tenant\.slug\)\}\/admin`,myUrl,displayName:who\.name,workspaceAdmin:true/);
+});
+
+test('첫 화면 스크립트: 링크 대신 실제 내용, 휴대폰 한 줄 탭, 참여관리 바로 열기', () => {
+  const js = read('shell/site-mypage.js');
+  assert.doesNotThrow(() => new vm.Script(js));
+  assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|eval\(/);
+  assert.doesNotMatch(js, /MEMBER_MENU_SUBJECTS|loadScript\('\/shell\/site-member-menu\.js'/, '링크 카드(전용메뉴·참여 링크)를 첫 화면에 붙이지 않는다');
+  assert.doesNotMatch(js, /T\('사이트 홈으로'/);
+  assert.match(js, /fetch\('\/checkin\/api\?tenant='\+encodeURIComponent\(tenant\)\+query/);
+  assert.match(js, /presence\(part\.tenant,'&mine=1',token\)/);
+  assert.match(js, /manager\?presence\(part\.tenant,'&overview=1',token\)/);
+  assert.match(js, /T\('내 참여 기록','My participation'\)/);
+  assert.match(js, /T\('참여관리 요약','Attendance overview'\)/);
+  assert.match(js, /fact\(T\('가입일','Joined'\),day\(u\.created_at\)\)/);
+  assert.match(js, /fact\(T\('최근 로그인','Last sign-in'\),when\(u\.last_sign_in_at\)\)/);
+  assert.match(js, /action\.addEventListener\('click',\(\)=>openSiteItem\('checkin'\)\)/);
+  assert.match(js, /hub\?\.__ekodiHubOpenKey\?\.\(key\)/);
+  assert.match(js, /timeZone:'Asia\/Seoul'/);
+  assert.match(read('shell/site-admin-hub.js'), /host\.__ekodiHubOpenKey=key=>\{const hit=all\.find\(i=>i\.key===key\);if\(hit\)open\(hit\);\};/);
+  const css = read('shell/site-mypage.css');
+  assert.match(css, /\.ekodi-mypage__tabs\{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none\}/, '휴대폰 세 버튼 한 줄');
+  assert.match(css, /\.ekodi-mypage__tab-site\{display:none\}/);
+  assert.match(js, /name\.append\(el\('span','ekodi-mypage__tab-site',site\+' '\)\)/);
+});

@@ -2,7 +2,7 @@
 import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
 import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
-import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION } from './site-member-menu.js';
+import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, siteHasMyPage, siteParticipation, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION } from './site-member-menu.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -226,12 +226,14 @@ export async function canManageSiteSubject(env,who,subjectKey){
 
 // SITE-MYPAGE-TABS-001: 마이페이지 탭(?view=my 요청)에만 붙는 정보 — 등급, 사이트관리 탭 메뉴, 전체관리 탭 메뉴.
 // 헤더 확인(view 없음)은 지금처럼 가볍게 두고, 역할 조회는 마이페이지를 열 때만 한다. 화면 표시용이며 권한은 목적지가 다시 확인한다.
-export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=false,canManage=false,adminRoot='',myUrl='',displayName=''}={}){
+// SITE-MYPAGE-PERSONAL-001: enabled(허브·모듈 사이트는 false), participation(참여 모듈 사이트: 첫 화면에 내 참여 기록),
+// workspaceAdmin(공통 사이트 관리자 화면을 쓰는 활성 테넌트: 사이트관리 탭에 메뉴별 탭).
+export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=false,canManage=false,adminRoot='',myUrl='',displayName='',workspaceAdmin=false}={}){
   const registeredLabel=SITE_MEMBER_MENUS[siteMemberSubject(subjectKey)]?.label||'';
   const siteLabel=clean(registeredLabel||label,120);
   return {
-    myPage:{version:SITE_MYPAGE_VERSION,label:siteLabel,displayName:clean(displayName,80),role:platformAdmin?'super_admin':clean(role,60).toLowerCase(),roleLabel:siteRoleLabel(role,{platformAdmin}),myUrl},
-    adminHub:siteAdminHubMenuForSite(subjectKey,{role,platformAdmin,canManage,adminRoot,label:siteLabel}),
+    myPage:{version:SITE_MYPAGE_VERSION,label:siteLabel,displayName:clean(displayName,80),role:platformAdmin?'super_admin':clean(role,60).toLowerCase(),roleLabel:siteRoleLabel(role,{platformAdmin}),myUrl,enabled:siteHasMyPage(subjectKey),canManage:Boolean(platformAdmin||canManage),participation:siteParticipation(subjectKey)},
+    adminHub:siteAdminHubMenuForSite(subjectKey,{role,platformAdmin,canManage,adminRoot,label:siteLabel,workspaceAdmin}),
     platformMenu:platformAdminMyMenu({platformAdmin}),
   };
 }
@@ -285,7 +287,7 @@ export async function handleSiteChromeApi(request,env){
       const adminUrl=manage?(hubPath||`${canonicalPath(tenant.slug)}/admin`):null;
       const myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));
       const body={subjectKey,canManage:manage,platformAdmin,adminUrl,memberMenu,adminHub,myUrl};
-      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:`${canonicalPath(tenant.slug)}/admin`,myUrl,displayName:who.name}));
+      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:`${canonicalPath(tenant.slug)}/admin`,myUrl,displayName:who.name,workspaceAdmin:true}));
       return json(body,200,'private, no-store');
     }
     // Service site without a workspace tenant: super admins and that site's own managers (site activity contexts).

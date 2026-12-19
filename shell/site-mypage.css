@@ -1,4 +1,4 @@
-/* SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지 구분 탭 — [마이페이지·등급] [전체관리] [사이트관리].
+/* SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지 구분 탭 — [마이페이지·등급] [사이트관리] [플랫폼관리 ↗(새 창)].
    EKODI-MOBILE-COMPACT-001 준수: 좁은 여백, 한눈에 보이는 탭 버튼, 단어 단위 줄바꿈. 폭은 사이트 본문 폭을 따른다. */
 .ekodi-mypage{box-sizing:border-box;width:100%;max-width:var(--ekodi-content-width,var(--content-width,1120px));margin:12px auto;padding:0 12px;color:#172033;text-align:left}
 .ekodi-mypage[hidden],.ekodi-mypage [hidden]{display:none!important}
@@ -42,3 +42,29 @@
 }
 .ekodi-mypage__tab--window{margin-left:auto;background:#f4f6fa}
 @media(max-width:620px){.ekodi-mypage__tab--window{margin-left:0}}
+
+/* SITE-MYPAGE-PERSONAL-001 (2026-12-19): 첫 화면 실제 내용(내 정보·내 참여 기록·참여관리 요약)과 휴대폰 한 줄 탭. */
+.ekodi-mypage__more{margin-left:auto;color:#1f3c88;font-size:13px;font-weight:700;text-decoration:none;word-break:keep-all}
+.ekodi-mypage__more:hover{text-decoration:underline}
+button.ekodi-mypage__more{min-height:34px;padding:5px 11px;border:1px solid #1f3c88;border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+button.ekodi-mypage__more:hover{background:#eef4ff;text-decoration:none}
+.ekodi-mypage__summary{margin:0 0 6px;color:#1f3c88;font-size:14px;font-weight:800;word-break:keep-all}
+.ekodi-mypage__sub{margin:10px 0 4px;color:#5b6678;font-size:13px;font-weight:800}
+.ekodi-mypage__list{margin:0;padding:0;list-style:none;border-top:1px solid #eef1f6}
+.ekodi-mypage__list li{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:7px 2px;border-bottom:1px solid #eef1f6;font-size:13.5px;line-height:1.4}
+.ekodi-mypage__list li.ekodi-mypage__empty{display:block;color:#5b6678;font-size:13px}
+.ekodi-mypage__when{color:#5b6678;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ekodi-mypage__what{min-width:0;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+.ekodi-mypage__state{padding:1px 8px;border-radius:999px;background:#eef4ff;color:#1f3c88;font-size:12px;font-weight:800;white-space:nowrap}
+.ekodi-mypage__state[data-state="pending"]{background:#fff4dc;color:#8a5300}
+.ekodi-mypage__state[data-state="absent"]{background:#fdecec;color:#a12626}
+@media(max-width:620px){
+  .ekodi-mypage__tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .ekodi-mypage__tabs::-webkit-scrollbar{display:none}
+  .ekodi-mypage__tab{flex:0 1 auto;min-width:0;padding:6px 7px;font-size:12.5px;white-space:nowrap;gap:4px}
+  .ekodi-mypage__tab[data-ekodi-mypage-tab="my"]{flex:1 1 auto}
+  .ekodi-mypage__tab-site{display:none}
+  .ekodi-mypage__badge{padding:1px 5px;font-size:10.5px}
+  .ekodi-mypage__list li{grid-template-columns:minmax(0,1fr) auto}
+  .ekodi-mypage__when{grid-column:1/-1;font-size:12px}
+}
