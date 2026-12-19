@@ -12,6 +12,8 @@ const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inlin
 const SCRIPT=PREFIX+'/app.js';
 // 관리자 화면 탐색이 마이페이지로 넘기는 상인회 전용 화면 키(site-member-menu 의 cgma 그룹 + 예전 키).
 export const CGMA_DEDICATED_ADMIN_KEYS=Object.freeze([...new Set([...siteDedicatedKeys('cgma'),'applications'])]);
+// 공통메뉴지만 마이페이지 탭 프레임으로도 여는 화면(프레임이 아니면 기존 관리자 화면 그대로).
+export const CGMA_EMBED_COMMON_KEYS=Object.freeze(['services']);
 export function isCgmaMyPath(pathname){return pathname===PREFIX||String(pathname||'').startsWith(PREFIX+'/')}
 function headers(extra={}){return {'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':ROUTE,'x-robots-tag':'noindex, nofollow',...extra}}
 export async function routeCgmaMy(request,env){
@@ -38,6 +40,8 @@ export function cgmaAdminHandoff(url){
   const m=/^\/cgma\/admin\/([a-z0-9-]+)\/?$/i.exec(url.pathname);
   if(!m)return null;
   const key=m[1].toLowerCase();
+  // 2026-12-19 회장 요청: 공통메뉴 「서비스설정」도 마이페이지 사이트관리 탭 프레임(embed=my)에서는 오른쪽 본문만 보인다.
+  if(CGMA_EMBED_COMMON_KEYS.includes(key))return url.searchParams.get('embed')==='my'?{embed:true,key}:null;
   if(!CGMA_DEDICATED_ADMIN_KEYS.includes(key))return null;
   if(url.searchParams.get('embed')==='my')return {embed:true,key};
   const target=new URL(url.toString());target.pathname=PREFIX+'/';target.search='';target.searchParams.set('tab',key==='applications'?'member':key);
