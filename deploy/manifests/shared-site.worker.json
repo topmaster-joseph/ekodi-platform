@@ -414,8 +414,10 @@
         "expect": [
           "data-store-guide=\"three-independent-stores\"",
           "BBQ 무안청계점",
-          "피자마루 목포대점",
-          "요거트퍼플 목포대점"
+          "피자마루 목포대점"
+        ],
+        "forbid": [
+          "요거트퍼플"
         ],
         "headerExpect": [
           "x-ekodi-route: cmpmyi-three-store-guide",
