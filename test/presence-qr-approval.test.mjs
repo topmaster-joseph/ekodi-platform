@@ -54,7 +54,7 @@ test('edge function validates review items and allows the token-less 주보 QR',
 
 test('/checkin/my and the manager approval list are served',async()=>{
   const res=await routeCheckin(new Request('https://ekodi.kr/checkin/my?site=church'));
-  assert.equal(res.status,200);assert.match(await res.text(),/내 출석 현황/);
+  assert.equal(res.status,200);assert.match(await res.text(),/출석\/참여 현황/);
   assert.match(CHECKIN_MY_JS,/'&mine=1'/);
   assert.match(CHECKIN_MY_JS,/textContent=text/,'records rendered as text');
   assert.match(CHECKIN_MANAGE_JS,/명단 일치 모두 승인|ckApproveMatched/);
