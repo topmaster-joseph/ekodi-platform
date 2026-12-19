@@ -484,3 +484,39 @@ test('통장사본은 목록의 [보기]나 사진을 눌러 크게 본다', () 
   assert.match(ui, /function openProofViewer\(id\)/);
   assert.match(ui, /event\.key === 'Escape'\) close\(\)/);
 });
+
+test('2026-12-19 이월금: 직전 연도 장부가 없으면 총무가 금액·내역을 고치고(삭제 불가), 있으면 그 잔액을 따라가 잠긴다', async () => {
+  const h = harness('manager');
+  await h.call('GET');
+  assert.equal((await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET })).status, 201);
+  const view = (await h.call('GET')).body;
+  assert.equal(view.openingEditable, true, '2025년 장부가 없으니 고칠 수 있다');
+  const opening = view.entries.find(e => e.direction === 'opening');
+  const fixed = await h.call('PUT', `/entries/${opening.id}`, { date:opening.date, kind:'이월', category:'이월금', description:'2025년 결산 잔액', amount:'2,400,000', version:opening.version });
+  assert.equal(fixed.status, 200, JSON.stringify(fixed.body));
+  const after = (await h.call('GET')).body;
+  const changed = after.entries.find(e => e.direction === 'opening');
+  assert.equal(changed.amount, 2400000);
+  assert.equal(changed.description, '2025년 결산 잔액');
+  assert.equal(changed.date, opening.date, '일자는 그대로');
+  assert.equal(after.summary.balance - view.summary.balance, 2400000 - opening.amount, '잔액이 함께 바뀐다');
+  assert.equal((await h.call('DELETE', `/entries/${opening.id}`, { version:changed.version })).status, 409, '이월 줄은 지울 수 없다');
+  assert.equal((await h.call('PUT', `/entries/${opening.id}`, { description:'x', amount:'abc', version:changed.version })).status, 400);
+  assert.equal((await h.call('PUT', `/entries/${opening.id}`, { description:'x', amount:'1', version:opening.version })).status, 409, '예전 판으로는 덮어쓰지 않는다');
+  // 2027년은 2026년 장부가 있으므로 이월금이 그 잔액을 따라가고 잠긴다.
+  h.db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('00000000-0000-4000-8000-000000002027','2027','2027-01-01',0,'이월','이월금','2026년 이월',0,1,'t','t','t','t')`).run();
+  const y2027 = (await h.call('GET', '', undefined, '?year=2027')).body;
+  assert.equal(y2027.openingEditable, false);
+  const carry = y2027.entries.find(e => e.direction === 'opening');
+  const locked = await h.call('PUT', `/entries/${carry.id}`, { description:'x', amount:'1', version:carry.version }, '?year=2027');
+  assert.equal(locked.status, 409);
+  assert.match(locked.body.error, /2026년 장부의 잔액을 자동으로 따라갑니다/);
+});
+
+test('이월금 줄은 열 수 있을 때만 바로 수정(내역·금액만), 삭제 버튼 없음', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /const openingEditable = manage && data\.openingEditable === true;/);
+  assert.match(ui, /function openingEditorRow\(values\)/);
+  assert.match(ui, /<td>이월<input type="hidden" name="kind"\$\{f\} value="이월"><\/td>/);
+  assert.doesNotMatch(ui.slice(ui.indexOf('function openingEditorRow'), ui.indexOf('// 조회 버튼용 항목 목록')), /data-delete/);
+});
