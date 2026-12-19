@@ -38,7 +38,9 @@ test('마이페이지에서도 머리·바닥은 사용자 화면과 같다 — 
   const html = read('prototypes/cgma-my.html');
   assert.match(html, /<header class="header cgma-shared-header" data-ekodi-fixed-header="v1">/);
   assert.match(html, /<div class="cgma-header-tabs" aria-label="상시 메뉴">\s*<a href="\/cgma\/#about">상인회 소개<\/a>\s*<a href="\/cgma\/#market-map">상권지도<\/a>\s*<a href="\/cgma\/#schedule">일정<\/a>\s*<a href="\/cgma\/#resources">공지·자료<\/a>\s*<button type="button" id="cgmaMoreToggle"/);
-  assert.match(html, /<div class="cgma-more-menu" id="cgmaMoreMenu" aria-label="추가 메뉴" hidden>[\s\S]*<a href="\/cgma\/my\/" aria-current="page">마이페이지<\/a>/);
+  // 2026-12-19: 더보기 속 마이페이지 삭제, 사용자 이름 링크(로그아웃 앞)로 이동
+  assert.doesNotMatch(html.slice(html.indexOf('id="cgmaMoreMenu"'), html.indexOf('</nav>')), /마이페이지/);
+  assert.match(html, /id="myUserLink" href="\/cgma\/my\/"/);
   assert.match(html, /<footer data-ekodi-footer><\/footer>/);
   assert.match(read('prototypes/cgma-my.js'), /function moreMenu\(\)\{[\s\S]*moreMenu\(\);fitFrame\(\);boot\(\);/);
   // 소식지: 머리글은 사용자 화면과 같은 「소식지」, 「내 소식지 설정」은 마이페이지 안 자리로

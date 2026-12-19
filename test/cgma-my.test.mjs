@@ -61,7 +61,7 @@ test('My page uses the CGMA user chrome and shows newsletter menus by permission
   assert.match(html, /<body class="cgma-user-page">/);
   // MYPAGE-HEADER-SIMPLE-001 (2026-12-19): 사용자 화면(/cgma/)과 같은 머리 — cgma-shared-header·더보기 메뉴·같은 머리 스타일 파일.
   assert.match(html, /<header class="header cgma-shared-header" data-ekodi-fixed-header="v1">[\s\S]*cgma-header-tabs[\s\S]*id="cgmaMoreToggle"[\s\S]*id="cgmaMoreMenu"/);
-  assert.match(html, /href="\/cgma\/cgma-compact-ui\.css\?v=20261219-stores"/);
+  assert.match(html, /href="\/cgma\/cgma-compact-ui\.css\?v=20261219-header"/);
   assert.doesNotMatch(html, /CHEONGGYE MERCHANTS/);
   assert.match(html, /<footer data-ekodi-footer><\/footer>/);
   assert.match(html, /src="\/cgma\/site-shell\.js/);
@@ -79,7 +79,8 @@ test('2026-12-19 마이페이지 통일: [마이페이지] 첫 화면은 상인�
   const html = await readFile(new URL('../prototypes/cgma-my.html', import.meta.url), 'utf8');
   const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
   assert.match(html, /id="topTabs" role="tablist" aria-label="마이페이지 구분"/);
-  assert.match(html, /<a href="\/cgma\/my\/" aria-current="page">마이페이지<\/a>/);
+  // 2026-12-19 회장 요청: 마이페이지는 더보기 속이 아니라 로그아웃 앞 사용자 이름 링크로
+  assert.match(html, /<a class="nav-cta cgma-user-link" id="myUserLink" href="\/cgma\/my\/" aria-current="page" title="마이페이지" hidden>마이페이지<\/a><a class="nav-cta" id="authBtn"/);
   assert.doesNotMatch(html + js, /myLink\('내 가게'|'전체관리'|myLinks/, '예전 「내 가게」「전체관리」 버튼 없음');
   assert.match(js, /\{key:'my-member',label:'회원·내 가게',href:'\/cgma\/member\/\?embed=my'\}/, '첫 화면 = 상인회 회원 화면 본문');
   assert.match(js, /tab\('my','마이페이지'\);/, '2026-12-19: 마이페이지 버튼에 등급 문구 없음');
@@ -98,4 +99,14 @@ test('2026-12-19 서비스설정: 마이페이지 프레임(embed=my)에서는 �
   assert.deepEqual(cgmaAdminHandoff(new URL('https://ekodi.kr/cgma/admin/services?embed=my')), { embed:true, key:'services' });
   assert.equal(cgmaAdminHandoff(new URL('https://ekodi.kr/cgma/admin/services')), null, '프레임 밖에서는 마이페이지로 보내지 않는다');
   for (const key of ['market-oversight', 'petitions']) assert.ok(!CGMA_DEDICATED_ADMIN_KEYS.includes(key), `${key} 메뉴 삭제`);
+});
+
+// 2026-12-19 회장 요청: 마이페이지 틀이 끝없이 길어져 바닥이 안 보이던 문제 — 화면 고정층(워터마크)·100vh 바탕은 재지 않는다. 본문은 머리와 같은 1180px 가운데.
+test('2026-12-19 my page frame does not grow forever and content is centered', async () => {
+  const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../prototypes/cgma-my.html', import.meta.url), 'utf8');
+  assert.match(js, /if\(pos==='fixed'\)continue;/);
+  assert.match(js, /html,body\{min-height:0!important;height:auto!important\}/);
+  assert.match(html, /body\.cgma-user-page>main#main\.my-wrap\{width:min\(1180px,calc\(100% - 16px\)\)!important;margin:10px auto 28px!important/);
+  assert.match(js, /const me=\$\('myUserLink'\)/);
 });
