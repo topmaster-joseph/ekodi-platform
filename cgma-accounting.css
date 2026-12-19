@@ -295,3 +295,20 @@
 .cgma-acc-cards article.cgma-acc-unclassified{grid-column:1/-1}
 .cgma-acc-role{font-size:.6em;font-weight:700;color:var(--acc-muted,#5f6b66);margin-left:4px;vertical-align:middle}
 @media print{.cgma-acc-toolbar .button,.cgma-acc-toolbar button,.cgma-acc-role{display:none!important}}
+/* 2026-12-19: 지출 거래 영수증(🧾) — 줄 아래에서 찍거나 골라 올린다 */
+.cgma-acc-receipt-btn{min-height:28px;padding:0 7px;border:1px dashed var(--acc-line);border-radius:7px;background:#fff;color:#5d6b64;font-size:.8rem;font-weight:800;white-space:nowrap;cursor:pointer}
+.cgma-acc-receipt-btn.has{border-style:solid;border-color:var(--acc-teal);color:var(--acc-teal);background:#eef7f3}
+.cgma-acc-receipt-btn[aria-expanded="true"]{background:var(--acc-teal);border-color:var(--acc-teal);color:#fff}
+.cgma-acc-receipts-row>td{background:#f7fbf9!important;padding:8px 10px!important;white-space:normal!important}
+.cgma-acc-receipts{display:grid;gap:8px}
+.cgma-acc-receipts>strong{font-size:.86rem;color:#173a2e;overflow-wrap:anywhere}
+.cgma-acc-receipt-list{display:flex;flex-wrap:wrap;gap:8px}
+.cgma-acc-receipt-list figure{margin:0;display:grid;gap:3px;justify-items:center}
+.cgma-acc-receipt-list .cgma-acc-thumb{width:84px;height:84px}
+.cgma-acc-receipt-list figcaption{display:flex;align-items:center;gap:4px;font-size:.72rem;color:#5d6b64}
+.cgma-acc-receipt-list figcaption button{min-height:24px;padding:0 6px;font-size:.7rem;border-radius:6px}
+.cgma-acc-receipt-empty{margin:0;color:#6b7a73;font-size:.82rem}
+.cgma-acc-receipt-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cgma-acc-receipt-actions .cgma-acc-proof-btn{min-height:38px;padding:0 14px;font-size:.9rem}
+.cgma-acc-receipt-actions button{min-height:38px;padding:0 12px;border-radius:8px}
+@media print{.cgma-acc-receipt-btn,.cgma-acc-receipts-row{display:none!important}}

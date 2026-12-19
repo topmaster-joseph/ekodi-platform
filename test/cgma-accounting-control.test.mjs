@@ -485,7 +485,7 @@ test('2027 budget is replaced once with the adjusted 2026 budget (balanced), onl
 test('통장사본은 목록의 [보기]나 사진을 눌러 크게 본다', () => {
   const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
   assert.match(ui, /data-proof-view="\$\{esc\(account\.proof\.id\)\}"/);
-  assert.match(ui, /function openProofViewer\(id\)/);
+  assert.match(ui, /function openProofViewer\(id, kind = 'proof'\)/);
   assert.match(ui, /event\.key === 'Escape'\) close\(\)/);
 });
 
@@ -690,4 +690,55 @@ test('2026-12-19 2027년 예산: 지출 후원금 50만원(청계면민의날 �
   await migrateSupportItems2027(db);
   assert.equal(order('out').length, out.length);
   assert.equal(order('out').find(r => r.name === '기념품').budget, 1100000);
+});
+
+test('2026-12-19 지출 영수증: 총무가 거래마다 사진을 올리고(정회원은 못 봄), 거래를 지우면 함께 지워진다', async () => {
+  const store = new Map();
+  const R2_BUCKET = { put:async (k, v, o) => { store.set(k, { v:new Uint8Array(v), type:o?.httpMetadata?.contentType }); }, get:async k => store.has(k) ? { body:store.get(k).v } : null, delete:async k => { store.delete(k); } };
+  const db = d1();
+  let role = 'manager';
+  const deps = { base:BASE, json, adminSession:async () => ({ response:json({}, 403) }), supabaseJson:async path => path.startsWith('/auth') ? { id:'u', email:`${role}@cgma.kr` } : [{ tenant:'cheonggye', tenant_id:'x', authorization_role:role === 'manager' ? 'admin' : 'member' }], workspaceSlugs:new Set(['cheonggye', 'cgma']), adminRoles:new Set(['admin', 'manager', 'owner']) };
+  const raw = (method, path, body, headers = {}) => handleCgmaAccounting(new Request(`https://ekodi.kr${BASE}/cheonggye-accounting${path}?year=2026`, { method, headers:{ authorization:'Bearer a.b.c', ...headers }, body }), { DB:db, R2_BUCKET }, deps);
+  const jsonCall = async (method, path, body) => { const r = await raw(method, path, body ? JSON.stringify(body) : undefined, { 'content-type':'application/json' }); return { status:r.status, body:await r.json() }; };
+  await jsonCall('GET', '');
+  await jsonCall('POST', '/budget', { direction:'out', name:'운영비', basis:'', budget:'100000' });
+  const made = await jsonCall('POST', '/entries', { date:'2026-12-18', kind:'지출', category:'운영비', description:'복사용지', amount:'12000' });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const entryId = made.body.id;
+  const jpg = new Uint8Array([255, 216, 255, 9]);
+  assert.equal((await raw('POST', `/entries/${entryId}/receipts`, 'x', { 'content-type':'text/plain' })).status, 400, '사진만');
+  const up1 = await raw('POST', `/entries/${entryId}/receipts`, jpg, { 'content-type':'image/jpeg' });
+  const up2 = await raw('POST', `/entries/${entryId}/receipts`, jpg, { 'content-type':'image/jpeg' });
+  assert.equal(up1.status, 201); assert.equal(up2.status, 201);
+  const r1 = (await up1.json()).id;
+  const view = (await jsonCall('GET', '')).body;
+  assert.equal(view.receipts[entryId].length, 2, '한 거래에 여러 장');
+  const image = await raw('GET', `/receipts/${r1}`);
+  assert.equal(image.status, 200);
+  assert.deepEqual([...new Uint8Array(await image.arrayBuffer())], [...jpg]);
+  role = 'member';
+  assert.equal((await raw('GET', `/receipts/${r1}`)).status, 403, '정회원은 영수증을 못 본다');
+  assert.equal((await jsonCall('GET', '')).body.receipts, undefined, '정회원 화면에는 영수증 목록이 없다');
+  assert.equal((await raw('POST', `/entries/${entryId}/receipts`, jpg, { 'content-type':'image/jpeg' })).status, 403);
+  role = 'manager';
+  assert.equal((await jsonCall('DELETE', `/receipts/${r1}`)).status, 200);
+  assert.equal(store.size, 1);
+  const entry = (await jsonCall('GET', '')).body.entries.find(e => e.id === entryId);
+  assert.equal((await jsonCall('DELETE', `/entries/${entryId}`, { version:entry.version })).status, 200);
+  assert.equal(store.size, 0, '거래를 지우면 영수증 사진도 지운다');
+  assert.equal(db.sqlite.prepare(`SELECT count(*) AS n FROM cgma_acc_receipts`).get().n, 0);
+});
+
+test('시트에서 다시 가져와 거래 id가 바뀌어도 영수증은 같은 거래로 다시 이어진다', async () => {
+  const { relinkReceipts } = await import('../cgma-accounting-control.js');
+  const old = [
+    { id:'o1', date:'2026-12-17', kind:'지출', category:'정기총회', description:'정기총회다과', amount:-79500 },
+    { id:'o2', date:'2026-12-15', kind:'지출', category:'홍보비', description:'태화광고', amount:-120000 },
+    { id:'o3', date:'2026-11-06', kind:'지출', category:'홍보비', description:'삭제된 거래', amount:-1 },
+  ];
+  const fresh = [
+    { id:'n1', date:'2026-12-17', kind:'지출', category:'정기총회', description:'정기총회다과', amount:-79500 },
+    { id:'n2', date:'2026-12-15', kind:'지출', category:'홍보비', description:'태화광고(현수막)', amount:-120000 },
+  ];
+  assert.deepEqual(relinkReceipts(old, fresh), [['o1', 'n1'], ['o2', 'n2']], '내역만 고친 거래는 일자·구분·금액으로 잇고, 없어진 거래는 잇지 않는다');
 });
