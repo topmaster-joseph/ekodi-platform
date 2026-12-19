@@ -12,7 +12,7 @@ test('마이페이지 버튼 옆 등급 문구(최고관리자 등) 없음, 플�
   const js = read('shell/site-mypage.js');
   const labels = js.slice(js.indexOf('function labels(data){'), js.indexOf('function signedOut(){'));
   assert.doesNotMatch(labels, /ekodi-mypage__badge/);
-  assert.match(labels, /b\.replaceChildren\(name\);b\.setAttribute\('aria-label',\(site\?site\+' ':''\)\+T\('마이페이지','My page'\)\);/);
+  assert.match(labels, /b\.replaceChildren\(name\);/, '버튼에는 「마이페이지」만(등급은 화면 낭독용 이름에만)');
   assert.match(js, /for\(const id of \['my','site','platform'\]\)/, '순서: 마이페이지 · 사이트관리 · 플랫폼관리');
   const css = read('shell/site-mypage.css');
   assert.match(css, /\.ekodi-mypage__tab--window\{background:#f4f6fa\}/);

@@ -2,7 +2,7 @@
 // 고른 화면은 같은 출처 프레임으로 연다. 메뉴는 표시용일 뿐 — 상인회 업무 메뉴는 서버(site-chrome/access)가 역할로 계산하고,
 // 각 화면·API가 서버에서 권한을 다시 확인한다.
 //  - 로그인한 모든 사용자: 내 소식지 설정 · 소식지 보기
-//  - 사이트 관리자(canManage): + 소식지 발행·관리
+//  - 사이트 관리자(canManage): + 서비스 설정 · 소식지 관리
 //  - 상인회 역할별 업무 메뉴: 서버가 준 그룹 그대로
 // 프레임 안에서 이 페이지가 다시 열리면(메뉴 화면 안 링크로 다른 메뉴를 누른 경우) 바깥 창을 그 주소로 옮긴다.
 if(window.top!==window.self){try{window.top.location.href=location.href}catch{}}
@@ -12,12 +12,12 @@ const TOKEN_STORAGE='sb-renzehysxirjilvdxacv-auth-token';
 const TOKEN_KEY=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;
 const ACCESS='/workspace-api/v1/site-chrome/access?subject_key=cgma';
 const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',manager:'운영 담당',operator:'운영 담당',editor:'편집 담당',finance:'회계 담당',viewer:'조회'};
-// 2026-12-19 회장 결정: 마이페이지 하나로 통일 — 맨 위 구분 [마이페이지 · 등급] [사이트관리] [플랫폼관리 ↗(새 창)].
+// 2026-12-19 회장 결정: 마이페이지 하나로 통일 — 맨 위 구분 [마이페이지] [사이트관리] [플랫폼관리 ↗(새 창)] 모두 왼쪽에 나란히.
 //  - 마이페이지(첫 화면): 상인회 고유 마이페이지 — 회원·내 가게(승인 상태·내 가게·수입·지출: 상인회 회원 화면 본문) · 내 소식지 설정 · 소식지 보기
-//  - 사이트관리: 상인회 업무 메뉴(서버가 역할로 계산) + 사이트 관리자에게 소식지 발행·관리 · 서비스 설정
+//  - 사이트관리: 사이트 관리자에게 첫 줄 서비스 설정 · 소식지 관리, 이어서 상인회 업무 메뉴(서버가 역할로 계산)
 //  - 플랫폼관리: 최고관리자만, 플랫폼 관리자 화면(ekodi.kr/admin)을 새 창으로 연다
 const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-member',label:'회원·내 가게',href:'/cgma/member/?embed=my'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
-const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 발행·관리',href:'/sosik/cgma/admin'}});
+const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관리',href:'/sosik/cgma/admin'}});
 const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
 const PLATFORM_ORIGIN='https://ekodi.kr';
 const $=id=>document.getElementById(id);
@@ -80,7 +80,8 @@ function fitFrame(){
 export function menuGroups(data){
   const work=(data?.memberMenu?.groups||[]).filter(g=>g.items?.length).map(g=>({...g,items:[...g.items]}));
   const site=[...work];
-  if(data?.canManage)site.push({id:'site-manage',label:'사이트',items:[NEWSLETTER.manage,SITE_SETTINGS]});
+  // 2026-12-19 회장 요청: 서비스설정은 「사이트관리」 버튼 바로 아래(첫 줄), 그다음 소식지 관리.
+  if(data?.canManage)site.unshift({id:'site-manage',label:'사이트',items:[SITE_SETTINGS,NEWSLETTER.manage]});
   return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],site};
 }
 export function platformAdminUrl(href){
@@ -93,7 +94,8 @@ function render(data,user){
   $('whoName').textContent=user?.email||'';$('whoRole').textContent='· '+role;
   const top=$('topTabs');top.replaceChildren();
   const tab=(id,label,badge)=>{const b=document.createElement('button');b.type='button';b.className='my-top-tab';b.dataset.section=id;b.setAttribute('role','tab');b.setAttribute('aria-selected','false');b.textContent=label;if(badge){const s=document.createElement('span');s.className='my-badge';s.textContent=badge;b.appendChild(s)}b.addEventListener('click',()=>selectSection(id));top.appendChild(b)};
-  tab('my','마이페이지'); // MYPAGE-HEADER-SIMPLE-001: 마이페이지 버튼 옆 등급 문구는 두지 않는다(등급은 위 「· 등급」 줄에).
+  // 2026-12-19 회장 요청: 마이페이지 버튼에는 등급(최고관리자 등) 문구를 붙이지 않는다(등급은 위 계정 줄에 보인다).
+  tab('my','마이페이지');
   if(sections.site.length)tab('site','사이트관리');
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
   show('home');

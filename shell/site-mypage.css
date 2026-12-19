@@ -40,8 +40,8 @@
   .ekodi-mypage__grid{grid-template-columns:1fr 1fr}
   .ekodi-mypage__item,.ekodi-mypage__link{min-height:44px;padding:6px 8px}
 }
-/* MYPAGE-HEADER-SIMPLE-001: 플랫폼관리(권한 있을 때만)는 사이트관리 바로 옆에 둔다. */
 .ekodi-mypage__tab--window{background:#f4f6fa}
+@media(max-width:620px){.ekodi-mypage__tab--window{margin-left:0}}
 
 /* SITE-MYPAGE-PERSONAL-001 (2026-12-19): 첫 화면 실제 내용(내 정보·내 참여 기록·참여관리 요약)과 휴대폰 한 줄 탭. */
 .ekodi-mypage__more{margin-left:auto;color:#1f3c88;font-size:13px;font-weight:700;text-decoration:none;word-break:keep-all}
