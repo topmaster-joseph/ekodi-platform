@@ -15,6 +15,7 @@ import { siteMyPageProjection } from '../site-chrome-runtime.js';
 import { CHECKIN_SITES, CHECKIN_SUBJECT_SITE } from '../checkin-route.js';
 import { SITE_ADMIN_FRAME_ROOT } from '../platform-security-policy.js';
 import { TENANT_ADMIN_CAPABILITIES } from '../tenant-admin-policy.js';
+import { ORGANIZATION_ADMIN_TENANTS, ORGANIZATION_ADMIN_MENU, organizationAdminPage, isOrganizationAdminPath } from '../organization-admin-page.js';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const copyOf = (src, name) => {
@@ -75,7 +76,7 @@ test('사이트관리 메뉴별 탭: 공통 사이트 관리자 화면의 메뉴
     assert.ok(TENANT_ADMIN_CAPABILITIES[item.capability], item.capability);
   }
 
-  const full = siteAdminHubMenuForSite('mokpo-presbytery', { role: 'tenant_admin', canManage: true, adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true, label: '목포노회' });
+  const full = siteAdminHubMenuForSite('raonsiuteo', { role: 'tenant_admin', canManage: true, adminRoot: '/raonsiuteo/admin', workspaceAdmin: true, label: '라온시우터' });
   assert.deepEqual(full.groups.map((g) => g.label), ['운영', '소통 · 홍보', '재무 · 문서', '사이트 설정']);
   assert.ok(!full.groups.some((g) => g.items.some((i) => i.label === '관리자 화면')), '관리자 화면 하나가 아니라 메뉴별 탭');
   const router = read('platform-router-entry-worker.js');
@@ -96,7 +97,7 @@ test('사이트관리 메뉴별 탭: 공통 사이트 관리자 화면의 메뉴
   assert.equal(legacy[1], embed[1], '두 라우터가 같은 주소 규칙');
 
   // 권한별: 회계 담당은 운영 홈·지급 수령·재무만
-  const accountant = siteAdminHubMenuForSite('mokpo-presbytery', { role: 'accountant', canManage: true, adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true });
+  const accountant = siteAdminHubMenuForSite('raonsiuteo', { role: 'accountant', canManage: true, adminRoot: '/raonsiuteo/admin', workspaceAdmin: true });
   assert.deepEqual(accountant.groups.flatMap((g) => g.items.map((i) => i.key)), ['overview', 'confirmations', 'finance']);
   // 공통 관리자 화면이 아닌 사이트(서비스 사이트·매장)·두 단계 주소는 그 사이트 관리자 화면 하나
   assert.deepEqual(siteAdminHubMenuForSite('guro', { platformAdmin: true, adminRoot: '/guro/admin' }).groups.map((g) => g.id), ['site-admin']);
@@ -107,7 +108,7 @@ test('사이트관리 메뉴별 탭: 공통 사이트 관리자 화면의 메뉴
   assert.equal(new Set(bizKeys).size, bizKeys.length, '같은 메뉴가 두 번 보이지 않는다');
   assert.ok(biz.groups.find((g) => g.id === 'biz').items.every((i) => i.href.endsWith('?embed=my')));
   // 기본 거부
-  assert.equal(siteAdminHubMenuForSite('mokpo-presbytery', { adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true }), null);
+  assert.equal(siteAdminHubMenuForSite('raonsiuteo', { adminRoot: '/raonsiuteo/admin', workspaceAdmin: true }), null);
 });
 
 test('참여 모듈 사이트: 마이페이지 첫 화면 내 참여 기록, 사이트관리에 참여관리(QR·승인) 탭', () => {
@@ -153,4 +154,35 @@ test('첫 화면 스크립트: 링크 대신 실제 내용, 휴대폰 한 줄 �
   assert.match(css, /\.ekodi-mypage__tabs\{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none\}/, '휴대폰 세 버튼 한 줄');
   assert.match(css, /\.ekodi-mypage__tab-site\{display:none\}/);
   assert.match(js, /name\.append\(el\('span','ekodi-mypage__tab-site',site\+' '\)\)/);
+});
+
+test('단체 관리자 화면(목포노회·함무시찰회): 그 화면의 메뉴 이름으로 탭, 프레임(?embed=my)에는 머리·왼쪽 메뉴 없이 본문만', async () => {
+  const mokpo = siteAdminHubMenuForSite('mokpo-presbytery', { role: 'tenant_admin', canManage: true, adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true });
+  assert.deepEqual(mokpo.groups.map((g) => g.label), ['운영관리', '사이트 설정']);
+  assert.deepEqual(mokpo.groups[0].items.map((i) => i.label), ['운영 홈', '임원 승계', '공지사항', '회계보고', '예산', '출석체크']);
+  assert.equal(mokpo.groups[0].items[0].href, '/mokpo-presbytery/admin?embed=my');
+  for (const item of mokpo.groups[0].items) {
+    const path = new URL(item.href, 'https://ekodi.kr').pathname;
+    assert.ok(isOrganizationAdminPath(path), `${item.href}: 단체 관리자 화면`);
+    assert.ok(SITE_ADMIN_FRAME_ROOT.test(path), `${item.href}: 같은 출처 프레임 허용`);
+  }
+  const hammu = siteAdminHubMenuForSite('hammu', { platformAdmin: true, adminRoot: '/hammu/admin' });
+  assert.deepEqual(hammu.groups.map((g) => g.id), ['organization'], '서비스 사이트 경로라도 단체 화면이면 그 메뉴');
+  // 화면 왼쪽 메뉴와 같은 순서·이름
+  const page = await organizationAdminPage('/mokpo-presbytery/admin').text();
+  const nav = [...page.matchAll(/<a data-section="([a-z]+)" href="[^"]*">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]).filter(([k]) => k !== 'registrations');
+  assert.deepEqual(nav, ORGANIZATION_ADMIN_MENU.map((i) => [i.key, i.label]));
+  assert.ok(ORGANIZATION_ADMIN_TENANTS.some((o) => o.base === '/mokpo-presbytery'));
+  // embed: 같은 출처 프레임만, 본문만
+  const embed = organizationAdminPage('/mokpo-presbytery/admin/finance', { embed: true });
+  assert.equal(embed.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(embed.headers.get('content-security-policy'), /frame-ancestors 'self';/);
+  assert.match(await embed.text(), /data-ekodi-admin-embed="my"/);
+  const plain = organizationAdminPage('/mokpo-presbytery/admin/finance');
+  assert.equal(plain.headers.get('x-frame-options'), 'DENY');
+  assert.match(plain.headers.get('content-security-policy'), /frame-ancestors 'none';/);
+  assert.doesNotMatch(await plain.text(), /data-ekodi-admin-embed/);
+  assert.match(read('organization-admin-page.js'), /ORGANIZATION_ADMIN_TABS_CSS\+ORGANIZATION_ADMIN_EMBED_CSS/);
+  assert.match(read('organization-admin-page.js'), /html\[data-ekodi-admin-embed="my"\] \.oa-top,html\[data-ekodi-admin-embed="my"\] \.oa-side\{display:none!important\}/);
+  assert.match(read('platform-router-entry-worker.js'), /if\(isOrganizationAdminPath\(url\.pathname\)\)\{if\(\['GET','HEAD'\]\.includes\(request\.method\)&&url\.searchParams\.get\('embed'\)==='my'\)return organizationAdminPage\(url\.pathname,\{embed:true\}\);return injectEkodiShell\(organizationAdminPage\(url\.pathname\),'space','admin'\);\}/);
 });
