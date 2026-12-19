@@ -131,9 +131,12 @@ test('2026-12-19 carry split: 시작 잔액 줄은 시트에 수입 / 전년도 
   const { importRecordsFromSheet } = await import('../cgma-accounting-core.js');
   const budgetValues = [['1. 수입예산'], ['항목'], ['전년도 이월금','2025년 결산 잔액','','','','',2347412], ['합계'], ['2. 지출예산'], ['항목'], ['차년도 이월금','','','','','',0], ['합계']];
   const out = buildSheetWrite({ year:'2026', entries:[{ date:'2026-01-01', kind:'이월', category:'전년도 이월금', description:'전년도', amount:2347412 }], items:[], accounts:[], budgetValues, budgetTabId:1 });
-  assert.deepEqual(out.ledgerData[0].values[0], [260101, '수입', '전년도 이월금', '전년도']);
+  // 2026-12-19: 전년도 이월금 줄은 일자 없이 맨 위, 차년도 이월금 줄(남은 돈, 일자 없음)은 맨 아래
+  assert.deepEqual(out.ledgerData[0].values[0], ['', '수입', '전년도 이월금', '전년도']);
+  assert.deepEqual(out.ledgerData[0].values[1], ['', '지출', '차년도 이월금', '2027년으로 이월']);
+  assert.deepEqual(out.ledgerData[1].values.slice(0, 2), [[2347412], [-2347412]]);
   const header = [['일자','구분','항목','내역','','','','금액']];
-  const back = importRecordsFromSheet({ ledgerValues:[...header, [260101,'수입','전년도 이월금','전년도','','','',2347412], [260102,'수입','기존회비','가','','','',60000]], budgetValues:[['1. 수입예산'], ['항목'], ['이월금','',0,0,0,0,100], ['합계']] });
-  assert.deepEqual(back.entries.map(e => [e.kind, e.category]), [['이월','전년도 이월금'], ['수입','기존회비']]);
+  const back = importRecordsFromSheet({ year:'2026', ledgerValues:[...header, ['','수입','전년도 이월금','전년도','','','',2347412], [260102,'수입','기존회비','가','','','',60000], ['','지출','차년도 이월금','2027년으로 이월','','','',-2407412]], budgetValues:[['1. 수입예산'], ['항목'], ['이월금','',0,0,0,0,100], ['합계']] });
+  assert.deepEqual(back.entries.map(e => [e.date, e.kind, e.category]), [['2025-12-31','이월','전년도 이월금'], ['2026-01-02','수입','기존회비']], '차년도 이월금 줄은 계산 줄이라 가져오지 않는다');
   assert.equal(back.budgetItems[0].name, '전년도 이월금', '옛 이름 이월금은 전년도 이월금으로 맞춘다');
 });
