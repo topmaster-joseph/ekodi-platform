@@ -115,14 +115,21 @@ export function summarize(entries = [], budget = { items: [] }) {
   }
   // 전년도 이월금은 시작 잔액 줄(DB kind '이월')로 들어오므로 수입 '전년도 이월금'(옛 이름 '이월금') 항목 실적에 반영한다.
   const carry = groups.in.get(CARRY_IN) || groups.in.get(LEGACY_CARRY);
-  if (carry) { carry.actual += opening; if (opening) carry.count += 1; }
+  if (carry) { carry.actual += opening; if (opening) carry.count += 1; carry.carry = 'in'; }
+  // 2026-12-19 회장 결정: 차년도 이월금은 올해 최종 남은 돈을 지출 집행액으로 기록한다(자동 계산, 직접 입력 없음).
+  // 그래서 결산은 수입 합계 = 지출 합계(수지 일치)이고, 전년도 이월금은 수입 맨 위, 차년도 이월금은 지출 맨 아래에 둔다.
+  const carryForward = carryForwardOf(entries);
+  const carryOutGroup = groups.out.get(CARRY_OUT) || { name: CARRY_OUT, direction: 'out', budget: 0, actual: 0, count: 0, lines: [] };
+  groups.out.set(CARRY_OUT, { ...carryOutGroup, actual: carryForward, count: carryForward ? 1 : 0, carry: 'out' });
   const addUnclassified = direction => {
     const rows = unclassified.filter(entry => entry.direction === direction);
     if (!rows.length) return [];
     return [{ name: UNCLASSIFIED, direction, budget: 0, actual: rows.reduce((sum, entry) => sum + entry.value, 0), count: rows.length, lines: [], unclassified: true }];
   };
   const finish = direction => {
-    const list = [...groups[direction].values(), ...addUnclassified(direction)].map(group => ({ ...group, remaining: group.budget - group.actual, rate: group.budget ? Math.round((group.actual / group.budget) * 1000) / 10 : null }));
+    const all = [...groups[direction].values(), ...addUnclassified(direction)].map(group => ({ ...group, remaining: group.budget - group.actual, rate: group.budget ? Math.round((group.actual / group.budget) * 1000) / 10 : null }));
+    const first = all.filter(group => group.carry === 'in'), last = all.filter(group => group.carry === 'out');
+    const list = [...first, ...all.filter(group => !group.carry), ...last];
     const totalBudget = list.reduce((sum, group) => sum + group.budget, 0);
     const totalActual = list.reduce((sum, group) => sum + group.actual, 0);
     return { items: list, budget: totalBudget, actual: totalActual };
@@ -131,14 +138,15 @@ export function summarize(entries = [], budget = { items: [] }) {
   const expense = finish('out');
   if (!carry && opening) { income.actual += opening; }
   const balance = entries.reduce((sum, entry) => sum + entry.amount, 0);
-  const carryForward = carryForwardOf(entries);
   const carryOut = carryForward - balance;
+  // 실제로 쓴 돈(차년도 이월금 제외): 화면의 '총지출' 카드에 쓴다.
+  const spent = entries.reduce((sum, entry) => sum + (entry.direction === 'out' && String(entry.category ?? '').trim() !== CARRY_OUT ? -entry.amount : 0), 0);
   const checks = [];
   if (income.budget !== expense.budget) checks.push({ code: 'BUDGET_UNBALANCED', message: `수입예산(${income.budget.toLocaleString('ko-KR')}원)과 지출예산(${expense.budget.toLocaleString('ko-KR')}원) 합계가 다릅니다.` });
   if (unclassified.length) checks.push({ code: 'UNCLASSIFIED', message: `항목이 비어 있거나 예산에 없는 거래 ${unclassified.length}건이 있습니다.` });
   for (const group of expense.items) if (!group.unclassified && group.budget > 0 && group.actual > group.budget) checks.push({ code: 'OVER_BUDGET', message: `${group.name} 집행액이 예산을 ${(group.actual - group.budget).toLocaleString('ko-KR')}원 초과했습니다.` });
-  if (income.actual - expense.actual !== balance) checks.push({ code: 'BALANCE_MISMATCH', message: '수입·지출 합계와 장부 잔액이 일치하지 않습니다.' });
-  return { opening, income, expense, balance, carryOut, carryForward, unclassified: unclassified.map(({ value, ...entry }) => entry), checks };
+  if (income.actual !== expense.actual) checks.push({ code: 'BALANCE_MISMATCH', message: '수입 합계와 지출 합계(차년도 이월금 포함)가 일치하지 않습니다.' });
+  return { opening, income, expense, balance, spent, carryOut, carryForward, unclassified: unclassified.map(({ value, ...entry }) => entry), checks };
 }
 
 // 장부 연도 기준에 맞지 않는 거래(예: 원본 시트에서 직접 넣은 12월 회비)를 총무에게 알린다.
@@ -193,7 +201,9 @@ export function normalizeAccountInput(body = {}) {
 // DB 거래 레코드 → 화면용 거래(일자·순번 순, 누적 잔액 포함)
 export function buildEntries(records = []) {
   let balance = 0;
-  return records.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.seq) - Number(b.seq)).map(record => {
+  // 전년도 이월금(시작 잔액) 줄은 일자와 상관없이 언제나 맨 앞이다.
+  const openingFirst = record => (text(record.kind) === '이월' ? 0 : 1);
+  return records.slice().sort((a, b) => openingFirst(a) - openingFirst(b) || String(a.date).localeCompare(String(b.date)) || Number(a.seq) - Number(b.seq)).map(record => {
     const kind = text(record.kind);
     const amount = Number(record.amount) || 0;
     balance += amount;
@@ -219,11 +229,12 @@ export function parseCsv(textValue = '') {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows;
 }
-export function importRecordsFromSheet({ ledgerValues = [], budgetValues = [] }) {
+export function importRecordsFromSheet({ ledgerValues = [], budgetValues = [], year = '' }) {
   // 머리글(구분·항목) 다음 줄부터가 거래다. 내보내기 방식에 따라 빈 줄이 빠질 수 있어 위치를 찾아 쓴다.
   const header = ledgerValues.findIndex(row => text(row?.[1]) === '구분' && text(row?.[2]) === '항목');
-  const entries = parseLedger(ledgerValues.slice(header >= 0 ? header + 1 : LEDGER_FIRST_ROW - 1)).filter(entry => entry.amount || entry.description).map((entry, index) => ({
-    date: entry.date, seq: index + 1, kind: entry.direction === 'opening' ? '이월' : entry.direction === 'in' ? '수입' : '지출',
+  // 시트의 차년도 이월금 줄은 웹이 계산해 쓰는 줄이라 거래로 가져오지 않는다. 전년도 이월금 줄은 일자가 없으면 전년 12월 31일로 둔다.
+  const entries = parseLedger(ledgerValues.slice(header >= 0 ? header + 1 : LEDGER_FIRST_ROW - 1)).filter(entry => (entry.amount || entry.description) && !(entry.direction === 'out' && entry.category === CARRY_OUT)).map((entry, index) => ({
+    date: entry.direction === 'opening' && entry.dateInherited && /^20\d{2}$/.test(String(year)) ? `${Number(year) - 1}-12-31` : entry.date, seq: index + 1, kind: entry.direction === 'opening' ? '이월' : entry.direction === 'in' ? '수입' : '지출',
     category: entry.direction === 'opening' ? CARRY_IN : entry.category, description: entry.description, amount: entry.amount,
   }));
   const budget = parseBudget(budgetValues);
