@@ -1014,6 +1014,8 @@ export default {
       if (['GET','HEAD'].includes(request.method)) { const moved = missionPrepRedirect(url.pathname); if (moved) return moved; if (isMissionPrepPath(url.pathname)) return missionPrepRoom(request); if (isMissionPraisePath(url.pathname)) return missionPraisePage(request); }
       if (['GET','HEAD'].includes(request.method) && isChurchPastorAdminPath(url.pathname)) return injectEkodiShell(churchPastorAdminPage(), 'church', 'admin');
       if (['GET','HEAD'].includes(request.method) && url.pathname.startsWith('/cgma/admin/')) { const cg = cgmaAdminHandoff(url); if (cg?.response) return cg.response; if (cg?.embed) return workspaceAdminPage(url.pathname, { embed: true }); }
+      // SITE-MYPAGE-PERSONAL-001 (2026-12-19): 기존 라우터(목포노회 등 정식 주소 경유 사이트)도 마이페이지 「사이트관리」 탭 프레임(?embed=my)에는 관리자 머리·메뉴 없이 본문만(권한 확인은 그대로). 상인회는 위 자체 인계.
+      if (['GET','HEAD'].includes(request.method) && url.searchParams.get('embed') === 'my' && /^\/(?!cgma\/)[a-z0-9][a-z0-9-]{0,60}\/admin\/[a-z0-9-]+\/?$/i.test(url.pathname) && isWorkspaceAdminPath(url.pathname)) return workspaceAdminPage(url.pathname, { embed: true });
       if (isWorkspaceAdminPath(url.pathname)) return injectEkodiShell(workspaceAdminPage(url.pathname), 'space', 'admin');
       // Keep EKODIBIZ business-unit routes owned by the shared apex shell, even after Pay routing changes.
       if (isBusinessOsCommonPath(url.pathname)) return withHostSecurity(await businessOsCommonResponse(request), PUBLIC_CSP, 'no-store', 'public-ekodibiz-business-os');
