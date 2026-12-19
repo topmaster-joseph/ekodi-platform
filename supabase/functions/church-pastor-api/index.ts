@@ -29,6 +29,8 @@ const READ_ROLES={
   // 교적부: 재정·조회 담당은 열람 불가(개인정보 최소권한). 사이트AI 점검자는 읽기만.
   church_registry:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
   church_registry_events:['senior_pastor','pastor','care_staff','staff',SITE_AI_AUDITOR],
+  // CHURCH-MEMBER-LINK-001: 예배위원 명부(사이트 관리자 메뉴).
+  church_worship_committee:['senior_pastor','pastor','care_staff','staff','worship_admin',SITE_AI_AUDITOR],
 };
 const FINANCE_ACCESS_ROLES=new Set(['senior_pastor','church_treasurer','church_finance',SITE_AI_AUDITOR]);
 // Worship-material edits are guarded by church tenant_admin RLS on
@@ -47,6 +49,7 @@ const WRITE_ROLES={
   church_receipt_requests:['senior_pastor','church_treasurer','church_finance'],
   church_registry:['senior_pastor','pastor','staff'],
   church_registry_events:['senior_pastor','pastor','care_staff','staff'],
+  church_worship_committee:['senior_pastor','pastor','staff','worship_admin'],
 };
 const REGISTRY_FIELDS=['id','full_name','preferred_name','phone','email','household_name','household_role','gender','birth_date','birth_calendar','address','occupation','church_office','baptism_status','baptism_date','baptism_church','previous_church','referrer','registry_note','joined_on','left_on','status'];
 const WRITE_FIELDS={
@@ -62,7 +65,11 @@ const WRITE_FIELDS={
   church_receipt_requests:['id','status','note'],
   church_registry:REGISTRY_FIELDS,
   church_registry_events:['member_id','event_type','event_date','summary'],
+  church_worship_committee:['service_date','role','person_name','member_id','sort_order'],
 };
+// 교인이 마이페이지에서 직접 등록·수정하는 항목(교적 상태·직분·등록일·비고는 관리자만).
+const MEMBER_SELF_FIELDS=['full_name','phone','gender','birth_date','address','baptism_status','baptism_date','baptism_church','previous_church'];
+const MEMBER_SELF_ERRORS=new Set(['name_required','phone_required','invalid_date','invalid_gender','invalid_baptism','too_long','identity_required']);
 const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
 const REGISTRY_EVENT_TYPES=['registered','newcomer','baptism','office','transfer_in','transfer_out','deceased','status_change','info_update','other'];
 
@@ -170,6 +177,7 @@ function cleanPayload(table,input){
     for(const key of Object.keys(body))if(typeof body[key]==='string'&&body[key].length>1000)throw new Error('FIELD_TOO_LONG');
   }
   if(table==='church_registry_events'&&(!uuidOrNull(body.member_id)||!REGISTRY_EVENT_TYPES.includes(String(body.event_type||'other'))||(body.event_date&&!DATE_RE.test(String(body.event_date)))))throw new Error('REGISTRY_EVENT_REQUIRED');
+  if(table==='church_worship_committee'&&(!DATE_RE.test(String(body.service_date||''))||!body.role||String(body.role).length>20||String(body.person_name||'').length>60||(body.member_id&&!uuidOrNull(body.member_id))))throw new Error('COMMITTEE_REQUIRED');
   if(table==='church_services'&&(!body.service_date||!body.title))throw new Error('SERVICE_REQUIRED');
   if(table==='church_care_tasks'&&!body.subject_name)throw new Error('CARE_SUBJECT_REQUIRED');
   if(table==='church_events'&&(!body.event_date||!body.title))throw new Error('EVENT_REQUIRED');
@@ -198,6 +206,25 @@ Deno.serve(async req=>{
   if(!['GET','POST','PATCH','DELETE'].includes(req.method))return json({error:'METHOD_NOT_ALLOWED'},405,origin);
   const identity=await centralIdentity(req);if(!identity)return json({error:'AUTH_REQUIRED'},401,origin);
   const url=new URL(req.url);
+  // CHURCH-MEMBER-LINK-001 (2026-12-20): 교인정보 연결 — 로그인한 본인의 교적만 조회·등록·수정한다(관리자 권한 불필요).
+  // 이름·인증된 계정 이메일·휴대폰이 모두 있으면 즉시 연결하고, 관리자는 나중에 합치기·수정·삭제한다.
+  if(url.searchParams.get('scope')==='member-self'){
+    if(req.method!=='GET'&&req.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405,origin);
+    let upstream;
+    try{
+      if(req.method==='GET')upstream=await rpc('church_member_self_get',{p_church_slug:CHURCH_SLUG,p_user_id:identity.id,p_email:identity.email});
+      else{
+        let input={};try{input=await req.json();}catch{return json({error:'INVALID_JSON'},400,origin);}
+        const payload={};for(const key of MEMBER_SELF_FIELDS)if(input[key]!==undefined&&input[key]!==null)payload[key]=String(input[key]).slice(0,300);
+        upstream=await rpc('church_member_self_link',{p_church_slug:CHURCH_SLUG,p_user_id:identity.id,p_email:identity.email,p_payload:payload});
+      }
+    }catch(error){return json({error:String(error?.message||error)},503,origin);}
+    if(!upstream.ok){
+      const e=await upstream.json().catch(()=>({}));const m=String(e?.message||'');
+      return json({error:MEMBER_SELF_ERRORS.has(m)?m:'MEMBER_LINK_FAILED'},m==='identity_required'?403:422,origin);
+    }
+    return json(await upstream.json().catch(()=>({})),200,origin);
+  }
   let staff=null;try{staff=await staffFor(identity.id,identity.email,{allowRegistryFallback:url.searchParams.get('scope')!=='worship-access'});}catch(error){return json({error:String(error?.message||error)},503,origin);}
   if(url.searchParams.get('scope')==='worship-access'){
     if(req.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405,origin);
@@ -238,6 +265,12 @@ Deno.serve(async req=>{
       if(id)return json(table==='church_registry_events'?(data?.events||[]):data,200,origin);
       if(table==='church_registry_events')return json({error:'MEMBER_ID_REQUIRED'},400,origin);
       return json(Array.isArray(data)?data:[],200,origin);
+    }
+    if(table==='church_worship_committee'){
+      const day=v=>DATE_RE.test(String(v||''))?String(v):null;
+      let list;try{list=await rpc('church_worship_committee_list',{p_church_slug:CHURCH_SLUG,p_from:day(url.searchParams.get('from')),p_to:day(url.searchParams.get('to'))});}catch(error){return json({error:String(error?.message||error)},503,origin);}
+      if(!list.ok)return proxyResponse(list,origin);
+      const rows=await list.json().catch(()=>[]);return json(Array.isArray(rows)?rows:[],200,origin);
     }
     const financeTable=['church_donors','church_offerings','church_ledger_entries','church_receipt_requests'].includes(table);
     const attendanceTable=table==='church_attendance';
@@ -284,6 +317,22 @@ Deno.serve(async req=>{
   }
   if(!allowed(staff.role,WRITE_ROLES[table]))return json({error:'ROLE_NOT_ALLOWED'},403,origin);
   // 교회 일정만 수정·삭제를 허용한다(id는 쿼리 ?id=<uuid>).
+  if(req.method==='DELETE'&&table==='church_registry'){
+    // 헌금·출결 등 기록이 있는 교적은 지우지 않고(합치기로 정리) 기록 없는 교적만 삭제한다.
+    const id=uuidOrNull(url.searchParams.get('id'));if(!id)return json({error:'MEMBER_ID_REQUIRED'},400,origin);
+    let removed;try{removed=await rpc('church_registry_delete',{p_church_slug:CHURCH_SLUG,p_id:id,p_actor:identity.id});}catch(error){return json({error:String(error?.message||error)},503,origin);}
+    if(!removed.ok){const e=await removed.json().catch(()=>({}));return json({error:String(e?.message||'')==='member_has_records'?'MEMBER_HAS_RECORDS':'REGISTRY_DELETE_FAILED'},409,origin);}
+    return json({ok:true,id},200,origin);
+  }
+  if(req.method==='POST'&&table==='church_registry'&&url.searchParams.get('action')==='merge'){
+    // 중복 교적 합치기: 원본(source)의 헌금·출결 등 모든 기록을 대상(target)으로 옮기고 원본을 지운다.
+    let input={};try{input=await req.json();}catch{return json({error:'INVALID_JSON'},400,origin);}
+    const source=uuidOrNull(input.source),target=uuidOrNull(input.target);
+    if(!source||!target||source===target)return json({error:'MERGE_PAIR_INVALID'},400,origin);
+    let merged;try{merged=await rpc('church_registry_merge',{p_church_slug:CHURCH_SLUG,p_source:source,p_target:target,p_actor:identity.id});}catch(error){return json({error:String(error?.message||error)},503,origin);}
+    if(!merged.ok){const e=await merged.json().catch(()=>({}));return json({error:String(e?.message||'')==='merge_two_accounts'?'MERGE_TWO_ACCOUNTS':'REGISTRY_MERGE_FAILED'},409,origin);}
+    return json(await merged.json().catch(()=>({})),200,origin);
+  }
   if(req.method==='DELETE'){
     if(table!=='church_events')return json({error:'DELETE_NOT_ALLOWED'},405,origin);
     const id=uuidOrNull(url.searchParams.get('id'));if(!id)return json({error:'EVENT_ID_REQUIRED'},400,origin);
@@ -305,6 +354,12 @@ Deno.serve(async req=>{
     let saved;try{saved=await rpc('church_registry_upsert',{p_church_slug:CHURCH_SLUG,p_payload:payload,p_actor:identity.id});}catch(error){return json({error:String(error?.message||error)},503,origin);}
     if(!saved.ok)return proxyResponse(saved,origin);
     const row=await saved.json().catch(()=>null);return json(row?[row]:[],req.method==='POST'?201:200,origin);
+  }
+  if(table==='church_worship_committee'){
+    if(req.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405,origin);
+    let set;try{set=await rpc('church_worship_committee_set',{p_church_slug:CHURCH_SLUG,p_payload:payload,p_actor:identity.id});}catch(error){return json({error:String(error?.message||error)},503,origin);}
+    if(!set.ok)return proxyResponse(set,origin);
+    return json(await set.json().catch(()=>({})),200,origin);
   }
   if(table==='church_registry_events'){
     if(req.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405,origin);
