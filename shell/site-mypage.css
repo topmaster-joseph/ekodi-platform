@@ -68,3 +68,11 @@ button.ekodi-mypage__more:hover{background:#eef4ff;text-decoration:none}
   .ekodi-mypage__list li{grid-template-columns:minmax(0,1fr) auto}
   .ekodi-mypage__when{grid-column:1/-1;font-size:12px}
 }
+
+/* SITE-MYPAGE-MEMBERS-001 (2026-12-19): 회원 공간 탭 — [내 정보] [회원 정보·공개 설정] [동문 명단] … 누르면 바로 아래에 보인다. */
+.ekodi-mypage__subtab:hover{background:#f6f2ff}
+.ekodi-mypage__member-frame{display:block;width:100%;min-height:120px;border:0;background:transparent;color-scheme:normal}
+@media(max-width:620px){
+  .ekodi-mypage__subtabs{gap:4px}
+  .ekodi-mypage__subtab{min-height:38px;padding:5px 10px;font-size:12.5px}
+}
