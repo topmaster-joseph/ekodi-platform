@@ -8,6 +8,7 @@
 import { CHURCH_ADMIN_MENU } from './church-admin-navigation.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminCan, normalizeTenantAdminRole } from './tenant-admin-policy.js';
 import { CHECKIN_SITES, CHECKIN_SUBJECT_SITE } from './checkin-route.js';
+import { ORGANIZATION_ADMIN_TENANTS, ORGANIZATION_ADMIN_MENU } from './organization-admin-page.js';
 
 export const SITE_MEMBER_MENU_VERSION = '2026-12-12.v1';
 export const PLATFORM_ADMIN_HOME = '/admin/';
@@ -217,6 +218,7 @@ export function siteParticipation(subject = '') {
 }
 const capable = (role, capabilityKey) => { const capability = TENANT_ADMIN_CAPABILITIES[capabilityKey]; return Boolean(capability) && tenantAdminCan(role, capability); };
 const SINGLE_ADMIN_ROOT = /^\/[a-z0-9][a-z0-9-]{0,60}\/admin$/i;
+const ORGANIZATION_ADMIN_CAPABILITY = Object.freeze({ overview: 'dashboard', officers: 'access', notices: 'operations', finance: 'finance', budget: 'finance', attendance: 'attendance' });
 // 전용 관리 탭이 등록되지 않은 사이트의 사이트관리. workspaceAdmin: 그 사이트 관리자 화면이 공통 사이트 관리자 화면일 때
 // (site-chrome 의 활성 테넌트) 메뉴별 탭을 만든다. 아니면 그 사이트 관리자 화면 하나를 연다.
 export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = false, canManage = false, adminRoot = '', label = '', workspaceAdmin = false } = {}) {
@@ -236,6 +238,16 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
     .filter((i) => capable(roleForMenu, i.capability))
     .map((i) => ({ key: i.key, label: i.label, href: embedHref(i.href), top: false })) })).filter((g) => g.items.length);
   const taken = new Set(dedicated.flatMap((g) => g.items.map((i) => i.key)));
+  // 단체 관리자 화면(목포노회·함무시찰회, organization-admin-page.js)은 그 화면의 메뉴(임원 승계·공지사항·회계보고·예산·출석체크)로.
+  const org = SINGLE_ADMIN_ROOT.test(base) ? ORGANIZATION_ADMIN_TENANTS.find((o) => `${o.base}/admin` === base) : null;
+  if (org) {
+    const items = ORGANIZATION_ADMIN_MENU.filter((i) => capable(roleForMenu, ORGANIZATION_ADMIN_CAPABILITY[i.key]))
+      .map((i) => ({ key: i.key, label: i.label, href: i.key === 'overview' ? `${base}?embed=my` : `${base}/${i.key}?embed=my`, top: false }));
+    const settings = sections ? WORKSPACE_ADMIN_MY_GROUPS.filter((g) => g.id === 'settings').map((g) => ({ id: g.id, label: g.label, items: g.items
+      .filter((i) => capable(roleForMenu, i.capability)).map((i) => ({ key: i.key, label: i.label, href: `${base}/${i.key}?embed=my`, top: false })) })).filter((g) => g.items.length) : [];
+    const groups = [...(items.length ? [{ id: 'organization', label: '운영관리', items }] : []), ...settings];
+    return groups.length ? Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label: label || org.name, role: roleForMenu, commonHref: null, groups }) : null;
+  }
   const common = sections
     ? WORKSPACE_ADMIN_MY_GROUPS.map((g) => ({ id: g.id, label: g.label, items: g.items
       .filter((i) => !taken.has(i.key) && capable(roleForMenu, i.capability))

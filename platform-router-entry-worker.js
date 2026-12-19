@@ -803,7 +803,8 @@ async function routePlatform(request,env,ctx){
         }
         if(url.pathname==='/organization-admin.css')return organizationAdminCss();
         if(url.pathname==='/organization-admin.js')return organizationAdminScript();
-        if(isOrganizationAdminPath(url.pathname))return injectEkodiShell(organizationAdminPage(url.pathname),'space','admin');
+        // SITE-MYPAGE-PERSONAL-001: 단체(목포노회·함무시찰회) 마이페이지 「사이트관리」 탭 프레임(?embed=my)에는 본문만.
+        if(isOrganizationAdminPath(url.pathname)){if(['GET','HEAD'].includes(request.method)&&url.searchParams.get('embed')==='my')return organizationAdminPage(url.pathname,{embed:true});return injectEkodiShell(organizationAdminPage(url.pathname),'space','admin');}
         if(url.pathname==='/workspace-admin.css')return workspaceAdminCss();
         if(url.pathname==='/workspace-admin.js')return workspaceAdminScript();
         if(['GET','HEAD'].includes(request.method)&&url.pathname==='/ekodibiz-business-center.js')return businessCenterScript();
