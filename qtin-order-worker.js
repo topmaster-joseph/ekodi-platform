@@ -585,9 +585,26 @@ async function createOrder(env, body, now = new Date(), request = null) {
   if (isStaging(env)) return { status: 403, data: { error: 'isolated-staging: 운영 신청은 스테이징에서 저장되지 않습니다.', dataMode: 'isolated-staging' } };
   const readiness = paymentReadiness(env);
   if (!readiness.ready) return { status: 503, data: { error: '온라인 결제 준비 중입니다. 결제가 열리면 신청할 수 있습니다.' } };
-  // EKODI-QTIN-GOOGLE-CHECKOUT-004: anyone may browse, but ordering needs a Google-verified EKODI account.
-  const buyer = request ? await buyerIdentity(request) : { error: 'login_required', status: 401 };
-  if (buyer.error) return { status: 401, data: { error: '구글 로그인 후 신청할 수 있습니다.', code: 'login_required' } };
+  // EKODI-QTIN-GOOGLE-CHECKOUT-004: 회원은 Google 인증 EKODI 계정으로 신청.
+  // EKODI-QTIN-GUEST-001 (2026-12-19 소유자 요청): 비회원도 이름·연락처·배송지만으로 신청·결제할 수 있다.
+  //   같은 출처(ekodi.kr)에서 온 요청만, 공개 쓰기 속도 제한 적용. 금액·결제 승인·신청 확인 토큰은 회원과 동일하다.
+  const guest = body?.guest === true;
+  let buyer;
+  if (guest) {
+    const origin = request?.headers?.get('origin') || '';
+    if (origin !== 'https://ekodi.kr' && origin !== new URL(publicBase(env)).origin) return { status: 403, data: { error: '허용되지 않은 요청입니다.' } };
+    try {
+      if (env.PLATFORM_PUBLIC_WRITE_RATE_LIMITER?.limit) {
+        const ip = request?.headers?.get('cf-connecting-ip') || 'unknown';
+        const { success } = await env.PLATFORM_PUBLIC_WRITE_RATE_LIMITER.limit({ key: `qtin-guest:${ip}` });
+        if (!success) return { status: 429, data: { error: '요청이 많습니다. 잠시 후 다시 시도해 주세요.' } };
+      }
+    } catch { /* 속도 제한 장애가 신청을 막지 않는다(금액은 서버 기준) */ }
+    buyer = { data: { guest: true, userId: '', email: '' } };
+  } else {
+    buyer = request ? await buyerIdentity(request) : { error: 'login_required', status: 401 };
+    if (buyer.error) return { status: 401, data: { error: '구글 로그인 후 신청할 수 있습니다. 로그인 없이 신청하려면 「비회원으로 신청하기」를 선택해 주세요.', code: 'login_required' } };
+  }
   let testActor = '';
   if (readiness.mode !== 'live') {
     const session = request ? await adminSession(request, env) : { error: 'no-session' };
@@ -599,7 +616,7 @@ async function createOrder(env, body, now = new Date(), request = null) {
     return { status: 409, data: { error: '지금은 신청 기간이 아닙니다. 매월 15일~25일에 다음달호를 신청할 수 있습니다.' } };
   }
   const products = await listProducts(env, campaign.id);
-  const result = buildOrderDraft({ ...body, email: clean(body?.email, 160) || buyer.data.email }, products);
+  const result = buildOrderDraft({ ...body, email: clean(body?.email, 160) || buyer.data.email || '' }, products);
   if (!result.ok) return { status: 400, data: { error: result.errors[0], errors: result.errors } };
   const draft = result.draft;
   const baseOrderId = testActor ? newOrderId(campaign.id).replace(/^QTIN-/, TEST_ORDER_PREFIX) : newOrderId(campaign.id);
@@ -617,22 +634,25 @@ async function createOrder(env, body, now = new Date(), request = null) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(orderId, draft.delivery.method, draft.delivery.shippingFee, draft.delivery.recipientName || null, draft.delivery.recipientPhone || null,
         draft.delivery.postalCode || null, draft.delivery.address1 || null, draft.delivery.address2 || null, createdAt),
-    env.DB.prepare('INSERT INTO qtin_order_buyers (order_id, user_id, google_email, created_at) VALUES (?, ?, ?, ?)')
-      .bind(orderId, buyer.data.userId, buyer.data.email, createdAt),
-    env.DB.prepare(`INSERT INTO qtin_buyer_profiles (user_id, google_email, name, phone, email, department, org, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(user_id) DO UPDATE SET google_email=excluded.google_email, name=excluded.name, phone=excluded.phone, email=excluded.email,
-        department=excluded.department, org=excluded.org, updated_at=excluded.updated_at`)
-      .bind(buyer.data.userId, buyer.data.email, draft.applicantName, draft.phone, draft.email, draft.department, draft.org, createdAt, createdAt),
+    ...(guest ? [] : [
+      env.DB.prepare('INSERT INTO qtin_order_buyers (order_id, user_id, google_email, created_at) VALUES (?, ?, ?, ?)')
+        .bind(orderId, buyer.data.userId, buyer.data.email, createdAt),
+      env.DB.prepare(`INSERT INTO qtin_buyer_profiles (user_id, google_email, name, phone, email, department, org, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET google_email=excluded.google_email, name=excluded.name, phone=excluded.phone, email=excluded.email,
+          department=excluded.department, org=excluded.org, updated_at=excluded.updated_at`)
+        .bind(buyer.data.userId, buyer.data.email, draft.applicantName, draft.phone, draft.email, draft.department, draft.org, createdAt, createdAt),
+    ]),
   ];
   await env.DB.batch(statements);
   if (testActor) await audit(env, orderId, testActor, 'order.test_created', { mode: readiness.mode });
+  if (guest) await audit(env, orderId, 'guest', 'order.guest_created', { amount: draft.totalAmount });
   const base = publicBase(env);
   return {
     status: 201,
     data: {
       orderId, amount: draft.totalAmount, orderName: draft.orderName, customerName: draft.applicantName, customerEmail: draft.email || undefined,
-      customerMobilePhone: draft.phone.replace(/-/g, ''), clientKey: ekodipay.merchantKeys(env, readiness.profile).clientKey, customerKey: `qtin-${crypto.randomUUID()}`,
+      guest, customerMobilePhone: draft.phone.replace(/-/g, ''), clientKey: ekodipay.merchantKeys(env, readiness.profile).clientKey, customerKey: `qtin-${crypto.randomUUID()}`,
       widgetVariant: widgetVariantKey(env),
       successUrl: `${base}/payment/success?t=${encodeURIComponent(lookupToken)}`,
       failUrl: `${base}/payment/fail?orderId=${encodeURIComponent(orderId)}`,
@@ -730,7 +750,8 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
 <main class="wrap">
   ${products.length ? QTIN_STEP_NAV : ''}
   ${products.length ? `<section class="qtin-catalog" aria-labelledby="qtinCatalogTitle"><div class="qtin-catalog-head"><div><p>BOOK SELECTION · ${escapeHtml(issue)}</p><h2 id="qtinCatalogTitle" class="qtin-sr">도서 선택</h2><p>대상별 탭으로 찾아보세요. 탭을 바꿔도 선택한 도서와 수량은 유지됩니다.</p></div><span class="qtin-catalog-count">전체 ${products.length}종</span></div><div class="qtin-catalog-tabs" role="tablist" aria-label="대상별 큐티인 도서">${catalogTabs}</div><p class="qtin-catalog-result" id="qtinCatalogResult" role="status" aria-live="polite">전체 ${products.length}종</p><div id="qtinBookGrid" class="grid" role="tabpanel" aria-labelledby="qtin-tab-all" tabindex="0">${cards}</div></section>` : `<div class="empty">${open || state === 'scheduled' ? `${escapeHtml(issue)} 도서 정보를 QTM에서 확인하고 있습니다. 잠시 후 다시 열어 주세요.` : '이번 달 신청이 마감되었습니다. 매월 15일에 다음달호 큐티인 신청이 열립니다.'}</div>`}
-  <section class="panel" id="account" aria-labelledby="accountTitle"><h2 id="accountTitle">구글 계정으로 신청하기</h2>
+  ${products.length ? '<div class="qtin-mode" id="qtinMode" role="group" aria-label="신청 방법"><button type="button" data-qtin-mode="member" aria-pressed="true">회원으로 신청하기</button><button type="button" data-qtin-mode="guest" aria-pressed="false">비회원으로 신청하기</button></div>' : ''}
+  <section class="panel" id="account" aria-labelledby="accountTitle"><h2 id="accountTitle">회원으로 신청하기 · 구글 계정</h2>
     <div id="signedOut">
       <p class="note">책을 고르신 뒤 구글 계정으로 로그인하면 연락처를 입력하고 바로 결제하실 수 있습니다. 다음 달에는 입력하신 정보가 자동으로 채워집니다.</p>
       <div id="googleButton" class="gbtn" aria-live="polite"></div>
@@ -761,7 +782,7 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
       <label class="f" id="departmentRow" hidden><span id="departmentLabel">소속 교회·단체 이름(필수)</span><input id="department" maxlength="80" placeholder="예: ○○교회 청년부, 개인"></label>
     </div>
     <label class="f" style="margin-top:14px">요청사항(선택)<textarea id="memo" rows="2" maxlength="300"></textarea></label>
-    <label class="consent"><input type="checkbox" id="consent"><span>[필수] 신청·결제·수령 안내를 위해 구글 계정 이메일, 이름, 휴대전화, 이메일, 신청 구분, 배송지(택배 선택 시)를 수집·이용하는 데 동의합니다. 보관기간: 신청일로부터 약 1년(이후 자동 비식별 처리). 결제·구매대행: EKODIBIZ.</span></label>
+    <label class="consent"><input type="checkbox" id="consent"><span>[필수] 신청·결제·수령 안내를 위해 구글 계정 이메일(회원 신청 시), 이름, 휴대전화, 이메일, 신청 구분, 배송지(택배 선택 시)를 수집·이용하는 데 동의합니다. 보관기간: 신청일로부터 약 1년(이후 자동 비식별 처리). 결제·구매대행: EKODIBIZ.</span></label>
     ${paymentNote}
   </section>
   <section class="panel" id="reviewPanel" aria-labelledby="reviewTitle"><h2 id="reviewTitle">주문 내역 확인</h2><div id="reviewBody"></div><p class="note">내용이 맞으면 아래 결제 버튼을 눌러 주세요. 고칠 곳이 있으면 위의 「도서 선택」·「배송 선택」을 누르면 됩니다.</p></section>
@@ -817,6 +838,11 @@ body[data-qtin-step="3"] .qtin-catalog,body[data-qtin-step="3"] #account,body[da
 body[data-qtin-step="1"] #loginCta,body[data-qtin-step="1"] #payCard,body[data-qtin-step="1"] #payTransfer,
 body[data-qtin-step="2"] #payCard,body[data-qtin-step="2"] #payTransfer,body[data-qtin-step="2"] #loginCta{display:none!important}
 body[data-qtin-step="3"] #stepNext{display:none!important}
+.qtin-mode{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
+.qtin-mode button{flex:1 1 0;min-width:0;min-height:48px;padding:10px 8px;border:1px solid #cfdcd3;border-radius:12px;background:#fff;color:#2f5243;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.qtin-mode button[aria-pressed=true]{background:#234e3a;border-color:#234e3a;color:#fff}
+body[data-qtin-step="1"] #qtinMode,body[data-qtin-step="3"] #qtinMode{display:none!important}
+body[data-qtin-mode="guest"] #account{display:none!important}
 .qtin-review{width:100%;border-collapse:collapse;font-size:14px}.qtin-review td,.qtin-review th{padding:7px 4px;border-bottom:1px solid #e6ece7;text-align:left}.qtin-review td.n,.qtin-review th.n{text-align:right;white-space:nowrap}
 .qtin-review tfoot td{font-weight:800;font-size:16px;border-bottom:0}
 .qtin-review-who{margin:10px 0 0;font-size:14px;line-height:1.7;color:#30473c}
@@ -836,7 +862,7 @@ function qtinStepsClient() {
   function check(to) {
     if (to >= 2 && !chosen().length) { say('먼저 신청할 큐티인을 1권 이상 골라 주세요.'); return 1; }
     if (to >= 3) {
-      if ($('buyerForm')?.hidden) { say('구글 계정으로 로그인하면 배송 정보를 입력할 수 있습니다.'); return 2; }
+      if ($('buyerForm')?.hidden) { say('「회원으로 신청하기」에서 구글 로그인하거나 「비회원으로 신청하기」를 눌러 주세요.'); return 2; }
       if (!cfg.org && !document.querySelector('input[name="org"]:checked')) { say('신청 구분(에코디교회·에코디선교회·기타)을 선택해 주세요.'); return 2; }
       if (($('name')?.value || '').trim().length < 2) { say('이름을 입력해 주세요.'); return 2; }
       if (!/\d{2,3}-?\d{3,4}-?\d{4}/.test($('phone')?.value || '')) { say('휴대전화 번호를 입력해 주세요.'); return 2; }
@@ -864,6 +890,17 @@ function qtinStepsClient() {
     if (step === 3) review();
     if (scroll) (document.querySelector('.qtin-steps') || document.body).scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  // 회원/비회원 선택 (EKODI-QTIN-GUEST-001)
+  const modes = [...document.querySelectorAll('[data-qtin-mode]')];
+  function setMode(mode) {
+    const guest = mode === 'guest' && !(window.__qtinSignedIn?.());
+    document.body.dataset.qtinMode = guest ? 'guest' : 'member';
+    for (const m of modes) m.setAttribute('aria-pressed', String(m.dataset.qtinMode === (guest ? 'guest' : 'member')));
+    window.__qtinSetGuest?.(guest);
+    say(guest ? '비회원 신청: 이름·연락처·수령 방법을 입력하면 바로 결제할 수 있습니다. 결제 후 나오는 신청 확인 주소를 저장해 두세요.' : '');
+  }
+  for (const m of modes) m.addEventListener('click', () => setMode(m.dataset.qtinMode));
+  document.body.dataset.qtinMode = 'member';
   for (const b of navs) b.addEventListener('click', () => go(Number(b.dataset.qtinStep)));
   $('stepNext')?.addEventListener('click', () => go(Number(document.body.dataset.qtinStep || 1) + 1));
   go(1, false);
@@ -886,6 +923,7 @@ function orderClient() {
   let org = cfg.org || '';
   let busy = false;
   let session = null;
+  let guestMode = false; // EKODI-QTIN-GUEST-001: 비회원 신청
   const books = [...document.querySelectorAll('.book')];
   const audienceButtons = [...document.querySelectorAll('[data-qtin-tab]')];
   const catalogPanel = document.getElementById('qtinBookGrid');
@@ -1051,7 +1089,7 @@ function orderClient() {
   }
   function showSignedOut() {
     if($('qtinShellAccount'))$('qtinShellAccount').textContent='로그인 · 신청';
-    $('signedOut').hidden = false; $('signedIn').hidden = true; $('buyerForm').hidden = true; $('myOrders').hidden = true;
+    $('signedOut').hidden = false; $('signedIn').hidden = true; $('buyerForm').hidden = !guestMode; $('myOrders').hidden = true;
     refresh();
     prepareGoogle();
   }
@@ -1098,7 +1136,7 @@ function orderClient() {
     const booksAmt = list.reduce((s, i) => s + i.price * i.quantity, 0);
     $('total').textContent = won(booksAmt + (parcel && list.length ? cfg.shippingFee : 0)) + (parcel && list.length ? ' (배송비 포함)' : '');
     $('count').textContent = `${list.reduce((s, i) => s + i.quantity, 0)}권`;
-    const signedIn = Boolean(session);
+    const signedIn = Boolean(session) || guestMode;
     $('loginCta').hidden = signedIn; $('payCard').hidden = !signedIn; if ($('payTransfer')) $('payTransfer').hidden = !signedIn;
     $('loginCta').disabled = !cfg.open || busy;
     const ok = cfg.open && canPay() && list.length > 0 && !busy && signedIn;
@@ -1178,22 +1216,26 @@ function orderClient() {
 
   async function pay(method) {
     $('msg').textContent = '';
-    if (!session) { $('account').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('msg').textContent = '구글 로그인 후 결제하실 수 있습니다.'; return; }
+    if (!session && !guestMode) { $('account').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('msg').textContent = '회원은 구글 로그인 후, 비회원은 「비회원으로 신청하기」를 눌러 결제하실 수 있습니다.'; return; }
+    if (!session && ($('name').value.trim().length < 2 || !/[0-9]{2,3}-?[0-9]{3,4}-?[0-9]{4}/.test($('phone').value))) { $('msg').textContent = '비회원 신청은 이름과 휴대전화 번호가 꼭 필요합니다.'; return; }
     if (!org) { $('msg').textContent = '소속(에코디교회·에코디선교회·기타)을 선택해 주세요.'; $('buyerForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (org === 'other' && $('department').value.trim().length < 2) { $('msg').textContent = '기타 소속을 선택하셨다면 소속 교회·단체 이름을 입력해 주세요.'; $('department').focus(); return; }
     if (deliveryMethod() === 'parcel' && (!/^[0-9]{5}$/.test($('postalCode').value.trim()) || $('address1').value.trim().length < 5)) { $('msg').textContent = '택배로 받으시려면 우편번호 5자리와 주소를 입력해 주세요.'; $('postalCode').focus(); return; }
     if (!$('consent').checked) { $('msg').textContent = '개인정보 수집·이용에 동의해 주세요.'; return; }
     busy = true; refresh();
     try {
-      session = (await validSession()) || session;
-      const response = await bounded('/qtin/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.accessToken }, body: JSON.stringify({
-        campaignId: cfg.campaignId, org, name: $('name').value, phone: $('phone').value, email: $('email').value,
+      if (session) session = (await validSession()) || session;
+      const asGuest = !session;
+      const headers = { 'content-type': 'application/json' };
+      if (!asGuest) headers.authorization = 'Bearer ' + session.accessToken;
+      const response = await bounded('/qtin/api/orders', { method: 'POST', headers, body: JSON.stringify({
+        guest: asGuest, campaignId: cfg.campaignId, org, name: $('name').value, phone: $('phone').value, email: $('email').value,
         department: org === 'other' ? $('department').value : '', memo: $('memo').value, privacyConsent: true,
         delivery: deliveryMethod() === 'parcel' ? { method: 'parcel',
           postalCode: $('postalCode').value, address1: $('address1').value, address2: $('address2').value } : { method: 'pickup' },
         items: items().map(i => ({ productId: i.productId, quantity: i.quantity })) }) });
       const data = await response.json().catch(() => ({}));
-      if (response.status === 401) { forget(); session = null; showSignedOut(); throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.'); }
+      if (response.status === 401 && !asGuest) { forget(); session = null; showSignedOut(); throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.'); }
       if (!response.ok) throw new Error(data.error || '신청을 저장하지 못했습니다.');
       if (typeof window.TossPayments !== 'function') throw new Error('결제 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.');
       const request = { orderId: data.orderId, orderName: data.orderName, successUrl: data.successUrl, failUrl: data.failUrl,
@@ -1209,6 +1251,15 @@ function orderClient() {
       $('msg').textContent = error?.message || '결제를 시작하지 못했습니다.';
     } finally { busy = false; refresh(); }
   }
+  // 단계 화면(qtinStepsClient)에서 회원/비회원을 고르면 호출된다.
+  window.__qtinSetGuest = on => {
+    guestMode = Boolean(on) && !session;
+    if (guestMode) { $('buyerForm').hidden = false; }
+    else if (!session) { $('buyerForm').hidden = true; }
+    refresh();
+    return guestMode;
+  };
+  window.__qtinSignedIn = () => Boolean(session);
   $('payCard').addEventListener('click', () => pay('CARD'));
   if ($('payTransfer')) $('payTransfer').addEventListener('click', () => pay('TRANSFER'));
   refresh();

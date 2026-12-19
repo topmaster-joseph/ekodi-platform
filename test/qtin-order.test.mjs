@@ -1223,3 +1223,33 @@ test('QTIN admin shows a one-glance status board (EKODI-QTIN-GLANCE-001)', () =>
   assert.ok(page.indexOf('id="glance"') < page.indexOf('id="approval"'), 'board sits above 최종 발주 승인');
   assert.match(page, /\.g-tiles\{/);
 });
+
+test('guest (비회원) order: no Google login, same server amount, origin + receipt token, no buyer profile (EKODI-QTIN-GUEST-001)', async () => {
+  const env = await openEnvWithProducts();
+  const cat = await (await handleRequest(new Request('https://ekodi.kr/qtin/api/catalog'), env, OPEN_NOW)).json();
+  const pid = cat.products.find(p => p.name.includes('큰글씨')).id;
+  const body = { guest: true, campaignId: '2026-12', org: 'mission', name: '비회원', phone: '010-2222-3333', privacyConsent: true,
+    delivery: { method: 'parcel', postalCode: '58556', address1: '전남 무안군 청계면 백련동1길 17-4', address2: '1층' }, items: [{ productId: pid, quantity: 2, price: 1 }] };
+  const guestReq = (b, origin = 'https://ekodi.kr') => new Request('https://ekodi.kr/qtin/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) }, body: JSON.stringify(b) });
+  // cross-origin guest orders are refused
+  assert.equal((await handleRequest(guestReq(body, 'https://evil.example'), env, OPEN_NOW)).status, 403);
+  assert.equal((await handleRequest(guestReq(body, ''), env, OPEN_NOW)).status, 403);
+  // a non-guest request without login still needs Google
+  const member = await handleRequest(guestReq({ ...body, guest: false }), env, OPEN_NOW);
+  assert.equal(member.status, 401); assert.match((await member.json()).error, /비회원으로 신청하기/);
+  const res = await handleRequest(guestReq(body), env, OPEN_NOW);
+  const data = await res.json();
+  assert.equal(res.status, 201, JSON.stringify(data));
+  assert.equal(data.guest, true);
+  assert.equal(data.amount, 2 * 4500 + 3000, 'server price + parcel fee, client price ignored');
+  assert.ok(data.successUrl.startsWith('https://ekodi.kr/qtin/payment/success?t='), 'receipt token issued like members');
+  const row = await env.DB.prepare('SELECT * FROM qtin_orders WHERE id=?').bind(data.orderId).first();
+  assert.equal(row.status, 'payment_pending'); assert.equal(row.applicant_name, '비회원');
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM qtin_order_buyers WHERE order_id=?').bind(data.orderId).first()).n, 0);
+  // the page offers both ways in step 2
+  const page = await (await handleRequest(new Request('https://ekodi.kr/qtin'), env, OPEN_NOW)).text();
+  assert.match(page, /data-qtin-mode="member"[^>]*>회원으로 신청하기</);
+  assert.match(page, /data-qtin-mode="guest"[^>]*>비회원으로 신청하기</);
+  assert.match(page, /window\.__qtinSetGuest = on =>/);
+  assert.match(page, /guest: asGuest/);
+});
