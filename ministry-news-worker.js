@@ -4,7 +4,9 @@
 import { createApp, clean, PUBLIC_PATH } from './ministry-news-core.js';
 import { createD1Store } from './ministry-news-d1-store.js';
 import { managedSitesFromContexts } from './ekodi-newsletter-module.js';
-import { createKfmDraft, KFM_DRAFT_DAY, conductNewsletterDrafts, NEWSLETTER_DRAFT_DAY } from './ministry-news-core.js';
+import { createKfmDraft, KFM_DRAFT_DAY, conductNewsletterDrafts } from './ministry-news-core.js';
+import { NEWSLETTER_SITES } from './ekodi-newsletter-module.js';
+import { collectSiteSources, WEEKLY_CRON } from './site-newsletter-weekly.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withEdgeTrafficShield } from './edge-traffic-shield.js';
 
@@ -80,6 +82,11 @@ export function createConnectedMailer(env, call = env.CONTROL_API ? (url, init) 
     church: clean(env.SENDER_CHURCH, 200).toLowerCase(),
     mission: clean(env.SENDER_MISSION, 200).toLowerCase(),
   };
+  // SITE-NEWSLETTER-WEEKLY-001: 사이트 소식지 발송 메일 SENDER_<사이트키>(예: SENDER_CGMA). 정해진 사이트만 더한다.
+  for (const key of Object.keys(NEWSLETTER_SITES)) {
+    const address = clean(env[`SENDER_${key.toUpperCase().replace(/-/g, '_')}`], 200).toLowerCase();
+    if (address && !senders[key]) senders[key] = address;
+  }
   const cache = new Map();
   async function accounts(session) {
     if (!cache.has(session.token)) {
@@ -146,6 +153,11 @@ export function storageDocs(env) {
   };
 }
 
+// 사이트 맞춤 출처(상인회: 공지·일정·공식기관 공고). 공개 주소만 읽는다.
+export function siteSourcesFor(env, fetcher = fetch) {
+  return (site, period) => collectSiteSources({ site, period, fetcher });
+}
+
 // 에코디교회 격월 사역보고(church_ministry_reports)의 같은 기간 활동·성과를 본부 보고 초안에 함께 싣는다.
 export async function churchReportsFor(env, period) {
   if (!env?.DB?.prepare) return [];
@@ -156,13 +168,15 @@ export async function churchReportsFor(env, period) {
 }
 
 const ekodiWorkerEntry={
-  // 매달 1일(KST): 중앙 AI가 사이트 AI마다 지난달 소식지 초안을 맡긴다. 공개는 사람이 검토한 뒤에만.
+  // 매주 월요일 오전 9시(KST, cron 0 0 * * 1): 중앙 AI가 사이트 AI마다 지난주 소식지 초안을 맡긴다(2026-12-19 회장 지시).
+  //   모인 소식이 없는 사이트는 건너뛴다. 공개·발송은 사람이 검토한 뒤에만.
   // 짝수 달 20일(KST): 한국외국인선교회 본부 보고 초안을 미리 만든다. 발송은 사람이 검토·승인한 뒤에만.
   async scheduled(controller, env, ctx) {
     const now = new Date(controller?.scheduledTime || Date.now());
     const kst = new Date(now.getTime() + 9 * 3600 * 1000);
-    if (kst.getUTCDate() === NEWSLETTER_DRAFT_DAY) {
-      ctx?.waitUntil?.(conductNewsletterDrafts({ store: createD1Store(env.DB), now }).then(r => console.log('newsletter-conduct', JSON.stringify(r.results))).catch(error => console.error('newsletter-conduct', error?.message || error)));
+    const weekly = controller?.cron ? controller.cron === WEEKLY_CRON : kst.getUTCDay() === 1 && kst.getUTCDate() !== KFM_DRAFT_DAY;
+    if (weekly) {
+      ctx?.waitUntil?.(conductNewsletterDrafts({ store: createD1Store(env.DB), now, sources: siteSourcesFor(env), scheduled: true }).then(r => console.log('newsletter-weekly', JSON.stringify(r.results))).catch(error => console.error('newsletter-weekly', error?.message || error)));
       return;
     }
     if ((kst.getUTCMonth() + 1) % 2 !== 0 || kst.getUTCDate() !== KFM_DRAFT_DAY) return;
@@ -178,6 +192,8 @@ const ekodiWorkerEntry={
       churchReports: period => churchReportsFor(env, period),
       files: env.SOSIK_FILES || null,
       docs: storageDocs(env),
+      siteSources: siteSourcesFor(env),
+      previewCache: globalThis.caches?.default || null,
     });
     try {
       return await app(request);

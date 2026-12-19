@@ -18,6 +18,10 @@ on:
       - 'ministry-news-memory-store.js'
       - 'ministry-news-worker.js'
       - 'ministry-news-staging-worker.js'
+      - 'ekodi-newsletter-module.js'
+      - 'site-newsletter-weekly.js'
+      - 'site-newsletter-admin-page.js'
+      - 'test/site-newsletter-weekly.test.mjs'
       - 'migrations/202611071600_ministry_news_hub.sql'
       - 'wrangler.ministry-news.toml'
       - 'wrangler.ministry-news.staging.toml'
@@ -54,8 +58,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in ministry-news-core.js ministry-news-d1-store.js ministry-news-memory-store.js ministry-news-worker.js ministry-news-staging-worker.js; do node --check "$file"; done
-          node --test test/ministry-news-hub.test.mjs
+          for file in ministry-news-core.js ministry-news-d1-store.js ministry-news-memory-store.js ministry-news-worker.js ministry-news-staging-worker.js ekodi-newsletter-module.js site-newsletter-weekly.js site-newsletter-admin-page.js; do node --check "$file"; done
+          node --test test/ministry-news-hub.test.mjs test/site-newsletter-weekly.test.mjs
           grep -Fq "visibility TEXT NOT NULL DEFAULT 'partners'" migrations/202611071600_ministry_news_hub.sql
           ! grep -Eiq '\bDROP\b' migrations/202611071600_ministry_news_hub.sql
           grep -Fq 'ekodi.kr/sosik*' wrangler.ministry-news.toml

@@ -7,6 +7,8 @@ import {
   NEWSLETTER_SITES as SITES, siteKey, siteBySlug, sitePath, issuePath, canManageSite, newsletterGroupId,
   renderSiteNewsletters, renderSiteIssue, renderSiteMy, embedScript,
 } from './ekodi-newsletter-module.js';
+import { weekPeriod, composeWeeklyNewsletter, newsletterMailBody, hasSiteSources, WEEKLY_SCHEDULE_LABEL } from './site-newsletter-weekly.js';
+import { renderSiteNewsletterAdmin } from './site-newsletter-admin-page.js';
 export { SITES, siteKey, canManageSite };
 
 export const PUBLIC_PATH = '/sosik';
@@ -72,6 +74,12 @@ export const SEED_GROUPS = Object.freeze([
   { id: 'newsletter-mission', org: 'shared', name: '에코디선교회 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 3, description: '에코디선교회 사이트 소식지' },
   { id: 'newsletter-cgma', org: 'shared', name: '청계면상인회 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 4, description: '청계면상인회 사이트 소식지' },
   { id: 'newsletter-platform', org: 'shared', name: 'EKODI 플랫폼 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 5, description: 'EKODI 플랫폼 새 기능·운영 소식' },
+  { id: 'newsletter-biz', org: 'shared', name: '에코디비즈 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 6, description: '에코디비즈 사이트 소식지' },
+  { id: 'newsletter-mnubiz', org: 'shared', name: '경영동문회 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 7, description: '국립목포대학교 경영동문회 사이트 소식지' },
+  { id: 'newsletter-jubilee', org: 'shared', name: '희년세상협동조합 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 8, description: '희년세상협동조합 사이트 소식지' },
+  { id: 'newsletter-open', org: 'shared', name: '열린유통협동조합 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 9, description: '열린유통협동조합 사이트 소식지' },
+  { id: 'newsletter-mokpo', org: 'shared', name: '목포노회 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 10, description: '목포노회 사이트 소식지' },
+  { id: 'newsletter-hammu', org: 'shared', name: '함무시찰회 소식지', channel: 'email', publicSubscribe: 1, sortOrder: 11, description: '함무시찰회 사이트 소식지' },
   { id: 'church-supporters', org: 'church', name: '교회 후원자', channel: 'email', publicSubscribe: 1, sortOrder: 10, description: '에코디교회 후원자에게 보내는 선교편지' },
   { id: 'mission-supporters', org: 'mission', name: '선교회 후원자', channel: 'email', publicSubscribe: 1, sortOrder: 20, description: '에코디선교회 후원자에게 보내는 선교편지' },
   { id: 'prayer-partners', org: 'shared', name: '기도동역자', channel: 'email', publicSubscribe: 1, sortOrder: 30, description: '교회·선교회 공동 기도편지' },
@@ -332,28 +340,39 @@ export function composeSiteNewsletter({ site, period, items = [] }) {
     needsReview: lines.some(l => l.includes('[확인필요')),
   };
 }
-// 사이트 AI 초안 1건 (같은 사이트·같은 호수는 한 번만 만든다).
-export async function createSiteNewsletterDraft({ store, site, now = new Date(), actor = 'system:central-ai' }) {
-  const period = newsletterPeriod(now);
+// SITE-NEWSLETTER-WEEKLY-001 (2026-12-19 회장 지시): 사이트 AI 초안은 매주 한 호(KST 월~일).
+// 같은 사이트·같은 주는 한 번만 만든다. 사람이 손대지 않은 자동 초안은 다시 만들 때 최신 출처로 새로 고친다.
+// scheduled=true(월요일 자동)일 때 모인 소식이 하나도 없으면 빈 초안을 만들지 않는다.
+const aiStamp = (role, stamp) => `${role}|${stamp}`;
+function untouchedAiDraft(n) { return n?.source === 'site_ai' && n.status === 'DRAFT' && !n.reviewedAt && String(n.aiProfile || '').endsWith(`|${n.updatedAt}`); }
+export async function createSiteNewsletterDraft({ store, site, now = new Date(), actor = 'system:central-ai', sources = null, current = false, scheduled = false }) {
+  const period = weekPeriod(now, { current });
   const existing = (await store.listNewsletters()).find(n => n.site === site && n.periodLabel === period.label && n.source === 'site_ai');
-  if (existing) return { created: false, newsletter: existing, period };
-  const draft = composeSiteNewsletter({ site, period, items: await store.listItems() });
+  if (existing && !untouchedAiDraft(existing)) return { created: false, newsletter: existing, period };
+  const collected = sources && hasSiteSources(site) ? await sources(site, period).catch(() => null) : null;
+  const draft = composeWeeklyNewsletter({ site, period, items: await store.listItems(), sources: collected, now });
+  if (scheduled && !draft.itemCount && !existing) return { created: false, skipped: 'empty', period, itemCount: 0 };
   const stamp = new Date(now).toISOString();
+  const data = { title: draft.title, summary: draft.summary, body: draft.body, photos: draft.photos, aiProfile: aiStamp(SITES[site].ai.role, stamp), updatedAt: stamp };
+  if (existing) {
+    const newsletter = await store.updateNewsletter(existing.id, data);
+    return { created: false, refreshed: true, newsletter, period, needsReview: draft.needsReview, itemCount: draft.itemCount };
+  }
   const newsletter = await store.createNewsletter({
-    id: newId('nl'), site, periodLabel: period.label, title: draft.title, summary: draft.summary, body: draft.body, photos: draft.photos,
-    status: 'DRAFT', source: 'site_ai', aiProfile: SITES[site].ai.role, createdAt: stamp, updatedAt: stamp, createdBy: actor,
+    id: newId('nl'), site, periodLabel: period.label, ...data,
+    status: 'DRAFT', source: 'site_ai', createdAt: stamp, createdBy: actor,
     reviewedAt: '', reviewedBy: '', publishedAt: '',
   });
   return { created: true, newsletter, period, needsReview: draft.needsReview, itemCount: draft.itemCount };
 }
-// 중앙 AI 지휘: 모든 사이트 AI에게 이번 호 초안을 맡기고 결과를 모은다. 공개는 언제나 사람이 결정한다.
-export async function conductNewsletterDrafts({ store, now = new Date(), sites = Object.keys(SITES), actor = 'system:central-ai' }) {
+// 중앙 AI 지휘: 모든 사이트 AI에게 지난주 초안을 맡기고 결과를 모은다. 공개·발송은 언제나 사람이 결정한다.
+export async function conductNewsletterDrafts({ store, now = new Date(), sites = Object.keys(SITES), actor = 'system:central-ai', sources = null, scheduled = false }) {
   const results = [];
   for (const site of sites.filter(siteKey)) {
-    try { const r = await createSiteNewsletterDraft({ store, site, now, actor }); results.push({ site, created: r.created, id: r.newsletter.id }); }
+    try { const r = await createSiteNewsletterDraft({ store, site, now, actor, sources, scheduled }); results.push({ site, created: r.created, refreshed: Boolean(r.refreshed), skipped: r.skipped || '', id: r.newsletter?.id || '' }); }
     catch (error) { results.push({ site, created: false, error: clean(error?.message, 200) }); }
   }
-  return { period: newsletterPeriod(now), results };
+  return { period: weekPeriod(now), results };
 }
 
 export function letterUrl(dispatch, origin = 'https://ekodi.kr') {
@@ -870,7 +889,7 @@ const APPROVE_ROLES = new Set(['operator', 'senior_pastor', 'pastor', 'tenant_ad
  *             send(session, org, { to, subject, body }) → messageId }
  *    Letters always leave from the dispatch's own organisation account (교회 → 교회 계정, 선교회 → 선교회 계정).
  */
-export function createApp({ store, authenticate, authenticateMember = null, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null, docs = null }) {
+export function createApp({ store, authenticate, authenticateMember = null, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null, docs = null, siteSources = null, previewCache = null }) {
   const J = (data, status = 200, method = 'GET') => json(data, status, method, extraHeaders);
   const H = (body, status = 200, method = 'GET') => html(body, status, method, extraHeaders);
 
@@ -959,11 +978,21 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
     let status = {};
     try { status = (mailer.status ? await mailer.status(session) : {}) || {}; } catch { status = {}; }
     const out = {};
-    for (const org of ['church', 'mission']) {
+    // 교회·선교회(편지·보고)와 사이트별 소식지 발송 메일(SENDER_<사이트>) — 메일 허브가 연결·권한을 확인한다.
+    for (const org of new Set(['church', 'mission', ...Object.keys(status)])) {
       const v = status[org] || {};
       out[org] = { address: clean(v.address, 200), ready: Boolean(v.ready), reason: clean(v.reason, 200) };
     }
     return out;
+  }
+  // 사이트 소식지 발송 메일: 그 사이트 전용(SENDER_<사이트>)이 있으면 그것, 교회·선교회는 기관 메일.
+  async function siteSender(session, site) {
+    const all = await senderStatus(session);
+    const key = all[site]?.address ? site : (SITES[site]?.manager === 'church' || SITES[site]?.manager === 'mission' ? SITES[site].manager : site);
+    return { key, ...(all[key] || { address: '', ready: false, reason: '보내는 메일 미지정' }) };
+  }
+  async function siteSubscribers(site) {
+    return (await store.listRecipients(newsletterGroupId(site))).filter(r => !r.unsubscribedAt && r.consentAt);
   }
   async function senderFor(session, org) {
     const sender = (await senderStatus(session))[org];
@@ -1001,10 +1030,18 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
 
     if (res === 'newsletters') {
       const mine = n => canManageSite(s, n.site);
-      if (!id && method === 'GET') return J({ newsletters: (await store.listNewsletters()).filter(mine) });
+      if (!id && method === 'GET') {
+        const only = siteKey(url.searchParams.get('site'));
+        const list = (await store.listNewsletters()).filter(n => mine(n) && (!only || n.site === only));
+        if (!only) return J({ newsletters: list });
+        // 사이트 화면: 호마다 발송 수와 공개 주소를 붙인다.
+        const out = [];
+        for (const n of list.slice(0, 60)) out.push({ ...n, issuePath: issuePath(n), sentCount: (await store.listDeliveries(n.id)).filter(d => d.status === 'SENT').length });
+        return J({ newsletters: out });
+      }
       if (id === 'conduct' && method === 'POST') {
         if (s.role !== 'operator') return J({ error: '전체 사이트 지휘는 최고관리자만 할 수 있습니다.' }, 403);
-        const out = await conductNewsletterDrafts({ store, actor: `central-ai:${s.email}` });
+        const out = await conductNewsletterDrafts({ store, actor: `central-ai:${s.email}`, sources: siteSources });
         await audit(s, 'sosik.newsletter.conduct', out.period.label, { results: out.results.map(r => `${r.site}:${r.created ? 'new' : (r.error || 'exists')}`).join(',') });
         return J({ ok: true, ...out });
       }
@@ -1012,9 +1049,11 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
         const body = await readJson(request) || {};
         const site = siteKey(body.site); if (!site) return J({ error: '사이트를 골라 주세요.' }, 400);
         if (!canManageSite(s, site)) return J({ error: '이 사이트 소식지를 관리할 권한이 없습니다.' }, 403);
-        const out = await createSiteNewsletterDraft({ store, site, actor: s.email });
-        await audit(s, 'sosik.newsletter.ai_draft', out.newsletter.id, { site, created: out.created, period: out.period.label });
-        return J({ ok: true, created: out.created, period: out.period, newsletter: out.newsletter }, out.created ? 201 : 200);
+        // 관리자가 지금 누르면 이번 주(월~오늘) 초안. 손대지 않은 자동 초안이면 최신 출처로 새로 고친다.
+        const out = await createSiteNewsletterDraft({ store, site, actor: s.email, sources: siteSources, current: body.current !== false });
+        await audit(s, 'sosik.newsletter.ai_draft', out.newsletter.id, { site, created: out.created, refreshed: Boolean(out.refreshed), period: out.period.label });
+        const message = out.created ? `${out.period.label} 초안을 만들었습니다 (소식 ${out.itemCount}건).` : out.refreshed ? `${out.period.label} 초안을 최신 소식으로 다시 만들었습니다 (소식 ${out.itemCount}건).` : `${out.period.label} 초안은 이미 검토 중이라 그대로 두었습니다.`;
+        return J({ ok: true, created: out.created, refreshed: Boolean(out.refreshed), period: out.period, newsletter: out.newsletter, message }, out.created ? 201 : 200);
       }
       if (!id && method === 'POST') {
         const body = await readJson(request) || {};
@@ -1022,7 +1061,7 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
         if (!canManageSite(s, site)) return J({ error: '이 사이트 소식지를 관리할 권한이 없습니다.' }, 403);
         const data = normalizeNewsletter(body);
         const now = new Date().toISOString();
-        const n = await store.createNewsletter({ id: newId('nl'), site, periodLabel: clean(body.periodLabel, 40) || newsletterPeriod().label, ...data, title: data.title || `${SITES[site].name} 소식지`, status: 'DRAFT', source: 'manual', aiProfile: '', createdAt: now, updatedAt: now, createdBy: s.email, reviewedAt: '', reviewedBy: '', publishedAt: '' });
+        const n = await store.createNewsletter({ id: newId('nl'), site, periodLabel: clean(body.periodLabel, 40) || weekPeriod(new Date(), { current: true }).label, ...data, title: data.title || `${SITES[site].name} 소식지`, status: 'DRAFT', source: 'manual', aiProfile: '', createdAt: now, updatedAt: now, createdBy: s.email, reviewedAt: '', reviewedBy: '', publishedAt: '' });
         await audit(s, 'sosik.newsletter.create', n.id, { site });
         return J({ ok: true, newsletter: n }, 201);
       }
@@ -1045,7 +1084,49 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
         await audit(s, `sosik.newsletter.${action}`, n.id, { site: n.site });
         return J({ ok: true, newsletter: saved, message: action === 'publish' ? '공개했습니다. 그 사이트 소식지 메뉴에 바로 보입니다.' : '보류했습니다. 공개 화면에는 보이지 않습니다.' });
       }
+      // 구독자 메일: 사이트 발송 메일(메일 허브 연결·권한)로 보낸다. 테스트는 로그인한 본인에게만.
+      if ((action === 'test' || action === 'send') && method === 'POST') {
+        const sender = await siteSender(s, n.site);
+        if (!sender.address) return J({ error: `${SITES[n.site].name} 소식지를 보낼 메일 계정이 아직 정해지지 않았습니다.`, connectUrl: MAIL_CONNECT_URL }, 409);
+        if (!sender.ready) return J({ error: `발송 메일(${sender.address})이 아직 발송 연결되지 않았습니다. 에코디 메일 관리에서 Gmail 발송 권한을 연결해 주세요.${sender.reason ? ` (${sender.reason})` : ''}`, connectUrl: MAIL_CONNECT_URL }, 409);
+        const issueUrl = `${url.origin}${issuePath(n)}`;
+        if (action === 'test') {
+          const messageId = await mailer.send(s, sender.key, { to: s.email, subject: `[테스트] ${n.title}`, body: newsletterMailBody(n, { name: '', unsubToken: '' }, { origin: url.origin, issueUrl: n.status === 'PUBLISHED' ? issueUrl : '' }) });
+          await audit(s, 'sosik.newsletter.test', n.id, { to: s.email, from: sender.address, messageId });
+          return J({ ok: true, newsletter: n, message: `${sender.address} 계정으로 ${s.email}에 테스트 메일을 보냈습니다.` });
+        }
+        if (!APPROVE_ROLES.has(s.role)) return J({ error: '발송 권한이 없습니다.' }, 403);
+        if (n.status !== 'PUBLISHED') return J({ error: '공개한 소식지만 구독자에게 보낼 수 있습니다.' }, 409);
+        const done = await store.listDeliveries(n.id);
+        const busy = new Set(done.filter(d => d.status === 'SENT' || d.status === 'SENDING').map(d => d.recipientId));
+        const pending = (await siteSubscribers(n.site)).filter(r => !busy.has(r.id));
+        const batch = pending.slice(0, SEND_BATCH);
+        let sentNow = 0; let failedNow = 0;
+        for (const r of batch) {
+          const claimed = await store.claimDelivery({ id: newId('dlv'), dispatchId: n.id, groupId: newsletterGroupId(n.site), recipientId: r.id, email: r.email });
+          if (!claimed) continue;
+          try {
+            const messageId = await mailer.send(s, sender.key, { to: r.email, subject: n.title, body: newsletterMailBody(n, r, { origin: url.origin, issueUrl, unsubscribePath: UNSUBSCRIBE_PATH }) });
+            await store.finishDelivery(claimed, { status: 'SENT', messageId }); sentNow++;
+          } catch (error) {
+            await store.finishDelivery(claimed, { status: 'FAILED', error: clean(error?.message, 500) }); failedNow++;
+          }
+        }
+        const remaining = pending.length - batch.length;
+        await audit(s, 'sosik.newsletter.send', n.id, { site: n.site, from: sender.address, sentNow, failedNow, remaining });
+        const message = !pending.length ? '이미 모든 구독자에게 보냈습니다.' : `${sender.address}에서 ${sentNow}명에게 보냈습니다${failedNow ? `, ${failedNow}명 실패` : ''}${remaining > 0 ? `. 남은 ${remaining}명은 「구독자에게 발송」을 한 번 더 눌러 주세요.` : '.'}`;
+        return J({ ok: true, newsletter: n, sentNow, failedNow, remaining, message });
+      }
       return J({ error: 'not_found' }, 404);
+    }
+
+    // 사이트 「소식지 관리」 머리: 구독자 수·발송 메일 연결·자동 초안 일정.
+    if (res === 'site-status' && method === 'GET') {
+      const site = siteKey(url.searchParams.get('site'));
+      if (!site) return J({ error: '사이트를 확인할 수 없습니다.' }, 400);
+      if (!canManageSite(s, site)) return J({ error: '이 사이트 소식지를 관리할 권한이 없습니다.' }, 403);
+      const sender = await siteSender(s, site);
+      return J({ ok: true, site, siteName: SITES[site].name, subscribers: (await siteSubscribers(site)).length, sender: { address: sender.address, ready: sender.ready, reason: sender.reason }, connectUrl: MAIL_CONNECT_URL, schedule: WEEKLY_SCHEDULE_LABEL, canApprove: APPROVE_ROLES.has(s.role), hasSources: hasSiteSources(site) });
     }
 
     if (res === 'me' && method === 'GET') {
@@ -1268,6 +1349,21 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
         .map(n => ({ id: n.id, site: n.site, siteName: SITES[n.site]?.name || '', periodLabel: n.periodLabel, title: n.title, summary: n.summary, cover: n.photos?.[0] || '', publishedAt: n.publishedAt, url: `https://ekodi.kr${issuePath(n)}` }));
       return json({ newsletters }, 200, method, { ...extraHeaders, 'access-control-allow-origin': 'https://ekodi.kr', 'cache-control': 'public, max-age=120' });
     }
+    // 이번 주 자동 초안 미리보기(저장하지 않음). 공개 출처만 모으므로 공개해도 된다 — 30분 캐시.
+    if (sub === 'preview' && (method === 'GET' || method === 'HEAD')) {
+      const site = siteKey(url.searchParams.get('site'));
+      if (!site) return J({ error: '사이트를 확인할 수 없습니다.' }, 400);
+      const key = new Request(`https://ekodi.kr${PUBLIC_API}/preview?site=${site}`);
+      const hit = previewCache ? await previewCache.match(key).catch(() => null) : null;
+      if (hit) return hit;
+      const period = weekPeriod(new Date(), { current: true });
+      const collected = siteSources && hasSiteSources(site) ? await siteSources(site, period).catch(() => null) : null;
+      const items = (await store.listItems()).filter(i => i.visibility === 'public');
+      const draft = composeWeeklyNewsletter({ site, period, items, sources: collected });
+      const out = json({ ok: true, site, period: { label: period.label, from: period.from, to: period.to }, sourcesReached: collected ? `${collected.reached}/${collected.total}` : (hasSiteSources(site) ? '0' : 'none'), itemCount: draft.itemCount, title: draft.title, summary: draft.summary, body: draft.body }, 200, method, { ...extraHeaders, 'cache-control': 'public, max-age=1800' });
+      if (previewCache && method === 'GET') await previewCache.put(key, out.clone()).catch(() => {});
+      return out;
+    }
     // 마이페이지 '내 소식지 설정': 로그인한 본인 메일로 그 사이트 소식지만 켜고 끈다.
     if (sub === 'my' && (method === 'GET' || method === 'PUT')) {
       const site = siteKey(url.searchParams.get('site'));
@@ -1356,7 +1452,8 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
       const tail = parts.slice(1);
       if (!tail.length) return H(renderSiteNewsletters(scoped, await store.listNewsletters()), 200, method);
       if (tail.length === 1 && tail[0] === 'my') return H(renderSiteMy(scoped), 200, method);
-      if (tail.length === 1 && tail[0] === 'admin') return H(renderAdmin(scoped.key), 200, method);
+      // 2026-12-19: 사이트 관리자 「소식지 관리」 — 모든 사이트 같은 화면(주간 초안 목록 → 검토 → 공개·발송).
+      if (tail.length === 1 && tail[0] === 'admin') return H(renderSiteNewsletterAdmin(scoped), 200, method);
       if (tail.length === 2 && tail[0] === 'n') {
         const n = /^nl-[0-9a-f-]{36}$/.test(tail[1]) ? await store.getNewsletter(tail[1]) : null;
         if (!n || n.status !== 'PUBLISHED' || n.site !== scoped.key) return J({ error: 'not_found' }, 404, method);

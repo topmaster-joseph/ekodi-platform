@@ -33,7 +33,7 @@ const newsletter = r => r && ({
   status: r.status, source: r.source, aiProfile: r.ai_profile, createdAt: r.created_at, updatedAt: r.updated_at, createdBy: r.created_by,
   reviewedAt: r.reviewed_at, reviewedBy: r.reviewed_by, publishedAt: r.published_at,
 });
-const NEWSLETTER_COLS = { title: 'title', summary: 'summary', body: 'body', photos: 'photos_json', status: 'status', updatedAt: 'updated_at', reviewedAt: 'reviewed_at', reviewedBy: 'reviewed_by', publishedAt: 'published_at' };
+const NEWSLETTER_COLS = { title: 'title', summary: 'summary', body: 'body', photos: 'photos_json', status: 'status', aiProfile: 'ai_profile', updatedAt: 'updated_at', reviewedAt: 'reviewed_at', reviewedBy: 'reviewed_by', publishedAt: 'published_at' };
 const ITEM_COLS = { org: 'org', kind: 'kind', eventDate: 'event_date', title: 'title', summary: 'summary', body: 'body', photos: 'photos_json', visibility: 'visibility', status: 'status', updatedAt: 'updated_at', updatedBy: 'updated_by' };
 const GROUP_COLS = { submitUrl: 'submit_url', contactEmail: 'contact_email', active: 'active', updatedAt: 'updated_at' };
 const RECIPIENT_COLS = { name: 'name', phone: 'phone', note: 'note', unsubscribedAt: 'unsubscribed_at', updatedAt: 'updated_at' };

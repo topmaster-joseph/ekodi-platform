@@ -157,3 +157,12 @@ INSERT OR IGNORE INTO ministry_news_groups (id, org, name, channel, description,
   ('newsletter-platform', 'shared', 'EKODI 플랫폼 소식지', 'email', 'EKODI 플랫폼 새 기능·운영 소식', '', 1, 5);
 -- 2026-12-12 (owner): 이용자는 사이트를 골라 '전체'를 받지 않는다 — 각 사이트의 '소식지' 메뉴에서 그 사이트만 받는다.
 UPDATE ministry_news_groups SET public_subscribe = 0 WHERE id = 'newsletter-all';
+
+-- SITE-NEWSLETTER-WEEKLY-001 (2026-12-19): 사이트마다 같은 소식지 관리 구조 — 새 사이트 구독 그룹(추가만, 재실행 안전).
+INSERT OR IGNORE INTO ministry_news_groups (id, org, name, channel, description, submit_url, public_subscribe, sort_order) VALUES
+  ('newsletter-biz', 'shared', '에코디비즈 소식지', 'email', '에코디비즈 사이트 소식지', '', 1, 6),
+  ('newsletter-mnubiz', 'shared', '경영동문회 소식지', 'email', '국립목포대학교 경영동문회 사이트 소식지', '', 1, 7),
+  ('newsletter-jubilee', 'shared', '희년세상협동조합 소식지', 'email', '희년세상협동조합 사이트 소식지', '', 1, 8),
+  ('newsletter-open', 'shared', '열린유통협동조합 소식지', 'email', '열린유통협동조합 사이트 소식지', '', 1, 9),
+  ('newsletter-mokpo', 'shared', '목포노회 소식지', 'email', '목포노회 사이트 소식지', '', 1, 10),
+  ('newsletter-hammu', 'shared', '함무시찰회 소식지', 'email', '함무시찰회 사이트 소식지', '', 1, 11);

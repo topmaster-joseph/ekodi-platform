@@ -11,6 +11,8 @@ ENVIRONMENT = "production"
 OPERATOR_EMAILS = "topmaster.joseph@gmail.com,joseph@ekodi.kr"
 SENDER_CHURCH = "ekodichurch@gmail.com"
 SENDER_MISSION = "ekodimission@gmail.com"
+# 청계면상인회 소식지 발송 메일(에코디 메일 관리에서 Gmail 발송 연결 필요)
+SENDER_CGMA = "cgma4989@gmail.com"
 
 [[services]]
 binding = "CONTROL_API"
@@ -67,7 +69,8 @@ bucket_name = "ekodi-storage"
 
 # 짝수 달 20일 09:00 KST(00:00 UTC) — 한국외국인선교회 본부 보고 초안 자동 준비
 [triggers]
-crons = ["0 0 20 2,4,6,8,10,12 *", "0 0 1 * *"]
+# 짝수 달 20일 09:00 KST 본부 보고 초안 · 매주 월요일 09:00 KST 사이트 주간 소식지 초안(2026-12-19)
+crons = ["0 0 20 2,4,6,8,10,12 *", "0 0 * * 1"]
 
 # 사역소식 초안 ⇄ 구글문서 연동 (EKODI 공유드라이브, 저장소 제어 Worker 경유)
 [[services]]
