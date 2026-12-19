@@ -25,8 +25,8 @@
       Object.freeze({href:'/ekodimission/devotion',label:'묵상'}),
       Object.freeze({href:'/ekodimission#schedule',label:'일정'}),
       Object.freeze({href:'/ekodimission/live',label:'방송'}),
-      Object.freeze({href:'/ekodimission/activities',label:'활동'}),
-      Object.freeze({href:'/ekodimission/mission-trip',label:'선교여행'})
+      // 선교여행은 헤더에서 빼고 「활동」 메뉴 안(선교여행 탭)으로 옮긴다(2026-12-20 소유자 지시).
+      Object.freeze({href:'/ekodimission/activities',label:'활동'})
     ]),
     language:Object.freeze({
       sourceLocale,
@@ -307,6 +307,8 @@
     const row=document.createElement('div');
     row.className='mission-auth-actions';
     row.dataset.autoI18nIgnore='';
+    // 선교회 머리글이 계정 표시를 직접 그린다 — 공통 로그인 표시가 같은 이름·마이페이지를 한 번 더 그리지 않게 한다.
+    row.dataset.ekodiPageAccount='';
     row.setAttribute('aria-label',christmasT('로그인 상태','Sign-in status'));
     // SITE-HEADER-USER-001 (소유자 2026-12-20, 교회 머리글과 같게): 「사용자명(링크 없음) · 마이페이지 · 로그아웃」.
     const state=document.createElement('span');

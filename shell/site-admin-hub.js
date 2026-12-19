@@ -58,7 +58,9 @@ function mount(host,data){
   const note=el('p','ekodi-admin-hub__note','메뉴를 고르면 아래에서 바로 열립니다. 권한은 각 화면이 다시 확인합니다.');
   host.append(top,groupBar,itemBar,frame,note);
   if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 위 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
-  const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id})));
+  // SITE-ADMIN-HUB-FLAT-001 (2026-12-20 소유자 지시): 사이트관리 버튼을 누르면 세부 메뉴가 모두 「소식」과 같은 한 줄에 바로 보인다.
+  // 메뉴가 하나뿐인 묶음은 묶음 이름(예: 소식)으로, 여럿인 묶음은 세부 메뉴 이름으로 한 줄에 펼친다(두 번째 줄 없음).
+  const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id,id:g.id+':'+i.key,label:g.items.length===1?g.label:i.label})));
   // 메뉴가 하나뿐이면(예: 그 사이트 관리자 화면 하나) 탭 이름과 겹치는 버튼 줄을 숨기고 바로 아래 화면만 보인다.
   if(all.length===1)groupBar.hidden=true;
   let resizeObserver=null;
@@ -77,11 +79,9 @@ function mount(host,data){
     // 프레임 안에서 다른 관리 화면으로 이동하면 위 메뉴도 따라 맞춘다.
     try{const path=frame.contentWindow.location.pathname;const hit=all.find(i=>new URL(i.href,location.origin).pathname===path);if(hit)highlight(hit,false);}catch{}
   });
+  itemBar.hidden=true;
   function highlight(item,load){
-    for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubGroup===item.group));
-    const g=groups.find(x=>x.id===item.group);
-    itemBar.replaceChildren();itemBar.hidden=!g||g.items.length<2;
-    for(const i of g?.items||[]){const b=el('button','ekodi-admin-hub__item',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubItem=i.key;b.setAttribute('aria-selected',String(i.key===item.key));b.onclick=()=>open(i);itemBar.append(b);}
+    for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubItem===item.id));
     // 숨은 채로 준비만 할 때는 주소를 바꾸지 않는다(마이페이지를 열었는데 주소가 tab=site 로 바뀌어 새로고침하면 사이트관리가 열리던 문제).
     if(!host.closest('[hidden]'))try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
     if(load){const target=new URL(item.href,location.origin);if(frame.getAttribute('src')!==target.pathname+target.search)frame.setAttribute('src',target.pathname+target.search);}
@@ -91,9 +91,9 @@ function mount(host,data){
     if(item.top){location.assign(item.href);return;}
     highlight(item,true);
   }
-  for(const g of groups){
-    const b=el('button','ekodi-admin-hub__group',g.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubGroup=g.id;b.setAttribute('aria-selected','false');
-    b.onclick=()=>open(g.items.find(i=>!i.top)||g.items[0]);
+  for(const i of all){
+    const b=el('button','ekodi-admin-hub__group',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubGroup=i.group;b.dataset.hubItem=i.id;b.setAttribute('aria-selected','false');
+    b.onclick=()=>open(i);
     groupBar.append(b);
   }
   const wanted=new URLSearchParams(location.search).get('admin');

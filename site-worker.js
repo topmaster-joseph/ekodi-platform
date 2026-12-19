@@ -791,7 +791,14 @@ export default {
       if (['GET','HEAD'].includes(request.method) && isPublicAccountingNoticePath(url.pathname)) {
         const ledgerSite = url.searchParams.get('format') === 'ledger' ? publicAccountingSiteFromPath(url.pathname) : null;
         if (ledgerSite && isGivingLedgerWorkspace(ledgerSite.key)) return givingLedgerResponse(ledgerSite.key, url);
-        return withHostSecurity(publicAccountingNoticePage(url.pathname), PUBLIC_CSP, isLedgerRosterPath(url.pathname) ? 'no-store' : 'public, max-age=120', isLedgerRosterPath(url.pathname) ? 'ledger-roster' : 'public-accounting-notice');
+        if (isLedgerRosterPath(url.pathname)) {
+          // 원장 관리 화면: 마이페이지 「사이트관리」 프레임(?embed=my, 같은 출처)에서만 끼워 넣을 수 있다.
+          const embedded = url.searchParams.get('embed') === 'my';
+          const secured = withHostSecurity(publicAccountingNoticePage(url.pathname, url.search), embedded ? PUBLIC_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : PUBLIC_CSP, 'no-store', 'ledger-roster');
+          if (embedded) secured.headers.set('X-Frame-Options', 'SAMEORIGIN');
+          return secured;
+        }
+        return withHostSecurity(publicAccountingNoticePage(url.pathname), PUBLIC_CSP, 'public, max-age=120', 'public-accounting-notice');
       }
       if (['GET','HEAD'].includes(request.method) && isCgmaAccountingMemberPath(url.pathname)) {
         return withHostSecurity(cgmaAccountingMemberPage(), PUBLIC_CSP, 'no-store', 'cgma-accounting-member');

@@ -65,9 +65,18 @@ function activeUserHeader(){
   }
   return null;
 }
+// SITE-HEADER-NAME-002 (2026-12-20 소유자 지시): 「EKODI 회원」 같은 대체 문구는 쓰지 않는다.
+// 표시 이름이 없으면 로그인 계정 앞부분(메일 @ 앞, 연결계정은 그 종류 이름)을 보인다.
+function accountLabel(session){
+  const raw=String(session?.user?.email||'').trim();
+  const alias=/^identity\+([a-z0-9_-]+)\.[^@\s]+@ekodi\.kr$/i.exec(raw);
+  if(alias)return ({kakao:'카카오 계정',naver:'네이버 계정',google:'Google 계정',apple:'Apple 계정',daum:'다음 계정'})[alias[1].toLowerCase()]||'';
+  return raw.includes('@')?raw.split('@')[0]:'';
+}
 function localName(session){
   const metadata=session?.user?.user_metadata||{};
-  return String(metadata.display_name||metadata.full_name||metadata.name||'').trim()||'EKODI 회원';
+  const name=String(metadata.display_name||metadata.full_name||metadata.name||'').trim();
+  return name&&!name.includes('@')?name:accountLabel(session);
 }
 // 헤더의 '사이트관리'·'전체관리'는 서버가 이 계정의 권한을 확인한 경우에만 보인다(화면 표시용).
 // 실제 관리 화면과 API는 각자 서버에서 권한을 다시 확인한다.
@@ -150,6 +159,17 @@ function paint(){
     node.dataset.ekodiUnifiedAuth='v1';
     container.append(node);
   }
+  // SITE-HEADER-ORDER-001 (2026-12-20 소유자 지시): 메인메뉴 오른쪽은 「언어선택 · 이름 · 마이페이지 · 로그아웃」 순서.
+  const languageControl=header.querySelector('[data-ekodi-language-control],[data-mission-language-control]');
+  if(languageControl&&languageControl.nextElementSibling!==node&&languageControl.parentElement)languageControl.insertAdjacentElement('afterend',node);
+  // 사이트가 자체 계정 표시(이름·마이페이지·로그아웃)를 이미 그리면 같은 것을 한 번 더 그리지 않는다(마이페이지 중복 제거).
+  if(header.querySelector('[data-ekodi-page-account]')){
+    const session=canonicalSession();
+    try{if(session&&siteAccess(session).platformAdmin===true)document.documentElement.setAttribute('data-ekodi-operator','platform');else document.documentElement.removeAttribute('data-ekodi-operator');}catch{}
+    if(node.dataset.ekodiIdentityKey!=='page-account'){node.replaceChildren();node.dataset.ekodiIdentityKey='page-account';}
+    node.hidden=true;
+    return;
+  }
   const session=canonicalSession();
   const id=String(session?.user?.id||'');
   // EKODI-CAPTURE-ALLOW-002: 서버가 확인한 최고관리자는 어느 화면이든 업무 기록용 캡처·인쇄를 한다(소유자 요청 2026-12-04·12-12).
@@ -199,13 +219,13 @@ function paint(){
     const label=document.createElement('a');
     label.href=siteMyHref(access);label.dataset.ekodiAuthAction='my';
     label.className='ekodi-unified-auth__link ekodi-unified-auth__name';
-    label.textContent=siteHeader?T('마이페이지','My page'):shortName(display);
+    label.textContent=siteHeader||!display?T('마이페이지','My page'):shortName(display);
     label.title=display;
     label.setAttribute('aria-label',T('로그인 계정 '+display+' · 마이페이지','Signed in as '+display+' · My page'));
     const parts=[label];
     // SITE-HEADER-USER-001 (소유자 2026-12-20, 교회 머리글과 같게): 사이트 머리글은 「사용자명(링크 없음) · 마이페이지 · 로그아웃」.
     // 사람 이름은 사용자 내용이므로 번역하지 않는다.
-    if(siteHeader){const who=document.createElement('span');who.className='ekodi-unified-auth__link ekodi-unified-auth__who';who.dataset.ekodiUserContent='';who.textContent=shortName(display);who.title=display;parts.unshift(who);}
+    if(siteHeader&&display){const who=document.createElement('span');who.className='ekodi-unified-auth__link ekodi-unified-auth__who';who.dataset.ekodiUserContent='';who.textContent=shortName(display);who.title=display;parts.unshift(who);}
     if(inSiteAdmin){const mark=document.createElement('span');mark.className='ekodi-unified-auth__role';mark.dataset.ekodiOperatorMark='super-admin';mark.textContent=T('최고관리자','Super admin');mark.title=T('최고관리자로 이 사이트를 관리 중입니다','Managing this site as super admin');parts.push(mark);}
     // 사이트관리·플랫폼관리는 마이페이지 구분 탭에서 연다(SITE-MYPAGE-TABS-001). 사이트 밖(통합 화면)에서만 플랫폼관리를 헤더에 둔다(새 창, 2026-12-19).
     if(platformAdmin&&!siteSubject()){const pa=actionLink(T('플랫폼관리','Platform admin'),PLATFORM_ADMIN_ENTRY,'platform-admin');pa.target='_blank';pa.rel='noopener';parts.push(pa);}
