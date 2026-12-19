@@ -11,14 +11,14 @@
 // database; the browser never sees another member's data.
 export const CHECKIN_ROUTE='checkin';
 const PREFIX='/checkin';
-export const CHECKIN_VERSION='2026-12-15.v4';
+export const CHECKIN_VERSION='2026-12-19.v5';
 export const CHECKIN_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 
 // Sites with a member roster connected to EKODI Presence. Add a site here and to the
 // presence-attendance-api TENANTS allowlist to extend QR attendance to it.
 export const CHECKIN_SITES=Object.freeze({
-  church:Object.freeze({tenant:'ekodi-church',name:'에코디교회',home:'/church',operator:'/ekodichurch/presence/',my:'/ekodichurch/my/'}),
+  church:Object.freeze({tenant:'ekodi-church',name:'에코디교회',home:'/church',operator:'/ekodichurch/presence/',my:'/ekodichurch/my/',worship:true,intro:'/church',join:'/ekodichurch/my/#churchMembership'}),
   mission:Object.freeze({tenant:'ekodimission',name:'에코디선교회',home:'/mission',operator:'/mission/presence',my:'/ekodimission/my/'}),
   // EKODI-PARTICIPATION-001: sites with a member roster join the same QR participation module.
   // 청계면상인회: 사이트 키 cgma, 인증·Presence 테넌트 cheonggye (site-publication-runtime.js와 같음).
@@ -57,6 +57,13 @@ export function checkinHtml(){
 <div class="ck-card" id="ckState" role="status" aria-live="polite">잠시만 기다려 주세요…</div>
 <div class="ck-choices" id="ckChoices" hidden></div>
 <a class="ck-btn" id="ckLogin" hidden href="#">에코디 로그인하고 출석하기</a>
+<section class="ck-join" id="ckJoin" hidden aria-labelledby="ckJoinTitle">
+  <h2 id="ckJoinTitle">에코디교회를 소개합니다</h2>
+  <p>에코디교회는 전남 무안군 청계면에서 말씀대로 살아내고 살려내는 공동체입니다. 매주 일요일 오전 11시 주일모임으로 함께 예배합니다.</p>
+  <p>주보 QR 출석은 교회 등록회원에게 기록됩니다. 교회를 둘러보시고, 함께하길 원하시면 교회 등록을 신청해 주세요. 사역자가 확인하면 다음 주일부터 QR로 바로 출석할 수 있습니다.</p>
+  <a class="ck-btn" id="ckIntro" href="#">에코디교회 소개 보기</a>
+  <a class="ck-btn ck-btn-alt" id="ckRegister" href="#">교회 등록 신청하기</a>
+</section>
 <p class="ck-note" id="ckEvents" hidden>상인회 행사(정기총회 등) 출석은 행사장 QR로 하는 <a id="ckEventsLink" href="#">상인회 행사 출석</a>을 이용해 주세요.</p>
 <p class="ck-links"><a class="ck-link" id="ckMine" hidden href="#">내 출석 현황 보기</a> <a class="ck-link" id="ckHome" hidden href="/">사이트로 돌아가기</a></p>
 </main>`,'app.js');
@@ -153,10 +160,34 @@ async function checkIn(sessionId,tokenValue){
  if(r.status===200&&d.result==='rejected'){show('출석 요청이 반려되었습니다','이 모임 출석은 담당자에게 확인해 주세요.','wait');return}
  const m=MESSAGES[d.error];if(m){show(m[0],m[1],'bad');return}
  show('지금은 출석을 처리하지 못했습니다','잠시 후 다시 시도해 주세요. 계속되면 담당자에게 말씀해 주세요. (코드 '+(d.error||r.status)+')','bad')}
+// EKODI-PRESENCE-WORSHIP-QR-001: 주보 QR carries its Sunday (w=YYYY-MM-DD) → EKODI 인증으로 교회 회원 확인,
+// 비회원은 교회 소개·등록 안내, 회원은 그 날짜 주일예배에만 바로 출석.
+const w=q.get('w')||'';
+function dayLabel(d){const [y,m,dd]=d.split('-').map(Number);return m+'월 '+dd+'일'}
+const WORSHIP_MESSAGES={worship_not_today:d=>['이 QR은 '+dayLabel(d)+' 주일예배 전용입니다','주보에 인쇄된 날짜의 주일(오전 8시~밤 11시)에만 출석할 수 있습니다. 이번 주 주보의 QR을 찍어 주세요.'],
+ worship_date_invalid:()=>['QR 정보를 읽을 수 없습니다','이번 주 주보의 출석 QR을 다시 찍어 주세요.'],
+ qr_session_not_open:d=>['출석이 마감되었습니다',dayLabel(d)+' 주일예배 출석 접수가 끝났습니다. 담당자에게 말씀해 주세요.'],
+ identity_required:()=>['이메일 인증이 필요합니다','이메일이 확인된 에코디 계정으로 로그인해 주세요.']};
+async function worship(){
+ show('교회 회원을 확인하고 있습니다','에코디 계정으로 '+site.name+' 회원 여부를 확인합니다…');
+ const r=await api(site.tenant,'POST',{action:'worship_check_in',data:{date:w}});
+ home.hidden=false;const d=r.data||{};
+ if(r.status===401){show('다시 로그인해 주세요','로그인이 만료되었습니다.');login.href=loginUrl();login.hidden=false;return}
+ if(r.status===200&&d.result==='not_member'){
+  show(site.name+'에 오신 것을 환영합니다',(d.name?d.name+'님, ':'')+'아직 '+site.name+' 등록회원으로 확인되지 않았습니다. 아래에서 교회를 소개받고 등록을 신청해 주세요.','wait');
+  $('ckIntro').href=site.intro||site.home;$('ckRegister').href=site.join||site.my;$('ckJoin').hidden=false;return}
+ mine.hidden=false;
+ if(r.status===200&&d.result==='checked_in'){show((d.name||'')+'님, 출석되었습니다','✔ '+dayLabel(w)+' 주일예배'+(d.status==='late'?' · 지각':'')+' — 내 출석 현황에 바로 반영되었습니다.','ok');return}
+ if(r.status===200&&d.result==='already'){show('이미 출석으로 기록되어 있습니다','✔ '+(d.name||'')+' · '+dayLabel(w)+' 주일예배','ok');return}
+ const m=WORSHIP_MESSAGES[d.error];if(m){const [h,t]=m(w);show(h,t,'bad');return}
+ show('지금은 출석을 처리하지 못했습니다','잠시 후 다시 시도해 주세요. 계속되면 담당자에게 말씀해 주세요. (코드 '+(d.error||r.status)+')','bad')}
 async function run(){
+ if(w&&(!site||!site.worship||!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(w))){show('QR 정보를 읽을 수 없습니다','이번 주 주보의 출석 QR을 다시 찍어 주세요.','bad');return}
  if(!site||(s&&!/^[0-9a-f-]{36}$/i.test(s))||(k&&!/^[0-9a-f]{40}$/.test(k))){show('QR 정보를 읽을 수 없습니다','현장에 띄운 출석 QR이나 주보의 출석 QR을 휴대폰 카메라로 다시 찍어 주세요.','bad');return}
  $('ckSite').textContent=site.name+' · QR 출석';home.href=site.home;home.textContent=site.name+'로 돌아가기';mine.href='/checkin/my?site='+key;
  await consumeHandoff();
+ if(w&&!await token()){show('에코디 로그인으로 교회 회원을 확인합니다',dayLabel(w)+' 주일예배 출석 QR입니다. 에코디 계정(구글·카카오·네이버·이메일)으로 로그인하면 회원은 바로 출석되고, 처음 오신 분은 교회 소개와 등록 안내를 받습니다.');login.textContent='에코디 로그인하고 확인하기';login.href=loginUrl();login.hidden=false;return}
+ if(w){await worship();return}
  if(!await token()){show('로그인하면 바로 출석 요청됩니다','에코디 계정(구글·카카오·네이버·이메일)으로 로그인해 주세요. 로그인 후 이 화면으로 돌아와 자동으로 출석 요청합니다.');login.href=loginUrl();login.hidden=false;return}
  if(s){await checkIn(s,k);return}
  // 주보·게시용 QR: 지금 열린 모임으로 출석 요청.
@@ -254,6 +285,7 @@ export const CHECKIN_CSS=`*{box-sizing:border-box}[hidden]{display:none!importan
 .ck-card.ok{border-color:#10b981;background:#ecfdf5;color:#065f46;font-weight:600}.ck-card.wait{border-color:#f59e0b;background:#fffbeb;color:#92400e}.ck-card.bad{border-color:#ef4444;background:#fef2f2;color:#991b1b}
 .ck-btn{display:block;margin:14px 0;padding:14px;border-radius:12px;background:#0f766e;color:#fff;text-align:center;font-weight:700;text-decoration:none}
 .ck-link{display:inline-block;margin-top:10px;color:#1d4ed8}
+.ck-join{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:4px 16px 2px;margin-top:12px}.ck-join h2{margin-top:.8em}.ck-join p{margin:.4em 0;color:#374151}.ck-btn-alt{background:#fff;color:#0f766e;border:2px solid #0f766e}
 .ck-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.ck-tabs a{padding:6px 12px;border-radius:999px;border:1px solid #d1d5db;color:#374151;text-decoration:none;background:#fff}.ck-tabs a[aria-current]{background:#0f766e;color:#fff;border-color:#0f766e}
 .ck-row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.ck-row>*{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid #d1d5db;background:#fff}.ck-row select,.ck-row input[name=title]{flex:1 1 220px}.ck-row button{background:#0f766e;color:#fff;border-color:#0f766e;cursor:pointer}
 .ck-qrbox{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px;text-align:center}.ck-qrbox img,.ck-qrbox canvas{width:260px;max-width:70vw;height:auto}
