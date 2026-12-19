@@ -139,6 +139,7 @@ export const SITE_MYPAGE_VIEW_VALUE = 'my';
 // 자체 마이페이지 화면이 있는 사이트(그 화면에 탭을 붙인다). 나머지는 {사이트 경로}/?view=my.
 // (2026-12-19 실주소 확인: 200 응답의 각 사이트 마이페이지 화면)
 const OWN_MY_PAGES = Object.freeze({ 'ekodi-church': '/ekodichurch/my/', ekodimission: '/ekodimission/my/', cgma: '/cgma/my/', invest: '/invest/my/', singles: '/singles/my/', gongbang: '/gongbang/my/' });
+export const NO_TRAILING_SLASH = new Set(['stats', 'trend', 'history', 'hub', 'trade', 'promotion']);
 const RESERVED_FIRST = new Set(['', 'my', 'auth', 'admin', 'api', 'shell', 'workspace-api', 'privacy', 'terms', 'checkin']);
 
 export function siteMyPageUrl(subject, canonicalPath = '') {
@@ -148,7 +149,9 @@ export function siteMyPageUrl(subject, canonicalPath = '') {
   const path = String(canonicalPath || '').trim();
   const first = path.split('/').filter(Boolean)[0]?.toLowerCase() || '';
   if (!path.startsWith('/') || path.startsWith('//') || RESERVED_FIRST.has(first) || !/^\/[a-z0-9][a-z0-9/_-]*$/i.test(path)) return '/my/';
-  return `${path.replace(/\/+$/, '')}/?${SITE_MYPAGE_VIEW_PARAM}=${SITE_MYPAGE_VIEW_VALUE}`;
+  const base = path.replace(/\/+$/, '');
+  // 끝에 / 없는 주소가 정식인 사이트는 그대로 쓴다(/promotion/ 은 이동하며 ?view=my 를 잃는다 — 2026-12-19 실주소 확인).
+  return NO_TRAILING_SLASH.has(first) ? `${base}?${SITE_MYPAGE_VIEW_PARAM}=${SITE_MYPAGE_VIEW_VALUE}` : `${base}/?${SITE_MYPAGE_VIEW_PARAM}=${SITE_MYPAGE_VIEW_VALUE}`;
 }
 
 // 사이트 등급(역할) 표시 이름. 모르는 역할은 '회원'.
