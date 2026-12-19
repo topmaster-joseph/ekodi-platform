@@ -86,20 +86,20 @@ zone_name = "ekodi.kr"
 
 # 교인명부·회원명부 원장 관리 화면(관리자 전용)도 Shared Site가 소유한다(/ekodichurch/* 게이트웨이보다 우선).
 [[routes]]
-pattern = "ekodi.kr/ekodichurch/roster"
+pattern = "ekodi.kr/ekodichurch/roster*"
 zone_name = "ekodi.kr"
 
 [[routes]]
-pattern = "ekodi.kr/ekodimission/roster"
+pattern = "ekodi.kr/ekodimission/roster*"
 zone_name = "ekodi.kr"
 
 # 수입지출 원장 관리 화면(관리자 전용, 마이페이지 사이트관리 프레임)
 [[routes]]
-pattern = "ekodi.kr/ekodichurch/ledger"
+pattern = "ekodi.kr/ekodichurch/ledger*"
 zone_name = "ekodi.kr"
 
 [[routes]]
-pattern = "ekodi.kr/ekodimission/ledger"
+pattern = "ekodi.kr/ekodimission/ledger*"
 zone_name = "ekodi.kr"
 
 # Canonical Church board must outrank the public /ekodichurch/* path gateway.
