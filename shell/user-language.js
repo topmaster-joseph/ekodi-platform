@@ -315,10 +315,12 @@ function placeHeaderControl(){
   let control=document.querySelector('[data-ekodi-language-placement="header"]');
   if(!control)control=buildControl('header');
   const parent=actionContainer(target);
-  const accountLinks=[...parent.querySelectorAll('a')].filter(isAccountLink);
-  const accountLink=accountLinks.at(-1)||null;
-  if(accountLink){
-    if(control.parentElement!==parent||control.previousElementSibling!==accountLink)accountLink.insertAdjacentElement('afterend',control);
+  // SITE-HEADER-ORDER-001 (2026-12-20 소유자 지시): 메인메뉴 오른쪽은 「언어선택 · 이름 · 마이페이지 · 로그아웃」 —
+  // 언어 버튼은 계정 표시(공통 로그인 표시 또는 로그인 링크)의 바로 앞에 둔다.
+  const unified=parent.querySelector('[data-ekodi-unified-auth]');
+  const firstAccount=(unified&&unified.parentElement===parent?unified:null)||[...parent.children].find(item=>item.matches?.('a')&&isAccountLink(item))||null;
+  if(firstAccount){
+    if(control.nextElementSibling!==firstAccount)firstAccount.insertAdjacentElement('beforebegin',control);
   }else if(control.parentElement!==parent){
     parent.append(control);
   }

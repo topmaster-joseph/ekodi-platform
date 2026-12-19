@@ -14,6 +14,7 @@
     <button type="button" role="tab" id="partners" aria-controls="mission-activity-partners" aria-selected="false" tabindex="-1" data-mission-tab="partners">협력</button>
     <button type="button" role="tab" id="news" aria-controls="mission-activity-news" aria-selected="false" tabindex="-1" data-mission-tab="news">소식</button>
     <button type="button" role="tab" id="qtin" aria-controls="mission-activity-qtin" aria-selected="false" tabindex="-1" data-mission-tab="qtin">큐티인 신청</button>
+    <button type="button" role="tab" id="trip" aria-controls="mission-activity-trip" aria-selected="false" tabindex="-1" data-mission-tab="trip">선교여행</button>
   </div>
   <section role="tabpanel" id="mission-activity-events" aria-labelledby="events" data-mission-tab-panel="events">
 <section class="mission-event-board" aria-labelledby="mission-events-title"><div class="mission-activity-index-head"><div><p class="eyebrow">VOLUNTEER · EVENTS</p><h2 id="mission-events-title">봉사활동 · 행사</h2></div></div>
@@ -103,6 +104,11 @@
   <section role="tabpanel" id="mission-activity-qtin" aria-labelledby="qtin" data-mission-tab-panel="qtin" hidden>
     <div class="mission-tab-detail"><h2>큐티인 신청</h2><p>매일 말씀을 읽고 묵상할 수 있도록 큐티인 신청과 이용 안내를 연결합니다.</p>
       <div class="mission-tab-detail-links"><a href="/qtin/mission">큐티인 신청 자세히 보기</a><a href="/ekodimission/devotion">오늘의 매일묵상 보기</a></div>
+    </div>
+  </section>
+  <section role="tabpanel" id="mission-activity-trip" aria-labelledby="trip" data-mission-tab-panel="trip" hidden>
+    <div class="mission-tab-detail"><h2>선교여행</h2><p>에코디선교회의 국내외 선교여행 일정·준비·신청과 다녀온 기록을 확인합니다.</p>
+      <div class="mission-tab-detail-links"><a href="/ekodimission/mission-trip">선교여행 자세히 보기</a></div>
     </div>
   </section>
 </section></main>

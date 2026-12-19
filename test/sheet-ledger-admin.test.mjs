@@ -117,9 +117,33 @@ test('roster pages are private, separate per organization and load the manager',
     assert.ok(html.includes(title) && html.includes('sheet-ledger-admin-ui.js') && html.includes('noindex'));
     assert.equal(res.headers.get('cache-control'), 'no-store');
   }
+  // 수입지출 원장 관리는 공개 회계공지가 아니라 마이페이지 「사이트관리」(/{site}/ledger?embed=my)에 있다.
   const acc = await publicAccountingNoticePage('/ekodimission/accounting').text();
-  assert.ok(acc.includes('data-sheet-ledger-admin="giving/ekodimission"') && acc.includes('data-sheet-ledger-optional'));
+  assert.ok(!acc.includes('data-sheet-ledger-admin'));
+  for (const site of ['ekodichurch', 'ekodimission']) {
+    assert.ok(isLedgerRosterPath(`/${site}/ledger`));
+    const embed = await publicAccountingNoticePage(`/${site}/ledger`, '?embed=my').text();
+    assert.ok(embed.includes(`data-sheet-ledger-admin="giving/${site}"`) && embed.includes('data-ekodi-embed="my"') && !embed.includes('<header'));
+    const rosterEmbed = await publicAccountingNoticePage(`/${site}/roster`, '?embed=my').text();
+    assert.ok(rosterEmbed.includes(`data-sheet-ledger-admin="roster/${site}"`) && !rosterEmbed.includes('<footer'));
+  }
+  assert.ok(!isLedgerRosterPath('/ekodibiz/ledger'));
   assert.ok(!isLedgerRosterPath('/cgma/roster'));
   const build = readFileSync(new URL('../scripts/build.mjs', import.meta.url), 'utf8');
   assert.ok(build.includes("'sheet-ledger-admin-ui.js'"));
+});
+
+test('site admin hub lists ledger and roster as flat menus beside 소식', async () => {
+  const { siteAdminHubMenu } = await import('../site-member-menu.js');
+  for (const [subject, home, roster] of [['ekodi-church', '/ekodichurch', '교인명부'], ['ekodimission', '/ekodimission', '회원명부']]) {
+    const items = siteAdminHubMenu(subject, { platformAdmin: true }).groups.flatMap(g => g.items);
+    assert.ok(items.some(i => i.label === '수입지출 원장' && i.href === `${home}/ledger?embed=my`));
+    assert.ok(items.some(i => i.label === roster && i.href === `${home}/roster?embed=my`));
+  }
+  // 회계 권한이 없는 역할(미디어 담당)에게는 원장 메뉴가 보이지 않는다.
+  const media = siteAdminHubMenu('ekodi-church', { role: 'church_media' });
+  assert.ok(!(media?.groups || []).flatMap(g => g.items).some(i => i.key === 'ledger' || i.key === 'roster'));
+  const hub = readFileSync(new URL('../shell/site-admin-hub.js', import.meta.url), 'utf8');
+  assert.match(hub, /SITE-ADMIN-HUB-FLAT-001/);
+  assert.match(hub, /itemBar\.hidden=true/);
 });

@@ -103,11 +103,16 @@ const MISSION_ADMIN_BASE = '/ekodimission/admin';
 // 공통메뉴(서비스설정·운영·문서·사이트 설정·사용자·권한)는 관리자 화면(commonHref)·전체관리에서 연다.
 // SITE-NEWSLETTER-WEEKLY-001 (2026-12-19 회장 지시): 모든 사이트 「사이트관리」에 같은 「소식지 관리」(사이트 맞춤 주간 소식지).
 const newsletterHubGroup = (subject) => group('newsletter', '소식', [hubItem('sosik', '소식지 관리', 'marketing', '', newsletterAdminHref(subject))]);
+// SITE-LEDGER-HUB-001 (2026-12-20 소유자 지시): 수입지출 원장·교인/회원명부(원본 구글시트)는 헤더가 아니라
+// 마이페이지 「사이트관리」 안에 둔다. 화면은 같은 출처 프레임(?embed=my)으로 본문만 연다.
+const ledgerHubItems = (home, rosterLabel) => [hubItem('ledger', '수입지출 원장', 'financeManage', '', `${home}/ledger?embed=my`), hubItem('roster', rosterLabel, 'memberRoster', '', `${home}/roster?embed=my`)];
 const churchHubGroups = [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated')
-  .map((g) => group(g.id, g.label, g.tabs.map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))), newsletterHubGroup('ekodi-church')];
+  .map((g) => group(g.id, g.label, g.tabs.map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))),
+  group('ledgers', '원장', ledgerHubItems('/ekodichurch', '교인명부')), newsletterHubGroup('ekodi-church')];
 const missionHubGroups = [
   group('mission', '선교회 운영', [hubItem('overview', '운영 홈', 'dashboard', MISSION_ADMIN_BASE), hubItem('saturday', '토요모임 · 모임준비실', 'activities', MISSION_ADMIN_BASE, '/ekodimission/prep/'), hubItem('activities', '행사 · 신청자', 'activities', MISSION_ADMIN_BASE)]),
   group('channels', '채널관리', [hubItem('publishing', '채널 관리', 'marketing', MISSION_ADMIN_BASE), hubItem('marketing', '마케팅 AI', 'marketing', MISSION_ADMIN_BASE)]),
+  group('ledgers', '원장', ledgerHubItems('/ekodimission', '회원명부')),
   newsletterHubGroup('ekodimission'),
 ];
 export const SITE_ADMIN_HUB_MENUS = Object.freeze({

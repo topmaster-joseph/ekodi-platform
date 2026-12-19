@@ -20,13 +20,15 @@ test('church hub carries only church dedicated menus, links common menus once, a
   const all = siteAdminHubMenu('ekodi-church', { platformAdmin: true });
   // SITE-MY-DEDICATED-ONLY-001 (2026-12-14 소유자 지시): 마이페이지에는 전용메뉴만, 공통메뉴는 관리자 화면 링크 하나.
   // SITE-NEWSLETTER-WEEKLY-001 (2026-12-19): 전용메뉴 + 모든 사이트 공통 「소식지 관리」 하나.
-  assert.deepEqual(keys(all).sort(), [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)), 'sosik'].sort());
+  // SITE-LEDGER-HUB-001 (2026-12-20): 수입지출 원장·교인명부도 사이트관리 안에.
+  assert.deepEqual(keys(all).sort(), [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)), 'ledger', 'roster', 'sosik'].sort());
   for (const common of ['services', 'access', 'chrome']) assert.ok(!keys(all).includes(common), common);
   assert.ok(keys(all).includes('publishing'));
   assert.equal(all.commonHref, '/ekodichurch/admin/services');
   for (const i of all.groups.flatMap((g) => g.items)) {
     if (i.key === 'worship') { assert.equal(i.top, true); assert.equal(i.href, '/ekodichurch/my/?tab=prep'); }
     else if (i.key === 'sosik') { assert.equal(i.top, false); assert.equal(i.href, '/sosik/ekodichurch/admin?embed=my'); }
+    else if (i.key === 'ledger' || i.key === 'roster') { assert.equal(i.top, false); assert.equal(i.href, `/ekodichurch/${i.key}?embed=my`); }
     else assert.equal(i.href, `/ekodichurch/admin/${i.key}?embed=my`);
   }
   assert.equal(siteAdminHubMenu('ekodi-church', { role: 'member' }), null, 'members see no admin tab');
@@ -39,10 +41,10 @@ test('mission hub uses mission admin pages and the prep room', () => {
   const m = siteAdminHubMenu('ekodimission', { role: 'tenant_admin' });
   assert.ok(!keys(m).includes('services') && keys(m).includes('publishing') && keys(m).includes('activities'));
   assert.equal(m.commonHref, '/ekodimission/admin/services');
-  assert.deepEqual(m.groups.map((g) => g.id), ['mission', 'channels', 'newsletter']);
+  assert.deepEqual(m.groups.map((g) => g.id), ['mission', 'channels', 'ledgers', 'newsletter']);
   const sat = m.groups.flatMap((g) => g.items).find((i) => i.key === 'saturday');
   assert.equal(sat.href, '/ekodimission/prep/'); assert.equal(sat.top, true);
-  assert.ok(m.groups.flatMap((g) => g.items).filter((i) => !i.top && i.key !== 'sosik').every((i) => /^\/ekodimission\/admin\/[a-z-]+\?embed=my$/.test(i.href)));
+  assert.ok(m.groups.flatMap((g) => g.items).filter((i) => !i.top && i.key !== 'sosik').every((i) => /^\/ekodimission\/(?:admin\/[a-z-]+|ledger|roster)\?embed=my$/.test(i.href)));
   assert.equal(m.groups.at(-1).items[0].href, '/sosik/ekodimission/admin?embed=my');
   assert.deepEqual(Object.keys(SITE_ADMIN_HUB_MENUS).sort(), ['ekodi-church', 'ekodimission']);
 });

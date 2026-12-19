@@ -4,7 +4,9 @@ if(window.__EKODI_USER_UI_HEADER_BOOTED)return;
 window.__EKODI_USER_UI_HEADER_BOOTED=true;
 
 const VERSION=8;
-const ACCOUNTING_NOTICE_SITES=new Set(['ekodibiz','ekodichurch','ekodimission','cgma','seonammedi']);
+// SITE-LEDGER-HUB-001 (2026-12-20 소유자 지시): 에코디교회·에코디선교회의 수입지출은 마이페이지 「사이트관리」 안으로 옮기고
+// 헤더의 「회계공지」 버튼은 두지 않는다(공개 회계공지 화면 주소는 그대로).
+const ACCOUNTING_NOTICE_SITES=new Set(['ekodibiz','cgma','seonammedi']);
 const SITE_CHROME_URL='https://ekodi.kr/workspace-api/v1/site-chrome/public';
 // Education and the independent BBQ storefront do not have customer-tenant chrome
 // configuration. Their native Shell / service-owned fallback remains authoritative.

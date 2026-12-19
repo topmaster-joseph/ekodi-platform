@@ -98,6 +98,22 @@
         "rollbackVerify": false
       },
       {
+        "url": "https://ekodi.kr/ekodichurch/ledger?embed=my",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": ["수입지출 원장", "data-sheet-ledger-admin=\"giving/ekodichurch\"", "data-ekodi-embed=\"my\""],
+        "headerExpect": ["x-ekodi-route: ledger-roster", "x-frame-options: SAMEORIGIN"],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/ekodimission/ledger?embed=my",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": ["수입지출 원장", "data-sheet-ledger-admin=\"giving/ekodimission\"", "data-ekodi-embed=\"my\""],
+        "headerExpect": ["x-ekodi-route: ledger-roster", "x-frame-options: SAMEORIGIN"],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/admin/search-visibility-admin.js?growth-search=release-canary-001",
         "statuses": [
           200
