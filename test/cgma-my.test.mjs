@@ -64,9 +64,24 @@ test('My page uses the CGMA user chrome and shows newsletter menus by permission
   assert.match(html, /src="\/cgma\/site-shell\.js/);
   const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
   assert.match(js, /\/sosik\/cgma\/my/); assert.match(js, /\/sosik\/cgma\/admin/);
-  assert.match(js, /if\(data\?\.canManage\)mine\.items\.push\(NEWSLETTER\.manage\)/, 'publishing only for site managers');
+  assert.match(js, /if\(data\?\.canManage\)site\.push\(\{id:'site-manage',label:'사이트',items:\[NEWSLETTER\.manage,SITE_SETTINGS\]\}\)/, 'publishing only for site managers, under 사이트관리');
   assert.match(js, /ekodi_token/, 'returns from central login like the CGMA user pages');
   const { newsletterSiteMy } = await import('../ekodi-newsletter-module.js').then(m => ({ newsletterSiteMy: m.renderSiteMy }));
   const site = Object.values((await import('../ekodi-newsletter-module.js')).NEWSLETTER_SITES).find(s => s.slug === 'cgma');
   assert.match(newsletterSiteMy(site), /html\.in-frame body>header\.top/, 'newsletter hides its own chrome inside the My page frame');
+});
+
+test('2026-12-19 마이페이지 통일: [마이페이지 · 등급] 첫 화면은 상인회 고유 마이페이지, [사이트관리] 관리자 메뉴, [플랫폼관리 ↗] 새 창', async () => {
+  const html = await readFile(new URL('../prototypes/cgma-my.html', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
+  assert.match(html, /id="topTabs" role="tablist" aria-label="마이페이지 구분"/);
+  assert.match(html, /<a href="\/cgma\/my\/" aria-current="page">마이페이지<\/a>/);
+  assert.doesNotMatch(html + js, /myLink\('내 가게'|'전체관리'|myLinks/, '예전 「내 가게」「전체관리」 버튼 없음');
+  assert.match(js, /\{key:'my-member',label:'회원·내 가게',href:'\/cgma\/member\/\?embed=my'\}/, '첫 화면 = 상인회 회원 화면 본문');
+  assert.match(js, /tab\('my','마이페이지',role\)/);
+  assert.match(js, /if\(sections\.site\.length\)tab\('site','사이트관리'\)/);
+  assert.match(js, /a\.textContent='플랫폼관리 ↗';a\.href=platformAdminUrl\(menu\.platformAdminHref\);a\.target='_blank';a\.rel='noopener'/);
+  assert.match(js, /PLATFORM_ORIGIN='https:\/\/ekodi\.kr'/, 'cgma.or.kr 에서도 플랫폼 관리자(ekodi.kr/admin)로 — /admin 은 cgma.or.kr 에서 사이트 관리자다');
+  assert.ok(js.indexOf("label:'회원·내 가게'") < js.indexOf("label:'내 소식지 설정'"));
+  assert.match(js, /if\(location\.hostname==='cgma\.or\.kr'&&u\.pathname\.startsWith\('\/cgma\/member\/'\)\)u\.pathname=u\.pathname\.slice\(5\)/, 'cgma.or.kr 에서는 /member/ 직접');
 });

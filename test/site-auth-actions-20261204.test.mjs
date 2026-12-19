@@ -109,7 +109,7 @@ test('공통 헤더: 로그인 / 이름(→그 사이트 마이페이지) · 로
   assert.match(source, /const OWN_MY=\{ekodichurch:'\/ekodichurch\/my\/'/);
   const out = source.slice(source.indexOf('function paint()'));
   assert.doesNotMatch(out, /actionLink\(T\('사이트관리','Site admin'\)/, '헤더에 사이트관리 버튼을 두지 않는다');
-  assert.match(source, /if\(platformAdmin&&!siteSubject\(\)\)parts\.push\(actionLink\(T\('전체관리','Platform admin'\),PLATFORM_ADMIN_ENTRY,'platform-admin'\)\)/, '전체관리는 사이트 밖(통합 화면)에서만 헤더에');
+  assert.match(source, /if\(platformAdmin&&!siteSubject\(\)\)\{const pa=actionLink\(T\('플랫폼관리','Platform admin'\),PLATFORM_ADMIN_ENTRY,'platform-admin'\);pa\.target='_blank';pa\.rel='noopener';parts\.push\(pa\);\}/, '플랫폼관리(옛 전체관리)는 사이트 밖(통합 화면)에서만 헤더에, 새 창으로 (2026-12-19)');
   const createElement = source.indexOf("document.createElement('a')");
   assert.ok(createElement > 0);
   assert.doesNotMatch(source, /createElement\('button'\)/);

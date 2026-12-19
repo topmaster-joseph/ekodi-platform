@@ -302,12 +302,12 @@
     login.className='mission-auth-button';login.textContent=christmasT('로그인','Sign in');
     const logout=document.createElement('button');logout.type='button';
     logout.className='mission-auth-button mission-auth-logout';logout.hidden=true;logout.textContent=christmasT('로그아웃','Sign out');
-    // MISSION-HEADER-ADMIN-001 (owner 2026-12-13): 권한이 서버에서 확인된 계정에게만 「사이트관리」·「전체관리」를 보인다(화면 표시용).
+    // MISSION-HEADER-ADMIN-001 (owner 2026-12-13): 권한이 서버에서 확인된 계정에게만 「사이트관리」·「플랫폼관리(2026-12-19 전체관리에서 이름 변경, 새 창)」를 보인다(화면 표시용).
     const siteAdmin=document.createElement('a');siteAdmin.className='mission-auth-button mission-admin-link';siteAdmin.hidden=true;
     siteAdmin.dataset.missionAdmin='site';siteAdmin.textContent=christmasT('사이트관리','Site admin');
     const platformAdmin=document.createElement('a');platformAdmin.className='mission-auth-button mission-admin-link';platformAdmin.hidden=true;
-    platformAdmin.dataset.missionAdmin='platform';platformAdmin.textContent=christmasT('전체관리','Platform admin');
-    platformAdmin.href=MISSION_PLATFORM_ADMIN;
+    platformAdmin.dataset.missionAdmin='platform';platformAdmin.textContent=christmasT('플랫폼관리','Platform admin');
+    platformAdmin.href=MISSION_PLATFORM_ADMIN;platformAdmin.target='_blank';platformAdmin.rel='noopener';
     row.append(state,siteAdmin,platformAdmin,login,logout);
     target.append(row);
     if(devotion)mountDevotionAuthNextToAdmin(row,devotion);

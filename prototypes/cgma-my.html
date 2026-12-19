@@ -10,8 +10,12 @@
 /* 마이페이지 본문 전용(my- 접두사): 상인회 공통 스타일과 겹치지 않게 한다. */
 .my-wrap{width:min(1180px,calc(100% - 16px));margin:10px auto 28px;color:#143f35}
 .my-who{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:13px;color:#5b6b65}
-.my-who strong{color:#143f35;font-size:15px}.my-who .my-links{display:flex;gap:6px;flex-wrap:wrap}
-.my-who .my-links a{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid #cfdcd6;background:#fff;color:#143f35;font-weight:800;font-size:13px;text-decoration:none}
+.my-who strong{color:#143f35;font-size:15px}.my-top{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.my-top-tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:12px;border:1px solid #cfdcd6;background:#fff;color:#143f35;font:inherit;font-size:15px;font-weight:900;text-decoration:none;cursor:pointer}
+.my-top-tab[aria-selected="true"]{background:#143f35;border-color:#143f35;color:#fff}
+.my-top-link{margin-left:auto;background:#f4f7f5}
+.my-badge{font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:#e6f0ec;color:#143f35}
+.my-top-tab[aria-selected="true"] .my-badge{background:rgba(255,255,255,.18);color:#fff}
 .my-tabs{background:#fff;border:1px solid #dfe6e2;border-radius:14px;padding:8px;margin-bottom:8px}
 .my-grp{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.my-grp+.my-grp{margin-top:6px;padding-top:6px;border-top:1px dashed #e6ece9}
 .my-grp>span{font-size:11px;font-weight:900;color:#5b6b65;margin-right:2px;white-space:nowrap}
@@ -23,7 +27,7 @@
 .my-card h1{font-size:1.2rem;margin:0 0 6px}.my-card p{margin:4px 0;color:#5b6b65}
 .my-btn{display:inline-block;margin-top:10px;padding:11px 16px;border-radius:12px;background:#143f35;color:#fff!important;font-weight:900;text-decoration:none}
 .my-loading{padding:24px;text-align:center;color:#5b6b65}
-@media(max-width:560px){.my-tab{font-size:13px;padding:0 10px;min-height:32px}.my-wrap{width:calc(100% - 10px)}}
+@media(max-width:560px){.my-top-tab{font-size:14px;padding:0 12px;min-height:38px}.my-top-link{margin-left:0}.my-tab{font-size:13px;padding:0 10px;min-height:32px}.my-wrap{width:calc(100% - 10px)}}
 [hidden]{display:none!important}
 </style></head>
 <body class="cgma-user-page">
@@ -44,7 +48,7 @@
         <a href="/cgma/#news">상권소식</a>
         <a href="/cgma/#cgmaProgramsStrip" class="nav-programs">행사·참여</a>
         <a href="/cgma/#live">온라인 소통</a>
-        <a href="/cgma/#login" aria-current="page">회원·가입</a>
+        <a href="/cgma/my/" aria-current="page">마이페이지</a>
       </div>
     </nav>
   </header>
@@ -52,8 +56,9 @@
     <p class="my-loading" id="loading">로그인 상태를 확인하고 있습니다…</p>
     <section class="my-card" id="login" hidden><h1>마이페이지</h1><p>에코디 계정으로 로그인하면 내 권한에 맞는 상인회 메뉴가 보입니다.</p><a class="my-btn" id="loginBtn" href="/auth/?site=cgma&amp;direct=1">Google 로그인</a></section>
     <section id="home" hidden>
-      <div class="my-who"><span><strong id="whoName"></strong> <span id="whoRole"></span></span><span class="my-links" id="myLinks"></span></div>
-      <nav class="my-tabs" id="tabs" aria-label="상인회 메뉴"></nav>
+      <div class="my-who"><span><strong id="whoName"></strong> <span id="whoRole"></span></span></div>
+      <div class="my-top" id="topTabs" role="tablist" aria-label="마이페이지 구분"></div>
+      <nav class="my-tabs" id="tabs" aria-label="마이페이지 메뉴"></nav>
       <div class="my-frame" id="frameBox" hidden><iframe id="view" title="상인회 메뉴 화면" loading="eager"></iframe></div>
     </section>
     <section class="my-card" id="error" hidden><h1>메뉴를 불러오지 못했습니다</h1><p id="errorText"></p><a class="my-btn" href="/cgma/my/">다시 시도</a></section>
