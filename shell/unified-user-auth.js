@@ -109,7 +109,7 @@ function isSiteAdminPath(pathname){
 }
 // SITE-MYPAGE-TABS-001 (2026-12-19 소유자 지시): 로그인 이름은 그 사이트의 마이페이지로 간다. 사이트관리·전체관리 등
 // 권한 메뉴는 헤더가 아니라 그 마이페이지 안의 구분 탭([마이페이지·등급] [전체관리] [사이트관리])에 들어간다.
-const OWN_MY={ekodichurch:'/ekodichurch/my/',church:'/ekodichurch/my/',ekodimission:'/ekodimission/my/',mission:'/ekodimission/my/',cgma:'/cgma/my/'};
+const OWN_MY={ekodichurch:'/ekodichurch/my/',church:'/ekodichurch/my/',ekodimission:'/ekodimission/my/',mission:'/ekodimission/my/',cgma:'/cgma/my/',invest:'/invest/my/',singles:'/singles/my/',gongbang:'/gongbang/my/'};
 function siteMyHref(access){
   const server=typeof access?.myUrl==='string'&&access.myUrl.startsWith('/')&&!access.myUrl.startsWith('//')?access.myUrl:'';
   if(server)return server;
