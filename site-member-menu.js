@@ -38,8 +38,8 @@ export const SITE_MEMBER_MENUS = Object.freeze({
       item('booths', '축제 참여부스 선정', 'access', '/cgma/admin/booths'), item('festival', '모터페스티벌 신청', 'access', '/cgma/admin/festival'),
     ]),
     group('cgma-operations', '상인회 · 운영', [
-      item('accounting', '수입·지출 관리', 'finance', '/cgma/admin/accounting'), item('market-oversight', '상권 운영 현황', 'operations', '/cgma/admin/market-oversight'),
-      item('petitions', '민원·동의 접수', 'access', '/cgma/admin/petitions'), item('ip-archive', '지식재산권 자료실', 'access', '/cgma/admin/ip-archive'),
+      // 2026-12-19 회장 요청: 「상권 운영 현황」·「민원·동의 접수」 메뉴 버튼 삭제(화면·자료는 그대로 둔다).
+      item('accounting', '수입·지출 관리', 'finance', '/cgma/admin/accounting'), item('ip-archive', '지식재산권 자료실', 'access', '/cgma/admin/ip-archive'),
       item('education-survey', 'AI 교육 신청현황', 'operations', '/cgma/admin/education-survey'),
     ]),
   ]) }),
