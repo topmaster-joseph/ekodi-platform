@@ -36,6 +36,9 @@ const QTIN_BULLETIN=[
   ['/ekodichurch/#together','함께하기'],
   ['/qtin/church','큐티인 신청']
 ];
+// Owner 2026-12-19 (CHURCH-HEADER-SIMPLIFY-001): 큐티인 신청 moves out of the header into 마이페이지 바로가기
+// (and stays in 함께하기). The current release header is these five common items.
+const FIVE=QTIN.slice(0,5);
 const matchesItems=(items,contract)=>items.length===contract.length&&contract.every(([href,label],index)=>items[index][0]===href&&items[index][1]===label);
 const requiredNested=[
   "['예배안내','#worship']",
@@ -61,7 +64,7 @@ const links=nav=>[...nav.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([,attrs,
 export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
   const nav=extractNav(html),items=links(nav);
   const legacy=items.some(([href,label])=>href==='#weekly-worship'&&label==='예배자료');
-  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernQtin=matchesItems(items,QTIN)||modernBulletin;
+  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernFive=matchesItems(items,FIVE),modernQtin=matchesItems(items,QTIN)||modernBulletin||modernFive;
   const modern=options.requireQtinPrimary===true?modernQtin:(modernMy||modernQtin);
   if(legacy && modern)fail('ambiguous navigation version');
   if(legacy){
@@ -87,7 +90,7 @@ export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
     fail('back-forward navigation restoration missing');
   if(nav.includes('오늘의 삶')||nav.includes('공동체')||nav.includes('협력소식'))
     fail('retired primary menu item returned');
-  return Object.freeze({contract:modernBulletin?'seven-item-qtin-bulletin-selected-content':modernQtin?'six-item-qtin-selected-content':'six-item-selected-content',primaryItems:items.length,contextItems:requiredNested.length+1});
+  return Object.freeze({contract:modernFive?'five-item-selected-content':modernBulletin?'seven-item-qtin-bulletin-selected-content':modernQtin?'six-item-qtin-selected-content':'six-item-selected-content',primaryItems:items.length,contextItems:requiredNested.length+1});
 }
 
 
@@ -100,7 +103,7 @@ export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
 export function verifyChurchPublicSubpageNavigation(html,page,options={}) {
   if(!['devotion','notices','schedule'].includes(page))fail('unsupported subpage');
   const nav=extractNav(html),items=links(nav);
-  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernQtin=matchesItems(items,QTIN)||modernBulletin;
+  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernFive=matchesItems(items,FIVE),modernQtin=matchesItems(items,QTIN)||modernBulletin||modernFive;
   if(!(options.requireQtinPrimary===true?modernQtin:(modernMy||modernQtin))){
     fail('public '+page+' subpage has stale or inconsistent six-item navigation');
   }
@@ -121,7 +124,7 @@ export function verifyChurchPublicSubpageNavigation(html,page,options={}) {
     schedule:['data-church-shared-schedules','data-church-public-manage hidden']
   };
   for(const marker of required[page])if(!html.includes(marker))fail('public '+page+' content/role guard missing: '+marker);
-  return Object.freeze({contract:modernBulletin?'seven-item-qtin-bulletin-subpage':modernQtin?'six-item-qtin-subpage':'six-item-subpage',page,primaryItems:items.length});
+  return Object.freeze({contract:modernFive?'five-item-subpage':modernBulletin?'seven-item-qtin-bulletin-subpage':modernQtin?'six-item-qtin-subpage':'six-item-subpage',page,primaryItems:items.length});
 }
 
 if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1]){
