@@ -82,14 +82,16 @@ test('2026-12-19 마이페이지 통일: [마이페이지] 첫 화면은 상인�
   // 2026-12-19 회장 요청: 마이페이지는 더보기 속이 아니라 로그아웃 앞 사용자 이름 링크로
   assert.match(html, /<a class="nav-cta cgma-user-link" id="myUserLink" href="\/cgma\/my\/" aria-current="page" title="마이페이지" hidden>마이페이지<\/a><a class="nav-cta" id="authBtn"/);
   assert.doesNotMatch(html + js, /myLink\('내 가게'|'전체관리'|myLinks/, '예전 「내 가게」「전체관리」 버튼 없음');
-  assert.match(js, /\{key:'my-member',label:'회원·내 가게',href:'\/cgma\/member\/\?embed=my'\}/, '첫 화면 = 상인회 회원 화면 본문');
+  // 2026-12-20 회장 지시: 구체적인 버튼(내 가게 연결 보류) — 첫 화면 수입·지출 총괄표.
+  assert.match(js, /items:Object\.freeze\(\[\{key:'my-accounting',label:'수입·지출 총괄표',href:'\/cgma\/member\/\?embed=my&tab=accounting'\},\{key:'my-member',label:'정회원 신청·승인 상태',href:'\/cgma\/member\/\?embed=my'\}/, '첫 화면 = 수입·지출 총괄표');
+  assert.doesNotMatch(js, /회원·내 가게/);
   assert.match(js, /tab\('my','마이페이지'\);/, '2026-12-19: 마이페이지 버튼에 등급 문구 없음');
   assert.match(html, /\.my-top-link\{background:#f4f7f5\}/, '2026-12-19: 플랫폼관리는 왼쪽(다른 버튼 옆)');
   assert.doesNotMatch(html, /\.my-top-link\{margin-left:auto/);
   assert.match(js, /if\(sections\.site\.length\)tab\('site','사이트관리'\)/);
   assert.match(js, /a\.textContent='플랫폼관리 ↗';a\.href=platformAdminUrl\(menu\.platformAdminHref\);a\.target='_blank';a\.rel='noopener'/);
   assert.match(js, /PLATFORM_ORIGIN='https:\/\/ekodi\.kr'/, 'cgma.or.kr 에서도 플랫폼 관리자(ekodi.kr/admin)로 — /admin 은 cgma.or.kr 에서 사이트 관리자다');
-  assert.ok(js.indexOf("label:'회원·내 가게'") < js.indexOf("label:'내 소식지 설정'"));
+  assert.ok(js.indexOf("label:'정회원 신청·승인 상태'") < js.indexOf("label:'내 소식지 설정'"));
   assert.match(js, /if\(location\.hostname==='cgma\.or\.kr'&&u\.pathname\.startsWith\('\/cgma\/member\/'\)\)u\.pathname=u\.pathname\.slice\(5\)/, 'cgma.or.kr 에서는 /member/ 직접');
 });
 
