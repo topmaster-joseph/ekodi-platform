@@ -3,6 +3,8 @@
 --  · 개인정보(이름·상호·연락처·이메일)는 돌려주지 않는다 — 종류·건수·마지막 시각만.
 --  · 서버 전용(service_role)만 실행. 비로그인·로그인 사용자는 실행할 수 없다.
 --  · 현장 QR 출석(checkin='qr')과 임원이 명부에서 직접 추가한 참석(role='proxy'), 일괄 가져오기(intake_source='import')는 온라인 신청이 아니므로 뺀다.
+-- CI baseline lacks some site tables; validate the SQL body at call time (pg_dump does the same).
+set check_function_bodies = off;
 create or replace function public.ekodi_operator_online_applications(p_since timestamptz, p_until timestamptz)
 returns jsonb language sql stable security definer set search_path='' as $$
  with b as (select greatest(p_since, p_until - interval '2 days') as s, p_until as u),
