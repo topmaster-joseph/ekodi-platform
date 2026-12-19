@@ -29,6 +29,8 @@ const explicitSubject=String(document.documentElement.dataset.ekodiSiteSubject||
 const subject=/^[a-z0-9][a-z0-9-]{0,60}$/.test(explicitSubject)?explicitSubject:(ALIASES[first]||first);
 if(!/^[a-z0-9][a-z0-9-]{0,60}$/.test(subject))return;
 
+// 사이트 CSS가 button·section 에 display 를 정해도, 우리 스타일이 늦게 와도 숨김이 확실하도록 인라인으로도 숨긴다.
+function setHidden(n,on){n.hidden=on;if(on)n.style.setProperty('display','none','important');else n.style.removeProperty('display');}
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function link(text,href,cls){const a=el('a',cls||'ekodi-mypage__link',text);a.href=href;return a;}
 const safeHref=h=>typeof h==='string'&&h.startsWith('/')&&!h.startsWith('//');
@@ -55,12 +57,19 @@ function ensureStyle(){
   (document.head||document.documentElement).append(css);
   if(!document.querySelector('link[href^="/shell/site-admin-hub.css"]')){const hub=document.createElement('link');hub.rel='stylesheet';hub.href='/shell/site-admin-hub.css?v=20261219-1';hub.dataset.ekodiSiteMypageStyle='hub';(document.head||document.documentElement).append(hub);}
 }
+// 사이트 이름: og:site_name → 머리글 브랜드(강조 글자) → 문서 제목 앞부분(실화면 2026-12-19: 제목만 쓰면 '처음'·'현수막 시안'이 됨).
 function siteNameFallback(){
-  const title=String(document.title||'').split(/\s[|·–—-]\s/)[0].trim();
-  if(title&&title.length<=20)return title;
-  const brand=document.querySelector('header [data-ekodi-site-name],header .brand,header .logo,header [class*="brand"]');
-  const text=String(brand?.querySelector('strong,b')?.textContent||brand?.textContent||'').replace(/\s+/g,' ').trim();
-  return text.length<=20?text:'';
+  const short=v=>{const t=String(v||'').replace(/\s+/g,' ').trim();return t&&t.length<=20?t:'';};
+  const og=short(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content'));
+  if(og)return og;
+  const brand=document.querySelector('header [data-ekodi-site-name],header .brand,header .logo,header [class*="brand"],header [aria-label$="홈"]');
+  const strong=short(brand?.querySelector('strong,b')?.textContent);
+  if(strong)return strong;
+  const label=short(String(brand?.getAttribute('aria-label')||'').replace(/\s*홈$/,''));
+  if(label)return label;
+  const text=short(brand?.textContent);
+  if(text)return text;
+  return short(String(document.title||'').split(/\s[|·–—-]\s/).pop());
 }
 
 // 머리글·바닥글은 그대로 두고 본문 자리만 바꾼다.
@@ -91,10 +100,10 @@ function build(){
   const tabButtons={};
   for(const id of ['my','platform','site']){
     const b=el('button','ekodi-mypage__tab');b.type='button';b.setAttribute('role','tab');b.id='ekodi-mypage-tab-'+id;b.dataset.ekodiMypageTab=id;b.setAttribute('aria-controls','ekodi-mypage-panel-'+id);b.setAttribute('aria-selected','false');
-    if(id!=='my')b.hidden=true;
+    if(id!=='my')setHidden(b,true);
     b.addEventListener('click',()=>select(id,true));
     tabButtons[id]=b;tabs.append(b);
-    const p=el('div','ekodi-mypage__panel');p.setAttribute('role','tabpanel');p.id='ekodi-mypage-panel-'+id;p.setAttribute('aria-labelledby',b.id);p.hidden=true;p.dataset.ekodiMypagePanel=id;
+    const p=el('div','ekodi-mypage__panel');p.setAttribute('role','tabpanel');p.id='ekodi-mypage-panel-'+id;p.setAttribute('aria-labelledby',b.id);setHidden(p,true);p.dataset.ekodiMypagePanel=id;
     panels[id]=p;
   }
   root.append(tabs,panels.my,panels.platform,panels.site);
@@ -111,7 +120,7 @@ function select(id,user){
   if(state.tabButtons[id]?.hidden)id='my';
   state.current=id;
   for(const [key,b] of Object.entries(state.tabButtons)){b.setAttribute('aria-selected',String(key===id));b.tabIndex=key===id?0:-1;}
-  for(const [key,p] of Object.entries(state.panels))p.hidden=key!==id||(key==='my'&&ownPage);
+  for(const [key,p] of Object.entries(state.panels))setHidden(p,key!==id||(key==='my'&&ownPage));
   // 자체 마이페이지: 첫 탭은 그 화면 본문. 다른 탭을 고르면 본문을 잠시 숨겨 탭 바로 아래에 내용이 보이게 한다.
   if(ownPage){showOriginal(state.container,root,id==='my');if(id==='my'&&user)restorePageTab();}
   else showOriginal(state.container,root,false);
@@ -171,8 +180,8 @@ function renderMy(data,s){
 function renderPlatform(data){
   const p=state.panels.platform;p.replaceChildren();
   const groups=(Array.isArray(data?.platformMenu)?data.platformMenu:[]).map(g=>({...g,items:(g.items||[]).filter(i=>safeHref(i.href))})).filter(g=>g.items.length);
-  if(data?.platformAdmin!==true||!groups.length){state.tabButtons.platform.hidden=true;return;}
-  state.tabButtons.platform.hidden=false;
+  if(data?.platformAdmin!==true||!groups.length){setHidden(state.tabButtons.platform,true);return;}
+  setHidden(state.tabButtons.platform,false);
   const top=el('div','ekodi-mypage__top');
   top.append(el('strong','ekodi-mypage__title',T('전체관리 · 최고관리자 전용','Platform admin · super admins only')));
   const home=link(T('전체관리 화면 열기 ↗','Open platform admin ↗'),platformAuth('/admin/'),'ekodi-mypage__link ekodi-mypage__link--primary');home.dataset.ekodiMypagePlatform='home';top.append(home);
@@ -188,7 +197,7 @@ function renderPlatform(data){
 }
 function renderSite(data){
   const has=Boolean(data?.adminHub)||data?.canManage===true||data?.platformAdmin===true;
-  state.tabButtons.site.hidden=!has;
+  setHidden(state.tabButtons.site,!has);
   if(!has)return;
   let host=adoptPageAdminHub();
   if(!host){host=el('section','ekodi-admin-hub');host.dataset.ekodiSiteAdminHub=subject;state.panels.site.append(host);}
@@ -215,7 +224,7 @@ function labels(data){
 function signedOut(){
   if(!state)build();
   ensureStyle();
-  for(const id of ['platform','site'])state.tabButtons[id].hidden=true;
+  for(const id of ['platform','site'])setHidden(state.tabButtons[id],true);
   labels(null);
   if(viewMode){
     const p=state.panels.my;p.replaceChildren();
@@ -223,13 +232,13 @@ function signedOut(){
     card.append(el('h2','ekodi-mypage__title',T('로그인이 필요합니다','Please sign in')),el('p','ekodi-mypage__note',T('로그인하면 이 사이트의 마이페이지와 권한에 맞는 메뉴가 여기에 보입니다.','Sign in to see your page and the menus your role allows.')));
     const l=el('div','ekodi-mypage__links');l.append(link(T('로그인','Sign in'),loginHref(),'ekodi-mypage__link ekodi-mypage__link--primary'));card.append(l);p.append(card);
     select('my',false);
-  }else{root.hidden=true;showOriginal(state.container,root,true);}
+  }else{setHidden(root,true);showOriginal(state.container,root,true);}
 }
 async function run(){
   const s=session();const key=(s?.user?.id||'-')+':'+subject;if(key===lastKey)return;lastKey=key;
   if(!s){signedOut();return;}
   if(!state)build();
-  ensureStyle();root.hidden=false;labels(null);
+  ensureStyle();setHidden(root,false);labels(null);
   let data=null;
   try{
     const r=await fetch(SITE_ACCESS+'?subject_key='+encodeURIComponent(subject)+'&view=my',{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit'});
