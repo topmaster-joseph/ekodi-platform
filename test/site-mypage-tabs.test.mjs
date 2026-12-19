@@ -182,3 +182,13 @@ test('탭 화면 스크립트: 화면 표시용·같은 출처·CSP 안전, 탭 
   assert.match(hub, /&view=my'/);
   assert.match(hub, /ekodi:site-mypage-tab/);
 });
+
+test('자체 헤더·별도 워커 사이트(에코디인쇄 등)도 공통 바닥글이 마이페이지 주소에서 탭 스크립트를 붙인다', () => {
+  const footer = read('shell/user-ui-footer.js');
+  assert.doesNotThrow(() => new vm.Script(footer));
+  assert.match(footer, /SITE-MYPAGE-TABS-001/);
+  assert.match(footer, /sc\.src='\/shell\/site-mypage\.js'/);
+  assert.match(footer, /new URLSearchParams\(location\.search\)\.get\('view'\)==='my'/);
+  assert.match(footer, /parts\.includes\('admin'\)/, '관리자 화면에는 붙이지 않는다');
+  assert.match(footer, /location\.origin!=='https:\/\/ekodi\.kr'/);
+});
