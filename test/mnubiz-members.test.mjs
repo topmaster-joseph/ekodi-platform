@@ -67,7 +67,8 @@ test('worker serves the page and assets; schema has its own guarded release lane
   assert.match(wf,/environment: production/);
   assert.match(wf,/validate-ekodi-ai-change-orchestration\.mjs" --release/);
   const site=await read('mnubiz-public-page.js');
-  assert.match(site,/href="\/mnubiz\/members"/);
+  // MYPAGE-HEADER-SIMPLE-001 (2026-12-19): 동문회 화면의 「회원 공간」 링크는 마이페이지 회원 공간 탭으로(회원 공간 화면은 그대로 둔다).
+  assert.match(site,/href="\/mnubiz\/\?view=my&amp;member=profile"/);
 });
 
 test('member guide explains grades and the legacy /mnubiz/network address still resolves',async()=>{

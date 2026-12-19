@@ -190,7 +190,8 @@ function paintChip(){
   const s=session();
   const auth=document.querySelector('[data-ekodi-unified-auth]');
   let chip=document.querySelector('[data-ekodi-personal-ai-chip]');
-  if(!s||!auth||auth.hidden){chip?.remove();return;}
+  // MYPAGE-HEADER-SIMPLE-001: 사이트 머리글(공통 메뉴 + 로그인/마이페이지·로그아웃)에는 AI 칩을 달지 않는다. 개인 AI 선택은 My EKODI(/my/#personal-ai)와 에코디 첫화면에서.
+  if(!s||!auth||auth.hidden||auth.dataset.ekodiSiteHeader==='1'){chip?.remove();return;}
   ensureStyle();
   if(!chip){
     chip=el('button',{type:'button',className:'ekodi-pai-chip',title:T('내 AI 선택','Choose my AI')});

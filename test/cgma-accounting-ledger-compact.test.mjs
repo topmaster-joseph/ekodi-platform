@@ -12,7 +12,8 @@ test('ledger dates read yy.mm.dd.', () => {
   assert.equal(ledgerDate('2026-01-05'), '26.01.05.');
   assert.equal(ledgerDate('2025-12-31T00:00:00Z'), '25.12.31.');
   assert.equal(ledgerDate(''), '');
-  assert.match(ui, /<td class="date">\$\{esc\(ledgerDate\(entry\.date\)\)\}<\/td>/);
+  // 2026-12-19: 전년도·차년도 이월금 줄은 일자를 비운다.
+  assert.match(ui, /<td class="date">\$\{isCarryRow\(entry\) \? '' : esc\(ledgerDate\(entry\.date\)\)\}<\/td>/);
 });
 
 test('ledger rows are compact and pinned after the mobile rules', () => {

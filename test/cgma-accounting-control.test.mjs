@@ -549,37 +549,51 @@ test('2026-12-19 carry split: migration renames 이월금, adds 차년도 이월
   assert.equal(view.summary.income.budget, view.summary.income.items.reduce((n, i) => n + i.budget, 0));
 });
 
-test('2026-12-19 carry split: 차년도 이월금 지출은 다음 해 전년도 이월금이 되고, 전년도 이월금은 새 수입 거래로 못 쓴다', async () => {
+test('2026-12-19 carry lines: 차년도 이월금은 남은 돈이 지출 맨 아래에 자동으로, 전년도 이월금은 수입 맨 위에 전년 최종 잔액으로', async () => {
   const h = harness('manager');
   await h.call('GET');
   await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
   assert.equal((await h.call('POST', '/budget', { direction:'out', name:'차년도 이월금', basis:'연말 잔액을 다음 해로', budget:0 })).status, 201);
   const dup = await h.call('POST', '/entries', { date:'2026-03-01', kind:'수입', category:'전년도 이월금', description:'중복', amount:1000 });
   assert.equal(dup.status, 400, '전년도 이월금은 시작 잔액 줄로만 잡힌다');
-  const before = (await h.call('GET')).body.summary.balance;
-  assert.equal((await h.call('POST', '/entries', { date:'2026-12-31', kind:'지출', category:'차년도 이월금', description:'2027년으로 이월', amount:before })).status, 201);
-  const view = (await h.call('GET')).body;
-  assert.equal(view.summary.balance, 0);
-  assert.equal(view.summary.carryOut, before);
-  assert.equal(view.summary.carryForward, before);
-  assert.equal(view.summary.expense.items.find(i => i.name === '차년도 이월금').actual, before);
+  const manual = await h.call('POST', '/entries', { date:'2026-12-31', kind:'지출', category:'차년도 이월금', description:'직접', amount:1000 });
+  assert.equal(manual.status, 400, '차년도 이월금은 직접 입력하지 않는다(자동 계산)');
+  const view = (await h.call('GET')).body, s = view.summary;
+  const left = s.balance;
+  assert.equal(s.carryForward, left);
+  assert.equal(s.expense.items.at(-1).name, '차년도 이월금', '지출 맨 아래');
+  assert.equal(s.expense.items.at(-1).actual, left, '올해 남은 돈 = 차년도 이월금 집행액');
+  assert.equal(s.income.items[0].name, '전년도 이월금', '수입 맨 위');
+  assert.equal(s.income.actual, s.expense.actual, '수입 합계 = 지출 합계');
+  assert.equal(s.spent, s.income.actual - left);
+  assert.ok(!s.checks.some(c => c.code === 'BALANCE_MISMATCH'));
+  assert.equal(view.entries[0].direction, 'opening', '전년도 이월금 줄은 언제나 맨 앞');
+  // 새 연도: 전년도 이월금(시작 잔액 줄·예산액) = 전년 차년도 이월금
   const started = await h.call('POST', '/years', { year:'2027' });
-  assert.equal(started.body.carry, before, '차년도 이월금으로 넘긴 금액이 2027년 전년도 이월금');
-  const y2027 = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.equal(started.body.carry, left);
+  let y2027 = (await h.call('GET', '', null, '?year=2027')).body;
+  const carryIn = () => y2027.summary.income.items.find(i => i.name === '전년도 이월금');
   assert.equal(y2027.entries[0].category, '전년도 이월금');
-  assert.equal(y2027.summary.income.items.find(i => i.name === '전년도 이월금').actual, before);
-  assert.ok(y2027.budgetItems.some(i => i.direction === 'out' && i.name === '차년도 이월금'));
-  // 2026년 장부를 고쳐도 2027년 전년도 이월금은 차년도 이월금을 빼기 전 잔액을 따라간다.
+  assert.equal(carryIn().actual, left);
+  assert.equal(carryIn().budget, left);
+  assert.equal(y2027.summary.income.items[0].name, '전년도 이월금');
+  // 2026년 장부가 바뀌면 2027년 전년도 이월금의 금액과 예산액이 함께 따라간다.
   await h.call('POST', '/entries', { date:'2026-11-30', kind:'수입', category:'기존회비', description:'늦은 회비', amount:60000 });
-  const y2027b = (await h.call('GET', '', null, '?year=2027')).body;
-  assert.equal(y2027b.entries.find(e => e.direction === 'opening').amount, before + 60000);
+  y2027 = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.equal(y2027.entries.find(e => e.direction === 'opening').amount, left + 60000);
+  assert.equal(carryIn().actual, left + 60000);
+  assert.equal(carryIn().budget, left + 60000);
+  assert.equal(carryIn().lines[0].basis, '2026년 결산 잔액');
+  assert.equal((await h.call('GET')).body.summary.expense.items.at(-1).actual, left + 60000);
 });
 
 test('2026-12-19 carry split: 화면은 시작 잔액 줄을 수입 / 전년도 이월금으로 보이고 새 거래 항목에서 뺀다', () => {
   const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
   assert.match(ui, /const shownKind = entry => \(entry\.direction === 'opening' \? '수입' : entry\.kind\);/);
   assert.match(ui, /<td>\$\{esc\(shownKind\(entry\)\)\}<\/td><td>\$\{esc\(shownCategory\(entry\) \|\| UNCLASSIFIED\)\}<\/td>/);
-  assert.match(ui, /categoriesFor\(kind\)\.filter\(name => !isCarryIn\(name\)\)/);
+  assert.match(ui, /categoriesFor\(kind\)\.filter\(name => !isCarryIn\(name\) && name !== CARRY_OUT\)/);
+  // 차년도 이월금은 일자 없는 계산 줄로 세부내역 맨 아래에 보인다.
+  assert.match(ui, /\.\.\.\(matches\(carryOutRow\) \? \[carryOutRow\] : \[\]\)\];/);
   assert.doesNotMatch(ui, /<td>이월<input/);
 });
 

@@ -265,8 +265,18 @@ async function syncCarry(db, year) {
   const row = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN kind='지출' AND category=? THEN 0 ELSE amount END),0) AS total FROM cgma_acc_entries WHERE year=?`).bind(CARRY_OUT, prior).first();
   if (!Number(row?.n)) return;
   const total = Number(row.total) || 0;
-  const label = `${prior}년 이월`;
-  if (total !== Number(opening.amount) || opening.description !== label) await db.prepare(`UPDATE cgma_acc_entries SET amount=?,description=?,version=version+1,updated_by='system:carry',updated_at=? WHERE id=?`).bind(total, label, new Date().toISOString(), opening.id).run();
+  const label = `${prior}년 이월`, at = new Date().toISOString();
+  const changes = [];
+  if (total !== Number(opening.amount) || opening.description !== label) changes.push(db.prepare(`UPDATE cgma_acc_entries SET amount=?,description=?,version=version+1,updated_by='system:carry',updated_at=? WHERE id=?`).bind(total, label, at, opening.id));
+  // 2026-12-19 회장 결정: 수입의 전년도 이월금 예산액도 전년도 최종 이월금액(차년도 이월금)을 따라간다.
+  const basis = `${prior}년 결산 잔액`;
+  const stale = await db.prepare(`SELECT COUNT(*) AS n FROM cgma_acc_budget WHERE year=? AND direction='in' AND name IN (?, '이월금') AND (budget<>? OR basis<>?)`).bind(year, CARRY_IN, total, basis).first();
+  if (Number(stale?.n)) changes.push(db.prepare(`UPDATE cgma_acc_budget SET budget=?, basis=?, version=version+1, updated_by='system:carry', updated_at=? WHERE year=? AND direction='in' AND name IN (?, '이월금')`).bind(total, basis, at, year, CARRY_IN));
+  if (!changes.length) return;
+  // 원본 시트와 연결된 연도면 바뀐 이월금을 시트에도 다시 쓴다.
+  const synced = await db.prepare(`SELECT value FROM cgma_acc_settings WHERE key=?`).bind(`sheet_hash_${year}`).first();
+  if (synced?.value) changes.push(saveSetting(db, `sheet_dirty_${year}`, '1', 'system:carry'));
+  await db.batch(changes);
 }
 // CGMA-ACCOUNTING-WRITE-CANARY-001 (owner approval 2026-12-08): the system browser verifier may prove
 // 'save works' only inside a sandbox year that has no Google Sheet tab (so the 원본 시트 is never written)
@@ -308,7 +318,8 @@ async function loadYear(db, year) {
   return { entries:buildEntries(entries.results || []), budget:{ items, proofHistory, accounts:(accounts.results || []).map(row => ({ ...row, balance:row.balance == null ? null : Number(row.balance), proof:latestProof.get(row.id) || null })) } };
 }
 // 전년도 이월금은 시작 잔액 줄로만 잡히므로 새 수입 거래의 항목으로는 고를 수 없다(이중 집계 방지).
-const categoriesOf = items => ({ in:[...new Set(items.filter(i => i.direction === 'in' && !isCarryIn(i.name)).map(i => i.name))], out:[...new Set(items.filter(i => i.direction === 'out').map(i => i.name))] });
+// 차년도 이월금도 올해 남은 돈으로 자동 계산하므로 직접 입력하지 않는다.
+const categoriesOf = items => ({ in:[...new Set(items.filter(i => i.direction === 'in' && !isCarryIn(i.name)).map(i => i.name))], out:[...new Set(items.filter(i => i.direction === 'out' && i.name !== CARRY_OUT).map(i => i.name))] });
 async function nextSeq(db, year, date) {
   const row = await db.prepare(`SELECT COALESCE(MAX(seq),0)+1 AS seq FROM cgma_acc_entries WHERE year=? AND entry_date=?`).bind(year, date).first();
   return Number(row?.seq || 1);
@@ -782,7 +793,7 @@ export async function handleCgmaAccounting(request, env, deps) {
       let ledgerValues, budgetValues;
       try { [ledgerValues, budgetValues] = await Promise.all([fetchSheetCsv(sheetId, ledgerSheetName(target), deps.fetch), fetchSheetCsv(sheetId, budgetSheetName(target), deps.fetch)]); }
       catch (error) { console.error('CGMA sheet CSV import failed', error); return reply({ error:'기존 시트를 읽지 못했습니다. 시트 공유가 ‘링크가 있는 모든 사용자’인지 확인해 주세요.', code:'CGMA_ACCOUNTING_IMPORT_SOURCE_UNAVAILABLE' }, 502); }
-      const records = importRecordsFromSheet({ ledgerValues, budgetValues });
+      const records = importRecordsFromSheet({ ledgerValues, budgetValues, year:target });
       if (!records.entries.length || !records.budgetItems.length) return reply({ error:'시트에서 거래나 예산을 찾지 못했습니다.', code:'CGMA_ACCOUNTING_IMPORT_EMPTY' }, 422);
       const statements = [
         // 0원 시작 잔액 자리표시 줄은 시트의 전년도 이월로 대체한다.

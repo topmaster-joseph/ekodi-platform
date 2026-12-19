@@ -211,7 +211,10 @@ $('lg').onclick=login;$('tg').onclick=async function(){$('msg').textContent='저
 export function embedScript() {
   const map = Object.fromEntries(Object.values(NEWSLETTER_SITES).filter(s => s.tenant && s.publicLink !== false).map(s => [s.tenant, s.slug]));
   return `/* ${NEWSLETTER_MODULE_VERSION} embed */(function(){var MAP=${JSON.stringify(map)};var seg=(location.pathname.split('/')[1]||'').toLowerCase();var slug=MAP[seg];if(!slug||document.querySelector('[data-ekodi-newsletter-link]'))return;
-var p=location.pathname;var kind=/^\\/[^/]+\\/admin(\\/|$)/.test(p)?'admin':(/^\\/[^/]+\\/(my|mypage)(\\/|$)/.test(p)?'my':'public');
-var a=document.createElement('a');a.href='${NEWSLETTER_BASE}/'+slug+(kind==='public'?'':'/'+kind);a.textContent=kind==='admin'?'소식지 관리':(kind==='my'?'내 소식지 설정':'소식지');a.setAttribute('data-ekodi-newsletter-link',kind);
-var nav=document.querySelector('[data-ekodi-newsletter-slot]')||document.querySelector('header nav')||document.querySelector('nav');if(nav){a.className=(nav.querySelector('a')||{}).className||'';nav.appendChild(a)}})();`;
+var p=location.pathname;var my=/^\\/[^/]+\\/(my|mypage)(\\/|$)/.test(p)||/(?:^|[?&])view=my(?:&|$)/.test(location.search);var kind=/^\\/[^/]+\\/admin(\\/|$)/.test(p)?'admin':'public';
+function link(k){var a=document.createElement('a');a.href='${NEWSLETTER_BASE}/'+slug+(k==='public'?'':'/'+k);a.textContent=k==='admin'?'소식지 관리':(k==='my'?'내 소식지 설정':'소식지');a.setAttribute('data-ekodi-newsletter-link',k);return a}
+var a=link(kind);var nav=document.querySelector('[data-ekodi-newsletter-slot]:not([data-ekodi-newsletter-slot="my"])')||document.querySelector('header nav')||document.querySelector('nav');if(nav){a.className=(nav.querySelector('a')||{}).className||'';nav.appendChild(a)}
+/* 마이페이지: 머리글은 사용자 화면과 같게('소식지'), '내 소식지 설정'은 마이페이지 안 자리(data-ekodi-newsletter-slot="my")에 */
+function placeMy(){var slot=document.querySelector('[data-ekodi-newsletter-slot="my"]');if(slot&&!slot.querySelector('[data-ekodi-newsletter-link="my"]'))slot.appendChild(link('my'))}
+if(my){placeMy();window.addEventListener('ekodi:site-mypage',placeMy)}})();`;
 }

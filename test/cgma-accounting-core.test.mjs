@@ -58,9 +58,14 @@ test('summary recomputes actuals correctly instead of the broken sheet SUMIF', (
   assert.equal(get('out', '회의비').actual, 175900);
   assert.equal(get('out', UNCLASSIFIED).actual, 2404170);
   assert.equal(s.income.actual, 5620032);
-  assert.equal(s.expense.actual, 4126970);
+  // 2026-12-19: 차년도 이월금(남은 돈)을 지출 맨 아래 집행액으로 → 수입 합계 = 지출 합계, 실제로 쓴 돈은 spent
+  assert.equal(s.spent, 4126970);
+  assert.equal(s.expense.actual, 5620032);
+  assert.deepEqual(s.expense.items.at(-1), { ...s.expense.items.at(-1), name:'차년도 이월금', actual:1493062, carry:'out' });
+  assert.equal(s.income.items[0].name, '이월금');
+  assert.ok(!s.checks.some(c => c.code === 'BALANCE_MISMATCH'));
   assert.equal(s.balance, 1493062);
-  assert.equal(s.income.actual - s.expense.actual, s.balance);
+  assert.equal(s.income.actual - s.spent, s.balance);
   assert.ok(s.checks.some(c => c.code === 'BUDGET_UNBALANCED'));
   assert.ok(s.checks.some(c => c.code === 'UNCLASSIFIED'));
   assert.ok(!s.checks.some(c => c.code === 'BALANCE_MISMATCH'));

@@ -1,4 +1,4 @@
-/* SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지 구분 탭 — [마이페이지·등급] [사이트관리] [플랫폼관리 ↗(새 창)].
+/* SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지 구분 탭 — [마이페이지] [사이트관리] [플랫폼관리 ↗(새 창)].
    EKODI-MOBILE-COMPACT-001 준수: 좁은 여백, 한눈에 보이는 탭 버튼, 단어 단위 줄바꿈. 폭은 사이트 본문 폭을 따른다. */
 .ekodi-mypage{box-sizing:border-box;width:100%;max-width:var(--ekodi-content-width,var(--content-width,1120px));margin:12px auto;padding:0 12px;color:#172033;text-align:left}
 .ekodi-mypage[hidden],.ekodi-mypage [hidden]{display:none!important}
@@ -76,3 +76,6 @@ button.ekodi-mypage__more:hover{background:#eef4ff;text-decoration:none}
   .ekodi-mypage__subtabs{gap:4px}
   .ekodi-mypage__subtab{min-height:38px;padding:5px 10px;font-size:12.5px}
 }
+.ekodi-mypage__extras:empty{display:none}
+.ekodi-mypage__extras{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.ekodi-mypage__extras a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid #d8e0ec;border-radius:999px;background:#fff;color:#1f3c88;font-size:13px;font-weight:700;text-decoration:none}
