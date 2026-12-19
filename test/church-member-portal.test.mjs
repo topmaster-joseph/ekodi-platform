@@ -137,7 +137,7 @@ test('ministry roles migration is promoted by the church schema lane with a pinn
   const conv = readSrc(new URL('../scripts/converge-orchestrated-pr-merge.mjs', import.meta.url), 'utf8');
   assert.ok(wf.includes("- 'supabase/migrations/20261208150000_church_ministry_area_roles.sql'"));
   assert.match(wf, /git hash-object supabase\/migrations\/20261208150000_church_ministry_area_roles\.sql\)" = '[0-9a-f]{40}'/);
-  assert.match(sh, /20261207010000_church_site_ai_auditor_role\.sql supabase\/migrations\/20261208150000_church_ministry_area_roles\.sql\)/);
+  assert.match(sh, /20261207010000_church_site_ai_auditor_role\.sql supabase\/migrations\/20261208150000_church_ministry_area_roles\.sql( supabase\/migrations\/[0-9a-z_]+\.sql)*\)/);
   assert.match(post, /'ministry_roles'/);
   assert.ok(conv.includes("file==='supabase/migrations/20261208150000_church_ministry_area_roles.sql'"));
 });
