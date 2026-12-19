@@ -3,6 +3,18 @@
 if(window.__EKODI_USER_UI_FOOTER_BOOTED)return;
 window.__EKODI_USER_UI_FOOTER_BOOTED=true;
 
+// SITE-MYPAGE-TABS-001 (2026-12-19): 자체 헤더·별도 워커로 서비스되는 사이트(예: 에코디인쇄)도 마이페이지 주소
+// (/{사이트}/my, /{사이트}/mypage, ?view=my)에서는 공통 마이페이지 탭을 붙인다. 바닥글은 모든 공개 페이지에 강제되므로 여기서 한 번 보장한다.
+(()=>{try{
+  if(location.origin!=='https://ekodi.kr'||document.querySelector('script[src^="/shell/site-mypage.js"],script[src^="https://ekodi.kr/shell/site-mypage.js"]'))return;
+  const parts=location.pathname.split('/').filter(Boolean).map(p=>p.toLowerCase());
+  const reserved=['my','auth','admin','api','shell','workspace-api','privacy','terms','checkin'];
+  if(!parts.length||reserved.includes(parts[0])||parts.includes('admin'))return;
+  const mine=(parts.length===2&&(parts[1]==='my'||parts[1]==='mypage'))||new URLSearchParams(location.search).get('view')==='my';
+  if(!mine)return;
+  const sc=document.createElement('script');sc.src='/shell/site-mypage.js';sc.defer=true;sc.dataset.ekodiSiteMypageScript='footer';(document.body||document.documentElement).append(sc);
+}catch{}})();
+
 const VERSION=7;
 const TRAFFIC_STATS_ATTR='data-ekodi-footer-traffic';
 const TRAFFIC_STATS_URL='https://ekodi.kr/api/telemetry/public-summary';
