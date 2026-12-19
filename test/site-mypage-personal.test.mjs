@@ -90,6 +90,10 @@ test('사이트관리 메뉴별 탭: 공통 사이트 관리자 화면의 메뉴
     assert.equal(item.top, false);
   }
   assert.equal(embedRe.test('/cgma/admin/member'), false, '상인회는 자체 인계(cgmaAdminHandoff)');
+  // 정식 주소를 거쳐 기존 라우터(site-worker.js)로 가는 사이트(목포노회 등)도 같은 규칙으로 본문만 연다(2026-12-19 운영 확인 보완).
+  const legacy = read('site-worker.js').match(/url\.searchParams\.get\('embed'\) === 'my' && (\/\^\\\/\(\?!cgma\\\/\)[^ ]*?\/i)\.test\(url\.pathname\) && isWorkspaceAdminPath\(url\.pathname\)\) return workspaceAdminPage\(url\.pathname, \{ embed: true \}\);/);
+  assert.ok(legacy, 'site-worker.js embed=my rule');
+  assert.equal(legacy[1], embed[1], '두 라우터가 같은 주소 규칙');
 
   // 권한별: 회계 담당은 운영 홈·지급 수령·재무만
   const accountant = siteAdminHubMenuForSite('mokpo-presbytery', { role: 'accountant', canManage: true, adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true });
