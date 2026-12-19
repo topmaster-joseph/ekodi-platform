@@ -5,9 +5,9 @@ import { storeGatewayPage, STORE_GUIDE_PATH, STORE_GUIDE_ENTRIES } from '../stor
 import { RESERVED_WORKSPACE_SLUGS, isWorkspaceSlug } from '../workspace-route-policy.js';
 const read=path=>readFile(new URL(`../${path}`,import.meta.url),'utf8');
 
-test('public guide describes three independent sites, BBQ first, and never mixes admin or order state',async()=>{
+test('public guide describes the operating independent sites, BBQ first, and never mixes admin or order state',async()=>{
   assert.equal(STORE_GUIDE_PATH,'/cmpmyi');
-  assert.deepEqual(STORE_GUIDE_ENTRIES.map(s=>s.path),['/bbqcg','/pizzamaru','/yogurt']);
+  assert.deepEqual(STORE_GUIDE_ENTRIES.map(s=>s.path),['/bbqcg','/pizzamaru']);
   const response=storeGatewayPage(new Request('https://ekodi.kr/cmpmyi?utm_source=bookmark'));
   const body=await response.text();
   assert.equal(response.status,200);
@@ -20,8 +20,11 @@ test('public guide describes three independent sites, BBQ first, and never mixes
   assert.match(body,/rel="canonical" href="https:\/\/ekodi.kr\/cmpmyi"/);
   assert.match(body,/BBQ 무안청계점/);
   assert.match(body,/피자마루 목포대점/);
-  assert.match(body,/요거트퍼플 목포대점/);
-  for(const route of ['/bbqcg','/pizzamaru','/yogurt']){
+  // 요거트퍼플 목포대점 운영 종료(2026-12-19): 공개 안내에 다시 나타나면 안 된다.
+  assert.doesNotMatch(body,/요거트퍼플|YOGURT|href="\/yogurt"/);
+  assert.doesNotMatch(body,/세 곳|세 매장|3개 매장/);
+  assert.match(body,/두 곳의 맛있는 선택/);
+  for(const route of ['/bbqcg','/pizzamaru']){
     assert.match(body,new RegExp('href="'+route+'"'),route);
   }
   assert.ok(body.indexOf('BBQ 무안청계점')<body.indexOf('피자마루 목포대점'));
