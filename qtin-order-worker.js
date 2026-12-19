@@ -728,7 +728,8 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
   ${data.dataMode === 'isolated-staging' ? '<div class="staging">ISOLATED STAGING · 샘플 데이터이며 신청·결제가 저장되지 않습니다.</div>' : ''}
 </div></header>
 <main class="wrap">
-  ${products.length ? `<section class="qtin-catalog" aria-labelledby="qtinCatalogTitle"><div class="qtin-catalog-head"><div><p>BOOK SELECTION · ${escapeHtml(issue)}</p><h2 id="qtinCatalogTitle">도서 선택</h2><p>대상별 탭으로 찾아보세요. 탭을 바꿔도 선택한 도서와 수량은 유지됩니다.</p></div><span class="qtin-catalog-count">전체 ${products.length}종</span></div><div class="qtin-catalog-tabs" role="tablist" aria-label="대상별 큐티인 도서">${catalogTabs}</div><p class="qtin-catalog-result" id="qtinCatalogResult" role="status" aria-live="polite">전체 ${products.length}종</p><div id="qtinBookGrid" class="grid" role="tabpanel" aria-labelledby="qtin-tab-all" tabindex="0">${cards}</div></section>` : `<div class="empty">${open || state === 'scheduled' ? `${escapeHtml(issue)} 도서 정보를 QTM에서 확인하고 있습니다. 잠시 후 다시 열어 주세요.` : '이번 달 신청이 마감되었습니다. 매월 15일에 다음달호 큐티인 신청이 열립니다.'}</div>`}
+  ${products.length ? QTIN_STEP_NAV : ''}
+  ${products.length ? `<section class="qtin-catalog" aria-labelledby="qtinCatalogTitle"><div class="qtin-catalog-head"><div><p>BOOK SELECTION · ${escapeHtml(issue)}</p><h2 id="qtinCatalogTitle" class="qtin-sr">도서 선택</h2><p>대상별 탭으로 찾아보세요. 탭을 바꿔도 선택한 도서와 수량은 유지됩니다.</p></div><span class="qtin-catalog-count">전체 ${products.length}종</span></div><div class="qtin-catalog-tabs" role="tablist" aria-label="대상별 큐티인 도서">${catalogTabs}</div><p class="qtin-catalog-result" id="qtinCatalogResult" role="status" aria-live="polite">전체 ${products.length}종</p><div id="qtinBookGrid" class="grid" role="tabpanel" aria-labelledby="qtin-tab-all" tabindex="0">${cards}</div></section>` : `<div class="empty">${open || state === 'scheduled' ? `${escapeHtml(issue)} 도서 정보를 QTM에서 확인하고 있습니다. 잠시 후 다시 열어 주세요.` : '이번 달 신청이 마감되었습니다. 매월 15일에 다음달호 큐티인 신청이 열립니다.'}</div>`}
   <section class="panel" id="account" aria-labelledby="accountTitle"><h2 id="accountTitle">구글 계정으로 신청하기</h2>
     <div id="signedOut">
       <p class="note">책을 고르신 뒤 구글 계정으로 로그인하면 연락처를 입력하고 바로 결제하실 수 있습니다. 다음 달에는 입력하신 정보가 자동으로 채워집니다.</p>
@@ -763,6 +764,7 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
     <label class="consent"><input type="checkbox" id="consent"><span>[필수] 신청·결제·수령 안내를 위해 구글 계정 이메일, 이름, 휴대전화, 이메일, 신청 구분, 배송지(택배 선택 시)를 수집·이용하는 데 동의합니다. 보관기간: 신청일로부터 약 1년(이후 자동 비식별 처리). 결제·구매대행: EKODIBIZ.</span></label>
     ${paymentNote}
   </section>
+  <section class="panel" id="reviewPanel" aria-labelledby="reviewTitle"><h2 id="reviewTitle">주문 내역 확인</h2><div id="reviewBody"></div><p class="note">내용이 맞으면 아래 결제 버튼을 눌러 주세요. 고칠 곳이 있으면 위의 「도서 선택」·「배송 선택」을 누르면 됩니다.</p></section>
   <section class="panel" id="myOrders" hidden><h2>내 신청 내역</h2><div id="myOrderList"></div></section>
   <p class="msg wrapmsg" id="msg" role="alert"></p>
 </main>
@@ -779,14 +781,15 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
   <p class="note"><a id="introLink" href="${QTM_ORIGIN}/" target="_blank" rel="noopener">QTM 스토어에서 자세히 보기</a></p>
 </form></dialog>
 <div class="bar"><div class="wrap"><div class="total">합계 <b id="total">0원</b> · <span id="count">0권</span></div>
-  <div class="pay"><button class="btn" id="loginCta" type="button" disabled>구글 로그인하고 신청</button><button class="btn" id="payCard" type="button" hidden disabled>카드로 결제</button><button class="btn alt" id="payTransfer" type="button" hidden disabled>계좌이체</button></div></div></div>
+  <div class="pay"><button class="btn" id="stepNext" type="button">배송 선택 →</button><button class="btn" id="loginCta" type="button" disabled>구글 로그인하고 신청</button><button class="btn" id="payCard" type="button" hidden disabled>카드로 결제</button><button class="btn alt" id="payTransfer" type="button" hidden disabled>계좌이체</button></div></div></div>
 <div class="qtin-order-legal wrap">책은 교회에서 일괄 수령 후 나누어 드리며, 택배를 선택하시면 원하는 곳으로 보내 드립니다(배송비 ${formatWon(SHIPPING_FEE)}). 표지 이미지·가격 출처: <a href="${QTM_ORIGIN}/" rel="noopener" target="_blank">QTM 큐티선교회</a> 온라인 스토어. 결제·구매대행: EKODIBIZ(사업자 213-13-01959, 통신판매업 2023-전남무안-0153). 문의 010-3501-8542</div>
 ${qtinPortalFooter(org)}
 <script nonce="${scriptNonce}">window.__QTIN__=${JSON.stringify({ campaignId: campaign.id, open, paymentReady: Boolean(payment.ready), testMode: Boolean(payment.testMode), widget: Boolean(payment.widget), org, shippingFee: SHIPPING_FEE }).replace(/</g, '\\u003c')};</script>
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script nonce="${scriptNonce}">${clientScript(orderClient)}</script>`;
-  return shell(`${issue} 큐티인 신청 · EKODI`, body, scriptNonce, `<style>${QTIN_PORTAL_CSS}</style>`);
+<script nonce="${scriptNonce}">${clientScript(orderClient)}</script>
+${products.length ? `<script nonce="${scriptNonce}">${clientScript(qtinStepsClient)}</script>` : ''}`;
+  return shell(`${issue} 큐티인 신청 · EKODI`, body, scriptNonce, `<style>${QTIN_PORTAL_CSS}${products.length ? QTIN_STEPS_CSS : ''}</style>`);
 }
 
 // Wrangler bundles with esbuild keepNames, which inserts __name(fn, "name") calls into
@@ -798,6 +801,74 @@ export function clientScript(fn) {
 }
 
 /* Browser code (serialised into the page). */
+// ---------- 신청 3단계: 도서 선택 → 배송 선택 → 결제 선택 (EKODI-QTIN-STEPS-001, 2026-12-19 소유자 요청) ----------
+// 기존 주문·결제 로직(orderClient)은 그대로 두고, 화면만 단계별로 나눠 보여 준다.
+export const QTIN_STEP_NAV = '<nav class="qtin-steps" aria-label="신청 단계"><button type="button" data-qtin-step="1" aria-current="step">① 도서 선택</button><span aria-hidden="true">→</span><button type="button" data-qtin-step="2">② 배송 선택</button><span aria-hidden="true">→</span><button type="button" data-qtin-step="3">③ 결제 선택</button></nav>';
+export const QTIN_STEPS_CSS = `
+.qtin-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.qtin-steps{position:sticky;top:74px;z-index:30;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:18px 0 4px;padding:10px 0;background:rgba(251,250,246,.98)}
+.qtin-steps button{min-height:44px;padding:8px 16px;border:1px solid #cfdcd3;border-radius:999px;background:#fff;color:#2f5243;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.qtin-steps button[aria-current=step]{background:#234e3a;border-color:#234e3a;color:#fff}
+.qtin-steps span{color:#7b8f84;font-weight:800}
+body[data-qtin-step="1"] .qtin-catalog-tabs{top:140px}
+body[data-qtin-step="1"] #account,body[data-qtin-step="1"] #buyerForm,body[data-qtin-step="1"] #reviewPanel{display:none!important}
+body[data-qtin-step="2"] .qtin-catalog,body[data-qtin-step="2"] #reviewPanel,body[data-qtin-step="2"] #myOrders{display:none!important}
+body[data-qtin-step="3"] .qtin-catalog,body[data-qtin-step="3"] #account,body[data-qtin-step="3"] #buyerForm{display:none!important}
+body[data-qtin-step="1"] #loginCta,body[data-qtin-step="1"] #payCard,body[data-qtin-step="1"] #payTransfer,
+body[data-qtin-step="2"] #payCard,body[data-qtin-step="2"] #payTransfer,body[data-qtin-step="2"] #loginCta{display:none!important}
+body[data-qtin-step="3"] #stepNext{display:none!important}
+.qtin-review{width:100%;border-collapse:collapse;font-size:14px}.qtin-review td,.qtin-review th{padding:7px 4px;border-bottom:1px solid #e6ece7;text-align:left}.qtin-review td.n,.qtin-review th.n{text-align:right;white-space:nowrap}
+.qtin-review tfoot td{font-weight:800;font-size:16px;border-bottom:0}
+.qtin-review-who{margin:10px 0 0;font-size:14px;line-height:1.7;color:#30473c}
+@media(max-width:760px){.qtin-steps{top:65px;flex-wrap:nowrap;overflow-x:auto}.qtin-steps button{flex:0 0 auto;padding:8px 12px;font-size:14px}body[data-qtin-step="1"] .qtin-catalog-tabs{top:125px}}
+`;
+function qtinStepsClient() {
+  const $ = id => document.getElementById(id);
+  const cfg = window.__QTIN__ || {};
+  const won = v => `${Math.trunc(Number(v) || 0).toLocaleString('ko-KR')}원`;
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const navs = [...document.querySelectorAll('[data-qtin-step]')];
+  const say = t => { const m = $('msg'); if (m) m.textContent = t; };
+  const chosen = () => [...document.querySelectorAll('.book')].map(b => ({ name: b.querySelector('h3')?.textContent.trim() || '', price: Number(b.dataset.price) || 0,
+    qty: Math.max(0, Math.min(50, Math.trunc(Number(b.querySelector('input')?.value) || 0))) })).filter(x => x.qty > 0);
+  const parcel = () => Boolean($('delParcel')?.checked);
+  const orgLabel = () => { const r = document.querySelector('input[name="org"]:checked'); return r ? r.closest('label')?.querySelector('strong')?.textContent || '' : ({ church: '에코디교회', mission: '에코디선교회', other: '기타' }[cfg.org] || ''); };
+  function check(to) {
+    if (to >= 2 && !chosen().length) { say('먼저 신청할 큐티인을 1권 이상 골라 주세요.'); return 1; }
+    if (to >= 3) {
+      if ($('buyerForm')?.hidden) { say('구글 계정으로 로그인하면 배송 정보를 입력할 수 있습니다.'); return 2; }
+      if (!cfg.org && !document.querySelector('input[name="org"]:checked')) { say('신청 구분(에코디교회·에코디선교회·기타)을 선택해 주세요.'); return 2; }
+      if (($('name')?.value || '').trim().length < 2) { say('이름을 입력해 주세요.'); return 2; }
+      if (!/\d{2,3}-?\d{3,4}-?\d{4}/.test($('phone')?.value || '')) { say('휴대전화 번호를 입력해 주세요.'); return 2; }
+      if (parcel() && (!/^\d{5}$/.test(($('postalCode')?.value || '').trim()) || ($('address1')?.value || '').trim().length < 5)) { say('택배로 받으시려면 우편번호 5자리와 주소를 입력해 주세요.'); return 2; }
+      if (!$('consent')?.checked) { say('개인정보 수집·이용 동의에 체크해 주세요.'); return 2; }
+    }
+    return to;
+  }
+  function review() {
+    const list = chosen(), ship = parcel() && list.length ? Number(cfg.shippingFee) || 0 : 0;
+    const books = list.reduce((s, x) => s + x.price * x.qty, 0);
+    const rows = list.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.qty}권</td><td class="n">${won(x.price * x.qty)}</td></tr>`).join('');
+    const where = parcel() ? `택배 · ${esc(($('postalCode')?.value || '').trim())} ${esc($('address1')?.value || '')} ${esc($('address2')?.value || '')}` : '교회에서 받기 · 무료';
+    $('reviewBody').innerHTML = `<table class="qtin-review"><thead><tr><th>도서</th><th class="n">수량</th><th class="n">금액</th></tr></thead><tbody>${rows}</tbody>`
+      + `<tfoot>${ship ? `<tr><td colspan="2">배송비</td><td class="n">${won(ship)}</td></tr>` : ''}<tr><td colspan="2">결제 금액</td><td class="n">${won(books + ship)}</td></tr></tfoot></table>`
+      + `<p class="qtin-review-who">신청 구분: ${esc(orgLabel())}<br>받는 분: ${esc($('name')?.value || '')} · ${esc($('phone')?.value || '')}<br>수령: ${where}</p>`;
+  }
+  function go(n, scroll = true) {
+    const step = check(n);
+    if (step === n) say('');
+    document.body.dataset.qtinStep = String(step);
+    for (const b of navs) { if (Number(b.dataset.qtinStep) === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }
+    const next = $('stepNext');
+    if (next) next.textContent = step === 1 ? '배송 선택 →' : '결제 선택 →';
+    if (step === 3) review();
+    if (scroll) (document.querySelector('.qtin-steps') || document.body).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  for (const b of navs) b.addEventListener('click', () => go(Number(b.dataset.qtinStep)));
+  $('stepNext')?.addEventListener('click', () => go(Number(document.body.dataset.qtinStep || 1) + 1));
+  go(1, false);
+}
+
 function orderClient() {
   const cfg = window.__QTIN__ || {};
   const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
@@ -1406,6 +1477,7 @@ export function renderAdminPage(scriptNonce = '') {
 <div class="f" style="justify-content:flex-end;gap:8px;flex-direction:row;align-items:flex-end;flex-wrap:wrap">
 <button class="btn alt" id="sync" type="button">QTM 도서 다시 불러오기</button><button class="btn alt" id="csv" type="button">엑셀(CSV) 내려받기</button></div></div>
 <p class="note" id="meta"></p><p class="msg" id="msg" role="alert"></p></section>
+<section class="panel" id="glance" aria-labelledby="glanceTitle"><h2 id="glanceTitle">신청·결제 현황 한눈에</h2><div id="glanceBox"><p class="note">불러오는 중…</p></div></section>
 <section class="panel" id="approval"><h2>최종 발주 승인</h2><div id="approvalBox"><p class="note">신청이 마감되면 집계를 휴대폰으로 알려 드리고, 여기서 승인하신 뒤에 QTM 단체 발주를 진행합니다.</p></div></section>
 <section class="panel"><h2>발주 수량 (결제 완료 기준)</h2><div id="summary"></div></section>
 <section class="panel"><h2>도서 목록</h2><div id="products"></div>
@@ -1418,8 +1490,19 @@ export function renderAdminPage(scriptNonce = '') {
 </main>
 <footer class="wrap">공개 신청서: <a href="/qtin">ekodi.kr/qtin</a> · <a href="/qtin/church">/qtin/church</a> · <a href="/qtin/mission">/qtin/mission</a></footer>
 <script nonce="${scriptNonce}">${clientScript(adminClient)}</script>`;
-  return shell('큐티인 신청 관리 · EKODI', body, scriptNonce);
+  return shell('큐티인 신청 관리 · EKODI', body, scriptNonce, `<style>${QTIN_GLANCE_CSS}</style>`);
 }
+
+export const QTIN_GLANCE_CSS = `
+.g-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 12px}
+.g-tile{border:1px solid #dfe7e1;border-radius:12px;padding:12px;background:#fff;display:flex;flex-direction:column;gap:2px}
+.g-tile span{font-size:13px;color:#5d7066;font-weight:700}.g-tile b{font-size:26px;line-height:1.2;color:#1c3a2e}.g-tile small{font-size:12.5px;color:#5d7066}
+.g-tile.ok{background:#eef6f0;border-color:#cfe3d6}.g-tile.warn{background:#fff8e6;border-color:#f0dfb0}
+.g-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.g-k{font-size:13px;font-weight:800;color:#30473c;min-width:7.5em}
+.g-chip{display:inline-flex;gap:5px;padding:4px 10px;border-radius:999px;background:#f2f5f2;border:1px solid #e1e8e2;font-size:13px}
+.g-recent{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
+@media(max-width:640px){.g-tiles{grid-template-columns:1fr 1fr}.g-tile b{font-size:22px}}
+`;
 
 function adminClient() {
   const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
@@ -1576,7 +1659,29 @@ function adminClient() {
     const stateLabel = { open: '신청 중', scheduled: '신청 예정', closed: '마감' }[c.state] || c.state;
     let detail = {}; try { detail = JSON.parse(c.last_sync_detail || '{}'); } catch {}
     $('meta').textContent = `${stateLabel} · 기간 ${kst(c.opens_at)} ~ ${kst(c.closes_at)}${c.manual_state ? ` (수동: ${c.manual_state})` : ''} · 최근 QTM 동기화 ${c.last_sync_at ? kst(c.last_sync_at) : '없음'} (${c.last_sync_status || '-'}, 발견 ${detail.found ?? '-'}종)`;
-    renderSummary(); renderProducts(); renderOrders(); renderApproval();
+    renderSummary(); renderProducts(); renderOrders(); renderApproval(); renderGlance();
+  }
+  // 신청·결제 현황 한눈에 (EKODI-QTIN-GLANCE-001, 2026-12-19 소유자 요청): 이 달 신청을 결제 상태·소속·수령·전달 단계별로 요약
+  function renderGlance() {
+    const box = $('glanceBox'); if (!box) return;
+    const all = data.orders || [];
+    const by = st => all.filter(o => o.status === st);
+    const paid = by('paid'), pending = by('payment_pending'), cancelled = by('cancelled');
+    const sum = (list, k) => list.reduce((s, o) => s + (Number(o[k]) || 0), 0);
+    const tile = (label, main, sub, tone) => `<div class="g-tile${tone ? ' ' + tone : ''}"><span>${label}</span><b>${main}</b><small>${sub}</small></div>`;
+    const count = (list, key, labels) => Object.entries(list.reduce((m, o) => { const k = o[key] || 'pickup'; m[k] = (m[k] || 0) + 1; return m; }, {}))
+      .map(([k, n]) => `<span class="g-chip">${esc(labels[k] || k)} <b>${n}</b></span>`).join('') || '<span class="g-chip">없음</span>';
+    const ORGL = { church: '에코디교회', mission: '에코디선교회', other: '기타' };
+    const DEL = { pickup: '교회 수령', parcel: '택배' };
+    const FULL = { waiting: '발주 대기', ordered: 'QTM 발주 완료', received: '교회 도착', distributed: '전달·배송 완료' };
+    const recent = all.slice(0, 5).map(o => `<li>${esc(kst(o.approved_at || o.created_at))} · ${esc(o.applicant_name)} · ${esc(o.order_name)} ${o.total_quantity}권 · ${won(o.total_amount)} · <b>${esc({ paid: '결제 완료', payment_pending: '결제 대기', cancelled: '취소' }[o.status] || o.status)}</b></li>`).join('');
+    box.innerHTML = `<div class="g-tiles">${tile('결제 완료', `${paid.length}건`, `${sum(paid, 'total_quantity')}권 · ${won(sum(paid, 'total_amount'))}`, 'ok')}`
+      + `${tile('결제 대기', `${pending.length}건`, pending.length ? '결제를 끝내지 않은 신청' : '없음', pending.length ? 'warn' : '')}`
+      + `${tile('취소', `${cancelled.length}건`, cancelled.length ? won(sum(cancelled, 'total_amount')) : '없음', '')}</div>`
+      + `<div class="g-row"><span class="g-k">소속(결제 완료)</span>${count(paid, 'org', ORGL)}</div>`
+      + `<div class="g-row"><span class="g-k">수령 방법</span>${count(paid, 'delivery_method', DEL)}</div>`
+      + `<div class="g-row"><span class="g-k">전달 단계</span>${count(paid, 'fulfillment_status', FULL)}</div>`
+      + (recent ? `<p class="g-k" style="margin-top:10px">최근 신청</p><ul class="g-recent">${recent}</ul>` : '<p class="note">아직 이 달 신청이 없습니다.</p>');
   }
   function renderApproval() {
     const c = data.campaign, a = data.approval, live = data.approvalLive || { orders: 0, quantity: 0, amount: 0, books: [] };

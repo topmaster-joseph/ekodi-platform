@@ -1200,3 +1200,26 @@ test('notices-only cron never triggers QTM sync; admin page carries the approval
   assert.match(page, /최종 발주 승인/);
   assert.match(page, /id="approvalBox"/);
 });
+
+test('QTIN order page is split into 3 steps: 도서 선택 → 배송 선택 → 결제 선택 (EKODI-QTIN-STEPS-001)', () => {
+  const products = [{ id: 'p1', name: '큐티인 2027년 01월호', series: 'qtin', salePrice: 3600, listPrice: 4000, imageUrl: '', qtmItemId: '' }];
+  const html = renderOrderPage({ campaign: { id: '2027-01', year: 2027, month: 1, state: 'open', opensAt: '2026-12-15T00:00:00+09:00', closesAt: '2026-12-25T23:59:00+09:00' }, products, payment: { ready: true } }, { scriptNonce: 'n' });
+  assert.match(html, /<nav class="qtin-steps"[^>]*><button type="button" data-qtin-step="1" aria-current="step">① 도서 선택<\/button><span aria-hidden="true">→<\/span><button type="button" data-qtin-step="2">② 배송 선택<\/button><span aria-hidden="true">→<\/span><button type="button" data-qtin-step="3">③ 결제 선택<\/button><\/nav>/);
+  assert.match(html, /id="reviewPanel"/); assert.match(html, /주문 내역 확인/);
+  assert.match(html, /id="stepNext"/);
+  assert.match(html, /body\[data-qtin-step="1"\] #account/);
+  assert.match(html, /function qtinStepsClient\(\)/);
+  // payment buttons and order logic are unchanged
+  assert.match(html, /id="payCard"/); assert.match(html, /id="payTransfer"/);
+  // a closed month with no books shows no step bar
+  const closed = renderOrderPage({ campaign: { id: '2026-12', year: 2026, month: 12, state: 'closed', opensAt: '', closesAt: '' }, products: [], payment: { ready: true } });
+  assert.doesNotMatch(closed, /class="qtin-steps"/);
+});
+
+test('QTIN admin shows a one-glance status board (EKODI-QTIN-GLANCE-001)', () => {
+  const page = renderAdminPage('n');
+  assert.match(page, /id="glance"/); assert.match(page, /신청·결제 현황 한눈에/);
+  assert.match(page, /function renderGlance\(\)/);
+  assert.ok(page.indexOf('id="glance"') < page.indexOf('id="approval"'), 'board sits above 최종 발주 승인');
+  assert.match(page, /\.g-tiles\{/);
+});
