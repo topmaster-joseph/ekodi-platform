@@ -57,19 +57,20 @@ function ensureStyle(){
   (document.head||document.documentElement).append(css);
   if(!document.querySelector('link[href^="/shell/site-admin-hub.css"]')){const hub=document.createElement('link');hub.rel='stylesheet';hub.href='/shell/site-admin-hub.css?v=20261219-1';hub.dataset.ekodiSiteMypageStyle='hub';(document.head||document.documentElement).append(hub);}
 }
-// 사이트 이름: og:site_name → 머리글 브랜드(강조 글자) → 문서 제목 앞부분(실화면 2026-12-19: 제목만 쓰면 '처음'·'현수막 시안'이 됨).
+// 사이트 이름(실화면 2026-12-19 확인): og:site_name 은 모든 사이트가 'EKODI' 라 쓸 수 없다.
+// ① 사이트명 표지(data-ekodi-header-site-name) ② 머리글 브랜드 강조 글자 ③ 문서 제목 중 사이트를 가리키는 부분 ④ 브랜드 링크 이름.
+const GENERIC_NAME=/^(?:ekodi|에코디|홈|home)$/i;
 function siteNameFallback(){
-  const short=v=>{const t=String(v||'').replace(/\s+/g,' ').trim();return t&&t.length<=20?t:'';};
-  const og=short(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content'));
-  if(og)return og;
-  const brand=document.querySelector('header [data-ekodi-site-name],header .brand,header .logo,header [class*="brand"],header [aria-label$="홈"]');
-  const strong=short(brand?.querySelector('strong,b')?.textContent);
-  if(strong)return strong;
-  const label=short(String(brand?.getAttribute('aria-label')||'').replace(/\s*홈$/,''));
-  if(label)return label;
-  const text=short(brand?.textContent);
-  if(text)return text;
-  return short(String(document.title||'').split(/\s[|·–—-]\s/).pop());
+  const ok=v=>{const t=String(v||'').replace(/\s+/g,' ').trim();return t&&t.length<=20&&!GENERIC_NAME.test(t)?t:'';};
+  const mark=ok(document.querySelector('header [data-ekodi-header-site-name],header [data-ekodi-site-name]')?.textContent);
+  if(mark)return mark;
+  const brands=[...document.querySelectorAll('header .brand,header .logo,header [class*="brand"]')];
+  for(const b of brands){const t=ok(b.querySelector('strong,b')?.textContent);if(t)return t;}
+  const parts=String(document.title||'').split(/\s+[|·–—-]\s+/).map(ok).filter(Boolean);
+  const named=parts.find(t=>/에코디|EKODI\s\S/i.test(t));
+  if(named)return named;
+  for(const b of brands){const t=ok(String(b.getAttribute('aria-label')||'').replace(/\s*홈$/,''));if(t)return t;}
+  return parts[0]||'';
 }
 
 // 머리글·바닥글은 그대로 두고 본문 자리만 바꾼다.

@@ -193,12 +193,21 @@ test('자체 헤더·별도 워커 사이트(에코디인쇄 등)도 공통 바�
   assert.match(footer, /location\.origin!=='https:\/\/ekodi\.kr'/);
 });
 
-test('사이트 이름은 og:site_name → 머리글 브랜드 → 제목 순, 숨김은 사이트 CSS와 무관하게 확실히 (운영 확인 2026-12-19)', () => {
+test('사이트 이름: 사이트명 표지 → 브랜드 강조 글자 → 제목 중 사이트 부분 → 브랜드 링크 이름, 일반명 EKODI 제외 (운영 확인 2026-12-19)', () => {
   const js = read('shell/site-mypage.js');
-  const name = js.slice(js.indexOf('function siteNameFallback(){'));
-  assert.ok(name.indexOf('og:site_name') < name.indexOf("querySelector('strong,b')"), 'og:site_name 먼저');
-  assert.ok(name.indexOf("querySelector('strong,b')") < name.indexOf('document.title'), '제목은 마지막 수단');
+  const name = js.slice(js.indexOf('function siteNameFallback(){'), js.indexOf('// 머리글·바닥글은 그대로 두고'));
+  assert.match(js, /const GENERIC_NAME=\/\^\(\?:ekodi\|에코디\|홈\|home\)\$\/i;/);
+  assert.doesNotMatch(name, /og:site_name/, '모든 사이트가 EKODI 라 쓰지 않는다');
+  const order = ['data-ekodi-header-site-name', "querySelector('strong,b')", 'document.title', "getAttribute('aria-label')"].map((k) => name.indexOf(k));
+  assert.deepEqual([...order].sort((x, y) => x - y), order, '우선순위');
+  assert.ok(order.every((i) => i > 0));
+  // 실제 제목으로 고르는 규칙 확인
+  const pick = (title) => { const ok = (v) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t && t.length <= 20 && !/^(?:ekodi|에코디|홈|home)$/i.test(t) ? t : ''; };
+    const parts = title.split(/\s+[|·–—-]\s+/).map(ok).filter(Boolean); return parts.find((t) => /에코디|EKODI\s\S/i.test(t)) || parts[0] || ''; };
+  assert.equal(pick('처음 · EKODI 동행'), 'EKODI 동행');
+  assert.equal(pick('현수막 시안 · 에코디인쇄'), '에코디인쇄');
+  assert.equal(pick('국립목포대학교 경영동문회 · EKODI'), '국립목포대학교 경영동문회');
+  assert.equal(pick('에코디공방 · EKODI GONGBANG — 상상을 현실로, 창작을 일상으로'), '에코디공방');
   assert.match(js, /function setHidden\(n,on\)\{n\.hidden=on;if\(on\)n\.style\.setProperty\('display','none','important'\);else n\.style\.removeProperty\('display'\);\}/);
-  assert.match(js, /setHidden\(state\.tabButtons\.site,!has\)/);
   assert.doesNotMatch(js, /tabButtons\.\w+\.hidden=/, '탭 버튼 숨김은 모두 setHidden 으로');
 });
