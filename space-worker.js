@@ -777,6 +777,13 @@ export default{
     }
     if(['GET','HEAD'].includes(request.method)&&isMnuBizNetworkAlias(url.pathname))return withHeaders(env,mnubizNetworkRedirect(),'mnubiz-network-alias');
     if(['GET','HEAD'].includes(request.method)&&isMnuBizMembersPath(url.pathname)){
+      // SITE-MYPAGE-MEMBERS-001: 경영동문회 마이페이지 탭 프레임(?embed=my) — 같은 출처 프레임만 허용, 공통 머리글·바닥글 없이 본문만.
+      if(url.searchParams.get('embed')==='my'){
+        const out=withHeaders(env,renderMnuBizMembersPage({embed:true}),'mnubiz-members-embed');
+        out.headers.set('x-frame-options','SAMEORIGIN');
+        out.headers.set('content-security-policy',String(out.headers.get('content-security-policy')||'').replace("frame-ancestors 'none'","frame-ancestors 'self'"));
+        return out;
+      }
       return injectEkodiShell(withHeaders(env,renderMnuBizMembersPage(),'mnubiz-members-page'),'community','public',{existingHeader:true});
     }
     if(['GET','HEAD'].includes(request.method)&&isMnuBizMembersAsset(url.pathname)){
