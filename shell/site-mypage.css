@@ -40,3 +40,5 @@
   .ekodi-mypage__grid{grid-template-columns:1fr 1fr}
   .ekodi-mypage__item,.ekodi-mypage__link{min-height:44px;padding:6px 8px}
 }
+.ekodi-mypage__tab--window{margin-left:auto;background:#f4f6fa}
+@media(max-width:620px){.ekodi-mypage__tab--window{margin-left:0}}

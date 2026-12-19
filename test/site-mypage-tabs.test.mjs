@@ -160,11 +160,15 @@ test('모든 사이트 마이페이지에 탭 스크립트를 붙인다(관리�
   assert.equal(allowScriptInCsp("script-src 'self'", '/shell/site-mypage.js'), "script-src 'self'");
 });
 
-test('탭 화면 스크립트: 화면 표시용·같은 출처·CSP 안전, 탭 순서 [마이페이지·등급][전체관리][사이트관리]', () => {
+test('탭 화면 스크립트: 화면 표시용·같은 출처·CSP 안전, 탭 순서 [마이페이지·등급][사이트관리][플랫폼관리 ↗ 새 창]', () => {
   const js = read('shell/site-mypage.js');
   assert.doesNotThrow(() => new vm.Script(js));
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|createElement\('style'\)|localStorage\.setItem|eval\(/);
-  assert.match(js, /for\(const id of \['my','platform','site'\]\)/);
+  assert.match(js, /for\(const id of \['my','site','platform'\]\)/);
+  assert.match(js, /b\.addEventListener\('click',\(\)=>id==='platform'\?openPlatform\(\):select\(id,true\)\)/, '플랫폼관리는 탭이 아니라 새 창');
+  assert.match(js, /window\.open\(platformAuth\('\/admin\/'\),'_blank','noopener'\)/);
+  assert.match(js, /T\('플랫폼관리','Platform admin'\)\+' ↗'/);
+  assert.doesNotMatch(js, /T\('전체관리'/, '「전체관리」 이름은 쓰지 않는다 (2026-12-19)');
   assert.match(js, /\/workspace-api\/v1\/site-chrome\/access/);
   assert.match(js, /&view=my/);
   assert.match(js, /safeHref=h=>typeof h==='string'&&h\.startsWith\('\/'\)&&!h\.startsWith\('\/\/'\)/);

@@ -3,7 +3,8 @@
 // SITE-MYPAGE-TABS-001 (2026-12-19 소유자 지시)
 // 에코디의 모든 사이트는 로그인하면 그 사이트의 마이페이지를 제공한다. 사이트 고정 메뉴 밖의 메뉴는 모두
 // 로그인 계정의 권한에 따라 마이페이지 안의 구분 탭으로 들어간다:
-//   [{사이트} 마이페이지 · 등급]  [전체관리 — 최고관리자]  [사이트관리 — 그 사이트 관리 권한]
+//   [{사이트} 마이페이지 · 등급]  [사이트관리 — 그 사이트 관리 권한]  [플랫폼관리 ↗ — 최고관리자, 새 창]
+// (2026-12-19 회장 결정: 「전체관리」 이름을 「플랫폼관리」로 바꾸고, 누르면 플랫폼 관리자 화면을 새 창으로 연다.)
 // 탭을 누르면 바로 아래에 해당 내용이 열리고, 사이트 머리글·바닥글은 그대로 유지한다.
 //  - 자체 마이페이지 화면(/{사이트}/my, /{사이트}/mypage)이 있으면 그 화면 맨 위에 탭을 붙이고, 첫 탭이 그 화면 본문이다.
 //  - 없으면 그 사이트 주소에 ?view=my 를 붙여 연다: 같은 머리글·바닥글 안에서 본문 자리에 마이페이지를 보인다.
@@ -53,7 +54,7 @@ const LOGIN_SITE={ekodichurch:'church',ekodimission:'mission',ekodibiz:'biz',eko
 function loginHref(){const u=new URL('https://ekodi.kr/auth/');u.searchParams.set('site',LOGIN_SITE[first]||first||'portal');u.searchParams.set('return_to',location.origin+location.pathname+location.search);return u.pathname+u.search;}
 function ensureStyle(){
   if(document.querySelector('link[data-ekodi-site-mypage-style]'))return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href='/shell/site-mypage.css?v=20261219-1';css.dataset.ekodiSiteMypageStyle='v1';
+  const css=document.createElement('link');css.rel='stylesheet';css.href='/shell/site-mypage.css?v=20261219-2';css.dataset.ekodiSiteMypageStyle='v1';
   (document.head||document.documentElement).append(css);
   if(!document.querySelector('link[href^="/shell/site-admin-hub.css"]')){const hub=document.createElement('link');hub.rel='stylesheet';hub.href='/shell/site-admin-hub.css?v=20261219-1';hub.dataset.ekodiSiteMypageStyle='hub';(document.head||document.documentElement).append(hub);}
 }
@@ -99,15 +100,17 @@ function build(){
   const tabs=el('div','ekodi-mypage__tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',T('마이페이지 구분','My page sections'));
   const panels={};
   const tabButtons={};
-  for(const id of ['my','platform','site']){
-    const b=el('button','ekodi-mypage__tab');b.type='button';b.setAttribute('role','tab');b.id='ekodi-mypage-tab-'+id;b.dataset.ekodiMypageTab=id;b.setAttribute('aria-controls','ekodi-mypage-panel-'+id);b.setAttribute('aria-selected','false');
+  for(const id of ['my','site','platform']){
+    const b=el('button','ekodi-mypage__tab');b.type='button';b.id='ekodi-mypage-tab-'+id;b.dataset.ekodiMypageTab=id;
+    if(id==='platform'){b.classList.add('ekodi-mypage__tab--window');b.setAttribute('aria-haspopup','false');}
+    else{b.setAttribute('role','tab');b.setAttribute('aria-controls','ekodi-mypage-panel-'+id);b.setAttribute('aria-selected','false');}
     if(id!=='my')setHidden(b,true);
-    b.addEventListener('click',()=>select(id,true));
+    b.addEventListener('click',()=>id==='platform'?openPlatform():select(id,true));
     tabButtons[id]=b;tabs.append(b);
     const p=el('div','ekodi-mypage__panel');p.setAttribute('role','tabpanel');p.id='ekodi-mypage-panel-'+id;p.setAttribute('aria-labelledby',b.id);setHidden(p,true);p.dataset.ekodiMypagePanel=id;
     panels[id]=p;
   }
-  root.append(tabs,panels.my,panels.platform,panels.site);
+  root.append(tabs,panels.my,panels.site,panels.platform);
   tabs.addEventListener('keydown',e=>{
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
     const visible=[...tabs.querySelectorAll('[role="tab"]')].filter(b=>!b.hidden);const i=visible.indexOf(document.activeElement);if(i<0)return;
@@ -116,11 +119,12 @@ function build(){
   });
   state={container,tabs,panels,tabButtons,current:''};
 }
+function openPlatform(){try{window.open(platformAuth('/admin/'),'_blank','noopener');}catch{location.href=platformAuth('/admin/');}}
 function select(id,user){
   if(!state)return;
-  if(state.tabButtons[id]?.hidden)id='my';
+  if(id==='platform'||state.tabButtons[id]?.hidden)id='my';
   state.current=id;
-  for(const [key,b] of Object.entries(state.tabButtons)){b.setAttribute('aria-selected',String(key===id));b.tabIndex=key===id?0:-1;}
+  for(const [key,b] of Object.entries(state.tabButtons)){if(key==='platform')continue;b.setAttribute('aria-selected',String(key===id));b.tabIndex=key===id?0:-1;}
   for(const [key,p] of Object.entries(state.panels))setHidden(p,key!==id||(key==='my'&&ownPage));
   // 자체 마이페이지: 첫 탭은 그 화면 본문. 다른 탭을 고르면 본문을 잠시 숨겨 탭 바로 아래에 내용이 보이게 한다.
   if(ownPage){showOriginal(state.container,root,id==='my');if(id==='my'&&user)restorePageTab();}
@@ -178,23 +182,10 @@ function renderMy(data,s){
   const hint=el('p','ekodi-mypage__note',T('이 사이트에서 맡은 관리 메뉴는 위의 구분 탭에서 바로 엽니다.','Management menus for this site open from the tabs above.'));
   if(data?.adminHub||data?.platformMenu)p.append(hint);
 }
+// 플랫폼관리: 최고관리자에게만 보이고, 누르면 플랫폼 관리자 화면(최고관리자 인증을 이어받아)을 새 창으로 연다.
 function renderPlatform(data){
-  const p=state.panels.platform;p.replaceChildren();
-  const groups=(Array.isArray(data?.platformMenu)?data.platformMenu:[]).map(g=>({...g,items:(g.items||[]).filter(i=>safeHref(i.href))})).filter(g=>g.items.length);
-  if(data?.platformAdmin!==true||!groups.length){setHidden(state.tabButtons.platform,true);return;}
-  setHidden(state.tabButtons.platform,false);
-  const top=el('div','ekodi-mypage__top');
-  top.append(el('strong','ekodi-mypage__title',T('전체관리 · 최고관리자 전용','Platform admin · super admins only')));
-  const home=link(T('전체관리 화면 열기 ↗','Open platform admin ↗'),platformAuth('/admin/'),'ekodi-mypage__link ekodi-mypage__link--primary');home.dataset.ekodiMypagePlatform='home';top.append(home);
-  const bar=el('div','ekodi-mypage__subtabs');bar.setAttribute('role','tablist');bar.setAttribute('aria-label',T('전체관리 메뉴','Platform admin menu'));
-  const list=el('div','ekodi-mypage__grid');
-  const note=el('p','ekodi-mypage__note',T('최고관리자 화면은 최고관리자 인증을 이어받아 그 메뉴로 바로 열립니다.','The platform admin opens at that menu after super-admin sign-in.'));
-  function show(g){
-    for(const b of bar.children)b.setAttribute('aria-selected',String(b.dataset.ekodiPlatformGroup===g.id));
-    list.replaceChildren(...g.items.map(i=>{const a=link(i.label,platformAuth(i.href),'ekodi-mypage__item');a.dataset.ekodiPlatformMenu=i.id;return a;}));
-  }
-  for(const g of groups){const b=el('button','ekodi-mypage__subtab',g.label);b.type='button';b.setAttribute('role','tab');b.dataset.ekodiPlatformGroup=g.id;b.setAttribute('aria-selected','false');b.addEventListener('click',()=>show(g));bar.append(b);}
-  p.append(top,bar,list,note);show(groups[0]);
+  state.panels.platform.replaceChildren();
+  setHidden(state.tabButtons.platform,data?.platformAdmin!==true);
 }
 function renderSite(data){
   const has=Boolean(data?.adminHub)||data?.canManage===true||data?.platformAdmin===true;
@@ -219,7 +210,7 @@ function labels(data){
   // 등급 배지는 로그인해 서버가 확인한 뒤에만 보인다.
   if(data){b.replaceChildren(name,el('span','ekodi-mypage__badge',role));b.setAttribute('aria-label',(site?site+' ':'')+T('마이페이지','My page')+' · '+role);}
   else{b.replaceChildren(name);b.setAttribute('aria-label',(site?site+' ':'')+T('마이페이지','My page'));}
-  state.tabButtons.platform.textContent=T('전체관리','Platform admin');
+  state.tabButtons.platform.textContent=T('플랫폼관리','Platform admin')+' ↗';state.tabButtons.platform.setAttribute('aria-label',T('플랫폼관리 (새 창)','Platform admin (new window)'));
   state.tabButtons.site.textContent=T('사이트관리','Site admin');
 }
 function signedOut(){
@@ -250,7 +241,7 @@ async function run(){
   select(wanted,false);
   try{window.dispatchEvent(new CustomEvent('ekodi:site-mypage',{detail:{subject,platform:!state.tabButtons.platform.hidden,site:!state.tabButtons.site.hidden,role:data?.myPage?.role||''}}));}catch{}
 }
-window.EKODISiteMypage=Object.freeze({version:'2026-12-19.v1',select:id=>select(TAB_ALIASES[id]||'my',true),refresh:()=>{lastKey='';run();}});
+window.EKODISiteMypage=Object.freeze({version:'2026-12-19.v2',select:id=>select(TAB_ALIASES[id]||'my',true),refresh:()=>{lastKey='';run();}});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 window.addEventListener('storage',e=>{if(!e.key||TOKEN_KEY.test(e.key)){lastKey='';run();}});
 window.addEventListener('ekodi:auth-state',e=>{if(e?.detail?.source==='site-mypage')return;lastKey='';run();});

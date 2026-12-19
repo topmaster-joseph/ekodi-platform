@@ -12,13 +12,17 @@ const TOKEN_STORAGE='sb-renzehysxirjilvdxacv-auth-token';
 const TOKEN_KEY=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;
 const ACCESS='/workspace-api/v1/site-chrome/access?subject_key=cgma';
 const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',manager:'운영 담당',operator:'운영 담당',editor:'편집 담당',finance:'회계 담당',viewer:'조회'};
-const NEWSLETTER=Object.freeze({
-  member:{id:'mine',label:'내 메뉴',items:[{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}]},
-  manage:{key:'sosik-admin',label:'소식지 발행·관리',href:'/sosik/cgma/admin'},
-});
+// 2026-12-19 회장 결정: 마이페이지 하나로 통일 — 맨 위 구분 [마이페이지 · 등급] [사이트관리] [플랫폼관리 ↗(새 창)].
+//  - 마이페이지(첫 화면): 상인회 고유 마이페이지 — 회원·내 가게(승인 상태·내 가게·수입·지출: 상인회 회원 화면 본문) · 내 소식지 설정 · 소식지 보기
+//  - 사이트관리: 상인회 업무 메뉴(서버가 역할로 계산) + 사이트 관리자에게 소식지 발행·관리 · 서비스 설정
+//  - 플랫폼관리: 최고관리자만, 플랫폼 관리자 화면(ekodi.kr/admin)을 새 창으로 연다
+const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-member',label:'회원·내 가게',href:'/cgma/member/?embed=my'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
+const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 발행·관리',href:'/sosik/cgma/admin'}});
+const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
+const PLATFORM_ORIGIN='https://ekodi.kr';
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-let items=[],current='';
+let items=[],current='',section='my',sections={my:[],site:[]};
 
 // 상인회 머리의 메뉴 버튼(휴대폰): 사용자 화면과 같은 열고 닫기.
 (function menuToggle(){const btn=document.querySelector('.menu-btn'),nav=$('nav');if(!btn||!nav)return;btn.addEventListener('click',()=>{const open=btn.getAttribute('aria-expanded')!=='true';btn.setAttribute('aria-expanded',String(open));nav.classList.toggle('open',open);document.body.classList.toggle('menu-open',open)})})();
@@ -38,11 +42,30 @@ async function consumeHandoff(){
   try{localStorage.setItem(TOKEN_STORAGE,JSON.stringify(s))}catch{}
 }
 function show(id){for(const x of ['loading','login','home','error'])$(x).hidden=x!==id}
-function embedSrc(href){const u=new URL(href,location.origin);if(u.pathname.startsWith('/cgma/admin/'))u.searchParams.set('embed','my');return u.pathname+u.search+u.hash}
-function myLink(label,href){const a=document.createElement('a');a.textContent=label;a.href=href;$('myLinks').appendChild(a)}
+// cgma.or.kr 에서는 상인회 회원 화면이 그 도메인 바로 아래(/member/)에 있으므로 프록시를 거치지 않고 직접 연다.
+function embedSrc(href){const u=new URL(href,location.origin);if(u.pathname.startsWith('/cgma/admin/'))u.searchParams.set('embed','my');if(location.hostname==='cgma.or.kr'&&u.pathname.startsWith('/cgma/member/'))u.pathname=u.pathname.slice(5);return u.pathname+u.search+u.hash}
+function sectionOf(key){return sections.site.some(g=>g.items.some(i=>i.key===key))?'site':'my'}
+function drawSubTabs(){
+  const nav=$('tabs');nav.replaceChildren();
+  for(const g of sections[section]){
+    const row=document.createElement('div');row.className='my-grp';
+    if(section==='site'||sections[section].length>1){const label=document.createElement('span');label.textContent=g.label;row.appendChild(label)}
+    for(const i of g.items){const b=document.createElement('button');b.type='button';b.className='my-tab';b.dataset.key=i.key;b.textContent=i.label;b.setAttribute('aria-selected',String(i.key===current));b.addEventListener('click',()=>select(i.key));row.appendChild(b)}
+    nav.appendChild(row);
+  }
+}
+function selectSection(next,{push=true}={}){
+  if(!sections[next]?.length)next='my';
+  section=next;
+  for(const b of document.querySelectorAll('.my-top-tab[data-section]'))b.setAttribute('aria-selected',String(b.dataset.section===section));
+  const first=sections[section].flatMap(g=>g.items)[0];
+  select(first.key,{push});
+}
 function select(key,{push=true}={}){
   const item=items.find(i=>i.key===key)||items[0];if(!item)return;current=item.key;
-  for(const b of document.querySelectorAll('.my-tab'))b.setAttribute('aria-selected',String(b.dataset.key===current));
+  const want=sectionOf(current);
+  if(want!==section){section=want;for(const b of document.querySelectorAll('.my-top-tab[data-section]'))b.setAttribute('aria-selected',String(b.dataset.section===section))}
+  drawSubTabs();
   const frame=$('view');const src=embedSrc(item.href);if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}
   $('frameBox').hidden=false;document.title=item.label+' · 마이페이지 · 청계면상인회';
   if(push){const u=new URL(location.href);u.searchParams.set('tab',current);history.replaceState(null,'',u)}
@@ -55,26 +78,29 @@ function fitFrame(){
     fit();ro=new ResizeObserver(fit);ro.observe(doc.body);for(const el of doc.body.children)ro.observe(el);setTimeout(fit,800)}catch{}});
 }
 export function menuGroups(data){
-  const work=(data?.memberMenu?.groups||[]).filter(g=>g.items?.length);
-  const mine={...NEWSLETTER.member,items:[...NEWSLETTER.member.items]};
-  if(data?.canManage)mine.items.push(NEWSLETTER.manage);
-  return [mine,...work];
+  const work=(data?.memberMenu?.groups||[]).filter(g=>g.items?.length).map(g=>({...g,items:[...g.items]}));
+  const site=[...work];
+  if(data?.canManage)site.push({id:'site-manage',label:'사이트',items:[NEWSLETTER.manage,SITE_SETTINGS]});
+  return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],site};
+}
+export function platformAdminUrl(href){
+  const path=typeof href==='string'&&href.startsWith('/')&&!href.startsWith('//')?href:'/admin/';
+  return PLATFORM_ORIGIN+'/auth/?site=admin&direct=1&return_to='+encodeURIComponent(PLATFORM_ORIGIN+path);
 }
 function render(data,user){
-  const menu=data.memberMenu||{};const groups=menuGroups(data);items=groups.flatMap(g=>g.items);
-  $('whoName').textContent=user?.email||'';
-  $('whoRole').textContent=data.platformAdmin?'· 최고관리자':(menu.role&&ROLE[menu.role]?'· '+ROLE[menu.role]:'· 회원');
-  myLink('내 가게','/cgma/member/');
-  if(data.canManage)myLink('사이트관리','/cgma/admin/services');
-  if(data.platformAdmin&&menu.platformAdminHref)myLink('전체관리',menu.platformAdminHref);
-  const nav=$('tabs');nav.replaceChildren();
-  for(const g of groups){
-    const row=document.createElement('div');row.className='my-grp';const label=document.createElement('span');label.textContent=g.label;row.appendChild(label);
-    for(const i of g.items){const b=document.createElement('button');b.type='button';b.className='my-tab';b.dataset.key=i.key;b.textContent=i.label;b.setAttribute('aria-selected','false');b.addEventListener('click',()=>select(i.key));row.appendChild(b)}
-    nav.appendChild(row);
-  }
+  const menu=data.memberMenu||{};sections=menuGroups(data);items=[...sections.my,...sections.site].flatMap(g=>g.items);
+  const role=data.platformAdmin?'최고관리자':(menu.role&&ROLE[menu.role]?ROLE[menu.role]:'회원');
+  $('whoName').textContent=user?.email||'';$('whoRole').textContent='· '+role;
+  const top=$('topTabs');top.replaceChildren();
+  const tab=(id,label,badge)=>{const b=document.createElement('button');b.type='button';b.className='my-top-tab';b.dataset.section=id;b.setAttribute('role','tab');b.setAttribute('aria-selected','false');b.textContent=label;if(badge){const s=document.createElement('span');s.className='my-badge';s.textContent=badge;b.appendChild(s)}b.addEventListener('click',()=>selectSection(id));top.appendChild(b)};
+  tab('my','마이페이지',role);
+  if(sections.site.length)tab('site','사이트관리');
+  if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
   show('home');
-  select(params.get('tab')||items[0].key,{push:Boolean(params.get('tab'))});
+  const wanted=params.get('tab');
+  if(wanted&&items.some(i=>i.key===wanted))select(wanted,{push:true});
+  else if(params.get('section')==='site')selectSection('site',{push:true});
+  else selectSection('my',{push:false});
 }
 function signedOut(){const href=loginUrl();$('loginBtn').href=href;$('authBtn').href=href;$('authBtn').textContent='Google 로그인';show('login')}
 async function boot(){

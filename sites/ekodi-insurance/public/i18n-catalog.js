@@ -442,6 +442,7 @@ window.EKODI_INSURANCE_I18N={
 
 "로그아웃": "Log out",
 "전체관리": "Platform admin",
+"플랫폼관리": "Platform admin",
 "사이트관리": "Site admin",
 "EKODI 회원": "EKODI member",
 "마이페이지": "My page",
