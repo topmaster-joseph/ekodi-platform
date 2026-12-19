@@ -104,7 +104,8 @@ test('공통 헤더: 로그인 / 이름(→그 사이트 마이페이지) · 로
   // 모든 항목을 링크로 그려 사이트 헤더 메뉴와 같은 글꼴·크기를 따른다(2026-12-05 실화면 확인 후 보완).
   assert.match(source, /const label=document\.createElement\('a'\);\n    label\.href=siteMyHref\(access\)/);
   assert.match(source, /if\(!siteSubject\(\)\)return '\/my\/';/, '사이트 밖에서는 통합 마이페이지');
-  assert.match(source, /OWN_MY\[first\]\|\|\('\/'\+first\+'\/\?view=my'\)/, '자체 마이페이지가 없으면 그 사이트 주소 + ?view=my');
+  assert.match(source, /if\(OWN_MY\[first\]\)return OWN_MY\[first\];/, '확인된 자체 마이페이지 우선');
+  assert.match(source, /return server\|\|\('\/'\+first\+'\/\?view=my'\);/, '자체 마이페이지가 없으면 서버 주소, 없으면 그 사이트 주소 + ?view=my');
   assert.match(source, /const OWN_MY=\{ekodichurch:'\/ekodichurch\/my\/'/);
   const out = source.slice(source.indexOf('function paint()'));
   assert.doesNotMatch(out, /actionLink\(T\('사이트관리','Site admin'\)/, '헤더에 사이트관리 버튼을 두지 않는다');
