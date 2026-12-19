@@ -44,12 +44,16 @@ test('mission hub uses mission admin pages and the prep room', () => {
   assert.deepEqual(Object.keys(SITE_ADMIN_HUB_MENUS).sort(), ['ekodi-church', 'ekodimission']);
 });
 
-test('admin pages may be framed only same-origin for church and mission, body only', () => {
+test('admin pages may be framed only same-origin (church, mission and every site admin menu since SITE-MYPAGE-PERSONAL-001), body only', () => {
   assert.ok(SITE_ADMIN_FRAME_ROOT.test('/ekodimission/admin/services'));
   assert.ok(SITE_ADMIN_FRAME_ROOT.test('/ekodichurch/admin/care'));
   const router = read('platform-router-entry-worker.js');
   assert.match(router, /SITE-ADMIN-HUB-001/);
-  assert.match(router, /ekodichurch\|ekodimission\|mission\)\\\/admin/);
+  const rule = router.match(/url\.searchParams\.get\('embed'\)==='my'&&(\/\^\\\/\(\?!cgma\\\/\)[^ ]*?\/i)\.test\(url\.pathname\)/);
+  assert.ok(rule, 'embed=my rule');
+  const re = vm.runInNewContext(rule[1]);
+  for (const path of ['/ekodimission/admin/services', '/ekodichurch/admin/care', '/mnubiz/admin/overview']) assert.ok(re.test(path), path);
+  for (const path of ['/cgma/admin/member', '/mnubiz/admin', '/a/b/admin/overview']) assert.equal(re.test(path), false, path);
   assert.match(read('workspace-admin-page.js'), /html\[data-ekodi-admin-embed="my"\] #sectionNav\.church-admin-detail-tabs,/);
 });
 

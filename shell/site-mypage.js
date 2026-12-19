@@ -10,6 +10,9 @@
 //  - 없으면 그 사이트 주소에 ?view=my 를 붙여 연다: 같은 머리글·바닥글 안에서 본문 자리에 마이페이지를 보인다.
 // 화면 표시용일 뿐 권한이 아니다. 메뉴는 서버(site-chrome/access?view=my)가 로그인 계정 권한으로 계산하고,
 // 각 관리 화면·API는 서버에서 권한을 다시 확인한다.
+// SITE-MYPAGE-PERSONAL-001 (2026-12-19 소유자 지시): 마이페이지 첫 화면은 링크 모음이 아니라 실제 내용(내 정보·내 참여 기록·
+// 참여관리 요약)을 바로 보인다. 「사이트관리」는 그 사이트의 실제 관리 메뉴 이름을 탭으로 보이고 바로 아래에 화면을 연다.
+// 허브·통합·모듈·전문기능 사이트는 사이트 마이페이지가 없다(아래 NO_MYPAGE — 서버 site-member-menu.js SITE_MYPAGE_EXCLUDED 사본).
 if(window.__EKODI_SITE_MYPAGE_BOOTED)return;
 window.__EKODI_SITE_MYPAGE_BOOTED=true;
 const PROJECT='renzehysxirjilvdxacv';
@@ -17,7 +20,7 @@ const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const SITE_ACCESS='/workspace-api/v1/site-chrome/access';
 const RESERVED=new Set(['my','auth','admin','api','shell','workspace-api','privacy','terms','checkin']);
 const ALIASES={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodilab:'ekodi-lab',lab:'ekodi-lab',cheonggye:'cheonggye-local','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
-const MEMBER_MENU_SUBJECTS=new Set(['ekodi-church','ekodimission','cgma','ekodi-biz','mnubiz','jubilee','open']);
+const NO_MYPAGE=new Set(['hub','my','space','homepage','promotion','cmpmyi','business-coop','cheonggye','stores','org','community','local-commerce','delivery','notifications','sosik','ai','modu-ai','bible','books','ekodibooks','publishing','journal','author','edu','education','learn','research','life','work','office','energy','insurance','invest','money','pay','ekodipay','trade','business','management','support','messenger','mail','live','video','meet','cloud','media','social','stats','trend','history','policy','pillars','cabinet','proposal','print','mall','ekodimall','shop','funding','experience','travel','volunteer','developer','qtin','gongbang','marketing']);
 const TAB_ALIASES={my:'my',site:'site',admin:'site',platform:'platform'};
 
 const parts=location.pathname.split('/').filter(Boolean).map(p=>p.toLowerCase());
@@ -26,6 +29,7 @@ const first=parts[0]||'';
 const ownPage=parts.length===2&&(parts[1]==='my'||parts[1]==='mypage')&&!RESERVED.has(first);
 const viewMode=!ownPage&&params.get('view')==='my'&&Boolean(first)&&!RESERVED.has(first);
 if(!ownPage&&!viewMode)return;
+if(NO_MYPAGE.has(first))return;
 // 화면이 이미 같은 구조의 마이페이지 구분 탭을 갖고 있으면(예: 상인회 /cgma/my/ — 2026-12-19 마이페이지 통일) 공통 탭을 겹쳐 그리지 않는다.
 if(document.querySelector('[data-ekodi-site-mypage-native]'))return;
 const explicitSubject=String(document.documentElement.dataset.ekodiSiteSubject||document.body?.dataset?.ekodiSiteSubject||'').trim().toLowerCase();
@@ -57,7 +61,7 @@ function loginHref(){const u=new URL('https://ekodi.kr/auth/');u.searchParams.se
 // 스타일: 일부 사이트는 보안 설정(CSP style-src)이 외부 스타일 파일을 막는다(무역·목포노회 등 2026-12-19 실화면).
 // 그래서 CSSOM(adoptedStyleSheets)으로 직접 붙인다 — CSP 와 무관하게 적용되고 네트워크 요청도 없다.
 // 원본은 shell/site-mypage.css·shell/site-admin-hub.css 이며, 아래 사본과 같은지 test/site-mypage-tabs.test.mjs 가 확인한다.
-const MYPAGE_CSS="/* SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지 구분 탭 — [마이페이지·등급] [전체관리] [사이트관리].\n   EKODI-MOBILE-COMPACT-001 준수: 좁은 여백, 한눈에 보이는 탭 버튼, 단어 단위 줄바꿈. 폭은 사이트 본문 폭을 따른다. */\n.ekodi-mypage{box-sizing:border-box;width:100%;max-width:var(--ekodi-content-width,var(--content-width,1120px));margin:12px auto;padding:0 12px;color:#172033;text-align:left}\n.ekodi-mypage[hidden],.ekodi-mypage [hidden]{display:none!important}\n.ekodi-mypage__tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:0 0 8px;border-bottom:2px solid #e4e9f1}\n.ekodi-mypage__tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:7px 14px;border:1px solid #d8e0ec;border-radius:10px;background:#fff;color:#344256;font:inherit;font-size:14px;font-weight:800;line-height:1.3;cursor:pointer;word-break:keep-all}\n.ekodi-mypage__tab:hover{background:#f2f6fc}\n.ekodi-mypage__tab[aria-selected=\"true\"]{border-color:#1f3c88;background:#1f3c88;color:#fff}\n.ekodi-mypage__tab:focus-visible,.ekodi-mypage__subtab:focus-visible,.ekodi-mypage__link:focus-visible,.ekodi-mypage__item:focus-visible{outline:3px solid #2563eb;outline-offset:2px}\n.ekodi-mypage__tab[data-ekodi-mypage-tab=\"platform\"]{border-color:#c9b6f2;color:#5b2ca0}\n.ekodi-mypage__tab[data-ekodi-mypage-tab=\"platform\"][aria-selected=\"true\"]{background:#5b2ca0;border-color:#5b2ca0;color:#fff}\n.ekodi-mypage__badge{display:inline-block;padding:1px 7px;border-radius:999px;background:#e8eefb;color:#1f3c88;font-size:12px;font-weight:800}\n.ekodi-mypage__tab[aria-selected=\"true\"] .ekodi-mypage__badge{background:rgba(255,255,255,.22);color:#fff}\n.ekodi-mypage__panel{padding:0}\n.ekodi-mypage__card{margin:0 0 10px;padding:14px;border:1px solid #d8e0ec;border-radius:12px;background:#fff}\n.ekodi-mypage__top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px}\n.ekodi-mypage__title{margin:0 0 8px;font-size:17px;line-height:1.35;word-break:keep-all}\n.ekodi-mypage__top .ekodi-mypage__title{margin:0}\n.ekodi-mypage__note{margin:6px 0 0;color:#5b6678;font-size:12px;line-height:1.45;word-break:keep-all}\n.ekodi-mypage__facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0 0 10px;font-size:14px}\n.ekodi-mypage__facts dt{color:#5b6678;font-weight:700}\n.ekodi-mypage__facts dd{margin:0;word-break:break-all}\n.ekodi-mypage__links,.ekodi-mypage__subtabs{display:flex;flex-wrap:wrap;gap:6px}\n.ekodi-mypage__subtabs{margin:0 0 8px}\n.ekodi-mypage__subtab{min-height:36px;padding:6px 12px;border:1px solid #d8e0ec;border-radius:999px;background:#fff;color:#344256;font:inherit;font-size:13px;font-weight:700;cursor:pointer;word-break:keep-all}\n.ekodi-mypage__subtab[aria-selected=\"true\"]{border-color:#5b2ca0;background:#f4efff;color:#5b2ca0}\n.ekodi-mypage__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}\n.ekodi-mypage__link,.ekodi-mypage__item{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:7px 12px;border:1px solid #d8e0ec;border-radius:9px;background:#fff;color:#1f3c88;font-size:13px;font-weight:700;line-height:1.3;text-align:center;text-decoration:none;word-break:keep-all}\n.ekodi-mypage__item{justify-content:flex-start;text-align:left}\n.ekodi-mypage__link:hover,.ekodi-mypage__item:hover{background:#eef4ff}\n.ekodi-mypage__link--primary{border-color:#1f3c88;background:#1f3c88;color:#fff}\n.ekodi-mypage__link--primary:hover{background:#18306d}\n.ekodi-mypage .ekodi-member-menu{margin:10px 0}\n.ekodi-mypage .ekodi-member-menu__tools{display:none!important}\n@media(max-width:620px){\n  .ekodi-mypage{margin:8px auto;padding:0 8px}\n  .ekodi-mypage__tabs{gap:4px;padding-bottom:6px}\n  .ekodi-mypage__tab{flex:1 1 auto;justify-content:center;min-height:44px;padding:6px 8px;font-size:13px}\n  .ekodi-mypage__card{padding:10px}\n  .ekodi-mypage__grid{grid-template-columns:1fr 1fr}\n  .ekodi-mypage__item,.ekodi-mypage__link{min-height:44px;padding:6px 8px}\n}\n.ekodi-mypage__tab--window{margin-left:auto;background:#f4f6fa}\n@media(max-width:620px){.ekodi-mypage__tab--window{margin-left:0}}\n";
+const MYPAGE_CSS="/* SITE-MYPAGE-TABS-001 (2026-12-19): 모든 사이트 마이페이지 구분 탭 — [마이페이지·등급] [사이트관리] [플랫폼관리 ↗(새 창)].\n   EKODI-MOBILE-COMPACT-001 준수: 좁은 여백, 한눈에 보이는 탭 버튼, 단어 단위 줄바꿈. 폭은 사이트 본문 폭을 따른다. */\n.ekodi-mypage{box-sizing:border-box;width:100%;max-width:var(--ekodi-content-width,var(--content-width,1120px));margin:12px auto;padding:0 12px;color:#172033;text-align:left}\n.ekodi-mypage[hidden],.ekodi-mypage [hidden]{display:none!important}\n.ekodi-mypage__tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:0 0 8px;border-bottom:2px solid #e4e9f1}\n.ekodi-mypage__tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:7px 14px;border:1px solid #d8e0ec;border-radius:10px;background:#fff;color:#344256;font:inherit;font-size:14px;font-weight:800;line-height:1.3;cursor:pointer;word-break:keep-all}\n.ekodi-mypage__tab:hover{background:#f2f6fc}\n.ekodi-mypage__tab[aria-selected=\"true\"]{border-color:#1f3c88;background:#1f3c88;color:#fff}\n.ekodi-mypage__tab:focus-visible,.ekodi-mypage__subtab:focus-visible,.ekodi-mypage__link:focus-visible,.ekodi-mypage__item:focus-visible{outline:3px solid #2563eb;outline-offset:2px}\n.ekodi-mypage__tab[data-ekodi-mypage-tab=\"platform\"]{border-color:#c9b6f2;color:#5b2ca0}\n.ekodi-mypage__tab[data-ekodi-mypage-tab=\"platform\"][aria-selected=\"true\"]{background:#5b2ca0;border-color:#5b2ca0;color:#fff}\n.ekodi-mypage__badge{display:inline-block;padding:1px 7px;border-radius:999px;background:#e8eefb;color:#1f3c88;font-size:12px;font-weight:800}\n.ekodi-mypage__tab[aria-selected=\"true\"] .ekodi-mypage__badge{background:rgba(255,255,255,.22);color:#fff}\n.ekodi-mypage__panel{padding:0}\n.ekodi-mypage__card{margin:0 0 10px;padding:14px;border:1px solid #d8e0ec;border-radius:12px;background:#fff}\n.ekodi-mypage__top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px}\n.ekodi-mypage__title{margin:0 0 8px;font-size:17px;line-height:1.35;word-break:keep-all}\n.ekodi-mypage__top .ekodi-mypage__title{margin:0}\n.ekodi-mypage__note{margin:6px 0 0;color:#5b6678;font-size:12px;line-height:1.45;word-break:keep-all}\n.ekodi-mypage__facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0 0 10px;font-size:14px}\n.ekodi-mypage__facts dt{color:#5b6678;font-weight:700}\n.ekodi-mypage__facts dd{margin:0;word-break:break-all}\n.ekodi-mypage__links,.ekodi-mypage__subtabs{display:flex;flex-wrap:wrap;gap:6px}\n.ekodi-mypage__subtabs{margin:0 0 8px}\n.ekodi-mypage__subtab{min-height:36px;padding:6px 12px;border:1px solid #d8e0ec;border-radius:999px;background:#fff;color:#344256;font:inherit;font-size:13px;font-weight:700;cursor:pointer;word-break:keep-all}\n.ekodi-mypage__subtab[aria-selected=\"true\"]{border-color:#5b2ca0;background:#f4efff;color:#5b2ca0}\n.ekodi-mypage__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}\n.ekodi-mypage__link,.ekodi-mypage__item{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:7px 12px;border:1px solid #d8e0ec;border-radius:9px;background:#fff;color:#1f3c88;font-size:13px;font-weight:700;line-height:1.3;text-align:center;text-decoration:none;word-break:keep-all}\n.ekodi-mypage__item{justify-content:flex-start;text-align:left}\n.ekodi-mypage__link:hover,.ekodi-mypage__item:hover{background:#eef4ff}\n.ekodi-mypage__link--primary{border-color:#1f3c88;background:#1f3c88;color:#fff}\n.ekodi-mypage__link--primary:hover{background:#18306d}\n.ekodi-mypage .ekodi-member-menu{margin:10px 0}\n.ekodi-mypage .ekodi-member-menu__tools{display:none!important}\n@media(max-width:620px){\n  .ekodi-mypage{margin:8px auto;padding:0 8px}\n  .ekodi-mypage__tabs{gap:4px;padding-bottom:6px}\n  .ekodi-mypage__tab{flex:1 1 auto;justify-content:center;min-height:44px;padding:6px 8px;font-size:13px}\n  .ekodi-mypage__card{padding:10px}\n  .ekodi-mypage__grid{grid-template-columns:1fr 1fr}\n  .ekodi-mypage__item,.ekodi-mypage__link{min-height:44px;padding:6px 8px}\n}\n.ekodi-mypage__tab--window{margin-left:auto;background:#f4f6fa}\n@media(max-width:620px){.ekodi-mypage__tab--window{margin-left:0}}\n\n/* SITE-MYPAGE-PERSONAL-001 (2026-12-19): 첫 화면 실제 내용(내 정보·내 참여 기록·참여관리 요약)과 휴대폰 한 줄 탭. */\n.ekodi-mypage__more{margin-left:auto;color:#1f3c88;font-size:13px;font-weight:700;text-decoration:none;word-break:keep-all}\n.ekodi-mypage__more:hover{text-decoration:underline}\nbutton.ekodi-mypage__more{min-height:34px;padding:5px 11px;border:1px solid #1f3c88;border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}\nbutton.ekodi-mypage__more:hover{background:#eef4ff;text-decoration:none}\n.ekodi-mypage__summary{margin:0 0 6px;color:#1f3c88;font-size:14px;font-weight:800;word-break:keep-all}\n.ekodi-mypage__sub{margin:10px 0 4px;color:#5b6678;font-size:13px;font-weight:800}\n.ekodi-mypage__list{margin:0;padding:0;list-style:none;border-top:1px solid #eef1f6}\n.ekodi-mypage__list li{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:7px 2px;border-bottom:1px solid #eef1f6;font-size:13.5px;line-height:1.4}\n.ekodi-mypage__list li.ekodi-mypage__empty{display:block;color:#5b6678;font-size:13px}\n.ekodi-mypage__when{color:#5b6678;font-variant-numeric:tabular-nums;white-space:nowrap}\n.ekodi-mypage__what{min-width:0;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}\n.ekodi-mypage__state{padding:1px 8px;border-radius:999px;background:#eef4ff;color:#1f3c88;font-size:12px;font-weight:800;white-space:nowrap}\n.ekodi-mypage__state[data-state=\"pending\"]{background:#fff4dc;color:#8a5300}\n.ekodi-mypage__state[data-state=\"absent\"]{background:#fdecec;color:#a12626}\n@media(max-width:620px){\n  .ekodi-mypage__tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}\n  .ekodi-mypage__tabs::-webkit-scrollbar{display:none}\n  .ekodi-mypage__tab{flex:0 1 auto;min-width:0;padding:6px 7px;font-size:12.5px;white-space:nowrap;gap:4px}\n  .ekodi-mypage__tab[data-ekodi-mypage-tab=\"my\"]{flex:1 1 auto}\n  .ekodi-mypage__tab-site{display:none}\n  .ekodi-mypage__badge{padding:1px 5px;font-size:10.5px}\n  .ekodi-mypage__list li{grid-template-columns:minmax(0,1fr) auto}\n  .ekodi-mypage__when{grid-column:1/-1;font-size:12px}\n}\n";
 const HUB_CSS="/* SITE-ADMIN-HUB-001: 마이페이지 「관리」 탭의 사이트관리 메뉴 (EKODI-MOBILE-COMPACT-001: 좁은 여백·탭 버튼·단어 단위 줄바꿈) */\n.ekodi-admin-hub{display:grid;gap:8px;margin:4px 0 0;text-align:left;color:#172033}\n.ekodi-admin-hub[hidden]{display:none!important}\n.ekodi-admin-hub__top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}\n.ekodi-admin-hub__title{font-size:16px;font-weight:800;word-break:keep-all}\n.ekodi-admin-hub__platform{color:#5b2ca0;font-size:13px;font-weight:700;text-decoration:none;word-break:keep-all}\n.ekodi-admin-hub__groups,.ekodi-admin-hub__items{display:flex;flex-wrap:wrap;gap:6px}\n.ekodi-admin-hub__items[hidden]{display:none!important}\n.ekodi-admin-hub__group,.ekodi-admin-hub__item{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 12px;border:1px solid #d4dbe6;border-radius:10px;background:#fff;color:#22324a;font:inherit;font-size:13px;font-weight:750;line-height:1.25;cursor:pointer;word-break:keep-all}\n.ekodi-admin-hub__group[aria-selected=\"true\"]{background:#1f3c88;border-color:#1f3c88;color:#fff}\n.ekodi-admin-hub__items{padding:6px;border-radius:10px;background:#f2f5fa}\n.ekodi-admin-hub__item{min-height:34px;padding:5px 10px;font-size:12.5px;background:#fff}\n.ekodi-admin-hub__item[aria-selected=\"true\"]{border-color:#1f3c88;color:#1f3c88;box-shadow:inset 0 -2px 0 #1f3c88}\n.ekodi-admin-hub__group:focus-visible,.ekodi-admin-hub__item:focus-visible{outline:3px solid #2563eb;outline-offset:2px}\n.ekodi-admin-hub__frame{display:block;width:100%;min-height:520px;height:720px;border:1px solid #e1e6ee;border-radius:12px;background:#fff}\n.ekodi-admin-hub__frame[hidden]{display:none!important}\n.ekodi-admin-hub__note{margin:0;color:#667085;font-size:12px;word-break:keep-all}\n@media(max-width:620px){.ekodi-admin-hub{gap:6px}.ekodi-admin-hub__group{flex:1 1 calc(33% - 6px);min-height:42px;padding:6px 6px}.ekodi-admin-hub__item{flex:1 1 calc(50% - 6px);min-height:40px}.ekodi-admin-hub__frame{border-radius:8px;min-height:480px}}\n";
 function ensureStyle(){
   if(window.__EKODI_SITE_MYPAGE_STYLED)return;window.__EKODI_SITE_MYPAGE_STYLED=true;
@@ -68,7 +72,7 @@ function ensureStyle(){
       return;
     }
   }catch{}
-  const css=document.createElement('link');css.rel='stylesheet';css.href='/shell/site-mypage.css?v=20261219-3';css.dataset.ekodiSiteMypageStyle='v1';
+  const css=document.createElement('link');css.rel='stylesheet';css.href='/shell/site-mypage.css?v=20261219-4';css.dataset.ekodiSiteMypageStyle='v1';
   (document.head||document.documentElement).append(css);
   if(!document.querySelector('link[href^="/shell/site-admin-hub.css"]')){const hub=document.createElement('link');hub.rel='stylesheet';hub.href='/shell/site-admin-hub.css?v=20261219-1';hub.dataset.ekodiSiteMypageStyle='hub';(document.head||document.documentElement).append(hub);}
 }
@@ -176,33 +180,97 @@ function restorePageTab(){
 }
 window.addEventListener('ekodi:site-admin-hub',()=>setTimeout(hidePageAdminTab,0));
 
+// 날짜·시각은 한국 시간으로 보인다.
+function when(v){try{const d=new Date(v);if(Number.isNaN(d.getTime()))return '';return d.toLocaleString(isEn()?'en-US':'ko-KR',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'});}catch{return '';}}
+function day(v){try{const d=new Date(v);if(Number.isNaN(d.getTime()))return '';return d.toLocaleDateString(isEn()?'en-US':'ko-KR',{year:'numeric',month:'long',day:'numeric',timeZone:'Asia/Seoul'});}catch{return '';}}
+// rows: [시각, 제목, 상태, 상태 구분값]
+function rowList(rows,empty){
+  const ul=el('ul','ekodi-mypage__list');
+  if(!rows.length){ul.append(el('li','ekodi-mypage__empty',empty));return ul;}
+  for(const [t,what,label,kind] of rows){
+    const li=el('li');li.append(el('span','ekodi-mypage__when',t||'—'),el('span','ekodi-mypage__what',String(what||T('이름 없는 모임','Untitled'))));
+    if(label){const st=el('span','ekodi-mypage__state',label);if(kind)st.dataset.state=kind;li.append(st);}
+    ul.append(li);
+  }
+  return ul;
+}
+function cardHead(card,title,action){const top=el('div','ekodi-mypage__top');top.append(el('h2','ekodi-mypage__title',title));if(action)top.append(action);card.append(top);}
+async function presence(tenant,query,token){
+  try{const r=await fetch('/checkin/api?tenant='+encodeURIComponent(tenant)+query,{headers:{authorization:'Bearer '+token,accept:'application/json'},cache:'no-store',credentials:'omit'});
+    return {status:r.status,data:r.ok?await r.json():null};}catch{return {status:0,data:null};}
+}
+const ATTEND={present:T('출석','Present'),late:T('지각','Late'),excused:T('공결','Excused'),absent:T('결석','Absent')};
+const REQUEST={pending:T('승인 대기','Pending'),linked:T('승인됨','Approved'),discarded:T('반려','Declined')};
+// 「사이트관리」 탭의 특정 메뉴(예: 참여관리)를 바로 연다.
+function openSiteItem(key){
+  if(!state||state.tabButtons.site.hidden)return;
+  try{const next=new URL(location.href);next.searchParams.set('admin',key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
+  select('site',true);
+  const hub=state.panels.site.querySelector('[data-ekodi-site-admin-hub]');
+  try{hub?.__ekodiHubOpenKey?.(key);}catch{}
+  try{root.scrollIntoView({block:'start',behavior:'smooth'});}catch{}
+}
+// 내 참여 기록(모든 회원)·참여관리 요약(그 사이트 관리자·최고관리자). 숫자와 목록은 서버(Presence)가 로그인 계정 권한으로만 계산한다.
+async function renderParticipation(host,part,s,manager){
+  const token=s.access_token;
+  const [mine,over]=await Promise.all([presence(part.tenant,'&mine=1',token),manager?presence(part.tenant,'&overview=1',token):Promise.resolve({status:0,data:null})]);
+  if(!host.isConnected)return;
+  host.replaceChildren();
+  const year=new Date().getFullYear();
+  const card=el('section','ekodi-mypage__card');card.dataset.ekodiMypageCard='participation';
+  cardHead(card,T('내 참여 기록','My participation'),link(T('QR로 출석하기','Check in with QR'),'/checkin?site='+encodeURIComponent(part.site),'ekodi-mypage__more'));
+  if(mine.status===200&&mine.data){
+    const a=Array.isArray(mine.data.attendances)?mine.data.attendances:[];
+    const r=Array.isArray(mine.data.requests)?mine.data.requests:[];
+    const pending=r.filter(x=>x?.state==='pending');
+    card.append(el('p','ekodi-mypage__summary',T(year+'년 참여 '+a.filter(x=>new Date(x.starts_at).getFullYear()===year).length+'회 · 승인 대기 '+pending.length+'건',year+': '+a.filter(x=>new Date(x.starts_at).getFullYear()===year).length+' attended · '+pending.length+' pending')));
+    if(pending.length){card.append(el('h3','ekodi-mypage__sub',T('승인 대기','Waiting for approval')));card.append(rowList(pending.slice(0,5).map(x=>[when(x.at),x.title,REQUEST.pending,'pending']),''));}
+    card.append(el('h3','ekodi-mypage__sub',T('최근 참여','Recent')));
+    card.append(rowList(a.slice(0,8).map(x=>[when(x.starts_at),x.title,ATTEND[x.status]||String(x.status||''),x.status]),T('아직 승인된 참여 기록이 없습니다. 모임에서 QR로 출석하면 관리자 승인 후 여기에 쌓입니다.','No approved attendance yet.')));
+  }else card.append(el('p','ekodi-mypage__note',mine.status===401?T('로그인이 만료되었습니다. 다시 로그인하면 참여 기록이 보입니다.','Your session expired. Sign in again to see your records.'):T('참여 기록을 지금 불러오지 못했습니다. 잠시 후 다시 열어 주세요.','Could not load your records right now.')));
+  host.append(card);
+  if(!manager||over.status!==200||!over.data)return;
+  const open=Array.isArray(over.data.open)?over.data.open:[];
+  const recent=(Array.isArray(over.data.recent)?over.data.recent:[]).filter(x=>!open.some(o=>o.id===x.id));
+  const m=el('section','ekodi-mypage__card');m.dataset.ekodiMypageCard='participation-manage';
+  let action=null;
+  if(state&&!state.tabButtons.site.hidden){action=el('button','ekodi-mypage__more',T('참여관리 열기','Open attendance'));action.type='button';action.addEventListener('click',()=>openSiteItem('checkin'));}
+  cardHead(m,T('참여관리 요약','Attendance overview'),action);
+  m.append(el('p','ekodi-mypage__summary',T('열린 모임 '+open.length+'개 · 승인 대기 '+Number(over.data.pending_total||0)+'건',open.length+' open · '+Number(over.data.pending_total||0)+' pending')));
+  const count=x=>T('출석 '+Number(x.attended||0)+'명'+(Number(x.pending||0)?' · 대기 '+Number(x.pending)+'건':''),Number(x.attended||0)+' in'+(Number(x.pending||0)?' · '+Number(x.pending)+' pending':''));
+  m.append(el('h3','ekodi-mypage__sub',T('열린 모임','Open sessions')));
+  m.append(rowList(open.slice(0,6).map(x=>[when(x.starts_at),x.title,count(x),Number(x.pending||0)?'pending':'']),T('지금 열린 모임이 없습니다.','No open sessions.')));
+  if(recent.length){m.append(el('h3','ekodi-mypage__sub',T('최근 60일 모임','Last 60 days')));m.append(rowList(recent.slice(0,6).map(x=>[when(x.starts_at),x.title,count(x),'']),''));}
+  host.append(m);
+}
 function renderMy(data,s){
   const p=state.panels.my;p.replaceChildren();
   if(ownPage)return;
   const my=data?.myPage||{};
-  const card=el('section','ekodi-mypage__card');
+  const u=s?.user||{};
+  const card=el('section','ekodi-mypage__card');card.dataset.ekodiMypageCard='account';
   // 이름: 서버가 확인한 계정 이름 → 세션 정보 → 이메일 앞부분(실화면에서 '에코디 회원'으로만 보이던 문제 보완).
-  const meta=s?.user?.user_metadata||{};
-  const name=String(my.displayName||meta.display_name||meta.full_name||meta.name||meta.nickname||String(s?.user?.email||'').split('@')[0]||'').trim()||T('에코디 회원','EKODI member');
-  card.append(el('h2','ekodi-mypage__title',T('내 정보','My account')));
+  const meta=u.user_metadata||{};
+  const name=String(my.displayName||meta.display_name||meta.full_name||meta.name||meta.nickname||String(u.email||'').split('@')[0]||'').trim()||T('에코디 회원','EKODI member');
+  cardHead(card,T('내 정보','My account'),link(T('계정·프로필 관리','Account & profile'),'/my/','ekodi-mypage__more'));
   const dl=el('dl','ekodi-mypage__facts');
-  const fact=(k,v)=>{dl.append(el('dt','',k),el('dd','',v));};
+  const fact=(k,v)=>{if(v)dl.append(el('dt','',k),el('dd','',v));};
   fact(T('이름','Name'),name);
-  if(s?.user?.email)fact(T('계정','Account'),String(s.user.email));
+  fact(T('계정','Account'),String(u.email||''));
   fact(T('이 사이트 등급','Role on this site'),String(my.roleLabel||T('회원','Member')));
+  fact(T('가입일','Joined'),day(u.created_at));
+  fact(T('최근 로그인','Last sign-in'),when(u.last_sign_in_at));
   card.append(dl);
-  const links=el('div','ekodi-mypage__links');
-  links.append(link(T('내 계정·프로필 관리','Account & profile'),'/my/'));
-  links.append(link(T('사이트 홈으로','Site home'),'/'+first+'/'));
-  card.append(links);
   p.append(card);
-  // 회원 전용메뉴·참여현황(등록된 사이트): 공통 모듈 /shell/site-member-menu.js 가 서버 권한으로 그린다.
-  if(MEMBER_MENU_SUBJECTS.has(subject)){
-    const host=el('section','ekodi-member-menu');host.dataset.ekodiSiteMemberMenu=subject;p.append(host);
-    loadScript('/shell/site-member-menu.js','memberMenu');
+  // 참여 모듈을 쓰는 사이트: 내 참여 기록(과 관리자는 참여관리 요약)을 첫 화면에 바로 보인다.
+  const part=my.participation;
+  if(part&&typeof part.tenant==='string'&&typeof part.site==='string'&&s?.access_token){
+    const host=el('div','ekodi-mypage__participation');host.dataset.ekodiMypageParticipation=part.site;
+    const wait=el('section','ekodi-mypage__card');wait.append(el('p','ekodi-mypage__note',T('참여 기록을 불러오는 중입니다…','Loading your records…')));host.append(wait);
+    p.append(host);
+    renderParticipation(host,part,s,my.canManage===true||data?.platformAdmin===true).catch(()=>{});
   }
-  const hint=el('p','ekodi-mypage__note',T('이 사이트에서 맡은 관리 메뉴는 위의 구분 탭에서 바로 엽니다.','Management menus for this site open from the tabs above.'));
-  if(data?.adminHub||data?.platformMenu)p.append(hint);
+  if(data?.adminHub)p.append(el('p','ekodi-mypage__note',T('이 사이트의 관리 메뉴는 위 「사이트관리」를 누르면 바로 아래에 탭으로 열립니다.','Site admin menus open as tabs right below when you press “Site admin” above.')));
 }
 // 플랫폼관리: 최고관리자에게만 보이고, 누르면 플랫폼 관리자 화면(최고관리자 인증을 이어받아)을 새 창으로 연다.
 function renderPlatform(data){
@@ -215,7 +283,7 @@ function renderSite(data){
   if(!has)return;
   let host=adoptPageAdminHub();
   if(!host){host=el('section','ekodi-admin-hub');host.dataset.ekodiSiteAdminHub=subject;state.panels.site.append(host);}
-  loadScript('/shell/site-admin-hub.js?v=20261219-1','adminHub');
+  loadScript('/shell/site-admin-hub.js?v=20261219-2','adminHub');
 }
 const loaded=new Set();
 function loadScript(src,key){
@@ -228,7 +296,10 @@ function labels(data){
   const my=data?.myPage||{};
   const site=String(my.label||'').trim()||siteNameFallback();
   const role=String(my.roleLabel||T('회원','Member'));
-  const b=state.tabButtons.my;const name=el('span','ekodi-mypage__tab-name',(site?site+' ':'')+T('마이페이지','My page'));
+  const b=state.tabButtons.my;const name=el('span','ekodi-mypage__tab-name');
+  // 휴대폰에서는 세 버튼이 한 줄에 들어가도록 사이트 이름을 숨기고 「마이페이지 · 등급」만 보인다(CSS).
+  if(site)name.append(el('span','ekodi-mypage__tab-site',site+' '));
+  name.append(T('마이페이지','My page'));
   // 등급 배지는 로그인해 서버가 확인한 뒤에만 보인다.
   if(data){b.replaceChildren(name,el('span','ekodi-mypage__badge',role));b.setAttribute('aria-label',(site?site+' ':'')+T('마이페이지','My page')+' · '+role);}
   else{b.replaceChildren(name);b.setAttribute('aria-label',(site?site+' ':'')+T('마이페이지','My page'));}
@@ -263,7 +334,7 @@ async function run(){
   select(wanted,false);
   try{window.dispatchEvent(new CustomEvent('ekodi:site-mypage',{detail:{subject,platform:!state.tabButtons.platform.hidden,site:!state.tabButtons.site.hidden,role:data?.myPage?.role||''}}));}catch{}
 }
-window.EKODISiteMypage=Object.freeze({version:'2026-12-19.v2',select:id=>select(TAB_ALIASES[id]||'my',true),refresh:()=>{lastKey='';run();}});
+window.EKODISiteMypage=Object.freeze({version:'2026-12-19.v3',select:id=>select(TAB_ALIASES[id]||'my',true),refresh:()=>{lastKey='';run();}});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 window.addEventListener('storage',e=>{if(!e.key||TOKEN_KEY.test(e.key)){lastKey='';run();}});
 window.addEventListener('ekodi:auth-state',e=>{if(e?.detail?.source==='site-mypage')return;lastKey='';run();});

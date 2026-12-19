@@ -103,6 +103,8 @@ function mount(host,data){
   if(panel&&window.MutationObserver){const mo=new MutationObserver(()=>{if(!panel.hidden&&!frame.getAttribute('src')&&first&&!first.top)highlight(first,true);});mo.observe(panel,{attributes:true,attributeFilter:['hidden']});}
   // 마이페이지 「사이트관리」 탭을 누르면 그 순간 바로 아래에 첫 화면을 연다(탭으로 옮겨진 뒤에도).
   host.__ekodiHubOpenFirst=()=>{if(!frame.getAttribute('src')&&first&&!first.top)highlight(first,true);};
+  // SITE-MYPAGE-PERSONAL-001: 마이페이지 첫 화면의 「참여관리 열기」처럼 특정 메뉴를 바로 연다.
+  host.__ekodiHubOpenKey=key=>{const hit=all.find(i=>i.key===key);if(hit)open(hit);};
   announce(subject,all.length,data);
 }
 

@@ -7,6 +7,7 @@
 // 이 모듈은 메뉴 모양만 정한다(권한을 주지 않는다). 각 목적지 화면·API가 서버에서 권한을 다시 확인한다.
 import { CHURCH_ADMIN_MENU } from './church-admin-navigation.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminCan, normalizeTenantAdminRole } from './tenant-admin-policy.js';
+import { CHECKIN_SITES, CHECKIN_SUBJECT_SITE } from './checkin-route.js';
 
 export const SITE_MEMBER_MENU_VERSION = '2026-12-12.v1';
 export const PLATFORM_ADMIN_HOME = '/admin/';
@@ -142,12 +143,40 @@ const OWN_MY_PAGES = Object.freeze({ 'ekodi-church': '/ekodichurch/my/', ekodimi
 export const NO_TRAILING_SLASH = new Set(['stats', 'trend', 'history', 'hub', 'trade', 'promotion']);
 const RESERVED_FIRST = new Set(['', 'my', 'auth', 'admin', 'api', 'shell', 'workspace-api', 'privacy', 'terms', 'checkin']);
 
+// SITE-MYPAGE-PERSONAL-001 (2026-12-19 소유자 지시): 마이페이지는 회원·운영진이 있는 단위 사이트(교회·선교회·상인회·
+// 동문회·협동조합·매장·단체 등)에만 둔다. 여러 사이트를 모으는 허브·통합 사이트와, 기능 하나를 제공하는 모듈·전문기능
+// 사이트는 사이트 마이페이지가 없다 — 로그인 이름은 통합 계정 화면(/my/)으로 가고, 사이트 마이페이지 탭도 붙지 않는다.
+// (자체 화면 /{사이트}/my 가 있는 기능 사이트(투자·공방)는 그 화면을 그대로 쓴다.)
+// 화면 사본: shell/site-mypage.js·shell/unified-user-auth.js·site-member-menu-guarantee.js — 같은 목록인지 테스트가 확인한다.
+// 처음 보는 사이트(새 고객 사이트)는 기본으로 마이페이지가 있다.
+export const SITE_MYPAGE_EXCLUDED = Object.freeze({
+  // 허브·통합: 여러 사이트·서비스를 모아 보여 주는 곳
+  hub: 'hub', my: 'hub', space: 'hub', homepage: 'hub', promotion: 'hub', cmpmyi: 'hub', 'business-coop': 'hub', cheonggye: 'hub',
+  stores: 'hub', org: 'hub', community: 'hub', 'local-commerce': 'hub', delivery: 'hub', notifications: 'hub', sosik: 'hub',
+  // 모듈·전문기능: 기능 하나를 제공하는 서비스 사이트
+  ai: 'module', 'modu-ai': 'module', bible: 'module', books: 'module', ekodibooks: 'module', publishing: 'module', journal: 'module',
+  author: 'module', edu: 'module', education: 'module', learn: 'module', research: 'module', life: 'module', work: 'module',
+  office: 'module', energy: 'module', insurance: 'module', invest: 'module', money: 'module', pay: 'module', ekodipay: 'module',
+  trade: 'module', business: 'module', management: 'module', support: 'module', messenger: 'module', mail: 'module', live: 'module',
+  video: 'module', meet: 'module', cloud: 'module', media: 'module', social: 'module', stats: 'module', trend: 'module',
+  history: 'module', policy: 'module', pillars: 'module', cabinet: 'module', proposal: 'module', print: 'module', mall: 'module',
+  ekodimall: 'module', shop: 'module', funding: 'module', experience: 'module', travel: 'module', volunteer: 'module',
+  developer: 'module', qtin: 'module', gongbang: 'module', marketing: 'module',
+});
+const EXCLUDED_SUBJECT_ALIASES = Object.freeze({ 'cheonggye-local': 'cheonggye' });
+export function siteHasMyPage(value = '') {
+  const key = String(value || '').trim().toLowerCase();
+  if (!key) return false;
+  return !Object.hasOwn(SITE_MYPAGE_EXCLUDED, EXCLUDED_SUBJECT_ALIASES[key] || key);
+}
+
 export function siteMyPageUrl(subject, canonicalPath = '') {
   const raw = String(subject || '').trim().toLowerCase();
   const own = OWN_MY_PAGES[siteMemberSubject(raw) || raw];
   if (own) return own;
   const path = String(canonicalPath || '').trim();
   const first = path.split('/').filter(Boolean)[0]?.toLowerCase() || '';
+  if (!siteHasMyPage(raw) || (first && !siteHasMyPage(first))) return '/my/';
   if (!path.startsWith('/') || path.startsWith('//') || RESERVED_FIRST.has(first) || !/^\/[a-z0-9][a-z0-9/_-]*$/i.test(path)) return '/my/';
   const base = path.replace(/\/+$/, '');
   // 끝에 / 없는 주소가 정식인 사이트는 그대로 쓴다(/promotion/ 은 이동하며 ?view=my 를 잃는다 — 2026-12-19 실주소 확인).
@@ -169,7 +198,28 @@ export function siteRoleLabel(role = '', { platformAdmin = false } = {}) {
 
 // 전용 관리 탭이 등록되지 않은 사이트의 사이트관리: 그 사이트 관리자 화면(공통메뉴)을 탭 바로 아래 같은 출처 프레임으로 연다.
 // 상인회·비즈처럼 전용메뉴가 등록된 사이트는 그 전용메뉴도 탭으로 보인다.
-export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = false, canManage = false, adminRoot = '', label = '' } = {}) {
+// SITE-MYPAGE-PERSONAL-001 (2026-12-19 소유자 지시): 「사이트관리」를 누르면 바로 아래에 그 사이트의 실제 관리 메뉴 이름이
+// 탭으로 보이고, 탭을 누르면 그 아래에 화면이 열린다(관리자 화면 하나만 두던 방식 대체).
+// 공통 사이트 관리자 화면(/{사이트}/admin/{메뉴}, workspace-admin-page.js)의 메뉴·필요 권한과 같다 — 테스트가 그 화면의
+// SECTION_CAPABILITY 와 어긋나지 않는지 확인한다. 각 화면은 같은 출처 프레임(?embed=my)에서 본문만 열린다.
+const ws = (key, label, capability) => Object.freeze({ key, label, capability });
+export const WORKSPACE_ADMIN_MY_GROUPS = Object.freeze([
+  Object.freeze({ id: 'operations', label: '운영', items: Object.freeze([ws('overview', '운영 홈', 'dashboard'), ws('work', '업무', 'operations'), ws('confirmations', '지급 · 수령 확인', 'confirmations')]) }),
+  Object.freeze({ id: 'communication', label: '소통 · 홍보', items: Object.freeze([ws('publishing', '채널관리', 'marketing'), ws('marketing', '마케팅 AI', 'marketing'), ws('mail', '메일', 'connections'), ws('languages', '다국어 번역 · 게시', 'language')]) }),
+  Object.freeze({ id: 'management', label: '재무 · 문서', items: Object.freeze([ws('finance', '재무', 'finance'), ws('edocs', '전자문서 · 서명', 'access'), ws('documents', '문서함', 'access')]) }),
+  Object.freeze({ id: 'settings', label: '사이트 설정', items: Object.freeze([ws('services', '서비스설정', 'site'), ws('chrome', '헤더 · 푸터', 'site'), ws('design', '사이트 디자인', 'site'), ws('members', '사용자 · 권한', 'access'), ws('status', '운영 상태', 'logs'), ws('records', '변경 · 감사 기록', 'reports')]) }),
+]);
+// 참여(QR 출석) 모듈을 쓰는 사이트: 마이페이지 첫 화면에 내 참여 기록, 사이트관리에 참여관리(QR·승인) 탭.
+export function siteParticipation(subject = '') {
+  const key = CHECKIN_SUBJECT_SITE[siteMemberSubject(subject)] || '';
+  const site = key ? CHECKIN_SITES[key] : null;
+  return site ? Object.freeze({ site: key, tenant: site.tenant, name: site.name }) : null;
+}
+const capable = (role, capabilityKey) => { const capability = TENANT_ADMIN_CAPABILITIES[capabilityKey]; return Boolean(capability) && tenantAdminCan(role, capability); };
+const SINGLE_ADMIN_ROOT = /^\/[a-z0-9][a-z0-9-]{0,60}\/admin$/i;
+// 전용 관리 탭이 등록되지 않은 사이트의 사이트관리. workspaceAdmin: 그 사이트 관리자 화면이 공통 사이트 관리자 화면일 때
+// (site-chrome 의 활성 테넌트) 메뉴별 탭을 만든다. 아니면 그 사이트 관리자 화면 하나를 연다.
+export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = false, canManage = false, adminRoot = '', label = '', workspaceAdmin = false } = {}) {
   const registered = siteAdminHubMenu(subject, { role, platformAdmin });
   if (registered) return registered;
   const key = siteMemberSubject(subject) || String(subject || '').trim().toLowerCase();
@@ -178,12 +228,25 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
   if (!(platformAdmin || canManage) || !root.startsWith('/') || root.startsWith('//') || !/\/admin\/?$/.test(root)) return null;
   const site = SITE_MEMBER_MENUS[siteMemberSubject(subject)];
   const roleForMenu = effectiveRole || 'tenant_admin';
+  const base = root.replace(/\/+$/, '');
+  const sections = workspaceAdmin && SINGLE_ADMIN_ROOT.test(base);
+  const embedHref = (href) => (sections && href.startsWith(base + '/') && !href.includes('?') ? `${href}?embed=my` : href);
   // 자체 마이페이지가 전용 업무 탭을 이미 가진 사이트(상인회)는 중복하지 않고 관리자 화면만 둔다.
   const dedicated = (OWN_MY_PAGES[siteMemberSubject(subject)] ? [] : (site?.groups || [])).map((g) => ({ id: g.id, label: g.label, items: g.items
-    .filter((i) => { const capability = TENANT_ADMIN_CAPABILITIES[i.capability]; return Boolean(capability) && tenantAdminCan(roleForMenu, capability); })
-    .map((i) => ({ key: i.key, label: i.label, href: i.href, top: false })) })).filter((g) => g.items.length);
-  const base = root.replace(/\/+$/, '');
-  const groups = [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: base, top: false }] }, ...dedicated];
+    .filter((i) => capable(roleForMenu, i.capability))
+    .map((i) => ({ key: i.key, label: i.label, href: embedHref(i.href), top: false })) })).filter((g) => g.items.length);
+  const taken = new Set(dedicated.flatMap((g) => g.items.map((i) => i.key)));
+  const common = sections
+    ? WORKSPACE_ADMIN_MY_GROUPS.map((g) => ({ id: g.id, label: g.label, items: g.items
+      .filter((i) => !taken.has(i.key) && capable(roleForMenu, i.capability))
+      .map((i) => ({ key: i.key, label: i.label, href: `${base}/${i.key}?embed=my`, top: false })) })).filter((g) => g.items.length)
+    : [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: base, top: false }] }];
+  const participation = OWN_MY_PAGES[siteMemberSubject(subject)] ? null : siteParticipation(subject);
+  const checkin = participation && (platformAdmin || capable(roleForMenu, 'attendance') || capable(roleForMenu, 'memberRoster'))
+    ? [{ id: 'participation', label: '참여관리', items: [{ key: 'checkin', label: '참여관리 · QR출석', href: `/checkin/manage?site=${participation.site}&embed=1`, top: false }] }]
+    : [];
+  const [first, ...rest] = common;
+  const groups = [...(first ? [first] : []), ...dedicated, ...checkin, ...rest];
   return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label: label || site?.label || '', role: roleForMenu, commonHref: null, groups });
 }
 
