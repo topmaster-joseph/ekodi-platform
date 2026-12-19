@@ -93,3 +93,7 @@
 .cgma-store-table tr.edit input,.cgma-store-table tr.edit select{min-height:26px;padding:1px 5px;font-size:12px;border:1px solid #d0d5dd;border-radius:5px;min-width:70px}
 .cgma-store-table .manage button{min-height:24px;padding:0 8px;font-size:12px;margin-left:2px}
 .cgma-store-tools .chip.member b{color:inherit}
+
+/* 2026-12-19: 비고는 ‘수정’을 누른 동안에만, 승인 대기 줄에 대표자명 */
+.cgma-member:not(.notes-open) .cgma-member-table .note{display:none}
+.cgma-member-pending .rep{flex:0 0 auto;font-weight:700;color:#174837;white-space:nowrap}
