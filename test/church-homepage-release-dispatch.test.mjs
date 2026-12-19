@@ -161,7 +161,9 @@ test('guarded Church Pages promotion requires translated account controls for al
     `"'로그아웃':{en:'Sign out'" church/church-i18n.js`,
     `"add('로그인'," church/church-i18n-extended.js`,
     `"add('로그아웃'," church/church-i18n-extended.js`,
-    `"name.textContent = '마이페이지'" church/church-account-header.js`
+    `"name.dataset.ekodiUserContent = ''" church/church-account-header.js`,
+    `"signed.append(name, logout);" church/church-account-header.js`,
+    `'data-ekodi-newsletter-panel="church"' church/my/index.html`
   ])assert.ok(w.includes(marker),'missing reviewed Church source release guard: '+marker);
   assert.match(w,/window\.__EKODI_CHURCH_RENDERED_TEXT__/);
   assert.doesNotMatch(w,/body:clone\.innerText/);
