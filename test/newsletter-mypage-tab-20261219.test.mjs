@@ -42,7 +42,7 @@ test('my API lists published issues of the site and marks only issues actually s
 });
 
 test('church and mission headers lose the 소식지 button; the mypage panel is drawn by the embed script', () => {
-  assert.deepEqual([...NEWSLETTER_IN_MYPAGE], ['ekodichurch', 'ekodimission']);
+  assert.deepEqual([...NEWSLETTER_IN_MYPAGE], ['ekodichurch', 'ekodimission', 'cgma'], '마이페이지가 있는 공개 소식지 사이트 모두(허브 제외)');
   const js = embedScript();
   assert.doesNotThrow(() => new Function(js));
   assert.match(js, /var nav=kind==='public'&&IN_MY\.indexOf\(seg\)>=0\?null:/);

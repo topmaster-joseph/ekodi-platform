@@ -58,3 +58,15 @@ test('경영동문회 「회원 공간」 링크는 모두 마이페이지 회�
   assert.equal((page.match(/href="\/mnubiz\/\?view=my&amp;member=profile"/g) || []).length, 4);
   assert.match(read('shell/site-mypage.js'), /searchParams\.get\('member'\)\|\|String\(location\.hash\|\|''\)\.replace\(\/\^#\(\?:mb-\)\?\/,''\)/, '#mb-directory 같은 예전 주소도 그 탭으로');
 });
+
+// SITE-HEADER-USER-001 (소유자 2026-12-20, 교회 머리글과 같게) · LANG-KO-EN-001 · 소식지 마이페이지 패널
+test('site headers read 사용자명(링크 없음) · 마이페이지 · 로그아웃, KO·EN buttons, and the mypage newsletter slot draws the panel', () => {
+  const auth = read('shell/unified-user-auth.js');
+  assert.match(auth, /if\(siteHeader\)\{const who=document\.createElement\('span'\);who\.className='ekodi-unified-auth__link ekodi-unified-auth__who';who\.dataset\.ekodiUserContent='';who\.textContent=shortName\(display\);who\.title=display;parts\.unshift\(who\);\}/);
+  assert.match(read('shell/user-ui-shell.css'), /ekodi-unified-auth__who\{/);
+  const lang = read('shell/user-language.js');
+  assert.match(lang, /function isLocaleReady\(locale\)\{const next=normalize\(locale\)\|\|FALLBACK_LOCALE;return KO_EN\.has\(next\)&&readyLocales\(\)\.includes\(next\);\}/, '다른 언어 주소는 한국어로');
+  assert.match(read('shell/user-ui-shell.css'), /\.ekodi-user-language__option\[aria-pressed="true"\]\{/);
+  const embed = embedScript();
+  assert.match(embed, /function placeMy\(\)\{var slot=document\.querySelector\('\[data-ekodi-newsletter-slot="my"\]'\);if\(!slot\|\|document\.querySelector\('\[data-ekodi-newsletter-panel\]'\)\)return;/);
+});

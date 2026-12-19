@@ -118,7 +118,7 @@ test('user UI header/footer/language are shared user-surface-only modules',async
   assert.match(userLanguage,/isLocaleReady/);
   assert.match(injector,/data-ekodi-ready-locales/);
   assert.match(injector,/x-ekodi-ready-locales/);
-  assert.match(userLanguage,/-webkit-text-fill-color:#20362b!important/);
+  assert.match(userLanguage,/\.ekodi-user-language__option\[aria-pressed="true"\]\{background:#20362b!important;color:#fff!important\}/);
   assert.match(header,/data-ekodi-header-home/);
   assert.match(header,/serviceHomeUrl/);
   assert.match(header,/isIndividualSite/);
