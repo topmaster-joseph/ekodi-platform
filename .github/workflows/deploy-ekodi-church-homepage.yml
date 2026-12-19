@@ -174,7 +174,8 @@ jobs:
           # Owner 2026-12-19 23:01 (CHURCH-HEADER-USER-001, ekodi-church#268): signed-in header = user name (to the church
           # mypage) + 로그아웃, and the mypage carries the 소식지 panel. A member's own name is user content, never translated.
           # Transitional: the reviewed #267 source (header 「마이페이지」 button) is still accepted until #268 is on main.
-          grep -Fq "qtin.href = '/qtin/church'" church/church-account-header.js
+          # Owner 2026-12-19 23:51: 큐티인 신청 may live in the 마이페이지 tab row (next to 매일묵상) instead of the header script.
+          grep -Fq "qtin.href = '/qtin/church'" church/church-account-header.js || grep -Fq 'class="member-tab-link" href="/qtin/church"' church/my/index.html
           if ! grep -Fq "name.textContent = '마이페이지'" church/church-account-header.js; then
             grep -Fq "name.dataset.ekodiUserContent = ''" church/church-account-header.js
             grep -Fq "signed.append(name, logout);" church/church-account-header.js
