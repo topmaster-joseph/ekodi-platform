@@ -4,7 +4,7 @@
 // No storage, network or secrets live here: callers inject a store, an auth resolver and a mailer.
 
 import {
-  NEWSLETTER_SITES as SITES, siteKey, siteBySlug, sitePath, issuePath, canManageSite, newsletterGroupId,
+  NEWSLETTER_PANEL_CSS, NEWSLETTER_SITES as SITES, siteKey, siteBySlug, sitePath, issuePath, canManageSite, newsletterGroupId,
   renderSiteNewsletters, renderSiteIssue, renderSiteMy, embedScript,
 } from './ekodi-newsletter-module.js';
 import { weekPeriod, composeWeeklyNewsletter, newsletterMailBody, hasSiteSources, WEEKLY_SCHEDULE_LABEL } from './site-newsletter-weekly.js';
@@ -1379,7 +1379,17 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
         await audit(null, body.subscribed === true ? 'sosik.my.subscribe' : 'sosik.my.unsubscribe', groupId, {});
       }
       const r = await find();
-      return J({ ok: true, site, siteName: SITES[site].name, email, subscribed: Boolean(r && !r.unsubscribedAt) });
+      const subscribed = Boolean(r && !r.unsubscribedAt);
+      // 마이페이지 「소식지」 탭(2026-12-19 소유자 지시): 신청 전이면 받기 신청, 신청했으면 받은 소식지 목록.
+      // 「받음」은 이 메일 주소로 실제 발송(SENT)된 기록만 — 추정하지 않는다. 발행본은 최근 12호까지.
+      const issues = (await store.listNewsletters()).filter(n => n.status === 'PUBLISHED' && n.site === site).slice(0, 12);
+      const newsletters = [];
+      for (const n of issues) {
+        const delivered = r ? (await store.listDeliveries(n.id)).find(d => d.email === email && d.status === 'SENT') : null;
+        newsletters.push({ id: n.id, periodLabel: n.periodLabel || '', title: n.title, summary: n.summary || '', publishedAt: n.publishedAt || '',
+          url: `https://ekodi.kr${issuePath(n)}`, received: Boolean(delivered), receivedAt: delivered ? String(delivered.updatedAt || delivered.createdAt || '') : '' });
+      }
+      return J({ ok: true, site, siteName: SITES[site].name, email, subscribed, since: subscribed ? String(r.consentAt || r.createdAt || '') : '', newsletters });
     }
     if (sub === 'subscribe' && method === 'POST') {
       const body = await readJson(request); if (!body) return J({ error: '입력 내용을 확인해 주세요.' }, 400);
@@ -1436,6 +1446,7 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
       if (!dispatch || dispatch.status === 'DRAFT') return J({ error: 'not_found' }, 404, method);
       return H(renderLetter(dispatch), 200, method);
     }
+    if (same(url.pathname, `${PUBLIC_PATH}/embed.css`)) return new Response(method === 'HEAD' ? null : NEWSLETTER_PANEL_CSS, { status: 200, headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
     if (same(url.pathname, `${PUBLIC_PATH}/embed.js`)) return new Response(method === 'HEAD' ? null : embedScript(), { status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
     const go = to => new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=300' } });
     // 예전 개별 주소 /sosik/n/<id> → 그 사이트 소식지 주소

@@ -1,13 +1,31 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 const shell=await readFile(new URL('../space/ekodimission-shell.js',import.meta.url),'utf8');
-test('mission header shows 사이트관리·플랫폼관리 only after the server confirms the account',()=>{
-  assert.match(shell,/dataset\.missionAdmin='site'/);assert.match(shell,/dataset\.missionAdmin='platform'/);
-  assert.match(shell,/christmasT\('사이트관리','Site admin'\)/);assert.match(shell,/christmasT\('플랫폼관리','Platform admin'\)/);assert.match(shell,/platformAdmin\.href=MISSION_PLATFORM_ADMIN;platformAdmin\.target='_blank';platformAdmin\.rel='noopener';/,'플랫폼관리는 새 창 (2026-12-19)');
-  assert.match(shell,/siteAdmin\.hidden=true/);assert.match(shell,/platformAdmin\.hidden=true/);
-  assert.match(shell,/\/workspace-api\/v1\/site-chrome\/access\?subject_key=/);
-  assert.match(shell,/data\.canManage===true&&typeof data\.adminUrl==='string'&&data\.adminUrl\.startsWith\('\/'\)&&!data\.adminUrl\.startsWith\('\/\/'\)/);
-  assert.match(shell,/data\.platformAdmin===true/);
-  assert.match(shell,/paintMissionAuth\('in',data\.account\);void refreshMissionAdmin\(token\)/);
-  assert.match(shell,/if\(!authenticated\)\{\+\+adminGeneration;hideMissionAdmin\(\);\}/);
-  assert.match(shell,/church\|ekodichurch/);
+const myPage=await readFile(new URL('../space/ekodimission-my.page',import.meta.url),'utf8');
+const myJs=await readFile(new URL('../space/ekodimission-my.js',import.meta.url),'utf8');
+// MISSION-HEADER-USER-001 (owner 2026-12-19): 머리글은 공통 메뉴 + 「로그인」 또는 「사용자명·로그아웃」만.
+// 사이트관리·플랫폼관리는 마이페이지 탭(서버 권한 확인 뒤 표시)으로 옮겼다.
+test('mission header carries only login or user name + logout; admin links live in the mypage tabs',()=>{
+  assert.doesNotMatch(shell,/dataset\.missionAdmin=/);
+  assert.doesNotMatch(shell,/refreshMissionAdmin|MISSION_PLATFORM_ADMIN/);
+  assert.match(shell,/row\.append\(state,login,logout\);/);
+  assert.match(shell,/const state=document\.createElement\('a'\);state\.href='\/ekodimission\/my\/';/,'사용자명은 선교회 마이페이지로');
+  assert.match(shell,/function missionDisplayName\(account\)\{[\s\S]*meta\.display_name\|\|meta\.full_name\|\|meta\.name[\s\S]*!name\.includes\('@'\)/,'메일 주소는 보이지 않는다');
+  assert.match(shell,/christmasT\('로그아웃','Sign out'\)/);
+  assert.match(myPage,/id="tab-admin" role="tab" data-my-tab="admin"[^>]*hidden>/);
+  // 플랫폼관리는 공통 마이페이지 탭(/shell/site-mypage.js: 마이페이지·사이트관리·플랫폼관리)이 권한에 따라 그린다.
+  assert.doesNotMatch(myPage,/tab-platform/);
+  assert.match(myJs,/ekodi:site-admin-hub/);
+});
+test('mission mypage has a 소식지 tab whose panel is drawn by the shared newsletter module',()=>{
+  assert.match(myPage,/id="tab-newsletter" role="tab" data-my-tab="newsletter" aria-controls="panel-newsletter"/);
+  assert.match(myPage,/<section class="my-panel" id="panel-newsletter" role="tabpanel" aria-labelledby="tab-newsletter" tabindex="0" hidden>/);
+  assert.match(myPage,/data-ekodi-newsletter-panel="mission"/);
+});
+test('mission language switch is two KO·EN buttons and the footer carries public facts only',()=>{
+  assert.match(shell,/const KO_EN=Object\.freeze\(\[\['ko-KR','KO','한국어'\],\['en','EN','English'\]\]\);/);
+  assert.doesNotMatch(shell,/document\.createElement\('select'\)/);
+  assert.match(shell,/button\.setAttribute\('aria-pressed','false'\)/);
+  assert.match(shell,/christmasT\('고유번호 120-82-72255'/);
+  assert.match(shell,/'\/ekodimission\/my\/\?tab=newsletter'/);
+  assert.doesNotMatch(shell.slice(shell.indexOf('function normalizeMissionFooter'),shell.indexOf('function mountDevotionAuthNextToAdmin')),/010-|ekodimission@gmail\.com/,'선교회 바닥글에 개인 연락처를 넣지 않는다(문의는 문의 화면으로)');
 });
