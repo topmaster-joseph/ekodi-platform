@@ -4,7 +4,7 @@
 //   잔액(세부내역 I열)·집행액(예결산 H열 SUMIF)·합계 수식은 시트 수식 그대로 두며, 예산 줄 수가 바뀌면 행을 넣고 빼서 수식 범위를 유지한다.
 // - 둘 다 바뀐 경우: 웹 저장 직전에 시트 변경을 먼저 불러오고 다시 저장하도록 알린다(덮어쓰기 방지).
 // 시트 주소는 총무가 설정 화면에서 연결하며 저장소에 남기지 않는다.
-import { LEDGER_FIRST_ROW, LEDGER_LAST_ROW, ledgerSheetName, budgetSheetName, importRecordsFromSheet, isoToSheetDate } from './cgma-accounting-core.js';
+import { LEDGER_FIRST_ROW, LEDGER_LAST_ROW, ledgerSheetName, budgetSheetName, importRecordsFromSheet, isoToSheetDate, CARRY_IN } from './cgma-accounting-core.js';
 
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const a1 = (tab, range) => `'${String(tab).replaceAll("'", "''")}'!${range}`;
@@ -73,7 +73,8 @@ export function buildSheetWrite({ year, entries, items, accounts, budgetValues, 
     const e = entries[i];
     if (!e) { ledgerAD.push(['', '', '', '']); ledgerH.push(['']); continue; }
     const opening = e.kind === '이월';
-    ledgerAD.push([isoToSheetDate(e.date) ?? '', opening ? '-' : e.kind, opening ? '' : (e.category || ''), e.description || '']);
+    // 시작 잔액 줄은 시트에 '수입 / 전년도 이월금'으로 쓴다 → 예결산 탭 SUMIF가 전년도 이월금 수입액을 바로 잡는다.
+    ledgerAD.push([isoToSheetDate(e.date) ?? '', opening ? '수입' : e.kind, opening ? CARRY_IN : (e.category || ''), e.description || '']);
     ledgerH.push([Number(e.amount) || 0]);
   }
   const data = [

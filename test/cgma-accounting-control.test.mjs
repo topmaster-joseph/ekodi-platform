@@ -69,7 +69,8 @@ test('empty year offers a one-time sheet import only to managers', async () => {
   assert.equal(again.status, 409, 'import must never run twice');
   const view = (await h.call('GET')).body;
   assert.equal(view.summary.balance, 3182412);
-  assert.equal(view.summary.income.items.find(i => i.name === '이월금').actual, 2347412);
+  // 2026-12-19: 시트의 옛 이름 '이월금'은 가져올 때 '전년도 이월금'으로 맞춘다.
+  assert.equal(view.summary.income.items.find(i => i.name === '전년도 이월금').actual, 2347412);
   assert.equal(view.summary.expense.items.find(i => i.name === '회의비').budget, 1000000);
   assert.equal(view.summary.unclassified.length, 1);
   assert.equal(view.accounts.length, 2);
@@ -138,7 +139,7 @@ test('budget rename carries matching transactions; new year copies budget and ca
   const y2027 = (await h.call('GET', '', null, '?year=2027')).body;
   assert.deepEqual(y2027.years, ['2027', '2026']);
   assert.equal(y2027.summary.balance, balance2026);
-  assert.equal(y2027.summary.income.items.find(i => i.name === '이월금').budget, balance2026);
+  assert.equal(y2027.summary.income.items.find(i => i.name === '전년도 이월금').budget, balance2026);
   assert.ok(y2027.budgetItems.some(i => i.name === '후원금'));
 });
 
@@ -473,7 +474,8 @@ test('2027 budget is replaced once with the adjusted 2026 budget (balanced), onl
   const db = await fresh(false);
   await ensureAccountingSchema(db);
   const rows = db.sqlite.prepare(`SELECT direction, sum(budget) AS total, count(*) AS n FROM cgma_acc_budget WHERE year='2027' GROUP BY direction ORDER BY direction`).all().map(r => ({ ...r }));
-  assert.deepEqual(rows, [{ direction:'in', total:8047412, n:5 }, { direction:'out', total:8047412, n:13 }]);
+  // 2026-12-19: 지출에 차년도 이월금(0원) 줄이 더해져 13→14줄(합계는 그대로 균형).
+  assert.deepEqual(rows, [{ direction:'in', total:8047412, n:5 }, { direction:'out', total:8047412, n:14 }]);
   assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2027' AND name='정기모임'`).get().budget, 800000);
   assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2026' AND name='회의비'`).get().budget, 500000, '2026 untouched');
 });
@@ -517,6 +519,64 @@ test('이월금 줄은 열 수 있을 때만 바로 수정(내역·금액만), �
   const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
   assert.match(ui, /const openingEditable = manage && data\.openingEditable === true;/);
   assert.match(ui, /function openingEditorRow\(values\)/);
-  assert.match(ui, /<td>이월<input type="hidden" name="kind"\$\{f\} value="이월"><\/td>/);
+  assert.match(ui, /<td>수입<input type="hidden" name="kind"\$\{f\} value="이월"><\/td>/);
   assert.doesNotMatch(ui.slice(ui.indexOf('function openingEditorRow'), ui.indexOf('// 조회 버튼용 항목 목록')), /data-delete/);
+});
+
+// 2026-12-19 회장 요청: 이월금 구분을 수입으로, 항목을 전년도 이월금(수입)·차년도 이월금(지출)으로 나눈다.
+test('2026-12-19 carry split: migration renames 이월금, adds 차년도 이월금(0원) once, and re-pushes synced sheets', async () => {
+  const { migrateCarrySplit, CARRY_SPLIT_MIGRATION } = await import('../cgma-accounting-control.js');
+  const h = harness('manager');
+  await h.call('GET');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  // 배포 전 상태를 흉내: 옛 이름으로 되돌리고 마이그레이션 표시를 지운다.
+  h.db.sqlite.exec(`UPDATE cgma_acc_entries SET category='이월금' WHERE kind='이월'; UPDATE cgma_acc_budget SET name='이월금' WHERE name='전년도 이월금'; DELETE FROM cgma_acc_settings WHERE key='${CARRY_SPLIT_MIGRATION}';`);
+  h.db.sqlite.exec(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES('sheet_hash_2026','abc','t','t'),('sheet_dirty_2026','0','t','t')`);
+  await migrateCarrySplit(h.db);
+  await migrateCarrySplit(h.db); // 두 번 불러도 한 번만
+  const q = sql => h.db.sqlite.prepare(sql).all().map(r => ({ ...r }));
+  assert.deepEqual(q(`SELECT category FROM cgma_acc_entries WHERE kind='이월'`), [{ category:'전년도 이월금' }]);
+  assert.equal(q(`SELECT * FROM cgma_acc_budget WHERE name='이월금'`).length, 0);
+  assert.deepEqual(q(`SELECT direction, budget FROM cgma_acc_budget WHERE year='2026' AND name='차년도 이월금'`), [{ direction:'out', budget:0 }]);
+  assert.match(q(`SELECT id FROM cgma_acc_budget WHERE name='차년도 이월금'`)[0].id, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(q(`SELECT value FROM cgma_acc_settings WHERE key='sheet_dirty_2026'`), [{ value:'1' }], '시트와 연결된 연도는 웹 자료를 다시 쓴다');
+  const view = (await h.call('GET')).body;
+  const opening = view.entries.find(e => e.direction === 'opening');
+  assert.equal(opening.category, '전년도 이월금');
+  assert.equal(view.summary.income.items.find(i => i.name === '전년도 이월금').actual, 2347412);
+  assert.equal(view.summary.income.budget, view.summary.income.items.reduce((n, i) => n + i.budget, 0));
+});
+
+test('2026-12-19 carry split: 차년도 이월금 지출은 다음 해 전년도 이월금이 되고, 전년도 이월금은 새 수입 거래로 못 쓴다', async () => {
+  const h = harness('manager');
+  await h.call('GET');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  assert.equal((await h.call('POST', '/budget', { direction:'out', name:'차년도 이월금', basis:'연말 잔액을 다음 해로', budget:0 })).status, 201);
+  const dup = await h.call('POST', '/entries', { date:'2026-03-01', kind:'수입', category:'전년도 이월금', description:'중복', amount:1000 });
+  assert.equal(dup.status, 400, '전년도 이월금은 시작 잔액 줄로만 잡힌다');
+  const before = (await h.call('GET')).body.summary.balance;
+  assert.equal((await h.call('POST', '/entries', { date:'2026-12-31', kind:'지출', category:'차년도 이월금', description:'2027년으로 이월', amount:before })).status, 201);
+  const view = (await h.call('GET')).body;
+  assert.equal(view.summary.balance, 0);
+  assert.equal(view.summary.carryOut, before);
+  assert.equal(view.summary.carryForward, before);
+  assert.equal(view.summary.expense.items.find(i => i.name === '차년도 이월금').actual, before);
+  const started = await h.call('POST', '/years', { year:'2027' });
+  assert.equal(started.body.carry, before, '차년도 이월금으로 넘긴 금액이 2027년 전년도 이월금');
+  const y2027 = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.equal(y2027.entries[0].category, '전년도 이월금');
+  assert.equal(y2027.summary.income.items.find(i => i.name === '전년도 이월금').actual, before);
+  assert.ok(y2027.budgetItems.some(i => i.direction === 'out' && i.name === '차년도 이월금'));
+  // 2026년 장부를 고쳐도 2027년 전년도 이월금은 차년도 이월금을 빼기 전 잔액을 따라간다.
+  await h.call('POST', '/entries', { date:'2026-12-30', kind:'수입', category:'기존회비', description:'늦은 회비', amount:60000 });
+  const y2027b = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.equal(y2027b.entries[0].amount, before + 60000);
+});
+
+test('2026-12-19 carry split: 화면은 시작 잔액 줄을 수입 / 전년도 이월금으로 보이고 새 거래 항목에서 뺀다', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /const shownKind = entry => \(entry\.direction === 'opening' \? '수입' : entry\.kind\);/);
+  assert.match(ui, /<td>\$\{esc\(shownKind\(entry\)\)\}<\/td><td>\$\{esc\(shownCategory\(entry\) \|\| UNCLASSIFIED\)\}<\/td>/);
+  assert.match(ui, /categoriesFor\(kind\)\.filter\(name => !isCarryIn\(name\)\)/);
+  assert.doesNotMatch(ui, /<td>이월<input/);
 });
