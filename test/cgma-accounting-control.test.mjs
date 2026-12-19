@@ -476,7 +476,8 @@ test('2027 budget is replaced once with the adjusted 2026 budget (balanced), onl
   const rows = db.sqlite.prepare(`SELECT direction, sum(budget) AS total, count(*) AS n FROM cgma_acc_budget WHERE year='2027' GROUP BY direction ORDER BY direction`).all().map(r => ({ ...r }));
   // 2026-12-19: 지출에 차년도 이월금(0원) 줄이 더해져 13→14줄(합계는 그대로 균형).
   assert.deepEqual(rows, [{ direction:'in', total:8047412, n:5 }, { direction:'out', total:8047412, n:14 }]);
-  assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2027' AND name='정기모임'`).get().budget, 800000);
+  assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2027' AND name='정기(상반기)'`).get().budget, 800000);
+  assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2027' AND name='정기(하반기)'`).get().budget, 800000);
   assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2026' AND name='회의비'`).get().budget, 500000, '2026 untouched');
 });
 
@@ -637,4 +638,31 @@ test('2026-12-19 fee year: 이미 올해 장부에 있는 12월 회비는 다음
   assert.ok(!view.summary.checks.some(c => c.code === 'LEDGER_YEAR'));
   h.db.sqlite.exec(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('00000000-0000-4000-8000-00000000f003','2026','2026-12-20',1,'수입','기존회비','시트에서',60000,1,'t','t','t','t')`);
   assert.ok((await h.call('GET', '', null, '?year=2026')).body.summary.checks.some(c => c.code === 'LEDGER_YEAR'), '시트로 들어온 12월 회비는 경고');
+});
+
+test('2026-12-19 2027년 예산: 정기모임·정기총회 → 정기(상반기)·정기(하반기) (금액 그대로, 2027년만, 거래 항목도 함께)', async () => {
+  const { migrateMeetingNames2027, MEETING_NAMES_MIGRATION } = await import('../cgma-accounting-control.js');
+  const h = harness('manager');
+  await h.call('GET');
+  h.db.sqlite.exec(`DELETE FROM cgma_acc_settings WHERE key='${MEETING_NAMES_MIGRATION}';
+    INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES
+      ('m1','2027','out','정기모임','상반기 정기모임 식대 및 다과',800000,'',7,1,'t','t'),('m2','2027','out','정기총회','하반기 모임 및 정기총회 식대 및 다과',800000,'',8,1,'t','t'),
+      ('m3','2026','out','정기총회','',800000,'',8,1,'t','t');
+    INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES
+      ('00000000-0000-4000-8000-0000000e2027','2027','2027-06-20',1,'지출','정기모임','상반기 모임 다과',-50000,1,'t','t','t','t'),
+      ('00000000-0000-4000-8000-0000000e2026','2026','2026-12-17',1,'지출','정기총회','정기총회다과',-79500,1,'t','t','t','t');
+    INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES('sheet_hash_2027','h','t','t');`);
+  const audits = () => Number(h.db.sqlite.prepare(`SELECT count(*) AS n FROM cgma_acc_audit WHERE action='meeting-names-migration'`).get().n);
+  const before = audits();
+  await migrateMeetingNames2027(h.db);
+  await migrateMeetingNames2027(h.db);
+  const q = sql => h.db.sqlite.prepare(sql).all().map(r => ({ ...r }));
+  assert.deepEqual(q(`SELECT id,name,budget,basis FROM cgma_acc_budget WHERE id IN ('m1','m2','m3') ORDER BY id`), [
+    { id:'m1', name:'정기(상반기)', budget:800000, basis:'상반기 정기모임 식대 및 다과' },
+    { id:'m2', name:'정기(하반기)', budget:800000, basis:'하반기 모임 및 정기총회 식대 및 다과' },
+    { id:'m3', name:'정기총회', budget:800000, basis:'' },
+  ], '2026년은 그대로');
+  assert.deepEqual(q(`SELECT year,category FROM cgma_acc_entries WHERE id LIKE '%0000000e20%' ORDER BY year`), [{ year:'2026', category:'정기총회' }, { year:'2027', category:'정기(상반기)' }]);
+  assert.deepEqual(q(`SELECT value FROM cgma_acc_settings WHERE key='sheet_dirty_2027'`), [{ value:'1' }]);
+  assert.equal(audits() - before, 1, '두 번 불러도 한 번만');
 });

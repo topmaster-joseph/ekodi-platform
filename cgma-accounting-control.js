@@ -42,6 +42,7 @@ export async function ensureAccountingSchema(db) {
   await migrateBudget2027FromAdjusted2026(db);
   await migrateCarrySplit(db);
   await migrateFeeYear(db);
+  await migrateMeetingNames2027(db);
   readySchemas.add(db);
 }
 
@@ -51,7 +52,7 @@ const BUDGET_2027_MIGRATION = 'migration_budget_2027_from_2026_20261208';
 const BUDGET_2027 = [
   ['in',CARRY_IN,'2026년 결산 잔액',2347412],['in','기존회비','기존회원 50명×연6만원',3000000],['in','신규회비','신규회원 20명×연11만원',2200000],['in','후원금','축제 및 행사 찬조',500000],['in','기타','예금 이자 등',0],
   ['out','회장비','회장 활동비 월 50,000원 × 12개월',0],['out','국장비','국장 활동비 월 50,000원 × 12개월',600000],['out','총무비','총무 활동비 월 50,000원 × 12개월',600000],['out','운영비','홈페이지, 복사용지 등 소모품',1000000],
-  ['out','회의비','임원·운영위원 회의 식대 및 다과',500000],['out','정기모임','상반기 정기모임 식대 및 다과',800000],['out','정기총회','하반기 모임 및 정기총회 식대 및 다과',800000],['out','공과금','(사무실용 자담치킨 임차료 및 공과금 등 )',0],
+  ['out','회의비','임원·운영위원 회의 식대 및 다과',500000],['out','정기(상반기)','상반기 정기모임 식대 및 다과',800000],['out','정기(하반기)','하반기 모임 및 정기총회 식대 및 다과',800000],['out','공과금','(사무실용 자담치킨 임차료 및 공과금 등 )',0],
   ['out','홍보비','현수막, 전단지 등 제작',1000000],['out','기념품','상반기, 하반기 겸 정기총회 기념품(연2회)',1600000],['out','축제비','골목축제 운영 경비/인건비',500000],['out','적립금','상인 역량강화 적립금 (신협 적립금 계좌로 이체)',600000],['out','예비비','예비비',47412],
   ['out',CARRY_OUT,'연말 잔액을 다음 해 전년도 이월금으로 넘김',0],
 ];
@@ -115,6 +116,27 @@ export async function migrateCarrySplit(db) {
   }
   statements.push(db.prepare(`UPDATE cgma_acc_settings SET value='done', updated_at=? WHERE key=?`).bind(at, CARRY_SPLIT_MIGRATION));
   statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('carry-split-migration','system',?,?)`).bind(JSON.stringify({ renamed:'이월금 → 전년도 이월금', addedCarryOut:added }), at));
+  await db.batch(statements);
+}
+
+// 2026-12-19 회장 요청: 2027년 예산의 「정기모임」·「정기총회」 이름을 「정기(상반기)」·「정기(하반기)」로 바꾼다.
+// 금액·산출근거는 그대로, 2027년만(2026년 장부는 그대로). 같은 이름으로 적힌 2027년 지출 거래의 항목도 함께 바꿔 집행액이 끊기지 않게 하고,
+// 시트와 연결돼 있으면 웹 자료를 시트에 다시 쓰도록 표시해 옛 이름이 거꾸로 들어오지 않게 한다.
+export const MEETING_NAMES_MIGRATION = 'migration_meeting_names_2027_20261219';
+export const MEETING_RENAMES_2027 = Object.freeze([['정기모임', '정기(상반기)'], ['정기총회', '정기(하반기)']]);
+export async function migrateMeetingNames2027(db) {
+  const at = new Date().toISOString();
+  const claim = await db.prepare(`INSERT OR IGNORE INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)`).bind(MEETING_NAMES_MIGRATION, 'running', 'system', at).run();
+  if (!Number(claim?.meta?.changes)) return;
+  const sheet = await db.prepare(`SELECT value FROM cgma_acc_settings WHERE key='sheet_hash_2027'`).first();
+  const statements = [];
+  for (const [from, to] of MEETING_RENAMES_2027) {
+    statements.push(db.prepare(`UPDATE cgma_acc_budget SET name=?, version=version+1, updated_by='system:meeting-names', updated_at=? WHERE year='2027' AND direction='out' AND name=?`).bind(to, at, from));
+    statements.push(db.prepare(`UPDATE cgma_acc_entries SET category=?, version=version+1, updated_by='system:meeting-names', updated_at=? WHERE year='2027' AND kind='지출' AND category=?`).bind(to, at, from));
+  }
+  if (sheet?.value) statements.push(db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES('sheet_dirty_2027','1','system:meeting-names',?) ON CONFLICT(key) DO UPDATE SET value='1',updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(at));
+  statements.push(db.prepare(`UPDATE cgma_acc_settings SET value='done', updated_at=? WHERE key=?`).bind(at, MEETING_NAMES_MIGRATION));
+  statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('meeting-names-migration','system',?,?)`).bind(JSON.stringify({ year:'2027', renamed:MEETING_RENAMES_2027.map(([a, b]) => `${a} → ${b}`) }), at));
   await db.batch(statements);
 }
 
