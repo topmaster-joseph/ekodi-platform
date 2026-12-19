@@ -1,7 +1,40 @@
 {
  "generator": "ekodi-shorts-factory",
- "updatedAt": "2026-12-19T00:31:57.352658+00:00",
+ "updatedAt": "2026-12-19T23:53:54.865784+00:00",
  "items": [
+  {
+   "site": "ekodi-church",
+   "key": "ekodi-church-2026-12-20",
+   "date": "2026-12-20",
+   "file": "ekodi-church/2026-12-20.mp4",
+   "title": "오늘의 말씀 · 에코디교회 2026.12.20",
+   "caption": "수고하고 무거운 짐 진 자들아 다 내게로 오라\n내가 너희를 쉬게 하리라 — 마태복음 11:28\n에코디교회에서 함께 쉼을 누려요\n\nhttps://ekodi.kr/ekodichurch/\n#에코디교회 #무안 #청계면 #교회 #말씀 #Shorts",
+   "linkUrl": "https://ekodi.kr/ekodichurch/",
+   "assetUrl": "https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/ekodi-church/2026-12-20.mp4",
+   "createdAt": "2026-12-19T23:53:54.865784+00:00"
+  },
+  {
+   "site": "ekodimission",
+   "key": "ekodimission-2026-12-20",
+   "date": "2026-12-20",
+   "file": "ekodimission/2026-12-20.mp4",
+   "title": "에코디선교회 · 에코디선교회 2026.12.20",
+   "caption": "멀리서 온 이웃과 함께 걷는 공동체\nWelcome, friends from every nation\n토요모임에서 만나요\n\nhttps://ekodi.kr/ekodimission/\n#에코디선교회 #외국인유학생 #다문화 #무안 #Shorts",
+   "linkUrl": "https://ekodi.kr/ekodimission/",
+   "assetUrl": "https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/ekodimission/2026-12-20.mp4",
+   "createdAt": "2026-12-19T23:53:54.865784+00:00"
+  },
+  {
+   "site": "cgma",
+   "key": "cgma-2026-12-20",
+   "date": "2026-12-20",
+   "file": "cgma/2026-12-20.mp4",
+   "title": "청계면상인회 · 청계면상인회 2026.12.20",
+   "caption": "학생도, 주민도 모두의 청계면\n먹고, 쉬고, 만나는 우리 동네\n청계면상인회\n\nhttps://ekodi.kr/cgma/\n#청계면상인회 #무안 #청계면 #목포대 #동네가게 #Shorts",
+   "linkUrl": "https://ekodi.kr/cgma/",
+   "assetUrl": "https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/cgma/2026-12-20.mp4",
+   "createdAt": "2026-12-19T23:53:54.865784+00:00"
+  },
   {
    "site": "ekodi-church",
    "key": "ekodi-church-2026-12-19",
