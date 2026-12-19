@@ -23,7 +23,7 @@ test('public account labels never render internal identity alias or full email',
     assert.equal(label('abcdefghijklmnopqrstuvwxyz@example.com'),'abcdefghijklmno…');
     assert.equal(label(''),'내 계정');
   }
-  assert.ok(mission.includes('missionAuthUi.state.textContent=authenticated?missionAccountLabel(account)'));
+  assert.ok(mission.includes("const name=authenticated?missionDisplayName(account):'';"),'머리글은 사용자명(2026-12-19)');assert.ok(mission.includes('return missionAccountLabel(account);'),'표시 이름이 없으면 계정 앞부분');
   assert.ok(devotion.includes("devotionAccountLabel(viewer?.displayName||viewer?.name||viewer?.email)"));
   assert.ok(!devotion.includes("String(viewer.email||'계정').slice(0,90)"));
 });

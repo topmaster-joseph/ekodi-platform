@@ -339,3 +339,27 @@ a.mission-auth-state{color:var(--mission-muted);text-decoration:none}a.mission-a
 /* MISSION-HEADER-OPAQUE-001 (2026-12-15 소유자 모바일 캡처): 모바일 고정 헤더는 내용 위에 떠 있으므로
    불투명 배경이 있어야 한다. 배경이 없으면 스크롤할 때 아래 내용(언어 버튼·제목)이 헤더 글자와 겹쳐 보인다. */
 .mission-site-header.ekodi-mobile-fixed-header{background:var(--mission-paper);background:color-mix(in srgb,var(--mission-paper) 96%,transparent);-webkit-backdrop-filter:saturate(1.1) blur(10px);backdrop-filter:saturate(1.1) blur(10px);box-shadow:0 1px 0 var(--mission-line)}
+
+/* MISSION-LANG-KO-EN-001 (2026-12-19): 언어 전환은 KO·EN 두 버튼만 */
+.mission-lang-toggle{display:inline-flex;align-items:center;gap:0;padding:2px;border:1px solid var(--mission-line);border-radius:999px;background:rgba(255,253,248,.95)}
+.mission-lang-toggle::after{content:none!important}
+.mission-lang-toggle button{min-width:36px;min-height:30px;padding:0 .6rem;border:0;border-radius:999px;background:transparent;color:var(--mission-muted);font:800 .74rem/1 system-ui,-apple-system,"Noto Sans KR",sans-serif;letter-spacing:.04em;cursor:pointer}
+.mission-lang-toggle button[aria-pressed="true"]{background:var(--mission-ink);color:#fff}
+.mission-lang-toggle button:focus-visible{outline:2px solid rgba(49,92,70,.35);outline-offset:1px}
+.mission-site-header .mission-auth-state{color:var(--mission-ink);text-decoration:none}
+.mission-site-header a.mission-auth-state:hover,.mission-site-header a.mission-auth-state:focus-visible{text-decoration:underline;text-underline-offset:3px}
+
+/* MISSION-FOOTER-002 (2026-12-19 「푸터 내용 개선」) */
+.site-footer.mission-footer{display:block;padding-top:1.6rem;padding-bottom:1.8rem}
+.mission-footer-inner{display:grid;gap:.7rem}
+.mission-footer-brand strong{font-size:.98rem}
+.mission-footer-brand p{margin:.2rem 0 0;color:var(--mission-muted)}
+.mission-footer-info{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin:0;color:var(--mission-muted);font-size:.78rem}
+.mission-footer-links,.mission-footer-legal{display:flex;flex-wrap:wrap;gap:.35rem 1rem;font-size:.8rem}
+.mission-footer-links a{color:var(--mission-ink);font-weight:750;text-decoration:none}
+.mission-footer-legal a{color:var(--mission-muted);text-decoration:none}
+.mission-footer-links a:hover,.mission-footer-legal a:hover,.mission-footer-links a:focus-visible,.mission-footer-legal a:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.mission-footer-note{margin:0;color:var(--mission-muted);font-size:.74rem}
+.mission-footer-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem 1rem;padding-top:.7rem;border-top:1px solid var(--mission-line);color:var(--mission-muted);font-size:.74rem}
+.mission-footer-bottom a{color:var(--mission-ink);text-decoration:none}
+.site-footer.mission-footer .ekodi-footer-traffic{margin-top:.8rem}

@@ -42,7 +42,9 @@ const PUBLISHED=Object.freeze({
   cgma:Object.freeze(['ko-KR','en']),
   insurance:Object.freeze(['ko-KR','en']),
   biz:Object.freeze(['ko-KR','en','zh-CN','ja','vi','ne']),
-  journal:Object.freeze(['ko-KR','en','zh-CN','ja','vi'])
+  journal:Object.freeze(['ko-KR','en','zh-CN','ja','vi']),
+  // 2026-12-19 소유자 지시: 모든 사이트 언어 전환은 KO·EN 두 버튼 — 선교회 영어 게시(검증 완료본).
+  mission:Object.freeze(['ko-KR','en'])
 });
 
 const normalizeId=value=>String(value||'').trim().toLowerCase();

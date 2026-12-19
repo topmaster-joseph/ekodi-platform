@@ -42,6 +42,21 @@ export const LIVE_LANGUAGES = Object.freeze({
   tl:{label:'Filipino',speech:'fil-PH',name:'tagalog'},
   es:{label:'Español',speech:'es-ES',name:'spanish'},
   fr:{label:'Français',speech:'fr-FR',name:'french'},
+  // 2026-12-19 소유자 지시: 에코디 라이브 동시통역 언어 확대 — 외국인 이웃 사역 언어(미얀마·크메르·라오·벵골·네팔 등)와
+  // 국제 공용어. 모두 번역 모델(m2m100)이 지원하는 언어만(카친어 등 미지원 언어는 넣지 않는다).
+  my:{label:'မြန်မာ',speech:'my-MM',name:'burmese'},
+  km:{label:'ខ្មែរ',speech:'km-KH',name:'khmer'},
+  lo:{label:'ລາວ',speech:'lo-LA',name:'lao'},
+  ms:{label:'Bahasa Melayu',speech:'ms-MY',name:'malay'},
+  bn:{label:'বাংলা',speech:'bn-BD',name:'bengali'},
+  hi:{label:'हिन्दी',speech:'hi-IN',name:'hindi'},
+  ur:{label:'اردو',speech:'ur-PK',name:'urdu'},
+  si:{label:'සිංහල',speech:'si-LK',name:'sinhala'},
+  kk:{label:'Қазақ',speech:'kk-KZ',name:'kazakh'},
+  ar:{label:'العربية',speech:'ar-SA',name:'arabic'},
+  tr:{label:'Türkçe',speech:'tr-TR',name:'turkish'},
+  de:{label:'Deutsch',speech:'de-DE',name:'german'},
+  pt:{label:'Português',speech:'pt-BR',name:'portuguese'},
 });
 
 const PLATFORM_RULES = Object.freeze({

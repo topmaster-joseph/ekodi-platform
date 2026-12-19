@@ -74,11 +74,12 @@ export function validateMissionShellSource(source,{publicProjection=false}={}){
     "language-registry.json",
     "api/i18n/v1/status?service=mission",
     "api/i18n/v1/catalog?service=mission",
-    "languages.filter(item=>published.has(item.locale))",
-    "select.setAttribute('aria-label','언어 선택')",
+    // 2026-12-19: KO·EN 두 버튼만 — 게시된 언어 중 한국어·영어만, 영어 게시 전에는 감춘다.
+    "filter(locale=>locale===sourceLocale||locale==='en')",
+    "language.setAttribute('aria-label','언어 선택 · Language')",
     "release:'language-visibility-v1'",
     "language.hidden=true",
-    "languageControl.hidden=available.length<=1",
+    "control.hidden=!published.has('en')",
   ])if(!source.includes(marker))errors.push(`missing ${marker}`);
   // Six visible top-level routes; secondary activity routes remain in a separate tab hub.
   const sixMenu=REQUIRED_MISSION_MENU.every(([href,label])=>

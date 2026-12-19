@@ -341,3 +341,18 @@ test('after 방송 시작 the studio shows the viewing link with copy and share 
   assert.doesNotMatch(studio.slice(mainEnd),/\bcfg\./,'later closures cannot see the studio cfg');
   assert.match(studio,/searchParams\.set\('mode','viewer'\)/);
 });
+
+// 2026-12-19 소유자 지시: 에코디 라이브 동시통역을 다양한 언어로 — 서버·시청 화면 언어표가 같아야 한다.
+test('live interpretation offers the expanded language set on both server and viewer', async () => {
+  const { LIVE_LANGUAGES } = await import('../live-interpretation-control.js');
+  const { readFileSync } = await import('node:fs');
+  const client = readFileSync(new URL('../live-interpretation.js', import.meta.url), 'utf8');
+  for (const code of ['ko', 'en', 'zh', 'ja', 'vi', 'mn', 'ne', 'my', 'km', 'lo', 'bn', 'hi', 'ur', 'si', 'ar', 'tr', 'de', 'pt']) {
+    assert.ok(LIVE_LANGUAGES[code], 'server ' + code);
+    assert.match(client, new RegExp(`(?:^|[{,])${code}:\\['`), 'viewer ' + code);
+  }
+  assert.ok(Object.keys(LIVE_LANGUAGES).length >= 27);
+  assert.equal(LIVE_LANGUAGES.kac, undefined, '번역 모델이 지원하지 않는 언어는 넣지 않는다');
+  assert.match(client, /el\('p',\{text:line,dir:'auto'\}\)/, '아랍어·우르두어 자막은 제 방향으로');
+  assert.match(readFileSync(new URL('../tenant-live-page.js', import.meta.url), 'utf8'), /\/live-interpretation\.js\?v=20261219-1/);
+});
