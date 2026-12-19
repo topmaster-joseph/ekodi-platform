@@ -152,7 +152,7 @@ export function renderMnuBizPublicPage(){
       <span class="mnubiz-brand__text"><strong class="mnubiz-brand__name" data-ekodi-header-site-name>${esc(name)}</strong><span class="mnubiz-brand__sub">BUSINESS ALUMNI</span></span>
     </a>
     <nav class="mnubiz-nav" data-ekodi-header-actions aria-label="동문회 주요 메뉴">
-      <a href="#about">소개</a><a href="#network">동문 네트워크</a><a href="#news">소식 · 행사</a><a href="/mnubiz/members">회원 공간</a>
+      <a href="#about">소개</a><a href="#network">동문 네트워크</a><a href="#news">소식 · 행사</a><a href="/mnubiz/?view=my&amp;member=profile">회원 공간</a>
     </nav>
   </div>
 </header>

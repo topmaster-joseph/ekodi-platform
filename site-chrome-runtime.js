@@ -2,7 +2,7 @@
 import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
 import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
-import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, siteHasMyPage, siteParticipation, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION } from './site-member-menu.js';
+import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, siteHasMyPage, siteParticipation, siteMemberSpace, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION } from './site-member-menu.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -232,7 +232,7 @@ export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=
   const registeredLabel=SITE_MEMBER_MENUS[siteMemberSubject(subjectKey)]?.label||'';
   const siteLabel=clean(registeredLabel||label,120);
   return {
-    myPage:{version:SITE_MYPAGE_VERSION,label:siteLabel,displayName:clean(displayName,80),role:platformAdmin?'super_admin':clean(role,60).toLowerCase(),roleLabel:siteRoleLabel(role,{platformAdmin}),myUrl,enabled:siteHasMyPage(subjectKey),canManage:Boolean(platformAdmin||canManage),participation:siteParticipation(subjectKey)},
+    myPage:{version:SITE_MYPAGE_VERSION,label:siteLabel,displayName:clean(displayName,80),role:platformAdmin?'super_admin':clean(role,60).toLowerCase(),roleLabel:siteRoleLabel(role,{platformAdmin}),myUrl,enabled:siteHasMyPage(subjectKey),canManage:Boolean(platformAdmin||canManage),participation:siteParticipation(subjectKey),memberSpace:siteMemberSpace(subjectKey)},
     adminHub:siteAdminHubMenuForSite(subjectKey,{role,platformAdmin,canManage,adminRoot,label:siteLabel,workspaceAdmin}),
     platformMenu:platformAdminMyMenu({platformAdmin}),
   };

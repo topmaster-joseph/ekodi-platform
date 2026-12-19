@@ -210,6 +210,24 @@ export const WORKSPACE_ADMIN_MY_GROUPS = Object.freeze([
   Object.freeze({ id: 'management', label: '재무 · 문서', items: Object.freeze([ws('finance', '재무', 'finance'), ws('edocs', '전자문서 · 서명', 'access'), ws('documents', '문서함', 'access')]) }),
   Object.freeze({ id: 'settings', label: '사이트 설정', items: Object.freeze([ws('services', '서비스설정', 'site'), ws('chrome', '헤더 · 푸터', 'site'), ws('design', '사이트 디자인', 'site'), ws('members', '사용자 · 권한', 'access'), ws('status', '운영 상태', 'logs'), ws('records', '변경 · 감사 기록', 'reports')]) }),
 ]);
+// SITE-MYPAGE-MEMBERS-001 (2026-12-19 소유자 지시): 사이트의 「회원 공간」을 마이페이지 안 탭으로 넣는다. 마이페이지 첫 탭 아래에
+// [내 정보] [회원 정보·공개 설정] [동문 명단] … 탭이 생기고, 누르면 바로 아래에 그 내용이 보인다. 회원 공간 화면(src)은 같은 출처
+// 프레임에서 본문만 열리고(?embed=my), 영역마다 data-ekodi-member-pane="키"를 단다. 권한에 따라 회원 공간 화면이 숨긴 영역은 탭도 숨는다.
+export const SITE_MEMBER_SPACES = Object.freeze({
+  mnubiz: Object.freeze({
+    label: '회원 공간', src: '/mnubiz/members?embed=my',
+    sections: Object.freeze([
+      Object.freeze({ key: 'profile', label: '회원 정보 · 공개 설정' }),
+      Object.freeze({ key: 'register', label: '회원 등록' }),
+      Object.freeze({ key: 'directory', label: '동문 명단' }),
+      Object.freeze({ key: 'admin', label: '회원 관리' }),
+      Object.freeze({ key: 'guide', label: '회원 안내' }),
+    ]),
+  }),
+});
+export function siteMemberSpace(subject = '') {
+  return SITE_MEMBER_SPACES[siteMemberSubject(subject) || String(subject || '').trim().toLowerCase()] || null;
+}
 // 참여(QR 출석) 모듈을 쓰는 사이트: 마이페이지 첫 화면에 내 참여 기록, 사이트관리에 참여관리(QR·승인) 탭.
 export function siteParticipation(subject = '') {
   const key = CHECKIN_SUBJECT_SITE[siteMemberSubject(subject)] || '';
