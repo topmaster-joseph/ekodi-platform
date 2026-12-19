@@ -1,0 +1,58 @@
+// MYPAGE-HEADER-SIMPLE-001 (2026-12-19 소유자 지시)
+// "모든 마이페이지 속의 마이페이지 버튼옆의 최고관리자 문구는 삭제하고 플랫폼관리 메뉴는 권한에 따라 표시할 경우 사이트관리 탭메뉴버튼 옆으로
+//  배치해줘. 헤더에는 공통메뉴와 로그인 또는 마이페이지 로그아웃 메뉴만 표시하고 마이페이지 클릭후에도 헤더와 푸터는 사용자페이지와 동일하게"
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { embedScript } from '../ekodi-newsletter-module.js';
+
+const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+test('마이페이지 버튼 옆 등급 문구(최고관리자 등) 없음, 플랫폼관리는 사이트관리 바로 옆', () => {
+  const js = read('shell/site-mypage.js');
+  const labels = js.slice(js.indexOf('function labels(data){'), js.indexOf('function signedOut(){'));
+  assert.doesNotMatch(labels, /ekodi-mypage__badge/);
+  assert.match(labels, /b\.replaceChildren\(name\);b\.setAttribute\('aria-label',\(site\?site\+' ':''\)\+T\('마이페이지','My page'\)\);/);
+  assert.match(js, /for\(const id of \['my','site','platform'\]\)/, '순서: 마이페이지 · 사이트관리 · 플랫폼관리');
+  const css = read('shell/site-mypage.css');
+  assert.match(css, /\.ekodi-mypage__tab--window\{background:#f4f6fa\}/);
+  assert.doesNotMatch(css, /\.ekodi-mypage__tab--window\{margin-left:auto/);
+  assert.ok(js.includes(JSON.stringify(css)), '스크립트에 담긴 스타일도 같다');
+  // 상인회 고유 마이페이지도 같게
+  assert.match(read('prototypes/cgma-my.js'), /tab\('my','마이페이지'\);/);
+  assert.doesNotMatch(read('prototypes/cgma-my.html'), /\.my-top-link\{margin-left:auto/);
+});
+
+test('사이트 머리글: 공통 메뉴 + 「로그인」 또는 「마이페이지」·「로그아웃」 — 계정 이름·AI 칩·플랫폼관리 없음', () => {
+  const auth = read('shell/unified-user-auth.js');
+  assert.match(auth, /const siteHeader=Boolean\(siteSubject\(\)\)&&!inSiteAdmin;/);
+  assert.match(auth, /if\(siteHeader\)\{node\.dataset\.ekodiSiteHeader='1';for\(const chip of document\.querySelectorAll\('\[data-ekodi-personal-ai-chip\]'\)\)chip\.remove\(\);\}else delete node\.dataset\.ekodiSiteHeader;/);
+  assert.match(auth, /label\.textContent=siteHeader\?T\('마이페이지','My page'\):shortName\(display\);/);
+  assert.match(auth, /if\(platformAdmin&&!siteSubject\(\)\)\{const pa=actionLink/, '사이트 머리글에는 플랫폼관리 없음(마이페이지 탭에서)');
+  assert.match(auth, /\(siteHeader\?'h':'-'\)/, '표시 방식이 바뀌면 다시 그린다');
+  assert.match(read('shell/personal-ai-switch.js'), /if\(!s\|\|!auth\|\|auth\.hidden\|\|auth\.dataset\.ekodiSiteHeader==='1'\)\{chip\?\.remove\(\);return;\}/);
+  assert.match(read('shell/user-ui-shell.css'), /\.ekodi-unified-auth\[data-ekodi-site-header="1"\]:has\(\[data-ekodi-auth-action\]\) \.ekodi-unified-auth__name\{display:inline-block;max-width:none\}/, '휴대폰에서도 마이페이지 보임');
+});
+
+test('마이페이지에서도 머리·바닥은 사용자 화면과 같다 — 상인회 머리, 소식지 링크 위치', () => {
+  const html = read('prototypes/cgma-my.html');
+  assert.match(html, /<header class="header cgma-shared-header" data-ekodi-fixed-header="v1">/);
+  assert.match(html, /<div class="cgma-header-tabs" aria-label="상시 메뉴">\s*<a href="\/cgma\/#about">상인회 소개<\/a>\s*<a href="\/cgma\/#market-map">상권지도<\/a>\s*<a href="\/cgma\/#schedule">일정<\/a>\s*<a href="\/cgma\/#resources">공지·자료<\/a>\s*<button type="button" id="cgmaMoreToggle"/);
+  assert.match(html, /<div class="cgma-more-menu" id="cgmaMoreMenu" aria-label="추가 메뉴" hidden>[\s\S]*<a href="\/cgma\/my\/" aria-current="page">마이페이지<\/a>/);
+  assert.match(html, /<footer data-ekodi-footer><\/footer>/);
+  assert.match(read('prototypes/cgma-my.js'), /function moreMenu\(\)\{[\s\S]*moreMenu\(\);fitFrame\(\);boot\(\);/);
+  // 소식지: 머리글은 사용자 화면과 같은 「소식지」, 「내 소식지 설정」은 마이페이지 안 자리로
+  const embed = embedScript();
+  assert.doesNotThrow(() => new Function(embed));
+  assert.match(embed, /var kind=\/\^\\\/\[\^\/\]\+\\\/admin\(\\\/\|\$\)\/\.test\(p\)\?'admin':'public';/);
+  assert.match(embed, /function placeMy\(\)\{var slot=document\.querySelector\('\[data-ekodi-newsletter-slot="my"\]'\);/);
+  assert.match(embed, /if\(my\)\{placeMy\(\);window\.addEventListener\('ekodi:site-mypage',placeMy\)\}/);
+  assert.match(read('shell/site-mypage.js'), /letter\.dataset\.ekodiNewsletterSlot='my';panel\.append\(letter\);\n  if\(ownPage\)return;/);
+});
+
+test('경영동문회 「회원 공간」 링크는 모두 마이페이지 회원 공간 탭으로', () => {
+  const page = read('mnubiz-public-page.js');
+  assert.doesNotMatch(page, /href="\/mnubiz\/members"/);
+  assert.equal((page.match(/href="\/mnubiz\/\?view=my&amp;member=profile"/g) || []).length, 4);
+  assert.match(read('shell/site-mypage.js'), /searchParams\.get\('member'\)\|\|String\(location\.hash\|\|''\)\.replace\(\/\^#\(\?:mb-\)\?\/,''\)/, '#mb-directory 같은 예전 주소도 그 탭으로');
+});

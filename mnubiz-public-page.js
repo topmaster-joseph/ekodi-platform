@@ -162,7 +162,7 @@ export function renderMnuBizPublicPage(){
       <p class="mnubiz-kicker">MOKPO NATIONAL UNIVERSITY · BUSINESS ALUMNI</p>
       <h1>${esc(name)}</h1>
       <p class="mnubiz-lead">동문을 잇고, 경험을 나누고, 다음 기회를 함께 만드는 경영동문 네트워크입니다. 공개 정보와 회원 활동을 명확히 구분하면서 서로의 경험과 기회를 연결합니다.</p>
-      <div class="mnubiz-actions"><a class="mnubiz-button mnubiz-button--primary" href="#network">동문 네트워크 보기</a><a class="mnubiz-button" href="#news">소식 · 행사 보기</a><a class="mnubiz-button" href="/mnubiz/members">회원 공간</a></div>
+      <div class="mnubiz-actions"><a class="mnubiz-button mnubiz-button--primary" href="#network">동문 네트워크 보기</a><a class="mnubiz-button" href="#news">소식 · 행사 보기</a><a class="mnubiz-button" href="/mnubiz/?view=my&amp;member=profile">회원 공간</a></div>
       <div class="mnubiz-meta" aria-label="동문회 운영 구조">
         <div><strong>NETWORK</strong><span>선후배 · 재학생 · 졸업생 연결</span></div>
         <div><strong>CAREER & BUSINESS</strong><span>진로 · 창업 · 경영 경험 공유</span></div>
@@ -188,7 +188,7 @@ export function renderMnuBizPublicPage(){
     <div class="mnubiz-shell">
       <div class="mnubiz-section__head"><div><p class="mnubiz-section__eyebrow">NETWORK</p><h2>동문 네트워크</h2></div><p class="mnubiz-section__desc">동문 관계와 참여, 모임과 추천 정보를 경영동문회 범위에서 안전하게 연결하고 관리합니다.</p></div>
       <div class="mnubiz-network">
-        <div class="mnubiz-network__primary"><p class="mnubiz-section__eyebrow">ALUMNI NETWORK</p><h3>관계가 필요한 순간에 연결되는 동문회</h3><p>동문 연결, 참여, 모임, 추천과 관계 기능을 한 흐름으로 이어갑니다. 공개 정보와 회원 전용 활동은 권한에 따라 분리합니다.</p><a class="mnubiz-button" href="/mnubiz/members">회원공간 들어가기</a></div>
+        <div class="mnubiz-network__primary"><p class="mnubiz-section__eyebrow">ALUMNI NETWORK</p><h3>관계가 필요한 순간에 연결되는 동문회</h3><p>동문 연결, 참여, 모임, 추천과 관계 기능을 한 흐름으로 이어갑니다. 공개 정보와 회원 전용 활동은 권한에 따라 분리합니다.</p><a class="mnubiz-button" href="/mnubiz/?view=my&amp;member=profile">회원공간 들어가기</a></div>
         <aside class="mnubiz-network__aside"><h3>운영 원칙</h3><p>회원공간에서 로그인 후 내 정보와 항목별 공개 여부를 관리합니다. 동문 명단은 정회원에게, 각 회원이 공개한 항목만 보입니다. 개인정보는 공개 페이지에 노출하지 않습니다.</p></aside>
       </div>
     </div>
@@ -198,7 +198,7 @@ export function renderMnuBizPublicPage(){
     <div class="mnubiz-shell">
       <div class="mnubiz-section__head"><div><p class="mnubiz-section__eyebrow">NEWS & EVENTS</p><h2>소식 · 행사</h2></div><p class="mnubiz-section__desc">동문회에서 확인한 공지와 일정을 공개하며, 행사 신청과 참여 기록도 같은 흐름에서 연결합니다.</p></div>
       <div class="mnubiz-empty"><span class="mnubiz-empty__date">2026.11</span><div><strong>순천·광양 해양비즈니스 연구 세미나(계획안)</strong><p>2026년 11월 26일~27일 · 연구발표·산학협의·해양물류 연구방법론 · 참가예정 6명</p><p><a href="/mnubiz/seminars/suncheon-2026">세미나 기본계획 보기</a> · <a href="/mnubiz/seminars/suncheon-2026/settlement">회원용 정산</a></p><p>학교 지원금·공간·세부 일정은 아직 승인 또는 예약 전입니다.</p></div></div>
-      <div class="mnubiz-empty"><span class="mnubiz-empty__date">2026.08</span><div><strong>2026 MNU 성과발표회 및 학술회의(제주)</strong><p>2026년 8월 17일~19일 · 제주 · 2026 MNU 글로벌 리딩 연구그룹 육성 지원사업</p><p>주제: 대학촌 상권 활성화를 위한 생성형 AI 기반 상가 맞춤형 콘텐츠 개발 · 성과발표, 성과 확산 회의, 학술회의(연구발표 3편), 발전방향 협의</p><p>참여 회원 명단은 <a href="/mnubiz/members">회원공간</a>에서 정회원이 확인할 수 있습니다.</p></div></div>
+      <div class="mnubiz-empty"><span class="mnubiz-empty__date">2026.08</span><div><strong>2026 MNU 성과발표회 및 학술회의(제주)</strong><p>2026년 8월 17일~19일 · 제주 · 2026 MNU 글로벌 리딩 연구그룹 육성 지원사업</p><p>주제: 대학촌 상권 활성화를 위한 생성형 AI 기반 상가 맞춤형 콘텐츠 개발 · 성과발표, 성과 확산 회의, 학술회의(연구발표 3편), 발전방향 협의</p><p>참여 회원 명단은 <a href="/mnubiz/?view=my&amp;member=profile">회원공간</a>에서 정회원이 확인할 수 있습니다.</p></div></div>
     </div>
   </section>
 </main>

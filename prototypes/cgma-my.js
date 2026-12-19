@@ -93,7 +93,7 @@ function render(data,user){
   $('whoName').textContent=user?.email||'';$('whoRole').textContent='· '+role;
   const top=$('topTabs');top.replaceChildren();
   const tab=(id,label,badge)=>{const b=document.createElement('button');b.type='button';b.className='my-top-tab';b.dataset.section=id;b.setAttribute('role','tab');b.setAttribute('aria-selected','false');b.textContent=label;if(badge){const s=document.createElement('span');s.className='my-badge';s.textContent=badge;b.appendChild(s)}b.addEventListener('click',()=>selectSection(id));top.appendChild(b)};
-  tab('my','마이페이지',role);
+  tab('my','마이페이지'); // MYPAGE-HEADER-SIMPLE-001: 마이페이지 버튼 옆 등급 문구는 두지 않는다(등급은 위 「· 등급」 줄에).
   if(sections.site.length)tab('site','사이트관리');
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
   show('home');
@@ -116,4 +116,13 @@ async function boot(){
     render(data,s.user);
   }catch(error){$('errorText').textContent=error?.message||'네트워크 오류';show('error')}
 }
-fitFrame();boot();
+// 머리 「더보기」: 사용자 화면(/cgma/)과 같은 추가 메뉴를 연다(사용자 화면의 구획 전환 스크립트 없이 링크로 이동).
+function moreMenu(){
+  const toggle=$('cgmaMoreToggle'),menu=$('cgmaMoreMenu');if(!toggle||!menu)return;
+  const set=open=>{menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
+    if(open){const header=toggle.closest('header');if(header){const r=header.getBoundingClientRect(),t=toggle.getBoundingClientRect(),w=menu.getBoundingClientRect().width;menu.style.left=Math.max(8,Math.min(t.right-r.left-w,r.width-w-8))+'px';menu.style.right='auto';menu.style.top=(t.bottom-r.top+4)+'px';}}};
+  toggle.addEventListener('click',()=>set(menu.hidden));
+  document.addEventListener('click',e=>{if(!e.target.closest('#cgmaMoreMenu,#cgmaMoreToggle'))set(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){set(false);toggle.focus();}});
+}
+moreMenu();fitFrame();boot();
