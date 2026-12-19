@@ -127,6 +127,10 @@ function safeReturn(raw){
     // Regional admin workspaces (청계잇다·청계패스) send site=portal&direct=1 and must come back
     // to the admin page that asked for login, not the EKODI home (owner report 2026-12-08).
     const regionAdminReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&['/cheonggye/admin','/cgpass/admin'].some(root=>target.pathname===root||target.pathname.startsWith(root+'/'));
+    // AUTH-RETURN-PREVIOUS-PAGE-001 (2026-12-19 소유자 지시): 모든 사이트는 로그인 후 에코디 첫화면·마이에코디가 아니라 직전 페이지로 돌아간다.
+    // 따로 정해진 영역이 없는 로그인(portal — 경영동문회·목포노회·매장 등 등록되지 않은 사이트, 링크에 site가 없던 로그인)은 같은 출처
+    // 에코디 화면이면 그 화면으로 돌아간다. 로그인 화면(/auth)·플랫폼 관리 콘솔(/admin, 자체 관리자 로그인)·내부 주소는 제외.
+    const previousPage=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&!PREVIOUS_PAGE_BLOCKED.test(target.pathname);
     const internalEkodi=adminReturn||adminToolReturn||guroReturn||regionAdminReturn||checkinReturn||(config.kind==='seonammedi'?seonammediCanonical:(config.kind==='cgma-client'?cgmaPlatform:(config.kind==='coop'?coopPlatform:sameCanonicalPath)));
     const trustedLegacy=target.origin!=='https://ekodi.kr'&&allowedOrigins.has(target.origin);
     // 실시간 영상채팅(/meet/<site>/): any EKODI site login returns to the meeting page that asked for it.
@@ -137,11 +141,16 @@ function safeReturn(raw){
     const missionPath=config.kind!=='mission'||missionShort||meetReturn||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodimission'||target.pathname.startsWith('/ekodimission/')));
     const churchLive=config.kind==='church'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/live/church'||target.pathname.startsWith('/live/church/'));
     const churchPath=config.kind!=='church'||churchLive||churchShort||meetReturn||(target.origin==='https://ekodi.kr'&&(target.pathname==='/ekodichurch'||target.pathname.startsWith('/ekodichurch/')));
-    if(target.protocol!=='https:'||target.username||target.password||(!trustedLegacy&&!internalEkodi&&!churchLive&&!missionShort&&!churchShort&&!meetReturn)||!missionPath||!churchPath)return fallback.href;
+    if(target.protocol!=='https:'||target.username||target.password||(!trustedLegacy&&!internalEkodi&&!churchLive&&!missionShort&&!churchShort&&!meetReturn&&!previousPage)||!missionPath||!churchPath)return fallback.href;
     target.hash='';
+    if(previousPage&&!(trustedLegacy||internalEkodi||churchLive||missionShort||churchShort||meetReturn))PREVIOUS_PAGE_ONLY.add(target.href);
     return target.href;
   }catch{return fallback.href}
 }
+// 직전 페이지 복귀 대상에서 빼는 주소. PREVIOUS_PAGE_ONLY: 이 규칙으로만 허용된 같은 출처 화면 — 그 화면은 이 로그인 화면이 저장한
+// 로그인 세션을 그대로 쓰므로 일회용 토큰을 주소에 붙이지 않는다(routeTarget).
+const PREVIOUS_PAGE_BLOCKED=/^\/(?:auth|admin|api|workspace-api|shell)(?:\/|$)/i;
+const PREVIOUS_PAGE_ONLY=new Set();
 const RETURN_TO=safeReturn(params.get('return_to')||params.get('returnTo'));
 // 다중 로그인 규칙(헌법 3A-1, v1.27.8): 일반 사용자 화면에서는 어떤 방식도 자동으로 띄우지 않고
 // 켜진 모든 로그인 방식(Google·카카오·네이버·이메일)을 나란히 보여 준다. 자동 Google 선택창은 관리자 경로만.
@@ -301,6 +310,7 @@ function routeTarget(proof){
     form.submit();
     return;
   }
+  if(target.origin===location.origin&&PREVIOUS_PAGE_ONLY.has(target.href)){location.assign(target.href);return;}
   target.hash=new URLSearchParams({ekodi_token:proof.tokenHash,ekodi_type:proof.type||'email'}).toString();
   location.assign(target.href);
 }

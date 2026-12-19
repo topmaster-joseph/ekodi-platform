@@ -106,7 +106,7 @@ html[data-ekodi-site-subject="mnubiz"] .ekodi-user-ui-footer :is(.ekodi-user-ui-
 @media(max-width:860px){
   .mnubiz-shell{width:min(100% - 28px,1240px)}
   .mnubiz-header__inner{grid-template-columns:1fr;gap:10px;padding:12px 0}
-  .mnubiz-nav{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
+  .mnubiz-nav{justify-content:flex-start;flex-wrap:wrap;row-gap:2px;padding-bottom:2px}
   .mnubiz-nav a{white-space:nowrap}
   .mnubiz-section__head,.mnubiz-network{grid-template-columns:1fr}
   .mnubiz-hero>.mnubiz-shell{padding-right:0}
@@ -143,7 +143,7 @@ export function renderMnuBizPublicPage(){
 <meta property="og:title" content="${esc(name)} · EKODI">
 <meta property="og:description" content="국립목포대학교 경영 동문을 연결하고 소식·행사·진로·사업 경험을 나누는 동문 네트워크">
 <meta property="og:url" content="https://ekodi.kr/mnubiz">
-<link rel="stylesheet" href="/mnubiz/assets/site.css?v=20260925-1">
+<link rel="stylesheet" href="/mnubiz/assets/site.css?v=20261219-1">
 </head><body>
 <header class="site-header mnubiz-header" role="banner">
   <div class="mnubiz-shell mnubiz-header__inner">
