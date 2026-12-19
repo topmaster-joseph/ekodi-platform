@@ -77,7 +77,8 @@ function siteProfile({ key, slug, tenant, tenants = [tenant], name, tone, sectio
   });
 }
 
-export const SITE_ADMIN_ROLES = Object.freeze(new Set(['tenant_admin', 'store_owner', 'platform_admin']));
+// 사이트관리자로 표시되는 역할(site-member-menu ROLE_LABELS 의 「사이트관리자」·대표·점주)만 그 사이트 소식지를 관리한다.
+export const SITE_ADMIN_ROLES = Object.freeze(new Set(['tenant_admin', 'store_owner', 'platform_admin', 'workspace_admin', 'admin', 'client_admin', 'owner']));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function siteKey(value) { return Object.hasOwn(NEWSLETTER_SITES, value) ? value : ''; }

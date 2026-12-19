@@ -55,7 +55,7 @@ test('사이트관리 탭 메뉴: 등록 사이트는 기존 전용메뉴, 그 �
   assert.equal(siteAdminHubMenuForSite('gongbang', { canManage: true, adminRoot: '/gongbang/settings' }), null);
 
   const biz = siteAdminHubMenuForSite('ekodi-biz', { role: 'tenant_admin', canManage: true, adminRoot: '/ekodibiz/admin' });
-  assert.deepEqual(biz.groups.map((g) => g.id), ['site-admin', 'biz', 'participation'], '비즈 전용메뉴·참여관리도 탭으로');
+  assert.deepEqual(biz.groups.map((g) => g.id), ['site-admin', 'biz', 'participation', 'newsletter'], '비즈 전용메뉴·참여관리·소식지 관리도 탭으로');
   const cgma = siteAdminHubMenuForSite('cgma', { platformAdmin: true, adminRoot: '/cgma/admin' });
   assert.deepEqual(cgma.groups.map((g) => g.id), ['site-admin'], '상인회 전용 업무 탭은 상인회 마이페이지 본문에 이미 있어 겹치지 않는다');
   const accountant = siteAdminHubMenuForSite('ekodi-biz', { role: 'accountant', canManage: false, adminRoot: '/ekodibiz/admin' });

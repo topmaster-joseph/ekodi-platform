@@ -225,3 +225,17 @@ test('메일 본문: 소제목은 ■, 주소는 다음 줄, 수신거부 링크
   assert.match(text, /■ 지원사업 · 자금\n• 공고 \(기관 · 12\.15\)\n {2}https:\/\/x\.example\/a/);
   assert.match(text, /\?t=tok$/);
 });
+
+test('모든 사이트 「사이트관리」에 같은 「소식 · 소식지 관리」 탭(권한 있을 때), 상인회는 자체 마이페이지에', async () => {
+  const { siteAdminHubMenuForSite } = await import('../site-member-menu.js');
+  const tab = (subject, opts) => (siteAdminHubMenuForSite(subject, opts)?.groups || []).find(g => g.id === 'newsletter')?.items?.[0] || null;
+  assert.equal(tab('ekodi-church', { platformAdmin: true }).href, '/sosik/ekodichurch/admin?embed=my');
+  assert.equal(tab('ekodimission', { platformAdmin: true }).href, '/sosik/ekodimission/admin?embed=my');
+  for (const [subject, root, slug] of [['mnubiz', '/mnubiz/admin', 'mnubiz'], ['jubilee', '/jubilee/admin', 'jubilee'], ['open', '/open/admin', 'open'], ['ekodi-biz', '/ekodibiz/admin', 'ekodibiz'], ['mokpo-presbytery', '/mokpo-presbytery/admin', 'mokpo-presbytery'], ['hammu', '/hammu/admin', 'hammu']]) {
+    const t = tab(subject, { role: 'tenant_admin', canManage: true, adminRoot: root, workspaceAdmin: true });
+    assert.deepEqual([t?.label, t?.href], ['소식지 관리', `/sosik/${slug}/admin?embed=my`], subject);
+  }
+  assert.equal(tab('cgma', { platformAdmin: true, adminRoot: '/cgma/admin', workspaceAdmin: true }), null, '상인회는 /cgma/my/ 사이트관리 첫 줄에 이미 있다');
+  assert.equal(tab('mnubiz', { role: 'viewer', canManage: true, adminRoot: '/mnubiz/admin', workspaceAdmin: true }), null, '조회 권한에는 없다');
+  assert.deepEqual(managedSitesFromContexts([{ tenant: 'mnubiz', authorization_role: 'admin' }, { tenant: 'hammu', authorization_role: 'member' }]), ['mnubiz']);
+});

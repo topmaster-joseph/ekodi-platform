@@ -101,7 +101,7 @@ test('사이트관리 메뉴별 탭: 공통 사이트 관리자 화면의 메뉴
   assert.deepEqual(accountant.groups.flatMap((g) => g.items.map((i) => i.key)), ['overview', 'confirmations', 'finance']);
   // 공통 관리자 화면이 아닌 사이트(서비스 사이트·매장)·두 단계 주소는 그 사이트 관리자 화면 하나
   assert.deepEqual(siteAdminHubMenuForSite('guro', { platformAdmin: true, adminRoot: '/guro/admin' }).groups.map((g) => g.id), ['site-admin']);
-  assert.deepEqual(siteAdminHubMenuForSite('jubilee', { platformAdmin: true, adminRoot: '/business-coop/jubilee/admin', workspaceAdmin: true }).groups.map((g) => g.id), ['site-admin', 'participation']);
+  assert.deepEqual(siteAdminHubMenuForSite('jubilee', { platformAdmin: true, adminRoot: '/business-coop/jubilee/admin', workspaceAdmin: true }).groups.map((g) => g.id), ['site-admin', 'participation', 'newsletter']);
   // 비즈: 전용메뉴(재무 포함)가 겹치지 않는다
   const biz = siteAdminHubMenuForSite('ekodi-biz', { platformAdmin: true, adminRoot: '/ekodibiz/admin', workspaceAdmin: true });
   const bizKeys = biz.groups.flatMap((g) => g.items.map((i) => i.key));
@@ -158,7 +158,7 @@ test('첫 화면 스크립트: 링크 대신 실제 내용, 휴대폰 한 줄 �
 
 test('단체 관리자 화면(목포노회·함무시찰회): 그 화면의 메뉴 이름으로 탭, 프레임(?embed=my)에는 머리·왼쪽 메뉴 없이 본문만', async () => {
   const mokpo = siteAdminHubMenuForSite('mokpo-presbytery', { role: 'tenant_admin', canManage: true, adminRoot: '/mokpo-presbytery/admin', workspaceAdmin: true });
-  assert.deepEqual(mokpo.groups.map((g) => g.label), ['운영관리', '사이트 설정']);
+  assert.deepEqual(mokpo.groups.map((g) => g.label), ['운영관리', '사이트 설정', '소식']);
   assert.deepEqual(mokpo.groups[0].items.map((i) => i.label), ['운영 홈', '임원 승계', '공지사항', '회계보고', '예산', '출석체크']);
   assert.equal(mokpo.groups[0].items[0].href, '/mokpo-presbytery/admin?embed=my');
   for (const item of mokpo.groups[0].items) {
@@ -167,7 +167,7 @@ test('단체 관리자 화면(목포노회·함무시찰회): 그 화면의 메�
     assert.ok(SITE_ADMIN_FRAME_ROOT.test(path), `${item.href}: 같은 출처 프레임 허용`);
   }
   const hammu = siteAdminHubMenuForSite('hammu', { platformAdmin: true, adminRoot: '/hammu/admin' });
-  assert.deepEqual(hammu.groups.map((g) => g.id), ['organization'], '서비스 사이트 경로라도 단체 화면이면 그 메뉴');
+  assert.deepEqual(hammu.groups.map((g) => g.id), ['organization', 'newsletter'], '서비스 사이트 경로라도 단체 화면이면 그 메뉴(+ 소식지 관리)');
   // 화면 왼쪽 메뉴와 같은 순서·이름
   const page = await organizationAdminPage('/mokpo-presbytery/admin').text();
   const nav = [...page.matchAll(/<a data-section="([a-z]+)" href="[^"]*">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]).filter(([k]) => k !== 'registrations');
