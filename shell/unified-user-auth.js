@@ -111,11 +111,12 @@ function isSiteAdminPath(pathname){
 // 권한 메뉴는 헤더가 아니라 그 마이페이지 안의 구분 탭([마이페이지·등급] [전체관리] [사이트관리])에 들어간다.
 const OWN_MY={ekodichurch:'/ekodichurch/my/',church:'/ekodichurch/my/',ekodimission:'/ekodimission/my/',mission:'/ekodimission/my/',cgma:'/cgma/my/',invest:'/invest/my/',singles:'/singles/my/',gongbang:'/gongbang/my/'};
 function siteMyHref(access){
-  const server=typeof access?.myUrl==='string'&&access.myUrl.startsWith('/')&&!access.myUrl.startsWith('//')?access.myUrl:'';
-  if(server)return server;
   const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
   if(!siteSubject())return '/my/';
-  return OWN_MY[first]||('/'+first+'/?view=my');
+  // 자체 마이페이지 화면이 확인된 사이트는 그 화면을 먼저 쓴다(서버 배포 시점과 무관하게 같은 주소).
+  if(OWN_MY[first])return OWN_MY[first];
+  const server=typeof access?.myUrl==='string'&&access.myUrl.startsWith('/')&&!access.myUrl.startsWith('//')?access.myUrl:'';
+  return server||('/'+first+'/?view=my');
 }
 function ensureSiteMypage(){
   const parts=location.pathname.split('/').filter(Boolean);
