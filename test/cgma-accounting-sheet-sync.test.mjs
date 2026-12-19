@@ -72,7 +72,7 @@ test('원본 시트 동기화를 켜면 시트 내용으로 웹을 맞추고, �
   assert.equal((await h.call('PUT', '/settings', { sourceUrl:SHEET_URL, syncWithSource:true })).status, 200);
   const first = await h.call('GET');
   assert.equal(first.body.sync.pulled, true);
-  assert.deepEqual(first.body.entries.map(e => [e.kind, e.category, e.amount]), [['이월','이월금',2347412],['수입','기존회비',60000],['지출','홍보비',-104000]]);
+  assert.deepEqual(first.body.entries.map(e => [e.kind, e.category, e.amount]), [['이월','전년도 이월금',2347412],['수입','기존회비',60000],['지출','홍보비',-104000]]);
   assert.equal((await h.call('GET')).body.sync.inSync, true, '두 번째 조회는 그대로');
 
   const created = await h.call('POST', '/entries', { date:'2026-02-01', kind:'지출', category:'회의비', description:'임원회의 다과', amount:12000 });
@@ -124,4 +124,16 @@ test('동기화를 켜지 않으면 시트를 읽거나 쓰지 않는다', async
   const view = await h.call('GET');
   assert.equal(view.body.sync.enabled, false);
   assert.equal(h.sheet.log.length, 0);
+});
+
+test('2026-12-19 carry split: 시작 잔액 줄은 시트에 수입 / 전년도 이월금으로 쓰고, 다시 읽어도 시작 잔액으로 본다', async () => {
+  const { buildSheetWrite } = await import('../cgma-accounting-sheet-sync.js');
+  const { importRecordsFromSheet } = await import('../cgma-accounting-core.js');
+  const budgetValues = [['1. 수입예산'], ['항목'], ['전년도 이월금','2025년 결산 잔액','','','','',2347412], ['합계'], ['2. 지출예산'], ['항목'], ['차년도 이월금','','','','','',0], ['합계']];
+  const out = buildSheetWrite({ year:'2026', entries:[{ date:'2026-01-01', kind:'이월', category:'전년도 이월금', description:'전년도', amount:2347412 }], items:[], accounts:[], budgetValues, budgetTabId:1 });
+  assert.deepEqual(out.ledgerData[0].values[0], [260101, '수입', '전년도 이월금', '전년도']);
+  const header = [['일자','구분','항목','내역','','','','금액']];
+  const back = importRecordsFromSheet({ ledgerValues:[...header, [260101,'수입','전년도 이월금','전년도','','','',2347412], [260102,'수입','기존회비','가','','','',60000]], budgetValues:[['1. 수입예산'], ['항목'], ['이월금','',0,0,0,0,100], ['합계']] });
+  assert.deepEqual(back.entries.map(e => [e.kind, e.category]), [['이월','전년도 이월금'], ['수입','기존회비']]);
+  assert.equal(back.budgetItems[0].name, '전년도 이월금', '옛 이름 이월금은 전년도 이월금으로 맞춘다');
 });

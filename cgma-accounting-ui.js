@@ -73,6 +73,11 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     return false;
   }
   const categoriesFor = kind => [...new Set((data?.budgetItems || []).filter(item => item.direction === (kind === '수입' ? 'in' : 'out')).map(item => item.name))];
+  // 2026-12-19 회장 요청: 시작 잔액(이월) 줄은 '수입 / 전년도 이월금'으로 보인다. 전년도 이월금은 새 거래 항목으로 고르지 않는다.
+  const CARRY_IN = '전년도 이월금';
+  const isCarryIn = name => name === CARRY_IN || name === '이월금';
+  const shownKind = entry => (entry.direction === 'opening' ? '수입' : entry.kind);
+  const shownCategory = entry => (entry.direction === 'opening' ? CARRY_IN : entry.category);
 
   function renderShell() {
     root.innerHTML = `<section class="cgma-acc" aria-live="polite">
@@ -164,7 +169,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const rows = (section, kind) => section.items.map((group, index) => `<tr${group.unclassified ? ' data-unclassified="true"' : ''}${group.direction === 'out' && group.budget > 0 && group.actual > group.budget ? ' data-over="true"' : ''}>${index === 0 ? `<th scope="rowgroup" rowspan="${section.items.length + 1}" class="kind">${kind}</th>` : ''}<td><button type="button" class="link" data-jump-category="${esc(group.name)}" data-jump-kind="${kind}" title="${esc(group.name)} 세부내역 보기">${esc(group.name)}</button></td><td class="num">${won(group.budget)}</td><td class="num">${won(group.actual)}</td><td class="num">${signedWon(remainOf(group.direction, group.budget, group.actual))}</td><td class="num">${group.rate == null ? '—' : `${group.rate}%`}</td></tr>`).join('');
     const subtotal = (section, kind) => `<tr class="subtotal">${section.items.length ? '' : `<th scope="row" class="kind">${kind}</th>`}<th scope="row">${kind} 소계</th><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${signedWon(remainOf(kind === '수입' ? 'in' : 'out', section.budget, section.actual))}</td><td class="num">${rate(section.actual, section.budget)}</td></tr>`;
     const diffBudget = s.income.budget - s.expense.budget, diffActual = s.income.actual - s.expense.actual;
-    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 예산 대비 집행 총괄표</h3></div><div class="cgma-acc-table"><table class="budget summary"><thead><tr><th>구분</th><th>항목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th colspan="2">수지 차액<small class="cgma-acc-foot-sub">수입 − 지출</small></th><td class="num">${diffBudget === 0 ? '<span class="cgma-acc-ok">예산 균형 0원</span>' : `<strong class="cgma-acc-gap">예산 차이 ${won(diffBudget)}</strong>`}</td><td class="num"><strong class="cgma-acc-cash${diffActual < 0 ? ' cgma-acc-neg' : ''}">잔액 ${won(diffActual)}</strong></td><td colspan="2" class="cgma-acc-cash-note">실제 남은 돈(이월금 포함) · 수입금 통장 잔액과 같아야 함</td></tr></tfoot></table></div></section>`;
+    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 예산 대비 집행 총괄표</h3></div><div class="cgma-acc-table"><table class="budget summary"><thead><tr><th>구분</th><th>항목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th colspan="2">수지 차액<small class="cgma-acc-foot-sub">수입 − 지출</small></th><td class="num">${diffBudget === 0 ? '<span class="cgma-acc-ok">예산 균형 0원</span>' : `<strong class="cgma-acc-gap">예산 차이 ${won(diffBudget)}</strong>`}</td><td class="num"><strong class="cgma-acc-cash${diffActual < 0 ? ' cgma-acc-neg' : ''}">잔액 ${won(diffActual)}</strong></td><td colspan="2" class="cgma-acc-cash-note">${s.carryOut ? `차년도 이월금 ${won(s.carryOut)}을 지출로 넘긴 뒤 잔액` : '실제 남은 돈(전년도 이월금 포함) · 수입금 통장 잔액과 같아야 함'}</td></tr></tfoot></table></div></section>`;
   }
 
   // ── 세부내역 ──
@@ -172,7 +177,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   // 표 안에는 <form>을 둘 수 없으므로 입력칸은 form 속성으로 표 밖의 빈 폼(cgmaAccNewForm·cgmaAccEditForm)에 연결한다.
   const defaultDate = () => (year === today().slice(0, 4) ? today() : `${year}-12-31`);
   function categoryOptions(kind, current) {
-    const options = categoriesFor(kind);
+    const options = categoriesFor(kind).filter(name => !isCarryIn(name));
     const keep = current && !options.includes(current) ? current : '';
     const adding = current === NEW_CATEGORY;
     return `<option value="">미분류</option>${keep && !adding ? `<option value="${esc(keep)}" selected>${esc(keep)} (예산에 없음)</option>` : ''}${options.map(name => `<option value="${esc(name)}"${name === current ? ' selected' : ''}>${esc(name)}</option>`).join('')}<option value="${NEW_CATEGORY}"${adding ? ' selected' : ''}>+ 새 ${kind === '수입' ? '수입' : '지출'}항목 추가…</option>`;
@@ -195,10 +200,10 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const f = ' form="cgmaAccEditForm"';
     return `<tr class="cgma-acc-rowedit" data-row-mode="edit">
       <td class="date">${esc(ledgerDate(values.date))}<input type="hidden" name="date"${f} value="${esc(values.date)}"></td>
-      <td>이월<input type="hidden" name="kind"${f} value="이월"></td>
-      <td class="category">이월금<input type="hidden" name="category"${f} value="이월금"></td>
+      <td>수입<input type="hidden" name="kind"${f} value="이월"></td>
+      <td class="category">${CARRY_IN}<input type="hidden" name="category"${f} value="${CARRY_IN}"></td>
       <td class="desc"><input name="description"${f} maxlength="300" required placeholder="내역" value="${esc(values.description)}" aria-label="내역"></td>
-      <td class="num"><input name="amount"${f} inputmode="numeric" required placeholder="금액" value="${esc(values.amount)}" aria-label="이월금(원)"></td>
+      <td class="num"><input name="amount"${f} inputmode="numeric" required placeholder="금액" value="${esc(values.amount)}" aria-label="전년도 이월금(원)"></td>
       <td class="num"></td>
       <td class="cgma-acc-row-actions"><button type="submit"${f} class="primary">저장</button><button type="button" id="cgmaAccCancel">취소</button></td>
     </tr>`;
@@ -207,7 +212,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   function ledgerCategories(kind) {
     const kinds = kind ? [kind] : ['수입', '지출'];
     const names = kinds.flatMap(k => categoriesFor(k));
-    for (const entry of data.entries) if (entry.direction !== 'opening' && entry.category && (!kind || entry.kind === kind) && !names.includes(entry.category)) names.push(entry.category);
+    for (const entry of data.entries) if (entry.direction !== 'opening' && entry.category && (!kind || shownKind(entry) === kind) && !names.includes(entry.category)) names.push(entry.category);
     return [...new Set(names)];
   }
   function renderLedger() {
@@ -215,10 +220,10 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const known = { in:new Set(categoriesFor('수입')), out:new Set(categoriesFor('지출')) };
     const isUnclassified = entry => entry.direction !== 'opening' && (!entry.category || !known[entry.direction]?.has(entry.category));
     const rows = data.entries.filter(entry => {
-      if (filter.kind && entry.kind !== filter.kind) return false;
+      if (filter.kind && shownKind(entry) !== filter.kind) return false;
       if (filter.category === UNCLASSIFIED && !isUnclassified(entry)) return false;
-      if (filter.category && filter.category !== UNCLASSIFIED && entry.category !== filter.category) return false;
-      if (needle && !`${entry.description} ${entry.category}`.toLocaleLowerCase('ko-KR').includes(needle)) return false;
+      if (filter.category && filter.category !== UNCLASSIFIED && shownCategory(entry) !== filter.category) return false;
+      if (needle && !`${entry.description} ${shownCategory(entry)}`.toLocaleLowerCase('ko-KR').includes(needle)) return false;
       return true;
     }).slice().reverse();
     const manage = isManager();
@@ -227,15 +232,15 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const editable = entry => manage && (entry.direction !== 'opening' || openingEditable);
     const actions = entry => !manage ? '' : entry.direction === 'opening' ? (openingEditable ? `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button></td>` : '<td></td>') : `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button><button type="button" class="danger" data-delete="${esc(entry.id)}">삭제</button></td>`;
     // 구분·항목은 버튼으로 바로 조회한다(건수 표시, 같은 항목을 다시 누르면 해제).
-    const count = test => data.entries.filter(entry => entry.direction !== 'opening' && test(entry)).length;
+    const count = test => data.entries.filter(entry => test(entry)).length;
     const chip = (attr, value, label, active, n) => `<button type="button" class="filter-chip" ${attr}="${esc(value)}" aria-pressed="${active}">${esc(label)}${n == null ? '' : `<small>${n}</small>`}</button>`;
-    const kindOk = entry => !filter.kind || entry.kind === filter.kind;
-    const kindChips = [['', '전체'], ['수입', '수입'], ['지출', '지출']].map(([value, label]) => chip('data-filter-kind', value, label, filter.kind === value, count(entry => !value || entry.kind === value))).join('');
+    const kindOk = entry => !filter.kind || shownKind(entry) === filter.kind;
+    const kindChips = [['', '전체'], ['수입', '수입'], ['지출', '지출']].map(([value, label]) => chip('data-filter-kind', value, label, filter.kind === value, count(entry => !value || shownKind(entry) === value))).join('');
     const unclassifiedCount = count(entry => kindOk(entry) && isUnclassified(entry));
     const categoryChips = [chip('data-filter-category', '', '전체', !filter.category, null), ...(unclassifiedCount || filter.category === UNCLASSIFIED ? [chip('data-filter-category', UNCLASSIFIED, UNCLASSIFIED, filter.category === UNCLASSIFIED, unclassifiedCount)] : []),
-      ...ledgerCategories(filter.kind).map(name => chip('data-filter-category', name, name, filter.category === name, count(entry => kindOk(entry) && entry.category === name)))].join('');
+      ...ledgerCategories(filter.kind).map(name => chip('data-filter-category', name, name, filter.category === name, count(entry => kindOk(entry) && shownCategory(entry) === name)))].join('');
     const tools = `<div class="cgma-acc-filters"><div class="chip-row" role="group" aria-label="구분 조회"><span class="chip-label">구분</span>${kindChips}</div>${filter.kind || filter.category ? `<div class="chip-row" role="group" aria-label="항목 조회"><span class="chip-label">항목</span>${categoryChips}</div>` : ''}<div class="chip-row search"><input type="search" data-filter="q" placeholder="내역·항목 검색" value="${esc(filter.q)}" aria-label="검색"><span>${rows.length}건${rows.length ? ` · 합계 ${num(rows.reduce((sum, entry) => sum + (entry.direction === 'opening' ? 0 : entry.amount), 0))}원` : ''}</span></div></div>`;
-    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${editable(entry) ? ` data-row-edit="${esc(entry.id)}" title="누르면 이 줄에서 바로 수정"` : ''}><td class="date">${esc(ledgerDate(entry.date))}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
+    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${editable(entry) ? ` data-row-edit="${esc(entry.id)}" title="누르면 이 줄에서 바로 수정"` : ''}><td class="date">${esc(ledgerDate(entry.date))}</td><td>${esc(shownKind(entry))}</td><td>${esc(shownCategory(entry) || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
     const editRow = entry => entry.direction === 'opening' ? openingEditorRow({ ...entry, ...editDraft }) : editorRow('cgmaAccEditForm', { ...entry, amount:Math.abs(entry.amount), ...editDraft }, 'edit');
     const body = rows.map(entry => (manage && editing?.id === entry.id ? editRow(entry) : viewRow(entry))).join('') || `<tr><td colspan="${manage ? 7 : 6}" class="empty">조건에 맞는 내역이 없습니다.</td></tr>`;
     const addRow = manage ? editorRow('cgmaAccNewForm', newDraft, 'new') : '';
@@ -295,7 +300,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       <p class="cgma-acc-note">체크한 연도는 정기총회 ‘예산안’ 탭에 항목별 예산·결산 합계만 표시됩니다(거래내역·이름·계좌번호는 공개하지 않음). 다음 연도 예산은 ‘새 연도 시작’으로 만든 뒤 예산 대비 집행 탭에서 금액을 고치세요.</p></section>
       <section class="cgma-acc-block"><h3>새 연도 시작</h3>
       ${startable.length ? `<form id="cgmaAccStartForm" class="cgma-acc-inline"><label>연도<select name="year">${startable.map(y => `<option value="${y}">${y}년</option>`).join('')}</select></label><button type="submit">시작</button></form>` : `<p class="cgma-acc-note">올해(${thisYear})와 다음 해(${thisYear + 1}) 장부가 모두 있습니다.</p>`}
-      <p class="cgma-acc-note">직전 연도 예산 항목을 복사하고, 직전 연도 잔액을 이월금으로 넣습니다.</p></section>`;
+      <p class="cgma-acc-note">직전 연도 예산 항목을 복사하고, 직전 연도 잔액을 전년도 이월금으로 넣습니다.</p></section>`;
   }
 
   async function renderAudit() {
@@ -359,7 +364,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       if (target) { editing = null; editDraft = {}; }
       // 연속 입력: 일자·구분·항목은 그대로 두고 내역·금액만 비운다.
       else newDraft = { date:payload.date, kind:payload.kind, category:payload.category };
-      return target ? (target.direction === 'opening' ? '이월금을 수정했습니다.' : '거래를 수정했습니다.') : `추가했습니다${payload.category ? '' : ' (미분류)'}. 다음 거래를 이어서 입력하세요.`;
+      return target ? (target.direction === 'opening' ? '전년도 이월금을 수정했습니다.' : '거래를 수정했습니다.') : `추가했습니다${payload.category ? '' : ' (미분류)'}. 다음 거래를 이어서 입력하세요.`;
     }).then(() => { if (!target && tab === 'ledger') root.querySelector('[data-row-mode="new"] input[name="description"]')?.focus(); });
   }
   function startEdit(id) {

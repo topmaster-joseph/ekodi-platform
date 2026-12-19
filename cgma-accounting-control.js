@@ -11,7 +11,7 @@
 // GET    …/public-summary?year=2026                    누구나: 총무가 공개한 연도의 항목별 예산·결산 합계만(거래·이름·계좌 없음)
 import {
   buildEntries, accountingView, normalizeEntryInput, normalizeBudgetInput, normalizeAccountInput, toAmount,
-  parseCsv, importRecordsFromSheet, ledgerSheetName, budgetSheetName,
+  parseCsv, importRecordsFromSheet, ledgerSheetName, budgetSheetName, CARRY_IN, CARRY_OUT, isCarryIn, carryForwardOf,
 } from './cgma-accounting-core.js';
 import { readSheetYear, writeSheetYear, sheetIdFromUrl as syncSheetId } from './cgma-accounting-sheet-sync.js';
 
@@ -40,6 +40,7 @@ export async function ensureAccountingSchema(db) {
   ]);
   await migrateReserveBudget(db);
   await migrateBudget2027FromAdjusted2026(db);
+  await migrateCarrySplit(db);
   readySchemas.add(db);
 }
 
@@ -47,10 +48,11 @@ export async function ensureAccountingSchema(db) {
 // 2027년 거래(이월 제외)가 하나도 없을 때 한 번만 실행. 이월금은 2026년 결산 후 실제 잔액으로 고친다.
 const BUDGET_2027_MIGRATION = 'migration_budget_2027_from_2026_20261208';
 const BUDGET_2027 = [
-  ['in','이월금','2026년 결산 잔액',2347412],['in','기존회비','기존회원 50명×연6만원',3000000],['in','신규회비','신규회원 20명×연11만원',2200000],['in','후원금','축제 및 행사 찬조',500000],['in','기타','예금 이자 등',0],
+  ['in',CARRY_IN,'2026년 결산 잔액',2347412],['in','기존회비','기존회원 50명×연6만원',3000000],['in','신규회비','신규회원 20명×연11만원',2200000],['in','후원금','축제 및 행사 찬조',500000],['in','기타','예금 이자 등',0],
   ['out','회장비','회장 활동비 월 50,000원 × 12개월',0],['out','국장비','국장 활동비 월 50,000원 × 12개월',600000],['out','총무비','총무 활동비 월 50,000원 × 12개월',600000],['out','운영비','홈페이지, 복사용지 등 소모품',1000000],
   ['out','회의비','임원·운영위원 회의 식대 및 다과',500000],['out','정기모임','상반기 정기모임 식대 및 다과',800000],['out','정기총회','하반기 모임 및 정기총회 식대 및 다과',800000],['out','공과금','(사무실용 자담치킨 임차료 및 공과금 등 )',0],
   ['out','홍보비','현수막, 전단지 등 제작',1000000],['out','기념품','상반기, 하반기 겸 정기총회 기념품(연2회)',1600000],['out','축제비','골목축제 운영 경비/인건비',500000],['out','적립금','상인 역량강화 적립금 (신협 적립금 계좌로 이체)',600000],['out','예비비','예비비',47412],
+  ['out',CARRY_OUT,'연말 잔액을 다음 해 전년도 이월금으로 넘김',0],
 ];
 export async function migrateBudget2027FromAdjusted2026(db) {
   const done = await db.prepare(`SELECT value FROM cgma_acc_settings WHERE key=?`).bind(BUDGET_2027_MIGRATION).first();
@@ -82,6 +84,37 @@ export async function migrateReserveBudget(db) {
     db.prepare(`INSERT OR IGNORE INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)`).bind(RESERVE_MIGRATION, 'done', 'system', at),
     db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('budget-reserve-migration','system',?,?)`).bind(JSON.stringify({ year:'2027', moved:'수입 적립금 → 지출 적립금' }), at),
   ]);
+}
+
+// 2026-12-19 회장 요청: 이월금 → 수입 '전년도 이월금' + 지출 '차년도 이월금'.
+// 시작 잔액 줄(kind '이월')의 항목명과 예산 항목명을 바꾸고, 차년도 이월금(0원) 예산줄을 연도마다 한 번 넣는다.
+// 시트와 연결된 연도는 웹 자료를 시트에 다시 쓰도록 표시(dirty)해, 옛 이름이 시트에서 거꾸로 들어오지 않게 한다.
+export const CARRY_SPLIT_MIGRATION = 'migration_carry_split_20261219';
+export const CARRY_OUT_BASIS = '연말 잔액을 다음 해 전년도 이월금으로 넘김';
+export async function migrateCarrySplit(db) {
+  const at = new Date().toISOString();
+  // 먼저 표시를 차지한 쪽만 실행한다(동시 실행 시 예산줄 중복 방지).
+  const claim = await db.prepare(`INSERT OR IGNORE INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)`).bind(CARRY_SPLIT_MIGRATION, 'running', 'system', at).run();
+  if (!Number(claim?.meta?.changes)) return;
+  const years = await db.prepare(`SELECT year, MAX(sort) AS sort, SUM(CASE WHEN direction='out' AND name=? THEN 1 ELSE 0 END) AS has_out FROM cgma_acc_budget GROUP BY year`).bind(CARRY_OUT).all();
+  const synced = await db.prepare(`SELECT key FROM cgma_acc_settings WHERE key LIKE 'sheet_hash_%' AND value<>''`).all();
+  const statements = [
+    db.prepare(`UPDATE cgma_acc_entries SET category=?, version=version+1, updated_by='system:carry-split', updated_at=? WHERE kind='이월' AND category<>?`).bind(CARRY_IN, at, CARRY_IN),
+    db.prepare(`UPDATE cgma_acc_budget SET name=?, version=version+1, updated_by='system:carry-split', updated_at=? WHERE direction='in' AND name='이월금'`).bind(CARRY_IN, at),
+  ];
+  const added = [];
+  for (const row of years.results || []) {
+    if (Number(row.has_out)) continue;
+    added.push(String(row.year));
+    statements.push(db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,'out',?,?,0,'',?,1,'system:carry-split',?)`).bind(crypto.randomUUID(), String(row.year), CARRY_OUT, CARRY_OUT_BASIS, (Number(row.sort) || 0) + 1, at));
+  }
+  for (const row of synced.results || []) {
+    const year = String(row.key).slice('sheet_hash_'.length);
+    if (/^20\d{2}$/.test(year)) statements.push(db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(`sheet_dirty_${year}`, '1', 'system:carry-split', at));
+  }
+  statements.push(db.prepare(`UPDATE cgma_acc_settings SET value='done', updated_at=? WHERE key=?`).bind(at, CARRY_SPLIT_MIGRATION));
+  statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('carry-split-migration','system',?,?)`).bind(JSON.stringify({ renamed:'이월금 → 전년도 이월금', addedCarryOut:added }), at));
+  await db.batch(statements);
 }
 
 async function accountingSession(request, env, deps) {
@@ -137,7 +170,8 @@ async function syncCarry(db, year) {
   // 전년 장부가 없을 때 '새로 시작'으로 만든 '시작 잔액' 줄도, 전년 장부가 생기면 전년 이월로 따라가게 한다.
   const opening = await db.prepare(`SELECT id,amount,description FROM cgma_acc_entries WHERE year=? AND kind='이월' AND description IN (?, '시작 잔액') ORDER BY CASE WHEN description=? THEN 0 ELSE 1 END LIMIT 1`).bind(year, `${prior}년 이월`, `${prior}년 이월`).first();
   if (!opening) return;
-  const row = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS total FROM cgma_acc_entries WHERE year=?`).bind(prior).first();
+  // 전년 장부에 '차년도 이월금'을 지출로 넘겼어도, 넘긴 그 금액이 올해 전년도 이월금이다.
+  const row = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN kind='지출' AND category=? THEN 0 ELSE amount END),0) AS total FROM cgma_acc_entries WHERE year=?`).bind(CARRY_OUT, prior).first();
   if (!Number(row?.n)) return;
   const total = Number(row.total) || 0;
   const label = `${prior}년 이월`;
@@ -182,7 +216,8 @@ async function loadYear(db, year) {
   const proofHistory = [...(proofs?.results || [])].reverse().map(row => ({ id:row.id, accountId:row.account_id, uploadedAt:row.uploaded_at, published:Number(row.published) === 1 }));
   return { entries:buildEntries(entries.results || []), budget:{ items, proofHistory, accounts:(accounts.results || []).map(row => ({ ...row, balance:row.balance == null ? null : Number(row.balance), proof:latestProof.get(row.id) || null })) } };
 }
-const categoriesOf = items => ({ in:[...new Set(items.filter(i => i.direction === 'in').map(i => i.name))], out:[...new Set(items.filter(i => i.direction === 'out').map(i => i.name))] });
+// 전년도 이월금은 시작 잔액 줄로만 잡히므로 새 수입 거래의 항목으로는 고를 수 없다(이중 집계 방지).
+const categoriesOf = items => ({ in:[...new Set(items.filter(i => i.direction === 'in' && !isCarryIn(i.name)).map(i => i.name))], out:[...new Set(items.filter(i => i.direction === 'out').map(i => i.name))] });
 async function nextSeq(db, year, date) {
   const row = await db.prepare(`SELECT COALESCE(MAX(seq),0)+1 AS seq FROM cgma_acc_entries WHERE year=? AND entry_date=?`).bind(year, date).first();
   return Number(row?.seq || 1);
@@ -287,7 +322,7 @@ export async function handleCgmaAccounting(request, env, deps) {
       // 결산 공개 때만 통장현황(용도·은행·잔액, 계좌번호 제외)과 총무가 '총회 공개'로 지정한 통장사본을 함께 낸다.
       const { budget:{ accounts } } = await loadYear(db, year);
       const bankAccounts = budgetMode ? [] : accounts.map(a => ({ purpose:a.purpose, bank:a.bank, balance:a.balance, note:a.note, proof:a.proof?.published ? { id:a.proof.id, uploadedAt:a.proof.uploadedAt } : null }));
-      return publicReply({ ok:true, year, mode:budgetMode ? 'budget' : 'settlement', published:true, settled:activity > 0, bankAccounts, transactionCount:activity, opening:summary.opening, balance:summary.balance, income:pick(summary.income), expense:pick(summary.expense), checkedAt:nowIso() });
+      return publicReply({ ok:true, year, mode:budgetMode ? 'budget' : 'settlement', published:true, settled:activity > 0, bankAccounts, transactionCount:activity, opening:summary.opening, balance:summary.balance, carryForward:summary.carryForward, income:pick(summary.income), expense:pick(summary.expense), checkedAt:nowIso() });
     } catch (error) {
       console.error('CGMA accounting public summary failed', error);
       return reply({ error:'요약을 불러오지 못했습니다.', code:'CGMA_ACCOUNTING_FAILED' }, 500);
@@ -449,12 +484,12 @@ export async function handleCgmaAccounting(request, env, deps) {
       const current = await db.prepare(`SELECT * FROM cgma_acc_entries WHERE id=?`).bind(id).first();
       if (!current) return notFound();
       if (current.kind === '이월') {
-        if (request.method === 'DELETE') return reply({ error:'이월금 줄은 지울 수 없습니다. 금액·내역을 고쳐 주세요.', code:'CGMA_ACCOUNTING_OPENING_LOCKED' }, 409);
+        if (request.method === 'DELETE') return reply({ error:'전년도 이월금 줄은 지울 수 없습니다. 금액·내역을 고쳐 주세요.', code:'CGMA_ACCOUNTING_OPENING_LOCKED' }, 409);
         const prior = String(Number(current.year) - 1);
-        if (await priorLedgerCount(db, current.year)) return reply({ error:`이월금은 ${prior}년 장부의 잔액을 자동으로 따라갑니다. ${prior}년 장부에서 고쳐 주세요.`, code:'CGMA_ACCOUNTING_OPENING_LOCKED' }, 409);
+        if (await priorLedgerCount(db, current.year)) return reply({ error:`전년도 이월금은 ${prior}년 장부의 잔액을 자동으로 따라갑니다. ${prior}년 장부에서 고쳐 주세요.`, code:'CGMA_ACCOUNTING_OPENING_LOCKED' }, 409);
         if (Number(body.version) !== Number(current.version)) return conflict();
         const raw = String(body.amount ?? '').replace(/[,원\s]/g, '');
-        if (!/^-?\d+$/.test(raw)) return reply({ error:'이월금 금액을 숫자로 입력해 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+        if (!/^-?\d+$/.test(raw)) return reply({ error:'전년도 이월금 금액을 숫자로 입력해 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
         const amount = toAmount(raw), description = String(body.description ?? '').trim().slice(0, 300) || current.description || '전년도';
         const result = await db.prepare(`UPDATE cgma_acc_entries SET description=?,amount=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=? AND kind='이월'`).bind(description, amount, session.email, stamp, id, current.version).run();
         if (!result.meta?.changes) return conflict();
@@ -554,10 +589,11 @@ export async function handleCgmaAccounting(request, env, deps) {
       let carry = 0;
       if (prior) {
         const { entries, budget } = await loadYear(db, prior);
-        carry = entries.reduce((sum, entry) => sum + entry.amount, 0);
-        budget.items.forEach((item, index) => statements.push(db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), target, item.direction, item.name, item.name === '이월금' ? `${prior}년 결산 잔액` : item.basis, item.name === '이월금' ? carry : item.budget, item.note || '', index + 1, session.email, stamp)));
+        carry = carryForwardOf(entries);
+        const carryIn = item => item.direction === 'in' && isCarryIn(item.name);
+        budget.items.forEach((item, index) => statements.push(db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), target, item.direction, carryIn(item) ? CARRY_IN : item.name, carryIn(item) ? `${prior}년 결산 잔액` : item.basis, carryIn(item) ? carry : item.budget, item.note || '', index + 1, session.email, stamp)));
       }
-      statements.push(db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,0,'이월','이월금',?,?,1,?,?,?,?)`).bind(crypto.randomUUID(), target, `${target}-01-01`, prior ? `${prior}년 이월` : '시작 잔액', carry, session.email, stamp, session.email, stamp));
+      statements.push(db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,0,'이월',?,?,?,1,?,?,?,?)`).bind(crypto.randomUUID(), target, `${target}-01-01`, CARRY_IN, prior ? `${prior}년 이월` : '시작 잔액', carry, session.email, stamp, session.email, stamp));
       await db.batch(statements);
       await audit(db, session, 'year-create', { year:target, prior:prior || null, carry });
       return reply({ ok:true, year:target, carry }, 201);

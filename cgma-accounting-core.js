@@ -6,6 +6,15 @@
 export const LEDGER_FIRST_ROW = 7;
 export const LEDGER_LAST_ROW = 369; // 예결산 탭 SUMIF 범위($7:$369)와 동일
 export const UNCLASSIFIED = '미분류';
+// 2026-12-19 회장 요청: 이월금을 구분 '수입'으로 보이고, 항목을 전년도 이월금(수입)·차년도 이월금(지출)으로 나눈다.
+// DB의 시작 잔액 줄은 계속 kind '이월'(전년 잔액 자동 따라가기·삭제 잠금)로 두고, 화면·시트에는 '수입 / 전년도 이월금'으로 보인다.
+// 차년도 이월금은 연말에 남은 돈을 다음 해로 넘기는 일반 지출 항목이다(다음 해 전년도 이월금 = 이 지출을 빼기 전 잔액).
+export const CARRY_IN = '전년도 이월금';
+export const CARRY_OUT = '차년도 이월금';
+export const LEGACY_CARRY = '이월금';
+export const isCarryIn = name => { const v = String(name ?? '').trim(); return v === CARRY_IN || v === LEGACY_CARRY; };
+// 다음 해로 넘길 금액: 장부 잔액 + 이미 '차년도 이월금'으로 지출 처리한 금액
+export const carryForwardOf = (entries = []) => entries.reduce((sum, entry) => sum + ((entry.direction === 'out' || entry.kind === '지출') && String(entry.category ?? '').trim() === CARRY_OUT ? 0 : (Number(entry.amount) || 0)), 0);
 
 export const ledgerSheetName = year => `세부내역${year}`;
 export const budgetSheetName = year => `예결산${year}`;
@@ -47,7 +56,7 @@ export function parseLedger(values = [], firstRow = LEDGER_FIRST_ROW) {
     if (!kind && !amount && !description && !category && !text(row[0])) return;
     const ownDate = sheetDateToIso(row[0]);
     if (ownDate) lastDate = ownDate;
-    const direction = kind === '수입' ? 'in' : kind === '지출' ? 'out' : kind === '-' ? 'opening' : (amount < 0 ? 'out' : 'in');
+    const direction = kind === '-' || kind === '이월' || (kind === '수입' && isCarryIn(category)) ? 'opening' : kind === '수입' ? 'in' : kind === '지출' ? 'out' : (amount < 0 ? 'out' : 'in');
     balance += amount;
     entries.push({ sheetRow, date: ownDate || lastDate, dateInherited: !ownDate, direction, kind: kind || '', category, description, amount, balance });
   });
@@ -97,8 +106,8 @@ export function summarize(entries = [], budget = { items: [] }) {
     if (group) { group.actual += value; group.count += 1; }
     else unclassified.push({ ...entry, value });
   }
-  // 이월금은 전년도 잔액 줄(구분 '-')로 들어오므로 수입 '이월금' 항목 실적에 반영한다.
-  const carry = groups.in.get('이월금');
+  // 전년도 이월금은 시작 잔액 줄(DB kind '이월')로 들어오므로 수입 '전년도 이월금'(옛 이름 '이월금') 항목 실적에 반영한다.
+  const carry = groups.in.get(CARRY_IN) || groups.in.get(LEGACY_CARRY);
   if (carry) { carry.actual += opening; if (opening) carry.count += 1; }
   const addUnclassified = direction => {
     const rows = unclassified.filter(entry => entry.direction === direction);
@@ -115,12 +124,14 @@ export function summarize(entries = [], budget = { items: [] }) {
   const expense = finish('out');
   if (!carry && opening) { income.actual += opening; }
   const balance = entries.reduce((sum, entry) => sum + entry.amount, 0);
+  const carryForward = carryForwardOf(entries);
+  const carryOut = carryForward - balance;
   const checks = [];
   if (income.budget !== expense.budget) checks.push({ code: 'BUDGET_UNBALANCED', message: `수입예산(${income.budget.toLocaleString('ko-KR')}원)과 지출예산(${expense.budget.toLocaleString('ko-KR')}원) 합계가 다릅니다.` });
   if (unclassified.length) checks.push({ code: 'UNCLASSIFIED', message: `항목이 비어 있거나 예산에 없는 거래 ${unclassified.length}건이 있습니다.` });
   for (const group of expense.items) if (!group.unclassified && group.budget > 0 && group.actual > group.budget) checks.push({ code: 'OVER_BUDGET', message: `${group.name} 집행액이 예산을 ${(group.actual - group.budget).toLocaleString('ko-KR')}원 초과했습니다.` });
   if (income.actual - expense.actual !== balance) checks.push({ code: 'BALANCE_MISMATCH', message: '수입·지출 합계와 장부 잔액이 일치하지 않습니다.' });
-  return { opening, income, expense, balance, unclassified: unclassified.map(({ value, ...entry }) => entry), checks };
+  return { opening, income, expense, balance, carryOut, carryForward, unclassified: unclassified.map(({ value, ...entry }) => entry), checks };
 }
 
 export function maskAccountNumber(number) {
@@ -199,10 +210,10 @@ export function importRecordsFromSheet({ ledgerValues = [], budgetValues = [] })
   const header = ledgerValues.findIndex(row => text(row?.[1]) === '구분' && text(row?.[2]) === '항목');
   const entries = parseLedger(ledgerValues.slice(header >= 0 ? header + 1 : LEDGER_FIRST_ROW - 1)).filter(entry => entry.amount || entry.description).map((entry, index) => ({
     date: entry.date, seq: index + 1, kind: entry.direction === 'opening' ? '이월' : entry.direction === 'in' ? '수입' : '지출',
-    category: entry.direction === 'opening' ? '이월금' : entry.category, description: entry.description, amount: entry.amount,
+    category: entry.direction === 'opening' ? CARRY_IN : entry.category, description: entry.description, amount: entry.amount,
   }));
   const budget = parseBudget(budgetValues);
-  return { entries, budgetItems: budget.items.map((item, index) => ({ direction: item.direction, name: item.name, basis: item.basis, budget: item.budget, note: item.note, sort: index + 1 })), accounts: budget.accounts.map((account, index) => ({ ...account, sort: index + 1 })) };
+  return { entries, budgetItems: budget.items.map((item, index) => ({ direction: item.direction, name: item.direction === 'in' && isCarryIn(item.name) ? CARRY_IN : item.name, basis: item.basis, budget: item.budget, note: item.note, sort: index + 1 })), accounts: budget.accounts.map((account, index) => ({ ...account, sort: index + 1 })) };
 }
 
 export function availableYears(sheetTitles = []) {
