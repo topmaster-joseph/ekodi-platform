@@ -568,9 +568,9 @@ test('2026-12-19 carry split: 차년도 이월금 지출은 다음 해 전년도
   assert.equal(y2027.summary.income.items.find(i => i.name === '전년도 이월금').actual, before);
   assert.ok(y2027.budgetItems.some(i => i.direction === 'out' && i.name === '차년도 이월금'));
   // 2026년 장부를 고쳐도 2027년 전년도 이월금은 차년도 이월금을 빼기 전 잔액을 따라간다.
-  await h.call('POST', '/entries', { date:'2026-12-30', kind:'수입', category:'기존회비', description:'늦은 회비', amount:60000 });
+  await h.call('POST', '/entries', { date:'2026-11-30', kind:'수입', category:'기존회비', description:'늦은 회비', amount:60000 });
   const y2027b = (await h.call('GET', '', null, '?year=2027')).body;
-  assert.equal(y2027b.entries[0].amount, before + 60000);
+  assert.equal(y2027b.entries.find(e => e.direction === 'opening').amount, before + 60000);
 });
 
 test('2026-12-19 carry split: 화면은 시작 잔액 줄을 수입 / 전년도 이월금으로 보이고 새 거래 항목에서 뺀다', () => {
@@ -579,4 +579,62 @@ test('2026-12-19 carry split: 화면은 시작 잔액 줄을 수입 / 전년도 
   assert.match(ui, /<td>\$\{esc\(shownKind\(entry\)\)\}<\/td><td>\$\{esc\(shownCategory\(entry\) \|\| UNCLASSIFIED\)\}<\/td>/);
   assert.match(ui, /categoriesFor\(kind\)\.filter\(name => !isCarryIn\(name\)\)/);
   assert.doesNotMatch(ui, /<td>이월<input/);
+});
+
+// 2026-12-19 회장 결정: 회비 수입은 12월~다음 해 11월, 지출(과 그 밖의 수입)은 1~12월 기준.
+test('2026-12-19 fee year: 12월 회비는 다음 해 장부로, 12월 지출은 그 해 장부에', async () => {
+  const { ledgerYearFor } = await import('../cgma-accounting-core.js');
+  assert.equal(ledgerYearFor({ date:'2026-12-14', kind:'수입', category:'신규회비' }), '2027');
+  assert.equal(ledgerYearFor({ date:'2026-11-30', kind:'수입', category:'기존회비' }), '2026');
+  assert.equal(ledgerYearFor({ date:'2026-12-14', kind:'지출', category:'회비' }), '2026');
+  assert.equal(ledgerYearFor({ date:'2026-12-14', kind:'수입', category:'후원금' }), '2026');
+  const h = harness('manager');
+  await h.call('GET');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  const noNext = await h.call('POST', '/entries', { date:'2026-12-14', kind:'수입', category:'기존회비', description:'12월 회비', amount:60000 });
+  assert.equal(noNext.status, 400, '다음 해 장부가 없으면 안내');
+  assert.match(noNext.body.error, /2027년 회비 수입/);
+  assert.equal((await h.call('POST', '/years', { year:'2027' })).status, 201);
+  const routed = await h.call('POST', '/entries', { date:'2026-12-14', kind:'수입', category:'기존회비', description:'12월 회비', amount:60000 });
+  assert.equal(routed.status, 201);
+  assert.equal(routed.body.year, '2027');
+  assert.equal(routed.body.routed, true);
+  const out = await h.call('POST', '/entries', { date:'2026-12-15', kind:'지출', category:'회의비', description:'12월 다과', amount:5000 });
+  assert.equal(out.body.year, '2026');
+  const y2026 = (await h.call('GET')).body, y2027 = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.ok(!y2026.entries.some(e => e.description === '12월 회비'));
+  assert.ok(y2027.entries.some(e => e.description === '12월 회비' && e.date === '2026-12-14'));
+  // 2027년 장부에서 2026-12 회비를 바로 넣을 수 있고, 2026-12 지출을 넣으면 2026년 장부로 간다.
+  assert.equal((await h.call('POST', '/entries', { date:'2026-12-16', kind:'수입', category:'기존회비', description:'12월 회비2', amount:60000 }, '?year=2027')).body.year, '2027');
+  assert.equal((await h.call('POST', '/entries', { date:'2026-12-16', kind:'지출', category:'회의비', description:'다과2', amount:1000 }, '?year=2027')).body.year, '2026');
+  // 수정으로 12월 회비가 되면 다음 해 장부로 옮긴다.
+  const nov = y2026.entries.find(e => e.category === '기존회비');
+  const moved = await h.call('PUT', `/entries/${nov.id}`, { date:'2026-12-01', kind:'수입', category:'기존회비', description:nov.description, amount:Math.abs(nov.amount), version:nov.version });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.year, '2027');
+  assert.equal(moved.body.movedFrom, '2026');
+  assert.ok((await h.call('GET', '', null, '?year=2027')).body.entries.some(e => e.id === nov.id));
+  // 전체 돈은 그대로: 2026 잔액 + 2027 잔액(전년도 이월금 포함) 흐름이 맞는다.
+  const a = (await h.call('GET')).body.summary, b = (await h.call('GET', '', null, '?year=2027')).body.summary;
+  assert.equal(b.opening, a.carryForward, '2027 전년도 이월금 = 2026 차년도 이월금');
+});
+
+test('2026-12-19 fee year: 이미 올해 장부에 있는 12월 회비는 다음 해 장부가 있을 때 한 번 옮기고, 시트 연도는 다시 쓴다', async () => {
+  const { migrateFeeYear, FEE_YEAR_MIGRATION } = await import('../cgma-accounting-control.js');
+  const h = harness('manager');
+  await h.call('GET');
+  await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
+  await h.call('POST', '/years', { year:'2027' });
+  h.db.sqlite.exec(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('00000000-0000-4000-8000-00000000f001','2026','2026-12-14',1,'수입','신규회비','홍인기',110000,1,'t','t','t','t'),('00000000-0000-4000-8000-00000000f002','2026','2026-12-13',1,'지출','총무비','총무',-100000,1,'t','t','t','t');
+    DELETE FROM cgma_acc_settings WHERE key='${FEE_YEAR_MIGRATION}'; INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES('sheet_hash_2026','h','t','t');`);
+  await migrateFeeYear(h.db);
+  await migrateFeeYear(h.db);
+  const q = sql => h.db.sqlite.prepare(sql).all().map(r => ({ ...r }));
+  assert.deepEqual(q(`SELECT year FROM cgma_acc_entries WHERE id LIKE '%f001'`), [{ year:'2027' }]);
+  assert.deepEqual(q(`SELECT year FROM cgma_acc_entries WHERE id LIKE '%f002'`), [{ year:'2026' }], '12월 지출은 그대로');
+  assert.deepEqual(q(`SELECT value FROM cgma_acc_settings WHERE key='sheet_dirty_2026'`), [{ value:'1' }]);
+  const view = (await h.call('GET', '', null, '?year=2026')).body;
+  assert.ok(!view.summary.checks.some(c => c.code === 'LEDGER_YEAR'));
+  h.db.sqlite.exec(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('00000000-0000-4000-8000-00000000f003','2026','2026-12-20',1,'수입','기존회비','시트에서',60000,1,'t','t','t','t')`);
+  assert.ok((await h.call('GET', '', null, '?year=2026')).body.summary.checks.some(c => c.code === 'LEDGER_YEAR'), '시트로 들어온 12월 회비는 경고');
 });
