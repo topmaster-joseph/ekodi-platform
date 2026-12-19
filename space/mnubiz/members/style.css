@@ -60,3 +60,12 @@ td input[readonly]{background:#f3f5f3}
 .mb-share{margin-top:14px;padding-top:12px;border-top:1px solid #e1e8e3}.mb-share h3{margin:0 0 4px;font-size:16px}
 .mb-actions{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:760px){.mb-notice{grid-template-columns:1fr}.mb-notice dt{margin-top:4px}.mb-actions .mb-btn{flex:1 1 100%;min-height:48px}}
+/* SITE-MYPAGE-MEMBERS-001: 경영동문회 마이페이지 탭 프레임(?embed=my) — 본문만, 한 탭에 한 영역. */
+[data-ekodi-member-off]{display:none!important}
+html[data-ekodi-member-embed]{background:transparent}
+html[data-ekodi-member-embed] body{margin:0;padding:1px 0 4px;background:transparent}
+html[data-ekodi-member-embed] .mb-wrap{width:100%;margin:0}
+html[data-ekodi-member-embed] .mb-block{margin:0 0 10px;padding:14px;border-radius:12px}
+html[data-ekodi-member-embed] .mb-block h2{margin:0 0 8px;font-size:17px}
+html[data-ekodi-member-embed] .mb-status{margin:0 0 10px;padding:8px 12px;font-size:14px}
+@media(max-width:620px){html[data-ekodi-member-embed] .mb-block{padding:10px}}

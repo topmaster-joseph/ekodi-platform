@@ -14,7 +14,9 @@ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function status(v){$('mb-status').textContent=v}
 function message(e){const m=String(e?.message||e||'');return ERR[m]||m||'처리하지 못했습니다.'}
 async function rpc(name,args){const r=await state.sb.rpc(name,args||{});if(r.error)throw new Error(r.error.message);return r.data}
-function loginUrl(){const u=new URL('https://ekodi.kr/auth/');u.searchParams.set('site','space');u.searchParams.set('return_to',location.origin+location.pathname);return u.href}
+// SITE-MYPAGE-MEMBERS-001: 마이페이지 탭 프레임(embed)에서는 로그인 후 마이페이지로 돌아간다(직전 페이지).
+const EMBED=document.documentElement.dataset.ekodiMemberEmbed==='my';
+function loginUrl(){const u=new URL('https://ekodi.kr/auth/');u.searchParams.set('site','space');u.searchParams.set('return_to',EMBED?location.origin+'/mnubiz/?view=my':location.origin+location.pathname);return u.href}
 async function handoff(){
  const hash=new URLSearchParams(location.hash.slice(1));const token=hash.get('ekodi_token');if(!token)return;
  const r=await state.sb.auth.verifyOtp({token_hash:token,type:hash.get('ekodi_type')||'email'});if(r.error)throw new Error(r.error.message);
@@ -76,7 +78,7 @@ function renderShare(n){
  $('mb-share-off').onclick=async()=>{try{await consent([],null);status('공유를 모두 철회했습니다. 이후 공통 프로필 변경은 동문회에 반영되지 않습니다.');renderShare({...n,consented:[]})}catch(e){status('철회하지 못했습니다: '+message(e))}};
 }
 async function boot(){
- $('mb-login').href=loginUrl();
+ $('mb-login').href=loginUrl();if(EMBED)$('mb-login').target='_top';
  try{
   const mod=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   state.sb=mod.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{detectSessionInUrl:false,persistSession:true}});
@@ -107,4 +109,5 @@ async function boot(){
   status(state.me&&state.me.grade==='associate'&&!state.officer?'준회원은 본인 정보만 확인할 수 있습니다. 정보를 확인하고 공개 여부를 골라 저장해 주세요.':'회원 정보를 불러왔습니다.');
  }catch(e){console.error('mnubiz members',e);status('불러오지 못했습니다: '+message(e))}
 }
-boot();
+// 불러오기가 끝나면(성공·실패 모두) 마이페이지에 알린다 — 마이페이지는 이때 보이는 영역(권한)으로 탭을 만든다.
+boot().finally(()=>{document.documentElement.dataset.ekodiMemberReady='1';try{window.dispatchEvent(new CustomEvent('ekodi:member-space-ready'))}catch{}});

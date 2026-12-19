@@ -82,7 +82,8 @@ function mount(host,data){
     const g=groups.find(x=>x.id===item.group);
     itemBar.replaceChildren();itemBar.hidden=!g||g.items.length<2;
     for(const i of g?.items||[]){const b=el('button','ekodi-admin-hub__item',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubItem=i.key;b.setAttribute('aria-selected',String(i.key===item.key));b.onclick=()=>open(i);itemBar.append(b);}
-    try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
+    // 숨은 채로 준비만 할 때는 주소를 바꾸지 않는다(마이페이지를 열었는데 주소가 tab=site 로 바뀌어 새로고침하면 사이트관리가 열리던 문제).
+    if(!host.closest('[hidden]'))try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
     if(load){const target=new URL(item.href,location.origin);if(frame.getAttribute('src')!==target.pathname+target.search)frame.setAttribute('src',target.pathname+target.search);}
   }
   function open(item){
