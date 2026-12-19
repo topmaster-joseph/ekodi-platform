@@ -162,7 +162,8 @@ jobs:
           grep -Fq "dataset.liveStatus='stale'" church/church-online-status.js
           grep -Fq '에코디선교회' church/index.html
           grep -Fq '__EKODI_CHURCH_LIFE_HUB_I18N__' church/church-life-hub-i18n.js
-          grep -Fq 'href="/qtin/church">큐티인 신청</a>' church/index.html
+          # Owner 2026-12-19: 큐티인 신청 left the header; it stays in the 함께하기 cards and 마이페이지 바로가기.
+          grep -Fq 'href="/qtin/church"' church/index.html
           grep -Fq "name.href = '/ekodichurch/my/'" church/church-account-header.js
           # Church source PR #192: translate dynamic account controls in all nine locales.
           # A member's own name is user content, never translated or used to fail an i18n proof.
@@ -170,8 +171,8 @@ jobs:
           grep -Fq "'로그아웃':{en:'Sign out'" church/church-i18n.js
           grep -Fq "add('로그인'," church/church-i18n-extended.js
           grep -Fq "add('로그아웃'," church/church-i18n-extended.js
-          grep -Fq "name.dataset.ekodiUserContent = ''" church/church-account-header.js
-          grep -Fq "href: '/qtin/church', label: '큐티인 신청'" church/script.js
+          grep -Fq "name.textContent = '마이페이지'" church/church-account-header.js
+          grep -Fq "qtin.href = '/qtin/church'" church/church-account-header.js
           grep -Fq 'data-ekodi-header-actions' church/my/index.html
           grep -Fq 'EKODI CHURCH · MY PAGE' church/my/index.html
           if grep -Fq 'https://ekodi.kr/my/' church/my/index.html || grep -Eq '내 EKODI|MY EKODI|다른 EKODI 활동' church/my/index.html; then
@@ -661,7 +662,6 @@ jobs:
                 assert.equal(initial.weeklyHidden,true,'weekly panel hidden until selected');
                 assert.equal(initial.sharedLive,true,'shared EKODI Live link retained');
                 assert.equal(initial.member,false,'My Page must not be a public primary menu shortcut');
-                assert.equal(initial.qtin,true,'QTIN must be a direct primary menu shortcut');
                 // Old headers expose QTIN directly. Six-item headers keep it in Together.
                 // Verify the actual rendered submenu in every viewport and locale.
                 if(!initial.qtin){
