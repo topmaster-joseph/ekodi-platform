@@ -16,3 +16,11 @@
 - 현재 단계: `config/schedule-governor-state.json` · 전체 예약작업: `docs/EKODI-SCHEDULED-JOBS.md`
 
 ## 기록
+
+## 2026-12-19 05:47 UTC — 사용량 27.4% (high, normal)
+- `wrangler.marketing-publishing.toml`: `*/5 * * * *` (5분마다, 하루 288회) → `*/15 * * * *` (15분마다, 하루 96회) — 사용량 27.4% (high) — 주기 완화
+- `wrangler.marketing-domains.toml`: `*/10 * * * *` (10분마다, 하루 144회) → `*/20 * * * *` (20분마다, 하루 72회) — 사용량 27.4% (high) — 주기 완화
+- `.github/workflows/watch-ekodi-church-source.yml`: `*/15 * * * *` (15분마다, 하루 96회) → `*/30 * * * *` (30분마다, 하루 48회) — 사용량 27.4% (high) — 주기 완화
+- `.github/workflows/reconcile-orchestrator-completions.yml`: `*/15 * * * *` (15분마다, 하루 96회) → `*/30 * * * *` (30분마다, 하루 48회) — 사용량 27.4% (high) — 주기 완화
+- `.github/workflows/autonomous-discovery-cycle.yml`: `17 * * * *` (매시 17분, 하루 24회) → `17 */2 * * *` (2시간마다 17분 (매일), 하루 12회) — 사용량 27.4% (high) — 주기 완화
+- `.github/workflows/ecosystem-performance-watch.yml`: `37 * * * *` (매시 37분, 하루 24회) → `37 */2 * * *` (2시간마다 37분 (매일), 하루 12회) — 사용량 27.4% (high) — 주기 완화
