@@ -8,7 +8,7 @@ const body=document.body;
 const tenant=body?.dataset?.tenant||'';
 if(!tenant)return;
 const $=id=>document.getElementById(id);
-const LANGS={ko:['한국어','ko-KR'],en:['English','en-US'],zh:['中文','zh-CN'],ja:['日本語','ja-JP'],vi:['Tiếng Việt','vi-VN'],mn:['Монгол','mn-MN'],uz:['Oʻzbek','uz-UZ'],ru:['Русский','ru-RU'],th:['ไทย','th-TH'],id:['Bahasa Indonesia','id-ID'],ne:['नेपाली','ne-NP'],tl:['Filipino','fil-PH'],es:['Español','es-ES'],fr:['Français','fr-FR']};
+const LANGS={ko:['한국어','ko-KR'],en:['English','en-US'],zh:['中文','zh-CN'],ja:['日本語','ja-JP'],vi:['Tiếng Việt','vi-VN'],mn:['Монгол','mn-MN'],uz:['Oʻzbek','uz-UZ'],ru:['Русский','ru-RU'],th:['ไทย','th-TH'],id:['Bahasa Indonesia','id-ID'],ne:['नेपाली','ne-NP'],tl:['Filipino','fil-PH'],es:['Español','es-ES'],fr:['Français','fr-FR'],my:['မြန်မာ','my-MM'],km:['ខ្មែរ','km-KH'],lo:['ລາວ','lo-LA'],ms:['Bahasa Melayu','ms-MY'],bn:['বাংলা','bn-BD'],hi:['हिन्दी','hi-IN'],ur:['اردو','ur-PK'],si:['සිංහල','si-LK'],kk:['Қазақ','kk-KZ'],ar:['العربية','ar-SA'],tr:['Türkçe','tr-TR'],de:['Deutsch','de-DE'],pt:['Português','pt-BR']};
 const DEFAULT_TARGETS=['en','zh','ja','vi','mn'];
 const el=(tag,attrs={},children=[])=>{const node=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v==null||v===false)continue;if(k==='text')node.textContent=v;else if(k.startsWith('on'))node.addEventListener(k.slice(2),v);else node.setAttribute(k,v===true?'':String(v))}for(const child of [].concat(children))if(child!=null)node.append(child);return node};
 function token(){try{return sessionStorage.getItem('ekodi-auth-token')||''}catch{return ''}}
@@ -44,7 +44,7 @@ function stagePlaying(overlay){
 }
 function renderCaptions(){
   for(const overlay of viewer.overlays){
-    overlay.replaceChildren(...viewer.lines.slice(-2).map(line=>el('p',{text:line})));
+    overlay.replaceChildren(...viewer.lines.slice(-2).map(line=>el('p',{text:line,dir:'auto'})));
     overlay.hidden=!viewer.lines.length||!stagePlaying(overlay);
   }
 }

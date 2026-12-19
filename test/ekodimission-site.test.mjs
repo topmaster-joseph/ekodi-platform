@@ -181,10 +181,10 @@ test('every EKODI Mission page consumes one shared shell with published-only lan
   assert.match(shell,/api\/i18n\/v1\/status\?service=mission/);
   assert.match(shell,/api\/i18n\/v1\/catalog\?service=mission/);
   assert.match(shell,/visibility:'published-only'/);
-  assert.match(shell,/languages\.filter\(item=>published\.has\(item\.locale\)\)/);
+  assert.match(shell,/filter\(locale=>locale===sourceLocale\|\|locale==='en'\)/,'KO·EN 두 언어만(2026-12-19)');
   assert.doesNotMatch(shell,/option\.disabled=!published\.has/);
   assert.doesNotMatch(shell,/준비 중/);
-  assert.match(shell,/select\.setAttribute\('aria-label','언어 선택'\)/);
+  assert.match(shell,/language\.setAttribute\('aria-label','언어 선택 · Language'\)/);assert.match(shell,/control\.hidden=!published\.has\('en'\)/);
   assert.match(shell,/nav\.replaceChildren/);
   assert.doesNotMatch(featureScript,/missionNavigationContract|language-registry\.json|data-mission-language-control/);
   const live=await spaceWorker.fetch(new Request('https://ekodi.kr/ekodimission/live'),env);
