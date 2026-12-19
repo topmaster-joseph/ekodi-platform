@@ -234,3 +234,38 @@ test('모든 사이트 링크 점검(2026-12-19) 보완: 끝에 / 없는 정식 
     assert.equal(rule(js), footer, `${file}: 바닥글과 같은 규칙`);
   }
 });
+
+test('실화면 점검 보완(2026-12-19 오후): CSP 와 무관한 스타일, 자체 구분 탭 화면 제외, 계정 이름, 본문 밖 배너', async () => {
+  const js = read('shell/site-mypage.js');
+  // 스타일 사본이 원본 CSS 파일과 같아야 한다(원본을 고치면 사본도 함께 — node 로 다시 생성).
+  const literal = (name) => { const m = js.match(new RegExp(`const ${name}=("(?:[^"\\\\]|\\\\.)*");`)); assert.ok(m, name); return JSON.parse(m[1]); };
+  assert.equal(literal('MYPAGE_CSS'), read('shell/site-mypage.css'), 'MYPAGE_CSS 사본 = shell/site-mypage.css');
+  assert.equal(literal('HUB_CSS'), read('shell/site-admin-hub.css'), 'HUB_CSS 사본 = shell/site-admin-hub.css');
+  assert.match(js, /document\.adoptedStyleSheets=\[\.\.\.document\.adoptedStyleSheets,\.\.\.sheets\]/);
+  assert.match(js, /sheet\.replaceSync\(text\)/);
+  // 같은 구조의 구분 탭을 가진 화면(상인회)은 겹쳐 그리지 않는다.
+  assert.match(js, /if\(document\.querySelector\('\[data-ekodi-site-mypage-native\]'\)\)return;/);
+  assert.match(read('prototypes/cgma-my.html'), /id="topTabs" role="tablist" aria-label="마이페이지 구분" data-ekodi-site-mypage-native="cgma"/);
+  // 이름: 서버 확인 이름 → 세션 → 이메일 앞부분
+  assert.match(js, /const name=String\(my\.displayName\|\|meta\.display_name\|\|meta\.full_name\|\|meta\.name\|\|meta\.nickname\|\|String\(s\?\.user\?\.email\|\|''\)\.split\('@'\)\[0\]/);
+  const projection = siteMyPageProjection({ subjectKey: 'gongbang', platformAdmin: true, displayName: '정찬균' });
+  assert.equal(projection.myPage.displayName, '정찬균');
+  assert.match(read('site-chrome-runtime.js'), /name:clean\(user\.user_metadata\?\.display_name\|\|user\.user_metadata\?\.full_name/);
+  // ?view=my: 본문 밖 첫 화면 배너도 숨긴다(메뉴 nav 는 둔다)
+  assert.match(js, /if\(!viewMode\|\|container\.tagName!=='MAIN'\|\|!container\.parentElement\)return inside;/);
+  assert.match(js, /n\.tagName!=='NAV'&&!n\.querySelector\('nav'\)/);
+});
+
+test('평공목 자기 스타일 파일 허용, Community 휴대폰 머리글 높이 자동(로그아웃·AI 버튼이 본문을 가리지 않게)', () => {
+  const headers = read('_headers');
+  for (const path of ['/pyeonggongmok/', '/pyeonggongmok/*', '/trade', '/trade/*']) {
+    const i = headers.indexOf(`\n${path}\n`);
+    assert.ok(i > 0, path);
+    const block = headers.slice(i, headers.indexOf('\n\n', i + 2));
+    assert.match(block, /! Content-Security-Policy/);
+    assert.match(block, /style-src 'self' 'unsafe-inline'/);
+    assert.match(block, /frame-ancestors 'none'/);
+    assert.match(block, /object-src 'none'/);
+  }
+  assert.match(read('community/styles.css'), /@media\(max-width:620px\)\{body\{padding-bottom:66px\}\.topbar\{height:auto;min-height:62px;flex-wrap:wrap/);
+});
