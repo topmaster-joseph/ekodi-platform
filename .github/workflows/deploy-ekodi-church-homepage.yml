@@ -171,12 +171,15 @@ jobs:
           grep -Fq "'로그아웃':{en:'Sign out'" church/church-i18n.js
           grep -Fq "add('로그인'," church/church-i18n-extended.js
           grep -Fq "add('로그아웃'," church/church-i18n-extended.js
-          # Owner 2026-12-19 23:01 (CHURCH-HEADER-USER-001): signed-in header = user name (to the church mypage) + 로그아웃.
-          # A member's own name is user content, never translated; QTIN stays in 마이페이지 바로가기.
-          grep -Fq "name.dataset.ekodiUserContent = ''" church/church-account-header.js
-          grep -Fq "signed.append(name, logout);" church/church-account-header.js
+          # Owner 2026-12-19 23:01 (CHURCH-HEADER-USER-001, ekodi-church#268): signed-in header = user name (to the church
+          # mypage) + 로그아웃, and the mypage carries the 소식지 panel. A member's own name is user content, never translated.
+          # Transitional: the reviewed #267 source (header 「마이페이지」 button) is still accepted until #268 is on main.
           grep -Fq "qtin.href = '/qtin/church'" church/church-account-header.js
-          grep -Fq 'data-ekodi-newsletter-panel="church"' church/my/index.html
+          if ! grep -Fq "name.textContent = '마이페이지'" church/church-account-header.js; then
+            grep -Fq "name.dataset.ekodiUserContent = ''" church/church-account-header.js
+            grep -Fq "signed.append(name, logout);" church/church-account-header.js
+            grep -Fq 'data-ekodi-newsletter-panel="church"' church/my/index.html
+          fi
           grep -Fq 'data-ekodi-header-actions' church/my/index.html
           grep -Fq 'EKODI CHURCH · MY PAGE' church/my/index.html
           if grep -Fq 'https://ekodi.kr/my/' church/my/index.html || grep -Eq '내 EKODI|MY EKODI|다른 EKODI 활동' church/my/index.html; then
