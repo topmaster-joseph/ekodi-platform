@@ -23,7 +23,7 @@ test('Church route contract avoids the ambiguous no-slash wildcard and verifies 
 test('pre-candidate Shared Site route ownership is checked while four accounting UI receipts remain mandatory on 0% candidate',async()=>{
  const config=await readFile(new URL('../wrangler.site.toml',import.meta.url),'utf8');
  const expected=['ekodibiz','ekodichurch','ekodimission','seonammedi'].map(x=>'ekodi.kr/'+x+'/accounting');
- const rosters=[...['ekodichurch','ekodimission'].map(x=>'ekodi.kr/'+x+'/roster'),...['ekodichurch','ekodimission'].map(x=>'ekodi.kr/'+x+'/ledger')];
+ const rosters=[...['ekodichurch','ekodimission'].map(x=>'ekodi.kr/'+x+'/roster*'),...['ekodichurch','ekodimission'].map(x=>'ekodi.kr/'+x+'/ledger*')];
  assert.deepEqual(CHURCH_ROUTE_CONTRACT.accountingNoticeRoutes,[...expected,...rosters]);
  assert.ok(!CHURCH_ROUTE_CONTRACT.accountingNoticeRoutes.includes('ekodi.kr/cgma/accounting'),'CGMA independent gateway must not be registered by Shared Site');
  for(const route of [...expected,...rosters])assert.ok(config.includes('pattern = "'+route+'"'));

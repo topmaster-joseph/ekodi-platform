@@ -13,7 +13,9 @@ export const CHURCH_ROUTE_CONTRACT=Object.freeze({
   // is independently owned by the cheonggye-market cgma-root-gateway Worker.
   // Exact shared accounting routes must exist before candidate override probes.
   // Wrangler's post-promotion triggers deploy is too late for the 0% canary.
-  accountingNoticeRoutes:['ekodi.kr/ekodibiz/accounting','ekodi.kr/ekodichurch/accounting','ekodi.kr/ekodimission/accounting','ekodi.kr/seonammedi/accounting','ekodi.kr/ekodichurch/roster','ekodi.kr/ekodimission/roster','ekodi.kr/ekodichurch/ledger','ekodi.kr/ekodimission/ledger'],
+  // 원장 관리 화면은 마이페이지 프레임 주소(?embed=my)도 받아야 한다: 정확 경로는 질의문자열이 붙으면
+  // /ekodichurch/* 게이트웨이로 넘어가므로 board* 와 같이 끝에 * 를 붙인다(2026-12-20 운영 확인).
+  accountingNoticeRoutes:['ekodi.kr/ekodibiz/accounting','ekodi.kr/ekodichurch/accounting','ekodi.kr/ekodimission/accounting','ekodi.kr/seonammedi/accounting','ekodi.kr/ekodichurch/roster*','ekodi.kr/ekodimission/roster*','ekodi.kr/ekodichurch/ledger*','ekodi.kr/ekodimission/ledger*'],
   retiredMemberRoutes:['ekodi.kr/ekodichurch/my/*'],
   retiredGateway:'ekodi.kr/ekodichurch*',
   publicUrl:'https://ekodi.kr/ekodichurch/',
