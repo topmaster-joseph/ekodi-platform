@@ -275,7 +275,7 @@ jobs:
               && grep -Fiq 'x-ekodi-route: cmpmyi-three-store-guide' /tmp/store-guide.headers \
               && grep -Fq 'BBQ 무안청계점' /tmp/store-guide.body \
               && grep -Fq '피자마루 목포대점' /tmp/store-guide.body \
-              && grep -Fq '요거트퍼플 목포대점' /tmp/store-guide.body \
+              && ! grep -Fq '요거트퍼플' /tmp/store-guide.body \
               && [[ "$(curl -sS -D /tmp/stores-redirect.headers -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 -H 'x-ekodi-staging-host: ekodi.kr' "$STAGING_URL/stores")" == '308' ]] \
               && grep -Fiq 'location: https://ekodi.kr/cmpmyi' /tmp/stores-redirect.headers \
               && verify_public_path '/deployment-probe' 'OPERATING SPACE' 'x-ekodi-workspace-gateway: space-service-binding' \
