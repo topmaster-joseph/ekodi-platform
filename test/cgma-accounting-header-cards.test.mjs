@@ -16,7 +16,7 @@ test('toolbar holds 조회 연도, 원본 문서, 새로고침, 인쇄 on one li
 
 test('three totals in one row with no hint text; 미분류 only when there is something unclassified', () => {
   assert.doesNotMatch(ui, /'모두 분류됨'|'세부내역 기준'|<small>\$\{esc\(hint\)\}<\/small>/);
-  assert.match(ui, /\['총수입', won\(s\.income\.actual\), 'in'\],\n\s*\['총지출', won\(s\.expense\.actual\), 'out'\],\n\s*\['현재 잔액', won\(s\.balance\), 'balance'\],/);
+  assert.match(ui, /\['총수입', won\(s\.income\.actual\), 'in'\],\n\s*\['총지출', won\(s\.spent \?\? s\.expense\.actual\), 'out'\],\n\s*\['현재 잔액', won\(s\.balance\), 'balance'\],/);
   assert.match(ui, /\+ \(unclassified \? `<article class="cgma-acc-unclassified"/);
   assert.match(css, /\.cgma-acc-cards\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/);
 });

@@ -4,7 +4,7 @@
 //   잔액(세부내역 I열)·집행액(예결산 H열 SUMIF)·합계 수식은 시트 수식 그대로 두며, 예산 줄 수가 바뀌면 행을 넣고 빼서 수식 범위를 유지한다.
 // - 둘 다 바뀐 경우: 웹 저장 직전에 시트 변경을 먼저 불러오고 다시 저장하도록 알린다(덮어쓰기 방지).
 // 시트 주소는 총무가 설정 화면에서 연결하며 저장소에 남기지 않는다.
-import { LEDGER_FIRST_ROW, LEDGER_LAST_ROW, ledgerSheetName, budgetSheetName, importRecordsFromSheet, isoToSheetDate, CARRY_IN } from './cgma-accounting-core.js';
+import { LEDGER_FIRST_ROW, LEDGER_LAST_ROW, ledgerSheetName, budgetSheetName, importRecordsFromSheet, isoToSheetDate, CARRY_IN, CARRY_OUT, carryForwardOf } from './cgma-accounting-core.js';
 
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const a1 = (tab, range) => `'${String(tab).replaceAll("'", "''")}'!${range}`;
@@ -38,7 +38,7 @@ export async function readSheetYear(access, sheetId, year, fetcher = fetch) {
   const ranges = [a1(ledgerTab, `A1:H${LEDGER_LAST_ROW}`), a1(budgetTab, 'A1:I200')];
   const data = await api(access, `/${sheetId}/values:batchGet?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&${ranges.map(r => 'ranges=' + encodeURIComponent(r)).join('&')}`, {}, fetcher);
   const [ledgerValues = [], budgetValues = []] = (data.valueRanges || []).map(v => v.values || []);
-  const records = importRecordsFromSheet({ ledgerValues, budgetValues });
+  const records = importRecordsFromSheet({ ledgerValues, budgetValues, year });
   const canonical = canonicalOf(records);
   return { available: true, records, budgetValues, ledgerTabId: tabs.get(ledgerTab), budgetTabId: tabs.get(budgetTab), hash: await digest(canonical) };
 }
@@ -67,14 +67,18 @@ export function budgetBlocks(budgetValues = []) {
 export function buildSheetWrite({ year, entries, items, accounts, budgetValues, budgetTabId }) {
   const ledgerTab = ledgerSheetName(year), budgetTab = budgetSheetName(year);
   const capacity = LEDGER_LAST_ROW - LEDGER_FIRST_ROW + 1;
-  if (entries.length > capacity) throw Object.assign(new Error('CGMA_SHEET_LEDGER_FULL'), { code: 'CGMA_SHEET_LEDGER_FULL' });
+  // 맨 끝에 차년도 이월금 줄(일자 없음)을 하나 더 쓴다.
+  if (entries.length + 1 > capacity) throw Object.assign(new Error('CGMA_SHEET_LEDGER_FULL'), { code: 'CGMA_SHEET_LEDGER_FULL' });
   const ledgerAD = [], ledgerH = [];
+  // 2026-12-19 회장 결정: 전년도 이월금은 맨 위(일자 없음), 차년도 이월금은 올해 남은 돈을 지출로 맨 아래(일자 없음).
+  const carryForward = carryForwardOf(entries.map(e => ({ ...e, direction: e.kind === '지출' ? 'out' : e.kind === '수입' ? 'in' : 'opening' })));
+  const rows = [...entries, { kind: '지출', category: CARRY_OUT, description: `${Number(year) + 1}년으로 이월`, amount: -carryForward, carryOut: true }];
   for (let i = 0; i < capacity; i += 1) {
-    const e = entries[i];
+    const e = rows[i];
     if (!e) { ledgerAD.push(['', '', '', '']); ledgerH.push(['']); continue; }
     const opening = e.kind === '이월';
     // 시작 잔액 줄은 시트에 '수입 / 전년도 이월금'으로 쓴다 → 예결산 탭 SUMIF가 전년도 이월금 수입액을 바로 잡는다.
-    ledgerAD.push([isoToSheetDate(e.date) ?? '', opening ? '수입' : e.kind, opening ? CARRY_IN : (e.category || ''), e.description || '']);
+    ledgerAD.push([opening || e.carryOut ? '' : (isoToSheetDate(e.date) ?? ''), opening ? '수입' : e.kind, opening ? CARRY_IN : (e.category || ''), e.description || '']);
     ledgerH.push([Number(e.amount) || 0]);
   }
   const data = [
