@@ -169,7 +169,7 @@ async function identity(request){
   const token=bearer(request);if(!token)return null;
   const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{headers:{apikey:SUPABASE_KEY,authorization:`Bearer ${token}`},signal:AbortSignal.timeout(10000)}).catch(()=>null);
   if(!response?.ok)return null;const user=await response.json().catch(()=>null);
-  return user?.id&&user?.email_confirmed_at?{id:String(user.id),email:clean(user.email,240).toLowerCase(),token,system:clean(user.app_metadata?.ekodi_system||user.user_metadata?.ekodi_system||'',60)}:null;
+  return user?.id&&user?.email_confirmed_at?{id:String(user.id),email:clean(user.email,240).toLowerCase(),token,system:clean(user.app_metadata?.ekodi_system||user.user_metadata?.ekodi_system||'',60),name:clean(user.user_metadata?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||user.user_metadata?.nickname||'',80)}:null;
 }
 async function canManageViaD1(env,who,tenant){
   const grant=await env.DB.prepare('SELECT role,enabled FROM customer_access_grants WHERE tenant_id=? AND email=?').bind(tenant.id,who.email).first();
@@ -226,11 +226,11 @@ export async function canManageSiteSubject(env,who,subjectKey){
 
 // SITE-MYPAGE-TABS-001: 마이페이지 탭(?view=my 요청)에만 붙는 정보 — 등급, 사이트관리 탭 메뉴, 전체관리 탭 메뉴.
 // 헤더 확인(view 없음)은 지금처럼 가볍게 두고, 역할 조회는 마이페이지를 열 때만 한다. 화면 표시용이며 권한은 목적지가 다시 확인한다.
-export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=false,canManage=false,adminRoot='',myUrl=''}={}){
+export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=false,canManage=false,adminRoot='',myUrl='',displayName=''}={}){
   const registeredLabel=SITE_MEMBER_MENUS[siteMemberSubject(subjectKey)]?.label||'';
   const siteLabel=clean(registeredLabel||label,120);
   return {
-    myPage:{version:SITE_MYPAGE_VERSION,label:siteLabel,role:platformAdmin?'super_admin':clean(role,60).toLowerCase(),roleLabel:siteRoleLabel(role,{platformAdmin}),myUrl},
+    myPage:{version:SITE_MYPAGE_VERSION,label:siteLabel,displayName:clean(displayName,80),role:platformAdmin?'super_admin':clean(role,60).toLowerCase(),roleLabel:siteRoleLabel(role,{platformAdmin}),myUrl},
     adminHub:siteAdminHubMenuForSite(subjectKey,{role,platformAdmin,canManage,adminRoot,label:siteLabel}),
     platformMenu:platformAdminMyMenu({platformAdmin}),
   };
@@ -267,7 +267,7 @@ export async function handleSiteChromeApi(request,env){
       const storeManage=platformAdmin||await canManageStoreViaSupabase(who,{slug:storeKey});
       const myUrl=siteMyPageUrl(storeKey,`/${storeKey}`);
       const body={subjectKey,canManage:storeManage,platformAdmin,adminUrl:storeManage?`/${storeKey}/admin`:null,myUrl};
-      if(myView)Object.assign(body,siteMyPageProjection({subjectKey:storeKey,role:platformAdmin?'super_admin':storeManage?'store_owner':'',platformAdmin,canManage:storeManage,adminRoot:`/${storeKey}/admin`,myUrl}));
+      if(myView)Object.assign(body,siteMyPageProjection({subjectKey:storeKey,role:platformAdmin?'super_admin':storeManage?'store_owner':'',platformAdmin,canManage:storeManage,adminRoot:`/${storeKey}/admin`,myUrl,displayName:who.name}));
       return json(body,200,'private, no-store');
     }
     const active=Boolean(tenant&&tenant.status==='active');
@@ -285,7 +285,7 @@ export async function handleSiteChromeApi(request,env){
       const adminUrl=manage?(hubPath||`${canonicalPath(tenant.slug)}/admin`):null;
       const myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));
       const body={subjectKey,canManage:manage,platformAdmin,adminUrl,memberMenu,adminHub,myUrl};
-      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:`${canonicalPath(tenant.slug)}/admin`,myUrl}));
+      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:`${canonicalPath(tenant.slug)}/admin`,myUrl,displayName:who.name}));
       return json(body,200,'private, no-store');
     }
     // Service site without a workspace tenant: super admins and that site's own managers (site activity contexts).
@@ -298,13 +298,13 @@ export async function handleSiteChromeApi(request,env){
     if(hubPath){
       const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
       const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?hubPath:null,memberMenu:siteMemberMenu(subjectKey,{role,platformAdmin}),adminHub:siteAdminHubMenu(subjectKey,{role,platformAdmin}),myUrl};
-      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl}));
+      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl,displayName:who.name}));
       return json(body,200,'private, no-store');
     }
     const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?servicePath:null,myUrl};
     if(myView){
       const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
-      Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl}));
+      Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl,displayName:who.name}));
     }
     return json(body,200,'private, no-store');
   }

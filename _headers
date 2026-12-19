@@ -35,6 +35,25 @@
   Cache-Control: public, max-age=120, stale-while-revalidate=30
   X-EKODI-Route: public-asset
 
+# 평공목(/pyeonggongmok): 자기 스타일 파일(/pyeonggongmok/app.css)을 쓰므로 style-src 에 'self' 를 더한다.
+# 전역 CSP(style-src 'unsafe-inline')는 외부 스타일을 막아 화면 전체가 디자인 없이 보였다(2026-12-19 실화면).
+/pyeonggongmok/
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; object-src 'none'
+
+/pyeonggongmok/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; object-src 'none'
+
+# 무역(/trade): 공통 바닥글·도움 버튼 스타일(/shell/user-ui-shell.css)이 전역 CSP 에 막혀 디자인 없이 보였다(2026-12-19 실화면).
+/trade
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; object-src 'none'
+
+/trade/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; object-src 'none'
+
 # 목포노회 선교부 정책협의회 참석 신청: same-origin app.js and Control API intake only.
 # The global CSP (script-src 'none') would otherwise block the form script.
 /mokpo-presbytery/mission/policy-council-2026/
