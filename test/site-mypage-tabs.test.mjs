@@ -19,7 +19,9 @@ test('마이페이지 주소: 자체 마이페이지가 있으면 그 화면, �
   assert.equal(siteMyPageUrl('ekodi-church', '/ekodichurch'), '/ekodichurch/my/');
   assert.equal(siteMyPageUrl('ekodimission', '/ekodimission'), '/ekodimission/my/');
   assert.equal(siteMyPageUrl('cgma', '/cgma'), '/cgma/my/');
-  assert.equal(siteMyPageUrl('gongbang', '/gongbang'), '/gongbang/?view=my');
+  assert.equal(siteMyPageUrl('gongbang', '/gongbang'), '/gongbang/my/', '공방 「내 공방」 화면');
+  assert.equal(siteMyPageUrl('singles', '/singles'), '/singles/my/');
+  assert.equal(siteMyPageUrl('print', '/print'), '/print/?view=my');
   assert.equal(siteMyPageUrl('mnubiz', '/mnubiz'), '/mnubiz/?view=my');
   assert.equal(siteMyPageUrl('ekodi-biz', '/ekodibiz'), '/ekodibiz/?view=my');
   for (const bad of ['', '/admin', '//evil.example', 'https://evil.example', '/auth', '/my', '/a b']) assert.equal(siteMyPageUrl('x', bad), '/my/', bad);
@@ -119,7 +121,7 @@ async function access({ subject, view = 'my', platformAdmin = false, grantRole =
 test('권한 서버: 최고관리자는 어느 사이트에서나 세 탭, 일반 회원은 마이페이지만', async () => {
   const superAdmin = await access({ subject: 'gongbang', platformAdmin: true });
   assert.equal(superAdmin.status, 200);
-  assert.equal(superAdmin.body.myUrl, '/gongbang/?view=my');
+  assert.equal(superAdmin.body.myUrl, '/gongbang/my/');
   assert.equal(superAdmin.body.myPage.roleLabel, '최고관리자');
   assert.equal(superAdmin.body.adminHub.groups[0].items[0].href, '/gongbang/admin');
   assert.equal(superAdmin.body.platformMenu.length, ADMIN_MENU_GROUPS.length);
@@ -144,7 +146,7 @@ test('권한 서버: 최고관리자는 어느 사이트에서나 세 탭, 일�
 
 test('헤더 확인(view 없음)은 가볍게: 역할·전체관리 메뉴를 계산하지 않지만 마이페이지 주소는 준다', async () => {
   const plain = await access({ subject: 'gongbang', view: '', platformAdmin: true });
-  assert.equal(plain.body.myUrl, '/gongbang/?view=my');
+  assert.equal(plain.body.myUrl, '/gongbang/my/');
   assert.equal('myPage' in plain.body, false);
   assert.equal('platformMenu' in plain.body, false);
 });
@@ -169,6 +171,8 @@ test('탭 화면 스크립트: 화면 표시용·같은 출처·CSP 안전, 탭 
   assert.match(js, /role','tablist'/);
   assert.match(js, /ArrowLeft','ArrowRight','Home','End'/, '키보드로 탭 이동');
   assert.match(js, /RESERVED=new Set\(\['my','auth','admin','api'/);
+  assert.match(js, /n\.style\.setProperty\('display','none','important'\)/, '사이트 CSS display 보다 우선해 숨긴다');
+  assert.match(js, /n\.style\.removeProperty\('display'\)/);
   const css = read('shell/site-mypage.css');
   assert.match(css, /@media\(max-width:620px\)/);
   assert.match(css, /\.ekodi-mypage \.ekodi-member-menu__tools\{display:none!important\}/, '탭 안에서는 전용메뉴의 관리 링크를 겹쳐 보이지 않는다');

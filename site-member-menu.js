@@ -137,11 +137,13 @@ export const SITE_MYPAGE_VERSION = '2026-12-19.v1';
 export const SITE_MYPAGE_VIEW_PARAM = 'view';
 export const SITE_MYPAGE_VIEW_VALUE = 'my';
 // 자체 마이페이지 화면이 있는 사이트(그 화면에 탭을 붙인다). 나머지는 {사이트 경로}/?view=my.
-const OWN_MY_PAGES = Object.freeze({ 'ekodi-church': '/ekodichurch/my/', ekodimission: '/ekodimission/my/', cgma: '/cgma/my/' });
+// (2026-12-19 실주소 확인: 200 응답의 각 사이트 마이페이지 화면)
+const OWN_MY_PAGES = Object.freeze({ 'ekodi-church': '/ekodichurch/my/', ekodimission: '/ekodimission/my/', cgma: '/cgma/my/', invest: '/invest/my/', singles: '/singles/my/', gongbang: '/gongbang/my/' });
 const RESERVED_FIRST = new Set(['', 'my', 'auth', 'admin', 'api', 'shell', 'workspace-api', 'privacy', 'terms', 'checkin']);
 
 export function siteMyPageUrl(subject, canonicalPath = '') {
-  const own = OWN_MY_PAGES[siteMemberSubject(subject)];
+  const raw = String(subject || '').trim().toLowerCase();
+  const own = OWN_MY_PAGES[siteMemberSubject(raw) || raw];
   if (own) return own;
   const path = String(canonicalPath || '').trim();
   const first = path.split('/').filter(Boolean)[0]?.toLowerCase() || '';

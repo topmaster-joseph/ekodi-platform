@@ -56,10 +56,11 @@ function ensureStyle(){
   if(!document.querySelector('link[href^="/shell/site-admin-hub.css"]')){const hub=document.createElement('link');hub.rel='stylesheet';hub.href='/shell/site-admin-hub.css?v=20261219-1';hub.dataset.ekodiSiteMypageStyle='hub';(document.head||document.documentElement).append(hub);}
 }
 function siteNameFallback(){
+  const title=String(document.title||'').split(/\s[|·–—-]\s/)[0].trim();
+  if(title&&title.length<=20)return title;
   const brand=document.querySelector('header [data-ekodi-site-name],header .brand,header .logo,header [class*="brand"]');
-  const text=String(brand?.textContent||'').replace(/\s+/g,' ').trim();
-  if(text&&text.length<=30)return text;
-  return String(document.title||'').split(/\s[|·–-]\s/)[0].trim().slice(0,30);
+  const text=String(brand?.querySelector('strong,b')?.textContent||brand?.textContent||'').replace(/\s+/g,' ').trim();
+  return text.length<=20?text:'';
 }
 
 // 머리글·바닥글은 그대로 두고 본문 자리만 바꾼다.
@@ -72,10 +73,11 @@ function frameParts(){
 function contentChildren(container,root){
   return [...container.children].filter(n=>n!==root&&!['HEADER','FOOTER','SCRIPT','STYLE','LINK','NOSCRIPT','TEMPLATE'].includes(n.tagName)&&!n.querySelector('header,footer')&&!n.matches('[data-ekodi-shell-root],[data-ekodi-user-header-root],[data-ekodi-user-header-fixed]'));
 }
+// 사이트 CSS가 구획마다 display 를 정해 두면 hidden 속성만으로는 숨지 않는다(공방 실화면 2026-12-19) — 인라인 important 로 숨기고 그대로 되돌린다.
 function showOriginal(container,root,show){
   for(const n of contentChildren(container,root)){
-    if(show){if(n.dataset.ekodiMypageHidden==='1'){n.hidden=false;delete n.dataset.ekodiMypageHidden;}}
-    else if(!n.hidden){n.hidden=true;n.dataset.ekodiMypageHidden='1';}
+    if(show){if(n.dataset.ekodiMypageHidden==='1'){n.style.removeProperty('display');delete n.dataset.ekodiMypageHidden;}}
+    else if(n.dataset.ekodiMypageHidden!=='1'&&getComputedStyle(n).display!=='none'){n.style.setProperty('display','none','important');n.dataset.ekodiMypageHidden='1';}
   }
 }
 
