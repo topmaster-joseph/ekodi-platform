@@ -43,6 +43,7 @@ export async function ensureAccountingSchema(db) {
   await migrateCarrySplit(db);
   await migrateFeeYear(db);
   await migrateMeetingNames2027(db);
+  await migrateSupportItems2027(db);
   readySchemas.add(db);
 }
 
@@ -137,6 +138,49 @@ export async function migrateMeetingNames2027(db) {
   if (sheet?.value) statements.push(db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES('sheet_dirty_2027','1','system:meeting-names',?) ON CONFLICT(key) DO UPDATE SET value='1',updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(at));
   statements.push(db.prepare(`UPDATE cgma_acc_settings SET value='done', updated_at=? WHERE key=?`).bind(at, MEETING_NAMES_MIGRATION));
   statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('meeting-names-migration','system',?,?)`).bind(JSON.stringify({ year:'2027', renamed:MEETING_RENAMES_2027.map(([a, b]) => `${a} → ${b}`) }), at));
+  await db.batch(statements);
+}
+
+// 2026-12-19 회장 요청: 2027년 예산 — 지출 「후원금」 500,000원(청계면민의날 후원) 추가, 같은 금액을 「기념품」에서 뺀다(지출 합계 그대로).
+// 수입·지출 모두에 「물품후원」·「금전후원」 항목(0원)을 더한다. 2027년 예산이 있을 때 한 번만, 이미 있는 항목은 다시 넣지 않는다.
+export const SUPPORT_ITEMS_MIGRATION = 'migration_support_items_2027_20261219';
+export const SUPPORT_ITEMS_2027 = Object.freeze({
+  out:{ after:'축제비', items:[['후원금', '청계면민의날 후원', 500000], ['물품후원', '', 0], ['금전후원', '', 0]] },
+  in:{ after:'후원금', items:[['물품후원', '', 0], ['금전후원', '', 0]] },
+});
+export async function migrateSupportItems2027(db) {
+  const at = new Date().toISOString();
+  const claim = await db.prepare(`INSERT OR IGNORE INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)`).bind(SUPPORT_ITEMS_MIGRATION, 'running', 'system', at).run();
+  if (!Number(claim?.meta?.changes)) return;
+  const rows = (await db.prepare(`SELECT id,direction,name,budget,sort FROM cgma_acc_budget WHERE year='2027' ORDER BY sort`).all()).results || [];
+  if (!rows.length) { await db.prepare(`UPDATE cgma_acc_settings SET value='skipped', updated_at=? WHERE key=?`).bind(at, SUPPORT_ITEMS_MIGRATION).run(); return; }
+  const has = (direction, name) => rows.some(r => r.direction === direction && r.name === name);
+  const statements = [], added = [];
+  let giftCut = null;
+  // 정렬 순서가 큰 쪽(지출)부터 넣어야 앞쪽(수입)을 넣을 때 함께 밀려도 순서가 맞다.
+  for (const direction of ['out', 'in']) {
+    const { after, items } = SUPPORT_ITEMS_2027[direction];
+    const todo = items.filter(([name]) => !has(direction, name));
+    if (!todo.length) continue;
+    const anchor = rows.filter(r => r.direction === direction && r.name === after).map(r => Number(r.sort) || 0);
+    const base = anchor.length ? Math.max(...anchor) : Math.max(0, ...rows.filter(r => r.direction === direction).map(r => Number(r.sort) || 0));
+    statements.push(db.prepare(`UPDATE cgma_acc_budget SET sort=sort+? WHERE year='2027' AND sort>?`).bind(todo.length, base));
+    todo.forEach(([name, basis, budget], index) => {
+      statements.push(db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,'2027',?,?,?,?,'',?,1,'system:support-items',?)`).bind(crypto.randomUUID(), direction, name, basis, budget, base + 1 + index, at));
+      added.push(`${direction === 'in' ? '수입' : '지출'} ${name} ${budget}원`);
+    });
+    if (direction === 'out' && todo.some(([name]) => name === '후원금')) {
+      const gift = rows.filter(r => r.direction === 'out' && r.name === '기념품').sort((a, b) => Number(b.budget) - Number(a.budget))[0];
+      if (gift && Number(gift.budget) >= 500000) {
+        statements.push(db.prepare(`UPDATE cgma_acc_budget SET budget=budget-500000, version=version+1, updated_by='system:support-items', updated_at=? WHERE id=?`).bind(at, gift.id));
+        giftCut = { from:Number(gift.budget), to:Number(gift.budget) - 500000 };
+      }
+    }
+  }
+  const sheet = await db.prepare(`SELECT value FROM cgma_acc_settings WHERE key='sheet_hash_2027'`).first();
+  if (sheet?.value && statements.length) statements.push(db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES('sheet_dirty_2027','1','system:support-items',?) ON CONFLICT(key) DO UPDATE SET value='1',updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(at));
+  statements.push(db.prepare(`UPDATE cgma_acc_settings SET value='done', updated_at=? WHERE key=?`).bind(at, SUPPORT_ITEMS_MIGRATION));
+  statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('support-items-migration','system',?,?)`).bind(JSON.stringify({ year:'2027', added, giftCut }), at));
   await db.batch(statements);
 }
 

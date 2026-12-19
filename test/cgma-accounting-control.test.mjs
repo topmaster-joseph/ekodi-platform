@@ -475,7 +475,8 @@ test('2027 budget is replaced once with the adjusted 2026 budget (balanced), onl
   await ensureAccountingSchema(db);
   const rows = db.sqlite.prepare(`SELECT direction, sum(budget) AS total, count(*) AS n FROM cgma_acc_budget WHERE year='2027' GROUP BY direction ORDER BY direction`).all().map(r => ({ ...r }));
   // 2026-12-19: 지출에 차년도 이월금(0원) 줄이 더해져 13→14줄(합계는 그대로 균형).
-  assert.deepEqual(rows, [{ direction:'in', total:8047412, n:5 }, { direction:'out', total:8047412, n:14 }]);
+  // 2026-12-19: 지출 후원금(+500,000)·물품후원·금전후원, 수입 물품후원·금전후원 추가, 기념품 −500,000 → 합계 그대로.
+  assert.deepEqual(rows, [{ direction:'in', total:8047412, n:7 }, { direction:'out', total:8047412, n:17 }]);
   assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2027' AND name='정기(상반기)'`).get().budget, 800000);
   assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2027' AND name='정기(하반기)'`).get().budget, 800000);
   assert.equal(db.sqlite.prepare(`SELECT budget FROM cgma_acc_budget WHERE year='2026' AND name='회의비'`).get().budget, 500000, '2026 untouched');
@@ -665,4 +666,28 @@ test('2026-12-19 2027년 예산: 정기모임·정기총회 → 정기(상반기
   assert.deepEqual(q(`SELECT year,category FROM cgma_acc_entries WHERE id LIKE '%0000000e20%' ORDER BY year`), [{ year:'2026', category:'정기총회' }, { year:'2027', category:'정기(상반기)' }]);
   assert.deepEqual(q(`SELECT value FROM cgma_acc_settings WHERE key='sheet_dirty_2027'`), [{ value:'1' }]);
   assert.equal(audits() - before, 1, '두 번 불러도 한 번만');
+});
+
+test('2026-12-19 2027년 예산: 지출 후원금 50만원(청계면민의날 후원)·기념품 −50만원, 수입·지출 물품후원·금전후원 추가', async () => {
+  const { ensureAccountingSchema, migrateSupportItems2027, SUPPORT_ITEMS_MIGRATION } = await import('../cgma-accounting-control.js');
+  const db = d1();
+  db.sqlite.exec(`CREATE TABLE cgma_acc_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+  db.sqlite.exec(`CREATE TABLE cgma_acc_budget (id TEXT PRIMARY KEY, year TEXT NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '', budget INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '')`);
+  db.sqlite.exec(`INSERT INTO cgma_acc_budget(id,year,direction,name,budget) VALUES ('x','2027','out','회의비',2000000)`);
+  await ensureAccountingSchema(db);
+  const order = dir => db.sqlite.prepare(`SELECT name, budget, basis FROM cgma_acc_budget WHERE year='2027' AND direction=? ORDER BY sort`).all(dir).map(r => ({ ...r }));
+  const out = order('out'), inc = order('in');
+  const names = list => list.map(r => r.name);
+  assert.deepEqual(names(inc).slice(3, 6), ['후원금', '물품후원', '금전후원'], '수입: 후원금 다음에');
+  const i = names(out).indexOf('축제비');
+  assert.deepEqual(names(out).slice(i, i + 4), ['축제비', '후원금', '물품후원', '금전후원'], '지출: 축제비 다음에');
+  assert.deepEqual(out.find(r => r.name === '후원금'), { name:'후원금', budget:500000, basis:'청계면민의날 후원' });
+  assert.equal(out.find(r => r.name === '기념품').budget, 1100000, '기념품 1,600,000 → 1,100,000');
+  assert.equal(out.reduce((a, r) => a + r.budget, 0), 8047412, '지출 합계 그대로');
+  assert.equal(names(out).at(-1), '차년도 이월금', '차년도 이월금은 맨 끝 그대로');
+  // 다시 불러도(표시를 지워도) 이미 있는 항목은 다시 넣지 않고 기념품도 또 빼지 않는다.
+  db.sqlite.exec(`DELETE FROM cgma_acc_settings WHERE key='${SUPPORT_ITEMS_MIGRATION}'`);
+  await migrateSupportItems2027(db);
+  assert.equal(order('out').length, out.length);
+  assert.equal(order('out').find(r => r.name === '기념품').budget, 1100000);
 });
