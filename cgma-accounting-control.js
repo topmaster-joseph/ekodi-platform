@@ -10,7 +10,7 @@
 // 원본 시트 동기화(syncWithSource): 원본 링크가 구글시트이면 조회 때 시트 변경을 불러오고, 웹 수정은 같은 시트에 다시 쓴다(cgma-accounting-sheet-sync.js).
 // GET    …/public-summary?year=2026                    누구나: 총무가 공개한 연도의 항목별 예산·결산 합계만(거래·이름·계좌 없음)
 import {
-  buildEntries, accountingView, normalizeEntryInput, normalizeBudgetInput, normalizeAccountInput,
+  buildEntries, accountingView, normalizeEntryInput, normalizeBudgetInput, normalizeAccountInput, toAmount,
   parseCsv, importRecordsFromSheet, ledgerSheetName, budgetSheetName,
 } from './cgma-accounting-core.js';
 import { readSheetYear, writeSheetYear, sheetIdFromUrl as syncSheetId } from './cgma-accounting-sheet-sync.js';
@@ -125,6 +125,12 @@ async function readSettings(db) {
 }
 const saveSetting = (db, key, value, email) => db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(key, value, email, new Date().toISOString());
 const safeSourceUrl = value => { try { const url = new URL(String(value || '').trim()); return url.protocol === 'https:' && /(^|\.)google\.com$/.test(url.hostname) ? url.toString() : ''; } catch { return ''; } };
+// 2026-12-19 회장 질문 「이월금은 왜 수정이 안 돼?」: 직전 연도 장부가 이 시스템에 없으면 이월금(시작 잔액)을 따라갈 곳이 없으므로
+// 총무가 금액·내역을 직접 고칠 수 있다. 직전 연도 장부가 있으면 그 잔액을 자동으로 따라가므로(syncCarry) 잠근다. 이월 줄 삭제는 계속 막는다.
+async function priorLedgerCount(db, year) {
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM cgma_acc_entries WHERE year=?`).bind(String(Number(year) - 1)).first();
+  return Number(row?.n) || 0;
+}
 // 새 연도 시작으로 만든 이월 줄(‘YYYY년 이월’)은 직전 연도 장부가 바뀌면 잔액을 따라간다.
 async function syncCarry(db, year) {
   const prior = String(Number(year) - 1);
@@ -324,6 +330,7 @@ export async function handleCgmaAccounting(request, env, deps) {
       const view = accountingView({ year, years:[...new Set([year, ...years])].sort((a, b) => b.localeCompare(a)), entries, budget, role:session.role });
       view.empty = isBlankYear({ entries, budget });
       view.importAvailable = session.role === 'manager' && view.empty;
+      view.openingEditable = session.role === 'manager' && !(await priorLedgerCount(db, year));
       const settings = await readSettings(db);
       view.sourceUrl = session.role === 'manager' || settings.sourceVisibleToMembers ? settings.sourceUrl : '';
       if (session.role === 'manager') view.settings = { ...settings, sheetState:undefined };
@@ -441,7 +448,19 @@ export async function handleCgmaAccounting(request, env, deps) {
       const id = entryMatch[1];
       const current = await db.prepare(`SELECT * FROM cgma_acc_entries WHERE id=?`).bind(id).first();
       if (!current) return notFound();
-      if (current.kind === '이월') return reply({ error:'전년도 이월 줄은 ‘새 연도 시작’으로만 만들어집니다.', code:'CGMA_ACCOUNTING_OPENING_LOCKED' }, 409);
+      if (current.kind === '이월') {
+        if (request.method === 'DELETE') return reply({ error:'이월금 줄은 지울 수 없습니다. 금액·내역을 고쳐 주세요.', code:'CGMA_ACCOUNTING_OPENING_LOCKED' }, 409);
+        const prior = String(Number(current.year) - 1);
+        if (await priorLedgerCount(db, current.year)) return reply({ error:`이월금은 ${prior}년 장부의 잔액을 자동으로 따라갑니다. ${prior}년 장부에서 고쳐 주세요.`, code:'CGMA_ACCOUNTING_OPENING_LOCKED' }, 409);
+        if (Number(body.version) !== Number(current.version)) return conflict();
+        const raw = String(body.amount ?? '').replace(/[,원\s]/g, '');
+        if (!/^-?\d+$/.test(raw)) return reply({ error:'이월금 금액을 숫자로 입력해 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
+        const amount = toAmount(raw), description = String(body.description ?? '').trim().slice(0, 300) || current.description || '전년도';
+        const result = await db.prepare(`UPDATE cgma_acc_entries SET description=?,amount=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=? AND kind='이월'`).bind(description, amount, session.email, stamp, id, current.version).run();
+        if (!result.meta?.changes) return conflict();
+        await audit(db, session, 'opening-update', { id, before:{ description:current.description, amount:current.amount }, after:{ description, amount } });
+        return synced({ ok:true, id });
+      }
       if (Number(body.version) !== Number(current.version)) return conflict();
       if (request.method === 'DELETE') {
         const result = await db.prepare(`DELETE FROM cgma_acc_entries WHERE id=? AND version=?`).bind(id, current.version).run();

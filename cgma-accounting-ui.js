@@ -190,6 +190,19 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       <td class="cgma-acc-row-actions"><button type="submit"${f} class="primary">${mode === 'new' ? '추가' : '저장'}</button>${mode === 'edit' ? '<button type="button" id="cgmaAccCancel">취소</button>' : ''}</td>
     </tr>`;
   }
+  // 이월금 줄 편집: 일자·구분·항목은 고정, 내역·금액만.
+  function openingEditorRow(values) {
+    const f = ' form="cgmaAccEditForm"';
+    return `<tr class="cgma-acc-rowedit" data-row-mode="edit">
+      <td class="date">${esc(ledgerDate(values.date))}<input type="hidden" name="date"${f} value="${esc(values.date)}"></td>
+      <td>이월<input type="hidden" name="kind"${f} value="이월"></td>
+      <td class="category">이월금<input type="hidden" name="category"${f} value="이월금"></td>
+      <td class="desc"><input name="description"${f} maxlength="300" required placeholder="내역" value="${esc(values.description)}" aria-label="내역"></td>
+      <td class="num"><input name="amount"${f} inputmode="numeric" required placeholder="금액" value="${esc(values.amount)}" aria-label="이월금(원)"></td>
+      <td class="num"></td>
+      <td class="cgma-acc-row-actions"><button type="submit"${f} class="primary">저장</button><button type="button" id="cgmaAccCancel">취소</button></td>
+    </tr>`;
+  }
   // 조회 버튼용 항목 목록: 예산 항목 순서 + 거래에만 있는 항목.
   function ledgerCategories(kind) {
     const kinds = kind ? [kind] : ['수입', '지출'];
@@ -209,7 +222,10 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       return true;
     }).slice().reverse();
     const manage = isManager();
-    const actions = entry => !manage ? '' : entry.direction === 'opening' ? '<td></td>' : `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button><button type="button" class="danger" data-delete="${esc(entry.id)}">삭제</button></td>`;
+    // 이월금 줄: 직전 연도 장부가 없을 때만(서버가 openingEditable 로 알려 줌) 금액·내역을 고친다. 삭제는 없다.
+    const openingEditable = manage && data.openingEditable === true;
+    const editable = entry => manage && (entry.direction !== 'opening' || openingEditable);
+    const actions = entry => !manage ? '' : entry.direction === 'opening' ? (openingEditable ? `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button></td>` : '<td></td>') : `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button><button type="button" class="danger" data-delete="${esc(entry.id)}">삭제</button></td>`;
     // 구분·항목은 버튼으로 바로 조회한다(건수 표시, 같은 항목을 다시 누르면 해제).
     const count = test => data.entries.filter(entry => entry.direction !== 'opening' && test(entry)).length;
     const chip = (attr, value, label, active, n) => `<button type="button" class="filter-chip" ${attr}="${esc(value)}" aria-pressed="${active}">${esc(label)}${n == null ? '' : `<small>${n}</small>`}</button>`;
@@ -219,8 +235,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const categoryChips = [chip('data-filter-category', '', '전체', !filter.category, null), ...(unclassifiedCount || filter.category === UNCLASSIFIED ? [chip('data-filter-category', UNCLASSIFIED, UNCLASSIFIED, filter.category === UNCLASSIFIED, unclassifiedCount)] : []),
       ...ledgerCategories(filter.kind).map(name => chip('data-filter-category', name, name, filter.category === name, count(entry => kindOk(entry) && entry.category === name)))].join('');
     const tools = `<div class="cgma-acc-filters"><div class="chip-row" role="group" aria-label="구분 조회"><span class="chip-label">구분</span>${kindChips}</div>${filter.kind || filter.category ? `<div class="chip-row" role="group" aria-label="항목 조회"><span class="chip-label">항목</span>${categoryChips}</div>` : ''}<div class="chip-row search"><input type="search" data-filter="q" placeholder="내역·항목 검색" value="${esc(filter.q)}" aria-label="검색"><span>${rows.length}건${rows.length ? ` · 합계 ${num(rows.reduce((sum, entry) => sum + (entry.direction === 'opening' ? 0 : entry.amount), 0))}원` : ''}</span></div></div>`;
-    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${manage && entry.direction !== 'opening' ? ` data-row-edit="${esc(entry.id)}" title="누르면 이 줄에서 바로 수정"` : ''}><td class="date">${esc(ledgerDate(entry.date))}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
-    const editRow = entry => editorRow('cgmaAccEditForm', { ...entry, amount:Math.abs(entry.amount), ...editDraft }, 'edit');
+    const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${editable(entry) ? ` data-row-edit="${esc(entry.id)}" title="누르면 이 줄에서 바로 수정"` : ''}><td class="date">${esc(ledgerDate(entry.date))}</td><td>${esc(entry.kind)}</td><td>${esc(entry.category || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
+    const editRow = entry => entry.direction === 'opening' ? openingEditorRow({ ...entry, ...editDraft }) : editorRow('cgmaAccEditForm', { ...entry, amount:Math.abs(entry.amount), ...editDraft }, 'edit');
     const body = rows.map(entry => (manage && editing?.id === entry.id ? editRow(entry) : viewRow(entry))).join('') || `<tr><td colspan="${manage ? 7 : 6}" class="empty">조건에 맞는 내역이 없습니다.</td></tr>`;
     const addRow = manage ? editorRow('cgmaAccNewForm', newDraft, 'new') : '';
     const forms = manage ? '<form id="cgmaAccNewForm" hidden></form><form id="cgmaAccEditForm" hidden></form>' : '';
@@ -343,7 +359,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       if (target) { editing = null; editDraft = {}; }
       // 연속 입력: 일자·구분·항목은 그대로 두고 내역·금액만 비운다.
       else newDraft = { date:payload.date, kind:payload.kind, category:payload.category };
-      return target ? '거래를 수정했습니다.' : `추가했습니다${payload.category ? '' : ' (미분류)'}. 다음 거래를 이어서 입력하세요.`;
+      return target ? (target.direction === 'opening' ? '이월금을 수정했습니다.' : '거래를 수정했습니다.') : `추가했습니다${payload.category ? '' : ' (미분류)'}. 다음 거래를 이어서 입력하세요.`;
     }).then(() => { if (!target && tab === 'ledger') root.querySelector('[data-row-mode="new"] input[name="description"]')?.focus(); });
   }
   function startEdit(id) {
