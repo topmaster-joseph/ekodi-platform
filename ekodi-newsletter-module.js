@@ -22,6 +22,7 @@ export const NEWSLETTER_SITES = Object.freeze({
       sections: ['이달의 교회 이야기', '함께 지나온 걸음', '함께 드리는 기도'],
       closing: '늘 기도로 함께해 주셔서 감사합니다. 에코디교회 드림',
       need: ['주일모임·토요모임·심야기도회 등 이달의 예배와 모임', '교회 공동체가 함께한 일', '교회와 지역을 위한 기도제목 2~3가지'] }),
+    weekly: Object.freeze({ title: '에코디교회 주간 소식', focus: '교회 공동체', intro: '주님의 은혜와 평강을 전합니다. 지난 한 주 에코디교회 공동체가 함께한 소식을 나눕니다.' }),
   }),
   mission: Object.freeze({
     key: 'mission', slug: 'ekodimission', tenant: 'ekodimission', name: '에코디선교회', home: '/ekodimission', admin: '/ekodimission/admin', orgs: ['mission'], manager: 'mission',
@@ -30,14 +31,18 @@ export const NEWSLETTER_SITES = Object.freeze({
       sections: ['선교 현장 소식', '사역의 기록', '선교 기도제목'],
       closing: '기도와 후원으로 함께하는 동역자 여러분께 감사드립니다. 에코디선교회 드림',
       need: ['외국인 이웃 모임·방문·지원 소식 (본인 동의 받은 내용만)', '이달의 사역 기록', '외국인 이웃과 사역자를 위한 기도제목'] }),
+    weekly: Object.freeze({ title: '에코디선교회 주간 선교소식', focus: '선교 현장', intro: '외국인 이웃과 함께한 한 주, 무안 선교 현장의 소식을 전합니다.' }),
   }),
   cgma: Object.freeze({
-    key: 'cgma', slug: 'cgma', tenant: 'cgma', name: '청계면상인회', home: '/cgma', admin: '/cgma/admin', orgs: [], manager: 'site',
+    // 인증·참여 테넌트는 cheonggye(checkin-route.js) — 사이트 관리자 맥락은 두 이름 모두 받는다.
+    key: 'cgma', slug: 'cgma', tenant: 'cgma', tenants: Object.freeze(['cgma', 'cheonggye']), name: '청계면상인회', home: '/cgma', admin: '/cgma/admin', orgs: [], manager: 'site',
     ai: Object.freeze({ role: '청계면상인회 사이트 AI', tone: '정중하고 실용적인 상인회 안내',
       intro: '청계면 상인과 주민 여러분, 이달의 상인회 소식을 알려 드립니다.',
       sections: ['상인회 소식', '행사·공지', '회원 가게 소식'],
       closing: '청계면 골목 상권을 함께 살려 주셔서 감사합니다. 청계면상인회 드림',
       need: ['이달 상인회 회의·활동', '다가오는 행사와 공지', '새로 소개할 회원 가게'] }),
+    // 2026-12-19 회장 지시: 상인회는 매주 상권 관련 소식(상인회 공지·일정, 공식기관 지원사업·자금·교육·판로·지역·안전 공고)을 모은다.
+    weekly: Object.freeze({ title: '청계면상인회 주간 상권소식', focus: '상권', intro: '청계면 상인 여러분, 지난 한 주 우리 상권에 도움이 될 상인회 소식과 지원사업·교육·지역 공고를 모았습니다.' }),
   }),
   platform: Object.freeze({
     key: 'platform', slug: 'ekodi', tenant: '', name: 'EKODI 플랫폼', home: '/', admin: '/admin', orgs: ['shared'], manager: 'operator',
@@ -46,8 +51,31 @@ export const NEWSLETTER_SITES = Object.freeze({
       sections: ['새 기능과 개선', '운영 기록', '다음 달 계획'],
       closing: 'EKODI는 교회·선교·지역을 잇는 디지털 섬김을 계속하겠습니다. EKODI 드림',
       need: ['이달 새로 연 기능·사이트', '고친 점과 운영 소식', '다음 달 계획'] }),
+    weekly: Object.freeze({ title: 'EKODI 주간 플랫폼 소식', focus: '플랫폼', intro: '지난 한 주 EKODI 플랫폼에서 새로 생기고 나아진 것을 알려 드립니다.' }),
   }),
+  // 2026-12-19 회장 지시: 소식지 관리는 사이트마다 사이트관리 메뉴에 같은 구조로 둔다(사이트 맞춤 어조·출처).
+  biz: siteProfile({ key: 'biz', slug: 'ekodibiz', tenant: 'ekodibiz', tenants: ['ekodibiz', 'ekodi-biz'], name: '에코디비즈', tone: '신뢰를 주는 비즈니스 안내',
+    sections: ['비즈 소식', '거래·사업 기록', '다음 계획'], need: ['이번 주 거래·견적·납품 소식', '새 상품·서비스', '다음 주 계획'], focus: '비즈니스' }),
+  mnubiz: siteProfile({ key: 'mnubiz', slug: 'mnubiz', tenant: 'mnubiz', name: '국립목포대학교 경영동문회', tone: '정겨운 동문 소식',
+    sections: ['동문회 소식', '모임·행사 기록', '동문 소식'], need: ['동문회 모임·행사', '회원 동정과 소식', '다가오는 일정'], focus: '동문회' }),
+  jubilee: siteProfile({ key: 'jubilee', slug: 'jubilee', tenant: 'jubilee', name: '희년세상협동조합', tone: '함께 나누는 조합 소식',
+    sections: ['조합 소식', '사업 기록', '조합원 안내'], need: ['조합 운영 소식', '이번 주 사업 기록', '조합원 안내 사항'], focus: '조합' }),
+  open: siteProfile({ key: 'open', slug: 'open', tenant: 'open', name: '열린유통협동조합', tone: '실용적인 조합 소식',
+    sections: ['조합 소식', '유통·판매 기록', '조합원 안내'], need: ['조합 운영 소식', '이번 주 유통·판매 기록', '조합원 안내 사항'], focus: '유통' }),
+  mokpo: siteProfile({ key: 'mokpo', slug: 'mokpo-presbytery', tenant: 'mokpo-presbytery', name: '목포노회', tone: '정중한 노회 소식',
+    sections: ['노회 소식', '부서·위원회 활동', '기도제목'], need: ['노회 회의·행사', '부서·위원회 활동', '노회와 교회를 위한 기도제목'], focus: '노회' }),
+  hammu: siteProfile({ key: 'hammu', slug: 'hammu', tenant: 'hammu', name: '함무시찰회', tone: '정중한 시찰회 소식',
+    sections: ['시찰회 소식', '교회 소식', '기도제목'], need: ['시찰회 모임·행사', '시찰 내 교회 소식', '시찰회를 위한 기도제목'], focus: '시찰회' }),
 });
+// 사이트 하나의 소식지 설정(주소·이름·사이트 AI 어조·주간 머리말). 소식 기록이 없는 사이트는 직접 쓰기로 시작한다.
+function siteProfile({ key, slug, tenant, tenants = [tenant], name, tone, sections, need, focus }) {
+  return Object.freeze({
+    // publicLink:false — 사이트 머리글에 「소식지」 링크를 자동으로 달지 않는다(관리 메뉴만). 첫 호를 내면 켤 수 있다.
+    key, slug, tenant, tenants: Object.freeze(tenants), name, home: `/${slug}`, admin: `/${slug}/admin`, orgs: Object.freeze([]), manager: 'site', publicLink: false,
+    ai: Object.freeze({ role: `${name} 사이트 AI`, tone, intro: `${name}의 소식을 전합니다.`, sections: Object.freeze(sections), closing: `늘 함께해 주셔서 감사합니다. ${name} 드림`, need: Object.freeze(need) }),
+    weekly: Object.freeze({ title: `${name} 주간 소식`, focus, intro: `${name}의 지난 한 주 소식을 전합니다.` }),
+  });
+}
 
 export const SITE_ADMIN_ROLES = Object.freeze(new Set(['tenant_admin', 'store_owner', 'platform_admin']));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,6 +88,17 @@ export function sitePath(site, sub = '') {
 }
 export function issuePath(n) { return sitePath(n.site, `n/${encodeURIComponent(n.id)}`); }
 export function newsletterGroupId(key) { return `newsletter-${key}`; }
+// 사이트 마이페이지 「사이트관리 → 소식지 관리」 주소. 사이트 구분값·주소 첫 경로·테넌트 어느 것으로도 찾는다.
+const SUBJECT_ALIASES = Object.freeze({ 'ekodi-church': 'church', ekodichurch: 'church', ekodimission: 'mission', 'ekodi-biz': 'biz', 'mokpo-presbytery': 'mokpo' });
+export function newsletterSiteForSubject(subject = '') {
+  const v = String(subject || '').trim().toLowerCase(); if (!v) return null;
+  const key = SUBJECT_ALIASES[v] || v;
+  return NEWSLETTER_SITES[key] || Object.values(NEWSLETTER_SITES).find(s => s.slug === v || s.tenant === v || (s.tenants || []).includes(v)) || null;
+}
+export function newsletterAdminHref(subject = '') {
+  const s = newsletterSiteForSubject(subject);
+  return s && s.key !== 'platform' ? `${NEWSLETTER_BASE}/${s.slug}/admin?embed=my` : '';
+}
 // 사이트 관리 권한: 최고관리자는 모든 사이트, 그 밖에는 그 사이트 관리자만.
 export function canManageSite(session, key) {
   const s = NEWSLETTER_SITES[key]; if (!s || !session) return false;
@@ -73,7 +112,7 @@ export function managedSitesFromContexts(contexts = []) {
   for (const c of Array.isArray(contexts) ? contexts : []) {
     const tenant = String(c?.tenant || '').toLowerCase(); const role = String(c?.authorization_role || '').toLowerCase();
     if (!tenant || !SITE_ADMIN_ROLES.has(role)) continue;
-    const s = Object.values(NEWSLETTER_SITES).find(x => x.tenant === tenant);
+    const s = Object.values(NEWSLETTER_SITES).find(x => x.tenant === tenant || (x.tenants || []).includes(tenant));
     if (s && !out.includes(s.key)) out.push(s.key);
   }
   return out;
@@ -121,10 +160,16 @@ export function renderSiteNewsletters(site, newsletters = []) {
   const rows = issues.map(n => `<article class="box it">${n.photos?.[0] ? `<img class="cv" src="${esc(n.photos[0])}" alt="" loading="lazy">` : '<span class="cv" aria-hidden="true"></span>'}<div><div class="meta"><span>${esc(n.periodLabel || '')}</span><time>${esc(String(n.publishedAt || '').slice(0, 10))}</time></div>
 <h2><a href="${issuePath(n)}">${esc(n.title)}</a></h2>${n.summary ? `<p>${esc(n.summary)}</p>` : ''}</div></article>`).join('');
   return shell({ site, active: 'list', title: `소식지 · ${site.name}`, description: `${site.name}에서 발행한 소식지`, canonical: `https://ekodi.kr${sitePath(site)}`,
-    body: `<h1>${esc(site.name)} 소식지</h1><p class="lead">${esc(site.name)}의 소식을 모아 매달 전합니다.</p>${subscribeBox(site)}
+    body: `<h1>${esc(site.name)} 소식지</h1><p class="lead">${esc(site.name)}의 소식을 모아 매주 전합니다.</p>${subscribeBox(site)}
 <section class="list" aria-label="발행된 소식지">${rows || '<div class="empty">첫 소식지를 준비하고 있습니다.</div>'}</section>` });
 }
 
+// 「제목 (기관 · 날짜) | https://…」 → 제목 + 원문 링크(새 창). 주소는 https 만.
+function inlineLink(text) {
+  const m = / \| (https:\/\/[^\s"'<>]+)$/.exec(text);
+  if (!m) return esc(text);
+  return `${esc(text.slice(0, m.index))} <a href="${esc(m[1])}" target="_blank" rel="noopener nofollow">원문</a>`;
+}
 function issueBody(text) {
   const out = []; let list = [];
   const flush = () => { if (list.length) { out.push(`<ul>${list.join('')}</ul>`); list = []; } };
@@ -132,7 +177,7 @@ function issueBody(text) {
     const line = raw.trim();
     if (!line) { flush(); continue; }
     if (line.startsWith('## ')) { flush(); out.push(`<h2>${esc(line.slice(3))}</h2>`); continue; }
-    if (/^[•\-*] /.test(line)) { list.push(`<li>${esc(line.slice(2))}</li>`); continue; }
+    if (/^[•\-*] /.test(line)) { list.push(`<li>${inlineLink(line.slice(2))}</li>`); continue; }
     flush(); out.push(`<p>${esc(line)}</p>`);
   }
   flush(); return out.join('\n');
@@ -163,7 +208,7 @@ $('lg').onclick=login;$('tg').onclick=async function(){$('msg').textContent='저
 // 어느 사이트에나 넣을 수 있는 연결 스크립트. 현재 주소의 첫 경로로 사이트를 찾아
 // 머리글 메뉴에 '소식지', 관리자 화면에 '소식지 관리' 링크를 한 번만 단다. 등록되지 않은 사이트에서는 아무 일도 하지 않는다.
 export function embedScript() {
-  const map = Object.fromEntries(Object.values(NEWSLETTER_SITES).filter(s => s.tenant).map(s => [s.tenant, s.slug]));
+  const map = Object.fromEntries(Object.values(NEWSLETTER_SITES).filter(s => s.tenant && s.publicLink !== false).map(s => [s.tenant, s.slug]));
   return `/* ${NEWSLETTER_MODULE_VERSION} embed */(function(){var MAP=${JSON.stringify(map)};var seg=(location.pathname.split('/')[1]||'').toLowerCase();var slug=MAP[seg];if(!slug||document.querySelector('[data-ekodi-newsletter-link]'))return;
 var p=location.pathname;var kind=/^\\/[^/]+\\/admin(\\/|$)/.test(p)?'admin':(/^\\/[^/]+\\/(my|mypage)(\\/|$)/.test(p)?'my':'public');
 var a=document.createElement('a');a.href='${NEWSLETTER_BASE}/'+slug+(kind==='public'?'':'/'+kind);a.textContent=kind==='admin'?'소식지 관리':(kind==='my'?'내 소식지 설정':'소식지');a.setAttribute('data-ekodi-newsletter-link',kind);

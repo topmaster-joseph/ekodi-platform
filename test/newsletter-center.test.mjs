@@ -51,12 +51,14 @@ test('site AI uses only public records of its own site and month, in its own voi
   assert.equal(cgma.itemCount, 0);
 });
 
-test('central AI conducts every site once per issue (idempotent)', async () => {
+test('central AI conducts every site once per weekly issue (idempotent)', async () => {
   const { store } = await setup();
+  const sites = Object.keys(SITES).length;
   const first = await conductNewsletterDrafts({ store, now: NOW });
-  assert.deepEqual(first.results.map(r => r.created), [true, true, true, true]);
+  assert.deepEqual(first.results.map(r => r.created), Array(sites).fill(true));
   const again = await conductNewsletterDrafts({ store, now: NOW });
-  assert.deepEqual(again.results.map(r => r.created), [false, false, false, false]);
+  assert.deepEqual(again.results.map(r => r.created), Array(sites).fill(false), '같은 주는 한 번만(손대지 않은 초안은 새로 고침)');
+  assert.equal((await store.listNewsletters()).length, sites);
   assert.ok((await store.listNewsletters()).every(n => n.status === 'DRAFT' && n.source === 'site_ai'));
 });
 
@@ -66,7 +68,7 @@ test('drafts stay private until a reviewer publishes; [확인필요] blocks publ
   assert.equal(r.status, 201);
   const n = (await r.json()).newsletter;
   let pub = await (await call('/sosik/ekodichurch')).text();
-  assert.doesNotMatch(pub, /소식지 \d{4}년 \d+월호/);
+  assert.doesNotMatch(pub, /주간 소식 \(/);
   assert.equal((await call(`/sosik/ekodichurch/n/${n.id}`)).status, 404);
   assert.equal((await call(`/api/sosik/admin/newsletters/${n.id}/publish`, { method: 'POST', body: '{}' })).status, 409);
   const body = n.body.replace(/• \[확인필요[^\n]*\]/g, '• 성탄 예배를 함께 준비합니다');
@@ -74,12 +76,12 @@ test('drafts stay private until a reviewer publishes; [확인필요] blocks publ
   const ok = await call(`/api/sosik/admin/newsletters/${n.id}/publish`, { method: 'POST', body: '{}' });
   assert.equal(ok.status, 200);
   pub = await (await call('/sosik/ekodichurch')).text();
-  assert.match(pub, /에코디교회 소식지 \d{4}년 \d+월호/);
+  assert.match(pub, /에코디교회 주간 소식 \(\d+\.\d+~\d+\.\d+\)/);
   // 다른 사이트 소식지 메뉴에는 보이지 않는다.
-  assert.doesNotMatch(await (await call('/sosik/ekodimission')).text(), /에코디교회 소식지 \d{4}년/);
+  assert.doesNotMatch(await (await call('/sosik/ekodimission')).text(), /에코디교회 주간 소식/);
   const view = await call(`/sosik/ekodichurch/n/${n.id}`);
   assert.equal(view.status, 200);
-  assert.match(await view.text(), /<h2>함께 드리는 기도<\/h2>/);
+  assert.match(await view.text(), /<li>성탄 예배를 함께 준비합니다<\/li>/, "주간 초안: 채운 줄이 목록으로 보인다");
   assert.equal((await call(`/sosik/ekodimission/n/${n.id}`)).status, 404);
   const legacy = await call(`/sosik/n/${n.id}`);
   assert.equal(legacy.status, 301);
@@ -138,15 +140,16 @@ test('my page shows and toggles only that site, for the signed-in member', async
 
 test('site admin page is locked to its site; top admin picks a site to open the same view', async () => {
   const { call } = await setup();
+  // 2026-12-19: 사이트 관리자 「소식지 관리」는 모든 사이트 같은 주간 화면(그 사이트로 고정).
   const siteAdmin = await (await call('/sosik/cgma/admin')).text();
-  assert.match(siteAdmin, /<title>청계면상인회 소식지 관리 · 에코디<\/title>/);
-  assert.match(siteAdmin, /window\.__SOSIK_SITE__=\{"key":"cgma","name":"청계면상인회","admin":"\/cgma\/admin"\}/);
+  assert.match(siteAdmin, /<title>소식지 관리 · 청계면상인회<\/title>/);
+  assert.match(siteAdmin, /\{"site":"cgma","publicPath":"\/sosik\/cgma"\}/);
   const hub = renderAdmin();
   assert.match(hub, /window\.__SOSIK_SITE__=null/);
   assert.match(hub, /id="nGo"/);
   assert.match(hub, /location\.href = '\/sosik\/' \+ encodeURIComponent\(\$\('nGo'\)\.value\) \+ '\/admin'/);
   const me = await (await call('/api/sosik/admin/me')).json();
-  assert.deepEqual(me.sites.map(s => s.slug), ['ekodichurch', 'ekodimission', 'cgma', 'ekodi']);
+  assert.deepEqual(me.sites.map(s => s.slug), ['ekodichurch', 'ekodimission', 'cgma', 'ekodi', 'ekodibiz', 'mnubiz', 'jubilee', 'open', 'mokpo-presbytery', 'hammu']);
 });
 
 test('site admins come from their tenant role; embed links each site to its own screens', () => {
