@@ -169,13 +169,14 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const rows = (section, kind) => section.items.map((group, index) => `<tr${group.unclassified ? ' data-unclassified="true"' : ''}${group.direction === 'out' && group.budget > 0 && group.actual > group.budget ? ' data-over="true"' : ''}>${index === 0 ? `<th scope="rowgroup" rowspan="${section.items.length + 1}" class="kind">${kind}</th>` : ''}<td><button type="button" class="link" data-jump-category="${esc(group.name)}" data-jump-kind="${kind}" title="${esc(group.name)} 세부내역 보기">${esc(group.name)}</button></td><td class="num">${won(group.budget)}</td><td class="num">${won(group.actual)}</td><td class="num">${signedWon(remainOf(group.direction, group.budget, group.actual))}</td><td class="num">${group.rate == null ? '—' : `${group.rate}%`}</td></tr>`).join('');
     const subtotal = (section, kind) => `<tr class="subtotal">${section.items.length ? '' : `<th scope="row" class="kind">${kind}</th>`}<th scope="row">${kind} 소계</th><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${signedWon(remainOf(kind === '수입' ? 'in' : 'out', section.budget, section.actual))}</td><td class="num">${rate(section.actual, section.budget)}</td></tr>`;
     const diffBudget = s.income.budget - s.expense.budget, diffActual = s.income.actual - s.expense.actual;
-    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 예산 대비 집행 총괄표</h3></div><div class="cgma-acc-table"><table class="budget summary"><thead><tr><th>구분</th><th>항목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th colspan="2">수지 차액<small class="cgma-acc-foot-sub">수입 − 지출</small></th><td class="num">${diffBudget === 0 ? '<span class="cgma-acc-ok">예산 균형 0원</span>' : `<strong class="cgma-acc-gap">예산 차이 ${won(diffBudget)}</strong>`}</td><td class="num"><strong class="cgma-acc-cash${diffActual < 0 ? ' cgma-acc-neg' : ''}">잔액 ${won(diffActual)}</strong></td><td colspan="2" class="cgma-acc-cash-note">${s.carryOut ? `차년도 이월금 ${won(s.carryOut)}을 지출로 넘긴 뒤 잔액` : '실제 남은 돈(전년도 이월금 포함) · 수입금 통장 잔액과 같아야 함'}</td></tr></tfoot></table></div></section>`;
+    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 예산 대비 집행 총괄표</h3></div><div class="cgma-acc-table"><table class="budget summary"><thead><tr><th>구분</th><th>항목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th colspan="2">수지 차액<small class="cgma-acc-foot-sub">수입 − 지출</small></th><td class="num">${diffBudget === 0 ? '<span class="cgma-acc-ok">예산 균형 0원</span>' : `<strong class="cgma-acc-gap">예산 차이 ${won(diffBudget)}</strong>`}</td><td class="num"><strong class="cgma-acc-cash${diffActual < 0 ? ' cgma-acc-neg' : ''}">잔액 ${won(diffActual)}</strong></td><td colspan="2" class="cgma-acc-cash-note">${s.carryOut ? `차년도 이월금 ${won(s.carryOut)}을 지출로 넘긴 뒤 잔액` : '실제 남은 돈(전년도 이월금 포함) · 12월에 받은 회비는 다음 해 장부'}</td></tr></tfoot></table></div></section>`;
   }
 
   // ── 세부내역 ──
   // 총무는 표 안에서 바로 입력·수정한다: 맨 윗줄이 새 거래 입력줄, ‘수정’을 누르면 그 줄이 입력칸으로 바뀐다.
   // 표 안에는 <form>을 둘 수 없으므로 입력칸은 form 속성으로 표 밖의 빈 폼(cgmaAccNewForm·cgmaAccEditForm)에 연결한다.
-  const defaultDate = () => (year === today().slice(0, 4) ? today() : `${year}-12-31`);
+  // 12월에 다음 해 장부를 열면 오늘 날짜(12월 회비는 다음 해 수입)를 기본으로 둔다.
+  const defaultDate = () => (year === today().slice(0, 4) || (Number(year) === Number(today().slice(0, 4)) + 1 && today().slice(5, 7) === '12') ? today() : `${year}-12-31`);
   function categoryOptions(kind, current) {
     const options = categoriesFor(kind).filter(name => !isCarryIn(name));
     const keep = current && !options.includes(current) ? current : '';
@@ -359,11 +360,13 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (!payload.date || !payload.description || !payload.amount) { message('일자·내역·금액을 입력해 주세요.', true); (!payload.description ? f.description : !payload.amount ? f.amount : f.date)?.focus(); return; }
     return act('저장', async () => {
       if (newName && !categoriesFor(payload.kind).includes(newName)) await request('/budget', { method:'POST', body:JSON.stringify({ direction:payload.kind === '수입' ? 'in' : 'out', name:newName, basis:'', budget:0 }) });
-      if (target) await request(`/entries/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) });
-      else await request('/entries', { method:'POST', body:JSON.stringify(payload) });
+      const saved = target ? await request(`/entries/${target.id}`, { method:'PUT', body:JSON.stringify({ ...payload, version:target.version }) })
+        : await request('/entries', { method:'POST', body:JSON.stringify(payload) });
       if (target) { editing = null; editDraft = {}; }
       // 연속 입력: 일자·구분·항목은 그대로 두고 내역·금액만 비운다.
       else newDraft = { date:payload.date, kind:payload.kind, category:payload.category };
+      // 회비는 12월~다음 해 11월 기준: 12월 회비는 다음 해 장부로 들어간다.
+      if (saved?.routed) return `${saved.year}년 장부에 넣었습니다(회비는 12월~다음 해 11월 기준).`;
       return target ? (target.direction === 'opening' ? '전년도 이월금을 수정했습니다.' : '거래를 수정했습니다.') : `추가했습니다${payload.category ? '' : ' (미분류)'}. 다음 거래를 이어서 입력하세요.`;
     }).then(() => { if (!target && tab === 'ledger') root.querySelector('[data-row-mode="new"] input[name="description"]')?.focus(); });
   }
