@@ -8,6 +8,22 @@ const ACTIONS = new Set(['open_session','register_person','observe','record_head
 const UUID_RE = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const QR_TOKEN_RE = /^[0-9a-f]{40}$/;
 const QR_ERRORS = new Set(['qr_invalid','qr_session_not_open','qr_outside_window','identity_required']);
+// EKODI-PRESENCE-WORSHIP-QR-001: the weekly 주보 QR carries its Sunday (YYYY-MM-DD).
+const WORSHIP_DATE_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const WORSHIP_ERRORS = new Set(['worship_date_invalid','worship_not_today','qr_session_not_open','identity_required','person_required']);
+const CHURCH_BOARD_ME = 'https://ekodi.kr/ekodichurch/board/api/me';
+// 교회 등록회원 is kept by the church board (EKODI sign-in → board membership). Ask it with the caller's
+// own token; any failure simply means "not confirmed by the board" (the roster still counts).
+async function churchBoardMember(req: Request) {
+  const token=bearer(req);
+  if(!token) return false;
+  try {
+    const res=await fetch(CHURCH_BOARD_ME,{headers:{authorization:`Bearer ${token}`,accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!res.ok) return false;
+    const me=await res.json().catch(()=>null);
+    return me?.authenticated===true && (me?.boardMember===true || me?.tier==='member' || me?.tier==='minister');
+  } catch { return false; }
+}
 function headers(origin: string) {
   const h: Record<string,string> = {
     'access-control-allow-headers':'authorization,apikey,content-type',
@@ -84,7 +100,13 @@ Deno.serve(async (req:Request) => {
   } else {
     if(Number(req.headers.get('content-length')||0)>16384) return reply({error:'BODY_TOO_LARGE'},413,origin);
     const body=await req.json().catch(()=>null);
-    if(body && typeof body==='object' && !Array.isArray(body) && (body.action==='qr_check_in'||body.action==='rotate_qr'||body.action==='qr_review')) {
+    if(body && typeof body==='object' && !Array.isArray(body) && body.action==='worship_check_in') {
+      const data=(body.data&&typeof body.data==='object'&&!Array.isArray(body.data))?body.data:{};
+      const date=String(data.date||'');
+      if(tenant!=='ekodi-church'||!WORSHIP_DATE_RE.test(date)) return reply({error:'worship_date_invalid'},422,origin);
+      name='presence_worship_check_in';
+      payload={p_tenant_slug:tenant,p_actor:actor.id,p_date:date,p_board_member:await churchBoardMember(req)};
+    } else if(body && typeof body==='object' && !Array.isArray(body) && (body.action==='qr_check_in'||body.action==='rotate_qr'||body.action==='qr_review')) {
       const data=(body.data&&typeof body.data==='object'&&!Array.isArray(body.data))?body.data:{};
       const sessionId=String(data.session_id||'');
       if(body.action==='qr_review') {
@@ -129,6 +151,7 @@ Deno.serve(async (req:Request) => {
     const code=String(response?.code||'REQUEST_FAILED');
     const qrMessage=String(response?.message||'');
     if(name==='presence_qr_check_in' && QR_ERRORS.has(qrMessage)) return reply({error:qrMessage},qrMessage==='identity_required'?403:422,origin);
+    if(name==='presence_worship_check_in' && WORSHIP_ERRORS.has(qrMessage)) return reply({error:qrMessage},qrMessage==='identity_required'?403:422,origin);
     // Avoid reflecting backend SQL messages or sensitive row details to browsers.
     return reply({error:code},statusForRpc(response,upstream.status),origin);
   }
