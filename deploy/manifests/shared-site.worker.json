@@ -82,6 +82,22 @@
         "rollbackVerify": false
       },
       {
+        "url": "https://ekodi.kr/ekodichurch/roster",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": ["교인명부", "data-sheet-ledger-admin=\"roster/ekodichurch\"", "sheet-ledger-admin-ui.js"],
+        "headerExpect": ["x-ekodi-route: ledger-roster", "x-content-type-options: nosniff"],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/ekodimission/roster",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": ["회원명부", "data-sheet-ledger-admin=\"roster/ekodimission\"", "sheet-ledger-admin-ui.js"],
+        "headerExpect": ["x-ekodi-route: ledger-roster", "x-content-type-options: nosniff"],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/admin/search-visibility-admin.js?growth-search=release-canary-001",
         "statuses": [
           200
