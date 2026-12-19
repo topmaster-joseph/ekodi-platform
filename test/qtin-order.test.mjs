@@ -1253,3 +1253,18 @@ test('guest (비회원) order: no Google login, same server amount, origin + rec
   assert.match(page, /window\.__qtinSetGuest = on =>/);
   assert.match(page, /guest: asGuest/);
 });
+
+test('QTIN footer gathers 신청 안내·문의·판매자·운영 info and replaces the loose legal paragraph (EKODI-QTIN-FOOTER-002)', () => {
+  const products = [{ id: 'p1', name: '큐티인 2027년 01월호', series: 'qtin', salePrice: 3600, listPrice: 4000, imageUrl: '', qtmItemId: '' }];
+  const data = { campaign: { id: '2027-01', year: 2027, month: 1, state: 'open', opensAt: '2026-12-15T00:00:00+09:00', closesAt: '2026-12-25T23:59:00+09:00' }, products, payment: { ready: true } };
+  for (const org of ['', 'church', 'mission']) {
+    const page = renderOrderPage(data, { org, scriptNonce: 'n' });
+    assert.equal((page.match(/<footer class="qtin-site-footer/g) || []).length, 1);
+    for (const text of ['신청 안내', '매월 15일~25일 다음 달 호 신청', '택배 3,000원', '문의 · 취소', '010-3501-8542', '판매 · 구매대행', '에코디비즈(EKODIBIZ) · 대표 정찬균', '사업자등록번호 213-13-01959', '통신판매업 2023-전남무안-0153', '개인정보처리방침', '이용약관', '맨 위로'])
+      assert.ok(page.includes(text), `${org || 'other'}: ${text}`);
+    assert.doesNotMatch(page, /class="qtin-order-legal/, 'the duplicated legal paragraph is gone');
+    assert.match(page, /\.qf-cols\{display:grid/);
+  }
+  assert.ok(renderOrderPage(data, { org: 'church' }).includes('에코디교회 정찬균'));
+  assert.ok(renderOrderPage(data, { org: 'mission' }).includes('에코디선교회 홈'));
+});
