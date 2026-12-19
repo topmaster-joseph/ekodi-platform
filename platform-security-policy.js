@@ -141,6 +141,20 @@ export function isFirstPartySiteAdminFrame(url,request,headers){
     && String(request.headers.get('sec-fetch-site')||'').toLowerCase()==='same-origin'
     && /^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||''));
 }
+// CHURCH-MYPAGE-STUDIO-FRAME-001 (2026-12-20, owner request): 에코디교회 마이페이지 「방송설정」 탭이 EKODI Live
+// 방송 준비실(/live/church/?mode=studio&embed=church-mypage)을 탭 바로 아래 같은 출처 프레임으로 연다.
+// 그 한 주소만, GET/HEAD HTML만, 브라우저가 같은 출처 iframe 탐색이라고 알릴 때만 frame-ancestors 'self'.
+// 다른 출처나 embed 없는 스튜디오 주소는 계속 DENY. 진행자 권한 확인은 스튜디오가 그대로 한다.
+export function isFirstPartyChurchStudioFrame(url,request,headers){
+  return url.hostname.toLowerCase()==='ekodi.kr'
+    && ['GET','HEAD'].includes(String(request.method||'GET').toUpperCase())
+    && url.pathname==='/live/church/'
+    && url.searchParams.get('mode')==='studio'
+    && url.searchParams.get('embed')==='church-mypage'
+    && String(request.headers.get('sec-fetch-dest')||'').toLowerCase()==='iframe'
+    && String(request.headers.get('sec-fetch-site')||'').toLowerCase()==='same-origin'
+    && /^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||''));
+}
 export function sameOriginFrameCsp(csp=''){
   const value=String(csp||'').trim();
   if(!value)return "frame-ancestors 'self'";
@@ -189,7 +203,7 @@ export function applyPlatformSecurityHeaders(response,request){
   // registered site's own admin page in a same-origin frame. Only those admin roots,
   // only GET/HEAD HTML documents, and only when the browser itself reports a
   // same-origin iframe navigation. frame-ancestors becomes 'self', never wider.
-  const firstPartySiteAdminFrame=isFirstPartySiteAdminFrame(url,request,headers);
+  const firstPartySiteAdminFrame=isFirstPartySiteAdminFrame(url,request,headers)||isFirstPartyChurchStudioFrame(url,request,headers);
   if(firstPartySiteAdminFrame){
     headers.set('X-Frame-Options','SAMEORIGIN');
     headers.set('Content-Security-Policy',sameOriginFrameCsp(responseCsp));
