@@ -42,7 +42,10 @@ function loginSite(){
   const service=String(document.documentElement.dataset.ekodiService||document.body?.dataset?.ekodiService||'').trim().toLowerCase();
   const first=location.pathname.split('/').filter(Boolean)[0]?.toLowerCase()||'';
   const aliases={ekodi:'portal',my:'my',ekodichurch:'church',ekodimission:'mission',ekodibiz:'biz',ekodimall:'mall',seonammedi:'seonammedi',cgma:'cgma'};
-  const guess=(service==='ekodi'&&first?aliases[first]||'space':aliases[service]||aliases[first]||service||first||'portal');
+  // AUTH-RETURN-PREVIOUS-PAGE-001: 여러 사이트가 함께 쓰는 공통 화면틀(ekodi·community)로 그려진 사이트(예: 경영동문회)는 그 틀의
+  // 로그인 영역이 아니라 이 페이지 기준으로 고른다 — 아니면 커뮤니티 첫화면으로 돌아갔다. space 영역은 같은 출처 어느 화면으로든 돌아온다.
+  const sharedFrame=service==='ekodi'||(service==='community'&&first&&first!=='community');
+  const guess=(sharedFrame&&first?aliases[first]||'space':aliases[service]||aliases[first]||service||first||'portal');
   // An unregistered workspace must use the space realm; the server still checks the return URL.
   return /^[a-z0-9][a-z0-9-]{0,60}$/.test(guess)?guess:'space';
 }

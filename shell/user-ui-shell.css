@@ -1098,3 +1098,7 @@ html[data-ekodi-user-ui] .ekodi-standard-header__row :is(a,button):focus-visible
   }
 }
 .ekodi-unified-auth__role{display:inline-block;padding:0 6px;border:1px solid currentColor;border-radius:999px;font-size:.78em;font-weight:700;line-height:1.5;white-space:nowrap;opacity:.85}
+
+/* HEADER-ACTIONS-NO-SQUEEZE-001 (2026-12-19 운영 화면 개선): 사이트 머리글 메뉴가 휴대폰에서 한 줄로 넘칠 때 공통 계정 영역(이름·로그아웃)이
+   폭 0으로 눌려 사라지거나 「AI 자동」 칩 글자가 세로로 쪼개지지 않는다. 칸이 모자라면 메뉴 줄이 다음 줄로 넘어가거나 옆으로 밀린다. */
+.ekodi-unified-auth{flex-shrink:0}

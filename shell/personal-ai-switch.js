@@ -105,7 +105,7 @@ a.ekodi-pai-option{text-decoration:none;box-sizing:border-box}
 .ekodi-pai-actions a,.ekodi-pai-actions button{flex-basis:calc(50% - 4px)}
 .ekodi-pai-chip{margin-left:4px;padding:6px 10px}
 }
-@media (prefers-reduced-motion:reduce){.ekodi-pai-backdrop,.ekodi-pai-panel{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.ekodi-pai-backdrop,.ekodi-pai-panel{animation:none}}html .ekodi-pai-chip,html[data-ekodi-user-ui] .ekodi-pai-chip{flex:0 0 auto!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important}`;
 // 사이트 CSP(style-src 'self')는 페이지에 끼워 넣은 <style>을 막는다. CSSOM으로 만든 시트(adoptedStyleSheets)는
 // CSP 대상이 아니므로 먼저 그것을 쓰고, 지원하지 않는 브라우저에서만 <style>로 대신한다.
 let styleSheet=null;

@@ -1672,7 +1672,7 @@
         "expect": [
           "admin-auth.js?v=20261204-direct-continue-1",
           "business-auth.js?v=20260826-free-fallback-1",
-          "client-auth.js?v=20261214-meet-return-2",
+          "client-auth.js?v=20261219-previous-page-1",
           "isRegistryUserService",
           "manifestService"
         ],
