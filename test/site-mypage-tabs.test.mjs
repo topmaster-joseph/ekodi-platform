@@ -192,3 +192,13 @@ test('자체 헤더·별도 워커 사이트(에코디인쇄 등)도 공통 바�
   assert.match(footer, /parts\.includes\('admin'\)/, '관리자 화면에는 붙이지 않는다');
   assert.match(footer, /location\.origin!=='https:\/\/ekodi\.kr'/);
 });
+
+test('사이트 이름은 og:site_name → 머리글 브랜드 → 제목 순, 숨김은 사이트 CSS와 무관하게 확실히 (운영 확인 2026-12-19)', () => {
+  const js = read('shell/site-mypage.js');
+  const name = js.slice(js.indexOf('function siteNameFallback(){'));
+  assert.ok(name.indexOf('og:site_name') < name.indexOf("querySelector('strong,b')"), 'og:site_name 먼저');
+  assert.ok(name.indexOf("querySelector('strong,b')") < name.indexOf('document.title'), '제목은 마지막 수단');
+  assert.match(js, /function setHidden\(n,on\)\{n\.hidden=on;if\(on\)n\.style\.setProperty\('display','none','important'\);else n\.style\.removeProperty\('display'\);\}/);
+  assert.match(js, /setHidden\(state\.tabButtons\.site,!has\)/);
+  assert.doesNotMatch(js, /tabButtons\.\w+\.hidden=/, '탭 버튼 숨김은 모두 setHidden 으로');
+});
