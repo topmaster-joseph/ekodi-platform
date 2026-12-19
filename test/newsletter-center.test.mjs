@@ -184,5 +184,5 @@ test('admin opens on the newsletter review tab; migration and schedule are in pl
   assert.match(sql, /CREATE TABLE IF NOT EXISTS ministry_news_newsletters/);
   assert.match(sql, /UPDATE ministry_news_groups SET public_subscribe = 0 WHERE id = 'newsletter-all'/);
   const reg = readFileSync(new URL('../config/scheduled-jobs-registry.json', import.meta.url), 'utf8');
-  assert.match(reg, /"cf:wrangler.ministry-news.toml:0 0 1 \* \*"/);
+  assert.match(reg, /"cf:wrangler.ministry-news.toml:0 0 \* \* 1"/, "2026-12-19: 매주 월요일 사이트 소식지");
 });
