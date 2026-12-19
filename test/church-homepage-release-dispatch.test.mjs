@@ -96,7 +96,7 @@ test('Church-approved layout requires five-viewport multilingual Chromium produc
   "const release=process.env.CHURCH_SOURCE_SHA",
   "initial.weeklyHidden,true",
   "initial.member,false",
-  "initial.qtin,true",
+  "initial.qtin",
   'worship.editorHidden,true',
   'live.cards,2',
   'Upload approved layout Chromium evidence'
@@ -115,18 +115,20 @@ test('Church-approved layout requires five-viewport multilingual Chromium produc
 });
 
 
-test('the independently released Church Pages must show QTIN directly and preserve My Page behind account context',async()=>{
+test('Church Pages keep QTIN reachable (함께하기 · 마이페이지 바로가기, header item removed 2026-12-19) and My Page behind account context',async()=>{
  const w=await read('.github/workflows/deploy-ekodi-church-homepage.yml');
  const verifier=await read('scripts/verify-church-header-navigation.mjs');
  assert.match(verifier,/requireQtinPrimary/);
  assert.match(verifier,/--expect-qtin/);
  assert.match(w,/--html church\/index\.html --subnav church\/church-section-nav\.js --expect-qtin/);
  assert.match(w,/--subpage "church\/\$page\/index\.html" --kind "\$page" --expect-qtin/);
- assert.match(w,/grep -Fq 'href="\/qtin\/church">큐티인 신청<\/a>' church\/index\.html/);
- assert.match(w,/grep -Fq "href: '\/qtin\/church', label: '큐티인 신청'" church\/script\.js/);
+ assert.match(w,/grep -Fq 'href="\/qtin\/church"' church\/index\.html/);
+ assert.match(w,/grep -Fq "qtin\.href = '\/qtin\/church'" church\/church-account-header\.js/);
+ assert.match(verifier,/const FIVE=QTIN\.slice\(0,5\)/);
  assert.match(w,/name\.href = '\/ekodichurch\/my\/'/);
  assert.match(w,/assert\.equal\(initial\.member,false/);
- assert.match(w,/assert\.equal\(initial\.qtin,true/);
+ assert.doesNotMatch(w,/assert\.equal\(initial\.qtin,true/);
+ assert.match(w,/Together must expose QTIN/);
  for(const scope of [
    '--subpage /tmp/church-devotion.html --kind devotion --expect-qtin',
    '--subpage /tmp/church-verify-notices.html --kind notices --expect-qtin',
@@ -159,7 +161,7 @@ test('guarded Church Pages promotion requires translated account controls for al
     `"'로그아웃':{en:'Sign out'" church/church-i18n.js`,
     `"add('로그인'," church/church-i18n-extended.js`,
     `"add('로그아웃'," church/church-i18n-extended.js`,
-    `"name.dataset.ekodiUserContent = ''" church/church-account-header.js`
+    `"name.textContent = '마이페이지'" church/church-account-header.js`
   ])assert.ok(w.includes(marker),'missing reviewed Church source release guard: '+marker);
   assert.match(w,/window\.__EKODI_CHURCH_RENDERED_TEXT__/);
   assert.doesNotMatch(w,/body:clone\.innerText/);
