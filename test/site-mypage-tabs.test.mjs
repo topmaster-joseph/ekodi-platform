@@ -215,3 +215,22 @@ test('사이트 이름: 사이트명 표지 → 브랜드 강조 글자 → 제�
   assert.match(js, /function setHidden\(n,on\)\{n\.hidden=on;if\(on\)n\.style\.setProperty\('display','none','important'\);else n\.style\.removeProperty\('display'\);\}/);
   assert.doesNotMatch(js, /tabButtons\.\w+\.hidden=/, '탭 버튼 숨김은 모두 setHidden 으로');
 });
+
+test('모든 사이트 링크 점검(2026-12-19) 보완: 끝에 / 없는 정식 주소, 자체 마이페이지(교회·상인회)도 탭을 붙인다', async () => {
+  const { NO_TRAILING_SLASH } = await import('../site-member-menu.js');
+  assert.deepEqual([...NO_TRAILING_SLASH].sort(), ['history', 'hub', 'promotion', 'stats', 'trade', 'trend']);
+  assert.equal(siteMyPageUrl('stats', '/stats'), '/stats?view=my');
+  assert.equal(siteMyPageUrl('promotion', '/promotion'), '/promotion?view=my', '/promotion/ 은 이동하며 ?view=my 를 잃는다');
+  assert.equal(siteMyPageUrl('books', '/books'), '/books/?view=my');
+  const header = read('shell/unified-user-auth.js');
+  assert.ok(header.includes(`[${[...NO_TRAILING_SLASH].map((s) => `'${s}'`).join(',')}].includes(first)`), '헤더도 같은 목록');
+  // 같은 불러오기 규칙: 바닥글(모든 공개 페이지), 사이트관리 모듈(교회·선교회 마이페이지), 메뉴 닫기(상인회 등 사이트 셸)
+  const rule = (src) => { const start = src.indexOf("if(location.origin!=='https://ekodi.kr'"); const end = src.indexOf('}catch{}})();', start); assert.ok(start > 0 && end > start); return src.slice(start, end).replace(/dataset\.ekodiSiteMypageScript='[^']+'/, ''); };
+  const footer = rule(read('shell/user-ui-footer.js'));
+  assert.ok(footer.length > 200);
+  for (const file of ['shell/site-admin-hub.js', 'shell/site-menu-close.js']) {
+    const js = read(file);
+    assert.doesNotThrow(() => new vm.Script(js), file);
+    assert.equal(rule(js), footer, `${file}: 바닥글과 같은 규칙`);
+  }
+});

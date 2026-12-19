@@ -2,6 +2,17 @@
 // 1) 오른쪽 위 메뉴(햄버거) 버튼은 줄 3개로 보인다(줄 2개짜리 버튼에 가운데 줄을 하나 더한다).
 // 2) 메뉴가 열려 있을 때 메뉴·버튼이 아닌 다른 곳을 누르거나 Esc를 누르면 메뉴가 자연스럽게 닫힌다.
 // 각 사이트의 원래 토글 동작(button.click())으로 닫으므로 사이트별 상태(aria-expanded·클래스)가 어긋나지 않는다.
+// SITE-MYPAGE-TABS-001 (2026-12-19): 공유 입구를 거치지 않는 자체 마이페이지(교회·상인회 등)도 이 공통 스크립트를 불러오므로,
+// 마이페이지 주소(/{사이트}/my, /{사이트}/mypage, ?view=my)에서는 공통 마이페이지 탭을 한 번 붙인다(바닥글 /shell/user-ui-footer.js 와 같은 규칙).
+(()=>{try{
+  if(location.origin!=='https://ekodi.kr'||document.querySelector('script[src^="/shell/site-mypage.js"],script[src^="https://ekodi.kr/shell/site-mypage.js"]'))return;
+  const parts=location.pathname.split('/').filter(Boolean).map(p=>p.toLowerCase());
+  const reserved=['my','auth','admin','api','shell','workspace-api','privacy','terms','checkin'];
+  if(!parts.length||reserved.includes(parts[0])||parts.includes('admin'))return;
+  const mine=(parts.length===2&&(parts[1]==='my'||parts[1]==='mypage'))||new URLSearchParams(location.search).get('view')==='my';
+  if(!mine)return;
+  const sc=document.createElement('script');sc.src='/shell/site-mypage.js';sc.defer=true;sc.dataset.ekodiSiteMypageScript='menu-close';(document.body||document.documentElement).append(sc);
+}catch{}})();
 (() => {
   if (window.__ekodiSiteMenuClose) return;
   window.__ekodiSiteMenuClose = 'v1';

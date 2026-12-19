@@ -116,7 +116,8 @@ function siteMyHref(access){
   // 자체 마이페이지 화면이 확인된 사이트는 그 화면을 먼저 쓴다(서버 배포 시점과 무관하게 같은 주소).
   if(OWN_MY[first])return OWN_MY[first];
   const server=typeof access?.myUrl==='string'&&access.myUrl.startsWith('/')&&!access.myUrl.startsWith('//')?access.myUrl:'';
-  return server||('/'+first+'/?view=my');
+  // 끝에 / 없는 주소가 정식인 사이트(site-member-menu.js NO_TRAILING_SLASH 와 같은 목록).
+  return server||(['stats','trend','history','hub','trade','promotion'].includes(first)?'/'+first+'?view=my':'/'+first+'/?view=my');
 }
 function ensureSiteMypage(){
   const parts=location.pathname.split('/').filter(Boolean);

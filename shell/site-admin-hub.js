@@ -7,6 +7,17 @@
 // 프레임(?embed=my)에서 본문만 열린다. 화면 표시용일 뿐이며 권한은 목적지 화면·API가 다시 확인한다.
 if(window.__EKODI_SITE_ADMIN_HUB_BOOTED)return;
 window.__EKODI_SITE_ADMIN_HUB_BOOTED=true;
+// SITE-MYPAGE-TABS-001 (2026-12-19): 공유 입구를 거치지 않는 자체 마이페이지(교회·상인회 등)도 이 공통 스크립트를 불러오므로,
+// 마이페이지 주소(/{사이트}/my, /{사이트}/mypage, ?view=my)에서는 공통 마이페이지 탭을 한 번 붙인다(바닥글 /shell/user-ui-footer.js 와 같은 규칙).
+(()=>{try{
+  if(location.origin!=='https://ekodi.kr'||document.querySelector('script[src^="/shell/site-mypage.js"],script[src^="https://ekodi.kr/shell/site-mypage.js"]'))return;
+  const parts=location.pathname.split('/').filter(Boolean).map(p=>p.toLowerCase());
+  const reserved=['my','auth','admin','api','shell','workspace-api','privacy','terms','checkin'];
+  if(!parts.length||reserved.includes(parts[0])||parts.includes('admin'))return;
+  const mine=(parts.length===2&&(parts[1]==='my'||parts[1]==='mypage'))||new URLSearchParams(location.search).get('view')==='my';
+  if(!mine)return;
+  const sc=document.createElement('script');sc.src='/shell/site-mypage.js';sc.defer=true;sc.dataset.ekodiSiteMypageScript='admin-hub';(document.body||document.documentElement).append(sc);
+}catch{}})();
 const PROJECT='renzehysxirjilvdxacv';
 const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const SITE_ACCESS='/workspace-api/v1/site-chrome/access';
