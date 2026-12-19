@@ -64,7 +64,7 @@ test('guests have one login CTA outside form; members use existing session and l
   assert.match(saturday,/login\.hidden=authenticated\|\|data\.meeting\.status!=='scheduled'/);
   assert.match(saturday,/destination\.hash='#saturday'/);
   assert.match(shell,/const name=authenticated\?missionDisplayName\(account\):'';\s*missionAuthUi\.state\.textContent=name;/);
-  assert.ok(shell.includes("missionAuthUi.state.title=authenticated?christmasT('마이페이지 · ','My page · ')+name:'';"),'사용자명은 마이페이지로(2026-12-19)');
+  assert.ok(shell.includes("missionAuthUi.my.hidden=!authenticated;"),'로그인하면 「마이페이지」 버튼(2026-12-20)');
   assert.match(shell,/missionAuthUi\?\.logout\.addEventListener\('click'/);
 });
 

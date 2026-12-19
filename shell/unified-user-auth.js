@@ -203,6 +203,9 @@ function paint(){
     label.title=display;
     label.setAttribute('aria-label',T('로그인 계정 '+display+' · 마이페이지','Signed in as '+display+' · My page'));
     const parts=[label];
+    // SITE-HEADER-USER-001 (소유자 2026-12-20, 교회 머리글과 같게): 사이트 머리글은 「사용자명(링크 없음) · 마이페이지 · 로그아웃」.
+    // 사람 이름은 사용자 내용이므로 번역하지 않는다.
+    if(siteHeader){const who=document.createElement('span');who.className='ekodi-unified-auth__link ekodi-unified-auth__who';who.dataset.ekodiUserContent='';who.textContent=shortName(display);who.title=display;parts.unshift(who);}
     if(inSiteAdmin){const mark=document.createElement('span');mark.className='ekodi-unified-auth__role';mark.dataset.ekodiOperatorMark='super-admin';mark.textContent=T('최고관리자','Super admin');mark.title=T('최고관리자로 이 사이트를 관리 중입니다','Managing this site as super admin');parts.push(mark);}
     // 사이트관리·플랫폼관리는 마이페이지 구분 탭에서 연다(SITE-MYPAGE-TABS-001). 사이트 밖(통합 화면)에서만 플랫폼관리를 헤더에 둔다(새 창, 2026-12-19).
     if(platformAdmin&&!siteSubject()){const pa=actionLink(T('플랫폼관리','Platform admin'),PLATFORM_ADMIN_ENTRY,'platform-admin');pa.target='_blank';pa.rel='noopener';parts.push(pa);}

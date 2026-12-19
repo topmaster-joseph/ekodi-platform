@@ -7,8 +7,9 @@ const myJs=await readFile(new URL('../space/ekodimission-my.js',import.meta.url)
 test('mission header carries only login or user name + logout; admin links live in the mypage tabs',()=>{
   assert.doesNotMatch(shell,/dataset\.missionAdmin=/);
   assert.doesNotMatch(shell,/refreshMissionAdmin|MISSION_PLATFORM_ADMIN/);
-  assert.match(shell,/row\.append\(state,login,logout\);/);
-  assert.match(shell,/const state=document\.createElement\('a'\);state\.href='\/ekodimission\/my\/';/,'사용자명은 선교회 마이페이지로');
+  assert.match(shell,/row\.append\(state,my,login,logout\);/,'사용자명(링크 없음) · 마이페이지 · 로그아웃 (2026-12-20)');
+  assert.match(shell,/const my=document\.createElement\('a'\);my\.href='\/ekodimission\/my\/';/);
+  assert.match(shell,/const state=document\.createElement\('span'\);/);
   assert.match(shell,/function missionDisplayName\(account\)\{[\s\S]*meta\.display_name\|\|meta\.full_name\|\|meta\.name[\s\S]*!name\.includes\('@'\)/,'메일 주소는 보이지 않는다');
   assert.match(shell,/christmasT\('로그아웃','Sign out'\)/);
   assert.match(myPage,/id="tab-admin" role="tab" data-my-tab="admin"[^>]*hidden>/);

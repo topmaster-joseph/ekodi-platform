@@ -73,9 +73,12 @@ test('shell and injector consume the registry instead of per-service language ar
   assert.match(runtime,/visibleLanguages/);
   assert.match(runtime,/function languageChoiceAvailable\(\)\{return readinessResolved&&visibleLanguages\(\)\.length>1;\}/);
   assert.match(runtime,/if\(!languageChoiceAvailable\(\)\)\{document\.querySelector\('\[data-ekodi-language-placement="header"\]'\)\?\.remove\(\);return;\}/);
-  assert.match(runtime,/select\.replaceChildren/);
+  // LANG-KO-EN-001 (2026-12-19): 언어 전환은 KO·EN 두 버튼 — 게시된 언어 중 한국어·영어만 보인다.
+  assert.match(runtime,/const KO_EN=new Set\(\['ko-KR','en'\]\);/);
+  assert.match(runtime,/SUPPORTED\.filter\(item=>KO_EN\.has\(item\.locale\)&&ready\.has\(item\.locale\)\)/);
+  assert.match(runtime,/control\.replaceChildren\(\.\.\.visible\.map\(languageButton\)\)/);
   assert.match(runtime,/border-radius:999px/);
-  assert.match(runtime,/wrap\.append\(textNode,select\)/);
+  assert.doesNotMatch(runtime,/createElement\('select'\)/);
   assert.doesNotMatch(runtime,/icon\.textContent='🌐'/);
   assert.doesNotMatch(runtime,/function placeFooterControl/);
   assert.match(runtime,/removeFooterLanguageControls/);

@@ -26,6 +26,9 @@ for(const item of SUPPORTED){
   for(const alias of item.aliases||[])ALIASES.set(String(alias||'').toLowerCase(),item.locale);
 }
 let activeLocale='ko-KR';
+// LANG-KO-EN-001 (2026-12-19 소유자 지시): 모든 사이트의 언어 전환은 한국어·영어 두 버튼(KO·EN)만 — 다른 언어는 생략한다.
+const KO_EN=new Set(['ko-KR','en']);
+const SHORT={'ko-KR':'KO',en:'EN'};
 let observer=null;
 let scheduled=false;
 let noticeTimer=null;
@@ -51,8 +54,8 @@ function parseLocales(value){
   return result;
 }
 function readyLocales(){return parseLocales(document.documentElement.dataset.ekodiReadyLocales||FALLBACK_LOCALE);}
-function isLocaleReady(locale){return readyLocales().includes(normalize(locale)||FALLBACK_LOCALE);}
-function visibleLanguages(){const ready=new Set(readyLocales());return SUPPORTED.filter(item=>ready.has(item.locale));}
+function isLocaleReady(locale){const next=normalize(locale)||FALLBACK_LOCALE;return KO_EN.has(next)&&readyLocales().includes(next);}
+function visibleLanguages(){const ready=new Set(readyLocales());return SUPPORTED.filter(item=>KO_EN.has(item.locale)&&ready.has(item.locale));}
 function languageChoiceAvailable(){return readinessResolved&&visibleLanguages().length>1;}
 function readCookie(){
   try{
@@ -251,33 +254,29 @@ function installStyle(){
   if(document.getElementById(STYLE_ID))return;
   const style=document.createElement('style');
   style.id=STYLE_ID;
-  style.textContent=`.ekodi-user-language[data-ekodi-language-control]{position:relative!important;z-index:2147483400!important;overflow:visible!important;display:inline-flex!important;align-items:center!important;gap:6px!important;flex:0 0 auto!important;min-height:36px!important;margin-inline-start:6px!important;padding:0 22px 0 10px!important;border:1px solid rgba(37,82,61,.22)!important;border-radius:999px!important;background:#fbfcfa!important;color:#20362b!important;box-sizing:border-box!important;box-shadow:0 1px 2px rgba(20,45,34,.05)!important;text-shadow:none!important}.ekodi-user-language[data-ekodi-language-control]::after{content:'⌄';position:absolute;right:9px;top:50%;transform:translateY(-54%);font-size:11px;color:#52675d;opacity:.9;pointer-events:none}.ekodi-user-language__label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}.ekodi-user-language__select{appearance:none!important;-webkit-appearance:none!important;min-width:58px!important;max-width:96px!important;min-height:34px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#20362b!important;-webkit-text-fill-color:#20362b!important;box-shadow:none!important;text-shadow:none!important;font:750 12px/1.2 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif!important;cursor:pointer!important;outline:none!important}.ekodi-user-language__select option{background:#fff!important;color:#20362b!important}.ekodi-user-language:hover{background:#f5f8f5!important;border-color:rgba(37,82,61,.32)!important}.ekodi-user-language:focus-within{outline:2px solid rgba(49,93,72,.34)!important;outline-offset:2px}.ekodi-language-notice{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));z-index:2147483600;transform:translateX(-50%);max-width:min(520px,calc(100vw - 28px));padding:11px 15px;border-radius:999px;background:#17231d;color:#fff;-webkit-text-fill-color:#fff;box-shadow:0 12px 36px rgba(0,0,0,.2);font:700 12px/1.45 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;text-align:center}.ekodi-language-notice[hidden]{display:none!important}@media(max-width:480px){.ekodi-user-language[data-ekodi-language-control]{margin-inline-start:2px!important;padding-left:8px!important;padding-right:19px!important}.ekodi-user-language__select{max-width:70px!important;font-size:11px!important}}`;
+  style.textContent=`.ekodi-user-language[data-ekodi-language-control]{position:relative!important;z-index:2147483400!important;display:inline-flex!important;align-items:center!important;gap:0!important;flex:0 0 auto!important;margin-inline-start:6px!important;padding:2px!important;border:1px solid rgba(37,82,61,.22)!important;border-radius:999px!important;background:#fbfcfa!important;box-sizing:border-box!important;box-shadow:0 1px 2px rgba(20,45,34,.05)!important}.ekodi-user-language__option{min-width:34px!important;min-height:30px!important;margin:0!important;padding:0 9px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:#52675d!important;-webkit-text-fill-color:currentColor!important;font:800 11.5px/1 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif!important;letter-spacing:.04em!important;cursor:pointer!important;box-shadow:none!important}.ekodi-user-language__option[aria-pressed="true"]{background:#20362b!important;color:#fff!important}.ekodi-user-language__option:focus-visible{outline:2px solid rgba(49,93,72,.45)!important;outline-offset:1px!important}.ekodi-language-notice{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));z-index:2147483600;transform:translateX(-50%);max-width:min(520px,calc(100vw - 28px));padding:11px 15px;border-radius:999px;background:#17231d;color:#fff;-webkit-text-fill-color:#fff;box-shadow:0 12px 36px rgba(0,0,0,.2);font:700 12px/1.45 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;text-align:center}.ekodi-language-notice[hidden]{display:none!important}@media(max-width:480px){.ekodi-user-language[data-ekodi-language-control]{margin-inline-start:2px!important}.ekodi-user-language__option{min-width:30px!important;padding:0 7px!important}}`;
   (document.head||document.documentElement).append(style);
+}
+function languageButton(item){
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='ekodi-user-language__option';
+  button.dataset.ekodiLang=item.locale;
+  button.textContent=SHORT[item.locale]||item.short;
+  button.title=item.label;
+  button.setAttribute('aria-label',item.label);
+  button.addEventListener('click',()=>{if(item.locale!==activeLocale)apply(item.locale);});
+  return button;
 }
 function buildControl(placement){
   installStyle();
-  const wrap=document.createElement('label');
-  wrap.className='ekodi-user-language';
+  const wrap=document.createElement('div');
+  wrap.className='ekodi-user-language ekodi-user-language--toggle';
+  wrap.setAttribute('role','group');
+  wrap.setAttribute('aria-label',text().language);
   wrap.setAttribute('data-ekodi-language-control',`v${VERSION}`);
   wrap.setAttribute('data-ekodi-language-placement',placement);
   if(placement==='header')wrap.setAttribute('data-ekodi-header-side','right');
-  const textNode=document.createElement('span');
-  textNode.className='ekodi-user-language__label';
-  textNode.textContent=text().language;
-  const select=document.createElement('select');
-  select.className='ekodi-user-language__select';
-  select.setAttribute('aria-label',text().language);
-  for(const item of visibleLanguages()){
-    const option=document.createElement('option');
-    option.value=item.locale;
-    option.textContent=item.short;
-    option.title=item.label;
-    select.append(option);
-  }
-  select.value=activeLocale;
-  select.title=SUPPORTED.find(item=>item.locale===activeLocale)?.label||text().language;
-  select.addEventListener('change',()=>apply(select.value));
-  wrap.append(textNode,select);
   syncControl(wrap);
   return wrap;
 }
@@ -295,25 +294,17 @@ function actionContainer(target){
 }
 function syncControl(control){
   if(!control)return;
-  setText(control.querySelector('.ekodi-user-language__label'),text().language);
-  const select=control.querySelector('select');
-  setAttr(select,'aria-label',text().language);
-  if(!select)return;
+  setAttr(control,'aria-label',text().language);
   const visible=visibleLanguages();
   const signature=visible.map(item=>item.locale).join('|');
-  if(select.dataset.ekodiVisibleLocales!==signature){
-    select.replaceChildren(...visible.map(item=>{
-      const option=document.createElement('option');
-      option.value=item.locale;
-      option.textContent=item.short;
-      option.title=item.label;
-      option.dataset.ekodiLocaleReady='true';
-      return option;
-    }));
-    select.dataset.ekodiVisibleLocales=signature;
+  if(control.dataset.ekodiVisibleLocales!==signature){
+    control.replaceChildren(...visible.map(languageButton));
+    control.dataset.ekodiVisibleLocales=signature;
   }
-  if(select.value!==activeLocale)select.value=activeLocale;
-  select.title=SUPPORTED.find(item=>item.locale===activeLocale)?.label||text().language;
+  for(const button of control.querySelectorAll('[data-ekodi-lang]')){
+    const pressed=String(button.dataset.ekodiLang===activeLocale);
+    if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+  }
 }
 function placeHeaderControl(){
   if(!document.body)return;

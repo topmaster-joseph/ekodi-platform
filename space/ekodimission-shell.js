@@ -308,22 +308,24 @@
     row.className='mission-auth-actions';
     row.dataset.autoI18nIgnore='';
     row.setAttribute('aria-label',christmasT('로그인 상태','Sign-in status'));
-    // Signed-in account label doubles as the way into the mission mypage.
-    const state=document.createElement('a');state.href='/ekodimission/my/';
-    state.className='mission-auth-state';state.dataset.missionAuthState='';
+    // SITE-HEADER-USER-001 (소유자 2026-12-20, 교회 머리글과 같게): 「사용자명(링크 없음) · 마이페이지 · 로그아웃」.
+    const state=document.createElement('span');
+    state.className='mission-auth-state';state.dataset.missionAuthState='';state.dataset.autoI18nIgnore='';
     state.setAttribute('role','status');state.setAttribute('aria-live','polite');
     state.textContent='';
     state.hidden=true;
+    const my=document.createElement('a');my.href='/ekodimission/my/';my.hidden=true;
+    my.className='mission-auth-button mission-auth-my';my.dataset.missionAuthMy='';my.textContent=christmasT('마이페이지','My page');
     const login=document.createElement('a');login.href=MISSION_LOGIN;
     login.className='mission-auth-button';login.textContent=christmasT('로그인','Sign in');
     const logout=document.createElement('button');logout.type='button';
     logout.className='mission-auth-button mission-auth-logout';logout.hidden=true;logout.textContent=christmasT('로그아웃','Sign out');
     // MISSION-HEADER-USER-001 (owner 2026-12-19): 머리글에는 공통 메뉴와 「로그인」 또는 「사용자명·로그아웃」만.
     // 사용자명은 선교회 마이페이지로 가고, 사이트관리·플랫폼관리는 마이페이지의 탭에서 연다(권한은 서버 확인).
-    row.append(state,login,logout);
+    row.append(state,my,login,logout);
     target.append(row);
     if(devotion)mountDevotionAuthNextToAdmin(row,devotion);
-    return {state,login,logout};
+    return {state,my,login,logout};
   }
   const missionAuthUi=mountMissionAuth();
   function missionAccountLabel(value){
@@ -349,9 +351,9 @@
     const authenticated=status==='in';
     const name=authenticated?missionDisplayName(account):'';
     missionAuthUi.state.textContent=name;
-    missionAuthUi.state.title=authenticated?christmasT('마이페이지 · ','My page · ')+name:'';
-    missionAuthUi.state.setAttribute('aria-label',authenticated?christmasT(name+' · 마이페이지',name+' · My page'):'');
+    missionAuthUi.state.title=authenticated?name:'';
     missionAuthUi.state.hidden=!authenticated;
+    missionAuthUi.my.hidden=!authenticated;
     missionAuthUi.login.hidden=authenticated;
     missionAuthUi.logout.hidden=!authenticated;
   }
