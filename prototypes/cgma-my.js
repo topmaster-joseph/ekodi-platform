@@ -118,4 +118,13 @@ async function boot(){
     render(data,s.user);
   }catch(error){$('errorText').textContent=error?.message||'네트워크 오류';show('error')}
 }
-fitFrame();boot();
+// 머리 「더보기」: 사용자 화면(/cgma/)과 같은 추가 메뉴를 연다(사용자 화면의 구획 전환 스크립트 없이 링크로 이동).
+function moreMenu(){
+  const toggle=$('cgmaMoreToggle'),menu=$('cgmaMoreMenu');if(!toggle||!menu)return;
+  const set=open=>{menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
+    if(open){const header=toggle.closest('header');if(header){const r=header.getBoundingClientRect(),t=toggle.getBoundingClientRect(),w=menu.getBoundingClientRect().width;menu.style.left=Math.max(8,Math.min(t.right-r.left-w,r.width-w-8))+'px';menu.style.right='auto';menu.style.top=(t.bottom-r.top+4)+'px';}}};
+  toggle.addEventListener('click',()=>set(menu.hidden));
+  document.addEventListener('click',e=>{if(!e.target.closest('#cgmaMoreMenu,#cgmaMoreToggle'))set(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){set(false);toggle.focus();}});
+}
+moreMenu();fitFrame();boot();

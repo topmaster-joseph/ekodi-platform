@@ -189,13 +189,17 @@ function paint(){
   // ADMIN-SITE-SCOPED-001: 최고관리자도 개별 사이트에서는 그 사이트 관리자 메뉴로 관리한다 — 사이트 관리자 화면 안에서는 「최고관리자」 표지를 보인다(화면 표시용).
   const inSiteAdmin=platformAdmin&&isSiteAdminPath(location.pathname);
   try{if(inSiteAdmin)document.documentElement.setAttribute('data-ekodi-operator-context','site-admin');else document.documentElement.removeAttribute('data-ekodi-operator-context');}catch{}
-  const key='member:'+id+':'+display+':'+manageUrl+':'+siteMyHref(access)+':'+(platformAdmin?'p':'-')+(inSiteAdmin?'s':'-')+':'+(isEn()?'en':'ko');
+  // MYPAGE-HEADER-SIMPLE-001 (2026-12-19 소유자 지시): 사이트 머리글에는 공통 메뉴와 「로그인」 또는 「마이페이지」·「로그아웃」만 —
+  // 계정 이름 대신 「마이페이지」, 개인 AI 칩 없음(personal-ai-switch 가 이 표지를 보고 사이트 머리글에는 달지 않는다).
+  const siteHeader=Boolean(siteSubject())&&!inSiteAdmin;
+  if(siteHeader){node.dataset.ekodiSiteHeader='1';for(const chip of document.querySelectorAll('[data-ekodi-personal-ai-chip]'))chip.remove();}else delete node.dataset.ekodiSiteHeader;
+  const key='member:'+id+':'+display+':'+manageUrl+':'+siteMyHref(access)+':'+(platformAdmin?'p':'-')+(inSiteAdmin?'s':'-')+(siteHeader?'h':'-')+':'+(isEn()?'en':'ko');
   if(node.dataset.ekodiIdentityKey!==key){
     // 이름·사이트관리·전체관리·로그아웃을 모두 링크(a)로 그려, 각 사이트 헤더의 메뉴 글꼴과 크기를 똑같이 따른다.
     const label=document.createElement('a');
     label.href=siteMyHref(access);label.dataset.ekodiAuthAction='my';
     label.className='ekodi-unified-auth__link ekodi-unified-auth__name';
-    label.textContent=shortName(display);
+    label.textContent=siteHeader?T('마이페이지','My page'):shortName(display);
     label.title=display;
     label.setAttribute('aria-label',T('로그인 계정 '+display+' · 마이페이지','Signed in as '+display+' · My page'));
     const parts=[label];

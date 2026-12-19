@@ -59,7 +59,10 @@ test('router: /cgma/admin/<work> redirects, embed serves body-only admin, /cgma/
 test('My page uses the CGMA user chrome and shows newsletter menus by permission (2026-12-13)', async () => {
   const html = await readFile(new URL('../prototypes/cgma-my.html', import.meta.url), 'utf8');
   assert.match(html, /<body class="cgma-user-page">/);
-  assert.match(html, /<header class="header">[\s\S]*cgma-header-tabs/);
+  // MYPAGE-HEADER-SIMPLE-001 (2026-12-19): 사용자 화면(/cgma/)과 같은 머리 — cgma-shared-header·더보기 메뉴·같은 머리 스타일 파일.
+  assert.match(html, /<header class="header cgma-shared-header" data-ekodi-fixed-header="v1">[\s\S]*cgma-header-tabs[\s\S]*id="cgmaMoreToggle"[\s\S]*id="cgmaMoreMenu"/);
+  assert.match(html, /href="\/cgma\/cgma-compact-ui\.css\?v=20261219-stores"/);
+  assert.doesNotMatch(html, /CHEONGGYE MERCHANTS/);
   assert.match(html, /<footer data-ekodi-footer><\/footer>/);
   assert.match(html, /src="\/cgma\/site-shell\.js/);
   const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
