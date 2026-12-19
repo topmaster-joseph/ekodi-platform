@@ -40,7 +40,7 @@ test('service-role only RPC; the board check runs server-side with the caller to
 
 test('/checkin?site=church&w=<date> routes members, guides non-members to intro and registration',async()=>{
   assert.equal(CHECKIN_SITES.church.worship,true);
-  assert.equal(CHECKIN_SITES.church.join,'/ekodichurch/my/#churchMembership');
+  assert.equal(CHECKIN_SITES.church.join,'/ekodichurch/my/?tab=records&link=1');
   assert.match(CHECKIN_APP_JS,/action:'worship_check_in',data:\{date:w\}/);
   assert.match(CHECKIN_APP_JS,/d\.result==='not_member'/);
   assert.match(CHECKIN_APP_JS,/\$\('ckJoin'\)\.hidden=false/);
@@ -49,6 +49,6 @@ test('/checkin?site=church&w=<date> routes members, guides non-members to intro 
   assert.equal(res.status,200);
   const html=await res.text();
   assert.match(html,/id="ckJoin" hidden/);
-  assert.match(html,/교회 등록 신청하기/);
+  assert.match(html,/교인 등록·연결하기/);
   assert.match(html,/에코디교회 소개 보기/);
 });
