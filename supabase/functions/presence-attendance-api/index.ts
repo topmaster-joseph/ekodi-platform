@@ -86,6 +86,11 @@ Deno.serve(async (req:Request) => {
     } else if(location.searchParams.get('open')==='1') {
       name='presence_open_sessions';
       payload={p_tenant_slug:tenant,p_actor:actor.id};
+    } else if(location.searchParams.get('attendees')==='1') {
+      // EKODI-PRESENCE-MANAGE-001: one session's attendees (checked and unchecked) for its managers.
+      if(!sessionParam||!UUID_RE.test(sessionParam)) return reply({error:'INVALID_SESSION'},400,origin);
+      name='presence_session_attendees';
+      payload={p_tenant_slug:tenant,p_actor:actor.id,p_session:sessionParam};
     } else if(location.searchParams.get('mine')==='1') {
       name='presence_my_attendance';
       payload={p_tenant_slug:tenant,p_actor:actor.id};
@@ -106,6 +111,14 @@ Deno.serve(async (req:Request) => {
       if(tenant!=='ekodi-church'||!WORSHIP_DATE_RE.test(date)) return reply({error:'worship_date_invalid'},422,origin);
       name='presence_worship_check_in';
       payload={p_tenant_slug:tenant,p_actor:actor.id,p_date:date,p_board_member:await churchBoardMember(req)};
+    } else if(body && typeof body==='object' && !Array.isArray(body) && body.action==='attendance_manage') {
+      // EKODI-PRESENCE-MANAGE-001: 관리자 체크해제(uncheck)·체크선택(check)·삭제(delete).
+      const data=(body.data&&typeof body.data==='object'&&!Array.isArray(body.data))?body.data:{};
+      const items=Array.isArray(data.items)?data.items:[];
+      if(!items.length||items.length>200||!items.every((it:any)=>it&&typeof it==='object'&&UUID_RE.test(String(it.attendance_id||''))&&['uncheck','check','delete'].includes(it.op)))
+        return reply({error:'INVALID_BODY'},400,origin);
+      name='presence_attendance_manage';
+      payload={p_tenant_slug:tenant,p_actor:actor.id,p_items:items.map((it:any)=>({attendance_id:it.attendance_id,op:it.op}))};
     } else if(body && typeof body==='object' && !Array.isArray(body) && (body.action==='qr_check_in'||body.action==='rotate_qr'||body.action==='qr_review')) {
       const data=(body.data&&typeof body.data==='object'&&!Array.isArray(body.data))?body.data:{};
       const sessionId=String(data.session_id||'');
