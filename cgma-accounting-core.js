@@ -12,6 +12,13 @@ export const UNCLASSIFIED = '미분류';
 export const CARRY_IN = '전년도 이월금';
 export const CARRY_OUT = '차년도 이월금';
 export const LEGACY_CARRY = '이월금';
+// 2026-12-19 회장 결정: 회비 수입은 12월~다음 해 11월 기준(12월에 내는 회비는 다음 해 회비), 그 밖의 수입·지출은 1~12월 기준.
+export const isFeeCategory = name => /회비/.test(String(name ?? ''));
+export function ledgerYearFor({ date = '', kind = '', category = '' } = {}) {
+  const year = String(date).slice(0, 4);
+  if (!/^20\d{2}$/.test(year)) return '';
+  return kind === '수입' && isFeeCategory(category) && String(date).slice(5, 7) === '12' ? String(Number(year) + 1) : year;
+}
 export const isCarryIn = name => { const v = String(name ?? '').trim(); return v === CARRY_IN || v === LEGACY_CARRY; };
 // 다음 해로 넘길 금액: 장부 잔액 + 이미 '차년도 이월금'으로 지출 처리한 금액
 export const carryForwardOf = (entries = []) => entries.reduce((sum, entry) => sum + ((entry.direction === 'out' || entry.kind === '지출') && String(entry.category ?? '').trim() === CARRY_OUT ? 0 : (Number(entry.amount) || 0)), 0);
@@ -134,6 +141,13 @@ export function summarize(entries = [], budget = { items: [] }) {
   return { opening, income, expense, balance, carryOut, carryForward, unclassified: unclassified.map(({ value, ...entry }) => entry), checks };
 }
 
+// 장부 연도 기준에 맞지 않는 거래(예: 원본 시트에서 직접 넣은 12월 회비)를 총무에게 알린다.
+export function withFeeYearCheck(summary, entries = [], year = '') {
+  const off = entries.filter(entry => entry.direction !== 'opening' && ledgerYearFor(entry) && ledgerYearFor(entry) !== String(year));
+  if (!off.length) return summary;
+  return { ...summary, checks:[...summary.checks, { code:'LEDGER_YEAR', message:`회비는 12월~다음 해 11월, 그 밖의 수입·지출은 1~12월 기준입니다. ${year}년 장부에 맞지 않는 거래 ${off.length}건이 있습니다(12월 회비는 다음 해 장부).` }] };
+}
+
 export function maskAccountNumber(number) {
   const digits = text(number);
   if (!digits) return '';
@@ -233,6 +247,6 @@ export function accountingView({ year, years, entries, budget, role }) {
     proofHistory: manager ? (budget.proofHistory || []) : [],
     budgetItems: budget.items,
     entries,
-    summary: summarize(entries, budget),
+    summary: withFeeYearCheck(summarize(entries, budget), entries, year),
   };
 }

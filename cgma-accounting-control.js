@@ -11,7 +11,7 @@
 // GET    …/public-summary?year=2026                    누구나: 총무가 공개한 연도의 항목별 예산·결산 합계만(거래·이름·계좌 없음)
 import {
   buildEntries, accountingView, normalizeEntryInput, normalizeBudgetInput, normalizeAccountInput, toAmount,
-  parseCsv, importRecordsFromSheet, ledgerSheetName, budgetSheetName, CARRY_IN, CARRY_OUT, isCarryIn, carryForwardOf,
+  parseCsv, importRecordsFromSheet, ledgerSheetName, budgetSheetName, CARRY_IN, CARRY_OUT, isCarryIn, carryForwardOf, ledgerYearFor,
 } from './cgma-accounting-core.js';
 import { readSheetYear, writeSheetYear, sheetIdFromUrl as syncSheetId } from './cgma-accounting-sheet-sync.js';
 
@@ -41,6 +41,7 @@ export async function ensureAccountingSchema(db) {
   await migrateReserveBudget(db);
   await migrateBudget2027FromAdjusted2026(db);
   await migrateCarrySplit(db);
+  await migrateFeeYear(db);
   readySchemas.add(db);
 }
 
@@ -114,6 +115,25 @@ export async function migrateCarrySplit(db) {
   }
   statements.push(db.prepare(`UPDATE cgma_acc_settings SET value='done', updated_at=? WHERE key=?`).bind(at, CARRY_SPLIT_MIGRATION));
   statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('carry-split-migration','system',?,?)`).bind(JSON.stringify({ renamed:'이월금 → 전년도 이월금', addedCarryOut:added }), at));
+  await db.batch(statements);
+}
+
+// 2026-12-19 회장 결정: 12월에 낸 회비는 다음 해 회비 수입. 이미 올해 장부에 있는 12월 회비를 다음 해 장부(있을 때만)로 한 번 옮긴다.
+export const FEE_YEAR_MIGRATION = 'migration_fee_year_20261219';
+export async function migrateFeeYear(db) {
+  const at = new Date().toISOString();
+  const claim = await db.prepare(`INSERT OR IGNORE INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)`).bind(FEE_YEAR_MIGRATION, 'running', 'system', at).run();
+  if (!Number(claim?.meta?.changes)) return;
+  const rows = await db.prepare(`SELECT e.id, e.year FROM cgma_acc_entries e WHERE e.kind='수입' AND e.category LIKE '%회비%' AND substr(e.entry_date,6,2)='12' AND substr(e.entry_date,1,4)=e.year
+    AND (EXISTS (SELECT 1 FROM cgma_acc_entries n WHERE n.year=CAST(CAST(e.year AS INTEGER)+1 AS TEXT)) OR EXISTS (SELECT 1 FROM cgma_acc_budget b WHERE b.year=CAST(CAST(e.year AS INTEGER)+1 AS TEXT)))`).all();
+  const moved = rows.results || [];
+  const synced = new Set(((await db.prepare(`SELECT key FROM cgma_acc_settings WHERE key LIKE 'sheet_hash_%' AND value<>''`).all()).results || []).map(row => String(row.key).slice('sheet_hash_'.length)));
+  const statements = moved.map(row => db.prepare(`UPDATE cgma_acc_entries SET year=?, version=version+1, updated_by='system:fee-year', updated_at=? WHERE id=? AND year=?`).bind(String(Number(row.year) + 1), at, row.id, row.year));
+  for (const year of new Set(moved.flatMap(row => [String(row.year), String(Number(row.year) + 1)]))) {
+    if (synced.has(year)) statements.push(db.prepare(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(`sheet_dirty_${year}`, '1', 'system:fee-year', at));
+  }
+  statements.push(db.prepare(`UPDATE cgma_acc_settings SET value='done', updated_at=? WHERE key=?`).bind(at, FEE_YEAR_MIGRATION));
+  statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('fee-year-migration','system',?,?)`).bind(JSON.stringify({ rule:'회비 12월~다음 해 11월', moved:moved.map(row => ({ id:row.id, from:row.year })) }), at));
   await db.batch(statements);
 }
 
@@ -463,7 +483,10 @@ export async function handleCgmaAccounting(request, env, deps) {
     const synced = async (data, status = 200) => {
       if (!syncedWrite) return reply(data, status);
       const target = data?.year && validYear(data.year) ? data.year : year;
-      return reply({ ...data, sync:await syncAfter(db, env, deps, target, session.email) }, status);
+      const sync = await syncAfter(db, env, deps, target, session.email);
+      // 다른 연도 장부로 옮긴 거래는 원래 연도 시트에서도 빠지도록 그 연도도 다시 쓴다.
+      if (data?.movedFrom && validYear(data.movedFrom) && data.movedFrom !== target) await syncAfter(db, env, deps, data.movedFrom, session.email);
+      return reply({ ...data, sync }, status);
     };
     const notFound = () => reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_ACCOUNTING_NOT_FOUND' }, 404);
 
@@ -472,11 +495,17 @@ export async function handleCgmaAccounting(request, env, deps) {
       const { budget } = await loadYear(db, year);
       const input = normalizeEntryInput(body, categoriesOf(budget.items));
       if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
-      if (input.entry.date.slice(0, 4) !== year) return reply({ error:`${year}년 장부에는 ${year}년 일자만 입력할 수 있습니다.`, code:'CGMA_ACCOUNTING_YEAR_MISMATCH' }, 400);
+      // 장부 연도: 회비는 12월~다음 해 11월, 그 밖은 1~12월. 다른 연도 장부에 들어갈 거래는 그 장부(있을 때)로 보낸다.
+      const ledger = ledgerYearFor(input.entry);
+      if (ledger !== year) {
+        if (!years.includes(ledger)) return reply({ error:ledger === String(Number(input.entry.date.slice(0, 4)) + 1) ? `12월에 낸 회비는 ${ledger}년 회비 수입입니다. 먼저 ‘새 연도 시작’으로 ${ledger}년 장부를 만들어 주세요.` : `${input.entry.date.slice(0, 7)} 거래는 ${ledger}년 장부에 넣어야 합니다. ${ledger}년 장부가 없습니다.`, code:'CGMA_ACCOUNTING_YEAR_MISMATCH' }, 400);
+        const other = await syncBefore(db, env, deps, ledger, session.email);
+        if (other.pulled) return reply({ error:`${ledger}년 원본 시트에서 바뀐 내용을 먼저 불러왔습니다. 다시 저장해 주세요.`, code:'CGMA_ACCOUNTING_SHEET_CHANGED' }, 409);
+      }
       const id = crypto.randomUUID(), e = input.entry;
-      await db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?)`).bind(id, year, e.date, await nextSeq(db, year, e.date), e.kind, e.category, e.description, e.amount, session.email, stamp, session.email, stamp).run();
-      await audit(db, session, 'entry-create', { year, id, ...e });
-      return synced({ ok:true, id }, 201);
+      await db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?)`).bind(id, ledger, e.date, await nextSeq(db, ledger, e.date), e.kind, e.category, e.description, e.amount, session.email, stamp, session.email, stamp).run();
+      await audit(db, session, 'entry-create', { year:ledger, id, ...e });
+      return synced({ ok:true, id, year:ledger, routed:ledger !== year }, 201);
     }
     const entryMatch = sub.match(/^\/entries\/([0-9a-f-]{36})$/);
     if (entryMatch && (request.method === 'PUT' || request.method === 'DELETE')) {
@@ -506,12 +535,17 @@ export async function handleCgmaAccounting(request, env, deps) {
       const { budget } = await loadYear(db, current.year);
       const input = normalizeEntryInput(body, categoriesOf(budget.items), current.category);
       if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
-      if (input.entry.date.slice(0, 4) !== current.year) return reply({ error:`${current.year}년 일자만 입력할 수 있습니다.`, code:'CGMA_ACCOUNTING_YEAR_MISMATCH' }, 400);
-      const e = input.entry, seq = e.date === current.entry_date ? current.seq : await nextSeq(db, current.year, e.date);
-      const result = await db.prepare(`UPDATE cgma_acc_entries SET entry_date=?,seq=?,kind=?,category=?,description=?,amount=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=?`).bind(e.date, seq, e.kind, e.category, e.description, e.amount, session.email, stamp, id, current.version).run();
+      const ledger = ledgerYearFor(input.entry);
+      if (ledger !== current.year) {
+        if (!years.includes(ledger)) return reply({ error:`이 거래는 ${ledger}년 장부에 들어가야 합니다(회비는 12월~다음 해 11월, 그 밖은 1~12월). ${ledger}년 장부를 먼저 만들어 주세요.`, code:'CGMA_ACCOUNTING_YEAR_MISMATCH' }, 400);
+        const other = await syncBefore(db, env, deps, ledger, session.email);
+        if (other.pulled) return reply({ error:`${ledger}년 원본 시트에서 바뀐 내용을 먼저 불러왔습니다. 다시 저장해 주세요.`, code:'CGMA_ACCOUNTING_SHEET_CHANGED' }, 409);
+      }
+      const e = input.entry, seq = e.date === current.entry_date && ledger === current.year ? current.seq : await nextSeq(db, ledger, e.date);
+      const result = await db.prepare(`UPDATE cgma_acc_entries SET year=?,entry_date=?,seq=?,kind=?,category=?,description=?,amount=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=?`).bind(ledger, e.date, seq, e.kind, e.category, e.description, e.amount, session.email, stamp, id, current.version).run();
       if (!result.meta?.changes) return conflict();
-      await audit(db, session, 'entry-update', { id, before:current, after:e });
-      return synced({ ok:true, id });
+      await audit(db, session, 'entry-update', { id, before:current, after:{ ...e, year:ledger } });
+      return synced({ ok:true, id, year:ledger, routed:ledger !== current.year, movedFrom:ledger !== current.year ? current.year : undefined });
     }
 
     // ── 예산 항목 ──
