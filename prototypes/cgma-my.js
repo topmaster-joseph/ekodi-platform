@@ -13,10 +13,11 @@ const TOKEN_KEY=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;
 const ACCESS='/workspace-api/v1/site-chrome/access?subject_key=cgma';
 const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',manager:'운영 담당',operator:'운영 담당',editor:'편집 담당',finance:'회계 담당',viewer:'조회'};
 // 2026-12-19 회장 결정: 마이페이지 하나로 통일 — 맨 위 구분 [마이페이지] [사이트관리] [플랫폼관리 ↗(새 창)] 모두 왼쪽에 나란히.
-//  - 마이페이지(첫 화면): 상인회 고유 마이페이지 — 회원·내 가게(승인 상태·내 가게·수입·지출: 상인회 회원 화면 본문) · 내 소식지 설정 · 소식지 보기
+//  - 마이페이지(첫 화면): 상인회 고유 마이페이지 — 수입·지출 총괄표 · 정회원 신청·승인 상태 · 내 소식지 설정 · 소식지 보기
 //  - 사이트관리: 사이트 관리자에게 첫 줄 서비스 설정 · 소식지 관리, 이어서 상인회 업무 메뉴(서버가 역할로 계산)
 //  - 플랫폼관리: 최고관리자만, 플랫폼 관리자 화면(ekodi.kr/admin)을 새 창으로 연다
-const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-member',label:'회원·내 가게',href:'/cgma/member/?embed=my'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
+// 2026-12-20 회장 지시: 마이페이지는 한눈에 — 구체적인 버튼을 바로(내 가게 연결은 보류). 버튼 안 화면에는 계정 줄·단계·안쪽 탭이 없다.
+const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
 const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관리',href:'/sosik/cgma/admin'}});
 const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
 const PLATFORM_ORIGIN='https://ekodi.kr';
