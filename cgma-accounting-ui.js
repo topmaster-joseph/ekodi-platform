@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261212-accounts2';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261219-receipts';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
   // 잔액 부호: 수입은 '들어온 돈 − 예산'(더 걷히면 +), 지출은 '예산 − 쓴 돈'(더 쓰면 −). 음수는 빨간색.
@@ -37,6 +37,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   let data = null, year = requestedYear, tab = '', busy = false, budgetSide = 'all';
   let filter = { kind:'', category:'', q:'' };
   let editing = null, editingBudget = '', editingAccount = null, armed = '';
+  // 영수증을 펼친 거래 id(지출 줄 🧾 버튼).
+  let receiptOpen = '';
   // 표 안 입력줄의 작성 중 값: 검색·필터로 표를 다시 그려도 입력한 내용이 사라지지 않게 보관한다.
   let newDraft = {}, editDraft = {};
   const $ = selector => root.querySelector(selector);
@@ -231,7 +233,15 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     // 이월금 줄: 직전 연도 장부가 없을 때만(서버가 openingEditable 로 알려 줌) 금액·내역을 고친다. 삭제는 없다.
     const openingEditable = manage && data.openingEditable === true;
     const editable = entry => manage && (entry.direction !== 'opening' || openingEditable);
-    const actions = entry => !manage ? '' : entry.direction === 'opening' ? (openingEditable ? `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button></td>` : '<td></td>') : `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button><button type="button" class="danger" data-delete="${esc(entry.id)}">삭제</button></td>`;
+    // 2026-12-19 회장 요청: 지출 거래마다 영수증 사진 — 🧾 버튼(장수)을 누르면 그 줄 아래에서 찍거나 골라 올린다.
+    const receipts = manage ? (data.receipts || {}) : {};
+    const receiptButton = entry => entry.direction === 'out' ? `<button type="button" class="cgma-acc-receipt-btn${(receipts[entry.id] || []).length ? ' has' : ''}" data-receipt-open="${esc(entry.id)}" aria-expanded="${receiptOpen === entry.id}" aria-label="영수증 ${(receipts[entry.id] || []).length}장">🧾${(receipts[entry.id] || []).length ? ` ${(receipts[entry.id] || []).length}` : ''}</button>` : '';
+    const receiptRow = entry => {
+      const list = receipts[entry.id] || [];
+      const photos = list.map(r => `<figure><img class="cgma-acc-thumb" data-receipt-img="${esc(r.id)}" data-receipt-view="${esc(r.id)}" alt="영수증" title="눌러서 크게 보기" tabindex="0" role="button"><figcaption>${esc(String(r.uploadedAt || '').slice(5, 10).replace('-', '.'))}<button type="button" class="danger" data-receipt-delete="${esc(r.id)}">삭제</button></figcaption></figure>`).join('');
+      return `<tr class="cgma-acc-receipts-row" data-row-mode="receipts"><td colspan="7"><div class="cgma-acc-receipts"><strong>🧾 ${esc(ledgerDate(entry.date))} ${esc(entry.description)} · ${num(entry.amount)}원</strong><div class="cgma-acc-receipt-list">${photos || '<p class="cgma-acc-receipt-empty">아직 영수증이 없습니다.</p>'}</div><div class="cgma-acc-receipt-actions"><label class="cgma-acc-proof-btn">📷 영수증 찍기<input type="file" accept="image/*" capture="environment" data-receipt-upload="${esc(entry.id)}" hidden></label><label class="cgma-acc-proof-btn">🖼 사진 올리기<input type="file" accept="image/*" multiple data-receipt-upload="${esc(entry.id)}" hidden></label><button type="button" data-receipt-close>닫기</button></div></div></td></tr>`;
+    };
+    const actions = entry => !manage ? '' : entry.direction === 'opening' ? (openingEditable ? `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button></td>` : '<td></td>') : `<td class="cgma-acc-row-actions">${receiptButton(entry)}<button type="button" data-edit="${esc(entry.id)}">수정</button><button type="button" class="danger" data-delete="${esc(entry.id)}">삭제</button></td>`;
     // 구분·항목은 버튼으로 바로 조회한다(건수 표시, 같은 항목을 다시 누르면 해제).
     const count = test => data.entries.filter(entry => test(entry)).length;
     const chip = (attr, value, label, active, n) => `<button type="button" class="filter-chip" ${attr}="${esc(value)}" aria-pressed="${active}">${esc(label)}${n == null ? '' : `<small>${n}</small>`}</button>`;
@@ -243,7 +253,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const tools = `<div class="cgma-acc-filters"><div class="chip-row" role="group" aria-label="구분 조회"><span class="chip-label">구분</span>${kindChips}</div>${filter.kind || filter.category ? `<div class="chip-row" role="group" aria-label="항목 조회"><span class="chip-label">항목</span>${categoryChips}</div>` : ''}<div class="chip-row search"><input type="search" data-filter="q" placeholder="내역·항목 검색" value="${esc(filter.q)}" aria-label="검색"><span>${rows.length}건${rows.length ? ` · 합계 ${num(rows.reduce((sum, entry) => sum + (entry.direction === 'opening' ? 0 : entry.amount), 0))}원` : ''}</span></div></div>`;
     const viewRow = entry => `<tr${isUnclassified(entry) ? ' data-unclassified="true"' : ''}${editable(entry) ? ` data-row-edit="${esc(entry.id)}" title="누르면 이 줄에서 바로 수정"` : ''}><td class="date">${esc(ledgerDate(entry.date))}</td><td>${esc(shownKind(entry))}</td><td>${esc(shownCategory(entry) || UNCLASSIFIED)}</td><td class="desc">${esc(entry.description)}</td><td class="num ${entry.amount < 0 ? 'out' : 'in'}">${num(entry.amount)}</td><td class="num">${num(entry.balance)}</td>${actions(entry)}</tr>`;
     const editRow = entry => entry.direction === 'opening' ? openingEditorRow({ ...entry, ...editDraft }) : editorRow('cgmaAccEditForm', { ...entry, amount:Math.abs(entry.amount), ...editDraft }, 'edit');
-    const body = rows.map(entry => (manage && editing?.id === entry.id ? editRow(entry) : viewRow(entry))).join('') || `<tr><td colspan="${manage ? 7 : 6}" class="empty">조건에 맞는 내역이 없습니다.</td></tr>`;
+    const body = rows.map(entry => (manage && editing?.id === entry.id ? editRow(entry) : viewRow(entry) + (manage && receiptOpen === entry.id ? receiptRow(entry) : ''))).join('') || `<tr><td colspan="${manage ? 7 : 6}" class="empty">조건에 맞는 내역이 없습니다.</td></tr>`;
     const addRow = manage ? editorRow('cgmaAccNewForm', newDraft, 'new') : '';
     const forms = manage ? '<form id="cgmaAccNewForm" hidden></form><form id="cgmaAccEditForm" hidden></form>' : '';
     const note = manage ? '맨 윗줄에 바로 입력하고 Enter(또는 ‘추가’)를 누르면 저장됩니다. 기존 거래는 줄을 누르면 그 자리에서 바로 고칠 수 있습니다(Esc 취소). 최근 거래가 위에 보입니다.' : '최근 거래가 위에 보입니다.';
@@ -319,7 +329,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (tab === 'audit') return renderAudit();
     const view = { ledger:renderLedger, accounts:renderAccounts, settings:renderSettings }[tab] || renderBudget;
     $('#cgmaAccPanel').innerHTML = view();
-    if (tab === 'accounts') loadProofImages();
+    if (tab === 'accounts' || (tab === 'ledger' && receiptOpen)) loadProofImages();
   }
 
   async function refresh(silent = false) {
@@ -421,6 +431,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (jump) { tab = 'ledger'; filter = { kind:'', category:UNCLASSIFIED, q:'' }; return renderPanel(); }
     const view = event.target.closest('[data-proof-view]');
     if (view) { event.preventDefault(); return openProofViewer(view.dataset.proofView); }
+    const receiptView = event.target.closest('[data-receipt-view]');
+    if (receiptView) { event.preventDefault(); return openProofViewer(receiptView.dataset.receiptView, 'receipt'); }
     const t = event.target.closest('button');
     if (!t) {
       // 목록 줄을 한 번 누르면 그 자리에서 바로 수정(입력칸·링크·수정 중인 줄은 제외).
@@ -435,6 +447,12 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (t.dataset.filterKind != null) { filter.kind = t.dataset.filterKind; if (!filter.kind) filter.category = ''; if (filter.category && filter.category !== UNCLASSIFIED && filter.kind && !ledgerCategories(filter.kind).includes(filter.category)) filter.category = ''; return renderPanel(); }
     if (t.dataset.filterCategory != null) { filter.category = filter.category === t.dataset.filterCategory ? '' : t.dataset.filterCategory; return renderPanel(); }
     if (t.dataset.jumpCategory != null) { tab = 'ledger'; filter = { kind:t.dataset.jumpKind || '', category:t.dataset.jumpCategory, q:'' }; return renderPanel(); }
+    if (t.dataset.receiptOpen) { receiptOpen = receiptOpen === t.dataset.receiptOpen ? '' : t.dataset.receiptOpen; if (receiptOpen) { editing = null; editDraft = {}; } return renderPanel(); }
+    if (t.dataset.receiptClose != null) { receiptOpen = ''; return renderPanel(); }
+    if (t.dataset.receiptDelete) {
+      if (!confirmTwice(`receipt:${t.dataset.receiptDelete}`, t)) return;
+      return act('영수증 삭제', () => request(`/receipts/${t.dataset.receiptDelete}`, { method:'DELETE' }), '영수증을 삭제했습니다.');
+    }
     if (t.dataset.edit) return startEdit(t.dataset.edit);
     if (t.id === 'cgmaAccCancel') { editing = null; editDraft = {}; return renderPanel(); }
     if (t.dataset.delete) {
@@ -479,19 +497,29 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || `사진 올리기 실패 (${response.status})`);
   }
+  async function uploadReceipt(entryId, file) {
+    const blob = await shrinkImage(file);
+    const token = await getToken();
+    if (!token) throw Object.assign(new Error('로그인이 필요합니다.'), { status:401 });
+    const response = await fetch(`${API}/entries/${encodeURIComponent(entryId)}/receipts?year=${encodeURIComponent(year)}`, { method:'POST', headers:{ authorization:`Bearer ${token}`, 'content-type':blob.type || 'image/jpeg' }, body:blob });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || `영수증 올리기 실패 (${response.status})`);
+  }
   // 통장사본 크게 보기: 목록의 [보기] 또는 사진을 누르면 화면 가득 보여 준다(닫기·Esc·바깥 누르기).
-  async function proofObjectUrl(id) {
-    const loaded = root.querySelector(`img[data-proof-img="${CSS.escape(id)}"][src]`);
+  async function proofObjectUrl(id, kind = 'proof') {
+    const loaded = root.querySelector(`img[data-${kind}-img="${CSS.escape(id)}"][src]`);
     if (loaded) return loaded.src;
     const token = await getToken().catch(() => '');
-    const response = await fetch(`${API}/proofs/${encodeURIComponent(id)}`, { headers:{ authorization:`Bearer ${token}` }, cache:'no-store' });
+    const response = await fetch(`${API}/${kind === 'receipt' ? 'receipts' : 'proofs'}/${encodeURIComponent(id)}`, { headers:{ authorization:`Bearer ${token}` }, cache:'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return URL.createObjectURL(await response.blob());
   }
-  async function openProofViewer(id) {
-    const hist = (data?.proofHistory || []).find(h => h.id === id);
-    const account = (data?.accounts || []).find(a => a.proof?.id === id) || (data?.accounts || []).find(a => a.id === hist?.accountId);
-    const title = account ? `${account.purpose} · ${account.bank} 통장사본` : '통장사본';
+  async function openProofViewer(id, kind = 'proof') {
+    const hist = kind === 'receipt' ? null : (data?.proofHistory || []).find(h => h.id === id);
+    const account = kind === 'receipt' ? null : ((data?.accounts || []).find(a => a.proof?.id === id) || (data?.accounts || []).find(a => a.id === hist?.accountId));
+    const receiptEntryId = kind === 'receipt' ? Object.keys(data?.receipts || {}).find(key => (data.receipts[key] || []).some(r => r.id === id)) : '';
+    const receiptEntry = receiptEntryId ? (data?.entries || []).find(e => e.id === receiptEntryId) : null;
+    const title = kind === 'receipt' ? (receiptEntry ? `영수증 · ${ledgerDate(receiptEntry.date)} ${receiptEntry.description}` : '영수증') : account ? `${account.purpose} · ${account.bank} 통장사본` : '통장사본';
     const box = document.createElement('div');
     box.className = 'cgma-acc-viewer'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title);
     box.innerHTML = `<div class="cgma-acc-viewer-bar"><strong>${esc(title)}</strong><span>${(hist?.uploadedAt || account?.proof?.uploadedAt) ? esc(String(hist?.uploadedAt || account.proof.uploadedAt).slice(0, 10)) + ' 올림' : ''}</span><a class="cgma-acc-viewer-open" target="_blank" rel="noopener" hidden>새 창</a><button type="button" class="cgma-acc-viewer-close" aria-label="닫기">✕ 닫기</button></div><div class="cgma-acc-viewer-body"><p>사진을 불러오는 중…</p></div>`;
@@ -502,7 +530,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     document.body.append(box);
     box.querySelector('.cgma-acc-viewer-close').focus();
     try {
-      const url = await proofObjectUrl(id);
+      const url = await proofObjectUrl(id, kind);
       const img = document.createElement('img'); img.src = url; img.alt = title;
       box.querySelector('.cgma-acc-viewer-body').replaceChildren(img);
       const open = box.querySelector('.cgma-acc-viewer-open'); open.href = url; open.hidden = false;
@@ -510,14 +538,15 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   }
   // 통장현황 아랫줄 [관리]: 다시 찍기·사진 삭제·수정·삭제를 펼친다(평소엔 두 줄 유지).
   root.addEventListener('click', event => { const more = event.target.closest?.('[data-acc-more]'); if (!more) return; const box = more.nextElementSibling; const open = box.hidden; box.hidden = !open; more.setAttribute('aria-expanded', String(open)); more.textContent = open ? '닫기' : '관리'; });
-  root.addEventListener('keydown', event => { const v = event.target.closest?.('img[data-proof-view]'); if (v && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openProofViewer(v.dataset.proofView); } });
+  root.addEventListener('keydown', event => { const v = event.target.closest?.('img[data-proof-view],img[data-receipt-view]'); if (v && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); v.dataset.receiptView ? openProofViewer(v.dataset.receiptView, 'receipt') : openProofViewer(v.dataset.proofView); } });
   async function loadProofImages() {
-    const images = [...root.querySelectorAll('img[data-proof-img]:not([src])')];
+    const images = [...root.querySelectorAll('img[data-proof-img]:not([src]),img[data-receipt-img]:not([src])')];
     if (!images.length) return;
     const token = await getToken().catch(() => '');
     await Promise.all(images.map(async img => {
       try {
-        const response = await fetch(`${API}/proofs/${encodeURIComponent(img.dataset.proofImg)}`, { headers:{ authorization:`Bearer ${token}` }, cache:'no-store' });
+        const path = img.dataset.receiptImg ? `receipts/${encodeURIComponent(img.dataset.receiptImg)}` : `proofs/${encodeURIComponent(img.dataset.proofImg)}`;
+        const response = await fetch(`${API}/${path}`, { headers:{ authorization:`Bearer ${token}` }, cache:'no-store' });
         if (response.ok) img.src = URL.createObjectURL(await response.blob());
       } catch {}
     }));
@@ -527,6 +556,12 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (publishInput) {
       const on = publishInput.checked;
       return act('총회 공개', () => request(`/proofs/${publishInput.dataset.proofPublish}/publish`, { method:'PUT', body:JSON.stringify({ published:on }) }), on ? '총회 예산안 결산 화면에 공개했습니다. (설정 → 총회 자료 공개에서 해당 연도가 체크되어 있어야 보입니다)' : '총회 공개를 해제했습니다.');
+    }
+    const receiptInput = event.target.closest?.('[data-receipt-upload]');
+    if (receiptInput) {
+      const files = [...(receiptInput.files || [])]; if (!files.length) return;
+      const entryId = receiptInput.dataset.receiptUpload; receiptOpen = entryId;
+      return act('영수증 올리기', async () => { for (const file of files) await uploadReceipt(entryId, file); }, `영수증 ${files.length}장을 올렸습니다.`);
     }
     const proofInput = event.target.closest?.('[data-proof-upload]');
     if (proofInput) {
