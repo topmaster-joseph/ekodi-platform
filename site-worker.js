@@ -22,7 +22,7 @@ import { decorateMallProductResponse, isMallProductPath } from './mall-product-j
 import { o2oHubPage } from './o2o-hub-page.js';
 import { isEkodibizAgencyPath, proxyEkodibizAgency, legacyAgencyAdminRedirect } from './ekodibiz-agency-route.js';
 import { isO2OIssuedLinkPath, o2oIssuedLinkResponse } from './o2o-issued-links.js';
-import { isPublicAccountingNoticePath, publicAccountingNoticePage, publicAccountingSiteFromPath } from './public-accounting-notice-page.js';
+import { isPublicAccountingNoticePath, isLedgerRosterPath, publicAccountingNoticePage, publicAccountingSiteFromPath } from './public-accounting-notice-page.js';
 import { isGivingLedgerWorkspace, givingLedgerResponse, givingLedgerKeyFromPath } from './giving-ledger.js';
 import { isCgmaAccountingMemberPath, cgmaAccountingMemberPage } from './cgma-accounting-member-page.js';
 
@@ -66,6 +66,7 @@ const PUBLIC_ASSETS = new Set([
   '/public-accounting-notice.js',
   '/giving-ledger-view.css',
   '/giving-ledger-view.js',
+  '/sheet-ledger-admin-ui.js',
   '/mall.css',
   '/mall.js',
   '/pizzamaru-mokpodae.css',
@@ -790,7 +791,7 @@ export default {
       if (['GET','HEAD'].includes(request.method) && isPublicAccountingNoticePath(url.pathname)) {
         const ledgerSite = url.searchParams.get('format') === 'ledger' ? publicAccountingSiteFromPath(url.pathname) : null;
         if (ledgerSite && isGivingLedgerWorkspace(ledgerSite.key)) return givingLedgerResponse(ledgerSite.key, url);
-        return withHostSecurity(publicAccountingNoticePage(url.pathname), PUBLIC_CSP, 'public, max-age=120', 'public-accounting-notice');
+        return withHostSecurity(publicAccountingNoticePage(url.pathname), PUBLIC_CSP, isLedgerRosterPath(url.pathname) ? 'no-store' : 'public, max-age=120', isLedgerRosterPath(url.pathname) ? 'ledger-roster' : 'public-accounting-notice');
       }
       if (['GET','HEAD'].includes(request.method) && isCgmaAccountingMemberPath(url.pathname)) {
         return withHostSecurity(cgmaAccountingMemberPage(), PUBLIC_CSP, 'no-store', 'cgma-accounting-member');
