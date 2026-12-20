@@ -358,6 +358,8 @@
     missionAuthUi.my.hidden=!authenticated;
     missionAuthUi.login.hidden=authenticated;
     missionAuthUi.logout.hidden=!authenticated;
+    // MISSION-HEADER-MEMBER-ROW-001: 로그인한 휴대폰 머리글은 계정 줄을 둘째 줄로 내린다(CSS).
+    missionAuthUi.state.parentElement?.classList.toggle('is-member',authenticated);
   }
   async function refreshMissionAuth(){
     const epoch=++authGeneration;
