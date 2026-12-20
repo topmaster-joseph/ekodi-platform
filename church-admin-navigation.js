@@ -29,7 +29,7 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
     {key:'marketing',label:'마케팅 AI',owner:'workspace',capability:'marketing'}
   ]},
   {id:'people',scope:'dedicated',label:'교인 · 돌봄',tabs:[
-    {key:'people',label:'교적 · 가정',owner:'church',capability:'people'},
+    // 「교적 · 가정」은 2026-12-20 소유자 지시로 삭제(교인명부는 원장 › 교인명부).
     {key:'attendance',label:'개인별 출결',owner:'church',capability:'attendance'},
     {key:'care',label:'돌봄 · 후속',owner:'church',capability:'care'}
   ]},

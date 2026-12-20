@@ -65,3 +65,10 @@ test('관리자 화면(/cgma/admin) 왼쪽 메뉴도 같은 분류', async () =>
   assert.match(page, /\{id:'cgma-events',label:'행사 · 참여',sections:\[\['booths','축제 참여부스 선정'\],\['festival','모터페스티벌 신청'\],\['education-survey','AI 교육 신청현황'\]\]\}/);
   assert.match(page, /\{id:'cgma-docs',label:'회계 · 문서',sections:\[\['accounting','수입·지출 관리'\],\['edocs','전자문서 · 서명'\],\['bylaws','상인회 정관'\],\['ip-archive','지식재산권 자료실'\]\]\}/);
 });
+
+test('모바일 고정 머리 밑 빈칸을 살린 상인회 CSS 버전을 쓴다 — 마이페이지 윗부분이 머리에 가리지 않게', async () => {
+  const html = await read('prototypes/cgma-my.html');
+  // cheonggye-market #310: cgma-compact-tabs.css 가 [data-ekodi-mobile-header-spacer] 를 숨기지 않는다.
+  assert.match(html, /<link rel="stylesheet" href="\/cgma\/cgma-compact-tabs\.css\?v=20261220-spacer">/);
+  assert.match(html, /<script src="\/shell\/mobile-fixed-header\.js[^"]*">/);
+});

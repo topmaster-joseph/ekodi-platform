@@ -26,7 +26,7 @@ test('menu follows the church role capabilities and defaults to deny', () => {
   assert.ok(treasurer.includes('offerings') && treasurer.includes('receipts') && treasurer.includes('overview'));
   assert.ok(!treasurer.includes('people') && !treasurer.includes('care'), '재정 담당은 교적·돌봄을 보지 않는다');
   const care = keys(siteMemberMenu('ekodi-church', { role: 'care_staff' }));
-  assert.ok(care.includes('care') && care.includes('people'));
+  assert.ok(care.includes('care') && care.includes('attendance') && !care.includes('people'), '「교적 · 가정」은 2026-12-20 삭제');
   assert.ok(!care.includes('offerings') && !care.includes('banking'), '돌봄 담당은 재정을 보지 않는다');
   const pastor = keys(siteMemberMenu('ekodi-church', { role: 'senior_pastor' }));
   assert.deepEqual(pastor, [...siteDedicatedKeys('ekodi-church')]);
