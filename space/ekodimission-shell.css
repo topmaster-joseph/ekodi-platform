@@ -363,3 +363,15 @@ a.mission-auth-state{color:var(--mission-muted);text-decoration:none}a.mission-a
 .mission-footer-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem 1rem;padding-top:.7rem;border-top:1px solid var(--mission-line);color:var(--mission-muted);font-size:.74rem}
 .mission-footer-bottom a{color:var(--mission-ink);text-decoration:none}
 .site-footer.mission-footer .ekodi-footer-traffic{margin-top:.8rem}
+
+/* MISSION-HEADER-MEMBER-ROW-001 (2026-12-20 소유자 모바일 캡처, /ekodimission/christmas):
+   로그인하면 「사용자명·마이페이지·로그아웃」이 한 줄에 함께 들어가 브랜드 칸이 0으로 줄고,
+   「메뉴」와 KO·EN 버튼이 「에코디선교회 / EKODI MISSION」 글자 위에 겹쳤다.
+   휴대폰 폭에서는 첫 줄 = 브랜드 + 메뉴 + KO·EN, 둘째 줄 = 계정 버튼(오른쪽 정렬)로 나눈다. */
+@media(max-width:620px){
+  .mission-site-header:has(.mission-auth-actions.is-member){grid-template-columns:minmax(0,1fr) auto}
+  .mission-site-header .mission-auth-actions.is-member{grid-column:1/-1;grid-row:2;justify-content:flex-end;max-width:none;margin-top:.05rem;gap:.35rem}
+  .mission-site-header .mission-auth-actions.is-member .mission-auth-state{max-width:150px}
+  .mission-site-header .mission-brand{min-width:0}
+  .mission-site-header .mission-brand strong,.mission-site-header .mission-brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
