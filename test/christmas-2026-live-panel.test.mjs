@@ -14,7 +14,7 @@ test('Christmas page has one live tab and an embedded EKODI Live viewer on churc
 });
 test('studio shortcut is admin-gated and titled for the Christmas broadcast',()=>{
  const html=renderLivePanel(false);
- assert.match(html,/class="button secondary christmas-live-studio" data-christmas-order-admin hidden href="\/live\/church\/\?mode=studio&amp;title=/);
+ assert.match(html,/class="button secondary christmas-live-studio" data-christmas-order-admin hidden href="\/ekodichurch\/my\/\?tab=live&amp;activity=event&amp;title=/);
  assert.equal(decodeURIComponent(CHRISTMAS_LIVE_STUDIO_URL.split('title=')[1]),'2026 성탄축하예배 및 행사');
 });
 test('client opens live tab by default on 2026-12-25 KST and offers link sharing',()=>{
