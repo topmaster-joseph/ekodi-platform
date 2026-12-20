@@ -324,7 +324,7 @@ async function routeMissionAdminMe(request,env){
     const contexts=Array.isArray(raw)?raw:[];
     const context=contexts.find(item=>String(item?.tenant||'').trim().toLowerCase()==='ekodimission')||null;
     const role=String(context?.authorization_role||'').trim().toLowerCase();
-    if(!context||!['tenant_admin','store_owner'].includes(role)){
+    if(!context||!['tenant_admin','store_owner','platform_admin'].includes(role)){
       const response=json(env,{ok:false,authenticated:true,error:'ACTIVITY_ADMIN_FORBIDDEN'},403);
       response.headers.set('x-ekodi-activity-admin-auth','mission-public-admin-v1');
       return response;

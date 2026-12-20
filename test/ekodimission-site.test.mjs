@@ -381,7 +381,7 @@ test('Mission public admin bridge is tenant-scoped, privacy-preserving, and uses
   for(const marker of [
     "MISSION_ADMIN_ME_API='/ekodimission/api/admin/me'",
     'current_site_activity_contexts',
-    "['tenant_admin','store_owner'].includes(role)",
+    "['tenant_admin','store_owner','platform_admin'].includes(role)",
     "permissions:{activities:true,payments:true,messages:true,media:true}",
     "injectEkodiShell(branded,'mission','public',{existingHeader:true,memberGate:'service-owned'})"
   ]) assert.ok(worker.includes(marker),marker);
