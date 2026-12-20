@@ -889,7 +889,7 @@ const APPROVE_ROLES = new Set(['operator', 'senior_pastor', 'pastor', 'tenant_ad
  *             send(session, org, { to, subject, body }) → messageId }
  *    Letters always leave from the dispatch's own organisation account (교회 → 교회 계정, 선교회 → 선교회 계정).
  */
-export function createApp({ store, authenticate, authenticateMember = null, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null, docs = null, siteSources = null, previewCache = null }) {
+export function createApp({ store, authenticate, authenticateMember = null, mailer = { configured: false }, extraHeaders = {}, churchReports = async () => [], files = null, docs = null, siteSources = null, previewCache = null, clock = () => new Date() }) {
   const J = (data, status = 200, method = 'GET') => json(data, status, method, extraHeaders);
   const H = (body, status = 200, method = 'GET') => html(body, status, method, extraHeaders);
 
@@ -1050,7 +1050,7 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
         const site = siteKey(body.site); if (!site) return J({ error: '사이트를 골라 주세요.' }, 400);
         if (!canManageSite(s, site)) return J({ error: '이 사이트 소식지를 관리할 권한이 없습니다.' }, 403);
         // 관리자가 지금 누르면 이번 주(월~오늘) 초안. 손대지 않은 자동 초안이면 최신 출처로 새로 고친다.
-        const out = await createSiteNewsletterDraft({ store, site, actor: s.email, sources: siteSources, current: body.current !== false });
+        const out = await createSiteNewsletterDraft({ store, site, now: clock(), actor: s.email, sources: siteSources, current: body.current !== false });
         await audit(s, 'sosik.newsletter.ai_draft', out.newsletter.id, { site, created: out.created, refreshed: Boolean(out.refreshed), period: out.period.label });
         const message = out.created ? `${out.period.label} 초안을 만들었습니다 (소식 ${out.itemCount}건).` : out.refreshed ? `${out.period.label} 초안을 최신 소식으로 다시 만들었습니다 (소식 ${out.itemCount}건).` : `${out.period.label} 초안은 이미 검토 중이라 그대로 두었습니다.`;
         return J({ ok: true, created: out.created, refreshed: Boolean(out.refreshed), period: out.period, newsletter: out.newsletter, message }, out.created ? 201 : 200);
@@ -1061,7 +1061,7 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
         if (!canManageSite(s, site)) return J({ error: '이 사이트 소식지를 관리할 권한이 없습니다.' }, 403);
         const data = normalizeNewsletter(body);
         const now = new Date().toISOString();
-        const n = await store.createNewsletter({ id: newId('nl'), site, periodLabel: clean(body.periodLabel, 40) || weekPeriod(new Date(), { current: true }).label, ...data, title: data.title || `${SITES[site].name} 소식지`, status: 'DRAFT', source: 'manual', aiProfile: '', createdAt: now, updatedAt: now, createdBy: s.email, reviewedAt: '', reviewedBy: '', publishedAt: '' });
+        const n = await store.createNewsletter({ id: newId('nl'), site, periodLabel: clean(body.periodLabel, 40) || weekPeriod(clock(), { current: true }).label, ...data, title: data.title || `${SITES[site].name} 소식지`, status: 'DRAFT', source: 'manual', aiProfile: '', createdAt: now, updatedAt: now, createdBy: s.email, reviewedAt: '', reviewedBy: '', publishedAt: '' });
         await audit(s, 'sosik.newsletter.create', n.id, { site });
         return J({ ok: true, newsletter: n }, 201);
       }
@@ -1356,7 +1356,8 @@ export function createApp({ store, authenticate, authenticateMember = null, mail
       const key = new Request(`https://ekodi.kr${PUBLIC_API}/preview?site=${site}`);
       const hit = previewCache ? await previewCache.match(key).catch(() => null) : null;
       if (hit) return hit;
-      const period = weekPeriod(new Date(), { current: true });
+      // 주간 호수는 앱 시계(clock)로 정한다 — 운영은 현재 시각, 테스트는 고정 시각(주가 바뀌어도 같은 결과).
+      const period = weekPeriod(clock(), { current: true });
       const collected = siteSources && hasSiteSources(site) ? await siteSources(site, period).catch(() => null) : null;
       const items = (await store.listItems()).filter(i => i.visibility === 'public');
       const draft = composeWeeklyNewsletter({ site, period, items, sources: collected });

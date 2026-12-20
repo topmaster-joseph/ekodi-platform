@@ -103,7 +103,7 @@ function harness({ session = operator, sender = { address: 'cgma4989@gmail.com',
   const sent = [];
   const mailer = { status: async () => ({ church: { address: 'ekodichurch@gmail.com', ready: true }, cgma: sender }), send: async (s, key, msg) => { sent.push({ key, ...msg }); return `m${sent.length}`; } };
   const { fetcher } = fakeFetch();
-  const app = createApp({ store, authenticate: async () => ({ data: session }), mailer, extraHeaders: {}, siteSources: siteSourcesFor({}, fetcher) });
+  const app = createApp({ store, authenticate: async () => ({ data: session }), mailer, extraHeaders: {}, siteSources: siteSourcesFor({}, fetcher), clock: () => new Date(SAT) });
   const call = (path, init = {}) => app(new Request(`https://ekodi.kr${path}`, { ...init, headers: { authorization: 'Bearer t', 'content-type': 'application/json', ...(init.headers || {}) } }));
   const j = async (path, init) => { const r = await call(path, init); return { status: r.status, body: await r.json() }; };
   return { store, call, j, sent };
