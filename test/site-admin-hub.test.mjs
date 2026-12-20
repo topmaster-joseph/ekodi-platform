@@ -83,3 +83,30 @@ test('hub browser script is display-only, same-origin and CSP-safe; mission My p
   assert.match(read('space/ekodimission-my.js'), /ekodi:site-admin-hub/);
   assert.match(read('shell/site-admin-hub.css'), /@media\(max-width:620px\)/);
 });
+
+// SITE-ADMIN-HUB-INVIEW-001 (2026-12-20 소유자 지시): 세부 메뉴를 누르면 스크롤 없이 메뉴 바로 아래에 화면이 보인다.
+test('picking a hub menu keeps the menu bar and opened screen in view without manual scrolling', () => {
+  const js = read('shell/site-admin-hub.js');
+  assert.match(js, /function keepInView\(\)/);
+  assert.match(js, /picked=true;highlight\(item,true\);keepInView\(\);/, 'a user pick scrolls the bar into view at once');
+  assert.match(js, /if\(picked\)\{picked=false;requestAnimationFrame\(keepInView\);\}/, 're-aligns once the new screen has loaded');
+  assert.match(js, /new ResizeObserver\(\(\)=>fit\(false\)\)/, 'resize must not reset the frame to 520px on every change');
+  assert.doesNotMatch(js, /new ResizeObserver\(fit\)/);
+  assert.match(js, /prefers-reduced-motion/);
+});
+
+// MYPAGE-MEMBER-ONLY-001 (2026-12-20 소유자 지시): 마이페이지는 관리자도 회원 화면만, 관리기능은 사이트관리·플랫폼관리에서만.
+test('my page shows the member view only, even for admins', () => {
+  const my = read('shell/site-mypage.js');
+  assert.match(my, /renderParticipation\(host,part,s,false\)/, 'no attendance-manage card on My page');
+  assert.match(my, /MANAGE_SECTIONS=new Set\(\['admin'/, 'member-space admin pane is not a My page tab');
+  assert.doesNotMatch(my, /이 사이트의 관리 메뉴는 위/);
+  const menu = read('shell/site-member-menu.js');
+  assert.match(menu, /function onMyPage\(\)/);
+  assert.match(menu, /const groups=!memberOnly&&/);
+  assert.match(menu, /if\(!memberOnly&&data\?\.canManage===true/);
+  assert.match(menu, /if\(!memberOnly&&data\?\.platformAdmin===true\)/);
+  assert.match(menu, /onMyPage\(\)\?Promise\.resolve\(\{status:0,data:null\}\):presence\(tenant,'&overview=1'/);
+  const mission = read('space/ekodimission-my.js');
+  assert.match(mission, /if\(prepSub\)prepSub\.hidden=true;/);
+});

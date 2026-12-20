@@ -73,9 +73,32 @@ function mount(host,data){
       if(!reset&&Math.abs(h-cur)<=16)return;
       frame.style.height=Math.max(520,Math.min(h,6000))+'px';}catch{}
   }
+  // SITE-ADMIN-HUB-INVIEW-001 (2026-12-20 소유자 지시): 세부 메뉴를 누르면 스크롤하지 않아도 메뉴 바로 아래에 화면이 보이게 한다.
+  // 앞 화면이 길어 아래로 내려가 있었으면 메뉴 줄을 고정 머리글 바로 밑으로 부드럽게 올리고, 새 화면이 다 열린 뒤 한 번 더 맞춘다.
+  let picked=false;
+  function headerOffset(){
+    let bottom=0;
+    for(const h of document.querySelectorAll('[data-ekodi-fixed-header], body > header, header.site-header, .ekodi-shell-header')){
+      try{const cs=getComputedStyle(h);if(cs.position!=='fixed'&&cs.position!=='sticky')continue;const r=h.getBoundingClientRect();if(r.height>0&&r.top<=4)bottom=Math.max(bottom,r.bottom);}catch{}
+    }
+    return bottom;
+  }
+  function keepInView(){
+    try{
+      if(host.closest('[hidden]'))return;
+      const bar=groupBar.hidden?frame:groupBar;const off=headerOffset()+8;
+      const barTop=bar.getBoundingClientRect().top,frameTop=frame.getBoundingClientRect().top;
+      if(barTop>=off-1&&frameTop<=window.innerHeight-160)return;
+      const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({top:Math.max(0,window.scrollY+barTop-off),behavior:reduce?'auto':'smooth'});
+    }catch{}
+  }
   frame.addEventListener('load',()=>{
     fit(true);
-    try{resizeObserver?.disconnect();resizeObserver=new ResizeObserver(fit);resizeObserver.observe(frame.contentDocument.documentElement);}catch{}
+    try{resizeObserver?.disconnect();resizeObserver=new ResizeObserver(()=>fit(false));const d=frame.contentDocument;resizeObserver.observe(d.documentElement);if(d.body)resizeObserver.observe(d.body);}catch{}
+    // 프레임 화면의 표·목록이 늦게 채워져도 안쪽 스크롤 막대가 생기지 않도록 몇 번 더 높이를 맞춘다.
+    for(const ms of [250,800,2000])setTimeout(()=>fit(false),ms);
+    if(picked){picked=false;requestAnimationFrame(keepInView);}
     // 프레임 안에서 다른 관리 화면으로 이동하면 위 메뉴도 따라 맞춘다.
     try{const path=frame.contentWindow.location.pathname;const hit=all.find(i=>new URL(i.href,location.origin).pathname===path);if(hit)highlight(hit,false);}catch{}
   });
@@ -89,7 +112,7 @@ function mount(host,data){
   function open(item){
     // 같은 마이페이지의 다른 탭(예: 예배준비실)이나 별도 화면으로 가는 메뉴는 현재 창에서 연다.
     if(item.top){location.assign(item.href);return;}
-    highlight(item,true);
+    picked=true;highlight(item,true);keepInView();
   }
   for(const i of all){
     const b=el('button','ekodi-admin-hub__group',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubGroup=i.group;b.dataset.hubItem=i.id;b.setAttribute('aria-selected','false');

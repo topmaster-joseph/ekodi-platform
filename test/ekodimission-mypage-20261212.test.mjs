@@ -23,8 +23,9 @@ test('header links switch tabs in place so header and tab menu stay', async()=>{
   assert.match(js,/header\.contains\(a\)/);
   assert.match(js,/e\.preventDefault\(\);\s*a\.closest\('details'\)/);
   assert.match(js,/canManage=me\?\.manage===true/);
-  assert.match(js,/if\(prepSub\)prepSub\.hidden=!canManage;/);
-  assert.match(js,/SUB_ALIASES=\{live:'live',prep:'prep',word:'word'\}/);
+  // MYPAGE-MEMBER-ONLY-001 (2026-12-20): 모임준비실은 마이페이지에서 늘 숨고 「사이트관리」에서만 연다.
+  assert.match(js,/if\(prepSub\)prepSub\.hidden=true;/);
+  assert.match(js,/SUB_ALIASES=\{live:'live',prep:'word',word:'word'\}/);
   assert.match(js,/live\.removeAttribute\('href'\);live\.setAttribute\('aria-disabled','true'\)/);
   const shell=await read('space/ekodimission-shell.js');
   assert.match(shell,/const my=document\.createElement\('a'\);my\.href='\/ekodimission\/my\/';/,'머리글 「마이페이지」 버튼이 선교회 마이페이지로(2026-12-20)');
