@@ -13,7 +13,9 @@ const SCRIPT=PREFIX+'/app.js';
 // 관리자 화면 탐색이 마이페이지로 넘기는 상인회 전용 화면 키(site-member-menu 의 cgma 그룹 + 예전 키).
 export const CGMA_DEDICATED_ADMIN_KEYS=Object.freeze([...new Set([...siteDedicatedKeys('cgma'),'applications'])]);
 // 공통메뉴지만 마이페이지 탭 프레임으로도 여는 화면(프레임이 아니면 기존 관리자 화면 그대로).
-export const CGMA_EMBED_COMMON_KEYS=Object.freeze(['services']);
+// 2026-12-20: 사이트관리 「사이트 운영」 줄의 서비스 설정·관리자·권한도 마이페이지 프레임에서는 본문만.
+// (운영 홈은 넣지 않는다 — 마이페이지 사이트관리와 겹치고, 안의 「열기」가 /cgma/my/ 라 프레임 안에 마이페이지가 겹쳐 열린다.)
+export const CGMA_EMBED_COMMON_KEYS=Object.freeze(['services','members']);
 export function isCgmaMyPath(pathname){return pathname===PREFIX||String(pathname||'').startsWith(PREFIX+'/')}
 function headers(extra={}){return {'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':ROUTE,'x-robots-tag':'noindex, nofollow',...extra}}
 export async function routeCgmaMy(request,env){

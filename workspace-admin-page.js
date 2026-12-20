@@ -180,7 +180,8 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   const peopleSections=workspace==='cgma'?[['member','상인회 명단관리'],['stores','상가 전체명부'],['bylaws','상인회 정관'],['festival','모터페스티벌 신청'],['members','관리자 · 권한']]:[['members','사용자 · 권한']];
   const contentSections=[...(workspace==='ekodimission'?[['saturday','토요모임'],['activities','행사 · 신청자']]:[]),['publishing','채널관리'],['marketing','마케팅 AI']];
   // 청계면상인회 전용 업무(전자문서·정회원·모터페스티벌)는 모든 관리자 역할의 메뉴에 같은 순서로 나타납니다.
-  const cgmaSiteGroups=workspace==='cgma'?[{id:'cgma-review',label:'상인회 · 심사',sections:[['edocs','전자문서 · 서명'],['member','상인회 명단관리'],['stores','상가 전체명부'],['bylaws','상인회 정관'],['booths','축제 참여부스 선정'],['festival','모터페스티벌 신청']]},{id:'cgma-operations',label:'상인회 · 운영',sections:[['accounting','수입·지출 관리'],['ip-archive','지식재산권 자료실'],['education-survey','AI 교육 신청현황']]}]:[];
+  // 2026-12-20 회장 지시: 마이페이지 사이트관리와 같은 분류(회원·상가 / 행사·참여 / 회계·문서).
+  const cgmaSiteGroups=workspace==='cgma'?[{id:'cgma-members',label:'회원 · 상가',sections:[['member','상인회 명단관리'],['stores','상가 전체명부']]},{id:'cgma-events',label:'행사 · 참여',sections:[['booths','축제 참여부스 선정'],['festival','모터페스티벌 신청'],['education-survey','AI 교육 신청현황']]},{id:'cgma-docs',label:'회계 · 문서',sections:[['accounting','수입·지출 관리'],['edocs','전자문서 · 서명'],['bylaws','상인회 정관'],['ip-archive','지식재산권 자료실']]}]:[];
   const standardRootGroups=[
     ...cgmaSiteGroups,
     {id:'home',label:'운영',sections:[['overview','운영 홈'],...(isBizWorkspace&&!service?[['business-center','비즈 통합업무센터']]:[])]},

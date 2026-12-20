@@ -67,7 +67,7 @@ test('My page uses the CGMA user chrome and shows newsletter menus by permission
   assert.match(html, /src="\/cgma\/site-shell\.js/);
   const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
   assert.match(js, /\/sosik\/cgma\/my/); assert.match(js, /\/sosik\/cgma\/admin/);
-  assert.match(js, /if\(data\?\.canManage\)site\.unshift\(\{id:'site-manage',label:'사이트',items:\[SITE_SETTINGS,NEWSLETTER\.manage\]\}\)/, '2026-12-19: 사이트 관리자에게만, 사이트관리 첫 줄 서비스 설정 → 소식지 관리');
+  assert.match(js, /if\(data\?\.canManage\)site\.unshift\(\{id:'site-manage',label:'사이트 운영',items:\[SITE_SETTINGS,NEWSLETTER\.manage,SITE_MEMBERS\]\}\)/, '2026-12-19: 사이트 관리자에게만, 사이트관리 첫 줄 서비스 설정 → 소식지 관리');
   assert.match(js, /label:'소식지 관리',href:'\/sosik\/cgma\/admin'/, '명칭 「소식지 관리」');
   assert.match(js, /ekodi_token/, 'returns from central login like the CGMA user pages');
   const { newsletterSiteMy } = await import('../ekodi-newsletter-module.js').then(m => ({ newsletterSiteMy: m.renderSiteMy }));
@@ -97,7 +97,7 @@ test('2026-12-19 마이페이지 통일: [마이페이지] 첫 화면은 상인�
 
 test('2026-12-19 서비스설정: 마이페이지 프레임(embed=my)에서는 본문만, 프레임 밖 /cgma/admin/services 는 기존 관리자 화면 그대로', async () => {
   const { cgmaAdminHandoff, CGMA_EMBED_COMMON_KEYS, CGMA_DEDICATED_ADMIN_KEYS } = await import('../cgma-my-route.js');
-  assert.deepEqual([...CGMA_EMBED_COMMON_KEYS], ['services']);
+  assert.deepEqual([...CGMA_EMBED_COMMON_KEYS], ['services', 'members'], '2026-12-20: 관리자·권한도 프레임에서는 본문만(운영 홈은 넣지 않음)');
   assert.deepEqual(cgmaAdminHandoff(new URL('https://ekodi.kr/cgma/admin/services?embed=my')), { embed:true, key:'services' });
   assert.equal(cgmaAdminHandoff(new URL('https://ekodi.kr/cgma/admin/services')), null, '프레임 밖에서는 마이페이지로 보내지 않는다');
   for (const key of ['market-oversight', 'petitions']) assert.ok(!CGMA_DEDICATED_ADMIN_KEYS.includes(key), `${key} 메뉴 삭제`);

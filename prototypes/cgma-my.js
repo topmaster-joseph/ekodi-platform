@@ -20,6 +20,8 @@ const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',man
 const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
 const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관리',href:'/sosik/cgma/admin'}});
 const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
+// 2026-12-20 회장 지시: 관리자 화면(/cgma/admin)에만 있던 「관리자·권한」도 사이트관리 「사이트 운영」 줄로 모은다.
+const SITE_MEMBERS=Object.freeze({key:'site-members',label:'관리자 · 권한',href:'/cgma/admin/members'});
 const PLATFORM_ORIGIN='https://ekodi.kr';
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -85,13 +87,17 @@ export function menuGroups(data){
   const work=(data?.memberMenu?.groups||[]).filter(g=>g.items?.length).map(g=>({...g,items:[...g.items]}));
   const site=[...work];
   // 2026-12-19 회장 요청: 서비스설정은 「사이트관리」 버튼 바로 아래(첫 줄), 그다음 소식지 관리.
-  if(data?.canManage)site.unshift({id:'site-manage',label:'사이트',items:[SITE_SETTINGS,NEWSLETTER.manage]});
+  if(data?.canManage)site.unshift({id:'site-manage',label:'사이트 운영',items:[SITE_SETTINGS,NEWSLETTER.manage,SITE_MEMBERS]});
   return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],site};
 }
 export function platformAdminUrl(href){
   const path=typeof href==='string'&&href.startsWith('/')&&!href.startsWith('//')?href:'/admin/';
   return PLATFORM_ORIGIN+'/auth/?site=admin&direct=1&return_to='+encodeURIComponent(PLATFORM_ORIGIN+path);
 }
+// 2026-12-20 회장 지시: 맨 위 구분 [마이페이지 | 사이트관리 | 플랫폼관리]는 크게(권한에 맞는 칸 수로 같은 폭), 아래로 내려도 머리 바로 밑에 붙어 있게.
+function pinTopTabs(){const head=document.querySelector('header.cgma-shared-header');if(!head||pinTopTabs.done)return;pinTopTabs.done=true;
+  const set=()=>{const pos=getComputedStyle(head).position;document.documentElement.style.setProperty('--cgma-my-head',`${pos==='sticky'||pos==='fixed'?Math.ceil(head.getBoundingClientRect().height):0}px`)};
+  set();try{new ResizeObserver(set).observe(head)}catch{}addEventListener('resize',set,{passive:true})}
 function render(data,user){
   const menu=data.memberMenu||{};sections=menuGroups(data);items=[...sections.my,...sections.site].flatMap(g=>g.items);
   const role=data.platformAdmin?'최고관리자':(menu.role&&ROLE[menu.role]?ROLE[menu.role]:'회원');
@@ -102,6 +108,7 @@ function render(data,user){
   tab('my','마이페이지');
   if(sections.site.length)tab('site','사이트관리');
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
+  top.style.setProperty('--my-top-n',String(top.children.length));pinTopTabs();
   show('home');
   const wanted=params.get('tab');
   if(wanted&&items.some(i=>i.key===wanted))select(wanted,{push:true});

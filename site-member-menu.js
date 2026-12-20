@@ -31,16 +31,19 @@ export const SITE_MEMBER_MENUS = Object.freeze({
   ]) }),
   // 2026-12-13 회장 결정: 상인회 업무 메뉴는 모두 상인회 사이트 안의 마이페이지(/cgma/my/)에서 탭으로 연다. 관리자 화면에는 공통메뉴만.
   cgma: Object.freeze({ label: '청계면상인회', myPath: '/cgma/my/', adminPath: '/cgma/admin', groups: Object.freeze([
-    group('cgma-review', '상인회 · 심사', [
-      item('checkin', '행사 출석체크(QR)', 'memberRoster', '/cgma/checkin/admin/'),
-      item('edocs', '전자문서 · 서명', 'access', '/cgma/admin/edocs'), item('member', '상인회 명단관리', 'memberRoster', '/cgma/admin/member'),
-      item('stores', '상가 전체명부', 'memberRoster', '/cgma/admin/stores'), item('bylaws', '상인회 정관', 'memberRoster', '/cgma/admin/bylaws'),
-      item('booths', '축제 참여부스 선정', 'access', '/cgma/admin/booths'), item('festival', '모터페스티벌 신청', 'access', '/cgma/admin/festival'),
+    // 2026-12-20 회장 지시: 흩어진 상인회 메뉴를 일의 종류로 다시 묶는다 — 회원·상가 / 행사·참여 / 회계·문서
+    // (사이트 운영: 서비스 설정·소식지 관리·운영 홈·관리자·권한은 마이페이지 사이트관리 첫 줄, cgma-my.js).
+    group('cgma-members', '회원 · 상가', [
+      item('member', '상인회 명단관리', 'memberRoster', '/cgma/admin/member'), item('stores', '상가 전체명부', 'memberRoster', '/cgma/admin/stores'),
     ]),
-    group('cgma-operations', '상인회 · 운영', [
-      // 2026-12-19 회장 요청: 「상권 운영 현황」·「민원·동의 접수」 메뉴 버튼 삭제(화면·자료는 그대로 둔다).
-      item('accounting', '수입·지출 관리', 'finance', '/cgma/admin/accounting'), item('ip-archive', '지식재산권 자료실', 'access', '/cgma/admin/ip-archive'),
+    group('cgma-events', '행사 · 참여', [
+      item('checkin', '행사 출석체크(QR)', 'memberRoster', '/cgma/checkin/admin/'),
+      item('booths', '축제 참여부스 선정', 'access', '/cgma/admin/booths'), item('festival', '모터페스티벌 신청', 'access', '/cgma/admin/festival'),
       item('education-survey', 'AI 교육 신청현황', 'operations', '/cgma/admin/education-survey'),
+    ]),
+    group('cgma-docs', '회계 · 문서', [
+      item('accounting', '수입·지출 관리', 'finance', '/cgma/admin/accounting'), item('edocs', '전자문서 · 서명', 'access', '/cgma/admin/edocs'),
+      item('bylaws', '상인회 정관', 'memberRoster', '/cgma/admin/bylaws'), item('ip-archive', '지식재산권 자료실', 'access', '/cgma/admin/ip-archive'),
     ]),
   ]) }),
   // EKODI-PARTICIPATION-001: 경영동문회도 통합 마이페이지(/my/?site=mnubiz)에서 참여현황·참여관리를 쓴다.
