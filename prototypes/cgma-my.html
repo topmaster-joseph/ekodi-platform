@@ -32,6 +32,13 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
 .my-card h1{font-size:1.2rem;margin:0 0 6px}.my-card p{margin:4px 0;color:#5b6b65}
 .my-btn{display:inline-block;margin-top:10px;padding:11px 16px;border-radius:12px;background:#143f35;color:#fff!important;font-weight:900;text-decoration:none}
 .my-loading{padding:24px;text-align:center;color:#5b6b65}
+/* 2026-12-20 회장 지시: 맨 위 구분은 크게(같은 폭), 스크롤해도 머리 바로 밑에 고정 — 권한에 따라 1~3칸.
+   상인회 공통 responsive.css의 :where(html,body){overflow-x:hidden}이 body를 스크롤 상자로 만들어 sticky가 안 붙는다 →
+   마이페이지에서만 body를 clip(가로 넘침은 그대로 막고 스크롤 상자는 만들지 않음)으로 바꾼다. */
+@supports (overflow:clip){body.cgma-user-page{overflow-x:clip}}
+.my-top{position:sticky;top:var(--cgma-my-head,0px);z-index:40;display:grid;grid-template-columns:repeat(var(--my-top-n,3),minmax(0,1fr));gap:6px;padding:6px 0;background:#faf9f5}
+.my-top .my-top-tab{justify-content:center;min-height:52px;font-size:17px;border-radius:14px;padding:0 10px;white-space:nowrap}
+@media(max-width:560px){.my-top .my-top-tab{min-height:48px;font-size:15px;padding:0 4px}}
 @media(max-width:560px){.my-top-tab{font-size:14px;padding:0 12px;min-height:38px}.my-tab{font-size:13px;padding:0 10px;min-height:32px}.my-wrap{width:calc(100% - 10px)}}
 [hidden]{display:none!important}
 </style></head>
