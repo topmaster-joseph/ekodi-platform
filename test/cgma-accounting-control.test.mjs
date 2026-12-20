@@ -270,7 +270,9 @@ test('next-year carry follows later changes to the prior year', async () => {
 
 test('managers land on the ledger entry view; ?tab= overrides', () => {
   const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /isManager\(\) \? 'ledger' : 'budget'/);
+  // 2026-12-20 회장 요청: 첫 화면은 누구나 총괄표
+  assert.match(ui, /requestedTab : 'budget';/);
+  assert.doesNotMatch(ui, /isManager\(\) \? 'ledger' : 'budget'/);
   assert.match(ui, /searchParams\.get\('tab'\)/);
   assert.match(ui, /cgmaAccPublicForm/);
 });
