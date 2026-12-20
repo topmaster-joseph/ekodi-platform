@@ -19,3 +19,23 @@ test('member gateway forwards verified token and explicit canonical session keys
  assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,applications:[{activity_key:'261218-christmas-outreach-am',status:'applied',party_size:1}]});
  }finally{globalThis.fetch=orig}
 });
+// XMAS-LOGIN-CONTACT-001 (2026-12-20): 로그인한 회원의 연락처가 비어 있으면 확인된 로그인 이메일을 연락처로 등록하고 한 번만 다시 신청한다.
+test('member gateway registers the confirmed login email as contact once, then retries the application',async()=>{
+ const orig=globalThis.fetch;const calls=[];
+ try{globalThis.fetch=async (url)=>{const name=String(url).split('/').pop();calls.push(name);
+  if(name==='person_ensure_login_email_contact')return Response.json(true);
+  if(calls.filter(c=>c==='mission_christmas_2026_apply').length===1)return Response.json({message:'CONTACT_REQUIRED'},{status:400});
+  return Response.json({ok:true,applications:[{activity_key:'261218-christmas-outreach-am',status:'applied',party_size:1}]});};
+ const r=await spaceWorker.fetch(new Request(endpoint,{method:'POST',headers:{origin:'https://ekodi.kr',authorization:'Bearer fixture-token','content-type':'application/json'},body:JSON.stringify({keys:['261218-christmas-outreach-am'],partySize:1,role:'card',consent:true})}),env);
+ assert.equal(r.status,200);assert.deepEqual(calls,['mission_christmas_2026_apply','person_ensure_login_email_contact','mission_christmas_2026_apply']);
+ }finally{globalThis.fetch=orig}
+});
+test('member gateway still reports CONTACT_REQUIRED when no confirmed login email can be used',async()=>{
+ const orig=globalThis.fetch;const calls=[];
+ try{globalThis.fetch=async (url)=>{const name=String(url).split('/').pop();calls.push(name);
+  if(name==='person_ensure_login_email_contact')return Response.json(false);
+  return Response.json({message:'CONTACT_REQUIRED'},{status:400});};
+ const r=await spaceWorker.fetch(new Request(endpoint,{method:'POST',headers:{origin:'https://ekodi.kr',authorization:'Bearer fixture-token','content-type':'application/json'},body:JSON.stringify({keys:['261218-christmas-outreach-am'],partySize:1,role:'card',consent:true})}),env);
+ assert.equal(r.status,409);assert.equal((await r.json()).error,'CONTACT_REQUIRED');assert.deepEqual(calls,['mission_christmas_2026_apply','person_ensure_login_email_contact']);
+ }finally{globalThis.fetch=orig}
+});
