@@ -97,3 +97,18 @@
 /* 2026-12-19: 비고는 ‘수정’을 누른 동안에만, 승인 대기 줄에 대표자명 */
 .cgma-member:not(.notes-open) .cgma-member-table .note{display:none}
 .cgma-member-pending .rep{flex:0 0 auto;font-weight:700;color:#174837;white-space:nowrap}
+
+/* 2026-12-20: 상가명부 수정 카드(표 폭 안에서 칸이 접혀 내려감)와 명단별 삭제 */
+.cgma-store-table tr.edit>td{white-space:normal;padding:8px 6px}
+.cgma-store .store-edit{position:sticky;left:0;max-width:min(100%,calc(100vw - 32px));display:grid;gap:8px}
+.cgma-store .store-edit-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.cgma-store .store-edit-head span{color:var(--m-muted);font-size:11px}
+.cgma-store .store-edit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 8px}
+.cgma-store .store-edit-grid label{display:grid;gap:2px;font-size:11px;font-weight:700;color:#475467;min-width:0}
+.cgma-store .store-edit-grid label.wide{grid-column:span 2}
+.cgma-store .store-edit-grid input,.cgma-store .store-edit-grid select{box-sizing:border-box;width:100%;min-width:0!important;min-height:30px;padding:2px 7px;font-size:12.5px;font-weight:400;border:1px solid #d0d5dd;border-radius:6px;background:#fff}
+.cgma-store .store-edit-bar{display:flex;gap:6px;align-items:center}.cgma-store .store-edit-bar .grow{flex:1}
+.cgma-store .store-edit-bar button{min-height:32px;padding:0 14px;border:1px solid var(--m-line);border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.cgma-store .store-edit-bar button.ok{background:var(--m-teal);border-color:var(--m-teal);color:#fff}
+.cgma-store button.danger{color:#b42318}.cgma-store button[data-armed="true"]{background:#fee4e2!important;border-color:#f04438!important;color:#b42318!important}
+.cgma-store-table td.manage{white-space:nowrap}
+@media(max-width:560px){.cgma-store .store-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
