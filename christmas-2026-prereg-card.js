@@ -7,8 +7,9 @@ export function renderPreregCard(english=false){
   '<h3 id="xmas-prereg-title">'+t('함께 웃고 나누는 성탄의 하루','A Christmas day to laugh and share together')+'</h3>'+
   '<ol class="xmas-prereg-steps">'+
    step('⛪','11:00',t('성탄축하예배','Christmas worship'),t('에코디교회','EKODI Church'))+
-   step('🍗','15:00',t('축하모임 · 기념식사','Celebration & meal'),t('비비큐 무안청계점','bb.q Muan Cheonggye'))+
-   step('🧩','16:00',t('젠가 놀이마당 · 선물 나눔','Jenga games & gifts'),t('함께 웃는 시간','Time to laugh together'))+
+   // 2026-12-20 소유자 지시: 15:00 축하모임, 16:00 기념식사로 나누고 젠가 놀이마당 문구는 삭제.
+   step('🎉','15:00',t('축하모임','Celebration'),t('비비큐 무안청계점','bb.q Muan Cheonggye'))+
+   step('🍗','16:00',t('기념식사','Celebration meal'),t('비비큐 무안청계점','bb.q Muan Cheonggye'))+
   '</ol>'+
   '<ul class="xmas-prereg-chips">'+
    '<li><span aria-hidden="true">👥</span> '+t('준비 인원 포함 총 50명','50 people in total, incl. helpers')+'</li>'+

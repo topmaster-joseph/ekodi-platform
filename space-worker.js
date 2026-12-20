@@ -411,7 +411,7 @@ async function routeChristmasMemberApplication(request,env){
   const authorization=String(request.headers.get('authorization')||'');
   if(!/^Bearer [^\s]+$/i.test(authorization))return json(env,{ok:false,error:'authentication_required'},401);
   if(env.DATA_ENABLED!=='true'||!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return json(env,{ok:false,error:'application_unavailable'},503);
-  let args={},rpc='mission_christmas_2026_my_applications';
+  let args={},rpc='mission_christmas_2026_my_applications',memberContact='';
   if(request.method==='POST'){
     if(!String(request.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return json(env,{ok:false,error:'invalid_content_type'},415);
     let raw;try{raw=await request.text()}catch{return json(env,{ok:false,error:'invalid_json'},400)}
@@ -422,6 +422,7 @@ async function routeChristmasMemberApplication(request,env){
     if(b.cancel!==true&&b.consent!==true)return json(env,{ok:false,error:'privacy_consent_required'},400);
     if(christmasMainRegistrationClosed(b.keys,b.cancel))return json(env,{ok:false,error:'APPLICATION_CLOSED',reason:'registration_deadline'},409);
     if(b.keys.includes('261225-christmas-cooperation')&&(b.keys.length!==1||(b.cancel!==true&&(typeof b.note!=='string'||b.note.length>500||!/^기관·단체: [^\n]+\n협력 내용: .+/.test(b.note)))))return json(env,{ok:false,error:'invalid_cooperation'},400);
+    memberContact=typeof b.contact==='string'?b.contact.trim().slice(0,254):'';
     rpc='mission_christmas_2026_apply';args={p_keys:[...new Set(b.keys)],p_party_size:b.partySize,p_role:b.role,p_note:String(b.note||'').slice(0,500),p_consent:b.consent===true,p_cancel:b.cancel===true};
   }
   try{
@@ -430,7 +431,9 @@ async function routeChristmasMemberApplication(request,env){
     let data=await upstream.json().catch(()=>null);
     // XMAS-LOGIN-CONTACT-001 (2026-12-20): 로그인한 회원인데 연락처가 비어 있으면, 확인된 로그인 이메일을 본인 연락처로 등록하고 한 번만 다시 신청한다.
     if(!upstream.ok&&rpc==='mission_christmas_2026_apply'&&String(data?.message||'').includes('CONTACT_REQUIRED')){
-      const ensured=await call('person_ensure_login_email_contact',{}).then(r=>r.ok?r.json():false).catch(()=>false);
+      let ensured=await call('person_ensure_login_email_contact',{}).then(r=>r.ok?r.json():false).catch(()=>false);
+      // CHRISTMAS-MEMBER-CONTACT-001: 로그인 이메일을 쓸 수 없으면 회원 양식에서 입력한 연락처 한 칸을 본인 연락처로 저장한다.
+            if(ensured!==true&&memberContact)ensured=await call('person_set_own_contact',{p_contact:memberContact}).then(r=>r.ok?r.json():false).catch(()=>false);
       if(ensured===true){upstream=await call(rpc,args);data=await upstream.json().catch(()=>null);}
     }
     if(!upstream.ok){const message=String(data?.message||'');const known=['CHRISTMAS_AUTH_REQUIRED','APPLICATION_CLOSED','CHRISTMAS_CAPACITY_EXCEEDED','CONTACT_REQUIRED','PRIVACY_CONSENT_REQUIRED'];const code=known.find(k=>message.includes(k));return json(env,{ok:false,error:code||'application_unavailable'},code==='CHRISTMAS_AUTH_REQUIRED'||upstream.status===401?401:code?409:503);}
