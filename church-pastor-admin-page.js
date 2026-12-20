@@ -5,12 +5,12 @@ import { CHURCH_ADMIN_MENU, mountChurchAdminNavigation } from './church-admin-na
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const CHURCH_SLUG='ekodi-church';
-const ALLOWED_SECTIONS=new Set(['overview','people','attendance','worship','care','calendar','ministry','offerings','banking','accounting','receipts','reports','documents','ai','chrome','access']);
+const ALLOWED_SECTIONS=new Set(['overview','attendance','worship','care','calendar','ministry','offerings','banking','accounting','receipts','reports','documents','ai','chrome','access']);
 const CHURCH_SECTION_CAPABILITY=Object.freeze({overview:TENANT_ADMIN_CAPABILITIES.dashboard,people:TENANT_ADMIN_CAPABILITIES.people,attendance:TENANT_ADMIN_CAPABILITIES.attendance,worship:TENANT_ADMIN_CAPABILITIES.worship,care:TENANT_ADMIN_CAPABILITIES.care,calendar:TENANT_ADMIN_CAPABILITIES.calendar,ministry:TENANT_ADMIN_CAPABILITIES.ministry,offerings:TENANT_ADMIN_CAPABILITIES.offerings,banking:TENANT_ADMIN_CAPABILITIES.financeManage,accounting:TENANT_ADMIN_CAPABILITIES.financeManage,receipts:TENANT_ADMIN_CAPABILITIES.receipts,reports:TENANT_ADMIN_CAPABILITIES.reports,documents:TENANT_ADMIN_CAPABILITIES.reports,ai:TENANT_ADMIN_CAPABILITIES.ai,chrome:TENANT_ADMIN_CAPABILITIES.site,access:TENANT_ADMIN_CAPABILITIES.access});
 export function churchPastorCanAccess(role,section){const policy=tenantAdminPolicySnapshot();const allowed=policy.roleCapabilities[String(role||'').trim().toLowerCase()]||[];const capability=CHURCH_SECTION_CAPABILITY[String(section||'overview').toLowerCase()];return Boolean(capability&&(allowed.includes('*')||allowed.includes(capability)));}
 export function churchPastorSectionsForRole(role){return [...ALLOWED_SECTIONS].filter(section=>churchPastorCanAccess(role,section));}
 
-const CHURCH_DETAIL_ROUTE_SECTIONS=new Set(['people','attendance','worship','care','calendar','ministry','offerings','banking','accounting','receipts','reports','documents','ai','chrome']);
+const CHURCH_DETAIL_ROUTE_SECTIONS=new Set(['attendance','worship','care','calendar','ministry','offerings','banking','accounting','receipts','reports','documents','ai','chrome']);
 // 주일모임 편집은 교회 마이페이지의 예배준비실 한 곳에서만 합니다(중복 화면 제거, 2026-12-07).
 // 예전 관리자 주소는 같은 권한(church tenant_admin)으로 지키는 예배준비실로 옮겨 갑니다.
 export const CHURCH_WORSHIP_EDITOR_PATH='/ekodichurch/my/?tab=prep';
@@ -47,7 +47,6 @@ function pastorClient(POLICY){
 
   const meta={
     overview:['교회 현황','다음 예배·새가족·돌봄 후속 등 지금 확인할 교회 현황을 한눈에 봅니다.'],
-    people:['교적 · 가정','교인의 교적카드·가정·신급·직분·변동이력을 관리합니다.'],
     attendance:['개인별 출결현황','교인별 출석·지각·온라인·결석·인정결석을 기록하고 기간별 현황을 확인합니다.'],
     worship:['예배 · 말씀','예배 일정, 본문, 설교 준비와 진행 상태를 관리합니다.'],
     care:['돌봄 · 후속','심방·연락·기도 후속을 권한 안에서 안전하게 관리합니다.'],
@@ -147,111 +146,8 @@ function pastorClient(POLICY){
     renderNav(staff.role);publishTenantContext();return staff;}
   function staffCards(){return [card('운영공간','에코디교회','church tenant'),card('내 권한',roleLabel[staff?.role]||staff?.role||'-','least privilege')];}
   async function overview(){state('확인 중');const [members,newcomers,care,services]=await Promise.all([count('church_members','church_slug=eq.ekodi-church&status=eq.active'),count('church_members','church_slug=eq.ekodi-church&status=eq.newcomer'),count('church_care_tasks','church_slug=eq.ekodi-church&status=in.(open,in_progress)'),rest('church_services','church_slug=eq.ekodi-church&select=id,service_date,title,scripture,sermon_title,status&order=service_date.asc&limit=5')]);$('summaryCards').innerHTML=[card('활동 교인',fmt(members),'실제 등록 기준'),card('새가족',fmt(newcomers),'후속 연결 확인'),card('돌봄 후속',fmt(care),'열린 과제'),card('예배 준비',fmt(services.length),'최근/예정 기록'),card('내 권한',roleLabel[staff.role]||staff.role,'교회 로컬 권한')].join('');$('mainPanel').innerHTML=`<h2>교회 현황</h2><div class="service-list"><div class="service-row"><div><strong>사람이 숫자보다 앞섭니다</strong><p>새가족·돌봄·예배 준비에서 다음 행동이 필요한 사람을 먼저 확인합니다.</p></div><div class="actions"><a href="${base}/people">새가족 보기</a><a href="${base}/care">돌봄 보기</a></div></div>${services.length?services.map(s=>`<div class="service-row"><div><strong>${esc(s.title||'예배')}</strong><p>${esc(s.service_date||'')} · ${esc(s.scripture||'본문 미정')} · ${esc(s.sermon_title||'설교제목 미정')}</p></div><span class="tag ${s.status==='ready'?'live':''}">${esc(s.status||'draft')}</span></div>`).join(''):'<p class="empty">등록된 예배 기록이 없습니다.</p>'}</div>`;state('운영');}
-  // 교적부: 교인 기본정보·가정·신급·직분·변동이력을 교적카드로 관리한다.
-  // 데이터는 church-pastor-api(church_registry)만 경유하며, 열람·수정은 서버에서 감사기록된다.
-  const REG_STATUS={active:'등록',newcomer:'새가족',inactive:'비활동',transferred:'이명(전출)',deceased:'별세'};
-  const REG_BAPTISM={none:'없음',infant:'유아세례',catechumen:'학습',confirmed:'입교',baptized:'세례'};
-  const REG_ROLE={head:'가구주',spouse:'배우자',child:'자녀',parent:'부모',sibling:'형제자매',other:'기타'};
-  const REG_EVENT={registered:'등록',newcomer:'새가족',baptism:'세례·신급',office:'직분',transfer_in:'전입',transfer_out:'전출(이명)',deceased:'별세',status_change:'상태변경',info_update:'정보수정',other:'기타'};
-  const REG_OFFICES=['성도','서리집사','안수집사','권사','장로','전도사','강도사','목사','사모','기타'];
-  const opts=(map,cur,blank)=>(blank?`<option value="">${esc(blank)}</option>`:'')+Object.entries(map).map(([k,v])=>`<option value="${esc(k)}"${k===(cur??'')?' selected':''}>${esc(v)}</option>`).join('');
-  const ageOf=d=>{if(!d)return '';const b=new Date(d+'T00:00:00+09:00'),n=new Date(Date.now()+9*36e5);let a=n.getUTCFullYear()-b.getUTCFullYear();if(n.getUTCMonth()<b.getUTCMonth()||(n.getUTCMonth()===b.getUTCMonth()&&n.getUTCDate()<b.getUTCDate()))a--;return a>=0?a+'세':'';};
-  let regFilter={q:'',status:''};
-  function registryForm(m={}){
-    const v=k=>esc(m[k]??'');
-    return `<form id="registryForm" class="trade-form" data-member-id="${esc(m.id||'')}">
-<h3>${m.id?'교적 수정':'새 교인 교적 등록'}</h3>
-<fieldset class="trade-grid"><legend>기본정보</legend>
-<label>이름<input name="full_name" required maxlength="80" value="${v('full_name')}"></label>
-<label>부르는 이름<input name="preferred_name" maxlength="80" value="${v('preferred_name')}"></label>
-<label>성별<select name="gender">${opts({male:'남',female:'여'},m.gender,'선택 안 함')}</select></label>
-<label>생년월일<input name="birth_date" type="date" value="${v('birth_date')}"></label>
-<label>양력/음력<select name="birth_calendar">${opts({solar:'양력',lunar:'음력'},m.birth_calendar||'solar')}</select></label>
-<label>휴대폰<input name="phone" maxlength="40" inputmode="tel" value="${v('phone')}"></label>
-<label>이메일<input name="email" type="email" maxlength="254" value="${v('email')}"></label>
-<label>주소<input name="address" maxlength="300" value="${v('address')}"></label>
-<label>직업<input name="occupation" maxlength="80" value="${v('occupation')}"></label>
-</fieldset>
-<fieldset class="trade-grid"><legend>가정</legend>
-<label>가정(가구) 이름<input name="household_name" maxlength="120" placeholder="예: 홍길동 가정" value="${v('household_name')}"></label>
-<label>가정 내 관계<select name="household_role">${opts(REG_ROLE,m.household_role,'선택')}</select></label>
-</fieldset>
-<fieldset class="trade-grid"><legend>신앙·교회</legend>
-<label>교적 상태<select name="status">${opts(REG_STATUS,m.status||'newcomer')}</select></label>
-<label>등록일<input name="joined_on" type="date" value="${v('joined_on')||esc(m.id?'':kstDate())}"></label>
-<label>직분<input name="church_office" maxlength="40" list="registryOffices" value="${v('church_office')}"></label>
-<label>신급<select name="baptism_status">${opts(REG_BAPTISM,m.baptism_status||'none')}</select></label>
-<label>세례일<input name="baptism_date" type="date" value="${v('baptism_date')}"></label>
-<label>세례받은 교회<input name="baptism_church" maxlength="120" value="${v('baptism_church')}"></label>
-<label>이전 교회<input name="previous_church" maxlength="120" value="${v('previous_church')}"></label>
-<label>인도자<input name="referrer" maxlength="80" value="${v('referrer')}"></label>
-<label>전출·별세일<input name="left_on" type="date" value="${v('left_on')}"></label>
-</fieldset>
-<label class="wide">교적 비고<textarea name="registry_note" maxlength="1000" rows="3" placeholder="상담 내용·건강정보·주민번호는 적지 않습니다.">${v('registry_note')}</textarea></label>
-<datalist id="registryOffices">${REG_OFFICES.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
-<div class="actions"><button class="button primary" type="submit">${m.id?'교적 저장':'교적 등록'}</button>${m.id?'<button class="button" type="button" data-registry-cancel>닫기</button>':''}</div>
-<p id="registryFlash" class="trade-flash" role="status"></p></form>`;
-  }
-  function bindRegistryForm(onSaved){
-    const f=$('registryForm');if(!f)return;
-    f.onsubmit=async e=>{e.preventDefault();const flash=$('registryFlash');
-      const body=Object.fromEntries(new FormData(f));const id=f.dataset.memberId;
-      try{state('저장 중');flash.textContent='저장 중…';
-        const saved=await rest('church_registry',id?'id='+encodeURIComponent(id):'',{method:id?'PATCH':'POST',body});
-        flash.textContent='저장했습니다.';await onSaved(saved?.[0]?.id||id);
-      }catch(err){flash.textContent='저장 실패: '+({NAME_REQUIRED:'이름을 입력해 주세요.',INVALID_DATE:'날짜 형식을 확인해 주세요.',INVALID_EMAIL:'이메일 형식을 확인해 주세요.',ROLE_NOT_ALLOWED:'교적 수정 권한이 없습니다.'}[err.code||err.message]||err.message);state('확인 필요');}};
-    const c=f.querySelector('[data-registry-cancel]');if(c)c.onclick=()=>{$('registryDetail').replaceChildren();};
-  }
-  function printRegistryCard(m,events,household){
-    // 관리자 화면 CSP(script/style 'self')를 지키기 위해 팝업 대신 같은 페이지에서 인쇄용 시트만 출력한다.
-    const row=(k,v)=>`<tr><th>${esc(k)}</th><td>${esc(v||'')}</td></tr>`;
-    document.getElementById('registryPrintSheet')?.remove();
-    const sheet=document.createElement('section');sheet.id='registryPrintSheet';sheet.className='registry-print-sheet';
-    sheet.innerHTML=`<h1>에코디교회 교적카드</h1><p>출력일 ${esc(kstDate())} · 교회 내부용 개인정보 문서입니다. 보관 후 파기 관리하세요.</p>
-<table>${row('이름',m.full_name+(m.preferred_name?' ('+m.preferred_name+')':''))}${row('성별',{male:'남',female:'여'}[m.gender])}${row('생년월일',m.birth_date?(m.birth_date+' ('+(m.birth_calendar==='lunar'?'음력':'양력')+') '+ageOf(m.birth_date)):'')}${row('연락처',[m.phone,m.email].filter(Boolean).join(' / '))}${row('주소',m.address)}${row('직업',m.occupation)}${row('가정',[m.household_name,REG_ROLE[m.household_role]].filter(Boolean).join(' · '))}${row('교적 상태',REG_STATUS[m.status])}${row('등록일',m.joined_on)}${row('직분',m.church_office)}${row('신급',[REG_BAPTISM[m.baptism_status],m.baptism_date,m.baptism_church].filter(Boolean).join(' · '))}${row('이전 교회',m.previous_church)}${row('인도자',m.referrer)}${row('전출·별세일',m.left_on)}${row('비고',m.registry_note)}</table>
-<h2>가족</h2><table>${household.length?household.map(h=>row(REG_ROLE[h.household_role]||'가족',h.full_name+(h.birth_date?' · '+h.birth_date:''))).join(''):row('-','등록된 가족 없음')}</table>
-<h2>변동이력</h2><table>${events.length?events.map(e=>row(e.event_date,(REG_EVENT[e.event_type]||e.event_type)+(e.summary?' — '+e.summary:''))).join(''):row('-','이력 없음')}</table>`;
-    document.body.append(sheet);document.documentElement.classList.add('registry-printing');
-    const done=()=>{document.documentElement.classList.remove('registry-printing');sheet.remove();window.removeEventListener('afterprint',done);};
-    window.addEventListener('afterprint',done);window.print();
-  }
-  async function registryDetail(id){
-    const root=$('registryDetail');if(!root)return;
-    root.innerHTML='<p class="empty">교적카드를 불러오는 중입니다.</p>';
-    let data;try{data=await rest('church_registry','id='+encodeURIComponent(id));}catch(err){root.innerHTML=`<p class="empty">교적카드를 열지 못했습니다: ${esc(err.message)}</p>`;return;}
-    const m=data?.member||{},events=data?.events||[],household=data?.household||[];
-    const facts=[['상태',REG_STATUS[m.status]||m.status],['직분',m.church_office||'-'],['신급',REG_BAPTISM[m.baptism_status]||'-'],['생년월일',m.birth_date?m.birth_date+' '+ageOf(m.birth_date):'-'],['등록일',m.joined_on||'-'],['가정',[m.household_name,REG_ROLE[m.household_role]].filter(Boolean).join(' · ')||'-'],['연락처',m.phone||m.email||'-'],['주소',m.address||'-']];
-    const evForm=canWrite()?`<form id="registryEventForm" class="trade-form"><div class="trade-grid"><label>구분<select name="event_type">${opts(REG_EVENT,'other')}</select></label><label>일자<input name="event_date" type="date" value="${esc(kstDate())}"></label><label>내용<input name="summary" maxlength="300" placeholder="예: 새가족 교육 수료"></label></div><div class="actions"><button class="button" type="submit">이력 추가</button></div><p id="registryEventFlash" class="trade-flash" role="status"></p></form>`:'';
-    root.innerHTML=`<section class="registry-card" aria-label="${esc(m.full_name)} 교적카드"><div class="actions registry-card-head"><h3>${esc(m.full_name)}${m.preferred_name?` <small>(${esc(m.preferred_name)})</small>`:''} 교적카드</h3><span><button class="button" type="button" id="registryPrint">교적카드 인쇄</button></span></div>
-<div class="table-wrap"><table><tbody>${facts.map(([k,v])=>`<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
-<h4>가족 (${fmt(household.length)})</h4>${household.length?`<ul>${household.map(h=>`<li><button type="button" class="linklike" data-registry-open="${esc(h.id)}">${esc(h.full_name)}</button> · ${esc(REG_ROLE[h.household_role]||'관계 미정')} · ${esc(REG_STATUS[h.status]||h.status)}</li>`).join('')}</ul>`:'<p class="empty">같은 가정 이름으로 등록된 가족이 없습니다.</p>'}
-<h4>변동이력</h4>${events.length?`<div class="table-wrap"><table><thead><tr><th>일자</th><th>구분</th><th>내용</th></tr></thead><tbody>${events.map(e=>`<tr><td>${esc(e.event_date)}</td><td>${esc(REG_EVENT[e.event_type]||e.event_type)}</td><td>${esc(e.summary||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">변동이력이 없습니다.</p>'}
-${evForm}${canWrite()?registryForm(m):''}</section>`;
-    $('registryPrint').onclick=()=>printRegistryCard(m,events,household);
-    root.querySelectorAll('[data-registry-open]').forEach(b=>b.onclick=()=>registryDetail(b.dataset.registryOpen));
-    const ef=$('registryEventForm');if(ef)ef.onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(ef));body.member_id=m.id;try{await rest('church_registry_events','',{method:'POST',body});await registryDetail(m.id);}catch(err){$('registryEventFlash').textContent='이력 저장 실패: '+err.message;}};
-    bindRegistryForm(async savedId=>{await people(savedId);});
-    root.scrollIntoView({behavior:'smooth',block:'start'});
-  }
-  async function people(openId){
-    state('불러오는 중');
-    let all;
-    try{all=await rest('church_registry','limit=1000');}
-    catch(err){if(err.status===403){$('summaryCards').innerHTML=staffCards().join('');$('mainPanel').innerHTML='<h2>교적부 보호</h2><p class="empty">교적(개인정보)은 담임목회자·목회자·돌봄 담당·운영 담당에게만 표시합니다.</p>';return state('권한 제한');}throw err;}
-    const count=s=>all.filter(r=>r.status===s).length;
-    $('summaryCards').innerHTML=[card('전체 교적',fmt(all.length),'이명·별세 포함'),card('등록',fmt(count('active')),'현재 출석 교인'),card('새가족',fmt(count('newcomer')),'정착 후속'),card('비활동·이명·별세',fmt(count('inactive')+count('transferred')+count('deceased')),'교적 보존'),card('가정',fmt(new Set(all.map(r=>r.household_name).filter(Boolean)).size),'가정 이름 기준')].join('');
-    const q=regFilter.q.trim().toLowerCase();
-    const rows=all.filter(r=>(!regFilter.status||r.status===regFilter.status)&&(!q||[r.full_name,r.preferred_name,r.household_name,r.phone,r.church_office,r.address].some(x=>String(x||'').toLowerCase().includes(q))));
-    const table=rows.length?`<div class="table-wrap"><table><thead><tr><th>이름</th><th>직분</th><th>가정</th><th>연락처</th><th>신급</th><th>등록일</th><th>상태</th><th>교적카드</th></tr></thead><tbody>${rows.map(r=>`<tr><td><strong>${esc(r.full_name)}</strong>${r.birth_date?`<br><small>${esc(ageOf(r.birth_date))}${r.gender?' · '+({male:'남',female:'여'}[r.gender]):''}</small>`:''}</td><td>${esc(r.church_office||'-')}</td><td>${esc(r.household_name||'-')}${r.household_role?`<br><small>${esc(REG_ROLE[r.household_role]||'')}</small>`:''}</td><td>${esc(r.phone||r.email||'-')}</td><td>${esc(REG_BAPTISM[r.baptism_status]||'-')}</td><td>${esc(r.joined_on||'-')}</td><td><span class="tag ${r.status==='active'?'live':r.status==='newcomer'?'warn':''}">${esc(REG_STATUS[r.status]||r.status)}</span></td><td><button type="button" data-registry-open="${esc(r.id)}">열기</button></td></tr>`).join('')}</tbody></table></div>`:`<p class="empty">${all.length?'조건에 맞는 교인이 없습니다.':'아직 등록된 교적이 없습니다. 아래에서 첫 교인을 등록하세요.'}</p>`;
-    $('mainPanel').innerHTML=`<h2>교적부</h2><p class="registry-stats">전체 <strong>${fmt(all.length)}</strong> · 등록 <strong>${fmt(count('active'))}</strong> · 새가족 <strong>${fmt(count('newcomer'))}</strong> · 비활동·이명·별세 <strong>${fmt(count('inactive')+count('transferred')+count('deceased'))}</strong> · 가정 <strong>${fmt(new Set(all.map(r=>r.household_name).filter(Boolean)).size)}</strong></p><p class="empty">교적은 교회 내부 개인정보입니다. 열람·수정은 담당자 계정별로 기록되며, 주민등록번호·건강·상담 내용은 저장하지 않습니다.</p>
-<form id="registrySearch" class="trade-form" role="search"><div class="trade-grid"><label>검색<input name="q" value="${esc(regFilter.q)}" placeholder="이름·가정·직분·연락처"></label><label>상태<select name="status">${opts(REG_STATUS,regFilter.status,'전체')}</select></label></div><div class="actions"><button class="button" type="submit">찾기</button>${canWrite()?'<button class="button primary" type="button" id="registryNew">새 교인 등록</button>':''}</div></form>
-<p class="empty">${fmt(rows.length)}명 표시</p>${table}<div id="registryDetail"></div>`;
-    $('registrySearch').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);regFilter={q:String(f.get('q')||''),status:String(f.get('status')||'')};people();};
-    const nb=$('registryNew');if(nb)nb.onclick=()=>{$('registryDetail').innerHTML=registryForm({});bindRegistryForm(async id=>{await people(id);});$('registryDetail').scrollIntoView({behavior:'smooth'});};
-    $('mainPanel').querySelectorAll('[data-registry-open]').forEach(b=>b.onclick=()=>registryDetail(b.dataset.registryOpen));
-    state('운영');
-    if(openId)await registryDetail(openId);
-  }
+  // CHURCH-REGISTRY-UI-REMOVAL-001 (2026-12-20 소유자 지시): 「교적 · 가정」 화면·메뉴는 삭제했다.
+  // 교인명부는 사이트관리 「원장 › 교인명부」(구글시트 원장), 예배위원은 「예배위원」 탭에서 관리한다.
 
   // Deterministic, auditable first stage of the EKODI AI command flow.
   // External model generation and YouTube scheduling must be confirmed by their own backend receipts.
@@ -552,7 +448,7 @@ ${evForm}${canWrite()?registryForm(m):''}</section>`;
   }
   function ai(){ $('summaryCards').innerHTML=[...staffCards(),card('AI 범위','보조','최종 판단은 목회자'),card('기밀 데이터','자동 공유 안 함','명시적 범위만')].join('');$('mainPanel').innerHTML='<h2>AI 목회비서</h2><div class="service-list"><div class="service-row"><div><strong>말씀 준비</strong><p>설교 아카이브 검색, 본문·주제 연결, 초안 정리</p></div><span class="tag">2차 연결</span></div><div class="service-row"><div><strong>돌봄 후속</strong><p>방문·연락 후 다음 행동 제안. 상담 전문은 기본 AI 입력에서 제외</p></div><span class="tag">보호 설계</span></div><div class="service-row"><div><strong>공지 · 소통</strong><p>예배·행사 데이터를 바탕으로 공지문 초안 생성</p></div><span class="tag">2차 연결</span></div></div>';state('정책 준비'); }
   async function access(){const rows=staff.role==='senior_pastor'?await rest('church_staff','church_slug=eq.ekodi-church&select=id,email,display_name,role,active,created_at&order=created_at.asc'):[];$('summaryCards').innerHTML=[...staffCards(),card('권한 원칙','최소권한','교회 로컬'),card('감사','민감 작업 기록','audit-ready')].join('');$('mainPanel').innerHTML=`<h2>사용자 · 권한</h2><p class="empty">교회 담당자(목회·돌봄·재정)의 역할입니다. 돌봄 데이터와 재정 상세는 각각 허용된 역할에게만 표시합니다.</p>${staff.role==='senior_pastor'?(rows.length?`<div class="table-wrap"><table><thead><tr><th>이름</th><th>이메일</th><th>역할</th><th>상태</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.display_name||'-')}</td><td>${esc(r.email||'-')}</td><td>${esc(roleLabel[r.role]||r.role)}</td><td><span class="tag ${r.active?'live':'warn'}">${r.active?'활성':'중지'}</span></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">등록된 담당자가 없습니다.</p>'):'<p class="empty">전체 담당자 목록은 담임목회자에게만 표시합니다.</p>'}<div class="service-row"><div><strong>채널·문서·사이트 설정 권한</strong><p>공통메뉴를 다른 담당자에게 맡길 때 이메일과 권한 등급을 등록합니다.</p></div><a class="button" href="/ekodichurch/admin/members">권한 등록</a></div>`;state('권한 확인');}
-  async function render(){try{if(!session)return loginPanel();state('권한 확인 중');if(!(await loadStaff()))return deniedPanel();if(!canSection(section))return permissionPanel();if(section==='people')return people();if(section==='attendance')return attendance();if(section==='worship')return worship();if(section==='care')return care();if(section==='calendar')return calendar();if(section==='ministry')return ministry();if(section==='offerings')return offerings();if(section==='banking')return banking();if(section==='accounting')return accounting();if(section==='receipts')return receipts();if(section==='reports')return reports();if(section==='documents')return documents();if(section==='ai')return ai();if(section==='chrome')return chrome();if(section==='access')return access();return overview();}catch(err){if(err.status===401){clear();return loginPanel();}const schemaMissing=['42P01','PGRST205'].includes(err.code)||String(err.message).includes('church_');$('summaryCards').innerHTML=[card('상태','확인 필요','실패를 성공으로 표시하지 않음')].join('');$('mainPanel').innerHTML=`<h2>${schemaMissing?'목회 데이터 기반 준비 필요':'데이터를 불러오지 못했습니다'}</h2><p class="empty">${esc(err.message)}</p>`;state('확인 필요');}}
+  async function render(){try{if(!session)return loginPanel();state('권한 확인 중');if(!(await loadStaff()))return deniedPanel();if(!canSection(section))return permissionPanel();if(section==='attendance')return attendance();if(section==='worship')return worship();if(section==='care')return care();if(section==='calendar')return calendar();if(section==='ministry')return ministry();if(section==='offerings')return offerings();if(section==='banking')return banking();if(section==='accounting')return accounting();if(section==='receipts')return receipts();if(section==='reports')return reports();if(section==='documents')return documents();if(section==='ai')return ai();if(section==='chrome')return chrome();if(section==='access')return access();return overview();}catch(err){if(err.status===401){clear();return loginPanel();}const schemaMissing=['42P01','PGRST205'].includes(err.code)||String(err.message).includes('church_');$('summaryCards').innerHTML=[card('상태','확인 필요','실패를 성공으로 표시하지 않음')].join('');$('mainPanel').innerHTML=`<h2>${schemaMissing?'목회 데이터 기반 준비 필요':'데이터를 불러오지 못했습니다'}</h2><p class="empty">${esc(err.message)}</p>`;state('확인 필요');}}
   async function boot(){setHeader();try{session=await consumeHandoff()||await validSession();}catch{session=null;}await render();}
   // 교회 전용 화면 전환은 전체 페이지를 다시 불러오지 않는다: 왼쪽 메뉴·상단 탭은 유지하고 오른쪽 패널만 바꾼다.
   async function go(next){section=next;setHeader();await render();}
