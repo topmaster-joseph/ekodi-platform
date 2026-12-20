@@ -279,7 +279,7 @@
 
   async function renderMy(view){
     const m = MB();
-    view.innerHTML = `<div class="gb-panel"><h2>${esc(t('myTitle'))}</h2><p class="sub">${esc(t('mySub'))}</p><div id="gb-my"></div><div id="gb-staff"></div></div>`;
+    view.innerHTML = `<div class="gb-panel"><h2>${esc(t('myTitle'))}</h2><p class="sub">${esc(t('mySub'))}</p><div id="gb-my"></div></div>`;
     const host = $('#gb-my');
     if(!m || !m.session()){ host.innerHTML = loginBlock(m); return; }
     const [reqs, partner] = await Promise.all([m.myRequests().catch(() => []), m.myPartner().catch(() => null)]);
@@ -305,10 +305,23 @@
     const q = new URLSearchParams({ site:'gongbang', amount:String(amt), title:`에코디공방 ${String(r.item || '').slice(0, 30)} ${r.quantity}개 (${no})` });
     return ` <a class="gb-btn gb-small" data-pay-link="${esc(r.id)}" href="/ekodipay/link/admin?${esc(q.toString())}">${esc(t('payLink'))} · ${esc(fmt(amt))}${esc(t('won'))}</a>`;
   }
+  // MYPAGE-MEMBER-ONLY-001 (2026-12-20 소유자 지시): 「내 공방」(마이페이지)에는 내 의뢰·내 파트너 신청만 둔다.
+  // 담당자 관리·공방 담당자 지정은 공통 마이페이지 탭의 「사이트관리」 안에서만 보인다(권한은 서버가 다시 확인).
+  async function staffHost(){
+    for(let i = 0; i < 40; i++){
+      const panel = document.querySelector('[data-ekodi-mypage-panel="site"]');
+      if(panel){ let box = panel.querySelector('#gb-staff'); if(!box){ box = document.createElement('div'); box.id = 'gb-staff'; panel.prepend(box); } return box; }
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+    return null;
+  }
   async function renderStaff(m){
-    const box = $('#gb-staff'); if(!box) return;
     const [reqs, partners] = await Promise.all([m.adminList('requests'), m.adminList('partners')]);
-    if(!Array.isArray(reqs) && !Array.isArray(partners)) return; // not a platform admin
+    if(!Array.isArray(reqs) && !Array.isArray(partners)) return; // not Gongbang staff / platform admin
+    const box = await staffHost(); if(!box) return;
+    // 공방 담당자(사이트 관리자가 아닌 업무 담당)도 「사이트관리」 탭에서 담당 업무를 보도록 탭을 연다.
+    const siteTab = document.getElementById('ekodi-mypage-tab-site');
+    if(siteTab && siteTab.hidden){ siteTab.hidden = false; siteTab.style.removeProperty('display'); }
     const opt = (kind, cur) => m.STAFF_STATUS[kind].map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(stLabel(v))}</option>`).join('');
     const row = (kind, r, title, sub) => `<li class="gb-item" data-staff-kind="${kind}" data-staff-id="${esc(r.id)}"${String(r.idea || '').startsWith('[EKODI 점검]') ? ' data-staff-test="1"' : ''}><div><b>${title}</b><span class="gb-badge">${esc(stLabel(r.status))}</span></div><small>${sub}</small>
       <div class="gb-staff-edit"><select data-k="${kind}" data-id="${esc(r.id)}">${opt(kind, r.status)}</select><textarea maxlength="1000" rows="2" data-note="${esc(r.id)}">${esc(r.staff_note || '')}</textarea>
