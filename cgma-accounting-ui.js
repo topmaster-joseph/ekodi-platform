@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261220-summary';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261220-basiswide';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
   // 잔액 부호: 수입은 '들어온 돈 − 예산'(더 걷히면 +), 지출은 '예산 − 쓴 돈'(더 쓰면 −). 음수는 빨간색.
@@ -28,7 +28,8 @@ function installStyle() {
   document.head.append(link);
 }
 
-export async function mountCgmaAccounting({ root, getToken, state = () => {}, summaryRoot = null }) {
+// viewAs:'member' — 2026-12-20 회장 요청: 마이페이지(회원 화면)에서는 관리자라도 수정·추가·삭제·설정 없이 회원 화면만. 관리는 사이트관리·플랫폼관리에서.
+export async function mountCgmaAccounting({ root, getToken, state = () => {}, summaryRoot = null, viewAs = 'auto' }) {
   if (!root || typeof getToken !== 'function') throw new Error('CGMA_ACCOUNTING_CONTEXT_REQUIRED');
   installStyle();
   // 첫 화면: 주소의 ?tab= 이 있으면 그 탭, 없으면 총무는 세부내역(입력·수정), 회원은 총괄표.
@@ -43,7 +44,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   // 표 안 입력줄의 작성 중 값: 검색·필터로 표를 다시 그려도 입력한 내용이 사라지지 않게 보관한다.
   let newDraft = {}, editDraft = {};
   const $ = selector => root.querySelector(selector);
-  const isManager = () => data?.role === 'manager';
+  const isManager = () => viewAs !== 'member' && data?.role === 'manager';
 
   async function request(path = '', options = {}) {
     const token = await getToken();
@@ -344,7 +345,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     try {
       data = await request();
       year = data.year;
-      if (!tab) tab = TABS.some(([key]) => key === requestedTab) ? requestedTab : (isManager() ? 'ledger' : 'budget');
+      // 2026-12-19 회장 요청: 연도별 수입·지출 첫 화면은 누구나 총괄표.
+      if (!tab) tab = TABS.some(([key]) => key === requestedTab) ? requestedTab : 'budget';
       if (!isManager() && ['audit', 'settings'].includes(tab)) tab = 'budget';
       if (editing) editing = data.entries.find(entry => entry.id === editing.id) || null;
       if (!editing) editDraft = {};

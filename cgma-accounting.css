@@ -315,3 +315,10 @@
 .cgma-acc-receipt-actions button{min-height:38px;padding:0 12px;border-radius:8px}
 @media print{.cgma-acc-receipt-btn,.cgma-acc-receipts-row{display:none!important}}
 
+
+/* 2026-12-20 회장 요청: 총괄표 산출근거를 더 길게 — PC에서는 표를 가로 가득, 남는 폭을 산출근거 칸에 준다. */
+@media (min-width:601px){
+  .cgma-acc table.summary.with-basis{width:100%!important}
+  .cgma-acc table.summary.with-basis th.basis-head{width:48%}
+  .cgma-acc table.summary.with-basis td.basis{min-width:280px;max-width:none!important}
+}

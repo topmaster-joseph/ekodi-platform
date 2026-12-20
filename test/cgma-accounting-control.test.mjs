@@ -270,7 +270,9 @@ test('next-year carry follows later changes to the prior year', async () => {
 
 test('managers land on the ledger entry view; ?tab= overrides', () => {
   const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /isManager\(\) \? 'ledger' : 'budget'/);
+  // 2026-12-20 회장 요청: 첫 화면은 누구나 총괄표
+  assert.match(ui, /requestedTab : 'budget';/);
+  assert.doesNotMatch(ui, /isManager\(\) \? 'ledger' : 'budget'/);
   assert.match(ui, /searchParams\.get\('tab'\)/);
   assert.match(ui, /cgmaAccPublicForm/);
 });
@@ -769,4 +771,15 @@ test('2026-12-19 탭: 총괄표 · 세부내역 · 통장현황 · 설정 · 변
   assert.deepEqual([...tabs.matchAll(/\['(\w+)','([^']+)'/g)].map(m => m[2]), ['총괄표', '세부내역', '통장현황', '설정', '변경이력']);
   assert.doesNotMatch(tabs, /예산 대비 집행/);
   assert.match(tabs, /\['settings','설정', true\], \['audit','변경이력', true\]/, '설정·변경이력은 여전히 관리자만');
+});
+
+// 2026-12-20 회장 요청: 마이페이지(회원 화면)에서는 관리자도 관리 기능 없이 회원 화면만.
+test('2026-12-20 member pages mount the accounting module as member view even for managers', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8');
+  const member = readFileSync(new URL('../cgma-accounting-member.js', import.meta.url), 'utf8');
+  assert.match(ui, /viewAs = 'auto' \}\) \{/);
+  assert.match(ui, /const isManager = \(\) => viewAs !== 'member' && data\?\.role === 'manager';/);
+  assert.match(member, /viewAs: 'member'/);
+  const admin = readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(admin, /viewAs: ?'member'/, '사이트관리는 관리 화면 그대로');
 });
