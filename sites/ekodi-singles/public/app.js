@@ -465,7 +465,6 @@ async function showSubscription(h){
   },'primary'));
   h.append(box2);
  }
- const adminLink=text('a','운영자 입금내역 관리 →','outline');adminLink.href='/singles/admin';h.append(adminLink);
 }
 // ── 유료회원 모델(2026-10-28) ──────────────────────────────
 async function loadPricing(){
