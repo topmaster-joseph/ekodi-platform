@@ -112,3 +112,17 @@
 .cgma-store button.danger{color:#b42318}.cgma-store button[data-armed="true"]{background:#fee4e2!important;border-color:#f04438!important;color:#b42318!important}
 .cgma-store-table td.manage{white-space:nowrap}
 @media(max-width:560px){.cgma-store .store-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* 2026-12-20 회장 요청: 상가명부 목록은 가로 스크롤 없이 — 핵심 칸만, 고정 폭·말줄임, 자세한 내용은 ✎ 카드 */
+.cgma-store .table-wrap{overflow-x:visible}
+.cgma-store-table.compact{table-layout:fixed;width:100%}
+.cgma-store-table.compact col.c-no{width:42px}.cgma-store-table.compact col.c-status{width:150px}.cgma-store-table.compact col.c-rep{width:84px}
+.cgma-store-table.compact col.c-phone{width:122px}.cgma-store-table.compact col.c-category{width:96px}.cgma-store-table.compact col.c-manage{width:82px}
+.cgma-store-table.compact td,.cgma-store-table.compact th{overflow:hidden;text-overflow:ellipsis}
+.cgma-store-table.compact tr.edit>td{overflow:visible}
+.cgma-store-table.compact td.manage{overflow:visible;padding-left:2px;padding-right:2px;text-align:right}.cgma-store-table.compact td.manage button{padding:0 6px;margin-left:2px;min-width:30px}
+.cgma-store-table.compact .mno{color:var(--m-muted);font-size:11px}
+.cgma-store-table.compact .memo-dot{color:#b54708;font-weight:900}
+@media(max-width:640px){.cgma-store-table.compact col.c-no,.cgma-store-table.compact col.c-category{width:0}.cgma-store-table.compact th.no,.cgma-store-table.compact td.no,.cgma-store-table.compact th.c-category,.cgma-store-table.compact td.c-category,.cgma-store-table.compact th.c-rep,.cgma-store-table.compact td.c-rep{padding:0!important;font-size:0;color:transparent}
+.cgma-store-table.compact col.c-status{width:76px}.cgma-store-table.compact col.c-rep{width:0}.cgma-store-table.compact col.c-phone{width:100px}.cgma-store-table.compact col.c-manage{width:74px}
+.cgma-store-table.compact .st{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.cgma-store-table.compact .mno{display:none}}

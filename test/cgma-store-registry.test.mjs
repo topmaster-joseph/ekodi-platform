@@ -58,10 +58,21 @@ test('2026-12-20 명단별 삭제: 그 줄(A~L)만 비우고 다른 줄 번호�
 test('2026-12-20 상가명부 화면: 수정은 표 폭 카드(오른쪽 끝까지 한 화면), 줄마다 두 번 눌러 삭제', () => {
   const js = readFileSync(new URL('../cgma-member-admin.js', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../cgma-member-admin.css', import.meta.url), 'utf8');
-  assert.match(js, /<td colspan="\$\{STORE_COLS\.length\+2\}"><div class="store-edit">/);
+  assert.match(js, /<td colspan="\$\{STORE_LIST_COLS\.length\+2\}"><div class="store-edit">/);
   assert.match(js, /data-store-delete="\$\{esc\(s\.row\)\}" aria-label="\$\{esc\(s\.store\)\} 삭제"/);
   assert.match(js, /b\.textContent='삭제 확인'/);
   assert.match(js, /request\(`\/stores\/\$\{row\}`,\{method:'DELETE'\}\)/);
   assert.match(css, /\.cgma-store \.store-edit-grid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(150px,1fr\)\)/);
   assert.match(css, /\.cgma-store \.store-edit\{position:sticky;left:0;max-width:min\(100%,calc\(100vw - 32px\)\)/);
+});
+
+test('2026-12-20 상가명부 목록: 가로 스크롤 없이 핵심 칸만(구분·상호·대표자·연락처·업종), 자세한 내용은 ✎ 카드', () => {
+  const js = readFileSync(new URL('../cgma-member-admin.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../cgma-member-admin.css', import.meta.url), 'utf8');
+  assert.match(js, /const STORE_LIST_COLS=\['status','store','rep','phone','category'\];/);
+  assert.match(js, /<table class="cgma-store-table compact"><colgroup>/);
+  assert.doesNotMatch(js, /<td>\$\{esc\(s\.address\)\}<\/td>/, '주소는 목록에 없다(수정 카드·말풍선)');
+  assert.match(js, /<input name="\$\{k\}"/, '수정 카드에는 모든 칸');
+  assert.match(css, /\.cgma-store \.table-wrap\{overflow-x:visible\}/);
+  assert.match(css, /\.cgma-store-table\.compact\{table-layout:fixed;width:100%\}/);
 });
