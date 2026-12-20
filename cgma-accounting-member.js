@@ -24,6 +24,7 @@ if (root) {
       if (status === 401) showLogin('로그인이 만료되었습니다. 다시 로그인해 주세요.');
       else if (code === 'CGMA_ACCOUNTING_MEMBER_REQUIRED') showLogin('정회원 권한이 확인되지 않았습니다. 정회원 계정으로 로그인하거나 정회원 신청을 해 주세요.');
     });
-    mountCgmaAccounting({ root, getToken: async () => token() }).catch(error => showLogin(error.message));
+    // 회원 화면: 관리자라도 보기 전용(관리는 사이트관리에서)
+    mountCgmaAccounting({ root, getToken: async () => token(), viewAs: 'member' }).catch(error => showLogin(error.message));
   }
 }

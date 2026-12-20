@@ -28,7 +28,8 @@ function installStyle() {
   document.head.append(link);
 }
 
-export async function mountCgmaAccounting({ root, getToken, state = () => {}, summaryRoot = null }) {
+// viewAs:'member' — 2026-12-20 회장 요청: 마이페이지(회원 화면)에서는 관리자라도 수정·추가·삭제·설정 없이 회원 화면만. 관리는 사이트관리·플랫폼관리에서.
+export async function mountCgmaAccounting({ root, getToken, state = () => {}, summaryRoot = null, viewAs = 'auto' }) {
   if (!root || typeof getToken !== 'function') throw new Error('CGMA_ACCOUNTING_CONTEXT_REQUIRED');
   installStyle();
   // 첫 화면: 주소의 ?tab= 이 있으면 그 탭, 없으면 총무는 세부내역(입력·수정), 회원은 총괄표.
@@ -43,7 +44,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   // 표 안 입력줄의 작성 중 값: 검색·필터로 표를 다시 그려도 입력한 내용이 사라지지 않게 보관한다.
   let newDraft = {}, editDraft = {};
   const $ = selector => root.querySelector(selector);
-  const isManager = () => data?.role === 'manager';
+  const isManager = () => viewAs !== 'member' && data?.role === 'manager';
 
   async function request(path = '', options = {}) {
     const token = await getToken();
