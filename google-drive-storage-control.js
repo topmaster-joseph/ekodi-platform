@@ -568,6 +568,15 @@ export async function cheonggyeStoreUpdate(access, row, record) {
   await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `B${row}:L${row}`), majorDimension:'ROWS', values:[storeRow(record)] }] }) });
   return true;
 }
+// 2026-12-20 회장 요청: 명단별 삭제 — 그 줄(A~L)을 비운다. 행을 지우지 않아 다른 줄 번호·수식이 그대로다.
+// 지운 내용은 감사 기록에 남겨 되살릴 수 있고, Google 시트 버전 기록으로도 복구된다.
+export async function cheonggyeStoreClear(access, row) {
+  const rows = await cheonggyeStoreList(access);
+  const found = rows.find(r => r.row === row);
+  if (!found) return null;
+  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `A${row}:L${row}`), majorDimension:'ROWS', values:[Array(12).fill('')] }] }) });
+  return found;
+}
 export async function cheonggyeStoreAppend(access, record) {
   const rows = await cheonggyeStoreList(access);
   const row = Math.max(1, ...rows.map(r => r.row)) + 1;
@@ -975,6 +984,14 @@ export async function handleGoogleDriveStorageControl(request, env) {
     if(!record||row<2||row>CHEONGGYE_STORES_LAST_ROW)return json({error:'구분과 상호를 확인해 주세요.',code:'CHEONGGYE_STORE_INVALID'},400,auth.response.headers);
     try{const {access}=await cheonggyeAccess(env);const found=await cheonggyeStoreUpdate(access,row,record);if(!found)return json({error:'상가명부 줄을 찾을 수 없습니다.',code:'CHEONGGYE_STORE_NOT_FOUND'},404,auth.response.headers);await cheonggyeAudit(env,auth.session,'store-update',null,`row ${row} ${record.status}/${record.store}`);return json({ok:true,row},200,auth.response.headers);}
     catch(error){console.error('Cheonggye store update failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'상가명부를 수정하지 못했습니다.',code:'CHEONGGYE_STORES_WRITE_FAILED'},502,auth.response.headers);}
+  }
+  if (cheonggyeStoreMatch && request.method === 'DELETE') {
+    const row=Number(cheonggyeStoreMatch[1]);
+    if(row<2||row>CHEONGGYE_STORES_LAST_ROW)return json({error:'상가명부 줄을 확인해 주세요.',code:'CHEONGGYE_STORE_INVALID'},400,auth.response.headers);
+    try{const {access}=await cheonggyeAccess(env);const removed=await cheonggyeStoreClear(access,row);if(!removed)return json({error:'상가명부 줄을 찾을 수 없습니다.',code:'CHEONGGYE_STORE_NOT_FOUND'},404,auth.response.headers);
+      await cheonggyeAudit(env,auth.session,'store-delete',null,`row ${row} ${JSON.stringify({no:removed.no,...Object.fromEntries(CHEONGGYE_STORE_FIELDS.map(k=>[k,removed[k]]))})}`);
+      return json({ok:true,row,store:removed.store},200,auth.response.headers);}
+    catch(error){console.error('Cheonggye store delete failed',error);return googleReauthResponse(error,'primary',auth.response.headers) || json({error:'상가명부에서 삭제하지 못했습니다.',code:'CHEONGGYE_STORES_WRITE_FAILED'},502,auth.response.headers);}
   }
   const cheonggyeMemberMatch=url.pathname.match(new RegExp(`^${BASE}/cheonggye-members/(\\d+)$`));
   if(cheonggyeMemberMatch&&request.method==='PUT'){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cheonggyeStoreList, cheonggyeStoreUpdate, cheonggyeStoreAppend, normalizeStoreRecord, CHEONGGYE_STORE_STATUSES } from '../google-drive-storage-control.js';
+import { cheonggyeStoreList, cheonggyeStoreUpdate, cheonggyeStoreAppend, cheonggyeStoreClear, normalizeStoreRecord, CHEONGGYE_STORE_STATUSES } from '../google-drive-storage-control.js';
 
 function fakeSheet(rows) {
   const calls = [];
@@ -38,4 +38,30 @@ test('상가명부 경로는 상인회 관리자 인증 뒤에 있고 감사 기
   for (const marker of ["`${BASE}/cheonggye-members/stores` && request.method === 'GET'", "`${BASE}/cheonggye-members/stores` && request.method === 'POST'", 'cheonggyeStoreMatch && request.method'])
     assert.ok(src.indexOf(marker) > authAt, marker);
   assert.match(src, /'store-update'/); assert.match(src, /'store-create'/);
+});
+
+test('2026-12-20 명단별 삭제: 그 줄(A~L)만 비우고 다른 줄 번호는 그대로, 지운 내용은 감사 기록에', async () => {
+  const rows = [['1','정회원','일오삼','김영준','010-1','','','음식점','','1','',''],['2','가입대상','하마복사','홍','','','','','','','',''],['3','빈점포','옛가게']];
+  fakeSheet(rows);
+  const removed = await cheonggyeStoreClear('tok', 3);
+  assert.equal(removed.store, '하마복사');
+  assert.deepEqual(rows[1], Array(12).fill(''), '3행 A~L 비움');
+  assert.equal(rows[2][2], '옛가게'); assert.equal(rows[2][0], '3', '아래 줄 번호 그대로');
+  assert.deepEqual((await cheonggyeStoreList('tok')).map(r => r.row), [2, 4], '목록에서 빠진다');
+  assert.equal(await cheonggyeStoreClear('tok', 3), null, '이미 빈 줄은 404');
+  const src = readFileSync(new URL('../google-drive-storage-control.js', import.meta.url), 'utf8');
+  const authAt = src.indexOf("auth=isCheonggyeRoute ? await cheonggyeAdminSession(request,env)");
+  assert.ok(src.indexOf("cheonggyeStoreMatch && request.method === 'DELETE'") > authAt, '관리자 인증 뒤');
+  assert.match(src, /'store-delete',null,`row \$\{row\} \$\{JSON\.stringify/);
+});
+
+test('2026-12-20 상가명부 화면: 수정은 표 폭 카드(오른쪽 끝까지 한 화면), 줄마다 두 번 눌러 삭제', () => {
+  const js = readFileSync(new URL('../cgma-member-admin.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../cgma-member-admin.css', import.meta.url), 'utf8');
+  assert.match(js, /<td colspan="\$\{STORE_COLS\.length\+2\}"><div class="store-edit">/);
+  assert.match(js, /data-store-delete="\$\{esc\(s\.row\)\}" aria-label="\$\{esc\(s\.store\)\} 삭제"/);
+  assert.match(js, /b\.textContent='삭제 확인'/);
+  assert.match(js, /request\(`\/stores\/\$\{row\}`,\{method:'DELETE'\}\)/);
+  assert.match(css, /\.cgma-store \.store-edit-grid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(150px,1fr\)\)/);
+  assert.match(css, /\.cgma-store \.store-edit\{position:sticky;left:0;max-width:min\(100%,calc\(100vw - 32px\)\)/);
 });
