@@ -9,10 +9,14 @@ test('mission homepage keeps its native main image and shows only a Christmas en
 test('registration panel keeps forms in a main column and account status in a side column',async()=>{
   const {readFile}=await import('node:fs/promises');
   const src=await readFile(new URL('../mission-christmas-2026-page.js',import.meta.url),'utf8');
-  assert.match(src,/<div class="christmas-apply-layout"><div class="christmas-apply-main">'\+guestForm\+form\+'<\/div><aside class="christmas-apply-side"[^>]*>'\+claimForm\+'<p role="status" data-christmas-status/);
+  // CHRISTMAS-APPLY-TABS-001 (2026-12-20): 회원/비회원 신청 탭 — 누른 쪽 양식만 보인다(같은 일정 선택이 두 번 보이지 않음).
+  assert.match(src,/<div class="christmas-apply-main christmas-apply-simple">'\+applyBody\+'<\/div><\/section>/);
+  assert.match(src,/data-apply-mode="member">'\+\(english\?'Register as a member':'회원으로 신청하기'\)/);
+  assert.match(src,/data-apply-mode="guest">'\+\(english\?'Register as a guest':'비회원으로 신청하기'\)/);
+  assert.match(src,/data-apply-pane="member" hidden>'\+memberPane/);
+  assert.match(src,/data-apply-pane="guest" hidden>/);
   const css=await readFile(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
-  assert.match(css,/\.christmas-apply-layout\{display:grid;grid-template-columns:minmax\(0,1\.6fr\) minmax\(260px,1fr\)/);
-  assert.match(css,/@media\(max-width:860px\)\{\s*\.christmas-page \.christmas-apply-layout\{grid-template-columns:1fr\}/);
+  assert.match(css,/\.christmas-apply-switch\{display:grid;grid-template-columns:1fr 1fr/);
 });
 
 test('Christmas detail page has a 관련사진 tab with the seven preparation photos served as mission assets',async()=>{
