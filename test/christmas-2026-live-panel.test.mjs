@@ -21,3 +21,9 @@ test('client opens live tab by default on 2026-12-25 KST and offers link sharing
  const js=readFileSync(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
  assert.match(js,/timeZone:'Asia\/Seoul'.*==='2026-12-25'/);assert.match(js,/data-christmas-live-share/);
 });
+
+test('a link to an order sheet (#order-worship) opens the panel that holds it and scrolls to it', () => {
+ const js=readFileSync(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
+ assert.match(js,/const owner=el&&el\.closest\('\[data-christmas-panel\]'\);return owner&&owner\.id\?owner\.id:h;/);
+ assert.match(js,/toInner\(\);/);
+});
