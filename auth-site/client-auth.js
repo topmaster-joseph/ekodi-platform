@@ -49,7 +49,7 @@ const realms={
   // 이 realm이 없으면 portal로 처리되어 에코디 첫화면(https://ekodi.kr/)에 떨어졌다(2026-11-04).
   coop:{name:'협동조합',returnTo:'https://ekodi.kr/business-coop/',origins:['https://ekodi.kr'],open:true,kind:'coop'},
   cgma:{name:'청계면상인회',returnTo:'https://ekodi.kr/cgma/',origins:['https://ekodi.kr','https://cgma.or.kr','https://www.cgma.or.kr'],open:true,kind:'cgma'},
-  'cgma-client':{name:'청계상권 고객관리',returnTo:'https://ekodi.kr/cgma/client/',origins:['https://ekodi.kr','https://cgma.or.kr','https://cgma.ekodi.kr'],open:false,kind:'cgma-client'},
+  'cgma-client':{name:'청계면상인회',returnTo:'https://ekodi.kr/cgma/client/',origins:['https://ekodi.kr','https://cgma.or.kr','https://cgma.ekodi.kr'],open:false,kind:'cgma-client'},
   'jadam-client':{name:'자담치킨 목포대점 고객관리',returnTo:'https://ekodi.kr/jadam/marketing/',origins:['https://jadam.ai.ekodi.kr','https://jadam.ekodi.kr'],open:false,kind:'jadam-client'},
   'pizzamaru-client':{name:'피자마루 목포대점 고객관리',returnTo:'https://ekodi.kr/pizzamaru/marketing/',origins:['https://pizzamaru.ai.ekodi.kr','https://pizzamaru.ekodi.kr'],open:false,kind:'pizzamaru-client'},
   'yogurt-client':{name:'요거트퍼플 목포대점 고객관리',returnTo:'https://ekodi.kr/yogurt/marketing/',origins:['https://yogurt.ai.ekodi.kr','https://yogurt.ekodi.kr'],open:false,kind:'yogurt-client'}
