@@ -54,3 +54,16 @@ test('에코디선교회 찬양 입력 serves the shared praise page with privat
   assert.ok(router.indexOf('isMissionPraisePath(url.pathname)')>0&&router.indexOf('isMissionPraisePath(url.pathname)')<router.indexOf('if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))'));
   assert.match(readFileSync(new URL('../site-worker.js',import.meta.url),'utf8'),/isMissionPraisePath\(url\.pathname\)\) return missionPraisePage\(request\)/);
 });
+
+test('SITE-ADMIN-HUB-FLAT-002: embed=my opens only the Saturday content inside the same-origin My page frame', async () => {
+  const { missionPrepRoom } = await import('../mission-prep-room.js');
+  const page = '<html><head><title>x</title></head><body><header class="topbar"></header><script src="/ekodichurch/mypage/app.js"></script></body></html>';
+  const framed = await missionPrepRoom(new Request('https://ekodi.kr/ekodimission/prep/?embed=my'), async () => new Response(page));
+  assert.equal(framed.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(framed.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+  assert.match(await framed.text(), /#prepRoomSwitch[^{]*\{display:none!important\}/);
+  const direct = await missionPrepRoom(new Request('https://ekodi.kr/ekodimission/prep/'), async () => new Response(page));
+  assert.equal(direct.headers.get('x-frame-options'), 'DENY');
+  assert.match(direct.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.doesNotMatch(await direct.text(), /data-ekodi-mission-prep-embed/);
+});

@@ -47,17 +47,18 @@ function mount(host,data){
   const commonHref=safeHref(hub?.commonHref)?hub.commonHref:'';
   if(!groups.length&&!commonHref&&data?.platformAdmin!==true){host.hidden=true;announce(subject,0,data);return;}
   host.hidden=false;
+  // SITE-ADMIN-HUB-FLAT-002 (2026-12-20 소유자 지시): 「{사이트} 사이트관리」 제목과 「공통메뉴 · 관리자 화면」 링크는 두지 않는다.
+  // 탭 이름(사이트관리)과 겹치므로, 버튼 줄이 바로 보이게 한다. 공통메뉴는 플랫폼관리·{사이트}/admin 에서 연다.
   const top=el('div','ekodi-admin-hub__top');
-  top.append(el('strong','ekodi-admin-hub__title',(hub?.label?hub.label+' ':'')+'사이트관리'));
-  if(commonHref){const c=el('a','ekodi-admin-hub__platform','공통메뉴 · 관리자 화면 ↗');c.href=commonHref;c.dataset.hubCommon='';top.append(c);}
   // 마이페이지 구분 탭 안에서는 「전체관리」가 옆 탭으로 따로 있으므로 링크를 겹쳐 두지 않는다.
   if(data?.platformAdmin===true&&!host.closest('[data-ekodi-site-mypage]')){const a=el('a','ekodi-admin-hub__platform','최고관리자 전용 · 전체관리 ↗');a.href=PLATFORM_ADMIN_ENTRY;top.append(a);}
+  if(!top.childElementCount)top.hidden=true;
   const groupBar=el('div','ekodi-admin-hub__groups');groupBar.setAttribute('role','tablist');groupBar.setAttribute('aria-label','사이트관리 메뉴');
   const itemBar=el('div','ekodi-admin-hub__items');itemBar.setAttribute('role','tablist');itemBar.setAttribute('aria-label','세부 메뉴');
   const frame=el('iframe','ekodi-admin-hub__frame');frame.title='사이트관리 화면';frame.setAttribute('loading','lazy');
   const note=el('p','ekodi-admin-hub__note','메뉴를 고르면 아래에서 바로 열립니다. 권한은 각 화면이 다시 확인합니다.');
   host.append(top,groupBar,itemBar,frame,note);
-  if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 위 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
+  if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 플랫폼관리 또는 사이트 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
   // SITE-ADMIN-HUB-FLAT-001 (2026-12-20 소유자 지시): 사이트관리 버튼을 누르면 세부 메뉴가 모두 「소식」과 같은 한 줄에 바로 보인다.
   // 메뉴가 하나뿐인 묶음은 묶음 이름(예: 소식)으로, 여럿인 묶음은 세부 메뉴 이름으로 한 줄에 펼친다(두 번째 줄 없음).
   const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id,id:g.id+':'+i.key,label:g.items.length===1?g.label:i.label})));
@@ -93,8 +94,27 @@ function mount(host,data){
       window.scrollTo({top:Math.max(0,window.scrollY+barTop-off),behavior:reduce?'auto':'smooth'});
     }catch{}
   }
+  // SITE-ADMIN-HUB-FLAT-002: 프레임 안에는 다시 나오는 메뉴 줄(업무·운영 지표 보기 탭)과 사이트 머리글을 두지 않는다 —
+  // 버튼을 누르면 실제 내용이 바로 보인다. 프레임 안 관리 화면 링크도 같은 프레임 모양(?embed=my)을 유지한다.
+  function flattenFrame(){
+    try{
+      const doc=frame.contentDocument;if(!doc||!doc.body)return;
+      // 프레임 문서의 CSP를 지키도록 새 스타일 태그 대신 요소의 style 속성(CSSOM)으로 숨긴다.
+      for(const n of doc.querySelectorAll('[data-ekodi-admin-view-tabs],.admin-view-tabs,header[data-ekodi-user-header-root],.ekodi-user-ui-fallback-header'))n.style.setProperty('display','none','important');
+      // 보기 탭을 숨겨도 「업무」 내용이 보이도록 지표 칸만 숨기고 업무 칸을 연다.
+      const work=doc.getElementById('mainPanel'),metrics=doc.getElementById('summaryCards');
+      if(work&&metrics&&doc.querySelector('[data-ekodi-admin-view-tabs]')){work.hidden=false;}
+      for(const a of doc.querySelectorAll('a[href]')){
+        try{const u=new URL(a.getAttribute('href'),frame.contentWindow.location.href);
+          if(u.origin!==location.origin||!/^\/[a-z0-9][a-z0-9-]{0,60}\/admin\/[a-z0-9-]+\/?$/i.test(u.pathname)||u.searchParams.get('embed'))continue;
+          u.searchParams.set('embed','my');a.setAttribute('href',u.pathname+u.search+u.hash);}catch{}
+      }
+    }catch{}
+  }
   frame.addEventListener('load',()=>{
     fit(true);
+    flattenFrame();
+    try{const mo=new MutationObserver(()=>flattenFrame());const b=frame.contentDocument?.body;if(b)mo.observe(b,{childList:true,subtree:true});}catch{}
     try{resizeObserver?.disconnect();resizeObserver=new ResizeObserver(()=>fit(false));const d=frame.contentDocument;resizeObserver.observe(d.documentElement);if(d.body)resizeObserver.observe(d.body);}catch{}
     // 프레임 화면의 표·목록이 늦게 채워져도 안쪽 스크롤 막대가 생기지 않도록 몇 번 더 높이를 맞춘다.
     for(const ms of [250,800,2000])setTimeout(()=>fit(false),ms);
