@@ -6,11 +6,13 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261220160000_person_ensure_login_email_contact.sql'
+      - 'supabase/migrations/20261220230000_person_set_own_contact.sql'
       - '.github/workflows/deploy-person-login-contact.yml'
   push:
     branches: [main]
     paths:
       - 'supabase/migrations/20261220160000_person_ensure_login_email_contact.sql'
+      - 'supabase/migrations/20261220230000_person_set_own_contact.sql'
       - '.github/workflows/deploy-person-login-contact.yml'
   workflow_dispatch:
     inputs:
@@ -34,6 +36,7 @@ env:
   PRODUCTION_PROJECT_REF: renzehysxirjilvdxacv
   STAGING_PROJECT_REF: lxcxwbdwwojjkgybbqii
   MIGRATION: supabase/migrations/20261220160000_person_ensure_login_email_contact.sql
+  MIGRATION2: supabase/migrations/20261220230000_person_set_own_contact.sql
 
 jobs:
   validate:
@@ -53,6 +56,10 @@ jobs:
           grep -Fq 'grant execute on function public.person_ensure_login_email_contact() to authenticated;' "$MIGRATION"
           grep -Fq 'email_confirmed_at is not null' "$MIGRATION"
           ! grep -Eiq '\b(drop|delete|truncate|alter table)\b' "$MIGRATION"
+          grep -Fq 'revoke all on function public.person_set_own_contact(text) from public,anon,authenticated,service_role;' "$MIGRATION2"
+          grep -Fq 'grant execute on function public.person_set_own_contact(text) to authenticated;' "$MIGRATION2"
+          grep -Fq 'on conflict(kind,normalized_value) do nothing;' "$MIGRATION2"
+          ! grep -Eiq '\b(drop|delete|truncate|alter table)\b' "$MIGRATION2"
           node --test test/mission-christmas-2026-member-registration.test.mjs
 
   release:
@@ -120,10 +127,13 @@ jobs:
             if to_regprocedure('public.person_ensure_login_email_contact()') is null then raise exception 'function missing'; end if;
             if has_function_privilege('anon','public.person_ensure_login_email_contact()','execute') then raise exception 'anon can execute'; end if;
             if not has_function_privilege('authenticated','public.person_ensure_login_email_contact()','execute') then raise exception 'authenticated cannot execute'; end if;
+            if to_regprocedure('public.person_set_own_contact(text)') is null then raise exception 'set_own_contact missing'; end if;
+            if has_function_privilege('anon','public.person_set_own_contact(text)','execute') then raise exception 'anon can execute set_own_contact'; end if;
+            if not has_function_privilege('authenticated','public.person_set_own_contact(text)','execute') then raise exception 'authenticated cannot execute set_own_contact'; end if;
           end $proof$;
           SQL
           for ref in "$STAGING_PROJECT_REF" "$PRODUCTION_PROJECT_REF"; do
-            { echo 'begin;'; cat "$MIGRATION"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } | jq -Rs '{query:.,read_only:false}' > /tmp/q.json
+            { echo 'begin;'; cat "$MIGRATION" "$MIGRATION2"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } | jq -Rs '{query:.,read_only:false}' > /tmp/q.json
             code=$(curl -sS -o /tmp/r.json -w '%{http_code}' --max-time 80 -X POST "https://api.supabase.com/v1/projects/$ref/database/query" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data-binary @/tmp/q.json)
             [[ "$code" == 201 ]] || { echo "Migration failed on $ref (HTTP $code)"; exit 1; }
             jq -Rs '{query:.,read_only:false}' /tmp/login-contact-proof.sql > /tmp/q.json
