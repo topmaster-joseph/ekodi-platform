@@ -15,6 +15,8 @@ export function missionPrepRedirect(pathname){
 }
 export function isMissionPrepPath(pathname){return /^\/ekodimission\/prep\/(?:index\.html)?$/i.test(String(pathname||''))}
 
+export const MISSION_PREP_EMBED_CSS='body>header.topbar,.console-head,#prepRoomSwitch,.prep-room-switch{display:none!important}body{background:transparent!important}main.wrap{padding-top:8px!important;margin-top:0!important}';
+export function isMissionPrepEmbed(request){try{return new URL(request.url).searchParams.get('embed')==='my'}catch{return false}}
 export async function missionPrepRoom(request,fetcher=fetch){
   let html='';
   try{
@@ -28,10 +30,14 @@ export async function missionPrepRoom(request,fetcher=fetch){
   html=html
     .replace(/<title>[^<]*<\/title>/,'<title>에코디선교회 모임준비실 · 토요모임 순서지·PPT</title>')
     .replace(/<meta name="description" content="[^"]*">/,'<meta name="description" content="에코디선교회 모임준비실 · 토요모임 순서지·PPT 준비와 최종 검토"><meta name="robots" content="noindex,nofollow">');
+  // SITE-ADMIN-HUB-FLAT-002 (2026-12-20 소유자 지시): 선교회 마이페이지 「사이트관리 › 토요모임」은 이 화면을 같은 출처
+  // 프레임(?embed=my)으로 바로 아래에 연다. 그때는 준비실 머리글·제목·교회 예배준비실 바로가기를 숨기고 토요모임 내용만 보인다.
+  const embed=isMissionPrepEmbed(request);
+  if(embed)html=html.replace('</head>','<style data-ekodi-mission-prep-embed>'+MISSION_PREP_EMBED_CSS+'</style></head>');
   return new Response(request.method==='HEAD'?null:html,{status:200,headers:{
     'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-ekodi-route':'mission-prep-room',
-    'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'strict-origin-when-cross-origin','x-robots-tag':'noindex, nofollow',
-    'content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://ekodi.kr"
+    'x-content-type-options':'nosniff','x-frame-options':embed?'SAMEORIGIN':'DENY','referrer-policy':'strict-origin-when-cross-origin','x-robots-tag':'noindex, nofollow',
+    'content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-ancestors "+(embed?"'self'":"'none'")+"; base-uri 'self'; form-action 'self' https://ekodi.kr"
   }});
 }
 

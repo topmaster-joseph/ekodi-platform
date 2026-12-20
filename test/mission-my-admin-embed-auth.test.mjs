@@ -5,7 +5,7 @@ test('admin hub frame fit has no +8 feedback growth and resets on load',()=>{
  assert.doesNotMatch(s,/Math\.min\(h\+8,6000\)/,'old growth loop removed');
  assert.match(s,/if\(!reset&&Math\.abs\(h-cur\)<=16\)return;/);
  assert.match(s,/frame\.addEventListener\('load',\(\)=>\{\n    fit\(true\);/);
- assert.ok(read('space/ekodimission-my.page').includes('/shell/site-admin-hub.js?v=20261220-1'),'cache-busted');
+ assert.ok(read('space/ekodimission-my.page').includes('/shell/site-admin-hub.js?v=20261220-2'),'cache-busted');
 });
 test('mission header and my page read the central session like the admin hub',()=>{
  for(const p of ['space/ekodimission-shell.js','space/ekodimission-my.js']){

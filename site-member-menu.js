@@ -110,7 +110,15 @@ const churchHubGroups = [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicat
   .map((g) => group(g.id, g.label, g.tabs.map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))),
   group('ledgers', '원장', ledgerHubItems('/ekodichurch', '교인명부')), newsletterHubGroup('ekodi-church')];
 const missionHubGroups = [
-  group('mission', '선교회 운영', [hubItem('overview', '운영 홈', 'dashboard', MISSION_ADMIN_BASE), hubItem('saturday', '토요모임 · 모임준비실', 'activities', MISSION_ADMIN_BASE, '/ekodimission/prep/'), hubItem('activities', '행사 · 신청자', 'activities', MISSION_ADMIN_BASE)]),
+  // SITE-ADMIN-HUB-FLAT-002 (2026-12-20 소유자 지시): 「운영 홈」처럼 누르면 다시 세부 메뉴(업무·운영 지표·빠른 실행)가 나오는
+  // 메뉴는 두지 않고, 그 세부 메뉴를 같은 줄 버튼으로 바로 둔다. 「토요모임」은 바로 아래 프레임에 토요모임 준비 내용만 연다.
+  group('mission', '선교회 운영', [
+    hubItem('saturday', '토요모임', 'activities', '', '/ekodimission/prep/?embed=my'),
+    hubItem('christmas', '성탄 신청현황', 'activities', '', `${MISSION_ADMIN_BASE}/activities?activity=261225-christmas-open-table&embed=my`),
+    hubItem('activities', '행사 · 신청자', 'activities', MISSION_ADMIN_BASE),
+    hubItem('edocs', '전자문서 · 서명', 'access', MISSION_ADMIN_BASE),
+    hubItem('work', '업무', 'operations', MISSION_ADMIN_BASE),
+  ]),
   group('channels', '채널관리', [hubItem('publishing', '채널 관리', 'marketing', MISSION_ADMIN_BASE), hubItem('marketing', '마케팅 AI', 'marketing', MISSION_ADMIN_BASE)]),
   group('ledgers', '원장', ledgerHubItems('/ekodimission', '회원명부')),
   newsletterHubGroup('ekodimission'),
