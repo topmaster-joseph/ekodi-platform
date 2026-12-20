@@ -55,6 +55,8 @@ export function isAllowedAuthenticatedPost(rawUrl){
 // ACTIVITY-ROSTER-AUTH-BROWSER-001 (소유자 지시 2026-12-20 '에코디 브라우저로도 로그인 입력이 가능하도록 고도화'):
 // 선교회 행사·신청자 화면은 같은 출처 게이트웨이(/mission/api/admin/activity-rpc)로 조회한다. 로그인 점검에서는
 // 쓰기 없는 조회 함수만 통과시킨다(pg_proc 확인: INSERT/UPDATE/DELETE 없음). 저장·체크인·포인트·공유·발송은 계속 차단.
+// 일부 Chromium 빌드는 postData()가 비어 있고 postDataBuffer()에만 본문이 있다.
+export function requestBodyText(req){try{const t=req.postData();if(t!=null)return String(t);}catch{} try{const b=req.postDataBuffer?.();if(b)return Buffer.from(b).toString('utf8');}catch{} return '';}
 export const AUTH_GATEWAY_READ_RPCS=Object.freeze(['activity_admin_snapshot','activity_admin_payment_snapshot','activity_admin_message_history']);
 export function isAllowedAuthenticatedGatewayPost(rawUrl,postData){
   let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
@@ -501,8 +503,12 @@ export async function runTask(rawTask, options={}){
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
       // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
-      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url(),req.postData()) || (method==='POST' && ((task.authenticated && (isAllowedAuthenticatedPost(req.url()) || isAllowedAuthenticatedGatewayPost(req.url(),req.postData()))) || isAllowedPublicReadPost(req.url()))))){
-        blockedMutations.push({method,url:clean(req.url(),500)});
+      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url(),req.postData()) || (method==='POST' && ((task.authenticated && (isAllowedAuthenticatedPost(req.url()) || isAllowedAuthenticatedGatewayPost(req.url(),requestBodyText(req)))) || isAllowedPublicReadPost(req.url()))))){
+        // ACTIVITY-ROSTER-AUTH-BROWSER-002: 막힌 요청의 경로·조회 함수 이름·본문 길이만 남긴다(본문 내용은 남기지 않음).
+        let blockedPath='',blockedRpc='',bodyLength=-1;
+        try{blockedPath=clean(new URL(req.url()).pathname,200);}catch{}
+        try{const raw=requestBodyText(req)||null;bodyLength=raw==null?-1:String(raw).length;const name=JSON.parse(String(raw||'{}'))?.rpc;if(/^[a-z0-9_]{1,64}$/.test(String(name||'')))blockedRpc=String(name);}catch{}
+        blockedMutations.push({method,url:clean(req.url(),500),path:blockedPath,rpc:blockedRpc,bodyLength});
         return route.abort('blockedbyclient');
       }
     }
@@ -807,7 +813,7 @@ export async function runTask(rawTask, options={}){
     return safeReport;
   } catch(error) {
     // Failure diagnostics without page text: where the browser ended, after which step, and which requests failed.
-    try{ error.diagnostics={...(error.diagnostics&&typeof error.diagnostics==='object'?error.diagnostics:{}),finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length,requestFailures:requestFailures.slice(0,10),supabaseCalls:supabaseCalls.slice(0,20),
+    try{ error.diagnostics={...(error.diagnostics&&typeof error.diagnostics==='object'?error.diagnostics:{}),finalUrl:page.url(),title:clean(await page.title().catch(()=>''),120),completedSteps:results.length,lastStep:results.at(-1)?.type||'',httpErrorResponses:httpErrorResponses.slice(0,20),pageErrorCount:pageErrors.length,blockedMutationCount:blockedMutations.length,blockedMutationSummary:blockedMutations.slice(0,6).map(b=>({method:b.method,path:b.path||'',rpc:b.rpc||'',bodyLength:b.bodyLength??-1})),requestFailures:requestFailures.slice(0,10),supabaseCalls:supabaseCalls.slice(0,20),
       // #pageState is the admin shell's own one-line status (code-generated, not member data) — tells "권한 없음" from "불러오는 중".
       pageState:clean(await page.locator('#pageState').first().textContent({timeout:1000}).catch(()=>''),160)}; }catch{}
     throw error;
