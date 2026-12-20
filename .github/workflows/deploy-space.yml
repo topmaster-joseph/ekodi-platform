@@ -28,6 +28,7 @@ on:
       - 'mission-activity-editor-api.js'
       - 'test/ekodimission-activity-editor.test.mjs'
       - 'supabase/migrations/20261103090000_mission_activity_inline_editor.sql'
+      - 'supabase/migrations/20261220150000_activity_operator_platform_admin.sql'
       - 'mnubiz-public-page.js'
       - 'mnubiz-suncheon-page.js'
       - 'test/mnubiz-suncheon.test.mjs'
@@ -120,6 +121,7 @@ on:
       - 'mission-activity-editor-api.js'
       - 'test/ekodimission-activity-editor.test.mjs'
       - 'supabase/migrations/20261103090000_mission_activity_inline_editor.sql'
+      - 'supabase/migrations/20261220150000_activity_operator_platform_admin.sql'
       - 'mnubiz-public-page.js'
       - 'mnubiz-suncheon-page.js'
       - 'test/mnubiz-suncheon.test.mjs'
@@ -449,6 +451,7 @@ jobs:
             to_regclass('public.mission_activity_page_edits') is not null as mission_editor_table,
             to_regprocedure('public.mission_activity_page_public_snapshot(text)') is not null as mission_editor_public,
             to_regprocedure('public.mission_activity_page_update(text,text,text,text,text,date,time without time zone,bigint)') is not null as mission_editor_update,
+            coalesce(position('ekodi_platform_admin_for_auth_user' in pg_get_functiondef(to_regprocedure('public.activity_is_workspace_operator(uuid)'))),0)>0 as activity_platform_admin,
             to_regprocedure('public.organization_pin_snapshot(text,text)') is not null and to_regprocedure('public.organization_event_roster_public(text,text)') is not null and to_regprocedure('public.organization_pin_viewer_set(text,text,text,text)') is not null as mokpo_roster_viewer,
             to_regprocedure('public.organization_site_context(text)') is not null and to_regprocedure('public.organization_member_snapshot(text)') is not null and to_regprocedure('public.organization_pin_budget_approve(text,text,integer)') is not null as mokpo_inline_roles,
             to_regprocedure('public.organization_name_login(text,text,text)') is not null and to_regprocedure('public.organization_login_member_set(text,text,text,text)') is not null as mokpo_name_login,
@@ -571,6 +574,10 @@ jobs:
           if ! grep -Fq '"mission_editor_public":true' /tmp/space-schema-before.json || ! grep -Fq '"mission_editor_update":true' /tmp/space-schema-before.json || ! grep -Fq '"mission_editor_table":true' /tmp/space-schema-before.json; then
             apply_migration 'supabase/migrations/20261103090000_mission_activity_inline_editor.sql'
           fi
+          if ! grep -Fq '"activity_platform_admin":true' /tmp/space-schema-before.json; then
+            ! grep -Eiq 'drop[[:space:]]+(table|function)|delete[[:space:]]+from|truncate' 'supabase/migrations/20261220150000_activity_operator_platform_admin.sql'
+            apply_migration 'supabase/migrations/20261220150000_activity_operator_platform_admin.sql'
+          fi
           if ! grep -Fq '"mokpo_roster_viewer":true' /tmp/space-schema-before.json; then
             apply_migration "$MOKPO_ROSTER_VIEWER_MIGRATION"
           fi
@@ -591,7 +598,7 @@ jobs:
           fi
 
           query_sql "$proof_sql" /tmp/space-schema-after.json
-          for marker in '"homepage_sub":true' '"store_route":true' '"organization_public":true' '"storefront_public":true' '"user_site_profile":true' '"user_site_snapshot":true' '"bbq_qr_public":true' '"bbq_qr_owner":true' '"mokpo_organizations":true' '"organization_budget":true' '"hammu_2027_budget":true' '"hammu_2027_budget_approved":true' '"mission_editor_table":true' '"mission_editor_public":true' '"mission_editor_update":true' '"mokpo_roster_viewer":true' '"mokpo_inline_roles":true' '"mokpo_name_login":true' '"mokpo_dept_roster":true'; do
+          for marker in '"homepage_sub":true' '"store_route":true' '"organization_public":true' '"storefront_public":true' '"user_site_profile":true' '"user_site_snapshot":true' '"bbq_qr_public":true' '"bbq_qr_owner":true' '"mokpo_organizations":true' '"organization_budget":true' '"hammu_2027_budget":true' '"hammu_2027_budget_approved":true' '"activity_platform_admin":true' '"mission_editor_table":true' '"mission_editor_public":true' '"mission_editor_update":true' '"mokpo_roster_viewer":true' '"mokpo_inline_roles":true' '"mokpo_name_login":true' '"mokpo_dept_roster":true'; do
             grep -Fq "$marker" /tmp/space-schema-after.json || { echo "Missing required Space Supabase contract: $marker"; cat /tmp/space-schema-after.json; exit 1; }
           done
 
