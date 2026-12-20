@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {renderMissionChristmas2026} from '../mission-christmas-2026-page.js';
 import spaceWorker from '../space-worker.js';
 const env={DATA_ENABLED:'true',SUPABASE_URL:'https://fixture.invalid',SUPABASE_PUBLISHABLE_KEY:'synthetic'};
@@ -38,4 +39,25 @@ test('member gateway still reports CONTACT_REQUIRED when no confirmed login emai
  const r=await spaceWorker.fetch(new Request(endpoint,{method:'POST',headers:{origin:'https://ekodi.kr',authorization:'Bearer fixture-token','content-type':'application/json'},body:JSON.stringify({keys:['261218-christmas-outreach-am'],partySize:1,role:'card',consent:true})}),env);
  assert.equal(r.status,409);assert.equal((await r.json()).error,'CONTACT_REQUIRED');assert.deepEqual(calls,['mission_christmas_2026_apply','person_ensure_login_email_contact']);
  }finally{globalThis.fetch=orig}
+});
+// CHRISTMAS-MEMBER-CONTACT-001 (2026-12-20): 로그인 이메일을 못 쓰면 회원 양식에 입력한 연락처 한 칸을 본인 연락처로 저장하고 다시 신청한다.
+test('member gateway saves the contact typed in the member form, then retries',async()=>{
+ const orig=globalThis.fetch;const calls=[];let setBody=null;
+ try{globalThis.fetch=async (url,init)=>{const name=String(url).split('/').pop();calls.push(name);
+  if(name==='person_ensure_login_email_contact')return Response.json(false);
+  if(name==='person_set_own_contact'){setBody=JSON.parse(init.body);return Response.json(true);}
+  if(calls.filter(c=>c==='mission_christmas_2026_apply').length===1)return Response.json({message:'CONTACT_REQUIRED'},{status:400});
+  return Response.json({ok:true,applications:[{activity_key:'261218-christmas-outreach-am',status:'applied',party_size:1}]});};
+ const r=await spaceWorker.fetch(new Request(endpoint,{method:'POST',headers:{origin:'https://ekodi.kr',authorization:'Bearer fixture-token','content-type':'application/json'},body:JSON.stringify({keys:['261218-christmas-outreach-am'],partySize:1,role:'card',consent:true,contact:' 010-1234-5678 '})}),env);
+ assert.equal(r.status,200);assert.deepEqual(calls,['mission_christmas_2026_apply','person_ensure_login_email_contact','person_set_own_contact','mission_christmas_2026_apply']);
+ assert.deepEqual(setBody,{p_contact:'010-1234-5678'});
+ }finally{globalThis.fetch=orig}
+});
+test('member form keeps members in the member tab and asks only for a missing contact; default tab follows login',async()=>{
+ const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
+ const page=await readFile(new URL('../mission-christmas-2026-page.js',import.meta.url),'utf8');
+ assert.match(page,/data-member-contact hidden><label>연락처 \(휴대폰 또는 이메일\)<input name="contact"/);
+ assert.match(js,/if\(d\.error==='CONTACT_REQUIRED'\)\{const box=form\.querySelector\('\[data-member-contact\]'\);if\(box\)\{box\.hidden=false;/);
+ assert.match(js,/if\(contactValue\)payload\.contact=contactValue;/);
+ assert.match(js,/const auto=\(\)=>\{if\(!chosen\)open\(signed\(\)\?'member':'guest'\);\};/);
 });

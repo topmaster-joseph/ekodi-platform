@@ -49,7 +49,9 @@ test('cute pre-registration guide shows schedule, 50 incl. helpers, 12/23 deadli
  const {renderPreregCard}=await import('../christmas-2026-prereg-card.js');
  const {renderMissionChristmas2026}=await import('../mission-christmas-2026-page.js');
  const card=renderPreregCard();
- for(const s of ['11:00','15:00','16:00','젠가','준비 인원 포함 총 50명','12월 23일(수)까지 접수','가면무도회 가면','없어도 괜찮아요'])assert.ok(card.includes(s),s);
+ // 2026-12-20: 15:00 축하모임 · 16:00 기념식사, 젠가 놀이마당 문구 삭제
+ assert.ok(!card.includes('젠가'));
+ for(const s of ['11:00','15:00','16:00','축하모임','기념식사','준비 인원 포함 총 50명','12월 23일(수)까지 접수','가면무도회 가면','없어도 괜찮아요'])assert.ok(card.includes(s),s);
  const r=renderMissionChristmas2026({activities:[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}]});
  const html=typeof r==='string'?r:await r.text();
  assert.ok(html.indexOf('data-christmas-prereg')>html.indexOf('id="apply"')&&html.indexOf('data-christmas-prereg')<html.indexOf('christmas-apply-simple'));

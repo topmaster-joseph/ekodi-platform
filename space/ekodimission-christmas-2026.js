@@ -55,9 +55,12 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
   async function save(isCancel){const bearer=token();if(busy||!ready||!bearer)return;const keys=Array.from(form.querySelectorAll('[name=activity]:checked'),x=>x.value);
     if(!keys.length){status.textContent=christmasT("참여 회차를 선택해 주세요.","Select the sessions you wish to attend.");return;}
     if(!isCancel&&!form.reportValidity())return;
-    const payload={keys,partySize:Number(form.elements.partySize.value),role:form.elements.role.value,note:form.elements.note.value,consent:form.elements.consent.checked,cancel:isCancel};
+    const contactBox=form.querySelector('[data-member-contact]'),contactValue=String(form.elements.contact?.value||'').trim();
+    // CHRISTMAS-MEMBER-CONTACT-001: 계정에 연락처가 없을 때만 회원 양식 안에서 연락처 한 칸을 받는다.
+    if(!isCancel&&contactBox&&!contactBox.hidden&&!/^(\+?[0-9][0-9 -]{7,18}[0-9]|[^@\s]+@[^@\s]+\.[^@\s]+)$/.test(contactValue)){status.textContent=christmasT("연락처(휴대폰 번호 또는 이메일)를 입력해 주세요.","Enter a phone number or email.");form.elements.contact?.focus();return;}
+    const payload={keys,partySize:Number(form.elements.partySize.value),role:form.elements.role.value,note:form.elements.note.value,consent:form.elements.consent.checked,cancel:isCancel};if(contactValue)payload.contact=contactValue;
     busy=true;controls();status.textContent=christmasT("처리 중입니다.","Processing…");
-    try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+bearer},body:JSON.stringify(payload)});const d=await r.json();if(token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications))if(d.error==='CONTACT_REQUIRED')document.dispatchEvent(new CustomEvent('ekodi:christmas-contact-fallback',{detail:{kind:'event'}}));throw Error(errors[d.error]||christmasT("저장을 확인하지 못했습니다.","Could not verify that your changes were saved."));await read();status.textContent=isCancel?christmasT("선택 회차 취소 처리 결과를 확인해 주세요.","Please check the cancellation result."):christmasT("저장 결과를 내 신청 현황에서 확인해 주세요. 대기는 참가 확정이 아닙니다.","Check My Registrations for the result. A waitlist entry is not a confirmed place.");}
+    try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+bearer},body:JSON.stringify(payload)});const d=await r.json();if(token()!==bearer)return;if(!r.ok||d.ok!==true||!Array.isArray(d.applications)){if(d.error==='CONTACT_REQUIRED'){const box=form.querySelector('[data-member-contact]');if(box){box.hidden=false;form.elements.contact.required=true;form.elements.contact.focus();throw Error(christmasT("에코디 계정에 연락처가 없습니다. 연락처 한 칸만 입력하고 다시 신청해 주세요.","Your EKODI account has no contact. Enter one and submit again."));}document.dispatchEvent(new CustomEvent('ekodi:christmas-contact-fallback',{detail:{kind:'event'}}));}throw Error(errors[d.error]||christmasT("저장을 확인하지 못했습니다.","Could not verify that your changes were saved."));}const box=form.querySelector('[data-member-contact]');if(box&&!isCancel){box.hidden=true;form.elements.contact.required=false;form.elements.contact.value='';}await read();status.textContent=isCancel?christmasT("선택 회차 취소 처리 결과를 확인해 주세요.","Please check the cancellation result."):christmasT("저장 결과를 내 신청 현황에서 확인해 주세요. 대기는 참가 확정이 아닙니다.","Check My Registrations for the result. A waitlist entry is not a confirmed place.");}
     catch(e){status.textContent=e.message;}finally{busy=false;controls();}
   }
   form.addEventListener('submit',e=>{e.preventDefault();void save(false)});
@@ -206,7 +209,13 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  const buttons=[...bar.querySelectorAll('[data-apply-mode]')],panes=[...document.querySelectorAll('[data-apply-pane]')],hint=document.querySelector('[data-apply-hint]');
  function open(mode,focus=false){if(!buttons.some(b=>b.dataset.applyMode===mode))return;buttons.forEach(b=>{const on=b.dataset.applyMode===mode;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;if(on&&focus)b.focus();});panes.forEach(p=>{p.hidden=p.dataset.applyPane!==mode;});if(hint)hint.hidden=true;}
  window.EKODIChristmasApplyMode=open;
- bar.addEventListener('click',e=>{const b=e.target.closest('[data-apply-mode]');if(b)open(b.dataset.applyMode);});
- bar.addEventListener('keydown',e=>{const i=buttons.indexOf(e.target);if(i<0)return;let n;if(e.key==='ArrowRight')n=(i+1)%buttons.length;else if(e.key==='ArrowLeft')n=(i+buttons.length-1)%buttons.length;else return;e.preventDefault();open(buttons[n].dataset.applyMode,true);});
+ // CHRISTMAS-APPLY-DEFAULT-001 (2026-12-20 소유자 지시): 에코디 로그인 상태면 「회원으로 신청하기」, 아니면 「비회원으로 신청하기」를 바로 연다.
+ // 사용자가 직접 탭을 고르면 그 선택을 유지한다.
+ let chosen=false;const signed=()=>Boolean(window.EKODIMissionAuth?.getToken?.());
+ const auto=()=>{if(!chosen)open(signed()?'member':'guest');};
+ auto();window.addEventListener('ekodi:auth-changed',auto);window.addEventListener('ekodi:auth-state',auto);document.addEventListener('ekodi:auth-state',auto);document.addEventListener('ekodi:auth-changed',auto);window.addEventListener('pageshow',auto);
+ for(const ms of [300,1200,3000])setTimeout(auto,ms);
+ bar.addEventListener('click',e=>{const b=e.target.closest('[data-apply-mode]');if(b){chosen=true;open(b.dataset.applyMode);}});
+ bar.addEventListener('keydown',e=>{const i=buttons.indexOf(e.target);if(i<0)return;let n;if(e.key==='ArrowRight')n=(i+1)%buttons.length;else if(e.key==='ArrowLeft')n=(i+buttons.length-1)%buttons.length;else return;e.preventDefault();chosen=true;open(buttons[n].dataset.applyMode,true);});
  buttons.forEach(b=>{b.tabIndex=b===buttons[0]?0:-1;});
 })();
