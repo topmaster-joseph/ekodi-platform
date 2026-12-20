@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261220-basiswide';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261220-yeartabs';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
   // 잔액 부호: 수입은 '들어온 돈 − 예산'(더 걷히면 +), 지출은 '예산 − 쓴 돈'(더 쓰면 −). 음수는 빨간색.
@@ -14,6 +14,7 @@ const num = value => Number(value || 0).toLocaleString('ko-KR');
 const digits = value => String(value ?? '').replace(/[^\d]/g, '');
 const today = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 const UNCLASSIFIED = '미분류';
+const CANARY_YEAR = '2000'; // 점검용 연도(cgma-accounting-control.js CANARY_YEAR와 같은 값)
 // 세부내역 일자는 yy.mm.dd. (예: 26.01.05.) — 회장 요청 2026-12-09.
 export function ledgerDate(value){const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[1].slice(2)}.${m[2]}.${m[3]}.`:String(value||'')}
 const NEW_CATEGORY = '__new__'; // 항목 선택칸의 '+ 새 항목 추가' 값
@@ -89,8 +90,10 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   function renderShell() {
     root.innerHTML = `<section class="cgma-acc" aria-live="polite">
       <header class="cgma-acc-top">
+        <!-- 2026-12-20 회장 요청: 연도(2026·2027…)를 고르는 칸 대신 탭 버튼으로 바로 — 누르면 그 해 총괄표, 아래 탭에서 세부내역 -->
+        <nav id="cgmaAccYears" class="cgma-acc-years" role="tablist" aria-label="연도"></nav>
         <!-- 2026-12-09 회장 요청: 조회 연도·원본 문서·새로고침·인쇄를 한 줄로 -->
-        <div class="cgma-acc-toolbar"><label class="cgma-acc-year"><span>조회 연도</span><select id="cgmaAccYear" aria-label="조회 연도"></select></label>
+        <div class="cgma-acc-toolbar"><label class="cgma-acc-year" hidden><span>조회 연도</span><select id="cgmaAccYear" aria-label="조회 연도"></select></label>
           <a id="cgmaAccSource" class="button" target="_blank" rel="noopener noreferrer" hidden>원본 문서 ↗</a>
           <button type="button" id="cgmaAccRefresh" title="새로고침">↻</button>
           <button type="button" id="cgmaAccPrint">인쇄</button>
@@ -339,6 +342,15 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (tab === 'accounts' || (tab === 'ledger' && receiptOpen)) loadProofImages();
   }
 
+  // 2026-12-20 회장 요청: 연도 탭 [2026년][2027년] — 오래된 해부터 왼쪽. 점검용 2000년은 총무에게만(또는 ?year=2000 으로 연 경우).
+  function yearTabList() {
+    return [...new Set(data?.years || [])].filter(y => y !== CANARY_YEAR || isManager() || y === year).sort((a, b) => a.localeCompare(b));
+  }
+  function renderYearTabs() {
+    const box = $('#cgmaAccYears'); if (!box) return;
+    box.innerHTML = yearTabList().map(y => `<button type="button" role="tab" data-acc-year="${esc(y)}" aria-selected="${y === year}">${esc(y)}년</button>`).join('');
+    box.hidden = !box.children.length;
+  }
   async function refresh(silent = false) {
     const loading = $('#cgmaAccLoading'), section = root.querySelector('.cgma-acc');
     if (!silent) { state('불러오는 중'); message(''); if (loading) loading.hidden = false; section?.setAttribute('aria-busy','true'); }
@@ -351,6 +363,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       if (editing) editing = data.entries.find(entry => entry.id === editing.id) || null;
       if (!editing) editDraft = {};
       $('#cgmaAccYear').innerHTML = data.years.map(y => `<option value="${esc(y)}"${y === year ? ' selected' : ''}>${esc(y)}년</option>`).join('');
+      renderYearTabs();
       // 2026-12-09 회장 요청: 역할 표시는 페이지 제목 옆 괄호로 — "수입·지출 관리 (총무 관리)".
       { const roleText = isManager() ? '총무 관리' : '회원 열람'; const title = document.getElementById('pageTitle');
         if (title) { let tag = title.querySelector('.cgma-acc-role'); if (!tag) { tag = document.createElement('span'); tag.className = 'cgma-acc-role'; title.append(' ', tag); } tag.textContent = `(${roleText})`; }
@@ -424,6 +437,14 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   $('#cgmaAccRefresh').addEventListener('click', () => refresh(false));
   $('#cgmaAccPrint').addEventListener('click', () => window.print());
   $('#cgmaAccYear').addEventListener('change', event => { year = event.target.value; editing = null; editDraft = {}; newDraft = {}; editingBudget = ''; refresh(false); });
+  $('#cgmaAccYears').addEventListener('click', event => {
+    const button = event.target.closest?.('[data-acc-year]'); if (!button || busy) return;
+    const select = $('#cgmaAccYear'), picked = button.dataset.accYear;
+    if (picked === year) return;
+    // 연도를 바꾸면 그 해 총괄표부터(회장 요청: 연도별 첫 화면은 총괄표).
+    tab = 'budget';
+    select.value = picked; select.dispatchEvent(new Event('change'));
+  });
   root.addEventListener('submit', event => {
     event.preventDefault();
     const form = event.target;

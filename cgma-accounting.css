@@ -149,6 +149,13 @@
 /* 조회 연도 강조 */
 .cgma-acc .cgma-acc-year{display:inline-flex;flex-direction:row;margin:0;align-items:center;gap:8px;padding:4px 6px 4px 12px;border:2px solid var(--acc-teal);border-radius:12px;background:#eef7f4;font-weight:700;color:var(--acc-teal)}
 .cgma-acc-year span{font-size:.85rem;white-space:nowrap}
+/* 2026-12-20 회장 요청: 연도 탭 [2026년][2027년] — 고르는 칸 대신 바로 누르는 버튼 */
+.cgma-acc-years{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;flex:1 1 100%;width:100%;max-width:520px}
+.cgma-acc-years[hidden]{display:none}
+.cgma-acc-years button{flex:1 1 0;text-align:center;justify-content:center;min-width:84px;min-height:44px;padding:6px 12px;border:1px solid var(--acc-line);border-radius:12px;background:#fff;color:var(--acc-ink);font-size:1rem;font-weight:800;cursor:pointer}
+.cgma-acc-years button[aria-selected="true"]{background:var(--acc-teal);border-color:var(--acc-teal);color:#fff}
+.cgma-acc-years button:focus-visible{outline:2px solid var(--acc-teal);outline-offset:2px}
+@media print{.cgma-acc-years{display:none!important}}
 .cgma-acc-year select{min-height:38px;padding:4px 30px 4px 10px;border:0;border-radius:8px;background-color:var(--acc-teal);color:#fff;font-size:1.05rem;font-weight:800;cursor:pointer}
 .cgma-acc-year select option{color:#10231c;background:#fff}
 /* 불러오는 중 표시 */
