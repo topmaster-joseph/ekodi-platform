@@ -106,8 +106,11 @@ const newsletterHubGroup = (subject) => group('newsletter', '소식', [hubItem('
 // SITE-LEDGER-HUB-001 (2026-12-20 소유자 지시): 수입지출 원장·교인/회원명부(원본 구글시트)는 헤더가 아니라
 // 마이페이지 「사이트관리」 안에 둔다. 화면은 같은 출처 프레임(?embed=my)으로 본문만 연다.
 const ledgerHubItems = (home, rosterLabel) => [hubItem('ledger', '수입지출 원장', 'financeManage', '', `${home}/ledger?embed=my`), hubItem('roster', rosterLabel, 'memberRoster', '', `${home}/roster?embed=my`)];
+// CHURCH-MY-ADMIN-CLEANUP-001 (2026-12-20 소유자 지시): 「예배 · 말씀」은 교회 마이페이지 사이트관리의 「예배설정」 탭과 같은 화면이므로
+// 사이트관리 버튼 줄에는 넣지 않는다(교회 관리자 화면 탐색에는 그대로 남는다).
+const CHURCH_HUB_DUPLICATES = new Set(['worship']);
 const churchHubGroups = [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated')
-  .map((g) => group(g.id, g.label, g.tabs.map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))),
+  .map((g) => group(g.id, g.label, g.tabs.filter((t) => !CHURCH_HUB_DUPLICATES.has(t.key)).map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))).filter((g) => g.items.length),
   group('ledgers', '원장', ledgerHubItems('/ekodichurch', '교인명부')), newsletterHubGroup('ekodi-church')];
 const missionHubGroups = [
   // SITE-ADMIN-HUB-FLAT-002 (2026-12-20 소유자 지시): 「운영 홈」처럼 누르면 다시 세부 메뉴(업무·운영 지표·빠른 실행)가 나오는
