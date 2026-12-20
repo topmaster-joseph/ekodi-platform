@@ -26,7 +26,7 @@ test('single church navigation registry owns all common and dedicated routes exa
       assert.match(tab.capability,/^[a-zA-Z]+$/);
     }
   }
-  for(const key of ['services','publishing','confirmations','worship','care','calendar','offerings','banking','accounting','receipts','reports','access','chrome','people']){
+  for(const key of ['services','publishing','confirmations','worship','care','calendar','offerings','banking','accounting','receipts','reports','access','chrome','attendance']){
     assert.ok(seen.has(key),'missing observed admin route: '+key);
   }
   const service=CHURCH_ADMIN_MENU.find(group=>group.id==='services');
@@ -55,7 +55,7 @@ test('SITE-MY-DEDICATED-MENU-001: dedicated pages show the My page dedicated men
     assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='admin-common').href,'/ekodichurch/admin/services');
     assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='people').href,'/ekodichurch/admin/care');
     assert.equal(tabsRoot.hidden,false);
-    assert.deepEqual(tabsRoot.children.map(item=>item.dataset.adminDetail),['people','attendance','care']);
+    assert.deepEqual(tabsRoot.children.map(item=>item.dataset.adminDetail),['attendance','care']);
     assert.equal(tabsRoot.children.find(item=>item.dataset.adminDetail==='care').attributes['aria-current'],'page');
     assert.equal(tabsRoot.children.find(item=>item.dataset.adminDetail==='attendance').href,'/ekodichurch/admin/attendance');
   }finally{globalThis.document=original}
@@ -125,7 +125,7 @@ test('each Church admin page shows one stable outline for its context (common vs
   const myOutline=['마이페이지',...DEDICATED.map(g=>g.label),'사이트관리'];
   try{
     const routes=[
-      ['overview','church','my'],['people','church','my'],['worship','church','my'],
+      ['overview','church','my'],['attendance','church','my'],['worship','church','my'],
       ['offerings','church','my'],['access','church','admin'],['chrome','church','admin'],
       ['services','workspace','admin'],['members','workspace','admin']
     ];
@@ -137,7 +137,7 @@ test('each Church admin page shows one stable outline for its context (common vs
       const selected=root.children.filter(item=>item.classList.contains('active'));
       assert.equal(selected.length,1,activeKey+' must have one active left menu');
       assert.equal(selected[0].attributes['aria-current'],'location');
-      if(['people','worship','offerings','chrome'].includes(activeKey))
+      if(['attendance','worship','offerings','chrome'].includes(activeKey))
         assert.equal(tabsRoot.hidden,false,'multi-action group must show contextual tabs');
     }
   }finally{globalThis.document=original;}

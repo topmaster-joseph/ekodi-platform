@@ -37,14 +37,10 @@ test('church-pastor-api limits registry to pastoral roles (not finance or viewer
   assert.doesNotMatch(api, /church_registry:\[[^\]]*(church_treasurer|church_finance|viewer)/);
 });
 
-test('admin people section is the 교적부 with card, history, CSP-safe print', () => {
-  assert.match(page, /groups:CHURCH_ADMIN_MENU/); // single menu: CHURCH_ADMIN_MENU
-  assert.match(read('church-admin-navigation.js'), /\{key:'people',label:'교적 · 가정'/);
-  assert.match(page, /rest\('church_registry','limit=1000'\)/);
-  assert.match(page, /church_registry_events/);
-  assert.match(page, /registryPrintSheet/);
-  assert.doesNotMatch(page, /window\.open\('','_blank'/);
-  assert.match(page, /\['active','newcomer'\]\.includes/);
+test('CHURCH-REGISTRY-UI-REMOVAL-001: 「교적 · 가정」 menu and admin screen are removed (2026-12-20 owner)', () => {
+  assert.doesNotMatch(read('church-admin-navigation.js'), /key:'people'/);
+  assert.doesNotMatch(page, /rest\('church_registry','limit=1000'\)|registryPrintSheet|function registryForm/);
+  assert.doesNotMatch(page, /section==='people'/);
 });
 
 test('registry schema ships only through the receipt-gated protected workflow', () => {
