@@ -352,5 +352,7 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
  html[data-christmas-print] .christmas-order-scripture{padding:.35rem .55rem;margin-bottom:.35rem}
  html[data-christmas-print] .christmas-order-apply{display:grid;grid-template-columns:1fr 1fr;gap:0 1.2rem}
  html[data-christmas-print] .christmas-order-hymns small{display:inline;margin-left:.5em}
+ html[data-christmas-print] .christmas-order-points span{display:inline;margin-left:.35em}
+ html[data-christmas-print] .christmas-order-points li{margin-bottom:.15rem}
  html[data-christmas-print] .christmas-order-scripture{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
