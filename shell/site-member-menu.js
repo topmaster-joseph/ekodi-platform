@@ -15,6 +15,12 @@ const CHECKIN_SITE={'ekodi-church':'church',ekodimission:'mission',cgma:'cgma','
 const CHECKIN_TENANT={church:'ekodi-church',mission:'ekodimission',cgma:'cheonggye',biz:'ekodibiz',mnubiz:'mnubiz',jubilee:'jubilee',open:'open'};
 const SUBJECTS=new Set(Object.values(PATH_SUBJECT));
 const ANCHOR='site-member-menu';
+// MYPAGE-MEMBER-ONLY-001 (2026-12-20 소유자 지시): 마이페이지에서는 관리자라도 회원 화면만 보인다.
+// 전용(관리) 메뉴·참여관리·사이트관리/전체관리 바로가기는 마이페이지의 「사이트관리」 탭과 플랫폼관리에서만 연다.
+function onMyPage(){
+  const parts=location.pathname.split('/').filter(Boolean).map(part=>part.toLowerCase());
+  return parts[0]==='my'||(parts.length===2&&(parts[1]==='my'||parts[1]==='mypage'));
+}
 function subject(){
   const parts=location.pathname.split('/').filter(Boolean).map(part=>part.toLowerCase());
   if(parts[0]==='my'){const site=String(new URLSearchParams(location.search).get('site')||'').toLowerCase();return SUBJECTS.has(site)?site:PATH_SUBJECT[site]||'';}
@@ -56,7 +62,7 @@ async function presence(tenant,query,token){
 // 참여현황·참여관리 카드. 숫자는 서버가 로그인 계정 본인(현황)·관리 권한(관리)으로만 계산한다.
 async function participation(site,s){
   const key=CHECKIN_SITE[site];if(!key)return null;const tenant=CHECKIN_TENANT[key];
-  const [mine,manage]=await Promise.all([presence(tenant,'&mine=1',s.access_token),presence(tenant,'&overview=1',s.access_token)]);
+  const [mine,manage]=await Promise.all([presence(tenant,'&mine=1',s.access_token),onMyPage()?Promise.resolve({status:0,data:null}):presence(tenant,'&overview=1',s.access_token)]);
   const wrap=el('section','ekodi-member-menu__participation');wrap.dataset.ekodiParticipation=key;
   wrap.append(el('h2','ekodi-member-menu__title','참여'));
   const grid=el('div','ekodi-member-menu__grid');
@@ -84,7 +90,8 @@ async function participation(site,s){
 function render(node,data,extra){
   const menu=data?.memberMenu||null;
   node.id=node.id||ANCHOR;node.classList.add('ekodi-member-menu');node.setAttribute('aria-label','내 전용메뉴');
-  const groups=Array.isArray(menu?.groups)?menu.groups:[];
+  const memberOnly=onMyPage();
+  const groups=!memberOnly&&Array.isArray(menu?.groups)?menu.groups:[];
   const parts=[];
   if(groups.length){
     const head=el('div','ekodi-member-menu__head');
@@ -101,9 +108,9 @@ function render(node,data,extra){
     parts.push(grid);
   }
   const tools=el('div','ekodi-member-menu__tools');
-  if(data?.canManage===true&&typeof data.adminUrl==='string'&&data.adminUrl.startsWith('/'))tools.append(link('사이트관리',data.adminUrl.includes('?')?data.adminUrl:data.adminUrl+'/services','site-admin'));
+  if(!memberOnly&&data?.canManage===true&&typeof data.adminUrl==='string'&&data.adminUrl.startsWith('/'))tools.append(link('사이트관리',data.adminUrl.includes('?')?data.adminUrl:data.adminUrl+'/services','site-admin'));
   // 최고관리자 전용 메뉴는 사이트 마이페이지에 섞지 않고 최고관리자 전용 페이지로만 연결한다.
-  if(data?.platformAdmin===true)tools.append(link('최고관리자 전용 · 전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
+  if(!memberOnly&&data?.platformAdmin===true)tools.append(link('최고관리자 전용 · 전체관리',PLATFORM_ADMIN_ENTRY,'platform-admin'));
   if(tools.childNodes.length)parts.push(tools);
   dedupeTools(tools);
   if(extra?.node)parts.unshift(extra.node);

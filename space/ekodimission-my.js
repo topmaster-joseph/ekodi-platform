@@ -27,7 +27,7 @@
     history.replaceState(history.state,'',next.pathname+next.search+next.hash);
   }));
   // Old and header links that name a 토요모임·방송 sub-menu.
-  const SUB_ALIASES={live:'live',prep:'prep',word:'word'};
+  const SUB_ALIASES={live:'live',prep:'word',word:'word'};
   function visible(name){const b=tabs.find(t=>t.dataset.myTab===name);return !!b&&!b.hidden}
   function select(name,{scroll=false,updateUrl=false}={}){
     if(SUB_ALIASES[name]){selectSub(SUB_ALIASES[name]);name='saturday';}
@@ -93,9 +93,10 @@
     }
     canManage=me?.manage===true;
     const prepSub=subs.find(t=>t.dataset.mySub==='prep');
-    if(prepSub)prepSub.hidden=!canManage;
+    // MYPAGE-MEMBER-ONLY-001 (2026-12-20): 모임준비실(편집·검토)은 마이페이지가 아니라 「사이트관리 › 토요모임 · 모임준비실」에서만 연다.
+    if(prepSub)prepSub.hidden=true;
     const role=root.querySelector('[data-my-role]');if(role)role.hidden=!canManage;
-    if(!canManage&&prepSub?.getAttribute('aria-selected')==='true')selectSub('word');
+    if(prepSub?.getAttribute('aria-selected')==='true')selectSub('word');
     if(me){
       state.textContent=label(me.account)+' 계정으로 연결되어 있습니다.'+(canManage?' · 선교회 운영관리자':'');
       state.dataset.state='in';login.hidden=true;

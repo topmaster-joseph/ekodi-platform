@@ -272,9 +272,9 @@ function renderMy(data,s){
     const host=el('div','ekodi-mypage__participation');host.dataset.ekodiMypageParticipation=part.site;
     const wait=el('section','ekodi-mypage__card');wait.append(el('p','ekodi-mypage__note',T('참여 기록을 불러오는 중입니다…','Loading your records…')));host.append(wait);
     p.append(host);
-    renderParticipation(host,part,s,my.canManage===true||data?.platformAdmin===true).catch(()=>{});
+    // MYPAGE-MEMBER-ONLY-001 (2026-12-20 소유자 지시): 마이페이지는 관리자라도 회원 화면만 — 참여관리 요약은 「사이트관리」 탭에서.
+    renderParticipation(host,part,s,false).catch(()=>{});
   }
-  if(data?.adminHub)p.append(el('p','ekodi-mypage__note',T('이 사이트의 관리 메뉴는 위 「사이트관리」를 누르면 바로 아래에 탭으로 열립니다.','Site admin menus open as tabs right below when you press “Site admin” above.')));
   const space=my.memberSpace;
   if(space&&typeof space.src==='string'&&safeHref(space.src)&&space.src.startsWith('/')&&Array.isArray(space.sections)&&space.sections.length)mountMemberSpace(panel,p,space);
   else panel.append(p);
@@ -284,13 +284,15 @@ function renderMy(data,s){
 // SITE-MYPAGE-MEMBERS-001 (2026-12-19 소유자 지시): 사이트 「회원 공간」을 마이페이지 안 탭으로. [내 정보] 옆에 회원 공간 영역
 // (회원 정보·공개 설정, 동문 명단, 회원 관리, 회원 안내 …)이 탭으로 생기고, 누르면 바로 아래에 그 영역만 보인다. 회원 공간 화면은
 // 같은 출처 프레임 하나로 한 번만 불러오고(데이터·권한 판단은 그 화면과 서버), 화면이 숨긴 영역(권한 없음)은 탭도 숨긴다.
+const MANAGE_SECTIONS=new Set(['admin','manage','members-admin']);
 function mountMemberSpace(panel,home,space){
   const bar=el('div','ekodi-mypage__subtabs');bar.setAttribute('role','tablist');bar.setAttribute('aria-label',T('마이페이지 메뉴','My page menu'));
   const wrap=el('div','ekodi-mypage__member');wrap.dataset.ekodiMypageMember='';
   const frame=document.createElement('iframe');
   frame.className='ekodi-mypage__member-frame';frame.title=String(space.label||T('회원 공간','Member space'));frame.setAttribute('scrolling','no');frame.src=space.src;
   wrap.append(frame);
-  const tabs=[{key:'home',label:T('내 정보','My info')},...space.sections.filter(x=>x&&/^[a-z0-9-]{1,40}$/.test(String(x.key||''))).map(x=>({key:String(x.key),label:String(x.label||x.key)}))];
+  // MYPAGE-MEMBER-ONLY-001: 회원 관리(admin) 같은 관리 영역은 마이페이지 탭에 두지 않는다(사이트관리·플랫폼관리에서만).
+  const tabs=[{key:'home',label:T('내 정보','My info')},...space.sections.filter(x=>x&&/^[a-z0-9-]{1,40}$/.test(String(x.key||''))&&!MANAGE_SECTIONS.has(String(x.key))).map(x=>({key:String(x.key),label:String(x.label||x.key)}))];
   const buttons=Object.create(null);
   for(const t of tabs){
     const b=el('button','ekodi-mypage__subtab',t.label);b.type='button';b.setAttribute('role','tab');b.dataset.ekodiMypageSubtab=t.key;
@@ -341,7 +343,7 @@ function renderSite(data){
   if(!has)return;
   let host=adoptPageAdminHub();
   if(!host){host=el('section','ekodi-admin-hub');host.dataset.ekodiSiteAdminHub=subject;state.panels.site.append(host);}
-  loadScript('/shell/site-admin-hub.js?v=20261219-3','adminHub');
+  loadScript('/shell/site-admin-hub.js?v=20261220-1','adminHub');
 }
 const loaded=new Set();
 function loadScript(src,key){
