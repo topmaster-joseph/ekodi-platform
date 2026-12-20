@@ -28,7 +28,10 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  function select(id,focus=false){show(id,focus);if(current()!==id)history.pushState(null,'','#'+id);}
  root.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);if(!panels.some(p=>p.id===id))return;e.preventDefault();select(id);reveal();});
  nav.addEventListener('keydown',e=>{const i=tabs.indexOf(e.target);if(i<0)return;let next;if(e.key==='ArrowRight'||e.key==='ArrowDown')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft'||e.key==='ArrowUp')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else if(e.key===' '||e.key==='Enter')next=i;else return;e.preventDefault();select(tabs[next].dataset.christmasTab,true);});
- window.addEventListener('hashchange',()=>show(current()));window.addEventListener('popstate',()=>show(current()));show(current());
+ window.addEventListener('hashchange',()=>show(current()));window.addEventListener('popstate',()=>show(current()));
+ // 2026-12-25 (KST): open the live broadcast tab first unless a link asks for another panel.
+ const liveDay=(()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(new Date())==='2026-12-25'}catch{return false}})();
+ show(current()||(liveDay&&panels.some(p=>p.id==='live')?'live':''));
 })();
 
 (()=>{
@@ -188,4 +191,11 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  const show=(key,focus)=>{tabs.forEach(b=>{const on=b.dataset.photoStep===key;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;if(on&&focus)b.focus();});panels.forEach(p=>{p.hidden=p.dataset.photoPanel!==key;if(p.hidden)p.querySelectorAll('video').forEach(v=>{try{v.pause();}catch{}});});};
  box.classList.add('is-tabbed');show(tabs[0]?.dataset.photoStep);
  tabs.forEach((b,i)=>{b.addEventListener('click',()=>show(b.dataset.photoStep));b.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();show(tabs[(i+d+tabs.length)%tabs.length].dataset.photoStep,true);});});
+})();
+
+// Live broadcast tab: share the public viewer link (native share sheet or clipboard). EKODI never sends it for the user.
+(()=>{const btn=document.querySelector('[data-christmas-live-share]');if(!btn)return;const status=document.querySelector('[data-christmas-live-share-status]');
+ btn.addEventListener('click',async()=>{const url=location.origin+'/live/church/?mode=viewer',title=christmasT('2026 성탄축하예배 및 행사 라이브 방송','2026 Christmas worship & events — live');
+  try{if(navigator.share){await navigator.share({title,url});return;}await navigator.clipboard.writeText(url);if(status)status.textContent=christmasT('방송 링크를 복사했습니다: ','Link copied: ')+url;}
+  catch(e){if(e&&e.name==='AbortError')return;if(status)status.textContent=url;}});
 })();
