@@ -425,8 +425,14 @@ async function routeChristmasMemberApplication(request,env){
     rpc='mission_christmas_2026_apply';args={p_keys:[...new Set(b.keys)],p_party_size:b.partySize,p_role:b.role,p_note:String(b.note||'').slice(0,500),p_consent:b.consent===true,p_cancel:b.cancel===true};
   }
   try{
-    const upstream=await fetch(env.SUPABASE_URL+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,authorization,'content-type':'application/json','cache-control':'no-store'},body:JSON.stringify(args)});
-    const data=await upstream.json().catch(()=>null);
+    const call=(name,body)=>fetch(env.SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,authorization,'content-type':'application/json','cache-control':'no-store'},body:JSON.stringify(body)});
+    let upstream=await call(rpc,args);
+    let data=await upstream.json().catch(()=>null);
+    // XMAS-LOGIN-CONTACT-001 (2026-12-20): 로그인한 회원인데 연락처가 비어 있으면, 확인된 로그인 이메일을 본인 연락처로 등록하고 한 번만 다시 신청한다.
+    if(!upstream.ok&&rpc==='mission_christmas_2026_apply'&&String(data?.message||'').includes('CONTACT_REQUIRED')){
+      const ensured=await call('person_ensure_login_email_contact',{}).then(r=>r.ok?r.json():false).catch(()=>false);
+      if(ensured===true){upstream=await call(rpc,args);data=await upstream.json().catch(()=>null);}
+    }
     if(!upstream.ok){const message=String(data?.message||'');const known=['CHRISTMAS_AUTH_REQUIRED','APPLICATION_CLOSED','CHRISTMAS_CAPACITY_EXCEEDED','CONTACT_REQUIRED','PRIVACY_CONSENT_REQUIRED'];const code=known.find(k=>message.includes(k));return json(env,{ok:false,error:code||'application_unavailable'},code==='CHRISTMAS_AUTH_REQUIRED'||upstream.status===401?401:code?409:503);}
     if(data?.ok!==true||!Array.isArray(data.applications))return json(env,{ok:false,error:'application_unavailable'},503);
     return json(env,{ok:true,applications:data.applications.map(a=>({activity_key:a.activity_key,status:a.status,party_size:a.party_size}))});
