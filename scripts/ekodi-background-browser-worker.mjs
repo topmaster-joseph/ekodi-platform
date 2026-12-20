@@ -57,7 +57,7 @@ export function isAllowedAuthenticatedPost(rawUrl){
 // 쓰기 없는 조회 함수만 통과시킨다(pg_proc 확인: INSERT/UPDATE/DELETE 없음). 저장·체크인·포인트·공유·발송은 계속 차단.
 // 일부 Chromium 빌드는 postData()가 비어 있고 postDataBuffer()에만 본문이 있다.
 export function requestBodyText(req){try{const t=req.postData();if(t!=null)return String(t);}catch{} try{const b=req.postDataBuffer?.();if(b)return Buffer.from(b).toString('utf8');}catch{} return '';}
-export const AUTH_GATEWAY_READ_RPCS=Object.freeze(['activity_admin_snapshot','activity_admin_payment_snapshot','activity_admin_message_history']);
+export const AUTH_GATEWAY_READ_RPCS=Object.freeze(['activity_admin_snapshot','activity_admin_payment_snapshot','activity_admin_message_history','mission_christmas_2026_admin_snapshot']);
 export function isAllowedAuthenticatedGatewayPost(rawUrl,postData){
   let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
   if(u.origin!==CANONICAL_ORIGIN||u.pathname!=='/mission/api/admin/activity-rpc'||u.search) return false;

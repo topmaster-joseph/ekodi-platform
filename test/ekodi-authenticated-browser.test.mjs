@@ -177,8 +177,8 @@ test('SITE-VERIFY-MATRIX-001: 선교회·교회 관리자도 같은 작업 한�
 test('ACTIVITY-ROSTER-AUTH-BROWSER-001: authenticated runs read the mission activity roster through the gateway, never write', async () => {
   const w = await import('../scripts/ekodi-background-browser-worker.mjs');
   const url = 'https://ekodi.kr/mission/api/admin/activity-rpc';
-  for (const rpc of ['activity_admin_snapshot', 'activity_admin_payment_snapshot', 'activity_admin_message_history']) assert.equal(w.isAllowedAuthenticatedGatewayPost(url, JSON.stringify({ rpc, args: {} })), true, rpc);
-  for (const rpc of ['activity_admin_update_participation', 'activity_admin_add_participant', 'activity_admin_share_status', 'activity_admin_create_share', 'activity_admin_record_message', 'ekodi_points_operator_award_attendance']) assert.equal(w.isAllowedAuthenticatedGatewayPost(url, JSON.stringify({ rpc, args: {} })), false, rpc);
+  for (const rpc of ['activity_admin_snapshot', 'activity_admin_payment_snapshot', 'activity_admin_message_history', 'mission_christmas_2026_admin_snapshot']) assert.equal(w.isAllowedAuthenticatedGatewayPost(url, JSON.stringify({ rpc, args: {} })), true, rpc);
+  for (const rpc of ['activity_admin_update_participation', 'activity_admin_add_participant', 'activity_admin_share_status', 'activity_admin_create_share', 'activity_admin_record_message', 'ekodi_points_operator_award_attendance', 'mission_christmas_2026_admin_settings', 'mission_christmas_2026_publish']) assert.equal(w.isAllowedAuthenticatedGatewayPost(url, JSON.stringify({ rpc, args: {} })), false, rpc);
   assert.equal(w.isAllowedAuthenticatedGatewayPost('https://evil.example/mission/api/admin/activity-rpc', '{"rpc":"activity_admin_snapshot"}'), false);
   assert.equal(w.isAllowedAuthenticatedGatewayPost(url + '?x=1', '{"rpc":"activity_admin_snapshot"}'), false);
   assert.equal(w.isAllowedAuthenticatedGatewayPost(url, 'not json'), false);
