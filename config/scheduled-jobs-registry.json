@@ -15,15 +15,15 @@
       "decided": "2026-12-12 (최고관리자 결정 — 유지)"
     },
     {
-      "id": "gha:autonomous-discovery-cycle.yml:17 * * * *",
+      "id": "gha:autonomous-discovery-cycle.yml:17 */2 * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/autonomous-discovery-cycle.yml",
       "name": "EKODI Autonomous Discovery Cycle",
-      "cron": "17 * * * *",
+      "cron": "17 */2 * * *",
       "timezone": "UTC",
       "purpose": "자율 발견 주기 — 새 기술·개선 후보 수집",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-20: 사용량 29.9% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 17 * * * *)",
+      "decided": "2026-12-20 (EKODI 자동 조절)"
     },
     {
       "id": "gha:autonomous-technology-radar.yml:23 21 * * 0",
@@ -192,15 +192,15 @@
       "decided": "2026-12-06 소유자 지시"
     },
     {
-      "id": "gha:ecosystem-performance-watch.yml:37 * * * *",
+      "id": "gha:ecosystem-performance-watch.yml:37 */2 * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/ecosystem-performance-watch.yml",
       "name": "Ecosystem Performance Watch",
-      "cron": "37 * * * *",
+      "cron": "37 */2 * * *",
       "timezone": "UTC",
       "purpose": "에코디 전체 성능 감시",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-20: 사용량 29.9% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 37 * * * *)",
+      "decided": "2026-12-20 (EKODI 자동 조절)"
     },
     {
       "id": "gha:education-release-continuity.yml:27 * * * *",
@@ -368,15 +368,15 @@
       "decided": "확인필요"
     },
     {
-      "id": "gha:reconcile-orchestrator-completions.yml:*/15 * * * *",
+      "id": "gha:reconcile-orchestrator-completions.yml:*/30 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/reconcile-orchestrator-completions.yml",
       "name": "Reconcile EKODI Orchestrator Completions",
-      "cron": "*/15 * * * *",
+      "cron": "*/30 * * * *",
       "timezone": "UTC",
       "purpose": "오케스트레이터 완료 작업 수렴",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-20: 사용량 29.9% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */15 * * * *)",
+      "decided": "2026-12-20 (EKODI 자동 조절)"
     },
     {
       "id": "gha:schedule-governor.yml:53 0 * * *",
@@ -600,15 +600,15 @@
       "decided": "확인필요"
     },
     {
-      "id": "gha:watch-ekodi-church-source.yml:*/15 * * * *",
+      "id": "gha:watch-ekodi-church-source.yml:*/30 * * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/watch-ekodi-church-source.yml",
       "name": "Watch EKODI Church Source",
-      "cron": "*/15 * * * *",
+      "cron": "*/30 * * * *",
       "timezone": "UTC",
       "purpose": "교회 저장소 변경 감시",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-20: 사용량 29.9% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */15 * * * *)",
+      "decided": "2026-12-20 (EKODI 자동 조절)"
     },
     {
       "id": "cf:sites/ekodi-insurance/api/wrangler.toml:17 3 * * *",
@@ -688,26 +688,26 @@
       "decided": "확인필요"
     },
     {
-      "id": "cf:wrangler.marketing-domains.toml:*/10 * * * *",
+      "id": "cf:wrangler.marketing-domains.toml:*/20 * * * *",
       "platform": "Cloudflare Worker",
       "source": "wrangler.marketing-domains.toml",
       "name": "ekodi-marketing-domain-api",
-      "cron": "*/10 * * * *",
+      "cron": "*/20 * * * *",
       "timezone": "UTC",
       "purpose": "마케팅 도메인 API 10분 주기 작업",
-      "reason": "확인필요",
-      "decided": "확인필요"
+      "reason": "확인필요 | 자동 조절 2026-12-20: 사용량 29.9% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */10 * * * *)",
+      "decided": "2026-12-20 (EKODI 자동 조절)"
     },
     {
-      "id": "cf:wrangler.marketing-publishing.toml:*/5 * * * *",
+      "id": "cf:wrangler.marketing-publishing.toml:*/15 * * * *",
       "platform": "Cloudflare Worker",
       "source": "wrangler.marketing-publishing.toml",
       "name": "ekodi-marketing-publishing-api",
-      "cron": "*/5 * * * *",
+      "cron": "*/15 * * * *",
       "timezone": "UTC",
       "purpose": "마케팅 예약 게시 실행",
-      "reason": "2026-12-12 최고관리자: 예약 게시 정확도는 5분 이내면 충분하고 이 기능을 거의 사용하지 않는다. 1분 주기는 하루 1,440회로 전체 예약 실행의 절반이었다.",
-      "decided": "2026-12-12 (최고관리자 결정)"
+      "reason": "2026-12-12 최고관리자: 예약 게시 정확도는 5분 이내면 충분하고 이 기능을 거의 사용하지 않는다. 1분 주기는 하루 1,440회로 전체 예약 실행의 절반이었다. | 자동 조절 2026-12-20: 사용량 29.9% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */5 * * * *)",
+      "decided": "2026-12-20 (EKODI 자동 조절)"
     },
     {
       "id": "cf:wrangler.publishing.toml:40 0 * * *",
