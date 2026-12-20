@@ -67,7 +67,9 @@ test('store admins require a registered first menu segment but allow detail desc
 });
 
 test('church and organization admins preserve recognized menu identity on deep routes',()=>{
-  assert.equal(isChurchPastorAdminPath('/ekodichurch/admin/people/member-123/profile'),true);
+  assert.equal(isChurchPastorAdminPath('/ekodichurch/admin/attendance/member-123/profile'),true);
+  // CHURCH-REGISTRY-UI-REMOVAL-001 (2026-12-20): 「교적 · 가정」 화면은 삭제되어 더 이상 교회 관리자 경로가 아니다.
+  assert.equal(isChurchPastorAdminPath('/ekodichurch/admin/people'),false);
   assert.equal(isChurchPastorAdminPath('/ekodichurch/admin/attendance/member-123/2026-09'),true);
   assert.equal(isChurchPastorAdminPath('/ekodichurch/admin/not-a-section/member-123'),false);
   assert.equal(isOrganizationAdminPath('/hammu/admin/notices/notice-123/edit'),true);

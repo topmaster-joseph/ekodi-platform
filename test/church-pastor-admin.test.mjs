@@ -20,12 +20,12 @@ test('pastor admin route is scoped to canonical ekodichurch path', () => {
 });
 
 test('one pastor admin page projects navigation from the church-local role', () => {
-  assert.deepEqual(churchPastorSectionsForRole('senior_pastor'), ['overview','people','attendance','worship','care','calendar','ministry','offerings','banking','accounting','receipts','reports','documents','ai','chrome','access']);
-  assert.deepEqual(churchPastorSectionsForRole('pastor'), ['overview','people','attendance','worship','care','calendar','ministry','reports','documents','ai']);
+  assert.deepEqual(churchPastorSectionsForRole('senior_pastor'), ['overview','attendance','worship','care','calendar','ministry','offerings','banking','accounting','receipts','reports','documents','ai','chrome','access']);
+  assert.deepEqual(churchPastorSectionsForRole('pastor'), ['overview','attendance','worship','care','calendar','ministry','reports','documents','ai']);
   assert.deepEqual(churchPastorSectionsForRole('church_treasurer'), ['overview','offerings','banking','accounting','receipts']);
   assert.deepEqual(churchPastorSectionsForRole('church_finance'), ['overview','offerings','banking','accounting','receipts']);
-  assert.deepEqual(churchPastorSectionsForRole('care_staff'), ['overview','people','attendance','care','calendar','ministry','ai']);
-  assert.deepEqual(churchPastorSectionsForRole('staff'), ['overview','people','attendance','worship','calendar','ministry','reports','documents']);
+  assert.deepEqual(churchPastorSectionsForRole('care_staff'), ['overview','attendance','care','calendar','ministry','ai']);
+  assert.deepEqual(churchPastorSectionsForRole('staff'), ['overview','attendance','worship','calendar','ministry','reports','documents']);
   assert.deepEqual(churchPastorSectionsForRole('viewer'), ['overview','worship','calendar']);
   assert.equal(churchPastorCanAccess('viewer','care'), false);
   assert.equal(churchPastorCanAccess('pastor','offerings'), false);
