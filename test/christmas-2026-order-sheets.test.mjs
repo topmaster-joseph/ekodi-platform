@@ -52,7 +52,7 @@ test('cute pre-registration guide shows schedule, 50 incl. helpers, 12/23 deadli
  for(const s of ['11:00','15:00','16:00','젠가','준비 인원 포함 총 50명','12월 23일(수)까지 접수','가면무도회 가면','없어도 괜찮아요'])assert.ok(card.includes(s),s);
  const r=renderMissionChristmas2026({activities:[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}]});
  const html=typeof r==='string'?r:await r.text();
- assert.ok(html.indexOf('data-christmas-prereg')>html.indexOf('id="apply"')&&html.indexOf('data-christmas-prereg')<html.indexOf('christmas-apply-layout'));
+ assert.ok(html.indexOf('data-christmas-prereg')>html.indexOf('id="apply"')&&html.indexOf('data-christmas-prereg')<html.indexOf('christmas-apply-simple'));
 });
 test('Google Docs named entities (&middot; &ndash; &mdash;) are decoded, not shown literally',()=>{
  const h='<body><p>org</p><p>성탄 축하모임 &middot; 기념식사</p><p>15:00&ndash;17:00</p><p>준비  치킨 &mdash; 피자</p><table><tr><td>시간</td><td>내용</td><td>담당</td></tr><tr><td>14:30</td><td>a &middot; b</td><td>c</td></tr><tr><td>15:00</td><td>d</td><td>e</td></tr></table><p>안내</p><p>&middot; 준비물</p></body>';

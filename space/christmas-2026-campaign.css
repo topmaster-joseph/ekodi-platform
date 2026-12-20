@@ -305,3 +305,24 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
 .christmas-page .christmas-live-tab::before{content:"";display:inline-block;width:.5em;height:.5em;margin-right:.3em;border-radius:50%;background:#d22;vertical-align:.08em}
 @media (max-width:600px){.christmas-page .christmas-live-player iframe{min-height:200px;border-radius:8px}.christmas-page .christmas-live-actions .button{flex:1 1 100%;text-align:center}}
 @media print{.christmas-page .christmas-live-panel{display:none!important}}
+/* CHRISTMAS-APPLY-TABS-001 (2026-12-20): 회원/비회원 신청 탭 — 누른 쪽 양식만 보인다 */
+.christmas-page .christmas-apply-simple{max-width:760px;margin:0 auto}
+.christmas-page .christmas-apply-switch{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:0 0 1rem}
+.christmas-page .christmas-apply-switch button{min-height:52px;padding:.7rem .8rem;border:1.5px solid var(--line,#d8d2c4);border-radius:12px;background:#fff;color:inherit;font:inherit;font-weight:700;font-size:1.02rem;cursor:pointer}
+.christmas-page .christmas-apply-switch button[aria-selected="true"]{background:#1b2a22;border-color:#1b2a22;color:#fff}
+.christmas-page .christmas-apply-switch button:focus-visible{outline:3px solid #c9a227;outline-offset:2px}
+.christmas-page .christmas-apply-hint{margin:.2rem 0 0;color:#6b665c;text-align:center}
+.christmas-page .christmas-apply-pane{display:grid;gap:1rem}
+.christmas-page .christmas-apply-pane[hidden]{display:none}
+.christmas-page .christmas-member-login{padding:1.1rem 1.2rem;background:#fff;border:1px solid var(--line,#d8d2c4);border-radius:12px}
+.christmas-page .christmas-member-login[hidden]{display:none}
+.christmas-page .christmas-member-login p{margin:0 0 .8rem}
+.christmas-page .christmas-guest-signed{margin:0;padding:.8rem 1rem;border-radius:10px;background:#f4efe3}
+.christmas-page .christmas-apply-pane [data-christmas-status]:empty{display:none}
+.christmas-page .christmas-apply-pane [data-christmas-status]{margin:0;padding:.75rem .9rem;border-radius:10px;background:#f4efe3}
+.christmas-page .christmas-apply-pane [data-christmas-my]:not(:empty){padding:1rem;background:#fff;border:1px solid var(--line,#d8d2c4);border-radius:12px}
+.christmas-page .christmas-claim{padding:.7rem 1rem;background:#fff;border:1px solid var(--line,#d8d2c4);border-radius:12px}
+.christmas-page .christmas-claim summary{cursor:pointer;font-weight:650}
+.christmas-page .christmas-claim form{margin-top:.7rem;display:grid;gap:.6rem}
+@media(max-width:480px){.christmas-page .christmas-apply-switch button{font-size:.95rem;padding:.6rem .4rem}}
+.christmas-page .christmas-member-login:not([hidden])~[data-christmas-status]{display:none}
