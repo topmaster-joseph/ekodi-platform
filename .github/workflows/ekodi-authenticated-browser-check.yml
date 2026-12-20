@@ -33,7 +33,7 @@ on:
         # /gongbang/my/ (GONGBANG-STAFF-CANARY-001, owner decision 2026-12-08 option 1): the verifier is made a
         # job-scoped Gongbang staff member, saves a '[EKODI 점검]' reply on the one request the job seeded (id pinned
         # via EKODI_BROWSER_CANARY_TARGET), sees it as the member, then staff role and rows are removed (0 proven).
-        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/', '/gongbang/my/', '/ekodimission/admin/documents', '/ekodichurch/admin/documents', '/cgmurrc/admin/documents']
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/', '/gongbang/my/', '/ekodimission/admin/documents', '/ekodichurch/admin/documents', '/cgmurrc/admin/documents', '/ekodimission/admin/activities?activity=261225-christmas-open-table']
       device_profile:
         required: true
         type: choice
@@ -179,6 +179,11 @@ jobs:
             /ekodimission/admin/documents)
               # SITE-VERIFY-MATRIX-001: 선교회 관리자 — 로그인 → 사이트 관리자 권한 → 문서함 목록 화면(검색 양식)까지. 읽기만.
               actions='[{"type":"waitFor","selector":"#docSearch","timeoutMs":25000},{"type":"assertText","text":"문서함"},{"type":"snapshot"}]';;
+            /ekodimission/admin/activities\?activity=261225-christmas-open-table)
+              # ACTIVITY-ROSTER-AUTH-BROWSER-001 (2026-12-20): 선교회 관리자 — 로그인 → 행사·신청자(성탄) 명단이 뜨고,
+              # 휴대폰에서도 가로 넘침 없이 한 사람 두 줄 명단(ACTIVITY-ROSTER-COMPACT-001)으로 보이는지. 조회만(저장·체크인 차단),
+              # 명단 글자·연락처는 기록하지 않는다(redacted).
+              actions='[{"type":"waitFor","selector":"#activityPicker","timeoutMs":25000},{"type":"assertText","text":"행사 · 신청자"},{"type":"waitFor","selector":".activity-table tr[data-activity-row]","timeoutMs":15000},{"type":"snapshot"}]';;
             /cgmurrc/admin/documents)
               # SITE-ADMIN-REGISTRY-001: 주민협의체 관리자 — 로그인 → 사이트 관리자 권한 → 문서함 목록까지. 읽기만.
               actions='[{"type":"waitFor","selector":"#docSearch","timeoutMs":25000},{"type":"assertText","text":"문서함"},{"type":"snapshot"}]';;

@@ -29,7 +29,7 @@ test('the protected tenant schema release pins, applies and proves it on dev the
 
 test('주민협의체 admin joins the logged-in check with a job-scoped grant', () => {
   const wf = read('.github/workflows/ekodi-authenticated-browser-check.yml');
-  assert.match(wf, /'\/cgmurrc\/admin\/documents'\]/);
+  assert.match(wf, /'\/cgmurrc\/admin\/documents'(, '\/[a-z0-9\/?=-]+')*\]/);
   assert.match(wf, /\/cgmurrc\/admin\*\) site_key=cgmurrc;;/);
   const at = wf.indexOf('/cgmurrc/admin/documents)');
   assert.doesNotMatch(wf.slice(at, wf.indexOf(';;', at)), /"type":"(click|fill|press)"/);

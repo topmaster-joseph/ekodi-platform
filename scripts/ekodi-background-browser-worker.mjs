@@ -52,6 +52,16 @@ export function isAllowedAuthenticatedPost(rawUrl){
   const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
   return Boolean(m&&AUTH_READ_RPCS.includes(m[1]));
 }
+// ACTIVITY-ROSTER-AUTH-BROWSER-001 (소유자 지시 2026-12-20 '에코디 브라우저로도 로그인 입력이 가능하도록 고도화'):
+// 선교회 행사·신청자 화면은 같은 출처 게이트웨이(/mission/api/admin/activity-rpc)로 조회한다. 로그인 점검에서는
+// 쓰기 없는 조회 함수만 통과시킨다(pg_proc 확인: INSERT/UPDATE/DELETE 없음). 저장·체크인·포인트·공유·발송은 계속 차단.
+export const AUTH_GATEWAY_READ_RPCS=Object.freeze(['activity_admin_snapshot','activity_admin_payment_snapshot','activity_admin_message_history']);
+export function isAllowedAuthenticatedGatewayPost(rawUrl,postData){
+  let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(u.origin!==CANONICAL_ORIGIN||u.pathname!=='/mission/api/admin/activity-rpc'||u.search) return false;
+  let body; try{body=JSON.parse(String(postData||''));}catch{return false;}
+  return Boolean(body&&typeof body==='object'&&!Array.isArray(body)&&AUTH_GATEWAY_READ_RPCS.includes(body.rpc));
+}
 // P0-VERIFY-HONESTY-001 (2026-12-07): logged-out checks blocked every Supabase RPC POST, so public
 // pages that read through a read-only RPC rendered "불러오지 못했습니다" while the run still reported
 // ok:true. Only anon-executable, write-free read RPCs (verified with pg_proc: no INSERT/UPDATE/DELETE)
@@ -491,7 +501,7 @@ export async function runTask(rawTask, options={}){
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
       // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
-      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url(),req.postData()) || (method==='POST' && ((task.authenticated && isAllowedAuthenticatedPost(req.url())) || isAllowedPublicReadPost(req.url()))))){
+      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url(),req.postData()) || (method==='POST' && ((task.authenticated && (isAllowedAuthenticatedPost(req.url()) || isAllowedAuthenticatedGatewayPost(req.url(),req.postData()))) || isAllowedPublicReadPost(req.url()))))){
         blockedMutations.push({method,url:clean(req.url(),500)});
         return route.abort('blockedbyclient');
       }
