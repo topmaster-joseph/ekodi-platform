@@ -45,7 +45,11 @@ test('/checkin?site=church&w=<date> routes members, guides non-members to intro 
   assert.match(CHECKIN_APP_JS,/d\.result==='not_member'/);
   assert.match(CHECKIN_APP_JS,/\$\('ckJoin'\)\.hidden=false/);
   assert.doesNotMatch(CHECKIN_APP_JS,/\\d/,'no backslash escapes inside the served template');
-  const res=await routeCheckin(new Request('https://ekodi.kr/checkin?site=church&w=2026-12-20'));
+  // 2026-12-20: the church bulletin QR now opens 마이페이지 헌금/출결 (church-bulletin-qr-mypage-20261220.test.mjs);
+  // this standalone screen still serves dated QRs of other worship sites and the fallback page.
+  const moved=await routeCheckin(new Request('https://ekodi.kr/checkin?site=church&w=2026-12-20'));
+  assert.equal(moved.status,302);
+  const res=await routeCheckin(new Request('https://ekodi.kr/checkin?site=church&w=bad'));
   assert.equal(res.status,200);
   const html=await res.text();
   assert.match(html,/id="ckJoin" hidden/);

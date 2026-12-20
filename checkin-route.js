@@ -356,6 +356,12 @@ async function relayPresence(request,url,fetcher){
   return new Response(await upstream.text(),{status:upstream.status,headers:headers('application/json; charset=utf-8')});
 }
 
+export function churchWorshipDate(w,now=Date.now()){
+  if(w!=null&&w!=='')return /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(w)?w:'';
+  const kst=new Date(now+9*3600*1000);
+  return kst.getUTCDay()===0?kst.toISOString().slice(0,10):'';
+}
+
 export async function routeCheckin(request,fetcher=fetch){
   const url=new URL(request.url);if(!isCheckinPath(url.pathname))return null;
   if(url.pathname===PREFIX+'/api')return relayPresence(request,url,fetcher);
@@ -367,6 +373,12 @@ export async function routeCheckin(request,fetcher=fetch){
   if(path===PREFIX+'/app.js')return asset(CHECKIN_APP_JS,'text/javascript; charset=utf-8');
   if(path===PREFIX+'/manage.js')return asset(CHECKIN_MANAGE_JS,'text/javascript; charset=utf-8');
   if(path===PREFIX+'/my.js')return asset(CHECKIN_MY_JS,'text/javascript; charset=utf-8');
+  // EKODI-PRESENCE-WORSHIP-QR-002 (2026-12-20, owner request): 에코디교회 주보 QR은 마이페이지 「헌금/출결」에서
+  // 그 주일예배 출석을 바로 처리한다. 날짜가 담긴 QR(w=YYYY-MM-DD)은 그 날짜로, 날짜 없는 예전 주보 QR은 주일(한국시간)에만
+  // 오늘 날짜로 보낸다. 현장 QR(s/k)과 주일이 아닌 날의 예전 QR은 이 화면에서 그대로 처리한다. 출석 판단은 서버가 한다.
+  const churchWorship=path===PREFIX&&url.searchParams.get('site')==='church'&&!url.searchParams.has('s')&&!url.searchParams.has('k')?churchWorshipDate(url.searchParams.get('w')):'';
+  if(churchWorship){const to=new URL('/ekodichurch/my/',url);to.searchParams.set('tab','records');to.searchParams.set('checkin','worship');to.searchParams.set('w',churchWorship);
+    return new Response(null,{status:302,headers:{location:to.toString(),'cache-control':'no-store'}});}
   const html=path===PREFIX?checkinHtml():path===PREFIX+'/manage'?manageHtml():path===PREFIX+'/my'?myHtml():null;
   if(!html)return Response.redirect(new URL(PREFIX,url).toString(),302);
   return new Response(head?null:html,{headers:headers('text/html; charset=utf-8',{'content-security-policy':path===PREFIX+'/manage'?MANAGE_CSP:CSP})});
