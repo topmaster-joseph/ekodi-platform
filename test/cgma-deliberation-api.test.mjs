@@ -71,3 +71,29 @@ test('no plan disclosure if chair account changes while feedback is read',async(
  assert.equal(result.status,403);
  assert.deepEqual(await result.json(),{error:'FORBIDDEN'});
 });
+
+test('member bulletin excludes private fields, verifies roles, supports withdrawal and conflicts',async()=>{
+ const {req}=fixture(),v={revision:0,value:{published:true,text:'sample',actor:'private'}};
+ for(const id of ['meeting','amendment','result']){
+  const path='/bulletin/'+id;
+  for(const who of ['a','b','guest','foreign','global','impostor'])assert.equal((await req(who,path,v)).status,403);
+  assert.equal((await req('c',path,v)).status,200);
+  for(const who of ['guest','foreign','global','revoked'])assert.equal((await req(who,path)).status,403);
+  assert.deepEqual((await (await req('a',path)).json()).record.value,{published:true,text:'sample'});
+  assert.equal((await req('c',path,v)).status,409);
+  assert.equal((await req('c',path,{revision:1,value:{published:false,text:'draft'}})).status,200);
+  assert.equal((await (await req('a',path)).json()).record,null);
+ }
+});
+test('budget snapshot excludes old carry and private details, distinguishes unknown and zero',async()=>{
+ const {req,sqlite}=fixture(),path='/bulletin/estimate';
+ sqlite.exec("CREATE TABLE cgma_acc_budget(year TEXT,direction TEXT,name TEXT,budget INTEGER,note TEXT); INSERT INTO cgma_acc_budget VALUES('2027','in','전년도 이월금',99,'private'),('2027','in','회비',10,''),('2027','out','운영비',20,''),('2026','out','기타',1,'')");
+ const publish=(revision,carry)=>req('c',path,{revision,value:{published:true,carry}});
+ assert.equal((await publish(0,-1)).status,400);
+ assert.equal((await publish(0,null)).status,200);
+ sqlite.exec("UPDATE cgma_acc_budget SET budget=30");
+ const read=async()=> (await (await req('a',path)).json()).record.value.rows;
+ assert.deepEqual(await read(),[{direction:'in',name:'전년도 이월금',amount:null},{direction:'in',name:'회비',amount:10},{direction:'out',name:'운영비',amount:20}]);
+ assert.equal((await publish(1,0)).status,200);assert.equal((await read())[0].amount,0);
+ assert.equal((await req('guest',path)).status,403);
+});
