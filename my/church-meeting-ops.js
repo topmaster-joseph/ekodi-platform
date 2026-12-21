@@ -112,7 +112,7 @@ function render(){
   const sunday=state.services.find(item=>item.kind==='sunday');
   const status=state.loading?'자료 확인 중…':state.error?esc(state.error):`목회자 ${esc(state.role||'staff')}`;
   host.innerHTML=`<div class="cmo-head"><div><p class="eyebrow">EKODI CHURCH · 예배준비실</p><h2>에코디교회 · 주일모임</h2><p>주보·PPT·홈페이지 게시·라이브 준비는 교회 마이페이지의 예배준비실 한 곳에서 합니다.</p></div><span class="cmo-status">${status}</span></div>
-  ${state.loading?'<div class="cmo-empty">에코디교회 자료를 불러오고 있습니다.</div>':`<div class="cmo-grid">${sunday&&sunday.date?`<a class="cmo-card" href="${PREP_URL}" data-cmo-prep><small>${label(sunday.kind)} · <span class="cmo-state">${sunday.published?'홈페이지 게시됨':'초안'}</span></small><strong>${esc(sunday.sermonTitle||sunday.title||'말씀 제목 입력 전')}</strong><span>${esc(formatDate(sunday.date))}${sunday.scripture?` · ${esc(sunday.scripture)}`:''}</span></a>`:''}</div><div class="cmo-actions"><a class="primary" href="${PREP_URL}" data-cmo-prep>예배준비실 열기</a></div>`}`;
+  ${state.loading?'<div class="cmo-empty">에코디교회 자료를 불러오고 있습니다.</div>':`<div class="cmo-grid">${sunday&&sunday.date?`<a class="cmo-card" href="${PREP_URL}" data-cmo-prep><small>${label(sunday.kind)} · <span class="cmo-state">${sunday.published?'홈페이지 게시됨':'초안'}</span></small><strong>${esc(sunday.sermonTitle||sunday.title||'말씀 제목 입력 전')}</strong><span>${esc(formatDate(sunday.date))}${sunday.scripture?` · ${esc(sunday.scripture)}`:''}</span></a>`:''}</div><div class="cmo-actions"><a class="primary" href="${PREP_URL}" data-cmo-prep>예배준비실 열기</a><a href="/ekodichurch/chapel/261224/presenter/">12월 24일 정명여고 설교 진행</a></div>`}`;
 }
 async function fetchPublishedStore(access){
   const params=new URLSearchParams({select:'*',order:'service_date.desc',limit:'40'});
