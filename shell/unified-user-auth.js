@@ -129,6 +129,7 @@ function siteMyHref(access){
   const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
   if(!siteSubject())return '/my/';
   // 자체 마이페이지 화면이 확인된 사이트는 그 화면을 먼저 쓴다(서버 배포 시점과 무관하게 같은 주소).
+  if(access?.canManage===true&&NO_MYPAGE.has(first)&&/^\/[a-z0-9-]+\/(?:my\/\?|\?view=my&)tab=site$/.test(access.adminUrl))return access.adminUrl;
   if(OWN_MY[first])return OWN_MY[first];
   if(NO_MYPAGE.has(first))return '/my/';
   const server=typeof access?.myUrl==='string'&&access.myUrl.startsWith('/')&&!access.myUrl.startsWith('//')?access.myUrl:'';
@@ -137,7 +138,7 @@ function siteMyHref(access){
 }
 function ensureSiteMypage(){
   const parts=location.pathname.split('/').filter(Boolean);
-  if(NO_MYPAGE.has(String(parts[0]||'').toLowerCase()))return;
+  if(NO_MYPAGE.has(String(parts[0]||'').toLowerCase())&&new URLSearchParams(location.search).get('tab')!=='site')return;
   const mine=(parts.length===2&&/^(?:my|mypage)$/i.test(parts[1]))||new URLSearchParams(location.search).get('view')==='my';
   if(!mine||!siteSubject()||document.querySelector('script[src^="/shell/site-mypage.js"]'))return;
   const sc=document.createElement('script');sc.src='/shell/site-mypage.js';sc.defer=true;sc.dataset.ekodiSiteMypageScript='header';(document.body||document.documentElement).append(sc);

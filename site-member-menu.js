@@ -268,9 +268,57 @@ function newsletterGroups(subject, role, platformAdmin) {
   if (!href || siteMemberSubject(subject) === 'cgma' || !(platformAdmin || capable(role, 'marketing'))) return [];
   return [{ id: 'newsletter', label: '소식', items: [{ key: 'sosik', label: '소식지 관리', href, top: false }] }];
 }
+// Keep legacy member consumers unchanged. Only view=my expands the local controls.
+const MALL_MY_ITEMS = Object.freeze([
+  ws('overview', '운영 홈', 'dashboard'), ws('products', '상품', 'catalog'),
+  ws('suppliers', '공급처별 상품', 'supplyNetwork'), ws('sourcing', '판매채널 · 공급망', 'supplyNetwork'),
+  ws('analytics', '주문 · 성과', 'sales'), ws('channels', '게시채널', 'marketing'),
+  ws('growth', 'AI 자동영업', 'marketing'), ws('confirmations', '지급 · 수령', 'confirmations'),
+  ws('design', '몰 설정', 'site')
+]);
+const STORE_MY_ITEMS = Object.freeze([
+  ws('overview', '운영 홈', 'dashboard'),
+  ws('pos', 'POS 통합화면', 'orders'),
+  ws('mobile', '모바일 주문', 'orders'),
+  ws('delivery', '배달플랫폼', 'orders'),
+  ws('orders', '주문 · 채널', 'orders'),
+  ws('sales', '매출', 'sales'),
+  ws('menu', '메뉴 · 가격', 'catalog'),
+  ws('inventory', '재고', 'inventory'),
+  ws('customers', '고객', 'customers'),
+  ws('reviews', '리뷰', 'reviews'),
+  ws('marketing', '마케팅 AI', 'marketing'),
+  ws('publishing', '채널관리', 'marketing'),
+  ws('work', '매장업무', 'operations'),
+  ws('site', '사용자 사이트', 'site'),
+  ws('connections', '연결관리', 'connections'),
+  ws('finance', '비용 · 정산', 'finance'),
+  ws('members', '사용자 · 권한', 'access'),
+  ws('chrome', '헤더 · 푸터', 'site')
+]);
+function completeRegisteredHub(hub) {
+  const seen = new Set(hub.groups.flatMap(g => g.items.map(item => item.key)));
+  const church = hub.subject === 'ekodi-church';
+  const base = church ? CHURCH_ADMIN_BASE : MISSION_ADMIN_BASE;
+  const source = church
+    ? CHURCH_ADMIN_MENU.filter(g => g.scope === 'common').map(g => ({ ...g, items: g.tabs }))
+    : WORKSPACE_ADMIN_MY_GROUPS;
+  const extra = [];
+  for (const group of source) {
+    const items = [];
+    for (const item of group.items) {
+      if (seen.has(item.key) || !capable(hub.role, item.capability)) continue;
+      seen.add(item.key);
+      items.push({ key: item.key, label: item.label, href: base + '/' + item.key + '?embed=my', top: false });
+    }
+    if (items.length) extra.push({ id: 'common-' + group.id, label: group.label, items });
+  }
+  return Object.freeze({ ...hub, groups: [...hub.groups, ...extra] });
+}
+
 export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = false, canManage = false, adminRoot = '', label = '', workspaceAdmin = false } = {}) {
   const registered = siteAdminHubMenu(subject, { role, platformAdmin });
-  if (registered) return registered;
+  if (registered) return completeRegisteredHub(registered);
   const key = siteMemberSubject(subject) || String(subject || '').trim().toLowerCase();
   const root = String(adminRoot || '');
   const effectiveRole = platformAdmin ? 'super_admin' : normalizeTenantAdminRole(role);
@@ -278,6 +326,14 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
   const site = SITE_MEMBER_MENUS[siteMemberSubject(subject)];
   const roleForMenu = effectiveRole || 'tenant_admin';
   const base = root.replace(/\/+$/, '');
+  const mall = ['mall', 'ekodimall'].includes(key) && base === '/ekodimall/admin';
+  const store = ['bbqcg', 'pizzamaru', 'yogurt'].includes(key) && base === '/' + key + '/admin';
+  if (mall || store) {
+    const items = (mall ? MALL_MY_ITEMS : STORE_MY_ITEMS).filter(i => capable(effectiveRole, i.capability))
+      .map(i => ({ key: i.key, label: i.label, href: base + '/' + i.key + '?embed=my', top: false }));
+    if (items.length) return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label, role: effectiveRole,
+      commonHref: null, groups: [{ id: mall ? 'mall' : 'store', label: mall ? '몰 관리' : '매장관리', items }, ...newsletterGroups(subject, effectiveRole, platformAdmin)] });
+  }
   const sections = workspaceAdmin && SINGLE_ADMIN_ROOT.test(base);
   const embedHref = (href) => (sections && href.startsWith(base + '/') && !href.includes('?') ? `${href}?embed=my` : href);
   // 자체 마이페이지가 전용 업무 탭을 이미 가진 사이트(상인회)는 중복하지 않고 관리자 화면만 둔다.
