@@ -84,10 +84,21 @@ function coalPhotoFigure([id,caption,w,h],eager){
 }
 function coalPhotosPage(c){
  const grid=COAL_PHOTOS.map((photo,i)=>coalPhotoFigure(photo,i<2)).join('');
- return page(c.title+' 현장 사진','<section class="wrap volunteer-photos" data-volunteer-photos><div class="volunteer-detail-toolbar"><a class="back" href="/volunteer/activities/'+escapeHtml(c.slug)+'">← 활동 안내로</a></div><p class="eyebrow">FIELD PHOTOS · 2026.12.05</p><h1>'+escapeHtml(c.title)+' 현장 사진</h1><p class="volunteer-photos-lead">2026년 12월 5일(토), 비가 오는 가운데 학생·청년·학부모·목회자들이 목포 유달동 골목 계단을 따라 이웃집마다 연탄을 손에서 손으로 전달했습니다. 함께해 주신 모든 분께 감사드립니다.</p><p class="volunteer-photos-privacy">참여자 보호를 위해 사진 속 얼굴은 흐리게 처리했습니다. 게시 사진 삭제·수정 요청: '+escapeHtml(c.contact)+'</p><div class="volunteer-photo-grid">'+grid+'</div></section>');
+ return page(c.title+' 현장 사진','<section class="wrap volunteer-photos" data-volunteer-photos><div class="volunteer-detail-toolbar"><a class="back" href="/volunteer/activities/'+escapeHtml(c.slug)+'">← 활동 안내로</a></div><p class="eyebrow">FIELD PHOTOS · 2026.12.05</p><h1>'+escapeHtml(c.title)+' 현장 사진</h1><p class="volunteer-photos-lead">2026년 12월 5일(토), 비가 오는 가운데 학생·청년·학부모·목회자들이 목포 유달동 골목 계단을 따라 이웃집마다 연탄을 손에서 손으로 전달했습니다. 함께해 주신 모든 분께 감사드립니다.</p><p class="volunteer-photos-privacy">참여자 보호를 위해 사진 속 얼굴은 흐리게 처리했습니다. 게시 사진 삭제·수정 요청: '+escapeHtml(c.contact)+'</p>'+coalThanksSection(c)+'<div class="volunteer-photo-grid">'+grid+'</div></section>');
 }
 function coalPhotoTeaser(c){
  return '<section class="wrap volunteer-photo-teaser" data-volunteer-photo-teaser><div><p class="eyebrow">2026.12.05 · 배달 완료</p><h2>연탄 배달을 함께 마쳤습니다</h2><p>현장 사진 '+COAL_PHOTOS.length+'장을 확인하세요. 얼굴은 흐리게 처리했습니다.</p><a class="cta" href="/volunteer/activities/'+escapeHtml(c.slug)+'/photos">현장 사진 보기 →</a></div><div class="volunteer-photo-teaser-thumbs">'+['20','18','27'].map(id=>COAL_PHOTOS.find(p=>p[0]===id)).map(([id,caption,w,h])=>'<img src="'+COAL_PHOTO_BASE+id+'.jpg" width="'+w+'" height="'+h+'" alt="'+escapeHtml(caption)+'" loading="lazy" decoding="async">').join('')+'</div></section>';
+}
+// 2026-12-18 thank-you letter from 오원옥 목사 (사랑의 연탄배달), scanned page cropped to the text.
+const COAL_THANKS_IMAGE='/volunteer/assets/coal-2026/thanks-letter.jpg';
+function coalThanksSection(c){
+ const photos=['20','12','19'].map(id=>COAL_PHOTOS.find(p=>p[0]===id)).filter(Boolean).map(([id,caption,w,h])=>'<figure><img src="'+COAL_PHOTO_BASE+id+'.jpg" width="'+w+'" height="'+h+'" alt="'+escapeHtml(caption)+'" loading="lazy" decoding="async"><figcaption>'+escapeHtml(caption)+'</figcaption></figure>').join('');
+ return '<section class="wrap volunteer-thanks" data-volunteer-thanks><p class="eyebrow">THANK YOU · 2026.12.18</p><h2>12회 사랑의 연탄 배달을 마치고 · 감사의 말씀</h2>'
+ +'<div class="volunteer-thanks-body"><a class="volunteer-thanks-letter" href="'+COAL_THANKS_IMAGE+'" target="_blank" rel="noopener" aria-label="감사의 말씀 원문 크게 보기"><img src="'+COAL_THANKS_IMAGE+'" width="769" height="663" alt="제12회 사랑의 연탄 배달 감사의 말씀 원문 (2026년 12월 18일, 오원옥 목사)" loading="lazy" decoding="async"></a>'
+ +'<div class="volunteer-thanks-text"><p>처음으로 비를 맞으며 연탄을 배달했지만, 끝까지 함께 협력해 잘 마쳤습니다. 학부모와 자녀, 청소년과 청년, 외국인까지 한마음으로 이웃의 따뜻한 겨울을 이루었습니다.</p>'
+ +'<ul class="volunteer-thanks-figures"><li><b>모금</b> 56명·교회·선교단체·시민단체·사업체 4,914,000원</li><li>연탄 두 가정 135만원 · 난방비 네 가정 100만원</li><li>조부모 학생 장학금·청소년단체 71만원 · 선교사·선교단체 80만원</li><li>독거노인·장애형제 50만원 · 배달 비품·간식·사무비 36만원 · 잔액 19만원</li></ul>'
+ +'<p>2027년에도 11월 마지막 주 토요일에 행복한 얼굴로 다시 만나기를 소망합니다.</p><p class="volunteer-thanks-sign">2026년 12월 18일 · 사랑의 연탄배달 오원옥 목사</p></div></div>'
+ +'<div class="volunteer-thanks-photos">'+photos+'</div></section>';
 }
 const COAL_SOURCE=Object.freeze({
  title:'12회 사랑의 연탄 배달',
@@ -163,7 +174,7 @@ function detailPage(c){
   '<div class="volunteer-event-actions" role="group" aria-label="활동 선택 / Activity selection"><a class="outline" data-v-apply-mode="info" data-v-i18n="activityTab" aria-current="true" href="#activity-info">활동안내</a><a class="outline" data-v-i18n="startApplication" data-v-apply-mode="volunteer" href="#volunteer-form">봉사 신청하기</a>'+
   '<a class="outline" data-v-apply-mode="pledge" data-v-i18n="applyDonation" href="#volunteer-form">후원 신청하기</a></div></div>';
  const hero='<section class="wrap volunteer-event-head"><div class="volunteer-detail-toolbar"><a class="back" href="/volunteer" data-v-i18n="back">← 봉사활동 목록</a><div class="volunteer-language" role="group" aria-label="Language / 언어"><button type="button" data-v-lang="ko" aria-pressed="true">한국어</button><button type="button" data-v-lang="en" aria-pressed="false">English</button></div><a class="outline volunteer-admin-link" href="/volunteer/admin" data-v-i18n="adminLink">관리자 페이지</a></div><h1 class="visually-hidden" data-v-i18n="eventTitle">'+escapeHtml(c.title)+'</h1><div class="volunteer-coal-banner"><img src="'+COAL_MAIN_IMAGE+'" width="1672" height="448" alt="'+escapeHtml(c.title)+' - '+escapeHtml(c.date)+'" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"></div>'+quick+'<div class="volunteer-event-bar"><span data-registration-state data-v-i18n="checking">실시간 접수 확인 중</span></div></section>';
- return page(c.title,hero+(c.slug==='2026-coal-delivery'?coalPhotoTeaser(c):'')+'<div data-activity-panel><section class="wrap volunteer-info-panel">'+activityIllustrations()+'<details class="volunteer-story-detail volunteer-event-details"><summary data-v-i18n="detailsMore">자세한 활동 안내</summary>'+info+'</details></section><details class="wrap volunteer-extended-story"><summary data-v-i18n="storyMore">행사 취지와 원본 안내문</summary>'+storyline+'<section class="wrap caveat"><h2 data-v-i18n="safetyTitle">참여 전 확인사항</h2><p data-v-i18n="safetyNote">행사 당일 안전 안내에 따라 이동하고, 추운 날씨에 대비해 따뜻한 옷과 장갑을 준비해 주세요. 행사 시간은 오전 10시 모임 기준이며 종료 시각은 현장 안내를 따릅니다.</p><p>'+t('partnerLabel','주최:')+' <span data-v-i18n="partners">'+escapeHtml(c.host)+'</span></p><p data-v-i18n="organizerFooter">주관: 토끼와거북</p></section></details></div><section class="wrap volunteer-application-panel" data-apply-panel hidden>'+form+donation+'</section>');
+ return page(c.title,hero+(c.slug==='2026-coal-delivery'?coalPhotoTeaser(c)+coalThanksSection(c):'')+'<div data-activity-panel><section class="wrap volunteer-info-panel">'+activityIllustrations()+'<details class="volunteer-story-detail volunteer-event-details"><summary data-v-i18n="detailsMore">자세한 활동 안내</summary>'+info+'</details></section><details class="wrap volunteer-extended-story"><summary data-v-i18n="storyMore">행사 취지와 원본 안내문</summary>'+storyline+'<section class="wrap caveat"><h2 data-v-i18n="safetyTitle">참여 전 확인사항</h2><p data-v-i18n="safetyNote">행사 당일 안전 안내에 따라 이동하고, 추운 날씨에 대비해 따뜻한 옷과 장갑을 준비해 주세요. 행사 시간은 오전 10시 모임 기준이며 종료 시각은 현장 안내를 따릅니다.</p><p>'+t('partnerLabel','주최:')+' <span data-v-i18n="partners">'+escapeHtml(c.host)+'</span></p><p data-v-i18n="organizerFooter">주관: 토끼와거북</p></section></details></div><section class="wrap volunteer-application-panel" data-apply-panel hidden>'+form+donation+'</section>');
 }
 function adminPage(){
  const header='<section class="wrap volunteer-admin-head"><div class="volunteer-admin-heading"><a class="back" href="/volunteer/activities/2026-coal-delivery">← 연탄봉사 신청페이지</a><span class="eyebrow">OPERATOR</span></div><h1>연탄봉사 신청·후원 관리</h1><p>봉사 신청자와 연탄 후원 약정은 별도로 접수·관리됩니다. 개인정보는 권한 있는 운영진만 확인할 수 있습니다.</p></section>';
@@ -198,6 +209,12 @@ export async function routeVolunteer(request,env,{json,withHeaders}){
  if(p==='/volunteer/assets/main.jpg'){
   if(!['GET','HEAD'].includes(request.method))return send({error:'method_not_allowed'},405);
   const target=new URL(request.url);target.pathname='/volunteer-main-real.jpg';target.search='';
+  const asset=await env.ASSETS.fetch(new Request(target.toString(),{method:request.method}));
+  return withHeaders(env,new Response(request.method==='HEAD'?null:asset.body,{status:asset.status,headers:{'content-type':'image/jpeg','cache-control':asset.ok?'public, max-age=86400':'no-store'}}),'volunteer-photo');
+ }
+ if(p===COAL_THANKS_IMAGE){
+  if(!['GET','HEAD'].includes(request.method))return send({error:'method_not_allowed'},405);
+  const target=new URL(request.url);target.pathname='/volunteer-coal-thanks-2026.jpg';target.search='';
   const asset=await env.ASSETS.fetch(new Request(target.toString(),{method:request.method}));
   return withHeaders(env,new Response(request.method==='HEAD'?null:asset.body,{status:asset.status,headers:{'content-type':'image/jpeg','cache-control':asset.ok?'public, max-age=86400':'no-store'}}),'volunteer-photo');
  }

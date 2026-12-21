@@ -40,3 +40,17 @@ test('bundled photos are small, metadata-free JPEGs',async()=>{
   assert.equal(bytes.indexOf(Buffer.from('Exif')),-1,f+' must not carry EXIF/GPS');
  }
 });
+test('coal delivery thank-you letter is shown with related photos and served as an image',async()=>{
+ for(const url of ['/volunteer/activities/2026-coal-delivery','/volunteer/activities/2026-coal-delivery/photos']){
+  const html=await (await visit(url)).text();
+  assert.match(html,/data-volunteer-thanks/);
+  assert.match(html,/4,914,000원/);
+  assert.match(html,/src="\/volunteer\/assets\/coal-2026\/thanks-letter\.jpg"/);
+  assert.equal((html.match(/<div class="volunteer-thanks-photos">(.*?)<\/div>/)?.[1].match(/<img /g)||[]).length,3);
+ }
+ const img=await visit('/volunteer/assets/coal-2026/thanks-letter.jpg');
+ assert.equal(img.status,200);assert.equal(img.headers.get('content-type'),'image/jpeg');
+ assert.equal(seen.at(-1),'/volunteer-coal-thanks-2026.jpg');
+ const bytes=await readFile(new URL('../space/volunteer-coal-thanks-2026.jpg',import.meta.url));
+ assert.ok(bytes.length<150*1024);assert.equal(bytes.indexOf(Buffer.from('Exif')),-1);
+});
