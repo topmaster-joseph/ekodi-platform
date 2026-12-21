@@ -102,6 +102,11 @@ zone_name = "ekodi.kr"
 pattern = "ekodi.kr/ekodimission/ledger*"
 zone_name = "ekodi.kr"
 
+# One chapel only. Keep all other Church paths on the existing Pages gateway.
+[[routes]]
+pattern = "ekodi.kr/ekodichurch/chapel/261224/*"
+zone_name = "ekodi.kr"
+
 # Canonical Church board must outrank the public /ekodichurch/* path gateway.
 [[routes]]
 pattern = "ekodi.kr/ekodichurch/board*"
