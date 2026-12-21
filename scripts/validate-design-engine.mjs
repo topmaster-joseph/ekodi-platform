@@ -27,8 +27,8 @@ const [responsiveCss, responsiveStandard] = await Promise.all([
 
 const errors = [];
 // ADMIN-IA-V3: eight platform-only super admin areas (group → menu → detail).
-const expectedAxes = ['home', 'sites', 'ai', 'services', 'finance', 'ops', 'settings', 'accounts'];
-const expectedLabels = ['홈', '사이트관리', 'AI 운영', '서비스·엔진', '재무', '운영·안정성', '설정·연동', '계정·보안'];
+const expectedAxes = ['home', 'ai', 'services', 'finance', 'ops', 'settings', 'accounts', 'sites']; // ADMIN-SITE-FUNCTION-HUB-001 (2026-12-21): 플랫폼 공통 먼저, 사이트별 기능 마지막
+const expectedLabels = ['홈', 'AI 운영', '서비스·엔진', '재무', '운영·안정성', '설정·연동', '계정·보안', '사이트별 기능'];
 const actualAxes = ADMIN_MENU_GROUPS.map(group => group.id);
 const actualLabels = ADMIN_MENU_GROUPS.map(group => group.labels?.ko);
 

@@ -122,13 +122,13 @@
   "admin": {
     "primaryAxes": [
       "home",
-      "sites",
       "ai",
       "services",
       "finance",
       "ops",
       "settings",
-      "accounts"
+      "accounts",
+      "sites"
     ],
     "primaryAxisLabelsKo": [
       "홈",
