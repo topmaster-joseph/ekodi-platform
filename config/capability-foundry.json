@@ -188,6 +188,15 @@
       "actionTier": "observe",
       "implementation": "capability-sample-runtime:policy-stage-check",
       "description": "발언·계획·예산·법령·시행·공고·성과·자체 제안의 근거 유형을 구분하는 가상 시험. 실제 정책 확인 또는 서비스 등록을 허가하지 않는다."
+    },
+    {
+      "id": "workflow.minutes-review",
+      "family": "workflow",
+      "name": "에코디 회의록 검수·확정·공유 투영",
+      "state": "sandboxed",
+      "kind": "pure_module",
+      "implementation": "minutes-foundry/sample:runMinutesSample",
+      "description": "합성 회의록의 revision 검수·열람 확인·승인본 보존·테넌트 격리·공유 투영을 검증한다. 실제 녹취·전사·발송·DB 쓰기 또는 서비스 등록은 하지 않는다."
     }
   ],
   "sampleRecipes": [
@@ -373,6 +382,60 @@
           "stage": "announcement",
           "evidenceKind": "official_statement"
         }
+      }
+    },
+    {
+      "id": "minutes-personal-synthetic",
+      "name": "에코디 회의록 개인 합성검증",
+      "purpose": "검수 요청·수정·재검수·확정 및 권한별 공유 투영 검증",
+      "modules": [
+        "workflow.minutes-review",
+        "workflow.capability-composer"
+      ],
+      "capabilities": [
+        "core.documents",
+        "core.automation",
+        "community.events"
+      ],
+      "sampleInput": {
+        "synthetic": true,
+        "scenario": "personal"
+      }
+    },
+    {
+      "id": "minutes-merchant-synthetic",
+      "name": "에코디 회의록 상인회 합성검증",
+      "purpose": "검수 요청·수정·재검수·확정 및 권한별 공유 투영 검증",
+      "modules": [
+        "workflow.minutes-review",
+        "workflow.capability-composer"
+      ],
+      "capabilities": [
+        "core.documents",
+        "core.automation",
+        "community.events"
+      ],
+      "sampleInput": {
+        "synthetic": true,
+        "scenario": "merchant"
+      }
+    },
+    {
+      "id": "minutes-church-synthetic",
+      "name": "에코디 회의록 교회 화상회의 합성검증",
+      "purpose": "검수 요청·수정·재검수·확정 및 권한별 공유 투영 검증",
+      "modules": [
+        "workflow.minutes-review",
+        "workflow.capability-composer"
+      ],
+      "capabilities": [
+        "core.documents",
+        "core.automation",
+        "community.events"
+      ],
+      "sampleInput": {
+        "synthetic": true,
+        "scenario": "church"
       }
     }
   ]
