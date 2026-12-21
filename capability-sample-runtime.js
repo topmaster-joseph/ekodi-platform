@@ -1,5 +1,6 @@
 import { simulatePhysicalAiTrial } from './ekodi-physical-ai-simulation.js';
 import { runStatisticsSample } from './stats-foundry/analysis-engine.mjs';
+import { runMinutesSample } from './minutes-foundry/sample.mjs';
 const clean=(value,max=4000)=>String(value??'').replace(/\r/g,'').trim().slice(0,max);
 const list=value=>Array.isArray(value)?value:[];
 function fnv1a(value){let hash=0x811c9dc5;for(const ch of String(value||'')){hash^=ch.codePointAt(0);hash=Math.imul(hash,0x01000193)}return (hash>>>0).toString(36)}
@@ -34,6 +35,7 @@ const MODULES=Object.freeze({
   'workflow.capability-composer':capabilityComposer,
   'physical-ai.synthetic-safety-trial':simulatePhysicalAiTrial,
   'data.statistics-engine':runStatisticsSample,
+  'workflow.minutes-review':runMinutesSample,
 });
 export const CAPABILITY_SAMPLE_POLICY=Object.freeze({version:'1.0.0',dataPolicy:'synthetic_only',sideEffects:'none',externalNetwork:false,productionWrites:false,persistsInputs:false,serviceCreationAutomatic:false});
 export function runCapabilitySample({recipe,registry,input}={}){
