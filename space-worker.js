@@ -24,6 +24,7 @@ import { renderBnslovePublicPage, bnslovePublicCss } from './bnslove-public-page
 import { renderMokdaeHumunPublicPage } from './mokdaehumun-public-page.js';
 import { isMnuBizWorkspaceSlug, renderMnuBizPublicPage, mnubizPublicCss } from './mnubiz-public-page.js';
 import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheon-page.js';
+import { isMnuBizYeosuPath, renderMnuBizYeosuPage, YEOSU_BASE } from './mnubiz-yeosu-page.js';
 import { isMnuBizMembersPath, isMnuBizMembersAsset, renderMnuBizMembersPage, isMnuBizNetworkAlias, mnubizNetworkRedirect } from './mnubiz-members-page.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { routeVolunteer } from './volunteer-module.js';
@@ -781,6 +782,15 @@ export default{
     if(url.pathname==='/mnubiz/assets/site.css')return withHeaders(env,mnubizPublicCss(),'mnubiz-asset');
     if(url.pathname==='/organization.css'||url.pathname==='/_ekodi/space/organization.css')return withHeaders(env,organizationPublicCss(),'organization-asset');
 
+    if(['GET','HEAD'].includes(request.method)&&isMnuBizYeosuPath(url.pathname)){
+      return injectEkodiShell(withHeaders(env,renderMnuBizYeosuPage(url.pathname),'mnubiz-yeosu-page'),'community','public',{existingHeader:true});
+    }
+    if(['GET','HEAD'].includes(request.method)&&[YEOSU_BASE+'/style.css',YEOSU_BASE+'/client.js'].includes(url.pathname)){
+      if(!env?.ASSETS?.fetch)return new Response('Asset service unavailable',{status:503,headers:{'cache-control':'no-store'}});
+      const out=withHeaders(env,await env.ASSETS.fetch(request),'mnubiz-yeosu-asset');
+      out.headers.set('x-content-type-options','nosniff');out.headers.set('cache-control','no-store');
+      return out;
+    }
     if(['GET','HEAD'].includes(request.method)&&isMnuBizSuncheonPath(url.pathname)){
       return injectEkodiShell(withHeaders(env,renderMnuBizSuncheonPage(url.pathname),'mnubiz-suncheon-page'),'community','public',{existingHeader:true});
     }

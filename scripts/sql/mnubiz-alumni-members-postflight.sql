@@ -12,5 +12,11 @@ select jsonb_build_object(
   'shared_profile', to_regclass('public.ekodi_person_profiles') is not null and coalesce((select relrowsecurity from pg_class where oid=to_regclass('public.ekodi_person_profiles')),false) and not has_table_privilege('authenticated','public.ekodi_person_profiles','select'),
   'share_consent', to_regprocedure('public.ekodi_profile_consent(text,text[],text)') is not null and not has_function_privilege('anon','public.ekodi_profile_consent(text,text[],text)','execute') and exists(select 1 from public.ekodi_profile_share_sites where site_key='mnubiz' and enabled),
   'sync_closed', not has_function_privilege('authenticated','public.ekodi_profile_sync_site(uuid,text)','execute'),
+  'rsvp_table', to_regclass('public.mnubiz_event_rsvp') is not null,
+  'rsvp_rls', coalesce((select relrowsecurity from pg_class where oid=to_regclass('public.mnubiz_event_rsvp')),false),
+  'rsvp_direct_access_closed', not has_table_privilege('anon','public.mnubiz_event_rsvp','select') and not has_table_privilege('authenticated','public.mnubiz_event_rsvp','select,insert,update,delete') and not has_table_privilege('service_role','public.mnubiz_event_rsvp','select,insert,update,delete'),
+  'rsvp_me', to_regprocedure('public.mnubiz_yeosu_rsvp_me()') is not null and has_function_privilege('authenticated','public.mnubiz_yeosu_rsvp_me()','execute') and not has_function_privilege('anon','public.mnubiz_yeosu_rsvp_me()','execute'),
+  'rsvp_save', to_regprocedure('public.mnubiz_yeosu_rsvp_save(text,integer)') is not null and has_function_privilege('authenticated','public.mnubiz_yeosu_rsvp_save(text,integer)','execute') and not has_function_privilege('anon','public.mnubiz_yeosu_rsvp_save(text,integer)','execute'),
+  'rsvp_admin', to_regprocedure('public.mnubiz_yeosu_rsvp_admin()') is not null and has_function_privilege('authenticated','public.mnubiz_yeosu_rsvp_admin()','execute') and not has_function_privilege('anon','public.mnubiz_yeosu_rsvp_admin()','execute'),
   'anon_no_exec', not has_function_privilege('anon','public.mnubiz_alumni_directory()','execute')
 ) as result;

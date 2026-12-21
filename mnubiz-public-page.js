@@ -1,3 +1,4 @@
+import { mnubizYeosuNews } from './mnubiz-yeosu-page.js';
 const MNUBIZ_SLUG='mnubiz';
 
 function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -197,6 +198,7 @@ export function renderMnuBizPublicPage(){
   <section class="mnubiz-section" id="news">
     <div class="mnubiz-shell">
       <div class="mnubiz-section__head"><div><p class="mnubiz-section__eyebrow">NEWS & EVENTS</p><h2>소식 · 행사</h2></div><p class="mnubiz-section__desc">동문회에서 확인한 공지와 일정을 공개하며, 행사 신청과 참여 기록도 같은 흐름에서 연결합니다.</p></div>
+      ${mnubizYeosuNews()}
       <div class="mnubiz-empty"><span class="mnubiz-empty__date">2026.11</span><div><strong>순천·광양 해양비즈니스 연구 세미나(계획안)</strong><p>2026년 11월 26일~27일 · 연구발표·산학협의·해양물류 연구방법론 · 참가예정 6명</p><p><a href="/mnubiz/seminars/suncheon-2026">세미나 기본계획 보기</a> · <a href="/mnubiz/seminars/suncheon-2026/settlement">회원용 정산</a></p><p>학교 지원금·공간·세부 일정은 아직 승인 또는 예약 전입니다.</p></div></div>
       <div class="mnubiz-empty"><span class="mnubiz-empty__date">2026.08</span><div><strong>2026 MNU 성과발표회 및 학술회의(제주)</strong><p>2026년 8월 17일~19일 · 제주 · 2026 MNU 글로벌 리딩 연구그룹 육성 지원사업</p><p>주제: 대학촌 상권 활성화를 위한 생성형 AI 기반 상가 맞춤형 콘텐츠 개발 · 성과발표, 성과 확산 회의, 학술회의(연구발표 3편), 발전방향 협의</p><p>참여 회원 명단은 <a href="/mnubiz/?view=my&amp;member=profile">회원공간</a>에서 정회원이 확인할 수 있습니다.</p></div></div>
     </div>

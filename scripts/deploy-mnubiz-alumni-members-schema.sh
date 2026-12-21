@@ -17,7 +17,9 @@ query() {
     return 1
   fi
 }
-migrations=(supabase/migrations/20261203100000_mnubiz_alumni_members.sql supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql supabase/migrations/20261203213000_mnubiz_alumni_birth_address.sql supabase/migrations/20261212220000_ekodi_shared_profile_consent.sql)
+migrations=(supabase/migrations/20261203100000_mnubiz_alumni_members.sql supabase/migrations/20261203153000_mnubiz_alumni_system_member.sql supabase/migrations/20261203203000_mnubiz_alumni_self_register.sql supabase/migrations/20261203213000_mnubiz_alumni_birth_address.sql supabase/migrations/20261212220000_ekodi_shared_profile_consent.sql supabase/migrations/20261221140000_mnubiz_yeosu_rsvp.sql)
+test "$(git hash-object supabase/migrations/20261221140000_mnubiz_yeosu_rsvp.sql)" = 'e05ae27a015f527a116332a239d1403e57cab04d'
+! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate[[:space:]]+table|drop[[:space:]]+column)' supabase/migrations/20261221140000_mnubiz_yeosu_rsvp.sql
 { echo 'begin;'; cat "${migrations[@]}"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
 query scripts/sql/mnubiz-alumni-members-postflight.sql true "$tmp/post.json"
