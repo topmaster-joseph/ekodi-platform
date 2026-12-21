@@ -61,9 +61,9 @@ function mount(host,data){
   if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 플랫폼관리 또는 사이트 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
   // SITE-ADMIN-HUB-FLAT-001 (2026-12-20 소유자 지시): 사이트관리 버튼을 누르면 세부 메뉴가 모두 「소식」과 같은 한 줄에 바로 보인다.
   // 메뉴가 하나뿐인 묶음은 묶음 이름(예: 소식)으로, 여럿인 묶음은 세부 메뉴 이름으로 한 줄에 펼친다(두 번째 줄 없음).
-  const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id,id:g.id+':'+i.key,label:g.items.length===1?g.label:i.label})));
+  const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id,id:g.id+':'+i.key,label:i.label||g.label})));
   // 메뉴가 하나뿐이면(예: 그 사이트 관리자 화면 하나) 탭 이름과 겹치는 버튼 줄을 숨기고 바로 아래 화면만 보인다.
-  if(all.length===1)groupBar.hidden=true;
+  if(all.length===1&&all[0].key==='home')groupBar.hidden=true;
   let resizeObserver=null;
   // Fit to content without a feedback loop: a framed page whose height follows the frame (100vh/min-height)
   // reports scrollHeight == frame height, so "+8" grew the frame forever (blank area up to 6000px).
@@ -120,7 +120,7 @@ function mount(host,data){
     for(const ms of [250,800,2000])setTimeout(()=>fit(false),ms);
     if(picked){picked=false;requestAnimationFrame(keepInView);}
     // 프레임 안에서 다른 관리 화면으로 이동하면 위 메뉴도 따라 맞춘다.
-    try{const path=frame.contentWindow.location.pathname;const hit=all.find(i=>new URL(i.href,location.origin).pathname===path);if(hit)highlight(hit,false);}catch{}
+    try{const path=frame.contentWindow.location.pathname;const current=new URL(frame.contentWindow.location.href);const hit=all.find(i=>{const u=new URL(i.href,location.origin);return u.pathname===path&&u.searchParams.get('activity')===current.searchParams.get('activity');});if(hit)highlight(hit,false);}catch{}
   });
   itemBar.hidden=true;
   function highlight(item,load){

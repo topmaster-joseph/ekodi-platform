@@ -19,7 +19,7 @@ const PROJECT='renzehysxirjilvdxacv';
 const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const SITE_ACCESS='/workspace-api/v1/site-chrome/access';
 const RESERVED=new Set(['my','auth','admin','api','shell','workspace-api','privacy','terms','checkin']);
-const ALIASES={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodilab:'ekodi-lab',lab:'ekodi-lab',cheonggye:'cheonggye-local','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
+const ALIASES={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodilab:'ekodi-lab',cafe:'ekodi-cafe',lab:'ekodi-lab',cheonggye:'cheonggye-local','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
 const NO_MYPAGE=new Set(['hub','my','space','homepage','promotion','cmpmyi','business-coop','cheonggye','stores','org','community','local-commerce','delivery','notifications','sosik','ai','modu-ai','bible','books','ekodibooks','publishing','journal','author','edu','education','learn','research','life','work','office','energy','insurance','invest','money','pay','ekodipay','trade','business','management','support','messenger','mail','live','video','meet','cloud','media','social','stats','trend','history','policy','pillars','cabinet','proposal','print','mall','ekodimall','shop','funding','experience','travel','volunteer','developer','qtin','gongbang','marketing']);
 const TAB_ALIASES={my:'my',site:'site',admin:'site',platform:'platform'};
 
@@ -29,11 +29,11 @@ const first=parts[0]||'';
 const ownPage=parts.length===2&&(parts[1]==='my'||parts[1]==='mypage')&&!RESERVED.has(first);
 const viewMode=!ownPage&&params.get('view')==='my'&&Boolean(first)&&!RESERVED.has(first);
 if(!ownPage&&!viewMode)return;
-if(NO_MYPAGE.has(first))return;
+if(NO_MYPAGE.has(first)&&!(params.get('tab')==='site'&&((viewMode&&parts.length===1)||(ownPage&&first==='gongbang'))))return;
 // 화면이 이미 같은 구조의 마이페이지 구분 탭을 갖고 있으면(예: 상인회 /cgma/my/ — 2026-12-19 마이페이지 통일) 공통 탭을 겹쳐 그리지 않는다.
 if(document.querySelector('[data-ekodi-site-mypage-native]'))return;
 const explicitSubject=String(document.documentElement.dataset.ekodiSiteSubject||document.body?.dataset?.ekodiSiteSubject||'').trim().toLowerCase();
-const subject=/^[a-z0-9][a-z0-9-]{0,60}$/.test(explicitSubject)?explicitSubject:(ALIASES[first]||first);
+const subject=/^[a-z0-9][a-z0-9-]{0,60}$/.test(explicitSubject)?explicitSubject:(first==='ekodibiz'&&parts[1]==='trade'?'ekodi-trade':ALIASES[first]||first);
 if(!/^[a-z0-9][a-z0-9-]{0,60}$/.test(subject))return;
 
 // 사이트 CSS가 button·section 에 display 를 정해도, 우리 스타일이 늦게 와도 숨김이 확실하도록 인라인으로도 숨긴다.
@@ -343,7 +343,7 @@ function renderSite(data){
   if(!has)return;
   let host=adoptPageAdminHub();
   if(!host){host=el('section','ekodi-admin-hub');host.dataset.ekodiSiteAdminHub=subject;state.panels.site.append(host);}
-  loadScript('/shell/site-admin-hub.js?v=20261220-2','adminHub');
+  loadScript('/shell/site-admin-hub.js?v=20261221-1','adminHub');
 }
 const loaded=new Set();
 function loadScript(src,key){

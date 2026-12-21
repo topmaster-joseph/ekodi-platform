@@ -15,7 +15,11 @@ export function siteMyPageTabsForUrl(href) {
   if (!parts.length || MYPAGE_RESERVED.has(parts[0]) || !/^[a-z0-9][a-z0-9-]{0,60}$/.test(parts[0])) return false;
   if (parts.includes('admin')) return false;
   // SITE-MYPAGE-PERSONAL-001: 허브·통합·모듈·전문기능 사이트에는 사이트 마이페이지 탭을 붙이지 않는다.
-  if (!siteHasMyPage(parts[0])) return false;
+  if (!siteHasMyPage(parts[0])) {
+    // A management deep link does not enable a general member page on a module.
+    return url.searchParams.get('tab') === 'site' && ((parts.length === 1 && url.searchParams.get('view') === 'my') ||
+      (parts.length === 2 && parts[0] === 'gongbang' && parts[1] === 'my'));
+  }
   if (parts.length === 2 && (parts[1] === 'my' || parts[1] === 'mypage')) return true;
   return url.searchParams.get('view') === 'my';
 }
