@@ -6,6 +6,7 @@
 const SECTION_GROUP=Object.freeze({
   'governance-policy':'home','platform-overview':'home','growth-os':'ai','search-visibility':'ai','promotion-autopost':'ai','promotion-channels':'ai',
   'engine-all':'services','engine-core':'services','engine-common':'services','engine-operations':'services','engine-professional':'services','engine-ai':'services','engine-integration':'services','engine-preview':'services',
+  'site-fn-all':'sites','site-fn-settings':'sites','site-fn-members':'sites','site-fn-events':'sites','site-fn-channels':'sites','site-fn-ai':'sites','site-fn-finance':'sites','site-fn-commerce':'sites','site-fn-etc':'sites','site-fn-compare':'sites',
   'sites-all':'sites','menu-templates':'sites','sites-core':'sites','sites-business':'sites','sites-community':'sites','sites-clients':'sites','sites-knowledge':'sites','sites-communication':'sites','sites-worklife':'sites','sites-other':'sites','sites-preparing':'sites','sites-internal':'sites','sites-user':'sites','sites-customer-partner':'sites','sites-independent':'sites',
   campus:'sites',clients:'sites','site-chrome':'sites',organization:'sites',workspace:'sites','cheonggye-members':'sites',
   'common-services':'services','service-modules':'services',points:'services','homepage-subscriptions':'services',participation:'services',confirmations:'services','life-ai':'services','personal-finance':'services',invest:'services','marketing-ai':'services',affiliates:'services','supply-network':'services',insurance:'services',capabilities:'services',openai:'services',

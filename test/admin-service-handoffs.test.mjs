@@ -31,7 +31,7 @@ const HIERARCHY_TO_CATALOG=Object.freeze({
 test('superadmin service handoff catalog preserves the canonical eight-area menu',()=>{
   assert.match(menuSource,/import '\.\/admin-service-handoffs\.js';/);
   const groupIds=[...menuSource.matchAll(/\{ id: '(home|sites|ai|services|finance|ops|settings|accounts)', icon:/g)].map(match=>match[1]);
-  assert.deepEqual(groupIds,['home','sites','ai','services','finance','ops','settings','accounts']);
+  assert.deepEqual(groupIds,['home','ai','services','finance','ops','settings','accounts','sites']);
   assert.doesNotMatch(menuSource,/id: 'service-admins'/);
 });
 

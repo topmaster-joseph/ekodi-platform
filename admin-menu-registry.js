@@ -6,6 +6,8 @@ import './admin-menu-templates.js';
 import './admin-governance-policy.js';
 import './admin-service-handoffs.js';
 import './admin-context-shell-recovery.js';
+import './admin-site-function-hub.js';
+import './admin-menu-search.js';
 
 // ADMIN-IA-V3 + ADMIN-LAYOUT-3L-001: platform-only super admin.
 // 1차 group and 2차 menu are on the left; the active menu's 3차 detail routes are a
@@ -13,33 +15,21 @@ import './admin-context-shell-recovery.js';
 // route is an existing section id, so content wiring and deep links stay intact.
 export const ADMIN_LAYOUT_MODEL = 'left-flat-menu-top-detail-v3';
 export const ADMIN_MENU_GROUPS = Object.freeze([
+// ADMIN-SITE-FUNCTION-HUB-001 (2026-12-21 소유자 지시): 플랫폼 전체 메뉴를 분류별로 먼저 모두 두고,
+// 그 아래에 「사이트별 기능」(기능 → 사이트 선택 → 그 사이트 사이트관리의 같은 화면)을 둔다.
   { id: 'home', icon: '⌂', defaultSection: 'platform-overview', labels: { ko: '홈', en: 'Home' } },
-  { id: 'sites', icon: '▦', defaultSection: 'sites-all', labels: { ko: '사이트관리', en: 'Site Management' } },
   { id: 'ai', icon: 'AI', defaultSection: 'aiops', labels: { ko: 'AI 운영', en: 'AI Operations' } },
   { id: 'services', icon: '◇', defaultSection: 'engine-all', labels: { ko: '서비스·엔진', en: 'Services & Engines' } },
   { id: 'finance', icon: '₩', defaultSection: 'finance', labels: { ko: '재무', en: 'Finance' } },
   { id: 'ops', icon: '◎', defaultSection: 'deployments', labels: { ko: '운영·안정성', en: 'Operations & Reliability' } },
   { id: 'settings', icon: '⚙', defaultSection: 'public-site-controls', labels: { ko: '설정·연동', en: 'Settings & Integrations' } },
   { id: 'accounts', icon: '§', defaultSection: 'users-access', labels: { ko: '계정·보안', en: 'Accounts & Security' } },
+  { id: 'sites', icon: '▦', defaultSection: 'sites-all', labels: { ko: '사이트별 기능', en: 'Site Functions' } },
 ]);
 
 export const ADMIN_MENUS = Object.freeze([
   { id: 'governance-policy', group: 'home', labels: { ko: '헌법·운영정책', en: 'Constitution & Policies' }, sections: ['governance-policy'] },
   { id: 'dashboard', group: 'home', labels: { ko: '플랫폼 현황', en: 'Platform Overview' }, sections: ['platform-overview'] },
-  // 사이트관리 2차 = site classification. Its 3차 strip lists the sites of that class
-  // (campus-actions.js) and the selected site's own admin menus render below as
-  // hand-off links to that site's canonical /{site}/admin root (ADMIN-SITE-HIERARCHY).
-  { id: 'site-class-all', group: 'sites', siteClass: true, labels: { ko: '전체 사이트', en: 'All Sites' }, sections: ['sites-all'] },
-  { id: 'site-class-core', group: 'sites', siteClass: true, labels: { ko: '핵심·접근', en: 'Core & Access' }, sections: ['sites-core'] },
-  { id: 'site-class-community', group: 'sites', siteClass: true, labels: { ko: '교회·공동체', en: 'Church & Community' }, sections: ['sites-community'] },
-  { id: 'site-class-business', group: 'sites', siteClass: true, labels: { ko: '사업·상거래', en: 'Business & Commerce' }, sections: ['sites-business'] },
-  { id: 'site-class-clients', group: 'sites', siteClass: true, labels: { ko: '고객·협력', en: 'Clients & Partners' }, sections: ['sites-clients'] },
-  { id: 'site-class-knowledge', group: 'sites', siteClass: true, labels: { ko: '지식·콘텐츠', en: 'Knowledge & Content' }, sections: ['sites-knowledge'] },
-  { id: 'site-class-communication', group: 'sites', siteClass: true, labels: { ko: '소통·클라우드', en: 'Communication & Cloud' }, sections: ['sites-communication'] },
-  { id: 'site-class-worklife', group: 'sites', siteClass: true, labels: { ko: '업무·생활', en: 'Work & Life' }, sections: ['sites-worklife'] },
-  { id: 'site-class-other', group: 'sites', siteClass: true, labels: { ko: '기타', en: 'Other' }, sections: ['sites-other'] },
-  { id: 'site-class-preparing', group: 'sites', siteClass: true, labels: { ko: '준비·비공개', en: 'Preparing & Private' }, sections: ['sites-preparing'] },
-  { id: 'menu-templates', group: 'sites', labels: { ko: '관리자 메뉴 템플릿', en: 'Admin Menu Templates' }, sections: ['menu-templates'] },
   { id: 'control', group: 'ai', labels: { ko: 'AI 운영센터', en: 'AI Operations Center' }, sections: ['aiops'] },
   // 검색노출·홍보 현황 (owner request 2026-11-03): one menu, four top tabs.
   { id: 'growth-intelligence', group: 'ai', labels: { ko: '검색노출·홍보 현황', en: 'Search & Promotion Status' }, sections: ['search-visibility', 'promotion-autopost', 'promotion-channels', 'growth-os'] },
@@ -63,6 +53,21 @@ export const ADMIN_MENUS = Object.freeze([
   { id: 'identity', group: 'accounts', labels: { ko: '계정·권한', en: 'Accounts & Access' }, sections: ['users-access', 'admins'] },
   { id: 'security', group: 'accounts', labels: { ko: '보안·감사', en: 'Security & Audit' }, sections: ['security', 'audit-records'] },
   { id: 'social-accounts', group: 'accounts', labels: { ko: '외부 채널 계정', en: 'External Channel Accounts' }, sections: ['social-accounts'] },
+  // ADMIN-SITE-FUNCTION-HUB-001: 사이트별 기능 2차 = 기능 분류. 누르면 사이트 선택 상자로 사이트를 고르고,
+  // 그 사이트 마이페이지 「사이트관리」의 같은 메뉴·화면이 아래에 열린다(admin-site-function-hub.js).
+  // 예전 사이트 분류 메뉴(핵심·접근, 교회·공동체 …)는 왼쪽에서 빼고 주소(/admin/sites/sites-*)로만 남긴다(internal).
+  { id: 'site-fn-all', group: 'sites', labels: { ko: '사이트별 전체', en: 'All Functions by Site' }, sections: ['site-fn-all'] },
+  { id: 'site-fn-settings', group: 'sites', labels: { ko: '설정·운영', en: 'Settings & Operations' }, sections: ['site-fn-settings'] },
+  { id: 'site-fn-members', group: 'sites', labels: { ko: '회원·권한', en: 'Members & Access' }, sections: ['site-fn-members'] },
+  { id: 'site-fn-events', group: 'sites', labels: { ko: '행사·참여', en: 'Events & Participation' }, sections: ['site-fn-events'] },
+  { id: 'site-fn-channels', group: 'sites', labels: { ko: '채널·소식', en: 'Channels & News' }, sections: ['site-fn-channels'] },
+  { id: 'site-fn-ai', group: 'sites', labels: { ko: 'AI 기능', en: 'AI Functions' }, sections: ['site-fn-ai'] },
+  { id: 'site-fn-finance', group: 'sites', labels: { ko: '재무·문서', en: 'Finance & Documents' }, sections: ['site-fn-finance'] },
+  { id: 'site-fn-commerce', group: 'sites', labels: { ko: '매장·몰', en: 'Stores & Mall' }, sections: ['site-fn-commerce'] },
+  { id: 'site-fn-etc', group: 'sites', labels: { ko: '기타 전용', en: 'Other Site Functions' }, sections: ['site-fn-etc'] },
+  { id: 'site-fn-compare', group: 'sites', labels: { ko: '기능 비교표', en: 'Function Matrix' }, sections: ['site-fn-compare'] },
+  { id: 'site-class-all', group: 'sites', siteClass: true, labels: { ko: '전체 사이트 목록', en: 'All Sites' }, sections: ['sites-all'] },
+  { id: 'menu-templates', group: 'sites', labels: { ko: '관리자 메뉴 템플릿', en: 'Admin Menu Templates' }, sections: ['menu-templates'] },
 ]);
 
 export const ADMIN_MENU_REGISTRY = Object.freeze([
@@ -80,17 +85,27 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'engine-preview', group: 'services', icon: '…', delegateSection: 'common-services', engineCategory: 'preview', labels: { ko: '체험·준비 중', en: 'Preview & Preparing' } },
   { id: 'service-modules', group: 'services', icon: '✓', delegateSection: 'common-services', engineCategory: 'service-modules', labels: { ko: '공통·전문 모듈 점검', en: 'Common & Professional Modules' }, internal: true },
 
+  { id: 'site-fn-all', group: 'sites', icon: '▦', labels: { ko: '사이트별 전체 기능', en: 'All Functions by Site' }, superAdminOnly: true },
+  { id: 'site-fn-settings', group: 'sites', icon: '⚙', labels: { ko: '사이트 설정·운영', en: 'Site Settings & Operations' }, superAdminOnly: true },
+  { id: 'site-fn-members', group: 'sites', icon: 'U', labels: { ko: '회원·명부·권한', en: 'Members, Rosters & Access' }, superAdminOnly: true },
+  { id: 'site-fn-events', group: 'sites', icon: '✓', labels: { ko: '행사·참여·사역', en: 'Events, Participation & Ministry' }, superAdminOnly: true },
+  { id: 'site-fn-channels', group: 'sites', icon: '↗', labels: { ko: '채널·소식·홍보', en: 'Channels, News & Promotion' }, superAdminOnly: true },
+  { id: 'site-fn-ai', group: 'sites', icon: 'AI', labels: { ko: 'AI 기능 (사이트 맞춤설정)', en: 'AI Functions (Site Settings)' }, superAdminOnly: true },
+  { id: 'site-fn-finance', group: 'sites', icon: '₩', labels: { ko: '재무·회계·문서', en: 'Finance, Accounting & Documents' }, superAdminOnly: true },
+  { id: 'site-fn-commerce', group: 'sites', icon: 'B', labels: { ko: '매장·몰·주문', en: 'Stores, Mall & Orders' }, superAdminOnly: true },
+  { id: 'site-fn-etc', group: 'sites', icon: '…', labels: { ko: '기타 사이트 전용 기능', en: 'Other Site Functions' }, superAdminOnly: true },
+  { id: 'site-fn-compare', group: 'sites', icon: '▤', labels: { ko: '사이트×기능 비교표', en: 'Site × Function Matrix' }, superAdminOnly: true },
   { id: 'sites-all', group: 'sites', icon: '▦', delegateSection: 'campus', siteGroup: 'all', labels: { ko: '전체 사이트', en: 'All Sites' } },
-  { id: 'sites-core', group: 'sites', icon: '◆', delegateSection: 'campus', siteGroup: 'core', labels: { ko: '핵심·접근', en: 'Core & Access Sites' } },
-  { id: 'sites-business', group: 'sites', icon: 'B', delegateSection: 'campus', siteGroup: 'business', labels: { ko: '사업·상거래', en: 'Business & Commerce' } },
-  { id: 'sites-community', group: 'sites', icon: '◌', delegateSection: 'campus', siteGroup: 'community', labels: { ko: '교회·공동체', en: 'Church & Community' } },
-  { id: 'sites-clients', group: 'sites', icon: 'C', delegateSection: 'campus', siteGroup: 'clients', labels: { ko: '고객·협력', en: 'Clients & Brands' } },
-  { id: 'sites-knowledge', group: 'sites', icon: 'K', delegateSection: 'campus', siteGroup: 'knowledge', labels: { ko: '지식·콘텐츠', en: 'Knowledge & Content' } },
-  { id: 'sites-communication', group: 'sites', icon: '✉', delegateSection: 'campus', siteGroup: 'communication', labels: { ko: '소통·클라우드', en: 'Communication & Cloud' } },
-  { id: 'sites-worklife', group: 'sites', icon: 'W', delegateSection: 'campus', siteGroup: 'worklife', labels: { ko: '업무·생활', en: 'Work & Life' } },
-  { id: 'sites-other', group: 'sites', icon: '…', delegateSection: 'campus', siteGroup: 'other', labels: { ko: '기타', en: 'Other' } },
+  { id: 'sites-core', group: 'sites', icon: '◆', delegateSection: 'campus', siteGroup: 'core', labels: { ko: '핵심·접근', en: 'Core & Access Sites' }, internal: true },
+  { id: 'sites-business', group: 'sites', icon: 'B', delegateSection: 'campus', siteGroup: 'business', labels: { ko: '사업·상거래', en: 'Business & Commerce' }, internal: true },
+  { id: 'sites-community', group: 'sites', icon: '◌', delegateSection: 'campus', siteGroup: 'community', labels: { ko: '교회·공동체', en: 'Church & Community' }, internal: true },
+  { id: 'sites-clients', group: 'sites', icon: 'C', delegateSection: 'campus', siteGroup: 'clients', labels: { ko: '고객·협력', en: 'Clients & Brands' }, internal: true },
+  { id: 'sites-knowledge', group: 'sites', icon: 'K', delegateSection: 'campus', siteGroup: 'knowledge', labels: { ko: '지식·콘텐츠', en: 'Knowledge & Content' }, internal: true },
+  { id: 'sites-communication', group: 'sites', icon: '✉', delegateSection: 'campus', siteGroup: 'communication', labels: { ko: '소통·클라우드', en: 'Communication & Cloud' }, internal: true },
+  { id: 'sites-worklife', group: 'sites', icon: 'W', delegateSection: 'campus', siteGroup: 'worklife', labels: { ko: '업무·생활', en: 'Work & Life' }, internal: true },
+  { id: 'sites-other', group: 'sites', icon: '…', delegateSection: 'campus', siteGroup: 'other', labels: { ko: '기타', en: 'Other' }, internal: true },
   { id: 'menu-templates', group: 'sites', icon: '☰', labels: { ko: '관리자 메뉴 템플릿', en: 'Admin Menu Templates' }, superAdminOnly: true },
-  { id: 'sites-preparing', group: 'sites', icon: '◔', delegateSection: 'campus', siteRelation: 'preparing', labels: { ko: '준비·비공개', en: 'Preparing & Private' } },
+  { id: 'sites-preparing', group: 'sites', icon: '◔', delegateSection: 'campus', siteRelation: 'preparing', labels: { ko: '준비·비공개', en: 'Preparing & Private' }, internal: true },
 
   { id: 'sites-internal', group: 'sites', icon: 'I', delegateSection: 'campus', siteRelation: 'internal', labels: { ko: '내부 사이트', en: 'Internal Sites' }, internal: true },
   { id: 'sites-user', group: 'sites', icon: 'U', delegateSection: 'campus', siteRelation: 'user', labels: { ko: '사용자 사이트', en: 'User Sites' }, internal: true },
@@ -191,6 +206,7 @@ const ADMIN_MENU_CATEGORY_ORDER = Object.freeze({
 const ADMIN_MENU_SECTION_CATEGORY = Object.freeze({
   'governance-policy':'overview','platform-overview':'overview','command-home':'overview',
   'engine-all':'catalog','engine-core':'catalog','engine-common':'catalog','engine-operations':'catalog','engine-professional':'catalog','engine-ai':'catalog','engine-integration':'catalog','engine-preview':'catalog','service-modules':'catalog',
+  'site-fn-all':'sites','site-fn-settings':'sites','site-fn-members':'sites','site-fn-events':'sites','site-fn-channels':'sites','site-fn-ai':'sites','site-fn-finance':'sites','site-fn-commerce':'sites','site-fn-etc':'sites','site-fn-compare':'sites',
   'sites-all':'sites','menu-templates':'sites','sites-core':'sites','sites-business':'sites','sites-community':'sites','sites-clients':'sites','sites-knowledge':'sites','sites-communication':'sites','sites-worklife':'sites','sites-other':'sites','sites-preparing':'sites','sites-internal':'sites','sites-user':'sites','sites-customer-partner':'sites','sites-independent':'sites',campus:'sites',clients:'sites','site-chrome':'sites',cmpmyi:'sites',organization:'sites',workspace:'sites',
   'users-access':'access',security:'security',admins:'access','social-accounts':'access','ai-membership':'access',
   work:'content',communication:'content',community:'content',books:'content','common-scripture':'content',devotional:'content',social:'content',finance:'finance',tax:'content',

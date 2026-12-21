@@ -1,5 +1,5 @@
 const VERSION = '3.0.0';
-const EXPECTED_GROUPS = Object.freeze(['home', 'sites', 'ai', 'services', 'finance', 'ops', 'settings', 'accounts']);
+const EXPECTED_GROUPS = Object.freeze(['home', 'ai', 'services', 'finance', 'ops', 'settings', 'accounts', 'sites']);
 const ROOT_TOKENS = Object.freeze({
   '--ekodi-ui-bg': '#f6f8fb',
   '--ekodi-ui-surface': '#ffffff',

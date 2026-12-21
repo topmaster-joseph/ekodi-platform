@@ -19,11 +19,11 @@ import {
   normalizeAdminLocale,
 } from '../admin-menu-registry.js';
 
-const WORK_AREAS = ['home', 'sites', 'ai', 'services', 'finance', 'ops', 'settings', 'accounts'];
+const WORK_AREAS = ['home', 'ai', 'services', 'finance', 'ops', 'settings', 'accounts', 'sites'];
 
 test('admin navigation has eight nonoverlapping platform-only EKODI areas', () => {
   assert.deepEqual(ADMIN_MENU_GROUPS.map(group => group.id), WORK_AREAS);
-  assert.deepEqual(ADMIN_MENU_GROUPS.map(group => group.labels.en), ['Home', 'Site Management', 'AI Operations', 'Services & Engines', 'Finance', 'Operations & Reliability', 'Settings & Integrations', 'Accounts & Security']);
+  assert.deepEqual(ADMIN_MENU_GROUPS.map(group => group.labels.en), ['Home', 'AI Operations', 'Services & Engines', 'Finance', 'Operations & Reliability', 'Settings & Integrations', 'Accounts & Security', 'Site Functions']);
   for (const group of ADMIN_MENU_GROUPS) {
     assert.ok(group.defaultSection, `${group.id} missing defaultSection`);
     assert.equal(getAdminMenuGroupForSection(group.defaultSection), group.id);
@@ -54,8 +54,8 @@ test('every visible section is a detail route of exactly one v3 menu in its own 
   assert.deepEqual(adminMenuTabs('pos-agent'), ['devices', 'pos-agent']);
   // Stage 2: the transitional site-tools menu is dissolved.
   assert.equal(ADMIN_MENUS.some(menu => menu.id === 'site-tools' || menu.transitional), false);
-  // 사이트관리 2차 = site classifications (one detail each) + the menu-template ledger.
-  assert.deepEqual(ADMIN_MENUS.filter(menu => menu.group === 'sites').map(menu => menu.id), ['site-class-all', 'site-class-core', 'site-class-community', 'site-class-business', 'site-class-clients', 'site-class-knowledge', 'site-class-communication', 'site-class-worklife', 'site-class-other', 'site-class-preparing', 'menu-templates']);
+  // ADMIN-SITE-FUNCTION-HUB-001: 사이트별 기능 2차 = 기능 분류 + 비교표 + 전체 사이트 목록 + 메뉴 템플릿.
+  assert.deepEqual(ADMIN_MENUS.filter(menu => menu.group === 'sites').map(menu => menu.id), ['site-fn-all', 'site-fn-settings', 'site-fn-members', 'site-fn-events', 'site-fn-channels', 'site-fn-ai', 'site-fn-finance', 'site-fn-commerce', 'site-fn-etc', 'site-fn-compare', 'site-class-all', 'menu-templates']);
   for (const menu of ADMIN_MENUS.filter(menu => menu.siteClass)) assert.equal(menu.sections.length, 1, `${menu.id} must map to one site filter`);
   assert.equal(getAdminMenuForSection('books')?.id, 'platform-content');
   assert.equal(getAdminMenuForSection('ai-membership')?.id, 'automation-policy');
