@@ -22,21 +22,52 @@ async function api(token,path,body,signal){
  const r=await fetch(ROOT+path,{method:body===undefined?'GET':'PUT',headers:{authorization:'Bearer '+token,accept:'application/json',...(body===undefined?{}:{'content-type':'application/json'})},cache:'no-store',credentials:'omit',signal,...(body===undefined?{}:{body:JSON.stringify(body)})});
  const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(statusText[d.error]||'요청을 처리할 수 없습니다.');e.status=r.status;throw e}return d;
 }
+const topics={meeting:'임원회의',estimate:'2027년 예산안',amendment:'정관 개정안',result:'처리 결과'};
+function budgetView(root,rows){
+ if(!rows?.length){root.append(node('p','편성 내역이 없습니다.'));return}
+ const pending=rows.some(r=>r.amount==null);
+ const sum=dir=>rows.filter(r=>r.direction===dir&&r.amount!=null).reduce((a,r)=>a+Number(r.amount),0);
+ const diff=sum('in')-sum('out');
+ const nav=node('div'),panel=node('div');root.append(nav,panel);
+ const tabs={all:'총괄표',in:'수입내역',out:'지출내역'};
+ function show(k){
+  for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.key===k));
+  panel.replaceChildren();
+  const value=n=>n==null?'미정':won(n);
+  if(k==='all')table(panel,['구분','금액'],[[pending?'이월금 제외 수입':'수입 합계',won(sum('in'))],['지출 합계',won(sum('out'))],pending?['전년도 이월금','미정']:['예산 차액',won(diff)]]);
+  else table(panel,['항목','예산액'],rows.filter(r=>r.direction===k).map(r=>[r.name,value(r.amount)]));
+  if(pending)panel.append(node('p','이월금 확정 전입니다. 수입·지출 차액은 확정 후 계산합니다.'));
+ }
+ for(const [key,label] of Object.entries(tabs))button(nav,label,()=>show(key)).dataset.key=key;
+ show('all');
+}
 export async function deliberationMenu(token){
  try{const {permissions:p}=await api(token,'/access',undefined,AbortSignal.timeout(5000));const items=[];
- if(p?.feedback===true)items.push({key:'delib-feedback',label:'2027 사업·예산 의견수렴',local:true});
+ if(p?.feedback===true)for(const [id,label] of Object.entries({...topics,feedback:'의견수렴'}))items.push({key:'delib-'+id,label,local:true});
  if(p?.budget===true)items.push({key:'delib-budget',label:'2027 예산 검토',local:true});
  if(p?.plan===true)items.push({key:'delib-plan',label:'2027 실행계획',local:true});
  return items.length?{id:'cgma-deliberation',label:'2027 사업·예산',items}:null;
  }catch{return null}
 }
 export async function renderDeliberation(root,key,token,signal){
- root.replaceChildren();root.append(heading({'delib-feedback':'2027 사업·예산 의견수렴','delib-budget':'2027 예산 검토 및 시뮬레이션','delib-plan':'2027년 실행계획 · 회장 전용'}[key]||'2027년 사업'));
+ root.replaceChildren();root.append(heading({'delib-feedback':'2027 사업·예산 의견수렴','delib-budget':'2027 예산 검토 및 시뮬레이션','delib-plan':'2027년 실행계획 · 회장 전용'}[key]||topics[key.slice(6)]||'2027년 사업'));
  const notice=node('p','조회 중입니다.',{role:'status','aria-live':'polite'});root.append(notice);
  const call=(p,b)=>api(token,p,b,signal);
  const report=e=>{if(signal?.aborted)return;if(e.status===401||e.status===403){root.replaceChildren(node('p',e.message));return}notice.textContent=e.message};
  const guard=fn=>async()=>{try{await fn()}catch(e){report(e)}};
  try{
+  const topic=key.slice(6);
+  if(Object.hasOwn(topics,topic)){
+   const {record}=await call('/bulletin/'+topic);if(signal?.aborted)return;
+   if(!record){notice.textContent='아직 정회원에게 공유된 내용이 없습니다.';return}
+   notice.textContent='정회원 공유 · '+new Date(record.updatedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
+   if(topic==='estimate')budgetView(root,record.value.rows);
+   else{
+    const text=node('p',record.value.text);text.style.whiteSpace='pre-wrap';root.append(text);
+    if(topic==='amendment')root.append(node('a','현행 정관 보기',{href:'?tab=my-bylaws'}));
+   }
+   return;
+  }
   if(key==='delib-feedback'){
    const d=await call('/feedback');if(signal?.aborted)return;let rev=d.record?.revision||0;const v=d.record?.value||{projects:[],comment:''};
    notice.textContent=d.open?'의견수렴 중 · 정회원 본인 의견만 표시합니다.':'현재 의견수렴을 받지 않습니다.';
@@ -58,9 +89,7 @@ export async function renderDeliberation(root,key,token,signal){
   }else if(key==='delib-budget'){
    const ref=await call('/references');if(signal?.aborted)return;notice.textContent=ref.source+' · '+new Date(ref.asOf).toLocaleString('ko-KR');
    table(section(root,'2026년 결산 참고자료'),['구분','항목','금액','자료 기준일'],ref.ledger2026.map(x=>[x.kind,x.category,won(x.amount),x.through]));
-   const budgetCard=section(root,'2027년 편성 참고자료');table(budgetCard,['구분','항목','금액'],ref.budget2027.map(x=>[x.direction==='in'?'수입':'지출',x.name,won(x.amount)]));
-   const sum=direction=>ref.budget2027.filter(x=>x.direction===direction).reduce((a,x)=>a+Number(x.amount||0),0);
-   budgetCard.append(node('p','수입 합계 '+won(sum('in'))+' · 지출 합계 '+won(sum('out'))));
+   budgetView(section(root,'2027년 편성 참고자료'),ref.budget2027);
    section(root,'검토 방향').append(node('p','자체재원 중 상권 활성화·공동마케팅·상인 교육 35~40% 이상, 예비비 10% 목표를 검토합니다. 지원금은 확정 목적사업으로 분리하고, 이월금에 의존하는 반복 지출을 줄입니다.'));
    const choices=[['conservative','보수형'],['base','기준형'],['growth','성장형']];
    const saved=await Promise.all(choices.map(async ([s,l])=>({s,l,...await call('/simulation/'+s)})));if(signal?.aborted)return;
@@ -80,6 +109,22 @@ export async function renderDeliberation(root,key,token,signal){
    }
   }else if(key==='delib-plan'){
    const d=await call('/plan');if(signal?.aborted)return;let rev=d.record?.revision||0,srev=d.summary?.revision||0;const plan=d.record?.value||d.defaultPlan;
+   const publish=section(root,'정회원 자료 관리');
+   publish.append(node('p','개인정보와 내부 검토 내용은 제외해 주세요. 예산안은 게시 당시의 항목별 금액만 공유됩니다.'));
+   for(const [id,label] of Object.entries(topics)){
+    let revision=d.publications?.[id]?.revision||0;
+    const prev=d.publications?.[id]?.value;
+    const card=section(publish,label);
+    const input=id==='estimate'?field(card,'이월금 (미정이면 비워 두세요)',prev?.carry??'','number'):field(card,id==='result'?'안건별 반영 여부와 사유':id==='amendment'?'현행 조문 · 개정안 · 사유 · 시행 예정일':'회의 일시 · 장소 · 논의 내용',prev?.text||'','textarea');
+    const status=node('p',prev?.published?'게시 중':'미게시',{role:'status'});card.append(status);
+    for(const published of [true,false])button(card,published?'정회원에게 게시':'게시 중단',guard(async()=>{
+     if(!input.checkValidity()){input.reportValidity();return}
+     if(!window.confirm(label+(published?'을 정회원에게 공유하시겠습니까?':' 게시를 중단하시겠습니까?')))return;
+     const value=id==='estimate'?{published,carry:input.value===''?null:Number(input.value)}:{published,text:input.value};
+     const res=await call('/bulletin/'+id,{revision,value});revision=res.record.revision;
+     status.textContent=published?'게시 중':'미게시';
+    }));
+   }
    notice.textContent=d.stats.responded?'실제 응답에 근거한 회장 검토 자료':'의견수렴 전 초안 · 실제 의견 없음';
    const overview=section(root,'참여 현황');overview.append(node('p','연결된 정회원 '+d.stats.eligible+'명 · 참여 '+d.stats.responded+'명 · 미참여 '+d.stats.unanswered+'명 · 응답률 '+pct(d.stats.responseRate)),node('p','명부 기준일 '+d.rosterAsOf+' · 응답률은 인증 연결된 고유 정회원 기준입니다. 미응답은 찬반에 포함하지 않습니다.'));
    if(d.coverage)overview.append(node('p','활성 명부 '+d.coverage.activeRosterEntries+'개 항목 · 인증 연결 '+d.coverage.linkedRosterEntries+'개 · 미연결 '+d.coverage.unlinkedRosterEntries+'개 (명부 항목 수와 사람 수는 다를 수 있음)'));

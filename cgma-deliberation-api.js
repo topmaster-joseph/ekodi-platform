@@ -9,6 +9,11 @@ const whole=(x,max=1_000_000_000)=>Number.isSafeInteger(x)&&x>=0&&x<=max;
 const requireValue=v=>{if(!v)throw new TypeError('INVALID_INPUT')};
 const rowOf=r=>r?{revision:Number(r.revision),value:JSON.parse(r.payload),updatedAt:r.updated_at}:null;
 const projectNames={membership:'회원 확대 및 소통',marketing:'공동홍보·마케팅',university:'목포대학교 협력','urban-regeneration':'도시재생·지역협력','digital-education':'AI·디지털 교육',governance:'재정·운영 투명성',other:'기타 사업'};
+function budgetRows(data,carry){
+ const rows=data.filter(r=>['in','out'].includes(r.direction)&&!(r.direction==='in'&&/^(전년도|전년|전기)?이월금?$/.test(r.name.replace(/\s/g,'')))).map(({direction,name,amount})=>({direction,name,amount}));
+ if(rows.length)rows.unshift({direction:'in',name:'전년도 이월금',amount:carry});
+ return rows;
+}
 export function isCgmaDeliberationApi(path){return path===ROOT||path.startsWith(ROOT+'/')}
 export function deliberationD1Store(db){
  const table=k=>{requireValue(Object.hasOwn(TABLES,k));return TABLES[k]};
@@ -25,10 +30,14 @@ export function deliberationD1Store(db){
    const r=await q.run();return Number(r.meta?.changes)===1?{revision:expected+1,value,updatedAt:at}:null;
   },
   async feedbackRows(){const r=await db.prepare('SELECT owner,revision,payload FROM cgma_delib_feedback WHERE year=?').bind(YEAR).all();return(r.results||[]).map(x=>({personId:x.owner,revision:Number(x.revision),feedback:JSON.parse(x.payload)}))},
+  async memberBudget(){
+   const rows=await db.prepare("SELECT direction,name,SUM(budget) AS amount FROM cgma_acc_budget WHERE year=? GROUP BY direction,name ORDER BY direction,name").bind(String(YEAR)).all();
+   return rows.results||[];
+  },
   async references(){const [a,b]=await Promise.all([
    db.prepare("SELECT kind,category,SUM(amount) AS amount,MAX(entry_date) AS through FROM cgma_acc_entries WHERE year='2026' GROUP BY kind,category").all(),
    db.prepare("SELECT direction,name,SUM(budget) AS amount,MAX(updated_at) AS asOf FROM cgma_acc_budget WHERE year='2027' GROUP BY direction,name ORDER BY direction,name").all()
-  ]);return {ledger2026:a.results||[],budget2027:b.results||[],source:'회계 원장 조회 자료(결산 및 예산 의결 여부 별도 확인)',asOf:new Date().toISOString()}}
+  ]);return {ledger2026:a.results||[],budget2027:budgetRows(b.results||[],null),source:'회계 원장 조회 자료(결산 및 예산 의결 여부 별도 확인)',asOf:new Date().toISOString()}}
  };
 }
 // No generic administrator fallback. Explicitly disabled until the scoped authority adapter is approved and bound.
@@ -89,10 +98,30 @@ export async function handleCgmaDeliberation(request,{authority,store,now=()=>Da
   const token=match[1],ctx=await authority.resolveContext(token);if(!ctx)return json({error:'AUTH_REQUIRED'},401);
   const perms=deliberationPermissions(ctx),sub=u.pathname.slice(ROOT.length),person=ctx.personId;
   if(sub==='/access'&&request.method==='GET')return json({permissions:perms});
-  const kind=sub==='/feedback'||sub==='/summary'?'feedback':sub==='/references'||sub.startsWith('/simulation/')?'budget':sub==='/plan'||sub==='/summary-publish'?'plan':'';
+  const doc=/^\/bulletin\/(meeting|amendment|result|estimate)$/.exec(sub)?.[1];
+  const kind=doc?(request.method==='PUT'?'plan':'feedback'):sub==='/feedback'||sub==='/summary'?'feedback':sub==='/references'||sub.startsWith('/simulation/')?'budget':sub==='/plan'||sub==='/summary-publish'?'plan':'';
   if(!kind)return json({error:'NOT_FOUND'},404);if(!perms[kind])return json({error:'FORBIDDEN'},403);
   const permittedAgain=async()=>{const a=await authority.resolveContext(token);return a?.personId===person&&a.authUserId===ctx.authUserId&&deliberationPermissions(a)[kind]};
   const save=async(k,o,b,v)=>{if(!await permittedAgain())return json({error:'FORBIDDEN'},403);const record=await store.save(k,o,b.revision,v,person,now());return record?json({record}):json({error:'REVISION_CONFLICT_OR_CLOSED'},409)};
+  if(doc){
+   const owner='bulletin-'+doc;
+   if(request.method==='PUT'){
+    const b=await readBody(request),v=b.value;
+    requireValue(typeof v?.published==='boolean');
+    if(doc==='estimate'){
+     requireValue(v.carry===null||whole(v.carry));
+     const rows=v.published?budgetRows(await store.memberBudget(),v.carry):[];
+     requireValue(!v.published||(rows.some(x=>x.direction==='out')&&rows.some(x=>x.direction==='in'&&x.name!=='전년도 이월금')));
+     return await save('summary',owner,b,{published:v.published,carry:v.carry,rows});
+    }
+    requireValue(typeof v.text==='string'&&v.text.length<=4000&&(!v.published||v.text.trim()));
+    return await save('summary',owner,b,{published:v.published,text:v.text.trim()});
+   }
+   const record=await store.get('summary',owner);
+   if(!record?.value?.published)return json({record:null});
+   if(!await permittedAgain())return json({error:'FORBIDDEN'},403);
+   return json({record});
+  }
   if(sub==='/feedback'){
    const plan=(await store.get('plan','chair'))?.value,open=surveyOpen(plan,now());
    if(request.method==='GET')return json({record:await store.get('feedback',person),open,deadline:plan?.deadline||'',projects:projectNames,summary:await store.get('summary','approved')});
@@ -115,7 +144,10 @@ export async function handleCgmaDeliberation(request,{authority,store,now=()=>Da
   if(sub==='/plan'&&request.method==='GET'){
    const record=await store.get('plan','chair'),summary=await store.get('summary','approved');
    if(!await permittedAgain())return json({error:'FORBIDDEN'},403);
-   return json({record,defaultPlan:emptyPlan(stats,responses),stats,coverage:roster.coverage??null,rosterAsOf:roster.asOf,responses,summary});
+   const publications={};
+   for(const key of ['meeting','amendment','result','estimate'])publications[key]=await store.get('summary','bulletin-'+key);
+   if(!await permittedAgain())return json({error:'FORBIDDEN'},403);
+   return json({publications,record,defaultPlan:emptyPlan(stats,responses),stats,coverage:roster.coverage??null,rosterAsOf:roster.asOf,responses,summary});
   }
   if(request.method!=='PUT')return json({error:'METHOD_NOT_ALLOWED'},405);
   const b=await readBody(request);
