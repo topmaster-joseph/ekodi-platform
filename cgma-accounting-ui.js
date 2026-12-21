@@ -1,10 +1,12 @@
 // 저장 진행 안내(2026-12-07): 화면 어디를 보고 있어도 보이도록 아래쪽 가운데에 떠 있는 안내.
-function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let el=document.getElementById('ekodiSaveToast');if(!el){el=document.createElement('div');el.id='ekodiSaveToast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483000;max-width:min(92vw,560px);padding:12px 20px;border-radius:999px;font:700 15px/1.35 system-ui,-apple-system,"Malgun Gothic",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .2s;text-align:center';document.body.append(el)}clearTimeout(el._ekodiTimer);const color={busy:'#1f3a5f',ok:'#1d6b3d',error:'#a23b2b'}[kind]||'#1f3a5f';el.style.background=color;el.style.color='#fff';el.textContent=(kind==='busy'?'⏳ ':kind==='ok'?'✓ ':'⚠ ')+String(text||'');el.hidden=false;el.style.opacity='1';el.dataset.kind=kind;if(kind!=='busy')el._ekodiTimer=setTimeout(()=>{el.style.opacity='0';el._ekodiTimer=setTimeout(()=>{el.hidden=true},250)},kind==='error'?6000:2500)}
+// 2026-12-21 회장 요청: 저장하는 동안 「저장 중」을 보이게. 마이페이지 틀(iframe) 안에서는 틀 아래에 가려지므로 같은 주소의 바깥 창(보고 있는 화면)에 띄운다.
+function toastDocument(){try{const top=window.top;if(top&&top!==window&&top.document&&top.document.body)return top.document}catch{}return document}
+function saveToast(text,kind='busy'){if(typeof document==='undefined')return;const doc=toastDocument();let el=doc.getElementById('ekodiSaveToast');if(!el){el=doc.createElement('div');el.id='ekodiSaveToast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483000;max-width:min(92vw,560px);padding:12px 20px;border-radius:999px;font:700 15px/1.35 system-ui,-apple-system,"Malgun Gothic",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .2s;text-align:center';doc.body.append(el)}clearTimeout(el._ekodiTimer);const color={busy:'#1f3a5f',ok:'#1d6b3d',error:'#a23b2b'}[kind]||'#1f3a5f';el.style.background=color;el.style.color='#fff';el.textContent=(kind==='busy'?'⏳ ':kind==='ok'?'✓ ':'⚠ ')+String(text||'');el.hidden=false;el.style.opacity='1';el.dataset.kind=kind;if(kind!=='busy')el._ekodiTimer=setTimeout(()=>{el.style.opacity='0';el._ekodiTimer=setTimeout(()=>{el.hidden=true},250)},kind==='error'?6000:2500)}
 // 청계면상인회 수입·지출 화면 — 총무용(관리)과 회원용(열람)이 같은 모듈을 쓴다.
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261221-reserve';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261221-saving';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
   // 잔액 부호: 수입은 '들어온 돈 − 예산'(더 걷히면 +), 지출은 '예산 − 쓴 돈'(더 쓰면 −). 음수는 빨간색.
@@ -38,6 +40,17 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   // ?year=YYYY opens that year directly (e.g. the 점검용 2000년 ledger); the server decides what the year holds.
   const requestedYear = (() => { try { const y = new URL(location.href).searchParams.get('year') || ''; return /^20\d{2}$/.test(y) ? y : ''; } catch { return ''; } })();
   let data = null, year = requestedYear, tab = '', busy = false;
+  // 저장 중에는 누른 버튼을 「○○ 중…」으로 바꾸고 잠근다(두 번 눌림 방지). 마지막으로 누른 버튼을 기억해 둔다.
+  let lastButton = null, lastButtonAt = 0;
+  function markBusy(label) {
+    const button = lastButton && lastButton.isConnected && Date.now() - lastButtonAt < 3000 ? lastButton : null;
+    lastButton = null;
+    if (!button) return () => {};
+    const html = button.innerHTML, disabled = button.disabled;
+    button.disabled = true; button.setAttribute('aria-busy', 'true'); button.classList.add('is-saving');
+    if (!button.classList.contains('basis-line') && button.textContent.trim().length > 1) button.textContent = `${label} 중…`;
+    return () => { if (!button.isConnected) return; button.innerHTML = html; button.disabled = disabled; button.removeAttribute('aria-busy'); button.classList.remove('is-saving'); };
+  }
   let filter = { kind:'', category:'', q:'' };
   let editing = null, editingBudget = '', editingAccount = null, armed = '';
   // 영수증을 펼친 거래 id(지출 줄 🧾 버튼).
@@ -61,11 +74,11 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   }
   const message = (text, error = false) => { const el = $('#cgmaAccMessage'); if (el) { el.textContent = text || ''; el.dataset.error = error ? 'true' : 'false'; el.hidden = !text; } };
   async function act(label, work, done) {
-    if (busy) return; busy = true; state(`${label} 중`); message(`${label} 중입니다…`); saveToast(`${label} 중입니다…`, 'busy');
+    if (busy) return; busy = true; const restore = markBusy(label); state(`${label} 중`); message(`${label} 중입니다…`); saveToast(`${label} 중입니다…`, 'busy');
     // work()가 서버 응답 객체를 돌려주면 안내 문구로 쓰지 않는다(문자열만 안내).
     try { const note = await work(); await refresh(true); const doneText = typeof note === 'string' && note ? note : done || '저장했습니다.'; message(doneText); saveToast(doneText, 'ok'); state('저장됨'); }
     catch (error) { message(error.message, true); saveToast(`${label} 실패: ${error.message}`, 'error'); state(`${label} 실패`); if (error.code === 'CGMA_ACCOUNTING_CONFLICT' || error.code === 'CGMA_ACCOUNTING_SHEET_CHANGED') await refresh(true); }
-    finally { busy = false; }
+    finally { busy = false; restore(); }
   }
   // 삭제 같은 되돌리기 어려운 동작은 같은 버튼을 한 번 더 눌러 확정한다(팝업 없음).
   function confirmTwice(key, button) {
@@ -450,6 +463,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     tab = 'budget';
     select.value = picked; select.dispatchEvent(new Event('change'));
   });
+  root.addEventListener('click', event => { const button = event.target.closest?.('button'); if (button) { lastButton = button; lastButtonAt = Date.now(); } }, true);
+  root.addEventListener('submit', event => { if (event.submitter) { lastButton = event.submitter; lastButtonAt = Date.now(); } }, true);
   root.addEventListener('submit', event => {
     event.preventDefault();
     const form = event.target;
