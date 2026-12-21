@@ -84,6 +84,17 @@ function start(initial){
   void poll();return;
  }
  channel.onmessage=e=>{if(e.data?.ready&&snapshot)send()};
+ $('local').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file||file.size>100000||dirty||busy)return;
+  const raw=(await file.text()).replace(/\r/g,'').split(/^설교자 참고 자료/m)[0];
+  const parts=raw.split(/(?=^\d{2}\s+\d+:\d\d\s)/m).filter(t=>/^\d{2}\s+\d+:\d\d\s/.test(t));
+  if(parts.length!==12||parts.some((p,i)=>parseInt(p)!==i+1)){status('구글 문서에서 내려받은 원고 TXT 파일을 선택해 주세요.');return}
+  snapshot={rows:parts.map((part,i)=>({heading:part.split('\n')[0],script:part.slice(part.indexOf('\n')+1).trim(),fields:deck[i]}))};
+  $('jump').replaceChildren(...snapshot.rows.map((r,i)=>new Option(r.heading,i)));
+  $('controls').hidden=false;edit(false);$('edit').disabled=true;render();send();
+  status('임시 읽기 모드 · 이 기기에서만 원고를 읽습니다. Google 저장은 연결 후 가능합니다.');
+ };
  $('project').onclick=()=>window.open('../','_blank','noopener');
  $('resend').onclick=()=>go(index);
  $('jump').onchange=e=>go(Number(e.target.value));
@@ -106,7 +117,7 @@ function start(initial){
   try{
    status(save?'Google 원본 저장 및 확인 중…':'Google 원본 읽는 중…');
    snapshot=await call(save?'save':'open',save?{index,d:snapshot.d,p:snapshot.p,script:$('script').value.trim(),fields}:{index});
-   deck=snapshot.rows.map(r=>r.fields);
+   $('edit').disabled=false;deck=snapshot.rows.map(r=>r.fields);
    $('jump').replaceChildren(...snapshot.rows.map((r,i)=>new Option(r.heading,i)));
    $('controls').hidden=false;edit(false);render();send();
    queued=index;void drain();status(save?'문서와 PPT 저장 확인':'원본 연결됨');
@@ -121,7 +132,7 @@ export function chapelPage(path){
  const host=path!==base;
  const screen='<article><img hidden id="photo" alt="목포 사랑의 연탄 배달"><div><small id="sub"></small><h1 id="title"></h1><small id="foot"></small></div></article>';
  const nav='<nav><button id="prev">이전</button><span id="count"></span><button id="next">다음</button>';
- const panel=host?'<header>정명여고 성탄 채플　12.24 13:10 <a href="/ekodichurch/my/?tab=prep">예배준비실</a> <button id="reload">다시 읽기</button></header><main hidden id="controls">'+nav+'<select id="jump" aria-label="원고 선택"></select><button id="timer">20분 시작</button><button id="font">가±</button><button id="project">공개창</button><button id="resend">재전송</button><span id="live"></span></nav><h2 id="heading"></h2><textarea id="script" aria-label="비공개 설교 원고" readonly></textarea><button id="edit">원고와 슬라이드 수정</button><fieldset id="editbox" hidden><legend>공개 슬라이드 문구</legend><div id="fields"></div><button id="save">Google 문서와 PPT에 저장</button><button id="cancel">취소</button></fieldset>'+screen+'</main>':screen+nav+'<button id="follow">자동 연결 중</button><button id="full">전체화면</button></nav>';
+ const panel=host?'<header>정명여고 성탄 채플　12.24 13:10 <a href="/ekodichurch/my/?tab=prep">예배준비실</a> <button id="reload">다시 읽기</button><details><summary>연결 장애 시 원고 TXT 열기</summary><input id="local" type="file" accept=".txt"></details></header><main hidden id="controls">'+nav+'<select id="jump" aria-label="원고 선택"></select><button id="timer">20분 시작</button><button id="font">가±</button><button id="project">공개창</button><button id="resend">재전송</button><span id="live"></span></nav><h2 id="heading"></h2><textarea id="script" aria-label="비공개 설교 원고" readonly></textarea><button id="edit">원고와 슬라이드 수정</button><fieldset id="editbox" hidden><legend>공개 슬라이드 문구</legend><div id="fields"></div><button id="save">Google 문서와 PPT에 저장</button><button id="cancel">취소</button></fieldset>'+screen+'</main>':screen+nav+'<button id="follow">자동 연결 중</button><button id="full">전체화면</button></nav>';
  const styles='*{box-sizing:border-box}body{margin:auto;background:#083438;color:#fff9eb;font:18px system-ui;text-align:center}header,nav{padding:8px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}button,select,a{background:#ffdfa3;padding:9px;border:0;border-radius:7px;color:#112f32;font:inherit;max-width:100%}article{height:83dvh;display:flex;align-items:center;justify-content:center;gap:2vw;padding:2vw}h1{white-space:pre-line;font-size:min(6vw,11vh);line-height:1.3;word-break:keep-all}small{color:#ffdfa3;font-size:min(3vw,5vh)}img{width:55%;max-height:70vh;object-fit:contain}img:not([hidden])+div h1{font-size:3.4vw}textarea{width:100%;padding:14px;font:22px/1.65 system-ui;background:#fffaf0;color:#132e30}#script{height:53dvh}#status{color:#ffdfa3}main{max-width:1050px;margin:auto}main article{height:auto}main h1,main img:not([hidden])+div h1{font-size:26px}main small{font-size:15px}@media(orientation:portrait){article{flex-direction:column}img{width:90%}img:not([hidden])+div h1{font-size:6vw}}';
  return new Response('<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>정명여고 성탄 채플</title><style>'+styles+'</style><body><div role="status" id="status"></div>'+panel+'<script>('+start.toString()+')('+JSON.stringify(deck)+')</script></body></html>',{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex','referrer-policy':'no-referrer'}});
 }
