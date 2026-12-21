@@ -57,14 +57,14 @@ test('일반 회원에게는 관리 메뉴가 보이지 않는다', async () => 
 test('그 사이트 관리자에게만 그 사이트 관리 화면이 보인다', async () => {
   const result = await access({ grantRole: 'tenant_admin' });
   assert.equal(result.body.canManage, true);
-  assert.equal(result.body.adminUrl, '/ekodichurch/my/?tab=admin'); // SITE-ADMIN-HUB-001
+  assert.equal(result.body.adminUrl, '/ekodichurch/my/?tab=site'); // SITE-ADMIN-HUB-001
   assert.equal(result.body.platformAdmin, false);
 });
 
 test('최고관리자는 사이트 권한이 따로 없어도 모든 사이트관리와 전체관리가 보인다', async () => {
   const result = await access({ platformAdmin: true });
   assert.equal(result.body.canManage, true);
-  assert.equal(result.body.adminUrl, '/ekodichurch/my/?tab=admin'); // SITE-ADMIN-HUB-001
+  assert.equal(result.body.adminUrl, '/ekodichurch/my/?tab=site'); // SITE-ADMIN-HUB-001
   assert.equal(result.body.platformAdmin, true);
 });
 
@@ -82,15 +82,15 @@ test('없는 사이트는 관리 화면을 주지 않지만 최고관리자 여�
 
 test('서비스 사이트(공방 등)에서도 최고관리자는 사이트관리+전체관리, 그 사이트 관리자는 사이트관리만 (ADMIN-SITE-SCOPED-001)', async () => {
   const sup = await access({ subject: 'gongbang', platformAdmin: true });
-  assert.deepEqual([sup.body.canManage, sup.body.adminUrl, sup.body.platformAdmin], [true, '/gongbang/admin', true]);
+  assert.deepEqual([sup.body.canManage, sup.body.adminUrl, sup.body.platformAdmin], [true, '/gongbang/my/?tab=site', true]);
   const member = await access({ subject: 'gongbang' });
   assert.deepEqual([member.body.canManage, member.body.adminUrl, member.body.platformAdmin], [false, null, false]);
   const siteAdmin = await access({ subject: 'insurance', contexts: [{ tenant: 'insurance', authorization_role: 'owner' }] });
-  assert.deepEqual([siteAdmin.body.canManage, siteAdmin.body.adminUrl, siteAdmin.body.platformAdmin], [true, '/insurance/admin', false]);
+  assert.deepEqual([siteAdmin.body.canManage, siteAdmin.body.adminUrl, siteAdmin.body.platformAdmin], [true, '/insurance/?view=my&tab=site', false]);
   const otherSite = await access({ subject: 'insurance', contexts: [{ tenant: 'singles', authorization_role: 'owner' }] });
   assert.equal(otherSite.body.canManage, false, '다른 사이트 권한으로는 보이지 않는다');
   const alias = await access({ subject: 'cheonggyepass', platformAdmin: true });
-  assert.equal(alias.body.adminUrl, '/cgpass/admin');
+  assert.equal(alias.body.adminUrl, '/cgpass/?view=my&tab=site');
   for (const platformOnly of ['invest', 'ekodipay', 'edu', 'books']) {
     const r = await access({ subject: platformOnly, platformAdmin: true });
     assert.equal(r.body.adminUrl, null, `${platformOnly}: 플랫폼 /admin 으로 가는 경로는 사이트관리로 보이지 않는다`);
@@ -154,20 +154,20 @@ test('shared header account menu and AI chip follow <html lang> (owner request 2
 
 test('BBQ 무안청계점: 최고관리자는 사이트관리와 전체관리, 매장 관리자는 사이트관리만, 일반 회원은 둘 다 없음', async () => {
   const admin = await access({ subject: 'bbqcg', platformAdmin: true });
-  assert.deepEqual([admin.body.canManage, admin.body.adminUrl, admin.body.platformAdmin], [true, '/bbqcg/admin', true]);
+  assert.deepEqual([admin.body.canManage, admin.body.adminUrl, admin.body.platformAdmin], [true, '/bbqcg/?view=my&tab=site', true]);
   const owner = await access({ subject: 'bbqcg', storeAdmin: true });
-  assert.deepEqual([owner.body.canManage, owner.body.adminUrl, owner.body.platformAdmin], [true, '/bbqcg/admin', false]);
+  assert.deepEqual([owner.body.canManage, owner.body.adminUrl, owner.body.platformAdmin], [true, '/bbqcg/?view=my&tab=site', false]);
   const member = await access({ subject: 'bbqcg' });
   assert.deepEqual([member.body.canManage, member.body.adminUrl, member.body.platformAdmin], [false, null, false]);
 });
 
 test('구로·인쇄·청계잇다: 사이트관리는 각 사이트 자체 관리로 (ADMIN-SITE-SCOPED-001, 2026-12-12)', async () => {
-  for (const [subject, url] of [['guro', '/guro/admin'], ['print', '/print/admin'], ['cheonggye-local', '/cheonggye/admin']]) {
+  for (const [subject, url] of [['guro', '/guro/?view=my&tab=site'], ['print', '/print/?view=my&tab=site'], ['cheonggye-local', '/cheonggye/?view=my&tab=site']]) {
     const sup = await access({ subject, platformAdmin: true });
     assert.deepEqual([sup.body.canManage, sup.body.adminUrl], [true, url], subject);
   }
   const guroAdmin = await access({ subject: 'guro', contexts: [{ tenant: 'guro', authorization_role: 'tenant_admin' }] });
-  assert.deepEqual([guroAdmin.body.canManage, guroAdmin.body.adminUrl, guroAdmin.body.platformAdmin], [true, '/guro/admin', false]);
+  assert.deepEqual([guroAdmin.body.canManage, guroAdmin.body.adminUrl, guroAdmin.body.platformAdmin], [true, '/guro/?view=my&tab=site', false]);
   const auth = read('shell/unified-user-auth.js');
   assert.match(auth, /cheonggye:'cheonggye-local'/, '청계잇다(/cheonggye)는 상인회(cgma)가 아닌 자체 관리로');
   const { routeGuroApex } = await import('../guro-petition-apex-gateway.js');

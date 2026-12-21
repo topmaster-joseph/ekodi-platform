@@ -10,7 +10,7 @@ const SB='https://renzehysxirjilvdxacv.supabase.co';
 const SB_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const TOKEN_STORAGE='sb-renzehysxirjilvdxacv-auth-token';
 const TOKEN_KEY=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;
-const ACCESS='/workspace-api/v1/site-chrome/access?subject_key=cgma';
+const ACCESS='/workspace-api/v1/site-chrome/access?subject_key=cgma&view=my';
 const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',manager:'운영 담당',operator:'운영 담당',editor:'편집 담당',finance:'회계 담당',viewer:'조회'};
 // 2026-12-19 회장 결정: 마이페이지 하나로 통일 — 맨 위 구분 [마이페이지] [사이트관리] [플랫폼관리 ↗(새 창)] 모두 왼쪽에 나란히.
 //  - 마이페이지(첫 화면): 상인회 고유 마이페이지 — 수입·지출 총괄표 · 정회원 신청·승인 상태 · 내 소식지 설정 · 소식지 보기
@@ -88,7 +88,24 @@ export function menuGroups(data){
   const site=[...work];
   // 2026-12-19 회장 요청: 서비스설정은 「사이트관리」 버튼 바로 아래(첫 줄), 그다음 소식지 관리.
   if(data?.canManage)site.unshift({id:'site-manage',label:'사이트 운영',items:[SITE_SETTINGS,NEWSLETTER.manage,SITE_MEMBERS]});
+  // The native tabs own their routes. Append only additional local tools from the access response.
+  const seen=new Set(['overview','home',...site.flatMap(g=>g.items.map(i=>i.href.split('?')[0].split('/').pop()))]);
+  for(const g of data?.adminHub?.groups||[]){
+    const items=g.items.filter(i=>{
+      if(seen.has(i.key)||!/^\/cgma\/admin\/[a-z-]+\?embed=my$/.test(i.href))return false;
+      seen.add(i.key);return true;
+    });
+    if(items.length)site.push({...g,items});
+  }
   return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],site};
+}
+export function initialTab(query,groups){
+  const tab=query.get('tab');
+  if(tab!=='site'&&tab!=='admin')return tab;
+  const target=query.get('admin');
+  if(!target)return 'site';
+  const match=groups.site.flatMap(g=>g.items).find(i=>i.key===target||i.href==='/cgma/admin/'+target);
+  return match?.key||'site';
 }
 export function platformAdminUrl(href){
   const path=typeof href==='string'&&href.startsWith('/')&&!href.startsWith('//')?href:'/admin/';
@@ -110,9 +127,9 @@ function render(data,user){
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
   top.style.setProperty('--my-top-n',String(top.children.length));pinTopTabs();
   show('home');
-  const wanted=params.get('tab');
+  const wanted=initialTab(params,sections);
   if(wanted&&items.some(i=>i.key===wanted))select(wanted,{push:true});
-  else if(params.get('section')==='site')selectSection('site',{push:true});
+  else if(wanted==='site'||wanted==='admin'||params.get('section')==='site')selectSection('site',{push:true});
   else selectSection('my',{push:false});
 }
 function signedOut(){const href=loginUrl();$('loginBtn').href=href;$('authBtn').href=href;$('authBtn').textContent='Google 로그인';show('login')}

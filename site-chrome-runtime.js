@@ -228,6 +228,21 @@ export async function canManageSiteSubject(env,who,subjectKey){
 // 헤더 확인(view 없음)은 지금처럼 가볍게 두고, 역할 조회는 마이페이지를 열 때만 한다. 화면 표시용이며 권한은 목적지가 다시 확인한다.
 // SITE-MYPAGE-PERSONAL-001: enabled(허브·모듈 사이트는 false), participation(참여 모듈 사이트: 첫 화면에 내 참여 기록),
 // workspaceAdmin(공통 사이트 관리자 화면을 쓰는 활성 테넌트: 사이트관리 탭에 메뉴별 탭).
+// Navigation targets the site's My page. The embedded tools retain their own URLs.
+export function siteManagementEntry(myUrl, adminUrl) {
+  if (!adminUrl) return null;
+  if (myUrl && myUrl !== '/my/' && /^\/[a-z0-9][a-z0-9/-]*(?:\?view=my)?$/i.test(myUrl)) {
+    return myUrl + (myUrl.includes('?') ? '&' : '?') + 'tab=site';
+  }
+  const match = /^\/([a-z0-9][a-z0-9-]*)\/admin\/?$/i.exec(adminUrl);
+  if (!match || !Object.values(SERVICE_SITE_ADMIN_PATHS).includes(adminUrl)) return adminUrl;
+  return '/' + match[1] + '/?view=my&tab=site';
+}
+function siteAccessResponse(body) {
+  if (body.canManage) body.adminUrl = siteManagementEntry(body.myUrl, body.adminUrl);
+  return json(body,200,'private, no-store');
+}
+
 export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=false,canManage=false,adminRoot='',myUrl='',displayName='',workspaceAdmin=false}={}){
   const registeredLabel=SITE_MEMBER_MENUS[siteMemberSubject(subjectKey)]?.label||'';
   const siteLabel=clean(registeredLabel||label,120);
@@ -270,7 +285,7 @@ export async function handleSiteChromeApi(request,env){
       const myUrl=siteMyPageUrl(storeKey,`/${storeKey}`);
       const body={subjectKey,canManage:storeManage,platformAdmin,adminUrl:storeManage?`/${storeKey}/admin`:null,myUrl};
       if(myView)Object.assign(body,siteMyPageProjection({subjectKey:storeKey,role:platformAdmin?'super_admin':storeManage?'store_owner':'',platformAdmin,canManage:storeManage,adminRoot:`/${storeKey}/admin`,myUrl,displayName:who.name}));
-      return json(body,200,'private, no-store');
+      return siteAccessResponse(body);
     }
     const active=Boolean(tenant&&tenant.status==='active');
     if(active){
@@ -288,7 +303,7 @@ export async function handleSiteChromeApi(request,env){
       const myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));
       const body={subjectKey,canManage:manage,platformAdmin,adminUrl,memberMenu,adminHub,myUrl};
       if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:`${canonicalPath(tenant.slug)}/admin`,myUrl,displayName:who.name,workspaceAdmin:true}));
-      return json(body,200,'private, no-store');
+      return siteAccessResponse(body);
     }
     // Service site without a workspace tenant: super admins and that site's own managers (site activity contexts).
     const servicePath=Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,subjectKey)?SERVICE_SITE_ADMIN_PATHS[subjectKey]:'';
@@ -301,14 +316,14 @@ export async function handleSiteChromeApi(request,env){
       const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
       const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?hubPath:null,memberMenu:siteMemberMenu(subjectKey,{role,platformAdmin}),adminHub:siteAdminHubMenu(subjectKey,{role,platformAdmin}),myUrl};
       if(myView)Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl,displayName:who.name}));
-      return json(body,200,'private, no-store');
+      return siteAccessResponse(body);
     }
     const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?servicePath:null,myUrl};
     if(myView){
       const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
       Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl,displayName:who.name}));
     }
-    return json(body,200,'private, no-store');
+    return siteAccessResponse(body);
   }
   const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
   if(!(await canManage(env,who,tenant)))return json({error:'SUBJECT_FORBIDDEN'},403);
