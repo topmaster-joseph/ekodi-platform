@@ -356,3 +356,7 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
  html[data-christmas-print] .christmas-order-points li{margin-bottom:.15rem}
  html[data-christmas-print] .christmas-order-scripture{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* 2026-12-21: 순서 내용 「제목 — 설명」 줄바꿈 */
+.christmas-page .christmas-order-detail{display:block;font-size:.86em;color:#5b625e;margin-top:.1rem}
+.christmas-page .christmas-order-table td:last-child{word-break:keep-all}
