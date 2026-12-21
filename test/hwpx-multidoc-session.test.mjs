@@ -12,7 +12,7 @@ test('local HWPX originals remain document scoped during switching',()=>{
 });
 test('file selection imports multiple documents independently and flushes pending drafts',()=>{
   assert.match(html,/id="fileInput" type="file" multiple/);
-  assert.match(js,/await importDroppedFiles\(files\)/);
+  assert.match(js,/await queueDocumentImport\(files\)/);assert.match(js,/createImportQueue\(importDroppedFiles\)/);
   assert.match(js,/for\(const file of accepted\)await importFile\(file\)/);
   assert.match(js,/function openRow\(row,cloud=false\)\{[\s\S]{0,200}flushPendingLocalDraft\(\)/);
   assert.match(js,/clearTimeout\(saveTimer\);saveTimer=null;if\(current\.id&&!readOnlyView\)persistLocal\(\)/);

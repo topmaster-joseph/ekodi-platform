@@ -1,4 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createImportQueue, registerFileLaunch } from './file-launch.js?v=20261221-native-open-1';
 import { createHwpxBlob, createRoundTripHwpxBlob, editorToHwpxBlocks, importHwpx } from './hwpx.js';
 
 const cfg=window.EKODI_MY_CONFIG||{};
@@ -345,6 +346,7 @@ const IMPORT_EXTENSIONS=new Set(['txt','md','markdown','html','htm','docx','hwpx
 function importExtension(file){return String(file?.name||'').split('.').pop()?.toLowerCase()||''}
 function showDropOverlay(active){const overlay=$('#dropOverlay'),wrap=$('#pageWrap');if(overlay){overlay.hidden=!active;overlay.setAttribute('aria-hidden',String(!active))}wrap?.classList.toggle('drop-active',active)}
 async function importDroppedFiles(files){const accepted=[...files].filter(file=>IMPORT_EXTENSIONS.has(importExtension(file)));if(!accepted.length){setState('지원되는 문서 파일을 놓아 주세요.','error');return}for(const file of accepted)await importFile(file);setState(`${accepted.length}개 문서 가져오기 완료`,'ok')}
+const queueDocumentImport=createImportQueue(importDroppedFiles);
 function clearBlockIndicators(){editor.querySelectorAll('.ekodi-drop-before,.ekodi-drop-after').forEach(node=>node.classList.remove('ekodi-drop-before','ekodi-drop-after'))}
 function finishBlockDrag(){if(draggedBlock)draggedBlock.classList.remove('ekodi-block-dragging');draggedBlock=null;clearBlockIndicators()}
 function readPanelPrefs(){try{return JSON.parse(localStorage.getItem(PANEL_KEY)||'{}')||{}}catch{return{}}}
@@ -365,14 +367,14 @@ $('#historyToggle').addEventListener('click',async()=>{
 });
 $('#authButton').addEventListener('click',()=>void authAction());
 $('#toggleLibrary')?.addEventListener('click',()=>togglePanel('library'));$('#toggleAi')?.addEventListener('click',()=>togglePanel('ai'));
-$('#fileInput').addEventListener('change',async e=>{const files=[...(e.target.files||[])];if(!files.length)return;try{await importDroppedFiles(files)}catch(error){alert(`파일을 가져오지 못했습니다: ${error.message}`)}finally{e.target.value=''}});
+$('#fileInput').addEventListener('change',async e=>{const files=[...(e.target.files||[])];if(!files.length)return;try{await queueDocumentImport(files)}catch(error){alert(`파일을 가져오지 못했습니다: ${error.message}`)}finally{e.target.value=''}});
 $('#sourceFileInput')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{await attachOriginalSource(file)}catch(error){alert(`원본 파일을 연결하지 못했습니다: ${error.message}`)}finally{e.target.value=''}});
 $('#downloadSource')?.addEventListener('click',()=>void downloadOriginalSource());
 const pageWrap=$('#pageWrap');
 pageWrap?.addEventListener('dragenter',e=>{if(Array.from(e.dataTransfer?.types||[]).includes('Files')){e.preventDefault();showDropOverlay(true)}});
 pageWrap?.addEventListener('dragover',e=>{if(Array.from(e.dataTransfer?.types||[]).includes('Files')){e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy';showDropOverlay(true)}});
 pageWrap?.addEventListener('dragleave',e=>{if(!pageWrap.contains(e.relatedTarget))showDropOverlay(false)});
-pageWrap?.addEventListener('drop',async e=>{if(e.dataTransfer?.files?.length){e.preventDefault();showDropOverlay(false);try{await importDroppedFiles(e.dataTransfer.files)}catch(error){setState(`가져오기 실패: ${error.message}`,'error')}}});
+pageWrap?.addEventListener('drop',async e=>{if(e.dataTransfer?.files?.length){e.preventDefault();showDropOverlay(false);try{await queueDocumentImport(e.dataTransfer.files)}catch(error){setState(`가져오기 실패: ${error.message}`,'error')}}});
 editor.addEventListener('dragstart',e=>{if(roundTripMode()){e.preventDefault();return}const handle=e.target.closest?.('[data-ekodi-drag-handle]'),whole=e.target.closest?.('[data-ekodi-block][draggable="true"]');const block=handle?.parentElement||whole;if(!block||!editor.contains(block))return;draggedBlock=block;block.classList.add('ekodi-block-dragging');if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/x-ekodi-block','move')}});
 editor.addEventListener('dragover',e=>{if(!draggedBlock)return;const target=e.target.closest?.('[data-ekodi-block]');if(!target||target===draggedBlock)return;e.preventDefault();clearBlockIndicators();const rect=target.getBoundingClientRect(),after=e.clientY>rect.top+rect.height/2;target.classList.add(after?'ekodi-drop-after':'ekodi-drop-before');if(e.dataTransfer)e.dataTransfer.dropEffect='move'});
 editor.addEventListener('drop',e=>{if(!draggedBlock)return;const target=e.target.closest?.('[data-ekodi-block]');if(!target||target===draggedBlock){finishBlockDrag();return}e.preventDefault();const after=target.classList.contains('ekodi-drop-after');target.parentNode.insertBefore(draggedBlock,after?target.nextSibling:target);finishBlockDrag();persistLocal();setState('블록 이동 · 자동저장','ok')});
@@ -392,3 +394,22 @@ if(enabled){
   sb.auth.onAuthStateChange(async(_event,next)=>{session=next;authUi();await loadCloud();applyReadOnlyView()});
 }else authUi();
 updateMeta();captureSelection();
+const nativeInfo=$('#nativeFileInfo');
+const installButton=$('#installOffice');
+let installPrompt=null;
+const standalone=window.matchMedia('(display-mode: standalone)').matches;
+const nativeSupported=registerFileLaunch({queue:window.launchQueue,canImport:()=>!readOnlyView&&!requestedDocId,importFiles:queueDocumentImport,report:({opened,failed,reason})=>{
+  if(reason==='readonly'){setState('이 화면에서는 파일을 열 수 없습니다. 문서 작업실에서 다시 여세요.','error');return}
+  if(reason==='batch'){setState('한 번에 12개 이하의 파일을 연결하세요.','error');return}
+  setState(failed?`파일 연결 · ${opened}개 열림, ${failed}개 실패`:`파일 연결 · ${opened}개 열림 · 계정 저장 전 로컬 사본`,failed?'error':'ok');
+}});
+if(nativeInfo)nativeInfo.textContent=nativeSupported?(standalone?'설치형 오피스 · 운영체제 연결 프로그램에서 HWPX/DOCX를 열 수 있습니다.':'앱 설치 후 Windows 연결 프로그램에서 HWPX/DOCX를 열 수 있습니다.'):'이 브라우저에서는 가져오기 또는 파일 놓기를 이용하세요.';
+if(installButton&&nativeSupported&&!readOnlyView&&!requestedDocId&&!standalone){
+  installButton.hidden=false;
+  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event});
+  installButton.addEventListener('click',async()=>{
+    if(installPrompt){const prompt=installPrompt;installPrompt=null;try{await prompt.prompt();await prompt.userChoice}catch{setState('앱 설치를 완료하지 못했습니다.','error')}}
+    else if(nativeInfo)nativeInfo.textContent='Chrome 또는 Edge 메뉴의 앱 설치를 선택하세요. 설치 후 파일의 연결 프로그램에서 에코디 오피스를 선택합니다.';
+  });
+  window.addEventListener('appinstalled',()=>{installButton.hidden=true;installPrompt=null;if(nativeInfo)nativeInfo.textContent='앱 설치 완료. 파일의 연결 프로그램에서 에코디 오피스를 선택하세요.'});
+}
