@@ -33,10 +33,16 @@ test('built-in worship order carries the Christmas confessions, 언약교회 rol
  assert.ok(w.rows.some(r=>r[0]==='성탄의 고백')&&w.rows.some(r=>r[0]==='파송의 고백')&&w.confession.length>=6);
  assert.ok(w.info.some(([k,v])=>k==='주관'&&v==='에코디교회 · 목포 언약교회 연합'));
  assert.ok(m.info.some(([k,v])=>k==='주관'&&/언약교회 연합/.test(v)));
- assert.ok(m.info.some(([k,v])=>k==='준비'&&/치킨 · 피자/.test(v)&&/게임 · 다과 · 샐러드 · 선물/.test(v)));
- // 2026-12-20: 15:00 축하모임 · 16:00 기념식사, 젠가 놀이마당 순서 삭제
+ // 2026-12-21: 치킨·피자 에코디선교회, 식사 준비 언약교회, 장소 제공 비비큐치킨 & 피자마루
+ assert.ok(m.info.some(([k,v])=>k==='준비'&&/치킨 · 피자 — 에코디선교회/.test(v)&&/식사 준비 — 목포 언약교회/.test(v)));
+ assert.ok(m.info.some(([k,v])=>k==='협조'&&/비비큐치킨 & 피자마루/.test(v)));
+ // 2026-12-21: 공동체 나눔(나에게 성탄은?, 정찬균) → 공동체 게임 → 16:00 식사, 마침 기도 생략
  assert.ok(!m.rows.some(r=>/젠가/.test(r[1])));
- assert.ok(m.rows.some(r=>r[0]==='15:00'&&/축하모임/.test(r[1])));
+ const at=t=>m.rows.findIndex(r=>r[0]===t);
+ assert.ok(m.rows.some(r=>/나에게 성탄은\?/.test(r[1])&&r[2]==='정찬균 목사'));
+ assert.ok(m.rows.findIndex(r=>/나에게 성탄은/.test(r[1]))<m.rows.findIndex(r=>/공동체 게임/.test(r[1])));
+ assert.ok(m.rows.findIndex(r=>/공동체 게임/.test(r[1]))<at('16:00'));
+ assert.ok(!m.rows.some(r=>/마침 기도/.test(r[1])));
  assert.ok(m.rows.some(r=>r[0]==='16:00'&&/기념식사/.test(r[1])));
  assert.doesNotMatch(JSON.stringify(ORDER_SHEETS),/예정/);
 });
@@ -75,4 +81,14 @@ test('My registrations returns to the Christmas page after login (short /mission
  assert.match(auth,/const churchShort=config\.kind==='church'/);
  const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
  assert.match(js,/get\('open'\)/);
+});
+test('2026-12-21: meal sheet stays on the built-in order (Google original is read-only here); "제목 — 설명" breaks onto its own line',async()=>{
+ const {loadOrderSheets,renderOrderSheets,ORDER_DOC_LOCKED}=await import('../christmas-2026-order-sheets.js');
+ assert.ok(ORDER_DOC_LOCKED.has('order-meal'));
+ let called=[];const fake=async(u)=>{called.push(u);return new Response('<html><body><p>x</p></body></html>',{status:200,headers:{'content-type':'text/html'}});};
+ await loadOrderSheets(fake);
+ assert.ok(!called.some(u=>u.includes('1bb0_aZWdnvnnKLM4xG3W_zqphtYQ6FugtBnJR19u_O4')));
+ const html=renderOrderSheets(false);
+ assert.match(html,/공동체 나눔<span class="christmas-order-detail">나에게 성탄은\?<\/span>/);
+ assert.match(html,/치킨 · 피자 — 에코디선교회<br>식사 준비 — 목포 언약교회/);
 });
