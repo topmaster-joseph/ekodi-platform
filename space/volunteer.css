@@ -193,7 +193,16 @@
 .volunteer-photo img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
 .volunteer-photo.portrait img{aspect-ratio:auto}
 .volunteer-photo figcaption{padding:8px 10px;font-size:.88rem;line-height:1.45}
-@media (max-width:720px){.volunteer-photo-teaser{grid-template-columns:1fr}}
+.volunteer-thanks{margin-top:18px;padding:18px;border:1px solid var(--line);border-radius:14px;background:#fffdf7}
+.volunteer-thanks h2{margin:.2em 0 .6em}
+.volunteer-thanks-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
+.volunteer-thanks-letter img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+.volunteer-thanks-text p{line-height:1.7;margin:.3em 0 .7em}.volunteer-thanks-sign{color:#5b6b60;font-size:.92rem}
+.volunteer-thanks-figures{margin:.2em 0 .8em;padding-left:1.1em;line-height:1.7}
+.volunteer-thanks-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.volunteer-thanks-photos figure{margin:0}.volunteer-thanks-photos img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block}
+.volunteer-thanks-photos figcaption{font-size:.82rem;color:#5b6b60;margin-top:4px}
+@media (max-width:720px){.volunteer-photo-teaser{grid-template-columns:1fr}.volunteer-thanks-body{grid-template-columns:1fr}.volunteer-thanks-photos{grid-template-columns:1fr 1fr 1fr}}
 
 .volunteer-real-hero{position:relative;border:0}
 .volunteer-real-hero img{aspect-ratio:1600/560;object-fit:cover}
