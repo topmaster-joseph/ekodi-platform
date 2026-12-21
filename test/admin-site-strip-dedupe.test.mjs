@@ -29,12 +29,13 @@ test('a legacy host row and its canonical apex registry entry share one surface 
   assert.equal(key('ekodi.kr/live'), '/live');
 });
 
-test('work, mail and live open their own admin roots below the strip', async () => {
+test('work, mail and live keep local admin roots and open My site management from the strip', async () => {
   const [campus, hierarchy] = await Promise.all([read('campus-actions.js'), read('config/admin-site-hierarchy.json').then(JSON.parse)]);
   for (const id of ['work', 'mail', 'live']) {
-    assert.match(campus, new RegExp(`\\{ id: '${id}', publicPath: '/${id}', adminPath: '/${id}/admin', siteType: 'org' \\}`));
+    assert.match(campus, new RegExp(`\\{ id: '${id}', publicPath: '/${id}', adminPath: '/${id}/admin', hubPath: '/${id}/\\?view=my&tab=site', siteType: 'org' \\}`));
     assert.ok(hierarchy.sites.some(site => site.id === id && site.adminPath === `/${id}/admin` && site.parentId === 'platform'), id);
     assert.ok(SITE_ADMIN_FRAME_ROOT.test(`/${id}/admin`), id);
   }
+  assert.match(campus, /open\.href = hubPath/);
   assert.match(campus, /그 사이트의 관리자 화면이 여기에 열립니다/);
 });
