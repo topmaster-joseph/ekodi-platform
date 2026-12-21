@@ -34,3 +34,12 @@ test('schema is event-scoped, private, deduplicated, deadline and officer protec
  const lane=await read('scripts/deploy-mnubiz-alumni-members-schema.sh');assert.match(lane,/git hash-object supabase\/migrations\/20261221140000_mnubiz_yeosu_rsvp.sql/);
  const post=await read('scripts/sql/mnubiz-alumni-members-postflight.sql');assert.match(post,/'rsvp_direct_access_closed'/);
 });
+
+test('final plan dates, hosts and full timetable are consistent on both public and RSVP pages',async()=>{
+ for(const path of [YEOSU_BASE,YEOSU_RSVP]){
+  const html=await renderMnuBizYeosuPage(path).text();
+  for(const v of ['<b>주관</b> 국립목포대학교 경영학과','<b>주최</b> 글로컬대학추진단','12월 21일 최종 계획','19:40~20:30','12:00~13:30','17:40~','08:00~09:30','12:00~12:50','12:50~'])assert.ok(html.includes(v),v);
+  assert.doesNotMatch(html,/3,987,400|2,167,400|1,080,000|440,000|300,000/);
+ }
+ assert.match(mnubizYeosuNews(),/최종 계획/);
+});
