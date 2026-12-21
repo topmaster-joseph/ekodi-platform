@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T13:53:10.605Z",
-  "startedAt": "2026-12-14T13:51:34.812Z",
+  "generatedAt": "2026-12-21T05:18:30.941Z",
+  "startedAt": "2026-12-21T05:17:15.945Z",
   "repository": "topmaster-joseph/ekodi-platform",
   "branch": "main",
-  "head": "c757e234602449fd68371afa564f9735f4c3090f",
-  "overallScore": 79.6,
+  "head": "f6ebb3bfd3c28728b94ed3b608639caad0698399",
+  "overallScore": 78.9,
   "status": "maintenance",
   "thresholds": {
     "healthy": 90,
@@ -18,19 +18,19 @@
       "weight": 25,
       "score": 25,
       "status": "ok",
-      "detail": "2252개 테스트 파일 · 전체 테스트 통과"
+      "detail": "2299개 테스트 파일 · 전체 테스트 통과"
     },
     "duplication": {
       "weight": 15,
       "score": 1.5,
       "status": "error",
-      "detail": "교차 파일 중복 군집 30개 · 겹침 창 380개 정규화"
+      "detail": "교차 파일 중복 군집 30개 · 겹침 창 381개 정규화"
     },
     "complexity": {
       "weight": 15,
-      "score": 8.1,
-      "status": "ok",
-      "detail": "대형 파일 8개 · 매우 큰 파일 0개 · TODO/FIXME 86건"
+      "score": 7.4,
+      "status": "warn",
+      "detail": "대형 파일 9개 · 매우 큰 파일 0개 · TODO/FIXME 91건"
     },
     "security": {
       "weight": 15,
@@ -48,7 +48,7 @@
       "weight": 10,
       "score": 10,
       "status": "ok",
-      "detail": "382개 Workflow · 배포 가드 검증 통과"
+      "detail": "383개 Workflow · 배포 가드 검증 통과"
     },
     "documentation": {
       "weight": 5,
@@ -58,15 +58,15 @@
     }
   },
   "metrics": {
-    "runtimeFiles": 2040,
-    "runtimeLines": 349147,
-    "testFiles": 2252,
-    "workflows": 382,
-    "largeFiles": 8,
+    "runtimeFiles": 2073,
+    "runtimeLines": 354732,
+    "testFiles": 2299,
+    "workflows": 383,
+    "largeFiles": 9,
     "veryLargeFiles": 0,
-    "todoMarkers": 86,
+    "todoMarkers": 91,
     "duplicateGroups": 30,
-    "duplicateWindows": 380
+    "duplicateWindows": 381
   },
   "technicalDebt": [
     {
@@ -194,17 +194,17 @@
       "severity": "low",
       "category": "complexity",
       "title": "임시 작업 표식 누적",
-      "detail": "TODO/FIXME/HACK/TEMP 표식이 86건입니다.",
+      "detail": "TODO/FIXME/HACK/TEMP 표식이 91건입니다.",
       "recommendation": "오래된 항목부터 제거 조건과 책임 영역을 정리하세요.",
       "evidence": [
         "admin-sidebar.js:1252",
-        "auth-site/email-password.js:52",
-        "auth-site/email-password.js:221",
-        "church-pdf.min.mjs:21",
-        "community/reading/app.js:112",
-        "community/reading/app.js:113",
-        "community/reading/app.js:114",
-        "community/reading/app.js:115"
+        "auth-site/email-password.js:53",
+        "auth-site/email-password.js:222",
+        "cgma-accounting-control.js:168",
+        "cgma-accounting-control.js:169",
+        "cgma-accounting-control.js:172",
+        "cgma-accounting-control.js:173",
+        "cgma-accounting-control.js:177"
       ]
     }
   ],
@@ -213,7 +213,7 @@
       "ok": true,
       "status": 0,
       "timedOut": false,
-      "summary": "✔ cron is wired every 5 minutes and public listing exposes no tokens (1.101851ms)\n✔ EKODI first-party church workspace can connect channels without a subscription (0.448077ms)\n✔ a channel connected in site admin (Growth service) is used when no publishing channel exists (0.40962ms)\n✔ pending import subjects fit the audit table subject_type CHECK (person/tenant/store) (0.130224ms)\nℹ tests 11998\nℹ suites 0\nℹ pass 11990\nℹ fail 0\nℹ cancelled 0\nℹ skipped 8\nℹ todo 0\nℹ duration_ms 93823.678654"
+      "summary": "✔ porcelain lines keep their whole path (0.884281ms)\n✔ the guard prints the notice after its verdict, and the verdict ignores the worktree (0.85079ms)\n✔ the notice really renders, and says nothing when the tree is clean (0.25281ms)\n✔ running the guard with a dirty worktree really prints the notice (260.175536ms)\nℹ tests 12267\nℹ suites 0\nℹ pass 12258\nℹ fail 0\nℹ cancelled 0\nℹ skipped 9\nℹ todo 0\nℹ duration_ms 73633.33007"
     },
     "security": {
       "ok": true,
