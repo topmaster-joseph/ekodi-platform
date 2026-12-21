@@ -7,6 +7,8 @@
   <meta name="ekodi-ui-type" content="USER">
   <meta name="ekodi-docs-release" content="20260910-readability-verified">
   <title>EKODI Docs AI | My EKODI</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#173f37">
   <link rel="stylesheet" href="./docs.css?v=20260908-docs-ui-4">
   <link rel="stylesheet" href="./docs-readability.css?v=20260910-readability-verified">
   <link rel="stylesheet" href="./docs-focus.css?v=20260909-focus-1">
@@ -35,6 +37,8 @@
         <button id="historyToggle" type="button" class="secondary">버전</button>
         <label class="file-button source-file-button">원본 연결<input id="sourceFileInput" type="file" accept=".hwp,.hwpx,.pdf,application/hwp+zip,application/x-hwp,application/vnd.hancom.hwp,application/pdf"></label>
       </div>
+      <div class="library-actions"><button id="installOffice" type="button" class="secondary" hidden>오피스 앱 설치</button></div>
+      <p id="nativeFileInfo" class="muted" aria-live="polite"></p>
       <p id="libraryHint" class="muted">로그인 전에는 이 브라우저에 안전하게 임시 저장합니다.</p>
       <section id="versionPanel" class="version-panel" hidden><div class="version-head"><strong>버전 이력</strong><small>복원 후 저장 전까지 원본은 유지됩니다.</small></div><div id="versionList" class="version-list"></div></section>
       <div id="docList" class="doc-list" aria-live="polite"></div>
@@ -141,6 +145,6 @@
   <button id="panelBackdrop" class="panel-backdrop" type="button" aria-label="열린 보조 패널 닫기" hidden></button>
   <script src="../config.js"></script>
   <script src="./docs-focus.js?v=20260909-focus-1"></script>
-  <script type="module" src="./docs.js?v=20260909-docs-ai-6"></script>
+  <script type="module" src="./docs.js?v=20261221-native-open-1"></script>
 </body>
 </html>
