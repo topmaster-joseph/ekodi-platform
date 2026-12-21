@@ -253,10 +253,59 @@ export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=
   };
 }
 
+// ADMIN-SITE-FUNCTION-HUB-001 (2026-12-21 소유자 지시): 최고관리자 「사이트별 기능」 메뉴가 쓰는 사이트관리 메뉴 목록.
+// 각 사이트 마이페이지 「사이트관리」 탭이 /v1/site-chrome/access?view=my 로 받는 adminHub 와 같은 계산
+// (siteMyPageProjection, 최고관리자 기준)을 사이트마다 한 번에 돌려준다. 읽기 전용이며 권한은 각 화면·API가 다시 확인한다.
+export const SITE_ADMIN_CATALOG_VERSION='2026-12-21.v1';
+// 서비스 사이트 이름(작업공간 테넌트가 아닌 사이트). 모르는 사이트는 경로로 표시한다(이름을 지어내지 않는다).
+const SERVICE_SITE_LABELS=Object.freeze({
+  gongbang:'에코디공방',insurance:'에코디보험',singles:'에코디 동행',seonammedi:'서남권국립의대',live:'에코디라이브',work:'에코디워크',
+  mail:'에코디메일',ekodimall:'에코디몰',homepage:'에코디 홈페이지',publishing:'에코디출판',ekodimission:'에코디선교회',print:'에코디인쇄',
+  guro:'구로마을 연명부',mnubiz:'경영동문회',jubilee:'희년세상협동조합',open:'열린유통협동조합',bbqcg:'BBQ 무안청계점',
+  pizzamaru:'피자마루 목포대점',yogurt:'요거트퍼플 목포대점','cheonggye-local':'청계잇다',qtin:'큐티인 공동구매',funding:'에코디펀딩',
+  cgpass:'청계패스',sosik:'에코디 소식',cmpmyi:'CMPMYI 통합매장',hammu:'함무시찰회',
+});
+const CATALOG_RETIRED=new Set(['jadam']);
+export function siteAdminCatalog({tenants=[]}={}){
+  const active=new Map();
+  for(const t of Array.isArray(tenants)?tenants:[]){const key=canonicalSiteSubject(t?.slug);if(key&&t?.status==='active'&&!active.has(key))active.set(key,t);}
+  const candidates=[...active.keys(),...STORE_ONLY_SITES,...Object.keys(SERVICE_SITE_ADMIN_PATHS)];
+  const seenSubject=new Set(),seenAdmin=new Set(),sites=[];
+  for(const raw of candidates){
+    const subjectKey=canonicalSiteSubject(raw);
+    const identityKey=siteMemberSubject(subjectKey)||subjectKey;
+    if(!subjectKey||CATALOG_RETIRED.has(subjectKey)||seenSubject.has(identityKey))continue;
+    const tenant=active.get(subjectKey);
+    let adminRoot='',label='',myUrl='',workspaceAdmin=false,role='super_admin';
+    if(!tenant&&STORE_ONLY_SITES.includes(subjectKey)){adminRoot=`/${subjectKey}/admin`;myUrl=siteMyPageUrl(subjectKey,`/${subjectKey}`);label=SERVICE_SITE_LABELS[subjectKey]||'';}
+    else if(tenant){adminRoot=`${canonicalPath(tenant.slug)}/admin`;myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));label=siteName(tenant);workspaceAdmin=true;}
+    else if(Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,raw)||Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,subjectKey)){
+      adminRoot=SERVICE_SITE_ADMIN_PATHS[raw]||SERVICE_SITE_ADMIN_PATHS[subjectKey];
+      myUrl=siteMyPageUrl(subjectKey,adminRoot.replace(/\/admin\/?$/,''));label=SERVICE_SITE_LABELS[subjectKey]||SERVICE_SITE_LABELS[identityKey]||'';
+    }else continue;
+    if(seenAdmin.has(adminRoot))continue;
+    seenSubject.add(identityKey);seenAdmin.add(adminRoot);
+    const projection=siteMyPageProjection({subjectKey,label,role,platformAdmin:true,canManage:true,adminRoot,myUrl,workspaceAdmin});
+    const hubPath=siteAdminHubPath(subjectKey);
+    const groups=Array.isArray(projection.adminHub?.groups)?projection.adminHub.groups:[];
+    sites.push({subject:subjectKey,label:projection.myPage.label||label||`/${subjectKey}`,myUrl,adminRoot,hasMyPage:projection.myPage.enabled===true,
+      siteEntry:siteManagementEntry(myUrl,hubPath||adminRoot),kind:tenant?'workspace':STORE_ONLY_SITES.includes(subjectKey)?'store':'service',groups});
+  }
+  sites.sort((a,b)=>String(a.label).localeCompare(String(b.label),'ko'));
+  return {version:SITE_ADMIN_CATALOG_VERSION,policy:'ADMIN-SITE-FUNCTION-HUB-001',sites};
+}
+
 export async function handleSiteChromeApi(request,env){
   const url=new URL(request.url);const path=url.pathname.replace(/\/+$/,'');if(!path.startsWith('/v1/site-chrome'))return null;
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:responseHeaders()});
   if(!env?.DB)return json({error:'DATABASE_UNAVAILABLE'},503);
+  if(path==='/v1/site-chrome/admin-catalog'){
+    if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);
+    const who=await identity(request);if(!who)return json({error:'AUTH_REQUIRED'},401);
+    if(!(await isPlatformAdmin(who)))return json({error:'PLATFORM_ADMIN_REQUIRED'},403);
+    const rows=await env.DB.prepare("SELECT slug,name,status FROM customer_tenants WHERE status='active'").all().catch(()=>({results:[]}));
+    return json(siteAdminCatalog({tenants:rows?.results||[]}),200,'private, no-store');
+  }
   const subjectKey=canonicalSiteSubject(url.searchParams.get('subject_key'));
   if(!subjectKey)return json({error:'SUBJECT_REQUIRED'},400);
   if(path==='/v1/site-chrome/public'&&request.method==='GET'){

@@ -33,9 +33,9 @@ test('ADMIN-LEFT-FLAT-MENU-001: menus on the left without area captions, details
 
 
 
-test('사이트관리 2차 menus are the site classifications the campus filter understands', () => {
+test('전체 사이트 목록 is the one site-class menu the campus filter understands', () => {
   const classes = adminMenusForGroup('sites').filter(menu => menu.siteClass);
-  assert.equal(classes.length, 10);
+  assert.equal(classes.length, 1);
   for (const menu of classes) {
     assert.equal(menu.sections.length, 1);
     assert.match(campus, new RegExp(`'${menu.sections[0]}': \\{ group:`), `${menu.sections[0]} must be a campus site filter`);

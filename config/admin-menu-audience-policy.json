@@ -594,6 +594,36 @@
       },
       "participation": {
         "audience": "platform-super-admin"
+      },
+      "site-fn-all": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-settings": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-members": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-events": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-channels": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-ai": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-finance": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-commerce": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-etc": {
+        "audience": "platform-super-admin"
+      },
+      "site-fn-compare": {
+        "audience": "platform-super-admin"
       }
     },
     "note": "; Growth OS platform-super-admin only by owner's 2026-10-28 instruction, no tenant privilege expansion."

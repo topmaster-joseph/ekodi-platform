@@ -371,12 +371,20 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
 const pm = (id, label, group, section) => Object.freeze({ id, label, href: `/admin/${group}/${section}` });
 export const PLATFORM_ADMIN_MY_MENU = Object.freeze([
   Object.freeze({ id: 'home', label: '홈', items: Object.freeze([pm('dashboard', '플랫폼 현황', 'home', 'platform-overview'), pm('governance-policy', '헌법·운영정책', 'home', 'governance-policy')]) }),
-  Object.freeze({ id: 'sites', label: '사이트관리', items: Object.freeze([pm('site-class-all', '전체 사이트', 'sites', 'sites-all'), pm('menu-templates', '관리자 메뉴 템플릿', 'sites', 'menu-templates')]) }),
   Object.freeze({ id: 'ai', label: 'AI 운영', items: Object.freeze([pm('control', 'AI 운영센터', 'ai', 'aiops'), pm('growth-intelligence', '검색노출·홍보 현황', 'ai', 'search-visibility'), pm('automation-policy', 'AI 정책·사용 등급', 'ai', 'ai-settings')]) }),
   Object.freeze({ id: 'services', label: '서비스·엔진', items: Object.freeze([pm('engines', '서비스 엔진', 'services', 'engine-all'), pm('platform-content', '플랫폼 콘텐츠 서비스', 'services', 'books'), pm('activity-points', '활동포인트 운영', 'services', 'points'), pm('homepage-subscriptions', '홈페이지 구독 신청', 'services', 'homepage-subscriptions'), pm('participation', '참여관리', 'services', 'participation')]) }),
   Object.freeze({ id: 'finance', label: '재무', items: Object.freeze([pm('revenue', '결제·정산', 'finance', 'finance'), pm('usage', '사용량·비용', 'finance', 'api-cost'), pm('infrastructure-costs', '비용·인프라 관리', 'finance', 'infra-costs')]) }),
   Object.freeze({ id: 'ops', label: '운영·안정성', items: Object.freeze([pm('health', '운영상태', 'ops', 'site-health'), pm('domain-watch', '도메인', 'ops', 'domain-control'), pm('releases', '배포·장애', 'ops', 'deployments'), pm('system', '시스템 구조', 'ops', 'architecture'), pm('infra', '실행 인프라', 'ops', 'devices')]) }),
   Object.freeze({ id: 'settings', label: '설정·연동', items: Object.freeze([pm('design', '디자인·언어', 'settings', 'public-site-controls'), pm('integrations', '연동·저장소', 'settings', 'ai-module-spec')]) }),
   Object.freeze({ id: 'accounts', label: '계정·보안', items: Object.freeze([pm('identity', '계정·권한', 'accounts', 'users-access'), pm('security', '보안·감사', 'accounts', 'security'), pm('social-accounts', '외부 채널 계정', 'accounts', 'social-accounts')]) }),
+  // ADMIN-SITE-FUNCTION-HUB-001 (2026-12-21): 플랫폼 공통 메뉴 다음에 「사이트별 기능」.
+  Object.freeze({ id: 'sites', label: '사이트별 기능', items: Object.freeze([
+    pm('site-fn-all', '사이트별 전체', 'sites', 'site-fn-all'), pm('site-fn-settings', '설정·운영', 'sites', 'site-fn-settings'),
+    pm('site-fn-members', '회원·권한', 'sites', 'site-fn-members'), pm('site-fn-events', '행사·참여', 'sites', 'site-fn-events'),
+    pm('site-fn-channels', '채널·소식', 'sites', 'site-fn-channels'), pm('site-fn-ai', 'AI 기능', 'sites', 'site-fn-ai'),
+    pm('site-fn-finance', '재무·문서', 'sites', 'site-fn-finance'), pm('site-fn-commerce', '매장·몰', 'sites', 'site-fn-commerce'),
+    pm('site-fn-etc', '기타 전용', 'sites', 'site-fn-etc'), pm('site-fn-compare', '기능 비교표', 'sites', 'site-fn-compare'),
+    pm('site-class-all', '전체 사이트 목록', 'sites', 'sites-all'), pm('menu-templates', '관리자 메뉴 템플릿', 'sites', 'menu-templates'),
+  ]) }),
 ]);
 export function platformAdminMyMenu({ platformAdmin = false } = {}) { return platformAdmin === true ? PLATFORM_ADMIN_MY_MENU : null; }

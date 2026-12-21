@@ -14,7 +14,7 @@ test('Platform Admin shows every menu on the left without area captions, details
   for (const marker of [
     "sections: ['platform-overview']",
     "sections: ['sites-all']",
-    "sections: ['sites-preparing']",
+    "sections: ['site-fn-all']",
     "sections: ['aiops']",
     "sections: ['engine-all', 'engine-core', 'engine-common', 'engine-operations', 'engine-professional', 'engine-ai', 'engine-integration', 'engine-preview']",
     "sections: ['site-health']",

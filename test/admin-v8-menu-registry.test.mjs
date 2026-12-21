@@ -7,7 +7,7 @@ import {
 } from '../admin-menu-registry.js';
 
 test('v3 admin exposes eight distinct platform-only management areas', () => {
-  assert.deepEqual(ADMIN_MENU_GROUPS.map(group => group.id), ['home', 'sites', 'ai', 'services', 'finance', 'ops', 'settings', 'accounts']);
+  assert.deepEqual(ADMIN_MENU_GROUPS.map(group => group.id), ['home', 'ai', 'services', 'finance', 'ops', 'settings', 'accounts', 'sites']);
   assert.equal(ADMIN_MENU_GROUPS.length, 8);
   assert.equal(getAdminMenuGroupDefault('home'), 'platform-overview');
   assert.equal(getAdminMenuGroupDefault('services'), 'engine-all');
@@ -27,12 +27,11 @@ test('service and site aliases delegate to existing work surfaces without duplic
     assert.equal(byId.get(id)?.group, 'sites');
     assert.equal(byId.get(id)?.delegateSection, 'campus');
   }
-  // ADMIN-LAYOUT-3L-001: site classifications are the visible 2차 menus of 사이트관리.
-  for (const id of ['sites-core','sites-business','sites-community','sites-clients','sites-knowledge','sites-communication','sites-worklife','sites-other']) {
-    assert.notEqual(byId.get(id)?.internal, true, `${id} should be a visible classification route`);
+  // ADMIN-SITE-FUNCTION-HUB-001 (2026-12-21): 사이트 분류는 왼쪽 메뉴에서 빠지고 주소로만 남는다(internal).
+  for (const id of ['sites-core','sites-business','sites-community','sites-clients','sites-knowledge','sites-communication','sites-worklife','sites-other','sites-preparing']) {
+    assert.equal(byId.get(id)?.internal, true, `${id} is an address-only classification route`);
   }
   assert.notEqual(byId.get('sites-all')?.internal, true);
-  assert.notEqual(byId.get('sites-preparing')?.internal, true);
   for (const id of ['sites-internal','sites-user','sites-customer-partner','sites-independent']) {
     assert.equal(byId.get(id)?.internal, true);
     assert.equal(byId.get(id)?.delegateSection, 'campus');
