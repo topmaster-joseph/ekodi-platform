@@ -29,7 +29,7 @@ test('first run only records existing mail; later runs push only new mail for co
   assert.equal(r.notified, 1);
   assert.equal(pushes[0].title, '새 메일 · 에코디비즈');
   assert.equal(pushes[0].body, 'Toss — 정산 안내');
-  assert.match(pushes[0].targetPath, /^\/\?account=1&message=m3$/);
+  assert.match(pushes[0].targetPath, /^\/mail\/\?account=1&message=m3$/);
   assert.equal((await runMailPushWatch(e, deps)).notified, 0, 'no duplicate alerts');
 });
 

@@ -11,7 +11,7 @@ self.addEventListener('push',event=>{
     await self.registration.showNotification(data.title.slice(0,100),{
       body:String(data.body||'').slice(0,240),
       tag:operator?'ekodi-operator-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6):'ekodi-'+service,
-      data:{targetPath:url.pathname+url.search},renotify:!operator
+      data:{targetPath:url.pathname+url.search+url.hash},renotify:!operator
     });
   })());
 });
