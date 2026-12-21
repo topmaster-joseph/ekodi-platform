@@ -12,6 +12,10 @@ export const UNCLASSIFIED = '미분류';
 export const CARRY_IN = '전년도 이월금';
 export const CARRY_OUT = '차년도 이월금';
 export const LEGACY_CARRY = '이월금';
+// 2026-12-21 회장 지시: 매년 예비비 예산은 수입예산과 지출예산이 같아지도록 자동으로 맞춘다.
+// 예비비 = 수입예산 합계 − (예비비를 뺀) 지출예산 합계. 저장된 예비비 금액은 쓰지 않고, 예비비 줄이 없는 해에는 차이가 있으면 줄을 만든다.
+export const RESERVE = '예비비';
+export const RESERVE_BASIS = '자동: 수입예산 합계 − 다른 지출예산 합계';
 // 2026-12-19 회장 결정: 회비 수입은 12월~다음 해 11월 기준(12월에 내는 회비는 다음 해 회비), 그 밖의 수입·지출은 1~12월 기준.
 export const isFeeCategory = name => /회비/.test(String(name ?? ''));
 export function ledgerYearFor({ date = '', kind = '', category = '' } = {}) {
@@ -103,6 +107,13 @@ export function summarize(entries = [], budget = { items: [] }) {
     group.lines.push({ id: item.id ?? item.sheetRow, version: item.version ?? 1, basis: item.basis, budget: item.budget, note: item.note });
     map.set(item.name, group);
   }
+  const budgetOf = groupsOf => [...groupsOf.values()].reduce((sum, group) => sum + group.budget, 0);
+  const otherOut = [...groups.out.values()].filter(group => group.name !== RESERVE).reduce((sum, group) => sum + group.budget, 0);
+  const reserveBudget = budgetOf(groups.in) - otherOut;
+  if (groups.out.has(RESERVE) || reserveBudget !== 0) {
+    const base = groups.out.get(RESERVE) || { name: RESERVE, direction: 'out', budget: 0, actual: 0, count: 0, lines: [] };
+    groups.out.set(RESERVE, { ...base, budget: reserveBudget, storedBudget: base.budget, auto: 'reserve', autoBasis: RESERVE_BASIS });
+  }
   const unclassified = [];
   let opening = 0;
   for (const entry of entries) {
@@ -142,6 +153,7 @@ export function summarize(entries = [], budget = { items: [] }) {
   // 실제로 쓴 돈(차년도 이월금 제외): 화면의 '총지출' 카드에 쓴다.
   const spent = entries.reduce((sum, entry) => sum + (entry.direction === 'out' && String(entry.category ?? '').trim() !== CARRY_OUT ? -entry.amount : 0), 0);
   const checks = [];
+  if (reserveBudget < 0) checks.push({ code: 'RESERVE_NEGATIVE', message: `지출예산이 수입예산보다 ${(-reserveBudget).toLocaleString('ko-KR')}원 많아 예비비가 마이너스입니다. 다른 지출예산을 줄이거나 수입예산을 늘려 주세요.` });
   if (income.budget !== expense.budget) checks.push({ code: 'BUDGET_UNBALANCED', message: `수입예산(${income.budget.toLocaleString('ko-KR')}원)과 지출예산(${expense.budget.toLocaleString('ko-KR')}원) 합계가 다릅니다.` });
   if (unclassified.length) checks.push({ code: 'UNCLASSIFIED', message: `항목이 비어 있거나 예산에 없는 거래 ${unclassified.length}건이 있습니다.` });
   for (const group of expense.items) if (!group.unclassified && group.budget > 0 && group.actual > group.budget) checks.push({ code: 'OVER_BUDGET', message: `${group.name} 집행액이 예산을 ${(group.actual - group.budget).toLocaleString('ko-KR')}원 초과했습니다.` });

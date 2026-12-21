@@ -66,7 +66,12 @@ test('summary recomputes actuals correctly instead of the broken sheet SUMIF', (
   assert.ok(!s.checks.some(c => c.code === 'BALANCE_MISMATCH'));
   assert.equal(s.balance, 1493062);
   assert.equal(s.income.actual - s.spent, s.balance);
-  assert.ok(s.checks.some(c => c.code === 'BUDGET_UNBALANCED'));
+  // 2026-12-21 회장 지시: 예비비가 수입예산과 지출예산을 자동으로 맞추므로 예산 합계는 늘 같다.
+  assert.equal(s.income.budget, s.expense.budget);
+  assert.ok(!s.checks.some(c => c.code === 'BUDGET_UNBALANCED'));
+  const reserve = get('out', '예비비');
+  assert.equal(reserve.auto, 'reserve');
+  assert.equal(reserve.budget, s.income.budget - s.expense.items.filter(item => item.name !== '예비비').reduce((sum, item) => sum + item.budget, 0));
   assert.ok(s.checks.some(c => c.code === 'UNCLASSIFIED'));
   assert.ok(!s.checks.some(c => c.code === 'BALANCE_MISMATCH'));
 });
