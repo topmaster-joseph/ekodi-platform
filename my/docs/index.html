@@ -20,6 +20,7 @@
       <button id="toggleLibrary" class="ghost panel-toggle" type="button" aria-pressed="true" aria-controls="docsLibrary" title="문서함 열기">문서함</button>
       <button id="toggleAi" class="ghost panel-toggle" type="button" aria-pressed="true" aria-controls="docsAiPanel" title="AI 패널 열기">AI</button>
       <span id="saveState" class="save-state" aria-live="polite">로컬 자동저장</span>
+      <a id="deviceModeLink" href="?mode=local" class="ghost">기기 전용 오피스</a>
       <button id="authButton" class="ghost" type="button">Google로 시작</button>
     </div>
   </header>
@@ -38,6 +39,8 @@
         <label class="file-button source-file-button">원본 연결<input id="sourceFileInput" type="file" accept=".hwp,.hwpx,.pdf,application/hwp+zip,application/x-hwp,application/vnd.hancom.hwp,application/pdf"></label>
       </div>
       <div class="library-actions"><button id="installOffice" type="button" class="secondary" hidden>오피스 앱 설치</button></div>
+      <div class="library-actions"><button id="offlinePrepare" type="button" class="secondary" hidden>오프라인 앱 준비</button></div>
+      <p id="offlineStatus" class="muted" aria-live="polite"></p>
       <p id="nativeFileInfo" class="muted" aria-live="polite"></p>
       <p id="libraryHint" class="muted">로그인 전에는 이 브라우저에 안전하게 임시 저장합니다.</p>
       <section id="versionPanel" class="version-panel" hidden><div class="version-head"><strong>버전 이력</strong><small>복원 후 저장 전까지 원본은 유지됩니다.</small></div><div id="versionList" class="version-list"></div></section>
@@ -145,6 +148,6 @@
   <button id="panelBackdrop" class="panel-backdrop" type="button" aria-label="열린 보조 패널 닫기" hidden></button>
   <script src="../config.js"></script>
   <script src="./docs-focus.js?v=20260909-focus-1"></script>
-  <script type="module" src="./docs.js?v=20261221-native-open-1"></script>
+  <script type="module" src="./docs.js?v=20261221-device-core-2"></script>
 </body>
 </html>

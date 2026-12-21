@@ -1,4 +1,4 @@
-const JSZIP_URL='https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
+import { localZipCtor, assertOfficeZip } from './local-office-core.js?v=20261221-device-core-2';
 export const HWPX_MIMETYPE='application/hwp+zip';
 export const HWPX_CONTRACT='ekodi.hwpx.v1';
 export const HWPX_ROUNDTRIP_CONTRACT='ekodi.hwpx.roundtrip.v2';
@@ -13,8 +13,7 @@ const now=()=>new Date().toISOString();
 
 async function zipCtor(provided){
   if(provided)return provided;
-  const mod=await import(JSZIP_URL);
-  return mod.default||mod;
+  return localZipCtor();
 }
 
 export function editorToHwpxBlocks(root){
@@ -193,6 +192,7 @@ export async function importHwpx(file,providedZip=null){
   if(!file)throw new Error('HWPX 파일이 없습니다.');
   if(Number(file.size||0)>MAX_HWPX_BYTES)throw new Error('HWPX는 20MB 이하 파일만 가져올 수 있습니다.');
   const sourceBuffer=await file.arrayBuffer();
+  if(!providedZip)assertOfficeZip(sourceBuffer);
   const JSZip=await zipCtor(providedZip),zip=await JSZip.loadAsync(sourceBuffer);
   const entries=Object.keys(zip.files);
   if(entries.length>300)throw new Error('HWPX 내부 파일 수가 허용 범위를 초과했습니다.');
@@ -234,6 +234,7 @@ function editorSectionEdits(editor,section){const edits=new Map();for(const node
 
 export async function createRoundTripHwpxBlob({sourceBuffer,title,editor},providedZip=null){
   if(!sourceBuffer||!editor)throw new Error('원본 HWPX 패키지와 편집 문서가 필요합니다.');
+  if(!providedZip)assertOfficeZip(sourceBuffer);
   const JSZip=await zipCtor(providedZip),sourceZip=await JSZip.loadAsync(sourceBuffer),entries=Object.keys(sourceZip.files);
   const sections=entries.filter(name=>/^Contents\/section\d+\.xml$/i.test(name)).sort((a,b)=>Number(a.match(/\d+/)?.[0]||0)-Number(b.match(/\d+/)?.[0]||0));
   const modified=new Map();let totalExpected=0,totalTracked=0;

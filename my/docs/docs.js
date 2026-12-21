@@ -1,13 +1,15 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { isDeviceMode, DEVICE_DOCS_KEY, DEVICE_URL, importDeviceDocx, createDeviceDocx } from './local-office-core.js?v=20261221-device-core-2';
+import { storeDeviceOriginal, loadDeviceOriginal } from './local-office-vault.js?v=20261221-device-core-2';
 import { createImportQueue, registerFileLaunch } from './file-launch.js?v=20261221-native-open-1';
-import { createHwpxBlob, createRoundTripHwpxBlob, editorToHwpxBlocks, importHwpx } from './hwpx.js';
+import { createHwpxBlob, createRoundTripHwpxBlob, editorToHwpxBlocks, importHwpx } from './hwpx.js?v=20261221-device-core-2';
 
 const cfg=window.EKODI_MY_CONFIG||{};
-const enabled=Boolean(cfg.dataEnabled&&cfg.supabaseUrl&&cfg.supabasePublishableKey);
-const sb=enabled?createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}}):null;
+const deviceMode=isDeviceMode(location.search);
+const configured=Boolean(cfg.dataEnabled&&cfg.supabaseUrl&&cfg.supabasePublishableKey);
+let enabled=false,sb=null;
 const authUrl=cfg.authUrl||'https://ekodi.kr/auth/?site=my';
-const AI_URL=enabled?`${cfg.supabaseUrl}/functions/v1/document-ai-api`:'';
-const LOCAL_KEY='ekodi.docs.v1';
+const AI_URL=configured?`${cfg.supabaseUrl}/functions/v1/document-ai-api`:'';
+const LOCAL_KEY=deviceMode?DEVICE_DOCS_KEY:'ekodi.docs.v1';
 const PANEL_KEY='ekodi.docs.panels.v1';
 const SOURCE_BUCKET='document-sources';
 const $=s=>document.querySelector(s);
@@ -38,9 +40,11 @@ function plainToHtml(text){return String(text||'').replace(/\r\n/g,'\n').split(/
 function sanitizeHtml(input){
   const doc=new DOMParser().parseFromString(String(input||''),'text/html');
   doc.querySelectorAll('script,style,iframe,object,embed,form,input,button,meta,link,[data-ekodi-drag-handle]').forEach(node=>node.remove());
+  if(deviceMode)doc.querySelectorAll('svg,math,video,audio,source,track,picture').forEach(node=>node.remove());
   doc.body.querySelectorAll('*').forEach(node=>{
     for(const attr of [...node.attributes]){
       const name=attr.name.toLowerCase(),value=attr.value.trim().toLowerCase();
+      if(deviceMode&&['src','srcset','poster','background','xlink:href','formaction','action'].includes(name)){node.removeAttribute(attr.name);continue}
       if(name.startsWith('on')||name==='srcdoc'||((name==='href'||name==='src')&&value.startsWith('javascript:')))node.removeAttribute(attr.name);
       if(name==='style'||name==='draggable'||name==='data-ekodi-block')node.removeAttribute(attr.name);
     }
@@ -97,14 +101,14 @@ function decorateBlocks(){
 function ensureEditorVisible({focus=false}={}){editor.hidden=false;editor.removeAttribute('aria-hidden');editor.classList.add('document-ready');const wrap=$('#pageWrap');if(wrap){wrap.classList.add('has-document');wrap.scrollTop=0}if(!editor.innerHTML.trim())editor.innerHTML='<p><br></p>';decorateBlocks();updateMeta();if(focus)editor.focus()}
 function setEditorHtml(html,{fallbackText='',focus=false}={}){const safe=sanitizeHtml(html);editor.innerHTML=safe||plainToHtml(fallbackText);if(!editorPlainText()&&String(fallbackText||'').trim())editor.innerHTML=plainToHtml(fallbackText);ensureEditorVisible({focus});return editorPlainText().length}
 function readLocal(){try{const rows=JSON.parse(localStorage.getItem(LOCAL_KEY)||'[]');return Array.isArray(rows)?rows:[]}catch{return[]}}
-function writeLocal(){localStorage.setItem(LOCAL_KEY,JSON.stringify(localDocs.slice(0,40)))}
+function writeLocal(){localStorage.setItem(LOCAL_KEY,JSON.stringify(deviceMode?localDocs:localDocs.slice(0,40)))}
 function snapshotCurrent(){
   return {id:current.id||localId(),title:cleanTitle(titleInput.value),content_html:sanitizeHtml(editor.innerHTML),source_format:current.sourceFormat||'ekodi',source_storage_path:current.sourceStoragePath||'',updated_at:nowIso(),cloud_id:current.cloudId||''};
 }
 function persistLocal(){
   const snap=snapshotCurrent();current.id=snap.id;current.updatedAt=snap.updated_at;
   const ix=localDocs.findIndex(row=>row.id===snap.id);if(ix>=0)localDocs[ix]=snap;else localDocs.unshift(snap);
-  writeLocal();setState('로컬 자동저장');renderList();updateMeta();
+  try{writeLocal()}catch(error){setState('기기 저장 공간 부족 · 파일로 내보내어 보관하세요.','error');renderList();updateMeta();return false}setState('로컬 자동저장');renderList();updateMeta();return true;
 }
 function scheduleSave(){clearTimeout(saveTimer);setState('저장 중…');saveTimer=setTimeout(()=>{saveTimer=null;persistLocal();if(session&&current.cloudId)void saveCloud(false)},700)}
 function sourceFileName(){return current.sourceName||decodeURIComponent(String(current.sourceStoragePath||'').split('/').pop()||'')}
@@ -121,7 +125,14 @@ function openRow(row,cloud=false){
   flushPendingLocalDraft();
   current={id:cloud?`cloud-${row.id}`:row.id,cloudId:cloud?row.id:(row.cloud_id||''),sourceFormat:row.source_format||'ekodi',sourceStoragePath:row.source_storage_path||'',sourceName:'',sourceBuffer:null,sourceFile:null,updatedAt:row.updated_at||nowIso()};
   if(!cloud&&localHwpxSources.has(current.id))Object.assign(current,localHwpxSources.get(current.id));
+  if(deviceMode&&!cloud&&!current.sourceFile&&current.sourceFormat==='hwpx')void restoreDeviceSource(current.id);
   titleInput.value=row.title||'제목 없는 문서';setEditorHtml(row.content_html||'<p><br></p>');renderList();captureSelection();if(!$('#versionPanel').hidden)void loadVersions()
+}
+async function restoreDeviceSource(id){
+  if(current.id!==id)return null;
+  if(!deviceMode||current.sourceFormat!=='hwpx'||current.sourceFile)return current.sourceFile;
+  try{const original=await loadDeviceOriginal(id);if(original&&current.id===id&&!current.sourceFile){Object.assign(current,original);updateSourceUi();return current.sourceFile}}catch{if(current.id===id)setState('기기 원본 확인 실패 · 원본을 다시 연결하세요.','error')}
+  return null;
 }
 function renderList(){
   const rows=[
@@ -140,14 +151,16 @@ async function handoff(){
   history.replaceState({},document.title,location.pathname+location.search);if(error)throw error;
 }
 function authUi(){
-  $('#authButton').textContent=session?'로그아웃':'Google로 시작';
+  if(deviceMode){$('#authButton').textContent='계정 작업실';$('#libraryHint').textContent='이 기기 전용 문서함 · 공유 PC 사용에 주의하세요. 브라우저 데이터 삭제 시 원본·편집본을 잃을 수 있으니 별도 파일 사본을 보관하세요.';$('#saveCloud').disabled=true;$('#historyToggle').disabled=true;$('#runAi').disabled=true;$('#aiStatus').textContent='기기 전용 모드에서는 외부 AI·계정 전송을 사용하지 않습니다.';return}
+  $('#authButton').textContent=session?'로그아웃':enabled?'Google로 시작':'계정 연결 준비 중';
   $('#libraryHint').textContent=session?'계정 저장은 내 EKODI 사용자 ID에 귀속됩니다. 로컬 자동저장도 함께 유지됩니다.':'로그인 전에는 이 브라우저에 안전하게 임시 저장합니다.';
   $('#saveCloud').disabled=!session;
   $('#historyToggle').disabled=!session;
   if(!session){versions=[];$('#versionPanel').hidden=true;}
 }
 async function authAction(){
-  if(!enabled)return;
+  if(deviceMode){location.assign('/my/docs/');return}
+  if(!enabled){setState('계정 연결 불가 · 기기 전용 모드로 열 수 있습니다.','error');return}
   if(!session){const target=new URL(authUrl);target.searchParams.set('return_to',location.href.split('#')[0]);location.assign(target.href);return}
   await sb.auth.signOut();session=null;cloudDocs=[];authUi();renderList();setState('로컬 자동저장');
 }
@@ -174,11 +187,11 @@ async function uploadOriginalSource(file){
   current.sourceStoragePath=path;current.sourceName=file.name;current.sourceFile=file;if(ext==='hwpx')current.sourceBuffer=await file.arrayBuffer();updateSourceUi();return path;
 }
 async function loadOriginalBlob(){
-  if(current.sourceFile)return current.sourceFile;if(!current.sourceStoragePath||!session||!sb)throw new Error('계정에 연결된 원본 파일을 불러올 수 없습니다.');
+  if(current.sourceFile)return current.sourceFile;if(deviceMode){const id=current.id,restored=await restoreDeviceSource(id);if(current.id!==id)throw new Error('문서가 변경되었습니다.');if(restored)return restored}if(!current.sourceStoragePath||!session||!sb)throw new Error('계정에 연결된 원본 파일을 불러올 수 없습니다.');
   const {data,error}=await sb.storage.from(SOURCE_BUCKET).download(current.sourceStoragePath);if(error||!data)throw error||new Error('원본 파일 다운로드 실패');current.sourceFile=data;current.sourceName=sourceFileName();return data;
 }
 async function ensureRoundTripSourceBuffer(){if(current.sourceBuffer)return current.sourceBuffer;if(sourceExtension()!=='hwpx'){if(current.sourceFormat==='hwpx')throw new Error('원본 HWPX 파일이 필요합니다. 원본을 다시 연결한 뒤 저장해 주세요.');return null}const blob=await loadOriginalBlob();current.sourceBuffer=await blob.arrayBuffer();return current.sourceBuffer}
-async function attachOriginalSource(file){if(!file)return;const ext=String(file.name||'').split('.').pop()?.toLowerCase()||'';if(!['hwp','hwpx','pdf'].includes(ext))throw new Error('HWP, HWPX, PDF 원본만 연결할 수 있습니다.');localHwpxSources.delete(current.id);current.sourceFile=file;current.sourceName=file.name;current.sourceBuffer=ext==='hwpx'?await file.arrayBuffer():null;if(session)await uploadOriginalSource(file);persistLocal();updateSourceUi();setState(session?'원본 파일 연결·저장 완료':'원본 연결됨 · 로그인 후 계정 저장','ok')}
+async function attachOriginalSource(file){if(!file)return;if(readOnlyView)throw new Error('읽기 전용 문서입니다.');const attachId=current.id;const ext=String(file.name||'').split('.').pop()?.toLowerCase()||'';if(!['hwp','hwpx','pdf'].includes(ext))throw new Error('HWP, HWPX, PDF 원본만 연결할 수 있습니다.');if(deviceMode&&ext==='hwpx'&&current.sourceFormat!=='hwpx')throw new Error('기기 전용 모드에서는 가져오기로 HWPX 원본을 먼저 열어 주세요.');if(ext==='hwpx'&&file.size>20*1024*1024)throw new Error('HWPX 원본은 20MB 이하만 연결할 수 있습니다.');const buffer=ext==='hwpx'?await file.arrayBuffer():null;if(current.id!==attachId)throw new Error('원본을 연결할 문서가 바뀌었습니다.');localHwpxSources.delete(current.id);current.sourceFile=file;current.sourceName=file.name;current.sourceBuffer=buffer;if(session)await uploadOriginalSource(file);let stored=false;if(deviceMode&&ext==='hwpx'){try{await storeDeviceOriginal(attachId,file,buffer);stored=true}catch{}}if(current.id!==attachId)throw new Error('원본을 연결할 문서가 바뀌었습니다.');if(persistLocal()===false)throw new Error('편집본 저장 실패');updateSourceUi();if(deviceMode){setState(stored?'기기에 원본 연결·보관 완료':'원본 연결 · 세션만 유지 · 원본 파일을 별도로 보관하세요.',stored?'ok':'error');return}setState(session?'원본 파일 연결·저장 완료':'원본 연결됨 · 로그인 후 계정 저장','ok')}
 async function downloadOriginalSource(){try{const blob=await loadOriginalBlob();downloadBlob(blob,sourceFileName()||'document-source')}catch(error){alert(`원본 파일을 받지 못했습니다: ${error.message}`)}}
 
 async function saveCloud(version=true){
@@ -236,6 +249,7 @@ function applyAiText(mode='replace'){
   $('#aiResult').hidden=true;ensureEditorVisible({focus:true});persistLocal();
 }
 async function runAi(){
+  if(deviceMode){$('#aiStatus').textContent='기기 전용 모드에서는 외부 AI를 호출하지 않습니다.';return}
   if(!session){$('#aiStatus').textContent='AI 편집은 Google 로그인 후 사용할 수 있습니다. 직접 편집과 로컬 저장은 계속 가능합니다.';return}
   captureSelection();
   const source=selectedText||editorPlainText();if(!source){$('#aiStatus').textContent='편집할 내용이 없습니다.';return}
@@ -260,7 +274,8 @@ async function getMammoth(){
 }
 async function importFile(file){
   const name=file.name||'문서',ext=(name.split('.').pop()||'').toLowerCase();let html='',format=ext||'txt',importedTitle='',sourceBuffer=null;
-  if(ext==='docx'){
+  if(ext==='docx'&&deviceMode){html=plainToHtml(await importDeviceDocx(file));format='docx-text'}
+  else if(ext==='docx'){
     const mammoth=await getMammoth();
     const buffer=await file.arrayBuffer(),result=await mammoth.convertToHtml({arrayBuffer:buffer});html=result.value;
     const probe=new DOMParser().parseFromString(String(html||''),'text/html').body.textContent?.trim()||'';
@@ -276,8 +291,10 @@ async function importFile(file){
   if(readOnlyView)throw new Error('읽기 전용 문서는 가져올 수 없습니다.');
   flushPendingLocalDraft();
   const id=localId();if(ext==='hwpx')retainLocalHwpx(id,file,sourceBuffer);
+  let durable=false;if(deviceMode&&ext==='hwpx'){try{await storeDeviceOriginal(id,file,sourceBuffer);durable=true}catch{durable=false}}
+  flushPendingLocalDraft();
   current={id,cloudId:'',sourceFormat:format,sourceStoragePath:'',sourceName:ext==='hwpx'?name:'',sourceBuffer:ext==='hwpx'?sourceBuffer:null,sourceFile:ext==='hwpx'?file:null,updatedAt:nowIso()};titleInput.value=importedTitle||name.replace(/\.[^.]+$/,'')||'가져온 문서';
-  const count=setEditorHtml(html,{focus:true});if(!count)throw new Error('문서 본문을 읽지 못했습니다. 파일을 HWPX 또는 DOCX로 다시 저장한 뒤 가져와 주세요.');persistLocal();setState(ext==='hwpx'?`HWPX 로컬 가져오기 · 계정 저장 전 원본 미전송 · ${count.toLocaleString()}자`:`가져오기 완료 · ${count.toLocaleString()}자`,'ok');
+  const count=setEditorHtml(html,{focus:true});if(!count)throw new Error('문서 본문을 읽지 못했습니다. 파일을 HWPX 또는 DOCX로 다시 저장한 뒤 가져와 주세요.');if(persistLocal()===false)throw new Error('기기에 편집본을 저장하지 못했습니다. 파일로 내보내세요.');if(deviceMode){setState(ext==='hwpx'?(durable?'기기 원본 보관 · '+count.toLocaleString()+'자':'원본 연결 · 이번 세션만 유지 · 원본 파일을 별도로 보관하세요.'):ext==='docx'?'DOCX 본문 텍스트 사본 · 서식·이미지 미지원':'기기 전용 가져오기 완료',ext==='hwpx'&&!durable?'error':'ok');return}setState(ext==='hwpx'?`HWPX 로컬 가져오기 · 계정 저장 전 원본 미전송 · ${count.toLocaleString()}자`:`가져오기 완료 · ${count.toLocaleString()}자`,'ok');
 }
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 async function exportDocx(){
@@ -328,7 +345,7 @@ async function saveLocalHwpxCopy(){
 async function exportFile(kind){
   persistLocal();const name=slug(titleInput.value);
   if(kind==='pdf'){window.print();return}
-  if(kind==='docx'){try{await exportDocx()}catch(error){alert(`DOCX 내보내기 실패: ${error.message}`)}return}
+  if(kind==='docx'){try{if(deviceMode){const blob=await createDeviceDocx({blocks:editorToHwpxBlocks(editor)});downloadBlob(blob,`${name}-텍스트.docx`);setState('DOCX 텍스트 사본 다운로드 · 원본 서식 미보존','ok')}else await exportDocx()}catch(error){alert(`DOCX 내보내기 실패: ${error.message}`)}return}
   if(kind==='hwpx'){try{const sourceBuffer=await ensureRoundTripSourceBuffer();if(sourceBuffer){const result=await createRoundTripHwpxBlob({sourceBuffer,title:cleanTitle(titleInput.value),editor});downloadBlob(result.blob,`${name}.hwpx`);setState(`원본 서식 보존 HWPX · ${result.tracked}/${result.expected} 텍스트런`,'ok')}else{const blob=await createHwpxBlob({title:cleanTitle(titleInput.value),blocks:editorToHwpxBlocks(editor)});downloadBlob(blob,`${name}.hwpx`);setState('새 HWPX로 내보냄 · 원본 패키지 없음','ok')}}catch(error){if(error?.code==='HWPX_ROUNDTRIP_MAPPING_LOST')alert(`원본 서식 매핑이 일부 변경되어 안전한 원형 보존 내보내기를 중단했습니다. 원본 HWPX를 다시 가져온 뒤 텍스트만 수정해 주세요.\n\n${error.message}`);else alert(`HWPX 내보내기 실패: ${error.message}`)}return}
   let text='',type='text/plain;charset=utf-8',ext=kind;
   if(kind==='html'){text=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(cleanTitle(titleInput.value))}</title></head><body>${sanitizeHtml(editor.innerHTML)}</body></html>`;type='text/html;charset=utf-8'}
@@ -345,7 +362,7 @@ function insertLink(){const href=prompt('링크 주소','https://');if(href&&/^h
 const IMPORT_EXTENSIONS=new Set(['txt','md','markdown','html','htm','docx','hwpx']);
 function importExtension(file){return String(file?.name||'').split('.').pop()?.toLowerCase()||''}
 function showDropOverlay(active){const overlay=$('#dropOverlay'),wrap=$('#pageWrap');if(overlay){overlay.hidden=!active;overlay.setAttribute('aria-hidden',String(!active))}wrap?.classList.toggle('drop-active',active)}
-async function importDroppedFiles(files){const accepted=[...files].filter(file=>IMPORT_EXTENSIONS.has(importExtension(file)));if(!accepted.length){setState('지원되는 문서 파일을 놓아 주세요.','error');return}for(const file of accepted)await importFile(file);setState(`${accepted.length}개 문서 가져오기 완료`,'ok')}
+async function importDroppedFiles(files){const accepted=[...files].filter(file=>IMPORT_EXTENSIONS.has(importExtension(file)));if(!accepted.length){setState('지원되는 문서 파일을 놓아 주세요.','error');return}for(const file of accepted)await importFile(file);if(!deviceMode)setState(`${accepted.length}개 문서 가져오기 완료`,'ok')}
 const queueDocumentImport=createImportQueue(importDroppedFiles);
 function clearBlockIndicators(){editor.querySelectorAll('.ekodi-drop-before,.ekodi-drop-after').forEach(node=>node.classList.remove('ekodi-drop-before','ekodi-drop-after'))}
 function finishBlockDrag(){if(draggedBlock)draggedBlock.classList.remove('ekodi-block-dragging');draggedBlock=null;clearBlockIndicators()}
@@ -388,12 +405,46 @@ document.querySelectorAll('[data-ai-operation]').forEach(button=>button.addEvent
 $('#runAi').addEventListener('click',()=>void runAi());$('#applyAi').addEventListener('click',()=>applyAiText('replace'));$('#appendAi').addEventListener('click',()=>applyAiText('append'));$('#dismissAi').addEventListener('click',()=>{$('#aiResult').hidden=true});
 localDocs=readLocal();if(localDocs.length)openRow(localDocs[0],false);else newDocument();
 document.querySelector('[data-ai-operation="proofread"]').classList.add('active');
-if(enabled){
-  try{await handoff()}catch(error){console.error('document auth handoff',error)}
-  const {data}=await sb.auth.getSession();session=data.session;authUi();await loadCloud();applyReadOnlyView();
-  sb.auth.onAuthStateChange(async(_event,next)=>{session=next;authUi();await loadCloud();applyReadOnlyView()});
-}else authUi();
-updateMeta();captureSelection();
+authUi();applyReadOnlyView();updateMeta();captureSelection();
+// Account and AI SDK are optional; editing and file handlers initialize first even if CDN or login is down.
+async function connectAccount(){
+  if(!deviceMode&&configured){
+    try{
+      const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+      sb=createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}});enabled=true;
+      try{await handoff()}catch(error){console.error('document auth handoff',error)}
+      const {data}=await sb.auth.getSession();session=data.session;authUi();await loadCloud();applyReadOnlyView();
+      sb.auth.onAuthStateChange(async(_event,next)=>{session=next;authUi();await loadCloud();applyReadOnlyView()});
+    }catch{enabled=false;sb=null;session=null;authUi();$('#authButton').textContent='계정 연결 불가';setState('계정 연결 일시 불가 · 로컬 편집 가능','error')}
+  }else if(!deviceMode){$('#authButton').textContent='계정 연결 불가'}
+}
+void connectAccount();
+const deviceLink=$('#deviceModeLink'),offlinePrepare=$('#offlinePrepare'),offlineStatus=$('#offlineStatus');
+if(deviceLink){deviceLink.href=DEVICE_URL;deviceLink.hidden=deviceMode}
+if(deviceMode){
+  document.body.dataset.docsMode='device';
+  if(offlinePrepare&&!readOnlyView)offlinePrepare.hidden=false;
+  if(offlineStatus)offlineStatus.textContent='기기 전용 · HWPX 원본 편집 및 DOCX 텍스트 사본 · 외부 AI 미사용';
+  offlinePrepare?.addEventListener('click',async()=>{
+    offlinePrepare.disabled=true;
+    try{
+      if(!('serviceWorker'in navigator)||!('caches'in window))throw new Error('이 브라우저는 오프라인 준비를 지원하지 않습니다.');
+      const reg=await navigator.serviceWorker.register('./offline-worker.js',{scope:'/my/docs/'});
+      const until=Date.now()+25000;
+      let cached=false;
+      while(Date.now()<until){
+        const cache=await caches.open('ekodi-office-local-20261221-v2');
+        const shell=await cache.match(new URL(DEVICE_URL,location.origin).href);
+        if(reg.active?.state==='activated'&&shell&&((await shell.text()).includes('20261221-device-core-2'))){cached=true;break}
+        await new Promise(resolve=>setTimeout(resolve,250));
+      }
+      if(!cached)throw new Error('필수 앱 파일 설치를 확인하지 못했습니다. 연결 후 다시 시도하세요.');
+      offlineStatus.textContent='오프라인 앱 파일 준비됨 · 다음 열기 전에 독립 작업을 확인하세요.';
+    }catch(error){offlineStatus.textContent=error.message}
+    finally{offlinePrepare.disabled=false}
+  });
+}
+
 const nativeInfo=$('#nativeFileInfo');
 const installButton=$('#installOffice');
 let installPrompt=null;
@@ -401,6 +452,7 @@ const standalone=window.matchMedia('(display-mode: standalone)').matches;
 const nativeSupported=registerFileLaunch({queue:window.launchQueue,canImport:()=>!readOnlyView&&!requestedDocId,importFiles:queueDocumentImport,report:({opened,failed,reason})=>{
   if(reason==='readonly'){setState('이 화면에서는 파일을 열 수 없습니다. 문서 작업실에서 다시 여세요.','error');return}
   if(reason==='batch'){setState('한 번에 12개 이하의 파일을 연결하세요.','error');return}
+  if(deviceMode&&!failed&&opened)return;
   setState(failed?`파일 연결 · ${opened}개 열림, ${failed}개 실패`:`파일 연결 · ${opened}개 열림 · 계정 저장 전 로컬 사본`,failed?'error':'ok');
 }});
 if(nativeInfo)nativeInfo.textContent=nativeSupported?(standalone?'설치형 오피스 · 운영체제 연결 프로그램에서 HWPX/DOCX를 열 수 있습니다.':'앱 설치 후 Windows 연결 프로그램에서 HWPX/DOCX를 열 수 있습니다.'):'이 브라우저에서는 가져오기 또는 파일 놓기를 이용하세요.';
