@@ -166,8 +166,12 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
 .christmas-page .christmas-order-table{width:100%;border-collapse:collapse;font-size:.92rem;table-layout:fixed}
 .christmas-page .christmas-order-table th,.christmas-page .christmas-order-table td{border-bottom:1px solid #e4ddd0;padding:.42rem .4rem;text-align:left;vertical-align:top;word-break:keep-all;overflow-wrap:anywhere}
 .christmas-page .christmas-order-table thead th{background:#1c3a2e;color:#fff;font-weight:700;text-align:center}
-.christmas-page .christmas-order-table tbody th{width:30%;font-weight:700;color:#1c3a2e}
-.christmas-page .christmas-order-table td:last-child,.christmas-page .christmas-order-table thead th:last-child{width:26%;text-align:center}
+.christmas-page .christmas-order-table tbody th{font-weight:700;color:#1c3a2e}
+/* 2026-12-21 소유자 지시: 내용 칸을 왼쪽으로 — 첫 칸(시간·순서명)은 내용만큼만 좁게 */
+.christmas-page .christmas-order-table thead th:first-child{width:24%}
+.christmas-page [data-christmas-order="order-meal"] .christmas-order-table thead th:first-child{width:15%}
+.christmas-page .christmas-order-table tbody th{white-space:nowrap}
+.christmas-page .christmas-order-table td:last-child,.christmas-page .christmas-order-table thead th:last-child{width:24%;text-align:center}
 .christmas-page .christmas-order-table thead th:nth-child(2){width:auto}
 .christmas-page .christmas-order-table tbody tr:nth-child(even){background:#f8f4ec}
 .christmas-page .christmas-order-notes{margin:.8rem 0 .3rem;padding-left:1.1rem;font-size:.86rem;color:#4a514d;line-height:1.55}
