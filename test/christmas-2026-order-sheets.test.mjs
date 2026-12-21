@@ -34,7 +34,10 @@ test('built-in worship order carries the Christmas confessions, 언약교회 rol
  assert.ok(w.info.some(([k,v])=>k==='주관'&&v==='에코디교회 · 목포 언약교회 연합'));
  assert.ok(m.info.some(([k,v])=>k==='주관'&&/언약교회 연합/.test(v)));
  assert.ok(m.info.some(([k,v])=>k==='준비'&&/치킨 · 피자/.test(v)&&/게임 · 다과 · 샐러드 · 선물/.test(v)));
- assert.ok(m.rows.some(r=>/젠가/.test(r[1])));
+ // 2026-12-20: 15:00 축하모임 · 16:00 기념식사, 젠가 놀이마당 순서 삭제
+ assert.ok(!m.rows.some(r=>/젠가/.test(r[1])));
+ assert.ok(m.rows.some(r=>r[0]==='15:00'&&/축하모임/.test(r[1])));
+ assert.ok(m.rows.some(r=>r[0]==='16:00'&&/기념식사/.test(r[1])));
  assert.doesNotMatch(JSON.stringify(ORDER_SHEETS),/예정/);
 });
 test('worship and meal pre-registration closes after 2026-12-23 KST, cancellations and outreach stay open',async()=>{
