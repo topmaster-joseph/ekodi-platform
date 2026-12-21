@@ -17,7 +17,7 @@ const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',man
 //  - 사이트관리: 사이트 관리자에게 첫 줄 서비스 설정 · 소식지 관리, 이어서 상인회 업무 메뉴(서버가 역할로 계산)
 //  - 플랫폼관리: 최고관리자만, 플랫폼 관리자 화면(ekodi.kr/admin)을 새 창으로 연다
 // 2026-12-20 회장 지시: 마이페이지는 한눈에 — 구체적인 버튼을 바로(내 가게 연결은 보류). 버튼 안 화면에는 계정 줄·단계·안쪽 탭이 없다.
-const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
+const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'my-bylaws',label:'상인회 정관',localBylaws:true},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
 const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관리',href:'/sosik/cgma/admin'}});
 const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
 // 2026-12-20 회장 지시: 관리자 화면(/cgma/admin)에만 있던 「관리자·권한」도 사이트관리 「사이트 운영」 줄로 모은다.
@@ -64,13 +64,42 @@ function selectSection(next,{push=true}={}){
   const first=sections[section].flatMap(g=>g.items)[0];
   select(first.key,{push});
 }
+let bylawsRequest;
+async function displayBylaws(panel){
+  const request=bylawsRequest=new AbortController();
+  panel.textContent='현행 정관을 불러오는 중입니다.';
+  const base=location.hostname==='cgma.or.kr'?'':'/cgma';
+  try{
+    const response=await fetch(base+'/api/resources?id=bylaws',{cache:'no-store',signal:request.signal});
+    const {item}=await response.json();
+    if(!response.ok||!item?.body?.trim())throw new Error();
+    if(request.signal.aborted)return;
+    panel.replaceChildren();
+    for(const line of item.body.split(/\r?\n/)){
+      const part=document.createElement(/^#|^제\d+장/.test(line)?'h3':'div');
+      part.textContent=line.replace(/^#{1,4}\s+/,'');panel.append(part);
+    }
+  }catch{
+    if(request.signal.aborted)return;
+    const retry=document.createElement('button');retry.type='button';retry.className='my-tab';
+    retry.textContent='다시 불러오기';retry.onclick=()=>displayBylaws(panel);
+    panel.replaceChildren('정관을 불러오지 못했습니다. ',retry);
+  }
+}
 function select(key,{push=true}={}){
   const item=items.find(i=>i.key===key)||items[0];if(!item)return;current=item.key;
   const want=sectionOf(current);
   if(want!==section){section=want;for(const b of document.querySelectorAll('.my-top-tab[data-section]'))b.setAttribute('aria-selected',String(b.dataset.section===section))}
   drawSubTabs();
-  const frame=$('view');const src=embedSrc(item.href);if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}
-  $('frameBox').hidden=false;document.title=item.label+' · 마이페이지 · 청계면상인회';
+  bylawsRequest?.abort();
+  const panel=$('bylawsPanel'),frame=$('view');
+  panel.hidden=!item.localBylaws;
+  if(item.localBylaws){
+    $('frameBox').hidden=true;frame.removeAttribute('src');displayBylaws(panel);
+  }else{
+  const src=embedSrc(item.href);if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}
+  $('frameBox').hidden=false;}
+  document.title=item.label+' · 마이페이지 · 청계면상인회';
   if(push){const u=new URL(location.href);u.searchParams.set('tab',current);history.replaceState(null,'',u)}
 }
 // 같은 출처 프레임 높이를 내용에 맞춘다(문서 높이는 프레임 높이를 따라 커지므로 본문 자식들의 맨 아래 위치로 잰다).
