@@ -58,9 +58,9 @@ test('화면 사본(탭 스크립트·공통 머리글)은 서버 목록과 같�
   const header = read('shell/unified-user-auth.js');
   assert.deepEqual(copyOf(mypage, 'NO_MYPAGE').sort(), server, 'shell/site-mypage.js');
   assert.deepEqual(copyOf(header, 'NO_MYPAGE').sort(), server, 'shell/unified-user-auth.js');
-  assert.match(mypage, /if\(!ownPage&&!viewMode\)return;\nif\(NO_MYPAGE\.has\(first\)\)return;/);
+  assert.match(mypage, /if\(!ownPage&&!viewMode\)return;\nif\(NO_MYPAGE\.has\(first\)&&!\(params\.get\('tab'\)==='site'/);
   assert.match(header, /if\(OWN_MY\[first\]\)return OWN_MY\[first\];\n  if\(NO_MYPAGE\.has\(first\)\)return '\/my\/';/);
-  assert.match(header, /function ensureSiteMypage\(\)\{\n  const parts=location\.pathname\.split\('\/'\)\.filter\(Boolean\);\n  if\(NO_MYPAGE\.has\(String\(parts\[0\]\|\|''\)\.toLowerCase\(\)\)\)return;/);
+  assert.match(header, /function ensureSiteMypage\(\)\{\n  const parts=location\.pathname\.split\('\/'\)\.filter\(Boolean\);\n  if\(NO_MYPAGE\.has\(String\(parts\[0\]\|\|''\)\.toLowerCase\(\)\)&&new URLSearchParams\(location\.search\)\.get\('tab'\)!=='site'\)return;/);
 });
 
 test('사이트관리 메뉴별 탭: 공통 사이트 관리자 화면의 메뉴·필요 권한과 같고, 각 화면은 같은 출처 프레임(?embed=my)', () => {
