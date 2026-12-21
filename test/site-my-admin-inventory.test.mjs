@@ -40,3 +40,26 @@ test('church and mission expose local common tools once and keep role filters',(
   const mission=items('ekodimission','/ekodimission/admin');
   for(const key of ['services','saturday','work','edocs','publishing','members'])assert.equal(mission.filter(i=>i.key===key).length,1,key);
 });
+
+test('CGMA native groups preserve accounting and role-filtered deep links without duplicate controls',async()=>{
+  const {runInNewContext}=await import('node:vm');
+  const {siteMemberMenu}=await import('../site-member-menu.js');
+  const src=readFileSync(new URL('../prototypes/cgma-my.js',import.meta.url),'utf8');
+  const constants=src.slice(src.indexOf('const MY_GROUP='),src.indexOf('const PLATFORM_ORIGIN='));
+  const native=runInNewContext(constants+src.slice(src.indexOf('export function menuGroups'),src.indexOf('export function platformAdminUrl')).replaceAll('export function ','function ')+'\n;({menuGroups,initialTab})',{URLSearchParams,location:{search:''}});
+  const role='tenant_admin';
+  const groups=native.menuGroups({canManage:true,memberMenu:siteMemberMenu('cgma',{role}),
+    adminHub:siteAdminHubMenuForSite('cgma',{role,canManage:true,workspaceAdmin:true,adminRoot:'/cgma/admin'})});
+  const list=groups.site.flatMap(g=>g.items);
+  const paths=list.map(i=>i.href.split('?')[0]);
+  assert.equal(new Set(paths).size,paths.length);
+  for(const key of ['accounting','services','members','chrome'])assert.ok(paths.includes('/cgma/admin/'+key),key);
+  const pick=(query,g=groups)=>native.initialTab(new URLSearchParams(query),g);
+  assert.equal(pick('tab=site&admin=accounting'),'accounting');
+  assert.equal(pick('tab=site&admin=members'),'site-members');
+  assert.equal(pick('tab=admin&admin=services'),'site-services');
+  assert.equal(pick('tab=accounting'),'accounting');
+  const member=native.menuGroups({canManage:false,memberMenu:siteMemberMenu('cgma',{role:'member'})});
+  assert.equal(member.site.length,0);
+  assert.equal(pick('tab=site&admin=accounting',member),'site');
+});

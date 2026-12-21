@@ -99,6 +99,14 @@ export function menuGroups(data){
   }
   return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],site};
 }
+export function initialTab(query,groups){
+  const tab=query.get('tab');
+  if(tab!=='site'&&tab!=='admin')return tab;
+  const target=query.get('admin');
+  if(!target)return 'site';
+  const match=groups.site.flatMap(g=>g.items).find(i=>i.key===target||i.href==='/cgma/admin/'+target);
+  return match?.key||'site';
+}
 export function platformAdminUrl(href){
   const path=typeof href==='string'&&href.startsWith('/')&&!href.startsWith('//')?href:'/admin/';
   return PLATFORM_ORIGIN+'/auth/?site=admin&direct=1&return_to='+encodeURIComponent(PLATFORM_ORIGIN+path);
@@ -119,8 +127,7 @@ function render(data,user){
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
   top.style.setProperty('--my-top-n',String(top.children.length));pinTopTabs();
   show('home');
-  const tabKey=params.get('tab');
-  const wanted=tabKey==='site'&&sections.site.some(g=>g.items.some(i=>i.key===params.get('admin')))?params.get('admin'):tabKey;
+  const wanted=initialTab(params,sections);
   if(wanted&&items.some(i=>i.key===wanted))select(wanted,{push:true});
   else if(wanted==='site'||wanted==='admin'||params.get('section')==='site')selectSection('site',{push:true});
   else selectSection('my',{push:false});
