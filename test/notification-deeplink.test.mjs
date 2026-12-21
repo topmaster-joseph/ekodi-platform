@@ -44,3 +44,16 @@ test('mail page inline module script parses (literal newline once broke the whol
     assert.equal(r.status, 0, r.stderr);
   });
 });
+
+test('mail page fits a phone screen and follows the platform theme', async () => {
+  const { mailUserPage } = await import('../mail-user-page.js');
+  const res = mailUserPage();
+  const html = typeof res === 'string' ? res : await res.text();
+  // 2026-12-22: 휴대폰에서 1060px로 넓어져 축소되고, 다크 테마에서 탭·제목이 흰 바탕 흰 글씨로 사라지던 문제.
+  assert.match(html, /grid-template-columns:390px minmax\(0,1fr\)/);
+  assert.match(html, /grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(html, /main\.app>section\.panel[^{]*\{margin-inline:0/);
+  assert.match(html, /#tabs \.tab\{[^}]*color:var\(--ekodi-ui-text/);
+  assert.doesNotMatch(html, /\.panel\{background:#fff/);
+  assert.match(html, /scrollIntoView/);
+});
