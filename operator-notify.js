@@ -68,13 +68,19 @@ export async function sendOperatorMail(env, notice, deps = {}) {
 
 const WAITING = new Set(['MAIL_DISABLED', 'SENDER_NOT_CONNECTED', 'SENDER_SEND_SCOPE_REQUIRED', 'MAIL_GOOGLE_NOT_CONFIGURED', 'OPERATOR_PUSH_NO_DEVICE', 'OPERATOR_PUSH_NOT_CONFIGURED']);
 
+/** 알림 클릭 시 열 주소: 링크의 경로·검색어·#위치를 모두 유지하고, 링크가 없으면 첫 화면 대신 운영 현황판으로. */
+export function noticeTargetPath(link) {
+  try { if (link) { const u = new URL(link, 'https://ekodi.kr'); return u.pathname + u.search + u.hash; } } catch {}
+  return '/admin/control';
+}
+
 /** 실제 발송: 운영자 웹 푸시(휴대폰) + Gmail. 하나라도 성공하면 ok. */
 export async function sendOperatorNotice(env, input, deps = {}) {
   const config = operatorNotifyConfig(env);
   if (!config.enabled) return { ok: false, code: 'NOTIFY_DISABLED' };
   const notice = normalizeNotice(input);
   if (notice.error) return { ok: false, code: notice.error };
-  const targetPath = notice.link ? new URL(notice.link).pathname : '/';
+  const targetPath = noticeTargetPath(notice.link);
   const push = await (deps.push || sendOperatorPush)(env, { title: `[에코디] ${notice.subject}`, body: notice.lines.slice(0, 3).join(' · '), targetPath }, deps).catch(() => ({ ok: false, code: 'OPERATOR_PUSH_FAILED' }));
   // 2026-11-13 운영자 결정: 최고관리자에게는 휴대폰 알림(링크 포함)만. 메일은 OPERATOR_NOTIFY_MAIL_ENABLED="true"일 때만.
   const mailEnabled = String(env.OPERATOR_NOTIFY_MAIL_ENABLED ?? 'false').toLowerCase() === 'true';

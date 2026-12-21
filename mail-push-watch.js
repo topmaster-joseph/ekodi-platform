@@ -1,4 +1,5 @@
-// EKODI-MAIL-PUSH-ALL-001 (2026-11-13 운영자 지시: 최고관리자에게 기본적으로 모든 메일에 대해 휴대폰 알림)
+// EKODI-MAIL-PUSH-ALL-001
+// 2026-12-21: 알림 클릭이 첫 화면('/')으로 가던 문제 수정 — 이동 주소를 메일함(/mail/)으로. (2026-11-13 운영자 지시: 최고관리자에게 기본적으로 모든 메일에 대해 휴대폰 알림)
 // 10분 주기로 EKODI Mail 에 연결된 모든 Gmail 계정의 받은편지함 새 메일을 확인해 운영자(최고관리자) 휴대폰으로 알린다.
 // - 처음 보는 계정은 현재 메일을 '본 것'으로만 기록하고 알리지 않는다(과거 메일 폭탄 방지).
 // - 알림에는 계정·보낸이·제목만. 본문은 넣지 않는다. 계정당 1회 실행 최대 5건, 나머지는 "외 N건"으로 묶음.
@@ -36,7 +37,7 @@ export function buildMailPush(account, fresh) {
   return {
     title: fresh.length === 1 ? `새 메일 · ${label}` : `새 메일 ${fresh.length}건 · ${label}`,
     body: shown.map((m) => `${senderName(m.from)} — ${String(m.subject || '(제목 없음)').slice(0, 60)}`).join('\n') + (more > 0 ? `\n외 ${more}건` : ''),
-    targetPath: `/?account=${encodeURIComponent(account.id)}${first?.id && fresh.length === 1 ? `&message=${encodeURIComponent(first.id)}` : ''}`,
+    targetPath: `/mail/?account=${encodeURIComponent(account.id)}${first?.id && fresh.length === 1 ? `&message=${encodeURIComponent(first.id)}` : ''}`,
   };
 }
 
