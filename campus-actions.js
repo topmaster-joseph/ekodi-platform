@@ -574,14 +574,17 @@
   // 각 사이트의 고유 관리자 주소(/{사이트}/admin/{메뉴})로 연결만 한다
   // (상위 관리자 아래에 하위 관리자 별칭 주소를 만들지 않는다).
   const SITE_ADMIN_ROOTS = Object.freeze([
-    { id: 'ekodichurch', publicPath: '/ekodichurch', adminPath: '/ekodichurch/admin', siteType: 'church' },
+    // SITE-ADMIN-UNIFY-001 (2026-12-21 소유자 지시): 사이트관리는 최고관리자용 화면을 따로 두지 않고 그 사이트의
+    // 「사이트관리」(사이트 마이페이지 › 사이트관리)로 연결한다. 그 화면에는 그 사이트 메뉴만 있고, 위쪽에 플랫폼관리 탭이 있다.
+    { id: 'ekodichurch', publicPath: '/ekodichurch', adminPath: '/ekodichurch/admin', siteType: 'church', hubPath: '/ekodichurch/my/?tab=site' },
+    { id: 'ekodimission', publicPath: '/ekodimission', adminPath: '/ekodimission/admin', siteType: 'church', hubPath: '/ekodimission/my/?tab=site' },
     { id: 'ekodibiz', publicPath: '/ekodibiz', adminPath: '/ekodibiz/admin', siteType: 'org' },
     { id: 'ekodibiz-trade', publicPath: '/ekodibiz/trade', adminPath: '/ekodibiz/trade/admin', siteType: 'org' },
     { id: 'ekodimall', publicPath: '/ekodimall', adminPath: '/ekodimall/admin', siteType: 'store' },
     { id: 'ekodibooks', publicPath: '/books', adminPath: '/books/admin', siteType: 'brand' },
     { id: 'funding', publicPath: '/funding', adminPath: '/funding/admin', siteType: 'org' },
     { id: 'cheonggye-local', publicPath: '/cheonggye', adminPath: '/cheonggye/admin', siteType: 'org' },
-    { id: 'cgma', publicPath: '/cgma', adminPath: '/cgma/admin', siteType: 'org' },
+    { id: 'cgma', publicPath: '/cgma', adminPath: '/cgma/admin', siteType: 'org', hubPath: '/cgma/my/?tab=site' },
     { id: 'cmpmyi', publicPath: '/cmpmyi', adminPath: '/cmpmyi/admin', siteType: 'store' },
     { id: 'jadam', publicPath: '/jadam', adminPath: '/jadam/admin', siteType: 'store' },
     { id: 'bbqcg', publicPath: '/bbqcg', adminPath: '/bbqcg/admin', siteType: 'store' },
@@ -684,7 +687,12 @@
     const title = element('div');
     title.append(element('p', 'kicker', `${site.type || '사이트'} · ${LIFECYCLE_STATE[site.lifecycle]?.[1] || '운영 중'}`), element('h3', '', site.name), element('p', 'campus-site-admin-address', surfaceInfo(site).label));
     const actions = element('div', 'campus-site-admin-actions');
-    if (site.adminRoot) {
+    const hubPath = site.adminRoot?.hubPath || '';
+    if (hubPath) {
+      const open = element('a', 'primary campus-row-action', '사이트관리 열기');
+      open.href = hubPath; open.dataset.siteAdminHub = site.key;
+      actions.append(open);
+    } else if (site.adminRoot) {
       const open = element('a', 'primary campus-row-action', '관리자 홈 열기 ↗');
       open.href = site.adminRoot.adminPath; open.target = '_blank'; open.rel = 'noopener';
       actions.append(open);
@@ -697,6 +705,12 @@
     head.append(title, actions);
     const body = element('div', 'campus-site-admin-menus');
     const template = window.EKODISiteAdminMenuTemplate;
+    if (hubPath) {
+      // SITE-ADMIN-UNIFY-001: 같은 메뉴를 여기 다시 그리지 않는다 — 사이트관리 한 곳에서 관리한다.
+      body.append(element('p', 'campus-site-admin-note', `${site.name}의 관리 메뉴는 그 사이트의 「사이트관리」에 모여 있습니다. 「사이트관리 열기」를 누르면 바로 이동하고, 그 화면 위쪽 「플랫폼관리」로 여기로 돌아옵니다.`));
+      box.replaceChildren(head, body);
+      return;
+    }
     if (site.adminRoot) {
       // ADMIN-SITE-EMBED-001: the site's own admin page opens right here, same origin
       // only (?embedded=admin). If the page refuses framing, the menu links remain.

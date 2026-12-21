@@ -64,6 +64,13 @@
       "navigationProfile": "role-projected-site-admin"
     },
     {
+      "id": "ekodimission",
+      "publicPath": "/ekodimission",
+      "adminPath": "/ekodimission/admin",
+      "parentId": "platform",
+      "navigationProfile": "role-projected-site-admin"
+    },
+    {
       "id": "cheonggye-local",
       "publicPath": "/cheonggye",
       "adminPath": "/cheonggye/admin",
