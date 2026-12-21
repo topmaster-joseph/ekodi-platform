@@ -13,16 +13,22 @@ const TOKEN_KEY=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;
 const ACCESS='/workspace-api/v1/site-chrome/access?subject_key=cgma&view=my';
 const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',manager:'운영 담당',operator:'운영 담당',editor:'편집 담당',finance:'회계 담당',viewer:'조회'};
 // 2026-12-19 회장 결정: 마이페이지 하나로 통일 — 맨 위 구분 [마이페이지] [사이트관리] [플랫폼관리 ↗(새 창)] 모두 왼쪽에 나란히.
-//  - 마이페이지(첫 화면): 상인회 고유 마이페이지 — 수입·지출 총괄표 · 정회원 신청·승인 상태 · 내 소식지 설정 · 소식지 보기
+//  - 마이페이지(첫 화면): 상인회 고유 마이페이지 — 수입·지출 총괄표 · 정회원 신청·승인 상태 · 정관 · 예산안 · 정기총회 회의 결과 · 내 소식지 설정 · 소식지 보기
 //  - 사이트관리: 사이트 관리자에게 첫 줄 서비스 설정 · 소식지 관리, 이어서 상인회 업무 메뉴(서버가 역할로 계산)
 //  - 플랫폼관리: 최고관리자만, 플랫폼 관리자 화면(ekodi.kr/admin)을 새 창으로 연다
 // 2026-12-20 회장 지시: 마이페이지는 한눈에 — 구체적인 버튼을 바로(내 가게 연결은 보류). 버튼 안 화면에는 계정 줄·단계·안쪽 탭이 없다.
-const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'my-bylaws',label:'상인회 정관',localBylaws:true},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
+// 2026-12-21 회장 안내문(정관 · 수입·지출 · 2027년 예산안 · 회의 결과): 예산안은 그해 회계의 총괄표(연도 지정)로,
+// 회의 결과는 정기총회 페이지(정회원은 전체 열람)로 바로 연다. 예산안 연도는 12월이면 다음 해, 그 밖에는 올해.
+const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'my-bylaws',label:'상인회 정관',localBylaws:true},{key:'my-budget',label:budgetYear()+'년 예산안',href:'/cgma/member/?embed=my&tab=accounting&year='+budgetYear()},{key:'my-minutes',label:'정기총회 회의 결과',link:'/cgma/programs/assembly/2026/'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
+// 한국 시각 기준: 12월이면 다음 해 예산안, 그 밖에는 올해 예산안.
+function budgetYear(now=new Date()){const d=new Date(now.getTime()+9*3600e3);return d.getUTCFullYear()+(d.getUTCMonth()===11?1:0)}
 const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관리',href:'/sosik/cgma/admin'}});
 const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
 // 2026-12-20 회장 지시: 관리자 화면(/cgma/admin)에만 있던 「관리자·권한」도 사이트관리 「사이트 운영」 줄로 모은다.
 const SITE_MEMBERS=Object.freeze({key:'site-members',label:'관리자 · 권한',href:'/cgma/admin/members'});
 const PLATFORM_ORIGIN='https://ekodi.kr';
+// 별도 화면(자체 머리·바닥)인 링크 항목은 프레임이 아니라 그 주소로 이동한다. cgma.or.kr 에서는 /cgma 접두사 없이.
+export function linkHref(href,host=location.hostname){return host==='cgma.or.kr'&&href.startsWith('/cgma/')?href.slice(5):href}
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 let items=[],current='',section='my',sections={my:[],site:[]};
@@ -87,7 +93,9 @@ async function displayBylaws(panel){
   }
 }
 function select(key,{push=true}={}){
-  const item=items.find(i=>i.key===key)||items[0];if(!item)return;current=item.key;
+  const item=items.find(i=>i.key===key)||items[0];if(!item)return;
+  if(item.link){location.href=linkHref(item.link);return}
+  current=item.key;
   const want=sectionOf(current);
   if(want!==section){section=want;for(const b of document.querySelectorAll('.my-top-tab[data-section]'))b.setAttribute('aria-selected',String(b.dataset.section===section))}
   drawSubTabs();
