@@ -369,7 +369,8 @@ test('수입·지출 탭 순서·예산 총괄표·세부내역 구분/항목 �
   assert.match(ui, /function summaryTable/);
   // 2026-12-20 회장 요청: 총괄표 하나에 항목 옆 산출근거, 별도 수입·지출 탭 없음.
   assert.doesNotMatch(ui, /sideTab|data-budget-side|cgma-acc-side-tabs/);
-  assert.match(ui, /<th>구분<\/th><th>항목<\/th><th class="basis-head">산출근거<\/th><th>예산액<\/th><th>집행액<\/th><th>잔액<\/th><th>집행률<\/th>/);
+  // 2026-12-21 회장 요청: 구분(수입·지출)은 칸이 아니라 각 묶음 맨 위 머리줄 — 표는 6칸.
+  assert.match(ui, /<thead><tr><th>항목<\/th><th class="basis-head">산출근거<\/th><th>예산액<\/th><th>집행액<\/th><th>잔액<\/th><th>집행률<\/th>/);
   assert.match(ui, /<div class="item-basis">/, "휴대폰은 항목 아래 산출근거");
   assert.match(ui, /<td class="basis">\$\{basisCell\(group\)\}<\/td>/);
   assert.match(ui, /budgetEditor\(editingLine, group, 6\)/, '산출근거 ✎ 수정은 총괄표 안에서');
