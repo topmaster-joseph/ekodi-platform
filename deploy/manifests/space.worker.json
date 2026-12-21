@@ -991,12 +991,22 @@
         "expect": [
           "data-volunteer-photos",
           "얼굴은 흐리게 처리했습니다",
-          "/volunteer/assets/coal-2026/19.jpg"
+          "/volunteer/assets/coal-2026/19.jpg",
+          "data-volunteer-thanks"
         ],
         "rollbackVerify": false
       },
       {
         "url": "https://ekodi.kr/volunteer/assets/main.jpg",
+        "statuses": [200],
+        "redirect": "manual",
+        "headerExpect": [
+          "content-type: image/jpeg"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/volunteer/assets/coal-2026/thanks-letter.jpg",
         "statuses": [200],
         "redirect": "manual",
         "headerExpect": [
