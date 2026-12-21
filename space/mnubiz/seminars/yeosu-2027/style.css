@@ -1,0 +1,19 @@
+/* Reuse the established alumni seminar visual system; compact mobile RSVP. */
+.mnubiz-event{padding:24px 0 42px}
+.mnubiz-event-heading{padding:12px 0 22px}
+.mnubiz-event-heading h1{margin-bottom:12px}
+.mnubiz-info{gap:8px 22px;margin-top:14px}
+.mnubiz-block{padding:24px 0}
+.mnubiz-nav{flex-wrap:wrap;overflow:visible}
+.mnubiz-intro,.mnubiz-note{word-break:keep-all;overflow-wrap:break-word}
+#rsvp-status{border-left:3px solid var(--brass);padding:12px 16px;background:var(--card)}
+#rsvp-form{max-width:680px}
+#rsvp-form fieldset{border:1px solid var(--line);margin:12px 0;padding:12px 16px;background:var(--card);min-width:0}
+#rsvp-form legend{font-weight:800;color:var(--navy)}
+#rsvp-form label{display:flex;flex-direction:row;align-items:center;min-height:44px;gap:10px;font-size:16px;cursor:pointer}
+#rsvp-form input[type=radio],#rsvp-form input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--navy)}
+.yeosu-schedule-row{display:grid;grid-template-columns:minmax(105px,140px) minmax(95px,130px) minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.yeosu-schedule-row p{margin:0;word-break:keep-all}
+.yeosu-roster{display:grid;gap:8px;margin-top:15px}
+.yeosu-roster-row{display:grid;grid-template-columns:minmax(72px,1fr) minmax(72px,1fr) 2fr;gap:8px;padding:12px;background:var(--card);border:1px solid var(--line);overflow-wrap:anywhere}
+@media(max-width:760px){.mnubiz-wrap{width:calc(100% - 20px)}.mnubiz-nav{width:100%;gap:2px}.mnubiz-nav a{white-space:normal;padding:8px 9px}.mnubiz-event-heading h1{font-size:28px}.mnubiz-event{padding-top:14px}.mnubiz-info{display:grid;gap:6px}.mnubiz-block{padding:18px 0}.yeosu-schedule-row{grid-template-columns:minmax(80px,98px) minmax(0,1fr);gap:4px 10px}.yeosu-schedule-row p{grid-column:1/-1}.yeosu-roster-row{grid-template-columns:1fr 1fr}.yeosu-roster-row span:last-child{grid-column:1/-1}}
