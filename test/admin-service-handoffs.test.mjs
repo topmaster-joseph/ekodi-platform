@@ -20,6 +20,7 @@ const HIERARCHY_TO_CATALOG=Object.freeze({
   ekodibooks:'books',
   'ekodibiz-trade':'trade',
   ekodichurch:'church',
+  ekodimission:'mission',
   cgma:'cgma',
   cmpmyi:'cmpmyi',
   jadam:'jadam',

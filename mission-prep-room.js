@@ -16,8 +16,13 @@ export function missionPrepRedirect(pathname){
 export function isMissionPrepPath(pathname){return /^\/ekodimission\/prep\/(?:index\.html)?$/i.test(String(pathname||''))}
 
 export const MISSION_PREP_EMBED_CSS='body>header.topbar,.console-head,#prepRoomSwitch,.prep-room-switch{display:none!important}body{background:transparent!important}main.wrap{padding-top:8px!important;margin-top:0!important}';
+export const MISSION_PREP_HUB='/ekodimission/my/?tab=site&admin=saturday';
+export function isMissionPrepStandalone(request){try{return new URL(request.url).searchParams.has('standalone')}catch{return false}}
 export function isMissionPrepEmbed(request){try{return new URL(request.url).searchParams.get('embed')==='my'}catch{return false}}
 export async function missionPrepRoom(request,fetcher=fetch){
+  // SITE-ADMIN-UNIFY-001 (2026-12-21 소유자 지시): 모임준비실을 따로 열지 않는다 — 옛 주소로 들어오면 선교회 「사이트관리 › 토요모임」으로
+  // 보낸다(그 화면은 선교회 메뉴만 있고 위쪽에 플랫폼관리 탭이 있다). ?standalone 은 비상용으로 그대로 연다(교회 예배준비실과 같은 규칙).
+  if(!isMissionPrepEmbed(request)&&!isMissionPrepStandalone(request))return new Response(null,{status:302,headers:{location:MISSION_PREP_HUB,'cache-control':'no-store','x-ekodi-route':'mission-prep-room'}});
   let html='';
   try{
     const upstream=await fetcher(CONSOLE_ORIGIN,{headers:{accept:'text/html'},cf:{cacheTtl:0}});
