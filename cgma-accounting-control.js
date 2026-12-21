@@ -441,7 +441,7 @@ export async function handleCgmaAccounting(request, env, deps) {
       const { entries, budget } = await loadYear(db, year);
       if (!entries.length && !budget.items.length) return publicReply({ ok:true, year, mode:budgetMode ? 'budget' : 'settlement', published:false });
       const summary = accountingView({ year, years:[year], entries, budget, role:'member' }).summary;
-      const pick = section => ({ budget:section.budget, actual:section.actual, items:section.items.map(group => ({ name:group.name, basis:group.lines.map(line => line.basis).filter(Boolean).join(' / '), budget:group.budget, actual:group.actual, unclassified:Boolean(group.unclassified) })) });
+      const pick = section => ({ budget:section.budget, actual:section.actual, items:section.items.map(group => ({ name:group.name, basis:group.auto === 'reserve' && !group.lines.some(line => line.basis && line.basis !== group.name) ? group.autoBasis : group.lines.map(line => line.basis).filter(Boolean).join(' / '), budget:group.budget, actual:group.actual, unclassified:Boolean(group.unclassified) })) });
       const activity = entries.filter(entry => entry.direction !== 'opening').length;
       // 결산 공개 때만 통장현황(용도·은행·잔액, 계좌번호 제외)과 총무가 '총회 공개'로 지정한 통장사본을 함께 낸다.
       const { budget:{ accounts } } = await loadYear(db, year);

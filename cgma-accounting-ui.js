@@ -4,7 +4,7 @@ function saveToast(text,kind='busy'){if(typeof document==='undefined')return;let
 // 권한은 서버가 최종 판단한다(회원 토큰으로는 수정 API가 403). 원본은 에코디 DB.
 // 브라우저 팝업(prompt/confirm)은 모바일·앱 내 브라우저에서 막히므로 쓰지 않는다. 모든 입력·확인은 화면 안에서 한다.
 const API = '/storage/api/control/storage/google/cheonggye-accounting';
-const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261221-grouphead';
+const STYLE = '/cgma/admin/assets/cgma-accounting.css?v=20261221-reserve';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const won = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
   // 잔액 부호: 수입은 '들어온 돈 − 예산'(더 걷히면 +), 지출은 '예산 − 쓴 돈'(더 쓰면 −). 음수는 빨간색.
@@ -146,15 +146,19 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     return `<tr class="cgma-acc-editing"><td colspan="${cols}"><form class="cgma-acc-inline" data-budget-form="${esc(line.id)}">
       <label>항목명<input name="name" value="${esc(group.name)}" maxlength="40" required></label>
       <label class="grow">산출근거<input name="basis" value="${esc(line.basis)}" maxlength="200"></label>
-      <label>예산액(원)<input name="budget" inputmode="numeric" value="${esc(line.budget)}"></label>
+      ${group.auto === 'reserve' ? `<label>예산액(원)<input name="budget" inputmode="numeric" value="${esc(group.budget)}" readonly aria-describedby="cgmaAccReserveNote"></label>` : `<label>예산액(원)<input name="budget" inputmode="numeric" value="${esc(line.budget)}"></label>`}
       <div class="cgma-acc-buttons"><button type="submit" class="primary">저장</button><button type="button" data-budget-cancel="1">취소</button><button type="button" class="danger" data-budget-delete="${esc(line.id)}">삭제</button></div>
-    </form><p class="cgma-acc-note">항목명을 바꾸면 이 항목으로 기록된 거래도 함께 바뀝니다.</p></td></tr>`;
+    </form><p class="cgma-acc-note">항목명을 바꾸면 이 항목으로 기록된 거래도 함께 바뀝니다.</p>${group.auto === 'reserve' ? '<p class="cgma-acc-note" id="cgmaAccReserveNote">예비비 예산액은 매년 자동으로 맞춥니다(수입예산 합계 − 다른 지출예산 합계). 다른 항목 예산을 고치면 함께 바뀝니다.</p>' : ''}</td></tr>`;
   }
   // 산출근거 칸: 줄마다 한 줄(관리자는 눌러서 그 자리에서 수정).
   function basisCell(group) {
     const basis = group.lines.map(line => line.basis).filter(Boolean).join(' / ');
+    if (!group.lines.length && group.auto === 'reserve') return `<span class="basis-line auto"><span class="text">${esc(group.autoBasis)}</span></span>`;
     if (!group.lines.length) return basis ? `<span class="basis-line"><span class="text">${esc(basis)}</span></span>` : '<span class="cgma-acc-basis">—</span>';
-    return `<ul class="cgma-acc-basis-list">${group.lines.map(line => `<li>${isManager() ? `<button type="button" class="basis-line" data-budget-edit="${esc(line.id)}" aria-label="${esc(group.name)} 산출근거 수정" title="${esc(line.basis || '산출근거 없음')}"><span class="text">${esc(line.basis || '산출근거 없음')}</span>${group.lines.length > 1 ? `<span class="amt">${won(line.budget)}</span>` : ''}<span class="pen" aria-hidden="true">✎</span></button>` : `<span class="basis-line" title="${esc(line.basis)}"><span class="text">${esc(line.basis || '—')}</span>${group.lines.length > 1 ? `<span class="amt">${won(line.budget)}</span>` : ''}</span>`}</li>`).join('')}</ul>`;
+    // 2026-12-21: 예비비는 자동(수입예산 − 다른 지출예산). 저장된 산출근거가 이름 그대로(예비비)거나 비어 있으면 자동 설명을 보인다.
+    const autoLine = group.auto === 'reserve' && !group.lines.some(line => line.basis && line.basis !== group.name) ? `<li class="auto"><span class="basis-line auto" title="${esc(group.autoBasis)}"><span class="text">${esc(group.autoBasis)}</span></span></li>` : '';
+    if (autoLine && !isManager()) return `<ul class="cgma-acc-basis-list">${autoLine}</ul>`;
+    return `<ul class="cgma-acc-basis-list">${autoLine}${group.lines.map(line => `<li>${isManager() ? `<button type="button" class="basis-line" data-budget-edit="${esc(line.id)}" aria-label="${esc(group.name)} 산출근거 수정" title="${esc(line.basis || '산출근거 없음')}"><span class="text">${esc(line.basis || '산출근거 없음')}</span>${group.lines.length > 1 ? `<span class="amt">${won(line.budget)}</span>` : ''}<span class="pen" aria-hidden="true">✎</span></button>` : `<span class="basis-line" title="${esc(line.basis)}"><span class="text">${esc(line.basis || '—')}</span>${group.lines.length > 1 ? `<span class="amt">${won(line.budget)}</span>` : ''}</span>`}</li>`).join('')}</ul>`;
   }
   // 2026-12-20 회장 요청: 「총괄표」를 누르면 항목 옆에 산출근거가 있는 수입·지출 총괄표를 바로 보인다(별도 수입·지출 탭 없음).
   function renderBudget() {

@@ -136,6 +136,8 @@
 .cgma-acc-filters .chip-row.search span{font-size:.78rem;color:var(--acc-muted);white-space:nowrap}
 /* 예산 대비 집행 총괄표 */
 .cgma-acc table.summary th.kind{vertical-align:middle;text-align:center;background:#f6f9f7;font-weight:800;width:56px}
+/* 2026-12-21 회장 지시: 예비비는 자동 계산 — 산출근거에 자동 표시 */
+.cgma-acc .basis-line.auto .text{color:#174e3b;font-weight:700}
 /* 2026-12-21 회장 요청: 수입·지출 표시는 각 묶음 맨 위 머리줄(표 너비 전체) */
 .cgma-acc table.summary tr.group-head th.kind{width:auto;text-align:left;padding:5px 8px!important;font-size:.9rem;font-weight:900;letter-spacing:.02em;border-top:2px solid var(--acc-line);background:#eaf4ef;color:#174e3b}
 .cgma-acc table.summary tr.group-head[data-kind="out"] th.kind{background:#fbeeee;color:#9b2c2c}
