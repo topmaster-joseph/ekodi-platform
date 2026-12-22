@@ -1,6 +1,11 @@
 // 청계패스: 매장 부담 할인 전용. 은행 거래, 예치금, 지급 지시 없음.
 export const passRoot = '/cgma/pass';
+// The independent CGMA gateway delegates /cgma/my/* to the shared worker.
+function canonicalPath(path) {
+  return path.replace(/^\/cgma\/my\/(?=pass(?:\/|$)|travel\/?$|join\/?$)/, '/cgma/');
+}
 export function isPass(path) {
+  path=canonicalPath(path);
   return /^\/cgma\/(?:pass(?:\/(?:my|help|api|app\.js)?)?|travel\/?|join\/?|my\/sales\/?)$/.test(path);
 }
 const tables = [
@@ -206,7 +211,7 @@ async function identity(req, env) {
 }
 export async function routePass(req, env) {
   const url = new URL(req.url),
-    path = url.pathname;
+    path = canonicalPath(url.pathname);
   const headers = {
     'cache-control': 'private, no-store',
     'x-ekodi-route': 'cgma-my',
@@ -257,7 +262,7 @@ h1,h2,h3,p{margin:0 0 10px}h1{font-size:25px}h2{font-size:20px}small{color:#4965
 #qr img,#qr canvas{max-width:100%;height:auto;margin:auto}#qr{padding:20px;background:white}
 </style><header><b>청계패스</b><a href="/cgma/my/">상인회 마이페이지</a></header>
 <nav id="nav"></nav><div id="msg" role="status"></div><main id="main"></main>
-<script defer src="/o2o-qr-vendor.js"></script><script defer src="/cgma/pass/app.js"></script></html>`;
+<script defer src="/o2o-qr-vendor.js"></script><script defer src="/cgma/my/pass/app.js"></script></html>`;
 
 const clientScript = String.raw`(function client(){
   const $=id=>document.getElementById(id),main=$('main'),msg=$('msg');
@@ -276,7 +281,7 @@ const clientScript = String.raw`(function client(){
     return (v?.currentSession||v?.session||v)?.access_token||'';
   }
   async function api(action,fields={}){
-    const r=await fetch('/cgma/pass/api',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token()},body:JSON.stringify({action,...fields})});
+    const r=await fetch('/cgma/my/pass/api',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token()},body:JSON.stringify({action,...fields})});
     const v=await r.json();if(!r.ok){if(r.status===401){data=null;render()}throw Error(v.error)}return v;
   }
   function order(o,seller){
@@ -292,8 +297,8 @@ const clientScript = String.raw`(function client(){
   function render(){
     $('nav').innerHTML=['쿠폰','내역','매장','여행','도움말'].map(t=>button(t,'tab',t).replace('<button','<button aria-pressed="'+(t===tab)+'"')).join('');
     if(tab==='도움말'){main.innerHTML=help;return}
-    if(tab==='여행'){main.innerHTML=card('<h1>청계에서 한 끼</h1><p>여행 전 무안군 사업기간과 신청 가능 여부를 확인하세요. 청계패스 할인과 군 환급은 별도입니다.</p><a href="https://www.muan.go.kr/www/openmuan/new/announcement?idx=34797&amp;mode=view">2026 무안 반값여행 공고</a><p></p>'+button('매장별 쿠폰 보기','tab','쿠폰','primary')+' <a href="/cgma/join">정회원 가입</a>');return}
-    if(!data){main.innerHTML=card('<h1>우리 동네 매장 할인</h1><p>청계패스에서 할인받고 매장에 직접 결제하세요.</p><a href="/auth/?site=cgma&amp;return_to='+encodeURIComponent(location.href)+'">에코디 로그인</a>　<a href="/cgma/join">정회원 가입</a>')+help;return}
+    if(tab==='여행'){main.innerHTML=card('<h1>청계에서 한 끼</h1><p>여행 전 무안군 사업기간과 신청 가능 여부를 확인하세요. 청계패스 할인과 군 환급은 별도입니다.</p><a href="https://www.muan.go.kr/www/openmuan/new/announcement?idx=34797&amp;mode=view">2026 무안 반값여행 공고</a><p></p>'+button('매장별 쿠폰 보기','tab','쿠폰','primary')+' <a href="/cgma/my/join">정회원 가입</a>');return}
+    if(!data){main.innerHTML=card('<h1>우리 동네 매장 할인</h1><p>청계패스에서 할인받고 매장에 직접 결제하세요.</p><a href="/auth/?site=cgma&amp;return_to='+encodeURIComponent(location.href)+'">에코디 로그인</a>　<a href="/cgma/my/join">정회원 가입</a>')+help;return}
     const {offers,stores,shops,purchases,sales}=data;
     if(tab==='내역'){main.innerHTML='<h1>내 이용내역</h1>'+button('새로고침','read')+(purchases.map(o=>order(o,false)).join('')||card('아직 이용내역이 없습니다.'));return}
     if(tab==='쿠폰'){
@@ -317,10 +322,10 @@ const clientScript = String.raw`(function client(){
       const done=mine.filter(o=>o.state==='done');
       out+='<details><summary>판매내역 · 조회분 완료 '+done.length+'건</summary><p>직접 수납 '+digits(done.reduce((a,o)=>a+o.gross-o.discount,0))+' · 전체 점포 최근 200건 범위</p>'+mine.filter(o=>['done','cancelled'].includes(o.state)).map(o=>order(o,true)).join('')+'</details>';
     }
-    out+=data.member?'<details><summary>사업장 연결</summary>'+stores.map(s=>'<p>'+esc(s.name)+' · '+({pending:'검증 대기',active:'활성',paused:'일시 중지'})[s.state]+'</p>').join('')+'<form id="apply"><label>정회원 사업장명<input required name="name" maxlength="35"></label><label><input style="width:auto;min-height:0;display:inline" type="checkbox" required> 본인 사업장 확인과 매장명 공개에 동의합니다.</label><button>본인 매장 연결 요청</button></form></details>':card('<a href="/cgma/join">정회원 가입 신청</a>');
+    out+=data.member?'<details><summary>사업장 연결</summary>'+stores.map(s=>'<p>'+esc(s.name)+' · '+({pending:'검증 대기',active:'활성',paused:'일시 중지'})[s.state]+'</p>').join('')+'<form id="apply"><label>정회원 사업장명<input required name="name" maxlength="35"></label><label><input style="width:auto;min-height:0;display:inline" type="checkbox" required> 본인 사업장 확인과 매장명 공개에 동의합니다.</label><button>본인 매장 연결 요청</button></form></details>':card('<a href="/cgma/my/join">정회원 가입 신청</a>');
     if(data.manager)out+='<details><summary>사이트관리 · 매장 확인</summary>정회원 명부와 계정, 사업장 소유권 및 동의 여부를 별도로 대조하세요.'+data.review.map(s=>card(esc(s.name)+'<br>'+esc(s.owner)+'<br>'+(s.state==='pending'?button('검증 후 승인','approve',s.id):s.state==='active'?button('이용 중지','suspend',s.id):'중지됨'))).join('')+'</details>';
     main.innerHTML=out;
-    if(own){const url=location.origin+'/cgma/pass?store='+own;$('link').href=url;if(window.QRCode)new window.QRCode($('qr'),{text:url,width:224,height:224})}
+    if(own){const url=location.origin+(location.hostname==='cgma.or.kr'?'/pass':'/cgma/my/pass')+'?store='+own;$('link').href=url;if(window.QRCode)new window.QRCode($('qr'),{text:url,width:224,height:224})}
   }
   async function run(action,fields={}){
     if(busy)return;
