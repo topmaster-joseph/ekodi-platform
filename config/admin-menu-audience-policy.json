@@ -680,6 +680,17 @@
       "source": "#12955 / #12933 owner intent: central page super-admin only, per-site use inside 사이트관리",
       "exposureGate": "off by default; a super admin turns each site on (PUT /api/workspace-minutes/sites/{site}); never visible to members",
       "centralSection": "engine-common"
+    },
+    "village-space": {
+      "ko": "마을 사이트관리",
+      "moduleId": "EKODI-VILLAGE-SPACE-001",
+      "audience": "site-admin",
+      "path": "/village/{village}/my#manage",
+      "decidedBy": "owner",
+      "decidedAt": "2026-12-23",
+      "source": "#13044 owner intent: no separate admin page; 사이트관리 inside the village My page",
+      "exposureGate": "server resolves the village role on every request; finance publication stays locked until official approval",
+      "centralSection": "engine-common"
     }
   }
 }
