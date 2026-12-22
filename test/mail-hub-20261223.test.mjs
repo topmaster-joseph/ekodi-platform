@@ -55,7 +55,7 @@ test('mail read failures explain the cause instead of a bare "could not load"', 
 });
 
 test('one shared header on inbox, mail admin and contacts, in the mail-admin palette', async () => {
-  assert.deepEqual(MAIL_HUB_LINKS.map((l) => l.href), ['/mail/', '/my/contacts/', '/mail/admin#setup', '/mail/admin#accounts']);
+  assert.deepEqual(MAIL_HUB_LINKS.map((l) => l.href), ['/mail/', '/my/contacts/', '/mail/admin#docs', '/mail/admin#setup', '/mail/admin#accounts']);
   assert.match(mailHubBar('inbox'), /data-mhub="inbox" aria-current="page">메일함</);
   const { mailUserPage } = await import('../mail-user-page.js');
   const { mailAdminPage } = await import('../mail-admin-page.js');

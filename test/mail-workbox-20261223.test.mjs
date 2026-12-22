@@ -1,0 +1,71 @@
+// MAIL-INBOX-LAYOUT-001 · EKODI-MAIL-HUB-UI-002 (2026-12-23 소유자 지시)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mailUserPage } from '../mail-user-page.js';
+import { mailAdminPage } from '../mail-admin-page.js';
+import { mailHubBar } from '../mail-hub-ui.js';
+import { mailReadFailure, mailReadStatus } from '../mail-control.js';
+import { listGoogleMailMessages } from '../mail-google-adapter.js';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+test('메일함: 상단 메일 쓰기, 제목만 있는 목록, 한 화면 높이 안에서 스크롤, 휴대폰은 화면 전환', async () => {
+  const html = await mailUserPage().text();
+  assert.ok(html.indexOf('id="writeBtn"') < html.indexOf('<main'), '메일 쓰기는 목록 위');
+  assert.match(html, /b\.textContent=m\.subject\|\|/);
+  assert.doesNotMatch(html, /className='snippet'/);
+  assert.match(html, /height:max\(420px,calc\(100dvh - var\(--mail-top/);
+  assert.match(html, /#list\{[^}]*overflow-y:auto/);
+  assert.match(html, /@media\(max-width:860px\)\{#tabs\{display:none!important\}#accountPick\{display:block/);
+});
+
+test('공통 머리글: 계정 표시는 한 곳, 메뉴 줄도 하나, 공통 머리글이 링크를 지우지 않는다', async () => {
+  const bar = mailHubBar('inbox');
+  assert.equal((bar.match(/id="mhubMe"/g) || []).length, 1);
+  assert.match(bar, /data-ekodi-page-account/);
+  assert.match(bar, /data-ekodi-keep-links/);
+  const admin = await mailAdminPage().text();
+  assert.match(admin, /<nav class="tabs" role="tablist"[^>]* hidden>/);
+  const contacts = read('my/contacts/index.html');
+  for (const html of [await mailUserPage().text(), admin, contacts]) {
+    assert.match(html, /<header class="mhub-head"><nav class="mhub"/);
+    assert.match(html, /<main class="[^"]*mhub-page/);
+    assert.equal((html.match(/<nav class="mhub"/g) || []).length, 1);
+  }
+  const labels = (h) => [...h.matchAll(/data-mhub="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(labels(contacts), labels(bar), '주소록 머리글 사본 = 공통 머리글');
+});
+
+test('Google 이 준 401/403 은 에코디 로그인 만료로 오해되지 않게 409 로 바꾼다', () => {
+  assert.equal(mailReadStatus({ status: 401 }), 409);
+  assert.equal(mailReadStatus({ status: 403 }), 409);
+  assert.equal(mailReadStatus({ status: 429 }), 429);
+  assert.equal(mailReadStatus({}), 502);
+});
+
+test('Gmail: 한 통이 실패해도 목록을 버리지 않고, 요청 한도(403 rateLimitExceeded)는 다시 시도한다', async () => {
+  const original = globalThis.fetch;
+  const reply = (status, data) => new Response(JSON.stringify(data), { status });
+  let listCalls = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/messages?')) return (listCalls += 1) === 1 ? reply(403, { error: { message: 'x', errors: [{ reason: 'rateLimitExceeded' }] } }) : reply(200, { messages: [{ id: 'a' }, { id: 'gone' }] });
+    if (u.includes('/gone')) return reply(404, { error: { message: 'Not Found' } });
+    return reply(200, { id: 'a', payload: { headers: [{ name: 'Subject', value: 'ok' }] } });
+  };
+  try {
+    const out = await listGoogleMailMessages('t');
+    assert.deepEqual(out.messages.map((m) => m.subject), ['ok']);
+    assert.equal(listCalls, 2);
+    globalThis.fetch = async () => reply(403, { error: { message: 'x', errors: [{ reason: 'rateLimitExceeded' }] } });
+    await assert.rejects(listGoogleMailMessages('t'), (e) => e.status === 429 && mailReadFailure(e).code === 'GMAIL_429');
+    globalThis.fetch = async () => reply(403, { error: { message: 'x', errors: [{ reason: 'insufficientPermissions' }] } });
+    await assert.rejects(listGoogleMailMessages('t'), (e) => e.status === 403);
+  } finally { globalThis.fetch = original; }
+});
+
+test('주소록만 연결된 계정은 관리 화면에서 「메일 읽기 권한 필요」로 보인다', async () => {
+  assert.match(await mailAdminPage().text(), /a\.connectionStatus==='connected'&&a\.readScope===false/);
+  assert.match(read('mail-control.js'), /readScope:hasGoogleReadScope\(byId\.get\(a\.id\)\)/);
+});
