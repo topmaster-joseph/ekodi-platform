@@ -76,3 +76,13 @@ test('경로와 인증 경계', async () => {
   headers.origin = 'https://ekodi.kr';
   assert.equal((await routePass(new Request(url, { method: 'POST', headers }), {})).status, 401);
 });
+
+test('gateway markers survive redirects, pages and authentication failures',async()=>{
+  for(const [path,status] of [['/pass',200],['/my/sales',200],['/travel',200],['/join',302],['/pass/app.js',200],['/pass/api',401]]){
+    const options=path.endsWith('/api')?{method:'POST',headers:{origin:'https://cgma.or.kr','content-type':'application/json'},body:'{}'}:{};
+    const r=await routePass(new Request('https://ekodi.kr/cgma'+path,options),{});
+    assert.equal(r.status,status);
+    assert.equal(r.headers.get('x-ekodi-route'),'cgma-my');
+    assert.match(r.headers.get('cache-control'),/no-store/);
+  }
+});
