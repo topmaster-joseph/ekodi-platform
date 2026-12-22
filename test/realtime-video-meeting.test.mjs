@@ -13,13 +13,13 @@ function d1() {
   for (const file of ['0083_realtime_communication_core.sql', '0084_realtime_media_fabric.sql', '0097_realtime_chat_participant_sources.sql', '202612140100_realtime_video_meetings.sql', '202612140300_realtime_meeting_waiting_room.sql']) db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
   return { raw: db, prepare(sql) { return { bind(...args) { const st = db.prepare(sql); return { first: async () => st.get(...args) ?? null, all: async () => ({ results: st.all(...args) }), run: async () => { st.run(...args); return { success: true }; } }; } }; } };
 }
-const USERS = { host: { email: 'pastor@ekodi.kr', role: 'owner' }, alice: { email: 'alice@example.test', role: '' }, bob: { email: 'bob@example.test', role: '' } };
+const USERS = { host: { email: 'pastor@ekodi.kr', role: 'owner' }, alice: { email: 'alice@example.test', role: '' }, bob: { email: 'bob@example.test', role: '' }, central: { email: 'central@example.test', role: 'owner', platformAdminRole: 'super_admin' }, roleOnly: { email: 'role@example.test', role: 'super_admin' } };
 let seq = 0;
 function harness() {
   const env = { DB: d1() };
   const ctx = {
     json: (request, env, data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } }),
-    entitlementFor: async request => { const who = USERS[(request.headers.get('authorization') || '').replace('Bearer ', '')]; return who ? { identity: { email: who.email }, role: who.role, tier: 'church' } : { identity: null, role: '' }; },
+    entitlementFor: async request => { const who = USERS[(request.headers.get('authorization') || '').replace('Bearer ', '')]; return who ? { identity: { email: who.email, ...(who.platformAdminRole ? {platformAdminRole:who.platformAdminRole}: {}) }, role: who.role, tier: 'church' } : { identity: null, role: '' }; },
     subjectOf: identity => `person:${identity.email}`,
     realtimeTenant, adminRoles: new Set(['owner', 'admin', 'tenant_admin', 'manager', 'operator']),
     evaluate: () => ({ allowed: true }), newId: prefix => `${prefix}_${(++seq).toString(16).padStart(8, '0')}`,
@@ -185,22 +185,38 @@ test('meeting page reuses the site sign-in (Supabase session in localStorage) wi
   assert.match(js, /if \(current !== tabToken\(\)\) return current;/, 'only the tab-owned token is refreshed here');
 });
 
-test('/meet/ hub lists every site entrance and open meetings for signed-in members only', async () => {
+test('/meet central hub hands off to existing admin; cross-site metadata requires verified platform super admin', async () => {
   const h = harness();
   assert.equal((await h.call('nobody', 'GET', '/open-all')).status, 401);
   const { data: { roomId } } = await h.call('host', 'POST', '', { tenant: 'church', title: '심야 나눔' });
   await h.call('host', 'POST', `/${roomId}/join`, {});
-  const all = await h.call('alice', 'GET', '/open-all');
-  assert.deepEqual(all.data.meetings.map(m => [m.tenant, m.title, m.participantCount]), [['ekodichurch', '심야 나눔', 1]]);
+  for (const user of ['alice','host','roleOnly']) {
+    const denied=await h.call(user,'GET','/open-all');
+    assert.equal(denied.status,403);
+    assert.deepEqual(denied.data,{ok:false,error:'platform_super_admin_required'});
+    assert.equal(JSON.stringify(denied.data).includes(roomId),false);
+  }
+  const all = await h.call('central', 'GET', '/open-all');
+  assert.equal(all.status,200);
+  assert.deepEqual(all.data,{ok:true,sites:[{tenant:'ekodichurch',openCount:1}],openCount:1});
+  assert.equal(JSON.stringify(all.data).includes('심야 나눔'),false);
+  assert.equal(JSON.stringify(all.data).includes(roomId),false);
+  // Storage failure is not a successful empty overview.
+  const prepare=h.env.DB.prepare;
+  h.env.DB.prepare=sql=>{if(sql.includes('GROUP BY m.tenant_id'))throw Error('unavailable');return prepare(sql);};
+  assert.equal((await h.call('central','GET','/open-all')).status,503);
+  h.env.DB.prepare=prepare;
+  // Existing tenant-specific meeting discovery and room links still work.
+  assert.equal((await h.call('alice','GET','/open?tenant=church')).data.meeting.roomId,roomId);
   assert.equal(meetSlugFor(realtimeTenant('church')), 'church');
   const response = meetHubPage(realtimeTenantList());
-  const html = await response.text();
-  assert.equal(response.headers.get('x-ekodi-route'), 'video-meeting-hub');
-  assert.match(html, /data-meet-hub="1"/);
-  assert.match(html, /href="\/meet\/church\/"/);
-  assert.equal((html.match(/data-meet-tenant=/g) || []).length, realtimeTenantList().length);
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get('location'),'https://ekodi.kr/admin/services/engine-common?service=meet');
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(await response.text(),'');
   const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
-  assert.match(router, /if\(url\.pathname==='\/meet\/'\)return meetHubPage\(realtimeTenantList\(\)\)/);
+  assert.match(router, /if\(url\.pathname==='\/meet\/'\)return meetHubPage\(\)/);
+  assert.match(router, /return tenantMeetPage\(meetTenant,meetSlug\)/);
 });
 
 test('host denies a waiting participant, or turns the waiting room off to admit everyone', async () => {

@@ -183,15 +183,21 @@ export async function handleRealtimeMeeting(request, env, url, input, ctx) {
     return reply({ ok: true, meeting: { roomId: row.room_id, title: row.title || '영상모임', createdAt: row.created_at, locked: Boolean(row.locked), participantCount: Number(count?.n || 0) } });
   }
 
-  // /meet/ hub: which EKODI sites have a meeting open right now. Signed-in members only,
-  // because meeting titles are not public content.
+  // Central cross-site overview is a platform control-plane operation, never a tenant member privilege.
   if (url.pathname === `${PREFIX}/open-all` && request.method === 'GET') {
     const access = await entitlementFor(request, env, 'ekodichurch');
     if (!access.identity) return reply({ ok: false, error: 'authentication_required' }, 401);
-    const rows = await env.DB.prepare(`SELECT m.room_id,m.tenant_id,m.title,m.locked,m.created_at,(SELECT COUNT(*) FROM realtime_meeting_participants p WHERE p.room_id=m.room_id AND p.removed_at IS NULL AND p.left_at IS NULL AND p.last_seen_at>?) n FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.ended_at IS NULL AND r.status='live' ORDER BY m.created_at DESC LIMIT 50`).bind(activeSince()).all().catch(() => ({ results: [] }));
-    const known = new Map(realtimeTenantList().map(t => [t.apiTenant, t]));
-    const meetings = (rows.results || []).filter(r => known.has(r.tenant_id)).map(r => ({ tenant: r.tenant_id, roomId: r.room_id, title: r.title || '영상모임', locked: Boolean(r.locked), participantCount: Number(r.n || 0), createdAt: r.created_at }));
-    return reply({ ok: true, meetings });
+    // Only the server-verified central admin session grants this marker. Tenant roles, emails,
+    // request-body role strings, ordinary login and site ownership do not grant global visibility.
+    if (access.identity.platformAdminRole !== 'super_admin') return reply({ ok: false, error: 'platform_super_admin_required' }, 403);
+    // Query only per-site counts; no title, room ID, or participant identity
+    // is needed for the platform overview. Real records remain site-scoped.
+    let rows;
+    try { rows = await env.DB.prepare(`SELECT m.tenant_id,COUNT(*) n FROM realtime_meetings m JOIN realtime_rooms r ON r.id=m.room_id WHERE m.ended_at IS NULL AND r.status=? GROUP BY m.tenant_id`).bind('live').all(); } catch { rows = null; }
+    if (!rows || !Array.isArray(rows.results)) return reply({ ok: false, error: 'meeting_overview_unavailable' }, 503);
+    const known = new Set(realtimeTenantList().map(t => t.apiTenant));
+    const sites = rows.results.filter(r => known.has(r.tenant_id)).map(r => ({ tenant: r.tenant_id, openCount: Number(r.n || 0) }));
+    return reply({ ok: true, sites, openCount: sites.reduce((sum, row) => sum + row.openCount, 0) });
   }
 
   if (url.pathname === PREFIX && request.method === 'POST') {

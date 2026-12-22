@@ -39,7 +39,7 @@ const KEY_FUNCTION = Object.freeze({
   // 채널·소식
   publishing: 'channels', sosik: 'channels', mail: 'channels', reviews: 'channels', channels: 'channels', notices: 'channels',
   // AI 기능
-  marketing: 'ai', growth: 'ai',
+  marketing: 'ai', growth: 'ai', meet: 'ai', meetings: 'ai', minutes: 'ai', 'meeting-minutes': 'ai',
   // 재무·문서
   finance: 'finance', ledger: 'finance', accounting: 'finance', offerings: 'finance', banking: 'finance', receipts: 'finance',
   budget: 'finance', edocs: 'finance', documents: 'finance', bylaws: 'finance', 'ip-archive': 'finance',
@@ -50,6 +50,7 @@ const KEY_FUNCTION = Object.freeze({
 
 // 같은 기능의 최고관리자 공통설정 화면(admin-menu-registry.js 의 화면 id). 없으면 짝 링크를 달지 않는다.
 const KEY_COMMON_SECTION = Object.freeze({
+  meet: 'engine-common', meetings: 'engine-common', minutes: 'engine-common', 'meeting-minutes': 'engine-common',
   marketing: 'promotion-autopost', growth: 'promotion-autopost', publishing: 'promotion-channels', channels: 'promotion-channels',
   checkin: 'participation', attendance: 'participation', finance: 'finance', languages: 'language-status', design: 'public-site-controls',
   chrome: 'public-site-controls', status: 'site-health',

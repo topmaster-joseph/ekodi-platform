@@ -79,7 +79,7 @@ import { isLearningPath, learningPage, learningScript, learningStyles } from './
 import { isEducatorReviewPath, educatorReviewPage, educatorReviewScript } from './educator-review-page.js';
 import { decorateDiscoveryResponse } from './discovery-layer.js';
 import { ensureSiteDiscoveryHead } from './site-discovery-head.js';
-import { realtimeTenant, realtimeTenantAdminFromPath, realtimeTenantFromPath, realtimeTenantList } from './realtime-tenant-registry.js';
+import { realtimeTenant, realtimeTenantAdminFromPath, realtimeTenantFromPath } from './realtime-tenant-registry.js';
 import { managementCameraPage, tenantLivePage } from './tenant-live-page.js';
 import { meetHubPage, meetPathSlug, tenantMeetPage } from './tenant-meet-page.js';
 import { churchLiveCss, churchLiveScript } from './tenant-live-church-shell.js';
@@ -659,7 +659,7 @@ async function routePlatform(request,env,ctx){
       }
       // 실시간 영상채팅(영상모임): /meet/<site>/ — separate from Live broadcasts.
       if(url.pathname==='/meet'){const target=new URL(request.url);target.pathname='/meet/';return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'video-meeting-slash'}})}
-      if(url.pathname==='/meet/')return meetHubPage(realtimeTenantList());
+      if(url.pathname==='/meet/')return meetHubPage();
       if(url.pathname.startsWith('/meet/')){
         const meetSlug=meetPathSlug(url.pathname),meetTenant=meetSlug?realtimeTenant(meetSlug):null;
         if(meetTenant){
