@@ -74,15 +74,18 @@ export function parseOrderDocHtml(html,base){
 }
 // Fetch both originals (short timeout, edge-cached ~60s). Any failure keeps the built-in sheet.
 // 2026-12-21: 소유자가 식탁나눔 순서를 바꿨지만 구글 원본은 이 작업 계정에 편집 권한이 없다(읽기 전용).
-// 원본이 같은 내용으로 고쳐질 때까지 웹은 이 파일의 순서를 쓴다 — 옛 원본이 새 순서를 덮지 않게.
-// 2026-12-22: 예배 순서지도 같은 이유(원본 편집 권한 거부)로 고정. 원본을 고치면 아래 목록에서 빼면 다시 연동된다.
-export const ORDER_DOC_LOCKED=Object.freeze(new Set(['order-worship','order-meal']));
+// 2026-12-22 소유자 지시(원본과 연동): 고정 대신 자동 연동. 원본에 아래 옛 문구가 하나라도 남아 있으면
+// 옛 원본으로 보고 이 파일의 순서를 쓰고, 원본에서 모두 고쳐지면 배포 없이 원본을 그대로 따라간다.
+export const ORDER_DOC_STALE=Object.freeze({
+ 'order-worship':Object.freeze(['ㅇㅇㅇ','(담당자)','사도신경','성탄 감사 봉헌']),
+ 'order-meal':Object.freeze(['(담당자)','젠가','성탄 기쁨 나눔','마침 기도','게임 · 다과 · 샐러드 · 선물'])
+});
+export const isStaleOrderDoc=sheet=>(ORDER_DOC_STALE[sheet?.id]||[]).some(t=>JSON.stringify([sheet.info,sheet.rows]).includes(t));
 export async function loadOrderSheets(fetchImpl=fetch){
  return Promise.all(ORDER_SHEETS.map(async base=>{
-  if(ORDER_DOC_LOCKED.has(base.id))return base;
   try{const r=await fetchImpl('https://docs.google.com/document/d/'+ORDER_DOCS[base.id]+'/export?format=html',{redirect:'manual',signal:AbortSignal.timeout(3500),cf:{cacheTtl:60,cacheEverything:true}});
    if(r.status!==200||!/text\/html/i.test(r.headers.get('content-type')||''))return base;
-   return parseOrderDocHtml(await r.text(),base)||base;}catch{return base;}
+   const parsed=parseOrderDocHtml(await r.text(),base);return parsed&&!isStaleOrderDoc(parsed)?parsed:base;}catch{return base;}
  }));
 }
 // 2026-12-21: 「제목 — 설명」은 설명을 다음 줄로, 정보의 「 / 」는 줄을 나눠 휴대폰에서도 읽기 쉽게.
@@ -96,7 +99,7 @@ function sheet(s){
   ((s.confession||[]).length?'<section class="christmas-order-confession"><h4>함께 드리는 성탄의 고백</h4><ol>'+s.confession.map(([w,l])=>'<li class="'+(w==='인도'||w==='인도자'?'lead':'all')+'"><b>'+esc(w)+'</b> '+esc(l)+'</li>').join('')+'</ol></section>':'')+
   '<ul class="christmas-order-notes">'+s.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul><p class="christmas-order-foot">'+esc(s.foot)+'</p>'+renderOrderWord(s.id)+
   '<div class="christmas-order-actions"><button type="button" class="button primary" data-christmas-print="'+esc(s.id)+'">이 순서지 인쇄</button><button type="button" class="button secondary" data-christmas-live-open="'+esc(s.id)+'">라이브 방송 보기</button><a class="button secondary" href="/live/church/" target="_blank" rel="noopener">새 창에서 방송 보기</a>'+
-  (ORDER_DOC_LOCKED.has(s.id)?'':'<a class="button secondary" data-christmas-order-admin hidden href="https://docs.google.com/document/d/'+ORDER_DOCS[s.id]+'/edit" target="_blank" rel="noopener">원본 수정 (구글 문서)</a>')+'</div>'+
+  '<a class="button secondary" data-christmas-order-admin hidden href="https://docs.google.com/document/d/'+ORDER_DOCS[s.id]+'/edit" target="_blank" rel="noopener">원본 수정 (구글 문서)</a></div>'+
   '<div class="christmas-order-live" data-christmas-live="'+esc(s.id)+'" hidden><p>에코디 라이브 방송 — 방송 시간이 아니면 대기 화면이 보입니다.</p></div></article>';
 }
 export function renderOrderSheets(english=false,sheets=ORDER_SHEETS){

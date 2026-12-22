@@ -364,3 +364,21 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
 /* 2026-12-21: 순서 내용 「제목 — 설명」 줄바꿈 */
 .christmas-page .christmas-order-detail{display:block;font-size:.86em;color:#5b625e;margin-top:.1rem}
 .christmas-page .christmas-order-table td:last-child{word-break:keep-all}
+
+/* 성탄메시지 — super-admin-only tab, linked to the private Google original */
+.christmas-page .christmas-tabs a[hidden],.christmas-page .christmas-message-panel [hidden]{display:none!important}
+.christmas-page .christmas-tabs a[data-christmas-tab="christmas-message"]{--tab:#5a4a8a;--tint:#f0edf8}
+.christmas-page .christmas-message-body{max-width:760px;margin:0 auto 1rem;padding:1.3rem 1.3rem 1.1rem;background:#fff;border:1px solid var(--line);border-radius:14px;color:#1d2a24;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
+.christmas-page .christmas-message-body h3{margin:0 0 .3rem;font-size:1.3rem;color:#1c3a2e}
+.christmas-page .christmas-message-body h4{margin:1.2rem 0 .35rem;padding-top:.7rem;border-top:1px solid var(--line);font-size:1.05rem;color:#7a5c2e}
+.christmas-page .christmas-message-body p{margin:.35rem 0}
+.christmas-page .christmas-message-body p.point{margin-top:.8rem;font-weight:700;color:#1c3a2e}
+.christmas-page .christmas-message-body ul{margin:0;padding-left:1.15rem}
+.christmas-page .christmas-message-panel .christmas-order-actions{justify-content:center}
+@media print{
+ html[data-christmas-print="christmas-message"] body *:not(:has(#christmas-message-body)):not(#christmas-message-body):not(#christmas-message-body *){display:none!important}
+ html[data-christmas-print="christmas-message"] body *:has(#christmas-message-body){margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;display:block!important;max-width:none!important;min-height:0!important}
+ html[data-christmas-print="christmas-message"] .christmas-message-body{max-width:none!important;border:0!important;padding:0!important;font-size:11pt;line-height:1.5}
+ html[data-christmas-print="christmas-message"] #christmas-message{outline:0!important}
+ html[data-christmas-print="christmas-message"] .christmas-message-body h4{margin-top:.7rem;padding-top:.45rem}
+}

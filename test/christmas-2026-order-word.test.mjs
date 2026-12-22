@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {renderOrderSheets} from '../christmas-2026-order-sheets.js';
 import {ORDER_WORD,renderOrderWord} from '../christmas-2026-order-word.js';
-test('worship order sheet carries Scripture (개역한글), hymns and the message outline; meal sheet does not',()=>{
+test('worship order sheet carries Scripture (개역한글), and hymns only (message moved to the admin tab 2026-12-22); meal sheet has neither',()=>{
  const html=renderOrderSheets(false);
  const worship=html.slice(html.indexOf('id="order-worship"'),html.indexOf('id="order-meal"'));
  assert.match(worship,/class="christmas-order-word"/);
  assert.match(worship,/이사야 9:2, 6/);assert.match(worship,/누가복음 2:8–14/);
  assert.match(worship,/구주가 나셨으니 곧 그리스도 주시니라/);
- assert.match(worship,/새찬송가 115장/);assert.match(worship,/오늘의 시대 앞에서/);assert.match(worship,/묵상 질문/);assert.match(worship,/이번 주 실천/);
+ assert.match(worship,/새찬송가 115장/);assert.doesNotMatch(worship,/오늘의 시대 앞에서|묵상 질문|이번 주 실천|christmas-order-thesis/);assert.equal(ORDER_WORD['order-worship'].message,undefined);
  assert.doesNotMatch(html.slice(html.indexOf('id="order-meal"')),/christmas-order-word/);
  assert.equal(renderOrderWord('order-meal'),'');
 });
