@@ -1,4 +1,4 @@
-import { canonicalDriveStatus, upsertCanonicalGoogleDoc, exportCanonicalGoogleDoc, deleteCanonicalDriveFile, readCanonicalDriveFile, readCanonicalDriveMetadata, verifyCanonicalBackupDriveAcl, writeCanonicalDriveFile, writeCanonicalDriveStream } from './canonical-drive-writer.js';
+import { canonicalDriveStatus, upsertCanonicalGoogleDoc, exportCanonicalGoogleDoc, ensureCanonicalGoogleDoc, deleteCanonicalDriveFile, readCanonicalDriveFile, readCanonicalDriveMetadata, verifyCanonicalBackupDriveAcl, writeCanonicalDriveFile, writeCanonicalDriveStream } from './canonical-drive-writer.js';
 
 const STORAGE_PREFIX = '/api/storage/v1';
 // The storage control plane is reached privately through the STORAGE service
@@ -309,14 +309,16 @@ export async function handleStorageGateway(request, env = {}) {
     }
   }
 
-  if (request.method === 'POST' && (url.pathname === `${STORAGE_PREFIX}/docs/upsert` || url.pathname === `${STORAGE_PREFIX}/docs/export`)) {
+  if (request.method === 'POST' && (url.pathname === `${STORAGE_PREFIX}/docs/upsert` || url.pathname === `${STORAGE_PREFIX}/docs/export` || url.pathname === `${STORAGE_PREFIX}/docs/ensure`)) {
     let body;
     try { body = await request.json(); }
     catch { return json({ error: 'JSON 요청이 필요합니다.', code: 'STORAGE_INVALID_JSON' }, 400); }
     try {
       const result = url.pathname.endsWith('/upsert')
         ? await upsertCanonicalGoogleDoc(env, { storageRoute: body?.storageRoute, title: body?.title, text: body?.text, fileId: body?.fileId, recordType: body?.recordType, sourceModuleId: body?.sourceModuleId, subfolderPath: body?.subfolderPath })
-        : await exportCanonicalGoogleDoc(env, body?.fileId);
+        : url.pathname.endsWith('/ensure')
+          ? await ensureCanonicalGoogleDoc(env, { storageRoute: body?.storageRoute, title: body?.title, text: body?.text, recordType: body?.recordType, sourceModuleId: body?.sourceModuleId, subfolderPath: body?.subfolderPath })
+          : await exportCanonicalGoogleDoc(env, body?.fileId);
       return json({ ok: true, ...result }, 200);
     } catch (error) {
       const message = String(error?.message || 'STORAGE_ERROR');
