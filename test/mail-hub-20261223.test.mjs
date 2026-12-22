@@ -55,7 +55,7 @@ test('mail read failures explain the cause instead of a bare "could not load"', 
 });
 
 test('one shared header on inbox, mail admin and contacts, in the mail-admin palette', async () => {
-  assert.deepEqual(MAIL_HUB_LINKS.map((l) => l.href), ['/mail/', '/my/contacts/', '/mail/admin#docs', '/mail/admin#setup', '/mail/admin#accounts']);
+  assert.deepEqual(MAIL_HUB_LINKS.map((l) => l.href), ['/mail/', '/mail/contacts/', '/mail/admin#docs', '/mail/admin#setup', '/mail/admin#accounts']);
   assert.match(mailHubBar('inbox'), /data-mhub="inbox" aria-current="page">메일함</);
   const { mailUserPage } = await import('../mail-user-page.js');
   const { mailAdminPage } = await import('../mail-admin-page.js');
@@ -98,4 +98,21 @@ test('inline scripts of both mail pages still parse', async () => {
       assert.equal(r.status, 0, r.stderr);
     }
   }
+});
+
+// EKODI-MAIL-HUB-CONTACTS-PATH-001 (2026-12-23): 주소록은 ekodi.kr/mail/contacts/ (하위도메인 없이 경로로 통일).
+test('contacts live under ekodi.kr/mail/contacts/; the old /my/contacts/ address moves there with its query', async () => {
+  const { default: platformEntry } = await import('../platform-router-entry-worker.js');
+  const moved = await platformEntry.fetch(new Request('https://ekodi.kr/my/contacts/?google=connected'), { ENVIRONMENT: 'test' }, {});
+  assert.equal(moved.status, 308);
+  assert.equal(moved.headers.get('location'), 'https://ekodi.kr/mail/contacts/?google=connected');
+  let seen = '';
+  const env = { ENVIRONMENT: 'test', MY: { fetch: async (req) => { seen = new URL(req.url).pathname; return new Response('<!doctype html>주소록', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }); } } };
+  const page = await platformEntry.fetch(new Request('https://ekodi.kr/mail/contacts/'), env, {});
+  assert.equal(page.status, 200);
+  assert.equal(seen, '/my/contacts/');
+  assert.equal(page.headers.get('x-ekodi-route'), 'mail-contacts');
+  assert.equal(MAIL_HUB_LINKS.find((l) => l.key === 'contacts').href, '/mail/contacts/');
+  assert.match(read('my/contacts/index.html'), /href="\/mail\/contacts\/" target="_top" data-mhub="contacts"/);
+  for (const file of ['ekodi-contacts.js', 'ekodi-user-command.js', 'mail-control.js', 'admin-module-workbench.js']) assert.doesNotMatch(read(file), /ekodi\.kr\/my\/contacts|'\/my\/contacts\/[#']/, file);
 });

@@ -94,7 +94,7 @@ test('contacts consent reuses the EKODI Mail Google client with only the contact
   assert.match(control, /\['read','send','read_send','contacts'\]/);
   assert.match(control, /if\(capability!=='contacts'\)await env\.DB\.prepare\("UPDATE mail_accounts SET connection_status='pending_oauth'/);
   assert.match(control, /stateRow\.capability==='contacts'&&!hasGoogleContactsScope\(scopes\)/);
-  assert.match(control, /new URL\('https:\/\/ekodi\.kr\/my\/contacts\/'\)/);
+  assert.match(control, /new URL\('https:\/\/ekodi\.kr\/mail\/contacts\/'\)/); // 2026-12-23 주소록 경로 이동
   assert.match(control, /if\(back!=='contacts'\)return callbackHtml\(message,ok\)/);
   const api = read('api-worker.js');
   assert.match(api, /handleContacts\(request, env\)/);
@@ -170,7 +170,7 @@ test('daily 08:00 KST reminder pushes once per event occurrence to the operator 
   await runContactsSchedule(env, { now: at, push });
   assert.equal(sent.length, 1);
   assert.match(sent[0].body, /박은희 결혼기념일 21주년 D-3/);
-  assert.equal(sent[0].targetPath, '/my/contacts/#upcoming');
+  assert.equal(sent[0].targetPath, '/mail/contacts/#upcoming');
   assert.equal(sent[0].operatorEmail, 'topmaster.joseph@gmail.com');
   const noon = new Date('2026-12-11T03:03:00Z');
   await runContactsSchedule(env, { now: noon, push });
@@ -305,7 +305,7 @@ test('care notes: targets by group, days since last contact, prayer kept separat
   env.DB.raw.prepare('UPDATE contacts_book_owners SET last_pull_at=?').run(now.toISOString());
   await runContactsSchedule(env, { now, push });
   await runContactsSchedule(env, { now, push });
-  const care = sent.filter(m => m.targetPath === '/my/contacts/#care');
+  const care = sent.filter(m => m.targetPath === '/mail/contacts/#care');
   assert.equal(care.length, 1);
   assert.match(care[0].title, /이번 주 연락할 분 1명/);
   assert.match(care[0].body, /교회\.이성도\(134일\)/);

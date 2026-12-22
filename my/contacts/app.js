@@ -123,7 +123,7 @@ async function loadSetup(){
     return null;
   }
 }
-function switchUrl(){const u=new URL('https://ekodi.kr/auth/?site=my&select_account=1');u.searchParams.set('return_to','https://ekodi.kr/my/contacts/#google');return u.toString()}
+function switchUrl(){const u=new URL('https://ekodi.kr/auth/?site=my&select_account=1');u.searchParams.set('return_to','https://ekodi.kr/mail/contacts/#google');return u.toString()}
 $('gSave').addEventListener('click',async()=>{
   const v=$('gSecret').value.trim();
   if(!/^GOCSPX-[A-Za-z0-9_-]{20,64}$/.test(v)){status('gSetupState','GOCSPX-로 시작하는 값을 그대로 붙여넣어 주세요.','err');return}
