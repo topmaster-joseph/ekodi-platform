@@ -4,7 +4,7 @@
 <section class="tv-hero"><p class="tv-eyebrow">EKODI TRAVEL</p><h1 data-tv-t="title">함께 떠나고, 함께 맞이하는 여행</h1><p data-tv-t="lead">에코디교회·에코디선교회가 함께 준비하는 선교여행과 탐방을 한곳에서 보고, 의견을 나누고, 참여합니다.</p></section>
 <nav class="tv-filter" aria-label="기관" data-tv-orgs></nav>
 <section class="tv-list" data-tv-list aria-live="polite"><p class="tv-muted" data-tv-t="loading">여행 정보를 불러오는 중입니다.</p></section>
-<section class="tv-card tv-coming"><h2 data-tv-t="inboundTitle">청계면으로 오는 여행</h2><p data-tv-t="inboundBody">후쿠오카 등 협력 교회와 유학생이 청계면을 찾아올 때 숙박·식사·지역 상점과 연결하는 맞이 프로그램을 준비하고 있습니다.</p></section>
+<section class="tv-card tv-coming"><h2 data-tv-t="inboundTitle">청계면으로 오는 여행</h2><p data-tv-t="inboundBody">후쿠오카 등 협력 교회와 유학생이 청계면을 찾아올 때 숙박·식사·지역 상점과 연결하는 맞이 프로그램을 준비하고 있습니다.</p><a class="tv-open" href="/travel/muan" data-tv-t="muan">무안 반값여행 안내 · 청계패스 →</a></section>
 <section class="tv-note"><h2 data-tv-t="noteTitle">에코디여행 이용 원칙</h2><p data-tv-t="note">에코디여행은 여행사가 아니라 교회·선교회 활동을 위한 계획·소통·협업 공간입니다. 이 사이트에서는 여행 상품을 판매하거나 대금을 받지 않습니다. 항공·숙박은 각 공식 예약처 또는 관광진흥법에 따라 등록된 여행사를 이용합니다.</p></section>
 </main>
 <footer class="tv-foot"><p>에코디여행 · ekodi.kr/travel · <a href="/mission">에코디선교회</a> · <a href="/church">에코디교회</a></p></footer></body></html>

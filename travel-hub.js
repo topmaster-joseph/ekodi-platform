@@ -43,8 +43,8 @@ export async function routeTravel(request,env,{json,withHeaders},{fetchImpl=fetc
     if(!result.ok&&result.unavailable)return send({ok:true,source:'bundled-seed',org:org||null,orgs:TRAVEL_ORGS,trips:decorate(filterByOrg(travelSeedTrips(),org))});
     return send({ok:false,error:'travel_unavailable'},503);
   }
-  if(p==='/travel'||p==='/travel/'){
-    const target=new URL(request.url);target.pathname='/ekodi-travel.page';target.search='';
+  if(p==='/travel'||p==='/travel/'||p==='/travel/muan'){
+    const target=new URL(request.url);target.pathname=p==='/travel/muan'?'/ekodi-travel-muan.page':'/ekodi-travel.page';target.search='';
     const asset=await env.ASSETS.fetch(new Request(target.toString(),request));
     if(!asset.ok)return withHeaders(env,new Response('Not Found',{status:404,headers:{'content-type':'text/plain; charset=utf-8'}}),'travel-missing');
     const headers=new Headers(asset.headers);headers.set('content-type','text/html; charset=utf-8');headers.set('cache-control','no-store');headers.delete('content-length');
