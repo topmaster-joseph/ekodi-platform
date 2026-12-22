@@ -649,6 +649,10 @@ async function routePlatform(request,env,ctx){
       if(url.pathname==='/tenant-live-church.css')return churchLiveCss();
       if(url.pathname==='/tenant-live-church.js')return churchLiveScript();
       const cameraPair=url.pathname.match(/^\/live\/c\/([A-Za-z0-9_-]{8,80})\/?$/);if(cameraPair)return managementCameraPage(cameraPair[1]);
+      // EKODI-MAIL-HUB-CONTACTS-PATH-001 (2026-12-23): 주소록은 최고관리자 전용 업무함 아래(ekodi.kr/mail/contacts/)로.
+      // 화면·자산은 My EKODI 워커의 /my/contacts 그대로 쓰고, 옛 주소(/my/contacts/)는 새 주소로 넘긴다(검색어·#위치 유지).
+      if(url.pathname==='/my/contacts'||url.pathname==='/my/contacts/'||url.pathname==='/my/contacts/index.html'){const target=new URL(request.url);target.pathname='/mail/contacts/';return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'mail-contacts-moved'}})}
+      if(url.pathname==='/mail/contacts'||url.pathname==='/mail/contacts/'){if(!env?.MY?.fetch)return new Response('My EKODI unavailable',{status:503,headers:{'cache-control':'no-store'}});const inner=new URL(request.url);inner.pathname='/my/contacts/';const page=await env.MY.fetch(new Request(inner.toString(),request));const headers=new Headers(page.headers);headers.set('cache-control','no-store');headers.set('x-ekodi-route','mail-contacts');return new Response(page.body,{status:page.status,statusText:page.statusText,headers})}
       // Short, memorable entry to the SMS trigger + EKODI SMS app download. Never a workspace slug.
       if(url.pathname==='/sms'||url.pathname.startsWith('/sms/')){const target=new URL(request.url);target.pathname='/my'+(url.pathname==='/sms'?'/sms/':url.pathname);return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'sms-short-alias'}})}
       if(url.pathname==='/live'){const target=new URL(request.url);target.pathname='/live/';return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'live-canonical-slash'}})}

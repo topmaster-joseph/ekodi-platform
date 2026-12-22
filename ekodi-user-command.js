@@ -16,7 +16,7 @@ export const USER_CAPABILITIES = Object.freeze(['contacts:read', 'contacts:creat
 const FIRST_PARTY_ONLY = new Set(['delegation:manage', 'rules:manage']);
 export const PLANNED_SERVICES = Object.freeze(['일정', '이메일', '문서', '교회', '선교회', '교육', '학습', '경영', '비즈', '인쇄', '몰', '사이트 관리', '자동화']);
 const LOGIN_URL = 'https://ekodi.kr/my/';
-const DELEGATION_URL = 'https://ekodi.kr/my/contacts/';
+const DELEGATION_URL = 'https://ekodi.kr/mail/contacts/';
 
 const headers = () => ({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: headers() });

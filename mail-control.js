@@ -198,7 +198,7 @@ export async function googleAccessForAccount(env, db, account){
 // EKODI-CONTACTS-BOOK-001: 주소록 권한 연결은 에코디 주소록 화면으로 돌아간다.
 function oauthReturn(message,ok=false,back='mail'){
   if(back!=='contacts')return callbackHtml(message,ok);
-  const target=new URL('https://ekodi.kr/my/contacts/');target.searchParams.set(ok?'google':'contacts_error',ok?'connected':String(message).slice(0,400));
+  const target=new URL('https://ekodi.kr/mail/contacts/');target.searchParams.set(ok?'google':'contacts_error',ok?'connected':String(message).slice(0,400));
   return new Response(null,{status:303,headers:{location:target.toString(),'cache-control':'no-store','x-frame-options':'DENY','referrer-policy':'no-referrer'}});
 }
 function callbackHtml(message,ok=false){const target=new URL('https://ekodi.kr/mail/admin');if(!ok)target.searchParams.set('mail_error',String(message).slice(0,400));target.hash='accounts';return new Response(null,{status:303,headers:{location:target.toString(),'cache-control':'no-store','x-frame-options':'DENY','referrer-policy':'no-referrer'}})}
