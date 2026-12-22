@@ -1,4 +1,5 @@
 import { resolveWorkspacePrincipal } from './ekodi-principal.js';
+import { accessActionForMethod, accessMatrixDecision } from './access-matrix-core.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminCan } from './tenant-admin-policy.js';
 
 const WORKSPACE_PREFIX='/api/confirmations';
@@ -185,6 +186,8 @@ async function workspaceScope(request,env){
   if(access.subject?.type!=='tenant')return {response:json({error:'운영공간 문맥이 필요합니다.',code:'TENANT_CONTEXT_REQUIRED'},403)};
   if(!tenantAdminCan(access.principal.role,TENANT_ADMIN_CAPABILITIES.confirmations))return {response:json({error:'지급·수령 확인 관리 권한이 없습니다.',code:'CONFIRMATION_FORBIDDEN'},403)};
   const tenant=await workspaceBySlug(env,access.subject.key);if(!tenant||tenant.status!=='active')return {response:json({error:'운영공간을 찾을 수 없습니다.',code:'TENANT_NOT_FOUND'},404)};
+  const matrix=await accessMatrixDecision(env,{site:tenant.slug,item:'confirmations',email:access.principal.email,action:/\/cancel\/?$/.test(new URL(request.url).pathname)?'delete':accessActionForMethod(request.method)});
+  if(!matrix.allowed)return {response:json({error:'접근권한 표에서 허용되지 않은 작업입니다.',code:matrix.code},matrix.status)};
   return {scope:{workspaceId:String(tenant.id),workspaceSlug:tenant.slug},actor:access.principal.email||access.principal.id};
 }
 function adminScope(session){if(String(session?.role||'')!=='super_admin')return null;return {workspaceId:null,workspaceSlug:''}}

@@ -298,7 +298,7 @@ export async function handleWorkspaceDocuments(request, env, options = {}) {
   try {
     if (!['GET', 'HEAD'].includes(method) && !sameOriginWrite(request)) return fail('ORIGIN_FORBIDDEN', '허용되지 않은 요청 출처입니다.', 403);
     const resolve = options.resolveAuthority || resolveTenantAccessAuthority;
-    const authority = await resolve(request, env, { tenantSlug: tenant });
+    const authority = await resolve(request, env, { tenantSlug: tenant, accessItem: 'documents', accessAction: parts[2] === 'archive' ? 'delete' : undefined });
     if (!authority?.ok) {
       const status = authority?.status === 401 ? 401 : (authority?.status === 404 ? 404 : 403);
       return fail(status === 401 ? 'ADMIN_LOGIN_REQUIRED' : 'ADMIN_FORBIDDEN', status === 401 ? '관리자 로그인이 필요합니다.' : '이 사이트 문서함 권한이 없습니다.', status);

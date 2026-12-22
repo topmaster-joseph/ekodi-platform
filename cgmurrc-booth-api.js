@@ -161,7 +161,7 @@ async function memberWrite(request,env,member,now){
 
 // ---------- administrator ----------
 async function adminAuthority(request,env,resolveAuthority){
-  const authority=await resolveAuthority(request,env,{tenantSlug:BOOTH_TENANT});
+  const authority=await resolveAuthority(request,env,{tenantSlug:BOOTH_TENANT,accessItem:'booths'});
   if(!authority?.ok){
     const status=authority?.status===401?401:403;
     return {error:fail(status===401?'ADMIN_LOGIN_REQUIRED':'ADMIN_FORBIDDEN',

@@ -2,6 +2,7 @@ import './platform-maturity-admin.js';
 import './domain-control-admin.js';
 import './homepage-subscriptions-admin.js';
 import './participation-admin.js';
+import './admin-access-matrix.js';
 import './admin-menu-templates.js';
 import './admin-governance-policy.js';
 import './admin-service-handoffs.js';
@@ -50,7 +51,7 @@ export const ADMIN_MENUS = Object.freeze([
   { id: 'infra', group: 'ops', labels: { ko: '실행 인프라', en: 'Execution Infrastructure' }, sections: ['devices', 'pos-agent'] },
   { id: 'design', group: 'settings', labels: { ko: '디자인·언어', en: 'Design & Language' }, sections: ['public-site-controls', 'language-status'] },
   { id: 'integrations', group: 'settings', labels: { ko: '연동·저장소', en: 'Integrations & Storage' }, sections: ['ai-module-spec', 'storage'] },
-  { id: 'identity', group: 'accounts', labels: { ko: '계정·권한', en: 'Accounts & Access' }, sections: ['users-access', 'admins'] },
+  { id: 'identity', group: 'accounts', labels: { ko: '계정·권한', en: 'Accounts & Access' }, sections: ['users-access', 'access-matrix', 'admins'] },
   { id: 'security', group: 'accounts', labels: { ko: '보안·감사', en: 'Security & Audit' }, sections: ['security', 'audit-records'] },
   { id: 'social-accounts', group: 'accounts', labels: { ko: '외부 채널 계정', en: 'External Channel Accounts' }, sections: ['social-accounts'] },
   // ADMIN-SITE-FUNCTION-HUB-001: 사이트별 기능 2차 = 기능 분류. 누르면 사이트 선택 상자로 사이트를 고르고,
@@ -113,6 +114,8 @@ export const ADMIN_MENU_REGISTRY = Object.freeze([
   { id: 'sites-independent', group: 'sites', icon: 'D', delegateSection: 'campus', siteRelation: 'independent', labels: { ko: '독립 사이트', en: 'Independent Sites' }, internal: true },
 
   { id: 'users-access', group: 'accounts', icon: 'U', delegateSection: 'clients', labels: { ko: '전체 사용자·접근', en: 'All Users & Access' }, risk: 'high' },
+  // EKODI-ACCESS-MATRIX-001: 사이트별 읽기·수정·삭제·결제 체크표. 확인창·변경 기록·되돌리기를 화면과 서버가 직접 갖고 있어 공통 위험 확인창은 겹쳐 쓰지 않는다.
+  { id: 'access-matrix', group: 'accounts', icon: '✓', labels: { ko: '접근권한', en: 'Access Permissions' }, superAdminOnly: true },
   { id: 'security', group: 'accounts', icon: 'S', labels: { ko: '보안·인증 기록', en: 'Security & Identity Records' }, risk: 'high' },
   { id: 'admins', group: 'accounts', icon: '♙', labels: { ko: '관리자 계정·권한', en: 'Administrator Accounts & Access' }, risk: 'high', superAdminOnly: true },
   { id: 'social-accounts', group: 'accounts', icon: '↗', labels: { ko: '소셜계정 연결 현황', en: 'Social Account Connections' }, superAdminOnly: true },
@@ -208,7 +211,7 @@ const ADMIN_MENU_SECTION_CATEGORY = Object.freeze({
   'engine-all':'catalog','engine-core':'catalog','engine-common':'catalog','engine-operations':'catalog','engine-professional':'catalog','engine-ai':'catalog','engine-integration':'catalog','engine-preview':'catalog','service-modules':'catalog',
   'site-fn-all':'sites','site-fn-settings':'sites','site-fn-members':'sites','site-fn-events':'sites','site-fn-channels':'sites','site-fn-ai':'sites','site-fn-finance':'sites','site-fn-commerce':'sites','site-fn-etc':'sites','site-fn-compare':'sites',
   'sites-all':'sites','menu-templates':'sites','sites-core':'sites','sites-business':'sites','sites-community':'sites','sites-clients':'sites','sites-knowledge':'sites','sites-communication':'sites','sites-worklife':'sites','sites-other':'sites','sites-preparing':'sites','sites-internal':'sites','sites-user':'sites','sites-customer-partner':'sites','sites-independent':'sites',campus:'sites',clients:'sites','site-chrome':'sites',cmpmyi:'sites',organization:'sites',workspace:'sites',
-  'users-access':'access',security:'security',admins:'access','social-accounts':'access','ai-membership':'access',
+  'users-access':'access','access-matrix':'access',security:'security',admins:'access','social-accounts':'access','ai-membership':'access',
   work:'content',communication:'content',community:'content',books:'content','common-scripture':'content',devotional:'content',social:'content',finance:'finance',tax:'content',
   health:'status','site-health':'status',deployments:'releases',aiops:'releases',devices:'devices','pos-agent':'devices','api-cost':'finance','infra-costs':'finance',architecture:'status',maturity:'status','domain-control':'status',services:'status',
   'search-visibility':'status','promotion-autopost':'status','promotion-channels':'status','public-site-controls':'settings','language-status':'settings','ai-module-spec':'settings',storage:'settings','ai-settings':'settings','audit-records':'security',policies:'settings',

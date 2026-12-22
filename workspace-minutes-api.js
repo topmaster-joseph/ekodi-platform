@@ -226,7 +226,7 @@ export async function handleWorkspaceMinutes(request, env, options = {}) {
     }
     const tenant = minutesSite(parts[0]);
     if (!tenant) return fail('SITE_NOT_FOUND', '사이트를 확인해 주세요.', 404);
-    const authority = await resolve(request, env, { tenantSlug: tenant });
+    const authority = await resolve(request, env, { tenantSlug: tenant, accessItem: 'minutes', accessAction: parts[2] === 'archive' ? 'delete' : undefined });
     if (!authority?.ok || !['platform', 'tenant', 'tenant-delegated'].includes(authority.scope)) return authority?.status === 401 ? fail('ADMIN_LOGIN_REQUIRED', '관리자 로그인이 필요합니다.', 401) : fail('ADMIN_FORBIDDEN', '이 사이트 회의록 권한이 없습니다.', 403);
     const settings = await siteSettings(env, tenant), actor = String(authority.email || '').toLowerCase();
     if (!settings.enabled && authority.scope !== 'platform') return fail('MODULE_DISABLED', '이 사이트에는 회의록 기능이 켜져 있지 않습니다.', 403);

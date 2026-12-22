@@ -1,4 +1,5 @@
 import authWorker from './auth-worker.js';
+import { effectiveAccessActions, readAccessRules } from './access-matrix-core.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminCan } from './tenant-admin-policy.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -152,13 +153,17 @@ async function resolveActor(request,env,url){
   if(requestedWorkspace==='ekodichurch')role=await churchFinanceAccess(identity)||'';
   else role=await currentWorkspaceRole(identity,requestedWorkspace)||'';
   if(!role)return null;
-  const canRead=tenantAdminCan(role,TENANT_ADMIN_CAPABILITIES.finance)||tenantAdminCan(role,TENANT_ADMIN_CAPABILITIES.financeManage);
-  const canManage=tenantAdminCan(role,TENANT_ADMIN_CAPABILITIES.financeManage);
+  // EKODI-ACCESS-MATRIX-001: 역할 권한을 접근권한 표로 좁힌다(규칙이 없으면 그대로, 읽기 실패 시 오류로 닫힘).
+  const matrix=effectiveAccessActions(await readAccessRules(env,requestedWorkspace),{item:'finance',email:identity.email});
+  const may=action=>matrix===null||matrix.includes(action);
+  const canRead=may('read')&&(tenantAdminCan(role,TENANT_ADMIN_CAPABILITIES.finance)||tenantAdminCan(role,TENANT_ADMIN_CAPABILITIES.financeManage));
+  const roleManages=tenantAdminCan(role,TENANT_ADMIN_CAPABILITIES.financeManage);
+  const canManage=roleManages&&may('write'),canPay=roleManages&&may('pay');
   if(!canRead)return null;
   const scope=await organizationForWorkspace(env,requestedWorkspace);if(!scope)return null;
   return{
     actorType:'tenant_admin',email:identity.email,subjectId:identity.id,role,platform:false,
-    canRead,canManage,canApprove:canManage,canExecute:canManage,
+    canRead,canManage,canApprove:canPay,canExecute:canPay,
     workspace:scope.workspace,organizationId:scope.organizationId
   };
 }

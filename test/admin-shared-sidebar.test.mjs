@@ -217,7 +217,7 @@ test('shared menu ES modules are published and cache-busted with the admin relea
   assert.match(postbuild, /copyFile\(`\$\{root\}\$\{asset\}`, `\$\{dist\}\$\{asset\}`\)/);
   assert.match(postbuild, /\.\.\.sharedAdminMenuModules/);
   assert.match(postbuild, /moduleImportVersions = new Map/);
-  assert.match(postbuild, /\['admin-menu-registry\.js', \['admin-service-handoffs\.js', 'admin-design-engine\.js', 'admin-site-function-hub\.js', 'admin-menu-search\.js', 'platform-maturity-admin\.js', 'admin-menu-templates\.js', 'admin-governance-policy\.js'\]\]/);
+  assert.match(postbuild, /\['admin-menu-registry\.js', \['admin-service-handoffs\.js', 'admin-design-engine\.js', 'admin-site-function-hub\.js', 'admin-access-matrix\.js', 'admin-menu-search\.js', 'platform-maturity-admin\.js', 'admin-menu-templates\.js', 'admin-governance-policy\.js'\]\]/);
   assert.match(postbuild, /\['admin-service-handoffs\.js', \['admin-service-catalog\.js'\]\]/);
   assert.match(postbuild, /`\.\/\$\{imported\}\?v=\$\{assetVersion\}`/);
 });
