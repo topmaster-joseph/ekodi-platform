@@ -73,7 +73,7 @@ test('public state carries the cursor and slide words only',async()=>{
 test('pages ship no manuscript; the storage route uses the EKODI-created document',async()=>{
  for(const suffix of ['','presenter/']){
   const html=await chapelPage('/ekodichurch/chapel/261224/'+suffix).text();
-  assert.equal(html.includes('id="script"'),!!suffix);assert.equal(html.includes('id="import"'),!!suffix);
+  assert.equal(html.includes('id="script"'),!!suffix);assert.equal(html.includes('id="import"'),!!suffix);assert.equal(html.includes('html:fullscreen'),!suffix);
   new Function(html.split('<script>')[1].split('</script>')[0]);
  }
  assert.equal(chapelPage('/ekodichurch/'),null);
