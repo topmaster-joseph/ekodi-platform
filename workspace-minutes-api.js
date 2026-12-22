@@ -16,7 +16,7 @@
 // - 동시에 고치면 version 으로 막는다(먼저 저장한 내용을 덮어쓰지 않는다).
 import { resolveTenantAccessAuthority } from './tenant-access-authority.js';
 import { runWorkersAi } from './ekodi-workers-ai.js';
-import { cleanMeetingTypes, cleanMinutes, canEdit, defaultMeetingTypes, minutesAdminPath, minutesSite, transition, MINUTES_EXCLUDED_SITES } from './workspace-minutes-core.js';
+import { cleanMeetingTypes, cleanMinutes, canEdit, defaultMeetingTypes, minutesAdminPath, minutesSite, transition, MINUTES_EXCLUDED_SITES, MINUTES_OWN_SITES } from './workspace-minutes-core.js';
 
 export const WORKSPACE_MINUTES_PREFIX = '/api/workspace-minutes';
 export const MINUTES_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -25,7 +25,7 @@ const MAX_BODY = 128 * 1024;
 const ID_RE = /^wmin-[0-9a-f-]{36}$/;
 const ACTIONS = new Set(['submit', 'changes', 'approve', 'comment', 'amend', 'archive']);
 // 작업공간 테넌트 등록과 별도로 운영하는 사이트.
-const EXTRA_SITES = Object.freeze([{ slug: 'ekodimission', name: '에코디선교회' }, { slug: 'cgma', name: '청계면상인회' }]);
+const EXTRA_SITES = Object.freeze([{ slug: 'ekodimission', name: '에코디선교회' }]);
 const RETIRED = new Set(['jadam', ...MINUTES_EXCLUDED_SITES]);
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: {
@@ -80,7 +80,8 @@ async function overview(env) {
     return { site: slug, name, enabled: Number(s?.enabled || 0) === 1, changedBy: s?.updated_by || '', changedAt: s?.updated_at || '', path: minutesAdminPath(slug),
       writing: count('draft', 'changes_requested'), review: count('review'), approved: count('approved'), lastAt: own.map((c) => String(c.last_at || '')).sort().at(-1) || '' };
   }).sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name, 'ko'));
-  return json({ ok: true, sites: rows, totals: { sites: rows.length, enabled: rows.filter((r) => r.enabled).length, minutes: rows.reduce((n, r) => n + r.writing + r.review + r.approved, 0) } });
+  const own = Object.entries(MINUTES_OWN_SITES).map(([site, s]) => ({ site, name: s.name, path: s.path }));
+  return json({ ok: true, sites: rows, own, totals: { sites: rows.length, enabled: rows.filter((r) => r.enabled).length, minutes: rows.reduce((n, r) => n + r.writing + r.review + r.approved, 0) } });
 }
 async function setSite(env, tenant, input, actor) {
   if (typeof input.enabled !== 'boolean') return fail('ENABLED_REQUIRED', '켜기 또는 끄기를 선택해 주세요.');
