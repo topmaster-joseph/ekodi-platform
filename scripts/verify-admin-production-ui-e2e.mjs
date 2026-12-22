@@ -10,7 +10,8 @@ const ADMIN_URL = process.env.ADMIN_URL || 'https://ekodi.kr/admin/';
 const SYNTHETIC_TOKEN = 'ekodi-production-ui-e2e';
 const SYNTHETIC_EMAIL = 'production-ui-e2e@local.invalid';
 // ownTabs menus (공통모듈 AI) draw their own tabs: only the menu itself is a left-navigation target.
-const menuIds = adminMenuOrder().filter(id => { const menu = getAdminMenuForSection(id); return !menu?.ownTabs || menu.sections[0] === id; });
+const registryOrder = adminMenuOrder();
+const menuIds = registryOrder.filter(id => { const menu = getAdminMenuForSection(id); return !menu?.ownTabs || menu.sections[0] === id; });
 const menus = menuIds.map(id => [id, getAdminMenuGroupForSection(id)]);
 const workAreas = [...new Set(menus.map(([, group]) => group))];
 const artifactsDir = path.resolve('artifacts/admin-production-ui-e2e');
@@ -23,6 +24,9 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1000
 await context.addInitScript(({ token, email }) => {
   sessionStorage.setItem('ekodi-auth-token', token);
   sessionStorage.setItem('ekodi-admin-email', email);
+  // The synthetic account has no member session: mark the one automatic sign-in trip as already used
+  // (admin-site-session.js) so the menu walk stays on the Admin instead of leaving for /auth/.
+  sessionStorage.setItem('ekodi-admin-member-restore', String(Date.now() + 3_600_000));
 }, { token: SYNTHETIC_TOKEN, email: SYNTHETIC_EMAIL });
 
 const page = await context.newPage();
@@ -273,8 +277,8 @@ for (const asset of ['ekodi-message-ui.js', 'google-admin-auth.js']) {
 }
 
 const productionOrder = await page.evaluate(() => window.EKODIAdminPanels?.visibleMenuOrder || []);
-if (productionOrder.length !== menuIds.length) throw new Error(`Production menu count drifted: registry=${menuIds.length}, production=${productionOrder.length}`);
-for (const id of menuIds) if (!productionOrder.includes(id)) throw new Error(`Production menu registry missing ${id}`);
+if (productionOrder.length !== registryOrder.length) throw new Error(`Production menu count drifted: registry=${registryOrder.length}, production=${productionOrder.length}`);
+for (const id of registryOrder) if (!productionOrder.includes(id)) throw new Error(`Production menu registry missing ${id}`);
 
 // ADMIN-PANEL-TABS: 관리자 화면 블록이 탭으로 나뉘어 있으면, 조작 전에 해당 탭을 연다.
 async function revealPanelTab(locator, timeout = 10_000) {

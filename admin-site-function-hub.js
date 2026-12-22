@@ -264,7 +264,7 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     statusBox.textContent = '사이트관리 메뉴를 불러오는 중입니다…';
     await loadCatalog();
     if (section !== target) return;
-    if (catalog?.error === 'NO_MEMBER_SESSION' && restoreMemberSession()) { statusBox.textContent = '로그인 상태를 자동으로 되살리는 중입니다.'; return; }
+    if (catalog?.error === 'NO_MEMBER_SESSION' && restoreMemberSession(statusBox.parentElement)) { statusBox.textContent = '로그인 상태를 자동으로 되살리는 중입니다.'; return; }
     if (catalog?.error) {
       statusBox.textContent = catalog.error === 'NO_MEMBER_SESSION'
         ? '통합 로그인 세션이 없어 사이트관리 메뉴를 읽지 못했습니다. 아래 링크로 로그인한 뒤 새로고침을 눌러 주세요.'

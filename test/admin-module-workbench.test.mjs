@@ -52,3 +52,22 @@ test('super admins open every site: an unregistered site falls back only for a s
   const session = read('admin-site-session.js');
   assert.match(session, /session\.token\(\)/); assert.match(session, /RESTORE_WAIT_MS/); assert.match(session, /window\.top !== window\.self/);
 });
+
+test('login restore leaves the admin only while the requesting screen is on view, once', async () => {
+  const { restoreMemberSession } = await import('../admin-site-session.js');
+  const store = new Map(), went = [], keep = {};
+  const stubs = { window: {}, sessionStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, location: { href: 'https://ekodi.kr/admin/services/engine-all', assign: (u) => went.push(u) } };
+  stubs.window.top = stubs.window.self = stubs.window;
+  for (const [k, v] of Object.entries(stubs)) { keep[k] = Object.getOwnPropertyDescriptor(globalThis, k); Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); }
+  try {
+    assert.equal(restoreMemberSession({ isConnected: true, getClientRects: () => [] }), false);
+    assert.equal(restoreMemberSession(), false); assert.equal(went.length, 0); assert.equal(store.size, 0);
+    const shown = { isConnected: true, getClientRects: () => [{}] };
+    assert.equal(restoreMemberSession(shown), true); assert.match(went[0], /^\/auth\//);
+    assert.equal(restoreMemberSession(shown), false); assert.equal(went.length, 1);
+  } finally { for (const [k, d] of Object.entries(keep)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } }
+});
+test('production menu E2E compares the full registry and still clicks each left-menu target', () => {
+  const e2e = read('scripts/verify-admin-production-ui-e2e.mjs');
+  assert.match(e2e, /productionOrder\.length !== registryOrder\.length/); assert.match(e2e, /ekodi-admin-member-restore/);
+});
