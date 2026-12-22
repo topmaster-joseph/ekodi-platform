@@ -226,16 +226,16 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
 (()=>{
  const tab=document.querySelector('[data-christmas-message-tab]'),panel=document.getElementById('christmas-message');if(!tab||!panel)return;
  const body=panel.querySelector('[data-christmas-message-body]'),status=panel.querySelector('[data-christmas-message-status]'),actions=panel.querySelector('[data-christmas-message-actions]'),doc=panel.querySelector('[data-christmas-message-doc]');
- const locked=status.textContent,token=()=>window.EKODIMissionAuth?.getToken?.()||'';let seq=0,last=0,shown='';
+ const locked=status.textContent,token=()=>window.EKODIMissionAuth?.getToken?.()||'';let seq=0,last=0,shown='',asked=false;
  function lock(text){tab.hidden=true;body.hidden=true;actions.hidden=true;body.replaceChildren();doc.removeAttribute('href');shown='';status.textContent=text||locked;}
  function paint(blocks){body.replaceChildren();let list=null;for(const b of blocks){if(b.k==='li'){if(!list){list=document.createElement('ul');body.append(list);}const li=document.createElement('li');li.textContent=b.t;list.append(li);continue;}list=null;const e=document.createElement(b.k==='title'?'h3':b.k==='h'?'h4':'p');if(b.k==='point')e.className='point';e.textContent=b.t;body.append(e);}}
  async function load(){
-  const n=++seq,bearer=token();last=Date.now();if(!bearer){lock();return;}if(shown&&shown!==bearer)lock();
+  const n=++seq,bearer=token();last=Date.now();if(!bearer){lock();return;}asked=true;if(shown&&shown!==bearer)lock();
   try{const r=await fetch('/mission/api/christmas/2026/message',{headers:{authorization:'Bearer '+bearer},cache:'no-store'});const d=await r.json().catch(()=>null);
    if(n!==seq)return;if(token()!==bearer){lock();return;}
    if(r.status===401||r.status===403){lock();return;}
-   if(!r.ok||d?.ok!==true||!Array.isArray(d.blocks)){if(d?.error==='original_unavailable')tab.hidden=false;status.textContent=christmasT('원본 문서를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.','Could not load the original. Please try again shortly.');return;}
-   paint(d.blocks);doc.href=d.docUrl;shown=bearer;tab.hidden=false;body.hidden=false;actions.hidden=false;
+   if(!r.ok||d?.ok!==true||!Array.isArray(d.blocks)){if(d?.error==='original_unavailable')tab.hidden=false;status.textContent=christmasT('원본 문서를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.','Could not load the original. Please try again shortly.')+(d?.code?' ('+d.code+')':'');return;}
+   paint(d.blocks);if(d.docUrl)doc.href=d.docUrl;shown=bearer;tab.hidden=false;body.hidden=false;actions.hidden=false;
    const when=new Date(d.modifiedTime);status.textContent=christmasT('최고관리자 전용 · 구글 원본과 연동','Super admin only · linked to the Google original')+(Number.isFinite(when.getTime())?christmasT(' · 원본 수정 ',' · edited ')+new Intl.DateTimeFormat(christmasT('ko-KR','en-GB'),{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(when):'');
   }catch{if(n===seq&&!shown)lock(christmasT('연결을 확인하지 못했습니다. 잠시 후 다시 열어 주세요.','Could not connect. Please try again shortly.'));}
  }
@@ -246,5 +246,5 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  window.addEventListener('storage',e=>{if(!e.key||e.key==='sb-renzehysxirjilvdxacv-auth-token')void load();});
  for(const e of ['ekodi:auth-changed','ekodi:mission-auth-changed'])window.addEventListener(e,()=>{void load()});
  window.addEventListener('ekodi:auth-logout',()=>{seq++;lock();});
- setTimeout(load,500);void load();
+ setTimeout(()=>{if(!asked)void load();},500);void load();
 })();

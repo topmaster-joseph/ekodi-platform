@@ -470,6 +470,32 @@ export async function exportCanonicalGoogleDoc(env, fileId = '') {
   return { id, text: docText(await response.text()), modifiedTime: meta.modifiedTime || '', webViewLink: meta.webViewLink || '', name: meta.name || '' };
 }
 
+// One canonical Google Doc per record type. The connection holds drive.file, so it can only read documents
+// EKODI itself created: find ours by private appProperties, or create it once from the supplied first text.
+// If two first requests race, every caller settles on the oldest document and the newer duplicate is removed.
+async function findCanonicalGoogleDoc(token, connection, recordType) {
+  const params = new URLSearchParams({
+    q: `mimeType = '${GOOGLE_DOC_MIME}' and trashed = false and appProperties has { key='ekodiRecordType' and value='${driveQueryValue(recordType)}' }`,
+    corpora: 'drive', driveId: connection.drive_id, supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', orderBy: 'createdTime', pageSize: '10', fields: 'files(id,createdTime)',
+  });
+  const found = await driveJson(token, `/files?${params.toString()}`);
+  return Array.isArray(found.files) ? found.files : [];
+}
+export async function ensureCanonicalGoogleDoc(env, options = {}) {
+  const recordType = String(options.recordType || '').trim();
+  if (!/^[a-z0-9-]{8,80}$/.test(recordType)) throw new Error('CANONICAL_STORAGE_RECORD_TYPE_INVALID');
+  const connection = await primaryConnection(env);
+  const token = await accessToken(env, connection);
+  const existing = await findCanonicalGoogleDoc(token, connection, recordType);
+  if (existing[0]?.id) return { ...(await exportCanonicalGoogleDoc(env, existing[0].id)), created: false };
+  if (!docText(options.text).trim()) throw new Error('CANONICAL_STORAGE_DOC_NOT_CREATED');
+  const made = await upsertCanonicalGoogleDoc(env, { ...options, fileId: '' });
+  const all = await findCanonicalGoogleDoc(token, connection, recordType);
+  const keep = all[0]?.id || made.id;
+  if (keep !== made.id) await deleteCanonicalDriveFile(env, made.id);
+  return { ...(await exportCanonicalGoogleDoc(env, keep)), created: keep === made.id };
+}
+
 export const CANONICAL_DRIVE_WRITER_POLICY = Object.freeze({
   canonicalProvider: 'google_workspace_shared_drive',
   canonicalDriveName: 'EKODI',
