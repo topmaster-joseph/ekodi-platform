@@ -513,7 +513,8 @@ function renderDetailStrip(nav, activeMenu, section, locale) {
     window.dispatchEvent(new CustomEvent('ekodi-admin-site-class-selected', { detail: { section, menu: activeMenu.menu.id } }));
     return;
   }
-  const tabs = activeMenu?.tabs || [];
+  // ownTabs: 화면이 자기 탭을 직접 그리는 메뉴(공통모듈 AI). 위 탭과 겹쳐 두 갈래로 보이지 않게 한다.
+  const tabs = activeMenu?.menu?.ownTabs ? [] : activeMenu?.tabs || [];
   if (tabs.length < 2) {
     renderAdminWorkStrip([], { owner: 'menu', key: section, doc });
     return;

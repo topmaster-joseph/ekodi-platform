@@ -225,19 +225,28 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
 // 성탄메시지 tab: shown only after the server confirms the super admin and returns the private original.
 (()=>{
  const tab=document.querySelector('[data-christmas-message-tab]'),panel=document.getElementById('christmas-message');if(!tab||!panel)return;
- const body=panel.querySelector('[data-christmas-message-body]'),status=panel.querySelector('[data-christmas-message-status]'),actions=panel.querySelector('[data-christmas-message-actions]'),doc=panel.querySelector('[data-christmas-message-doc]');
- const locked=status.textContent,token=()=>window.EKODIMissionAuth?.getToken?.()||'';let seq=0,last=0,shown='',asked=false;
- function lock(text){tab.hidden=true;body.hidden=true;actions.hidden=true;body.replaceChildren();doc.removeAttribute('href');shown='';status.textContent=text||locked;}
+ const body=panel.querySelector('[data-christmas-message-body]'),status=panel.querySelector('[data-christmas-message-status]'),actions=panel.querySelector('[data-christmas-message-actions]'),doc=panel.querySelector('[data-christmas-message-doc]'),sizer=panel.querySelector('[data-christmas-message-size]');
+ const KNOWN='ekodi-christmas-message-admin',SIZE='ekodi-christmas-message-size';
+ const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch{}return '';};
+ const locked=status.textContent,token=()=>window.EKODIMissionAuth?.getToken?.()||'';let seq=0,last=0,shown='',asked=false,flight='';
+ function resize(px){const v=Math.min(48,Math.max(14,Number(px)||18));body.style.setProperty('--message-size',v+'px');sizer.querySelector('output').textContent=String(v);sizer.querySelector('[data-size="-2"]').disabled=v<=14;sizer.querySelector('[data-size="2"]').disabled=v>=48;return v;}
+ let size=resize(store(SIZE));
+ sizer.addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;const step=Number(b.dataset.size);size=resize(step?size+step:18);store(SIZE,String(size));});
+ const busy=on=>{panel.toggleAttribute('data-loading',on);panel.setAttribute('aria-busy',String(on));};
+ function lock(text){busy(false);sizer.hidden=true;tab.hidden=true;body.hidden=true;actions.hidden=true;body.replaceChildren();doc.removeAttribute('href');shown='';status.textContent=text||locked;}
  function paint(blocks){body.replaceChildren();let list=null;for(const b of blocks){if(b.k==='li'){if(!list){list=document.createElement('ul');body.append(list);}const li=document.createElement('li');li.textContent=b.t;list.append(li);continue;}list=null;const e=document.createElement(b.k==='title'?'h3':b.k==='h'?'h4':'p');if(b.k==='point')e.className='point';e.textContent=b.t;body.append(e);}}
  async function load(){
-  const n=++seq,bearer=token();last=Date.now();if(!bearer){lock();return;}asked=true;if(shown&&shown!==bearer)lock();
+  const bearer=token();if(bearer&&flight===bearer)return;const n=++seq;flight=bearer;last=Date.now();if(!bearer){lock();return;}asked=true;if(shown&&shown!==bearer)lock();
+  // 불러오는 동안 준비중 안내. 이 기기에서 최고관리자로 확인된 적이 있으면 탭도 바로 보인다(내용은 서버 확인 뒤에만).
+  if(!shown&&store(KNOWN))tab.hidden=false;busy(true);status.textContent=shown?christmasT('원본의 최신 내용을 확인하고 있습니다…','Checking the original for changes…'):christmasT('성탄메시지를 준비중입니다. 잠시만 기다려 주세요…','Preparing the Christmas message. One moment…');
   try{const r=await fetch('/mission/api/christmas/2026/message',{headers:{authorization:'Bearer '+bearer},cache:'no-store'});const d=await r.json().catch(()=>null);
    if(n!==seq)return;if(token()!==bearer){lock();return;}
-   if(r.status===401||r.status===403){lock();return;}
-   if(!r.ok||d?.ok!==true||!Array.isArray(d.blocks)){if(d?.error==='original_unavailable')tab.hidden=false;status.textContent=christmasT('원본 문서를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.','Could not load the original. Please try again shortly.')+(d?.code?' ('+d.code+')':'');return;}
-   paint(d.blocks);if(d.docUrl)doc.href=d.docUrl;shown=bearer;tab.hidden=false;body.hidden=false;actions.hidden=false;
+   if(r.status===401||r.status===403){store(KNOWN,null);lock();return;}
+   busy(false);if(!r.ok||d?.ok!==true||!Array.isArray(d.blocks)){if(d?.error==='original_unavailable')tab.hidden=false;status.textContent=christmasT('원본 문서를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.','Could not load the original. Please try again shortly.')+(d?.code?' ('+d.code+')':'');return;}
+   paint(d.blocks);if(d.docUrl)doc.href=d.docUrl;shown=bearer;tab.hidden=false;body.hidden=false;actions.hidden=false;sizer.hidden=false;store(KNOWN,'1');
    const when=new Date(d.modifiedTime);status.textContent=christmasT('최고관리자 전용 · 구글 원본과 연동','Super admin only · linked to the Google original')+(Number.isFinite(when.getTime())?christmasT(' · 원본 수정 ',' · edited ')+new Intl.DateTimeFormat(christmasT('ko-KR','en-GB'),{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(when):'');
-  }catch{if(n===seq&&!shown)lock(christmasT('연결을 확인하지 못했습니다. 잠시 후 다시 열어 주세요.','Could not connect. Please try again shortly.'));}
+  }catch{if(n!==seq)return;busy(false);if(shown)status.textContent=christmasT('최신 내용을 확인하지 못해 앞서 불러온 내용을 보여 드립니다.','Could not refresh; showing the text loaded earlier.');else lock(christmasT('연결을 확인하지 못했습니다. 잠시 후 다시 열어 주세요.','Could not connect. Please try again shortly.'));}
+  finally{if(n===seq)flight='';}
  }
  panel.querySelector('[data-christmas-message-reload]').addEventListener('click',()=>{void load()});
  panel.querySelector('[data-christmas-message-print]').addEventListener('click',()=>{const root=document.documentElement;root.dataset.christmasPrint='christmas-message';const done=()=>{delete root.dataset.christmasPrint;removeEventListener('afterprint',done);};addEventListener('afterprint',done);window.print();setTimeout(()=>{if(root.dataset.christmasPrint==='christmas-message'&&!matchMedia('print').matches)done();},1500);});
@@ -245,6 +254,6 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&shown&&Date.now()-last>3000)void load();});
  window.addEventListener('storage',e=>{if(!e.key||e.key==='sb-renzehysxirjilvdxacv-auth-token')void load();});
  for(const e of ['ekodi:auth-changed','ekodi:mission-auth-changed'])window.addEventListener(e,()=>{void load()});
- window.addEventListener('ekodi:auth-logout',()=>{seq++;lock();});
+ window.addEventListener('ekodi:auth-logout',()=>{seq++;flight='';store(KNOWN,null);lock();});
  setTimeout(()=>{if(!asked)void load();},500);void load();
 })();
