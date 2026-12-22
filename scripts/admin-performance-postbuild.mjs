@@ -105,7 +105,7 @@ const cssPath = `${dist}admin-shell.css`;
 let css = await readFile(cssPath, 'utf8');
 const perfCss = `\n/* admin performance guards */\n.section,.architecture{content-visibility:auto;contain-intrinsic-size:280px}\n@media(max-width:760px){.topbar{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:#091321f2}.section,.architecture{contain-intrinsic-size:360px}}\n@media(prefers-reduced-motion:reduce){[data-panel],.sidebar{transition:none!important;scroll-behavior:auto!important}}\n`;
 if (!css.includes('content-visibility:auto;contain-intrinsic-size:280px')) css += perfCss;
-css = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\r\n/g, '\n');
+css = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*([{};,])\s*/g, '$1').replace(/;}/g, '}');
 await writeFile(cssPath, css);
 
 // Mobile Admin owns its header inside the workspace scroll container. Keep it sticky
