@@ -243,7 +243,8 @@ test('메일 본문: 소제목은 ■, 주소는 다음 줄, 수신거부 링크
 
 test('모든 사이트 「사이트관리」에 같은 「소식 · 소식지 관리」 탭(권한 있을 때), 상인회는 자체 마이페이지에', async () => {
   const { siteAdminHubMenuForSite } = await import('../site-member-menu.js');
-  const tab = (subject, opts) => (siteAdminHubMenuForSite(subject, opts)?.groups || []).find(g => g.id === 'newsletter')?.items?.[0] || null;
+  // SITE-ADMIN-HUB-CATEGORY-001 (2026-12-23): 선교회는 소식지 관리가 「소통 · 홍보」 분류 안에 있으므로 메뉴 키(sosik)로 찾는다.
+  const tab = (subject, opts) => (siteAdminHubMenuForSite(subject, opts)?.groups || []).flatMap(g => g.items).find(i => i.key === 'sosik') || null;
   assert.equal(tab('ekodi-church', { platformAdmin: true }).href, '/sosik/ekodichurch/admin?embed=my');
   assert.equal(tab('ekodimission', { platformAdmin: true }).href, '/sosik/ekodimission/admin?embed=my');
   for (const [subject, root, slug] of [['mnubiz', '/mnubiz/admin', 'mnubiz'], ['jubilee', '/jubilee/admin', 'jubilee'], ['open', '/open/admin', 'open'], ['ekodi-biz', '/ekodibiz/admin', 'ekodibiz'], ['mokpo-presbytery', '/mokpo-presbytery/admin', 'mokpo-presbytery'], ['hammu', '/hammu/admin', 'hammu']]) {
