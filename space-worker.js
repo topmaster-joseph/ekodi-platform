@@ -6,6 +6,7 @@ import { handleMissionActivityEditor, MISSION_ACTIVITY_EDITOR_PATH } from './mis
 import { renderMissionChristmas2026 } from './mission-christmas-2026-page.js';
 import { cooperationRoute, renderCooperationPage } from './christmas-2026-cooperation-hub.js';
 import { loadOrderSheets } from './christmas-2026-order-sheets.js';
+import { routeChristmasMessage, CHRISTMAS_MESSAGE_API } from './christmas-2026-message.js';
 import { invitationImageResponse } from './christmas-2026-invitation-gallery.js';
 import { tenantLivePage } from './tenant-live-page.js';
 import { isPublicWorkspacePath, workspaceRouteFromPublicPath, workspaceSlugFromPublicPath } from './workspace-route-policy.js';
@@ -713,6 +714,7 @@ export default{
     }
     if(url.pathname==='/church/christmas/2026'||cooperationRoute(url.pathname)?.site==='church')return routeEkodiMission(request,env);
     const christmasPath=missionRuntimePath(url.pathname);
+    if(christmasPath===CHRISTMAS_MESSAGE_API)return routeChristmasMessage(request,env);
     if(christmasPath==='/ekodimission/api/christmas/2026/guest')return routeChristmasGuestApplication(request,env);
     if(christmasPath==='/ekodimission/api/christmas/2026/claim')return routeChristmasGuestApplication(request,env,true);
     if(christmasPath==='/ekodimission/api/christmas/2026/applications')return routeChristmasMemberApplication(request,env);

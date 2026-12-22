@@ -88,13 +88,12 @@ test('My registrations returns to the Christmas page after login (short /mission
  const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
  assert.match(js,/get\('open'\)/);
 });
-test('2026-12-22: both sheets stay on the built-in order (Google originals are read-only here); "제목 — 설명" breaks onto its own line',async()=>{
- const {loadOrderSheets,renderOrderSheets,ORDER_DOC_LOCKED}=await import('../christmas-2026-order-sheets.js');
- assert.ok(ORDER_DOC_LOCKED.has('order-meal'));
- let called=[];const fake=async(u)=>{called.push(u);return new Response('<html><body><p>x</p></body></html>',{status:200,headers:{'content-type':'text/html'}});};
- await loadOrderSheets(fake);
- assert.ok(ORDER_DOC_LOCKED.has('order-worship'));
- assert.equal(called.length,0);
+test('2026-12-22: originals link automatically — an outdated original keeps the built-in order, an updated one is followed',async()=>{
+ const {loadOrderSheets,renderOrderSheets}=await import('../christmas-2026-order-sheets.js');
+ const page=(who)=>new Response(gdoc('2026 성탄축하예배').replace('언약교회 홍길동 집사',who),{status:200,headers:{'content-type':'text/html'}});
+ const stale=await loadOrderSheets(async()=>page('언약교회 ㅇㅇㅇ 집사'));assert.equal(stale[0],ORDER_SHEETS[0]);
+ const stale2=await loadOrderSheets(async()=>page('(담당자)'));assert.deepEqual(stale2,[ORDER_SHEETS[0],ORDER_SHEETS[1]]);
+ const fresh=await loadOrderSheets(async()=>page('언약교회 배인석 집사'));assert.equal(fresh[0].source,'google-doc');assert.equal(fresh[0].rows[0][2],'언약교회 배인석 집사');
  const html=renderOrderSheets(false);
  assert.match(html,/공동체 나눔<span class="christmas-order-detail">나에게 성탄은\?<\/span>/);
  assert.match(html,/치킨 · 피자 — 에코디선교회<br>식사 준비 — 목포 언약교회/);
