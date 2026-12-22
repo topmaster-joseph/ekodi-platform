@@ -189,13 +189,27 @@ test('모든 사이트 같은 관리 화면: 사이트 고정·자체 머리는 
     const page = renderSiteNewsletterAdmin(key);
     assert.match(page, new RegExp(`"site":"${key}"`));
     assert.match(page, /이번 주 초안 만들기/); assert.match(page, /매주 월요일 오전 9시/);
-    const script = page.match(/<script>\((function siteNewsletterAdminClient[\s\S]*?)\)\((\{.*?\})\);<\/script>/);
+    const script = page.match(/<script>[^<]*?\((function siteNewsletterAdminClient[\s\S]*?)\)\((\{.*?\})\);<\/script>/);
     assert.ok(script, key); assert.doesNotThrow(() => new Function(`return (${script[1]})`), key);
     assert.doesNotMatch(script[1], /innerHTML/, '목록·본문은 textContent 로만');
   }
   assert.match(renderSiteNewsletterAdmin('cgma'), /지난주 상권 소식을 모아/);
   assert.match(renderSiteNewsletterAdmin('church'), /편지·보고 발송 화면 ↗/, '교회·선교회는 편지·보고 화면 링크도');
   assert.doesNotMatch(renderSiteNewsletterAdmin('cgma'), /편지·보고 발송 화면/);
+});
+
+test('배포 번들러의 __name 이 붙어도 관리 화면 스크립트가 멈추지 않는다', () => {
+  const page = renderSiteNewsletterAdmin('mission');
+  const script = page.match(/<script>([^<]*?\(function siteNewsletterAdminClient[\s\S]*?)<\/script>/)[1];
+  // 운영 번들처럼 안쪽 함수마다 __name(fn, "이름") 호출을 넣어 실행한다. 로그인 전이면 로그인 안내가 보여야 한다.
+  const bundled = script.replace("const API = '/api/sosik/admin';", "$& __name(h, 'h'); __name(load, 'load');");
+  assert.notEqual(bundled, script);
+  const nodes = {}; const el = id => (nodes[id] ||= { hidden: id === 'need' || id === 'app' });
+  const win = {}; win.top = win.self = win;
+  new Function('document', 'window', 'location', 'localStorage', 'sessionStorage', bundled)(
+    { getElementById: el, referrer: '' }, win, { href: 'https://ekodi.kr/sosik/ekodimission/admin' }, { getItem: () => null }, { getItem: () => '' });
+  assert.equal(nodes.need.hidden, false);
+  assert.match(nodes.loginLink.href, /return_to=/);
 });
 
 test('사이트관리 메뉴 주소와 공개 머리글 링크 범위', () => {
@@ -210,6 +224,7 @@ test('사이트관리 메뉴 주소와 공개 머리글 링크 범위', () => {
 test('배포 설정: 매주 월요일 cron, 상인회 발송 메일, 배포 레인이 새 파일을 본다', () => {
   const toml = readFileSync(new URL('../wrangler.ministry-news.toml', import.meta.url), 'utf8');
   assert.ok(toml.includes(`"${WEEKLY_CRON}"`));
+  assert.match(WEEKLY_CRON, / MON$/, 'Cloudflare 는 1=일요일 — 요일은 이름으로 적는다');
   assert.match(toml, /SENDER_CGMA = "cgma4989@gmail\.com"/);
   const wf = readFileSync(new URL('../.github/workflows/deploy-ministry-news.yml', import.meta.url), 'utf8');
   for (const f of ['site-newsletter-weekly.js', 'site-newsletter-admin-page.js', 'ekodi-newsletter-module.js', 'test/site-newsletter-weekly.test.mjs']) assert.ok(wf.includes(`'${f}'`), f);

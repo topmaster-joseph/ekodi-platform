@@ -509,7 +509,7 @@ test('admin page offers photo upload and the 본부 report button; worker schedu
   assert.match(page, /이배영 사무총장/);
   const toml = readFileSync(new URL('../wrangler.ministry-news.toml', import.meta.url), 'utf8');
   assert.match(toml, /binding = "SOSIK_FILES"/);
-  assert.match(toml, /crons = \["0 0 20 2,4,6,8,10,12 \*", "0 0 \* \* 1"\]/, '2026-12-19: 사이트 소식지는 매주 월요일 09:00 KST');
+  assert.match(toml, /crons = \["0 0 20 2,4,6,8,10,12 \*", "0 0 \* \* MON"\]/, '2026-12-19: 사이트 소식지는 매주 월요일 09:00 KST');
   const sql = readFileSync(new URL('../migrations/202611071600_ministry_news_hub.sql', import.meta.url), 'utf8');
   assert.match(sql, /contact_email = 'lby3131@naver\.com' WHERE id = 'kfm' AND contact_email = ''/);
 });
