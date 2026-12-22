@@ -76,8 +76,13 @@ test('one shared header on inbox, mail admin and contacts, in the mail-admin pal
   assert.ok(contactsCss.includes(MAIL_HUB_CSS), 'contacts styles.css must carry the same MAIL_HUB_CSS');
   assert.match(read('my/contacts/app.js'), /최고관리자 전용 페이지입니다/);
   const router = read('platform-router-entry-worker.js');
-  assert.match(router, /injectEkodiShell\(mailUserPage\(\),'mail','admin'\)/);
-  assert.doesNotMatch(router, /injectEkodiShell\(mailUserPage\(\),'mail'\)/);
+  // 배포 경로 검증(x-ekodi-shell: v2, mail-hub)을 지키려고 메일함은 원래 셸을 유지하고 CSS로 밝은 화면을 고정한다.
+  assert.match(router, /injectEkodiShell\(mailUserPage\(\),'mail'\)/);
+  assert.match(inbox, /html\[data-ekodi-service="mail"\]\[lang\] body[^{]*\{background:#f3f6fb!important/);
+  // 배포 후 경로 검증 문구(deploy/manifests/shared-site.worker.json)를 지킨다.
+  assert.match(admin, /EKODI Mail Admin/);
+  assert.match(inbox, /EKODI Mail/);
+  assert.match(inbox, /권한 있는 메일 계정을 불러오는 중입니다\./);
 });
 
 test('inline scripts of both mail pages still parse', async () => {
