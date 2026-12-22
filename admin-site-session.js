@@ -11,8 +11,10 @@ export async function memberToken() {
     return await session.token();
   } catch { return ''; }
 }
-export function restoreMemberSession() {
+// screen: 복구를 요청한 화면. 그 사이 다른 메뉴로 옮겼으면(화면이 숨겨졌으면) 입력 중인 내용을 잃지 않게 이동하지 않는다.
+export function restoreMemberSession(screen) {
   if (window.top !== window.self) return false;
+  if (!screen?.isConnected || !screen.getClientRects().length) return false;
   try {
     const at = Number(sessionStorage.getItem(RESTORE_KEY) || 0);
     if (Date.now() - at < RESTORE_WAIT_MS) return false;

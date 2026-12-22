@@ -7,17 +7,19 @@ const src = readFileSync(new URL('../prototypes/cgma-my.js', import.meta.url), '
 const slice = src.slice(src.indexOf('const MY_GROUP='), src.indexOf('const NEWSLETTER='));
 const run = now => runInNewContext(slice.replace('function budgetYear(now=new Date())', 'function budgetYear(now=NOW)') + '\n;({MY_GROUP,budgetYear})', { NOW: now });
 
-test('안내문의 네 가지(정관·수입지출·예산안·회의 결과)가 마이페이지 버튼에 모두 있다', () => {
+test('안내문의 네 가지(정관·수입지출·예산안·회의 결과)가 마이페이지 버튼에 모두 있다 — 2026-12-23 회장 지시 순서', () => {
   const { MY_GROUP } = run(new Date('2026-12-21T12:00:00Z'));
-  const labels = MY_GROUP.items.map(i => i.label);
-  for (const want of ['상인회 정관', '수입·지출 총괄표', '2027년 예산안', '회의록', '회원 공지']) assert.ok(labels.includes(want), want);
+  // 2026-12-23(02:03) 회장 지시: 회원상태 · 회원공지 · 정관 · 예산안(총괄표와 예산안 통합) · 회의록 · 소식지(설정+목록) · 자료실.
+  assert.deepEqual([...MY_GROUP.items].map(i => i.label), ['회원상태', '회원공지', '정관', '예산안', '회의록', '소식지', '자료실']);
+  assert.deepEqual([...MY_GROUP.items].map(i => i.key), ['my-member', 'my-guide', 'my-bylaws', 'my-budget', 'my-minutes', 'my-newsletter', 'my-library']);
   const budget = MY_GROUP.items.find(i => i.key === 'my-budget');
-  assert.equal(budget.href, '/cgma/member/?embed=my&tab=accounting&year=2027');
-  // 2026-12-23: 회의 결과는 총회 페이지 링크 대신 마이페이지 안 「회의록」 탭(승인된 결정 사항, 일자별)으로.
+  assert.equal(budget.href, '/cgma/member/?embed=my&tab=accounting&year=2027', '예산안은 12월이면 다음 해부터(연도 탭으로 올해도)');
   assert.equal(MY_GROUP.items.find(i => i.key === 'my-minutes').localPanel, 'minutes');
   assert.equal(MY_GROUP.items.find(i => i.key === 'my-guide').localPanel, 'guide');
-  assert.equal(MY_GROUP.items[0].key, 'my-guide', '2026-12-23: 「회원 공지」가 맨 앞(첫 화면)');
-  assert.deepEqual([...MY_GROUP.items].map(i => i.key), ['my-guide','my-minutes','my-accounting','my-budget','my-bylaws','my-library','my-member','sosik-my','sosik']);
+  assert.equal(MY_GROUP.items.find(i => i.key === 'my-newsletter').localPanel, 'newsletter');
+  assert.equal(MY_GROUP.items[0].key, 'my-member', '회원상태가 맨 앞(기본 선택)');
+  assert.equal(MY_GROUP.items[0].always, true, '회원상태는 정회원 승인 전에도 열린다');
+  assert.equal(MY_GROUP.items.filter(i => i.always).length, 1, '나머지 탭은 정회원 승인 뒤에 열린다');
 });
 
 test('예산안 연도: 한국 시각 12월은 다음 해, 그 밖에는 올해', () => {

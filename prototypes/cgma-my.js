@@ -22,7 +22,11 @@ const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',man
 // 2026-12-23 회장 지시: 홈페이지는 일반인용, 개인 맞춤 내용은 마이페이지 탭으로 — 「회의록」(임원이 함께 쓰고 회장이 승인한 결정 사항, 일자별)과
 // 「회원 안내」(회비·소통방·생활 안내, 홈페이지에서 옮김). 회의록 작성·승인은 사이트관리 「회의록」 줄(임원)에서 한다.
 // 2026-12-23 회장 지시: 「회원 공지」를 맨 앞에, 이어서 회의록 · 회계 · 예산안 · 정관 · 자료실 · 가입 상태 · 소식지.
-const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-guide',label:'회원 공지',localPanel:'guide'},{key:'my-minutes',label:'회의록',localPanel:'minutes'},{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-budget',label:budgetYear()+'년 예산안',href:'/cgma/member/?embed=my&tab=accounting&year='+budgetYear()},{key:'my-bylaws',label:'상인회 정관',localBylaws:true},{key:'my-library',label:'자료실',localPanel:'library'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
+// 2026-12-23 회장 지시(02:03): 「회원상태」를 맨 앞·기본 선택으로 — 회비 납부 확인 중/완료를 알려 주고, 정회원 승인 뒤에 나머지 탭이 열린다.
+// 순서: 회원상태 · 회원공지 · 정관 · 예산안(수입·지출 총괄표와 예산안을 하나로, 마이페이지는 읽기만) · 회의록 · 소식지(받기 설정 + 목록 한 화면) · 자료실
+const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-member',label:'회원상태',localPanel:'member-status',always:true},{key:'my-guide',label:'회원공지',localPanel:'guide'},{key:'my-bylaws',label:'정관',localBylaws:true},{key:'my-budget',label:'예산안',href:'/cgma/member/?embed=my&tab=accounting&year='+budgetYear()},{key:'my-minutes',label:'회의록',localPanel:'minutes'},{key:'my-newsletter',label:'소식지',localPanel:'newsletter'},{key:'my-library',label:'자료실',localPanel:'library'}])});
+// 예전 주소(?tab=my-accounting · sosik-my · sosik)는 합친 탭으로.
+const MY_ALIASES=Object.freeze({'my-accounting':'my-budget','sosik-my':'my-newsletter','sosik':'my-newsletter'});
 // 「내 가게」: 마이페이지와 사이트관리 사이. 가게 AI 구독 상품에 맞춘 안내(cgma-my-store).
 const STORE_GROUP=Object.freeze({id:'store',label:'내 가게',items:Object.freeze([{key:'my-store',label:'가게 AI 서비스',localPanel:'store'}])});
 // 한국 시각 기준: 12월이면 다음 해 예산안, 그 밖에는 올해 예산안.
@@ -40,6 +44,10 @@ export function linkHref(href,host=location.hostname){return host==='cgma.or.kr'
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 let items=[],current='',section='my',siteCat='',sections={my:[],store:[],site:[]};
+// 회원상태(서버 cgma-member-status): 정회원이 아니면 마이페이지의 다른 탭은 잠근다(서버도 각 화면에서 다시 확인한다).
+// 상태를 확인하지 못한 때(네트워크 등)는 잠그지 않는다 — 각 화면의 서버 권한 확인이 그대로 지킨다.
+let memberState=null,lockedFrom='';
+export function tabLocked(item,state){return Boolean(item&&!item.always&&MY_GROUP.items.some(i=>i.key===item.key)&&state&&!state.error&&!state.unlocked)}
 
 // 상인회 머리의 메뉴 버튼(휴대폰): 사용자 화면과 같은 열고 닫기.
 (function menuToggle(){const btn=document.querySelector('.menu-btn'),nav=$('nav');if(!btn||!nav)return;btn.addEventListener('click',()=>{const open=btn.getAttribute('aria-expanded')!=='true';btn.setAttribute('aria-expanded',String(open));nav.classList.toggle('open',open);document.body.classList.toggle('menu-open',open)})})();
@@ -66,7 +74,9 @@ function syncTopTabs(){for(const b of document.querySelectorAll('.my-top-tab[dat
 // 2026-12-23 회장 지시: 사이트관리는 분류 이름을 먼저 보이고, 분류를 누르면 그 세부 탭이, 세부 탭을 누르면 내용이 아래에 열린다.
 function drawSubTabs(){
   const nav=$('tabs');nav.replaceChildren();
-  const tab=(i,cls='my-tab')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.dataset.key=i.key;b.textContent=i.label;b.setAttribute('aria-selected',String(i.key===current));b.addEventListener('click',()=>select(i.key));return b};
+  const tab=(i,cls='my-tab')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.dataset.key=i.key;b.textContent=i.label;b.setAttribute('aria-selected',String(i.key===current));
+    if(tabLocked(i,memberState)){b.classList.add('is-locked');b.setAttribute('aria-disabled','true');b.title='정회원 승인 후 이용할 수 있습니다';const lock=document.createElement('span');lock.className='my-lock';lock.setAttribute('aria-hidden','true');lock.textContent='🔒';b.appendChild(lock)}
+    b.addEventListener('click',()=>select(i.key));return b};
   if(section!=='site'){const row=document.createElement('div');row.className='my-grp';for(const g of sections[section])for(const i of g.items)row.appendChild(tab(i));nav.appendChild(row);return}
   const groups=sections.site;
   if(!groups.some(g=>g.id===siteCat))siteCat=(groups.find(g=>g.items.some(i=>i.key===current))||groups[0])?.id||'';
@@ -108,7 +118,10 @@ async function displayBylaws(panel){
   }
 }
 function select(key,{push=true}={}){
-  const item=items.find(i=>i.key===key)||items[0];if(!item)return;
+  key=MY_ALIASES[key]||key;
+  let item=items.find(i=>i.key===key)||items[0];if(!item)return;
+  // 잠긴 탭을 누르면 회원상태로 옮겨 왜 잠겼는지와 승인 방법을 보인다.
+  if(tabLocked(item,memberState)){lockedFrom=item.label;item=items.find(i=>i.key==='my-member')||item}else lockedFrom='';
   if(item.link){location.href=linkHref(item.link);return}
   current=item.key;
   const want=sectionOf(current);
@@ -158,6 +171,8 @@ function showLocalPanel(kind,box){
   const run=++localRun;box.replaceChildren(el('p',{class:'my-loading',text:'불러오는 중입니다…'}));
   const done=node=>{if(run===localRun)box.replaceChildren(node)};
   if(kind==='guide')return done(memberGuide());
+  if(kind==='member-status')return memberStatusPanel(box,run);
+  if(kind==='newsletter')return memberNewsletter().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===401?'로그인이 만료되었습니다. 다시 로그인해 주세요.':'소식지 정보를 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes')return memberMinutes().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes-admin')return officerMinutes(box,run);
   if(kind==='store')return myStore().then(done,error=>done(el('p',{class:'my-min-empty',text:'가게 정보를 불러오지 못했습니다. '+error.message})));
@@ -293,6 +308,87 @@ function memberGuide(){
     sec('회원 소통방 이용','프로필을 상가명/성명으로 변경해 주세요.','개별 홍보글은 임원을 통해 게시해 주세요.','유용한 정보 공유는 1일 1회 자유롭게 해 주세요.','단체대화방의 단순 답장은 이모티콘 체크를 이용해 주세요.'),
     sec('상권 생활 안내','상가별 쓰레기 배출: 오전 8시 이전 또는 오후 6시 이후','상시 신고: 안전신문고·국민신문고 앱','주간 주차단속 문의: 무안군청 061-450-5680','야간 문의: 청계파출소 061-452-5112'));
 }
+// ── 회원상태(2026-12-23 회장 지시): 회비 납부 확인 중 / 완료 — 정회원 승인이 나머지 탭을 연다 ──
+const STATUS_API='/storage/api/control/storage/google/cgma-member-status';
+const FEE_LINES=Object.freeze(['신규회원: 가입비 5만원 + 연회비 6만원','기존회원: 연회비 6만원','납부계좌: 신한은행 100-037-318876 (청계면상인회)','12월에 내는 회비는 다음 해 회비로 처리합니다.']);
+async function fetchMemberState(){
+  const s=session();if(!s)return null;
+  try{const r=await fetch(STATUS_API,{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
+    const d=await r.json().catch(()=>({}));if(!r.ok)return {error:true,status:r.status,message:d.error||('오류 '+r.status)};return d}
+  catch(error){return {error:true,message:error?.message||'네트워크 오류'}}
+}
+const won=n=>Number(n).toLocaleString('ko-KR')+'원';
+const ymd=v=>String(v||'').slice(0,10).replaceAll('-','. ');
+// 화면 문구(테스트로 고정): 상태 → [배지, 제목, 설명]
+export function memberStatusCopy(state){
+  if(!state||state.error)return {tone:'warn',badge:'확인 필요',title:'회원 상태를 확인하지 못했습니다',lead:'잠시 후 다시 열어 주세요. 계속되면 임원에게 알려 주세요.'};
+  if(state.member)return {tone:'ok',badge:'정회원',title:'정회원 승인 완료 · 회비 납부 확인 완료',lead:'회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실을 모두 볼 수 있습니다.'};
+  if(state.status==='pending')return {tone:'wait',badge:'납부 확인 중',title:'회비 납부 확인 중',lead:'정회원 신청이 접수되었습니다'+(state.application?.requestedAt?'('+ymd(state.application.requestedAt)+'.)':'')+'. 회비 입금을 확인하는 중입니다. 임원이 납부를 확인하고 승인하면 나머지 메뉴가 열립니다.'};
+  if(state.superAdmin)return {tone:'ok',badge:'관리자',title:'최고관리자 계정',lead:'관리 목적으로 정회원 화면을 모두 볼 수 있습니다. (정회원 명단과는 별개입니다)'};
+  if(state.status==='rejected')return {tone:'warn',badge:'반려',title:'정회원 신청이 반려되었습니다',lead:'자세한 사유는 임원에게 문의해 주세요. 내용을 고쳐 아래에서 다시 신청할 수 있습니다.'};
+  return {tone:'info',badge:'무료회원',title:'아직 정회원이 아닙니다',lead:'아래 정회원 신청서를 내고 회비를 납부하면, 임원이 납부를 확인한 뒤 승인합니다. 승인되면 회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실이 열립니다.'};
+}
+// 연도별 회비 줄: 올해(1~11월), 12월에는 올해와 다음 해. 명단에서 본인 줄을 찾은 때만 납부일·금액을 보인다.
+export function duesLines(state){
+  if(!state?.member)return [];
+  const today=state.today||{},year=Number(today.year)||new Date().getFullYear(),dec=Number(today.month)===12;
+  const dues=Array.isArray(state.dues)?state.dues:[];const by=new Map(dues.map(d=>[String(d.year),d]));
+  const years=dec?[year,year+1]:[year];
+  return years.map(y=>{const d=by.get(String(y));
+    if(d)return {year:y,paid:true,text:`${y}년 회비 — 납부 완료 (${d.paidOn}${d.amount?' · '+won(d.amount):''})`};
+    if(y>year)return {year:y,paid:false,text:`${y}년 회비 — 아직 납부 전입니다. 12월에 내는 회비는 ${y}년 회비로 처리됩니다.`};
+    if(dues.length)return {year:y,paid:false,text:`${y}년 회비 — 납부 기록 확인 중입니다. 총무가 명단에 올리면 여기에 표시됩니다.`};
+    return {year:y,paid:true,text:`${y}년 회비 — 정회원 승인 때 총무가 납부를 확인했습니다.`};
+  });
+}
+async function memberStatusPanel(box,run){
+  if(!memberState||memberState.error)memberState=await fetchMemberState();
+  if(run!==localRun)return;
+  const st=memberState,copy=memberStatusCopy(st);
+  const wrap=el('div',{class:'my-min my-status'},el('h2',{text:'회원상태'}));
+  if(lockedFrom)wrap.append(el('p',{class:'my-lock-note',role:'note',text:`「${lockedFrom}」은(는) 정회원 승인 후 볼 수 있습니다.`}));
+  const card=el('section',{class:'my-min-card my-status-card','data-tone':copy.tone,'aria-label':'회원 상태'},
+    el('header',{},el('span',{class:'my-badge',text:copy.badge}),st?.email?el('span',{text:st.email}):null),
+    el('h3',{text:copy.title}),el('p',{class:'my-min-note',text:copy.lead}));
+  const lines=duesLines(st);
+  if(lines.length){const ul=el('ul',{class:'my-dues','aria-label':'연도별 회비'});for(const l of lines)ul.append(el('li',{'data-paid':String(l.paid),text:l.text}));card.append(ul)}
+  if(st?.error)card.append(el('button',{type:'button',class:'my-tab',text:'다시 확인',onclick:()=>{memberState=null;select('my-member')}}));
+  wrap.append(card);
+  if(!st?.member)wrap.append(el('section',{class:'my-min-card','aria-label':'회비 안내'},el('h3',{text:'회비 안내'}),el('ul',{},...FEE_LINES.map(t=>el('li',{text:t})))));
+  else if(lines.some(l=>!l.paid))wrap.append(el('p',{class:'my-min-note',text:'납부계좌: 신한은행 100-037-318876 (청계면상인회)'}));
+  box.replaceChildren(wrap);
+  // 신청 전·반려면 같은 화면 아래에 정회원 신청서를 연다(상인회 회원 화면, 마이페이지 틀 안).
+  if(st&&!st.error&&!st.member&&!st.superAdmin&&st.status!=='pending'){const frame=$('view'),src=embedSrc('/cgma/member/?embed=my');if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}$('frameBox').hidden=false}
+  if(st&&!st.error){drawSubTabs()}
+}
+// ── 소식지(2026-12-23): 받기 설정과 소식지 목록을 한 화면에(/api/sosik/my — 로그인한 본인 메일만) ──
+function issueHref(url){try{const u=new URL(url);if(u.origin==='https://ekodi.kr'&&u.pathname.startsWith('/sosik/'))return u.pathname}catch{}return '/sosik/cgma'}
+async function newsletterCall(method,body){
+  const s=session();if(!s)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});
+  const r=await fetch('/api/sosik/my?site=cgma',{method,cache:'no-store',credentials:'omit',headers:{authorization:'Bearer '+s.access_token,accept:'application/json',...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||('오류 '+r.status)),{status:r.status});return d;
+}
+async function memberNewsletter(){
+  const wrap=el('div',{class:'my-min my-nl'});
+  const paint=(d,msgText='')=>{
+    const on=Boolean(d.subscribed),items=Array.isArray(d.newsletters)?d.newsletters:[];
+    const msg=el('p',{class:'my-min-msg',role:'status',text:msgText});
+    const toggle=el('button',{type:'button',class:on?'my-tab':'my-tab my-tab-primary',text:on?'그만 받기':'소식지 받기'});
+    toggle.addEventListener('click',async()=>{toggle.disabled=true;toggle.textContent='저장 중…';msg.textContent='저장하는 중…';
+      try{const next=await newsletterCall('PUT',{subscribed:!on});paint(next,next.subscribed?'신청되었습니다. 새 소식지를 메일로 보내 드립니다.':'더 이상 메일로 보내지 않습니다.')}
+      catch(error){toggle.disabled=false;toggle.textContent=on?'그만 받기':'소식지 받기';msg.textContent='저장하지 못했습니다. '+error.message}});
+    const setting=el('section',{class:'my-min-card','aria-label':'내 소식지 받기 설정'},
+      el('header',{},el('b',{text:'내 소식지 받기'}),el('span',{class:'my-badge',text:on?'받는 중':'받지 않음'})),
+      el('p',{class:'my-min-note',text:(on?'새 소식지를 이 메일로 받습니다: ':'새 소식지를 메일로 받으려면 「소식지 받기」를 누르세요. 받는 메일: ')+(d.email||'')}),toggle,msg);
+    const list=el('section',{class:'my-min-card','aria-label':'소식지 목록'},el('h3',{text:'최근 소식지'}));
+    if(items.length){const ul=el('ul',{class:'my-nl-list'});for(const n of items)ul.append(el('li',{},el('a',{href:issueHref(n.url),text:n.title||'소식지'}),el('small',{text:[n.periodLabel,String(n.publishedAt||'').slice(0,10)].filter(Boolean).join(' · ')}),n.received?el('span',{class:'my-badge',text:'받음'}):null));list.append(ul)}
+    else list.append(el('p',{class:'my-min-empty',text:'아직 공개된 소식지가 없습니다.'}));
+    list.append(el('p',{class:'my-min-note'},el('a',{href:'/sosik/cgma',text:'소식지 전체 보기 →'})));
+    wrap.replaceChildren(el('h2',{text:'소식지'}),el('p',{class:'my-min-note',text:'청계면상인회 소식지를 메일로 받을지 정하고, 지난 소식지를 여기서 봅니다.'}),setting,list);
+  };
+  paint(await newsletterCall('GET'));
+  return wrap;
+}
 async function officerMinutes(box,run,openId=''){
   let data;try{data=await minutesFetch('')}catch(error){if(run===localRun)box.replaceChildren(el('p',{class:'my-min-empty',text:error.status===403?'회의록 작성은 상인회 임원만 할 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message}));return}
   if(run!==localRun)return;
@@ -399,7 +495,7 @@ function render(data,user){
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
   top.style.setProperty('--my-top-n',String(top.children.length));pinTopTabs();
   show('home');beneficiaryBanner();
-  const wanted=initialTab(params,sections);
+  const asked=initialTab(params,sections),wanted=MY_ALIASES[asked]||asked;
   if(wanted&&items.some(i=>i.key===wanted))select(wanted,{push:true});
   else if(wanted==='site'||wanted==='admin'||params.get('section')==='site')selectSection('site',{push:true});
   else if(wanted==='store'||params.get('section')==='store')selectSection('store',{push:true});
@@ -416,9 +512,10 @@ async function boot(){
   const me=$('myUserLink');if(me){me.textContent=who.slice(0,20);me.setAttribute('aria-label',who.slice(0,20)+' 마이페이지');me.hidden=false}
   const auth=$('authBtn');auth.textContent='로그아웃';auth.href='/cgma/';auth.addEventListener('click',e=>{e.preventDefault();try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i)||'';if(TOKEN_KEY.test(k))localStorage.removeItem(k)}}catch{}location.href='/cgma/'});
   try{
-    const r=await fetch(ACCESS,{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)});
+    const [r,state]=await Promise.all([fetch(ACCESS,{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)}),fetchMemberState()]);
     if(r.status===401){signedOut();return}
     const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||('오류 '+r.status));
+    memberState=state;
     render(data,s.user);
   }catch(error){$('errorText').textContent=error?.message||'네트워크 오류';show('error')}
 }
