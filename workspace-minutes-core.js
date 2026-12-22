@@ -6,8 +6,8 @@ export const MINUTES_STATES = Object.freeze({ draft: '작성 중', review: '검�
 export const MINUTES_DECISION_STATES = Object.freeze({ agreed: '결정', deferred: '보류', check: '확인필요' });
 
 // 사이트 경로·별칭 → 사이트 구분값(정본 slug).
-const ALIASES = Object.freeze({ church: 'ekodi-church', ekodichurch: 'ekodi-church', mission: 'ekodimission', biz: 'ekodi-biz', ekodibiz: 'ekodi-biz', lab: 'ekodi-lab', ekodilab: 'ekodi-lab' });
-const SITE_PATHS = Object.freeze({ 'ekodi-church': 'ekodichurch', 'ekodi-biz': 'ekodibiz', 'ekodi-lab': 'ekodilab' });
+const ALIASES = Object.freeze({ church: 'ekodi-church', ekodichurch: 'ekodi-church', mission: 'ekodimission', biz: 'ekodi-biz', ekodibiz: 'ekodi-biz', lab: 'ekodi-lab', ekodilab: 'ekodi-lab', jubilee: 'jubilee-distribution', open: 'open-distribution', cheonggye: 'cheonggye-local' });
+const SITE_PATHS = Object.freeze({ 'ekodi-church': 'ekodichurch', 'ekodi-biz': 'ekodibiz', 'ekodi-lab': 'ekodilab', 'jubilee-distribution': 'jubilee', 'open-distribution': 'open', 'cheonggye-local': 'cheonggye' });
 const SITE_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 // 자체 회의록 화면이 따로 있는 사이트(내부 회의록을 공통모듈로 옮기지 않는다).
 export const MINUTES_EXCLUDED_SITES = Object.freeze(['seonammedi']);
@@ -31,8 +31,8 @@ const TYPES = Object.freeze({
   ekodimission: ['임원회의', '정기총회', '사역회의', '행사 준비회의', '기타'],
   cgmurrc: ['주민협의체 회의', '운영위원회', '총회', '기타'],
   mnubiz: ['임원회의', '정기총회', '행사 준비회의', '기타'],
-  jubilee: ['발기인 회의', '이사회', '총회', '기타'],
-  open: ['발기인 회의', '이사회', '총회', '기타'],
+  'jubilee-distribution': ['발기인 회의', '이사회', '총회', '기타'],
+  'open-distribution': ['발기인 회의', '이사회', '총회', '기타'],
   'ekodi-biz': ['업무회의', '거래처 회의', '프로젝트 회의', '기타'],
   'ekodi-lab': ['연구회의', '세미나', '기타'],
   bbqcg: ['매장회의', '본사·거래처 회의', '기타'],
