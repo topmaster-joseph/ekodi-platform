@@ -110,7 +110,7 @@ test('mail admin page calls the apex control API, never an EKODI API subdomain',
   assert.ok(connect.includes("'self'"));
   assert.doesNotMatch(connect, /https:\/\/[a-z0-9-]+\.ekodi\.kr/);
   // The sign-in redirect must use the apex auth path (the auth subdomain no longer resolves: NXDOMAIN).
-  assert.match(admin, /location\.replace\('https:\/\/ekodi\.kr\/auth\/\?site=mail&return_to='/);
+  assert.match(await (await import('../mail-admin-page.js')).mailAdminPage().text(), /new URL\('https:\/\/ekodi\.kr\/auth\/'\)/);
   assert.doesNotMatch(admin, /location\.replace\('https:\/\/[a-z0-9-]+\.ekodi\.kr/);
 });
 
@@ -128,11 +128,13 @@ test('mail admin page is a readable tabbed layout with an explicit Gmail read+se
 });
 
 // 2026-11-12 운영자 요청: 메일 관리 화면에서 로그인 계정을 바꿀 수 있어야 한다.
-test('mail admin page offers an account switch that signs out and returns via apex auth', async () => {
+test('mail admin page offers an account switch via apex auth and a separate logout', async () => {
   const { mailAdminPage } = await import('../mail-admin-page.js');
   const html = await mailAdminPage().text();
   assert.match(html, /id="switchAccount"[^>]*>계정 바꾸기</);
-  assert.match(html, /\$\('switchAccount'\)\.onclick=async\(\)=>\{if\(!confirm\([^)]*\)\)return;try\{await sb\.auth\.signOut\(\)\}catch\{\}\(window\.top\|\|window\)\.location\.replace\('https:\/\/ekodi\.kr\/auth\/\?site=mail&return_to='/);
+  assert.match(html, /href="https:\/\/ekodi\.kr\/auth\/\?site=mail&amp;select_account=1&amp;return_to=[^"]*"[^>]*id="switchAccount"/);
+  assert.match(html, /id="mhubLogout">로그아웃</);
+  assert.match(html, /mhubBindLogout\(\(\)=>token\)/);
 });
 
 test('mail admin shows Korean labels for pending account states instead of raw codes', async () => {

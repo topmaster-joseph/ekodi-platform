@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 test('individual-site link pruning keeps the signed-in name link',async()=>{
  const s=await read('shell/user-ui-header.js');
- assert.match(s,/isGlobalPlatformHeaderLink\(anchor\)&&!anchor\.closest\('\[data-ekodi-unified-auth\]'\)/);
+ assert.match(s,/isGlobalPlatformHeaderLink\(anchor\)&&!anchor\.closest\('\[data-ekodi-unified-auth\],\[data-ekodi-keep-links\]'\)/);
 });
 test('header auth actions are vertically centred with site menu',async()=>{
  const css=await read('shell/user-ui-shell.css');

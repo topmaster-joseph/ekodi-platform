@@ -57,10 +57,17 @@ export function refreshGoogleMailToken(env, refreshToken) {
 async function gmailFetch(accessToken, path, init = {}) {
   const headers = new Headers(init.headers || {}); headers.set('authorization', `Bearer ${accessToken}`);
   if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
-  const response = await fetch(`${GMAIL_API}${path}`, { ...init, headers, cache: 'no-store' });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) { const error = new Error(data?.error?.message || `GMAIL_${response.status}`); error.status = response.status; throw error; }
-  return data;
+  const retryable = String(init.method || 'GET').toUpperCase() === 'GET';
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(`${GMAIL_API}${path}`, { ...init, headers, cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) return data;
+    const reason = String(data?.error?.errors?.[0]?.reason || data?.error?.status || '').slice(0, 60);
+    // Gmail 은 요청이 몰리면 429 뿐 아니라 403(rateLimitExceeded)로도 답한다. 권한 거부와 구분하고, 읽기는 잠깐 뒤 한 번 더 시도한다.
+    const limited = response.status === 429 || (response.status === 403 && /rateLimit|quota/i.test(reason));
+    if (retryable && attempt === 0 && (limited || response.status >= 500)) { await new Promise((r) => setTimeout(r, 600)); continue; }
+    const error = new Error(data?.error?.message || `GMAIL_${response.status}`); error.status = limited ? 429 : response.status; error.googleReason = reason; throw error;
+  }
 }
 export function googleMailProfile(accessToken) { return gmailFetch(accessToken, '/profile'); }function decodeBase64Url(value = '') {
   const normalized = String(value).replace(/-/g, '+').replace(/_/g, '/');
@@ -97,7 +104,11 @@ export async function listGoogleMailMessages(accessToken, { q = '', pageToken = 
   if (inboxOnly) params.set('labelIds', 'INBOX');
   if (q) params.set('q', String(q).slice(0, 200)); if (pageToken) params.set('pageToken', String(pageToken).slice(0, 512));
   const list = await gmailFetch(accessToken, `/messages?${params}`);
-  const details = await Promise.all((list.messages || []).map(item => gmailFetch(accessToken, `/messages/${encodeURIComponent(item.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`).then(summarize)));
+  // 한 통이 실패해도(방금 삭제된 메일 등) 계정 전체 목록을 버리지 않는다. 모두 실패하면 그 원인을 그대로 알린다.
+  let firstError = null;
+  const settled = await Promise.all((list.messages || []).map(item => gmailFetch(accessToken, `/messages/${encodeURIComponent(item.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`).then(summarize).catch((error) => { firstError ||= error; return null; })));
+  const details = settled.filter(Boolean);
+  if (firstError && !details.length) throw firstError;
   return { messages: details, nextPageToken: list.nextPageToken || null, resultSizeEstimate: Number(list.resultSizeEstimate || 0) };
 }
 // Fetch immutable source identity without downloading the message body or attachments.
