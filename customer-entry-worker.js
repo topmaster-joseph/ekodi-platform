@@ -12,6 +12,7 @@ import { isRosterApiPath, handleRosterApi } from './mokpo-presbytery-roster-api.
 import { isBoothApiPath, handleCgmurrcBooth } from './cgmurrc-booth-api.js';
 import { isEdocApiPath, handleCgmaEdocs } from './cgma-edoc-api.js';
 import { isWorkspaceDocumentsPath, handleWorkspaceDocuments } from './workspace-documents-api.js';
+import { isWorkspaceMinutesPath, handleWorkspaceMinutes } from './workspace-minutes-api.js';
 import { handleCustomerMemberDirectory } from './customer-member-directory.js';
 import { handleMembershipBilling, runMembershipBillingSchedule } from './membership-billing.js';
 import { handleAdminGoogleAuth } from './admin-google-auth.js';
@@ -302,6 +303,9 @@ export default {
     }
     if (isWorkspaceDocumentsPath(path)) {
       return handleWorkspaceDocuments(request, env);
+    }
+    if (isWorkspaceMinutesPath(path)) {
+      return handleWorkspaceMinutes(request, env);
     }
     if (path.startsWith('/api/cheonggyepass/vendor-intake')) {
       return handleCheonggyePassVendorIntake(request, env);

@@ -2,6 +2,8 @@
 
 **Status:** synthetic/internal only; not registered, deployed, or user-service ready. No new origin, login, workspace, backend, production recording, outbound delivery, or provider usage. Owner decision 2026-12-22 supersedes the former public /minutes/ proposal: Minutes is a platform-super-admin controlled common capability, not a standalone user service. Use the existing /admin common-engine/capability surfaces. Site-local authorized Minutes experiences may invoke the capability; preserve /meet/{site}/ and /live/ participation routes. The central /meet/ shortcut is an admin handoff. See EKODI issue #12933 for overall owner intent and orchestration scope.
 
+**Production module (2026-12-23):** `EKODI-MINUTES-MODULE-001` — `workspace-minutes-core.js`, `workspace-minutes-api.js`, `workspace-minutes-page.js`, `migrations/202612230100_workspace_minutes.sql`. Off by default per site; super admins turn a site on at /admin/services/engine-common?service=minutes. Recording, speech-to-text and member review are not implemented; this foundry stays synthetic.
+
 ## Reuse and gap analysis
 
 - Existing `core.documents`, `core.automation`, `community.events`, `creator.media`, and `core.interpreter` provide document, process, event, media, and language contracts. Existing `realtime-meeting.js` / `realtime-control.js` / `tenant-meet-page.js` implement existing video rooms. `live-interpretation-control.js` gives a candidate existing STT adapter; confirm scope/consent/entitlement before real data. `migrations/0117_seonammedi_internal_minutes.sql` is site-owned; it is not a global minutes database and must not be copied with live data.

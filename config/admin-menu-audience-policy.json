@@ -665,5 +665,18 @@
         }
       ]
     }
+  },
+  "commonModuleSiteMenus": {
+    "minutes": {
+      "ko": "회의록",
+      "moduleId": "EKODI-MINUTES-MODULE-001",
+      "audience": "site-admin",
+      "path": "/{site}/admin/minutes",
+      "decidedBy": "owner",
+      "decidedAt": "2026-12-22",
+      "source": "#12955 / #12933 owner intent: central page super-admin only, per-site use inside 사이트관리",
+      "exposureGate": "off by default; a super admin turns each site on (PUT /api/workspace-minutes/sites/{site}); never visible to members",
+      "centralSection": "engine-common"
+    }
   }
 }

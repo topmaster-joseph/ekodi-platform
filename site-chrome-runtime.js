@@ -2,6 +2,7 @@
 import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
 import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
+import { minutesEnabledSites, minutesSite, withMinutesMenu } from './workspace-minutes-core.js';
 import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, siteHasMyPage, siteParticipation, siteMemberSpace, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION } from './site-member-menu.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -238,6 +239,15 @@ export function siteManagementEntry(myUrl, adminUrl) {
   if (!match || !Object.values(SERVICE_SITE_ADMIN_PATHS).includes(adminUrl)) return adminUrl;
   return '/' + match[1] + '/?view=my&tab=site';
 }
+// EKODI-MINUTES-MODULE-001: 최고관리자가 회의록을 켠 사이트의 사이트관리에만 「회의록」을 붙인다(조회 실패 시 숨김).
+async function siteAccessWithModules(env, body) {
+  const role = String(body.adminHub?.role || '');
+  if (body.canManage && body.adminHub && (body.platformAdmin || tenantAdminCan(role, TENANT_ADMIN_CAPABILITIES.access))) {
+    const site = minutesSite(body.subjectKey);
+    if (site && (await minutesEnabledSites(env)).has(site)) body.adminHub = withMinutesMenu(body.adminHub, site);
+  }
+  return siteAccessResponse(body);
+}
 function siteAccessResponse(body) {
   if (body.canManage) body.adminUrl = siteManagementEntry(body.myUrl, body.adminUrl);
   return json(body,200,'private, no-store');
@@ -266,7 +276,7 @@ const SERVICE_SITE_LABELS=Object.freeze({
   cgpass:'청계패스',sosik:'에코디 소식',cmpmyi:'CMPMYI 통합매장',hammu:'함무시찰회',
 });
 const CATALOG_RETIRED=new Set(['jadam']);
-export function siteAdminCatalog({tenants=[]}={}){
+export function siteAdminCatalog({tenants=[],minutesSites=new Set()}={}){
   const active=new Map();
   for(const t of Array.isArray(tenants)?tenants:[]){const key=canonicalSiteSubject(t?.slug);if(key&&t?.status==='active'&&!active.has(key))active.set(key,t);}
   const candidates=[...active.keys(),...STORE_ONLY_SITES,...Object.keys(SERVICE_SITE_ADMIN_PATHS)];
@@ -287,7 +297,8 @@ export function siteAdminCatalog({tenants=[]}={}){
     seenSubject.add(identityKey);seenAdmin.add(adminRoot);
     const projection=siteMyPageProjection({subjectKey,label,role,platformAdmin:true,canManage:true,adminRoot,myUrl,workspaceAdmin});
     const hubPath=siteAdminHubPath(subjectKey);
-    const groups=Array.isArray(projection.adminHub?.groups)?projection.adminHub.groups:[];
+    const hub=minutesSites.has(minutesSite(subjectKey))?withMinutesMenu(projection.adminHub,subjectKey):projection.adminHub;
+    const groups=Array.isArray(hub?.groups)?hub.groups:[];
     sites.push({subject:subjectKey,label:projection.myPage.label||label||`/${subjectKey}`,myUrl,adminRoot,hasMyPage:projection.myPage.enabled===true,
       siteEntry:siteManagementEntry(myUrl,hubPath||adminRoot),kind:tenant?'workspace':STORE_ONLY_SITES.includes(subjectKey)?'store':'service',groups});
   }
@@ -304,7 +315,7 @@ export async function handleSiteChromeApi(request,env){
     const who=await identity(request);if(!who)return json({error:'AUTH_REQUIRED'},401);
     if(!(await isPlatformAdmin(who)))return json({error:'PLATFORM_ADMIN_REQUIRED'},403);
     const rows=await env.DB.prepare("SELECT slug,name,status FROM customer_tenants WHERE status='active'").all().catch(()=>({results:[]}));
-    return json(siteAdminCatalog({tenants:rows?.results||[]}),200,'private, no-store');
+    return json(siteAdminCatalog({tenants:rows?.results||[],minutesSites:await minutesEnabledSites(env)}),200,'private, no-store');
   }
   const subjectKey=canonicalSiteSubject(url.searchParams.get('subject_key'));
   if(!subjectKey)return json({error:'SUBJECT_REQUIRED'},400);
@@ -334,7 +345,7 @@ export async function handleSiteChromeApi(request,env){
       const myUrl=siteMyPageUrl(storeKey,`/${storeKey}`);
       const body={subjectKey,canManage:storeManage,platformAdmin,adminUrl:storeManage?`/${storeKey}/admin`:null,myUrl};
       if(myView)Object.assign(body,siteMyPageProjection({subjectKey:storeKey,role:platformAdmin?'super_admin':storeManage?'store_owner':'',platformAdmin,canManage:storeManage,adminRoot:`/${storeKey}/admin`,myUrl,displayName:who.name}));
-      return siteAccessResponse(body);
+      return siteAccessWithModules(env,body);
     }
     const active=Boolean(tenant&&tenant.status==='active');
     if(active){
@@ -352,7 +363,7 @@ export async function handleSiteChromeApi(request,env){
       const myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));
       const body={subjectKey,canManage:manage,platformAdmin,adminUrl,memberMenu,adminHub,myUrl};
       if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:`${canonicalPath(tenant.slug)}/admin`,myUrl,displayName:who.name,workspaceAdmin:true}));
-      return siteAccessResponse(body);
+      return siteAccessWithModules(env,body);
     }
     // Service site without a workspace tenant: super admins and that site's own managers (site activity contexts).
     const servicePath=Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,subjectKey)?SERVICE_SITE_ADMIN_PATHS[subjectKey]:'';
@@ -365,14 +376,14 @@ export async function handleSiteChromeApi(request,env){
       const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
       const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?hubPath:null,memberMenu:siteMemberMenu(subjectKey,{role,platformAdmin}),adminHub:siteAdminHubMenu(subjectKey,{role,platformAdmin}),myUrl};
       if(myView)Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl,displayName:who.name}));
-      return siteAccessResponse(body);
+      return siteAccessWithModules(env,body);
     }
     const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?servicePath:null,myUrl};
     if(myView){
       const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
       Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl,displayName:who.name}));
     }
-    return siteAccessResponse(body);
+    return siteAccessWithModules(env,body);
   }
   const tenant=await tenantForSubject(env,subjectKey);if(!tenant||tenant.status!=='active')return json({error:'SITE_NOT_FOUND'},404);
   if(!(await canManage(env,who,tenant)))return json({error:'SUBJECT_FORBIDDEN'},403);
