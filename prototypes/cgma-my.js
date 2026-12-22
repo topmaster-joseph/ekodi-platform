@@ -28,7 +28,7 @@ const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.fre
 // 예전 주소(?tab=my-accounting · sosik-my · sosik)는 합친 탭으로.
 const MY_ALIASES=Object.freeze({'my-accounting':'my-budget','sosik-my':'my-newsletter','sosik':'my-newsletter'});
 // 「내 가게」: 마이페이지와 사이트관리 사이. 가게 AI 구독 상품에 맞춘 안내(cgma-my-store).
-const STORE_GROUP=Object.freeze({id:'store',label:'내 가게',items:Object.freeze([{key:'my-store',label:'가게 AI 서비스',localPanel:'store'}])});
+const STORE_GROUP=Object.freeze({id:'store',label:'내 가게AI',items:Object.freeze([{key:'my-store',label:'가게 AI 서비스',localPanel:'store'}])});
 // 한국 시각 기준: 12월이면 다음 해 예산안, 그 밖에는 올해 예산안.
 function budgetYear(now=new Date()){const d=new Date(now.getTime()+9*3600e3);return d.getUTCFullYear()+(d.getUTCMonth()===11?1:0)}
 const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관리',href:'/sosik/cgma/admin'}});
@@ -78,7 +78,7 @@ function drawSubTabs(){
   const tab=(i,cls='my-tab')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.dataset.key=i.key;b.textContent=i.label;b.setAttribute('aria-selected',String(i.key===current));
     if(tabLocked(i,memberState)){b.classList.add('is-locked');b.setAttribute('aria-disabled','true');b.title='정회원 승인 후 이용할 수 있습니다';const lock=document.createElement('span');lock.className='my-lock';lock.setAttribute('aria-hidden','true');lock.textContent='🔒';b.appendChild(lock)}
     b.addEventListener('click',()=>select(i.key));return b};
-  if(section!=='site'){const row=document.createElement('div');row.className='my-grp';for(const g of sections[section])for(const i of g.items)row.appendChild(tab(i));nav.appendChild(row);return}
+  if(section!=='site'){if(sections[section].reduce((n,g)=>n+g.items.length,0)<2)return;const row=document.createElement('div');row.className='my-grp';for(const g of sections[section])for(const i of g.items)row.appendChild(tab(i));nav.appendChild(row);return}
   const groups=sections.site;
   if(!groups.some(g=>g.id===siteCat))siteCat=(groups.find(g=>g.items.some(i=>i.key===current))||groups[0])?.id||'';
   const cats=document.createElement('div');cats.className='my-grp my-cats';cats.setAttribute('role','tablist');cats.setAttribute('aria-label','사이트관리 분류');
@@ -270,7 +270,7 @@ async function myStore(){
   const s=session();if(!s)throw new Error('로그인이 필요합니다.');
   const r=await fetch(STORE_API,{cache:'no-store',credentials:'omit',headers:{authorization:'Bearer '+s.access_token,accept:'application/json'}});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('오류 '+r.status));
-  const wrap=el('div',{class:'my-min'},el('h2',{text:'내 가게 · 가게 AI 서비스'}),el('p',{class:'my-min-note',text:'내 가게가 이용 중인 가게 AI 구독 상품에 맞춰 바로 쓸 수 있는 서비스를 보여 드립니다.'}));
+  const wrap=el('div',{class:'my-min'},el('p',{class:'my-min-note',text:'이용 중인 구독 상품에 맞춰 바로 쓸 수 있는 서비스를 보여 드립니다.'}));
   if(!d.stores?.length){
     wrap.append(el('section',{class:'my-min-card'},el('h3',{text:'아직 이 계정에 연결된 가게가 없습니다'}),
       el('p',{class:'my-min-summary',text:'가게 AI(마케팅 AI)에 가게를 등록하면 구독 상품에 맞는 홍보글 초안·예약 게시·전용 홈페이지 공간 같은 서비스를 여기서 확인할 수 있습니다.'}),
@@ -489,8 +489,9 @@ function render(data,user){
   const top=$('topTabs');top.replaceChildren();
   const tab=(id,label,badge)=>{const b=document.createElement('button');b.type='button';b.className='my-top-tab';b.dataset.section=id;b.setAttribute('role','tab');b.setAttribute('aria-selected','false');b.textContent=label;if(badge){const s=document.createElement('span');s.className='my-badge';s.textContent=badge;b.appendChild(s)}b.addEventListener('click',()=>selectSection(id));top.appendChild(b)};
   // 2026-12-19 회장 요청: 마이페이지 버튼에는 등급(최고관리자 등) 문구를 붙이지 않는다(등급은 위 계정 줄에 보인다).
+  // 2026-12-23 회장 지시: 탭 이름 「내 가게AI」, 같은 말을 되풀이하는 세부 탭·제목은 두지 않는다.
   tab('my','마이페이지');
-  tab('store','내 가게');
+  tab('store','내 가게AI');
   if(sections.site.length)tab('site','사이트관리');
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
   top.style.setProperty('--my-top-n',String(top.children.length));pinTopTabs();
