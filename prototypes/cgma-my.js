@@ -47,7 +47,8 @@ let items=[],current='',section='my',siteCat='',sections={my:[],store:[],site:[]
 // 회원상태(서버 cgma-member-status): 정회원이 아니면 마이페이지의 다른 탭은 잠근다(서버도 각 화면에서 다시 확인한다).
 // 상태를 확인하지 못한 때(네트워크 등)는 잠그지 않는다 — 각 화면의 서버 권한 확인이 그대로 지킨다.
 let memberState=null,lockedFrom='';
-export function tabLocked(item,state){return Boolean(item&&!item.always&&MY_GROUP.items.some(i=>i.key===item.key)&&state&&!state.error&&!state.unlocked)}
+// 2026-12-23 회장 지시(02:47): 관리자도 마이페이지는 무조건 회원권한으로 — 최고관리자라도 정회원(명단 승인)이 아니면 회원 화면과 똑같이 잠근다. 관리는 사이트관리·플랫폼관리에서.
+export function tabLocked(item,state){return Boolean(item&&!item.always&&MY_GROUP.items.some(i=>i.key===item.key)&&state&&!state.error&&!state.member)}
 
 // 상인회 머리의 메뉴 버튼(휴대폰): 사용자 화면과 같은 열고 닫기.
 (function menuToggle(){const btn=document.querySelector('.menu-btn'),nav=$('nav');if(!btn||!nav)return;btn.addEventListener('click',()=>{const open=btn.getAttribute('aria-expanded')!=='true';btn.setAttribute('aria-expanded',String(open));nav.classList.toggle('open',open);document.body.classList.toggle('menu-open',open)})})();
@@ -324,7 +325,6 @@ export function memberStatusCopy(state){
   if(!state||state.error)return {tone:'warn',badge:'확인 필요',title:'회원 상태를 확인하지 못했습니다',lead:'잠시 후 다시 열어 주세요. 계속되면 임원에게 알려 주세요.'};
   if(state.member)return {tone:'ok',badge:'정회원',title:'정회원 승인 완료 · 회비 납부 확인 완료',lead:'회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실을 모두 볼 수 있습니다.'};
   if(state.status==='pending')return {tone:'wait',badge:'납부 확인 중',title:'회비 납부 확인 중',lead:'정회원 신청이 접수되었습니다'+(state.application?.requestedAt?'('+ymd(state.application.requestedAt)+'.)':'')+'. 회비 입금을 확인하는 중입니다. 임원이 납부를 확인하고 승인하면 나머지 메뉴가 열립니다.'};
-  if(state.superAdmin)return {tone:'ok',badge:'관리자',title:'최고관리자 계정',lead:'관리 목적으로 정회원 화면을 모두 볼 수 있습니다. (정회원 명단과는 별개입니다)'};
   if(state.status==='rejected')return {tone:'warn',badge:'반려',title:'정회원 신청이 반려되었습니다',lead:'자세한 사유는 임원에게 문의해 주세요. 내용을 고쳐 아래에서 다시 신청할 수 있습니다.'};
   return {tone:'info',badge:'무료회원',title:'아직 정회원이 아닙니다',lead:'아래 정회원 신청서를 내고 회비를 납부하면, 임원이 납부를 확인한 뒤 승인합니다. 승인되면 회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실이 열립니다.'};
 }
@@ -358,7 +358,7 @@ async function memberStatusPanel(box,run){
   else if(lines.some(l=>!l.paid))wrap.append(el('p',{class:'my-min-note',text:'납부계좌: 신한은행 100-037-318876 (청계면상인회)'}));
   box.replaceChildren(wrap);
   // 신청 전·반려면 같은 화면 아래에 정회원 신청서를 연다(상인회 회원 화면, 마이페이지 틀 안).
-  if(st&&!st.error&&!st.member&&!st.superAdmin&&st.status!=='pending'){const frame=$('view'),src=embedSrc('/cgma/member/?embed=my');if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}$('frameBox').hidden=false}
+  if(st&&!st.error&&!st.member&&st.status!=='pending'){const frame=$('view'),src=embedSrc('/cgma/member/?embed=my');if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}$('frameBox').hidden=false}
   if(st&&!st.error){drawSubTabs()}
 }
 // ── 소식지(2026-12-23): 받기 설정과 소식지 목록을 한 화면에(/api/sosik/my — 로그인한 본인 메일만) ──
