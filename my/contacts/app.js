@@ -421,9 +421,9 @@ async function start(){
   const {data:{session}}=await sb.auth.getSession();
   const signedIn=Boolean(session?.access_token);
   $('loginLink').hidden=signedIn;$('tabs').hidden=!signedIn;
-  if(!signedIn){status('notice','로그인하면 내 주소록이 열립니다. 주소록은 본인만 볼 수 있습니다.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
+  if(!signedIn){status('notice','에코디 주소록은 최고관리자 전용 페이지입니다. 최고관리자 계정으로 로그인해 주세요.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
   const q=new URLSearchParams(location.search);
-  try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');return}
+  try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');if(error.code==='SUPER_ADMIN_ONLY'){$('tabs').hidden=true;$('loginLink').href=switchUrl();$('loginLink').textContent='최고관리자 계정으로 바꾸기';$('loginLink').hidden=false;document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true)}return}
   const initial=['upcoming','list','care','google','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
   if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}

@@ -51,7 +51,7 @@ test('전체: 도착한 계정부터 보이고, 실패한 계정 수를 알린�
 
 test('메일 관리: 메일함 링크는 /mail/ 로, 사이트관리 프레임 밖(현재 창)에서 연다', async () => {
   const html = await mailAdminPage().text();
-  assert.match(html, /<a href="\/mail\/" target="_top">메일함<\/a>/);
+  assert.match(html, /<a href="\/mail\/" target="_top"[^>]*>메일함<\/a>/);
   assert.match(html, /open\.href='\/mail\/\?account='/);
   assert.doesNotMatch(html, /href='\/\?account=/);
 });

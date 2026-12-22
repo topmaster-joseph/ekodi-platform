@@ -4,6 +4,7 @@
 // 'contacts' 권한만 추가로 받는다. 비밀값·토큰 원문은 이 모듈에 남기지 않는다.
 // 알림: 매일 08:00(KST) 다가오는 기념일을 최고관리자 휴대폰 푸시로 알린다(운영자 푸시 대상 계정만).
 import { mailActor, personKeysOf, googleAccessForAccount } from './mail-control.js';
+import { mailHubDenied, MAIL_HUB_DENIED_CODE, MAIL_HUB_DENIED_MESSAGE } from './mail-hub-access.js';
 import { hasGoogleContactsScope } from './mail-google-adapter.js';
 import { sendOperatorPush, operatorPushEmails } from './operator-push.js';
 import { bearerTokenClaims, delegatedClientFromClaims } from './ekodi-authorization.js';
@@ -657,6 +658,8 @@ export async function handleContacts(request, env) {
   if (delegatedClientFromClaims(bearerTokenClaims(request)).kind === 'delegated') return json({ error: '외부 AI 연결은 에코디 명령 경로와 위임 권한으로만 주소록을 사용할 수 있습니다.', code: 'DELEGATED_TOKEN_USE_COMMAND_GATEWAY' }, 403);
   const actor = await mailActor(request, env);
   if (!actor) return json({ error: '로그인이 필요합니다.', code: 'AUTH_REQUIRED' }, 401);
+  // EKODI-MAIL-HUB-ACCESS-001: 주소록은 최고관리자 전용(MAIL_HUB_ACCESS=members 로 되돌림).
+  if (mailHubDenied(actor, env)) return json({ error: MAIL_HUB_DENIED_MESSAGE, code: MAIL_HUB_DENIED_CODE }, 403);
   await ensureContactsSchema(env.DB);
   const keys = personKeysOf(actor);
   const owner = await upsertOwner(env.DB, actor);
