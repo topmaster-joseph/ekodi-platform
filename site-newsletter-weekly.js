@@ -10,7 +10,8 @@
 import { NEWSLETTER_SITES as SITES } from './ekodi-newsletter-module.js';
 
 export const WEEKLY_MODULE_VERSION = 'site-newsletter-weekly-1';
-export const WEEKLY_CRON = '0 0 * * 1'; // 월요일 00:00 UTC = 월요일 09:00 KST
+// Cloudflare cron 의 요일 숫자는 1=일요일이다(일반 cron 과 다름). 헷갈리지 않게 이름(MON)으로 적는다.
+export const WEEKLY_CRON = '0 0 * * MON'; // 월요일 00:00 UTC = 월요일 09:00 KST
 export const WEEKLY_SCHEDULE_LABEL = '매주 월요일 오전 9시';
 const DAY = 86400000;
 const KST = 9 * 3600 * 1000;
