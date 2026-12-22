@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseManuscript,replaceScript,chapel,CHAPEL_RECORD} from '../chapel-261224-api.js';
-import {chapelPage,chapelDeck} from '../chapel-261224-page.js';
+import {chapelPage,chapelDeck,readingLines} from '../chapel-261224-page.js';
 import {ChapelRoom,connectChapelRoom,withChapelLive,CHAPEL_LIVE_PATH} from '../chapel-261224-room.js';
 
 import {withFooterTraffic} from '../footer-traffic-guarantee.js';
@@ -109,4 +109,13 @@ test('live room broadcasts, stays listen-only, and upgrades bypass response-rewr
  assert.equal(await outer.fetch(up(),{STORAGE:{fetch:async()=>socket}}),socket);
  assert.match(readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8'),/const ekodiSharedSiteEntry=withChapelLive\(\{/);
  assert.match(readFileSync(new URL('../wrangler.storage.toml',import.meta.url),'utf8'),/new_sqlite_classes = \["ChapelRoom"\]/);
+});
+
+test('reading view breaks by paragraph, sentence and phrase without changing a word',()=>{
+ const text='1919년 4월 8일, 정명의 선배들은 거리로 나갔습니다. “너도 갈래?” 그렇게 물었습니다!\n\n1. 첫째 이유입니다. 예수님은 우리를 위하여 오셨고 우리와 함께 계십니다';
+ const out=readingLines(text);
+ assert.deepEqual(out.map(p=>p.map(l=>l.join(' '))),[['1919년 4월 8일, 정명의 선배들은 거리로 나갔습니다.','“너도 갈래?”','그렇게 물었습니다!'],['1. 첫째 이유입니다.','예수님은 우리를 위하여 오셨고 우리와 함께 계십니다']]);
+ assert.equal(out[0][0][0],'1919년 4월 8일,');
+ assert.equal(out.flat(2).join(' '),text.replace(/\s+/g,' '));assert.deepEqual(readingLines(''),[]);
+ assert.ok(!readingLines('표정은 괜찮은지 다시 확인하고 나서야 비로소 웃습니다.')[0][0].some(c=>c.endsWith('확인하고')));
 });
