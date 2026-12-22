@@ -1,6 +1,6 @@
 # EKODI Minutes — capability-first foundation (#12933)
 
-**Status:** synthetic/internal only; not registered, deployed, or user-service ready. No new origin, login, workspace, backend, production recording, outbound delivery, or provider usage. The approved user-facing proposal is `https://ekodi.kr/minutes/`; preserve `/meet/`, `/meet/{site}/` and `/live/` unchanged. See EKODI issue #12933 for overall owner intent and orchestration scope.
+**Status:** synthetic/internal only; not registered, deployed, or user-service ready. No new origin, login, workspace, backend, production recording, outbound delivery, or provider usage. Owner decision 2026-12-22 supersedes the former public /minutes/ proposal: Minutes is a platform-super-admin controlled common capability, not a standalone user service. Use the existing /admin common-engine/capability surfaces. Site-local authorized Minutes experiences may invoke the capability; preserve /meet/{site}/ and /live/ participation routes. The central /meet/ shortcut is an admin handoff. See EKODI issue #12933 for overall owner intent and orchestration scope.
 
 ## Reuse and gap analysis
 
@@ -27,7 +27,7 @@ Three recipes: `minutes-personal-synthetic`, `minutes-merchant-synthetic`, `minu
 
 1. Orchestrator resolves and approves existing capability/route registry, identity and storage contracts. Server persistence + transactional review API (personal private space and verified organization workspace), auth-return continuity and route collision checks. No privilege expansion. Reuse existing approved storage & gateway, no new paid provider. Keep sensitive data on authorized routes; no fallback to personal AI web account.
 2. Protected internal/staging UI: tabs Home/회의록/검수/실행과제/공유/마이페이지 with accessible responsive controls, recording, file upload, time-linked STT with evidence, reviewer comments, human approval, scoped automatic/manual sharing and policy. Confirm browser fake-device proof, real production synthetic canary, mobile/layout tests at 320/390/768/1366/1440, authorization tests including other workspace and revoked membership. Add recovery (resume/chunk upload/export, core-only mode), monitoring/rollback, and safe review of auto-share/retention policies.
-3. CAPABILITY-BEFORE-SERVICE-001 packaging review after verified sample receipts; create evidence record, register canonical `/minutes/` only via official policy, existing Meet linkage / site My integration with configured roles. Retain existing Meet and Live URLs; no new subdomain. Pilot scoped association and church templates, then validate remaining requested sites. Guarded PR, staging, production evidence, consultation receipt and operational monitoring before completion.
+3. Retain Minutes as an internal capability; no public service, /minutes/ user route, public service listing or registration. Classify and operate within the existing super-admin common-engine menu; add existing Meet linkage / site My integration after workspace-specific role and capability checks. Retain site meeting and Live URLs; no new subdomain. Pilot scoped association and church templates, then validate remaining requested sites. Guarded PR, staging, production evidence, consultation receipt and operational monitoring before completion.
 
 ## Supreme attributes consideration
 
