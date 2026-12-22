@@ -3,6 +3,7 @@
 //  - /cgma/my/            마이페이지(정적 화면 + 스크립트). 메뉴 목록은 서버(site-chrome/access)가 로그인 계정의 권한으로 계산한다.
 //  - /cgma/admin/<전용키>  → 308 /cgma/my/?tab=<전용키>   (예전 주소·즐겨찾기 호환)
 //  - /cgma/admin/<전용키>?embed=my  마이페이지 탭 안 같은 출처 프레임용(관리자 머리·왼쪽 메뉴 없이 본문만)
+import { isPass, routePass } from './cgma-pass.js';
 import { siteDedicatedKeys } from './site-member-menu.js';
 const PREFIX='/cgma/my';
 const ROUTE='cgma-my';
@@ -16,10 +17,11 @@ export const CGMA_DEDICATED_ADMIN_KEYS=Object.freeze([...new Set([...siteDedicat
 // 2026-12-20: 사이트관리 「사이트 운영」 줄의 서비스 설정·관리자·권한도 마이페이지 프레임에서는 본문만.
 // (운영 홈은 넣지 않는다 — 마이페이지 사이트관리와 겹치고, 안의 「열기」가 /cgma/my/ 라 프레임 안에 마이페이지가 겹쳐 열린다.)
 export const CGMA_EMBED_COMMON_KEYS=Object.freeze(['services','members']);
-export function isCgmaMyPath(pathname){return pathname===PREFIX||String(pathname||'').startsWith(PREFIX+'/')}
+export function isCgmaMyPath(pathname){return isPass(pathname)||pathname===PREFIX||String(pathname||'').startsWith(PREFIX+'/')}
 function headers(extra={}){return {'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':ROUTE,'x-robots-tag':'noindex, nofollow',...extra}}
 export async function routeCgmaMy(request,env){
   const url=new URL(request.url);
+  if(isPass(url.pathname))return routePass(request,env);
   if(!isCgmaMyPath(url.pathname))return null;
   if(!['GET','HEAD'].includes(request.method))return new Response('Method Not Allowed',{status:405,headers:headers({allow:'GET, HEAD'})});
   if(url.pathname===PREFIX||url.pathname===PREFIX+'/index.html'){const t=new URL(request.url);t.pathname=PREFIX+'/';return new Response(null,{status:308,headers:headers({location:t.toString()})})}
