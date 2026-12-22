@@ -160,3 +160,15 @@
   white-space:nowrap!important;
   border:0!important;
 }
+
+/* COMMON-MODULE-SCOPE-001: 기능별 묶음 · 적용 범위 표시 · 회의록 사이트별 사용 */
+.common-services-panel .module-scope{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:6px;font-size:11px;font-style:normal;font-weight:700;white-space:nowrap;background:#e8edf2;color:#3d5265}
+.common-services-panel .module-scope.site{background:#d6f1ec;color:#0b5b55}.common-services-panel .module-scope.service{background:#e4e9fb;color:#2f438f}
+.common-services-panel .module-service-group{gap:0}.common-services-panel .module-service-group-head strong{font-size:14px;color:#142536}
+.common-minutes-sites{margin-top:14px}.common-minutes-sites h4{margin:0 0 4px;font-size:15px}.common-minutes-sites p{margin:0 0 8px;color:#51687d}
+.common-minutes-table{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:0 18px}
+.common-minutes-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #dbe3ea}
+.common-minutes-row span{display:grid}.common-minutes-row b{color:#142536}.common-minutes-row small{color:#5b6f82}.common-minutes-row a{color:#1d4ed8}
+.common-minutes-row button{min-width:64px;min-height:36px;border-radius:8px;border:1px solid #b9c6d2;background:#fff;color:#33485c;font:inherit;font-weight:700;cursor:pointer}
+.common-minutes-row button[aria-checked="true"]{background:#0f766e;border-color:#0f766e;color:#fff}
+@media(max-width:760px){.common-minutes-table{grid-template-columns:1fr}}

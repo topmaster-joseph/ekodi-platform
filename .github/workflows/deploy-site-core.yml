@@ -116,6 +116,8 @@ on:
       - 'pillars-route.js'
       - 'test/pillars-route.test.mjs'
       - 'checkin-route.js'
+      - 'workspace-minutes-page.js'
+      - 'workspace-minutes-core.js'
       - 'test/checkin-route.test.mjs'
       - 'stats-route.js'
       - 'stats-foundry/**'

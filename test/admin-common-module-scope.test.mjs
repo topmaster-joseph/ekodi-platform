@@ -17,9 +17,18 @@ test('every existing engine card has exactly one functional classification; no i
   assert.match(registry,/function moduleBoundary\(/);
   assert.match(registry,/관리화면과 사용자 기능 이용권은 별개/);
 });
-test('Meet and Minutes are internal common-engine cards; Minutes is inactive and not user-service registered',()=>{
+test('every module has exactly one scope: super-admin only, applied to sites, or an existing user service',()=>{
+  const services=registry.split('const SERVICES=Object.freeze([')[1].split('const MODULE_FUNCTIONS=')[0];
+  const ids=[...services.matchAll(/\{id:'([^']+)',name:/g)].map(m=>m[1]);
+  const scopes=registry.split('const MODULE_SCOPES=Object.freeze([')[1].split('const moduleScope=')[0];
+  assert.deepEqual([...scopes.matchAll(/\{id:'([^']+)',label:/g)].map(m=>m[1]),['central','site','service']);
+  const mapped=[...scopes.matchAll(/items:\[([^\]]+)\]/g)].flatMap(m=>[...m[1].matchAll(/'([^']+)'/g)].map(v=>v[1]));
+  assert.equal(new Set(mapped).size,mapped.length);assert.deepEqual(mapped.toSorted(),ids.toSorted());
+  assert.match(registry,/id="commonServicesScopeFilter"/);
+});
+test('Meet and Minutes are internal common-engine cards; Minutes is switched on per site and not user-service registered',()=>{
   for(const id of ['meet','minutes'])assert.match(registry,new RegExp("\\{id:'"+id+"',.*category:'common'.*operatorOnly:true,moduleOnly:true"));
-  assert.match(registry,/id:'minutes'.*availability:'준비 중',applyRule:'사용 불가'/);
+  assert.match(registry,/id:'minutes'.*availability:'사이트별 켜기',applyRule:'승인'/);
   assert.match(registry,/if\(service\.moduleOnly\)return null/);
   assert.match(registry,/\/api\/realtime\/meetings\/open-all/);
   assert.doesNotMatch(read('ekodi-service-manifest.js'),/\{id:'(?:minutes|meet)'/);

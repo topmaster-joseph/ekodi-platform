@@ -15,6 +15,7 @@ import { isEkodiPolicyPath, routeEkodiPolicy } from './ekodi-policy-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
 import { isCheckinPath, routeCheckin } from './checkin-route.js';
+import { isMinutesPagePath, routeMinutesPage } from './workspace-minutes-page.js';
 import { isChurchesPath, routeChurches } from './churches-route.js';
 import { isChurchPreviewPath, routeChurchPreview } from './church-preview-route.js';
 import { isStatsPath, routeStats } from './stats-route.js';
@@ -621,6 +622,8 @@ async function routePlatform(request,env,ctx){
     // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     // 공통 QR 출석체크(EKODI-PRESENCE-QR-001): 회원 체크인·관리자 QR 화면. 출석 데이터는 Presence API가 권한을 검증한다.
     if(host===PUBLIC_HOST&&isCheckinPath(url.pathname))return routeCheckin(request);
+    // EKODI-MINUTES-MODULE-001: 회의록은 사이트 관리자 화면(/{사이트}/admin/minutes)뿐이다. /minutes/ 는 최고관리자 공통모듈 화면으로 보낸다.
+    if(host===PUBLIC_HOST&&isMinutesPagePath(url.pathname))return routeMinutesPage(request);
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
     // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
     if(host===PUBLIC_HOST&&isChurchPreviewPath(url.pathname))return routeChurchPreview(request);
