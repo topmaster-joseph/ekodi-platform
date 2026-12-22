@@ -42,3 +42,13 @@ test('events and budgets are registered from the 2026-12 cooperative documents',
   const dates=MOKDAEHUMUN_EVENTS.map(e=>e.date);assert.deepEqual([...dates].sort(),dates);
   for(const e of MOKDAEHUMUN_EVENTS)assert.ok(html.includes('href="#budget-'+e.budgetRef+'"'));
 });
+
+test('separate grant and proposed budget, keep unverified decisions pending',async()=>{
+  const html=await renderMokdaeHumunPublicPage(new Request(url)).text();
+  for(const id of ['projects','minutes']){
+    assert.ok(html.includes('href="#'+id+'"'));
+    assert.equal(html.split('id="'+id+'"').length,2);
+  }
+  for(const phrase of ['청계막걸리 되살림 프로젝트','지원금 500만원 · 자부담 50만원','의결 결과 미확인','2027년 3월','실행계획상 종료월은 1월','회의록 확인 대기','2027년 계획안'])assert.ok(html.includes(phrase));
+  assert.doesNotMatch(html,/010-\d{4}|예금주|원안가결|집행액 0원/);
+});
