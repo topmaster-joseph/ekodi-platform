@@ -18,14 +18,17 @@ const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',man
 //  - 플랫폼관리: 최고관리자만, 플랫폼 관리자 화면(ekodi.kr/admin)을 새 창으로 연다
 // 2026-12-20 회장 지시: 마이페이지는 한눈에 — 구체적인 버튼을 바로(내 가게 연결은 보류). 버튼 안 화면에는 계정 줄·단계·안쪽 탭이 없다.
 // 2026-12-21 회장 안내문(정관 · 수입·지출 · 2027년 예산안 · 회의 결과): 예산안은 그해 회계의 총괄표(연도 지정)로,
-// 회의 결과는 정기총회 페이지(정회원은 전체 열람)로 바로 연다. 예산안 연도는 12월이면 다음 해, 그 밖에는 올해.
-const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'my-bylaws',label:'상인회 정관',localBylaws:true},{key:'my-budget',label:budgetYear()+'년 예산안',href:'/cgma/member/?embed=my&tab=accounting&year='+budgetYear()},{key:'my-minutes',label:'정기총회 회의 결과',link:'/cgma/programs/assembly/2026/'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
+// 예산안 연도는 12월이면 다음 해, 그 밖에는 올해.
+// 2026-12-23 회장 지시: 홈페이지는 일반인용, 개인 맞춤 내용은 마이페이지 탭으로 — 「회의록」(임원이 함께 쓰고 회장이 승인한 결정 사항, 일자별)과
+// 「회원 안내」(회비·소통방·생활 안내, 홈페이지에서 옮김). 회의록 작성·승인은 사이트관리 「회의록」 줄(임원)에서 한다.
+const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'my-bylaws',label:'상인회 정관',localBylaws:true},{key:'my-budget',label:budgetYear()+'년 예산안',href:'/cgma/member/?embed=my&tab=accounting&year='+budgetYear()},{key:'my-minutes',label:'회의록',localPanel:'minutes'},{key:'my-guide',label:'회원 안내',localPanel:'guide'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
 // 한국 시각 기준: 12월이면 다음 해 예산안, 그 밖에는 올해 예산안.
 function budgetYear(now=new Date()){const d=new Date(now.getTime()+9*3600e3);return d.getUTCFullYear()+(d.getUTCMonth()===11?1:0)}
 const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관리',href:'/sosik/cgma/admin'}});
 const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
 // 2026-12-20 회장 지시: 관리자 화면(/cgma/admin)에만 있던 「관리자·권한」도 사이트관리 「사이트 운영」 줄로 모은다.
 const SITE_MEMBERS=Object.freeze({key:'site-members',label:'관리자 · 권한',href:'/cgma/admin/members'});
+const MINUTES_ADMIN=Object.freeze({key:'minutes-admin',label:'회의록 작성 · 승인',localPanel:'minutes-admin',href:'/cgma/my/?tab=minutes-admin'});
 const PLATFORM_ORIGIN='https://ekodi.kr';
 // 별도 화면(자체 머리·바닥)인 링크 항목은 프레임이 아니라 그 주소로 이동한다. cgma.or.kr 에서는 /cgma 접두사 없이.
 export function linkHref(href,host=location.hostname){return host==='cgma.or.kr'&&href.startsWith('/cgma/')?href.slice(5):href}
@@ -102,7 +105,10 @@ function select(key,{push=true}={}){
   bylawsRequest?.abort();
   const panel=$('bylawsPanel'),frame=$('view');
   panel.hidden=!item.localBylaws;
-  if(item.localBylaws){
+  const local=$('localPanel');local.hidden=!item.localPanel;
+  if(item.localPanel){
+    $('frameBox').hidden=true;frame.removeAttribute('src');showLocalPanel(item.localPanel,local);
+  }else if(item.localBylaws){
     $('frameBox').hidden=true;frame.removeAttribute('src');displayBylaws(panel);
   }else{
   const src=embedSrc(item.href);if(frame.getAttribute('src')!==src){frame.style.height='';frame.setAttribute('src',src)}
@@ -120,13 +126,102 @@ function fitFrame(){
     const fit=()=>{let bottom=0;for(const el of doc.body.children){const pos=win.getComputedStyle(el).position;if(pos==='fixed')continue;const r=el.getBoundingClientRect();if(r.height)bottom=Math.max(bottom,r.bottom+win.scrollY)}const next=Math.max(Math.ceil(bottom)+16,Math.round(window.innerHeight*0.6));if(Math.abs((parseInt(frame.style.height)||0)-next)>4)frame.style.height=next+'px'};
     fit();ro=new ResizeObserver(fit);ro.observe(doc.body);for(const el of doc.body.children)ro.observe(el);setTimeout(fit,800)}catch{}});
 }
+// ── 마이페이지 안 로컬 화면(프레임 없이): 회의록(정회원) · 회원 안내 · 회의록 작성·승인(임원) ──
+const MINUTES_API='/storage/api/control/storage/google/cgma-minutes';
+const STATUS_LABEL=Object.freeze({agreed:'결정',proposed:'논의',deferred:'보류',disputed:'이견'});
+const STATE_LABEL=Object.freeze({draft:'작성중',review:'검토요청',approved:'승인·공개'});
+const WEEK='일월화수목금토';
+let localRun=0;
+function el(tag,props={},...kids){const n=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='class')n.className=v;else if(k==='text')n.textContent=v;else if(k.startsWith('on'))n.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)n.setAttribute(k,v===true?'':String(v))}for(const kid of kids)if(kid!=null)n.append(kid);return n}
+function dateLabel(value){const d=new Date(value+'T00:00:00Z');return Number.isFinite(d.getTime())?`${value.slice(0,4)}. ${Number(value.slice(5,7))}. ${Number(value.slice(8,10))}. (${WEEK[d.getUTCDay()]})`:value}
+async function minutesFetch(path,options={}){
+  const s=session();if(!s)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});
+  const r=await fetch(MINUTES_API+path,{...options,cache:'no-store',credentials:'omit',headers:{authorization:'Bearer '+s.access_token,accept:'application/json',...(options.body?{'content-type':'application/json'}:{})}});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||('오류 '+r.status)),{status:r.status,data:d});return d;
+}
+function showLocalPanel(kind,box){
+  const run=++localRun;box.replaceChildren(el('p',{class:'my-loading',text:'불러오는 중입니다…'}));
+  const done=node=>{if(run===localRun)box.replaceChildren(node)};
+  if(kind==='guide')return done(memberGuide());
+  if(kind==='minutes')return memberMinutes().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
+  if(kind==='minutes-admin')return officerMinutes(box,run);
+}
+async function memberMinutes(){
+  const {items=[]}=await minutesFetch('/published');
+  const wrap=el('div',{class:'my-min'},el('h2',{text:'회의록'}),el('p',{class:'my-min-note',text:'임원회의·총회에서 결정된 사항을 회의 일자순으로 공개합니다.'}));
+  if(!items.length){wrap.append(el('p',{class:'my-min-empty',text:'아직 공개된 회의록이 없습니다.'}));return wrap}
+  for(const m of items){
+    const card=el('article',{class:'my-min-card'},el('header',{},el('time',{datetime:m.meetingDate,text:dateLabel(m.meetingDate)}),el('span',{class:'my-badge',text:m.kind})),el('h3',{text:m.title}));
+    if(m.summary)card.append(el('p',{class:'my-min-summary',text:m.summary}));
+    if(m.decisions.length){const ol=el('ol',{class:'my-min-decisions','aria-label':'결정 사항'});for(const t of m.decisions)ol.append(el('li',{text:t}));card.append(el('strong',{class:'my-min-label',text:'결정 사항'}),ol)}
+    wrap.append(card);
+  }
+  return wrap;
+}
+function memberGuide(){
+  const sec=(title,...lines)=>el('section',{class:'my-min-card'},el('h3',{text:title}),el('ul',{},...lines.map(t=>el('li',{text:t}))));
+  return el('div',{class:'my-min'},el('h2',{text:'회원 안내'}),
+    sec('가입 및 회비','신규회원: 가입비 5만원, 연회비 6만원','기존회원: 연회비 6만원(월 단위 구분 없음)','회비 납부계좌: 신한은행 100-037-318876','12월에 내는 회비는 다음 해 회비로 처리합니다.','주변 상인에게 정회원 가입을 추천해 주세요.'),
+    sec('회원 소통방 이용','프로필을 상가명/성명으로 변경해 주세요.','개별 홍보글은 임원을 통해 게시해 주세요.','유용한 정보 공유는 1일 1회 자유롭게 해 주세요.','단체대화방의 단순 답장은 이모티콘 체크를 이용해 주세요.'),
+    sec('상권 생활 안내','상가별 쓰레기 배출: 오전 8시 이전 또는 오후 6시 이후','상시 신고: 안전신문고·국민신문고 앱','주간 주차단속 문의: 무안군청 061-450-5680','야간 문의: 청계파출소 061-452-5112'));
+}
+async function officerMinutes(box,run,openId=''){
+  let data;try{data=await minutesFetch('')}catch(error){if(run===localRun)box.replaceChildren(el('p',{class:'my-min-empty',text:error.status===403?'회의록 작성은 상인회 임원만 할 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message}));return}
+  if(run!==localRun)return;
+  const {items=[],approver=false,kinds=[],statuses=[]}=data;
+  const list=el('div',{class:'my-min-list'});
+  const editorBox=el('div',{class:'my-min-editor-box'});
+  const reload=id=>officerMinutes(box,run,id);
+  const open=item=>{editorBox.replaceChildren(editor(item,{approver,kinds,statuses,reload,close:()=>editorBox.replaceChildren()}));editorBox.scrollIntoView?.({block:'nearest'})};
+  for(const m of items){
+    const state=m.state==='draft'&&m.published?'정정중(공개본 유지)':STATE_LABEL[m.state]||m.state;
+    list.append(el('button',{type:'button',class:'my-min-row',onclick:()=>open(m)},el('span',{text:dateLabel(m.meetingDate)}),el('b',{text:m.title}),el('span',{class:'my-badge',text:state})));
+  }
+  const head=el('div',{class:'my-min-head'},el('h2',{text:'회의록 작성 · 승인'}),el('button',{type:'button',class:'my-tab',text:'+ 새 회의록',onclick:()=>open(null)}));
+  const note=el('p',{class:'my-min-note',text:'임원 누구나 함께 작성·수정합니다. 「검토요청」 후 '+(approver?'승인하면':'회장이 승인하면')+' 정회원 마이페이지 「회의록」 탭에 「결정」으로 표시한 사항과 공개 요약만 일자별로 공개됩니다. 회의 내용·참석자는 임원만 봅니다.'});
+  box.replaceChildren(el('div',{class:'my-min'},head,note,items.length?list:el('p',{class:'my-min-empty',text:'아직 작성된 회의록이 없습니다.'}),editorBox));
+  const target=openId&&items.find(i=>i.id===openId);if(target)open(target);
+}
+function editor(item,{approver,kinds,statuses,reload,close}){
+  const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  const v=item||{meetingDate:today,kind:'임원회의',title:'',attendees:'',summary:'',body:'',decisions:[]};
+  const frozen=item?.state==='approved';
+  const field=(label,input)=>el('label',{class:'my-min-field'},el('span',{text:label}),input);
+  const date=el('input',{type:'date',value:v.meetingDate,required:true,disabled:frozen});
+  const kind=el('select',{disabled:frozen},...kinds.map(k=>el('option',{value:k,text:k,selected:k===v.kind})));
+  const title=el('input',{type:'text',maxlength:120,value:v.title||'',placeholder:'예: 12월 임원회의',required:true,disabled:frozen});
+  const attendees=el('input',{type:'text',maxlength:500,value:v.attendees||'',placeholder:'예: 회장, 사무국장, 총무',disabled:frozen});
+  const summary=el('textarea',{rows:2,maxlength:2000,disabled:frozen,placeholder:'정회원에게 함께 보이는 한두 줄 요약'});summary.value=v.summary||'';
+  const body=el('textarea',{rows:8,maxlength:20000,disabled:frozen,placeholder:'회의 내용(임원만 봅니다)'});body.value=v.body||'';
+  const rows=el('div',{class:'my-min-decision-rows'});
+  const addRow=(d={text:'',status:'agreed'})=>{const t=el('input',{type:'text',maxlength:500,value:d.text,placeholder:'안건·결정 내용',disabled:frozen});const st=el('select',{disabled:frozen},...statuses.map(x=>el('option',{value:x,text:STATUS_LABEL[x]||x,selected:x===d.status})));const row=el('div',{class:'my-min-decision'},t,st,frozen?null:el('button',{type:'button',class:'my-tab','aria-label':'이 안건 삭제',text:'삭제',onclick:()=>row.remove()}));rows.append(row)};
+  (v.decisions||[]).forEach(addRow);if(!frozen&&!(v.decisions||[]).length)addRow();
+  const msg=el('p',{class:'my-min-msg',role:'status'});
+  const payload=()=>({meetingDate:date.value,kind:kind.value,title:title.value,attendees:attendees.value,summary:summary.value,body:body.value,decisions:[...rows.children].map(r=>({text:r.querySelector('input').value,status:r.querySelector('select').value})).filter(d=>d.text.trim())});
+  const act=async(fn,ok)=>{msg.textContent='처리 중…';try{const d=await fn();msg.textContent=ok;reload(d.item?.id||'')}catch(error){msg.textContent=error.message;if(error.status===409&&error.data?.item)setTimeout(()=>reload(error.data.item.id),1200)}};
+  const btn=(text,fn,cls='my-tab')=>el('button',{type:'button',class:cls,text,onclick:fn});
+  const buttons=el('div',{class:'my-min-actions'});
+  if(!frozen)buttons.append(btn(item?'저장':'만들기',()=>act(()=>item?minutesFetch('/'+item.id,{method:'PUT',body:JSON.stringify({...payload(),version:item.version})}):minutesFetch('',{method:'POST',body:JSON.stringify(payload())}),'저장했습니다.'),'my-tab my-min-primary'));
+  if(item?.state==='draft')buttons.append(btn('검토요청',()=>act(()=>minutesFetch('/'+item.id+'/review',{method:'POST',body:JSON.stringify({version:item.version})}),'검토요청했습니다.')));
+  if(item?.state==='review'&&approver)buttons.append(btn('승인 · 정회원 공개',()=>{if(confirm('이 회의록의 「결정」 사항과 공개 요약을 정회원 마이페이지에 공개할까요?'))act(()=>minutesFetch('/'+item.id+'/approve',{method:'POST',body:JSON.stringify({version:item.version,revision:item.revision})}),'승인·공개했습니다.')},'my-tab my-min-primary'));
+  if(item?.state==='approved'&&approver)buttons.append(btn('정정',()=>act(()=>minutesFetch('/'+item.id+'/amend',{method:'POST',body:JSON.stringify({version:item.version})}),'정정할 수 있게 열었습니다. 다시 승인할 때까지 정회원에게는 지금 공개본이 보입니다.')));
+  if(item&&!item.published&&item.state!=='approved')buttons.append(btn('삭제',()=>{if(confirm('이 작성중 회의록을 삭제할까요?'))act(()=>minutesFetch('/'+item.id+'?version='+item.version,{method:'DELETE'}),'삭제했습니다.')}));
+  buttons.append(btn('닫기',close));
+  const meta=item?el('p',{class:'my-min-note',text:`${STATE_LABEL[item.state]||item.state} · ${item.revision}번째 고침 · 마지막 수정 ${item.updatedBy}`+(item.published?` · 공개본 ${item.approvedRevision}번째 고침 (${item.approvedAt.slice(0,10)})`:'')}):null;
+  return el('form',{class:'my-min-editor',onsubmit:e=>e.preventDefault()},el('h3',{text:item?'회의록 '+(frozen?'보기':'고치기'):'새 회의록'}),meta,
+    el('div',{class:'my-min-grid'},field('회의 일자',date),field('구분',kind),field('제목',title),field('참석자',attendees)),
+    field('공개 요약',summary),field('회의 내용',body),el('strong',{class:'my-min-label',text:'안건 · 결정 사항 (「결정」만 정회원에게 공개)'}),rows,
+    frozen?null:btn('+ 안건 추가',()=>addRow()),buttons,msg);
+}
 export function menuGroups(data){
   const work=(data?.memberMenu?.groups||[]).filter(g=>g.items?.length).map(g=>({...g,items:[...g.items]}));
   const site=[...work];
   // 2026-12-19 회장 요청: 서비스설정은 「사이트관리」 버튼 바로 아래(첫 줄), 그다음 소식지 관리.
   if(data?.canManage)site.unshift({id:'site-manage',label:'사이트 운영',items:[SITE_SETTINGS,NEWSLETTER.manage,SITE_MEMBERS]});
+  // 2026-12-23: 임원(상인회 업무 메뉴가 있는 계정)은 사이트관리에서 회의록을 함께 작성하고 회장이 승인한다. 권한은 서버(cgma-minutes)가 다시 확인한다.
+  if(work.length||data?.canManage||data?.platformAdmin)site.push({id:'cgma-minutes',label:'회의록',items:[MINUTES_ADMIN]});
   // The native tabs own their routes. Append only additional local tools from the access response.
-  const seen=new Set(['overview','home',...site.flatMap(g=>g.items.map(i=>i.href.split('?')[0].split('/').pop()))]);
+  const seen=new Set(['overview','home',...site.flatMap(g=>g.items.filter(i=>i.href).map(i=>i.href.split('?')[0].split('/').pop()))]);
   for(const g of data?.adminHub?.groups||[]){
     const items=g.items.filter(i=>{
       if(seen.has(i.key)||!/^\/cgma\/admin\/[a-z-]+\?embed=my$/.test(i.href))return false;
