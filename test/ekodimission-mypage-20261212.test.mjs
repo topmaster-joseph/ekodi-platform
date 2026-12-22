@@ -12,7 +12,11 @@ test('mission mypage is routed, noindex and mirrors the church mypage tabs', asy
   for(const tab of ['notices','saturday','devotion','community','giving','participation'])assert.match(page,new RegExp(`data-my-tab="${tab}"`));
   for(const sub of ['word','live','prep'])assert.match(page,new RegExp(`data-my-sub="${sub}"`));
   assert.match(page,/data-my-sub="prep"[^>]*hidden/,'prep sub-menu hidden until the server says manage');
-  assert.match(page,/data-my-role hidden/);
+  // 2026-12-23 소유자 지시(중복 삭제·설명 간단히): 관리자 카드·영문 머리말·탭과 같은 제목 없음, 참여현황은 「나의 참여」 탭 안에만.
+  assert.doesNotMatch(page,/data-my-role|my-role-badge|class="eyebrow"|한 자리에서 살펴봅니다/);
+  assert.doesNotMatch(page,/data-my-tab="(?!admin)\w+"[^>]*><small>/);
+  assert.match(page,/id="panel-participation"[^>]*><h2 class="my-sr">나의 참여<\/h2><section class="ekodi-member-menu" data-ekodi-site-member-menu="ekodimission" hidden>/);
+  assert.equal(page.match(/data-ekodi-site-member-menu/g).length,1);
   assert.match(page,/noindex,nofollow,noarchive/);
   assert.match(page,/href="\/ekodichurch\/my\/"/);
 });
@@ -22,7 +26,7 @@ test('header links switch tabs in place so header and tab menu stay', async()=>{
   assert.match(js,/HEADER_TABS=/);
   assert.match(js,/header\.contains\(a\)/);
   assert.match(js,/e\.preventDefault\(\);\s*a\.closest\('details'\)/);
-  assert.match(js,/canManage=me\?\.manage===true/);
+  assert.match(js,/state\.hidden=true/,'계정 이름은 머리글에만');
   // MYPAGE-MEMBER-ONLY-001 (2026-12-20): 모임준비실은 마이페이지에서 늘 숨고 「사이트관리」에서만 연다.
   assert.match(js,/if\(prepSub\)prepSub\.hidden=true;/);
   assert.match(js,/SUB_ALIASES=\{live:'live',prep:'word',word:'word'\}/);
