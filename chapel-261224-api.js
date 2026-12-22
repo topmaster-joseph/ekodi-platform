@@ -1,50 +1,38 @@
-// One chapel, two fixed Google originals. No manuscript, resource URL or credential in public state.
-const owner='617c4884914e3b0cf6daf086efcbb6c50212f949e5480642c417853e4a2447dc';
-const approved=['66daa29b6b09f009005ba01bab05a5e1dc8dad23954a684f052342bde9782acf','2befa501db3831b446075584a5c52600fd6bcb6315b03ec7bb10640e71994b5a'];
+// 정명여고 채플(2026-12-24) 원고·발표 화면 연동. 설교자 본인 계정만 원고를 열고, 공개 화면에는 슬라이드 문구만 나간다.
+// 2026-12-23 구조 변경: 에코디의 Google 연결은 drive.file 범위라 에코디가 직접 만든 문서만 읽을 수 있다. 예전 방식(다른 계정이
+// 만든 문서 두 개를 이름으로 찾기)은 어떤 로그인으로도 열릴 수 없었다. 이제 원고를 한 번 넣으면 에코디가 비공개 구글 문서를
+// 만들고 그 문서와 양방향으로 맞춘다. 구글이 응답하지 않으면 비공개 예비본(R2)으로 연다.
+// No manuscript, account address, document ID or credential in this public repository or in public state.
+import {chapelDeck} from './chapel-261224-page.js';
+const owners=['617c4884914e3b0cf6daf086efcbb6c50212f949e5480642c417853e4a2447dc','c36638897664ace566dd30af3612ec7fa5a0731d063be350b7a62be3487134ca'];
 const root='church/chapel/20261224/';
+export const CHAPEL_RECORD='church-chapel-261224-manuscript';
+export const CHAPEL_TITLE='261224 정명여고 성탄 채플 원고 (정찬균 목사) — 에코디 연동 원본';
+const COUNT=12;
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'private,no-store'}});
-const textOf=x=>(x||[]).map(e=>e.textRun?.content||'').join('').replace(/\n$/,'');
-function check(ok){if(!ok)throw Error('문서 구성이나 권한을 확인하세요.')}
-export function extract(doc,ppt){
- const rows=doc.body.content.filter(x=>x.paragraph).map(x=>({...x,t:textOf(x.paragraph.elements)}));
- const starts=rows.flatMap((x,i)=>/^\d{2}\s+\d+:\d\d\s/.test(x.t)?[i]:[]);
- check(starts.length===12&&ppt.slides.length===12);
- starts.push(rows.findIndex(x=>x.t.trim()==='설교자 참고 자료'));
- return ppt.slides.map((s,i)=>{
-  const a=starts[i],b=starts[i+1],heading=rows[a].t;
-  check(+heading.slice(0,2)===i+1&&b>a+1&&s.objectId===(i?'chapel_'+i:'p'));
-  let last=b-1;while(last>a&&!rows[last].t.trim())last--;
-  check(last>a);
-  const range={startIndex:rows[a+1].startIndex,endIndex:rows[last].endIndex-1};
-  const script=rows.slice(a+1,last+1).map(x=>x.t).join('\n');
-  const notes=s.slideProperties.notesPage,nid=notes.notesProperties.speakerNotesObjectId;
-  const note=textOf(notes.pageElements.find(e=>e.objectId===nid)?.shape.text.textElements);
-  const fields=s.pageElements.filter(e=>['a','b','c'].some(k=>e.objectId==='words_'+i+k)).map(e=>({id:e.objectId,value:textOf(e.shape.text.textElements)})).sort((a,b)=>a.id.localeCompare(b.id));
-  check(fields.length&&fields[0].id==='words_'+i+'a'&&note.startsWith(heading));
-  return {heading,script,range,fields,nid,note};
+export const normalize=t=>String(t??'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/[\u000b\u2028\u2029]/g,'\n').replace(/\u00a0/g,' ').replace(/[ \t]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+const HEAD=/^\d{2}[ \t]+\d+:\d\d(?=[ \t])[^\n]*$/gm;
+// Twelve "NN  m:ss  제목" sections, in order. Anything from 「설교자 참고 자료」 on stays in the document but is not a section.
+export function parseManuscript(raw){
+ const text=normalize(raw),tail=text.search(/^설교자 참고 자료/m),end=tail<0?text.length:tail;
+ const heads=[...text.slice(0,end).matchAll(HEAD)];
+ if(heads.length!==COUNT||heads.some((m,i)=>Number(m[0].slice(0,2))!==i+1))return null;
+ const rows=heads.map((m,i)=>{
+  const start=m.index+m[0].length,stop=heads[i+1]?.index??end;
+  return {heading:m[0],script:text.slice(start,stop).trim(),start,stop};
  });
+ return rows.every(r=>r.script)?{text,rows}:null;
 }
-export function changes(row,input){
- const docs=[],slides=[];
- const replace=(id,t)=>slides.push({deleteText:{objectId:id,textRange:{type:'ALL'}}},{insertText:{objectId:id,text:t,insertionIndex:0}});
- check(typeof input.script==='string'&&input.script.trim()&&input.script.length<5000&&!/^(?:\d\d\s+\d+:\d\d\s|설교자 참고 자료)/m.test(input.script));
- check(Array.isArray(input.fields)&&input.fields.length===row.fields.length);
- row.fields.forEach(({id,value},j)=>{
-  const t=input.fields[j];check(typeof t==='string'&&t.trim()&&t.length<220&&t.split('\n').length<=5);
-  if(value!==t)replace(id,t);
- });
- if(row.script!==input.script){
-  const before=row.heading+'\n'+row.script;
-  const already=row.note.startsWith(row.heading+'\n'+input.script)&&!row.note.startsWith(before);
-  check(already||row.note.startsWith(before));
-  docs.push({deleteContentRange:{range:row.range}},{insertText:{location:{index:row.range.startIndex},text:input.script}});
-  if(!already)replace(row.nid,row.heading+'\n'+input.script+row.note.slice(before.length));
- }
- return {docs,slides};
+export function replaceScript(parsed,index,script){
+ const next=normalize(script),row=parsed.rows[index];
+ if(!row||!next||next.length>=5000||next.match(HEAD)||/^설교자 참고 자료/m.test(next))return null;
+ return normalize(parsed.text.slice(0,row.start)+'\n'+next+'\n\n'+parsed.text.slice(row.stop));
 }
-export const project=rows=>rows.map(r=>r.fields.map(f=>f.value));
-export async function chapel(req,path,env,auth,connection){
+const validFields=(fields,current)=>Array.isArray(fields)&&fields.length===current.length&&fields.every(t=>typeof t==='string'&&t.trim()&&t.length<220&&t.split('\n').length<=5);
+const failCode=e=>String(e?.message||'').split(':')[0].replace(/[^A-Za-z0-9_]/g,'').slice(0,80)||'GOOGLE_UNAVAILABLE';
+
+export async function chapel(req,path,env,auth,docs){
  const bucket=env.R2_BUCKET;
  const read=async name=>(await bucket.get(root+name))?.json();
  const put=(name,v)=>bucket.put(root+name,JSON.stringify(v));
@@ -53,53 +41,87 @@ export async function chapel(req,path,env,auth,connection){
    const cursor=await read('cursor')||{index:0,rev:0};
    return reply({index:cursor.index,rev:cursor.rev,deck:await read('deck')||null});
   }
-  if(!req.headers.get('authorization')?.startsWith('Bearer '))return reply({},401);
-  const user=await auth().catch(()=>null);
-  if(!user?.email_confirmed_at||!user.id||await digest(user.email.toLowerCase())!==owner)return reply({},403);
+  if(!req.headers.get('authorization')?.startsWith('Bearer '))return reply({error:'로그인이 필요합니다.',code:'LOGIN_REQUIRED'},401);
+  let user;
+  try{user=await auth()}catch(e){
+   if(e?.status===401||e?.status===403)return reply({error:'로그인이 만료되었습니다. 다시 로그인해 주세요.',code:'LOGIN_REQUIRED'},401);
+   return reply({error:'로그인 확인 서버가 응답하지 않습니다. 잠시 후 다시 시도해 주세요.',code:'AUTH_UNAVAILABLE'},503);
+  }
+  if(!user?.email_confirmed_at||!user.id||!owners.includes(await digest(String(user.email||'').toLowerCase())))return reply({error:'설교자 계정이 아닙니다. 목사님 계정으로 다시 로그인해 주세요.',code:'PREACHER_ONLY'},403);
   if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return reply({},405);
   const input=await req.json();
-  const i=input.index;
-  if(!Number.isInteger(i)||i<0||i>=12)return reply({},400);
   if(path==='session')return reply({ok:true});
-  if(path==='move'){
-   await put('cursor',{index:i,rev:Date.now()});return reply({ok:true});
+  const i=input.index;
+  if(path!=='import'&&(!Number.isInteger(i)||i<0||i>=COUNT))return reply({},400);
+  if(path==='move'){await put('cursor',{index:i,rev:Date.now()});return reply({ok:true});}
+  if(!['open','save','import'].includes(path))return reply({},404);
+
+  const deck=await read('deck')||chapelDeck;
+  const google=d=>({docUrl:/^[A-Za-z0-9_-]{8,200}$/.test(String(d?.id||''))?'https://docs.google.com/document/d/'+d.id+'/edit':''});
+  // The known document first (Drive search can lag right after creation), then the search by record type.
+  async function current(copy,seed){
+   if(copy?.docId){try{return await docs.read(copy.docId)}catch(e){console.warn('Chapel document reread failed',failCode(e))}}
+   return docs.ensure(seed);
   }
-  if(!['open','save'].includes(path))return reply({},404);
-  const {access,find}=await connection();
-  const files=await find();
-  const ids=[];
-  for(const f of files){
-   const j=approved.indexOf(await digest(f.id));
-   if(j>=0&&f.ownedByMe===true&&f.owners?.some(o=>o.emailAddress?.toLowerCase()===user.email.toLowerCase()))ids[j]=f.id;
+  // copy.pending: the web copy is newer than (or not yet in) the Google document and must be written there first.
+  async function push(copy){
+   let d=await current(copy,copy.text);
+   if(normalize(d.text)!==copy.text){await docs.write(d.id,copy.text);d=await docs.read(d.id);}
+   const parsed=parseManuscript(d.text);
+   if(!parsed)throw Error('CHAPEL_DOC_FORMAT');
+   await put('manuscript',{text:parsed.text,docId:d.id,pending:false});
+   return {parsed,source:'google',...google(d)};
   }
-  check(ids[0]&&ids[1]);
-  async function google(j,requests,rev){
-   const base=j?'https://slides.googleapis.com/v1/presentations/':'https://docs.googleapis.com/v1/documents/';
-   const res=await fetch(base+ids[j]+(requests?':batchUpdate':''),{method:requests?'POST':'GET',headers:{authorization:'Bearer '+access,'content-type':'application/json'},body:requests?JSON.stringify({requests,writeControl:{requiredRevisionId:rev}}):undefined});
-   if(!res.ok)throw Error('Google '+res.status);
-   return res.json();
+  async function fallback(copy,e){
+   const code=failCode(e);console.error('Chapel Google sync failed',code);
+   return {parsed:parseManuscript(copy.text),source:'copy',code,...google({id:copy.docId})};
   }
   async function load(){
-   const [d,p]=await Promise.all([google(0),google(1)]);
-   check(d.revisionId&&p.revisionId);
-   return {rows:extract(d,p),d:d.revisionId,p:p.revisionId};
-  }
-  let snap=await load();
-  if(path==='save'){
-   if(input.d!==snap.d||input.p!==snap.p)return reply({error:'원본이 변경되었습니다. 작성 중인 내용을 복사한 뒤 다시 열어 주세요.'},409);
-   const diff=changes(snap.rows[i],input);
-   // Notes and public text are atomic in Slides. Retain drafts on partial failure.
-   if(diff.slides.length)await google(1,diff.slides,snap.p);
-   try{if(diff.docs.length)await google(0,diff.docs,snap.d)}
-   catch{
-    return reply({error:'Slides 저장 후 문서 저장 실패. 원고 초안을 보관하고 두 원본을 확인하세요.'},409);
+   const copy=await read('manuscript');
+   if(copy?.pending){try{return await push(copy)}catch(e){return fallback(copy,e)}}
+   try{
+    const d=await current(copy,''),parsed=parseManuscript(d.text);
+    if(!parsed)throw Error('CHAPEL_DOC_FORMAT');
+    if(copy?.text!==parsed.text||copy?.docId!==d.id)await put('manuscript',{text:parsed.text,docId:d.id,pending:false});
+    return {parsed,source:'google',...google(d)};
+   }catch(e){
+    if(!copy)return failCode(e)==='CANONICAL_STORAGE_DOC_NOT_CREATED'?null:{missing:true,code:failCode(e)};
+    if(failCode(e)==='CANONICAL_STORAGE_DOC_NOT_CREATED'){try{return await push(copy)}catch(again){return fallback(copy,again)}}
+    return fallback(copy,e);
    }
-   snap=await load();
-   check(snap.rows[i].script===input.script&&snap.rows[i].note.startsWith(snap.rows[i].heading+'\n'+input.script)&&snap.rows[i].fields.every((f,j)=>f.value===input.fields[j]));
   }
-  await put('deck',project(snap.rows));
-  return reply({d:snap.d,p:snap.p,rows:snap.rows.map(({heading,script,fields})=>({heading,script,fields:fields.map(f=>f.value)}))});
+  const answer=async(s,fields=deck)=>reply({rev:await digest(s.parsed.text),source:s.source,code:s.code||'',docUrl:s.docUrl||'',rows:s.parsed.rows.map(({heading,script},j)=>({heading,script,fields:fields[j]}))});
+
+  if(path==='import'){
+   if(typeof input.text!=='string'||input.text.length>200000)return reply({error:'원고를 읽을 수 없습니다.',code:'CHAPEL_FORMAT'},400);
+   const parsed=parseManuscript(input.text);
+   if(!parsed)return reply({error:'원고 12장을 모두 찾지 못했습니다. 「01  0:00 …」부터 「12 …」까지 문서 전체를 복사해 넣어 주세요.',code:'CHAPEL_FORMAT'},400);
+   const old=await read('manuscript');
+   const copy={text:parsed.text,docId:old?.docId||'',pending:true};
+   await put('manuscript',copy);
+   let s;try{s=await push(copy)}catch(e){s=await fallback(copy,e)}
+   if(!await read('deck'))await put('deck',deck);
+   return answer(s);
+  }
+  const now=await load();
+  if(!now||now.missing)return reply({needsImport:true,code:now?.code||''});
+  if(path==='open')return answer(now);
+
+  if(input.rev!==await digest(now.parsed.text))return reply({error:'그 사이 원본이 바뀌었습니다. 작성 중인 내용을 복사해 두고 「다시 읽기」를 눌러 주세요.',code:'CHAPEL_CONFLICT'},409);
+  if(!validFields(input.fields,deck[i]))return reply({error:'화면 문구가 비었거나 너무 깁니다.',code:'CHAPEL_FIELDS'},400);
+  let saved=now;
+  if(normalize(input.script)!==now.parsed.rows[i].script){
+   const text=replaceScript(now.parsed,i,input.script);
+   if(!text||!parseManuscript(text))return reply({error:'원고가 비었거나 장 제목 형식(「03  2:00 …」)이 들어 있어 저장하지 않았습니다.',code:'CHAPEL_SCRIPT'},400);
+   const copy={text,docId:(await read('manuscript'))?.docId||'',pending:true};
+   await put('manuscript',copy);
+   try{saved=await push(copy)}catch(e){saved=await fallback(copy,e)}
+  }
+  const next=deck.map((f,j)=>j===i?input.fields.map(t=>t.trim()):f);
+  if(JSON.stringify(next)!==JSON.stringify(deck))await put('deck',next);
+  return answer(saved,next);
  }catch(e){
-  return reply({error:/^Google (401|403|404)$/.test(e.message)?'Google 원본 두 파일의 연결 및 편집 권한을 확인하세요.':'동기화 확인 실패. 두 원본과 연결 상태를 확인하세요.'},502);
+  console.error('Chapel request failed',path,failCode(e));
+  return reply({error:'원고 저장소가 응답하지 않습니다. 잠시 후 다시 시도해 주세요.',code:'CHAPEL_UNAVAILABLE'},502);
  }
 }
