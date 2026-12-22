@@ -85,7 +85,8 @@ test('end-to-end: auth, rule, create, re-read, idempotency, isolation, delegatio
   const restore = installAuth();
   const logs = []; const origError = console.error; console.error = (...a) => logs.push(a.join(' '));
   try {
-    const env = { DB: d1() };
+    // 2026-12-23: 주소록·명령은 최고관리자 전용 — 시험 사용자 A·B를 최고관리자 명단으로 둔다.
+    const env = { DB: d1(), OPERATOR_PUSH_EMAILS: 'a@example.test,b@example.test' };
     env.DB.raw.exec(`CREATE TABLE mail_accounts (id INTEGER PRIMARY KEY, owner_type TEXT, owner_key TEXT, provider TEXT, email_address TEXT, connection_status TEXT, enabled INTEGER DEFAULT 1, last_error TEXT DEFAULT '', created_by_email TEXT, updated_at TEXT);
       CREATE TABLE mail_credentials (id TEXT, account_id INTEGER UNIQUE, provider TEXT, credential_ciphertext TEXT, credential_iv TEXT, scopes TEXT, token_type TEXT, created_at TEXT, updated_at TEXT, last_refreshed_at TEXT);`);
     const A = tokenFor('user-a'), B = tokenFor('user-b');

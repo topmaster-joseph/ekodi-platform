@@ -3,6 +3,7 @@
 // 관리자 명령 API(ai-command-control)를 개방하지 않는다. 이 경로는 요청자 본인 데이터만 다룬다.
 // 개인정보(이름·전화·메모)는 원장·로그에 남기지 않는다. 원장에는 의도·상태·항목 ID·검증 결과만 저장한다.
 import { mailActor, personKeysOf } from './mail-control.js';
+import { mailHubDenied, MAIL_HUB_DENIED_CODE, MAIL_HUB_DENIED_MESSAGE } from './mail-hub-access.js';
 import { ensureContactsSchema, loadEntries, normalizeEntry, writeEntry, upsertOwner } from './ekodi-contacts.js';
 import { bearerTokenClaims, delegatedClientFromClaims } from './ekodi-authorization.js';
 import { applyContactRule, appendLogLines, classifyDuplicate, CONTACT_RULE_PRESETS } from './ekodi-contact-rules.js';
@@ -141,6 +142,8 @@ export async function handleUserCommand(request, env) {
   const actor = await mailActor(request, env);
   if (!actor) return authRequired();
   if (!actor.emailVerified) return authRequired('EMAIL_NOT_VERIFIED');
+  // EKODI-MAIL-HUB-ACCESS-001: 주소록 명령도 최고관리자 전용(주소록 API 우회 방지).
+  if (mailHubDenied(actor, env)) return json({ ok: false, code: MAIL_HUB_DENIED_CODE, error: MAIL_HUB_DENIED_MESSAGE }, 403);
   await ensureUserCommandSchema(env.DB);
   const keys = personKeysOf(actor);
   const principal = principalKindFromClaims(tokenClaims(request));

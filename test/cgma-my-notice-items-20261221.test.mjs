@@ -34,7 +34,7 @@ test('링크 항목은 프레임이 아니라 그 주소로 이동하고, cgma.o
 
 test('2026-12-23: 임원에게만 사이트관리 「회의록 작성 · 승인」 줄이 생기고, 회의록 화면은 회원 공개 API만 쓴다', () => {
   const groupsSrc = src.slice(src.indexOf('export function menuGroups'), src.indexOf('export function initialTab'));
-  const consts = "const MY_GROUP={id:'mine',items:[]};const SITE_SETTINGS={key:'a',href:'/cgma/admin/services'};const NEWSLETTER={manage:{key:'b',href:'/sosik/cgma/admin'}};const SITE_MEMBERS={key:'c',href:'/cgma/admin/members'};const MINUTES_ADMIN={key:'minutes-admin',label:'회의록 작성 · 승인',localPanel:'minutes-admin'};";
+  const consts = "const MY_GROUP={id:'mine',items:[]};const SITE_SETTINGS={key:'a',href:'/cgma/admin/services'};const NEWSLETTER={manage:{key:'b',href:'/sosik/cgma/admin'}};const SITE_MEMBERS={key:'c',href:'/cgma/admin/members'};const MINUTES_ADMIN={key:'minutes-admin',label:'회의록 작성 · 승인',localPanel:'minutes-admin'};const DOC_REVIEW={key:\'doc-review\',localPanel:\'doc-review\',href:\'/cgma/my/#doc-review\'};";
   const menuGroups = runInNewContext(consts + groupsSrc.replace('export function', 'function') + ';menuGroups');
   const keys = data => menuGroups(data).site.flatMap(g => g.items.map(i => i.key));
   assert.equal(keys({ memberMenu:{ groups:[] } }).length, 0, '일반 정회원: 사이트관리 없음');

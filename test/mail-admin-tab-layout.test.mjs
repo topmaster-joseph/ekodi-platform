@@ -6,7 +6,7 @@ import { mailAdminPage } from '../mail-admin-page.js';
 test('mail admin has three primary business tabs, keeps account and help as disclosure screens', async () => {
   const response=mailAdminPage();
   const html=await response.text();
-  const nav=html.slice(html.indexOf('<nav class="tabs"'),html.indexOf('</nav>')+6);
+  const navStart=html.indexOf('<nav class="tabs"');const nav=html.slice(navStart,html.indexOf('</nav>',navStart)+6);
   assert.equal((nav.match(/role="tab"/g)||[]).length,3);
   for(const id of ['accounts','docs','setup']) {
     assert.match(nav,new RegExp('id="tab-'+id+'"[^>]*aria-controls="panel-'+id+'"'));

@@ -53,7 +53,9 @@ test('mail page fits a phone screen and follows the platform theme', async () =>
   assert.match(html, /grid-template-columns:390px minmax\(0,1fr\)/);
   assert.match(html, /grid-template-columns:minmax\(0,1fr\)/);
   assert.match(html, /main\.app>section\.panel[^{]*\{margin-inline:0/);
-  assert.match(html, /#tabs \.tab\{[^}]*color:var\(--ekodi-ui-text/);
+  // 2026-12-23: 메일 관리 화면과 같은 밝은 남색 팔레트로 통일(공통 업무함 머리글).
+  assert.match(html, /#tabs \.tab\{[^}]*color:#172033/);
+  assert.match(html, /<nav class="mhub"[^>]*data-mhub-active="inbox"/);
   assert.doesNotMatch(html, /\.panel\{background:#fff/);
   assert.match(html, /scrollIntoView/);
 });

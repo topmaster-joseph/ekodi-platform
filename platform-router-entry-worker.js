@@ -1,4 +1,5 @@
 import {chapelPage} from './chapel-261224-page.js';
+import {withChapelLive} from './chapel-261224-room.js';
 import {isSeasonalOperationsPath,seasonalOperationsResponse} from './seasonal-workforce/operations-api.mjs';
 import { isSeasonalPortalPath, seasonalPortalResponse } from './seasonal-workforce/route.mjs';
 import { routeCooperative, cooperativeLocatorGuard } from './cooperative-control.js';
@@ -465,7 +466,7 @@ export async function routeInvestApex(request,env,ctx){
   const target=new URL('/invest/analysis',request.url);
   return new Response(null,{status:302,headers:{location:target.toString(),'cache-control':'private, no-store','x-ekodi-invest-gate':'member-analysis'}});
 }
-function routeMailApex(request){const url=new URL(request.url);if(request.method!=='GET')return null;if(url.pathname==='/mail'||url.pathname==='/mail/')return injectEkodiShell(mailUserPage(),'mail');if(url.pathname==='/mail/admin'||url.pathname==='/mail/admin/')return injectEkodiShell(mailAdminPage(),'mail','admin');if(url.pathname==='/mail/admin/overview'||url.pathname==='/mail/admin/overview/')return injectEkodiShell(mailAdminPage(),'mail','admin');return null;}
+function routeMailApex(request){const url=new URL(request.url);if(request.method!=='GET')return null;if(url.pathname==='/mail'||url.pathname==='/mail/')return injectEkodiShell(mailUserPage(),'mail','admin');if(url.pathname==='/mail/admin'||url.pathname==='/mail/admin/')return injectEkodiShell(mailAdminPage(),'mail','admin');if(url.pathname==='/mail/admin/overview'||url.pathname==='/mail/admin/overview/')return injectEkodiShell(mailAdminPage(),'mail','admin');return null;}
 
 async function withReleaseMarker(response){
   const text=await response.text();
@@ -906,7 +907,7 @@ async function routePlatform(request,env,ctx){
       if(apiResponse)return apiResponse;
       if(request.method==='GET'&&url.pathname==='/contact'){const target=new URL('https://ekodi.kr/mail/contact');target.search=url.search;return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-legacy-surface':'mail.ekodi.kr'}});}
       if(request.method==='GET'&&url.pathname==='/admin')return injectEkodiShell(mailAdminPage(),'mail','admin');
-      if(request.method==='GET'&&(url.pathname==='/'||url.pathname===''))return injectEkodiShell(mailUserPage(),'mail');
+      if(request.method==='GET'&&(url.pathname==='/'||url.pathname===''))return injectEkodiShell(mailUserPage(),'mail','admin');
     }
 
     if(host===MESSENGER_HOST&&['GET','HEAD'].includes(request.method)){
@@ -925,7 +926,7 @@ async function routePlatform(request,env,ctx){
     return legacyResponse;
 }
 
-const ekodiSharedSiteEntry={
+const ekodiSharedSiteEntry=withChapelLive({
   async fetch(request,env,ctx){
     const guard=await enforcePlatformRequestSecurity(request,env);
     if(guard)return applyPlatformSecurityHeaders(guard,request);
@@ -1041,7 +1042,7 @@ const ekodiSharedSiteEntry={
       }
     }
   },
-};
+});
 // FOOTER-TRAFFIC-GUARANTEE (2026-11-29 audit): many routes return before finalize
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.

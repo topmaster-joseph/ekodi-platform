@@ -21,7 +21,7 @@ const ROLE={super_admin:'최고관리자',tenant_admin:'사이트 관리자',man
 // 예산안 연도는 12월이면 다음 해, 그 밖에는 올해.
 // 2026-12-23 회장 지시: 홈페이지는 일반인용, 개인 맞춤 내용은 마이페이지 탭으로 — 「회의록」(임원이 함께 쓰고 회장이 승인한 결정 사항, 일자별)과
 // 「회원 안내」(회비·소통방·생활 안내, 홈페이지에서 옮김). 회의록 작성·승인은 사이트관리 「회의록」 줄(임원)에서 한다.
-const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'my-bylaws',label:'상인회 정관',localBylaws:true},{key:'my-budget',label:budgetYear()+'년 예산안',href:'/cgma/member/?embed=my&tab=accounting&year='+budgetYear()},{key:'my-minutes',label:'회의록',localPanel:'minutes'},{key:'my-guide',label:'회원 안내',localPanel:'guide'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
+const MY_GROUP=Object.freeze({id:'mine',label:'마이페이지',items:Object.freeze([{key:'my-accounting',label:'수입·지출 총괄표',href:'/cgma/member/?embed=my&tab=accounting'},{key:'my-member',label:'정회원 신청·승인 상태',href:'/cgma/member/?embed=my'},{key:'my-bylaws',label:'상인회 정관',localBylaws:true},{key:'my-budget',label:budgetYear()+'년 예산안',href:'/cgma/member/?embed=my&tab=accounting&year='+budgetYear()},{key:'my-minutes',label:'회의록',localPanel:'minutes'},{key:'my-guide',label:'회원 안내',localPanel:'guide'},{key:'my-library',label:'자료실',localPanel:'library'},{key:'sosik-my',label:'내 소식지 설정',href:'/sosik/cgma/my'},{key:'sosik',label:'소식지 보기',href:'/sosik/cgma'}])});
 // 한국 시각 기준: 12월이면 다음 해 예산안, 그 밖에는 올해 예산안.
 function budgetYear(now=new Date()){const d=new Date(now.getTime()+9*3600e3);return d.getUTCFullYear()+(d.getUTCMonth()===11?1:0)}
 const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관리',href:'/sosik/cgma/admin'}});
@@ -29,6 +29,8 @@ const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',
 // 2026-12-20 회장 지시: 관리자 화면(/cgma/admin)에만 있던 「관리자·권한」도 사이트관리 「사이트 운영」 줄로 모은다.
 const SITE_MEMBERS=Object.freeze({key:'site-members',label:'관리자 · 권한',href:'/cgma/admin/members'});
 const MINUTES_ADMIN=Object.freeze({key:'minutes-admin',label:'회의록 작성 · 승인',localPanel:'minutes-admin',href:'/cgma/my/?tab=minutes-admin'});
+// 2026-12-23 회장 지시: 임원은 사이트관리 「문서 검토」에서 공유된 문서 자체를 열어 보고 확인·검토 의견을 남긴다(서버 cgma-library 가 임원 여부를 다시 확인).
+const DOC_REVIEW=Object.freeze({key:'doc-review',label:'공유 문서 확인·검토',localPanel:'doc-review',href:'/cgma/my/#doc-review'});
 const PLATFORM_ORIGIN='https://ekodi.kr';
 // 별도 화면(자체 머리·바닥)인 링크 항목은 프레임이 아니라 그 주소로 이동한다. cgma.or.kr 에서는 /cgma 접두사 없이.
 export function linkHref(href,host=location.hostname){return host==='cgma.or.kr'&&href.startsWith('/cgma/')?href.slice(5):href}
@@ -145,6 +147,91 @@ function showLocalPanel(kind,box){
   if(kind==='guide')return done(memberGuide());
   if(kind==='minutes')return memberMinutes().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes-admin')return officerMinutes(box,run);
+  if(kind==='library')return memberLibrary().then(done,error=>done(el('p',{class:'my-min-empty',text:'자료실을 불러오지 못했습니다. '+error.message})));
+  if(kind==='doc-review')return officerDocReview(box,run);
+}
+// ── 맞춤형 자료실(2026-12-23): 공개 홈페이지에서 옮긴 상인회 자료 목록 + 정회원 공유 문서 + 우리 가게 관련 링크 ──
+const LIBRARY_API='/storage/api/control/storage/google/cgma-library';
+const RESOURCE_KIND=Object.freeze({member:'회원·운영',support:'지원사업',urban:'도시재생',media:'축제·공청회',communication:'소통채널'});
+// 상인회 사이트 경로: cgma.or.kr 에서는 그대로, ekodi.kr 에서는 /cgma 를 붙인다.
+export function sitePath(path,host=location.hostname){return (host==='cgma.or.kr'||host==='www.cgma.or.kr'?'':'/cgma')+path}
+function resourceKind(item){if(item.id==='hearing-2025'||item.section==='festival'||item.kind==='video')return 'media';if(item.section==='urban')return 'urban';if(item.section==='communication')return 'communication';if(item.section==='support'||item.section==='revitalization')return 'support';return 'member'}
+let libraryRequest=null;
+// 내 공유 문서·대상 여부는 한 번만 묻는다(첫 화면 안내와 자료실 탭이 함께 쓴다). 정회원이 아니면 null.
+function libraryMine(){
+  if(!libraryRequest)libraryRequest=libraryFetch('/mine').catch(error=>{if(error.status===401||error.status===403)return null;libraryRequest=null;throw error});
+  return libraryRequest;
+}
+async function libraryFetch(path,options={}){
+  const s=session();if(!s)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});
+  const r=await fetch(LIBRARY_API+path,{...options,cache:'no-store',credentials:'omit',headers:{authorization:'Bearer '+s.access_token,accept:'application/json',...(options.body?{'content-type':'application/json'}:{})}});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||('오류 '+r.status)),{status:r.status,data:d});return d;
+}
+function libLink(text,href,opts={}){return el('a',{class:'my-lib-link',href,target:opts.blank?'_blank':false,rel:opts.blank?'noopener':false,text})}
+export function libraryRows(resources){
+  const order=['member','support','urban','media','communication'];
+  return [...resources].filter(item=>item&&item.id!=='bylaws').sort((a,b)=>order.indexOf(resourceKind(a))-order.indexOf(resourceKind(b))||Number(a.sort_order||0)-Number(b.sort_order||0))
+    .map(item=>({id:item.id,kind:RESOURCE_KIND[resourceKind(item)],title:item.title,note:item.note||'',href:item.id==='member-registration'?'/member':'/resource?id='+encodeURIComponent(item.id),video:item.kind==='video'}));
+}
+async function memberLibrary(){
+  const [mine,resources]=await Promise.all([libraryMine().catch(()=>null),fetch(sitePath('/api/resources'),{cache:'no-store'}).then(r=>r.ok?r.json():{items:[]}).then(d=>Array.isArray(d.items)?d.items:[]).catch(()=>[])]);
+  const wrap=el('div',{class:'my-min my-lib'},el('h2',{text:'자료실'}),el('p',{class:'my-min-note',text:'상인회 자료와 공유 문서를 내 권한에 맞게 모았습니다.'}));
+  const docs=mine?.documents||[];
+  const ours=docs.flatMap(doc=>doc.mine.map(m=>({doc,m})));
+  if(ours.length){
+    const box=el('section',{class:'my-min-card my-lib-mine','aria-label':'우리 가게 관련 자료'},el('h3',{text:'우리 가게 관련'}));
+    for(const {doc,m} of ours)box.append(el('div',{class:'my-lib-row'},el('span',{class:'my-badge',text:'대상 점포'}),el('b',{text:m.store+' — '+doc.title.replace(/ 최종보고서$/,'')}),libLink('우리 가게 시공 전·후 보기 →',sitePath(m.pageUrl))));
+    wrap.append(box);
+  }
+  const shared=el('section',{class:'my-min-card','aria-label':'공유 문서'},el('h3',{text:'공유 문서'}));
+  if(docs.length){
+    for(const doc of docs)shared.append(el('div',{class:'my-lib-row'},el('span',{class:'my-badge',text:doc.category}),el('div',{},el('b',{text:doc.title}),el('small',{text:`${doc.issuer} · ${doc.issuedOn.replaceAll('-','. ')}. · 대상 ${doc.beneficiaryCount}개 점포`})),el('span',{class:'my-lib-actions'},libLink('결과 보기',sitePath(doc.pageUrl)),libLink('보고서 전체',sitePath(doc.fileUrl),{blank:true}))));
+  }else{
+    shared.append(el('p',{class:'my-min-empty',text:'공유 문서는 청계면상인회 정회원에게 보입니다.'}),el('div',{class:'my-lib-row'},el('span',{class:'my-badge',text:'지원사업'}),el('b',{text:'목대 후문 상점간판·입면개선 사업 결과'}),libLink('결과 보기',sitePath('/projects/dorim-storefront-2026/'))));
+  }
+  wrap.append(shared);
+  const rows=libraryRows(resources);
+  const list=el('section',{class:'my-min-card','aria-label':'상인회 자료'},el('h3',{text:'상인회 자료'}));
+  if(rows.length){const ul=el('ul',{class:'my-lib-list'});for(const r of rows)ul.append(el('li',{},el('span',{class:'my-badge',text:r.kind}),el('a',{href:sitePath(r.href),text:r.title}),r.note?el('small',{text:r.note}):null));list.append(ul)}
+  else list.append(el('p',{class:'my-min-empty',text:'자료 목록을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.'}));
+  list.append(el('p',{class:'my-min-note'},el('a',{href:sitePath('/mascot/'),text:'청깨비 · 청계거리 공식 마스코트 소개'})));
+  wrap.append(list);
+  return wrap;
+}
+// 대상 점포 회원에게는 마이페이지 첫 화면 맨 위에 「우리 가게」 링크를 한 줄로 보인다.
+async function beneficiaryBanner(){
+  try{
+    const mine=await libraryMine();const hit=(mine?.documents||[]).flatMap(doc=>doc.mine.map(m=>({doc,m})))[0];
+    if(!hit||$('myBenefit'))return;
+    const bar=el('div',{class:'my-lib-banner',id:'myBenefit',role:'note'},el('span',{text:'🎉 '+hit.m.store+' — 목대 후문 상점간판·입면개선 사업 대상 점포입니다.'}),el('a',{href:sitePath(hit.m.pageUrl),text:'우리 가게 시공 전·후 보기'}),el('button',{type:'button',class:'my-tab',text:'자료실',onclick:()=>select('my-library')}));
+    $('topTabs').before(bar);
+  }catch{}
+}
+const DECISION_LABEL=Object.freeze({confirmed:'확인 완료',needs_change:'보완 필요'});
+async function officerDocReview(box,run){
+  let data;try{data=await libraryFetch('/reviews')}catch(error){if(run===localRun)box.replaceChildren(el('p',{class:'my-min-empty',text:error.status===403?'공유 문서 검토는 상인회 임원만 할 수 있습니다.':'검토 현황을 불러오지 못했습니다. '+error.message}));return}
+  if(run!==localRun)return;
+  const wrap=el('div',{class:'my-min'},el('h2',{text:'공유 문서 확인 · 검토'}),el('p',{class:'my-min-note',text:'문서를 직접 열어 본 뒤 「확인 완료」 또는 「보완 필요」를 남겨 주세요. 임원마다 마지막 판단이 보이고, 고친 기록은 따로 보관됩니다.'}));
+  for(const doc of data.documents||[]){
+    const card=el('article',{class:'my-min-card'},el('header',{},el('span',{class:'my-badge',text:doc.category}),el('span',{text:`${doc.issuer} · ${doc.issuedOn.replaceAll('-','. ')}.`})),el('h3',{text:doc.title}),el('p',{class:'my-min-summary',text:doc.summary}),
+      el('div',{class:'my-lib-actions'},libLink('📄 '+doc.fileLabel,sitePath(doc.fileUrl),{blank:true}),libLink('공개 결과 페이지',sitePath(doc.pageUrl),{blank:true})),
+      el('p',{class:'my-min-note',text:'대상 점포: '+doc.stores.join(', ')}));
+    const reviews=doc.reviews||[];
+    const ok=reviews.filter(r=>r.decision==='confirmed').length;
+    card.append(el('strong',{class:'my-min-label',text:`임원 검토 현황 — 확인 ${ok}명 · 보완 ${reviews.length-ok}명`}));
+    if(reviews.length){const ul=el('ul',{class:'my-lib-list'});for(const r of reviews)ul.append(el('li',{},el('span',{class:'my-badge',text:DECISION_LABEL[r.decision]||r.decision}),el('b',{text:r.reviewer.split('@')[0]+(r.mine?' (나)':'')}),el('small',{text:r.updatedAt.slice(0,16).replace('T',' ')}),r.comment?el('div',{class:'my-lib-comment',text:r.comment}):null));card.append(ul)}
+    else card.append(el('p',{class:'my-min-empty',text:'아직 검토한 임원이 없습니다.'}));
+    const my=reviews.find(r=>r.mine);
+    const choice=name=>el('label',{class:'my-lib-choice'},el('input',{type:'radio',name:'dec-'+doc.id,value:name,checked:(my?.decision||'confirmed')===name}),el('span',{text:DECISION_LABEL[name]}));
+    const comment=el('textarea',{rows:3,maxlength:2000,placeholder:'의견(보완 필요일 때는 꼭 적어 주세요)'});comment.value=my?.comment||'';
+    const msg=el('p',{class:'my-min-msg',role:'status'});
+    const save=el('button',{type:'button',class:'my-tab my-min-primary',text:my?'내 검토 고치기':'검토 저장',onclick:async()=>{
+      const decision=card.querySelector(`input[name="dec-${doc.id}"]:checked`)?.value;msg.textContent='저장 중…';
+      try{await libraryFetch('/reviews/'+doc.id,{method:'POST',body:JSON.stringify({decision,comment:comment.value})});msg.textContent='저장했습니다.';officerDocReview(box,run)}catch(error){msg.textContent=error.message}}});
+    card.append(el('form',{class:'my-min-editor',onsubmit:e=>e.preventDefault()},el('strong',{class:'my-min-label',text:'내 검토'}),el('div',{class:'my-min-actions'},choice('confirmed'),choice('needs_change')),comment,el('div',{class:'my-min-actions'},save),msg));
+    wrap.append(card);
+  }
+  if(run===localRun)box.replaceChildren(wrap);
 }
 async function memberMinutes(){
   const {items=[]}=await minutesFetch('/published');
@@ -219,7 +306,7 @@ export function menuGroups(data){
   // 2026-12-19 회장 요청: 서비스설정은 「사이트관리」 버튼 바로 아래(첫 줄), 그다음 소식지 관리.
   if(data?.canManage)site.unshift({id:'site-manage',label:'사이트 운영',items:[SITE_SETTINGS,NEWSLETTER.manage,SITE_MEMBERS]});
   // 2026-12-23: 임원(상인회 업무 메뉴가 있는 계정)은 사이트관리에서 회의록을 함께 작성하고 회장이 승인한다. 권한은 서버(cgma-minutes)가 다시 확인한다.
-  if(work.length||data?.canManage||data?.platformAdmin)site.push({id:'cgma-minutes',label:'회의록',items:[MINUTES_ADMIN]});
+  if(work.length||data?.canManage||data?.platformAdmin){site.push({id:'cgma-minutes',label:'회의록',items:[MINUTES_ADMIN]});site.push({id:'cgma-docs',label:'문서 검토',items:[DOC_REVIEW]})}
   // The native tabs own their routes. Append only additional local tools from the access response.
   const seen=new Set(['overview','home',...site.flatMap(g=>g.items.filter(i=>i.href).map(i=>i.href.split('?')[0].split('/').pop()))]);
   for(const g of data?.adminHub?.groups||[]){
@@ -258,7 +345,7 @@ function render(data,user){
   if(sections.site.length)tab('site','사이트관리');
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
   top.style.setProperty('--my-top-n',String(top.children.length));pinTopTabs();
-  show('home');
+  show('home');beneficiaryBanner();
   const wanted=initialTab(params,sections);
   if(wanted&&items.some(i=>i.key===wanted))select(wanted,{push:true});
   else if(wanted==='site'||wanted==='admin'||params.get('section')==='site')selectSection('site',{push:true});

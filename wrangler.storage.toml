@@ -40,3 +40,12 @@ migrations_dir = "migrations"
 [[r2_buckets]]
 binding = "R2_BUCKET"
 bucket_name = "ekodi-storage"
+
+# 정명여고 채플 실시간 화면방 (listen-only WebSocket room; SQLite DO is supported on Workers Free).
+[[durable_objects.bindings]]
+name = "CHAPEL_ROOM"
+class_name = "ChapelRoom"
+
+[[migrations]]
+tag = "chapel-room-v1"
+new_sqlite_classes = ["ChapelRoom"]
