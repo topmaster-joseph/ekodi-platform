@@ -10,7 +10,6 @@
   const header=document.querySelector('.mission-site-header');
   const tabBar=document.querySelector('.my-tabs');
   const AUTH_KEY='sb-renzehysxirjilvdxacv-auth-token';
-  let canManage=false;
 
   const subs=[...document.querySelectorAll('[data-my-sub]')];
   function selectSub(name){
@@ -81,7 +80,6 @@
     for(const s of (()=>{const re=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;const out=[];for(const store of [localStorage,sessionStorage]){try{for(let i=0;i<store.length;i++){const k=store.key(i)||'';if(!re.test(k))continue;try{const raw=JSON.parse(store.getItem(k)||'null');const s=raw?.currentSession||raw?.session||raw;if(s?.access_token&&!(Number(s.expires_at)&&Number(s.expires_at)*1000<=Date.now()+15000))out.push(s)}catch{}}}catch{}}return out})())list.push(s.access_token);
     return list.filter((v,i,a)=>v&&a.indexOf(v)===i);
   }
-  function label(account){const raw=String(account||'');return /^identity\+/i.test(raw)?'연결 계정':raw}
   // 공지사항: 선교회 게시판의 공식 공지를 읽기 전용으로 보인다. 등록·수정은 「사이트관리」와 선교회 홈에서만 한다.
   let authRun=0;
   const noticeRoot=root.querySelector('[data-my-notices]');
@@ -125,19 +123,18 @@
       }catch{slow=true}
     }
     if(mine!==authRun)return;
-    canManage=me?.manage===true;
     void loadNotices(bearer,slow);
     const prepSub=subs.find(t=>t.dataset.mySub==='prep');
     // MYPAGE-MEMBER-ONLY-001 (2026-12-20): 모임준비실(편집·검토)은 마이페이지가 아니라 「사이트관리 › 토요모임 · 모임준비실」에서만 연다.
     if(prepSub)prepSub.hidden=true;
-    const role=root.querySelector('[data-my-role]');if(role)role.hidden=!canManage;
     if(prepSub?.getAttribute('aria-selected')==='true')selectSub('word');
     if(me){
-      state.textContent=label(me.account)+' 계정으로 연결되어 있습니다.'+(canManage?' · 선교회 운영관리자':'');
+      state.textContent='';state.hidden=true; // 계정 이름은 머리글에 이미 있다.
       state.dataset.state='in';login.hidden=true;
     }else{
-      state.textContent=slow?'로그인 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.':'로그인하면 나의 참여와 정기참여 설정을 함께 볼 수 있습니다.';
-      state.dataset.state=slow?'error':'out';login.hidden=slow;
+      // 로그인 버튼은 머리글과 공지사항 안내에 있으므로 여기서는 오류만 알린다.
+      state.hidden=!slow;state.textContent=slow?'로그인 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.':'';
+      state.dataset.state=slow?'error':'out';login.hidden=true;
     }
     select(new URL(location.href).searchParams.get('tab')||currentTab());
   }

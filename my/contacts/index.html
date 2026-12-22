@@ -20,9 +20,9 @@
     <nav class="my-desktop-tabs" aria-label="주요 메뉴"><a href="/my/#home">홈</a><a href="/my/#platforms">내 서비스</a><a href="/my/#activity" aria-current="page">내 활동</a><a href="/my/#account">내 정보</a></nav>
     <div class="top-actions"></div>
   </header>
-  <main class="ct-main">
-    <nav class="mhub" aria-label="에코디 업무함" data-mhub-active="contacts"><a class="mhub-brand" href="/mail/" target="_top">EKODI 업무함</a><div class="mhub-tabs"><a href="/mail/" target="_top" data-mhub="inbox">메일함</a><a href="/mail/contacts/" target="_top" data-mhub="contacts" aria-current="page">주소록</a><a href="/mail/admin#setup" target="_top" data-mhub="alerts">휴대폰 알림</a><a href="/mail/admin#accounts" target="_top" data-mhub="admin">메일 관리</a></div><span class="mhub-me" id="mhubMe"></span></nav>
-    <div class="ct-heading"><h1>에코디 주소록</h1><p id="whoami" class="ct-muted" hidden></p></div>
+  <header class="mhub-head"><nav class="mhub" aria-label="에코디 업무함" data-mhub-active="contacts" data-ekodi-keep-links><a class="mhub-brand" href="/mail/" target="_top">EKODI 업무함</a><div class="mhub-tabs"><a href="/mail/" target="_top" data-mhub="inbox">메일함</a><a href="/mail/contacts/" target="_top" data-mhub="contacts" aria-current="page">주소록</a><a href="/mail/admin#docs" target="_top" data-mhub="docs">문서 관리</a><a href="/mail/admin#setup" target="_top" data-mhub="alerts">휴대폰 알림</a><a href="/mail/admin#accounts" target="_top" data-mhub="admin">메일 관리</a></div><div class="mhub-account" data-ekodi-page-account><span class="mhub-me" id="mhubMe"></span><a href="/my/" target="_top">마이페이지</a><a href="https://ekodi.kr/auth/?site=my&amp;select_account=1&amp;return_to=https%3A%2F%2Fekodi.kr%2Fmy%2Fcontacts%2F" target="_top" id="switchAccount" title="다른 에코디 계정으로 로그인">계정 바꾸기</a><a href="#logout" role="button" id="mhubLogout">로그아웃</a></div></nav></header>
+  <main class="ct-main mhub-page">
+    <div class="ct-heading"><h1>에코디 주소록</h1></div>
     <p id="notice" class="ct-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
     <a id="loginLink" class="primary ct-login" hidden href="/my/">최고관리자 로그인</a>
 
@@ -216,6 +216,6 @@
     </dialog>
   </main>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261223-mail-hub-1"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261223-mail-hub-2"></script>
 </body>
 </html>

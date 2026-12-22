@@ -10,6 +10,7 @@ import { handleCgmaCheckin, CGMA_CHECKIN_PATH } from './cgma-checkin-api.js';
 import { handleCgmaMinutes, CGMA_MINUTES_PATH } from './cgma-minutes-api.js';
 import { handleCgmaMyStore, CGMA_MY_STORE_PATH } from './cgma-my-store-api.js';
 import { handleCgmaLibrary, CGMA_LIBRARY_PATH } from './cgma-library-api.js';
+import { handleCgmaMemberStatus, CGMA_MEMBER_STATUS_PATH } from './cgma-member-status-api.js';
 
 const BASE = '/api/control/storage/google';
 const REDIRECT_URI = 'https://drive.ekodi.kr/api/control/storage/google/callback';
@@ -866,6 +867,15 @@ export async function handleGoogleDriveStorageControl(request, env) {
   // 청계면상인회 마이페이지 「내 가게」(2026-12-23): 본인 가게와 가게 AI 구독 상품에 맞춘 서비스 안내(읽기 전용).
   if (url.pathname === `${BASE}${CGMA_MY_STORE_PATH}`) {
     return handleCgmaMyStore(request, env, { base:BASE, json, supabaseJson:cheonggyeSupabaseJson });
+  }
+  // 청계면상인회 마이페이지 「회원상태」(2026-12-23): 본인의 정회원 승인·신청 상태와 회비 납부 기록(본인 것만, 읽기 전용).
+  if (url.pathname === `${BASE}${CGMA_MEMBER_STATUS_PATH}`) {
+    return handleCgmaMemberStatus(request, env, {
+      base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
+      workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+      // 올해 탭 + 지난 연도 탭(읽기만, 명단 미러는 쓰지 않는다).
+      rosterRows:async workerEnv => { const snapshot = await cheonggyeSnapshot(workerEnv); const archive = await cheonggyeArchive(snapshot).catch(() => []); return [...snapshot.members, ...archive.flatMap(tab => tab.members)]; },
+    });
   }
   // 청계면상인회 회의록(2026-12-23): 임원 공동 작성·회장 승인, 승인된 결정 사항만 정회원 마이페이지 「회의록」 탭에 공개.
   if (url.pathname === `${BASE}${CGMA_MINUTES_PATH}` || url.pathname.startsWith(`${BASE}${CGMA_MINUTES_PATH}/`)) {

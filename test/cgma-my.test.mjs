@@ -66,7 +66,8 @@ test('My page uses the CGMA user chrome and shows newsletter menus by permission
   assert.match(html, /<footer data-ekodi-footer><\/footer>/);
   assert.match(html, /src="\/cgma\/site-shell\.js/);
   const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
-  assert.match(js, /\/sosik\/cgma\/my/); assert.match(js, /\/sosik\/cgma\/admin/);
+  // 2026-12-23: 「내 소식지 설정」(/sosik/cgma/my)과 「소식지 보기」는 마이페이지 「소식지」 한 화면(받기 설정 + 목록, /api/sosik/my)으로.
+  assert.match(js, /fetch\('\/api\/sosik\/my\?site=cgma'/); assert.match(js, /\/sosik\/cgma\/admin/);
   assert.match(js, /if\(data\?\.canManage\)site\.unshift\(\{id:'site-manage',label:'사이트 운영',items:\[SITE_SETTINGS,NEWSLETTER\.manage,SITE_MEMBERS\]\}\)/, '2026-12-19: 사이트 관리자에게만, 사이트관리 첫 줄 서비스 설정 → 소식지 관리');
   assert.match(js, /label:'소식지 관리',href:'\/sosik\/cgma\/admin'/, '명칭 「소식지 관리」');
   assert.match(js, /ekodi_token/, 'returns from central login like the CGMA user pages');
@@ -83,8 +84,9 @@ test('2026-12-19 마이페이지 통일: [마이페이지] 첫 화면은 상인�
   assert.match(html, /<a class="nav-cta cgma-user-link" id="myUserLink" href="\/cgma\/my\/" aria-current="page" title="마이페이지" hidden>마이페이지<\/a><a class="nav-cta" id="authBtn"/);
   assert.doesNotMatch(html + js, /myLink\('내 가게'|'전체관리'|myLinks/, '예전 「내 가게」「전체관리」 버튼 없음');
   // 2026-12-23 회장 지시: 첫 화면은 「회원 공지」, 이어 회의록·수입·지출 총괄표. 「내 가게」는 맨 위 구분(마이페이지와 사이트관리 사이)으로.
-  assert.match(js, /items:Object\.freeze\(\[\{key:'my-guide',label:'회원 공지',localPanel:'guide'\},\{key:'my-minutes',label:'회의록',localPanel:'minutes'\},\{key:'my-accounting',label:'수입·지출 총괄표',href:'\/cgma\/member\/\?embed=my&tab=accounting'\}/, '첫 화면 = 회원 공지');
-  assert.match(js, /tab\('my','마이페이지'\);\n  tab\('store','내 가게'\);\n  if\(sections\.site\.length\)tab\('site','사이트관리'\)/);
+  // 2026-12-23(02:03) 회장 지시: 첫 화면(기본)은 「회원상태」, 이어 회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실.
+  assert.match(js, /items:Object\.freeze\(\[\{key:'my-member',label:'회원상태',localPanel:'member-status',always:true\},\{key:'my-guide',label:'회원공지',localPanel:'guide'\},\{key:'my-bylaws',label:'정관',localBylaws:true\}/, '첫 화면 = 회원상태');
+  assert.match(js, /tab\('my','마이페이지'\);\n  tab\('store','내 가게AI'\);\n  if\(sections\.site\.length\)tab\('site','사이트관리'\)/);
   assert.doesNotMatch(js, /회원·내 가게/);
   assert.match(js, /tab\('my','마이페이지'\);/, '2026-12-19: 마이페이지 버튼에 등급 문구 없음');
   assert.match(html, /\.my-top-link\{background:#f4f7f5\}/, '2026-12-19: 플랫폼관리는 왼쪽(다른 버튼 옆)');
@@ -92,7 +94,8 @@ test('2026-12-19 마이페이지 통일: [마이페이지] 첫 화면은 상인�
   assert.match(js, /if\(sections\.site\.length\)tab\('site','사이트관리'\)/);
   assert.match(js, /a\.textContent='플랫폼관리 ↗';a\.href=platformAdminUrl\(menu\.platformAdminHref\);a\.target='_blank';a\.rel='noopener'/);
   assert.match(js, /PLATFORM_ORIGIN='https:\/\/ekodi\.kr'/, 'cgma.or.kr 에서도 플랫폼 관리자(ekodi.kr/admin)로 — /admin 은 cgma.or.kr 에서 사이트 관리자다');
-  assert.ok(js.indexOf("label:'정회원 신청·승인 상태'") < js.indexOf("label:'내 소식지 설정'"));
+  assert.ok(js.indexOf("label:'회원상태'") < js.indexOf("label:'소식지'"));
+  assert.doesNotMatch(js, /label:'내 소식지 설정'|label:'소식지 보기'|label:'수입·지출 총괄표'/, '소식지 두 메뉴·총괄표는 합쳤다');
   assert.match(js, /if\(location\.hostname==='cgma\.or\.kr'&&u\.pathname\.startsWith\('\/cgma\/member\/'\)\)u\.pathname=u\.pathname\.slice\(5\)/, 'cgma.or.kr 에서는 /member/ 직접');
 });
 
@@ -112,4 +115,12 @@ test('2026-12-19 my page frame does not grow forever and content is centered', a
   assert.match(js, /html,body\{min-height:0!important;height:auto!important\}/);
   assert.match(html, /body\.cgma-user-page>main#main\.my-wrap\{width:min\(1180px,calc\(100% - 16px\)\)!important;margin:10px auto 28px!important/);
   assert.match(js, /const me=\$\('myUserLink'\)/);
+});
+
+test('2026-12-23 회장 지시: 「내 가게AI」 탭 — 같은 말을 되풀이하는 세부 탭·제목 없음', async () => {
+  const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
+  assert.match(js, /label:'내 가게AI'/);
+  assert.doesNotMatch(js, /'내 가게 · 가게 AI 서비스'/);
+  // 세부 메뉴가 하나뿐인 구분(내 가게AI)은 세부 탭 줄을 그리지 않는다.
+  assert.match(js, /if\(sections\[section\]\.reduce\(\(n,g\)=>n\+g\.items\.length,0\)<2\)return;/);
 });

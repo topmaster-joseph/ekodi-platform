@@ -43,14 +43,16 @@ test('mission hub uses mission admin pages and the prep room', () => {
   const m = siteAdminHubMenu('ekodimission', { role: 'tenant_admin' });
   assert.ok(!keys(m).includes('services') && keys(m).includes('publishing') && keys(m).includes('activities'));
   assert.equal(m.commonHref, '/ekodimission/admin/services');
-  assert.deepEqual(m.groups.map((g) => g.id), ['mission', 'channels', 'ledgers', 'newsletter']);
+  assert.deepEqual(m.groups.map((g) => g.id), ['mission', 'channels', 'newsletter', 'ledgers']);
+  // SITE-ADMIN-HUB-CATEGORY-001 (2026-12-23): 채널·소식지는 「소통 · 홍보」, 원장은 「재무 · 문서」 분류(공통 분류와 같은 이름).
+  assert.deepEqual(m.groups.map((g) => g.label), ['선교회 운영', '소통 · 홍보', '소통 · 홍보', '재무 · 문서']);
   const sat = m.groups.flatMap((g) => g.items).find((i) => i.key === 'saturday');
   // SITE-ADMIN-HUB-FLAT-002 (2026-12-20): 토요모임은 바로 아래 프레임(?embed=my)에서 열리고, 「운영 홈」 대신 세부 메뉴가 같은 줄에 있다.
   assert.equal(sat.label, '토요모임'); assert.equal(sat.href, '/ekodimission/prep/?embed=my'); assert.equal(sat.top, false);
   assert.ok(!keys(m).includes('overview') && ['christmas', 'edocs', 'work'].every((k) => keys(m).includes(k)));
   assert.equal(m.groups[0].items.find((i) => i.key === 'christmas').href, '/ekodimission/admin/activities?activity=261225-christmas-open-table&embed=my');
   assert.ok(m.groups.flatMap((g) => g.items).filter((i) => !i.top && !['sosik', 'saturday', 'christmas'].includes(i.key)).every((i) => /^\/ekodimission\/(?:admin\/[a-z-]+|ledger|roster)\?embed=my$/.test(i.href)));
-  assert.equal(m.groups.at(-1).items[0].href, '/sosik/ekodimission/admin?embed=my');
+  assert.equal(m.groups.find((g) => g.id === 'newsletter').items[0].href, '/sosik/ekodimission/admin?embed=my');
   assert.deepEqual(Object.keys(SITE_ADMIN_HUB_MENUS).sort(), ['ekodi-church', 'ekodimission']);
 });
 

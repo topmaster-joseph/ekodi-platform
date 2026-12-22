@@ -143,7 +143,8 @@ async function syncOnOpen(){
 async function load(){
   const days=$('upcomingDays').value;
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
-  if(state.me){$('whoami').hidden=false;$('whoami').innerHTML=`<b>${esc(state.me)}</b> · <a href="${esc(switchUrl())}">계정 바꾸기</a>`}
+  // EKODI-MAIL-HUB-UI-002: 로그인 계정은 공통 머리글 한 곳에만 보인다.
+  if(state.me){$('mhubMe').textContent=state.me;$('mhubMe').title=state.me}
   renderUpcoming();renderList();renderGoogle();
   // EKODI-CMD-AUTH-12485: 저장 직후 서버가 바로 Google 로 보내므로, 「동기화 대기」가 있으면 잠시 뒤 한 번씩(최대 3회) 다시 불러온다.
   clearTimeout(pendingTimer);
@@ -411,6 +412,7 @@ async function syncAll(){
   }catch(error){status('googleStatus',error.code==='PEOPLE_API_DISABLED'?'Google Cloud에서 People API 사용 설정이 필요합니다(관리자 조치).':error.message,'err')}
   finally{delete $('googleStatus').dataset.sticky;$('syncGoogle').disabled=false;await load().catch(()=>{});}
 }
+$('mhubLogout').addEventListener('click',async e=>{e.preventDefault();if(!confirm('에코디에서 로그아웃할까요?'))return;try{await sb.auth.signOut({scope:'local'})}catch{}location.reload()});
 $('syncGoogle').addEventListener('click',syncAll);
 $('autoSync').addEventListener('change',()=>{const id=state.google.linkedAccountId;if(id)api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:id,makeDefault:true,autoSync:$('autoSync').checked})}).catch(e=>status('googleStatus',e.message,'err'))});
 $('unlinkGoogle').addEventListener('click',async()=>{if(!confirm('구글 연동을 끊을까요? 에코디 주소록 내용은 그대로 남습니다.'))return;await api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:null})});await load()});

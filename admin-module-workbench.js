@@ -90,7 +90,7 @@ export function mountModuleWorkbench(host, { functions, services, selected, onSe
     say('사이트를 불러오는 중입니다.');
     if (!catalog?.sites?.length) catalog = await fetchSiteCatalog();
     if (mine !== ticket) return;
-    if (catalog.error === 'NO_MEMBER_SESSION') { say(restoreMemberSession() ? '로그인 상태를 자동으로 되살리는 중입니다.' : '로그인이 풀려 있습니다. 로그아웃한 뒤 다시 로그인해 주세요.'); return; }
+    if (catalog.error === 'NO_MEMBER_SESSION') { say(restoreMemberSession(ownBox.parentElement) ? '로그인 상태를 자동으로 되살리는 중입니다.' : '로그인이 풀려 있습니다. 로그아웃한 뒤 다시 로그인해 주세요.'); return; }
     if (catalog.error) { say('사이트 목록을 불러오지 못했습니다. 탭을 다시 눌러 주세요.'); return; }
     const rows = sitesForView(catalog.sites, view.keys);
     if (!rows.length) { say('이 기능을 쓰는 사이트가 아직 없습니다.'); return; }
