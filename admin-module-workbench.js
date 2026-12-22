@@ -10,7 +10,7 @@ const page = (path) => Object.freeze({ kind: 'page', href: `${path}?embed=admin`
 const own = () => Object.freeze({ kind: 'own' });
 // 화면이 있는 모듈만 적는다. 여기에 없는 모듈은 탭에 나오지 않고 「공통·전문 모듈 점검」 목록에만 남는다.
 export const MODULE_VIEWS = Object.freeze({
-  auth: admin('accounts', 'admins'), permission: admin('accounts', 'access-matrix'), member: site('roster', 'members', 'access'), contacts: page('/my/contacts/'), points: admin('services', 'points'),
+  auth: admin('accounts', 'admins'), permission: admin('accounts', 'access-matrix'), member: site('roster', 'members', 'access'), contacts: page('/mail/contacts/'), points: admin('services', 'points'),
   meet: own(), minutes: own(), checkin: admin('services', 'participation'), participant: site('activities', 'attendance'), 'application-reservation': admin('sites', 'community'), notification: admin('sites', 'communication'),
   live: page('/live/admin'), interpretation: page('/ai/interpreter/'), 'site-board': Object.freeze({ kind: 'pages', pages: [['에코디교회', '/church/board?embed=admin'], ['에코디선교회', '/mission/board?embed=admin']] }),
   newsletter: site('sosik'), mail: site('mail'), 'mission-trip': page('/mission/mission-trip'), petition: page('/guro/manage'),

@@ -5,7 +5,7 @@
 
 export const MAIL_HUB_LINKS = Object.freeze([
   { key: 'inbox', label: '메일함', href: '/mail/' },
-  { key: 'contacts', label: '주소록', href: '/my/contacts/' },
+  { key: 'contacts', label: '주소록', href: '/mail/contacts/' },
   { key: 'docs', label: '문서 관리', href: '/mail/admin#docs' },
   { key: 'alerts', label: '휴대폰 알림', href: '/mail/admin#setup' },
   { key: 'admin', label: '메일 관리', href: '/mail/admin#accounts' },

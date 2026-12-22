@@ -496,7 +496,7 @@ export async function runContactsSchedule(env, { now = new Date(), push = sendOp
       const mark = await env.DB.prepare('INSERT OR IGNORE INTO contacts_book_reminder_log (event_id,occurrence,stage,sent_at) VALUES (?,?,?,?)').bind(`care-weekly:${groupKey}`.slice(0, 200), todayIso(now), 'care', now.toISOString()).run();
       if (mark?.meta?.changes === 0) continue;
       const body = due.slice(0, 8).map(t => `${t.name}${t.daysSince === null ? '(기록 없음)' : `(${t.daysSince}일)`}`).join(' · ');
-      const r = await push(env, { title: `이번 주 연락할 분 ${due.length}명`, body, targetPath: '/my/contacts/#care', operatorEmail: String(owner.email).toLowerCase() });
+      const r = await push(env, { title: `이번 주 연락할 분 ${due.length}명`, body, targetPath: '/mail/contacts/#care', operatorEmail: String(owner.email).toLowerCase() });
       if (r?.ok) report.careReminders = (report.careReminders || 0) + due.length;
     }
   }
@@ -516,7 +516,7 @@ export async function runContactsSchedule(env, { now = new Date(), push = sendOp
     }
     if (!due.length) continue;
     const text = due.slice(0, 6).map(i => `${i.name} ${i.title}${i.years ? ` ${i.years}주년` : ''} ${i.daysLeft === 0 ? '오늘' : `D-${i.daysLeft}`}`).join(' · ');
-    const r = await push(env, { title: `기념일 알림 ${due.length}건`, body: text, targetPath: '/my/contacts/#upcoming', operatorEmail: String(owner.email).toLowerCase() });
+    const r = await push(env, { title: `기념일 알림 ${due.length}건`, body: text, targetPath: '/mail/contacts/#upcoming', operatorEmail: String(owner.email).toLowerCase() });
     if (r?.ok) report.reminders += due.length;
   }
   return report;
