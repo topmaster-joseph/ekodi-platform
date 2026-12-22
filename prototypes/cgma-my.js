@@ -619,6 +619,16 @@ async function boot(){
   try{await consumeHandoff()}catch(error){$('errorText').textContent=error.message;show('error');return}
   const s=session();
   if(!s){signedOut();return}
+  // Only public pass destinations. Never take a target URL from the query.
+  const passQuery=new URLSearchParams(location.search);
+  const passView=passQuery.get('passView');
+  if(['sales','history','offers'].includes(passView)){
+    const next=new URL(passView==='sales'?'/cgma/my/sales':passView==='history'?'/cgma/my/pass/my':'/cgma/my/pass',location.origin);
+    const store=passQuery.get('store');
+    if(/^[a-f0-9-]{36}$/i.test(store||''))next.searchParams.set('store',store);
+    location.replace(next.href);
+    return;
+  }
   // 2026-12-19 회장 요청: 「더보기」 속 마이페이지 대신 로그아웃 앞에 사용자 이름(→ 마이페이지).
   const meta=s.user?.user_metadata||{};const who=String(meta.full_name||meta.name||'').trim()||String(s.user?.email||'').split('@')[0]||'마이페이지';
   const me=$('myUserLink');if(me){me.textContent=who.slice(0,20);me.setAttribute('aria-label',who.slice(0,20)+' 마이페이지');me.hidden=false}
