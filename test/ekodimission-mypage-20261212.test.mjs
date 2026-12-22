@@ -9,7 +9,7 @@ test('mission mypage is routed, noindex and mirrors the church mypage tabs', asy
   assert.match(w,/MISSION_NOINDEX_PATHS=new Set\(\['\/ekodimission\/my',/);
   assert.match(w,/\['\/ekodimission\/assets\/my\.js','\/ekodimission-my\.js'\],\['\/ekodimission\/assets\/my\.css','\/ekodimission-my\.css'\]/);
   const page=await read('space/ekodimission-my.page');
-  for(const tab of ['saturday','devotion','community','giving','participation'])assert.match(page,new RegExp(`data-my-tab="${tab}"`));
+  for(const tab of ['notices','saturday','devotion','community','giving','participation'])assert.match(page,new RegExp(`data-my-tab="${tab}"`));
   for(const sub of ['word','live','prep'])assert.match(page,new RegExp(`data-my-sub="${sub}"`));
   assert.match(page,/data-my-sub="prep"[^>]*hidden/,'prep sub-menu hidden until the server says manage');
   assert.match(page,/data-my-role hidden/);
@@ -41,4 +41,14 @@ test('mypage HTML carries no 준비중 text (production verifier rule); the live
 test('hidden tabs stay hidden against mobile header button rules', async()=>{
   const css=await read('space/ekodimission-my.css');
   assert.match(css,/\.my-tabs button\[hidden\]\{display:none!important\}/);
+});
+
+test('mypage opens on 공지사항 first, read-only (2026-12-23)', async()=>{
+  const page=await read('space/ekodimission-my.page'),js=await read('space/ekodimission-my.js');
+  assert.equal(page.match(/data-my-tab="([^"]+)"/)[1],'notices');
+  assert.match(page,/id="tab-notices"[^>]*aria-selected="true" tabindex="0"/);
+  assert.match(page,/id="panel-saturday"[^>]*hidden>/);
+  assert.match(js,/\[\/#notices\/,'notices'\]/,'머리글 공지는 이 탭을 연다');
+  assert.match(js,/posts\?category=mission-notice/);
+  assert.doesNotMatch(js,/innerHTML|method:'(?:POST|PATCH|PUT|DELETE)'/);
 });
