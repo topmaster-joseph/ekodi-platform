@@ -29,7 +29,7 @@ export const PREP_PHOTOS=[
  ['christmas-2026-prep-22.jpg',1400,1050,'말린 꽃과 리본, 글루건으로 성탄 꽃 카드를 만드는 손길','Making a Christmas card with dried flowers, ribbon and a glue gun'],
  ['christmas-2026-prep-23.jpg',1050,1400,'완성한 꽃다발 성탄 카드 두 장을 들어 보이는 모습','Holding up two finished bouquet cards'],
  ['christmas-2026-prep-24.jpg',1050,1400,'가게에서 성탄 꽃 카드 두 장을 들고 눈웃음 짓는 모습','Smiling eyes behind two flower cards in a shop'],
- ['christmas-2026-prep-25.jpg',1050,1400,'쇼핑백을 들고 겨울 나무 사이를 걸어가는 뒷모습','Walking past winter trees with a shopping bag in hand']
+ ['christmas-2026-prep-25.jpg',1050,1400,'성탄 초대장을 나누어 주러 가는 사람의 뒷모습','On the way to hand out Christmas invitations']
 ];
 // Step video: [step key,file,poster,width,height,label ko,label en]
 export const PREP_VIDEOS=[
@@ -45,7 +45,7 @@ export const PREP_STEPS=[
  ['meeting','12일 모임','Dec 12','12일, 아이들까지 한자리에 모여 웃음 속에 손을 보탰어요.','On Dec 12, children and all, we gathered and lent a hand.',[8,9,10,11,12,13]],
  ['wreath','리스 카드','Wreaths','반짝이 리스 카드에 초대장을 곁들여 이웃에게 건넵니다.','Tinsel wreath cards travel with each invitation.',[14,15,16,17,18]],
  ['shops','가게 비치','In shops','완성한 성탄 카드를 청계면 가게 계산대에 놓아 이웃과 나눕니다.','Finished cards now sit on Cheonggye shop counters for neighbors.',[19,20]],
- ['flowers','꽃 카드','Flower cards','말린 꽃을 한 송이씩 엮어 "기뻐하라, 예수님이 나셨다"는 소식을 카드에 담았어요.','Dried flowers, tied one by one, carry the news: Rejoice! Jesus is born!',[21,22,23,24]],
+ ['flowers','꽃 카드','Flower cards','말린 꽃을 한 송이씩 엮어 "기뻐하라, 예수님이 나셨다"는 소식을 카드에 담고, 성탄 초대장을 나누러 길을 나섰어요.','Dried flowers, tied one by one, carry the news: Rejoice! Jesus is born! Then we set out to share the invitations.',[21,22,23,24]],
  ['2024','2024년','2024','2년 전에도 같은 마음으로 이웃을 초대했어요.','Two years ago we invited our neighbors the same way.',[7]]
 ];
 export function renderPrepPhotos(english=false){
