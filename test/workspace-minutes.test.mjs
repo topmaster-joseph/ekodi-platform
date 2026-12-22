@@ -11,7 +11,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 function d1() {
   const db = new DatabaseSync(':memory:');
   db.exec(read('migrations/202612230100_workspace_minutes.sql'));
-  db.exec("CREATE TABLE customer_tenants (id INTEGER PRIMARY KEY, slug TEXT, name TEXT, status TEXT); INSERT INTO customer_tenants (slug,name,status) VALUES ('ekodi-church','에코디교회','active'),('jubilee','희년세상협동조합','active'),('jadam','자담치킨','active')");
+  db.exec("CREATE TABLE customer_tenants (id INTEGER PRIMARY KEY, slug TEXT, name TEXT, status TEXT); INSERT INTO customer_tenants (slug,name,status) VALUES ('ekodi-church','에코디교회','active'),('jubilee-distribution','희년세상협동조합','active'),('jadam','자담치킨','active')");
   const stmt = (sql, b = []) => ({ bind: (...x) => stmt(sql, x), first: async () => db.prepare(sql).get(...b) ?? null, all: async () => ({ results: db.prepare(sql).all(...b) }), run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...b).changes) } }) });
   return { raw: db, prepare: (sql) => stmt(sql) };
 }
@@ -121,7 +121,7 @@ test('page: one screen per site admin path, /minutes/ hands off to the super-adm
   assert.equal(hub.status, 302); assert.equal(hub.headers.get('location'), 'https://ekodi.kr/admin/services/engine-common?service=minutes');
   const page = routeMinutesPage(new Request('https://ekodi.kr/jubilee/admin/minutes?embed=my'));
   assert.equal(page.status, 200); assert.match(page.headers.get('x-robots-tag'), /noindex/); assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'self'/);
-  assert.match(await page.text(), /data-site="jubilee"/);
+  assert.match(await page.text(), /data-site="jubilee-distribution"/);
   assert.doesNotMatch(MINUTES_APP_JS, /innerHTML/);
   assert.notDeepEqual(defaultMeetingTypes('church'), defaultMeetingTypes('jubilee'));
   assert.equal(cleanMinutes({ meetingOn: '2026-02-31' }).meetingOn, '');
@@ -149,4 +149,15 @@ test('상인회 keeps its own minutes: the common module links to it and never o
   const { data } = await call('root', 'GET', '/overview');
   assert.deepEqual(data.own, [{ site: 'cgma', name: '청계면상인회', path: '/cgma/my/?tab=minutes-admin' }]);
   assert.equal(data.sites.some((s) => s.site === 'cgma'), false);
+});
+
+test('cooperatives and 청계잇다 use their public path but the registered workspace slug, and are routed before the cooperative site', async () => {
+  assert.equal(minutesSite('jubilee'), 'jubilee-distribution'); assert.equal(minutesAdminPath('open-distribution'), '/open/admin/minutes');
+  assert.equal(minutesSiteFromPath('/cheonggye/admin/minutes'), 'cheonggye-local');
+  const env = { DB: d1() }, call = client(env);
+  assert.equal((await call('root', 'PUT', '/sites/jubilee', { enabled: true })).data.site, 'jubilee-distribution');
+  const row = (await call('root', 'GET', '/overview')).data.sites.filter((s) => s.name === '희년세상협동조합');
+  assert.equal(row.length, 1); assert.equal(row[0].enabled, true); assert.equal(row[0].path, '/jubilee/admin/minutes');
+  const router = read('platform-router-entry-worker.js');
+  assert.ok(router.indexOf('return routeMinutesPage(request)') < router.indexOf('await routeCooperative(request,env)'));
 });
