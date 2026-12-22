@@ -820,11 +820,11 @@
       "decided": "2026-12-09"
     },
     {
-      "id": "cf:wrangler.ministry-news.toml:0 0 * * 1",
+      "id": "cf:wrangler.ministry-news.toml:0 0 * * MON",
       "platform": "Cloudflare Worker",
       "source": "wrangler.ministry-news.toml",
       "name": "ekodi-ministry-news",
-      "cron": "0 0 * * 1",
+      "cron": "0 0 * * MON",
       "timezone": "UTC",
       "purpose": "사이트 주간 소식지 — 매주 월요일 09:00 KST 중앙 AI가 사이트별 AI에게 지난주(월~일) 소식지 초안을 맡김(상인회는 상인회 공지·일정과 공식기관 지원사업·교육·지역 공고를 모은 주간 상권소식). 모인 소식이 없는 사이트는 건너뜀",
       "reason": "회장 지시(2026-12-19 SITE-NEWSLETTER-WEEKLY-001): 사이트관리 「소식지 관리」에서 AI가 주 1회 자동 작성한 목록을 검토·공개·발송. 월 1회(0 0 1 * *)를 대체하며 같은 주는 한 번만 만든다(공개·발송은 사람이 결정)",
