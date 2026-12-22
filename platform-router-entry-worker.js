@@ -16,6 +16,7 @@ import { isEkodiPolicyPath, routeEkodiPolicy } from './ekodi-policy-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
 import { isCheckinPath, routeCheckin } from './checkin-route.js';
+import { withAdminEmbed } from './admin-embed-policy.js';
 import { isMinutesPagePath, routeMinutesPage } from './workspace-minutes-page.js';
 import { isChurchesPath, routeChurches } from './churches-route.js';
 import { isChurchPreviewPath, routeChurchPreview } from './church-preview-route.js';
@@ -1047,4 +1048,5 @@ const ekodiSharedSiteEntry=withChapelLive({
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.
 // EKODI-NEWSLETTER-MODULE-001: 소식지 등록 사이트 페이지에 '소식지' 연결 스크립트를 보장한다.
-export default withSiteMemberMenu(withLinkPreview(withSiteMenuClose(withNewsletterLink(withFooterTraffic(ekodiSharedSiteEntry)))));
+// ADMIN-MODULE-WORKBENCH-001: withAdminEmbed 는 최고관리자 화면 안에서 여는 화면에만 같은 사이트 삽입을 허용한다.
+export default withSiteMemberMenu(withLinkPreview(withSiteMenuClose(withNewsletterLink(withFooterTraffic(withAdminEmbed(ekodiSharedSiteEntry))))));

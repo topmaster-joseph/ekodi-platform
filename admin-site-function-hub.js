@@ -10,12 +10,11 @@ import {
   SITE_FUNCTIONS, SITE_FUNCTION_ALL_SECTION, SITE_FUNCTION_COMPARE_SECTION, SITE_FUNCTION_SECTIONS,
   siteFunctionBySection, siteFunctionItems, sitesForFunction, siteFunctionMatrix, orderSitesByPreference, commonSectionForFunction,
 } from './admin-site-functions.js';
+import { fetchSiteCatalog, restoreMemberSession } from './admin-site-session.js';
 
 const MODULE_ID = 'ekodiSiteFunctionHub';
-const CATALOG_URL = '/workspace-api/v1/site-chrome/admin-catalog';
 const SESSION_URL = 'https://ekodi.kr/api/session';
 const ADMIN_TOKEN_KEY = 'ekodi-auth-token';
-const SB_TOKEN = /^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;
 const PREF_KEY = 'ekodi-admin-site-fn-prefs';
 const CACHE_KEY = 'ekodi-admin-site-fn-catalog';
 const CACHE_MS = 10 * 60 * 1000;
@@ -103,16 +102,6 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   function prefs() { try { const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return { favorites: Array.isArray(p.favorites) ? p.favorites.slice(0, 20) : [], recent: Array.isArray(p.recent) ? p.recent.slice(0, 8) : [] }; } catch { return { favorites: [], recent: [] }; } }
   function savePrefs(p) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {} }
-  function memberToken() {
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i) || ''; if (!SB_TOKEN.test(key)) continue;
-        const raw = JSON.parse(localStorage.getItem(key) || 'null'); const s = raw?.currentSession || raw?.session || raw;
-        if (s?.access_token && Number(s.expires_at || 0) * 1000 > Date.now() + 15000) return s.access_token;
-      }
-    } catch {}
-    return '';
-  }
   function adminToken() { try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; } catch { return ''; } }
   const fnId = () => siteFunctionBySection(section)?.id || '';
   const siteBy = (subject) => catalog?.sites?.find((s) => s.subject === subject) || null;
@@ -132,14 +121,8 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     if (!force) { try { const c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null'); if (c?.at > Date.now() - CACHE_MS && Array.isArray(c.data?.sites)) { catalog = c.data; return catalog; } } catch {} }
     if (loading) return loading;
     loading = (async () => {
-      const token = memberToken();
-      if (!token) { catalog = { sites: [], error: 'NO_MEMBER_SESSION' }; return catalog; }
-      try {
-        const r = await fetch(CATALOG_URL, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, cache: 'no-store', credentials: 'omit' });
-        const data = r.ok ? await r.json() : null;
-        catalog = data && Array.isArray(data.sites) ? data : { sites: [], error: `HTTP_${r.status}` };
-        if (data?.sites) { try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch {} }
-      } catch { catalog = { sites: [], error: 'NETWORK' }; }
+      catalog = await fetchSiteCatalog();
+      if (!catalog.error) { try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data: catalog })); } catch {} }
       return catalog;
     })().finally(() => { loading = null; });
     return loading;
@@ -281,6 +264,7 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     statusBox.textContent = '사이트관리 메뉴를 불러오는 중입니다…';
     await loadCatalog();
     if (section !== target) return;
+    if (catalog?.error === 'NO_MEMBER_SESSION' && restoreMemberSession()) { statusBox.textContent = '로그인 상태를 자동으로 되살리는 중입니다.'; return; }
     if (catalog?.error) {
       statusBox.textContent = catalog.error === 'NO_MEMBER_SESSION'
         ? '통합 로그인 세션이 없어 사이트관리 메뉴를 읽지 못했습니다. 아래 링크로 로그인한 뒤 새로고침을 눌러 주세요.'
