@@ -209,6 +209,7 @@ export async function routePass(req, env) {
     path = url.pathname;
   const headers = {
     'cache-control': 'private, no-store',
+    'x-ekodi-route': 'cgma-my',
     'referrer-policy': 'no-referrer',
     'x-content-type-options': 'nosniff',
     'content-security-policy':
@@ -219,7 +220,7 @@ export async function routePass(req, env) {
     try {
       check(
         req.method === 'POST' &&
-          req.headers.get('origin') === url.origin &&
+          (req.headers.get('origin') === url.origin || (url.hostname==='ekodi.kr' && req.headers.get('origin')==='https://cgma.or.kr')) &&
           req.headers.get('content-type') === 'application/json',
         '잘못된 요청입니다.',
         403,
@@ -238,7 +239,7 @@ export async function routePass(req, env) {
   }
   if (!['GET', 'HEAD'].includes(req.method)) return reply({}, 405);
   if (/^\/cgma\/join\/?$/.test(path))
-    return Response.redirect('https://cgma.or.kr/member/?apply=1', 302);
+    return new Response(null,{status:302,headers:{...headers,location:'https://cgma.or.kr/member/?apply=1'}});
   const js = path === passRoot + '/app.js';
   headers['content-type'] = (js ? 'text/javascript' : 'text/html') + '; charset=utf-8';
   return new Response(req.method === 'HEAD' ? null : js ? clientScript : html, { headers });
@@ -305,7 +306,7 @@ const clientScript = String.raw`(function client(){
     const active=stores.filter(s=>s.state==='active');
     if(!active.some(s=>s.id===own))own=active[0]?.id||'';
     const mine=sales.filter(o=>o.store===own);
-    let out='<h1>내 매장</h1>'+button('거래 새로고침','read');
+    let out='<h1>내 매장</h1><small>창을 열어 두면 20초마다 대기 거래가 갱신됩니다.</small> '+button('거래 새로고침','read');
     if(own){
       out+='<select id="own" aria-label="사업장">'+opts(active,own)+'</select><h2>수납 확인</h2>';
       out+=mine.filter(o=>['reported','problem'].includes(o.state)).map(o=>order(o,true)).join('')||card('대기 중인 요청이 없습니다.');
@@ -352,4 +353,9 @@ const clientScript = String.raw`(function client(){
     if(confirm(prompt[act]))run(act,{id,net,offer:id,store:id,confirm:true,verified:true});
   };
   render();if(token())run('read');
+  // Keep the counter up to date without closing a form or an open receipt.
+  setInterval(()=>{
+    if(!data||busy||document.hidden||main.querySelector('details[open]'))return;
+    if((tab==='매장'&&own)||(tab==='내역'&&data.purchases.some(o=>['reported','problem'].includes(o.state))))run('read');
+  },20000);
 } )();`;
