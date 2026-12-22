@@ -105,7 +105,7 @@ const MISSION_ADMIN_BASE = '/ekodimission/admin';
 // SITE-MY-DEDICATED-ONLY-001 (2026-12-14 소유자 지시): 마이페이지 사이트관리 탭에는 그 사이트 전용메뉴만 둔다.
 // 공통메뉴(서비스설정·운영·문서·사이트 설정·사용자·권한)는 관리자 화면(commonHref)·전체관리에서 연다.
 // SITE-NEWSLETTER-WEEKLY-001 (2026-12-19 회장 지시): 모든 사이트 「사이트관리」에 같은 「소식지 관리」(사이트 맞춤 주간 소식지).
-const newsletterHubGroup = (subject) => group('newsletter', '소식', [hubItem('sosik', '소식지 관리', 'marketing', '', newsletterAdminHref(subject))]);
+const newsletterHubGroup = (subject, label = '소식') => group('newsletter', label, [hubItem('sosik', '소식지 관리', 'marketing', '', newsletterAdminHref(subject))]);
 // SITE-LEDGER-HUB-001 (2026-12-20 소유자 지시): 수입지출 원장·교인/회원명부(원본 구글시트)는 헤더가 아니라
 // 마이페이지 「사이트관리」 안에 둔다. 화면은 같은 출처 프레임(?embed=my)으로 본문만 연다.
 const ledgerHubItems = (home, rosterLabel) => [hubItem('ledger', '수입지출 원장', 'financeManage', '', `${home}/ledger?embed=my`), hubItem('roster', rosterLabel, 'memberRoster', '', `${home}/roster?embed=my`)];
@@ -125,9 +125,11 @@ const missionHubGroups = [
     hubItem('edocs', '전자문서 · 서명', 'access', MISSION_ADMIN_BASE),
     hubItem('work', '업무', 'operations', MISSION_ADMIN_BASE),
   ]),
-  group('channels', '채널관리', [hubItem('publishing', '채널 관리', 'marketing', MISSION_ADMIN_BASE), hubItem('marketing', '마케팅 AI', 'marketing', MISSION_ADMIN_BASE)]),
-  group('ledgers', '원장', ledgerHubItems('/ekodimission', '회원명부')),
-  newsletterHubGroup('ekodimission'),
+  // SITE-ADMIN-HUB-CATEGORY-001 (2026-12-23 소유자 지시): 사이트관리 세부 메뉴는 분류명 → 세부 탭 → 아래 내용. 같은 성격의 메뉴는
+  // 공통 분류(소통 · 홍보, 재무 · 문서)와 같은 이름으로 묶어 completeRegisteredHub 가 한 분류로 합친다.
+  group('channels', '소통 · 홍보', [hubItem('publishing', '채널 관리', 'marketing', MISSION_ADMIN_BASE), hubItem('marketing', '마케팅 AI', 'marketing', MISSION_ADMIN_BASE)]),
+  newsletterHubGroup('ekodimission', '소통 · 홍보'),
+  group('ledgers', '재무 · 문서', ledgerHubItems('/ekodimission', '회원명부')),
 ];
 export const SITE_ADMIN_HUB_MENUS = Object.freeze({
   'ekodi-church': Object.freeze({ label: '에코디교회', commonHref: CHURCH_ADMIN_BASE + '/services', groups: Object.freeze(churchHubGroups) }),
@@ -313,7 +315,13 @@ function completeRegisteredHub(hub) {
     }
     if (items.length) extra.push({ id: 'common-' + group.id, label: group.label, items });
   }
-  return Object.freeze({ ...hub, groups: [...hub.groups, ...extra] });
+  // SITE-ADMIN-HUB-CATEGORY-001: 같은 분류명은 한 분류로 합친다(분류명 → 세부 탭).
+  const merged = [];
+  for (const g of [...hub.groups, ...extra]) {
+    const same = merged.find((m) => m.label === g.label);
+    if (same) same.items = [...same.items, ...g.items]; else merged.push({ ...g, items: [...g.items] });
+  }
+  return Object.freeze({ ...hub, groups: merged });
 }
 
 export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = false, canManage = false, adminRoot = '', label = '', workspaceAdmin = false } = {}) {
