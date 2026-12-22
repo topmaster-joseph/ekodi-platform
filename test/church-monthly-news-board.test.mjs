@@ -117,3 +117,35 @@ test('public weekly data excludes identifiable health prayers, banking, attendan
   assert.match(source,/verifiedAdminPrincipal/);
   assert.doesNotMatch(source,/allow_anonymous_write INTEGER NOT NULL DEFAULT 1/);
 });
+
+test('2026-12-23: a settled board is checked with one read query and no writes; changed weeks still heal',async()=>{
+  const f=fixture();
+  try{
+    await f.call('/api/health');
+    const board=await f.env.DB.prepare("SELECT * FROM ekodi_board_instances WHERE board_id='site:ekodichurch:main'").first();
+    const at=new Date('2026-11-22T01:00:00+09:00');
+    await syncApprovedChurchWeeklyNotices(f.env,board,at);
+    const before=JSON.stringify(f.rows());
+    const seen=[];let batches=0;const DB=f.env.DB;
+    const counted={...f.env,DB:{prepare(q){seen.push(q);return DB.prepare(q);},batch(x){batches++;return DB.batch(x);}}};
+    const run=()=>{seen.length=0;batches=0;return syncApprovedChurchWeeklyNotices(counted,board,at);};
+    assert.deepEqual(await run(),{published:0,updated:0,weeks:11});
+    assert.equal(seen.length,1);assert.match(seen[0],/^SELECT/);assert.equal(batches,0);
+    assert.equal(JSON.stringify(f.rows()),before);
+    const id=n=>f.sql.prepare("SELECT id FROM ekodi_board_posts WHERE title=?").get(n).id;
+    // A human edit and a human deletion are final, and cost nothing on later reads.
+    f.sql.prepare("UPDATE ekodi_board_posts SET body='사람이 고친 글' WHERE id=?").run(id('9월 6일 교회소식'));
+    f.sql.prepare("UPDATE ekodi_board_posts SET status='deleted' WHERE id=?").run(id('9월 13일 교회소식'));
+    await run();assert.equal(seen.length,1);
+    assert.equal(f.sql.prepare('SELECT body FROM ekodi_board_posts WHERE id=?').get(id('9월 6일 교회소식')).body,'사람이 고친 글');
+    // A lost category, a lost source record and an outdated automatic body are each repaired once.
+    f.sql.prepare('DELETE FROM ekodi_board_post_categories WHERE post_id=?').run(id('9월 20일 교회소식'));
+    f.sql.prepare('DELETE FROM ekodi_board_auto_news_sources WHERE post_id=?').run(id('9월 27일 교회소식'));
+    f.sql.prepare("UPDATE ekodi_board_posts SET body='옛 자동글' WHERE id=?").run(id('10월 4일 교회소식'));
+    f.sql.prepare("UPDATE ekodi_board_auto_news_sources SET last_published_body='옛 자동글' WHERE post_id=?").run(id('10월 4일 교회소식'));
+    assert.deepEqual(await run(),{published:0,updated:1,weeks:11});assert.ok(seen.length>1);
+    assert.equal(f.rows().find(x=>x.title==='9월 20일 교회소식').category_id,'notice');
+    assert.notEqual(f.rows().find(x=>x.title==='10월 4일 교회소식').body,'옛 자동글');
+    await run();assert.equal(seen.length,1,'settled again');
+  }finally{f.sql.close();}
+});
