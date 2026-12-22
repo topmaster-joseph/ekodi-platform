@@ -52,6 +52,19 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
 .my-min-decision{display:grid;grid-template-columns:1fr 90px auto;gap:6px;margin:0 0 6px}.my-min-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .my-min-primary{background:#143f35;color:#fff;border-color:#143f35}.my-min-msg{font-size:13px;color:#143f35;min-height:1em}
 @media(max-width:560px){.my-min-row{grid-template-columns:1fr auto}.my-min-row>span:first-child{grid-column:1/-1;font-size:12px}.my-min-decision{grid-template-columns:1fr 80px}.my-min-decision button{grid-column:1/-1}}
+/* 2026-12-23 맞춤형 자료실 · 공유 문서 확인검토 */
+.my-lib-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:10px 12px;border:1px solid #f0d98c;border-radius:12px;background:#fff8e1;color:#143f35;font-weight:800}
+.my-lib-banner a{color:#105b45}.my-lib-banner .my-tab{min-height:30px}
+.my-lib-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eef2f0}.my-lib-row:first-of-type{border-top:0}
+.my-lib-row small,.my-lib-list small{display:block;color:#5b6b65;font-size:12px}
+.my-lib-actions{display:flex;flex-wrap:wrap;gap:6px}.my-lib-link{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border:1px solid #cfdcd6;border-radius:999px;color:#105b45;font-weight:800;font-size:13px;text-decoration:none;background:#f4f9f6}
+.my-lib-mine{border-color:#f0d98c;background:#fffdf4}
+.my-lib-list{list-style:none;margin:0;padding:0}.my-lib-list li{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:7px 0;border-top:1px solid #eef2f0}.my-lib-list li:first-child{border-top:0}
+.my-lib-list li>a{color:#143f35;font-weight:800;text-decoration:none}.my-lib-list li>small,.my-lib-list li>.my-lib-comment{grid-column:2}
+.my-lib-comment{white-space:pre-wrap;font-size:13px;color:#43554f}
+.my-lib-choice{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:1px solid #dfe6e2;border-radius:999px;font-weight:800;cursor:pointer}
+.my-lib textarea,.my-min-card textarea{font:inherit;width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cfdcd6;border-radius:10px;margin-top:6px}
+@media(max-width:560px){.my-lib-row{grid-template-columns:1fr}.my-lib-row>.my-badge{justify-self:start}}
 [hidden]{display:none!important}
 </style></head>
 <body class="cgma-user-page">
@@ -69,11 +82,10 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
         <a href="/cgma/#about">상인회 소개</a>
         <a href="/cgma/#market-map">상권지도</a>
         <a href="/cgma/#schedule">일정</a>
-        <a href="/cgma/#resources">공지·자료</a>
+        <a href="/cgma/#news">공지·소식</a>
         <button type="button" id="cgmaMoreToggle" aria-expanded="false" aria-controls="cgmaMoreMenu">더보기</button>
       </div>
       <div class="cgma-more-menu" id="cgmaMoreMenu" aria-label="추가 메뉴" hidden>
-        <a href="/cgma/#news">상권소식</a>
         <a href="/cgma/#cgmaProgramsStrip" class="nav-programs">행사·참여</a>
         <a href="/cgma/#live">온라인 소통</a>
       </div>

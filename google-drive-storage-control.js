@@ -7,6 +7,7 @@ import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
 import { handleCgmaAccounting, CGMA_ACCOUNTING_PATH } from './cgma-accounting-control.js';
 import { handleCgmaCheckin, CGMA_CHECKIN_PATH } from './cgma-checkin-api.js';
 import { handleCgmaMinutes, CGMA_MINUTES_PATH } from './cgma-minutes-api.js';
+import { handleCgmaLibrary, CGMA_LIBRARY_PATH } from './cgma-library-api.js';
 
 const BASE = '/api/control/storage/google';
 const REDIRECT_URI = 'https://drive.ekodi.kr/api/control/storage/google/callback';
@@ -865,6 +866,15 @@ export async function handleGoogleDriveStorageControl(request, env) {
     return handleCgmaMinutes(request, env, {
       base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+    });
+  }
+  // 청계면상인회 맞춤형 자료실·공유 문서 확인검토(2026-12-23): 정회원 마이페이지 「자료실」, 임원 사이트관리 「문서 검토」.
+  if (url.pathname === `${BASE}${CGMA_LIBRARY_PATH}` || url.pathname.startsWith(`${BASE}${CGMA_LIBRARY_PATH}/`)) {
+    return handleCgmaLibrary(request, env, {
+      base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
+      workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+      // 대상 점포 표시용: 정회원 명단(원본 구글시트)에서 로그인 이름과 같은 성명의 상호.
+      rosterMembers:async workerEnv => (await cheonggyeSnapshot(workerEnv)).members,
     });
   }
   // 청계면상인회 행사 현장 출석체크(QR): 공개 출석은 명단과 대조만 하고, 관리는 상인회 관리자 세션으로.
