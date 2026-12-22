@@ -38,13 +38,27 @@ export const FRAME_CSS = `html${UP},body${UP}{background:#fff!important;padding:
 ${HIDE.map((s) => s + UP).join(',')}{display:none!important;position:absolute!important;width:0!important;height:0!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}
 .app${UP},.app>main${UP},.app>main>.content${UP}{display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;inset:auto!important}`;
 
+// 안쪽 관리자 화면은 고른 메뉴로 바뀐 뒤에만 보인다(그 전에는 다른 메뉴 내용이 잠깐 비친다). 관리자 화면이 아니면 바로 보인다.
+export function frameSettled(frame) {
+  try {
+    const view = frame.contentWindow, doc = frame.contentDocument;
+    if (!doc.querySelector('#app .content') || !doc.querySelector('#loginScreen')) return true;
+    if (!doc.querySelector('#loginScreen').hidden) return true;
+    if (doc.documentElement.dataset.ekodiAdminReady !== 'true') return false;
+    const section = view.EKODIAdminPanels?.current?.() || '';
+    const shown = [...doc.querySelectorAll('.content>[data-panel]')].filter((n) => n.getClientRects().length);
+    if (!section || !shown.every((n) => n.dataset.panel.split(' ').includes(section))) return false;
+    return shown.length > 0 || [...doc.querySelectorAll(`[data-panel~="${section}"]`)].some((n) => n.getClientRects().length) || doc.querySelector('.content').getBoundingClientRect().height > 80;
+  } catch { return true; }
+}
+
 export function mountModuleWorkbench(host, { functions, services, selected, onSelect, renderOwn }) {
   const root = document.createElement('div'); root.className = 'mwb';
   root.innerHTML = '<div class="mwb-top" role="tablist" aria-label="기능 분류"></div><div class="mwb-sub" role="tablist" aria-label="모듈"></div><div class="mwb-site" hidden></div><p class="mwb-note" role="status" aria-live="polite" hidden></p><div class="mwb-own" hidden></div><iframe class="mwb-frame" hidden></iframe>';
   host.append(root);
   const [top, sub, siteBox, note, ownBox, frame] = root.children;
   const nameOf = (id) => shortModuleName(services.find((s) => s.id === id)?.name || id);
-  let current = '', ticket = 0, observer = null, catalog = null, lastSite = new URLSearchParams(location.search).get('site') || 'ekodi-church';
+  let current = '', ticket = 0, loads = 0, observer = null, catalog = null, lastSite = new URLSearchParams(location.search).get('site') || 'ekodi-church';
   const say = (text = '') => { note.textContent = text; note.hidden = !text; };
   const tab = (label, active, click) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(active)); b.textContent = label; b.addEventListener('click', click); return b; };
   function fit() {
@@ -61,7 +75,12 @@ export function mountModuleWorkbench(host, { functions, services, selected, onSe
       const sheet = new view.CSSStyleSheet(); sheet.replaceSync(FRAME_CSS); doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
       observer?.disconnect(); observer = new ResizeObserver(fit); observer.observe(doc.body);
     } catch {}
-    say(''); frame.classList.remove('loading'); fit(); for (const ms of [300, 1200, 3000, 6000]) setTimeout(fit, ms);
+    const mine = ++loads, began = Date.now();
+    (function reveal() {
+      if (mine !== loads) return;
+      if (!frameSettled(frame) && Date.now() - began < 12000) { setTimeout(reveal, 120); return; }
+      say(''); frame.classList.remove('loading'); fit(); for (const ms of [300, 1200, 3000, 6000]) setTimeout(fit, ms);
+    })();
   });
   function openFrame(href, title) {
     frame.hidden = false; frame.title = title; frame.style.height = '520px'; frame.classList.add('loading'); say('여는 중입니다.');
