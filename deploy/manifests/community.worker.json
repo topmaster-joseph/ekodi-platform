@@ -151,6 +151,32 @@
           "\"privateWrites\":false"
         ],
         "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/dorim3/my",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "사이트 관리 마이페이지",
+          "my-form",
+          "공식 게시 권한 미연결"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/my.js",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "validateDraft",
+          "validateFile",
+          "requestText"
+        ],
+        "rollbackVerify": false
       }
     ]
   }
