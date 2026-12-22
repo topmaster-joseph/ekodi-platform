@@ -209,6 +209,7 @@ export async function routePass(req, env) {
     path = url.pathname;
   const headers = {
     'cache-control': 'private, no-store',
+    'x-ekodi-route': 'cgma-my',
     'referrer-policy': 'no-referrer',
     'x-content-type-options': 'nosniff',
     'content-security-policy':
@@ -219,7 +220,7 @@ export async function routePass(req, env) {
     try {
       check(
         req.method === 'POST' &&
-          req.headers.get('origin') === url.origin &&
+          (req.headers.get('origin') === url.origin || (url.hostname==='ekodi.kr' && req.headers.get('origin')==='https://cgma.or.kr')) &&
           req.headers.get('content-type') === 'application/json',
         '잘못된 요청입니다.',
         403,
@@ -238,7 +239,7 @@ export async function routePass(req, env) {
   }
   if (!['GET', 'HEAD'].includes(req.method)) return reply({}, 405);
   if (/^\/cgma\/join\/?$/.test(path))
-    return Response.redirect('https://cgma.or.kr/member/?apply=1', 302);
+    return new Response(null,{status:302,headers:{...headers,location:'https://cgma.or.kr/member/?apply=1'}});
   const js = path === passRoot + '/app.js';
   headers['content-type'] = (js ? 'text/javascript' : 'text/html') + '; charset=utf-8';
   return new Response(req.method === 'HEAD' ? null : js ? clientScript : html, { headers });
