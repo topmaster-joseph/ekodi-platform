@@ -59,11 +59,26 @@ function mount(host,data){
   const note=el('p','ekodi-admin-hub__note','메뉴를 고르면 아래에서 바로 열립니다. 권한은 각 화면이 다시 확인합니다.');
   host.append(top,groupBar,itemBar,frame,note);
   if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 플랫폼관리 또는 사이트 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
-  // SITE-ADMIN-HUB-FLAT-001 (2026-12-20 소유자 지시): 사이트관리 버튼을 누르면 세부 메뉴가 모두 「소식」과 같은 한 줄에 바로 보인다.
-  // 메뉴가 하나뿐인 묶음은 묶음 이름(예: 소식)으로, 여럿인 묶음은 세부 메뉴 이름으로 한 줄에 펼친다(두 번째 줄 없음).
+  // SITE-ADMIN-HUB-CATEGORY-001 (2026-12-23 소유자 지시, FLAT-001·002 대체): 사이트관리 아래에는 분류명만 보이고,
+  // 분류명을 누르면 그 분류의 세부 메뉴 탭이 바로 아래 줄에 열리며, 세부 탭을 누르면 그 아래에 내용이 보인다.
+  // 세부 메뉴가 하나뿐인 분류는 누르면 바로 내용을 연다(같은 이름의 세부 탭 줄을 두지 않는다).
   const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id,id:g.id+':'+i.key,label:i.label||g.label})));
   // 메뉴가 하나뿐이면(예: 그 사이트 관리자 화면 하나) 탭 이름과 겹치는 버튼 줄을 숨기고 바로 아래 화면만 보인다.
   if(all.length===1&&all[0].key==='home')groupBar.hidden=true;
+  let openGroup='';
+  function drawItems(groupId){
+    openGroup=groupId;
+    for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubGroup===groupId));
+    const list=all.filter(i=>i.group===groupId);
+    itemBar.replaceChildren();
+    if(list.length<2||groupBar.hidden){itemBar.hidden=true;return;}
+    const g=groups.find(x=>x.id===groupId);itemBar.setAttribute('aria-label',(g?.label||'')+' 세부 메뉴');
+    for(const i of list){
+      const b=el('button','ekodi-admin-hub__item',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubItem=i.id;
+      b.setAttribute('aria-selected',String(frame.dataset.hubItem===i.id));b.onclick=()=>open(i);itemBar.append(b);
+    }
+    itemBar.hidden=false;
+  }
   let resizeObserver=null;
   // Fit to content without a feedback loop: a framed page whose height follows the frame (100vh/min-height)
   // reports scrollHeight == frame height, so "+8" grew the frame forever (blank area up to 6000px).
@@ -124,7 +139,10 @@ function mount(host,data){
   });
   itemBar.hidden=true;
   function highlight(item,load){
-    for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubItem===item.id));
+    frame.dataset.hubItem=item.id;
+    if(openGroup!==item.group)drawItems(item.group);
+    for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubGroup===item.group));
+    for(const b of itemBar.children)b.setAttribute('aria-selected',String(b.dataset.hubItem===item.id));
     // 숨은 채로 준비만 할 때는 주소를 바꾸지 않는다(마이페이지를 열었는데 주소가 tab=site 로 바뀌어 새로고침하면 사이트관리가 열리던 문제).
     if(!host.closest('[hidden]'))try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
     if(load){const target=new URL(item.href,location.origin);if(frame.getAttribute('src')!==target.pathname+target.search)frame.setAttribute('src',target.pathname+target.search);}
@@ -134,9 +152,11 @@ function mount(host,data){
     if(item.top){location.assign(item.href);return;}
     picked=true;highlight(item,true);keepInView();
   }
-  for(const i of all){
-    const b=el('button','ekodi-admin-hub__group',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubGroup=i.group;b.dataset.hubItem=i.id;b.setAttribute('aria-selected','false');
-    b.onclick=()=>open(i);
+  for(const g of groups){
+    const list=all.filter(i=>i.group===g.id);if(!list.length)continue;
+    const b=el('button','ekodi-admin-hub__group',g.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubGroup=g.id;b.setAttribute('aria-selected','false');
+    // 분류를 누르면 세부 탭 줄을 연다. 세부 메뉴가 하나뿐이면 바로 그 내용을 연다.
+    b.onclick=()=>{if(list.length===1)open(list[0]);else drawItems(g.id);};
     groupBar.append(b);
   }
   const wanted=new URLSearchParams(location.search).get('admin');
