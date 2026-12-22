@@ -95,3 +95,18 @@ test('일자별 내림차순 공개, 작성중 삭제, 입력 검증', async () 
   assert.throws(() => normalizeMinutesInput({ meetingDate:'2026-12-01', title:'' }), /제목/);
   assert.equal(memberProjection({ approved_json:null }), null);
 });
+
+test('2026-12-23: 회장은 작성중에서 바로 승인·공개, 임원은 검토요청 뒤 회장 승인으로만 공개', async () => {
+  const env = { DB:d1() }, call = api(env);
+  const mine = (await call('chair', 'POST', '', doc)).data.item;
+  const ok = await call('chair', 'POST', `/${mine.id}/approve`, { version:mine.version, revision:mine.revision });
+  assert.equal(ok.status, 200); assert.equal(ok.data.item.state, 'approved');
+  const theirs = (await call('officer', 'POST', '', { ...doc, meetingDate:'2026-12-20' })).data.item;
+  assert.equal((await call('officer', 'POST', `/${theirs.id}/approve`, { version:theirs.version, revision:theirs.revision })).status, 403);
+  assert.equal((await call('member', 'GET', '/published')).data.items.length, 1, '임원 작성분은 승인 전 비공개');
+  const reviewed = (await call('officer', 'POST', `/${theirs.id}/review`, { version:theirs.version })).data.item;
+  await call('chair', 'POST', `/${theirs.id}/approve`, { version:reviewed.version, revision:reviewed.revision });
+  assert.deepEqual((await call('member', 'GET', '/published')).data.items.map(i => i.meetingDate), ['2026-12-22', '2026-12-20']);
+  const empty = (await call('chair', 'POST', '', { meetingDate:'2026-12-01', title:'빈 회의록' })).data.item;
+  assert.equal((await call('chair', 'POST', `/${empty.id}/approve`, { version:empty.version, revision:empty.revision })).status, 400, '빈 회의록은 공개 안 함');
+});

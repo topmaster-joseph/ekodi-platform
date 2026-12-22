@@ -4,6 +4,7 @@
 // 흐름(공통 모듈과 같은 상태): draft(작성중) → review(검토요청) → approved(승인·공개)
 //  - 임원(상인회 관리 역할)은 누구나 작성·수정한다(공동 작성). 수정할 때마다 revision 이 오르고 이전 본문은 이력으로 남는다.
 //  - 승인은 회장(EKODI 최고관리자 세션) 또는 상인회 사이트 관리자(tenant_admin·owner·platform_admin)만 한다.
+//    회장이 직접 쓴 회의록은 작성중에서 바로 승인·공개할 수 있고, 임원이 쓴 것은 검토요청 뒤 회장이 승인하면 공개된다.
 //  - 승인 순간의 본문을 스냅숏으로 고정한다. 승인 뒤 고치려면 「정정」으로 다시 작성중이 되며,
 //    새로 승인될 때까지 정회원에게는 직전 승인본이 그대로 보인다(공개본을 덮어쓰지 않는다).
 //  - 정회원에게는 승인본의 일자·회의 구분·제목·공개 요약·'결정' 상태 항목만 보낸다.
@@ -174,7 +175,11 @@ export async function handleCgmaMinutes(request, env, deps) {
       statements = [update(`state='review'`), audit(id, 'review_requested', next, Number(current.revision))];
     } else if (action === 'approve' && request.method === 'POST') {
       if (!session.approver) return reply({ error:'승인은 회장(사이트 관리자)만 할 수 있습니다.', code:'CGMA_MINUTES_APPROVER_REQUIRED' }, 403);
-      if (current.state !== 'review') return reply({ error:'검토요청된 회의록만 승인할 수 있습니다.', code:'CGMA_MINUTES_STATE' }, 409);
+      // 2026-12-23 회장 지시: 최고관리자(회장)가 쓴 회의록은 검토요청 없이 바로 승인·공개한다. 임원이 쓴 것은 검토요청 뒤 회장 승인.
+      if (!['draft', 'review'].includes(current.state)) return reply({ error:'승인할 수 있는 상태가 아닙니다.', code:'CGMA_MINUTES_STATE' }, 409);
+      if (current.state === 'draft' && !session.approver) return reply({ error:'검토요청된 회의록만 승인할 수 있습니다.', code:'CGMA_MINUTES_STATE' }, 409);
+      const draftDoc = parseJson(current.draft_json) || {};
+      if (!draftDoc.summary && !draftDoc.body && !(draftDoc.decisions || []).length) return reply({ error:'내용이 비어 있습니다.', code:'CGMA_MINUTES_EMPTY' }, 400);
       if (Number(body?.revision) !== Number(current.revision)) return reply({ error:'검토한 뒤 내용이 바뀌었습니다. 새로 불러와 확인해 주세요.', code:'CGMA_MINUTES_STALE_REVISION' }, 409);
       statements = [update(`state='approved', approved_json=draft_json, approved_revision=revision, approved_by=?, approved_at=?`, session.email, now), audit(id, 'approved', next, Number(current.revision))];
     } else if (action === 'amend' && request.method === 'POST') {

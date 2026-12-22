@@ -8,6 +8,7 @@ import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
 import { handleCgmaAccounting, CGMA_ACCOUNTING_PATH } from './cgma-accounting-control.js';
 import { handleCgmaCheckin, CGMA_CHECKIN_PATH } from './cgma-checkin-api.js';
 import { handleCgmaMinutes, CGMA_MINUTES_PATH } from './cgma-minutes-api.js';
+import { handleCgmaMyStore, CGMA_MY_STORE_PATH } from './cgma-my-store-api.js';
 import { handleCgmaLibrary, CGMA_LIBRARY_PATH } from './cgma-library-api.js';
 
 const BASE = '/api/control/storage/google';
@@ -861,6 +862,10 @@ export async function handleGoogleDriveStorageControl(request, env) {
       // 원본 구글시트 동기화: 정회원 명단과 같은 에코디 기본 Google 연결로 읽고 쓴다.
       sheetsAccess:async workerEnv => (await cheonggyeAccess(workerEnv)).access,
     });
+  }
+  // 청계면상인회 마이페이지 「내 가게」(2026-12-23): 본인 가게와 가게 AI 구독 상품에 맞춘 서비스 안내(읽기 전용).
+  if (url.pathname === `${BASE}${CGMA_MY_STORE_PATH}`) {
+    return handleCgmaMyStore(request, env, { base:BASE, json, supabaseJson:cheonggyeSupabaseJson });
   }
   // 청계면상인회 회의록(2026-12-23): 임원 공동 작성·회장 승인, 승인된 결정 사항만 정회원 마이페이지 「회의록」 탭에 공개.
   if (url.pathname === `${BASE}${CGMA_MINUTES_PATH}` || url.pathname.startsWith(`${BASE}${CGMA_MINUTES_PATH}/`)) {

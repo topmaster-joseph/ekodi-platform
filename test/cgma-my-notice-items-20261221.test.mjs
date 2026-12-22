@@ -10,13 +10,14 @@ const run = now => runInNewContext(slice.replace('function budgetYear(now=new Da
 test('안내문의 네 가지(정관·수입지출·예산안·회의 결과)가 마이페이지 버튼에 모두 있다', () => {
   const { MY_GROUP } = run(new Date('2026-12-21T12:00:00Z'));
   const labels = MY_GROUP.items.map(i => i.label);
-  for (const want of ['상인회 정관', '수입·지출 총괄표', '2027년 예산안', '회의록', '회원 안내']) assert.ok(labels.includes(want), want);
+  for (const want of ['상인회 정관', '수입·지출 총괄표', '2027년 예산안', '회의록', '회원 공지']) assert.ok(labels.includes(want), want);
   const budget = MY_GROUP.items.find(i => i.key === 'my-budget');
   assert.equal(budget.href, '/cgma/member/?embed=my&tab=accounting&year=2027');
   // 2026-12-23: 회의 결과는 총회 페이지 링크 대신 마이페이지 안 「회의록」 탭(승인된 결정 사항, 일자별)으로.
   assert.equal(MY_GROUP.items.find(i => i.key === 'my-minutes').localPanel, 'minutes');
   assert.equal(MY_GROUP.items.find(i => i.key === 'my-guide').localPanel, 'guide');
-  assert.equal(MY_GROUP.items[0].key, 'my-accounting', '첫 화면은 그대로 수입·지출 총괄표');
+  assert.equal(MY_GROUP.items[0].key, 'my-guide', '2026-12-23: 「회원 공지」가 맨 앞(첫 화면)');
+  assert.deepEqual([...MY_GROUP.items].map(i => i.key), ['my-guide','my-minutes','my-accounting','my-budget','my-bylaws','my-library','my-member','sosik-my','sosik']);
 });
 
 test('예산안 연도: 한국 시각 12월은 다음 해, 그 밖에는 올해', () => {
@@ -34,11 +35,25 @@ test('링크 항목은 프레임이 아니라 그 주소로 이동하고, cgma.o
 
 test('2026-12-23: 임원에게만 사이트관리 「회의록 작성 · 승인」 줄이 생기고, 회의록 화면은 회원 공개 API만 쓴다', () => {
   const groupsSrc = src.slice(src.indexOf('export function menuGroups'), src.indexOf('export function initialTab'));
-  const consts = "const MY_GROUP={id:'mine',items:[]};const SITE_SETTINGS={key:'a',href:'/cgma/admin/services'};const NEWSLETTER={manage:{key:'b',href:'/sosik/cgma/admin'}};const SITE_MEMBERS={key:'c',href:'/cgma/admin/members'};const MINUTES_ADMIN={key:'minutes-admin',label:'회의록 작성 · 승인',localPanel:'minutes-admin'};const DOC_REVIEW={key:\'doc-review\',localPanel:\'doc-review\',href:\'/cgma/my/#doc-review\'};";
+  const consts = "const MY_GROUP={id:'mine',items:[]};const STORE_GROUP={id:'store',items:[]};const SITE_SETTINGS={key:'a',href:'/cgma/admin/services'};const NEWSLETTER={manage:{key:'b',href:'/sosik/cgma/admin'}};const SITE_MEMBERS={key:'c',href:'/cgma/admin/members'};const MINUTES_ADMIN={key:'minutes-admin',label:'회의록 작성 · 승인',localPanel:'minutes-admin'};const DOC_REVIEW={key:\'doc-review\',localPanel:\'doc-review\',href:\'/cgma/my/#doc-review\'};";
   const menuGroups = runInNewContext(consts + groupsSrc.replace('export function', 'function') + ';menuGroups');
   const keys = data => menuGroups(data).site.flatMap(g => g.items.map(i => i.key));
   assert.equal(keys({ memberMenu:{ groups:[] } }).length, 0, '일반 정회원: 사이트관리 없음');
   assert.ok(keys({ memberMenu:{ groups:[{ id:'w', label:'업무', items:[{ key:'accounting', href:'/cgma/admin/accounting' }] }] } }).includes('minutes-admin'), '임원');
   assert.match(src, /minutesFetch\('\/published'\)/);
   assert.doesNotMatch(src.slice(src.indexOf('async function memberMinutes'), src.indexOf('function memberGuide')), /innerHTML/, '회의록 내용은 textContent 로만');
+});
+
+test('2026-12-23: 사이트 운영·사이트 설정은 「설정 및 운영」 하나로(맨 앞), 「내 가게」 구분이 생긴다', () => {
+  const constants = src.slice(src.indexOf('const MY_GROUP='), src.indexOf('const PLATFORM_ORIGIN='));
+  const groupsSrc = src.slice(src.indexOf('export function menuGroups'), src.indexOf('export function initialTab')).replace('export function', 'function');
+  const menuGroups = runInNewContext(constants + groupsSrc + ';menuGroups');
+  const g = menuGroups({ canManage:true, memberMenu:{ groups:[{ id:'w', label:'회계 · 문서', items:[{ key:'accounting', href:'/cgma/admin/accounting' }] }] },
+    adminHub:{ groups:[{ id:'cfg', label:'사이트 설정', items:[{ key:'chrome', href:'/cgma/admin/chrome?embed=my' }] }] } });
+  assert.equal(g.site[0].label, '설정 및 운영');
+  assert.equal(g.site.filter(x => ['사이트 운영','사이트 설정'].includes(x.label)).length, 0);
+  assert.ok(g.site[0].items.some(i => i.key === 'chrome') && g.site[0].items.some(i => i.key === 'site-services'));
+  assert.equal(g.store[0].items[0].localPanel, 'store');
+  assert.match(src, /function syncTopTabs\(\)/);
+  assert.match(src, /b\.addEventListener\('click',\(\)=>\{siteCat=g\.id;drawSubTabs\(\)\}\)/, '분류를 누르면 세부 탭이 열린다');
 });
