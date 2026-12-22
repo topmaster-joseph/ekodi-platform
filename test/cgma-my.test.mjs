@@ -111,7 +111,7 @@ test('2026-12-19 서비스설정: 마이페이지 프레임(embed=my)에서는 �
 test('2026-12-19 my page frame does not grow forever and content is centered', async () => {
   const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
   const html = await readFile(new URL('../prototypes/cgma-my.html', import.meta.url), 'utf8');
-  assert.match(js, /if\(pos==='fixed'\)continue;/);
+  assert.match(js, /if\(cs\.position==='fixed'\)continue;/);
   assert.match(js, /html,body\{min-height:0!important;height:auto!important\}/);
   assert.match(html, /body\.cgma-user-page>main#main\.my-wrap\{width:min\(1180px,calc\(100% - 16px\)\)!important;margin:10px auto 28px!important/);
   assert.match(js, /const me=\$\('myUserLink'\)/);
@@ -123,4 +123,12 @@ test('2026-12-23 회장 지시: 「내 가게AI」 탭 — 같은 말을 되풀�
   assert.doesNotMatch(js, /'내 가게 · 가게 AI 서비스'/);
   // 세부 메뉴가 하나뿐인 구분(내 가게AI)은 세부 탭 줄을 그리지 않는다.
   assert.match(js, /if\(sections\[section\]\.reduce\(\(n,g\)=>n\+g\.items\.length,0\)<2\)return;/);
+});
+
+test('2026-12-23 회장 요청: 마이페이지 틀 안쪽 스크롤 없음 — 아래 여백까지 재고, 다 들어간 때만 스크롤을 끈다', async () => {
+  const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
+  assert.match(js, /r\.bottom\+win\.scrollY\+Math\.max\(0,parseFloat\(cs\.marginBottom\)\|\|0\)/);
+  assert.match(js, /@media screen\{html\.ekodi-my-fitted,html\.ekodi-my-fitted body\{overflow-y:hidden!important\}\}/);
+  // 넘치는 내용이 있으면 스크롤을 남겨 잘리지 않게 한다.
+  assert.match(js, /classList\.toggle\('ekodi-my-fitted',Math\.max\(root\.scrollHeight,doc\.body\.scrollHeight\)<=frame\.clientHeight\+4\)/);
 });
