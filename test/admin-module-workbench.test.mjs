@@ -41,6 +41,11 @@ test('embedding stays closed except for listed screens, with the marker, on ekod
   for (const url of ['https://ekodi.kr/admin/services/points', 'https://ekodi.kr/admin/?embed=admin', 'https://ekodi.kr/auth/?embed=admin', 'https://ekodi.kr/pay/?embed=admin', 'https://other.kr/admin/services/points?embed=admin'])
     assert.equal((await get(url)).headers.get('x-frame-options'), 'DENY', url);
 });
+test('a permission notice is shown inside the tab instead of a blank frame; redirects are untouched', async () => {
+  const at = (status) => withAdminEmbed({ fetch: async () => new Response(status === 302 ? null : '<p>x', { status, headers: { 'content-type': 'text/html', 'x-frame-options': 'DENY' } }) }).fetch(new Request('https://ekodi.kr/guro/manage?embed=admin'));
+  assert.equal((await at(403)).headers.get('x-frame-options'), 'SAMEORIGIN'); assert.equal((await at(403)).status, 403);
+  assert.equal((await at(302)).headers.get('x-frame-options'), 'DENY');
+});
 test('super admins open every site: an unregistered site falls back only for a server-confirmed platform admin', () => {
   const page = read('workspace-admin-page.js');
   assert.match(page, /if\(list\.some\(row=>row\?\.platform_admin_active===true\)\)return\{tenantId:''/);
