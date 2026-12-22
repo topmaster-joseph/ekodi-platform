@@ -3,7 +3,7 @@ const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const DEFAULT_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 function baseHeaders(){return{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'no-referrer'}}
 export function mailAdminPage(){
-  const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>EKODI 통합 메일 관리</title><style>
+  const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>EKODI Mail Admin</title><meta name="description" content="EKODI 통합 메일 관리"><style>
   :root{color-scheme:light;font-family:Inter,Pretendard,"Noto Sans KR",system-ui,sans-serif}*{box-sizing:border-box}
   ${MAIL_HUB_CSS}.mhub{--mhub-width:var(--mail-admin-column-width)}body{margin:0;background:#f3f6fb!important;color:#172033!important}
   .ma,.ma *{color:inherit}.ma{--mail-admin-column-width:1040px;color:#172033;background:#f3f6fb;min-height:100vh;font-size:15px;line-height:1.5}
