@@ -26,7 +26,7 @@ if (typeof document !== 'undefined' && !document.getElementById(MODULE_ID)) {
   const style = document.createElement('style');
   style.textContent = `
 html:not([data-ekodi-access-matrix-authorized="true"]) .sidebar [data-section="${SECTION}"]{display:none!important}
-.ekodi-am{display:grid;gap:10px;padding-bottom:88px;text-align:left}.ekodi-am h2{margin:0 0 2px;font-size:21px}.ekodi-am p{margin:0}
+.ekodi-am,.ekodi-am *{box-sizing:border-box}.ekodi-am{display:grid;gap:10px;padding-bottom:88px;text-align:left}.ekodi-am h2{margin:0 0 2px;font-size:21px}.ekodi-am p{margin:0}
 .ekodi-am-note{font-size:13px;color:var(--admin-secondary,#5b6a7d)}
 .ekodi-am-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.ekodi-am-bar label{display:grid;gap:3px;font-size:13px;font-weight:700;flex:1 1 200px;min-width:0}
 .ekodi-am select,.ekodi-am input[type=email],.ekodi-am-bar button{min-height:40px;padding:6px 12px;border-radius:9px;border:1px solid var(--admin-border,#cfd9e4);font:inherit;background:var(--ekodi-ui-surface,#fff);color:inherit;min-width:0;width:100%}
