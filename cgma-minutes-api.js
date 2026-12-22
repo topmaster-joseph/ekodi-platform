@@ -1,0 +1,205 @@
+// 청계면상인회 회의록 — 에코디 회의록 모듈(minutes-foundry, ekodi.minutes.workflow.v1)의 상인회 전용 서버 어댑터.
+// 2026-12-23 회장 지시: 임원들은 회의록을 함께 작성·공유하고, 결정된 사항은 정회원 마이페이지 「회의록」 탭에 일자별로 공개한다.
+//
+// 흐름(공통 모듈과 같은 상태): draft(작성중) → review(검토요청) → approved(승인·공개)
+//  - 임원(상인회 관리 역할)은 누구나 작성·수정한다(공동 작성). 수정할 때마다 revision 이 오르고 이전 본문은 이력으로 남는다.
+//  - 승인은 회장(EKODI 최고관리자 세션) 또는 상인회 사이트 관리자(tenant_admin·owner·platform_admin)만 한다.
+//  - 승인 순간의 본문을 스냅숏으로 고정한다. 승인 뒤 고치려면 「정정」으로 다시 작성중이 되며,
+//    새로 승인될 때까지 정회원에게는 직전 승인본이 그대로 보인다(공개본을 덮어쓰지 않는다).
+//  - 정회원에게는 승인본의 일자·회의 구분·제목·공개 요약·'결정' 상태 항목만 보낸다.
+//    회의 내용(본문)·참석자·검토 의견·미결/보류 안건·작성자 정보는 임원 화면에만 있다.
+// API (BASE = /api/control/storage/google)
+//   GET    {BASE}/cgma-minutes/published          정회원·임원: 승인된 회의록(일자 내림차순)
+//   GET    {BASE}/cgma-minutes                     임원: 전체(작성중 포함)
+//   POST   {BASE}/cgma-minutes                     임원: 새 회의록
+//   PUT    {BASE}/cgma-minutes/{id}                임원: 수정(version 일치, 승인 상태가 아닐 때)
+//   POST   {BASE}/cgma-minutes/{id}/review         임원: 검토요청
+//   POST   {BASE}/cgma-minutes/{id}/approve        승인권자: 승인·공개
+//   POST   {BASE}/cgma-minutes/{id}/amend          승인권자: 정정(다시 작성중, 공개본 유지)
+//   DELETE {BASE}/cgma-minutes/{id}                임원: 한 번도 승인되지 않은 작성중 회의록만 삭제
+import { MINUTES_CONTRACT } from './minutes-foundry/workflow.mjs';
+
+export const CGMA_MINUTES_PATH = '/cgma-minutes';
+export const MINUTE_KINDS = Object.freeze(['임원회의', '운영위원회', '정기총회', '임시총회', '기타']);
+// 공통 모듈의 결정 상태: agreed(결정) · proposed(논의) · deferred(보류) · disputed(이견). 정회원 공개는 agreed 만.
+export const DECISION_STATUSES = Object.freeze(['agreed', 'proposed', 'deferred', 'disputed']);
+const APPROVER_ROLES = new Set(['tenant_admin', 'owner', 'platform_admin', 'workspace_admin', 'super_admin']);
+const ID_RE = /^[0-9a-f-]{36}$/;
+const LIMITS = Object.freeze({ title:120, summary:2000, body:20000, attendees:500, decision:500, decisions:50 });
+
+export class MinutesInputError extends Error { constructor(message) { super(message); this.code = 'CGMA_MINUTES_INVALID'; } }
+
+const clean = (value, max) => String(value ?? '').replace(/\r\n?/g, '\n').trim().slice(0, max);
+const validDate = value => { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const d = new Date(`${value}T00:00:00Z`); return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value; };
+
+export function normalizeMinutesInput(input) {
+  if (!input || typeof input !== 'object') throw new MinutesInputError('입력 내용을 확인해 주세요.');
+  const meetingDate = String(input.meetingDate || '').trim();
+  if (!validDate(meetingDate)) throw new MinutesInputError('회의 일자를 YYYY-MM-DD 형식으로 입력해 주세요.');
+  const kind = MINUTE_KINDS.includes(input.kind) ? input.kind : '기타';
+  const title = clean(input.title, LIMITS.title);
+  if (!title) throw new MinutesInputError('회의 제목을 입력해 주세요.');
+  const raw = Array.isArray(input.decisions) ? input.decisions : [];
+  if (raw.length > LIMITS.decisions) throw new MinutesInputError(`안건은 ${LIMITS.decisions}개까지 적을 수 있습니다.`);
+  const decisions = raw.map(item => ({ text:clean(item?.text, LIMITS.decision), status:DECISION_STATUSES.includes(item?.status) ? item.status : 'proposed' })).filter(item => item.text);
+  return { meetingDate, kind, title, summary:clean(input.summary, LIMITS.summary), body:clean(input.body, LIMITS.body), attendees:clean(input.attendees, LIMITS.attendees), decisions };
+}
+
+// 정회원 공개본: 승인 스냅숏에서 결정 사항만(공통 모듈 approvedShareEnvelope 의 snapshot 과 같은 최소 범위).
+export function memberProjection(row) {
+  const snap = parseJson(row?.approved_json);
+  if (!snap) return null;
+  return {
+    id:row.id, meetingDate:snap.meetingDate, kind:snap.kind, title:snap.title, summary:snap.summary || '',
+    decisions:(snap.decisions || []).filter(item => item.status === 'agreed').map(item => item.text),
+    revision:Number(row.approved_revision || 0), approvedAt:row.approved_at,
+  };
+}
+
+export function officerView(row) {
+  const doc = parseJson(row.draft_json) || {};
+  return {
+    id:row.id, contract:MINUTES_CONTRACT, state:row.state, version:Number(row.version), revision:Number(row.revision),
+    ...doc, published:Boolean(row.approved_json), approvedRevision:Number(row.approved_revision || 0), approvedAt:row.approved_at || '', approvedBy:row.approved_by || '',
+    createdBy:row.created_by, createdAt:row.created_at, updatedBy:row.updated_by, updatedAt:row.updated_at,
+  };
+}
+
+function parseJson(value) { try { return value ? JSON.parse(value) : null; } catch { return null; } }
+
+const readySchemas = new WeakSet();
+export async function ensureMinutesSchema(db) {
+  if (readySchemas.has(db)) return;
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_minutes (id TEXT PRIMARY KEY, meeting_date TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'draft', version INTEGER NOT NULL DEFAULT 1, revision INTEGER NOT NULL DEFAULT 1, draft_json TEXT NOT NULL, approved_json TEXT, approved_revision INTEGER, approved_by TEXT, approved_at TEXT, created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS cgma_minutes_date ON cgma_minutes(meeting_date DESC)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_minutes_revisions (minutes_id TEXT NOT NULL, revision INTEGER NOT NULL, draft_json TEXT NOT NULL, saved_by TEXT NOT NULL, saved_at TEXT NOT NULL, PRIMARY KEY(minutes_id, revision))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_minutes_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, minutes_id TEXT NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL, version INTEGER NOT NULL, revision INTEGER NOT NULL, created_at TEXT NOT NULL)`),
+  ]);
+  readySchemas.add(db);
+}
+
+// 정회원·임원 판별은 수입·지출 열람과 같은 기준(상인회 공간 활동 맥락 + 관리 역할, 또는 최고관리자 세션)이다.
+export async function minutesSession(request, env, deps) {
+  const header = request.headers.get('authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) return { response:deps.json({ authenticated:false, error:'로그인이 필요합니다.', code:'CGMA_MINUTES_LOGIN_REQUIRED' }, 401) };
+  if (token.split('.').length === 3) {
+    try {
+      const [user, raw] = await Promise.all([
+        deps.supabaseJson('/auth/v1/user', token, env),
+        deps.supabaseJson('/rest/v1/rpc/current_site_activity_contexts', token, env, { method:'POST', body:'{}' }),
+      ]);
+      const context = (Array.isArray(raw) ? raw : []).find(item => deps.workspaceSlugs.has(String(item?.tenant || '').trim().toLowerCase()));
+      if (user?.id && user?.email && context?.tenant_id) {
+        const workspaceRole = String(context.authorization_role || '').trim().toLowerCase();
+        const admin = await deps.adminSession(request, env).catch(() => ({}));
+        const superAdmin = Boolean(admin?.session);
+        const officer = deps.adminRoles.has(workspaceRole) || superAdmin;
+        return { session:{ email:String(user.email).toLowerCase(), officer, approver:superAdmin || APPROVER_ROLES.has(workspaceRole), workspaceRole } };
+      }
+    } catch (error) {
+      const status = Number(error?.status || 0);
+      if (status === 401 || status === 403) return { response:deps.json({ authenticated:false, error:'로그인이 만료되었습니다.', code:'CGMA_MINUTES_AUTH_EXPIRED' }, 401) };
+      console.error('CGMA minutes session failed', error);
+      return { response:deps.json({ authenticated:false, error:'권한을 확인할 수 없습니다.', code:'CGMA_MINUTES_AUTH_UNAVAILABLE' }, 503) };
+    }
+  }
+  const admin = await deps.adminSession(request, env);
+  if (admin.session) return { session:{ email:String(admin.session.email || ''), officer:true, approver:true, workspaceRole:String(admin.session.role || '') } };
+  if ([401, 403].includes(Number(admin.response?.status))) return { response:deps.json({ authenticated:false, error:'청계면상인회 정회원 계정으로 로그인해 주세요.', code:'CGMA_MINUTES_MEMBER_REQUIRED' }, 403) };
+  return admin;
+}
+
+export async function handleCgmaMinutes(request, env, deps) {
+  const url = new URL(request.url);
+  const root = `${deps.base}${CGMA_MINUTES_PATH}`;
+  if (url.pathname !== root && !url.pathname.startsWith(`${root}/`)) return null;
+  const reply = (data, status = 200) => { const response = deps.json(data, status); response.headers.set('cache-control', 'no-store'); return response; };
+  const db = env.DB;
+  if (!db) return reply({ error:'회의록 저장소를 사용할 수 없습니다.', code:'CGMA_MINUTES_DB_UNAVAILABLE' }, 503);
+  const auth = await (deps.session || minutesSession)(request, env, deps);
+  if (!auth.session) return auth.response;
+  const { session } = auth;
+  const sub = url.pathname.slice(root.length) || '/';
+  const now = (deps.now || (() => new Date().toISOString()))();
+  const officerOnly = () => reply({ error:'임원만 회의록을 작성·관리할 수 있습니다.', code:'CGMA_MINUTES_OFFICER_REQUIRED' }, 403);
+  // 감사 기록은 같은 묶음의 변경이 실제로 일어났을 때만 남긴다(해당 id 의 version 이 기대값일 때).
+  const audit = (id, action, version, revision) => db.prepare(`INSERT INTO cgma_minutes_audit(minutes_id,action,actor,version,revision,created_at) SELECT ?,?,?,?,?,? WHERE (SELECT version FROM cgma_minutes WHERE id=?)=?`).bind(id, action, session.email, version, revision, now, id, version);
+  try {
+    await ensureMinutesSchema(db);
+    if (sub === '/published' && request.method === 'GET') {
+      const rows = await db.prepare(`SELECT id,approved_json,approved_revision,approved_at FROM cgma_minutes WHERE approved_json IS NOT NULL ORDER BY meeting_date DESC, approved_at DESC LIMIT 200`).all();
+      const items = (rows.results || []).map(memberProjection).filter(Boolean).sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
+      return reply({ ok:true, items, officer:session.officer });
+    }
+    if (!session.officer) return officerOnly();
+    if (sub === '/' && request.method === 'GET') {
+      const rows = await db.prepare(`SELECT * FROM cgma_minutes ORDER BY meeting_date DESC, created_at DESC LIMIT 300`).all();
+      return reply({ ok:true, items:(rows.results || []).map(officerView), approver:session.approver, kinds:MINUTE_KINDS, statuses:DECISION_STATUSES });
+    }
+    if (sub === '/' && request.method === 'POST') {
+      const doc = normalizeMinutesInput(await request.json().catch(() => null));
+      const id = crypto.randomUUID();
+      await db.batch([
+        db.prepare(`INSERT INTO cgma_minutes(id,meeting_date,state,version,revision,draft_json,created_by,created_at,updated_by,updated_at) VALUES(?,?,'draft',1,1,?,?,?,?,?)`).bind(id, doc.meetingDate, JSON.stringify(doc), session.email, now, session.email, now),
+        audit(id, 'created', 1, 1),
+      ]);
+      return reply({ ok:true, item:officerView(await row(db, id)) }, 201);
+    }
+    const match = sub.match(/^\/([0-9a-f-]{36})(?:\/(review|approve|amend))?$/);
+    if (!match || !ID_RE.test(match[1])) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_MINUTES_NOT_FOUND' }, 404);
+    const [, id, action] = match;
+    const current = await row(db, id);
+    if (!current) return reply({ error:'대상을 찾을 수 없습니다.', code:'CGMA_MINUTES_NOT_FOUND' }, 404);
+    const body = request.method === 'DELETE' ? {} : await request.json().catch(() => ({}));
+    const version = Number(current.version);
+    if (Number(body?.version ?? url.searchParams.get('version')) !== version) return reply({ error:'다른 임원이 먼저 고쳤습니다. 새로 불러온 뒤 다시 시도해 주세요.', code:'CGMA_MINUTES_STALE', item:officerView(current) }, 409);
+    const next = version + 1;
+    const update = (sql, ...values) => db.prepare(`UPDATE cgma_minutes SET ${sql}, version=?, updated_by=?, updated_at=? WHERE id=? AND version=?`).bind(...values, next, session.email, now, id, version);
+    let statements;
+    if (!action && request.method === 'PUT') {
+      if (current.state === 'approved') return reply({ error:'승인된 회의록은 「정정」을 누른 뒤 고칠 수 있습니다.', code:'CGMA_MINUTES_FROZEN' }, 409);
+      const doc = normalizeMinutesInput(body);
+      const revision = Number(current.revision) + 1;
+      statements = [
+        update(`meeting_date=?, draft_json=?, revision=?, state='draft'`, doc.meetingDate, JSON.stringify(doc), revision),
+        db.prepare(`INSERT OR IGNORE INTO cgma_minutes_revisions(minutes_id,revision,draft_json,saved_by,saved_at) SELECT ?,?,?,?,? WHERE (SELECT version FROM cgma_minutes WHERE id=?)=?`).bind(id, Number(current.revision), current.draft_json, current.updated_by, current.updated_at, id, next),
+        audit(id, 'edited', next, revision),
+      ];
+    } else if (action === 'review' && request.method === 'POST') {
+      if (current.state !== 'draft') return reply({ error:'작성중인 회의록만 검토요청할 수 있습니다.', code:'CGMA_MINUTES_STATE' }, 409);
+      const doc = parseJson(current.draft_json) || {};
+      if (!doc.summary && !doc.body && !(doc.decisions || []).length) return reply({ error:'내용이 비어 있습니다.', code:'CGMA_MINUTES_EMPTY' }, 400);
+      statements = [update(`state='review'`), audit(id, 'review_requested', next, Number(current.revision))];
+    } else if (action === 'approve' && request.method === 'POST') {
+      if (!session.approver) return reply({ error:'승인은 회장(사이트 관리자)만 할 수 있습니다.', code:'CGMA_MINUTES_APPROVER_REQUIRED' }, 403);
+      if (current.state !== 'review') return reply({ error:'검토요청된 회의록만 승인할 수 있습니다.', code:'CGMA_MINUTES_STATE' }, 409);
+      if (Number(body?.revision) !== Number(current.revision)) return reply({ error:'검토한 뒤 내용이 바뀌었습니다. 새로 불러와 확인해 주세요.', code:'CGMA_MINUTES_STALE_REVISION' }, 409);
+      statements = [update(`state='approved', approved_json=draft_json, approved_revision=revision, approved_by=?, approved_at=?`, session.email, now), audit(id, 'approved', next, Number(current.revision))];
+    } else if (action === 'amend' && request.method === 'POST') {
+      if (!session.approver) return reply({ error:'정정은 회장(사이트 관리자)만 열 수 있습니다.', code:'CGMA_MINUTES_APPROVER_REQUIRED' }, 403);
+      if (current.state !== 'approved') return reply({ error:'승인된 회의록만 정정할 수 있습니다.', code:'CGMA_MINUTES_STATE' }, 409);
+      statements = [update(`state='draft'`), audit(id, 'amendment_opened', next, Number(current.revision))];
+    } else if (!action && request.method === 'DELETE') {
+      if (current.approved_json || current.state === 'approved') return reply({ error:'공개된 적 있는 회의록은 삭제하지 않습니다(기록 보존).', code:'CGMA_MINUTES_KEEP' }, 409);
+      // 삭제: 감사 기록을 먼저(현재 version 일 때만) 남기고, 같은 version 일 때만 지운다.
+      statements = [db.prepare(`DELETE FROM cgma_minutes WHERE id=? AND version=? AND approved_json IS NULL`).bind(id, version), db.prepare(`DELETE FROM cgma_minutes_revisions WHERE minutes_id=? AND NOT EXISTS (SELECT 1 FROM cgma_minutes WHERE id=?)`).bind(id, id)];
+      statements.unshift(audit(id, 'deleted', version, Number(current.revision)));
+    } else {
+      return reply({ error:'지원하지 않는 요청입니다.', code:'CGMA_MINUTES_METHOD' }, 405);
+    }
+    const results = await db.batch(statements);
+    // 실제 변경 여부는 회의록 행을 바꾼 문장(수정·상태 변경은 첫 문장, 삭제는 두 번째)으로 판단한다.
+    const changed = Number(results[request.method === 'DELETE' ? 1 : 0]?.meta?.changes || 0) > 0;
+    if (!changed) return reply({ error:'다른 임원이 먼저 고쳤습니다. 새로 불러온 뒤 다시 시도해 주세요.', code:'CGMA_MINUTES_STALE' }, 409);
+    const after = request.method === 'DELETE' ? null : await row(db, id);
+    return reply({ ok:true, item:after ? officerView(after) : null, deleted:request.method === 'DELETE' });
+  } catch (error) {
+    if (error instanceof MinutesInputError) return reply({ error:error.message, code:error.code }, 400);
+    console.error('CGMA minutes failed', error);
+    return reply({ error:'회의록을 처리하지 못했습니다.', code:'CGMA_MINUTES_FAILED' }, 500);
+  }
+}
+
+async function row(db, id) { return db.prepare(`SELECT * FROM cgma_minutes WHERE id=?`).bind(id).first(); }
