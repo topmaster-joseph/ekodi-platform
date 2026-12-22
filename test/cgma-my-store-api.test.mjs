@@ -10,12 +10,12 @@ const call = (env, { token = 'a.b.c', workspaces = [], user = { id:'u' } } = {})
   { base:'/api/control/storage/google', json:(d, s = 200) => Response.json(d, { status:s }), supabaseJson:async path => (path.includes('rpc') ? workspaces : user) });
 
 test('구독 상품에 맞춰 쓸 수 있는 서비스와 상위 상품 서비스를 나눈다', () => {
-  const pro = storeAiView({ store_id:STORE, store_name:'청계 가게', role:'store_owner' }, { plan_id:'pro', status:'active', current_period_end:'2027-01-20T00:00:00Z' }, { status:'active', canonical_domain:'cg.ai.ekodi.kr', landing_path:'/' });
+  const pro = storeAiView({ store_id:STORE, store_name:'청계 가게', role:'store_owner' }, { plan_id:'pro', status:'active', current_period_end:'2027-01-20T00:00:00Z' }, { status:'active', canonical_domain:'store.example.com', landing_path:'/' });
   assert.equal(pro.plan.label, 'PRO');
   assert.ok(pro.services.find(s => s.key === 'domain').included);
   assert.equal(pro.services.find(s => s.key === 'automation').included, false);
   assert.equal(pro.next.label, 'AUTO');
-  assert.equal(pro.workspaceUrl, 'https://cg.ai.ekodi.kr');
+  assert.equal(pro.workspaceUrl, 'https://store.example.com');
   const lapsed = storeAiView({ store_id:STORE }, { plan_id:'pro', status:'past_due' }, null);
   assert.equal(lapsed.plan.id, 'free', '이용 중이 아니면 기본 혜택만');
   assert.deepEqual(lapsed.services.filter(s => s.included).map(s => s.key), ['draft']);
