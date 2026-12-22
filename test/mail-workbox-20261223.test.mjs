@@ -69,3 +69,8 @@ test('주소록만 연결된 계정은 관리 화면에서 「메일 읽기 권�
   assert.match(await mailAdminPage().text(), /a\.connectionStatus==='connected'&&a\.readScope===false/);
   assert.match(read('mail-control.js'), /readScope:hasGoogleReadScope\(byId\.get\(a\.id\)\)/);
 });
+
+test('메일 관리(PC)는 안쪽 스크롤 대신 페이지 스크롤 — 아래가 잘리거나 스크롤 막대로 폭이 줄지 않는다', async () => {
+  assert.match(await mailAdminPage().text(), /<div class="ma" data-ekodi-page-scroll>/);
+  assert.match(read('shell/ui-surface-governor.js'), /!sidebar&&document\.querySelector\('\[data-ekodi-page-scroll\]'\)/);
+});

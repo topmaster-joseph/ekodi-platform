@@ -164,6 +164,6 @@ export function renderSiteNewsletterAdmin(siteOrKey) {
 <section id="need" class="head" hidden><p>소식지를 관리하려면 로그인해 주세요.</p><a class="btn p" id="loginLink" href="https://ekodi.kr/auth/" target="_top">로그인</a></section>
 <div id="app" hidden><nav class="chips" id="chips" aria-label="상태별 보기"></nav><p class="msg" id="msg" role="status" aria-live="polite"></p><section class="list" id="list" aria-label="소식지 목록"></section></div>
 </main>
-<script>(${siteNewsletterAdminClient.toString()})(${JSON.stringify(cfg).replace(/</g, '\\u003c')});</script>
+<script>/* 배포 번들러가 함수에 붙이는 __name 도우미(없으면 화면이 통째로 멈춘다) */var __name=function(f){return f};(${siteNewsletterAdminClient.toString()})(${JSON.stringify(cfg).replace(/</g, '\\u003c')});</script>
 </body></html>`;
 }
