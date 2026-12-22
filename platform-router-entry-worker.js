@@ -1,4 +1,5 @@
 import {chapelPage} from './chapel-261224-page.js';
+import {withChapelLive} from './chapel-261224-room.js';
 import {isSeasonalOperationsPath,seasonalOperationsResponse} from './seasonal-workforce/operations-api.mjs';
 import { isSeasonalPortalPath, seasonalPortalResponse } from './seasonal-workforce/route.mjs';
 import { routeCooperative, cooperativeLocatorGuard } from './cooperative-control.js';
@@ -925,7 +926,7 @@ async function routePlatform(request,env,ctx){
     return legacyResponse;
 }
 
-const ekodiSharedSiteEntry={
+const ekodiSharedSiteEntry=withChapelLive({
   async fetch(request,env,ctx){
     const guard=await enforcePlatformRequestSecurity(request,env);
     if(guard)return applyPlatformSecurityHeaders(guard,request);
@@ -1041,7 +1042,7 @@ const ekodiSharedSiteEntry={
       }
     }
   },
-};
+});
 // FOOTER-TRAFFIC-GUARANTEE (2026-11-29 audit): many routes return before finalize
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.

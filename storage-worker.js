@@ -2,6 +2,8 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { handleGoogleDriveStorageControl, startMarketingYouTubeOAuth, finishMarketingYouTubeOAuth, consumeMarketingYouTubeTicket, refreshGoogleAccessToken } from './google-drive-storage-control.js';
 import { handleR2StorageControl } from './r2-storage-control.js';
 import { handleStorageGateway } from './storage-gateway.js';
+import { CHAPEL_LIVE_PATH, connectChapelRoom } from './chapel-261224-room.js';
+export { ChapelRoom } from './chapel-261224-room.js';
 import { applyApiSecurityHeaders, enforceEdgeSecurity } from './security-edge.js';
 
 function allowedOrigins(env){return String(env.ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean);}
@@ -30,6 +32,8 @@ export default {
     if(url.pathname==='/admin'||url.pathname==='/admin/')return Response.redirect('https://admin.ekodi.kr/?route=storage&source=drive.ekodi.kr',307);
     const internalStorageRequest=url.hostname==='storage.internal'&&url.pathname.startsWith('/api/storage/v1');
     if(!internalStorageRequest){const guard=await enforceEdgeSecurity(request,env);if(guard)return withCors(guard,request,env);}
+    // A 101 upgrade response cannot be re-wrapped with headers, so it returns as is.
+    if(url.pathname===CHAPEL_LIVE_PATH)return connectChapelRoom(request,env);
     if(url.pathname==='/health')return json({ok:true,service:'ekodi-storage-control',provider:'google_drive',configured:Boolean(env.GOOGLE_DRIVE_CLIENT_SECRET&&env.STORAGE_CREDENTIAL_KEY),r2:{configured:Boolean(env.R2_BUCKET),binding:'R2_BUCKET'},primaryDomains:String(env.STORAGE_PRIMARY_GOOGLE_DOMAINS||'ekodi.kr').split(',')},200,request,env);
     if(url.pathname.startsWith('/api/storage/v1')){
       try{const response=await handleStorageGateway(request,env);if(response)return secure(response,request,env);}

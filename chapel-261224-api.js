@@ -32,14 +32,14 @@ export function replaceScript(parsed,index,script){
 const validFields=(fields,current)=>Array.isArray(fields)&&fields.length===current.length&&fields.every(t=>typeof t==='string'&&t.trim()&&t.length<220&&t.split('\n').length<=5);
 const failCode=e=>String(e?.message||'').split(':')[0].replace(/[^A-Za-z0-9_]/g,'').slice(0,80)||'GOOGLE_UNAVAILABLE';
 
-export async function chapel(req,path,env,auth,docs){
+export async function chapel(req,path,env,auth,docs,live=async()=>null){
  const bucket=env.R2_BUCKET;
  const read=async name=>(await bucket.get(root+name))?.json();
  const put=(name,v)=>bucket.put(root+name,JSON.stringify(v));
  try{
   if(path==='public'&&req.method==='GET'){
    const cursor=await read('cursor')||{index:0,rev:0};
-   return reply({index:cursor.index,rev:cursor.rev,deck:await read('deck')||null});
+   return reply({index:cursor.index,rev:cursor.rev,qr:cursor.qr===true,deck:await read('deck')||null});
   }
   if(!req.headers.get('authorization')?.startsWith('Bearer '))return reply({error:'로그인이 필요합니다.',code:'LOGIN_REQUIRED'},401);
   let user;
@@ -53,7 +53,14 @@ export async function chapel(req,path,env,auth,docs){
   if(path==='session')return reply({ok:true});
   const i=input.index;
   if(path!=='import'&&(!Number.isInteger(i)||i<0||i>=COUNT))return reply({},400);
-  if(path==='move'){await put('cursor',{index:i,rev:Date.now()});return reply({ok:true});}
+  if(path==='move'){
+   const cursor={index:i,rev:Date.now(),qr:input.qr===true};
+   await put('cursor',cursor);
+   // 실시간 방이 응답하지 않아도 저장은 끝났으므로 화면들은 느린 확인 방식으로 따라온다.
+   let viewers=null;
+   try{viewers=await live({...cursor,deck:await read('deck')||null})}catch(e){console.error('Chapel live push failed',failCode(e))}
+   return reply({ok:true,viewers});
+  }
   if(!['open','save','import'].includes(path))return reply({},404);
 
   const deck=await read('deck')||chapelDeck;
