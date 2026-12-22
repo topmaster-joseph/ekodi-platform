@@ -139,7 +139,7 @@ test('사이트관리 menu and the super-admin catalog show 회의록 only for e
   assert.equal(has(siteAdminCatalog({ tenants }), 'ekodi-church'), false);
   assert.equal(typeof handleSiteChromeApi, 'function');
   const chrome = read('site-chrome-runtime.js');
-  assert.equal(chrome.split('return siteAccessWithModules(env,body);').length - 1, 4);
+  assert.equal(chrome.split('return siteAccessWithModules(env,body,who.email);').length - 1, 4);
 });
 
 test('상인회 keeps its own minutes: the common module links to it and never opens a second record', async () => {

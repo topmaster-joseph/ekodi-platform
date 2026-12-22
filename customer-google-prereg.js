@@ -1,6 +1,7 @@
 import authWorker, { isAllowedOrigin } from './auth-worker.js';
 import { handleAdminGoogleAuth } from './admin-google-auth.js';
 import { stringifyCapabilityList, validateAccessGrantInput, accessGrantExpired, accessGrantIsActive } from './access-governance.js';
+import { accessMatrixDecision } from './access-matrix-core.js';
 import { accessGrantManagementDecision, resolveTenantAccessAuthority, tenantGrantCapabilityDecision } from './tenant-access-authority.js';
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 
@@ -319,7 +320,7 @@ export function sanitizedGrantAuditChanges(beforeRaw, afterRaw) {
 async function evaluateAccessCapability(request, env, slug) {
   const tenant = await tenantBySlug(env.DB, slug);
   if (!tenant || tenant.status !== 'active') return json({ error: '등록된 사이트가 아닙니다.' }, 404, request, env);
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug, accessItem: 'members' });
   if (!authority.ok) return json({ error: '이 사이트의 사용자·권한을 확인할 권한이 없습니다.', code: authority.code }, authority.status || 403, request, env);
 
   const url = new URL(request.url);
@@ -351,7 +352,7 @@ async function evaluateAccessCapability(request, env, slug) {
 async function listAccessAudit(request, env, slug) {
   const tenant = await tenantBySlug(env.DB, slug);
   if (!tenant || tenant.status !== 'active') return json({ error: '등록된 사이트가 아닙니다.' }, 404, request, env);
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug, accessItem: 'members' });
   if (!authority.ok) return json({ error: '이 사이트의 사용자·권한 변경기록을 조회할 권한이 없습니다.', code: authority.code }, authority.status || 403, request, env);
 
   const url = new URL(request.url);
@@ -383,7 +384,7 @@ async function listAccessAudit(request, env, slug) {
 async function preregister(request, env, slug) {
   const tenant = await tenantBySlug(env.DB, slug);
   if (!tenant || tenant.status !== 'active') return json({ error: '등록된 사이트가 아닙니다.' }, 404, request, env);
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug, accessItem: 'members' });
   if (!authority.ok) return json({ error: '이 사이트의 사용자·권한 관리 권한이 없습니다.', code: authority.code }, authority.status || 403, request, env);
   const session = { email: authority.email };
 
@@ -476,7 +477,7 @@ async function preregister(request, env, slug) {
 async function revokeAccess(request, env, slug) {
   const tenant = await tenantBySlug(env.DB, slug);
   if (!tenant) return json({ error: '등록된 사이트가 아닙니다.' }, 404, request, env);
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug, accessItem: 'members', accessAction: 'delete' });
   if (!authority.ok) return json({ error: '이 사이트의 사용자·권한 관리 권한이 없습니다.', code: authority.code }, authority.status || 403, request, env);
   const session = { email: authority.email };
   const body = await readJson(request);
@@ -499,7 +500,7 @@ async function revokeAccess(request, env, slug) {
 async function updateAccess(request, env, slug) {
   const tenant = await tenantBySlug(env.DB, slug);
   if (!tenant) return json({ error: '등록된 사이트가 아닙니다.' }, 404, request, env);
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug, accessItem: 'members' });
   if (!authority.ok) return json({ error: '이 사이트의 사용자·권한을 수정할 권한이 없습니다.', code: authority.code }, authority.status || 403, request, env);
   const body = await readJson(request);
   const email = normalizeEmail(body?.email);
@@ -525,6 +526,11 @@ async function updateAccess(request, env, slug) {
   if (!validated.ok) return json({ error: '접근권한 설정을 확인해 주세요.', code: validated.error }, 400, request, env);
 
   const enabled = body?.enabled === false || body?.status === 'disabled' ? 0 : 1;
+  // 사용 중지는 회수와 같으므로 접근권한 표의 「삭제」가 있어야 한다.
+  if (!enabled && Number(existing.enabled) === 1 && authority.scope !== 'platform') {
+    const matrix = await accessMatrixDecision(env, { site: slug, item: 'members', action: 'delete', email: authority.email });
+    if (!matrix.allowed) return json({ error: '접근권한을 회수할 권한이 없습니다.', code: matrix.code }, matrix.status, request, env);
+  }
   const visibility = normalizeVisibility(body?.visibility ?? existing.visibility);
   const now = new Date().toISOString();
   const updatedBy = await adminId(env.DB, { email: authority.email });
@@ -547,7 +553,7 @@ async function bulkApplyAccessTemplate(request, env, slug) {
   const tenant = await tenantBySlug(env.DB, slug);
   if (!tenant || tenant.status !== 'active') return json({ error:'등록된 사이트가 아닙니다.' }, 404, request, env);
 
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug:slug });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug:slug, accessItem:'members' });
   if (!authority.ok) return json({ error:'이 사이트의 사용자·권한을 수정할 권한이 없습니다.', code:authority.code }, authority.status || 403, request, env);
   if (authority.scope !== 'platform') {
     return json({ error:'일괄 권한 변경은 최고관리자 플랫폼 범위에서만 사용할 수 있습니다.', code:'ACCESS_BULK_PLATFORM_ONLY' }, 403, request, env);
@@ -660,7 +666,7 @@ async function bulkApplyAccessTemplate(request, env, slug) {
 async function listAccessUsers(request, env, slug) {
   const tenant = await tenantBySlug(env.DB, slug);
   if (!tenant) return json({ error: '등록된 사이트가 아닙니다.' }, 404, request, env);
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: slug, accessItem: 'members' });
   if (!authority.ok) return json({ error: '이 사이트의 사용자·권한을 조회할 권한이 없습니다.', code: authority.code }, authority.status || 403, request, env);
 
   const rows = await env.DB.prepare(`SELECT
@@ -684,7 +690,7 @@ export const SITE_ADMIN_ROSTER_ROLES = Object.freeze([
 const SITE_ADMIN_ROSTER_ROLE_SET = new Set(SITE_ADMIN_ROSTER_ROLES);
 
 async function siteAdminRosterAuthority(request, env, tenant) {
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: tenant.slug });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: tenant.slug, accessItem: 'members', accessAction: 'write' });
   if (authority.ok) return { ok: true, canManage: true, scope: authority.scope, email: authority.email, role: authority.role };
   // Read-only: an active site administrator of this site may see who else administers it.
   const principal = await principalFromSupabaseRequest(request);

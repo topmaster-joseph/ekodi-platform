@@ -357,7 +357,8 @@ async function nextDocNo(env,now,ws){
 
 // ---------- administrator ----------
 async function requireAdmin(request,env,resolveAuthority,ws){
-  const authority=await resolveAuthority(request,env,{tenantSlug:ws.tenant});
+  const authority=await resolveAuthority(request,env,{tenantSlug:ws.tenant,accessItem:'edocs',
+    accessAction:/\/(?:cancel|archive)\/?$/.test(new URL(request.url).pathname)?'delete':undefined});
   if(!authority?.ok){
     const status=authority?.status===401?401:403;
     return {response:fail(status===401?'ADMIN_LOGIN_REQUIRED':'ADMIN_FORBIDDEN',

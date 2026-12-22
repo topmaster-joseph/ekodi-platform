@@ -240,7 +240,7 @@ async function audit(env,authority,action,recordCount,now){
     .bind(crypto.randomUUID(),String(authority.email||'').toLowerCase(),String(authority.scope||''),action,recordCount,new Date(now).toISOString()).run();
 }
 async function list(request,env,{now,resolveAuthority}){
-  const authority=await resolveAuthority(request,env,{tenantSlug:MOTOR_FESTIVAL_TENANT});
+  const authority=await resolveAuthority(request,env,{tenantSlug:MOTOR_FESTIVAL_TENANT,accessItem:'festival'});
   if(!authority?.ok){
     const status=authority?.status===401?401:403;
     return fail(status===401?'ADMIN_LOGIN_REQUIRED':'ADMIN_FORBIDDEN',

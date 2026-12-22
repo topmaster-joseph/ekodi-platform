@@ -592,6 +592,9 @@
       "homepage-subscriptions": {
         "audience": "platform-super-admin"
       },
+      "access-matrix": {
+        "audience": "platform-super-admin"
+      },
       "participation": {
         "audience": "platform-super-admin"
       },

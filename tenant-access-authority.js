@@ -1,6 +1,7 @@
 import authWorker from './auth-worker.js';
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { accessGrantExpired, accessGrantIsActive, accessRolePreset, effectiveAccessCapabilities, parseCapabilityList } from './access-governance.js';
+import { accessActionForMethod, accessMatrixDecision } from './access-matrix-core.js';
 import { TENANT_ADMIN_CAPABILITIES, TENANT_ADMIN_ROLE_CAPABILITIES, tenantAdminCapabilitiesForRole } from './tenant-admin-policy.js';
 
 const normalize=value=>String(value||'').trim().toLowerCase();
@@ -154,7 +155,17 @@ async function tenantRow(env,slug){
     .bind(slug).first();
 }
 
-export async function resolveTenantAccessAuthority(request,env,{tenantSlug='',fetchCentral=centralSiteContexts}={}){
+// EKODI-ACCESS-MATRIX-001: 호출부가 accessItem(문서함·전자문서 등)을 넘기면 접근권한 표를 이어서 확인한다.
+// 최고관리자(scope platform)는 언제나 통과한다.
+export async function resolveTenantAccessAuthority(request,env,options={}){
+  const authority=await resolveRoleAuthority(request,env,options);
+  if(!options.accessItem||!authority.ok||authority.scope==='platform')return authority;
+  const decision=await accessMatrixDecision(env,{site:options.tenantSlug,item:options.accessItem,
+    action:options.accessAction||accessActionForMethod(request.method),email:authority.email});
+  return decision.allowed?authority:Object.freeze({ok:false,status:decision.status,code:decision.code});
+}
+
+async function resolveRoleAuthority(request,env,{tenantSlug='',fetchCentral=centralSiteContexts}={}){
   const session=await adminSession(request,env);
   if(session?.role==='super_admin'){
     return Object.freeze({

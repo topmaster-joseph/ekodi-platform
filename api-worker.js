@@ -14,6 +14,7 @@ import { evolutionStoreSummary, listEvolutionRecommendations, persistEvolutionRe
 import { analyzeCapabilityEcosystem, capabilityEcosystemSnapshot } from './ekodi-self-automation-engine.js';
 import { pruneAdminAssistConversations } from './admin-assist-retention.js';
 import { buildPublicPreviewProjection } from './preview-public-projection.js';
+import { handleAccessMatrix } from './access-matrix-control.js';
 import { listSiteChromeSettings, putSiteChromeSettings } from './site-chrome-runtime.js';
 import { platformMaturityProjection } from './platform-maturity-control.js';
 import { handleLearningControl } from './learning-control.js';
@@ -574,6 +575,12 @@ async function handleControl(request, env) {
 
   if (request.method === 'GET' && path === `${CONTROL_PREFIX}/overview`) {
     return controlJson(await overview(env), 200, auth.response.headers);
+  }
+
+  const accessMatrix = await handleAccessMatrix(request, env, auth.session);
+  if (accessMatrix) {
+    if (accessMatrix.status === 200 && request.method !== 'GET') await writeAudit(env, auth.session, 'access-matrix.change', accessMatrix.body.site, `revision ${accessMatrix.body.revision}`);
+    return controlJson(accessMatrix.body, accessMatrix.status, auth.response.headers);
   }
 
   if (path === `${CONTROL_PREFIX}/site-chrome`) {

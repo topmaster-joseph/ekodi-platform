@@ -190,7 +190,7 @@ export async function handleCustomerMemberDirectory(request, env) {
   if (request.method !== 'GET') return json({ error: '지원하지 않는 요청 방식입니다.' }, 405, request, env);
 
   const requestedTenant = normalize(url.searchParams.get('tenant'));
-  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: requestedTenant });
+  const authority = await resolveTenantAccessAuthority(request, env, { tenantSlug: requestedTenant, accessItem: 'members' });
   if (!authority.ok) {
     const messages = {
       ACCESS_AUTH_REQUIRED: 'EKODI 관리자 인증이 필요합니다.',

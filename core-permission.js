@@ -5,7 +5,8 @@ export const CORE_PERMISSION_POLICY = Object.freeze({
   version: '1.0.0',
   model: 'person-space-role-capability-resource',
   defaultDecision: 'deny',
-  platformAdminTenantPolicy: 'explicit-delegation-required',
+  // 2026-12-23 소유자 결정: 최고관리자는 구독교회를 포함한 모든 사이트에서 모든 권한. 그 밖의 플랫폼 관리자는 위임이 필요하다.
+  platformAdminTenantPolicy: 'super-admin-full-others-explicit-delegation',
 });
 
 const ROLE_ACTIONS = Object.freeze({
@@ -45,7 +46,8 @@ export function evaluateCorePermission({
     return decision('deny', 'service_capability_not_declared', { capability });
   }
 
-  if (principal.kind === 'admin' && targetScope === 'tenant' && !delegatedTenant) {
+  const superAdmin = principal.kind === 'admin' && String(principal.role || '').trim().toLowerCase() === 'super_admin';
+  if (principal.kind === 'admin' && targetScope === 'tenant' && !delegatedTenant && !superAdmin) {
     return decision('human_gate', 'platform_admin_tenant_delegation_required');
   }
 
