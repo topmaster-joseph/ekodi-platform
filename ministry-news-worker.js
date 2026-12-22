@@ -168,7 +168,7 @@ export async function churchReportsFor(env, period) {
 }
 
 const ekodiWorkerEntry={
-  // 매주 월요일 오전 9시(KST, cron 0 0 * * 1): 중앙 AI가 사이트 AI마다 지난주 소식지 초안을 맡긴다(2026-12-19 회장 지시).
+  // 매주 월요일 오전 9시(KST, cron 0 0 * * MON): 중앙 AI가 사이트 AI마다 지난주 소식지 초안을 맡긴다(2026-12-19 회장 지시).
   //   모인 소식이 없는 사이트는 건너뛴다. 공개·발송은 사람이 검토한 뒤에만.
   // 짝수 달 20일(KST): 한국외국인선교회 본부 보고 초안을 미리 만든다. 발송은 사람이 검토·승인한 뒤에만.
   async scheduled(controller, env, ctx) {
