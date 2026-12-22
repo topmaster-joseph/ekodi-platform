@@ -28,7 +28,13 @@ test('script-like text in the original is escaped, broken structure falls back t
 });
 test('built-in worship order carries the Christmas confessions, 언약교회 roles and no tentative venue',()=>{
  const w=ORDER_SHEETS[0],m=ORDER_SHEETS[1];
- assert.ok(w.rows.some(r=>r[0]==='대표기도'&&r[2]==='언약교회 ㅇㅇㅇ 집사'));
+ assert.ok(w.rows.some(r=>r[0]==='대표기도'&&r[2]==='언약교회 배인석 집사'));
+ assert.ok(w.rows.some(r=>r[0]==='성경봉독'&&r[2]==='정성 자매'));
+ // 2026-12-22: 세 순서와 16:40 순서 삭제, 담당 확정(빈 담당 없음)
+ assert.ok(!w.rows.some(r=>['신앙고백','특별찬양','감사의 예물'].includes(r[0])));
+ assert.ok(!m.rows.some(r=>r[0]==='16:40'));
+ assert.ok(m.rows.some(r=>r[0]==='15:30'&&r[2]==='박은희 권사')&&m.rows.some(r=>r[0]==='15:55'&&r[2]==='언약교회 마신명 집사'));
+ assert.doesNotMatch(JSON.stringify(ORDER_SHEETS),/ㅇㅇㅇ|담당자/);
  assert.ok(w.rows.some(r=>r[0]==='송영 · 축도'&&r[2]==='언약교회 정상록 목사'));
  assert.ok(w.rows.some(r=>r[0]==='성탄의 고백')&&w.rows.some(r=>r[0]==='파송의 고백')&&w.confession.length>=6);
  assert.ok(w.info.some(([k,v])=>k==='주관'&&v==='에코디교회 · 목포 언약교회 연합'));
@@ -82,12 +88,13 @@ test('My registrations returns to the Christmas page after login (short /mission
  const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
  assert.match(js,/get\('open'\)/);
 });
-test('2026-12-21: meal sheet stays on the built-in order (Google original is read-only here); "제목 — 설명" breaks onto its own line',async()=>{
+test('2026-12-22: both sheets stay on the built-in order (Google originals are read-only here); "제목 — 설명" breaks onto its own line',async()=>{
  const {loadOrderSheets,renderOrderSheets,ORDER_DOC_LOCKED}=await import('../christmas-2026-order-sheets.js');
  assert.ok(ORDER_DOC_LOCKED.has('order-meal'));
  let called=[];const fake=async(u)=>{called.push(u);return new Response('<html><body><p>x</p></body></html>',{status:200,headers:{'content-type':'text/html'}});};
  await loadOrderSheets(fake);
- assert.ok(!called.some(u=>u.includes('1bb0_aZWdnvnnKLM4xG3W_zqphtYQ6FugtBnJR19u_O4')));
+ assert.ok(ORDER_DOC_LOCKED.has('order-worship'));
+ assert.equal(called.length,0);
  const html=renderOrderSheets(false);
  assert.match(html,/공동체 나눔<span class="christmas-order-detail">나에게 성탄은\?<\/span>/);
  assert.match(html,/치킨 · 피자 — 에코디선교회<br>식사 준비 — 목포 언약교회/);
