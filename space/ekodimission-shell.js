@@ -3,7 +3,8 @@
   const sourceLocale='ko-KR';
   const christmasLocale=document.querySelector('[data-christmas-page]')?.dataset.christmasLocale||'';
   const christmasEnglish=christmasLocale==='en';
-  const christmasChurch=document.querySelector('[data-christmas-page]')?.dataset.christmasSite==='church';
+  // 교회 주소(/church/christmas/2026 및 그 협력 화면)로 연 성탄 화면은 머리글·바닥글·마이페이지·로그인이 모두 에코디교회 것이다.
+  const christmasChurch=document.querySelector('[data-christmas-page]')?.dataset.christmasSite==='church'||document.querySelector('[data-coop-page]')?.dataset.coopSite==='church';
   const christmasT=(ko,en)=>christmasEnglish?en:ko;
   const KO_EN=Object.freeze([['ko-KR','KO','한국어'],['en','EN','English']]);
   // Redirect legacy year anchors formerly embedded in the news page.
@@ -227,7 +228,7 @@
     }
   }
 
-  const MISSION_LOGIN='/auth/?site='+(christmasChurch?'church':'mission')+'&return_to='+encodeURIComponent(location.origin==='https://ekodi.kr'&&(location.pathname.startsWith('/ekodimission')||christmasLocale&&['/mission/christmas/2026','/church/christmas/2026'].includes(location.pathname))?location.href:'https://ekodi.kr/ekodimission');
+  const MISSION_LOGIN='/auth/?site='+(christmasChurch?'church':'mission')+'&return_to='+encodeURIComponent(location.origin==='https://ekodi.kr'&&(location.pathname.startsWith('/ekodimission')||christmasLocale&&['/mission/christmas/2026','/church/christmas/2026'].includes(location.pathname)||christmasChurch&&location.pathname.startsWith('/church/christmas/2026/'))?location.href:'https://ekodi.kr/ekodimission');
   const CENTRAL_AUTH_KEY='sb-renzehysxirjilvdxacv-auth-token';
   const SUPABASE_ORIGIN='https://renzehysxirjilvdxacv.supabase.co';
   const SUPABASE_PUBLIC_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -317,6 +318,7 @@
     state.textContent='';
     state.hidden=true;
     const my=document.createElement('a');my.href='/ekodimission/my/';my.hidden=true;
+    if(christmasChurch)my.href='/ekodichurch/my/';
     my.className='mission-auth-button mission-auth-my';my.dataset.missionAuthMy='';my.textContent=christmasT('마이페이지','My page');
     const login=document.createElement('a');login.href=MISSION_LOGIN;
     login.className='mission-auth-button';login.textContent=christmasT('로그인','Sign in');
