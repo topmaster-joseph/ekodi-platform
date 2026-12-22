@@ -104,8 +104,9 @@ const keepNode=n=>SKIP_TAGS.includes(n.tagName)||n.matches('[data-ekodi-shell-ro
 function contentChildren(container,root){
   const inside=[...container.children].filter(n=>n!==root&&!keepNode(n)&&!n.querySelector('header,footer'));
   // ?view=my: 본문(main) 바깥, 머리글과 본문 사이에 있는 첫 화면 배너(목포노회 등)도 본문으로 보고 숨긴다. 메뉴(nav)는 머리글의 일부라 둔다.
+  // 단, 본문 전용 탭(메일 계정 선택 등)이라고 표시한 nav[data-ekodi-mypage-content] 는 본문과 함께 숨긴다.
   if(!viewMode||container.tagName!=='MAIN'||!container.parentElement)return inside;
-  const before=[];for(let n=container.previousElementSibling;n;n=n.previousElementSibling){if(n.tagName==='HEADER'||n.querySelector('header'))break;if(!keepNode(n)&&n.tagName!=='NAV'&&!n.querySelector('nav'))before.push(n);}
+  const before=[];for(let n=container.previousElementSibling;n;n=n.previousElementSibling){if(n.tagName==='HEADER'||n.querySelector('header'))break;if(!keepNode(n)&&(n.hasAttribute('data-ekodi-mypage-content')||(n.tagName!=='NAV'&&!n.querySelector('nav'))))before.push(n);}
   return [...before,...inside];
 }
 // 사이트 CSS가 구획마다 display 를 정해 두면 hidden 속성만으로는 숨지 않는다(공방 실화면 2026-12-19) — 인라인 important 로 숨기고 그대로 되돌린다.
@@ -340,6 +341,8 @@ function renderPlatform(data){
 function renderSite(data){
   const has=Boolean(data?.adminHub)||data?.canManage===true||data?.platformAdmin===true;
   setHidden(state.tabButtons.site,!has);
+  // 사이트 마이페이지가 없는 모듈(메일 등)의 사이트관리 화면에는 내용 없는 「마이페이지」 탭을 두지 않는다.
+  if(viewMode&&NO_MYPAGE.has(first))setHidden(state.tabButtons.my,has);
   if(!has)return;
   let host=adoptPageAdminHub();
   if(!host){host=el('section','ekodi-admin-hub');host.dataset.ekodiSiteAdminHub=subject;state.panels.site.append(host);}
