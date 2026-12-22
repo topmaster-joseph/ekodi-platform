@@ -1,4 +1,5 @@
 import {chapel} from './chapel-261224-api.js';
+import {chapelDocs} from './chapel-261224-docs.js';
 import { handleSheetLedgerAdmin, SHEET_LEDGER_PATH } from './sheet-ledger-admin.js';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
@@ -840,11 +841,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
   if(url.pathname.startsWith(chapelBase)){
     return chapel(request,url.pathname.slice(chapelBase.length),env,
       ()=>cheonggyeSupabaseJson('/auth/v1/user',cheonggyeBearerToken(request),env),
-      async()=>{
-        const {access}=await cheonggyeAccess(env);
-        const query=new URLSearchParams({q:"trashed=false and 'me' in owners and name contains '261224 목포정명여고 성탄 채플'",fields:'files(id,ownedByMe,owners(emailAddress))',pageSize:'100'});
-        return {access,find:async()=> (await driveFetch(access,'/files?'+query)).files};
-      });
+      chapelDocs(env));
   }
   // 에코디교회·에코디선교회 원장(후원·재정 공개원장, 교인·회원명부) — 원본 구글시트를 사이트 관리자가 웹에서 등록·수정·삭제.
   if (url.pathname.startsWith(`${BASE}${SHEET_LEDGER_PATH}/`)) {
