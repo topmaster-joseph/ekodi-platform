@@ -35,7 +35,7 @@ export const ADMIN_MENUS = Object.freeze([
   // 검색노출·홍보 현황 (owner request 2026-11-03): one menu, four top tabs.
   { id: 'growth-intelligence', group: 'ai', labels: { ko: '검색노출·홍보 현황', en: 'Search & Promotion Status' }, sections: ['search-visibility', 'promotion-autopost', 'promotion-channels', 'growth-os'] },
   { id: 'automation-policy', group: 'ai', labels: { ko: 'AI 정책·사용 등급', en: 'AI Policies & Usage Tiers' }, sections: ['ai-settings', 'ai-membership'] },
-  { id: 'engines', group: 'services', labels: { ko: '공통모듈 AI', en: 'Common Module AI' }, sections: ['engine-all', 'engine-core', 'engine-common', 'engine-operations', 'engine-professional', 'engine-ai', 'engine-integration', 'engine-preview'] },
+  { id: 'engines', group: 'services', ownTabs: true, labels: { ko: '공통모듈 AI', en: 'Common Module AI' }, sections: ['engine-all', 'engine-core', 'engine-common', 'engine-operations', 'engine-professional', 'engine-ai', 'engine-integration', 'engine-preview'] },
   { id: 'platform-content', group: 'services', labels: { ko: '플랫폼 콘텐츠 서비스', en: 'Platform Content Services' }, sections: ['books', 'common-scripture', 'devotional', 'social', 'work'] },
   { id: 'activity-points', group: 'services', labels: { ko: '활동포인트 운영', en: 'Activity Points' }, sections: ['points'] },
   { id: 'homepage-subscriptions', group: 'services', labels: { ko: '홈페이지 구독 신청', en: 'Homepage Subscriptions' }, sections: ['homepage-subscriptions'] },

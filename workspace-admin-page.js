@@ -581,7 +581,11 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     const rows=await r.json().catch(()=>[]);if(!r.ok)throw Object.assign(new Error(rows?.message||rows?.error||`context_${r.status}`),{status:r.status});
     const list=Array.isArray(rows)?rows:[],preferred=preferredWorkspaceSlug(),slugs=workspaceSlugs();
     const item=list.find(row=>String(row?.tenant||'').trim().toLowerCase()===preferred)||list.find(row=>slugs.has(String(row?.tenant||'').trim().toLowerCase()));
-    if(!item?.tenant_id)return null;
+    if(!item?.tenant_id){
+      // 최고관리자는 모든 사이트의 관리 권한을 자동으로 가진다. 등록부에 아직 없는 사이트도 같은 권한으로 연다(서버가 다시 확인).
+      if(list.some(row=>row?.platform_admin_active===true))return{tenantId:'',workspaceKey:'',slug:String(preferred||workspace).trim().toLowerCase(),name:workspaceLabel(),kind:'organization',role:'platform_admin',authorizedAdminScopeIds:[]};
+      return null;
+    }
     const authorizedAdminScopeIds=adminHubScopes.filter(scope=>(scope.tenantSlugs||[]).some(alias=>list.some(row=>
       String(row?.tenant||'').trim().toLowerCase()===alias&&
       String(row?.authorization_role||'').trim().toLowerCase()!=='platform_admin'&&
