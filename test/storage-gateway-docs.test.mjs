@@ -36,8 +36,9 @@ async function driveFixture() {
       if (raceOnce) { raceOnce = false; files.push({ id: 'racing_doc_0', name: meta.name, text: 'first', own: true, props: meta.appProperties }); }
       const f = { id: `created_doc_${++n}`, name: meta.name, own: true, props: meta.appProperties, parent: meta.parents[0], text: body.split('\r\n\r\n')[2].split('\r\n--')[0] }; files.push(f); return Response.json({ id: f.id });
     }
-    if (!id) { assert.equal(u.searchParams.get('driveId'), 'DRIVE'); const v = /value='([^']+)'/.exec(u.searchParams.get('q'))[1]; return Response.json({ files: files.filter(f => f.own && f.props.ekodiRecordType === v).map(f => ({ id: f.id })) }); }
+    if (!id) { assert.equal(u.searchParams.get('driveId'), 'DRIVE'); const v = /value='([^']+)'/.exec(u.searchParams.get('q'))[1]; return Response.json({ files: files.filter(f => f.own && f.props.ekodiRecordType === v).map(f => ({ id: f.id, createdTime: f.c, modifiedTime: f.m })) }); }
     const f = files.find(x => x.id === id); if (!f) return Response.json({}, { status: 404 });
+    if (init.method === 'PATCH') { assert.equal(init.body, '{"trashed":true}'); files.splice(files.indexOf(f), 1); return Response.json({ id: f.id }); }
     if (init.method === 'DELETE') { files.splice(files.indexOf(f), 1); return new Response(null, { status: 204 }); }
     if (u.pathname.endsWith('/export')) return f.own ? new Response(f.text) : Response.json({}, { status: 403 });
     return Response.json({ id: f.id, driveId: 'DRIVE', mimeType: 'application/vnd.google-apps.document', name: f.name, modifiedTime: 't' });
@@ -59,4 +60,11 @@ test('docs/ensure settles on one document when two first requests race', async t
   const f = await driveFixture(); t.mock.method(globalThis, 'fetch', f.fetchImpl); f.race();
   const r = await call(f.env, 'ensure', { storageRoute: 'church', recordType: 'church-christmas-message-2026', title: '원본', text: '둘째' });
   assert.equal(r.data.id, 'racing_doc_0'); assert.equal(r.data.created, false); assert.equal(f.files.filter(x => x.own).length, 1);
+});
+test('docs/ensure trashes only never-edited duplicates and keeps following the oldest', async t => {
+  const f = await driveFixture(); t.mock.method(globalThis, 'fetch', f.fetchImpl);
+  const props = { ekodiRecordType: 'church-christmas-message-2026' }, own = true, c = '2026-12-22T16:41:31Z';
+  f.files.push({ id: 'oldest_doc', name: 'a', text: '원본', own, props, c, m: '2026-12-22T18:00:00Z' }, { id: 'twin_untouched', name: 'a', text: '원본', own, props, c: '2026-12-22T16:41:39Z', m: '2026-12-22T16:41:41Z' }, { id: 'twin_edited_', name: 'a', text: '고침', own, props, c: '2026-12-22T16:41:40Z', m: '2026-12-22T17:30:00Z' });
+  const r = await call(f.env, 'ensure', { storageRoute: 'church', recordType: 'church-christmas-message-2026', title: '원본', text: '' });
+  assert.equal(r.data.id, 'oldest_doc'); assert.deepEqual(f.files.filter(x => x.own).map(x => x.id), ['oldest_doc', 'twin_edited_']);
 });

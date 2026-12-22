@@ -476,7 +476,7 @@ export async function exportCanonicalGoogleDoc(env, fileId = '') {
 async function findCanonicalGoogleDoc(token, connection, recordType) {
   const params = new URLSearchParams({
     q: `mimeType = '${GOOGLE_DOC_MIME}' and trashed = false and appProperties has { key='ekodiRecordType' and value='${driveQueryValue(recordType)}' }`,
-    corpora: 'drive', driveId: connection.drive_id, supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', orderBy: 'createdTime', pageSize: '10', fields: 'files(id,createdTime)',
+    corpora: 'drive', driveId: connection.drive_id, supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', orderBy: 'createdTime', pageSize: '10', fields: 'files(id,createdTime,modifiedTime)',
   });
   const found = await driveJson(token, `/files?${params.toString()}`);
   return Array.isArray(found.files) ? found.files : [];
@@ -487,6 +487,14 @@ export async function ensureCanonicalGoogleDoc(env, options = {}) {
   const connection = await primaryConnection(env);
   const token = await accessToken(env, connection);
   const existing = await findCanonicalGoogleDoc(token, connection, recordType);
+  // A search index delay can let two early visits each create one. Never-edited extras go to the trash (recoverable);
+  // an extra that somebody edited is left alone.
+  for (const extra of existing.slice(1)) {
+    const edited = Date.parse(extra.modifiedTime || '') - Date.parse(extra.createdTime || '');
+    if (!(edited >= 0 && edited < 60_000)) continue;
+    await driveJson(token, `/files/${encodeURIComponent(extra.id)}?supportsAllDrives=true&fields=id`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: '{"trashed":true}' })
+      .catch(() => console.error('Duplicate canonical document was not trashed'));
+  }
   if (existing[0]?.id) return { ...(await exportCanonicalGoogleDoc(env, existing[0].id)), created: false };
   if (!docText(options.text).trim()) throw new Error('CANONICAL_STORAGE_DOC_NOT_CREATED');
   const made = await upsertCanonicalGoogleDoc(env, { ...options, fileId: '' });

@@ -368,10 +368,19 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
 /* 성탄메시지 — super-admin-only tab, linked to the private Google original */
 .christmas-page .christmas-tabs a[hidden],.christmas-page .christmas-message-panel [hidden]{display:none!important}
 .christmas-page .christmas-tabs a[data-christmas-tab="christmas-message"]{--tab:#5a4a8a;--tint:#f0edf8}
-.christmas-page .christmas-message-body{max-width:760px;margin:0 auto 1rem;padding:1.3rem 1.3rem 1.1rem;background:#fff;border:1px solid var(--line);border-radius:14px;color:#1d2a24;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
-.christmas-page .christmas-message-body h3{margin:0 0 .3rem;font-size:1.3rem;color:#1c3a2e}
-.christmas-page .christmas-message-body h4{margin:1.2rem 0 .35rem;padding-top:.7rem;border-top:1px solid var(--line);font-size:1.05rem;color:#7a5c2e}
-.christmas-page .christmas-message-body p{margin:.35rem 0}
+.christmas-page #christmas-message:focus{outline:0}
+.christmas-page .christmas-message-size{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.45rem;margin:0 0 .6rem;color:#4c5a52;font-size:.95rem}
+.christmas-page .christmas-message-size button{min-width:48px;min-height:44px;padding:.35rem .8rem;border:1px solid #b9b0cf;border-radius:10px;background:#fff;color:#3f326b;font:inherit;font-weight:700;cursor:pointer}
+.christmas-page .christmas-message-size button:disabled{opacity:.4;cursor:default}
+.christmas-page .christmas-message-size output{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.christmas-page #christmas-message[data-loading] [data-christmas-message-status]::before{content:"";display:inline-block;width:.85em;height:.85em;margin-right:.5em;vertical-align:-.1em;border:2px solid #cfc6e4;border-top-color:#5a4a8a;border-radius:50%;animation:christmas-message-spin .9s linear infinite}
+@keyframes christmas-message-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.christmas-page #christmas-message[data-loading] [data-christmas-message-status]::before{animation:none}}
+.christmas-page .christmas-message-body{box-sizing:border-box;width:100%;max-width:none;margin:0 0 1rem;font-size:var(--message-size,18px);padding:clamp(1rem,2.4vw,1.8rem);background:#fff;border:1px solid var(--line);border-radius:14px;color:#1d2a24;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
+.christmas-page .christmas-message-body h3{margin:0 0 .3rem;font-size:1.35em;line-height:1.4;color:#1c3a2e}
+.christmas-page .christmas-message-body h4{margin:1.2rem 0 .35rem;padding-top:.7rem;border-top:1px solid var(--line);font-size:1.1em;color:#7a5c2e}
+.christmas-page .christmas-message-body p{max-width:none;margin:.35rem 0;font-size:1em}
+.christmas-page .christmas-message-body li{font-size:1em}
 .christmas-page .christmas-message-body p.point{margin-top:.8rem;font-weight:700;color:#1c3a2e}
 .christmas-page .christmas-message-body ul{margin:0;padding-left:1.15rem}
 .christmas-page .christmas-message-panel .christmas-order-actions{justify-content:center}

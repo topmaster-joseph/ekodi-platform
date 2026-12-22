@@ -26,6 +26,7 @@ export function renderMessagePanel(english=false){
  const t=(ko,en)=>english?en:ko;
  return '<section class="services christmas-message-panel" id="christmas-message" data-christmas-panel aria-label="'+t('성탄메시지','Christmas message')+'">'+
   '<div class="section-heading"><h2>'+t('성탄메시지','Christmas message')+'</h2><p data-christmas-message-status role="status" aria-live="polite">'+t('최고관리자 전용입니다. 최고관리자 계정으로 로그인하면 보입니다.','Super admin only. Sign in with a super admin account.')+'</p></div>'+
+  '<div class="christmas-message-size" data-christmas-message-size role="group" aria-label="'+t('글자 크기','Text size')+'" hidden><span>'+t('글자 크기','Text size')+'</span><button type="button" data-size="-2" aria-label="'+t('글자 작게','Smaller text')+'">가−</button><output data-christmas-message-size-value></output><button type="button" data-size="2" aria-label="'+t('글자 크게','Larger text')+'">가+</button><button type="button" data-size="0">'+t('기본','Reset')+'</button></div>'+
   '<article class="christmas-message-body" id="christmas-message-body" data-christmas-message-body hidden></article>'+
   '<div class="christmas-order-actions" data-christmas-message-actions hidden><button type="button" class="button primary" data-christmas-message-print>'+t('메시지 인쇄','Print')+'</button><button type="button" class="button secondary" data-christmas-message-reload>'+t('원본 다시 불러오기','Reload original')+'</button><a class="button secondary" data-christmas-message-doc target="_blank" rel="noopener">'+t('원본 수정 (구글 문서)','Edit original (Google Docs)')+'</a></div></section>';
 }
