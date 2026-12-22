@@ -11,7 +11,9 @@ const SITE_PATHS = Object.freeze({ 'ekodi-church': 'ekodichurch', 'ekodi-biz': '
 const SITE_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 // 자체 회의록 화면이 따로 있는 사이트(내부 회의록을 공통모듈로 옮기지 않는다).
 export const MINUTES_EXCLUDED_SITES = Object.freeze(['seonammedi']);
-const NOT_SITES = new Set(['admin', 'api', 'auth', 'my', 'shell', 'minutes', 'meet', 'live', 'checkin', 'overview', 'sites', 'workspace-api', ...MINUTES_EXCLUDED_SITES]);
+// 상인회는 전용 회의록(임원 작성 → 회장 승인 → 정회원 공개, cgma-minutes-api.js)을 쓴다. 회의록이 둘이 되지 않게 공통모듈은 연결만 한다.
+export const MINUTES_OWN_SITES = Object.freeze({ cgma: Object.freeze({ name: '청계면상인회', path: '/cgma/my/?tab=minutes-admin' }) });
+const NOT_SITES = new Set(['admin', 'api', 'auth', 'my', 'shell', 'minutes', 'meet', 'live', 'checkin', 'overview', 'sites', 'workspace-api', ...MINUTES_EXCLUDED_SITES, ...Object.keys(MINUTES_OWN_SITES)]);
 export function minutesSite(value = '') {
   const raw = String(value || '').trim().toLowerCase();
   const slug = ALIASES[raw] || raw;
@@ -27,7 +29,6 @@ export function minutesSiteFromPath(pathname = '') {
 const TYPES = Object.freeze({
   'ekodi-church': ['당회', '제직회', '공동의회', '사역회의', '기타'],
   ekodimission: ['임원회의', '정기총회', '사역회의', '행사 준비회의', '기타'],
-  cgma: ['임원회의', '정기총회', '임시총회', '행사 준비회의', '기타'],
   cgmurrc: ['주민협의체 회의', '운영위원회', '총회', '기타'],
   mnubiz: ['임원회의', '정기총회', '행사 준비회의', '기타'],
   jubilee: ['발기인 회의', '이사회', '총회', '기타'],
