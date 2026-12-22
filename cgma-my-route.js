@@ -8,8 +8,8 @@ import { siteDedicatedKeys } from './site-member-menu.js';
 const PREFIX='/cgma/my';
 const ROUTE='cgma-my';
 // 머리·바닥은 상인회 사용자 화면과 같은 파일(/cgma/*.css, /cgma/site-shell.js)을 쓰므로 같은 출처만 허용한다.
-// 통합 로그인 복귀(#ekodi_token) 처리를 위해 중앙 인증(Supabase) 주소 하나만 연결을 연다.
-const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+// 통합 로그인 복귀(#ekodi_token) 처리를 위해 중앙 인증(Supabase) 주소와, 「내 가게」 게시·예약용 마케팅 발행 API 주소만 연결을 연다.
+const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co https://marketing-publish-api.ekodi.kr; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const SCRIPT=PREFIX+'/app.js';
 // 관리자 화면 탐색이 마이페이지로 넘기는 상인회 전용 화면 키(site-member-menu 의 cgma 그룹 + 예전 키).
 export const CGMA_DEDICATED_ADMIN_KEYS=Object.freeze([...new Set([...siteDedicatedKeys('cgma'),'applications'])]);
