@@ -24,6 +24,7 @@ export const SITE_FUNCTION_HUB_MODULE = MODULE_ID;
 export const SITE_FUNCTION_HUB_SECTIONS = SITE_FUNCTION_SECTIONS;
 
 const COMMON_LABELS = Object.freeze({
+  'engine-common': '공통모듈 AI · 회의·회의록',
   'ai-settings': 'AI·자동화 공통 정책', 'promotion-autopost': '홍보 자동게시 공통현황', 'promotion-channels': '사이트별 채널 공통현황',
   participation: '참여관리(전체 사이트)', finance: '결제·회계 공통운영', 'public-site-controls': '공통 UI·사이트 설정', 'language-status': '언어·번역 공통현황',
   'site-health': '사이트 자동점검',
