@@ -13,18 +13,18 @@ async function inbox() {
   const html = await mailUserPage().text();
   const code = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/import\{createClient\}from'[^']+';/, '').replace(/\n\s*boot\(\);\s*$/, '\n')
     + ';return{select,setup(a){readable=a}}';
-  const node = () => ({ children: [], textContent: '', value: '', className: '', classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); }, toggle(c, on) { on ? this.add(c) : this.remove(c); } }, append(...n) { this.children.push(...n); }, replaceChildren(...n) { this.children = n; }, addEventListener() {} });
+  const node = () => ({ children: [], textContent: '', value: '', className: '', dataset: {}, style: { setProperty() {} }, setAttribute() {}, removeAttribute() {}, focus() {}, classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); }, toggle(c, on) { on ? this.add(c) : this.remove(c); } }, append(...n) { this.children.push(...n); }, replaceChildren(...n) { this.children = n; }, addEventListener() {} });
   const nodes = {}; const waiting = {}; let href = 'https://ekodi.kr/mail/?account=9&message=abc';
-  const doc = { getElementById: (id) => (nodes[id] ||= node()), createElement: node };
+  const doc = { querySelector: () => null, querySelectorAll: () => [], getElementById: (id) => (nodes[id] ||= node()), createElement: node };
   const fetch = (url) => new Promise((resolve) => {
     const m = String(url).match(/accounts\/(\d+)\/messages/);
     const reply = (status, d) => resolve({ ok: status < 400, status, json: async () => d });
     if (!m) return reply(200, {});
     (waiting[m[1]] ||= []).push(reply);
   });
-  const page = new Function('createClient', 'document', 'location', 'history', 'fetch', code)(() => ({}), doc, { get href() { return href; } }, { state: null, replaceState(_s, _t, u) { href = new URL(u, href).href; } }, fetch);
+  const page = new Function('createClient', 'document', 'location', 'history', 'fetch', 'window', 'addEventListener', 'matchMedia', 'setTimeout', code)(() => ({}), doc, { get href() { return href; } }, { state: null, replaceState(_s, _t, u) { href = new URL(u, href).href; } }, fetch, {}, () => {}, () => ({ matches: false }), (f) => { f(); });
   page.setup([1, 2].map((id) => ({ id, displayName: 'box' + id, emailAddress: `b${id}@example.com`, permissions: {} })));
-  const list = () => nodes.list.children.map((n) => n.children[1]?.textContent ?? n.textContent);
+  const list = () => nodes.list.children.map((n) => n.textContent);
   const answer = async (id, subject) => { waiting[id].shift()(subject ? 200 : 502, subject ? { messages: [{ id: 'm', subject, date: '2026-12-22' }] } : { error: 'x' }); await tick(); await tick(); };
   return { page, nodes, list, answer, href: () => href };
 }
@@ -45,8 +45,8 @@ test('전체: 도착한 계정부터 보이고, 실패한 계정 수를 알린�
   t.page.select('all'); assert.equal(t.href(), 'https://ekodi.kr/mail/');
   await t.answer(1, 'quick');
   assert.deepEqual(t.list(), ['quick']); assert.match(t.nodes.status.textContent, /1\/2 계정/);
-  await t.answer(2, null);
-  assert.deepEqual(t.list(), ['quick']); assert.match(t.nodes.status.textContent, /1개 계정은 불러오지 못했습니다/);
+  await t.answer(2, null); await t.answer(2, null); // 잠깐의 오류는 한 번 더 시도한 뒤 실패로 본다
+  assert.deepEqual(t.list(), ['quick']); assert.match(t.nodes.failBtn.textContent, /1개 계정 확인 필요/); assert.equal(t.nodes.failBtn.classList.set.has('hide'), false);
 });
 
 test('메일 관리: 메일함 링크는 /mail/ 로, 사이트관리 프레임 밖(현재 창)에서 연다', async () => {
@@ -57,7 +57,7 @@ test('메일 관리: 메일함 링크는 /mail/ 로, 사이트관리 프레임 �
 });
 
 test('사이트관리 화면: 메일 계정 탭·빈 마이페이지 탭·숨긴 메뉴 줄이 겹쳐 보이지 않는다', async () => {
-  assert.match(await mailUserPage().text(), /<nav class="tabs" id="tabs"[^>]*data-ekodi-mypage-content>/);
+  assert.match(await mailUserPage().text(), /<nav class="mhub-page" id="tabs"[^>]*data-ekodi-mypage-content>/);
   const my = read('shell/site-mypage.js');
   assert.match(my, /n\.hasAttribute\('data-ekodi-mypage-content'\)/);
   assert.match(my, /if\(viewMode&&NO_MYPAGE\.has\(first\)\)setHidden\(state\.tabButtons\.my,has\)/);

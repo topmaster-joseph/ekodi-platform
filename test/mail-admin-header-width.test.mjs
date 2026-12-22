@@ -5,13 +5,13 @@ import { mailAdminPage } from '../mail-admin-page.js';
 test('mail admin header and main share a roomier centered width on desktop', async()=>{
   const response=mailAdminPage();
   const html=await response.text();
-  assert.match(html,/\.ma\{--mail-admin-column-width:1040px;/);
+  assert.match(html,/\.ma\{--mail-admin-column-width:var\(--mhub-width\);/);
   assert.match(html,/\.ma \.top\{[^}]*width:100%;max-width:var\(--mail-admin-column-width\);margin-inline:auto;/);
-  assert.match(html,/\.ma \.wrap\{[^}]*width:100%;max-width:var\(--mail-admin-column-width\);margin-inline:auto;/);
+  assert.match(html,/\.mhub,\.mhub-page\{width:min\(var\(--mhub-width\),calc\(100% - 24px\)\)!important/);
   // EKODI-MAIL-HUB-UI-001 (2026-12-23): 메일함·주소록·휴대폰 알림·메일 관리 공통 머리글로 바뀜. 같은 폭을 공유한다.
-  assert.match(html,/<nav class="mhub"[^>]*data-mhub-active="admin"[\s\S]*?<main class="wrap" data-mhub-content>/);
-  assert.match(html,/\.mhub\{--mhub-width:var\(--mail-admin-column-width\)\}/);
-  assert.match(html,/<button type="button" class="switch" id="switchAccount"/);
+  assert.match(html,/<nav class="mhub"[^>]*data-mhub-active="admin"[\s\S]*?<main class="wrap mhub-page" data-mhub-content>/);
+  assert.match(html,/:root\{--mhub-width:1180px\}/);
+  assert.match(html,/id="switchAccount"[^>]*>계정 바꾸기</);
   assert.match(html,/class="mhub-brand"[^>]*>EKODI 업무함<\/a>/);
   assert.equal(response.headers.get('cache-control'),'no-store');
 });

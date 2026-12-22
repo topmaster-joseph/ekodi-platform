@@ -182,7 +182,7 @@ test('contacts page paints its own dark colors so phone dark modes keep text rea
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261223-mail-hub-1/);
+  assert.match(html, /contacts\/styles\.css\?v=20261223-mail-hub-2/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
   assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
 });
@@ -201,7 +201,8 @@ test('contacts page shows the signed-in account and guides a non-operator login 
   const app = read('my/contacts/app.js');
   assert.match(app, /error\.code==='OPERATOR_ONLY'/);
   assert.match(app, /select_account=1/);
-  assert.match(app, /\$\('whoami'\)\.innerHTML=`<b>\$\{esc\(state\.me\)\}<\/b> · <a href=/);
+  assert.match(app, /\$\('mhubMe'\)\.textContent=state\.me/); // 로그인 계정은 공통 머리글 한 곳에만
+  assert.doesNotMatch(app + read('my/contacts/index.html'), /whoami/);
   assert.match(app, /MAIL_GOOGLE_NOT_CONFIGURED:'Google 연결 열쇠 미등록/);
 });
 
@@ -316,10 +317,10 @@ test('care notes: targets by group, days since last contact, prayer kept separat
 
 test('light mode paints its own paper so the shared navy workspace shell cannot hide the text', () => {
   const css = read('my/contacts/styles.css');
-  const light = css.indexOf('html:has(body[data-ekodi-feature="contacts-book"]){background:#f5f7f3!important;color-scheme:light}');
+  const light = css.indexOf('html:has(body[data-ekodi-feature="contacts-book"]){background:#f3f6fb!important;color-scheme:light}');
   const dark = css.indexOf('@media (prefers-color-scheme:dark)');
   assert.ok(light > 0 && dark > light, 'light paint comes before the dark override');
-  assert.match(css, /body\.my-subpage\[data-ekodi-feature="contacts-book"\]\{background:#f5f7f3!important;color:#17231d!important\}/);
+  assert.match(css, /body\.my-subpage\[data-ekodi-feature="contacts-book"\]\{background:#f3f6fb!important;color:#172033!important\}/);
 });
 
 test('blessing drafts address people by name and title from the dotted contact name', async () => {
@@ -345,7 +346,7 @@ test('blessing drafts address people by name and title from the dotted contact n
 
 test('editor dialogs paint their own light and dark colors and keep checkboxes small', () => {
   const css = read('my/contacts/styles.css');
-  assert.match(css, /\.ct-editor\{background:#fff;color:#17231d;color-scheme:light\}/);
+  assert.match(css, /\.ct-editor\{background:#fff;color:#172033;color-scheme:light\}/);
   assert.match(css, /\.ct-editor\{background:#16211b;color:#e9f1eb;color-scheme:dark\}/);
   assert.match(css, /\.ct-editor input\[type=checkbox\],\.ct-main input\[type=checkbox\]\{width:auto/);
 });
