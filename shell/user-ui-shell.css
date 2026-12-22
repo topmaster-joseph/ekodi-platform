@@ -1024,7 +1024,7 @@ html[data-ekodi-user-ui] .ekodi-standard-header__row :is(a,button):focus-visible
     margin-block:.45em!important;
   }
   /* 3) tab buttons — wrap so every item is visible at once */
-  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is([role="tablist"],.tabs,.tab-list,.tablist,.tab-nav,.tabbar,.tab-bar,.page-tabs,.category-tabs,.sub-tabs,.subtabs,.subnav,.sub-nav,.local-nav,.section-nav,.chips,.chip-list,.pill-nav,.pills,.segmented,[data-ekodi-tabs]){
+  html:is([data-ekodi-user-ui],[data-ekodi-tenant-readability="v1"]):not([data-ekodi-mobile-compact="off"]):not([data-ekodi-shell-surface="admin"]) :is([role="tablist"],.tabs,.tab-list,.tablist,.tab-nav,.tabbar,.tab-bar,.page-tabs,.category-tabs,.sub-tabs,.subtabs,.subnav,.sub-nav,.local-nav,.section-nav,.chips,.chip-list,.pill-nav,.pills,.segmented,[data-ekodi-tabs]):not([hidden]){
     display:flex!important;
     flex-wrap:wrap!important;
     gap:6px!important;
