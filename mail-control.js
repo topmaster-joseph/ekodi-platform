@@ -1,3 +1,4 @@
+import { mailHubDenied, mailHubSuperAdminOnly, isMailHubSuperAdmin, MAIL_HUB_DENIED_CODE, MAIL_HUB_DENIED_MESSAGE } from './mail-hub-access.js';
 import { GOOGLE_SECRET_PATTERN, clearGoogleSecret, saveGoogleSecret, storedGoogleSecretStatus, withStoredGoogleSecret } from './mail-google-secret-store.js';
 import { operatorPushEmails, operatorPushReady, operatorDeviceCount, registerOperatorDevice, validOperatorSubscription, operatorPushDiagnostics, sendOperatorPush, operatorDeviceList } from './operator-push.js';
 import { decryptMailCredential, encryptMailCredential, mailCredentialReady, mailNonceHash, readMailState, signMailState } from './mail-credential-vault.js';
@@ -125,7 +126,14 @@ async function workspaceIdentity(request, env, slug) {
   }
 }
 
+// EKODI-MAIL-HUB-ACCESS-001: 같은 요청 안에서 최고관리자 확인과 각 경로가 로그인 확인을 두 번 하지 않도록 요청별로 한 번만 조회한다.
+const actorByRequest=new WeakMap();
 export async function mailActor(request, env) {
+  if(!request||typeof request!=='object')return mailActorUncached(request,env);
+  if(!actorByRequest.has(request))actorByRequest.set(request,mailActorUncached(request,env));
+  return actorByRequest.get(request);
+}
+async function mailActorUncached(request, env) {
   const token=bearer(request); if(!token)return null;
   try{const [user,raw]=await Promise.all([supabaseJson('/auth/v1/user',token,env),supabaseJson('/rest/v1/rpc/current_site_activity_contexts',token,env,{method:'POST',body:'{}'})]);
     if(!user?.id||!user?.email)return null; const contexts=(Array.isArray(raw)?raw:[]).map(item=>({workspaceId:String(item?.tenant_id||''),workspaceKey:String(item?.workspace_key||''),workspaceSlug:String(item?.tenant||'').toLowerCase(),workspaceName:String(item?.workspace_name||item?.tenant||''),workspaceKind:String(item?.workspace_kind||'organization'),authorizationRole:String(item?.authorization_role||''),activityRole:String(item?.activity_role||''),activityRoleLabel:String(item?.activity_role_label||''),canManage:WRITE_ROLES.has(String(item?.authorization_role||''))})).filter(x=>x.workspaceId&&x.workspaceSlug);
@@ -463,6 +471,24 @@ export async function sendAsConnectedAccount(env, address, message) {
   const auth=await googleAccessForAccount(env,env.DB,account);
   return sendGoogleMailMessage(auth.accessToken,{...message});
 }
+// EKODI-MAIL-HUB-UI-001: '메일을 불러오지 못했습니다'만 보이던 것을 원인별 안내로(사용자 화면은 해결 버튼을 붙인다).
+export function mailReadFailure(error){
+  const status=Number(error?.status)||0;const code=String(error?.code||(status?'GMAIL_'+status:'MAIL_READ_FAILED'));
+  if(code==='MAIL_REAUTH_REQUIRED'||status===401)return{error:'Google 연결이 만료되었습니다. 메일 관리에서 「권한 다시 연결」을 눌러 주세요.',code:code==='MAIL_REAUTH_REQUIRED'?code:'GMAIL_401'};
+  if(status===403)return{error:'Google이 이 계정의 메일 읽기를 거부했습니다. 메일 관리에서 「권한 다시 연결」로 읽기 권한을 다시 승인해 주세요.',code:'GMAIL_403'};
+  if(status===429)return{error:'Google 요청 한도에 잠시 걸렸습니다. 1~2분 뒤 다시 열어 주세요.',code:'GMAIL_429'};
+  if(error?.message&&/^Google|^메일/.test(String(error.message)))return{error:String(error.message).slice(0,200),code};
+  return{error:'메일을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요. ('+code.slice(0,60)+')',code};
+}
+/** 최고관리자 전용 잠금에서 빼는, 사이트 기능이 쓰는 경로(각 경로가 계정별 권한을 따로 검사한다). */
+export function mailHubSiteFeaturePath(method,pathname){
+  const p=String(pathname||'');
+  if(p===`${MAIL_PREFIX}/oauth/google/callback`)return true;
+  if(p===`${MAIL_PREFIX}/documents`||p.startsWith(`${MAIL_PREFIX}/documents/`))return true;
+  if(method==='GET'&&(p===`${MAIL_PREFIX}/accounts`||p===`${MAIL_PREFIX}/contexts`))return true;
+  if(method==='POST'&&/^\/api\/mail\/control\/accounts\/\d+\/send$/.test(p))return true;
+  return false;
+}
 export async function handleMailControl(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(MAIL_PREFIX)) return null;
@@ -474,6 +500,10 @@ export async function handleMailControl(request, env) {
   // EKODI-MAIL-AGENT-ACCESS-001: 승인 기반 AI 읽기 전용 사용(요청·승인·회수·조회). googleAccessForAccount 가 보관된 Google 비밀값을 스스로 불러온다.
   const agentResponse=await handleMailAgentAccess(request,env,{mailActor,accountAccess});
   if(agentResponse)return agentResponse;
+  // EKODI-MAIL-HUB-ACCESS-001: 메일함·메일 관리·주소록 연결은 최고관리자 전용. 사이트 기능(소식지·전자문서 발송)이 쓰는
+  // 계정 목록 조회·발송·전자문서 경로는 기존 계정별 권한 검사 그대로 둔다.
+  if(url.pathname===`${MAIL_PREFIX}/hub-access`&&request.method==='GET'){const actor=await mailActor(request,env);if(!actor)return json({error:'로그인이 필요합니다.',code:'AUTH_REQUIRED'},401,request);const superAdmin=isMailHubSuperAdmin(actor,env);return json({ok:true,email:actor.email,superAdmin,allowed:superAdmin||!mailHubSuperAdminOnly(env)},200,request)}
+  if(!mailHubSiteFeaturePath(request.method,url.pathname)){const actor=await mailActor(request,env);if(mailHubDenied(actor,env))return json({error:MAIL_HUB_DENIED_MESSAGE,code:MAIL_HUB_DENIED_CODE},403,request)}
   // EKODI-MAIL-GOOGLE-SECRET-MOBILE-001: Worker secret 이 없으면 운영자가 화면에서 저장한 암호화 보관값을 사용.
   env = await withStoredGoogleSecret(env);
 
@@ -617,7 +647,7 @@ export async function handleMailControl(request, env) {
     if(!access.permissions.read)return json({error:'이 계정의 메일을 읽을 권한이 없습니다.',code:'MAIL_READ_FORBIDDEN'},403,request);
     if(access.row.connection_status!=='connected')return json({error:'메일 계정을 먼저 연결해 주세요.',code:'MAIL_ACCOUNT_NOT_CONNECTED'},409,request);
     if(access.row.provider!=='gmail')return json({error:'이 공급자의 실제 읽기 어댑터는 아직 활성화되지 않았습니다.',code:'PROVIDER_ADAPTER_PENDING'},501,request);
-    try{const auth=await googleAccessForAccount(env,env.DB,access.row);if(!hasGoogleReadScope(auth.scopes))return json({error:'Gmail 읽기 권한을 추가로 승인해 주세요.',code:'MAIL_READ_SCOPE_REQUIRED'},409,request);const data=await listGoogleMailMessages(auth.accessToken,{q:url.searchParams.get('q')||'',pageToken:url.searchParams.get('pageToken')||'',maxResults:url.searchParams.get('maxResults')||30});const now=new Date().toISOString();await env.DB.prepare("UPDATE mail_accounts SET last_sync_at=?,last_error='',updated_at=? WHERE id=?").bind(now,now,access.row.id).run();return json({account:{id:Number(access.row.id),emailAddress:access.row.email_address,displayName:access.row.display_name,provider:'gmail'},...data},200,request)}catch(error){console.error('EKODI Mail list',error);await env.DB.prepare('UPDATE mail_accounts SET last_error=?,updated_at=? WHERE id=?').bind(String(error?.code||error?.message||'mail_read_error').slice(0,300),new Date().toISOString(),access.row.id).run();return json({error:'메일을 불러오지 못했습니다.',code:String(error?.code||'MAIL_READ_FAILED')},Number(error?.status)||502,request)}
+    try{const auth=await googleAccessForAccount(env,env.DB,access.row);if(!hasGoogleReadScope(auth.scopes))return json({error:'Gmail 읽기 권한을 추가로 승인해 주세요.',code:'MAIL_READ_SCOPE_REQUIRED'},409,request);const data=await listGoogleMailMessages(auth.accessToken,{q:url.searchParams.get('q')||'',pageToken:url.searchParams.get('pageToken')||'',maxResults:url.searchParams.get('maxResults')||30});const now=new Date().toISOString();await env.DB.prepare("UPDATE mail_accounts SET last_sync_at=?,last_error='',updated_at=? WHERE id=?").bind(now,now,access.row.id).run();return json({account:{id:Number(access.row.id),emailAddress:access.row.email_address,displayName:access.row.display_name,provider:'gmail'},...data},200,request)}catch(error){console.error('EKODI Mail list',error);await env.DB.prepare('UPDATE mail_accounts SET last_error=?,updated_at=? WHERE id=?').bind(String(error?.code||error?.message||'mail_read_error').slice(0,300),new Date().toISOString(),access.row.id).run();return json(mailReadFailure(error),Number(error?.status)>=400&&Number(error?.status)<600?Number(error.status):502,request)}
   }
 
   const messageMatch=url.pathname.match(/^\/api\/mail\/control\/accounts\/(\d+)\/messages\/([A-Za-z0-9_-]+)$/);
