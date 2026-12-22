@@ -1,4 +1,5 @@
 import {chapelPage} from './chapel-261224-page.js';
+import {withChapelLive} from './chapel-261224-room.js';
 import {isSeasonalOperationsPath,seasonalOperationsResponse} from './seasonal-workforce/operations-api.mjs';
 import { isSeasonalPortalPath, seasonalPortalResponse } from './seasonal-workforce/route.mjs';
 import { routeCooperative, cooperativeLocatorGuard } from './cooperative-control.js';
@@ -593,6 +594,9 @@ async function routePlatform(request,env,ctx){
       return legacyPlatformRouter.fetch(request,env,ctx);
     if(host===PUBLIC_HOST&&isFactChatPortalPath(url.pathname))return routeFactChatPortal(request,env);
     if(host===PUBLIC_HOST&&isMeritPath(url.pathname))return routeMerit(request,env);
+    // EKODI-MINUTES-MODULE-001: 회의록은 사이트 관리자 화면(/{사이트}/admin/minutes)뿐이다. /minutes/ 는 최고관리자 공통모듈 화면으로 보낸다.
+    // 협동조합(/jubilee·/open)은 사이트 전체 경로를 가로채므로 그보다 먼저 확인한다.
+    if(host===PUBLIC_HOST&&isMinutesPagePath(url.pathname))return routeMinutesPage(request);
     if(host===PUBLIC_HOST){const cooperative=await routeCooperative(request,env);if(cooperative)return cooperative;}
     const legacySurface=legacySurfaceRedirect(request);if(legacySurface)return legacySurface;
     const legacyStores=legacyStoreGatewayRedirect(request,env);if(legacyStores)return legacyStores;
@@ -622,8 +626,6 @@ async function routePlatform(request,env,ctx){
     // 에코디 4기둥 사역지표(공개, 익명 집계만): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     // 공통 QR 출석체크(EKODI-PRESENCE-QR-001): 회원 체크인·관리자 QR 화면. 출석 데이터는 Presence API가 권한을 검증한다.
     if(host===PUBLIC_HOST&&isCheckinPath(url.pathname))return routeCheckin(request);
-    // EKODI-MINUTES-MODULE-001: 회의록은 사이트 관리자 화면(/{사이트}/admin/minutes)뿐이다. /minutes/ 는 최고관리자 공통모듈 화면으로 보낸다.
-    if(host===PUBLIC_HOST&&isMinutesPagePath(url.pathname))return routeMinutesPage(request);
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
     // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
     if(host===PUBLIC_HOST&&isChurchPreviewPath(url.pathname))return routeChurchPreview(request);
@@ -924,7 +926,7 @@ async function routePlatform(request,env,ctx){
     return legacyResponse;
 }
 
-const ekodiSharedSiteEntry={
+const ekodiSharedSiteEntry=withChapelLive({
   async fetch(request,env,ctx){
     const guard=await enforcePlatformRequestSecurity(request,env);
     if(guard)return applyPlatformSecurityHeaders(guard,request);
@@ -1040,7 +1042,7 @@ const ekodiSharedSiteEntry={
       }
     }
   },
-};
+});
 // FOOTER-TRAFFIC-GUARANTEE (2026-11-29 audit): many routes return before finalize
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.

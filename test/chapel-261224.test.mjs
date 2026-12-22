@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseManuscript,replaceScript,chapel,CHAPEL_RECORD} from '../chapel-261224-api.js';
 import {chapelPage,chapelDeck} from '../chapel-261224-page.js';
+import {ChapelRoom,connectChapelRoom,withChapelLive,CHAPEL_LIVE_PATH} from '../chapel-261224-room.js';
 
+import {withFooterTraffic} from '../footer-traffic-guarantee.js';
+import {withNewsletterLink} from '../newsletter-link-guarantee.js';
+import {withSiteMenuClose} from '../site-menu-close-guarantee.js';
+import {withLinkPreview} from '../link-preview-guarantee.js';
+import {withSiteMemberMenu} from '../site-member-menu-guarantee.js';
 const sample='채플 원고\n\n'+Array.from({length:12},(_,i)=>`${String(i+1).padStart(2,'0')}   ${i}:00   장 ${i+1}\n비공개 내용 ${i+1}\n둘째 줄`).join('\n\n')+'\n\n설교자 참고 자료\n01   0:00   출처';
 const preacher={id:'u',email_confirmed_at:'t',email:'Topmaster.Joseph@gmail.com'};
 // Drive double: drive.file semantics — only what EKODI created, found by record type or id. export adds CRLF like Google.
@@ -18,7 +24,7 @@ function world({down=false}={}){
  };
  const env={R2_BUCKET:{get:async k=>store.has(k)?{json:async()=>JSON.parse(store.get(k))}:null,put:async(k,v)=>{store.set(k,v)}}};
  w.call=async(path,body,headers={authorization:'Bearer x'})=>{
-  const r=await chapel(new Request('https://ekodi.kr/',body===undefined?{headers}:{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body)}),path,env,async()=>{if(w.user instanceof Error)throw w.user;return w.user},w.docs);
+  const r=await chapel(new Request('https://ekodi.kr/',body===undefined?{headers}:{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body)}),path,env,async()=>{if(w.user instanceof Error)throw w.user;return w.user},w.docs,async state=>{if(w.liveDown)throw Error('down');w.pushed=state;return 7});
   return {status:r.status,data:await r.json()};
  };
  return w;
@@ -67,7 +73,7 @@ test('only the preacher accounts open it, and login problems are told apart',asy
 test('public state carries the cursor and slide words only',async()=>{
  const w=world();await w.call('import',{text:sample});await w.call('move',{index:5});
  const r=await w.call('public',undefined,{});
- assert.deepEqual(Object.keys(r.data),['index','rev','deck']);assert.equal(r.data.index,5);assert.deepEqual(r.data.deck,chapelDeck);
+ assert.deepEqual(Object.keys(r.data),['index','rev','qr','deck']);assert.equal(r.data.index,5);assert.deepEqual(r.data.deck,chapelDeck);
  assert.ok(!JSON.stringify(r.data).includes('비공개 내용'));
 });
 test('pages ship no manuscript; the storage route uses the EKODI-created document',async()=>{
@@ -80,4 +86,27 @@ test('pages ship no manuscript; the storage route uses the EKODI-created documen
  const route=readFileSync(new URL('../google-drive-storage-control.js',import.meta.url),'utf8');
  assert.match(route,/chapelDocs\(env\)/);assert.doesNotMatch(route,/'me' in owners/);
  assert.match(CHAPEL_RECORD,/^[a-z0-9-]{8,80}$/);
+});
+
+test('a page turn reaches the live room with public fields only, and a room outage never blocks it',async()=>{
+ const w=world();await w.call('import',{text:sample});
+ const a=await w.call('move',{index:2,qr:true});assert.deepEqual(a.data,{ok:true,viewers:7});
+ assert.deepEqual(Object.keys(w.pushed),['index','rev','qr','deck']);assert.equal(w.pushed.qr,true);assert.ok(!JSON.stringify(w.pushed).includes('비공개 내용'));
+ w.liveDown=true;const b=await w.call('move',{index:3});assert.deepEqual(b.data,{ok:true,viewers:null});assert.equal((await w.call('public',undefined,{})).data.index,3);
+});
+test('live room broadcasts, stays listen-only, and upgrades bypass response-rewriting layers',async()=>{
+ const sent=[],saved=new Map(),ws={send:x=>sent.push(x),close:c=>sent.push(c)};
+ const room=new ChapelRoom({getWebSockets:()=>[ws,{send(){throw Error('gone')}}],storage:{put:async(k,v)=>saved.set(k,v)}});
+ const r=await room.fetch(new Request('https://room/push',{method:'POST',body:JSON.stringify({index:1})}));
+ assert.equal((await r.json()).count,1);assert.equal(sent[0],'{"index":1}');room.webSocketMessage(ws);assert.equal(sent[1],1008);
+ const up=o=>new Request('https://ekodi.kr'+CHAPEL_LIVE_PATH,{headers:{upgrade:'websocket',...(o?{origin:o}:{})}});
+ assert.equal((await connectChapelRoom(new Request('https://ekodi.kr'+CHAPEL_LIVE_PATH),{})).status,426);
+ assert.equal((await connectChapelRoom(up('https://other.example'),{})).status,403);assert.equal((await connectChapelRoom(up(),{})).status,503);
+ const marker={},site=withChapelLive({fetch:async()=>'page',queue:'kept'});
+ assert.equal(await site.fetch(up(),{STORAGE:{fetch:async()=>marker}}),marker);assert.equal(await site.fetch(new Request('https://ekodi.kr/'),{}),'page');assert.equal(site.queue,'kept');
+ // The platform's outer HTML guarantees must hand the 101 upgrade back untouched.
+ const socket={status:101,ok:false,headers:new Headers(),body:null,webSocket:{}},outer=[withFooterTraffic,withNewsletterLink,withSiteMenuClose,withLinkPreview,withSiteMemberMenu].reduce((w,f)=>f(w),site);
+ assert.equal(await outer.fetch(up(),{STORAGE:{fetch:async()=>socket}}),socket);
+ assert.match(readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8'),/const ekodiSharedSiteEntry=withChapelLive\(\{/);
+ assert.match(readFileSync(new URL('../wrangler.storage.toml',import.meta.url),'utf8'),/new_sqlite_classes = \["ChapelRoom"\]/);
 });
