@@ -119,3 +119,11 @@ test('reading view breaks by paragraph, sentence and phrase without changing a w
  assert.equal(out.flat(2).join(' '),text.replace(/\s+/g,' '));assert.deepEqual(readingLines(''),[]);
  assert.ok(!readingLines('표정은 괜찮은지 다시 확인하고 나서야 비로소 웃습니다.')[0][0].some(c=>c.endsWith('확인하고')));
 });
+
+test('print buttons exist only on the preacher page; print view never reaches the public page',async()=>{
+ const host=await chapelPage('/ekodichurch/chapel/261224/presenter/').text(),open=await chapelPage('/ekodichurch/chapel/261224/').text();
+ for(const id of ['printscript','printdeck','paper'])assert.ok(host.includes('id="'+id+'"'));
+ assert.ok(host.includes('html[data-print] body>:not(#paper){display:none!important}'));
+ assert.ok(host.includes('size:A4 landscape')&&host.includes('size:A4 portrait'));
+ assert.ok(!open.includes('id="paper"')&&!open.includes('@media print')&&!open.includes('원고 인쇄'));
+});
