@@ -123,11 +123,13 @@ test('정회원 승인 전에는 회원상태 말고 다른 마이페이지 탭�
   const groupSrc = src.slice(src.indexOf('const MY_GROUP='), src.indexOf('\n', src.indexOf('const MY_GROUP=')));
   const tabLocked = runInNewContext('function budgetYear(){return 2027}\n' + groupSrc + '\n' + lockSrc + ';tabLocked');
   const budget = { key:'my-budget' }, status = { key:'my-member', always:true }, site = { key:'accounting' };
-  assert.equal(tabLocked(budget, { unlocked:false }), true);
-  assert.equal(tabLocked(status, { unlocked:false }), false, '회원상태는 늘 열림');
-  assert.equal(tabLocked(budget, { unlocked:true }), false);
+  assert.equal(tabLocked(budget, { member:false }), true);
+  assert.equal(tabLocked(status, { member:false }), false, '회원상태는 늘 열림');
+  assert.equal(tabLocked(budget, { member:true }), false);
+  // 2026-12-23 회장 지시: 관리자도 마이페이지는 무조건 회원권한 — 최고관리자라도 정회원이 아니면 잠근다.
+  assert.equal(tabLocked(budget, { member:false, superAdmin:true, unlocked:true }), true);
   assert.equal(tabLocked(budget, { error:true }), false, '확인 실패 때는 잠그지 않는다(서버가 각 화면에서 다시 확인)');
-  assert.equal(tabLocked(site, { unlocked:false }), false, '사이트관리 탭은 이 잠금과 무관');
+  assert.equal(tabLocked(site, { member:false }), false, '사이트관리 탭은 이 잠금과 무관');
   assert.match(src, /if\(tabLocked\(item,memberState\)\)\{lockedFrom=item\.label;item=items\.find\(i=>i\.key==='my-member'\)\|\|item\}else lockedFrom='';/);
   assert.match(src, /const \[r,state\]=await Promise\.all\(\[fetch\(ACCESS,/);
 });
