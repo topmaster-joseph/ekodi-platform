@@ -47,7 +47,7 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .danger{color:#e5484d}
 .ct-chips{display:flex;flex-wrap:wrap;gap:6px}
 .ct-chips button{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:999px;padding:4px 10px;font-size:.85rem;cursor:pointer}
-.ct-chips button[aria-pressed="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.ct-chips button[aria-pressed="true"]{background:#1f3c88;border-color:#1f3c88;color:#fff}
 .ct-tools summary{cursor:pointer;font-weight:600}
 .ct-tools hr{border:0;border-top:1px dashed rgba(127,127,127,.4);width:100%;margin:4px 0}
 .ct-repl{max-height:50vh;overflow:auto}
@@ -82,19 +82,21 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 
 /* 밝은 모드: 공통 셸(workspace.css)이 /my 화면 바탕을 남색으로 칠하는데 글자는 진초록이라 PC에서 안 보였다.
  * 주소록은 바탕·글자를 직접 칠한다(어두운 모드 블록이 아래에서 덮어쓴다). */
-html:has(body[data-ekodi-feature="contacts-book"]){background:#f5f7f3!important;color-scheme:light}
-body.my-subpage[data-ekodi-feature="contacts-book"]{background:#f5f7f3!important;color:#17231d!important}
-body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main h1,.ct-main h2,.ct-main strong,.ct-main label,.ct-main li,.ct-main p,.ct-dday){color:#17231d}
-body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{background:#f5f7f3}
-body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{background:#fff;color:#17231d;border-color:rgba(23,35,29,.25)}
-body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button[aria-selected="true"]{background:#1f6feb;border-color:#1f6feb;color:#fff}
+html:has(body[data-ekodi-feature="contacts-book"]){background:#f3f6fb!important;color-scheme:light}
+body.my-subpage[data-ekodi-feature="contacts-book"]{background:#f3f6fb!important;color:#172033!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main h1,.ct-main h2,.ct-main strong,.ct-main label,.ct-main li,.ct-main p,.ct-dday){color:#172033}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{background:#f3f6fb}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{background:#fff;color:#172033;border-color:rgba(23,32,51,.25)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button[aria-selected="true"]{background:#1f3c88;border-color:#1f3c88;color:#fff}
 body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-upcoming li,.ct-list li){background:#fff}
-body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main input,.ct-main select,.ct-main textarea){background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main input,.ct-main select,.ct-main textarea){background:#fff;color:#172033;border:1px solid rgba(23,32,51,.3)}
 /* 편집·축복 창(dialog)도 셸의 color-scheme:dark 를 따라 검게 그려지므로 직접 칠한다. */
-body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor{background:#fff;color:#17231d;color-scheme:light}
-body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(h2,label,legend,p,li,span,b,small){color:#17231d}
-body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(input,select,textarea){background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
-body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor .ghost{background:#fff;color:#17231d;border:1px solid rgba(23,35,29,.3)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor{background:#fff;color:#172033;color-scheme:light}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(h2,label,legend,p,li,span,b,small){color:#172033}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor :is(input,select,textarea){background:#fff;color:#172033;border:1px solid rgba(23,32,51,.3)}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-editor .ghost{background:#fff;color:#172033;border:1px solid rgba(23,32,51,.3)}
+
+body.my-subpage[data-ekodi-feature="contacts-book"] :is(.ct-main,.ct-editor) .primary{background:#1f3c88;border-color:#1f3c88;color:#fff}
 
 /* 어두운 모드: 화면이 직접 어두운 색을 칠해서, 삼성 인터넷 등 휴대폰 브라우저의 강제 어둡게 하기가
  * 밝은 디자인을 뒤집어 어두운 배경 위에 진초록 글자가 남는 문제를 막는다(문자 연결 화면과 같은 방식). */
@@ -131,7 +133,7 @@ body.my-subpage[data-ekodi-feature="contacts-book"] footer{background:#0f1512!im
 
 .ct-subtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 8px}
 .ct-subtabs button{padding:9px 6px;border-radius:999px;border:1px solid #cfd8cf;background:#fff;color:#1d2b22;font-weight:600}
-.ct-subtabs button[aria-selected="true"]{background:#1f3d2b;color:#fff;border-color:#1f3d2b}
+.ct-subtabs button[aria-selected="true"]{background:#1f3c88;color:#fff;border-color:#1f3c88}
 .ct-subtabs b{font-weight:700;margin-left:2px}
 @media (prefers-color-scheme:dark){.ct-subtabs button{background:#1b2320;color:#e6efe8;border-color:#3a4a40}.ct-subtabs button[aria-selected="true"]{background:#7fd3a0;color:#0e1a13;border-color:#7fd3a0}}
 
@@ -205,15 +207,28 @@ body.my-subpage[data-ekodi-feature="contacts-book"] .ct-setup{padding:8px 10px;g
 .ct-bar #groupFilter{flex:1 1 auto;min-width:0;width:auto;box-sizing:border-box;padding:8px 10px}
 
 /* EKODI-MAIL-HUB-UI-001 공통 업무함 머리글 (mail-hub-ui.js 의 MAIL_HUB_CSS 와 동일해야 함) */
-.mhub{width:100%;max-width:var(--mhub-width,1180px);margin:0 auto;box-sizing:border-box;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:#fff;border:1px solid #e3e8f0;border-top:0;border-radius:0 0 14px 14px;font-family:Inter,Pretendard,"Noto Sans KR",system-ui,sans-serif;color:#172033}
+:root{--mhub-width:1180px}header.mhub-head{display:block!important;position:sticky!important;top:0!important;z-index:20;width:auto!important;max-width:none!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}.mhub-head+:is([data-ekodi-user-header-spacer],[data-ekodi-mobile-header-spacer]){display:none!important}.mhub,.mhub-page{width:min(var(--mhub-width),calc(100% - 24px))!important;max-width:none!important;margin-inline:auto!important;box-sizing:border-box}
+.mhub{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-block:0;padding:8px 14px;background:#fff;border:1px solid #e3e8f0;border-top:0;border-radius:0 0 14px 14px;font-family:Inter,Pretendard,"Noto Sans KR",system-ui,sans-serif;color:#172033}
 .mhub-brand{font-size:16px;font-weight:800;color:#14306e!important;text-decoration:none;white-space:nowrap}
-.mhub-tabs{display:flex;gap:4px;background:#e7edf8;border-radius:12px;padding:4px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
-.mhub-tabs a{flex:1 1 auto;text-align:center;white-space:nowrap;text-decoration:none;color:#334155!important;font-size:14px;font-weight:700;padding:8px 12px;border-radius:9px}
+.mhub-tabs{display:flex;gap:4px;background:#e7edf8;border-radius:12px;padding:4px;flex:1 1 420px;min-width:0}
+.mhub-tabs a{flex:1 1 auto;display:flex;align-items:center;justify-content:center;text-align:center;word-break:keep-all;line-height:1.2;text-decoration:none;color:#334155!important;font-size:14px;font-weight:700;padding:8px 10px;border-radius:9px}
 .mhub-tabs a[aria-current="page"]{background:#fff;color:#14306e!important;box-shadow:0 1px 3px rgba(20,48,110,.14)}
-.mhub .switch{margin-left:auto}.mhub-me{font-size:12px;color:#5b6577;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.mhub-account{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:13px;min-width:0}
+.mhub-account a{display:inline-flex!important;align-items:center;min-height:32px!important;padding:0!important;margin:0!important;border:0!important;background:none!important;color:#334155!important;text-decoration:none;font-weight:600;white-space:nowrap}.mhub-account a:hover{text-decoration:underline}
+.mhub-me{font-size:13px;color:#5b6577;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.mhub a:focus-visible{outline:3px solid #6386d9;outline-offset:2px}
 .mhub-gate{max-width:560px;margin:48px auto;padding:28px 24px;background:#fff;border:1px solid #e3e8f0;border-radius:16px;text-align:center;color:#172033;font-family:Inter,Pretendard,"Noto Sans KR",system-ui,sans-serif}
 .mhub-gate h2{margin:0 0 8px;font-size:20px;color:#14306e}.mhub-gate p{margin:0 0 18px;color:#5b6577;line-height:1.6;font-size:14px}
 .mhub-gate a{display:inline-block;background:#1f3c88;color:#fff!important;text-decoration:none;border-radius:10px;padding:11px 18px;font-weight:700}
-@media(max-width:640px){.mhub{padding:8px 10px;gap:6px;border-radius:0 0 12px 12px}.mhub-brand{font-size:14px}.mhub-tabs{order:3;flex-basis:100%}.mhub-tabs a{font-size:13px;padding:8px 6px}.mhub-me{display:none}}
+@media(max-width:1020px){.mhub-tabs{order:3;flex-basis:100%}}
+@media(max-width:640px){header.mhub-head{position:static!important}.mhub,.mhub-page{width:calc(100% - 16px)!important}.mhub{padding:8px;border-radius:0 0 12px 12px}.mhub-brand{font-size:14px}.mhub-tabs{gap:2px;padding:3px}.mhub-tabs a{font-size:12.5px;padding:8px 3px;flex:1 1 0}.mhub-account{gap:9px;font-size:12px}.mhub-me{display:none}}
 /* /EKODI-MAIL-HUB-UI-001 */
-.ct-main>.mhub{border-top:1px solid #e3e8f0;border-radius:14px}
+/* EKODI-MAIL-HUB-UI-002: 메일함·메일 관리와 같은 머리글 하나만(My EKODI 상단 메뉴는 「마이페이지」로), 같은 폭·같은 색. */
+body.my-subpage[data-ekodi-feature="contacts-book"] > header.topbar{display:none!important}
+body.my-subpage[data-ekodi-feature="contacts-book"]{--my-header-height:0px;padding-top:0!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main{padding-inline:0!important}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-main > :is(section,nav,div,p){width:100%!important;max-width:none!important;margin-inline:0!important;box-sizing:border-box}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{position:static}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-panel{scroll-margin-top:100vh}
+@media(min-width:900px){body.my-subpage[data-ekodi-feature="contacts-book"] .ct-list{grid-template-columns:repeat(2,minmax(0,1fr))}body.my-subpage[data-ekodi-feature="contacts-book"] #cmdForm{max-width:760px}}
+

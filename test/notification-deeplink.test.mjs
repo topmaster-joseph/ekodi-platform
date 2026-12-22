@@ -50,12 +50,13 @@ test('mail page fits a phone screen and follows the platform theme', async () =>
   const res = mailUserPage();
   const html = typeof res === 'string' ? res : await res.text();
   // 2026-12-22: 휴대폰에서 1060px로 넓어져 축소되고, 다크 테마에서 탭·제목이 흰 바탕 흰 글씨로 사라지던 문제.
-  assert.match(html, /grid-template-columns:390px minmax\(0,1fr\)/);
+  assert.match(html, /grid-template-columns:minmax\(260px,360px\) minmax\(0,1fr\)/);
   assert.match(html, /grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(html, /main\.app>section\.panel[^{]*\{margin-inline:0/);
+  assert.match(html, /main\.app>section\.panel[^{]*\{margin:0/);
   // 2026-12-23: 메일 관리 화면과 같은 밝은 남색 팔레트로 통일(공통 업무함 머리글).
   assert.match(html, /#tabs \.tab\{[^}]*color:#172033/);
   assert.match(html, /<nav class="mhub"[^>]*data-mhub-active="inbox"/);
   assert.doesNotMatch(html, /\.panel\{background:#fff/);
-  assert.match(html, /scrollIntoView/);
+  // 2026-12-23: 휴대폰은 스크롤 대신 목록 ↔ 내용 화면 전환.
+  assert.match(html, /main\.app\[data-view=detail\] \.list-panel\{display:none/);
 });
