@@ -10,7 +10,8 @@ export function adminEmbedAllowed(request) {
   return EMBED_PATHS.includes(path) || /^\/admin\/[a-z]+\/[a-z0-9-]+$/.test(path);
 }
 export function allowSameOriginFrame(response) {
-  if (!response || response.status !== 200 || !/text\/html/i.test(response.headers.get('content-type') || '')) return response;
+  // 권한 안내 화면(401·403)도 빈칸 대신 그대로 보이게 한다. 이동 응답(3xx)은 건드리지 않는다.
+  if (!response || (response.status >= 300 && response.status < 400) || !/text\/html|application\/json/i.test(response.headers.get('content-type') || '')) return response;
   const next = new Response(response.body, response);
   const csp = next.headers.get('content-security-policy') || '';
   next.headers.set('content-security-policy', /frame-ancestors/i.test(csp) ? csp.replace(/frame-ancestors[^;,]*/gi, "frame-ancestors 'self'") : [csp, "frame-ancestors 'self'"].filter(Boolean).join('; '));
