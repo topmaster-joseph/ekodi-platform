@@ -112,18 +112,42 @@ export async function bulletinChurchWeeklyPublication(env,date,{fetcher=globalTh
 // Durable system publications on the already authorized Church board only.
 // No HTTP write route is added. Incoming human POST/PATCH/DELETE still require
 // an authenticated *board-local* editor/owner; anonymous writes remain forbidden.
+// Every public board read calls this, so the settled case must stay cheap: one read-only query tells which
+// weeks still need work. (Before 2026-12-23 each read ran ~60 sequential queries and took over 9 seconds.)
+async function churchNewsState(DB,boardId){
+  try{
+    const rows=await DB.prepare(`SELECT p.author_person_id AS author,p.body,p.status,s.last_published_body AS tracked,
+        EXISTS(SELECT 1 FROM ekodi_board_post_categories pc
+          WHERE pc.board_id=p.board_id AND pc.post_id=p.id AND pc.category_id='notice') AS categorized
+      FROM ekodi_board_posts p LEFT JOIN ekodi_board_auto_news_sources s
+        ON s.board_id=p.board_id AND s.source_key=substr(p.author_person_id,8)
+      WHERE p.board_id=? AND p.author_person_id GLOB 'system:church-weekly-news:*'`).bind(boardId).all();
+    return new Map((rows.results||[]).map(row=>[row.author,row]));
+  }catch{return null;} // First run (tables not there yet) or a failed read: take the full, idempotent path.
+}
+function churchNewsNeedsWork(state,item){
+  const row=state.get(CHURCH_NEWS_PUBLISHER+':'+item.sourceKey);
+  if(!row)return true;
+  if(row.status!=='published')return false; // a human deletion is final
+  if(!Number(row.categorized))return true;
+  if(row.tracked===null||row.tracked===undefined)return row.body===item.body;
+  return row.tracked!==item.body&&row.body===row.tracked;
+}
 export async function syncApprovedChurchWeeklyNotices(env,instance,at=new Date(),options={}){
   if(instance?.site_id!=='ekodichurch'||instance.status!=='active'||!env?.DB?.prepare)return {published:0,updated:0};
   const publications=[...approvedChurchWeeklyPublications(at)];
   const DB=env.DB;
+  const state=await churchNewsState(DB,instance.board_id);
   for(const day of (String(env.CHURCH_BULLETIN_AUTO||'').toLowerCase()==='off'?[]:automaticChurchNewsSundays(at))){
-    const exists=await DB.prepare(`SELECT id FROM ekodi_board_posts WHERE board_id=? AND author_person_id=? LIMIT 1`)
+    const exists=state?state.has(CHURCH_NEWS_PUBLISHER+':'+day):await DB.prepare(`SELECT id FROM ekodi_board_posts WHERE board_id=? AND author_person_id=? LIMIT 1`)
       .bind(instance.board_id,CHURCH_NEWS_PUBLISHER+':'+day).first().catch(()=>null);
     if(exists)continue;
     const item=await bulletinChurchWeeklyPublication(env,day,options).catch(()=>null);
     if(item)publications.push(item);
   }
   if(!publications.length)return {published:0,updated:0};
+  const pending=state?publications.filter(item=>churchNewsNeedsWork(state,item)):publications;
+  if(!pending.length)return {published:0,updated:0,weeks:publications.length};
   await DB.batch([
     DB.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_ekodi_board_church_weekly_news
       ON ekodi_board_posts(board_id,author_person_id)
@@ -143,7 +167,7 @@ export async function syncApprovedChurchWeeklyNotices(env,instance,at=new Date()
     (board_id,category_id,name,sort_order,status,created_at,updated_at)
     VALUES (?,'notice','공지사항',10,'active',?,?)`).bind(boardId,stamp,stamp).run();
   let published=0,updated=0;
-  for(const item of publications){
+  for(const item of pending){
     const sourceKey='church-weekly-news:'+item.sourceKey;
     const author=CHURCH_NEWS_PUBLISHER+':'+item.sourceKey;
     const old=await DB.prepare(`SELECT id,body,status FROM ekodi_board_posts
