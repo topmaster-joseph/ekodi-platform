@@ -21,13 +21,15 @@ export default {
       const page=readingPath==='/villages'||readingPath==='/villages/';
       const detail=/^\/villages\/dorim3\/?$/.test(readingPath);
       const admin=/^\/villages\/dorim3\/admin\/?$/.test(readingPath);
-      const asset=/^\/villages\/(?:app\.js|styles\.css)$/.test(readingPath);
-      if(!page&&!detail&&!admin&&!asset)return withHeaders(new Response(null,{status:404,headers:{'cache-control':'no-store'}}));
-      const target=new URL(page?'/villages/':detail?'/villages/dorim3/':admin?'/villages/dorim3/admin/':readingPath,url);
+      const my=/^\/villages\/dorim3\/my\/?$/.test(readingPath);
+      const asset=/^\/villages\/(?:app\.js|my\.js|styles\.css)$/.test(readingPath);
+      if(!page&&!detail&&!admin&&!my&&!asset)return withHeaders(new Response(null,{status:404,headers:{'cache-control':'no-store'}}));
+      const target=new URL(page?'/villages/':detail?'/villages/dorim3/':admin?'/villages/dorim3/admin/':my?'/villages/dorim3/my/':readingPath,url);
       target.search=url.search;
       const response=withHeaders(await env.ASSETS.fetch(new Request(target,request)));
-      if(request.method==='HEAD')return new Response(null,{status:response.status,headers:response.headers});
+      if(request.method==='HEAD'){const h=new Headers(response.headers);if(admin||my){h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store')}return new Response(null,{status:response.status,headers:h})}
       if(detail&&response.ok){const h=new Headers(response.headers);h.set('x-ekodi-village','dorim3');return injectEkodiShell(new Response(response.body,{status:response.status,headers:h}),'community')}
+      if(my){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-my','content-preparation-only');return injectEkodiShell(new Response(response.body,{status:response.status,headers:h}),'community')}
       if(admin){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-admin','preparation-only');const content=await response.text();h.delete('content-length');h.delete('content-encoding');h.delete('etag');return injectEkodiShell(new Response(content.replace('<!--VILLAGE-READINESS-->',villageReadinessMarkup()),{status:response.status,headers:h}),'community')}
       return page?injectEkodiShell(response,'community'):response;
     }
