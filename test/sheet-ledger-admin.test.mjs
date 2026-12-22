@@ -144,6 +144,7 @@ test('site admin hub lists ledger and roster as flat menus beside 소식', async
   const media = siteAdminHubMenu('ekodi-church', { role: 'church_media' });
   assert.ok(!(media?.groups || []).flatMap(g => g.items).some(i => i.key === 'ledger' || i.key === 'roster'));
   const hub = readFileSync(new URL('../shell/site-admin-hub.js', import.meta.url), 'utf8');
-  assert.match(hub, /SITE-ADMIN-HUB-FLAT-001/);
+  // SITE-ADMIN-HUB-CATEGORY-001 (2026-12-23): 분류명 → 세부 탭 → 아래 내용(FLAT-001 대체).
+  assert.match(hub, /SITE-ADMIN-HUB-CATEGORY-001/);
   assert.match(hub, /itemBar\.hidden=true/);
 });
