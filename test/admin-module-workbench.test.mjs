@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { MODULE_VIEWS, LEGACY_SECTION_FUNCTION, shortModuleName, sitesForView, visibleModules } from '../admin-module-workbench.js';
+import { ADMIN_MENU_REGISTRY, ADMIN_MENUS } from '../admin-menu-registry.js';
+import { siteAdminCatalog } from '../site-chrome-runtime.js';
+import { adminEmbedAllowed, withAdminEmbed } from '../admin-embed-policy.js';
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const source = read('common-services-admin.js');
+const groups = [...source.split('const MODULE_FUNCTIONS=Object.freeze([')[1].split(']);')[0].matchAll(/\{id:'([^']+)',label:'([^']+)',modules:\[([^\]]+)\]/g)].map((m) => ({ id: m[1], label: m[2], modules: [...m[3].matchAll(/'([^']+)'/g)].map((v) => v[1]) }));
+
+test('every function tab opens at least one module and every view belongs to a registered module', () => {
+  assert.equal(groups.length, 8);
+  for (const g of groups) assert.ok(visibleModules(g).length, g.id);
+  const ids = new Set(groups.flatMap((g) => g.modules));
+  for (const id of Object.keys(MODULE_VIEWS)) assert.ok(ids.has(id), id);
+  for (const fn of Object.values(LEGACY_SECTION_FUNCTION)) assert.ok(groups.some((g) => g.id === fn), fn);
+});
+test('admin views point at real admin sections and may be embedded; site views exist on a real site menu', () => {
+  const sections = new Set(ADMIN_MENU_REGISTRY.map((m) => m.id));
+  const catalog = siteAdminCatalog({ tenants: ['ekodi-church', 'ekodi-biz', 'mnubiz'].map((slug) => ({ slug, name: slug, status: 'active' })) });
+  for (const [id, view] of Object.entries(MODULE_VIEWS)) {
+    if (view.kind === 'page') {
+      if (view.href.startsWith('/admin/')) assert.ok(sections.has(view.href.split('/')[3].split('?')[0]), id);
+      assert.equal(adminEmbedAllowed(new Request('https://ekodi.kr' + view.href)), true, id);
+    }
+    if (view.kind === 'pages') for (const [, href] of view.pages) assert.equal(adminEmbedAllowed(new Request('https://ekodi.kr' + href)), true, href);
+    if (view.kind === 'site') assert.ok(sitesForView(catalog.sites, view.keys).length, id);
+  }
+});
+test('names are short, and the menu draws its own tabs instead of a second strip', () => {
+  assert.equal(shortModuleName('회의록 모듈 AI'), '회의록'); assert.equal(shortModuleName('외부 API 연동 엔진'), '외부 API'); assert.equal(shortModuleName('OpenAI 연동'), 'OpenAI');
+  assert.equal(ADMIN_MENUS.find((m) => m.id === 'engines').ownTabs, true);
+  assert.match(read('admin-sidebar.js'), /activeMenu\?\.menu\?\.ownTabs \? \[\]/);
+});
+test('embedding stays closed except for listed screens, with the marker, on ekodi.kr, for ekodi.kr itself', async () => {
+  const entry = withAdminEmbed({ fetch: async () => new Response('<p>x', { headers: { 'content-type': 'text/html', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'self'" } }) });
+  const get = (url, init) => entry.fetch(new Request(url, init));
+  const open = await get('https://ekodi.kr/admin/services/points?embed=admin');
+  assert.equal(open.headers.get('content-security-policy'), "default-src 'self'; frame-ancestors 'self'; base-uri 'self'"); assert.equal(open.headers.get('x-frame-options'), 'SAMEORIGIN');
+  for (const url of ['https://ekodi.kr/admin/services/points', 'https://ekodi.kr/admin/?embed=admin', 'https://ekodi.kr/auth/?embed=admin', 'https://ekodi.kr/pay/?embed=admin', 'https://other.kr/admin/services/points?embed=admin'])
+    assert.equal((await get(url)).headers.get('x-frame-options'), 'DENY', url);
+});
+test('super admins open every site: an unregistered site falls back only for a server-confirmed platform admin', () => {
+  const page = read('workspace-admin-page.js');
+  assert.match(page, /if\(list\.some\(row=>row\?\.platform_admin_active===true\)\)return\{tenantId:''/);
+  const session = read('admin-site-session.js');
+  assert.match(session, /session\.token\(\)/); assert.match(session, /RESTORE_WAIT_MS/); assert.match(session, /window\.top !== window\.self/);
+});

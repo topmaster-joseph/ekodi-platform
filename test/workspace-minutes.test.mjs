@@ -122,6 +122,7 @@ test('page: one screen per site admin path, /minutes/ hands off to the super-adm
   const page = routeMinutesPage(new Request('https://ekodi.kr/jubilee/admin/minutes?embed=my'));
   assert.equal(page.status, 200); assert.match(page.headers.get('x-robots-tag'), /noindex/); assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'self'/);
   assert.match(await page.text(), /data-site="jubilee-distribution"/);
+  assert.equal(page.headers.get('x-ekodi-newsletter-embed'), 'v1');
   assert.doesNotMatch(MINUTES_APP_JS, /innerHTML/);
   assert.notDeepEqual(defaultMeetingTypes('church'), defaultMeetingTypes('jubilee'));
   assert.equal(cleanMinutes({ meetingOn: '2026-02-31' }).meetingOn, '');

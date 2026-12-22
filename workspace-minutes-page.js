@@ -113,6 +113,7 @@ export function routeMinutesPage(request) {
   if (url.pathname === `${PREFIX}/app.js`) return send(MINUTES_APP_JS, 'text/javascript; charset=utf-8', { 'cache-control': 'public, max-age=300' });
   if (url.pathname === `${PREFIX}/app.css`) return send(MINUTES_CSS, 'text/css; charset=utf-8', { 'cache-control': 'public, max-age=300' });
   const site = minutesSiteFromPath(url.pathname);
-  if (site) return send(minutesPageHtml(site), 'text/html; charset=utf-8', { 'content-security-policy': CSP, 'x-frame-options': 'SAMEORIGIN' });
+  // 소식지 링크 자동 삽입 제외: 회의록 버튼 줄에 관계없는 링크가 끼지 않게 한다.
+  if (site) return send(minutesPageHtml(site), 'text/html; charset=utf-8', { 'content-security-policy': CSP, 'x-frame-options': 'SAMEORIGIN', 'x-ekodi-newsletter-embed': 'v1' });
   return new Response(null, { status: 302, headers: { location: 'https://ekodi.kr/admin/services/engine-common?service=minutes', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow, noarchive' } });
 }

@@ -239,7 +239,9 @@ const moduleImportVersions = new Map([
   ['admin-menu-layout.js', ['admin-menu-registry.js', 'admin-sidebar.js', 'admin-menu-runtime.js', 'admin-site-chrome.js']],
   ['admin-menu-registry.js', ['admin-service-handoffs.js', 'admin-design-engine.js', 'admin-site-function-hub.js', 'admin-access-matrix.js', 'admin-menu-search.js', 'platform-maturity-admin.js', 'admin-menu-templates.js', 'admin-governance-policy.js']],
   ['admin-service-handoffs.js', ['admin-service-catalog.js']],
-  ['admin-site-function-hub.js', ['admin-site-functions.js']],
+  ['admin-site-function-hub.js', ['admin-site-functions.js', 'admin-site-session.js']],
+  ['common-services-admin.js', ['admin-module-workbench.js']],
+  ['admin-module-workbench.js', ['admin-site-functions.js', 'admin-site-session.js']],
   ['admin-sidebar.js', ['admin-menu-registry.js']],
   ['admin-menu-runtime.js', ['admin-menu-registry.js', 'ekodibiz-admin-registry.js']],
 ]);

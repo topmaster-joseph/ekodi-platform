@@ -170,5 +170,18 @@
 .common-minutes-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #dbe3ea}
 .common-minutes-row span{display:grid}.common-minutes-row b{color:#142536}.common-minutes-row small{color:#5b6f82}.common-minutes-row a{color:#1d4ed8}
 .common-minutes-row button{min-width:64px;min-height:36px;border-radius:8px;border:1px solid #b9c6d2;background:#fff;color:#33485c;font:inherit;font-weight:700;cursor:pointer}
-.common-minutes-row button[aria-checked="true"]{background:#0f766e;border-color:#0f766e;color:#fff}
+#commonServicesPanel#commonServicesPanel .common-minutes-row button[aria-checked="true"]{background:#0f766e!important;border-color:#0f766e!important;color:#fff!important}
 @media(max-width:760px){.common-minutes-table{grid-template-columns:1fr}}
+
+/* ADMIN-MODULE-WORKBENCH-001: 기능 탭 → 모듈 탭 → 실제 화면 */
+.common-services-panel:not(.module-workbench-mode)>.mwb{display:none}
+.common-services-panel.module-workbench-mode>:not(.mwb){display:none!important}
+.common-services-panel.module-workbench-mode{gap:0;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;max-width:none!important}
+.mwb{display:grid;gap:0;text-align:left}.mwb-top,.mwb-sub{display:flex;flex-wrap:wrap;gap:6px}
+.mwb-top{padding:0 0 8px}.mwb-sub{padding:8px;background:#e9eff5;border-radius:0 10px 10px 10px}
+#commonServicesPanel#commonServicesPanel .mwb-top button,#commonServicesPanel#commonServicesPanel .mwb-sub button{width:auto!important;min-height:38px!important;padding:6px 13px!important;border-radius:9px!important;border:1px solid #c3cfdb!important;background:#fff!important;color:#24384b!important;font:inherit!important;font-size:15px!important;font-weight:600!important;white-space:nowrap!important;cursor:pointer!important}
+#commonServicesPanel#commonServicesPanel .mwb-top button[aria-selected="true"]{background:#16283a!important;border-color:#16283a!important;color:#fff!important}#commonServicesPanel#commonServicesPanel .mwb-sub button[aria-selected="true"]{background:#0f766e!important;border-color:#0f766e!important;color:#fff!important}
+.mwb button:focus-visible,.mwb select:focus-visible{outline:3px solid #0f766e66;outline-offset:1px}
+.mwb-site{padding:10px 0 0;font-weight:700;color:#24384b}.mwb-site select{min-height:38px;max-width:100%;margin-left:4px;padding:5px 10px;border-radius:9px;border:1px solid #9fb0c0;background:#fff;color:#16283a;font:inherit}
+.mwb-note{margin:10px 0 0;color:#4d6276}.mwb-own{padding-top:12px}.mwb-frame{display:block;width:100%;height:520px;margin-top:10px;border:0;background:#fff}.mwb-frame[hidden]{display:none}.mwb-frame.loading{visibility:hidden}
+@media(max-width:760px){.mwb-top,.mwb-sub{gap:5px}#commonServicesPanel#commonServicesPanel .mwb-top button,#commonServicesPanel#commonServicesPanel .mwb-sub button{padding:5px 10px!important;font-size:14px!important;min-height:36px!important}.mwb-sub{padding:6px}}

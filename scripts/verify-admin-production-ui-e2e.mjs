@@ -9,7 +9,8 @@ import { adminMenuOrder, getAdminMenuForSection, getAdminMenuGroupForSection, ge
 const ADMIN_URL = process.env.ADMIN_URL || 'https://ekodi.kr/admin/';
 const SYNTHETIC_TOKEN = 'ekodi-production-ui-e2e';
 const SYNTHETIC_EMAIL = 'production-ui-e2e@local.invalid';
-const menuIds = adminMenuOrder();
+// ownTabs menus (공통모듈 AI) draw their own tabs: only the menu itself is a left-navigation target.
+const menuIds = adminMenuOrder().filter(id => { const menu = getAdminMenuForSection(id); return !menu?.ownTabs || menu.sections[0] === id; });
 const menus = menuIds.map(id => [id, getAdminMenuGroupForSection(id)]);
 const workAreas = [...new Set(menus.map(([, group]) => group))];
 const artifactsDir = path.resolve('artifacts/admin-production-ui-e2e');
@@ -764,26 +765,31 @@ for (const [id, group] of menus) {
   }
 
   if (id === 'engine-all') {
-    // ENGINE_CATALOG_STYLE_E2E: a non-empty DOM is not enough; CSS must load
-    // on nested admin URLs, and compact cards must remain readable on mobile.
+    // ADMIN-MODULE-WORKBENCH-001: function tabs -> module tabs -> the real screen, with no status list.
+    // ENGINE_CATALOG_STYLE_E2E: a non-empty DOM is not enough; CSS must load on nested admin URLs.
     const expectedStylePath = '/common-services-admin.css';
-    await page.waitForFunction(expected => {
-      const style = document.querySelector('link[data-ekodi-common-services-style]');
-      return style && new URL(style.href).pathname === expected
-        && Boolean(style.sheet)
-        && getComputedStyle(document.querySelector('.common-services-summary')).display === 'grid'
-        && getComputedStyle(document.querySelector('.common-service-card')).display === 'grid';
-    }, expectedStylePath, { timeout: 15000 });
-    const desktop = await page.evaluate(() => ({
-      link: new URL(document.querySelector('link[data-ekodi-common-services-style]').href).pathname,
-      summary: getComputedStyle(document.querySelector('.common-services-summary')).display,
-      list: getComputedStyle(document.querySelector('.common-services-list-head')).display,
-      detailHidden: document.querySelector('#commonServiceDetail')?.hidden === true,
-      summaryCount: document.querySelectorAll('.common-services-summary article').length,
-    }));
-    if (desktop.link !== expectedStylePath || desktop.summary !== 'grid' || desktop.list !== 'grid' || !desktop.detailHidden || desktop.summaryCount !== 3) {
-      throw new Error('ENGINE_CATALOG_STYLE_E2E desktop failed: ' + JSON.stringify(desktop));
-    }
+    const readWorkbench = () => page.evaluate(() => {
+      const root = document.querySelector('.mwb');
+      const shown = node => Boolean(node && getComputedStyle(node).display !== 'none' && node.getBoundingClientRect().height > 0);
+      const tabs = [...document.querySelectorAll('.mwb-top button,.mwb-sub button')];
+      return {
+        link: new URL(document.querySelector('link[data-ekodi-common-services-style]').href).pathname,
+        top: document.querySelectorAll('.mwb-top button').length,
+        topSelected: document.querySelectorAll('.mwb-top button[aria-selected="true"]').length,
+        sub: document.querySelectorAll('.mwb-sub button').length,
+        subSelected: document.querySelectorAll('.mwb-sub button[aria-selected="true"]').length,
+        display: root ? getComputedStyle(root.querySelector('.mwb-top')).display : '',
+        statusListShown: shown(document.querySelector('.common-services-summary')) || shown(document.querySelector('.common-services-list-wrap')),
+        stripShown: shown(document.querySelector('.admin-work-strip')),
+        clipped: tabs.filter(tab => tab.getBoundingClientRect().right > innerWidth + 2 || tab.scrollWidth > tab.clientWidth + 2).length,
+      };
+    });
+    const assertWorkbench = (state, profile) => {
+      if (state.link !== expectedStylePath || state.display !== 'flex' || state.top < 6 || state.topSelected !== 1 || state.sub < 1
+          || state.subSelected !== 1 || state.statusListShown || state.stripShown || state.clipped) throw new Error(`ENGINE_CATALOG_STYLE_E2E ${profile} failed: ${JSON.stringify(state)}`);
+    };
+    await page.waitForFunction(() => { const root = document.querySelector('.mwb .mwb-top'); return root && getComputedStyle(root).display === 'flex'; }, null, { timeout: 15000 });
+    assertWorkbench(await readWorkbench(), 'desktop');
     await page.setViewportSize({ width: 390, height: 844 });
     try {
       // A desktop-to-mobile resize can leave the navigation drawer covering the
@@ -800,37 +806,15 @@ for (const [id, group] of menus) {
           && (!scrim || scrim.hidden)
           && (style?.visibility === 'hidden' || (drawerRect && drawerRect.right <= 2));
       }, null, { timeout: 5000 });
-      const mobile = await page.evaluate(() => {
-        const list = document.querySelector('.common-services-list-wrap');
-        const card = document.querySelector('.common-service-card');
-        return {
-          cardDisplay: card ? getComputedStyle(card).display : '',
-          headerDisplay: getComputedStyle(document.querySelector('.common-services-list-head')).display,
-          summaryDisplay: getComputedStyle(document.querySelector('.common-services-summary')).display,
-          scrollExcess: list ? Math.round(list.scrollWidth - list.clientWidth) : -1,
-          cardLeft: card ? Math.round(card.getBoundingClientRect().left) : -1,
-          cardRight: card ? Math.round(card.getBoundingClientRect().right) : -1,
-          viewportWidth: window.innerWidth,
-          sidebarOpen: Boolean(document.querySelector('.sidebar')?.classList.contains('open')),
-          drawerVisibility: getComputedStyle(document.querySelector('.sidebar')).visibility,
-          cardUnobscured: (() => {
-            if (!card) return false;
-            const rect = card.getBoundingClientRect();
-            const x = Math.round((rect.left + rect.right) / 2);
-            const y = Math.round((rect.top + rect.bottom) / 2);
-            const top = document.elementFromPoint(x,y);
-            return Boolean(top && (top===card || card.contains(top)));
-          })(),
-          srOnlyHidden: (() => {const note=card?.querySelector('.sr-only');const style=note&&getComputedStyle(note);return Boolean(note&&style?.position==='absolute'&&note.getBoundingClientRect().width<=1)})(),
-        };
-      });
-      if (mobile.cardDisplay !== 'grid' || mobile.headerDisplay !== 'none' || mobile.summaryDisplay !== 'grid'
-          || mobile.scrollExcess > 2 || mobile.sidebarOpen || mobile.cardLeft < -2
-          || mobile.cardRight > mobile.viewportWidth + 2 || !mobile.srOnlyHidden
-          || mobile.drawerVisibility !== 'hidden' || !mobile.cardUnobscured) {
-        throw new Error('ENGINE_CATALOG_STYLE_E2E mobile failed: ' + JSON.stringify(mobile));
-      }
-      console.log('[PROD-E2E] engine-all: stylesheet and compact desktop/mobile layout verified');
+      const mobile = { ...await readWorkbench(), ...await page.evaluate(() => {
+        const tab = document.querySelector('.mwb-top button'), rect = tab.getBoundingClientRect();
+        const x = Math.round((rect.left + rect.right) / 2), y = Math.round((rect.top + rect.bottom) / 2);
+        const hit = document.elementFromPoint(x,y);
+        return { drawerVisibility: getComputedStyle(document.querySelector('.sidebar')).visibility, cardUnobscured: Boolean(hit && (hit === tab || tab.contains(hit))) };
+      }) };
+      assertWorkbench(mobile, 'mobile');
+      if (mobile.drawerVisibility !== 'hidden' || !mobile.cardUnobscured) throw new Error('ENGINE_CATALOG_STYLE_E2E mobile failed: ' + JSON.stringify(mobile));
+      console.log('[PROD-E2E] engine-all: function tabs, module tabs and desktop/mobile layout verified');
       await page.screenshot({ path:path.join(artifactsDir,'menu-engine-all-mobile.png'),fullPage:false });
     } finally {
       await page.setViewportSize({ width: 1440, height: 1000 });

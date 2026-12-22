@@ -1,4 +1,5 @@
 import './ai-commons-admin.js';
+import { mountModuleWorkbench, LEGACY_SECTION_FUNCTION, MODULE_VIEWS } from './admin-module-workbench.js';
 (() => {
 'use strict';
 const SECTION='common-services';
@@ -304,7 +305,26 @@ function renderDetail(){
   detail.innerHTML='<div class="common-service-detail-top"><strong>엔진 상세</strong><button id="commonServiceDetailClose" type="button" class="secondary">닫기</button></div>'+(service.id==='ai'?aiDetail(service):service.id==='journal'?journalDetail():genericDetail(service))+moduleBoundary(service);
   bindDetail();
 }
-function render(){syncCategory();renderHeader();renderSummary();renderGrid();renderDetail();window.dispatchEvent(new CustomEvent('ekodi-common-services-rendered',{detail:{service:state.selected,category:state.category}}))}
+// ADMIN-MODULE-WORKBENCH-001: 「공통모듈 AI」는 기능 탭 → 모듈 탭 → 실제 화면. 점검 목록은 service-modules 주소에서만 보인다.
+let workbench=null;
+function minutesConsole(){return '<section class="common-minutes-sites"><h4>사이트별 사용</h4><div id="commonMinutesSites" aria-live="polite"></div></section>'}
+function meetConsole(){return '<div class="common-detail-actions"><button type="button" id="commonMeetRefresh" class="secondary">새로고침</button><p id="commonMeetOverview" aria-live="polite">조회 전</p></div><div class="common-minutes-table">'+[['에코디교회','church'],['에코디선교회','mission'],['에코디비즈','ekodibiz'],['에코디연구소','ekodilab'],['청계면상인회','cgma']].map(([name,slug])=>'<div class="common-minutes-row"><span><b>'+esc(name)+'</b></span><a href="/meet/'+slug+'/" target="_blank" rel="noopener">회의실 열기 ↗</a></div>').join('')+'</div>'}
+function renderOwnModule(id,box){
+  if(id==='journal'){box.innerHTML='<div id="journalEditorialSlot"></div>';import('./journal-editorial-admin.js').then(module=>module.mountJournalEditor(box.querySelector('#journalEditorialSlot'),{getToken:token})).catch(()=>{box.textContent='원고 편집 도구를 불러오지 못했습니다.'});return}
+  if(id==='minutes'){box.innerHTML=minutesConsole();state.minutes=null;void loadMinutesSites();return}
+  if(id==='meet'){box.innerHTML=meetConsole();box.querySelector('#commonMeetRefresh').addEventListener('click',loadMeetOverview);void loadMeetOverview()}
+}
+function renderWorkbench(){
+  const host=panel();if(!host)return;const on=state.category!=='service-modules'&&!isJournalRoute();
+  host.classList.toggle('module-workbench-mode',on);if(!on)return;
+  const section=String(window.EKODIAdminPanels?.current?.()||'engine-all');
+  const requested=new URLSearchParams(location.search).get(SERVICE_PARAM)||(section==='journal'?'journal':'');
+  const fallback=MODULE_FUNCTIONS.find(group=>group.id===(LEGACY_SECTION_FUNCTION[section]||'identity'))?.modules.find(id=>Object.hasOwn(MODULE_VIEWS,id));
+  const target=Object.hasOwn(MODULE_VIEWS,requested)?requested:fallback;
+  if(!workbench)workbench=mountModuleWorkbench(host,{functions:MODULE_FUNCTIONS,services:SERVICES,selected:target,onSelect:id=>{state.selected=id;syncServiceUrl(id)},renderOwn:renderOwnModule});
+  else workbench.select(target);
+}
+function render(){syncCategory();if(state.category!=='service-modules'&&!isJournalRoute()){renderWorkbench();window.dispatchEvent(new CustomEvent('ekodi-common-services-rendered',{detail:{service:state.selected,category:state.category}}));return}renderWorkbench();renderHeader();renderSummary();renderGrid();renderDetail();window.dispatchEvent(new CustomEvent('ekodi-common-services-rendered',{detail:{service:state.selected,category:state.category}}))}
 // A navigation or reload cancels in-flight fetches with "TypeError: Failed to fetch";
 // that is expected page teardown, not an AI runtime fault, so it must not be logged as one.
 let pageUnloading=false;
@@ -317,7 +337,7 @@ async function runAiTask(){const title=$('#commonAiTitle')?.value.trim()||'';con
 async function approveTask(id){try{await common(`ai/tasks/${encodeURIComponent(id)}/approve`,{method:'POST'});await refreshAi()}catch(error){alert(`승인 실패: ${error.message}`)}}
 async function pairNode(){const output=$('#commonAiPairCode');state.pairGrant=null;if(output)output.textContent='연결코드 발급 중';try{const data=await common('ai/nodes/pair',{method:'POST',body:'{}'});const code=String(data.code||'');const expiry=Date.parse(String(data.expiresAt||''));if(!/^[A-HJ-NP-Z2-9]{10}$/.test(code)||!Number.isFinite(expiry)||expiry<=Date.now()||expiry>Date.now()+15*60*1000)throw new Error('invalid_pairing_response');const grant={code,expiresAt:expiry};state.pairGrant=grant;await refreshAi();setTimeout(()=>{if(state.pairGrant!==grant)return;state.pairGrant=null;const status=$('#commonAiPairCode');if(status)status.textContent='연결코드가 만료됐습니다. 새 코드를 발급하세요.'},Math.max(0,expiry-Date.now()));}catch(error){state.pairGrant=null;const status=$('#commonAiPairCode');if(status)status.textContent=`연결코드 발급 실패: ${error.message}`}}
 function mount(){if(!installPanel())return null;state.selected=selectedFromUrl();state.detailOpen=Boolean(new URLSearchParams(location.search).get(SERVICE_PARAM))||isJournalRoute();render();return panel()}
-function activate(section=window.EKODIAdminPanels?.current?.()){const mounted=mount();if(!mounted)return null;mounted.hidden=false;mounted.classList.remove('hidden-panel');mounted.dataset.adminListLayout='single';state.selected=selectedFromUrl();state.detailOpen=state.detailOpen||Boolean(new URLSearchParams(location.search).get(SERVICE_PARAM))||isJournalRoute();syncCategory(section);render();if(!state.busy)void refresh();return mounted}
+function activate(section=window.EKODIAdminPanels?.current?.()){const mounted=mount();if(!mounted)return null;mounted.hidden=false;mounted.classList.remove('hidden-panel');mounted.dataset.adminListLayout='single';state.selected=selectedFromUrl();state.detailOpen=state.detailOpen||Boolean(new URLSearchParams(location.search).get(SERVICE_PARAM))||isJournalRoute();syncCategory(section);render();if(!state.busy&&(state.category==='service-modules'||isJournalRoute()))void refresh();return mounted}
 window.addEventListener('ekodi-admin-section-changed',event=>{const section=String(event.detail?.section||'');if(section===SECTION||ENGINE_SECTION_FILTER[section]){state.category=ENGINE_SECTION_FILTER[section]||'all';syncCategory();render()}});
 mount();
 window.EKODICommonServicesAdmin=Object.freeze({mount,activate,refresh:()=>refresh(true),category:()=>state.category});

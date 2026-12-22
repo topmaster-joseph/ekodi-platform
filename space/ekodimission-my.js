@@ -23,7 +23,7 @@
   subs.forEach(b=>b.addEventListener('click',()=>{
     selectSub(b.dataset.mySub);
     const next=new URL(location.href);
-    if(b.dataset.mySub==='word')next.searchParams.delete('tab');else next.searchParams.set('tab',b.dataset.mySub);
+    next.searchParams.set('tab',b.dataset.mySub);
     history.replaceState(history.state,'',next.pathname+next.search+next.hash);
   }));
   // Old and header links that name a 토요모임·방송 sub-menu.
@@ -31,7 +31,7 @@
   function visible(name){const b=tabs.find(t=>t.dataset.myTab===name);return !!b&&!b.hidden}
   function select(name,{scroll=false,updateUrl=false}={}){
     if(SUB_ALIASES[name]){selectSub(SUB_ALIASES[name]);name='saturday';}
-    if(!kinds.has(name)||!visible(name))name='saturday';
+    if(!kinds.has(name)||!visible(name))name='notices'; // 첫 화면은 공지사항(2026-12-23 소유자 지시)
     for(const b of tabs){
       const on=b.dataset.myTab===name;
       b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
@@ -41,7 +41,7 @@
     if(updateUrl){
       const next=new URL(location.href);
       const sub=subs.find(x=>x.getAttribute('aria-selected')==='true')?.dataset.mySub||'word';
-      if(name==='saturday'&&sub==='word')next.searchParams.delete('tab');else next.searchParams.set('tab',name==='saturday'?sub:name);
+      if(name==='notices')next.searchParams.delete('tab');else next.searchParams.set('tab',name==='saturday'?sub:name);
       history.replaceState(history.state,'',next.pathname+next.search+next.hash);
     }
     if(scroll&&tabBar){
@@ -59,7 +59,7 @@
   });
 
   // 머리글 메뉴: 마이페이지에서는 다른 페이지로 나가지 않고 해당 탭으로 바꿉니다.
-  const HEADER_TABS=[[/\/ekodimission\/devotion/,'devotion'],[/\/ekodimission\/live/,'live'],[/#notices|#schedule|\/history|\/activities|\/community|\/participate/,'community'],[/\/ekodimission\/?$|#saturday/,'saturday']];
+  const HEADER_TABS=[[/\/ekodimission\/devotion/,'devotion'],[/\/ekodimission\/live/,'live'],[/#notices/,'notices'],[/#schedule|\/history|\/activities|\/community|\/participate/,'community'],[/\/ekodimission\/?$|#saturday/,'saturday']];
   document.addEventListener('click',e=>{
     const a=e.target.closest?.('a[href]');
     if(!a||!header||!header.contains(a)||a.closest('.mission-brand')||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
@@ -82,16 +82,51 @@
     return list.filter((v,i,a)=>v&&a.indexOf(v)===i);
   }
   function label(account){const raw=String(account||'');return /^identity\+/i.test(raw)?'연결 계정':raw}
+  // 공지사항: 선교회 게시판의 공식 공지를 읽기 전용으로 보인다. 등록·수정은 「사이트관리」와 선교회 홈에서만 한다.
+  let authRun=0;
+  const noticeRoot=root.querySelector('[data-my-notices]');
+  const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n};
+  function noticeMessage(text,action){const p=node('p','my-notice-empty',text);if(action)p.append(' ',action);noticeRoot.replaceChildren(p)}
+  function noticeRetry(){
+    const b=node('button','my-notice-retry','다시 불러오기');b.type='button';
+    b.addEventListener('click',()=>{noticeMessage('공지사항을 불러오는 중입니다.');void refreshAuth()});
+    noticeMessage('공지사항을 불러오지 못했습니다.',b);
+  }
+  async function loadNotices(bearer,slow){
+    const mine=authRun;
+    if(!bearer){
+      if(slow)return noticeRetry();
+      const a=node('a','','로그인하기');a.href=login.getAttribute('href');
+      return noticeMessage('공지사항은 로그인한 뒤 볼 수 있습니다.',a);
+    }
+    try{
+      const r=await fetch('/ekodimission/board/api/posts?category=mission-notice',{headers:{authorization:'Bearer '+bearer,accept:'application/json'},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(9000)});
+      if(!r.ok)throw new Error(String(r.status));
+      const d=await r.json();if(mine!==authRun)return;
+      if(!Array.isArray(d.items))throw new Error('invalid_feed');
+      const posts=d.items.filter(p=>p?.categoryId==='mission-notice').sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,5);
+      if(!posts.length)return noticeMessage('등록된 공지사항이 없습니다.');
+      noticeRoot.replaceChildren(...posts.map((p,i)=>{
+        const box=node('details','my-notice'),head=node('summary'),at=new Date(p.createdAt||'');box.open=i===0;
+        const day=Number.isNaN(at.getTime())?'':new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(at);
+        head.append(node('strong','',p.title),node('time','',day.replaceAll('-','.')));
+        box.append(head,node('p','my-notice-text',String(p.body||'').trim()||'내용이 없습니다.'));
+        return box;
+      }));
+    }catch{if(mine===authRun)noticeRetry()}
+  }
   async function refreshAuth(){
-    let me=null,slow=false;
+    const mine=++authRun;let me=null,slow=false,bearer='';
     for(const token of tokens()){
       try{
         const r=await fetch('/ekodimission/board/api/me',{headers:{authorization:'Bearer '+token,accept:'application/json'},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
         if(!r.ok){if(r.status>=500)slow=true;continue}
-        const d=await r.json();if(d.authenticated===true){me=d;break}
+        const d=await r.json();if(d.authenticated===true){me=d;bearer=token;break}
       }catch{slow=true}
     }
+    if(mine!==authRun)return;
     canManage=me?.manage===true;
+    void loadNotices(bearer,slow);
     const prepSub=subs.find(t=>t.dataset.mySub==='prep');
     // MYPAGE-MEMBER-ONLY-001 (2026-12-20): 모임준비실(편집·검토)은 마이페이지가 아니라 「사이트관리 › 토요모임 · 모임준비실」에서만 연다.
     if(prepSub)prepSub.hidden=true;
@@ -106,7 +141,7 @@
     }
     select(new URL(location.href).searchParams.get('tab')||currentTab());
   }
-  function currentTab(){return tabs.find(t=>t.getAttribute('aria-selected')==='true')?.dataset.myTab||'saturday'}
+  function currentTab(){return tabs.find(t=>t.getAttribute('aria-selected')==='true')?.dataset.myTab||'notices'}
 
   // 이번 주 토요모임 요약과 라이브 버튼(모임 10분 전~2시간 30분 후에만 활성)
   const liveLinks=[...root.querySelectorAll('[data-my-live]')];
@@ -167,12 +202,12 @@
     const d=e.detail||{};if(!adminTab||(d.subject&&d.subject!=='ekodimission'))return;
     const on=Number(d.count||0)>0||d.platformAdmin===true;
     adminTab.hidden=!on;
-    if(!on){if(adminTab.getAttribute('aria-selected')==='true')select('saturday');return;}
+    if(!on){if(adminTab.getAttribute('aria-selected')==='true')select('notices');return;}
     if(new URL(location.href).searchParams.get('tab')==='admin')select('admin');
   });
   setInterval(paintLive,30e3);
   window.addEventListener('ekodi:mission-auth-changed',()=>void refreshAuth());
-  select(new URL(location.href).searchParams.get('tab')||'saturday');
+  select(new URL(location.href).searchParams.get('tab')||'notices');
   paintLive();
   void refreshAuth();
   void loadMeeting();
