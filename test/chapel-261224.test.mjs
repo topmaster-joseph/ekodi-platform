@@ -1,34 +1,83 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {changes,project,chapel} from '../chapel-261224-api.js';
-import {chapelPage} from '../chapel-261224-page.js';
-const row={heading:'01   0:00   시작',script:'비공개 내용',range:{startIndex:100,endIndex:106},note:'01   0:00   시작\n비공개 내용\n\n출처',nid:'private_note',fields:[{id:'words_0a',value:'공개 제목'}]};
-test('notes and document content track one another, retaining sources',()=>{
- const diff=changes(row,{script:'수정 내용',fields:['공개 제목']});
- assert.deepEqual(diff.docs[0].deleteContentRange.range,row.range);
- assert.equal(diff.slides[1].insertText.objectId,row.nid);
- assert.equal(diff.slides[1].insertText.text,'01   0:00   시작\n수정 내용\n\n출처');
- assert.deepEqual(project([row]),[['공개 제목']]);
+import {readFileSync} from 'node:fs';
+import {parseManuscript,replaceScript,chapel,CHAPEL_RECORD} from '../chapel-261224-api.js';
+import {chapelPage,chapelDeck} from '../chapel-261224-page.js';
+
+const sample='채플 원고\n\n'+Array.from({length:12},(_,i)=>`${String(i+1).padStart(2,'0')}   ${i}:00   장 ${i+1}\n비공개 내용 ${i+1}\n둘째 줄`).join('\n\n')+'\n\n설교자 참고 자료\n01   0:00   출처';
+const preacher={id:'u',email_confirmed_at:'t',email:'Topmaster.Joseph@gmail.com'};
+// Drive double: drive.file semantics — only what EKODI created, found by record type or id. export adds CRLF like Google.
+function world({down=false}={}){
+ const store=new Map(),w={store,down,doc:null,writes:0,user:preacher};
+ const up=()=>{if(w.down)throw Error('CANONICAL_STORAGE_DOC_EXPORT_403')};
+ const out=()=>({id:'doc_12345678',text:'\uFEFF'+w.doc.replace(/\n/g,'\r\n')});
+ w.docs={
+  read:async id=>{up();if(!w.doc||id!=='doc_12345678')throw Error('CANONICAL_STORAGE_DOC_PROVENANCE_MISMATCH');return out()},
+  ensure:async text=>{up();if(w.doc===null){if(!text)throw Error('CANONICAL_STORAGE_DOC_NOT_CREATED');w.doc=text}return out()},
+  write:async(id,text)=>{up();w.writes++;w.doc=text},
+ };
+ const env={R2_BUCKET:{get:async k=>store.has(k)?{json:async()=>JSON.parse(store.get(k))}:null,put:async(k,v)=>{store.set(k,v)}}};
+ w.call=async(path,body,headers={authorization:'Bearer x'})=>{
+  const r=await chapel(new Request('https://ekodi.kr/',body===undefined?{headers}:{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body)}),path,env,async()=>{if(w.user instanceof Error)throw w.user;return w.user},w.docs);
+  return {status:r.status,data:await r.json()};
+ };
+ return w;
+}
+
+test('manuscript parses into twelve ordered parts and keeps the reference appendix out of them',()=>{
+ const p=parseManuscript(sample.replace(/\n/g,'\r\n').replace(/   /g,'\u00a0  '));
+ assert.equal(p.rows.length,12);assert.equal(p.rows[11].script,'비공개 내용 12\n둘째 줄');assert.match(p.text,/출처$/);
+ assert.equal(parseManuscript(sample.replace(/^07.*$/m,'')),null);assert.equal(parseManuscript(''),null);
+ const next=parseManuscript(replaceScript(p,3,'고친 글'));
+ assert.equal(next.rows[3].script,'고친 글');assert.deepEqual(next.rows.filter((_,i)=>i!==3).map(r=>r.script),p.rows.filter((_,i)=>i!==3).map(r=>r.script));assert.match(next.text,/출처$/);
+ for(const bad of ['','  ','05   1:00   끼어든 장','설교자 참고 자료'])assert.equal(replaceScript(p,3,bad),null);
 });
-test('slide-only mutation targets text and leaves document and photo alone',()=>{
- const diff=changes(row,{script:row.script,fields:['새 제목']});
- assert.equal(diff.docs.length,0);assert.equal(diff.slides.length,2);
- assert.equal(diff.slides[1].insertText.objectId,'words_0a');
- assert.throws(()=>changes(row,{script:'',fields:['']}));
+test('one import creates the EKODI document; Google edits and web edits then follow each other',async()=>{
+ const w=world();
+ assert.deepEqual((await w.call('open',{index:0})).data,{needsImport:true,code:''});
+ assert.equal((await w.call('import',{text:'짧은 글'})).data.code,'CHAPEL_FORMAT');
+ const a=await w.call('import',{text:sample});assert.equal(a.data.source,'google');assert.equal(a.data.rows.length,12);assert.match(a.data.docUrl,/doc_12345678/);
+ w.doc=w.doc.replace('비공개 내용 2','구글에서 고침');
+ const b=await w.call('open',{index:0});assert.equal(b.data.rows[1].script,'구글에서 고침\n둘째 줄');
+ assert.equal((await w.call('save',{index:0,rev:a.data.rev,script:'x',fields:a.data.rows[0].fields})).status,409);
+ const fields=['새 제목',...b.data.rows[0].fields.slice(1)];
+ const c=await w.call('save',{index:0,rev:b.data.rev,script:'웹에서 고침',fields});
+ assert.equal(c.status,200);assert.equal(c.data.source,'google');assert.match(w.doc,/웹에서 고침/);assert.match(w.doc,/구글에서 고침/);assert.match(w.doc,/출처$/);
+ assert.equal((await w.call('save',{index:0,rev:c.data.rev,script:'웹에서 고침',fields:['']})).data.code,'CHAPEL_FIELDS');
+ const d=await w.call('import',{text:sample});assert.equal(d.data.rows[0].script,'비공개 내용 1\n둘째 줄');
 });
-test('private state requires actor, and page renders script without embedded notes',async()=>{
- const r=await chapel(new Request('https://ekodi.kr/'),'open',{},()=>{throw Error()});
- assert.equal(r.status,401);
+test('a Google outage never blocks the sermon, and the web copy is written back afterwards',async()=>{
+ const w=world({down:true});
+ const first=await w.call('open',{index:0});assert.equal(first.data.needsImport,true);assert.equal(first.data.code,'CANONICAL_STORAGE_DOC_EXPORT_403');
+ const a=await w.call('import',{text:sample});assert.equal(a.status,200);assert.equal(a.data.source,'copy');
+ const s=await w.call('save',{index:4,rev:a.data.rev,script:'밤에 고침',fields:a.data.rows[4].fields});assert.equal(s.data.source,'copy');
+ w.down=false;const b=await w.call('open',{index:0});assert.equal(b.data.source,'google');assert.match(w.doc,/밤에 고침/);
+ w.down=true;const c=await w.call('open',{index:0});assert.equal(c.data.source,'copy');assert.equal(c.data.rows[4].script,'밤에 고침');
+ w.down=false;w.doc='구조가 깨진 문서';const d=await w.call('open',{index:0});assert.equal(d.data.code,'CHAPEL_DOC_FORMAT');assert.equal(d.data.rows.length,12);assert.equal(w.doc,'구조가 깨진 문서');
+});
+test('only the preacher accounts open it, and login problems are told apart',async()=>{
+ const w=world();
+ assert.equal((await w.call('open',{index:0},{})).status,401);
+ w.user=Object.assign(Error(),{status:401});assert.equal((await w.call('open',{index:0})).data.code,'LOGIN_REQUIRED');
+ w.user=Object.assign(Error(),{status:500});assert.equal((await w.call('open',{index:0})).status,503);
+ for(const u of [{...preacher,email:'other@ekodi.kr'},{...preacher,email_confirmed_at:null}]){w.user=u;assert.equal((await w.call('import',{text:sample})).status,403)}
+ assert.equal(w.store.size,0);
+ w.user={...preacher,email:'joseph@ekodi.kr'};assert.equal((await w.call('move',{index:3})).status,200);assert.equal((await w.call('move',{index:12})).status,400);
+});
+test('public state carries the cursor and slide words only',async()=>{
+ const w=world();await w.call('import',{text:sample});await w.call('move',{index:5});
+ const r=await w.call('public',undefined,{});
+ assert.deepEqual(Object.keys(r.data),['index','rev','deck']);assert.equal(r.data.index,5);assert.deepEqual(r.data.deck,chapelDeck);
+ assert.ok(!JSON.stringify(r.data).includes('비공개 내용'));
+});
+test('pages ship no manuscript; the storage route uses the EKODI-created document',async()=>{
  for(const suffix of ['','presenter/']){
   const html=await chapelPage('/ekodichurch/chapel/261224/'+suffix).text();
-  assert.ok(!html.includes('비공개 내용'));
-  assert.equal(html.includes('id="script"'),!!suffix);
+  assert.equal(html.includes('id="script"'),!!suffix);assert.equal(html.includes('id="import"'),!!suffix);
   new Function(html.split('<script>')[1].split('</script>')[0]);
  }
  assert.equal(chapelPage('/ekodichurch/'),null);
-});
-test('anonymous presentation projects cursor and deck only',async()=>{
- const env={R2_BUCKET:{get:async k=>({json:async()=>k.endsWith('deck')?project([row]):{index:3,rev:8,private:'hidden'}})}};
- const r=await chapel(new Request('https://ekodi.kr/'),'public',env);
- assert.deepEqual(await r.json(),{index:3,rev:8,deck:[['공개 제목']]});
+ const route=readFileSync(new URL('../google-drive-storage-control.js',import.meta.url),'utf8');
+ assert.match(route,/chapelDocs\(env\)/);assert.doesNotMatch(route,/'me' in owners/);
+ assert.match(CHAPEL_RECORD,/^[a-z0-9-]{8,80}$/);
 });

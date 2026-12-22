@@ -40,6 +40,18 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
 .my-top .my-top-tab{justify-content:center;min-height:52px;font-size:17px;border-radius:14px;padding:0 10px;white-space:nowrap}
 @media(max-width:560px){.my-top .my-top-tab{min-height:48px;font-size:15px;padding:0 4px}}
 @media(max-width:560px){.my-top-tab{font-size:14px;padding:0 12px;min-height:38px}.my-tab{font-size:13px;padding:0 10px;min-height:32px}.my-wrap{width:calc(100% - 10px)}}
+/* 2026-12-23 회의록·회원 안내 탭(마이페이지 안 로컬 화면) */
+.my-min h2{font-size:1.15rem;margin:0 0 4px}.my-min-note{font-size:13px;color:#5b6b65;margin:2px 0 10px}.my-min-empty{color:#5b6b65;padding:12px 0}
+.my-min-card{border:1px solid #e6ece9;border-radius:12px;padding:12px 14px;margin:0 0 8px;background:#fff}
+.my-min-card header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#5b6b65}.my-min-card h3{font-size:1.02rem;margin:4px 0}
+.my-min-card ul,.my-min-card ol{margin:4px 0 0;padding-left:20px;line-height:1.7}.my-min-summary{margin:2px 0 6px}.my-min-label{display:block;font-size:13px;margin:8px 0 2px}
+.my-min-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.my-min-list{display:grid;gap:6px;margin-bottom:10px}.my-min-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:1px solid #dfe6e2;border-radius:12px;background:#fff;font:inherit;color:#143f35;cursor:pointer}
+.my-min-editor{border-top:1px dashed #cfdcd6;padding-top:10px;margin-top:6px}.my-min-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.my-min-field{display:grid;gap:3px;margin:0 0 8px;font-size:13px;font-weight:800;color:#143f35}.my-min-field input,.my-min-field select,.my-min-field textarea,.my-min-decision input,.my-min-decision select{font:inherit;font-weight:400;padding:8px 10px;border:1px solid #cfdcd6;border-radius:10px;width:100%;box-sizing:border-box}
+.my-min-decision{display:grid;grid-template-columns:1fr 90px auto;gap:6px;margin:0 0 6px}.my-min-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.my-min-primary{background:#143f35;color:#fff;border-color:#143f35}.my-min-msg{font-size:13px;color:#143f35;min-height:1em}
+@media(max-width:560px){.my-min-row{grid-template-columns:1fr auto}.my-min-row>span:first-child{grid-column:1/-1;font-size:12px}.my-min-decision{grid-template-columns:1fr 80px}.my-min-decision button{grid-column:1/-1}}
 [hidden]{display:none!important}
 </style></head>
 <body class="cgma-user-page">
@@ -76,6 +88,7 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
       <div class="my-top" id="topTabs" role="tablist" aria-label="마이페이지 구분" data-ekodi-site-mypage-native="cgma"></div>
       <nav class="my-tabs" id="tabs" aria-label="마이페이지 메뉴"></nav>
       <article class="my-card" id="bylawsPanel" aria-label="상인회 정관" aria-live="polite" style="padding:16px;line-height:1.75;overflow-wrap:anywhere" hidden></article>
+      <section class="my-card" id="localPanel" aria-live="polite" hidden></section>
       <div class="my-frame" id="frameBox" hidden><iframe id="view" title="상인회 메뉴 화면" loading="eager"></iframe></div>
     </section>
     <section class="my-card" id="error" hidden><h1>메뉴를 불러오지 못했습니다</h1><p id="errorText"></p><a class="my-btn" href="/cgma/my/">다시 시도</a></section>

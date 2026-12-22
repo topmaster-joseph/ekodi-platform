@@ -1,10 +1,12 @@
 import {chapel} from './chapel-261224-api.js';
+import {chapelDocs} from './chapel-261224-docs.js';
 import { handleSheetLedgerAdmin, SHEET_LEDGER_PATH } from './sheet-ledger-admin.js';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
 import { handleCgmaAccounting, CGMA_ACCOUNTING_PATH } from './cgma-accounting-control.js';
 import { handleCgmaCheckin, CGMA_CHECKIN_PATH } from './cgma-checkin-api.js';
+import { handleCgmaMinutes, CGMA_MINUTES_PATH } from './cgma-minutes-api.js';
 
 const BASE = '/api/control/storage/google';
 const REDIRECT_URI = 'https://drive.ekodi.kr/api/control/storage/google/callback';
@@ -839,11 +841,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
   if(url.pathname.startsWith(chapelBase)){
     return chapel(request,url.pathname.slice(chapelBase.length),env,
       ()=>cheonggyeSupabaseJson('/auth/v1/user',cheonggyeBearerToken(request),env),
-      async()=>{
-        const {access}=await cheonggyeAccess(env);
-        const query=new URLSearchParams({q:"trashed=false and 'me' in owners and name contains '261224 목포정명여고 성탄 채플'",fields:'files(id,ownedByMe,owners(emailAddress))',pageSize:'100'});
-        return {access,find:async()=> (await driveFetch(access,'/files?'+query)).files};
-      });
+      chapelDocs(env));
   }
   // 에코디교회·에코디선교회 원장(후원·재정 공개원장, 교인·회원명부) — 원본 구글시트를 사이트 관리자가 웹에서 등록·수정·삭제.
   if (url.pathname.startsWith(`${BASE}${SHEET_LEDGER_PATH}/`)) {
@@ -860,6 +858,13 @@ export async function handleGoogleDriveStorageControl(request, env) {
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
       // 원본 구글시트 동기화: 정회원 명단과 같은 에코디 기본 Google 연결로 읽고 쓴다.
       sheetsAccess:async workerEnv => (await cheonggyeAccess(workerEnv)).access,
+    });
+  }
+  // 청계면상인회 회의록(2026-12-23): 임원 공동 작성·회장 승인, 승인된 결정 사항만 정회원 마이페이지 「회의록」 탭에 공개.
+  if (url.pathname === `${BASE}${CGMA_MINUTES_PATH}` || url.pathname.startsWith(`${BASE}${CGMA_MINUTES_PATH}/`)) {
+    return handleCgmaMinutes(request, env, {
+      base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
+      workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
     });
   }
   // 청계면상인회 행사 현장 출석체크(QR): 공개 출석은 명단과 대조만 하고, 관리는 상인회 관리자 세션으로.
