@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "policyId": "EKODI-ADMIN-FIRST-PATH-HEADROOM-001",
+  "status": "active",
+  "title": "Admin first-path asset budgets (single source of truth)",
+  "note": "관리자 첫 경로 자산 예산의 단일 출처. 전에는 같은 숫자가 scripts/admin-performance-postbuild.mjs 와 .github/workflows/deploy-admin-true-lazy.yml 두 군데에 있어, 한쪽만 고치면 빌드는 통과하고 배포 레인이 막혔다. 두 곳 모두 이 파일을 읽는다.",
+  "unit": "bytes",
+  "counts": "원본 바이트. 첫 경로 JS 는 압축하지 않으므로 주석 한 줄, 공백 하나까지 더해진다. CSS 주석은 postbuild 가 제거한 뒤 센다.",
+  "warnHeadroomBytes": 300,
+  "budgets": {
+    "handoff": 9000,
+    "compact": 5000,
+    "menu": 10000,
+    "demand": 14100,
+    "firstPathJs": 45800,
+    "baseCss": 16000,
+    "compactCss": 26000,
+    "firstPathCss": 40000
+  },
+  "history": [
+    {
+      "at": "2026-12-23",
+      "firstPathJs": 45800,
+      "previous": 44500,
+      "reason": "한도 44500B 에 main 이 44486B 로 여유 14B 였다. 그 포화가 관리자 고침을 JS 상태 처리 대신 CSS 고정 타이머로 몰았다(ADMIN-LOGIN-REVEAL-001). 이 변경이 808B 를 쓰고 나머지는 다시 일할 여유로 남긴다. 원본 기준 +2.9%.",
+      "raisedBy": "ai/claude/admin-boot-reveal-001"
+    }
+  ]
+}
