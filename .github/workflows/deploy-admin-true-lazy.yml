@@ -4,6 +4,7 @@ on:
   pull_request:
     paths: &admin_contract_paths
       - '.github/workflows/deploy-admin-true-lazy.yml'
+      - 'config/admin-first-path-budget.json'
       - 'package.json'
       - 'admin-*.html'
       - 'admin-*.css'
@@ -92,12 +93,17 @@ jobs:
             first_path=$((handoff_bytes + $(wc -c < dist/admin-authenticated-shell.js) + compact_bytes + menu_bytes + demand_bytes))
             css_bytes=$(( $(wc -c < dist/admin-shell.css) + $(wc -c < dist/admin-compact.css) ))
             echo "Admin budgets: version=$version handoff=$handoff_bytes compact=$compact_bytes menu=$menu_bytes demand=$demand_bytes first-js=$first_path first-css=$css_bytes"
-            test "$handoff_bytes" -le 9000
-            test "$compact_bytes" -le 5000
-            test "$menu_bytes" -le 10000
-            test "$demand_bytes" -le 14100
-            test "$first_path" -le 44500
-            test "$css_bytes" -le 40000
+            # EKODI-ADMIN-FIRST-PATH-HEADROOM-001: 예산은 config/admin-first-path-budget.json
+            # 한 곳에만 있다. 전에는 이 숫자들이 postbuild 와 여기 두 군데에 있어, 한쪽만
+            # 고치면 빌드는 통과하고 이 레인이 막혔다.
+            budgets=$(node -p "JSON.stringify(require('./config/admin-first-path-budget.json').budgets)")
+            limit(){ node -p "JSON.parse(process.argv[1]).$1" "$budgets"; }
+            test "$handoff_bytes" -le "$(limit handoff)"
+            test "$compact_bytes" -le "$(limit compact)"
+            test "$menu_bytes" -le "$(limit menu)"
+            test "$demand_bytes" -le "$(limit demand)"
+            test "$first_path" -le "$(limit firstPathJs)"
+            test "$css_bytes" -le "$(limit firstPathCss)"
           } 2>&1 | tee runtime-contract-output.txt
 
       - name: Preserve runtime contract diagnostics

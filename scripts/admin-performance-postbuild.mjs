@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { copyFile, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+// EKODI-ADMIN-FIRST-PATH-HEADROOM-001: 예산의 단일 출처. 배포 레인도 같은 파일을 읽는다.
+const adminBudgetPolicy = JSON.parse(await readFile(new URL('../config/admin-first-path-budget.json', import.meta.url), 'utf8'));
+const adminBudgets = adminBudgetPolicy.budgets;
+
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const path = `${dist}admin-shell.html`;
@@ -278,25 +282,21 @@ const firstCssBytes = baseCssBytes + compactCssBytes;
 if (html.includes('control-center.js"></script>')) throw new Error('Legacy control-center.js leaked into admin first path');
 if (html.includes('control-center-ops.css') || html.includes('admin-finance.css')) throw new Error('Operational CSS leaked into admin first path');
 if (!html.includes(`/admin/admin-shell.css?v=${assetVersion}`) || !html.includes(`/admin/admin-central-handoff.js?v=${assetVersion}`)) throw new Error('Versioned first-path assets missing');
-if (bytes.handoff > 9000) throw new Error(`Admin handoff budget exceeded: ${bytes.handoff} bytes`);
-if (bytes.compact > 5000) throw new Error(`Compact shell budget exceeded: ${bytes.compact} bytes`);
-if (bytes.menu > 10000) throw new Error(`Menu layout budget exceeded: ${bytes.menu} bytes`);
-if (bytes.demand > 14100) throw new Error(`Demand loader budget exceeded: ${bytes.demand} bytes`);
-// EKODI-ADMIN-FIRST-PATH-HEADROOM-001
-// 이 예산은 원본 바이트를 센다. 첫 경로 JS 는 압축하지 않으므로 주석 한 줄, 공백 하나까지
-// 그대로 더해진다 — 위에서 CSS 주석은 제거되는 것과 다르다. 2026-12-23 기준 main 은
-// 44486B 로 한도 44500B 에 14B 만 남아 있었고, 그 포화가 관리자 고침을 JS 상태 처리 대신
-// CSS 꼼수(고정 타이머)로 몰았다. ADMIN-LOGIN-REVEAL-001 과 EKODI-ADMIN-BOOT-BUDGET-001 이
-// 808B 를 쓰고, 나머지는 다시 일할 수 있는 여유로 남긴다. 원본 기준 +2.9%, main 에서 관측된
-// 3.34:1 압축을 적용하면 전송 기준 약 +0.4KB 로 추정된다(추정치이며 실측 아님).
-const FIRST_PATH_JS_BUDGET = 45800;
-const FIRST_PATH_JS_WARN_AT = 300;
+if (bytes.handoff > adminBudgets.handoff) throw new Error(`Admin handoff budget exceeded: ${bytes.handoff} bytes`);
+if (bytes.compact > adminBudgets.compact) throw new Error(`Compact shell budget exceeded: ${bytes.compact} bytes`);
+if (bytes.menu > adminBudgets.menu) throw new Error(`Menu layout budget exceeded: ${bytes.menu} bytes`);
+if (bytes.demand > adminBudgets.demand) throw new Error(`Demand loader budget exceeded: ${bytes.demand} bytes`);
+// EKODI-ADMIN-FIRST-PATH-HEADROOM-001: 예산 숫자는 config/admin-first-path-budget.json 한 곳에만
+// 있다. 전에는 같은 숫자가 이 파일과 deploy-admin-true-lazy.yml 두 군데에 있어, 한쪽만 고치면
+// 빌드는 통과하고 배포 레인이 막혔다. 근거와 이력도 그 파일이 들고 있다(여기 주석은 예산에 들어간다).
+const FIRST_PATH_JS_BUDGET = adminBudgets.firstPathJs;
+const FIRST_PATH_JS_WARN_AT = adminBudgetPolicy.warnHeadroomBytes;
 if (firstPathBytes > FIRST_PATH_JS_BUDGET) throw new Error(`Admin first-path JavaScript budget exceeded: ${firstPathBytes} bytes`);
 const firstPathHeadroom = FIRST_PATH_JS_BUDGET - firstPathBytes;
 if (firstPathHeadroom < FIRST_PATH_JS_WARN_AT) console.warn(`[EKODI Admin] first-path JS headroom is ${firstPathHeadroom}B of ${FIRST_PATH_JS_BUDGET}B. Shrink the first path before adding to it; do not raise the budget to fit a change.`);
-if (baseCssBytes > 16000) throw new Error(`Admin base CSS budget exceeded: ${baseCssBytes} bytes`);
-if (compactCssBytes > 26000) throw new Error(`Admin compact CSS budget exceeded: ${compactCssBytes} bytes`);
-if (firstCssBytes > 40000) throw new Error(`Admin first-path CSS budget exceeded: ${firstCssBytes} bytes`);
+if (baseCssBytes > adminBudgets.baseCss) throw new Error(`Admin base CSS budget exceeded: ${baseCssBytes} bytes`);
+if (compactCssBytes > adminBudgets.compactCss) throw new Error(`Admin compact CSS budget exceeded: ${compactCssBytes} bytes`);
+if (firstCssBytes > adminBudgets.firstPathCss) throw new Error(`Admin first-path CSS budget exceeded: ${firstCssBytes} bytes`);
 
 for (const [name, source] of Object.entries(files)) {
   if (source.includes('setInterval(')) throw new Error(`${name} contains startup polling`);
