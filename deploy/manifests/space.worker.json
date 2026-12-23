@@ -43,12 +43,43 @@
           "data-ekodi-organization=\"mokdaehumun\"",
           "청계목대후문자율상권활성화협의회 총회",
           "2026년 12월 4일(금) 오후 3시",
-          "승달산길 17-4"
+          "승달산길 17-4",
+          "id=\"news-list\""
         ],
         "headerExpect": [
           "x-ekodi-route: space-organization",
           "x-robots-tag: noindex, nofollow, noarchive",
           "cache-control: no-store"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/mokdaehumun/my",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "id=\"ch-view\"",
+          "/mokdaehumun/assets/my.js"
+        ],
+        "headerExpect": [
+          "x-robots-tag: noindex, nofollow, noarchive",
+          "cache-control: no-store"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/mokdaehumun/assets/my.js",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "/api/mokdaehumun/channel"
+        ],
+        "headerExpect": [
+          "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
       },
