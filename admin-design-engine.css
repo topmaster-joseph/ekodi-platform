@@ -658,3 +658,19 @@ body.admin-compact.ekodi-admin-design-engine .autonomous-health-actions{
   color:#111!important;
   background:#f2f2f2!important;
 }
+
+/* ADMIN-MINIMAL-VIEW-001 (소유자 요청 2026-12-23): 관리자 메뉴는 기능·설정부터 보인다.
+ * 설명 문구와 현황 숫자는 숨기고 왼쪽 메뉴 아래 「설명·현황 보기」로만 편다(html[data-admin-detail]).
+ * 오류·경고·처리 결과 문구(error/status/message/warn/danger, role 지정)와 버튼·링크가 든 문장은 숨기지 않는다. */
+html:not([data-admin-detail]) .content :is([class*="kicker"],[class*="eyebrow"],.ekodi-social-caption),
+html:not([data-admin-detail]) .content :is(p,small):not([role],[class*="error"],[class*="status"],[class*="warn"]):has(+h2),
+html:not([data-admin-detail]) .content h2+p:not([role],[class*="error"],[class*="status"],[class*="message"],[class*="msg"],[class*="flash"],[class*="warn"],[class*="danger"]):not(:has(a,button,input,select)),
+html:not([data-admin-detail]) .content :not(article,li,dialog,[class*="card"],[class*="item"],[class*="row"],[class*="warn"],[class*="danger"])>h3+p:not([role],[class*="error"],[class*="status"],[class*="message"],[class*="msg"],[class*="flash"],[class*="warn"],[class*="danger"]):not(:has(a,button,input,select)),
+html:not([data-admin-detail]) .content :is(.infra-note,.growth-os-note,.ekodi-provider-note,.ekodi-up-note,.api-cost-footnote,.work-admin-view-copy,.ekodi-access-security-note,.ekodi-access-intro,.ai-mgmt-badge,.structure-overview-badge),
+html:not([data-admin-detail]) .content :is(.ekodi-access-metrics,.device-metrics,.language-status-summary,.ekodi-social-metrics,.social-overview-metrics,.marketing-ai-admin-status,.devotional-summary,.storage-summary,.work-admin-summary,.ai-ops-metrics,.pos-agent-steps),
+html:not([data-admin-detail]) .content :is(.ct-statusbar,.finance-status,.api-cost-summary,.infra-summary,.growth-os-stats,.sv-cards)>*>:is(strong,b)+:is(span,small),
+html:not([data-admin-detail]) button>span.risk,
+html:not([data-admin-detail]) .content :is(.release-note,.client-sync-scope>span,.social-channel-head div>h3+span){display:none!important}
+html:not([data-admin-detail]) body.admin-compact #marketingAiAdminPanel .marketing-ai-admin-status{display:none!important}
+html:not([data-admin-detail]) .content .finance-status>*>:is(strong,b){margin-inline-start:8px}
+.admin-detail-toggle{display:block;width:100%;margin:0 0 6px;padding:8px;border:0;background:transparent;color:var(--admin-secondary,#66768a);font:inherit;font-size:12px;text-align:center;cursor:pointer}
