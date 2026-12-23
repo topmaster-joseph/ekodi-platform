@@ -2,7 +2,10 @@
 const API='/api/realtime',SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co',PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',cfg=document.body.dataset,$=id=>document.getElementById(id),params=new URLSearchParams(location.search),LANDSCAPE={width:1280,height:720},PORTRAIT={width:720,height:1280};
 const state={room:null,pc:null,session:null,local:null,screen:null,program:null,canvas:null,ctx:null,canvasStream:null,animationFrame:null,remote:new MediaStream(),hosting:false,isLive:false,closing:false,viewerMutedFallback:false,viewerTracks:[],viewerLanguage:'original',recording:null,studioPrepared:false,destinationCatalogLoaded:false,overlayDrag:null,overlays:new Map(),extraCameras:new Map(),participantPulls:new Map(),participantPublish:null,presenterHidden:false,chatMessages:[],chatTimer:null,participantTimer:null,participantWatchMode:'',managementCameraTimer:null,managementCameraPair:null,managementDeviceKey:'',managementDeviceStream:null,managementDevicePc:null,managementDeviceSession:null,managementFacing:'environment',orientation:'landscape',cameraFit:'contain',liveTimer:null,liveStartedAt:0};
 const LANGUAGE_LABELS=Object.freeze({original:'원음',ko:'한국어',en:'English',zh:'中文',ja:'日本語',vi:'Tiếng Việt',mn:'Монгол'});
-function token(){try{return sessionStorage.getItem('ekodi-auth-token')||''}catch{return''}}
+// 교회 마이페이지 안(같은 출처 프레임)에서 열면 교회 사이트의 로그인(Supabase 저장 세션)을 그대로 쓴다.
+// 이전에는 플랫폼 로그인 표식만 보아, 마이페이지로 로그인한 진행자도 「방송 시작」이 권한 확인에서 멈췄다(2026-12-24).
+function siteSessionToken(){try{const raw=localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token');const s=raw&&JSON.parse(raw);const v=s&&(s.currentSession||s.session||s);return v&&v.access_token&&Number(v.expires_at||0)>Date.now()/1000+30?v.access_token:''}catch{return''}}
+function token(){try{return sessionStorage.getItem('ekodi-auth-token')||siteSessionToken()}catch{return siteSessionToken()}}
 const REFRESH_KEY='ekodi-auth-refresh-token';let refreshing=null;
 function jwtExp(value){try{const part=String(value||'').split('.')[1];if(!part)return 0;return Number(JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/'))).exp)||0}catch{return 0}}
 function storeSession(data){const access=data?.access_token||data?.session?.access_token||'',refresh=data?.refresh_token||data?.session?.refresh_token||'';try{if(access)sessionStorage.setItem('ekodi-auth-token',access);if(refresh)sessionStorage.setItem(REFRESH_KEY,refresh)}catch{}return access}
@@ -524,7 +527,10 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
   for(const d of sections)d.querySelector(':scope>summary')?.addEventListener('click',e=>e.preventDefault());
   const start=Math.max(0,buttons.findIndex(b=>b.dataset.tab===saved));
   const worshipTab=document.body.dataset.tenant==='ekodichurch'?buttons.findIndex(b=>b.dataset.tab==='예배'):-1;
-  select(saved?Math.max(0,start):(worshipTab>=0?worshipTab:0));
+  // ?studioTab=delivery: 교회 마이페이지 「채널설정」 버튼이 송출(채널) 탭을 바로 연다(2026-12-24).
+  const wantTab={delivery:'송출',worship:'예배',chat:'채팅'}[new URLSearchParams(location.search).get('studioTab')||''];
+  const wanted=wantTab?buttons.findIndex(b=>b.dataset.tab===wantTab):-1;
+  select(wanted>=0?wanted:saved?Math.max(0,start):(worshipTab>=0?worshipTab:0));
 })();
 
 
