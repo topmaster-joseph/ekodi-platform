@@ -1,6 +1,7 @@
 import {chapel} from './chapel-261224-api.js';
 import {chapelDocs} from './chapel-261224-docs.js';
-import {pushChapelRoom} from './chapel-261224-room.js';
+import {CHRISTMAS_LIVE_PATH,pushChapelRoom} from './chapel-261224-room.js';
+import {christmasSources,christmasWorship} from './christmas-261225-api.js';
 import { handleSheetLedgerAdmin, SHEET_LEDGER_PATH } from './sheet-ledger-admin.js';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
@@ -846,6 +847,12 @@ export async function handleGoogleDriveStorageControl(request, env) {
     return chapel(request,url.pathname.slice(chapelBase.length),env,
       ()=>cheonggyeSupabaseJson('/auth/v1/user',cheonggyeBearerToken(request),env),
       chapelDocs(env),state=>pushChapelRoom(env,state));
+  }
+  const christmasBase=BASE+'/christmas-261225/';
+  if(url.pathname.startsWith(christmasBase)){
+    return christmasWorship(request,url.pathname.slice(christmasBase.length),env,
+      ()=>cheonggyeSupabaseJson('/auth/v1/user',cheonggyeBearerToken(request),env),
+      christmasSources(env),state=>pushChapelRoom(env,state,CHRISTMAS_LIVE_PATH));
   }
   // 에코디교회·에코디선교회 원장(후원·재정 공개원장, 교인·회원명부) — 원본 구글시트를 사이트 관리자가 웹에서 등록·수정·삭제.
   if (url.pathname.startsWith(`${BASE}${SHEET_LEDGER_PATH}/`)) {

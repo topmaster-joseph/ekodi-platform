@@ -1,4 +1,5 @@
 import {chapelPage} from './chapel-261224-page.js';
+import {christmasWorshipPage} from './christmas-261225-page.js';
 import {withChapelLive} from './chapel-261224-room.js';
 import {isSeasonalOperationsPath,seasonalOperationsResponse} from './seasonal-workforce/operations-api.mjs';
 import { isSeasonalPortalPath, seasonalPortalResponse } from './seasonal-workforce/route.mjs';
@@ -695,6 +696,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST){const guro=await routeGuroApex(request,env);if(guro)return guro;}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
       const chapel261224=url.hostname==='ekodi.kr'&&chapelPage(url.pathname); if(chapel261224)return chapel261224;
+      const christmas261225=url.hostname==='ekodi.kr'&&christmasWorshipPage(url.pathname); if(christmas261225)return christmas261225;
       const moved=missionPrepRedirect(url.pathname);if(moved)return moved;
       if(isMissionPrepPath(url.pathname))return missionPrepRoom(request);
       if(isMissionPraisePath(url.pathname))return missionPraisePage(request);
